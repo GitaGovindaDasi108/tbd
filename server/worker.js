@@ -26,7 +26,8 @@ const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname === '/api') {
+    // Requests come to /api (and, in case config.js leaves it off, a POST to any address works too).
+    if (url.pathname.replace(/\/+$/, '') === '/api' || request.method === 'POST') {
       if (request.method === 'OPTIONS') return new Response(null, { headers: CORS });
       if (request.method !== 'POST') return new Response('The Book Sales server is running.', { headers: CORS });
       let body;

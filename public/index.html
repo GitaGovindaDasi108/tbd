@@ -275,7 +275,8 @@ textarea.in{min-height:90px;resize:vertical}
    Cloudflare server named in config.js. Everything is in rupees (₹).
    ========================================================= */
 const CFG = window.APP_CONFIG || {};
-const API = String(CFG.SERVER_URL || '/api');
+// The server's address, with or without /api on the end (and any extra / taken off).
+const API = String(CFG.SERVER_URL || '').trim().replace(/\/+$/, '').replace(/(\/api)?$/, '/api');
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => [...(el || document).querySelectorAll(s)];
 const store = {
