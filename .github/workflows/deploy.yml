@@ -1,0 +1,31 @@
+# Puts the app live on Cloudflare every time a change reaches the main branch
+# (and by hand: Actions › "Deploy to Cloudflare" › Run workflow).
+#
+# Needs two repository secrets (Settings › Secrets and variables › Actions):
+#   CLOUDFLARE_API_TOKEN   a Cloudflare API token ("Edit Cloudflare Workers" template)
+#   CLOUDFLARE_ACCOUNT_ID  your Cloudflare account ID
+name: Deploy to Cloudflare
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency: deploy
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check the app's rules
+        run: node test/server.js && node test/google.cjs
+      - name: Deploy
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: '4.20.0'

@@ -1,23 +1,24 @@
 /* node test/browser.js — the real page in a browser against Code.gs (via the stand-in). Needs Playwright. */
-const { chromium } = require('playwright');
-const fs = require('fs'), path = require('path'), os = require('os');
-const { load } = require('./gas-mock');
-const ROOT = path.join(__dirname, '..'), API = 'https://script.test/exec';
+import { createRequire } from 'module';
+import fs from 'fs'; import path from 'path'; import os from 'os'; import { fileURLToPath } from 'url';
+import { db as makeDb } from './testdb.js';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public'), API = 'http://app.test/api';
 const OUT = process.env.SHOTS || path.join(os.tmpdir(), 'clone-shots'); fs.mkdirSync(OUT, { recursive: true });
 (async () => {
-  const g = load(), t = [], errors = [];
+  const g = makeDb(), t = [], errors = [];
   const ok = (n, c) => t.push([n, !!c]);
   const browser = await chromium.launch();
   async function open(w, phone) {
     const ctx = await browser.newContext(Object.assign({ viewport: { width: w, height: phone ? 844 : 950 } }, phone ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : { deviceScaleFactor: 1 }));
     const page = await ctx.newPage();
     page.on('pageerror', e => errors.push(e.message));
-    await page.route('**/*', async route => {
+    const REAL = process.env.REAL;
+    if (!REAL) await page.route('**/*', async route => {
       const u = route.request().url();
-      if (u.startsWith(API)) return route.fulfill({ status: 200, contentType: 'application/json', body: g.request(route.request().postData() || '{}') });
+      if (u.startsWith(API)) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(g.ask(route.request().postData() || '{}')) });
       if (u.startsWith('http://app.test/')) {
         const rel = new URL(u).pathname.slice(1) || 'index.html';
-        if (rel === 'config.js') return route.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(path.join(ROOT, 'config.js'), 'utf8').replace('PASTE_YOUR_WEB_APP_ADDRESS_HERE', API) });
         const f = path.join(ROOT, rel);
         if (fs.existsSync(f)) return route.fulfill({ status: 200, body: fs.readFileSync(f), contentType: rel.endsWith('.html') ? 'text/html' : rel.endsWith('.svg') ? 'image/svg+xml' : 'text/javascript' });
         return route.fulfill({ status: 404, body: '' });
@@ -32,7 +33,7 @@ const OUT = process.env.SHOTS || path.join(os.tmpdir(), 'clone-shots'); fs.mkdir
   try {
     // First visit on a phone: create the first login, set everything up through the screens.
     let pg = await open(390, true);
-    await pg.goto('http://app.test/index.html'); await wait(500);
+    await pg.goto((process.env.REAL || 'http://app.test') + '/index.html'); await wait(500);
     ok('first visit asks for the first login', await pg.isVisible('text=Create the first login'));
     await shot(pg, 'p-first-login');
     await pg.fill('[name=name]', 'Gita'); await pg.fill('[name=login]', 'gita'); await pg.fill('[name=password]', 'abcd'); await pg.fill('[name=again]', 'abcd');
@@ -104,7 +105,7 @@ const OUT = process.env.SHOTS || path.join(os.tmpdir(), 'clone-shots'); fs.mkdir
 
     // Computer
     pg = await open(1280, false);
-    await pg.goto('http://app.test/index.html'); await wait(500);
+    await pg.goto((process.env.REAL || 'http://app.test') + '/index.html'); await wait(500);
     await shot(pg, 'c-signin');
     await pg.fill('[name=login]', 'gita'); await pg.fill('[name=password]', 'wrong'); await pg.click('#siForm button[type=submit]'); await wait(300);
     ok('wrong password message', await pg.isVisible('#siForm .err'));
@@ -137,9 +138,12 @@ const OUT = process.env.SHOTS || path.join(os.tmpdir(), 'clone-shots'); fs.mkdir
     await pg.evaluate(() => location.hash = '#/settings'); await wait(200);
     await pg.fill('[name=appName]', 'Krishna Book Seva'); await pg.click('text=Save settings'); await wait(300);
     ok('app name changes the header', await pg.evaluate(() => document.querySelector('#hTitle').textContent === 'Krishna Book Seva'));
+    await wait(300);
+    ok('Settings shows the Google link code', await pg.evaluate(() => /Link code/.test(document.body.textContent) && !!SHEET && SHEET.linkCode.length === 24));
     await shot(pg, 'c-settings');
+    ok('1280px: settings fit', await fits(pg));
     await pg.context().close();
-  } catch (e) { console.log('STOPPED:', e.message.split('\n').slice(0, 8).join('\n')); t.push(['ran to the end', false]); }
+  } catch (e) { try { const ps = browser.contexts().flatMap(c => c.pages()); if (ps[0]) { await ps[0].screenshot({ path: path.join(OUT, 'stopped.png') }); console.log(await ps[0].evaluate(() => [...document.querySelectorAll('.err')].map(e => e.textContent).join(' | '))); } } catch (z) {} console.log('STOPPED:', e.message.split('\n').slice(0, 8).join('\n')); t.push(['ran to the end', false]); }
   ok('no errors in the page', !errors.length); if (errors.length) console.log(errors);
   t.forEach(([n, k]) => console.log((k ? 'PASS ' : 'FAIL ') + n));
   console.log('screenshots in', OUT);

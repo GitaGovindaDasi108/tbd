@@ -4,72 +4,82 @@ A simple book sales app: **Regions › Events**, books and stock, sales, pending
 payments, donations and expenses, all in **₹ INR**. Everyone with a login can
 do everything.
 
-It needs two free accounts:
+It works like the original app:
 
-- **Google**: one Google Sheet holds every record, and its script answers the app.
-- **GitHub**: shows the web page (GitHub Pages).
+- **Cloudflare** keeps the records and shows the app (free plan).
+- **GitHub** keeps the code. Every change there goes live on Cloudflare by itself.
+- **Google** gets a spreadsheet copy of every record, updated every minute.
 
-Nothing else (no Cloudflare). Allow about 20 minutes.
+Allow about 30 minutes. Do the parts in this order.
 
 ---
 
-## Part A: the Google Sheet and its script
+## Part A: Cloudflare (two things to copy)
 
-1. Sign in to your **new Google account**, then open **sheets.new** to make a new blank spreadsheet.
-2. Give it a name at the top left, for example **Book Sales Records**.
-3. In the menu, choose **Extensions › Apps Script**. A new tab opens with a file called `Code.gs`.
-4. Delete everything in it. Open `Code.gs` from this folder, copy **all** of it, and paste it in. Press the 💾 **Save** icon.
-   (At the top left, click "Untitled project" and call it **Book Sales Server**.)
-5. In the bar above the code, pick **setup** in the drop-down list of functions, then press **▶ Run**.
-   - Google asks for permission: **Review permissions** › choose your new account.
-   - It may say *"Google hasn't verified this app"*. That is normal for your own script: click **Advanced** › **Go to Book Sales Server (unsafe)** › **Allow**.
-   - Go back to the spreadsheet tab: it now has tabs called Books, Regions, Events, Sales, Expenses, and so on.
-6. Back in Apps Script, press the blue **Deploy** button › **New deployment**.
-   - Click the ⚙️ gear next to "Select type" › **Web app**.
-   - Description: `Book Sales`
-   - Execute as: **Me**
-   - Who has access: **Anyone**
-   - Press **Deploy** (allow access again if asked).
-7. Copy the **Web app URL**. It looks like `https://script.google.com/macros/s/AKfy…/exec`. Keep it for Part B.
+1. Sign in to your **new Cloudflare account** at **dash.cloudflare.com**.
+2. In the left menu open **Compute (Workers) › Workers & Pages**. If it asks you to choose a
+   *workers.dev subdomain*, type a short name (for example your organisation's name) and confirm.
+   Your app's address will be `https://book-sales.THAT-NAME.workers.dev`.
+3. **Account ID**: on the same page, on the right (or under *Account details*), copy the **Account ID**. Keep it in a note.
+4. **API token**: click the person icon (top right) › **Profile** › **API Tokens** › **Create Token**.
+   Next to **Edit Cloudflare Workers** press **Use template** › scroll down › **Continue to summary** › **Create Token**.
+   Copy the token (it is shown only once). Keep it in the note too.
 
-## Part B: the web page on GitHub
+## Part B: GitHub (the code, which deploys itself)
 
 1. Sign in to your **new GitHub account**. Top right **＋** › **New repository**.
-   - Repository name: for example `book-sales`
-   - Choose **Public** (free GitHub Pages needs a public repository; the records stay private in your Google Sheet, and there are no passwords in these files).
+   - Name: `book-sales`. It can be **Private**.
    - Press **Create repository**.
-2. On the new repository's page, click the link **uploading an existing file**.
-   Drag in **every file from this folder** (`index.html`, `config.js`, `Code.gs`, `picture-left.svg`, `picture-right.svg`, `favicon.svg`, `apple-touch-icon.png`, `SETUP.md`, and the `test` folder if you like). Press **Commit changes**.
-3. Click **config.js** in the file list › the ✏️ pencil (Edit). Replace `PASTE_YOUR_WEB_APP_ADDRESS_HERE` with the Web app URL from Part A, keeping the quote marks around it. Press **Commit changes**.
-4. Go to **Settings** (top of the repository) › **Pages** (left side).
-   Under *Build and deployment*: Source **Deploy from a branch**, Branch **main**, folder **/ (root)** › **Save**.
-5. Wait one or two minutes and refresh that page. It shows your app's address, like
-   `https://YOUR-GITHUB-NAME.github.io/book-sales/`. That is the link everyone uses.
+2. On the new repository's page, click **uploading an existing file**.
+   Unzip `book-sales.zip` on your computer, open the folder, select **everything inside it**
+   (including the folders `public`, `server`, `google`, `test` and `.github`) and drag it in. Press **Commit changes**.
+   - The `.github` folder is hidden on most computers. On a Mac press **Cmd + Shift + .** in the folder to see it;
+     on Windows tick **View › Hidden items**. It must be uploaded: it is what puts the app on Cloudflare.
+   - If it won't upload: **Add file › Create new file**, type the name `.github/workflows/deploy.yml`,
+     paste in the contents of that file from the zip, and **Commit changes**.
+3. Go to **Settings › Secrets and variables › Actions › New repository secret**, and add two secrets:
+   - Name `CLOUDFLARE_API_TOKEN`, value: the token from Part A.
+   - Name `CLOUDFLARE_ACCOUNT_ID`, value: the Account ID from Part A.
+4. Open the **Actions** tab › **Deploy to Cloudflare** › **Run workflow** › **Run workflow**.
+   After a minute or two it shows a green tick ✅.
+5. Open your app: `https://book-sales.YOUR-SUBDOMAIN.workers.dev`
+   (also listed in Cloudflare under Workers & Pages › book-sales).
 
 ## Part C: first use
 
-1. Open the app's address. It says **"Welcome! Create the first login"**. Type your name, a login and a password.
+1. The app says **"Welcome! Create the first login"**. Type your name, a login and a password.
 2. **Books** › **＋ Add a Book** (or **＋ Add several** to paste a list: `Title, Language, Price`).
 3. **Home** › **＋ Add Region**. Inside the region: **＋ Add Stock**, then **＋ Add Event**.
 4. In an event: **⇄ Transfer** books in from the region, then press **Sell** on a book.
 5. **People** › **＋ Add a Person** for everyone else. Send them the app link, their login and password.
 6. **Settings**: the app's name, book categories, payment types and kinds of expense.
 
+## Part D: the Google spreadsheet
+
+1. In the app open **Settings**. The **Google Spreadsheet** box shows the **App address** and a **Link code**.
+2. Sign in to your **new Google account** and open **sheets.new**. Name it, for example, **Book Sales Records**.
+3. **Extensions › Apps Script**. Delete everything in `Code.gs`, then paste in all of `google/Code.gs` from the zip.
+4. In the two lines near the top, replace `PASTE_THE_APP_ADDRESS_HERE` and `PASTE_THE_LINK_CODE_HERE`
+   with the App address and Link code from step 1 (keep the quote marks). Press 💾 **Save**.
+5. In the list of functions above the code choose **start**, then press **▶ Run**.
+   - Google asks for permission: **Review permissions** › your account.
+   - If it says *"Google hasn't verified this app"*: **Advanced** › **Go to … (unsafe)** › **Allow**. That is normal for your own script.
+6. Go back to the spreadsheet: it now has tabs **Summary, Sales, Expenses, Stock on Hand, Stock Moves, Books,
+   Regions & Events, People, Activity Log**. They update every minute when something changes.
+   The app's menu now also has a **📊 Spreadsheet** link.
+
+The spreadsheet is a copy for reading, filtering and downloading. Anything typed into it is replaced on the next update.
+
 ## Pictures
 
-The two header pictures are placeholders. To use your own: in the GitHub repository,
-**Add file › Upload files** and upload the two pictures (for example `left.jpg` and `right.jpg`).
-Then edit **config.js** and change `LEFT_PICTURE` and `RIGHT_PICTURE` to those file names.
-
-## Later changes to Code.gs
-
-If `Code.gs` ever changes: paste the new version into Apps Script and Save, then
-**Deploy › Manage deployments** › ✏️ pencil › Version: **New version** › **Deploy**.
-The Web app URL stays the same, so `config.js` doesn't change.
+The two header pictures are placeholders. In GitHub open the `public` folder › **Add file › Upload files**
+and upload your two pictures (for example `left.jpg` and `right.jpg`). Then edit `public/config.js` and change
+`LEFT_PICTURE` and `RIGHT_PICTURE` to those names. A minute later the app shows them.
 
 ## Good to know
 
-- Every record is a row in the Sheet, so you can read, filter or download it any time. Please don't edit the ID columns.
-- The Activity Log (in the app, and the "Activity Log" tab) shows who did what and when.
+- Every change committed to GitHub goes live by itself (Actions tab shows each run).
+- The Activity Log (in the app and in the spreadsheet) shows who did what and when.
 - Forgotten password: anyone signed in can set a new one on the **People** page.
-- Times are in IST.
+- Times are in IST. Cloudflare's free plan allows 100,000 requests a day, far more than needed.
+- To add features later, see **DEVELOPING.md**.

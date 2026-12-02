@@ -243,6 +243,7 @@ textarea.in{min-height:90px;resize:vertical}
     <a href="#/people" data-nav="people"><span class="ic">👥</span>People</a>
     <a href="#/log" data-nav="log"><span class="ic">🗒️</span>Activity Log</a>
     <a href="#/settings" data-nav="settings"><span class="ic">⚙️</span>Settings</a>
+    <a href="#" id="sheetLink" target="_blank" rel="noopener" hidden><span class="ic">📊</span>Spreadsheet</a>
     <div class="grow"></div>
     <div class="me" id="meName"></div>
     <a href="#" id="signOut"><span class="ic">🚪</span>Sign out</a>
@@ -271,10 +272,10 @@ textarea.in{min-height:90px;resize:vertical}
 'use strict';
 /* =========================================================
    Book Sales — the web page. Talks to the Google Apps Script
-   server named in config.js. Everything is in rupees (₹).
+   Cloudflare server (/api). Everything is in rupees (₹).
    ========================================================= */
 const CFG = window.APP_CONFIG || {};
-const API = String(CFG.SERVER_URL || '');
+const API = String(CFG.SERVER_URL || '/api');
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => [...(el || document).querySelectorAll(s)];
 const store = {
@@ -286,6 +287,7 @@ let TOKEN = store.get('bs_token');
 let S = null;          // everything from the server
 let D = {};            // worked out from S
 let LOG = null;
+let SHEET = null;      // the Google spreadsheet link (Settings)
 
 /* ---------- small helpers ---------- */
 const esc = s => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -394,6 +396,7 @@ function render(){
   const r = route();
   $$('#nav a[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === (r.page === 'region' || r.page === 'event' ? 'home' : r.page)));
   $('#meName').textContent = 'Signed in as ' + S.me.name;
+  const sl = $('#sheetLink'); sl.hidden = !S.sheetUrl; if (S.sheetUrl) sl.href = S.sheetUrl;
   $('#hSub').textContent = S.settings.subtitle || '';
   const place = (r.page === 'region' || r.page === 'event') ? D.places[r.id] : null;
   if ((r.page === 'region' || r.page === 'event') && !place) { location.hash = '#/'; return; }
@@ -405,6 +408,7 @@ function render(){
   m.innerHTML = (pages[r.page] || pgHome)(place);
   window.scrollTo(0, keep);
   if (r.page === 'log' && !LOG) loadLog();
+  if (r.page === "settings" && !SHEET) loadSheet();
 }
 
 /* ---------- shared pieces ---------- */
@@ -649,6 +653,7 @@ function pgLog(){
 }
 
 /* ---------- Settings ---------- */
+async function loadSheet(){ try { const j = await call('sheetInfo', {}, true); SHEET = j; if (route().page === 'settings') render(); } catch (e) { toast(e.message, true); } }
 function pgSettings(){
   const s = S.settings;
   const body = '<form id="setForm">' +
@@ -658,8 +663,15 @@ function pgSettings(){
     '<label class="f"><span>Payment types (one per line)</span><textarea class="in" name="payTypes">' + esc(s.payTypes) + '</textarea></label></div>' +
     '<label class="f"><span>Kinds of expense (one per line)</span><textarea class="in" name="expenseCats">' + esc(s.expenseCats) + '</textarea></label>' +
     '<button class="btn gold" type="submit">Save settings</button></form>' +
-    '<p style="color:var(--muted);font-size:13px;margin:12px 0 0">The two header pictures are files in the GitHub repository, named in config.js.</p>';
-  return crumbs(null) + '<div class="grid">' + panel('Settings', body, { full: true }) + '</div>';
+    '<p style="color:var(--muted);font-size:13px;margin:12px 0 0">The two header pictures are files in the GitHub repository (public folder), named in config.js.</p>';
+  let g;
+  if (!SHEET) g = '<div class="empty">Loading…</div>';
+  else g = '<p style="margin-top:0">A Google spreadsheet can keep a copy of every record, updated every minute. To connect one, paste these two lines into its script (see the setup guide):</p>' +
+    '<label class="f"><span>App address</span><input class="in" readonly value="' + esc(location.origin) + '" onclick="this.select()"></label>' +
+    '<label class="f"><span>Link code</span><input class="in" readonly value="' + esc(SHEET.linkCode) + '" onclick="this.select()"></label>' +
+    (SHEET.sheetUrl ? '<p>✅ Connected' + (SHEET.sheetSeen ? ' · last checked ' + fmtWhen(SHEET.sheetSeen) : '') + ' · <a href="' + esc(SHEET.sheetUrl) + '" target="_blank" rel="noopener">Open the spreadsheet</a></p>' : '<p style="color:var(--muted)">Not connected yet.</p>') +
+    '<button class="btn sm" data-act="newLinkCode">Make a new link code</button> <span style="color:var(--muted);font-size:13px">(the old code stops working)</span>';
+  return crumbs(null) + '<div class="grid">' + panel('Settings', body, { full: true }) + panel('Google Spreadsheet', g, { full: true }) + '</div>';
 }
 
 /* ---------- pop-up windows ---------- */
@@ -923,6 +935,7 @@ document.addEventListener('click', async e => {
       case 'setPass': return passModal(id);
       case 'removePerson': { const p = S.people.find(x => x.login === id); if (!await sure('Remove ' + esc(p.name) + '?', 'They won\u2019t be able to sign in any more. Everything they recorded stays.', 'Remove')) return; await call('removePerson', { login: id }); return toast('Removed'); }
       case 'reloadLog': LOG = null; render(); return;
+      case 'newLinkCode': if (!await sure('Make a new link code?', 'The spreadsheet stops updating until its script has the new code.', 'Make new code')) return; { const j = await call('newLinkCode', {}); SHEET = Object.assign({}, SHEET, { linkCode: j.linkCode }); render(); return toast('New link code made'); }
     }
   } catch (x) { toast(x.message, true); }
 });
@@ -949,7 +962,6 @@ function signedOut(){ TOKEN = null; store.del('bs_token'); S = null; $('#app').h
 async function showSignIn(){
   $('#signin').hidden = false;
   const body = $('#siBody'), lead = $('#siLead');
-  if (!/^https:\/\//.test(API)) { lead.textContent = 'This app isn\u2019t connected yet.'; body.innerHTML = '<p>Put your Google Apps Script web app address in <b>config.js</b> (SERVER_URL), then reload this page.</p>'; return; }
   body.innerHTML = '<p class="empty" style="text-align:center">Connecting…</p>';
   let hello;
   try { hello = await call('hello', {}, true); }
@@ -1009,7 +1021,7 @@ setInterval(async () => {
 }, Math.max(10, Number(CFG.REFRESH_SECONDS) || 30) * 1000);
 
 pictures();
-if (TOKEN && /^https:\/\//.test(API)) start(); else showSignIn();
+if (TOKEN) start(); else showSignIn();
 </script>
 </body>
 </html>

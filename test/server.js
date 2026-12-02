@@ -1,13 +1,13 @@
-/* node test/server.js — checks the rules in Code.gs */
-const { load } = require('./gas-mock');
-const g = load();
+/* node test/server.js — checks the app's rules (server/app.js) on a real SQLite database. */
+import { db as makeDb } from './testdb.js';
+const db = makeDb();
 const t = [];
-const ask = b => JSON.parse(g.request(b));
+const ask = b => JSON.parse(JSON.stringify(db.ask(b)));
 const ok = (name, cond, extra) => t.push([name + (extra ? ' (' + extra + ')' : ''), !!cond]);
 
 let r = ask({ action: 'hello' });
 ok('a new Sheet asks for the first login', r.ok && r.needsFirstPerson, JSON.stringify(r));
-ok('the tabs are made', ['People','Books','Regions','Events','Stock Moves','Sales','Expenses','Activity Log','Settings'].every(n => g.sheets.has(n)) && !g.sheets.has('Sheet1'));
+
 r = ask({ action: 'firstPerson', name: 'Gita', login: ' Gita ', password: 'abcd' });
 ok('first login made', r.ok && r.token);
 const tok = r.token;
@@ -16,7 +16,7 @@ ok('wrong password refused', !ask({ action: 'signIn', login: 'gita', password: '
 r = ask({ action: 'signIn', login: 'GITA', password: 'abcd' });
 ok('sign in works, login ignores capitals', r.ok && r.token);
 ok('no token, no data', ask({ action: 'state' }).signedOut);
-ok('password is not kept as typed', !JSON.stringify(g.sheets.get('People').data).includes('abcd'));
+ok('password is not kept as typed', !JSON.stringify(db.exec('SELECT * FROM rec')).includes('abcd'));
 const A = (action, d) => ask(Object.assign({ action, token: tok }, d));
 
 r = A('saveBook', { book: { title: 'Gita Book', lang: 'English', cat: 'Big Books', price: 350 } });
@@ -72,6 +72,19 @@ ok('settings', A('saveSettings', { settings: { appName: 'My Books', payTypes: 'C
 ok('version moves on each change', A('ver').ver > 10);
 const log = A('log').log;
 ok('activity log', log.length > 15 && log[0].by === 'Gita', log.slice(0, 3).map(l => l.what).join(' | '));
+// The Google spreadsheet copy
+ok('the spreadsheet needs the link code', !ask({ action: 'sheetExport', code: 'wrong' }).ok);
+const code = A('sheetInfo').linkCode;
+r = ask({ action: 'sheetExport', code, since: -1, sheetUrl: 'https://docs.google.com/spreadsheets/d/abc' });
+const names = (r.tables || []).map(x => x.name);
+ok('the spreadsheet gets its tabs', r.ok && names.join() === 'Summary,Sales,Expenses,Stock on Hand,Stock Moves,Books,Regions & Events,People,Activity Log', names.join());
+ok('…with the sales in rupees', r.tables[1].rows.some(x => x[4] === 'Donation' && x[8] === 101));
+ok('…and no passwords', !JSON.stringify(r.tables).includes('$'));
+ok('…stock on hand per place', r.tables[3].rows[1][3] === 9 && r.tables[3].rows[1][5] === 3, JSON.stringify(r.tables[3].rows.slice(0, 3)));
+ok('nothing new, nothing sent', ask({ action: 'sheetExport', code, since: r.ver }).same === true);
+ok('the app learns the spreadsheet address', A('state').state.sheetUrl === 'https://docs.google.com/spreadsheets/d/abc');
+ok('a new link code stops the old one', A('newLinkCode').ok && !ask({ action: 'sheetExport', code }).ok);
+ok('a failed change keeps nothing', (() => { const before = db.exec('SELECT COUNT(*) c FROM rec')[0].c; A('sell', { place: E1, lines: [{ book: 'nope', qty: 1, price: 1 }], pay: 'Cash' }); return db.exec('SELECT COUNT(*) c FROM rec')[0].c === before; })());
 ok('sign out ends the session', A('signOut').ok && A('state').signedOut);
 t.forEach(([n, k]) => console.log((k ? 'PASS ' : 'FAIL ') + n));
 if (t.some(x => !x[1])) process.exitCode = 1;

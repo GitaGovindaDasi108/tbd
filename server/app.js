@@ -1,24 +1,21 @@
 /* ==================================================================
-   Book Sales — the server (Google Apps Script)
+   Book Sales — the app's rules (runs on Cloudflare)
    ------------------------------------------------------------------
-   Paste this whole file into your Google Sheet:
-     Extensions › Apps Script › replace everything in Code.gs › Save.
-   Then: Deploy › New deployment › Web app
-     Execute as: Me      Who has access: Anyone
-   Copy the web app address (ends in /exec) into config.js.
+   Every request from the web page comes here as { action, token, ... }.
+   ACTIONS below lists every thing the app can do: to add a feature,
+   add an action here and a button in public/index.html that calls it.
 
-   Every record lives in this Sheet, one tab each (Books, Regions,
-   Events, Stock Moves, Sales, Expenses, People, Activity Log,
-   Settings). The tabs are made automatically the first time the
-   app is opened. You can read them any time; please don't edit
-   the ID columns by hand.
+   Records live in one SQLite database (a Cloudflare Durable Object).
+   Each kind of record is a "tab" (TABS below), kept as rows of JSON,
+   so adding a new kind of record or a new field needs no database
+   changes: just name it in TABS.
    ================================================================== */
 
-var TIME_ZONE = 'Asia/Kolkata';           // all dates and times are kept in IST
+var TIME_ZONE_MINUTES = 330;               // IST (UTC+5:30): all dates and times are kept in IST
 var SESSION_DAYS = 60;                     // how long a sign-in lasts on a device
 
 /* Each tab: [key used by the app, column heading in the Sheet] */
-var TABS = {
+export var TABS = {
   'People':      [['name','Name'],['login','Login'],['pass','Password (scrambled)'],['added','Added'],['active','Active']],
   'Books':       [['id','Book ID'],['title','Title'],['lang','Language'],['cat','Category'],['price','Price (₹)'],['active','Active'],['added','Added']],
   'Regions':     [['id','Region ID'],['name','Name'],['closed','Closed'],['added','Added']],
@@ -42,39 +39,9 @@ var DEFAULT_SETTINGS = {
   expenseCats: 'Printing\nShipping\nTravel\nFood\nVenue\nSupplies\nOther'
 };
 
-/* ---------------- web entry points ---------------- */
-
-function doGet() {
-  return ContentService.createTextOutput('The Book Sales server is running. Open the app from its web page.');
-}
-
-function doPost(e) {
-  var out;
-  try {
-    var req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    out = handle_(req);
-  } catch (err) {
-    out = { ok: false, error: String(err && err.message || err) };
-  }
-  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
-}
-
-/* Run this once from the editor if you like (the app also does it by itself). */
-function setup() {
-  var ss = ss_();
-  ss.setSpreadsheetTimeZone(TIME_ZONE);
-  Object.keys(TABS).forEach(function (n) { tab_(n); });
-  var have = settings_();
-  Object.keys(DEFAULT_SETTINGS).forEach(function (k) {
-    if (have[k] === undefined) add_('Settings', { key: k, value: DEFAULT_SETTINGS[k] });
-  });
-  var first = ss.getSheetByName('Sheet1');
-  if (first && ss.getSheets().length > 1 && first.getLastRow() === 0) ss.deleteSheet(first);
-}
-
 /* ---------------- request router ---------------- */
 
-var PUBLIC = { hello: 1, firstPerson: 1, signIn: 1 };
+var PUBLIC = { hello: 1, firstPerson: 1, signIn: 1, sheetExport: 1 };
 
 function handle_(req) {
   var a = String(req.action || '');
@@ -84,19 +51,13 @@ function handle_(req) {
     if (!me) return { ok: false, signedOut: true, error: 'Please sign in again.' };
     req.me = me;
   }
-  if (a === 'state' || a === 'hello' || a === 'log' || a === 'ver') return ACTIONS[a](req);
-  var lock = LockService.getScriptLock();
-  lock.waitLock(30000);
-  try {
-    ensure_();
-    var res = ACTIONS[a](req) || {};
-    if (res.ok === undefined) res.ok = true;
-    if (res.ok && !res.noBump) bump_();
-    if (res.ok && req.me) res.state = state_(req.me);
-    return res;
-  } finally {
-    lock.releaseLock();
-  }
+  if (a === 'state' || a === 'hello' || a === 'log' || a === 'ver' || a === 'sheetExport') return ACTIONS[a](req);
+  ensure_();
+  var res = ACTIONS[a](req) || {};
+  if (res.ok === undefined) res.ok = true;
+  if (res.ok && !res.noBump) bump_();
+  if (res.ok && req.me) res.state = state_(req.me);
+  return res;
 }
 
 var ACTIONS = {
@@ -117,11 +78,11 @@ var ACTIONS = {
   },
   signIn: function (r) {
     var login = norm_(r.login), p = people_().filter(function (x) { return x.login === login; })[0];
-    if (!p || !checkPass_(r.password, p.pass)) { Utilities.sleep(800); return { ok: false, error: 'That login and password don’t match.' }; }
+    if (!p || !checkPass_(r.password, p.pass)) { return { ok: false, error: 'That login and password don’t match.' }; }
     var tok = newSession_(p.login);
     return { token: tok, name: p.name, noBump: true };
   },
-  signOut: function (r) { PropertiesService.getScriptProperties().deleteProperty('S:' + r.token); return { noBump: true }; },
+  signOut: function (r) { DB.delProp('S:' + r.token); return { noBump: true }; },
 
   state: function (r) { return { ok: true, state: state_(r.me) }; },
   log: function () {
@@ -147,6 +108,29 @@ var ACTIONS = {
     if (p.login === r.me.login) throw new Error('You can’t remove your own login.');
     p.active = 'no'; put_('People', p);
     logIt_(r.me.name, 'Removed the login for ' + p.name);
+  },
+
+  /* --- the Google spreadsheet copy ---
+     Google's script (google/Code.gs) asks for this every minute with the link
+     code, and redraws the spreadsheet whenever something has changed. */
+  sheetExport: function (r) {
+    ensure_();
+    var code = DB.getProp('linkCode');
+    if (!code || String(r.code || '') !== code) return { ok: false, error: 'The link code is not right. Copy it again from the app: Settings › Google Spreadsheet.' };
+    if (r.sheetUrl && /^https:\/\/docs\.google\.com\//.test(String(r.sheetUrl)) && DB.getProp('sheetUrl') !== String(r.sheetUrl)) DB.setProp('sheetUrl', String(r.sheetUrl));
+    DB.setProp('sheetSeen', now_());
+    var v = ver_();
+    if (Number(r.since) === v) return { ok: true, same: true, ver: v };
+    return { ok: true, ver: v, tables: sheetTables_() };
+  },
+  sheetInfo: function () {
+    if (!DB.getProp('linkCode')) DB.setProp('linkCode', uuid_().replace(/-/g, '').slice(0, 24));
+    return { ok: true, noBump: true, linkCode: DB.getProp('linkCode'), sheetUrl: DB.getProp('sheetUrl') || '', sheetSeen: DB.getProp('sheetSeen') || '' };
+  },
+  newLinkCode: function (r) {
+    DB.setProp('linkCode', uuid_().replace(/-/g, '').slice(0, 24));
+    logIt_(r.me.name, 'Made a new Google link code (the spreadsheet needs the new code)');
+    return { noBump: true, linkCode: DB.getProp('linkCode') };
   },
 
   /* --- settings --- */
@@ -369,6 +353,7 @@ function state_(me) {
   var strip = function (list, keys) { return list.map(function (x) { var o = {}; keys.forEach(function (k) { o[k] = x[k]; }); return o; }); };
   return {
     ver: ver_(),
+    sheetUrl: DB.getProp('sheetUrl') || '',
     me: { name: me.name, login: me.login },
     settings: settings_(),
     people: people_().map(function (p) { return { name: p.name, login: p.login }; }),
@@ -379,6 +364,65 @@ function state_(me) {
     sales: strip(rows_('Sales').filter(live), ['id', 'when', 'place', 'book', 'qty', 'price', 'amount', 'pay', 'status', 'buyer', 'note', 'by', 'paidOn']),
     expenses: strip(rows_('Expenses').filter(live), ['id', 'date', 'place', 'cat', 'desc', 'amount', 'paidBy', 'note', 'by', 'when'])
   };
+}
+
+/* What the Google spreadsheet shows: one tab each, first row = headings.
+   To add a tab or a column to the spreadsheet, change it here only. */
+function sheetTables_() {
+  var places = placeMap_(), books = bookMap_(), regionOf = {};
+  rows_('Regions').forEach(function (x) { regionOf[x.id] = x.name; });
+  rows_('Events').forEach(function (x) { regionOf[x.id] = (places[x.region] || {}).name || ''; });
+  var live = function (x) { return x.deleted !== 'yes'; };
+  var sales = rows_('Sales').filter(live), moves = rows_('Stock Moves').filter(live), exps = rows_('Expenses').filter(live);
+  // Totals per place
+  var sum = {};
+  var t = function (id) { return sum[id] = sum[id] || { sold: 0, coll: 0, pend: 0, don: 0, exp: 0 }; };
+  sales.forEach(function (x) { var o = t(x.place); if (x.book !== 'DONATION') o.sold += num_(x.qty); else o.don += num_(x.amount); if (x.status === 'pending') o.pend += num_(x.amount); else o.coll += num_(x.amount); });
+  exps.forEach(function (x) { t(x.place || '').exp += num_(x.amount); });
+  var summary = [['Region', 'Event', 'Books sold', 'Collections (₹)', 'Still to come (₹)', 'Of which donations (₹)', 'Expenses (₹)', 'Net (₹)']];
+  var line = function (rname, ename, o) { summary.push([rname, ename, o.sold, o.coll, o.pend, o.don, o.exp, o.coll - o.exp]); };
+  var all = { sold: 0, coll: 0, pend: 0, don: 0, exp: 0 };
+  rows_('Regions').forEach(function (rg) {
+    var tot = { sold: 0, coll: 0, pend: 0, don: 0, exp: 0 };
+    var ids = [rg.id].concat(rows_('Events').filter(function (e) { return e.region === rg.id; }).map(function (e) { return e.id; }));
+    ids.forEach(function (id) { var o = sum[id] || {}; Object.keys(tot).forEach(function (k) { tot[k] += o[k] || 0; }); });
+    line(rg.name, '(whole region)', tot);
+    line(rg.name, '(region stock)', sum[rg.id] || { sold: 0, coll: 0, pend: 0, don: 0, exp: 0 });
+    rows_('Events').filter(function (e) { return e.region === rg.id; }).forEach(function (e) { line(rg.name, e.name, sum[e.id] || { sold: 0, coll: 0, pend: 0, don: 0, exp: 0 }); });
+    Object.keys(all).forEach(function (k) { all[k] += tot[k]; });
+  });
+  if (sum['']) { line('General', '', sum['']); Object.keys(all).forEach(function (k) { all[k] += sum[''][k] || 0; }); }
+  line('EVERYTHING', '', all);
+  // Stock on hand: one row per book, one column per place
+  var plist = [];
+  rows_('Regions').forEach(function (rg) { plist.push(rg); rows_('Events').filter(function (e) { return e.region === rg.id; }).forEach(function (e) { plist.push(e); }); });
+  var have = {};
+  plist.forEach(function (p) { have[p.id] = stockAt_(p.id); });
+  var stock = [['Book', 'Language', 'Category', 'Total'].concat(plist.map(function (p) { return p.region ? p.name + ' (' + regionOf[p.id] + ')' : p.name + ' (region stock)'; }))];
+  rows_('Books').forEach(function (b) {
+    var nums = plist.map(function (p) { return have[p.id][b.id] || 0; }), total = nums.reduce(function (a, c) { return a + c; }, 0);
+    if (b.active === 'no' && !total) return;
+    stock.push([b.title, b.lang, b.cat, total].concat(nums));
+  });
+  return [
+    { name: 'Summary', rows: summary },
+    { name: 'Sales', rows: [['Sale ID', 'When', 'Region', 'Place', 'Book', 'Language', 'Copies', 'Price (₹)', 'Amount (₹)', 'Payment', 'Status', 'Buyer', 'Note', 'By', 'Paid on']]
+      .concat(sales.map(function (x) { return [x.id, x.when, regionOf[x.place] || '', x.placeName, x.title, (books[x.book] || {}).lang || '', x.qty, x.price, x.amount, x.pay, x.status === 'pending' ? 'still to be paid' : 'paid', x.buyer, x.note, x.by, x.paidOn]; })) },
+    { name: 'Expenses', rows: [['Date', 'Region', 'Place', 'Kind', 'Description', 'Amount (₹)', 'Paid by', 'Note', 'Recorded by', 'Recorded']]
+      .concat(exps.map(function (x) { return [x.date, x.place ? regionOf[x.place] || '' : '', x.placeName, x.cat, x.desc, x.amount, x.paidBy, x.note, x.by, x.when]; })) },
+    { name: 'Stock on Hand', rows: stock },
+    { name: 'Stock Moves', rows: [['When', 'Kind', 'From', 'To', 'Book', 'Copies', 'Note', 'By']]
+      .concat(moves.map(function (x) { return [x.when, x.kind === 'add' ? 'added' : x.kind === 'remove' ? 'taken out' : 'transfer', x.fromName, x.toName, x.title, x.qty, x.note, x.by]; })) },
+    { name: 'Books', rows: [['Title', 'Language', 'Category', 'Price (₹)', 'Hidden']]
+      .concat(rows_('Books').map(function (b) { return [b.title, b.lang, b.cat, b.price, b.active === 'no' ? 'yes' : '']; })) },
+    { name: 'Regions & Events', rows: [['Region', 'Event', 'Starts', 'Ends', 'Closed']]
+      .concat([].concat.apply([], rows_('Regions').map(function (rg) {
+        return [[rg.name, '', '', '', rg.closed === 'yes' ? 'yes' : '']].concat(rows_('Events').filter(function (e) { return e.region === rg.id; })
+          .map(function (e) { return [rg.name, e.name, e.start, e.end, e.closed === 'yes' ? 'yes' : '']; }));
+      }))) },
+    { name: 'People', rows: [['Name', 'Login', 'Added']].concat(people_().map(function (p) { return [p.name, p.login, p.added]; })) },
+    { name: 'Activity Log', rows: [['When', 'By', 'What happened']].concat(rows_('Activity Log').slice().reverse().map(function (l) { return [l.when, l.by, l.what]; })) }
+  ];
 }
 
 function stockAt_(place, skipSale) {
@@ -422,15 +466,13 @@ function newPerson_(name, login, password) {
 }
 
 function newSession_(login) {
-  var tok = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
-  var props = PropertiesService.getScriptProperties();
-  props.setProperty('S:' + tok, JSON.stringify({ login: login, exp: Date.now() + SESSION_DAYS * 864e5 }));
+  var tok = uuid_().replace(/-/g, '') + uuid_().replace(/-/g, '');
+  DB.setProp('S:' + tok, JSON.stringify({ login: login, exp: Date.now() + SESSION_DAYS * 864e5 }));
   // Tidy away long-expired sign-ins now and then.
   if (Math.random() < 0.1) {
-    var all = props.getProperties(), t = Date.now();
+    var all = DB.props('S:'), t = Date.now();
     Object.keys(all).forEach(function (k) {
-      if (k.indexOf('S:') !== 0) return;
-      try { if (JSON.parse(all[k]).exp < t) props.deleteProperty(k); } catch (e) { props.deleteProperty(k); }
+      try { if (JSON.parse(all[k]).exp < t) DB.delProp(k); } catch (e) { DB.delProp(k); }
     });
   }
   return tok;
@@ -438,7 +480,7 @@ function newSession_(login) {
 
 function who_(tok) {
   if (!tok) return null;
-  var raw = PropertiesService.getScriptProperties().getProperty('S:' + tok);
+  var raw = DB.getProp('S:' + tok);
   if (!raw) return null;
   var s; try { s = JSON.parse(raw); } catch (e) { return null; }
   if (s.exp < Date.now()) return null;
@@ -446,7 +488,7 @@ function who_(tok) {
 }
 
 function hashPass_(pw) {
-  var salt = Utilities.getUuid().replace(/-/g, '').slice(0, 16);
+  var salt = uuid_().replace(/-/g, '').slice(0, 16);
   return salt + '$' + digest_(salt + String(pw));
 }
 function checkPass_(pw, stored) {
@@ -456,66 +498,51 @@ function checkPass_(pw, stored) {
   return digest_(stored.slice(0, i) + String(pw)) === stored.slice(i + 1);
 }
 function digest_(s) {
-  var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8);
-  return bytes.map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
+  return sha256_(s);
 }
 
-/* ---------------- the Sheet ---------------- */
+/* ---------------- the records ---------------- */
 
+/* DB is the database, handed in by worker.js (or by the tests):
+     DB.rows(tab) -> [{ n, data }]     DB.add(tab, json)     DB.put(n, json)     DB.del(n)
+     DB.getProp(k) / DB.setProp(k, v) / DB.delProp(k) / DB.props(prefix) */
+var DB = null;
 var CACHE_ = {};
-function ss_() { return SpreadsheetApp.getActiveSpreadsheet(); }
 function ensure_() {
   if (CACHE_.ensured) return;
-  var ss = ss_();
-  if (!ss.getSheetByName('Settings') || !ss.getSheetByName('Sales') || !ss.getSheetByName('People')) setup();
+  var have = settings_raw_();
+  Object.keys(DEFAULT_SETTINGS).forEach(function (k) {
+    if (have[k] === undefined) add_('Settings', { key: k, value: DEFAULT_SETTINGS[k] });
+  });
   CACHE_.ensured = true;
-}
-function tab_(name) {
-  var ss = ss_(), s = ss.getSheetByName(name);
-  if (!s) {
-    s = ss.insertSheet(name);
-    var heads = TABS[name].map(function (c) { return c[1]; });
-    s.getRange(1, 1, 1, heads.length).setValues([heads]).setFontWeight('bold');
-    s.setFrozenRows(1);
-  }
-  return s;
 }
 function rows_(name) {
   if (CACHE_[name]) return CACHE_[name];
-  var cols = TABS[name], s = tab_(name), last = s.getLastRow(), out = [];
-  if (last >= 2) {
-    var vals = s.getRange(2, 1, last - 1, cols.length).getValues();
-    for (var i = 0; i < vals.length; i++) {
-      var r = vals[i], o = { _row: i + 2 }, blank = true;
-      for (var c = 0; c < cols.length; c++) {
-        var v = r[c];
-        if (Object.prototype.toString.call(v) === '[object Date]') v = Utilities.formatDate(v, TIME_ZONE, cols[c][0] === 'start' || cols[c][0] === 'end' || cols[c][0] === 'date' ? 'yyyy-MM-dd' : 'yyyy-MM-dd HH:mm');
-        if (v !== '' && v !== null) blank = false;
-        o[cols[c][0]] = typeof v === 'number' ? v : String(v === null || v === undefined ? '' : v);
-      }
-      if (!blank) out.push(o);
-    }
-  }
+  var keys = TABS[name].map(function (c) { return c[0]; });
+  var out = DB.rows(name).map(function (r) {
+    var d = JSON.parse(r.data), o = { _row: r.n };
+    keys.forEach(function (k) { var v = d[k]; o[k] = typeof v === 'number' ? v : String(v === undefined || v === null ? '' : v); });
+    return o;
+  });
   CACHE_[name] = out;
   return out;
 }
-function add_(name, obj) {
-  tab_(name).appendRow(TABS[name].map(function (c) { return cell_(obj[c[0]]); }));
-  delete CACHE_[name];
-}
-function put_(name, obj) {
-  tab_(name).getRange(obj._row, 1, 1, TABS[name].length).setValues([TABS[name].map(function (c) { return cell_(obj[c[0]]); })]);
-  delete CACHE_[name];
-}
-function del_(name, row) { tab_(name).deleteRow(row); delete CACHE_[name]; }
-function find_(name, id) { return rows_(name).filter(function (x) { return x.id === String(id || ''); })[0] || null; }
-function settings_() {
+function pack_(name, obj) {
   var o = {};
-  rows_('Settings').forEach(function (r) { o[r.key] = String(r.value); });
+  TABS[name].forEach(function (c) { var v = obj[c[0]]; if (v !== undefined && v !== null && v !== '') o[c[0]] = v; });
+  return JSON.stringify(o);
+}
+function add_(name, obj) { DB.add(name, pack_(name, obj)); delete CACHE_[name]; }
+function put_(name, obj) { DB.put(obj._row, pack_(name, obj)); delete CACHE_[name]; }
+function del_(name, row) { DB.del(row); delete CACHE_[name]; }
+function find_(name, id) { return rows_(name).filter(function (x) { return x.id === String(id || ''); })[0] || null; }
+function settings_raw_() { var o = {}; rows_('Settings').forEach(function (r) { o[r.key] = String(r.value); }); return o; }
+function settings_() {
+  var o = settings_raw_();
   Object.keys(DEFAULT_SETTINGS).forEach(function (k) { if (o[k] === undefined) o[k] = DEFAULT_SETTINGS[k]; });
   return o;
 }
-function nextId_(name, prefix, grouped) {
+function nextId_(name, prefix) {
   var max = 0;
   rows_(name).forEach(function (x) {
     var n = parseInt(String(x.id).split('-')[0].slice(prefix.length), 10);
@@ -524,19 +551,55 @@ function nextId_(name, prefix, grouped) {
   return prefix + (max + 1);
 }
 function logIt_(by, what) { add_('Activity Log', { when: now_(), by: by, what: what }); }
-function ver_() { return Number(PropertiesService.getScriptProperties().getProperty('ver') || 0); }
-function bump_() { PropertiesService.getScriptProperties().setProperty('ver', String(ver_() + 1)); }
+function ver_() { return Number(DB.getProp('ver') || 0); }
+function bump_() { DB.setProp('ver', String(ver_() + 1)); }
 
 /* ---------------- small helpers ---------------- */
 
-function now_() { return Utilities.formatDate(new Date(), TIME_ZONE, 'yyyy-MM-dd HH:mm'); }
+function now_() { return new Date(Date.now() + TIME_ZONE_MINUTES * 6e4).toISOString().slice(0, 16).replace('T', ' '); }
+function uuid_() { return crypto.randomUUID(); }
 function num_(v) { var n = Number(String(v === undefined || v === null ? '' : v).replace(/[,₹\s]/g, '')); return isFinite(n) ? Math.round(n * 100) / 100 : 0; }
 function norm_(s) { return String(s || '').trim().toLowerCase(); }
 function clip_(s, n) { return String(s === undefined || s === null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n); }
 function cleanDate_(s) { s = String(s || '').trim(); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : ''; }
-/* Text that starts like a formula is kept as plain text in the Sheet. */
-function cell_(v) {
-  if (v === undefined || v === null) return '';
-  if (typeof v === 'string' && /^[=+@]/.test(v)) return "'" + v;
-  return v;
+
+/* SHA-256 (for scrambling passwords), small and synchronous. */
+function sha256_(str) {
+  var K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+    0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+    0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+    0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  var bytes = Array.from(new TextEncoder().encode(str)), bitLen = bytes.length * 8;
+  bytes.push(0x80); while (bytes.length % 64 !== 56) bytes.push(0);
+  for (var i = 7; i >= 0; i--) bytes.push(i >= 4 ? 0 : (bitLen >>> (i * 8)) & 255);
+  var H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19], W = new Array(64);
+  var rot = function (x, n) { return (x >>> n) | (x << (32 - n)); };
+  for (var c = 0; c < bytes.length; c += 64) {
+    for (var t = 0; t < 16; t++) W[t] = (bytes[c + t * 4] << 24) | (bytes[c + t * 4 + 1] << 16) | (bytes[c + t * 4 + 2] << 8) | bytes[c + t * 4 + 3];
+    for (t = 16; t < 64; t++) {
+      var s0 = rot(W[t - 15], 7) ^ rot(W[t - 15], 18) ^ (W[t - 15] >>> 3), s1 = rot(W[t - 2], 17) ^ rot(W[t - 2], 19) ^ (W[t - 2] >>> 10);
+      W[t] = (W[t - 16] + s0 + W[t - 7] + s1) | 0;
+    }
+    var a = H[0], b = H[1], cc = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+    for (t = 0; t < 64; t++) {
+      var T1 = (h + (rot(e, 6) ^ rot(e, 11) ^ rot(e, 25)) + ((e & f) ^ (~e & g)) + K[t] + W[t]) | 0;
+      var T2 = ((rot(a, 2) ^ rot(a, 13) ^ rot(a, 22)) + ((a & b) ^ (a & cc) ^ (b & cc))) | 0;
+      h = g; g = f; f = e; e = (d + T1) | 0; d = cc; cc = b; b = a; a = (T1 + T2) | 0;
+    }
+    H = [(H[0] + a) | 0, (H[1] + b) | 0, (H[2] + cc) | 0, (H[3] + d) | 0, (H[4] + e) | 0, (H[5] + f) | 0, (H[6] + g) | 0, (H[7] + h) | 0];
+  }
+  return H.map(function (x) { return ('0000000' + (x >>> 0).toString(16)).slice(-8); }).join('');
+}
+
+/* One request in, one answer out. */
+export function answer(db, body) {
+  DB = db; CACHE_ = {};
+  try {
+    var req = JSON.parse(body || '{}');
+    // Each change is all-or-nothing: if anything goes wrong half way, nothing is kept.
+    return (db.tx || function (f) { return f(); })(function () { return handle_(req); });
+  } catch (err) {
+    CACHE_ = {};
+    return { ok: false, error: String(err && err.message || err) };
+  }
 }
