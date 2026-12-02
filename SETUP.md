@@ -63,8 +63,14 @@ The app's sign-in page opens by saying Google sign-in isn't set up yet. This par
    - App name `Book Sales`, support email: your new Google account › **Next**
    - Audience: **External** › **Next**
    - Contact email: your new Google account › **Next** › tick the agreement › **Create**.
-4. In the left menu open **Audience** › under *Publishing status* press **Publish app** › **Confirm**.
-   (Otherwise only people listed as "test users" could sign in. Sign-in only shares name and email, so Google needs no review.)
+4. **Who may sign in.** Google offers two ways; choose one:
+   - **Simplest: stay in "Testing".** Left menu **Audience** › **Test users** › **＋ Add users**, and add the Gmail
+     address of every person who will use the app (up to 100). Add new people here as well as on the app's People page.
+   - **Or publish (no test-user list).** Left menu **Branding**:
+     - Application home page: `https://YOUR-GITHUB-NAME.github.io/book-sales/`
+     - Application privacy policy link: `https://YOUR-GITHUB-NAME.github.io/book-sales/privacy.html` (this page is included)
+     - **Authorized domains** › **＋ Add domain** › `YOUR-GITHUB-NAME.github.io` (exactly that: no `https://`, no `/book-sales`)
+     - **Save**, then **Audience** › **Publish app** › **Confirm**. Sign-in only shares name and email, so Google needs no review.
 5. Left menu **Clients** › **＋ Create client**:
    - Application type: **Web application**, Name: `Book Sales`
    - **Authorized JavaScript origins** › **＋ Add URI** › `https://YOUR-GITHUB-NAME.github.io`
@@ -81,7 +87,8 @@ The app's sign-in page opens by saying Google sign-in isn't set up yet. This par
 2. **Books** › **＋ Add a Book** (or **＋ Add several** to paste a list: `Title, Language, Price`).
 3. **Home** › **＋ Add Region**. Inside the region: **＋ Add Stock**, then **＋ Add Event**.
 4. In an event: **⇄ Transfer** books in from the region, then press **Sell** on a book.
-5. **People** › **＋ Add a Person**: their name and the Google account (email) they use. Send them the app link;
+5. **People** › **＋ Add a Person**: their name and the Google account (email) they use
+   (if Google sign-in is still in "Testing", also add them as a test user, Part C step 4). Send them the app link;
    they press **Sign in with Google**. **Remove** stops someone signing in (what they recorded stays).
 6. **Settings**: the app's name, book categories, payment types and kinds of expense.
 
