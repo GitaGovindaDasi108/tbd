@@ -233,7 +233,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b336';
+var SERVER_BUILD = 'b338';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1814,9 +1814,33 @@ var SETTLING_ACTIONS = {
   markPaid:1, giveChange:1, markDelivered:1, markDeliveredBundle:1, settle:1, deliver:1
 };
 
+/* Still open business on one sale (b338, Gita: "The event is closed, but
+   because the items are still pending, they are not closed"): money still
+   owed or pending, change still owed, or a pre-order not yet handed over. */
+function salePending_(r) {
+  return pendingFlag_(r) || (Number(r.dueamt) || 0) > 0 || (Number(r.changeamt) || 0) > 0 ||
+         (String(r.type) === 'PREORDER' && !isDelivered_(r));
+}
+/* An edit of a sale (or multi-book sale) that is still pending may change it
+   at its own closed place. Returns the places it may touch; moving it into
+   ANOTHER closed place is still refused. */
+var PENDING_EDITS_ = { editSale: 1, editBundle: 1 };
+function pendingEditLocs_(action, params) {
+  var ok = {};
+  if (!PENDING_EDITS_[action]) return ok;
+  var id = action === 'editBundle' ? String(params.bundle || '') : String(params.saleId || '');
+  if (!id) return ok;
+  var rows = objectsOf_('_sales').filter(function (r) {
+    return action === 'editBundle' ? String(r.bundle) === id : String(r.saleId) === id;
+  });
+  if (rows.some(salePending_)) rows.forEach(function (r) { ok[String(r.location)] = 1; });
+  return ok;
+}
+
 function assertNotClosed_(action, params) {
   if (SETTLING_ACTIONS[action]) return;      // finishing what was already promised
   if (!MUTATING_ACTIONS[action]) return;
+  var stillOpen = pendingEditLocs_(action, params);
   var touched = [];
   ['location', 'from', 'to', 'fromLoc'].forEach(function (f) {
     if (params[f]) touched.push(String(params[f]));
@@ -1831,6 +1855,7 @@ function assertNotClosed_(action, params) {
     });
   }
   for (var i = 0; i < touched.length; i++) {
+    if (stillOpen[touched[i]]) continue;     // a pending item, at its own place
     if (isClosedLoc_(touched[i])) {
       throw new Error(locLabel_(touched[i]) + ' is closed. Reopen it first if something needs changing.');
     }

@@ -13,13 +13,15 @@ A({ action: 'sell', saleId: 'sl_pre', location: 'ev_cn', bookId: B, isPreorder: 
     legs: [{ type: 'Cash', cur: 'PLN', amt: 50 }], dueamt: 100, duecur: 'PLN', name: 'Radha', phone: '+48111', comments: 'call first', override: true });
 A({ action: 'sellBundle', location: 'ev_cn', keepBundleId: 'bn_cn', items: [{ bookId: B, pre: true }, { bookId: B, pre: true }],
     legs: [{ type: 'Cash', cur: 'PLN', amt: 200 }], name: 'Govinda', override: 'true' });
+A({ action: 'donate', saleId: 'sl_don', location: 'ev_cn', legs: [{ type: 'Cash', cur: 'PLN', amt: 20 }], name: 'Dev' });
 A({ action: 'closeLocation', kind: 'event', id: 'ev_cn', counts: {} });
 const sale = id => A({ action: 'getState' }).state.sales.find(s => s.saleId === id) || {};
 const before = sale('sl_pre');
 
-const ed = A({ action: 'editSale', saleId: 'sl_pre', type: 'PREORDER', location: 'ev_cn', bookId: B,
+// b338: only a settled sale stays locked (pending items are tested in pendingclosed.js).
+const ed = A({ action: 'editSale', saleId: 'sl_don', type: 'DONATION', location: 'ev_cn', bookId: '',
                legs: [{ type: 'Cash', cur: 'PLN', amt: 999 }], name: 'X' });
-t.push(['a full edit (money) is still refused at a closed event', !ed.ok && /closed/.test(ed.error || '')]);
+t.push(['a full edit (money) of a settled sale is still refused at a closed event', !ed.ok && /closed/.test(ed.error || '')]);
 const r = A({ action: 'editSaleNotes', saleId: 'sl_pre', name: 'Radha Dasi', phone: '+48222', comments: 'delivers Sunday' });
 if (!r.ok) console.log(r.error, JSON.stringify(before));
 t.push(['editing the name, phone and notes works at a closed event', r.ok]);
