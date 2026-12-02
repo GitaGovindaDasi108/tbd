@@ -1,0 +1,6 @@
+This chat is for my "Book Sales" app: a simple book sales app for a new team, separate from my bigger book app.
+Please read the attached HANDOFF.md first: it says what the app is, where it lives
+(GitHub repo GirirajaSwamiBooks/books, app at https://girirajaswamibooks.github.io/books/, server on Cloudflare,
+Google sign-in and a Google spreadsheet copy), the decisions I've made, and how far setup has got.
+The code is in that repo (and in the attached book-sales.zip); SETUP.md is the setup guide and DEVELOPING.md says how to add features.
+Give times in IST. Next step: create the Google OAuth client and put its Client ID in wrangler.toml, then help me sign in and connect the spreadsheet.
