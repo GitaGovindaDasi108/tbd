@@ -12,6 +12,9 @@ const R0 = st.regions[0];
 const B = st.books.find(b => !b.partnerId).id;
 c({ action: 'createRegion', regionId: 'rg_old', whLoc: 'wh_old', name: 'Old Region', currencies: 'EUR' });
 c({ action: 'adjustStockBulk', location: 'wh_old', items: [{ bookId: B, delta: 3 }], override: true });
+// b338: pending items open the full Edit; the notes-only window is for settled sales.
+c({ action: 'sell', saleId: 'sl_paid', location: 'wh_old', bookId: B, legs: [{ type: 'Cash', cur: 'EUR', amt: 5 }],
+    name: 'Syamasundara Dasa from a very long village name', phone: '+48111222333', comments: 'Paid in full', override: true });
 c({ action: 'sell', saleId: 'sl_owed', location: 'wh_old', bookId: B, legs: [{ type: 'Cash', cur: 'EUR', amt: 5 }], dueamt: 15, duecur: 'EUR',
     name: 'Syamasundara Dasa from a very long village name', phone: '+48111222333', comments: 'Will pay at the next programme', override: true });
 c({ action: 'sell', saleId: 'sl_pre', location: 'wh_old', bookId: B, isPreorder: true, legs: [{ type: 'Cash', cur: 'EUR', amt: 20 }], name: 'Lalita', override: true });
@@ -48,7 +51,7 @@ let bad = 0;
     await page.goto('http://app.test/index.html?practice'); await page.waitForTimeout(2500);
     await page.evaluate(() => goTo('region', 'rg_old')); await page.waitForTimeout(600);
     t.push(['the closed note says notes can still be edited', /names, phones and notes/.test(await page.textContent('.closed-note'))]);
-    await page.evaluate(() => document.querySelector('[data-act="editsale"][data-id="sl_owed"]').click()); await page.waitForTimeout(400);
+    await page.evaluate(() => document.querySelector('[data-act="editsale"][data-id="sl_paid"]').click()); await page.waitForTimeout(400);
     const mo = await page.evaluate(() => { const m = document.querySelector('#modal');
       const over = [...m.querySelectorAll('*')].filter(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'auto' && e.tagName !== 'TEXTAREA' && e.tagName !== 'INPUT').map(e => e.className || e.tagName);
       return { title: m.querySelector('h3').textContent, name: (m.querySelector('#snName')||{}).value, money: !!m.querySelector('#pamt, #ptype, #dueamt'),
@@ -59,22 +62,17 @@ let bad = 0;
     t.push(['…and nothing overflows (' + mo.over.join() + ')', !mo.over.length && !mo.page]);
     await page.screenshot({ path: path.join(require('os').tmpdir(), 'tbs-b322-notes-' + W + '.png') });
     await page.fill('#snCom', 'Paying on Sunday ' + W); await page.click('#snSave'); await page.waitForTimeout(1200);
-    const s = sale('sl_owed');
+    const s = sale('sl_paid');
     t.push(['saving changes the notes on the server', s.comments === 'Paying on Sunday ' + W]);
-    t.push(['…and leaves the money as it was', Number(s.p1amt) === 5 && Number(s.dueamt) === 15]);
-    // A pre-order's name can't be emptied: it has to be traced to the person.
-    await page.evaluate(() => document.querySelector('[data-act="editsale"][data-id="sl_pre"]').click()); await page.waitForTimeout(400);
-    await page.fill('#snName', ''); await page.click('#snSave'); await page.waitForTimeout(300);
-    t.push(['a pre-order still needs a name', /name/.test(await page.textContent('#modalErr'))]);
-    await page.evaluate(() => closeModal());
+    t.push(['…and leaves the money as it was', Number(s.p1amt) === 5]);
     // Delete is still refused.
     await page.evaluate(() => document.querySelector('[data-act="delsale"][data-id="sl_owed"]').click()); await page.waitForTimeout(300);
     t.push(['Delete is still refused at a closed place', !!sale('sl_owed').saleId]);
     // The live app is unchanged: Edit there still says the place is closed.
     await page.goto('http://app.test/index.html'); await page.waitForTimeout(2500);
     await page.evaluate(() => goTo('region', 'rg_old')); await page.waitForTimeout(600);
-    await page.evaluate(() => document.querySelector('[data-act="editsale"][data-id="sl_owed"]').click()); await page.waitForTimeout(400);
-    t.push(['live: Edit at a closed place is still refused (no change there yet)', !(await page.$('#snCom'))]);
+    await page.evaluate(() => document.querySelector('[data-act="editsale"][data-id="sl_paid"]').click()); await page.waitForTimeout(400);
+    t.push(['live: Edit of a settled sale at a closed place is still refused', !(await page.$('#snCom'))]);
   } catch (e) { t.push(['ran without error: ' + e.message, false]); }
   t.push(['no page errors (' + errors.join(' | ') + ')', !errors.length]);
   t.forEach(([w, ok]) => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + W + 'px ' + w); });
