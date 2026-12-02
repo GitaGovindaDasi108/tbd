@@ -2584,7 +2584,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b338</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b339</span>
     <button class="btn-refresh" data-act="whoami" id="whoBtn" style="display:none"></button>
     <button class="btn-refresh" data-act="report" id="reportBtn" title="Copy a summary to send on WhatsApp">📋 Report</button>
     <button class="btn-refresh" data-act="viewmode" id="viewBtn" title="Show everything as cards or as a compact list">☰ List view</button>
@@ -6033,10 +6033,10 @@ function renderTabs(){
         ? '✓ Closed and settled — everything here is final.'
         : '• Closed, but still has payments or pre-orders outstanding.'}
       <span class="cn-sub">${shut==='complete'
-        ? (PRACTICE ? 'Records stay visible. Sales and money can’t change until it is reopened; names, phones and notes still can (Edit).'
-                    : 'Records stay visible; nothing can be changed until it is reopened.')
-        : (PRACTICE ? 'Anything still pending (payments owed, change owed, pre-orders) can still be edited, delivered or marked received; other sales keep only their names, phones and notes editable. It becomes fully closed once nothing is outstanding.'
-                    : 'Anything still pending (payments owed, change owed, pre-orders) can still be edited, delivered or marked received. It becomes fully closed once nothing is outstanding.')}</span></div>`;
+        ? (PRACTICE ? 'Records stay visible. Pre-orders, delivered or not, can still be edited; other sales and money can’t change until it is reopened, but their names, phones and notes still can (Edit).'
+                    : 'Records stay visible. Pre-orders, delivered or not, can still be edited; nothing else can change until it is reopened.')
+        : (PRACTICE ? 'Anything still pending (payments owed, change owed, pre-orders) and delivered pre-orders can still be edited, delivered or marked received; other sales keep only their names, phones and notes editable. It becomes fully closed once nothing is outstanding.'
+                    : 'Anything still pending (payments owed, change owed, pre-orders) and delivered pre-orders can still be edited, delivered or marked received. It becomes fully closed once nothing is outstanding.')}</span></div>`;
   }
   $('#locTabs').innerHTML=h;
 
@@ -24423,7 +24423,8 @@ document.addEventListener('click',e=>{
     const recs = a==='editbundle' ? (STATE.sales||[]).filter(x=>x.bundle===t.dataset.bundle)
                                   : (STATE.sales||[]).filter(x=>x.saleId===t.dataset.id);
     const rec = recs[0];
-    if(rec && recs.some(salePending)) pendingEdit = true;
+    // A delivered pre-order too (b339, Gita: "edit pre-orders even after they're fulfilled").
+    if(rec && recs.some(x=>salePending(x) || wasPreorderSale(x))) pendingEdit = true;
     else if(PRACTICE && rec && closureOf(rec.location)){ saleNotesModal(rec, a==='editbundle' ? t.dataset.bundle : ''); return; }
   }
   if(!pendingEdit && isClosedHere() && CLOSED_STOP.has(a)){ closedSay(); return; }
