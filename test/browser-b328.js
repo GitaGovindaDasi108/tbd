@@ -185,9 +185,36 @@ const API = 'http://api.test/';
     // Pending Expense from a transfer: kept on the person's To Do.
     await pg.evaluate(() => pendExpAdd({ id: 'pe1', ts: new Date().toISOString(), location: 'rg_my', category: 'Shipping', desc: 'Shipping: 3 books from Vrindavana to Mayapur', cur: 'INR' }));
     await pg.waitForTimeout(1500);
+    // b340: it shows only where it belongs, so look at Mayapur, where the books went.
+    await pg.evaluate(() => goTo('region', 'rg_my')); await pg.waitForTimeout(800);
     t.push(['a Pending Expense shows on the To Do', await pg.evaluate(() => /Pending Expenses/.test(document.querySelector('#todoPanel').textContent) && /from Vrindavana to Mayapur/.test(document.querySelector('#pexpList').textContent))]);
     t.push(['…and is kept with the person', await pg.evaluate(() => (ME.prefs.pendExp || []).length === 1)]);
     await pg.screenshot({ path: shot('todo-390') });
+    /* b340 (Gita, 2 Dec): "The pending cost for shipping books is on every
+       to-do list. It should only be on universal apps or the cities involved." */
+    await pg.evaluate(() => pendExpAdd({ id: 'pe2', ts: new Date().toISOString(), location: 'rg_my', category: 'Shipping',
+      desc: 'Shipping: 2 books from Vrindavana to Mayapur', cur: 'INR', at: [{ loc: 'wh_in', seasonId: STATE.activeSeason }, { loc: 'wh_my', seasonId: STATE.activeSeason }] }));
+    await pg.waitForTimeout(1500);
+    const pexN = () => pg.evaluate(() => { const p = document.querySelector('#todoPanel');
+      return (p && p.style.display !== 'none') ? document.querySelectorAll('#pexpList .pe-item').length : 0; });
+    t.push(['b340: at Mayapur (where they went) both show', await pexN() === 2]);
+    await pg.evaluate(() => goTo('region', 'rg_in')); await pg.waitForTimeout(800);
+    t.push(['b340: at Vrindavana (where they came from) only the one that knows it shows', await pexN() === 1]);
+    await pg.evaluate(() => goTo('event', 'ev_k')); await pg.waitForTimeout(800);
+    t.push(['b340: at an event not involved, none show', await pexN() === 0]);
+    await pg.evaluate(() => goTo('season')); await pg.waitForTimeout(800);
+    t.push(['b340: the season page shows both', await pexN() === 2]);
+    t.push(['b340: Earthly HQ\'s page shows them all', await pg.evaluate(() => { const a = STATE.activeSeason, l = CUR_LEVEL;
+      STATE.activeSeason = HQ_ID; CUR_LEVEL = 'season'; const n = pendExps().filter(pendExpHere).length; STATE.activeSeason = a; CUR_LEVEL = l; return n === 2; })]);
+    await pg.evaluate(() => xfShipCost({ on: true, unknown: true, cur: 'INR' },
+      { kind: 'region', loc: 'wh_in', seasonId: STATE.activeSeason, regionId: 'rg_in', name: 'Vrindavana' },
+      { kind: 'region', loc: 'wh_my', seasonId: STATE.activeSeason, regionId: 'rg_my', name: 'Mayapur' }, 4, '', 'Mx340'));
+    await pg.waitForTimeout(1500);
+    t.push(['b340: a transfer\'s "I don\'t know yet" remembers both places', await pg.evaluate(() => {
+      const x = pendExps().slice(-1)[0] || {}; return (x.at || []).map(a => a.loc).join() === 'wh_in,wh_my'; })]);
+    t.push(['b340: a To Do with a Pending Expense still fits at 390px', await fits(pg)]);
+    await pg.screenshot({ path: shot('todo-season-390') });
+    await pg.evaluate(() => goTo('region', 'rg_my')); await pg.waitForTimeout(800);
     // Cost per Book opens for Universal.
     await pg.evaluate(() => costPerBookModal()); await pg.waitForTimeout(1500);
     t.push(['Cost per Book opens', await pg.evaluate(() => /Cost per Book/.test(document.querySelector('#modal').textContent))]);

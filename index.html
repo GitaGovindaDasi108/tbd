@@ -2584,7 +2584,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b339</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b340</span>
     <button class="btn-refresh" data-act="whoami" id="whoBtn" style="display:none"></button>
     <button class="btn-refresh" data-act="report" id="reportBtn" title="Copy a summary to send on WhatsApp">📋 Report</button>
     <button class="btn-refresh" data-act="viewmode" id="viewBtn" title="Show everything as cards or as a compact list">☰ List view</button>
@@ -8372,7 +8372,7 @@ let TODO_LISTS = null;
 function renderTodo(lists){
   const panel = $('#todoPanel'); if(!panel) return 0;
   const counts = plainSeller() ? [] : mismatchesHere().filter(m=>m.status==='open');
-  const all = TODO_LISTS = {pending:lists.pending, pre:lists.pre, change:lists.change, counts, pexp: SHIP_ON ? pendExps() : []};
+  const all = TODO_LISTS = {pending:lists.pending, pre:lists.pre, change:lists.change, counts, pexp: SHIP_ON ? pendExps().filter(pendExpHere) : []};
   const live = TODO_TABS.filter(x=>all[x.key].length);
   panel.style.display = live.length ? '' : 'none';
   if(!live.length) return 0;
@@ -22892,12 +22892,14 @@ function xfShipCost(ship, f, t, n, shipId, movePrefix){
   const place = t.kind==='event' ? t.loc : (t.seasonId===HQ_ID ? HQ_REGION : t.regionId);
   const what = 'Shipping: ' + n + ' book' + (n===1?'':'s') + ' from ' + placeLabel(f) + ' to ' + placeLabel(t);
   const exp = {location:place, category:'Shipping', desc:what, cur:ship.cur};
+  // The two places involved, so the Pending Expense shows only there (b340).
+  const at = [f, t].filter(Boolean).map(p=>({loc:p.loc, seasonId:p.seasonId}));
   if(shipId) exp.bookLink = {k:'ship', sh:shipId};
   /* Books that arrive at once (b330, Gita: "Shipping costs should raise the
      per-book price for that shipment"): the cost goes on the copies moved
      in this transfer, shared by weight (Code.gs bookCostCalc_, k 'tx'). */
   else if(movePrefix) exp.bookLink = {k:'tx', src:'m:' + movePrefix};
-  if(ship.unknown){ pendExpAdd(Object.assign({id:'pe' + Date.now().toString(36), ts:new Date().toISOString()}, exp)); return; }
+  if(ship.unknown){ pendExpAdd(Object.assign({id:'pe' + Date.now().toString(36), ts:new Date().toISOString(), at}, exp)); return; }
   exp.amt = ship.amt;
   if(ship.reimb){ setTimeout(()=>expensesModal(null, null, Object.assign({kind:'reimburse', mine:true}, exp)), 0); return; }
   post({action:'expSave', id:expId('X'), kind:'record', date:new Date().toISOString().slice(0,10), receipts:[], payTo:{}, by:whoAmI(), ...exp})
@@ -22910,6 +22912,28 @@ async function pendExpSet(list){
   try{ const r = await post({action:'setMyPref', key:'pendExp', value:list.length ? list : null}); if(r && r.result) ME = r.result; }
   catch(e){ toast('Could not keep that on your To Do: ' + e.message, true); }
   try{ renderBottom(); }catch(e){ try{ renderAll(); }catch(e2){} }
+}
+/* Where a Pending Expense shows (b340, Gita: "The pending cost for shipping
+   books is on every to-do list. It should only be on universal apps or the
+   cities involved"): Earthly HQ's own page, and any page that covers one of
+   the two places the books went between (that event, its region's page, its
+   season's page). One kept from before b340 knows only where the books went. */
+function pendExpPlaces(x){
+  if(Array.isArray(x.at) && x.at.length) return x.at;
+  const loc = String(x.location||'');
+  const r = (STATE.allRegions||STATE.regions||[]).find(y=>y.regionId===loc);
+  if(r) return [{loc:r.whLoc, seasonId:r.seasonId}];
+  const e = (STATE.allEvents||STATE.events||[]).find(y=>y.eventId===loc);
+  const er = e && (STATE.allRegions||STATE.regions||[]).find(y=>y.regionId===e.regionId);
+  return [{loc, seasonId: er ? er.seasonId : ''}];
+}
+function pendExpHere(x){
+  if(isHQ() && CUR_LEVEL==='season') return true;           // Earthly HQ sees them all
+  return pendExpPlaces(x).some(p=>{
+    if(CUR_LEVEL==='season') return !p.seasonId || p.seasonId===STATE.activeSeason;
+    if(CUR_LEVEL==='region') return locsInRegion(CUR_REGION).includes(p.loc);
+    return p.loc===CUR_LOC;
+  });
 }
 function pendExpAdd(x){ pendExpSet(pendExps().concat([x])); toast('Added to your To Do as a Pending Expense'); }
 function pendExpItemHTML(x){
