@@ -233,7 +233,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b338';
+var SERVER_BUILD = 'b339';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1821,6 +1821,13 @@ function salePending_(r) {
   return pendingFlag_(r) || (Number(r.dueamt) || 0) > 0 || (Number(r.changeamt) || 0) > 0 ||
          (String(r.type) === 'PREORDER' && !isDelivered_(r));
 }
+/* A pre-order stays editable at a closed place after it is delivered too
+   (b339, Gita: "the ability to edit pre-orders even after they're fulfilled
+   in a closed event"). A delivered pre-order is filed as a SALE and only a
+   delivery stamps dsource, so that is how it is known. */
+function closedEditable_(r) {
+  return salePending_(r) || (String(r.type) === 'SALE' && !!String(r.dsource || ''));
+}
 /* An edit of a sale (or multi-book sale) that is still pending may change it
    at its own closed place. Returns the places it may touch; moving it into
    ANOTHER closed place is still refused. */
@@ -1833,7 +1840,7 @@ function pendingEditLocs_(action, params) {
   var rows = objectsOf_('_sales').filter(function (r) {
     return action === 'editBundle' ? String(r.bundle) === id : String(r.saleId) === id;
   });
-  if (rows.some(salePending_)) rows.forEach(function (r) { ok[String(r.location)] = 1; });
+  if (rows.some(closedEditable_)) rows.forEach(function (r) { ok[String(r.location)] = 1; });
   return ok;
 }
 
@@ -9984,8 +9991,10 @@ var ACTIVITY_HEADERS = ['id','ts','season','who','action','text','locs','regions
 var ACTIVITY_SKIP = {
   /* Edits to a sale and marking one paid are logged since b295 (Gita: an edited
      payment "did not show up in the activity log"); a new sale stays in the sales log only. */
-  sell:1, sellBundle:1, deleteBundle:1, markDeliveredBundle:1,
-  donate:1, uncatSale:1, deleteSale:1, markDelivered:1, giveChange:1, setUsdActual:1,
+  /* Delivering a pre-order is logged since b339 (Gita: "Pre-order fulfillments
+     need to be in the activity log"). */
+  sell:1, sellBundle:1, deleteBundle:1,
+  donate:1, uncatSale:1, deleteSale:1, giveChange:1, setUsdActual:1,
   settle:1, deliver:1, undoActivity:1, undoActivityPart:1, saveCloseDraft:1,
   handoverCash:1, handoverAnswer:1    // a record of its own, like a sale
 };
@@ -10097,6 +10106,10 @@ function activityBefore_(action, p) {
       _activityBefore = { books: r ? (r.books || []).slice() : [] };
     }
     if (SALE_EDITS_[action]) _activityBefore = { sale: saleSnap_(action, p) };
+    if (action === 'markDeliveredBundle') {
+      _activityBefore = { pre: bundleMembers_(p.bundle).filter(function (m) {
+        return String(m.type) === 'PREORDER' && !isDelivered_(m); }).map(function (m) { return String(m.saleId); }) };
+    }
   } catch (e) { _activityBefore = null; }
 }
 
@@ -10174,6 +10187,22 @@ function describe_(action, p, result, moves, who) {
                   ' (not counted in this region’s sales or cash)',
             undo: { type: 'fulfill', saleId: String(p.remoteSaleId), ids: ids } };
       if (fro.location) locs[String(fro.location)] = 1;
+      break;
+    }
+    case 'markDelivered': case 'markDeliveredBundle': {
+      var dIds = action === 'markDelivered' ? [String(p.saleId || '')] : ((_activityBefore && _activityBefore.pre) || []);
+      var dRows = objectsOf_('_sales').filter(function (x) { return dIds.indexOf(String(x.saleId)) >= 0; });
+      if (!dRows.length) return null;
+      var dt = {};
+      dRows.forEach(function (x) { dt[String(x.bookId)] = (dt[String(x.bookId)] || 0) + 1; });
+      var d0 = dRows[0];
+      var dWhat = dRows.length > 1 ? plural_(dRows.length, 'pre-order') + ' (' + titlesText_(dt) + ')'
+                                   : 'a pre-order: ' + bookName_(String(d0.bookId || ''));
+      d = { text: 'Delivered ' + dWhat + (d0.name ? ' for ' + d0.name : '') + ' at ' + locLabel_(String(d0.location)) +
+                  (p.fromStock === false || p.fromStock === 'false' ? ', from outside the system'
+                    : ', from ' + locLabel_(String(d0.dfrom || p.fromLoc || homeWarehouse_(String(d0.location))))) };
+      locs[String(d0.location)] = 1;
+      if (d0.dfrom) locs[String(d0.dfrom)] = 1;
       break;
     }
     case 'editShipment':   d = { text: 'Changed a shipment’s details' }; break;
