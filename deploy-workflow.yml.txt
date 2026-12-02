@@ -1,0 +1,54 @@
+# Every time a change reaches the main branch (or by hand: Actions ›
+# "Deploy" › Run workflow) this puts the app live:
+#   - the screens (public/) on GitHub Pages
+#   - the server (server/) on Cloudflare
+#
+# Needs, once:
+#   Settings › Pages › Source: "GitHub Actions"
+#   Settings › Secrets and variables › Actions:
+#     CLOUDFLARE_API_TOKEN   a Cloudflare API token ("Edit Cloudflare Workers" template)
+#     CLOUDFLARE_ACCOUNT_ID  your Cloudflare account ID
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency: deploy
+
+jobs:
+  server:
+    name: Server on Cloudflare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check the app's rules
+        run: node test/server.js && node test/google.cjs
+      - name: Deploy
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: '4.20.0'
+
+  screens:
+    name: Screens on GitHub Pages
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+      - id: pages
+        uses: actions/deploy-pages@v4

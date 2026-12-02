@@ -38,7 +38,7 @@ Allow about 40 minutes. Do the parts in this order.
    (the folders `public`, `server`, `google`, `test` and the other files) and drag it in. Press **Commit changes**.
 3. The hidden `.github` folder usually doesn't upload, so make that file by hand:
    **Add file › Create new file**, type the name `.github/workflows/deploy.yml`, paste in the contents of
-   that file from the zip (open it with a text editor), and **Commit changes**.
+   the file **deploy-workflow.yml.txt** from the zip (a visible copy; open it with a text editor), and **Commit changes**.
 4. **Settings › Pages** (left side): under *Build and deployment*, set **Source** to **GitHub Actions**.
 5. **Settings › Secrets and variables › Actions › New repository secret**, add two secrets:
    - Name `CLOUDFLARE_API_TOKEN`, value: the token from Part A.
