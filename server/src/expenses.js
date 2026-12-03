@@ -211,7 +211,7 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
     if (same) return { id: same.id };
     const id = 'fp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     all[id] = { id, name, parent: pid };
-    kv.setProp('finPlaces', JSON.stringify(all));
+    setP('finPlaces', JSON.stringify(all));
     actLog(w, {}, 'finPlaceAdd', 'Added “' + name + '” as a Finance-only place', null);
     return { id };
   }
@@ -226,7 +226,7 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
     if (p.remove) {
       if (used) throw new Error('“' + fp.name + '” has ' + used + ' expense' + (used === 1 ? '' : 's') + ' recorded there. Move ' + (used === 1 ? 'it' : 'them') + ' to another place first.');
       delete all[id];
-      kv.setProp('finPlaces', JSON.stringify(all));
+      setP('finPlaces', JSON.stringify(all));
       actLog(w, {}, 'finPlaceEdit', 'Removed “' + fp.name + '” as a Finance-only place', null);
       return { id, removed: true };
     }
@@ -243,7 +243,7 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
       throw new Error('There is already a Finance-only place called “' + name + '” there.');
     const was = fp.name;
     all[id] = { id, name, parent: pid };
-    kv.setProp('finPlaces', JSON.stringify(all));
+    setP('finPlaces', JSON.stringify(all));
     actLog(w, {}, 'finPlaceEdit', was === name ? 'Moved the Finance-only place “' + name + '”' : 'Renamed the Finance-only place “' + was + '” to “' + name + '”', null);
     return { id, used };
   }
@@ -293,7 +293,7 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
     if (!name) throw new Error('Type the new kind of expense.');
     const cur = getCats();
     if (name.toLowerCase() !== 'other' && !cur.some(c => c.toLowerCase() === name.toLowerCase())) {
-      kv.setProp('expCats', JSON.stringify(cur.concat([name]).slice(0, 200)));
+      setP('expCats', JSON.stringify(cur.concat([name]).slice(0, 200)));
       actLog(w, {}, 'expCatAdd', 'Added “' + name + '” as a kind of expense', null);
     }
     return catList();
@@ -302,7 +302,7 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
     if (!mayPay(w)) throw new Error('Only Finance can remove kinds of expense.');
     const name = clip(p.name, 60), cur = getCats();
     if (!cur.some(c => c === name)) throw new Error('There is no kind of expense called that.');
-    kv.setProp('expCats', JSON.stringify(cur.filter(c => c !== name)));
+    setP('expCats', JSON.stringify(cur.filter(c => c !== name)));
     actLog(w, {}, 'expCatGone', 'Removed “' + name + '” as a kind of expense (expenses already saved keep it)', null);
     return catList();
   }
@@ -319,7 +319,7 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
     if (!name) throw new Error('Type the new payment type.');
     const cur = getPays();
     if (!/^(gift|other)$/i.test(name) && !cur.some(c => c.toLowerCase() === name.toLowerCase())) {
-      kv.setProp('expPays', JSON.stringify(cur.concat([name]).slice(0, 100)));
+      setP('expPays', JSON.stringify(cur.concat([name]).slice(0, 100)));
       actLog(w, {}, 'expPayAdd', 'Added “' + name + '” as a way an expense was paid', null);
     }
     return payList();
@@ -328,7 +328,7 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
     if (!mayPay(w)) throw new Error('Only Finance can remove payment types.');
     const name = clip(p.name, 40), cur = getPays();
     if (!cur.some(c => c === name)) throw new Error('There is no payment type called that.');
-    kv.setProp('expPays', JSON.stringify(cur.filter(c => c !== name)));
+    setP('expPays', JSON.stringify(cur.filter(c => c !== name)));
     actLog(w, {}, 'expPayGone', 'Removed “' + name + '” as a way an expense was paid (expenses already saved keep it)', null);
     return payList();
   }
@@ -612,7 +612,7 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
     if (parts.length === 1) Object.assign(row, { cur: parts[0].cur, amt: parts[0].amt }); else row.parts = parts;
     const i = all.findIndex(c => c.id === id), was = i >= 0 ? all[i] : null;
     if (i >= 0) all[i] = row; else all.push(row);
-    kv.setProp('finConv', JSON.stringify(all.slice(-2000)));
+    setP('finConv', JSON.stringify(all.slice(-2000)));
     // Delete in the Activity Log (b296, Gita): an added one goes, a changed one goes back to what it was.
     actLog(w, { seasonId: pl.seasonId, regionId: pl.regionId, location: pl.id }, 'finConv',
       'Dollars received: ' + convText(row).replace(' fetched', ' from ' + labelOf(w.P, pl) + ' fetched'), { type: 'exp', op: 'convSet', id, was });
@@ -621,7 +621,7 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
   function convDel(w, p) {
     if (!mayPay(w)) throw new Error('Only Finance can change dollars received.');
     const id = clip(p.id, 40), all = getConvs(), gone = all.find(c => c.id === id);
-    kv.setProp('finConv', JSON.stringify(all.filter(c => c.id !== id)));
+    setP('finConv', JSON.stringify(all.filter(c => c.id !== id)));
     if (gone) actLog(w, {}, 'finConv', 'Dollars received removed: ' + convText(gone), { type: 'exp', op: 'convDel', id, was: gone });
     return finData(w);
   }
@@ -639,7 +639,7 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
     if (!k) throw new Error('Seasons, regions or events?');
     const id = clip(p.id, 60), v = clip(p.series, 80);
     if (v) cur[k][id] = v; else delete cur[k][id];
-    kv.setProp('finSeries', JSON.stringify(cur));
+    setP('finSeries', JSON.stringify(cur));
     return finData(w);
   }
 
@@ -699,12 +699,12 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
       if ((from && !DAY.test(from)) || (to && !DAY.test(to))) throw new Error('Those dates could not be read.');
       if (from && to && to < from) throw new Error('The end date is before the start date.');
       if (from || to) d[k][id] = Object.assign({}, from ? { from } : {}, to ? { to } : {}); else delete d[k][id];
-      kv.setProp('placeDates', JSON.stringify(d));
+      setP('placeDates', JSON.stringify(d));
     }
     if (p.series !== undefined) {
       const cur = cleanSeries(parse(kv.getProp('finSeries'), {})), v = clip(p.series, 80);
       if (v) cur[k][id] = v; else delete cur[k][id];
-      kv.setProp('finSeries', JSON.stringify(cur));
+      setP('finSeries', JSON.stringify(cur));
     }
     return placeMetaGet(w);
   }
@@ -856,7 +856,7 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
     // A link sent to one person is used up once their expenses are in (`more`: others follow in the same sending).
     if (w.open && !old && !p.more) {
       const L = getLinks();
-      if (L[w.link] && L[w.link].once) { L[w.link].used = id; L[w.link].usedAt = new Date(now()).toISOString(); kv.setProp('reimbLinks', JSON.stringify(L)); }
+      if (L[w.link] && L[w.link].once) { L[w.link].used = id; L[w.link].usedAt = new Date(now()).toISOString(); setP('reimbLinks', JSON.stringify(L)); }
     }
     return shown(row);
   }
@@ -884,7 +884,7 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
     if (p.weights && typeof p.weights === 'object') {
       const W = parse(kv.getProp('bookWeights'), {}) || {};
       Object.keys(p.weights).slice(0, 200).forEach(b => { const g = Math.round(Number(p.weights[b]) || 0); if (g > 0 && g < 100000) W[clip(b, 40)] = g; });
-      kv.setProp('bookWeights', JSON.stringify(W));
+      setP('bookWeights', JSON.stringify(W));
     }
     return JSON.stringify(out);
   }
@@ -914,7 +914,7 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
     if (!mayPay(w)) throw new Error('Only Finance can change the book weights.');
     const W = {};
     Object.keys(p.weights || {}).slice(0, 500).forEach(b => { const g = Math.round(Number(p.weights[b]) || 0); if (g > 0 && g < 100000) W[clip(b, 40)] = g; });
-    kv.setProp('bookWeights', JSON.stringify(W));
+    setP('bookWeights', JSON.stringify(W));
     actLog(w, {}, 'bookWeightsSet', 'Book weights changed (' + Object.keys(W).length + ' titles)', null);
     return { weights: W };
   }
@@ -988,7 +988,7 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
   }
   function rulesSet(w, p) {
     if (!mayPay(w)) throw new Error('Only Finance can change these settings.');
-    kv.setProp('reimbRules', JSON.stringify(cleanRules(p.rules)));
+    setP('reimbRules', JSON.stringify(cleanRules(p.rules)));
     actLog(w, {}, 'expRulesSet', 'Changed the reimbursement settings', null);
     return rulesGet(w);
   }
@@ -999,7 +999,7 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
     if (!name || !allMethods(facts(), true).some(m => m.toLowerCase() === name.toLowerCase())) throw new Error('There is no way of paying back called that.');
     let gone = getGone().filter(g => g.toLowerCase() !== name.toLowerCase());
     if (p.gone) gone.push(name);
-    kv.setProp('reimbGone', JSON.stringify(gone.slice(0, 100)));
+    setP('reimbGone', JSON.stringify(gone.slice(0, 100)));
     actLog(w, {}, 'expMethodGone', (p.gone ? 'Removed “' : 'Brought back “') + name + '” as a way of paying back', null);
     return rulesGet(w);
   }
@@ -1028,7 +1028,7 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
     const to = toName ? { name: toName, email: toEmail, phone: toPhone } : null;
     L[key] = Object.assign({ place, label: clip(p.label, 80) || toName, by: w.name, at: new Date(now()).toISOString(), off: false },
       to ? { to, once: true } : {});
-    kv.setProp('reimbLinks', JSON.stringify(L));
+    setP('reimbLinks', JSON.stringify(L));
     const pl = place ? placeOf(w.P, place) : null;
     actLog(w, pl ? { seasonId: pl.seasonId, regionId: pl.regionId, location: pl.id } : {}, 'expLinkMake',
       'Made a reimbursement link' + (toName ? ' for ' + toName : '') + (pl ? ' (' + labelOf(w.P, pl).split(' · ')[0] + ')' : ''), null);
@@ -1037,7 +1037,7 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
   function linkOff(w, p) {
     if (!isFin(w)) throw new Error('Reimbursement links are for Finance.');
     const L = getLinks(), k = clip(p.key, 60);
-    if (L[k]) { L[k].off = p.on ? false : true; delete L[k].ask; if (p.on) { delete L[k].used; delete L[k].usedAt; } kv.setProp('reimbLinks', JSON.stringify(L)); }
+    if (L[k]) { L[k].off = p.on ? false : true; delete L[k].ask; if (p.on) { delete L[k].used; delete L[k].usedAt; } setP('reimbLinks', JSON.stringify(L)); }
     return linkList(w);
   }
   /* Deleting a link (b291, Gita): gone from the list for good; anything already
@@ -1045,7 +1045,7 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
   function linkDel(w, p) {
     if (!isFin(w)) throw new Error('Reimbursement links are for Finance.');
     const L = getLinks(), k = clip(p.key, 60);
-    if (L[k]) { delete L[k]; kv.setProp('reimbLinks', JSON.stringify(L)); }
+    if (L[k]) { delete L[k]; setP('reimbLinks', JSON.stringify(L)); }
     return linkList(w);
   }
   /* What the form needs to say at the top: which place, if one. */
@@ -1085,7 +1085,7 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
       if (!mayPay(w)) throw new Error('Only Finance can change dollars received.');
       const all = getConvs().filter(c => c.id !== u.id);
       if (u.was && u.was.id) all.push(u.was);
-      kv.setProp('finConv', JSON.stringify(all.slice(-2000)));
+      setP('finConv', JSON.stringify(all.slice(-2000)));
     } else if (u.op === 'add') remove(w, { id: u.id });
     else if (u.op === 'mark') mark(w, { id: u.id, status: 'pending' });
     else if (u.op === 'delete') {
@@ -1167,7 +1167,7 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
       if (v === null || typeof v !== 'object') return;
       // Places' dates and series: practice's, over anything live already has for the same place.
       if (k === 'placeDates' || k === 'finSeries') { const cur = parse(kv.getProp(k), {}); v = Object.assign({}, cur && typeof cur === 'object' ? cur : {}, v); }
-      kv.setProp(k, JSON.stringify(v)); set.push(k);
+      setP(k, JSON.stringify(v)); set.push(k);
     });
     app.cacheClear_();
     actLog(w, {}, 'finCarryIn', 'Brought from practice: ' + words + ' rewritten wording' + (words === 1 ? '' : 's') +
@@ -1183,6 +1183,8 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
     placeMetaGet, placeMetaSet, expUndo: undo, finConvSet: convSet, finConvDel: convDel, finCarryOut: carryOut, finCarryIn: carryIn,
     bookCostOpts, bookCostSales, bookWeightsSet };
   /* One request: who is asking, then the action. */
+  /* Every Finance setting saved here is noted first, so ↶ can put it back (b347). */
+  function setP(k, v) { try { app.jrnPropTouch_(k); } catch (e) {} kv.setProp(k, v); }
   function handle(action, p, me, linkKey) {
     /* A closed link (b272, Gita): its page says so and offers "Request for
        this to be reactivated", which Finance sees as a red dot on Links. */
@@ -1191,7 +1193,7 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
       if (l && (l.off || l.used)) {
         if (action === 'expLinkInfo') return { closed: l.used && !l.off ? 'used' : 'off', asked: !!l.ask, to: l.to ? { name: l.to.name } : null };
         l.ask = { at: new Date(now()).toISOString(), name: clip(p.name, 60) || (l.to && l.to.name) || '', note: clip(p.note, 300) };
-        kv.setProp('reimbLinks', JSON.stringify(L));
+        setP('reimbLinks', JSON.stringify(L));
         actLog({ name: 'reimbursement link', open: true }, {}, 'expLinkAsk', 'Asked for a reimbursement link to be reactivated' + (l.ask.name ? ' (' + l.ask.name + ')' : ''), null);
         try { app.bumpRev_(); } catch (e) {}
         return { asked: true };
@@ -1208,5 +1210,5 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
     if (!READS[action]) { try { app.bumpRev_(); } catch (e) {} }
     return out;
   }
-  return { handle, sweep, isAction: a => Object.prototype.hasOwnProperty.call(ACTIONS, a), effective, METHOD_FIELDS };
+  return { handle, sweep, isAction: a => Object.prototype.hasOwnProperty.call(ACTIONS, a), isRead: a => !!READS[a], effective, METHOD_FIELDS };
 }
