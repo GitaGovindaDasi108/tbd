@@ -2604,7 +2604,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b345</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b346</span>
     <button class="btn-refresh" data-act="whoami" id="whoBtn" style="display:none"></button>
     <button class="btn-refresh" data-act="report" id="reportBtn" title="Copy a summary to send on WhatsApp">📋 Report</button>
     <button class="btn-refresh" data-act="viewmode" id="viewBtn" title="Show everything as cards or as a compact list">☰ List view</button>
@@ -22354,7 +22354,7 @@ function shipLandsAt(x){
    carrying", and the lists stay editable: "Someone promises to take 5, but
    they only take 4"). The shipment and its one shipping cost stay whole;
    each carrier gets a tick box, and ticking it brings their books in. */
-const SHIP_PARTS_ON = PRACTICE;
+const SHIP_PARTS_ON = true;   // live since b346 (Gita, 3 Dec: "Push it live")
 function shipPartList(x){ return SHIP_PARTS_ON ? (x.parts||[]).filter(p=>p && p.carrier) : []; }
 function shipPartN(p){ return Object.values(p.items||{}).reduce((t,q)=>t+(Number(q)||0),0); }
 function shipPartBooks(p){
