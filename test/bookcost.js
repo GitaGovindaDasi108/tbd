@@ -137,6 +137,27 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   t.push(['…Delhi 280 and Surat 20', near(g('rg_in').amt, 28000, 0.5) && near(g('rg_su').amt, 2000, 0.5)]);
   t.push(['…HQ\'s History: the bill, then 300 to Delhi', gh.bh && gh.bh.length === 2 && gh.bh[0].a === 100000 && gh.bh[1].n === 300 && gh.bh[1].w === 'Delhi' && near(gh.bh[1].a, -30000, 0.5)]);
   t.push(['…Delhi\'s: 300 in from Earthly HQ, 20 on to Surat', (g('rg_in').bh || []).map(h => h.n + h.w + Math.round(h.a)).join() === '300Earthly HQ30000,20Surat-2000']);
+  /* b342 (Gita, 3 Dec): "I just shipped 96 books from Earthly HQ to Vrindavan
+     ... it cost 2000, and that it is ... If I send anything to Madurai, that
+     should just be included in the per-book cost, but there should be no
+     further transactions on that 96 book shipping cost." */
+  r = await O({ action: 'transferBulk', from: 'wh_hq', to: 'wh_in', items: [{ bookId: 'go_en', qty: 96 }], movePrefix: 'Mtr3', override: true, season: SA });
+  await wait();
+  await X('Xtx0001', 2000, { k: 'tx', src: 'm:Mtr3' }, { location: 'rg_in' });
+  // Delhi's 280 older copies go first (oldest first), then 6 of the 96.
+  r = await O({ action: 'transferBulk', from: 'wh_in', to: 'wh_su', items: [{ bookId: 'go_en', qty: 286 }], movePrefix: 'Mtr4', override: true, season: SA });
+  await wait();
+  const G3 = (await O({ action: 'finData' })).result.expenses;
+  const sh3 = G3.filter(x => x.id === 'Xtx0001' || x.of === 'Xtx0001');
+  t.push(['b342: the shipping bill stays whole where the books landed (' + sh3.map(x => (x.r || x.s) + ' ' + Math.round(x.amt)).join(', ') + ')',
+    sh3.length === 1 && near(sh3[0].amt, 2000, 0.5)]);
+  t.push(['b342: …its History has no onward split', !(sh3[0].bh || []).some(h => h.w === 'Surat')]);
+  t.push(['b342: the printing bill still moves with the books to Surat', near((G3.find(x => x.of === 'Xprint02' && x.r === 'rg_su') || {}).amt, 30600, 0.5)]);
+  const held3 = ((await O({ action: 'bookCostSales' })).result.held || {}).wh_su || {};
+  const su = held3.go_en || [];
+  t.push(['b342: the books sent on still carry the shipping in their cost per book (' + JSON.stringify(su) + ')',
+    su[0] === 306 && near((su[2] || {}).INR, 306 * 100 + 6 * 2000 / 96, 0.5)]);
+
   // Undo the return: the copies go back on the road and the refund no longer counts.
   const acts = (await O({ action: 'activity', season: SA })).result || [];
   const ent = acts.find(e => e.action === 'returnShipment');

@@ -233,7 +233,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b341';
+var SERVER_BUILD = 'b342';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -705,9 +705,18 @@ function bookCostCalc_() {
     var pieces = take(fromL, b2, q).map(function (p) { return copyOf(p, p.n); });
     var isRet = String(m.id).indexOf('RT_') === 0, pf = placeOf(fromL), pt = placeOf(toL);
     // The copies' costs go with them (b321).
+    /* A shipping cost does not (b342, Gita: "Shipping costs are a one-time
+       thing. Publishing costs have to be broken out into pieces."): once the
+       books it carried have arrived, the bill stays whole where it landed.
+       Sent on later, it is still in the copies' cost per book, but the
+       expense itself is not split again. */
     pieces.forEach(function (p) {
       if (!p.known) return;
-      Object.keys(p.c).forEach(function (id) { mv(id, pf, pt, p.n, p.c[id] * p.n, (p.a[id] || 0) * p.n, isRet ? 'ret' : 'move', e.t, moveKey(m)); });
+      Object.keys(p.c).forEach(function (id) {
+        var k = byId[id] && byId[id].L.k;
+        if (k === 'ship' || k === 'tx') return;
+        mv(id, pf, pt, p.n, p.c[id] * p.n, (p.a[id] || 0) * p.n, isRet ? 'ret' : 'move', e.t, moveKey(m));
+      });
     });
     var load = isRet ? null : (shipLoad[fromL] || {})[b2];
     if (load) pieces.forEach(function (p) {
