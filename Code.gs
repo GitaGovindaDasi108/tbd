@@ -233,7 +233,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b342';
+var SERVER_BUILD = 'b343';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -511,6 +511,7 @@ function bcJson_(raw) {
   if (typeof raw === 'object') return raw;
   try { var o = JSON.parse(String(raw)); return o && typeof o === 'object' ? o : null; } catch (e) { return null; }
 }
+var KIND_GRAMS_ = { big: 1000, aotm: 250 };   // b343: grams per copy unless a title says otherwise
 function bookWeights_() {
   var o = bcJson_(propGet_('bookWeights')) || {}, out = {};
   Object.keys(o).forEach(function (k) { var g = Number(o[k]); if (g > 0) out[k] = g; });
@@ -561,6 +562,9 @@ function bookCostCalc_() {
   // Each shipment's cost per copy, title by title, by weight.
   var W = bookWeights_(), wl = Object.keys(W).map(function (k) { return W[k]; });
   var wAvg = wl.length ? wl.reduce(function (t, g) { return t + g; }, 0) / wl.length : 1;
+  /* A title with no weight of its own weighs what its kind does (b343, Gita:
+     "adventures weigh 250g, and the bg books weight 1 kilo"). */
+  var wOf = function (b) { return W[b] || KIND_GRAMS_[String((bookById_(String(b)) || {}).cat || '')] || wAvg; };
   var ships = {};
   shipmentsAll_().forEach(function (s) { ships[s.shipId] = s; });
   /* b321 (Gita, 2026-10-30): the cost is an expense of whichever place holds
@@ -605,11 +609,11 @@ function bookCostCalc_() {
   exps.forEach(function (x) {
     if (x.L.k !== 'ship' || !ships[x.L.sh]) return;
     var man = ships[x.L.sh].manifest || {}, den = 0;
-    Object.keys(man).forEach(function (b) { den += (Number(man[b]) || 0) * (W[b] || wAvg); });
+    Object.keys(man).forEach(function (b) { den += (Number(man[b]) || 0) * wOf(b); });
     if (!(den > 0)) return;
     var per = shipLoad[x.L.sh] || (shipLoad[x.L.sh] = {});
     Object.keys(man).forEach(function (b) {
-      var w = (W[b] || wAvg) / den;
+      var w = wOf(b) / den;
       (per[b] = per[b] || []).push({ id: x.id, usd: x.usd * w, amt: x.amt * w, cur: x.cur });
     });
   });
@@ -621,10 +625,10 @@ function bookCostCalc_() {
     if (x.L.k !== 'tx') return;
     var ms = moves.filter(function (m) { return String(m.kind) === 'TRANSFER' && Number(m.qty) > 0 && bcSrcHas_(x.L.src, m); });
     var den = 0;
-    ms.forEach(function (m) { den += Number(m.qty) * (W[String(m.bookId)] || wAvg); });
+    ms.forEach(function (m) { den += Number(m.qty) * wOf(String(m.bookId)); });
     if (!(den > 0)) return;
     ms.forEach(function (m) {
-      var w = (W[String(m.bookId)] || wAvg) / den;
+      var w = wOf(String(m.bookId)) / den;
       (txLoad[String(m.id)] = txLoad[String(m.id)] || []).push({ id: x.id, usd: x.usd * w, amt: x.amt * w, cur: x.cur });
     });
   });
@@ -826,7 +830,7 @@ function bookCostOptions_() {
     return { id: s.shipId, d: day(s.createdAt), t: bcTime_(s.createdAt), from: from, to: locLabel_(shipLandsAtSrv_(s)),
       status: s.status, books: bl(s.manifest || {}) };
   }).sort(function (a, b) { return b.t - a.t; }).slice(0, 300);
-  return { printings: printings, shipments: shipList, weights: bookWeights_() };
+  return { printings: printings, shipments: shipList, weights: bookWeights_(), kindGrams: KIND_GRAMS_ };
 }
 function shipLandsAtSrv_(s) {
   var r = regionById_(s.toRegion);
