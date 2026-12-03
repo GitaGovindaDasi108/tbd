@@ -233,7 +233,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b343';
+var SERVER_BUILD = 'b344';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -589,6 +589,8 @@ function bookCostCalc_() {
     if (!A) { var x = byId[id], n0 = 0;
       // b329: a printing's copies, so each card can say how many books its share is for.
       if (x.q) Object.keys(x.q).forEach(function (b) { n0 += x.q[b]; });
+      // b344: a shipping cost's copies too, so its card can say "96 books".
+      if (x.n0) n0 = x.n0;
       A = out.al[id] = { own: x.own, u0: x.usd, a0: x.amt, n0: n0, at: {}, h: [] }; A.at[x.own] = { u: x.usd, a: x.amt, n: n0 }; }
     return A;
   };
@@ -604,6 +606,13 @@ function bookCostCalc_() {
     A.h.push({ t: t, k: k, n: n, from: from, to: to, u: u, a: a, key: key });
   };
   var moveKey = function (m) { return String(m.id).replace(/_\d+$/, ''); };
+  // b344: how many copies a shipping cost travelled with.
+  exps.forEach(function (x) {
+    if (x.L.k === 'ship' && ships[x.L.sh]) { var mf = ships[x.L.sh].manifest || {};
+      x.n0 = Object.keys(mf).reduce(function (t, b) { return t + (Number(mf[b]) || 0); }, 0); }
+    if (x.L.k === 'tx') x.n0 = moves.reduce(function (t, m) {
+      return t + (String(m.kind) === 'TRANSFER' && Number(m.qty) > 0 && bcSrcHas_(x.L.src, m) ? Number(m.qty) : 0); }, 0);
+  });
   exps.forEach(function (x) { if (x.L.k === 'print' || x.L.k === 'ship' || x.L.k === 'tx') alOf(x.id); });
   var shipLoad = {};
   exps.forEach(function (x) {
@@ -709,16 +718,13 @@ function bookCostCalc_() {
     var pieces = take(fromL, b2, q).map(function (p) { return copyOf(p, p.n); });
     var isRet = String(m.id).indexOf('RT_') === 0, pf = placeOf(fromL), pt = placeOf(toL);
     // The copies' costs go with them (b321).
-    /* A shipping cost does not (b342, Gita: "Shipping costs are a one-time
-       thing. Publishing costs have to be broken out into pieces."): once the
-       books it carried have arrived, the bill stays whole where it landed.
-       Sent on later, it is still in the copies' cost per book, but the
-       expense itself is not split again. */
+    /* Shipping costs too (b344, Gita changed her mind on b342: "If a book gets
+       sent to another region to be sold, the shipping cost should travel with
+       it"). The share moved is labelled by the copies moved (bn), not the
+       original batch. */
     pieces.forEach(function (p) {
       if (!p.known) return;
       Object.keys(p.c).forEach(function (id) {
-        var k = byId[id] && byId[id].L.k;
-        if (k === 'ship' || k === 'tx') return;
         mv(id, pf, pt, p.n, p.c[id] * p.n, (p.a[id] || 0) * p.n, isRet ? 'ret' : 'move', e.t, moveKey(m));
       });
     });

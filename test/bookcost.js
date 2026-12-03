@@ -149,9 +149,13 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   await wait();
   const G3 = (await O({ action: 'finData' })).result.expenses;
   const sh3 = G3.filter(x => x.id === 'Xtx0001' || x.of === 'Xtx0001');
-  t.push(['b342: the shipping bill stays whole where the books landed (' + sh3.map(x => (x.r || x.s) + ' ' + Math.round(x.amt)).join(', ') + ')',
-    sh3.length === 1 && near(sh3[0].amt, 2000, 0.5)]);
-  t.push(['b342: …its History has no onward split', !(sh3[0].bh || []).some(h => h.w === 'Surat')]);
+  /* b344 (Gita changed her mind): the shipping share travels with the books
+     sent on, and that share reads as only the copies moved. */
+  const sh0 = sh3.find(x => x.id === 'Xtx0001') || {}, shSu = sh3.find(x => x.of === 'Xtx0001' && x.r === 'rg_su') || {};
+  t.push(['b344: the original shipping card keeps 90 of its 96 books\' share (' + sh3.map(x => (x.r || x.s) + ' ' + Math.round(x.amt) + ' / ' + x.bn).join(', ') + ')',
+    near(sh0.amt, 1875, 0.5) && sh0.bn === 90 && sh0.bn0 === 96 && sh0.bw && near(sh0.bw.a, 2000, 0.5)]);
+  t.push(['b344: …and the 6 books sent on take their share to Surat, counted as 6', near(shSu.amt, 125, 0.5) && shSu.bn === 6
+    && (shSu.bh || []).some(h => h.n === 6 && h.w === 'Delhi')]);
   t.push(['b342: the printing bill still moves with the books to Surat', near((G3.find(x => x.of === 'Xprint02' && x.r === 'rg_su') || {}).amt, 30600, 0.5)]);
   const held3 = ((await O({ action: 'bookCostSales' })).result.held || {}).wh_su || {};
   const su = held3.go_en || [];

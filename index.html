@@ -1781,6 +1781,7 @@ body.fin-mode.has-na .util-bar .status{display:none}   /* the rest of the app re
    Expenses log, as Adventures and donation cards do (b328, Gita). */
 .fin-ex .fx-item.fx-print{background:var(--print-l);border-color:var(--print-b)}
 .fin-ex .fx-item.fx-print .fx-w{white-space:normal;overflow-wrap:anywhere}   /* b329: the whole "Printing Costs transferred to … (N Books)" */
+.fin-ex .fx-item.fx-shipbc .fx-w{white-space:normal;overflow-wrap:anywhere}   /* b344: the whole "Shipping Costs transferred to … (N Books)" */
 /* b329: a reimbursement paid back, the whole line green (My Expenses). */
 .fin-ex .fx-item.fx-paid{background:var(--green-l);border-color:var(--green)}
 .fx-paid .fx-w,.fx-paid .fx-a,.fx-paid .fx-o,.fx-paid .fx-d{color:var(--green)}
@@ -2585,7 +2586,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b343</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b344</span>
     <button class="btn-refresh" data-act="whoami" id="whoBtn" style="display:none"></button>
     <button class="btn-refresh" data-act="report" id="reportBtn" title="Copy a summary to send on WhatsApp">📋 Report</button>
     <button class="btn-refresh" data-act="viewmode" id="viewBtn" title="Show everything as cards or as a compact list">☰ List view</button>
@@ -13852,10 +13853,18 @@ function finRender0(){
 const bcBooks = n => Number(n||0).toLocaleString(LOCALE) + (Number(n)===1 ? ' Book' : ' Books');
 function bcCardTitle(x){
   const L = x.bookLink;
+  /* A shipping cost's share sent on with its books (b344, Gita: "when the 19
+     seasons books get transferred it should read only as 19 books
+     transferring"); the original keeps its own words ("96 books from …"). */
+  if(L && (L.k==='ship' || L.k==='tx' || (L.k==='print' && L.ship)) && x.of && x.bn!=null)
+    return 'Shipping Costs transferred to ' + (x.pn || x.placeLabel || '') + ' (' + bcBooks(x.bn) + ')';
   if(!L || L.k!=='print' || L.ship || x.bn==null || !(x.bw || x.of)) return x.desc;
   return x.of ? 'Printing Costs transferred to ' + (x.pn || x.placeLabel || '') + ' (' + bcBooks(x.bn) + ')'
     : 'Original Printing (' + bcBooks(x.bn) + ')';
 }
+/* A shipping cost's share at a place its books were sent on to (b344): its
+   own amount only, not the whole batch's Original. */
+const bcShipShare = x => !!(x.of && x.bookLink && (x.bookLink.k==='ship' || x.bookLink.k==='tx' || (x.bookLink.k==='print' && x.bookLink.ship)));
 function finExpList(){
   const f = finScopeF(), usd = {}, ff = FIN.f;
   const ux = {}, fx = {}; ((FIN.D && FIN.D.expenses) || []).forEach(x=>{ usd[x.id] = x.usd; ux[x.id] = x.usdExact; fx[x.id] = x; });
@@ -14203,18 +14212,19 @@ function finExpSecHTML(){
   /* A row each, like the sales log (Gita, 2026-10-20): the date, what it was
      for and what it cost; tapping it opens the rest. */
   const row = x => { const open = FIN.exOpen.has(x.id), rc = x.receipts || [];
-    return `<div class="log-item fx-item${x.bookLink && x.bookLink.k==='print' && !x.bookLink.ship ? ' fx-print' : ''}${x.status==='declined'?' fin-dim':''}${x.kind==='reimburse' && x.status==='pending' ? ' pending' : ''}${open?' open':''}" data-xid="${esc(x.id)}">
+    return `<div class="log-item fx-item${x.bookLink && x.bookLink.k==='print' && !x.bookLink.ship ? ' fx-print' : ''}${x.bookLink && (x.bookLink.k==='ship' || x.bookLink.k==='tx' || (x.bookLink.k==='print' && x.bookLink.ship)) ? ' fx-shipbc' : ''}${x.status==='declined'?' fin-dim':''}${x.kind==='reimburse' && x.status==='pending' ? ' pending' : ''}${open?' open':''}" data-xid="${esc(x.id)}">
       <div class="fx-row" data-act="exopen" data-id="${esc(x.id)}"><span class="fx-d"><span class="fx-dl">${esc(x.date)}</span><span class="fx-ds">${esc(finShortDate(x.date))}</span></span>
         <span class="fx-w no-edit">${esc(x.desc)}</span>
         <span class="fx-o">${esc(finExpOrig(x))}</span><span class="fx-a exp-red">${esc(finExpUsd(x))}</span><span class="li-chev">▶</span></div>
       <div class="li-det fx-det">
         ${x.forEmail==='*general' || x.who==='General' ? '' /* b291: a General cost is nobody's */ : `<div><span class="k">Who</span> <span class="v no-edit">${esc(x.who)}</span></div>`}
         <div><span class="k">Type</span> <span class="v">${esc(x.type)}</span></div>
-        ${x.bh && x.bh.length && x.amt0!=null
+        ${x.bh && x.bh.length && x.amt0!=null && !bcShipShare(x)
           /* b337 (Gita): a printing or shipping cost on books shows the bill as it was
              logged (Original) and what is on the books here now (Current), each labelled. */
           ? `<div class="fx-odet fx-bc"><span class="k">Original</span> <span class="v">${esc(cashFmt(x.amt0, x.cur))}</span></div>
              <div class="fx-odet fx-bc"><span class="k">Current</span> <span class="v">${esc(cashFmt(x.amt, x.cur))}</span></div>`
+          : bcShipShare(x) ? `<div class="fx-odet fx-bc"><span class="k">Amount</span> <span class="v">${esc(cashFmt(x.amt, x.cur))}</span></div>`
           : finExpOrig(x) ? `<div class="fx-odet"><span class="k">Original</span> <span class="v">${esc(finExpOrig(x))}</span></div>` : ''}
         <div><span class="k">Where</span> <span class="v no-edit">${esc(x.placeLabel)}</span></div>
         <div><span class="k">Status</span> ${expStatusHTML(x)}</div>

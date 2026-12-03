@@ -68,6 +68,12 @@ const API = 'http://api.test/';
   await O({ action: 'transferMulti', moves: [{ from: 'wh_in', to: 'ev_k', bookId: BIG[0], qty: 5 }], season: SA });
   await O({ action: 'sell', saleId: 'P1', location: 'ev_k', bookId: BIG[0], isPreorder: true, legs: [{ type: 'Cash', cur: 'INR', amt: 500 }], name: 'Radha', season: SA });
   await O({ action: 'sell', saleId: 'S1', location: 'ev_k', bookId: BIG[0], legs: [{ type: 'Cash', cur: 'INR', amt: 500 }], name: 'Govinda', season: SA });
+  // b344: a shipping cost on 10 books to Mayapur, then 4 of them sent on to an event there.
+  await O({ action: 'createEvent', eventId: 'ev_m', name: 'Mayapur Mela', regionId: 'rg_my', season: SA });
+  await O({ action: 'transferBulk', from: 'wh_in', to: 'wh_my', items: [{ bookId: BIG[0], qty: 10 }], movePrefix: 'Mtx1', override: true, season: SA });
+  await O({ action: 'expSave', id: 'Xtx1', kind: 'record', location: 'rg_my', date: '2026-11-02', desc: 'Shipping: 10 books from Vrindavana to Mayapur', cur: 'INR', amt: 1000,
+    category: 'Shipping', receipts: [], payTo: {}, forEmail: '*general', by: 'The Owner', bookLink: { k: 'tx', src: 'm:Mtx1' } });
+  await O({ action: 'transferBulk', from: 'wh_my', to: 'ev_m', items: [{ bookId: BIG[0], qty: 4 }], movePrefix: 'Mtx2', override: true, season: SA });
   await O({ action: 'sell', saleId: 'G1', location: 'ev_k', bookId: BIG[0], legs: [{ type: 'Gift', cur: 'INR', amt: 0 }], season: SA });
   await O({ action: 'saveCost', id: 'c1', location: 'ev_k', category: 'Other', cur: 'INR', amt: 100, note: 'tent', season: SA });
 
@@ -155,6 +161,25 @@ const API = 'http://api.test/';
         return ls; });
       t.push([w + 'px: printing drop-down shows Original and Current (' + JSON.stringify(oc) + ')', !!oc && oc.length === 2 && /^Original/.test(oc[0]) && /^Current/.test(oc[1])]);
       t.push([w + 'px: …and still fits', await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1
+        && [...document.querySelectorAll('.fx-item')].every(e => e.scrollWidth <= e.clientWidth + 1))]);
+      /* b344 (Gita): the shipping bill keeps its own words with Original and
+         Current; the share sent on reads as only the books moved. */
+      await pg.evaluate(() => finGo('expenses', STATE.activeSeason)); await pg.waitForTimeout(2000);
+      const shp = await pg.evaluate(async () => {
+        const rows = [...document.querySelectorAll('.fx-item .fx-row')];
+        const orig = rows.find(e => /Shipping: 10 books from Vrindavana to Mayapur/.test(e.textContent));
+        const moved = rows.find(e => /Shipping Costs transferred to Mayapur Mela \(4 Books\)/.test(e.textContent));
+        const open = async r => { if (!r) return null; r.click(); await new Promise(z => setTimeout(z, 400));
+          return [...r.closest('.fx-item').querySelectorAll('.fx-bc')].filter(e => getComputedStyle(e).display !== 'none').map(e => e.textContent.replace(/\s+/g, ' ').trim()); };
+        return { orig: await open(orig), moved: await open(moved), anyOld: rows.filter(e => /Shipping: 10 books/.test(e.textContent)).length };
+      });
+      t.push([w + 'px: b344: the shipping bill shows Original 1,000 and Current 600 (' + JSON.stringify(shp.orig) + ')',
+        !!shp.orig && shp.orig.length === 2 && /^Original.*1,?000/.test(shp.orig[0]) && /^Current.*600/.test(shp.orig[1])]);
+      t.push([w + 'px: b344: the share sent on reads "4 Books" with its own amount (' + JSON.stringify(shp.moved) + ')',
+        !!shp.moved && shp.moved.length === 1 && /^Amount.*400/.test(shp.moved[0])]);
+      t.push([w + 'px: b344: the original batch\'s words appear only once', shp.anyOld === 1]);
+      t.push([w + 'px: b344: the shipping rows show their whole words', await pg.evaluate(() => [...document.querySelectorAll('.fx-item.fx-shipbc .fx-w')].length >= 2 && [...document.querySelectorAll('.fx-item.fx-shipbc .fx-w')].every(e => e.scrollWidth <= e.clientWidth + 1))]);
+      t.push([w + 'px: b344: …and everything still fits', await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1
         && [...document.querySelectorAll('.fx-item')].every(e => e.scrollWidth <= e.clientWidth + 1))]);
       await pg.screenshot({ path: shot('finexp-' + w), fullPage: true });
       await pg.context().close();
