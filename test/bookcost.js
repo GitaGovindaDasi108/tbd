@@ -158,6 +158,22 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   t.push(['b342: the books sent on still carry the shipping in their cost per book (' + JSON.stringify(su) + ')',
     su[0] === 306 && near((su[2] || {}).INR, 306 * 100 + 6 * 2000 / 96, 0.5)]);
 
+  /* b343 (Gita, 3 Dec): one shipping bill for a mixed batch, 96 tracked and the
+     rest not; the app splits it by weight (Big Books 1 kg, Adventures 250 g
+     unless a title has its own weight): the tracked share goes on those
+     books, the rest stays an expense of the region. */
+  await O({ action: 'adjustStockBulk', location: 'wh_hq', items: [{ bookId: 'adv_en', delta: 72 }], override: true, season: SA });
+  r = await O({ action: 'transferBulk', from: 'wh_hq', to: 'wh_pl', items: [{ bookId: 'go_en', qty: 96 }, { bookId: 'adv_en', qty: 72 }], movePrefix: 'Mtr5', override: true, season: SA });
+  await wait();
+  await X('Xtx0002', 1140, { k: 'tx', src: 'm:Mtr5' }, { location: 'rg_pl' });
+  const goShare = 1140 * 96 * 1000 / (96 * 1000 + 72 * 250);          // 960 ₹ on the 96 tracked books
+  const pl = (((await O({ action: 'bookCostSales' })).result.held || {}).wh_pl || {}).go_en || [];
+  t.push(['b343: the tracked books carry their share by weight, 1 kg each against 250 g Adventures (' + JSON.stringify(pl) + ')',
+    pl[0] === 96 && near((pl[2] || {}).INR, 96 * 100 + goShare, 0.5)]);
+  const G4 = (await O({ action: 'finData' })).result.expenses.filter(x => x.id === 'Xtx0002' || x.of === 'Xtx0002');
+  t.push(['b343: the whole bill is one expense of the region it went to (' + G4.map(x => (x.r || x.s) + ' ' + Math.round(x.amt)).join(', ') + ')',
+    G4.length === 1 && near(G4[0].amt, 1140, 0.5)]);
+
   // Undo the return: the copies go back on the road and the refund no longer counts.
   const acts = (await O({ action: 'activity', season: SA })).result || [];
   const ent = acts.find(e => e.action === 'returnShipment');

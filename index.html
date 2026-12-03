@@ -2585,7 +2585,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b342</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b343</span>
     <button class="btn-refresh" data-act="whoami" id="whoBtn" style="display:none"></button>
     <button class="btn-refresh" data-act="report" id="reportBtn" title="Copy a summary to send on WhatsApp">📋 Report</button>
     <button class="btn-refresh" data-act="viewmode" id="viewBtn" title="Show everything as cards or as a compact list">☰ List view</button>
@@ -8073,6 +8073,11 @@ async function costPerBookModal(){
 
 /* Each title's weight in grams (b320): a shipment's cost is shared by weight
    (Gita chose, 2026-10-30). Also asked for in the expense form when missing. */
+/* A title with no weight of its own weighs what its kind does (b343, Gita:
+   "adventures weigh 250g, and the bg books weight 1 kilo"). Matches Code.gs KIND_GRAMS_. */
+const KIND_GRAMS = {big:1000, aotm:250};
+function kindGrams(id){ const b = bookById(id); return b ? (KIND_GRAMS[b.cat||'big'] || 0) : 0; }
+const gramsHint = id => kindGrams(id) ? kindGrams(id) + ' g' : 'grams';
 async function bcWeightsModal(){
   openModal(`${mHead('Book Weights')}<div class="m-body"><div class="cash-empty">Opening…</div></div>`, true);
   let W = {};
@@ -8081,8 +8086,8 @@ async function bcWeightsModal(){
   const books = (STATE.books||[]).filter(b=>!b.partnerId);
   openModal(`${mHead('Book Weights')}
     <div class="m-body">
-      <div class="hint">The weight of one copy, in grams. A shipment's cost is shared between its books by weight.</div>
-      <div class="field">${books.map(b=>`<div class="bc-line"><span>${bookTitleHTML(b)}</span><input type="number" min="1" step="1" inputmode="numeric" data-bcw="${esc(b.id)}" value="${esc(W[b.id]||'')}" placeholder="grams"></div>`).join('')}</div>
+      <div class="hint">The weight of one copy, in grams. A shipment's cost is shared between its books by weight. Left empty, a Big Book counts as 1,000 g and an Adventures as 250 g.</div>
+      <div class="field">${books.map(b=>`<div class="bc-line"><span>${bookTitleHTML(b)}</span><input type="number" min="1" step="1" inputmode="numeric" data-bcw="${esc(b.id)}" value="${esc(W[b.id]||'')}" placeholder="${esc(gramsHint(b.id))}"></div>`).join('')}</div>
       <div class="err" id="modalErr"></div>
     </div>
     <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" id="bcwGo">Save</button></div>`, true);
@@ -11306,7 +11311,7 @@ function bcFormHTML(f){
     const W = O.weights || {};
     more = `<div class="muted-note bc-sub">Weight of one copy of each title, in grams. The shipping is shared by weight.</div>
       ${pick.books.map(y=>`<div class="bc-line"><span>${esc(y.name)}</span><input type="number" min="1" step="1" inputmode="numeric" data-bcw="${esc(y.id)}"
-        value="${esc(b.weights[y.id] || W[y.id] || '')}" placeholder="grams"></div>`).join('')}`;
+        value="${esc(b.weights[y.id] || W[y.id] || '')}" placeholder="${esc(gramsHint(y.id))}"></div>`).join('')}`;
   }
   return `<div class="bc-box">${head}
     <div class="row2"><div class="field"><label>Put it on</label><select id="xBcK">${opt('print','A printing (books added to the app)',b.k==='print')}${opt('ship','A shipment',b.k==='ship')}</select></div></div>
@@ -11341,7 +11346,7 @@ function bcCheck(f){
   if(!bcMine() || EXP.pub || !b || !b.on || b.k==='post' || !f.bcHad) return '';   // b329: opened from its books, nothing to choose
   if(!b.src) return b.k==='ship' ? 'Choose which shipment this cost is for.' : 'Choose which printing this cost is for.';
   if(b.k==='ship' && EXP.bcOpt){ const pick = (EXP.bcOpt.shipments||[]).find(x=>x.id===b.src), W = EXP.bcOpt.weights || {};
-    const miss = pick ? pick.books.filter(y=>!(Number(b.weights[y.id]) > 0) && !(W[y.id] > 0)) : [];
+    const miss = pick ? pick.books.filter(y=>!(Number(b.weights[y.id]) > 0) && !(W[y.id] > 0) && !kindGrams(y.id)) : [];
     if(miss.length) return 'Give the weight of ' + miss.map(y=>y.name).join(', ') + ' in grams.'; }
   return '';
 }

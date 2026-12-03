@@ -256,6 +256,14 @@ const API = 'http://api.test/';
     t.push(['…with each title\'s cost per copy (' + await pg.evaluate(() => (document.querySelector('#modal .cpb-row')||{}).textContent) + ')', await pg.evaluate(() => document.querySelectorAll('#modal .cpb-row').length > 0)]);
     await pg.screenshot({ path: shot('costperbook-390') });
     await pg.evaluate(() => closeModal());
+    // b343: titles with no weight of their own show their kind's weight.
+    await pg.evaluate(() => bcWeightsModal()); await pg.waitForTimeout(1500);
+    t.push(['b343: Book Weights shows 1000 g for a Big Book and 250 g for Adventures', await pg.evaluate(() => {
+      const ph = [...document.querySelectorAll('#modal [data-bcw]')].map(i => (bookById(i.dataset.bcw) || {}).cat + ':' + i.placeholder);
+      return ph.some(x => x === 'big:1000 g') && (ph.some(x => x === 'aotm:250 g') || !ph.some(x => /^aotm/.test(x))); })]);
+    t.push(['b343: …and the window fits', await fits(pg)]);
+    await pg.screenshot({ path: shot('weights-390') });
+    await pg.evaluate(() => closeModal());
     await pg.evaluate(() => finGo('expenses')); await pg.waitForTimeout(2500);
     t.push(['Finance › Expenses: the printing cost card has its own colour', await pg.evaluate(() => { const e = document.querySelector('.fx-item.fx-print'); return !!e && getComputedStyle(e).backgroundColor === 'rgb(227, 241, 238)'; })]);
     t.push(['…and the Expenses figure is red', await pg.evaluate(() => { const e = document.querySelector('.fin-exp .fin-tv'); return !!e && getComputedStyle(e).color === 'rgb(192, 57, 43)'; })]);
