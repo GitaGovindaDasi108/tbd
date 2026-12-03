@@ -116,7 +116,14 @@ const SHOT = process.env.SHOT || '/tmp';
     await p2.goto('http://app.test/index.html'); await p2.waitForTimeout(2500);
     await p2.evaluate(() => { goTo('region', 'rg_mad'); }); await p2.waitForTimeout(500);
     await p2.evaluate(() => shipmentsModal()); await p2.waitForTimeout(300);
-    t.push(['live: no Carriers button and no tick boxes yet', !(await p2.$('[data-act="shparts"]')) && !(await p2.$('.sh-pt'))]);
+    await p2.evaluate(() => { const d = document.querySelector('#modal details[data-sh="sh_b345"]'); if (d) d.open = true; });
+    // b346: live too (Gita, 3 Dec: "Push it live").
+    t.push(['live: the Carriers button and tick boxes are there (b346)', !!(await p2.$('#modal [data-act="shparts"]')) && (await p2.$$('#modal .sh-pt')).length === 2]);
+    const o4 = await p2.evaluate(() => [...document.querySelectorAll('#modal *')].filter(el => el.getBoundingClientRect().right > innerWidth + 1).length);
+    t.push(['live: the card fits on desktop', o4 === 0]);
+    await p2.setViewportSize({ width: 390, height: 844 }); await p2.waitForTimeout(200);
+    const o5 = await p2.evaluate(() => [...document.querySelectorAll('#modal *')].filter(el => el.getBoundingClientRect().right > innerWidth + 1).length);
+    t.push(['live: the card fits on a phone', o5 === 0]);
   } catch (e) { t.push(['STOPPED (live): ' + e.message, false]); }
 
   t.push(['no page errors' + (errors.length ? ' — ' + errors.slice(0, 2).join(' | ') : ''), !errors.length]);
