@@ -92,8 +92,14 @@ const SHOT = process.env.SHOT || '/tmp';
     const p2 = await browser.newPage({ viewport: { width: 1150, height: 900 } });
     await p2.route('**/*', ROUTE);
     await p2.goto('http://app.test/index.html'); await p2.waitForTimeout(2500);
-    const hid = await p2.evaluate(() => ['undoBtn', 'redoBtn'].every(id => getComputedStyle(document.getElementById(id)).display === 'none'));
-    t.push(['live: no arrows yet', hid]);
+    // b348: live too (Gita, 3 Dec: "Push it live").
+    const shown = await p2.evaluate(() => ['undoBtn', 'redoBtn'].every(id => getComputedStyle(document.getElementById(id)).display !== 'none'));
+    t.push(['live: ↶ and ↷ are in the top bar (b348)', shown]);
+    for (const w of [1150, 390]) {
+      await p2.setViewportSize({ width: w, height: 844 }); await p2.waitForTimeout(200);
+      const o = await overflow(p2);
+      t.push(['live: top bar fits at ' + w + 'px (' + o.join(', ') + ')', !o.length]);
+    }
   } catch (e) { t.push(['STOPPED (live): ' + e.message, false]); }
 
   t.push(['no page errors' + (errors.length ? ' — ' + errors.slice(0, 2).join(' | ') : ''), !errors.length]);
