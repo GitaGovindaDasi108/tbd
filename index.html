@@ -2610,7 +2610,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b349</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b350</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none">↶</button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none">↷</button>
     <button class="btn-refresh" data-act="whoami" id="whoBtn" style="display:none"></button>
@@ -4802,6 +4802,7 @@ async function pull(){
   // What the server says it is running, from this reply — not from a saved copy.
   LIVE_BUILD = d.build || (d.state && d.state.serverBuild) || LIVE_BUILD;
   if(!ACT_PREFETCHED) setTimeout(activityPrefetch, 3000);   // the log, ready before it is opened
+  setTimeout(mergeOnceAsk, 1500);                             // b350: the one-time Gpay → GPay merge
   // Only retire ops that existed when this read began; anything committed while
   // it was in flight is not represented in what came back.
   const pulledSeason = (BASE && BASE.activeSeason) || '';
@@ -9113,6 +9114,22 @@ async function dupStop(name, list, what, go){
   if(v && go) go(have);
   else if(v){ const e = $('#modalErr'); if(e) e.textContent = 'There is already ' + (/^[aeiou]/i.test(what) ? 'an ' : 'a ') + what + ' called “' + have + '”.'; }
   return true;
+}
+/* The one-time merge of the duplicate already in the data (b350, Gita: "can
+   you also do a one-time merge of the duplicates?"; Gpay into GPay, chosen on
+   the card). The owner is asked once a visit while "Gpay" is still there; once
+   merged it never shows again. Undone from the Activity Log. */
+const MERGE_ONCE = {from:'Gpay', to:'GPay'};
+let MERGE_ASKED = false;
+async function mergeOnceAsk(){
+  const {from, to} = MERGE_ONCE;
+  if(MERGE_ASKED || !BASE || !isAdmin() || !Object.prototype.hasOwnProperty.call(BASE.payTypeCur||{}, from)) return;
+  // Not over a window that is open: asked on the next refresh instead.
+  if(document.querySelector('.sure-ov') || $('#overlay').classList.contains('show')) return;
+  MERGE_ASKED = true;
+  if(!await askSure('Merge the payment type “' + from + '” into “' + to + '”?\n\nEvery sale paid by ' + from + ', and every payment list that has it, will say ' + to +
+    ' instead. Amounts and dates stay as they are. You can undo this in the Activity Log.', 'Merge')) return;
+  await commitSync({action:'mergePayType', from, to}, '“' + from + '” merged into “' + to + '”');
 }
 // Every payment type anywhere in the app: the tour's list, each region's and event's, and each with a set currency.
 function allPayTypes(st){
