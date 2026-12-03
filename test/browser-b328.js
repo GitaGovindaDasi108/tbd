@@ -215,6 +215,40 @@ const API = 'http://api.test/';
     t.push(['b340: a To Do with a Pending Expense still fits at 390px', await fits(pg)]);
     await pg.screenshot({ path: shot('todo-season-390') });
     await pg.evaluate(() => goTo('region', 'rg_my')); await pg.waitForTimeout(800);
+    /* b341 (Gita, 3 Dec): "I need to be able to see and edit notes and details
+       on the shipping costs when they are pending." */
+    await pg.evaluate(() => document.querySelector('#pexpList [data-act="pexedit"][data-id="pe2"]').click()); await pg.waitForTimeout(500);
+    t.push(['b341: Edit on a Pending Expense opens its details', await pg.evaluate(() => /Pending Expense/.test(document.querySelector('#modal h3').textContent)
+      && /Between/.test(document.querySelector('#modal').textContent) && /Mayapur/.test(document.querySelector('#modal .sn-sum').textContent)
+      && document.querySelector('#pedDesc').value === 'Shipping: 2 books from Vrindavana to Mayapur')]);
+    t.push(['b341: …and the window fits', await fits(pg)]);
+    await pg.screenshot({ path: shot('pexedit-' + 390) });
+    await pg.fill('#pedDesc', 'Shipping: 2 boxes by train to Mayapur');
+    await pg.selectOption('#pedCur', 'USD');
+    await pg.fill('#pedNotes', 'Bill comes from the railway office next week; Madhava is paying.');
+    await pg.click('#pedSave'); await pg.waitForTimeout(1500);
+    const pe2 = await pg.evaluate(() => pendExps().find(x => x.id === 'pe2') || {});
+    t.push(['b341: the changes are kept with the person', pe2.desc === 'Shipping: 2 boxes by train to Mayapur' && pe2.cur === 'USD' && /railway office/.test(pe2.notes || '')]);
+    t.push(['b341: …and where it shows is unchanged', (pe2.at || []).length === 2]);
+    t.push(['b341: the To Do shows the new words and the note', await pg.evaluate(() => /2 boxes by train/.test(document.querySelector('#pexpList').textContent)
+      && /railway office/.test((document.querySelector('#pexpList .pe-note') || {}).textContent || ''))]);
+    t.push(['b341: the To Do still fits', await fits(pg) && await pg.evaluate(() => [...document.querySelectorAll('#pexpList .pe-item, #pexpList .pe-note')].every(e => e.scrollWidth <= e.clientWidth + 1))]);
+    await (await pg.$('#todoPanel')).screenshot({ path: shot('pexnote-todo-390') });
+    await pg.setViewportSize({ width: 1150, height: 1000 }); await pg.waitForTimeout(500);
+    t.push(['b341: the To Do fits on a computer too', await fits(pg) && await pg.evaluate(() => [...document.querySelectorAll('#pexpList .pe-item, #pexpList .pe-note')].every(e => e.scrollWidth <= e.clientWidth + 1))]);
+    await (await pg.$('#todoPanel')).screenshot({ path: shot('pexnote-todo-1150') });
+    await pg.evaluate(() => document.querySelector('#pexpList [data-act="pexedit"][data-id="pe2"]').click()); await pg.waitForTimeout(500);
+    t.push(['b341: the Edit window fits on a computer', await fits(pg)]);
+    await pg.screenshot({ path: shot('pexedit-1150') });
+    await pg.evaluate(() => closeModal());
+    await pg.setViewportSize({ width: 390, height: 1000 }); await pg.waitForTimeout(500);
+    await pg.evaluate(() => document.querySelector('#pexpList [data-act="pexadd"][data-id="pe2"]').click()); await pg.waitForTimeout(500);
+    t.push(['b341: Add cost shows the note, and the expected currency first', await pg.evaluate(() => /railway office/.test(document.querySelector('#modal').textContent) && document.querySelector('#peShipCur').value === 'USD')]);
+    await pg.fill('#peShipAmt', '12'); await pg.click('#peGo'); await pg.waitForTimeout(2500);
+    const exl = (await O({ action: 'expList', scope: 'all' })).result || [];
+    const ex2 = exl.find(x => x.desc === 'Shipping: 2 boxes by train to Mayapur');
+    t.push(['b341: the expense keeps the words and the note (' + (ex2 ? ex2.amt + ' ' + ex2.cur + ' · ' + ex2.notes : 'none') + ')', !!ex2 && Number(ex2.amt) === 12 && ex2.cur === 'USD' && /railway office/.test(ex2.notes || '')]);
+    t.push(['b341: …and it is off the To Do', await pg.evaluate(() => !pendExps().some(x => x.id === 'pe2'))]);
     // Cost per Book opens for Universal.
     await pg.evaluate(() => costPerBookModal()); await pg.waitForTimeout(1500);
     t.push(['Cost per Book opens', await pg.evaluate(() => /Cost per Book/.test(document.querySelector('#modal').textContent))]);

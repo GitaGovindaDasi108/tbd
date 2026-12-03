@@ -417,6 +417,7 @@ button.sc-transit:hover{color:#1F4F86}
 .pe-item .li-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .pe-item .li-book{flex:1 1 180px;min-width:0;white-space:normal}
 .pe-btns{display:flex;gap:6px;margin-left:auto}
+.pe-note{font-size:12.5px;color:var(--muted);margin-top:4px;white-space:normal;overflow-wrap:anywhere}
 .ship-ask{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:8px 0;background:var(--paper2)}
 .ship-ask > .field{margin:0}
 .ship-yn{display:flex;gap:16px;flex-wrap:wrap;margin-top:4px}
@@ -2584,7 +2585,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b340</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b342</span>
     <button class="btn-refresh" data-act="whoami" id="whoBtn" style="display:none"></button>
     <button class="btn-refresh" data-act="report" id="reportBtn" title="Copy a summary to send on WhatsApp">📋 Report</button>
     <button class="btn-refresh" data-act="viewmode" id="viewBtn" title="Show everything as cards or as a compact list">☰ List view</button>
@@ -8583,7 +8584,7 @@ function todoReport(){
     keys.filter(k=>picks.has(k)).forEach(k=>{
       const body = k==='counts'
         ? newestFirst(all.counts).map(m=>`${locName(m.location)} · ${(bookById(m.bookId)||{}).name||m.bookId}: expected ${m.expected}, counted ${m.counted} (${m.counted>m.expected?'+':''}${m.counted-m.expected})`).join('\n')
-        : k==='pexp' ? newestFirst(all.pexp).map(x=>`${String(x.ts||'').slice(0,10)} · ${x.desc}: cost not known yet`).join('\n')
+        : k==='pexp' ? newestFirst(all.pexp).map(x=>`${String(x.ts||'').slice(0,10)} · ${x.desc}: cost not known yet${x.notes ? ' — ' + x.notes : ''}`).join('\n')
         : buildReport(k);
       if(body) out.push('*' + TITLE[k] + '*', body, '');
     });
@@ -11247,7 +11248,7 @@ async function expensesModal(editId, presetPartner, preset){
   const bl = edit ? edit.bookLink : preset && preset.bookLink;
   EXP.form.bc = bl ? {on:true, k:bl.k, src:bl.src||bl.sh||'', sale:bl.sale||'', ship:bl.ship?1:0, shares:Object.assign({}, bl.shares||{}), weights:{}} : {on:false, k:'print', src:'', shares:{}, weights:{}};
   EXP.form.bcHad = !!(edit && edit.bookLink);
-  if(preset && !edit){ if(preset.desc) EXP.form.desc = preset.desc; if(preset.category && (EXP.opt.categories||[]).includes(preset.category)) EXP.form.category = preset.category;
+  if(preset && !edit){ if(preset.desc) EXP.form.desc = preset.desc; if(preset.notes) EXP.form.notes = preset.notes; if(preset.category && (EXP.opt.categories||[]).includes(preset.category)) EXP.form.category = preset.category;
     if(preset.mine){
       // b328: the person's own cost, to be paid back (shipping on a delivery or a transfer).
       if(preset.kind) EXP.form.kind = preset.kind;
@@ -22940,13 +22941,44 @@ function pendExpItemHTML(x){
   return `<div class="log-item pe-item"><div class="li-row"><span class="li-book no-edit">${esc(x.desc)}</span>
     <span class="li-who">${esc(String(x.ts||'').slice(0,10))}</span>
     <span class="pe-btns"><button type="button" class="btn btn-primary btn-xs" data-act="pexadd" data-id="${esc(x.id)}">Add cost</button>
-    <button type="button" class="btn btn-ghost btn-xs" data-act="pexdrop" data-id="${esc(x.id)}" title="No cost after all">✕</button></span></div></div>`;
+    <button type="button" class="btn btn-ghost btn-xs" data-act="pexedit" data-id="${esc(x.id)}">Edit</button>
+    <button type="button" class="btn btn-ghost btn-xs" data-act="pexdrop" data-id="${esc(x.id)}" title="No cost after all">✕</button></span></div>
+    ${x.notes ? `<div class="pe-note">💬 ${esc(x.notes)}</div>` : ''}</div>`;
+}
+/* See and change a Pending Expense before its cost is known (b341, Gita: "I
+   need to be able to see and edit notes and details on the shipping costs when
+   they are pending"). What it is for, the currency expected and notes can
+   change; where the books went and when stay as recorded. The notes go with
+   the expense when the cost is added. */
+function pendExpEditModal(id){
+  const x = pendExps().find(y=>y.id===id); if(!x) return;
+  const places = pendExpPlaces(x).map(p=>locName(p.loc)).filter(Boolean);
+  const curs = allCurList([x.cur, ...((currentRegion()||{}).currencies||[])]);
+  const row = (k,v) => v ? `<div class="sn-line"><span class="k">${esc(k)}</span> <span class="v">${esc(v)}</span></div>` : '';
+  openModal(`${mHead('Pending Expense')}
+    <div class="m-body">
+      <div class="sn-sum">${row('Kind', x.category||'Shipping')}${row('Between', places.length===2 ? places.join(' → ') : places.join(', '))}${row('Recorded', fmtWhen(x.ts))}</div>
+      <div class="field"><label>What it is for</label><input id="pedDesc" type="text" maxlength="200"></div>
+      <div class="field"><label>Currency expected</label><select id="pedCur">${curs.map(c=>`<option value="${esc(c)}">${esc(c)}${CUR_SYM[c]&&CUR_SYM[c]!==c?' ('+esc(CUR_SYM[c])+')':''}</option>`).join('')}</select></div>
+      <div class="field"><label>Notes (optional)</label><textarea id="pedNotes" rows="3" maxlength="1000" placeholder="Who is paying, when the bill is expected…"></textarea></div>
+      <div class="err" id="modalErr"></div></div>
+    <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" id="pedSave">Save changes</button></div>`);
+  $('#pedDesc').value = x.desc || '';
+  if(x.cur) setSel($('#pedCur'), x.cur);
+  $('#pedNotes').value = x.notes || '';
+  $('#pedSave').addEventListener('click', ()=>{
+    const desc = $('#pedDesc').value.trim();
+    if(!desc){ $('#modalErr').textContent = 'Say what this cost is for.'; return; }
+    const v = {desc, cur:$('#pedCur').value, notes:$('#pedNotes').value.trim()};
+    pendExpSet(pendExps().map(y=>y.id===id ? Object.assign({}, y, v) : y));
+    closeModal(); toast('Pending Expense saved');
+  });
 }
 function pendExpModal(id){
   const x = pendExps().find(y=>y.id===id); if(!x) return;
   const curs = allCurList([x.cur, ...((currentRegion()||{}).currencies||[])]);
   openModal(`${mHead('Pending Expense')}
-    <div class="m-body"><div class="note">${esc(x.desc)}</div>
+    <div class="m-body"><div class="note">${esc(x.desc)}${x.notes ? `<div class="pe-note">💬 ${esc(x.notes)}</div>` : ''}</div>
       ${shipAskHTML('pe', curs)}
       <div class="err" id="modalErr"></div></div>
     <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" id="peGo">Save</button></div>`);
@@ -22958,6 +22990,7 @@ function pendExpModal(id){
     if(sh.err){ $('#modalErr').textContent = sh.err; return; }
     const exp = {location:x.location, category:x.category||'Shipping', desc:x.desc, cur:sh.cur, amt:sh.amt};
     if(x.bookLink) exp.bookLink = x.bookLink;
+    if(x.notes) exp.notes = x.notes;               // the notes go with the expense (b341)
     const drop = () => pendExpSet(pendExps().filter(y=>y.id!==id));
     if(sh.reimb){ expensesModal(null, null, Object.assign({kind:'reimburse', mine:true, after:drop}, exp)); return; }
     try{ await post({action:'expSave', id:expId('X'), kind:'record', date:new Date().toISOString().slice(0,10), receipts:[], payTo:{}, by:whoAmI(), ...exp});
@@ -24504,6 +24537,7 @@ document.addEventListener('click',e=>{
   if(a==='todofilter'){ const k = t.dataset.tab; if(TODO.off[k]) delete TODO.off[k]; else TODO.off[k] = 1; todoSave(); renderBottom(); return; }
   if(a==='todoreport'){ todoReport(); return; }
   if(a==='pexadd'){ pendExpModal(t.dataset.id); return; }
+  if(a==='pexedit'){ pendExpEditModal(t.dataset.id); return; }
   if(a==='pexdrop'){ if(confirm('Take this off your To Do? No expense is recorded.')) pendExpSet(pendExps().filter(y=>y.id!==t.dataset.id)); return; }
   if(a==='hqtodofilter'){ const k = t.dataset.tab; if(HQTODO.off[k]) delete HQTODO.off[k]; else HQTODO.off[k] = 1;
     try{ localStorage.setItem('tbs_hqtodo', JSON.stringify({off:HQTODO.off})); }catch(e){} const ev = STATE.everywhere; if(ev) withRollup(()=>renderHqTodo(ev)); return; }
