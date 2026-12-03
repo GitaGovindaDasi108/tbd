@@ -233,7 +233,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b346';
+var SERVER_BUILD = 'b347';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1088,6 +1088,8 @@ function handle(e) {
       activityBefore_(action, params);
       switch (action) {
         case 'undoActivity':     result = doUndoActivity(params, who); break;
+        case 'undoLast':         result = doUndoLast(params, who); break;
+        case 'redoLast':         result = doRedoLast(params, who); break;
         case 'undoActivityPart': result = doUndoActivityPart(params, who); break;
         case 'setStockBulk':     doSetStockBulk(params);     break;
         case 'adjustStockBulk':  doAdjustStockBulk(params);  break;
@@ -4010,6 +4012,7 @@ function dbEnsure_(t, cols) { dbCreate_(t, cols); dbAddCols_(t, cols); }
 function dbInsert_(t, rows) {
   rows = Array.isArray(rows) ? rows : [rows];
   if (!rows.length) return;
+  jrnTouch_(t);
   var cols = storeRead_(t).cols;
   STORE_.append(t, rows.map(function (o) {
     return cols.map(function (h) { return (o[h] === undefined || o[h] === null) ? '' : o[h]; });
@@ -4047,6 +4050,7 @@ function lastOnly_(t, match) {
     a field whose column does not exist is skipped. Returns how many rows matched. */
 function dbUpdate_(t, match, fields) {
   if (!STORE_.has(t)) return 0;
+  jrnTouch_(t);
   var r = storeRead_(t), test = dbMatcher_(match), n = 0, edits = [];
   r.rows.forEach(function (o, i) {
     if (!test(o, i)) return;
@@ -4066,6 +4070,7 @@ function dbUpdate_(t, match, fields) {
 /** Remove every matching row. Returns how many went. */
 function dbDelete_(t, match) {
   if (!STORE_.has(t)) return 0;
+  jrnTouch_(t);
   var r = storeRead_(t), test = dbMatcher_(match), gone = [];
   r.rows.forEach(function (o, i) { if (test(o, i)) gone.push(i); });
   if (!gone.length) return 0;
@@ -4100,6 +4105,7 @@ function dbSame_(a, b) {
     rows added at the end. When the change is not that shape — rows reordered,
     ids repeated — the table is written out whole instead. */
 function dbSave_(t, rows, cols) {
+  jrnTouch_(t);
   var r = storeRead_(t);
   var want = r.cols.filter(function (h) { return h !== ''; });
   (cols || []).forEach(function (h) { if (want.indexOf(h) < 0) want.push(h); });
@@ -5826,6 +5832,7 @@ function flushStockMoves_() {
   if (!_moveBuffer.length) return;
   var rows = _moveBuffer;
   _moveBuffer = [];                       // cleared first, so a failure can't double-write
+  if (_jrnSnap) _jrnMoves = _jrnMoves.concat(rows);   // the undo journal keeps them (b347)
   if (!dbHas_('_stockmoves')) return;
   dbInsert_('_stockmoves', rows.map(function (r) {
     var o = {}; MOVE_FIELDS_.forEach(function (h, i) { o[h] = r[i]; }); return o;
@@ -10058,7 +10065,7 @@ function logRows_(scoped, type) {
    is safe, carries what is needed to undo it. "Delete" in the log means undo. */
 
 var ACTIVITY_HEADERS = ['id','ts','season','who','action','text','locs','regions','moves','undo','undoneAt','undoneBy',
-                        'parts','undoneParts'];
+                        'parts','undoneParts', 'jrn', 'quiet', 'redo'];
 /* Sales have their own log; these are not repeated here. */
 var ACTIVITY_SKIP = {
   /* Edits to a sale and marking one paid are logged since b295 (Gita: an edited
@@ -10067,7 +10074,7 @@ var ACTIVITY_SKIP = {
      need to be in the activity log"). */
   sell:1, sellBundle:1, deleteBundle:1,
   donate:1, uncatSale:1, deleteSale:1, giveChange:1, setUsdActual:1,
-  settle:1, deliver:1, undoActivity:1, undoActivityPart:1, saveCloseDraft:1,
+  settle:1, deliver:1, undoActivity:1, undoActivityPart:1, saveCloseDraft:1, undoLast:1, redoLast:1,
   handoverCash:1, handoverAnswer:1    // a record of its own, like a sale
 };
 var _cashIds = [];            // cash rows written by the current request
@@ -10159,6 +10166,8 @@ function moveLine_(m) {
 /* Noted just before a change runs, for the few things whose undo needs it. */
 function activityBefore_(action, p) {
   _activityBefore = null;
+  _jrnSnap = JRN_OFF_[action] ? null : {};
+  _jrnMoves = [];
   try {
     if (action === 'saveLabel') {
       var hit = objectsOf_('_labels').filter(function (r) { return String(r.key) === String(p.key); })[0];
@@ -10419,7 +10428,14 @@ function cashText_(action, p) {
 
 /* Called after every successful write. Never allowed to fail the write itself. */
 function activityRecord_(action, p, result, who) {
-  if (ACTIVITY_SKIP[action] && !(action === 'uncatSale' && p.editId)) return;
+  var jrn = '';
+  try { jrn = jrnDiff_(); } catch (e) { jrn = ''; }
+  _jrnSnap = null;
+  if (ACTIVITY_SKIP[action] && !(action === 'uncatSale' && p.editId)) {
+    // Not in the Activity Log, but the ↶ arrow can still take it back (b347).
+    if (jrn) try { jrnQuiet_(action, p, result, who, jrn); } catch (e) {}
+    return;
+  }
   try {
     var moves = _moveBuffer.map(function (r) {
       return { id: String(r[0]), kind: String(r[2]), from: String(r[3] || ''), to: String(r[4] || ''),
@@ -10429,6 +10445,7 @@ function activityRecord_(action, p, result, who) {
     if (!d || !d.text) return;
     activitySheet_();
     dbAddCols_('_activity', ACTIVITY_HEADERS);
+    jrnRedoClear_();
     var row = { id: 'A' + Utilities.getUuid().replace(/-/g, '').slice(0, 10), ts: new Date(),
       season: String(p.season || activeSeasonId_()), who: _cashBy || '', action: action,
       text: String(d.text).slice(0, 900), locs: d.locs.join(','), regions: d.regions.join(','),
@@ -10436,7 +10453,9 @@ function activityRecord_(action, p, result, who) {
       undo: d.undo ? JSON.stringify(d.undo) : '', undoneAt: '', undoneBy: '',
       // Several titles in one change: one line per title, so each can be undone on its own.
       parts: (d.undo && d.undo.type === 'moves') ? partsJson_(moves) : '',
-      undoneParts: '' };
+      undoneParts: '', jrn: jrn };
+    // Anything else can be taken back too, exactly as it was (b347).
+    if (!row.undo && jrn) row.undo = JSON.stringify({ type: 'jrn' });
     dbInsert_('_activity', row);
   } catch (e) { /* the log must never cost anyone their change */ }
 }
@@ -10454,6 +10473,212 @@ function addedBookId_(r) {
   return hit ? hit.id : '';
 }
 
+/* ============================ UNDO / REDO (b347) ============================
+   Gita (3 Dec): "Any activity should be able to be redacted… What is the
+   possibility of having an undo, redo function?" then "a simpler undo, redo.
+   Like in Google Docs mobile… two arrows… at the top of every page."
+
+   Every change notes, row by row, what it replaced (the journal): each table
+   it wrote is copied the first time it is written, and when the change is done
+   the rows that differ are kept with the change's Activity Log line, before and
+   after. ↶ puts the "before" back, ↷ the "after". Either is refused when the
+   rows have been changed again since, so an undo never wipes out a later
+   change. Sales and the like, which the Activity Log leaves out, get a hidden
+   line of their own so ↶ can take them back too. */
+var _jrnSnap = null;          // table -> its rows before this change first wrote it
+var _jrnMoves = [];           // movement rows already written by this change
+var JRN_OFF_ = { undoActivity: 1, undoActivityPart: 1, undoLast: 1, redoLast: 1, undoStockMove: 1,
+                 saveCloseDraft: 1, ping: 1, getState: 1 };
+var JRN_SKIP_ = { _activity: 1, _stockmoves: 1, _expenses: 1 };
+// The server's own bookkeeping (spreadsheet and folder ids): never part of a change.
+var JRN_META_SKIP_ = /^(drive|sheet|labelsBuiltIn|fid:|fnm:|placed:)|SheetId/;
+
+function jrnTouch_(t) {
+  if (!_jrnSnap || _jrnSnap[t] || JRN_SKIP_[t] || !TABLE_KEYS_[t]) return;
+  _jrnSnap[t] = STORE_.has(t) ? storeRead_(t).rows.map(jrnPlain_) : [];
+}
+function jrnKey_(t, o) {
+  return (TABLE_KEYS_[t] || ['id']).map(function (k) { return String(o[k] === undefined || o[k] === null ? '' : o[k]); }).join('\u0001');
+}
+function jrnVal_(v) { return (v instanceof Date) ? (isNaN(v) ? '' : v.toISOString()) : v; }
+/* A row as plain data, blanks left out. */
+function jrnPlain_(o) {
+  if (!o) return null;
+  var c = {};
+  Object.keys(o).forEach(function (k) {
+    if (k === '') return;
+    var v = jrnVal_(o[k]);
+    if (v === '' || v === null || v === undefined) return;
+    c[k] = v;
+  });
+  return c;
+}
+/* Two rows are the same when every field reads the same. */
+function jrnNorm_(o) {
+  if (!o) return '';
+  var p = jrnPlain_(o), out = {};
+  Object.keys(p).sort().forEach(function (k) { out[k] = String(p[k]); });
+  return JSON.stringify(out);
+}
+function jrnDiff_() {
+  if (!_jrnSnap) return '';
+  var out = [], dup = false;
+  Object.keys(_jrnSnap).forEach(function (t) {
+    var before = {}, seen = {};
+    _jrnSnap[t].forEach(function (o) { var k = jrnKey_(t, o); if (before[k]) dup = true; before[k] = o; });
+    (STORE_.has(t) ? storeRead_(t).rows : []).forEach(function (o) {
+      var k = jrnKey_(t, o);
+      if (seen[k]) dup = true;
+      seen[k] = 1;
+      var b = before[k] || null;
+      if (jrnNorm_(b) !== jrnNorm_(o)) out.push({ t: t, k: k, b: b, a: jrnPlain_(o) });
+    });
+    Object.keys(before).forEach(function (k) { if (!seen[k]) out.push({ t: t, k: k, b: before[k], a: null }); });
+  });
+  // Rows that cannot be told apart (old data): not safe to take back.
+  if (dup) return '';
+  out = out.filter(function (c) { return !(c.t === '_meta' && JRN_META_SKIP_.test(String((c.a || c.b).key || ''))); });
+  _jrnMoves.concat(_moveBuffer).forEach(function (r) {
+    var o = {}; MOVE_FIELDS_.forEach(function (h, i) { o[h] = r[i]; });
+    out.push({ t: '_stockmoves', k: jrnKey_('_stockmoves', o), b: null, a: jrnPlain_(o) });
+  });
+  if (!out.length) return '';
+  var js = JSON.stringify(out);
+  return js.length > 400000 ? '' : js;
+}
+function jrnOf_(e) { try { return JSON.parse(String(e.jrn || '')) || null; } catch (x) { return null; } }
+
+/* Put the rows back as they were before (undo) or after (redo) the change. */
+function jrnApply_(J, dir) {
+  if (!J || !J.length) throw new Error('This one cannot be undone here.');
+  var want = dir === 'undo' ? 'b' : 'a', have = dir === 'undo' ? 'a' : 'b';
+  var byT = {};
+  J.forEach(function (c) { if (TABLE_KEYS_[c.t]) (byT[c.t] = byT[c.t] || []).push(c); });
+  var plans = Object.keys(byT).map(function (t) {
+    var rows = STORE_.has(t) ? storeRead_(t).rows.slice() : [];
+    var idx = {};
+    rows.forEach(function (o, i) { idx[jrnKey_(t, o)] = i; });
+    byT[t].forEach(function (c) {
+      var i = idx[c.k];
+      /* Counts on a shelf move by the amount the change moved them, so a sale
+         made since does not block undoing the stock that was added. */
+      if (t === '_inventory') {
+        var now = i === undefined ? 0 : Math.round(Number(rows[i].qty) || 0);
+        var to = now + Math.round(Number((c[want] || {}).qty) || 0) - Math.round(Number((c[have] || {}).qty) || 0);
+        if (to < 0) {
+          var bits = c.k.split('\u0001');
+          throw new Error('Only ' + now + ' × ' + bookName_(bits[1]) + ' left at ' + locLabel_(bits[0]) +
+            ' — not enough to ' + (dir === 'undo' ? 'undo' : 'redo') + ' this. Nothing was changed.');
+        }
+        c._qty = to;
+        return;
+      }
+      if (jrnNorm_(i === undefined ? null : rows[i]) !== jrnNorm_(c[have])) {
+        throw new Error(dir === 'undo'
+          ? 'This was changed again afterwards, so it can’t be undone on its own. Undo the newer change first.'
+          : 'Something has changed since, so this can’t be redone.');
+      }
+    });
+    return { t: t, rows: rows, idx: idx, list: byT[t] };
+  });
+  plans.forEach(function (pl) {
+    var rows = pl.rows.slice(), drop = {}, cols = dbCols_(pl.t).slice();
+    pl.list.forEach(function (c) {
+      var tgt = c[want], i = pl.idx[c.k];
+      if (pl.t === '_inventory') {
+        var bits = c.k.split('\u0001');
+        tgt = { location: bits[0], bookId: bits[1], qty: c._qty };
+      }
+      if (tgt) Object.keys(tgt).forEach(function (h) { if (cols.indexOf(h) < 0) cols.push(h); });
+      if (!tgt) { if (i !== undefined) drop[i] = 1; }
+      else if (i !== undefined) rows[i] = tgt;
+      else rows.push(tgt);
+    });
+    rows = rows.filter(function (o, i) { return !drop[i]; });
+    if (!STORE_.has(pl.t)) dbCreate_(pl.t, cols);
+    dbSave_(pl.t, rows, cols);
+  });
+  markDirtyAll_();
+}
+
+/* A new change of yours means ↷ has nothing to bring back (as in Google Docs). */
+function jrnRedoClear_() {
+  if (!dbHas_('_activity')) return;
+  var me = String(_cashBy || '');
+  dbUpdate_('_activity', function (o) { return String(o.redo) === '1' && String(o.who || '') === me; }, { redo: '' });
+}
+function jrnQuietText_(action, p, result) {
+  var sn = null;
+  try {
+    if (action === 'sellBundle') sn = saleSnap_('editBundle', { bundle: String(p.keepBundleId || p.bundle || result || '') });
+    else if (/^(sell|donate|uncatSale|setUsdActual|settle|deliver)$/.test(action))
+      sn = saleSnap_('editSale', { saleId: String(p.saleId || p.editId || (typeof result === 'string' ? result : '') || '') });
+  } catch (e) { sn = null; }
+  var w = { sell: 'Recorded a sale', sellBundle: 'Recorded a multi-book sale', donate: 'Recorded a donation',
+            uncatSale: 'Recorded uncategorized sales', deleteSale: 'Deleted a sale', deleteBundle: 'Deleted a multi-book sale',
+            giveChange: 'Recorded change given', setUsdActual: 'Set the dollars received', settle: 'Settled a payment',
+            deliver: 'Delivered a pre-order', handoverCash: 'Handed over cash', handoverAnswer: 'Answered a cash handover' }[action] || 'A change';
+  return w + (sn ? ': ' + sn.what + (sn.loc ? ' at ' + locLabel_(sn.loc) : '') : '');
+}
+/* An id for a hidden line, made without drawing on the id generator, so
+   everything else is named exactly as before. */
+function jrnId_(seed) {
+  var h = 2166136261;
+  seed = String(seed) + '|' + new Date().getTime() + '|' + (dbHas_('_activity') ? storeRead_('_activity').rows.length : 0);
+  for (var i = 0; i < seed.length; i++) { h ^= seed.charCodeAt(i); h = (h * 16777619) >>> 0; }
+  return 'Q' + ('0000000' + h.toString(16)).slice(-8) + ((h ^ seed.length) >>> 0).toString(36).slice(0, 2);
+}
+function jrnQuiet_(action, p, result, who, jrn) {
+  activitySheet_();
+  dbAddCols_('_activity', ACTIVITY_HEADERS);
+  jrnRedoClear_();
+  var locs = {}, regions = {};
+  ['location', 'loc', 'acct', 'from', 'to', 'fromLoc', 'toLoc'].forEach(function (f) { if (p[f]) locs[String(p[f])] = 1; });
+  Object.keys(locs).forEach(function (l) { var r = regionOfAnyLoc_(l); if (r) regions[r] = 1; });
+  dbInsert_('_activity', { id: jrnId_(action + jrn), ts: new Date(),
+    season: String(p.season || activeSeasonId_()), who: _cashBy || '', action: action,
+    text: jrnQuietText_(action, p, result).slice(0, 900), locs: Object.keys(locs).join(','), regions: Object.keys(regions).join(','),
+    moves: '', undo: JSON.stringify({ type: 'jrn' }), undoneAt: '', undoneBy: '', parts: '', undoneParts: '',
+    jrn: jrn, quiet: '1', redo: '' });
+}
+function jrnTs_(v) { var n = new Date(v).getTime(); return isNaN(n) ? 0 : n; }
+function jrnLogLine_(e, pre) {
+  dbInsert_('_activity', { id: 'A' + Utilities.getUuid().replace(/-/g, '').slice(0, 10), ts: new Date(),
+    season: String(e.season || ''), who: _cashBy || '', action: 'undoActivity',
+    text: (pre + String(e.text || '')).slice(0, 900), locs: String(e.locs || ''), regions: String(e.regions || ''),
+    moves: '', undo: '', undoneAt: '', undoneBy: '', parts: '', undoneParts: '' });
+}
+/* ↶ : your most recent change that is still in place. */
+function doUndoLast(p, who) {
+  if (!dbHas_('_activity')) return { text: '' };
+  dbAddCols_('_activity', ACTIVITY_HEADERS);
+  var me = String(_cashBy || ''), best = null;
+  objectsOf_('_activity').forEach(function (r) {
+    if (!r || !r.id || r.undoneAt || !String(r.jrn || '') || String(r.who || '') !== me) return;
+    if (!best || jrnTs_(r.ts) >= jrnTs_(best.ts)) best = r;
+  });
+  if (!best) return { text: '' };
+  jrnApply_(jrnOf_(best), 'undo');
+  dbUpdate_('_activity', lastOnly_('_activity', { id: best.id }), { undoneAt: new Date(), undoneBy: me, redo: '1' });
+  jrnLogLine_(best, 'Undid: ');
+  return { text: String(best.text || '') };
+}
+/* ↷ : the change ↶ took back most recently, if nothing new has been done since. */
+function doRedoLast(p, who) {
+  if (!dbHas_('_activity')) return { text: '' };
+  dbAddCols_('_activity', ACTIVITY_HEADERS);
+  var me = String(_cashBy || ''), best = null;
+  objectsOf_('_activity').forEach(function (r) {
+    if (!r || !r.id || String(r.redo) !== '1' || !r.undoneAt || !String(r.jrn || '') || String(r.who || '') !== me) return;
+    if (!best || jrnTs_(r.undoneAt) >= jrnTs_(best.undoneAt)) best = r;
+  });
+  if (!best) return { text: '' };
+  jrnApply_(jrnOf_(best), 'redo');
+  dbUpdate_('_activity', lastOnly_('_activity', { id: best.id }), { undoneAt: '', undoneBy: '', redo: '' });
+  jrnLogLine_(best, 'Redid: ');
+  return { text: String(best.text || '') };
+}
+
 /* The log, for one season (and, on a regional link, one region), or with no
    season the whole of it. Newest first. */
 function activityList_(who, seasonId) {
@@ -10463,6 +10688,7 @@ function activityList_(who, seasonId) {
   var out = [];
   objectsOf_('_activity').forEach(function (r) {
     if (!r || !r.id) return;
+    if (String(r.quiet) === '1') return;          // a sale and the like: kept for ↶ only (b347)
     var regions = String(r.regions || '').split(',').filter(Boolean);
     var mine = !seasonId || String(r.season) === seasonId || regions.some(function (x) { return seasonRegions[x]; });
     if (!mine) return;
@@ -10670,6 +10896,7 @@ function doUndoActivity(p, who) {
   else if (u.type === 'change') doChangeDelete({ id: u.id });
   else if (u.type === 'merge') undoMerge_(String(u.fromRegion));
   else if (u.type === 'whmove') undoWhMove_(String(u.id));
+  else if (u.type === 'jrn') jrnApply_(jrnOf_(e), 'undo');
   else if (u.type === 'label') doSaveLabel({ key: u.key, text: u.text || '' });
   else if (u.type === 'regionBooks') {
     dbUpdate_('_regions', { regionId: String(u.regionId) }, function (row) {

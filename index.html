@@ -84,6 +84,9 @@ header.masthead{
 .btn-refresh{background:rgba(255,255,255,.16);color:#FFF7EA;border:1px solid rgba(255,255,255,.35);
   border-radius:999px;padding:4px 11px;font-size:11.5px;font-weight:600;white-space:nowrap}
 .btn-refresh:active{transform:scale(.97)}
+/* Undo / redo arrows (b347, Gita: "two arrows… at the top of every page"). */
+.undo-btn{font-size:17px;line-height:1;padding:2px 11px 4px;font-weight:700}
+.undo-btn:disabled{opacity:.45}
 
 .masthead-inner{max-width:1280px;margin:0 auto;padding:6px 18px 12px;
   display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:16px}
@@ -2604,7 +2607,9 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b346</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b347</span>
+    <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none">↶</button>
+    <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none">↷</button>
     <button class="btn-refresh" data-act="whoami" id="whoBtn" style="display:none"></button>
     <button class="btn-refresh" data-act="report" id="reportBtn" title="Copy a summary to send on WhatsApp">📋 Report</button>
     <button class="btn-refresh" data-act="viewmode" id="viewBtn" title="Show everything as cards or as a compact list">☰ List view</button>
@@ -5169,6 +5174,39 @@ function outboxDone(opId){ outboxSave(outboxLoad().filter(x=>x.opId!==opId)); }
 
 let SEND_CHAIN = Promise.resolve();
 /** Send after everything sent before it has finished — never overtaking. */
+/* Undo / redo (b347, practice first; Gita, 3 Dec: "a simpler undo, redo.
+   Like in Google Docs mobile. There is simple two arrows… It should be at the
+   top of every page"). ↶ takes back your own most recent change, whatever it
+   was (a sale, an edit, stock, carriers…); ↷ brings it back, until you make a
+   new change. The server refuses when someone has changed the same thing
+   since, so an undo never wipes out a later change. */
+const UNDO_ON = PRACTICE;
+let UNDO_BUSY = false;
+function undoBarShow(){
+  const on = UNDO_ON && !!(STATE && isAdmin());
+  ['undoBtn','redoBtn'].forEach(id=>{ const b = document.getElementById(id); if(b) b.style.display = on ? '' : 'none'; });
+}
+async function undoRedo(back){
+  if(UNDO_BUSY) return;
+  UNDO_BUSY = true;
+  const btns = ['undoBtn','redoBtn'].map(id=>document.getElementById(id)).filter(Boolean);
+  btns.forEach(b=>b.disabled = true);
+  setStatus('load', back ? 'Undoing…' : 'Redoing…');
+  try{
+    const d = await sendInOrder({action: back ? 'undoLast' : 'redoLast', wantState:true, opId:newOpId()});
+    if(d && d.state){ BASE=d.state; REV=d.rev; STATE=derive(); renderAll(); } else await pull();
+    const text = ((d && d.result) || {}).text || '';
+    toast(text ? (back ? '↶ Undone: ' : '↷ Redone: ') + text : (back ? 'Nothing of yours to undo' : 'Nothing to redo'));
+    setStatus('ok', 'Saved · ' + clock());
+    try{ if(FINP.on){ FIN.D = null; finCacheDrop(); finGo(FINP.sec, FINP.scope, {reload:true}); } }catch(e){}
+  }catch(err){
+    toast(err.message || String(err), true);
+    setStatus('ok', 'Up to date · ' + clock());
+  }finally{
+    UNDO_BUSY = false;
+    btns.forEach(b=>b.disabled = false);
+  }
+}
 function sendInOrder(payload){
   const p = SEND_CHAIN.then(()=>postWrite(payload));
   SEND_CHAIN = p.catch(()=>{});
@@ -5550,6 +5588,7 @@ function renderAll(){
   // One sub-region chosen (b280): the same page, over just its part of the region.
   if(STATE && !SUB_IN && curSub()) return withSub(renderAll);
   practiceBanner();
+  undoBarShow();
   // The build number and the status light are for Universal; others see the light only when something is wrong (b234).
   document.body.classList.toggle('is-u', !!(STATE && isAdmin()));
   setTimeout(sectionViews, 0);
@@ -23919,6 +23958,14 @@ function activityModal(){
         if(FINP.on) finGo(FINP.sec, FINP.scope, {reload:true}); }catch(err){ toast(err.message, true); }
       return;
     }
+    // Anything else (b347): taken back exactly as it was, then everything is read again.
+    if(entry.undoType==='jrn'){
+      if(!await askSure('Delete this entry? This undoes it:\n\n' + entry.text, 'Delete')) return;
+      try{ const d = await sendInOrder({action:'undoActivity', id:entry.id, wantState:true, opId:newOpId()});
+        if(d && d.state){ BASE=d.state; REV=d.rev; STATE=derive(); renderAll(); } else await pull();
+        toast('Undone'); await refetch(); }catch(err){ toast(err.message, true); }
+      return;
+    }
     const book = entry.undoType==='book' ? entry.undoBook : '';
     if(!confirm('Delete this entry? This undoes it:\n\n' + entry.text
       + (book ? '\n\nThe title is taken out of the catalogue in every season, with any copies entered for it. It cannot be undone if anything has been sold.' : ''))) return;
@@ -24871,6 +24918,7 @@ document.addEventListener('click',e=>{
   if(a==='shipments'){ shipmentsModal(); return; }
   if(a==='shedit'){ shipEditModal(t.dataset.id); return; }
   if(a==='shparts'){ shipPartsModal(t.dataset.id); return; }
+  if(a==='undolast' || a==='redolast'){ undoRedo(a==='undolast'); return; }
   if(a==='shpartgo'){ shipPartArrive(t.dataset.id, t.dataset.part, t); return; }
   if(a==='shcount'){ shipCountModal(t.dataset.id); return; }
   if(a==='xferlog'){ transferLogModal(); return; }

@@ -94,7 +94,8 @@ const qty = (loc, b) => { const r = (m.call({ action: 'getState', season: SA }).
     t.push(['creating an event is recorded', r.some(x => /Created event “Festival”/.test(x.text))]);
     t.push(['new sales are not in it (they keep their own log)', !r.some(x => /sale|Sold/i.test(x.text))]);
     t.push(['b284: Universal sees every place\'s activity wherever the log is opened, Italy included', r.some(x => /Italy/.test(x.text))]);
-    t.push(['a rename cannot be undone here, so it has no Delete', r.some(x => /Renamed an event/.test(x.text) && !x.undo)]);
+    // b347 (Gita: "Any activity should be able to be redacted"): a rename can be undone too now.
+    t.push(['a rename can be undone too, so it has Delete (b347)', r.some(x => /Renamed an event/.test(x.text) && x.undo)]);
     t.push(['a transfer can be undone, so it has Delete', !!moved && moved.undo]);
     t.push(['b295: the loading wheel stops once the log is in', !(await page.isVisible('#alState'))]);
     // b295 (Gita): editing a sale's payment is recorded.
@@ -104,7 +105,7 @@ const qty = (loc, b) => { const r = (m.call({ action: 'getState', season: SA }).
     await openLog(page);
     const ed = (await rows(page)).find(x => /Edited a sale/.test(x.text));
     console.log('   edit: ' + (ed && ed.text));
-    t.push(['b295: an edited payment shows, before and after', !!ed && /150 PLN Cash → 140 PLN Card/.test(ed.text) && /Poland/.test(ed.text) && !ed.undo]);
+    t.push(['b295: an edited payment shows, before and after', !!ed && /150 PLN Cash → 140 PLN Card/.test(ed.text) && /Poland/.test(ed.text) && ed.undo]);  // b347: and it can be undone
     await page.screenshot({ path: shot('1-log') });
 
     await page.fill('#alSearch', 'cost'); await page.waitForTimeout(150);
