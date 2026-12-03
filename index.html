@@ -2041,6 +2041,7 @@ body.has-va{padding-top:44px}
 .modal h3 .x{background:none;border:none;color:var(--gold-l);font-size:22px;line-height:1;padding:0 2px}
 .modal .m-body{padding:16px 18px;display:flex;flex-direction:column;gap:12px;overflow:auto;flex:1 1 auto;min-height:0}
 .modal .m-foot{padding:13px 18px;border-top:1px solid var(--line);display:flex;gap:10px;justify-content:flex-end;background:var(--paper2)}
+.modal .m-foot.dup-foot{flex-wrap:wrap}.sure-ov .modal.dup-m{max-width:480px}.dup-foot .btn{max-width:100%;overflow-wrap:anywhere;white-space:normal}
 .field{display:flex;flex-direction:column;gap:5px}
 .field label{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
 .field input,.field select,.field textarea{padding:10px 11px;border:1.5px solid var(--line-d);border-radius:9px;background:#fff;color:var(--ink)}
@@ -2609,9 +2610,9 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b348</span>
-    <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
-    <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b349</span>
+    <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none">↶</button>
+    <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none">↷</button>
     <button class="btn-refresh" data-act="whoami" id="whoBtn" style="display:none"></button>
     <button class="btn-refresh" data-act="report" id="reportBtn" title="Copy a summary to send on WhatsApp">📋 Report</button>
     <button class="btn-refresh" data-act="viewmode" id="viewBtn" title="Show everything as cards or as a compact list">☰ List view</button>
@@ -9069,6 +9070,58 @@ function askSure(msg, yes){
     document.body.appendChild(ov);
   });
 }
+/* ---- A new name that is an old one written differently (b349, Gita: "one of
+   my users put gpay when there was a GPay. The system should flag stuff like this.")
+   Two names are the same when they match ignoring capitals, spaces, punctuation
+   and accents: gpay = GPay = G-Pay = G Pay. Before anything new is added (a
+   payment type, a title, a place, a kind of expense, a consignment group) the
+   app asks: use the one already there, or add the new one anyway. */
+const DUP_ON = true;
+const dupKey = s => String(s||'').toLowerCase().normalize('NFD').replace(FOLD_RE,'').replace(/[^\p{L}\p{M}\p{N}]/gu,'');
+// The name already there that matches (the same spelling first), or ''.
+function dupFind(name, list){
+  const k = dupKey(name); if(!k) return '';
+  const all = (list||[]).map(String).filter(Boolean);
+  return all.find(x=>x===name) || all.find(x=>dupKey(x)===k) || '';
+}
+/* Answers the name to go ahead with: the one already there, the new one, or
+   null when the person backs out. The same spelling exactly needs no question. */
+function askDup(name, list, what){
+  const have = DUP_ON ? dupFind(name, list) : '';
+  if(!have || have===name) return Promise.resolve(have || name);
+  return new Promise(res=>{
+    const ov = document.createElement('div'); ov.className = 'overlay show sure-ov';
+    ov.innerHTML = `<div class="modal dup-m" role="dialog">${mHead('Please confirm')}<div class="m-body"></div>
+      <div class="m-foot dup-foot"><button class="btn btn-ghost" data-dup="x">Cancel</button><button class="btn btn-ghost" data-dup="new"></button><button class="btn btn-primary" data-dup="old"></button></div></div>`;
+    ov.querySelector('.m-body').textContent = '“' + have + '” is already ' + (what ? (/^[aeiou]/i.test(what) ? 'an ' : 'a ') + what : 'there') + '. Did you mean “' + have + '”?';
+    ov.querySelector('[data-dup="old"]').textContent = 'Use “' + have + '”';
+    ov.querySelector('[data-dup="new"]').textContent = 'Add “' + name + '” anyway';
+    const x = ov.querySelector('h3 .x'); if(x){ x.removeAttribute('onclick'); x.dataset.dup = 'x'; }
+    ov.addEventListener('click', e=>{ const b = e.target.closest('[data-dup]'); if(!b) return; ov.remove();
+      res(b.dataset.dup==='old' ? have : b.dataset.dup==='new' ? name : null); });
+    document.body.appendChild(ov);
+  });
+}
+/* A new place or group (b349): stops (answers true) when one is already called
+   that, or the person chooses the one already there; go(name) then takes them
+   to it, if given, otherwise the form says it is there. */
+async function dupStop(name, list, what, go){
+  const have = DUP_ON ? dupFind(name, list) : '';
+  if(!have) return false;
+  const v = have===name ? have : await askDup(name, [have], what);
+  if(v===name && have!==name) return false;
+  if(v && go) go(have);
+  else if(v){ const e = $('#modalErr'); if(e) e.textContent = 'There is already ' + (/^[aeiou]/i.test(what) ? 'an ' : 'a ') + what + ' called “' + have + '”.'; }
+  return true;
+}
+// Every payment type anywhere in the app: the tour's list, each region's and event's, and each with a set currency.
+function allPayTypes(st){
+  st = st || STATE || {};
+  const out = [].concat(st.payTypes||[], Object.keys(st.payTypeCur||{}));
+  (st.regions||[]).forEach(r=>out.push(...(r.payTypes||[])));
+  (st.events||[]).forEach(e=>out.push(...(e.payTypes||[])));
+  return [...new Set(out.map(String).filter(t=>t && t!=='Mixed'))];
+}
 function closeModal(){
   if((()=>{ try{ return REIMB_KEY; }catch(e){ return ''; } })()) return;   // a reimbursement link's page is its form (b254)
   $('#overlay').classList.remove('show'); BACKTO.page = null;
@@ -9247,11 +9300,14 @@ function ptAddLocal(st, loc, name){
   let at = list.findIndex(t=>/^(other|gift)$/i.test(t)); if(at < 0) at = list.length;
   list.splice(at, 0, name); tgt.payTypes = list;
 }
-function ptAddType(name, sel){
+function ptAddType(name, sel, sure){
   name = String(name).replace(/[,\s]+/g, ' ').trim().slice(0, 40);
   if(!name) return;
   const have = [...sel.options].find(o=>o.value.toLowerCase()===name.toLowerCase());
   if(have){ sel.value = have.value; sel.dispatchEvent(new Event('change', {bubbles:true})); return have.value; }
+  // Written differently from one already in the app (b349): asked first.
+  const near = !sure && dupFind(name, [...sel.options].map(o=>o.value).concat(allPayTypes()));
+  if(DUP_ON && near && near!==name){ askDup(name, [near], 'payment type').then(v=>{ if(v) ptAddType(v, sel, true); }); return; }
   const loc = CUR_LOC;
   commit({action:'addPayType', location: loc, name}, st=>ptAddLocal(st, loc, name), '“' + name + '” added as a payment type here', {keepOpen:true});
   // Every payment-type list in this window gets it, before Mixed.
@@ -11686,6 +11742,11 @@ function expBind(){
      shows only in Finance, never in sales. */
   comboBind('xLocC', expPlaceItems(o.places), f.location, v=>{ expRead(); f.location = v; placeChanged(); },
     o.mayPay ? async name=>{ expRead();
+      // A place already there under another spelling (b349): chosen instead, if that was meant.
+      const named = await askDup(name, o.places.map(x=>x.label.split(' · ')[0]), 'place');
+      if(!named){ expDraw(); return; }
+      const same = named!==name && o.places.find(x=>x.label.split(' · ')[0]===named);
+      if(same){ f.location = same.id; await placeChanged(); return; }
       const here = o.places.find(x=>x.id===f.location) || {};
       const parent = here.kind==='season' || here.kind==='region' ? here.id : here.kind==='event' ? here.regionId : here.kind==='fin' ? (here.parent==='rg_hq' ? '' : here.parent) : '';
       try{ const r = (await post({action:'finPlaceAdd', name, parent})).result; f.location = r.id;
@@ -11697,6 +11758,9 @@ function expBind(){
   const cats = (o.categories||[]).concat(f.category && !(o.categories||[]).includes(f.category) ? [f.category] : []);
   comboBind('xCatC', cats.map(c=>({v:c, l:c})), f.category, v=>{ expRead(); f.category = v; expDraw(); if(v==='Other') $('#xCatOther').focus(); },
     o.mayPay ? async name=>{ expRead();
+      name = await askDup(name, o.categories, 'kind of expense');
+      if(!name){ expDraw(); return; }
+      if(o.categories.includes(name)){ f.category = name; expDraw(); return; }
       try{ o.categories = (await post({action:'expCatAdd', name})).result; f.category = o.categories.find(c=>c.toLowerCase()===name.toLowerCase()) || name; toast('“' + f.category + '” added'); }
       catch(e){ toast(e.message, true); }
       expDraw(); } : null);
@@ -11705,6 +11769,9 @@ function expBind(){
   if(f.payType && !pays.some(x=>x.v===f.payType)) pays.splice(1, 0, {v:f.payType, l:f.payType});
   comboBind('xPayC', pays, f.payType, v=>{ expRead(); f.payType = v; expDraw(); if(v==='Other') $('#xPayOther').focus(); },
     o.mayPay ? async name=>{ expRead();
+      name = await askDup(name, (o.payTypes||[]).concat(allPayTypes()), 'payment type');
+      if(!name){ expDraw(); return; }
+      if((o.payTypes||[]).includes(name)){ f.payType = name; expDraw(); return; }
       try{ o.payTypes = (await post({action:'expPayAdd', name})).result; f.payType = o.payTypes.find(c=>c.toLowerCase()===name.toLowerCase()) || name; toast('“' + f.payType + '” added'); }
       catch(e){ toast(e.message, true); }
       expDraw(); } : null);
@@ -12341,6 +12408,8 @@ async function rsCat(name, add){
   name = String(name||'').trim();
   if(!name){ $('#rsErr').textContent = 'Type the new kind of expense first.'; return; }
   if(!add && !confirm('Remove "' + name + '" as a kind of expense? Expenses already saved keep it.')) return;
+  if(add){ const had = (RS.d.cats||[]).find(c=>c.toLowerCase()===name.toLowerCase()); if(had){ $('#rsErr').textContent = '“' + had + '” is already there.'; return; }
+    name = await askDup(name, RS.d.cats, 'kind of expense'); if(!name || (RS.d.cats||[]).includes(name)) return; }
   try{ RS.d.cats = (await post({action: add ? 'expCatAdd' : 'expCatGone', name})).result; rsDraw(); toast(add ? '“' + name + '” added' : name + ' removed'); }
   catch(e){ $('#rsErr').textContent = e.message; }
 }
@@ -12349,6 +12418,8 @@ async function rsPay(name, add){
   name = String(name||'').trim();
   if(!name){ $('#rsErr').textContent = 'Type the new payment type first.'; return; }
   if(!add && !confirm('Remove "' + name + '" as a way an expense was paid? Expenses already saved keep it.')) return;
+  if(add){ const had = (RS.d.pays||[]).find(c=>c.toLowerCase()===name.toLowerCase()); if(had){ $('#rsErr').textContent = '“' + had + '” is already there.'; return; }
+    name = await askDup(name, (RS.d.pays||[]).concat(allPayTypes()), 'payment type'); if(!name || (RS.d.pays||[]).includes(name)) return; }
   try{ RS.d.pays = (await post({action: add ? 'expPayAdd' : 'expPayGone', name})).result; rsDraw(); toast(add ? '“' + name + '” added' : name + ' removed'); }
   catch(e){ $('#rsErr').textContent = e.message; }
 }
@@ -18179,7 +18250,8 @@ function supRead(text, fileName){
   const books = {}, pays = {};
   rows.forEach(r=>{
     if(r.kind!=='donation' && !(r.book in books)) books[r.book] = supFindBook(r.book);
-    if(r.kind!=='gift' && !(r.pay in pays)) pays[r.pay] = supFindPay(r.pay) || (r.pay ? '+'+supTitleCase(r.pay) : (curPayTypes()[0]||'Cash'));
+    // Not taken here but in the app under another spelling (b349: "gpay" is GPay): offered as new here, spelt as the app has it.
+    if(r.kind!=='gift' && !(r.pay in pays)) pays[r.pay] = supFindPay(r.pay) || (r.pay ? '+'+(dupFind(r.pay, allPayTypes()) || supTitleCase(r.pay)) : (curPayTypes()[0]||'Cash'));
   });
   // A row that looks like someone trying the form out starts unticked.
   const off = new Set(rows.map((r,i)=>/\btest\b|not a pre-?order/i.test(r.name) ? i : -1).filter(i=>i>=0));
@@ -18284,7 +18356,7 @@ function supHTML(){
     + `<option value="-"${sel==='-'?' selected':''}>Leave these rows out</option>`;
   const types = curPayTypes().filter(t=>t!=='Gift');
   const payOpts = (name, sel) => types.map(t=>`<option value="${esc(t)}"${sel===t?' selected':''}>${esc(t)}</option>`).join('')
-    + (name ? `<option value="+${esc(supTitleCase(name))}"${sel==='+'+supTitleCase(name)?' selected':''}>＋ New: ${esc(supTitleCase(name))}</option>` : '');
+    + (name ? (n=>`<option value="+${esc(n)}"${sel==='+'+n?' selected':''}>＋ New: ${esc(n)}</option>`)(dupFind(name, allPayTypes()) || supTitleCase(name)) : '');
   const nOf = f => plan.reduce((m,x)=>{ const k = f(x); if(k!==null) m[k] = (m[k]||0)+1; return m; }, {});
   const bookN = nOf(x=>x.kind==='donation' ? null : x.r.book), payN = nOf(x=>x.r.kind==='gift' ? null : x.r.pay);
   const stop = supStop();
@@ -19084,6 +19156,14 @@ function regionModal(edit, after){
     if((STATE.books||[]).some(b=>b.name.toLowerCase()===name.toLowerCase())){
       $('#modalErr').textContent='There is already a title with that name.'; return;
     }
+    // The same title written differently (b349): asked before a second copy is made.
+    const near = dupFind(name, (STATE.books||[]).map(b=>b.name));
+    if(near){ const v = await askDup(name, [near], 'title');
+      if(!v) return;
+      if(v!==name){ const nb = (STATE.books||[]).find(b=>b.name===v), cb = nb && document.querySelector(`#modal .bk-cb[value="${CSS.escape(nb.id)}"]`);
+        if(cb && !cb.checked){ cb.checked = true; cb.dispatchEvent(new Event('change', {bubbles:true})); }
+        $('#rgNewBook').value = ''; $('#modalErr').textContent = '';
+        toast('“' + v + '” is already a title' + (cb ? ': ticked for you.' : '.')); return; } }
     $('#modalErr').textContent='';
     btn.disabled=true; btn.textContent='Adding…';
     try{
@@ -19118,9 +19198,13 @@ function regionModal(edit, after){
   });
 
   const pm = placeMetaBind('regions', '#rgName', isEdit ? edit.regionId : '', ()=>STATE.seasonName||'');
-  $('#rgSave').addEventListener('click',()=>{
+  $('#rgSave').addEventListener('click',async ()=>{
     const name=$('#rgName').value.trim();
     if(!name){ $('#modalErr').textContent='Give the region a name.'; return; }
+    // A new region with the name of one already in this season, written differently or not (b349).
+    if(!isEdit){ const rgs = (STATE.regions||[]).filter(r=>r.regionId!==HQ_REGION);
+      if(await dupStop(name, rgs.map(r=>String(r.name)), 'region',
+        n=>{ const r = rgs.find(x=>String(x.name)===n); closeModal(); if(r) goTo('region', r.regionId); })) return; }
     const meta = pm.read();
     if(meta.err){ $('#modalErr').textContent = meta.err; return; }
     const curList=parseCurs($('#rgCur').value);
@@ -19421,6 +19505,10 @@ function eventModal(edit, after){
     if(eventsOfRegion(CUR_REGION).some(e=>String(e.name).toLowerCase()===name.toLowerCase())){
       $('#modalErr').textContent='An event called "'+name+'" already exists in this region.'; return;
     }
+    // The same name written differently (b349): that event, if it was meant.
+    const evs = eventsOfRegion(CUR_REGION);
+    if(await dupStop(name, evs.map(e=>String(e.name)), 'event',
+      n=>{ const e = evs.find(x=>String(x.name)===n); closeModal(); if(e) goTo('event', e.eventId); })) return;
     const eventId = 'ev_' + Math.random().toString(36).slice(2,8);
     commit({action:'createEvent',eventId,name,regionId:CUR_REGION},
       st=>{ (st.events=st.events||[]).push({eventId,name,regionId:CUR_REGION,closedAt:'',
@@ -20322,7 +20410,10 @@ function addStockModal(opts){
       toast(said);
       draw(); focusLine(l);
     };
-    const have = named();
+    let have = named();
+    // The same title written differently (b349): that one, if it was meant.
+    if(!have){ const near = dupFind(name, ctx.books.map(b=>b.name));
+      if(near){ const v = await askDup(name, [near], 'title'); if(!v) return; if(v!==name) have = ctx.books.find(b=>b.name===v); } }
     if(have){ useIt(have, have.staged ? have.name + ' is already on its way in, from a line above.' : have.name + ' is already in the catalogue — chosen for you.'); return; }
     /* Nothing is added yet (b247): the title waits here, and Save adds it to
        the catalogue just before the stock. Taking the line off, or closing
@@ -20682,6 +20773,7 @@ function addNewPlaceModal(then){
       $('#anGo').addEventListener('click', async ()=>{
         const name = $('#anSeason').value.trim();
         if(!name){ $('#modalErr').textContent='Give the season a name.'; return; }
+        if(await dupStop(name, (STATE.seasons||[]).map(x=>String(x.name)), 'season')) return;   // b349
         const meta = pm.read();
         if(meta.err){ $('#modalErr').textContent = meta.err; return; }
         const had = new Set((STATE.seasons||[]).map(s=>s.seasonId));
@@ -20978,6 +21070,7 @@ function newSeasonModal(){
   $('#nsGo').addEventListener('click',async ()=>{
     const name=$('#nsName').value.trim();
     if(!name){ $('#modalErr').textContent='Give the season a name.'; return; }
+    if(await dupStop(name, (STATE.seasons||[]).map(x=>String(x.name)), 'season')) return;   // b349
     const meta = pm.read();
     if(meta.err){ $('#modalErr').textContent = meta.err; return; }
     const before = (STATE.seasons||[]).map(x=>x.seasonId);
@@ -21095,29 +21188,41 @@ function payTypesModal(){
   });
 
   $('#ptNew').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); $('#ptAdd').click(); } });
-  $('#ptAdd').addEventListener('click',()=>{
-    const name=$('#ptNew').value.replace(/[,\s]+/g,' ').trim();
-    if(!name){ $('#modalErr').textContent='Type a name first.'; return; }
-    if([...document.querySelectorAll('#modal .pt-box')].some(b=>b.value.toLowerCase()===name.toLowerCase())){
-      $('#modalErr').textContent='That one is already listed.'; return;
+  /* Answers false when nothing was added. A name written differently from a
+     payment type already in the app (b349, Gita: "gpay when there was a GPay")
+     asks first: use that one, or add the new one anyway. */
+  const listed = () => [...document.querySelectorAll('#modal .pt-box')].map(b=>b.value);
+  const addPt = async () => {
+    let name=$('#ptNew').value.replace(/[,\s]+/g,' ').trim();
+    if(!name){ $('#modalErr').textContent='Type a name first.'; return false; }
+    if(listed().some(t=>t.toLowerCase()===name.toLowerCase())){
+      $('#modalErr').textContent='That one is already listed.'; return false;
+    }
+    name = await askDup(name, listed().concat(allPayTypes()), 'payment type');
+    if(!name) return false;
+    // The one chosen is already on this list: it is ticked, not added twice.
+    if(listed().includes(name)){
+      on[name] = true; drawPt(); $('#ptNew').value=''; $('#modalErr').textContent=''; return true;
     }
     // A new one goes under Digital Payments, unless it is cash, card or the like.
     on[name] = true;
     if(PAY_TOP_DEF.test(name)) units.push({t:name}); else grp.group.push(name);
     drawPt();
     $('#ptNew').value=''; $('#modalErr').textContent='';
-  });
+    return true;
+  };
+  $('#ptAdd').addEventListener('click', addPt);
 
   const clear=$('#ptClear');
   if(clear) clear.addEventListener('click',async ()=>{
     if(await commitSync({action:'setPayTypes', kind, id, types:[]}, 'Now following the level above')) closeModal();
   });
 
-  $('#ptSave').addEventListener('click',()=>{
+  $('#ptSave').addEventListener('click',async ()=>{
     /* Typed in "Add another" but not added: it is kept, not lost (b283, Gita:
        "I added a payment type at the regional level and it didn't stick"). */
     const pending = $('#ptNew').value.replace(/[,\s]+/g,' ').trim();
-    if(pending && ![...document.querySelectorAll('#modal .pt-box')].some(b=>b.value.toLowerCase()===pending.toLowerCase())) $('#ptAdd').click();
+    if(pending && !listed().some(t=>t.toLowerCase()===pending.toLowerCase()) && !await addPt()) return;
     const flat = units.flatMap(u=>u.group ? u.group : [u.t]);
     const types = flat.filter(t=>on[t]);
     if(!types.length){ $('#modalErr').textContent='Keep at least one way of paying.'; return; }
@@ -21165,6 +21270,7 @@ function seasonsModal(){
   $('#snAdd').addEventListener('click',async ()=>{
     const name=$('#snName').value.trim();
     if(!name){ $('#modalErr').textContent='Give the season a name.'; return; }
+    if(await dupStop(name, (STATE.seasons||[]).map(x=>String(x.name)), 'season')) return;   // b349
     const meta = pm.read();
     if(meta.err){ $('#modalErr').textContent = meta.err; return; }
     const before = (STATE.seasons||[]).map(x=>x.seasonId);
@@ -22129,6 +22235,7 @@ function partnersModal(){
   if(add) add.addEventListener('click',async ()=>{
     const name=$('#conName').value.trim();
     if(!name){ $('#modalErr').textContent='Enter a name.'; return; }
+    if(await dupStop(name, (STATE.partners||[]).map(x=>String(x.name||'')), 'consignment group')) return;   // b349
     const where = ($('#conWhere')||{}).value || '';
     if(await commitSync(Object.assign({action:'savePartner',regionId:CUR_REGION,name}, where?{eventId:where}:{}),'Added')) partnersModal();
   });
@@ -22684,13 +22791,17 @@ function shipCountModal(id){
   const cap = w => w ? w.charAt(0).toUpperCase() + w.slice(1) : w;
   $('#scNew').addEventListener('click', ()=>{ $('#scNewBox').hidden = false; $('#scNew').hidden = true; $('#scNcat').focus(); });
   $('#scNcat').addEventListener('change', ()=>{ $('#scNname').hidden = $('#scNcat').value==='aotm'; });
-  $('#scNadd').addEventListener('click', ()=>{
+  $('#scNadd').addEventListener('click', async ()=>{
     const cat = $('#scNcat').value, lang = cap($('#scNlang').value.trim());
     const t = cat==='aotm' ? 'Adventures' : $('#scNname').value.trim();
     if(!t){ $('#modalErr').textContent = 'Type the title first.'; return; }
     if(cat==='aotm' && !lang){ $('#modalErr').textContent = 'Type the language first.'; return; }
     const name = lang ? `${t} (${lang})` : t;
-    const have = (STATE.books||[]).find(b=>fold(b.name)===fold(name));
+    let have = (STATE.books||[]).find(b=>fold(b.name)===fold(name));
+    // The same title written differently (b349): that one, if it was meant.
+    if(!have){ const near = dupFind(name, (STATE.books||[]).map(b=>b.name).concat(fresh.map(f=>f.name)));
+      if(near){ const v = await askDup(name, [near], 'title'); if(!v) return;
+        if(v!==name){ have = (STATE.books||[]).find(b=>b.name===v); if(!have){ $('#modalErr').textContent = v + ' is already added below.'; return; } } } }
     if(have){ const i = document.querySelector(`#modal .sc-q[data-book="${have.id}"]`);
       $('#modalErr').textContent = have.name + ' is already in the catalogue' + (i ? ': it is in the list above.' : '.'); if(i) i.focus(); return; }
     if(fresh.some(f=>fold(f.name)===fold(name))){ $('#modalErr').textContent = name + ' is already added below.'; return; }
