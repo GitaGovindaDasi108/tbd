@@ -4013,6 +4013,7 @@ function dbInsert_(t, rows) {
   rows = Array.isArray(rows) ? rows : [rows];
   if (!rows.length) return;
   jrnTouch_(t);
+  if (_jrnSnap && t === '_activity') rows.forEach(function (r) { if (r && r.id) _jrnActs.push(String(r.id)); });
   var cols = storeRead_(t).cols;
   STORE_.append(t, rows.map(function (o) {
     return cols.map(function (h) { return (o[h] === undefined || o[h] === null) ? '' : o[h]; });
@@ -10166,8 +10167,12 @@ function moveLine_(m) {
 /* Noted just before a change runs, for the few things whose undo needs it. */
 function activityBefore_(action, p) {
   _activityBefore = null;
-  _jrnSnap = JRN_OFF_[action] ? null : {};
-  _jrnMoves = [];
+  if (!_jrnOuter) {
+    _jrnSnap = JRN_OFF_[action] ? null : {};
+    _jrnMoves = [];
+    _jrnProps = null;
+    _jrnActs = [];
+  }
   try {
     if (action === 'saveLabel') {
       var hit = objectsOf_('_labels').filter(function (r) { return String(r.key) === String(p.key); })[0];
@@ -10429,8 +10434,8 @@ function cashText_(action, p) {
 /* Called after every successful write. Never allowed to fail the write itself. */
 function activityRecord_(action, p, result, who) {
   var jrn = '';
-  try { jrn = jrnDiff_(); } catch (e) { jrn = ''; }
-  _jrnSnap = null;
+  // Inside a Finance change, the journal is closed by that change, not here.
+  if (!_jrnOuter) { try { jrn = jrnDiff_(); } catch (e) { jrn = ''; } _jrnSnap = null; }
   if (ACTIVITY_SKIP[action] && !(action === 'uncatSale' && p.editId)) {
     // Not in the Activity Log, but the ↶ arrow can still take it back (b347).
     if (jrn) try { jrnQuiet_(action, p, result, who, jrn); } catch (e) {}
@@ -10487,12 +10492,46 @@ function addedBookId_(r) {
    line of their own so ↶ can take them back too. */
 var _jrnSnap = null;          // table -> its rows before this change first wrote it
 var _jrnMoves = [];           // movement rows already written by this change
+var _jrnProps = null;         // Finance settings (stored as properties) before this change
+var _jrnActs = [];            // Activity Log lines this change wrote
 var JRN_OFF_ = { undoActivity: 1, undoActivityPart: 1, undoLast: 1, redoLast: 1, undoStockMove: 1,
                  saveCloseDraft: 1, ping: 1, getState: 1 };
-var JRN_SKIP_ = { _activity: 1, _stockmoves: 1, _expenses: 1 };
+var JRN_SKIP_ = { _activity: 1, _stockmoves: 1 };
 // The server's own bookkeeping (spreadsheet and folder ids): never part of a change.
 var JRN_META_SKIP_ = /^(drive|sheet|labelsBuiltIn|fid:|fnm:|placed:)|SheetId/;
 
+/* Finance (b347, Gita: "All changes across the entire app"): its changes are
+   made by the Cloudflare server's own code, which opens and closes the journal
+   around each one and notes its settings before they change. */
+var _jrnOuter = false;        // a Finance change holds the journal open, even through the main code it calls
+function jrnBegin_() { _jrnSnap = {}; _jrnMoves = []; _jrnProps = {}; _jrnActs = []; _jrnOuter = true; }
+function jrnAbort_() { _jrnSnap = null; _jrnProps = null; _jrnActs = []; _jrnOuter = false; }
+function jrnPropTouch_(k) {
+  if (_jrnSnap && _jrnProps && !Object.prototype.hasOwnProperty.call(_jrnProps, k)) _jrnProps[k] = propGet_(k);
+}
+function jrnFinish_(who, season, action) {
+  var jrn = '';
+  try { jrn = jrnDiff_(); } catch (e) { jrn = ''; }
+  var acts = _jrnActs.slice();
+  jrnAbort_();
+  if (!jrn) return '';
+  var was = _cashBy;
+  _cashBy = String(who || '');
+  try {
+    activitySheet_();
+    dbAddCols_('_activity', ACTIVITY_HEADERS);
+    var last = acts[acts.length - 1];
+    if (last) {
+      jrnRedoClear_();
+      dbUpdate_('_activity', lastOnly_('_activity', { id: last }), function (o) {
+        var f = { jrn: jrn };
+        if (!String(o.undo || '')) f.undo = JSON.stringify({ type: 'jrn' });
+        return f;
+      });
+    } else jrnQuiet_(action, { season: season }, null, null, jrn);
+  } finally { _cashBy = was; }
+  return jrn;
+}
 function jrnTouch_(t) {
   if (!_jrnSnap || _jrnSnap[t] || JRN_SKIP_[t] || !TABLE_KEYS_[t]) return;
   _jrnSnap[t] = STORE_.has(t) ? storeRead_(t).rows.map(jrnPlain_) : [];
@@ -10542,6 +10581,11 @@ function jrnDiff_() {
     var o = {}; MOVE_FIELDS_.forEach(function (h, i) { o[h] = r[i]; });
     out.push({ t: '_stockmoves', k: jrnKey_('_stockmoves', o), b: null, a: jrnPlain_(o) });
   });
+  Object.keys(_jrnProps || {}).forEach(function (k) {
+    var b = _jrnProps[k], a = propGet_(k);
+    b = (b === null || b === undefined) ? '' : String(b); a = (a === null || a === undefined) ? '' : String(a);
+    if (a !== b) out.push({ t: '_props', k: k, b: b ? { v: b } : null, a: a ? { v: a } : null });
+  });
   if (!out.length) return '';
   var js = JSON.stringify(out);
   return js.length > 400000 ? '' : js;
@@ -10552,8 +10596,16 @@ function jrnOf_(e) { try { return JSON.parse(String(e.jrn || '')) || null; } cat
 function jrnApply_(J, dir) {
   if (!J || !J.length) throw new Error('This one cannot be undone here.');
   var want = dir === 'undo' ? 'b' : 'a', have = dir === 'undo' ? 'a' : 'b';
-  var byT = {};
-  J.forEach(function (c) { if (TABLE_KEYS_[c.t]) (byT[c.t] = byT[c.t] || []).push(c); });
+  var byT = {}, props = [];
+  J.forEach(function (c) { if (c.t === '_props') props.push(c); else if (TABLE_KEYS_[c.t]) (byT[c.t] = byT[c.t] || []).push(c); });
+  props.forEach(function (c) {
+    var now = propGet_(c.k);
+    if (String(now === null || now === undefined ? '' : now) !== String((c[have] || {}).v || '')) {
+      throw new Error(dir === 'undo'
+        ? 'This was changed again afterwards, so it can’t be undone on its own. Undo the newer change first.'
+        : 'Something has changed since, so this can’t be redone.');
+    }
+  });
   var plans = Object.keys(byT).map(function (t) {
     var rows = STORE_.has(t) ? storeRead_(t).rows.slice() : [];
     var idx = {};
@@ -10598,6 +10650,7 @@ function jrnApply_(J, dir) {
     if (!STORE_.has(pl.t)) dbCreate_(pl.t, cols);
     dbSave_(pl.t, rows, cols);
   });
+  props.forEach(function (c) { var v = (c[want] || {}).v; if (v) propSet_(c.k, v); else propDel_(c.k); });
   markDirtyAll_();
 }
 
@@ -10617,7 +10670,12 @@ function jrnQuietText_(action, p, result) {
   var w = { sell: 'Recorded a sale', sellBundle: 'Recorded a multi-book sale', donate: 'Recorded a donation',
             uncatSale: 'Recorded uncategorized sales', deleteSale: 'Deleted a sale', deleteBundle: 'Deleted a multi-book sale',
             giveChange: 'Recorded change given', setUsdActual: 'Set the dollars received', settle: 'Settled a payment',
-            deliver: 'Delivered a pre-order', handoverCash: 'Handed over cash', handoverAnswer: 'Answered a cash handover' }[action] || 'A change';
+            deliver: 'Delivered a pre-order', handoverCash: 'Handed over cash', handoverAnswer: 'Answered a cash handover',
+            finPlaceAdd: 'Added a Finance-only place', finPlaceEdit: 'Changed a Finance-only place', finPlaceGone: 'Removed a Finance-only place',
+            expCatAdd: 'Added a kind of expense', expCatGone: 'Removed a kind of expense', expPayAdd: 'Added a way expenses are paid',
+            expPayGone: 'Removed a way expenses are paid', finConvSet: 'Recorded dollars received', finConvDel: 'Deleted dollars received',
+            expRulesSet: 'Changed the reimbursement settings', placeMetaSet: 'Changed Finance dates for a place',
+            bookWeightSet: 'Changed book weights' }[action] || (/^(exp|fin|reimb|placeMeta|book)/.test(String(action)) ? 'Changed something in Finance' : 'A change');
   return w + (sn ? ': ' + sn.what + (sn.loc ? ' at ' + locLabel_(sn.loc) : '') : '');
 }
 /* An id for a hidden line, made without drawing on the id generator, so

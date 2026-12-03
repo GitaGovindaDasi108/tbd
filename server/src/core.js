@@ -215,8 +215,15 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
           const x = r && r.rate > 0 ? r : rateNow(curs[i], 'USD', day);       // the nearest day's rate when that day has none
           if (x && x.rate > 0) p.rates[curs[i]] = x.rate; });
       }
-      try { return reply({ ok: true, result: expenses.handle(action, p, me, linkKey) }); }
-      catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
+      // Undo / redo (b347): a Finance change is journaled like any other, so ↶ can take it back.
+      const writes = !expenses.isRead(action) && action !== 'expUndo';
+      if (writes) { try { app.jrnBegin_(); } catch (e) {} }
+      try {
+        const result = expenses.handle(action, p, me, linkKey);
+        if (writes) { try { app.jrnFinish_(me ? auth.nameOf(me) : String(p.by || 'reimbursement link').slice(0, 60), p.season, action); } catch (e) {} }
+        return reply({ ok: true, result });
+      }
+      catch (err) { if (writes) { try { app.jrnAbort_(); } catch (e) {} } return reply({ ok: false, error: String(err && err.message || err) }); }
     }
     // Who I am, my roles, and the People panel (b222).
     if (!linkKey && /^(me|setMyName|setMyPref|people(List|Add|Remove|Decline)|emergencyLink)$/.test(action)) {
