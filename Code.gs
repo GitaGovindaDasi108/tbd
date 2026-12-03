@@ -233,7 +233,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b344';
+var SERVER_BUILD = 'b345';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1178,6 +1178,7 @@ function handle(e) {
         case 'sendShipment':     result = doSendShipment(params); break;
         case 'seasonTransfer':   result = doSeasonTransfer(params); break;
         case 'editShipment':     doEditShipment(params);          break;
+        case 'setShipParts':     doSetShipParts(params);          break;
         case 'deleteShipment':   result = doDeleteShipment(params); break;
         case 'deletePayout':     doDeletePayout(params);          break;
         case 'deleteHolder':     result = doDeleteHolder(params);  break;
@@ -2674,6 +2675,47 @@ function doEditShipment(p) {
   // Otherwise details only — no stock moved, so nothing needs rebuilding.
 }
 
+/* Who carries which books of one shipment (b345, Gita: 44 books going to
+   Madurai with about 6 different people, one 400 ₹ bill; "Check boxes
+   please"; "I'd like to be able to put which books from the shipment they
+   are carrying"). The shipment, its books and its one shipping cost stay as
+   they are; this only lists the carriers, so each can be ticked off as they
+   arrive. A part already ticked keeps its tick. */
+function doSetShipParts(p) {
+  var id = String(p.shipId || '');
+  var ship = shipmentById_(id);
+  if (!ship) throw new Error('That shipment is no longer listed.');
+  var man = ship.manifest || {}, old = {}, sum = {};
+  bcList_((objectsOf_('_shipments').filter(function (r) { return String(r.shipId) === id; })[0] || {}).parts)
+    .forEach(function (x) { if (x && x.id) old[x.id] = x; });
+  /* Lists stay editable while the books travel (Gita: "Someone promises to
+     take 5, but they only take 4"). A carrier already ticked as arrived keeps
+     their list as it was; the others may hold, between them, no more copies
+     than are still on the road. */
+  var map = loadInvMap_();
+  var parts = (Array.isArray(p.parts) ? p.parts : []).slice(0, 50).map(function (x, i) {
+    var pid = String((x && x.id) || '').replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 20) || ('cp' + i + '_' + Utilities.getUuid().slice(0, 6));
+    var o = old[pid] || {};
+    var items = {};
+    if (o.at) items = o.items || {};
+    else Object.keys((x && x.items) || {}).forEach(function (b) {
+      var q = Math.max(0, Math.round(Number(x.items[b]) || 0));
+      b = String(b).slice(0, 60);
+      if (q > 0) { items[b] = q; sum[b] = (sum[b] || 0) + q; }
+    });
+    return { id: pid, carrier: String((x && x.carrier) || o.carrier || '').trim().slice(0, 80), phone: String((x && x.phone) || '').trim().slice(0, 40),
+             items: items, at: o.at || '', by: o.by || '' };
+  }).filter(function (x) { return x.at || x.carrier || Object.keys(x.items).length; });
+  parts.forEach(function (x) { if (!x.carrier) throw new Error('Give each carrier a name.'); });
+  Object.keys(sum).forEach(function (b) {
+    var road = getQty_(map, id, b);
+    if (sum[b] > road) throw new Error('More copies of ' + bookName_(b) + ' are given to carriers (' + sum[b] + ') than are still on the way (' + road + ').');
+  });
+  dbAddCols_('_shipments', ['parts']);
+  dbUpdate_('_shipments', { shipId: id }, { parts: parts.length ? JSON.stringify(parts) : '' });
+  markDirtyRegions_([ship.fromRegion, ship.toRegion]);
+}
+
 /* Receive some or all of a shipment. Anything not received stays in transit,
    so a porter who hands over half their bag is recorded honestly. */
 function doReceiveShipment(p) {
@@ -2702,6 +2744,15 @@ function doReceiveShipment(p) {
       toBefore: tB, toAfter: tB + qty });
   });
   saveInvMap_(map);
+
+  // One carrier's books ticked off (b345): that carrier is marked as arrived.
+  if (p.partId) {
+    dbAddCols_('_shipments', ['parts']);
+    var row = objectsOf_('_shipments').filter(function (r) { return String(r.shipId) === id; })[0] || {};
+    var pl = bcList_(row.parts);
+    pl.forEach(function (x) { if (x && String(x.id) === String(p.partId) && !x.at) { x.at = new Date().toISOString(); x.by = String(p.by || ''); } });
+    dbUpdate_('_shipments', { shipId: id }, { parts: JSON.stringify(pl) });
+  }
 
   // Anything left over means it is still partly on the road.
   var left = 0;
@@ -3841,7 +3892,9 @@ function shipmentsAll_() {
                // printer, a temple, another country we don't track as a region.
                origin: String(x.origin || ''),
                // Copies sent back (b320, practice): [{at, n, toLoc, mp, refund:{cur, amt}}].
-               returns: bcList_(x.returns) };
+               returns: bcList_(x.returns),
+               // Who carries which books (b345): [{id, carrier, phone, items:{bookId:qty}, at, by}].
+               parts: bcList_(x.parts) };
     });
 }
 /** Shipments still on their way TO a region. */
@@ -10225,6 +10278,14 @@ function describe_(action, p, result, moves, who) {
       break;
     }
     case 'editShipment':   d = { text: 'Changed a shipment’s details' }; break;
+    case 'setShipParts': {
+      var sp = (Array.isArray(p.parts) ? p.parts : []).filter(function (x) { return x && x.carrier; });
+      d = { text: sp.length ? 'Said who carries the books of a shipment: ' + sp.map(function (x) {
+              var n = 0; Object.keys(x.items || {}).forEach(function (b) { n += Math.round(Number(x.items[b]) || 0); });
+              return String(x.carrier).trim() + ' (' + plural_(n, 'book') + ')'; }).join(', ')
+            : 'Cleared the carriers of a shipment' };
+      break;
+    }
     case 'editSaleNotes': {
       var sn = saleSnap_(p.bundle ? 'editBundle' : 'editSale', p);
       if (!sn) return null;

@@ -558,6 +558,24 @@ svg.qb-chart{width:100%;height:auto;max-width:720px;display:block}
 .con-k{color:var(--muted)}
 .con-v{font-weight:700;color:var(--ink)}
 .con-v.owing{color:var(--clay)}
+.sh-parts{border-top:1px dashed var(--line);margin:2px 0 8px;padding-top:6px}
+.sh-pt{display:flex;align-items:flex-start;gap:8px;padding:4px 0;font-size:12.5px;min-width:0}
+.sh-pt input{width:18px;height:18px;margin:1px 0 0;flex:0 0 auto;accent-color:#1F6B43}
+.sh-pt .sh-ptx{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.sh-pt .sh-ptn{font-weight:700;color:var(--ink)}
+.sh-pt .sh-ptb{display:block;color:var(--muted);font-size:11.5px}
+.sh-pt.done .sh-ptn{color:#1F6B43}
+.sh-pt-un{font-size:11.5px;color:var(--muted);padding:2px 0 0 26px;overflow-wrap:anywhere}
+.cp-box{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px;background:var(--paper)}
+.cp-top{display:grid;grid-template-columns:1fr 1fr auto;gap:6px;align-items:center;margin-bottom:6px}
+.cp-top input{min-width:0;width:100%;box-sizing:border-box;padding:8px 10px;border:1.5px solid var(--line-d);border-radius:9px;background:#fff;color:var(--ink);font:inherit;font-size:14px}
+.cp-row{display:grid;grid-template-columns:1fr 70px;gap:8px;align-items:center;padding:3px 0;font-size:13px}
+.cp-row .cp-t{min-width:0;overflow-wrap:anywhere}
+.cp-row input{width:70px}
+.cp-done{font-size:12.5px;color:#1F6B43;overflow-wrap:anywhere}
+.cp-left{font-size:12px;color:var(--muted);margin:2px 0 8px;overflow-wrap:anywhere}
+.cp-left.bad{color:var(--clay);font-weight:700}
+@media (max-width:640px){ .cp-top{grid-template-columns:1fr auto} .cp-top .cp-ph{grid-column:1 / -1;grid-row:2} }
 .sh-chip.tap{cursor:pointer}
 .sh-chip.tap:hover{border-color:var(--saffron);background:#FDF3E4}
 .pick-row{display:block;width:100%;text-align:left;margin-bottom:6px;font-size:14px}
@@ -2586,7 +2604,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b344</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b345</span>
     <button class="btn-refresh" data-act="whoami" id="whoBtn" style="display:none"></button>
     <button class="btn-refresh" data-act="report" id="reportBtn" title="Copy a summary to send on WhatsApp">📋 Report</button>
     <button class="btn-refresh" data-act="viewmode" id="viewBtn" title="Show everything as cards or as a compact list">☰ List view</button>
@@ -22310,10 +22328,12 @@ function shipCardHTML(x, incoming, readOnly){
       `<span class="sh-chip ${r.left?'':'done'}">${esc(r.b.name)}:
         ${r.arrived?`<b>${r.arrived} of ${r.sent}</b> arrived${r.left?` · ${r.left}`:''}`
                    : `<b>${r.left}</b>`}</span>`).join('')}</div>
+    ${shipPartsHTML(x, incoming)}
     <div class="sh-acts">
       ${incoming?`<button class="btn btn-green btn-sm" data-act="sharriveall" data-id="${esc(x.shipId)}">Full Delivery Arrived</button>
       <button class="btn btn-primary btn-sm" data-act="shreceive" data-id="${esc(x.shipId)}">Partial Delivery Arrived</button>`:''}
       ${admin?`<button class="btn btn-ghost btn-sm" data-act="shedit" data-id="${esc(x.shipId)}">Edit Details</button>
+      ${SHIP_PARTS_ON ? `<button class="btn btn-ghost btn-sm" data-act="shparts" data-id="${esc(x.shipId)}">Carriers</button>` : ''}
       <button class="btn btn-ghost btn-sm" data-act="shcount" data-id="${esc(x.shipId)}">Correct Contents</button>
       <button class="btn btn-danger btn-sm" data-act="shdel" data-id="${esc(x.shipId)}">Delete</button>`:''}
       ${admin && BC_ON ? `<button class="btn btn-ghost btn-sm" data-act="shreturn" data-id="${esc(x.shipId)}">Shipment Returned</button>` : ''}
@@ -22328,6 +22348,138 @@ function shipLandsAt(x){
   const ok = x.toLoc && (x.toLoc===(reg||{}).whLoc || eventsOfRegion(x.toRegion).some(e=>e.eventId===x.toLoc && !e.closedAt));
   return ok ? x.toLoc : (reg||{}).whLoc;
 }
+/* Carriers of one shipment (b345, practice first; Gita, 3 Dec: 44 books to
+   Madurai with about 6 people on one 400 ₹ bill — "Check boxes please",
+   "I'd like to be able to put which books from the shipment they are
+   carrying", and the lists stay editable: "Someone promises to take 5, but
+   they only take 4"). The shipment and its one shipping cost stay whole;
+   each carrier gets a tick box, and ticking it brings their books in. */
+const SHIP_PARTS_ON = PRACTICE;
+function shipPartList(x){ return SHIP_PARTS_ON ? (x.parts||[]).filter(p=>p && p.carrier) : []; }
+function shipPartN(p){ return Object.values(p.items||{}).reduce((t,q)=>t+(Number(q)||0),0); }
+function shipPartBooks(p){
+  return Object.keys(p.items||{}).filter(b=>p.items[b]>0)
+    .map(b=>`${(bookById(b)||{}).name||'A title'} ${p.items[b]}`).join(' · ');
+}
+// Copies still on the road that no open carrier has been given.
+function shipUnassigned(x){
+  const parts = shipPartList(x).filter(p=>!p.at);
+  return shipBooks(x).map(r=>{
+    const given = parts.reduce((t,p)=>t+(Number((p.items||{})[r.b.id])||0),0);
+    return {b:r.b, n:Math.max(0, r.left-given)};
+  }).filter(r=>r.n>0);
+}
+function shipPartsHTML(x, incoming){
+  const parts = shipPartList(x);
+  if(!parts.length) return '';
+  const un = shipUnassigned(x);
+  const unN = un.reduce((t,r)=>t+r.n,0);
+  return `<div class="sh-parts">${parts.map(p=>{
+      const n = shipPartN(p);
+      return `<label class="sh-pt ${p.at?'done':''}">
+        <input type="checkbox" data-act="shpartgo" data-id="${esc(x.shipId)}" data-part="${esc(p.id)}" ${p.at?'checked disabled':''} ${!p.at && !incoming?'disabled':''}>
+        <span class="sh-ptx"><span class="sh-ptn">${esc(p.carrier)}</span>${p.phone?` <span class="sh-ph">${waLink(p.phone)}</span>`:''}
+          · ${n} book${n===1?'':'s'}${p.at?' · arrived':''}
+          ${n?`<span class="sh-ptb">${esc(shipPartBooks(p))}</span>`:''}</span></label>`;
+    }).join('')}
+    ${unN && shipTotal(x) ? `<div class="sh-pt-un">Not given to a carrier yet: ${esc(un.map(r=>`${r.b.name} ${r.n}`).join(' · '))}</div>` : ''}
+  </div>`;
+}
+async function shipPartArrive(id, partId, box){
+  const x = (STATE.shipments||[]).find(v=>v.shipId===id);
+  const p = x && (x.parts||[]).find(v=>v.id===partId);
+  if(!x || !p || p.at){ if(box) box.checked = !!(p&&p.at); return; }
+  const items = Object.keys(p.items||{}).map(b=>({bookId:b, qty:Math.min(Number(p.items[b])||0, invQty(id,b))})).filter(i=>i.qty>0);
+  const n = items.reduce((t,i)=>t+i.qty,0);
+  const toLoc = shipLandsAt(x);
+  if(!await askSure(n ? `${p.carrier} arrived with ${n} book${n===1?'':'s'}? They will be added at ${locName(toLoc)}.`
+                      : `Mark ${p.carrier} as arrived? Their books have already been received.`, 'Yes, arrived')){
+    if(box) box.checked = false; return;
+  }
+  commit({action:'receiveShipment', shipId:id, toLoc, items, partId, note:'Arrived with '+p.carrier},
+    st=>{
+      items.forEach(it=>{ invAdd(st, id, it.bookId, -it.qty); invAdd(st, toLoc, it.bookId, it.qty); });
+      const ship=(st.shipments||[]).find(v=>v.shipId===id);
+      if(ship){
+        (ship.parts||[]).forEach(v=>{ if(v.id===partId) v.at = new Date().toISOString(); });
+        const left=(st.books||[]).reduce((t,b)=>{ const r=(st.inventory||[]).find(i=>i.location===id && i.bookId===b.id); return t+(r?r.qty:0); },0);
+        ship.status = left>0 ? 'PARTIAL' : 'ARRIVED';
+      }
+    }, n ? `Arrived with ${p.carrier} — ${n} book${n===1?'':'s'} added at ${locName(toLoc)}` : `${p.carrier} marked as arrived`, {keepOpen:true});
+  if($('#overlay').classList.contains('show')) setTimeout(shipmentsModal, 0);
+}
+function shipPartsModal(id){
+  const x = (STATE.shipments||[]).find(v=>v.shipId===id);
+  if(!x) return;
+  const rows = shipBooks(x).filter(r=>r.left>0);
+  let parts = (x.parts||[]).map(p=>({...p, items:{...(p.items||{})}}));
+  if(!parts.some(p=>!p.at)) parts.push({id:'', carrier:'', phone:'', items:{}});
+  const boxHTML = (p,i)=> p.at
+    ? `<div class="cp-box" data-i="${i}"><div class="cp-done">✓ ${esc(p.carrier)} arrived · ${shipPartN(p)} book${shipPartN(p)===1?'':'s'}${shipPartN(p)?` (${esc(shipPartBooks(p))})`:''}</div></div>`
+    : `<div class="cp-box" data-i="${i}">
+        <div class="cp-top"><input class="cp-nm" type="text" placeholder="Carrier's name" value="${esc(p.carrier)}">
+          <input class="cp-ph" type="tel" placeholder="WhatsApp number" value="${esc(p.phone)}">
+          <button class="btn btn-ghost btn-sm cp-del" type="button" aria-label="Remove this carrier">✕</button></div>
+        ${rows.map(r=>`<div class="cp-row"><div class="cp-t ${isAotm(r.b)?'aotm':''}">${esc(r.b.name)}</div>
+          <input class="cl-in cp-q" type="number" min="0" inputmode="numeric" data-book="${esc(r.b.id)}" value="${p.items[r.b.id]||''}" placeholder="0"></div>`).join('')}
+      </div>`;
+  const read = ()=>{
+    document.querySelectorAll('#modal .cp-box').forEach(el=>{
+      const p = parts[Number(el.dataset.i)]; if(!p || p.at) return;
+      p.carrier = el.querySelector('.cp-nm').value; p.phone = el.querySelector('.cp-ph').value;
+      p.items = {}; el.querySelectorAll('.cp-q').forEach(q=>{ const v=Math.max(0,Math.round(Number(q.value)||0)); if(v) p.items[q.dataset.book]=v; });
+    });
+  };
+  const leftLine = ()=>{
+    read();
+    const out = rows.map(r=>{
+      const given = parts.filter(p=>!p.at).reduce((t,p)=>t+(p.items[r.b.id]||0),0);
+      return {r, rest:r.left-given};
+    });
+    const el = $('#cpLeft'); if(!el) return;
+    const over = out.filter(o=>o.rest<0);
+    el.className = 'cp-left' + (over.length?' bad':'');
+    el.textContent = over.length ? 'Too many given out: ' + over.map(o=>`${o.r.b.name} ${-o.rest} over`).join(' · ')
+      : 'Not given to a carrier yet: ' + (out.filter(o=>o.rest>0).map(o=>`${o.r.b.name} ${o.rest}`).join(' · ') || 'none');
+  };
+  const draw = ()=>{
+    $('#cpList').innerHTML = parts.map(boxHTML).join('');
+    leftLine();
+  };
+  openModal(`
+    ${mHead('Carriers')}
+    <div class="m-body">
+      <div class="hint">Who is carrying which books. Each carrier gets a tick box on the shipment; tick it when they arrive. You can change these lists until they arrive.</div>
+      <div class="cp-left" id="cpLeft"></div>
+      <div id="cpList"></div>
+      <button class="btn btn-ghost btn-sm" type="button" id="cpAdd">＋ Add a carrier</button>
+      <div class="err" id="modalErr"></div>
+    </div>
+    <div class="m-foot">
+      <button class="btn btn-ghost" data-act="shipments">Back</button>
+      <button class="btn btn-primary" id="cpSave">Save</button>
+    </div>`);
+  draw();
+  $('#cpList').addEventListener('input', leftLine);
+  $('#cpList').addEventListener('click', e=>{
+    const d = e.target.closest('.cp-del'); if(!d) return;
+    read(); parts.splice(Number(d.closest('.cp-box').dataset.i), 1); draw();
+  });
+  $('#cpAdd').addEventListener('click', ()=>{ read(); parts.push({id:'', carrier:'', phone:'', items:{}}); draw();
+    const all = document.querySelectorAll('#modal .cp-nm'); if(all.length) all[all.length-1].focus(); });
+  $('#cpSave').addEventListener('click', async ()=>{
+    read();
+    const keep = parts.filter(p=>p.at || p.carrier.trim() || Object.keys(p.items).length);
+    if(keep.some(p=>!p.at && !p.carrier.trim())){ $('#modalErr').textContent='Give each carrier a name.'; return; }
+    for(const r of rows){
+      const given = keep.filter(p=>!p.at).reduce((t,p)=>t+(p.items[r.b.id]||0),0);
+      if(given > r.left){ $('#modalErr').textContent=`More copies of ${r.b.name} are given to carriers (${given}) than are still on the way (${r.left}).`; return; }
+    }
+    const payload = {action:'setShipParts', shipId:id, parts:keep.map((p,i)=>({id:p.id||('cp'+Date.now().toString(36)+i), carrier:p.carrier.trim(), phone:(p.phone||'').trim(), items:p.items}))};
+    if(await commitSync(payload, 'Carriers saved')) shipmentsModal();
+  });
+}
+
 /** Full delivery: every book still traveling goes onto the shelf in one go. */
 function shipArriveAll(id){
   const x = (STATE.shipments||[]).find(v=>v.shipId===id);
@@ -24718,6 +24870,8 @@ document.addEventListener('click',e=>{
   if(a==='askregion'){ askRegionModal(t.dataset.id); return; }
   if(a==='shipments'){ shipmentsModal(); return; }
   if(a==='shedit'){ shipEditModal(t.dataset.id); return; }
+  if(a==='shparts'){ shipPartsModal(t.dataset.id); return; }
+  if(a==='shpartgo'){ shipPartArrive(t.dataset.id, t.dataset.part, t); return; }
   if(a==='shcount'){ shipCountModal(t.dataset.id); return; }
   if(a==='xferlog'){ transferLogModal(); return; }
   if(a==='shdel'){
