@@ -233,7 +233,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b349';
+var SERVER_BUILD = 'b351';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1104,6 +1104,7 @@ function handle(e) {
         case 'importSales':      result = doImportSales(params); break;
         case 'setPayTypes':      doSetPayTypes(params);      break;
         case 'addPayType':       result = doAddPayType(params); break;
+        case 'mergePayType':     result = doMergePayType(params, who); break;
         case 'setMenuOrder':     result = doSetMenuOrder(params); break;
         case 'setSections':      result = doSetSections(params); break;
         case 'setPayTypeCurrency': result = doSetPayTypeCurrency(params); break;
@@ -7263,6 +7264,42 @@ function doAddPayType(p) {
   return { type: name, kind: kind, id: id, types: list };
 }
 
+/* One payment type under one name (b350, Gita: "a one-time merge of the
+   duplicates", after "Gpay" was added beside "GPay"). Every sale's payment,
+   cost and expense that says `from` says `to` instead; each place's list and
+   its Digital Payments setting keep one of them, where `from` stood; the
+   currency setting follows. Amounts and dates stay as they were. Owner only;
+   one Activity Log line, undone from there. */
+function doMergePayType(p, who) {
+  if (!who || who.role !== 'admin') throw new Error('Only the owner can merge payment types.');
+  var from = String(p.from || '').trim(), to = String(p.to || '').trim();
+  if (!from || !to || from === to) throw new Error('Which payment type goes into which?');
+  if (/^(mixed|gift)$/i.test(from)) throw new Error('“' + from + '” cannot be merged away.');
+  var n = { payments: 0, places: 0, costs: 0 };
+  n.payments += dbUpdate_('_sales', { p1type: from }, { p1type: to });
+  n.payments += dbUpdate_('_sales', { p2type: from }, { p2type: to });
+  ['_costs', '_expenses'].forEach(function (t) { n.costs += dbUpdate_(t, { payType: from }, { payType: to }); });
+  var swap = function (list) {
+    var out = [];
+    list.forEach(function (t) { t = (t === from) ? to : t; if (out.indexOf(t) < 0) out.push(t); });
+    return out;
+  };
+  [['_regions', 'regionId'], ['_events', 'eventId']].forEach(function (x) {
+    n.places += dbUpdate_(x[0], function (o) { return parsePayList_(o.payTypes).indexOf(from) >= 0; },
+      function (o) { return { payTypes: swap(parsePayList_(o.payTypes)).join(',') }; });
+  });
+  var top = payTop_(), topHit = false;
+  Object.keys(top).forEach(function (k) { if ((top[k] || []).indexOf(from) >= 0) { top[k] = swap(top[k]); topHit = true; } });
+  if (topHit) setMeta_('payTop', JSON.stringify(top));
+  var cur = payTypeCurrencies_();
+  if (Object.prototype.hasOwnProperty.call(cur, from)) {
+    if (!cur[to]) cur[to] = cur[from];
+    delete cur[from];
+    setMeta_('payTypeCur', JSON.stringify(cur));
+  }
+  return n;
+}
+
 /* The left-hand menu, arranged by hand (b283, Gita: "a Reorganize Menu
    function, whereby I can organize the menu by hand"). Owner only (no link
    may run it). Kept as { sections: [key, ...], items: { sectionKey: [act, ...] } };
@@ -10401,6 +10438,9 @@ function describe_(action, p, result, moves, who) {
     case 'setPayTypes':  d = { text: 'Changed the payment types taken' + (p.location ? ' at ' + locLabel_(p.location) : '') }; break;
     case 'setSections': d = { text: 'Changed the sections of books' }; break;
     case 'setMenuOrder': d = { text: p.order ? 'Rearranged the left-hand menu' : 'Put the left-hand menu back to the app\'s own order' }; break;
+    case 'mergePayType': d = { text: 'Merged the payment type “' + String(p.from || '') + '” into “' + String(p.to || '') + '”' +
+        (result ? ' (' + plural_(result.payments || 0, 'payment') + ', ' + plural_(result.places || 0, 'payment list') +
+          (result.costs ? ', ' + plural_(result.costs, 'expense') : '') + ')' : '') }; break;
     case 'addPayType':   d = { text: 'Added “' + String(p.name || '').trim() + '” as a payment type' + (p.location ? ' at ' + locLabel_(p.location) : '') }; break;
     case 'setPayTypeCurrency':
       d = { text: (p.cur && String(p.cur).toUpperCase() !== 'NONE')

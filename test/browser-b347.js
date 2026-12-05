@@ -95,6 +95,10 @@ const SHOT = process.env.SHOT || '/tmp';
     // b348: live too (Gita, 3 Dec: "Push it live").
     const shown = await p2.evaluate(() => ['undoBtn', 'redoBtn'].every(id => getComputedStyle(document.getElementById(id)).display !== 'none'));
     t.push(['live: ↶ and ↷ are in the top bar (b348)', shown]);
+    // b351: the drawn round icons (Gita: "I liked the big circular undo and redo icons better"), not text arrows.
+    const drawn = await p2.evaluate(() => ['undoBtn', 'redoBtn'].every(id => { const b = document.getElementById(id), s = b.querySelector('svg');
+      return s && s.getBoundingClientRect().width >= 16 && b.getBoundingClientRect().width >= 28 && !/[↶↷]/.test(b.textContent); }));
+    t.push(['live: both are the drawn round icons, not text arrows (b351)', drawn]);
     for (const w of [1150, 390]) {
       await p2.setViewportSize({ width: w, height: 844 }); await p2.waitForTimeout(200);
       const o = await overflow(p2);
