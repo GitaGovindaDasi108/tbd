@@ -1110,10 +1110,17 @@ span.sec-sw{border:0}
 .panel .body{padding:12px 14px;flex:1;min-height:0;display:flex;flex-direction:column}
 /* Every panel folds from its heading. The arrow is drawn here, not written into
    the heading, so rewritten wording (keyed by the heading's words) still fits. */
-.panel[data-fold] > h2{cursor:pointer;user-select:none}
-.panel[data-fold] > h2::before{content:'▾';font-size:13px;color:var(--muted);margin-right:-2px;
-  transition:transform .15s;display:inline-block}
-.panel.folded > h2::before{transform:rotate(-90deg)}
+/* b353: only the arrow folds (Gita). It is its own tap target (.fold-btn,
+   added by foldBtns), drawn first in the heading by order:-1 while staying
+   the heading's last child, so code that reads the heading's first words is
+   untouched. A tap anywhere else in the heading does nothing. */
+.fold-btn{order:-1;display:inline-flex;align-items:center;justify-content:center;flex:none;cursor:pointer;
+  user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;
+  padding:6px 8px;margin:-6px -10px -6px -8px;line-height:1;border-radius:6px}
+.fold-btn::before{content:'▾';font-size:13px;color:var(--muted);transition:transform .15s;display:inline-block}
+.fold-btn:hover::before,.fold-btn:focus-visible::before{color:var(--plum)}
+.fold-btn:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+.panel.folded > h2 > .fold-btn::before{transform:rotate(-90deg)}
 .panel.folded > :not(h2){display:none !important}
 .panel.folded > h2{border-bottom:0}
 /* Every heading reads from the left, right after its fold arrow (b249); its
@@ -1127,10 +1134,11 @@ span.sec-sw{border:0}
 .portal:not(.on) > .portal-h{display:none}
 .portal.on{border:1.5px solid var(--gold);border-radius:calc(var(--radius) + 4px);padding:4px 12px 14px;
   margin-top:16px;background:linear-gradient(180deg,var(--paper2),transparent 140px)}
-.portal-h{font-family:'Marcellus',serif;font-weight:400;font-size:22px;color:var(--plum);cursor:pointer;
-  user-select:none;padding:10px 4px 2px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
-.portal-h::before{content:'▾';font-size:14px;color:var(--muted);display:inline-block;transition:transform .15s}
-.portal.folded > .portal-h::before{transform:rotate(-90deg)}
+.portal-h{font-family:'Marcellus',serif;font-weight:400;font-size:22px;color:var(--plum);
+  padding:10px 4px 2px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.portal-h > .fold-btn{align-self:center;margin-right:-12px}
+.portal-h > .fold-btn::before{font-size:14px}
+.portal.folded > .portal-h > .fold-btn::before{transform:rotate(-90deg)}
 .portal.folded > :not(.portal-h){display:none !important}
 .portal.on > .flow{margin-top:8px}
 /* With the shelf folded, the sales log beside it can no longer borrow its height. */
@@ -2615,7 +2623,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b352</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b353</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh" data-act="whoami" id="whoBtn" style="display:none"></button>
@@ -5828,6 +5836,22 @@ function setFolded(name, on){
   if(on) FOLDS[foldKey(name)] = 1; else delete FOLDS[foldKey(name)];
   try{ localStorage.setItem(FOLD_KEY, JSON.stringify(FOLDS)); }catch(e){}
 }
+/* Each foldable heading gets its arrow as a real tap target (b353). */
+function foldBtns(){
+  document.querySelectorAll('.panel[data-fold] > h2, .portal[data-fold] > .portal-h').forEach(h=>{
+    let b = h.querySelector(':scope > .fold-btn');
+    if(!b){
+      b = document.createElement('span');
+      b.className = 'fold-btn no-edit';
+      b.setAttribute('role', 'button'); b.tabIndex = 0;
+      h.appendChild(b);
+    }else if(b !== h.lastElementChild) h.appendChild(b);
+    const open = !h.parentElement.classList.contains('folded');
+    b.setAttribute('aria-expanded', open ? 'true' : 'false');
+    b.setAttribute('aria-label', open ? 'Collapse this section' : 'Expand this section');
+    b.title = open ? 'Collapse' : 'Expand';
+  });
+}
 function applyFolds(){
   document.querySelectorAll('.panel[data-fold], .portal[data-fold]').forEach(p=>{
     // A portal with no box (not .on) has no heading to unfold it by (b328).
@@ -5836,6 +5860,7 @@ function applyFolds(){
   const inv = document.querySelector('#regionCols > .panel[data-fold="inventory"]');
   const cols = $('#regionCols');
   if(cols && cols.classList) cols.classList.toggle('inv-folded', !!(inv && inv.classList.contains('folded')));
+  foldBtns();
   foldRows();
 }
 /* The panels run two by two down the page, and close ranks when one folds
@@ -5943,17 +5968,26 @@ function foldRows(){
 let FLOW_RESIZE = 0;
 if(typeof window!=='undefined' && window.addEventListener) window.addEventListener('resize', ()=>{ clearTimeout(FLOW_RESIZE); FLOW_RESIZE = setTimeout(()=>{ try{ foldRows(); }catch(e){} }, 150); });
 
-/* A tap on a heading folds it — but not a tap on a button, link, field or a
-   wording pencil inside the heading, which keep doing what they do. */
+/* Only a tap on a heading's arrow folds it (b353, Gita: not anywhere in the
+   heading). Everything else in the heading (pencils, ⇅, 📋) keeps doing what
+   it does, and a tap on the words does nothing. */
+function foldFromBtn(b){
+  const h = b.parentElement, p = h && h.parentElement;
+  if(!p || !p.dataset || !p.dataset.fold) return;
+  setFolded(p.dataset.fold, !isFolded(p.dataset.fold));
+  applyFolds();
+}
 document.addEventListener('click', e=>{
   const t = e.target;
   if(!t || !t.closest) return;
-  const h = t.closest('.panel[data-fold] > h2, .portal[data-fold] > .portal-h');
-  if(!h) return;
-  if(t.closest('button, a, input, select, label, .pencil')) return;
-  const p = h.parentElement;
-  setFolded(p.dataset.fold, !isFolded(p.dataset.fold));
-  applyFolds();
+  const b = t.closest('.panel[data-fold] > h2 > .fold-btn, .portal[data-fold] > .portal-h > .fold-btn');
+  if(b) foldFromBtn(b);
+});
+document.addEventListener('keydown', e=>{
+  if(e.key!=='Enter' && e.key!==' ') return;
+  const t = e.target;
+  if(!t || !t.matches || !t.matches('.fold-btn')) return;
+  e.preventDefault(); foldFromBtn(t);
 });
 
 /* The region picker's first choice: the season's own overview (b215). */
