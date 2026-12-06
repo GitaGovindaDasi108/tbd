@@ -140,7 +140,11 @@ const API = 'http://api.test/';
       }
       await pg.evaluate(async () => { await pull(); }); await pg.waitForTimeout(800);
       await go(pg, 'event', 'rg_md', 'ev_mb');
-      t.push([w + 'px: the event shows a Reconcile line', await pg.evaluate(() => /to reconcile/.test((document.getElementById('reconBar') || {}).textContent || ''))]);
+      t.push([w + 'px: the event shows a Reconcile line', await pg.evaluate(() => /to reconcile/i.test((document.getElementById('reconBar') || {}).textContent || ''))]);
+      t.push([w + 'px: b362: the line lists each issue on the page', await pg.evaluate(() => { const l = [...document.querySelectorAll('#reconBar .rb-issue')].map(e => e.textContent);
+        return l.some(x => /Govardhana.*1 missing/.test(x)) && l.some(x => /Sri Radha|Seasons/.test(x) && /1 missing/.test(x)); })]);
+      t.push([w + 'px: …and fits', await pg.evaluate(() => { const b = document.getElementById('reconBar'); return b.scrollWidth <= b.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1; })]);
+      await pg.screenshot({ path: shot('bar-' + w) });
       if (w === 390) {
         await pg.evaluate(() => reconModal('ev_mb')); await pg.waitForTimeout(500);
         const recs = await pg.evaluate(() => [...document.querySelectorAll('#modal .rc-pin')].map(i => i.dataset.t + '|' + i.dataset.c + '=' + i.dataset.exp));
@@ -201,6 +205,8 @@ const API = 'http://api.test/';
         await pg.evaluate(id => document.querySelector('#modal [data-rc="say"][data-id="' + id + '"]').click(), goId); await pg.waitForTimeout(2500);
         st = (await S({ action: 'getState' })).state;
         t.push([w + 'px: the Govardhana is explained in words', st.recon.find(r => r.id === goId).status === 'done']);
+        t.push([w + 'px: b362: …and drops off the list at the top at once', await pg.evaluate(() => { const l = [...document.querySelectorAll('#reconBar .rb-issue')].map(e => e.textContent);
+          return l.length > 0 && !l.some(x => /Govardhana/.test(x)); })]);
         await pg.evaluate(id => document.querySelector('#modal [data-rc="lead"][data-id="' + id + '"]').click(), srId); await pg.waitForTimeout(2500);
         st = (await S({ action: 'getState' })).state;
         t.push([w + 'px: "I don\'t know" sends the Sri Radha to the Regional Lead', st.recon.find(r => r.id === srId).status === 'lead']);

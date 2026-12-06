@@ -224,6 +224,11 @@ tr.cbr-sub td{color:var(--muted)}
 .rc-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .rc-say{display:flex;gap:6px;margin-top:6px} .rc-say[hidden]{display:none} .rc-say input{flex:1;min-width:0;border:1px solid var(--line-d);border-radius:7px;padding:6px 8px;font-size:13px}
 .recon-bar{margin:8px 0;padding:8px 12px;border-radius:10px;font-size:13px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between}
+.recon-bar .rb-main{flex:1 1 220px;min-width:0}
+.rb-list{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:2px}
+.rb-issue{all:unset;cursor:pointer;display:block;overflow-wrap:anywhere;padding:1px 0}
+.rb-issue:hover{text-decoration:underline}
+.rb-issue .rc-cur{font-size:11px;opacity:.75}
 .recon-bar.todo{background:#FDF0DC;border:1px solid #E3C089;color:#6B4510}
 .recon-bar.done{background:#E8F3EC;border:1px solid #A9CDB6;color:#1F6B43}
 @media (max-width:560px){ .rc-row{grid-template-columns:minmax(0,1fr) 62px 70px 40px;gap:6px} .rc-row .cl-in{width:70px} }
@@ -2711,7 +2716,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b361</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b362</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh" data-act="whoami" id="whoBtn" style="display:none"></button>
@@ -11537,11 +11542,24 @@ function reconBar(){
   if(!bar){ bar = document.createElement('div'); bar.id = 'reconBar'; bar.className = 'recon-bar';
     const main = document.querySelector('main'), pb = document.getElementById('practiceBar');
     main.insertBefore(bar, pb ? pb.nextSibling : main.firstChild); }
-  const open = reconOpen(CUR_LOC), counted = reconPayRows(CUR_LOC).length > 0;
-  bar.className = 'recon-bar' + (open.length || !counted ? ' todo' : ' done');
-  bar.innerHTML = `<span>${open.length ? `<b>${open.length} gap${open.length===1?'':'s'} to reconcile</b> from the count at close.`
-    : !counted ? '<b>Books counted at close.</b> The sales team still needs to count the money.' : '<b>Reconciled.</b> Books and money match or are explained.'}</span>
-    <button class="btn btn-sm ${open.length||!counted?'btn-primary':'btn-ghost'}" data-act="reconcile">${open.length||!counted ? 'Reconcile' : 'View'}</button>`;
+  /* b362 (Gita: "reconciliation at the top should just display the issues on
+     the page. As they are fixed, the errors should shift"): each open issue is
+     listed here, and the list is drawn again with the page, so a fixed one drops off. */
+  const seesMoney = reconSeesMoney();
+  const open = reconOpen(CUR_LOC).filter(r=>seesMoney || r.kind==='book'), counted = reconPayRows(CUR_LOC).length > 0;
+  const issue = r => {
+    const g = reconGapNow(r);
+    const what = r.kind==='book' ? esc((bookById(r.bookId)||{name:r.bookId}).name) : esc(r.ptype)+' <span class="rc-cur">'+esc(r.cur)+'</span>';
+    const gap = r.kind==='book' ? (g<0 ? Math.abs(g)+' missing' : g>0 ? g+' extra' : 'explained, to confirm')
+      : Math.abs(g)<0.5 ? 'explained, to confirm' : reconMoney(Math.abs(g), r.cur)+(g<0?' short':' over');
+    return `<li><button type="button" class="rb-issue" data-act="reconcile"><b>${what}</b>: ${esc(gap)}${r.status==='lead' ? ' <i>(with the Regional Lead)</i>' : ''}</button></li>`;
+  };
+  const todo = open.length || (!counted && seesMoney);
+  bar.className = 'recon-bar' + (todo ? ' todo' : ' done');
+  bar.innerHTML = `<div class="rb-main">${open.length ? `<b>To reconcile (${open.length})</b><ul class="rb-list">${open.map(issue).join('')}</ul>` : ''}
+      ${!counted && seesMoney ? `<div>${open.length ? '' : '<b>Books counted at close.</b> '}The money still needs counting.</div>`
+        : !open.length ? '<b>Reconciled.</b> Books and money match or are explained.' : ''}</div>
+    <button class="btn btn-sm ${todo?'btn-primary':'btn-ghost'}" data-act="reconcile">${todo ? 'Reconcile' : 'View'}</button>`;
 }
 
 function closeModalFor(kind){
