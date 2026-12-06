@@ -759,6 +759,33 @@ body.busy #busyBar{opacity:1}
   text-transform:uppercase;letter-spacing:.5px}
 .qr-img{width:100%;max-width:230px;height:auto;border-radius:8px;display:block;margin:0 auto 8px}
 .qr-line{font-size:12px;color:var(--muted);word-break:break-all;line-height:1.5}
+.bx-row{border:1px solid var(--line-d);border-radius:10px;padding:8px 10px;margin-bottom:10px;background:var(--paper)}
+.bx-top{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.bx-top select{flex:1;min-width:0}
+.bx-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
+.bx-grid .field{margin-bottom:6px;min-width:0}
+.bx-grid select,.bx-grid input{width:100%;min-width:0}
+.bx-per:disabled{background:#EFEAE0;color:var(--ink);font-weight:700;opacity:1}
+.bx-ns{display:flex;align-items:center;gap:6px;font-size:12.5px;margin:2px 0 4px}
+.bx-res{font-size:12.5px;color:var(--muted);text-align:right}
+.bx-mline{display:grid;grid-template-columns:minmax(0,1fr) 64px 28px;gap:6px;align-items:center;margin-bottom:6px}
+.bx-mline select{min-width:0;width:100%}
+.bx-mn{margin-top:6px}
+.bx-adds{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.bx-sum{border-top:1px solid var(--line);padding-top:8px;font-size:13.5px}
+.bx-labels{margin-top:8px}
+.bx-lab{font-size:13px;padding:4px 0;border-bottom:1px dashed var(--line);overflow-wrap:anywhere}
+.sh-boxes{font-size:12px;color:var(--muted);margin:4px 0;overflow-wrap:anywhere}
+@media (min-width:700px){ .bx-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,.8fr) minmax(0,.8fr)} }
+.nf-box{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
+.nf-chips{display:contents}
+.nf-chip{display:inline-flex;align-items:center;gap:4px;max-width:100%;border:1px solid var(--line-d);border-radius:999px;padding:2px 9px;font-size:12px;
+  background:var(--paper);color:var(--plum);cursor:pointer;white-space:nowrap;vertical-align:middle;line-height:1.5}
+.nf-nm{overflow:hidden;text-overflow:ellipsis;max-width:180px}
+.nf-del{font-weight:700;color:var(--muted);padding:0 2px}
+.nf-add.nf-busy{opacity:.55;pointer-events:none}
+.nf-img{display:block;max-width:100%;height:auto;border-radius:8px;margin:0 auto}
+.nf-acts{display:flex;justify-content:center;margin-top:10px}
 .sh-act{margin-top:12px}
 .sh-act-all{margin:8px 0 4px}
 .sh-act-g{margin-top:10px}
@@ -923,6 +950,9 @@ body.editing-words [data-key]:not(button):not(a):not(.btn):not(label):not(input)
 .fin-tiles1{grid-template-columns:1fr !important;margin:6px 0 8px}
 .fin-flt{margin:4px 0 8px}
 .fin-one{margin-top:10px}
+.rb-two{margin-top:6px}
+.rb-col{min-width:0}
+.rb-col .li-row{flex-wrap:wrap}
 .fin-two{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:stretch;margin-top:10px}
 .fin-col{min-width:0;border:1.5px solid var(--line);border-radius:12px;padding:10px 14px;background:var(--paper)}
 .fin-col>.fin-h3:first-child{margin-top:2px}
@@ -2637,7 +2667,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b355</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b356</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh" data-act="whoami" id="whoBtn" style="display:none"></button>
@@ -9131,6 +9161,118 @@ function askSure(msg, yes){
     document.body.appendChild(ov);
   });
 }
+/* ---- Photos and files on every note (b356, Gita: "Anywhere there is a
+   note, allow the user to add a picture") ----
+   Every Note / Notes / Comments box gets "📎 Add photo or file". The file is
+   kept by the server (noteFilePut) and named in the note's own words as
+   [📎n_…], so it travels with whatever the note is saved on — a sale, a
+   transfer, a shipment, cash, an expense — with nothing else to change.
+   Wherever a note is shown, that name becomes a 📎 chip that opens the file. */
+const NF_RE = /\[📎(n_[a-z0-9]{8,16})\]/g;
+const nfStrip = s => String(s==null?'':s).replace(NF_RE, '📎');
+const NF_META = {};
+const NF_LABEL = /^(notes?|comments)\b|^note for\b/i;
+function nfIds(v){ return [...String(v||'').matchAll(NF_RE)].map(m=>m[1]); }
+function nfChip(id, del){
+  const m = NF_META[id];
+  return `<span class="nf-chip" data-nf="${esc(id)}" role="button" tabindex="0" title="Open">📎 <span class="nf-nm">${esc(m && m.name ? m.name : 'Attachment')}</span>${
+    del ? `<span class="nf-del" data-nfdel="${esc(id)}" role="button" aria-label="Remove">×</span>` : ''}</span>`;
+}
+function nfMeta(id, then){
+  if(NF_META[id]){ if(NF_META[id].name && then) then(); return; }
+  NF_META[id] = {};
+  post({action:'noteFileGet', id, meta:true}).then(r=>{ NF_META[id] = r.result || {name:'Attachment'};
+    document.querySelectorAll(`.nf-chip[data-nf="${id}"] .nf-nm`).forEach(e=>{ e.textContent = NF_META[id].name || 'Attachment'; });
+    if(then) then(); }).catch(()=>{ NF_META[id] = {name:'Attachment'}; });
+}
+function nfDrawChips(inp){
+  const box = inp.parentNode && inp.parentNode.querySelector(':scope > .nf-box .nf-chips'); if(!box) return;
+  const ids = nfIds(inp.value);
+  box.innerHTML = ids.map(id=>nfChip(id, true)).join('');
+  ids.forEach(id=>nfMeta(id));
+}
+function nfUpgrade(root){
+  (root||document).querySelectorAll('.field').forEach(f=>{
+    const lb = f.querySelector(':scope > label'); if(!lb) return;
+    const t = (lb.getAttribute('data-orig') || lb.textContent || '').trim();
+    if(!NF_LABEL.test(t)) return;
+    const inp = f.querySelector(':scope > input[type="text"], :scope > textarea, :scope > input:not([type])'); if(!inp || inp.dataset.nf) return;
+    inp.dataset.nf = '1';
+    if(inp.maxLength > 0) inp.maxLength = inp.maxLength + 200;     // room for a few file names
+    inp.insertAdjacentHTML('afterend', `<div class="nf-box"><span class="nf-chips"></span>
+      <label class="btn btn-ghost btn-xs nf-add">📎 Add photo or file<input type="file" accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.txt" hidden></label></div>`);
+    const box = inp.nextElementSibling;
+    box.querySelector('input[type="file"]').addEventListener('change', async e=>{
+      const file = e.target.files && e.target.files[0]; e.target.value = '';
+      if(file) await nfAdd(inp, file);
+    });
+    inp.addEventListener('input', ()=>nfDrawChips(inp));
+    nfDrawChips(inp);
+  });
+}
+async function nfAdd(inp, file){
+  const box = inp.nextElementSibling, add = box && box.querySelector('.nf-add');
+  const id = 'n_' + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
+  let name = file.name || 'file', mime = file.type || 'application/octet-stream';
+  if(add) add.classList.add('nf-busy');
+  try{
+    let data = await expShrink(file);
+    if(data){ mime = 'image/jpeg'; name = name.replace(/\.(heic|heif|png|webp)$/i, '.jpg'); }
+    else data = await expReadFile(file);
+    if(String(data).length * 0.75 > 8 * 1024 * 1024) throw new Error('That file is too big (over 8 MB).');
+    await post({action:'noteFilePut', id, name, mime, data});
+    NF_META[id] = {name, mime};
+    inp.value = (inp.value.trim() ? inp.value.trim() + ' ' : '') + '[📎' + id + ']';
+    inp.dispatchEvent(new Event('input', {bubbles:true}));
+  }catch(e){ toast(e.message || 'The file could not be added.', true); }
+  if(add) add.classList.remove('nf-busy');
+}
+/* A note shown anywhere: its [📎n_…] becomes a chip. */
+const NF_SKIP = /^(TEXTAREA|INPUT|SCRIPT|STYLE|SELECT|OPTION)$/;
+function nfRender(root){
+  root = root || document.body; if(!root) return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {acceptNode: n =>
+    n.nodeValue.indexOf('[📎n_') >= 0 && n.parentNode && !NF_SKIP.test(n.parentNode.nodeName) && !n.parentNode.closest('.nf-chip')
+      ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT});
+  const hits = []; while(w.nextNode()) hits.push(w.currentNode);
+  hits.forEach(n=>{
+    const span = document.createElement('span');
+    span.innerHTML = esc(n.nodeValue).replace(NF_RE, (_, id)=>nfChip(id, false));
+    n.parentNode.replaceChild(span, n);
+    span.querySelectorAll('.nf-chip').forEach(c=>nfMeta(c.dataset.nf));
+  });
+}
+let nfQueued = false;
+function nfSoon(){ if(nfQueued) return; nfQueued = true; (typeof requestAnimationFrame==='function' ? requestAnimationFrame : f=>setTimeout(f, 16))(()=>{ nfQueued = false; try{ nfRender(); nfUpgrade($('#modal')); }catch(e){} }); }
+function nfStart(){
+  if(typeof MutationObserver!=='function' || !document.body || !document.createTreeWalker) return;
+  try{ new MutationObserver(nfSoon).observe(document.body, {childList:true, subtree:true}); }catch(e){ return; }
+  nfSoon();
+}
+if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', nfStart); else nfStart();
+async function nfOpen(id){
+  const ov = document.createElement('div'); ov.className = 'overlay show sure-ov nf-ov';
+  ov.innerHTML = `<div class="modal" role="dialog">${mHead('Attachment')}<div class="m-body"><div class="hint sp-loading"><span class="spin-d"></span> Opening…</div></div></div>`;
+  const x = ov.querySelector('h3 .x'); if(x){ x.removeAttribute('onclick'); }
+  ov.addEventListener('click', e=>{ if(e.target.closest('.x')) ov.remove(); });
+  document.body.appendChild(ov);
+  try{
+    const r = (await post({action:'noteFileGet', id})).result;
+    const url = 'data:' + r.mime + ';base64,' + r.data;
+    ov.querySelector('h3').firstChild.textContent = r.name || 'Attachment';
+    ov.querySelector('.m-body').innerHTML = (/^image\//.test(r.mime) ? `<img class="nf-img" src="${esc(url)}" alt="">` : `<div class="hint">${esc(r.name)}</div>`)
+      + `<div class="nf-acts"><a class="btn btn-ghost btn-sm" href="${esc(url)}" download="${esc(r.name || 'file')}">⬇ Download</a></div>`;
+  }catch(e){ ov.querySelector('.m-body').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+}
+document.addEventListener('click', e=>{
+  const d = e.target.closest('[data-nfdel]');
+  if(d){ e.preventDefault(); e.stopPropagation();
+    const inp = d.closest('.nf-box') && d.closest('.nf-box').previousElementSibling;
+    if(inp){ inp.value = inp.value.replace('[📎' + d.dataset.nfdel + ']', '').replace(/\s{2,}/g, ' ').trim(); inp.dispatchEvent(new Event('input', {bubbles:true})); }
+    return; }
+  const c = e.target.closest('.nf-chip');
+  if(c){ e.preventDefault(); e.stopPropagation(); nfOpen(c.dataset.nf); }
+}, true);
 /* ---- A new name that is an old one written differently (b349, Gita: "one of
    my users put gpay when there was a GPay. The system should flag stuff like this.")
    Two names are the same when they match ignoring capitals, spaces, punctuation
@@ -11599,6 +11741,8 @@ function expHold(){
   let sel = null; try{ if(act && typeof act.selectionStart==='number') sel = [act.selectionStart, act.selectionEnd]; }catch(e){}
   return ()=>{
     m.classList.add('still');
+    // b356: the note's 📎 box goes in now, before measuring, so it never nudges the form after.
+    try{ if(typeof nfUpgrade==='function') nfUpgrade(m); }catch(e){}
     const b2 = body();
     if(b2) b2.scrollTop = st; ov.scrollTop = ost;
     const a2 = ancKey && m.querySelector(ancKey);
@@ -14077,23 +14221,31 @@ function finExpList(){
   const ux = {}, fx = {}; ((FIN.D && FIN.D.expenses) || []).forEach(x=>{ usd[x.id] = x.usd; ux[x.id] = x.usdExact; fx[x.id] = x; });
   /* b321: a book cost's expense at each place holding its copies, with its
      share there and its History (the server's bcSplit_). */
-  const all = (EXP.all || []).map(x=>{ const d = fx[x.id]; return d && d.bw ? Object.assign({}, x, {amt0:x.amt, amt:d.amt, bh:d.bh, bw:d.bw, bn:d.bn, bn0:d.bn0, pn:d.pn}) : x; });
+  const all = (EXP.all || []).map(x=>{ const d = fx[x.id]; return d && d.bw ? Object.assign({}, x, {amt0:x.amt, amt:d.amt, bh:d.bh, bw:d.bw, bn:d.bn, bn0:d.bn0, pn:d.pn,
+    // b356: what the person paid, which never moves (their reimbursement), beside the share that stays here.
+    rb0: x.kind==='reimburse' && d.bw ? {amt:Number(d.bw.a), usd:Number(d.bw.u)} : null}) : x; });
   const byId = {}; all.forEach(x=>{ byId[x.id] = x; });
   ((FIN.D && FIN.D.expenses) || []).forEach(d=>{ const x = d.of && byId[d.of]; if(!x) return;
     // Its share here is a cost of this place, never a second thing to pay back.
-    all.push(Object.assign({}, x, {id:d.id, of:d.of, amt0:x.amt0!=null ? x.amt0 : x.amt, amt:d.amt, bh:d.bh, bw:null, bn:d.bn, pn:d.pn, date:d.d, location:d.loc, regionId:d.rg, seasonId:d.s, placeLabel:d.pl, receipts:[],
+    all.push(Object.assign({}, x, {id:d.id, of:d.of, amt0:x.amt0!=null ? x.amt0 : x.amt, amt:d.amt, bh:d.bh, bw:null, rb0:null, bn:d.bn, pn:d.pn, date:d.d, location:d.loc, regionId:d.rg, seasonId:d.s, placeLabel:d.pl, receipts:[],
       kind: x.kind==='reimburse' ? 'record' : x.kind, status: x.kind==='reimburse' ? 'recorded' : x.status})); });
   return all.filter(x=>(!f.s || x.seasonId===f.s) && (!f.r || x.regionId===f.r) && (!f.e || x.location===f.e) && (!f.f || x.location===f.f)
       && (!f.uE || f.uE.includes(x.location)) && (!ff.from || x.date >= ff.from) && (!ff.to || x.date <= ff.to))
     .map(x=>Object.assign({}, x, { desc: bcCardTitle(x), usd: usd[x.id]===undefined ? null : usd[x.id], usdExact: ux[x.id], who: x.forName || x.byName || '',
       type: x.category==='Other' && x.catOther ? 'Other: ' + x.catOther : (x.category || 'Other') }));
 }
+/* Reimbursements are fixed (b356, Gita, practice): "If I pay 400 for
+   rickshaws, I will have always paid 400 for those rickshaws even though the
+   books later on might get moved." The expense's share can move with the
+   books; what is paid back, and shown as paid back, is always the original. */
+const RB_FIX_ON = PRACTICE;
+const rbFix = x => RB_FIX_ON && x && x.rb0 ? Object.assign({}, x, {amt:x.rb0.amt, usd:x.rb0.usd}) : x;
 function finExpTotals(list){
   const T = {all:0, due:0, dueN:0, dueOut:{}};
   list.forEach(x=>{
     if(x.status==='declined' || x.partnerId) return;
     const u = x.usd || 0; T.all += u; if(!x.usdExact) T.est = 1;
-    if(x.kind==='reimburse' && x.status==='pending'){ T.due += u; T.dueN++; (T.dueList = T.dueList || []).push(x); if(!x.usdExact) T.estDue = 1; }
+    if(x.kind==='reimburse' && x.status==='pending'){ const y = rbFix(x); T.due += y.usd || 0; T.dueN++; (T.dueList = T.dueList || []).push(y); if(!x.usdExact) T.estDue = 1; }
   });
   T.current = T.all - T.due;
   return T;
@@ -14567,7 +14719,7 @@ function finExpTop(){
   return `<h2 class="fp-h">Reimbursements ${finRepBtn('reimb')} ${finCsvBtn('reimb')}</h2>${finScopeNote()}
     <div class="fin-one"><section class="fin-col" id="finRbS">
     ${finExpBarHTML(finExpTotals(all), 1)}
-    <div class="fin-tabs fin-tabs-wide">${tab('pending','Pending', n('pending'))}${tab('paid','Paid back', n('paid'))}${tab('declined','Declined', n('declined'))}${tab('links', 'Links', undefined, EXP.todo && EXP.todo.asks)}${tab('settings','⚙️ Settings')}</div>`;
+    <div class="fin-tabs fin-tabs-wide">${RB_FIX_ON ? tab('pending','Due & Fulfilled', n('pending') + n('paid')) : tab('pending','Pending', n('pending')) + tab('paid','Paid back', n('paid'))}${tab('declined','Declined', n('declined'))}${tab('links', 'Links', undefined, EXP.todo && EXP.todo.asks)}${tab('settings','⚙️ Settings')}</div>`;
 }
 /* Sending: a phone number opens WhatsApp to them with the message written; an
    email address opens the email. (Opened before the link exists, so the
@@ -14693,7 +14845,8 @@ function finRbRedraw(id){
 function finReimbRender(){
   const R = FIN.rb;
   if(R.tab==='links'){ finLinksRender(); return; }
-  const all = finExpList().filter(x=>x.kind==='reimburse');
+  if(RB_FIX_ON && R.tab==='paid') R.tab = 'pending';
+  const all = finExpList().filter(x=>x.kind==='reimburse').map(rbFix);
   const list = all.filter(x=>x.status===R.tab);
   const tot = finTotals(list, x=>[[x.amt, x.cur]]);
   const empty = {pending:'Nothing waiting to be paid back here.', paid:'Nothing paid back yet.', declined:'Nothing declined.'}[R.tab] || 'None yet.';
@@ -14705,8 +14858,20 @@ function finReimbRender(){
   const awayNote = away.length ? `<div class="fin-away"><span class="fin-dot" aria-hidden="true"></span> ${away.length===1 ? '1 more is' : away.length + ' more are'} waiting to be paid back elsewhere:
       <span class="no-edit">${esc([...new Set(away.map(x=>String(x.placeLabel||'').split(' · ').slice(0,2).join(' · ')))].slice(0,4).join('; '))}</span>
       <button type="button" class="btn btn-ghost btn-xs" data-act="fingo" data-scope="">Show every season</button></div>` : '';
-  $('#fpBody').innerHTML = finExpTop() + awayNote + (list.length
-    ? `${R.tab==='pending' ? `<div class="hint">To pay back: <b>${esc(finPayText(list) || tot)}</b></div>${expGroups(list).map(expGroupHTML).join('')}` : list.map(finRbDoneHTML).join('')}`
+  /* b356 (Gita, practice): Reimbursements Due and Reimbursements Fulfilled,
+     half the screen each, side by side; on a phone one above the other. */
+  const paidList = RB_FIX_ON && R.tab==='pending' ? all.filter(x=>x.status==='paid')
+    .sort((a,b)=>String(b.paidOn||b.doneAt||'').localeCompare(String(a.paidOn||a.doneAt||''))) : [];
+  const dueHTML = list.length ? `<div class="hint">To pay back: <b>${esc(finPayText(list) || tot)}</b></div>${expGroups(list).map(expGroupHTML).join('')}` : `<div class="cash-empty">${empty}</div>`;
+  $('#fpBody').innerHTML = finExpTop() + awayNote + (RB_FIX_ON && R.tab==='pending'
+    ? `<div class="fin-two rb-two">
+        <div class="rb-col"><h3 class="fin-h3">Reimbursements Due</h3>${dueHTML}</div>
+        <div class="rb-col"><h3 class="fin-h3">Reimbursements Fulfilled</h3>${paidList.length
+          ? `<div class="hint">Paid back: <b>${esc(finPayText(paidList) || finTotals(paidList, x=>[[x.amt, x.cur]]))}</b></div>${paidList.map(finRbDoneHTML).join('')}`
+          : '<div class="cash-empty">Nothing paid back yet.</div>'}</div>
+      </div>`
+    : list.length
+    ? `${R.tab==='pending' ? dueHTML : list.map(finRbDoneHTML).join('')}`
     : `<div class="cash-empty">${empty}</div>`) + FIN_EXP_END;
   finBindExpTop(); finChartsMount();
   // Sent in before b259, or the rate was not found then: look it up now.
@@ -14717,15 +14882,23 @@ function finReimbRender(){
 function finWaReimb(L, noBar){
   const all = finExpList(), T = finExpTotals(all);
   if(!noBar) finWaExpBar(T, L);
-  const pend = all.filter(x=>x.kind==='reimburse' && x.status==='pending');
+  const pend = all.filter(x=>x.kind==='reimburse' && x.status==='pending').map(rbFix);
   if(pend.length){
     if(!noBar) L.push('');
+    if(RB_FIX_ON) L.push('*Reimbursements Due*');
     expGroups(pend).forEach(xs=>{
       L.push('*' + xs[0].who + '* - ' + (finPayText(xs) || '—') + ' by ' + [...new Set(xs.map(x=>x.method + ' in ' + x.reimbCur))].join(', '));
       xs.forEach(x=>{ const o = expOtherCur(x) && expPayOut(x);
         L.push('   ' + x.desc + ' - ' + (o && String(o[1]).toUpperCase()==='USD' ? finDual(x.amt, x.cur, o[0]) : cashFmt(x.amt, x.cur) + (o ? ' (' + cashFmt(...o) + ')' : ''))); });
     });
     L.push('To pay back - ' + (finPayText(pend) || finTotals(pend, x=>[[x.amt, x.cur]])));
+  }
+  // b356 (practice): Reimbursements Fulfilled, as the page shows them beside the ones due.
+  const paid = RB_FIX_ON ? all.filter(x=>x.kind==='reimburse' && x.status==='paid').map(rbFix) : [];
+  if(paid.length){
+    L.push('', '*Reimbursements Fulfilled*');
+    paid.forEach(x=>L.push(x.who + ': ' + x.desc + ' - ' + cashFmt(x.amt, x.cur) + (x.paidOn ? ' · paid ' + x.paidOn : '')));
+    L.push('Paid back - ' + (finPayText(paid) || finTotals(paid, x=>[[x.amt, x.cur]])));
   }
 }
 /* The links: make one (anywhere, or for one place), send it by WhatsApp or
@@ -15208,7 +15381,7 @@ function finChartsHTML(){
   }
   if(sec==='reimb'){
     // Reimbursements on their own screen (b284): who is waiting, and what was paid back month by month.
-    const rb = finExpList().filter(x=>x.kind==='reimburse'), byP = {};
+    const rb = finExpList().filter(x=>x.kind==='reimburse').map(rbFix), byP = {};
     rb.filter(x=>x.status==='pending').forEach(x=>{ const k = x.who || '(no name)'; byP[k] = (byP[k]||0) + (x.usd||0); });
     out.push(finChart('Waiting to be paid back, by person', finDonutHTML(finTop(byP).map((r,i)=>Object.assign(r, {c:VIZ_PLACE[i % VIZ_PLACE.length]})), 'Waiting to be paid back, by person', 'To pay back')));
     out.push(finChart('Paid back, by month', finMonthsHTML([{l:'Paid back', c:FIN_C.net, by:finByMonth(rb.filter(x=>x.status==='paid'), x=>x.paidOn || x.date, x=>x.usd||0)}]), true));
@@ -15286,8 +15459,8 @@ function finCsvDownload(part){
   if(part==='expenses') return finCsvSave('Expenses', [expHead].concat(finExpShown().map(expRow)));
   if(part==='reimb'){
     const tab = ['pending','paid','declined'].includes(FIN.rb.tab) ? FIN.rb.tab : 'pending';
-    return finCsvSave('Reimbursements ' + {pending:'Pending', paid:'Paid back', declined:'Declined'}[tab],
-      [expHead].concat(finExpList().filter(x=>x.kind==='reimburse' && x.status===tab).map(expRow)));
+    return finCsvSave('Reimbursements ' + {pending:RB_FIX_ON ? 'Due and Fulfilled' : 'Pending', paid:'Paid back', declined:'Declined'}[tab],
+      [expHead].concat(finExpList().filter(x=>x.kind==='reimburse' && (x.status===tab || (RB_FIX_ON && tab==='pending' && x.status==='paid'))).map(rbFix).map(expRow)));
   }
   if(part==='todo'){
     const T = finScopedTodo();
@@ -16808,7 +16981,7 @@ function reportDialog({title, picks, offered, make, save}){
   if(full) document.querySelectorAll('#modal [data-rp]').forEach(cb=>cb.onchange=()=>{
     cb.checked ? picks.add(cb.dataset.rp) : picks.delete(cb.dataset.rp);
     if(save) save(picks);
-    try{ box.value = make() || '(nothing chosen)'; }catch(err){ box.value = 'Could not build the report — ' + err.message; }
+    try{ box.value = nfStrip(make() || '(nothing chosen)'); }catch(err){ box.value = 'Could not build the report — ' + err.message; }
   });
   /* What is copied is what you are looking at.
 
@@ -16954,7 +17127,7 @@ async function waReportsModal(){
   };
   const box = $('#repText');
   $('#waGo').addEventListener('click', ()=>{
-    try{ box.value = make(); }catch(err){ box.value = 'Could not build the report — ' + err.message; }
+    try{ box.value = nfStrip(make()); }catch(err){ box.value = 'Could not build the report — ' + err.message; }
     $('#waOut').hidden = false; $('#modalErr').textContent = '';
     box.scrollIntoView({block:'nearest'});
   });
@@ -17039,7 +17212,7 @@ function specialityReportModal(){
   }
   function redo(){
     specSave({mode, regions:[...picked.regions], events:[...picked.events], sections:[...picks]});
-    try{ box.value = make(); }catch(err){ box.value = 'Could not build the report — ' + err.message; }
+    try{ box.value = nfStrip(make()); }catch(err){ box.value = 'Could not build the report — ' + err.message; }
     const s = $('#spSum'); if(s) s.textContent = summary();
   }
   /* Folded when places were chosen before — straight to the report; open the
@@ -20150,6 +20323,8 @@ function addStockModal(opts){
   let lines = [{t:'', b:''}];  // the titles chosen, each { t: title key, b: book id }
   const typed = {};           // what has been typed, kept across redraws
   const bulk = {open:false, text:'', msg:''};   // several titles at once (b258, practice)
+  let spPack = 'books', spBoxT = {};           // b356 (practice): individual books or itemized boxes
+  const spBoxRows = [];
 
   openModal(`
     ${mHead('Add Stock')}
@@ -20324,6 +20499,9 @@ function addStockModal(opts){
     restoreTyped();
     saveState();
     if(where==='transit') syncCourier();
+    const pk = $('#spPack'); if(pk) pk.addEventListener('change', e=>{ e.stopPropagation(); spPack = pk.value; draw(); });
+    if(where==='transit' && BOX_ON && spPack==='boxes')
+      boxEditor($('#spBoxes'), spBoxRows, stockTitles(ctx).flatMap(g=>g.books).filter(b=>!staged.includes(b)), t=>{ spBoxT = t; recalc(); });
     recalc();
   }
 
@@ -20365,6 +20543,8 @@ function addStockModal(opts){
           <input type="date" data-k="etaD"></div>
       </div>
       <div id="spShipping" class="sp-group" hidden>
+        <div class="field"><label>Devotee Receiving the Books</label><input type="text" data-k="receiver" placeholder="Name"></div>
+        <div class="field"><label>Receiving Devotee's Phone Number</label><input type="tel" data-k="receiverPhone" placeholder="+11081728108"></div>
         <div class="field"><label>Tracking Number</label><input type="text" data-k="tracking"></div>
         <div class="field"><label>Tracking Website</label><input type="url" data-k="trackingUrl" placeholder="https://…"></div>
         <div class="field"><label>Expected Arrival (Please fill when known)</label>
@@ -20372,7 +20552,8 @@ function addStockModal(opts){
       </div>
       <div class="hint">Nothing is added to the shelf yet. The books show as <b>in transit</b> to
         ${esc(placeLabel(ctx.place))} until someone marks them arrived in “Books in transit”.</div>
-      ${bulkHTML()}
+      ${BOX_ON ? boxAskHTML('spPack', spPack) : ''}
+      ${BOX_ON && spPack==='boxes' ? `<div id="spBoxes"></div>${totalsHTML()}` : `${bulkHTML()}
       <div class="sp-table"><div class="bulk-head"><span>Title and language</span><span>Now</span><span>Coming</span><span>Expected</span></div>
       ${linesHTML(b=>({
         left: ctx.qty(ctx.loc,b.id),
@@ -20380,7 +20561,7 @@ function addStockModal(opts){
                  data-book="${esc(b.id)}" data-k="q:${esc(b.id)}">`,
         right: ctx.qty(ctx.loc,b.id)
       }), false)}</div>
-      ${totalsHTML()}`;
+      ${totalsHTML()}`}`;
   }
   function totalsHTML(){
     return `<div class="bulk-foot totals3">
@@ -20488,6 +20669,12 @@ function addStockModal(opts){
   }
   function recalc(){
     if(!ctx || !where) return;
+    if(where==='transit' && BOX_ON && spPack==='boxes'){
+      const by = {big:0, aotm:0, other:0};
+      Object.keys(spBoxT).forEach(id=>{ by[catOfBook(bookById(id) || stockTitles(ctx).flatMap(g=>g.books).find(b=>b.id===id))] += spBoxT[id]; });
+      if($('#footValue')){ $('#footValue').textContent = by.big+by.aotm+by.other; $('#footBig').textContent = by.big; $('#footAotm').textContent = by.aotm; $('#footOther').textContent = by.other; }
+      return;
+    }
     let big=0, aotm=0, other=0, lowered=false;
     chosen().forEach(b=>{
       const now = ctx.qty(ctx.loc,b.id);
@@ -20769,8 +20956,10 @@ function addStockModal(opts){
     }
 
     // Not there yet: a batch in transit, which becomes stock when marked arrived.
-    const items = books.map(b=>({bookId:b.id, qty:comingFor(b.id)})).filter(x=>x.qty>0);
-    if(!items.length) return err('Enter how many of at least one title are coming.');
+    const boxed = BOX_ON && spPack==='boxes';
+    const items = (boxed ? Object.keys(spBoxT).map(id=>({bookId:id, qty:spBoxT[id]})) : books.map(b=>({bookId:b.id, qty:comingFor(b.id)}))).filter(x=>x.qty>0);
+    if(!items.length) return err(boxed ? 'Enter at least one box: its title and how many boxes.' : 'Enter how many of at least one title are coming.');
+    const boxes = boxed ? boxNumbered(spBoxRows) : [];
     const v = k => ((document.querySelector(`#spBody [data-k="${k}"]`)||{}).value||'').trim();
     const mode = v('courier')==='shipping' ? 'shipping' : 'devotee';
     if(mode==='devotee' && !v('carrier')) return err('Who is bringing them? Enter the devotee’s name.');
@@ -20784,18 +20973,20 @@ function addStockModal(opts){
       toLoc:ctx.loc, shipId, season,
       carrier: mode==='devotee' ? v('carrier') : '', phone: mode==='devotee' ? v('phone') : '',
       tracking: mode==='shipping' ? v('tracking') : '', trackingUrl: mode==='shipping' ? v('trackingUrl') : '',
-      eta: mode==='devotee' ? v('etaD') : v('etaS'), note:typedNote, origin:source, items};
+      receiver: mode==='shipping' ? v('receiver') : '', receiverPhone: mode==='shipping' ? v('receiverPhone') : '',
+      eta: mode==='devotee' ? v('etaD') : v('etaS'), note:typedNote, origin:source, items, boxes};
     if(switchOn()) commit(switchOn(), here?applyOn:()=>{}, null);
     commit(payload, here ? st=>{
       const manifest={}; items.forEach(it=>{ manifest[it.bookId]=it.qty; });
       (st.shipments=st.shipments||[]).push({shipId, fromRegion:OUTSIDE_ORIGIN, toRegion:ctx.regionId,
         toLoc:ctx.loc, mode, carrier:payload.carrier, phone:payload.phone, tracking:payload.tracking,
-        trackingUrl:payload.trackingUrl, eta:payload.eta, note:typedNote, status:'IN_TRANSIT',
+        trackingUrl:payload.trackingUrl, receiver:payload.receiver, receiverPhone:payload.receiverPhone, boxes:payload.boxes||[], eta:payload.eta, note:typedNote, status:'IN_TRANSIT',
         createdAt:new Date().toISOString(), arrivedAt:'', manifest, origin:source});
       items.forEach(it=>invAdd(st, shipId, it.bookId, it.qty));
     } : ()=>{}, 'In transit to '+placeLabel(place));
     shSave({k:'ship', sh:shipId}, items);
     elsewhere();
+    if(boxes.length) boxLabelReminder(boxes);
   });
 
   if(picker.value) choose(picker.value);
@@ -22685,6 +22876,8 @@ function shipCardHTML(x, incoming, readOnly){
         shipSentTotal(x)>shipTotal(x) ? ` <span class="sh-of">of ${shipSentTotal(x)}</span>` : ''}</span><span class="sh-car" aria-hidden="true">▸</span></summary>
     <div class="sh-route sh-in">${esc(shipLabel(x))}</div>
     ${x.mode==='shipping' && x.tracking ? `<div class="sh-who">${esc(shipWho(x))}</div>` : ''}
+    ${x.receiver || x.receiverPhone ? `<div class="sh-who">Receiving: ${esc(x.receiver||'')}${x.receiverPhone ? ` <span class="sh-ph">${waLink(x.receiverPhone)}</span>` : ''}</div>` : ''}
+    ${shipBoxesHTML(x)}
     ${x.trackingUrl?`<div class="sh-who"><a href="${esc(x.trackingUrl)}" target="_blank" rel="noopener">Track it</a></div>`:''}
     <div class="sh-meta">${eta?`Expected ${esc(eta)}`:'No arrival date yet'}
       ${x.status==='PARTIAL'?'<span class="sh-tag">partly delivered</span>':''}
@@ -22939,6 +23132,8 @@ function shipEditModal(id){
             .map(r=>`<option value="${esc(r.regionId)}" ${r.regionId===x.toRegion?'selected':''}>${esc(r.name)}</option>`).join('')}
         </select></div>
       ${x.mode==='shipping' ? `
+        <div class="field"><label>Devotee Receiving the Books</label><input id="seRecv" type="text" value="${esc(x.receiver||'')}"></div>
+        <div class="field"><label>Receiving Devotee's Phone Number</label><input id="seRecvPh" type="tel" value="${esc(x.receiverPhone||'')}"></div>
         <div class="field"><label>Tracking number</label><input id="seTracking" type="text" value="${esc(x.tracking)}"></div>
         <div class="field"><label>Tracking website</label><input id="seUrl" type="url" value="${esc(x.trackingUrl)}"></div>`
       : `
@@ -22955,7 +23150,8 @@ function shipEditModal(id){
   $('#seSave').addEventListener('click',async ()=>{
     const payload = {action:'editShipment', shipId:id, toRegion:$('#seTo').value,
                      eta:$('#seEta').value, note:$('#seNote').value.trim()};
-    if(x.mode==='shipping'){ payload.tracking=$('#seTracking').value.trim(); payload.trackingUrl=$('#seUrl').value.trim(); }
+    if(x.mode==='shipping'){ payload.tracking=$('#seTracking').value.trim(); payload.trackingUrl=$('#seUrl').value.trim();
+      payload.receiver=$('#seRecv').value.trim(); payload.receiverPhone=$('#seRecvPh').value.trim(); }
     else { payload.carrier=$('#seCarrier').value.trim(); payload.phone=$('#sePhone').value.trim(); }
     if($('#seOrigin')) payload.origin = $('#seOrigin').value.trim();
     if(await commitSync(payload,'Shipment updated')) shipmentsModal();
@@ -23105,6 +23301,8 @@ function transitReport(list, pick, part){
     L.push('', '*' + (x.carrier || (x.mode==='shipping' ? 'Courier' : 'A devotee')) + '*', shipLabel(x).replace(' → ', ' to '));
     if(x.phone) L.push(x.phone);
     if(x.mode==='shipping' && x.tracking) L.push('Tracking ' + x.tracking);
+    if(x.receiver || x.receiverPhone) L.push('Receiving: ' + [x.receiver, x.receiverPhone].filter(Boolean).join(' '));
+    shipBoxLines(x).forEach(b=>L.push(b));
     L.push(x.eta ? 'Expected ' + day(x.eta) : 'No arrival date yet');
     const arr = rows.filter(r=>r.arrived>0), left = rows.filter(r=>r.left>0);
     const nArr = arr.reduce((t,r)=>t+r.arrived,0), nLeft = left.reduce((t,r)=>t+r.left,0);
@@ -23146,7 +23344,7 @@ function transitReportModal(){
       <button class="btn btn-primary" id="repCopy">Copy</button>
     </div>`, true);
   const box = $('#repText');
-  const draw = () => { box.value = pick.size ? transitReport(list, pick, part) : '(nothing chosen)'; };
+  const draw = () => { box.value = pick.size ? nfStrip(transitReport(list, pick, part)) : '(nothing chosen)'; };
   document.querySelectorAll('#modal [data-trs]').forEach(cb=>cb.onchange = ()=>{
     cb.checked ? pick.add(cb.dataset.trs) : pick.delete(cb.dataset.trs);
     const sub = cb.closest('.tr-pick').querySelector('.tr-sub'); if(sub) sub.hidden = !cb.checked;
@@ -23375,6 +23573,154 @@ function holderEditModal(id){
 }
 
 
+/* ============================ ITEMIZED BOXES (b356, practice) ============================
+   Gita: books can travel as individual books or in itemized boxes. A box is
+   single-type (one title: 12 Big Books or 40 Adventures, fixed unless it is a
+   "non-standard box") or mixed (several titles, each with its number). The
+   app adds up how many of each title arrive, numbers the boxes, and reminds
+   the person to write each number on its box. On arrival they are books. */
+const BOX_ON = PRACTICE;
+const BOX_STD = {big:12, aotm:40};
+const BOX_KIND = {big:'Big Books', aotm:'Adventures', other:'Other'};
+function boxNewRow(cat){ return cat==='mixed' ? {cat:'mixed', n:'1', items:[{b:'', q:''}]} : {cat:'single', kind:'big', b:'', n:'', ns:false, per:''}; }
+const boxPer = r => r.cat==='single' ? (r.ns || r.kind==='other' ? Math.max(0, Math.round(Number(r.per)||0)) : BOX_STD[r.kind]) : 0;
+const boxN = r => Math.max(0, Math.round(Number(r.n)||0));
+// Books in one box of this line, by title.
+function boxContents(r){
+  const out = {};
+  if(r.cat==='single'){ if(r.b && boxPer(r)) out[r.b] = boxPer(r); }
+  else r.items.forEach(it=>{ const q = Math.max(0, Math.round(Number(it.q)||0)); if(it.b && q) out[it.b] = (out[it.b]||0) + q; });
+  return out;
+}
+const boxBooks = r => Object.values(boxContents(r)).reduce((t,q)=>t+q,0) * boxN(r);
+function boxTotals(rows){
+  const t = {};
+  rows.forEach(r=>{ const c = boxContents(r), n = boxN(r); Object.keys(c).forEach(b=>{ t[b] = (t[b]||0) + c[b]*n; }); });
+  return t;
+}
+/* Box numbers, neat and in order: single-type Big Books, then Adventures,
+   then Other, then mixed boxes; each in the order typed. */
+function boxNumbered(rows){
+  const rank = r => r.cat==='mixed' ? 3 : ({big:0, aotm:1, other:2})[r.kind] || 0;
+  const ready = rows.map((r,i)=>({r,i})).filter(x=>boxN(x.r) && Object.keys(boxContents(x.r)).length)
+    .sort((a,b)=>rank(a.r)-rank(b.r) || a.i-b.i);
+  let at = 0;
+  return ready.map(({r})=>{ const from = at + 1; at += boxN(r); return {from, to:at, kind:r.cat, items:boxContents(r)}; });
+}
+function boxLineText(x, nameOf){
+  const nums = x.from===x.to ? 'Box ' + x.from : 'Boxes ' + x.from + '–' + x.to;
+  const ids = Object.keys(x.items||{});
+  if(x.kind!=='mixed' && ids.length===1) return nums + ': ' + nameOf(ids[0]) + ' · ' + x.items[ids[0]] + (x.from===x.to ? '' : ' each');
+  return nums + ' (mixed' + (x.from===x.to ? '' : ', each') + '): ' + ids.map(b=>nameOf(b) + ' ' + x.items[b]).join(', ');
+}
+const boxNameOf = id => { const b = bookById(id); return b ? b.name : id; };
+function shipBoxLines(x){ return (x && x.boxes && x.boxes.length) ? x.boxes.map(b=>boxLineText(b, boxNameOf)) : []; }
+function shipBoxesHTML(x){
+  const L = shipBoxLines(x); if(!L.length) return '';
+  return `<div class="sh-boxes"><b>${x.boxes[x.boxes.length-1].to} box${x.boxes[x.boxes.length-1].to===1?'':'es'}</b>${L.map(l=>`<div>${esc(l)}</div>`).join('')}</div>`;
+}
+/* The question: individual books or itemized boxes. */
+function boxAskHTML(id, v){
+  return `<div class="field"><label>How are the books being shipped?</label>
+    <select id="${id}"><option value="books" ${v!=='boxes'?'selected':''}>Individual Books</option>
+      <option value="boxes" ${v==='boxes'?'selected':''}>Itemized Boxes</option></select></div>`;
+}
+/* The box editor. rows is kept by the caller across redraws; books are the
+   titles that may go in a box; onChange(totals) after every change. */
+function boxEditor(el, rows, books, onChange){
+  if(!rows.length) rows.push(boxNewRow('single'));
+  const nm = b => (bookById(b.id) || b).name || b.name;
+  const kinds = [...new Set(books.map(catOfBook))];
+  const opt = (list, v) => `<option value="" ${v?'':'selected'} disabled>Choose a title…</option>` + list.map(b=>`<option value="${esc(b.id)}" ${b.id===v?'selected':''}>${esc(nm(b))}</option>`).join('');
+  function rowHTML(r, i){
+    const head = `<div class="bx-top"><select class="bx-cat" data-i="${i}"><option value="single" ${r.cat==='single'?'selected':''}>Single-type box</option><option value="mixed" ${r.cat==='mixed'?'selected':''}>Mixed box</option></select>
+      ${rows.length>1 ? `<button type="button" class="sp-x bx-del" data-i="${i}" aria-label="Remove this line">✕</button>` : ''}</div>`;
+    if(r.cat==='single'){
+      const list = books.filter(b=>catOfBook(b)===r.kind), fixed = !r.ns && r.kind!=='other';
+      return `<div class="bx-row" data-i="${i}">${head}
+        <div class="bx-grid">
+          <div class="field"><label>Book type</label><select class="bx-kind" data-i="${i}">${['big','aotm','other'].filter(k=>kinds.includes(k) || k===r.kind).map(k=>`<option value="${k}" ${k===r.kind?'selected':''}>${BOX_KIND[k]}</option>`).join('')}</select></div>
+          <div class="field"><label>Title</label><select class="bx-book" data-i="${i}">${opt(list, r.b)}</select></div>
+          <div class="field"><label>Number of boxes</label><input class="bx-n" data-i="${i}" type="number" min="0" step="1" inputmode="numeric" placeholder="0" value="${esc(r.n)}"></div>
+          <div class="field"><label>Books per box</label><input class="bx-per" data-i="${i}" type="number" min="0" step="1" inputmode="numeric" value="${fixed ? BOX_STD[r.kind] : esc(r.per)}" ${fixed?'disabled':''}></div>
+        </div>
+        ${r.kind!=='other' ? `<label class="bx-ns"><input type="checkbox" class="bx-nsb" data-i="${i}" ${r.ns?'checked':''}> Non-standard box</label>` : ''}
+        <div class="bx-res">${boxN(r)} box${boxN(r)===1?'':'es'} · <b>${boxBooks(r)} book${boxBooks(r)===1?'':'s'}</b></div></div>`;
+    }
+    return `<div class="bx-row" data-i="${i}">${head}
+      <div class="bx-mix">${r.items.map((it,j)=>`<div class="bx-mline">
+        <select class="bx-mb" data-i="${i}" data-j="${j}">${opt(books, it.b)}</select>
+        <input class="bx-mq" data-i="${i}" data-j="${j}" type="number" min="0" step="1" inputmode="numeric" placeholder="0" value="${esc(it.q)}" aria-label="Number in the box">
+        ${r.items.length>1 ? `<button type="button" class="sp-x bx-mdel" data-i="${i}" data-j="${j}" aria-label="Remove">✕</button>` : '<span></span>'}</div>`).join('')}
+        <button type="button" class="btn btn-ghost btn-xs bx-madd" data-i="${i}">＋ Add another title to this box</button></div>
+      <div class="field bx-mn"><label>Number of boxes like this</label><input class="bx-n" data-i="${i}" type="number" min="0" step="1" inputmode="numeric" value="${esc(r.n)}"></div>
+      <div class="bx-res">${boxN(r)} box${boxN(r)===1?'':'es'} · <b>${boxBooks(r)} book${boxBooks(r)===1?'':'s'}</b></div></div>`;
+  }
+  function sumHTML(){
+    const t = boxTotals(rows), nums = boxNumbered(rows), boxes = nums.length ? nums[nums.length-1].to : 0;
+    const by = {big:0, aotm:0, other:0}; Object.keys(t).forEach(b=>{ by[catOfBook(bookById(b)||books.find(x=>x.id===b))] += t[b]; });
+    const all = by.big + by.aotm + by.other;
+    return `<div class="bx-sum"><div><b>${boxes}</b> box${boxes===1?'':'es'} · <b>${all}</b> book${all===1?'':'s'} will arrive</div>
+      <div class="muted-note">Big Books ${by.big} · Adventures ${by.aotm}${by.other ? ' · Other ' + by.other : ''}</div></div>
+      ${nums.length ? `<div class="bx-labels"><div class="cash-sub">Box Labels</div>${nums.map(x=>`<div class="bx-lab">${esc(boxLineText(x, boxNameOf))}</div>`).join('')}
+        <div class="hint">Please visibly label each box with the number shown.</div></div>` : ''}`;
+  }
+  function draw(){
+    el.innerHTML = `<div class="bx">${rows.map(rowHTML).join('')}
+      <div class="bx-adds"><button type="button" class="btn btn-ghost btn-sm bx-add" data-cat="single">＋ Single-type box</button>
+        <button type="button" class="btn btn-ghost btn-sm bx-add" data-cat="mixed">＋ Mixed box</button></div>
+      <div class="bx-out">${sumHTML()}</div></div>`;
+    onChange(boxTotals(rows));
+  }
+  // Typing updates the figures without redrawing the box being typed in.
+  function soft(){
+    el.querySelectorAll('.bx-row').forEach(div=>{ const r = rows[Number(div.dataset.i)], res = div.querySelector(':scope > .bx-res');
+      if(r && res) res.innerHTML = `${boxN(r)} box${boxN(r)===1?'':'es'} · <b>${boxBooks(r)} book${boxBooks(r)===1?'':'s'}</b>`; });
+    const out = el.querySelector('.bx-out'); if(out) out.innerHTML = sumHTML();
+    onChange(boxTotals(rows));
+  }
+  if(!el.dataset.bx){
+    el.dataset.bx = '1';
+    el.addEventListener('input', e=>{
+      const t = e.target, r = rows[Number(t.dataset.i)]; if(!r) return;
+      e.stopPropagation();
+      if(t.classList.contains('bx-n')) r.n = t.value;
+      else if(t.classList.contains('bx-per')) r.per = t.value;
+      else if(t.classList.contains('bx-mq')) r.items[Number(t.dataset.j)].q = t.value;
+      else return;
+      soft();
+    });
+    el.addEventListener('change', e=>{
+      const t = e.target, r = rows[Number(t.dataset.i)]; if(!r) return;
+      e.stopPropagation();
+      if(t.classList.contains('bx-cat')){ if(t.value!==r.cat) rows[Number(t.dataset.i)] = boxNewRow(t.value); draw(); }
+      else if(t.classList.contains('bx-kind')){ r.kind = t.value; r.b = ''; draw(); }
+      else if(t.classList.contains('bx-book')){ r.b = t.value; soft(); }
+      else if(t.classList.contains('bx-nsb')){ r.ns = t.checked; if(r.ns && !r.per) r.per = String(BOX_STD[r.kind]||''); draw(); }
+      else if(t.classList.contains('bx-mb')){ r.items[Number(t.dataset.j)].b = t.value; soft(); }
+    });
+    el.addEventListener('click', e=>{
+      const t = e.target.closest('button'); if(!t || !el.contains(t)) return;
+      if(t.classList.contains('bx-add')){ rows.push(boxNewRow(t.dataset.cat)); draw(); }
+      else if(t.classList.contains('bx-del')){ rows.splice(Number(t.dataset.i), 1); draw(); }
+      else if(t.classList.contains('bx-madd')){ rows[Number(t.dataset.i)].items.push({b:'', q:''}); draw(); }
+      else if(t.classList.contains('bx-mdel')){ rows[Number(t.dataset.i)].items.splice(Number(t.dataset.j), 1); draw(); }
+    });
+  }
+  draw();
+}
+/* After sending: the reminder to label each box, with its number. */
+function boxLabelReminder(boxes){
+  if(!boxes || !boxes.length) return;
+  setTimeout(()=>openModal(`
+    ${mHead('Label Your Boxes')}
+    <div class="m-body">
+      <div class="hint"><b>Please visibly label each box with the number indicated.</b></div>
+      <div class="bx-labels">${boxes.map(x=>`<div class="bx-lab">${esc(boxLineText(x, boxNameOf))}</div>`).join('')}</div>
+    </div>
+    <div class="m-foot"><button class="btn btn-primary" onclick="closeModal()">Done</button></div>`), 50);
+}
+
 /* ============================ TRANSFER EXISTING STOCK ============================
    One dialog for every move of books already in the system: warehouse to
    event, event to event, event back to its warehouse (onto one shelf or split
@@ -23570,6 +23916,8 @@ function transferStockModal(opts){
      fill them. A caller can still name them (e.g. after adding a new place). */
   let fromCtx = null, cancelLoad = ()=>{};
   let storage = '', travel = '';
+  let pack = 'books';                  // b356: individual books or itemized boxes
+  const boxRows = [];
   let sws = null;                      // sub-warehouses chosen for an event's books
   let newN = 0;
   const typed = {};
@@ -23724,10 +24072,17 @@ function transferStockModal(opts){
       if(!travel){ body.innerHTML = h; bindTop(); return; }
       if(travel==='travel') h += courierHTML();
     }
-    if(XF_BULK_ON && books(sources()).length) h += xfBulkHTML();
-    h += tableHTML();
-    h += `<div class="xf-all"><button type="button" class="btn btn-ghost btn-sm" id="xfAll">Transfer everything</button> <button type="button" class="btn btn-ghost btn-sm" id="xfClear">Clear everything</button></div>
+    // b356 (practice): individual books or itemized boxes, for books that travel.
+    const boxing = BOX_ON && travel==='travel' && (k==='region'||k==='season');
+    if(boxing) h += boxAskHTML('xfPack', pack);
+    if(boxing && pack==='boxes'){
+      h += `<div id="xfBoxes"></div><div class="xf-boxtable" hidden>${tableHTML()}</div><div id="preWarn"></div>`;
+    }else{
+      if(XF_BULK_ON && books(sources()).length) h += xfBulkHTML();
+      h += tableHTML();
+      h += `<div class="xf-all"><button type="button" class="btn btn-ghost btn-sm" id="xfAll">Transfer everything</button> <button type="button" class="btn btn-ghost btn-sm" id="xfClear">Clear everything</button></div>
       <div id="preWarn"></div>`;
+    }
     // b328 (practice): "When transferring stock, there should also be a Shipping yes/no field."
     h += shipAskHTML('xf', allCurList([...((regionById(toPick.value.regionId)||{}).currencies||[]), ...((regionById(fromPick.value.regionId)||{}).currencies||[])]), {unknown: !!ME});
     if(k!=='store' || storage!=='multi')
@@ -23737,11 +24092,32 @@ function transferStockModal(opts){
     bindTop();
     shipAskBind('xf');
     if(travel==='travel' && (k==='region'||k==='season')) syncCourier();
+    const pk = $('#xfPack'); if(pk) pk.addEventListener('change', ()=>{ pack = pk.value; draw(); });
+    if(boxing && pack==='boxes') boxEditor($('#xfBoxes'), boxRows, books(sources()), xfFromBoxes);
     if(returnAll && (k==='store' || k==='season') && document.querySelector('#xfBody .xf-in[data-src]')){
       returnAll = false;
       document.querySelectorAll('#xfBody .xf-in[data-src]').forEach(i=>{ i.value = fromCtx.qty(i.dataset.src, i.dataset.book) || ''; });
     }
     recalc();
+  }
+  /* The boxes' totals become the numbers to move: off the warehouse shelf
+     first, then SW1, SW2… (as the paste box does). */
+  function xfFromBoxes(t){
+    const srcs = sources();
+    document.querySelectorAll('#xfBody .xf-in[data-src]').forEach(i=>{ i.value = ''; });
+    Object.keys(t).forEach(id=>{
+      let left = t[id];
+      srcs.forEach((sr, n)=>{
+        const i = document.querySelector(`#xfBody .xf-in[data-src="${sr.loc}"][data-book="${id}"]`); if(!i) return;
+        const take = n===srcs.length-1 ? left : Math.min(fromCtx.qty(sr.loc, id), left);
+        i.value = take>0 ? String(take) : ''; left -= take;
+      });
+      if(left>0 && !srcs.length) return;
+    });
+    keepTyped();
+    recalc();
+    const over = Object.keys(t).filter(id=>t[id] > srcs.reduce((n,sr)=>n+fromCtx.qty(sr.loc,id),0));
+    if(over.length) $('#modalErr').textContent = 'More in the boxes than there is to send: ' + over.map(id=>boxNameOf(id)).join(', ') + '.';
   }
   function bindTop(){
     const s = $('#xfStorage'); if(s) s.addEventListener('change', ()=>{ storage = s.value; draw(); });
@@ -23760,6 +24136,8 @@ function transferStockModal(opts){
         <div class="field"><label>Expected Arrival (if known)</label><input type="date" data-k="etaD"></div>
       </div>
       <div id="xfShipping" class="sp-group" hidden>
+        <div class="field"><label>Devotee Receiving the Books</label><input type="text" data-k="receiver" placeholder="Name"></div>
+        <div class="field"><label>Receiving Devotee's Phone Number</label><input type="tel" data-k="receiverPhone" placeholder="+11081728108"></div>
         <div class="field"><label>Tracking Number</label><input type="text" data-k="tracking"></div>
         <div class="field"><label>Tracking Website</label><input type="url" data-k="trackingUrl" placeholder="https://…"></div>
         <div class="field"><label>Expected Arrival (Please fill when known)</label><input type="date" data-k="etaS"></div>
@@ -24043,10 +24421,12 @@ function transferStockModal(opts){
       const mode = v('courier')==='shipping' ? 'shipping' : 'devotee';
       const items = ins.map(i=>({bookId:i.dataset.book, qty:val(i), fromLoc:i.dataset.src}));
       const shipId = 'sh_' + Math.random().toString(36).slice(2,10);
+      const boxes = BOX_ON && pack==='boxes' ? boxNumbered(boxRows) : [];
       const payload = {action:'sendShipment', mode, fromRegion:f.regionId, toRegion:t.regionId, toLoc:t.loc,
-        fromLoc:f.loc, shipId, season, note, items,
+        fromLoc:f.loc, shipId, season, note, items, boxes,
         carrier: mode==='devotee' ? v('carrier') : '', phone: mode==='devotee' ? v('phone') : '',
         tracking: mode==='shipping' ? v('tracking') : '', trackingUrl: mode==='shipping' ? v('trackingUrl') : '',
+        receiver: mode==='shipping' ? v('receiver') : '', receiverPhone: mode==='shipping' ? v('receiverPhone') : '',
         eta: mode==='devotee' ? v('etaD') : v('etaS')};
       commit(payload, fromHere ? st=>{
         items.forEach(it=>invAdd(st, it.fromLoc, it.bookId, -it.qty));
@@ -24054,12 +24434,13 @@ function transferStockModal(opts){
           const manifest={}; items.forEach(it=>{ manifest[it.bookId]=(manifest[it.bookId]||0)+it.qty; });
           (st.shipments=st.shipments||[]).push({shipId, fromRegion:f.regionId, toRegion:t.regionId, toLoc:t.loc,
             mode, carrier:payload.carrier, phone:payload.phone, tracking:payload.tracking,
-            trackingUrl:payload.trackingUrl, eta:payload.eta, note, status:'IN_TRANSIT',
+            trackingUrl:payload.trackingUrl, receiver:payload.receiver, receiverPhone:payload.receiverPhone, boxes:payload.boxes||[], eta:payload.eta, note, status:'IN_TRANSIT',
             createdAt:new Date().toISOString(), arrivedAt:'', manifest, origin:''});
           items.forEach(it=>invAdd(st, shipId, it.bookId, it.qty));
         }
       } : ()=>{}, 'In transit to '+placeLabel(t));
       xfShipCost(ship, f, t, items.reduce((n,it)=>n+it.qty, 0), shipId);
+      if(boxes.length && !(ship && ship.on && ship.reimb)) boxLabelReminder(boxes);
       return;
     }
 

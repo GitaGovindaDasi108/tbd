@@ -233,7 +233,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b355';
+var SERVER_BUILD = 'b356';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -2434,7 +2434,11 @@ function doSendShipment(p) {
   var toLoc = String(p.toLoc || '');
   if (toLoc && locsInRegion_(toRegion).indexOf(toLoc) < 0) toLoc = '';
   dbAddCols_('_shipments', ['toLoc']);
+  // b356 (Gita): who receives a shipping company's books, and the boxes they travel in.
+  dbAddCols_('_shipments', ['receiver', 'receiverPhone', 'boxes']);
   var rowS = { shipId: shipId, fromRegion: fromRegion, toRegion: toRegion, mode: mode,
+    receiver: String(p.receiver || '').trim().slice(0, 80), receiverPhone: String(p.receiverPhone || '').trim().slice(0, 40),
+    boxes: shipBoxesClean_(p.boxes),
     carrier: String(p.carrier || '').trim(), phone: String(p.phone || '').trim(),
     tracking: String(p.tracking || '').trim(), trackingUrl: String(p.trackingUrl || '').trim(),
     eta: p.eta ? new Date(p.eta) : '', note: String(p.note || '').trim(),
@@ -2655,13 +2659,28 @@ function doDeleteHolder(p) {
   return { returned: moved };
 }
 
+/* Itemized boxes (b356, Gita, practice): [{from, to, kind:'single'|'mixed',
+   items:{bookId:qty per box}}], numbered by the page. Kept as written, for the
+   shipment's card and its report; the books still travel as books. */
+function shipBoxesClean_(b) {
+  if (!b || !b.length) return '';
+  var out = [];
+  (b || []).slice(0, 500).forEach(function (x) {
+    var from = Math.max(1, Math.round(Number(x && x.from) || 0)), to = Math.max(from, Math.round(Number(x && x.to) || 0));
+    var items = {};
+    Object.keys((x && x.items) || {}).forEach(function (k) { var q = Math.round(Number(x.items[k]) || 0); if (q > 0 && bookById_(k)) items[k] = q; });
+    if (Object.keys(items).length) out.push({ from: from, to: to, kind: x.kind === 'mixed' ? 'mixed' : 'single', items: items });
+  });
+  return out.length ? JSON.stringify(out) : '';
+}
 function doEditShipment(p) {
   var id = String(p.shipId || '');
   var oldTo = '';
+  if (p.receiver !== undefined || p.receiverPhone !== undefined) dbAddCols_('_shipments', ['receiver', 'receiverPhone']);
   var found = dbUpdate_('_shipments', { shipId: id }, function (o) {
     var set = {};
     // Where outside books came from is typed in, so a typo can be put right.
-    ['carrier','phone','tracking','trackingUrl','note','origin'].forEach(function (f) {
+    ['carrier','phone','tracking','trackingUrl','note','origin','receiver','receiverPhone'].forEach(function (f) {
       if (p[f] !== undefined) set[f] = String(p[f]).trim();
     });
     if (p.eta !== undefined) set.eta = p.eta ? new Date(p.eta) : '';
@@ -3921,7 +3940,10 @@ function shipmentsAll_() {
                // Copies sent back (b320, practice): [{at, n, toLoc, mp, refund:{cur, amt}}].
                returns: bcList_(x.returns),
                // Who carries which books (b345): [{id, carrier, phone, items:{bookId:qty}, at, by}].
-               parts: bcList_(x.parts) };
+               parts: bcList_(x.parts),
+               // b356: who receives a shipping company's books; the itemized boxes (practice).
+               receiver: String(x.receiver || ''), receiverPhone: String(x.receiverPhone || ''),
+               boxes: bcList_(x.boxes) };
     });
 }
 /** Shipments still on their way TO a region. */

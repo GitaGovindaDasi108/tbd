@@ -289,7 +289,8 @@ const API = 'http://api.test/';
     const rbs = await own.$eval('#finRbS', e => e.innerText);
     t.push(['Reimbursements: Lunch is pending, with the same bar', /Lunch for helpers/.test(rbs) && /Reimbursements Due\s*\$30/.test(m) && !/Van hire/.test(rbs)]);
     t.push(['b284: Reimbursements has its own charts: waiting by person, paid back by month', await own.evaluate(() => /Waiting to be paid back, by person/.test(document.querySelector('#finCharts').innerText))]);
-    t.push(['…Paid back and Declined are separate tabs', !!(await own.$('[data-act="finrbtab"][data-tab="paid"]')) && !!(await own.$('[data-act="finrbtab"][data-tab="declined"]'))]);
+    // b356 (practice): Paid back sits beside Due on one "Due & Fulfilled" tab.
+    t.push(['…Paid back (b356: "Due & Fulfilled" in practice) and Declined are separate tabs', !!(await own.$('[data-act="finrbtab"][data-tab="paid"]') || await own.$eval('[data-act="finrbtab"][data-tab="pending"]', b => /Due & Fulfilled/.test(b.textContent)).catch(() => false)) && !!(await own.$('[data-act="finrbtab"][data-tab="declined"]'))]);
     t.push(['b260: reimbursements are rows: the person, the amount, Pay and Decline', await own.evaluate(() => { const r = document.querySelector('#finRbS .rb-item .li-row');
       return !!r && /The Owner/.test(r.innerText) && /\$30/.test(r.innerText) && !!r.querySelector('[data-act="exppaid"]') && /^Pay$/.test(r.querySelector('[data-act="exppaid"]').textContent.trim()) && /^Decline$/.test(r.querySelector('[data-act="expdecline"]').textContent.trim()); })]);
     t.push(['…Reimbursement Settings is inside it, not on the bar', /⚙️ Settings/.test(m) && !/Reimbursement Settings/.test(await own.$eval('#fpSecs', e => e.innerText))]);
@@ -455,7 +456,7 @@ const API = 'http://api.test/';
     t.push(['…with a one-tap WhatsApp confirmation, ready written', /received%20and%20will%20be%20processed/.test(await own.$eval('#fpBody a[href^="https://wa.me/385987"]', a => a.href))]);
     // b259: the charts under Expenses, and the two CSVs.
     csv = await csvOf('reimb');
-    t.push(['b259: Reimbursements ⬇️ CSV: the tab being looked at (Pending), with what to pay back', /^Reimbursements Pending /.test(csv.name) && csv.rows.some(r => r[1] === 'Tea for the volunteers' && r[11] === '8.8 USD') && csv.rows.some(r => r[1] === 'Parking at the fair' && r[11] === '12 USD')]);
+    t.push(['b259: Reimbursements ⬇️ CSV: the tab being looked at (Pending), with what to pay back', /^Reimbursements (Pending|Due and Fulfilled) /.test(csv.name) && csv.rows.some(r => r[1] === 'Tea for the volunteers' && r[11] === '8.8 USD') && csv.rows.some(r => r[1] === 'Parking at the fair' && r[11] === '12 USD')]);
     await own.evaluate(() => finGo('expenses', 'rg_zg')); await own.waitForTimeout(1000);
     m = await own.$eval('#finCharts', e => e.innerText);
     t.push(['b276: under Expenses & Reimbursements: expenses by type, by month, and by the places under this page; no income charts', /Expenses by type/.test(m) && /Food/.test(m) && /Expenses by month/.test(m) && /Expenses by (Season|Region|Event)/.test(m) && !/Gross/.test(m)
