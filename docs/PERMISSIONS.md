@@ -34,6 +34,7 @@ whatever any of their roles allows, each only within that role's reach.
 | Regional Assistant | RA | one region and its events |
 | Seasonal Lead | SL | one season and everything in it |
 | Seasonal Assistant | SA | one season and everything in it |
+| All Sales | AS | every sales level (Earthly HQ, every season, region and event), no Finance portal (b354) |
 | Finance | F | everything |
 | Finance Assistant | FA | everything |
 | Universal | U | everything, and can give any login |
@@ -46,6 +47,15 @@ whatever any of their roles allows, each only within that role's reach.
 - A role **ends by itself** when its place closes: an event role when the
   event closes, a region role when the region closes, a season role when the
   season closes. Reopening the place brings it back.
+
+**All Sales (b354, Gita, 6 Dec 2026).** Works the whole sales app as Universal
+does, Earthly HQ down to every event, but never sees the Finance portal (no
+Finance, Expenses or Reimbursements screens, no Finance figures) and none of
+Universal's own setup: Edit Wording, Reorganize Menu, Edit Sections,
+Permissions, People, Sales Links, spreadsheets, merging payment types. Only
+Universal gives it. Its column in the Permissions table starts as Universal's
+on the sales side, with "money after costs", Edit Wording, logins and the
+practice space set to no.
 
 ## 3. Giving and removing logins
 
