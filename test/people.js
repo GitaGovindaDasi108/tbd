@@ -88,7 +88,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   t.push(['…nor Universal', !r.ok]);
   r = await G({ action: 'peopleList' });
   t.push(['…sees only people with roles in Italy', r.ok && !r.result.people.some(x => x.email === 'oldadmin@example.com') &&
-    r.result.choices.every(c => ['RA', 'EL', 'S'].includes(c.role))]);
+    r.result.choices.every(c => ['RA', 'IN', 'EL', 'S'].includes(c.role))]);
 
   // ---- The Event Lead (also a Regional Assistant) ----
   const radha = await session('radha@example.com', 'R. Smith');

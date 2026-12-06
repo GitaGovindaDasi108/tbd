@@ -1,16 +1,17 @@
-/* Optional, needs Playwright + Chromium: node test/browser-b359.js
-   b359 (Gita, 6 Dec; practice): Count at Close (inventory team counts and
-   forwards the books) and Reconcile (sales team counts every payment method,
-   the app suggests what explains each gap, one tap corrects the records). Her
-   own example: Seasons and Govardhana one short, cash 700 short, of which 600
-   is a split Western sale really paid by GPay and 100 change handed back on a
-   6-book GPay sale. */
+/* Optional, needs Playwright + Chromium: node test/browser-recon360.js
+   b359/b360 (Gita, 6 Dec; practice): one Reconcile screen under Event Admin.
+   Books on top (the inventory team counts and forwards them; they never see
+   the money), money below (the sales team counts every payment method, and
+   can save it without touching the books). Only what needs reconciling is
+   shown (b360: the suggestions were taken out). Statement screenshots are read
+   by Cloudflare's image reader on the server (b360), mocked here. Her own
+   example: Seasons and Govardhana one short. */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){
   return require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'); } })();
 const fs = require('fs'), path = require('path'), os = require('os');
 const ROOT = path.join(__dirname, '..');
 require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server', 'build.cjs')], { stdio: 'ignore' });
-const shot = n => path.join(os.tmpdir(), 'tbs-b359-' + n + '.png');
+const shot = n => path.join(os.tmpdir(), 'tbs-b360-' + n + '.png');
 const API = 'http://api.test/';
 
 (async () => {
@@ -35,7 +36,16 @@ const API = 'http://api.test/';
     if (/open\.er-api/.test(url)) return { ok: true, status: 200, text: async () => JSON.stringify({ rates: { USD: 1, INR: 80, EUR: 0.9 }, time_last_update_utc: 'today' }) };
     throw new Error('offline');
   };
-  const live = makeServer({ exec, timeZone: 'UTC', fetchImpl, googleClientId: 'client-123', adminEmails: 'owner@example.com' });
+  // Cloudflare's image reader, mocked: the second screenshot repeats one payment of the first.
+  let aiCalls = 0; const aiSeen = [];
+  const aiRun = async (model, input) => {
+    aiCalls++; aiSeen.push(model + ' ' + (input.messages[0].content[1].image_url.url.slice(0, 23)));
+    const items = aiCalls % 2 ? [{ amount: 2500, dir: 'in', who: 'Rahul Sharma', when: '6 Dec, 11:42 am' },
+      { amount: '120', dir: 'out', who: 'Chai Stall', when: '6 Dec, 12:05 pm' }, { amount: '13,000', dir: 'in', who: 'Govinda caran', when: '6 Dec, 1:10 pm' }]
+      : [{ amount: 13000, dir: 'in', who: 'Govinda caran', when: '6 Dec, 1:10 pm' }];
+    return { response: 'Here you are:\n```json\n' + JSON.stringify({ items }) + '\n```' };
+  };
+  const live = makeServer({ exec, timeZone: 'UTC', fetchImpl, googleClientId: 'client-123', adminEmails: 'owner@example.com', aiRun });
   await live.warm();
   console.log = quiet;
   const ask = async p => JSON.parse(await live.request({ postData: { contents: JSON.stringify(p) } }));
@@ -79,10 +89,6 @@ const API = 'http://api.test/';
         const body = await live.request({ postData: { contents: req.postData() || '{}' } });
         return route.fulfill({ status: 200, contentType: 'application/json', body, headers: { 'Access-Control-Allow-Origin': '*' } });
       }
-      if (/tesseract\.min\.js/.test(url)) return route.fulfill({ status: 200, contentType: 'text/javascript', body: `
-        window.Tesseract = { recognize: async (f) => ({ data: { text: /two/.test(f.name)
-          ? 'Govinda caran   +₹13,000\\nAvailable balance ₹45,210\\n'
-          : 'Transactions\\nRahul Sharma   +₹2,500\\n6 Dec, 11:42 am\\nChai Stall  ₹120\\nPaid to Chai Stall\\nGovinda caran   +₹13,000\\n' } }) };` });
       if (/accounts\.google\.com\/gsi\/client/.test(url)) return route.fulfill({ status: 200, contentType: 'text/javascript', body: `
         window.google = { accounts: { id: { initialize(o){ window.__gsi = o; },
           renderButton(el){ el.innerHTML = '<button id="fakeGsi">Sign in with Google</button>';
@@ -114,15 +120,18 @@ const API = 'http://api.test/';
       let pg = await open('owner@example.com', 'The Owner', w, '?practice');
       await go(pg, 'event', 'rg_md', 'ev_mb');
       if (w === 390) {
-        t.push([w + 'px: the menu has Count at Close and Reconcile at the event', await pg.evaluate(() => !!document.querySelector('#sideNav [data-act="closecount"]') && !!document.querySelector('#sideNav [data-act="reconcile"]'))]);
-        await pg.evaluate(() => closeCountModal()); await pg.waitForTimeout(500);
-        t.push([w + 'px: Count at Close lists every title here, with the records and an empty box', await pg.evaluate(() => document.querySelectorAll('#modal .rc-in').length === 5 && [...document.querySelectorAll('#modal .rc-in')].every(i => i.value === ''))]);
+        t.push([w + 'px: the menu has Reconcile under Event Admin, and no separate Count at Close', await pg.evaluate(() => {
+          const r = document.querySelector('#sideNav [data-act="reconcile"]'); if (!r || document.querySelector('#sideNav [data-act="closecount"]')) return false;
+          const head = r.closest('.sn-items') && r.closest('.sn-items').previousElementSibling; return !!head && /Event Admin/.test(head.textContent); })]);
+        await pg.evaluate(() => reconModal('ev_mb')); await pg.waitForTimeout(500);
+        t.push([w + 'px: one screen: Books and Money sections together', await pg.evaluate(() => { const h = [...document.querySelectorAll('#modal .cash-sub')].map(e => e.textContent); return h[0] === 'Books' && h[1] === 'Money' && !!document.querySelector('#modal #rcPay') && !!document.querySelector('#modal #ccGo'); })]);
+        t.push([w + 'px: the books part lists every title here, with the records and an empty box', await pg.evaluate(() => document.querySelectorAll('#modal .rc-in').length === 5 && [...document.querySelectorAll('#modal .rc-in')].every(i => i.value === ''))]);
         const counted = await pg.evaluate(() => { const o = {}; document.querySelectorAll('#modal .rc-in').forEach(i => { o[i.dataset.book] = Number(i.dataset.exp); }); return o; });
         counted.go_en -= 1; counted.sr_en -= 1;          // two missing, as in Gita's example
         for (const b of Object.keys(counted)) await pg.fill('#modal .rc-in[data-book="' + b + '"]', String(counted[b]));
         await pg.waitForTimeout(200);
         t.push([w + 'px: the differences show as she types (−1 twice)', await pg.evaluate(() => [...document.querySelectorAll('#modal .cl-diff.bad')].map(c => c.textContent).join(',') === '-1,-1' || [...document.querySelectorAll('#modal .cl-diff.bad')].length === 2)]);
-        t.push([w + 'px: Count at Close fits', await fits(pg)]);
+        t.push([w + 'px: Reconcile with the book count fits', await fits(pg)]);
         await pg.screenshot({ path: shot('count-' + w) });
         await pg.click('#ccGo'); await pg.waitForTimeout(2500);
         st = (await S({ action: 'getState' })).state;
@@ -135,7 +144,8 @@ const API = 'http://api.test/';
       if (w === 390) {
         await pg.evaluate(() => reconModal('ev_mb')); await pg.waitForTimeout(500);
         const recs = await pg.evaluate(() => [...document.querySelectorAll('#modal .rc-pin')].map(i => i.dataset.t + '|' + i.dataset.c + '=' + i.dataset.exp));
-        t.push([w + 'px: Count the money lists cash and GPay with the records (' + recs.join(' ') + ')', recs.includes('Cash|INR=18400') && recs.includes('GPay|INR=14900') && recs.length === 2]);
+        t.push([w + 'px: after forwarding, the books part shows only what needs reconciling (2 titles)', await pg.evaluate(() => !document.querySelector('#modal #ccGo') && document.querySelectorAll('#modal .rc-gap[data-id]').length === 2)]);
+        t.push([w + 'px: the money lists cash and GPay with the records (' + recs.join(' ') + ')', recs.includes('Cash|INR=18400') && recs.includes('GPay|INR=14900') && recs.length === 2]);
         await pg.fill('#modal .rc-pin[data-t="Cash"][data-c="INR"]', '17700');
         // GPay from two statement screenshots, read by the app and added up.
         const img = path.join(os.tmpdir(), 'tbs-b359-shot.png');
@@ -145,38 +155,52 @@ const API = 'http://api.test/';
         const upi = await pg.evaluate(() => ({ n: document.querySelectorAll('#modal .upi-a').length, on: document.querySelectorAll('#modal .upi-a input:checked').length,
           val: document.querySelector('#modal .rc-pin[data-t="GPay"]').value, cash: document.querySelector('#modal .rc-pin[data-t="Cash"]').value,
           chips: document.querySelectorAll('#modal .upi-head .nf-chip').length }));
-        t.push([w + 'px: two GPay screenshots read: 4 amounts, the payment out and the repeated line left unticked (' + JSON.stringify(upi) + ')', upi.n === 4 && upi.on === 2 && upi.chips === 2]);
+        t.push([w + 'px: two GPay screenshots read by the server: 4 amounts, the payment out and the repeated one left unticked (' + JSON.stringify(upi) + ')', upi.n === 4 && upi.on === 2 && upi.chips === 2]);
+        t.push([w + 'px: …sent to Cloudflare\'s reader as JPEG pictures (' + aiSeen[0] + ')', aiCalls === 2 && /^@cf\/mistralai\/mistral-small-3\.1-24b-instruct data:image\/jpeg;base64/.test(aiSeen[0])]);
         t.push([w + 'px: …the ticked total ₹15,500 goes into Counted, and the typed cash count is kept', upi.val === '15500' && upi.cash === '17700']);
         t.push([w + 'px: …with the screenshots, the window fits', await fits(pg)]);
         await pg.screenshot({ path: shot('upi-' + w) });
-        const parsed = await pg.evaluate(() => upiAmounts('PhonePe\nReceived from Asha  ₹ 400\nCredited to XXXX1234\nPaid to Auto  - ₹60\nRef 123456789012\n12/06/2026  10:15\nRs.1,250 received'));
-        t.push([w + 'px: PhonePe and Paytm wording read too (' + parsed.map(a => (a.on ? '+' : '-') + a.amt).join(' ') + ')', parsed.map(a => (a.on ? '+' : '-') + a.amt).join(' ') === '+400 -60 +1250']);
         await pg.click('#rcPaySave'); await pg.waitForTimeout(2500);
       } else {
         await pg.evaluate(() => reconModal('ev_mb')); await pg.waitForTimeout(500);
       }
-      const sug = await pg.evaluate(() => [...document.querySelectorAll('#modal .rc-sug .rc-st')].map(e => e.textContent));
       if (w === 390) {
-        t.push([w + 'px: the first suggestion is the exact pair for the ₹700 (' + sug[0] + ')', /exactly the ₹700/.test(sug[0] || '')]);
-        t.push([w + 'px: …made of the Western split (₹600 by GPay) and ₹100 change', await pg.evaluate(() => { const s = document.querySelector('#modal .rc-sug'); return /split payment was really paid by GPay: ₹600/.test(s.textContent) && /Change given back in cash: ₹100/.test(s.textContent); })]);
-        t.push([w + 'px: the missing books get suggestions (gift)', sug.some(x => /Given away and not recorded: Govardhana/.test(x)) && sug.some(x => /Given away and not recorded: Sri Radha/.test(x))]);
+        st = (await S({ action: 'getState' })).state;
+        t.push([w + 'px: no suggestions any more, only what needs reconciling', await pg.evaluate(() => !document.querySelector('#modal .rc-sug') && !/might explain/.test(document.querySelector('#modal .m-body').textContent)
+          && [...document.querySelectorAll('#modal .rc-sub')].length === 2)]);
+        t.push([w + 'px: the cash gap (₹700 short) is listed to reconcile', await pg.evaluate(() => [...document.querySelectorAll('#modal .rc-gap')].some(g => /Cash/.test(g.textContent) && /700 short/.test(g.textContent)))]);
+        t.push([w + 'px: the screenshots are kept with the GPay count', (st.recon.find(r => r.kind === 'pay' && r.ptype === 'GPay') || {}).files.split(' ').length === 2]);
         t.push([w + 'px: Reconcile fits', await fits(pg)]);
         await pg.screenshot({ path: shot('reconcile-' + w), fullPage: false });
-        await pg.click('#modal .rc-sug [data-rc="apply"]'); await pg.waitForTimeout(3500);
+        const cashId = st.recon.find(r => r.kind === 'pay' && r.ptype === 'Cash').id;
+        await pg.evaluate(id => document.querySelector('#modal [data-rc="explain"][data-id="' + id + '"]').click(), cashId);
+        await pg.fill('#modal [data-say="' + cashId + '"] input', 'Western sale was GPay; ₹100 change given back');
+        await pg.evaluate(id => document.querySelector('#modal [data-rc="say"][data-id="' + id + '"]').click(), cashId); await pg.waitForTimeout(2500);
         st = (await S({ action: 'getState' })).state;
-        const wsale = st.sales.find(x => x.saleId === 'S7');
-        if (process.env.DBG) quiet(JSON.stringify(wsale), JSON.stringify(st.recon.filter(r => r.kind === 'pay')), await pg.evaluate(() => ($('#toast')||{}).textContent + ' | ' + ($('#modalErr')||{}).textContent), JSON.stringify((st.activity||[]).slice(-3)));
-        t.push([w + 'px: the screenshots are kept with the GPay count', (st.recon.find(r => r.kind === 'pay' && r.ptype === 'GPay') || {}).files.split(' ').length === 2]);
-        t.push([w + 'px: one tap: the Western sale is now GPay ₹2,500', wsale && wsale.p1type === 'GPay' && Number(wsale.p1amt) === 2500 && !wsale.p2type]);
-        t.push([w + 'px: …₹100 change is recorded from the cash box', (st.cash || []).some(c => c.toAcct === 'ev_mb' && Number(c.amt) === -100 && c.purpose === 'RECON')]);
-        t.push([w + 'px: …and the cash and GPay gaps are closed', st.recon.filter(r => r.kind === 'pay' && r.status !== 'done').length === 0]);
+        t.push([w + 'px: explaining the cash gap in words closes it', st.recon.find(r => r.id === cashId).status === 'done']);
+        // The inventory team sees the books only.
+        await pg.evaluate(() => { STATE.inventoryOnly = true; reconModal('ev_mb'); }); await pg.waitForTimeout(400);
+        t.push([w + 'px: the inventory team sees the books and never the money', await pg.evaluate(() => !document.querySelector('#modal #rcPay') && !/Money/.test([...document.querySelectorAll('#modal .cash-sub')].map(e => e.textContent).join()) && document.querySelectorAll('#modal .rc-gap').length === 2)]);
+        await pg.evaluate(() => { STATE.inventoryOnly = false; });
       } else {
-        // The computer: give one book as a gift, send the other to the Lead, the Lead accepts.
-        const gi = await pg.evaluate(() => [...document.querySelectorAll('#modal .rc-sug')].findIndex(s => /Given away and not recorded: Govardhana/.test(s.textContent)));
-        await pg.evaluate(i => document.querySelectorAll('#modal .rc-sug')[i].querySelector('[data-rc="apply"]').click(), gi); await pg.waitForTimeout(2500);
+        // The computer: a second event, money saved without counting any books.
+        await S({ action: 'createEvent', eventId: 'ev_two', name: 'Harinam Night', regionId: 'rg_md' });
+        await S({ action: 'transferMulti', moves: [{ from: 'wh_md', to: 'ev_two', bookId: 'adv_en', qty: 3 }] });
+        await S({ action: 'sell', saleId: 'T1', location: 'ev_two', bookId: 'adv_en', legs: [{ type: 'Cash', cur: 'INR', amt: 400 }], by: 'Madhu Krishna' });
+        await pg.evaluate(async () => { await pull(); }); await pg.waitForTimeout(800); await go(pg, 'event', 'rg_md', 'ev_two');
+        await pg.evaluate(() => reconModal('ev_two')); await pg.waitForTimeout(500);
+        await pg.fill('#modal .rc-pin[data-t="Cash"][data-c="INR"]', '400');
+        await pg.click('#rcPaySave'); await pg.waitForTimeout(2500);
         st = (await S({ action: 'getState' })).state;
-        t.push([w + 'px: one tap records the Govardhana as a gift', st.sales.some(x => x.bookId === 'go_en' && x.p1type === 'Gift') && q('ev_mb', 'go_en') === 0]);
-        const srId = st.recon.find(r => r.bookId === 'sr_en').id;
+        t.push([w + 'px: the money is saved without typing any book counts', st.recon.some(r => r.location === 'ev_two' && r.kind === 'pay' && r.status === 'done') && !st.recon.some(r => r.location === 'ev_two' && r.kind === 'count') && q('ev_two', 'adv_en') === 2]);
+        await pg.evaluate(() => closeModal()); await go(pg, 'event', 'rg_md', 'ev_mb');
+        await pg.evaluate(() => reconModal('ev_mb')); await pg.waitForTimeout(500);
+        const srId = st.recon.find(r => r.bookId === 'sr_en').id, goId = st.recon.find(r => r.bookId === 'go_en').id;
+        await pg.evaluate(id => document.querySelector('#modal [data-rc="explain"][data-id="' + id + '"]').click(), goId);
+        await pg.fill('#modal [data-say="' + goId + '"] input', 'given to the temple');
+        await pg.evaluate(id => document.querySelector('#modal [data-rc="say"][data-id="' + id + '"]').click(), goId); await pg.waitForTimeout(2500);
+        st = (await S({ action: 'getState' })).state;
+        t.push([w + 'px: the Govardhana is explained in words', st.recon.find(r => r.id === goId).status === 'done']);
         await pg.evaluate(id => document.querySelector('#modal [data-rc="lead"][data-id="' + id + '"]').click(), srId); await pg.waitForTimeout(2500);
         st = (await S({ action: 'getState' })).state;
         t.push([w + 'px: "I don\'t know" sends the Sri Radha to the Regional Lead', st.recon.find(r => r.id === srId).status === 'lead']);
@@ -191,6 +215,10 @@ const API = 'http://api.test/';
         await pg.evaluate(id => document.querySelector('#modal [data-rc="accept"][data-id="' + id + '"]').click(), srId); await pg.waitForTimeout(2500);
         st = (await S({ action: 'getState' })).state;
         t.push([w + 'px: Universal (as Regional Lead) accepts the count', st.recon.find(r => r.id === srId).status === 'done' && q('ev_mb', 'sr_en') === 0]);
+        { const gp = st.recon.find(r => r.location === 'ev_mb' && r.kind === 'pay' && r.ptype === 'GPay' && r.status !== 'done');
+          if (gp) { await pg.evaluate(id => document.querySelector('#modal [data-rc="explain"][data-id="' + id + '"]').click(), gp.id);
+            await pg.fill('#modal [data-say="' + gp.id + '"] input', 'Western sale paid by GPay');
+            await pg.evaluate(id => document.querySelector('#modal [data-rc="say"][data-id="' + id + '"]').click(), gp.id); await pg.waitForTimeout(2500); } }
         await pg.evaluate(async () => { await pull(); }); await pg.waitForTimeout(800); await go(pg, 'event', 'rg_md', 'ev_mb');
         t.push([w + 'px: the event line now says Reconciled', await pg.evaluate(() => /Reconciled/.test((document.getElementById('reconBar') || {}).textContent || ''))]);
         // Close Event no longer asks to count again.
@@ -200,10 +228,29 @@ const API = 'http://api.test/';
       }
       await pg.context().close();
     }
+    // The Inventory role (b360): books only, at phone width.
+    await O({ action: 'peopleAdd', email: 'ivan@example.com', name: 'Ivan', role: 'IN', placeId: 'rg_md' });
+    await S({ action: 'createEvent', eventId: 'ev_inv', name: 'Gita Jayanti', regionId: 'rg_md' });
+    await S({ action: 'transferMulti', moves: [{ from: 'wh_md', to: 'ev_inv', bookId: 'adv_en', qty: 2 }] });
+    {
+      const ip = await open('ivan@example.com', 'Ivan', 390, '?practice');
+      await go(ip, 'event', 'rg_md', 'ev_inv');
+      const v = await ip.evaluate(() => ({ inv: invOnly(), rec: !!document.querySelector('#sideNav [data-act="reconcile"]'),
+        cash: !!document.querySelector('#sideNav [data-act="cash"]'), sell: [...document.querySelectorAll('.sell-btn')].filter(b => !b.disabled).length }));
+      t.push(['Inventory (phone): Reconcile in the menu, no Track Cash, no Sell (' + JSON.stringify(v) + ')', v.inv && v.rec && !v.cash && v.sell === 0]);
+      await ip.evaluate(() => reconModal('ev_inv')); await ip.waitForTimeout(500);
+      t.push(['Inventory: Reconcile shows the books to count and forward, and no money', await ip.evaluate(() => !!document.querySelector('#modal #ccGo') && !document.querySelector('#modal #rcPay'))]);
+      t.push(['Inventory: the window fits', await fits(ip)]);
+      await ip.screenshot({ path: shot('inventory-390') });
+      await ip.fill('#modal .rc-in[data-book="adv_en"]', '2'); await ip.click('#ccGo'); await ip.waitForTimeout(2500);
+      st = (await S({ action: 'getState' })).state;
+      t.push(['Inventory: forwards the books to the warehouse', q('ev_inv', 'adv_en') === 0]);
+      await ip.context().close();
+    }
     // The reminder: a seller who sold there is asked when the app opens (live mode shows nothing).
     await S({ action: 'reconPay', location: 'ev_mb', items: [{ ptype: 'Cash', cur: 'INR', expected: 0, counted: 50 }] });
     let pg = await open('owner@example.com', 'The Owner', 390, '');
-    t.push(['live app: no Count at Close, Reconcile or reminder', await pg.evaluate(() => { return !document.querySelector('[data-act="closecount"]') && !/Reconcile/.test(($('#modal h3')||{}).textContent||''); })]);
+    t.push(['live app: no Reconcile or reminder', await pg.evaluate(() => { return !document.querySelector('[data-act="closecount"]') && !/Reconcile/.test(($('#modal h3')||{}).textContent||''); })]);
     await pg.context().close();
   } catch (e) { errors.push('test: ' + e.message); }
   await browser.close();

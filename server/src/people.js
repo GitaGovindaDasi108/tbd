@@ -16,17 +16,19 @@ export const ROLES = {
   SA: { name: 'Seasonal Assistant', kind: 'season', rank: 3 },
   RL: { name: 'Regional Lead',      kind: 'region', rank: 2 },
   RA: { name: 'Regional Assistant', kind: 'region', rank: 2 },
+  // b360 (Gita chose on a card): the inventory team, given per region; books only, never money.
+  IN: { name: 'Inventory',          kind: 'region', rank: 1 },
   EL: { name: 'Event Lead',         kind: 'event',  rank: 1 },
   S:  { name: 'Seller',             kind: 'event',  rank: 0 },
 };
-export const ROLE_ORDER = ['U', 'F', 'FA', 'AS', 'SL', 'SA', 'RL', 'RA', 'EL', 'S'];
+export const ROLE_ORDER = ['U', 'F', 'FA', 'AS', 'SL', 'SA', 'RL', 'RA', 'IN', 'EL', 'S'];
 
 /* Which roles each role may give (section 3): any role below its own, and a
    lead its own level's assistant. Assistants and Finance give none. */
 const GIVES = {
   U:  ROLE_ORDER.slice(),
-  SL: ['SA', 'RL', 'RA', 'EL', 'S'],
-  RL: ['RA', 'EL', 'S'],
+  SL: ['SA', 'RL', 'RA', 'IN', 'EL', 'S'],
+  RL: ['RA', 'IN', 'EL', 'S'],
   EL: ['S'],
 };
 /* Who may see the people with roles in their reach (assistants see, not change). */
@@ -157,6 +159,8 @@ export function worksAs(P, g) {
   }
   // All Sales (b354): Universal's sales app, everywhere; Code.gs keeps Universal's own setup back.
   if (g.role === 'AS') return { role: 'admin', allSales: true };
+  // Inventory (b360): its region's books, as a Regional Lead moves them; Code.gs keeps the money and selling back.
+  if (g.role === 'IN') return P.regions[g.placeId] ? { role: 'coordinator', regionId: g.placeId, inventory: true } : null;
   const as = WORKS_AS[g.role];
   if (!as) return null;
   if (as === 'admin') return { role: 'admin' };
@@ -283,50 +287,50 @@ export function sheetsMapFor(P, grants, map) {
    but not change · n no. Universal can change it for a whole level (a role),
    and for one person (an override that wins over their roles). It is kept
    now; the app follows it once Stage 2 enforces every rule. */
-export const PERM_ROLES = ['S', 'EL', 'RL', 'RA', 'SL', 'SA', 'AS', 'F', 'FA', 'U'];
+export const PERM_ROLES = ['S', 'EL', 'RL', 'RA', 'SL', 'SA', 'AS', 'F', 'FA', 'U', 'IN'];
 export const PERM_CAPS = [
-  { group: "Selling", key: "sell_books_take_pre_orders_r", label: "Sell books, take pre-orders, record donations", def: "yyyvyvyvvy" },
-  { group: "Selling", key: "edit_or_delete_a_sale", label: "Edit or delete a sale", def: "oyynynynny" },
-  { group: "Selling", key: "deliver_a_pre_order", label: "Deliver a pre-order", def: "nyynynynny" },
-  { group: "Selling", key: "mark_a_pending_payment_as_pa", label: "Mark a pending payment as paid", def: "oyynynynny" },
-  { group: "Selling", key: "hand_over_change_owed_to_a_c", label: "Hand over change owed to a customer", def: "oyynynynny" },
-  { group: "Selling", key: "accept_or_decline_another_re", label: "Accept or decline another region’s pre-order request", def: "nnynynynny" },
-  { group: "Selling", key: "my_sales_tile_on_the_top_bar", label: "“My sales” tile on the top bar", def: "ynnnnnnnnn" },
-  { group: "Money", key: "see_money_totals", label: "See money totals", def: "oyyvyvyyyy" },
-  { group: "Money", key: "deliver_cash_to_the_event_le", label: "Deliver cash to the Event Lead (two taps)", def: "yynnnnnnnn" },
-  { group: "Money", key: "cash_tracker", label: "Cash Tracker", def: "nyyvyvyyvy" },
-  { group: "Money", key: "change_owed_and_pending_paym", label: "Change owed and Pending Payments lists", def: "oyyvyvyvvy" },
-  { group: "Money", key: "received_the_dollars_that_ac", label: "“$ Received”: the dollars that actually arrived", def: "nyyyyyyyyy" },
-  { group: "Money", key: "record_a_cost", label: "Record a cost", def: "yyyyyyyyyy" },
-  { group: "Money", key: "see_cost_totals_and_money_af", label: "See cost totals and money after costs", def: "nnnnnnnyvy", now: true },
-  { group: "Stock", key: "see_stock_in_their_region", label: "See stock in their region", def: "nvvvvvvvvv" },
-  { group: "Stock", key: "see_stock_in_every_warehouse", label: "See stock in every warehouse, everywhere", def: "nnvvvvvvvv" },
-  { group: "Stock", key: "transfer_between_the_regions", label: "Transfer between the region’s warehouse and its events", def: "noyvyvyvvy" },
-  { group: "Stock", key: "move_stock_between_warehouse", label: "Move stock between warehouses (regions, seasons, Earthly HQ)", def: "nnyvyvyvvy" },
-  { group: "Stock", key: "receive_books_in_transit", label: "Receive books in transit", def: "noyvyvyvvy" },
-  { group: "Stock", key: "add_stock_from_outside_the_t", label: "Add Stock from outside the system", def: "nnyvyvyvvy" },
-  { group: "Stock", key: "set_a_count_outright_correct", label: "Set a count outright; correct or delete a shipment", def: "nnnnnnynny" },
-  { group: "Stock", key: "closing_counts", label: "Closing counts", def: "noyvyvyvvy" },
-  { group: "Stock", key: "devotee_storage_sub_warehous", label: "Devotee storage (sub-warehouses)", def: "noyvyvyvvy" },
-  { group: "Setup", key: "create_places", label: "Create places", def: "nnyvyvyvvy" },
-  { group: "Setup", key: "close_or_reopen_places", label: "Close or reopen places", def: "noyvyvynny" },
-  { group: "Setup", key: "add_new_book_titles", label: "Add new book titles", def: "nnyvyvynny" },
-  { group: "Setup", key: "prices_and_currencies", label: "Prices and currencies", def: "noyvyvyvvy" },
-  { group: "Setup", key: "payment_types", label: "Payment types", def: "noyvyvyvvy" },
-  { group: "Setup", key: "payment_qr_codes", label: "Payment QR codes", def: "noyvyvyvvy" },
-  { group: "Setup", key: "edit_book_display", label: "Edit Book Display", def: "noyvyvyvvy" },
-  { group: "Setup", key: "consignment_groups_books_pri", label: "Consignment: groups, books, prices, payouts", def: "noyvyvyvvy" },
-  { group: "Setup", key: "sell_consignment_books", label: "Sell consignment books", def: "yyyvyvyvvy" },
-  { group: "Setup", key: "edit_wording", label: "Edit Wording", def: "nnnnnnnnny" },
+  { group: "Selling", key: "sell_books_take_pre_orders_r", label: "Sell books, take pre-orders, record donations", def: "yyyvyvyvvyn" },
+  { group: "Selling", key: "edit_or_delete_a_sale", label: "Edit or delete a sale", def: "oyynynynnyn" },
+  { group: "Selling", key: "deliver_a_pre_order", label: "Deliver a pre-order", def: "nyynynynnyn" },
+  { group: "Selling", key: "mark_a_pending_payment_as_pa", label: "Mark a pending payment as paid", def: "oyynynynnyn" },
+  { group: "Selling", key: "hand_over_change_owed_to_a_c", label: "Hand over change owed to a customer", def: "oyynynynnyn" },
+  { group: "Selling", key: "accept_or_decline_another_re", label: "Accept or decline another region’s pre-order request", def: "nnynynynnyn" },
+  { group: "Selling", key: "my_sales_tile_on_the_top_bar", label: "“My sales” tile on the top bar", def: "ynnnnnnnnnn" },
+  { group: "Money", key: "see_money_totals", label: "See money totals", def: "oyyvyvyyyyn" },
+  { group: "Money", key: "deliver_cash_to_the_event_le", label: "Deliver cash to the Event Lead (two taps)", def: "yynnnnnnnnn" },
+  { group: "Money", key: "cash_tracker", label: "Cash Tracker", def: "nyyvyvyyvyn" },
+  { group: "Money", key: "change_owed_and_pending_paym", label: "Change owed and Pending Payments lists", def: "oyyvyvyvvyn" },
+  { group: "Money", key: "received_the_dollars_that_ac", label: "“$ Received”: the dollars that actually arrived", def: "nyyyyyyyyyn" },
+  { group: "Money", key: "record_a_cost", label: "Record a cost", def: "yyyyyyyyyyn" },
+  { group: "Money", key: "see_cost_totals_and_money_af", label: "See cost totals and money after costs", def: "nnnnnnnyvyn", now: true },
+  { group: "Stock", key: "see_stock_in_their_region", label: "See stock in their region", def: "nvvvvvvvvvy" },
+  { group: "Stock", key: "see_stock_in_every_warehouse", label: "See stock in every warehouse, everywhere", def: "nnvvvvvvvvn" },
+  { group: "Stock", key: "transfer_between_the_regions", label: "Transfer between the region’s warehouse and its events", def: "noyvyvyvvyy" },
+  { group: "Stock", key: "move_stock_between_warehouse", label: "Move stock between warehouses (regions, seasons, Earthly HQ)", def: "nnyvyvyvvyn" },
+  { group: "Stock", key: "receive_books_in_transit", label: "Receive books in transit", def: "noyvyvyvvyy" },
+  { group: "Stock", key: "add_stock_from_outside_the_t", label: "Add Stock from outside the system", def: "nnyvyvyvvyn" },
+  { group: "Stock", key: "set_a_count_outright_correct", label: "Set a count outright; correct or delete a shipment", def: "nnnnnnynnyn" },
+  { group: "Stock", key: "closing_counts", label: "Closing counts", def: "noyvyvyvvyy" },
+  { group: "Stock", key: "devotee_storage_sub_warehous", label: "Devotee storage (sub-warehouses)", def: "noyvyvyvvyy" },
+  { group: "Setup", key: "create_places", label: "Create places", def: "nnyvyvyvvyn" },
+  { group: "Setup", key: "close_or_reopen_places", label: "Close or reopen places", def: "noyvyvynnyn" },
+  { group: "Setup", key: "add_new_book_titles", label: "Add new book titles", def: "nnyvyvynnyn" },
+  { group: "Setup", key: "prices_and_currencies", label: "Prices and currencies", def: "noyvyvyvvyn" },
+  { group: "Setup", key: "payment_types", label: "Payment types", def: "noyvyvyvvyn" },
+  { group: "Setup", key: "payment_qr_codes", label: "Payment QR codes", def: "noyvyvyvvyn" },
+  { group: "Setup", key: "edit_book_display", label: "Edit Book Display", def: "noyvyvyvvyn" },
+  { group: "Setup", key: "consignment_groups_books_pri", label: "Consignment: groups, books, prices, payouts", def: "noyvyvyvvyn" },
+  { group: "Setup", key: "sell_consignment_books", label: "Sell consignment books", def: "yyyvyvyvvyn" },
+  { group: "Setup", key: "edit_wording", label: "Edit Wording", def: "nnnnnnnnnyn" },
   // b332 (Gita): who may come into the practice space. Decided by the live app's table, at once.
-  { group: "Setup", key: "use_the_practice_space", label: "Use the practice space", def: "nnnnnnnnny", now: true, live: true },
-  { group: "People", key: "give_logins", label: "Give logins", def: "nyyvyvnnny" },
-  { group: "People", key: "emergency_sales_links", label: "Emergency sales links", def: "nyynynnnny" },
-  { group: "People", key: "remove_someones_access", label: "Remove someone’s access", def: "noyvyvnnny" },
-  { group: "Records", key: "whatsapp_and_speciality_repo", label: "WhatsApp and Speciality Reports", def: "nyyyyyyyyy" },
-  { group: "Records", key: "see_the_activity_log", label: "See the Activity Log", def: "oyyvyvyvvy" },
-  { group: "Records", key: "undo_from_the_activity_log", label: "Undo from the Activity Log", def: "oyynynynny" },
-  { group: "Records", key: "google_spreadsheets", label: "Google spreadsheets", def: "nnvvvvvvvy" },
+  { group: "Setup", key: "use_the_practice_space", label: "Use the practice space", def: "nnnnnnnnnyn", now: true, live: true },
+  { group: "People", key: "give_logins", label: "Give logins", def: "nyyvyvnnnyn" },
+  { group: "People", key: "emergency_sales_links", label: "Emergency sales links", def: "nyynynnnnyn" },
+  { group: "People", key: "remove_someones_access", label: "Remove someone’s access", def: "noyvyvnnnyn" },
+  { group: "Records", key: "whatsapp_and_speciality_repo", label: "WhatsApp and Speciality Reports", def: "nyyyyyyyyyn" },
+  { group: "Records", key: "see_the_activity_log", label: "See the Activity Log", def: "oyyvyvyvvyn" },
+  { group: "Records", key: "undo_from_the_activity_log", label: "Undo from the Activity Log", def: "oyynynynnyn" },
+  { group: "Records", key: "google_spreadsheets", label: "Google spreadsheets", def: "nnvvvvvvvyn" },
 ];
 
 export const PERM_VALUES = ['y', 'o', 'v', 'n'];
