@@ -35,7 +35,7 @@
 const DAY = 24 * 3600 * 1000;
 export const SESSION_DAYS = 90;
 // The settings a person may keep with their login (b243): their book order on a computer, and on a phone (b244).
-const PREF_KEYS = ['bookOrder', 'bookOrderPhone', 'finSaved', 'contact', 'stockOrder', 'pendExp'];   // pendExp (b328): Pending Expenses on their own To Do   // stockOrder (b312): the titles' order in Add Stock and Transfer   // contact (b304): { whatsapp, email } from their Profile
+const PREF_KEYS = ['bookOrder', 'bookOrderPhone', 'finSaved', 'contact', 'stockOrder', 'pendExp', 'sheets'];   // sheets (b355): their answer about spreadsheet access   // pendExp (b328): Pending Expenses on their own To Do   // stockOrder (b312): the titles' order in Add Stock and Transfer   // contact (b304): { whatsapp, email } from their Profile
 const GOOGLE_KEYS = 'https://www.googleapis.com/oauth2/v3/certs';
 const GOOGLE_ISSUERS = ['accounts.google.com', 'https://accounts.google.com'];
 
@@ -213,6 +213,19 @@ export function makeAuth({ exec, clientId, adminEmails, fetchImpl, now, certsUrl
       });
       return out;
     },
+    /* Everyone's value for one setting: { email: value } (b355, the spreadsheet answers). */
+    prefAll(key) {
+      const out = {};
+      exec('SELECT email, value FROM pref WHERE key = ?', String(key || '')).forEach(r => {
+        try { out[r.email] = JSON.parse(r.value); } catch (e) {}
+      });
+      return out;
+    },
+    /* When this person was first given a role (0 if never). */
+    firstGrantAt(email) {
+      const r = exec('SELECT MIN(addedAt) AS t FROM grant_ WHERE email = ?', String(email || '').toLowerCase())[0];
+      return r && r.t ? Number(r.t) : 0;
+    },
     setPref(email, key, value) {
       email = String(email || '').toLowerCase(); key = String(key || '');
       if (!email) throw new Error('Sign in to keep your own settings.');
@@ -222,6 +235,12 @@ export function makeAuth({ exec, clientId, adminEmails, fetchImpl, now, certsUrl
         if (m && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m)) throw new Error('That email address does not look right.');
         if (w && w.replace(/\D/g, '').length < 7) throw new Error('That WhatsApp number looks too short. Include the country code, e.g. +48.');
         value = (w || m) ? { whatsapp: w, email: m } : null;
+      }
+      if (key === 'sheets' && value !== null && value !== undefined) {   // b355: 'yes', 'no' or { pick: [file ids] }
+        if (value !== 'yes' && value !== 'no') {
+          const ids = (value && Array.isArray(value.pick) ? value.pick : []).map(String).filter(x => /^[A-Za-z0-9_\-]{10,}$/.test(x)).slice(0, 500);
+          value = { pick: ids };
+        }
       }
       if (value === null || value === undefined) { exec('DELETE FROM pref WHERE email = ? AND key = ?', email, key); return; }
       const text = JSON.stringify(value);

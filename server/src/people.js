@@ -205,19 +205,55 @@ function sheetInReach(g, f) {
 }
 const lower = e => String(e || '').trim().toLowerCase();
 
-/** Who should have each file, and how: { fileId: { e: [editors], v: [viewers] } }. */
-export function sheetsWanted(grants, owners, files) {
-  const editors = new Set((owners || []).map(lower).filter(Boolean));
+/* Spreadsheet access is asked for (b355, Gita): when someone given access
+   first signs in they answer "Would you like access to the google sheets
+   backup?". Their answer is their own setting "sheets": 'yes' (every file
+   their roles reach), 'no' (none, until they activate some), or { pick: [file
+   ids] } (only those). Nothing answered: someone given access before the
+   question began (askFrom) keeps every file, as before; anyone newer has none
+   until they answer. Owners are never asked and keep every file. */
+export function sheetOpt(pref, firstGrantAt, askFrom, owner) {
+  if (owner) return 'all';
+  if (pref === 'yes') return 'all';
+  if (pref === 'no') return 'none';
+  if (pref && Array.isArray(pref.pick)) return pref.pick.map(String);
+  return (askFrom && Number(firstGrantAt) && Number(firstGrantAt) < Number(askFrom)) ? 'all' : 'none';
+}
+const optHas = (opt, id) => opt === 'all' || (Array.isArray(opt) && opt.indexOf(String(id)) >= 0);
+/** Should this person be asked the question now? */
+export function sheetAsk(grants, pref, firstGrantAt, askFrom, owner) {
+  if (owner || !seesSheets(grants)) return false;
+  if (pref === 'yes' || pref === 'no' || (pref && Array.isArray(pref.pick))) return false;
+  return sheetOpt(pref, firstGrantAt, askFrom, owner) === 'none';
+}
+
+/** Who should have each file, and how: { fileId: { e: [editors], v: [viewers] } }.
+    optOf(email) is their own choice (sheetOpt above); without it, every file. */
+export function sheetsWanted(grants, owners, files, optOf) {
+  const opt = m => (optOf ? optOf(m) : 'all');
+  const ownerSet = new Set((owners || []).map(lower).filter(Boolean));
+  const editors = new Set(ownerSet);
   (grants || []).forEach(g => { if (g.role === 'U') editors.add(lower(g.email)); });
   const out = {};
   (files || []).forEach(f => {
     if (!f || !f.id) return;
-    const e = [...editors];
+    const e = [...editors].filter(m => ownerSet.has(m) || optHas(opt(m), f.id));
     const v = new Set();
-    (grants || []).forEach(g => { const m = lower(g.email); if (!editors.has(m) && sheetInReach(g, f)) v.add(m); });
+    (grants || []).forEach(g => { const m = lower(g.email); if (!editors.has(m) && sheetInReach(g, f) && optHas(opt(m), f.id)) v.add(m); });
     out[f.id] = { e: e.sort(), v: [...v].sort() };
   });
   return out;
+}
+/* The file id inside a spreadsheet link (…/d/<id>/…). */
+export const sheetIdOf = url => { const m = String(url || '').match(/\/d\/([A-Za-z0-9_\-]{10,})/); return m ? m[1] : ''; };
+/* Marks each file in a Spreadsheet Links map that this person has not activated
+   (f.off = true), so the page can offer "Activate Access to Spreadsheets". */
+export function sheetsMarkOff(map, opt) {
+  if (!map || opt === 'all') return map;
+  const mark = f => { if (f && f.url) { const id = sheetIdOf(f.url); if (!optHas(opt, id)) f.off = true; } };
+  mark(map.hq);
+  (map.seasons || []).forEach(se => { (se.files || []).forEach(mark); (se.consignFiles || []).forEach(mark); });
+  return map;
 }
 /** Does anyone with these roles get any spreadsheet at all? */
 export const seesSheets = grants => (grants || []).some(g => g.role === 'U' || SHEET_VIEW[g.role]);

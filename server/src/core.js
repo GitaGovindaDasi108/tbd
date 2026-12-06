@@ -276,6 +276,16 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     if (practice && SHEET_ACTIONS.test(action))
       return reply({ ok: false, error: 'The practice space does not build spreadsheets. Your real spreadsheets are untouched.' });
     // The owner's spreadsheet requests are passed to Google, which does them.
+    /* A Universal who said "no" (or chose some) to spreadsheet access (b355):
+       the same map, with the files they have not activated marked. */
+    if (universal && action === 'driveMap' && !auth.isOwner(me)) {
+      const text = await forwardToGoogle(p);
+      try {
+        const o = JSON.parse(text);
+        if (o && o.ok && o.result) { o.result = people.sheetsMarkOff(o.result, sheetOptOf(me)); o.result.opt = sheetPref(me); }
+        return reply(o);
+      } catch (err) { return text; }
+    }
     if (universal && SHEET_ACTIONS.test(action)) return forwardToGoogle(p);
     /* Anyone else signed in sees only their own files, without the folders (b226). */
     if (!linkKey && !universal && action === 'driveMap') {
@@ -284,7 +294,10 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       const text = await forwardToGoogle(p);
       try {
         const o = JSON.parse(text);
-        if (o && o.ok && o.result) o.result = people.sheetsMapFor(places(), mine, o.result);
+        if (o && o.ok && o.result) {
+          o.result = people.sheetsMarkOff(people.sheetsMapFor(places(), mine, o.result), sheetOptOf(me));
+          o.result.opt = sheetPref(me);
+        }
         return reply(o);
       } catch (err) { return text; }
     }
@@ -329,6 +342,9 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       netSales: seesNet(me, mine),
       practiceOk: !practice && !!me && (auth.isAdmin(me) || permAllows(me, mine.map(g => g.role), PRACTICE_KEY, propJSON('permTable'), propJSON('permPeople'))),
       prefs: me ? auth.prefsOf(me) : {},
+      // b355: ask about the spreadsheet backup the first time they sign in (not Sellers or Event Leads).
+      sheetsAsk: !!me && people.sheetAsk(mine, (auth.prefsOf(me) || {}).sheets, auth.firstGrantAt(me), sheetsAskFrom(), owner),
+      sheetsOpt: me ? (owner ? 'all' : sheetOptOf(me)) : 'none',
       seesPeople: people.seesPeople(mine, owner),
       givesLogins: people.givesAny(P, mine, owner),
       // Events they may hand an emergency link for.
@@ -417,7 +433,9 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     if (action === 'me') return meInfo(me);
     if (action === 'setMyName') { auth.setName(me, p.name); return meInfo(me); }
     // Their own settings, e.g. the order they like the books in (b243).
-    if (action === 'setMyPref') { if (!me) throw new Error('Sign in to keep your own settings.'); auth.setPref(me, p.key, p.value); return meInfo(me); }
+    if (action === 'setMyPref') { if (!me) throw new Error('Sign in to keep your own settings.'); auth.setPref(me, p.key, p.value);
+      if (p.key === 'sheets') kv.setProp('shareDirty', '1');        // b355: their spreadsheets are shared, or not, on the next pass
+      return meInfo(me); }
     if (action === 'emergencyLink') {
       const id = String(p.eventId || '');
       if (!mayLink(P, me, id)) throw new Error('You cannot make a link for that event.');
@@ -528,9 +546,22 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
      are; Google only makes Drive match it (Code.gs shareSpreadsheets_). */
   function sheetShare() {
     try {
-      return people.sheetsWanted(auth.allGrants(), auth.ownerList(), app.sheetFilesForAuth_());
+      const prefs = auth.prefAll('sheets'), from = sheetsAskFrom(), firsts = {};
+      auth.allGrants().forEach(g => { const m = String(g.email).toLowerCase(); const t = Number(g.addedAt) || 0;
+        if (t && (!firsts[m] || t < firsts[m])) firsts[m] = t; });
+      return people.sheetsWanted(auth.allGrants(), auth.ownerList(), app.sheetFilesForAuth_(),
+        m => people.sheetOpt(prefs[m], firsts[m], from, auth.isOwner(m)));
     } catch (e) { return null; }
   }
+  /* Spreadsheet access is asked for from b355 on: anyone given access before
+     this moment keeps what they had without being asked. */
+  function sheetsAskFrom() {
+    let v = Number(kv.getProp('sheetsAskFrom') || 0);
+    if (!v) { v = Date.now(); kv.setProp('sheetsAskFrom', String(v)); }
+    return v;
+  }
+  function sheetPref(me) { return (auth.prefsOf(me) || {}).sheets; }
+  function sheetOptOf(me) { return people.sheetOpt(sheetPref(me), auth.firstGrantAt(me), sheetsAskFrom(), auth.isOwner(me)); }
   /* Phase 3: the records copied across from Google, replacing what is here.
      The revision moves on past Google's, so every phone fetches afresh. */
   function reportImport(p) {

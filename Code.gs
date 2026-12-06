@@ -233,7 +233,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b354';
+var SERVER_BUILD = 'b355';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1148,6 +1148,7 @@ function handle(e) {
         case 'renameBook':       doRenameBook(params);      break;
         case 'deleteBook':       result = doDeleteBook(params); break;
         case 'qrSave':           doQrSave(params);           break;
+        case 'qrOrder':          doQrOrder(params);          break;
         case 'createRegion':     result = doCreateRegion(params); break;
         case 'editRegion':       doEditRegion(params);       break;
         case 'deleteRegion':     doDeleteRegion(params);     break;
@@ -3014,8 +3015,13 @@ function assertAllowed_(who, action, params) {
            // A Season Lead may also add regions to its own season (b317).
            (who.seasonLead && action === 'createRegion') ||
            // Track Cash for every lead: season, region, event (b319, Gita).
-           ((who.role === 'coordinator' || who.eventLead) && LEAD_CASH[action]);
+           ((who.role === 'coordinator' || who.eventLead) && LEAD_CASH[action]) ||
+           // The order of the payment QRs: Event Leads and up, their own region's page (b355).
+           ((who.role === 'coordinator' || who.eventLead) && action === 'qrOrder');
   if (!ok) throw new Error('That action is not available on this link.');
+  if (action === 'qrOrder' && !whoHasRegion_(who, params.scope)) {
+    throw new Error('You can change the order of the codes only on your own region\'s pages.');
+  }
 
   // Confine writes to the places this link covers.
   var allowed = {};
@@ -4774,6 +4780,7 @@ function readState() {
         return { id: String(q.id), scope: String(q.scope || ''), label: String(q.label || ''),
                  caption: String(q.caption || ''), src: String(q.src || ''), sort: Number(q.sort) || 0 };
       }).sort(function (a, b) { return a.sort - b.sort; }),
+    qrOrder: qrOrderAll_(),
     payTypes: PAY_TYPES,
     closeDrafts: closeDrafts_(),
     rates: (function () { var r = getRates_();
@@ -8587,6 +8594,28 @@ function doQrSave(p) {
   markDirtyAll_();
 }
 
+/* The order the QR codes are shown in on one page (b355, Gita: "change the
+   order of the QR codes at any time at event lead and higher"). Kept per page
+   (a region, or the tour-wide page as SEASON), as a list of code ids in _meta
+   "qrOrder:<scope>", so a region can put a tour-wide code where it likes
+   without moving it anywhere else. Codes not in the list keep their own order
+   after the listed ones. Works at a closed place too. */
+function qrOrderAll_() {
+  var out = {};
+  objectsOf_('_meta').forEach(function (r) {
+    var k = String(r.key || '');
+    if (k.indexOf('qrOrder:') !== 0) return;
+    try { var v = JSON.parse(String(r.value || '[]')); if (v && v.length) out[k.slice(8)] = v.map(String); } catch (e) {}
+  });
+  return out;
+}
+function doQrOrder(p) {
+  var scope = String(p.scope || SEASON);
+  var ids = (p.ids || []).map(String).filter(Boolean);
+  setMeta_('qrOrder:' + scope, JSON.stringify(ids));
+  markDirtyAll_();
+}
+
 /* Remove a title from the catalog.
 
    Only ever a custom or consignment title — the eight standard books stay. A
@@ -10467,6 +10496,7 @@ function describe_(action, p, result, moves, who) {
     case 'setWarehouseName': d = { text: 'Renamed the warehouse to “' + p.name + '”' }; break;
     case 'orgSave':      d = { text: 'Changed the org chart' }; break;
     case 'qrSave':       d = { text: 'Changed a payment QR' }; break;
+    case 'qrOrder':      d = { text: 'Changed the order of the payment QRs' }; break;
     case 'setKey': case 'sellerLink': d = { text: 'Changed a share link' }; break;
     case 'setDriveFolder': case 'setSeasonFolder': d = { text: 'Changed where the spreadsheets are filed' }; break;
     case 'descriptionsSheet': d = { text: 'Made the AI Descriptions spreadsheet' }; break;
