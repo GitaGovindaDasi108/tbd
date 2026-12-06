@@ -56,7 +56,7 @@ st.books.filter(b => !b.partnerId).forEach(b => {
   const box = name => page.evaluate(n => { const p = [...document.querySelectorAll(`.panel[data-fold="${n}"]`)].find(x => x.offsetParent !== null);
     const r = p.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, w: r.width, h: r.height }; }, name);
   const rowW = sel => page.evaluate(s => document.querySelector(s).getBoundingClientRect().width, sel);
-  const tap = name => page.click(`.panel[data-fold="${name}"] > h2`, { position: { x: 40, y: 15 } }).then(() => page.waitForTimeout(200));
+  const tap = name => page.click(`.panel[data-fold="${name}"] > h2 > .fold-btn`).then(() => page.waitForTimeout(200));
   const bodyShown = name => page.evaluate(n => { const p = [...document.querySelectorAll(`.panel[data-fold="${n}"]`)].find(x => x.offsetParent !== null);
     const b = p && p.querySelector('.body'); return !!b && b.offsetHeight > 0; }, name);
 
@@ -70,8 +70,21 @@ st.books.filter(b => !b.partnerId).forEach(b => {
         'Total Collections by Payment', 'Warehouse Overview'])]);
     t.push(['everything starts open', !(await folded('payments')) && await bodyShown('payments')]);
 
-    await page.click('.panel[data-fold="payments"] > h2', { position: { x: 60, y: 15 } }); await page.waitForTimeout(200);
-    t.push(['a tap on the heading folds it', await folded('payments') && !(await bodyShown('payments'))]);
+    await page.click('.panel[data-fold="payments"] > h2 > .fold-btn'); await page.waitForTimeout(200);
+    t.push(['a tap on the heading arrow folds it', await folded('payments') && !(await bodyShown('payments'))]);
+    // b353: only the arrow folds; a tap on the heading's words does nothing.
+    await page.click('.panel[data-fold="titles"] > h2', { position: { x: 90, y: 15 } }); await page.waitForTimeout(200);
+    t.push(['b353: a tap on the heading words does not fold it', !(await folded('titles'))]);
+    await page.click('.panel[data-fold="payments"] > h2', { position: { x: 90, y: 15 } }); await page.waitForTimeout(200);
+    t.push(['b353: a tap on a folded heading words does not open it', await folded('payments')]);
+    t.push(['b353: the arrow sits first, before the words', await page.evaluate(() => {
+      const h = document.querySelector('.panel[data-fold="titles"] > h2'), b = h.querySelector('.fold-btn');
+      const r = document.createRange(); r.selectNodeContents(h.childNodes[0]);
+      const bb = b.getBoundingClientRect(); return bb.left + bb.width / 2 < r.getBoundingClientRect().left && bb.right - 8 <= r.getBoundingClientRect().left + 1; })]);
+    await page.focus('.panel[data-fold="titles"] > h2 > .fold-btn'); await page.keyboard.press('Enter'); await page.waitForTimeout(200);
+    t.push(['b353: Enter on the arrow folds it', await folded('titles')]);
+    await page.keyboard.press('Enter'); await page.waitForTimeout(200);
+    t.push(['b353: Enter again opens it', !(await folded('titles'))]);
     await page.screenshot({ path: shot('1-season-folded') });
     await page.click('.panel[data-fold="titles"] > h2 .sec-rep'); await page.waitForTimeout(300);
     t.push(['the 📋 button in a heading does not fold it', !(await folded('titles'))]);
@@ -81,10 +94,10 @@ st.books.filter(b => !b.partnerId).forEach(b => {
 
     await page.evaluate(r => goTo('region', r), pl.regionId); await page.waitForTimeout(300);
     t.push(['the same panel in a region is folded separately (still open)', !(await folded('payments')) && await bodyShown('payments')]);
-    await page.click('.panel[data-fold="inventory"] > h2', { position: { x: 40, y: 15 } }); await page.waitForTimeout(200);
+    await page.click('.panel[data-fold="inventory"] > h2 > .fold-btn'); await page.waitForTimeout(200);
     const logH = await page.evaluate(() => document.querySelector('.panel[data-fold="log"]').offsetHeight);
     t.push(['with the shelf folded, the sales log still has room', await folded('inventory') && logH > 150]);
-    await page.click('.panel[data-fold="inventory"] > h2', { position: { x: 40, y: 15 } }); await page.waitForTimeout(200);
+    await page.click('.panel[data-fold="inventory"] > h2 > .fold-btn'); await page.waitForTimeout(200);
     t.push(['a second tap opens it again', !(await folded('inventory'))]);
 
     // b216/b217: a folded panel is a bar; the panels after it pair up afresh.
@@ -117,7 +130,7 @@ st.books.filter(b => !b.partnerId).forEach(b => {
     t.push(['both open again: side by side as before', log.left >= inv.right - 1 && log.top < inv.top + 5]);
 
     await page.evaluate(() => goTo('season')); await page.waitForTimeout(300);
-    await page.click('.panel[data-fold="payments"] > h2', { position: { x: 60, y: 15 } }); await page.waitForTimeout(200);
+    await page.click('.panel[data-fold="payments"] > h2 > .fold-btn'); await page.waitForTimeout(200);
     t.push(['back at the season: open it again', !(await folded('payments')) && await bodyShown('payments')]);
 
     // The season's two-column rows behave the same.
