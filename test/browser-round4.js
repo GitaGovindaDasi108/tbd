@@ -46,6 +46,8 @@ const mbBuy = (pg, id, n) => pg.evaluate(([id, n]) => {
     const t = rowAt(i).querySelector('.mbl-t'); t.value = bookLang(bookById(id)).base; fire(t, 'change');
     const l = rowAt(i).querySelector('.mbl-l'); if (l.value !== id) { l.value = id; fire(l, 'change'); }
   }
+  // b358: a chosen title starts at 1 (a pre-order when none are here); this helper sets Buy alone.
+  const p = rowAt(i).querySelector('.mbl-pre'); if (p.value) { p.value = ''; fire(p, 'input'); }
   const q = rowAt(i).querySelector('.mbl-buy'); q.value = String(n); fire(q, 'input');
   return q.value || '0';
 }, [id, n]);
