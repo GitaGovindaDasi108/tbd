@@ -51,7 +51,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   t.push(['b332: live says Rita may not open practice (no menu link)', (await ask(live, { s: 'Lown', action: 'me' })).result.practiceOk === true
     && (session(liveDb, 'Lrita', 'rita@example.com'), (await ask(live, { s: 'Lrita', action: 'me' })).result.practiceOk === false)]);
   const pg = (await L({ action: 'permGet' })).result;
-  t.push(['b332: Permissions has the row, Universal only as standard', pg.caps.some(c => c.key === 'use_the_practice_space' && c.def === 'nnnnnnnny')]);
+  t.push(['b332: Permissions has the row, Universal only as standard', pg.caps.some(c => c.key === 'use_the_practice_space' && c.def === 'nnnnnnnnny')]);
   await L({ action: 'permSet', table: { use_the_practice_space: { RL: 'y' } }, people: {} });
   const rita = await ask(practice, { s: 'Prita', action: 'me' });
   t.push(['b332: ticked for Regional Leads on live, Rita comes into practice at once', rita.ok]);

@@ -2623,7 +2623,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b353</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b354</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh" data-act="whoami" id="whoBtn" style="display:none"></button>
@@ -2904,7 +2904,7 @@ function practiceBanner(){
   const when = PRACTICE_INFO && PRACTICE_INFO.copiedAt ? new Date(PRACTICE_INFO.copiedAt).toLocaleString(LOCALE, {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}) : '';
   bar.innerHTML = `<b>🧪 Practice space</b> — a copy of the real app to try things in, together. Nothing done here touches the real
     records or the spreadsheets.${when ? ` <span class="pb-when">Copied from the live app ${esc(when)}.</span>` : ''}
-    <span class="pb-btns">${isAdmin() ? '<button class="btn btn-sm btn-ghost" data-act="practicereset">Start over from the live app</button>' : ''}
+    <span class="pb-btns">${isUniv() ? '<button class="btn btn-sm btn-ghost" data-act="practicereset">Start over from the live app</button>' : ''}
     <a class="btn btn-sm btn-ghost" href="${esc(practiceLink(false))}">Leave practice</a></span>`;
 }
 let PRACTICE_INFO = null;
@@ -4158,6 +4158,10 @@ function askWhoAmI(force){
   $('#whoName').focus();
 }
 function isAdmin(){ return !SHARE_KEY && (STATE ? (STATE.role||'admin')==='admin' : true); }
+/* All Sales (b354, Gita): the whole sales app like Universal, every level, but
+   not the Finance portal nor Universal's own setup (wording, menus, Permissions). */
+const isAllSales = () => !!(STATE && STATE.allSales && isAdmin());
+const isUniv = () => isAdmin() && !isAllSales();
 function isSeller(){ return STATE && STATE.role==='seller'; }
 function hideMoney(){ return !!(STATE && STATE.hideMoney); }
 
@@ -6219,17 +6223,18 @@ function renderAdmin(){
   // Admin
   cols[0].push(`<button class="btn" data-act="activity">🗒 Activity Log</button>`);
   cols[0].push(`<button class="btn" data-act="org">👥 App and Sales Support</button>`);
-  cols[0].push(season
+  const univ = isUniv();
+  if(univ) cols[0].push(season
     ? `<button class="btn" data-act="pick" data-then="sharelinks">🔗 Sales Links…</button>`
     : `<button class="btn" data-act="sharelinks">🔗 Sales Links</button>`);
   cols[0].push(`<button class="btn" data-act="specreport">📊 Speciality Reports</button>`);
   cols[0].push(`<button class="btn" data-act="drivefolder">📁 Spreadsheet Links</button>`);
   // A copy of the app to try things in (b231): the practice space, or back from it.
-  cols[0].push(PRACTICE ? `<a class="btn" href="${esc(practiceLink(false))}">🧪 Leave Practice Space</a>`
+  if(PRACTICE || univ || (ME && ME.practiceOk)) cols[0].push(PRACTICE ? `<a class="btn" href="${esc(practiceLink(false))}">🧪 Leave Practice Space</a>`
     : `<a class="btn" href="${esc(practiceLink(true))}" target="_blank" rel="noopener">🧪 Practice Space</a>`);
-  cols[0].push(`<button class="btn" data-act="editwording">✏️ ${EDIT_WORDING?'Done Editing Wording':'Edit Wording'}</button>`);
+  if(univ) cols[0].push(`<button class="btn" data-act="editwording">✏️ ${EDIT_WORDING?'Done Editing Wording':'Edit Wording'}</button>`);
   if(CONFIG.GOOGLE_CLIENT_ID){
-    cols[0].push(`<button class="btn" data-act="people">👥 People${ADMIN_REQUESTS?` <span class="req-badge">${ADMIN_REQUESTS} waiting</span>`:''}</button>`);
+    if(univ || (ME && ME.seesPeople)) cols[0].push(`<button class="btn" data-act="people">👥 People${ADMIN_REQUESTS?` <span class="req-badge">${ADMIN_REQUESTS} waiting</span>`:''}</button>`);
     cols[0].push(`<button class="btn" data-act="signout">🚪 Sign Out</button>`);
   }
 
@@ -6247,7 +6252,7 @@ function renderAdmin(){
   if(FIN_ON){
     cols[1] = cols[1].filter(b=>!/data-act="costs"/.test(b));
     cols[1].push(`<button class="btn" data-act="expenses">🧾 Add an Expense</button>`);
-    cols[1].push(...FIN_BTNS('U'));
+    cols[1].push(...FIN_BTNS(univ ? 'U' : financeMe()));
   }
 
   // Books
@@ -6553,21 +6558,21 @@ function renderSideNav(fams){
   const byKey = {}, famOf = {};
   fams.forEach(f=>f.items.forEach(h=>{ const k = snKey(h); byKey[k] = h; famOf[k] = f.key; }));
   // Things the menu has that the panel did not: Permissions (Universal) and Profile.
-  if(isAdmin() && !byKey.permissions) byKey.permissions = `<button class="btn" data-act="permissions">🔐 Permissions</button>`;
+  if(isUniv() && !byKey.permissions) byKey.permissions = `<button class="btn" data-act="permissions">🔐 Permissions</button>`;
   if(ME && !byKey.whoami) byKey.whoami = `<button class="btn" data-act="whoami">👤 Profile</button>`;
   // View as (b238): Universal, in the practice space.
-  if(PRACTICE && isAdmin() && ME && !byKey.viewas) byKey.viewas = `<button class="btn" data-act="viewas">👁 View as</button>`;
+  if(PRACTICE && isUniv() && ME && !byKey.viewas) byKey.viewas = `<button class="btn" data-act="viewas">👁 View as</button>`;
   // Subtract Stock (b258; live since b275): wherever Add Stock is offered.
   if(byKey.addstock && !byKey.substock) byKey.substock = `<button class="btn" data-act="substock">− Subtract Stock</button>`;
   // Transfer Sales to an Event (b324, practice): Universal, under Advanced, at every level.
   if(WHMOVE_ON && isAdmin() && ME && !byKey.whmove) byKey.whmove = `<button class="btn" data-act="whmove">⇢ Transfer Sales to an Event</button>`;
   // Dates & Repeats (b255): for now, to fill in the places made before dates were asked.
-  if(FIN_ON && isAdmin() && ME && !byKey.placedates) byKey.placedates = `<button class="btn" data-act="placedates">📅 Dates &amp; Repeats</button>`;
+  if(FIN_ON && isUniv() && ME && !byKey.placedates) byKey.placedates = `<button class="btn" data-act="placedates">📅 Dates &amp; Repeats</button>`;
   // Finance's launch (b274): Universal, on the live app, brings over what was set up in practice.
-  if(!PRACTICE && isAdmin() && ME && !byKey.fincarry) byKey.fincarry = `<button class="btn" data-act="fincarry">📥 Bring Wording &amp; Settings from Practice</button>`;
+  if(!PRACTICE && isUniv() && ME && !byKey.fincarry) byKey.fincarry = `<button class="btn" data-act="fincarry">📥 Bring Wording &amp; Settings from Practice</button>`;
   // Reorganize Menu (b283): Universal, in App Development.
-  if(SECTIONS_ON && isAdmin() && !byKey.sections) byKey.sections = `<button class="btn" data-act="sections">🗂 Edit Sections</button>`;   // b331
-  if(isAdmin() && !byKey.menuorder) byKey.menuorder = `<button class="btn" data-act="menuorder">↕ Reorganize Menu</button>`;
+  if(SECTIONS_ON && isUniv() && !byKey.sections) byKey.sections = `<button class="btn" data-act="sections">🗂 Edit Sections</button>`;   // b331
+  if(isUniv() && !byKey.menuorder) byKey.menuorder = `<button class="btn" data-act="menuorder">↕ Reorganize Menu</button>`;
   /* The top bar keeps only the portal button and the Activity Log (b299 in
      practice, live since b301, Gita); Report moves to Advanced and your name
      to above Sign Out. */
@@ -9162,7 +9167,7 @@ const MERGE_ONCE = {from:'Gpay', to:'GPay'};
 let MERGE_ASKED = false;
 async function mergeOnceAsk(){
   const {from, to} = MERGE_ONCE;
-  if(MERGE_ASKED || !BASE || !isAdmin() || !Object.prototype.hasOwnProperty.call(BASE.payTypeCur||{}, from)) return;
+  if(MERGE_ASKED || !BASE || !isUniv() || !Object.prototype.hasOwnProperty.call(BASE.payTypeCur||{}, from)) return;
   // Not over a window that is open: asked on the next refresh instead.
   if(document.querySelector('.sure-ov') || $('#overlay').classList.contains('show')) return;
   MERGE_ASKED = true;
@@ -21794,7 +21799,7 @@ function makeShelfSortable(grid){
    Universal arranges seasons, regions and events; a Seasonal Lead regions and
    events; a Regional Lead events. Each tab saves on its own. */
 function locOrderKinds(){
-  const r = (ME && ME.universal) ? 'U' : actingRole();
+  const r = (ME && ME.universal) || isAllSales() ? 'U' : actingRole();
   return r==='U' ? ['season','region','event'] : r==='SL' ? ['region','event'] : r==='RL' ? ['event'] : [];
 }
 function reorderModal(kind){
@@ -21806,7 +21811,7 @@ function reorderModal(kind){
      and within a season from region to region. Universal picks the season;
      another season's regions and events come from the copy on this device,
      then fresh from the server. */
-  const pickSn = (ME && ME.universal) || actingRole()==='U';
+  const pickSn = (ME && ME.universal) || isAllSales() || actingRole()==='U';
   const snList = (STATE.seasons||[]).filter(x=>x.seasonId!==HQ_ID);
   let snSel = isHQ() ? ((snList.find(x=>!x.closedAt)||snList[0]||{}).seasonId || '') : STATE.activeSeason;
   let snState = null, snLoading = false, snGen = 0;
@@ -21931,7 +21936,7 @@ function placePickModal({title, kinds, drawBody, save, saveLabel, dropdowns}){
   const dd = !!dropdowns;
   if(dd) kind = isHQ() && kinds.includes('hq') ? 'hq' : CUR_LEVEL==='event' && kinds.includes('event') ? 'event'
     : kinds.includes('region') ? 'region' : kinds.includes('event') ? 'event' : kinds[0];
-  const pickSn = (ME && ME.universal) || actingRole()==='U';
+  const pickSn = (ME && ME.universal) || isAllSales() || actingRole()==='U';
   const snList = (STATE.seasons||[]).filter(x=>x.seasonId!==HQ_ID);
   let snSel = isHQ() ? ((snList.find(x=>!x.closedAt)||snList[0]||{}).seasonId || '') : STATE.activeSeason;
   let snState = null, snLoading = false, snGen = 0, hqState = isHQ() ? STATE : null, hqLoading = false;
@@ -22026,7 +22031,7 @@ function placePickModal({title, kinds, drawBody, save, saveLabel, dropdowns}){
   fetchSeason(); fetchHQ(); fix(); draw();
   $('#ppSave').addEventListener('click', ()=>{ const p = place(); if(p) save(kind, p, stOf(), kind==='hq' ? HQ_ID : snSel); });
 }
-const placeKinds = () => { const r = (ME && ME.universal) ? 'U' : actingRole();
+const placeKinds = () => { const r = (ME && ME.universal) || isAllSales() ? 'U' : actingRole();
   return r==='U' ? ['hq','season','region','event'] : r==='SL' ? ['region','event'] : r==='RL' ? ['event'] : []; };
 
 /* The id of the place picked, by its kind (b328 fix, Gita: "That event is no

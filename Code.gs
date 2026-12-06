@@ -233,7 +233,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b353';
+var SERVER_BUILD = 'b354';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1052,13 +1052,13 @@ function handle(e) {
 
     // ---- Where every spreadsheet is filed (read-only; owner only). ----
     if (action === 'driveMap') {
-      if (who.role !== 'admin') throw new Error('That action is not available on this link.');
+      if (who.role !== 'admin' || who.allSales) throw new Error('That action is not available on this link.');
       return raw(JSON.stringify({ ok: true, result: driveMap_() }));
     }
 
     // ---- Rebuild the readable tabs on demand (no lock; not a data write). ----
     if (action === 'syncSheets') {
-      if (who.role !== 'admin') throw new Error('That action is not available on this link.');
+      if (who.role !== 'admin' || who.allSales) throw new Error('That action is not available on this link.');
       syncSheets(true);          // manual press: rebuild every file
       return raw(consistentStateReply_(who));
     }
@@ -1210,7 +1210,7 @@ function handle(e) {
       var rev = bumpRev_();
       var body = '';
       if (params.wantState) {
-        body = ',"state":' + ((who.role === 'admin') ? stateJson_() : JSON.stringify(scopedState_(who)));
+        body = ',"state":' + whoStateJson_(who);
       }
       var reply = '{"ok":true,"rev":' + rev +
                   (result === undefined ? '' : ',"result":' + JSON.stringify(result)) +
@@ -1452,13 +1452,21 @@ function scopeToSeason_(st) {
    stamp can then only be older than the data, never newer, and an older stamp
    merely makes the app keep its copy a moment longer — it can never make a
    transaction disappear. */
+/* The data a request's answer carries. All Sales (b354) gets Universal's copy,
+   marked, so the page leaves out what is Universal's alone. */
+function whoStateJson_(who) {
+  if (who.role !== 'admin') return JSON.stringify(scopedState_(who));
+  var s = stateJson_();
+  return who.allSales ? '{"allSales":true,' + s.replace(/^\s*\{/, '') : s;
+}
+
 function consistentStateReply_(who) {
   var lock = LockService.getScriptLock();
   var held = false;
   try { lock.waitLock(20000); held = true; } catch (e) { /* fall through, safely */ }
   try {
     var rev = getRev_();
-    var body = (who.role === 'admin') ? stateJson_() : JSON.stringify(scopedState_(who));
+    var body = whoStateJson_(who);
     // The running version, stamped on the reply itself — never read from a saved copy.
     return '{"ok":true,"rev":' + rev + ',"build":"' + SERVER_BUILD + '","state":' + body + '}';
   } finally {
@@ -2985,9 +2993,19 @@ function assertCashAllowed_(who, action, params, allowed) {
   }
 }
 
+/* What All Sales may not do (b354, Gita: "shows all sales levels, but no
+   Finance"): wording, menus, sections, links' keys, spreadsheets, merging
+   payment types. Everything else on the sales side works as for Universal. */
+var ALL_SALES_NOT = { saveLabel: 1, setMenuOrder: 1, setSections: 1, setKey: 1, mergePayType: 1,
+  syncSheets: 1, setDriveFolder: 1, descriptionsSheet: 1, setSeasonFolder: 1, driveMap: 1 };
+
 /** Throws unless this role may run this action against this location. */
 function assertAllowed_(who, action, params) {
-  if (who.role === 'admin') return;
+  if (who.role === 'admin') {
+    // All Sales (b354): every sales level, but not Universal's own setup.
+    if (who.allSales && ALL_SALES_NOT[action]) throw new Error('That is for Universal only.');
+    return;
+  }
   if (who.role === 'invalid') {
     throw new Error('That link is no longer valid. Ask for a new one.');
   }
