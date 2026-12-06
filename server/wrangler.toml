@@ -44,6 +44,12 @@ LIVE_URL = "https://tbs-server.gitagovinda.workers.dev/"
 # The same public sign-in id as the live app (it is in config.js too).
 GOOGLE_CLIENT_ID = "29414235907-a1hvfe3pq2707vbu8bbkfc2hude19o41.apps.googleusercontent.com"
 
+# Cloudflare's image reader (b360): reads UPI statement screenshots, on the
+# free daily allowance (no key, nothing to pay). Practice only for now; the
+# live server gets the same two lines (as [ai]) when Reconcile goes live.
+[env.practice.ai]
+binding = "AI"
+
 [[env.practice.durable_objects.bindings]]
 name = "TBS"
 class_name = "TbsServer"

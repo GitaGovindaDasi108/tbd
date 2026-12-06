@@ -214,6 +214,7 @@ tr.cbr-sub td{color:var(--muted)}
 .upi-addh{display:flex;gap:4px;align-items:center}
 .upi-addh input{width:100px;border:1px solid var(--line-d);border-radius:6px;padding:4px 6px;font-size:12.5px}
 .rc-files{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.rc-sub{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:12px 0 2px}
 .rc-gap{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0;font-size:13px}
 .rc-gap.done{background:#F2F8F4;border-color:#CFE3D6}
 .rc-gap.lead{background:#FDF6EA;border-color:#EDD5A8}
@@ -222,12 +223,6 @@ tr.cbr-sub td{color:var(--muted)}
 .rc-ok{color:var(--green);font-weight:700} .rc-bad{color:var(--clay)} .rc-lead{color:#8A5A12;font-size:12px}
 .rc-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .rc-say{display:flex;gap:6px;margin-top:6px} .rc-say[hidden]{display:none} .rc-say input{flex:1;min-width:0;border:1px solid var(--line-d);border-radius:7px;padding:6px 8px;font-size:13px}
-.rc-sug{border:1px solid var(--line-d);border-left:4px solid var(--plum);border-radius:10px;padding:9px 11px;margin:7px 0;font-size:13px}
-.rc-sug.info{border-left-color:var(--line-d);background:#FAF7F0}
-.rc-st{font-weight:700;margin-bottom:3px;overflow-wrap:anywhere}
-.rc-si{margin:3px 0 0 2px;overflow-wrap:anywhere}
-.rc-sd{font-size:12px;color:var(--muted);margin:2px 0 6px;overflow-wrap:anywhere}
-.rc-why{display:block;width:100%;box-sizing:border-box;border:1px solid var(--line-d);border-radius:7px;padding:6px 8px;font-size:13px;margin:0 0 6px}
 .recon-bar{margin:8px 0;padding:8px 12px;border-radius:10px;font-size:13px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between}
 .recon-bar.todo{background:#FDF0DC;border:1px solid #E3C089;color:#6B4510}
 .recon-bar.done{background:#E8F3EC;border:1px solid #A9CDB6;color:#1F6B43}
@@ -2716,7 +2711,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b359</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b360</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh" data-act="whoami" id="whoBtn" style="display:none"></button>
@@ -4257,6 +4252,12 @@ const isAllSales = () => !!(STATE && STATE.allSales && isAdmin());
 const isUniv = () => isAdmin() && !isAllSales();
 function isSeller(){ return STATE && STATE.role==='seller'; }
 function hideMoney(){ return !!(STATE && STATE.hideMoney); }
+/* The Inventory role (b360, Gita chose on a card: given per region): books only,
+   never money and no selling. The server enforces it; the page just doesn't offer it. */
+function invOnly(){ return !!(STATE && STATE.inventoryOnly); }
+const INV_MENU = new Set(['xfer','stockorder','reconcile','whoami']);
+const INV_STOP = new Set(['sell','preorder','bundle','multi','donation','uncat','salesupload','editsale','deletesale','delsale','editbundle',
+  'cash','costs','expenses','addstock','substock','paytypes','prices','eventprices']);
 
 /* Every write carries a one-off id, so if it has to be sent again the server
    recognizes it and does the work only once. */
@@ -6467,12 +6468,12 @@ function snTopActivity(show){
   if(b) b.style.display = show ? '' : 'none';
 }
 const SN_SECTIONS = [
-  {key:'books',    icon:'📚', label:()=>'Books',           acts:['addstock','xfer','closecount','stockorder','sections','partners','bookdisplay','eventprices']},
+  {key:'books',    icon:'📚', label:()=>'Books',           acts:['addstock','xfer','stockorder','sections','partners','bookdisplay','eventprices']},
   // "Laksmi" (Gita, 2026-10-21).
-  {key:'money',    icon:'💵', label:()=>FIN_ON ? 'Laksmi' : 'Money',           acts:['cash','reconcile','costs','paytypes','prices','expenses']},
+  {key:'money',    icon:'💵', label:()=>FIN_ON ? 'Laksmi' : 'Money',           acts:['cash','costs','paytypes','prices','expenses']},
   {key:'finance',  icon:'📈', label:()=>'Finance',         acts:['finleave','finoverview','finexpenses','finreimb','reimbset','finplaces','bccost']},
   // The place's own actions (b292: arranged like the rest; anything new of its own still shows, after these).
-  {key:'level',    icon:'📍', label:snLevelLabel,          fam:'location', acts:['reorderevent','editplace','subregions','salesupload','closeplace','deleteplace']},
+  {key:'level',    icon:'📍', label:snLevelLabel,          fam:'location', acts:['reorderevent','editplace','reconcile','subregions','salesupload','closeplace','deleteplace']},
   {key:'advanced', icon:'🧰', label:()=>'Advanced',        acts:['substock','whmove','drivefolder','wareports','specreport','sharelinks','people','report']},
   {key:'dev',      icon:'🛠', label:()=>'App Development', acts:['editwording','menuorder','practice','permissions','viewas','placedates','fincarry']},
   {key:'settings', icon:'⚙️', label:()=>'Settings',        acts:['whoami']}
@@ -6505,7 +6506,10 @@ function menuOrderModal(){
      is taken out of the app, it goes here too. */
   const gone = a => a==='bookdisplay' || (a==='reimbset' && FIN_ON) || a==='fintodo' || a==='specreport' || a==='report' || a==='finleave' || (a==='costs' && FIN_ON) || (a==='viewas' && !PRACTICE)
     || (a==='fincarry' && PRACTICE) || (a==='subregions' && !SUBR_ON) || !(MO_NAMES[a] || SN_ITEMS[a])
-    || ((a==='closecount' || a==='reconcile') && !RECON_ON)
+    /* b360 (Gita): Count at Close is inside Reconcile, one screen under Event Admin. */
+    || a==='closecount' || (a==='reconcile' && !RECON_ON)
+    // The Inventory role (b360): its books, and Reconcile.
+    || (invOnly() && !INV_MENU.has(a))
     /* b310 (Gita: "still sections showing up that don't exist"): Event Prices is
        inside Change Prices; Profile sits at the foot of
        the menu (your name, above Sign Out), so Settings has nothing in it. A
@@ -6662,9 +6666,9 @@ function renderSideNav(fams){
   if(PRACTICE && isUniv() && ME && !byKey.viewas) byKey.viewas = `<button class="btn" data-act="viewas">👁 View as</button>`;
   // Subtract Stock (b258; live since b275): wherever Add Stock is offered.
   if(byKey.addstock && !byKey.substock) byKey.substock = `<button class="btn" data-act="substock">− Subtract Stock</button>`;
-  /* Count at Close and Reconcile (b359, practice): the inventory team counts and
-     forwards the books; the sales team counts the money and answers the gaps. */
-  if(mayCloseCount() && !byKey.closecount) byKey.closecount = `<button class="btn" data-act="closecount">📦 Count at Close</button>`;
+  /* Reconcile (b359, practice; one screen under Event Admin since b360, Gita):
+     the inventory team counts and forwards the books; the sales team sees the
+     books and counts the money. */
   if(RECON_ON && CUR_LEVEL==='event' && STATE && !byKey.reconcile) byKey.reconcile = `<button class="btn" data-act="reconcile">🧮 Reconcile</button>`;
   // Transfer Sales to an Event (b324, practice): Universal, under Advanced, at every level.
   if(WHMOVE_ON && isAdmin() && ME && !byKey.whmove) byKey.whmove = `<button class="btn" data-act="whmove">⇢ Transfer Sales to an Event</button>`;
@@ -6696,6 +6700,8 @@ function renderSideNav(fams){
      "We don't need 'Go to Sales Portal' in the menu now"). */
   const leave = '';
   delete byKey.finleave;
+  // The Inventory role (b360): its books and Reconcile, and the usual Profile / Support / Sign Out.
+  if(invOnly()) Object.keys(byKey).forEach(k=>{ if(!INV_MENU.has(k) && !/^(signout|org|whoami)$/.test(k)) delete byKey[k]; });
   const ordered = snOrdered(), allActs = new Set(ordered.flatMap(x=>x.acts));
   const sections = ordered.map(({sec, acts})=>{
     const keys = acts.filter(k=>byKey[k]).concat(sec.fam ? Object.keys(byKey).filter(k=>famOf[k]===sec.fam && !allActs.has(k)) : []);
@@ -7248,7 +7254,7 @@ function renderInventory(){
     const region = isWarehouseLoc(CUR_LOC) ? regionUnsold(b.id) : q;
     // A copy that is physically here can always be sold — the pre-order hold is
     // a warning, not a lock.
-    const sellable=q>0;
+    const sellable=q>0 && !invOnly();
     const cls=q<=0?'zero':avail<=1?'low':'';
     /* The card in four parts (b260, Gita): name, language and the region's first
        two prices top left; in stock with sold beneath it top right; Sell and
@@ -11134,7 +11140,8 @@ function closeChecklist(kind){
    The inventory team counts the books left at an event and forwards them at
    once (they never wait on a gap); whatever is short stays at the event as
    "To reconcile". The sales team counts the money, every payment method and
-   currency, and the app suggests what explains each gap. They are reminded
+   currency, and only what needs reconciling is shown (Gita, b360: the
+   suggestions were taken out). They are reminded
    each time they open the app (Gita chose: a reminder they can skip). What
    nobody can explain goes to the Regional Lead. */
 const RECON_ON = PRACTICE;
@@ -11183,194 +11190,51 @@ function reconGapNow(r){
   return Math.round((r.counted - e)*100)/100;
 }
 
-/* ---- The app's suggestions ---- */
-function reconSuggest(loc){
-  const open = reconOpen(loc).filter(r=>r.status==='open' || r.status==='lead');
-  const out = [];
-  const sales = (STATE.sales||[]).filter(s=>s && s.location===loc);
-  const pays = open.filter(r=>r.kind==='pay').map(r=>({r, g: reconGapNow(r)})).filter(x=>Math.abs(x.g)>=0.5);
-  const books = open.filter(r=>r.kind==='book').map(r=>({r, g: reconGapNow(r)})).filter(x=>x.g!==0);
-  const cashOf = c => pays.find(x=>x.r.ptype==='Cash' && x.r.cur===c);
-  const digOver = c => pays.filter(x=>x.r.ptype!=='Cash' && x.r.cur===c && x.g>0);
-  const near = (a,b) => Math.abs(a-b) < 0.5;
-  const bName = id => { const b = bookById(id); return b ? b.name : id; };
-  const saleWhat = s => { const m = s.bundle ? sales.filter(v=>v.bundle===s.bundle) : [s];
-    return (m.length>1 ? m.length+' books ('+m.map(v=>bName(v.bookId)).join(', ')+')' : bName(s.bookId)) +
-      (s.name ? ' for '+s.name : '') + ', ' + new Date(s.ts).toLocaleTimeString(LOCALE,{hour:'2-digit',minute:'2-digit'}) + (s.soldBy ? ' by '+s.soldBy : ''); };
-
-  // Money short in cash, per currency.
-  pays.filter(x=>x.r.ptype==='Cash' && x.g<0).forEach(cx=>{
-    const C = cx.r.cur, S = -cx.g, cands = [];
-    const over = digOver(C);
-    // A cash part that was really paid another way.
-    sales.forEach(s=>{
-      if(pendingFlag(s)) return;
-      const L = legs(s), ci = L.findIndex(l=>l.type==='Cash' && String(l.cur).toUpperCase()===C);
-      if(ci<0) return;
-      const a = L[ci].amt; if(!(a>0) || a > S + 0.5) return;
-      const to = over.find(o=>near(o.g, a)) || over.find(o=>o.g >= a - 0.5) || null;
-      const others = L.filter((l,i)=>i!==ci);
-      const toType = to ? to.r.ptype : (others.find(l=>l.type!=='Gift') || {}).type || '';
-      if(!toType) return;
-      const NL = others.slice(); const same = NL.find(l=>l.type===toType && String(l.cur).toUpperCase()===C);
-      if(same) same.amt = Math.round((same.amt + a)*100)/100; else NL.push({type:toType, cur:C, amt:a});
-      const split = L.length > 1;
-      cands.push({ amt:a, sale:s.saleId, score: (to && near(to.g,a) ? 3 : to ? 2 : 1) + (split ? 1 : 0),
-        title: `${split ? 'A split payment' : 'A cash sale'} was really paid by ${toType}: ${reconMoney(a,C)}`,
-        detail: `${saleWhat(s)}, recorded as ${payLabel(s)}.`,
-        check: `${toType}'s statement shows ${reconMoney(a,C)} more than the records.`,
-        fix: {type:'paytype', saleId:s.saleId, legs:NL}, row: cx.r, digRow: to ? to.r : null, digAmt: a });
-    });
-    // Change handed back in cash when a digital payment was more than the price.
-    const groups = {};
-    sales.forEach(s=>{ if(pendingFlag(s) || isGift(s)) return; const k = s.bundle || s.saleId; (groups[k] = groups[k] || []).push(s); });
-    Object.values(groups).forEach(g=>{
-      let paid = 0, price = 0, dig = '';
-      g.forEach(s=>{ legs(s).forEach(l=>{ if(String(l.cur).toUpperCase()===C && l.type!=='Gift'){ paid += l.amt; if(l.type!=='Cash') dig = l.type; } });
-        const b = bookById(s.bookId); if(b) price += (priceFor(b, C) || 0) * (Number(s.qty)||1); });
-      const e = Math.round((paid - price)*100)/100;
-      if(!dig || !(price>0) || !(e>0) || e > S + 0.5) return;
-      cands.push({ amt:e, sale:g[0].saleId, score:2,
-        title: `Change given back in cash: ${reconMoney(e,C)}`,
-        detail: `${saleWhat(g[0])} was paid ${reconMoney(paid,C)} by ${dig} for ${reconMoney(price,C)} of books.`,
-        check: `${reconMoney(e,C)} change was handed back from the cash box.`,
-        fix: {type:'change', amt:e, cur:C, text:(g.length>1 ? g.length+'-book' : bName(g[0].bookId)) + ' ' + dig + ' sale'}, row: cx.r });
-    });
-    cands.sort((a,b)=>b.score-a.score || b.amt-a.amt);
-    // Combinations that make the gap exactly come first.
-    const pool = cands.slice(0, 14), combos = [];
-    for(let i=0;i<pool.length;i++){
-      if(near(pool[i].amt, S)) combos.push([pool[i]]);
-      for(let j=i+1;j<pool.length;j++){
-        if(pool[i].sale===pool[j].sale) continue;
-        if(near(pool[i].amt + pool[j].amt, S)) combos.push([pool[i], pool[j]]);
-        for(let k=j+1;k<pool.length;k++){
-          if(pool[k].sale===pool[i].sale || pool[k].sale===pool[j].sale) continue;
-          if(near(pool[i].amt + pool[j].amt + pool[k].amt, S)) combos.push([pool[i], pool[j], pool[k]]);
-        }
-      }
-    }
-    combos.sort((a,b)=>b.reduce((t,c)=>t+c.score,0)/b.length - a.reduce((t,c)=>t+c.score,0)/a.length || a.length-b.length);
-    combos.slice(0, 3).forEach(cb=>{
-      out.push({ rank: 10, gap:`${C} cash`, items: cb,
-        title: cb.length>1 ? `Together these make exactly the ${reconMoney(S,C)} cash gap` : cb[0].title });
-    });
-    const used = new Set(combos.slice(0,3).flat());
-    cands.filter(c=>!used.has(c)).slice(0, 4).forEach(c=>out.push({ rank: 5, gap:`${C} cash`, items:[c], title:c.title }));
-    // Always possible: money paid out of the box and not recorded.
-    out.push({ rank: 1, gap:`${C} cash`, items:[{ amt:S, title:`Something was paid from the cash box: ${reconMoney(S,C)}`,
-      detail:'An auto, chai, a refund or a discount given and not recorded. Say what it was.', ask:true,
-      fix:{type:'expense', amt:S, cur:C}, row:cx.r }], title:`Something was paid from the cash box: ${reconMoney(S,C)}` });
-  });
-  // Cash over: a payment marked pending that was in fact paid.
-  pays.filter(x=>x.r.ptype==='Cash' && x.g>0).forEach(cx=>{
-    const C = cx.r.cur, O = cx.g;
-    sales.filter(s=>pendingFlag(s)).forEach(s=>{
-      const a = legs(s).filter(l=>l.type==='Cash' && String(l.cur).toUpperCase()===C).reduce((t,l)=>t+l.amt,0);
-      if(!(a>0) || a > O + 0.5) return;
-      const it = { amt:a, title:`A pending payment was paid: ${reconMoney(a,C)}`, detail:`${saleWhat(s)} is still marked pending.`,
-        check:'The buyer paid before the count.', fix:{type:'paid', saleId:s.saleId}, row:cx.r };
-      out.push({ rank: near(a,O) ? 9 : 4, gap:`${C} cash`, items:[it], title: it.title });
-    });
-  });
-  // Books short.
-  books.filter(x=>x.g<0).forEach(bx=>{
-    const r = bx.r, n = -bx.g, b = bookById(r.bookId), nm = bName(r.bookId);
-    const region = (eventsOfRegion(CUR_REGION)||[]).map(e=>e.eventId).concat([(currentRegion()||{}).whLoc]);
-    (STATE.sales||[]).filter(s=>s && s.type==='PREORDER' && !s.delivered && s.bookId===r.bookId && region.includes(s.location)).slice(0,3).forEach(s=>{
-      const it = { title:`A pre-order was handed over: ${nm}`, detail:`${saleWhat(s)} is not marked delivered.`,
-        check:'The buyer took the book.', fix:{type:'delivered', saleId:s.saleId}, row:r };
-      out.push({ rank: 8, gap: nm, items:[it], title: it.title });
-    });
-    curCurrencies().forEach(C=>{
-      const price = b ? priceFor(b, C) : 0; if(!(price>0)) return;
-      digOver(C).forEach(o=>{
-        if(o.g < price - 0.5) return;
-        const it = { title:`Sold by ${o.r.ptype} and not recorded: ${nm}, ${reconMoney(price,C)}`,
-          detail:`${o.r.ptype} has ${reconMoney(o.g,C)} more than the records.`, check:`The ${reconMoney(price,C)} is on ${o.r.ptype}'s statement.`,
-          fix:{type:'sale', legs:[{type:o.r.ptype, cur:C, amt:price}]}, row:r, digRow:o.r, digAmt:price };
-        out.push({ rank: near(o.g, price) ? 9 : 6, gap:nm, items:[it], title: it.title });
-      });
-      const cx = cashOf(C);
-      if(cx && cx.g >= price - 0.5){
-        const it = { title:`Sold for cash and not recorded: ${nm}, ${reconMoney(price,C)}`, detail:`The cash box has ${reconMoney(cx.g,C)} more than the records.`,
-          check:'The money is in the box.', fix:{type:'sale', legs:[{type:'Cash', cur:C, amt:price}]}, row:r, digRow:cx.r, digAmt:price };
-        out.push({ rank: near(cx.g, price) ? 9 : 6, gap:nm, items:[it], title: it.title });
-      }
-    });
-    const signed = sales.filter(s=>s.bookId===r.bookId && /sign/i.test(s.comments||''));
-    out.push({ rank: 3, gap:nm, items:[{ title:`Given away and not recorded: ${nm}`,
-      detail: n>1 ? `Records one gift; do it again for each copy (${n} missing).` : 'Records it as a gift.',
-      check:'Someone gave it away (temple, guest, devotee).', fix:{type:'gift', cur:curCurrencies()[0]||'USD'}, row:r, ask:true }],
-      title:`Given away and not recorded: ${nm}` });
-    if(signed.length) out.push({ rank: 2, gap:nm, info:true, items:[], title:`Taken away for signing? A ${nm} sale says “${signed[0].comments}”. That copy is already counted; a second may have gone with it.` });
-    const arrived = (STATE.stockMoves||[]).filter(m=>m && m.kind==='TRANSFER' && m.toLoc===loc && m.bookId===r.bookId && Number(m.qty)>0).slice(-1)[0];
-    if(arrived) out.push({ rank: 1, gap:nm, info:true, items:[], title:`Miscount on arrival? ${arrived.qty} came in${arrived.ts ? ' on '+new Date(arrived.ts).toLocaleDateString(LOCALE,{day:'numeric',month:'short'}) : ''}. If the box held fewer, use “I don't know” so the Regional Lead can check.` });
-  });
-  // Books over.
-  books.filter(x=>x.g>0).forEach(bx=>{
-    const nm = bName(bx.r.bookId);
-    out.push({ rank: 2, gap:nm, info:true, items:[], title:`${bx.g} more ${nm} than the records: a sale recorded on the wrong title, or a delivery not added. Explain it below, or use “I don't know”.` });
-  });
-  // Digital over with nothing else to explain it.
-  return out.sort((a,b)=>b.rank-a.rank);
-}
 
 /* ---- UPI statement screenshots (b359, Gita: "auto-totaled by the app, and
    used for the reconciliation process") ----
-   The screenshots are read on the phone itself (Gita chose: free, no set-up),
-   by a text reader loaded only when first needed. Every amount found is listed
-   with a tick: money received starts ticked, money paid out does not, and the
-   same line seen in two overlapping screenshots is ticked only once. The ticked
-   total goes into the Counted box; the screenshots are kept with the count. */
-const TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
-let TESS_P = null;
-function tessLoad(){
-  if(window.Tesseract) return Promise.resolve(window.Tesseract);
-  if(TESS_P) return TESS_P;
-  TESS_P = new Promise((ok, no)=>{
-    const s = document.createElement('script'); s.src = TESS_URL; s.async = true;
-    s.onload = ()=> window.Tesseract ? ok(window.Tesseract) : no(new Error('The screenshot reader did not start.'));
-    s.onerror = ()=>{ TESS_P = null; no(new Error('The screenshot reader could not load. Check the internet connection and try again.')); };
-    document.head.appendChild(s);
+   The screenshots are read by Cloudflare's own image reader on our server
+   (b360; Gita: the on-phone reader "did not work at all", and "I don't want a
+   paid option": this one is free, on Cloudflare's daily allowance). Every
+   amount found is listed with a tick: money received starts ticked, money paid
+   out does not, and the same payment seen in two overlapping screenshots is
+   ticked only once. The ticked total goes into the Counted box; the
+   screenshots are kept with the count. */
+/* A long (scrolling) screenshot is cut into overlapping pieces, so the writing
+   stays big enough to read; each piece is a JPEG data URL. */
+function upiPieces(file){
+  return new Promise((resolve, reject)=>{
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = ()=>{
+      URL.revokeObjectURL(url);
+      const k = Math.min(1, 1080 / img.naturalWidth), W = Math.round(img.naturalWidth * k), H = Math.round(img.naturalHeight * k);
+      const STEP = 1500, OVER = 160, out = [];
+      for(let y = 0; y < H; y += STEP - OVER){
+        const h = Math.min(STEP, H - y), c = document.createElement('canvas');
+        c.width = W; c.height = h;
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, h);
+        g.drawImage(img, 0, y / k, img.naturalWidth, h / k, 0, 0, W, h);
+        out.push(c.toDataURL('image/jpeg', 0.85));
+        if(y + h >= H || out.length >= 8) break;
+      }
+      resolve(out);
+    };
+    img.onerror = ()=>{ URL.revokeObjectURL(url); reject(new Error('That file is not a picture the phone can open. Try a PNG or JPG screenshot.')); };
+    img.src = url;
   });
-  return TESS_P;
 }
 async function upiRead(file){
-  const T = await tessLoad();
-  const r = await T.recognize(file, 'eng');
-  return (r && r.data && r.data.text) || '';
-}
-/* The amounts on one statement's text. A number counts as money when it has a
-   rupee mark (₹, Rs, INR, or what the reader often makes of ₹) or a +/− sign;
-   dates, times, phone and reference numbers are left out. */
-function upiAmounts(text){
-  const out = [];
-  const SKIP = /balance|available|limit|cashback|reward|scratch|offer|total\s+(spent|paid)|spent this/i;
-  const PAID = /\b(paid\s+to|sent\s+to|debited|debit|withdraw|to\s+bank|refund(ed)?\s+to|payment\s+to)\b/i;
-  const GOT = /\b(received|credited|credit|from|added)\b/i;
-  const NUM = String.raw`(\d{1,3}(?:,\d{2,3})+(?:\.\d{1,2})?|\d{1,7}(?:\.\d{1,2})?)`;
-  const RE = new RegExp(String.raw`([+\-−–]\s*)?(₹|rs\.?|inr|%|¥|z)\s*` + NUM + String.raw`|([+\-−–])\s*` + NUM + String.raw`(?![\d:/])`, 'gi');
-  const lines = String(text||'').split(/\r?\n/).map(x=>x.replace(/\s+/g, ' ').trim());
-  lines.forEach((line, li)=>{
-    if(!line || SKIP.test(line)) return;
-    /* Statements often put "Paid to" or "Received from" on the line beside the
-       amount: with nothing on its own line, the next line then the one before decide. */
-    const near = [lines[li+1]||'', lines[li-1]||''].find(x=>PAID.test(x) || GOT.test(x)) || '';
-    const paidNear = !GOT.test(line) && !PAID.test(line) && PAID.test(near) && !GOT.test(near);
-    let m; RE.lastIndex = 0;
-    while((m = RE.exec(line))){
-      const sign = (m[1] || m[4] || '').trim(), num = m[3] || m[5];
-      if(!num) continue;
-      const before = line.slice(Math.max(0, m.index - 1), m.index);
-      if(/[\d/:]/.test(before)) continue;                        // part of a date, time or id
-      const amt = Number(num.replace(/,/g, ''));
-      if(!(amt > 0) || amt >= 1e7) continue;
-      const neg = /[-−–]/.test(sign) || (!sign && ((PAID.test(line) && !GOT.test(line)) || paidNear));
-      out.push({ amt, line, sign: sign ? (neg ? '-' : '+') : '', on: !neg });
-    }
-  });
-  return out;
+  const found = [];
+  for(const data of await upiPieces(file)){
+    const r = (await post({action:'readShot', data}, {timeoutMs: 90000})).result;
+    ((r && r.items) || []).forEach(x=>{
+      // The overlap between two pieces shows some payments twice.
+      if(found.some(f=>f.amt===x.amt && f.who===x.who && f.when===x.when)) return;
+      found.push(x);
+    });
+  }
+  return found.map(x=>({ amt: x.amt, line: [x.who, x.when].filter(Boolean).join(' · ') || 'Payment',
+    sign: x.dir==='out' ? '-' : '+', on: x.dir!=='out' }));
 }
 let RECON_SHOTS = {};               // per event and method: the screenshots read and their amounts
 function upiKey(loc, t, c){ return loc + '|' + t + '|' + c; }
@@ -11381,8 +11245,7 @@ async function upiAddShots(loc, t, c, files, done){
     st.busy++; done();
     try{
       const n = st.files.length + 1;
-      const text = await upiRead(file);
-      const found = upiAmounts(text);
+      const found = await upiRead(file);
       found.forEach(a=>{
         const twin = st.amts.find(b=>b.shot!==n && b.amt===a.amt && b.line===a.line);
         if(twin){ a.on = false; a.dup = twin.shot; }
@@ -11418,35 +11281,42 @@ function upiBoxHTML(loc, t, c){
   </div>`;
 }
 
-/* ---- The inventory team: Count at Close ---- */
-function closeCountModal(){
-  const loc = CUR_LOC, here = locName(loc), reg = currentRegion() || {};
-  const titles = shelfBooks().filter(b=>invQty(loc, b.id) > 0);
-  const dests = [];
+/* ---- The inventory team: the books part of Reconcile ----
+   b360 (Gita): one Reconcile screen under Event Admin. The books are counted
+   and forwarded here, and the inventory team sees only this part, never the
+   money. */
+function reconSeesMoney(){ return !(STATE && STATE.inventoryOnly); }
+function ccDests(loc){
+  const reg = currentRegion() || {}, dests = [];
   if(reg.whLoc) dests.push({id:reg.whLoc, name: locName(reg.whLoc)});
   (STATE.holders||[]).filter(h=>h.regionId===CUR_REGION && !h.archived).forEach(h=>dests.push({id:h.holderId, name:h.name}));
   eventsOfRegion(CUR_REGION).filter(e=>e.eventId!==loc && !e.closedAt).forEach(e=>dests.push({id:e.eventId, name:e.name}));
-  const last = reconCountRow(loc);
-  openModal(`
-    ${mHead('Count at Close')}
-    <div class="m-body">
-      <div class="hint">Count the books left at <b>${esc(here)}</b> and say where they are going. The counted books move there now.
-        If anything doesn't match, the difference stays here for the sales team to reconcile; it never holds up the books.</div>
-      ${last ? `<div class="warn">Already counted ${esc(new Date(last.ts).toLocaleString(LOCALE,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}${last.by?' by '+esc(last.by):''}. Count again only for books still here.</div>` : ''}
-      <div class="field"><label>Where are the books going?</label>
-        <select id="ccDest">${dests.map(d=>`<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('')}</select></div>
-      ${titles.length ? `<div class="rc-row rc-head"><div>Title</div><div class="rc-n">Records</div><div class="rc-n">Counted</div><div class="rc-n">Diff</div></div>
-      <div id="ccRows">${titles.map(b=>`<div class="rc-row">
-          <div class="cl-name ${catOfBook(b)}">${esc(b.name)}</div>
-          <div class="rc-n">${invQty(loc,b.id)}</div>
-          <input class="cl-in rc-in" type="number" min="0" inputmode="numeric" data-book="${esc(b.id)}" data-exp="${invQty(loc,b.id)}">
-          <div class="cl-diff" data-for="${esc(b.id)}"></div></div>`).join('')}</div>` : `<div class="cash-empty">No books left here to count.</div>`}
-      <div id="ccSum" class="cl-sum"></div>
-      <div class="field"><label>Note (optional)</label><input id="ccNote" type="text" placeholder="e.g. counted with Tulasi"></div>
-      <div class="err" id="modalErr"></div>
-    </div>
-    <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
-      <button class="btn btn-primary" id="ccGo">Forward the books</button></div>`, true);
+  return dests;
+}
+function ccFormHTML(loc){
+  // A title already short in the count is the gap being reconciled, not books to count again.
+  const short = new Set(reconOpen(loc).filter(r=>r.kind==='book' && r.counted < r.expected).map(r=>r.bookId));
+  const titles = shelfBooks().filter(b=>invQty(loc, b.id) > 0 && !short.has(b.id));
+  if(!titles.length) return '';
+  const dests = ccDests(loc), last = reconCountRow(loc);
+  return `<div class="hint">Count the books left here and say where they are going. The counted books move there now.
+      If anything doesn't match, the difference stays here to reconcile; it never holds up the books.</div>
+    ${last ? `<div class="warn">Already counted ${esc(new Date(last.ts).toLocaleString(LOCALE,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}${last.by?' by '+esc(last.by):''}. Count again only for books still here.</div>` : ''}
+    <div class="field"><label>Where are the books going?</label>
+      <select id="ccDest">${dests.map(d=>`<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('')}</select></div>
+    <div class="rc-row rc-head"><div>Title</div><div class="rc-n">Records</div><div class="rc-n">Counted</div><div class="rc-n">Diff</div></div>
+    <div id="ccRows">${titles.map(b=>`<div class="rc-row">
+        <div class="cl-name ${catOfBook(b)}">${esc(b.name)}</div>
+        <div class="rc-n">${invQty(loc,b.id)}</div>
+        <input class="cl-in rc-in" type="number" min="0" inputmode="numeric" data-book="${esc(b.id)}" data-exp="${invQty(loc,b.id)}">
+        <div class="cl-diff" data-for="${esc(b.id)}"></div></div>`).join('')}</div>
+    <div id="ccSum" class="cl-sum"></div>
+    <div class="field"><label>Note (optional)</label><input id="ccNote" type="text" placeholder="e.g. counted with Tulasi"></div>
+    <button class="btn btn-sm btn-primary" id="ccGo">Forward the books</button>`;
+}
+function ccWire(loc){
+  if(!$('#ccGo')) return;
+  const dests = ccDests(loc);
   const recount = ()=>{
     let gaps = 0, blank = 0;
     document.querySelectorAll('#modal .rc-in').forEach(i=>{
@@ -11457,10 +11327,10 @@ function closeCountModal(){
       if(cell){ cell.textContent = d===0 ? '✓' : (d>0?'+'+d:String(d)); cell.className = 'cl-diff' + (d===0?' ok':' bad'); }
     });
     $('#ccSum').innerHTML = blank ? `${blank} still to count.` : gaps
-      ? `<span class="cl-bad">${gaps} title${gaps===1?'':'s'} don't match.</span> The counted books go now; the difference stays here for the sales team.`
+      ? `<span class="cl-bad">${gaps} title${gaps===1?'':'s'} don't match.</span> The counted books go now; the difference stays here to reconcile.`
       : `<span class="cl-ok">Everything matches.</span>`;
   };
-  const rows = $('#ccRows'); if(rows) rows.addEventListener('input', recount);
+  $('#ccRows').addEventListener('input', recount);
   recount();
   $('#ccGo').addEventListener('click', ()=>{
     const ins = [...document.querySelectorAll('#modal .rc-in')];
@@ -11477,7 +11347,8 @@ function closeCountModal(){
         invSet(st, dest, bk, invQty(dest, bk) + got);
         invSet(st, loc, bk, Math.max(0, exp - got));
       });
-    }, 'Books forwarded to ' + (dests.find(d=>d.id===dest)||{}).name);
+    }, 'Books forwarded to ' + (dests.find(d=>d.id===dest)||{}).name, {keepOpen:true, onDone:()=>{}});
+    setTimeout(()=>reconModal(loc), 0);
   });
 }
 
@@ -11490,7 +11361,9 @@ function reconModal(loc){
   const pays = rows.filter(r=>r.kind==='pay'), books = rows.filter(r=>r.kind==='book');
   const counted = pays.length > 0;
   const methods = reconMethods(loc, RECON_EXTRA[loc]);
-  const open = reconOpen(loc);
+  // b360 (Gita): the inventory team sees the books only; the sales team, the books and the money.
+  const seesMoney = reconSeesMoney(), canCount = loc===CUR_LOC && mayCloseCount();
+  const open = reconOpen(loc).filter(r=>seesMoney || r.kind==='book');
   const statusTxt = r => r.status==='done' ? `<span class="rc-ok">✓ ${esc(r.answer||'Done')}</span>`
     : r.status==='lead' ? `<span class="rc-lead">With the Regional Lead${r.answer && r.answer!=='Not known' ? ': “'+esc(r.answer)+'”' : ''}</span>` : '';
   const gapRow = r => {
@@ -11512,21 +11385,15 @@ function reconModal(loc){
       <div class="rc-say" data-say="${esc(r.id)}" hidden><input type="text" placeholder="What happened?"><button class="btn btn-sm btn-primary" data-rc="say" data-id="${esc(r.id)}">Save</button></div>` : ''}
     </div>`;
   };
-  const sugg = counted || books.length ? reconSuggest(loc) : [];
-  const suggHTML = sugg.length ? sugg.map((s,i)=>`<div class="rc-sug${s.info?' info':''}">
-      <div class="rc-st">${esc(s.title)}</div>
-      ${s.items.length>1 ? s.items.map(it=>`<div class="rc-si">• ${esc(it.title)}<div class="rc-sd">${esc(it.detail||'')}</div></div>`).join('')
-        : s.items.length ? `<div class="rc-sd">${esc(s.items[0].detail||'')}${s.items[0].check ? ' <i>Check: '+esc(s.items[0].check)+'</i>' : ''}</div>` : ''}
-      ${s.items.length>1 ? `<div class="rc-sd"><i>Check: ${s.items.map(it=>esc(it.check||'')).join(' And ')}</i></div>` : ''}
-      ${s.items.some(it=>it.ask) ? `<input class="rc-why" type="text" data-sug="${i}" placeholder="What was it? (optional)">` : ''}
-      ${s.items.length ? `<button class="btn btn-sm btn-primary" data-rc="apply" data-sug="${i}">${s.items.length>1 ? 'Yes, record both' : 'Yes, that\'s it'}</button>` : ''}
-    </div>`).join('') : '';
   openModal(`
     ${mHead('Reconcile ' + here)}
     <div class="m-body">
-      ${(()=>{ const c = reconCountRow(loc); return c ? `<div class="hint">Books counted at close${c.by?' by '+esc(c.by):''} and sent to ${esc(locName(c.dest))}.
-        ${books.length ? '' : 'Every title matched.'}</div>` : ''; })()}
-      <div class="cash-sub">1. Count the money</div>
+      <div class="cash-sub">Books</div>
+      ${(()=>{ const c = reconCountRow(loc); return c ? `<div class="hint">Books counted at close${c.by?' by '+esc(c.by):''} and sent to ${esc(locName(c.dest))}.</div>` : ''; })()}
+      ${canCount ? ccFormHTML(loc) : ''}
+      ${books.length ? `<div class="rc-sub">To reconcile</div>${books.map(gapRow).join('')}`
+        : reconCountRow(loc) ? '<div class="cl-ok">Every title matched.</div>' : (canCount && ccFormHTML(loc)) ? '' : '<div class="cash-empty">The books have not been counted yet.</div>'}
+      ${seesMoney ? `<div class="cash-sub">Money</div>
       <div class="hint">Count the cash in the box (leave out any change float) and check each statement: GPay and every other method.</div>
       <div class="rc-row rc-head"><div>Method</div><div class="rc-n">Records</div><div class="rc-n">Counted</div><div class="rc-n">Diff</div></div>
       <div id="rcPay">${methods.map(m=>{ const prev = pays.find(r=>r.ptype===m.ptype && r.cur===m.cur);
@@ -11541,12 +11408,13 @@ function reconModal(loc){
         <select id="rcAddC">${curCurrencies().map(c=>`<option>${esc(c)}</option>`).join('')}</select>
         <button class="btn btn-sm btn-ghost" id="rcAdd">＋ Add a method</button></div>
       <button class="btn btn-sm ${counted?'btn-ghost':'btn-primary'}" id="rcPaySave">${counted ? 'Save a new count' : 'Save the count'}</button>
-      ${books.length || counted ? `<div class="cash-sub">2. What doesn't match</div>
-        ${books.concat(pays.filter(r=>r.status!=='done' || r.answer!=='Matched')).map(gapRow).join('') || '<div class="cl-ok">Everything matches.</div>'}` : ''}
-      ${suggHTML ? `<div class="cash-sub">3. What might explain it</div><div class="hint">Most likely first. Each “Yes” corrects the records, with your name, in the Activity Log.</div>${suggHTML}` : ''}
+      ${counted ? (()=>{ const g = pays.filter(r=>r.status!=='done' || r.answer!=='Matched');
+        return g.length ? `<div class="rc-sub">To reconcile</div>${g.map(gapRow).join('')}` : '<div class="cl-ok">The money matches.</div>'; })() : ''}` : ''}
       <div class="err" id="modalErr"></div>
     </div>
     <div class="m-foot">${open.length ? `<button class="btn btn-ghost" onclick="closeModal()">Remind me later</button>` : ''}</div>`, true);
+  ccWire(loc);
+  if($('#rcPay')){
   const payDiff = ()=>document.querySelectorAll('#modal .rc-pin').forEach(i=>{
     const cell = document.querySelector(`#modal .cl-diff[data-pd="${CSS.escape(i.dataset.t+'|'+i.dataset.c)}"]`); if(!cell) return;
     if(i.value===''){ cell.textContent=''; cell.className='cl-diff'; return; }
@@ -11558,7 +11426,13 @@ function reconModal(loc){
     if(!document.querySelector('#modal #rcPay')) return;
     const typed = {}; document.querySelectorAll('#modal .rc-pin').forEach(i=>{ if(i.value!=='') typed[i.dataset.t+'|'+i.dataset.c] = i.value; });
     Object.assign(typed, set || {});
+    // The book counts being typed above stay too (b360: one screen).
+    const bk = {}; document.querySelectorAll('#modal .rc-in').forEach(i=>{ if(i.value!=='') bk[i.dataset.book] = i.value; });
+    const dest = ($('#ccDest')||{}).value, note = ($('#ccNote')||{}).value;
     reconModal(loc);
+    document.querySelectorAll('#modal .rc-in').forEach(i=>{ if(bk[i.dataset.book]!==undefined) i.value = bk[i.dataset.book]; });
+    if(dest && $('#ccDest')) $('#ccDest').value = dest; if(note && $('#ccNote')) $('#ccNote').value = note;
+    if($('#ccRows')) $('#ccRows').dispatchEvent(new Event('input'));
     document.querySelectorAll('#modal .rc-pin').forEach(i=>{ const v = typed[i.dataset.t+'|'+i.dataset.c]; if(v!==undefined) i.value = v; });
     document.querySelectorAll('#modal .rc-pin').forEach(i=>i.dispatchEvent(new Event('input', {bubbles:true})));
   };
@@ -11598,6 +11472,7 @@ function reconModal(loc){
     }, 'Count saved', {keepOpen:true, onDone:()=>{}});
     setTimeout(()=>reconModal(loc), 0);
   });
+  }
   const send = (row, fix, msg) => {
     const by = myName() || meLabel();
     commit({action:'reconFix', location:loc, id:row.id, fix, by}, st=>{
@@ -11638,20 +11513,6 @@ function reconModal(loc){
       if(!v){ if(box){ box.hidden = false; box.querySelector('input').placeholder = 'Why is the count accepted?'; box.querySelector('input').focus(); }
         $('#modalErr').textContent = 'Say why the count is accepted, then press Accept again.'; return; }
       send(row, {type:'accept', text:v}, 'Count accepted'); return; }
-    if(act==='apply'){
-      const s = sugg[Number(b.dataset.sug)]; if(!s) return;
-      const why = (body.querySelector(`.rc-why[data-sug="${b.dataset.sug}"]`)||{}).value || '';
-      // Each item is one fix; a money gap stays open while some of it is left.
-      let explained = 0;
-      s.items.forEach((it, k)=>{
-        const r = it.row; const fix = Object.assign({}, it.fix);
-        if(why.trim()) fix.text = why.trim();
-        if(r.kind==='pay'){ explained += it.amt || 0;
-          const g = Math.abs(reconGapNow(r)); fix.keepOpen = Math.abs(g - explained) >= 0.5; }
-        if(it.digRow){ const dg = reconGapNow(it.digRow); if(Math.abs(dg - it.digAmt) < 0.5) fix.alsoIds = [it.digRow.id]; }
-        setTimeout(()=>send(r, fix, k===s.items.length-1 ? 'Recorded' : ''), k*50);
-      });
-    }
   });
 }
 /* The reminder: each time the app is opened, anyone who sold at an event with
@@ -26160,6 +26021,7 @@ document.addEventListener('click',e=>{
     else if(PRACTICE && rec && closureOf(rec.location)){ saleNotesModal(rec, a==='editbundle' ? t.dataset.bundle : ''); return; }
   }
   if(!pendingEdit && isClosedHere() && CLOSED_STOP.has(a)){ closedSay(); return; }
+  if(invOnly() && INV_STOP.has(a)){ toast('The Inventory role looks after the books only.', true); return; }
   if(a==='logfilter'){
     // One panel open at a time.
     const f=t.dataset.facet;
@@ -26619,7 +26481,7 @@ document.addEventListener('click',e=>{
   if(a==='stock' || a==='addstock'){ addStockModal(); return; }
   if(a==='substock'){ subtractStockModal(); return; }
   if(a==='whmove'){ whMoveModal(); return; }
-  if(a==='closecount'){ closeCountModal(); return; }
+  if(a==='closecount'){ reconModal(CUR_LOC); return; }
   if(a==='reconcile'){ reconModal(CUR_LOC); return; }
   if(a==='addnewplace'){ addNewPlaceModal(t.dataset.then); return; }
   if(a==='transfer' || a==='externaltransfer'){ transferStockModal(); return; }
