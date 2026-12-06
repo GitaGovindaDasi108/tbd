@@ -79,6 +79,10 @@ const API = 'http://api.test/';
         const body = await live.request({ postData: { contents: req.postData() || '{}' } });
         return route.fulfill({ status: 200, contentType: 'application/json', body, headers: { 'Access-Control-Allow-Origin': '*' } });
       }
+      if (/tesseract\.min\.js/.test(url)) return route.fulfill({ status: 200, contentType: 'text/javascript', body: `
+        window.Tesseract = { recognize: async (f) => ({ data: { text: /two/.test(f.name)
+          ? 'Govinda caran   +₹13,000\\nAvailable balance ₹45,210\\n'
+          : 'Transactions\\nRahul Sharma   +₹2,500\\n6 Dec, 11:42 am\\nChai Stall  ₹120\\nPaid to Chai Stall\\nGovinda caran   +₹13,000\\n' } }) };` });
       if (/accounts\.google\.com\/gsi\/client/.test(url)) return route.fulfill({ status: 200, contentType: 'text/javascript', body: `
         window.google = { accounts: { id: { initialize(o){ window.__gsi = o; },
           renderButton(el){ el.innerHTML = '<button id="fakeGsi">Sign in with Google</button>';
@@ -133,7 +137,20 @@ const API = 'http://api.test/';
         const recs = await pg.evaluate(() => [...document.querySelectorAll('#modal .rc-pin')].map(i => i.dataset.t + '|' + i.dataset.c + '=' + i.dataset.exp));
         t.push([w + 'px: Count the money lists cash and GPay with the records (' + recs.join(' ') + ')', recs.includes('Cash|INR=18400') && recs.includes('GPay|INR=14900') && recs.length === 2]);
         await pg.fill('#modal .rc-pin[data-t="Cash"][data-c="INR"]', '17700');
-        await pg.fill('#modal .rc-pin[data-t="GPay"][data-c="INR"]', '15500');
+        // GPay from two statement screenshots, read by the app and added up.
+        const img = path.join(os.tmpdir(), 'tbs-b359-shot.png');
+        fs.writeFileSync(img, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'));
+        const img2 = path.join(os.tmpdir(), 'tbs-b359-two.png'); fs.copyFileSync(img, img2);
+        await pg.setInputFiles('#modal [data-upifile="GPay|INR"]', [img, img2]); await pg.waitForTimeout(2500);
+        const upi = await pg.evaluate(() => ({ n: document.querySelectorAll('#modal .upi-a').length, on: document.querySelectorAll('#modal .upi-a input:checked').length,
+          val: document.querySelector('#modal .rc-pin[data-t="GPay"]').value, cash: document.querySelector('#modal .rc-pin[data-t="Cash"]').value,
+          chips: document.querySelectorAll('#modal .upi-head .nf-chip').length }));
+        t.push([w + 'px: two GPay screenshots read: 4 amounts, the payment out and the repeated line left unticked (' + JSON.stringify(upi) + ')', upi.n === 4 && upi.on === 2 && upi.chips === 2]);
+        t.push([w + 'px: …the ticked total ₹15,500 goes into Counted, and the typed cash count is kept', upi.val === '15500' && upi.cash === '17700']);
+        t.push([w + 'px: …with the screenshots, the window fits', await fits(pg)]);
+        await pg.screenshot({ path: shot('upi-' + w) });
+        const parsed = await pg.evaluate(() => upiAmounts('PhonePe\nReceived from Asha  ₹ 400\nCredited to XXXX1234\nPaid to Auto  - ₹60\nRef 123456789012\n12/06/2026  10:15\nRs.1,250 received'));
+        t.push([w + 'px: PhonePe and Paytm wording read too (' + parsed.map(a => (a.on ? '+' : '-') + a.amt).join(' ') + ')', parsed.map(a => (a.on ? '+' : '-') + a.amt).join(' ') === '+400 -60 +1250']);
         await pg.click('#rcPaySave'); await pg.waitForTimeout(2500);
       } else {
         await pg.evaluate(() => reconModal('ev_mb')); await pg.waitForTimeout(500);
@@ -149,6 +166,7 @@ const API = 'http://api.test/';
         st = (await S({ action: 'getState' })).state;
         const wsale = st.sales.find(x => x.saleId === 'S7');
         if (process.env.DBG) quiet(JSON.stringify(wsale), JSON.stringify(st.recon.filter(r => r.kind === 'pay')), await pg.evaluate(() => ($('#toast')||{}).textContent + ' | ' + ($('#modalErr')||{}).textContent), JSON.stringify((st.activity||[]).slice(-3)));
+        t.push([w + 'px: the screenshots are kept with the GPay count', (st.recon.find(r => r.kind === 'pay' && r.ptype === 'GPay') || {}).files.split(' ').length === 2]);
         t.push([w + 'px: one tap: the Western sale is now GPay ₹2,500', wsale && wsale.p1type === 'GPay' && Number(wsale.p1amt) === 2500 && !wsale.p2type]);
         t.push([w + 'px: …₹100 change is recorded from the cash box', (st.cash || []).some(c => c.toAcct === 'ev_mb' && Number(c.amt) === -100 && c.purpose === 'RECON')]);
         t.push([w + 'px: …and the cash and GPay gaps are closed', st.recon.filter(r => r.kind === 'pay' && r.status !== 'done').length === 0]);
@@ -164,6 +182,10 @@ const API = 'http://api.test/';
         t.push([w + 'px: "I don\'t know" sends the Sri Radha to the Regional Lead', st.recon.find(r => r.id === srId).status === 'lead']);
         t.push([w + 'px: Reconcile fits', await fits(pg)]);
         await pg.screenshot({ path: shot('reconcile-' + w) });
+        { const img = path.join(os.tmpdir(), 'tbs-b359-shot.png');
+          await pg.setInputFiles('#modal [data-upifile="GPay|INR"]', [img]); await pg.waitForTimeout(2000);
+          t.push([w + 'px: a statement screenshot read on the computer, the window fits', (await pg.evaluate(() => document.querySelectorAll('#modal .upi-a').length)) === 3 && await fits(pg)]);
+          await pg.screenshot({ path: shot('upi-' + w) }); }
         await pg.evaluate(id => document.querySelector('#modal [data-rc="explain"][data-id="' + id + '"]').click(), srId);
         await pg.fill('#modal [data-say="' + srId + '"] input', 'not found after a second search');
         await pg.evaluate(id => document.querySelector('#modal [data-rc="accept"][data-id="' + id + '"]').click(), srId); await pg.waitForTimeout(2500);

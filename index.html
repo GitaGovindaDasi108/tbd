@@ -202,6 +202,18 @@ tr.cbr-sub td{color:var(--muted)}
 .rc-cur{font-size:10.5px;color:var(--muted);font-weight:600}
 .rc-add{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
 .rc-add select{border:1px solid var(--line-d);border-radius:7px;padding:5px 6px;font-size:12.5px;max-width:100%}
+.upi-btn{display:inline-flex;align-items:center;justify-content:center;width:26px;height:22px;margin-left:4px;border:1px solid var(--line-d);border-radius:6px;cursor:pointer;font-size:13px;vertical-align:middle;background:#fff}
+.upi-box{border:1px dashed var(--line-d);border-radius:9px;padding:7px 9px;margin:4px 0 8px;font-size:12.5px;background:#FFFCF5}
+.upi-head{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-weight:700;margin-bottom:4px}
+.upi-busy{color:var(--clay);font-weight:600}
+.upi-list{display:flex;flex-direction:column;gap:2px;max-height:240px;overflow-y:auto}
+.upi-a{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:6px;align-items:baseline;cursor:pointer}
+.upi-a.off b{color:var(--muted);text-decoration:line-through}
+.upi-line{color:var(--muted);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.upi-foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;align-items:center;margin-top:6px}
+.upi-addh{display:flex;gap:4px;align-items:center}
+.upi-addh input{width:100px;border:1px solid var(--line-d);border-radius:6px;padding:4px 6px;font-size:12.5px}
+.rc-files{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 .rc-gap{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0;font-size:13px}
 .rc-gap.done{background:#F2F8F4;border-color:#CFE3D6}
 .rc-gap.lead{background:#FDF6EA;border-color:#EDD5A8}
@@ -11299,6 +11311,108 @@ function reconSuggest(loc){
   return out.sort((a,b)=>b.rank-a.rank);
 }
 
+/* ---- UPI statement screenshots (b359, Gita: "auto-totaled by the app, and
+   used for the reconciliation process") ----
+   The screenshots are read on the phone itself (Gita chose: free, no set-up),
+   by a text reader loaded only when first needed. Every amount found is listed
+   with a tick: money received starts ticked, money paid out does not, and the
+   same line seen in two overlapping screenshots is ticked only once. The ticked
+   total goes into the Counted box; the screenshots are kept with the count. */
+const TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+let TESS_P = null;
+function tessLoad(){
+  if(window.Tesseract) return Promise.resolve(window.Tesseract);
+  if(TESS_P) return TESS_P;
+  TESS_P = new Promise((ok, no)=>{
+    const s = document.createElement('script'); s.src = TESS_URL; s.async = true;
+    s.onload = ()=> window.Tesseract ? ok(window.Tesseract) : no(new Error('The screenshot reader did not start.'));
+    s.onerror = ()=>{ TESS_P = null; no(new Error('The screenshot reader could not load. Check the internet connection and try again.')); };
+    document.head.appendChild(s);
+  });
+  return TESS_P;
+}
+async function upiRead(file){
+  const T = await tessLoad();
+  const r = await T.recognize(file, 'eng');
+  return (r && r.data && r.data.text) || '';
+}
+/* The amounts on one statement's text. A number counts as money when it has a
+   rupee mark (₹, Rs, INR, or what the reader often makes of ₹) or a +/− sign;
+   dates, times, phone and reference numbers are left out. */
+function upiAmounts(text){
+  const out = [];
+  const SKIP = /balance|available|limit|cashback|reward|scratch|offer|total\s+(spent|paid)|spent this/i;
+  const PAID = /\b(paid\s+to|sent\s+to|debited|debit|withdraw|to\s+bank|refund(ed)?\s+to|payment\s+to)\b/i;
+  const GOT = /\b(received|credited|credit|from|added)\b/i;
+  const NUM = String.raw`(\d{1,3}(?:,\d{2,3})+(?:\.\d{1,2})?|\d{1,7}(?:\.\d{1,2})?)`;
+  const RE = new RegExp(String.raw`([+\-−–]\s*)?(₹|rs\.?|inr|%|¥|z)\s*` + NUM + String.raw`|([+\-−–])\s*` + NUM + String.raw`(?![\d:/])`, 'gi');
+  const lines = String(text||'').split(/\r?\n/).map(x=>x.replace(/\s+/g, ' ').trim());
+  lines.forEach((line, li)=>{
+    if(!line || SKIP.test(line)) return;
+    /* Statements often put "Paid to" or "Received from" on the line beside the
+       amount: with nothing on its own line, the next line then the one before decide. */
+    const near = [lines[li+1]||'', lines[li-1]||''].find(x=>PAID.test(x) || GOT.test(x)) || '';
+    const paidNear = !GOT.test(line) && !PAID.test(line) && PAID.test(near) && !GOT.test(near);
+    let m; RE.lastIndex = 0;
+    while((m = RE.exec(line))){
+      const sign = (m[1] || m[4] || '').trim(), num = m[3] || m[5];
+      if(!num) continue;
+      const before = line.slice(Math.max(0, m.index - 1), m.index);
+      if(/[\d/:]/.test(before)) continue;                        // part of a date, time or id
+      const amt = Number(num.replace(/,/g, ''));
+      if(!(amt > 0) || amt >= 1e7) continue;
+      const neg = /[-−–]/.test(sign) || (!sign && ((PAID.test(line) && !GOT.test(line)) || paidNear));
+      out.push({ amt, line, sign: sign ? (neg ? '-' : '+') : '', on: !neg });
+    }
+  });
+  return out;
+}
+let RECON_SHOTS = {};               // per event and method: the screenshots read and their amounts
+function upiKey(loc, t, c){ return loc + '|' + t + '|' + c; }
+function upiTotal(st){ return Math.round(st.amts.filter(a=>a.on).reduce((t,a)=>t+a.amt, 0)*100)/100; }
+async function upiAddShots(loc, t, c, files, done){
+  const k = upiKey(loc, t, c), st = RECON_SHOTS[k] = RECON_SHOTS[k] || { files: [], amts: [], busy: 0 };
+  for(const file of files){
+    st.busy++; done();
+    try{
+      const n = st.files.length + 1;
+      const text = await upiRead(file);
+      const found = upiAmounts(text);
+      found.forEach(a=>{
+        const twin = st.amts.find(b=>b.shot!==n && b.amt===a.amt && b.line===a.line);
+        if(twin){ a.on = false; a.dup = twin.shot; }
+        a.shot = n; st.amts.push(a);
+      });
+      // Kept with the count, as a note's photo is.
+      const id = 'n_' + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
+      let name = file.name || ('statement-' + n + '.jpg'), mime = file.type || 'image/jpeg';
+      let data = await expShrink(file);
+      if(data){ mime = 'image/jpeg'; name = name.replace(/\.(heic|heif|png|webp)$/i, '.jpg'); }
+      else data = await expReadFile(file);
+      st.files.push({ id, name, found: found.length });
+      NF_META[id] = {name, mime};
+      post({action:'noteFilePut', id, name, mime, data})
+        .catch(()=>toast('The screenshot was read, but could not be kept. Try adding it again.', true));
+      if(!found.length) toast('No amounts found in ' + name + '. Add them by hand below.', true);
+    }catch(e){ toast(e.message || 'That screenshot could not be read.', true); }
+    st.busy--; done();
+  }
+}
+function upiBoxHTML(loc, t, c){
+  const st = RECON_SHOTS[upiKey(loc, t, c)]; if(!st) return '';
+  const k = esc(upiKey(loc, t, c));
+  return `<div class="upi-box" data-upi="${k}">
+    <div class="upi-head">📷 ${st.files.length} screenshot${st.files.length===1?'':'s'}${st.busy ? ' · <span class="upi-busy">reading…</span>' : ''}
+      ${st.files.map(f=>nfChip(f.id, false)).join('')}</div>
+    ${st.amts.length ? `<div class="upi-list">${st.amts.map((a,i)=>`<label class="upi-a${a.on?'':' off'}">
+        <input type="checkbox" data-upia="${i}" ${a.on?'checked':''}>
+        <b>${a.sign==='-'?'−':''}${esc(reconMoney(a.amt, c))}</b>
+        <span class="upi-line">${esc(a.line.length > 60 ? a.line.slice(0,58)+'…' : a.line)}${a.dup ? ' · also in screenshot '+a.dup : ''}</span></label>`).join('')}</div>` : ''}
+    <div class="upi-foot"><span>Ticked total: <b>${esc(reconMoney(upiTotal(st), c))}</b></span>
+      <span class="upi-addh"><input type="number" step="any" inputmode="decimal" placeholder="Missed one?" data-upinew><button class="btn btn-xs btn-ghost" data-upiadd>＋ Add</button></span></div>
+  </div>`;
+}
+
 /* ---- The inventory team: Count at Close ---- */
 function closeCountModal(){
   const loc = CUR_LOC, here = locName(loc), reg = currentRegion() || {};
@@ -11382,6 +11496,7 @@ function reconModal(loc){
       : r.kind==='book' ? `<b class="rc-bad">${g<0 ? Math.abs(g)+' missing' : g+' extra'}</b>` : `<b class="rc-bad">${reconMoney(Math.abs(g), r.cur)} ${g<0?'short':'over'}</b>`;
     return `<div class="rc-gap ${r.status}" data-id="${esc(r.id)}">
       <div class="rc-gt"><b>${what}</b> <span class="rc-nums">${nums}</span> ${left}</div>
+      ${r.files ? `<div class="rc-files">${String(r.files).split(/\s+/).filter(Boolean).map(id=>{ nfMeta(id); return nfChip(id, false); }).join('')}</div>` : ''}
       ${statusTxt(r)}
       ${r.status!=='done' ? `<div class="rc-acts">
         <button class="btn btn-sm btn-ghost" data-rc="explain" data-id="${esc(r.id)}">Explain in words</button>
@@ -11410,10 +11525,13 @@ function reconModal(loc){
       <div class="hint">Count the cash in the box (leave out any change float) and check each statement: GPay and every other method.</div>
       <div class="rc-row rc-head"><div>Method</div><div class="rc-n">Records</div><div class="rc-n">Counted</div><div class="rc-n">Diff</div></div>
       <div id="rcPay">${methods.map(m=>{ const prev = pays.find(r=>r.ptype===m.ptype && r.cur===m.cur);
-        return `<div class="rc-row"><div class="rc-m">${esc(m.ptype)} <span class="rc-cur">${esc(m.cur)}</span></div>
+        const shots = m.ptype!=='Cash';
+        return `<div class="rc-row"><div class="rc-m">${esc(m.ptype)} <span class="rc-cur">${esc(m.cur)}</span>
+            ${shots ? `<label class="upi-btn" title="Add statement screenshots">📷<input type="file" accept="image/*" multiple hidden data-upifile="${esc(m.ptype+'|'+m.cur)}"></label>` : ''}</div>
           <div class="rc-n">${esc(reconMoney(m.expected, m.cur))}</div>
           <input class="cl-in rc-pin" type="number" step="any" inputmode="decimal" data-t="${esc(m.ptype)}" data-c="${esc(m.cur)}" data-exp="${m.expected}" value="${prev ? prev.counted : ''}">
-          <div class="cl-diff" data-pd="${esc(m.ptype+'|'+m.cur)}"></div></div>`; }).join('')}</div>
+          <div class="cl-diff" data-pd="${esc(m.ptype+'|'+m.cur)}"></div></div>${shots ? upiBoxHTML(loc, m.ptype, m.cur) : ''}`; }).join('')}</div>
+      ${methods.some(m=>m.ptype!=='Cash') ? '<div class="hint">📷 beside a method: add screenshots of its statement (GPay, PhonePe, Paytm…) and the app adds up the amounts for you.</div>' : ''}
       <div class="rc-add"><select id="rcAddT">${curPayTypes().filter(t=>!/^(gift|mixed)$/i.test(t)).map(t=>`<option>${esc(t)}</option>`).join('')}</select>
         <select id="rcAddC">${curCurrencies().map(c=>`<option>${esc(c)}</option>`).join('')}</select>
         <button class="btn btn-sm btn-ghost" id="rcAdd">＋ Add a method</button></div>
@@ -11430,22 +11548,48 @@ function reconModal(loc){
     const d = Math.round((Number(i.value) - Number(i.dataset.exp))*100)/100;
     cell.textContent = Math.abs(d)<0.005 ? '✓' : (d>0?'+':'−') + fmt(Math.abs(d)); cell.className = 'cl-diff' + (Math.abs(d)<0.005?' ok':' bad'); });
   $('#rcPay').addEventListener('input', payDiff); payDiff();
-  $('#rcAdd').addEventListener('click', ()=>{
+  /* Drawn again (a method added, a screenshot read) keeping whatever was typed. */
+  const redraw = (set)=>{
+    if(!document.querySelector('#modal #rcPay')) return;
     const typed = {}; document.querySelectorAll('#modal .rc-pin').forEach(i=>{ if(i.value!=='') typed[i.dataset.t+'|'+i.dataset.c] = i.value; });
-    (RECON_EXTRA[loc] = RECON_EXTRA[loc] || []).push($('#rcAddT').value+'|'+$('#rcAddC').value);
+    Object.assign(typed, set || {});
     reconModal(loc);
     document.querySelectorAll('#modal .rc-pin').forEach(i=>{ const v = typed[i.dataset.t+'|'+i.dataset.c]; if(v!==undefined) i.value = v; });
-    payDiff();
+    document.querySelectorAll('#modal .rc-pin').forEach(i=>i.dispatchEvent(new Event('input', {bubbles:true})));
+  };
+  $('#rcAdd').addEventListener('click', ()=>{
+    (RECON_EXTRA[loc] = RECON_EXTRA[loc] || []).push($('#rcAddT').value+'|'+$('#rcAddC').value);
+    redraw();
+  });
+  // Screenshots: read, listed with ticks, and the ticked total put in Counted.
+  const totalInto = k => { const st = RECON_SHOTS[upiKey(loc, ...k.split('|'))]; return st && st.amts.length ? {[k]: String(upiTotal(st))} : {}; };
+  $('#rcPay').addEventListener('change', e=>{
+    const f = e.target.closest('[data-upifile]');
+    if(f){ const k = f.dataset.upifile, [t, c] = k.split('|'), files = [...(f.files||[])]; f.value = '';
+      if(files.length) upiAddShots(loc, t, c, files, ()=>redraw(totalInto(k))); return; }
+    const box = e.target.closest('[data-upi]'), cb = e.target.closest('[data-upia]');
+    if(box && cb){ const st = RECON_SHOTS[box.dataset.upi]; const a = st && st.amts[Number(cb.dataset.upia)];
+      if(a){ a.on = cb.checked; const k = box.dataset.upi.split('|').slice(1).join('|'); redraw(totalInto(k)); } }
+  });
+  $('#rcPay').addEventListener('click', e=>{
+    const add = e.target.closest('[data-upiadd]'); if(!add) return;
+    const box = add.closest('[data-upi]'), st = RECON_SHOTS[box.dataset.upi], inp = box.querySelector('[data-upinew]');
+    const v = Math.round((Number(inp.value)||0)*100)/100; if(!(v>0)) return;
+    st.amts.push({ amt:v, line:'Added by hand', sign:'', on:true, shot:0 });
+    const k = box.dataset.upi.split('|').slice(1).join('|'); redraw(totalInto(k));
   });
   $('#rcPaySave').addEventListener('click', ()=>{
-    const items = [...document.querySelectorAll('#modal .rc-pin')].filter(i=>i.value!=='').map(i=>({id:reconNewId(), ptype:i.dataset.t, cur:i.dataset.c, expected:Number(i.dataset.exp), counted:Number(i.value)}));
+    const items = [...document.querySelectorAll('#modal .rc-pin')].filter(i=>i.value!=='').map(i=>{
+      const st = RECON_SHOTS[upiKey(loc, i.dataset.t, i.dataset.c)];
+      return {id:reconNewId(), ptype:i.dataset.t, cur:i.dataset.c, expected:Number(i.dataset.exp), counted:Number(i.value),
+        files: st ? st.files.map(f=>f.id).join(' ') : ''}; });
     if(!items.length){ $('#modalErr').textContent = 'Enter what you counted for at least one method.'; return; }
     const when = new Date().toISOString(), by = myName() || meLabel();
     commit({action:'reconPay', location:loc, items}, st=>{
       st.recon = (st.recon||[]).filter(r=>!(r.location===loc && r.kind==='pay' && r.status!=='done'));
       items.forEach((it,i)=>{ const same = Math.abs(it.counted-it.expected)<0.005;
         st.recon.push({id:it.id, ts:when, location:loc, kind:'pay', ptype:it.ptype, cur:it.cur, expected:it.expected, counted:it.counted,
-          status: same?'done':'open', answer: same?'Matched':'', by}); });
+          status: same?'done':'open', answer: same?'Matched':'', by, files: it.files}); });
     }, 'Count saved', {keepOpen:true, onDone:()=>{}});
     setTimeout(()=>reconModal(loc), 0);
   });

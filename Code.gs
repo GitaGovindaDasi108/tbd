@@ -2088,7 +2088,7 @@ function doMismatchAnswer(p, who) {
    One row per gap: kind 'book' (bookId, expected, counted) or 'pay' (ptype,
    cur, expected, counted). status: open | lead | done. */
 var RECON_HEADERS = ['id','ts','location','kind','bookId','ptype','cur','expected','counted','status','by','byId',
-                     'answer','answeredBy','answeredAt','note','dest'];
+                     'answer','answeredBy','answeredAt','note','dest','files'];
 function reconAll_() {
   if (!dbHas_('_recon')) return [];
   return objectsOf_('_recon').filter(function (r) { return r && r.id; }).map(function (r) {
@@ -2096,7 +2096,8 @@ function reconAll_() {
              bookId: String(r.bookId || ''), ptype: String(r.ptype || ''), cur: String(r.cur || ''),
              expected: Number(r.expected) || 0, counted: Number(r.counted) || 0, status: String(r.status || 'open'),
              by: String(r.by || ''), answer: String(r.answer || ''), answeredBy: String(r.answeredBy || ''),
-             answeredAt: r.answeredAt ? dateText_(r.answeredAt) : '', note: String(r.note || ''), dest: String(r.dest || '') };
+             answeredAt: r.answeredAt ? dateText_(r.answeredAt) : '', note: String(r.note || ''), dest: String(r.dest || ''),
+             files: String(r.files || '') };
   });
 }
 function reconEnsure_() {
@@ -2171,7 +2172,8 @@ function doReconPay(p) {
   var loc = String(p.location || '');
   if (!eventById_(loc)) throw new Error('Counting the money is for an event.');
   var items = (p.items || []).map(function (it) {
-    return { id: it.id, ptype: String(it.ptype || '').slice(0, 60), cur: String(it.cur || '').toUpperCase().slice(0, 6),
+    return { id: it.id, files: String(it.files || '').split(/\s+/).filter(function (f) { return /^n_[a-z0-9]{4,20}$/.test(f); }).join(' ').slice(0, 600),
+             ptype: String(it.ptype || '').slice(0, 60), cur: String(it.cur || '').toUpperCase().slice(0, 6),
              expected: Math.round((Number(it.expected) || 0) * 100) / 100,
              counted: Math.round((Number(it.counted) || 0) * 100) / 100 };
   }).filter(function (it) { return it.ptype && it.cur; });
@@ -2184,7 +2186,7 @@ function doReconPay(p) {
     var same = Math.abs(it.counted - it.expected) < 0.005;
     return { id: reconId_(it.id), ts: new Date(), location: loc, kind: 'pay', bookId: '', ptype: it.ptype, cur: it.cur,
              expected: it.expected, counted: it.counted, status: same ? 'done' : 'open', by: _cashBy, byId: _meEmail,
-             answer: same ? 'Matched' : '', answeredBy: same ? _cashBy : '', answeredAt: same ? new Date() : '', note: '', dest: '' };
+             answer: same ? 'Matched' : '', answeredBy: same ? _cashBy : '', answeredAt: same ? new Date() : '', note: '', dest: '', files: it.files };
   }));
   markDirtyRegions_([regionOfLoc_(loc)]);
 }
