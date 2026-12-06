@@ -228,6 +228,25 @@ const API = 'http://api.test/';
       }
       await pg.context().close();
     }
+    // The Inventory role (b360): books only, at phone width.
+    await O({ action: 'peopleAdd', email: 'ivan@example.com', name: 'Ivan', role: 'IN', placeId: 'rg_md' });
+    await S({ action: 'createEvent', eventId: 'ev_inv', name: 'Gita Jayanti', regionId: 'rg_md' });
+    await S({ action: 'transferMulti', moves: [{ from: 'wh_md', to: 'ev_inv', bookId: 'adv_en', qty: 2 }] });
+    {
+      const ip = await open('ivan@example.com', 'Ivan', 390, '?practice');
+      await go(ip, 'event', 'rg_md', 'ev_inv');
+      const v = await ip.evaluate(() => ({ inv: invOnly(), rec: !!document.querySelector('#sideNav [data-act="reconcile"]'),
+        cash: !!document.querySelector('#sideNav [data-act="cash"]'), sell: [...document.querySelectorAll('.sell-btn')].filter(b => !b.disabled).length }));
+      t.push(['Inventory (phone): Reconcile in the menu, no Track Cash, no Sell (' + JSON.stringify(v) + ')', v.inv && v.rec && !v.cash && v.sell === 0]);
+      await ip.evaluate(() => reconModal('ev_inv')); await ip.waitForTimeout(500);
+      t.push(['Inventory: Reconcile shows the books to count and forward, and no money', await ip.evaluate(() => !!document.querySelector('#modal #ccGo') && !document.querySelector('#modal #rcPay'))]);
+      t.push(['Inventory: the window fits', await fits(ip)]);
+      await ip.screenshot({ path: shot('inventory-390') });
+      await ip.fill('#modal .rc-in[data-book="adv_en"]', '2'); await ip.click('#ccGo'); await ip.waitForTimeout(2500);
+      st = (await S({ action: 'getState' })).state;
+      t.push(['Inventory: forwards the books to the warehouse', q('ev_inv', 'adv_en') === 0]);
+      await ip.context().close();
+    }
     // The reminder: a seller who sold there is asked when the app opens (live mode shows nothing).
     await S({ action: 'reconPay', location: 'ev_mb', items: [{ ptype: 'Cash', cur: 'INR', expected: 0, counted: 50 }] });
     let pg = await open('owner@example.com', 'The Owner', 390, '');

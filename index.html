@@ -4252,6 +4252,12 @@ const isAllSales = () => !!(STATE && STATE.allSales && isAdmin());
 const isUniv = () => isAdmin() && !isAllSales();
 function isSeller(){ return STATE && STATE.role==='seller'; }
 function hideMoney(){ return !!(STATE && STATE.hideMoney); }
+/* The Inventory role (b360, Gita chose on a card: given per region): books only,
+   never money and no selling. The server enforces it; the page just doesn't offer it. */
+function invOnly(){ return !!(STATE && STATE.inventoryOnly); }
+const INV_MENU = new Set(['xfer','stockorder','reconcile','whoami']);
+const INV_STOP = new Set(['sell','preorder','bundle','multi','donation','uncat','salesupload','editsale','deletesale','delsale','editbundle',
+  'cash','costs','expenses','addstock','substock','paytypes','prices','eventprices']);
 
 /* Every write carries a one-off id, so if it has to be sent again the server
    recognizes it and does the work only once. */
@@ -6502,6 +6508,8 @@ function menuOrderModal(){
     || (a==='fincarry' && PRACTICE) || (a==='subregions' && !SUBR_ON) || !(MO_NAMES[a] || SN_ITEMS[a])
     /* b360 (Gita): Count at Close is inside Reconcile, one screen under Event Admin. */
     || a==='closecount' || (a==='reconcile' && !RECON_ON)
+    // The Inventory role (b360): its books, and Reconcile.
+    || (invOnly() && !INV_MENU.has(a))
     /* b310 (Gita: "still sections showing up that don't exist"): Event Prices is
        inside Change Prices; Profile sits at the foot of
        the menu (your name, above Sign Out), so Settings has nothing in it. A
@@ -6692,6 +6700,8 @@ function renderSideNav(fams){
      "We don't need 'Go to Sales Portal' in the menu now"). */
   const leave = '';
   delete byKey.finleave;
+  // The Inventory role (b360): its books and Reconcile, and the usual Profile / Support / Sign Out.
+  if(invOnly()) Object.keys(byKey).forEach(k=>{ if(!INV_MENU.has(k) && !/^(signout|org|whoami)$/.test(k)) delete byKey[k]; });
   const ordered = snOrdered(), allActs = new Set(ordered.flatMap(x=>x.acts));
   const sections = ordered.map(({sec, acts})=>{
     const keys = acts.filter(k=>byKey[k]).concat(sec.fam ? Object.keys(byKey).filter(k=>famOf[k]===sec.fam && !allActs.has(k)) : []);
@@ -7244,7 +7254,7 @@ function renderInventory(){
     const region = isWarehouseLoc(CUR_LOC) ? regionUnsold(b.id) : q;
     // A copy that is physically here can always be sold — the pre-order hold is
     // a warning, not a lock.
-    const sellable=q>0;
+    const sellable=q>0 && !invOnly();
     const cls=q<=0?'zero':avail<=1?'low':'';
     /* The card in four parts (b260, Gita): name, language and the region's first
        two prices top left; in stock with sold beneath it top right; Sell and
@@ -26011,6 +26021,7 @@ document.addEventListener('click',e=>{
     else if(PRACTICE && rec && closureOf(rec.location)){ saleNotesModal(rec, a==='editbundle' ? t.dataset.bundle : ''); return; }
   }
   if(!pendingEdit && isClosedHere() && CLOSED_STOP.has(a)){ closedSay(); return; }
+  if(invOnly() && INV_STOP.has(a)){ toast('The Inventory role looks after the books only.', true); return; }
   if(a==='logfilter'){
     // One panel open at a time.
     const f=t.dataset.facet;

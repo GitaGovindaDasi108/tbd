@@ -1312,7 +1312,7 @@ function scopedStateFor_(who) {
   // made selling from a link feel sluggish.
   var rev = getRev_();
   // An Event Lead sees its event's cash and a Seller does not, so they keep apart (b319).
-  var tag = 'sc_' + (who.role === 'seller' ? (who.eventLead ? 'el_' : '') + (who.eventIds || [who.eventId]).join('.') : (who.seasonLead ? 'sl_' + who.seasonId : who.regionId));
+  var tag = 'sc_' + (who.inventory ? 'in_' : '') + (who.role === 'seller' ? (who.eventLead ? 'el_' : '') + (who.eventIds || [who.eventId]).join('.') : (who.seasonLead ? 'sl_' + who.seasonId : who.regionId));
   var hit = cacheGet_(rev + '_' + tag);
   if (hit) { try { return JSON.parse(hit); } catch (e) { /* rebuild */ } }
   var out = scopedStateBuild_(who);
@@ -1397,6 +1397,15 @@ function scopedStateBuild_(who) {
   full.hideBank = isSeller && !who.eventLead;   // the leads track cash (b319); a seller sees no bank
   full.sheetLinks = { season: '', regions: {} };
   if (isSeller) full.hideMoney = true;   // sellers record payments but see no totals
+  // Reconcile (b359): only this link's own places.
+  if (full.recon) full.recon = full.recon.filter(function (r) { return mine[String(r.location)]; });
+  /* The Inventory role (b360) sees the books, never the money: no sales,
+     cash, change, costs or money counts. */
+  if (who.inventory) {
+    full.inventoryOnly = true; full.hideMoney = true; full.hideBank = true;
+    full.sales = []; full.cash = []; full.change = []; full.costs = []; full.handovers = [];
+    if (full.recon) full.recon = full.recon.filter(function (r) { return r.kind !== 'pay'; });
+  }
   return full;
 }
 
@@ -2207,6 +2216,9 @@ function doReconFix(p, who) {
   if (!row) throw new Error('That gap is no longer listed.');
   if (who.role !== 'admin' && String(p.location || '') !== row.location) throw new Error('That gap is at another place.');
   if (row.status === 'done') return 'done';             // already answered (a resend)
+  // The Inventory role (b360): book gaps only, and only in words or to the Regional Lead.
+  if (who.inventory && (row.kind !== 'book' || ['note', 'lead'].indexOf(String((p.fix || {}).type || '')) < 0))
+    throw new Error('The Inventory role can explain book gaps or pass them to the Regional Lead.');
   var loc = row.location, f = p.fix || {}, t = String(f.type || '');
   var by = String(p.by || _cashBy || '');
   var why = String(f.text || '').trim().slice(0, 300);
@@ -3262,8 +3274,15 @@ function assertCashAllowed_(who, action, params, allowed) {
 var ALL_SALES_NOT = { saveLabel: 1, setMenuOrder: 1, setSections: 1, setKey: 1, mergePayType: 1,
   syncSheets: 1, setDriveFolder: 1, descriptionsSheet: 1, setSeasonFolder: 1, driveMap: 1 };
 
+/* The Inventory role (b360, Gita: "Inventory team can enter the books to be
+   transferred back to the warehouse. In fact, they won't be able to see the
+   money"): its region's books only. No selling, no money. */
+var INVENTORY_ACTIONS = { getState:1, ping:1, transferBulk:1, transferMulti:1, receiveShipment:1, saveHolder:1,
+  closeCount:1, reconFix:1 };
+
 /** Throws unless this role may run this action against this location. */
 function assertAllowed_(who, action, params) {
+  if (who.inventory && !INVENTORY_ACTIONS[action]) throw new Error('The Inventory role looks after the books only.');
   if (who.role === 'admin') {
     // All Sales (b354): every sales level, but not Universal's own setup.
     if (who.allSales && ALL_SALES_NOT[action]) throw new Error('That is for Universal only.');
@@ -3281,7 +3300,8 @@ function assertAllowed_(who, action, params) {
            // The order of the payment QRs: Event Leads and up, their own region's page (b355).
            ((who.role === 'coordinator' || who.eventLead) && action === 'qrOrder') ||
            // Count at Close (b359): Event Leads too, at their own events.
-           (who.eventLead && action === 'closeCount');
+           (who.eventLead && action === 'closeCount') ||
+           (who.inventory && INVENTORY_ACTIONS[action]);
   if (!ok) throw new Error('That action is not available on this link.');
   if (action === 'qrOrder' && !whoHasRegion_(who, params.scope)) {
     throw new Error('You can change the order of the codes only on your own region\'s pages.');

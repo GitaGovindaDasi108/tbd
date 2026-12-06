@@ -32,6 +32,7 @@ whatever any of their roles allows, each only within that role's reach.
 | Event Lead | EL | one event |
 | Regional Lead | RL | one region and its events |
 | Regional Assistant | RA | one region and its events |
+| Inventory (b360) | IN | one region and its events: books only (count, forward, transfer, receive), never money or selling |
 | Seasonal Lead | SL | one season and everything in it |
 | Seasonal Assistant | SA | one season and everything in it |
 | All Sales | AS | every sales level (Earthly HQ, every season, region and event), no Finance portal (b354) |
@@ -63,7 +64,7 @@ practice space set to no.
   - Universal → any role, anywhere.
   - Seasonal Lead → Seasonal Assistant, Regional Lead, Regional Assistant,
     Event Lead, Seller — within their season.
-  - Regional Lead → Regional Assistant, Event Lead, Seller — within their region.
+  - Regional Lead → Regional Assistant, Inventory, Event Lead, Seller — within their region.
   - Event Lead → Seller — at their own event.
   - Assistants and Finance roles give no logins (assistants can see who has access).
 - Removing: the same people, for roles they could give. An Event Lead removes
