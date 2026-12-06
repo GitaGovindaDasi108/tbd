@@ -56,8 +56,8 @@ const API = 'http://api.test/';
   const t = [], errors = [];
   t.push(['(set-up: a sale paid by UPI: ' + (s1.ok ? 'ok' : s1.error) + ')', s1.ok]);
   const browser = await chromium.launch();
-  async function open(email, name, width, q) {
-    const ctx = await browser.newContext({ viewport: { width, height: 900 } });
+  async function open(email, name, width, q, phone) {
+    const ctx = await browser.newContext(phone ? { viewport: { width, height: 667 }, isMobile: true, hasTouch: true } : { viewport: { width, height: 900 } });
     await ctx.addInitScript(tok => { window.__TOKEN = tok; }, await token(email, name));
     const page = await ctx.newPage();
     page.on('pageerror', e => errors.push(email + ': ' + e.message));
@@ -162,8 +162,58 @@ const API = 'http://api.test/';
       const bc = await pg.evaluate(() => [...document.querySelectorAll('#mixLegs [data-mix="cur"]')].map(s => s.value));
       t.push([w + 'px: Multiple Book Sale: Mixed parts start in INR (' + bc.join(', ') + ')', bc.length >= 2 && bc.every(c => c === 'INR')]);
       t.push([w + 'px: …fits', await fits2(pg)]);
+      await pg.evaluate(() => closeModal());
+      // ---- Multiple Book Sale: a title starts at 1; "Full Set" ----
+      await pg.evaluate(() => bundleModal()); await pg.waitForTimeout(600);
+      const setT = (i, v) => pg.evaluate(([i, v]) => { const s = document.querySelector(`#mbLines .mbl-t[data-i="${i}"]`); s.value = v; s.dispatchEvent(new Event('change', { bubbles: true })); }, [i, v]);
+      const lines = () => pg.evaluate(() => [...document.querySelectorAll('#mbLines .mbl-row')].map(r => ({ t: r.querySelector('.mbl-t').value, b: r.querySelector('.mbl-l').value, buy: r.querySelector('.mbl-buy').value, pre: r.querySelector('.mbl-pre').value })));
+      const t0 = await pg.evaluate(id => { const b = bookById(id); return bookLang(b).base; }, BIG[0]);
+      await setT(0, t0); await pg.waitForTimeout(200);
+      let L = await lines();
+      t.push([w + 'px: Multiple Book Sale: choosing a title puts 1 in Buy (' + JSON.stringify(L[0]) + ')', L[0].buy === '1' && L[0].pre === '']);
+      t.push([w + 'px: …"Full Set (one of each Big Book)" is offered', await pg.evaluate(() => [...document.querySelectorAll('#mbLines .mbl-t option')].some(o => /^Full Set/.test(o.textContent)))]);
+      await pg.click('#mbAddLine'); await pg.waitForTimeout(150);
+      await setT(1, '__fullset'); await pg.waitForTimeout(300);
+      L = await lines();
+      const bigTitles = await pg.evaluate(() => [...new Set(shelfBooks().filter(b => catOfBook(b) === 'big').map(b => bookLang(b).base))]);
+      t.push([w + 'px: …Full Set adds one line per Big Book, 1 each, no title twice (' + L.length + ' lines, ' + bigTitles.length + ' Big Books)',
+        L.length === bigTitles.length && new Set(L.map(x => x.b)).size === L.length && L.every(x => x.b && (x.buy === '1' || x.pre === '1'))]);
+      t.push([w + 'px: …a title with no copies here is pre-ordered instead', L.filter(x => x.pre === '1').every(x => x.buy === '')]);
+      t.push([w + 'px: …the count reads ' + await pg.evaluate(() => $('#mbCount').textContent.trim()), await pg.evaluate(n => new RegExp('\\b' + n + '\\b').test($('#mbCount').textContent), L.length)]);
+      t.push([w + 'px: …fits', await fits2(pg)]);
+      await pg.screenshot({ path: shot('fullset-' + w), fullPage: true });
       await pg.context().close();
     }
+    // ---- Phone: the payment-type search opens full screen ----
+    pg = await open('owner@example.com', 'The Owner', 375, '', true);
+    await go(pg, 'region', 'rg_in', 'wh_in');
+    await pg.evaluate(id => saleModal({ bookId: id }), BIG[0]); await pg.waitForTimeout(600);
+    await pg.tap('.pt-search .pp-in'); await pg.waitForTimeout(300);
+    const full = await pg.evaluate(() => { const p = document.querySelector('.pt-search'), r = p.getBoundingClientRect(), l = p.querySelector('.pp-list').getBoundingClientRect();
+      return { on: p.classList.contains('pp-full'), top: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), vw: innerWidth, vh: innerHeight, listTop: Math.round(l.top), listH: Math.round(l.height), head: (p.querySelector('.ppf-t')||{}).textContent }; });
+    t.push(['phone: tapping the payment type opens it full screen (' + JSON.stringify(full) + ')', full.on && full.top === 0 && full.w === full.vw && Math.abs(full.h - full.vh) <= 1 && full.listH > 300]);
+    t.push(['phone: …titled with the field\'s name', /payment type/i.test(full.head || '')]);
+    await pg.screenshot({ path: shot('phone-picker') });
+    // A keyboard taking half the screen: the list fits what is left.
+    await pg.evaluate(() => { document.documentElement.style.setProperty('--ppf-h', '330px'); });
+    t.push(['phone: with the keyboard up (330px left), box and list both fit above it', await pg.evaluate(() => { const p = document.querySelector('.pt-search'), l = p.querySelector('.pp-list').getBoundingClientRect(), i = p.querySelector('.pp-in').getBoundingClientRect();
+      return i.bottom < 330 && l.top < 330 && l.bottom <= 331 && l.height > 150; })]);
+    await pg.screenshot({ path: shot('phone-keyboard') });
+    await pg.fill('.pt-search .pp-in', 'cas'); await pg.waitForTimeout(150);
+    await pg.tap('.pt-search .pp-row[data-v="Cash"]'); await pg.waitForTimeout(400);
+    t.push(['phone: picking Cash closes it, back in the form, Cash chosen', await pg.evaluate(() => !document.querySelector('.pp-full') && !document.querySelector('.ppf-keep') && $('#ptype').value === 'Cash')]);
+    await pg.tap('.pt-search .pp-in'); await pg.waitForTimeout(300);
+    await pg.tap('.pt-search .ppf-x'); await pg.waitForTimeout(400);
+    t.push(['phone: ✕ closes it too', await pg.evaluate(() => !document.querySelector('.pp-full'))]);
+    t.push(['phone: …the sale window fits', await fits2(pg)]);
+    await pg.context().close();
+    // A computer keeps the list under the box.
+    pg = await open('owner@example.com', 'The Owner', 1150);
+    await go(pg, 'region', 'rg_in', 'wh_in');
+    await pg.evaluate(id => saleModal({ bookId: id }), BIG[0]); await pg.waitForTimeout(600);
+    await pg.click('.pt-search .pp-in'); await pg.waitForTimeout(300);
+    t.push(['computer: the list still hangs under the box', await pg.evaluate(() => !document.querySelector('.pp-full') && !document.querySelector('.pt-search .pp-list').hidden)]);
+    await pg.context().close();
   } finally { await browser.close(); }
   t.forEach(([n, ok]) => console.log((ok ? 'PASS ' : 'FAIL ') + n));
   if (errors.length) console.log('PAGE ERRORS:\n' + errors.join('\n'));

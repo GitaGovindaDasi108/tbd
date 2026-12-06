@@ -2089,6 +2089,15 @@ body.has-va{padding-top:44px}
   border:1px solid var(--line);margin:0 auto auto;animation:pop .12s ease;overflow:hidden;
   display:flex;flex-direction:column;max-height:calc(100vh - 40px)}
 .modal.wide{max-width:620px}
+/* b358: a search list full screen on a phone (ppfOpen). */
+.ppf-head{display:none}
+.pp.pp-full{position:fixed;left:0;right:0;top:var(--ppf-t,0);height:var(--ppf-h,100vh);z-index:20000;margin:0;background:var(--paper,#fff);
+  padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px;box-sizing:border-box}
+.pp.pp-full .ppf-head{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:700;font-size:13px;letter-spacing:.3px;text-transform:uppercase;color:var(--plum)}
+.pp.pp-full .ppf-x{border:none;background:none;font-size:22px;line-height:1;color:var(--muted);padding:2px 4px;cursor:pointer}
+.pp.pp-full > .pp-in{width:100%;box-sizing:border-box;font-size:16px;padding:10px 12px;flex:0 0 auto}
+.pp.pp-full > .pp-list{position:static;flex:1 1 auto;min-height:0;max-height:none;box-shadow:none;overflow:auto}
+.pp.pp-full > .pp-list .pp-row{padding:11px 12px;font-size:15px}
 @keyframes pop{from{transform:translateY(8px);opacity:.6}to{transform:none;opacity:1}}
 /* A form redrawn in place (b263) doesn't pop in again: it just changes. */
 .modal.still{animation:none}
@@ -9596,6 +9605,56 @@ if(typeof MutationObserver!=='undefined' && document.getElementById('modal'))
   new MutationObserver(()=>{ document.querySelectorAll('#modal select#ptype, #modal select[data-mix="type"]').forEach(ptSearchable); })
     .observe(document.getElementById('modal'), {childList:true, subtree:true});
 
+/* ---- Drop-downs on phones: a full-screen picker (b358, Gita chose it on a
+   card: "When the keyboard appears, you can't see the drop-downs") ----
+   On a phone, tapping a search box that has a list (.pp) opens it full
+   screen: its name and ✕ at the top, the box under them, the choices filling
+   the rest of what the keyboard leaves. Picking one, ✕, or leaving the box
+   puts it back where it was. Computers keep the list hanging under the box. */
+const PPF_ON = true;
+const ppfPhone = () => { try{ return matchMedia('(pointer:coarse) and (max-width: 700px)').matches; }catch(e){ return false; } };
+function ppfFit(){
+  const vv = window.visualViewport;
+  const r = document.documentElement.style;
+  r.setProperty('--ppf-h', (vv ? vv.height : innerHeight) + 'px');
+  r.setProperty('--ppf-t', (vv ? vv.offsetTop : 0) + 'px');
+}
+function ppfOpen(pp){
+  if(pp.classList.contains('pp-full')) return;
+  ppfFit();
+  // Keeps the form below from jumping up while the box is away.
+  const keep = document.createElement('div'); keep.className = 'ppf-keep'; keep.style.height = pp.offsetHeight + 'px';
+  pp.parentNode.insertBefore(keep, pp); pp._ppfKeep = keep;
+  if(!pp.querySelector(':scope > .ppf-head')){
+    const f = pp.closest('.field, label'), lab = f && f.querySelector('label, span');
+    const t = (lab && lab !== pp && !pp.contains(lab) ? lab.textContent : '') || (pp.querySelector('.pp-in')||{}).placeholder || 'Choose';
+    pp.insertAdjacentHTML('afterbegin', `<div class="ppf-head"><span class="ppf-t"></span><button type="button" class="ppf-x" aria-label="Close">✕</button></div>`);
+    pp.querySelector('.ppf-t').textContent = String(t).replace(/\s+/g, ' ').trim();
+    const x = pp.querySelector('.ppf-x');
+    x.addEventListener('mousedown', e=>e.preventDefault());
+    x.addEventListener('click', ()=>{ const i = pp.querySelector('.pp-in'); if(i) i.blur(); ppfClose(pp); });
+  }
+  pp.classList.add('pp-full'); document.documentElement.classList.add('ppf-on');
+}
+function ppfClose(pp){
+  if(!pp.classList.contains('pp-full')) return;
+  pp.classList.remove('pp-full');
+  if(pp._ppfKeep){ pp._ppfKeep.remove(); pp._ppfKeep = null; }
+  if(!document.querySelector('.pp-full')) document.documentElement.classList.remove('ppf-on');
+}
+if(PPF_ON && typeof document !== 'undefined' && document.addEventListener){
+  document.addEventListener('focusin', e=>{
+    const t = e.target; if(!t || !t.classList || !t.classList.contains('pp-in') || !ppfPhone()) return;
+    const pp = t.closest('.pp'); if(pp && pp.querySelector('.pp-list')) ppfOpen(pp);
+  });
+  document.addEventListener('focusout', e=>{
+    const pp = e.target && e.target.closest && e.target.closest('.pp-full'); if(!pp) return;
+    // After the list's own pick has run (it waits 150ms too).
+    setTimeout(()=>{ if(!pp.contains(document.activeElement)) ppfClose(pp); }, 170);
+  });
+  if(window.visualViewport){ visualViewport.addEventListener('resize', ppfFit); visualViewport.addEventListener('scroll', ppfFit); }
+}
+
 /* ---- Date boxes: typed MM/DD/YYYY, with a 📅 calendar (b303, Gita) ----
    A device's own date box can read month first and turn a typed "2" into
    "02" at once. Every date box in the app becomes a plain box that takes
@@ -10209,6 +10268,7 @@ function bundleModal(edit){
   /* Book by book, like Add Stock (b304 practice, live b305; Gita): type the
      title, then the language, then how many; "Add another book" for the next. */
   const MB_LINES = true;
+  const MB_FULL = '__fullset';
   const rows = MB_LINES ? '' : bundleBooks().map(b=>{
     const stock = stockAt(b.id);
     return `<div class="mb-row" data-book="${b.id}"
@@ -10467,7 +10527,7 @@ function bundleModal(edit){
       const T = titles(), used = new Set(mbl.map(l=>l.b).filter(Boolean));
       $('#mbLines').innerHTML = mbl.map((l,i)=>{
         const g = T.find(x=>x.base===l.t);
-        const tOpts = `<option value="">Choose a title…</option>` + CAT_NM.map(([c,nm])=>{ const mine = T.filter(x=>x.cat===c);
+        const tOpts = `<option value="">Choose a title…</option>` + (T.some(x=>x.cat==='big') ? `<option value="${MB_FULL}">Full Set (one of each Big Book)</option>` : '') + CAT_NM.map(([c,nm])=>{ const mine = T.filter(x=>x.cat===c);
           return mine.length ? `<optgroup label="${nm}">${mine.map(x=>`<option value="${esc(x.base)}"${x.base===l.t?' selected':''}>${esc(x.base)}</option>`).join('')}</optgroup>` : ''; }).join('');
         const lOpts = `<option value="">Choose the language…</option>` + (g ? g.books.map(b=>{ const taken = used.has(b.id) && b.id!==l.b;
           return `<option value="${esc(b.id)}"${b.id===l.b?' selected':''}${taken?' disabled':''}>${esc(bookLang(b).lang || '(no language given)')}${taken?' — already above':''}</option>`; }).join('') : '');
@@ -10482,20 +10542,41 @@ function bundleModal(edit){
           </div>
         </div>`; }).join('');
     };
+    /* A book once chosen starts at 1 (b358, Gita: "You wouldn't be adding zero
+       books at any time"): bought if there is a copy here, else pre-ordered. */
+    const one = l => { l.buy = 0; l.pre = 0; if(!l.b) return;
+      const left = stockAt(l.b) - mbl.reduce((t,z)=>t + (z!==l && z.b===l.b ? z.buy : 0), 0);
+      if(left > 0) l.buy = 1; else l.pre = 1; };
+    /* "Full Set" (b358, Gita): one of each Big Book, a line each. A title in
+       several languages takes the language most of the set shares, which can
+       be changed line by line. */
+    const fullSet = i => {
+      const big = titles().filter(x=>x.cat==='big');
+      const langN = {}; big.forEach(g=>g.books.forEach(b=>{ const k = bookLang(b).lang || ''; langN[k] = (langN[k]||0) + 1; }));
+      const lines = big.map(g=>{
+        const b = g.books.length===1 ? g.books[0] : g.books.slice().sort((a,c)=>(langN[bookLang(c).lang||'']||0) - (langN[bookLang(a).lang||'']||0))[0];
+        return {t:g.base, b:b.id, buy:0, pre:0};
+      }).filter(n=>!mbl.some((z,j)=>j!==i && z.b===n.b));
+      mbl.splice(i, 1, ...lines);
+      if(!mbl.length) mbl.push({t:'', b:'', buy:0, pre:0});
+      lines.forEach(one);
+    };
     const box = $('#mbLines');
     box.addEventListener('change', e=>{
       const el = e.target, l = mbl[Number(el.dataset.i)]; if(!l) return;
       if(el.classList.contains('mbl-t')){
+        if(el.value===MB_FULL){ fullSet(Number(el.dataset.i)); $('#mbWarn').hidden = true; drawLines(); sync(); return; }
         l.t = el.value; l.b = ''; l.buy = 0; l.pre = 0;
         const g = titles().find(x=>x.base===l.t), used = new Set(mbl.map(z=>z.b));
         const free = g ? g.books.filter(b=>!used.has(b.id)) : [];
         if(g && g.books.length===1 && free.length===1) l.b = free[0].id;   // one language: chosen for you
+        one(l);
         drawLines(); sync();
         const q = box.querySelector(`.mbl-buy[data-i="${el.dataset.i}"]`); if(l.b && q) q.focus();
         return;
       }
       if(el.classList.contains('mbl-l')){
-        l.b = el.value; l.buy = 0; l.pre = 0; drawLines(); sync();
+        l.b = el.value; one(l); drawLines(); sync();
         const q = box.querySelector(`.mbl-buy[data-i="${el.dataset.i}"]`); if(l.b && q) q.focus();
       }
     });
