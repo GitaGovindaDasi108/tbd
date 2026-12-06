@@ -187,6 +187,7 @@ function call(params){
   catch(err){ return { ok:false, error:'unparseable', raw:out }; }
 }
 module.exports = {
+  ev:s=>eval(s),   // b361: reach Code.gs directly (e.g. to make old-style data)
   initBare:()=>initialize(),
   call, init:()=>{ if(__rec) __fs.appendFileSync(__rec, '{"__init":1}\n'); try{ initialize(); sampleTour(); }catch(e){ console.error('init failed', e.message, (e.stack||'').split('\n').slice(1,4).join(' / ')); } },
   label:l=>locLabel_(l),

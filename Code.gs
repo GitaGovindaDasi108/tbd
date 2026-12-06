@@ -243,7 +243,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b360';
+var SERVER_BUILD = 'b362';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -4482,8 +4482,12 @@ function dbDiff_(old, now, key, cols) {
    waiting to be redrawn, deleted ids); the cache holds what may vanish
    (saves already done, the state snapshot). */
 function propGet_(k) { return KV_.getProp(k); }
-function propSet_(k, v) { KV_.setProp(k, String(v)); }
-function propDel_(k) { KV_.delProp(k); }
+function propSet_(k, v) { jrnPropAuto_(k); KV_.setProp(k, String(v)); }
+function propDel_(k) { jrnPropAuto_(k); KV_.delProp(k); }
+/* A setting the person changed (e.g. the book sections) is part of the change,
+   so ↶ can take it back (b361). The server's own bookkeeping never is. */
+var JRN_PROP_SKIP_ = /^(rev|lastWriteAt|dirtyLocs|lastRenderError|CF_LIVE|deletedIds|cldraft:|shareDirty|cfInFlight|fxHist|liveAccess|liveOwners|practiceSeeded|labelsBase|sheetsAskFrom)/;
+function jrnPropAuto_(k) { if (_jrnSnap && !JRN_PROP_SKIP_.test(String(k))) { if (!_jrnProps) _jrnProps = {}; jrnPropTouch_(k); } }
 function propAll_() { return KV_.allProps(); }
 function tempGet_(k) { try { return KV_.getTemp(k); } catch (e) { return null; } }
 function tempPut_(k, v, secs) { try { KV_.putTemp(k, v, secs); } catch (e) {} }
@@ -10553,7 +10557,7 @@ function activityBefore_(action, p) {
   if (!_jrnOuter) {
     _jrnSnap = JRN_OFF_[action] ? null : {};
     _jrnMoves = [];
-    _jrnProps = null;
+    _jrnProps = _jrnSnap ? {} : null;
     _jrnActs = [];
   }
   try {
@@ -10840,7 +10844,8 @@ function activityRecord_(action, p, result, who) {
                bookId: String(r[5]), qty: Number(r[6]) || 0 };
     });
     var d = describe_(action, p, result, moves, who);
-    if (!d || !d.text) return;
+    // Nothing to say in the log: ↶ can still take it back (b361).
+    if (!d || !d.text) { if (jrn) jrnQuiet_(action, p, result, who, jrn); return; }
     activitySheet_();
     dbAddCols_('_activity', ACTIVITY_HEADERS);
     jrnRedoClear_();
@@ -10855,7 +10860,10 @@ function activityRecord_(action, p, result, who) {
     // Anything else can be taken back too, exactly as it was (b347).
     if (!row.undo && jrn) row.undo = JSON.stringify({ type: 'jrn' });
     dbInsert_('_activity', row);
-  } catch (e) { /* the log must never cost anyone their change */ }
+  } catch (e) {
+    /* the log must never cost anyone their change; ↶ still gets it (b361) */
+    if (jrn) try { jrnQuiet_(action, p, result, who, jrn); } catch (x) {}
+  }
 }
 
 /* The title an "Added a new title" entry made, while it is still there to undo.
@@ -10890,6 +10898,7 @@ var _jrnActs = [];            // Activity Log lines this change wrote
 var JRN_OFF_ = { undoActivity: 1, undoActivityPart: 1, undoLast: 1, redoLast: 1, undoStockMove: 1,
                  saveCloseDraft: 1, ping: 1, getState: 1 };
 var JRN_SKIP_ = { _activity: 1, _stockmoves: 1 };
+var JRN_MAX_ = 1500000;
 // The server's own bookkeeping (spreadsheet and folder ids): never part of a change.
 var JRN_META_SKIP_ = /^(drive|sheet|labelsBuiltIn|fid:|fnm:|placed:)|SheetId/;
 
@@ -10925,12 +10934,48 @@ function jrnFinish_(who, season, action) {
   } finally { _cashBy = was; }
   return jrn;
 }
+/* Changes kept outside these tables (who has access, roles, each person's own
+   settings), made by the Cloudflare server: it hands over the rows before and
+   after, and how to read and put them back (b361, Gita: "ABSOLUTELY EVERY
+   ACTION SHOULD BE ABLE TO BE UNDONE OR REDONE"). */
+var JRN_EXT_ = null;
+function jrnExtSet_(x) { JRN_EXT_ = x || null; }
+function jrnRecord_(who, season, action, changes, text) {
+  if (!changes || !changes.length) return '';
+  var jrn = JSON.stringify(changes);
+  if (jrn.length > JRN_MAX_) return '';
+  var was = _cashBy;
+  _cashBy = String(who || '');
+  try {
+    activitySheet_();
+    dbAddCols_('_activity', ACTIVITY_HEADERS);
+    jrnRedoClear_();
+    dbInsert_('_activity', { id: jrnId_(action + jrn), ts: new Date(),
+      season: String(season || activeSeasonId_()), who: _cashBy, action: String(action || ''),
+      text: String(text || jrnQuietText_(action, {}, null)).slice(0, 900), locs: '', regions: '',
+      moves: '', undo: JSON.stringify({ type: 'jrn' }), undoneAt: '', undoneBy: '', parts: '', undoneParts: '',
+      jrn: jrn, quiet: '1', redo: '' });
+  } finally { _cashBy = was; }
+  return jrn;
+}
 function jrnTouch_(t) {
   if (!_jrnSnap || _jrnSnap[t] || JRN_SKIP_[t] || !TABLE_KEYS_[t]) return;
   _jrnSnap[t] = STORE_.has(t) ? storeRead_(t).rows.map(jrnPlain_) : [];
 }
 function jrnKey_(t, o) {
   return (TABLE_KEYS_[t] || ['id']).map(function (k) { return String(o[k] === undefined || o[k] === null ? '' : o[k]); }).join('\u0001');
+}
+/* Every row's key, in order. Old rows that share one (two halves of an early
+   split payment, contacts saved with a stand-in id) get "#2", "#3"… by their
+   place, so a change touching them can still be taken back (b361: before,
+   one such pair stopped ↶ for every sale and sale edit). */
+function jrnKeys_(t, rows) {
+  var n = {};
+  return rows.map(function (o) {
+    var k = jrnKey_(t, o);
+    n[k] = (n[k] || 0) + 1;
+    return n[k] > 1 ? k + '\u0002' + n[k] : k;
+  });
 }
 function jrnVal_(v) { return (v instanceof Date) ? (isNaN(v) ? '' : v.toISOString()) : v; }
 /* A row as plain data, blanks left out. */
@@ -10954,21 +10999,20 @@ function jrnNorm_(o) {
 }
 function jrnDiff_() {
   if (!_jrnSnap) return '';
-  var out = [], dup = false;
+  var out = [];
   Object.keys(_jrnSnap).forEach(function (t) {
     var before = {}, seen = {};
-    _jrnSnap[t].forEach(function (o) { var k = jrnKey_(t, o); if (before[k]) dup = true; before[k] = o; });
-    (STORE_.has(t) ? storeRead_(t).rows : []).forEach(function (o) {
-      var k = jrnKey_(t, o);
-      if (seen[k]) dup = true;
+    var bk = jrnKeys_(t, _jrnSnap[t]);
+    _jrnSnap[t].forEach(function (o, i) { before[bk[i]] = o; });
+    var now = STORE_.has(t) ? storeRead_(t).rows : [], nk = jrnKeys_(t, now);
+    now.forEach(function (o, i) {
+      var k = nk[i];
       seen[k] = 1;
       var b = before[k] || null;
       if (jrnNorm_(b) !== jrnNorm_(o)) out.push({ t: t, k: k, b: b, a: jrnPlain_(o) });
     });
     Object.keys(before).forEach(function (k) { if (!seen[k]) out.push({ t: t, k: k, b: before[k], a: null }); });
   });
-  // Rows that cannot be told apart (old data): not safe to take back.
-  if (dup) return '';
   out = out.filter(function (c) { return !(c.t === '_meta' && JRN_META_SKIP_.test(String((c.a || c.b).key || ''))); });
   _jrnMoves.concat(_moveBuffer).forEach(function (r) {
     var o = {}; MOVE_FIELDS_.forEach(function (h, i) { o[h] = r[i]; });
@@ -10981,7 +11025,8 @@ function jrnDiff_() {
   });
   if (!out.length) return '';
   var js = JSON.stringify(out);
-  return js.length > 400000 ? '' : js;
+  // Room for pictures, e.g. a payment QR (b361: was 400,000, too small for one).
+  return js.length > JRN_MAX_ ? '' : js;
 }
 function jrnOf_(e) { try { return JSON.parse(String(e.jrn || '')) || null; } catch (x) { return null; } }
 
@@ -10989,8 +11034,21 @@ function jrnOf_(e) { try { return JSON.parse(String(e.jrn || '')) || null; } cat
 function jrnApply_(J, dir) {
   if (!J || !J.length) throw new Error('This one cannot be undone here.');
   var want = dir === 'undo' ? 'b' : 'a', have = dir === 'undo' ? 'a' : 'b';
-  var byT = {}, props = [];
-  J.forEach(function (c) { if (c.t === '_props') props.push(c); else if (TABLE_KEYS_[c.t]) (byT[c.t] = byT[c.t] || []).push(c); });
+  var byT = {}, props = [], ext = [];
+  J.forEach(function (c) {
+    if (c.t === '_props') props.push(c);
+    else if (String(c.t).charAt(0) === '@') ext.push(c);
+    else if (TABLE_KEYS_[c.t]) (byT[c.t] = byT[c.t] || []).push(c);
+  });
+  // People, roles and each person's own settings live on the Cloudflare server itself (b361).
+  if (ext.length && !JRN_EXT_) throw new Error('This one cannot be undone here.');
+  ext.forEach(function (c) {
+    if (jrnNorm_(JRN_EXT_.get(c.t, c.k)) !== jrnNorm_(c[have])) {
+      throw new Error(dir === 'undo'
+        ? 'This was changed again afterwards, so it can’t be undone on its own. Undo the newer change first.'
+        : 'Something has changed since, so this can’t be redone.');
+    }
+  });
   props.forEach(function (c) {
     var now = propGet_(c.k);
     if (String(now === null || now === undefined ? '' : now) !== String((c[have] || {}).v || '')) {
@@ -11001,8 +11059,8 @@ function jrnApply_(J, dir) {
   });
   var plans = Object.keys(byT).map(function (t) {
     var rows = STORE_.has(t) ? storeRead_(t).rows.slice() : [];
-    var idx = {};
-    rows.forEach(function (o, i) { idx[jrnKey_(t, o)] = i; });
+    var idx = {}, ks = jrnKeys_(t, rows);
+    rows.forEach(function (o, i) { idx[ks[i]] = i; });
     byT[t].forEach(function (c) {
       var i = idx[c.k];
       /* Counts on a shelf move by the amount the change moved them, so a sale
@@ -11011,7 +11069,7 @@ function jrnApply_(J, dir) {
         var now = i === undefined ? 0 : Math.round(Number(rows[i].qty) || 0);
         var to = now + Math.round(Number((c[want] || {}).qty) || 0) - Math.round(Number((c[have] || {}).qty) || 0);
         if (to < 0) {
-          var bits = c.k.split('\u0001');
+          var bits = c.k.split('\u0002')[0].split('\u0001');
           throw new Error('Only ' + now + ' × ' + bookName_(bits[1]) + ' left at ' + locLabel_(bits[0]) +
             ' — not enough to ' + (dir === 'undo' ? 'undo' : 'redo') + ' this. Nothing was changed.');
         }
@@ -11031,7 +11089,7 @@ function jrnApply_(J, dir) {
     pl.list.forEach(function (c) {
       var tgt = c[want], i = pl.idx[c.k];
       if (pl.t === '_inventory') {
-        var bits = c.k.split('\u0001');
+        var bits = c.k.split('\u0002')[0].split('\u0001');
         tgt = { location: bits[0], bookId: bits[1], qty: c._qty };
       }
       if (tgt) Object.keys(tgt).forEach(function (h) { if (cols.indexOf(h) < 0) cols.push(h); });
@@ -11044,6 +11102,7 @@ function jrnApply_(J, dir) {
     dbSave_(pl.t, rows, cols);
   });
   props.forEach(function (c) { var v = (c[want] || {}).v; if (v) propSet_(c.k, v); else propDel_(c.k); });
+  ext.forEach(function (c) { JRN_EXT_.put(c.t, c.k, c[want] || null); });
   markDirtyAll_();
 }
 
