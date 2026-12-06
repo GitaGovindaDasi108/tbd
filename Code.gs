@@ -162,6 +162,16 @@ var BOOKS = [
 /* Gift stays last: it is not really a way of paying, it is the absence of one,
    and it reads oddly in the middle of a list of methods. */
 var PAY_TYPES = ['Cash', 'Card', 'Zelle', 'PayPal', 'Wise', 'Other', 'Gift'];
+/* The tour's own payment types as they are called now: a built-in one can be
+   renamed (b358, Gita: "I need to be able to edit payment type names"),
+   kept in _meta payRename { built-in name: name now }. */
+function tourPayTypes_() {
+  var ren = {};
+  try { ren = JSON.parse(String(getMeta_('payRename', '') || '{}')) || {}; } catch (e) { ren = {}; }
+  var out = [];
+  PAY_TYPES.forEach(function (t) { var n = String(ren[t] || t); if (out.indexOf(n) < 0) out.push(n); });
+  return out;
+}
 
 var SALES_HEADERS = ['saleId','ts','location','type','bookId','qty',
   'p1type','p1cur','p1amt','p2type','p2cur','p2amt',
@@ -297,7 +307,7 @@ function placesForAuth_() {
 function financeFacts_() {
   var seasonName = {}, regs = {}, evs = {}, whOf = {}, types = {};
   seasonsAll_().forEach(function (s) { seasonName[s.seasonId] = s.name; });
-  PAY_TYPES.forEach(function (t) { types[t] = 1; });
+  tourPayTypes_().forEach(function (t) { types[t] = 1; });
   objectsOf_('_regions').forEach(function (r) {
     if (!r || !r.regionId) return;
     regs[String(r.regionId)] = { id: String(r.regionId), name: String(r.name || ''), seasonId: String(r.seasonId || ''),
@@ -5036,7 +5046,7 @@ function readState() {
                  caption: String(q.caption || ''), src: String(q.src || ''), sort: Number(q.sort) || 0 };
       }).sort(function (a, b) { return a.sort - b.sort; }),
     qrOrder: qrOrderAll_(),
-    payTypes: PAY_TYPES,
+    payTypes: tourPayTypes_(),
     closeDrafts: closeDrafts_(),
     rates: (function () { var r = getRates_();
       var R = r.RATES || {};
@@ -7452,7 +7462,7 @@ function payTypesFor_(loc) {
     var rOwn = parsePayList_(reg.payTypes);
     if (rOwn.length) return rOwn;
   }
-  return PAY_TYPES.slice();
+  return tourPayTypes_();
 }
 
 /* The currency each payment type always arrives in, across the whole tour —
@@ -7538,7 +7548,7 @@ function doAddPayType(p) {
     if (!reg) throw new Error('Which place is this for?');
     kind = 'region'; id = reg.regionId;
     list = parsePayList_(reg.payTypes);
-    if (!list.length) list = PAY_TYPES.slice();
+    if (!list.length) list = tourPayTypes_();
   }
   var same = list.filter(function (t) { return t.toLowerCase() === name.toLowerCase(); })[0];
   if (same) return { type: same, kind: kind, id: id, types: list };
@@ -7576,6 +7586,12 @@ function doMergePayType(p, who) {
   var top = payTop_(), topHit = false;
   Object.keys(top).forEach(function (k) { if ((top[k] || []).indexOf(from) >= 0) { top[k] = swap(top[k]); topHit = true; } });
   if (topHit) setMeta_('payTop', JSON.stringify(top));
+  // A built-in type renamed or merged away keeps its new name in the tour's list (b358).
+  var ren = {};
+  try { ren = JSON.parse(String(getMeta_('payRename', '') || '{}')) || {}; } catch (e) { ren = {}; }
+  var renHit = false;
+  PAY_TYPES.forEach(function (t) { if (String(ren[t] || t) === from) { ren[t] = to; renHit = true; } });
+  if (renHit) setMeta_('payRename', JSON.stringify(ren));
   var cur = payTypeCurrencies_();
   if (Object.prototype.hasOwnProperty.call(cur, from)) {
     if (!cur[to]) cur[to] = cur[from];
@@ -10184,7 +10200,8 @@ function renderView_(loc, regionId, ssOverride) {
   var payCurs = allCurrencies_();
   head.push(put(['Type'].concat(payCurs).concat(['USD equivalent'])));
   var payStart = rows.length + 1;
-  PAY_TYPES.forEach(function (t) {
+  var tourPT_ = tourPayTypes_();
+  tourPT_.forEach(function (t) {
     var byCur = {}, usdEq = 0;
     payCurs.forEach(function (c) { byCur[c] = 0; });
     scoped.forEach(function (s) {
@@ -10195,7 +10212,7 @@ function renderView_(loc, regionId, ssOverride) {
     });
     put([t].concat(payCurs.map(function (c) { return round2_(byCur[c]); })).concat([round2_(usdEq)]));
   });
-  money.push('B' + payStart + ':' + colLetter_(payCurs.length + 2) + (payStart + PAY_TYPES.length - 1));
+  money.push('B' + payStart + ':' + colLetter_(payCurs.length + 2) + (payStart + tourPT_.length - 1));
   blank();
 
   /* ---- Costs, and what was kept after them (Summary only) ----
@@ -10745,7 +10762,7 @@ function describe_(action, p, result, moves, who) {
     case 'setPayTypes':  d = { text: 'Changed the payment types taken' + (p.location ? ' at ' + locLabel_(p.location) : '') }; break;
     case 'setSections': d = { text: 'Changed the sections of books' }; break;
     case 'setMenuOrder': d = { text: p.order ? 'Rearranged the left-hand menu' : 'Put the left-hand menu back to the app\'s own order' }; break;
-    case 'mergePayType': d = { text: 'Merged the payment type “' + String(p.from || '') + '” into “' + String(p.to || '') + '”' +
+    case 'mergePayType': d = { text: (p.rename ? 'Renamed the payment type “' + String(p.from || '') + '” to “' : 'Merged the payment type “' + String(p.from || '') + '” into “') + String(p.to || '') + '”' +
         (result ? ' (' + plural_(result.payments || 0, 'payment') + ', ' + plural_(result.places || 0, 'payment list') +
           (result.costs ? ', ' + plural_(result.costs, 'expense') : '') + ')' : '') }; break;
     case 'addPayType':   d = { text: 'Added “' + String(p.name || '').trim() + '” as a payment type' + (p.location ? ' at ' + locLabel_(p.location) : '') }; break;
