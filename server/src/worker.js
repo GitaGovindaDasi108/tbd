@@ -48,7 +48,9 @@ export class TbsServer extends DurableObject {
       // On the live server: the phrase that lets the practice server read a copy.
       practiceSecret: env.PRACTICE ? '' : (env.PRACTICE_SECRET || ''),
       // The read-only key (b253): lets Claude read the records, nothing more.
-      readKey: env.READ_KEY || ''
+      readKey: env.READ_KEY || '',
+      // Cloudflare's image reader (b360), for UPI statement screenshots: free daily allowance.
+      aiRun: env.AI ? (model, input) => env.AI.run(model, input) : null
     });
   }
 

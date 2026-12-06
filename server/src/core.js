@@ -18,7 +18,7 @@ const SHEET_ACTIONS = /^(driveMap|syncSheets|setDriveFolder|setSeasonFolder|desc
 const IN_FLIGHT_MS = 15 * 60 * 1000;          // a spreadsheet run that never reported back
 
 export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, adminEmails, googleCertsUrl,
-                             reportUrl, reportSecret, practice, liveUrl, liveSecret, practiceSecret, readKey }) {
+                             reportUrl, reportSecret, practice, liveUrl, liveSecret, practiceSecret, readKey, aiRun }) {
   const { store, kv, forget, dump, exportAll, importAll } = makeSqlStore(exec);
   /* On the practice server the owners are the live server's (copied with the
      records), unless ADMIN_EMAILS is set on it as well. */
@@ -201,6 +201,17 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
         const okKey = linkKey && (app.roleFor_(linkKey).role !== 'invalid' || /^rb_[A-Za-z0-9]{8,40}$/.test(linkKey));
         if (!(okKey || me)) throw new Error('Sign in to add or open files.');
         return reply({ ok: true, result: action === 'noteFilePut' ? noteFilePut(p) : noteFileGet(p) });
+      } catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
+    }
+    /* UPI statement screenshots (b360, Gita: "There has to be a free image
+       reader that works better"): read by Cloudflare's own image model, on the
+       free daily allowance, no key and nothing to pay. Only the amounts and
+       who they were with come back; the picture is not kept here. */
+    if (action === 'readShot') {
+      try {
+        const okKey = linkKey && app.roleFor_(linkKey).role !== 'invalid';
+        if (!(okKey || me)) throw new Error('Sign in to read screenshots.');
+        return reply({ ok: true, result: await readShot(p) });
       } catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
     }
     /* Expenses (b238): anyone signed in, in any role (even one the rest of the
@@ -587,6 +598,39 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     for (let i = 0; i < parts; i++) exec('INSERT INTO notefile (id, part, parts, name, mime, size, at, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
       id, i, parts, name, mime, size, Date.now(), data.slice(i * NF_PART, (i + 1) * NF_PART));
     return { id, name, mime, size };
+  }
+  const SHOT_MODELS = ['@cf/mistralai/mistral-small-3.1-24b-instruct', '@cf/meta/llama-4-scout-17b-16e-instruct'];
+  const SHOT_ASK = 'This is a screenshot of a UPI / payments app (Google Pay, PhonePe, Paytm, BHIM or a bank app) showing payments. ' +
+    'List EVERY payment amount visible, top to bottom, exactly as written. For each give: amount (a number, no commas or currency sign), ' +
+    'dir ("in" if money was received or credited, "out" if paid, sent or debited; green or + amounts are usually in, - amounts are out), ' +
+    'who (the name of the other person, short), when (the date or time shown, as written, or ""). ' +
+    'Leave out balances, totals, offers, rewards and cashback. If an amount is cut off at the top or bottom edge, leave it out. ' +
+    'Answer with JSON only, no other words: {"items":[{"amount":500,"dir":"in","who":"Ravi Kumar","when":"5 Dec, 4:10 pm"}]}';
+  function shotItems(text) {
+    if (text && typeof text === 'object') return text.items || [];
+    const t = String(text || ''), a = t.indexOf('{'), b = t.lastIndexOf('}');
+    if (a < 0 || b <= a) return [];
+    try { return JSON.parse(t.slice(a, b + 1)).items || []; } catch (e) { return []; }
+  }
+  async function readShot(p) {
+    if (!aiRun) throw new Error('The screenshot reader is not switched on for this server yet.');
+    const data = String(p.data || '');
+    if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(data)) throw new Error('That screenshot could not be read.');
+    if (data.length > 6 * 1024 * 1024) throw new Error('That screenshot is too big.');
+    let last = null;
+    for (const model of SHOT_MODELS) {
+      try {
+        const r = await aiRun(model, { max_tokens: 1500, temperature: 0,
+          messages: [{ role: 'user', content: [{ type: 'text', text: SHOT_ASK }, { type: 'image_url', image_url: { url: data } }] }] });
+        const items = shotItems(r && r.response !== undefined ? r.response : r).map(x => ({
+          amt: Math.round(Number(String((x && x.amount) ?? '').replace(/[^\d.]/g, '')) * 100) / 100,
+          dir: /out|paid|sent|debit/i.test(String(x && x.dir)) ? 'out' : 'in',
+          who: String((x && x.who) || '').slice(0, 60), when: String((x && x.when) || '').slice(0, 40)
+        })).filter(x => x.amt > 0 && x.amt < 1e7).slice(0, 200);
+        return { items, model };
+      } catch (err) { last = err; console.log('readShot ' + model + ': ' + err); }
+    }
+    throw new Error('The screenshot reader is busy or has used up today\'s free allowance. Try again later, or add the amounts by hand.' + (last ? '' : ''));
   }
   function noteFileGet(p) {
     nfTable();
