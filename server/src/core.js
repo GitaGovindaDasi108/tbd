@@ -192,6 +192,17 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       return reply({ ok: true, result: { caps: people.PERM_CAPS, roles: people.PERM_ROLES, names: Object.fromEntries(people.PERM_ROLES.map(r => [r, people.ROLES[r].name])),
         defaults: people.permDefaults(), table, people: ppl, persons: Object.values(persons), practice: !!practice } });
     }
+    /* Photos and files on notes (b356, Gita: "Anywhere there is a note, allow
+       the user to add a picture"): kept here, in parts like receipts, and named
+       in the note's own words as [📎n_…]. Anyone who can use the app (signed in
+       with a role, or holding a working link) may add one or open one. */
+    if (action === 'noteFilePut' || action === 'noteFileGet') {
+      try {
+        const okKey = linkKey && (app.roleFor_(linkKey).role !== 'invalid' || /^rb_[A-Za-z0-9]{8,40}$/.test(linkKey));
+        if (!(okKey || me)) throw new Error('Sign in to add or open files.');
+        return reply({ ok: true, result: action === 'noteFilePut' ? noteFilePut(p) : noteFileGet(p) });
+      } catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
+    }
     /* Expenses (b238): anyone signed in, in any role (even one the rest of the
        app cannot use yet), and any link. expenses.js decides who may do what. */
     if (expenses.isAction(action)) {
@@ -552,6 +563,39 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       return people.sheetsWanted(auth.allGrants(), auth.ownerList(), app.sheetFilesForAuth_(),
         m => people.sheetOpt(prefs[m], firsts[m], from, auth.isOwner(m)));
     } catch (e) { return null; }
+  }
+  /* Note files (b356). */
+  let nfReady = false;
+  function nfTable() {
+    if (nfReady) return;
+    exec('CREATE TABLE IF NOT EXISTS notefile (id TEXT NOT NULL, part INTEGER NOT NULL, parts INTEGER NOT NULL, name TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL, at INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (id, part))');
+    nfReady = true;
+  }
+  const NF_PART = 500000, NF_MAX = 8 * 1024 * 1024;
+  function noteFilePut(p) {
+    nfTable();
+    const id = String(p.id || '');
+    if (!/^n_[a-z0-9]{8,16}$/.test(id)) throw new Error('That file could not be named.');
+    const name = String(p.name || 'file').slice(0, 120), mime = String(p.mime || '').slice(0, 80);
+    if (!/^(image\/|application\/pdf$)/.test(mime) && !/^(text\/plain|application\/(msword|vnd\.))/.test(mime)) throw new Error('Notes can carry photos, PDFs and documents.');
+    let data = String(p.data || ''); const c = data.indexOf(','); if (/^data:/.test(data) && c > 0) data = data.slice(c + 1);
+    if (!/^[A-Za-z0-9+/]+=*$/.test(data)) throw new Error('That file could not be read.');
+    const size = Math.floor(data.length * 3 / 4);
+    if (size > NF_MAX) throw new Error('That file is too big (over 8 MB).');
+    if (exec('SELECT id FROM notefile WHERE id = ? AND part = 0', id).length) return { id, name, mime, size };
+    const parts = Math.max(1, Math.ceil(data.length / NF_PART));
+    for (let i = 0; i < parts; i++) exec('INSERT INTO notefile (id, part, parts, name, mime, size, at, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      id, i, parts, name, mime, size, Date.now(), data.slice(i * NF_PART, (i + 1) * NF_PART));
+    return { id, name, mime, size };
+  }
+  function noteFileGet(p) {
+    nfTable();
+    const id = String(p.id || '');
+    const head = exec('SELECT name, mime, size FROM notefile WHERE id = ? AND part = 0', id)[0];
+    if (!head) throw new Error('That file is no longer kept.');
+    if (p.meta) return { id, name: head.name, mime: head.mime, size: head.size };
+    const data = exec('SELECT data FROM notefile WHERE id = ? ORDER BY part', id).map(r => r.data).join('');
+    return { id, name: head.name, mime: head.mime, size: head.size, data };
   }
   /* Spreadsheet access is asked for from b355 on: anyone given access before
      this moment keeps what they had without being asked. */
