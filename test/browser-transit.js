@@ -70,8 +70,11 @@ const ship = id => (m.call({ action: 'getState', season: SA }).state.shipments |
     await (await page.$('#salesFlow')).screenshot({ path: shot('1-region') });
 
     page.__dialogs = [];
-    await page.click('#transitPanel .sh-card:has-text("Alpha") [data-act="sharriveall"]'); await page.waitForTimeout(1500);
-    t.push(['Full Delivery asks "are you sure" first', (page.__dialogs || []).some(x => /Mark all 8 books as arrived/.test(x))]);
+    await page.click('#transitPanel .sh-card:has-text("Alpha") [data-act="sharriveall"]'); await page.waitForTimeout(400);
+    // b355: "Have You Counted?" in the app's own window (no browser dialog), then Submit.
+    t.push(['Full Delivery asks "Have You Counted?" first', !(page.__dialogs || []).length
+      && await page.evaluate(() => /Have You Counted/.test($('#modal h3').textContent) && /8 books arriving/.test($('#modal .m-body').textContent))]);
+    await page.click('#fdcGo'); await page.waitForTimeout(1500);
     t.push(['Full Delivery puts all 5 + 3 on the warehouse shelf', qty(pl.whLoc, books[0].id) === 5 && qty(pl.whLoc, books[1].id) === 3]);
     t.push(['…and the batch is marked arrived', ship('sh_alpha1').status === 'ARRIVED']);
     c = await cards(page);
@@ -110,7 +113,8 @@ const ship = id => (m.call({ action: 'getState', season: SA }).state.shipments |
     t.push(['regional link: no Edit / Delete on it', !/Edit details|Delete/.test(c[0])]);
     const cb = await coord.evaluate(() => [...document.querySelectorAll('#adminActions button')].map(b => b.textContent.trim()));
     t.push(['regional link: no separate "Books in transit" button (it is on the main screen)', !cb.includes('🚚 Books in transit')]);
-    await coord.click('#transitPanel [data-act="sharriveall"]'); await coord.waitForTimeout(1500);
+    await coord.click('#transitPanel [data-act="sharriveall"]'); await coord.waitForTimeout(400);
+    await coord.click('#fdcGo'); await coord.waitForTimeout(1500);
     t.push(['regional link can mark a full delivery', qty('wh_it', books[2].id) === 4 && ship('sh_gamma3').status === 'ARRIVED']);
     await coord.close();
     const refused = m.call({ action: 'receiveShipment', k: coordKey, shipId: 'sh_beta22', toLoc: 'ev_fest',

@@ -38,6 +38,8 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   };
   const srv = makeServer({ exec, timeZone: 'UTC', fetchImpl, googleClientId: 'c', adminEmails: 'owner@example.com',
                            reportUrl: 'https://script.google.com/macros/s/TEST/exec', reportSecret: SECRET });
+  // Everyone below was given access before b355 began asking (sheetsAskFrom), so keeps every file.
+  srv.kv.setProp('sheetsAskFrom', String(Date.now() + 864e5));
   const cf = p => JSON.parse(srv.answer({ postData: { contents: JSON.stringify(p) } }));
   const session = (tok, email) => exec('INSERT INTO session (token, email, exp, made) VALUES (?, ?, ?, ?)', tok, email, Date.now() + 864e5, Date.now());
   session('Sown', 'owner@example.com');
@@ -109,6 +111,41 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   t.push(['…and they cannot rebuild the spreadsheets', !(await ask({ action: 'syncSheets', season: sid }, 'Srl2')).ok]);
   const own = await ask({ action: 'driveMap' });
   t.push(['Universal still sees every file and the folders', own.ok && !own.result.viewOnly && own.result.seasons.some(s => s.files.length >= 3)]);
+
+  /* b355: spreadsheet access asked for. People given access from now on are
+     asked the first time they sign in, and get nothing until they answer. */
+  srv.kv.setProp('sheetsAskFrom', String(Date.now() - 1));
+  await new Promise(r => setTimeout(r, 5));
+  for (const [email, role, placeId] of [['new@x.com', 'RL', 'rg_b'], ['no@x.com', 'SL', sid], ['sel@x.com', 'S', 'ev_a'], ['el2@x.com', 'EL', 'ev_a']])
+    await ask({ action: 'peopleAdd', email, name: email.split('@')[0], role, placeId });
+  session('Snew', 'new@x.com'); session('Sno', 'no@x.com'); session('Ssel', 'sel@x.com'); session('Sel2', 'el2@x.com'); session('Sfin', 'fin@x.com');
+  const meOf = async tok => (await ask({ action: 'me' }, tok)).result || {};
+  t.push(['b355: a new Regional Lead is asked on first sign-in', (await meOf('Snew')).sheetsAsk === true]);
+  t.push(['b355: …a new Seasonal Lead too', (await meOf('Sno')).sheetsAsk === true]);
+  t.push(['b355: a Seller is never asked', (await meOf('Ssel')).sheetsAsk === false]);
+  t.push(['b355: an Event Lead is not asked (Gita: leave them out for now)', (await meOf('Sel2')).sheetsAsk === false]);
+  t.push(['b355: someone given access before is not asked, and keeps every file', (await meOf('Sfin')).sheetsAsk === false && (await meOf('Sfin')).sheetsOpt === 'all']);
+  t.push(['b355: the owner is not asked', (await meOf('Sown')).sheetsAsk === false]);
+  srv.kv.setProp('shareDirty', '1'); minute();
+  t.push(['b355: not answered yet: no file shared', !has(B, 'v', 'new@x.com') && ![A, B, S, C].some(id => has(id, 'v', 'no@x.com'))]);
+  const yes = await ask({ action: 'setMyPref', key: 'sheets', value: 'yes' }, 'Snew');
+  minute();
+  t.push(['b355: "Yes": their region\'s file is shared, and they are not asked again', yes.ok && has(B, 'v', 'new@x.com') && yes.result.sheetsAsk === false]);
+  const no = await ask({ action: 'setMyPref', key: 'sheets', value: 'no' }, 'Sno');
+  minute();
+  t.push(['b355: "No": nothing shared, not asked again', no.ok && no.result.sheetsAsk === false && no.result.sheetsOpt === 'none' && ![A, B, S, C].some(id => has(id, 'v', 'no@x.com'))]);
+  const nmap = await ask({ action: 'driveMap' }, 'Sno');
+  const nfiles = nmap.ok ? nmap.result.seasons.flatMap(x => x.files.concat(x.consignFiles)) : [];
+  t.push(['b355: …Spreadsheet Links lists their files to activate, every one marked off', nmap.ok && nfiles.length >= 3 && nfiles.every(f => f.off === true)]);
+  const pick = await ask({ action: 'setMyPref', key: 'sheets', value: { pick: [A] } }, 'Sno');
+  minute();
+  t.push(['b355: activating one spreadsheet shares that one only', pick.ok && has(A, 'v', 'no@x.com') && !has(B, 'v', 'no@x.com') && !has(S, 'v', 'no@x.com')]);
+  const pmap = await ask({ action: 'driveMap' }, 'Sno');
+  const pfiles = pmap.ok ? pmap.result.seasons.flatMap(x => x.files.concat(x.consignFiles)) : [];
+  t.push(['b355: …and only the rest are still offered', pfiles.filter(f => !f.off).length === 1 && /Aland/.test(pfiles.find(f => !f.off).name)]);
+  const all = await ask({ action: 'setMyPref', key: 'sheets', value: 'yes' }, 'Sno');
+  minute();
+  t.push(['b355: Activate All shares every file their role reaches', all.ok && [A, B, S, C].every(id => has(id, 'v', 'no@x.com'))]);
 
   console.log = quiet;
   let bad = 0;

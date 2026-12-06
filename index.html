@@ -759,6 +759,20 @@ body.busy #busyBar{opacity:1}
   text-transform:uppercase;letter-spacing:.5px}
 .qr-img{width:100%;max-width:230px;height:auto;border-radius:8px;display:block;margin:0 auto 8px}
 .qr-line{font-size:12px;color:var(--muted);word-break:break-all;line-height:1.5}
+.sh-act{margin-top:12px}
+.sh-act-all{margin:8px 0 4px}
+.sh-act-g{margin-top:10px}
+.sh-act-f span{min-width:0;overflow-wrap:anywhere}
+#shActSome{margin-top:10px}
+.fdc-sum{font-weight:700;font-size:13.5px;margin:10px 0 6px}
+.fdc-list{border:1px solid var(--line);border-radius:10px;padding:4px 10px;background:var(--paper)}
+.fdc-row{display:flex;justify-content:space-between;gap:10px;padding:5px 0;font-size:13px;border-bottom:1px solid var(--line)}
+.fdc-row:last-child{border-bottom:0}
+.fdc-row span{min-width:0;overflow-wrap:anywhere}
+.qr-acts{display:flex;flex-wrap:wrap;gap:8px}
+.qro-row{display:flex;align-items:center;gap:9px;border:1px solid var(--line);border-radius:10px;padding:7px 9px;margin-bottom:8px;background:var(--paper)}
+.qro-name{flex:1;min-width:0;font-weight:700;font-size:13.5px;overflow-wrap:anywhere}
+.qro-mv{flex:none;min-width:36px;font-size:15px}
 .pencil{cursor:pointer;font-size:11px;margin-left:6px;opacity:.65;user-select:none}
 body:not(.editing-words) .pencil, body:not(.editing-words) .sel-pencil{display:none}
 /* Rewriting in place (b254): words that can be rewritten show it, and open where they are. */
@@ -2623,7 +2637,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b354</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b355</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh" data-act="whoami" id="whoBtn" style="display:none"></button>
@@ -4403,6 +4417,8 @@ const signedInHere = () => !SHARE_KEY && !!CONFIG.GOOGLE_CLIENT_ID && !!SESSION.
 async function loadMe(){
   if(!signedInHere()) return;
   try{ ME = (await post({action:'me'})).result; ME_CACHE.set(ME); renderAll(); }catch(e){}
+  // b355: the spreadsheet question, the first time they sign in.
+  try{ sheetsAskMaybe(); }catch(e){}
   // Opened at a Finance address (a bookmark, a refresh, Back): go straight there.
   const fh = finParseHash(); if(fh && !FINP.on) finGo(fh.sec, fh.scope, {fromHistory:true});
   // Not someone Finance opens for after all: back to the sales page.
@@ -16123,10 +16139,80 @@ function driveMapKey(){ return DRIVE_MAP_BASE + (ME && ME.email ? ':' + ME.email
 function driveMapCached(){
   try{ return JSON.parse(localStorage.getItem(driveMapKey())||'null'); }catch(e){ return null; }
 }
+/* ---- Spreadsheet access, asked for (b355, Gita) ----
+   The first time someone given access signs in (not Sellers or Event Leads),
+   they are asked whether they want the Google Sheets backup. "No" can be
+   changed later from Advanced › Spreadsheets, which then opens on
+   "Activate Access to Spreadsheets": all of them, or chosen ones. */
+const sheetsNone = () => !!ME && ME.sheetsOpt === 'none';
+const sheetIdOf = url => { const m = String(url||'').match(/\/d\/([A-Za-z0-9_\-]{10,})/); return m ? m[1] : ''; };
+async function sheetsAnswer(value, okMsg){
+  try{
+    const r = await post({action:'setMyPref', key:'sheets', value});
+    if(r && r.result){ ME = r.result; ME_CACHE.set(ME); }
+    toast(okMsg);
+    return true;
+  }catch(e){ toast('Could not save that — ' + e.message); return false; }
+}
+let SHEETS_ASKED = false;
+function sheetsAskMaybe(tries){
+  if(SHEETS_ASKED || PRACTICE || !ME || !ME.sheetsAsk) return;
+  // Not on top of a window already open: asked as soon as it closes.
+  if($('#overlay').classList.contains('show') || document.querySelector('.sure-ov')){
+    if((tries||0) < 120) setTimeout(()=>sheetsAskMaybe((tries||0)+1), 5000);
+    return;
+  }
+  SHEETS_ASKED = true;
+  openModal(`
+    ${mHead('Spreadsheet Backup')}
+    <div class="m-body">
+      <div class="hint">Our database is backed up on Google Sheets. Would you like access to the google sheets backup?</div>
+      <div class="hint">If you click “no” now, you can change your mind later by using the “Spreadsheets” option in the “Advanced Menu.”</div>
+    </div>
+    <div class="m-foot">
+      <button class="btn btn-ghost" id="shAskNo">No</button>
+      <button class="btn btn-primary" id="shAskYes">Yes</button>
+    </div>`);
+  // The ✕ is the same as "not now": asked again next time.
+  $('#shAskNo').addEventListener('click', async ()=>{ closeModal(); await sheetsAnswer('no', 'No spreadsheets for now. Advanced › Spreadsheets turns them on any time.'); renderAll(); });
+  $('#shAskYes').addEventListener('click', async ()=>{ closeModal(); await sheetsAnswer('yes', 'Spreadsheet access is on. Google shares them with you within a few minutes.'); renderAll(); });
+}
+/* The activation part of Spreadsheet Links: every file not yet activated,
+   with a tick box, and "Activate All" / "Activate Selected". */
+function sheetsActivateHTML(map, whole){
+  const groups = [];
+  if(map.hq && map.hq.off) groups.push({name:'Earthly HQ', files:[map.hq]});
+  (map.seasons||[]).forEach(se=>{
+    const f = (se.files||[]).concat(se.consignFiles||[]).filter(x=>x.off);
+    if(f.length) groups.push({name:se.name, files:f});
+  });
+  return `<div class="sh-act">
+    ${whole ? '' : `<div class="cash-sub">Activate Access to Spreadsheets</div>`}
+    <div class="hint">Choose which spreadsheets you'd like access to, or activate all of them. They open to view only.</div>
+    <div class="sh-act-all"><button class="btn btn-primary btn-sm" id="shActAll">Activate All</button></div>
+    ${groups.map(g=>`<div class="muted-note sh-act-g">${esc(g.name)}</div>
+      ${g.files.map(f=>{ const id = sheetIdOf(f.url); return `<label class="rep-pick sh-act-f">
+        <input type="checkbox" data-shpick="${esc(id)}" ${id?'':'disabled'}>
+        <span>${esc(f.name)}${id?'':' <span class="muted">(created after the next sync)</span>'}</span></label>`; }).join('')}`).join('')}
+    <button class="btn btn-ghost btn-sm" id="shActSome">Activate Selected</button>
+  </div>`;
+}
+function sheetsActivateWire(){
+  const all = $('#shActAll'), some = $('#shActSome');
+  const done = ()=>{ setTimeout(driveFolderModal, 0); };
+  if(all) all.addEventListener('click', async ()=>{ if(await sheetsAnswer('yes', 'All your spreadsheets are activated. Google shares them with you within a few minutes.')) done(); });
+  if(some) some.addEventListener('click', async ()=>{
+    const ticked = [...document.querySelectorAll('#modal [data-shpick]:checked')].map(b=>b.dataset.shpick).filter(Boolean);
+    if(!ticked.length){ const e = $('#modalErr'); if(e) e.textContent = 'Tick the spreadsheets you want, or choose Activate All.'; return; }
+    const had = Array.isArray(ME && ME.sheetsOpt) ? ME.sheetsOpt : [];
+    const pick = [...new Set(had.concat(ticked))];
+    if(await sheetsAnswer({pick}, (ticked.length===1 ? 'That spreadsheet is' : 'Those spreadsheets are') + ' activated. Google shares them with you within a few minutes.')) done();
+  });
+}
 function driveFolderModal(){
   const seen = driveMapCached();
   openModal(`
-    ${mHead('Spreadsheet Links')}
+    ${mHead(sheetsNone() ? 'Activate Access to Spreadsheets' : 'Spreadsheet Links')}
     <div class="m-body"><div class="df-loading">Spreadsheet map takes time to load. Thanks for your patience.</div></div>
     <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Close</button></div>`, true);
   // Last time's map, drawn at once, while the current one is fetched behind it.
@@ -16146,7 +16232,7 @@ function renderDriveMap(map, note){
     ? `<a class="btn btn-ghost btn-xs" href="${esc(url)}" target="_blank" rel="noopener">${label||'Open'}</a>` : '';
   const copy = url => url
     ? `<button class="btn btn-ghost btn-xs" data-act="dfcopy" data-url="${esc(url)}">Copy link</button>` : '';
-  const fileRow = f => `
+  const fileRow = f => f.off ? '' : `
     <div class="df-file">
       <div class="df-fname">📄 ${f.url
         ? `<a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.name)}</a>`
@@ -16185,6 +16271,16 @@ function renderDriveMap(map, note){
     </details>`).join('');
 
   const body = $('#modal .m-body'); if(!body) return;
+  /* Spreadsheet access asked for (b355): said "no", every file is offered to
+     activate; chose some, the rest are offered below the ones they have. */
+  const allFiles = (map.hq?[map.hq]:[]).concat(...(map.seasons||[]).map(se=>(se.files||[]).concat(se.consignFiles||[])));
+  const offFiles = allFiles.filter(f=>f.off);
+  if(offFiles.length && (sheetsNone() || !allFiles.some(f=>f.url && !f.off))){
+    body.innerHTML = `${note?`<div class="df-stale">${esc(note)}</div>`:''}${sheetsActivateHTML(map, true)}<div class="err" id="modalErr"></div>`;
+    sheetsActivateWire();
+    try{ applyLabels($('#modal')); }catch(e){}
+    return;
+  }
   /* Anyone but Universal gets only their own files, to view (b226): no folders,
      nothing to change, and the way to work on the figures is their own copy. */
   if(map.viewOnly){
@@ -16196,7 +16292,9 @@ function renderDriveMap(map, note){
       ${(map.seasons||[]).map(se=>`<div class="cash-sub">${esc(se.name)}</div>${se.files.map(fileRow).join('')}${
         se.consignFiles.length?`<div class="muted-note" style="margin-top:6px">Consignment</div>${se.consignFiles.map(fileRow).join('')}`:''}`).join('')}
       ${all.length ? '' : '<div class="cash-empty">No spreadsheets for your roles yet.</div>'}
+      ${offFiles.length ? sheetsActivateHTML(map, false) : ''}
       <div class="err" id="modalErr"></div>`;
+    if(offFiles.length) sheetsActivateWire();
     try{ applyLabels($('#modal')); }catch(e){}
     return;
   }
@@ -16212,10 +16310,12 @@ function renderDriveMap(map, note){
       ? folderHead('📁', map.root.name, map.root.url, false, 'data-act="dfroot"')
       : `<div class="df-folder"><div class="df-fname">📁 <span class="muted">Not set up yet</span></div>
            <span class="df-btns"><button class="btn btn-ghost btn-xs" data-act="dfroot">Change</button></span></div>`}
-    ${map.hq ? `<div class="cash-sub">Earthly HQ</div>${fileRow(map.hq)}` : ''}
+    ${map.hq && !map.hq.off ? `<div class="cash-sub">Earthly HQ</div>${fileRow(map.hq)}` : ''}
     <div class="cash-sub">Seasons</div>
     ${seasons || '<div class="cash-empty">No seasons yet.</div>'}
+    ${offFiles.length ? sheetsActivateHTML(map, false) : ''}
     <div class="err" id="modalErr"></div>`;
+  if(offFiles.length) sheetsActivateWire();
   // Drawn after the dialog opened, so its wording needs its pencils adding now.
   try{ applyLabels($('#modal')); }catch(e){}
 }
@@ -16969,10 +17069,23 @@ function specialityReportModal(){
   });
 }
 
+/* The codes in the order this page shows them (b355): the page's own order
+   list first (qrOrder, kept per region or SEASON), then any code not in it. */
+function qrShown(scope){
+  const all = (STATE.qr||[]).filter(q=>q.scope===SEASON || q.scope===scope);
+  const ord = ((STATE.qrOrder||{})[scope]||[]);
+  const at = id => { const i = ord.indexOf(id); return i<0 ? 1e6 : i; };
+  return all.map((q,i)=>({q,i})).sort((a,b)=>(at(a.q.id)-at(b.q.id)) || (a.i-b.i)).map(x=>x.q);
+}
+/* Event Leads and up may change the order, at any time, closed places too (b355, Gita). */
+function qrMayOrder(){
+  if(isAdmin()) return true;
+  return !!STATE && (STATE.role==='coordinator' || !!STATE.eventLead);
+}
 function qrModal(){
   // Codes shared across the tour, plus any this region added of its own.
   const scope = CUR_REGION || SEASON;
-  const mine = (STATE.qr||[]).filter(q=>q.scope===SEASON || q.scope===scope);
+  const mine = qrShown(scope);
   const cards = mine.length ? mine.map(q=>`
         <div class="qr-card">
           <div class="qr-name">${esc(q.label)}</div>
@@ -16985,9 +17098,52 @@ function qrModal(){
     ${mHead('Digital Payment QRs')}
     <div class="m-body">
       ${cards}
-      <button class="btn btn-ghost btn-sm" data-act="qredit">Manage codes</button>
+      <div class="qr-acts">
+        ${mine.length>1 && qrMayOrder() ? `<button class="btn btn-ghost btn-sm" data-act="qrorder">⇅ Change Order</button>` : ''}
+        ${isAdmin() ? `<button class="btn btn-ghost btn-sm" data-act="qredit">Manage codes</button>` : ''}
+      </div>
     </div>
     <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Close</button></div>`);
+}
+
+/* Put the codes in the order this page shows them: ↑ and ↓ beside each one. */
+function qrOrderModal(){
+  const scope = CUR_REGION || SEASON;
+  let list = qrShown(scope).map(q=>({id:q.id, label:q.label, src:q.src}));
+  const where = scope===SEASON ? 'the whole tour' : ((currentRegion()||{}).name || 'this region');
+  function draw(){
+    $('#qroList').innerHTML = list.map((q,i)=>`
+      <div class="qro-row">
+        <img class="qr-thumb" src="${esc(q.src)}" alt="">
+        <div class="qro-name">${esc(q.label)}</div>
+        <button type="button" class="btn btn-ghost btn-xs qro-mv" data-mv="-1" data-i="${i}" ${i===0?'disabled':''} aria-label="Move up">↑</button>
+        <button type="button" class="btn btn-ghost btn-xs qro-mv" data-mv="1" data-i="${i}" ${i===list.length-1?'disabled':''} aria-label="Move down">↓</button>
+      </div>`).join('');
+  }
+  openModal(`
+    ${mHead('Change Order of QR Codes')}
+    <div class="m-body">
+      <div class="hint">Move each code up or down. This is the order everyone sees on ${esc(where)}'s pages.</div>
+      <div id="qroList"></div>
+      <div class="err" id="modalErr"></div>
+    </div>
+    <div class="m-foot">
+      <button class="btn btn-ghost" data-act="qr">Cancel</button>
+      <button class="btn btn-primary" id="qroSave">Save</button>
+    </div>`);
+  draw();
+  $('#qroList').addEventListener('click', e=>{
+    const b = e.target.closest('.qro-mv'); if(!b || b.disabled) return;
+    const i = Number(b.dataset.i), j = i + Number(b.dataset.mv);
+    if(j<0 || j>=list.length) return;
+    [list[i], list[j]] = [list[j], list[i]];
+    draw();
+  });
+  $('#qroSave').addEventListener('click', ()=>{
+    const ids = list.map(q=>q.id);
+    commit({action:'qrOrder', scope, ids}, st=>{ st.qrOrder = Object.assign({}, st.qrOrder||{}, {[scope]: ids}); }, 'Order of the QR codes saved');
+    setTimeout(qrModal,0);
+  });
 }
 
 /* Add, caption or remove the codes for this page. Images are read straight into
@@ -22697,7 +22853,25 @@ function shipArriveAll(id){
   const n = items.reduce((t,i)=>t+i.qty,0);
   if(!n){ toast('Everything in this batch has already arrived.'); return; }
   const toLoc = shipLandsAt(x);
-  if(!confirm(`Mark all ${n} book${n===1?'':'s'} as arrived at ${locName(toLoc)}?`)) return;
+  const back = $('#overlay').classList.contains('show') && !!$('#modal [data-act="sharriveall"]');
+  /* Have you counted? (b355, Gita) Asked in the app's own window, never the
+     browser's, and only Submit goes on. */
+  openModal(`
+    ${mHead('Have You Counted?')}
+    <div class="m-body">
+      <div class="hint">Unless the box is a sealed, labeled box from the printer, please make sure you've opened the box and counted individual books.</div>
+      <div class="hint"><b>Be 108% sure this count is correct before you click submit.</b></div>
+      <div class="fdc-sum">${n} book${n===1?'':'s'} arriving at ${esc(locName(toLoc))}</div>
+      <div class="fdc-list">${shipBooks(x).filter(r=>r.left>0).map(r=>`<div class="fdc-row"><span class="${isAotm(r.b)?'aotm':''}">${esc(r.b.name)}</span><b>${r.left}</b></div>`).join('')}</div>
+    </div>
+    <div class="m-foot">
+      ${back ? `<button class="btn btn-ghost" data-act="shipments">Back</button>` : `<button class="btn btn-ghost" onclick="closeModal()">Cancel</button>`}
+      <button class="btn btn-primary" id="fdcGo">Submit</button>
+    </div>`);
+  $('#fdcGo').addEventListener('click', ()=>shipArriveAllGo(id, items, n, toLoc, back));
+}
+function shipArriveAllGo(id, items, n, toLoc, back){
+  closeModal();
   commit({action:'receiveShipment', shipId:id, toLoc, items, note:'Full delivery'},
     st=>{
       items.forEach(it=>{ invAdd(st, id, it.bookId, -it.qty); invAdd(st, toLoc, it.bookId, it.qty); });
@@ -22705,7 +22879,7 @@ function shipArriveAll(id){
       if(ship) ship.status='ARRIVED';
     }, 'Arrived — '+n+' book'+(n===1?'':'s')+' added at '+locName(toLoc), {keepOpen:true});
   // In the dialog, show the list again without it; on the main screen, nothing to reopen.
-  if($('#overlay').classList.contains('show')) setTimeout(shipmentsModal, 0);
+  if(back) setTimeout(shipmentsModal, 0);
 }
 
 /* The batches that belong on the screen you are looking at — only where they
@@ -25311,6 +25485,7 @@ document.addEventListener('click',e=>{
   }
   if(a==='qr'){ qrModal(); return; }
   if(a==='qredit'){ qrEditModal(); return; }
+  if(a==='qrorder'){ qrOrderModal(); return; }
   if(a==='goseason'){ goTo('season'); woJump(); return; }
   // The path's links (b293): a region opens whole, a sub-region opens as itself.
   if(a==='goregion'){ setSub('', t.dataset.id); goTo('region', t.dataset.id); return; }
