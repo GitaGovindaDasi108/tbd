@@ -29,6 +29,89 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   // What each book cost (b320): practice first, live too since b335 (Gita, 24 Nov).
   app.setBookCostOn_(true);
 
+  /* ---- Undo / redo for people, roles and each person's own settings (b361) ----
+     Gita: "ABSOLUTELY EVERY ACTION SHOULD BE ABLE TO BE UNDONE OR REDONE".
+     These live in this server's own tables, not Code.gs's, so the rows before
+     and after a change are handed to Code.gs's journal, with how to read and
+     put them back. */
+  const JX = { '@person': { table: 'person', keys: ['email'] }, '@grant': { table: 'grant_', keys: ['id'] },
+               '@request': { table: 'access_request', keys: ['email'] }, '@pref': { table: 'pref', keys: ['email', 'key'] } };
+  const jxKey = (t, r) => JX[t].keys.map(k => String(r[k] == null ? '' : r[k])).join('\u0001');
+  const jxRow = (t, r) => { if (!r) return null; const o = Object.assign({}, r); if (t === '@pref') delete o.at; return o; };
+  app.jrnExtSet_({
+    get(t, k) {
+      const x = JX[t]; if (!x) return null;
+      const v = String(k).split('\u0001');
+      return jxRow(t, exec('SELECT * FROM ' + x.table + ' WHERE ' + x.keys.map(c => c + ' = ?').join(' AND '), ...v)[0] || null);
+    },
+    put(t, k, row) {
+      const x = JX[t]; if (!x) return;
+      const v = String(k).split('\u0001');
+      exec('DELETE FROM ' + x.table + ' WHERE ' + x.keys.map(c => c + ' = ?').join(' AND '), ...v);
+      if (row) {
+        const o = Object.assign({}, row);
+        if (t === '@pref') o.at = Date.now();
+        const cols = Object.keys(o);
+        exec('INSERT INTO ' + x.table + ' (' + cols.join(', ') + ') VALUES (' + cols.map(() => '?').join(', ') + ')', ...cols.map(c => o[c]));
+      }
+      if (t === '@grant' || t === '@request') kv.setProp('shareDirty', '1');
+    }
+  });
+  const JX_PROPS = ['permTable', 'permPeople'];
+  function jxSnap(me, onlyPrefs) {
+    const out = {};
+    const add = (t, rows) => { out[t] = {}; rows.forEach(r => { out[t][jxKey(t, r)] = jxRow(t, r); }); };
+    add('@pref', exec('SELECT * FROM pref WHERE email = ?', String(me || '').toLowerCase()));
+    if (!onlyPrefs) {
+      add('@person', exec('SELECT * FROM person'));
+      add('@grant', exec('SELECT * FROM grant_'));
+      add('@request', exec('SELECT * FROM access_request'));
+      JX_PROPS.forEach(k => { out['_props:' + k] = kv.getProp(k); });
+    }
+    return out;
+  }
+  const same = (a, b) => JSON.stringify(a == null ? null : Object.keys(a).sort().map(k => [k, String(a[k])])) ===
+                         JSON.stringify(b == null ? null : Object.keys(b).sort().map(k => [k, String(b[k])]));
+  function jxDiff(b, a) {
+    const out = [];
+    Object.keys(a).forEach(t => {
+      if (t.indexOf('_props:') === 0) {
+        const k = t.slice(7), x = b[t] == null ? '' : String(b[t]), y = a[t] == null ? '' : String(a[t]);
+        if (x !== y) out.push({ t: '_props', k, b: x ? { v: x } : null, a: y ? { v: y } : null });
+        return;
+      }
+      const B = b[t] || {}, A = a[t];
+      Object.keys(A).forEach(k => { if (!same(B[k], A[k])) out.push({ t, k, b: B[k] || null, a: A[k] }); });
+      Object.keys(B).forEach(k => { if (!(k in A)) out.push({ t, k, b: B[k], a: null }); });
+    });
+    return out;
+  }
+  const PREF_WORDS = { stockOrder: 'your stock title order', contact: 'your contact details', sheets: 'your spreadsheet choice',
+    finSaved: 'your saved Finance views', pendExp: 'your Pending Expenses' };
+  function jxText(action, p) {
+    const who = String(p.name || p.email || '').slice(0, 60);
+    if (action === 'setMyPref') return 'Changed ' + (PREF_WORDS[p.key] || (/order/i.test(String(p.key)) ? 'your book order' : 'your own settings'));
+    if (action === 'setMyName') return 'Changed your name';
+    if (action === 'peopleAdd') return 'Gave ' + (who || 'someone') + ' a role' + ((people.ROLES[p.role] || {}).name ? ' (' + people.ROLES[p.role].name + ')' : '');
+    if (action === 'peopleRemove') return 'Removed a role';
+    if (action === 'peopleDecline' || action === 'adminsDecline') return 'Declined a sign-in request';
+    if (action === 'permSet') return 'Changed Permissions';
+    if (action === 'adminsRemove') return 'Took away Universal';
+    return 'Gave Universal' + (who ? ' to ' + who : '');
+  }
+  /* Runs one change, and keeps it for ↶ when anything changed. Never costs the change itself. */
+  function journaled(me, action, p, fn) {
+    const onlyPrefs = action === 'setMyPref';
+    let b = null;
+    try { b = jxSnap(me, onlyPrefs); } catch (e) { b = null; }
+    const r = fn();
+    if (b) try {
+      const ch = jxDiff(b, jxSnap(me, onlyPrefs));
+      if (ch.length) app.jrnRecord_(auth.nameOf(me), p.season, action, ch, jxText(action, p));
+    } catch (e) {}
+    return r;
+  }
+
   /* Expenses and their receipts (b238): kept and decided here, where the people are. */
   const expenses = makeExpenses({ exec, app, auth, people, places: () => places(), kv, practice: !!practice, rateNow: (f, t) => rateNow(f, t),
     // A cost kept for an expense is written by Code.gs's own saveCost/deleteCost, as the owner's app would.
@@ -165,7 +248,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     if (!linkKey && /^perm(Get|Set)$/.test(action)) {
       if (!auth.isAdmin(me)) return reply({ ok: false, error: 'Only Universal can change permissions.' });
       const parse = (k, d) => { try { return JSON.parse(kv.getProp(k) || '') || d; } catch (e) { return d; } };
-      if (action === 'permSet') {
+      if (action === 'permSet') journaled(me, action, p, () => {
         const t = people.cleanPermTable(p.table), pp = people.cleanPermPeople(p.people);
         /* In practice, who may use the practice space is the live app's to say
            (b332): this copy keeps its own, untouched. */
@@ -177,7 +260,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
         }
         kv.setProp('permTable', JSON.stringify(t));
         kv.setProp('permPeople', JSON.stringify(pp));
-      }
+      });
       const persons = {};
       auth.allGrants().forEach(g => { const x = persons[g.email] || (persons[g.email] = { email: g.email, name: g.name || g.googleName || g.email, roles: [] });
         if (x.roles.indexOf(g.role) < 0) x.roles.push(g.role); });
@@ -238,7 +321,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     }
     // Who I am, my roles, and the People panel (b222).
     if (!linkKey && /^(me|setMyName|setMyPref|people(List|Add|Remove|Decline)|emergencyLink)$/.test(action)) {
-      try { return reply({ ok: true, result: peopleAction(me, action, p) }); }
+      try { return reply({ ok: true, result: /^(me|peopleList|emergencyLink)$/.test(action) ? peopleAction(me, action, p)
+        : journaled(me, action, p, () => peopleAction(me, action, p)) }); }
       catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
     }
     const universal = !linkKey && auth.isAdmin(me);
@@ -269,10 +353,12 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     }
     if (universal && /^admins(List|Add|Approve|Decline|Remove)$/.test(action)) {
       try {
-        if (action === 'adminsAdd') auth.add(me, p.email);
-        if (action === 'adminsApprove') auth.add(me, p.email);
-        if (action === 'adminsDecline') auth.decline(p.email);
-        if (action === 'adminsRemove') auth.remove(me, p.email);
+        if (action !== 'adminsList') journaled(me, action, p, () => {
+          if (action === 'adminsAdd') auth.add(me, p.email);
+          if (action === 'adminsApprove') auth.add(me, p.email);
+          if (action === 'adminsDecline') auth.decline(p.email);
+          if (action === 'adminsRemove') auth.remove(me, p.email);
+        });
         if (action !== 'adminsList') kv.setProp('shareDirty', '1');       // who may open the spreadsheets changed
         return reply({ ok: true, result: auth.list(me) });
       } catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
