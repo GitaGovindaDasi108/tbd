@@ -192,6 +192,34 @@ tr.cbr-sub td{color:var(--muted)}
 .cl-sum{margin:10px 0 4px;font-size:12.5px;color:var(--muted)}
 .cl-ok{color:var(--green);font-weight:700} .cl-bad{color:var(--clay);font-weight:700}
 @media (max-width:560px){ .cl-row{grid-template-columns:1fr 68px 38px} .cl-exp{display:none} }
+/* Count at Close and Reconcile (b359) */
+.rc-row{display:grid;grid-template-columns:minmax(0,1fr) 74px 82px 46px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.rc-head{font-size:10px;text-transform:uppercase;letter-spacing:.5px;font-weight:700;color:var(--muted);border-bottom:1px solid var(--line-d)}
+.rc-n{font-size:12px;color:var(--muted);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rc-head .rc-n{text-align:center}
+.rc-row .cl-in{width:82px;box-sizing:border-box}
+.rc-m{font-size:13px;font-weight:600;overflow-wrap:anywhere}
+.rc-cur{font-size:10.5px;color:var(--muted);font-weight:600}
+.rc-add{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
+.rc-add select{border:1px solid var(--line-d);border-radius:7px;padding:5px 6px;font-size:12.5px;max-width:100%}
+.rc-gap{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0;font-size:13px}
+.rc-gap.done{background:#F2F8F4;border-color:#CFE3D6}
+.rc-gap.lead{background:#FDF6EA;border-color:#EDD5A8}
+.rc-gt{overflow-wrap:anywhere}
+.rc-nums{color:var(--muted);font-size:12px}
+.rc-ok{color:var(--green);font-weight:700} .rc-bad{color:var(--clay)} .rc-lead{color:#8A5A12;font-size:12px}
+.rc-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.rc-say{display:flex;gap:6px;margin-top:6px} .rc-say[hidden]{display:none} .rc-say input{flex:1;min-width:0;border:1px solid var(--line-d);border-radius:7px;padding:6px 8px;font-size:13px}
+.rc-sug{border:1px solid var(--line-d);border-left:4px solid var(--plum);border-radius:10px;padding:9px 11px;margin:7px 0;font-size:13px}
+.rc-sug.info{border-left-color:var(--line-d);background:#FAF7F0}
+.rc-st{font-weight:700;margin-bottom:3px;overflow-wrap:anywhere}
+.rc-si{margin:3px 0 0 2px;overflow-wrap:anywhere}
+.rc-sd{font-size:12px;color:var(--muted);margin:2px 0 6px;overflow-wrap:anywhere}
+.rc-why{display:block;width:100%;box-sizing:border-box;border:1px solid var(--line-d);border-radius:7px;padding:6px 8px;font-size:13px;margin:0 0 6px}
+.recon-bar{margin:8px 0;padding:8px 12px;border-radius:10px;font-size:13px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between}
+.recon-bar.todo{background:#FDF0DC;border:1px solid #E3C089;color:#6B4510}
+.recon-bar.done{background:#E8F3EC;border:1px solid #A9CDB6;color:#1F6B43}
+@media (max-width:560px){ .rc-row{grid-template-columns:minmax(0,1fr) 62px 70px 40px;gap:6px} .rc-row .cl-in{width:70px} }
 .crumb-pick{position:relative;display:inline-flex}
 /* The path as links (b293): each step a link, a ▾ beside it opens the others at that level. */
 .crumb-step{display:inline-flex;align-items:center;min-width:0;max-width:100%}
@@ -2667,7 +2695,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b357</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b359</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh" data-act="whoami" id="whoBtn" style="display:none"></button>
@@ -5656,6 +5684,7 @@ function renderAll(){
   if(STATE && !SUB_IN && curSub()) return withSub(renderAll);
   practiceBanner();
   undoBarShow();
+  if(RECON_ON){ try{ reconBar(); }catch(e){} setTimeout(()=>{ try{ reconRemind(); }catch(e){} }, 400); }
   // The build number and the status light are for Universal; others see the light only when something is wrong (b234).
   document.body.classList.toggle('is-u', !!(STATE && isAdmin()));
   setTimeout(sectionViews, 0);
@@ -6399,7 +6428,8 @@ const SN_ITEMS = {
   whmove:['⇢','Transfer Sales to an Event'],
   substock:['−','Subtract Stock'], drivefolder:['📁','Spreadsheets'], specreport:['📊','Specialty Reports'], wareports:['💬','WhatsApp Reports'], sharelinks:['🔗','Sales Links'], people:['👥','App Access'],
   editwording:['✏️','Edit Wording'], menuorder:['↕','Reorganize Menu'], practice:['🧪','Practice'], permissions:['🔐','Permissions'],
-  whoami:['👤','Profile'], myexpenses:['🧾','My Expenses'], finplaces:['📍','Edit Finance-Only Locations'], bccost:['📚','Cost per Book']
+  whoami:['👤','Profile'], myexpenses:['🧾','My Expenses'], finplaces:['📍','Edit Finance-Only Locations'], bccost:['📚','Cost per Book'],
+  closecount:['📦','Count at Close'], reconcile:['🧮','Reconcile']
 };
 /* How Reorganize Menu names the items that read differently at each level (b292). */
 const MO_NAMES = {reorderevent:['↕','Change Location Order'], editplace:['✎','Edit Location'],
@@ -6416,9 +6446,9 @@ function snTopActivity(show){
   if(b) b.style.display = show ? '' : 'none';
 }
 const SN_SECTIONS = [
-  {key:'books',    icon:'📚', label:()=>'Books',           acts:['addstock','xfer','stockorder','sections','partners','bookdisplay','eventprices']},
+  {key:'books',    icon:'📚', label:()=>'Books',           acts:['addstock','xfer','closecount','stockorder','sections','partners','bookdisplay','eventprices']},
   // "Laksmi" (Gita, 2026-10-21).
-  {key:'money',    icon:'💵', label:()=>FIN_ON ? 'Laksmi' : 'Money',           acts:['cash','costs','paytypes','prices','expenses']},
+  {key:'money',    icon:'💵', label:()=>FIN_ON ? 'Laksmi' : 'Money',           acts:['cash','reconcile','costs','paytypes','prices','expenses']},
   {key:'finance',  icon:'📈', label:()=>'Finance',         acts:['finleave','finoverview','finexpenses','finreimb','reimbset','finplaces','bccost']},
   // The place's own actions (b292: arranged like the rest; anything new of its own still shows, after these).
   {key:'level',    icon:'📍', label:snLevelLabel,          fam:'location', acts:['reorderevent','editplace','subregions','salesupload','closeplace','deleteplace']},
@@ -6454,6 +6484,7 @@ function menuOrderModal(){
      is taken out of the app, it goes here too. */
   const gone = a => a==='bookdisplay' || (a==='reimbset' && FIN_ON) || a==='fintodo' || a==='specreport' || a==='report' || a==='finleave' || (a==='costs' && FIN_ON) || (a==='viewas' && !PRACTICE)
     || (a==='fincarry' && PRACTICE) || (a==='subregions' && !SUBR_ON) || !(MO_NAMES[a] || SN_ITEMS[a])
+    || ((a==='closecount' || a==='reconcile') && !RECON_ON)
     /* b310 (Gita: "still sections showing up that don't exist"): Event Prices is
        inside Change Prices; Profile sits at the foot of
        the menu (your name, above Sign Out), so Settings has nothing in it. A
@@ -6610,6 +6641,10 @@ function renderSideNav(fams){
   if(PRACTICE && isUniv() && ME && !byKey.viewas) byKey.viewas = `<button class="btn" data-act="viewas">👁 View as</button>`;
   // Subtract Stock (b258; live since b275): wherever Add Stock is offered.
   if(byKey.addstock && !byKey.substock) byKey.substock = `<button class="btn" data-act="substock">− Subtract Stock</button>`;
+  /* Count at Close and Reconcile (b359, practice): the inventory team counts and
+     forwards the books; the sales team counts the money and answers the gaps. */
+  if(mayCloseCount() && !byKey.closecount) byKey.closecount = `<button class="btn" data-act="closecount">📦 Count at Close</button>`;
+  if(RECON_ON && CUR_LEVEL==='event' && STATE && !byKey.reconcile) byKey.reconcile = `<button class="btn" data-act="reconcile">🧮 Reconcile</button>`;
   // Transfer Sales to an Event (b324, practice): Universal, under Advanced, at every level.
   if(WHMOVE_ON && isAdmin() && ME && !byKey.whmove) byKey.whmove = `<button class="btn" data-act="whmove">⇢ Transfer Sales to an Event</button>`;
   // Dates & Repeats (b255): for now, to fill in the places made before dates were asked.
@@ -10973,6 +11008,425 @@ function closeChecklist(kind){
     <div class="cl-checkleft" id="clLeft"></div>`;
 }
 
+/* ==== Count at Close and reconciling (b359, practice; Gita, 6 Dec) ====
+   The inventory team counts the books left at an event and forwards them at
+   once (they never wait on a gap); whatever is short stays at the event as
+   "To reconcile". The sales team counts the money, every payment method and
+   currency, and the app suggests what explains each gap. They are reminded
+   each time they open the app (Gita chose: a reminder they can skip). What
+   nobody can explain goes to the Regional Lead. */
+const RECON_ON = PRACTICE;
+const reconNewId = () => 'R' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+function reconRows(loc){ return (STATE.recon||[]).filter(r=>r && r.location===loc); }
+function reconCountRow(loc){ return reconRows(loc).filter(r=>r.kind==='count').sort((a,b)=>new Date(b.ts)-new Date(a.ts))[0] || null; }
+function reconOpen(loc){ return reconRows(loc).filter(r=>r.kind!=='count' && r.status!=='done'); }
+function reconPayRows(loc){ return reconRows(loc).filter(r=>r.kind==='pay'); }
+function mayCloseCount(){
+  if(!RECON_ON || CUR_LEVEL!=='event' || !STATE) return false;
+  if(isClosedHere()) return false;
+  return isAdmin() || STATE.role==='coordinator' || !!STATE.eventLead;
+}
+function mayAcceptRecon(){ return isAdmin() || (STATE && STATE.role==='coordinator'); }
+const reconMoney = (n,cur) => { const v = Math.round((Number(n)||0)*100)/100, sym = CUR_SYM[cur]||cur;
+  const t = fmt(Math.abs(v)); return (v<0?'−':'') + (CUR_PRE[cur] ? sym+t : t+' '+sym); };
+/* What the records say each payment method holds here: payments received (a
+   pending one is not in hand yet), gifts left out, plus money already paid out
+   of the box while reconciling. */
+function reconExpected(loc){
+  const m = {}, add = (t,c,a)=>{ const k = t+'|'+c; m[k] = (m[k]||0) + a; };
+  (STATE.sales||[]).forEach(s=>{ if(!s || s.location!==loc || pendingFlag(s)) return;
+    legs(s).forEach(l=>{ if(l.type!=='Gift' && l.type) add(l.type, String(l.cur||'').toUpperCase(), l.amt); }); });
+  (STATE.cash||[]).forEach(c=>{ if(c && c.toAcct===loc && c.kind==='ADJUST' && c.purpose==='RECON') add('Cash', c.cur, Number(c.amt)||0); });
+  return m;
+}
+/* The methods to count: cash in each of the region's currencies, and every
+   method used here (or offered here), in the currency it was taken in. */
+function reconMethods(loc, extra){
+  const exp = reconExpected(loc), seen = new Set(Object.keys(exp));
+  seen.add('Cash|'+(curCurrencies()[0] || 'USD'));
+  (extra||[]).forEach(k=>seen.add(k));
+  reconPayRows(loc).forEach(r=>seen.add(r.ptype+'|'+r.cur));
+  return [...seen].map(k=>{ const [ptype,cur] = k.split('|'); return {ptype, cur, expected: Math.round((exp[k]||0)*100)/100}; })
+    .sort((a,b)=>(a.ptype==='Cash'?0:1)-(b.ptype==='Cash'?0:1) || a.ptype.localeCompare(b.ptype) || a.cur.localeCompare(b.cur));
+}
+/* A gap as it stands now. Books: what is still sitting at the event of a
+   shortfall (it drains as fixes are recorded). Money: the count against the
+   records as they are now, so every correction shows at once. */
+function reconGapNow(r){
+  if(r.kind==='book'){
+    if(r.counted > r.expected) return r.counted - r.expected;
+    return -invQty(r.location, r.bookId);
+  }
+  const e = reconExpected(r.location)[r.ptype+'|'+r.cur] || 0;
+  return Math.round((r.counted - e)*100)/100;
+}
+
+/* ---- The app's suggestions ---- */
+function reconSuggest(loc){
+  const open = reconOpen(loc).filter(r=>r.status==='open' || r.status==='lead');
+  const out = [];
+  const sales = (STATE.sales||[]).filter(s=>s && s.location===loc);
+  const pays = open.filter(r=>r.kind==='pay').map(r=>({r, g: reconGapNow(r)})).filter(x=>Math.abs(x.g)>=0.5);
+  const books = open.filter(r=>r.kind==='book').map(r=>({r, g: reconGapNow(r)})).filter(x=>x.g!==0);
+  const cashOf = c => pays.find(x=>x.r.ptype==='Cash' && x.r.cur===c);
+  const digOver = c => pays.filter(x=>x.r.ptype!=='Cash' && x.r.cur===c && x.g>0);
+  const near = (a,b) => Math.abs(a-b) < 0.5;
+  const bName = id => { const b = bookById(id); return b ? b.name : id; };
+  const saleWhat = s => { const m = s.bundle ? sales.filter(v=>v.bundle===s.bundle) : [s];
+    return (m.length>1 ? m.length+' books ('+m.map(v=>bName(v.bookId)).join(', ')+')' : bName(s.bookId)) +
+      (s.name ? ' for '+s.name : '') + ', ' + new Date(s.ts).toLocaleTimeString(LOCALE,{hour:'2-digit',minute:'2-digit'}) + (s.soldBy ? ' by '+s.soldBy : ''); };
+
+  // Money short in cash, per currency.
+  pays.filter(x=>x.r.ptype==='Cash' && x.g<0).forEach(cx=>{
+    const C = cx.r.cur, S = -cx.g, cands = [];
+    const over = digOver(C);
+    // A cash part that was really paid another way.
+    sales.forEach(s=>{
+      if(pendingFlag(s)) return;
+      const L = legs(s), ci = L.findIndex(l=>l.type==='Cash' && String(l.cur).toUpperCase()===C);
+      if(ci<0) return;
+      const a = L[ci].amt; if(!(a>0) || a > S + 0.5) return;
+      const to = over.find(o=>near(o.g, a)) || over.find(o=>o.g >= a - 0.5) || null;
+      const others = L.filter((l,i)=>i!==ci);
+      const toType = to ? to.r.ptype : (others.find(l=>l.type!=='Gift') || {}).type || '';
+      if(!toType) return;
+      const NL = others.slice(); const same = NL.find(l=>l.type===toType && String(l.cur).toUpperCase()===C);
+      if(same) same.amt = Math.round((same.amt + a)*100)/100; else NL.push({type:toType, cur:C, amt:a});
+      const split = L.length > 1;
+      cands.push({ amt:a, sale:s.saleId, score: (to && near(to.g,a) ? 3 : to ? 2 : 1) + (split ? 1 : 0),
+        title: `${split ? 'A split payment' : 'A cash sale'} was really paid by ${toType}: ${reconMoney(a,C)}`,
+        detail: `${saleWhat(s)}, recorded as ${payLabel(s)}.`,
+        check: `${toType}'s statement shows ${reconMoney(a,C)} more than the records.`,
+        fix: {type:'paytype', saleId:s.saleId, legs:NL}, row: cx.r, digRow: to ? to.r : null, digAmt: a });
+    });
+    // Change handed back in cash when a digital payment was more than the price.
+    const groups = {};
+    sales.forEach(s=>{ if(pendingFlag(s) || isGift(s)) return; const k = s.bundle || s.saleId; (groups[k] = groups[k] || []).push(s); });
+    Object.values(groups).forEach(g=>{
+      let paid = 0, price = 0, dig = '';
+      g.forEach(s=>{ legs(s).forEach(l=>{ if(String(l.cur).toUpperCase()===C && l.type!=='Gift'){ paid += l.amt; if(l.type!=='Cash') dig = l.type; } });
+        const b = bookById(s.bookId); if(b) price += (priceFor(b, C) || 0) * (Number(s.qty)||1); });
+      const e = Math.round((paid - price)*100)/100;
+      if(!dig || !(price>0) || !(e>0) || e > S + 0.5) return;
+      cands.push({ amt:e, sale:g[0].saleId, score:2,
+        title: `Change given back in cash: ${reconMoney(e,C)}`,
+        detail: `${saleWhat(g[0])} was paid ${reconMoney(paid,C)} by ${dig} for ${reconMoney(price,C)} of books.`,
+        check: `${reconMoney(e,C)} change was handed back from the cash box.`,
+        fix: {type:'change', amt:e, cur:C, text:(g.length>1 ? g.length+'-book' : bName(g[0].bookId)) + ' ' + dig + ' sale'}, row: cx.r });
+    });
+    cands.sort((a,b)=>b.score-a.score || b.amt-a.amt);
+    // Combinations that make the gap exactly come first.
+    const pool = cands.slice(0, 14), combos = [];
+    for(let i=0;i<pool.length;i++){
+      if(near(pool[i].amt, S)) combos.push([pool[i]]);
+      for(let j=i+1;j<pool.length;j++){
+        if(pool[i].sale===pool[j].sale) continue;
+        if(near(pool[i].amt + pool[j].amt, S)) combos.push([pool[i], pool[j]]);
+        for(let k=j+1;k<pool.length;k++){
+          if(pool[k].sale===pool[i].sale || pool[k].sale===pool[j].sale) continue;
+          if(near(pool[i].amt + pool[j].amt + pool[k].amt, S)) combos.push([pool[i], pool[j], pool[k]]);
+        }
+      }
+    }
+    combos.sort((a,b)=>b.reduce((t,c)=>t+c.score,0)/b.length - a.reduce((t,c)=>t+c.score,0)/a.length || a.length-b.length);
+    combos.slice(0, 3).forEach(cb=>{
+      out.push({ rank: 10, gap:`${C} cash`, items: cb,
+        title: cb.length>1 ? `Together these make exactly the ${reconMoney(S,C)} cash gap` : cb[0].title });
+    });
+    const used = new Set(combos.slice(0,3).flat());
+    cands.filter(c=>!used.has(c)).slice(0, 4).forEach(c=>out.push({ rank: 5, gap:`${C} cash`, items:[c], title:c.title }));
+    // Always possible: money paid out of the box and not recorded.
+    out.push({ rank: 1, gap:`${C} cash`, items:[{ amt:S, title:`Something was paid from the cash box: ${reconMoney(S,C)}`,
+      detail:'An auto, chai, a refund or a discount given and not recorded. Say what it was.', ask:true,
+      fix:{type:'expense', amt:S, cur:C}, row:cx.r }], title:`Something was paid from the cash box: ${reconMoney(S,C)}` });
+  });
+  // Cash over: a payment marked pending that was in fact paid.
+  pays.filter(x=>x.r.ptype==='Cash' && x.g>0).forEach(cx=>{
+    const C = cx.r.cur, O = cx.g;
+    sales.filter(s=>pendingFlag(s)).forEach(s=>{
+      const a = legs(s).filter(l=>l.type==='Cash' && String(l.cur).toUpperCase()===C).reduce((t,l)=>t+l.amt,0);
+      if(!(a>0) || a > O + 0.5) return;
+      const it = { amt:a, title:`A pending payment was paid: ${reconMoney(a,C)}`, detail:`${saleWhat(s)} is still marked pending.`,
+        check:'The buyer paid before the count.', fix:{type:'paid', saleId:s.saleId}, row:cx.r };
+      out.push({ rank: near(a,O) ? 9 : 4, gap:`${C} cash`, items:[it], title: it.title });
+    });
+  });
+  // Books short.
+  books.filter(x=>x.g<0).forEach(bx=>{
+    const r = bx.r, n = -bx.g, b = bookById(r.bookId), nm = bName(r.bookId);
+    const region = (eventsOfRegion(CUR_REGION)||[]).map(e=>e.eventId).concat([(currentRegion()||{}).whLoc]);
+    (STATE.sales||[]).filter(s=>s && s.type==='PREORDER' && !s.delivered && s.bookId===r.bookId && region.includes(s.location)).slice(0,3).forEach(s=>{
+      const it = { title:`A pre-order was handed over: ${nm}`, detail:`${saleWhat(s)} is not marked delivered.`,
+        check:'The buyer took the book.', fix:{type:'delivered', saleId:s.saleId}, row:r };
+      out.push({ rank: 8, gap: nm, items:[it], title: it.title });
+    });
+    curCurrencies().forEach(C=>{
+      const price = b ? priceFor(b, C) : 0; if(!(price>0)) return;
+      digOver(C).forEach(o=>{
+        if(o.g < price - 0.5) return;
+        const it = { title:`Sold by ${o.r.ptype} and not recorded: ${nm}, ${reconMoney(price,C)}`,
+          detail:`${o.r.ptype} has ${reconMoney(o.g,C)} more than the records.`, check:`The ${reconMoney(price,C)} is on ${o.r.ptype}'s statement.`,
+          fix:{type:'sale', legs:[{type:o.r.ptype, cur:C, amt:price}]}, row:r, digRow:o.r, digAmt:price };
+        out.push({ rank: near(o.g, price) ? 9 : 6, gap:nm, items:[it], title: it.title });
+      });
+      const cx = cashOf(C);
+      if(cx && cx.g >= price - 0.5){
+        const it = { title:`Sold for cash and not recorded: ${nm}, ${reconMoney(price,C)}`, detail:`The cash box has ${reconMoney(cx.g,C)} more than the records.`,
+          check:'The money is in the box.', fix:{type:'sale', legs:[{type:'Cash', cur:C, amt:price}]}, row:r, digRow:cx.r, digAmt:price };
+        out.push({ rank: near(cx.g, price) ? 9 : 6, gap:nm, items:[it], title: it.title });
+      }
+    });
+    const signed = sales.filter(s=>s.bookId===r.bookId && /sign/i.test(s.comments||''));
+    out.push({ rank: 3, gap:nm, items:[{ title:`Given away and not recorded: ${nm}`,
+      detail: n>1 ? `Records one gift; do it again for each copy (${n} missing).` : 'Records it as a gift.',
+      check:'Someone gave it away (temple, guest, devotee).', fix:{type:'gift', cur:curCurrencies()[0]||'USD'}, row:r, ask:true }],
+      title:`Given away and not recorded: ${nm}` });
+    if(signed.length) out.push({ rank: 2, gap:nm, info:true, items:[], title:`Taken away for signing? A ${nm} sale says “${signed[0].comments}”. That copy is already counted; a second may have gone with it.` });
+    const arrived = (STATE.stockMoves||[]).filter(m=>m && m.kind==='TRANSFER' && m.toLoc===loc && m.bookId===r.bookId && Number(m.qty)>0).slice(-1)[0];
+    if(arrived) out.push({ rank: 1, gap:nm, info:true, items:[], title:`Miscount on arrival? ${arrived.qty} came in${arrived.ts ? ' on '+new Date(arrived.ts).toLocaleDateString(LOCALE,{day:'numeric',month:'short'}) : ''}. If the box held fewer, use “I don't know” so the Regional Lead can check.` });
+  });
+  // Books over.
+  books.filter(x=>x.g>0).forEach(bx=>{
+    const nm = bName(bx.r.bookId);
+    out.push({ rank: 2, gap:nm, info:true, items:[], title:`${bx.g} more ${nm} than the records: a sale recorded on the wrong title, or a delivery not added. Explain it below, or use “I don't know”.` });
+  });
+  // Digital over with nothing else to explain it.
+  return out.sort((a,b)=>b.rank-a.rank);
+}
+
+/* ---- The inventory team: Count at Close ---- */
+function closeCountModal(){
+  const loc = CUR_LOC, here = locName(loc), reg = currentRegion() || {};
+  const titles = shelfBooks().filter(b=>invQty(loc, b.id) > 0);
+  const dests = [];
+  if(reg.whLoc) dests.push({id:reg.whLoc, name: locName(reg.whLoc)});
+  (STATE.holders||[]).filter(h=>h.regionId===CUR_REGION && !h.archived).forEach(h=>dests.push({id:h.holderId, name:h.name}));
+  eventsOfRegion(CUR_REGION).filter(e=>e.eventId!==loc && !e.closedAt).forEach(e=>dests.push({id:e.eventId, name:e.name}));
+  const last = reconCountRow(loc);
+  openModal(`
+    ${mHead('Count at Close')}
+    <div class="m-body">
+      <div class="hint">Count the books left at <b>${esc(here)}</b> and say where they are going. The counted books move there now.
+        If anything doesn't match, the difference stays here for the sales team to reconcile; it never holds up the books.</div>
+      ${last ? `<div class="warn">Already counted ${esc(new Date(last.ts).toLocaleString(LOCALE,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}${last.by?' by '+esc(last.by):''}. Count again only for books still here.</div>` : ''}
+      <div class="field"><label>Where are the books going?</label>
+        <select id="ccDest">${dests.map(d=>`<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('')}</select></div>
+      ${titles.length ? `<div class="rc-row rc-head"><div>Title</div><div class="rc-n">Records</div><div class="rc-n">Counted</div><div class="rc-n">Diff</div></div>
+      <div id="ccRows">${titles.map(b=>`<div class="rc-row">
+          <div class="cl-name ${catOfBook(b)}">${esc(b.name)}</div>
+          <div class="rc-n">${invQty(loc,b.id)}</div>
+          <input class="cl-in rc-in" type="number" min="0" inputmode="numeric" data-book="${esc(b.id)}" data-exp="${invQty(loc,b.id)}">
+          <div class="cl-diff" data-for="${esc(b.id)}"></div></div>`).join('')}</div>` : `<div class="cash-empty">No books left here to count.</div>`}
+      <div id="ccSum" class="cl-sum"></div>
+      <div class="field"><label>Note (optional)</label><input id="ccNote" type="text" placeholder="e.g. counted with Tulasi"></div>
+      <div class="err" id="modalErr"></div>
+    </div>
+    <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" id="ccGo">Forward the books</button></div>`, true);
+  const recount = ()=>{
+    let gaps = 0, blank = 0;
+    document.querySelectorAll('#modal .rc-in').forEach(i=>{
+      const cell = document.querySelector(`#modal .cl-diff[data-for="${i.dataset.book}"]`);
+      if(i.value===''){ blank++; if(cell){ cell.textContent=''; cell.className='cl-diff'; } return; }
+      const d = Math.max(0, Math.round(Number(i.value)||0)) - Number(i.dataset.exp);
+      if(d) gaps++;
+      if(cell){ cell.textContent = d===0 ? '✓' : (d>0?'+'+d:String(d)); cell.className = 'cl-diff' + (d===0?' ok':' bad'); }
+    });
+    $('#ccSum').innerHTML = blank ? `${blank} still to count.` : gaps
+      ? `<span class="cl-bad">${gaps} title${gaps===1?'':'s'} don't match.</span> The counted books go now; the difference stays here for the sales team.`
+      : `<span class="cl-ok">Everything matches.</span>`;
+  };
+  const rows = $('#ccRows'); if(rows) rows.addEventListener('input', recount);
+  recount();
+  $('#ccGo').addEventListener('click', ()=>{
+    const ins = [...document.querySelectorAll('#modal .rc-in')];
+    if(ins.some(i=>i.value==='')){ $('#modalErr').textContent = 'Enter a count for every title (0 if none).'; return; }
+    const dest = $('#ccDest').value; if(!dest){ $('#modalErr').textContent = 'Choose where the books are going.'; return; }
+    const counts = {}, ids = {}; ins.forEach(i=>{ counts[i.dataset.book] = Math.max(0, Math.round(Number(i.value)||0)); ids[i.dataset.book] = reconNewId(); });
+    const note = $('#ccNote').value.trim(), when = new Date().toISOString(), by = myName() || meLabel();
+    commit({action:'closeCount', location:loc, dest, counts, ids, note}, st=>{
+      st.recon = (st.recon||[]).filter(r=>!(r.location===loc && r.kind==='book' && r.status!=='done'));
+      st.recon.push({id:'tmpRc'+Date.now(), ts:when, location:loc, kind:'count', status:'done', by, dest, counted:0, expected:0});
+      Object.keys(counts).forEach((bk,i)=>{
+        const exp = invQty(loc, bk), got = counts[bk];
+        if(got!==exp) st.recon.push({id:ids[bk], ts:when, location:loc, kind:'book', bookId:bk, expected:exp, counted:got, status:'open', by});
+        invSet(st, dest, bk, invQty(dest, bk) + got);
+        invSet(st, loc, bk, Math.max(0, exp - got));
+      });
+    }, 'Books forwarded to ' + (dests.find(d=>d.id===dest)||{}).name);
+  });
+}
+
+/* ---- The sales team: count the money, answer the gaps ---- */
+let RECON_ASKED = new Set();       // reminded once each time the app is opened
+let RECON_EXTRA = {};             // methods added by hand, per event, until the page is left
+function reconModal(loc){
+  loc = loc || CUR_LOC;
+  const here = locName(loc), rows = reconRows(loc);
+  const pays = rows.filter(r=>r.kind==='pay'), books = rows.filter(r=>r.kind==='book');
+  const counted = pays.length > 0;
+  const methods = reconMethods(loc, RECON_EXTRA[loc]);
+  const open = reconOpen(loc);
+  const statusTxt = r => r.status==='done' ? `<span class="rc-ok">✓ ${esc(r.answer||'Done')}</span>`
+    : r.status==='lead' ? `<span class="rc-lead">With the Regional Lead${r.answer && r.answer!=='Not known' ? ': “'+esc(r.answer)+'”' : ''}</span>` : '';
+  const gapRow = r => {
+    const g = reconGapNow(r);
+    const what = r.kind==='book' ? esc((bookById(r.bookId)||{name:r.bookId}).name) : esc(r.ptype)+' <span class="rc-cur">'+esc(r.cur)+'</span>';
+    const nums = r.kind==='book' ? `records ${r.expected}, counted ${r.counted}` : `records ${reconMoney(r.status==='done' ? r.expected : r.counted - g, r.cur)}, counted ${reconMoney(r.counted, r.cur)}`;
+    const left = r.status==='done' ? '' : g===0 || Math.abs(g)<0.5 ? '<b class="rc-ok">explained</b>'
+      : r.kind==='book' ? `<b class="rc-bad">${g<0 ? Math.abs(g)+' missing' : g+' extra'}</b>` : `<b class="rc-bad">${reconMoney(Math.abs(g), r.cur)} ${g<0?'short':'over'}</b>`;
+    return `<div class="rc-gap ${r.status}" data-id="${esc(r.id)}">
+      <div class="rc-gt"><b>${what}</b> <span class="rc-nums">${nums}</span> ${left}</div>
+      ${statusTxt(r)}
+      ${r.status!=='done' ? `<div class="rc-acts">
+        <button class="btn btn-sm btn-ghost" data-rc="explain" data-id="${esc(r.id)}">Explain in words</button>
+        ${r.status!=='lead' ? `<button class="btn btn-sm btn-ghost" data-rc="lead" data-id="${esc(r.id)}">I don't know</button>` : ''}
+        ${mayAcceptRecon() ? `<button class="btn btn-sm" data-rc="accept" data-id="${esc(r.id)}">Accept the count</button>` : ''}
+        ${(r.kind==='book' && g===0) || (r.kind==='pay' && Math.abs(g)<0.5) ? `<button class="btn btn-sm btn-primary" data-rc="done" data-id="${esc(r.id)}">Mark explained</button>` : ''}
+      </div>
+      <div class="rc-say" data-say="${esc(r.id)}" hidden><input type="text" placeholder="What happened?"><button class="btn btn-sm btn-primary" data-rc="say" data-id="${esc(r.id)}">Save</button></div>` : ''}
+    </div>`;
+  };
+  const sugg = counted || books.length ? reconSuggest(loc) : [];
+  const suggHTML = sugg.length ? sugg.map((s,i)=>`<div class="rc-sug${s.info?' info':''}">
+      <div class="rc-st">${esc(s.title)}</div>
+      ${s.items.length>1 ? s.items.map(it=>`<div class="rc-si">• ${esc(it.title)}<div class="rc-sd">${esc(it.detail||'')}</div></div>`).join('')
+        : s.items.length ? `<div class="rc-sd">${esc(s.items[0].detail||'')}${s.items[0].check ? ' <i>Check: '+esc(s.items[0].check)+'</i>' : ''}</div>` : ''}
+      ${s.items.length>1 ? `<div class="rc-sd"><i>Check: ${s.items.map(it=>esc(it.check||'')).join(' And ')}</i></div>` : ''}
+      ${s.items.some(it=>it.ask) ? `<input class="rc-why" type="text" data-sug="${i}" placeholder="What was it? (optional)">` : ''}
+      ${s.items.length ? `<button class="btn btn-sm btn-primary" data-rc="apply" data-sug="${i}">${s.items.length>1 ? 'Yes, record both' : 'Yes, that\'s it'}</button>` : ''}
+    </div>`).join('') : '';
+  openModal(`
+    ${mHead('Reconcile ' + here)}
+    <div class="m-body">
+      ${(()=>{ const c = reconCountRow(loc); return c ? `<div class="hint">Books counted at close${c.by?' by '+esc(c.by):''} and sent to ${esc(locName(c.dest))}.
+        ${books.length ? '' : 'Every title matched.'}</div>` : ''; })()}
+      <div class="cash-sub">1. Count the money</div>
+      <div class="hint">Count the cash in the box (leave out any change float) and check each statement: GPay and every other method.</div>
+      <div class="rc-row rc-head"><div>Method</div><div class="rc-n">Records</div><div class="rc-n">Counted</div><div class="rc-n">Diff</div></div>
+      <div id="rcPay">${methods.map(m=>{ const prev = pays.find(r=>r.ptype===m.ptype && r.cur===m.cur);
+        return `<div class="rc-row"><div class="rc-m">${esc(m.ptype)} <span class="rc-cur">${esc(m.cur)}</span></div>
+          <div class="rc-n">${esc(reconMoney(m.expected, m.cur))}</div>
+          <input class="cl-in rc-pin" type="number" step="any" inputmode="decimal" data-t="${esc(m.ptype)}" data-c="${esc(m.cur)}" data-exp="${m.expected}" value="${prev ? prev.counted : ''}">
+          <div class="cl-diff" data-pd="${esc(m.ptype+'|'+m.cur)}"></div></div>`; }).join('')}</div>
+      <div class="rc-add"><select id="rcAddT">${curPayTypes().filter(t=>!/^(gift|mixed)$/i.test(t)).map(t=>`<option>${esc(t)}</option>`).join('')}</select>
+        <select id="rcAddC">${curCurrencies().map(c=>`<option>${esc(c)}</option>`).join('')}</select>
+        <button class="btn btn-sm btn-ghost" id="rcAdd">＋ Add a method</button></div>
+      <button class="btn btn-sm ${counted?'btn-ghost':'btn-primary'}" id="rcPaySave">${counted ? 'Save a new count' : 'Save the count'}</button>
+      ${books.length || counted ? `<div class="cash-sub">2. What doesn't match</div>
+        ${books.concat(pays.filter(r=>r.status!=='done' || r.answer!=='Matched')).map(gapRow).join('') || '<div class="cl-ok">Everything matches.</div>'}` : ''}
+      ${suggHTML ? `<div class="cash-sub">3. What might explain it</div><div class="hint">Most likely first. Each “Yes” corrects the records, with your name, in the Activity Log.</div>${suggHTML}` : ''}
+      <div class="err" id="modalErr"></div>
+    </div>
+    <div class="m-foot">${open.length ? `<button class="btn btn-ghost" onclick="closeModal()">Remind me later</button>` : ''}</div>`, true);
+  const payDiff = ()=>document.querySelectorAll('#modal .rc-pin').forEach(i=>{
+    const cell = document.querySelector(`#modal .cl-diff[data-pd="${CSS.escape(i.dataset.t+'|'+i.dataset.c)}"]`); if(!cell) return;
+    if(i.value===''){ cell.textContent=''; cell.className='cl-diff'; return; }
+    const d = Math.round((Number(i.value) - Number(i.dataset.exp))*100)/100;
+    cell.textContent = Math.abs(d)<0.005 ? '✓' : (d>0?'+':'−') + fmt(Math.abs(d)); cell.className = 'cl-diff' + (Math.abs(d)<0.005?' ok':' bad'); });
+  $('#rcPay').addEventListener('input', payDiff); payDiff();
+  $('#rcAdd').addEventListener('click', ()=>{
+    const typed = {}; document.querySelectorAll('#modal .rc-pin').forEach(i=>{ if(i.value!=='') typed[i.dataset.t+'|'+i.dataset.c] = i.value; });
+    (RECON_EXTRA[loc] = RECON_EXTRA[loc] || []).push($('#rcAddT').value+'|'+$('#rcAddC').value);
+    reconModal(loc);
+    document.querySelectorAll('#modal .rc-pin').forEach(i=>{ const v = typed[i.dataset.t+'|'+i.dataset.c]; if(v!==undefined) i.value = v; });
+    payDiff();
+  });
+  $('#rcPaySave').addEventListener('click', ()=>{
+    const items = [...document.querySelectorAll('#modal .rc-pin')].filter(i=>i.value!=='').map(i=>({id:reconNewId(), ptype:i.dataset.t, cur:i.dataset.c, expected:Number(i.dataset.exp), counted:Number(i.value)}));
+    if(!items.length){ $('#modalErr').textContent = 'Enter what you counted for at least one method.'; return; }
+    const when = new Date().toISOString(), by = myName() || meLabel();
+    commit({action:'reconPay', location:loc, items}, st=>{
+      st.recon = (st.recon||[]).filter(r=>!(r.location===loc && r.kind==='pay' && r.status!=='done'));
+      items.forEach((it,i)=>{ const same = Math.abs(it.counted-it.expected)<0.005;
+        st.recon.push({id:it.id, ts:when, location:loc, kind:'pay', ptype:it.ptype, cur:it.cur, expected:it.expected, counted:it.counted,
+          status: same?'done':'open', answer: same?'Matched':'', by}); });
+    }, 'Count saved', {keepOpen:true, onDone:()=>{}});
+    setTimeout(()=>reconModal(loc), 0);
+  });
+  const send = (row, fix, msg) => {
+    const by = myName() || meLabel();
+    commit({action:'reconFix', location:loc, id:row.id, fix, by}, st=>{
+      const r = (st.recon||[]).find(x=>x.id===row.id); if(!r) return;
+      if(fix.type==='lead'){ r.status = 'lead'; r.answer = fix.text || 'Not known'; return; }
+      if(fix.type==='accept' && r.kind==='book') invSet(st, loc, r.bookId, 0);
+      if(fix.type==='gift' || fix.type==='sale'){
+        invSet(st, loc, r.bookId, Math.max(0, invQty(loc, r.bookId) - 1));
+        (st.sales = st.sales||[]).push({saleId:'tmpS'+Date.now(), ts:new Date().toISOString(), location:loc, type:'SALE', bookId:r.bookId, qty:1,
+          p1type: fix.type==='gift' ? 'Gift' : fix.legs[0].type, p1cur: fix.type==='gift' ? (fix.cur||'') : fix.legs[0].cur, p1amt: fix.type==='gift' ? 0 : fix.legs[0].amt,
+          soldBy: by, comments:'Found when reconciling', paid:true, delivered:true});
+      }
+      if(fix.type==='paytype'){ const s = (st.sales||[]).find(x=>x.saleId===fix.saleId); if(s){ const L = fix.legs;
+        s.p1type=L[0]?L[0].type:''; s.p1cur=L[0]?L[0].cur:''; s.p1amt=L[0]?L[0].amt:0; s.p2type=L[1]?L[1].type:''; s.p2cur=L[1]?L[1].cur:''; s.p2amt=L[1]?L[1].amt:0; s.pmore=L.slice(2); } }
+      if(fix.type==='paid'){ const s = (st.sales||[]).find(x=>x.saleId===fix.saleId); if(s){ s.pending=false; s.paid=true; } }
+      if(fix.type==='delivered'){ const s = (st.sales||[]).find(x=>x.saleId===fix.saleId); if(s){ s.type='SALE'; s.delivered=true; }
+        invSet(st, loc, r.bookId, Math.max(0, invQty(loc, r.bookId) - 1)); }
+      if(fix.type==='change' || fix.type==='expense') (st.cash = st.cash||[]).push({id:'tmpC'+Date.now(), kind:'ADJUST', toAcct:loc, cur:fix.cur, amt:-fix.amt, purpose:'RECON', ts:new Date().toISOString()});
+      const book = r.kind==='book', left = book ? (r.counted>r.expected ? 1 : invQty(loc, r.bookId)) : 0;
+      if(fix.type==='note' || fix.type==='done' || fix.type==='accept' || (book ? left===0 : !fix.keepOpen)){ r.status='done'; r.answer = (r.answer ? r.answer+' · ' : '') + (fix.text || msg || 'Explained'); }
+      else r.answer = (r.answer ? r.answer+' · ' : '') + (fix.text || msg || '');
+      (fix.alsoIds||[]).forEach(id=>{ const o = (st.recon||[]).find(x=>x.id===id); if(o){ o.status='done'; o.answer='Explained with it'; } });
+    }, msg, {keepOpen:true});
+    setTimeout(()=>reconModal(loc), 0);
+  };
+  const body = document.querySelector('#modal .m-body');
+  body.addEventListener('click', e=>{
+    const b = e.target.closest('[data-rc]'); if(!b) return;
+    const act = b.dataset.rc, row = reconRows(loc).find(r=>r.id===b.dataset.id);
+    if(act==='explain'){ const box = body.querySelector(`[data-say="${CSS.escape(b.dataset.id)}"]`); if(box){ box.hidden = !box.hidden; const i = box.querySelector('input'); if(i && !box.hidden) i.focus(); } return; }
+    if(act==='say'){ const v = (body.querySelector(`[data-say="${CSS.escape(b.dataset.id)}"] input`)||{}).value || '';
+      if(!v.trim()){ $('#modalErr').textContent = 'Say what happened.'; return; }
+      send(row, {type:'note', text:v.trim()}, 'Explained'); return; }
+    if(act==='lead'){ send(row, {type:'lead', text:''}, 'Sent to the Regional Lead'); return; }
+    if(act==='done'){ send(row, {type:'done', text:'Explained by the corrections'}, 'Marked explained'); return; }
+    if(act==='accept'){ const box = body.querySelector(`[data-say="${CSS.escape(b.dataset.id)}"]`);
+      const v = box ? (box.querySelector('input').value||'').trim() : '';
+      if(!v){ if(box){ box.hidden = false; box.querySelector('input').placeholder = 'Why is the count accepted?'; box.querySelector('input').focus(); }
+        $('#modalErr').textContent = 'Say why the count is accepted, then press Accept again.'; return; }
+      send(row, {type:'accept', text:v}, 'Count accepted'); return; }
+    if(act==='apply'){
+      const s = sugg[Number(b.dataset.sug)]; if(!s) return;
+      const why = (body.querySelector(`.rc-why[data-sug="${b.dataset.sug}"]`)||{}).value || '';
+      // Each item is one fix; a money gap stays open while some of it is left.
+      let explained = 0;
+      s.items.forEach((it, k)=>{
+        const r = it.row; const fix = Object.assign({}, it.fix);
+        if(why.trim()) fix.text = why.trim();
+        if(r.kind==='pay'){ explained += it.amt || 0;
+          const g = Math.abs(reconGapNow(r)); fix.keepOpen = Math.abs(g - explained) >= 0.5; }
+        if(it.digRow){ const dg = reconGapNow(it.digRow); if(Math.abs(dg - it.digAmt) < 0.5) fix.alsoIds = [it.digRow.id]; }
+        setTimeout(()=>send(r, fix, k===s.items.length-1 ? 'Recorded' : ''), k*50);
+      });
+    }
+  });
+}
+/* The reminder: each time the app is opened, anyone who sold at an event with
+   gaps still open is asked to reconcile it (they can skip it). */
+function reconRemind(){
+  if(!RECON_ON || !STATE || !STATE.recon || $('#overlay').classList.contains('show')) return;
+  const mine = new Set((STATE.sales||[]).filter(s=>s && ((ME && s.soldById===ME.email) || (myName() && s.soldBy===myName()))).map(s=>s.location));
+  if(isSeller() && CUR_LEVEL==='event') mine.add(CUR_LOC);
+  const locs = [...new Set((STATE.recon||[]).filter(r=>r.kind!=='count' && r.status==='open').map(r=>r.location))]
+    .filter(l=>mine.has(l) && !RECON_ASKED.has(l));
+  if(!locs.length) return;
+  RECON_ASKED.add(locs[0]);
+  reconModal(locs[0]);
+}
+/* At an event: a line saying the count is done and what is left to reconcile. */
+function reconBar(){
+  let bar = document.getElementById('reconBar');
+  const show = RECON_ON && STATE && CUR_LEVEL==='event' && (reconCountRow(CUR_LOC) || reconPayRows(CUR_LOC).length);
+  if(!show){ if(bar) bar.remove(); return; }
+  if(!bar){ bar = document.createElement('div'); bar.id = 'reconBar'; bar.className = 'recon-bar';
+    const main = document.querySelector('main'), pb = document.getElementById('practiceBar');
+    main.insertBefore(bar, pb ? pb.nextSibling : main.firstChild); }
+  const open = reconOpen(CUR_LOC), counted = reconPayRows(CUR_LOC).length > 0;
+  bar.className = 'recon-bar' + (open.length || !counted ? ' todo' : ' done');
+  bar.innerHTML = `<span>${open.length ? `<b>${open.length} gap${open.length===1?'':'s'} to reconcile</b> from the count at close.`
+    : !counted ? '<b>Books counted at close.</b> The sales team still needs to count the money.' : '<b>Reconciled.</b> Books and money match or are explained.'}</span>
+    <button class="btn btn-sm ${open.length||!counted?'btn-primary':'btn-ghost'}" data-act="reconcile">${open.length||!counted ? 'Reconcile' : 'View'}</button>`;
+}
+
 function closeModalFor(kind){
   const isEvent = kind==='event';
   const id = isEvent ? CUR_LOC : CUR_REGION;
@@ -10981,7 +11435,9 @@ function closeModalFor(kind){
 
   // Everything still on the shelves, wherever it is.
   const rows = [];
-  locs.forEach(l=>{
+  // Counted already with Count at Close (b359): what is left here is the shortfall being reconciled.
+  const counted = RECON_ON && isEvent && reconCountRow(id);
+  if(!counted) locs.forEach(l=>{
     shelfBooks().forEach(b=>{
       const expected = invQty(l, b.id);
       if(!expected) return;
@@ -11001,6 +11457,8 @@ function closeModalFor(kind){
         data-key="${esc(r.loc+'|'+r.book.id)}" data-exp="${r.expected}" value="${r.expected}">
       <div class="cl-diff" data-for="${esc(r.loc+'|'+r.book.id)}"></div>
     </div>`).join('')
+    : counted ? `<div class="hint">Books were counted at close${counted.by?' by '+esc(counted.by):''} and sent to ${esc(locName(counted.dest))}.
+        ${reconOpen(id).length ? `<b>${reconOpen(id).length} gap${reconOpen(id).length===1?'':'s'}</b> still to reconcile; the event will be pending closure until then.` : 'Nothing left to reconcile.'}</div>`
     : `<div class="cash-empty">No stock left to count.</div>`;
 
   openModal(`
@@ -25887,6 +26345,8 @@ document.addEventListener('click',e=>{
   if(a==='stock' || a==='addstock'){ addStockModal(); return; }
   if(a==='substock'){ subtractStockModal(); return; }
   if(a==='whmove'){ whMoveModal(); return; }
+  if(a==='closecount'){ closeCountModal(); return; }
+  if(a==='reconcile'){ reconModal(CUR_LOC); return; }
   if(a==='addnewplace'){ addNewPlaceModal(t.dataset.then); return; }
   if(a==='transfer' || a==='externaltransfer'){ transferStockModal(); return; }
   // A closed place is read-only: refuse before anything is attempted, so the

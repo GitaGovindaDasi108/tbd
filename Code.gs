@@ -233,7 +233,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b357';
+var SERVER_BUILD = 'b359';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1130,6 +1130,9 @@ function handle(e) {
         case 'handoverCash':     doHandoverCash(params, who); break;
         case 'handoverAnswer':   doHandoverAnswer(params, who); break;
         case 'mismatchAnswer':   result = doMismatchAnswer(params, who); break;
+        case 'closeCount':       result = doCloseCount(params, who); break;
+        case 'reconPay':         doReconPay(params);         break;
+        case 'reconFix':         result = doReconFix(params, who); break;
         case 'markDelivered':    doMarkDelivered(params);    break;
         case 'setWarehouseName': doSetWarehouseName(params); break;
         case 'cashMove':         doCashMove(params);         break;
@@ -1538,6 +1541,7 @@ function stateJson_() {
   }
   if (dbHas_('_handovers')) st.handovers = handoversAll_();
   if (dbHas_('_mismatches')) st.mismatches = mismatchesAll_();
+  if (dbHas_('_recon')) st.recon = reconAll_();
   // Events' own prices (b225), only once any is set.
   var evp = eventPricesForState_();
   if (evp) st.eventPrices = evp;
@@ -1835,7 +1839,7 @@ var MUTATING_ACTIONS = {
   sell:1, sellBundle:1, donate:1, importSales:1, uncatSale:1, editSale:1, editBundle:1, deleteSale:1,
   settle:1, deliver:1, markPaid:1,
   transferBulk:1, transferExternal:1, adjustStockBulk:1, setStockBulk:1,
-  undoStockMove:1, transferMulti:1, fulfilRemote:1
+  undoStockMove:1, transferMulti:1, fulfilRemote:1, closeCount:1
 };
 
 /* Except these. Closing a place means no NEW business — but the promises it
@@ -1843,7 +1847,9 @@ var MUTATING_ACTIONS = {
    Allowing exactly these lets a partly-closed region finish settling itself,
    and it flips to fully closed the moment nothing is outstanding. */
 var SETTLING_ACTIONS = {
-  markPaid:1, giveChange:1, markDelivered:1, markDeliveredBundle:1, settle:1, deliver:1
+  markPaid:1, giveChange:1, markDelivered:1, markDeliveredBundle:1, settle:1, deliver:1,
+  // Reconciling a Count at Close (b359): explaining what is already there.
+  reconPay:1, reconFix:1
 };
 
 /* Still open business on one sale (b338, Gita: "The event is closed, but
@@ -1914,6 +1920,9 @@ function outstandingAt_(locs) {
   // A count still to look into is work left too (b224).
   var counts = mismatchesAll_().filter(function (m) { return m.status === 'open' && mine[m.location]; }).length;
   if (counts) out.counts = counts;
+  // Gaps from a Count at Close still to explain (b359).
+  var rec = reconAll_().filter(function (r) { return r.status !== 'done' && mine[r.location]; }).length;
+  if (rec) out.recon = rec;
   return out;
 }
 
@@ -2054,6 +2063,224 @@ function doMismatchAnswer(p, who) {
     answeredBy: _cashBy, answer: why });
   markDirtyRegions_([regionOfLoc_(m.location)]);
   return accept ? 'accepted' : 'resolved';
+}
+
+/* ---- Count at Close and reconciling (b359, practice; Gita, 6 Dec) ----
+   The inventory team counts the books left at an event and forwards them at
+   once: the counted books move, and any shortfall stays behind at the event
+   as "To reconcile" (the records still say they are there). The sales team
+   counts the money (every payment method and currency) and answers each gap,
+   helped by the app's suggestions. A fix is a real record (a gift, a sale, a
+   payment changed, change given, a pre-order handed over), so the shortfall
+   left at the event drains away as it is explained. Whatever nobody can
+   explain goes to the Regional Lead, who accepts it.
+
+   One row per gap: kind 'book' (bookId, expected, counted) or 'pay' (ptype,
+   cur, expected, counted). status: open | lead | done. */
+var RECON_HEADERS = ['id','ts','location','kind','bookId','ptype','cur','expected','counted','status','by','byId',
+                     'answer','answeredBy','answeredAt','note','dest'];
+function reconAll_() {
+  if (!dbHas_('_recon')) return [];
+  return objectsOf_('_recon').filter(function (r) { return r && r.id; }).map(function (r) {
+    return { id: String(r.id), ts: r.ts ? dateText_(r.ts) : '', location: String(r.location || ''), kind: String(r.kind || 'book'),
+             bookId: String(r.bookId || ''), ptype: String(r.ptype || ''), cur: String(r.cur || ''),
+             expected: Number(r.expected) || 0, counted: Number(r.counted) || 0, status: String(r.status || 'open'),
+             by: String(r.by || ''), answer: String(r.answer || ''), answeredBy: String(r.answeredBy || ''),
+             answeredAt: r.answeredAt ? dateText_(r.answeredAt) : '', note: String(r.note || ''), dest: String(r.dest || '') };
+  });
+}
+function reconEnsure_() {
+  if (!dbHas_('_recon')) dbCreate_('_recon', RECON_HEADERS);
+  dbAddCols_('_recon', RECON_HEADERS);
+}
+function reconId_(want) {
+  // The app may name the row itself, so a gap can be answered before its save comes back.
+  want = String(want || '');
+  if (/^R[A-Za-z0-9]{6,24}$/.test(want) && !reconAll_().some(function (r) { return r.id === want; })) return want;
+  return 'R' + Utilities.getUuid().replace(/-/g, '').slice(0, 10);
+}
+
+/* The inventory team's count. counts = { bookId: n }, to = where the books go. */
+function doCloseCount(p, who) {
+  var loc = String(p.location || '');
+  if (!eventById_(loc)) throw new Error('Count at Close is for an event.');
+  if (isClosedLoc_(loc)) throw new Error(locLabel_(loc) + ' is closed. Reopen it first.');
+  var to = String(p.dest || '');
+  if (!to || to === loc) throw new Error('Choose where the books are going.');
+  if (who && who.role !== 'admin' && regionOfAnyLoc_(to) !== regionOfLoc_(loc)) {
+    throw new Error('The books can go anywhere in this region. Ask Universal to send them further.');
+  }
+  if (isClosedLoc_(to)) throw new Error(locLabel_(to) + ' is closed.');
+  var counts = p.counts || {};
+  var map = loadInvMap_();
+  var moves = [], gaps = [], extra = [];
+  Object.keys(counts).forEach(function (bookId) {
+    if (!bookById_(bookId)) return;
+    var counted = Math.max(0, Math.round(Number(counts[bookId])));
+    if (isNaN(counted)) return;
+    var expected = getQty_(map, loc, bookId);
+    if (counted !== expected) gaps.push({ bookId: bookId, expected: expected, counted: counted });
+    if (counted > expected) extra.push({ bookId: bookId, qty: counted - expected, before: expected });
+    if (counted > 0) moves.push({ from: loc, to: to, bookId: bookId, qty: counted });
+  });
+  /* More counted than recorded: the extra copies are really here, so they are
+     put on the event's shelf first (with a note) and travel with the rest. The
+     gap is still listed, to be explained. */
+  if (extra.length) {
+    extra.forEach(function (x) {
+      addQty_(map, loc, x.bookId, x.qty);
+      stockMoveAppend_({ kind: 'ADJUST', toLoc: loc, bookId: x.bookId, qty: x.qty,
+        note: 'Count at Close: ' + x.qty + ' more than the records (to reconcile)', toBefore: x.before, toAfter: x.before + x.qty });
+    });
+    saveInvMap_(map);
+  }
+  if (moves.length) doTransferMulti({ moves: moves, note: 'Count at Close' + (p.note ? ' — ' + String(p.note).slice(0, 200) : '') });
+  reconEnsure_();
+  // A recount replaces the open book gaps of an earlier count here.
+  objectsOf_('_recon').forEach(function (r) {
+    if (String(r.location) === loc && String(r.kind) === 'book' && String(r.status) !== 'done') dbDelete_('_recon', { id: String(r.id) });
+  });
+  // The count itself is kept (a match leaves no gap, but it was done).
+  dbInsert_('_recon', [{ id: reconId_(), ts: new Date(), location: loc, kind: 'count', bookId: '', ptype: '', cur: '',
+    expected: 0, counted: moves.reduce(function (t, m) { return t + m.qty; }, 0), status: 'done', by: _cashBy, byId: _meEmail,
+    answer: '', answeredBy: '', answeredAt: '', note: String(p.note || '').slice(0, 300), dest: to }]);
+  if (gaps.length) {
+    dbInsert_('_recon', gaps.map(function (g) {
+      return { id: reconId_((p.ids || {})[g.bookId]), ts: new Date(), location: loc, kind: 'book', bookId: g.bookId, ptype: '', cur: '',
+               expected: g.expected, counted: g.counted, status: 'open', by: _cashBy, byId: _meEmail,
+               answer: '', answeredBy: '', answeredAt: '', note: String(p.note || '').slice(0, 300), dest: to };
+    }));
+  }
+  markDirtyRegions_([regionOfLoc_(loc)]);
+  return { gaps: gaps.length };
+}
+
+/* The sales team's count of the money: [{ ptype, cur, expected, counted }].
+   Every method counts, a match too, so the record shows it was checked. */
+function doReconPay(p) {
+  var loc = String(p.location || '');
+  if (!eventById_(loc)) throw new Error('Counting the money is for an event.');
+  var items = (p.items || []).map(function (it) {
+    return { id: it.id, ptype: String(it.ptype || '').slice(0, 60), cur: String(it.cur || '').toUpperCase().slice(0, 6),
+             expected: Math.round((Number(it.expected) || 0) * 100) / 100,
+             counted: Math.round((Number(it.counted) || 0) * 100) / 100 };
+  }).filter(function (it) { return it.ptype && it.cur; });
+  if (!items.length) throw new Error('Enter at least one amount.');
+  reconEnsure_();
+  objectsOf_('_recon').forEach(function (r) {
+    if (String(r.location) === loc && String(r.kind) === 'pay' && String(r.status) !== 'done') dbDelete_('_recon', { id: String(r.id) });
+  });
+  dbInsert_('_recon', items.map(function (it) {
+    var same = Math.abs(it.counted - it.expected) < 0.005;
+    return { id: reconId_(it.id), ts: new Date(), location: loc, kind: 'pay', bookId: '', ptype: it.ptype, cur: it.cur,
+             expected: it.expected, counted: it.counted, status: same ? 'done' : 'open', by: _cashBy, byId: _meEmail,
+             answer: same ? 'Matched' : '', answeredBy: same ? _cashBy : '', answeredAt: same ? new Date() : '', note: '', dest: '' };
+  }));
+  markDirtyRegions_([regionOfLoc_(loc)]);
+}
+
+/* One answer to a gap. fix.type:
+   gift | sale       a book given away / sold and never recorded (sale: legs)
+   delivered        an undelivered pre-order handed over (saleId)
+   paytype          a recorded sale paid another way (saleId, legs)
+   change | expense money paid out of the box (amt, cur, text)
+   paid             a pending payment that was in fact paid (saleId)
+   note             explained, records unchanged
+   lead             nobody knows: to the Regional Lead
+   accept           Regional Lead (or above): the count stands
+   done             close the row (its gap is explained) */
+function doReconFix(p, who) {
+  reconEnsure_();
+  var row = reconAll_().filter(function (r) { return r.id === String(p.id || ''); })[0];
+  if (!row) throw new Error('That gap is no longer listed.');
+  if (who.role !== 'admin' && String(p.location || '') !== row.location) throw new Error('That gap is at another place.');
+  if (row.status === 'done') return 'done';             // already answered (a resend)
+  var loc = row.location, f = p.fix || {}, t = String(f.type || '');
+  var by = String(p.by || _cashBy || '');
+  var why = String(f.text || '').trim().slice(0, 300);
+  var stamp = function (status, answer) {
+    dbUpdate_('_recon', { id: row.id }, { status: status, answer: String(answer || '').slice(0, 300),
+      answeredBy: _cashBy || by, answeredAt: new Date() });
+  };
+  var saleRow = function (id) {
+    var s = objectsOf_('_sales').filter(function (r) { return String(r.saleId) === String(id || ''); })[0];
+    if (!s || String(s.location) !== loc) throw new Error('That sale is not at ' + locLabel_(loc) + '.');
+    return s;
+  };
+  var note = 'Found when reconciling' + (why ? ': ' + why : '');
+  if (t === 'gift' || t === 'sale') {
+    var bookId = String(f.bookId || row.bookId);
+    var legs = t === 'gift' ? [{ type: 'Gift', cur: String(f.cur || row.cur || ''), amt: 0 }] : (f.legs || []);
+    if (t === 'sale' && !legs.length) throw new Error('Say how it was paid.');
+    doSell({ location: loc, bookId: bookId, legs: legs, by: by, comments: note, override: true });
+  } else if (t === 'delivered') {
+    doMarkDelivered({ saleId: String(f.saleId || ''), fromLoc: loc, fromStock: true });
+  } else if (t === 'paytype') {
+    var s = saleRow(f.saleId);
+    var L = normalizeLegs_(f.legs || []);
+    if (!L.length) throw new Error('Say how it was paid.');
+    doEditSale({ saleId: String(s.saleId), legs: L, pending: truthyCell_(s.pending), dueamt: Number(s.dueamt) || 0,
+                 duecur: String(s.duecur || ''), by: by,
+                 comments: (String(s.comments || '') ? String(s.comments) + ' · ' : '') + 'Payment corrected when reconciling' });
+  } else if (t === 'paid') {
+    doMarkPaid({ saleId: String(saleRow(f.saleId).saleId) });
+  } else if (t === 'change' || t === 'expense') {
+    var amt = Math.round((Number(f.amt) || 0) * 100) / 100;
+    var cur = String(f.cur || row.cur || '').toUpperCase();
+    if (!(amt > 0) || !cur) throw new Error('Enter the amount.');
+    cashAppend_({ kind: 'ADJUST', toAcct: loc, cur: cur, amt: -amt, purpose: 'RECON',
+      note: (t === 'change' ? 'Change given back from the cash box' : 'Paid from the cash box') + (why ? ': ' + why : '') + ' (found when reconciling)' });
+    markDirtyRegions_([regionOfLoc_(loc)]);
+  } else if (t === 'note') {
+    if (!why) throw new Error('Say what happened.');
+  } else if (t === 'lead') {
+    stamp('lead', why || 'Not known');
+    return 'lead';
+  } else if (t === 'accept') {
+    var mayAccept = who.role === 'admin' || (who.role === 'coordinator' && whoLocs_(who).indexOf(loc) >= 0);
+    if (!mayAccept) throw new Error('Only the Regional Lead (or someone above) can accept a count.');
+    if (!why) throw new Error('Say why the count is accepted.');
+    if (row.kind === 'book') {
+      var map = loadInvMap_(), before = getQty_(map, loc, row.bookId);
+      if (before > 0) {
+        setQty_(map, loc, row.bookId, 0);
+        stockMoveAppend_({ kind: 'ADJUST', toLoc: loc, bookId: row.bookId, qty: -before,
+          note: 'Count at Close accepted — ' + why, toBefore: before, toAfter: 0 });
+        saveInvMap_(map);
+      }
+    }
+    stamp('done', 'Count accepted — ' + why);
+    markDirtyRegions_([regionOfLoc_(loc)]);
+    return 'done';
+  } else if (t !== 'done') {
+    throw new Error('Unknown answer.');
+  }
+  /* Answered: the row stays open while some of its gap is left (a book row
+     drains as its shortfall is recorded); "done" or a full answer closes it. */
+  var left = reconLeft_(row);
+  var label = ({ gift: 'Recorded as a gift', sale: 'Recorded the sale', delivered: 'Pre-order handed over',
+    paytype: 'Payment corrected', paid: 'Marked paid', change: 'Change given back', expense: 'Paid from the box' })[t];
+  var said = label ? label + (why ? ' (' + why + ')' : '') : (why || 'Explained');
+  if (t === 'change' || t === 'expense') said = label + ': ' + f.amt + ' ' + String(f.cur || row.cur || '').toUpperCase() + (why ? ' (' + why + ')' : '');
+  var all = (row.answer ? row.answer + ' · ' : '') + said;
+  if (t === 'note' || t === 'done' || left === 0 || (row.kind === 'pay' && !f.keepOpen)) stamp('done', all);
+  else dbUpdate_('_recon', { id: row.id }, { answer: all.slice(0, 300) });
+  /* One fix can explain more than one gap (cash short and GPay over by the
+     same sale): the app names the others, and they close with it. */
+  (f.alsoIds || []).forEach(function (oid) {
+    var o = reconAll_().filter(function (r) { return r.id === String(oid) && r.location === loc && r.status !== 'done'; })[0];
+    if (o) dbUpdate_('_recon', { id: o.id }, { status: 'done', answer: 'Explained with the ' + (row.kind === 'pay' ? row.ptype + ' ' + row.cur : 'book') + ' gap',
+      answeredBy: _cashBy || by, answeredAt: new Date() });
+  });
+  return 'ok';
+}
+/* How much of a book gap is still unexplained: the shortfall still sitting at
+   the event (surplus rows wait for an answer). Money rows are worked out by
+   the app from the records, so they close when answered. */
+function reconLeft_(row) {
+  if (row.kind !== 'book') return null;
+  if (row.counted > row.expected) return null;
+  return getQty_(loadInvMap_(), row.location, row.bookId);
 }
 
 /* The currencies a region's money is in: its own list, and any its sales, debts
@@ -2865,7 +3092,9 @@ var SELLER_ACTIONS = {
   editSale:1, editBundle:1, deleteSale:1,
   // The name, phone and notes on a sale, even at a closed place (b322).
   editSaleNotes:1,
-  settle:1, deliver:1, markPaid:1
+  settle:1, deliver:1, markPaid:1,
+  // The sales team counts the money and answers the gaps (b359, checked inside).
+  reconPay:1, reconFix:1
 };
 var COORD_EXTRA = {
   transferBulk:1, createEvent:1, adjustStockBulk:1, setStockBulk:1, closeLocation:1, saveCloseDraft:1,
@@ -2886,7 +3115,9 @@ var COORD_EXTRA = {
   // An event's own prices, at one of its events (checked inside, b225).
   setEventPrices:1,
   // A closing count that differs, at one of its events (checked inside, b224).
-  mismatchAnswer:1
+  mismatchAnswer:1,
+  // Count at Close (b359): the inventory team's count, forwarding the books.
+  closeCount:1
 };
 
 /* Who is holding this link, and what they can see.
@@ -3036,7 +3267,9 @@ function assertAllowed_(who, action, params) {
            // Track Cash for every lead: season, region, event (b319, Gita).
            ((who.role === 'coordinator' || who.eventLead) && LEAD_CASH[action]) ||
            // The order of the payment QRs: Event Leads and up, their own region's page (b355).
-           ((who.role === 'coordinator' || who.eventLead) && action === 'qrOrder');
+           ((who.role === 'coordinator' || who.eventLead) && action === 'qrOrder') ||
+           // Count at Close (b359): Event Leads too, at their own events.
+           (who.eventLead && action === 'closeCount');
   if (!ok) throw new Error('That action is not available on this link.');
   if (action === 'qrOrder' && !whoHasRegion_(who, params.scope)) {
     throw new Error('You can change the order of the codes only on your own region\'s pages.');
@@ -4003,7 +4236,7 @@ var TABLE_KEYS_ = {
   _holders: ['holderId'], _shipments: ['shipId'], _regions: ['regionId'],
   _seasons: ['seasonId'], _prices: ['regionId', 'bookId', 'cur'], _events: ['eventId'],
   _inventory: ['location', 'bookId'], _sales: ['saleId'], _cash: ['id'], _org: ['id'],
-  _stockmoves: ['id'], _activity: ['id'], _handovers: ['id'], _mismatches: ['id'],
+  _stockmoves: ['id'], _activity: ['id'], _handovers: ['id'], _mismatches: ['id'], _recon: ['id'],
   _expenses: ['id']          // b238: kept by the server (server/src/expenses.js), never written here
 };
 
@@ -4895,6 +5128,11 @@ function readState() {
         if (m.status !== 'open') return;
         var o = out[m.location] || (out[m.location] = { owed: 0, undelivered: 0 });
         o.counts = (o.counts || 0) + 1;
+      });
+      reconAll_().forEach(function (r) {
+        if (r.status === 'done') return;
+        var o = out[r.location] || (out[r.location] = { owed: 0, undelivered: 0 });
+        o.recon = (o.recon || 0) + 1;
       });
       return out;
     })(),
@@ -10522,6 +10760,12 @@ function describe_(action, p, result, moves, who) {
     case 'setKey': case 'sellerLink': d = { text: 'Changed a share link' }; break;
     case 'setDriveFolder': case 'setSeasonFolder': d = { text: 'Changed where the spreadsheets are filed' }; break;
     case 'descriptionsSheet': d = { text: 'Made the AI Descriptions spreadsheet' }; break;
+    case 'closeCount':
+      d = { text: 'Count at Close at ' + locLabel_(p.location) + ': books forwarded to ' + locLabel_(p.dest) +
+                  (result && result.gaps ? ' (' + plural_(result.gaps, 'title') + ' to reconcile)' : ' (everything matched)') }; break;
+    case 'reconPay': d = { text: 'Counted the money at ' + locLabel_(p.location) }; break;
+    case 'reconFix': d = { text: 'Reconciled a gap at ' + locLabel_(p.location) + ': ' + String((p.fix || {}).type || '') +
+                  ((p.fix || {}).text ? ' — “' + String(p.fix.text) + '”' : '') }; break;
     case 'mismatchAnswer':
       d = { text: (String(p.accept) === 'true' || p.accept === true ? 'Accepted a closing count' : 'Settled a closing count') +
                   ' — “' + String(p.answer || '') + '”' + (mv ? ' (' + mv + ')' : ''), undo: movesUndo }; break;
