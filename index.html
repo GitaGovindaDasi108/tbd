@@ -2667,7 +2667,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b356</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b357</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh" data-act="whoami" id="whoBtn" style="display:none"></button>
@@ -14238,7 +14238,7 @@ function finExpList(){
    rickshaws, I will have always paid 400 for those rickshaws even though the
    books later on might get moved." The expense's share can move with the
    books; what is paid back, and shown as paid back, is always the original. */
-const RB_FIX_ON = PRACTICE;
+const RB_FIX_ON = true;   // b356 practice; live since b357 (Gita, 6 Dec)
 const rbFix = x => RB_FIX_ON && x && x.rb0 ? Object.assign({}, x, {amt:x.rb0.amt, usd:x.rb0.usd}) : x;
 function finExpTotals(list){
   const T = {all:0, due:0, dueN:0, dueOut:{}};
@@ -23579,7 +23579,7 @@ function holderEditModal(id){
    "non-standard box") or mixed (several titles, each with its number). The
    app adds up how many of each title arrive, numbers the boxes, and reminds
    the person to write each number on its box. On arrival they are books. */
-const BOX_ON = PRACTICE;
+const BOX_ON = true;   // b356 practice; live since b357 (Gita, 6 Dec)
 const BOX_STD = {big:12, aotm:40};
 const BOX_KIND = {big:'Big Books', aotm:'Adventures', other:'Other'};
 function boxNewRow(cat){ return cat==='mixed' ? {cat:'mixed', n:'1', items:[{b:'', q:''}]} : {cat:'single', kind:'big', b:'', n:'', ns:false, per:''}; }

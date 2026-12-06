@@ -114,7 +114,7 @@ const API = 'http://api.test/';
       await go(pg, 'region', 'rg_in', 'wh_in');
       await pg.evaluate(() => transferStockModal({ fromLoc: 'wh_in', toLoc: 'wh_b' })); await pg.waitForTimeout(1500);
       await pg.selectOption('#xfTravel', 'travel'); await pg.waitForTimeout(400);
-      t.push([w + 'px live: no box question on the live app', !(await pg.$('#xfPack'))]);
+      t.push([w + 'px live (b357): the box question is on the live app too', !!(await pg.$('#xfPack'))]);
       await pg.selectOption('#xfCourier', 'shipping'); await pg.waitForTimeout(200);
       t.push([w + 'px live: Shipping Company asks for the receiving devotee and their phone', await pg.evaluate(() => !!document.querySelector('#xfShipping [data-k="receiver"]') && !!document.querySelector('#xfShipping [data-k="receiverPhone"]'))]);
       await pg.fill('#xfShipping [data-k="receiver"]', 'Radha Dasi');
@@ -230,10 +230,12 @@ const API = 'http://api.test/';
       t.push([w + 'px practice: the WhatsApp report has Due (400) and Fulfilled', /\*Reimbursements Due\*/.test(wa) && /Rickshaws - .*400/.test(wa) && /\*Reimbursements Fulfilled\*/.test(wa) && /Taxi to the hall/.test(wa)]);
       await pg.context().close();
 
-      // ---- LIVE: reimbursements unchanged ----
+      // ---- LIVE (b357): reimbursements fixed there too ----
       pg = await open('owner@example.com', 'The Owner', w);
       await pg.evaluate(() => finGo('reimb', '')); await pg.waitForTimeout(2500);
-      t.push([w + 'px live: reimbursements unchanged (Pending / Paid back tabs, no side-by-side)', await pg.evaluate(() => !document.querySelector('#fpBody .rb-two') && [...document.querySelectorAll('#fpBody .fin-tab')].some(b => /^Paid back/.test(b.textContent.trim())))]);
+      t.push([w + 'px live (b357): Due and Fulfilled side by side, the reimbursement stays 400', await pg.evaluate(() => document.querySelectorAll('#fpBody .rb-two .rb-col').length === 2 && rbFix(finExpList().find(y => y.id === 'Xrick1')).amt === 400 && /400/.test(document.querySelector('#fpBody .rb-col').textContent))]);
+      t.push([w + 'px live (b357): …the page fits', await fits(pg)]);
+      await pg.screenshot({ path: shot('reimb-live-' + w), fullPage: true });
       await pg.context().close();
     }
   } finally { await browser.close(); }
