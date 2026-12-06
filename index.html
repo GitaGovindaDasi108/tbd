@@ -403,7 +403,7 @@ button.sc-transit:hover{color:#1F4F86}
 .pt-row.pt-head .pt-hl{flex:1}
 .pt-sub{padding-left:24px !important}
 .pt-none{font-size:12px;color:var(--muted);padding:4px 0}
-.pt-ind{background:none;border:1px solid var(--line-d);border-radius:6px;font-size:12px;line-height:1;padding:3px 6px;cursor:pointer;color:var(--plum)}
+.pt-ind,.pt-ren{background:none;border:1px solid var(--line-d);border-radius:6px;font-size:12px;line-height:1;padding:3px 6px;cursor:pointer;color:var(--plum)}
 .pt-row input{width:17px;height:17px}
 .rp-add{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
 .rp-add input{flex:1 1 180px;border:1px solid var(--line-d);border-radius:8px;padding:7px 9px;font-size:12.5px}
@@ -2667,7 +2667,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b357</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b358</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh" data-act="whoami" id="whoBtn" style="display:none"></button>
@@ -9161,6 +9161,25 @@ function askSure(msg, yes){
     document.body.appendChild(ov);
   });
 }
+/* A small window asking for one line of text (b358): answers the text, or null on Cancel. */
+function askText(title, label, value, yes){
+  return new Promise(res=>{
+    const ov = document.createElement('div'); ov.className = 'overlay show sure-ov';
+    ov.innerHTML = `<div class="modal" role="dialog">${mHead(esc(title))}<div class="m-body"><div class="field"><label></label><input type="text" class="ask-in" maxlength="60"></div><div class="err ask-err"></div></div>
+      <div class="m-foot"><button class="btn btn-ghost" data-ask="0">Cancel</button><button class="btn btn-primary" data-ask="1"></button></div></div>`;
+    ov.querySelector('label').textContent = label;
+    const inp = ov.querySelector('.ask-in'); inp.value = value || '';
+    ov.querySelector('[data-ask="1"]').textContent = yes || 'Save';
+    const x = ov.querySelector('h3 .x'); if(x){ x.removeAttribute('onclick'); x.dataset.ask = '0'; }
+    const done = ok => { const v = inp.value.replace(/[,\s]+/g,' ').trim();
+      if(ok && !v){ ov.querySelector('.ask-err').textContent = 'Type a name first.'; return; }
+      ov.remove(); res(ok ? v : null); };
+    ov.addEventListener('click', e=>{ const b = e.target.closest('[data-ask]'); if(b) done(b.dataset.ask==='1'); });
+    inp.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); done(true); } });
+    document.body.appendChild(ov);
+    setTimeout(()=>{ try{ inp.focus(); inp.select(); }catch(e){} }, 30);
+  });
+}
 /* ---- Photos and files on every note (b356, Gita: "Anywhere there is a
    note, allow the user to add a picture") ----
    Every Note / Notes / Comments box gets "📎 Add photo or file". The file is
@@ -9659,8 +9678,10 @@ function bindMixedPay(totalIn, onChange, opts){
   const gift = !(opts && opts.noGift);
   const curs = curCurrencies();
   const types = curPayTypes().filter(t=>t!=='Gift');
-  let L = [{type:types[0]||'Cash', cur:curs[0]||'USD', amt:'', touched:false},
-           {type:types[1]||types[0]||'Cash', cur:curs.includes('USD')&&curs[0]!=='USD'?'USD':(curs[1]||curs[0]||'USD'), amt:'', touched:false}];
+  // Every part starts in the place's own currency (b358, Gita: "all payment types should automatically default to the native currency").
+  const nat = defaultCur();
+  let L = [{type:types[0]||'Cash', cur:nat, amt:'', touched:false},
+           {type:types[1]||types[0]||'Cash', cur:nat, amt:'', touched:false}];
   const r2 = n => Math.round(n*100)/100;
   function totalFor(cur){
     const t = Number(totalIn(cur))||0; if(t) return t;
@@ -9750,7 +9771,7 @@ function bindMixedPay(totalIn, onChange, opts){
   draw();
   return {
     legs: ()=>L.map(l=>({type:l.type, cur:l.cur, amt:Number(l.amt)||0})).filter(l=>l.amt>0 || l.type==='Gift'),
-    set: legs=>{ L = legs.map(l=>({type:l.type, cur:l.cur, amt:l.amt, touched:true})); while(L.length<2) L.push({type:types[0]||'Cash', cur:curs[0]||'USD', amt:'', touched:false}); draw(); },
+    set: legs=>{ L = legs.map(l=>({type:l.type, cur:l.cur, amt:l.amt, touched:true})); while(L.length<2) L.push({type:types[0]||'Cash', cur:nat, amt:'', touched:false}); draw(); },
     // Everything entered, converted into one currency.
     paidIn: cur=>L.reduce((t,l)=>t + convCur(Number(l.amt)||0, l.cur, cur), 0),
     firstCur: ()=>L[0].cur,
@@ -9895,7 +9916,7 @@ function saleModal(opts){
           <div class="field"><label>Phone${isPre?'':' (optional)'}</label><input id="cphone" type="tel" inputmode="tel" placeholder="+48 123 456 789 (include the +)"></div>
         </div>
       </div>
-      <div class="field"><label>CHANGE <b>WE</b> OWE <span class="muted-note">(optional)</span></label>
+      <div class="field" id="chgField"><label>CHANGE <b>WE</b> OWE <span class="muted-note">(optional)</span></label>
         <div class="mixrow">
           <input id="chgamt" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0">
           <select id="chgcur">${curOptions()}</select>
@@ -9969,6 +9990,8 @@ function saleModal(opts){
      in "full" and "part" it is money received, in "none" it is money expected. */
   function applyPayMode(){
     $('#dueBox').style.display = payMode==='part' ? 'block' : 'none';
+    // Nothing handed over yet, so no change to give back (b358, Gita).
+    const cf = $('#chgField'); if(cf) cf.style.display = payMode==='none' ? 'none' : '';
     $('#payHint').textContent =
       payMode==='full' ? 'The whole amount has been collected.'
       : payMode==='part' ? 'Some has been collected; the rest is still owed.'
@@ -10042,7 +10065,7 @@ function saleModal(opts){
     const name=$('#cname').value.trim(), phone=cleanPhone($('#cphone').value), comments=$('#ccomments').value.trim();
     // The reverse of a part payment: they handed over more than the price and we
     // could not break it, so we owe them the difference.
-    const changeamt = Math.max(0, Number(($('#chgamt')||{}).value)||0);
+    const changeamt = payMode==='none' ? 0 : Math.max(0, Number(($('#chgamt')||{}).value)||0);
     const changecur = changeamt ? (($('#chgcur')||{}).value || pcur.value) : '';
     if(changeamt>0 && !name){$('#modalErr').textContent='Add a name so the change can be traced back to them.';return;}
     if(payMode==='part' && dueamt<=0){$('#modalErr').textContent='Enter how much is still owed, or choose "Paid in full".';return;}
@@ -10265,7 +10288,7 @@ function bundleModal(edit){
           <div class="field"><label id="phoneLbl">Phone (optional)</label><input id="cphone" type="tel" inputmode="tel" placeholder="+48 123 456 789 (include the +)"></div>
         </div>
       </div>
-      <div class="field"><label>CHANGE <b>WE</b> OWE <span class="muted-note">(optional)</span></label>
+      <div class="field" id="chgField"><label>CHANGE <b>WE</b> OWE <span class="muted-note">(optional)</span></label>
         <div class="mixrow">
           <input id="chgamt" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0">
           <select id="chgcur">${curOptions()}</select>
@@ -10366,6 +10389,7 @@ function bundleModal(edit){
 
   function applyPayMode(){
     $('#dueBox').style.display = payMode==='part' ? 'block' : 'none';
+    const cf = $('#chgField'); if(cf) cf.style.display = payMode==='none' ? 'none' : '';   // b358
     $('#amtLabel').textContent = payMode==='none' ? 'Amount expected' : 'Amount received';
     $('#payHint').textContent =
       payMode==='full' ? 'The whole amount has been collected.'
@@ -10557,7 +10581,7 @@ function bundleModal(edit){
     const duecur = payMode==='part' ? $('#duecur').value : '';
     const name=$('#cname').value.trim(), phone=cleanPhone($('#cphone').value), comments=$('#ccomments').value.trim();
     // What we could not break, owed back to them.
-    const changeamt = Math.max(0, Number(($('#chgamt')||{}).value)||0);
+    const changeamt = payMode==='none' ? 0 : Math.max(0, Number(($('#chgamt')||{}).value)||0);
     const changecur = changeamt ? (($('#chgcur')||{}).value || defaultCur()) : '';
     if(payMode==='part' && dueamt<=0){ $('#modalErr').textContent='Enter how much is still owed, or choose "Paid in Full".'; return; }
     if((pre.length>0 || payMode!=='full') && !name){ $('#modalErr').textContent='Add a name so the pre-order or balance can be traced.'; return; }
@@ -21504,6 +21528,7 @@ function ptCurSelect(type){
   return `<select class="pt-cur" data-type="${esc(type)}" title="The currency ${esc(type)} always arrives in">
     <option value="">—</option>${list.map(c=>`<option value="${esc(c)}" ${c===cur?'selected':''}>${esc(c)}</option>`).join('')}</select>`;
 }
+const PT_RENAME_ON = true;   // b358: live (Gita asked for it on live)
 function payTypesModal(){
   const isEvent = CUR_LEVEL==='event';
   const reg = currentRegion();
@@ -21567,6 +21592,7 @@ function payTypesModal(){
   const mv = '<span class="pt-move" data-mv="up" title="Move up">▲</span><span class="pt-move" data-mv="down" title="Move down">▼</span>';
   const rowHTML = (t, dig) => `<div class="pt-row${dig?' pt-sub':''}" data-t="${esc(t)}">${mv}
       <label class="pt-lbl"><input type="checkbox" class="pt-box" value="${esc(t)}" ${on[t]?'checked':''}><span>${esc(t)}</span></label>
+      ${PT_RENAME_ON && isUniv() && !/^(mixed|gift)$/i.test(t) ? `<button type="button" class="pt-ren" data-ren="1" title="Change the name of ${esc(t)}">✎</button>` : ''}
       <button type="button" class="pt-ind" data-ind="${dig?'out':'in'}" title="${dig?'Stand on its own':'Put under Digital Payments'}">${dig?'⇤':'⇥'}</button>
       ${ptCurSelect(t)}</div>`;
   const drawPt = () => {
@@ -21580,6 +21606,7 @@ function payTypesModal(){
   $('#ptList').addEventListener('click', e=>{
     const row = e.target.closest('.pt-row'); if(!row) return;
     const t = row.dataset.t, inGrp = t!==undefined && grp.group.includes(t);
+    if(e.target.closest('.pt-ren')){ ptRename(t); return; }
     const ind = e.target.closest('.pt-ind');
     if(ind){
       const ui = units.indexOf(grp);
@@ -21595,6 +21622,23 @@ function payTypesModal(){
     drawPt();
   });
 
+  /* Changing a payment type's name (b358, Gita: "I need to be able to edit
+     payment type names"). It changes everywhere at once: every sale paid that
+     way, every place's list, its currency. The same as a merge on the server,
+     so it is undone from the Activity Log. */
+  async function ptRename(from){
+    const to = await askText('Change Payment Type Name', 'New name for “' + from + '”', from, 'Save');
+    if(!to || to===from) return;
+    const have = dupFind(to, allPayTypes().concat(known).filter(x=>x!==from));
+    const name = have || to;
+    const ok = have
+      ? await askSure('“' + have + '” is already a payment type. Put everything paid by “' + from + '” under “' + have + '”?\n\nAmounts and dates stay as they are. You can undo this in the Activity Log.', 'Merge')
+      : await askSure('Change “' + from + '” to “' + name + '” everywhere in the app?\n\nEvery sale paid by ' + from + ', and every list of payment types that has it, will say ' + name +
+        ' instead. Amounts and dates stay as they are. You can undo this in the Activity Log.', 'Change');
+    if(!ok) return;
+    // Saved straight away; the window opens again with the new name in it.
+    if(await commitSync({action:'mergePayType', from, to:name, rename:!have}, '“' + from + '” is now “' + name + '”')) payTypesModal();
+  }
   $('#ptNew').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); $('#ptAdd').click(); } });
   /* Answers false when nothing was added. A name written differently from a
      payment type already in the app (b349, Gita: "gpay when there was a GPay")
