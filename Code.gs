@@ -243,7 +243,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b370';
+var SERVER_BUILD = 'b372';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -7084,7 +7084,7 @@ function doSellBundle(p) {
      in the same proportion: the transaction total came out right, but the money
      credited to each title did not. */
   var legs = normalizeLegs_(p.legs || []);
-  /* Paid more than the books cost (b370, Gita: "someone paid 13000 for 6 books
+  /* Paid more than the books cost (b371, Gita: "someone paid 13000 for 6 books
      using UPI. The total should've been 12900… I want to keep the UPI entry as
      13000, but I want the numbers to show 12900 for the books and then 100 as
      donation"). The extra comes off each payment in proportion and becomes a
@@ -7164,7 +7164,7 @@ function doSellBundle(p) {
       usdActual: usdParts[i]
     });
   });
-  // The extra paid, as a donation in the same transaction (b370).
+  // The extra paid, as a donation in the same transaction (b371).
   if (donLegs.length) {
     appendSale_({
       saleId: bundleId + '_d',
@@ -7181,7 +7181,7 @@ function doSellBundle(p) {
   }
   markDirty_(loc);
 }
-/* The extra paid over the books' price, kept as a donation (b370). */
+/* The extra paid over the books' price, kept as a donation (b371). */
 function extraDon_(p) {
   var n = Math.round((Number(p && p.extraDon) || 0) * 100) / 100;
   return n > 0 && !p.pending ? n : 0;
@@ -7352,8 +7352,10 @@ function doDeleteBundle(p) {
 
 function doMarkPaidBundle(p) {
   var members = bundleMembers_(p.bundle);
-  members.forEach(function (m) { doMarkPaid({ saleId: String(m.saleId) }); });
+  members.forEach(function (m) { doMarkPaid({ saleId: String(m.saleId), payType: p.payType }); });
 }
+/* The stand-in type a pending sale carries until it is paid (b372). */
+var PENDING_TYPE_ = 'Pending';
 
 function doMarkDeliveredBundle(p) {
   var members = bundleMembers_(p.bundle);
@@ -8584,6 +8586,21 @@ function doMarkPaid(p) {
     var o = all[i];
     var set = {};
 
+    /* A pending sale is recorded without a payment type (b372, Gita: "When you
+       mark a payment as pending it should omit the payment type. When you mark
+       the sale as paid the app should ask you for the type of payment"). The
+       type chosen when it is marked paid goes on every payment of the sale. */
+    var payType = String(p.payType || '').trim();
+    if (pendingFlag_(o) && !payType && [o.p1type, o.p2type].concat(pmoreRead_(o.pmore).map(function (l) { return l && l.type; }))
+          .some(function (t) { return String(t || '') === PENDING_TYPE_; }))
+      throw new Error('Choose how it was paid.');
+    if (pendingFlag_(o) && payType) {
+      if (payType === PENDING_TYPE_ || payType === 'Gift') throw new Error('Choose how it was paid.');
+      if (String(o.p1type)) set.p1type = payType;
+      if (String(o.p2type)) set.p2type = payType;
+      var more = pmoreRead_(o.pmore);
+      if (more.length) set.pmore = JSON.stringify(more.map(function (l) { return { type: payType, cur: l.cur, amt: l.amt }; }));
+    }
     var due = dueAmt_(o), dueCur = dueCur_(o);
     if (!pendingFlag_(o) && due > 0) {
       if (String(o.p1cur) === dueCur) {

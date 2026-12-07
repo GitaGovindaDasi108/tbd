@@ -2731,7 +2731,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b370</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b372</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh" data-act="whoami" id="whoBtn" style="display:none"></button>
@@ -8501,7 +8501,7 @@ function renderLogFilter(){
 }
 
 /* "6 Books", or the book's name for one; "+ Donation" when the extra paid was
-   kept as a donation (b370). */
+   kept as a donation (b371). */
 function bundleTitle(x){
   const books = x._members ? x._members.filter(m=>m.type!=='DONATION') : [];
   const t = x._count===1 && books[0] ? bookById(books[0].bookId).name : (x._count+' Books');
@@ -8535,7 +8535,7 @@ function groupBundles(list){
     const allPre = members.every(m=>m.type==='PREORDER' || m.type==='DONATION');
     return Object.assign({}, head, legFields(merged), {
       _bundle:true, _members:members, _count:members.filter(m=>m.type!=='DONATION').length,
-      // The extra paid, kept as a donation inside the transaction (b370).
+      // The extra paid, kept as a donation inside the transaction (b371).
       _don: members.filter(m=>m.type==='DONATION').reduce((t,m)=>t+legs(m).reduce((a,l)=>a+(Number(l.amt)||0),0),0),
       _donCur: ((members.find(m=>m.type==='DONATION')||{}).p1cur) || '',
       _preCount: undelivered.length,
@@ -9824,7 +9824,57 @@ function mixedPayHTML(){
       <div class="mix-left" id="mixLeft"></div>
     </div>`;
 }
-/* Paid more than the books cost (b370, practice; Gita: "someone paid 13000 for
+/* A pending sale has no payment type yet (b372, practice; Gita: "When you mark
+   a payment as pending it should omit the payment type. When you mark the sale
+   as paid the app should ask you for the type of payment"). It carries the
+   stand-in type "Pending" until it is marked paid. */
+const PEND_TYPE_ON = PRACTICE;
+const PENDING_TYPE = 'Pending';
+/* Hide the payment type while "Payment Pending" is chosen; one amount box shows. */
+function pendTypeView(none, ptype, restore){
+  if(!PEND_TYPE_ON) return false;
+  const f = ptype.closest('.field'); if(f) f.style.display = none ? 'none' : '';
+  if(!none){ restore(); return true; }
+  $('#singlePay').style.display = 'block'; $('#mixedPay').style.display = 'none';
+  const a = $('#pamt'); if(a) a.disabled = false;
+  return true;
+}
+/* An edit of a sale that was pending: nothing is pre-chosen, so the type is asked. */
+function pendTypeBlank(ptype){
+  if(![...ptype.options].some(o=>o.value==='')) ptype.insertAdjacentHTML('afterbegin', '<option value="">Choose how it was paid…</option>');
+  ptype.value = '';
+}
+function pendTypeLegs(L){ return L.some(l=>l.type===PENDING_TYPE); }
+/* "Mark paid" on a pending sale asks how it was paid. */
+function askPayType(sale, onPick){
+  const was = legs(sale).map(l=>l.type).find(t=>t && t!==PENDING_TYPE && t!=='Gift') || '';
+  const owed = legs(sale).filter(l=>l.amt>0).map(l=>fmt(l.amt)+' '+(CUR_SYM[l.cur]||l.cur)).join(' + ');
+  openModal(`
+    ${mHead('Mark paid')}
+    <div class="m-body">
+      ${owed ? `<div class="hint">${esc(sale.name ? sale.name+' · ' : '')}${esc(owed)}</div>` : ''}
+      <div class="field"><label>How was it paid?</label>
+        <select id="mpType"><option value="">Choose how it was paid…</option>${payTypeOptions(false,false)}</select></div>
+      <div class="err" id="modalErr"></div>
+    </div>
+    <div class="m-foot">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" id="mpSave">Mark paid</button>
+    </div>`);
+  if(was) setSel($('#mpType'), was);
+  $('#mpSave').addEventListener('click', ()=>{
+    const t = $('#mpType').value;
+    if(!t){ $('#modalErr').textContent = 'Choose how it was paid.'; return; }
+    closeModal(); onPick(t);
+  });
+}
+/* The type chosen goes on every payment of a pending sale, as on the server. */
+function applyPayType(m, t){
+  if(!t || !pendingFlag(m)) return;
+  if(m.p1type) m.p1type = t; if(m.p2type) m.p2type = t;
+  if(Array.isArray(m.pmore)) m.pmore = m.pmore.map(l=>Object.assign({}, l, {type:t}));
+}
+/* Paid more than the books cost (b371, practice; Gita: "someone paid 13000 for
    6 books using UPI. The total should've been 12900. I want to keep the UPI
    entry as 13000, but I want the numbers to show 12900 for the books and then
    100 as donation"). The payment stays as paid; the extra is split off on the
@@ -10199,7 +10249,7 @@ function saleModal(opts){
      filled up to the full price — the balance goes in "Still owed" instead. */
   const mix = bindMixedPay(c=>payMode==='part' ? 0 : basePrice(c),
     ()=>{ if(payMode==='part'){ const d=$('#dueamt'); if(d) d.dataset.touched=''; suggestDue(); } });
-  /* Extra paid as a donation (b370): a new sale only — an edit of a one-book
+  /* Extra paid as a donation (b371): a new sale only — an edit of a one-book
      sale keeps its payment as it is. */
   const xd = extraDonBind(()=>ptype.value==='Mixed' ? mix.legs() : [{type:ptype.value, cur:pcur.value, amt:Number(pamt.value)||0}],
     c=>basePrice(c), ()=>!edit && !isPre && payMode==='full' && ptype.value!=='Gift');
@@ -10209,10 +10259,11 @@ function saleModal(opts){
     $('#dueBox').style.display = payMode==='part' ? 'block' : 'none';
     // Nothing handed over yet, so no change to give back (b358, Gita).
     const cf = $('#chgField'); if(cf) cf.style.display = payMode==='none' ? 'none' : '';
+    if(pendTypeView(payMode==='none', ptype, togglePay) && payMode==='none' && !pamt.dataset.touched) pamt.value = basePrice(pcur.value);
     $('#payHint').textContent =
       payMode==='full' ? 'The whole amount has been collected.'
       : payMode==='part' ? 'Some has been collected; the rest is still owed.'
-      : ('Nothing collected yet — ' + noneHint + '.');
+      : ('Nothing collected yet — ' + noneHint + '.' + (PEND_TYPE_ON ? ' The payment type is asked when it is marked paid.' : ''));
     // name box stays visible for every sale now; nothing to toggle here
     const lab = payMode==='none' ? 'Amount expected' : 'Amount received';
     const l1=$('#amtLabel'); if(l1) l1.textContent=lab;
@@ -10246,7 +10297,7 @@ function saleModal(opts){
   if(edit){
     const L=legs(edit);
     if(L.length>1){ ptype.value='Mixed'; mix.set(L); togglePay();
-    }else if(L.length===1){ setSel(ptype, L[0].type); togglePay(); setSel(pcur, L[0].cur); pamt.value=L[0].amt; pamt.dataset.touched='1';
+    }else if(L.length===1){ if(L[0].type===PENDING_TYPE) pendTypeBlank(ptype); else setSel(ptype, L[0].type); togglePay(); setSel(pcur, L[0].cur); pamt.value=L[0].amt; pamt.dataset.touched='1';
       if(L[0].type==='Gift') pamt.disabled=true;
     }
     payMode = pendingFlag(edit) ? 'none' : (isPartial(edit) ? 'part' : 'full');
@@ -10268,7 +10319,11 @@ function saleModal(opts){
 
   $('#saveSale').addEventListener('click',()=>{
     let L=[];
-    if(ptype.value==='Mixed'){
+    if(PEND_TYPE_ON && payMode==='none'){
+      L=[{type:PENDING_TYPE,cur:pcur.value,amt:Number(pamt.value)||0}];
+    }else if(PEND_TYPE_ON && !ptype.value){
+      $('#modalErr').textContent='Choose how it was paid.'; return;
+    }else if(ptype.value==='Mixed'){
       L=mix.legs();
       if(!L.length){ $('#modalErr').textContent='Enter the amount of each payment.'; return; }
     }else if(ptype.value==='Gift'){
@@ -10629,11 +10684,12 @@ function bundleModal(edit){
   function applyPayMode(){
     $('#dueBox').style.display = payMode==='part' ? 'block' : 'none';
     const cf = $('#chgField'); if(cf) cf.style.display = payMode==='none' ? 'none' : '';   // b358
+    if(pendTypeView(payMode==='none', ptype, togglePay) && payMode==='none' && !pamt.dataset.touched) pamt.value = listTotal(pcur.value) || '';
     $('#amtLabel').textContent = payMode==='none' ? 'Amount expected' : 'Amount received';
     $('#payHint').textContent =
       payMode==='full' ? 'The whole amount has been collected.'
       : payMode==='part' ? 'Some has been collected; the rest is still owed.'
-      : 'Nothing collected yet — paid later.';
+      : 'Nothing collected yet — paid later.' + (PEND_TYPE_ON ? ' The payment type is asked when it is marked paid.' : '');
     fillTotal(); updateCount();
   }
   function togglePay(){
@@ -10666,7 +10722,7 @@ function bundleModal(edit){
 
   // Mixed payments fill up to the list total, except as a part payment.
   const mix = bindMixedPay(c=>payMode==='part' ? 0 : listTotal(c), ()=>updateCount());
-  // Extra paid as a donation (b370).
+  // Extra paid as a donation (b371).
   const xd = extraDonBind(()=>ptype.value==='Mixed' ? mix.legs() : [{type:ptype.value, cur:pcur.value, amt:Number(pamt.value)||0}],
     c=>listTotal(c), ()=>payMode==='full' && ptype.value!=='Gift' && totalCount()>0);
 
@@ -10800,7 +10856,7 @@ function bundleModal(edit){
     if(merged.length>1){
       ptype.value='Mixed'; mix.set(merged); togglePay();
     } else if(merged.length===1){
-      setSel(ptype, merged[0].type); togglePay();
+      if(merged[0].type===PENDING_TYPE) pendTypeBlank(ptype); else setSel(ptype, merged[0].type); togglePay();
       setSel($('#pcur'), merged[0].cur); $('#pamt').value=merged[0].amt; pamt.dataset.touched='1';
     } else if(edit.members.some(m=>legs(m).some(l=>l.type==='Gift'))){
       /* A gift carries no amount, so it never reached legSum: the edit opened
@@ -10838,7 +10894,11 @@ function bundleModal(edit){
     }
 
     let L=[];
-    if(ptype.value==='Mixed'){
+    if(PEND_TYPE_ON && payMode==='none'){
+      L=[{type:PENDING_TYPE,cur:pcur.value,amt:Number(pamt.value)||0}];
+    }else if(PEND_TYPE_ON && !ptype.value){
+      $('#modalErr').textContent='Choose how it was paid.'; return;
+    }else if(ptype.value==='Mixed'){
       L=mix.legs().filter(l=>l.amt>0);
       if(!L.length){ $('#modalErr').textContent='Enter the amount of each payment.'; return; }
     }else if(ptype.value==='Gift'){
@@ -26715,10 +26775,26 @@ document.addEventListener('click',e=>{
   if(a==='markpaid'){
     const id=t.dataset.id;
     const bundle=t.dataset.bundle;
+    const payType=t.dataset.paytype||'';
+    // A pending sale is asked how it was paid first (b372).
+    if(PEND_TYPE_ON && !payType){
+      const ms=(STATE.sales||[]).filter(x=>bundle ? x.bundle===bundle : x.saleId===id);
+      const pm=ms.find(pendingFlag);
+      if(pm){
+        const all = Object.assign({}, pm, legFields(ms.reduce((acc,m)=>acc.concat(legs(m)),[])));
+        askPayType(all, ty=>{
+          // Run "mark paid" again with the type, through the same click handling.
+          const b = document.createElement('button'); b.hidden = true;
+          Object.assign(b.dataset, {act:'markpaid', paytype:ty}, id ? {id} : {}, bundle ? {bundle} : {});
+          document.body.appendChild(b); b.click(); b.remove(); });
+        return;
+      }
+    }
     if(bundle){
       const members=(STATE.sales||[]).filter(x=>x.bundle===bundle);
-      commit({action:'markPaidBundle',bundle},
+      commit({action:'markPaidBundle',bundle,payType},
         st=>{ st.sales.filter(x=>x.bundle===bundle).forEach(m=>{
+                applyPayType(m, payType);
                 const bal=dueAmt(m), bc=dueCur(m);
                 if(!m.pending && bal>0){
                   if(m.p1type&&m.p1cur===bc) m.p1amt=(Number(m.p1amt)||0)+bal;
@@ -26732,9 +26808,10 @@ document.addEventListener('click',e=>{
     }
     const s0=(STATE.sales||[]).find(x=>x.saleId===id);
     const bal = s0 ? dueAmt(s0) : 0, balCur = s0 ? dueCur(s0) : 'USD';
-    commit({action:'markPaid',saleId:id},
+    commit({action:'markPaid',saleId:id,payType},
       st=>{
         const s=findSale(st,id); if(!s) return;
+        applyPayType(s, payType);
         // Fold the balance into the money already banked, the same way the
         // server does, so the totals do not jump when the write lands.
         if(!s.pending && bal>0){

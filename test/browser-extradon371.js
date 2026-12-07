@@ -1,5 +1,5 @@
-/* Optional, needs Playwright + Chromium: node test/browser-extradon370.js
-   b370 (Gita, 7 Dec; practice): "someone paid 13000 for 6 books using UPI. The
+/* Optional, needs Playwright + Chromium: node test/browser-extradon371.js
+   b371 (Gita, 7 Dec; practice): "someone paid 13000 for 6 books using UPI. The
    total should've been 12900. I want to keep the UPI entry as 13000, but I want
    the numbers to show 12900 for the books and then 100 as donation." */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){
@@ -7,7 +7,7 @@ const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){
 const fs = require('fs'), path = require('path'), os = require('os');
 const ROOT = path.join(__dirname, '..');
 require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server', 'build.cjs')], { stdio: 'ignore' });
-const shot = n => path.join(os.tmpdir(), 'tbs-b370-' + n + '.png');
+const shot = n => path.join(os.tmpdir(), 'tbs-b371-' + n + '.png');
 const API = 'http://api.test/';
 
 (async () => {
