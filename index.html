@@ -206,7 +206,6 @@ tr.cbr-sub td{color:var(--muted)}
 .upi-box{border:1px dashed var(--line-d);border-radius:9px;padding:7px 9px;margin:4px 0 8px;font-size:12.5px;background:#FFFCF5}
 .upi-check{margin:6px 0 4px;padding:6px 8px;border-radius:8px;background:#fff;border:1px solid var(--line)}
 .upi-flag{color:#8A3B12;overflow-wrap:anywhere;margin:2px 0}
-.upi-where{display:block;color:var(--muted);font-size:12px;margin-left:16px}
 .upi-ok{color:#1F6B43;font-weight:600}
 .upi-sub{color:var(--muted);font-size:11.5px;margin-top:3px}
 .upi-head{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-weight:700;margin-bottom:4px}
@@ -2720,7 +2719,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b365</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b366</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh" data-act="whoami" id="whoBtn" style="display:none"></button>
@@ -11296,68 +11295,42 @@ async function upiAddShots(loc, t, c, files, done){
     st.busy--; done();
   }
 }
-/* Does a payment look missing? (b365, Gita: "the order of sales in the live
-   app should closely follow the order of the sales in the screenshots for
-   GPay. Is there a way to flag when it looks like a transaction is missing?")
-   The money received in the screenshots, in their order, is lined up against
-   this method's sales here in the order they were recorded (a bundle or a
-   split payment counts once, for its part in this method). The longest run
-   that matches in order is kept; what is left over on either side is flagged.
-   Statements list newest first or oldest first, so both ways are tried. Only
-   sales between the first and last matched ones can be flagged as having no
-   payment: the screenshots may not cover the whole event. Read on the phone
-   only: nothing is saved. */
+/* Do the amounts match? (b366, Gita: "It should winnow down the transactions,
+   matching numbers to numbers. If all the transactions in the app match, then
+   there's no issue. However, let's say there are two less 2500 charges, then
+   this should be flagged." This replaces b365's in-order check, which she
+   found did not work.) Each ticked payment received in the screenshots is
+   crossed off against one of this method's sales here with the same amount
+   (a bundle or a split payment counts once, for its part in this method).
+   Whatever is left on either side is flagged, amount by amount. Worked out on
+   the phone: nothing is saved. */
 function upiAppTx(loc, t, c){
   const by = {};
   (STATE.sales||[]).forEach(s=>{
     if(!s || s.location!==loc || pendingFlag(s)) return;
     const amt = legs(s).filter(l=>l.type===t && String(l.cur||'').toUpperCase()===c).reduce((x,l)=>x+l.amt, 0);
     if(!(amt > 0)) return;
-    const k = s.bundle ? 'B'+s.bundle : 'S'+s.saleId, x = by[k] || (by[k] = { amt: 0, ts: s.ts, books: [], who: s.soldBy || '' });
-    x.amt += amt; if(new Date(s.ts) < new Date(x.ts)) x.ts = s.ts;
-    const b = bookById(s.bookId); if(b) x.books.push(b.name);
+    const k = s.bundle ? 'B'+s.bundle : 'S'+s.saleId;
+    by[k] = (by[k] || 0) + amt;
   });
-  return Object.values(by).map(x=>Object.assign(x, {amt: Math.round(x.amt*100)/100}))
-    .sort((a,b)=>new Date(a.ts) - new Date(b.ts));
+  return Object.values(by).map(a=>Math.round(a*100)/100);
 }
-function upiAlign(loc, t, c, st){
-  const app = upiAppTx(loc, t, c), shots = st.amts.filter(a=>a.on && a.sign!=='-' && a.shot);
-  if(!app.length || !shots.length) return null;
-  const lcs = (A, B)=>{
-    const n = A.length, m = B.length, L = Array.from({length:n+1}, ()=>new Array(m+1).fill(0));
-    for(let i=n-1;i>=0;i--) for(let j=m-1;j>=0;j--)
-      L[i][j] = Math.abs(A[i].amt - B[j].amt) < 0.5 ? L[i+1][j+1] + 1 : Math.max(L[i+1][j], L[i][j+1]);
-    const out = []; let i = 0, j = 0;
-    while(i<n && j<m){
-      if(Math.abs(A[i].amt - B[j].amt) < 0.5 && L[i][j]===L[i+1][j+1]+1){ out.push({app:A[i], shot:B[j]}); i++; j++; }
-      else if(L[i+1][j] >= L[i][j+1]){ out.push({app:A[i]}); i++; }
-      else { out.push({shot:B[j]}); j++; }
-    }
-    while(i<n) out.push({app:A[i++]}); while(j<m) out.push({shot:B[j++]});
-    return {seq: out, n: L[0][0]};
-  };
-  const fwd = lcs(app, shots), back = lcs(app, shots.slice().reverse());
-  const best = back.n >= fwd.n ? back : fwd, seq = best.seq;
-  const first = seq.findIndex(x=>x.app && x.shot), last = seq.length - 1 - seq.slice().reverse().findIndex(x=>x.app && x.shot);
-  const at = x => new Date(x.ts).toLocaleTimeString(LOCALE, {hour:'numeric', minute:'2-digit'});
-  const missApp = [], missShot = []; let outside = 0;
-  seq.forEach((x, i)=>{
-    if(x.app && x.shot) return;
-    if(x.shot){
-      const before = seq.slice(0, i).reverse().find(y=>y.app), after = seq.slice(i+1).find(y=>y.app);
-      missApp.push({ a: x.shot, before: before && at(before.app), after: after && at(after.app) });
-    } else if(first >= 0 && i > first && i < last) missShot.push({ tx: x.app, at: at(x.app) });
-    else outside++;
-  });
-  return { matched: best.n, missApp, missShot, outside };
+function upiWinnow(loc, t, c, st){
+  const app = upiAppTx(loc, t, c), shots = st.amts.filter(a=>a.on && a.sign!=='-').map(a=>Math.round(a.amt*100)/100);
+  if(!shots.length) return null;
+  const cnt = {}, key = a => a.toFixed(2);
+  app.forEach(a=>{ const k = key(a); (cnt[k] = cnt[k] || {amt:a, app:0, shot:0}).app++; });
+  shots.forEach(a=>{ const k = key(a); (cnt[k] = cnt[k] || {amt:a, app:0, shot:0}).shot++; });
+  const rows = Object.values(cnt).sort((x,y)=>y.amt - x.amt);
+  return { matched: rows.reduce((n,r)=>n + Math.min(r.app, r.shot), 0), off: rows.filter(r=>r.app!==r.shot) };
 }
-function upiAlignHTML(loc, t, c, st){
-  const r = upiAlign(loc, t, c, st); if(!r) return '';
-  const flags = r.missApp.map(m=>`<div class="upi-flag">⚠ <b>Looks missing in the app:</b> ${esc(reconMoney(m.a.amt, c))} · ${esc(m.a.line)}
-      ${m.before && m.after ? `<span class="upi-where">between the sales at ${esc(m.before)} and ${esc(m.after)}</span>` : m.before ? `<span class="upi-where">after the sale at ${esc(m.before)}</span>` : m.after ? `<span class="upi-where">before the sale at ${esc(m.after)}</span>` : ''}</div>`)
-    .concat(r.missShot.map(m=>`<div class="upi-flag">⚠ <b>No payment in the screenshots</b> for the sale at ${esc(m.at)}: ${esc(reconMoney(m.tx.amt, c))}${m.tx.books.length ? ' · '+esc([...new Set(m.tx.books)].join(', ')) : ''}</div>`));
-  return `<div class="upi-check">${flags.length ? flags.join('') : `<div class="upi-ok">✓ The screenshots follow the app's ${esc(t)} sales in order.</div>`}
-    <div class="upi-sub">${r.matched} payment${r.matched===1?' lines':'s line'} up with sales${r.outside ? ` · ${r.outside} sale${r.outside===1?'':'s'} before or after these screenshots` : ''}</div></div>`;
+function upiWinnowHTML(loc, t, c, st){
+  const r = upiWinnow(loc, t, c, st); if(!r) return '';
+  const flags = r.off.map(x=>{ const d = Math.abs(x.app - x.shot), m = esc(reconMoney(x.amt, c));
+    return `<div class="upi-flag">⚠ <b>${m}:</b> ${x.app} in the app, ${x.shot} in the screenshots ·
+      ${x.shot < x.app ? `${d} fewer in the screenshots` : `${d} missing in the app`}</div>`; });
+  return `<div class="upi-check">${flags.length ? flags.join('') : `<div class="upi-ok">✓ Every ${esc(t)} payment in the app matches one in the screenshots.</div>`}
+    <div class="upi-sub">${r.matched} payment${r.matched===1?'':'s'} matched amount for amount</div></div>`;
 }
 function upiBoxHTML(loc, t, c){
   const st = RECON_SHOTS[upiKey(loc, t, c)]; if(!st) return '';
@@ -11369,7 +11342,7 @@ function upiBoxHTML(loc, t, c){
         <input type="checkbox" data-upia="${i}" ${a.on?'checked':''}>
         <b>${a.sign==='-'?'−':''}${esc(reconMoney(a.amt, c))}</b>
         <span class="upi-line">${esc(a.line.length > 60 ? a.line.slice(0,58)+'…' : a.line)}${a.dup ? ' · also in screenshot '+a.dup : ''}</span></label>`).join('')}</div>` : ''}
-    ${st.busy ? '' : upiAlignHTML(loc, t, c, st)}
+    ${st.busy ? '' : upiWinnowHTML(loc, t, c, st)}
     <div class="upi-foot"><span>Ticked total: <b>${esc(reconMoney(upiTotal(st), c))}</b></span>
       <span class="upi-addh"><input type="number" step="any" inputmode="decimal" placeholder="Missed one?" data-upinew><button class="btn btn-xs btn-ghost" data-upiadd>＋ Add</button></span></div>
   </div>`;

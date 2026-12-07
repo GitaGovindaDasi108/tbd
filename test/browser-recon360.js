@@ -164,9 +164,11 @@ const API = 'http://api.test/';
         t.push([w + 'px: …sent to Cloudflare\'s reader as JPEG pictures (' + aiSeen[0] + ')', aiCalls === 2 && /^@cf\/mistralai\/mistral-small-3\.1-24b-instruct data:image\/jpeg;base64/.test(aiSeen[0])]);
         t.push([w + 'px: …the ticked total ₹18,000 goes into Counted, and the typed cash count is kept', upi.val === '18000' && upi.cash === '17700']);
         t.push([w + 'px: …with the screenshots, the window fits', await fits(pg)]);
-        t.push([w + 'px: b365: both ₹2,500 payments with no sale in the app are flagged as looking missing', await pg.evaluate(() => {
+        t.push([w + 'px: b366: amounts matched one for one: ₹2,500 ×2 missing in the app, ₹1,900 fewer in the screenshots, ₹13,000 matched', await pg.evaluate(() => {
           const f = [...document.querySelectorAll('#modal .upi-flag')].map(e => e.textContent.replace(/\s+/g, ' '));
-          return f.length === 2 && f.every(x => /Looks missing in the app: ₹2,500 · Rahul Sharma/.test(x)); })]);
+          return f.length === 2 && f.some(x => /₹2,500: 0 in the app, 2 in the screenshots · 2 missing in the app/.test(x))
+            && f.some(x => /₹1,900: 1 in the app, 0 in the screenshots · 1 fewer in the screenshots/.test(x))
+            && /1 payment matched/.test(document.querySelector('#modal .upi-sub').textContent); })]);
         await pg.locator('#modal .upi-box').first().screenshot({ path: shot('upicheck-' + w) });
         const dupT = await pg.evaluate(() => {
           // b365 fix: two real look-alike payments in one picture are both kept; only the overlap strip between pieces is dropped.
@@ -176,17 +178,17 @@ const API = 'http://api.test/';
           return { one, seam };
         });
         t.push([w + 'px: b365 fix: the same person paying the same amount twice in one picture is kept twice; only a 2-row seam is dropped (' + JSON.stringify(dupT) + ')', dupT.one === 0 && dupT.seam === 2]);
-        const al = await pg.evaluate(() => {
-          const keep = STATE.sales; const T = (m) => new Date(Date.UTC(2026, 11, 6, 10, m)).toISOString();
-          STATE.sales = [400, 500, 900, 300, 400].map((a, i) => ({ saleId: 'x' + i, location: 'ev_x', bookId: 'adv_en', ts: T(i * 10), p1type: 'GPay', p1cur: 'INR', p1amt: a }))
-            .concat([{ saleId: 'y', location: 'ev_x', bookId: 'adv_en', ts: T(60), p1type: 'Cash', p1cur: 'INR', p1amt: 700 }]);
-          // Newest first, as GPay lists them: 400, 300, (250 not in the app), 500, 400 — the 900 sale has no payment.
-          const st = { amts: [400, 300, 250, 500, 400].map((a, i) => ({ amt: a, on: true, sign: '+', shot: 1, line: 'p' + i })) };
-          const r = upiAlign('ev_x', 'GPay', 'INR', st); STATE.sales = keep;
-          return { m: r.matched, app: r.missApp.map(x => x.a.amt + '@' + x.before + '-' + x.after), shot: r.missShot.map(x => x.tx.amt), out: r.outside };
+        const wn = await pg.evaluate(() => {
+          const keep = STATE.sales;
+          // Gita's example: five ₹2,500 sales in the app, only three ₹2,500 payments in the screenshots.
+          STATE.sales = [2500, 2500, 400, 2500, 2500, 2500].map((a, i) => ({ saleId: 'x' + i, location: 'ev_x', bookId: 'sr_en', ts: '2026-12-06T10:0' + i + ':00Z', p1type: 'GPay', p1cur: 'INR', p1amt: a }));
+          const mk = l => ({ amts: l.map(a => ({ amt: a, on: true, sign: '+', shot: 1, line: '' })) });
+          const short = upiWinnow('ev_x', 'GPay', 'INR', mk([2500, 400, 2500, 2500]));
+          const all = upiWinnow('ev_x', 'GPay', 'INR', mk([400, 2500, 2500, 2500, 2500, 2500]));
+          STATE.sales = keep;
+          return { off: short.off.map(r => r.amt + ':' + r.app + '/' + r.shot), m: short.matched, allOff: all.off.length };
         });
-        t.push([w + 'px: b365: lined up in order, newest first: the ₹250 payment falls between two sales, the ₹900 sale has no payment (' + JSON.stringify(al) + ')',
-          al.m === 4 && al.app.length === 1 && /^250@/.test(al.app[0]) && al.shot.length === 1 && al.shot[0] === 900 && al.out === 0]);
+        t.push([w + 'px: b366: two fewer ₹2,500 payments are flagged; when all match, nothing is (' + JSON.stringify(wn) + ')', wn.off.length === 1 && wn.off[0] === '2500:5/3' && wn.m === 4 && wn.allOff === 0]);
         await pg.screenshot({ path: shot('upi-' + w) });
         await pg.click('#rcPaySave'); await pg.waitForTimeout(2500);
       } else {
