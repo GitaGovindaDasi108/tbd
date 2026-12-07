@@ -828,6 +828,10 @@ body.busy #busyBar{opacity:1}
   background:var(--paper);color:var(--plum);cursor:pointer;white-space:nowrap;vertical-align:middle;line-height:1.5}
 .nf-nm{overflow:hidden;text-overflow:ellipsis;max-width:180px}
 .nf-del{font-weight:700;color:var(--muted);padding:0 2px}
+.f-item{display:inline-flex;align-items:center;gap:2px;max-width:100%}
+.f-del{border:0;background:none;cursor:pointer;font-size:13px;padding:2px 4px;line-height:1;opacity:.75}
+.f-del:hover{opacity:1}
+.sp-csvfile{display:inline-flex;align-items:center;gap:2px;font-size:13px;max-width:100%;overflow-wrap:anywhere}
 .nf-add.nf-busy{opacity:.55;pointer-events:none}
 .nf-img{display:block;max-width:100%;height:auto;border-radius:8px;margin:0 auto}
 .nf-acts{display:flex;justify-content:center;margin-top:10px}
@@ -9299,6 +9303,11 @@ function nfChip(id, del){
   return `<span class="nf-chip" data-nf="${esc(id)}" role="button" tabindex="0" title="Open">📎 <span class="nf-nm">${esc(m && m.name ? m.name : 'Attachment')}</span>${
     del ? `<span class="nf-del" data-nfdel="${esc(id)}" role="button" aria-label="Remove">×</span>` : ''}</span>`;
 }
+/* A file with a 🗑 beside it (b370, Gita: "I need a way to delete uploaded
+   screenshots or files anywhere you can upload screenshots or files"). */
+function fileDelChip(id, attrs){
+  return `<span class="f-item">${nfChip(id, false)}<button type="button" class="f-del" ${attrs} title="Delete this file" aria-label="Delete this file">🗑</button></span>`;
+}
 function nfMeta(id, then){
   if(NF_META[id]){ if(NF_META[id].name && then) then(); return; }
   NF_META[id] = {};
@@ -11536,7 +11545,7 @@ function upiBoxHTML(loc, t, c){
   const k = esc(upiKey(loc, t, c));
   return `<div class="upi-box" data-upi="${k}">
     <div class="upi-head">📷 ${st.files.length} screenshot${st.files.length===1?'':'s'}${st.busy ? ' · <span class="upi-busy">reading…</span>' : ''}
-      ${st.files.map(f=>nfChip(f.id, false)).join('')}</div>
+      ${st.files.map((f,i)=>fileDelChip(f.id, `data-upidel="${i}"`)).join('')}</div>
     ${st.amts.length ? `<div class="upi-list">${st.amts.map((a,i)=>`<label class="upi-a${a.on?'':' off'}">
         <input type="checkbox" data-upia="${i}" ${a.on?'checked':''}>
         <b>${a.sign==='-'?'−':''}${esc(reconMoney(a.amt, c))}</b>
@@ -11641,7 +11650,8 @@ function reconModal(loc){
       : r.kind==='book' ? `<b class="rc-bad">${g<0 ? Math.abs(g)+' missing' : g+' extra'}</b>` : `<b class="rc-bad">${reconMoney(Math.abs(g), r.cur)} ${g<0?'short':'over'}</b>`;
     return `<div class="rc-gap ${r.status}" data-id="${esc(r.id)}">
       <div class="rc-gt"><b>${what}</b> <span class="rc-nums">${nums}</span> ${left}</div>
-      ${r.files ? `<div class="rc-files">${String(r.files).split(/\s+/).filter(Boolean).map(id=>{ nfMeta(id); return nfChip(id, false); }).join('')}</div>` : ''}
+      ${r.files ? `<div class="rc-files">${String(r.files).split(/\s+/).filter(Boolean).map(id=>{ nfMeta(id);
+        return r.kind==='pay' && seesMoney ? fileDelChip(id, `data-rcfdel="${esc(r.id)}" data-file="${esc(id)}"`) : nfChip(id, false); }).join('')}</div>` : ''}
       ${statusTxt(r)}
     </div>`;
   };
@@ -11662,7 +11672,9 @@ function reconModal(loc){
             ${shots ? `<label class="upi-btn" title="Add statement screenshots">📷<input type="file" accept="image/*" multiple hidden data-upifile="${esc(m.ptype+'|'+m.cur)}"></label>` : ''}</div>
           <div class="rc-n">${esc(reconMoney(m.expected, m.cur))}</div>
           <input class="cl-in rc-pin" type="number" step="any" inputmode="decimal" data-t="${esc(m.ptype)}" data-c="${esc(m.cur)}" data-exp="${m.expected}" value="${prev ? prev.counted : ''}">
-          <div class="cl-diff" data-pd="${esc(m.ptype+'|'+m.cur)}"></div></div>${shots ? upiBoxHTML(loc, m.ptype, m.cur) : ''}`; }).join('')}</div>
+          <div class="cl-diff" data-pd="${esc(m.ptype+'|'+m.cur)}"></div></div>${
+          prev && prev.status==='done' && prev.files ? `<div class="rc-files">${String(prev.files).split(/\s+/).filter(Boolean).map(id=>{ nfMeta(id);
+            return fileDelChip(id, `data-rcfdel="${esc(prev.id)}" data-file="${esc(id)}"`); }).join('')}</div>` : ''}${shots ? upiBoxHTML(loc, m.ptype, m.cur) : ''}`; }).join('')}</div>
       ${methods.some(m=>m.ptype!=='Cash') ? '<div class="hint">📷 beside a method: add screenshots of its statement (GPay, PhonePe, Paytm…) and the app adds up the amounts for you.</div>' : ''}
       <div class="rc-add"><select id="rcAddT">${curPayTypes().filter(t=>!/^(gift|mixed)$/i.test(t)).map(t=>`<option>${esc(t)}</option>`).join('')}</select>
         <select id="rcAddC">${curCurrencies().map(c=>`<option>${esc(c)}</option>`).join('')}</select>
@@ -11681,6 +11693,18 @@ function reconModal(loc){
     </div>
     <div class="m-foot">${open.length ? `<button class="btn btn-ghost" onclick="closeModal()">Remind me later</button>` : ''}</div>`, true);
   ccWire(loc);
+  // 🗑 on a screenshot kept with a saved money count (b370).
+  document.querySelector('#modal .m-body').addEventListener('click', async e=>{
+    const del = e.target.closest('[data-rcfdel]'); if(!del) return;
+    e.preventDefault(); e.stopPropagation();
+    const id = del.dataset.rcfdel, file = del.dataset.file, nm = (NF_META[file]||{}).name || 'this screenshot';
+    if(!await askSure('Delete “' + nm + '” from the saved count? The counted amount stays as it is.', 'Delete')) return;
+    commit({action:'reconFileDel', location:loc, id, file}, st=>{
+      const r = (st.recon||[]).find(x=>x.id===id);
+      if(r) r.files = String(r.files||'').split(/\s+/).filter(f=>f && f!==file).join(' ');
+    }, 'Screenshot deleted', {keepOpen:true, onDone:()=>{}});
+    setTimeout(()=>reconModal(loc), 0);
+  });
   // The one general Notes box (b363).
   $('#rcNoteSave').addEventListener('click', ()=>{
     const text = $('#rcNote').value.trim(), by = myName() || meLabel(), when = new Date().toISOString(), id = reconNewId();
@@ -11726,6 +11750,22 @@ function reconModal(loc){
     const box = e.target.closest('[data-upi]'), cb = e.target.closest('[data-upia]');
     if(box && cb){ const st = RECON_SHOTS[box.dataset.upi]; const a = st && st.amts[Number(cb.dataset.upia)];
       if(a){ a.on = cb.checked; const k = box.dataset.upi.split('|').slice(1).join('|'); redraw(totalInto(k)); } }
+  });
+  /* 🗑 on a screenshot not saved yet (b370): it goes, with the amounts read
+     from it; payments it had unticked as "also in screenshot N" come back. */
+  $('#rcPay').addEventListener('click', async e=>{
+    const del = e.target.closest('[data-upidel]'); if(!del) return;
+    e.preventDefault(); e.stopPropagation();
+    const box = del.closest('[data-upi]'), st = RECON_SHOTS[box.dataset.upi], i = Number(del.dataset.upidel);
+    const f = st && st.files[i]; if(!f) return;
+    if(!await askSure('Delete the screenshot “' + f.name + '” and the ' + (f.found||0) + ' amount' + ((f.found||0)===1?'':'s') + ' read from it?', 'Delete')) return;
+    const n = i + 1;
+    st.files.splice(i, 1);
+    st.amts = st.amts.filter(a=>a.shot!==n);
+    st.amts.forEach(a=>{ if(a.dup===n){ a.on = true; delete a.dup; } else if(a.dup > n) a.dup--; if(a.shot > n) a.shot--; });
+    const k = box.dataset.upi.split('|').slice(1).join('|');
+    if(!st.files.length && !st.amts.length) delete RECON_SHOTS[box.dataset.upi];
+    redraw(totalInto(k));
   });
   $('#rcPay').addEventListener('click', e=>{
     const add = e.target.closest('[data-upiadd]'); if(!add) return;
@@ -19595,7 +19635,8 @@ function supHTML(){
   const when = d => d ? d.toLocaleDateString(LOCALE, {day:'numeric', month:'short'}) + ' ' + d.toLocaleTimeString(LOCALE, {hour:'2-digit', minute:'2-digit'}) : '—';
   const kindTxt = {sale:'Sale', preorder:'Pre-order', donation:'Donation'};
   return `<div class="sup-file"><span>📄 <b>${esc(S.fileName)}</b> · ${S.rows.length} row${S.rows.length===1?'':'s'} read</span>
-      <button type="button" class="btn btn-ghost btn-sm" data-supagain>Choose another file</button></div>
+      <span><button type="button" class="btn btn-ghost btn-sm" data-supagain>Choose another file</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-supagain title="Nothing from it has been saved">🗑 Delete file</button></span></div>
     <div class="sup-sum">${on.length ? 'Ready to upload: ' + parts.join(', ') + ' · ' + fmt(total) + ' ' + esc(S.cur) : 'Nothing ticked to upload yet.'}</div>
     ${stop && !/^Not enough/.test(stop) ? `<div class="warn">${stop}</div>` : stop ? `<div class="warn">${stop}<div class="sup-fix"><button type="button" class="btn btn-sm" data-act="addstock">＋ Add New Stock</button>
         <button type="button" class="btn btn-sm" data-act="xfer">⇄ Transfer Existing Stock</button></div>
@@ -21268,6 +21309,7 @@ function addStockModal(opts){
           <div class="sp-bulkacts">
             <button type="button" class="btn btn-plum btn-sm" data-bulkuse>Put these in the table</button>
             <label class="btn btn-ghost btn-sm sp-csv">Upload CSV<input type="file" id="spCsv" accept=".csv,.tsv,.txt,text/csv,text/plain" hidden></label>
+            ${bulk.csv ? `<span class="sp-csvfile">📄 ${esc(bulk.csv.name)}<button type="button" class="f-del" data-spcsvdel title="Delete this file and the titles it put in the table" aria-label="Delete this file">🗑</button></span>` : ''}
           </div>
           <div id="spBulkMsg">${bulk.msg}</div>
         </div>
@@ -21563,6 +21605,11 @@ function addStockModal(opts){
     if(x){ lines.splice(Number(x.dataset.unline), 1); draw(); return; }
     if(e.target.closest('[data-bulkopen]')){ keepTyped(); bulk.open = !bulk.open; bulk.msg = ''; draw(); return; }
     if(e.target.closest('[data-bulkuse]')){ keepTyped(); bulkUse(bulk.text); return; }
+    if(e.target.closest('[data-spcsvdel]')){ keepTyped();
+      const ids = new Set((bulk.csv||{}).ids||[]);
+      lines = lines.filter(l=>!ids.has(l.b)); if(!lines.length || lines[lines.length-1].t) lines.push({t:'', b:''});
+      Object.keys(typed).forEach(k=>{ const id = k.split(':').pop(); if(ids.has(id) && /^(q|d|sign|s):/.test(k)) delete typed[k]; });
+      bulk.csv = null; bulk.msg = ''; bulk.text = ''; draw(); return; }
     const add = e.target.closest('.ln-add');
     if(add) addTitle(Number(add.dataset.i), add.dataset.kind, add.closest('.ln-pick'));
   });
@@ -21571,7 +21618,13 @@ function addStockModal(opts){
     if(e.target.id==='spCsv'){
       const f = e.target.files && e.target.files[0]; if(!f) return;
       const rd = new FileReader();
-      rd.onload = ()=>{ keepTyped(); bulk.text = String(rd.result||''); bulkUse(bulk.text); };
+      rd.onload = ()=>{ keepTyped(); bulk.text = String(rd.result||'');
+        // b370: remember what the file put in the table, so 🗑 can take it out again.
+        const had = new Set(lines.map(l=>l.b).filter(Boolean));
+        bulk.csv = {name: f.name || 'file.csv', ids: []};
+        bulkUse(bulk.text);
+        bulk.csv.ids = lines.map(l=>l.b).filter(b=>b && !had.has(b)); draw(); };
+      e.target.value = '';
       rd.readAsText(f);
       return;
     }
@@ -25023,6 +25076,7 @@ function transferStockModal(opts){
           <div class="sp-bulkacts">
             <button type="button" class="btn btn-plum btn-sm" data-xfbulkuse>Put these in the table</button>
             <label class="btn btn-ghost btn-sm sp-csv">Upload CSV<input type="file" id="xfCsv" accept=".csv,.tsv,.txt,text/csv,text/plain" hidden></label>
+            ${bulk.csv ? `<span class="sp-csvfile">📄 ${esc(bulk.csv.name)}<button type="button" class="f-del" data-xfcsvdel title="Delete this file and the titles it put in the table" aria-label="Delete this file">🗑</button></span>` : ''}
           </div>
           <div id="xfBulkMsg">${bulk.msg}</div>
         </div>
@@ -25061,6 +25115,7 @@ function transferStockModal(opts){
       + (missing.length ? `<div class="warn">Not recognised, so left out (check the spelling):<br>${missing.map(esc).join('<br>')}</div>` : '')
       + (!found.length && !missing.length ? `<div class="hint">Nothing to add: each line needs a title and a number.</div>` : '');
     if(put.length && !missing.length && !none.length) typed.bulkText = '';
+    bulk.lastPut = put;
     draw(true);
   }
 
@@ -25217,7 +25272,11 @@ function transferStockModal(opts){
     if(e.target.id==='xfCsv'){
       const f = e.target.files && e.target.files[0]; if(!f) return;
       const rd = new FileReader();
-      rd.onload = ()=>{ keepTyped(); typed.bulkText = String(rd.result||''); xfBulkUse(typed.bulkText); };
+      rd.onload = ()=>{ keepTyped(); typed.bulkText = String(rd.result||'');
+        // b370: remember what the file filled in, so 🗑 can take it out again.
+        bulk.csv = {name: f.name || 'file.csv', ids: []};
+        xfBulkUse(typed.bulkText); bulk.csv.ids = (bulk.lastPut||[]).slice(); draw(true); };
+      e.target.value = '';
       rd.readAsText(f);
     }
   });
@@ -25245,6 +25304,10 @@ function transferStockModal(opts){
     if(e.target.closest('#xfAddSw')){ keepTyped(); sws.push(newSw()); draw(); return; }
     if(e.target.closest('[data-xfbulkopen]')){ keepTyped(); bulk.open = !bulk.open; bulk.msg = ''; draw(); return; }
     if(e.target.closest('[data-xfbulkuse]')){ keepTyped(); xfBulkUse(typed.bulkText||''); return; }
+    if(e.target.closest('[data-xfcsvdel]')){ keepTyped();
+      const ids = new Set((bulk.csv||{}).ids||[]);
+      Object.keys(typed).forEach(k=>{ if(/^(m|d):/.test(k) && ids.has(k.split(':').pop())) delete typed[k]; });
+      bulk.csv = null; bulk.msg = ''; typed.bulkText = ''; draw(true); return; }
     const drop = e.target.closest('[data-swdrop]');
     if(drop){ keepTyped(); sws = sws.filter(s=>s.key!==drop.dataset.swdrop); draw(); }
   });

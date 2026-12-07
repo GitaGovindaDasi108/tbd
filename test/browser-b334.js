@@ -139,6 +139,12 @@ const qty = (loc, b) => { const r = inv().find(i => i.location === loc && i.book
     await page.setInputFiles('#xfCsv', csv); await page.waitForTimeout(500);
     t.push(['CSV: 4 Sri Radha in the Move column', await mv('wh_it', B0) === '4']);
     t.push(['…the heading line is skipped, 1 title put in', /1 title put in the table/.test(await page.textContent('#xfBulkMsg'))]);
+    // b370: 🗑 beside the file takes the file and what it filled in away.
+    t.push(['b370: the CSV shows with a 🗑', /tbs-b334\.csv/.test(await page.textContent('#xfBody .sp-csvfile')) && !!(await page.$('#xfBody [data-xfcsvdel]'))]);
+    t.push(['b370: with the file shown, the Transfer window fits', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 && [...document.querySelectorAll('#modal .m-body')].every(e => e.scrollWidth <= e.clientWidth + 1))]);
+    await page.click('#xfBody [data-xfcsvdel]'); await page.waitForTimeout(300);
+    t.push(['b370: 🗑 empties the Move box and the file goes', await mv('wh_it', B0) === '' && !(await page.$('#xfBody .sp-csvfile'))]);
+    await page.setInputFiles('#xfCsv', csv); await page.waitForTimeout(500);
     fs.writeFileSync(csv, 'Sri Radha (English),9\n');
     await page.setInputFiles('#xfCsv', csv); await page.waitForTimeout(500);
     t.push(['asking for 9 of 6: says so', /More than there is[\s\S]*9 asked, 6 there/.test(await page.textContent('#xfBulkMsg'))]);
@@ -162,6 +168,16 @@ const qty = (loc, b) => { const r = inv().find(i => i.location === loc && i.book
     await page.selectOption('#spWhere', 'there'); await page.waitForTimeout(400);
     await page.click('[data-bulkopen]'); await page.waitForTimeout(200);
     t.push(['live Add Stock: paste box and Upload CSV both there', !!(await page.$('#spPaste')) && !!(await page.$('#spCsv'))]);
+    // b370: Add Stock's CSV can be deleted too, taking out the titles it put in.
+    { const c2 = path.join(os.tmpdir(), 'tbs-b370-add.csv'); fs.writeFileSync(c2, 'Sri Radha (English),5\n');
+      const nRows = () => page.evaluate(() => [...document.querySelectorAll('#spBody .ln-row')].filter(r => /Sri Radha|sr_en/.test([...r.querySelectorAll('input,select')].map(i => i.value).join(' '))).length);
+      await page.setInputFiles('#spCsv', c2); await page.waitForTimeout(500);
+      const before = await nRows();
+      t.push(['b370 Add Stock: the CSV shows with a 🗑 and put Sri Radha in (' + before + ')', !!(await page.$('#spBody [data-spcsvdel]')) && before === 1]);
+      t.push(['b370 Add Stock window fits', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 && [...document.querySelectorAll('#modal .m-body')].every(e => e.scrollWidth <= e.clientWidth + 1))]);
+      await page.screenshot({ path: shot('b370-addcsv') });
+      await page.click('#spBody [data-spcsvdel]'); await page.waitForTimeout(300);
+      t.push(['b370 Add Stock: 🗑 takes the file and its title out of the table', (await nRows()) === 0 && !(await page.$('#spBody .sp-csvfile'))]); }
   } catch (e) {
     console.log('STOPPED:', e.message.split('\n')[0]);
     t.push(['test ran to the end', false]);

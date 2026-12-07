@@ -1143,6 +1143,7 @@ function handle(e) {
         case 'closeCount':       result = doCloseCount(params, who); break;
         case 'reconPay':         doReconPay(params);         break;
         case 'reconNote':        doReconNote(params);        break;
+        case 'reconFileDel':     doReconFileDel(params);     break;
         case 'reconFix':         result = doReconFix(params, who); break;
         case 'markDelivered':    doMarkDelivered(params);    break;
         case 'setWarehouseName': doSetWarehouseName(params); break;
@@ -1869,7 +1870,7 @@ var MUTATING_ACTIONS = {
 var SETTLING_ACTIONS = {
   markPaid:1, giveChange:1, markDelivered:1, markDeliveredBundle:1, settle:1, deliver:1,
   // Reconciling a Count at Close (b359): explaining what is already there.
-  reconPay:1, reconFix:1, reconNote:1
+  reconPay:1, reconFix:1, reconNote:1, reconFileDel:1
 };
 
 /* Still open business on one sale (b338, Gita: "The event is closed, but
@@ -2199,6 +2200,20 @@ function doReconPay(p) {
              answer: same ? 'Matched' : '', answeredBy: same ? _cashBy : '', answeredAt: same ? new Date() : '', note: '', dest: '', files: it.files };
   }));
   markDirtyRegions_([regionOfLoc_(loc)]);
+}
+
+/* Take one screenshot off a saved money count (b370, Gita: "I need a way to
+   delete uploaded screenshots or files anywhere you can upload screenshots or
+   files"). One row changes; the count itself stays as it is. */
+function doReconFileDel(p) {
+  reconEnsure_();
+  var id = String(p.id || ''), file = String(p.file || '');
+  var row = reconAll_().filter(function (r) { return r.id === id && r.kind === 'pay' && r.location === String(p.location || ''); })[0];
+  if (!row) throw new Error('That count is no longer there.');
+  var left = String(row.files || '').split(/\s+/).filter(function (f) { return f && f !== file; }).join(' ');
+  if (left === String(row.files || '')) return;
+  dbUpdate_('_recon', { id: id }, { files: left });
+  markDirtyRegions_([regionOfLoc_(row.location)]);
 }
 
 /* Reconcile's one general Notes box per event (b363, Gita: "Explanations
@@ -3140,7 +3155,7 @@ var SELLER_ACTIONS = {
   editSaleNotes:1,
   settle:1, deliver:1, markPaid:1,
   // The sales team counts the money and answers the gaps (b359, checked inside).
-  reconPay:1, reconFix:1
+  reconPay:1, reconFix:1, reconFileDel:1
 };
 var COORD_EXTRA = {
   transferBulk:1, createEvent:1, adjustStockBulk:1, setStockBulk:1, closeLocation:1, saveCloseDraft:1,
@@ -10913,6 +10928,7 @@ function describe_(action, p, result, moves, who) {
       d = { text: 'Count at Close at ' + locLabel_(p.location) + ': books forwarded to ' + locLabel_(p.dest) +
                   (result && result.gaps ? ' (' + plural_(result.gaps, 'title') + ' to reconcile)' : ' (everything matched)') }; break;
     case 'reconPay': d = { text: 'Counted the money at ' + locLabel_(p.location) }; break;
+    case 'reconFileDel': d = { text: 'Deleted a screenshot from the money count at ' + locLabel_(p.location) }; break;
     case 'reconNote': d = { text: p.flag !== undefined ? (p.flag ? 'Flagged the reconciliation at ' : 'Removed the reconciliation flag at ') + locLabel_(p.location)
                   : 'Reconcile notes at ' + locLabel_(p.location) + ': “' + String(p.text || '').slice(0, 120) + '”' }; break;
     case 'reconFix': d = { text: 'Reconciled a gap at ' + locLabel_(p.location) + ': ' + String((p.fix || {}).type || '') +
