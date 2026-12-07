@@ -1142,6 +1142,7 @@ function handle(e) {
         case 'mismatchAnswer':   result = doMismatchAnswer(params, who); break;
         case 'closeCount':       result = doCloseCount(params, who); break;
         case 'reconPay':         doReconPay(params);         break;
+        case 'reconNote':        doReconNote(params);        break;
         case 'reconFix':         result = doReconFix(params, who); break;
         case 'markDelivered':    doMarkDelivered(params);    break;
         case 'setWarehouseName': doSetWarehouseName(params); break;
@@ -1868,7 +1869,7 @@ var MUTATING_ACTIONS = {
 var SETTLING_ACTIONS = {
   markPaid:1, giveChange:1, markDelivered:1, markDeliveredBundle:1, settle:1, deliver:1,
   // Reconciling a Count at Close (b359): explaining what is already there.
-  reconPay:1, reconFix:1
+  reconPay:1, reconFix:1, reconNote:1
 };
 
 /* Still open business on one sale (b338, Gita: "The event is closed, but
@@ -2200,6 +2201,21 @@ function doReconPay(p) {
   markDirtyRegions_([regionOfLoc_(loc)]);
 }
 
+/* Reconcile's one general Notes box per event (b363, Gita: "Explanations
+   aren't needed for the reconcile app, just have a general notes section").
+   Kept as a single 'note' row; saving again replaces the text. */
+function doReconNote(p) {
+  var loc = String(p.location || '');
+  if (!eventById_(loc)) throw new Error('Reconcile notes are for an event.');
+  var text = String(p.text || '').slice(0, 4000);
+  reconEnsure_();
+  var row = reconAll_().filter(function (r) { return r.location === loc && r.kind === 'note'; })[0];
+  if (row) dbUpdate_('_recon', { id: row.id }, { note: text, by: _cashBy, byId: _meEmail, ts: new Date() });
+  else dbInsert_('_recon', [{ id: reconId_(p.id), ts: new Date(), location: loc, kind: 'note', bookId: '', ptype: '', cur: '',
+    expected: 0, counted: 0, status: 'done', by: _cashBy, byId: _meEmail, answer: '', answeredBy: '', answeredAt: '', note: text, dest: '', files: '' }]);
+  markDirtyRegions_([regionOfLoc_(loc)]);
+}
+
 /* One answer to a gap. fix.type:
    gift | sale       a book given away / sold and never recorded (sale: legs)
    delivered        an undelivered pre-order handed over (saleId)
@@ -2263,17 +2279,17 @@ function doReconFix(p, who) {
   } else if (t === 'accept') {
     var mayAccept = who.role === 'admin' || (who.role === 'coordinator' && whoLocs_(who).indexOf(loc) >= 0);
     if (!mayAccept) throw new Error('Only the Regional Lead (or someone above) can accept a count.');
-    if (!why) throw new Error('Say why the count is accepted.');
+    // b363 (Gita: "Explanations aren't needed"): accepting asks for no reason; a general note goes in Notes.
     if (row.kind === 'book') {
       var map = loadInvMap_(), before = getQty_(map, loc, row.bookId);
       if (before > 0) {
         setQty_(map, loc, row.bookId, 0);
         stockMoveAppend_({ kind: 'ADJUST', toLoc: loc, bookId: row.bookId, qty: -before,
-          note: 'Count at Close accepted — ' + why, toBefore: before, toAfter: 0 });
+          note: 'Count at Close accepted' + (why ? ' — ' + why : ''), toBefore: before, toAfter: 0 });
         saveInvMap_(map);
       }
     }
-    stamp('done', 'Count accepted — ' + why);
+    stamp('done', 'Count accepted' + (why ? ' — ' + why : ''));
     markDirtyRegions_([regionOfLoc_(loc)]);
     return 'done';
   } else if (t !== 'done') {
@@ -3278,7 +3294,7 @@ var ALL_SALES_NOT = { saveLabel: 1, setMenuOrder: 1, setSections: 1, setKey: 1, 
    transferred back to the warehouse. In fact, they won't be able to see the
    money"): its region's books only. No selling, no money. */
 var INVENTORY_ACTIONS = { getState:1, ping:1, transferBulk:1, transferMulti:1, receiveShipment:1, saveHolder:1,
-  closeCount:1, reconFix:1 };
+  closeCount:1, reconFix:1, reconNote:1 };
 
 /** Throws unless this role may run this action against this location. */
 function assertAllowed_(who, action, params) {
@@ -10816,6 +10832,7 @@ function describe_(action, p, result, moves, who) {
       d = { text: 'Count at Close at ' + locLabel_(p.location) + ': books forwarded to ' + locLabel_(p.dest) +
                   (result && result.gaps ? ' (' + plural_(result.gaps, 'title') + ' to reconcile)' : ' (everything matched)') }; break;
     case 'reconPay': d = { text: 'Counted the money at ' + locLabel_(p.location) }; break;
+    case 'reconNote': d = { text: 'Reconcile notes at ' + locLabel_(p.location) + ': “' + String(p.text || '').slice(0, 120) + '”' }; break;
     case 'reconFix': d = { text: 'Reconciled a gap at ' + locLabel_(p.location) + ': ' + String((p.fix || {}).type || '') +
                   ((p.fix || {}).text ? ' — “' + String(p.fix.text) + '”' : '') }; break;
     case 'mismatchAnswer':
