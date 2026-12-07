@@ -47,6 +47,13 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   const u = count(() => A({ action: 'undoLast' }));
   t.push(['↶ of a delete in the middle writes a handful (' + u[0] + ')', u[1].ok && u[0] < 60 && sales().some(s => s.saleId === 'old100')]);
 
+  // Reading the state after a save writes nothing (its copy is kept in memory).
+  A({ action: 'sell', saleId: 'n2', location: WH, bookId: B1, legs: cash(50), override: true });
+  [w] = count(() => A({ action: 'getState' }));
+  t.push(['reading the state after a save writes nothing (' + w + ')', w === 0]);
+  [w] = count(() => srv.kv.setProp('rev', srv.kv.getProp('rev')));
+  t.push(['a setting saved unchanged is not written again', w === 0]);
+
   // The store itself: only the difference is written, and it reads back right.
   const s = makeSqlStore(exec).store;
   const rows = n => Array.from({ length: n }, (x, i) => ['k' + i, i]);

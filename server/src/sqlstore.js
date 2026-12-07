@@ -138,17 +138,37 @@ export function makeSqlStore(exec) {
 
   /* ---- Settings (script properties) and short-lived memory (the cache) ---- */
   const now = () => Date.now();
+  /* The app's copies of the whole state (keys "tbs_state…", see cachePut_ in
+     Code.gs) are kept in memory only, never in the database (b364). They
+     are rebuilt on the next read if the server is restarted, and before every
+     save made a new revision, each copy was written again as about five rows
+     (and deleted again later): over a hundred counted writes per sale. */
+  const MEM_RE = /^tbs_state/, MEM_MAX = 24 * 1024 * 1024;
+  const mem = new Map();
+  let memSize = 0;
+  function memDel(k) { const e = mem.get(k); if (e) { memSize -= e.v.length; mem.delete(k); } }
+  function memPut(k, v, exp) {
+    memDel(k);
+    mem.set(k, { v, exp }); memSize += v.length;
+    const t = now();
+    for (const [key, e] of mem) { if (memSize <= MEM_MAX && e.exp > t) break; memDel(key); }   // oldest first
+  }
   const kv = {
     getProp: k => { const r = exec('SELECT v FROM prop WHERE k = ?', k)[0]; return r ? r.v : null; },
-    setProp: (k, v) => { exec('INSERT OR REPLACE INTO prop (k, v) VALUES (?, ?)', k, String(v)); },
+    // Written only when it changes: reading is cheap, every write counts (b364).
+    setProp: (k, v) => { if (kv.getProp(k) !== String(v)) exec('INSERT OR REPLACE INTO prop (k, v) VALUES (?, ?)', k, String(v)); },
     delProp: k => { exec('DELETE FROM prop WHERE k = ?', k); },
     allProps: () => { const o = {}; exec('SELECT k, v FROM prop').forEach(r => { o[r.k] = r.v; }); return o; },
-    getTemp: k => { const r = exec('SELECT v, exp FROM temp WHERE k = ?', k)[0]; return r && Number(r.exp) > now() ? r.v : null; },
+    getTemp: k => {
+      if (MEM_RE.test(k)) { const e = mem.get(k); return e && e.exp > now() ? e.v : null; }
+      const r = exec('SELECT v, exp FROM temp WHERE k = ?', k)[0]; return r && Number(r.exp) > now() ? r.v : null;
+    },
     // Apps Script's cache keeps things at most six hours, and 10 minutes when not told.
     putTemp: (k, v, secs) => {
+      if (MEM_RE.test(k)) return memPut(k, String(v), now() + 1000 * Math.min(Number(secs) || 600, 21600));
       exec('INSERT OR REPLACE INTO temp (k, v, exp) VALUES (?, ?, ?)', k, String(v), now() + 1000 * Math.min(Number(secs) || 600, 21600));
     },
-    delTemp: k => { exec('DELETE FROM temp WHERE k = ?', k); },
+    delTemp: k => { if (MEM_RE.test(k)) return memDel(k); exec('DELETE FROM temp WHERE k = ?', k); },
     getTempAll: keys => { const o = {}; keys.forEach(k => { const v = kv.getTemp(k); if (v !== null) o[k] = v; }); return o; },
     putTempAll: (obj, secs) => { Object.keys(obj).forEach(k => kv.putTemp(k, obj[k], secs)); },
     delTempAll: keys => { keys.forEach(k => kv.delTemp(k)); },
@@ -190,6 +210,7 @@ export function makeSqlStore(exec) {
     /* Only what differs is written (b364): "Start practice over" used to delete
        and rewrite every row (about 18,000 of Cloudflare's 100,000 daily writes). */
     exec("DELETE FROM temp WHERE k NOT LIKE 'web:%'");
+    mem.clear(); memSize = 0;
     forget();
     let rows = 0;
     const want = tables || {};
