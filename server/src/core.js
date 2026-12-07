@@ -690,6 +690,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     'List EVERY payment amount visible, top to bottom, exactly as written. For each give: amount (a number, no commas or currency sign), ' +
     'dir ("in" if money was received or credited, "out" if paid, sent or debited; green or + amounts are usually in, - amounts are out), ' +
     'who (the name of the other person, short), when (the date or time shown, as written, or ""). ' +
+    'Two payments that look the same (same person, same amount, even the same time) are separate payments: list each one. ' +
     'Leave out balances, totals, offers, rewards and cashback. If an amount is cut off at the top or bottom edge, leave it out. ' +
     'Answer with JSON only, no other words: {"items":[{"amount":500,"dir":"in","who":"Ravi Kumar","when":"5 Dec, 4:10 pm"}]}';
   function shotItems(text) {

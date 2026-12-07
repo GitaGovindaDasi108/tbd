@@ -40,7 +40,8 @@ const API = 'http://api.test/';
   let aiCalls = 0; const aiSeen = [];
   const aiRun = async (model, input) => {
     aiCalls++; aiSeen.push(model + ' ' + (input.messages[0].content[1].image_url.url.slice(0, 23)));
-    const items = aiCalls % 2 ? [{ amount: 2500, dir: 'in', who: 'Rahul Sharma', when: '6 Dec, 11:42 am' },
+    // Rahul paid ₹2,500 twice at the same minute (Gita's case): both must be kept.
+    const items = aiCalls % 2 ? [{ amount: 2500, dir: 'in', who: 'Rahul Sharma', when: '6 Dec, 11:42 am' }, { amount: 2500, dir: 'in', who: 'Rahul Sharma', when: '6 Dec, 11:42 am' },
       { amount: '120', dir: 'out', who: 'Chai Stall', when: '6 Dec, 12:05 pm' }, { amount: '13,000', dir: 'in', who: 'Govinda caran', when: '6 Dec, 1:10 pm' }]
       : [{ amount: 13000, dir: 'in', who: 'Govinda caran', when: '6 Dec, 1:10 pm' }];
     return { response: 'Here you are:\n```json\n' + JSON.stringify({ items }) + '\n```' };
@@ -159,10 +160,33 @@ const API = 'http://api.test/';
         const upi = await pg.evaluate(() => ({ n: document.querySelectorAll('#modal .upi-a').length, on: document.querySelectorAll('#modal .upi-a input:checked').length,
           val: document.querySelector('#modal .rc-pin[data-t="GPay"]').value, cash: document.querySelector('#modal .rc-pin[data-t="Cash"]').value,
           chips: document.querySelectorAll('#modal .upi-head .nf-chip').length }));
-        t.push([w + 'px: two GPay screenshots read by the server: 4 amounts, the payment out and the repeated one left unticked (' + JSON.stringify(upi) + ')', upi.n === 4 && upi.on === 2 && upi.chips === 2]);
+        t.push([w + 'px: two GPay screenshots read by the server: 5 amounts (Rahul\'s two look-alike payments both kept, ticked), the payment out and the repeated one left unticked (' + JSON.stringify(upi) + ')', upi.n === 5 && upi.on === 3 && upi.chips === 2]);
         t.push([w + 'px: …sent to Cloudflare\'s reader as JPEG pictures (' + aiSeen[0] + ')', aiCalls === 2 && /^@cf\/mistralai\/mistral-small-3\.1-24b-instruct data:image\/jpeg;base64/.test(aiSeen[0])]);
-        t.push([w + 'px: …the ticked total ₹15,500 goes into Counted, and the typed cash count is kept', upi.val === '15500' && upi.cash === '17700']);
+        t.push([w + 'px: …the ticked total ₹18,000 goes into Counted, and the typed cash count is kept', upi.val === '18000' && upi.cash === '17700']);
         t.push([w + 'px: …with the screenshots, the window fits', await fits(pg)]);
+        t.push([w + 'px: b365: both ₹2,500 payments with no sale in the app are flagged as looking missing', await pg.evaluate(() => {
+          const f = [...document.querySelectorAll('#modal .upi-flag')].map(e => e.textContent.replace(/\s+/g, ' '));
+          return f.length === 2 && f.every(x => /Looks missing in the app: ₹2,500 · Rahul Sharma/.test(x)); })]);
+        await pg.locator('#modal .upi-box').first().screenshot({ path: shot('upicheck-' + w) });
+        const dupT = await pg.evaluate(() => {
+          // b365 fix: two real look-alike payments in one picture are both kept; only the overlap strip between pieces is dropped.
+          const a = { amt: 400, who: 'Asha', when: '6 Dec, 10:05 am' }, b = { amt: 250, who: 'Ravi', when: '' };
+          const one = upiOverlap([], [a, a, b], 2);
+          const seam = upiOverlap([b, a, a], [a, a, { amt: 90, who: 'X', when: '' }], 2);
+          return { one, seam };
+        });
+        t.push([w + 'px: b365 fix: the same person paying the same amount twice in one picture is kept twice; only a 2-row seam is dropped (' + JSON.stringify(dupT) + ')', dupT.one === 0 && dupT.seam === 2]);
+        const al = await pg.evaluate(() => {
+          const keep = STATE.sales; const T = (m) => new Date(Date.UTC(2026, 11, 6, 10, m)).toISOString();
+          STATE.sales = [400, 500, 900, 300, 400].map((a, i) => ({ saleId: 'x' + i, location: 'ev_x', bookId: 'adv_en', ts: T(i * 10), p1type: 'GPay', p1cur: 'INR', p1amt: a }))
+            .concat([{ saleId: 'y', location: 'ev_x', bookId: 'adv_en', ts: T(60), p1type: 'Cash', p1cur: 'INR', p1amt: 700 }]);
+          // Newest first, as GPay lists them: 400, 300, (250 not in the app), 500, 400 — the 900 sale has no payment.
+          const st = { amts: [400, 300, 250, 500, 400].map((a, i) => ({ amt: a, on: true, sign: '+', shot: 1, line: 'p' + i })) };
+          const r = upiAlign('ev_x', 'GPay', 'INR', st); STATE.sales = keep;
+          return { m: r.matched, app: r.missApp.map(x => x.a.amt + '@' + x.before + '-' + x.after), shot: r.missShot.map(x => x.tx.amt), out: r.outside };
+        });
+        t.push([w + 'px: b365: lined up in order, newest first: the ₹250 payment falls between two sales, the ₹900 sale has no payment (' + JSON.stringify(al) + ')',
+          al.m === 4 && al.app.length === 1 && /^250@/.test(al.app[0]) && al.shot.length === 1 && al.shot[0] === 900 && al.out === 0]);
         await pg.screenshot({ path: shot('upi-' + w) });
         await pg.click('#rcPaySave'); await pg.waitForTimeout(2500);
       } else {
@@ -219,7 +243,7 @@ const API = 'http://api.test/';
         await pg.screenshot({ path: shot('reconcile-' + w) });
         { const img = path.join(os.tmpdir(), 'tbs-b359-shot.png');
           await pg.setInputFiles('#modal [data-upifile="GPay|INR"]', [img]); await pg.waitForTimeout(2000);
-          t.push([w + 'px: a statement screenshot read on the computer, the window fits', (await pg.evaluate(() => document.querySelectorAll('#modal .upi-a').length)) === 3 && await fits(pg)]);
+          t.push([w + 'px: a statement screenshot read on the computer, the window fits', (await pg.evaluate(() => document.querySelectorAll('#modal .upi-a').length)) === 4 && await fits(pg)]);
           await pg.screenshot({ path: shot('upi-' + w) }); }
         await pg.evaluate(id => document.querySelector('#modal [data-rc="accept"][data-id="' + id + '"]').click(), srId); await pg.waitForTimeout(2500);
         st = (await S({ action: 'getState' })).state;
