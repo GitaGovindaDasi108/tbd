@@ -60,6 +60,11 @@ const qty = b => (m.call({ action: 'getState', season: SA }).state.inventory.fin
   await page.evaluate(() => salesUploadModal()); await page.waitForTimeout(300);
   await page.setInputFiles('#supFile', FILE); await page.waitForTimeout(400);
   const txt = () => page.textContent('#supBody');
+  // b370: 🗑 Delete file drops the file before anything is saved.
+  t.push(['b370: 🗑 Delete file is offered', !!(await page.$('#supBody button[data-supagain]:has-text("Delete file")'))]);
+  await page.click('#supBody button[data-supagain]:has-text("Delete file")'); await page.waitForTimeout(300);
+  t.push(['b370: …and takes it away (back to Choose CSV file)', !!(await page.$('#supFile')) && !/rows read/.test(await page.textContent('#supBody'))]);
+  await page.setInputFiles('#supFile', FILE); await page.waitForTimeout(400);
   let body = await txt();
   t.push(['the file is read (13 rows, blank and -0.5 rows left out)', /13 rows read/.test(body) && /2 blank rows/.test(body) && /no book/.test(body)]);
   t.push(['Sri Radha (English) matched by itself', await page.evaluate(() => $('[data-supbook="Sri Radha (English)"]').value === 'sr_en')]);

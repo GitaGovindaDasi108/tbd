@@ -828,6 +828,10 @@ body.busy #busyBar{opacity:1}
   background:var(--paper);color:var(--plum);cursor:pointer;white-space:nowrap;vertical-align:middle;line-height:1.5}
 .nf-nm{overflow:hidden;text-overflow:ellipsis;max-width:180px}
 .nf-del{font-weight:700;color:var(--muted);padding:0 2px}
+.f-item{display:inline-flex;align-items:center;gap:2px;max-width:100%}
+.f-del{border:0;background:none;cursor:pointer;font-size:13px;padding:2px 4px;line-height:1;opacity:.75}
+.f-del:hover{opacity:1}
+.sp-csvfile{display:inline-flex;align-items:center;gap:2px;font-size:13px;max-width:100%;overflow-wrap:anywhere}
 .nf-add.nf-busy{opacity:.55;pointer-events:none}
 .nf-img{display:block;max-width:100%;height:auto;border-radius:8px;margin:0 auto}
 .nf-acts{display:flex;justify-content:center;margin-top:10px}
@@ -2186,6 +2190,16 @@ body.has-va{padding-top:44px}
 .mix-left{margin-top:8px;font-size:13px;color:var(--ink)}
 .mix-left.ok{color:var(--green,#2f7a4a);font-weight:600}
 .mix-left.over{color:var(--clay)}
+.xd-box{margin:10px 0 4px;padding:10px 12px;border:1px solid var(--line,#e3ddd2);border-radius:10px;background:#fbf8f2;max-width:100%;box-sizing:border-box}
+.xd-box[hidden]{display:none}
+.xd-chk{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;cursor:pointer}
+.xd-chk input{width:18px;height:18px;margin:0;flex:none}
+.xd-row{display:flex;align-items:center;gap:8px;margin-top:8px}
+.xd-row input{flex:1 1 auto;min-width:0;max-width:180px}
+.xd-cur{font-size:14px;color:var(--muted,#7a7368)}
+.xd-box.off .xd-row{opacity:.5}
+.xd-box .hint{margin-top:6px;overflow-wrap:anywhere}
+.xd-bad{color:var(--clay)}
 .mix-est{font-size:11.5px;color:var(--muted);margin-top:2px}
 .mix-est:empty{display:none}
 .mix-x{float:right;border:0;background:none;color:var(--muted);font-size:16px;line-height:1;cursor:pointer;padding:0 2px}
@@ -2721,7 +2735,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b369</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b372</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh" data-act="whoami" id="whoBtn" style="display:none"></button>
@@ -8019,7 +8033,7 @@ function logItemHTML(x, opts){
     return names.map(nm=> nm+' — '+c[nm]).join(' · ');
   }
   const book = x._bundle
-    ? ((opts.context==='pre') ? bundlePreTitle() : (x._count+' Books'))
+    ? ((opts.context==='pre') ? bundlePreTitle() : bundleTitle(x))
     : isDon ? 'Donation'
     : isUncat(x) ? 'Uncategorized sales · ' + uncatWords(x) + (uncatAnyEst(x) ? ' (estimate)' : '')
     : bookById(x.bookId).name;
@@ -8490,6 +8504,13 @@ function renderLogFilter(){
   });
 }
 
+/* "6 Books", or the book's name for one; "+ Donation" when the extra paid was
+   kept as a donation (b371). */
+function bundleTitle(x){
+  const books = x._members ? x._members.filter(m=>m.type!=='DONATION') : [];
+  const t = x._count===1 && books[0] ? bookById(books[0].bookId).name : (x._count+' Books');
+  return x._don>0 ? t+' + Donation' : t;
+}
 function groupBundles(list){
   const byId={}, order=[], singles=[];
   list.forEach(x=>{
@@ -8515,9 +8536,12 @@ function groupBundles(list){
     // SALE unless everything in it is an undelivered pre-order (so a mixed
     // bundle shows as a sale that also has copies to deliver).
     const undelivered=members.filter(m=>m.type==='PREORDER'&&!m.delivered);
-    const allPre = members.every(m=>m.type==='PREORDER');
+    const allPre = members.every(m=>m.type==='PREORDER' || m.type==='DONATION');
     return Object.assign({}, head, legFields(merged), {
-      _bundle:true, _members:members, _count:members.length,
+      _bundle:true, _members:members, _count:members.filter(m=>m.type!=='DONATION').length,
+      // The extra paid, kept as a donation inside the transaction (b371).
+      _don: members.filter(m=>m.type==='DONATION').reduce((t,m)=>t+legs(m).reduce((a,l)=>a+(Number(l.amt)||0),0),0),
+      _donCur: ((members.find(m=>m.type==='DONATION')||{}).p1cur) || '',
       _preCount: undelivered.length,
       _buyCount: members.filter(m=>m.type==='SALE').length,
       type: (allPre && undelivered.length) ? 'PREORDER' : 'SALE',
@@ -8750,7 +8774,7 @@ function hqTodoItemHTML(k, x){
   if(x._bundle){
     if(k==='pre'){ const c = {}; x._members.forEach(m=>{ if(m.type==='PREORDER' && !m.delivered){ const nm = bookById(m.bookId).name; c[nm] = (c[nm]||0)+1; } });
       what = Object.keys(c).map(n=>esc(n)+' — '+c[n]).join(' · ') || (x._count+' Books'); }
-    else what = x._count + ' Books';
+    else what = bundleTitle(x);
   } else what = x.type==='DONATION' ? 'Donation' : isUncat(x) ? 'Uncategorized sales' : esc(bookById(x.bookId).name);
   const due = k==='pending' ? dueParts(x).map(d=>`${fmt(d.amt)} ${CUR_SYM[d.cur]||d.cur}`).join(' + ')
     : k==='change' ? cashFmt(changeOwed(x), changeCur(x)) : (hqTodoCount(k,x) + (hqTodoCount(k,x)===1 ? ' copy' : ' copies'));
@@ -9279,6 +9303,11 @@ function nfChip(id, del){
   return `<span class="nf-chip" data-nf="${esc(id)}" role="button" tabindex="0" title="Open">📎 <span class="nf-nm">${esc(m && m.name ? m.name : 'Attachment')}</span>${
     del ? `<span class="nf-del" data-nfdel="${esc(id)}" role="button" aria-label="Remove">×</span>` : ''}</span>`;
 }
+/* A file with a 🗑 beside it (b370, Gita: "I need a way to delete uploaded
+   screenshots or files anywhere you can upload screenshots or files"). */
+function fileDelChip(id, attrs){
+  return `<span class="f-item">${nfChip(id, false)}<button type="button" class="f-del" ${attrs} title="Delete this file" aria-label="Delete this file">🗑</button></span>`;
+}
 function nfMeta(id, then){
   if(NF_META[id]){ if(NF_META[id].name && then) then(); return; }
   NF_META[id] = {};
@@ -9804,6 +9833,116 @@ function mixedPayHTML(){
       <div class="mix-left" id="mixLeft"></div>
     </div>`;
 }
+/* A pending sale has no payment type yet (b372, practice; Gita: "When you mark
+   a payment as pending it should omit the payment type. When you mark the sale
+   as paid the app should ask you for the type of payment"). It carries the
+   stand-in type "Pending" until it is marked paid. */
+const PEND_TYPE_ON = PRACTICE;
+const PENDING_TYPE = 'Pending';
+/* Hide the payment type while "Payment Pending" is chosen; one amount box shows. */
+function pendTypeView(none, ptype, restore){
+  if(!PEND_TYPE_ON) return false;
+  const f = ptype.closest('.field'); if(f) f.style.display = none ? 'none' : '';
+  if(!none){ restore(); return true; }
+  $('#singlePay').style.display = 'block'; $('#mixedPay').style.display = 'none';
+  const a = $('#pamt'); if(a) a.disabled = false;
+  return true;
+}
+/* An edit of a sale that was pending: nothing is pre-chosen, so the type is asked. */
+function pendTypeBlank(ptype){
+  if(![...ptype.options].some(o=>o.value==='')) ptype.insertAdjacentHTML('afterbegin', '<option value="">Choose how it was paid…</option>');
+  ptype.value = '';
+}
+function pendTypeLegs(L){ return L.some(l=>l.type===PENDING_TYPE); }
+/* "Mark paid" on a pending sale asks how it was paid. */
+function askPayType(sale, onPick){
+  const was = legs(sale).map(l=>l.type).find(t=>t && t!==PENDING_TYPE && t!=='Gift') || '';
+  const owed = legs(sale).filter(l=>l.amt>0).map(l=>fmt(l.amt)+' '+(CUR_SYM[l.cur]||l.cur)).join(' + ');
+  openModal(`
+    ${mHead('Mark paid')}
+    <div class="m-body">
+      ${owed ? `<div class="hint">${esc(sale.name ? sale.name+' · ' : '')}${esc(owed)}</div>` : ''}
+      <div class="field"><label>How was it paid?</label>
+        <select id="mpType"><option value="">Choose how it was paid…</option>${payTypeOptions(false,false)}</select></div>
+      <div class="err" id="modalErr"></div>
+    </div>
+    <div class="m-foot">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" id="mpSave">Mark paid</button>
+    </div>`);
+  if(was) setSel($('#mpType'), was);
+  $('#mpSave').addEventListener('click', ()=>{
+    const t = $('#mpType').value;
+    if(!t){ $('#modalErr').textContent = 'Choose how it was paid.'; return; }
+    closeModal(); onPick(t);
+  });
+}
+/* The type chosen goes on every payment of a pending sale, as on the server. */
+function applyPayType(m, t){
+  if(!t || !pendingFlag(m)) return;
+  if(m.p1type) m.p1type = t; if(m.p2type) m.p2type = t;
+  if(Array.isArray(m.pmore)) m.pmore = m.pmore.map(l=>Object.assign({}, l, {type:t}));
+}
+/* Paid more than the books cost (b371, practice; Gita: "someone paid 13000 for
+   6 books using UPI. The total should've been 12900. I want to keep the UPI
+   entry as 13000, but I want the numbers to show 12900 for the books and then
+   100 as donation"). The payment stays as paid; the extra is split off on the
+   server into a donation inside the same transaction. */
+const EXTRA_DON_ON = PRACTICE;
+function extraDonHTML(){
+  if(!EXTRA_DON_ON) return '';
+  return `<div class="xd-box" id="xdBox" hidden>
+      <label class="xd-chk"><input type="checkbox" id="xdOn" checked> <span>Count the extra as a donation</span></label>
+      <div class="xd-row" id="xdRow"><input id="xdAmt" type="number" step="0.01" min="0" inputmode="decimal" aria-label="Donation"><span class="xd-cur" id="xdCur"></span></div>
+      <div class="hint" id="xdHint"></div>
+    </div>`;
+}
+/* The extra comes off each payment in proportion, the remainder on the last —
+   exactly as the server's doSellBundle does. */
+function extraDonSplit(L, extra){
+  const r2 = n => Math.round(n*100)/100;
+  const tot = L.reduce((t,l)=>t+(Number(l.amt)||0),0); let left = extra; const don = [];
+  const books = L.map((l,i)=>{ const cut = i===L.length-1 ? r2(left) : r2(extra*(Number(l.amt)||0)/tot); left -= cut;
+    if(cut>0) don.push({type:l.type, cur:l.cur, amt:cut}); return {type:l.type, cur:l.cur, amt:r2((Number(l.amt)||0)-cut)}; });
+  return {books, don};
+}
+/* paid(): the legs as entered; total(cur): the books' price; ok(): full payment. */
+function extraDonBind(paid, total, ok){
+  const box = $('#xdBox'); if(!box) return {value:()=>0, set:()=>{}};
+  const amt = $('#xdAmt'), on = $('#xdOn');
+  const r2 = n => Math.round(n*100)/100;
+  let typed = false, preset = null;
+  function calc(){
+    const L = (paid()||[]).filter(l=>l.type!=='Gift' && Number(l.amt)>0);
+    const curs = new Set(L.map(l=>l.cur));
+    if(!ok() || !L.length || curs.size!==1) return null;
+    const cur = L[0].cur, got = r2(L.reduce((t,l)=>t+Number(l.amt),0)), price = r2(Number(total(cur))||0);
+    return {cur, got, price, over: r2(got-price)};
+  }
+  function refresh(){
+    const c = calc();
+    const show = !!c && (c.over > 0.004 || preset!==null);
+    box.hidden = !show; if(!show) return;
+    if(preset!==null){ amt.value = preset; typed = true; preset = null; on.checked = true; }
+    else if(!typed) amt.value = c.over > 0 ? c.over : '';
+    $('#xdCur').textContent = CUR_SYM[c.cur]||c.cur;
+    amt.disabled = !on.checked; box.classList.toggle('off', !on.checked);
+    const d = Number(amt.value)||0, money = n => fmt(r2(n))+' '+(CUR_SYM[c.cur]||c.cur);
+    $('#xdHint').innerHTML = !on.checked ? `Paid ${money(c.got)}; the books come to ${money(c.price)}.`
+      : d >= c.got ? '<span class="xd-bad">The donation must be less than what was paid.</span>'
+      : `Books <b>${money(c.got-d)}</b> + donation <b>${money(d)}</b> = paid <b>${money(c.got)}</b>.`;
+  }
+  amt.addEventListener('input', ()=>{ typed = amt.value!==''; refresh(); });
+  on.addEventListener('change', refresh);
+  // Re-check after the dialog's own handlers have filled in the amounts.
+  const body = $('#modal .m-body');
+  ['input','change','click'].forEach(ev=>body.addEventListener(ev, e=>{ if(!box.contains(e.target)) setTimeout(refresh, 0); }));
+  return {
+    value: ()=>{ refresh(); return (!box.hidden && on.checked) ? r2(Math.max(0, Number(amt.value)||0)) : 0; },
+    set: n=>{ preset = n>0 ? r2(n) : null; refresh(); },
+    refresh
+  };
+}
 function convCur(amt, from, to){ return from===to ? amt : fromUSD(toUSD(amt, from), to); }
 /* totalIn(cur): what is to be collected, in that currency (0 = nothing to fill). */
 function bindMixedPay(totalIn, onChange, opts){
@@ -10018,6 +10157,7 @@ function saleModal(opts){
       </div>
 
       ${mixedPayHTML()}
+      ${extraDonHTML()}
 
       <details class="spec" id="specBox" ${specOpen?'open':''}>
         <summary><span class="spec-t">Specialized Sales</span>
@@ -10118,16 +10258,21 @@ function saleModal(opts){
      filled up to the full price — the balance goes in "Still owed" instead. */
   const mix = bindMixedPay(c=>payMode==='part' ? 0 : basePrice(c),
     ()=>{ if(payMode==='part'){ const d=$('#dueamt'); if(d) d.dataset.touched=''; suggestDue(); } });
+  /* Extra paid as a donation (b371): a new sale only — an edit of a one-book
+     sale keeps its payment as it is. */
+  const xd = extraDonBind(()=>ptype.value==='Mixed' ? mix.legs() : [{type:ptype.value, cur:pcur.value, amt:Number(pamt.value)||0}],
+    c=>basePrice(c), ()=>!edit && !isPre && payMode==='full' && ptype.value!=='Gift');
   /* The amount on the payment fields means different things in each mode:
      in "full" and "part" it is money received, in "none" it is money expected. */
   function applyPayMode(){
     $('#dueBox').style.display = payMode==='part' ? 'block' : 'none';
     // Nothing handed over yet, so no change to give back (b358, Gita).
     const cf = $('#chgField'); if(cf) cf.style.display = payMode==='none' ? 'none' : '';
+    if(pendTypeView(payMode==='none', ptype, togglePay) && payMode==='none' && !pamt.dataset.touched) pamt.value = basePrice(pcur.value);
     $('#payHint').textContent =
       payMode==='full' ? 'The whole amount has been collected.'
       : payMode==='part' ? 'Some has been collected; the rest is still owed.'
-      : ('Nothing collected yet — ' + noneHint + '.');
+      : ('Nothing collected yet — ' + noneHint + '.' + (PEND_TYPE_ON ? ' The payment type is asked when it is marked paid.' : ''));
     // name box stays visible for every sale now; nothing to toggle here
     const lab = payMode==='none' ? 'Amount expected' : 'Amount received';
     const l1=$('#amtLabel'); if(l1) l1.textContent=lab;
@@ -10161,7 +10306,7 @@ function saleModal(opts){
   if(edit){
     const L=legs(edit);
     if(L.length>1){ ptype.value='Mixed'; mix.set(L); togglePay();
-    }else if(L.length===1){ setSel(ptype, L[0].type); togglePay(); setSel(pcur, L[0].cur); pamt.value=L[0].amt; pamt.dataset.touched='1';
+    }else if(L.length===1){ if(L[0].type===PENDING_TYPE) pendTypeBlank(ptype); else setSel(ptype, L[0].type); togglePay(); setSel(pcur, L[0].cur); pamt.value=L[0].amt; pamt.dataset.touched='1';
       if(L[0].type==='Gift') pamt.disabled=true;
     }
     payMode = pendingFlag(edit) ? 'none' : (isPartial(edit) ? 'part' : 'full');
@@ -10183,7 +10328,11 @@ function saleModal(opts){
 
   $('#saveSale').addEventListener('click',()=>{
     let L=[];
-    if(ptype.value==='Mixed'){
+    if(PEND_TYPE_ON && payMode==='none'){
+      L=[{type:PENDING_TYPE,cur:pcur.value,amt:Number(pamt.value)||0}];
+    }else if(PEND_TYPE_ON && !ptype.value){
+      $('#modalErr').textContent='Choose how it was paid.'; return;
+    }else if(ptype.value==='Mixed'){
       L=mix.legs();
       if(!L.length){ $('#modalErr').textContent='Enter the amount of each payment.'; return; }
     }else if(ptype.value==='Gift'){
@@ -10241,6 +10390,25 @@ function saleModal(opts){
         commitSync({action:'sell',saleId:id,location:loc,bookId:opts.bookId,isPreorder:true,legs:L,
           pending,dueamt,duecur,name,phone,comments,ts:tsVal,changeamt,changecur,override:true,fulfilBy,subRegion:sv},
           'Pre-order recorded — request sent to '+fulPick.value.name);
+        return;
+      }
+      const extraDon = xd.value();
+      if(extraDon > 0){
+        const paidTot = L.reduce((t,l)=>t+(Number(l.amt)||0),0);
+        if(extraDon >= paidTot){ $('#modalErr').textContent='The donation must be less than what was paid.'; return; }
+        const bundleId = newBundleId(), sp = extraDonSplit(L, extraDon);
+        commit({action:'sellBundle',keepBundleId:bundleId,location:loc,items:[{bookId:opts.bookId,pre:false}],legs:L,extraDon,
+                pending:false,dueamt:0,duecur:'',name,phone,comments,ts:tsVal,changeamt,changecur,override:true,subRegion:sv},
+          st=>{
+            subAskApply(st, bundleId, sv);
+            const base = {ts:tsVal||new Date().toISOString(),location:loc,pending:false,paid:true,dueamt:0,duecur:'',name,phone,bundle:bundleId};
+            st.sales.push(Object.assign({}, base, {saleId:bundleId+'_0',type:'SALE',bookId:opts.bookId,qty:1,delivered:true,
+              changeamt,changecur,comments:comments?('1 book sale · '+comments):'1 book sale'}, legFields(sp.books)));
+            st.sales.push(Object.assign({}, base, {saleId:bundleId+'_d',type:'DONATION',bookId:'',qty:0,
+              comments:'Extra paid on a 1 book sale, counted as a donation'}, legFields(sp.don)));
+            invAdd(st,loc,opts.bookId,-1);
+          },
+          'Sale recorded, with '+fmt(extraDon)+' '+(CUR_SYM[L[0].cur]||L[0].cur)+' as a donation');
         return;
       }
       commit({action:'sell',saleId:id,location:loc,bookId:opts.bookId,isPreorder:isPre,legs:L,
@@ -10314,6 +10482,7 @@ function bundleModal(edit){
      if that left fewer than two books, the whole sale was lost. A member of the
      sale is always offered when editing it, wherever it now stands. */
   const _mine = new Set(edit ? edit.members.map(m=>m.bookId).filter(Boolean) : []);
+  if(edit) edit = Object.assign({}, edit, {allMembers: edit.members, members: edit.members.filter(m=>m.type!=='DONATION')});
   const bundleBooks = () => {
     const list = shelfBooks();
     const have = new Set(list.map(b=>b.id));
@@ -10392,6 +10561,7 @@ function bundleModal(edit){
         </div>
       </div>
       ${mixedPayHTML()}
+      ${extraDonHTML()}
 
       <details class="spec" id="specBox" ${bSpecOpen?'open':''}>
         <summary><span class="spec-t">Specialized Sales</span>
@@ -10523,11 +10693,12 @@ function bundleModal(edit){
   function applyPayMode(){
     $('#dueBox').style.display = payMode==='part' ? 'block' : 'none';
     const cf = $('#chgField'); if(cf) cf.style.display = payMode==='none' ? 'none' : '';   // b358
+    if(pendTypeView(payMode==='none', ptype, togglePay) && payMode==='none' && !pamt.dataset.touched) pamt.value = listTotal(pcur.value) || '';
     $('#amtLabel').textContent = payMode==='none' ? 'Amount expected' : 'Amount received';
     $('#payHint').textContent =
       payMode==='full' ? 'The whole amount has been collected.'
       : payMode==='part' ? 'Some has been collected; the rest is still owed.'
-      : 'Nothing collected yet — paid later.';
+      : 'Nothing collected yet — paid later.' + (PEND_TYPE_ON ? ' The payment type is asked when it is marked paid.' : '');
     fillTotal(); updateCount();
   }
   function togglePay(){
@@ -10560,6 +10731,9 @@ function bundleModal(edit){
 
   // Mixed payments fill up to the list total, except as a part payment.
   const mix = bindMixedPay(c=>payMode==='part' ? 0 : listTotal(c), ()=>updateCount());
+  // Extra paid as a donation (b371).
+  const xd = extraDonBind(()=>ptype.value==='Mixed' ? mix.legs() : [{type:ptype.value, cur:pcur.value, amt:Number(pamt.value)||0}],
+    c=>listTotal(c), ()=>payMode==='full' && ptype.value!=='Gift' && totalCount()>0);
 
   if($('#mbFrom')) $('#mbFrom').addEventListener('change', ()=>{
     loc = $('#mbFrom').value;
@@ -10686,12 +10860,12 @@ function bundleModal(edit){
   if(edit){
     // Rebuild the combined payment from the members' legs.
     const legSum={};
-    edit.members.forEach(m=>legs(m).forEach(l=>{ if(l.amt){ const k=l.type+'|'+l.cur; legSum[k]=(legSum[k]||0)+l.amt; } }));
+    edit.allMembers.forEach(m=>legs(m).forEach(l=>{ if(l.amt){ const k=l.type+'|'+l.cur; legSum[k]=(legSum[k]||0)+l.amt; } }));
     const merged=Object.keys(legSum).map(k=>{ const [type,cur]=k.split('|'); return {type,cur,amt:Math.round(legSum[k]*100)/100}; });
     if(merged.length>1){
       ptype.value='Mixed'; mix.set(merged); togglePay();
     } else if(merged.length===1){
-      setSel(ptype, merged[0].type); togglePay();
+      if(merged[0].type===PENDING_TYPE) pendTypeBlank(ptype); else setSel(ptype, merged[0].type); togglePay();
       setSel($('#pcur'), merged[0].cur); $('#pamt').value=merged[0].amt; pamt.dataset.touched='1';
     } else if(edit.members.some(m=>legs(m).some(l=>l.type==='Gift'))){
       /* A gift carries no amount, so it never reached legSum: the edit opened
@@ -10717,16 +10891,23 @@ function bundleModal(edit){
        if(c && c.changecur) setSel($('#chgcur'), c.changecur);
      }
     applyPayMode(); updateCount(); refreshAll();
+    { const d = edit.allMembers.filter(m=>m.type==='DONATION').reduce((t,m)=>t+legs(m).reduce((a,l)=>a+(Number(l.amt)||0),0),0);
+      if(d>0) xd.set(d); }
   }
 
   $('#saveBundle').addEventListener('click',()=>{
     const buy=buyIds(), pre=preIds();
-    if(buy.length+pre.length < 2){
+    const extraDon = xd.value();
+    if(buy.length+pre.length < (extraDon>0 ? 1 : 2)){
       $('#modalErr').textContent='Pick at least two books — use a single book’s own button for one.'; return;
     }
 
     let L=[];
-    if(ptype.value==='Mixed'){
+    if(PEND_TYPE_ON && payMode==='none'){
+      L=[{type:PENDING_TYPE,cur:pcur.value,amt:Number(pamt.value)||0}];
+    }else if(PEND_TYPE_ON && !ptype.value){
+      $('#modalErr').textContent='Choose how it was paid.'; return;
+    }else if(ptype.value==='Mixed'){
       L=mix.legs().filter(l=>l.amt>0);
       if(!L.length){ $('#modalErr').textContent='Enter the amount of each payment.'; return; }
     }else if(ptype.value==='Gift'){
@@ -10767,11 +10948,13 @@ function bundleModal(edit){
        Weighting by the USD figure gave each title the wrong share whenever the
        local prices were not in the same proportion — the transaction total came
        out right, but the money attributed to each title did not. */
+    if(extraDon>0 && extraDon >= L.reduce((t,l)=>t+(Number(l.amt)||0),0)){ $('#modalErr').textContent='The donation must be less than what was paid.'; return; }
+    const xsp = extraDon>0 ? extraDonSplit(L, extraDon) : {books:L, don:[]};
     const wCur = (L[0] && L[0].cur) || curCurrencies()[0];
     const weights=items.map(it=>Number(priceFor(bookById(it.bookId), wCur))||1);
     const wSum=weights.reduce((a,c)=>a+c,0)||items.length;
     const perItem=items.map(()=>[]);
-    L.forEach(leg=>{
+    xsp.books.forEach(leg=>{
       let running=0;
       for(let i=1;i<items.length;i++){
         const share=Math.round((leg.amt*weights[i]/wSum)*100)/100;
@@ -10786,12 +10969,12 @@ function bundleModal(edit){
     /* Dollars received are entered from the sales log, after the sale. An edit
        keeps whatever was entered, shared out again over the books as they now
        are — the server does the same. */
-    const hadUsd = edit ? edit.members.filter(hasUsdActual) : [];
-    const usdParts = splitUsdActual(hadUsd.length ? Math.round(hadUsd.reduce((t,m)=>t+Number(m.usdActual),0)*100)/100 : '', perItem);
+    const hadUsd = edit ? edit.allMembers.filter(hasUsdActual) : [];
+    const usdParts = splitUsdActual(hadUsd.length ? Math.round(hadUsd.reduce((t,m)=>t+Number(m.usdActual),0)*100)/100 : '', xsp.don.length ? perItem.concat([xsp.don]) : perItem);
     const payload = edit
-      ? {action:'editBundle',bundle:edit.bundle,location:loc,items,legs:L,pending,dueamt,duecur,name,phone,comments,override:true,
+      ? {action:'editBundle',bundle:edit.bundle,location:loc,items,legs:L,extraDon,pending,dueamt,duecur,name,phone,comments,override:true,
          ts:tsVal,subRegion:sv}
-      : {action:'sellBundle',keepBundleId:bundleId,location:loc,items,legs:L,pending,dueamt,duecur,name,phone,comments,
+      : {action:'sellBundle',keepBundleId:bundleId,location:loc,items,legs:L,extraDon,pending,dueamt,duecur,name,phone,comments,
          ts:tsVal,changeamt,changecur,override:true,subRegion:sv};
 
     commit(payload,
@@ -10815,8 +10998,11 @@ function bundleModal(edit){
             delivered:!it.pre,name,phone,comments:note,bundle:bundleId,usdActual:usdParts[i]}, seller, legFields(perItem[i])));
           if(!it.pre) invAdd(st,loc,it.bookId,-1);
         });
+        if(xsp.don.length) st.sales.push(Object.assign({saleId:bundleId+'_d',ts:(tsVal||new Date().toISOString()),location:loc,
+          type:'DONATION',bookId:'',qty:0,pending:false,paid:true,dueamt:0,duecur:'',name,phone,
+          comments:'Extra paid on a '+n+' book sale, counted as a donation',bundle:bundleId,usdActual:usdParts[items.length]}, seller, legFields(xsp.don)));
       },
-      edit? (n+' books updated') : (n+' books recorded'));
+      (edit? (n+' books updated') : (n+' books recorded')) + (extraDon>0 ? ', with '+fmt(extraDon)+' '+(CUR_SYM[L[0].cur]||L[0].cur)+' as a donation' : ''));
   });
 }
 
@@ -11359,7 +11545,7 @@ function upiBoxHTML(loc, t, c){
   const k = esc(upiKey(loc, t, c));
   return `<div class="upi-box" data-upi="${k}">
     <div class="upi-head">📷 ${st.files.length} screenshot${st.files.length===1?'':'s'}${st.busy ? ' · <span class="upi-busy">reading…</span>' : ''}
-      ${st.files.map(f=>nfChip(f.id, false)).join('')}</div>
+      ${st.files.map((f,i)=>fileDelChip(f.id, `data-upidel="${i}"`)).join('')}</div>
     ${st.amts.length ? `<div class="upi-list">${st.amts.map((a,i)=>`<label class="upi-a${a.on?'':' off'}">
         <input type="checkbox" data-upia="${i}" ${a.on?'checked':''}>
         <b>${a.sign==='-'?'−':''}${esc(reconMoney(a.amt, c))}</b>
@@ -11464,7 +11650,8 @@ function reconModal(loc){
       : r.kind==='book' ? `<b class="rc-bad">${g<0 ? Math.abs(g)+' missing' : g+' extra'}</b>` : `<b class="rc-bad">${reconMoney(Math.abs(g), r.cur)} ${g<0?'short':'over'}</b>`;
     return `<div class="rc-gap ${r.status}" data-id="${esc(r.id)}">
       <div class="rc-gt"><b>${what}</b> <span class="rc-nums">${nums}</span> ${left}</div>
-      ${r.files ? `<div class="rc-files">${String(r.files).split(/\s+/).filter(Boolean).map(id=>{ nfMeta(id); return nfChip(id, false); }).join('')}</div>` : ''}
+      ${r.files ? `<div class="rc-files">${String(r.files).split(/\s+/).filter(Boolean).map(id=>{ nfMeta(id);
+        return r.kind==='pay' && seesMoney ? fileDelChip(id, `data-rcfdel="${esc(r.id)}" data-file="${esc(id)}"`) : nfChip(id, false); }).join('')}</div>` : ''}
       ${statusTxt(r)}
     </div>`;
   };
@@ -11485,7 +11672,9 @@ function reconModal(loc){
             ${shots ? `<label class="upi-btn" title="Add statement screenshots">📷<input type="file" accept="image/*" multiple hidden data-upifile="${esc(m.ptype+'|'+m.cur)}"></label>` : ''}</div>
           <div class="rc-n">${esc(reconMoney(m.expected, m.cur))}</div>
           <input class="cl-in rc-pin" type="number" step="any" inputmode="decimal" data-t="${esc(m.ptype)}" data-c="${esc(m.cur)}" data-exp="${m.expected}" value="${prev ? prev.counted : ''}">
-          <div class="cl-diff" data-pd="${esc(m.ptype+'|'+m.cur)}"></div></div>${shots ? upiBoxHTML(loc, m.ptype, m.cur) : ''}`; }).join('')}</div>
+          <div class="cl-diff" data-pd="${esc(m.ptype+'|'+m.cur)}"></div></div>${
+          prev && prev.status==='done' && prev.files ? `<div class="rc-files">${String(prev.files).split(/\s+/).filter(Boolean).map(id=>{ nfMeta(id);
+            return fileDelChip(id, `data-rcfdel="${esc(prev.id)}" data-file="${esc(id)}"`); }).join('')}</div>` : ''}${shots ? upiBoxHTML(loc, m.ptype, m.cur) : ''}`; }).join('')}</div>
       ${methods.some(m=>m.ptype!=='Cash') ? '<div class="hint">📷 beside a method: add screenshots of its statement (GPay, PhonePe, Paytm…) and the app adds up the amounts for you.</div>' : ''}
       <div class="rc-add"><select id="rcAddT">${curPayTypes().filter(t=>!/^(gift|mixed)$/i.test(t)).map(t=>`<option>${esc(t)}</option>`).join('')}</select>
         <select id="rcAddC">${curCurrencies().map(c=>`<option>${esc(c)}</option>`).join('')}</select>
@@ -11504,6 +11693,18 @@ function reconModal(loc){
     </div>
     <div class="m-foot">${open.length ? `<button class="btn btn-ghost" onclick="closeModal()">Remind me later</button>` : ''}</div>`, true);
   ccWire(loc);
+  // 🗑 on a screenshot kept with a saved money count (b370).
+  document.querySelector('#modal .m-body').addEventListener('click', async e=>{
+    const del = e.target.closest('[data-rcfdel]'); if(!del) return;
+    e.preventDefault(); e.stopPropagation();
+    const id = del.dataset.rcfdel, file = del.dataset.file, nm = (NF_META[file]||{}).name || 'this screenshot';
+    if(!await askSure('Delete “' + nm + '” from the saved count? The counted amount stays as it is.', 'Delete')) return;
+    commit({action:'reconFileDel', location:loc, id, file}, st=>{
+      const r = (st.recon||[]).find(x=>x.id===id);
+      if(r) r.files = String(r.files||'').split(/\s+/).filter(f=>f && f!==file).join(' ');
+    }, 'Screenshot deleted', {keepOpen:true, onDone:()=>{}});
+    setTimeout(()=>reconModal(loc), 0);
+  });
   // The one general Notes box (b363).
   $('#rcNoteSave').addEventListener('click', ()=>{
     const text = $('#rcNote').value.trim(), by = myName() || meLabel(), when = new Date().toISOString(), id = reconNewId();
@@ -11549,6 +11750,22 @@ function reconModal(loc){
     const box = e.target.closest('[data-upi]'), cb = e.target.closest('[data-upia]');
     if(box && cb){ const st = RECON_SHOTS[box.dataset.upi]; const a = st && st.amts[Number(cb.dataset.upia)];
       if(a){ a.on = cb.checked; const k = box.dataset.upi.split('|').slice(1).join('|'); redraw(totalInto(k)); } }
+  });
+  /* 🗑 on a screenshot not saved yet (b370): it goes, with the amounts read
+     from it; payments it had unticked as "also in screenshot N" come back. */
+  $('#rcPay').addEventListener('click', async e=>{
+    const del = e.target.closest('[data-upidel]'); if(!del) return;
+    e.preventDefault(); e.stopPropagation();
+    const box = del.closest('[data-upi]'), st = RECON_SHOTS[box.dataset.upi], i = Number(del.dataset.upidel);
+    const f = st && st.files[i]; if(!f) return;
+    if(!await askSure('Delete the screenshot “' + f.name + '” and the ' + (f.found||0) + ' amount' + ((f.found||0)===1?'':'s') + ' read from it?', 'Delete')) return;
+    const n = i + 1;
+    st.files.splice(i, 1);
+    st.amts = st.amts.filter(a=>a.shot!==n);
+    st.amts.forEach(a=>{ if(a.dup===n){ a.on = true; delete a.dup; } else if(a.dup > n) a.dup--; if(a.shot > n) a.shot--; });
+    const k = box.dataset.upi.split('|').slice(1).join('|');
+    if(!st.files.length && !st.amts.length) delete RECON_SHOTS[box.dataset.upi];
+    redraw(totalInto(k));
   });
   $('#rcPay').addEventListener('click', e=>{
     const add = e.target.closest('[data-upiadd]'); if(!add) return;
@@ -19418,7 +19635,8 @@ function supHTML(){
   const when = d => d ? d.toLocaleDateString(LOCALE, {day:'numeric', month:'short'}) + ' ' + d.toLocaleTimeString(LOCALE, {hour:'2-digit', minute:'2-digit'}) : '—';
   const kindTxt = {sale:'Sale', preorder:'Pre-order', donation:'Donation'};
   return `<div class="sup-file"><span>📄 <b>${esc(S.fileName)}</b> · ${S.rows.length} row${S.rows.length===1?'':'s'} read</span>
-      <button type="button" class="btn btn-ghost btn-sm" data-supagain>Choose another file</button></div>
+      <span><button type="button" class="btn btn-ghost btn-sm" data-supagain>Choose another file</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-supagain title="Nothing from it has been saved">🗑 Delete file</button></span></div>
     <div class="sup-sum">${on.length ? 'Ready to upload: ' + parts.join(', ') + ' · ' + fmt(total) + ' ' + esc(S.cur) : 'Nothing ticked to upload yet.'}</div>
     ${stop && !/^Not enough/.test(stop) ? `<div class="warn">${stop}</div>` : stop ? `<div class="warn">${stop}<div class="sup-fix"><button type="button" class="btn btn-sm" data-act="addstock">＋ Add New Stock</button>
         <button type="button" class="btn btn-sm" data-act="xfer">⇄ Transfer Existing Stock</button></div>
@@ -21091,6 +21309,7 @@ function addStockModal(opts){
           <div class="sp-bulkacts">
             <button type="button" class="btn btn-plum btn-sm" data-bulkuse>Put these in the table</button>
             <label class="btn btn-ghost btn-sm sp-csv">Upload CSV<input type="file" id="spCsv" accept=".csv,.tsv,.txt,text/csv,text/plain" hidden></label>
+            ${bulk.csv ? `<span class="sp-csvfile">📄 ${esc(bulk.csv.name)}<button type="button" class="f-del" data-spcsvdel title="Delete this file and the titles it put in the table" aria-label="Delete this file">🗑</button></span>` : ''}
           </div>
           <div id="spBulkMsg">${bulk.msg}</div>
         </div>
@@ -21386,6 +21605,11 @@ function addStockModal(opts){
     if(x){ lines.splice(Number(x.dataset.unline), 1); draw(); return; }
     if(e.target.closest('[data-bulkopen]')){ keepTyped(); bulk.open = !bulk.open; bulk.msg = ''; draw(); return; }
     if(e.target.closest('[data-bulkuse]')){ keepTyped(); bulkUse(bulk.text); return; }
+    if(e.target.closest('[data-spcsvdel]')){ keepTyped();
+      const ids = new Set((bulk.csv||{}).ids||[]);
+      lines = lines.filter(l=>!ids.has(l.b)); if(!lines.length || lines[lines.length-1].t) lines.push({t:'', b:''});
+      Object.keys(typed).forEach(k=>{ const id = k.split(':').pop(); if(ids.has(id) && /^(q|d|sign|s):/.test(k)) delete typed[k]; });
+      bulk.csv = null; bulk.msg = ''; bulk.text = ''; draw(); return; }
     const add = e.target.closest('.ln-add');
     if(add) addTitle(Number(add.dataset.i), add.dataset.kind, add.closest('.ln-pick'));
   });
@@ -21394,7 +21618,13 @@ function addStockModal(opts){
     if(e.target.id==='spCsv'){
       const f = e.target.files && e.target.files[0]; if(!f) return;
       const rd = new FileReader();
-      rd.onload = ()=>{ keepTyped(); bulk.text = String(rd.result||''); bulkUse(bulk.text); };
+      rd.onload = ()=>{ keepTyped(); bulk.text = String(rd.result||'');
+        // b370: remember what the file put in the table, so 🗑 can take it out again.
+        const had = new Set(lines.map(l=>l.b).filter(Boolean));
+        bulk.csv = {name: f.name || 'file.csv', ids: []};
+        bulkUse(bulk.text);
+        bulk.csv.ids = lines.map(l=>l.b).filter(b=>b && !had.has(b)); draw(); };
+      e.target.value = '';
       rd.readAsText(f);
       return;
     }
@@ -24846,6 +25076,7 @@ function transferStockModal(opts){
           <div class="sp-bulkacts">
             <button type="button" class="btn btn-plum btn-sm" data-xfbulkuse>Put these in the table</button>
             <label class="btn btn-ghost btn-sm sp-csv">Upload CSV<input type="file" id="xfCsv" accept=".csv,.tsv,.txt,text/csv,text/plain" hidden></label>
+            ${bulk.csv ? `<span class="sp-csvfile">📄 ${esc(bulk.csv.name)}<button type="button" class="f-del" data-xfcsvdel title="Delete this file and the titles it put in the table" aria-label="Delete this file">🗑</button></span>` : ''}
           </div>
           <div id="xfBulkMsg">${bulk.msg}</div>
         </div>
@@ -24884,6 +25115,7 @@ function transferStockModal(opts){
       + (missing.length ? `<div class="warn">Not recognised, so left out (check the spelling):<br>${missing.map(esc).join('<br>')}</div>` : '')
       + (!found.length && !missing.length ? `<div class="hint">Nothing to add: each line needs a title and a number.</div>` : '');
     if(put.length && !missing.length && !none.length) typed.bulkText = '';
+    bulk.lastPut = put;
     draw(true);
   }
 
@@ -25040,7 +25272,11 @@ function transferStockModal(opts){
     if(e.target.id==='xfCsv'){
       const f = e.target.files && e.target.files[0]; if(!f) return;
       const rd = new FileReader();
-      rd.onload = ()=>{ keepTyped(); typed.bulkText = String(rd.result||''); xfBulkUse(typed.bulkText); };
+      rd.onload = ()=>{ keepTyped(); typed.bulkText = String(rd.result||'');
+        // b370: remember what the file filled in, so 🗑 can take it out again.
+        bulk.csv = {name: f.name || 'file.csv', ids: []};
+        xfBulkUse(typed.bulkText); bulk.csv.ids = (bulk.lastPut||[]).slice(); draw(true); };
+      e.target.value = '';
       rd.readAsText(f);
     }
   });
@@ -25068,6 +25304,10 @@ function transferStockModal(opts){
     if(e.target.closest('#xfAddSw')){ keepTyped(); sws.push(newSw()); draw(); return; }
     if(e.target.closest('[data-xfbulkopen]')){ keepTyped(); bulk.open = !bulk.open; bulk.msg = ''; draw(); return; }
     if(e.target.closest('[data-xfbulkuse]')){ keepTyped(); xfBulkUse(typed.bulkText||''); return; }
+    if(e.target.closest('[data-xfcsvdel]')){ keepTyped();
+      const ids = new Set((bulk.csv||{}).ids||[]);
+      Object.keys(typed).forEach(k=>{ if(/^(m|d):/.test(k) && ids.has(k.split(':').pop())) delete typed[k]; });
+      bulk.csv = null; bulk.msg = ''; typed.bulkText = ''; draw(true); return; }
     const drop = e.target.closest('[data-swdrop]');
     if(drop){ keepTyped(); sws = sws.filter(s=>s.key!==drop.dataset.swdrop); draw(); }
   });
@@ -26598,10 +26838,26 @@ document.addEventListener('click',e=>{
   if(a==='markpaid'){
     const id=t.dataset.id;
     const bundle=t.dataset.bundle;
+    const payType=t.dataset.paytype||'';
+    // A pending sale is asked how it was paid first (b372).
+    if(PEND_TYPE_ON && !payType){
+      const ms=(STATE.sales||[]).filter(x=>bundle ? x.bundle===bundle : x.saleId===id);
+      const pm=ms.find(pendingFlag);
+      if(pm){
+        const all = Object.assign({}, pm, legFields(ms.reduce((acc,m)=>acc.concat(legs(m)),[])));
+        askPayType(all, ty=>{
+          // Run "mark paid" again with the type, through the same click handling.
+          const b = document.createElement('button'); b.hidden = true;
+          Object.assign(b.dataset, {act:'markpaid', paytype:ty}, id ? {id} : {}, bundle ? {bundle} : {});
+          document.body.appendChild(b); b.click(); b.remove(); });
+        return;
+      }
+    }
     if(bundle){
       const members=(STATE.sales||[]).filter(x=>x.bundle===bundle);
-      commit({action:'markPaidBundle',bundle},
+      commit({action:'markPaidBundle',bundle,payType},
         st=>{ st.sales.filter(x=>x.bundle===bundle).forEach(m=>{
+                applyPayType(m, payType);
                 const bal=dueAmt(m), bc=dueCur(m);
                 if(!m.pending && bal>0){
                   if(m.p1type&&m.p1cur===bc) m.p1amt=(Number(m.p1amt)||0)+bal;
@@ -26615,9 +26871,10 @@ document.addEventListener('click',e=>{
     }
     const s0=(STATE.sales||[]).find(x=>x.saleId===id);
     const bal = s0 ? dueAmt(s0) : 0, balCur = s0 ? dueCur(s0) : 'USD';
-    commit({action:'markPaid',saleId:id},
+    commit({action:'markPaid',saleId:id,payType},
       st=>{
         const s=findSale(st,id); if(!s) return;
+        applyPayType(s, payType);
         // Fold the balance into the money already banked, the same way the
         // server does, so the totals do not jump when the write lands.
         if(!s.pending && bal>0){

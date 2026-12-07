@@ -202,6 +202,16 @@ const API = 'http://api.test/';
         t.push([w + 'px: b369: the name and amount boxes fit', await fits(pg)]);
         await pg.locator('#modal .upi-box').first().screenshot({ path: shot('upiadd-' + w) });
         { const box = '#modal .upi-a:has-text("Madhavi Dasi") input'; await pg.click(box); await pg.waitForTimeout(300); }
+        // b370: 🗑 on a screenshot not saved yet takes it and its amounts away (the repeated ₹13,000 of screenshot 2).
+        t.push([w + 'px: b370: each screenshot has a 🗑', await pg.evaluate(() => document.querySelectorAll('#modal .upi-head .f-del').length === 2)]);
+        await pg.click('#modal .upi-head [data-upidel="1"]'); await pg.waitForTimeout(300);
+        t.push([w + 'px: b370: …it asks first', await pg.evaluate(() => /Delete the screenshot/.test((document.querySelector('.sure-ov') || {}).textContent || ''))]);
+        await pg.click('.sure-ov [data-sure="1"]'); await pg.waitForTimeout(400);
+        const afterDel = await pg.evaluate(() => ({ chips: document.querySelectorAll('#modal .upi-head .nf-chip').length, n: document.querySelectorAll('#modal .upi-a').length,
+          val: document.querySelector('#modal .rc-pin[data-t="GPay"]').value, cash: document.querySelector('#modal .rc-pin[data-t="Cash"]').value }));
+        t.push([w + 'px: b370: …then screenshot 2 and its one amount are gone, the total and the typed cash stay (' + JSON.stringify(afterDel) + ')', afterDel.chips === 1 && afterDel.n === 5 && afterDel.val === '18000' && afterDel.cash === '17700']);
+        t.push([w + 'px: b370: with the 🗑 buttons, the window fits', await fits(pg)]);
+        await pg.locator('#modal .upi-box').first().screenshot({ path: shot('upidel-' + w) });
         await pg.screenshot({ path: shot('upi-' + w) });
         await pg.click('#rcPaySave'); await pg.waitForTimeout(2500);
       } else {
@@ -212,7 +222,14 @@ const API = 'http://api.test/';
         t.push([w + 'px: no suggestions any more, only what needs reconciling', await pg.evaluate(() => !document.querySelector('#modal .rc-sug') && !/might explain/.test(document.querySelector('#modal .m-body').textContent)
           && [...document.querySelectorAll('#modal .rc-sub')].length === 2)]);
         t.push([w + 'px: the cash gap (₹700 short) is listed to reconcile', await pg.evaluate(() => [...document.querySelectorAll('#modal .rc-gap')].some(g => /Cash/.test(g.textContent) && /700 short/.test(g.textContent)))]);
-        t.push([w + 'px: the screenshots are kept with the GPay count', (st.recon.find(r => r.kind === 'pay' && r.ptype === 'GPay') || {}).files.split(' ').length === 2]);
+        t.push([w + 'px: the screenshot left is kept with the GPay count', (st.recon.find(r => r.kind === 'pay' && r.ptype === 'GPay') || {}).files.split(' ').length === 1]);
+        // b370: 🗑 on a screenshot kept with the saved count.
+        await pg.click('#modal .rc-gap [data-rcfdel]'); await pg.waitForTimeout(300);
+        await pg.click('.sure-ov [data-sure="1"]'); await pg.waitForTimeout(2500);
+        st = (await S({ action: 'getState' })).state;
+        { const g = st.recon.find(r => r.kind === 'pay' && r.ptype === 'GPay') || {};
+          t.push([w + 'px: b370: 🗑 deletes a saved screenshot; the counted amount stays (' + JSON.stringify({ files: g.files, counted: g.counted }) + ')', g.files === '' && g.counted === 18000
+            && await pg.evaluate(() => !document.querySelector('#modal .rc-gap [data-rcfdel]'))]); }
         t.push([w + 'px: Reconcile fits', await fits(pg)]);
         await pg.screenshot({ path: shot('reconcile-' + w), fullPage: false });
         const cashId = st.recon.find(r => r.kind === 'pay' && r.ptype === 'Cash').id;
@@ -225,7 +242,7 @@ const API = 'http://api.test/';
         await pg.evaluate(() => reconModal('ev_mb')); await pg.waitForTimeout(400);
         t.push([w + 'px: b363: …and shown again when Reconcile opens', await pg.evaluate(() => /₹100 change/.test(document.querySelector('#modal #rcNote').value))]);
         t.push([w + 'px: b363: Reconcile with notes fits', await fits(pg)]);
-        t.push([w + 'px: b367: no buttons on the issues (informational only)', await pg.evaluate(() => !document.querySelector('#modal .rc-gap button') && !document.querySelector('#modal [data-rc]'))]);
+        t.push([w + 'px: b367: no buttons on the issues (informational only)', await pg.evaluate(() => !document.querySelector('#modal .rc-gap button:not(.f-del)') && !document.querySelector('#modal [data-rc]'))]);
         await pg.click('#rcFlag'); await pg.waitForTimeout(2500);
         st = (await S({ action: 'getState' })).state;
         t.push([w + 'px: b367: 🚩 Flag marks the event flagged, with who flagged it', (st.recon.find(r => r.location === 'ev_mb' && r.kind === 'note') || {}).answer === 'flagged'

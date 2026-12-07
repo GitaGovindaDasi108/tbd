@@ -92,6 +92,19 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   st = (await S({ action: 'getState' })).state;
   t.push(['…change given is a cash entry at the event', (st.cash || []).some(c => c.toAcct === 'ev_mb' && Number(c.amt) === -100 && c.purpose === 'RECON')]);
 
+  // b370: a screenshot comes off a saved count; one row changes, and ↶ brings it back.
+  await S({ action: 'reconPay', location: 'ev_mb', items: [{ id: 'pz', ptype: 'PhonePe', cur: 'INR', expected: 0, counted: 300, files: 'n_aaaa1111 n_bbbb2222' }] });
+  st = (await S({ action: 'getState' })).state;
+  const pz = st.recon.find(r => r.kind === 'pay' && r.ptype === 'PhonePe');
+  const fd = await S({ action: 'reconFileDel', location: 'ev_mb', id: pz.id, file: 'n_aaaa1111' });
+  st = (await S({ action: 'getState' })).state;
+  t.push(['b370: a screenshot is deleted from a saved count (' + (fd.error || 'ok') + ')', fd.ok && st.recon.find(r => r.id === pz.id).files === 'n_bbbb2222' && Number(st.recon.find(r => r.id === pz.id).counted) === 300]);
+  const wrong = await S({ action: 'reconFileDel', location: 'ev_other', id: pz.id, file: 'n_bbbb2222' });
+  t.push(['b370: …only from a count at the event named', !wrong.ok]);
+  const un = await S({ action: 'undoLast' });
+  st = (await S({ action: 'getState' })).state;
+  t.push(['b370: …and ↶ puts it back (' + (un.error || 'ok') + ')', un.ok && st.recon.find(r => r.id === pz.id).files === 'n_aaaa1111 n_bbbb2222']);
+
   let bad2 = 0;
   t.forEach(([n, ok]) => { console.log((ok ? 'ok   ' : 'FAIL ') + n); if (!ok) bad2++; });
   console.log(bad2 ? bad2 + ' failed' : 'all passed');

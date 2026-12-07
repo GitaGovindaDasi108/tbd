@@ -243,7 +243,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b369';
+var SERVER_BUILD = 'b372';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1143,6 +1143,7 @@ function handle(e) {
         case 'closeCount':       result = doCloseCount(params, who); break;
         case 'reconPay':         doReconPay(params);         break;
         case 'reconNote':        doReconNote(params);        break;
+        case 'reconFileDel':     doReconFileDel(params);     break;
         case 'reconFix':         result = doReconFix(params, who); break;
         case 'markDelivered':    doMarkDelivered(params);    break;
         case 'setWarehouseName': doSetWarehouseName(params); break;
@@ -1869,7 +1870,7 @@ var MUTATING_ACTIONS = {
 var SETTLING_ACTIONS = {
   markPaid:1, giveChange:1, markDelivered:1, markDeliveredBundle:1, settle:1, deliver:1,
   // Reconciling a Count at Close (b359): explaining what is already there.
-  reconPay:1, reconFix:1, reconNote:1
+  reconPay:1, reconFix:1, reconNote:1, reconFileDel:1
 };
 
 /* Still open business on one sale (b338, Gita: "The event is closed, but
@@ -2199,6 +2200,20 @@ function doReconPay(p) {
              answer: same ? 'Matched' : '', answeredBy: same ? _cashBy : '', answeredAt: same ? new Date() : '', note: '', dest: '', files: it.files };
   }));
   markDirtyRegions_([regionOfLoc_(loc)]);
+}
+
+/* Take one screenshot off a saved money count (b370, Gita: "I need a way to
+   delete uploaded screenshots or files anywhere you can upload screenshots or
+   files"). One row changes; the count itself stays as it is. */
+function doReconFileDel(p) {
+  reconEnsure_();
+  var id = String(p.id || ''), file = String(p.file || '');
+  var row = reconAll_().filter(function (r) { return r.id === id && r.kind === 'pay' && r.location === String(p.location || ''); })[0];
+  if (!row) throw new Error('That count is no longer there.');
+  var left = String(row.files || '').split(/\s+/).filter(function (f) { return f && f !== file; }).join(' ');
+  if (left === String(row.files || '')) return;
+  dbUpdate_('_recon', { id: id }, { files: left });
+  markDirtyRegions_([regionOfLoc_(row.location)]);
 }
 
 /* Reconcile's one general Notes box per event (b363, Gita: "Explanations
@@ -3140,7 +3155,7 @@ var SELLER_ACTIONS = {
   editSaleNotes:1,
   settle:1, deliver:1, markPaid:1,
   // The sales team counts the money and answers the gaps (b359, checked inside).
-  reconPay:1, reconFix:1
+  reconPay:1, reconFix:1, reconFileDel:1
 };
 var COORD_EXTRA = {
   transferBulk:1, createEvent:1, adjustStockBulk:1, setStockBulk:1, closeLocation:1, saveCloseDraft:1,
@@ -7051,7 +7066,8 @@ function doSellBundle(p) {
     if (!b) throw new Error('Unknown book in the selection.');
     return { bookId: b.id, pre: !!it.pre, book: b };
   });
-  if (items.length < 2) throw new Error('A multiple-book transaction needs at least two books.');
+  var extraDon = extraDon_(p);
+  if (items.length < (extraDon > 0 ? 1 : 2)) throw new Error('A multiple-book transaction needs at least two books.');
 
   // --- stock checks up front (only the BUY copies draw down stock) ---
   var map = loadInvMap_();
@@ -7083,6 +7099,26 @@ function doSellBundle(p) {
      in the same proportion: the transaction total came out right, but the money
      credited to each title did not. */
   var legs = normalizeLegs_(p.legs || []);
+  /* Paid more than the books cost (b371, Gita: "someone paid 13000 for 6 books
+     using UPI. The total should've been 12900… I want to keep the UPI entry as
+     13000, but I want the numbers to show 12900 for the books and then 100 as
+     donation"). The extra comes off each payment in proportion and becomes a
+     donation inside the same transaction, so the transaction still totals what
+     was paid (and the UPI screenshots still match it). */
+  var donLegs = [];
+  if (extraDon > 0) {
+    var paidTot = legs.reduce(function (t, l) { return t + (Number(l.amt) || 0); }, 0);
+    if (!(paidTot > extraDon)) throw new Error('The extra counted as a donation must be less than what was paid.');
+    var curSeen = {}; legs.forEach(function (l) { if (Number(l.amt) > 0) curSeen[l.cur] = 1; });
+    if (Object.keys(curSeen).length > 1) throw new Error('An extra donation can only be split from payments in one currency.');
+    var left = extraDon;
+    legs = legs.map(function (l, i) {
+      var cut = i === legs.length - 1 ? round2_(left) : round2_(extraDon * (Number(l.amt) || 0) / paidTot);
+      left -= cut;
+      if (cut > 0) donLegs.push({ type: l.type, cur: l.cur, amt: cut });
+      return { type: l.type, cur: l.cur, amt: round2_((Number(l.amt) || 0) - cut) };
+    });
+  }
   var payCur = (legs[0] && legs[0].cur) || 'USD';
   // At an event with its own prices, those are what the buyer was asked (b225).
   var weights = items.map(function (it) {
@@ -7113,7 +7149,7 @@ function doSellBundle(p) {
 
   var n = items.length;
   var noteBase = n + ' book sale';   // one label for the whole transaction
-  var usdParts = splitUsdActual_(usdActualIn_(p.usdActual), perItem);
+  var usdParts = splitUsdActual_(usdActualIn_(p.usdActual), donLegs.length ? perItem.concat([donLegs]) : perItem);
 
   items.forEach(function (it, i) {
     appendSale_({
@@ -7143,7 +7179,27 @@ function doSellBundle(p) {
       usdActual: usdParts[i]
     });
   });
+  // The extra paid, as a donation in the same transaction (b371).
+  if (donLegs.length) {
+    appendSale_({
+      saleId: bundleId + '_d',
+      soldBy: p._keepSeller ? p._keepSeller.by : p.by,
+      soldById: p._keepSeller ? p._keepSeller.id : _meEmail,
+      editedBy: p._keepSeller ? editedByNote_(p.by, p._keepSeller, p._editedBy) : '',
+      location: loc, type: 'DONATION', bookId: '', qty: 0, ts: p.ts,
+      legs: donLegs, pending: !!p.pending,
+      name: p.name, phone: p.phone,
+      comments: 'Extra paid on a ' + noteBase + ', counted as a donation',
+      bundle: bundleId,
+      usdActual: usdParts[items.length]
+    });
+  }
   markDirty_(loc);
+}
+/* The extra paid over the books' price, kept as a donation (b371). */
+function extraDon_(p) {
+  var n = Math.round((Number(p && p.extraDon) || 0) * 100) / 100;
+  return n > 0 && !p.pending ? n : 0;
 }
 
 /* Fan a bundle action out over its member rows. Each member is a normal sale,
@@ -7248,7 +7304,7 @@ function editedByNote_(by, seller, before) {
 /** The same guards doSellBundle applies, run before anything is deleted. */
 function validateBundle_(p, releases) {
   var items = p.items || [];
-  if (items.length < 2) throw new Error('A multiple-book transaction needs at least two books.');
+  if (items.length < (extraDon_(p) > 0 ? 1 : 2)) throw new Error('A multiple-book transaction needs at least two books.');
   items.forEach(function (it) {
     if (!it || !it.bookId || !bookById_(String(it.bookId)))
       throw new Error('One of those titles is no longer in the catalog.');
@@ -7311,8 +7367,10 @@ function doDeleteBundle(p) {
 
 function doMarkPaidBundle(p) {
   var members = bundleMembers_(p.bundle);
-  members.forEach(function (m) { doMarkPaid({ saleId: String(m.saleId) }); });
+  members.forEach(function (m) { doMarkPaid({ saleId: String(m.saleId), payType: p.payType }); });
 }
+/* The stand-in type a pending sale carries until it is paid (b372). */
+var PENDING_TYPE_ = 'Pending';
 
 function doMarkDeliveredBundle(p) {
   var members = bundleMembers_(p.bundle);
@@ -8543,6 +8601,21 @@ function doMarkPaid(p) {
     var o = all[i];
     var set = {};
 
+    /* A pending sale is recorded without a payment type (b372, Gita: "When you
+       mark a payment as pending it should omit the payment type. When you mark
+       the sale as paid the app should ask you for the type of payment"). The
+       type chosen when it is marked paid goes on every payment of the sale. */
+    var payType = String(p.payType || '').trim();
+    if (pendingFlag_(o) && !payType && [o.p1type, o.p2type].concat(pmoreRead_(o.pmore).map(function (l) { return l && l.type; }))
+          .some(function (t) { return String(t || '') === PENDING_TYPE_; }))
+      throw new Error('Choose how it was paid.');
+    if (pendingFlag_(o) && payType) {
+      if (payType === PENDING_TYPE_ || payType === 'Gift') throw new Error('Choose how it was paid.');
+      if (String(o.p1type)) set.p1type = payType;
+      if (String(o.p2type)) set.p2type = payType;
+      var more = pmoreRead_(o.pmore);
+      if (more.length) set.pmore = JSON.stringify(more.map(function (l) { return { type: payType, cur: l.cur, amt: l.amt }; }));
+    }
     var due = dueAmt_(o), dueCur = dueCur_(o);
     if (!pendingFlag_(o) && due > 0) {
       if (String(o.p1cur) === dueCur) {
@@ -10855,6 +10928,7 @@ function describe_(action, p, result, moves, who) {
       d = { text: 'Count at Close at ' + locLabel_(p.location) + ': books forwarded to ' + locLabel_(p.dest) +
                   (result && result.gaps ? ' (' + plural_(result.gaps, 'title') + ' to reconcile)' : ' (everything matched)') }; break;
     case 'reconPay': d = { text: 'Counted the money at ' + locLabel_(p.location) }; break;
+    case 'reconFileDel': d = { text: 'Deleted a screenshot from the money count at ' + locLabel_(p.location) }; break;
     case 'reconNote': d = { text: p.flag !== undefined ? (p.flag ? 'Flagged the reconciliation at ' : 'Removed the reconciliation flag at ') + locLabel_(p.location)
                   : 'Reconcile notes at ' + locLabel_(p.location) + ': “' + String(p.text || '').slice(0, 120) + '”' }; break;
     case 'reconFix': d = { text: 'Reconciled a gap at ' + locLabel_(p.location) + ': ' + String((p.fix || {}).type || '') +
