@@ -274,6 +274,8 @@ const API = 'http://api.test/';
     await own.setViewportSize({ width: 390, height: 900 }); await own.screenshot({ path: shot('sale-ask-phone') });
     await own.setViewportSize({ width: 1150, height: 900 });
     await own.fill('#pamt', '40');
+    // b371: 40 is over the price, so the extra-as-donation box shows; this test is about sub-regions.
+    if (await own.$('#xdOn')) { await own.waitForTimeout(100); if (await own.isVisible('#xdOn')) await own.uncheck('#xdOn'); }
     await own.click('#saveSale'); await own.waitForTimeout(300);
     t.push(['b289: …and will not record it until one is chosen', /Choose which sub-region/.test(await own.$eval('#modalErr', e => e.textContent)) && !!(await own.$('#csSub'))]);
     await own.selectOption('#csSub', 'sr_b'); await own.click('#saveSale'); await own.waitForTimeout(1500);
