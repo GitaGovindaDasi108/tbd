@@ -243,7 +243,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b369';
+var SERVER_BUILD = 'b370';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -7051,7 +7051,8 @@ function doSellBundle(p) {
     if (!b) throw new Error('Unknown book in the selection.');
     return { bookId: b.id, pre: !!it.pre, book: b };
   });
-  if (items.length < 2) throw new Error('A multiple-book transaction needs at least two books.');
+  var extraDon = extraDon_(p);
+  if (items.length < (extraDon > 0 ? 1 : 2)) throw new Error('A multiple-book transaction needs at least two books.');
 
   // --- stock checks up front (only the BUY copies draw down stock) ---
   var map = loadInvMap_();
@@ -7083,6 +7084,26 @@ function doSellBundle(p) {
      in the same proportion: the transaction total came out right, but the money
      credited to each title did not. */
   var legs = normalizeLegs_(p.legs || []);
+  /* Paid more than the books cost (b370, Gita: "someone paid 13000 for 6 books
+     using UPI. The total should've been 12900… I want to keep the UPI entry as
+     13000, but I want the numbers to show 12900 for the books and then 100 as
+     donation"). The extra comes off each payment in proportion and becomes a
+     donation inside the same transaction, so the transaction still totals what
+     was paid (and the UPI screenshots still match it). */
+  var donLegs = [];
+  if (extraDon > 0) {
+    var paidTot = legs.reduce(function (t, l) { return t + (Number(l.amt) || 0); }, 0);
+    if (!(paidTot > extraDon)) throw new Error('The extra counted as a donation must be less than what was paid.');
+    var curSeen = {}; legs.forEach(function (l) { if (Number(l.amt) > 0) curSeen[l.cur] = 1; });
+    if (Object.keys(curSeen).length > 1) throw new Error('An extra donation can only be split from payments in one currency.');
+    var left = extraDon;
+    legs = legs.map(function (l, i) {
+      var cut = i === legs.length - 1 ? round2_(left) : round2_(extraDon * (Number(l.amt) || 0) / paidTot);
+      left -= cut;
+      if (cut > 0) donLegs.push({ type: l.type, cur: l.cur, amt: cut });
+      return { type: l.type, cur: l.cur, amt: round2_((Number(l.amt) || 0) - cut) };
+    });
+  }
   var payCur = (legs[0] && legs[0].cur) || 'USD';
   // At an event with its own prices, those are what the buyer was asked (b225).
   var weights = items.map(function (it) {
@@ -7113,7 +7134,7 @@ function doSellBundle(p) {
 
   var n = items.length;
   var noteBase = n + ' book sale';   // one label for the whole transaction
-  var usdParts = splitUsdActual_(usdActualIn_(p.usdActual), perItem);
+  var usdParts = splitUsdActual_(usdActualIn_(p.usdActual), donLegs.length ? perItem.concat([donLegs]) : perItem);
 
   items.forEach(function (it, i) {
     appendSale_({
@@ -7143,7 +7164,27 @@ function doSellBundle(p) {
       usdActual: usdParts[i]
     });
   });
+  // The extra paid, as a donation in the same transaction (b370).
+  if (donLegs.length) {
+    appendSale_({
+      saleId: bundleId + '_d',
+      soldBy: p._keepSeller ? p._keepSeller.by : p.by,
+      soldById: p._keepSeller ? p._keepSeller.id : _meEmail,
+      editedBy: p._keepSeller ? editedByNote_(p.by, p._keepSeller, p._editedBy) : '',
+      location: loc, type: 'DONATION', bookId: '', qty: 0, ts: p.ts,
+      legs: donLegs, pending: !!p.pending,
+      name: p.name, phone: p.phone,
+      comments: 'Extra paid on a ' + noteBase + ', counted as a donation',
+      bundle: bundleId,
+      usdActual: usdParts[items.length]
+    });
+  }
   markDirty_(loc);
+}
+/* The extra paid over the books' price, kept as a donation (b370). */
+function extraDon_(p) {
+  var n = Math.round((Number(p && p.extraDon) || 0) * 100) / 100;
+  return n > 0 && !p.pending ? n : 0;
 }
 
 /* Fan a bundle action out over its member rows. Each member is a normal sale,
@@ -7248,7 +7289,7 @@ function editedByNote_(by, seller, before) {
 /** The same guards doSellBundle applies, run before anything is deleted. */
 function validateBundle_(p, releases) {
   var items = p.items || [];
-  if (items.length < 2) throw new Error('A multiple-book transaction needs at least two books.');
+  if (items.length < (extraDon_(p) > 0 ? 1 : 2)) throw new Error('A multiple-book transaction needs at least two books.');
   items.forEach(function (it) {
     if (!it || !it.bookId || !bookById_(String(it.bookId)))
       throw new Error('One of those titles is no longer in the catalog.');

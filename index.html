@@ -2186,6 +2186,16 @@ body.has-va{padding-top:44px}
 .mix-left{margin-top:8px;font-size:13px;color:var(--ink)}
 .mix-left.ok{color:var(--green,#2f7a4a);font-weight:600}
 .mix-left.over{color:var(--clay)}
+.xd-box{margin:10px 0 4px;padding:10px 12px;border:1px solid var(--line,#e3ddd2);border-radius:10px;background:#fbf8f2;max-width:100%;box-sizing:border-box}
+.xd-box[hidden]{display:none}
+.xd-chk{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;cursor:pointer}
+.xd-chk input{width:18px;height:18px;margin:0;flex:none}
+.xd-row{display:flex;align-items:center;gap:8px;margin-top:8px}
+.xd-row input{flex:1 1 auto;min-width:0;max-width:180px}
+.xd-cur{font-size:14px;color:var(--muted,#7a7368)}
+.xd-box.off .xd-row{opacity:.5}
+.xd-box .hint{margin-top:6px;overflow-wrap:anywhere}
+.xd-bad{color:var(--clay)}
 .mix-est{font-size:11.5px;color:var(--muted);margin-top:2px}
 .mix-est:empty{display:none}
 .mix-x{float:right;border:0;background:none;color:var(--muted);font-size:16px;line-height:1;cursor:pointer;padding:0 2px}
@@ -2721,7 +2731,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b369</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b370</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh" data-act="whoami" id="whoBtn" style="display:none"></button>
@@ -8019,7 +8029,7 @@ function logItemHTML(x, opts){
     return names.map(nm=> nm+' — '+c[nm]).join(' · ');
   }
   const book = x._bundle
-    ? ((opts.context==='pre') ? bundlePreTitle() : (x._count+' Books'))
+    ? ((opts.context==='pre') ? bundlePreTitle() : bundleTitle(x))
     : isDon ? 'Donation'
     : isUncat(x) ? 'Uncategorized sales · ' + uncatWords(x) + (uncatAnyEst(x) ? ' (estimate)' : '')
     : bookById(x.bookId).name;
@@ -8490,6 +8500,13 @@ function renderLogFilter(){
   });
 }
 
+/* "6 Books", or the book's name for one; "+ Donation" when the extra paid was
+   kept as a donation (b370). */
+function bundleTitle(x){
+  const books = x._members ? x._members.filter(m=>m.type!=='DONATION') : [];
+  const t = x._count===1 && books[0] ? bookById(books[0].bookId).name : (x._count+' Books');
+  return x._don>0 ? t+' + Donation' : t;
+}
 function groupBundles(list){
   const byId={}, order=[], singles=[];
   list.forEach(x=>{
@@ -8515,9 +8532,12 @@ function groupBundles(list){
     // SALE unless everything in it is an undelivered pre-order (so a mixed
     // bundle shows as a sale that also has copies to deliver).
     const undelivered=members.filter(m=>m.type==='PREORDER'&&!m.delivered);
-    const allPre = members.every(m=>m.type==='PREORDER');
+    const allPre = members.every(m=>m.type==='PREORDER' || m.type==='DONATION');
     return Object.assign({}, head, legFields(merged), {
-      _bundle:true, _members:members, _count:members.length,
+      _bundle:true, _members:members, _count:members.filter(m=>m.type!=='DONATION').length,
+      // The extra paid, kept as a donation inside the transaction (b370).
+      _don: members.filter(m=>m.type==='DONATION').reduce((t,m)=>t+legs(m).reduce((a,l)=>a+(Number(l.amt)||0),0),0),
+      _donCur: ((members.find(m=>m.type==='DONATION')||{}).p1cur) || '',
       _preCount: undelivered.length,
       _buyCount: members.filter(m=>m.type==='SALE').length,
       type: (allPre && undelivered.length) ? 'PREORDER' : 'SALE',
@@ -8750,7 +8770,7 @@ function hqTodoItemHTML(k, x){
   if(x._bundle){
     if(k==='pre'){ const c = {}; x._members.forEach(m=>{ if(m.type==='PREORDER' && !m.delivered){ const nm = bookById(m.bookId).name; c[nm] = (c[nm]||0)+1; } });
       what = Object.keys(c).map(n=>esc(n)+' — '+c[n]).join(' · ') || (x._count+' Books'); }
-    else what = x._count + ' Books';
+    else what = bundleTitle(x);
   } else what = x.type==='DONATION' ? 'Donation' : isUncat(x) ? 'Uncategorized sales' : esc(bookById(x.bookId).name);
   const due = k==='pending' ? dueParts(x).map(d=>`${fmt(d.amt)} ${CUR_SYM[d.cur]||d.cur}`).join(' + ')
     : k==='change' ? cashFmt(changeOwed(x), changeCur(x)) : (hqTodoCount(k,x) + (hqTodoCount(k,x)===1 ? ' copy' : ' copies'));
@@ -9804,6 +9824,66 @@ function mixedPayHTML(){
       <div class="mix-left" id="mixLeft"></div>
     </div>`;
 }
+/* Paid more than the books cost (b370, practice; Gita: "someone paid 13000 for
+   6 books using UPI. The total should've been 12900. I want to keep the UPI
+   entry as 13000, but I want the numbers to show 12900 for the books and then
+   100 as donation"). The payment stays as paid; the extra is split off on the
+   server into a donation inside the same transaction. */
+const EXTRA_DON_ON = PRACTICE;
+function extraDonHTML(){
+  if(!EXTRA_DON_ON) return '';
+  return `<div class="xd-box" id="xdBox" hidden>
+      <label class="xd-chk"><input type="checkbox" id="xdOn" checked> <span>Count the extra as a donation</span></label>
+      <div class="xd-row" id="xdRow"><input id="xdAmt" type="number" step="0.01" min="0" inputmode="decimal" aria-label="Donation"><span class="xd-cur" id="xdCur"></span></div>
+      <div class="hint" id="xdHint"></div>
+    </div>`;
+}
+/* The extra comes off each payment in proportion, the remainder on the last —
+   exactly as the server's doSellBundle does. */
+function extraDonSplit(L, extra){
+  const r2 = n => Math.round(n*100)/100;
+  const tot = L.reduce((t,l)=>t+(Number(l.amt)||0),0); let left = extra; const don = [];
+  const books = L.map((l,i)=>{ const cut = i===L.length-1 ? r2(left) : r2(extra*(Number(l.amt)||0)/tot); left -= cut;
+    if(cut>0) don.push({type:l.type, cur:l.cur, amt:cut}); return {type:l.type, cur:l.cur, amt:r2((Number(l.amt)||0)-cut)}; });
+  return {books, don};
+}
+/* paid(): the legs as entered; total(cur): the books' price; ok(): full payment. */
+function extraDonBind(paid, total, ok){
+  const box = $('#xdBox'); if(!box) return {value:()=>0, set:()=>{}};
+  const amt = $('#xdAmt'), on = $('#xdOn');
+  const r2 = n => Math.round(n*100)/100;
+  let typed = false, preset = null;
+  function calc(){
+    const L = (paid()||[]).filter(l=>l.type!=='Gift' && Number(l.amt)>0);
+    const curs = new Set(L.map(l=>l.cur));
+    if(!ok() || !L.length || curs.size!==1) return null;
+    const cur = L[0].cur, got = r2(L.reduce((t,l)=>t+Number(l.amt),0)), price = r2(Number(total(cur))||0);
+    return {cur, got, price, over: r2(got-price)};
+  }
+  function refresh(){
+    const c = calc();
+    const show = !!c && (c.over > 0.004 || preset!==null);
+    box.hidden = !show; if(!show) return;
+    if(preset!==null){ amt.value = preset; typed = true; preset = null; on.checked = true; }
+    else if(!typed) amt.value = c.over > 0 ? c.over : '';
+    $('#xdCur').textContent = CUR_SYM[c.cur]||c.cur;
+    amt.disabled = !on.checked; box.classList.toggle('off', !on.checked);
+    const d = Number(amt.value)||0, money = n => fmt(r2(n))+' '+(CUR_SYM[c.cur]||c.cur);
+    $('#xdHint').innerHTML = !on.checked ? `Paid ${money(c.got)}; the books come to ${money(c.price)}.`
+      : d >= c.got ? '<span class="xd-bad">The donation must be less than what was paid.</span>'
+      : `Books <b>${money(c.got-d)}</b> + donation <b>${money(d)}</b> = paid <b>${money(c.got)}</b>.`;
+  }
+  amt.addEventListener('input', ()=>{ typed = amt.value!==''; refresh(); });
+  on.addEventListener('change', refresh);
+  // Re-check after the dialog's own handlers have filled in the amounts.
+  const body = $('#modal .m-body');
+  ['input','change','click'].forEach(ev=>body.addEventListener(ev, e=>{ if(!box.contains(e.target)) setTimeout(refresh, 0); }));
+  return {
+    value: ()=>{ refresh(); return (!box.hidden && on.checked) ? r2(Math.max(0, Number(amt.value)||0)) : 0; },
+    set: n=>{ preset = n>0 ? r2(n) : null; refresh(); },
+    refresh
+  };
+}
 function convCur(amt, from, to){ return from===to ? amt : fromUSD(toUSD(amt, from), to); }
 /* totalIn(cur): what is to be collected, in that currency (0 = nothing to fill). */
 function bindMixedPay(totalIn, onChange, opts){
@@ -10018,6 +10098,7 @@ function saleModal(opts){
       </div>
 
       ${mixedPayHTML()}
+      ${extraDonHTML()}
 
       <details class="spec" id="specBox" ${specOpen?'open':''}>
         <summary><span class="spec-t">Specialized Sales</span>
@@ -10118,6 +10199,10 @@ function saleModal(opts){
      filled up to the full price — the balance goes in "Still owed" instead. */
   const mix = bindMixedPay(c=>payMode==='part' ? 0 : basePrice(c),
     ()=>{ if(payMode==='part'){ const d=$('#dueamt'); if(d) d.dataset.touched=''; suggestDue(); } });
+  /* Extra paid as a donation (b370): a new sale only — an edit of a one-book
+     sale keeps its payment as it is. */
+  const xd = extraDonBind(()=>ptype.value==='Mixed' ? mix.legs() : [{type:ptype.value, cur:pcur.value, amt:Number(pamt.value)||0}],
+    c=>basePrice(c), ()=>!edit && !isPre && payMode==='full' && ptype.value!=='Gift');
   /* The amount on the payment fields means different things in each mode:
      in "full" and "part" it is money received, in "none" it is money expected. */
   function applyPayMode(){
@@ -10243,6 +10328,25 @@ function saleModal(opts){
           'Pre-order recorded — request sent to '+fulPick.value.name);
         return;
       }
+      const extraDon = xd.value();
+      if(extraDon > 0){
+        const paidTot = L.reduce((t,l)=>t+(Number(l.amt)||0),0);
+        if(extraDon >= paidTot){ $('#modalErr').textContent='The donation must be less than what was paid.'; return; }
+        const bundleId = newBundleId(), sp = extraDonSplit(L, extraDon);
+        commit({action:'sellBundle',keepBundleId:bundleId,location:loc,items:[{bookId:opts.bookId,pre:false}],legs:L,extraDon,
+                pending:false,dueamt:0,duecur:'',name,phone,comments,ts:tsVal,changeamt,changecur,override:true,subRegion:sv},
+          st=>{
+            subAskApply(st, bundleId, sv);
+            const base = {ts:tsVal||new Date().toISOString(),location:loc,pending:false,paid:true,dueamt:0,duecur:'',name,phone,bundle:bundleId};
+            st.sales.push(Object.assign({}, base, {saleId:bundleId+'_0',type:'SALE',bookId:opts.bookId,qty:1,delivered:true,
+              changeamt,changecur,comments:comments?('1 book sale · '+comments):'1 book sale'}, legFields(sp.books)));
+            st.sales.push(Object.assign({}, base, {saleId:bundleId+'_d',type:'DONATION',bookId:'',qty:0,
+              comments:'Extra paid on a 1 book sale, counted as a donation'}, legFields(sp.don)));
+            invAdd(st,loc,opts.bookId,-1);
+          },
+          'Sale recorded, with '+fmt(extraDon)+' '+(CUR_SYM[L[0].cur]||L[0].cur)+' as a donation');
+        return;
+      }
       commit({action:'sell',saleId:id,location:loc,bookId:opts.bookId,isPreorder:isPre,legs:L,
               pending,dueamt,duecur,name,phone,comments,ts:tsVal,changeamt,changecur,override:true,fulfilBy,subRegion:sv},
         st=>{
@@ -10314,6 +10418,7 @@ function bundleModal(edit){
      if that left fewer than two books, the whole sale was lost. A member of the
      sale is always offered when editing it, wherever it now stands. */
   const _mine = new Set(edit ? edit.members.map(m=>m.bookId).filter(Boolean) : []);
+  if(edit) edit = Object.assign({}, edit, {allMembers: edit.members, members: edit.members.filter(m=>m.type!=='DONATION')});
   const bundleBooks = () => {
     const list = shelfBooks();
     const have = new Set(list.map(b=>b.id));
@@ -10392,6 +10497,7 @@ function bundleModal(edit){
         </div>
       </div>
       ${mixedPayHTML()}
+      ${extraDonHTML()}
 
       <details class="spec" id="specBox" ${bSpecOpen?'open':''}>
         <summary><span class="spec-t">Specialized Sales</span>
@@ -10560,6 +10666,9 @@ function bundleModal(edit){
 
   // Mixed payments fill up to the list total, except as a part payment.
   const mix = bindMixedPay(c=>payMode==='part' ? 0 : listTotal(c), ()=>updateCount());
+  // Extra paid as a donation (b370).
+  const xd = extraDonBind(()=>ptype.value==='Mixed' ? mix.legs() : [{type:ptype.value, cur:pcur.value, amt:Number(pamt.value)||0}],
+    c=>listTotal(c), ()=>payMode==='full' && ptype.value!=='Gift' && totalCount()>0);
 
   if($('#mbFrom')) $('#mbFrom').addEventListener('change', ()=>{
     loc = $('#mbFrom').value;
@@ -10686,7 +10795,7 @@ function bundleModal(edit){
   if(edit){
     // Rebuild the combined payment from the members' legs.
     const legSum={};
-    edit.members.forEach(m=>legs(m).forEach(l=>{ if(l.amt){ const k=l.type+'|'+l.cur; legSum[k]=(legSum[k]||0)+l.amt; } }));
+    edit.allMembers.forEach(m=>legs(m).forEach(l=>{ if(l.amt){ const k=l.type+'|'+l.cur; legSum[k]=(legSum[k]||0)+l.amt; } }));
     const merged=Object.keys(legSum).map(k=>{ const [type,cur]=k.split('|'); return {type,cur,amt:Math.round(legSum[k]*100)/100}; });
     if(merged.length>1){
       ptype.value='Mixed'; mix.set(merged); togglePay();
@@ -10717,11 +10826,14 @@ function bundleModal(edit){
        if(c && c.changecur) setSel($('#chgcur'), c.changecur);
      }
     applyPayMode(); updateCount(); refreshAll();
+    { const d = edit.allMembers.filter(m=>m.type==='DONATION').reduce((t,m)=>t+legs(m).reduce((a,l)=>a+(Number(l.amt)||0),0),0);
+      if(d>0) xd.set(d); }
   }
 
   $('#saveBundle').addEventListener('click',()=>{
     const buy=buyIds(), pre=preIds();
-    if(buy.length+pre.length < 2){
+    const extraDon = xd.value();
+    if(buy.length+pre.length < (extraDon>0 ? 1 : 2)){
       $('#modalErr').textContent='Pick at least two books — use a single book’s own button for one.'; return;
     }
 
@@ -10767,11 +10879,13 @@ function bundleModal(edit){
        Weighting by the USD figure gave each title the wrong share whenever the
        local prices were not in the same proportion — the transaction total came
        out right, but the money attributed to each title did not. */
+    if(extraDon>0 && extraDon >= L.reduce((t,l)=>t+(Number(l.amt)||0),0)){ $('#modalErr').textContent='The donation must be less than what was paid.'; return; }
+    const xsp = extraDon>0 ? extraDonSplit(L, extraDon) : {books:L, don:[]};
     const wCur = (L[0] && L[0].cur) || curCurrencies()[0];
     const weights=items.map(it=>Number(priceFor(bookById(it.bookId), wCur))||1);
     const wSum=weights.reduce((a,c)=>a+c,0)||items.length;
     const perItem=items.map(()=>[]);
-    L.forEach(leg=>{
+    xsp.books.forEach(leg=>{
       let running=0;
       for(let i=1;i<items.length;i++){
         const share=Math.round((leg.amt*weights[i]/wSum)*100)/100;
@@ -10786,12 +10900,12 @@ function bundleModal(edit){
     /* Dollars received are entered from the sales log, after the sale. An edit
        keeps whatever was entered, shared out again over the books as they now
        are — the server does the same. */
-    const hadUsd = edit ? edit.members.filter(hasUsdActual) : [];
-    const usdParts = splitUsdActual(hadUsd.length ? Math.round(hadUsd.reduce((t,m)=>t+Number(m.usdActual),0)*100)/100 : '', perItem);
+    const hadUsd = edit ? edit.allMembers.filter(hasUsdActual) : [];
+    const usdParts = splitUsdActual(hadUsd.length ? Math.round(hadUsd.reduce((t,m)=>t+Number(m.usdActual),0)*100)/100 : '', xsp.don.length ? perItem.concat([xsp.don]) : perItem);
     const payload = edit
-      ? {action:'editBundle',bundle:edit.bundle,location:loc,items,legs:L,pending,dueamt,duecur,name,phone,comments,override:true,
+      ? {action:'editBundle',bundle:edit.bundle,location:loc,items,legs:L,extraDon,pending,dueamt,duecur,name,phone,comments,override:true,
          ts:tsVal,subRegion:sv}
-      : {action:'sellBundle',keepBundleId:bundleId,location:loc,items,legs:L,pending,dueamt,duecur,name,phone,comments,
+      : {action:'sellBundle',keepBundleId:bundleId,location:loc,items,legs:L,extraDon,pending,dueamt,duecur,name,phone,comments,
          ts:tsVal,changeamt,changecur,override:true,subRegion:sv};
 
     commit(payload,
@@ -10815,8 +10929,11 @@ function bundleModal(edit){
             delivered:!it.pre,name,phone,comments:note,bundle:bundleId,usdActual:usdParts[i]}, seller, legFields(perItem[i])));
           if(!it.pre) invAdd(st,loc,it.bookId,-1);
         });
+        if(xsp.don.length) st.sales.push(Object.assign({saleId:bundleId+'_d',ts:(tsVal||new Date().toISOString()),location:loc,
+          type:'DONATION',bookId:'',qty:0,pending:false,paid:true,dueamt:0,duecur:'',name,phone,
+          comments:'Extra paid on a '+n+' book sale, counted as a donation',bundle:bundleId,usdActual:usdParts[items.length]}, seller, legFields(xsp.don)));
       },
-      edit? (n+' books updated') : (n+' books recorded'));
+      (edit? (n+' books updated') : (n+' books recorded')) + (extraDon>0 ? ', with '+fmt(extraDon)+' '+(CUR_SYM[L[0].cur]||L[0].cur)+' as a donation' : ''));
   });
 }
 
