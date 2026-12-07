@@ -177,11 +177,18 @@ const API = 'http://api.test/';
         t.push([w + 'px: Reconcile fits', await fits(pg)]);
         await pg.screenshot({ path: shot('reconcile-' + w), fullPage: false });
         const cashId = st.recon.find(r => r.kind === 'pay' && r.ptype === 'Cash').id;
-        await pg.evaluate(id => document.querySelector('#modal [data-rc="explain"][data-id="' + id + '"]').click(), cashId);
-        await pg.fill('#modal [data-say="' + cashId + '"] input', 'Western sale was GPay; ₹100 change given back');
-        await pg.evaluate(id => document.querySelector('#modal [data-rc="say"][data-id="' + id + '"]').click(), cashId); await pg.waitForTimeout(2500);
+        t.push([w + 'px: b363: no "Explain in words" on any gap', await pg.evaluate(() => !document.querySelector('#modal [data-rc="explain"]') && !document.querySelector('#modal .rc-say'))]);
+        t.push([w + 'px: b363: one general Notes box, with photos', await pg.evaluate(() => !!document.querySelector('#modal #rcNote') && !!document.querySelector('#modal #rcNote + .nf-box'))]);
+        await pg.fill('#modal #rcNote', 'Western sale was GPay; ₹100 change given back');
+        await pg.click('#rcNoteSave'); await pg.waitForTimeout(2500);
         st = (await S({ action: 'getState' })).state;
-        t.push([w + 'px: explaining the cash gap in words closes it', st.recon.find(r => r.id === cashId).status === 'done']);
+        t.push([w + 'px: b363: the notes are saved with the event', (st.recon.find(r => r.location === 'ev_mb' && r.kind === 'note') || {}).note === 'Western sale was GPay; ₹100 change given back']);
+        await pg.evaluate(() => reconModal('ev_mb')); await pg.waitForTimeout(400);
+        t.push([w + 'px: b363: …and shown again when Reconcile opens', await pg.evaluate(() => /₹100 change/.test(document.querySelector('#modal #rcNote').value))]);
+        t.push([w + 'px: b363: Reconcile with notes fits', await fits(pg)]);
+        await pg.evaluate(id => document.querySelector('#modal [data-rc="accept"][data-id="' + id + '"]').click(), cashId); await pg.waitForTimeout(2500);
+        st = (await S({ action: 'getState' })).state;
+        t.push([w + 'px: b363: Accept closes the cash gap without asking why', st.recon.find(r => r.id === cashId).status === 'done']);
         // The inventory team sees the books only.
         await pg.evaluate(() => { STATE.inventoryOnly = true; reconModal('ev_mb'); }); await pg.waitForTimeout(400);
         t.push([w + 'px: the inventory team sees the books and never the money', await pg.evaluate(() => !document.querySelector('#modal #rcPay') && !/Money/.test([...document.querySelectorAll('#modal .cash-sub')].map(e => e.textContent).join()) && document.querySelectorAll('#modal .rc-gap').length === 2)]);
@@ -200,11 +207,9 @@ const API = 'http://api.test/';
         await pg.evaluate(() => closeModal()); await go(pg, 'event', 'rg_md', 'ev_mb');
         await pg.evaluate(() => reconModal('ev_mb')); await pg.waitForTimeout(500);
         const srId = st.recon.find(r => r.bookId === 'sr_en').id, goId = st.recon.find(r => r.bookId === 'go_en').id;
-        await pg.evaluate(id => document.querySelector('#modal [data-rc="explain"][data-id="' + id + '"]').click(), goId);
-        await pg.fill('#modal [data-say="' + goId + '"] input', 'given to the temple');
-        await pg.evaluate(id => document.querySelector('#modal [data-rc="say"][data-id="' + id + '"]').click(), goId); await pg.waitForTimeout(2500);
+        await pg.evaluate(id => document.querySelector('#modal [data-rc="accept"][data-id="' + id + '"]').click(), goId); await pg.waitForTimeout(2500);
         st = (await S({ action: 'getState' })).state;
-        t.push([w + 'px: the Govardhana is explained in words', st.recon.find(r => r.id === goId).status === 'done']);
+        t.push([w + 'px: the Govardhana count is accepted', st.recon.find(r => r.id === goId).status === 'done']);
         t.push([w + 'px: b362: …and drops off the list at the top at once', await pg.evaluate(() => { const l = [...document.querySelectorAll('#reconBar .rb-issue')].map(e => e.textContent);
           return l.length > 0 && !l.some(x => /Govardhana/.test(x)); })]);
         await pg.evaluate(id => document.querySelector('#modal [data-rc="lead"][data-id="' + id + '"]').click(), srId); await pg.waitForTimeout(2500);
@@ -216,15 +221,11 @@ const API = 'http://api.test/';
           await pg.setInputFiles('#modal [data-upifile="GPay|INR"]', [img]); await pg.waitForTimeout(2000);
           t.push([w + 'px: a statement screenshot read on the computer, the window fits', (await pg.evaluate(() => document.querySelectorAll('#modal .upi-a').length)) === 3 && await fits(pg)]);
           await pg.screenshot({ path: shot('upi-' + w) }); }
-        await pg.evaluate(id => document.querySelector('#modal [data-rc="explain"][data-id="' + id + '"]').click(), srId);
-        await pg.fill('#modal [data-say="' + srId + '"] input', 'not found after a second search');
         await pg.evaluate(id => document.querySelector('#modal [data-rc="accept"][data-id="' + id + '"]').click(), srId); await pg.waitForTimeout(2500);
         st = (await S({ action: 'getState' })).state;
         t.push([w + 'px: Universal (as Regional Lead) accepts the count', st.recon.find(r => r.id === srId).status === 'done' && q('ev_mb', 'sr_en') === 0]);
         { const gp = st.recon.find(r => r.location === 'ev_mb' && r.kind === 'pay' && r.ptype === 'GPay' && r.status !== 'done');
-          if (gp) { await pg.evaluate(id => document.querySelector('#modal [data-rc="explain"][data-id="' + id + '"]').click(), gp.id);
-            await pg.fill('#modal [data-say="' + gp.id + '"] input', 'Western sale paid by GPay');
-            await pg.evaluate(id => document.querySelector('#modal [data-rc="say"][data-id="' + id + '"]').click(), gp.id); await pg.waitForTimeout(2500); } }
+          if (gp) { await pg.evaluate(id => document.querySelector('#modal [data-rc="accept"][data-id="' + id + '"]').click(), gp.id); await pg.waitForTimeout(2500); } }
         await pg.evaluate(async () => { await pull(); }); await pg.waitForTimeout(800); await go(pg, 'event', 'rg_md', 'ev_mb');
         t.push([w + 'px: the event line now says Reconciled', await pg.evaluate(() => /Reconciled/.test((document.getElementById('reconBar') || {}).textContent || ''))]);
         // Close Event no longer asks to count again.

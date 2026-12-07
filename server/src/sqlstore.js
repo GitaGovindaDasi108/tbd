@@ -96,31 +96,79 @@ export function makeSqlStore(exec) {
         tb.seqs.splice(i, 1); tb.rows.splice(i, 1);
       });
     },
-    rewrite: (t, cols, arrays) => {
-      exec('INSERT OR REPLACE INTO tbl (name, cols) VALUES (?, ?)', t, JSON.stringify(cols));
-      exec('DELETE FROM row WHERE t = ?', t);
-      const tb = cache[t] = { cols: cols.slice(), seqs: [], rows: [] };
-      arrays.forEach((a, k) => {
-        const v = encRow(pad(a, cols.length));
-        exec('INSERT INTO row (t, seq, v) VALUES (?, ?, ?)', t, k + 1, v);
-        tb.seqs.push(k + 1); tb.rows.push(decRow(v));
-      });
-    }
+    /* The table made to hold exactly these rows. Only what differs is written
+       (b364): rows the same at the start and the end are left alone, rows in
+       between are changed in place, and only extra rows are added or removed.
+       Before, every row was deleted and written again, and each of those
+       counts against Cloudflare's free 100,000 rows written a day: one ↶ of a
+       sale rewrote all 1,300 sales (about 5,000 writes). */
+    rewrite: (t, cols, arrays) => { writeTable(t, cols, arrays.map(a => encRow(pad(a, cols.length)))); },
+    // Everything written row by row is cheap here, so callers need never rewrite whole tables to save time.
+    rowWise: true
   };
+  function writeTable(t, cols, vals) {
+    const meta = exec('SELECT cols FROM tbl WHERE name = ?', t)[0];
+    const cj = JSON.stringify(cols);
+    if (!meta) exec('INSERT INTO tbl (name, cols) VALUES (?, ?)', t, cj);
+    else if (meta.cols !== cj) exec('UPDATE tbl SET cols = ? WHERE name = ?', cj, t);
+    const old = meta ? exec('SELECT seq, v FROM row WHERE t = ? ORDER BY seq', t) : [];
+    const oseq = old.map(r => Number(r.seq)), ov = old.map(r => String(r.v));
+    let pre = 0;
+    while (pre < ov.length && pre < vals.length && ov[pre] === vals[pre]) pre++;
+    let suf = 0;
+    while (suf < ov.length - pre && suf < vals.length - pre && ov[ov.length - 1 - suf] === vals[vals.length - 1 - suf]) suf++;
+    let a = ov.length - pre - suf, b = vals.length - pre - suf;
+    /* More new rows than old ones in the middle, and no room in the numbering
+       before the rows kept at the end: those end rows are rewritten too. */
+    if (b > a && suf && (oseq[ov.length - suf] - (a ? oseq[pre + a - 1] : (pre ? oseq[pre - 1] : 0)) - 1) < b - a) { a += suf; b += suf; suf = 0; }
+    const seqs = oseq.slice(0, pre);
+    const both = Math.min(a, b);
+    for (let i = 0; i < both; i++) {
+      const s = oseq[pre + i];
+      if (ov[pre + i] !== vals[pre + i]) exec('UPDATE row SET v = ? WHERE t = ? AND seq = ?', vals[pre + i], t, s);
+      seqs.push(s);
+    }
+    for (let i = both; i < a; i++) exec('DELETE FROM row WHERE t = ? AND seq = ?', t, oseq[pre + i]);
+    let next = (seqs.length ? seqs[seqs.length - 1] : (pre ? oseq[pre - 1] : 0)) + 1;
+    if (!suf) next = Math.max(next, (oseq.length ? oseq[oseq.length - 1] : 0) + 1);
+    for (let i = both; i < b; i++) { exec('INSERT INTO row (t, seq, v) VALUES (?, ?, ?)', t, next, vals[pre + i]); seqs.push(next++); }
+    oseq.slice(ov.length - suf).forEach(s => seqs.push(s));
+    cache[t] = { cols: cols.slice(), seqs, rows: vals.map(decRow) };
+  }
 
   /* ---- Settings (script properties) and short-lived memory (the cache) ---- */
   const now = () => Date.now();
+  /* The app's copies of the whole state (keys "tbs_state…", see cachePut_ in
+     Code.gs) are kept in memory only, never in the database (b364). They
+     are rebuilt on the next read if the server is restarted, and before every
+     save made a new revision, each copy was written again as about five rows
+     (and deleted again later): over a hundred counted writes per sale. */
+  const MEM_RE = /^tbs_state/, MEM_MAX = 24 * 1024 * 1024;
+  const mem = new Map();
+  let memSize = 0;
+  function memDel(k) { const e = mem.get(k); if (e) { memSize -= e.v.length; mem.delete(k); } }
+  function memPut(k, v, exp) {
+    memDel(k);
+    mem.set(k, { v, exp }); memSize += v.length;
+    const t = now();
+    for (const [key, e] of mem) { if (memSize <= MEM_MAX && e.exp > t) break; memDel(key); }   // oldest first
+  }
   const kv = {
     getProp: k => { const r = exec('SELECT v FROM prop WHERE k = ?', k)[0]; return r ? r.v : null; },
-    setProp: (k, v) => { exec('INSERT OR REPLACE INTO prop (k, v) VALUES (?, ?)', k, String(v)); },
+    // Written only when it changes: reading is cheap, every write counts (b364).
+    setProp: (k, v) => { if (kv.getProp(k) !== String(v)) exec('INSERT OR REPLACE INTO prop (k, v) VALUES (?, ?)', k, String(v)); },
     delProp: k => { exec('DELETE FROM prop WHERE k = ?', k); },
     allProps: () => { const o = {}; exec('SELECT k, v FROM prop').forEach(r => { o[r.k] = r.v; }); return o; },
-    getTemp: k => { const r = exec('SELECT v, exp FROM temp WHERE k = ?', k)[0]; return r && Number(r.exp) > now() ? r.v : null; },
+    getTemp: k => {
+      if (MEM_RE.test(k)) { const e = mem.get(k); return e && e.exp > now() ? e.v : null; }
+      const r = exec('SELECT v, exp FROM temp WHERE k = ?', k)[0]; return r && Number(r.exp) > now() ? r.v : null;
+    },
     // Apps Script's cache keeps things at most six hours, and 10 minutes when not told.
     putTemp: (k, v, secs) => {
+      if (MEM_RE.test(k)) return memPut(k, String(v), now() + 1000 * Math.min(Number(secs) || 600, 21600));
       exec('INSERT OR REPLACE INTO temp (k, v, exp) VALUES (?, ?, ?)', k, String(v), now() + 1000 * Math.min(Number(secs) || 600, 21600));
     },
-    delTemp: k => { exec('DELETE FROM temp WHERE k = ?', k); },
+    delTemp: k => { if (MEM_RE.test(k)) return memDel(k); exec('DELETE FROM temp WHERE k = ?', k); },
     getTempAll: keys => { const o = {}; keys.forEach(k => { const v = kv.getTemp(k); if (v !== null) o[k] = v; }); return o; },
     putTempAll: (obj, secs) => { Object.keys(obj).forEach(k => kv.putTemp(k, obj[k], secs)); },
     delTempAll: keys => { keys.forEach(k => kv.delTemp(k)); },
@@ -159,21 +207,25 @@ export function makeSqlStore(exec) {
      as exportAll gives them; settings as plain text). Sign-ins, and what the
      server has fetched from the web, are kept; everything else is replaced. */
   function importAll(tables, props) {
-    exec('DELETE FROM row'); exec('DELETE FROM tbl'); exec('DELETE FROM prop');
+    /* Only what differs is written (b364): "Start practice over" used to delete
+       and rewrite every row (about 18,000 of Cloudflare's 100,000 daily writes). */
     exec("DELETE FROM temp WHERE k NOT LIKE 'web:%'");
+    mem.clear(); memSize = 0;
     forget();
     let rows = 0;
-    Object.keys(tables || {}).forEach(name => {
-      const t = tables[name];
-      exec('INSERT INTO tbl (name, cols) VALUES (?, ?)', name, JSON.stringify(t.cols));
-      (t.rows || []).forEach((r, i) => {
-        exec('INSERT INTO row (t, seq, v) VALUES (?, ?, ?)', name, i + 1, encRow(pad(r.map(dec), t.cols.length)));
-        rows++;
-      });
+    const want = tables || {};
+    exec('SELECT name FROM tbl').forEach(({ name }) => {
+      if (!Object.prototype.hasOwnProperty.call(want, name)) { exec('DELETE FROM row WHERE t = ?', name); exec('DELETE FROM tbl WHERE name = ?', name); }
     });
-    Object.keys(props || {}).forEach(k => exec('INSERT INTO prop (k, v) VALUES (?, ?)', k, String(props[k])));
+    Object.keys(want).forEach(name => {
+      const t = want[name];
+      writeTable(name, t.cols, (t.rows || []).map(r => { rows++; return encRow(pad(r.map(dec), t.cols.length)); }));
+    });
+    const have = kv.allProps(), pr = props || {};
+    Object.keys(have).forEach(k => { if (!Object.prototype.hasOwnProperty.call(pr, k)) exec('DELETE FROM prop WHERE k = ?', k); });
+    Object.keys(pr).forEach(k => { if (have[k] !== String(pr[k])) exec('INSERT OR REPLACE INTO prop (k, v) VALUES (?, ?)', k, String(pr[k])); });
     forget();
-    return { tables: Object.keys(tables || {}).length, rows };
+    return { tables: Object.keys(want).length, rows };
   }
 
   return { store, kv, dump, forget, exportAll, importAll };
