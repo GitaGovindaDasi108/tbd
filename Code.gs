@@ -243,7 +243,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b362';
+var SERVER_BUILD = 'b364';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -4389,7 +4389,7 @@ function dbDelete_(t, match) {
   if (!gone.length) return 0;
   // Rows next to each other go in one call, so what counts is how many runs.
   var runs = gone.filter(function (i, k) { return k === 0 || gone[k - 1] !== i - 1; }).length;
-  if (gone.length > DB_BULK_ || runs > DB_RUNS_) {
+  if (!STORE_.rowWise && (gone.length > DB_BULK_ || runs > DB_RUNS_)) {
     STORE_.rewrite(t, r.cols, r.rows.filter(function (o, i) { return gone.indexOf(i) < 0; })
       .map(function (o) { return r.cols.map(function (h) { return h === '' ? '' : o[h]; }); }));
   } else {
@@ -4426,7 +4426,7 @@ function dbSave_(t, rows, cols) {
   var plan = key ? dbDiff_(r.rows, rows, key, want) : null;
   /* Written whole when the columns themselves change or have gaps, as well —
      so the names always sit over their own data. */
-  if (!plan || plan.gone.length > DB_BULK_ || want.length !== r.cols.length ||
+  if (!plan || (!STORE_.rowWise && plan.gone.length > DB_BULK_) || want.length !== r.cols.length ||
       want.some(function (h, i) { return r.cols[i] !== h; })) {
     STORE_.rewrite(t, want, rows.map(function (o) {
       return want.map(function (h) { return (o[h] === undefined || o[h] === null) ? '' : o[h]; });
@@ -4448,18 +4448,27 @@ function dbSave_(t, rows, cols) {
    order (or new), the rest are written at the end — the same order a full
    rewrite would leave. */
 function dbDiff_(old, now, key, cols) {
-  var id = function (o) { return key.map(function (k) { return String(o[k] === undefined || o[k] === null ? '' : o[k]); }).join('\u0001'); };
+  var id0 = function (o) { return key.map(function (k) { return String(o[k] === undefined || o[k] === null ? '' : o[k]); }).join('\u0001'); };
   var blank = key.map(function () { return ''; }).join('\u0001');
+  /* Old rows that share a key (two halves of an early split payment, contacts
+     saved with a stand-in id) are told apart by their place: "#2", "#3"…
+     (b364). Before, one such pair made every save write the whole table again:
+     each ↶ of a sale rewrote all the sales, thousands of Cloudflare writes. */
+  var idOf = function (list) {
+    var n = {};
+    return list.map(function (o) { var k = id0(o); if (k === blank) return null; n[k] = (n[k] || 0) + 1; return n[k] > 1 ? k + '\u0002' + n[k] : k; });
+  };
+  var oldK = idOf(old), nowK = idOf(now);
   var at = {};
   for (var i = 0; i < old.length; i++) {
-    var k = id(old[i]);
-    if (k === blank || at[k] !== undefined) return null;
+    var k = oldK[i];
+    if (k === null) return null;
     at[k] = i;
   }
   var seen = {}, kept = {}, edits = [], added = [], last = -1, tail = false;
   for (var j = 0; j < now.length; j++) {
-    var kn = id(now[j]);
-    if (kn === blank || seen[kn]) return null;
+    var kn = nowK[j];
+    if (kn === null) return null;
     seen[kn] = 1;
     var oi = at[kn];
     if (!tail && oi !== undefined && oi > last) {

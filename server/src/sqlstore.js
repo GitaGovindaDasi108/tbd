@@ -96,17 +96,45 @@ export function makeSqlStore(exec) {
         tb.seqs.splice(i, 1); tb.rows.splice(i, 1);
       });
     },
-    rewrite: (t, cols, arrays) => {
-      exec('INSERT OR REPLACE INTO tbl (name, cols) VALUES (?, ?)', t, JSON.stringify(cols));
-      exec('DELETE FROM row WHERE t = ?', t);
-      const tb = cache[t] = { cols: cols.slice(), seqs: [], rows: [] };
-      arrays.forEach((a, k) => {
-        const v = encRow(pad(a, cols.length));
-        exec('INSERT INTO row (t, seq, v) VALUES (?, ?, ?)', t, k + 1, v);
-        tb.seqs.push(k + 1); tb.rows.push(decRow(v));
-      });
-    }
+    /* The table made to hold exactly these rows. Only what differs is written
+       (b364): rows the same at the start and the end are left alone, rows in
+       between are changed in place, and only extra rows are added or removed.
+       Before, every row was deleted and written again, and each of those
+       counts against Cloudflare's free 100,000 rows written a day: one ↶ of a
+       sale rewrote all 1,300 sales (about 5,000 writes). */
+    rewrite: (t, cols, arrays) => { writeTable(t, cols, arrays.map(a => encRow(pad(a, cols.length)))); },
+    // Everything written row by row is cheap here, so callers need never rewrite whole tables to save time.
+    rowWise: true
   };
+  function writeTable(t, cols, vals) {
+    const meta = exec('SELECT cols FROM tbl WHERE name = ?', t)[0];
+    const cj = JSON.stringify(cols);
+    if (!meta) exec('INSERT INTO tbl (name, cols) VALUES (?, ?)', t, cj);
+    else if (meta.cols !== cj) exec('UPDATE tbl SET cols = ? WHERE name = ?', cj, t);
+    const old = meta ? exec('SELECT seq, v FROM row WHERE t = ? ORDER BY seq', t) : [];
+    const oseq = old.map(r => Number(r.seq)), ov = old.map(r => String(r.v));
+    let pre = 0;
+    while (pre < ov.length && pre < vals.length && ov[pre] === vals[pre]) pre++;
+    let suf = 0;
+    while (suf < ov.length - pre && suf < vals.length - pre && ov[ov.length - 1 - suf] === vals[vals.length - 1 - suf]) suf++;
+    let a = ov.length - pre - suf, b = vals.length - pre - suf;
+    /* More new rows than old ones in the middle, and no room in the numbering
+       before the rows kept at the end: those end rows are rewritten too. */
+    if (b > a && suf && (oseq[ov.length - suf] - (a ? oseq[pre + a - 1] : (pre ? oseq[pre - 1] : 0)) - 1) < b - a) { a += suf; b += suf; suf = 0; }
+    const seqs = oseq.slice(0, pre);
+    const both = Math.min(a, b);
+    for (let i = 0; i < both; i++) {
+      const s = oseq[pre + i];
+      if (ov[pre + i] !== vals[pre + i]) exec('UPDATE row SET v = ? WHERE t = ? AND seq = ?', vals[pre + i], t, s);
+      seqs.push(s);
+    }
+    for (let i = both; i < a; i++) exec('DELETE FROM row WHERE t = ? AND seq = ?', t, oseq[pre + i]);
+    let next = (seqs.length ? seqs[seqs.length - 1] : (pre ? oseq[pre - 1] : 0)) + 1;
+    if (!suf) next = Math.max(next, (oseq.length ? oseq[oseq.length - 1] : 0) + 1);
+    for (let i = both; i < b; i++) { exec('INSERT INTO row (t, seq, v) VALUES (?, ?, ?)', t, next, vals[pre + i]); seqs.push(next++); }
+    oseq.slice(ov.length - suf).forEach(s => seqs.push(s));
+    cache[t] = { cols: cols.slice(), seqs, rows: vals.map(decRow) };
+  }
 
   /* ---- Settings (script properties) and short-lived memory (the cache) ---- */
   const now = () => Date.now();
@@ -159,21 +187,24 @@ export function makeSqlStore(exec) {
      as exportAll gives them; settings as plain text). Sign-ins, and what the
      server has fetched from the web, are kept; everything else is replaced. */
   function importAll(tables, props) {
-    exec('DELETE FROM row'); exec('DELETE FROM tbl'); exec('DELETE FROM prop');
+    /* Only what differs is written (b364): "Start practice over" used to delete
+       and rewrite every row (about 18,000 of Cloudflare's 100,000 daily writes). */
     exec("DELETE FROM temp WHERE k NOT LIKE 'web:%'");
     forget();
     let rows = 0;
-    Object.keys(tables || {}).forEach(name => {
-      const t = tables[name];
-      exec('INSERT INTO tbl (name, cols) VALUES (?, ?)', name, JSON.stringify(t.cols));
-      (t.rows || []).forEach((r, i) => {
-        exec('INSERT INTO row (t, seq, v) VALUES (?, ?, ?)', name, i + 1, encRow(pad(r.map(dec), t.cols.length)));
-        rows++;
-      });
+    const want = tables || {};
+    exec('SELECT name FROM tbl').forEach(({ name }) => {
+      if (!Object.prototype.hasOwnProperty.call(want, name)) { exec('DELETE FROM row WHERE t = ?', name); exec('DELETE FROM tbl WHERE name = ?', name); }
     });
-    Object.keys(props || {}).forEach(k => exec('INSERT INTO prop (k, v) VALUES (?, ?)', k, String(props[k])));
+    Object.keys(want).forEach(name => {
+      const t = want[name];
+      writeTable(name, t.cols, (t.rows || []).map(r => { rows++; return encRow(pad(r.map(dec), t.cols.length)); }));
+    });
+    const have = kv.allProps(), pr = props || {};
+    Object.keys(have).forEach(k => { if (!Object.prototype.hasOwnProperty.call(pr, k)) exec('DELETE FROM prop WHERE k = ?', k); });
+    Object.keys(pr).forEach(k => { if (have[k] !== String(pr[k])) exec('INSERT OR REPLACE INTO prop (k, v) VALUES (?, ?)', k, String(pr[k])); });
     forget();
-    return { tables: Object.keys(tables || {}).length, rows };
+    return { tables: Object.keys(want).length, rows };
   }
 
   return { store, kv, dump, forget, exportAll, importAll };
