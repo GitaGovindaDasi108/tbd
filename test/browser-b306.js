@@ -109,7 +109,7 @@ c({ action: 'sendShipment', shipId: 'sh_b306', mode: 'devotee', fromRegion: R0.r
     /* 8. Practice. */
     await page.goto('http://app.test/index.html?practice'); await page.waitForTimeout(2500);
     await page.evaluate(r => goTo('region', r), R0.regionId); await page.waitForTimeout(600);
-    await page.evaluate(() => transferLogModal());   // b367: from the menu now await page.waitForTimeout(300);
+    await page.evaluate(() => transferLogModal());   // b368: from the menu now await page.waitForTimeout(300);
     const tl = await page.$$eval('#modal .tl-row', rs => rs.map(r => ({ cls: r.className, s: r.querySelector('summary').innerText.replace(/\s+/g, ' ') })));
     t.push(['practice Transfer log: the move to devotee storage is a sub-warehouse move (' + tl.map(r => r.s).join(' | ') + ')', tl.some(r => /sub/.test(r.cls) && /Bhakti/.test(r.s) && /2 books/.test(r.s))]);
     await page.evaluate(() => closeModal());

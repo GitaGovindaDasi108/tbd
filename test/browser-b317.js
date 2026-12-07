@@ -120,7 +120,7 @@ const API = 'http://api.test/';
       await pg.selectOption('#locTabs [data-act="slevent"]', 'ev_m1'); await pg.waitForTimeout(600);
       t.push([w + 'px: …and an event', await pg.evaluate(() => CUR_LEVEL === 'event' && CUR_LOC === 'ev_m1')]);
       const menu = await pg.evaluate(() => [...document.querySelectorAll('#sideNav .sn-group .sn-item .sn-t')].map(x => x.textContent.trim()));
-      // b367: Transfer Existing Stock is on the shelf's heading; the menu has the Transfer Log.
+      // b368: Transfer Existing Stock is on the shelf's heading; the menu has the Transfer Log.
       t.push([w + 'px: her menu has Add New Stock and Transfer Log, Transfer Existing Stock on the shelf', menu.includes('Add New Stock') && menu.includes('Transfer Log')
         && await pg.evaluate(() => { const b = document.querySelector('#invHeading [data-act="xfer"]'); return !!b && !b.hidden; })]);
       const regs = await pg.evaluate(() => [...document.querySelector('#locTabs [data-act="slregion"]').options].map(o => o.textContent.trim()));

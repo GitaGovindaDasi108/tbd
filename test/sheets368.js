@@ -1,4 +1,4 @@
-/* b367 (Gita, 2026-12-07): "On the google sheets - the currency amount and type
+/* b368 (Gita, 2026-12-07): "On the google sheets - the currency amount and type
    of currency need to be in two separate columns. please fix this for all
    spreadsheets." */
 const m = require(__dirname + '/mini.js');

@@ -89,7 +89,7 @@ const mbBuy = (pg, id, n) => pg.evaluate(([id, n]) => {
     await page.click(`#${which} .pp-row:has-text("${text}")`); await page.waitForTimeout(400);
   };
   // b304: the form opens with From and To blank; ⬆ Transfer Out puts this warehouse in From.
-  const openXfer = async page => { await page.click('#invHeading [data-act="xfer"]');   // b367: on the shelf's heading await page.waitForTimeout(300);
+  const openXfer = async page => { await page.click('#invHeading [data-act="xfer"]');   // b368: on the shelf's heading await page.waitForTimeout(300);
     page.__blank = !(await page.inputValue('#xfFrom .pp-in')) && !(await page.inputValue('#xfTo .pp-in'));
     await page.click('#xfOut'); await page.waitForTimeout(300); };
   const head = page => page.evaluate(() => [...document.querySelectorAll('#xfBody .xf-head span')].map(s => s.textContent.trim()));
@@ -101,7 +101,7 @@ const mbBuy = (pg, id, n) => pg.evaluate(([id, n]) => {
     page = await open('');
     await page.evaluate(r => goTo('region', r), pl.regionId); await page.waitForTimeout(400);
     const btns = await page.evaluate(() => [...document.querySelectorAll('#adminActions button, #invHeading .tl-btn:not([hidden])')].map(b => b.textContent.trim()));
-    // b367 (Gita): it moved to the shelf's heading, where the Transfer log was.
+    // b368 (Gita): it moved to the shelf's heading, where the Transfer log was.
     t.push(['"⇄ Transfer Existing Stock" is on the shelf\'s heading', btns.includes('⇄ Transfer Existing Stock')]);
     t.push(['the old transfer buttons are gone', !btns.some(x => /Transfer to event|Transfer to region|Transfer in|Return to warehouse|Hand stock/.test(x))]);
 

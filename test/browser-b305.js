@@ -67,7 +67,7 @@ const SHIP = m.call({ action: 'getState', season: SA }).state.shipments.find(x =
     await page.click('#xfTo .pp-in'); await page.fill('#xfTo .pp-in', 'sri vrndavana'); await page.waitForTimeout(200);
     const hits = await page.$$eval('#xfTo .pp-row', rs => rs.filter(r => r.offsetParent).map(r => r.textContent));
     t.push(['accents: "sri vrndavana" finds Śrī Vṛndāvana Fair (' + hits.join(' | ') + ')', hits.some(h => /Śrī Vṛndāvana Fair/.test(h))]);
-    t.push(['b307: the Transfer log is live too (b367: in the menu)', await page.evaluate(() => !!document.querySelector('[data-act="xferlog"]'))]);
+    t.push(['b307: the Transfer log is live too (b368: in the menu)', await page.evaluate(() => !!document.querySelector('[data-act="xferlog"]'))]);
     t.push(['accents: the shared search folds them too', await page.evaluate(() => fold('Śrī Vṛndāvana') === 'sri vrndavana')]);
 
     /* 2. Return all at a region: from its warehouse back to Earthly HQ's. */
@@ -142,7 +142,7 @@ const SHIP = m.call({ action: 'getState', season: SA }).state.shipments.find(x =
     c({ action: 'transferMulti', moves: [{ from: R0.whLoc, to: 'ev_two', bookId: B, qty: 2 }] });
     await page.goto('http://app.test/index.html?practice'); await page.waitForTimeout(2500);
     await page.evaluate(r => goTo('region', r), R0.regionId); await page.waitForTimeout(600);
-    t.push(['practice: the Transfer log is in the menu (b367; was by the shelf\'s title)', await page.evaluate(() => !!document.querySelector('[data-act="xferlog"]'))]);
+    t.push(['practice: the Transfer log is in the menu (b368; was by the shelf\'s title)', await page.evaluate(() => !!document.querySelector('[data-act="xferlog"]'))]);
     await page.evaluate(() => transferLogModal()); await page.waitForTimeout(300);
     const rows = await page.$$eval('#modal .tl-row', rs => rs.map(r => ({ cls: r.className, s: r.querySelector('summary').innerText.replace(/\s+/g, ' ') })));
     t.push(['…one line per transfer: date, where to, how many (' + rows.map(r => r.s).join(' | ') + ')', rows.some(r => /out/.test(r.cls) && / to Second Fair/.test(r.s) && /2 books/.test(r.s))]);

@@ -243,7 +243,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b367';
+var SERVER_BUILD = 'b368';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -9443,7 +9443,7 @@ function payTypes_(s) {
   eachLeg_(s, function (l) { a.push(l.type); });
   return a.join(' + ');
 }
-/* b367 (Gita, 7 Dec: "the currency amount and type of currency need to be in
+/* b368 (Gita, 7 Dec: "the currency amount and type of currency need to be in
    two separate columns… for all spreadsheets"): the amount on its own, a plain
    number when there is one payment (so the sheet can add it up), and the
    currency in the next column. A mixed payment lists each side with " + ",
@@ -11231,7 +11231,7 @@ function doRedoLast(p, who) {
   objectsOf_('_activity').forEach(function (r) {
     if (!r || !r.id || String(r.redo) !== '1' || !r.undoneAt || !String(r.jrn || '') || String(r.who || '') !== me) return;
     /* Two undone in the same millisecond: the one undone last is the older change
-       (↶ goes newest first), so ↷ brings that one back first (b367). */
+       (↶ goes newest first), so ↷ brings that one back first (b368). */
     var d = best ? jrnTs_(r.undoneAt) - jrnTs_(best.undoneAt) : 1;
     if (d > 0 || (d === 0 && jrnTs_(r.ts) < jrnTs_(best.ts))) best = r;
   });

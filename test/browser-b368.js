@@ -1,5 +1,5 @@
-/* Optional, needs Playwright + Chromium: node test/browser-b367.js
-   b367 (Gita, 7 Dec): "swap transfer books and transfer log… Transfer books
+/* Optional, needs Playwright + Chromium: node test/browser-b368.js
+   b368 (Gita, 7 Dec): "swap transfer books and transfer log… Transfer books
    should be where the transfer log currently lives, and transfer log should go
    into the side menu as it is not used as often." */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){
@@ -7,7 +7,7 @@ const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){
 const fs = require('fs'), path = require('path'), os = require('os');
 const ROOT = path.join(__dirname, '..');
 require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server', 'build.cjs')], { stdio: 'ignore' });
-const shot = n => path.join(os.tmpdir(), 'tbs-b367-' + n + '.png');
+const shot = n => path.join(os.tmpdir(), 'tbs-b368-' + n + '.png');
 const API = 'http://api.test/';
 
 (async () => {
