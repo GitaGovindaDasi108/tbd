@@ -2721,7 +2721,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b368</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b369</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh" data-act="whoami" id="whoBtn" style="display:none"></button>
@@ -11255,15 +11255,25 @@ async function upiRead(file){
        look the same (same person, same amount, same time) are both kept
        (b365 fix, Gita: "someone with the same name on the same photo made the
        same payment, the app didn't record it"). */
-    const k = found.length ? upiOverlap(found, items, 2) : 0;
+    const k = found.length ? upiOverlap(found, items, 3) : 0;
     items.slice(k).forEach(x=>found.push(x));
   }
-  return found.map(x=>({ amt: x.amt, line: [x.who, x.when].filter(Boolean).join(' · ') || 'Payment',
+  return found.map(x=>({ amt: x.amt, who: x.who || '', when: x.when || '', line: [x.who, x.when].filter(Boolean).join(' · ') || 'Payment',
     sign: x.dir==='out' ? '-' : '+', on: x.dir!=='out' }));
 }
 /* How many payments at the end of A are the same, in order, as those at the
    start of B (at most max): the part two overlapping pictures share. */
-const upiSame = (x, y) => x.amt===y.amt && (x.who||x.line||'')===(y.who||y.line||'') && (x.when||'')===(y.when||'');
+/* b369 (Gita: "This still didn't catch the seam duplicate"): a payment cut
+   through by the edge of a picture is often read a little differently in the
+   two copies (half a name, no time). So two copies count as the same payment
+   when the amounts are equal and the name and the time don't disagree: one
+   may be missing or shorter, but they may not differ. */
+const upiNorm = t => String(t||'').toLowerCase().replace(/[^a-z\u0900-\u0fff]/g, '');
+const upiDigits = t => String(t||'').replace(/\D/g, '');
+const upiFits = (a, b) => !a || !b || a===b || (Math.min(a.length, b.length) >= 3 && (a.startsWith(b) || b.startsWith(a) || a.includes(b) || b.includes(a)));
+const upiSame = (x, y) => Math.abs(x.amt - y.amt) < 0.005
+  && upiFits(upiNorm(x.who !== undefined ? x.who : x.line), upiNorm(y.who !== undefined ? y.who : y.line))
+  && upiFits(upiDigits(x.when), upiDigits(y.when));
 function upiOverlap(A, B, max){
   for(let k = Math.min(max, A.length, B.length); k > 0; k--){
     let ok = true;
@@ -11356,7 +11366,7 @@ function upiBoxHTML(loc, t, c){
         <span class="upi-line">${esc(a.line.length > 60 ? a.line.slice(0,58)+'…' : a.line)}${a.dup ? ' · also in screenshot '+a.dup : ''}</span></label>`).join('')}</div>` : ''}
     ${st.busy ? '' : upiWinnowHTML(loc, t, c, st)}
     <div class="upi-foot"><span>Ticked total: <b>${esc(reconMoney(upiTotal(st), c))}</b></span>
-      <span class="upi-addh"><input type="number" step="any" inputmode="decimal" placeholder="Missed one?" data-upinew><button class="btn btn-xs btn-ghost" data-upiadd>＋ Add</button></span></div>
+      <span class="upi-addh"><input type="text" placeholder="Name" data-upiname><input type="number" step="any" inputmode="decimal" placeholder="Amount" data-upinew><button class="btn btn-xs btn-ghost" data-upiadd>＋ Add</button></span></div>
   </div>`;
 }
 
@@ -11544,7 +11554,9 @@ function reconModal(loc){
     const add = e.target.closest('[data-upiadd]'); if(!add) return;
     const box = add.closest('[data-upi]'), st = RECON_SHOTS[box.dataset.upi], inp = box.querySelector('[data-upinew]');
     const v = Math.round((Number(inp.value)||0)*100)/100; if(!(v>0)) return;
-    st.amts.push({ amt:v, line:'Added by hand', sign:'', on:true, shot:0 });
+    // The name on the payment too (b369, Gita).
+    const who = ((box.querySelector('[data-upiname]')||{}).value || '').trim().slice(0, 60);
+    st.amts.push({ amt:v, who, when:'', line: (who ? who + ' · ' : '') + 'added by hand', sign:'', on:true, shot:0 });
     const k = box.dataset.upi.split('|').slice(1).join('|'); redraw(totalInto(k));
   });
   $('#rcPaySave').addEventListener('click', ()=>{
