@@ -89,7 +89,7 @@ const mbBuy = (pg, id, n) => pg.evaluate(([id, n]) => {
     await page.click(`#${which} .pp-row:has-text("${text}")`); await page.waitForTimeout(400);
   };
   // b304: the form opens with From and To blank; ⬆ Transfer Out puts this warehouse in From.
-  const openXfer = async page => { await page.click('#adminActions button:has-text("Transfer Existing Stock")'); await page.waitForTimeout(300);
+  const openXfer = async page => { await page.click('#invHeading [data-act="xfer"]');   // b367: on the shelf's heading await page.waitForTimeout(300);
     page.__blank = !(await page.inputValue('#xfFrom .pp-in')) && !(await page.inputValue('#xfTo .pp-in'));
     await page.click('#xfOut'); await page.waitForTimeout(300); };
   const head = page => page.evaluate(() => [...document.querySelectorAll('#xfBody .xf-head span')].map(s => s.textContent.trim()));
@@ -100,8 +100,9 @@ const mbBuy = (pg, id, n) => pg.evaluate(([id, n]) => {
   try {
     page = await open('');
     await page.evaluate(r => goTo('region', r), pl.regionId); await page.waitForTimeout(400);
-    const btns = await page.evaluate(() => [...document.querySelectorAll('#adminActions button')].map(b => b.textContent.trim()));
-    t.push(['"⇄ Transfer Existing Stock" is on the admin panel', btns.includes('⇄ Transfer Existing Stock')]);
+    const btns = await page.evaluate(() => [...document.querySelectorAll('#adminActions button, #invHeading .tl-btn:not([hidden])')].map(b => b.textContent.trim()));
+    // b367 (Gita): it moved to the shelf's heading, where the Transfer log was.
+    t.push(['"⇄ Transfer Existing Stock" is on the shelf\'s heading', btns.includes('⇄ Transfer Existing Stock')]);
     t.push(['the old transfer buttons are gone', !btns.some(x => /Transfer to event|Transfer to region|Transfer in|Return to warehouse|Hand stock/.test(x))]);
 
     // Warehouse card: counted in, with bubbles.
@@ -279,7 +280,7 @@ const mbBuy = (pg, id, n) => pg.evaluate(([id, n]) => {
 
     // Regional link.
     const coord = await open('?k=' + coordKey);
-    const cb = await coord.evaluate(() => [...document.querySelectorAll('#adminActions button')].map(b => b.textContent.trim()));
+    const cb = await coord.evaluate(() => [...document.querySelectorAll('#adminActions button, #invHeading .tl-btn:not([hidden])')].map(b => b.textContent.trim()));
     t.push(['regional link sees "Transfer Existing Stock"', cb.includes('⇄ Transfer Existing Stock')]);
     await openXfer(coord);
     await coord.click('#xfTo .pp-in'); await coord.waitForTimeout(200);
