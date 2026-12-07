@@ -76,7 +76,7 @@ const qty = (loc, b) => { const r = inv().find(i => i.location === loc && i.book
     await page.click(`#${which} .pp-row:has-text("${text}")`); await page.waitForTimeout(400);
   };
   // b304: the form opens with From and To blank; ⬆ Transfer Out puts this warehouse in From.
-  const openXfer = async page => { await page.click('#adminActions button:has-text("Transfer Existing Stock")'); await page.waitForTimeout(300);
+  const openXfer = async page => { await page.click('#invHeading [data-act="xfer"]'); await page.waitForTimeout(300);
     page.__blank = !(await page.inputValue('#xfFrom .pp-in')) && !(await page.inputValue('#xfTo .pp-in'));
     await page.click('#xfOut'); await page.waitForTimeout(300); };
   const head = page => page.evaluate(() => [...document.querySelectorAll('#xfBody .xf-head span')].map(s => s.textContent.trim()));

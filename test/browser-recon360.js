@@ -189,6 +189,19 @@ const API = 'http://api.test/';
           return { off: short.off.map(r => r.amt + ':' + r.app + '/' + r.shot), m: short.matched, allOff: all.off.length };
         });
         t.push([w + 'px: b366: two fewer ₹2,500 payments are flagged; when all match, nothing is (' + JSON.stringify(wn) + ')', wn.off.length === 1 && wn.off[0] === '2500:5/3' && wn.m === 4 && wn.allOff === 0]);
+        const seam = await pg.evaluate(() => ({
+          // b369: the copy cut by the edge is read with half the name and no time: still the same payment.
+          cut: upiOverlap([{ amt: 250, who: 'Asha', when: '' }, { amt: 500, who: 'Ravi Kumar', when: '6 Dec, 10:05 am' }], [{ amt: 500, who: 'Ravi', when: '' }, { amt: 90, who: 'X', when: '' }], 3),
+          other: upiOverlap([{ amt: 500, who: 'Ravi Kumar', when: '6 Dec, 10:05 am' }], [{ amt: 500, who: 'Asha Devi', when: '6 Dec, 10:05 am' }], 3),
+          clock: upiOverlap([{ amt: 500, who: 'Ravi', when: '10:05' }], [{ amt: 500, who: 'Ravi', when: '10:15' }], 3) }));
+        t.push([w + 'px: b369: a seam copy read with half the name and no time is caught; a different name or time is not (' + JSON.stringify(seam) + ')', seam.cut === 1 && seam.other === 0 && seam.clock === 0]);
+        await pg.fill('#modal [data-upiname]', 'Madhavi Dasi'); await pg.fill('#modal [data-upinew]', '750');
+        await pg.click('#modal [data-upiadd]'); await pg.waitForTimeout(300);
+        t.push([w + 'px: b369: a payment added by hand carries its name', await pg.evaluate(() => [...document.querySelectorAll('#modal .upi-a')].some(e => /₹750/.test(e.textContent) && /Madhavi Dasi/.test(e.textContent))
+          && document.querySelector('#modal .rc-pin[data-t="GPay"]').value === '18750')]);
+        t.push([w + 'px: b369: the name and amount boxes fit', await fits(pg)]);
+        await pg.locator('#modal .upi-box').first().screenshot({ path: shot('upiadd-' + w) });
+        { const box = '#modal .upi-a:has-text("Madhavi Dasi") input'; await pg.click(box); await pg.waitForTimeout(300); }
         await pg.screenshot({ path: shot('upi-' + w) });
         await pg.click('#rcPaySave'); await pg.waitForTimeout(2500);
       } else {

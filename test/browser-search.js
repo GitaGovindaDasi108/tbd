@@ -188,7 +188,8 @@ const sellKey = ok(m.call({ action: 'setKey', kind: 'event', id: 'ev_yoga' }), '
     t.push(['…Enter opens Cash Tracking', await page.evaluate(() => /Cash Tracking/i.test(document.querySelector('#modal').textContent || ''))]);
     await page.evaluate(() => closeModal()); await page.waitForTimeout(200);
     r = await search(page, 'transfer stock');
-    t.push(['menu: "transfer stock" finds Transfer Existing Stock', r[0] === 'Transfer Existing Stock']);
+    // b368: it is on the shelf's heading now, and still found.
+    t.push(['menu: "transfer stock" finds Transfer Existing Stock', r[0] === 'Transfer Existing Stock' || r[0] === '⇄ Transfer Existing Stock']);
     r = await search(page, 'menu');
     t.push(['menu: the menu\'s own controls are not results', !r.some(x => /Keep the menu open|Collapse/.test(x))]);
     r = await search(page, 'add stock');

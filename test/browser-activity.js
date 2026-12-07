@@ -71,7 +71,7 @@ const qty = (loc, b) => { const r = (m.call({ action: 'getState', season: SA }).
     t.push(['"🗒 Activity Log" replaces "Transfer record"', btns.includes('🗒 Activity Log') && !btns.some(x => /Transfer record/.test(x))]);
 
     // A transfer made through the app, then look at the log.
-    await page.click('#adminActions button:has-text("Transfer Existing Stock")'); await page.waitForTimeout(300);
+    await page.click('#invHeading [data-act="xfer"]'); await page.waitForTimeout(300);
     await page.click('#xfOut'); await page.waitForTimeout(300);   // b304: opens blank; Transfer Out fills From
     await page.click('#xfTo .pp-in'); await page.fill('#xfTo .pp-in', 'Summer');
     await page.click('#xfTo .pp-row:has-text("Summer Festival")'); await page.waitForTimeout(400);

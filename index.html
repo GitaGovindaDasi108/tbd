@@ -2721,7 +2721,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b367</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b369</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh" data-act="whoami" id="whoBtn" style="display:none"></button>
@@ -2836,7 +2836,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="cols" id="regionCols">
     <section class="panel" data-fold="inventory">
       <h2 id="invHeading" class="inv-h2">Inventory
-        <button class="btn btn-ghost btn-xs tl-btn no-edit" data-act="xferlog" hidden title="Books transferred in and out of here">⇄ Transfer log</button>
+        <button class="btn btn-ghost btn-xs tl-btn no-edit" data-act="xfer" hidden title="Move books from here to another place">⇄ Transfer Existing Stock</button>
         <button class="btn btn-gold btn-sm qr-btn" data-act="qr">📱 Digital Payment QRs</button>
         <button class="btn btn-gold btn-sm sec-rep" data-act="report" data-part="inventory"
           title="Copy the shelf for WhatsApp">📋</button></h2>
@@ -4265,7 +4265,10 @@ function hideMoney(){ return !!(STATE && STATE.hideMoney); }
 /* The Inventory role (b360, Gita chose on a card: given per region): books only,
    never money and no selling. The server enforces it; the page just doesn't offer it. */
 function invOnly(){ return !!(STATE && STATE.inventoryOnly); }
-const INV_MENU = new Set(['xfer','stockorder','reconcile','whoami']);
+/* b368: a season's page has no shelf (so no heading to hold Transfer Existing Stock): there it stays in the menu. */
+const xferInMenu = () => !!STATE && CUR_LEVEL==='season' && !isHQ();
+const mayXfer = () => !!STATE && !isSeller() && (isAdmin() || STATE.role==='coordinator' || invOnly());
+const INV_MENU = new Set(['xfer','xferlog','stockorder','reconcile','whoami']);
 const INV_STOP = new Set(['sell','preorder','bundle','multi','donation','uncat','salesupload','editsale','deletesale','delsale','editbundle',
   'cash','costs','expenses','addstock','substock','paytypes','prices','eventprices']);
 
@@ -6313,11 +6316,12 @@ function renderAdmin(){
       // Track Cash for every lead: season, region, event (b319, Gita).
       {key:'money', items: (coord || (STATE && STATE.eventLead) ? [`<button class="btn" data-act="cash">💵 Track Cash</button>`] : [])
         .concat(FIN_ON ? [`<button class="btn" data-act="expenses">🧾 Add an Expense</button>`].concat(FIN_BTNS(financeMe())) : [])},
-      {key:'books', items: coord ? [
+      // b368: the Transfer log is in the menu for everyone who sees the shelf; Transfer Existing Stock is on the shelf's heading.
+      {key:'books', items: [`<button class="btn" data-act="xferlog">⇄ Transfer Log</button>`].concat(coord ? [
         `<button class="btn" data-act="addstock">＋ Add New Stock</button>`,
-        `<button class="btn" data-act="xfer">⇄ Transfer Existing Stock</button>`,
+        xferInMenu() ? `<button class="btn" data-act="xfer">⇄ Transfer Existing Stock</button>` : '',
         `<button class="btn" data-act="stockorder">⇅ Stock Title Order</button>`,
-        CUR_LEVEL==='event' ? eventPricesBtn() : ''] : []}
+        CUR_LEVEL==='event' ? eventPricesBtn() : ''] : [])}
     ]);
     return;
   }
@@ -6366,7 +6370,8 @@ function renderAdmin(){
 
   // Books
   cols[2].push(`<button class="btn" data-act="addstock">＋ Add New Stock</button>`);
-  cols[2].push(`<button class="btn" data-act="xfer">⇄ Transfer Existing Stock</button>`);
+  cols[2].push(`<button class="btn" data-act="xferlog">⇄ Transfer Log</button>`);   // b368: Transfer Existing Stock is on the shelf's heading
+  if(xferInMenu()) cols[2].push(`<button class="btn" data-act="xfer">⇄ Transfer Existing Stock</button>`);
   cols[2].push(`<button class="btn" data-act="stockorder">⇅ Stock Title Order</button>`);   // b312
   cols[2].push(`<button class="btn" data-act="partners">🤝 Consignment Books</button>`);
   /* The books are arranged, hidden and shown on the shelf itself (⇅ Arrange),
@@ -6453,7 +6458,7 @@ function snLevelLabel(){
 }
 /* What each action is called, and its icon, in the menu (the owner's names). */
 const SN_ITEMS = {
-  addstock:['＋','Add New Stock'], xfer:['⇄','Transfer Existing Stock'], stockorder:['⇅','Stock Title Order'], sections:['🗂','Edit Sections'], partners:['🤝','Consignment Books'],
+  addstock:['＋','Add New Stock'], xfer:['⇄','Transfer Existing Stock'], xferlog:['⇄','Transfer Log'], stockorder:['⇅','Stock Title Order'], sections:['🗂','Edit Sections'], partners:['🤝','Consignment Books'],
   bookdisplay:['👁','Edit Book Display'], eventprices:['💲','Event Prices'], subregions:['🗺','Sub-regions'],
   cash:['💵','Track Cash'], costs:['🧾','Record Expenses'], paytypes:['💳','Edit Payment Types'], prices:['💲','Change Prices'],
   expenses:['🧾','Add an Expense'], fintodo:['💼','Finance To do'], reimbset:['⚙️','Reimbursement Settings'],
@@ -6480,7 +6485,7 @@ function snTopActivity(show){
   if(b) b.style.display = show ? '' : 'none';
 }
 const SN_SECTIONS = [
-  {key:'books',    icon:'📚', label:()=>'Books',           acts:['addstock','xfer','stockorder','sections','partners','bookdisplay','eventprices']},
+  {key:'books',    icon:'📚', label:()=>'Books',           acts:['addstock','xferlog','xfer','stockorder','sections','partners','bookdisplay','eventprices']},
   // "Laksmi" (Gita, 2026-10-21).
   {key:'money',    icon:'💵', label:()=>FIN_ON ? 'Laksmi' : 'Money',           acts:['cash','costs','paytypes','prices','expenses']},
   {key:'finance',  icon:'📈', label:()=>'Finance',         acts:['finleave','finoverview','finexpenses','finreimb','reimbset','finplaces','bccost']},
@@ -7244,7 +7249,10 @@ function renderInventory(){
   if(dragging()){ SHELF_DRAG.redraw = true; return; }
   $('#invHeading').firstChild.textContent = isHQ() ? 'Earthly HQ Warehouse '
     : (isWarehouseLoc(CUR_LOC)?'Warehouse Inventory ':'Event Inventory ');
-  { const tl = $('#invHeading .tl-btn'); if(tl) tl.hidden = false; }   // b305 practice; live since b307 (Gita)
+  /* b368 (Gita, 7 Dec): Transfer Existing Stock sits here, where the Transfer log
+     was; the log went into the menu (Books), as it is used less often. Shown to
+     whoever may move books: Universal and All Sales, region coordinators, Inventory. */
+  { const tl = $('#invHeading .tl-btn'); if(tl) tl.hidden = !mayXfer(); }
   const s=scopedSales();
   const allSales=STATE.sales||[];
   let h='';
@@ -11247,15 +11255,25 @@ async function upiRead(file){
        look the same (same person, same amount, same time) are both kept
        (b365 fix, Gita: "someone with the same name on the same photo made the
        same payment, the app didn't record it"). */
-    const k = found.length ? upiOverlap(found, items, 2) : 0;
+    const k = found.length ? upiOverlap(found, items, 3) : 0;
     items.slice(k).forEach(x=>found.push(x));
   }
-  return found.map(x=>({ amt: x.amt, line: [x.who, x.when].filter(Boolean).join(' · ') || 'Payment',
+  return found.map(x=>({ amt: x.amt, who: x.who || '', when: x.when || '', line: [x.who, x.when].filter(Boolean).join(' · ') || 'Payment',
     sign: x.dir==='out' ? '-' : '+', on: x.dir!=='out' }));
 }
 /* How many payments at the end of A are the same, in order, as those at the
    start of B (at most max): the part two overlapping pictures share. */
-const upiSame = (x, y) => x.amt===y.amt && (x.who||x.line||'')===(y.who||y.line||'') && (x.when||'')===(y.when||'');
+/* b369 (Gita: "This still didn't catch the seam duplicate"): a payment cut
+   through by the edge of a picture is often read a little differently in the
+   two copies (half a name, no time). So two copies count as the same payment
+   when the amounts are equal and the name and the time don't disagree: one
+   may be missing or shorter, but they may not differ. */
+const upiNorm = t => String(t||'').toLowerCase().replace(/[^a-z\u0900-\u0fff]/g, '');
+const upiDigits = t => String(t||'').replace(/\D/g, '');
+const upiFits = (a, b) => !a || !b || a===b || (Math.min(a.length, b.length) >= 3 && (a.startsWith(b) || b.startsWith(a) || a.includes(b) || b.includes(a)));
+const upiSame = (x, y) => Math.abs(x.amt - y.amt) < 0.005
+  && upiFits(upiNorm(x.who !== undefined ? x.who : x.line), upiNorm(y.who !== undefined ? y.who : y.line))
+  && upiFits(upiDigits(x.when), upiDigits(y.when));
 function upiOverlap(A, B, max){
   for(let k = Math.min(max, A.length, B.length); k > 0; k--){
     let ok = true;
@@ -11348,7 +11366,7 @@ function upiBoxHTML(loc, t, c){
         <span class="upi-line">${esc(a.line.length > 60 ? a.line.slice(0,58)+'…' : a.line)}${a.dup ? ' · also in screenshot '+a.dup : ''}</span></label>`).join('')}</div>` : ''}
     ${st.busy ? '' : upiWinnowHTML(loc, t, c, st)}
     <div class="upi-foot"><span>Ticked total: <b>${esc(reconMoney(upiTotal(st), c))}</b></span>
-      <span class="upi-addh"><input type="number" step="any" inputmode="decimal" placeholder="Missed one?" data-upinew><button class="btn btn-xs btn-ghost" data-upiadd>＋ Add</button></span></div>
+      <span class="upi-addh"><input type="text" placeholder="Name" data-upiname><input type="number" step="any" inputmode="decimal" placeholder="Amount" data-upinew><button class="btn btn-xs btn-ghost" data-upiadd>＋ Add</button></span></div>
   </div>`;
 }
 
@@ -11536,7 +11554,9 @@ function reconModal(loc){
     const add = e.target.closest('[data-upiadd]'); if(!add) return;
     const box = add.closest('[data-upi]'), st = RECON_SHOTS[box.dataset.upi], inp = box.querySelector('[data-upinew]');
     const v = Math.round((Number(inp.value)||0)*100)/100; if(!(v>0)) return;
-    st.amts.push({ amt:v, line:'Added by hand', sign:'', on:true, shot:0 });
+    // The name on the payment too (b369, Gita).
+    const who = ((box.querySelector('[data-upiname]')||{}).value || '').trim().slice(0, 60);
+    st.amts.push({ amt:v, who, when:'', line: (who ? who + ' · ' : '') + 'added by hand', sign:'', on:true, shot:0 });
     const k = box.dataset.upi.split('|').slice(1).join('|'); redraw(totalInto(k));
   });
   $('#rcPaySave').addEventListener('click', ()=>{
@@ -25843,7 +25863,7 @@ const GS_ALSO = {
   renameevent:'rename event', viewmode:'list view cards', refresh:'refresh reload', syncsheet:'sync sheet spreadsheet'
 };
 /* Where the buttons are: the classic panel, the top bar, the left-hand menu. */
-const GS_BTNS = '#adminActions [data-act], .util-bar [data-act], #sideNav .sn-item[data-act]';
+const GS_BTNS = '#adminActions [data-act], .util-bar [data-act], #sideNav .sn-item[data-act], #invHeading .tl-btn[data-act]';
 // The menu's own controls (open, fold, pin) are not things to search for.
 const GS_NOT = new Set(['sngroup','snpin','snclose','snopen']);
 function gsNorm(t){
