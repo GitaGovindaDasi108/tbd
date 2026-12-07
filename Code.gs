@@ -9431,10 +9431,21 @@ function payTypes_(s) {
   eachLeg_(s, function (l) { a.push(l.type); });
   return a.join(' + ');
 }
+/* b367 (Gita, 7 Dec: "the currency amount and type of currency need to be in
+   two separate columns… for all spreadsheets"): the amount on its own, a plain
+   number when there is one payment (so the sheet can add it up), and the
+   currency in the next column. A mixed payment lists each side with " + ",
+   and the currency once when both sides share it. */
 function payAmounts_(s) {
   var a = [];
-  eachLeg_(s, function (l) { a.push(l.amt + ' ' + l.cur); });
-  return a.join(' + ');
+  eachLeg_(s, function (l) { a.push(round2_(l.amt)); });
+  return a.length === 1 ? a[0] : a.join(' + ');
+}
+function payCurs_(s) {
+  var a = [];
+  eachLeg_(s, function (l) { a.push(String(l.cur || '')); });
+  var one = a.filter(function (c, i) { return a.indexOf(c) === i; });
+  return one.length <= 1 ? (one[0] || '') : a.join(' + ');
 }
 function round2_(n) { return Math.round((Number(n) || 0) * 100) / 100; }
 
@@ -9630,11 +9641,11 @@ function renderPartnerSheet_(partnerId) {
   blank();
 
   band.push(put(['EVERY SALE']));
-  head.push(put(['Title', 'Type', 'Payment', 'Amount', 'Where', 'When', 'Recorded by']));
+  head.push(put(['Title', 'Type', 'Payment', 'Amount', 'Currency', 'Where', 'When', 'Recorded by']));
   mine.slice().sort(function (a, b) { return new Date(b.ts) - new Date(a.ts); }).forEach(function (r) {
     put([(bookById_(String(r.bookId)) || {}).name || r.bookId,
          String(r.type) === 'PREORDER' ? 'Pre-order' : 'Sale',
-         payTypes_(r), payAmounts_(r), locLabel_(String(r.location)), r.ts, String(r.soldBy || '')]);
+         payTypes_(r), payAmounts_(r), payCurs_(r), locLabel_(String(r.location)), r.ts, String(r.soldBy || '')]);
   });
   if (!mine.length) put(['Nothing sold yet']);
 
@@ -10324,7 +10335,7 @@ function renderView_(loc, regionId, ssOverride) {
   /* ---- Pre-orders still to hand over ---- */
   var owed = scoped.filter(function (s) { return s.type === 'PREORDER' && !isDelivered_(s); });
   band.push(put(['PRE-ORDERS AWAITING DELIVERY']));
-  head.push(put(['Book', 'Paid?', 'Payment type', 'Amount', 'Name', 'Phone', 'Ordered']));
+  head.push(put(['Book', 'Paid?', 'Payment type', 'Amount', 'Currency', 'Name', 'Phone', 'Ordered']));
   if (!owed.length) {
     put(['Nothing awaiting delivery.']);
   } else {
@@ -10333,7 +10344,7 @@ function renderView_(loc, regionId, ssOverride) {
       var payState = isPaid_(s) ? 'PAID'
         : (pendingFlag_(s) ? 'AWAITING PAYMENT'
                            : 'PART PAID — ' + dueAmt_(s) + ' ' + dueCur_(s) + ' OWED');
-      put([b.name, payState, payTypes_(s), payAmounts_(s), s.name, phoneCell_(s.phone), s.ts]);
+      put([b.name, payState, payTypes_(s), payAmounts_(s), payCurs_(s), s.name, phoneCell_(s.phone), s.ts]);
     });
   }
   blank();
@@ -10341,7 +10352,7 @@ function renderView_(loc, regionId, ssOverride) {
   /* ---- Pending ---- */
   var pendingRows = scoped.filter(function (s) { return !isPaid_(s); });
   band.push(put(['PENDING PAYMENTS']));
-  head.push(put(['Item', 'What They Still Owe', 'Currency', 'Already paid', 'Name', 'Phone', 'When']));
+  head.push(put(['Item', 'What They Still Owe', 'Currency', 'Already paid', 'Currency paid', 'Name', 'Phone', 'When']));
   if (!pendingRows.length) {
     put(['Nothing outstanding.']);
   } else {
@@ -10349,9 +10360,9 @@ function renderView_(loc, regionId, ssOverride) {
       var label = s.type === 'DONATION'
         ? 'Donation'
         : ((bookById_(s.bookId) || { name: s.bookId }).name + (s.type === 'PREORDER' ? ' (pre-order)' : ''));
-      var banked = received_(s) ? payAmounts_(s) : '';
+      var banked = received_(s) ? payAmounts_(s) : '', bankedCur = received_(s) ? payCurs_(s) : '';
       outstanding_(s).forEach(function (d) {
-        put([label, d.amt, d.cur, banked, s.name, phoneCell_(s.phone), s.ts]);
+        put([label, d.amt, d.cur, banked, bankedCur, s.name, phoneCell_(s.phone), s.ts]);
       });
     });
   }
@@ -10359,21 +10370,21 @@ function renderView_(loc, regionId, ssOverride) {
 
   /* ---- Logs ---- */
   band.push(put(['SALES LOG — BOOKS']));
-  head.push(put(['Book', 'Category', 'Payment type', 'Amount', 'USD equivalent', 'Pending?',
+  head.push(put(['Book', 'Category', 'Payment type', 'Amount', 'Currency', 'USD equivalent', 'Pending?',
                  'Pre-order', 'Name', 'Phone', 'Comments', 'When', 'Recorded by']));
   logRows_(scoped, 'SALE').forEach(put);
   blank();
 
   band.push(put(['SALES LOG — PRE-ORDERS']));
-  head.push(put(['Book', 'Category', 'Payment type', 'Amount', 'USD equivalent', 'Pending?',
+  head.push(put(['Book', 'Category', 'Payment type', 'Amount', 'Currency', 'USD equivalent', 'Pending?',
                  'Name', 'Phone', 'When', 'Recorded by']));
   logRows_(scoped, 'PREORDER').forEach(put);
   blank();
 
   band.push(put(['SALES LOG — DONATIONS']));
-  head.push(put(['Payment type', 'Amount', 'USD equivalent', 'Name', 'Phone', 'Comments', 'When', 'Recorded by']));
+  head.push(put(['Payment type', 'Amount', 'Currency', 'USD equivalent', 'Name', 'Phone', 'Comments', 'When', 'Recorded by']));
   scoped.filter(function (s) { return s.type === 'DONATION'; }).forEach(function (s) {
-    put([payTypes_(s), payAmounts_(s), round2_(legsUsd_(s)), s.name, phoneCell_(s.phone),
+    put([payTypes_(s), payAmounts_(s), payCurs_(s), round2_(legsUsd_(s)), s.name, phoneCell_(s.phone),
          s.comments, s.ts, s.soldBy || '']);
   });
 
@@ -10447,7 +10458,7 @@ function logRows_(scoped, type) {
   return scoped.filter(function (s) { return s.type === type; }).map(function (s) {
     var b = bookById_(s.bookId) || { name: s.bookId, cat: 'big' };
     var cat = b.cat === 'aotm' ? 'AoTM' : (b.cat === 'other' ? 'Other' : 'Big Book');
-    var row = [b.name, cat, payTypes_(s), payAmounts_(s), round2_(legsUsd_(s)),
+    var row = [b.name, cat, payTypes_(s), payAmounts_(s), payCurs_(s), round2_(legsUsd_(s)),
                isPaid_(s) ? '' : (pendingFlag_(s) ? 'PENDING'
                  : 'PART PAID — ' + dueAmt_(s) + ' ' + dueCur_(s) + ' owed')];
     // No more double-marking. The Pre-order column just says FULFILLED; the
@@ -11206,7 +11217,10 @@ function doRedoLast(p, who) {
   var me = String(_cashBy || ''), best = null;
   objectsOf_('_activity').forEach(function (r) {
     if (!r || !r.id || String(r.redo) !== '1' || !r.undoneAt || !String(r.jrn || '') || String(r.who || '') !== me) return;
-    if (!best || jrnTs_(r.undoneAt) >= jrnTs_(best.undoneAt)) best = r;
+    /* Two undone in the same millisecond: the one undone last is the older change
+       (↶ goes newest first), so ↷ brings that one back first (b367). */
+    var d = best ? jrnTs_(r.undoneAt) - jrnTs_(best.undoneAt) : 1;
+    if (d > 0 || (d === 0 && jrnTs_(r.ts) < jrnTs_(best.ts))) best = r;
   });
   if (!best) return { text: '' };
   jrnApply_(jrnOf_(best), 'redo');
