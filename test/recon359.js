@@ -38,7 +38,17 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   const rec = st.recon || [];
   t.push(['two gaps listed (Govardhana short, Sri Radha extra), and the count itself', rec.filter(r => r.kind === 'book').length === 2 && rec.some(r => r.kind === 'count' && r.dest === 'wh_md') && rec.some(r => r.bookId === 'go_en' && r.expected === 5 && r.counted === 4)
     && rec.some(r => r.bookId === 'sr_en' && r.expected === 4 && r.counted === 5)]);
-  t.push(['the event is pending closure while gaps are open', ((st.outstanding || {}).ev_mb || {}).recon === 2]);
+  // b367: Reconcile is informational: only books still short at the event (and a Flag) keep it pending.
+  t.push(['the event is pending closure while a book is still short there', ((st.outstanding || {}).ev_mb || {}).recon === 1]);
+  await S({ action: 'reconNote', location: 'ev_mb', flag: true });
+  st = (await S({ action: 'getState' })).state;
+  t.push(['b367: a Flag is one note row, marked flagged, and counts as outstanding', (st.recon || []).filter(r => r.kind === 'note').length === 1
+    && (st.recon || []).some(r => r.kind === 'note' && r.answer === 'flagged') && ((st.outstanding || {}).ev_mb || {}).recon === 2]);
+  await S({ action: 'reconNote', location: 'ev_mb', text: 'box was wet' });
+  await S({ action: 'reconNote', location: 'ev_mb', flag: false });
+  st = (await S({ action: 'getState' })).state;
+  t.push(['b367: …notes and flag share the row; removing the flag keeps the notes', (st.recon || []).filter(r => r.kind === 'note').length === 1
+    && (st.recon || []).some(r => r.kind === 'note' && r.answer === '' && r.note === 'box was wet') && ((st.outstanding || {}).ev_mb || {}).recon === 1]);
   const bad = await S({ action: 'closeCount', location: 'ev_mb', dest: 'ev_mb', counts: {} });
   t.push(['books must go somewhere else', !bad.ok]);
 

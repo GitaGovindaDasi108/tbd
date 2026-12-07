@@ -225,7 +225,9 @@ tr.cbr-sub td{color:var(--muted)}
 .rc-gt{overflow-wrap:anywhere}
 .rc-nums{color:var(--muted);font-size:12px}
 .rc-ok{color:var(--green);font-weight:700} .rc-bad{color:var(--clay)} .rc-lead{color:#8A5A12;font-size:12px}
-.rc-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.rc-flag{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between;margin:12px 0 4px;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
+.rc-flag.on{background:#FDECEA;border-color:#E8A9A0;color:#8A2416}
+.rc-flag .hint{margin:0;flex:1 1 200px}
 .recon-bar{margin:8px 0;padding:8px 12px;border-radius:10px;font-size:13px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between}
 .recon-bar .rb-main{flex:1 1 220px;min-width:0}
 .rb-list{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:2px}
@@ -11166,7 +11168,9 @@ const RECON_ON = PRACTICE;
 const reconNewId = () => 'R' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 function reconRows(loc){ return (STATE.recon||[]).filter(r=>r && r.location===loc); }
 function reconCountRow(loc){ return reconRows(loc).filter(r=>r.kind==='count').sort((a,b)=>new Date(b.ts)-new Date(a.ts))[0] || null; }
-function reconOpen(loc){ return reconRows(loc).filter(r=>r.kind!=='count' && r.status!=='done'); }
+function reconOpen(loc){ return reconRows(loc).filter(r=>(r.kind==='book' || r.kind==='pay') && r.status!=='done' && Math.abs(reconGapNow(r)) >= 0.5); }
+// The event's one Flag (b367, Gita: "When something can't be resolved, there should be a flag button"), kept on its Notes row.
+function reconFlagRow(loc){ const r = reconRows(loc).find(x=>x.kind==='note'); return r && r.answer==='flagged' ? r : null; }
 function reconPayRows(loc){ return reconRows(loc).filter(r=>r.kind==='pay'); }
 function mayCloseCount(){
   if(!RECON_ON || CUR_LEVEL!=='event' || !STATE) return false;
@@ -11445,17 +11449,13 @@ function reconModal(loc){
     const g = reconGapNow(r);
     const what = r.kind==='book' ? esc((bookById(r.bookId)||{name:r.bookId}).name) : esc(r.ptype)+' <span class="rc-cur">'+esc(r.cur)+'</span>';
     const nums = r.kind==='book' ? `records ${r.expected}, counted ${r.counted}` : `records ${reconMoney(r.status==='done' ? r.expected : r.counted - g, r.cur)}, counted ${reconMoney(r.counted, r.cur)}`;
-    const left = r.status==='done' ? '' : g===0 || Math.abs(g)<0.5 ? '<b class="rc-ok">explained</b>'
+    // b367 (Gita: "This is more informational in nature"): no buttons; a gap the records now cover shows as resolved.
+    const left = r.status==='done' ? '' : g===0 || Math.abs(g)<0.5 ? '<b class="rc-ok">✓ resolved</b>'
       : r.kind==='book' ? `<b class="rc-bad">${g<0 ? Math.abs(g)+' missing' : g+' extra'}</b>` : `<b class="rc-bad">${reconMoney(Math.abs(g), r.cur)} ${g<0?'short':'over'}</b>`;
     return `<div class="rc-gap ${r.status}" data-id="${esc(r.id)}">
       <div class="rc-gt"><b>${what}</b> <span class="rc-nums">${nums}</span> ${left}</div>
       ${r.files ? `<div class="rc-files">${String(r.files).split(/\s+/).filter(Boolean).map(id=>{ nfMeta(id); return nfChip(id, false); }).join('')}</div>` : ''}
       ${statusTxt(r)}
-      ${r.status!=='done' ? `<div class="rc-acts">
-        ${r.status!=='lead' ? `<button class="btn btn-sm btn-ghost" data-rc="lead" data-id="${esc(r.id)}">I don't know</button>` : ''}
-        ${mayAcceptRecon() ? `<button class="btn btn-sm" data-rc="accept" data-id="${esc(r.id)}">Accept the count</button>` : ''}
-        ${(r.kind==='book' && g===0) || (r.kind==='pay' && Math.abs(g)<0.5) ? `<button class="btn btn-sm btn-primary" data-rc="done" data-id="${esc(r.id)}">Mark explained</button>` : ''}
-      </div>` : ''}
     </div>`;
   };
   openModal(`
@@ -11486,6 +11486,10 @@ function reconModal(loc){
       <div class="cash-sub">Notes</div>
       <div class="field"><label>Notes</label><textarea id="rcNote" rows="3" placeholder="Anything about this event's count, for everyone reconciling">${esc((reconRows(loc).find(r=>r.kind==='note')||{}).note||'')}</textarea></div>
       <button class="btn btn-sm btn-ghost" id="rcNoteSave">Save notes</button>
+      ${(()=>{ const f = reconFlagRow(loc); return `<div class="rc-flag${f?' on':''}">
+        ${f ? `<span>🚩 <b>Flagged</b>${f.answeredBy?' by '+esc(f.answeredBy):''}${f.answeredAt?', '+esc(new Date(f.answeredAt).toLocaleString(LOCALE,{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})):''}</span>`
+          : `<span class="hint">Something here can't be resolved? Flag it. Once messages are set up, the flag will go to the right person.</span>`}
+        <button class="btn btn-sm ${f?'btn-ghost':'btn-primary'}" id="rcFlag" data-on="${f?'1':''}">${f ? 'Remove flag' : '🚩 Flag'}</button></div>`; })()}
       <div class="err" id="modalErr"></div>
     </div>
     <div class="m-foot">${open.length ? `<button class="btn btn-ghost" onclick="closeModal()">Remind me later</button>` : ''}</div>`, true);
@@ -11559,39 +11563,17 @@ function reconModal(loc){
     setTimeout(()=>reconModal(loc), 0);
   });
   }
-  const send = (row, fix, msg) => {
-    const by = myName() || meLabel();
-    commit({action:'reconFix', location:loc, id:row.id, fix, by}, st=>{
-      const r = (st.recon||[]).find(x=>x.id===row.id); if(!r) return;
-      if(fix.type==='lead'){ r.status = 'lead'; r.answer = fix.text || 'Not known'; return; }
-      if(fix.type==='accept' && r.kind==='book') invSet(st, loc, r.bookId, 0);
-      if(fix.type==='gift' || fix.type==='sale'){
-        invSet(st, loc, r.bookId, Math.max(0, invQty(loc, r.bookId) - 1));
-        (st.sales = st.sales||[]).push({saleId:'tmpS'+Date.now(), ts:new Date().toISOString(), location:loc, type:'SALE', bookId:r.bookId, qty:1,
-          p1type: fix.type==='gift' ? 'Gift' : fix.legs[0].type, p1cur: fix.type==='gift' ? (fix.cur||'') : fix.legs[0].cur, p1amt: fix.type==='gift' ? 0 : fix.legs[0].amt,
-          soldBy: by, comments:'Found when reconciling', paid:true, delivered:true});
-      }
-      if(fix.type==='paytype'){ const s = (st.sales||[]).find(x=>x.saleId===fix.saleId); if(s){ const L = fix.legs;
-        s.p1type=L[0]?L[0].type:''; s.p1cur=L[0]?L[0].cur:''; s.p1amt=L[0]?L[0].amt:0; s.p2type=L[1]?L[1].type:''; s.p2cur=L[1]?L[1].cur:''; s.p2amt=L[1]?L[1].amt:0; s.pmore=L.slice(2); } }
-      if(fix.type==='paid'){ const s = (st.sales||[]).find(x=>x.saleId===fix.saleId); if(s){ s.pending=false; s.paid=true; } }
-      if(fix.type==='delivered'){ const s = (st.sales||[]).find(x=>x.saleId===fix.saleId); if(s){ s.type='SALE'; s.delivered=true; }
-        invSet(st, loc, r.bookId, Math.max(0, invQty(loc, r.bookId) - 1)); }
-      if(fix.type==='change' || fix.type==='expense') (st.cash = st.cash||[]).push({id:'tmpC'+Date.now(), kind:'ADJUST', toAcct:loc, cur:fix.cur, amt:-fix.amt, purpose:'RECON', ts:new Date().toISOString()});
-      const book = r.kind==='book', left = book ? (r.counted>r.expected ? 1 : invQty(loc, r.bookId)) : 0;
-      if(fix.type==='note' || fix.type==='done' || fix.type==='accept' || (book ? left===0 : !fix.keepOpen)){ r.status='done'; r.answer = (r.answer ? r.answer+' · ' : '') + (fix.text || msg || 'Explained'); }
-      else r.answer = (r.answer ? r.answer+' · ' : '') + (fix.text || msg || '');
-      (fix.alsoIds||[]).forEach(id=>{ const o = (st.recon||[]).find(x=>x.id===id); if(o){ o.status='done'; o.answer='Explained with it'; } });
-    }, msg, {keepOpen:true});
+  // The one Flag for the event (b367).
+  const fb = $('#rcFlag');
+  if(fb) fb.addEventListener('click', ()=>{
+    const on = fb.dataset.on!=='1', by = myName() || meLabel(), when = new Date().toISOString(), id = reconNewId();
+    commit({action:'reconNote', location:loc, flag:on, id}, st=>{
+      st.recon = st.recon || [];
+      let r = st.recon.find(x=>x.location===loc && x.kind==='note');
+      if(!r){ r = {id, ts:when, location:loc, kind:'note', status:'done', note:'', counted:0, expected:0}; st.recon.push(r); }
+      r.answer = on ? 'flagged' : ''; r.answeredBy = on ? by : ''; r.answeredAt = on ? when : '';
+    }, on ? 'Flagged' : 'Flag removed', {keepOpen:true});
     setTimeout(()=>reconModal(loc), 0);
-  };
-  const body = document.querySelector('#modal .m-body');
-  body.addEventListener('click', e=>{
-    const b = e.target.closest('[data-rc]'); if(!b) return;
-    const act = b.dataset.rc, row = reconRows(loc).find(r=>r.id===b.dataset.id);
-    if(act==='lead'){ send(row, {type:'lead', text:''}, 'Sent to the Regional Lead'); return; }
-    if(act==='done'){ send(row, {type:'done', text:'Explained by the corrections'}, 'Marked explained'); return; }
-    // b363 (Gita: "Explanations aren't needed"): no reason asked; anything to say goes in Notes.
-    if(act==='accept'){ send(row, {type:'accept', text:''}, 'Count accepted'); return; }
   });
 }
 /* The reminder: each time the app is opened, anyone who sold at an event with
@@ -11626,9 +11608,10 @@ function reconBar(){
       : Math.abs(g)<0.5 ? 'explained, to confirm' : reconMoney(Math.abs(g), r.cur)+(g<0?' short':' over');
     return `<li><button type="button" class="rb-issue" data-act="reconcile"><b>${what}</b>: ${esc(gap)}${r.status==='lead' ? ' <i>(with the Regional Lead)</i>' : ''}</button></li>`;
   };
-  const todo = open.length || (!counted && seesMoney);
+  const flag = reconFlagRow(CUR_LOC);
+  const todo = open.length || (!counted && seesMoney) || flag;
   bar.className = 'recon-bar' + (todo ? ' todo' : ' done');
-  bar.innerHTML = `<div class="rb-main">${open.length ? `<b>To reconcile (${open.length})</b><ul class="rb-list">${open.map(issue).join('')}</ul>` : ''}
+  bar.innerHTML = `<div class="rb-main">${flag ? '<div>🚩 <b>Flagged</b>'+(flag.answeredBy?' by '+esc(flag.answeredBy):'')+'</div>' : ''}${open.length ? `<b>To reconcile (${open.length})</b><ul class="rb-list">${open.map(issue).join('')}</ul>` : ''}
       ${!counted && seesMoney ? `<div>${open.length ? '' : '<b>Books counted at close.</b> '}The money still needs counting.</div>`
         : !open.length ? '<b>Reconciled.</b> Books and money match or are explained.' : ''}</div>
     <button class="btn btn-sm ${todo?'btn-primary':'btn-ghost'}" data-act="reconcile">${todo ? 'Reconcile' : 'View'}</button>`;

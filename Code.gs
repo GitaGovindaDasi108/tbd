@@ -2207,12 +2207,18 @@ function doReconPay(p) {
 function doReconNote(p) {
   var loc = String(p.location || '');
   if (!eventById_(loc)) throw new Error('Reconcile notes are for an event.');
+  /* The event's one Flag (b367, Gita: "When something can't be resolved, there
+     should be a flag button, and that flag will (when we create the comms
+     system) be sent to someone specific"): kept on this same row, so a flag
+     is one write. p.flag true / false; p.text when the notes change. */
+  var hasText = p.text !== undefined, hasFlag = p.flag !== undefined;
   var text = String(p.text || '').slice(0, 4000);
+  var flag = hasFlag ? { answer: p.flag ? 'flagged' : '', answeredBy: p.flag ? _cashBy : '', answeredAt: p.flag ? new Date() : '' } : {};
   reconEnsure_();
   var row = reconAll_().filter(function (r) { return r.location === loc && r.kind === 'note'; })[0];
-  if (row) dbUpdate_('_recon', { id: row.id }, { note: text, by: _cashBy, byId: _meEmail, ts: new Date() });
-  else dbInsert_('_recon', [{ id: reconId_(p.id), ts: new Date(), location: loc, kind: 'note', bookId: '', ptype: '', cur: '',
-    expected: 0, counted: 0, status: 'done', by: _cashBy, byId: _meEmail, answer: '', answeredBy: '', answeredAt: '', note: text, dest: '', files: '' }]);
+  if (row) dbUpdate_('_recon', { id: row.id }, Object.assign(hasText ? { note: text, by: _cashBy, byId: _meEmail, ts: new Date() } : {}, flag));
+  else dbInsert_('_recon', [Object.assign({ id: reconId_(p.id), ts: new Date(), location: loc, kind: 'note', bookId: '', ptype: '', cur: '',
+    expected: 0, counted: 0, status: 'done', by: _cashBy, byId: _meEmail, answer: '', answeredBy: '', answeredAt: '', note: text, dest: '', files: '' }, flag)]);
   markDirtyRegions_([regionOfLoc_(loc)]);
 }
 
@@ -5190,8 +5196,14 @@ function readState() {
         var o = out[m.location] || (out[m.location] = { owed: 0, undelivered: 0 });
         o.counts = (o.counts || 0) + 1;
       });
+      /* Reconcile is informational (b367): only books still short at the event
+         (their phantom stock) and a raised Flag keep a place open. */
+      var rInv = null;
       reconAll_().forEach(function (r) {
-        if (r.status === 'done') return;
+        var keep = (r.kind === 'note' && r.answer === 'flagged') ||
+          (r.kind === 'book' && r.status !== 'done' && r.counted < r.expected &&
+           getQty_(rInv || (rInv = loadInvMap_()), r.location, r.bookId) > 0);
+        if (!keep) return;
         var o = out[r.location] || (out[r.location] = { owed: 0, undelivered: 0 });
         o.recon = (o.recon || 0) + 1;
       });
@@ -10843,7 +10855,8 @@ function describe_(action, p, result, moves, who) {
       d = { text: 'Count at Close at ' + locLabel_(p.location) + ': books forwarded to ' + locLabel_(p.dest) +
                   (result && result.gaps ? ' (' + plural_(result.gaps, 'title') + ' to reconcile)' : ' (everything matched)') }; break;
     case 'reconPay': d = { text: 'Counted the money at ' + locLabel_(p.location) }; break;
-    case 'reconNote': d = { text: 'Reconcile notes at ' + locLabel_(p.location) + ': “' + String(p.text || '').slice(0, 120) + '”' }; break;
+    case 'reconNote': d = { text: p.flag !== undefined ? (p.flag ? 'Flagged the reconciliation at ' : 'Removed the reconciliation flag at ') + locLabel_(p.location)
+                  : 'Reconcile notes at ' + locLabel_(p.location) + ': “' + String(p.text || '').slice(0, 120) + '”' }; break;
     case 'reconFix': d = { text: 'Reconciled a gap at ' + locLabel_(p.location) + ': ' + String((p.fix || {}).type || '') +
                   ((p.fix || {}).text ? ' — “' + String(p.fix.text) + '”' : '') }; break;
     case 'mismatchAnswer':
