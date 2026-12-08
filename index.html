@@ -2351,6 +2351,27 @@ input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-
 .ln-pick .ln-cat{flex:0 1 120px}
 .tl-btn[hidden]{display:none}
 .tl-key{display:flex;gap:14px;font-size:12px;font-weight:700;margin:0 0 8px}
+/* Stock Report + Set Opening Stock (b376, practice) */
+.srep-open{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px}
+.srep-scroll{overflow-x:auto;max-width:100%;margin:6px 0 10px}
+table.srep{width:100%;border-collapse:collapse;font-size:13px}
+table.srep th,table.srep td{padding:5px 6px;border-bottom:1px solid var(--line-d);text-align:right;white-space:nowrap}
+table.srep th:first-child{text-align:left;white-space:normal;font-weight:600}
+table.srep thead th{font-size:11.5px;font-weight:700;color:var(--muted,#666)}
+table.srep .srep-all th,table.srep .srep-all td{font-weight:700}
+table.srep .srep-pct{font-weight:700}
+.srep-dist{font-size:13px;margin:2px 0}
+.srep-kind{margin:10px 0 0}
+.srep-kind>summary{cursor:pointer;font-weight:700}
+.srep-ed{font-size:11px;color:var(--muted,#666);font-style:italic}
+table.os-tab td{text-align:left}
+table.os-tab .os-kind th{font-weight:700;padding-top:10px}
+.os-cell{display:inline-flex;align-items:center;gap:4px}
+.os-in{width:68px;max-width:100%}
+.os-edited .os-in{font-weight:700}
+.os-reset{border:none;background:none;cursor:pointer;font-size:15px;padding:0 2px}
+table.srep thead th{white-space:normal;line-height:1.15;vertical-align:bottom}
+@media (max-width:520px){table.srep{font-size:12.5px}table.srep th,table.srep td{padding:5px 3px}table.srep thead th{font-size:11px}table.srep th:first-child{min-width:84px}}
 .tl-in{color:#1F6B43} .tl-out{color:#B5462F}
 .tl-row{border:1px solid var(--line-d);border-left:4px solid #1F6B43;border-radius:9px;padding:8px 11px;margin-bottom:7px;background:var(--paper)}
 .tl-row.out{border-left-color:#B5462F}
@@ -2742,7 +2763,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b376</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b377</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh" data-act="whoami" id="whoBtn" style="display:none"></button>
@@ -4292,7 +4313,7 @@ function invOnly(){ return !!(STATE && STATE.inventoryOnly); }
 /* b368: a season's page has no shelf (so no heading to hold Transfer Existing Stock): there it stays in the menu. */
 const xferInMenu = () => !!STATE && CUR_LEVEL==='season' && !isHQ();
 const mayXfer = () => !!STATE && !isSeller() && (isAdmin() || STATE.role==='coordinator' || invOnly());
-const INV_MENU = new Set(['xfer','xferlog','stockorder','reconcile','whoami']);
+const INV_MENU = new Set(['xfer','xferlog','stockreport','stockorder','reconcile','whoami']);
 const INV_STOP = new Set(['sell','preorder','bundle','multi','donation','uncat','salesupload','editsale','deletesale','delsale','editbundle',
   'cash','costs','expenses','addstock','substock','paytypes','prices','eventprices']);
 
@@ -6341,7 +6362,7 @@ function renderAdmin(){
       {key:'money', items: (coord || (STATE && STATE.eventLead) ? [`<button class="btn" data-act="cash">💵 Track Cash</button>`] : [])
         .concat(FIN_ON ? [`<button class="btn" data-act="expenses">🧾 Add an Expense</button>`].concat(FIN_BTNS(financeMe())) : [])},
       // b368: the Transfer log is in the menu for everyone who sees the shelf; Transfer Existing Stock is on the shelf's heading.
-      {key:'books', items: [`<button class="btn" data-act="xferlog">⇄ Transfer Log</button>`].concat(coord ? [
+      {key:'books', items: [`<button class="btn" data-act="xferlog">⇄ Transfer Log</button>`].concat(coord && STOCK_REP_ON ? [STOCK_REP_BTN] : []).concat(coord ? [
         `<button class="btn" data-act="addstock">＋ Add New Stock</button>`,
         xferInMenu() ? `<button class="btn" data-act="xfer">⇄ Transfer Existing Stock</button>` : '',
         `<button class="btn" data-act="stockorder">⇅ Stock Title Order</button>`,
@@ -6395,6 +6416,7 @@ function renderAdmin(){
   // Books
   cols[2].push(`<button class="btn" data-act="addstock">＋ Add New Stock</button>`);
   cols[2].push(`<button class="btn" data-act="xferlog">⇄ Transfer Log</button>`);   // b368: Transfer Existing Stock is on the shelf's heading
+  if(STOCK_REP_ON) cols[2].push(STOCK_REP_BTN);   // b376, practice
   if(xferInMenu()) cols[2].push(`<button class="btn" data-act="xfer">⇄ Transfer Existing Stock</button>`);
   cols[2].push(`<button class="btn" data-act="stockorder">⇅ Stock Title Order</button>`);   // b312
   cols[2].push(`<button class="btn" data-act="partners">🤝 Consignment Books</button>`);
@@ -6482,7 +6504,7 @@ function snLevelLabel(){
 }
 /* What each action is called, and its icon, in the menu (the owner's names). */
 const SN_ITEMS = {
-  addstock:['＋','Add New Stock'], xfer:['⇄','Transfer Existing Stock'], xferlog:['⇄','Transfer Log'], stockorder:['⇅','Stock Title Order'], promcur:['💱','Prominent Currency'], sections:['🗂','Edit Sections'], partners:['🤝','Consignment Books'],
+  addstock:['＋','Add New Stock'], xfer:['⇄','Transfer Existing Stock'], xferlog:['⇄','Transfer Log'], stockreport:['📦','Stock Report'], stockorder:['⇅','Stock Title Order'], promcur:['💱','Prominent Currency'], sections:['🗂','Edit Sections'], partners:['🤝','Consignment Books'],
   bookdisplay:['👁','Edit Book Display'], eventprices:['💲','Event Prices'], subregions:['🗺','Sub-regions'],
   cash:['💵','Track Cash'], costs:['🧾','Record Expenses'], paytypes:['💳','Edit Payment Types'], prices:['💲','Change Prices'],
   expenses:['🧾','Add an Expense'], fintodo:['💼','Finance To do'], reimbset:['⚙️','Reimbursement Settings'],
@@ -6509,7 +6531,7 @@ function snTopActivity(show){
   if(b) b.style.display = show ? '' : 'none';
 }
 const SN_SECTIONS = [
-  {key:'books',    icon:'📚', label:()=>'Books',           acts:['addstock','xferlog','xfer','stockorder','sections','partners','bookdisplay','eventprices']},
+  {key:'books',    icon:'📚', label:()=>'Books',           acts:['addstock','xferlog','stockreport','xfer','stockorder','sections','partners','bookdisplay','eventprices']},
   // "Laksmi" (Gita, 2026-10-21).
   {key:'money',    icon:'💵', label:()=>FIN_ON ? 'Laksmi' : 'Money',           acts:['cash','costs','paytypes','prices','expenses']},
   {key:'finance',  icon:'📈', label:()=>'Finance',         acts:['finleave','finoverview','finexpenses','finreimb','reimbset','finplaces','bccost']},
@@ -6548,7 +6570,7 @@ function menuOrderModal(){
   const gone = a => a==='bookdisplay' || (a==='reimbset' && FIN_ON) || a==='fintodo' || a==='specreport' || a==='report' || a==='finleave' || (a==='costs' && FIN_ON) || (a==='viewas' && !PRACTICE)
     || (a==='fincarry' && PRACTICE) || (a==='subregions' && !SUBR_ON) || !(MO_NAMES[a] || SN_ITEMS[a])
     /* b360 (Gita): Count at Close is inside Reconcile, one screen under Event Admin. */
-    || a==='closecount' || (a==='reconcile' && !RECON_ON)
+    || a==='closecount' || (a==='reconcile' && !RECON_ON) || (a==='stockreport' && !STOCK_REP_ON)
     // The Inventory role (b360): its books, and Reconcile.
     || (invOnly() && !INV_MENU.has(a))
     /* b310 (Gita: "still sections showing up that don't exist"): Event Prices is
@@ -6712,7 +6734,7 @@ function renderSideNav(fams){
      books and counts the money. */
   if(RECON_ON && (CUR_LEVEL==='event' || (CUR_LEVEL==='region' && CUR_LOC)) && STATE && !byKey.reconcile) byKey.reconcile = `<button class="btn" data-act="reconcile">🧮 Reconcile</button>`;
   // Transfer Sales to an Event (b324, practice): Universal, under Advanced, at every level.
-  // Prominent Currency (b376): any Lead, for their own screen.
+  // Prominent Currency (b377): any Lead, for their own screen.
   if(mayPromCur() && !byKey.promcur) byKey.promcur = `<button class="btn" data-act="promcur">💱 Prominent Currency</button>`;
   if(WHMOVE_ON && isAdmin() && ME && !byKey.whmove) byKey.whmove = `<button class="btn" data-act="whmove">⇢ Transfer Sales to an Event</button>`;
   // Dates & Repeats (b255): for now, to fill in the places made before dates were asked.
@@ -7013,7 +7035,7 @@ function renderSalesByRegion(){
   }).join('');
 }
 
-/* The currency the totals bar leads with (b376, Gita: "when there is only one
+/* The currency the totals bar leads with (b377, Gita: "when there is only one
    [currency], the native currency should show… the native currency as the
    default (whatever is listed first when you set up currency for sales). The
    dollar estimation can still be there as grey italics."). A Lead can choose
@@ -7091,7 +7113,7 @@ function renderTotals(){
     pendUsd+=dueUSD(x);
     dueParts(x).forEach(d=>{ if(d.amt) due[d.cur]=(due[d.cur]||0)+d.amt; });
   });
-  /* The prominent currency (b376): each figure in it, exact where every amount
+  /* The prominent currency (b377): each figure in it, exact where every amount
      was in it, ≈ where some came through an exchange rate; the dollars follow
      in grey italics. In dollars, the figures are as they always were. */
   const PC = promCur(), inPC = PC!=='USD';
@@ -7159,7 +7181,7 @@ function renderTotals(){
          none where every currency counts at what it actually fetched. */
       const eC = s.some(x=>received(x) && !usdExact(x)), eX = cs.some(c=>!usdCostExact(c)), eN = eC || eX;
       const D0 = (v, e) => (Math.round(v*100) < 0 ? '−' : '') + (e ? '≈' : '') + '$' + usdT(Math.abs(v));
-      /* In the prominent currency (b376): its own figure, dollars after it in grey italics. */
+      /* In the prominent currency (b377): its own figure, dollars after it in grey italics. */
       const cost = {}; cs.forEach(c=>{ if(Number(c.amt)) cost[c.cur]=(cost[c.cur]||0)+(Number(c.amt)||0); });
       const dons = {}; s.filter(x=>x.type==='DONATION' && received(x)).forEach(x=>legs(x).forEach(l=>{ if(l.amt) dons[l.cur]=(dons[l.cur]||0)+l.amt; }));
       const bkP = fromUSD(bk, PC), gotP = pSum(got), cuP = pSum(cost), duP = pSum(dons);
@@ -24380,6 +24402,218 @@ function transitReport(list, pick, part){
   });
   return L.join('\n');
 }
+/* ---- Stock Report + Set Opening Stock (b376, practice first; Gita, 8 Dec 2026) ----
+   "How much stock did we bring? How much did we sell?" For the place you are
+   standing in (an event, a region with its warehouse, storage and events, a
+   season, or Earthly HQ): what was brought (opening stock + added later),
+   sold, gifted, sent on and left, for all books, each kind and each title,
+   with % sold (sold books only; gifts beside it, Gita chose 8 Dec).
+   The app fills every number from the stock movements and sales it already
+   has. Set Opening Stock lets anyone who looks after the books type over a
+   number; only typed numbers are saved (one row per place). It never
+   changes the books on the shelf. */
+const STOCK_REP_ON = PRACTICE;
+const STOCK_REP_BTN = `<button class="btn" data-act="stockreport">📦 Stock Report</button>`;
+/* Notes of corrections, not books brought in: they change what is left only. */
+const SREP_FIX = /^(Closing count|Count at Close|Shipment|Fulfilled a pre-order|Change )/;
+function stockRepScope(){
+  const locs = new Set(), ships = new Set();
+  let place = '', name = '';
+  const addRegion = r => { if(!r) return; if(r.whLoc) locs.add(r.whLoc);
+    holdersOf(r.regionId).forEach(h=>locs.add(h.holderId));
+    eventsOfRegion(r.regionId).forEach(e=>locs.add(e.eventId)); };
+  if(CUR_LEVEL==='event'){ place = CUR_LOC; name = locName(CUR_LOC); locs.add(CUR_LOC); }
+  else if(CUR_LEVEL==='region'){
+    const r = regionById(CUR_REGION); place = CUR_REGION;
+    name = isHQ() ? 'Earthly HQ' : ((r && r.name) || locName(CUR_LOC)); addRegion(r);
+    if(!r && CUR_LOC) locs.add(CUR_LOC);
+  } else {
+    place = STATE.activeSeason || '';
+    name = ((STATE.seasons||[]).find(x=>x.seasonId===STATE.activeSeason)||{}).name || STATE.seasonName || 'Season';
+    const ids = new Set(regionsList().map(r=>r.regionId));
+    regionsList().forEach(addRegion);
+    // A batch between two of the season's own regions is still inside the season.
+    (STATE.shipments||[]).forEach(x=>{ if(ids.has(x.fromRegion) && ids.has(x.toRegion)) ships.add(x.shipId); });
+  }
+  return {place, name, locs, ships};
+}
+function srepIsoDay(t){ const d = new Date(t); return isNaN(d) ? '' : d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+/* Everything the report shows, worked out now from what the app already holds.
+   ov = the saved numbers typed over the app's ({d, o, l}); date = opening date to use. */
+function stockRepCalc(sc, ov, date){
+  ov = ov || {}; const O = ov.o || {}, L = ov.l || {};
+  const inS = l => sc.locs.has(String(l||'')) || sc.ships.has(String(l||''));
+  const inflow = [], sent = {}, sold = {}, gifts = {}, left = {};
+  let first = 0;
+  (STATE.stockMoves||[]).forEach(m=>{
+    const q = Math.round(Number(m && m.qty) || 0), b = m && String(m.bookId||'');
+    if(!b || q <= 0) return;
+    const t = new Date(m.ts || 0).getTime() || 0, k = String(m.kind||'');
+    if(k==='ADJUST'){
+      if(inS(m.toLoc) && !SREP_FIX.test(String(m.note||''))) inflow.push({b, q, t});
+      return;
+    }
+    const ti = inS(m.toLoc), fi = inS(m.fromLoc);
+    if(ti && !fi) inflow.push({b, q, t});
+    else if(fi && !ti) sent[b] = (sent[b]||0) + q;
+  });
+  inflow.forEach(x=>{ if(!first || x.t < first) first = x.t; });
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(date||'') ? date : (/^\d{4}-\d{2}-\d{2}$/.test(ov.d||'') ? ov.d : (first ? srepIsoDay(first) : ''));
+  let cut = Infinity;
+  if(day){ const [y, mo, d] = day.split('-').map(Number); cut = new Date(y, mo-1, d+1).getTime(); }
+  const autoO = {}, autoL = {};
+  inflow.forEach(x=>{ const T = x.t < cut ? autoO : autoL; T[x.b] = (T[x.b]||0) + x.q; });
+  const uncat = {big:0, aotm:0};
+  (STATE.sales||[]).forEach(s=>{
+    if(!s || !sc.locs.has(String(s.location||''))) return;
+    if(s.type==='UNCAT'){ uncat.big += Number(s.qty)||0; uncat.aotm += Number(s.aqty)||0; return; }
+    if((s.type!=='SALE' && s.type!=='PREORDER') || !s.bookId) return;
+    const b = String(s.bookId), n = Math.max(1, Math.round(Number(s.qty)||1));
+    if(isGift(s)) gifts[b] = (gifts[b]||0) + n; else sold[b] = (sold[b]||0) + n;   // pre-orders count as sold
+  });
+  sc.locs.forEach(l=>{ (STATE.inventory||[]).forEach(i=>{ if(i && String(i.location)===l && Number(i.qty)) left[i.bookId] = (left[i.bookId]||0) + Number(i.qty); }); });
+  const ids = new Set([].concat(Object.keys(autoO), Object.keys(autoL), Object.keys(sold), Object.keys(gifts), Object.keys(left), Object.keys(O), Object.keys(L)));
+  const rows = [...ids].filter(b=>bookById(b)).map(b=>{
+    const has = (M, k) => Object.prototype.hasOwnProperty.call(M, k) && M[k] !== null && M[k] !== '';
+    const o = has(O, b) ? Number(O[b]) : (autoO[b]||0), l = has(L, b) ? Number(L[b]) : (autoL[b]||0);
+    return {b, name:(bookById(b)||{}).name || b, cat:catOf(b), autoO:autoO[b]||0, autoL:autoL[b]||0, o, l, eo:has(O, b), el:has(L, b),
+      brought:o + l, sold:sold[b]||0, gifts:gifts[b]||0, sent:sent[b]||0, left:left[b]||0};
+  }).sort((a, b)=>bookAZ(bookById(a.b)||{}, bookById(b.b)||{}));
+  const zero = () => ({brought:0, sold:0, gifts:0, sent:0, left:0, o:0, l:0});
+  const kinds = {}; CATS.forEach(k=>{ kinds[k] = zero(); });
+  const all = zero();
+  rows.forEach(r=>{ const K = kinds[r.cat] || (kinds[r.cat] = zero());
+    ['brought','sold','gifts','sent','left','o','l'].forEach(f=>{ K[f] += r[f]; all[f] += r[f]; }); });
+  // Uncategorized sales count as Big Books (b293) and Adventures (b295).
+  if(kinds.big){ kinds.big.sold += uncat.big; } all.sold += uncat.big;
+  if(kinds.aotm){ kinds.aotm.sold += uncat.aotm; } all.sold += uncat.aotm;
+  const edits = Object.keys(O).length + Object.keys(L).length;
+  return {day, rows, kinds, all, uncat, edits, dateSet: /^\d{4}-\d{2}-\d{2}$/.test(ov.d||'')};
+}
+const srepPct = x => x.brought ? Math.round(x.sold * 100 / x.brought) + '%' : '—';
+function srepDayWords(iso){
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||''); if(!m) return '';
+  try{ return new Date(Number(m[1]), Number(m[2])-1, Number(m[3])).toLocaleDateString(LOCALE, {month:'short', day:'numeric', year:'numeric'}); }catch(e){ return iso; }
+}
+function stockReportText(sc, R){
+  const out = ['📦 *Stock Report — ' + sc.name + '*'];
+  if(R.day) out.push('Opening stock as of ' + srepDayWords(R.day));
+  out.push('', '*All Books*: ' + R.all.brought + ' Brought · ' + R.all.sold + ' Sold (' + srepPct(R.all) + ')' + (R.all.gifts ? ' · ' + R.all.gifts + ' Gift' + (R.all.gifts===1?'':'s') : '') + ' · ' + R.all.left + ' Left');
+  CATS.forEach(k=>{
+    const K = R.kinds[k]; if(!K || !(K.brought || K.sold || K.gifts || K.left)) return;
+    out.push('', '*' + (CAT_SHORT[k] || k) + '*',
+      'Brought: ' + K.brought + ' (Opening ' + K.o + ' + Added later ' + K.l + ')',
+      finDist(K.sold, K.gifts) || '0 Sold',
+      srepPct(K) + ' sold' + (K.sent ? ' · ' + K.sent + ' Sent on' : '') + ' · ' + K.left + ' Left');
+    R.rows.filter(r=>r.cat===k).forEach(r=>out.push('• ' + r.name + ': ' + r.brought + ' Brought, ' + r.sold + ' Sold (' + srepPct(r) + ')' + (r.gifts ? ', ' + r.gifts + ' Gift' + (r.gifts===1?'':'s') : '') + ', ' + r.left + ' Left'));
+    if(k==='big' && R.uncat.big) out.push('• Uncategorized sales: ' + R.uncat.big + ' Sold');
+    if(k==='aotm' && R.uncat.aotm) out.push('• Uncategorized sales: ' + R.uncat.aotm + ' Sold');
+  });
+  return out.join('\n');
+}
+function stockReportModal(){
+  if(!STATE) return;
+  const sc = stockRepScope();
+  const ov = (STATE.openStock||{})[sc.place] || {};
+  const R = stockRepCalc(sc, ov);
+  const cols = ['Brought','Sold','Gifts','% Sold','Sent on','Left'];
+  const cells = x => `<td>${x.brought}</td><td>${x.sold}</td><td>${x.gifts}</td><td class="srep-pct">${srepPct(x)}</td><td>${x.sent}</td><td>${x.left}</td>`;
+  const kindsShown = CATS.filter(k=>{ const K = R.kinds[k]; return K && (K.brought || K.sold || K.gifts || K.left); });
+  const head = first => `<thead><tr><th>${esc(first)}</th>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead>`;
+  const kindRows = kindsShown.map(k=>`<tr><th>${esc(CAT_SHORT[k] || k)}</th>${cells(R.kinds[k])}</tr>`).join('');
+  const dist = ['big','aotm'].filter(k=>kindsShown.includes(k)).map(k=>`<div class="srep-dist"><b>${esc(CAT_SHORT[k])}:</b> ${esc(finDist(R.kinds[k].sold, R.kinds[k].gifts) || '0 Sold')}</div>`).join('');
+  const titleTables = kindsShown.map(k=>{
+    const rs = R.rows.filter(r=>r.cat===k);
+    const un = k==='big' ? R.uncat.big : k==='aotm' ? R.uncat.aotm : 0;
+    if(!rs.length && !un) return '';
+    return `<details class="srep-kind" open><summary>${esc(CAT_SHORT[k] || k)} <span class="muted-note">by title</span></summary>
+      <div class="srep-scroll"><table class="srep">${head('Title')}<tbody>${rs.map(r=>`<tr><th>${esc(r.name)}${(r.eo || r.el) ? ' <span class="srep-ed" title="A number here was typed over the app\'s">edited</span>' : ''}</th>${cells(r)}</tr>`).join('')}
+      ${un ? `<tr class="srep-un"><th>Uncategorized sales</th><td></td><td>${un}</td><td></td><td></td><td></td><td></td></tr>` : ''}</tbody></table></div></details>`;
+  }).join('');
+  const canShare = typeof navigator !== 'undefined' && !!navigator.share;
+  openModal(`${mHead('Stock Report — ' + sc.name)}
+    <div class="m-body srep-body">
+      <div class="srep-open"><span>${R.day ? 'Opening stock as of <b>' + esc(srepDayWords(R.day)) + '</b>' : 'No stock has come here yet.'}${R.edits ? ' · <span class="srep-ed">' + R.edits + ' number' + (R.edits===1?'':'s') + ' typed over</span>' : ''}</span>
+        <button class="btn btn-sm" id="srepSet">✏️ Set Opening Stock</button></div>
+      <div class="hint">Brought = opening stock + stock added later. % Sold counts sold books only (pre-orders included); gifts are shown beside it.</div>
+      <div class="srep-scroll"><table class="srep srep-sum">${head('')}<tbody><tr class="srep-all"><th>All Books</th>${cells(R.all)}</tr>${kindRows}</tbody></table></div>
+      ${dist}
+      ${titleTables}
+      <div class="err" id="modalErr"></div>
+    </div>
+    <div class="m-foot">
+      ${canShare ? `<button class="btn btn-teal" id="srepShare">Send…</button>` : ''}
+      <button class="btn btn-primary" id="srepCopy">📋 Copy Report</button>
+    </div>`, true);
+  const text = () => nfStrip(stockReportText(sc, R));
+  $('#srepSet').onclick = () => openStockModal();
+  $('#srepCopy').onclick = async () => {
+    try{ if(navigator.clipboard){ await navigator.clipboard.writeText(text()); toast('Report copied'); return; } throw new Error('no clipboard'); }
+    catch(e){ $('#modalErr').textContent = 'Copying was not available on this device.'; }
+  };
+  const sb = $('#srepShare');
+  if(sb) sb.onclick = async () => { try{ await navigator.share({ text: text() }); } catch(e){ if(e && e.name!=='AbortError') $('#modalErr').textContent = 'Sharing was not available — copy it instead.'; } };
+}
+function openStockModal(){
+  const sc = stockRepScope();
+  const saved = (STATE.openStock||{})[sc.place] || {};
+  // What is typed so far, kept across redraws (a changed date, an added title).
+  const ed = {o:Object.assign({}, saved.o||{}), l:Object.assign({}, saved.l||{})};
+  let date = /^\d{4}-\d{2}-\d{2}$/.test(saved.d||'') ? saved.d : '', dateTouched = !!date;
+  const extra = new Set();
+  const draw = () => {
+    const R = stockRepCalc(sc, {d:date, o:ed.o, l:ed.l});
+    extra.forEach(b=>{ if(!R.rows.some(r=>r.b===b) && bookById(b)) R.rows.push({b, name:bookById(b).name, cat:catOf(b), autoO:0, autoL:0, o:0, l:0}); });
+    const shown = new Set(R.rows.map(r=>r.b));
+    const others = (STATE.books||[]).filter(b=>b && b.id && !shown.has(b.id)).sort(bookAZ);
+    const inp = (r, f) => { const edited = Object.prototype.hasOwnProperty.call(ed[f], r.b);
+      const auto = f==='o' ? r.autoO : r.autoL;
+      return `<span class="os-cell${edited ? ' os-edited' : ''}"><input type="number" min="0" step="1" inputmode="numeric" class="os-in" data-b="${esc(r.b)}" data-f="${f}" data-auto="${auto}" value="${edited ? ed[f][r.b] : auto}" aria-label="${esc(r.name)} ${f==='o' ? 'opening stock' : 'added later'}"><button type="button" class="os-reset" data-b="${esc(r.b)}" data-f="${f}" title="Put the app's number back (${auto})"${edited ? '' : ' hidden'}>↺</button></span>`; };
+    const groups = CATS.map(k=>[k, R.rows.filter(r=>r.cat===k)]).filter(g=>g[1].length);
+    openModal(`${mHead('Set Opening Stock — ' + sc.name)}
+      <div class="m-body">
+        <div class="hint">The app fills in every number from the books it has seen arrive here. Type over any number to change it; ↺ puts the app's number back. This is for the Stock Report only: the books on the shelf do not change.</div>
+        <label class="fld">Opening date <span class="muted-note">stock that arrived after this day counts as added later</span>
+          <input type="date" id="osDate" value="${esc(R.day||'')}"></label>
+        <div class="srep-scroll"><table class="srep os-tab"><thead><tr><th>Title</th><th>Opening stock</th><th>Added later</th></tr></thead><tbody>
+        ${groups.map(([k, rs])=>`<tr class="os-kind"><th colspan="3">${esc(CAT_SHORT[k] || k)}</th></tr>` + rs.map(r=>`<tr><th>${esc(r.name)}</th><td>${inp(r,'o')}</td><td>${inp(r,'l')}</td></tr>`).join('')).join('') || '<tr><td colspan="3" class="cash-empty">No books have come here yet. Add a title below.</td></tr>'}
+        </tbody></table></div>
+        ${others.length ? `<label class="fld">Add a title the app has not seen here
+          <select id="osAdd"><option value="">Choose a title…</option>${others.map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}</select></label>` : ''}
+        <div class="err" id="modalErr"></div>
+      </div>
+      <div class="m-foot"><button class="btn btn-ghost" id="osCancel">Cancel</button><button class="btn btn-primary" id="osSave">Save</button></div>`, true);
+    const keep = el => { const f = el.dataset.f, b = el.dataset.b, v = el.value.trim();
+      if(v === '' || Number(v) === Number(el.dataset.auto) && !Object.prototype.hasOwnProperty.call(ed[f], b)) { delete ed[f][b]; }
+      else if(/^\d+$/.test(v)) ed[f][b] = Number(v);
+      const cell = el.closest('.os-cell'); const on = Object.prototype.hasOwnProperty.call(ed[f], b);
+      cell.classList.toggle('os-edited', on); cell.querySelector('.os-reset').hidden = !on; };
+    document.querySelectorAll('#modal .os-in').forEach(el=>{
+      el.addEventListener('input', ()=>keep(el));
+      // Left empty, the app's number comes straight back (Gita's autofill rule).
+      el.addEventListener('blur', ()=>{ if(el.value.trim()===''){ delete ed[el.dataset.f][el.dataset.b]; el.value = el.dataset.auto; keep(el); } });
+    });
+    document.querySelectorAll('#modal .os-reset').forEach(bt=>bt.onclick = ()=>{
+      delete ed[bt.dataset.f][bt.dataset.b];
+      const el = bt.parentNode.querySelector('.os-in'); el.value = el.dataset.auto; keep(el); });
+    const dEl = $('#osDate');
+    if(dEl) dEl.addEventListener('change', ()=>{ const v = dEl.value; if(/^\d{4}-\d{2}-\d{2}$/.test(v)){ date = v; dateTouched = true; } else { date = ''; dateTouched = false; } draw(); });
+    const add = $('#osAdd');
+    if(add) add.onchange = () => { if(add.value){ extra.add(add.value); draw(); } };
+    $('#osCancel').onclick = () => stockReportModal();
+    $('#osSave').onclick = () => {
+      const bad = [...document.querySelectorAll('#modal .os-in')].find(el=>el.value.trim()!=='' && !/^\d+$/.test(el.value.trim()));
+      if(bad){ $('#modalErr').textContent = 'Use whole numbers only.'; bad.focus(); return; }
+      const v = {d: dateTouched ? date : '', o:ed.o, l:ed.l};
+      commit({action:'openStock', place:sc.place, date:v.d, o:v.o, l:v.l},
+        st=>{ st.openStock = Object.assign({}, st.openStock||{}); st.openStock[sc.place] = JSON.parse(JSON.stringify(v)); },
+        'Opening stock saved', {keepOpen:true});
+      stockReportModal();
+    };
+  };
+  draw();
+}
+
 function transitReportModal(){
   const list = transitHere().map(r=>r.x);
   if(!list.length){ toast('No books in transit here.'); return; }
@@ -26724,6 +26958,7 @@ document.addEventListener('click',e=>{
   if(a==='shpartgo'){ shipPartArrive(t.dataset.id, t.dataset.part, t); return; }
   if(a==='shcount'){ shipCountModal(t.dataset.id); return; }
   if(a==='xferlog'){ transferLogModal(); return; }
+  if(a==='stockreport'){ stockReportModal(); return; }
   if(a==='shdel'){
     const x=(STATE.shipments||[]).find(v=>v.shipId===t.dataset.id); if(!x) return;
     const left=shipTotal(x);

@@ -1,5 +1,5 @@
-/* Optional, needs Playwright + Chromium: node test/browser-promcur376.js
-   b376 (Gita, 8 Dec): the totals bar leads with the place's first sales
+/* Optional, needs Playwright + Chromium: node test/browser-promcur377.js
+   b377 (Gita, 8 Dec): the totals bar leads with the place's first sales
    currency, dollars in grey italics; a Lead may pick another in Advanced ›
    Prominent Currency, for their own screen only. */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){
@@ -7,7 +7,7 @@ const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){
 const fs = require('fs'), path = require('path'), os = require('os');
 const ROOT = path.join(__dirname, '..');
 require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server', 'build.cjs')], { stdio: 'ignore' });
-const shot = n => path.join(os.tmpdir(), 'tbs-b376-' + n + '.png');
+const shot = n => path.join(os.tmpdir(), 'tbs-b377-' + n + '.png');
 const API = 'http://api.test/';
 
 (async () => {

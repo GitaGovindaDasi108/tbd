@@ -243,7 +243,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b376';
+var SERVER_BUILD = 'b377';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1164,6 +1164,7 @@ function handle(e) {
         case 'deleteBook':       result = doDeleteBook(params); break;
         case 'qrSave':           doQrSave(params);           break;
         case 'qrOrder':          doQrOrder(params);          break;
+        case 'openStock':        doOpenStock(params);        break;
         case 'createRegion':     result = doCreateRegion(params); break;
         case 'editRegion':       doEditRegion(params);       break;
         case 'deleteRegion':     doDeleteRegion(params);     break;
@@ -3166,6 +3167,8 @@ var SELLER_ACTIONS = {
   reconPay:1, reconFix:1, reconFileDel:1
 };
 var COORD_EXTRA = {
+  // Set Opening Stock (b376), at their own places; checked in assertAllowed_.
+  openStock:1,
   transferBulk:1, createEvent:1, adjustStockBulk:1, setStockBulk:1, closeLocation:1, saveCloseDraft:1,
   // Add Stock: books on their way in, and switching on an existing title here.
   sendShipment:1, regionAddBooks:1,
@@ -3323,7 +3326,9 @@ var ALL_SALES_NOT = { saveLabel: 1, setMenuOrder: 1, setSections: 1, setKey: 1, 
    transferred back to the warehouse. In fact, they won't be able to see the
    money"): its region's books only. No selling, no money. */
 var INVENTORY_ACTIONS = { getState:1, ping:1, transferBulk:1, transferMulti:1, receiveShipment:1, saveHolder:1,
-  closeCount:1, reconFix:1, reconNote:1 };
+  closeCount:1, reconFix:1, reconNote:1,
+  // Set Opening Stock (b376): the numbers on the Stock Report, never the shelf.
+  openStock:1 };
 
 /** Throws unless this role may run this action against this location. */
 function assertAllowed_(who, action, params) {
@@ -3348,6 +3353,15 @@ function assertAllowed_(who, action, params) {
            (who.eventLead && action === 'closeCount') ||
            (who.inventory && INVENTORY_ACTIONS[action]);
   if (!ok) throw new Error('That action is not available on this link.');
+  /* Set Opening Stock (b376): a region of their own, one of their events, or
+     a Season Lead's own season. Never the whole tour or Earthly HQ. */
+  if (action === 'openStock') {
+    var osp = String(params.place || '');
+    var osOk = regionById_(osp) ? whoHasRegion_(who, osp)
+      : eventById_(osp) ? whoHasRegion_(who, (eventById_(osp) || {}).regionId)
+      : (who.seasonLead && osp && osp === String(who.seasonId || ''));
+    if (!osOk) throw new Error('You can set the opening stock only for your own places.');
+  }
   if (action === 'qrOrder' && !whoHasRegion_(who, params.scope)) {
     throw new Error('You can change the order of the codes only on your own region\'s pages.');
   }
@@ -5126,6 +5140,7 @@ function readState() {
                  caption: String(q.caption || ''), src: String(q.src || ''), sort: Number(q.sort) || 0 };
       }).sort(function (a, b) { return a.sort - b.sort; }),
     qrOrder: qrOrderAll_(),
+    openStock: openStockAll_(),
     payTypes: tourPayTypes_(),
     closeDrafts: closeDrafts_(),
     rates: (function () { var r = getRates_();
@@ -9036,6 +9051,52 @@ function doQrOrder(p) {
   markDirtyAll_();
 }
 
+/* ---- Set Opening Stock (b376, practice first; Gita, 8 Dec 2026) ----
+   "How much stock did we bring? How much did we sell?" The app works out what
+   each place was brought from its own stock movements; this keeps only the
+   numbers someone typed over it, and the opening date, for one place (an
+   event, a region, a season or Earthly HQ) in ONE _meta row,
+   "openStk:<place>" = {d:'YYYY-MM-DD', o:{bookId:n}, l:{bookId:n}}: o is the
+   opening stock, l the stock added later. Informational only: the shelf
+   never changes. One row written per save (Cloudflare rows-written rule). */
+function openStockAll_() {
+  var out = {};
+  objectsOf_('_meta').forEach(function (r) {
+    var k = String(r.key || '');
+    if (k.indexOf('openStk:') !== 0) return;
+    try { var v = JSON.parse(String(r.value || '{}')); if (v && typeof v === 'object') out[k.slice(8)] = v; } catch (e) {}
+  });
+  return out;
+}
+function openStockClean_(m) {
+  var out = {};
+  Object.keys(m || {}).forEach(function (b) {
+    var n = Math.round(Number(m[b]));
+    if (b && bookById_(b) && isFinite(n) && n >= 0 && n <= 1000000) out[b] = n;
+  });
+  return out;
+}
+function openStockPlaceName_(place) {
+  place = String(place || '');
+  if (place === HQ_ID || place === 'rg_hq') return 'Earthly HQ';
+  var r = regionById_(place); if (r) return r.name;
+  var e = eventById_(place); if (e) return e.name;
+  var s = seasonById_(place); if (s) return s.name;
+  return place;
+}
+function doOpenStock(p) {
+  var place = String(p.place || '').replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 40);
+  if (!place) throw new Error('Choose a place first.');
+  if (!(place === HQ_ID || regionById_(place) || eventById_(place) || seasonById_(place))) throw new Error('That place is no longer listed.');
+  var d = /^\d{4}-\d{2}-\d{2}$/.test(String(p.date || '')) ? String(p.date) : '';
+  var v = { d: d, o: openStockClean_(p.o), l: openStockClean_(p.l) };
+  var json = JSON.stringify(v);
+  // Nothing changed: write nothing.
+  if (String(getMeta_('openStk:' + place, '')) === json) return;
+  setMeta_('openStk:' + place, json);
+  markDirtyAll_();
+}
+
 /* Remove a title from the catalog.
 
    Only ever a custom or consignment title — the eight standard books stay. A
@@ -10929,6 +10990,7 @@ function describe_(action, p, result, moves, who) {
     case 'orgSave':      d = { text: 'Changed the org chart' }; break;
     case 'qrSave':       d = { text: 'Changed a payment QR' }; break;
     case 'qrOrder':      d = { text: 'Changed the order of the payment QRs' }; break;
+    case 'openStock':    d = { text: 'Set the opening stock for ' + openStockPlaceName_(p.place) }; break;
     case 'setKey': case 'sellerLink': d = { text: 'Changed a share link' }; break;
     case 'setDriveFolder': case 'setSeasonFolder': d = { text: 'Changed where the spreadsheets are filed' }; break;
     case 'descriptionsSheet': d = { text: 'Made the AI Descriptions spreadsheet' }; break;
