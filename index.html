@@ -2763,7 +2763,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b377</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b378</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh" data-act="whoami" id="whoBtn" style="display:none"></button>
@@ -24491,6 +24491,8 @@ function stockRepCalc(sc, ov, date){
   return {day, rows, kinds, all, uncat, edits, dateSet: /^\d{4}-\d{2}-\d{2}$/.test(ov.d||'')};
 }
 const srepPct = x => x.brought ? Math.round(x.sold * 100 / x.brought) + '%' : '—';
+/* % Distributed = sold + gifts, of what was brought (b378, Gita). */
+const srepDistPct = x => x.brought ? Math.round((x.sold + x.gifts) * 100 / x.brought) + '%' : '—';
 function srepDayWords(iso){
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||''); if(!m) return '';
   try{ return new Date(Number(m[1]), Number(m[2])-1, Number(m[3])).toLocaleDateString(LOCALE, {month:'short', day:'numeric', year:'numeric'}); }catch(e){ return iso; }
@@ -24498,14 +24500,14 @@ function srepDayWords(iso){
 function stockReportText(sc, R){
   const out = ['📦 *Stock Report — ' + sc.name + '*'];
   if(R.day) out.push('Opening stock as of ' + srepDayWords(R.day));
-  out.push('', '*All Books*: ' + R.all.brought + ' Brought · ' + R.all.sold + ' Sold (' + srepPct(R.all) + ')' + (R.all.gifts ? ' · ' + R.all.gifts + ' Gift' + (R.all.gifts===1?'':'s') : '') + ' · ' + R.all.left + ' Left');
+  out.push('', '*All Books*: ' + R.all.brought + ' Brought · ' + R.all.sold + ' Sold (' + srepPct(R.all) + ')' + (R.all.gifts ? ' · ' + R.all.gifts + ' Gift' + (R.all.gifts===1?'':'s') : '') + ' · ' + srepDistPct(R.all) + ' Distributed');
   CATS.forEach(k=>{
     const K = R.kinds[k]; if(!K || !(K.brought || K.sold || K.gifts || K.left)) return;
     out.push('', '*' + (CAT_SHORT[k] || k) + '*',
       'Brought: ' + K.brought + ' (Opening ' + K.o + ' + Added later ' + K.l + ')',
       finDist(K.sold, K.gifts) || '0 Sold',
-      srepPct(K) + ' sold' + (K.sent ? ' · ' + K.sent + ' Sent on' : '') + ' · ' + K.left + ' Left');
-    R.rows.filter(r=>r.cat===k).forEach(r=>out.push('• ' + r.name + ': ' + r.brought + ' Brought, ' + r.sold + ' Sold (' + srepPct(r) + ')' + (r.gifts ? ', ' + r.gifts + ' Gift' + (r.gifts===1?'':'s') : '') + ', ' + r.left + ' Left'));
+      srepPct(K) + ' sold · ' + srepDistPct(K) + ' distributed');
+    R.rows.filter(r=>r.cat===k).forEach(r=>out.push('• ' + r.name + ': ' + r.brought + ' Brought, ' + r.sold + ' Sold (' + srepPct(r) + ')' + (r.gifts ? ', ' + r.gifts + ' Gift' + (r.gifts===1?'':'s') : '') + ', ' + srepDistPct(r) + ' Distributed'));
     if(k==='big' && R.uncat.big) out.push('• Uncategorized sales: ' + R.uncat.big + ' Sold');
     if(k==='aotm' && R.uncat.aotm) out.push('• Uncategorized sales: ' + R.uncat.aotm + ' Sold');
   });
@@ -24516,8 +24518,9 @@ function stockReportModal(){
   const sc = stockRepScope();
   const ov = (STATE.openStock||{})[sc.place] || {};
   const R = stockRepCalc(sc, ov);
-  const cols = ['Brought','Sold','Gifts','% Sold','Sent on','Left'];
-  const cells = x => `<td>${x.brought}</td><td>${x.sold}</td><td>${x.gifts}</td><td class="srep-pct">${srepPct(x)}</td><td>${x.sent}</td><td>${x.left}</td>`;
+  // b378 (Gita): no Sent on or Left; % Distributed beside % Sold.
+  const cols = ['Brought','Sold','Gifts','% Sold','% Distributed'];
+  const cells = x => `<td>${x.brought}</td><td>${x.sold}</td><td>${x.gifts}</td><td class="srep-pct">${srepPct(x)}</td><td class="srep-pct">${srepDistPct(x)}</td>`;
   const kindsShown = CATS.filter(k=>{ const K = R.kinds[k]; return K && (K.brought || K.sold || K.gifts || K.left); });
   const head = first => `<thead><tr><th>${esc(first)}</th>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead>`;
   const kindRows = kindsShown.map(k=>`<tr><th>${esc(CAT_SHORT[k] || k)}</th>${cells(R.kinds[k])}</tr>`).join('');
@@ -24528,7 +24531,7 @@ function stockReportModal(){
     if(!rs.length && !un) return '';
     return `<details class="srep-kind" open><summary>${esc(CAT_SHORT[k] || k)} <span class="muted-note">by title</span></summary>
       <div class="srep-scroll"><table class="srep">${head('Title')}<tbody>${rs.map(r=>`<tr><th>${esc(r.name)}${(r.eo || r.el) ? ' <span class="srep-ed" title="A number here was typed over the app\'s">edited</span>' : ''}</th>${cells(r)}</tr>`).join('')}
-      ${un ? `<tr class="srep-un"><th>Uncategorized sales</th><td></td><td>${un}</td><td></td><td></td><td></td><td></td></tr>` : ''}</tbody></table></div></details>`;
+      ${un ? `<tr class="srep-un"><th>Uncategorized sales</th><td></td><td>${un}</td><td></td><td></td><td></td></tr>` : ''}</tbody></table></div></details>`;
   }).join('');
   const canShare = typeof navigator !== 'undefined' && !!navigator.share;
   openModal(`${mHead('Stock Report — ' + sc.name)}
