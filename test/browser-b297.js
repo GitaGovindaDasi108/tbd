@@ -101,7 +101,7 @@ m.call({ action: 'setSeason', seasonId: SA });
   /* 3. A negative Net Sales is red. */
   c({ action: 'saveCost', id: 'cost_big1', amt: 5000, cur: 'USD', category: 'Other', location: R0.whLoc });
   await page.evaluate(() => pull()); await page.waitForTimeout(1500);
-  t.push(['a negative Net Sales is red', await page.evaluate(() => { const n = document.querySelector('#totals .tc-net'); return !!n && /^\s*[−-]≈?\$/.test(n.textContent) && n.classList.contains('fin-neg') && getComputedStyle(n).color !== getComputedStyle(document.querySelector('#totals .tc-q1 .value')).color; })]);
+  t.push(['a negative Net Sales is red', await page.evaluate(() => { const n = document.querySelector('#totals .tc-net'); return !!n && /^\s*[−-]≈?(\$|[^\d\s]{1,3}\s*\d|\d)/.test(n.textContent) && n.classList.contains('fin-neg') && getComputedStyle(n).color !== getComputedStyle(document.querySelector('#totals .tc-q1 .value')).color; })]);
 
   /* 4. Earthly HQ: Net Sales is the big number. */
   await page.evaluate(() => switchSeason(HQ_ID)); await page.waitForTimeout(1500);

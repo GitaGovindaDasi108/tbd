@@ -315,6 +315,7 @@ tr.cbr-sub td{color:var(--muted)}
 .tc-hq .tc-q3{align-self:end} .tc-hq .tc-q4{align-self:end;max-width:52ch}
 .tc-q4 .tc-net, .tc-sm{font-family:'Marcellus',serif;font-size:clamp(15px,1.5vw,19px);color:var(--green);line-height:1.15}
 .tcard .tc-net, .tcard.usd .value.tc-net, .cbr td.usd{color:var(--net)}
+.tcard .tc-usd{display:block;font-family:inherit;font-style:italic;font-size:11.5px;color:#8a8275;font-weight:400;line-height:1.2;white-space:nowrap}
 @media (max-width:700px){
   .tc-coll{grid-template-columns:minmax(0,1fr);grid-template-areas:"q1" "q3" "q2" "q4"}
   .tc-coll.tc-hq{grid-template-areas:"q1" "q2" "q3" "q4"} .tc-hq .tc-q4{max-width:none}
@@ -2741,7 +2742,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b375</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b376</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh" data-act="whoami" id="whoBtn" style="display:none"></button>
@@ -5864,7 +5865,7 @@ function renderAll(){
 const NET_SEL = '.tc-net, .ptg-net, table.cbr td, .fin-net .fin-tv, .fin-net .fin-nw';
 function redNegatives(root){
   (root || document).querySelectorAll(NET_SEL).forEach(el=>{
-    el.classList.toggle('fin-neg', /^\s*(?:\$\s*)?[−-]\s*[~≈]?\$?\s*\d/.test(el.textContent) && !/^\s*[−-]\s*$/.test(el.textContent));
+    el.classList.toggle('fin-neg', /^\s*(?:\$\s*)?[−-]\s*[~≈]?(?:\$|[^\d\s−-]{1,3})?\s*\d/.test(el.textContent) && !/^\s*[−-]\s*$/.test(el.textContent));
   });
 }
 function fitCards(root){
@@ -6481,7 +6482,7 @@ function snLevelLabel(){
 }
 /* What each action is called, and its icon, in the menu (the owner's names). */
 const SN_ITEMS = {
-  addstock:['＋','Add New Stock'], xfer:['⇄','Transfer Existing Stock'], xferlog:['⇄','Transfer Log'], stockorder:['⇅','Stock Title Order'], sections:['🗂','Edit Sections'], partners:['🤝','Consignment Books'],
+  addstock:['＋','Add New Stock'], xfer:['⇄','Transfer Existing Stock'], xferlog:['⇄','Transfer Log'], stockorder:['⇅','Stock Title Order'], promcur:['💱','Prominent Currency'], sections:['🗂','Edit Sections'], partners:['🤝','Consignment Books'],
   bookdisplay:['👁','Edit Book Display'], eventprices:['💲','Event Prices'], subregions:['🗺','Sub-regions'],
   cash:['💵','Track Cash'], costs:['🧾','Record Expenses'], paytypes:['💳','Edit Payment Types'], prices:['💲','Change Prices'],
   expenses:['🧾','Add an Expense'], fintodo:['💼','Finance To do'], reimbset:['⚙️','Reimbursement Settings'],
@@ -6514,7 +6515,7 @@ const SN_SECTIONS = [
   {key:'finance',  icon:'📈', label:()=>'Finance',         acts:['finleave','finoverview','finexpenses','finreimb','reimbset','finplaces','bccost']},
   // The place's own actions (b292: arranged like the rest; anything new of its own still shows, after these).
   {key:'level',    icon:'📍', label:snLevelLabel,          fam:'location', acts:['reorderevent','editplace','reconcile','subregions','salesupload','closeplace','deleteplace']},
-  {key:'advanced', icon:'🧰', label:()=>'Advanced',        acts:['substock','whmove','drivefolder','wareports','specreport','sharelinks','people','report']},
+  {key:'advanced', icon:'🧰', label:()=>'Advanced',        acts:['substock','whmove','promcur','drivefolder','wareports','specreport','sharelinks','people','report']},
   {key:'dev',      icon:'🛠', label:()=>'App Development', acts:['editwording','menuorder','practice','permissions','viewas','placedates','fincarry']},
   {key:'settings', icon:'⚙️', label:()=>'Settings',        acts:['whoami']}
 ];
@@ -6711,6 +6712,8 @@ function renderSideNav(fams){
      books and counts the money. */
   if(RECON_ON && (CUR_LEVEL==='event' || (CUR_LEVEL==='region' && CUR_LOC)) && STATE && !byKey.reconcile) byKey.reconcile = `<button class="btn" data-act="reconcile">🧮 Reconcile</button>`;
   // Transfer Sales to an Event (b324, practice): Universal, under Advanced, at every level.
+  // Prominent Currency (b376): any Lead, for their own screen.
+  if(mayPromCur() && !byKey.promcur) byKey.promcur = `<button class="btn" data-act="promcur">💱 Prominent Currency</button>`;
   if(WHMOVE_ON && isAdmin() && ME && !byKey.whmove) byKey.whmove = `<button class="btn" data-act="whmove">⇢ Transfer Sales to an Event</button>`;
   // Dates & Repeats (b255): for now, to fill in the places made before dates were asked.
   if(FIN_ON && isUniv() && ME && !byKey.placedates) byKey.placedates = `<button class="btn" data-act="placedates">📅 Dates &amp; Repeats</button>`;
@@ -7010,6 +7013,56 @@ function renderSalesByRegion(){
   }).join('');
 }
 
+/* The currency the totals bar leads with (b376, Gita: "when there is only one
+   [currency], the native currency should show… the native currency as the
+   default (whatever is listed first when you set up currency for sales). The
+   dollar estimation can still be there as grey italics."). A Lead can choose
+   another in Advanced › Prominent Currency, for their own screen only. */
+function promCurMine(){
+  if(typeof ME!=='undefined' && ME && ME.prefs && typeof ME.prefs.promCur==='string') return ME.prefs.promCur;
+  try{ return localStorage.getItem('tbs_prom_cur') || ''; }catch(e){ return ''; }
+}
+/* A season (or Earthly HQ) has no sales currency of its own: its regions'
+   first currency when they all share one, otherwise dollars. */
+function promCurs(){
+  if(CUR_LEVEL!=='season') return curCurrencies();
+  const firsts = [...new Set(regionsList().map(r=>(r.currencies||[])[0]).filter(Boolean))];
+  const all = [...new Set(regionsList().flatMap(r=>r.currencies||[]))];
+  return firsts.length===1 ? [firsts[0]].concat(all.filter(c=>c!==firsts[0])) : ['USD'].concat(all.filter(c=>c!=='USD'));
+}
+function promCur(){
+  const curs = promCurs(), mine = promCurMine();
+  const cur = (mine && (mine==='USD' || curs.includes(mine))) ? mine : (curs[0] || 'USD');
+  // No exchange rate yet for it: dollars, as before.
+  return cur==='USD' || fromUSD(1, cur) > 0 ? cur : 'USD';
+}
+function mayPromCur(){ return !!(ME && STATE && (isAdmin() || STATE.role==='coordinator' || STATE.eventLead)); }
+async function setPromCur(v){
+  try{ v ? localStorage.setItem('tbs_prom_cur', v) : localStorage.removeItem('tbs_prom_cur'); }catch(e){}
+  if(typeof ME!=='undefined' && ME){ ME.prefs = Object.assign({}, ME.prefs); if(v) ME.prefs.promCur = v; else delete ME.prefs.promCur; }
+  renderTotals();
+  if(!signedInHere()) return;
+  try{ const r = await post({action:'setMyPref', key:'promCur', value:v || null}); if(r && r.result) ME = r.result; }
+  catch(e){ toast('Kept on this device only for now: ' + e.message, true); }
+}
+function promCurModal(){
+  const curs = promCurs(), first = curs[0] || 'USD', mine = promCurMine();
+  const opts = [...new Set(curs.concat(['USD']))];
+  openModal(`
+    ${mHead('Prominent Currency')}
+    <div class="m-body">
+      <div class="hint">The currency the totals bar shows big. This changes your screen only.</div>
+      <div class="field"><label>Show totals in</label>
+        <select id="pcSel"><option value="">${esc(CUR_LABEL[first]||first)} (${CUR_LEVEL==='season' ? 'the default here' : 'first currency set for sales here'})</option>
+          ${opts.map(c=>`<option value="${esc(c)}"${mine===c?' selected':''}>${esc(CUR_LABEL[c]||c)}</option>`).join('')}</select></div>
+      <div class="err" id="modalErr"></div>
+    </div>
+    <div class="m-foot">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" id="pcSave">Save</button>
+    </div>`);
+  $('#pcSave').addEventListener('click', ()=>{ const v = $('#pcSel').value; closeModal(); setPromCur(v); toast(v ? 'Totals now in '+(CUR_LABEL[v]||v)+' on your screen' : 'Totals back to the first currency'); });
+}
 function renderTotals(){
   const s=tourSales();          // our tiles never include consignment
   // A gift is still a book that left the shelf, so it counts toward the total —
@@ -7038,6 +7091,13 @@ function renderTotals(){
     pendUsd+=dueUSD(x);
     dueParts(x).forEach(d=>{ if(d.amt) due[d.cur]=(due[d.cur]||0)+d.amt; });
   });
+  /* The prominent currency (b376): each figure in it, exact where every amount
+     was in it, ≈ where some came through an exchange rate; the dollars follow
+     in grey italics. In dollars, the figures are as they always were. */
+  const PC = promCur(), inPC = PC!=='USD';
+  const pSum = o => Object.keys(o).reduce((t,c)=>t+convCur(o[c], c, PC), 0);
+  const pEst = o => Object.keys(o).some(c=>c!==PC && Math.abs(o[c])>0.004);
+  const P = (v, e) => (Math.round(v*100) < 0 ? '−' : '') + (e ? '≈' : '') + cashTrim(Math.abs(v), PC);
   const money=o=>Object.keys(o).filter(c=>Math.abs(o[c]) > 0.004)
     .sort().map(c=>cashTrim(o[c],c)).join(' · ');
   /* Collections by currency in lines of about the same length, never split
@@ -7080,7 +7140,8 @@ function renderTotals(){
         + ((oth.sold||oth.gift) ? tile('other', SECTIONS_ON ? esc(CAT_SHORT.other) : 'Other', oth) : '') + extra;
     })()}
     ${hideMoney() ? '' : `
-    ${pendUsd > 0.004 ? `<div class="tcard pend"><div class="label">Pending Payments</div><div class="value">${(s.some(x=>dueUSD(x) > 0 && !usdExact(x)) ? '≈' : '') + '$' + usdT(pendUsd)}</div>
+    ${pendUsd > 0.004 ? `<div class="tcard pend"><div class="label">Pending Payments</div><div class="value">${(function(){ const u = (s.some(x=>dueUSD(x) > 0 && !usdExact(x)) ? '≈' : '') + '$' + usdT(pendUsd);
+        return inPC ? P(pSum(due), pEst(due)) + `<span class="tc-usd">${u}</span>` : u; })()}</div>
       <div class="sub tc-bal">${moneyBal(due)}</div></div>` : ''}
     ${(function(){
       /* Total Collections in four parts (b295, Gita): on a computer the total top
@@ -7097,23 +7158,30 @@ function renderTotals(){
       /* ~ on dollars worked out from an exchange rate, as in Finance (b299, Gita);
          none where every currency counts at what it actually fetched. */
       const eC = s.some(x=>received(x) && !usdExact(x)), eX = cs.some(c=>!usdCostExact(c)), eN = eC || eX;
-      const D = (v, e) => (Math.round(v*100) < 0 ? '−' : '') + (e ? '≈' : '') + '$' + usdT(Math.abs(v));
+      const D0 = (v, e) => (Math.round(v*100) < 0 ? '−' : '') + (e ? '≈' : '') + '$' + usdT(Math.abs(v));
+      /* In the prominent currency (b376): its own figure, dollars after it in grey italics. */
+      const cost = {}; cs.forEach(c=>{ if(Number(c.amt)) cost[c.cur]=(cost[c.cur]||0)+(Number(c.amt)||0); });
+      const dons = {}; s.filter(x=>x.type==='DONATION' && received(x)).forEach(x=>legs(x).forEach(l=>{ if(l.amt) dons[l.cur]=(dons[l.cur]||0)+l.amt; }));
+      const bkP = fromUSD(bk, PC), gotP = pSum(got), cuP = pSum(cost), duP = pSum(dons);
+      const D = (v, e, w) => !inPC ? D0(v, e) : P(w.v, w.e) + `<span class="tc-usd">${D0(v, e)}</span>`;
+      const W = { tot:{v:gotP, e:pEst(got)}, cu:{v:-(cuP + (net0 ? bkP : 0)), e:pEst(cost) || (net0 && bk > 0.004)},
+        du:{v:duP, e:pEst(dons)}, net:{v:gotP - cuP - duP - bkP, e:pEst(got) || pEst(cost) || pEst(dons) || bk > 0.004} };
       /* b329 (Gita, 3 Nov): no Cost of Books Sold line; what the books sold
          cost is part of Expenses, for those who see Net Sales. */
       const cuS = cu + (net0 ? bk : 0), eXS = eX || (net0 && bk > 0.004);
       const bkLine = '';
       if(isHQ() && net0) return `<div class="tcard usd tc-coll tc-hq">
-      <div class="tc-q1"><div class="label">Net Sales</div><div class="value tc-net">${D(net, eN)}</div></div>
-      <div class="tc-q2 sub">${cuS > 0.004 ? `<div class="sub-cost"><span class="tc-w">Expenses </span>${D(-cuS, eXS)}</div>` : ''}${bkLine}${
-        du ? `<div class="sub-don"><span class="tc-w">Donations </span>${D(du, s.some(x=>x.type==='DONATION' && received(x) && !usdExact(x)))}</div>` : ''}</div>
-      <div class="tc-q3"><div class="label">Total Collections</div><div class="tc-sm">${D(totUsd, eC)}</div></div>
+      <div class="tc-q1"><div class="label">Net Sales</div><div class="value tc-net">${D(net, eN, W.net)}</div></div>
+      <div class="tc-q2 sub">${cuS > 0.004 ? `<div class="sub-cost"><span class="tc-w">Expenses </span>${D(-cuS, eXS, W.cu)}</div>` : ''}${bkLine}${
+        du ? `<div class="sub-don"><span class="tc-w">Donations </span>${D(du, s.some(x=>x.type==='DONATION' && received(x) && !usdExact(x)), W.du)}</div>` : ''}</div>
+      <div class="tc-q3"><div class="label">Total Collections</div><div class="tc-sm">${D(totUsd, eC, W.tot)}</div></div>
       <div class="tc-q4"><div class="label">Collections by Currency</div><div class="sub tc-bal">${moneyBal(got)||'nothing collected yet'}</div></div></div>`;
       return `<div class="tcard usd tc-coll">
-      <div class="tc-q1"><div class="label">Total Collections</div><div class="value">${D(totUsd, eC)}</div></div>
-      <div class="tc-q2 sub">${cuS > 0.004 ? `<div class="sub-cost"><span class="tc-w">Expenses </span>${D(-cuS, eXS)}</div>` : ''}${net0 ? bkLine : ''}${
-        du ? `<div class="sub-don"><span class="tc-w">Donations </span>${D(du, s.some(x=>x.type==='DONATION' && received(x) && !usdExact(x)))}</div>` : ''}</div>
+      <div class="tc-q1"><div class="label">Total Collections</div><div class="value">${D(totUsd, eC, W.tot)}</div></div>
+      <div class="tc-q2 sub">${cuS > 0.004 ? `<div class="sub-cost"><span class="tc-w">Expenses </span>${D(-cuS, eXS, W.cu)}</div>` : ''}${net0 ? bkLine : ''}${
+        du ? `<div class="sub-don"><span class="tc-w">Donations </span>${D(du, s.some(x=>x.type==='DONATION' && received(x) && !usdExact(x)), W.du)}</div>` : ''}</div>
       <div class="tc-q3 sub tc-bal">${moneyBal(got)||'nothing collected yet'}</div>
-      ${net0 ? `<div class="tc-q4"><div class="label">Net Sales</div><div class="tc-net">${D(net, eN || bk > 0.004)}</div></div>` : ''}</div>`;
+      ${net0 ? `<div class="tc-q4"><div class="label">Net Sales</div><div class="tc-net">${D(net, eN || bk > 0.004, W.net)}</div></div>` : ''}</div>`;
     })()}
 `}`;
   try{ layoutTotals(); }catch(e){}
@@ -26892,6 +26960,7 @@ document.addEventListener('click',e=>{
   if(a==='stock' || a==='addstock'){ addStockModal(); return; }
   if(a==='substock'){ subtractStockModal(); return; }
   if(a==='whmove'){ whMoveModal(); return; }
+  if(a==='promcur'){ promCurModal(); return; }
   if(a==='closecount'){ reconModal(CUR_LOC); return; }
   if(a==='reconcile'){ reconModal(CUR_LOC); return; }
   if(a==='addnewplace'){ addNewPlaceModal(t.dataset.then); return; }

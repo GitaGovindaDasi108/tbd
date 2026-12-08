@@ -2,7 +2,7 @@
    closed region's frozen rates, then a closed season's, then today's — in the
    tiles, the collections table, the payments table, the report, and at HQ. */
 const { T, store } = require(__dirname + '/clientsim.js');
-T.setMe({ universal: true, grants: [], prefs: {} });   // b328: Net Sales is for Universal and Finance
+T.setMe({ universal: true, grants: [], prefs: { promCur: 'USD' } });   // b376: dollars chosen as the prominent currency, so the dollar truths show big. b328: Net Sales is for Universal and Finance
 let k = 0;
 const sale = (loc, cur, amt, o) => Object.assign({ saleId: 's' + (k++), ts: 't', location: loc, type: 'SALE', bookId: 'b', qty: 1,
   p1type: 'Cash', p1cur: cur, p1amt: amt, p2type: '', p2cur: '', p2amt: 0, pending: false, paid: true,
@@ -50,6 +50,10 @@ t.push(['report: Italy after costs ≈ $130', /Italy[^\n]*≈ \$130(\.00)?\b/.te
 t.push(['report: Net Sales ≈ $180 (France is at today\'s rate)', /Net Sales[^\n]*≈ \$180\.00\b/.test(rep)]);
 t.push(['report: Expenses ≈ −$20 (b308: a frozen rate is still an estimate)', /Expenses[^\n]*≈ −\$20\.00\b/.test(rep)]);
 
+// b376: with no choice made, a season whose regions all sell in euros leads with euros; the dollars follow in grey.
+T.setMe({ universal: true, grants: [], prefs: {} }); T.setUp(JSON.parse(JSON.stringify(base))); T.goTo('season'); T.renderTotals();
+t.push(['b376 default: euros lead, the dollar truth ($200) follows in grey', /Total Collections<\/div><div class="value">≈?[0-9,.]+\u00a0€<span class="tc-usd">≈\$200</.test(store['#totals'].innerHTML)]);
+T.setMe({ universal: true, grants: [], prefs: { promCur: 'USD' } });
 // Reopened: the rates go, and Italy counts at today's rate again.
 const open = JSON.parse(JSON.stringify(base)); open.regions[0].closedAt = ''; delete open.regions[0].rates;
 T.setUp(open); T.goTo('season'); T.renderTotals();
