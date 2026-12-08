@@ -100,16 +100,17 @@ const API = 'http://api.test/';
       t.push([w + 'px: Stock Report is in the side menu (Books)', await pg.evaluate(() => !!document.querySelector('#sideNav [data-act="stockreport"]'))]);
       await pg.evaluate(() => document.querySelector('#sideNav [data-act="stockreport"]').click()); await pg.waitForTimeout(400);
       // Event: brought 10 Sri Radha + 20 Adventures; sold 6 + 15; 1 gift; 3 sent back; left 0 + 5.
-      t.push([w + 'px event: All Books = 30 brought, 21 sold, 1 gift, 70%, 3 sent on, 5 left', (await row(pg, 'All Books', '.srep-sum')) === '30 21 1 70% 3 5']);
-      t.push([w + 'px event: Big Books 10 brought, 6 sold, 1 gift, 60%', (await row(pg, 'Big Books', '.srep-sum')) === '10 6 1 60% 3 0']);
-      t.push([w + 'px event: Adventures 20 brought, 15 sold, 75%', (await row(pg, 'Adventures', '.srep-sum')) === '20 15 0 75% 0 5']);
+      t.push([w + 'px event: All Books = 30 brought, 21 sold, 1 gift, 70%, 3 sent on, 5 left', (await row(pg, 'All Books', '.srep-sum')) === '30 21 1 70% 73%']);
+      t.push([w + 'px event: Big Books 10 brought, 6 sold, 1 gift, 60%', (await row(pg, 'Big Books', '.srep-sum')) === '10 6 1 60% 70%']);
+      t.push([w + 'px event: Adventures 20 brought, 15 sold, 75%', (await row(pg, 'Adventures', '.srep-sum')) === '20 15 0 75% 75%']);
       t.push([w + 'px event: the usual wording "6 Sold + 1 Gift = 7 Distributed"', await pg.evaluate(() => /6 Sold \+ 1 Gift = 7 Distributed/.test($('#modal').textContent))]);
       t.push([w + 'px event: the report fits', await fits(pg)]);
+      t.push([w + 'px b378: columns are Brought, Sold, Gifts, % Sold, % Distributed (no Sent on, no Left)', await pg.evaluate(() => [...document.querySelectorAll('#modal .srep-sum thead th')].map(e => e.textContent).join('|') === '|Brought|Sold|Gifts|% Sold|% Distributed')]);
       await pg.screenshot({ path: shot('event-' + w) });
       await go(pg, 'region', 'rg_md', 'wh_md'); await pg.evaluate(() => stockReportModal()); await pg.waitForTimeout(300);
       // Region: moves inside it are not counted twice.
-      t.push([w + 'px region: All Books = ' + (w === 390 ? '59 brought (16+10+33), 21 sold, 36%' : '67 brought (as set on the phone), 21 sold, 31%') + ', nothing sent on, 37 left', (await row(pg, 'All Books', '.srep-sum')) === (w === 390 ? '59 21 1 36% 0 37' : '67 21 1 31% 0 37')]);
-      t.push([w + 'px region: titles listed per kind', (await row(pg, 'Govardhana', '.srep-kind table')) === '10 0 0 0% 0 10']);
+      t.push([w + 'px region: All Books = ' + (w === 390 ? '59 brought (16+10+33), 21 sold, 36%' : '67 brought (as set on the phone), 21 sold, 31%') + ', nothing sent on, 37 left', (await row(pg, 'All Books', '.srep-sum')) === (w === 390 ? '59 21 1 36% 37%' : '67 21 1 31% 33%')]);
+      t.push([w + 'px region: titles listed per kind', (await row(pg, 'Govardhana', '.srep-kind table')) === '10 0 0 0% 0%']);
       t.push([w + 'px region: the report fits', await fits(pg)]);
       await pg.screenshot({ path: shot('region-' + w) });
       if (w === 390) {
@@ -130,7 +131,7 @@ const API = 'http://api.test/';
         W = [];
         await pg.click('#osSave'); await pg.waitForTimeout(1200);
         const writes = W.slice(); W = null;
-        t.push([w + 'px saved: the report shows 20 + 0 Sri Radha and 4 Western added later: All Books 67', (await row(pg, 'All Books', '.srep-sum')) === '67 21 1 31% 0 37']);
+        t.push([w + 'px saved: the report shows 20 + 0 Sri Radha and 4 Western added later: All Books 67', (await row(pg, 'All Books', '.srep-sum')) === '67 21 1 31% 33%']);
         t.push([w + 'px …and "2 numbers typed over"', await pg.evaluate(() => /2 numbers typed over/.test($('#modal .srep-open').textContent))]);
         t.push([w + 'px Cloudflare: the save wrote 2 rows (the opening stock + its Activity Log line), nothing rewritten: ' + JSON.stringify(writes), writes.filter(x => /INTO row/i.test(x)).length <= 2 && writes.filter(x => /^\s*(update|delete)/i.test(x)).length === 0]);
         st = (await S({ action: 'getState' })).state;
@@ -140,13 +141,13 @@ const API = 'http://api.test/';
         t.push([w + 'px the shelf did not change (Sri Radha still 6 at the warehouse)', (st.inventory.find(x => x.location === 'wh_md' && x.bookId === 'sr_en') || {}).qty == 9]);
         // WhatsApp text.
         const txt = await pg.evaluate(() => stockReportText(stockRepScope(), stockRepCalc(stockRepScope(), (STATE.openStock||{})[stockRepScope().place])));
-        t.push([w + 'px the WhatsApp report has the kinds and % sold', /\*Big Books\*/.test(txt) && /Brought: 34 \(Opening 30 \+ Added later 4\)/.test(txt) && /% sold/.test(txt)]);
+        t.push([w + 'px the WhatsApp report has the kinds and % sold', /\*Big Books\*/.test(txt) && /Brought: 34 \(Opening 30 \+ Added later 4\)/.test(txt) && /% sold/.test(txt) && /% distributed/.test(txt) && !/Left|Sent on/.test(txt)]);
         // ↺ puts the app's number back.
         await pg.click('#srepSet'); await pg.waitForTimeout(300);
         await pg.click('#modal .os-reset[data-b="sr_en"][data-f="o"]');
         t.push([w + 'px ↺ puts the app\'s 16 back', await pg.evaluate(() => document.querySelector('#modal .os-in[data-b="sr_en"][data-f="o"]').value === '16')]);
         await pg.click('#osCancel'); await pg.waitForTimeout(300);
-        t.push([w + 'px Cancel goes back to the report without saving', (await row(pg, 'All Books', '.srep-sum')) === '67 21 1 31% 0 37']);
+        t.push([w + 'px Cancel goes back to the report without saving', (await row(pg, 'All Books', '.srep-sum')) === '67 21 1 31% 33%']);
       }
       await go(pg, 'season', '', ''); await pg.evaluate(() => stockReportModal()); await pg.waitForTimeout(300);
       t.push([w + 'px season page: the report opens and fits', /Kartika/.test(await pg.evaluate(() => $('#modal h3').textContent)) && await fits(pg)]);

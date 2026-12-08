@@ -7,7 +7,7 @@ const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){
 const fs = require('fs'), path = require('path'), os = require('os');
 const ROOT = path.join(__dirname, '..');
 require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server', 'build.cjs')], { stdio: 'ignore' });
-const shot = n => path.join(os.tmpdir(), 'tbs-b377-' + n + '.png');
+const shot = n => path.join(os.tmpdir(), 'tbs-b380-' + n + '.png');
 const API = 'http://api.test/';
 
 (async () => {
@@ -95,13 +95,16 @@ const API = 'http://api.test/';
   const sum = L => Math.round(L.reduce((t, s) => t + (Number(s.p1amt) || 0) + (Number(s.p2amt) || 0), 0) * 100) / 100;
   const xd = pg => pg.evaluate(() => ({ shown: !$('#xdBox').hidden, amt: $('#xdAmt').value, hint: $('#xdHint').textContent }));
   const card = pg => pg.evaluate(() => { const c = document.querySelector('#totals .tc-coll'); if (!c) return null;
-    const v = c.querySelector('.tc-q1 .value') || c.querySelector('.tc-q1'); return { big: v.childNodes[0] ? v.childNodes[0].textContent.trim() : '', usd: (v.querySelector('.tc-usd')||{}).textContent || '',
-      italic: v.querySelector('.tc-usd') ? getComputedStyle(v.querySelector('.tc-usd')).fontStyle : '' }; });
+    const v = c.querySelector('.tc-q1 .value') || c.querySelector('.tc-q1'); const g = c.querySelector('.tc-q3 .tc-cur');
+    return { big: v.textContent.trim(), grey: g ? g.textContent.trim() : '', italic: !!c.querySelector('.tc-usd'),
+      net: (c.querySelector('.tc-net')||{}).textContent || '', netEq: ((c.querySelector('.tc-q4 .tc-eq')||{}).textContent || '').trim(),
+      exp: ((c.querySelector('.sub-cost')||{}).textContent || ''), expEq: ((c.querySelector('.sub-cost .tc-eq')||{}).textContent || '').trim() }; });
   const totFits = pg => pg.evaluate(() => { const t = $('#totals'); return document.documentElement.scrollWidth <= innerWidth + 1 &&
     [...t.querySelectorAll('.tcard')].every(c => c.scrollWidth <= c.clientWidth + 1 && [...c.querySelectorAll('*')].every(e => { const r = e.getBoundingClientRect(), q = c.getBoundingClientRect(); return !r.width || (r.right <= q.right + 1 && r.left >= q.left - 1); })); });
   const menu = pg => pg.evaluate(() => [...document.querySelectorAll('#sideNav .sn-item[data-act]')].map(b => b.dataset.act));
   await O({ action: 'sell', saleId: 'i1', location: 'ev_k', bookId: 'sr_en', legs: [{ type: 'GPay', cur: 'INR', amt: 13000 }], override: true, season: SA });
   await O({ action: 'sell', saleId: 'i2', location: 'ev_k', bookId: 'go_en', legs: [{ type: 'Cash', cur: 'INR', amt: 4500 }], override: true, season: SA });
+  await O({ action: 'saveCost', id: 'cost_in1', amt: 400, cur: 'INR', category: 'Other', location: 'ev_k', season: SA });
   await O({ action: 'sell', saleId: 'i3', location: 'ev_k', bookId: 'go_en', legs: [{ type: 'Cash', cur: 'INR', amt: 2000 }], pending: true, name: 'Hari', override: true, season: SA });
   try {
     for (const w of [390, 1150]) {
@@ -110,7 +113,10 @@ const API = 'http://api.test/';
       await go(pg, 'event', 'rg_in', 'ev_k'); await pg.waitForTimeout(500);
       let c = await card(pg);
       t.push([w + 'px India (Rupees only): Total Collections leads with 17,500 ₹', c && /^(₹17,500|17,500\s₹)$/.test(c.big)]);
-      t.push([w + 'px …the dollar estimate follows in grey italics', c && /^≈\$/.test(c.usd) && c.italic === 'italic']);
+      t.push([w + 'px …the grey line under it gives the dollar estimate instead of the rupees, no italics (b379)', c && /^≈\$/.test(c.grey) && !c.italic]);
+      t.push([w + 'px …Net Sales in rupees, with its dollars underneath (b380)', c && /₹/.test(c.net) && !/\$/.test(c.net) && /^≈?\$/.test(c.netEq)]);
+      t.push([w + 'px …Expenses −₹400 exact, with its dollars underneath (b380)', c && /−₹400/.test(c.exp) && !/≈₹/.test(c.exp) && /^−≈?\$/.test(c.expEq)]);
+      t.push([w + 'px …Pending Payments: grey line is the dollars', await pg.evaluate(() => /^≈?\$/.test(($('#totals .tcard.pend .tc-bal')||{}).textContent.trim()))]);
       t.push([w + 'px …Pending Payments leads with 2,000 ₹', await pg.evaluate(() => /^(₹2,000|2,000\s₹)/.test(($('#totals .tcard.pend .value')||{}).textContent || ''))]);
       t.push([w + 'px …and every card fits', await totFits(pg)]);
       await pg.screenshot({ path: shot('india-' + w), clip: await pg.evaluate(() => { const r = $('#totals').getBoundingClientRect(); return { x: 0, y: r.top + scrollY, width: innerWidth, height: r.height }; }) });
@@ -120,7 +126,8 @@ const API = 'http://api.test/';
       await pg.screenshot({ path: shot('modal-' + w) });
       await pg.selectOption('#pcSel', 'USD'); await pg.click('#pcSave'); await pg.waitForTimeout(800);
       c = await card(pg);
-      t.push([w + 'px chose USD: the totals lead with dollars again, no italic line', c && /^≈?\$/.test(c.big) && !c.usd]);
+      t.push([w + 'px chose USD: they switch places, dollars big and the rupees on the grey line', c && /^≈?\$/.test(c.big) && /₹/.test(c.grey)]);
+      t.push([w + 'px …and Net Sales / Expenses show rupees underneath', c && /\$/.test(c.net) && /₹/.test(c.netEq) && /₹/.test(c.expEq)]);
       // Europe, EUR first.
       await go(pg, 'region', 'rg_eu', 'wh_eu'); await pg.waitForTimeout(400);
       t.push([w + 'px the USD choice follows them to Croatia too', (await card(pg) || {}).big.indexOf('$') >= 0]);
