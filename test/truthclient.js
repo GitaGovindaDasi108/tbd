@@ -52,7 +52,7 @@ t.push(['report: Expenses ≈ −$20 (b308: a frozen rate is still an estimate)'
 
 // b377: with no choice made, a season whose regions all sell in euros leads with euros; the dollars follow in grey.
 T.setMe({ universal: true, grants: [], prefs: {} }); T.setUp(JSON.parse(JSON.stringify(base))); T.goTo('season'); T.renderTotals();
-t.push(['b377 default: euros lead, the dollar truth ($200) follows in grey', /Total Collections<\/div><div class="value">≈?[0-9,.]+\u00a0€<span class="tc-usd">≈\$200</.test(store['#totals'].innerHTML)]);
+t.push(['b378 default: euros lead, the dollar truth ($200) on the grey line', /Total Collections<\/div><div class="value">≈?[0-9,.]+ €<\/div>/.test(store['#totals'].innerHTML) && /tc-q3 sub tc-bal"><span class="tc-cur">≈\$200</.test(store['#totals'].innerHTML)]);
 T.setMe({ universal: true, grants: [], prefs: { promCur: 'USD' } });
 // Reopened: the rates go, and Italy counts at today's rate again.
 const open = JSON.parse(JSON.stringify(base)); open.regions[0].closedAt = ''; delete open.regions[0].rates;

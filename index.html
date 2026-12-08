@@ -315,7 +315,6 @@ tr.cbr-sub td{color:var(--muted)}
 .tc-hq .tc-q3{align-self:end} .tc-hq .tc-q4{align-self:end;max-width:52ch}
 .tc-q4 .tc-net, .tc-sm{font-family:'Marcellus',serif;font-size:clamp(15px,1.5vw,19px);color:var(--green);line-height:1.15}
 .tcard .tc-net, .tcard.usd .value.tc-net, .cbr td.usd{color:var(--net)}
-.tcard .tc-usd{display:block;font-family:inherit;font-style:italic;font-size:11.5px;color:#8a8275;font-weight:400;line-height:1.2;white-space:nowrap}
 @media (max-width:700px){
   .tc-coll{grid-template-columns:minmax(0,1fr);grid-template-areas:"q1" "q3" "q2" "q4"}
   .tc-coll.tc-hq{grid-template-areas:"q1" "q2" "q3" "q4"} .tc-hq .tc-q4{max-width:none}
@@ -2763,7 +2762,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b377</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b378</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh" data-act="whoami" id="whoBtn" style="display:none"></button>
@@ -7126,6 +7125,11 @@ function renderTotals(){
      inside a figure (b304, Gita): each figure keeps its " ·" with it. */
   const moneyBal=o=>{ const xs = Object.keys(o).filter(c=>Math.abs(o[c]) > 0.004).sort().map(c=>cashTrim(o[c],c));
     return xs.map((x,i)=>`<span class="tc-cur">${esc(x)}${i < xs.length-1 ? ' ·' : ''}</span>`).join(' '); };
+  /* b378 (Gita: "these things should just switch places when you change the
+     prominent currency"): under a figure in the prominent currency, the grey
+     line gives the dollars; where more than one currency came in, they follow. */
+  const swapLine = (o, usd) => { const n = Object.keys(o).filter(c=>Math.abs(o[c]) > 0.004).length;
+    return n ? `<span class="tc-cur">${esc(usd)}</span>` + (n > 1 ? '<br>' + moneyBal(o) : '') : ''; };
 
   // A Seller sees their own sales and cash, never the event's totals (b223).
   if(plainSeller()){ $('#totals').innerHTML = sellerTilesHTML(); return; }
@@ -7163,8 +7167,8 @@ function renderTotals(){
     })()}
     ${hideMoney() ? '' : `
     ${pendUsd > 0.004 ? `<div class="tcard pend"><div class="label">Pending Payments</div><div class="value">${(function(){ const u = (s.some(x=>dueUSD(x) > 0 && !usdExact(x)) ? '≈' : '') + '$' + usdT(pendUsd);
-        return inPC ? P(pSum(due), pEst(due)) + `<span class="tc-usd">${u}</span>` : u; })()}</div>
-      <div class="sub tc-bal">${moneyBal(due)}</div></div>` : ''}
+        return inPC ? P(pSum(due), pEst(due)) : u; })()}</div>
+      <div class="sub tc-bal">${inPC ? swapLine(due, (s.some(x=>dueUSD(x) > 0 && !usdExact(x)) ? '≈' : '') + '$' + usdT(pendUsd)) : moneyBal(due)}</div></div>` : ''}
     ${(function(){
       /* Total Collections in four parts (b295, Gita): on a computer the total top
          left, costs and donations top right, the currencies bottom left and Net
@@ -7185,7 +7189,8 @@ function renderTotals(){
       const cost = {}; cs.forEach(c=>{ if(Number(c.amt)) cost[c.cur]=(cost[c.cur]||0)+(Number(c.amt)||0); });
       const dons = {}; s.filter(x=>x.type==='DONATION' && received(x)).forEach(x=>legs(x).forEach(l=>{ if(l.amt) dons[l.cur]=(dons[l.cur]||0)+l.amt; }));
       const bkP = fromUSD(bk, PC), gotP = pSum(got), cuP = pSum(cost), duP = pSum(dons);
-      const D = (v, e, w) => !inPC ? D0(v, e) : P(w.v, w.e) + `<span class="tc-usd">${D0(v, e)}</span>`;
+      // b378 (Gita): the big figure and the grey line swap places; no italic dollars.
+      const D = (v, e, w) => !inPC ? D0(v, e) : P(w.v, w.e);
       const W = { tot:{v:gotP, e:pEst(got)}, cu:{v:-(cuP + (net0 ? bkP : 0)), e:pEst(cost) || (net0 && bk > 0.004)},
         du:{v:duP, e:pEst(dons)}, net:{v:gotP - cuP - duP - bkP, e:pEst(got) || pEst(cost) || pEst(dons) || bk > 0.004} };
       /* b329 (Gita, 3 Nov): no Cost of Books Sold line; what the books sold
@@ -7197,12 +7202,12 @@ function renderTotals(){
       <div class="tc-q2 sub">${cuS > 0.004 ? `<div class="sub-cost"><span class="tc-w">Expenses </span>${D(-cuS, eXS, W.cu)}</div>` : ''}${bkLine}${
         du ? `<div class="sub-don"><span class="tc-w">Donations </span>${D(du, s.some(x=>x.type==='DONATION' && received(x) && !usdExact(x)), W.du)}</div>` : ''}</div>
       <div class="tc-q3"><div class="label">Total Collections</div><div class="tc-sm">${D(totUsd, eC, W.tot)}</div></div>
-      <div class="tc-q4"><div class="label">Collections by Currency</div><div class="sub tc-bal">${moneyBal(got)||'nothing collected yet'}</div></div></div>`;
+      <div class="tc-q4"><div class="label">Collections by Currency</div><div class="sub tc-bal">${(inPC ? swapLine(got, D0(totUsd, eC)) : moneyBal(got))||'nothing collected yet'}</div></div></div>`;
       return `<div class="tcard usd tc-coll">
       <div class="tc-q1"><div class="label">Total Collections</div><div class="value">${D(totUsd, eC, W.tot)}</div></div>
       <div class="tc-q2 sub">${cuS > 0.004 ? `<div class="sub-cost"><span class="tc-w">Expenses </span>${D(-cuS, eXS, W.cu)}</div>` : ''}${net0 ? bkLine : ''}${
         du ? `<div class="sub-don"><span class="tc-w">Donations </span>${D(du, s.some(x=>x.type==='DONATION' && received(x) && !usdExact(x)), W.du)}</div>` : ''}</div>
-      <div class="tc-q3 sub tc-bal">${moneyBal(got)||'nothing collected yet'}</div>
+      <div class="tc-q3 sub tc-bal">${(inPC ? swapLine(got, D0(totUsd, eC)) : moneyBal(got))||'nothing collected yet'}</div>
       ${net0 ? `<div class="tc-q4"><div class="label">Net Sales</div><div class="tc-net">${D(net, eN || bk > 0.004, W.net)}</div></div>` : ''}</div>`;
     })()}
 `}`;
