@@ -59,7 +59,7 @@ const state = () => m.call({ action: 'getState', season: SA }).state;
 
     // 1. The totals bar uses the dollars received.
     const tot = await page.evaluate(() => {
-      const v = document.querySelector('#totals .tcard.usd .value'), u = v.querySelector('.tc-usd');   // b377: dollars in grey under the place's own currency
+      const v = document.querySelector('#totals .tcard.usd .value'), u = /\$/.test(v.textContent) ? null : document.querySelector('#totals .tcard.usd .tc-q3 .tc-cur');   // b379: dollars on the grey line when the place's own currency leads
       const shown = Number((u || v).textContent.replace(/[^0-9.]/g, ''));
       const want = tourSales().filter(received).reduce((a, x) => a + saleUsd(x), 0);
       const est = tourSales().filter(received).reduce((a, x) => a + legsUSD(x), 0);
