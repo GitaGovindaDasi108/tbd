@@ -219,6 +219,10 @@ tr.cbr-sub td{color:var(--muted)}
 .upi-addh input{width:100px;border:1px solid var(--line-d);border-radius:6px;padding:4px 6px;font-size:12.5px}
 .rc-files{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 .rc-sub{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:12px 0 2px}
+.rc-back{display:block;margin:0 0 6px;font-size:13px}
+.rc-places{display:flex;flex-direction:column;gap:2px;margin:4px 0 8px}
+.rc-place{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;font-size:13px}
+.rc-plink{border:0;background:none;padding:0;font:inherit;font-weight:700;color:var(--ink,inherit);text-decoration:underline;cursor:pointer;text-align:left}
 .rc-gap{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0;font-size:13px}
 .rc-gap.done{background:#F2F8F4;border-color:#CFE3D6}
 .rc-gap.lead{background:#FDF6EA;border-color:#EDD5A8}
@@ -2735,7 +2739,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b372</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b373</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh" data-act="whoami" id="whoBtn" style="display:none"></button>
@@ -6700,7 +6704,7 @@ function renderSideNav(fams){
   /* Reconcile (b359, practice; one screen under Event Admin since b360, Gita):
      the inventory team counts and forwards the books; the sales team sees the
      books and counts the money. */
-  if(RECON_ON && CUR_LEVEL==='event' && STATE && !byKey.reconcile) byKey.reconcile = `<button class="btn" data-act="reconcile">🧮 Reconcile</button>`;
+  if(RECON_ON && (CUR_LEVEL==='event' || (CUR_LEVEL==='region' && CUR_LOC)) && STATE && !byKey.reconcile) byKey.reconcile = `<button class="btn" data-act="reconcile">🧮 Reconcile</button>`;
   // Transfer Sales to an Event (b324, practice): Universal, under Advanced, at every level.
   if(WHMOVE_ON && isAdmin() && ME && !byKey.whmove) byKey.whmove = `<button class="btn" data-act="whmove">⇢ Transfer Sales to an Event</button>`;
   // Dates & Repeats (b255): for now, to fill in the places made before dates were asked.
@@ -11359,7 +11363,8 @@ function reconOpen(loc){ return reconRows(loc).filter(r=>(r.kind==='book' || r.k
 function reconFlagRow(loc){ const r = reconRows(loc).find(x=>x.kind==='note'); return r && r.answer==='flagged' ? r : null; }
 function reconPayRows(loc){ return reconRows(loc).filter(r=>r.kind==='pay'); }
 function mayCloseCount(){
-  if(!RECON_ON || CUR_LEVEL!=='event' || !STATE) return false;
+  // b373 (Gita: "I'd like to be able to reconcile regions too"): at a region, its warehouse.
+  if(!RECON_ON || !(CUR_LEVEL==='event' || CUR_LEVEL==='region') || !STATE || !CUR_LOC) return false;
   if(isClosedHere()) return false;
   return isAdmin() || STATE.role==='coordinator' || !!STATE.eventLead;
 }
@@ -11392,6 +11397,8 @@ function reconMethods(loc, extra){
 function reconGapNow(r){
   if(r.kind==='book'){
     if(r.counted > r.expected) return r.counted - r.expected;
+    // Counted and kept at the warehouse (b373): short by what the records hold over the count.
+    if(r.dest===r.location) return Math.min(0, r.counted - invQty(r.location, r.bookId));
     return -invQty(r.location, r.bookId);
   }
   const e = reconExpected(r.location)[r.ptype+'|'+r.cur] || 0;
@@ -11563,7 +11570,8 @@ function upiBoxHTML(loc, t, c){
 function reconSeesMoney(){ return !(STATE && STATE.inventoryOnly); }
 function ccDests(loc){
   const reg = currentRegion() || {}, dests = [];
-  if(reg.whLoc) dests.push({id:reg.whLoc, name: locName(reg.whLoc)});
+  // At the warehouse itself the counted books can just stay (b373).
+  if(reg.whLoc) dests.push({id:reg.whLoc, name: reg.whLoc===loc ? 'They stay here at ' + locName(loc) : locName(reg.whLoc)});
   (STATE.holders||[]).filter(h=>h.regionId===CUR_REGION && !h.archived).forEach(h=>dests.push({id:h.holderId, name:h.name}));
   eventsOfRegion(CUR_REGION).filter(e=>e.eventId!==loc && !e.closedAt).forEach(e=>dests.push({id:e.eventId, name:e.name}));
   return dests;
@@ -11574,7 +11582,8 @@ function ccFormHTML(loc){
   const titles = shelfBooks().filter(b=>invQty(loc, b.id) > 0 && !short.has(b.id));
   if(!titles.length) return '';
   const dests = ccDests(loc), last = reconCountRow(loc);
-  return `<div class="hint">Count the books left here and say where they are going. The counted books move there now.
+  const wh = isWarehouseLoc(loc);
+  return `<div class="hint">${wh ? 'Count the books here. They can stay here, or go somewhere else now.' : 'Count the books left here and say where they are going. The counted books move there now.'}
       If anything doesn't match, the difference stays here to reconcile; it never holds up the books.</div>
     ${last ? `<div class="warn">Already counted ${esc(new Date(last.ts).toLocaleString(LOCALE,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}${last.by?' by '+esc(last.by):''}. Count again only for books still here.</div>` : ''}
     <div class="field"><label>Where are the books going?</label>
@@ -11587,7 +11596,7 @@ function ccFormHTML(loc){
         <div class="cl-diff" data-for="${esc(b.id)}"></div></div>`).join('')}</div>
     <div id="ccSum" class="cl-sum"></div>
     <div class="field"><label>Note (optional)</label><input id="ccNote" type="text" placeholder="e.g. counted with Tulasi"></div>
-    <button class="btn btn-sm btn-primary" id="ccGo">Forward the books</button>`;
+    <button class="btn btn-sm btn-primary" id="ccGo">${wh ? 'Save the count' : 'Forward the books'}</button>`;
 }
 function ccWire(loc){
   if(!$('#ccGo')) return;
@@ -11618,13 +11627,70 @@ function ccWire(loc){
       st.recon.push({id:'tmpRc'+Date.now(), ts:when, location:loc, kind:'count', status:'done', by, dest, counted:0, expected:0});
       Object.keys(counts).forEach((bk,i)=>{
         const exp = invQty(loc, bk), got = counts[bk];
-        if(got!==exp) st.recon.push({id:ids[bk], ts:when, location:loc, kind:'book', bookId:bk, expected:exp, counted:got, status:'open', by});
+        if(got!==exp) st.recon.push({id:ids[bk], ts:when, location:loc, kind:'book', bookId:bk, expected:exp, counted:got, status:'open', by, dest});
+        // Kept at the warehouse (b373): only extra copies found change the shelf.
+        if(dest===loc){ if(got > exp) invSet(st, loc, bk, got); return; }
         invSet(st, dest, bk, invQty(dest, bk) + got);
         invSet(st, loc, bk, Math.max(0, exp - got));
       });
-    }, 'Books forwarded to ' + (dests.find(d=>d.id===dest)||{}).name, {keepOpen:true, onDone:()=>{}});
+    }, dest===loc ? 'Count saved' : 'Books forwarded to ' + (dests.find(d=>d.id===dest)||{}).name, {keepOpen:true, onDone:()=>{}});
     setTimeout(()=>reconModal(loc), 0);
   });
+}
+
+/* ---- A region's Reconcile adds up everything below it (b373, Gita: "if
+   mantra beats is reconciled, then that reconciled number should be
+   automatically fed to the warehouse reconciliation as it is inclusive of
+   everything below it") ----
+   Worked out on the phone from what is already saved; nothing more is written.
+   Books: the region's records, and the count = the records with every open
+   shortfall or extra (at the events and the warehouse) taken into account.
+   Money: each place's latest count of each method, or its records where it
+   has not been counted yet (named, so nothing is assumed silently). */
+function reconLatestPays(loc){
+  const m = {};
+  reconPayRows(loc).forEach(r=>{ const k = r.ptype+'|'+r.cur; if(!m[k] || new Date(r.ts) > new Date(m[k].ts)) m[k] = r; });
+  return m;
+}
+function reconRegionSum(regionId){
+  const locs = locsInRegion(regionId), wh = (regionById(regionId)||{}).whLoc;
+  const books = {}, money = {}, places = [];
+  const bk = id => books[id] = books[id] || {records:0, gap:0};
+  locs.forEach(l=>shelfBooks().forEach(b=>{ const q = invQty(l, b.id); if(q) bk(b.id).records += q; }));
+  locs.forEach(l=>{
+    reconOpen(l).filter(r=>r.kind==='book').forEach(r=>{ bk(r.bookId).gap += reconGapNow(r); });
+    const exp = reconExpected(l), last = reconLatestPays(l), keys = new Set(Object.keys(exp).concat(Object.keys(last)));
+    keys.forEach(k=>{ const e = Math.round((exp[k]||0)*100)/100; if(!e && !last[k]) return;
+      const x = money[k] = money[k] || {records:0, counted:0};
+      x.records += e; x.counted += last[k] ? Number(last[k].counted)||0 : e; });
+    const counted = !!reconCountRow(l), paid = Object.keys(last).length > 0, sold = Object.keys(exp).some(k=>Math.abs(exp[k])>=0.005);
+    const open = reconOpen(l).length, flag = !!reconFlagRow(l);
+    places.push({loc:l, wh: l===wh, counted, paid, sold, open, flag,
+      state: flag ? 'flag' : open ? 'open' : (counted && (paid || !sold)) ? 'done' : (counted || paid) ? 'part' : 'none'});
+  });
+  return {books, money, places};
+}
+function reconRegionHTML(regionId){
+  const S = reconRegionSum(regionId), seesMoney = reconSeesMoney();
+  const st = p => p.state==='done' ? '<span class="rc-ok">✓ Reconciled</span>' : p.state==='flag' ? '<b class="rc-bad">🚩 Flagged</b>'
+    : p.state==='open' ? `<b class="rc-bad">${p.open} to reconcile</b>` : p.state==='part' ? `<span class="rc-lead">${p.counted ? 'Money not counted yet' : 'Books not counted yet'}</span>`
+    : '<span class="rc-lead">Not counted yet</span>';
+  const ids = Object.keys(S.books).filter(id=>S.books[id].records || S.books[id].gap)
+    .sort((a,b)=>((bookById(a)||{}).name||a).localeCompare((bookById(b)||{}).name||b));
+  const diff = d => Math.abs(d) < 0.005 ? '<span class="cl-diff ok">✓</span>' : `<span class="cl-diff bad">${d>0?'+':'−'}${fmt(Math.abs(d))}</span>`;
+  const notYet = S.places.filter(p=>p.state==='none' || p.state==='part').map(p=>p.wh ? 'the warehouse' : locName(p.loc));
+  const mk = Object.keys(S.money).sort((a,b)=>(a.startsWith('Cash|')?0:1)-(b.startsWith('Cash|')?0:1) || a.localeCompare(b));
+  return `<div class="cash-sub">Whole region</div>
+    <div class="hint">Everything below this region added up: each event's count as it was reconciled, and the warehouse's own count below.</div>
+    <div class="rc-places">${S.places.map(p=>`<div class="rc-place"><button type="button" class="rc-plink" data-rcplace="${esc(p.loc)}">${esc(p.wh ? locName(p.loc) : locName(p.loc))}</button> ${st(p)}</div>`).join('')}</div>
+    ${notYet.length ? `<div class="hint">Not fully counted yet: ${notYet.map(esc).join(', ')}. Until then, their records stand in for the count.</div>` : ''}
+    ${ids.length ? `<div class="rc-row rc-head"><div>Books</div><div class="rc-n">Records</div><div class="rc-n">Counted</div><div class="rc-n">Diff</div></div>
+      ${ids.map(id=>{ const b = S.books[id]; return `<div class="rc-row"><div class="rc-m">${esc((bookById(id)||{name:id}).name)}</div>
+        <div class="rc-n">${b.records}</div><div class="rc-n">${b.records + b.gap}</div><div class="rc-n">${diff(b.gap)}</div></div>`; }).join('')}` : ''}
+    ${seesMoney && mk.length ? `<div class="rc-row rc-head"><div>Money</div><div class="rc-n">Records</div><div class="rc-n">Counted</div><div class="rc-n">Diff</div></div>
+      ${mk.map(k=>{ const [t, c] = k.split('|'), x = S.money[k], d = Math.round((x.counted - x.records)*100)/100;
+        return `<div class="rc-row"><div class="rc-m">${esc(t)} <span class="rc-cur">${esc(c)}</span></div>
+          <div class="rc-n">${esc(reconMoney(x.records, c))}</div><div class="rc-n">${esc(reconMoney(x.counted, c))}</div><div class="rc-n">${diff(d)}</div></div>`; }).join('')}` : ''}`;
 }
 
 /* ---- The sales team: count the money, answer the gaps ---- */
@@ -11655,15 +11721,18 @@ function reconModal(loc){
       ${statusTxt(r)}
     </div>`;
   };
+  const regionWide = isWarehouseLoc(loc) && regionOfLoc(loc);
   openModal(`
-    ${mHead('Reconcile ' + here)}
+    ${mHead('Reconcile ' + (regionWide ? ((regionById(regionWide)||{}).name || here) : here))}
     <div class="m-body">
-      <div class="cash-sub">Books</div>
-      ${(()=>{ const c = reconCountRow(loc); return c ? `<div class="hint">Books counted at close${c.by?' by '+esc(c.by):''} and sent to ${esc(locName(c.dest))}.</div>` : ''; })()}
+      ${!regionWide && loc!==CUR_LOC && isWarehouseLoc(CUR_LOC) ? `<button type="button" class="rc-plink rc-back" data-rcplace="${esc(CUR_LOC)}">‹ Whole region</button>` : ''}
+      ${regionWide ? reconRegionHTML(regionWide) : ''}
+      <div class="cash-sub">${regionWide ? 'Warehouse books' : 'Books'}</div>
+      ${(()=>{ const c = reconCountRow(loc); return c ? `<div class="hint">Books counted${isWarehouseLoc(loc)?'':' at close'}${c.by?' by '+esc(c.by):''}${c.dest===loc ? ', kept here' : ' and sent to '+esc(locName(c.dest))}.</div>` : ''; })()}
       ${canCount ? ccFormHTML(loc) : ''}
       ${books.length ? `<div class="rc-sub">To reconcile</div>${books.map(gapRow).join('')}`
         : reconCountRow(loc) ? '<div class="cl-ok">Every title matched.</div>' : (canCount && ccFormHTML(loc)) ? '' : '<div class="cash-empty">The books have not been counted yet.</div>'}
-      ${seesMoney ? `<div class="cash-sub">Money</div>
+      ${seesMoney ? `<div class="cash-sub">${regionWide ? 'Warehouse money' : 'Money'}</div>
       <div class="hint">Count the cash in the box (leave out any change float) and check each statement: GPay and every other method.</div>
       <div class="rc-row rc-head"><div>Method</div><div class="rc-n">Records</div><div class="rc-n">Counted</div><div class="rc-n">Diff</div></div>
       <div id="rcPay">${methods.map(m=>{ const prev = pays.find(r=>r.ptype===m.ptype && r.cur===m.cur);
@@ -11693,6 +11762,11 @@ function reconModal(loc){
     </div>
     <div class="m-foot">${open.length ? `<button class="btn btn-ghost" onclick="closeModal()">Remind me later</button>` : ''}</div>`, true);
   ccWire(loc);
+  // A place in the whole-region list opens its own Reconcile (b373).
+  document.querySelector('#modal .m-body').addEventListener('click', e=>{
+    const p = e.target.closest('[data-rcplace]'); if(!p || p.dataset.rcplace===loc) return;
+    e.preventDefault(); reconModal(p.dataset.rcplace);
+  });
   // 🗑 on a screenshot kept with a saved money count (b370).
   document.querySelector('#modal .m-body').addEventListener('click', async e=>{
     const del = e.target.closest('[data-rcfdel]'); if(!del) return;
@@ -11820,7 +11894,9 @@ function reconRemind(){
 /* At an event: a line saying the count is done and what is left to reconcile. */
 function reconBar(){
   let bar = document.getElementById('reconBar');
-  const show = RECON_ON && STATE && CUR_LEVEL==='event' && (reconCountRow(CUR_LOC) || reconPayRows(CUR_LOC).length);
+  // At a region (b373): the issues of every place in it, each named.
+  const locs = CUR_LEVEL==='region' && CUR_REGION ? locsInRegion(CUR_REGION) : [CUR_LOC];
+  const show = RECON_ON && STATE && (CUR_LEVEL==='event' || CUR_LEVEL==='region') && CUR_LOC && locs.some(l=>reconCountRow(l) || reconPayRows(l).length || reconFlagRow(l));
   if(!show){ if(bar) bar.remove(); return; }
   if(!bar){ bar = document.createElement('div'); bar.id = 'reconBar'; bar.className = 'recon-bar';
     const main = document.querySelector('main'), pb = document.getElementById('practiceBar');
@@ -11829,19 +11905,20 @@ function reconBar(){
      the page. As they are fixed, the errors should shift"): each open issue is
      listed here, and the list is drawn again with the page, so a fixed one drops off. */
   const seesMoney = reconSeesMoney();
-  const open = reconOpen(CUR_LOC).filter(r=>seesMoney || r.kind==='book'), counted = reconPayRows(CUR_LOC).length > 0;
+  const open = [].concat(...locs.map(l=>reconOpen(l))).filter(r=>seesMoney || r.kind==='book'), counted = reconPayRows(CUR_LOC).length > 0;
   const issue = r => {
     const g = reconGapNow(r);
     const what = r.kind==='book' ? esc((bookById(r.bookId)||{name:r.bookId}).name) : esc(r.ptype)+' <span class="rc-cur">'+esc(r.cur)+'</span>';
     const gap = r.kind==='book' ? (g<0 ? Math.abs(g)+' missing' : g>0 ? g+' extra' : 'explained, to confirm')
       : Math.abs(g)<0.5 ? 'explained, to confirm' : reconMoney(Math.abs(g), r.cur)+(g<0?' short':' over');
-    return `<li><button type="button" class="rb-issue" data-act="reconcile"><b>${what}</b>: ${esc(gap)}${r.status==='lead' ? ' <i>(with the Regional Lead)</i>' : ''}</button></li>`;
+    const at = r.location!==CUR_LOC ? esc(locName(r.location)) + ' · ' : '';
+    return `<li><button type="button" class="rb-issue" data-act="reconcile">${at}<b>${what}</b>: ${esc(gap)}${r.status==='lead' ? ' <i>(with the Regional Lead)</i>' : ''}</button></li>`;
   };
-  const flag = reconFlagRow(CUR_LOC);
+  const flag = locs.map(l=>reconFlagRow(l)).find(Boolean);
   const todo = open.length || (!counted && seesMoney) || flag;
   bar.className = 'recon-bar' + (todo ? ' todo' : ' done');
   bar.innerHTML = `<div class="rb-main">${flag ? '<div>🚩 <b>Flagged</b>'+(flag.answeredBy?' by '+esc(flag.answeredBy):'')+'</div>' : ''}${open.length ? `<b>To reconcile (${open.length})</b><ul class="rb-list">${open.map(issue).join('')}</ul>` : ''}
-      ${!counted && seesMoney ? `<div>${open.length ? '' : '<b>Books counted at close.</b> '}The money still needs counting.</div>`
+      ${!counted && seesMoney ? (CUR_LEVEL==='region' ? '<div>The warehouse\'s money still needs counting.</div>' : `<div>${open.length ? '' : '<b>Books counted at close.</b> '}The money still needs counting.</div>`)
         : !open.length ? '<b>Reconciled.</b> Books and money match or are explained.' : ''}</div>
     <button class="btn btn-sm ${todo?'btn-primary':'btn-ghost'}" data-act="reconcile">${todo ? 'Reconcile' : 'View'}</button>`;
 }
