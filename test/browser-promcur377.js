@@ -7,7 +7,7 @@ const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){
 const fs = require('fs'), path = require('path'), os = require('os');
 const ROOT = path.join(__dirname, '..');
 require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server', 'build.cjs')], { stdio: 'ignore' });
-const shot = n => path.join(os.tmpdir(), 'tbs-b378-' + n + '.png');
+const shot = n => path.join(os.tmpdir(), 'tbs-b379-' + n + '.png');
 const API = 'http://api.test/';
 
 (async () => {
@@ -111,7 +111,7 @@ const API = 'http://api.test/';
       await go(pg, 'event', 'rg_in', 'ev_k'); await pg.waitForTimeout(500);
       let c = await card(pg);
       t.push([w + 'px India (Rupees only): Total Collections leads with 17,500 ₹', c && /^(₹17,500|17,500\s₹)$/.test(c.big)]);
-      t.push([w + 'px …the grey line under it gives the dollar estimate instead of the rupees, no italics (b378)', c && /^≈\$/.test(c.grey) && !c.italic]);
+      t.push([w + 'px …the grey line under it gives the dollar estimate instead of the rupees, no italics (b379)', c && /^≈\$/.test(c.grey) && !c.italic]);
       t.push([w + 'px …Net Sales shows rupees only', c && /₹/.test(c.net) && !/\$/.test(c.net)]);
       t.push([w + 'px …Pending Payments: grey line is the dollars', await pg.evaluate(() => /^≈?\$/.test(($('#totals .tcard.pend .tc-bal')||{}).textContent.trim()))]);
       t.push([w + 'px …Pending Payments leads with 2,000 ₹', await pg.evaluate(() => /^(₹2,000|2,000\s₹)/.test(($('#totals .tcard.pend .value')||{}).textContent || ''))]);

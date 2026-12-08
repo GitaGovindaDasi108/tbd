@@ -2762,7 +2762,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b378</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b379</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh" data-act="whoami" id="whoBtn" style="display:none"></button>
@@ -7125,7 +7125,7 @@ function renderTotals(){
      inside a figure (b304, Gita): each figure keeps its " ·" with it. */
   const moneyBal=o=>{ const xs = Object.keys(o).filter(c=>Math.abs(o[c]) > 0.004).sort().map(c=>cashTrim(o[c],c));
     return xs.map((x,i)=>`<span class="tc-cur">${esc(x)}${i < xs.length-1 ? ' ·' : ''}</span>`).join(' '); };
-  /* b378 (Gita: "these things should just switch places when you change the
+  /* b379 (Gita: "these things should just switch places when you change the
      prominent currency"): under a figure in the prominent currency, the grey
      line gives the dollars; where more than one currency came in, they follow. */
   const swapLine = (o, usd) => { const n = Object.keys(o).filter(c=>Math.abs(o[c]) > 0.004).length;
@@ -7189,7 +7189,7 @@ function renderTotals(){
       const cost = {}; cs.forEach(c=>{ if(Number(c.amt)) cost[c.cur]=(cost[c.cur]||0)+(Number(c.amt)||0); });
       const dons = {}; s.filter(x=>x.type==='DONATION' && received(x)).forEach(x=>legs(x).forEach(l=>{ if(l.amt) dons[l.cur]=(dons[l.cur]||0)+l.amt; }));
       const bkP = fromUSD(bk, PC), gotP = pSum(got), cuP = pSum(cost), duP = pSum(dons);
-      // b378 (Gita): the big figure and the grey line swap places; no italic dollars.
+      // b379 (Gita): the big figure and the grey line swap places; no italic dollars.
       const D = (v, e, w) => !inPC ? D0(v, e) : P(w.v, w.e);
       const W = { tot:{v:gotP, e:pEst(got)}, cu:{v:-(cuP + (net0 ? bkP : 0)), e:pEst(cost) || (net0 && bk > 0.004)},
         du:{v:duP, e:pEst(dons)}, net:{v:gotP - cuP - duP - bkP, e:pEst(got) || pEst(cost) || pEst(dons) || bk > 0.004} };
