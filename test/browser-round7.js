@@ -59,7 +59,8 @@ const state = () => m.call({ action: 'getState', season: SA }).state;
 
     // 1. The totals bar uses the dollars received.
     const tot = await page.evaluate(() => {
-      const shown = Number(document.querySelector('#totals .tcard.usd .value').textContent.replace(/[^0-9.]/g, ''));
+      const v = document.querySelector('#totals .tcard.usd .value'), u = v.querySelector('.tc-usd');   // b377: dollars in grey under the place's own currency
+      const shown = Number((u || v).textContent.replace(/[^0-9.]/g, ''));
       const want = tourSales().filter(received).reduce((a, x) => a + saleUsd(x), 0);
       const est = tourSales().filter(received).reduce((a, x) => a + legsUSD(x), 0);
       return { shown, want: Math.round(want * 100) / 100, est: Math.round(est * 100) / 100 };
