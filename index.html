@@ -2741,7 +2741,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b374</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b375</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh" data-act="whoami" id="whoBtn" style="display:none"></button>
@@ -8532,7 +8532,9 @@ function groupBundles(list){
     const head=members[0];
     // Sum every member's legs into combined p1/p2 so amountLabel/totalLabel work.
     const legSum={};
-    members.forEach(m=>legs(m).forEach(l=>{ if(l.amt){ const k=l.type+'|'+l.cur; legSum[k]=(legSum[k]||0)+l.amt; } }));
+    // A Gift leg has no amount but must survive the merge (b375), or a gifted
+    // multiple-book sale loses its "Gift" and the log's Gift filters skip it.
+    members.forEach(m=>legs(m).forEach(l=>{ if(l.amt || l.type==='Gift'){ const k=l.type+'|'+(l.type==='Gift'?'':l.cur); legSum[k]=(legSum[k]||0)+(Number(l.amt)||0); } }));
     const merged=Object.keys(legSum).map(k=>{ const [type,cur]=k.split('|'); return {type,cur,amt:Math.round(legSum[k]*100)/100}; });
     const dueamt=members.reduce((t,m)=>t+(Number(m.dueamt)||0),0);
     // The balance lives on one member; take its currency, not member 0's, since
@@ -11402,7 +11404,7 @@ function reconMethods(loc, extra){
 function reconGapNow(r){
   if(r.kind==='book'){
     if(r.counted > r.expected) return r.counted - r.expected;
-    // Counted and kept at the warehouse (b373): short by what the records hold over the count.
+    // Counted and kept at the warehouse (b375): short by what the records hold over the count.
     if(r.dest===r.location) return Math.min(0, r.counted - invQty(r.location, r.bookId));
     return -invQty(r.location, r.bookId);
   }
@@ -11575,7 +11577,7 @@ function upiBoxHTML(loc, t, c){
 function reconSeesMoney(){ return !(STATE && STATE.inventoryOnly); }
 function ccDests(loc){
   const reg = currentRegion() || {}, dests = [];
-  // At the warehouse itself the counted books can just stay (b373).
+  // At the warehouse itself the counted books can just stay (b375).
   if(reg.whLoc) dests.push({id:reg.whLoc, name: reg.whLoc===loc ? 'They stay here at ' + locName(loc) : locName(reg.whLoc)});
   (STATE.holders||[]).filter(h=>h.regionId===CUR_REGION && !h.archived).forEach(h=>dests.push({id:h.holderId, name:h.name}));
   eventsOfRegion(CUR_REGION).filter(e=>e.eventId!==loc && !e.closedAt).forEach(e=>dests.push({id:e.eventId, name:e.name}));
@@ -11633,7 +11635,7 @@ function ccWire(loc){
       Object.keys(counts).forEach((bk,i)=>{
         const exp = invQty(loc, bk), got = counts[bk];
         if(got!==exp) st.recon.push({id:ids[bk], ts:when, location:loc, kind:'book', bookId:bk, expected:exp, counted:got, status:'open', by, dest});
-        // Kept at the warehouse (b373): only extra copies found change the shelf.
+        // Kept at the warehouse (b375): only extra copies found change the shelf.
         if(dest===loc){ if(got > exp) invSet(st, loc, bk, got); return; }
         invSet(st, dest, bk, invQty(dest, bk) + got);
         invSet(st, loc, bk, Math.max(0, exp - got));
@@ -11767,7 +11769,7 @@ function reconModal(loc){
     </div>
     <div class="m-foot">${open.length ? `<button class="btn btn-ghost" onclick="closeModal()">Remind me later</button>` : ''}</div>`, true);
   ccWire(loc);
-  // A place in the whole-region list opens its own Reconcile (b373).
+  // A place in the whole-region list opens its own Reconcile (b375).
   document.querySelector('#modal .m-body').addEventListener('click', e=>{
     const p = e.target.closest('[data-rcplace]'); if(!p || p.dataset.rcplace===loc) return;
     e.preventDefault(); reconModal(p.dataset.rcplace);
@@ -11899,7 +11901,7 @@ function reconRemind(){
 /* At an event: a line saying the count is done and what is left to reconcile. */
 function reconBar(){
   let bar = document.getElementById('reconBar');
-  // At a region (b373): the issues of every place in it, each named.
+  // At a region (b375): the issues of every place in it, each named.
   const locs = CUR_LEVEL==='region' && CUR_REGION ? locsInRegion(CUR_REGION) : [CUR_LOC];
   const show = RECON_ON && STATE && (CUR_LEVEL==='event' || CUR_LEVEL==='region') && CUR_LOC && locs.some(l=>reconCountRow(l) || reconPayRows(l).length || reconFlagRow(l));
   if(!show){ if(bar) bar.remove(); return; }
