@@ -9,6 +9,7 @@ import { makeGoogle, makeWebCache } from './google.js';
 import { makeAuth } from './auth.js';
 import * as people from './people.js';
 import { makeExpenses } from './expenses.js';
+import { makeNotify } from './notify.js';
 
 // Where the exchange rates come from (the first source Code.gs tries).
 export const RATES_URL = 'https://open.er-api.com/v6/latest/USD';
@@ -122,6 +123,9 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       return r;
     } });
 
+  /* Notifications and their emails (b382). */
+  const notify = makeNotify({ app, auth, people, places: () => places(), expenses, kv, practice: !!practice, fetchImpl, liveUrl, liveSecret });
+
   /* ---- View as (b238, the practice space only) ----
      Universal sees the app as someone else would: a person (with their own
      roles), or a role at a place nobody holds. The page sends "va"; for that
@@ -179,6 +183,11 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     if (action === 'practiceAccess') return reply(practiceAccess(p));
     // Reading the records with the read-only key (b253): never a change.
     if (action === 'readOnly') return reply(readOnly(p));
+    // The practice server's notification emails, for Google to send with the live ones (b382).
+    if (action === 'practiceMail') {
+      if (!practiceSecret || String(p.secret || '') !== practiceSecret) return reply({ ok: false, error: 'Not allowed.' });
+      try { return reply({ ok: true, result: notify.fromPractice(p.mails) }); } catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
+    }
     // The practice server fills itself from live the first time it is used.
     if (practice && !kv.getProp('practiceSeeded') && liveUrl && liveSecret) {
       try { await practiceReset(); } catch (err) { console.log('practice copy: ' + err); }
@@ -207,7 +216,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     }
     if (action === 'signOut') { auth.signOut(p.s); return reply({ ok: true }); }
     // Google's spreadsheet side, calling in with the shared secret.
-    if (/^(reportExport|reportWriteBack|reportImport|reportState)$/.test(action)) return reply(bridge(p));
+    if (/^(reportExport|reportWriteBack|reportImport|reportState|mailTake)$/.test(action)) return reply(bridge(p));
     // A phone still pointed at Google, passed on by Google (Phase 3): answered as it always was.
     if (action === 'relay') return relay(p);
     const linkKey = String(p.k || '').trim();
@@ -228,6 +237,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
         places: { seasons: P.raw.seasons, regions: P.raw.regions, events: P.raw.events } } });
     }
     if (action === 'ping') {                                       // the revision number, nothing more
+      // Notification emails are worked out now and then, on someone's ping (b382).
+      try { await notify.tick(false); } catch (err) { console.log('mail tick: ' + err); }
       const out = answer(e);
       // ...and, for someone who can give logins, how many sign-in requests are waiting.
       if (!me) return out;
@@ -243,6 +254,12 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     }
     if (!linkKey && !me) {
       return reply({ ok: false, signIn: true, error: 'Please sign in with Google to use the app.' });
+    }
+    /* What waits on me (b382): requests made of me and my To Do, in every role I hold. Read only. */
+    if (action === 'notices') {
+      if (!me) return reply({ ok: false, error: 'Sign in to see your notifications.' });
+      try { return reply({ ok: true, result: { items: notify.forPerson(me), mail: (auth.prefsOf(me) || {}).mail || '' } }); }
+      catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
     }
     // Permissions (b234): Universal reads and changes the table.
     if (!linkKey && /^perm(Get|Set)$/.test(action)) {
@@ -543,6 +560,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     // Their own settings, e.g. the order they like the books in (b243).
     if (action === 'setMyPref') { if (!me) throw new Error('Sign in to keep your own settings.'); auth.setPref(me, p.key, p.value);
       if (p.key === 'sheets') kv.setProp('shareDirty', '1');        // b355: their spreadsheets are shared, or not, on the next pass
+      if (p.key === 'mail') notify.baseline(me, p.value);            // b382: email starts from what is waiting now
       return meInfo(me); }
     if (action === 'emergencyLink') {
       const id = String(p.eventId || '');
@@ -614,6 +632,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     try {
       app.sheetMemoClear_(); app.setSeasonContext_('');
       app.flushStockMoves_();
+      // Notification emails (b382): made now, and handed to Google to send (at most what its daily allowance has left).
+      if (p.action === 'mailTake') { notify.queue(notify.check(true)); return { ok: true, result: notify.take(p.max) }; }
       if (p.action === 'reportImport') return { ok: true, result: reportImport(p) };
       if (p.action === 'reportState') return { ok: true, result: reportState(p) };
       return { ok: true, result: p.action === 'reportExport' ? reportExport(String(p.mode || 'tick')) : reportWriteBack(p.back || {}) };
