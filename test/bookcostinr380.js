@@ -25,6 +25,21 @@ BC.sales.s2 = { u: 4.5, o: { USD: 4.5 } };
 T.renderTotals();
 const h2 = store['#totals'].innerHTML, exp2 = (h2.match(/Expenses <\/span>([^<]*)</) || [])[1] || '';
 t.push(['a bill paid in dollars still converts, with ≈', /^−≈₹/.test(exp2)]);
+/* b381 (Gita, 8 Dec): "In totals by payment type --- expenses are showing in
+   dollars. Expenses should show in the currency they were entered in." */
+BC.sales.s2 = { u: 4.5, o: { INR: 361.22 } };
+store['#payBody'] = store['#payBody'] || { innerHTML: '' };
+T.renderPayments('#payBody');
+const ph = store['#payBody'].innerHTML.replace(/\s+/g, ' ');
+const cellsAfter = lab => { const i = ph.indexOf('>' + lab + '</div>'); if (i < 0) return []; return (ph.slice(i).match(/<div class="ptg-t[^"]*">(?:<span class="z">)?[^<]*/g) || []).slice(0, 3).map(x => x.replace(/<[^>]+>/g, '')); };
+const expRow = cellsAfter('Expenses'), netRow = cellsAfter('Net Sales');
+console.log('   payment-type expenses:', expRow.join(' | '), '  net:', netRow.join(' | '));
+t.push(['b381 Totals by Payment Type: Expenses in rupees (−1,122.44 under INR)', expRow[0] === '−1,122.44']);
+t.push(['…nothing in the USD column, and the books keep their own dollars ($14.00)', expRow[1] === '0' && /\$14\.00$/.test(expRow[2])]);
+t.push(['…Net Sales in rupees 4,300 − 1,122.44 = 3,177.56', netRow[0] === '3,177.56' && netRow[1] === '0']);
+const rep = T.buildReport ? String(T.buildReport('cash') || '') : '';
+console.log('   report expenses line:', (rep.match(/Expenses[^\n]*/) || [''])[0]);
+t.push(['…WhatsApp report Expenses line is in rupees too', /Expenses[^\n]*−₹\s?1,?122\.44/.test(rep)]);
 t.forEach(([n, ok]) => console.log((ok ? 'PASS ' : 'FAIL ') + n));
 const bad = t.filter(x => !x[1]).length;
 console.log(bad ? bad + ' failed' : 'all ' + t.length + ' passed');
