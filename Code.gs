@@ -243,7 +243,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b372';
+var SERVER_BUILD = 'b374';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -2123,12 +2123,20 @@ function reconId_(want) {
 }
 
 /* The inventory team's count. counts = { bookId: n }, to = where the books go. */
+/* Reconcile works at an event, and at a region's warehouse (b373, Gita: "I'd
+   like to be able to reconcile regions too"). */
+function reconPlaceOk_(loc) {
+  if (eventById_(loc)) return true;
+  return regionsOrdered_().some(function (r) { return r.whLoc === loc; });
+}
 function doCloseCount(p, who) {
   var loc = String(p.location || '');
-  if (!eventById_(loc)) throw new Error('Count at Close is for an event.');
+  if (!reconPlaceOk_(loc)) throw new Error('Count at Close is for an event or a region.');
+  // At a warehouse the counted books can simply stay where they are.
+  var stay = !eventById_(loc) && String(p.dest || '') === loc;
   if (isClosedLoc_(loc)) throw new Error(locLabel_(loc) + ' is closed. Reopen it first.');
   var to = String(p.dest || '');
-  if (!to || to === loc) throw new Error('Choose where the books are going.');
+  if (!to || (to === loc && !stay)) throw new Error('Choose where the books are going.');
   if (who && who.role !== 'admin' && regionOfAnyLoc_(to) !== regionOfLoc_(loc)) {
     throw new Error('The books can go anywhere in this region. Ask Universal to send them further.');
   }
@@ -2156,7 +2164,7 @@ function doCloseCount(p, who) {
     });
     saveInvMap_(map);
   }
-  if (moves.length) doTransferMulti({ moves: moves, note: 'Count at Close' + (p.note ? ' — ' + String(p.note).slice(0, 200) : '') });
+  if (moves.length && !stay) doTransferMulti({ moves: moves, note: 'Count at Close' + (p.note ? ' — ' + String(p.note).slice(0, 200) : '') });
   reconEnsure_();
   // A recount replaces the open book gaps of an earlier count here.
   objectsOf_('_recon').forEach(function (r) {
@@ -2181,7 +2189,7 @@ function doCloseCount(p, who) {
    Every method counts, a match too, so the record shows it was checked. */
 function doReconPay(p) {
   var loc = String(p.location || '');
-  if (!eventById_(loc)) throw new Error('Counting the money is for an event.');
+  if (!reconPlaceOk_(loc)) throw new Error('Counting the money is for an event or a region.');
   var items = (p.items || []).map(function (it) {
     return { id: it.id, files: String(it.files || '').split(/\s+/).filter(function (f) { return /^n_[a-z0-9]{4,20}$/.test(f); }).join(' ').slice(0, 600),
              ptype: String(it.ptype || '').slice(0, 60), cur: String(it.cur || '').toUpperCase().slice(0, 6),
@@ -2221,7 +2229,7 @@ function doReconFileDel(p) {
    Kept as a single 'note' row; saving again replaces the text. */
 function doReconNote(p) {
   var loc = String(p.location || '');
-  if (!eventById_(loc)) throw new Error('Reconcile notes are for an event.');
+  if (!reconPlaceOk_(loc)) throw new Error('Reconcile notes are for an event or a region.');
   /* The event's one Flag (b367, Gita: "When something can't be resolved, there
      should be a flag button, and that flag will (when we create the comms
      system) be sent to someone specific"): kept on this same row, so a flag
@@ -5217,7 +5225,7 @@ function readState() {
       reconAll_().forEach(function (r) {
         var keep = (r.kind === 'note' && r.answer === 'flagged') ||
           (r.kind === 'book' && r.status !== 'done' && r.counted < r.expected &&
-           getQty_(rInv || (rInv = loadInvMap_()), r.location, r.bookId) > 0);
+           getQty_(rInv || (rInv = loadInvMap_()), r.location, r.bookId) > (r.dest === r.location ? Number(r.counted) || 0 : 0));
         if (!keep) return;
         var o = out[r.location] || (out[r.location] = { owed: 0, undelivered: 0 });
         o.recon = (o.recon || 0) + 1;
@@ -10925,7 +10933,7 @@ function describe_(action, p, result, moves, who) {
     case 'setDriveFolder': case 'setSeasonFolder': d = { text: 'Changed where the spreadsheets are filed' }; break;
     case 'descriptionsSheet': d = { text: 'Made the AI Descriptions spreadsheet' }; break;
     case 'closeCount':
-      d = { text: 'Count at Close at ' + locLabel_(p.location) + ': books forwarded to ' + locLabel_(p.dest) +
+      d = { text: 'Count at Close at ' + locLabel_(p.location) + (p.dest === p.location ? ': books counted, kept there' : ': books forwarded to ' + locLabel_(p.dest)) +
                   (result && result.gaps ? ' (' + plural_(result.gaps, 'title') + ' to reconcile)' : ' (everything matched)') }; break;
     case 'reconPay': d = { text: 'Counted the money at ' + locLabel_(p.location) }; break;
     case 'reconFileDel': d = { text: 'Deleted a screenshot from the money count at ' + locLabel_(p.location) }; break;
