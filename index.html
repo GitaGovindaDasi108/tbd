@@ -315,6 +315,7 @@ tr.cbr-sub td{color:var(--muted)}
 .tc-hq .tc-q3{align-self:end} .tc-hq .tc-q4{align-self:end;max-width:52ch}
 .tc-q4 .tc-net, .tc-sm{font-family:'Marcellus',serif;font-size:clamp(15px,1.5vw,19px);color:var(--green);line-height:1.15}
 .tcard .tc-net, .tcard.usd .value.tc-net, .cbr td.usd{color:var(--net)}
+.tcard .tc-eq{display:block;font-size:11px;color:var(--muted,#7a7368);font-weight:400;line-height:1.2;white-space:nowrap}
 @media (max-width:700px){
   .tc-coll{grid-template-columns:minmax(0,1fr);grid-template-areas:"q1" "q3" "q2" "q4"}
   .tc-coll.tc-hq{grid-template-areas:"q1" "q2" "q3" "q4"} .tc-hq .tc-q4{max-width:none}
@@ -2762,7 +2763,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b379</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b380</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh" data-act="whoami" id="whoBtn" style="display:none"></button>
@@ -7185,30 +7186,46 @@ function renderTotals(){
          none where every currency counts at what it actually fetched. */
       const eC = s.some(x=>received(x) && !usdExact(x)), eX = cs.some(c=>!usdCostExact(c)), eN = eC || eX;
       const D0 = (v, e) => (Math.round(v*100) < 0 ? '−' : '') + (e ? '≈' : '') + '$' + usdT(Math.abs(v));
-      /* In the prominent currency (b377): its own figure, dollars after it in grey italics. */
       const cost = {}; cs.forEach(c=>{ if(Number(c.amt)) cost[c.cur]=(cost[c.cur]||0)+(Number(c.amt)||0); });
       const dons = {}; s.filter(x=>x.type==='DONATION' && received(x)).forEach(x=>legs(x).forEach(l=>{ if(l.amt) dons[l.cur]=(dons[l.cur]||0)+l.amt; }));
-      const bkP = fromUSD(bk, PC), gotP = pSum(got), cuP = pSum(cost), duP = pSum(dons);
+      /* The books' cost in the currency their bills were paid in (b380, Gita:
+         "Printing and shipping of seasons was not done in dollars it was done
+         in rupees"): exact in rupees when the bills were in rupees. */
+      const bkO = {}; let bkU = 0;
+      cs0.filter(c=>c.bc).forEach(c=>{ const o = c.o, ks = o ? Object.keys(o).filter(k=>Number(o[k])) : [];
+        if(ks.length) ks.forEach(k=>{ bkO[k] = (bkO[k]||0) + Number(o[k]); }); else bkU += Number(c.amt)||0; });
+      if(bkU > 0.004) bkO.USD = (bkO.USD||0) + bkU;
+      // Each figure worked out in a given currency: exact where every amount was in it.
+      const Wof = K => { const sm = o => Object.keys(o).reduce((t,c)=>t+convCur(o[c], c, K), 0), es = o => Object.keys(o).some(c=>c!==K && Math.abs(o[c])>0.004);
+        const g = sm(got), c = sm(cost), d = sm(dons), b = sm(bkO), bE = es(bkO);
+        return { tot:{v:g, e:es(got)}, cu:{v:-(c + (net0 ? b : 0)), e:es(cost) || (net0 && bE)},
+          du:{v:d, e:es(dons)}, net:{v:g - c - d - b, e:es(got) || es(cost) || es(dons) || bE} }; };
+      const W = Wof(PC);
       // b379 (Gita): the big figure and the grey line swap places; no italic dollars.
       const D = (v, e, w) => !inPC ? D0(v, e) : P(w.v, w.e);
-      const W = { tot:{v:gotP, e:pEst(got)}, cu:{v:-(cuP + (net0 ? bkP : 0)), e:pEst(cost) || (net0 && bk > 0.004)},
-        du:{v:duP, e:pEst(dons)}, net:{v:gotP - cuP - duP - bkP, e:pEst(got) || pEst(cost) || pEst(dons) || bk > 0.004} };
+      /* b380 (Gita: "net sales and expenses should still have their equivalents
+         underneath"): dollars under a figure in the place's currency; in dollars,
+         the place's own currency underneath. */
+      const NC = promCurs()[0], eqCur = inPC ? 'USD' : (NC && NC!=='USD' && fromUSD(1, NC) > 0 ? NC : '');
+      const WN = eqCur && eqCur!=='USD' ? Wof(eqCur) : null;
+      const EQ = (v, e, k) => !eqCur ? '' : `<span class="tc-eq">${eqCur==='USD' ? D0(v, e)
+        : (Math.round(WN[k].v*100) < 0 ? '−' : '') + (WN[k].e ? '≈' : '') + cashTrim(Math.abs(WN[k].v), eqCur)}</span>`;
       /* b329 (Gita, 3 Nov): no Cost of Books Sold line; what the books sold
          cost is part of Expenses, for those who see Net Sales. */
       const cuS = cu + (net0 ? bk : 0), eXS = eX || (net0 && bk > 0.004);
       const bkLine = '';
       if(isHQ() && net0) return `<div class="tcard usd tc-coll tc-hq">
-      <div class="tc-q1"><div class="label">Net Sales</div><div class="value tc-net">${D(net, eN, W.net)}</div></div>
-      <div class="tc-q2 sub">${cuS > 0.004 ? `<div class="sub-cost"><span class="tc-w">Expenses </span>${D(-cuS, eXS, W.cu)}</div>` : ''}${bkLine}${
+      <div class="tc-q1"><div class="label">Net Sales</div><div class="value tc-net">${D(net, eN, W.net)}</div>${EQ(net, eN, 'net')}</div>
+      <div class="tc-q2 sub">${cuS > 0.004 ? `<div class="sub-cost"><span class="tc-w">Expenses </span>${D(-cuS, eXS, W.cu)}${EQ(-cuS, eXS, 'cu')}</div>` : ''}${bkLine}${
         du ? `<div class="sub-don"><span class="tc-w">Donations </span>${D(du, s.some(x=>x.type==='DONATION' && received(x) && !usdExact(x)), W.du)}</div>` : ''}</div>
       <div class="tc-q3"><div class="label">Total Collections</div><div class="tc-sm">${D(totUsd, eC, W.tot)}</div></div>
       <div class="tc-q4"><div class="label">Collections by Currency</div><div class="sub tc-bal">${(inPC ? swapLine(got, D0(totUsd, eC)) : moneyBal(got))||'nothing collected yet'}</div></div></div>`;
       return `<div class="tcard usd tc-coll">
       <div class="tc-q1"><div class="label">Total Collections</div><div class="value">${D(totUsd, eC, W.tot)}</div></div>
-      <div class="tc-q2 sub">${cuS > 0.004 ? `<div class="sub-cost"><span class="tc-w">Expenses </span>${D(-cuS, eXS, W.cu)}</div>` : ''}${net0 ? bkLine : ''}${
+      <div class="tc-q2 sub">${cuS > 0.004 ? `<div class="sub-cost"><span class="tc-w">Expenses </span>${D(-cuS, eXS, W.cu)}${EQ(-cuS, eXS, 'cu')}</div>` : ''}${net0 ? bkLine : ''}${
         du ? `<div class="sub-don"><span class="tc-w">Donations </span>${D(du, s.some(x=>x.type==='DONATION' && received(x) && !usdExact(x)), W.du)}</div>` : ''}</div>
       <div class="tc-q3 sub tc-bal">${(inPC ? swapLine(got, D0(totUsd, eC)) : moneyBal(got))||'nothing collected yet'}</div>
-      ${net0 ? `<div class="tc-q4"><div class="label">Net Sales</div><div class="tc-net">${D(net, eN || bk > 0.004, W.net)}</div></div>` : ''}</div>`;
+      ${net0 ? `<div class="tc-q4"><div class="label">Net Sales</div><div class="tc-net">${D(net, eN || bk > 0.004, W.net)}</div>${EQ(net, eN || bk > 0.004, 'net')}</div>` : ''}</div>`;
     })()}
 `}`;
   try{ layoutTotals(); }catch(e){}
@@ -7630,7 +7647,8 @@ function salesCosts(){
   const out = all.filter(c=>!BC.ex.has(String(c.id)));
   (STATE.sales||[]).forEach(x=>{ const c = x && BC.sales[x.saleId];
     if(c && Number(c.u) > 0.004) out.push({id:'bc_' + x.saleId, ts:x.ts, location:x.location, cur:'USD', amt:Math.round(Number(c.u)*100)/100,
-      category:'Cost of books', note:'Cost of the books sold', partnerId:'', bc:true}); });
+      category:'Cost of books', note:'Cost of the books sold', partnerId:'', bc:true,
+      o:(c.o && typeof c.o==='object') ? c.o : null}); });   // b380: what the copies cost in the bill's own currency
   return out;
 }
 function scopedCosts(){ return scopedAllCosts().filter(c=>!c.partnerId); }
