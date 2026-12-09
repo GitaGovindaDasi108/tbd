@@ -1211,5 +1211,12 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
     if (!READS[action]) { try { app.bumpRev_(); } catch (e) {} }
     return out;
   }
-  return { handle, sweep, isAction: a => Object.prototype.hasOwnProperty.call(ACTIONS, a), isRead: a => !!READS[a], effective, METHOD_FIELDS };
+  /* Reimbursement claims still waiting to be paid back (b382): Finance's
+     notifications. Read only. */
+  function claimsWaiting() {
+    return rows().filter(r => r.kind === 'reimburse' && r.status === 'pending').map(r => ({
+      id: String(r.id), ts: String(r.ts || ''), name: String(r.forName || r.byName || ''), amt: Number(r.amt) || 0,
+      cur: String(r.cur || ''), desc: String(r.desc || ''), place: String(r.placeLabel || ''), season: String(r.seasonId || '') }));
+  }
+  return { handle, sweep, claimsWaiting, isAction: a => Object.prototype.hasOwnProperty.call(ACTIONS, a), isRead: a => !!READS[a], effective, METHOD_FIELDS };
 }
