@@ -166,11 +166,11 @@ const API = 'http://api.test/';
       // Your name in the menu: Profile and My Expenses.
       await pg.evaluate(() => { document.body.classList.add('sn-open'); const g = document.querySelector('#sideNav .sn-me .sn-gh'); if (g) g.click(); }); await pg.waitForTimeout(300);
       const me = await pg.evaluate(() => [...document.querySelectorAll('#sideNav .sn-me .sn-items .sn-t')].map(e => e.textContent));
-      t.push([w + 'px: your name opens Profile and My Expenses (' + me.join(', ') + ')', me.join() === 'Profile,My Expenses']);
+      t.push([w + 'px: your name opens Profile and Logged Expenses (' + me.join(', ') + ')', me.join() === 'Profile,Logged Expenses']);
       await pg.evaluate(() => document.body.classList.remove('sn-open'));
       await pg.evaluate(() => myExpensesModal()); await pg.waitForTimeout(1500);
       const my = await pg.evaluate(() => [...document.querySelectorAll('#modal .fx-item')].map(e => ({ w: e.querySelector('.fx-w').textContent, paid: e.classList.contains('fx-paid'), bg: getComputedStyle(e).backgroundColor })));
-      t.push([w + 'px: My Expenses lists your expenses (' + my.map(x => x.w).join(', ') + ')', my.length === 2]);
+      t.push([w + 'px: Logged Expenses lists your expenses (' + my.map(x => x.w).join(', ') + ')', my.length === 2]);
       t.push([w + 'px: …the paid-back one is green, the waiting one is not', my.some(x => x.w === 'Tape and markers' && x.paid && x.bg === 'rgb(227, 241, 232)') && my.some(x => x.w === 'Taxi' && !x.paid)]);
       t.push([w + 'px: …and fits', await fits(pg)]);
       await pg.screenshot({ path: shot('myexpenses-' + w) });
