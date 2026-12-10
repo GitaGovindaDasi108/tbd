@@ -3159,10 +3159,13 @@ function fromLocalInput(str){
 }
 
 /* Rupees are whole numbers everywhere (b383, Gita: "round up to the closest
-   rupee when there is a decimal"): to the nearest rupee, on screen and in the
+   rupee when there is a decimal"): up to the next whole rupee, on screen and in the
    WhatsApp reports. The records keep what was entered. */
 const CUR_WHOLE = {INR:1};
-const curRnd = (n, cur) => CUR_WHOLE[String(cur||'').toUpperCase()] ? Math.round(Number(n)||0) : (Number(n)||0);
+/* Gita, 10 Dec: "Always round up." Any part of a rupee goes up to the next
+   rupee (₹1,122.01 → ₹1,123); a minus keeps its sign (−₹1,122.44 → −₹1,123). */
+const curRnd = (n, cur) => { const v = Number(n)||0; if(!CUR_WHOLE[String(cur||'').toUpperCase()]) return v;
+  const a = Math.ceil(Math.abs(v) - 1e-9); return v < 0 ? -a : a; };
 const fmt = (n, cur) => (Math.round(curRnd(n, cur)*100)/100).toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:2});
 // Money always shows its cents, .00 included (b299, Gita).
 const usd2 = n => (Math.round((Number(n)||0)*100)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
