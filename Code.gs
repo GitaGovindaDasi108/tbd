@@ -243,7 +243,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b381';
+var SERVER_BUILD = 'b383';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1103,7 +1103,7 @@ function handle(e) {
         case 'undoActivityPart': result = doUndoActivityPart(params, who); break;
         case 'setStockBulk':     doSetStockBulk(params);     break;
         case 'adjustStockBulk':  doAdjustStockBulk(params);  break;
-        case 'sell':             doSell(params);             break;
+        case 'sell':             doSell(params, who);           break;
         case 'sellBundle':       doSellBundle(params);       break;
         case 'deleteBundle':     doDeleteBundle(params);     break;
         case 'markPaidBundle':   doMarkPaidBundle(params);   break;
@@ -1130,6 +1130,8 @@ function handle(e) {
         case 'transferBulk':     doTransferBulk(params);     break;
         case 'transferMulti':    doTransferMulti(params);    break;
         case 'setFulfilBy':      result = doSetFulfilBy(params, who); break;
+        case 'stockRequest':     result = doStockRequest(params, who); break;
+        case 'stockRequestSet':  result = doStockRequestSet(params, who); break;
         case 'fulfilRemote':     result = doFulfilRemote(params, who); break;
         case 'transferExternal':  doTransferExternal(params);  break;
         case 'editSale':         doEditSale(params);         break;
@@ -1359,6 +1361,7 @@ function scopedStateBuild_(who) {
   full.sales     = (full.sales     || []).filter(function (x) { return mine[x.location]; });
   if (full.handovers) full.handovers = full.handovers.filter(function (h) { return mine[String(h.location)]; });
   if (full.mismatches) full.mismatches = full.mismatches.filter(function (m) { return mine[String(m.location)]; });
+  if (full.stockReqs) full.stockReqs = full.stockReqs.filter(function (r) { return mine[String(r.location)] || (!isSeller && !!myRegs[r.toRegion]); });
   if (full.eventPrices) Object.keys(full.eventPrices).forEach(function (e) { if (!mine[e]) delete full.eventPrices[e]; });
   var drafts = {};
   Object.keys(full.closeDrafts || {}).forEach(function (k) {
@@ -1448,6 +1451,7 @@ function scopeToSeason_(st) {
   st.costs = (st.costs || []).filter(function (c) { return mine[String(c.location)]; });
   if (st.handovers) st.handovers = st.handovers.filter(function (h) { return mine[String(h.location)]; });
   if (st.mismatches) st.mismatches = st.mismatches.filter(function (m) { return mine[String(m.location)]; });
+  if (st.stockReqs) st.stockReqs = st.stockReqs.filter(function (r) { return mine[String(r.location)] || regionOk[r.toRegion]; });
   // Requests this season's regions were asked to fulfill, wherever they came from.
   st.remote = (st.remote || []).filter(function (x) { return regionOk[String(x.fulfilBy)]; });
   /* Change follows the money, so it can be sitting with a coordinator rather
@@ -3164,7 +3168,9 @@ var SELLER_ACTIONS = {
   editSaleNotes:1,
   settle:1, deliver:1, markPaid:1,
   // The sales team counts the money and answers the gaps (b359, checked inside).
-  reconPay:1, reconFix:1, reconFileDel:1
+  reconPay:1, reconFix:1, reconFileDel:1,
+  // Requests for more stock, up the hierarchy only (b382, checked inside).
+  stockRequest:1, stockRequestSet:1
 };
 var COORD_EXTRA = {
   // Set Opening Stock (b376), at their own places; checked in assertAllowed_.
@@ -3328,7 +3334,9 @@ var ALL_SALES_NOT = { saveLabel: 1, setMenuOrder: 1, setSections: 1, setKey: 1, 
 var INVENTORY_ACTIONS = { getState:1, ping:1, transferBulk:1, transferMulti:1, receiveShipment:1, saveHolder:1,
   closeCount:1, reconFix:1, reconNote:1,
   // Set Opening Stock (b376): the numbers on the Stock Report, never the shelf.
-  openStock:1 };
+  openStock:1,
+  // Requests for more stock (b382): books only.
+  stockRequest:1, stockRequestSet:1 };
 
 /** Throws unless this role may run this action against this location. */
 function assertAllowed_(who, action, params) {
@@ -4327,7 +4335,7 @@ var TABLE_KEYS_ = {
   _holders: ['holderId'], _shipments: ['shipId'], _regions: ['regionId'],
   _seasons: ['seasonId'], _prices: ['regionId', 'bookId', 'cur'], _events: ['eventId'],
   _inventory: ['location', 'bookId'], _sales: ['saleId'], _cash: ['id'], _org: ['id'],
-  _stockmoves: ['id'], _activity: ['id'], _handovers: ['id'], _mismatches: ['id'], _recon: ['id'],
+  _stockmoves: ['id'], _activity: ['id'], _handovers: ['id'], _mismatches: ['id'], _recon: ['id'], _stockreqs: ['id'],
   _expenses: ['id']          // b238: kept by the server (server/src/expenses.js), never written here
 };
 
@@ -5166,6 +5174,8 @@ function readState() {
                  name: String(h.name || ''), phone: String(h.phone || ''), note: String(h.note || '') };
       }),
     shipments: shipmentsAll_(),
+    // Requests for more stock (b382).
+    stockReqs: stockReqsAll_(),
     partners: partnersAll_().map(function (pt) {
       var t = partnerTally_(pt.partnerId);
       var o = { partnerId: pt.partnerId, regionId: pt.regionId, name: pt.name, note: pt.note,
@@ -5838,11 +5848,31 @@ function withMirror_(ex, fn) {
    says needs drawing (or everything, for Sync sheet), and report back. */
 function cfTick_(force) {
   var cfg = cfConfig_();
+  try { cfMail_(cfg); } catch (e) { console.log('notification emails: ' + e); }
   var ex = cfCall_(cfg, { action: 'reportExport', mode: force ? 'sync' : 'tick' });
   if (ex.idle) return;
   var r = withMirror_(ex, function () { return force ? syncSheets(true) : syncEverySeason_(); });
   cfCall_(cfg, { action: 'reportWriteBack', back: r.back });
 }
+
+/* Notification emails (b382): the Cloudflare server keeps them in its outbox;
+   each minute they are taken and sent from this account with MailApp, which
+   is free (a Gmail account may send to 100 people a day, Google Workspace
+   1,500). Until this script has been allowed to send email (Google asks once,
+   the first time it is run after this update), the emails wait there. */
+function cfMail_(cfg) {
+  var left = 0;
+  try { left = MailApp.getRemainingDailyQuota(); } catch (e) { return; }   // not allowed to send yet
+  if (left < 1) return;
+  var mails = cfCall_(cfg, { action: 'mailTake', max: Math.min(left, 40) }) || [];
+  mails.forEach(function (m) {
+    try { MailApp.sendEmail({ to: m.to, subject: m.subject, body: m.body, name: 'Transcendental Book Sales' }); }
+    catch (e) { console.log('email to ' + m.to + ': ' + e); }
+  });
+}
+/* Run once by hand (Run › allowEmails) to give this script permission to send
+   the notification emails. It sends nothing. */
+function allowEmails() { return MailApp.getRemainingDailyQuota(); }
 
 /* A spreadsheet request from the app, passed on by the server with the shared
    secret: done here on a fresh copy, answered as the app expects. */
@@ -6992,7 +7022,7 @@ function doAdjustStockBulk(p) {
     .map(function (it) { return String(it.bookId); }));
 }
 
-function doSell(p) {
+function doSell(p, who) {
   /* Already recorded? A save can be sent twice — a retry, or a page closed
      before the reply arrived and re-sent on reopening. The sale's own name
      tells us, however much later it comes, so it is never recorded twice. */
@@ -7051,7 +7081,7 @@ function doSell(p) {
     ts: p.ts,
     usdActual: p.usdActual,
     // Another region asked to deliver it — one that exists, is not this one, and has a copy.
-    fulfilBy: (isPreorder && p.fulfilBy) ? checkCanFulfill_(String(p.fulfilBy), bookId, loc) : ''
+    fulfilBy: (isPreorder && p.fulfilBy) ? (assertMayAskRegion_(who || { role: 'admin' }), checkCanFulfill_(String(p.fulfilBy), bookId, loc)) : ''
   });
   markDirty_(loc);
 }
@@ -10843,6 +10873,21 @@ function describe_(action, p, result, moves, who) {
       if (p.fulfilBy) regions[String(p.fulfilBy)] = 1;
       break;
     }
+    case 'stockRequest': {
+      var sq = stockReqsAll_().filter(function (x) { return x.id === String(result || p.id || ''); })[0];
+      d = { text: 'Asked ' + (String(p.toRegion) === HQ_REGION ? 'Earthly HQ' : reg(p.toRegion)) + ' for more stock for ' +
+                  locLabel_(p.location) + (sq ? ': ' + stockReqText_(sq) : ''), undo: null };
+      if (p.toRegion) regions[String(p.toRegion)] = 1;
+      break;
+    }
+    case 'stockRequestSet': {
+      var sr = stockReqsAll_().filter(function (x) { return x.id === String(p.id || ''); })[0] || {};
+      var verb = { sent: 'Marked as sent', declined: 'Declined', withdrawn: 'Withdrew', open: 'Reopened' }[String(p.status)] || 'Answered';
+      d = { text: verb + ' the request for more stock from ' + locLabel_(sr.location || '') + (sr.items ? ': ' + stockReqText_(sr) : ''), undo: null };
+      if (sr.location) locs[String(sr.location)] = 1;
+      if (sr.toRegion) regions[String(sr.toRegion)] = 1;
+      break;
+    }
     case 'fulfilRemote': {
       var fr = saleRowById_(p.remoteSaleId), fro = fr ? fr.o : {};
       d = { text: 'Fulfilled a pre-order for ' + placePath_(fro.location) + ': ' + bookName_(String(fro.bookId || '')) +
@@ -11692,6 +11737,7 @@ function doSetFulfilBy(p, who) {
   if (!isOpenPreorder_(hit.o)) throw new Error('That pre-order has already been delivered.');
   var to = String(p.fulfilBy || '');
   var home = regionOfAnyLoc_(hit.o.location);
+  if (to) assertMayAskRegion_(who);
   if (to) checkCanFulfill_(to, String(hit.o.bookId), hit.o.location);
   if (who.role !== 'admin') {
     var ok = whoHasRegion_(who, home) || (!to && whoHasRegion_(who, hit.o.fulfilBy));
@@ -11704,6 +11750,180 @@ function doSetFulfilBy(p, who) {
   setSaleFields_(hit, { fulfilBy: to, fulfilDeclined: to ? '' : declined });
   markDirty_(hit.o.location);
   return to;
+}
+
+/* ---- Requests and notifications (b382, practice first) ----------------------
+   Gita (8 Dec): "When something is on someone's to-do list, they get notified.
+   When a request is made of someone, they get notified. People can opt into
+   getting notifications forwarded to their email."
+
+   A request for more stock goes UP the hierarchy only: an event asks its own
+   region's warehouse or Earthly HQ; a region's warehouse asks Earthly HQ. The
+   region (or HQ) that was asked marks it sent, or declines it; the place that
+   asked may withdraw it. One row per request; answering changes that row only. */
+var STOCKREQ_HEADERS = ['id','ts','location','toRegion','items','note','by','byId','status','answeredAt','answeredBy','answer'];
+function stockReqsAll_() {
+  if (!dbHas_('_stockreqs')) return [];
+  return objectsOf_('_stockreqs').filter(function (r) { return r && r.id; }).map(function (r) {
+    var items = {}; try { items = JSON.parse(String(r.items || '{}')) || {}; } catch (e) {}
+    return { id: String(r.id), ts: r.ts, location: String(r.location || ''), toRegion: String(r.toRegion || ''),
+             items: items, note: String(r.note || ''), by: String(r.by || ''), byId: String(r.byId || ''),
+             status: String(r.status || 'open'), answeredAt: r.answeredAt ? dateText_(r.answeredAt) : '',
+             answeredBy: String(r.answeredBy || ''), answer: String(r.answer || '') };
+  });
+}
+/* Where a place may ask for stock: the regions above it, nearest first. */
+function stockReqTargets_(loc) {
+  loc = String(loc || '');
+  var out = [], rid = regionOfAnyLoc_(loc), r = rid && regionById_(rid);
+  if (!r) return out;
+  if (loc !== r.whLoc && rid !== HQ_REGION) out.push(rid);        // an event: its own region's warehouse
+  if (rid !== HQ_REGION && regionById_(HQ_REGION)) out.push(HQ_REGION);
+  return out;
+}
+/* May this person answer requests made of this region? */
+function stockReqAnswerer_(who, toRegion) {
+  if (who.role === 'admin') return true;
+  return toRegion !== HQ_REGION && who.role === 'coordinator' && whoHasRegion_(who, toRegion);
+}
+function doStockRequest(p, who) {
+  var id = String(p.id || '').replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 40);
+  if (!id) throw new Error('That request has no name; try again.');
+  if (!dbHas_('_stockreqs')) dbCreate_('_stockreqs', STOCKREQ_HEADERS);
+  if (objectsOf_('_stockreqs').some(function (r) { return String(r.id) === id; })) return id;   // a resend
+  var loc = placeOf_(p.location);
+  if (!whoCovers_(who, loc)) throw new Error('You can ask for stock only for your own places.');
+  if (isClosedLoc_(loc)) throw new Error(locLabel_(loc) + ' is closed.');
+  var to = String(p.toRegion || '');
+  if (stockReqTargets_(loc).indexOf(to) < 0) throw new Error('Stock can only be requested from a place above this one.');
+  var items = {}, n = 0;
+  Object.keys(p.items || {}).forEach(function (b) {
+    var q = Math.floor(Number(p.items[b]) || 0);
+    if (q > 0 && q < 100000 && bookById_(b)) { items[b] = q; n += q; }
+  });
+  var note = String(p.note || '').trim().slice(0, 500);
+  if (!n && !note) throw new Error('Type how many of each book you need, or a note saying what you need.');
+  dbInsert_('_stockreqs', { id: id, ts: new Date(), location: loc, toRegion: to, items: JSON.stringify(items), note: note,
+    by: String(p.by || _cashBy || '').slice(0, 60), byId: _meEmail, status: 'open', answeredAt: '', answeredBy: '', answer: '' });
+  markDirty_(loc);
+  return id;
+}
+/* Sent, declined (by the region asked) or withdrawn (by the place that asked). */
+function doStockRequestSet(p, who) {
+  var r = stockReqsAll_().filter(function (x) { return x.id === String(p.id || ''); })[0];
+  if (!r) throw new Error('That request is no longer listed.');
+  var st = String(p.status || '');
+  if (['sent', 'declined', 'withdrawn', 'open'].indexOf(st) < 0) throw new Error('That answer is not known.');
+  var ok = st === 'withdrawn' ? (whoCovers_(who, r.location) || who.role === 'admin')
+         : st === 'open' ? (whoCovers_(who, r.location) || stockReqAnswerer_(who, r.toRegion))
+         : stockReqAnswerer_(who, r.toRegion);
+  if (!ok) throw new Error(st === 'withdrawn' ? 'Only the place that asked can withdraw it.'
+    : 'Only ' + (r.toRegion === HQ_REGION ? 'Earthly HQ' : ((regionById_(r.toRegion) || {}).name || 'the region asked')) + ' can answer it.');
+  if (r.status === st) return r.id;
+  dbUpdate_('_stockreqs', firstOnly_({ id: r.id }), st === 'open'
+    ? { status: 'open', answeredAt: '', answeredBy: '', answer: '' }
+    : { status: st, answeredAt: new Date(), answeredBy: String(p.by || _cashBy || '').slice(0, 60), answer: String(p.answer || '').trim().slice(0, 300) });
+  markDirty_(r.location);
+  return r.id;
+}
+function stockReqText_(r) {
+  var parts = Object.keys(r.items || {}).map(function (b) { return bookName_(b) + ' ×' + r.items[b]; });
+  return parts.join(', ') + (r.note ? (parts.length ? ' — ' : '') + '“' + r.note + '”' : '');
+}
+
+/* Everything waiting on one person, in one of their roles (who): what was
+   asked of them, and what is on their To Do. Read only: nothing is written.
+   Each item has a key that stays the same while it waits, so the page (and the
+   email) can tell what is new. Universal, All Sales and Finance hold the whole
+   tour, so their To Do is Earthly HQ's own (a region's or event's To Do is its
+   leads'); requests made of Earthly HQ are theirs too. */
+function noticesFor_(who, grant, email) {
+  who = who || {}; email = String(email || '').toLowerCase();
+  var out = [], all = who.role === 'admin', money = !who.inventory;
+  var regs = {}; allRegionsEverywhere_().forEach(function (r) { regs[r.regionId] = r; });
+  var evs = {}; objectsOf_('_events').forEach(function (e) { if (e && e.eventId) evs[String(e.eventId)] = e; });
+  var regionOf = function (loc) {
+    loc = String(loc || '');
+    if (evs[loc]) return String(evs[loc].regionId || '');
+    for (var k in regs) if (regs[k].whLoc === loc) return k;
+    return regionOfAnyLoc_(loc);
+  };
+  var paths = {};
+  var path = function (loc) { return paths[loc] || (paths[loc] = placePath_(loc)); };
+  var covers = function (loc) {
+    var rid = regionOf(loc); if (!regs[rid]) return false;
+    return all ? rid === HQ_REGION : whoCovers_(who, loc);
+  };
+  var seasonOf = function (loc) { return (regs[regionOf(loc)] || {}).seasonId || ''; };
+  var at = function (v) { var t = v ? new Date(v).getTime() : 0; return isNaN(t) ? 0 : t; };
+  var add = function (o) {
+    o.season = o.season || seasonOf(o.loc); o.place = o.place || path(o.loc);
+    o.region = regionOf(o.loc); o.event = evs[o.loc] ? o.loc : '';            // where "Go ›" takes them
+    out.push(o);
+  };
+
+  // Asked of them: stock (to their region, or to Earthly HQ for the whole-tour roles).
+  stockReqsAll_().forEach(function (r) {
+    if (r.status !== 'open' || !regs[r.toRegion]) return;
+    if (!(all ? r.toRegion === HQ_REGION : (who.role === 'coordinator' && whoHasRegion_(who, r.toRegion)))) return;
+    add({ key: 'stk:' + r.id, group: 'req', kind: 'stock', loc: regs[r.toRegion].whLoc, at: at(r.ts), id: r.id,
+          text: path(r.location) + ' asks for more stock' + (r.by ? ' (' + r.by + ')' : '') + ': ' + stockReqText_(r) });
+  });
+  var sales = objectsOf_('_sales');
+  // Asked of them: pre-orders another region wants them to deliver.
+  if (who.role === 'coordinator') sales.forEach(function (s) {
+    if (!isOpenPreorder_(s) || !s.fulfilBy || !whoHasRegion_(who, s.fulfilBy) || !regs[String(s.fulfilBy)]) return;
+    add({ key: 'ful:' + s.saleId, group: 'req', kind: 'fulfil', loc: regs[String(s.fulfilBy)].whLoc, at: at(s.ts), id: String(s.saleId),
+          text: path(s.location) + ' asks you to deliver ' + bookName_(String(s.bookId)) + (s.name ? ' to ' + s.name : '') });
+  });
+  // On their To Do: payments owed, pre-orders to deliver, change we owe.
+  if (money) sales.forEach(function (s) {
+    var loc = String(s.location || '');
+    if (!covers(loc)) return;
+    var b = bookName_(String(s.bookId || '')), who2 = s.name ? ' — ' + s.name : '';
+    if (pendingFlag_(s) || (Number(s.dueamt) || 0) > 0)
+      add({ key: 'pay:' + s.saleId, group: 'todo', kind: 'pay', loc: loc, at: at(s.ts), text: 'Payment still owed: ' + b + who2 });
+    if (String(s.type) === 'PREORDER' && !isDelivered_(s))
+      add({ key: 'pre:' + s.saleId, group: 'todo', kind: 'pre', loc: loc, at: at(s.ts), text: 'Pre-order to deliver: ' + b + who2 });
+    if ((Number(s.changeamt) || 0) > 0)
+      add({ key: 'chg:' + s.saleId, group: 'todo', kind: 'change', loc: loc, at: at(s.ts),
+            text: 'Change we owe: ' + r2Text_(s.changeamt) + ' ' + String(s.changecur || '') + who2 });
+  });
+  // Counts to look into: the next person up answers (a Regional Lead an event's, a Season Lead or Universal a region's).
+  mismatchesAll_().forEach(function (m) {
+    if (m.status !== 'open' || !regs[regionOf(m.location)]) return;
+    var mine = m.kind === 'event' ? (who.role === 'coordinator' && !who.inventory && whoCovers_(who, m.location))
+                                  : ((who.seasonLead && whoCovers_(who, m.location)) || all);
+    if (mine) add({ key: 'cnt:' + m.id, group: 'todo', kind: 'count', loc: m.location, at: at(m.ts),
+                    text: 'Count to look into: ' + bookName_(m.bookId) + ' (counted ' + m.counted + ', expected ' + m.expected + ')' });
+  });
+  // Books in transit to receive.
+  var onShip = {};
+  objectsOf_('_inventory').forEach(function (i) { onShip[String(i.location)] = (onShip[String(i.location)] || 0) + (Number(i.qty) || 0); });
+  shipmentsAll_().forEach(function (x) {
+    if (x.status === 'ARRIVED' || !(onShip[x.shipId] > 0) || !regs[x.toRegion]) return;
+    var loc = x.toLoc || regs[x.toRegion].whLoc;
+    if (!covers(loc) && !(who.role === 'coordinator' && whoHasRegion_(who, x.toRegion))) return;
+    add({ key: 'shp:' + x.shipId, group: 'todo', kind: 'transit', loc: loc, at: at(x.createdAt),
+          text: onShip[x.shipId] + ' books on the way' + (x.fromRegion && regs[x.fromRegion] ? ' from ' + regs[x.fromRegion].name : '') + ', to receive' });
+  });
+  // Cash handed to them, to confirm.
+  if (money && email && dbHas_('_handovers')) objectsOf_('_handovers').forEach(function (h) {
+    if (String(h.status || 'waiting') !== 'waiting' || String(h.toId || '').toLowerCase() !== email) return;
+    var a = {}; try { a = JSON.parse(String(h.amounts || '{}')) || {}; } catch (e) {}
+    add({ key: 'csh:' + h.id, group: 'todo', kind: 'cash', loc: String(h.location || ''), at: at(h.ts),
+          text: (h.fromName || 'A seller') + ' handed you ' + Object.keys(a).map(function (c) { return r2Text_(a[c]) + ' ' + c; }).join(' + ') + ' — Received?' });
+  });
+  return out;
+}
+
+/* Asking another region to fulfil a pre-order (b382, Gita: "This request can
+   only be made by regional leads or higher"): Regional Leads and Assistants,
+   Season Leads, Universal, and a region's coordinator link. Never an Event
+   Lead, a Seller, a seller link, or the Inventory role. */
+function assertMayAskRegion_(who) {
+  if (who && (who.role === 'admin' || (who.role === 'coordinator' && !who.inventory))) return;
+  throw new Error('Only a Regional Lead or higher can ask another region to fulfill a pre-order.');
 }
 
 /* A request may only go to a region that exists, is not where it was ordered,
