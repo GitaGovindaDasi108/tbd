@@ -243,7 +243,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b388';
+var SERVER_BUILD = 'b389';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -6665,6 +6665,30 @@ function offerTitleInRegion_(loc, bookId) {
    then on, so they appear in its Change Book Prices even when the region had
    narrowed its list ("Seasons" from Vrindavana to Mayapur). Any season; an
    event or a sub-warehouse counts as its region. */
+/* b389 (Gita, 11 Dec: "Stock isn't showing in Mayapur. When I go to add stock,
+   it says that there is already stock there, but I'm not being shown said
+   stock. Volume 7 and Volume 10"): a title hidden by hand at a place (Hidden
+   here) comes back into view there when copies arrive, so stock is never out
+   of sight. Only the row that changes is written. */
+function unhideTitlesAt_(loc, regionId, bookIds) {
+  var ids = {}; (bookIds || []).forEach(function (id) { ids[String(id)] = 1; });
+  if (!Object.keys(ids).length) return;
+  var drop = function (raw) {
+    var list = String(raw || '').split(',').map(function (x) { return x.trim(); }).filter(function (x) { return x; });
+    var kept = list.filter(function (x) { return !ids[x]; });
+    return kept.length === list.length ? null : kept.join(',');
+  };
+  var reg = null;
+  objectsOf_('_regions').some(function (r) { if (String(r.regionId) === String(regionId)) { reg = r; return true; } return false; });
+  if (reg && (String(reg.whLoc || '') === loc || String(reg.regionId) === loc)) {
+    var nr = drop(reg.hidden);
+    if (nr !== null) { dbUpdate_('_regions', { regionId: String(regionId) }, { hidden: nr }); markDirtyAll_(); }
+    return;
+  }
+  var ev = null;
+  objectsOf_('_events').some(function (e) { if (String(e.eventId) === loc) { ev = e; return true; } return false; });
+  if (ev) { var ne = drop(ev.hidden); if (ne !== null) { dbUpdate_('_events', { eventId: loc }, { hidden: ne }); markDirty_(loc); } }
+}
 function offerTitlesAt_(loc, bookIds) {
   loc = String(loc || '');
   var regionId = '';
@@ -6673,6 +6697,7 @@ function offerTitlesAt_(loc, bookIds) {
   if (!regionId) objectsOf_('_holders').some(function (h) { if (String(h.holderId) === loc) { regionId = String(h.regionId || ''); return true; } });
   if (!regionId && regionById_(loc)) regionId = loc;
   if (!regionId) return;
+  unhideTitlesAt_(loc, regionId, bookIds);
   var reg = regionById_(regionId);
   if (!reg || !reg.books || !reg.books.length) return;   // blank = every title already
   var add = (bookIds || []).filter(function (id) { var b = bookById_(id); return b && !b.partnerId && reg.books.indexOf(id) < 0; });
@@ -8391,6 +8416,8 @@ function doTransferBulk(p) {
   saveInvMap_(map);
   markDirty_(from);
   markDirty_(to);
+  // Carried where they went, and back in view there if hidden by hand (b389).
+  offerTitlesAt_(to, moves.map(function (m) { return m.id; }));
 }
 
 /* Send stock out of THIS warehouse to another warehouse outside the system, or
