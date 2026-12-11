@@ -143,6 +143,9 @@ header.masthead{
 .title-block h1{font-family:'Marcellus',serif;font-weight:400;letter-spacing:.5px;
   font-size:clamp(19px,3.2vw,32px);line-height:1.1;text-shadow:0 1px 0 rgba(0,0,0,.15)}
 .title-block .warehouse{color:#FFE7B8}
+/* b388 (Gita, 11 Dec): when the place's name would spill onto a second line,
+   it takes that line whole, under "Transcendental Book Sales:" (fitWhTitle). */
+.title-block h1.h1-two .wh-n{display:block}
 .mantra{font-family:'Marcellus',serif;font-style:italic;font-size:clamp(11px,1.6vw,14px);
   color:#FFEFD2;margin-top:4px;letter-spacing:.3px}
 
@@ -2812,7 +2815,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b387</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b388</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="bell" id="bellBtn" type="button" title="Notifications" aria-label="Notifications" style="display:none"><span aria-hidden="true">🔔</span><span class="bell-n" id="bellN" hidden></span></button>
@@ -3064,6 +3067,26 @@ const VIEW_AS = {
   get(){ if(!PRACTICE) return null; try{ return JSON.parse(sessionStorage.getItem('tbs_viewas')||'null'); }catch(e){ return null; } },
   set(v){ try{ v ? sessionStorage.setItem('tbs_viewas', JSON.stringify(v)) : sessionStorage.removeItem('tbs_viewas'); }catch(e){} }
 };
+/* The header's place name (b388, Gita, 11 Dec: "When the subtitle floods over
+   to a second line in the header, can you make things two lines?
+   Transcendental Book Sales: / Really long name of region/season"). On one
+   line while it fits; otherwise the colon stays after the app's name and the
+   place's name has the second line to itself. */
+function setWhTitle(name){
+  const wt = $('#whTitle'); if(!wt) return;
+  wt.innerHTML = `<span class="wh-c">: </span><span class="wh-n">${esc(name)}</span>`;
+  fitWhTitle();
+}
+function fitWhTitle(){
+  const wt = $('#whTitle'), h1 = wt && wt.parentNode; if(!h1) return;
+  h1.classList.remove('h1-two');
+  if(!h1.offsetParent) return;                // not on screen (e.g. Finance's own page)
+  const r = document.createRange(); r.selectNodeContents(h1);
+  const tops = new Set([...r.getClientRects()].filter(x=>x.width > 0).map(x=>Math.round(x.top)));
+  if(tops.size > 1) h1.classList.add('h1-two');
+}
+try{ addEventListener('resize', ()=>{ clearTimeout(fitWhTitle._t); fitWhTitle._t = setTimeout(fitWhTitle, 80); });
+  if(document.fonts && document.fonts.ready) document.fonts.ready.then(()=>fitWhTitle()); }catch(e){}
 function practiceUrl(){
   if(CONFIG.PRACTICE_URL) return CONFIG.PRACTICE_URL;
   const m = String(CONFIG.APPS_SCRIPT_URL||'').match(/^(https?:\/\/)tbs-server(\.[^/]+\.workers\.dev.*)$/);
@@ -6033,7 +6056,7 @@ function renderAll(){
      differs from this page, a banner says the Apps Script needs deploying. */
   try{ checkServerBuild(); }catch(e){}
   // The title names where you actually are, not just the warehouse.
-  $('#whTitle').textContent = ': ' + scopeLabel();
+  setWhTitle(scopeLabel());
   if(typeof FINP!=='undefined' && FINP.on){ try{ finNav(); }catch(e){} }
   /* And which season — the same region can exist in more than one (Croatia in
      Europe Tour and in Year-Round), so the name alone left you guessing. Small,
@@ -13778,7 +13801,7 @@ async function receiptOpen(id){
 async function reimbPublicStart(){
   document.body.classList.add('reimb-mode');
   document.title = 'Send in an expense — Transcendental Book Sales';
-  const wt = $('#whTitle'); if(wt) wt.textContent = ': Expenses';
+  setWhTitle('Expenses');
   try{
     const info = await post({action:'expLinkInfo'});
     if(info.result && info.result.closed){ reimbClosed(info.result); return; }
@@ -15552,7 +15575,7 @@ function finNav(){
   // The top 📋 Report is Finance's own here, for everyone who can see Finance.
   const rb = $('#reportBtn'); if(rb) rb.style.display = '';
   // The masthead says where you are.
-  const wt = $('#whTitle'); if(wt) wt.textContent = ': Finance';
+  setWhTitle('Finance');
   const sl = $('#seasonLine'); if(sl){ sl.textContent = finScopeName() || 'Earthly HQ'; sl.style.display = ''; }
 }
 /* The wording is put on before the page is shown (b293): drawn and then
