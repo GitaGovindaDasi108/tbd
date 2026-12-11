@@ -35,7 +35,7 @@
 const DAY = 24 * 3600 * 1000;
 export const SESSION_DAYS = 90;
 // The settings a person may keep with their login (b243): their book order on a computer, and on a phone (b244).
-const PREF_KEYS = ['bookOrder', 'bookOrderPhone', 'finSaved', 'contact', 'stockOrder', 'pendExp', 'sheets', 'promCur', 'mail'];   // mail (b382): notifications forwarded by email, 'req' or 'all'   // promCur (b377): the totals bar's prominent currency   // sheets (b355): their answer about spreadsheet access   // pendExp (b328): Pending Expenses on their own To Do   // stockOrder (b312): the titles' order in Add Stock and Transfer   // contact (b304): { whatsapp, email } from their Profile
+const PREF_KEYS = ['bookOrder', 'bookOrderPhone', 'finSaved', 'contact', 'stockOrder', 'pendExp', 'sheets', 'promCur', 'mail', 'myTodo'];   // myTodo (b387): their own To Dos, [{id, subj, desc, ts}]   // mail (b382): notifications forwarded by email, 'req' or 'all'   // promCur (b377): the totals bar's prominent currency   // sheets (b355): their answer about spreadsheet access   // pendExp (b328): Pending Expenses on their own To Do   // stockOrder (b312): the titles' order in Add Stock and Transfer   // contact (b304): { whatsapp, email } from their Profile
 const GOOGLE_KEYS = 'https://www.googleapis.com/oauth2/v3/certs';
 const GOOGLE_ISSUERS = ['accounts.google.com', 'https://accounts.google.com'];
 
@@ -242,7 +242,13 @@ export function makeAuth({ exec, clientId, adminEmails, fetchImpl, now, certsUrl
           value = { pick: ids };
         }
       }
-      if (key === 'mail' && value !== 'req' && value !== 'all') value = null;   // b382: off unless one of the two
+      if (key === 'mail' && value !== 'req' && value !== 'all') value = null;
+      if (key === 'myTodo') {   // b387: a subject line and a description each, kept short
+        value = (Array.isArray(value) ? value : []).slice(0, 200).map(x => ({ id: String((x && x.id) || '').slice(0, 40),
+          subj: String((x && x.subj) || '').trim().slice(0, 200), desc: String((x && x.desc) || '').slice(0, 4000), ts: String((x && x.ts) || '').slice(0, 40) }))
+          .filter(x => x.id && x.subj);
+        if (!value.length) value = null;
+      }   // b382: off unless one of the two
       if (value === null || value === undefined) { exec('DELETE FROM pref WHERE email = ? AND key = ?', email, key); return; }
       const text = JSON.stringify(value);
       if (text.length > 20000) throw new Error('That setting is too long to keep.');

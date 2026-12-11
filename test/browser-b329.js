@@ -166,7 +166,7 @@ const API = 'http://api.test/';
       // Your name in the menu: Profile and My Expenses.
       await pg.evaluate(() => { document.body.classList.add('sn-open'); const g = document.querySelector('#sideNav .sn-me .sn-gh'); if (g) g.click(); }); await pg.waitForTimeout(300);
       const me = await pg.evaluate(() => [...document.querySelectorAll('#sideNav .sn-me .sn-items .sn-t')].map(e => e.textContent));
-      t.push([w + 'px: your name opens Profile and Logged Expenses (' + me.join(', ') + ')', me.join() === 'Profile,Logged Expenses']);
+      t.push([w + 'px: your name opens Profile and Logged Expenses (' + me.join(', ') + ')', me.filter(x => x !== 'Add a To Do').join() === 'Profile,Logged Expenses']);
       await pg.evaluate(() => document.body.classList.remove('sn-open'));
       await pg.evaluate(() => myExpensesModal()); await pg.waitForTimeout(1500);
       const my = await pg.evaluate(() => [...document.querySelectorAll('#modal .fx-item')].map(e => ({ w: e.querySelector('.fx-w').textContent, paid: e.classList.contains('fx-paid'), bg: getComputedStyle(e).backgroundColor })));

@@ -196,7 +196,8 @@ const API = 'http://api.test/';
       desc: 'Shipping: 2 books from Vrindavana to Mayapur', cur: 'INR', at: [{ loc: 'wh_in', seasonId: STATE.activeSeason }, { loc: 'wh_my', seasonId: STATE.activeSeason }] }));
     await pg.waitForTimeout(1500);
     const pexN = () => pg.evaluate(() => { const p = document.querySelector('#todoPanel');
-      return (p && p.style.display !== 'none') ? document.querySelectorAll('#pexpList .pe-item').length : 0; });
+      const pane = document.querySelector('#pexpPanel');   // b387: the panel can show for your own To Dos alone
+      return (p && p.style.display !== 'none' && (!pane || pane.style.display !== 'none')) ? document.querySelectorAll('#pexpList .pe-item').length : 0; });
     t.push(['b340: at Mayapur (where they went) both show', await pexN() === 2]);
     await pg.evaluate(() => goTo('region', 'rg_in')); await pg.waitForTimeout(800);
     t.push(['b340: at Vrindavana (where they came from) only the one that knows it shows', await pexN() === 1]);

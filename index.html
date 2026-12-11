@@ -693,6 +693,10 @@ svg.qb-chart{width:100%;height:auto;max-width:720px;display:block}
 .ro-grip:active{cursor:grabbing}
 .ro-row{cursor:grab}
 .ro-row button,.ro-row input{cursor:pointer}
+/* b387: your own To Dos (practice). */
+.mt-subj{all:unset;cursor:pointer;font-weight:600;flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.mt-subj .tw{color:var(--muted,#7a7368);font-size:11px}
+.mt-desc{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:#4a443b;padding:6px 2px 2px 16px}
 /* b386: whole-season tick boxes and a region's titles (practice). */
 .ss-regs{display:flex;flex-wrap:wrap;gap:6px 14px}
 .ss-reg{display:inline-flex;align-items:center;gap:6px;font-size:14px;white-space:nowrap}
@@ -2808,7 +2812,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b386</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b387</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="bell" id="bellBtn" type="button" title="Notifications" aria-label="Notifications" style="display:none"><span aria-hidden="true">🔔</span><span class="bell-n" id="bellN" hidden></span></button>
@@ -2960,11 +2964,12 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
     <!-- To do (b232): what is waiting to be done, one tab each — pending payments,
          pre-orders to deliver, change we owe, counts to look into. -->
     <section class="panel todo-panel" id="todoPanel" data-fold="todo" style="display:none">
-      <h2 class="sec-h2">To Do <span id="todoRep"></span></h2>
+      <h2 class="sec-h2">To Do <button type="button" class="btn btn-ghost btn-sm sec-rep" data-act="mytodoadd" id="todoAdd" hidden title="Add something you need to do">＋ To Do</button><span id="todoRep"></span></h2>
       <div class="body">
         <div class="todo-tabs" id="todoTabs" role="tablist"></div>
         <div class="log-tools"><span class="sortbar" id="todoSort"></span></div>
         <div class="todo-scroll">
+        <div class="todo-pane tp-mine" id="minePanel" data-tab="mine"><div class="log" id="mineList"></div></div>
         <div class="todo-pane tp-pending" id="pendingPanel" data-tab="pending"><div class="log" id="pendingList"></div></div>
         <div class="todo-pane tp-pre" id="prePanel" data-tab="pre"><div class="log" id="preList"></div></div>
         <div class="todo-pane tp-change" id="changePanel" data-tab="change"><div class="log" id="changeList"></div></div>
@@ -6764,7 +6769,7 @@ const SN_ITEMS = {
   substock:['−','Subtract Stock'], drivefolder:['📁','Spreadsheets'], specreport:['📊','Specialty Reports'], wareports:['💬','WhatsApp Reports'], sharelinks:['🔗','Sales Links'], people:['👥','App Access'],
   editwording:['✏️','Edit Wording'], menuorder:['↕','Reorganize Menu'], practice:['🧪','Practice'], permissions:['🔐','Permissions'],
   /* b384 (Gita, 10 Dec): "Change 'my expenses' to 'Logged Expenses'". */
-  whoami:['👤','Profile'], myexpenses:['🧾','Logged Expenses'], finplaces:['📍','Edit Finance-Only Locations'], bccost:['📚','Cost per Book'],
+  whoami:['👤','Profile'], myexpenses:['🧾','Logged Expenses'], mytodoadd:['＋','Add a To Do'], finplaces:['📍','Edit Finance-Only Locations'], bccost:['📚','Cost per Book'],
   closecount:['📦','Count at Close'], reconcile:['🧮','Reconcile']
 };
 /* How Reorganize Menu names the items that read differently at each level (b292). */
@@ -6819,7 +6824,7 @@ function menuOrderModal(){
      Go to Sales Portal became the top bar's portal button. Whenever a menu item
      is taken out of the app, it goes here too. */
   const gone = a => a==='bookdisplay' || (a==='reimbset' && FIN_ON) || a==='fintodo' || a==='specreport' || a==='report' || a==='finleave' || (a==='costs' && FIN_ON) || (a==='viewas' && !PRACTICE)
-    || (a==='fincarry' && PRACTICE) || (a==='subregions' && !SUBR_ON) || !(MO_NAMES[a] || SN_ITEMS[a])
+    || (a==='fincarry' && PRACTICE) || (a==='subregions' && !SUBR_ON) || (a==='mytodoadd' && !MYTODO_ON) || (a==='bookorder' && !SEASON_SET_ON) || !(MO_NAMES[a] || SN_ITEMS[a])
     /* b360 (Gita): Count at Close is inside Reconcile, one screen under Event Admin. */
     || a==='closecount' || (a==='reconcile' && !RECON_ON) || (a==='stockreport' && !STOCK_REP_ON)
     // The Inventory role (b360): its books, and Reconcile.
@@ -7014,7 +7019,7 @@ function renderSideNav(fams){
     : !(ME && FIN_ON) ? snRow(byKey.whoami, 'whoami').replace(/<span class="sn-t">[^<]*<\/span>/, `<span class="sn-t">${meName}</span>`)
     : `<div class="sn-group sn-me${SN.opened.me?'':' shut'}" data-sec="me">
         <button type="button" class="sn-gh" data-act="sngroup" data-sec="me" title="${meName}"><span class="sn-ic">👤</span><span class="sn-t">${meName}</span><span class="sn-chev">${SN.opened.me?'▾':'▸'}</span></button>
-        <div class="sn-items">${snRow(byKey.whoami, 'whoami')}${snRow('<button class="btn" data-act="myexpenses">🧾 Logged Expenses</button>', 'myexpenses')}</div></div>`;
+        <div class="sn-items">${snRow(byKey.whoami, 'whoami')}${snRow('<button class="btn" data-act="myexpenses">🧾 Logged Expenses</button>', 'myexpenses')}${mayMyTodo() ? snRow('<button class="btn" data-act="mytodoadd">＋ Add a To Do</button>', 'mytodoadd') : ''}</div></div>`;
   if(meRow) delete byKey.whoami;
   /* Back to sales is the portal button in the top bar (live in b300, Gita:
      "We don't need 'Go to Sales Portal' in the menu now"). */
@@ -9015,6 +9020,7 @@ function renderBottom(){
    by kind, newest first. 📋 makes a report of it, kind by kind, with a tick
    for each kind to include. */
 const TODO_TABS = [
+  {key:'mine',    label:'My To Dos',           title:'MY TO DOS'},
   {key:'pending', label:'Pending Payments',    title:'PAYMENTS PENDING'},
   {key:'pre',     label:'Pre-Orders',          title:'PRE-ORDERS PENDING'},
   {key:'change',  label:'Change We Owe',       title:'CHANGE WE OWE'},
@@ -9029,10 +9035,19 @@ let TODO_LISTS = null;
 function renderTodo(lists){
   const panel = $('#todoPanel'); if(!panel) return 0;
   const counts = plainSeller() ? [] : mismatchesHere().filter(m=>m.status==='open');
-  const all = TODO_LISTS = {pending:lists.pending, pre:lists.pre, change:lists.change, counts, pexp: SHIP_ON ? pendExps().filter(pendExpHere) : []};
+  const all = TODO_LISTS = {mine: myTodos(), pending:lists.pending, pre:lists.pre, change:lists.change, counts, pexp: SHIP_ON ? pendExps().filter(pendExpHere) : []};
   const live = TODO_TABS.filter(x=>all[x.key].length);
-  panel.style.display = live.length ? '' : 'none';
-  if(!live.length) return 0;
+  /* Your own To Dos (b387): the panel is there for anyone who may add one, so
+     the first can be added from it. */
+  const canAdd = mayMyTodo();
+  panel.style.display = (live.length || canAdd) ? '' : 'none';
+  $('#todoAdd') && ($('#todoAdd').hidden = !canAdd);
+  if(!live.length){
+    if(!canAdd) return 0;
+    $('#todoTabs').innerHTML = '<span class="muted-note">Nothing waiting here. Add your own with ＋ To Do.</span>'; $('#todoSort').innerHTML = ''; $('#todoRep').innerHTML = '';
+    document.querySelectorAll('#todoPanel .todo-pane').forEach(p=>{ p.style.display = 'none'; });
+    return 1;
+  }
   $('#todoTabs').innerHTML = '<span class="todo-show">Show</span>' + live.map(x=>`<button type="button" class="todo-tab tt-${x.key}${TODO.off[x.key]?'':' on'}"
       aria-pressed="${!TODO.off[x.key]}" data-act="todofilter" data-tab="${x.key}">${esc(x.label)} <span class="todo-n">${all[x.key].length}</span></button>`).join('');
   $('#todoSort').innerHTML = '';
@@ -9053,8 +9068,55 @@ function renderTodo(lists){
   if(on('change')) $('#changeList').innerHTML = newestFirst(lists.change).map(x=>logItemHTML(x,{context:'change'})).join('');
   if(on('counts')) renderMismatches(newestFirst(counts));
   if(on('pexp')) $('#pexpList').innerHTML = newestFirst(all.pexp).map(pendExpItemHTML).join('');
+  if(on('mine')) $('#mineList').innerHTML = all.mine.map(myTodoItemHTML).join('');
   if(!shown.length) $('#todoSort').innerHTML = '<span class="muted-note">Everything is hidden — tap a kind above to show it.</span>';
   return 1;
+}
+/* ---- My To Dos (b387, practice) ----
+   Gita, 11 Dec: "I need to be able to add my own to-dos to the to-do list ...
+   add it as a 'Subject Line' and have the subject line display, and then ...
+   open it with a drop-down and see whatever description I put there." Kept
+   with the person's login (pref myTodo), so only they see them, on every
+   page and device; oldest first, in the order added. ↶ takes a change back. */
+const MYTODO_ON = PRACTICE;
+const mayMyTodo = () => MYTODO_ON && !!(ME && ME.email);
+const myTodos = () => (mayMyTodo() && ME.prefs && Array.isArray(ME.prefs.myTodo)) ? ME.prefs.myTodo : [];
+const MYTODO_OPEN = new Set();
+async function myTodoSet(list){
+  ME.prefs = Object.assign({}, ME.prefs, {myTodo:list});
+  try{ renderBottom(); }catch(e){ try{ renderAll(); }catch(e2){} }
+  try{ const r = await post({action:'setMyPref', key:'myTodo', value:list.length ? list : null}); if(r && r.result) ME = r.result; }
+  catch(e){ toast('Could not keep your To Do: ' + e.message, true); }
+}
+function myTodoItemHTML(x){
+  const open = MYTODO_OPEN.has(x.id), has = !!String(x.desc||'').trim();
+  return `<div class="log-item mt-item"><div class="li-row">
+      <button type="button" class="mt-subj" data-act="mytodoopen" data-id="${esc(x.id)}" aria-expanded="${open}">${has ? `<span class="tw">${open ? '▾' : '▸'}</span> ` : ''}${esc(x.subj)}</button>
+      <span class="pe-btns"><button type="button" class="btn btn-ghost btn-xs" data-act="mytodoedit" data-id="${esc(x.id)}">Edit</button>
+      <button type="button" class="btn btn-primary btn-xs" data-act="mytododone" data-id="${esc(x.id)}" title="Done: take it off your To Do">✓ Done</button></span></div>
+    ${open && has ? `<div class="mt-desc">${esc(x.desc)}</div>` : ''}</div>`;
+}
+function myTodoModal(id){
+  const x = id ? myTodos().find(y=>y.id===id) : null;
+  if(id && !x) return;
+  openModal(`${mHead(x ? 'Edit To Do' : 'Add a To Do')}
+    <div class="m-body">
+      <div class="hint">Only you see your own To Dos, on every page.</div>
+      <div class="field"><label>Subject line</label><input id="mtSubj" type="text" maxlength="200" placeholder="e.g. Fix the Croatia prices"></div>
+      <div class="field"><label>Description (optional)</label><textarea id="mtDesc" rows="6" maxlength="4000" placeholder="Anything you want to remember about it"></textarea></div>
+      <div class="err" id="modalErr"></div></div>
+    <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" id="mtSave">${x ? 'Save changes' : 'Add'}</button></div>`);
+  $('#mtSubj').value = x ? x.subj : ''; $('#mtDesc').value = x ? (x.desc||'') : '';
+  setTimeout(()=>{ try{ $('#mtSubj').focus(); }catch(e){} }, 50);
+  $('#mtSave').addEventListener('click', ()=>{
+    const subj = $('#mtSubj').value.trim(), desc = $('#mtDesc').value.replace(/\s+$/,'');
+    if(!subj){ $('#modalErr').textContent = 'Give it a subject line.'; return; }
+    if(x) myTodoSet(myTodos().map(y=>y.id===x.id ? Object.assign({}, y, {subj, desc}) : y));
+    else { const nid = 'td' + Date.now().toString(36) + Math.random().toString(36).slice(2,5);
+      TODO.off.mine = false; todoSave();
+      myTodoSet(myTodos().concat([{id:nid, subj, desc, ts:new Date().toISOString()}])); }
+    closeModal(); toast(x ? 'To Do saved' : 'Added to your To Do');
+  });
 }
 /* ---- Earthly HQ's To Do Summary (b323, practice) ----
    Gita: "We will never actually sell directly from Earthly HQ ... remove the
@@ -9223,6 +9285,7 @@ function todoReport(){
   const all = TODO_LISTS || {};
   const has = k => (all[k]||[]).length;
   const offered = [];
+  if(has('mine')) offered.push(['mine','My To Dos']);
   if(has('pending')) offered.push(['pending','Pending payments']);
   if(has('pre')){ offered.push(['preorders','Pre-orders — counts']); offered.push(['prepeople','Pre-orders — who is waiting']); }
   if(has('change')) offered.push(['change','Change we owe']);
@@ -9234,12 +9297,13 @@ function todoReport(){
   const shownNow = k => !TODO.off[k==='preorders'||k==='prepeople' ? 'pre' : k];
   const picks = new Set((TODO.rep && TODO.rep.some(k=>keys.includes(k))) ? TODO.rep.filter(k=>keys.includes(k)) : keys.filter(shownNow));
   const TITLE = {pending:'PAYMENTS PENDING', preorders:'PRE-ORDERS PENDING', prepeople:'PRE-ORDERS — WHO IS WAITING',
-    change:'CHANGE WE OWE', counts:'COUNTS TO LOOK INTO', pexp:'PENDING EXPENSES'};
+    change:'CHANGE WE OWE', counts:'COUNTS TO LOOK INTO', pexp:'PENDING EXPENSES', mine:'MY TO DOS'};
   const make = () => {
     const out = [];
     keys.filter(k=>picks.has(k)).forEach(k=>{
       const body = k==='counts'
         ? newestFirst(all.counts).map(m=>`${locName(m.location)} · ${(bookById(m.bookId)||{}).name||m.bookId}: expected ${m.expected}, counted ${m.counted} (${m.counted>m.expected?'+':''}${m.counted-m.expected})`).join('\n')
+        : k==='mine' ? all.mine.map(x=>'• ' + x.subj + (x.desc ? '\n  ' + x.desc.trim().replace(/\n/g, '\n  ') : '')).join('\n')
         : k==='pexp' ? newestFirst(all.pexp).map(x=>`${String(x.ts||'').slice(0,10)} · ${x.desc}: cost not known yet${x.notes ? ' — ' + x.notes : ''}`).join('\n')
         : buildReport(k);
       if(body) out.push('*' + TITLE[k] + '*', body, '');
@@ -26923,7 +26987,7 @@ const GS_ALSO = {
   admins:'admin access users people permissions', signout:'log out logout',
   cash:'cash money tracker tracking track', costs:'costs expenses spending bills', paytypes:'payment types upi zelle paypal', prices:'prices price pricing currency currencies exchange',
   addstock:'add stock books printer new', xfer:'transfer move stock books send',
-  partners:'consignment partner group', bookdisplay:'books titles display show hide order', bookorder:'books titles order season arrange shared',
+  partners:'consignment partner group', bookdisplay:'books titles display show hide order', bookorder:'books titles order season arrange shared', mytodoadd:'to do todo task reminder note my own add',
   reorder:'order sort arrange location seasons regions events', seasonedit:'rename season', editregion:'rename region prices currencies',
   closehere:'close finish', reopenhere:'reopen open', seasonclose:'close season', seasonreopen:'reopen season',
   renameevent:'rename event', viewmode:'list view cards', refresh:'refresh reload', syncsheet:'sync sheet spreadsheet'
@@ -27228,6 +27292,11 @@ document.addEventListener('click',e=>{
   if(a==='todoreport'){ todoReport(); return; }
   if(a==='pexadd'){ pendExpModal(t.dataset.id); return; }
   if(a==='pexedit'){ pendExpEditModal(t.dataset.id); return; }
+  if(a==='mytodoadd'){ myTodoModal(); return; }
+  if(a==='mytodoedit'){ myTodoModal(t.dataset.id); return; }
+  if(a==='mytodoopen'){ const id = t.dataset.id; MYTODO_OPEN.has(id) ? MYTODO_OPEN.delete(id) : MYTODO_OPEN.add(id); renderBottom(); return; }
+  if(a==='mytododone'){ const id = t.dataset.id, x = myTodos().find(y=>y.id===id);
+    askSure('Mark “' + ((x||{}).subj||'this') + '” done and take it off your To Do?', 'Done').then(ok=>{ if(ok){ MYTODO_OPEN.delete(id); myTodoSet(myTodos().filter(y=>y.id!==id)); toast('Done'); } }); return; }
   if(a==='pexdrop'){ if(confirm('Take this off your To Do? No expense is recorded.')) pendExpSet(pendExps().filter(y=>y.id!==t.dataset.id)); return; }
   if(a==='hqtodofilter'){ const k = t.dataset.tab; if(HQTODO.off[k]) delete HQTODO.off[k]; else HQTODO.off[k] = 1;
     try{ localStorage.setItem('tbs_hqtodo', JSON.stringify({off:HQTODO.off})); }catch(e){} const ev = STATE.everywhere; if(ev) withRollup(()=>renderHqTodo(ev)); return; }

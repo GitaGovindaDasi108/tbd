@@ -88,7 +88,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     return out;
   }
   const PREF_WORDS = { stockOrder: 'your stock title order', contact: 'your contact details', sheets: 'your spreadsheet choice',
-    finSaved: 'your saved Finance views', pendExp: 'your Pending Expenses', promCur: 'your prominent currency' };
+    finSaved: 'your saved Finance views', pendExp: 'your Pending Expenses', promCur: 'your prominent currency', myTodo: 'your own To Dos' };
   function jxText(action, p) {
     const who = String(p.name || p.email || '').slice(0, 60);
     if (action === 'setMyPref') return 'Changed ' + (PREF_WORDS[p.key] || (/order/i.test(String(p.key)) ? 'your book order' : 'your own settings'));
