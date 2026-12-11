@@ -5849,7 +5849,8 @@ function withMirror_(ex, fn) {
    says needs drawing (or everything, for Sync sheet), and report back. */
 function cfTick_(force) {
   var cfg = cfConfig_();
-  try { cfMail_(cfg); } catch (e) { console.log('notification emails: ' + e); }
+  // b385 (Gita): emails go out from a separate account (mailer/Mailer.gs), unless SEND_EMAILS is 'yes' here.
+  if (String(propGet_('SEND_EMAILS') || '') === 'yes') { try { cfMail_(cfg); } catch (e) { console.log('notification emails: ' + e); } }
   var ex = cfCall_(cfg, { action: 'reportExport', mode: force ? 'sync' : 'tick' });
   if (ex.idle) return;
   var r = withMirror_(ex, function () { return force ? syncSheets(true) : syncEverySeason_(); });
@@ -5859,8 +5860,9 @@ function cfTick_(force) {
 /* Notification emails (b382): the Cloudflare server keeps them in its outbox;
    each minute they are taken and sent from this account with MailApp, which
    is free (a Gmail account may send to 100 people a day, Google Workspace
-   1,500). Until this script has been allowed to send email (Google asks once,
-   the first time it is run after this update), the emails wait there. */
+   1,500). Since b385 they are sent by a separate small script in the account
+   the emails should come from (mailer/Mailer.gs); this one sends them only
+   when its Script property SEND_EMAILS is 'yes'. */
 function cfMail_(cfg) {
   var left = 0;
   try { left = MailApp.getRemainingDailyQuota(); } catch (e) { return; }   // not allowed to send yet
@@ -5871,9 +5873,6 @@ function cfMail_(cfg) {
     catch (e) { console.log('email to ' + m.to + ': ' + e); }
   });
 }
-/* Run once by hand (Run › allowEmails) to give this script permission to send
-   the notification emails. It sends nothing. */
-function allowEmails() { return MailApp.getRemainingDailyQuota(); }
 
 /* A spreadsheet request from the app, passed on by the server with the shared
    secret: done here on a fresh copy, answered as the app expects. */
