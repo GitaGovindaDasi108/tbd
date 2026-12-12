@@ -2815,7 +2815,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b389</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b390</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="bell" id="bellBtn" type="button" title="Notifications" aria-label="Notifications" style="display:none"><span aria-hidden="true">🔔</span><span class="bell-n" id="bellN" hidden></span></button>
@@ -6847,7 +6847,7 @@ function menuOrderModal(){
      Go to Sales Portal became the top bar's portal button. Whenever a menu item
      is taken out of the app, it goes here too. */
   const gone = a => a==='bookdisplay' || (a==='reimbset' && FIN_ON) || a==='fintodo' || a==='specreport' || a==='report' || a==='finleave' || (a==='costs' && FIN_ON) || (a==='viewas' && !PRACTICE)
-    || (a==='fincarry' && PRACTICE) || (a==='subregions' && !SUBR_ON) || (a==='mytodoadd' && !MYTODO_ON) || (a==='bookorder' && !SEASON_SET_ON) || !(MO_NAMES[a] || SN_ITEMS[a])
+    || (a==='fincarry' && PRACTICE) || (a==='subregions' && !SUBR_ON) || (a==='mytodoadd' && !MYTODO_ON) || (a==='bookorder' && !BOOK_ORDER_ON) || !(MO_NAMES[a] || SN_ITEMS[a])
     /* b360 (Gita): Count at Close is inside Reconcile, one screen under Event Admin. */
     || a==='closecount' || (a==='reconcile' && !RECON_ON) || (a==='stockreport' && !STOCK_REP_ON)
     // The Inventory role (b360): its books, and Reconcile.
@@ -7018,7 +7018,7 @@ function renderSideNav(fams){
   if(stockReqHere() && !byKey.stockreq) byKey.stockreq = `<button class="btn" data-act="stockreq">📥 Request More Stock</button>`;
   if(mayPromCur() && !byKey.promcur) byKey.promcur = `<button class="btn" data-act="promcur">💱 Prominent Currency</button>`;
   /* b386 (practice): the shared book order, a region or the whole season trickling down. Universal only (the server allows reorderBooks to admins). */
-  if(SEASON_SET_ON && isAdmin() && !byKey.bookorder) byKey.bookorder = `<button class="btn" data-act="bookorder">⇅ Book Order</button>`;
+  if(BOOK_ORDER_ON && isAdmin() && !byKey.bookorder) byKey.bookorder = `<button class="btn" data-act="bookorder">⇅ Book Order</button>`;
   if(WHMOVE_ON && isAdmin() && ME && !byKey.whmove) byKey.whmove = `<button class="btn" data-act="whmove">⇢ Transfer Sales to an Event</button>`;
   // Dates & Repeats (b255): for now, to fill in the places made before dates were asked.
   if(FIN_ON && isUniv() && ME && !byKey.placedates) byKey.placedates = `<button class="btn" data-act="placedates">📅 Dates &amp; Repeats</button>`;
@@ -23917,7 +23917,10 @@ function placeEditModal(){
    from the season level ... a trickle down effect ... the ability to choose
    which regions changes trickle down to." Every region of the season is
    listed with a tick box: open ones start ticked, closed ones unticked. */
-const SEASON_SET_ON = PRACTICE;
+const SEASON_SET_ON = PRACTICE;   // Change Prices › Whole season
+/* ⇅ Book Order, the whole season trickling down, is live (b390, Gita, 12 Dec:
+   "Push Book order from Seasons downward to live"). */
+const BOOK_ORDER_ON = true;
 function seasonRegs(st){ return closedSort(((st||STATE).regions||[]).filter(r=>r.regionId!==HQ_REGION), x=>!!x.closedAt); }
 function seasonTickHTML(st){
   const regs = seasonRegs(st);

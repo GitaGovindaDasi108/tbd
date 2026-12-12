@@ -142,7 +142,7 @@ const API = 'http://api.test/';
   // Live: none of it shows.
   const lv = await open('owner@example.com', 'The Owner', 1150, '');
   await go(lv, 'season', '', '');
-  t.push(['live: no Book Order in the menu', !(await lv.evaluate(() => !!document.querySelector('[data-act="bookorder"]')))]);
+  t.push(['live: Book Order is in the menu (b390)', await lv.evaluate(() => !!document.querySelector('[data-act="bookorder"]'))]);
   await lv.evaluate(() => pricesModal()); await lv.waitForTimeout(500);
   t.push(['live: no "Whole season" in Change Prices', !(await lv.evaluate(() => !!document.querySelector('#ppReg option[value="__season"]')))]);
   t.push(['no errors in the page (' + errors.join(' | ') + ')', !errors.length]);
