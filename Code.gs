@@ -243,7 +243,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b384';
+var SERVER_BUILD = 'b389';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1191,6 +1191,7 @@ function handle(e) {
         case 'reorder':          doReorder(params);              break;
         case 'reorderBooks':     doReorderBooks(params);         break;
         case 'setPrices':        doSetPrices(params);             break;
+        case 'setSeasonPrices':  result = doSetSeasonPrices(params); break;
         case 'setEventPrices':   result = doSetEventPrices(params, who); break;
         case 'saveConsignBook':  result = doSaveConsignBook(params); break;
         case 'savePartner':      result = doSavePartner(params);  break;
@@ -5848,7 +5849,8 @@ function withMirror_(ex, fn) {
    says needs drawing (or everything, for Sync sheet), and report back. */
 function cfTick_(force) {
   var cfg = cfConfig_();
-  try { cfMail_(cfg); } catch (e) { console.log('notification emails: ' + e); }
+  // b385 (Gita): emails go out from a separate account (mailer/Mailer.gs), unless SEND_EMAILS is 'yes' here.
+  if (String(propGet_('SEND_EMAILS') || '') === 'yes') { try { cfMail_(cfg); } catch (e) { console.log('notification emails: ' + e); } }
   var ex = cfCall_(cfg, { action: 'reportExport', mode: force ? 'sync' : 'tick' });
   if (ex.idle) return;
   var r = withMirror_(ex, function () { return force ? syncSheets(true) : syncEverySeason_(); });
@@ -5858,8 +5860,9 @@ function cfTick_(force) {
 /* Notification emails (b382): the Cloudflare server keeps them in its outbox;
    each minute they are taken and sent from this account with MailApp, which
    is free (a Gmail account may send to 100 people a day, Google Workspace
-   1,500). Until this script has been allowed to send email (Google asks once,
-   the first time it is run after this update), the emails wait there. */
+   1,500). Since b385 they are sent by a separate small script in the account
+   the emails should come from (mailer/Mailer.gs); this one sends them only
+   when its Script property SEND_EMAILS is 'yes'. */
 function cfMail_(cfg) {
   var left = 0;
   try { left = MailApp.getRemainingDailyQuota(); } catch (e) { return; }   // not allowed to send yet
@@ -5870,9 +5873,6 @@ function cfMail_(cfg) {
     catch (e) { console.log('email to ' + m.to + ': ' + e); }
   });
 }
-/* Run once by hand (Run › allowEmails) to give this script permission to send
-   the notification emails. It sends nothing. */
-function allowEmails() { return MailApp.getRemainingDailyQuota(); }
 
 /* A spreadsheet request from the app, passed on by the server with the shared
    secret: done here on a fresh copy, answered as the app expects. */
@@ -6665,6 +6665,30 @@ function offerTitleInRegion_(loc, bookId) {
    then on, so they appear in its Change Book Prices even when the region had
    narrowed its list ("Seasons" from Vrindavana to Mayapur). Any season; an
    event or a sub-warehouse counts as its region. */
+/* b389 (Gita, 11 Dec: "Stock isn't showing in Mayapur. When I go to add stock,
+   it says that there is already stock there, but I'm not being shown said
+   stock. Volume 7 and Volume 10"): a title hidden by hand at a place (Hidden
+   here) comes back into view there when copies arrive, so stock is never out
+   of sight. Only the row that changes is written. */
+function unhideTitlesAt_(loc, regionId, bookIds) {
+  var ids = {}; (bookIds || []).forEach(function (id) { ids[String(id)] = 1; });
+  if (!Object.keys(ids).length) return;
+  var drop = function (raw) {
+    var list = String(raw || '').split(',').map(function (x) { return x.trim(); }).filter(function (x) { return x; });
+    var kept = list.filter(function (x) { return !ids[x]; });
+    return kept.length === list.length ? null : kept.join(',');
+  };
+  var reg = null;
+  objectsOf_('_regions').some(function (r) { if (String(r.regionId) === String(regionId)) { reg = r; return true; } return false; });
+  if (reg && (String(reg.whLoc || '') === loc || String(reg.regionId) === loc)) {
+    var nr = drop(reg.hidden);
+    if (nr !== null) { dbUpdate_('_regions', { regionId: String(regionId) }, { hidden: nr }); markDirtyAll_(); }
+    return;
+  }
+  var ev = null;
+  objectsOf_('_events').some(function (e) { if (String(e.eventId) === loc) { ev = e; return true; } return false; });
+  if (ev) { var ne = drop(ev.hidden); if (ne !== null) { dbUpdate_('_events', { eventId: loc }, { hidden: ne }); markDirty_(loc); } }
+}
 function offerTitlesAt_(loc, bookIds) {
   loc = String(loc || '');
   var regionId = '';
@@ -6673,6 +6697,7 @@ function offerTitlesAt_(loc, bookIds) {
   if (!regionId) objectsOf_('_holders').some(function (h) { if (String(h.holderId) === loc) { regionId = String(h.regionId || ''); return true; } });
   if (!regionId && regionById_(loc)) regionId = loc;
   if (!regionId) return;
+  unhideTitlesAt_(loc, regionId, bookIds);
   var reg = regionById_(regionId);
   if (!reg || !reg.books || !reg.books.length) return;   // blank = every title already
   var add = (bookIds || []).filter(function (id) { var b = bookById_(id); return b && !b.partnerId && reg.books.indexOf(id) < 0; });
@@ -6910,6 +6935,61 @@ function doSetPrices(p) {
   dbSave_('_prices', rows, ['regionId','bookId','cur','price']);
   _priceMemo = null;
   markDirtyRegions_([regionId]);
+}
+
+/* The regions of this season among those asked for: never Earthly HQ, never
+   another season's (b386). */
+function seasonRegionIds_(list) {
+  var sn = activeSeasonId_(), seen = {};
+  return (Array.isArray(list) ? list : String(list || '').split(',')).map(function (x) { return String(x).trim(); })
+    .filter(function (rid) {
+      if (!rid || seen[rid] || rid === HQ_REGION) return false;
+      seen[rid] = 1;
+      var r = regionById_(rid);
+      return !!r && (!r.seasonId || !sn || r.seasonId === sn);
+    });
+}
+
+/* Prices for a whole season, trickling down to the regions ticked (b386,
+   Gita). A price typed for a currency goes to each ticked region that takes
+   that currency and carries that title; a blank leaves every region's price as
+   it was. One save of the price table, so only the rows that change are
+   written. */
+function doSetSeasonPrices(p) {
+  var rids = seasonRegionIds_(p.regionIds);
+  if (!rids.length) throw new Error('Tick at least one region.');
+  var incoming = p.prices || {};
+  var rows = objectsOf_('_prices').map(function (r) {
+    return { regionId: String(r.regionId), bookId: String(r.bookId), cur: String(r.cur), price: Number(r.price) || 0 };
+  });
+  var at = {};
+  rows.forEach(function (r, i) { at[r.regionId + '\u0001' + r.bookId + '\u0001' + r.cur] = i; });
+  var changed = {}, n = 0;
+  rids.forEach(function (rid) {
+    var reg = regionById_(rid), takes = {};
+    (reg.currencies || []).forEach(function (c) { takes[String(c).toUpperCase()] = 1; });
+    Object.keys(incoming).forEach(function (bookId) {
+      if (reg.books && reg.books.length && reg.books.indexOf(String(bookId)) < 0) return;   // not sold there
+      var row = incoming[bookId] || {};
+      Object.keys(row).forEach(function (cur) {
+        var v = row[cur];
+        if (v === '' || v === null || v === undefined) return;
+        var amt = Number(v);
+        cur = String(cur).toUpperCase();
+        if (isNaN(amt) || amt < 0 || !takes[cur]) return;
+        var k = rid + '\u0001' + String(bookId) + '\u0001' + cur;
+        if (at[k] !== undefined) { if (rows[at[k]].price === amt) return; rows[at[k]].price = amt; }
+        else { at[k] = rows.length; rows.push({ regionId: rid, bookId: String(bookId), cur: cur, price: amt }); }
+        changed[rid] = 1; n++;
+      });
+    });
+  });
+  if (n) {
+    dbSave_('_prices', rows, ['regionId','bookId','cur','price']);
+    _priceMemo = null;
+    markDirtyRegions_(Object.keys(changed));
+  }
+  return { prices: n, regions: Object.keys(changed).length };
 }
 
 function savePrices_(regionId, prices) {
@@ -8336,6 +8416,8 @@ function doTransferBulk(p) {
   saveInvMap_(map);
   markDirty_(from);
   markDirty_(to);
+  // Carried where they went, and back in view there if hidden by hand (b389).
+  offerTitlesAt_(to, moves.map(function (m) { return m.id; }));
 }
 
 /* Send stock out of THIS warehouse to another warehouse outside the system, or
@@ -9016,6 +9098,26 @@ function doReorderBooks(p) {
   var ids = (p.ids || []).map(String);
   if (!ids.length) throw new Error('Nothing to reorder.');
   var regionId = String(p.regionId || '');
+  /* The whole season, trickling down to the regions ticked (b386, Gita: "a
+     trickle down effect ... the ability to choose which regions changes
+     trickle down to"). The season keeps the order too, for regions without
+     one of their own; each ticked region whose order differs is rewritten,
+     and no other row is touched. */
+  if (p.regionIds) {
+    var want = ids.join(','), done = [];
+    setMeta_('bookOrder:' + activeSeasonId_(), want);
+    dbAddCols_('_regions', REGION_HEADERS);
+    seasonRegionIds_(p.regionIds).forEach(function (rid) {
+      var row = null;
+      objectsOf_('_regions').some(function (r) { if (String(r.regionId) === rid) { row = r; return true; } return false; });
+      if (!row || String(row.bookOrder || '') === want) return;
+      dbUpdate_('_regions', { regionId: rid }, { bookOrder: want });
+      done.push(rid);
+    });
+    bookMemoClear_();
+    markDirtyAll_();
+    return { regions: done.length };
+  }
   /* No region means the whole season: the order every region falls back to
      when it has not set one of its own. */
   if (!regionId) {
@@ -10981,7 +11083,8 @@ function describe_(action, p, result, moves, who) {
     case 'closeLocation':  d = { text: 'Closed ' + (p.kind === 'region' ? reg(p.id) : locLabel_(p.id)) + (mv ? ' — ' + mv : '') }; break;
     case 'reopenLocation': d = { text: 'Reopened ' + (p.kind === 'region' ? reg(p.id) : locLabel_(p.id)) }; break;
     case 'reorder':      d = { text: 'Changed the order of ' + (p.kind === 'event' ? 'events' : p.kind === 'season' ? 'seasons' : 'regions') }; break;
-    case 'reorderBooks': d = { text: 'Changed the order of the titles' }; break;
+    case 'reorderBooks': d = { text: 'Changed the order of the titles' + (p.regionIds ? ' for the season' : '') }; break;
+    case 'setSeasonPrices': d = { text: 'Changed prices for the season' }; break;
     case 'setPrices':    d = { text: 'Changed prices' + (p.regionId ? ' in ' + reg(p.regionId) : '') }; break;
     case 'setEventPrices': d = { text: 'Changed the prices at ' + locLabel_(p.eventId) }; locs[String(p.eventId)] = 1; break;
     case 'addBook':
@@ -11408,6 +11511,7 @@ function doUndoLast(p, who) {
   });
   if (!best) return { text: '' };
   jrnApply_(jrnOf_(best), 'undo');
+  _priceMemo = null; bookMemoClear_();   // b386: prices and book order read fresh after ↶/↷
   dbUpdate_('_activity', lastOnly_('_activity', { id: best.id }), { undoneAt: new Date(), undoneBy: me, redo: '1' });
   jrnLogLine_(best, 'Undid: ');
   return { text: String(best.text || '') };
@@ -11426,6 +11530,7 @@ function doRedoLast(p, who) {
   });
   if (!best) return { text: '' };
   jrnApply_(jrnOf_(best), 'redo');
+  _priceMemo = null; bookMemoClear_();   // b386: prices and book order read fresh after ↶/↷
   dbUpdate_('_activity', lastOnly_('_activity', { id: best.id }), { undoneAt: '', undoneBy: '', redo: '' });
   jrnLogLine_(best, 'Redid: ');
   return { text: String(best.text || '') };

@@ -143,6 +143,9 @@ header.masthead{
 .title-block h1{font-family:'Marcellus',serif;font-weight:400;letter-spacing:.5px;
   font-size:clamp(19px,3.2vw,32px);line-height:1.1;text-shadow:0 1px 0 rgba(0,0,0,.15)}
 .title-block .warehouse{color:#FFE7B8}
+/* b388 (Gita, 11 Dec): when the place's name would spill onto a second line,
+   it takes that line whole, under "Transcendental Book Sales:" (fitWhTitle). */
+.title-block h1.h1-two .wh-n{display:block}
 .mantra{font-family:'Marcellus',serif;font-style:italic;font-size:clamp(11px,1.6vw,14px);
   color:#FFEFD2;margin-top:4px;letter-spacing:.3px}
 
@@ -693,6 +696,18 @@ svg.qb-chart{width:100%;height:auto;max-width:720px;display:block}
 .ro-grip:active{cursor:grabbing}
 .ro-row{cursor:grab}
 .ro-row button,.ro-row input{cursor:pointer}
+/* b387: your own To Dos (practice). */
+.mt-subj{all:unset;cursor:pointer;font-weight:600;flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.mt-subj .tw{color:var(--muted,#7a7368);font-size:11px}
+.mt-desc{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:#4a443b;padding:6px 2px 2px 16px}
+/* b386: whole-season tick boxes and a region's titles (practice). */
+.ss-regs{display:flex;flex-wrap:wrap;gap:6px 14px}
+.ss-reg{display:inline-flex;align-items:center;gap:6px;font-size:14px;white-space:nowrap}
+.rt-list{max-height:46vh;overflow:auto;border:1px solid var(--line,#e6dfd2);border-radius:8px;padding:6px 10px}
+.rt-kind{font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.4px;color:#8a8275;margin:8px 0 2px}
+.rt-row{display:flex;align-items:center;gap:8px;padding:4px 0;flex-wrap:wrap;font-size:14px}
+.rt-name{min-width:0}
+.field label.ss-reg,.field label.rt-row{text-transform:none;letter-spacing:normal;font-weight:500;font-size:14px;color:var(--ink,#2b2620);margin:0}
 .ro-row.ro-lift{z-index:20;box-shadow:0 8px 20px rgba(0,0,0,.18);cursor:grabbing;
   background:var(--paper);border-color:var(--saffron);opacity:.97;pointer-events:none}
 .ro-gap{box-sizing:border-box;border:1.5px dashed var(--saffron);border-radius:9px;margin-bottom:6px;background:#FBF6EC}
@@ -2800,7 +2815,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b384</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b389</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="bell" id="bellBtn" type="button" title="Notifications" aria-label="Notifications" style="display:none"><span aria-hidden="true">🔔</span><span class="bell-n" id="bellN" hidden></span></button>
@@ -2952,11 +2967,12 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
     <!-- To do (b232): what is waiting to be done, one tab each — pending payments,
          pre-orders to deliver, change we owe, counts to look into. -->
     <section class="panel todo-panel" id="todoPanel" data-fold="todo" style="display:none">
-      <h2 class="sec-h2">To Do <span id="todoRep"></span></h2>
+      <h2 class="sec-h2">To Do <button type="button" class="btn btn-ghost btn-sm sec-rep" data-act="mytodoadd" id="todoAdd" hidden title="Add something you need to do">＋ To Do</button><span id="todoRep"></span></h2>
       <div class="body">
         <div class="todo-tabs" id="todoTabs" role="tablist"></div>
         <div class="log-tools"><span class="sortbar" id="todoSort"></span></div>
         <div class="todo-scroll">
+        <div class="todo-pane tp-mine" id="minePanel" data-tab="mine"><div class="log" id="mineList"></div></div>
         <div class="todo-pane tp-pending" id="pendingPanel" data-tab="pending"><div class="log" id="pendingList"></div></div>
         <div class="todo-pane tp-pre" id="prePanel" data-tab="pre"><div class="log" id="preList"></div></div>
         <div class="todo-pane tp-change" id="changePanel" data-tab="change"><div class="log" id="changeList"></div></div>
@@ -3051,6 +3067,26 @@ const VIEW_AS = {
   get(){ if(!PRACTICE) return null; try{ return JSON.parse(sessionStorage.getItem('tbs_viewas')||'null'); }catch(e){ return null; } },
   set(v){ try{ v ? sessionStorage.setItem('tbs_viewas', JSON.stringify(v)) : sessionStorage.removeItem('tbs_viewas'); }catch(e){} }
 };
+/* The header's place name (b388, Gita, 11 Dec: "When the subtitle floods over
+   to a second line in the header, can you make things two lines?
+   Transcendental Book Sales: / Really long name of region/season"). On one
+   line while it fits; otherwise the colon stays after the app's name and the
+   place's name has the second line to itself. */
+function setWhTitle(name){
+  const wt = $('#whTitle'); if(!wt) return;
+  wt.innerHTML = `<span class="wh-c">: </span><span class="wh-n">${esc(name)}</span>`;
+  fitWhTitle();
+}
+function fitWhTitle(){
+  const wt = $('#whTitle'), h1 = wt && wt.parentNode; if(!h1) return;
+  h1.classList.remove('h1-two');
+  if(!h1.offsetParent) return;                // not on screen (e.g. Finance's own page)
+  const r = document.createRange(); r.selectNodeContents(h1);
+  const tops = new Set([...r.getClientRects()].filter(x=>x.width > 0).map(x=>Math.round(x.top)));
+  if(tops.size > 1) h1.classList.add('h1-two');
+}
+try{ addEventListener('resize', ()=>{ clearTimeout(fitWhTitle._t); fitWhTitle._t = setTimeout(fitWhTitle, 80); });
+  if(document.fonts && document.fonts.ready) document.fonts.ready.then(()=>fitWhTitle()); }catch(e){}
 function practiceUrl(){
   if(CONFIG.PRACTICE_URL) return CONFIG.PRACTICE_URL;
   const m = String(CONFIG.APPS_SCRIPT_URL||'').match(/^(https?:\/\/)tbs-server(\.[^/]+\.workers\.dev.*)$/);
@@ -6020,7 +6056,7 @@ function renderAll(){
      differs from this page, a banner says the Apps Script needs deploying. */
   try{ checkServerBuild(); }catch(e){}
   // The title names where you actually are, not just the warehouse.
-  $('#whTitle').textContent = ': ' + scopeLabel();
+  setWhTitle(scopeLabel());
   if(typeof FINP!=='undefined' && FINP.on){ try{ finNav(); }catch(e){} }
   /* And which season — the same region can exist in more than one (Croatia in
      Europe Tour and in Year-Round), so the name alone left you guessing. Small,
@@ -6746,7 +6782,7 @@ function snLevelLabel(){
 }
 /* What each action is called, and its icon, in the menu (the owner's names). */
 const SN_ITEMS = {
-  addstock:['＋','Add New Stock'], xfer:['⇄','Transfer Existing Stock'], xferlog:['⇄','Transfer Log'], stockreport:['📦','Stock Report'], stockorder:['⇅','Stock Title Order'], stockreq:['📥','Request More Stock'], promcur:['💱','Prominent Currency'], sections:['🗂','Edit Sections'], partners:['🤝','Consignment Books'],
+  addstock:['＋','Add New Stock'], xfer:['⇄','Transfer Existing Stock'], xferlog:['⇄','Transfer Log'], stockreport:['📦','Stock Report'], stockorder:['⇅','Stock Title Order'], bookorder:['⇅','Book Order'], stockreq:['📥','Request More Stock'], promcur:['💱','Prominent Currency'], sections:['🗂','Edit Sections'], partners:['🤝','Consignment Books'],
   bookdisplay:['👁','Edit Book Display'], eventprices:['💲','Event Prices'], subregions:['🗺','Sub-regions'],
   cash:['💵','Track Cash'], costs:['🧾','Record Expenses'], paytypes:['💳','Edit Payment Types'], prices:['💲','Change Prices'],
   expenses:['🧾','Add an Expense'], fintodo:['💼','Finance To do'], reimbset:['⚙️','Reimbursement Settings'],
@@ -6756,7 +6792,7 @@ const SN_ITEMS = {
   substock:['−','Subtract Stock'], drivefolder:['📁','Spreadsheets'], specreport:['📊','Specialty Reports'], wareports:['💬','WhatsApp Reports'], sharelinks:['🔗','Sales Links'], people:['👥','App Access'],
   editwording:['✏️','Edit Wording'], menuorder:['↕','Reorganize Menu'], practice:['🧪','Practice'], permissions:['🔐','Permissions'],
   /* b384 (Gita, 10 Dec): "Change 'my expenses' to 'Logged Expenses'". */
-  whoami:['👤','Profile'], myexpenses:['🧾','Logged Expenses'], finplaces:['📍','Edit Finance-Only Locations'], bccost:['📚','Cost per Book'],
+  whoami:['👤','Profile'], myexpenses:['🧾','Logged Expenses'], mytodoadd:['＋','Add a To Do'], finplaces:['📍','Edit Finance-Only Locations'], bccost:['📚','Cost per Book'],
   closecount:['📦','Count at Close'], reconcile:['🧮','Reconcile']
 };
 /* How Reorganize Menu names the items that read differently at each level (b292). */
@@ -6774,7 +6810,7 @@ function snTopActivity(show){
   if(b) b.style.display = show ? '' : 'none';
 }
 const SN_SECTIONS = [
-  {key:'books',    icon:'📚', label:()=>'Books',           acts:['addstock','stockreq','xferlog','stockreport','xfer','stockorder','sections','partners','bookdisplay','eventprices']},
+  {key:'books',    icon:'📚', label:()=>'Books',           acts:['addstock','stockreq','xferlog','stockreport','xfer','stockorder','bookorder','sections','partners','bookdisplay','eventprices']},
   // "Laksmi" (Gita, 2026-10-21).
   {key:'money',    icon:'💵', label:()=>FIN_ON ? 'Laksmi' : 'Money',           acts:['cash','costs','paytypes','prices','expenses']},
   {key:'finance',  icon:'📈', label:()=>'Finance',         acts:['finleave','finoverview','finexpenses','finreimb','reimbset','finplaces','bccost']},
@@ -6811,7 +6847,7 @@ function menuOrderModal(){
      Go to Sales Portal became the top bar's portal button. Whenever a menu item
      is taken out of the app, it goes here too. */
   const gone = a => a==='bookdisplay' || (a==='reimbset' && FIN_ON) || a==='fintodo' || a==='specreport' || a==='report' || a==='finleave' || (a==='costs' && FIN_ON) || (a==='viewas' && !PRACTICE)
-    || (a==='fincarry' && PRACTICE) || (a==='subregions' && !SUBR_ON) || !(MO_NAMES[a] || SN_ITEMS[a])
+    || (a==='fincarry' && PRACTICE) || (a==='subregions' && !SUBR_ON) || (a==='mytodoadd' && !MYTODO_ON) || (a==='bookorder' && !SEASON_SET_ON) || !(MO_NAMES[a] || SN_ITEMS[a])
     /* b360 (Gita): Count at Close is inside Reconcile, one screen under Event Admin. */
     || a==='closecount' || (a==='reconcile' && !RECON_ON) || (a==='stockreport' && !STOCK_REP_ON)
     // The Inventory role (b360): its books, and Reconcile.
@@ -6981,6 +7017,8 @@ function renderSideNav(fams){
   // Request More Stock (b382, practice): at an event or a region's warehouse, asking up.
   if(stockReqHere() && !byKey.stockreq) byKey.stockreq = `<button class="btn" data-act="stockreq">📥 Request More Stock</button>`;
   if(mayPromCur() && !byKey.promcur) byKey.promcur = `<button class="btn" data-act="promcur">💱 Prominent Currency</button>`;
+  /* b386 (practice): the shared book order, a region or the whole season trickling down. Universal only (the server allows reorderBooks to admins). */
+  if(SEASON_SET_ON && isAdmin() && !byKey.bookorder) byKey.bookorder = `<button class="btn" data-act="bookorder">⇅ Book Order</button>`;
   if(WHMOVE_ON && isAdmin() && ME && !byKey.whmove) byKey.whmove = `<button class="btn" data-act="whmove">⇢ Transfer Sales to an Event</button>`;
   // Dates & Repeats (b255): for now, to fill in the places made before dates were asked.
   if(FIN_ON && isUniv() && ME && !byKey.placedates) byKey.placedates = `<button class="btn" data-act="placedates">📅 Dates &amp; Repeats</button>`;
@@ -7004,7 +7042,7 @@ function renderSideNav(fams){
     : !(ME && FIN_ON) ? snRow(byKey.whoami, 'whoami').replace(/<span class="sn-t">[^<]*<\/span>/, `<span class="sn-t">${meName}</span>`)
     : `<div class="sn-group sn-me${SN.opened.me?'':' shut'}" data-sec="me">
         <button type="button" class="sn-gh" data-act="sngroup" data-sec="me" title="${meName}"><span class="sn-ic">👤</span><span class="sn-t">${meName}</span><span class="sn-chev">${SN.opened.me?'▾':'▸'}</span></button>
-        <div class="sn-items">${snRow(byKey.whoami, 'whoami')}${snRow('<button class="btn" data-act="myexpenses">🧾 Logged Expenses</button>', 'myexpenses')}</div></div>`;
+        <div class="sn-items">${snRow(byKey.whoami, 'whoami')}${snRow('<button class="btn" data-act="myexpenses">🧾 Logged Expenses</button>', 'myexpenses')}${mayMyTodo() ? snRow('<button class="btn" data-act="mytodoadd">＋ Add a To Do</button>', 'mytodoadd') : ''}</div></div>`;
   if(meRow) delete byKey.whoami;
   /* Back to sales is the portal button in the top bar (live in b300, Gita:
      "We don't need 'Go to Sales Portal' in the menu now"). */
@@ -9005,6 +9043,7 @@ function renderBottom(){
    by kind, newest first. 📋 makes a report of it, kind by kind, with a tick
    for each kind to include. */
 const TODO_TABS = [
+  {key:'mine',    label:'My To Dos',           title:'MY TO DOS'},
   {key:'pending', label:'Pending Payments',    title:'PAYMENTS PENDING'},
   {key:'pre',     label:'Pre-Orders',          title:'PRE-ORDERS PENDING'},
   {key:'change',  label:'Change We Owe',       title:'CHANGE WE OWE'},
@@ -9019,10 +9058,19 @@ let TODO_LISTS = null;
 function renderTodo(lists){
   const panel = $('#todoPanel'); if(!panel) return 0;
   const counts = plainSeller() ? [] : mismatchesHere().filter(m=>m.status==='open');
-  const all = TODO_LISTS = {pending:lists.pending, pre:lists.pre, change:lists.change, counts, pexp: SHIP_ON ? pendExps().filter(pendExpHere) : []};
+  const all = TODO_LISTS = {mine: myTodos(), pending:lists.pending, pre:lists.pre, change:lists.change, counts, pexp: SHIP_ON ? pendExps().filter(pendExpHere) : []};
   const live = TODO_TABS.filter(x=>all[x.key].length);
-  panel.style.display = live.length ? '' : 'none';
-  if(!live.length) return 0;
+  /* Your own To Dos (b387): the panel is there for anyone who may add one, so
+     the first can be added from it. */
+  const canAdd = mayMyTodo();
+  panel.style.display = (live.length || canAdd) ? '' : 'none';
+  $('#todoAdd') && ($('#todoAdd').hidden = !canAdd);
+  if(!live.length){
+    if(!canAdd) return 0;
+    $('#todoTabs').innerHTML = '<span class="muted-note">Nothing waiting here. Add your own with ＋ To Do.</span>'; $('#todoSort').innerHTML = ''; $('#todoRep').innerHTML = '';
+    document.querySelectorAll('#todoPanel .todo-pane').forEach(p=>{ p.style.display = 'none'; });
+    return 1;
+  }
   $('#todoTabs').innerHTML = '<span class="todo-show">Show</span>' + live.map(x=>`<button type="button" class="todo-tab tt-${x.key}${TODO.off[x.key]?'':' on'}"
       aria-pressed="${!TODO.off[x.key]}" data-act="todofilter" data-tab="${x.key}">${esc(x.label)} <span class="todo-n">${all[x.key].length}</span></button>`).join('');
   $('#todoSort').innerHTML = '';
@@ -9043,8 +9091,55 @@ function renderTodo(lists){
   if(on('change')) $('#changeList').innerHTML = newestFirst(lists.change).map(x=>logItemHTML(x,{context:'change'})).join('');
   if(on('counts')) renderMismatches(newestFirst(counts));
   if(on('pexp')) $('#pexpList').innerHTML = newestFirst(all.pexp).map(pendExpItemHTML).join('');
+  if(on('mine')) $('#mineList').innerHTML = all.mine.map(myTodoItemHTML).join('');
   if(!shown.length) $('#todoSort').innerHTML = '<span class="muted-note">Everything is hidden — tap a kind above to show it.</span>';
   return 1;
+}
+/* ---- My To Dos (b387, practice) ----
+   Gita, 11 Dec: "I need to be able to add my own to-dos to the to-do list ...
+   add it as a 'Subject Line' and have the subject line display, and then ...
+   open it with a drop-down and see whatever description I put there." Kept
+   with the person's login (pref myTodo), so only they see them, on every
+   page and device; oldest first, in the order added. ↶ takes a change back. */
+const MYTODO_ON = PRACTICE;
+const mayMyTodo = () => MYTODO_ON && !!(ME && ME.email);
+const myTodos = () => (mayMyTodo() && ME.prefs && Array.isArray(ME.prefs.myTodo)) ? ME.prefs.myTodo : [];
+const MYTODO_OPEN = new Set();
+async function myTodoSet(list){
+  ME.prefs = Object.assign({}, ME.prefs, {myTodo:list});
+  try{ renderBottom(); }catch(e){ try{ renderAll(); }catch(e2){} }
+  try{ const r = await post({action:'setMyPref', key:'myTodo', value:list.length ? list : null}); if(r && r.result) ME = r.result; }
+  catch(e){ toast('Could not keep your To Do: ' + e.message, true); }
+}
+function myTodoItemHTML(x){
+  const open = MYTODO_OPEN.has(x.id), has = !!String(x.desc||'').trim();
+  return `<div class="log-item mt-item"><div class="li-row">
+      <button type="button" class="mt-subj" data-act="mytodoopen" data-id="${esc(x.id)}" aria-expanded="${open}">${has ? `<span class="tw">${open ? '▾' : '▸'}</span> ` : ''}${esc(x.subj)}</button>
+      <span class="pe-btns"><button type="button" class="btn btn-ghost btn-xs" data-act="mytodoedit" data-id="${esc(x.id)}">Edit</button>
+      <button type="button" class="btn btn-primary btn-xs" data-act="mytododone" data-id="${esc(x.id)}" title="Done: take it off your To Do">✓ Done</button></span></div>
+    ${open && has ? `<div class="mt-desc">${esc(x.desc)}</div>` : ''}</div>`;
+}
+function myTodoModal(id){
+  const x = id ? myTodos().find(y=>y.id===id) : null;
+  if(id && !x) return;
+  openModal(`${mHead(x ? 'Edit To Do' : 'Add a To Do')}
+    <div class="m-body">
+      <div class="hint">Only you see your own To Dos, on every page.</div>
+      <div class="field"><label>Subject line</label><input id="mtSubj" type="text" maxlength="200" placeholder="e.g. Fix the Croatia prices"></div>
+      <div class="field"><label>Description (optional)</label><textarea id="mtDesc" rows="6" maxlength="4000" placeholder="Anything you want to remember about it"></textarea></div>
+      <div class="err" id="modalErr"></div></div>
+    <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" id="mtSave">${x ? 'Save changes' : 'Add'}</button></div>`);
+  $('#mtSubj').value = x ? x.subj : ''; $('#mtDesc').value = x ? (x.desc||'') : '';
+  setTimeout(()=>{ try{ $('#mtSubj').focus(); }catch(e){} }, 50);
+  $('#mtSave').addEventListener('click', ()=>{
+    const subj = $('#mtSubj').value.trim(), desc = $('#mtDesc').value.replace(/\s+$/,'');
+    if(!subj){ $('#modalErr').textContent = 'Give it a subject line.'; return; }
+    if(x) myTodoSet(myTodos().map(y=>y.id===x.id ? Object.assign({}, y, {subj, desc}) : y));
+    else { const nid = 'td' + Date.now().toString(36) + Math.random().toString(36).slice(2,5);
+      TODO.off.mine = false; todoSave();
+      myTodoSet(myTodos().concat([{id:nid, subj, desc, ts:new Date().toISOString()}])); }
+    closeModal(); toast(x ? 'To Do saved' : 'Added to your To Do');
+  });
 }
 /* ---- Earthly HQ's To Do Summary (b323, practice) ----
    Gita: "We will never actually sell directly from Earthly HQ ... remove the
@@ -9213,6 +9308,7 @@ function todoReport(){
   const all = TODO_LISTS || {};
   const has = k => (all[k]||[]).length;
   const offered = [];
+  if(has('mine')) offered.push(['mine','My To Dos']);
   if(has('pending')) offered.push(['pending','Pending payments']);
   if(has('pre')){ offered.push(['preorders','Pre-orders — counts']); offered.push(['prepeople','Pre-orders — who is waiting']); }
   if(has('change')) offered.push(['change','Change we owe']);
@@ -9224,12 +9320,13 @@ function todoReport(){
   const shownNow = k => !TODO.off[k==='preorders'||k==='prepeople' ? 'pre' : k];
   const picks = new Set((TODO.rep && TODO.rep.some(k=>keys.includes(k))) ? TODO.rep.filter(k=>keys.includes(k)) : keys.filter(shownNow));
   const TITLE = {pending:'PAYMENTS PENDING', preorders:'PRE-ORDERS PENDING', prepeople:'PRE-ORDERS — WHO IS WAITING',
-    change:'CHANGE WE OWE', counts:'COUNTS TO LOOK INTO', pexp:'PENDING EXPENSES'};
+    change:'CHANGE WE OWE', counts:'COUNTS TO LOOK INTO', pexp:'PENDING EXPENSES', mine:'MY TO DOS'};
   const make = () => {
     const out = [];
     keys.filter(k=>picks.has(k)).forEach(k=>{
       const body = k==='counts'
         ? newestFirst(all.counts).map(m=>`${locName(m.location)} · ${(bookById(m.bookId)||{}).name||m.bookId}: expected ${m.expected}, counted ${m.counted} (${m.counted>m.expected?'+':''}${m.counted-m.expected})`).join('\n')
+        : k==='mine' ? all.mine.map(x=>'• ' + x.subj + (x.desc ? '\n  ' + x.desc.trim().replace(/\n/g, '\n  ') : '')).join('\n')
         : k==='pexp' ? newestFirst(all.pexp).map(x=>`${String(x.ts||'').slice(0,10)} · ${x.desc}: cost not known yet${x.notes ? ' — ' + x.notes : ''}`).join('\n')
         : buildReport(k);
       if(body) out.push('*' + TITLE[k] + '*', body, '');
@@ -13704,7 +13801,7 @@ async function receiptOpen(id){
 async function reimbPublicStart(){
   document.body.classList.add('reimb-mode');
   document.title = 'Send in an expense — Transcendental Book Sales';
-  const wt = $('#whTitle'); if(wt) wt.textContent = ': Expenses';
+  setWhTitle('Expenses');
   try{
     const info = await post({action:'expLinkInfo'});
     if(info.result && info.result.closed){ reimbClosed(info.result); return; }
@@ -15478,7 +15575,7 @@ function finNav(){
   // The top 📋 Report is Finance's own here, for everyone who can see Finance.
   const rb = $('#reportBtn'); if(rb) rb.style.display = '';
   // The masthead says where you are.
-  const wt = $('#whTitle'); if(wt) wt.textContent = ': Finance';
+  setWhTitle('Finance');
   const sl = $('#seasonLine'); if(sl){ sl.textContent = finScopeName() || 'Earthly HQ'; sl.style.display = ''; }
 }
 /* The wording is put on before the page is shown (b293): drawn and then
@@ -23637,7 +23734,7 @@ function reorderModal(kind){
    the place chosen. Another season's places come from the copy on this
    device, then fresh from the server. drawBody(kind, place, st) fills
    #ppBody; save(kind, place, st) saves it. ---- */
-function placePickModal({title, kinds, drawBody, save, saveLabel, dropdowns}){
+function placePickModal({title, kinds, drawBody, save, saveLabel, dropdowns, seasonOpt}){
   if(!kinds.length){ toast('That is not part of your role.', true); return; }
   const NM = {hq:'Earthly HQ', season:'Season', region:'Region', event:'Event'};
   /* Earthly HQ is a location too (b307, Gita: "include it in changes to
@@ -23649,6 +23746,11 @@ function placePickModal({title, kinds, drawBody, save, saveLabel, dropdowns}){
   const dd = !!dropdowns;
   if(dd) kind = isHQ() && kinds.includes('hq') ? 'hq' : CUR_LEVEL==='event' && kinds.includes('event') ? 'event'
     : kinds.includes('region') ? 'region' : kinds.includes('event') ? 'event' : kinds[0];
+  /* "Whole season" (b386, Gita: set the book order and prices for an entire
+     season from the season level): first in the Region drop-down, and where
+     you start on a season's page. */
+  const sOpt = dd && !!seasonOpt && kinds.includes('season');
+  if(sOpt && CUR_LEVEL==='season' && !isHQ()) kind = 'season';
   const pickSn = (ME && ME.universal) || isAllSales() || actingRole()==='U';
   const snList = (STATE.seasons||[]).filter(x=>x.seasonId!==HQ_ID);
   let snSel = isHQ() ? ((snList.find(x=>!x.closedAt)||snList[0]||{}).seasonId || '') : STATE.activeSeason;
@@ -23698,8 +23800,8 @@ function placePickModal({title, kinds, drawBody, save, saveLabel, dropdowns}){
     const snOpts = (kinds.includes('hq') ? [{seasonId:'__hq', name:'Earthly HQ'}] : []).concat(pickSn || kinds.includes('hq') ? seasons : []);
     const evOpts = (kinds.includes('region') ? [{eventId:'', name:'Whole region'}] : []).concat(closedSort(evsOf(), x=>!!x.closedAt));
     $('#ppPick').innerHTML = (snOpts.length ? sel('ppSn', 'Season', snOpts, hq ? '__hq' : snSel, 'seasonId') : '')
-      + (hq ? '' : sel('ppReg', 'Region', closedSort(regsOf(), x=>!!x.closedAt), reg, 'regionId'))
-      + (hq || !kinds.includes('event') ? '' : sel('ppEv', 'Event', evOpts, kind==='event' ? ev : '', 'eventId'));
+      + (hq ? '' : sel('ppReg', 'Region', (sOpt ? [{regionId:'__season', name:'Whole season'}] : []).concat(closedSort(regsOf(), x=>!!x.closedAt)), kind==='season' ? '__season' : reg, 'regionId'))
+      + (hq || kind==='season' || !kinds.includes('event') ? '' : sel('ppEv', 'Event', evOpts, kind==='event' ? ev : '', 'eventId'));
     const p = place(), busy = hq ? hqLoading : snLoading;
     if(busy) $('#ppBody').innerHTML = `<div class="hint">Opening ${hq ? 'Earthly HQ' : 'that season'}…</div>`;
     else if(!p) $('#ppBody').innerHTML = `<div class="hint">No ${kind==='event' ? 'events' : 'regions'} here yet.</div>`;
@@ -23708,9 +23810,9 @@ function placePickModal({title, kinds, drawBody, save, saveLabel, dropdowns}){
     $('#modalErr').textContent = '';
     const ss = $('#ppSn'); if(ss) ss.onchange = ()=>{
       if(ss.value==='__hq'){ kind = 'hq'; fetchHQ(); }
-      else { if(kind==='hq') kind = kinds.includes('region') ? 'region' : 'event'; snSel = ss.value; fetchSeason(); fix(); }
+      else { if(kind==='hq') kind = sOpt ? 'season' : kinds.includes('region') ? 'region' : 'event'; snSel = ss.value; fetchSeason(); fix(); }
       draw(); };
-    const rs = $('#ppReg'); if(rs) rs.onchange = ()=>{ reg = rs.value; fix(); draw(); };
+    const rs = $('#ppReg'); if(rs) rs.onchange = ()=>{ if(rs.value==='__season'){ kind = 'season'; } else { if(kind==='season') kind = 'region'; reg = rs.value; fix(); } draw(); };
     const es = $('#ppEv'); if(es) es.onchange = ()=>{ if(es.value==='') kind = 'region'; else { kind = 'event'; ev = es.value; } draw(); };
   }
   function draw(){
@@ -23753,14 +23855,31 @@ const placeKinds = () => { const r = (ME && ME.universal) || isAllSales() ? 'U' 
 const placeIdOf = (kind, p) => kind==='event' ? p.eventId : kind==='season' ? p.seasonId : p.regionId;
 /* Edit Location (practice, b306, Gita: "edit region should just be name and
    dates", picked like Change Location Order). */
+/* A region's titles can be changed after it is made (b386, practice; Gita, 11
+   Dec: "I added Sri Radha in russian to a region, but it should've been
+   english ... I'd like to just be able to edit instead"). Tick boxes, Big
+   Books, Adventures and Other, each A to Z. */
+const REG_TITLES_ON = PRACTICE;
+function regTitlesHTML(p, st){
+  const all = (STATE.books||[]).filter(b=>!b.partnerId), ch = asIdList(p.books), on = id => !ch.length || ch.includes(id);
+  const cur = st===STATE;
+  const grp = secPairs().map(([cat,label])=>{ const mine = all.filter(b=>catOfBook(b)===cat).sort(bookAZ); if(!mine.length) return '';
+    return `<div class="rt-kind">${esc(label)}</div>` + mine.map(b=>{ const n = cur ? regionStockOf(p.regionId, b.id) : 0;
+      return `<label class="rt-row"><input type="checkbox" class="rt-cb" value="${esc(b.id)}"${on(b.id) ? ' checked' : ''}> <span class="rt-name">${bookTitleHTML(b)}</span>${n ? ` <span class="ro-tag">${n} ${n===1?'copy':'copies'} here</span>` : ''}</label>`; }).join(''); }).join('');
+  return `<div class="field"><label>Titles sold in this region</label>
+    <div class="hint">Untick a title added by mistake and tick the right one. Copies already here stay until they are moved with Transfer Existing Stock.</div>
+    <div class="rt-list">${grp}</div></div>`;
+}
 function placeEditModal(){
-  let pm = null;
+  let pm = null, rtWas = null;
   const K = {season:'seasons', region:'regions', event:'events'};
   placePickModal({title:'Edit Location', kinds:placeKinds(),
-    drawBody(kind, p){
+    drawBody(kind, p, st){
       const id = placeIdOf(kind, p);
       // Earthly HQ has a name and no dates, as in Edit Earthly HQ (b307).
-      $('#ppBody').innerHTML = `<div class="field"><label>Name</label><input id="ppName" type="text" value="${esc(p.name||'')}"></div>${kind==='hq' ? '' : placeMetaHTML(K[kind])}`;
+      const titles = REG_TITLES_ON && (kind==='region' || kind==='hq');
+      $('#ppBody').innerHTML = `<div class="field"><label>Name</label><input id="ppName" type="text" value="${esc(p.name||'')}"></div>${kind==='hq' ? '' : placeMetaHTML(K[kind])}${titles ? regTitlesHTML(p, st) : ''}`;
+      rtWas = titles ? [...document.querySelectorAll('#modal .rt-cb:checked')].map(c=>c.value).join(',') : null;
       pm = kind==='hq' ? null : placeMetaBind(K[kind], '#ppName', id, ()=>'');
     },
     async save(kind, p, st, sn){
@@ -23778,6 +23897,12 @@ function placeEditModal(){
           s2=>{ if(!here) return; const e=(s2.events||[]).find(x=>x.eventId===id); if(e) e.name=name; }, null);
         p.name = name;
       }
+      const rtNow = rtWas===null ? null : [...document.querySelectorAll('#modal .rt-cb:checked')].map(c=>c.value).join(',');
+      if(rtNow!==null && rtNow!==rtWas){
+        if(!rtNow){ $('#modalErr').textContent = 'Tick at least one title.'; return; }
+        commit({action:'editRegion', regionId:id, name, currencies:(p.currencies||['USD']).join(','), books:rtNow, season:sn},
+          s2=>{ if(!here && kind!=='hq') return; const r=(s2.regions||[]).find(x=>x.regionId===id); if(r) r.books = rtNow.split(','); }, null);
+      }
       if(FIN_ON && K[kind]) placeMetaSave(K[kind], id, meta);
       closeModal(); toast('Saved');
     }});
@@ -23787,15 +23912,64 @@ function placeEditModal(){
    like Change Location Order). A region: its currencies, its titles and their
    prices, with the currency calculator. An event: only where it asks
    something different from its region. */
+/* ---- Whole season, trickling down (b386, practice) ----
+   Gita, 11 Dec: "set the book order and the book prices for an entire season
+   from the season level ... a trickle down effect ... the ability to choose
+   which regions changes trickle down to." Every region of the season is
+   listed with a tick box: open ones start ticked, closed ones unticked. */
+const SEASON_SET_ON = PRACTICE;
+function seasonRegs(st){ return closedSort(((st||STATE).regions||[]).filter(r=>r.regionId!==HQ_REGION), x=>!!x.closedAt); }
+function seasonTickHTML(st){
+  const regs = seasonRegs(st);
+  if(!regs.length) return '<div class="hint">No regions in this season yet.</div>';
+  return `<div class="field"><label>Changes go to these regions</label>
+    <div class="ss-regs">${regs.map(r=>`<label class="ss-reg"><input type="checkbox" class="ss-cb" value="${esc(r.regionId)}"${r.closedAt ? '' : ' checked'}> ${esc(r.name)}${r.closedAt ? ' <span class="muted-note">(closed)</span>' : ''}</label>`).join('')}</div></div>`;
+}
+const seasonTicked = () => [...document.querySelectorAll('#modal .ss-cb:checked')].map(c=>c.value);
+/* The titles any region of the season sells (a region that never narrowed its
+   list sells every title); consignment titles stay with their own groups. */
+function seasonTitles(st){
+  st = st || STATE;
+  const all = (STATE.books||[]).filter(b=>!b.partnerId), ids = new Set();
+  seasonRegs(st).forEach(r=>{ const ch = asIdList(r.books); (ch.length ? ch : all.map(b=>b.id)).forEach(id=>ids.add(id)); });
+  return all.filter(b=>ids.has(b.id));
+}
 function pricesModal(){
-  const kinds = placeKinds().filter(k=>k!=='season');
+  const kinds = placeKinds().filter(k=>k!=='season' || SEASON_SET_ON);
   let G = null;
   const regionOf = (p, st) => ((st||STATE).regions||[]).find(r=>r.regionId===p.regionId) || {};
   // Only the titles sold there (b312, Gita).
   const booksOf = (r, here, st) => { const ch = carriedIds(r, st);
     return (STATE.books||[]).filter(b=>b.partnerId ? here && bookBelongsIn(b, r.regionId) : (!ch || ch.has(b.id))); };
-  placePickModal({title:'Change Prices', kinds, dropdowns:true,
+  placePickModal({title:'Change Prices', kinds, dropdowns:true, seasonOpt:SEASON_SET_ON,
     drawBody(kind, p, st){
+      if(kind==='season'){
+        /* Each currency any region takes; a price goes to the ticked regions
+           that take it. A grey price is what every region taking it has now. */
+        const regs = seasonRegs(st), curs = [];
+        regs.forEach(r=>(r.currencies||[]).forEach(c=>{ c = String(c).toUpperCase(); if(!curs.includes(c)) curs.push(c); }));
+        if(!curs.length) curs.push('USD');
+        const pr = st.prices || {};
+        const now = (b, c) => { const v = new Set(); regs.forEach(r=>{ if(r.closedAt || !(r.currencies||[]).map(x=>String(x).toUpperCase()).includes(c)) return;
+          const x = (pr[r.regionId]||{})[b.id]; v.add(x && x[c]!=null ? String(x[c]) : ''); }); return v.size===1 ? [...v][0] : (v.size ? 'varies' : ''); };
+        const books = seasonTitles(st);
+        const row = b => `<div class="rp-row" data-row="${esc(b.id)}"><div class="rp-name">${bookTitleHTML(b)}</div>
+            <div class="rp-cells">${curs.map(c=>`<input class="rp sp" type="number" step="0.01" min="0" inputmode="decimal"
+              data-book="${esc(b.id)}" data-cat="${catOfBook(b)}" data-cur="${esc(c)}" placeholder="${esc(now(b,c))}" value="">`).join('')}</div></div>`;
+        const fill = (label, cat) => `<div class="rp-row rp-fill"><div class="rp-name">${label}</div>
+            <div class="rp-cells">${curs.map(c=>`<input class="rp rp-all sp-all" type="number" step="0.01" min="0" inputmode="decimal"
+              data-cat="${cat}" data-cur="${esc(c)}" placeholder="${esc(c)}">`).join('')}</div></div>`;
+        const grp = secPairs().map(([cat,label])=>{ const mine = books.filter(b=>catOfBook(b)===cat).sort(bookAZ);
+          return mine.length ? fill(label, cat) + mine.map(row).join('') : ''; }).join('');
+        $('#ppBody').innerHTML = seasonTickHTML(st) + `<div class="hint">Type a price only where it should change. It goes to every ticked region that takes that currency and sells that title. A blank box leaves each region's price as it is; the grey figure is what the regions charge now.</div>
+          <div class="rp-row rp-head"><div class="rp-name"></div><div class="rp-cells">${curs.map(c=>`<span class="rp-cur">${esc(CUR_SYM[c]||'')} ${esc(c)}</span>`).join('')}</div></div>
+          ${grp || '<div class="cash-empty">No titles in this season yet.</div>'}`;
+        $('#ppBody').oninput = e=>{
+          const top = e.target.closest('.sp-all'); if(!top || top.value==='') return;
+          document.querySelectorAll(`#ppBody .sp[data-cat="${top.dataset.cat}"][data-cur="${top.dataset.cur}"]`).forEach(i=>{ i.value = top.value; });
+        };
+        return;
+      }
       if(kind==='region' || kind==='hq'){
         G = priceGrid(p, st===STATE ? null : st, {onlyHere:true});
         $('#ppBody').innerHTML = `<div class="field"><label>Enter all accepted currencies by their official abbreviation. <span class="muted-note">(Separate currencies with a comma.)</span></label>
@@ -23852,6 +24026,24 @@ function pricesModal(){
     },
     save(kind, p, st, sn){
       const here = sn===STATE.activeSeason;
+      if(kind==='season'){
+        const regionIds = seasonTicked(), prices = {}; let bad = false;
+        if(!regionIds.length){ $('#modalErr').textContent = 'Tick at least one region.'; return; }
+        document.querySelectorAll('#modal .sp').forEach(i=>{ const v = i.value.trim(); if(v==='') return;
+          if(isNaN(Number(v)) || Number(v)<0){ bad = true; return; }
+          (prices[i.dataset.book] = prices[i.dataset.book] || {})[i.dataset.cur] = Number(v); });
+        if(bad){ $('#modalErr').textContent = 'A price must be a number.'; return; }
+        if(!Object.keys(prices).length){ closeModal(); return; }
+        commit({action:'setSeasonPrices', regionIds, prices, season:sn}, s2=>{
+          if(!here) return;
+          const bag = s2.prices = s2.prices || {};
+          regionIds.forEach(rid=>{ const r = (s2.regions||[]).find(x=>x.regionId===rid); if(!r) return;
+            const takes = (r.currencies||[]).map(c=>String(c).toUpperCase()), ch = asIdList(r.books);
+            Object.keys(prices).forEach(b=>{ if(ch.length && !ch.includes(b)) return;
+              Object.keys(prices[b]).forEach(c=>{ if(!takes.includes(c)) return; ((bag[rid] = bag[rid] || {})[b] = bag[rid][b] || {})[c] = prices[b][c]; }); }); });
+        }, 'Prices saved for ' + regionIds.length + ' region' + (regionIds.length===1 ? '' : 's'));
+        closeModal(); return;
+      }
       if(kind==='region' || kind==='hq'){
         const curList = parseCurs($('#rgCur').value);
         // The titles it sells stay as they are (b312: no tick boxes here).
@@ -26671,6 +26863,56 @@ function bookDisplayModal(){
     closeModal();
   });
 }
+/* Book Order (b386, practice): everyone's shared order of the titles, for a
+   region or Earthly HQ, or for the whole season trickling down to the regions
+   ticked. Each person's own ↕ Arrange still sits on top of it. */
+function bookOrderModal(){
+  const kinds = placeKinds().filter(k=>k==='hq' || k==='season' || k==='region');
+  let list = [];
+  const orderOf = (raw, st) => { const o = Array.isArray(raw) ? raw : String(raw||'').split(',').map(x=>x.trim()).filter(Boolean);
+    return o.length ? o : String((st||{}).seasonBookOrder||'').split(',').map(x=>x.trim()).filter(Boolean); };
+  const sortBy = (books, order) => { const rank = {}; order.forEach((id,i)=>{ rank[id] = i; });
+    const base = books.slice().sort((x,y)=>CATS.indexOf(catOfBook(x)) - CATS.indexOf(catOfBook(y)) || bookAZ(x, y));
+    return byRank(base, rank); };
+  function draw(){
+    $('#boList').innerHTML = list.map((b,i)=>`
+      <div class="ro-row" data-id="${esc(b.id)}">
+        <span class="ro-grip" title="Drag to move">⠿</span>
+        <span class="ro-name ${catOfBook(b)==='aotm'?'aotm':''}">${bookTitleHTML(b)}</span>
+        <span class="ro-btns">
+          <button type="button" class="cash-mini" data-bo-up="${i}" ${i===0?'disabled':''}>↑</button>
+          <button type="button" class="cash-mini" data-bo-dn="${i}" ${i===list.length-1?'disabled':''}>↓</button>
+        </span>
+      </div>`).join('') || '<div class="cash-empty">No titles here yet.</div>';
+    document.querySelectorAll('#modal [data-bo-up]').forEach(b=>b.onclick=()=>{ const i=+b.dataset.boUp; [list[i-1],list[i]]=[list[i],list[i-1]]; draw(); });
+    document.querySelectorAll('#modal [data-bo-dn]').forEach(b=>b.onclick=()=>{ const i=+b.dataset.boDn; [list[i+1],list[i]]=[list[i],list[i+1]]; draw(); });
+    makeSortable($('#boList'), order=>{ list = order.map(id=>list.find(x=>x.id===id)).filter(Boolean); draw(); });
+  }
+  placePickModal({title:'Book Order', kinds, dropdowns:true, seasonOpt:true,
+    drawBody(kind, p, st){
+      if(kind==='season') list = sortBy(seasonTitles(st), orderOf('', st));
+      else { const ch = carriedIds(p, st); list = sortBy((STATE.books||[]).filter(b=>!b.partnerId && (!ch || ch.has(b.id))), orderOf(p.bookOrder, st)); }
+      $('#ppBody').innerHTML = (kind==='season' ? seasonTickHTML(st) : '')
+        + `<div class="hint">Drag the titles, or use ↑ ↓, into the order everyone sees${kind==='season' ? ' in the ticked regions' : ''}. Anyone can still put the books in their own order on the shelf with ↕ Arrange.</div><div id="boList" class="ro-list"></div>`;
+      draw();
+    },
+    save(kind, p, st, sn){
+      const ids = list.map(b=>b.id), here = sn===STATE.activeSeason;
+      if(!ids.length){ closeModal(); return; }
+      if(kind==='season'){
+        const regionIds = seasonTicked();
+        if(!regionIds.length){ $('#modalErr').textContent = 'Tick at least one region.'; return; }
+        commit({action:'reorderBooks', regionIds, ids, season:sn}, s2=>{ if(!here) return; s2.seasonBookOrder = ids.join(',');
+          regionIds.forEach(rid=>{ const r = (s2.regions||[]).find(x=>x.regionId===rid); if(r) r.bookOrder = ids.slice(); }); },
+          'Book order saved for ' + regionIds.length + ' region' + (regionIds.length===1 ? '' : 's'));
+      } else {
+        const rid = p.regionId;
+        commit({action:'reorderBooks', regionId:rid, ids, season:kind==='hq' ? HQ_ID : sn}, s2=>{
+          if(kind!=='hq' && !here) return; const r = (s2.regions||[]).find(x=>x.regionId===rid); if(r) r.bookOrder = ids.slice(); }, 'Book order saved');
+      }
+      closeModal();
+    }});
+}
 function hideBooksModal(){ bookDisplayModal(); }
 function reorderBooksModal(){ bookDisplayModal(); }
 
@@ -26768,7 +27010,7 @@ const GS_ALSO = {
   admins:'admin access users people permissions', signout:'log out logout',
   cash:'cash money tracker tracking track', costs:'costs expenses spending bills', paytypes:'payment types upi zelle paypal', prices:'prices price pricing currency currencies exchange',
   addstock:'add stock books printer new', xfer:'transfer move stock books send',
-  partners:'consignment partner group', bookdisplay:'books titles display show hide order',
+  partners:'consignment partner group', bookdisplay:'books titles display show hide order', bookorder:'books titles order season arrange shared', mytodoadd:'to do todo task reminder note my own add',
   reorder:'order sort arrange location seasons regions events', seasonedit:'rename season', editregion:'rename region prices currencies',
   closehere:'close finish', reopenhere:'reopen open', seasonclose:'close season', seasonreopen:'reopen season',
   renameevent:'rename event', viewmode:'list view cards', refresh:'refresh reload', syncsheet:'sync sheet spreadsheet'
@@ -27073,6 +27315,11 @@ document.addEventListener('click',e=>{
   if(a==='todoreport'){ todoReport(); return; }
   if(a==='pexadd'){ pendExpModal(t.dataset.id); return; }
   if(a==='pexedit'){ pendExpEditModal(t.dataset.id); return; }
+  if(a==='mytodoadd'){ myTodoModal(); return; }
+  if(a==='mytodoedit'){ myTodoModal(t.dataset.id); return; }
+  if(a==='mytodoopen'){ const id = t.dataset.id; MYTODO_OPEN.has(id) ? MYTODO_OPEN.delete(id) : MYTODO_OPEN.add(id); renderBottom(); return; }
+  if(a==='mytododone'){ const id = t.dataset.id, x = myTodos().find(y=>y.id===id);
+    askSure('Mark “' + ((x||{}).subj||'this') + '” done and take it off your To Do?', 'Done').then(ok=>{ if(ok){ MYTODO_OPEN.delete(id); myTodoSet(myTodos().filter(y=>y.id!==id)); toast('Done'); } }); return; }
   if(a==='pexdrop'){ if(confirm('Take this off your To Do? No expense is recorded.')) pendExpSet(pendExps().filter(y=>y.id!==t.dataset.id)); return; }
   if(a==='hqtodofilter'){ const k = t.dataset.tab; if(HQTODO.off[k]) delete HQTODO.off[k]; else HQTODO.off[k] = 1;
     try{ localStorage.setItem('tbs_hqtodo', JSON.stringify({off:HQTODO.off})); }catch(e){} const ev = STATE.everywhere; if(ev) withRollup(()=>renderHqTodo(ev)); return; }
@@ -27228,6 +27475,7 @@ document.addEventListener('click',e=>{
   if(a==='shoutside'){ shipOutsideModal(); return; }
   if(a==='seasonxfer' || a==='xfer'){ transferStockModal(); return; }
   if(a==='stockorder'){ stockOrderModal(); return; }
+  if(a==='bookorder'){ bookOrderModal(); return; }
   if(a==='activity'){ activityModal(); return; }
   if(a==='viewmode'){ setViewMode(document.body.classList.contains('list-view') ? 'cards' : 'list'); return; }
   if(a==='rqfulfil'){ remoteFulfilModal((STATE.remote||[]).find(x=>x.saleId===t.dataset.id)); return; }
