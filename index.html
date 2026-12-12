@@ -2815,7 +2815,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b390</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b391</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="bell" id="bellBtn" type="button" title="Notifications" aria-label="Notifications" style="display:none"><span aria-hidden="true">🔔</span><span class="bell-n" id="bellN" hidden></span></button>
@@ -6782,7 +6782,7 @@ function snLevelLabel(){
 }
 /* What each action is called, and its icon, in the menu (the owner's names). */
 const SN_ITEMS = {
-  addstock:['＋','Add New Stock'], xfer:['⇄','Transfer Existing Stock'], xferlog:['⇄','Transfer Log'], stockreport:['📦','Stock Report'], stockorder:['⇅','Stock Title Order'], bookorder:['⇅','Book Order'], stockreq:['📥','Request More Stock'], promcur:['💱','Prominent Currency'], sections:['🗂','Edit Sections'], partners:['🤝','Consignment Books'],
+  addstock:['＋','Add New Stock'], xfer:['⇄','Transfer Existing Stock'], xferlog:['⇄','Transfer Log'], stockreport:['📦','Stock Report'], stockorder:['⇅','Stock Title Order'], bookorder:['⇅','Book Order'], stockreq:['📥','Request More Stock'], promcur:['💱','Prominent Currency'], curshow:['💱','Currencies Shown'], sections:['🗂','Edit Sections'], partners:['🤝','Consignment Books'],
   bookdisplay:['👁','Edit Book Display'], eventprices:['💲','Event Prices'], subregions:['🗺','Sub-regions'],
   cash:['💵','Track Cash'], costs:['🧾','Record Expenses'], paytypes:['💳','Edit Payment Types'], prices:['💲','Change Prices'],
   expenses:['🧾','Add an Expense'], fintodo:['💼','Finance To do'], reimbset:['⚙️','Reimbursement Settings'],
@@ -6816,7 +6816,7 @@ const SN_SECTIONS = [
   {key:'finance',  icon:'📈', label:()=>'Finance',         acts:['finleave','finoverview','finexpenses','finreimb','reimbset','finplaces','bccost']},
   // The place's own actions (b292: arranged like the rest; anything new of its own still shows, after these).
   {key:'level',    icon:'📍', label:snLevelLabel,          fam:'location', acts:['reorderevent','editplace','reconcile','subregions','salesupload','closeplace','deleteplace']},
-  {key:'advanced', icon:'🧰', label:()=>'Advanced',        acts:['substock','whmove','promcur','drivefolder','wareports','specreport','sharelinks','people','report']},
+  {key:'advanced', icon:'🧰', label:()=>'Advanced',        acts:['substock','whmove','promcur','curshow','drivefolder','wareports','specreport','sharelinks','people','report']},
   {key:'dev',      icon:'🛠', label:()=>'App Development', acts:['editwording','menuorder','practice','permissions','viewas','placedates','fincarry']},
   {key:'settings', icon:'⚙️', label:()=>'Settings',        acts:['whoami']}
 ];
@@ -6847,7 +6847,7 @@ function menuOrderModal(){
      Go to Sales Portal became the top bar's portal button. Whenever a menu item
      is taken out of the app, it goes here too. */
   const gone = a => a==='bookdisplay' || (a==='reimbset' && FIN_ON) || a==='fintodo' || a==='specreport' || a==='report' || a==='finleave' || (a==='costs' && FIN_ON) || (a==='viewas' && !PRACTICE)
-    || (a==='fincarry' && PRACTICE) || (a==='subregions' && !SUBR_ON) || (a==='mytodoadd' && !MYTODO_ON) || (a==='bookorder' && !BOOK_ORDER_ON) || !(MO_NAMES[a] || SN_ITEMS[a])
+    || (a==='fincarry' && PRACTICE) || (a==='subregions' && !SUBR_ON) || (a==='mytodoadd' && !MYTODO_ON) || (a==='bookorder' && !BOOK_ORDER_ON) || (a==='curshow' && !CUR_SHOW_ON) || !(MO_NAMES[a] || SN_ITEMS[a])
     /* b360 (Gita): Count at Close is inside Reconcile, one screen under Event Admin. */
     || a==='closecount' || (a==='reconcile' && !RECON_ON) || (a==='stockreport' && !STOCK_REP_ON)
     // The Inventory role (b360): its books, and Reconcile.
@@ -7016,6 +7016,7 @@ function renderSideNav(fams){
   // Prominent Currency (b377): any Lead, for their own screen.
   // Request More Stock (b382, practice): at an event or a region's warehouse, asking up.
   if(stockReqHere() && !byKey.stockreq) byKey.stockreq = `<button class="btn" data-act="stockreq">📥 Request More Stock</button>`;
+  if(CUR_SHOW_ON && ME && !byKey.curshow) byKey.curshow = `<button class="btn" data-act="curshow">💱 Currencies Shown</button>`;
   if(mayPromCur() && !byKey.promcur) byKey.promcur = `<button class="btn" data-act="promcur">💱 Prominent Currency</button>`;
   /* b386 (practice): the shared book order, a region or the whole season trickling down. Universal only (the server allows reorderBooks to admins). */
   if(BOOK_ORDER_ON && isAdmin() && !byKey.bookorder) byKey.bookorder = `<button class="btn" data-act="bookorder">⇅ Book Order</button>`;
@@ -7197,7 +7198,7 @@ function qCardHTML(o){
    A season or Earthly HQ has no one price list, so no prices there. */
 function qNameHTML(b, cls){
   const prices = (CUR_LEVEL==='region' || CUR_LEVEL==='event') && !isHQ()
-    ? `<div class="price">${curCurrencies().slice(0,2).map(c=>`<span class="bk-pr">${priceFmt(priceFor(b,c),c)}</span>`).join(' · ')}</div>` : '';
+    ? `<div class="price">${shownCurs('card').map(c=>`<span class="bk-pr">${priceFmt(priceFor(b,c),c)}</span>`).join(' · ')}</div>` : '';
   return `<div class="${cls} ${catOfBook(b)}">${bookTitleHTML(b)}${
     b.partnerId?'<span class="con-tag">consignment</span>':''}</div>${prices}`;
 }
@@ -7342,6 +7343,49 @@ function promCur(){
   return cur==='USD' || fromUSD(1, cur) > 0 ? cur : 'USD';
 }
 function mayPromCur(){ return !!(ME && STATE && (isAdmin() || STATE.role==='coordinator' || STATE.eventLead)); }
+/* Currencies Shown (b391, practice; Gita, 12 Dec: "a way to select how many
+   currencies show in the sales windows", and chose the book cards and the
+   Sell pop-up's Price line). Personal (pref curShow): 1, 2, 3 or 0 for all.
+   Unset, the cards show 2 and the pop-up shows every one, as before. The
+   currencies a payment can be taken in are never cut. */
+const CUR_SHOW_ON = PRACTICE;
+function curShowMine(){
+  if(!CUR_SHOW_ON) return null;
+  const v = (typeof ME!=='undefined' && ME && ME.prefs) ? ME.prefs.curShow : undefined;
+  if(typeof v==='number') return v;
+  try{ const x = localStorage.getItem('tbs_cur_show'); return x===null ? null : Number(x); }catch(e){ return null; }
+}
+function shownCurs(where){
+  const all = curCurrencies(), n = curShowMine();
+  if(n===null || isNaN(n)) return where==='card' ? all.slice(0,2) : all;
+  return n>0 ? all.slice(0,n) : all;
+}
+async function setCurShow(v){
+  try{ v===null ? localStorage.removeItem('tbs_cur_show') : localStorage.setItem('tbs_cur_show', String(v)); }catch(e){}
+  if(typeof ME!=='undefined' && ME){ ME.prefs = Object.assign({}, ME.prefs); if(v===null) delete ME.prefs.curShow; else ME.prefs.curShow = v; }
+  renderAll();
+  if(!signedInHere()) return;
+  try{ const r = await post({action:'setMyPref', key:'curShow', value:v}); if(r && r.result) ME = r.result; }
+  catch(e){ toast('Kept on this device only for now: ' + e.message, true); }
+}
+function curShowModal(){
+  const n = curShowMine(), cur = curCurrencies();
+  const opt = (v, l) => `<option value="${v}"${String(n===null ? '' : n)===String(v) ? ' selected' : ''}>${esc(l)}</option>`;
+  openModal(`
+    ${mHead('Currencies Shown')}
+    <div class="m-body">
+      <div class="hint">How many prices show on each book card and on the Sell pop-up's Price line. This changes your screen only. Every currency can still be chosen when taking a payment.</div>
+      <div class="field"><label>Show</label>
+        <select id="csSel">${opt('', 'As before (2 on the cards, all in the pop-up)')}${opt(1, '1 currency')}${opt(2, '2 currencies')}${opt(3, '3 currencies')}${opt(0, 'All currencies')}</select></div>
+      ${cur.length ? `<div class="muted-note">Here: ${cur.map(c=>esc(c)).join(', ')} (in the order set for sales).</div>` : ''}
+      <div class="err" id="modalErr"></div>
+    </div>
+    <div class="m-foot">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" id="csSave">Save</button>
+    </div>`);
+  $('#csSave').addEventListener('click', ()=>{ const v = $('#csSel').value; closeModal(); setCurShow(v==='' ? null : Number(v)); toast('Saved for your screen'); });
+}
 async function setPromCur(v){
   try{ v ? localStorage.setItem('tbs_prom_cur', v) : localStorage.removeItem('tbs_prom_cur'); }catch(e){}
   if(typeof ME!=='undefined' && ME){ ME.prefs = Object.assign({}, ME.prefs); if(v) ME.prefs.promCur = v; else delete ME.prefs.promCur; }
@@ -7720,7 +7764,7 @@ function renderInventory(){
         <div class="bk-q1">
           <div class="bname ${catOfBook(b)}">${out ? bookTitleHTML(b).replace(/^([^<]*?)( <span class="lang-tag|$)/, '$1 <span class="bk-out">(Out)</span>$2') : bookTitleHTML(b)}${
             b.partnerId?'<span class="con-tag">consignment</span>':''}</div>
-          <div class="price">${curCurrencies().slice(0,2).map(c=>`<span class="bk-pr">${priceFmt(priceFor(b,c),c)}</span>`).join(' · ')}</div>
+          <div class="price">${shownCurs('card').map(c=>`<span class="bk-pr">${priceFmt(priceFor(b,c),c)}</span>`).join(' · ')}</div>
           ${note}
         </div>
         <div class="qtyrow">
@@ -10615,7 +10659,7 @@ function saleModal(opts){
   openModal(`
     ${mHead(title+' — '+book.name)}
     <div class="m-body">
-      ${curCurrencies().length>1 ? `<div class="sale-prices">Price: ${curCurrencies().map(c=>esc(priceFmt(priceFor(book,c),c))).join(' · ')}</div>` : ''}
+      ${curCurrencies().length>1 ? `<div class="sale-prices">Price: ${shownCurs('pop').map(c=>esc(priceFmt(priceFor(book,c),c))).join(' · ')}</div>` : ''}
       ${(!isPre && !edit && onHand<=0) ? `<div class="err-box" id="noStock">There are no copies of <b>${esc(book.name)}</b> at
         ${esc(locName(loc))} to sell. <button type="button" class="btn btn-ghost btn-sm" id="preInstead">Pre-order it instead</button></div>` : ''}
       ${lastCopy?`<div class="warn">⚠ This is the last free copy at ${esc(locName(loc))}.</div>`:''}
@@ -27013,7 +27057,7 @@ const GS_ALSO = {
   admins:'admin access users people permissions', signout:'log out logout',
   cash:'cash money tracker tracking track', costs:'costs expenses spending bills', paytypes:'payment types upi zelle paypal', prices:'prices price pricing currency currencies exchange',
   addstock:'add stock books printer new', xfer:'transfer move stock books send',
-  partners:'consignment partner group', bookdisplay:'books titles display show hide order', bookorder:'books titles order season arrange shared', mytodoadd:'to do todo task reminder note my own add',
+  partners:'consignment partner group', bookdisplay:'books titles display show hide order', bookorder:'books titles order season arrange shared', mytodoadd:'to do todo task reminder note my own add', curshow:'currencies currency prices show how many cards sell',
   reorder:'order sort arrange location seasons regions events', seasonedit:'rename season', editregion:'rename region prices currencies',
   closehere:'close finish', reopenhere:'reopen open', seasonclose:'close season', seasonreopen:'reopen season',
   renameevent:'rename event', viewmode:'list view cards', refresh:'refresh reload', syncsheet:'sync sheet spreadsheet'
@@ -27736,6 +27780,7 @@ document.addEventListener('click',e=>{
   if(a==='substock'){ subtractStockModal(); return; }
   if(a==='whmove'){ whMoveModal(); return; }
   if(a==='promcur'){ promCurModal(); return; }
+  if(a==='curshow'){ curShowModal(); return; }
   if(a==='closecount'){ reconModal(CUR_LOC); return; }
   if(a==='reconcile'){ reconModal(CUR_LOC); return; }
   if(a==='addnewplace'){ addNewPlaceModal(t.dataset.then); return; }
