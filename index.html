@@ -2815,7 +2815,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b391</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b392</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="bell" id="bellBtn" type="button" title="Notifications" aria-label="Notifications" style="display:none"><span aria-hidden="true">🔔</span><span class="bell-n" id="bellN" hidden></span></button>
@@ -14183,7 +14183,7 @@ const FIN_M = [
 const FIN_EXP_KEYS = {exp:1, net:1, margin:1, reimb:1};
 function finAgg(sales, exps){
   const a = {bb:0, bbg:0, bbu:0, av:0, avg:0, avu:0, ot:0, otg:0, otu:0, books:0, gifts:0, sales:0, gross:0, coll:0, don:0, pend:0, con:0, exp:0, reimb:0,
-    cur:{coll:{}, don:{}, exp:{}}};
+    cur:{coll:{}, don:{}, exp:{}, pend:{}}};
   // b331: each section made in Edit Sections has its own figures, keyed by its id.
   const xs = new Set(secExtra()); xs.forEach(k=>{ a[k] = 0; a[k+'g'] = 0; a[k+'u'] = 0; });
   const addCur = (o, c, v) => { if(c && v) o[c] = (o[c]||0) + v; };
@@ -14196,6 +14196,7 @@ function finAgg(sales, exps){
     if(x.g) a.gifts += n + qa; else a.books += n + qa;
     if(x.con){ a.con += x.gu; return; }          // the groups' money, never ours
     a.coll += x.gu; a.pend += x.pu;
+    Object.keys(x.pc||{}).forEach(c=>addCur(a.cur.pend, c, x.pc[c]));   // b392: owed in each currency
     if(x.k==='DONATION'){ a.don += x.gu; return; }
     if(!x.b) return;
     /* Uncategorized sales with Adventures among them (b295): the money is shared
@@ -14427,7 +14428,7 @@ function finOverviewFigs(a){
     ...(a.ot || a.otg ? [{k:'ot', l:'Other Sold', v:finUsd(a.otu, a.eOt), sub:finDist(a.ot, a.otg)}] : []),
     ...secExtra().filter(k=>a[k] || a[k+'g']).map(k=>({k, l:CAT_SHORT[k] + ' Sold', v:finUsd(a[k+'u'], a[finEK(k)]), sub:finDist(a[k], a[k+'g'])})),
     {k:'don',  l:'Donations',         v:finUsd(a.don, a.eDon), sub:'', cur:finCurs(a.cur.don)},
-    {k:'pend', l:'Pending Payments',  v:finUsd(a.pend, a.ePend), sub:''},
+    {k:'pend', l:'Pending Payments',  v:finUsd(a.pend, a.ePend), sub:'', cur:finCurs(a.cur.pend)},
     {k:'gross', l:g.l,                v:g.v, sub:'', ex:g.ex, cur:finCurs(a.cur.coll)},
     {k:'exp',  l:e.l,                 v:e.v, sub:'', ex:e.ex, cur:finCurs(a.cur.exp)},
     {k:'net',  l:n.l,                 v:n.v, sub:a.margin===null ? '' : 'Margin ' + finVal({pct:true}, a.margin), ex:n.ex}];
