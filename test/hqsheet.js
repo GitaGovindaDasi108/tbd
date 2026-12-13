@@ -1,4 +1,4 @@
-/* The Earthly HQ spreadsheet (b199): one file at the top of the folder, its
+/* The Global Level spreadsheet (b199): one file at the top of the folder, its
    first tab every season added up (the Summaries Portal as a sheet), then
    HQ's own Summary and warehouse tab. Rebuilt by the same sync as the rest. */
 const m = require(__dirname + '/mini.js');
@@ -8,7 +8,7 @@ let st = m.call({ action: 'getState' }).state;
 const SA = st.activeSeason, W = st.regions[0].whLoc, B = st.books[0].id;
 const inSeason = p => m.call(Object.assign({ season: SA }, p));
 const atHQ = p => m.call(Object.assign({ season: 'HQ' }, p));
-const hqFile = () => Object.values(SpreadsheetApp._files).find(f => /Earthly HQ — Book Sales/.test(f.getName()));
+const hqFile = () => Object.values(SpreadsheetApp._files).find(f => /Global Level — Book Sales/.test(f.getName()));
 const quiet = () => m.run("propDel_('lastWriteAt'); tempDel_('tbs_rendering')");
 
 inSeason({ action: 'setStockBulk', location: W, items: [{ bookId: B, qty: 5 }], override: true });
@@ -21,11 +21,11 @@ atHQ({ action: 'adjustStockBulk', location: 'wh_hq', items: [{ bookId: B, delta:
 atHQ({ action: 'sell', saleId: 'H1', location: 'wh_hq', bookId: B, legs: [{ type: 'Card', cur: 'USD', amt: 25 }] });
 quiet(); m.sync(false);
 let f = hqFile();
-t.push(['the background sync makes the Earthly HQ file', !!f]);
+t.push(['the background sync makes the Global Level file', !!f]);
 const tabs = () => f.getSheets().map(s => s.getName());
 // (The stand-in files do not keep tab order; orderTabs_ puts All Seasons first.)
 t.push(['it has an All Seasons tab, kept by the tab tidy-up', f && tabs().includes('All Seasons')]);
-t.push(['…then HQ\'s own Summary and warehouse', f && tabs().includes('Summary') && tabs().includes('Earthly HQ — Warehouse Sales')]);
+t.push(['…then HQ\'s own Summary and warehouse', f && tabs().includes('Summary') && tabs().includes('Global Level — Warehouse Sales')]);
 t.push(['it sits at the top of the folder, not in a season\'s', f && !/Europe Tour/.test(f.getName())]);
 
 const grid = () => f.getSheetByName('All Seasons').grid;
@@ -33,7 +33,7 @@ const rowOf = (g, label, from) => { const i = g.findIndex((r, j) => j >= (from |
 const sect = (g, name) => g.findIndex(r => r[0] === name);
 let g = grid();
 const headI = sect(g, 'DISTRIBUTION BY TITLE') + 1;
-t.push(['a column per season, then Earthly HQ, then Total', g[headI][1] === 'Europe Tour' && g[headI][2] === 'Earthly HQ' && g[headI][3] === 'Total']);
+t.push(['a column per season, then Global Level, then Total', g[headI][1] === 'Europe Tour' && g[headI][2] === 'Global Level' && g[headI][3] === 'Total']);
 const title = g[headI + 1];
 t.push(['Distribution by Title: 1 in the season, 1 at HQ, 2 in all', title[1] === 1 && title[2] === 1 && title[3] === 2]);
 const col = rowOf(g, 'Collected (USD)', sect(g, 'COLLECTIONS BY SEASON'));
@@ -61,7 +61,7 @@ t.push(['…and so does a manual Sync sheet in a season', rowOf(g, 'Collected (U
 
 // At HQ, the app's link to "this region's file" is the HQ file.
 st = atHQ({ action: 'getState' }).state;
-t.push(['HQ\'s spreadsheet link is the Earthly HQ file', st.sheetLinks && st.sheetLinks.regions.rg_hq === f.getId()]);
+t.push(['HQ\'s spreadsheet link is the Global Level file', st.sheetLinks && st.sheetLinks.regions.rg_hq === f.getId()]);
 const map = m.call({ action: 'driveMap' }).result;
-t.push(['the Spreadsheet folders map lists it', map && map.hq && /Earthly HQ/.test(map.hq.name) && map.hq.url.includes(f.getId())]);
+t.push(['the Spreadsheet folders map lists it', map && map.hq && /Global Level/.test(map.hq.name) && map.hq.url.includes(f.getId())]);
 t.forEach(([n, ok]) => console.log((ok ? 'PASS' : 'FAIL'), n));

@@ -77,7 +77,7 @@ const SHOT = process.env.SHOT || '/tmp';
     t.push([vp.tag + ': Request More Stock is in the menu at an event', inMenu]);
     await page.evaluate(() => stockReqModal()); await page.waitForTimeout(400);
     const opts = await page.$$eval('#sqTo option', os => os.map(o => o.textContent));
-    t.push([vp.tag + ': it can ask its region or Earthly HQ only (' + opts + ')', opts.length >= 1 && /Poland warehouse/.test(opts[0]) && !opts.some(o => /Krakow/.test(o))]);
+    t.push([vp.tag + ': it can ask its region or Global Level only (' + opts + ')', opts.length >= 1 && /Poland warehouse/.test(opts[0]) && !opts.some(o => /Krakow/.test(o))]);
     t.push([vp.tag + ': nothing in Request More Stock overflows (' + await over() + ')', !(await over()).length]);
     await page.screenshot({ path: SHOT + '/tbs-b382-request-' + vp.tag + '.png' });
     if (vp.tag === '390') {

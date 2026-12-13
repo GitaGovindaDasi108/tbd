@@ -1,5 +1,5 @@
 /* Optional, needs Playwright + Chromium: node test/browser-b325.js
-   b325 (Make over Earthly HQ, Gita 2 Nov): in practice the Summaries Portal
+   b325 (Make over Global Level, Gita 2 Nov): in practice the Summaries Portal
    starts Warehouse Overview (so named at HQ), Distribution by Title, To Do
    Summary; and the payment table's Type column stays in view while it
    scrolls sideways (every payment table, live too). */
@@ -65,7 +65,7 @@ c({ action: 'setSeason', seasonId: SA });
   try {
     const live = await open(1150, false);
     const lh = await heads(live);
-    t.push(['live keeps its order and the "Seasonal Warehouse Overview" name', lh[0] === 'Distribution by Title' && lh.includes('Seasonal Warehouse Overview')]);
+    t.push(['live keeps its order (b396: To Do Summary first) and the "Seasonal Warehouse Overview" name', lh[0] === 'To Do Summary' && lh[1] === 'Distribution by Title' && lh.includes('Seasonal Warehouse Overview')]);
     await live.close();
     for (const w of [1150, 390]) {
       const page = await open(w, true);

@@ -10,7 +10,7 @@ export const ROLES = {
   U:  { name: 'Universal',          kind: 'all',    rank: 5 },
   F:  { name: 'Finance',            kind: 'all',    rank: 4 },
   FA: { name: 'Finance Assistant',  kind: 'all',    rank: 4 },
-  // b354 (Gita): every sales level, Earthly HQ to events, but not the Finance portal.
+  // b354 (Gita): every sales level, Global Level to events, but not the Finance portal.
   AS: { name: 'All Sales',          kind: 'all',    rank: 4 },
   SL: { name: 'Seasonal Lead',      kind: 'season', rank: 3 },
   SA: { name: 'Seasonal Assistant', kind: 'season', rank: 3 },
@@ -306,7 +306,7 @@ export const PERM_CAPS = [
   { group: "Stock", key: "see_stock_in_their_region", label: "See stock in their region", def: "nvvvvvvvvvy" },
   { group: "Stock", key: "see_stock_in_every_warehouse", label: "See stock in every warehouse, everywhere", def: "nnvvvvvvvvn" },
   { group: "Stock", key: "transfer_between_the_regions", label: "Transfer between the region’s warehouse and its events", def: "noyvyvyvvyy" },
-  { group: "Stock", key: "move_stock_between_warehouse", label: "Move stock between warehouses (regions, seasons, Earthly HQ)", def: "nnyvyvyvvyn" },
+  { group: "Stock", key: "move_stock_between_warehouse", label: "Move stock between warehouses (regions, seasons, Global Level)", def: "nnyvyvyvvyn" },
   { group: "Stock", key: "receive_books_in_transit", label: "Receive books in transit", def: "noyvyvyvvyy" },
   { group: "Stock", key: "add_stock_from_outside_the_t", label: "Add Stock from outside the system", def: "nnyvyvyvvyn" },
   { group: "Stock", key: "set_a_count_outright_correct", label: "Set a count outright; correct or delete a shipment", def: "nnnnnnynnyn" },

@@ -140,7 +140,7 @@ const API = 'http://api.test/';
     m = await fpage(own);
     t.push(['Zagreb\'s events in the app\'s order: Kirtan before Fair', m.indexOf('Zagreb Kirtan') < m.indexOf('Zagreb Fair')]);
     // b293: the same path as the Sales side: links, a ▾ of the others at each level, then Events….
-    t.push(['b293: the path reads Earthly HQ › Kartika › Zagreb as links, the chip just "Region"', await own.$eval('#fpNav', x => [...x.querySelectorAll('.crumb-link')].map(l => l.textContent).join(' › ')) === '🌍 Earthly HQ › Kartika › Zagreb'
+    t.push(['b293: the path reads Global Level › Kartika › Zagreb as links, the chip just "Region"', await own.$eval('#fpNav', x => [...x.querySelectorAll('.crumb-link')].map(l => l.textContent).join(' › ')) === '🌍 Global Level › Kartika › Zagreb'
       && await own.$eval('#fpNav .lvl-chip', x => x.textContent.trim()) === 'Region']);
     t.push(['b293: …then an Events… drop-down in the app\'s order', JSON.stringify(await own.$$eval('#fpNav select.crumb-sel[data-fpick="e"] option', o => o.map(x => x.textContent))) === JSON.stringify(['Events…', 'Zagreb Kirtan', 'Zagreb Fair'])]);
     t.push(['b293: Zagreb\'s ▾ lists the other regions', JSON.stringify(await own.$$eval('#fpNav .crumb-more [data-fpick="r"] option', o => o.map(x => x.textContent))) === JSON.stringify(['Athens', 'Zagreb'])]);
@@ -533,10 +533,10 @@ const API = 'http://api.test/';
     await own.evaluate(() => closeModal());
     t.push(['b260: every Gmail button opens in the one Gmail tab', await own.evaluate(() => typeof GMAIL_TAB === 'string' && GMAIL_TAB === 'tbsGmail')]);
     // b265: titles have room above them; a quiet tick; exact dollars; dollars last.
-    // b299: Finance at Earthly HQ takes the sales side there too, so come back into the season first.
+    // b299: Finance at Global Level takes the sales side there too, so come back into the season first.
     await own.evaluate(async () => { if (isHQ()) await switchSeason((STATE.seasons || []).find(s => s.seasonId !== HQ_ID).seasonId); CUR_REGION = 'rg_zg'; goTo('event', 'ev_z1'); }).catch(() => {});
     await own.evaluate(() => expensesModal()); await own.waitForTimeout(1500);
-    // b302 (Gita): every searchable menu starts where you are, so the event (b265 started it at Earthly HQ).
+    // b302 (Gita): every searchable menu starts where you are, so the event (b265 started it at Global Level).
     t.push(['b302: a new expense starts where you are: the event (' + await own.evaluate(() => EXP.form.location) + ')', await own.evaluate(() => EXP.form.location === 'ev_z1')]);
     t.push(['…and the event can still be chosen', await own.evaluate(() => EXP.opt.places.some(p => p.id === 'ev_z1'))]);
     t.push(['b265: each title has room between it and the box above', await own.evaluate(() => {
@@ -544,7 +544,7 @@ const API = 'http://api.test/';
       const box = document.querySelector('#xAmt').getBoundingClientRect(), lab = l.getBoundingClientRect();
       return lab.top - box.bottom >= 10 && a; })]);
     t.push(['b265: "Check to receive reimbursement" is plain text with a box', await own.$eval('.exp-rb', e => getComputedStyle(e).fontWeight === '400' && getComputedStyle(e).borderTopStyle === 'none' && /^ ?Check to receive reimbursement$/.test(e.textContent.trim()) )]);
-    await own.selectOption('#xCur', 'USD'); await own.waitForTimeout(300);   // (Earthly HQ's own currency comes first once it has been opened)
+    await own.selectOption('#xCur', 'USD'); await own.waitForTimeout(300);   // (Global Level's own currency comes first once it has been opened)
     t.push(['b265: no exact-dollars box for dollars', !(await own.$('#xUsd'))]);
     await own.selectOption('#xCur', 'EUR'); await own.waitForTimeout(300);
     await own.$eval('#modal', m => m.scrollIntoView()); await own.screenshot({ path: shot('b265-form') });
@@ -582,7 +582,7 @@ const API = 'http://api.test/';
     const ux = id => (FD.expenses || []).find(x => x.id === id);
     t.push(['b265: an expense in euros counts at the rate on its own day', fxAsked.some(u => /2026-10-15/.test(u)) && ux('Xeur0001') && ux('Xeur0001').usd === 11]);
     t.push(['…the exact dollars given win over any rate (and the page cannot send its own rate)', ux('Xeur0002') && ux('Xeur0002').usd === 12.5]);
-    t.push(['…and Earthly HQ is a place an expense can belong to', (await O({ action: 'expList', scope: 'all' })).result.some(x => x.id === 'Xeur0001' && x.placeLabel === 'Earthly HQ')]);
+    t.push(['…and Global Level is a place an expense can belong to', (await O({ action: 'expList', scope: 'all' })).result.some(x => x.id === 'Xeur0001' && x.placeLabel === 'Global Level')]);
     t.push(['b265: dollars come last, out of brackets: (500 ден) $9.08', await own.evaluate(() => finDual(500, 'MKD', 9.08) === '(' + cashFmt(500, 'MKD') + ') $9.08' && finDual(20, 'USD', 20) === cashFmt(20, 'USD'))]);
     await own.evaluate(() => finGo('expenses')); await own.waitForTimeout(1500);
     const fxLine = (pg, o, a) => pg.evaluate(([o, a]) => [...document.querySelectorAll('.fx-item .fx-row')].some(r => r.querySelector('.fx-o').textContent.trim() === o && r.querySelector('.fx-a').textContent.trim() === a), [o, a]);

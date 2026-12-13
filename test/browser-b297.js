@@ -1,7 +1,7 @@
 /* Optional, needs Playwright + Chromium: node test/browser-b297.js
    b297 (Live app changes): practice pre-orders can be fulfilled from Earthly
    HQ's warehouse; the totals bar (AoTM first, no zero Pending, cards as wide
-   as they need, filling the line); Earthly HQ's Net Sales as the big number;
+   as they need, filling the line); Global Level's Net Sales as the big number;
    a season switch keeps the page where it was; both pictures the same size;
    negative net in red; no overflow. Finance's parts are in browser-finance.js. */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){ return require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'); } })();
@@ -13,7 +13,7 @@ const st = m.call({ action: 'getState' }).state, SA = st.activeSeason;
 const c = (p, season) => { const r = m.call(Object.assign({ season: season || SA }, p)); if (!r.ok) throw new Error(p.action + ': ' + r.error); return r; };
 const R0 = st.regions[0], RU = 'sr_ru';
 const B = st.books.find(b => !b.partnerId).id;
-// A Russian title with copies only at Earthly HQ, and a pre-order for it here.
+// A Russian title with copies only at Global Level, and a pre-order for it here.
 c({ action: 'adjustStockBulk', location: 'wh_hq', items: [{ bookId: B, delta: 12 }], override: true }, 'HQ');
 c({ action: 'sell', saleId: 'P1', location: R0.whLoc, bookId: B, isPreorder: true, legs: [{ type: 'Cash', cur: 'EUR', amt: 10 }], name: 'Radha' });
 // A second season to switch to.
@@ -54,19 +54,19 @@ m.call({ action: 'setSeason', seasonId: SA });
     return [...document.querySelectorAll('#locTabs *, #totals *, #modal *, header *')].filter(e => e.offsetParent && e.getBoundingClientRect().right > W + 1)
       .map(e => (e.className && e.className.baseVal === undefined ? e.className : e.tagName) + '').slice(0, 4); });
 
-  /* 1. Practice: Earthly HQ's warehouse fulfils a pre-order. */
+  /* 1. Practice: Delhi Warehouse fulfils a pre-order. */
   await page.evaluate(r => goTo('region', r), R0.regionId); await page.waitForTimeout(400);
   const qHere = await page.evaluate(b => invQty(regionsList()[0].whLoc, b), B);
   await page.evaluate(() => deliverPickModal('P1')); await page.waitForTimeout(800);
   const items = await page.evaluate(() => { const i = document.querySelector('#dvFrom .pp-in'); return i ? i.value : ''; });
-  t.push(['practice: "Fulfilled from" offers Earthly HQ\'s warehouse when only it has copies (here ' + qHere + ')', /Earthly HQ/.test(items)]);
+  t.push(['practice: "Fulfilled from" offers Global Level\'s warehouse when only it has copies (here ' + qHere + ')', /Global Level/.test(items)]);
   t.push(['…and Deliver is ready', !(await page.$eval('#dvGo', b => b.disabled))]);
   await page.click('#dvGo'); await page.waitForTimeout(1500);
   const hq = m.call({ action: 'getState', season: 'HQ' }).state.inventory.find(i => i.location === 'wh_hq' && i.bookId === B);
   const sale = m.call({ action: 'getState', season: SA }).state.sales.find(x => x.saleId === 'P1');
-  t.push(['…delivered: a copy came off Earthly HQ (12 → 11)', hq && hq.qty === 11 && sale && sale.type === 'SALE' && sale.delivered]);
+  t.push(['…delivered: a copy came off Global Level (12 → 11)', hq && hq.qty === 11 && sale && sale.type === 'SALE' && sale.delivered]);
 
-  /* b298 (Gita): anywhere in the system with the book is offered, not only Earthly HQ: here a warehouse in another season. */
+  /* b298 (Gita): anywhere in the system with the book is offered, not only Global Level: here a warehouse in another season. */
   const s2 = await page.evaluate(() => (STATE.seasons.find(x => x.name === 'Second Tour') || {}).seasonId);
   c({ action: 'adjustStockBulk', location: 'wh_s2_0', items: [{ bookId: B, delta: 3 }], override: true }, s2);
   c({ action: 'sell', saleId: 'P3', location: R0.whLoc, bookId: B, isPreorder: true, legs: [{ type: 'Cash', cur: 'EUR', amt: 10 }], name: 'Govinda' });
@@ -74,7 +74,7 @@ m.call({ action: 'setSeason', seasonId: SA });
   await page.evaluate(() => deliverPickModal('P3')); await page.waitForTimeout(800);
   await page.click('#dvFrom .pp-in'); await page.fill('#dvFrom .pp-in', ''); await page.waitForTimeout(200);
   const rows3 = await page.$$eval('#dvFrom .pp-row', rs => rs.map(r => r.innerText.replace(/\s+/g, ' ')));
-  t.push(['b298: Deliver offers every place with the book: another season\'s warehouse and Earthly HQ (' + rows3.join(' | ') + ')', rows3.some(x => /Place 0/.test(x) && /Second Tour/.test(x)) && rows3.some(x => /Earthly HQ/.test(x))]);
+  t.push(['b298: Deliver offers every place with the book: another season\'s warehouse and Global Level (' + rows3.join(' | ') + ')', rows3.some(x => /Place 0/.test(x) && /Second Tour/.test(x)) && rows3.some(x => /Global Level/.test(x))]);
   await page.click('#dvFrom .pp-row:has-text("Place 0")'); await page.waitForTimeout(200);
   await page.click('#dvGo'); await page.waitForTimeout(1500);
   const q3 = m.call({ action: 'getState', season: s2 }).state.inventory.find(i => i.location === 'wh_s2_0' && i.bookId === B);
@@ -103,10 +103,10 @@ m.call({ action: 'setSeason', seasonId: SA });
   await page.evaluate(() => pull()); await page.waitForTimeout(1500);
   t.push(['a negative Net Sales is red', await page.evaluate(() => { const n = document.querySelector('#totals .tc-net'); return !!n && /^\s*[−-]≈?(\$|[^\d\s]{1,3}\s*\d|\d)/.test(n.textContent) && n.classList.contains('fin-neg') && getComputedStyle(n).color !== getComputedStyle(document.querySelector('#totals .tc-q1 .value')).color; })]);
 
-  /* 4. Earthly HQ: Net Sales is the big number. */
+  /* 4. Global Level: Net Sales is the big number. */
   await page.evaluate(() => switchSeason(HQ_ID)); await page.waitForTimeout(1500);
   // b298 (Gita): Q1 Net Sales alone, Q2 Expenses and Donations, Q3 Total Collections, Q4 the currencies.
-  t.push(['Earthly HQ: Q1 Net Sales, Q3 Total Collections, Q4 the collections by currency', await page.evaluate(() => { const q = k => document.querySelector('#totals .tc-hq .tc-q' + k);
+  t.push(['Global Level: Q1 Net Sales, Q3 Total Collections, Q4 the collections by currency', await page.evaluate(() => { const q = k => document.querySelector('#totals .tc-hq .tc-q' + k);
     return !!q(1) && /^Net Sales/i.test(q(1).innerText) && /^Total Collections/i.test(q(3).innerText) && !/Total Collections|Net Sales/i.test(q(4).innerText); })]);
   t.push(['b298: Net Sales has the one Net colour', await page.evaluate(() => { const n = document.querySelector('#totals .tc-net'); n.classList.remove('fin-neg'); const c = getComputedStyle(n).color; redNegatives(); return c === 'rgb(42, 120, 214)'; })]);
 

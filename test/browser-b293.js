@@ -56,12 +56,12 @@ c({ action: 'closeLocation', kind: 'region', id: 'rg_ams' });
 
   /* 1. The path as links. */
   await page.evaluate(r => goTo('region', r), R0.regionId); await page.waitForTimeout(400);
-  t.push(['region: the path reads Earthly HQ › Europe Tour › Poland, each a link', JSON.stringify(await links()) === JSON.stringify(['🌍 Earthly HQ', 'Europe Tour', 'Poland'])]);
+  t.push(['region: the path reads Global Level › Europe Tour › Poland, each a link', JSON.stringify(await links()) === JSON.stringify(['🌍 Global Level', 'Europe Tour', 'Poland'])]);
   t.push(['…then an Events… drop-down', (await opts('#locTabs select.crumb-sel[data-act="pickloc"]'))[0] === 'Events…']);
   t.push(['…the ▾ beside Poland lists the other regions, closed Amsterdam last', JSON.stringify(await opts('#locTabs .crumb-more [data-act="pickregion"]')) === JSON.stringify(['Poland', 'Croatia', 'Amsterdam ✓', '＋ New region…'])]);
   t.push(['closed places last, then A to Z: Mela, Zeta Fest, then Alpha Fair', JSON.stringify(await opts('#locTabs select.crumb-sel[data-act="pickloc"]')) === JSON.stringify(['Events…', 'Zeta Fest', 'Mela', 'Alpha Fair ✓', '＋ New event…'])]);
   await page.selectOption('#locTabs select.crumb-sel[data-act="pickloc"]', 'ev_m'); await page.waitForTimeout(400);
-  t.push(['an event: Mela is the last link, its ▾ listing the other events', (await links()).join(' › ') === '🌍 Earthly HQ › Europe Tour › Poland › Mela'
+  t.push(['an event: Mela is the last link, its ▾ listing the other events', (await links()).join(' › ') === '🌍 Global Level › Europe Tour › Poland › Mela'
     && await page.$eval('#locTabs .crumb-more [data-act="pickloc"]', s => s.value) === 'ev_m']);
   await page.click('#locTabs .crumb-link[data-act="goregion"]'); await page.waitForTimeout(400);
   t.push(['Poland\'s link goes up to the region', await page.evaluate(() => CUR_LEVEL === 'region' && CUR_REGION === 'rg_poland')]);

@@ -163,7 +163,7 @@ const API = 'http://api.test/';
       t.push([w + 'px: Finance fits (' + (await fits(pg)).join('; ') + ')', !(await fits(pg)).length]);
       await pg.evaluate(() => { FINP.scope = ''; finGo('expenses'); }); await pg.waitForTimeout(1500);
       const cards = await pg.evaluate(() => finExpList().filter(x=>/Xprint01/.test(x.id)).map(x=>({id:x.id, amt:x.amt, at:x.placeLabel})));
-      t.push([w + 'px: the printing has a card at Earthly HQ, Delhi and Poland (' + JSON.stringify(cards) + ')', cards.length === 3]);
+      t.push([w + 'px: the printing has a card at Global Level, Delhi and Poland (' + JSON.stringify(cards) + ')', cards.length === 3]);
       const hist = await pg.evaluate(() => { const it = document.querySelector('.log-item[data-xid="Xprint01"]'); if(!it) return null;
         it.querySelector('.fx-row').click(); const d = it.querySelector('details.bc-hist'); if(!d) return null; d.open = true;
         return { row: it.querySelector('.fx-o').textContent, lines: [...d.querySelectorAll('.bc-hl')].map(x=>x.textContent.replace(/\s+/g, ' ').trim()) }; });

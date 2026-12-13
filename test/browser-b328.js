@@ -154,12 +154,12 @@ const API = 'http://api.test/';
         await pg.screenshot({ path: shot('transfer-' + w) });
       }
       await pg.evaluate(() => closeModal());
-      // 2. Earthly HQ: no Summaries Portal box in practice.
+      // 2. Global Level: no Summaries Portal box in practice.
       await pg.evaluate(() => switchSeason('HQ')); await pg.waitForTimeout(2500);
       const hq = await pg.evaluate(() => { const p = document.querySelector('#summaryPortal'), h = p.querySelector('.portal-h');
         return { on: p.classList.contains('on'), head: h ? getComputedStyle(h).display : '', shown: getComputedStyle(p).display }; });
-      t.push([w + 'px: Earthly HQ shows its windows without the Summaries Portal box (' + JSON.stringify(hq) + ')', !hq.on && hq.head === 'none' && hq.shown !== 'none']);
-      t.push([w + 'px: Earthly HQ fits', await fits(pg)]);
+      t.push([w + 'px: Global Level shows its windows without the Summaries Portal box (' + JSON.stringify(hq) + ')', !hq.on && hq.head === 'none' && hq.shown !== 'none']);
+      t.push([w + 'px: Global Level fits', await fits(pg)]);
       await pg.screenshot({ path: shot('hq-' + w), fullPage: true });
       await pg.context().close();
     }
@@ -205,7 +205,7 @@ const API = 'http://api.test/';
     t.push(['b340: at an event not involved, none show', await pexN() === 0]);
     await pg.evaluate(() => goTo('season')); await pg.waitForTimeout(800);
     t.push(['b340: the season page shows both', await pexN() === 2]);
-    t.push(['b340: Earthly HQ\'s page shows them all', await pg.evaluate(() => { const a = STATE.activeSeason, l = CUR_LEVEL;
+    t.push(['b340: Global Level\'s page shows them all', await pg.evaluate(() => { const a = STATE.activeSeason, l = CUR_LEVEL;
       STATE.activeSeason = HQ_ID; CUR_LEVEL = 'season'; const n = pendExps().filter(pendExpHere).length; STATE.activeSeason = a; CUR_LEVEL = l; return n === 2; })]);
     await pg.evaluate(() => xfShipCost({ on: true, unknown: true, cur: 'INR' },
       { kind: 'region', loc: 'wh_in', seasonId: STATE.activeSeason, regionId: 'rg_in', name: 'Vrindavana' },

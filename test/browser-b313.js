@@ -1,7 +1,7 @@
 /* Optional, needs Playwright + Chromium: node test/browser-b313.js
    b313 (Live app changes): Change Prices picks the place with drop-downs
-   only (Gita chose on a card): Season with Earthly HQ first, Region, Event
-   with "Whole region", the same at Earthly HQ, a season, a region and an event. */
+   only (Gita chose on a card): Season with Global Level first, Region, Event
+   with "Whole region", the same at Global Level, a season, a region and an event. */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){ return require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'); } })();
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
@@ -54,7 +54,7 @@ c({ action: 'createEvent', eventId: 'ev_b311', name: 'Book Fair', regionId: R0.r
 
     /* Change Prices: drop-downs only, the same at all four levels (Gita chose on a card). */
     const hq = await open(`(async()=>{ await switchSeason(HQ_ID); goTo('region', HQ_REGION); })()`);
-    t.push(['at Earthly HQ: no tabs; Season drop-down on "Earthly HQ", first in the list (' + JSON.stringify(hq) + ')', hq.tabs === 0 && hq.sn === '__hq' && hq.snFirst === 'Earthly HQ' && hq.reg === undefined && /CURRENCIES/i.test(hq.body)]);
+    t.push(['at Global Level: no tabs; Season drop-down on "Global Level", first in the list (' + JSON.stringify(hq) + ')', hq.tabs === 0 && hq.sn === '__hq' && hq.snFirst === 'Global Level' && hq.reg === undefined && /CURRENCIES/i.test(hq.body)]);
     await page.evaluate(() => { const s = document.querySelector('#ppSn'); s.value = s.options[1].value; s.onchange(); }); await page.waitForTimeout(1500);
     const hq2 = await look();
     t.push(['…choosing a season shows its Region and Event drop-downs, on the region (' + JSON.stringify(hq2) + ')', hq2.reg && hq2.ev === '' && /CURRENCIES/i.test(hq2.body)]);
@@ -75,7 +75,7 @@ c({ action: 'createEvent', eventId: 'ev_b311', name: 'Book Fair', regionId: R0.r
     t.push(['at an event: the same, on that event (' + ev.ev + ')', ev.tabs === 0 && ev.ev === evId && ev.reg === R0id]);
     await page.evaluate(() => { const s = document.querySelector('#ppSn'); s.value = '__hq'; s.onchange(); }); await page.waitForTimeout(800);
     const back = await look();
-    t.push(['…and Earthly HQ can be picked from there', back.sn === '__hq' && back.reg === undefined && /CURRENCIES/i.test(back.body)]);
+    t.push(['…and Global Level can be picked from there', back.sn === '__hq' && back.reg === undefined && /CURRENCIES/i.test(back.body)]);
     for (const w of [390, 1150]) { await page.setViewportSize({ width: w, height: 900 }); await page.waitForTimeout(200);
       t.push(['no overflow at ' + w + 'px', (await ovf()) === 0]); }
     await page.evaluate(() => closeModal());

@@ -1,5 +1,5 @@
 /* Optional, needs Playwright + Chromium: node test/browser-b306.js
-   b306 (Live app changes): Earthly HQ's Net Sales by Season and its report,
+   b306 (Live app changes): Global Level's Net Sales by Season and its report,
    three title cards to a row there, Arrange one section at a time, books in
    transit on the warehouse that sent them, the price calculator keeping
    prices typed by hand, and in practice the Transfer log's sub-warehouse
@@ -52,7 +52,7 @@ c({ action: 'sendShipment', shipId: 'sh_b306', mode: 'devotee', fromRegion: R0.r
     await page.goto('http://app.test/index.html'); await page.waitForTimeout(2500);
     await page.evaluate(() => document.querySelector('[data-act="gohq"]').click()); await page.waitForTimeout(1500);
 
-    /* 1. Earthly HQ: Net Sales by Season, with Expenses, Donations and Net Sales. */
+    /* 1. Global Level: Net Sales by Season, with Expenses, Donations and Net Sales. */
     const ns = await page.evaluate(() => { const p = document.querySelector('[data-fold="sumCollBy"]');
       return { h: p.querySelector('h2').innerText, th: [...p.querySelectorAll('thead th')].map(x => x.innerText.trim()), part: p.querySelector('.sec-rep').dataset.part,
         foot: [...p.querySelectorAll('tfoot td')].slice(-1)[0].innerText, card: (document.querySelector('.tc-hq .tc-net')||{}).innerText }; });
@@ -117,15 +117,15 @@ c({ action: 'sendShipment', shipId: 'sh_b306', mode: 'devotee', fromRegion: R0.r
     t.push(['practice: Edit Location replaces Edit Region' + (el.er.length ? ' — ' + el.er.join(' | ') : ''), el.pe && !el.er.length]);
     t.push(['practice: Change Prices in Laksmi', await page.evaluate(() => /data-act="prices"/.test(document.body.innerHTML))]);
     await page.evaluate(() => placeEditModal()); await page.waitForTimeout(400);
-    t.push(['Edit Location: Earthly HQ (b307), Season, Region and Event tabs', (await page.$$eval('#ppTabs [data-pp-k]', b => b.map(x => x.dataset.ppK))).join() === 'hq,season,region,event']);
+    t.push(['Edit Location: Global Level (b307), Season, Region and Event tabs', (await page.$$eval('#ppTabs [data-pp-k]', b => b.map(x => x.dataset.ppK))).join() === 'hq,season,region,event']);
     await page.evaluate(() => document.querySelector('#ppTabs [data-pp-k="region"]').click()); await page.waitForTimeout(200);
     await page.selectOption('#ppReg', R0.regionId); await page.waitForTimeout(200);
     t.push(['…a region is its name and dates only', await page.evaluate(() => !!document.querySelector('#ppName') && !document.querySelector('#modal #rgCur'))]);
     await page.fill('#ppName', R0.name + ' Renamed'); await page.click('#ppSave'); await page.waitForTimeout(1500);
     t.push(['…and saves the new name', state().regions.some(r => r.regionId === R0.regionId && r.name === R0.name + ' Renamed')]);
     await page.evaluate(() => pricesModal()); await page.waitForTimeout(400);
-    // b313 (Gita chose "Drop-downs only"): no tabs; Season (Earthly HQ first), Region, Event.
-    t.push(['Change Prices: no tabs, Season drop-down with Earthly HQ first (b313)', await page.evaluate(() => !document.querySelector('#ppTabs [data-pp-k]') && document.querySelector('#ppSn').options[0].value === '__hq')]);
+    // b313 (Gita chose "Drop-downs only"): no tabs; Season (Global Level first), Region, Event.
+    t.push(['Change Prices: no tabs, Season drop-down with Global Level first (b313)', await page.evaluate(() => !document.querySelector('#ppTabs [data-pp-k]') && document.querySelector('#ppSn').options[0].value === '__hq')]);
     await page.evaluate(() => { const s = document.querySelector('#ppSn'); if (s.value === '__hq') { s.value = s.options[1].value; s.onchange(); } }); await page.waitForTimeout(800);
     await page.selectOption('#ppReg', R0.regionId); await page.waitForTimeout(200);
     const cur0 = await page.$eval('#rgCur', i => i.value.split(',')[0].trim());

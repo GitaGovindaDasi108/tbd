@@ -133,7 +133,7 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
   const mayPay = w => w.fin === 'F' || w.fin === 'U'; // pays back, sets the rules (the assistant sees)
 
   /* ---- Places: every open season, region and event someone may record at ---- */
-  /* Earthly HQ (b265): where an expense starts for anyone who reaches every
+  /* Global Level (b265): where an expense starts for anyone who reaches every
      place (Gita, 2026-10-20). To the data it is a region of a season of its own. */
   const HQ = { id: 'rg_hq', kind: 'hq', seasonId: 'HQ', regionId: 'rg_hq', eventId: '' };
   /* Finance-only places (b279, Gita): somewhere money was spent that isn't a
@@ -155,7 +155,7 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
   }
   function inReach(w, pl) {
     const r = w.reach;
-    // A link's own place is always where its form records (b291: Earthly HQ, a Finance-only place or a closed one too).
+    // A link's own place is always where its form records (b291: Global Level, a Finance-only place or a closed one too).
     if (w.open && w.linkPlace && pl.id === w.linkPlace) return true;
     if (pl.kind === 'fin') return isFin(w);
     if (r.all) return true;
@@ -166,8 +166,8 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
     return false;
   }
   function labelOf(P, pl) {
-    if (pl.kind === 'hq') return 'Earthly HQ';
-    if (pl.kind === 'fin') { const up = placeOf(P, pl.parent); return pl.name + ' · ' + (up ? labelOf(P, up) : 'Earthly HQ'); }
+    if (pl.kind === 'hq') return 'Global Level';
+    if (pl.kind === 'fin') { const up = placeOf(P, pl.parent); return pl.name + ' · ' + (up ? labelOf(P, up) : 'Global Level'); }
     const role = pl.kind === 'event' ? 'S' : pl.kind === 'region' ? 'RL' : 'SL';
     return people.placeLabel(P, role, pl.id);
   }
@@ -206,7 +206,7 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
     if (!name) throw new Error('Type the name of the place.');
     const P = places(), parent = String(p.parent || '');
     const up = parent && parent !== HQ.id ? placeOf(P, parent) : null;
-    if (parent && parent !== HQ.id && (!up || (up.kind !== 'season' && up.kind !== 'region'))) throw new Error('A new place goes under Earthly HQ, a season or a region.');
+    if (parent && parent !== HQ.id && (!up || (up.kind !== 'season' && up.kind !== 'region'))) throw new Error('A new place goes under Global Level, a season or a region.');
     const all = getFP(), pid = up ? up.id : '';
     const same = Object.values(all).find(x => x.parent === pid && String(x.name).toLowerCase() === name.toLowerCase());
     if (same) return { id: same.id };
@@ -237,7 +237,7 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
     if (p.parent != null) {
       const parent = String(p.parent || ''), P = places();
       const up = parent && parent !== HQ.id ? placeOf(P, parent) : null;
-      if (parent && parent !== HQ.id && (!up || (up.kind !== 'season' && up.kind !== 'region'))) throw new Error('A place goes under Earthly HQ, a season or a region.');
+      if (parent && parent !== HQ.id && (!up || (up.kind !== 'season' && up.kind !== 'region'))) throw new Error('A place goes under Global Level, a season or a region.');
       pid = up ? up.id : '';
     }
     if (Object.values(all).some(x => x.id !== id && x.parent === pid && String(x.name).toLowerCase() === name.toLowerCase()))
@@ -393,8 +393,8 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
       if (sp) list.unshift(Object.assign(sp, { closed: false, label: labelOf(w.P, sp) }));
     }
     /* A new expense starts where you are (b302, Gita: every searchable menu
-       starts where you are); at Earthly HQ, or anywhere not in the list, it
-       starts at Earthly HQ for whoever reaches it (2026-10-20). Anyone else
+       starts where you are); at Global Level, or anywhere not in the list, it
+       starts at Global Level for whoever reaches it (2026-10-20). Anyone else
        starts at their only place. */
     const hq = p.start && list.find(x => x.kind === 'hq');
     const pl = list.find(x => x.id === want) || hq || (isFin(w) && list.length > 1 ? null : list[0]) || null;

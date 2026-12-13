@@ -115,7 +115,7 @@ async function fingerDrag(cdp, from, to, steps = 12, holdMs = 0){
     }
     await page.screenshot({ path: shot('desktop') });
     await page.click('#bdSave'); await page.waitForTimeout(500);
-    // Where titles can be hidden (Earthly HQ), a click on a tickbox still ticks.
+    // Where titles can be hidden (Global Level), a click on a tickbox still ticks.
     await page.click('[data-act="gohq"]'); await page.waitForTimeout(2500);
     await page.evaluate(() => bookDisplayModal()); await page.waitForTimeout(300);   // no longer in the menu (b250)
     {

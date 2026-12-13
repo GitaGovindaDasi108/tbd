@@ -1,5 +1,5 @@
 /* Optional, needs Playwright + Chromium: node test/browser-b354.js
-   b354 (Gita, 6 Dec): the "All Sales" role sees every sales level, Earthly HQ
+   b354 (Gita, 6 Dec): the "All Sales" role sees every sales level, Global Level
    to events, but has no Finance portal and none of Universal's own setup. */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){
   return require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'); } })();
@@ -99,10 +99,10 @@ const API = 'http://api.test/';
       t.push([w + 'px: …no Finance Portal button on the top bar', await pg.evaluate(() => { const b = document.getElementById('portalBtn'); return !b || b.style.display === 'none'; })]);
       t.push([w + 'px: …the page fits', await fits(pg)]);
       await pg.screenshot({ path: shot('ana-region-' + w) });
-      // Earthly HQ
+      // Global Level
       await pg.evaluate(() => goSeason ? goSeason('HQ') : null).catch(() => {});
       await pg.evaluate(async () => { const r = await post({ action: 'setSeason', seasonId: 'HQ' }); window.__hq = !!(r && r.state); });
-      t.push([w + 'px: …Earthly HQ opens for her', await pg.evaluate(() => window.__hq)]);
+      t.push([w + 'px: …Global Level opens for her', await pg.evaluate(() => window.__hq)]);
       await pg.context().close();
       // Universal: the Permissions column and the People choice.
       pg = await open('owner@example.com', 'The Owner', w);

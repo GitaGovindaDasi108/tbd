@@ -1,15 +1,15 @@
 /* Deleting a season in the app (b200): gone from the screen the moment the
-   name is confirmed — the season list, Earthly HQ's summaries and its books
+   name is confirmed — the season list, Global Level's summaries and its books
    in transit — with the save sent behind it. */
 const { T } = require(__dirname + '/clientsim.js');
 T.setMe({ universal: true, grants: [], prefs: {} });   // b328: Net Sales is for Universal and Finance
 const sale = (id, loc) => ({ saleId: id, ts: 't', location: loc, type: 'SALE', bookId: 'b', qty: 1, p1type: 'Cash', p1cur: 'USD', p1amt: 10,
   p2type: '', p2cur: '', p2amt: 0, pending: false, paid: true, dueamt: 0, duecur: '', delivered: true });
 const ship = (id, from, to) => ({ shipId: id, fromRegion: from, toRegion: to, status: 'IN_TRANSIT', mode: 'devotee', manifest: [] });
-T.setUp({ seasonName: 'Earthly HQ', activeSeason: 'HQ', role: 'admin', books: [{ id: 'b', name: 'Gita', cat: 'big' }],
+T.setUp({ seasonName: 'Global Level', activeSeason: 'HQ', role: 'admin', books: [{ id: 'b', name: 'Gita', cat: 'big' }],
   payTypes: ['Cash'], currencies: ['USD'], rates: { perUsd: { USD: 1 } },
   seasons: [{ seasonId: 'real', name: 'Tour 2026', closedAt: '' }, { seasonId: 'test', name: 'Test Season', closedAt: '' }],
-  regions: [{ regionId: 'rg_hq', name: 'Earthly HQ', whLoc: 'wh_hq', currencies: ['USD'], books: [] }],
+  regions: [{ regionId: 'rg_hq', name: 'Global Level', whLoc: 'wh_hq', currencies: ['USD'], books: [] }],
   events: [], holders: [], partners: [], payouts: [], prices: {}, cash: [], costs: [], stockMoves: [], org: [], outstanding: {}, qr: [], keys: {}, allRegions: [],
   shipments: [ship('sh_a', 'rg_hq', 'rg_t'), ship('sh_b', 'rg_hq', 'rg_r')],
   inventory: [{ location: 'sh_a', bookId: 'b', qty: 7 }, { location: 'sh_b', bookId: 'b', qty: 2 }, { location: 'wh_hq', bookId: 'b', qty: 40 }],
@@ -18,7 +18,7 @@ T.setUp({ seasonName: 'Earthly HQ', activeSeason: 'HQ', role: 'admin', books: [{
     seasons: [{ seasonId: 'real', name: 'Tour 2026', closedAt: '' }, { seasonId: 'test', name: 'Test Season', closedAt: '' }],
     regions: [{ regionId: 'rg_r', name: 'Italy', whLoc: 'w_r', seasonId: 'real', currencies: ['USD'] },
               { regionId: 'rg_t', name: 'Testland', whLoc: 'w_t', seasonId: 'test', currencies: ['USD'] },
-              { regionId: 'rg_hq', name: 'Earthly HQ', whLoc: 'wh_hq', seasonId: 'HQ', currencies: ['USD'] }],
+              { regionId: 'rg_hq', name: 'Global Level', whLoc: 'wh_hq', seasonId: 'HQ', currencies: ['USD'] }],
     events: [{ eventId: 'e_t', name: 'Fest', regionId: 'rg_t' }], holders: [], partners: [], costs: [],
     shipments: [ship('sh_a', 'rg_hq', 'rg_t'), ship('sh_b', 'rg_hq', 'rg_r')],
     sales: [sale('s1', 'w_r'), sale('s2', 'e_t')],

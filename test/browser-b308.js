@@ -61,7 +61,7 @@ c({ action: 'closeLocation', kind: 'region', id: 'rg_old' });
     t.push(['a partly delivered batch has no "Remaining to Be Delivered" button (b311)', !(await page.$('[data-act="shremain"]'))]);
     await page.evaluate(() => closeModal());
 
-    /* 2. Earthly HQ's Net Sales by Season. */
+    /* 2. Global Level's Net Sales by Season. */
     await page.evaluate(() => document.querySelector('[data-act="gohq"]').click()); await page.waitForTimeout(1500);
     const ns = await page.evaluate(() => { const p = document.querySelector('[data-fold="sumCollBy"]'), b = p.querySelector('.cbr-tgb');
       const lh = parseFloat(getComputedStyle(b).lineHeight) || 13;

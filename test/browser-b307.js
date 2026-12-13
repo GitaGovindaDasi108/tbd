@@ -1,10 +1,10 @@
 /* Optional, needs Playwright + Chromium: node test/browser-b307.js
-   b307 (Live app changes): Earthly HQ's Net Sales by Season with its
+   b307 (Live app changes): Global Level's Net Sales by Season with its
    currencies folded away ("Show Currencies") and Gross Collections, the
    Warehouse Overview leaving out titles with none, the price calculator (the
    top row overwrites, a new currency is worked out, an empty box always holds
    the calculation), dates typed with one figure, one card order for the whole
-   page, the Transfer log live, and in practice Earthly HQ in Edit Location
+   page, the Transfer log live, and in practice Global Level in Edit Location
    and Change Prices. */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){ return require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'); } })();
 const fs = require('fs'), path = require('path');
@@ -65,7 +65,7 @@ c({ action: 'createRegion', regionId: 'rg_two', whLoc: 'wh_two', name: 'Second R
     rep = await page.evaluate(() => { let out = ''; withRollup(() => { out = buildReport('netseason'); }); return out; });
     t.push(['…and the report then lists them', /\nCollections - /.test(rep) || /Collections - [^$\n]*€/.test(rep)]);
     for (const w of [390, 1150]) { await page.setViewportSize({ width: w, height: 900 }); await page.waitForTimeout(300);
-      t.push(['Earthly HQ: nothing wider than the page at ' + w + 'px, currencies open', await wide() <= 0]); }
+      t.push(['Global Level: nothing wider than the page at ' + w + 'px, currencies open', await wide() <= 0]); }
     await page.click('[data-act="netcurs"]'); await page.waitForTimeout(200);
     await page.setViewportSize({ width: 1150, height: 900 });
 
@@ -147,27 +147,27 @@ c({ action: 'createRegion', regionId: 'rg_two', whLoc: 'wh_two', name: 'Second R
     await page.evaluate(r => goTo('region', r), R0.regionId); await page.waitForTimeout(500);
     t.push(['Transfer log: its button shows on the live app', await page.evaluate(() => { const b = document.querySelector('#invHeading .tl-btn'); return !!b && !b.hidden; })]);
 
-    /* 8. Practice: Earthly HQ in Edit Location and Change Prices. */
+    /* 8. Practice: Global Level in Edit Location and Change Prices. */
     await page.goto('http://app.test/index.html?practice'); await page.waitForTimeout(2500);
     await page.evaluate(() => document.querySelector('[data-act="gohq"]').click()); await page.waitForTimeout(1500);
-    t.push(['practice, Earthly HQ: Edit Location in place of Edit Earthly HQ', await page.evaluate(() => !!document.querySelector('[data-act="placeedit"]') && ![...document.querySelectorAll('button, a')].some(b => b.textContent.trim() === 'Edit Earthly HQ'))]);
+    t.push(['practice, Global Level: Edit Location in place of Edit Global Level', await page.evaluate(() => !!document.querySelector('[data-act="placeedit"]') && ![...document.querySelectorAll('button, a')].some(b => b.textContent.trim() === 'Edit Global Level'))]);
     await page.evaluate(() => placeEditModal()); await page.waitForTimeout(500);
     const pe = await page.evaluate(() => ({ on: (document.querySelector('#ppTabs .on') || {}).dataset, name: (document.querySelector('#ppName') || {}).value, dates: !!document.querySelector('#modal .pm-dates, #modal [id^="pmStart"], #modal input[type="date"]') }));
-    t.push(['Edit Location at Earthly HQ opens on Earthly HQ, its name, no dates (' + JSON.stringify(pe) + ')', pe.on && pe.on.ppK === 'hq' && !!pe.name && !pe.dates]);
-    await page.fill('#ppName', 'Earthly HQ Two'); await page.click('#ppSave'); await page.waitForTimeout(1500);
-    t.push(['…and renames it', (state('HQ').regions || []).some(r => r.regionId === 'rg_hq' && r.name === 'Earthly HQ Two')]);
+    t.push(['Edit Location at Global Level opens on Global Level, its name, no dates (' + JSON.stringify(pe) + ')', pe.on && pe.on.ppK === 'hq' && !!pe.name && !pe.dates]);
+    await page.fill('#ppName', 'Global Level Two'); await page.click('#ppSave'); await page.waitForTimeout(1500);
+    t.push(['…and renames it', (state('HQ').regions || []).some(r => r.regionId === 'rg_hq' && r.name === 'Global Level Two')]);
     await page.evaluate(() => pricesModal()); await page.waitForTimeout(500);
-    t.push(['Change Prices at Earthly HQ opens on Earthly HQ, with its currencies and prices', await page.evaluate(() => (document.querySelector('#ppSn') || {}).value === '__hq' && !!document.querySelector('#modal #rgCur') && !!document.querySelector('#modal .rp[data-book]'))]);
+    t.push(['Change Prices at Global Level opens on Global Level, with its currencies and prices', await page.evaluate(() => (document.querySelector('#ppSn') || {}).value === '__hq' && !!document.querySelector('#modal #rgCur') && !!document.querySelector('#modal .rp[data-book]'))]);
     const hc = await page.$eval('#rgCur', i => i.value.split(',')[0].trim());
     await page.fill(`#modal .rp[data-book="${B}"][data-cur="${hc}"]`, '44'); await page.click('#ppSave'); await page.waitForTimeout(1500);
-    t.push(['…and saves Earthly HQ\'s price', Number((((state('HQ').prices || {}).rg_hq || {})[B] || {})[hc]) === 44]);
-    // From a season, the Earthly HQ tab still opens Earthly HQ (and a season's region saves in its own season).
+    t.push(['…and saves Global Level\'s price', Number((((state('HQ').prices || {}).rg_hq || {})[B] || {})[hc]) === 44]);
+    // From a season, the Global Level tab still opens Global Level (and a season's region saves in its own season).
     await page.evaluate(s => switchSeason(s), SA); await page.waitForTimeout(1500);
     await page.evaluate(() => pricesModal()); await page.waitForTimeout(400);
     await page.evaluate(() => { const s = document.querySelector('#ppSn'); s.value = '__hq'; s.onchange(); }); await page.waitForTimeout(1200);   // b313: drop-downs
     t.push(['…from a season too', await page.evaluate(b => !!document.querySelector('#modal #rgCur') && document.querySelector(`#modal .rp[data-book="${b}"]`) && [...document.querySelectorAll(`#modal .rp[data-book="${b}"]`)].some(i => i.value === '44'), B)]);
     for (const w of [390, 1150]) { await page.setViewportSize({ width: w, height: 900 }); await page.waitForTimeout(200);
-      t.push(['Change Prices (Earthly HQ): nothing sticks out at ' + w + 'px', await page.evaluate(() => { const W = document.documentElement.clientWidth;
+      t.push(['Change Prices (Global Level): nothing sticks out at ' + w + 'px', await page.evaluate(() => { const W = document.documentElement.clientWidth;
         return [...document.querySelectorAll('#modal *')].filter(e => e.offsetParent && e.getBoundingClientRect().right > W + 1).length === 0; })]); }
     await page.evaluate(() => closeModal());
   } catch (e) { t.push(['STOPPED: ' + e.message, false]); }

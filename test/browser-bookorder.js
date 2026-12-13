@@ -1,6 +1,6 @@
 /* Optional, needs Playwright + Chromium: node test/browser-bookorder.js
    b219: the order set in Edit Book Display shows everywhere it should, the
-   moment it is saved. At Earthly HQ it used to reach only HQ's own panels:
+   moment it is saved. At Global Level it used to reach only HQ's own panels:
    the Summaries Portal kept the catalogue's order. And the Warehouse
    Overview never used any order at all, at the season either. */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){
@@ -22,7 +22,7 @@ m.call({ action: 'setStockBulk', season: st.activeSeason, location: pl.whLoc, it
 // b307: and keep one of each in stock, as the Warehouse Overview leaves out titles with none.
 books.forEach(b => m.call({ action: 'adjustStockBulk', season: st.activeSeason, location: pl.whLoc, items: [{ bookId: b.id, delta: 2 }], override: true }));
 books.forEach(b => m.call({ action: 'sell', season: st.activeSeason, location: pl.whLoc, bookId: b.id, legs: [{ type: 'Gift', cur: 'USD', amt: 0 }], override: true }));
-// …at Earthly HQ's own warehouse too, for HQ's own Distribution by Title.
+// …at Global Level's own warehouse too, for HQ's own Distribution by Title.
 { const hq = (m.call({ action: 'getState', season: 'HQ' }).state.regions || []).find(r => r.regionId === 'rg_hq');
   if (hq) books.forEach(b => { m.call({ action: 'adjustStockBulk', season: 'HQ', location: hq.whLoc, items: [{ bookId: b.id, delta: 2 }], override: true });
     m.call({ action: 'sell', season: 'HQ', location: hq.whLoc, bookId: b.id, legs: [{ type: 'Gift', cur: 'USD', amt: 0 }], override: true }); }); }
@@ -77,7 +77,7 @@ books.forEach(b => m.call({ action: 'sell', season: st.activeSeason, location: p
     t.push(['season order saved: Distribution by Title follows at once', f.seasonTitles === last]);
     t.push(['…and so does the Warehouse Overview (it never did)', f.seasonWh === last]);
 
-    /* ---- Earthly HQ: every panel follows HQ's order ---- */
+    /* ---- Global Level: every panel follows HQ's order ---- */
     await page.click('[data-act="gohq"]'); await page.waitForTimeout(2500);
     f = await firsts();
     t.push(['HQ: catalogue order to start with (its own, not the season\'s)', f.shelf === first && f.sumTitles === first && f.sumWh === first]);
@@ -92,7 +92,7 @@ books.forEach(b => m.call({ action: 'sell', season: st.activeSeason, location: p
     await page.reload(); await page.waitForTimeout(3000);
     f = await firsts();
     t.push(['after a reload, all four still follow it', f.shelf === last && f.titles === last && f.sumTitles === last && f.sumWh === last]);
-    t.push(['the server kept it on Earthly HQ', (m.call({ action: 'getState', season: 'HQ' }).state.regions
+    t.push(['the server kept it on Global Level', (m.call({ action: 'getState', season: 'HQ' }).state.regions
       .find(r => r.regionId === 'rg_hq') || {}).bookOrder[0] === books[books.length - 1].id]);
   } catch (e) {
     console.log('STOPPED:', e.message.split('\n').slice(0, 14).join('\n'));

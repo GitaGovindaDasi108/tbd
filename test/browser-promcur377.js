@@ -137,7 +137,7 @@ const API = 'http://api.test/';
       await go(pg, 'season', '', ''); await pg.waitForTimeout(400);
       t.push([w + 'px a season whose regions use different first currencies leads with dollars', /\$/.test((await card(pg) || {}).big) && await totFits(pg)]);
       await pg.evaluate(() => switchSeason(HQ_ID)); await pg.waitForTimeout(1500);
-      t.push([w + 'px Earthly HQ: the card renders and fits', await totFits(pg)]);
+      t.push([w + 'px Global Level: the card renders and fits', await totFits(pg)]);
       await pg.context().close();
       // Personal: Rita (Regional Lead) still sees Rupees, and has the menu item.
       const rp = await open('rita@example.com', 'Rita', w);

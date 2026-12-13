@@ -176,16 +176,16 @@ const API = 'http://api.test/';
         st = (await S({ action: 'getState' })).state;
         t.push([w + 'px: once the records match the count, the issue drops off: "Reconciled" (' + q('wh_md', 'sr_en') + ')', await pg.evaluate(() => /Reconciled/.test((document.getElementById('reconBar') || {}).textContent || '') && !document.querySelector('#reconBar .rb-issue'))]);
       }
-      // Earthly HQ sees everything (Gita's rule): its warehouse reconciles the same way.
+      // Global Level sees everything (Gita's rule): its warehouse reconciles the same way.
       await pg.evaluate(() => closeModal()); await pg.click('[data-act="gohq"]'); await pg.waitForTimeout(1500);
       const hqAt = await pg.evaluate(() => ({ hq: isHQ(), lvl: CUR_LEVEL, loc: CUR_LOC, rec: !!document.querySelector('#sideNav [data-act="reconcile"]') }));
-      t.push([w + 'px: Earthly HQ has Reconcile too (' + JSON.stringify(hqAt) + ')', hqAt.hq && hqAt.rec]);
+      t.push([w + 'px: Global Level has Reconcile too (' + JSON.stringify(hqAt) + ')', hqAt.hq && hqAt.rec]);
       await pg.evaluate(() => reconModal(CUR_LOC)); await pg.waitForTimeout(400);
       t.push([w + 'px: …it opens and fits', await pg.evaluate(() => /Reconcile/.test(document.querySelector('#modal h3').textContent)) && await fits(pg)]);
       if (w === 390) {
         await pg.fill('#modal #rcNote', 'HQ check'); await pg.click('#rcNoteSave'); await pg.waitForTimeout(2500);
         const hst = (await O({ action: 'getState', season: 'HQ' })).state;
-        t.push([w + 'px: …and saves at Earthly HQ', !!(hst.recon || []).find(r => r.kind === 'note' && r.note === 'HQ check')]);
+        t.push([w + 'px: …and saves at Global Level', !!(hst.recon || []).find(r => r.kind === 'note' && r.note === 'HQ check')]);
         await pg.screenshot({ path: shot('hq-' + w) });
       }
       await pg.evaluate(() => closeModal());

@@ -45,7 +45,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   }
   const sid = m.call({ action: 'getState' }).state.activeSeason;
   const W = m.call({ action: 'getState', season: sid }).state.regions[0].whLoc;
-  // ...and a second season, and Earthly HQ, each with a sale.
+  // ...and a second season, and Global Level, each with a sale.
   const s2 = m.call({ action: 'saveSeason', name: 'Year-Round' }).result;
   m.call({ action: 'createRegion', season: s2, regionId: 'rg_yr', whLoc: 'wh_yr', name: 'Skopje', currencies: 'MKD,USD' });
   m.call({ action: 'setStockBulk', season: s2, location: 'wh_yr', items: [{ bookId: 'sr_en', qty: 5 }], override: true });
@@ -65,7 +65,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   let r = run('copyToCloudflare()');
   t.push(['copyToCloudflare: copied, and every season identical', r === 'Copied and identical.']);
   const cmp = m.run('compareWithCloudflare()');
-  t.push(['…seasons compared: ' + cmp.lines.length, cmp.ok && cmp.lines.length === 3 && /^Earthly HQ: identical/.test(cmp.lines[2]) && cmp.lines.every(l => / identical — \d+ sales?/.test(l))]);
+  t.push(['…seasons compared: ' + cmp.lines.length, cmp.ok && cmp.lines.length === 3 && /^Global Level: identical/.test(cmp.lines[2]) && cmp.lines.every(l => / identical — \d+ sales?/.test(l))]);
   quiet('   ' + cmp.lines.join('\n   '));
   t.push(['…every sale is on the server', JSON.stringify(serverSales().sort()) === JSON.stringify(googleSales().map(String).sort())]);
   t.push(['…and the server moved its revision on past Google\'s', Number(srv.kv.getProp('rev')) === Number(m.rev()) + 1]);

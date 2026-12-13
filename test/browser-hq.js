@@ -1,5 +1,5 @@
 /* Optional, needs Playwright + Chromium: node test/browser-hq.js
-   Earthly HQ in a real browser (b196): reached from 🌍 in the breadcrumb; a
+   Global Level in a real browser (b196): reached from 🌍 in the breadcrumb; a
    Sales Portal that works like a region (its own warehouse, selling in its
    own currency) and a Summaries Portal adding up every season; both fold. */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){
@@ -51,18 +51,18 @@ c({ action: 'setSeason', seasonId: SA });
 
   try {
     await load();
-    t.push(['the breadcrumb starts with 🌍 Earthly HQ', /Earthly HQ/.test(await text('#locTabs'))]);
+    t.push(['the breadcrumb starts with 🌍 Global Level', /Global Level/.test(await text('#locTabs'))]);
     await page.click('[data-act="gohq"]'); await page.waitForTimeout(1500);
-    t.push(['🌍 opens Earthly HQ', await page.evaluate(() => isHQ() && CUR_REGION === 'rg_hq') && /Earthly HQ/i.test(await text('#locTabs .lvl-chip'))]);
+    t.push(['🌍 opens Global Level', await page.evaluate(() => isHQ() && CUR_REGION === 'rg_hq') && /Global Level/i.test(await text('#locTabs .lvl-chip'))]);
     t.push(['two portals: Sales and Summaries', await visible('#salesPortal .portal-h') && await visible('#summaryPortal .portal-h')]);
-    t.push(['the shelf is the "Earthly HQ Warehouse"', /Earthly HQ Warehouse/.test(await text('#invHeading'))]);
+    t.push(['the shelf is the "Delhi Warehouse"', /Delhi Warehouse/.test(await text('#invHeading'))]);
     const heads = await page.evaluate(() => [...document.querySelectorAll('#summaryPortal .panel > h2')].map(h => h.childNodes[0].textContent.trim()));
     console.log('   summaries: ' + heads.join(' | '));
     t.push(['summaries: titles, net sales by season (b306), sales by season, payments, seasonal warehouses',
       JSON.stringify(heads) === JSON.stringify(['Distribution by Title', 'Net Sales by Season', 'Sales by Season',
         'Total Collections by Payment', 'Seasonal Warehouse Overview'])]);
     const coll = await text('#hqCollBy');
-    t.push(['collections by season: one row per season, and HQ', /Europe Tour/.test(coll) && /Year-Round/.test(coll) && /Earthly HQ/.test(coll) && /All seasons/.test(coll)]);
+    t.push(['collections by season: one row per season, and HQ', /Europe Tour/.test(coll) && /Year-Round/.test(coll) && /Global Level/.test(coll) && /All seasons/.test(coll)]);
     t.push(['…with each season\'s takings (150 PLN, 35 EUR)', /150/.test(coll) && /35/.test(coll)]);
     t.push(['sales by season lists the seasons', /Europe Tour/.test(await text('#hqSalesBy')) && /Year-Round/.test(await text('#hqSalesBy'))]);
     // (the bubbles sit behind each card's "▸ In N seasons" since b227, so read past the fold)
@@ -118,7 +118,7 @@ c({ action: 'setSeason', seasonId: SA });
     await page.click('[data-act="gohq"]'); await page.waitForTimeout(1200);
     t.push(['🌍 goes back up to HQ', await page.evaluate(() => isHQ())]);
 
-    // b228: in transit, from Earthly HQ's Seasonal Warehouse Overview.
+    // b228: in transit, from Global Level's Seasonal Warehouse Overview.
     const tr = '#hqWhOverview [data-act="wotransit"]';
     t.push(['HQ overview: "+3 in transit" can be tapped', /\+3 in transit/.test(await text(tr))]);
     await page.click(tr); await page.waitForTimeout(300);

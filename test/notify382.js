@@ -111,7 +111,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   t.push(['the Event Lead sees it was sent', sq && sq.status === 'sent' && sq.answeredBy === 'Rocco']);
   const act = JSON.stringify((await O({ action: 'activity', season: SA })).result || '');
   t.push(['both are in the Activity Log', /Asked Italy for more stock for Rome Festival/.test(act) && /Marked as sent the request for more stock/.test(act)]);
-  // Earthly HQ: Universal's requests.
+  // Global Level: Universal's requests.
   t.push(['Universal sees sign-in requests', await (async () => {
     await ask({ action: 'signIn', idToken: await token('new@example.com', 'Newbie') });
     return (await notes(O)).some(n => n.key === 'sgn:new@example.com');

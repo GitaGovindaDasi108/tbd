@@ -105,7 +105,7 @@ const API = 'http://api.test/';
     const out = await asL({ action: 'adjustStockBulk', location: 'wh_x', items: [{ bookId: B[0], delta: 1 }] });
     t.push(['she cannot touch another season (' + (out.error || 'allowed!') + ')', !out.ok]);
     const hq = await asL({ action: 'adjustStockBulk', location: 'wh_hq', items: [{ bookId: B[0], delta: 1 }] });
-    t.push(['…nor Earthly HQ', !hq.ok]);
+    t.push(['…nor Global Level', !hq.ok]);
     t.push(['…nor Universal-only things such as Edit Wording', !(await asL({ action: 'setLabel', key: 'x', text: 'y' })).ok]);
 
     /* In the app. */
