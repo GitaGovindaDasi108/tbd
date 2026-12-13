@@ -35,7 +35,7 @@
 const DAY = 24 * 3600 * 1000;
 export const SESSION_DAYS = 90;
 // The settings a person may keep with their login (b243): their book order on a computer, and on a phone (b244).
-const PREF_KEYS = ['bookOrder', 'bookOrderPhone', 'finSaved', 'contact', 'stockOrder', 'pendExp', 'sheets', 'promCur', 'mail', 'myTodo'];   // myTodo (b387): their own To Dos, [{id, subj, desc, ts}]   // mail (b382): notifications forwarded by email, 'req' or 'all'   // promCur (b377): the totals bar's prominent currency   // sheets (b355): their answer about spreadsheet access   // pendExp (b328): Pending Expenses on their own To Do   // stockOrder (b312): the titles' order in Add Stock and Transfer   // contact (b304): { whatsapp, email } from their Profile
+const PREF_KEYS = ['bookOrder', 'bookOrderPhone', 'finSaved', 'contact', 'stockOrder', 'pendExp', 'sheets', 'promCur', 'mail', 'myTodo', 'curShow'];   // curShow (b391): how many currencies the book cards and Sell pop-up show, 1-3 or 0 = all   // myTodo (b387): their own To Dos, [{id, subj, desc, ts}]   // mail (b382): notifications forwarded by email, 'req' or 'all'   // promCur (b377): the totals bar's prominent currency   // sheets (b355): their answer about spreadsheet access   // pendExp (b328): Pending Expenses on their own To Do   // stockOrder (b312): the titles' order in Add Stock and Transfer   // contact (b304): { whatsapp, email } from their Profile
 const GOOGLE_KEYS = 'https://www.googleapis.com/oauth2/v3/certs';
 const GOOGLE_ISSUERS = ['accounts.google.com', 'https://accounts.google.com'];
 
@@ -243,6 +243,7 @@ export function makeAuth({ exec, clientId, adminEmails, fetchImpl, now, certsUrl
         }
       }
       if (key === 'mail' && value !== 'req' && value !== 'all') value = null;
+      if (key === 'curShow') { const n = (value === null || value === undefined || value === '') ? NaN : Math.round(Number(value)); value = (n >= 0 && n <= 9) ? n : null; }
       if (key === 'myTodo') {   // b387: a subject line and a description each, kept short
         value = (Array.isArray(value) ? value : []).slice(0, 200).map(x => ({ id: String((x && x.id) || '').slice(0, 40),
           subj: String((x && x.subj) || '').trim().slice(0, 200), desc: String((x && x.desc) || '').slice(0, 4000), ts: String((x && x.ts) || '').slice(0, 40) }))

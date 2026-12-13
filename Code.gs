@@ -243,7 +243,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b389';
+var SERVER_BUILD = 'b392';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -421,6 +421,12 @@ function financeData_() {
       u: w.e ? '' : String(subTag[String(s.bundle || '')] || subTag[String(s.saleId)] || '') });
     // b295: the Adventures among uncategorized sales' books.
     if (type === 'UNCAT' && Number(s.aqty) > 0) sales[sales.length - 1].qa = Number(s.aqty);
+    // b392 (Gita): what is still owed, in the currencies it is owed in.
+    if (pend > 0.004) {
+      var pc = {};
+      outstanding_(s).forEach(function (o) { var c = String(o.cur || '').toUpperCase(); if (c) pc[c] = r2((pc[c] || 0) + o.amt); });
+      sales[sales.length - 1].pc = pc;
+    }
   });
   var expenses = [];
   objectsOf_('_expenses').forEach(function (x) {
