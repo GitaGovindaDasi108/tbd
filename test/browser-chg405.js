@@ -78,6 +78,15 @@ const SHOT = process.env.SHOT || '/tmp';
       t.push([vp.tag + ' ' + kind + ': nothing spills out (' + (await over()).join(', ') + ')', !(await over()).length]);
       await page.evaluate(() => closeModal()); await page.waitForTimeout(200);
     }
+    // b410: the Donation window has no Change We Owe (an older donation with some keeps it to clear it).
+    await page.evaluate(() => donationModal()); await page.waitForTimeout(300);
+    const dNew = await page.$('#chgamt');
+    t.push([vp.tag + ' donation: b410 nothing spills out (' + (await over()).join(', ') + ')', !(await over()).length]);
+    await page.evaluate(() => closeModal()); await page.waitForTimeout(150);
+    await page.evaluate(() => donationModal({ saleId: 'x', location: 'ev_k', type: 'DONATION', legs: [], changeamt: 3, changecur: 'USD', ts: new Date().toISOString() })); await page.waitForTimeout(300);
+    const dOld = await page.$('#chgamt');
+    t.push([vp.tag + ' donation: b410 no Change We Owe on a new one, kept on one that has some (' + [!!dNew, !!dOld] + ')', !dNew && !!dOld]);
+    await page.evaluate(() => closeModal()); await page.waitForTimeout(150);
     t.push([vp.tag + ': no page errors (' + errors.slice(0, 2) + ')', !errors.length]);
     await page.close();
   }
