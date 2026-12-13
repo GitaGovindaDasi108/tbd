@@ -2544,7 +2544,7 @@ table.srep thead th{white-space:normal;line-height:1.15;vertical-align:bottom}
 /* Receipts (b393, practice) */
 #toast.srx-toast{pointer-events:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;width:max-content}
 .srx-tbtn{background:#FFF3DE;color:var(--plum);border:0;border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer}
-.srx-card{background:#fff;border:1px solid var(--line,#e5dccd);border-radius:10px;padding:14px 16px;max-width:420px;margin:0 auto}
+.srx-card{box-sizing:border-box;min-width:0;width:100%;background:#fff;border:1px solid var(--line,#e5dccd);border-radius:10px;padding:14px 16px;max-width:420px;margin:0 auto}
 .srx-title{font-size:18px;font-weight:700;text-align:center;margin-bottom:10px}
 .srx-row{display:flex;justify-content:space-between;gap:12px;padding:3px 0;font-size:14px}
 .srx-k{color:var(--muted,#7a6f66);flex-shrink:0;white-space:nowrap}
@@ -2555,6 +2555,20 @@ table.srep thead th{white-space:normal;line-height:1.15;vertical-align:bottom}
 .srx-line .srx-k{color:inherit}
 .srx-total{font-weight:700}
 .srx-thanks{text-align:center;margin-top:12px}
+.srx-seller{text-align:center;margin-bottom:8px}
+.srx-sname{font-weight:700;font-size:16px}
+.srx-saddr{font-size:13px;color:var(--muted,#7a6f66);white-space:pre-line}
+.srx-meta{margin-bottom:8px}
+.srx-tbl-wrap{overflow-x:auto;border-top:1px solid var(--line,#e5dccd);border-bottom:1px solid var(--line,#e5dccd);margin:8px 0}
+.srx-tbl{width:100%;border-collapse:collapse;font-size:13px}
+.srx-tbl th{font-weight:600;color:var(--muted,#7a6f66);text-align:left;padding:6px 3px;border-bottom:1px solid var(--line,#e5dccd);white-space:nowrap}
+.srx-tbl td{padding:5px 3px;vertical-align:top}
+.srx-tbl .srx-n{text-align:right;white-space:nowrap}
+.srx-tbl .srx-sn{width:1%;white-space:nowrap}
+@media (max-width:480px){.srx-card{padding:12px}}
+.srx-words{font-size:13px;font-style:italic;text-align:right;margin:2px 0 6px}
+.srx-sign{display:flex;flex-direction:column;align-items:flex-end;margin-top:22px;font-size:13px;gap:26px}
+.srx-signline{border-top:1px solid #999;padding-top:3px;min-width:150px;text-align:center}
 .srx-foot{flex-wrap:wrap}
 @media print{
   body.srx-printing > *:not(#overlay){display:none !important}
@@ -8725,40 +8739,91 @@ function rcptMembers(id, bundle){
   const all = STATE.sales || [];
   return bundle ? all.filter(x=>x.bundle===bundle) : all.filter(x=>x.saleId===id);
 }
-// "20 € + 5 $" from a list of legs (a gift has no money, so it says Gift).
-function rcptMoney(L){
-  const m = {}; L.forEach(l=>{ if(l.amt) m[l.cur] = (m[l.cur]||0) + l.amt; });
-  const k = Object.keys(m);
-  return k.length ? k.map(c=>`${fmt(Math.round(m[c]*100)/100, c)} ${CUR_SYM[c]||c}`).join(' + ')
-    : (L.some(l=>l.type==='Gift') ? 'Gift' : '');
+/* India-standard layout (Gita, 13 Dec 2026: "make the receipts India-standard
+   for now"): seller at the top, DD/MM/YYYY, a numbered table with HSN 4901
+   (printed books), Qty, Rate and Amount, rupees grouped the Indian way, the
+   total in words, and a signatory line. The seller's details are filled in
+   once Gita gives them; an empty one is left off. */
+const RCPT_SELLER = { name:'', addr:'', taxId:'' };
+const RCPT_HSN = '4901';
+function rcptAmt(n, cur){
+  n = Math.round((Number(n)||0)*100)/100;
+  if(cur==='INR') return '₹' + n.toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2});
+  return `${fmt(n, cur)} ${CUR_SYM[cur]||cur}`;
+}
+function rcptSum(L){ const m = {}; L.forEach(l=>{ if(l.amt) m[l.cur] = (m[l.cur]||0) + l.amt; }); return m; }
+const rcptMoneyOf = m => Object.keys(m).map(c=>rcptAmt(m[c], c)).join(' + ');
+// 1,23,456.50 -> "One Lakh Twenty Three Thousand Four Hundred Fifty Six and Fifty Paise"
+function rupeeWords(n){
+  const a = ['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'];
+  const b = ['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
+  const two = x => x < 20 ? a[x] : b[Math.floor(x/10)] + (x%10 ? ' ' + a[x%10] : '');
+  const three = x => (x >= 100 ? a[Math.floor(x/100)] + ' Hundred' + (x%100 ? ' ' : '') : '') + (x%100 ? two(x%100) : '');
+  const w = x => {
+    if(!x) return 'Zero';
+    const parts = [], cr = Math.floor(x/1e7), lk = Math.floor(x/1e5)%100, th = Math.floor(x/1e3)%100, rest = x%1000;
+    if(cr) parts.push(w(cr) + ' Crore');
+    if(lk) parts.push(two(lk) + ' Lakh');
+    if(th) parts.push(two(th) + ' Thousand');
+    if(rest) parts.push(three(rest));
+    return parts.join(' ');
+  };
+  n = Math.round((Number(n)||0)*100);
+  const r = Math.floor(n/100), p = n%100;
+  return 'Rupees ' + w(r) + (p ? ' and ' + two(p) + ' Paise' : '') + ' Only';
 }
 function rcptHTML(members){
   const one = members.length > 1 ? groupBundles(members).find(x=>x._bundle) || members[0] : members[0];
   const lines = [], at = {};
   members.forEach(m=>{
-    if(m.type==='DONATION'){ lines.push({name:'Donation', n:0, legs:legs(m)}); return; }
+    if(m.type==='DONATION'){ lines.push({name:'Donation', hsn:'', n:0, legs:legs(m), each:[]}); return; }
     const pre = m.type==='PREORDER' && !m.delivered;
     const k = m.bookId + (pre ? '|pre' : '');
-    if(!at[k]){ at[k] = {name:bookById(m.bookId).name + (pre ? ' (pre-order)' : ''), n:0, legs:[]}; lines.push(at[k]); }
-    at[k].n++; at[k].legs = at[k].legs.concat(legs(m));
+    if(!at[k]){ at[k] = {name:bookById(m.bookId).name + (pre ? ' (pre-order)' : ''), hsn:RCPT_HSN, n:0, legs:[], each:[]}; lines.push(at[k]); }
+    at[k].n++; at[k].legs = at[k].legs.concat(legs(m)); at[k].each.push(rcptSum(legs(m)));
   });
   const ts = one.ts ? new Date(one.ts) : null;
-  const date = ts && !isNaN(ts) ? ts.toLocaleDateString(LOCALE, {day:'numeric', month:'long', year:'numeric'}) : '';
+  const pad = v => String(v).padStart(2, '0');
+  const date = ts && !isNaN(ts) ? pad(ts.getDate()) + '/' + pad(ts.getMonth()+1) + '/' + ts.getFullYear() : '';
   const no = String(one.bundle || one.saleId || '').toUpperCase();
   const pending = !isPaid(one), partial = isPartial(one);
-  const owed = dueParts(one).map(d=>`${fmt(d.amt, d.cur)} ${CUR_SYM[d.cur]||d.cur}`).join(' + ');
+  const tot = rcptSum(legs(one));
+  if(partial) dueParts(one).forEach(d=>{ tot[d.cur] = (tot[d.cur]||0) + d.amt; });
+  const curs = Object.keys(tot);
+  const owed = dueParts(one).map(d=>rcptAmt(d.amt, d.cur)).join(' + ');
   const row = (k, v, cls) => `<div class="srx-row${cls ? ' ' + cls : ''}"><span class="srx-k">${k}</span><span class="srx-v">${v}</span></div>`;
+  // Rate: what one copy cost, when every copy on the line cost the same.
+  const rate = l => { if(!l.n || !l.each.length) return '';
+    const s = l.each.map(m=>JSON.stringify(m)); if(s.some(x=>x!==s[0])) return '';
+    return rcptMoneyOf(l.each[0]) || (l.legs.some(x=>x.type==='Gift') ? 'Gift' : ''); };
+  const S = RCPT_SELLER;
   return `<div class="srx-card" id="srxCard">
+    ${S.name || S.addr || S.taxId ? `<div class="srx-seller">
+      ${S.name ? `<div class="srx-sname">${esc(S.name)}</div>` : ''}
+      ${S.addr ? `<div class="srx-saddr">${esc(S.addr)}</div>` : ''}
+      ${S.taxId ? `<div class="srx-saddr">${esc(S.taxId)}</div>` : ''}
+    </div>` : ''}
     <div class="srx-title">Receipt</div>
-    ${row('Receipt no.', esc(no))}
-    ${date ? row('Date', esc(date)) : ''}
-    ${row('Place', esc(locNameFull(one.location)))}
-    ${one.name ? row('Received from', esc(one.name)) : ''}
-    <div class="srx-lines">${lines.map(l=>row(esc(l.name) + (l.n > 1 ? ' × ' + l.n : ''), esc(rcptMoney(l.legs)), 'srx-line')).join('')}</div>
-    ${row('Total', esc(totalLabel(one)), 'srx-total')}
-    ${!pending || partial ? row('Paid with', esc(payLabel(one))) : ''}
-    ${pending ? row('Still to pay', esc(owed)) : ''}
+    <div class="srx-meta">
+      ${row('Receipt No.', esc(no))}
+      ${date ? row('Date', esc(date)) : ''}
+      ${row('Place of Sale', esc(locNameFull(one.location)))}
+      ${one.name ? row('Received from', esc(one.name)) : ''}
+      ${one.phone ? row('Phone', esc(phoneText(one.phone))) : ''}
+    </div>
+    <div class="srx-tbl-wrap"><table class="srx-tbl">
+      <thead><tr><th class="srx-sn">S.No.</th><th>Description</th><th>HSN</th><th class="srx-n">Qty</th><th class="srx-n">Rate</th><th class="srx-n">Amount</th></tr></thead>
+      <tbody>${lines.map((l, i)=>`<tr><td class="srx-sn">${i+1}</td><td>${esc(l.name)}</td><td>${esc(l.hsn)}</td>
+        <td class="srx-n">${l.n || ''}</td><td class="srx-n">${esc(rate(l))}</td>
+        <td class="srx-n">${esc(rcptMoneyOf(rcptSum(l.legs)) || (l.legs.some(x=>x.type==='Gift') ? 'Gift' : ''))}</td></tr>`).join('')}</tbody>
+    </table></div>
+    ${row('Total', esc(rcptMoneyOf(tot) || (legs(one).some(x=>x.type==='Gift') ? 'Gift' : '—')), 'srx-total')}
+    ${curs.length===1 && curs[0]==='INR' ? `<div class="srx-words">${esc(rupeeWords(tot.INR))}</div>` : ''}
+    ${!pending || partial ? row('Payment Mode', esc(legs(one).map(l=>l.type).filter((t, i, a)=>a.indexOf(t)===i).join(' + ') || '—')) : ''}
+    ${partial ? row('Amount Paid', esc(rcptMoneyOf(rcptSum(legs(one))))) : ''}
+    ${pending ? row('Balance Due', esc(owed)) : ''}
     <div class="srx-thanks">Thank you!</div>
+    <div class="srx-sign"><span>${S.name ? 'For ' + esc(S.name) : ''}</span><span class="srx-signline">Authorised Signatory</span></div>
   </div>`;
 }
 // The receipt as plain words for WhatsApp, email or copying — read off the
@@ -8766,14 +8831,18 @@ function rcptHTML(members){
 function rcptText(){
   const c = $('#srxCard'); if(!c) return '';
   const vis = el => el.style.display !== 'none';
+  const tx = el => el && vis(el) ? el.textContent.replace(/\s+/g, ' ').trim() : '';
   const out = [];
-  c.querySelectorAll('.srx-title, .srx-row, .srx-thanks').forEach(el=>{
+  c.querySelectorAll('.srx-sname, .srx-saddr, .srx-title, .srx-row, .srx-tbl tbody tr, .srx-words, .srx-thanks').forEach(el=>{
     if(!vis(el)) return;
     if(el.classList.contains('srx-row')){
-      const k = el.querySelector('.srx-k'), v = el.querySelector('.srx-v');
-      const kt = k && vis(k) ? k.textContent.trim() : '', vt = v && vis(v) ? v.textContent.trim() : '';
+      const kt = tx(el.querySelector('.srx-k')), vt = tx(el.querySelector('.srx-v'));
       if(kt || vt) out.push(kt && vt ? kt + ': ' + vt : kt || vt);
-    } else { const t = el.textContent.trim(); if(t) out.push(el.classList.contains('srx-title') ? '*' + t + '*' : t); }
+    } else if(el.tagName==='TR'){
+      const d = [...el.children].map(tx);
+      // "1. Sri Radha (English) · HSN 4901 · 2 × ₹300.00 = ₹600.00"
+      out.push(d[0] + '. ' + d[1] + (d[2] ? ' · HSN ' + d[2] : '') + ' · ' + (d[3] && d[4] ? d[3] + ' × ' + d[4] + ' = ' : '') + d[5]);
+    } else { const t = tx(el); if(t) out.push(el.classList.contains('srx-title') || el.classList.contains('srx-sname') ? '*' + t + '*' : t); }
   });
   return out.join('\n');
 }

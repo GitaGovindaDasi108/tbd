@@ -1,5 +1,5 @@
 /* Optional, needs Playwright + Chromium: node test/browser-b393.js
-   b393 (practice): a receipt for each sale, from the Sales Log and right after a sale, nothing overflows. */
+   b393 (practice): an India-standard receipt for each sale, from the Sales Log and right after a sale, nothing overflows. */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){ return require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'); } })();
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
@@ -16,6 +16,8 @@ c({ action: 'adjustStockBulk', location: 'ev_k', items: [{ bookId: books[0].id, 
 c({ action: 'sell', saleId: 'Sone', location: 'ev_k', bookId: books[0].id, name: 'Govinda Dasa from the Sunday programme', phone: '+48 600 100 200', legs: [{ type: 'Cash', cur: 'PLN', amt: 30 }], override: true });
 c({ action: 'sellBundle', keepBundleId: 'Btwo', location: 'ev_k', items: [{ bookId: books[0].id }, { bookId: books[0].id }, { bookId: books[1].id, pre: true }], extraDon: 10,
   legs: [{ type: 'Card', cur: 'PLN', amt: 100 }], override: true, name: 'Radha' });
+c({ action: 'sellBundle', keepBundleId: 'Binr', location: 'ev_k', items: [{ bookId: books[0].id }, { bookId: books[0].id }, { bookId: books[0].id }],
+  legs: [{ type: 'UPI', cur: 'INR', amt: 123450.5 }], override: true, name: 'Madhava Dasa' });
 c({ action: 'sell', saleId: 'Spend', location: 'ev_k', bookId: books[0].id, pending: true, name: 'Ananta', legs: [{ type: 'Cash', cur: 'PLN', amt: 30 }], override: true });
 
 const SHOT = process.env.SHOT || '/tmp';
@@ -62,7 +64,8 @@ const SHOT = process.env.SHOT || '/tmp';
     await page.waitForTimeout(400);
     let txt = await page.evaluate(() => rcptText());
     t.push([vp.tag + ': one-book receipt has number, place, buyer, book, total, paid with (' + JSON.stringify(txt) + ')',
-      /Receipt no\.: SONE/.test(txt) && /Krakow/.test(txt) && /Received from: Govinda/.test(txt) && /Total: 30/.test(txt) && /Paid with: Cash 30/.test(txt) && /Thank you!/.test(txt)]);
+      /Receipt No\.: SONE/.test(txt) && /Date: \d\d\/\d\d\/2026/.test(txt) && /Place of Sale: Krakow/.test(txt) && /Received from: Govinda/.test(txt) && /Phone: \+48 600 100 200/.test(txt)
+      && /1\. Sri Radha \(English\) · HSN 4901 · 1 × 30 zł = 30 zł/.test(txt) && /Total: 30 zł/.test(txt) && /Payment Mode: Cash/.test(txt) && /Thank you!/.test(txt)]);
     t.push([vp.tag + ': WhatsApp goes to the buyer\'s number', await page.evaluate(() => document.getElementById('modal').dataset.srxPhone === '48600100200')]);
     t.push([vp.tag + ': nothing in the one-book receipt overflows (' + await over() + ')', !(await over()).length]);
     await page.screenshot({ path: SHOT + '/tbs-b393-one-' + vp.tag + '.png' });
@@ -71,13 +74,20 @@ const SHOT = process.env.SHOT || '/tmp';
     await page.evaluate(() => receiptModal('', 'Btwo')); await page.waitForTimeout(400);
     txt = await page.evaluate(() => rcptText());
     t.push([vp.tag + ': multi-book receipt lists each title with ×, the pre-order and the donation (' + JSON.stringify(txt) + ')',
-      /× 2/.test(txt) && /\(pre-order\)/.test(txt) && /Donation: 10/.test(txt) && /Total: 100/.test(txt)]);
+      /HSN 4901 · 2 × 30 zł = 60 zł/.test(txt) && /\(pre-order\)/.test(txt) && /3\. Donation · 10 zł/.test(txt) && /Total: 100 zł/.test(txt)]);
     t.push([vp.tag + ': nothing in the multi-book receipt overflows (' + await over() + ')', !(await over()).length]);
     await page.screenshot({ path: SHOT + '/tbs-b393-multi-' + vp.tag + '.png' });
     await page.evaluate(() => closeModal());
+    await page.evaluate(() => receiptModal('', 'Binr')); await page.waitForTimeout(300);
+    txt = await page.evaluate(() => rcptText());
+    t.push([vp.tag + ': rupees grouped the Indian way with the total in words (' + JSON.stringify(txt) + ')',
+      /Total: ₹1,23,450\.50/.test(txt) && /Rupees One Lakh Twenty Three Thousand Four Hundred Fifty and Fifty Paise Only/.test(txt) && /Payment Mode: UPI/.test(txt)]);
+    t.push([vp.tag + ': nothing in the rupee receipt overflows (' + await over() + ')', !(await over()).length]);
+    await page.screenshot({ path: SHOT + '/tbs-b393-inr-' + vp.tag + '.png' });
+    await page.evaluate(() => closeModal());
     await page.evaluate(() => receiptModal('Spend')); await page.waitForTimeout(300);
     txt = await page.evaluate(() => rcptText());
-    t.push([vp.tag + ': a pending sale says what is still to pay (' + JSON.stringify(txt) + ')', /Still to pay: 30/.test(txt) && !/Paid with/.test(txt)]);
+    t.push([vp.tag + ': a pending sale says what is still to pay (' + JSON.stringify(txt) + ')', /Balance Due: 30/.test(txt) && !/Payment Mode/.test(txt)]);
     await page.evaluate(() => closeModal());
     // Right after a sale: the note carries a Receipt button that opens it.
     await page.evaluate(() => toastReceipt('Sale recorded', 'Sone', '')); await page.waitForTimeout(400);
