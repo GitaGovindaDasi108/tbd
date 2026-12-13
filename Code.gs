@@ -246,7 +246,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b397';
+var SERVER_BUILD = 'b398';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -8182,12 +8182,24 @@ function doMoveWhSales(p) {
 
   // Where they go: an event of this region, or a new one.
   var evId = String(p.eventId || ''), created = false, ev = evId ? eventById_(evId) : null;
-  if (p.newName) {
+  /* b398 (Gita, 13 Dec): or another region's warehouse in the same season,
+     for a region with no events. */
+  var toR = p.toRegion ? regionById_(String(p.toRegion)) : null;
+  if (p.toRegion) {
+    if (!toR || !toR.whLoc || toR.regionId === HQ_REGION) throw new Error('That region is no longer listed.');
+    if (toR.regionId === r.regionId) throw new Error('Pick a different region.');
+    if (String(toR.seasonId || '') !== String(r.seasonId || '')) throw new Error('Pick a region in the same season.');
+    if (isClosedLoc_(toR.whLoc)) throw new Error(toR.name + ' is closed. Reopen it first if something needs changing.');
+    evId = toR.whLoc; ev = { name: toR.name + "'s warehouse", regionId: r.regionId };
+  } else if (p.newName) {
     var nm = String(p.newName).trim().slice(0, 80);
     evId = doCreateEvent({ name: nm, regionId: r.regionId, eventId: evId });
     ev = eventById_(evId); created = true;
   }
-  if (!ev || String(ev.regionId) !== r.regionId) throw new Error('Pick an event in ' + r.name + '.');
+  // b398: an event in any region of the same season will do (Gita: "cross category if needed").
+  var evR = ev ? regionById_(String(ev.regionId)) : null;
+  if (!ev || (String(ev.regionId) !== r.regionId && !(evR && String(evR.seasonId || '') === String(r.seasonId || ''))))
+    throw new Error('Pick a place in the same season as ' + r.name + '.');
   if (isClosedLoc_(evId)) throw new Error(ev.name + ' is closed. Reopen it first if something needs changing.');
 
   var U = { id: id, regionId: r.regionId, wh: wh, ev: evId, created: created, sales: [], cash: [], change: [], hand: [], moves: [], tags: {}, evSub: null };

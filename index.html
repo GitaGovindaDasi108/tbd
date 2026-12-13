@@ -2858,7 +2858,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b397</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b398</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="bell" id="bellBtn" type="button" title="Notifications" aria-label="Notifications" style="display:none"><span aria-hidden="true">🔔</span><span class="bell-n" id="bellN" hidden></span></button>
@@ -21520,6 +21520,9 @@ function mergeRegionModal(rid){
    or one seller's) go to one of its events, or a new one. The server writes
    the books they took off the shelf as sent to the event first, so the
    warehouse keeps its count; cash records follow. The Activity Log undoes it. */
+/* b398 (Gita, 13 Dec; practice): a region's sales can also go to another
+   region's warehouse in the same season, for a region with no events. */
+const WHMOVE_REG_ON = PRACTICE;
 function whMoveModal(){
   if(!WHMOVE_ON || !isAdmin()) return;
   let pickEv = '', pickWho = '';
@@ -21531,7 +21534,11 @@ function whMoveModal(){
       all.forEach(x=>{ const k = sellerKey(x), w = who.get(k) || {n:0, name:x.soldBy || 'A sales link'}; w.n++; who.set(k, w); });
       if(pickWho && !who.has(pickWho)) pickWho = '';
       const evs = (st.events||[]).filter(e=>e.regionId===r.regionId && !(st===STATE && closureOf(e.eventId)));
-      if(pickEv!=='__new' && !evs.some(e=>e.eventId===pickEv)) pickEv = evs.length ? evs[0].eventId : '__new';
+      const regs = WHMOVE_REG_ON ? (st.regions||[]).filter(x=>x.regionId!==r.regionId && x.regionId!==HQ_REGION && x.whLoc && !x.closedAt && !(st===STATE && closureOf(x.whLoc))) : [];
+      const regOf = v => /^rg:/.test(v) ? regs.find(x=>x.regionId===v.slice(3)) : null;
+      const evsOf = rid => (st.events||[]).filter(e=>e.regionId===rid && !(st===STATE && closureOf(e.eventId)));
+      const anyEv = v => evs.concat(...regs.map(x=>evsOf(x.regionId))).find(e=>e.eventId===v);
+      if(pickEv!=='__new' && !anyEv(pickEv) && !regOf(pickEv)) pickEv = evs.length ? evs[0].eventId : '__new';
       const subs = ((((st.subRegions)||{}).regions||{})[r.regionId] || []).filter(x=>x && x.id && x.name);
       if(!all.length){
         $('#ppBody').innerHTML = `<div class="hint">Nothing has been sold at ${esc(r.name)}'s warehouse, so there is nothing to transfer.</div>`;
@@ -21542,8 +21549,11 @@ function whMoveModal(){
           <option value="">Everyone (${all.length})</option>
           ${[...who].map(([k,w])=>`<option value="${esc(k)}"${k===pickWho?' selected':''}>${esc(w.name)} (${w.n})</option>`).join('')}</select></div>
         <div class="field"><label>Transfer them to</label><select id="wmEv">
+          ${regs.length ? `<optgroup label="Events in ${esc(r.name)}">` : ''}
           ${evs.map(e=>`<option value="${esc(e.eventId)}"${e.eventId===pickEv?' selected':''}>${esc(e.name)}</option>`).join('')}
-          <option value="__new"${pickEv==='__new'?' selected':''}>＋ A new event…</option></select></div>
+          <option value="__new"${pickEv==='__new'?' selected':''}>＋ A new event…</option>${regs.length ? '</optgroup>' : ''}
+          ${regs.map(x=>`<optgroup label="${esc(x.name)}"><option value="rg:${esc(x.regionId)}"${'rg:'+x.regionId===pickEv?' selected':''}>${esc(x.name)} (Warehouse)</option>
+            ${evsOf(x.regionId).map(e=>`<option value="${esc(e.eventId)}"${e.eventId===pickEv?' selected':''}>${esc(e.name)}</option>`).join('')}</optgroup>`).join('')}</select></div>
         <div id="wmNew" ${pickEv==='__new'?'':'hidden'}>
           <div class="field"><label>New event's name</label><input id="wmName" type="text" maxlength="80" placeholder="e.g. Parikrama"></div>
           ${subs.length ? `<div class="field"><label>Sub-region</label><select id="wmSub"><option value="">${esc(r.name)}, general</option>
@@ -21557,7 +21567,7 @@ function whMoveModal(){
               unc = mine.filter(x=>x.type==='UNCAT').length;
         const parts = [books ? `${books} book${books===1?'':'s'} sold or gifted` : '', pre ? `${pre} pre-order${pre===1?'':'s'}` : '',
           don ? `${don} donation${don===1?'':'s'}` : '', unc ? `${unc} uncategorized sale${unc===1?'':'s'}` : ''].filter(Boolean);
-        const to = pickEv==='__new' ? (($('#wmName')||{}).value||'').trim() || 'the new event' : ((evs.find(e=>e.eventId===pickEv)||{}).name || 'the event');
+        const to = pickEv==='__new' ? (($('#wmName')||{}).value||'').trim() || 'the new event' : regOf(pickEv) ? regOf(pickEv).name + '\'s warehouse' : ((anyEv(pickEv)||{}).name || 'the event');
         $('#wmWhat').innerHTML = `<b>${parts.join(', ')}</b> go from ${esc(r.name)}'s warehouse to ${esc(to)}, with every payment, name and note.
           The books they took off the shelf show as sent to ${esc(to)} first, so the warehouse keeps the count it has now.
           Cash records made at the warehouse${pickWho ? ' by ' + esc((who.get(pickWho)||{}).name||'') : ''} go too. The Activity Log can undo this.`;
@@ -21573,14 +21583,17 @@ function whMoveModal(){
       if(pickEv==='__new' && !newName){ $('#modalErr').textContent = 'Give the new event a name.'; return; }
       if(newName && (st.events||[]).some(e=>e.regionId===r.regionId && String(e.name).toLowerCase()===newName.toLowerCase())){
         $('#modalErr').textContent = 'An event called "' + newName + '" is already in ' + r.name + '. Pick it from the list instead.'; return; }
-      const eventId = pickEv==='__new' ? 'ev_' + Math.random().toString(36).slice(2,8) : pickEv;
-      const payload = {action:'moveWhSales', regionId:r.regionId, eventId, newName, seller:pickWho,
+      const toReg = /^rg:/.test(pickEv) ? pickEv.slice(3) : '';
+      const toWh = toReg ? ((st.regions||[]).find(x=>x.regionId===toReg)||{}).whLoc : '';
+      const eventId = pickEv==='__new' ? 'ev_' + Math.random().toString(36).slice(2,8) : toReg ? '' : pickEv;
+      const payload = {action:'moveWhSales', regionId:r.regionId, eventId, newName, seller:pickWho, toRegion:toReg,
         subRegion: newName && $('#wmSub') ? $('#wmSub').value : '', moveId:'wm_' + Math.random().toString(36).slice(2,10), season:sn};
-      const to = newName || ((st.events||[]).find(e=>e.eventId===eventId)||{}).name || 'the event';
+      const to = newName || (toReg ? ((st.regions||[]).find(x=>x.regionId===toReg)||{}).name + '\'s warehouse' : '') || ((st.events||[]).find(e=>e.eventId===eventId)||{}).name || 'the event';
       if(sn===STATE.activeSeason){
         const ok = await commitSync(payload, 'Sales transferred to ' + to,
           ()=>!(STATE.sales||[]).some(x=>x.location===r.whLoc && (!pickWho || sellerKey(x)===pickWho)));
-        if(ok!==false && STATE.events.some(e=>e.eventId===eventId)) goTo('event', eventId);
+        if(ok!==false && toReg) goTo('region', toReg);
+        else if(ok!==false && STATE.events.some(e=>e.eventId===eventId)) goTo('event', eventId);
         return;
       }
       // Another season's: saved there, without leaving this one.

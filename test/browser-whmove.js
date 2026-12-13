@@ -62,6 +62,9 @@ const API = 'http://api.test/';
   await sell('v4', { bookId: 'sr_en', isPreorder: true, legs: [], pending: true, name: 'Gopal', comments: 'call after 6', by: 'Radha' });
   await O({ action: 'donate', saleId: 'v5', location: 'wh_vr', legs: [{ type: 'Cash', cur: 'INR', amt: 100 }], season: SA, by: 'Radha' });
   await O({ action: 'cashMove', cashId: 'c1', fromAcct: 'wh_vr', toAcct: 'BANK', cur: 'INR', amt: 300, season: SA });
+  // b398: another region in the season, with an event, to transfer across to.
+  await O({ action: 'createRegion', regionId: 'rg_my', whLoc: 'wh_my', name: 'Mayapur', currencies: 'INR', season: SA });
+  await O({ action: 'createEvent', eventId: 'ev_myp', name: 'Mayapur Kirtan', regionId: 'rg_my', season: SA });
   const t = [], errors = [];
   const st0 = (await O({ action: 'getState', season: SA })).state;
   const invOf = (st, loc, b) => Number(((st.inventory || []).find(i => i.location === loc && i.bookId === b) || {}).qty) || 0;
@@ -124,7 +127,11 @@ const API = 'http://api.test/';
     await own.evaluate(() => whMoveModal()); await own.waitForTimeout(400);
     let m = await own.$eval('#modal', e => e.innerText);
     t.push(['the window opens on Vrindavana, listing Night time sales and a new event', await own.$eval('#ppReg', e => e.value) === 'rg_vr'
-      && await own.$$eval('#wmEv option', o => o.map(x => x.textContent).join('|')) === 'Night time sales|＋ A new event…']);
+      && await own.$$eval('#wmEv option', o => o.map(x => x.textContent).join('|')) === 'Night time sales|＋ A new event…|Mayapur (Warehouse)|Mayapur Kirtan']);
+    await own.selectOption('#wmEv', 'rg:rg_my'); await own.waitForTimeout(100);
+    t.push(['b398: another region\'s warehouse can be picked', /to Mayapur's warehouse/.test(await own.$eval('#wmWhat', e => e.innerText))]);
+    await own.selectOption('#wmEv', 'ev_myp'); await own.waitForTimeout(100);
+    t.push(['b398: …or an event in another region', /to Mayapur Kirtan/.test(await own.$eval('#wmWhat', e => e.innerText))]);
     t.push(['it says what moves: 3 books, 1 pre-order, 1 donation', /3 books sold or gifted, 1 pre-order, 1 donation/.test(m)]);
     const whoOpts = (await own.$$eval('#wmWho option', o => o.map(x => x.textContent))).join('|'); t.push(['whose sales: Everyone (5) and the seller by name (' + whoOpts + ')', whoOpts === 'Everyone (5)|The Owner (5)']);
     await own.selectOption('#wmEv', '__new'); await own.waitForTimeout(100);
