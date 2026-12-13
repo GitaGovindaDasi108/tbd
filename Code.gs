@@ -246,7 +246,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b414';
+var SERVER_BUILD = 'b415';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -2148,7 +2148,9 @@ function doCloseCount(p, who) {
   var loc = String(p.location || '');
   if (!reconPlaceOk_(loc)) throw new Error('Count at Close is for an event or a region.');
   // At a warehouse the counted books can simply stay where they are.
-  var stay = !eventById_(loc) && String(p.dest || '') === loc;
+  /* b415: at an event too, when the count is saved first and the books then go back in loads
+     (Reconcile's Save and Return to Warehouse). */
+  var stay = String(p.dest || '') === loc && (!eventById_(loc) || !!p.keep);
   if (isClosedLoc_(loc)) throw new Error(locLabel_(loc) + ' is closed. Reopen it first.');
   var to = String(p.dest || '');
   if (!to || (to === loc && !stay)) throw new Error('Choose where the books are going.');
