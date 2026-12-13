@@ -207,7 +207,11 @@ var SALES_HEADERS = ['saleId','ts','location','type','bookId','qty',
   'aqty',
   /* Uncategorized sales (b299): the Adventures' own estimate tick; est is the
      Big Books'. Empty on older records, where est covered both. */
-  'aest'];
+  'aest',
+  /* A discount (b416, Gita): how much below the price the book was sold, in the
+     sale's own currency (p1cur), so a lower price is not taken for a donation
+     or an unexplained gap. Empty = none. */
+  'disc'];
 
 // Sheet theme — mirrors the colors used in index.html.
 var TH = {
@@ -246,7 +250,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b408';
+var SERVER_BUILD = 'b417';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -2148,7 +2152,9 @@ function doCloseCount(p, who) {
   var loc = String(p.location || '');
   if (!reconPlaceOk_(loc)) throw new Error('Count at Close is for an event or a region.');
   // At a warehouse the counted books can simply stay where they are.
-  var stay = !eventById_(loc) && String(p.dest || '') === loc;
+  /* b415: at an event too, when the count is saved first and the books then go back in loads
+     (Reconcile's Save and Return to Warehouse). */
+  var stay = String(p.dest || '') === loc && (!eventById_(loc) || !!p.keep);
   if (isClosedLoc_(loc)) throw new Error(locLabel_(loc) + ' is closed. Reopen it first.');
   var to = String(p.dest || '');
   if (!to || (to === loc && !stay)) throw new Error('Choose where the books are going.');
@@ -5168,6 +5174,7 @@ function readState() {
       editedBy: String(s.editedBy || ''),
       changeamt: Number(s.changeamt) || 0,
       changecur: String(s.changecur || ''),
+      disc: Number(s.disc) || 0,
       usdActual: (s.usdActual === '' || s.usdActual === null || s.usdActual === undefined)
         ? '' : Number(s.usdActual),        // dollars actually received, where entered
       partnerId: partnerOfBook_(String(s.bookId || '')),
@@ -5194,6 +5201,7 @@ function readState() {
       }).sort(function (a, b) { return a.sort - b.sort; }),
     qrOrder: qrOrderAll_(),
     openStock: openStockAll_(),
+    stockMarks: stockMarksAll_(),   // b413
     payTypes: tourPayTypes_(),
     closeDrafts: closeDrafts_(),
     rates: (function () { var r = getRates_();
@@ -7194,6 +7202,7 @@ function doSell(p, who) {
     saleId: p.saleId,               // the app's own name for it, if it gave one
     soldBy: p.by, soldById: _meEmail,
     changeamt: p.changeamt, changecur: p.changecur,
+    disc: p.disc,
     location: loc,
     type: isPreorder ? 'PREORDER' : 'SALE',
     bookId: bookId,
@@ -7705,7 +7714,8 @@ function appendSale_(o) {
     usdActual: usdActualIn_(o.usdActual),
     est: o.est ? 'TRUE' : '',
     aqty: Number(o.aqty) || '',
-    aest: o.aest === undefined ? '' : (o.aest ? 'TRUE' : 'FALSE')
+    aest: o.aest === undefined ? '' : (o.aest ? 'TRUE' : 'FALSE'),
+    disc: discIn_(o.disc)
   };
   /* Written by position, so the sheet must carry every column first. */
   dbAddCols_('_sales', SALES_HEADERS);
@@ -7713,6 +7723,7 @@ function appendSale_(o) {
   return row.saleId;
 }
 
+function discIn_(v) { var n = Math.round((Number(v) || 0) * 100) / 100; return n > 0 && n < 1e9 ? n : ''; }
 /* Payments past the second, as stored in the pmore column. */
 function pmoreJson_(legs) { return legs.length > 2 ? JSON.stringify(legs.slice(2)) : ''; }
 function pmoreRead_(v) {
@@ -8622,6 +8633,7 @@ function doEditSale(p) {
     editedBy: editedByNote_(p.by, { by: String(old.soldBy || ''), id: String(old.soldById || '') }, String(old.editedBy || '')),
     changeamt: p.changeamt !== undefined ? (Number(p.changeamt) || 0) : (Number(old.changeamt) || 0),
     changecur: p.changecur !== undefined ? String(p.changecur) : String(old.changecur || ''),
+    disc: p.disc !== undefined ? discIn_(p.disc) : (old.disc === undefined ? '' : old.disc),
     usdActual: p.usdActual !== undefined ? usdActualIn_(p.usdActual) : old.usdActual
   };
   /* Written against the sheet's OWN column order, adding any it lacks. Writing
@@ -9107,8 +9119,27 @@ function bookOrder_() {
   return o;
 }
 
+/* The app's standard titles, with any new name or section given them in the
+   app (b412, Gita: "this should also be where we can edit titles of books").
+   One _meta row, 'bookEdits' = {id: {name, cat}}, so a rename writes one row. */
+function bookEdits_() {
+  var raw = getMeta_('bookEdits', '');
+  if (!raw) return {};
+  try { var o = typeof raw === 'string' ? JSON.parse(raw) : raw; return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; }
+}
+function stdBooks_() {
+  var ed = bookEdits_();
+  if (!Object.keys(ed).length) return BOOKS;
+  return BOOKS.map(function (b) {
+    var e = ed[b.id]; if (!e) return b;
+    var c = {}; Object.keys(b).forEach(function (k) { c[k] = b[k]; });
+    if (e.name) c.name = String(e.name);
+    if (e.cat) c.cat = normCat_(e.cat);
+    return c;
+  });
+}
 function allBooks_() {
-  if (!_bookMemo) _bookMemo = BOOKS.concat(customBooks_());
+  if (!_bookMemo) _bookMemo = stdBooks_().concat(customBooks_());
   return _bookMemo;
 }
 
@@ -9256,6 +9287,23 @@ function openStockAll_() {
   });
   return out;
 }
+/* Stock Markers (b413, practice; Gita, 13 Dec: "Set opening stock should be 'Set Stock Marker'. I
+   should be able to set multiple markers and name them. Opening stock for Delhi, Stock for Delhi
+   day 2, Day 3"). The opening one stays in "openStk:<place>" (id 'open'); each other marker is one
+   _meta row of its own, "stkMark:<place>:<id>" = {n, d, o, l}, so a save writes one row. */
+function stockMarksAll_() {
+  var out = {};
+  objectsOf_('_meta').forEach(function (r) {
+    var k = String(r.key || ''), place = '', id = '';
+    if (k.indexOf('openStk:') === 0) { place = k.slice(8); id = 'open'; }
+    else if (k.indexOf('stkMark:') === 0) { var rest = k.slice(8), i = rest.lastIndexOf(':'); if (i <= 0) return; place = rest.slice(0, i); id = rest.slice(i + 1); }
+    else return;
+    var v; try { v = JSON.parse(String(r.value || '')); } catch (e) { return; }
+    if (!v || typeof v !== 'object') return;
+    (out[place] = out[place] || []).push({ id: id, n: String(v.n || ''), d: String(v.d || ''), o: v.o || {}, l: v.l || {} });
+  });
+  return out;
+}
 function openStockClean_(m) {
   var out = {};
   Object.keys(m || {}).forEach(function (b) {
@@ -9277,11 +9325,22 @@ function doOpenStock(p) {
   if (!place) throw new Error('Choose a place first.');
   if (!(place === HQ_ID || regionById_(place) || eventById_(place) || seasonById_(place))) throw new Error('That place is no longer listed.');
   var d = /^\d{4}-\d{2}-\d{2}$/.test(String(p.date || '')) ? String(p.date) : '';
+  // b413: which marker ('open' = the opening stock, kept where it always was), and its name.
+  var mark = String(p.mark || 'open').replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 24) || 'open';
+  var key = mark === 'open' ? 'openStk:' + place : 'stkMark:' + place + ':' + mark;
+  if (p.remove) {
+    if (mark === 'open') throw new Error('The opening stock cannot be taken away; set its numbers back instead.');
+    if (dbDelete_('_meta', { key: key })) markDirtyAll_();
+    return;
+  }
+  var n = String(p.name || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  if (mark !== 'open' && !n) throw new Error('Give the marker a name, e.g. Day 2.');
   var v = { d: d, o: openStockClean_(p.o), l: openStockClean_(p.l) };
+  if (n) v.n = n;
   var json = JSON.stringify(v);
   // Nothing changed: write nothing.
-  if (String(getMeta_('openStk:' + place, '')) === json) return;
-  setMeta_('openStk:' + place, json);
+  if (String(getMeta_(key, '')) === json) return;
+  setMeta_(key, json);
   markDirtyAll_();
 }
 
@@ -9302,7 +9361,17 @@ function doRenameBook(p) {
   var bSet = { name: name };
   if (p.cat) bSet.cat = normCat_(p.cat);
   var found = dbUpdate_('_custombooks', { id: id }, bSet);
-  if (!found) throw new Error('That is one of the standard titles and cannot be renamed.');
+  if (!found) {
+    // A standard title (b412): its new name and section are kept in one _meta row.
+    var std = BOOKS.filter(function (b) { return b.id === id; })[0];
+    if (!std) throw new Error('That title is not in the catalogue.');
+    var ed = bookEdits_(), e = {};
+    if (name !== std.name) e.name = name;
+    var cat = bSet.cat || (ed[id] && ed[id].cat) || '';
+    if (cat && cat !== std.cat) e.cat = cat;
+    if (Object.keys(e).length) ed[id] = e; else delete ed[id];
+    setMeta_('bookEdits', JSON.stringify(ed));
+  }
   bookMemoClear_();
   markDirtyRegions_(regionsTouchedByBook_(partnerOfBook_(id)));
 }
@@ -11194,7 +11263,7 @@ function describe_(action, p, result, moves, who) {
     case 'orgSave':      d = { text: 'Changed the org chart' }; break;
     case 'qrSave':       d = { text: 'Changed a payment QR' }; break;
     case 'qrOrder':      d = { text: 'Changed the order of the payment QRs' }; break;
-    case 'openStock':    d = { text: 'Set the opening stock for ' + openStockPlaceName_(p.place) }; break;
+    case 'openStock':    d = { text: (p.remove ? 'Took away the stock marker “' + String(p.name || '') + '” for ' : p.mark && p.mark !== 'open' ? 'Set the stock marker “' + String(p.name || '') + '” for ' : 'Set the opening stock for ') + openStockPlaceName_(p.place) }; break;
     case 'setKey': case 'sellerLink': d = { text: 'Changed a share link' }; break;
     case 'setDriveFolder': case 'setSeasonFolder': d = { text: 'Changed where the spreadsheets are filed' }; break;
     case 'descriptionsSheet': d = { text: 'Made the AI Descriptions spreadsheet' }; break;

@@ -127,6 +127,7 @@ header.masthead{
 .sq-list{max-height:min(46vh,380px);overflow:auto;border:1px solid #EADFCB;border-radius:10px;margin-top:6px}
 .sq-row{display:flex;align-items:center;gap:10px;padding:6px 10px;border-bottom:1px solid #F1E9DA;min-width:0}
 .sq-row:last-child{border-bottom:0}.sq-row[hidden]{display:none}
+.sq-sec{position:sticky;top:0;z-index:1;background:#FBF6EC;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);padding:6px 10px;border-bottom:1px solid #F1E9DA}.sq-sec[hidden]{display:none}
 .sq-name{flex:1 1 auto;min-width:0;font-size:13.5px;overflow-wrap:anywhere}
 .sq-q{flex:0 0 72px;width:72px;text-align:right}
 .ask-ov{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:10050;display:flex;align-items:center;justify-content:center;padding:16px}
@@ -1192,7 +1193,7 @@ body.has-na .overlay{z-index:10000}
 .tcard.other::before{background:var(--teal)}
 .tcard.tc-sec::before{background:var(--sec)}
 /* b331: a section's small heading over its book cards. */
-.sec-h{grid-column:1/-1;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:4px 0 -3px}
+.sec-h{grid-column:1/-1;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:10px 0 4px}   /* b412 (Gita): more space between the heading and the cards */
 .sec-h:first-child{margin-top:0}
 .sec-row{display:grid;grid-template-columns:auto minmax(0,1fr) 34px 30px;gap:6px;align-items:center;margin:5px 0}
 .sec-row input[type=text]{min-width:0;width:100%;box-sizing:border-box}
@@ -1200,6 +1201,10 @@ body.has-na .overlay{z-index:10000}
 .sec-sw{width:34px;height:30px;padding:0;border:1px solid var(--line);border-radius:6px;background:none}
 span.sec-sw{border:0}
 .sec-bk{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:4px 0}
+.ts-row .ro-btns{display:flex;gap:4px;align-items:center;flex:0 0 auto}.ts-row[hidden]{display:none}
+.ts-name{min-width:0;flex:1 1 auto;overflow-wrap:anywhere}
+.ts-cat{max-width:120px;font-size:12.5px;padding:4px 6px}
+.ts-edit{display:grid;gap:6px;margin:-2px 0 8px 30px}.ts-edit input{min-width:0;width:100%;box-sizing:border-box}
 .sec-bt{min-width:0;flex:1 1 auto;overflow-wrap:anywhere}
 .sec-bk select{flex:0 0 auto;max-width:48%}
 .tcard.other .value{color:var(--teal)}
@@ -2184,6 +2189,10 @@ body.mo-dragging, body.mo-dragging *{cursor:grabbing !important}
 .fin-cols{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px}
 .fin-group .rs-row input{min-width:180px}
 .va-pick{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.va-pick .va-role{flex:0 1 160px;min-width:130px}.va-pick .va-place{flex:1 1 200px;min-width:0}.va-pick .pp{width:100%}
+.va-pick .pp-in,#vaQ{padding:10px 11px;border:1.5px solid var(--line-d);border-radius:9px;background:#fff;color:var(--ink);font-size:14px;box-sizing:border-box;width:100%}
+.va-pick .pp-in:focus,#vaQ:focus{outline:none;border-color:var(--saffron)}
+.pp .pp-row.pp-off{cursor:default}.pp .pp-row.pp-off:hover{background:none}
 .va-list{display:flex;flex-direction:column;gap:6px;max-height:46vh;overflow-y:auto;margin-top:8px}
 .va-person{text-align:left;border:1px solid var(--line-d,#ddd);border-radius:10px;padding:8px 10px;background:var(--cream,#fff);cursor:pointer}
 .va-bar{position:fixed;top:0;left:0;right:0;z-index:10005;background:#3B2A55;color:#fff;padding:7px 12px;font-size:13.5px;
@@ -2415,6 +2424,17 @@ input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-
 .tl-btn[hidden]{display:none}
 .tl-key{display:flex;gap:14px;font-size:12px;font-weight:700;margin:0 0 8px}
 /* Stock Report + Set Opening Stock (b376, practice) */
+.badge.disc{background:#E7F1EA;color:#2E6B45;border:1px solid #B9D6C3}
+.cc-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.ld-card{border:1px solid var(--line);border-radius:10px;padding:10px;margin:0 0 10px;background:var(--paper)}
+.ld-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.ld-rows{display:grid;gap:4px}
+.ld-row{display:grid;grid-template-columns:minmax(0,1fr) auto 64px;gap:8px;align-items:center}
+.ld-t{min-width:0;overflow-wrap:anywhere;font-size:13.5px}.ld-have{font-size:12px;color:var(--muted)}
+.ld-row input{width:64px;box-sizing:border-box}
+.srep-marks{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;justify-content:space-between;margin-bottom:6px}
+.srep-mk{flex:1 1 200px;min-width:0;margin:0}.srep-mk select{width:100%;max-width:100%}
+.srep-mbtns{display:flex;gap:6px;flex-wrap:wrap}
 .srep-open{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px}
 .srep-scroll{overflow-x:auto;max-width:100%;margin:6px 0 10px}
 table.srep{width:100%;border-collapse:collapse;font-size:13px}
@@ -2871,7 +2891,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b408</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b417</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="bell" id="bellBtn" type="button" title="Notifications" aria-label="Notifications" style="display:none"><span aria-hidden="true">🔔</span><span class="bell-n" id="bellN" hidden></span></button>
@@ -3358,6 +3378,7 @@ function catOfBook(b){ const c=(b&&b.cat)||'big'; return CATS.includes(c) ? c : 
    CAT_SHORT and CAT_LABEL follow the server's list (state.sections), kept in
    place so everything holding them sees the change. */
 const SECTIONS_ON = PRACTICE;
+const TITLES_ON = PRACTICE;   // b412: Titles & Sections (see titlesModal)
 const SEC_COLOR = {};
 function secSync(st){
   const list = SECTIONS_ON && st && Array.isArray(st.sections) && st.sections.length ? st.sections : null;
@@ -3389,6 +3410,10 @@ const secRank = b => { const i = CATS.indexOf(catOfBook(b)); return i < 0 ? 0 : 
    so a language keeps its colour as others are added. Eight soft hues that sit
    with the app's warm palette; a ninth language takes the first again, deeper. */
 // b293 (Gita): "Spanish needs a not green color" — the third colour (Spanish's) is a deep rose now, not green.
+// b409 (Gita): "Russian and Spanish colors are too similar" — Spanish keeps its own colour by name (LANG_FIXED),
+// whatever order the languages appear in. Gita chose slate grey on a card (over teal and brown).
+const SPANISH_HUE = '#4F5D6B';
+const LANG_FIXED = {spanish: SPANISH_HUE};
 const LANG_HUES = ['#3E6FA8','#B5482F','#A33F6B','#8A4FA0','#B7841C','#2B8A9A','#C9682A','#5F7D2C'];
 function bookLang(b){
   const m = String((b&&b.name)||'').match(/^(.*\S)\s*\(([^()]+)\)\s*$/);
@@ -3405,7 +3430,8 @@ function langColor(lang){
   }
   let i = LANG_MEMO.order.indexOf(lang.toLowerCase());
   if(i<0) i = LANG_MEMO.order.length;           // not in the catalogue yet: the next colour
-  const hex = LANG_HUES[i % LANG_HUES.length], round = Math.floor(i / LANG_HUES.length);
+  const fixed = LANG_FIXED[lang.toLowerCase()];
+  const hex = fixed || LANG_HUES[i % LANG_HUES.length], round = fixed ? 0 : Math.floor(i / LANG_HUES.length);
   // Each later round is a little deeper, so a ninth language never repeats the first exactly.
   const ch = k => Math.round(parseInt(hex.slice(k,k+2),16) * Math.pow(0.78, round));
   const [r,g,bl] = [ch(1),ch(3),ch(5)];
@@ -5682,6 +5708,16 @@ function stockReqTargets(loc){
   return out;
 }
 const stockReqHere = () => NOTE_ON && STATE && !isHQ() && (CUR_LEVEL==='event' || (CUR_LEVEL==='region' && !!CUR_LOC)) && stockReqTargets(CUR_LOC).length > 0;
+/* b411 (Gita: "Request more stock needs to be sectioned off like the books are sectioned off in the
+   practice version warehouse"): the titles are grouped under the same section headings as the book
+   cards (Big Books, Adventures, Other, and any made in Edit Sections), in the sections' order, the
+   stock order kept inside each. Headings only when two or more sections have titles here. */
+function sqRows(books){
+  const groups = CATS.map(k=>({k, list:books.filter(b=>catOfBook(b)===k)})).filter(g=>g.list.length);
+  const row = b=>`<div class="sq-row" data-name="${esc(fold(b.name))}"><span class="sq-name">${esc(b.name)}</span>
+          <input type="number" min="0" step="1" inputmode="numeric" class="sq-q" data-b="${esc(b.id)}" placeholder="0" aria-label="${esc(b.name)}"></div>`;
+  return groups.map(g=>(groups.length>1 ? `<div class="sq-sec no-edit" data-sec="${esc(g.k)}">${esc(CAT_SHORT[g.k]||'')}</div>` : '') + g.list.map(row).join('')).join('');
+}
 function stockReqModal(){
   const loc = CUR_LOC, targets = stockReqTargets(loc);
   if(!targets.length){ toast('There is nowhere above this place to ask.', true); return; }
@@ -5694,14 +5730,16 @@ function stockReqModal(){
       <div class="field"><label>Ask</label><select id="sqTo">${targets.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}</select></div>
       <div class="field"><label>How many of each book</label>
         <input id="sqFind" class="al-search" type="search" placeholder="Search a title">
-        <div class="sq-list" id="sqList">${books.map(b=>`<div class="sq-row" data-name="${esc(fold(b.name))}"><span class="sq-name">${esc(b.name)}</span>
-          <input type="number" min="0" step="1" inputmode="numeric" class="sq-q" data-b="${esc(b.id)}" placeholder="0" aria-label="${esc(b.name)}"></div>`).join('') || '<div class="cash-empty">No titles here yet: say what you need in the note.</div>'}</div></div>
+        <div class="sq-list" id="sqList">${sqRows(books) || '<div class="cash-empty">No titles here yet: say what you need in the note.</div>'}</div></div>
       <div class="field"><label>Note (optional)</label><textarea id="sqNote" rows="2" placeholder="e.g. for Sunday's festival"></textarea></div>
       <div class="err" id="modalErr"></div>
     </div>
     <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" id="sqGo">Send the request</button></div>`);
   $('#sqFind').addEventListener('input', ()=>{ const q = fold($('#sqFind').value.trim());
-    document.querySelectorAll('#sqList .sq-row').forEach(row=>{ row.hidden = !!q && !row.dataset.name.includes(q); }); });
+    document.querySelectorAll('#sqList .sq-row').forEach(row=>{ row.hidden = !!q && !row.dataset.name.includes(q); });
+    // A section heading hides when none of its titles match the search.
+    document.querySelectorAll('#sqList .sq-sec').forEach(h=>{ let n = h.nextElementSibling, any = false;
+      while(n && !n.classList.contains('sq-sec')){ if(!n.hidden) any = true; n = n.nextElementSibling; } h.hidden = !any; }); });
   $('#sqGo').addEventListener('click', async ()=>{
     const items = {}; let n = 0;
     document.querySelectorAll('#sqList .sq-q').forEach(i=>{ const q = Math.floor(Number(i.value)||0); if(q>0){ items[i.dataset.b] = q; n += q; } });
@@ -6874,7 +6912,7 @@ function snLevelLabel(){
 }
 /* What each action is called, and its icon, in the menu (the owner's names). */
 const SN_ITEMS = {
-  addstock:['＋','Add New Stock'], xfer:['⇄','Transfer Existing Stock'], xferlog:['⇄','Transfer Log'], stockreport:['📦','Stock Report'], stockorder:['⇅','Stock Title Order'], bookorder:['⇅','Book Order'], stockreq:['📥','Request More Stock'], promcur:['💱','Prominent Currency'], curshow:['💱','Currencies Shown'], sections:['🗂','Edit Sections'], partners:['🤝','Consignment Books'],
+  addstock:['＋','Add New Stock'], xfer:['⇄','Transfer Existing Stock'], xferlog:['⇄','Transfer Log'], stockreport:['📦','Stock Report'], stockorder:TITLES_ON ? ['🗂','Titles & Sections'] : ['⇅','Stock Title Order'], bookorder:['⇅','Book Order'], stockreq:['📥','Request More Stock'], promcur:['💱','Prominent Currency'], curshow:['💱','Currencies Shown'], sections:['🗂','Edit Sections'], partners:['🤝','Consignment Books'],
   bookdisplay:['👁','Edit Book Display'], eventprices:['💲','Event Prices'], subregions:['🗺','Sub-regions'],
   cash:['💵','Track Cash'], costs:['🧾','Record Expenses'], paytypes:['💳','Edit Payment Types'], prices:['💲','Change Prices'],
   expenses:['🧾','Add an Expense'], fintodo:['💼','Finance To do'], reimbset:['⚙️','Reimbursement Settings'],
@@ -6939,7 +6977,7 @@ function menuOrderModal(){
      Go to Sales Portal became the top bar's portal button. Whenever a menu item
      is taken out of the app, it goes here too. */
   const gone = a => a==='bookdisplay' || (a==='reimbset' && FIN_ON) || a==='fintodo' || a==='specreport' || a==='report' || a==='finleave' || (a==='costs' && FIN_ON) || (a==='viewas' && !PRACTICE)
-    || (a==='fincarry' && PRACTICE) || (a==='subregions' && !SUBR_ON) || (a==='mytodoadd' && !MYTODO_ON) || (a==='bookorder' && !BOOK_ORDER_ON) || (a==='curshow' && !CUR_SHOW_ON) || !(MO_NAMES[a] || SN_ITEMS[a])
+    || (a==='fincarry' && PRACTICE) || (a==='subregions' && !SUBR_ON) || (a==='mytodoadd' && !MYTODO_ON) || (a==='bookorder' && !BOOK_ORDER_ON) || (a==='curshow' && !CUR_SHOW_ON) || ((a==='sections' || a==='bookorder') && TITLES_ON) || !(MO_NAMES[a] || SN_ITEMS[a])
     /* b360 (Gita): Count at Close is inside Reconcile, one screen under Event Admin. */
     || a==='closecount' || (a==='reconcile' && !RECON_ON) || (a==='stockreport' && !STOCK_REP_ON)
     // The Inventory role (b360): its books, and Reconcile.
@@ -7120,6 +7158,10 @@ function renderSideNav(fams){
   // Reorganize Menu (b283): Universal, in App Development.
   if(SECTIONS_ON && isUniv() && !byKey.sections) byKey.sections = `<button class="btn" data-act="sections">🗂 Edit Sections</button>`;   // b331
   if(isUniv() && !byKey.menuorder) byKey.menuorder = `<button class="btn" data-act="menuorder">↕ Reorganize Menu</button>`;
+  /* b412 (Gita): Edit Sections and Stock Title Order are one window, Titles & Sections; Book Order
+     leaves the menu and is in the bar at the foot of the screen while arranging the shelf (⇅). */
+  if(TITLES_ON){ delete byKey.sections; delete byKey.bookorder;
+    if(byKey.stockorder) byKey.stockorder = `<button class="btn" data-act="stockorder">🗂 Titles &amp; Sections</button>`; }
   /* The top bar keeps only the portal button and the Activity Log (b299 in
      practice, live since b301, Gita); Report moves to Advanced and your name
      to above Sign Out. */
@@ -7845,7 +7887,7 @@ function renderInventory(){
               if(subs.length) lines.push(`<div class="sw-title">Stored At:</div><div class="sw-bubs no-edit">${subs.map(x=>
                 `<button type="button" class="sw-bub" data-act="swbub" data-holder="${esc(x.h.holderId)}"
                    style="background:${swTint(x.label)};border-color:${swEdge(x.label)}"
-                   title="${esc(x.h.name)}">${esc(x.label)} · ${x.n}</button>`).join('')}</div>
+                   title="${esc(x.h.name)}">${esc(swShown(x.label, x.h.name))} · ${x.n}</button>`).join('')}</div>
                 <div class="sw-who" hidden></div>`);
               if(atEvents) lines.push(`<div class="region">At events: ${atEvents}</div>`);
               if(atEvents) lines.push(`<div class="region total">Total stock: ${q+atEvents}</div>`);
@@ -8650,6 +8692,8 @@ function logItemHTML(x, opts){
   // Money we owe back, shown wherever the sale appears.
   const owedBack = changeOwed(x);
   if(owedBack>0) bits.push(`<span class="badge chg">${cashFmt(owedBack, changeCur(x))} change owed</span>`);
+  // b416: sold below the price on purpose.
+  if(DISC_ON && Number(x.disc)>0) bits.push(`<span class="badge disc">${cashFmt(Number(x.disc), legs(x)[0] ? legs(x)[0].cur : defaultCur())} discount</span>`);
   // What actually arrived, beside the sale's own figure.
   if(x._bundle){
     const had = (x._members||[]).filter(hasUsdActual);
@@ -10717,6 +10761,51 @@ function applyPayType(m, t){
    100 as donation"). The payment stays as paid; the extra is split off on the
    server into a donation inside the same transaction. */
 const EXTRA_DON_ON = PRACTICE;
+/* ---- Discount (b416, practice; Gita: "Add a discount checkbox / function. Add a way to mark a
+   transaction as a discount so that a lower book price is not confused with a donation or an
+   unexplained mismatch") ----
+   When less than the price is paid in full, a tick box offers "Sold at a discount", with the
+   difference filled in. Saved on the sale (disc, in its currency); the Sales Log says "Discount". */
+const DISC_ON = PRACTICE;
+function discHTML(){
+  if(!DISC_ON) return '';
+  return `<div class="xd-box disc-box" id="dcBox" hidden>
+      <label class="xd-chk"><input type="checkbox" id="dcOn"> <span>Sold at a discount</span></label>
+      <div class="xd-row" id="dcRow"><input id="dcAmt" type="number" step="0.01" min="0" inputmode="decimal" aria-label="Discount"><span class="xd-cur" id="dcCur"></span></div>
+      <div class="hint" id="dcHint"></div>
+    </div>`;
+}
+/* paid(): the legs; total(cur): the price; ok(): paid in full; preset: an edit's discount. */
+function discBind(paid, total, ok, preset){
+  const box = $('#dcBox'); if(!box) return {value:()=>0};
+  const amt = $('#dcAmt'), on = $('#dcOn'), r2 = n => Math.round(n*100)/100;
+  let typed = false;
+  if(preset > 0){ on.checked = true; amt.value = preset; typed = true; }
+  function calc(){
+    const L = (paid()||[]).filter(l=>l.type!=='Gift');
+    const curs = new Set(L.map(l=>l.cur));
+    if(!ok() || !L.length || curs.size!==1) return null;
+    const cur = L[0].cur, got = r2(L.reduce((t,l)=>t+(Number(l.amt)||0),0)), price = r2(Number(total(cur))||0);
+    return price > 0 ? {cur, got, price, under: r2(price-got)} : null;
+  }
+  function refresh(){
+    const c = calc();
+    const show = !!c && (c.under > 0.004 || on.checked);
+    box.hidden = !show; if(!show) return;
+    if(!typed) amt.value = c.under > 0 ? c.under : '';
+    $('#dcCur').textContent = CUR_SYM[c.cur]||c.cur;
+    amt.disabled = !on.checked; box.classList.toggle('off', !on.checked);
+    const d = Number(amt.value)||0, money = n => fmt(r2(n), c.cur)+' '+(CUR_SYM[c.cur]||c.cur);
+    $('#dcHint').innerHTML = !on.checked ? `Paid ${money(c.got)}; the price is ${money(c.price)}. Tick this if it was a discount.`
+      : `Price <b>${money(c.price)}</b> − discount <b>${money(d)}</b> = paid <b>${money(c.price-d)}</b>.`;
+  }
+  amt.addEventListener('input', ()=>{ typed = amt.value!==''; refresh(); });
+  on.addEventListener('change', refresh);
+  const body = $('#modal .m-body');
+  ['input','change','click'].forEach(ev=>body.addEventListener(ev, e=>{ if(!box.contains(e.target)) setTimeout(refresh, 0); }));
+  refresh();
+  return { value: ()=>{ refresh(); return (!box.hidden && on.checked) ? r2(Math.max(0, Number(amt.value)||0)) : 0; } };
+}
 function extraDonHTML(){
   if(!EXTRA_DON_ON) return '';
   return `<div class="xd-box" id="xdBox" hidden>
@@ -10986,6 +11075,7 @@ function saleModal(opts){
 
       ${mixedPayHTML()}
       ${extraDonHTML()}
+      ${discHTML()}
 
       <details class="spec" id="specBox" ${specOpen?'open':''}>
         <summary><span class="spec-t">Specialized Sales</span>
@@ -11090,6 +11180,8 @@ function saleModal(opts){
      sale keeps its payment as it is. */
   const xd = extraDonBind(()=>ptype.value==='Mixed' ? mix.legs() : [{type:ptype.value, cur:pcur.value, amt:Number(pamt.value)||0}],
     c=>basePrice(c), ()=>!edit && !isPre && payMode==='full' && ptype.value!=='Gift');
+  const dc = discBind(()=>ptype.value==='Mixed' ? mix.legs() : [{type:ptype.value, cur:pcur.value, amt:Number(pamt.value)||0}],
+    c=>basePrice(c), ()=>payMode==='full' && ptype.value!=='Gift', edit ? Number(edit.disc)||0 : 0);   // b416
   /* The amount on the payment fields means different things in each mode:
      in "full" and "part" it is money received, in "none" it is money expected. */
   /* b406 (Gita, 13 Dec): "(optional)" only when the name really is: not for a
@@ -11190,6 +11282,7 @@ function saleModal(opts){
     if(payMode!=='full' && !name){$('#modalErr').textContent='Add a name so the outstanding payment can be traced.';return;}
     if(isPre && !name){$('#modalErr').textContent='Add a name so the pre-ordered copy can be matched to a person.';return;}
 
+    const disc = dc.value();   // b416
     const tsVal = fromLocalInput($('#csTs').value);
     if(edit){
       if(!checkMoveStock()) return;
@@ -11198,8 +11291,8 @@ function saleModal(opts){
       const sv = subAskVal(newLoc); if(sv===null){ $('#modalErr').textContent=SUB_ASK_ERR; return; }
       commit({action:'editSale',saleId:edit.saleId,type:edit.type,
               location:newLoc,bookId:edit.bookId,
-              legs:L,pending,dueamt,duecur,name,phone,comments,ts:tsVal,changeamt,changecur,subRegion:sv},
-        st=>{ subAskApply(st, edit.saleId, sv); const s=findSale(st,edit.saleId); if(!s)return;
+              legs:L,pending,dueamt,duecur,name,phone,comments,ts:tsVal,changeamt,changecur,subRegion:sv,...(DISC_ON ? {disc} : {})},
+        st=>{ subAskApply(st, edit.saleId, sv); const s=findSale(st,edit.saleId); if(!s)return; if(DISC_ON) s.disc = disc;
               /* If the sale moved, the copy moves with it: back onto the shelf
                  it was wrongly taken from, and off the one it really left. */
               if(moved && edit.type==='SALE' && edit.bookId){
@@ -11250,11 +11343,11 @@ function saleModal(opts){
         return;
       }
       commit({action:'sell',saleId:id,location:loc,bookId:opts.bookId,isPreorder:isPre,legs:L,
-              pending,dueamt,duecur,name,phone,comments,ts:tsVal,changeamt,changecur,override:true,fulfilBy,subRegion:sv},
+              pending,dueamt,duecur,name,phone,comments,ts:tsVal,changeamt,changecur,override:true,fulfilBy,subRegion:sv,disc},
         st=>{
           subAskApply(st, id, sv);
           st.sales.push(Object.assign({saleId:id,ts:tsVal||new Date().toISOString(),location:loc,
-            type:isPre?'PREORDER':'SALE',bookId:opts.bookId,qty:1,
+            type:isPre?'PREORDER':'SALE',bookId:opts.bookId,qty:1,disc,
             pending,paid:!pending&&dueamt<=0,dueamt,duecur,changeamt,changecur,
             delivered:!isPre,name,phone,comments,fulfilBy}, legFields(L)));
           if(!isPre) invAdd(st,loc,opts.bookId,-1);
@@ -11381,7 +11474,7 @@ function bundleModal(edit){
       <div class="hint">For one person buying multiple books in one transaction.</div>
       ${swChoices.length ? `<div class="field mb-from"><label>Selling from</label>
         <select id="mbFrom"><option value="${esc(CUR_LOC)}">Warehouse</option>
-          ${swChoices.map(x=>`<option value="${esc(x.id)}">${esc(x.label)} — ${esc(x.name)}</option>`).join('')}</select></div>` : ''}
+          ${swChoices.map(x=>`<option value="${esc(x.id)}">${SW_NAMES_ON ? esc(x.name) : esc(x.label) + ' — ' + esc(x.name)}</option>`).join('')}</select></div>` : ''}
       ${MB_LINES ? `<div class="mbl" id="mbLines"></div>
         <button type="button" class="btn btn-ghost btn-sm mbl-add" id="mbAddLine">＋ Add another book</button>` : `<div class="mb-list">${rows}</div>`}
       <div id="mbWarn" class="warn" hidden></div>
@@ -12437,7 +12530,9 @@ function ccFormHTML(loc){
         <div class="cl-diff" data-for="${esc(b.id)}"></div></div>`).join('')}</div>
     <div id="ccSum" class="cl-sum"></div>
     <div class="field"><label>Note (optional)</label><input id="ccNote" type="text" placeholder="e.g. counted with Tulasi"></div>
-    <button class="btn btn-sm btn-primary" id="ccGo">${wh ? 'Save the count' : 'Forward the books'}</button>`;
+    <div class="cc-acts"><button class="btn btn-sm btn-primary" id="ccGo">${wh ? 'Save the count' : 'Forward the books'}</button>
+    ${LOADS_ON && !wh ? '<button class="btn btn-sm btn-gold" id="ccRet">🚚 Save and Return to Warehouse</button>' : ''}</div>
+    ${LOADS_ON && !wh ? '<div class="hint">Save and Return to Warehouse keeps the count, then takes you straight to the return journey: one car or several, to one place or several.</div>' : ''}`;
 }
 function ccWire(loc){
   if(!$('#ccGo')) return;
@@ -12457,6 +12552,24 @@ function ccWire(loc){
   };
   $('#ccRows').addEventListener('input', recount);
   recount();
+  /* b415 (Gita: "After the event's Reconcile count is saved, provide a clear action to begin the
+     return-to-warehouse transfer flow ... take them directly into the transfer protocol"): the count
+     is saved with the books still here, then the return journey opens with the counted books in it. */
+  const ret = $('#ccRet');
+  if(ret) ret.addEventListener('click', ()=>{
+    const ins = [...document.querySelectorAll('#modal .rc-in')];
+    if(ins.some(i=>i.value==='')){ $('#modalErr').textContent = 'Enter a count for every title (0 if none).'; return; }
+    const counts = {}, ids = {}; ins.forEach(i=>{ counts[i.dataset.book] = Math.max(0, Math.round(Number(i.value)||0)); ids[i.dataset.book] = reconNewId(); });
+    const note = $('#ccNote').value.trim(), when = new Date().toISOString(), by = myName() || meLabel();
+    commit({action:'closeCount', location:loc, dest:loc, keep:true, counts, ids, note}, st=>{
+      st.recon = (st.recon||[]).filter(r=>!(r.location===loc && r.kind==='book' && r.status!=='done'));
+      st.recon.push({id:'tmpRc'+Date.now(), ts:when, location:loc, kind:'count', status:'done', by, dest:loc, counted:0, expected:0});
+      Object.keys(counts).forEach(bk=>{ const exp = invQty(loc, bk), got = counts[bk];
+        if(got!==exp) st.recon.push({id:ids[bk], ts:when, location:loc, kind:'book', bookId:bk, expected:exp, counted:got, status:'open', by, dest:loc});
+        if(got > exp) invSet(st, loc, bk, got); });
+    }, 'Count saved', {keepOpen:true, onDone:()=>{}});
+    setTimeout(()=>loadsModal(loc, counts), 0);
+  });
   $('#ccGo').addEventListener('click', ()=>{
     const ins = [...document.querySelectorAll('#modal .rc-in')];
     if(ins.some(i=>i.value==='')){ $('#modalErr').textContent = 'Enter a count for every title (0 if none).'; return; }
@@ -12477,6 +12590,88 @@ function ccWire(loc){
     }, dest===loc ? 'Count saved' : 'Books forwarded to ' + (dests.find(d=>d.id===dest)||{}).name, {keepOpen:true, onDone:()=>{}});
     setTimeout(()=>reconModal(loc), 0);
   });
+}
+
+/* ---- The return journey in loads (b415, practice; Gita: "Support transfers with multiple vehicles
+   and destinations. The flow needs to represent one car to one place, multiple cars to one place, and
+   multiple cars to multiple places. Each load should be separately traceable to its carrier and
+   destination.") ----
+   Each load: who or what carries it (a car, a driver), their phone, where it goes, and how many of each
+   title. Sent as one transfer per load, its note naming the load and its carrier, so the Transfer Log
+   shows every load on its own. Starts with one load to the warehouse holding everything counted. */
+const LOADS_ON = PRACTICE;
+function loadsModal(loc, counts){
+  if(!STATE) return;
+  const dests = ccDests(loc).map(d=>d.id===loc ? null : d).filter(Boolean);
+  const reg = currentRegion() || {};
+  const titles = shelfBooks().filter(b=>invQty(loc, b.id) > 0);
+  if(!titles.length){ toast('There are no books here to send.'); return; }
+  const start = {};
+  titles.forEach(b=>{ const n = counts && counts[b.id]!==undefined ? counts[b.id] : invQty(loc, b.id); if(n > 0) start[b.id] = Math.min(n, invQty(loc, b.id)); });
+  let loads = [{carrier:'', phone:'', dest:reg.whLoc || (dests[0]||{}).id || '', q:Object.assign({}, start)}];
+  const have = id => invQty(loc, id);
+  const sent = id => loads.reduce((t,L)=>t + (Number(L.q[id])||0), 0);
+  const read = () => document.querySelectorAll('#ldList [data-lf]').forEach(el=>{
+    const L = loads[Number(el.dataset.li)]; if(!L) return; const f = el.dataset.lf;
+    if(f==='q') L.q[el.dataset.b] = el.value==='' ? 0 : Math.max(0, Math.round(Number(el.value)||0)); else L[f] = el.value; });
+  function sumHTML(){
+    const over = titles.filter(b=>sent(b.id) > have(b.id)), left = titles.filter(b=>sent(b.id) < have(b.id));
+    return (over.length ? `<div class="warn">More than there is here: ${over.map(b=>esc(b.name) + ' (' + sent(b.id) + ' of ' + have(b.id) + ')').join(', ')}</div>` : '')
+      + (left.length ? `<div class="hint">Staying here for now: ${left.map(b=>esc(b.name) + ' ' + (have(b.id) - sent(b.id))).join(', ')}</div>` : '<div class="hint ld-all">✓ Every book here is in a load.</div>');
+  }
+  function draw(){
+    $('#ldList').innerHTML = loads.map((L,i)=>`<div class="ld-card">
+        <div class="ld-h"><b>Load ${i+1}</b>${loads.length>1 ? `<button type="button" class="sp-x" data-ldx="${i}" title="Take this load away">✕</button>` : ''}</div>
+        <div class="row2"><div class="field"><label>Car or carrier</label><input type="text" maxlength="60" data-li="${i}" data-lf="carrier" value="${esc(L.carrier)}" placeholder="e.g. White Innova, Madhava"></div>
+          <div class="field"><label>Phone (optional)</label><input type="tel" maxlength="30" data-li="${i}" data-lf="phone" value="${esc(L.phone)}" placeholder="+91 98765 43210"></div></div>
+        <div class="field"><label>Going to</label><select data-li="${i}" data-lf="dest">${dests.map(d=>`<option value="${esc(d.id)}" ${d.id===L.dest?'selected':''}>${esc(d.name)}</option>`).join('')}</select></div>
+        <div class="ld-rows">${titles.map(b=>`<label class="ld-row"><span class="ld-t ${catOfBook(b)}">${esc(b.name)}</span><span class="ld-have">${have(b.id)} here</span>
+          <input type="number" min="0" step="1" inputmode="numeric" data-li="${i}" data-lf="q" data-b="${esc(b.id)}" value="${L.q[b.id] || ''}" placeholder="0"></label>`).join('')}</div>
+      </div>`).join('');
+    $('#ldSum').innerHTML = sumHTML();
+  }
+  openModal(`${mHead('Return Journey — ' + locName(loc))}
+    <div class="m-body">
+      <div class="hint">One load for each car (or each person carrying books). Each load says what carries it, where it goes and which books are in it, so every load can be traced on its own in the Transfer Log.</div>
+      <div id="ldList"></div>
+      <button type="button" class="btn btn-ghost btn-sm" id="ldAdd">＋ Add another load</button>
+      <div id="ldSum"></div>
+      <div class="err" id="modalErr"></div>
+    </div>
+    <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Later</button><button class="btn btn-primary" id="ldGo">Send the loads</button></div>`, true);
+  draw();
+  $('#ldList').addEventListener('input', ()=>{ read(); $('#ldSum').innerHTML = sumHTML(); });
+  $('#ldList').addEventListener('change', ()=>read());
+  $('#ldList').addEventListener('click', e=>{ const x = e.target.closest('[data-ldx]'); if(!x) return; read(); loads.splice(Number(x.dataset.ldx), 1); draw(); });
+  $('#ldAdd').onclick = () => { read(); loads.push({carrier:'', phone:'', dest:(loads[loads.length-1]||{}).dest || reg.whLoc || '', q:{}}); draw(); };
+  $('#ldGo').onclick = async () => {
+    read();
+    const real = loads.filter(L=>Object.values(L.q).some(n=>n>0));
+    if(!real.length){ $('#modalErr').textContent = 'Put some books in a load.'; return; }
+    if(real.some(L=>!L.carrier.trim())){ $('#modalErr').textContent = 'Say what carries each load (a car, or who is taking it).'; return; }
+    if(real.some(L=>!L.dest)){ $('#modalErr').textContent = 'Choose where each load is going.'; return; }
+    const over = titles.filter(b=>sent(b.id) > have(b.id));
+    if(over.length){ $('#modalErr').textContent = 'There are more books in the loads than here: ' + over.map(b=>b.name).join(', ') + '.'; return; }
+    const btn = $('#ldGo'); btn.disabled = true; btn.textContent = 'Sending…';
+    const total = real.length; let done = 0, last = null;
+    try{
+      for(const L of real){
+        const n = loads.indexOf(L) + 1, dn = (dests.find(d=>d.id===L.dest)||{}).name || '';
+        const moves = Object.keys(L.q).filter(id=>L.q[id] > 0).map(id=>({from:loc, to:L.dest, bookId:id, qty:L.q[id]}));
+        const note = 'Load ' + n + ' of ' + total + ' — ' + L.carrier.trim() + (L.phone.trim() ? ' (' + L.phone.trim() + ')' : '') + ' → ' + dn;
+        last = await sendInOrder({action:'transferMulti', moves, note, wantState:true, opId:newOpId()});
+        done++; L.sentOk = true;
+      }
+      if(last && last.state){ BASE = last.state; REV = last.rev; STATE = derive(); renderAll(); } else await pull();
+      closeModal(); toast(total===1 ? 'The load is on its way' : 'All ' + total + ' loads are on their way');
+    }catch(e){
+      // What went already is not sent twice: those loads leave the list.
+      loads = loads.filter(L=>!L.sentOk);
+      try{ await pull(); }catch(_){}
+      draw(); btn.disabled = false; btn.textContent = 'Send the loads';
+      $('#modalErr').textContent = (done ? done + ' load' + (done===1?' was':'s were') + ' sent. ' : '') + (e.message || 'A load could not be sent.') + ' Try again for the rest.';
+    }
+  };
 }
 
 /* ---- A region's Reconcile adds up everything below it (b373, Gita: "if
@@ -13316,7 +13511,7 @@ function comboBind(id, items, cur, onPick, add){
     const rows = items.filter(x=>keep.has(x));
     const typed = inp.value.trim(), addRow = add && q && !items.some(x=>String(x.l).toLowerCase()===q)
       ? `<div class="pp-row pp-add" data-add="1">＋ Add “${esc(typed)}”</div>` : '';
-    list.innerHTML = rows.length || addRow ? rows.map(x=>x.kind==='head' ? `<div class="pp-row pp-head">${esc(x.l)}</div>` : `<div class="pp-row${x.kind?' pp-'+x.kind:''}${x.v===cur?' on':''}" data-v="${esc(x.v)}">${x.html || esc(x.l)}${
+    list.innerHTML = rows.length || addRow ? rows.map(x=>x.kind==='head' ? `<div class="pp-row pp-head">${esc(x.l)}</div>` : `<div class="pp-row${x.kind?' pp-'+x.kind:''}${x.off?' pp-off':''}${x.v===cur?' on':''}" data-v="${esc(x.v)}">${x.html || esc(x.l)}${
         x.tag?`<span class="pp-tag">${esc(x.tag)}</span>`:''}</div>`).join('') + addRow : '<div class="pp-empty">Nothing matches.</div>';
     list.hidden = false;
   };
@@ -13326,11 +13521,11 @@ function comboBind(id, items, cur, onPick, add){
   inp.addEventListener('focus', ()=>{ inp.select(); draw(''); });
   inp.addEventListener('input', ()=>draw(inp.value));
   inp.addEventListener('keydown', e=>{
-    if(e.key==='Enter'){ e.preventDefault(); const first = list.querySelector('.pp-row:not(.pp-head)'); if(first) first.dataset.add ? addIt() : pick(first.dataset.v); }
+    if(e.key==='Enter'){ e.preventDefault(); const first = list.querySelector('.pp-row:not(.pp-head):not(.pp-off)'); if(first) first.dataset.add ? addIt() : pick(first.dataset.v); }
     if(e.key==='Escape'){ e.stopPropagation(); inp.blur(); }
   });
   list.addEventListener('mousedown', e=>e.preventDefault());
-  list.addEventListener('click', e=>{ const r = e.target.closest('.pp-row:not(.pp-head)'); if(r) r.dataset.add ? addIt() : pick(r.dataset.v); });
+  list.addEventListener('click', e=>{ const r = e.target.closest('.pp-row:not(.pp-head):not(.pp-off)'); if(r) r.dataset.add ? addIt() : pick(r.dataset.v); });
   inp.addEventListener('blur', ()=>setTimeout(()=>{ if(document.activeElement===inp) return; list.hidden = true; inp.value = label(cur); }, 150));
   // Chosen by code (b283): the box follows.
   box._set = v => { cur = v; if(document.activeElement!==inp) inp.value = label(v); };
@@ -17422,19 +17617,35 @@ async function viewAsModal(){
     <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Close</button></div>`); return; }
   vaDraw();
 }
+/* b417: the places as a searchable drop-down with the app's hierarchy
+   (season › region › event). Only the role's own kind can be picked; the
+   levels above it stay as headings, so typing "Delhi" keeps Delhi's events. */
 function vaPlaces(kind){
-  const P = VA.D.places, sName = id => (P.seasons.find(s=>s.id===id)||{}).name || '';
-  const rOf = id => P.regions.find(r=>r.id===id) || {};
-  if(kind==='season') return P.seasons.map(s=>({id:s.id, label:s.name}));
-  if(kind==='region') return P.regions.map(r=>({id:r.id, label:r.name + ' · ' + sName(r.seasonId)}));
-  if(kind==='event') return P.events.map(e=>({id:e.id, label:e.name + ' · ' + (rOf(e.regionId).name||'') + ' · ' + sName(rOf(e.regionId).seasonId)}));
-  return [];
+  const P = VA.D.places, sOf = id => P.seasons.find(s=>s.id===id) || {}, rOf = id => P.regions.find(r=>r.id===id) || {};
+  const out = [];
+  if(kind==='season') return P.seasons.map(s=>({v:s.id, l:s.name, kind:'season', label:s.name}));
+  P.seasons.forEach(s=>{
+    const regs = P.regions.filter(r=>r.seasonId===s.id);
+    const evs = r => P.events.filter(e=>e.regionId===r.id);
+    const shownRegs = kind==='event' ? regs.filter(r=>evs(r).length) : regs;
+    if(!shownRegs.length) return;
+    out.push({v:'s:'+s.id, l:s.name, kind:'season', off:true});
+    shownRegs.forEach(r=>{
+      if(kind==='region'){ out.push({v:r.id, l:r.name, kind:'region', up:[s.name], upIds:['s:'+s.id], label:r.name + ' · ' + s.name}); return; }
+      out.push({v:'r:'+r.id, l:r.name, kind:'region', off:true, up:[s.name], upIds:['s:'+s.id]});
+      evs(r).forEach(e=>out.push({v:e.id, l:e.name, kind:'event', up:[r.name, s.name], upIds:['r:'+r.id, 's:'+s.id],
+        label:e.name + ' · ' + r.name + ' · ' + s.name}));
+    });
+  });
+  out.forEach(x=>{ if(x.label) x.shown = x.label; });
+  return out;
 }
 function vaDraw(){
   const D = VA.D, q = fold(VA.q.trim());
-  const role = D.roles.find(r=>r.role===VA.role) || D.roles[0], places = vaPlaces(role.kind);
-  if(places.length && !places.some(p=>p.id===VA.placeId)) VA.placeId = places[0].id;
-  const ppl = D.people.filter(p=>!q || (p.name + ' ' + p.email + ' ' + p.roles.join(' ')).toLowerCase().normalize('NFD').replace(FOLD_RE,'').includes(q));
+  const role = D.roles.find(r=>r.role===VA.role) || D.roles[0], items = vaPlaces(role.kind), places = items.filter(x=>!x.off);
+  if(places.length && !places.some(p=>p.v===VA.placeId)) VA.placeId = places[0].v;
+  const curP = places.find(p=>p.v===VA.placeId);
+  const ppl = D.people.filter(p=>!q || (p.name + ' ' + p.email + ' ' + p.roles.map(r=>typeof r==='string' ? r : (r.roleName||'') + ' ' + (r.place||'')).join(' ')).toLowerCase().normalize('NFD').replace(FOLD_RE,'').includes(q));
   const opt = (v,l,sel) => `<option value="${esc(v)}" ${sel?'selected':''}>${esc(l)}</option>`;
   openModal(`
     ${mHead('View as')}
@@ -17443,22 +17654,22 @@ function vaDraw(){
         Only this browser tab changes, and anything done while viewing is done as them, in practice only.</div>
       <div class="cash-sub">A role, at a place</div>
       <div class="va-pick">
-        <select id="vaRole">${D.roles.map(r=>opt(r.role, r.name, r.role===role.role)).join('')}</select>
-        ${places.length ? `<select id="vaPlace">${places.map(p=>opt(p.id, p.label, p.id===VA.placeId)).join('')}</select>` : '<span class="muted-note">Everywhere</span>'}
+        <span class="va-role">${comboHTML('vaRoleC', role.name, 'Search roles')}</span>
+        ${places.length ? `<span class="va-place">${comboHTML('vaPlaceC', curP ? curP.label : '', 'Search for a season, region or event')}</span>` : '<span class="muted-note">Everywhere</span>'}
         <button class="btn btn-primary btn-sm" id="vaGo">View</button>
       </div>
       <div class="cash-sub">A person</div>
       <input type="search" id="vaQ" class="fin-q" placeholder="Search names, emails or roles" value="${esc(VA.q)}">
       <div class="va-list">${ppl.map(p=>`<button type="button" class="va-person" data-email="${esc(p.email)}" data-name="${esc(p.name)}">
-          <b>${esc(p.name)}</b> <span class="muted-note">${esc(p.email)}</span><div class="muted-note">${p.roles.map(esc).join(' · ')}</div></button>`).join('')
+          <b>${esc(p.name)}</b> <span class="muted-note">${esc(p.email)}</span><div class="muted-note">${p.roles.map(r=>esc(typeof r==='string' ? r : (r.roleName || r.role || '') + (r.place ? ' at ' + r.place : ''))).join(' · ')}</div></button>`).join('')
         || '<div class="cash-empty">No one matches.</div>'}</div>
     </div>
     <div class="m-foot">${VIEW_AS.get() ? '<button class="btn btn-ghost" data-act="viewstop">Stop viewing</button>' : ''}
       <button class="btn btn-ghost" onclick="closeModal()">Close</button></div>`);
-  $('#vaRole').addEventListener('change', e=>{ VA.role = e.target.value; VA.placeId = ''; vaDraw(); });
-  const pl = $('#vaPlace'); if(pl) pl.addEventListener('change', e=>{ VA.placeId = e.target.value; });
+  comboBind('vaRoleC', D.roles.map(r=>({v:r.role, l:r.name})), role.role, v=>{ if(v===VA.role) return; VA.role = v; VA.placeId = ''; vaDraw(); });
+  if(places.length) comboBind('vaPlaceC', items, VA.placeId, v=>{ VA.placeId = v; });
   $('#vaGo').addEventListener('click', ()=>{
-    const p = places.find(x=>x.id===VA.placeId);
+    const p = places.find(x=>x.v===VA.placeId);
     viewAsStart({role:role.role, placeId: places.length ? VA.placeId : '', label: role.name + (p ? ' · ' + p.label : '')});
   });
   const qi = $('#vaQ');
@@ -20139,11 +20350,11 @@ function donationModal(edit){
         <div class="field"><label>Name (optional)</label><input id="cname" type="text"></div>
         <div class="field"><label>Phone (optional)</label><input id="cphone" type="tel" placeholder="+48 123 456 789 (include the +)"></div>
       </div>
-      <div class="field"><label>CHANGE <b>WE</b> OWE <span class="muted-note">(optional)</span></label>
+      ${edit && Number(edit.changeamt)>0 ? `<div class="field"><label>CHANGE <b>WE</b> OWE <span class="muted-note">(optional)</span></label>
         <div class="mixrow">
           <input id="chgamt" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0">
           <select id="chgcur">${curOptions()}</select>
-        </div></div>
+        </div></div>` : ''}<!-- b410 (Gita): "Donation button does not need a change owed field"; an older donation that has some keeps it, so it can be cleared. -->
       <div class="field"><label>Comments (optional)</label><textarea id="ccomments"></textarea></div>
       <div class="field"><label>Date &amp; Time</label>
         <input id="csTs" type="datetime-local" value="${esc(toLocalInput(edit?edit.ts:new Date()))}"></div>
@@ -22086,6 +22297,128 @@ function sectionsModal(){
     }catch(e){ $('#modalErr').textContent = e.message; btn.disabled = false; btn.textContent = 'Save'; }
   });
 }
+/* ---- Titles & Sections (b412, practice; Gita, 13 Dec: "Edit sections and stock
+   title order should be one feature, and perhaps this should also be where we can
+   edit titles of books") ----
+   One window: the sections (Universal), then every title under its section, in
+   your own order (drag or arrows: Add New Stock, Transfer and Subtract Stock
+   follow it, as Stock Title Order did). Universal also moves a title to another
+   section and renames it (✎: each language's full name). Your order is yours
+   (a personal setting); sections and names are for everyone. */
+function titlesModal(){
+  const admin = isAdmin() && !invOnly(), secOn = SECTIONS_ON && isUniv();
+  const builtIn = id => id==='big' || id==='aotm' || id==='other';
+  let secs = CATS.map(k=>({id:k, name:CAT_SHORT[k], color:SEC_COLOR[k]||''}));
+  const seen = new Map();
+  inStockOrder(inRegionOrder((STATE.books||[]).filter(b=>!b.partnerId))).forEach(b=>{
+    const k = stockTitleKey(b);
+    if(!seen.has(k)) seen.set(k, {id:k, name:bookLang(b).base, cat:catOfBook(b), books:[]});
+    seen.get(k).books.push(b); });
+  let list = [...seen.values()];
+  const cat0 = {}; list.forEach(x=>{ cat0[x.id] = x.cat; });
+  const names = {}, open = new Set();
+  let secTouched = false;
+  openModal(`${mHead('Titles & Sections')}
+    <div class="m-body">
+      ${secOn ? `<div class="cash-sub">Sections</div>
+      <div class="hint">The sections books are grouped and counted in, everywhere in the app, in this order. Big Books, Adventures and Other are always there.</div>
+      <div id="secList" class="sec-list"></div>
+      <div class="rp-add"><input id="secNew" type="text" maxlength="40" placeholder="New section, e.g. Diaries"><button type="button" class="btn btn-ghost btn-sm" id="secAdd">＋ Add</button></div>` : ''}
+      <div class="cash-sub">Titles</div>
+      <div class="hint">Your own order of the titles in Add New Stock, Transfer Existing Stock and Subtract Stock: drag a title, or use the arrows. The shelf keeps its own order.${admin ? ' ✎ renames a title, for everyone.' : ''}</div>
+      <input id="tsFind" class="al-search" type="search" placeholder="Search a title">
+      <div id="soList"></div>
+      <div class="err" id="modalErr"></div>
+    </div>
+    <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" id="soSave">Save</button></div>`, true);
+  const readSecs = () => document.querySelectorAll('#secList [data-sn]').forEach(i=>{ const x = secs[Number(i.dataset.sn)]; if(x && x.name!==i.value){ x.name = i.value; secTouched = true; } });
+  const readNames = () => document.querySelectorAll('#soList [data-tn]').forEach(i=>{ names[i.dataset.tn] = i.value; });
+  function drawSecs(){
+    if(!secOn) return;
+    $('#secList').innerHTML = secs.map((x,i)=>`<div class="sec-row">
+        <span class="sec-mv"><button type="button" class="btn btn-ghost btn-xs" data-sup="${i}" ${i?'':'disabled'} title="Move up">▲</button><button type="button" class="btn btn-ghost btn-xs" data-sdn="${i}" ${i<secs.length-1?'':'disabled'} title="Move down">▼</button></span>
+        <input type="text" maxlength="40" data-sn="${i}" value="${esc(x.name)}" aria-label="Section name">
+        ${builtIn(x.id) ? '<span class="sec-sw"></span>' : `<input type="color" class="sec-sw" data-sc="${i}" value="${esc(x.color || SEC_PALETTE[0])}" title="Colour of its card">`}
+        ${builtIn(x.id) ? '<span class="sec-x"></span>' : `<button type="button" class="btn btn-ghost btn-xs sec-x" data-sdel="${i}" title="Take this section away">✕</button>`}</div>`).join('');
+  }
+  function draw(){
+    const q = fold(($('#tsFind')||{}).value || '').trim();
+    const opts = cur => secs.map(x=>`<option value="${esc(x.id)}" ${x.id===cur?'selected':''}>${esc(x.name || '(no name)')}</option>`).join('');
+    $('#soList').innerHTML = secs.map(sec=>{
+      const mine = list.filter(x=>x.cat===sec.id); if(!mine.length) return '';
+      const shown = mine.filter(x=>!q || fold(x.name).includes(q) || x.books.some(b=>fold(names[b.id]||b.name).includes(q)));
+      if(!shown.length) return '';
+      return `<div class="cash-sub ts-sec">${esc(sec.name || '(no name)')}</div><div class="so-grp" data-cat="${esc(sec.id)}">${mine.map((x,i)=>`
+        <div class="ro-row ts-row" data-id="${esc(x.id)}" ${shown.includes(x) ? '' : 'hidden'}><span class="ro-grip" title="Drag to move">⠿</span>
+          <span class="ro-name ts-name ${sec.id==='aotm'?'aotm':''}">${esc(x.name)}</span>
+          <span class="ro-btns">${admin ? `<select class="ts-cat" data-tc="${esc(x.id)}" aria-label="Section">${opts(x.cat)}</select>
+            <button type="button" class="cash-mini" data-te="${esc(x.id)}" title="Rename">✎</button>` : ''}
+            <button type="button" class="cash-mini" data-so-up="${esc(x.id)}" ${i===0?'disabled':''}>↑</button>
+            <button type="button" class="cash-mini" data-so-dn="${esc(x.id)}" ${i===mine.length-1?'disabled':''}>↓</button></span></div>
+        ${admin && open.has(x.id) ? `<div class="ts-edit">${x.books.map(b=>`<input type="text" maxlength="120" data-tn="${esc(b.id)}" value="${esc(names[b.id]!==undefined ? names[b.id] : b.name)}" aria-label="Name of ${esc(b.name)}">`).join('')}</div>` : ''}`).join('')}</div>`;
+    }).join('') || '<div class="cash-empty">No titles match.</div>';
+    const move = (id, d) => { readNames(); const x = list.find(v=>v.id===id), mine = list.filter(v=>v.cat===x.cat), j = mine.indexOf(x) + d;
+      if(j<0 || j>=mine.length) return; const y = mine[j], a = list.indexOf(x), b = list.indexOf(y); [list[a], list[b]] = [list[b], list[a]]; draw(); };
+    document.querySelectorAll('#modal [data-so-up]').forEach(b=>b.onclick=()=>move(b.dataset.soUp, -1));
+    document.querySelectorAll('#modal [data-so-dn]').forEach(b=>b.onclick=()=>move(b.dataset.soDn, 1));
+    document.querySelectorAll('#modal [data-te]').forEach(b=>b.onclick=()=>{ readNames(); const id = b.dataset.te; open.has(id) ? open.delete(id) : open.add(id); draw(); });
+    document.querySelectorAll('#modal [data-tc]').forEach(sel=>sel.onchange=()=>{ readNames(); const x = list.find(v=>v.id===sel.dataset.tc); if(x){ x.cat = sel.value; } draw(); });
+    document.querySelectorAll('#soList .so-grp').forEach(g=>makeSortable(g, order=>{
+      readNames(); const cat = g.dataset.cat, moved = order.map(id=>list.find(x=>x.id===id)).filter(Boolean);
+      let k = 0; list = list.map(x=>x.cat===cat ? moved[k++] : x); draw(); }));
+  }
+  drawSecs(); draw();
+  $('#tsFind').addEventListener('input', ()=>{ readNames(); draw(); });
+  if(secOn){
+    $('#secList').addEventListener('click', e=>{
+      const up = e.target.closest('[data-sup]'), dn = e.target.closest('[data-sdn]'), del = e.target.closest('[data-sdel]');
+      if(!up && !dn && !del) return;
+      readSecs(); readNames(); secTouched = true;
+      if(up){ const i = Number(up.dataset.sup); [secs[i-1], secs[i]] = [secs[i], secs[i-1]]; }
+      if(dn){ const i = Number(dn.dataset.sdn); [secs[i+1], secs[i]] = [secs[i], secs[i+1]]; }
+      if(del){ const i = Number(del.dataset.sdel), x = secs[i]; secs.splice(i, 1); list.forEach(t=>{ if(t.cat===x.id) t.cat = 'other'; }); }
+      drawSecs(); draw();
+    });
+    $('#secList').addEventListener('change', e=>{ const c = e.target.closest('[data-sc]'); if(c){ secs[Number(c.dataset.sc)].color = c.value; secTouched = true; } });
+    $('#secList').addEventListener('input', e=>{ if(e.target.closest('[data-sn]')){ readSecs(); readNames(); draw(); } });
+    $('#secAdd').addEventListener('click', ()=>{
+      readSecs(); readNames(); const n = $('#secNew').value.replace(/\s+/g, ' ').trim(); if(!n) return;
+      if(secs.some(x=>x.name.toLowerCase()===n.toLowerCase())){ $('#modalErr').textContent = 'There is a section called ' + n + ' already.'; return; }
+      const used = new Set(secs.map(x=>x.color));
+      secs.push({id:'new:' + Date.now().toString(36), name:n, color:SEC_PALETTE.find(c=>!used.has(c)) || SEC_PALETTE[0]});
+      secTouched = true; $('#secNew').value = ''; $('#modalErr').textContent = ''; drawSecs(); draw();
+    });
+  }
+  $('#soSave').addEventListener('click', async ()=>{
+    readSecs(); readNames();
+    if(secOn && secs.some(x=>!x.name.trim())) return $('#modalErr').textContent = 'Every section needs a name.';
+    const renamed = Object.keys(names).filter(id=>{ const b = bookById(id); return b && names[id].replace(/\s+/g,' ').trim() !== b.name; });
+    if(renamed.some(id=>!names[id].trim())) return $('#modalErr').textContent = 'Every title needs a name.';
+    const btn = $('#soSave'); btn.disabled = true; btn.textContent = 'Saving…';
+    try{
+      await STOCK_ORDER.set(list.map(x=>x.id));
+      const recat = admin ? list.filter(x=>x.cat!==cat0[x.id]) : [];
+      if(admin && (secTouched || recat.length || renamed.length)){
+        let idOf = {};
+        if(secOn && secTouched){
+          const sent = secs.map(x=>({id: x.id.startsWith('new:') ? 'new' : x.id, name:x.name.trim(), color:x.color||''}));
+          const saved = (await post({action:'setSections', sections:sent})).result || [];
+          secs.forEach((x,i)=>{ idOf[x.id] = (saved[i]||{}).id || x.id; });
+        }
+        const todo = {};
+        recat.forEach(x=>x.books.forEach(b=>{ todo[b.id] = {cat: idOf[x.cat] || x.cat}; }));
+        renamed.forEach(id=>{ todo[id] = Object.assign(todo[id] || {}, {name: names[id].replace(/\s+/g,' ').trim()}); });
+        for(const id of Object.keys(todo)){
+          const b = bookById(id); if(!b) continue;
+          await post({action:'renameBook', bookId:id, name: todo[id].name || b.name, cat: todo[id].cat || catOfBook(b)});
+        }
+        await pull();
+      }
+      closeModal(); toast('Saved');
+    }catch(e){ $('#modalErr').textContent = e.message; btn.disabled = false; btn.textContent = 'Save'; }
+  });
+}
 function stockTitles(ctx){
   const groups = new Set((ctx.st.partners||[]).filter(p=>String(p.regionId)===String(ctx.regionId)).map(p=>p.partnerId));
   const carried = stockBooks(ctx), seen = new Set(carried.map(b=>b.id));
@@ -23813,9 +24146,9 @@ const bookGrids = () => [...document.querySelectorAll('#invGrid, .stat-grid[data
    Only where two or more sections have cards. */
 function secHeads(g){
   g.querySelectorAll(':scope > .sec-h').forEach(h=>h.remove());
-  /* Once the sections have been set in Edit Sections; not while arranging,
+  /* Once the sections have been set in Edit Sections; while arranging too (b412),
      where the books are moved in your own order across the whole shelf. */
-  if(!SECTIONS_ON || !STATE || !STATE.sectionsSet || arrOn(g)) return;
+  if(!SECTIONS_ON || !STATE || !STATE.sectionsSet) return;   // b412: shown while arranging too (Gita)
   const cards = [...g.querySelectorAll(':scope > [data-id]')];
   const books = cards.filter(c=>c.dataset.id!==DONATION_ID);
   const rank = c => secRank(bookById(c.dataset.id));
@@ -23882,6 +24215,7 @@ function arrangeUI(){
     ${canHideHere() ? `<button type="button" class="btn btn-ghost btn-sm" data-act="arrhidden">Hidden here${hiddenHere().size?' ('+hiddenHere().size+')':''}</button>` : ''}
     ${MY_ORDER.get().length ? '<button type="button" class="btn btn-ghost btn-sm" data-act="arrreset">Use the shared order</button>' : ''}
     <button type="button" class="btn btn-ghost btn-sm" data-act="arraz">Reset</button>
+    ${TITLES_ON && BOOK_ORDER_ON && isAdmin() ? '<button type="button" class="btn btn-ghost btn-sm" data-act="bookorder">⇅ Book Order</button>' : ''}
     <button type="button" class="btn btn-primary btn-sm" data-act="arrange">Done</button>`;
 }
 /* The new order of the titles on this shelf, folded into the whole catalogue:
@@ -23947,12 +24281,17 @@ function makeShelfSortable(grid){
      book passes, and it clicks into the place where it is dropped. Cards keep
      swapping. */
   const asList = () => !!grid.closest('.list-view');
+  /* b412 (Gita: "When rearranging book order, the categorizations should still show"): the section
+     headings stay while arranging, so a book is only swapped with another of its own section. */
+  const sameSec = o => !grid.querySelector(':scope > .sec-h') || o.dataset.id===DONATION_ID || card.dataset.id===DONATION_ID
+    || catOfBook(bookById(o.dataset.id))===catOfBook(bookById(card.dataset.id));
   function follow(){
     card.style.left = (x - dx) + 'px'; card.style.top = (y - dy) + 'px';
     if(asList()){
       let row = document.elementFromPoint(x, y);
       while(row && row.parentNode!==grid) row = row.parentNode;
       if(!row || row===gap || row===card || !row.dataset.id) return;
+      if(!sameSec(row)) return;   // b412: a book stays in its own section
       const r = row.getBoundingClientRect();
       if(y < r.top + r.height/2){ if(gap.nextSibling!==row) grid.insertBefore(gap, row); }
       else if(gap.previousSibling!==row) grid.insertBefore(gap, row.nextSibling);
@@ -23961,7 +24300,7 @@ function makeShelfSortable(grid){
     let over = document.elementFromPoint(x, y);
     while(over && over.parentNode!==grid) over = over.parentNode;
     if(over===gap) over = null;
-    const next = over && over!==card && over.dataset.id ? over : (over ? target : null);
+    const next = over && over!==card && over.dataset.id && sameSec(over) ? over : (over ? target : null);
     if(next===target) return;
     if(target) target.classList.remove('arr-target');
     target = next;
@@ -25332,7 +25671,7 @@ function srepIsoDay(t){ const d = new Date(t); return isNaN(d) ? '' : d.getFullY
 function stockRepCalc(sc, ov, date){
   ov = ov || {}; const O = ov.o || {}, L = ov.l || {};
   const inS = l => sc.locs.has(String(l||'')) || sc.ships.has(String(l||''));
-  const inflow = [], sent = {}, sold = {}, gifts = {}, left = {};
+  const inflow = [], sent = {}, sold = {}, gifts = {}, left = {}, outs = [];
   let first = 0;
   (STATE.stockMoves||[]).forEach(m=>{
     const q = Math.round(Number(m && m.qty) || 0), b = m && String(m.bookId||'');
@@ -25344,22 +25683,29 @@ function stockRepCalc(sc, ov, date){
     }
     const ti = inS(m.toLoc), fi = inS(m.fromLoc);
     if(ti && !fi) inflow.push({b, q, t});
-    else if(fi && !ti) sent[b] = (sent[b]||0) + q;
+    else if(fi && !ti){ sent[b] = (sent[b]||0) + q; outs.push({b, q, t}); }
   });
   inflow.forEach(x=>{ if(!first || x.t < first) first = x.t; });
   const day = /^\d{4}-\d{2}-\d{2}$/.test(date||'') ? date : (/^\d{4}-\d{2}-\d{2}$/.test(ov.d||'') ? ov.d : (first ? srepIsoDay(first) : ''));
-  let cut = Infinity;
-  if(day){ const [y, mo, d] = day.split('-').map(Number); cut = new Date(y, mo-1, d+1).getTime(); }
+  let cut = Infinity, start = -Infinity;
+  if(day){ const [y, mo, d] = day.split('-').map(Number); cut = new Date(y, mo-1, d+1).getTime(); start = new Date(y, mo-1, d).getTime(); }
   const autoO = {}, autoL = {};
   inflow.forEach(x=>{ const T = x.t < cut ? autoO : autoL; T[x.b] = (T[x.b]||0) + x.q; });
+  /* b413 Stock Markers: a marker is the stock at the start of its day: what had come in by the end of
+     that day, less what was sold, gifted or sent on before it. Sales count from that day on. */
+  const before = {};
   const uncat = {big:0, aotm:0};
   (STATE.sales||[]).forEach(s=>{
     if(!s || !sc.locs.has(String(s.location||''))) return;
-    if(s.type==='UNCAT'){ uncat.big += Number(s.qty)||0; uncat.aotm += Number(s.aqty)||0; return; }
+    const t = new Date(s.ts || 0).getTime() || 0, early = t < start;
+    if(s.type==='UNCAT'){ if(!early){ uncat.big += Number(s.qty)||0; uncat.aotm += Number(s.aqty)||0; } return; }
     if((s.type!=='SALE' && s.type!=='PREORDER') || !s.bookId) return;
     const b = String(s.bookId), n = Math.max(1, Math.round(Number(s.qty)||1));
+    if(early){ before[b] = (before[b]||0) + n; return; }
     if(isGift(s)) gifts[b] = (gifts[b]||0) + n; else sold[b] = (sold[b]||0) + n;   // pre-orders count as sold
   });
+  outs.forEach(x=>{ if(x.t < start) before[x.b] = (before[x.b]||0) + x.q; });
+  Object.keys(before).forEach(b=>{ if(autoO[b]) autoO[b] = Math.max(0, autoO[b] - before[b]); });
   sc.locs.forEach(l=>{ (STATE.inventory||[]).forEach(i=>{ if(i && String(i.location)===l && Number(i.qty)) left[i.bookId] = (left[i.bookId]||0) + Number(i.qty); }); });
   const ids = new Set([].concat(Object.keys(autoO), Object.keys(autoL), Object.keys(sold), Object.keys(gifts), Object.keys(left), Object.keys(O), Object.keys(L)));
   const rows = [...ids].filter(b=>bookById(b)).map(b=>{
@@ -25386,9 +25732,9 @@ function srepDayWords(iso){
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||''); if(!m) return '';
   try{ return new Date(Number(m[1]), Number(m[2])-1, Number(m[3])).toLocaleDateString(LOCALE, {month:'short', day:'numeric', year:'numeric'}); }catch(e){ return iso; }
 }
-function stockReportText(sc, R){
+function stockReportText(sc, R, mk){
   const out = ['📦 *Stock Report — ' + sc.name + '*'];
-  if(R.day) out.push('Opening stock as of ' + srepDayWords(R.day));
+  if(R.day) out.push(((mk && mk.n) || 'Opening Stock') + ' as of ' + srepDayWords(R.day));
   out.push('', '*All Books*: ' + R.all.brought + ' Brought · ' + R.all.sold + ' Sold (' + srepPct(R.all) + ')' + (R.all.gifts ? ' · ' + R.all.gifts + ' Gift' + (R.all.gifts===1?'':'s') : '') + ' · ' + srepDistPct(R.all) + ' Distributed');
   CATS.forEach(k=>{
     const K = R.kinds[k]; if(!K || !(K.brought || K.sold || K.gifts || K.left)) return;
@@ -25402,10 +25748,23 @@ function stockReportText(sc, R){
   });
   return out.join('\n');
 }
+/* Stock Markers (b413, practice; Gita: "Set opening stock should be 'Set Stock Marker'. I should be
+   able to set multiple markers and name them"). The opening stock is the first marker, always there;
+   each other one has its own name and day. The report shows the place as of the marker chosen. */
+const SREP_MARK = {};
+function stockMarks(place){
+  const raw = ((STATE.stockMarks||{})[place] || []).slice();
+  let open = raw.find(x=>x.id==='open');
+  if(!open){ const o = (STATE.openStock||{})[place] || {}; open = {id:'open', n:'', d:o.d||'', o:o.o||{}, l:o.l||{}}; }
+  const rest = raw.filter(x=>x.id!=='open').sort((a,b)=>String(a.d||'').localeCompare(String(b.d||'')) || String(a.n).localeCompare(String(b.n)));
+  return [Object.assign({}, open, {n: open.n || 'Opening Stock'})].concat(rest);
+}
+function stockMarkNow(place){ const all = stockMarks(place); return all.find(x=>x.id===SREP_MARK[place]) || all[0]; }
 function stockReportModal(){
   if(!STATE) return;
   const sc = stockRepScope();
-  const ov = (STATE.openStock||{})[sc.place] || {};
+  const marks = stockMarks(sc.place), mk = stockMarkNow(sc.place), isOpen = mk.id==='open';
+  const ov = mk;
   const R = stockRepCalc(sc, ov);
   // b378 (Gita): no Sent on or Left; % Distributed beside % Sold.
   const cols = ['Brought','Sold','Gifts','% Sold','% Distributed'];
@@ -25425,9 +25784,11 @@ function stockReportModal(){
   const canShare = typeof navigator !== 'undefined' && !!navigator.share;
   openModal(`${mHead('Stock Report — ' + sc.name)}
     <div class="m-body srep-body">
-      <div class="srep-open"><span>${R.day ? 'Opening stock as of <b>' + esc(srepDayWords(R.day)) + '</b>' : 'No stock has come here yet.'}${R.edits ? ' · <span class="srep-ed">' + R.edits + ' number' + (R.edits===1?'':'s') + ' typed over</span>' : ''}</span>
-        <button class="btn btn-sm" id="srepSet">✏️ Set Opening Stock</button></div>
-      <div class="hint">Brought = opening stock + stock added later. % Sold counts sold books only (pre-orders included); gifts are shown beside it.</div>
+      <div class="srep-marks"><label class="fld srep-mk">Stock marker
+          <select id="srepMark">${marks.map(x=>`<option value="${esc(x.id)}" ${x.id===mk.id?'selected':''}>${esc(x.n)}${x.d ? ' · ' + esc(srepDayWords(x.d)) : ''}</option>`).join('')}</select></label>
+        <span class="srep-mbtns"><button class="btn btn-sm" id="srepSet">✏️ Set Stock Marker</button><button class="btn btn-sm btn-ghost" id="srepNew">＋ New Marker</button></span></div>
+      <div class="srep-open"><span>${R.day ? '<b>' + esc(mk.n) + '</b> as of <b>' + esc(srepDayWords(R.day)) + '</b>' : 'No stock has come here yet.'}${R.edits ? ' · <span class="srep-ed">' + R.edits + ' number' + (R.edits===1?'':'s') + ' typed over</span>' : ''}</span></div>
+      <div class="hint">Brought = ${isOpen ? 'opening stock' : 'the stock at this marker'} + stock added later.${isOpen ? '' : ' Sales count from the marker\'s day on.'} % Sold counts sold books only (pre-orders included); gifts are shown beside it.</div>
       <div class="srep-scroll"><table class="srep srep-sum">${head('')}<tbody><tr class="srep-all"><th>All Books</th>${cells(R.all)}</tr>${kindRows}</tbody></table></div>
       ${dist}
       ${titleTables}
@@ -25437,8 +25798,10 @@ function stockReportModal(){
       ${canShare ? `<button class="btn btn-teal" id="srepShare">Send…</button>` : ''}
       <button class="btn btn-primary" id="srepCopy">📋 Copy Report</button>
     </div>`, true);
-  const text = () => nfStrip(stockReportText(sc, R));
-  $('#srepSet').onclick = () => openStockModal();
+  const text = () => nfStrip(stockReportText(sc, R, mk));
+  $('#srepSet').onclick = () => openStockModal(mk.id);
+  $('#srepNew').onclick = () => openStockModal('');
+  $('#srepMark').onchange = e => { SREP_MARK[sc.place] = e.target.value; stockReportModal(); };
   $('#srepCopy').onclick = async () => {
     try{ if(navigator.clipboard){ await navigator.clipboard.writeText(text()); toast('Report copied'); return; } throw new Error('no clipboard'); }
     catch(e){ $('#modalErr').textContent = 'Copying was not available on this device.'; }
@@ -25446,12 +25809,15 @@ function stockReportModal(){
   const sb = $('#srepShare');
   if(sb) sb.onclick = async () => { try{ await navigator.share({ text: text() }); } catch(e){ if(e && e.name!=='AbortError') $('#modalErr').textContent = 'Sharing was not available — copy it instead.'; } };
 }
-function openStockModal(){
+function openStockModal(markId){
   const sc = stockRepScope();
-  const saved = (STATE.openStock||{})[sc.place] || {};
+  const isNew = !markId, mark = isNew ? 'm' + Date.now().toString(36).slice(-8) : markId, isOpen = mark==='open';
+  const saved = isNew ? {} : (stockMarks(sc.place).find(x=>x.id===mark) || {});
+  let mname = isNew ? '' : (isOpen ? (saved.n==='Opening Stock' ? '' : saved.n) : saved.n) || '';
   // What is typed so far, kept across redraws (a changed date, an added title).
   const ed = {o:Object.assign({}, saved.o||{}), l:Object.assign({}, saved.l||{})};
   let date = /^\d{4}-\d{2}-\d{2}$/.test(saved.d||'') ? saved.d : '', dateTouched = !!date;
+  if(isNew){ date = srepIsoDay(Date.now()); dateTouched = true; }   // b413: a new marker starts on today
   const extra = new Set();
   const draw = () => {
     const R = stockRepCalc(sc, {d:date, o:ed.o, l:ed.l});
@@ -25462,19 +25828,21 @@ function openStockModal(){
       const auto = f==='o' ? r.autoO : r.autoL;
       return `<span class="os-cell${edited ? ' os-edited' : ''}"><input type="number" min="0" step="1" inputmode="numeric" class="os-in" data-b="${esc(r.b)}" data-f="${f}" data-auto="${auto}" value="${edited ? ed[f][r.b] : auto}" aria-label="${esc(r.name)} ${f==='o' ? 'opening stock' : 'added later'}"><button type="button" class="os-reset" data-b="${esc(r.b)}" data-f="${f}" title="Put the app's number back (${auto})"${edited ? '' : ' hidden'}>↺</button></span>`; };
     const groups = CATS.map(k=>[k, R.rows.filter(r=>r.cat===k)]).filter(g=>g[1].length);
-    openModal(`${mHead('Set Opening Stock — ' + sc.name)}
+    openModal(`${mHead((isNew ? 'New Stock Marker' : 'Set Stock Marker') + ' — ' + sc.name)}
       <div class="m-body">
-        <div class="hint">The app fills in every number from the books it has seen arrive here. Type over any number to change it; ↺ puts the app's number back. This is for the Stock Report only: the books on the shelf do not change.</div>
-        <label class="fld">Opening date <span class="muted-note">stock that arrived after this day counts as added later</span>
+        <label class="fld">Name of the marker <input type="text" id="osName" maxlength="60" value="${esc(mname)}" placeholder="${isOpen ? 'Opening Stock' : 'e.g. Stock for Delhi day 2'}"></label>
+        <div class="hint">The app fills in every number from the books it has seen ${isOpen ? 'arrive here' : 'here by the marker\'s day, less what was sold or sent on before it'}. Type over any number to change it; ↺ puts the app's number back. This is for the Stock Report only: the books on the shelf do not change.</div>
+        <label class="fld">Marker date <span class="muted-note">stock that arrived after this day counts as added later</span>
           <input type="date" id="osDate" value="${esc(R.day||'')}"></label>
-        <div class="srep-scroll"><table class="srep os-tab"><thead><tr><th>Title</th><th>Opening stock</th><th>Added later</th></tr></thead><tbody>
+        <div class="srep-scroll"><table class="srep os-tab"><thead><tr><th>Title</th><th>${isOpen ? 'Opening stock' : 'Stock at marker'}</th><th>Added later</th></tr></thead><tbody>
         ${groups.map(([k, rs])=>`<tr class="os-kind"><th colspan="3">${esc(CAT_SHORT[k] || k)}</th></tr>` + rs.map(r=>`<tr><th>${esc(r.name)}</th><td>${inp(r,'o')}</td><td>${inp(r,'l')}</td></tr>`).join('')).join('') || '<tr><td colspan="3" class="cash-empty">No books have come here yet. Add a title below.</td></tr>'}
         </tbody></table></div>
         ${others.length ? `<label class="fld">Add a title the app has not seen here
           <select id="osAdd"><option value="">Choose a title…</option>${others.map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}</select></label>` : ''}
         <div class="err" id="modalErr"></div>
       </div>
-      <div class="m-foot"><button class="btn btn-ghost" id="osCancel">Cancel</button><button class="btn btn-primary" id="osSave">Save</button></div>`, true);
+      <div class="m-foot">${!isNew && !isOpen ? '<button class="btn btn-ghost os-del" id="osDel">Take away</button>' : ''}<button class="btn btn-ghost" id="osCancel">Cancel</button><button class="btn btn-primary" id="osSave">Save</button></div>`, true);
+    const nEl = $('#osName'); if(nEl) nEl.addEventListener('input', ()=>{ mname = nEl.value; });
     const keep = el => { const f = el.dataset.f, b = el.dataset.b, v = el.value.trim();
       if(v === '' || Number(v) === Number(el.dataset.auto) && !Object.prototype.hasOwnProperty.call(ed[f], b)) { delete ed[f][b]; }
       else if(/^\d+$/.test(v)) ed[f][b] = Number(v);
@@ -25496,12 +25864,25 @@ function openStockModal(){
     $('#osSave').onclick = () => {
       const bad = [...document.querySelectorAll('#modal .os-in')].find(el=>el.value.trim()!=='' && !/^\d+$/.test(el.value.trim()));
       if(bad){ $('#modalErr').textContent = 'Use whole numbers only.'; bad.focus(); return; }
+      const name = String(mname||'').replace(/\s+/g,' ').trim();
+      if(!isOpen && !name){ $('#modalErr').textContent = 'Give the marker a name, e.g. Day 2.'; $('#osName').focus(); return; }
+      if(!isOpen && !dateTouched && !date){ $('#modalErr').textContent = 'Choose the marker\'s date.'; $('#osDate').focus(); return; }
       const v = {d: dateTouched ? date : '', o:ed.o, l:ed.l};
-      commit({action:'openStock', place:sc.place, date:v.d, o:v.o, l:v.l},
-        st=>{ st.openStock = Object.assign({}, st.openStock||{}); st.openStock[sc.place] = JSON.parse(JSON.stringify(v)); },
-        'Opening stock saved', {keepOpen:true});
+      const put = st=>{ if(isOpen){ st.openStock = Object.assign({}, st.openStock||{}); st.openStock[sc.place] = JSON.parse(JSON.stringify(v)); }
+        st.stockMarks = Object.assign({}, st.stockMarks||{});
+        const list = (st.stockMarks[sc.place] || []).filter(x=>x.id!==mark);
+        list.push(Object.assign({id:mark, n:name}, JSON.parse(JSON.stringify(v)))); st.stockMarks[sc.place] = list; };
+      commit({action:'openStock', place:sc.place, mark, name, date:v.d, o:v.o, l:v.l}, put,
+        isOpen ? 'Opening stock saved' : 'Stock marker saved', {keepOpen:true});
+      SREP_MARK[sc.place] = mark;
       stockReportModal();
     };
+    const del = $('#osDel');
+    if(del) del.onclick = async () => { if(!(await askSure('Take away the stock marker “' + (saved.n||'') + '”?', 'Take away'))) return;
+      commit({action:'openStock', place:sc.place, mark, name:saved.n||'', remove:true},
+        st=>{ st.stockMarks = Object.assign({}, st.stockMarks||{}); st.stockMarks[sc.place] = (st.stockMarks[sc.place]||[]).filter(x=>x.id!==mark); },
+        'Stock marker taken away', {keepOpen:true});
+      delete SREP_MARK[sc.place]; stockReportModal(); };
   };
   draw();
 }
@@ -25933,6 +26314,15 @@ const swEdge = label => SW_EDGES[swIndex(label)];
 function swListOf(st, regionId){
   return (st.holders||[]).filter(h=>String(h.regionId)===String(regionId));
 }
+/* b414 (Gita: "Use custodian names for sub-warehouses. Replace generic labels such as 'Sub-warehouse 1'
+   with the name of the devotee holding the books"): shown by the devotee's name, practice first. The
+   SWn label stays underneath only for each one's colour. A short form (first name) where room is tight. */
+const SW_NAMES_ON = PRACTICE;
+function swShown(label, name, short){
+  const n = String(name||'').trim();
+  if(!SW_NAMES_ON || !n) return label;
+  return short ? n.split(/\s+/)[0] : n;
+}
 function swLabel(holderId, st){
   st = st || STATE;
   const h = (st.holders||[]).find(x=>x.holderId===holderId); if(!h) return '';
@@ -26117,6 +26507,7 @@ function transferStockModal(opts){
       <div class="xf-return"><button type="button" class="btn btn-ghost btn-sm" id="xfIn">⬇ Transfer In</button>
         <button type="button" class="btn btn-ghost btn-sm" id="xfOut">⬆ Transfer Out</button>
         <button type="button" class="btn btn-gold btn-sm" id="xfReturn">↩ Return all to warehouse</button>
+        ${LOADS_ON && CUR_LEVEL==='event' && CUR_LOC ? '<button type="button" class="btn btn-ghost btn-sm" id="xfLoads">🚚 Several loads</button>' : ''}
         <span class="muted-note">Everything at an event back to its region’s warehouse, or at a region back to Global Level.</span></div>
       <div class="field"><label>Transfer From</label>${placePickerHTML('xfFrom')}</div>
       <div class="field"><label>Transfer To</label>${placePickerHTML('xfTo')}
@@ -26131,6 +26522,8 @@ function transferStockModal(opts){
       <button class="btn btn-primary" id="xfGo" disabled>Transfer</button>
     </div>`, true);
 
+  // b415: several cars, each to its own place, from the event you are at.
+  const xl = $('#xfLoads'); if(xl) xl.onclick = () => { const here = CUR_LOC; closeModal(); loadsModal(here); };
   const fromPick = bindPlacePicker('xfFrom', places, opts.fromLoc || '', p=>{ loadFrom(p); });
   const toPick   = bindPlacePicker('xfTo', places, opts.toLoc || '', ()=>{ sws = null; draw(); });
   warmSeasons();
@@ -26387,7 +26780,7 @@ function transferStockModal(opts){
       put.push(book.id);
     });
     const from = esc(placeLabel(fromPick.value));
-    bulk.msg = (put.length ? `<div class="hint">✓ ${put.length} title${put.length===1?'':'s'} put in the table below${multiDst && sws.length>1 ? ', all going to '+esc(sws[0].label) : ''}. Check the numbers, then transfer.</div>` : '')
+    bulk.msg = (put.length ? `<div class="hint">✓ ${put.length} title${put.length===1?'':'s'} put in the table below${multiDst && sws.length>1 ? ', all going to '+esc(swShown(sws[0].label, sws[0].holderId ? sws[0].name : typed['swn:'+sws[0].key])) : ''}. Check the numbers, then transfer.</div>` : '')
       + (short.length ? `<div class="warn">More than there is at ${from}:<br>${short.join('<br>')}</div>` : '')
       + (none.length ? `<div class="warn">None of these at ${from}, so left out:<br>${none.map(esc).join('<br>')}</div>` : '')
       + (missing.length ? `<div class="warn">Not recognised, so left out (check the spelling):<br>${missing.map(esc).join('<br>')}</div>` : '')
@@ -26401,7 +26794,7 @@ function transferStockModal(opts){
     relabel();
     return `<div class="xf-sws">${sws.map((s,i)=>`
       <div class="xf-sw" style="background:${SW_TINTS[(Number(String(s.label).slice(2))-1)%SW_TINTS.length]||SW_TINTS[0]}">
-        <div class="xf-sw-h"><b>${esc(s.label)}</b>${s.holderId?' <span class="muted-note">already storing books for this region</span>':''}
+        <div class="xf-sw-h"><b>${esc(SW_NAMES_ON && !s.holderId && !typed['swn:'+s.key] ? 'New sub-warehouse' : swShown(s.label, s.holderId ? s.name : typed['swn:'+s.key]))}</b>${s.holderId?' <span class="muted-note">already storing books for this region</span>':''}
           ${sws.length>1?`<button type="button" class="sp-x" data-swdrop="${esc(s.key)}" title="Leave out of this transfer">✕</button>`:''}</div>
         ${s.holderId
           ? `<div class="xf-sw-who">${esc(s.name)}${s.phone?' · '+esc(s.phone):''}</div>`
@@ -26431,11 +26824,11 @@ function transferStockModal(opts){
     if(multiSrc){
       cols = `minmax(96px,1fr) 44px ${srcs.map(()=>'38px 50px').join(' ')} 44px`;
       head = `<span>Title</span><span>Total</span>${srcs.map((s,i)=>
-        `<span title="${esc(s.name)}">${esc(s.label)}</span><span style="background:${tint(i)}">Move</span>`).join('')}<span>Left</span>`;
+        `<span title="${esc(s.name)}">${esc(s.label==='WH' ? 'WH' : swShown(s.label, s.name, true))}</span><span style="background:${tint(i)}">Move</span>`).join('')}<span>Left</span>`;
     }else if(multiDst){
       cols = `minmax(96px,1fr) 44px ${sws.map(()=>'52px').join(' ')} 44px`;
       head = `<span>Title</span><span>Avail</span>${sws.map((s,i)=>
-        `<span title="${esc(s.holderId?s.name:(typed['swn:'+s.key]||s.label))}" style="background:${tint(i)}">@${esc(s.label)}</span>`).join('')}<span>Left</span>`;
+        `<span title="${esc(s.holderId?s.name:(typed['swn:'+s.key]||s.label))}" style="background:${tint(i)}">@${esc(swShown(s.label, s.holderId ? s.name : typed['swn:'+s.key], true))}</span>`).join('')}<span>Left</span>`;
     }else{
       cols = `minmax(96px,1fr) 50px 64px 50px`;
       head = `<span>Title</span><span>Avail</span><span>Move</span><span>Left</span>`;
@@ -26449,10 +26842,10 @@ function transferStockModal(opts){
       const total = srcs.reduce((t,s)=>t+fromCtx.qty(s.loc,b.id),0);
       const lines = multiSrc
         ? srcs.map((s,i)=>{ const have = fromCtx.qty(s.loc,b.id); return have>0 ? `<div class="xf-line" style="background:${tint(i)}">
-            <span class="xf-line-l"><b>${esc(s.label)}</b> ${esc(s.name)}</span><span class="xf-line-n">${have} here</span>
+            <span class="xf-line-l">${SW_NAMES_ON && s.label!=='WH' ? '<b>' + esc(s.name) + '</b>' : '<b>' + esc(s.label) + '</b> ' + esc(s.name)}</span><span class="xf-line-n">${have} here</span>
             ${inp(b, `data-src="${esc(s.loc)}" data-k="m:${esc(s.loc)}:${esc(b.id)}" max="${have}"`)}</div>` : ''; }).join('')
         : sws.map((s,i)=>`<div class="xf-line" style="background:${tint(i)}">
-            <span class="xf-line-l"><b>@${esc(s.label)}</b> ${esc(s.holderId ? s.name : (typed['swn:'+s.key]||''))}</span><span class="xf-line-n"></span>
+            <span class="xf-line-l">${SW_NAMES_ON ? '<b>@' + esc(swShown(s.label, s.holderId ? s.name : typed['swn:'+s.key])) + '</b>' : '<b>@' + esc(s.label) + '</b> ' + esc(s.holderId ? s.name : (typed['swn:'+s.key]||''))}</span><span class="xf-line-n"></span>
             ${inp(b, `data-dst="${esc(s.key)}" data-k="d:${esc(s.key)}:${esc(b.id)}"`)}</div>`).join('');
       return `<div class="xf-card">
         <div class="xf-card-h"><span class="bn ${isAotm(b)?'aotm':''}">${bookTitleHTML(b)}</span>
@@ -27010,7 +27403,7 @@ function remoteFulfilModal(x){
   const reg = currentRegion();
   if(!reg){ toast('Open the region that will fulfill it first.', true); return; }
   const shelves = [{id:reg.whLoc, name:reg.name+' — Warehouse'}]
-    .concat(holdersOf(reg.regionId).map(h=>({id:h.holderId, name:swLabel(h.holderId)+' — '+h.name})))
+    .concat(holdersOf(reg.regionId).map(h=>({id:h.holderId, name:SW_NAMES_ON ? h.name : swLabel(h.holderId)+' — '+h.name})))
     .concat(eventsOfRegion(reg.regionId).filter(e=>!e.closedAt).map(e=>({id:e.eventId, name:e.name})))
     .map(s=>({...s, n:invQty(s.id, x.bookId)}));
   const have = shelves.filter(s=>s.n>0);
@@ -27289,19 +27682,28 @@ function bookOrderModal(){
   const sortBy = (books, order) => { const rank = {}; order.forEach((id,i)=>{ rank[id] = i; });
     const base = books.slice().sort((x,y)=>CATS.indexOf(catOfBook(x)) - CATS.indexOf(catOfBook(y)) || bookAZ(x, y));
     return byRank(base, rank); };
+  /* b412 (Gita: "When rearranging book order, the categorizations should still show"): the
+     titles sit under their section headings, each section in its own order. */
   function draw(){
-    $('#boList').innerHTML = list.map((b,i)=>`
+    list = CATS.flatMap(k=>list.filter(b=>catOfBook(b)===k)).concat(list.filter(b=>!CATS.includes(catOfBook(b))));
+    $('#boList').innerHTML = CATS.map(k=>{
+      const mine = list.filter(b=>catOfBook(b)===k); if(!mine.length) return '';
+      return `<div class="cash-sub bo-sec">${esc(CAT_SHORT[k]||'')}</div><div class="bo-grp" data-cat="${esc(k)}">${mine.map((b,i)=>`
       <div class="ro-row" data-id="${esc(b.id)}">
         <span class="ro-grip" title="Drag to move">⠿</span>
-        <span class="ro-name ${catOfBook(b)==='aotm'?'aotm':''}">${bookTitleHTML(b)}</span>
+        <span class="ro-name ${k==='aotm'?'aotm':''}">${bookTitleHTML(b)}</span>
         <span class="ro-btns">
-          <button type="button" class="cash-mini" data-bo-up="${i}" ${i===0?'disabled':''}>↑</button>
-          <button type="button" class="cash-mini" data-bo-dn="${i}" ${i===list.length-1?'disabled':''}>↓</button>
+          <button type="button" class="cash-mini" data-bo-up="${esc(b.id)}" ${i===0?'disabled':''}>↑</button>
+          <button type="button" class="cash-mini" data-bo-dn="${esc(b.id)}" ${i===mine.length-1?'disabled':''}>↓</button>
         </span>
-      </div>`).join('') || '<div class="cash-empty">No titles here yet.</div>';
-    document.querySelectorAll('#modal [data-bo-up]').forEach(b=>b.onclick=()=>{ const i=+b.dataset.boUp; [list[i-1],list[i]]=[list[i],list[i-1]]; draw(); });
-    document.querySelectorAll('#modal [data-bo-dn]').forEach(b=>b.onclick=()=>{ const i=+b.dataset.boDn; [list[i+1],list[i]]=[list[i],list[i+1]]; draw(); });
-    makeSortable($('#boList'), order=>{ list = order.map(id=>list.find(x=>x.id===id)).filter(Boolean); draw(); });
+      </div>`).join('')}</div>`; }).join('') || '<div class="cash-empty">No titles here yet.</div>';
+    const move = (id, d) => { const x = list.find(v=>v.id===id), mine = list.filter(v=>catOfBook(v)===catOfBook(x)), j = mine.indexOf(x) + d;
+      if(j<0 || j>=mine.length) return; const a = list.indexOf(x), b = list.indexOf(mine[j]); [list[a], list[b]] = [list[b], list[a]]; draw(); };
+    document.querySelectorAll('#modal [data-bo-up]').forEach(b=>b.onclick=()=>move(b.dataset.boUp, -1));
+    document.querySelectorAll('#modal [data-bo-dn]').forEach(b=>b.onclick=()=>move(b.dataset.boDn, 1));
+    document.querySelectorAll('#boList .bo-grp').forEach(g=>makeSortable(g, order=>{
+      const cat = g.dataset.cat, moved = order.map(id=>list.find(x=>x.id===id)).filter(Boolean);
+      let n = 0; list = list.map(x=>catOfBook(x)===cat ? moved[n++] : x); draw(); }));
   }
   placePickModal({title:'Book Order', kinds, dropdowns:true, seasonOpt:true,
     drawBody(kind, p, st){
@@ -27392,7 +27794,7 @@ function sellFromWarehouse(bookId){
       <div class="opts">${shelf>0 ? `<button type="button" class="opt" data-sellsw="${esc(CUR_LOC)}">
           <b>Warehouse</b><span>${shelf} on the warehouse shelf</span></button>` : ''}
         ${subs.map(x=>`<button type="button" class="opt" data-sellsw="${esc(x.h.holderId)}" style="background:${swTint(x.label)};border-color:${swEdge(x.label)}">
-        <b>${esc(x.label)} — ${esc(x.h.name)}</b><span>${x.n} in stock${x.h.phone?' · '+esc(x.h.phone):''}</span></button>`).join('')}</div>
+        <b>${SW_NAMES_ON ? esc(x.h.name) : esc(x.label) + ' — ' + esc(x.h.name)}</b><span>${x.n} in stock${x.h.phone?' · '+esc(x.h.phone):''}</span></button>`).join('')}</div>
     </div>
     <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button></div>`);
   document.querySelectorAll('#modal [data-sellsw]').forEach(btn=>btn.addEventListener('click', ()=>{
@@ -27889,7 +28291,7 @@ document.addEventListener('click',e=>{
   }
   if(a==='shoutside'){ shipOutsideModal(); return; }
   if(a==='seasonxfer' || a==='xfer'){ transferStockModal(); return; }
-  if(a==='stockorder'){ stockOrderModal(); return; }
+  if(a==='stockorder'){ TITLES_ON ? titlesModal() : stockOrderModal(); return; }
   if(a==='bookorder'){ bookOrderModal(); return; }
   if(a==='activity'){ activityModal(); return; }
   if(a==='viewmode'){ setViewMode(document.body.classList.contains('list-view') ? 'cards' : 'list'); return; }
@@ -28169,7 +28571,7 @@ document.addEventListener('click',e=>{
     if(box && h){
       const same = box.dataset.holder===h.holderId && !box.hidden;
       box.hidden = same; box.dataset.holder = h.holderId;
-      box.innerHTML = `<b>${esc(swLabel(h.holderId))}</b> ${esc(h.name)}${h.phone?' · '+waLink(h.phone):''}`;
+      box.innerHTML = (SW_NAMES_ON ? `<b>${esc(h.name)}</b>` : `<b>${esc(swLabel(h.holderId))}</b> ${esc(h.name)}`) + (h.phone?' · '+waLink(h.phone):'');
     }
     return;
   }

@@ -152,7 +152,9 @@ c({ action: 'closeLocation', kind: 'region', id: 'rg_ams' });
   await page.setViewportSize({ width: 1100, height: 900 });
 
   /* 5. Small ones. */
-  t.push(['Spanish is no longer green (deep rose)', await page.evaluate(() => LANG_HUES[2] === '#A33F6B')]);
+  t.push(['Spanish is not green and not near Russian (b409: its own colour by name)', await page.evaluate(() => {
+    const sp = langColor('Spanish').c, ru = langColor('Russian').c, en = langColor('English').c;
+    return sp === 'rgb(79,93,107)' && sp !== ru && sp !== en && LANG_HUES.indexOf(SPANISH_HUE) < 0; })]);
   await page.evaluate(() => { closeModal(); menuOrderModal(); }); await page.waitForTimeout(400);
   const listed = await page.evaluate(() => [...document.querySelectorAll('#moList .mo-row')].map(r => r.dataset.a));
   t.push(['Reorganize Menu lists no items that are gone (Finance To do, Edit Book Display, Record Costs)', listed.length > 5 && !listed.some(a => ['fintodo', 'bookdisplay', 'costs'].includes(a))]);

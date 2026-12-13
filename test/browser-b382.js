@@ -11,7 +11,7 @@ const c = (p) => { const r = m.call(Object.assign({ season: SA, by: 'Gita' }, p)
 const R = st.regions[0].regionId, WH = st.regions[0].whLoc;
 const books = st.books.filter(b => !b.partnerId);
 c({ action: 'createEvent', eventId: 'ev_k', name: 'Krakow Ratha-yatra Festival in the Main Market Square', regionId: R });
-c({ action: 'adjustStockBulk', location: WH, items: [{ bookId: books[0].id, delta: 10 }, { bookId: books[1].id, delta: 10 }], override: true });
+c({ action: 'adjustStockBulk', location: WH, items: [{ bookId: books[0].id, delta: 10 }, { bookId: books[1].id, delta: 10 }, { bookId: (books.find(b => b.cat === 'aotm') || books[2]).id, delta: 10 }], override: true });
 c({ action: 'adjustStockBulk', location: 'ev_k', items: [{ bookId: books[0].id, delta: 5 }], override: true });
 c({ action: 'stockRequest', id: 'qA', location: 'ev_k', toRegion: R, items: { [books[0].id]: 12, [books[1].id]: 4 }, note: 'We are running out before the big Sunday programme, please send with Madhava' });
 ['Ananta', 'Bhakti', 'Chaitanya'].forEach((n, i) => c({ action: 'sell', saleId: 'pp' + i, location: 'ev_k', bookId: books[0].id, pending: true, name: n + ' Dasa Brahmacari', legs: [{ type: 'Cash', cur: 'PLN', amt: 30 }], override: true }));
@@ -80,6 +80,19 @@ const SHOT = process.env.SHOT || '/tmp';
     t.push([vp.tag + ': it can ask its region or Global Level only (' + opts + ')', opts.length >= 1 && /Poland warehouse/.test(opts[0]) && !opts.some(o => /Krakow/.test(o))]);
     t.push([vp.tag + ': nothing in Request More Stock overflows (' + await over() + ')', !(await over()).length]);
     await page.screenshot({ path: SHOT + '/tbs-b382-request-' + vp.tag + '.png' });
+    // b411: titles grouped under section headings, in the sections' order; search hides empty headings.
+    const secs = await page.evaluate(() => {
+      const heads = [...document.querySelectorAll('#sqList .sq-sec')], out = { heads: heads.map(h => h.textContent.trim()), ok: true };
+      heads.forEach(h => { let n = h.nextElementSibling; while (n && !n.classList.contains('sq-sec')) { if (catOfBook(bookById(n.querySelector('.sq-q').dataset.b)) !== h.dataset.sec) out.ok = false; n = n.nextElementSibling; } });
+      out.order = heads.map(h => CATS.indexOf(h.dataset.sec)).every((v, i, a) => !i || a[i - 1] < v);
+      return out; });
+    t.push([vp.tag + ': b411 titles sit under their section headings (' + secs.heads + ')', secs.heads.length >= 2 && secs.ok && secs.order]);
+    if (secs.heads.length) { const big = await page.$eval('#sqList .sq-sec', h => { let n = h.nextElementSibling; return n.querySelector('.sq-name').textContent; });
+    await page.fill('#sqFind', big); await page.waitForTimeout(150);
+    const vis = await page.$$eval('#sqList .sq-sec', hs => hs.filter(h => !h.hidden).length);
+    t.push([vp.tag + ': b411 search hides headings with no matching titles (' + vis + ' shown)', vis === 1]);
+    await page.fill('#sqFind', ''); await page.waitForTimeout(100); }
+    t.push([vp.tag + ': b411 nothing overflows with headings (' + await over() + ')', !(await over()).length]);
     if (vp.tag === '390') {
       await page.fill('#sqList .sq-q >> nth=0', '7'); await page.fill('#sqNote', 'for Sunday');
       await page.click('#sqGo'); await page.waitForTimeout(1200);

@@ -112,17 +112,17 @@ const API = 'http://api.test/';
     t.push([w + 'px Saved: India takes ₹2,500, Croatia (unticked) keeps €25', s1.prices.rg_in.sr_en.INR === 2500 && s1.prices.rg_eu.sr_en.EUR === 25]);
     // Book Order › Whole season.
     const inMenu = await pg.evaluate(() => !!document.querySelector('[data-act="bookorder"]'));
-    t.push([w + 'px Book Order is in the menu', inMenu]);
+    t.push([w + 'px Book Order left the side menu (b412, practice)', !inMenu]);
     await pg.evaluate(() => bookOrderModal()); await pg.waitForTimeout(500);
     const first = await pg.evaluate(() => [...document.querySelectorAll('#boList .ro-row')].map(r => r.dataset.id));
     t.push([w + 'px Book Order opens on the whole season with the titles listed (' + first.length + ')', first.length > 3]);
     t.push([w + 'px …it fits', await fits(pg)]);
     await pg.screenshot({ path: shot('order-' + w) });
-    await pg.evaluate(n => { document.querySelector('#modal .ss-cb[value="rg_eu"]').checked = false; document.querySelector(`#modal [data-bo-up="${n}"]`).click(); $('#ppSave').click(); }, first.length - 1);
+    await pg.evaluate(n => { document.querySelector('#modal .ss-cb[value="rg_eu"]').checked = false; document.querySelector(`#modal [data-bo-up="${n}"]`).click(); $('#ppSave').click(); }, first[first.length - 2]);   // b412: titles move within their section (the last, Adventures, is alone)
     await pg.waitForTimeout(1500);
     s1 = await st();
     const ord = r => { const v = (s1.regions.find(x => x.regionId === r) || {}).bookOrder; return Array.isArray(v) ? v : String(v || '').split(',').filter(Boolean); };
-    const want = first.slice(0, -2).concat([first[first.length - 1], first[first.length - 2]]);
+    const want = first.slice(0, -3).concat([first[first.length - 2], first[first.length - 3], first[first.length - 1]]);
     t.push([w + 'px Saved: India has the new order, Croatia (unticked) does not', ord('rg_in').join() === want.join() && ord('rg_eu').join() !== want.join()]);
     // Edit Location › a region's titles.
     await go(pg, 'region', 'rg_in', 'wh_in');

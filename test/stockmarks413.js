@@ -1,0 +1,26 @@
+/* b413 (Gita, 13 Dec): Set Stock Marker — several named markers per place, one _meta row each; ↶ takes one back. */
+const m = require(__dirname + '/mini.js');
+m.init();
+const t = [];
+const st0 = m.call({ action: 'getState' }).state, SA = st0.activeSeason, R = st0.regions[0].regionId;
+const A = p => m.call(Object.assign({ season: SA, by: 'Gita' }, p));
+const marks = () => (m.call({ action: 'getState', season: SA }).state.stockMarks || {})[R] || [];
+let r = A({ action: 'openStock', place: R, date: '2026-12-05', o: { sr_en: 20 }, l: {} });
+t.push(['the opening stock still saves as before', r.ok && marks().length === 1 && marks()[0].id === 'open' && marks()[0].o.sr_en === 20]);
+r = A({ action: 'openStock', place: R, mark: 'd2', name: 'Stock for Delhi day 2', date: '2026-12-06', o: { sr_en: 14 }, l: {} });
+t.push(['a second, named marker (' + (r.ok ? '' : r.error) + ')', r.ok && marks().length === 2 && marks().some(x => x.id === 'd2' && x.n === 'Stock for Delhi day 2' && x.d === '2026-12-06' && x.o.sr_en === 14)]);
+A({ action: 'openStock', place: R, mark: 'd3', name: 'Day 3', date: '2026-12-07', o: {}, l: {} });
+const rows = () => m.ev("objectsOf_('_meta').filter(function(x){return /^(openStk|stkMark):/.test(String(x.key))}).length");
+t.push(['each marker is one row (' + rows() + ')', rows() === 3]);
+r = A({ action: 'openStock', place: R, mark: 'd4', name: '  ', date: '2026-12-08' });
+t.push(['a new marker needs a name', !r.ok]);
+r = A({ action: 'openStock', place: R, mark: 'd3', name: 'Day 3', remove: true }); m.clear();
+t.push(['a marker can be taken away', r.ok && marks().length === 2 && !marks().some(x => x.id === 'd3')]);
+r = A({ action: 'undoLast' }); m.clear();
+t.push(['↶ brings it back (' + (r.ok ? '' : r.error) + ')', marks().some(x => x.id === 'd3' && x.n === 'Day 3')]);
+r = A({ action: 'openStock', place: R, mark: 'open', remove: true });
+t.push(['the opening stock cannot be taken away', !r.ok]);
+const act = m.call({ action: 'activity', season: SA }).result; const rowsA = act.rows || act || [];
+t.push(['the Activity Log names the marker', rowsA.some(x => /stock marker “Stock for Delhi day 2”/.test(x.text || ''))]);
+let bad = 0; t.forEach(([n, ok]) => { if (!ok) bad++; console.log((ok ? '  ok  ' : '  FAIL ') + n); });
+console.log('stockmarks413: ' + (bad ? bad + ' failed' : 'all ' + t.length + ' passed')); process.exit(bad ? 1 : 0);
