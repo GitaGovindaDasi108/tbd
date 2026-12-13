@@ -207,7 +207,11 @@ var SALES_HEADERS = ['saleId','ts','location','type','bookId','qty',
   'aqty',
   /* Uncategorized sales (b299): the Adventures' own estimate tick; est is the
      Big Books'. Empty on older records, where est covered both. */
-  'aest'];
+  'aest',
+  /* A discount (b416, Gita): how much below the price the book was sold, in the
+     sale's own currency (p1cur), so a lower price is not taken for a donation
+     or an unexplained gap. Empty = none. */
+  'disc'];
 
 // Sheet theme — mirrors the colors used in index.html.
 var TH = {
@@ -246,7 +250,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b415';
+var SERVER_BUILD = 'b416';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -5170,6 +5174,7 @@ function readState() {
       editedBy: String(s.editedBy || ''),
       changeamt: Number(s.changeamt) || 0,
       changecur: String(s.changecur || ''),
+      disc: Number(s.disc) || 0,
       usdActual: (s.usdActual === '' || s.usdActual === null || s.usdActual === undefined)
         ? '' : Number(s.usdActual),        // dollars actually received, where entered
       partnerId: partnerOfBook_(String(s.bookId || '')),
@@ -7197,6 +7202,7 @@ function doSell(p, who) {
     saleId: p.saleId,               // the app's own name for it, if it gave one
     soldBy: p.by, soldById: _meEmail,
     changeamt: p.changeamt, changecur: p.changecur,
+    disc: p.disc,
     location: loc,
     type: isPreorder ? 'PREORDER' : 'SALE',
     bookId: bookId,
@@ -7708,7 +7714,8 @@ function appendSale_(o) {
     usdActual: usdActualIn_(o.usdActual),
     est: o.est ? 'TRUE' : '',
     aqty: Number(o.aqty) || '',
-    aest: o.aest === undefined ? '' : (o.aest ? 'TRUE' : 'FALSE')
+    aest: o.aest === undefined ? '' : (o.aest ? 'TRUE' : 'FALSE'),
+    disc: discIn_(o.disc)
   };
   /* Written by position, so the sheet must carry every column first. */
   dbAddCols_('_sales', SALES_HEADERS);
@@ -7716,6 +7723,7 @@ function appendSale_(o) {
   return row.saleId;
 }
 
+function discIn_(v) { var n = Math.round((Number(v) || 0) * 100) / 100; return n > 0 && n < 1e9 ? n : ''; }
 /* Payments past the second, as stored in the pmore column. */
 function pmoreJson_(legs) { return legs.length > 2 ? JSON.stringify(legs.slice(2)) : ''; }
 function pmoreRead_(v) {
@@ -8625,6 +8633,7 @@ function doEditSale(p) {
     editedBy: editedByNote_(p.by, { by: String(old.soldBy || ''), id: String(old.soldById || '') }, String(old.editedBy || '')),
     changeamt: p.changeamt !== undefined ? (Number(p.changeamt) || 0) : (Number(old.changeamt) || 0),
     changecur: p.changecur !== undefined ? String(p.changecur) : String(old.changecur || ''),
+    disc: p.disc !== undefined ? discIn_(p.disc) : (old.disc === undefined ? '' : old.disc),
     usdActual: p.usdActual !== undefined ? usdActualIn_(p.usdActual) : old.usdActual
   };
   /* Written against the sheet's OWN column order, adding any it lacks. Writing

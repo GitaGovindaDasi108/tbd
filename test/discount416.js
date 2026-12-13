@@ -1,0 +1,20 @@
+/* b416 (Gita, 13 Dec): a sale can be marked as a discount (how much below the price), kept on the sale. */
+const m = require(__dirname + '/mini.js');
+m.init();
+const t = [];
+const st0 = m.call({ action: 'getState' }).state, SA = st0.activeSeason, WH = st0.regions[0].whLoc;
+const A = p => m.call(Object.assign({ season: SA, by: 'Gita' }, p));
+A({ action: 'adjustStockBulk', location: WH, items: [{ bookId: 'sr_en', delta: 5 }], override: true });
+let r = A({ action: 'sell', saleId: 'D1', location: WH, bookId: 'sr_en', legs: [{ type: 'Cash', cur: 'PLN', amt: 120 }], disc: 30, override: true });
+const sale = id => (m.call({ action: 'getState', season: SA }).state.sales || []).find(s => s.saleId === id) || {};
+t.push(['a sale keeps its discount (' + (r.ok ? '' : r.error) + ')', r.ok && sale('D1').disc === 30]);
+A({ action: 'sell', saleId: 'D2', location: WH, bookId: 'sr_en', legs: [{ type: 'Cash', cur: 'PLN', amt: 150 }], override: true });
+t.push(['a sale without one has none', sale('D2').disc === 0]);
+r = A({ action: 'editSale', saleId: 'D1', type: 'SALE', location: WH, bookId: 'sr_en', legs: [{ type: 'Cash', cur: 'PLN', amt: 100 }], disc: 50 }); m.clear();
+t.push(['an edit can change it', r.ok && sale('D1').disc === 50]);
+r = A({ action: 'editSale', saleId: 'D1', type: 'SALE', location: WH, bookId: 'sr_en', legs: [{ type: 'Cash', cur: 'PLN', amt: 100 }], name: 'X' }); m.clear();
+t.push(['an edit that does not mention it keeps it', r.ok && sale('D1').disc === 50]);
+r = A({ action: 'editSale', saleId: 'D1', type: 'SALE', location: WH, bookId: 'sr_en', legs: [{ type: 'Cash', cur: 'PLN', amt: 150 }], disc: 0 }); m.clear();
+t.push(['…and can take it off', r.ok && sale('D1').disc === 0]);
+let bad = 0; t.forEach(([n, ok]) => { if (!ok) bad++; console.log((ok ? '  ok  ' : '  FAIL ') + n); });
+console.log('discount416: ' + (bad ? bad + ' failed' : 'all ' + t.length + ' passed')); process.exit(bad ? 1 : 0);

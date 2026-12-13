@@ -2420,6 +2420,7 @@ input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-
 .tl-btn[hidden]{display:none}
 .tl-key{display:flex;gap:14px;font-size:12px;font-weight:700;margin:0 0 8px}
 /* Stock Report + Set Opening Stock (b376, practice) */
+.badge.disc{background:#E7F1EA;color:#2E6B45;border:1px solid #B9D6C3}
 .cc-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
 .ld-card{border:1px solid var(--line);border-radius:10px;padding:10px;margin:0 0 10px;background:var(--paper)}
 .ld-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
@@ -2886,7 +2887,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b415</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b416</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="bell" id="bellBtn" type="button" title="Notifications" aria-label="Notifications" style="display:none"><span aria-hidden="true">🔔</span><span class="bell-n" id="bellN" hidden></span></button>
@@ -8687,6 +8688,8 @@ function logItemHTML(x, opts){
   // Money we owe back, shown wherever the sale appears.
   const owedBack = changeOwed(x);
   if(owedBack>0) bits.push(`<span class="badge chg">${cashFmt(owedBack, changeCur(x))} change owed</span>`);
+  // b416: sold below the price on purpose.
+  if(DISC_ON && Number(x.disc)>0) bits.push(`<span class="badge disc">${cashFmt(Number(x.disc), legs(x)[0] ? legs(x)[0].cur : defaultCur())} discount</span>`);
   // What actually arrived, beside the sale's own figure.
   if(x._bundle){
     const had = (x._members||[]).filter(hasUsdActual);
@@ -10754,6 +10757,51 @@ function applyPayType(m, t){
    100 as donation"). The payment stays as paid; the extra is split off on the
    server into a donation inside the same transaction. */
 const EXTRA_DON_ON = PRACTICE;
+/* ---- Discount (b416, practice; Gita: "Add a discount checkbox / function. Add a way to mark a
+   transaction as a discount so that a lower book price is not confused with a donation or an
+   unexplained mismatch") ----
+   When less than the price is paid in full, a tick box offers "Sold at a discount", with the
+   difference filled in. Saved on the sale (disc, in its currency); the Sales Log says "Discount". */
+const DISC_ON = PRACTICE;
+function discHTML(){
+  if(!DISC_ON) return '';
+  return `<div class="xd-box disc-box" id="dcBox" hidden>
+      <label class="xd-chk"><input type="checkbox" id="dcOn"> <span>Sold at a discount</span></label>
+      <div class="xd-row" id="dcRow"><input id="dcAmt" type="number" step="0.01" min="0" inputmode="decimal" aria-label="Discount"><span class="xd-cur" id="dcCur"></span></div>
+      <div class="hint" id="dcHint"></div>
+    </div>`;
+}
+/* paid(): the legs; total(cur): the price; ok(): paid in full; preset: an edit's discount. */
+function discBind(paid, total, ok, preset){
+  const box = $('#dcBox'); if(!box) return {value:()=>0};
+  const amt = $('#dcAmt'), on = $('#dcOn'), r2 = n => Math.round(n*100)/100;
+  let typed = false;
+  if(preset > 0){ on.checked = true; amt.value = preset; typed = true; }
+  function calc(){
+    const L = (paid()||[]).filter(l=>l.type!=='Gift');
+    const curs = new Set(L.map(l=>l.cur));
+    if(!ok() || !L.length || curs.size!==1) return null;
+    const cur = L[0].cur, got = r2(L.reduce((t,l)=>t+(Number(l.amt)||0),0)), price = r2(Number(total(cur))||0);
+    return price > 0 ? {cur, got, price, under: r2(price-got)} : null;
+  }
+  function refresh(){
+    const c = calc();
+    const show = !!c && (c.under > 0.004 || on.checked);
+    box.hidden = !show; if(!show) return;
+    if(!typed) amt.value = c.under > 0 ? c.under : '';
+    $('#dcCur').textContent = CUR_SYM[c.cur]||c.cur;
+    amt.disabled = !on.checked; box.classList.toggle('off', !on.checked);
+    const d = Number(amt.value)||0, money = n => fmt(r2(n), c.cur)+' '+(CUR_SYM[c.cur]||c.cur);
+    $('#dcHint').innerHTML = !on.checked ? `Paid ${money(c.got)}; the price is ${money(c.price)}. Tick this if it was a discount.`
+      : `Price <b>${money(c.price)}</b> − discount <b>${money(d)}</b> = paid <b>${money(c.price-d)}</b>.`;
+  }
+  amt.addEventListener('input', ()=>{ typed = amt.value!==''; refresh(); });
+  on.addEventListener('change', refresh);
+  const body = $('#modal .m-body');
+  ['input','change','click'].forEach(ev=>body.addEventListener(ev, e=>{ if(!box.contains(e.target)) setTimeout(refresh, 0); }));
+  refresh();
+  return { value: ()=>{ refresh(); return (!box.hidden && on.checked) ? r2(Math.max(0, Number(amt.value)||0)) : 0; } };
+}
 function extraDonHTML(){
   if(!EXTRA_DON_ON) return '';
   return `<div class="xd-box" id="xdBox" hidden>
@@ -11023,6 +11071,7 @@ function saleModal(opts){
 
       ${mixedPayHTML()}
       ${extraDonHTML()}
+      ${discHTML()}
 
       <details class="spec" id="specBox" ${specOpen?'open':''}>
         <summary><span class="spec-t">Specialized Sales</span>
@@ -11127,6 +11176,8 @@ function saleModal(opts){
      sale keeps its payment as it is. */
   const xd = extraDonBind(()=>ptype.value==='Mixed' ? mix.legs() : [{type:ptype.value, cur:pcur.value, amt:Number(pamt.value)||0}],
     c=>basePrice(c), ()=>!edit && !isPre && payMode==='full' && ptype.value!=='Gift');
+  const dc = discBind(()=>ptype.value==='Mixed' ? mix.legs() : [{type:ptype.value, cur:pcur.value, amt:Number(pamt.value)||0}],
+    c=>basePrice(c), ()=>payMode==='full' && ptype.value!=='Gift', edit ? Number(edit.disc)||0 : 0);   // b416
   /* The amount on the payment fields means different things in each mode:
      in "full" and "part" it is money received, in "none" it is money expected. */
   /* b406 (Gita, 13 Dec): "(optional)" only when the name really is: not for a
@@ -11227,6 +11278,7 @@ function saleModal(opts){
     if(payMode!=='full' && !name){$('#modalErr').textContent='Add a name so the outstanding payment can be traced.';return;}
     if(isPre && !name){$('#modalErr').textContent='Add a name so the pre-ordered copy can be matched to a person.';return;}
 
+    const disc = dc.value();   // b416
     const tsVal = fromLocalInput($('#csTs').value);
     if(edit){
       if(!checkMoveStock()) return;
@@ -11235,8 +11287,8 @@ function saleModal(opts){
       const sv = subAskVal(newLoc); if(sv===null){ $('#modalErr').textContent=SUB_ASK_ERR; return; }
       commit({action:'editSale',saleId:edit.saleId,type:edit.type,
               location:newLoc,bookId:edit.bookId,
-              legs:L,pending,dueamt,duecur,name,phone,comments,ts:tsVal,changeamt,changecur,subRegion:sv},
-        st=>{ subAskApply(st, edit.saleId, sv); const s=findSale(st,edit.saleId); if(!s)return;
+              legs:L,pending,dueamt,duecur,name,phone,comments,ts:tsVal,changeamt,changecur,subRegion:sv,...(DISC_ON ? {disc} : {})},
+        st=>{ subAskApply(st, edit.saleId, sv); const s=findSale(st,edit.saleId); if(!s)return; if(DISC_ON) s.disc = disc;
               /* If the sale moved, the copy moves with it: back onto the shelf
                  it was wrongly taken from, and off the one it really left. */
               if(moved && edit.type==='SALE' && edit.bookId){
@@ -11287,11 +11339,11 @@ function saleModal(opts){
         return;
       }
       commit({action:'sell',saleId:id,location:loc,bookId:opts.bookId,isPreorder:isPre,legs:L,
-              pending,dueamt,duecur,name,phone,comments,ts:tsVal,changeamt,changecur,override:true,fulfilBy,subRegion:sv},
+              pending,dueamt,duecur,name,phone,comments,ts:tsVal,changeamt,changecur,override:true,fulfilBy,subRegion:sv,disc},
         st=>{
           subAskApply(st, id, sv);
           st.sales.push(Object.assign({saleId:id,ts:tsVal||new Date().toISOString(),location:loc,
-            type:isPre?'PREORDER':'SALE',bookId:opts.bookId,qty:1,
+            type:isPre?'PREORDER':'SALE',bookId:opts.bookId,qty:1,disc,
             pending,paid:!pending&&dueamt<=0,dueamt,duecur,changeamt,changecur,
             delivered:!isPre,name,phone,comments,fulfilBy}, legFields(L)));
           if(!isPre) invAdd(st,loc,opts.bookId,-1);
