@@ -2547,6 +2547,43 @@ table.srep thead th{white-space:normal;line-height:1.15;vertical-align:bottom}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 #toast.err{background:var(--clay)}
 #toast.editing{pointer-events:auto}
+/* Receipts (b393, practice) */
+#toast.srx-toast{pointer-events:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;width:max-content}
+.srx-tbtn{background:#FFF3DE;color:var(--plum);border:0;border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer}
+.srx-card{box-sizing:border-box;min-width:0;width:100%;background:#fff;border:1px solid var(--line,#e5dccd);border-radius:10px;padding:14px 16px;max-width:420px;margin:0 auto}
+.srx-title{font-size:18px;font-weight:700;text-align:center;margin-bottom:10px}
+.srx-row{display:flex;justify-content:space-between;gap:12px;padding:3px 0;font-size:14px}
+.srx-k{color:var(--muted,#7a6f66);flex-shrink:0;white-space:nowrap}
+.srx-line .srx-k{flex-shrink:1;white-space:normal;overflow-wrap:anywhere}
+.srx-line .srx-v{flex-shrink:0;white-space:nowrap}
+.srx-v{text-align:right;min-width:0;overflow-wrap:anywhere}
+.srx-lines{border-top:1px solid var(--line,#e5dccd);border-bottom:1px solid var(--line,#e5dccd);margin:8px 0;padding:6px 0}
+.srx-line .srx-k{color:inherit}
+.srx-total{font-weight:700}
+.srx-thanks{text-align:center;margin-top:12px}
+.srx-seller{text-align:center;margin-bottom:8px}
+.srx-sname{font-weight:700;font-size:16px}
+.srx-saddr{font-size:13px;color:var(--muted,#7a6f66);white-space:pre-line}
+.srx-meta{margin-bottom:8px}
+.srx-tbl-wrap{overflow-x:auto;border-top:1px solid var(--line,#e5dccd);border-bottom:1px solid var(--line,#e5dccd);margin:8px 0}
+.srx-tbl{width:100%;border-collapse:collapse;font-size:13px}
+.srx-tbl th{font-weight:600;color:var(--muted,#7a6f66);text-align:left;padding:6px 3px;border-bottom:1px solid var(--line,#e5dccd);white-space:nowrap}
+.srx-tbl td{padding:5px 3px;vertical-align:top}
+.srx-tbl .srx-n{text-align:right;white-space:nowrap}
+.srx-tbl .srx-sn{width:1%;white-space:nowrap}
+@media (max-width:480px){.srx-card{padding:12px}}
+.srx-words{font-size:13px;font-style:italic;text-align:right;margin:2px 0 6px}
+.srx-sign{display:flex;flex-direction:column;align-items:flex-end;margin-top:22px;font-size:13px;gap:26px}
+.srx-signline{border-top:1px solid #999;padding-top:3px;min-width:150px;text-align:center}
+.srx-foot{flex-wrap:wrap}
+@media print{
+  body.srx-printing > *:not(#overlay){display:none !important}
+  body.srx-printing #overlay{position:static;background:none;padding:0}
+  body.srx-printing #modal > *:not(.m-body){display:none !important}
+  html:has(body.srx-printing), body.srx-printing{background:#fff !important}
+  body.srx-printing #modal{box-shadow:none;border:0;max-width:none;background:#fff}
+  body.srx-printing .srx-card{border:0}
+}
 /* A reimbursement link's page (b254): the form alone. */
 body.reimb-mode main, body.reimb-mode .util-bar > :not(.status), body.reimb-mode #sideNav, body.reimb-mode #snFab{display:none !important}
 body.reimb-mode #overlay .modal h3 button.x{display:none}
@@ -8695,6 +8732,9 @@ function logItemHTML(x, opts){
 
   // What the book cost and what it made (b320, practice, Finance only).
   bcDetail(x, isDon).forEach(d=>det.push(d));
+  // A receipt for this sale (b393, practice).
+  if(RCPT_ON && (x._bundle ? (x._members||[]).some(rcptSale) : rcptSale(x)))
+    det.push(['Receipt', `<button class="btn btn-ghost btn-sm" data-act="receipt" ${x._bundle ? `data-bundle="${esc(x.bundle||(x._members[0]||{}).bundle||'')}"` : `data-id="${esc(x.saleId)}"`}>🧾 Issue Receipt</button>`]);
 
   const bAttr = x._bundle ? ` data-bundle="${x.bundle}"` : '';
   const idAttr = `data-id="${x.saleId}"${bAttr}`;
@@ -8725,6 +8765,158 @@ function logItemHTML(x, opts){
       ${det.map(d=>`<div><span class="k">${d[0]}</span> <span class="v">${d[1]}</span></div>`).join('')}
     </div>
   </div>`;
+}
+
+/* ---- Receipts for a sale (b393, practice first; Gita, 13 Dec 2026: "a
+   receipts function built into the sales flow ... issue a receipt based on
+   each sale"). Built from the sale as it is saved: nothing new is written to
+   the server, so it costs no Cloudflare rows. Offered right after a sale is
+   recorded (the "Sale recorded" note carries a 🧾 Receipt button) and on every
+   sale's drop-down in the Sales Log, for one book or several. */
+const RCPT_ON = PRACTICE;
+const rcptSale = x => !!x && (x.type==='SALE' || x.type==='PREORDER') && !isUncat(x);
+function rcptMembers(id, bundle){
+  const all = STATE.sales || [];
+  return bundle ? all.filter(x=>x.bundle===bundle) : all.filter(x=>x.saleId===id);
+}
+/* India-standard layout (Gita, 13 Dec 2026: "make the receipts India-standard
+   for now"): seller at the top, DD/MM/YYYY, a numbered table with HSN 4901
+   (printed books), Qty, Rate and Amount, rupees grouped the Indian way, the
+   total in words, and a signatory line. The seller's details are filled in
+   once Gita gives them; an empty one is left off. */
+const RCPT_SELLER = { name:'', addr:'', taxId:'' };
+const RCPT_HSN = '4901';
+function rcptAmt(n, cur){
+  n = Math.round((Number(n)||0)*100)/100;
+  if(cur==='INR') return '₹' + n.toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2});
+  return `${fmt(n, cur)} ${CUR_SYM[cur]||cur}`;
+}
+function rcptSum(L){ const m = {}; L.forEach(l=>{ if(l.amt) m[l.cur] = (m[l.cur]||0) + l.amt; }); return m; }
+const rcptMoneyOf = m => Object.keys(m).map(c=>rcptAmt(m[c], c)).join(' + ');
+// 1,23,456.50 -> "One Lakh Twenty Three Thousand Four Hundred Fifty Six and Fifty Paise"
+function rupeeWords(n){
+  const a = ['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'];
+  const b = ['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
+  const two = x => x < 20 ? a[x] : b[Math.floor(x/10)] + (x%10 ? ' ' + a[x%10] : '');
+  const three = x => (x >= 100 ? a[Math.floor(x/100)] + ' Hundred' + (x%100 ? ' ' : '') : '') + (x%100 ? two(x%100) : '');
+  const w = x => {
+    if(!x) return 'Zero';
+    const parts = [], cr = Math.floor(x/1e7), lk = Math.floor(x/1e5)%100, th = Math.floor(x/1e3)%100, rest = x%1000;
+    if(cr) parts.push(w(cr) + ' Crore');
+    if(lk) parts.push(two(lk) + ' Lakh');
+    if(th) parts.push(two(th) + ' Thousand');
+    if(rest) parts.push(three(rest));
+    return parts.join(' ');
+  };
+  n = Math.round((Number(n)||0)*100);
+  const r = Math.floor(n/100), p = n%100;
+  return 'Rupees ' + w(r) + (p ? ' and ' + two(p) + ' Paise' : '') + ' Only';
+}
+function rcptHTML(members){
+  const one = members.length > 1 ? groupBundles(members).find(x=>x._bundle) || members[0] : members[0];
+  const lines = [], at = {};
+  members.forEach(m=>{
+    if(m.type==='DONATION'){ lines.push({name:'Donation', hsn:'', n:0, legs:legs(m), each:[]}); return; }
+    const pre = m.type==='PREORDER' && !m.delivered;
+    const k = m.bookId + (pre ? '|pre' : '');
+    if(!at[k]){ at[k] = {name:bookById(m.bookId).name + (pre ? ' (pre-order)' : ''), hsn:RCPT_HSN, n:0, legs:[], each:[]}; lines.push(at[k]); }
+    at[k].n++; at[k].legs = at[k].legs.concat(legs(m)); at[k].each.push(rcptSum(legs(m)));
+  });
+  const ts = one.ts ? new Date(one.ts) : null;
+  const pad = v => String(v).padStart(2, '0');
+  const date = ts && !isNaN(ts) ? pad(ts.getDate()) + '/' + pad(ts.getMonth()+1) + '/' + ts.getFullYear() : '';
+  const no = String(one.bundle || one.saleId || '').toUpperCase();
+  const pending = !isPaid(one), partial = isPartial(one);
+  const tot = rcptSum(legs(one));
+  if(partial) dueParts(one).forEach(d=>{ tot[d.cur] = (tot[d.cur]||0) + d.amt; });
+  const curs = Object.keys(tot);
+  const owed = dueParts(one).map(d=>rcptAmt(d.amt, d.cur)).join(' + ');
+  const row = (k, v, cls) => `<div class="srx-row${cls ? ' ' + cls : ''}"><span class="srx-k">${k}</span><span class="srx-v">${v}</span></div>`;
+  // Rate: what one copy cost, when every copy on the line cost the same.
+  const rate = l => { if(!l.n || !l.each.length) return '';
+    const s = l.each.map(m=>JSON.stringify(m)); if(s.some(x=>x!==s[0])) return '';
+    return rcptMoneyOf(l.each[0]) || (l.legs.some(x=>x.type==='Gift') ? 'Gift' : ''); };
+  const S = RCPT_SELLER;
+  return `<div class="srx-card" id="srxCard">
+    ${S.name || S.addr || S.taxId ? `<div class="srx-seller">
+      ${S.name ? `<div class="srx-sname">${esc(S.name)}</div>` : ''}
+      ${S.addr ? `<div class="srx-saddr">${esc(S.addr)}</div>` : ''}
+      ${S.taxId ? `<div class="srx-saddr">${esc(S.taxId)}</div>` : ''}
+    </div>` : ''}
+    <div class="srx-title">Receipt</div>
+    <div class="srx-meta">
+      ${row('Receipt No.', esc(no))}
+      ${date ? row('Date', esc(date)) : ''}
+      ${row('Place of Sale', esc(locNameFull(one.location)))}
+      ${one.name ? row('Received from', esc(one.name)) : ''}
+      ${one.phone ? row('Phone', esc(phoneText(one.phone))) : ''}
+    </div>
+    <div class="srx-tbl-wrap"><table class="srx-tbl">
+      <thead><tr><th class="srx-sn">S.No.</th><th>Description</th><th>HSN</th><th class="srx-n">Qty</th><th class="srx-n">Rate</th><th class="srx-n">Amount</th></tr></thead>
+      <tbody>${lines.map((l, i)=>`<tr><td class="srx-sn">${i+1}</td><td>${esc(l.name)}</td><td>${esc(l.hsn)}</td>
+        <td class="srx-n">${l.n || ''}</td><td class="srx-n">${esc(rate(l))}</td>
+        <td class="srx-n">${esc(rcptMoneyOf(rcptSum(l.legs)) || (l.legs.some(x=>x.type==='Gift') ? 'Gift' : ''))}</td></tr>`).join('')}</tbody>
+    </table></div>
+    ${row('Total', esc(rcptMoneyOf(tot) || (legs(one).some(x=>x.type==='Gift') ? 'Gift' : '—')), 'srx-total')}
+    ${curs.length===1 && curs[0]==='INR' ? `<div class="srx-words">${esc(rupeeWords(tot.INR))}</div>` : ''}
+    ${!pending || partial ? row('Payment Mode', esc(legs(one).map(l=>l.type).filter((t, i, a)=>a.indexOf(t)===i).join(' + ') || '—')) : ''}
+    ${partial ? row('Amount Paid', esc(rcptMoneyOf(rcptSum(legs(one))))) : ''}
+    ${pending ? row('Balance Due', esc(owed)) : ''}
+    <div class="srx-thanks">Thank you!</div>
+    <div class="srx-sign"><span>${S.name ? 'For ' + esc(S.name) : ''}</span><span class="srx-signline">Authorised Signatory</span></div>
+  </div>`;
+}
+// The receipt as plain words for WhatsApp, email or copying — read off the
+// window itself, so any wording changed with the pencils goes out as shown.
+function rcptText(){
+  const c = $('#srxCard'); if(!c) return '';
+  const vis = el => el.style.display !== 'none';
+  const tx = el => el && vis(el) ? el.textContent.replace(/\s+/g, ' ').trim() : '';
+  const out = [];
+  c.querySelectorAll('.srx-sname, .srx-saddr, .srx-title, .srx-row, .srx-tbl tbody tr, .srx-words, .srx-thanks').forEach(el=>{
+    if(!vis(el)) return;
+    if(el.classList.contains('srx-row')){
+      const kt = tx(el.querySelector('.srx-k')), vt = tx(el.querySelector('.srx-v'));
+      if(kt || vt) out.push(kt && vt ? kt + ': ' + vt : kt || vt);
+    } else if(el.tagName==='TR'){
+      const d = [...el.children].map(tx);
+      // "1. Sri Radha (English) · HSN 4901 · 2 × ₹300.00 = ₹600.00"
+      out.push(d[0] + '. ' + d[1] + (d[2] ? ' · HSN ' + d[2] : '') + ' · ' + (d[3] && d[4] ? d[3] + ' × ' + d[4] + ' = ' : '') + d[5]);
+    } else { const t = tx(el); if(t) out.push(el.classList.contains('srx-title') || el.classList.contains('srx-sname') ? '*' + t + '*' : t); }
+  });
+  return out.join('\n');
+}
+function receiptModal(id, bundle){
+  const members = rcptMembers(id, bundle);
+  if(!members.length){ toast('That sale is no longer here.', true); return; }
+  const phone = String(members[0].phone||'').replace(/\D/g,'');
+  openModal(`${mHead('Receipt')}
+    <div class="m-body">${rcptHTML(members)}</div>
+    <div class="m-foot srx-foot">
+      <button type="button" class="btn btn-ghost btn-sm" data-srx="wa">WhatsApp${phone ? ' to buyer' : ''}</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-srx="mail">Email</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-srx="copy">Copy</button>
+      <button type="button" class="btn btn-primary btn-sm" data-srx="print">Print / Save PDF</button>
+    </div>`);
+  $('#modal').dataset.srxPhone = phone;
+}
+document.addEventListener('click', e=>{
+  const b = e.target.closest('[data-srx]'); if(!b) return;
+  if(typeof EDIT_WORDING !== 'undefined' && EDIT_WORDING) return;
+  const t = rcptText(), k = b.dataset.srx;
+  if(k==='wa') window.open('https://wa.me/' + ($('#modal').dataset.srxPhone||'') + '?text=' + encodeURIComponent(t), '_blank', 'noopener');
+  else if(k==='mail') location.href = 'mailto:?subject=' + encodeURIComponent((t.split('\n')[0]||'Receipt').replace(/\*/g,'')) + '&body=' + encodeURIComponent(t.replace(/\*/g,''));
+  else if(k==='copy') (navigator.clipboard ? navigator.clipboard.writeText(t.replace(/\*/g,'')) : Promise.reject())
+    .then(()=>toast('Receipt copied'), ()=>toast('Could not copy on this device', true));
+  else if(k==='print'){ document.body.classList.add('srx-printing'); setTimeout(()=>{ window.print(); document.body.classList.remove('srx-printing'); }, 50); }
+});
+// "Sale recorded" with a 🧾 Receipt button beside it, for a few seconds.
+function toastReceipt(msg, id, bundle){
+  if(!RCPT_ON){ toast(msg); return; }
+  const t = $('#toast');
+  t.innerHTML = `<span>${esc(msg)}</span> <button type="button" class="srx-tbtn" data-act="receipt" ${bundle ? `data-bundle="${esc(bundle)}"` : `data-id="${esc(id)}"`}>🧾 Receipt</button>`;
+  t.className = 'show srx-toast';
+  clearTimeout(toast._t); toast._t = setTimeout(()=>t.className='', 8000);
 }
 
 /* ---- What each book cost (b320, practice first; Gita, 2026-10-29) ----
@@ -10989,7 +11181,8 @@ function saleModal(opts){
               comments:'Extra paid on a 1 book sale, counted as a donation'}, legFields(sp.don)));
             invAdd(st,loc,opts.bookId,-1);
           },
-          'Sale recorded, with '+fmt(extraDon, L[0].cur)+' '+(CUR_SYM[L[0].cur]||L[0].cur)+' as a donation');
+          null);
+        toastReceipt('Sale recorded, with '+fmt(extraDon, L[0].cur)+' '+(CUR_SYM[L[0].cur]||L[0].cur)+' as a donation', '', bundleId);
         return;
       }
       commit({action:'sell',saleId:id,location:loc,bookId:opts.bookId,isPreorder:isPre,legs:L,
@@ -11002,7 +11195,8 @@ function saleModal(opts){
             delivered:!isPre,name,phone,comments,fulfilBy}, legFields(L)));
           if(!isPre) invAdd(st,loc,opts.bookId,-1);
         },
-        isPre?'Pre-order recorded':'Sale recorded');
+        null);
+      toastReceipt(isPre?'Pre-order recorded':'Sale recorded', id, '');
     }
   });
 }
@@ -11583,7 +11777,9 @@ function bundleModal(edit){
           type:'DONATION',bookId:'',qty:0,pending:false,paid:true,dueamt:0,duecur:'',name,phone,
           comments:'Extra paid on a '+n+' book sale, counted as a donation',bundle:bundleId,usdActual:usdParts[items.length]}, seller, legFields(xsp.don)));
       },
-      (edit? (n+' books updated') : (n+' books recorded')) + (extraDon>0 ? ', with '+fmt(extraDon, L[0].cur)+' '+(CUR_SYM[L[0].cur]||L[0].cur)+' as a donation' : ''));
+      null);
+    { const msg = (edit? (n+' books updated') : (n+' books recorded')) + (extraDon>0 ? ', with '+fmt(extraDon, L[0].cur)+' '+(CUR_SYM[L[0].cur]||L[0].cur)+' as a donation' : '');
+      if(edit) toast(msg); else toastReceipt(msg, '', bundleId); }
   });
 }
 
@@ -27961,6 +28157,7 @@ document.addEventListener('click',e=>{
     bundleModal({bundle, members});
     return;
   }
+  if(a==='receipt'){ receiptModal(t.dataset.id, t.dataset.bundle); return; }
   if(a==='editsale'){
     const s=(STATE.sales||[]).find(x=>x.saleId===t.dataset.id); if(!s)return;
     if(s.type==='DONATION'){ donationModal(s); return; }
