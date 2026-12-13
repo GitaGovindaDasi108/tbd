@@ -127,6 +127,7 @@ header.masthead{
 .sq-list{max-height:min(46vh,380px);overflow:auto;border:1px solid #EADFCB;border-radius:10px;margin-top:6px}
 .sq-row{display:flex;align-items:center;gap:10px;padding:6px 10px;border-bottom:1px solid #F1E9DA;min-width:0}
 .sq-row:last-child{border-bottom:0}.sq-row[hidden]{display:none}
+.sq-sec{position:sticky;top:0;z-index:1;background:#FBF6EC;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);padding:6px 10px;border-bottom:1px solid #F1E9DA}.sq-sec[hidden]{display:none}
 .sq-name{flex:1 1 auto;min-width:0;font-size:13.5px;overflow-wrap:anywhere}
 .sq-q{flex:0 0 72px;width:72px;text-align:right}
 .ask-ov{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:10050;display:flex;align-items:center;justify-content:center;padding:16px}
@@ -2871,7 +2872,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b410</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b411</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="bell" id="bellBtn" type="button" title="Notifications" aria-label="Notifications" style="display:none"><span aria-hidden="true">🔔</span><span class="bell-n" id="bellN" hidden></span></button>
@@ -5687,6 +5688,16 @@ function stockReqTargets(loc){
   return out;
 }
 const stockReqHere = () => NOTE_ON && STATE && !isHQ() && (CUR_LEVEL==='event' || (CUR_LEVEL==='region' && !!CUR_LOC)) && stockReqTargets(CUR_LOC).length > 0;
+/* b411 (Gita: "Request more stock needs to be sectioned off like the books are sectioned off in the
+   practice version warehouse"): the titles are grouped under the same section headings as the book
+   cards (Big Books, Adventures, Other, and any made in Edit Sections), in the sections' order, the
+   stock order kept inside each. Headings only when two or more sections have titles here. */
+function sqRows(books){
+  const groups = CATS.map(k=>({k, list:books.filter(b=>catOfBook(b)===k)})).filter(g=>g.list.length);
+  const row = b=>`<div class="sq-row" data-name="${esc(fold(b.name))}"><span class="sq-name">${esc(b.name)}</span>
+          <input type="number" min="0" step="1" inputmode="numeric" class="sq-q" data-b="${esc(b.id)}" placeholder="0" aria-label="${esc(b.name)}"></div>`;
+  return groups.map(g=>(groups.length>1 ? `<div class="sq-sec no-edit" data-sec="${esc(g.k)}">${esc(CAT_SHORT[g.k]||'')}</div>` : '') + g.list.map(row).join('')).join('');
+}
 function stockReqModal(){
   const loc = CUR_LOC, targets = stockReqTargets(loc);
   if(!targets.length){ toast('There is nowhere above this place to ask.', true); return; }
@@ -5699,14 +5710,16 @@ function stockReqModal(){
       <div class="field"><label>Ask</label><select id="sqTo">${targets.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}</select></div>
       <div class="field"><label>How many of each book</label>
         <input id="sqFind" class="al-search" type="search" placeholder="Search a title">
-        <div class="sq-list" id="sqList">${books.map(b=>`<div class="sq-row" data-name="${esc(fold(b.name))}"><span class="sq-name">${esc(b.name)}</span>
-          <input type="number" min="0" step="1" inputmode="numeric" class="sq-q" data-b="${esc(b.id)}" placeholder="0" aria-label="${esc(b.name)}"></div>`).join('') || '<div class="cash-empty">No titles here yet: say what you need in the note.</div>'}</div></div>
+        <div class="sq-list" id="sqList">${sqRows(books) || '<div class="cash-empty">No titles here yet: say what you need in the note.</div>'}</div></div>
       <div class="field"><label>Note (optional)</label><textarea id="sqNote" rows="2" placeholder="e.g. for Sunday's festival"></textarea></div>
       <div class="err" id="modalErr"></div>
     </div>
     <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" id="sqGo">Send the request</button></div>`);
   $('#sqFind').addEventListener('input', ()=>{ const q = fold($('#sqFind').value.trim());
-    document.querySelectorAll('#sqList .sq-row').forEach(row=>{ row.hidden = !!q && !row.dataset.name.includes(q); }); });
+    document.querySelectorAll('#sqList .sq-row').forEach(row=>{ row.hidden = !!q && !row.dataset.name.includes(q); });
+    // A section heading hides when none of its titles match the search.
+    document.querySelectorAll('#sqList .sq-sec').forEach(h=>{ let n = h.nextElementSibling, any = false;
+      while(n && !n.classList.contains('sq-sec')){ if(!n.hidden) any = true; n = n.nextElementSibling; } h.hidden = !any; }); });
   $('#sqGo').addEventListener('click', async ()=>{
     const items = {}; let n = 0;
     document.querySelectorAll('#sqList .sq-q').forEach(i=>{ const q = Math.floor(Number(i.value)||0); if(q>0){ items[i.dataset.b] = q; n += q; } });
