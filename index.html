@@ -2879,7 +2879,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b413</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b414</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="bell" id="bellBtn" type="button" title="Notifications" aria-label="Notifications" style="display:none"><span aria-hidden="true">🔔</span><span class="bell-n" id="bellN" hidden></span></button>
@@ -7875,7 +7875,7 @@ function renderInventory(){
               if(subs.length) lines.push(`<div class="sw-title">Stored At:</div><div class="sw-bubs no-edit">${subs.map(x=>
                 `<button type="button" class="sw-bub" data-act="swbub" data-holder="${esc(x.h.holderId)}"
                    style="background:${swTint(x.label)};border-color:${swEdge(x.label)}"
-                   title="${esc(x.h.name)}">${esc(x.label)} · ${x.n}</button>`).join('')}</div>
+                   title="${esc(x.h.name)}">${esc(swShown(x.label, x.h.name))} · ${x.n}</button>`).join('')}</div>
                 <div class="sw-who" hidden></div>`);
               if(atEvents) lines.push(`<div class="region">At events: ${atEvents}</div>`);
               if(atEvents) lines.push(`<div class="region total">Total stock: ${q+atEvents}</div>`);
@@ -11411,7 +11411,7 @@ function bundleModal(edit){
       <div class="hint">For one person buying multiple books in one transaction.</div>
       ${swChoices.length ? `<div class="field mb-from"><label>Selling from</label>
         <select id="mbFrom"><option value="${esc(CUR_LOC)}">Warehouse</option>
-          ${swChoices.map(x=>`<option value="${esc(x.id)}">${esc(x.label)} — ${esc(x.name)}</option>`).join('')}</select></div>` : ''}
+          ${swChoices.map(x=>`<option value="${esc(x.id)}">${SW_NAMES_ON ? esc(x.name) : esc(x.label) + ' — ' + esc(x.name)}</option>`).join('')}</select></div>` : ''}
       ${MB_LINES ? `<div class="mbl" id="mbLines"></div>
         <button type="button" class="btn btn-ghost btn-sm mbl-add" id="mbAddLine">＋ Add another book</button>` : `<div class="mb-list">${rows}</div>`}
       <div id="mbWarn" class="warn" hidden></div>
@@ -26133,6 +26133,15 @@ const swEdge = label => SW_EDGES[swIndex(label)];
 function swListOf(st, regionId){
   return (st.holders||[]).filter(h=>String(h.regionId)===String(regionId));
 }
+/* b414 (Gita: "Use custodian names for sub-warehouses. Replace generic labels such as 'Sub-warehouse 1'
+   with the name of the devotee holding the books"): shown by the devotee's name, practice first. The
+   SWn label stays underneath only for each one's colour. A short form (first name) where room is tight. */
+const SW_NAMES_ON = PRACTICE;
+function swShown(label, name, short){
+  const n = String(name||'').trim();
+  if(!SW_NAMES_ON || !n) return label;
+  return short ? n.split(/\s+/)[0] : n;
+}
 function swLabel(holderId, st){
   st = st || STATE;
   const h = (st.holders||[]).find(x=>x.holderId===holderId); if(!h) return '';
@@ -26587,7 +26596,7 @@ function transferStockModal(opts){
       put.push(book.id);
     });
     const from = esc(placeLabel(fromPick.value));
-    bulk.msg = (put.length ? `<div class="hint">✓ ${put.length} title${put.length===1?'':'s'} put in the table below${multiDst && sws.length>1 ? ', all going to '+esc(sws[0].label) : ''}. Check the numbers, then transfer.</div>` : '')
+    bulk.msg = (put.length ? `<div class="hint">✓ ${put.length} title${put.length===1?'':'s'} put in the table below${multiDst && sws.length>1 ? ', all going to '+esc(swShown(sws[0].label, sws[0].holderId ? sws[0].name : typed['swn:'+sws[0].key])) : ''}. Check the numbers, then transfer.</div>` : '')
       + (short.length ? `<div class="warn">More than there is at ${from}:<br>${short.join('<br>')}</div>` : '')
       + (none.length ? `<div class="warn">None of these at ${from}, so left out:<br>${none.map(esc).join('<br>')}</div>` : '')
       + (missing.length ? `<div class="warn">Not recognised, so left out (check the spelling):<br>${missing.map(esc).join('<br>')}</div>` : '')
@@ -26601,7 +26610,7 @@ function transferStockModal(opts){
     relabel();
     return `<div class="xf-sws">${sws.map((s,i)=>`
       <div class="xf-sw" style="background:${SW_TINTS[(Number(String(s.label).slice(2))-1)%SW_TINTS.length]||SW_TINTS[0]}">
-        <div class="xf-sw-h"><b>${esc(s.label)}</b>${s.holderId?' <span class="muted-note">already storing books for this region</span>':''}
+        <div class="xf-sw-h"><b>${esc(SW_NAMES_ON && !s.holderId && !typed['swn:'+s.key] ? 'New sub-warehouse' : swShown(s.label, s.holderId ? s.name : typed['swn:'+s.key]))}</b>${s.holderId?' <span class="muted-note">already storing books for this region</span>':''}
           ${sws.length>1?`<button type="button" class="sp-x" data-swdrop="${esc(s.key)}" title="Leave out of this transfer">✕</button>`:''}</div>
         ${s.holderId
           ? `<div class="xf-sw-who">${esc(s.name)}${s.phone?' · '+esc(s.phone):''}</div>`
@@ -26631,11 +26640,11 @@ function transferStockModal(opts){
     if(multiSrc){
       cols = `minmax(96px,1fr) 44px ${srcs.map(()=>'38px 50px').join(' ')} 44px`;
       head = `<span>Title</span><span>Total</span>${srcs.map((s,i)=>
-        `<span title="${esc(s.name)}">${esc(s.label)}</span><span style="background:${tint(i)}">Move</span>`).join('')}<span>Left</span>`;
+        `<span title="${esc(s.name)}">${esc(s.label==='WH' ? 'WH' : swShown(s.label, s.name, true))}</span><span style="background:${tint(i)}">Move</span>`).join('')}<span>Left</span>`;
     }else if(multiDst){
       cols = `minmax(96px,1fr) 44px ${sws.map(()=>'52px').join(' ')} 44px`;
       head = `<span>Title</span><span>Avail</span>${sws.map((s,i)=>
-        `<span title="${esc(s.holderId?s.name:(typed['swn:'+s.key]||s.label))}" style="background:${tint(i)}">@${esc(s.label)}</span>`).join('')}<span>Left</span>`;
+        `<span title="${esc(s.holderId?s.name:(typed['swn:'+s.key]||s.label))}" style="background:${tint(i)}">@${esc(swShown(s.label, s.holderId ? s.name : typed['swn:'+s.key], true))}</span>`).join('')}<span>Left</span>`;
     }else{
       cols = `minmax(96px,1fr) 50px 64px 50px`;
       head = `<span>Title</span><span>Avail</span><span>Move</span><span>Left</span>`;
@@ -26649,10 +26658,10 @@ function transferStockModal(opts){
       const total = srcs.reduce((t,s)=>t+fromCtx.qty(s.loc,b.id),0);
       const lines = multiSrc
         ? srcs.map((s,i)=>{ const have = fromCtx.qty(s.loc,b.id); return have>0 ? `<div class="xf-line" style="background:${tint(i)}">
-            <span class="xf-line-l"><b>${esc(s.label)}</b> ${esc(s.name)}</span><span class="xf-line-n">${have} here</span>
+            <span class="xf-line-l">${SW_NAMES_ON && s.label!=='WH' ? '<b>' + esc(s.name) + '</b>' : '<b>' + esc(s.label) + '</b> ' + esc(s.name)}</span><span class="xf-line-n">${have} here</span>
             ${inp(b, `data-src="${esc(s.loc)}" data-k="m:${esc(s.loc)}:${esc(b.id)}" max="${have}"`)}</div>` : ''; }).join('')
         : sws.map((s,i)=>`<div class="xf-line" style="background:${tint(i)}">
-            <span class="xf-line-l"><b>@${esc(s.label)}</b> ${esc(s.holderId ? s.name : (typed['swn:'+s.key]||''))}</span><span class="xf-line-n"></span>
+            <span class="xf-line-l">${SW_NAMES_ON ? '<b>@' + esc(swShown(s.label, s.holderId ? s.name : typed['swn:'+s.key])) + '</b>' : '<b>@' + esc(s.label) + '</b> ' + esc(s.holderId ? s.name : (typed['swn:'+s.key]||''))}</span><span class="xf-line-n"></span>
             ${inp(b, `data-dst="${esc(s.key)}" data-k="d:${esc(s.key)}:${esc(b.id)}"`)}</div>`).join('');
       return `<div class="xf-card">
         <div class="xf-card-h"><span class="bn ${isAotm(b)?'aotm':''}">${bookTitleHTML(b)}</span>
@@ -27210,7 +27219,7 @@ function remoteFulfilModal(x){
   const reg = currentRegion();
   if(!reg){ toast('Open the region that will fulfill it first.', true); return; }
   const shelves = [{id:reg.whLoc, name:reg.name+' — Warehouse'}]
-    .concat(holdersOf(reg.regionId).map(h=>({id:h.holderId, name:swLabel(h.holderId)+' — '+h.name})))
+    .concat(holdersOf(reg.regionId).map(h=>({id:h.holderId, name:SW_NAMES_ON ? h.name : swLabel(h.holderId)+' — '+h.name})))
     .concat(eventsOfRegion(reg.regionId).filter(e=>!e.closedAt).map(e=>({id:e.eventId, name:e.name})))
     .map(s=>({...s, n:invQty(s.id, x.bookId)}));
   const have = shelves.filter(s=>s.n>0);
@@ -27601,7 +27610,7 @@ function sellFromWarehouse(bookId){
       <div class="opts">${shelf>0 ? `<button type="button" class="opt" data-sellsw="${esc(CUR_LOC)}">
           <b>Warehouse</b><span>${shelf} on the warehouse shelf</span></button>` : ''}
         ${subs.map(x=>`<button type="button" class="opt" data-sellsw="${esc(x.h.holderId)}" style="background:${swTint(x.label)};border-color:${swEdge(x.label)}">
-        <b>${esc(x.label)} — ${esc(x.h.name)}</b><span>${x.n} in stock${x.h.phone?' · '+esc(x.h.phone):''}</span></button>`).join('')}</div>
+        <b>${SW_NAMES_ON ? esc(x.h.name) : esc(x.label) + ' — ' + esc(x.h.name)}</b><span>${x.n} in stock${x.h.phone?' · '+esc(x.h.phone):''}</span></button>`).join('')}</div>
     </div>
     <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button></div>`);
   document.querySelectorAll('#modal [data-sellsw]').forEach(btn=>btn.addEventListener('click', ()=>{
@@ -28378,7 +28387,7 @@ document.addEventListener('click',e=>{
     if(box && h){
       const same = box.dataset.holder===h.holderId && !box.hidden;
       box.hidden = same; box.dataset.holder = h.holderId;
-      box.innerHTML = `<b>${esc(swLabel(h.holderId))}</b> ${esc(h.name)}${h.phone?' · '+waLink(h.phone):''}`;
+      box.innerHTML = (SW_NAMES_ON ? `<b>${esc(h.name)}</b>` : `<b>${esc(swLabel(h.holderId))}</b> ${esc(h.name)}`) + (h.phone?' · '+waLink(h.phone):'');
     }
     return;
   }
