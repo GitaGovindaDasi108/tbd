@@ -1,4 +1,4 @@
-// b407: practice page writes its own icon links before any are read; live keeps its own.
+// b408: practice page writes its own icon links before any are read; live keeps its own.
 const { chromium } = require('playwright'); const fs = require('fs'); const path = require('path');
 const ROOT = path.join(__dirname, '..'); let fails = 0, n = 0;
 const ok = (c, m) => { n++; if (c) console.log('  ok  ' + m); else { fails++; console.log('  FAIL ' + m); } };
@@ -18,5 +18,5 @@ const ok = (c, m) => { n++; if (c) console.log('  ok  ' + m); else { fails++; co
     for (const h of hrefs) ok(fs.existsSync(path.join(ROOT, h.split('?')[0])), (q || 'live') + ': file exists ' + h);
     await page.close();
   }
-  await b.close(); console.log('browser-fav407: ' + (fails ? fails + ' of ' + n + ' FAILED' : 'all ' + n + ' passed')); process.exit(fails ? 1 : 0);
+  await b.close(); console.log('browser-fav408: ' + (fails ? fails + ' of ' + n + ' FAILED' : 'all ' + n + ' passed')); process.exit(fails ? 1 : 0);
 })();
