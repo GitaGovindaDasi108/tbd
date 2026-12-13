@@ -1,7 +1,7 @@
 /* Optional, needs Playwright + Chromium: node test/browser-b300.js
    b300 (Live app changes): one font size in the navigation drop-downs; the
    totals bar (book cards one width, the rest to the totals, all five on one
-   line with Pending Payments, whole numbers, ≈, "Estimated: N"); Earthly HQ's
+   line with Pending Payments, whole numbers, ≈, "Estimated: N"); Global Level's
    Expenses and Donations (spelled out on a phone too since b302); the portal button in the top bar and no Go to Sales Portal in
    the menu; and in practice WhatsApp Reports and an Uncategorized calculator
    that keeps working when a number is erased. Finance's tab names are in
@@ -108,15 +108,15 @@ c({ action: 'saveCost', id: 'cost_b300', amt: 12.3, cur: 'USD', category: 'Other
     x.remove(); y.remove(); renderTotals(); return ok || dbg; }).then(v => { if (v !== true) console.log('   layout:', v); return v === true; })]);
   await page.setViewportSize({ width: 390, height: 900 }); await page.waitForTimeout(300);
 
-  /* 4. Earthly HQ: Expenses and Donations in Q2, top right, on a phone too (words everywhere, b302). */
+  /* 4. Global Level: Expenses and Donations in Q2, top right, on a phone too (words everywhere, b302). */
   c({ action: 'donate', saleId: 'H1', location: 'wh_hq', legs: [{ type: 'Cash', cur: 'USD', amt: 7 }], name: 'Donor' }, 'HQ');
   c({ action: 'saveCost', id: 'cost_hq', amt: 3, cur: 'USD', category: 'Other', location: 'wh_hq' }, 'HQ');
   await page.evaluate(() => switchSeason(HQ_ID)); await page.waitForTimeout(1500);
   for (const w of [390, 1150]) { await page.setViewportSize({ width: w, height: 900 }); await page.waitForTimeout(350);
-    t.push(['b302: Earthly HQ at ' + w + 'px: Q2 reads Expenses and Donations, spelled out, beside Net Sales on its right', await page.evaluate(() => { const q1 = document.querySelector('#totals .tc-hq .tc-q1'), q2 = document.querySelector('#totals .tc-hq .tc-q2');
+    t.push(['b302: Global Level at ' + w + 'px: Q2 reads Expenses and Donations, spelled out, beside Net Sales on its right', await page.evaluate(() => { const q1 = document.querySelector('#totals .tc-hq .tc-q1'), q2 = document.querySelector('#totals .tc-hq .tc-q2');
       if(!q1 || !q2) return false; const a = q1.getBoundingClientRect(), b = q2.getBoundingClientRect(), x = q2.innerText;
       return /Expenses/.test(x) && /Donations/.test(x) && !/Exp:|Don:/.test(x) && b.left >= a.right - 1 && b.top < a.bottom; })]);
-    const s = await spill(); t.push(['no overflow at Earthly HQ at ' + w + 'px' + (s.length ? ' — ' + s.join(' | ') : ''), !s.length]); }
+    const s = await spill(); t.push(['no overflow at Global Level at ' + w + 'px' + (s.length ? ' — ' + s.join(' | ') : ''), !s.length]); }
   await page.evaluate(id => switchSeason(id), SA); await page.waitForTimeout(1500);
   await page.setViewportSize({ width: 1150, height: 900 }); await page.waitForTimeout(200);
 
@@ -128,9 +128,9 @@ c({ action: 'saveCost', id: 'cost_b300', amt: 12.3, cur: 'USD', category: 'Other
 
   /* 6. WhatsApp Reports. */
   await page.evaluate(() => document.querySelector('#sideNav [data-act="wareports"]').click()); await page.waitForTimeout(1200);
-  // b302: every place you can see, in every season and Earthly HQ.
-  await page.click('#waLoc .pp-in'); await page.fill('#waLoc .pp-in', 'Earthly'); await page.waitForTimeout(150);
-  t.push(['b302: WhatsApp Reports lists Earthly HQ too', (await page.$$eval('#waLoc .pp-row[data-v]', rs => rs.map(r => r.dataset.v))).includes('HQ|season')]);
+  // b302: every place you can see, in every season and Global Level.
+  await page.click('#waLoc .pp-in'); await page.fill('#waLoc .pp-in', 'Global'); await page.waitForTimeout(150);
+  t.push(['b302: WhatsApp Reports lists Global Level too', (await page.$$eval('#waLoc .pp-row[data-v]', rs => rs.map(r => r.dataset.v))).includes('HQ|season')]);
   t.push(['WhatsApp Reports: three numbered sections and Generate Report', await page.evaluate(() => { const h = [...document.querySelectorAll('#modal .wa-h')].map(e => e.textContent);
     return /^1\. Choose Location/.test(h[0]) && /^2\. Add Two or More Locations Totals/.test(h[1]) && /^3\. Data To Include/.test(h[2]) && /Generate Report/.test(document.querySelector('#waGo').textContent); })]);
   await page.click('#waLoc .pp-in'); await page.fill('#waLoc .pp-in', 'Harinam'); await page.waitForTimeout(150);

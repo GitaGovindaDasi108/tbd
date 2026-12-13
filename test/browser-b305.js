@@ -1,7 +1,7 @@
 /* Optional, needs Playwright + Chromium: node test/browser-b305.js
-   b305 (Live app changes): names found without their accents; Earthly HQ's
+   b305 (Live app changes): names found without their accents; Global Level's
    Summaries above Sales and Change Location Order there, season by season and
-   region by region; Return all at a region goes back to Earthly HQ; Add Stock
+   region by region; Return all at a region goes back to Global Level; Add Stock
    asks the kind of book first (Adventures needs only a language); Correct
    Contents can add a title the app does not have yet; "coming" gone from
    books in transit; long lists of figures balanced; and in practice the
@@ -58,7 +58,7 @@ const SHIP = m.call({ action: 'getState', season: SA }).state.shipments.find(x =
     await page.goto('http://app.test/index.html');
     await page.waitForTimeout(2500);
 
-    /* 1. Accents: typing "sri vrndavana" finds "Śrī Vṛndāvana Fair". (Earthly HQ is opened
+    /* 1. Accents: typing "sri vrndavana" finds "Śrī Vṛndāvana Fair". (Global Level is opened
        once first: its warehouse is made the first time it is opened, as on the live app.) */
     await page.evaluate(() => document.querySelector('[data-act="gohq"]').click()); await page.waitForTimeout(1500);
     await page.evaluate(s => switchSeason(s), SA); await page.waitForTimeout(1500);
@@ -70,11 +70,11 @@ const SHIP = m.call({ action: 'getState', season: SA }).state.shipments.find(x =
     t.push(['b307: the Transfer log is live too (b368: in the menu)', await page.evaluate(() => !!document.querySelector('[data-act="xferlog"]'))]);
     t.push(['accents: the shared search folds them too', await page.evaluate(() => fold('Śrī Vṛndāvana') === 'sri vrndavana')]);
 
-    /* 2. Return all at a region: from its warehouse back to Earthly HQ's. */
+    /* 2. Return all at a region: from its warehouse back to Global Level's. */
     await page.click('#xfReturn'); await page.waitForTimeout(600);
     const rv = await page.evaluate(() => ({ from: document.querySelector('#xfFrom .pp-in').value, to: document.querySelector('#xfTo .pp-in').value, err: document.querySelector('#modalErr').textContent }));
-    t.push(['region Return all: From is the region\'s warehouse, To is Earthly HQ (' + rv.from + ' → ' + rv.to + ')', new RegExp(R0name).test(rv.from) && /Earthly HQ/i.test(rv.to) && !rv.err]);
-    t.push(['…the hint says regions go back to Earthly HQ', /at a region back to Earthly HQ/.test(await page.textContent('#modal'))]);
+    t.push(['region Return all: From is the region\'s warehouse, To is Global Level (' + rv.from + ' → ' + rv.to + ')', new RegExp(R0name).test(rv.from) && /Delhi Warehouse/i.test(rv.to) && !rv.err]);
+    t.push(['…the hint says regions go back to Global Level', /at a region back to Global Level/.test(await page.textContent('#modal'))]);
     await page.evaluate(() => closeModal());
 
     /* 3. Books in transit: the number, no "coming". */
@@ -111,11 +111,11 @@ const SHIP = m.call({ action: 'getState', season: SA }).state.shipments.find(x =
     t.push(['…saving adds the title to the catalogue', !!nb]);
     t.push(['…and 2 of it to the batch', !!nb && !!sh5 && Number((sh5.manifest || {})[nb.id]) === 2]);
 
-    /* 6. Earthly HQ: Summaries above Sales, and Change Location Order. */
+    /* 6. Global Level: Summaries above Sales, and Change Location Order. */
     await page.evaluate(() => document.querySelector('[data-act="gohq"]').click()); await page.waitForTimeout(1500);
-    t.push(['Earthly HQ: Summaries come above Sales', await page.evaluate(() => { const a = document.querySelector('#summaryPortal'), b = document.querySelector('#salesPortal');
+    t.push(['Global Level: Summaries come above Sales', await page.evaluate(() => { const a = document.querySelector('#summaryPortal'), b = document.querySelector('#salesPortal');
       return !!a && !!b && !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING); })]);
-    t.push(['Earthly HQ: the menu has Change Location Order', await page.evaluate(() => !!document.querySelector('[data-act="reorder"]'))]);
+    t.push(['Global Level: the menu has Change Location Order', await page.evaluate(() => !!document.querySelector('[data-act="reorder"]'))]);
     await page.evaluate(() => reorderModal('region')); await page.waitForTimeout(500);
     const snOpts = await page.$$eval('#roSnSel option', o => o.map(x => x.textContent));
     t.push(['…a Season menu (' + snOpts.join(', ') + ')', snOpts.length >= 2 && snOpts.includes('Year-Round')]);

@@ -1,6 +1,6 @@
 /* Optional, needs Playwright + Chromium: node test/browser-b310.js
    b310 (Live app changes): the transfer log says where books went from and
-   to ("Earthly HQ to Vrindavana"), "Outside the system" for the rest; a Books
+   to ("Global Level to Vrindavana"), "Outside the system" for the rest; a Books
    in Transit WhatsApp report (practice) with a choice of batches and, for a
    partly delivered one, of what arrived and what is still coming; Donations
    not bold in Net Sales; a sub-region's old warehouse not listed twice in the

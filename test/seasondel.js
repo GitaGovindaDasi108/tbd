@@ -1,6 +1,6 @@
 /* Deleting a season takes EVERYTHING of it (b200): regions, events, devotees'
    shelves, stock, sales, costs, consignment groups — and books in transit to
-   or from it, which used to be left behind and kept showing at Earthly HQ.
+   or from it, which used to be left behind and kept showing at Global Level.
    One pass per table, so it is quick. A sweep clears what older builds left. */
 const m = require(__dirname + '/mini.js');
 m.init();

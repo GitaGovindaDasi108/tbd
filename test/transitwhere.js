@@ -12,7 +12,7 @@ T.setUp({ seasonName: 'Tour', activeSeason: 'sA', role: 'admin', books: [{ id: '
   events: [{ eventId: 'e_es', name: 'Madrid Fest', regionId: 'es', closedAt: '' }],
   holders: [], partners: [], payouts: [], prices: {}, cash: [], costs: [], stockMoves: [], org: [], outstanding: {}, qr: [], keys: {}, allRegions: [], sales: [],
   shipments: [ship('sh1', 'it', 'es', 'e_es'),          // Italy -> Spain, for the Madrid festival
-               ship('sh2', 'es', 'rg_hq')],              // Spain -> Earthly HQ (another "season")
+               ship('sh2', 'es', 'rg_hq')],              // Spain -> Global Level (another "season")
   inventory: [{ location: 'sh1', bookId: 'b', qty: 2 }, { location: 'sh2', bookId: 'b', qty: 2 }] });
 const ids = () => T.transitHere().map(r => r.x.shipId).sort().join(',');
 const t = [];

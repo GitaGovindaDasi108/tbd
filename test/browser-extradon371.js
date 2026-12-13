@@ -157,7 +157,7 @@ const API = 'http://api.test/';
       S = await srv(); m2 = S.filter(s => s.bundle === bid);
       t.push([w + 'px …unticked: the donation goes, the books carry the whole payment', !m2.some(s => s.type === 'DONATION') && sum(m2) === tot + 100]);
 
-      // Earthly HQ: the helper is the same, so just check it is there in practice.
+      // Global Level: the helper is the same, so just check it is there in practice.
       await pg.context().close();
 
       // Live: no box yet.

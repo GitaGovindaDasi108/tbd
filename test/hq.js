@@ -1,4 +1,4 @@
-/* Earthly HQ on the server (b196): made on first opening, a region of its own
+/* Global Level on the server (b196): made on first opening, a region of its own
    outside every season, with its own warehouse; sells, stocks and sends books
    to seasons like a region; carries every season's records for its summaries;
    can never be closed, deleted, or given events or regions. */
@@ -16,8 +16,8 @@ inSeason({ action: 'sell', saleId: 'SP1', location: W, bookId: B, legs: [{ type:
 
 let r = m.call({ action: 'setSeason', seasonId: 'HQ' });
 const hq = r.state;
-t.push(['opening HQ makes it: one region, Earthly HQ', r.ok && hq.regions.length === 1 && hq.regions[0].regionId === 'rg_hq' && hq.regions[0].name === 'Earthly HQ']);
-t.push(['HQ is named as such', hq.activeSeason === 'HQ' && hq.seasonName === 'Earthly HQ']);
+t.push(['opening HQ makes it: one region, Global Level', r.ok && hq.regions.length === 1 && hq.regions[0].regionId === 'rg_hq' && hq.regions[0].name === 'Global Level']);
+t.push(['HQ is named as such', hq.activeSeason === 'HQ' && hq.seasonName === 'Global Level']);
 t.push(['HQ carries every season for its summaries', !!hq.everywhere && hq.everywhere.seasons.length === 1 &&
   hq.everywhere.sales.some(x => x.saleId === 'SP1')]);
 t.push(['…but its own sales list holds only HQ sales', !(hq.sales || []).some(x => x.saleId === 'SP1')]);
@@ -39,11 +39,11 @@ t.push(['…or in transit with a devotee', r.ok && qty(atHQ({ action: 'getState'
 r = inSeason({ action: 'receiveShipment', shipId: 'sh_hqbag1', items: [{ bookId: B, qty: 5 }] });
 t.push(['…and the season receives it', r.ok && qty(inSeason({ action: 'getState' }).state, W) === 17]);
 
-t.push(['HQ cannot be deleted', !atHQ({ action: 'deleteRegion', regionId: 'rg_hq', confirmName: 'Earthly HQ', force: true }).ok]);
+t.push(['HQ cannot be deleted', !atHQ({ action: 'deleteRegion', regionId: 'rg_hq', confirmName: 'Global Level', force: true }).ok]);
 t.push(['HQ cannot be closed', !atHQ({ action: 'closeLocation', kind: 'region', id: 'rg_hq', counts: {} }).ok]);
 t.push(['HQ has no events', !atHQ({ action: 'createEvent', name: 'Fair', regionId: 'rg_hq' }).ok]);
 t.push(['no region can be made at HQ', !atHQ({ action: 'createRegion', name: 'Nowhere', currencies: 'USD' }).ok]);
-r = atHQ({ action: 'editRegion', regionId: 'rg_hq', name: 'Earthly HQ', currencies: 'INR,USD,EUR' });
+r = atHQ({ action: 'editRegion', regionId: 'rg_hq', name: 'Global Level', currencies: 'INR,USD,EUR' });
 t.push(['HQ\'s currencies are set like a region\'s', r.ok && atHQ({ action: 'getState' }).state.regions[0].currencies.includes('EUR')]);
 
 // A link to HQ sees HQ, never every season.

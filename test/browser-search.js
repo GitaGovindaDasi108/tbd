@@ -120,7 +120,7 @@ const sellKey = ok(m.call({ action: 'setKey', kind: 'event', id: 'ev_yoga' }), '
     w = await where(page);
     t.push(['…choosing it opens that season at that event', w.season === SB && w.level === 'event' && w.loc === 'ev_fair']);
 
-    // A season by name → its overview; Earthly HQ.
+    // A season by name → its overview; Global Level.
     r = await search(page, 'europe');
     const firstSeason = await page.evaluate(() => document.querySelector('#gsList .gs-row .gs-tag').textContent);
     t.push(['a season is found by name, as its Seasonal HQ', /Seasonal HQ/.test(firstSeason)]);
@@ -128,7 +128,7 @@ const sellKey = ok(m.call({ action: 'setKey', kind: 'event', id: 'ev_yoga' }), '
     w = await where(page);
     t.push(['…and opens at its overview', w.season === SA && w.level === 'season']);
     r = await search(page, 'earthly');
-    t.push(['Earthly HQ is found', r[0] === 'Earthly HQ']);
+    t.push(['Global Level is found', r[0] === 'Global Level']);
     await page.keyboard.press('Escape');
 
     // "/" jumps to the box.
@@ -152,7 +152,7 @@ const sellKey = ok(m.call({ action: 'setKey', kind: 'event', id: 'ev_yoga' }), '
     r = await search(page, 'admins');
     t.push(['…nor Admins', !r.some(x => /Admins/.test(x))]);
     r = await search(page, 'europe');
-    t.push(['…nor any Seasonal HQ or Earthly HQ', !(await page.evaluate(() => [...document.querySelectorAll('#gsList .gs-tag')].some(x => /Seasonal HQ|Every season/.test(x.textContent))))]);
+    t.push(['…nor any Seasonal HQ or Global Level', !(await page.evaluate(() => [...document.querySelectorAll('#gsList .gs-tag')].some(x => /Seasonal HQ|Every season/.test(x.textContent))))]);
     r = await search(page, 'rome');
     await page.keyboard.press('Enter'); await page.waitForTimeout(500);
     t.push(['…and goes to its own event', (await where(page)).loc === 'ev_rome']);

@@ -32,13 +32,16 @@
 var WAREHOUSE = 'WAREHOUSE';            // the id of the FIRST region's warehouse, kept as a
                                         // literal so its old data stays valid. Only an id:
                                         // there is no default warehouse (see homeWarehouse_).
-/* Earthly HQ: the level above every season. It keeps its own warehouse (books
+/* Global Level: the level above every season. It keeps its own warehouse (books
    straight from the printer, in India) and sells like a region, so it IS a
    region record — one that lives in a "season" of its own, HQ_ID, and so is
    never counted inside any tour. Opening it shows every season's totals. */
 var HQ_ID     = 'HQ';
 var HQ_REGION = 'rg_hq';
 var HQ_WH     = 'wh_hq';
+/* b394 (Gita, 13 Dec): the top level is "Global Level", its warehouse "Delhi Warehouse". */
+var HQ_NAME = 'Global Level', HQ_WH_NAME = 'Delhi Warehouse';
+var HQ_OLD_NAMES_ = { 'Earthly HQ': 1, 'Global HQ (Delhi)': 1 };
 var SEASON    = 'SEASON';               // the whole tour: every region rolled up together
 var SUMMARY   = 'SUMMARY';              // synthetic key: the cross-everything aggregator tab
 var RATE_PLN_PER_USD = 3.79;            // fallback: 3.79 PLN = 1 USD (used only if the live fetch fails)
@@ -243,7 +246,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b392';
+var SERVER_BUILD = 'b398';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -281,7 +284,7 @@ function setTrustedWho_(w) { _trustedWho = w || null; }
 
 /* Every place, for the server's people-and-roles rules (b222): which season a
    region is in, which region an event is in, and whether each is closed —
-   a role ends when its place closes. Earthly HQ is left out: only Universal
+   a role ends when its place closes. Global Level is left out: only Universal
    reaches it. Event keys are included for emergency links; the server hands
    one out only to someone allowed to make it. */
 function placesForAuth_() {
@@ -454,7 +457,7 @@ function bcSplit_(expenses, A, where, regs, evs, seasons) {
   var fu = A.u0 > 0 ? row.usd / A.u0 : 0, fa = A.a0 > 0 ? row.amt / A.a0 : 0;
   var sName = {}; seasons.forEach(function (x) { sName[x.id] = x.name; });
   var name = function (p) {
-    if (p === HQ_WH) return 'Earthly HQ';
+    if (p === HQ_WH) return HQ_WH_NAME;
     if (evs[p]) return evs[p].name;
     var w = where(p);
     return w && regs[w.r] ? regs[w.r].name : p;
@@ -488,7 +491,7 @@ function bcSplit_(expenses, A, where, regs, evs, seasons) {
     if (w) { r.s = w.s; r.r = w.r; r.e = w.e; } else { r.s = HQ_ID; r.r = ''; r.e = ''; }
     // Where it sits, as the expenses list names places.
     r.loc = w ? (w.e || w.r) : HQ_REGION; r.rg = w ? w.r : HQ_REGION;
-    r.pl = p === HQ_WH ? 'Earthly HQ' : [w && w.e ? evs[w.e].name : '', w ? regs[w.r].name : '', w ? sName[w.s] : ''].filter(String).join(' · ');
+    r.pl = p === HQ_WH ? 'Global Level' : [w && w.e ? evs[w.e].name : '', w ? regs[w.r].name : '', w ? sName[w.s] : ''].filter(String).join(' · ');
     expenses.push(r);
   });
 }
@@ -584,7 +587,7 @@ function bookCostCalc_() {
   var ships = {};
   shipmentsAll_().forEach(function (s) { ships[s.shipId] = s; });
   /* b321 (Gita, 2026-10-30): the cost is an expense of whichever place holds
-     the copies. It starts whole where it was logged (Earthly HQ), and the
+     the copies. It starts whole where it was logged (Global Level), and the
      share of every copy sent on goes with it: 300 to Delhi takes 300 copies'
      cost off HQ and onto Delhi; 20 on to Surat moves theirs from Delhi to
      Surat. Copies on their way count at the place they are going to. A sold
@@ -760,7 +763,7 @@ function bookCostCalc_() {
         mv(l.id, byId[l.id].own, pt, p.n, l.usd * p.n, l.amt * p.n, 'ship', e.t, moveKey(m));
       });
     });
-    // Sent back: what those copies' shipping cost goes to Earthly HQ (Gita, 2026-10-30), the region is not hurt.
+    // Sent back: what those copies' shipping cost goes to Global Level (Gita, 2026-10-30), the region is not hurt.
     if (isRet) ((shipLoad[fromL] || {})[b2] || []).forEach(function (l) {
       mv(l.id, byId[l.id].own, HQ_WH, q, l.usd * q, l.amt * q, 'retship', e.t, moveKey(m));
     });
@@ -796,7 +799,7 @@ function bookCostCalc_() {
       if (!(a > 0)) return;
       var usd = cur === x.cur && x.amt > 0 ? x.usd * a / x.amt : toUSD_(a, cur);
       add(out.ref, x.id, usd);
-      // The refund comes off Earthly HQ's share, where the returned books' shipping went.
+      // The refund comes off Global Level's share, where the returned books' shipping went.
       var A = alOf(x.id), c = A.at[HQ_WH] || (A.at[HQ_WH] = { u: 0, a: 0 });
       var am = cur === x.cur ? a : (x.usd > 0 ? x.amt * usd / x.usd : 0);
       c.u -= usd; c.a -= am;
@@ -1027,7 +1030,7 @@ function handle(e) {
       return raw(JSON.stringify({ ok: true, result: openPreorders_() }));
     }
     /* Every place in the whole system holding the titles a pre-order needs,
-       in any season and Earthly HQ (b298, Gita: "anywhere in the system that
+       in any season and Global Level (b298, Gita: "anywhere in the system that
        shows a book of that kind"). */
     if (action === 'stockWhere') {
       if (who.role === 'seller') throw new Error('That action is not available on this link.');
@@ -1036,7 +1039,7 @@ function handle(e) {
     // The activity log, fetched when it is opened rather than with every refresh.
     if (action === 'activity') {
       if (who.role === 'seller') throw new Error('That action is not available on this link.');
-      /* Universal gets the whole log, every season and Earthly HQ (b284: Gita
+      /* Universal gets the whole log, every season and Global Level (b284: Gita
          found it incomplete — wording, Finance and menu changes are app-wide but
          were filed under whichever season the device was on, so most of them
          never showed). The app sorts out what belongs where you are standing. */
@@ -1998,7 +2001,7 @@ function closeDrafts_() {
 function doCloseLocation(p) {
   var kind = String(p.kind || 'event');
   var id = String(p.id || '');
-  if (kind === 'region' && id === HQ_REGION) throw new Error('Earthly HQ is never closed.');
+  if (kind === 'region' && id === HQ_REGION) throw new Error('Global Level is never closed.');
   var locs = (kind === 'event') ? [id] : locsInRegion_(id);
   if (!locs.length) throw new Error('Nothing to close.');
   propDel_(CLOSE_DRAFT_PREFIX + kind + ':' + id);   // done with it
@@ -2629,7 +2632,7 @@ function stockWhere_(ids) {
   var want = {}; (Array.isArray(ids) ? ids : []).slice(0, 50).forEach(function (b) { want[String(b)] = 1; });
   var regs = {}; allRegionsEverywhere_().forEach(function (r) { regs[r.regionId] = r; });
   var where = {};
-  Object.keys(regs).forEach(function (k) { var r = regs[k]; if (r.whLoc) where[r.whLoc] = { kind: 'warehouse', name: r.name + ' — Warehouse', r: r }; });
+  Object.keys(regs).forEach(function (k) { var r = regs[k]; if (r.whLoc) where[r.whLoc] = { kind: 'warehouse', name: k === HQ_REGION ? HQ_WH_NAME : r.name + ' — Warehouse', r: r }; });
   objectsOf_('_events').forEach(function (e) { var r = regs[String(e.regionId || '')]; if (e && e.eventId && r) where[String(e.eventId)] = { kind: 'event', name: String(e.name), r: r }; });
   objectsOf_('_holders').forEach(function (h) { var r = regs[String(h.regionId || '')]; if (h && h.holderId && r) where[String(h.holderId)] = { kind: 'holder', name: String(h.name) + ' (storing books)', r: r }; });
   var out = {};
@@ -2651,7 +2654,7 @@ function allRegionsEverywhere_() {
       return { regionId: String(r.regionId), name: String(r.name),
                whLoc: String(r.whLoc || ''), seasonId: String(r.seasonId || ''),
                seasonName: seasons[String(r.seasonId || '')] ||
-                           (String(r.seasonId || '') === HQ_ID ? 'Earthly HQ' : ''),
+                           (String(r.seasonId || '') === HQ_ID ? 'Global Level' : ''),
                closedAt: r.closedAt ? dateText_(r.closedAt) : '' };
     });
 }
@@ -3369,7 +3372,7 @@ function assertAllowed_(who, action, params) {
            (who.inventory && INVENTORY_ACTIONS[action]);
   if (!ok) throw new Error('That action is not available on this link.');
   /* Set Opening Stock (b376): a region of their own, one of their events, or
-     a Season Lead's own season. Never the whole tour or Earthly HQ. */
+     a Season Lead's own season. Never the whole tour or Global Level. */
   if (action === 'openStock') {
     var osp = String(params.place || '');
     var osOk = regionById_(osp) ? whoHasRegion_(who, osp)
@@ -4003,7 +4006,7 @@ function currenciesOf_(regionId) {
     cash ledger will accept. */
 function allCurrencies_() {
   var seen = { USD: 1 }, out = ['USD'];
-  /* At Earthly HQ every season's money is added up, so every currency in use
+  /* At Global Level every season's money is added up, so every currency in use
      anywhere is needed — for the columns and for the exchange rates. */
   var regs = isHQ_()
     ? objectsOf_('_regions').map(function (r) { return { currencies: parseCurList_(r.currencies) }; })
@@ -4020,14 +4023,22 @@ function isHQ_() { return activeSeasonId_() === HQ_ID; }
 /* Made the first time anyone opens HQ — never on a spreadsheet that has not
    asked for it. Under the lock, so two devices cannot make two. */
 function ensureHQ_() {
-  if (regionById_(HQ_REGION)) return;
+  var hq0 = regionById_(HQ_REGION);
+  if (hq0) {
+    // b394: the old names become Global Level, once (one row written).
+    if (HQ_OLD_NAMES_[String(hq0.name || '')]) {
+      dbUpdate_('_regions', { regionId: HQ_REGION }, { name: HQ_NAME });
+      markDirtyAll_(); cacheClear_(); bumpRev_();
+    }
+    return;
+  }
   var lock = LockService.getScriptLock();
   lock.waitLock(25000);
   try {
     ensureReady();
     sheetMemoClear_();
     if (regionById_(HQ_REGION)) return;
-    appendRegion_({ regionId: HQ_REGION, name: 'Earthly HQ', whLoc: HQ_WH, sort: 0,
+    appendRegion_({ regionId: HQ_REGION, name: HQ_NAME, whLoc: HQ_WH, sort: 0,
                     createdAt: new Date(), currencies: 'INR,USD', books: '', bookOrder: '',
                     key: '', closedAt: '', seasonId: HQ_ID });
     cacheClear_();
@@ -4937,10 +4948,10 @@ function driveMap_() {
     });
     out.seasons.push(entry);
   });
-  // Earthly HQ's own file, at the top of the folder (once HQ has been opened).
+  // Global Level's own file, at the top of the folder (once HQ has been opened).
   if (regionById_(HQ_REGION)) {
     var hqId = String(getMeta_('regionSheetId:' + HQ_REGION, ''));
-    out.hq = { name: '0 — Earthly HQ — Book Sales', url: hqId ? sheetUrl_(hqId) : '' };
+    out.hq = { name: '0 — Global Level — Book Sales', url: hqId ? sheetUrl_(hqId) : '' };
   }
   tempPut_(ck, JSON.stringify(out), 1800);   // half an hour
   return out;
@@ -5036,10 +5047,10 @@ function seasonSpreadsheet_() {
     function () { return seasonFolder_(sid); });
 }
 function regionSpreadsheet_(regionId) {
-  /* Earthly HQ has one file of its own, at the top of the folder: every season
+  /* Global Level has one file of its own, at the top of the folder: every season
      added up, then HQ's own warehouse and sales. */
   if (String(regionId) === HQ_REGION) {
-    return openOrCreateSheetFile_('regionSheetId:' + HQ_REGION, '0 — Earthly HQ — Book Sales',
+    return openOrCreateSheetFile_('regionSheetId:' + HQ_REGION, '0 — Global Level — Book Sales',
       function () { return driveRoot_(); });
   }
   var r = regionById_(regionId);
@@ -5162,7 +5173,7 @@ function readState() {
       var R = r.RATES || {};
       return { perUsd: R, plnPerUsd: R.PLN || RATE_PLN_PER_USD, eurPerUsd: R.EUR || RATE_EUR_PER_USD,
                live: !!r.live, asOf: r.asOf || '', frozen: !!r.frozen }; })(),
-    seasonName: isHQ_() ? 'Earthly HQ' : ((seasonById_(activeSeasonId_()) || {}).name || getSeasonName_()),
+    seasonName: isHQ_() ? 'Global Level' : ((seasonById_(activeSeasonId_()) || {}).name || getSeasonName_()),
     seasons: seasonsOrdered_().map(function (x) {
       return { seasonId: x.seasonId, name: x.name, closedAt: x.closedAt };
     }),
@@ -5562,7 +5573,7 @@ function syncEverySeason_() {
     });
     var group = {};
     Object.keys(set).forEach(function (k) { if (mine[k]) group[k] = 1; });
-    // Earthly HQ adds up every season: whatever was redrawn, redraw it too.
+    // Global Level adds up every season: whatever was redrawn, redraw it too.
     if (se.seasonId === HQ_ID && groups.length) group[SUMMARY] = 1;
     if (Object.keys(group).length) groups.push({ sid: se.seasonId, set: group });
   });
@@ -5705,7 +5716,7 @@ function syncSheets(force) {
     // a silently blank summary is worse than an honest error message.
     try { if (!timeLeft()) { ranOut = true; throw new Error('Out of time — will finish on the next pass.'); }
           if (isHQ_()) renderHQSheet_(); else renderSeasonSheet_();
-          // Earthly HQ adds up every season, so a full sync of one refreshes it.
+          // Global Level adds up every season, so a full sync of one refreshes it.
           if (force && !isHQ_() && regionById_(HQ_REGION) && timeLeft()) {
             var ctxHQ = _seasonOverride;
             try { setSeasonContext_(HQ_ID); renderHQSheet_(); }
@@ -5967,7 +5978,7 @@ function compareWithCloudflare() {
     return out;
   };
   var ids = seasonsAll_().map(function (s) { return { id: s.seasonId, name: s.name }; });
-  if (regionById_(HQ_REGION)) ids.push({ id: HQ_ID, name: 'Earthly HQ' });
+  if (regionById_(HQ_REGION)) ids.push({ id: HQ_ID, name: 'Global Level' });
   var lines = [], ok = true;
   ids.forEach(function (s) {
     setSeasonContext_(s.id); sheetMemoClear_();
@@ -6735,7 +6746,7 @@ function doRegionAddBooks(p) {
        vanishing, because the books still exist even if the record doesn't.   */
 function doDeleteRegion(p) {
   var regionId = String(p.regionId || '');
-  if (regionId === HQ_REGION) throw new Error('Earthly HQ is always there; it cannot be deleted.');
+  if (regionId === HQ_REGION) throw new Error('Global Level is always there; it cannot be deleted.');
   var reg = regionById_(regionId);
   if (!reg) throw new Error('That region no longer exists.');
 
@@ -6794,7 +6805,7 @@ function doDeleteRegion(p) {
    consignment groups and their payouts. Deleting a season used to do this one
    region at a time, deleting rows one by one — minutes of work — and it left
    the books in transit, the devotees and the costs behind, which is why a
-   deleted test season's shipments still showed at Earthly HQ. Works from ids
+   deleted test season's shipments still showed at Global Level. Works from ids
    alone, so it also sweeps up after regions deleted before it existed. */
 function purgeRegions_(regionIds) {
   var gone = {}; (regionIds || []).forEach(function (id) { if (id && id !== HQ_REGION) gone[String(id)] = 1; });
@@ -6943,7 +6954,7 @@ function doSetPrices(p) {
   markDirtyRegions_([regionId]);
 }
 
-/* The regions of this season among those asked for: never Earthly HQ, never
+/* The regions of this season among those asked for: never Global Level, never
    another season's (b386). */
 function seasonRegionIds_(list) {
   var sn = activeSeasonId_(), seen = {};
@@ -8009,7 +8020,7 @@ function doMergeRegion(p) {
   var from = regionById_(fromId), into = regionById_(intoId);
   if (!from || !into) throw new Error('That region is no longer listed.');
   if (fromId === intoId) throw new Error('Choose a different region to merge into.');
-  if (fromId === HQ_REGION || intoId === HQ_REGION) throw new Error('Earthly HQ cannot be merged.');
+  if (fromId === HQ_REGION || intoId === HQ_REGION) throw new Error('Global Level cannot be merged.');
   if (String(from.seasonId || '') !== String(into.seasonId || '')) throw new Error('Both regions must be in the same season.');
   if (String(p.confirmName || '').trim().toLowerCase() !== String(from.name).trim().toLowerCase())
     throw new Error('Type the name of the region being merged, exactly, to confirm.');
@@ -8159,7 +8170,7 @@ function doMoveWhSales(p) {
   if (!WHMOVE_ON_) throw new Error('Moving sales into an event is in the practice space only, for now.');
   var r = regionById_(String(p.regionId || ''));
   if (!r || !r.whLoc) throw new Error('That region is no longer listed.');
-  if (r.regionId === HQ_REGION) throw new Error('Earthly HQ has no events.');
+  if (r.regionId === HQ_REGION) throw new Error('Global Level has no events.');
   var wh = r.whLoc;
   if (isClosedLoc_(wh)) throw new Error(r.name + ' is closed. Reopen it first if something needs changing.');
   var id = String(p.moveId || '').replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 40) || ('wm_' + Utilities.getUuid().slice(0, 8));
@@ -8171,12 +8182,24 @@ function doMoveWhSales(p) {
 
   // Where they go: an event of this region, or a new one.
   var evId = String(p.eventId || ''), created = false, ev = evId ? eventById_(evId) : null;
-  if (p.newName) {
+  /* b398 (Gita, 13 Dec): or another region's warehouse in the same season,
+     for a region with no events. */
+  var toR = p.toRegion ? regionById_(String(p.toRegion)) : null;
+  if (p.toRegion) {
+    if (!toR || !toR.whLoc || toR.regionId === HQ_REGION) throw new Error('That region is no longer listed.');
+    if (toR.regionId === r.regionId) throw new Error('Pick a different region.');
+    if (String(toR.seasonId || '') !== String(r.seasonId || '')) throw new Error('Pick a region in the same season.');
+    if (isClosedLoc_(toR.whLoc)) throw new Error(toR.name + ' is closed. Reopen it first if something needs changing.');
+    evId = toR.whLoc; ev = { name: toR.name + "'s warehouse", regionId: r.regionId };
+  } else if (p.newName) {
     var nm = String(p.newName).trim().slice(0, 80);
     evId = doCreateEvent({ name: nm, regionId: r.regionId, eventId: evId });
     ev = eventById_(evId); created = true;
   }
-  if (!ev || String(ev.regionId) !== r.regionId) throw new Error('Pick an event in ' + r.name + '.');
+  // b398: an event in any region of the same season will do (Gita: "cross category if needed").
+  var evR = ev ? regionById_(String(ev.regionId)) : null;
+  if (!ev || (String(ev.regionId) !== r.regionId && !(evR && String(evR.seasonId || '') === String(r.seasonId || ''))))
+    throw new Error('Pick a place in the same season as ' + r.name + '.');
   if (isClosedLoc_(evId)) throw new Error(ev.name + ' is closed. Reopen it first if something needs changing.');
 
   var U = { id: id, regionId: r.regionId, wh: wh, ev: evId, created: created, sales: [], cash: [], change: [], hand: [], moves: [], tags: {}, evSub: null };
@@ -8277,7 +8300,7 @@ function doCreateEvent(p) {
     var first = regionsOrdered_()[0];
     regionId = first ? first.regionId : '';
   }
-  if (regionId === HQ_REGION) throw new Error('Earthly HQ has no events; it sells from its own warehouse.');
+  if (regionId === HQ_REGION) throw new Error('Global Level has no events; it sells from its own warehouse.');
   var events = objectsOf_('_events');
   for (var i = 0; i < events.length; i++) {
     if (String(events[i].regionId || '') === regionId &&
@@ -9193,7 +9216,7 @@ function doQrOrder(p) {
    "How much stock did we bring? How much did we sell?" The app works out what
    each place was brought from its own stock movements; this keeps only the
    numbers someone typed over it, and the opening date, for one place (an
-   event, a region, a season or Earthly HQ) in ONE _meta row,
+   event, a region, a season or Global Level) in ONE _meta row,
    "openStk:<place>" = {d:'YYYY-MM-DD', o:{bookId:n}, l:{bookId:n}}: o is the
    opening stock, l the stock added later. Informational only: the shelf
    never changes. One row written per save (Cloudflare rows-written rule). */
@@ -9216,7 +9239,7 @@ function openStockClean_(m) {
 }
 function openStockPlaceName_(place) {
   place = String(place || '');
-  if (place === HQ_ID || place === 'rg_hq') return 'Earthly HQ';
+  if (place === HQ_ID || place === 'rg_hq') return 'Global Level';
   var r = regionById_(place); if (r) return r.name;
   var e = eventById_(place); if (e) return e.name;
   var s = seasonById_(place); if (s) return s.name;
@@ -9606,7 +9629,7 @@ function convFxMap_() {
   return out;
 }
 /* Location -> a closed season's frozen rates, for every place in it. Inside a
-   season getRates_ already returns them; this is for Earthly HQ, which counts
+   season getRates_ already returns them; this is for Global Level, which counts
    every season at once. */
 var _seasonFxMemo = null;
 function seasonFxMap_() {
@@ -10099,9 +10122,9 @@ function renderSeasonSheet_() {
   paintSheet_(sh, rows, band, head, tot, money, ints);
 }
 
-/* ---- Earthly HQ: every season, added up ----
+/* ---- Global Level: every season, added up ----
 
-   The first tab of the Earthly HQ file, the spreadsheet twin of the app's
+   The first tab of the Global Level file, the spreadsheet twin of the app's
    Summaries Portal: Distribution by Title, Collections by Season, Sales by
    Season, Collections by Payment Type and the Seasonal Warehouse Overview,
    each with a column per season and one for HQ itself. Dollars follow the
@@ -10112,10 +10135,10 @@ function renderHQSheet_() {
   var ss = regionSpreadsheet_(HQ_REGION);
   var sh = ss.getSheetByName(HQ_ALL_TAB) || ss.insertSheet(HQ_ALL_TAB);
 
-  // One column per season, then Earthly HQ.
+  // One column per season, then Global Level.
   var allRegions = objectsOf_('_regions').filter(function (r) { return r && r.regionId; });
   var units = seasonsAll_().map(function (x) { return { id: String(x.seasonId), name: String(x.name) }; })
-    .concat([{ id: HQ_ID, name: 'Earthly HQ' }]);
+    .concat([{ id: HQ_ID, name: 'Global Level' }]);
   var unitOf = {};
   var regionUnit = {};
   allRegions.forEach(function (r) {
@@ -10144,7 +10167,7 @@ function renderHQSheet_() {
   var W = units.length + 2;               // label, one per unit, Total
   var names = units.map(function (u) { return u.name; });
 
-  put(['Transcendental Book Sales \u2014 Earthly HQ \u2014 All Seasons']);
+  put(['Transcendental Book Sales \u2014 Global Level \u2014 All Seasons']);
   put(['gop\u012b-bhartu\u1e25 pada-kamalayor d\u0101sa-d\u0101s\u0101nud\u0101sa\u1e25']);
   put(['Last updated', stamp_()]);
   var fx = getRates_();
@@ -10983,7 +11006,7 @@ function describe_(action, p, result, moves, who) {
     }
     case 'stockRequest': {
       var sq = stockReqsAll_().filter(function (x) { return x.id === String(result || p.id || ''); })[0];
-      d = { text: 'Asked ' + (String(p.toRegion) === HQ_REGION ? 'Earthly HQ' : reg(p.toRegion)) + ' for more stock for ' +
+      d = { text: 'Asked ' + (String(p.toRegion) === HQ_REGION ? 'Global Level' : reg(p.toRegion)) + ' for more stock for ' +
                   locLabel_(p.location) + (sq ? ': ' + stockReqText_(sq) : ''), undo: null };
       if (p.toRegion) regions[String(p.toRegion)] = 1;
       break;
@@ -11869,7 +11892,7 @@ function doSetFulfilBy(p, who) {
    getting notifications forwarded to their email."
 
    A request for more stock goes UP the hierarchy only: an event asks its own
-   region's warehouse or Earthly HQ; a region's warehouse asks Earthly HQ. The
+   region's warehouse or Global Level; a region's warehouse asks Global Level. The
    region (or HQ) that was asked marks it sent, or declines it; the place that
    asked may withdraw it. One row per request; answering changes that row only. */
 var STOCKREQ_HEADERS = ['id','ts','location','toRegion','items','note','by','byId','status','answeredAt','answeredBy','answer'];
@@ -11929,7 +11952,7 @@ function doStockRequestSet(p, who) {
          : st === 'open' ? (whoCovers_(who, r.location) || stockReqAnswerer_(who, r.toRegion))
          : stockReqAnswerer_(who, r.toRegion);
   if (!ok) throw new Error(st === 'withdrawn' ? 'Only the place that asked can withdraw it.'
-    : 'Only ' + (r.toRegion === HQ_REGION ? 'Earthly HQ' : ((regionById_(r.toRegion) || {}).name || 'the region asked')) + ' can answer it.');
+    : 'Only ' + (r.toRegion === HQ_REGION ? 'Global Level' : ((regionById_(r.toRegion) || {}).name || 'the region asked')) + ' can answer it.');
   if (r.status === st) return r.id;
   dbUpdate_('_stockreqs', firstOnly_({ id: r.id }), st === 'open'
     ? { status: 'open', answeredAt: '', answeredBy: '', answer: '' }
@@ -11946,8 +11969,8 @@ function stockReqText_(r) {
    asked of them, and what is on their To Do. Read only: nothing is written.
    Each item has a key that stays the same while it waits, so the page (and the
    email) can tell what is new. Universal, All Sales and Finance hold the whole
-   tour, so their To Do is Earthly HQ's own (a region's or event's To Do is its
-   leads'); requests made of Earthly HQ are theirs too. */
+   tour, so their To Do is Global Level's own (a region's or event's To Do is its
+   leads'); requests made of Global Level are theirs too. */
 function noticesFor_(who, grant, email) {
   who = who || {}; email = String(email || '').toLowerCase();
   var out = [], all = who.role === 'admin', money = !who.inventory;
@@ -11973,7 +11996,7 @@ function noticesFor_(who, grant, email) {
     out.push(o);
   };
 
-  // Asked of them: stock (to their region, or to Earthly HQ for the whole-tour roles).
+  // Asked of them: stock (to their region, or to Global Level for the whole-tour roles).
   stockReqsAll_().forEach(function (r) {
     if (r.status !== 'open' || !regs[r.toRegion]) return;
     if (!(all ? r.toRegion === HQ_REGION : (who.role === 'coordinator' && whoHasRegion_(who, r.toRegion)))) return;

@@ -116,13 +116,13 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   t.push(['…books sent back count again at Delhi', (ex('Xprint01').bh || []).some(h => h.k === 'ret' && h.n === 50 && h.u > 0)]);
   t.push(['Poland\'s shipping is all Poland\'s', near(at('Xship001', 'rg_pl').usd, ex('Xship001').bw.u, 0.05) && near(ex('Xship001').usd, 0, 0.05)]);
   t.push(['…the postage stays where it was logged', ex('Xpost001').usd > 0 && !ex('Xpost001').bw]);
-  t.push(['…a returned shipment goes to Earthly HQ, less the refund', near(hq('Xship002').usd, ex('Xship002').bw.u / 2, 0.05) && near(ex('Xship002').usd, 0, 0.05)
+  t.push(['…a returned shipment goes to Global Level, less the refund', near(hq('Xship002').usd, ex('Xship002').bw.u / 2, 0.05) && near(ex('Xship002').usd, 0, 0.05)
     && (hq('Xship002').bh || []).some(h => h.k === 'ref' && h.u < 0)]);
   t.push(['…books from before keep their share of a shared shipment where it was logged', near(ex('Xship003').usd, ex('Xship003').bw.u / 2, 0.05)
     && near(at('Xship003', 'rg_pl').usd, ex('Xship003').bw.u / 2, 0.05)]);
   t.push(['the bill itself is still whole', ex('Xprint01').bw.a === 903054 && ex('Xship001').bw.a === 104612]);
 
-  // Gita's example: the printing logged at Earthly HQ, 300 to Delhi, then 20 on to Surat.
+  // Gita's example: the printing logged at Global Level, 300 to Delhi, then 20 on to Surat.
   await O({ action: 'createRegion', regionId: 'rg_su', whLoc: 'wh_su', name: 'Surat', currencies: 'INR,USD', season: SA });
   r = await O({ action: 'adjustStockBulk', location: 'wh_hq', items: [{ bookId: 'go_en', delta: 1000 }], override: true, movePrefix: 'Mprint2', season: SA });
   await wait();
@@ -133,11 +133,11 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   await wait();
   const G = (await O({ action: 'finData' })).result.expenses, g = r => G.find(x => (x.id === 'Xprint02' || x.of === 'Xprint02') && x.r === r) || {};
   const gh = G.find(x => x.id === 'Xprint02') || {};
-  t.push(['Earthly HQ keeps 700 copies\' worth', near(gh.amt, 70000, 0.5) && gh.s === 'HQ']);
+  t.push(['Global Level keeps 700 copies\' worth', near(gh.amt, 70000, 0.5) && gh.s === 'HQ']);
   t.push(['…Delhi 280 and Surat 20', near(g('rg_in').amt, 28000, 0.5) && near(g('rg_su').amt, 2000, 0.5)]);
   t.push(['…HQ\'s History: the bill, then 300 to Delhi', gh.bh && gh.bh.length === 2 && gh.bh[0].a === 100000 && gh.bh[1].n === 300 && gh.bh[1].w === 'Delhi' && near(gh.bh[1].a, -30000, 0.5)]);
-  t.push(['…Delhi\'s: 300 in from Earthly HQ, 20 on to Surat', (g('rg_in').bh || []).map(h => h.n + h.w + Math.round(h.a)).join() === '300Earthly HQ30000,20Surat-2000']);
-  /* b342 (Gita, 3 Dec): "I just shipped 96 books from Earthly HQ to Vrindavan
+  t.push(['…Delhi\'s: 300 in from Delhi Warehouse, 20 on to Surat', (g('rg_in').bh || []).map(h => h.n + h.w + Math.round(h.a)).join() === '300Delhi Warehouse30000,20Surat-2000']);
+  /* b342 (Gita, 3 Dec): "I just shipped 96 books from Global Level to Vrindavan
      ... it cost 2000, and that it is ... If I send anything to Madurai, that
      should just be included in the per-book cost, but there should be no
      further transactions on that 96 book shipping cost." */

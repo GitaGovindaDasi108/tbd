@@ -1,6 +1,6 @@
 /* Optional, needs Playwright + Chromium: node test/browser-b314.js
    b314 (Live app changes): a region with no chosen title list shows only
-   the titles it has had, not every title added at Earthly HQ (Gita: Italy);
+   the titles it has had, not every title added at Global Level (Gita: Italy);
    Reorganize Menu names items as the menu shows them. */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){ return require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'); } })();
 const fs = require('fs'), path = require('path');
@@ -51,7 +51,7 @@ c({ action: 'editRegion', regionId: R0.regionId, name: R0.name, currencies: (R0.
     // A brand-new region with nothing yet still offers every title.
     const fresh = await page.evaluate(() => { const r = { regionId: 'rg_new', books: [], whLoc: 'wh_new' }; return carriedIds(r) === null; });
     t.push(['a region with nothing yet still offers every title', fresh]);
-    t.push(['Earthly HQ still holds every title', await page.evaluate(() => carriedIds(regionById(HQ_REGION) || { regionId: HQ_REGION }) === null)]);
+    t.push(['Global Level still holds every title', await page.evaluate(() => carriedIds(regionById(HQ_REGION) || { regionId: HQ_REGION }) === null)]);
     // Add Stock and Change Prices follow the same list.
     const ps = await page.evaluate(async () => { pricesModal(); await new Promise(r => setTimeout(r, 600)); const n = new Set([...document.querySelectorAll('#modal .rp[data-book]')].map(i => i.dataset.book)); closeModal(); return [...n]; });
     t.push(['Change Prices lists the same titles (' + ps.length + ')', ps.includes(B0) && ps.length < all]);

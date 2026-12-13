@@ -146,6 +146,12 @@ header.masthead{
 /* b388 (Gita, 11 Dec): when the place's name would spill onto a second line,
    it takes that line whole, under "Transcendental Book Sales:" (fitWhTitle). */
 .title-block h1.h1-two .wh-n{display:block}
+/* b397 (practice): each level of the headline in its own colour. */
+.title-block h1.h1-lvl .lv{white-space:normal;text-shadow:0 1px 2px rgba(80,30,0,.35)}
+.title-block h1.h1-lvl .lv-hq,.title-block h1.h1-lvl .lv-season{color:#FFF1A6}
+.title-block h1.h1-lvl .lv-region{color:#C4F5DF}
+.title-block h1.h1-lvl .lv-event{color:#FFD4EC}
+.title-block h1.h1-lvl .lv-sep{color:#FFE7B8;opacity:.75}
 .mantra{font-family:'Marcellus',serif;font-style:italic;font-size:clamp(11px,1.6vw,14px);
   color:#FFEFD2;margin-top:4px;letter-spacing:.3px}
 
@@ -360,7 +366,7 @@ tr.cbr-sub td{color:var(--muted)}
   .tc-coll{grid-template-columns:minmax(0,1fr);grid-template-areas:"q1" "q3" "q2" "q4"}
   .tc-coll.tc-hq{grid-template-areas:"q1" "q2" "q3" "q4"} .tc-hq .tc-q4{max-width:none}
   .tc-q2,.tc-q4{text-align:left} .tc-q2{display:flex;gap:10px;flex-wrap:wrap}
-  /* Earthly HQ keeps Expenses and Donations top right, beside Net Sales (b300, Gita); full words on a phone too (b302, Gita). */
+  /* Global Level keeps Expenses and Donations top right, beside Net Sales (b300, Gita); full words on a phone too (b302, Gita). */
   .tc-coll.tc-hq{grid-template-columns:minmax(min-content,1fr) max-content;grid-template-areas:"q1 q2" "q3 q3" "q4 q4"}
   .tc-hq .tc-q2{display:block;text-align:right}
 }
@@ -384,7 +390,7 @@ tr.cbr-sub td{color:var(--muted)}
 .qcard > .q-tr .sc-lbl, .qcard > .q-tr .mc-lbl{display:block;margin-top:1px}
 .qcard > .q-tr .sc-big{font-size:22px}
 .qcard > .q-full{grid-column:1/-1}
-/* Earthly HQ's Distribution by Title three to a row again (b306, Gita): a
+/* Global Level's Distribution by Title three to a row again (b306, Gita): a
    little less room between and inside the cards, so three fit beside Net
    Sales by Season. fitCards still drops to two when even this cannot fit. */
 #hqTitleList .stat-grid{gap:6px}
@@ -1278,7 +1284,7 @@ span.sec-sw{border:0}
    somewhere different, depending on what else its heading held. */
 .panel > h2, .panel > h2.sec-h2{justify-content:flex-start}
 .panel > h2 > button:first-of-type{margin-left:auto}
-/* Earthly HQ's two big sections. Anywhere else the Sales Portal wrapper is not
+/* Global Level's two big sections. Anywhere else the Sales Portal wrapper is not
    there at all as far as layout goes. */
 .portal:not(.on){display:contents}
 .portal:not(.on) > .portal-h{display:none}
@@ -1823,7 +1829,7 @@ span.sec-sw{border:0}
 .todo-scroll .log{overflow:visible;flex:none;padding-right:0;max-height:none}
 .tp-pending{--tc:#C0392B} .tp-pre{--tc:#2F6FB5} .tp-change{--tc:#B7841C} .tp-counts{--tc:#7A4FA0}
 .tp-counts .ho-row{border-left:4px solid var(--tc);padding-left:8px}
-/* Earthly HQ's To Do Summary (b323, practice): one line per place, opens to the items. */
+/* Global Level's To Do Summary (b323, practice): one line per place, opens to the items. */
 .tt-transit{--tc:#2B8A9A}
 .htd-sec{--tc:var(--plum);margin-top:10px}
 .htd-sec.k-pending{--tc:#C0392B} .htd-sec.k-pre{--tc:#2F6FB5} .htd-sec.k-change{--tc:#B7841C} .htd-sec.k-transit{--tc:#2B8A9A}
@@ -2541,6 +2547,43 @@ table.srep thead th{white-space:normal;line-height:1.15;vertical-align:bottom}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 #toast.err{background:var(--clay)}
 #toast.editing{pointer-events:auto}
+/* Receipts (b393, practice) */
+#toast.srx-toast{pointer-events:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;width:max-content}
+.srx-tbtn{background:#FFF3DE;color:var(--plum);border:0;border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer}
+.srx-card{box-sizing:border-box;min-width:0;width:100%;background:#fff;border:1px solid var(--line,#e5dccd);border-radius:10px;padding:14px 16px;max-width:420px;margin:0 auto}
+.srx-title{font-size:18px;font-weight:700;text-align:center;margin-bottom:10px}
+.srx-row{display:flex;justify-content:space-between;gap:12px;padding:3px 0;font-size:14px}
+.srx-k{color:var(--muted,#7a6f66);flex-shrink:0;white-space:nowrap}
+.srx-line .srx-k{flex-shrink:1;white-space:normal;overflow-wrap:anywhere}
+.srx-line .srx-v{flex-shrink:0;white-space:nowrap}
+.srx-v{text-align:right;min-width:0;overflow-wrap:anywhere}
+.srx-lines{border-top:1px solid var(--line,#e5dccd);border-bottom:1px solid var(--line,#e5dccd);margin:8px 0;padding:6px 0}
+.srx-line .srx-k{color:inherit}
+.srx-total{font-weight:700}
+.srx-thanks{text-align:center;margin-top:12px}
+.srx-seller{text-align:center;margin-bottom:8px}
+.srx-sname{font-weight:700;font-size:16px}
+.srx-saddr{font-size:13px;color:var(--muted,#7a6f66);white-space:pre-line}
+.srx-meta{margin-bottom:8px}
+.srx-tbl-wrap{overflow-x:auto;border-top:1px solid var(--line,#e5dccd);border-bottom:1px solid var(--line,#e5dccd);margin:8px 0}
+.srx-tbl{width:100%;border-collapse:collapse;font-size:13px}
+.srx-tbl th{font-weight:600;color:var(--muted,#7a6f66);text-align:left;padding:6px 3px;border-bottom:1px solid var(--line,#e5dccd);white-space:nowrap}
+.srx-tbl td{padding:5px 3px;vertical-align:top}
+.srx-tbl .srx-n{text-align:right;white-space:nowrap}
+.srx-tbl .srx-sn{width:1%;white-space:nowrap}
+@media (max-width:480px){.srx-card{padding:12px}}
+.srx-words{font-size:13px;font-style:italic;text-align:right;margin:2px 0 6px}
+.srx-sign{display:flex;flex-direction:column;align-items:flex-end;margin-top:22px;font-size:13px;gap:26px}
+.srx-signline{border-top:1px solid #999;padding-top:3px;min-width:150px;text-align:center}
+.srx-foot{flex-wrap:wrap}
+@media print{
+  body.srx-printing > *:not(#overlay){display:none !important}
+  body.srx-printing #overlay{position:static;background:none;padding:0}
+  body.srx-printing #modal > *:not(.m-body){display:none !important}
+  html:has(body.srx-printing), body.srx-printing{background:#fff !important}
+  body.srx-printing #modal{box-shadow:none;border:0;max-width:none;background:#fff}
+  body.srx-printing .srx-card{border:0}
+}
 /* A reimbursement link's page (b254): the form alone. */
 body.reimb-mode main, body.reimb-mode .util-bar > :not(.status), body.reimb-mode #sideNav, body.reimb-mode #snFab{display:none !important}
 body.reimb-mode #overlay .modal h3 button.x{display:none}
@@ -2815,7 +2858,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b392</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b398</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="bell" id="bellBtn" type="button" title="Notifications" aria-label="Notifications" style="display:none"><span aria-hidden="true">🔔</span><span class="bell-n" id="bellN" hidden></span></button>
@@ -2886,10 +2929,10 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   </section>
   </div>
 
-  <!-- Region + event working area. At Earthly HQ this is the Sales Portal, and
+  <!-- Region + event working area. At Global Level this is the Sales Portal, and
        folds as one; elsewhere its wrapper is invisible (display: contents). -->
   <!-- EARTHLY HQ SUMMARIES — every season added up, one level above the season.
-       Above Earthly HQ's own Sales Portal (b305, Gita: "Summaries should be on top"). -->
+       Above Global Level's own Sales Portal (b305, Gita: "Summaries should be on top"). -->
   <div class="portal on" id="summaryPortal" data-fold="summaryPortal" style="display:none">
     <h2 class="portal-h">Summaries Portal <span class="hint">(every season added up)</span></h2>
     <div class="flow" id="summaryFlow">
@@ -3072,13 +3115,43 @@ const VIEW_AS = {
    Transcendental Book Sales: / Really long name of region/season"). On one
    line while it fits; otherwise the colon stays after the app's name and the
    place's name has the second line to itself. */
+/* b397 (Gita, 13 Dec; practice): "Transcendental Book Sales" goes on the small
+   line at the top, and the headline names where you are, Season › Region ›
+   Event, each level in its own colour. */
+const HDR_LVL_ON = PRACTICE;
+const H1_APP = 'Transcendental Book Sales';
+function h1Text(t){
+  const wt = $('#whTitle'), h1 = wt && wt.parentNode; if(!h1) return;
+  const n = h1.firstChild;
+  if(n && n.nodeType===3){ if(n.textContent!==t) n.textContent = t; }
+  else h1.insertBefore(document.createTextNode(t), h1.firstChild);
+  h1.classList.toggle('h1-lvl', !t);
+}
+function lvlParts(){
+  if(isHQ()) return [['hq', 'Global Level']];
+  const sn = ((STATE.seasons||[]).find(x=>x.seasonId===STATE.activeSeason)||{}).name || STATE.seasonName || 'Season';
+  const out = [['season', sn]];
+  if(CUR_LEVEL==='season') return out;
+  const r = currentRegion();
+  if(r){ const sub = CUR_LEVEL==='region' ? subName(r.regionId, curSub()) : ''; out.push(['region', r.name + (sub ? ' › ' + sub : '')]); }
+  if(CUR_LEVEL==='event') out.push(['event', locName(CUR_LOC)]);
+  return out;
+}
+function setLvlTitle(parts){
+  const wt = $('#whTitle'); if(!wt) return;
+  h1Text('');
+  wt.parentNode.classList.remove('h1-two');
+  wt.innerHTML = parts.map(([k, nm])=>`<span class="lv lv-${k}">${esc(nm)}</span>`).join('<span class="lv-sep" aria-hidden="true"> › </span>');
+}
 function setWhTitle(name){
   const wt = $('#whTitle'); if(!wt) return;
+  if(HDR_LVL_ON) h1Text(H1_APP);
   wt.innerHTML = `<span class="wh-c">: </span><span class="wh-n">${esc(name)}</span>`;
   fitWhTitle();
 }
 function fitWhTitle(){
   const wt = $('#whTitle'), h1 = wt && wt.parentNode; if(!h1) return;
+  if(h1.classList.contains('h1-lvl')) return;
   h1.classList.remove('h1-two');
   if(!h1.offsetParent) return;                // not on screen (e.g. Finance's own page)
   const r = document.createRange(); r.selectNodeContents(h1);
@@ -3165,11 +3238,14 @@ let REV  = -1;        // server revision that BASE corresponds to
 let OPS  = [];        // optimistic changes awaiting confirmation
 let STATE = null;     // BASE + OPS, what the screen shows
 const SEASON = 'SEASON';
-/* Earthly HQ: the level above the seasons. To the data it is a region (its own
+/* Global Level: the level above the seasons. To the data it is a region (its own
    warehouse, prices, sales, cash) that lives in a "season" of its own, HQ_ID,
    so it belongs to no tour. Its page is that region's view — the Sales Portal —
    plus a Summaries Portal adding up every season (rollupState). */
 const HQ_ID = 'HQ', HQ_REGION = 'rg_hq', HQ_WH = 'wh_hq';
+/* b394 (Gita, 13 Dec): the top level is "Global Level" and its warehouse "Delhi Warehouse". */
+const HQ_WH_NAME = 'Delhi Warehouse';
+const whLabel = r => r.regionId===HQ_REGION ? HQ_WH_NAME : r.name+' — Warehouse';
 function isHQ(){ return !!STATE && STATE.activeSeason===HQ_ID; }
 /* Where a new device starts: the season. No region is anyone's default. */
 let CUR_LEVEL  = 'season';   // 'season' | 'region' | 'event'
@@ -3681,14 +3757,14 @@ function bookBelongsIn(b, regionId){
   return !!p && !!regionId && String(p.regionId)===String(regionId);
 }
 /* The titles a region carries when nobody ever ticked a list for it (b314).
-   An empty list used to mean "every title", so each title added at Earthly HQ
+   An empty list used to mean "every title", so each title added at Global Level
    turned up in old regions such as Italy. Now it means the titles the region
    has actually had: stocked, moved, shipped or sold there. A region with none
    of those yet still offers every title. Returns null for "every title". */
 function carriedIds(r, st){
   st = st || STATE;
   const chosen = asIdList(r && r.books);
-  if(!r || (!chosen.length && r.regionId===HQ_REGION)) return chosen.length ? new Set(chosen) : null;   // Earthly HQ holds every title
+  if(!r || (!chosen.length && r.regionId===HQ_REGION)) return chosen.length ? new Set(chosen) : null;   // Global Level holds every title
   const key = r.regionId+'|'+chosen.join(',')+'|'+(st.sales||[]).length+'|'+(st.stockMoves||[]).length+'|'+(st.inventory||[]).length;
   if(CARRIED_MEMO.st===st && CARRIED_MEMO.by.has(key)) return CARRIED_MEMO.by.get(key);
   if(CARRIED_MEMO.st!==st) CARRIED_MEMO = {st, by:new Map()};
@@ -3779,7 +3855,7 @@ function shelfBooks(){
 }
 /* Leave out what is hidden on the season's page (b252); elsewhere shelfBooks already has. */
 const notHiddenOnSeason = list => { if(CUR_LEVEL!=='season') return list; const off = hiddenHere(); return off.size ? list.filter(b=>!off.has(b.id)) : list; };
-/* Store the hidden list for where you are: the region (Earthly HQ's too), the event, or the season. */
+/* Store the hidden list for where you are: the region (Global Level's too), the event, or the season. */
 function saveHiddenHere(raw){
   const v = raw.join(','), lvl = CUR_LEVEL, reg = CUR_REGION, loc = CUR_LOC;
   commit(lvl==='region' ? {action:'setRegionHidden', regionId:reg, hidden:v}
@@ -3897,7 +3973,7 @@ function hideTitle(bookId){
   saveHiddenHere(raw);
 }
 /* Hide and show from Arrange (b248): Universal, at every level: a region's or an
-   event's shelf, Earthly HQ (b251), and the season's own page (b252). */
+   event's shelf, Global Level (b251), and the season's own page (b252). */
 const canHideHere = () => isAdmin();
 function hiddenTitlesModal(){
   const draw = () => {
@@ -3912,7 +3988,7 @@ function hiddenTitlesModal(){
     openModal(`
       ${mHead('Hidden here')}
       <div class="m-body">
-        ${hidden.length ? `<div class="hint">These titles are not shown ${CUR_LEVEL==='region'?(isHQ()?'at Earthly HQ':'in this region'):CUR_LEVEL==='event'?'at this event':'on the season page'}.</div>
+        ${hidden.length ? `<div class="hint">These titles are not shown ${CUR_LEVEL==='region'?(isHQ()?'at Global Level':'in this region'):CUR_LEVEL==='event'?'at this event':'on the season page'}.</div>
           ${hidden.map(b=>`<div class="ro-row"><span class="ro-name">${bookTitleHTML(b)}</span>
             <span class="ro-btns"><button type="button" class="btn btn-ghost btn-sm" data-show-title="${esc(b.id)}">Show</button></span></div>`).join('')}`
           : '<div class="hint">Nothing is hidden here.</div>'}
@@ -4063,7 +4139,7 @@ function eventPriceIn(eventId,bookId,cur){
 /** Move the whole app to a level. Keeps CUR_REGION consistent with CUR_LOC. */
 function goTo(level, loc){
   if(typeof FINP!=='undefined' && FINP.on) finLeave({quiet:true});
-  // At Earthly HQ there is no season page: "up" is HQ's own page.
+  // At Global Level there is no season page: "up" is HQ's own page.
   if(level==='season' && isHQ()){ level='region'; loc=HQ_REGION; }
   clearLogFilters();              // filters belong to the page they were set on (b212)
   CUR_LEVEL=level;
@@ -4134,7 +4210,7 @@ function locName(loc){
   // Every region has a warehouse, so match on the region record rather than the
   // one original id — otherwise a new region shows its raw internal id.
   const r=(STATE.regions||[]).find(x=>x.whLoc===loc);
-  if(r) return r.name+' — Warehouse';
+  if(r) return whLabel(r);
   // Another season's warehouse — checked before the original id below, which
   // the first region still uses — is named with its season.
   const arw=(STATE.allRegions||[]).find(x=>x.whLoc===loc);
@@ -4232,7 +4308,7 @@ const OUTSIDE_ORIGIN = 'OUTSIDE';
 function anyRegionName(id){
   const r = regionById(id) || (STATE.allRegions||[]).find(a=>a.regionId===id);
   if(!r) return id;
-  // Earthly HQ is its own place: never "Earthly HQ (Earthly HQ)" (b310).
+  // Global Level is its own place: never "Global Level (Global Level)" (b310).
   const other = r.seasonName && r.seasonId && r.seasonId!==STATE.activeSeason && r.regionId!==HQ_REGION && r.seasonName!==r.name;
   return r.name + (other ? ' ('+r.seasonName+')' : '');
 }
@@ -4419,7 +4495,7 @@ async function post(payload, opts){
      it — not for whichever season another device last opened. (A share link
      is pinned to its own season by the server, so it sends nothing.)
      Signed in, too (b246): this used to be skipped once a sign-in went with
-     the request, so the server answered with its stored season. Earthly HQ is
+     the request, so the server answered with its stored season. Global Level is
      never stored, so at HQ every refresh came back "for another season" and
      was thrown away — "Checking for changes…" for ever, over an old copy. */
   if(!SHARE_KEY && !REIMB_KEY && !payload.season && payload.action!=='setSeason'){
@@ -5094,7 +5170,7 @@ async function pull(){
       if(CUR_LEVEL==='region'&&r) CUR_LOC=r.whLoc;
       return;
     }
-    // Earthly HQ is one page: its own region's view, with the summaries beside it.
+    // Global Level is one page: its own region's view, with the summaries beside it.
     if(BASE.activeSeason===HQ_ID){ CUR_LEVEL='region'; CUR_REGION=HQ_REGION; CUR_LOC=HQ_WH; return; }
     if(CUR_LEVEL==='season'){ CUR_LOC=SEASON; CUR_REGION=''; return; }
     /* A season still loading has no regions YET — that is not the same as the
@@ -5435,7 +5511,7 @@ function outboxDone(opId){ outboxSave(outboxLoad().filter(x=>x.opId!==opId)); }
    getting notifications forwarded to their email."
    🔔 at the top, for anyone signed in: a red count of what is new since they
    last opened it. It opens to "Requests for you" (stock asked of your region
-   or Earthly HQ, pre-orders another region asked you to fulfill, reimbursement
+   or Global Level, pre-orders another region asked you to fulfill, reimbursement
    claims for Finance, sign-in requests for those who give roles) and "On your
    To Do" (payments owed, pre-orders to deliver, change we owe, counts to look
    into, books in transit, cash handed to you), each with Go › to its place.
@@ -5536,7 +5612,7 @@ function bellBodyDraw(){
     + (mine.length ? sec('Your requests for stock', 0, mine.map(r=>`<div class="nt-item">
         <span class="nt-ic" aria-hidden="true">📦</span>
         <div class="nt-main"><div class="nt-text">${esc(stockReqLine(r))}</div>
-          <div class="nt-meta">${esc(locName(r.location))} → ${esc(r.toRegion===HQ_REGION?'Earthly HQ':anyRegionName(r.toRegion))} · <b class="st-${esc(r.status)}">${esc(STREQ_WORDS[r.status]||r.status)}</b>${
+          <div class="nt-meta">${esc(locName(r.location))} → ${esc(r.toRegion===HQ_REGION?'Global Level':anyRegionName(r.toRegion))} · <b class="st-${esc(r.status)}">${esc(STREQ_WORDS[r.status]||r.status)}</b>${
             r.answeredBy?' by '+esc(r.answeredBy):''}${r.answer?' — “'+esc(r.answer)+'”':''}</div>
           ${r.status==='open'?`<div class="nt-acts"><button type="button" class="btn btn-ghost btn-xs" data-act="streqans" data-id="${esc(r.id)}" data-st="withdrawn">Withdraw</button></div>`:''}</div>
       </div>`).join(''), '') : ''))
@@ -5581,13 +5657,13 @@ function askText(title, placeholder){
     ov.addEventListener('click', e=>{ const b = e.target.closest('[data-r]'); if(!b) return; const v = inp.value.trim(); ov.remove(); res(b.dataset.r==='1' ? v : null); });
   });
 }
-/* Request More Stock: from an event to its region's warehouse or Earthly HQ;
-   from a region's warehouse to Earthly HQ. Never down, never sideways. */
+/* Request More Stock: from an event to its region's warehouse or Global Level;
+   from a region's warehouse to Global Level. Never down, never sideways. */
 function stockReqTargets(loc){
   const rid = regionOfLoc(loc), r = regionById(rid), out = [];
   if(!r) return out;
   if(loc!==r.whLoc && rid!==HQ_REGION) out.push({id:rid, name:r.name + ' warehouse'});
-  if(rid!==HQ_REGION) out.push({id:HQ_REGION, name:'Earthly HQ'});
+  if(rid!==HQ_REGION) out.push({id:HQ_REGION, name:'Global Level'});
   return out;
 }
 const stockReqHere = () => NOTE_ON && STATE && !isHQ() && (CUR_LEVEL==='event' || (CUR_LEVEL==='region' && !!CUR_LOC)) && stockReqTargets(CUR_LOC).length > 0;
@@ -6013,7 +6089,7 @@ function sectionViews(){
   const vb = document.getElementById('viewBtn'); if(vb) vb.style.display = 'none';
   document.body.classList.remove('list-view');
   // A panel is known by its id, or by its fold name where it has none (b236:
-  // the season's and Earthly HQ's Distribution by Title had no id, so no switch).
+  // the season's and Global Level's Distribution by Title had no id, so no switch).
   document.querySelectorAll('.panel[id], .panel[data-fold]').forEach(p=>{
     if(!p.querySelector('.inv-grid, .stat-grid, .mini-grid')) return;
     const h = p.querySelector(':scope > h2'); if(!h) return;
@@ -6056,7 +6132,8 @@ function renderAll(){
      differs from this page, a banner says the Apps Script needs deploying. */
   try{ checkServerBuild(); }catch(e){}
   // The title names where you actually are, not just the warehouse.
-  setWhTitle(scopeLabel());
+  const lvlHdr = HDR_LVL_ON && !(typeof FINP!=='undefined' && FINP.on);
+  if(lvlHdr) setLvlTitle(lvlParts()); else setWhTitle(scopeLabel());
   if(typeof FINP!=='undefined' && FINP.on){ try{ finNav(); }catch(e){} }
   /* And which season — the same region can exist in more than one (Croatia in
      Europe Tour and in Year-Round), so the name alone left you guessing. Small,
@@ -6064,8 +6141,8 @@ function renderAll(){
   const seasonNm = ((STATE.seasons||[]).find(x=>x.seasonId===STATE.activeSeason)||{}).name || STATE.seasonName || '';
   const sl = $('#seasonLine');
   /* Always there (b295, Gita: the heading jumped when this line came and went),
-     reading Earthly HQ at Earthly HQ. */
-  if(sl){ sl.textContent = isHQ() ? 'Earthly HQ' : seasonNm; sl.style.display = ''; }
+     reading Global Level at Global Level. */
+  if(sl){ sl.textContent = lvlHdr ? H1_APP : isHQ() ? 'Global Level' : seasonNm; sl.style.display = ''; }
   // On a share link, show whose name is going on the sales — and let them fix it.
   $('#reportBtn').style.display = isAdmin() ? '' : 'none';
   // Search: admins, and regional links within what they may do. Not sales links.
@@ -6089,17 +6166,17 @@ function renderAll(){
   const hq = isHQ();
   if(hq && STATE.everywhere) withRollup(renderTotals); else renderTotals();
   $('#salesPortal').classList.toggle('on', hq);
-  /* Earthly HQ never sells directly (b323, practice; Gita): no Sales Portal
+  /* Global Level never sells directly (b323, practice; Gita): no Sales Portal
      there, just the summaries, with a To Do Summary on top. */
   $('#salesPortal').style.display = (hq && HQ_SUMMARY_ONLY) ? 'none' : '';
-  $('#hqTodoPanel').style.display = (hq && STATE.everywhere && HQ_SUMMARY_ONLY) ? '' : 'none';
+  $('#hqTodoPanel').style.display = (hq && STATE.everywhere && HQ_TODO_ON) ? '' : 'none';
   $('#summaryPortal').style.display = (hq && STATE.everywhere) ? '' : 'none';
-  /* b328 (Gita, 3 Nov): with no Sales Portal at Earthly HQ, no "Summaries
+  /* b328 (Gita, 3 Nov): with no Sales Portal at Global Level, no "Summaries
      Portal" box either; its windows sit on the page like everywhere else. */
   const sumBox = !(hq && HQ_SUMMARY_ONLY);
   $('#summaryPortal').classList.toggle('on', sumBox);
   if(!sumBox) $('#summaryPortal').classList.remove('folded');
-  if(hq && STATE.everywhere && HQ_SUMMARY_ONLY){ const ev = STATE.everywhere; withRollup(()=>renderHqTodo(ev)); }
+  if(hq && STATE.everywhere && HQ_TODO_ON){ const ev = STATE.everywhere; withRollup(()=>renderHqTodo(ev)); }
   if(hq && HQ_SUMMARY_ONLY) hqSummaryOrder();
   if(hq && STATE.everywhere) withRollup(()=>{
     renderTitleList('#hqTitleList');
@@ -6183,7 +6260,7 @@ function fitCards(root){
 let FIT_T = null;
 window.addEventListener('resize', ()=>{ clearTimeout(FIT_T); FIT_T = setTimeout(()=>{ try{ fitCards(); }catch(e){} }, 120); });
 
-/* ---- Earthly HQ: every season added up ----
+/* ---- Global Level: every season added up ----
    The season's own panels (titles, collections, sales, payments, warehouses)
    are drawn one level up by handing them a state in which each "region" is a
    whole season — its regions' warehouses, events and devotees are that
@@ -6202,7 +6279,7 @@ function rollupState(){
   const ev = STATE && STATE.everywhere; if(!ev) return null;
   const seasonOf = {}; (ev.regions||[]).forEach(r=>{ seasonOf[r.regionId] = r.seasonId; });
   const units = (ev.seasons||[]).map(x=>({id:x.seasonId, name:x.name, closedAt:x.closedAt, rates:x.rates}))
-    .concat([{id:HQ_ID, name:'Earthly HQ'}]);
+    .concat([{id:HQ_ID, name:'Global Level'}]);
   const curs = {};
   (ev.regions||[]).forEach(r=>{ (curs[r.seasonId]=curs[r.seasonId]||[]); (r.currencies||[]).forEach(c=>{ if(!curs[r.seasonId].includes(c)) curs[r.seasonId].push(c); }); });
   const regions = units.map(u=>({regionId:u.id, name:u.name, whLoc:'unit:'+u.id, currencies:curs[u.id]||['USD'],
@@ -6237,7 +6314,7 @@ function rollupState(){
     .concat((STATE.inventory||[]).filter(i=>mine.has(i.location)));
   const all = (ev.currencies||[]).slice();
   (currentRegion()||{currencies:[]}).currencies.forEach(c=>{ if(!all.includes(c)) all.push(c); });
-  /* The order of the books is Earthly HQ's own, as set in its Edit Book
+  /* The order of the books is Global Level's own, as set in its Edit Book
      Display (b219). The summaries are drawn as a "season" with no region
      chosen, which reads the season's order, so HQ's is handed over as that.
      Before, it was never read here: HQ's order showed on its own panels
@@ -6249,7 +6326,7 @@ function rollupState(){
   return Object.assign({}, STATE, {regions, events, holders, partners, sales, inventory,
     shipments: ev.shipments||[], costs: ev.costs||[], currencies: all, prices:{},
     remote:[], change:[], everywhere:null, locFx, seasonBookOrder,
-    /* What is hidden at Earthly HQ is hidden in its summaries too (b306, Gita:
+    /* What is hidden at Global Level is hidden in its summaries too (b306, Gita:
        Macedonian Adventures, hidden at HQ, still showed in them). */
     seasonHidden: (hqReg && hqReg.hidden) || ''});
 }
@@ -6434,7 +6511,7 @@ const SEASONAL_HQ = '__seasonhq';
 function renderTabs(){
   const regions = regionsList();
   const reg = currentRegion();
-  const lvlWord = isHQ() ? 'Earthly HQ'
+  const lvlWord = isHQ() ? 'Global Level'
     : CUR_LEVEL==='season'?'Season':CUR_LEVEL==='region'?'Region':'Event';
 
   /* One compact bar: a badge saying which level you're on, then the path you
@@ -6449,7 +6526,7 @@ function renderTabs(){
     <span class="lvl-chip">${lvlWord}</span>
     <div class="crumbs">`;
   /* A Season Lead (b317; live b318) moves around its own season: the
-     season, any of its regions, any event in that region. No Earthly HQ and no
+     season, any of its regions, any event in that region. No Global Level and no
      other seasons. */
   if(locked && STATE.seasonLead){
     const sn = (STATE.seasons||[]).find(x=>x.seasonId===STATE.activeSeason);
@@ -6495,9 +6572,9 @@ function renderTabs(){
     return;
   }
 
-  /* Earthly HQ — above every season, and the way to reach any of them. */
+  /* Global Level — above every season, and the way to reach any of them. */
   const seasons = STATE.seasons || [];
-  h += crumbLink('🌍 Earthly HQ', 'data-act="gohq" title="Every season, added up"', null, isHQ());
+  h += crumbLink('🌍 Global Level', 'data-act="gohq" title="Every season, added up"', null, isHQ());
   if(isHQ()){
     h += CRUMB_SEP + crumbNext('data-act="pickseason" title="Open a season"',
         opt('','Choose a season…',true) + closedSort(seasons, x=>!!x.closedAt).map(x=>opt(x.seasonId, x.name + (x.closedAt?' ✓':''), false)).join('') +
@@ -6707,7 +6784,7 @@ function renderAdmin(){
     // HQ is always there: never closed or deleted. From here Change Location
     // Order arranges every season's places (b305, Gita).
     if(locOrderKinds().length) cols[3].push(`<button class="btn" data-act="reorder">↕ Change Location Order</button>`);
-    cols[3].push(EDIT_LOC_BTN);   // Earthly HQ is in Edit Location (b307; live b311)
+    cols[3].push(EDIT_LOC_BTN);   // Global Level is in Edit Location (b307; live b311)
   }else{
   if(locOrderKinds().length) cols[3].push(`<button class="btn" data-act="reorder">↕ Change Location Order</button>`);
   if(season){
@@ -6777,7 +6854,7 @@ const CHANGE_PRICES_ON = true;
 let SN = { open:false, pinned:false, opened:{} };
 try{ localStorage.removeItem('tbs_sidenav'); }catch(e){}
 function snLevelLabel(){
-  if(isHQ()) return 'Earthly HQ Admin';
+  if(isHQ()) return 'Global Level Admin';
   return ({season:'Season', region:'Region', event:'Event'})[CUR_LEVEL] + ' Admin';
 }
 /* What each action is called, and its icon, in the menu (the owner's names). */
@@ -7151,7 +7228,7 @@ function chipsToggleHTML(key, label, chips){
     <div class="wo-chips"${open?'':' hidden'}>${chips}</div>`;
 }
 /* Every batch on the road carrying this title: how many, from where to where
-   (b227), and a button to go to where it is heading (b228). At Earthly HQ the
+   (b227), and a button to go to where it is heading (b228). At Global Level the
    overview adds up every season, so the list is drawn from every season's
    batches too (withRollup) — read-only there, as those batches live in other
    seasons; their own pages have the arrival and edit buttons. */
@@ -7175,7 +7252,7 @@ function transitOfBookModal(bookId, everySeason, sentFrom){
 }
 /* "Go to London ›": the page of the place a batch is heading for, in its own season. */
 function goToShipHTML(x){
-  if(x.toRegion===HQ_REGION) return `<button type="button" class="btn btn-ghost btn-sm" data-act="gotoship" data-hq="1">Go to Earthly HQ ›</button>`;
+  if(x.toRegion===HQ_REGION) return `<button type="button" class="btn btn-ghost btn-sm" data-act="gotoship" data-hq="1">Go to Global Level ›</button>`;
   const r = (STATE.allRegions||[]).find(a=>a.regionId===x.toRegion) || regionById(x.toRegion);
   if(!r) return '';
   const season = r.seasonId || STATE.activeSeason;
@@ -7195,7 +7272,7 @@ function qCardHTML(o){
     </div>`;
 }
 /* The name, its language, and the first two prices of the region you are in.
-   A season or Earthly HQ has no one price list, so no prices there. */
+   A season or Global Level has no one price list, so no prices there. */
 function qNameHTML(b, cls){
   const prices = (CUR_LEVEL==='region' || CUR_LEVEL==='event') && !isHQ()
     ? `<div class="price">${shownCurs('card').map(c=>`<span class="bk-pr">${priceFmt(priceFor(b,c),c)}</span>`).join(' · ')}</div>` : '';
@@ -7203,7 +7280,7 @@ function qNameHTML(b, cls){
     b.partnerId?'<span class="con-tag">consignment</span>':''}</div>${prices}`;
 }
 function renderWarehouseOverview(el){
-  /* Locations, one level down from where you are (b264): at Earthly HQ the
+  /* Locations, one level down from where you are (b264): at Global Level the
      seasons, at a season its regions, at a region its warehouse, events and
      devotees' homes. */
   const inRegion = CUR_LEVEL==='region' && !isHQ() && !!currentRegion();
@@ -7214,9 +7291,9 @@ function renderWarehouseOverview(el){
     : regionsList().map(r=>({id:r.regionId, name:r.name, region:r}));
   const stockAt = (u, bookId) => u.locs ? u.locs.reduce((t,l)=>t+invQty(l,bookId),0) : regionStockOf(u.id, bookId);
   // The tour's own titles; consignment stays in its own region's view.
-  /* In the order set in Edit Book Display — the season's, or at Earthly HQ its
+  /* In the order set in Edit Book Display — the season's, or at Global Level its
      own (b219). This panel used to list the catalogue's order whatever was set. */
-  // Leaving out what is hidden where you are: the season's page, or Earthly HQ (b252).
+  // Leaving out what is hidden where you are: the season's page, or Global Level (b252).
   const off = hiddenHere(), arrHere = arrOn(el);
   const cards = inRegionOrder((STATE.books||[]).filter(b=>!b.partnerId && !off.has(b.id))).map(b=>{
     const per = units.map(u=>({u, n:stockAt(u, b.id)})).filter(x=>x.n>0);
@@ -7328,7 +7405,7 @@ function promCurMine(){
   if(typeof ME!=='undefined' && ME && ME.prefs && typeof ME.prefs.promCur==='string') return ME.prefs.promCur;
   try{ return localStorage.getItem('tbs_prom_cur') || ''; }catch(e){ return ''; }
 }
-/* A season (or Earthly HQ) has no sales currency of its own: its regions'
+/* A season (or Global Level) has no sales currency of its own: its regions'
    first currency when they all share one, otherwise dollars. */
 function promCurs(){
   if(CUR_LEVEL!=='season') return curCurrencies();
@@ -7505,7 +7582,7 @@ function renderTotals(){
       const cs0 = scopedCosts(), cs = cs0.filter(c=>!c.bc), cu = cs.reduce((t,c)=>t+toUSDAt(Number(c.amt)||0, c.cur, c.location), 0);
       const du = s.filter(x=>x.type==='DONATION' && received(x)).reduce((t,x)=>t+saleUsd(x), 0);
       const bk = cs0.filter(c=>c.bc).reduce((t,c)=>t+(Number(c.amt)||0), 0), net0 = seesNet();
-      /* At Earthly HQ only (b298, Gita): Net Sales alone top left, Expenses
+      /* At Global Level only (b298, Gita): Net Sales alone top left, Expenses
          and Donations top right, Total Collections bottom left and the
          collections by currency bottom right. */
       const net = totUsd-cu-du-bk;
@@ -7709,7 +7786,7 @@ if(typeof window!=='undefined' && window.addEventListener) window.addEventListen
 function renderInventory(){
   // Not while a card is being dragged: it is redrawn when it is dropped.
   if(dragging()){ SHELF_DRAG.redraw = true; return; }
-  $('#invHeading').firstChild.textContent = isHQ() ? 'Earthly HQ Warehouse '
+  $('#invHeading').firstChild.textContent = isHQ() ? 'Delhi Warehouse '
     : (isWarehouseLoc(CUR_LOC)?'Warehouse Inventory ':'Event Inventory ');
   /* b368 (Gita, 7 Dec): Transfer Existing Stock sits here, where the Transfer log
      was; the log went into the menu (Books), as it is used less often. Shown to
@@ -8009,7 +8086,7 @@ function scopedAllCosts(){
    Region by region, what each has collected of ITS OWN — consignment money is
    held for the groups and belongs in the consignment portal, not in a view of
    what has come in to the tour. */
-/* Net Sales by Season (b306, Gita: at Earthly HQ "instead of Collection by
+/* Net Sales by Season (b306, Gita: at Global Level "instead of Collection by
    Season ... columns that show expenses and donations, then Net Sales"). Each
    season as the totals card counts it: Net Sales = Total Collections −
    Expenses − Donations; consignment and pending payments are not ours yet.
@@ -8655,6 +8732,9 @@ function logItemHTML(x, opts){
 
   // What the book cost and what it made (b320, practice, Finance only).
   bcDetail(x, isDon).forEach(d=>det.push(d));
+  // A receipt for this sale (b393, practice).
+  if(RCPT_ON && (x._bundle ? (x._members||[]).some(rcptSale) : rcptSale(x)))
+    det.push(['Receipt', `<button class="btn btn-ghost btn-sm" data-act="receipt" ${x._bundle ? `data-bundle="${esc(x.bundle||(x._members[0]||{}).bundle||'')}"` : `data-id="${esc(x.saleId)}"`}>🧾 Issue Receipt</button>`]);
 
   const bAttr = x._bundle ? ` data-bundle="${x.bundle}"` : '';
   const idAttr = `data-id="${x.saleId}"${bAttr}`;
@@ -8685,6 +8765,158 @@ function logItemHTML(x, opts){
       ${det.map(d=>`<div><span class="k">${d[0]}</span> <span class="v">${d[1]}</span></div>`).join('')}
     </div>
   </div>`;
+}
+
+/* ---- Receipts for a sale (b393, practice first; Gita, 13 Dec 2026: "a
+   receipts function built into the sales flow ... issue a receipt based on
+   each sale"). Built from the sale as it is saved: nothing new is written to
+   the server, so it costs no Cloudflare rows. Offered right after a sale is
+   recorded (the "Sale recorded" note carries a 🧾 Receipt button) and on every
+   sale's drop-down in the Sales Log, for one book or several. */
+const RCPT_ON = PRACTICE;
+const rcptSale = x => !!x && (x.type==='SALE' || x.type==='PREORDER') && !isUncat(x);
+function rcptMembers(id, bundle){
+  const all = STATE.sales || [];
+  return bundle ? all.filter(x=>x.bundle===bundle) : all.filter(x=>x.saleId===id);
+}
+/* India-standard layout (Gita, 13 Dec 2026: "make the receipts India-standard
+   for now"): seller at the top, DD/MM/YYYY, a numbered table with HSN 4901
+   (printed books), Qty, Rate and Amount, rupees grouped the Indian way, the
+   total in words, and a signatory line. The seller's details are filled in
+   once Gita gives them; an empty one is left off. */
+const RCPT_SELLER = { name:'', addr:'', taxId:'' };
+const RCPT_HSN = '4901';
+function rcptAmt(n, cur){
+  n = Math.round((Number(n)||0)*100)/100;
+  if(cur==='INR') return '₹' + n.toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2});
+  return `${fmt(n, cur)} ${CUR_SYM[cur]||cur}`;
+}
+function rcptSum(L){ const m = {}; L.forEach(l=>{ if(l.amt) m[l.cur] = (m[l.cur]||0) + l.amt; }); return m; }
+const rcptMoneyOf = m => Object.keys(m).map(c=>rcptAmt(m[c], c)).join(' + ');
+// 1,23,456.50 -> "One Lakh Twenty Three Thousand Four Hundred Fifty Six and Fifty Paise"
+function rupeeWords(n){
+  const a = ['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'];
+  const b = ['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
+  const two = x => x < 20 ? a[x] : b[Math.floor(x/10)] + (x%10 ? ' ' + a[x%10] : '');
+  const three = x => (x >= 100 ? a[Math.floor(x/100)] + ' Hundred' + (x%100 ? ' ' : '') : '') + (x%100 ? two(x%100) : '');
+  const w = x => {
+    if(!x) return 'Zero';
+    const parts = [], cr = Math.floor(x/1e7), lk = Math.floor(x/1e5)%100, th = Math.floor(x/1e3)%100, rest = x%1000;
+    if(cr) parts.push(w(cr) + ' Crore');
+    if(lk) parts.push(two(lk) + ' Lakh');
+    if(th) parts.push(two(th) + ' Thousand');
+    if(rest) parts.push(three(rest));
+    return parts.join(' ');
+  };
+  n = Math.round((Number(n)||0)*100);
+  const r = Math.floor(n/100), p = n%100;
+  return 'Rupees ' + w(r) + (p ? ' and ' + two(p) + ' Paise' : '') + ' Only';
+}
+function rcptHTML(members){
+  const one = members.length > 1 ? groupBundles(members).find(x=>x._bundle) || members[0] : members[0];
+  const lines = [], at = {};
+  members.forEach(m=>{
+    if(m.type==='DONATION'){ lines.push({name:'Donation', hsn:'', n:0, legs:legs(m), each:[]}); return; }
+    const pre = m.type==='PREORDER' && !m.delivered;
+    const k = m.bookId + (pre ? '|pre' : '');
+    if(!at[k]){ at[k] = {name:bookById(m.bookId).name + (pre ? ' (pre-order)' : ''), hsn:RCPT_HSN, n:0, legs:[], each:[]}; lines.push(at[k]); }
+    at[k].n++; at[k].legs = at[k].legs.concat(legs(m)); at[k].each.push(rcptSum(legs(m)));
+  });
+  const ts = one.ts ? new Date(one.ts) : null;
+  const pad = v => String(v).padStart(2, '0');
+  const date = ts && !isNaN(ts) ? pad(ts.getDate()) + '/' + pad(ts.getMonth()+1) + '/' + ts.getFullYear() : '';
+  const no = String(one.bundle || one.saleId || '').toUpperCase();
+  const pending = !isPaid(one), partial = isPartial(one);
+  const tot = rcptSum(legs(one));
+  if(partial) dueParts(one).forEach(d=>{ tot[d.cur] = (tot[d.cur]||0) + d.amt; });
+  const curs = Object.keys(tot);
+  const owed = dueParts(one).map(d=>rcptAmt(d.amt, d.cur)).join(' + ');
+  const row = (k, v, cls) => `<div class="srx-row${cls ? ' ' + cls : ''}"><span class="srx-k">${k}</span><span class="srx-v">${v}</span></div>`;
+  // Rate: what one copy cost, when every copy on the line cost the same.
+  const rate = l => { if(!l.n || !l.each.length) return '';
+    const s = l.each.map(m=>JSON.stringify(m)); if(s.some(x=>x!==s[0])) return '';
+    return rcptMoneyOf(l.each[0]) || (l.legs.some(x=>x.type==='Gift') ? 'Gift' : ''); };
+  const S = RCPT_SELLER;
+  return `<div class="srx-card" id="srxCard">
+    ${S.name || S.addr || S.taxId ? `<div class="srx-seller">
+      ${S.name ? `<div class="srx-sname">${esc(S.name)}</div>` : ''}
+      ${S.addr ? `<div class="srx-saddr">${esc(S.addr)}</div>` : ''}
+      ${S.taxId ? `<div class="srx-saddr">${esc(S.taxId)}</div>` : ''}
+    </div>` : ''}
+    <div class="srx-title">Receipt</div>
+    <div class="srx-meta">
+      ${row('Receipt No.', esc(no))}
+      ${date ? row('Date', esc(date)) : ''}
+      ${row('Place of Sale', esc(locNameFull(one.location)))}
+      ${one.name ? row('Received from', esc(one.name)) : ''}
+      ${one.phone ? row('Phone', esc(phoneText(one.phone))) : ''}
+    </div>
+    <div class="srx-tbl-wrap"><table class="srx-tbl">
+      <thead><tr><th class="srx-sn">S.No.</th><th>Description</th><th>HSN</th><th class="srx-n">Qty</th><th class="srx-n">Rate</th><th class="srx-n">Amount</th></tr></thead>
+      <tbody>${lines.map((l, i)=>`<tr><td class="srx-sn">${i+1}</td><td>${esc(l.name)}</td><td>${esc(l.hsn)}</td>
+        <td class="srx-n">${l.n || ''}</td><td class="srx-n">${esc(rate(l))}</td>
+        <td class="srx-n">${esc(rcptMoneyOf(rcptSum(l.legs)) || (l.legs.some(x=>x.type==='Gift') ? 'Gift' : ''))}</td></tr>`).join('')}</tbody>
+    </table></div>
+    ${row('Total', esc(rcptMoneyOf(tot) || (legs(one).some(x=>x.type==='Gift') ? 'Gift' : '—')), 'srx-total')}
+    ${curs.length===1 && curs[0]==='INR' ? `<div class="srx-words">${esc(rupeeWords(tot.INR))}</div>` : ''}
+    ${!pending || partial ? row('Payment Mode', esc(legs(one).map(l=>l.type).filter((t, i, a)=>a.indexOf(t)===i).join(' + ') || '—')) : ''}
+    ${partial ? row('Amount Paid', esc(rcptMoneyOf(rcptSum(legs(one))))) : ''}
+    ${pending ? row('Balance Due', esc(owed)) : ''}
+    <div class="srx-thanks">Thank you!</div>
+    <div class="srx-sign"><span>${S.name ? 'For ' + esc(S.name) : ''}</span><span class="srx-signline">Authorised Signatory</span></div>
+  </div>`;
+}
+// The receipt as plain words for WhatsApp, email or copying — read off the
+// window itself, so any wording changed with the pencils goes out as shown.
+function rcptText(){
+  const c = $('#srxCard'); if(!c) return '';
+  const vis = el => el.style.display !== 'none';
+  const tx = el => el && vis(el) ? el.textContent.replace(/\s+/g, ' ').trim() : '';
+  const out = [];
+  c.querySelectorAll('.srx-sname, .srx-saddr, .srx-title, .srx-row, .srx-tbl tbody tr, .srx-words, .srx-thanks').forEach(el=>{
+    if(!vis(el)) return;
+    if(el.classList.contains('srx-row')){
+      const kt = tx(el.querySelector('.srx-k')), vt = tx(el.querySelector('.srx-v'));
+      if(kt || vt) out.push(kt && vt ? kt + ': ' + vt : kt || vt);
+    } else if(el.tagName==='TR'){
+      const d = [...el.children].map(tx);
+      // "1. Sri Radha (English) · HSN 4901 · 2 × ₹300.00 = ₹600.00"
+      out.push(d[0] + '. ' + d[1] + (d[2] ? ' · HSN ' + d[2] : '') + ' · ' + (d[3] && d[4] ? d[3] + ' × ' + d[4] + ' = ' : '') + d[5]);
+    } else { const t = tx(el); if(t) out.push(el.classList.contains('srx-title') || el.classList.contains('srx-sname') ? '*' + t + '*' : t); }
+  });
+  return out.join('\n');
+}
+function receiptModal(id, bundle){
+  const members = rcptMembers(id, bundle);
+  if(!members.length){ toast('That sale is no longer here.', true); return; }
+  const phone = String(members[0].phone||'').replace(/\D/g,'');
+  openModal(`${mHead('Receipt')}
+    <div class="m-body">${rcptHTML(members)}</div>
+    <div class="m-foot srx-foot">
+      <button type="button" class="btn btn-ghost btn-sm" data-srx="wa">WhatsApp${phone ? ' to buyer' : ''}</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-srx="mail">Email</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-srx="copy">Copy</button>
+      <button type="button" class="btn btn-primary btn-sm" data-srx="print">Print / Save PDF</button>
+    </div>`);
+  $('#modal').dataset.srxPhone = phone;
+}
+document.addEventListener('click', e=>{
+  const b = e.target.closest('[data-srx]'); if(!b) return;
+  if(typeof EDIT_WORDING !== 'undefined' && EDIT_WORDING) return;
+  const t = rcptText(), k = b.dataset.srx;
+  if(k==='wa') window.open('https://wa.me/' + ($('#modal').dataset.srxPhone||'') + '?text=' + encodeURIComponent(t), '_blank', 'noopener');
+  else if(k==='mail') location.href = 'mailto:?subject=' + encodeURIComponent((t.split('\n')[0]||'Receipt').replace(/\*/g,'')) + '&body=' + encodeURIComponent(t.replace(/\*/g,''));
+  else if(k==='copy') (navigator.clipboard ? navigator.clipboard.writeText(t.replace(/\*/g,'')) : Promise.reject())
+    .then(()=>toast('Receipt copied'), ()=>toast('Could not copy on this device', true));
+  else if(k==='print'){ document.body.classList.add('srx-printing'); setTimeout(()=>{ window.print(); document.body.classList.remove('srx-printing'); }, 50); }
+});
+// "Sale recorded" with a 🧾 Receipt button beside it, for a few seconds.
+function toastReceipt(msg, id, bundle){
+  if(!RCPT_ON){ toast(msg); return; }
+  const t = $('#toast');
+  t.innerHTML = `<span>${esc(msg)}</span> <button type="button" class="srx-tbtn" data-act="receipt" ${bundle ? `data-bundle="${esc(bundle)}"` : `data-id="${esc(id)}"`}>🧾 Receipt</button>`;
+  t.className = 'show srx-toast';
+  clearTimeout(toast._t); toast._t = setTimeout(()=>t.className='', 8000);
 }
 
 /* ---- What each book cost (b320, practice first; Gita, 2026-10-29) ----
@@ -8731,7 +8963,7 @@ function bcDetail(x, isDon){
 /* ---- Cost per Book (b328, practice; Gita: "a simple way for finances to see
    the cost per book at any level of the app") ----
    For the place you are at (an event, a region with its events and
-   sub-warehouses, a season, or Earthly HQ for everything): each title's
+   sub-warehouses, a season, or Global Level for everything): each title's
    copies on hand whose cost is known and what one copy cost (printing plus
    its shipping), and the copies sold with what one cost and made. Titles with
    no printing cost recorded are left out. */
@@ -8742,7 +8974,7 @@ async function costPerBookModal(){
   catch(e){ const b = $('#modal .m-body'); if(b) b.innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
   BC.sales = d.sales || {}; BC.ex = new Set(d.ex || []); BC.at = Date.now();
   const hq = isHQ(), held = d.held || {};
-  const where = hq ? 'Earthly HQ (everywhere)' : CUR_LEVEL==='season' ? (STATE.seasonName || 'Season')
+  const where = hq ? 'Global Level (everywhere)' : CUR_LEVEL==='season' ? (STATE.seasonName || 'Season')
     : CUR_LEVEL==='region' ? ((currentRegion()||{}).name || 'Region') : locName(CUR_LOC);
   let locs = null;
   if(!hq){
@@ -8766,7 +8998,7 @@ async function costPerBookModal(){
      out from the dollars. */
   const per = (u, n, o) => { if(!n) return '—';
     const ks = Object.keys(o||{}).filter(c=>Math.abs(o[c]) > 0.004);
-    // Earthly HQ has no local currency of its own: the bills' currency, when there is one.
+    // Global Level has no local currency of its own: the bills' currency, when there is one.
     const lc = (hq && ks.length===1 ? ks[0] : defaultCur()).toUpperCase();
     if(lc==='USD') return finUsd(u / n, true);
     const loc = ks.length===1 && ks[0].toUpperCase()===lc ? o[ks[0]] / n : convertCur(u / n, 'USD', lc);
@@ -9185,8 +9417,8 @@ function myTodoModal(id){
     closeModal(); toast(x ? 'To Do saved' : 'Added to your To Do');
   });
 }
-/* ---- Earthly HQ's To Do Summary (b323, practice) ----
-   Gita: "We will never actually sell directly from Earthly HQ ... remove the
+/* ---- Global Level's To Do Summary (b323, practice) ----
+   Gita: "We will never actually sell directly from Global Level ... remove the
    sales log ... Have it just be a summary, but with a to-do list summary that
    is usable." Everything still waiting, in every season and at HQ itself:
    payments owed, pre-orders to deliver, change we owe, books in transit. One
@@ -9195,8 +9427,11 @@ function myTodoModal(id){
    Drawn inside withRollup, so STATE.sales/inventory/shipments are every
    season's; the real places come from STATE.everywhere. */
 const HQ_SUMMARY_ONLY = PRACTICE;
+/* b396 (Gita, 13 Dec): Global Level's To Do Summary is live: everything still
+   up in the air across the whole system. The Sales Portal stays as it is. */
+const HQ_TODO_ON = true;
 /* Gita (2 Nov): "Warehouse needs to be the first item in the portal, then
-   distribution, then to-do"; at Earthly HQ it reads "Warehouse Overview". The
+   distribution, then to-do"; at Global Level it reads "Warehouse Overview". The
    rest keep their order after them. */
 function hqSummaryOrder(){
   const flow = $('#summaryFlow'); if(!flow) return;
@@ -9210,7 +9445,8 @@ const HQTODO_KINDS = [
   {key:'pending', label:'Pending Payments', title:'PAYMENTS PENDING'},
   {key:'pre',     label:'Pre-Orders',       title:'PRE-ORDERS PENDING'},
   {key:'change',  label:'Change We Owe',    title:'CHANGE WE OWE'},
-  {key:'transit', label:'Books in Transit', title:'BOOKS IN TRANSIT'}
+  {key:'transit', label:'Books in Transit', title:'BOOKS IN TRANSIT'},
+  {key:'req',     label:'Stock Requests',   title:'STOCK REQUESTS WAITING'}
 ];
 let HQTODO = { off:{} };
 try{ const v = JSON.parse(localStorage.getItem('tbs_hqtodo')||'{}'); if(v && v.off) HQTODO.off = v.off; }catch(e){}
@@ -9218,7 +9454,7 @@ let HQTODO_DATA = null, HQTODO_EV = {};
 function hqTodoPlaces(ev){
   ev = ev || {};
   const seasons = ev.seasons || [], regs = ev.regions || [];
-  const sName = sid => sid===HQ_ID ? 'Earthly HQ' : ((seasons.find(x=>x.seasonId===sid)||{}).name || 'Season');
+  const sName = sid => sid===HQ_ID ? 'Global Level' : ((seasons.find(x=>x.seasonId===sid)||{}).name || 'Season');
   const sIdx = sid => { const i = seasons.findIndex(x=>x.seasonId===sid); return sid===HQ_ID ? 9999 : (i<0 ? 9998 : i); };
   const reg = id => regs.find(r=>r.regionId===id);
   const at = {};
@@ -9228,26 +9464,34 @@ function hqTodoPlaces(ev){
     const up = hq ? [] : [sName(r.seasonId)];
     if(extra) up.push(r.name);
     at[loc] = {key:extra ? loc : r.regionId, hq, season:r.seasonId, region:r.regionId, event:extra && extra.event ? loc : '',
-      up, name:hq && !extra ? 'Earthly HQ' : extra ? extra.name : r.name,
+      up, name:hq && !extra ? 'Global Level' : extra ? extra.name : r.name,
       order:[sIdx(r.seasonId), regs.indexOf(r), extra ? 1 : 0]};
   };
   regs.forEach(r=>{ if(r.whLoc) put(r.whLoc, r); });
   (ev.events||[]).forEach(e=>put(e.eventId, reg(e.regionId), {name:e.name, event:true}));
   (ev.holders||[]).forEach(h=>{ const r = reg(h.regionId); if(r && h.holderId) put(h.holderId, r, {name:h.name || 'Devotee'}); });
-  if(!at[HQ_WH]) at[HQ_WH] = {key:HQ_REGION, hq:true, season:HQ_ID, region:HQ_REGION, event:'', up:[], name:'Earthly HQ', order:[9999,0,0]};
+  if(!at[HQ_WH]) at[HQ_WH] = {key:HQ_REGION, hq:true, season:HQ_ID, region:HQ_REGION, event:'', up:[], name:'Global Level', order:[9999,0,0]};
   return {at, reg, sName, sIdx};
 }
 function hqTodoGather(ev){
   const P = hqTodoPlaces(ev);
   const g = groupBundles(STATE.sales||[]);
-  const out = {pending:[], pre:[], change:[], transit:[]};
+  const out = {pending:[], pre:[], change:[], transit:[], req:[]};
   g.forEach(x=>{
     if(x.type!=='DONATION' && !isPaid(x)) out.pending.push(x);
     if((x.type==='PREORDER' && !x.delivered) || (x._bundle && x._preCount>0)) out.pre.push(x);
     if(changeOwed(x)>0) out.change.push(x);
   });
   (STATE.shipments||[]).filter(x=>x.status!=='ARRIVED').forEach(x=>{ if(shipTotal(x)>0) out.transit.push(x); });
+  // b396: stock requests not yet answered, under the place that was asked.
+  (STATE.stockReqs||[]).filter(x=>x.status==='open').forEach(x=>out.req.push(x));
   const placeOf = (k, x) => {
+    if(k==='req'){
+      if(x.toRegion===HQ_REGION) return P.at[HQ_WH];
+      const r = P.reg(x.toRegion);
+      if(r) return P.at[r.whLoc] || {key:r.regionId, season:r.seasonId, region:r.regionId, event:'', up:[P.sName(r.seasonId)], name:r.name, order:[P.sIdx(r.seasonId),0,0]};
+      return {key:'?', season:'', region:'', event:'', up:[], name:'Unknown place', order:[99999,0,0]};
+    }
     if(k==='transit'){
       const p = P.at[x.toLoc];
       if(p) return p;
@@ -9284,6 +9528,11 @@ function hqTodoMoney(k, items){
   return Object.keys(by).map(c=>`${fmt(by[c], c)} ${CUR_SYM[c]||c}`).join(' + ');
 }
 function hqTodoItemHTML(k, x){
+  if(k==='req'){
+    const when = x.ts ? new Date(x.ts).toLocaleDateString(LOCALE, {month:'short', day:'numeric'}) : '';
+    return `<div class="htd-it">${when ? `<span class="htd-when">${esc(when)}</span>` : ''}<span class="htd-who">From ${esc(locNameFull(x.location) || x.location || '')}${x.by ? ' (' + esc(x.by) + ')' : ''}</span>
+      <span class="htd-what">${esc(stockReqLine(x))}</span></div>`;
+  }
   if(k==='transit'){
     const from = x.fromRegion==='OUTSIDE' ? (x.origin || 'outside the system') : ((HQTODO_EV.regions||[]).find(r=>r.regionId===x.fromRegion)||{}).name || 'another place';
     const titles = shipBooks(x).filter(r=>r.left>0).map(r=>`${esc(r.b.name)} — ${r.left}`).join(' · ');
@@ -9320,7 +9569,7 @@ function renderHqTodo(ev){
     h += `<div class="htd-sec k-${k}"><div class="todo-h">${esc(kind.label)}</div>`;
     D.groups[k].forEach(gr=>{
       const p = gr.p, n = total(k, gr.items);
-      const unit = k==='pre' || k==='transit' ? (n===1 ? 'book' : 'books') : k==='pending' ? (n===1 ? 'payment' : 'payments') : (n===1 ? 'sale' : 'sales');
+      const unit = k==='pre' || k==='transit' ? (n===1 ? 'book' : 'books') : k==='pending' ? (n===1 ? 'payment' : 'payments') : k==='req' ? (n===1 ? 'request' : 'requests') : (n===1 ? 'sale' : 'sales');
       const money = hqTodoMoney(k, gr.items);
       const go = p.hq ? 'data-hq="1"' : p.season ? `data-season="${esc(p.season)}" data-region="${esc(p.region)}" data-event="${esc(p.event||'')}"` : '';
       h += `<details class="htd-grp"><summary>
@@ -9335,7 +9584,7 @@ function renderHqTodo(ev){
 }
 function hqTodoReport(){
   const D = HQTODO_DATA; if(!D){ toast('Nothing waiting anywhere.'); return; }
-  const out = ['*TO DO SUMMARY — EARTHLY HQ*'];
+  const out = ['*TO DO SUMMARY — GLOBAL LEVEL*'];
   HQTODO_KINDS.filter(x=>!HQTODO.off[x.key] && D.out[x.key].length).forEach(kind=>{
     out.push('', '*' + kind.title + '*');
     D.groups[kind.key].forEach(gr=>{
@@ -10619,7 +10868,7 @@ function saleLocOptions(current){
   const reg = currentRegion();
   const rid = reg ? reg.regionId : CUR_REGION;
   const out = [];
-  if(reg) out.push({id:reg.whLoc, name:reg.name+' — Warehouse'});
+  if(reg) out.push({id:reg.whLoc, name:whLabel(reg)});
   eventsOfRegion(rid).forEach(e=>out.push({id:e.eventId, name:e.name}));
   holdersOf(rid).forEach(h=>out.push({id:h.holderId, name:h.name+' (storing books)'}));
   // Never lose sight of where it is now, even if that place has since gone.
@@ -10932,7 +11181,8 @@ function saleModal(opts){
               comments:'Extra paid on a 1 book sale, counted as a donation'}, legFields(sp.don)));
             invAdd(st,loc,opts.bookId,-1);
           },
-          'Sale recorded, with '+fmt(extraDon, L[0].cur)+' '+(CUR_SYM[L[0].cur]||L[0].cur)+' as a donation');
+          null);
+        toastReceipt('Sale recorded, with '+fmt(extraDon, L[0].cur)+' '+(CUR_SYM[L[0].cur]||L[0].cur)+' as a donation', '', bundleId);
         return;
       }
       commit({action:'sell',saleId:id,location:loc,bookId:opts.bookId,isPreorder:isPre,legs:L,
@@ -10945,7 +11195,8 @@ function saleModal(opts){
             delivered:!isPre,name,phone,comments,fulfilBy}, legFields(L)));
           if(!isPre) invAdd(st,loc,opts.bookId,-1);
         },
-        isPre?'Pre-order recorded':'Sale recorded');
+        null);
+      toastReceipt(isPre?'Pre-order recorded':'Sale recorded', id, '');
     }
   });
 }
@@ -11526,7 +11777,9 @@ function bundleModal(edit){
           type:'DONATION',bookId:'',qty:0,pending:false,paid:true,dueamt:0,duecur:'',name,phone,
           comments:'Extra paid on a '+n+' book sale, counted as a donation',bundle:bundleId,usdActual:usdParts[items.length]}, seller, legFields(xsp.don)));
       },
-      (edit? (n+' books updated') : (n+' books recorded')) + (extraDon>0 ? ', with '+fmt(extraDon, L[0].cur)+' '+(CUR_SYM[L[0].cur]||L[0].cur)+' as a donation' : ''));
+      null);
+    { const msg = (edit? (n+' books updated') : (n+' books recorded')) + (extraDon>0 ? ', with '+fmt(extraDon, L[0].cur)+' '+(CUR_SYM[L[0].cur]||L[0].cur)+' as a donation' : '');
+      if(edit) toast(msg); else toastReceipt(msg, '', bundleId); }
   });
 }
 
@@ -11548,7 +11801,11 @@ function stockLocName(id){ return cashAcctName(id); }   // same lookup, differen
    the titles under the arrow. In and out each have their own colour. A
    warehouse's devotee storage counts as the warehouse, so moves between them
    are not listed. */
+/* "Italy — Warehouse" reads "Italy (Warehouse)"; another season's, "Italy (Warehouse, Europe Tour)". */
+const xlWh = n => String(n||'').replace(/ — Warehouse \((.*)\)$/, ' (Warehouse, $1)').replace(/ — Warehouse$/, ' (Warehouse)');
 function transferLogModal(){
+  /* b395 (Gita, 13 Dec): "Name of Place (Warehouse)" instead of the dash, for clarity. */
+  const xlN = id => xlWh(stockLocName(id));
   const mine = new Set(isWarehouseLoc(CUR_LOC) && !isHQ() ? [CUR_LOC].concat(holdersOf(CUR_REGION).map(h=>h.holderId)) : [CUR_LOC]);
   const groups = new Map();
   /* Moves between the warehouse and its devotee storage are listed too, as
@@ -11568,19 +11825,19 @@ function transferLogModal(){
   const day = t => { try{ return t.toLocaleDateString(LOCALE, {month:'short', day:'numeric', year:'numeric'}); }catch(e){ return ''; } };
   const time = t => { try{ return t.toLocaleTimeString(LOCALE, {hour:'2-digit', minute:'2-digit'}); }catch(e){ return ''; } };
   const n = g => Object.values(g.items).reduce((a,b)=>a+b, 0);
-  /* Every line says where the books went from and to, "Earthly HQ to
+  /* Every line says where the books went from and to, "Global Level to
      Vrindavana" (b310, Gita). A batch in transit names both ends of its
      journey, whichever season they are in; only one that began beyond the
      tour is "Outside the system". */
   const where = g => {
-    if(g.add) return 'Stock added from outside the system' + (mine.size > 1 && g.to!==CUR_LOC ? ' (' + stockLocName(g.to) + ')' : '');
+    if(g.add) return 'Stock added from outside the system' + (mine.size > 1 && g.to!==CUR_LOC ? ' (' + xlN(g.to) + ')' : '');
     const sh = !g.sub && (STATE.shipments||[]).find(x=>x.shipId===g.other);
     if(!sh){
-      if(/^sh_/.test(g.other)) return g.out ? stockLocName(g.from) + ' to a batch in transit' : 'A batch in transit to ' + stockLocName(g.to);
-      return stockLocName(g.from) + ' to ' + stockLocName(g.to);
+      if(/^sh_/.test(g.other)) return g.out ? xlN(g.from) + ' to a batch in transit' : 'A batch in transit to ' + xlN(g.to);
+      return xlN(g.from) + ' to ' + xlN(g.to);
     }
     return shipLabel(sh).replace(' → ', ' to ') + (g.out ? ' (sent in transit)' : ''); };
-  openModal(`${mHead('Transfer log — ' + esc(locName(CUR_LOC)))}
+  openModal(`${mHead('Transfer log — ' + esc(xlWh(locName(CUR_LOC))))}
     <div class="m-body">
       <div class="tl-key"><span class="tl-in">⬇ In</span><span class="tl-out">⬆ Out</span>${mine.size > 1 ? '<span class="tl-sub">⇄ Sub-warehouse</span>' : ''}</div>
       ${list.length ? list.map(g=>`<details class="tl-row ${g.sub ? 'sub' : g.out ? 'out' : 'in'}">
@@ -13433,7 +13690,7 @@ function expBind(){
   const loc = $('#xLoc');
   if(loc) loc.addEventListener('change', ()=>{ expRead(); placeChanged(); });
   /* Finance adds a place that isn't in the app (b279): it goes under the season or
-     region chosen in Where (an event's region; Earthly HQ when nothing is), and
+     region chosen in Where (an event's region; Global Level when nothing is), and
      shows only in Finance, never in sales. */
   comboBind('xLocC', expPlaceItems(o.places), f.location, v=>{ expRead(); f.location = v; placeChanged(); },
     o.mayPay ? async name=>{ expRead();
@@ -14281,7 +14538,7 @@ function finPlaces(){
     });
     fps.filter(x=>x.parent===se.id).forEach(x=>out.push({kind:'region', fin:1, id:x.id, name:x.name, s:se.id, sName:se.name}));
   });
-  // Finance-only places (b279) sit under the place they belong to; those under Earthly HQ come last.
+  // Finance-only places (b279) sit under the place they belong to; those under Global Level come last.
   fps.filter(x=>!x.parent || x.parent==='rg_hq').forEach(x=>out.push({kind:'season', fin:1, id:x.id, name:x.name}));
   return out;
 }
@@ -14294,13 +14551,13 @@ async function finPlacesModal(pick){
     try{ FIN.D = (await post({action:'finData'})).result; }catch(e){ openModal(`${head}<div class="m-body"><div class="err">${esc(e.message)}</div></div>`); return; } }
   const D = FIN.D, fps = D.finPlaces || [];
   const nm = id => { const x = D.seasons.find(y=>y.id===id) || D.regions.find(y=>y.id===id); return x ? x.name : ''; };
-  const under = fp => { const r = D.regions.find(y=>y.id===fp.parent); return !fp.parent || fp.parent==='rg_hq' ? 'Earthly HQ'
-    : r ? r.name + ' · ' + nm(r.seasonId) : nm(fp.parent) || 'Earthly HQ'; };
+  const under = fp => { const r = D.regions.find(y=>y.id===fp.parent); return !fp.parent || fp.parent==='rg_hq' ? 'Global Level'
+    : r ? r.name + ' · ' + nm(r.seasonId) : nm(fp.parent) || 'Global Level'; };
   if(!fps.length){ openModal(`${head}<div class="m-body"><div class="hint">There are no Finance-only places yet. Finance adds one by typing a new name in "Where" on Add an Expense.</div>
       <div class="m-foot"><button class="btn" type="button" onclick="closeModal()">Close</button></div></div>`); return; }
   const cur = fps.find(x=>x.id===pick) || null;
   const items = fps.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name))).map(x=>({v:x.id, l:x.name, shown:x.name + ' · ' + under(x), up:[under(x)]}));
-  const ups = [{v:'', l:'Earthly HQ', kind:'season'}];
+  const ups = [{v:'', l:'Global Level', kind:'season'}];
   D.seasons.forEach(se=>{ ups.push({v:se.id, l:se.name, kind:'season'});
     D.regions.filter(r=>r.seasonId===se.id).forEach(r=>ups.push({v:r.id, l:r.name, shown:r.name + ' · ' + se.name, kind:'region', up:[se.name]})); });
   const parent = cur ? (cur.parent==='rg_hq' ? '' : cur.parent || '') : '';
@@ -14308,7 +14565,7 @@ async function finPlacesModal(pick){
   openModal(`${head}<div class="m-body">
       <div class="field"><label>Finance-only place</label>${comboHTML('fplC', cur ? cur.name + ' · ' + under(cur) : '', 'Search Finance-only places')}</div>
       ${cur ? `<div class="field"><label>Name</label><input id="fplName" type="text" maxlength="80" value="${esc(cur.name)}"></div>
-      <div class="field"><label>Sits under</label>${comboHTML('fplUp', (ups.find(u=>u.v===parent)||{}).shown || (ups.find(u=>u.v===parent)||{}).l || 'Earthly HQ', 'Search for Earthly HQ, a season or a region')}</div>
+      <div class="field"><label>Sits under</label>${comboHTML('fplUp', (ups.find(u=>u.v===parent)||{}).shown || (ups.find(u=>u.v===parent)||{}).l || 'Global Level', 'Search for Global Level, a season or a region')}</div>
       <div class="hint">${used ? used + ' expense' + (used===1?' is':'s are') + ' recorded here.' : 'No expenses are recorded here.'}</div>
       <div class="m-foot"><button class="btn btn-ghost" type="button" id="fplDel"${used ? ' disabled title="Move its expenses to another place first"' : ''}>Remove</button>
         <button class="btn btn-ghost" type="button" onclick="closeModal()">Cancel</button>
@@ -14465,7 +14722,7 @@ function finOverviewRows(){
   } else if(f.r){
     what = 'By Event';
     const wS = sales.filter(x=>!x.e), wE = exps.filter(x=>!x.e);
-    if(wS.length || wE.length) add((I.r[f.r]||{}).name + ' Warehouse', '', wS, wE);
+    if(wS.length || wE.length) add(f.r===HQ_REGION ? HQ_WH_NAME : (I.r[f.r]||{}).name + ' Warehouse', '', wS, wE);
     D.events.filter(ev=>ev.regionId===f.r).forEach(ev=>add(ev.name, ev.id, sales.filter(x=>x.e===ev.id), exps.filter(x=>x.e===ev.id)));
   } else if(f.s){
     what = 'By Region';
@@ -14499,7 +14756,7 @@ function finOverviewHTML(){
   return `${finFiltersHTML(FIN.f)}
     <div class="fin-tiles">${tiles}</div>
     <div class="muted-note">In dollars, at each place's own rates, or at what an exchange actually fetched where Finance has written it down. ≈ marks dollars worked out from an exchange rate. Net is Gross less Expenses; the margin is Net as a share of Gross.
-      Consignment money belongs to the groups, so it is not in these figures. ${BC_ON ? 'A book\'s printing and shipping costs start at Earthly HQ and move to each place as its books are sent there.' : 'Book printing costs are not in the app.'}</div>
+      Consignment money belongs to the groups, so it is not in these figures. ${BC_ON ? 'A book\'s printing and shipping costs start at Global Level and move to each place as its books are sent there.' : 'Book printing costs are not in the app.'}</div>
 
     <h3 class="fin-h3">${esc(O.what)} ${finRepBtn('rows')} <button type="button" class="btn btn-ghost btn-xs fin-ovw-tg no-edit" data-act="finovwhide" aria-expanded="${FIN.ovwHide?'false':'true'}">${FIN.ovwHide ? '▸ Show table' : '▾ Hide table'}</button></h3>
     <div class="fin-scroll fin-ovw"${FIN.ovwHide ? ' hidden' : ''}><table class="cash-tbl fin-tbl${[...open].map(k=>' fo-' + k).join('')}"><thead>
@@ -15462,7 +15719,7 @@ function finSyncPlace(){
   if(!STATE || !FINP.on) return;
   const f = finScopeF();
   let lvl = 'season', reg = '', loc = SEASON;
-  // Earthly HQ in Finance is Earthly HQ on the sales side (b299).
+  // Global Level in Finance is Global Level on the sales side (b299).
   if(!f.s && !f.r && !f.e && STATE.activeSeason!==HQ_ID){ const want = HQ_ID;
     if(FIN.syncTo!==want){ FIN.syncTo = want; switchSeason(want, {quiet:true}).then(()=>{ FIN.syncTo = ''; if(isHQ()) finSyncPlace(); }); }
     return; }
@@ -15547,9 +15804,9 @@ function finNav(){
   const D = FIN.D, f = finScopeF(), opt = (v,l,sel) => `<option value="${esc(v)}" ${sel?'selected':''}>${esc(l)}</option>`;
   /* Exactly the Sales app's path (b293, Gita: "The locations menu in Finance
      should look exactly the same (minus the color) as the menu in the Sales App"). */
-  const lvl = f.e ? 'Event' : f.r ? 'Region' : f.s ? 'Season' : 'Earthly HQ';
+  const lvl = f.e ? 'Event' : f.r ? 'Region' : f.s ? 'Season' : 'Global Level';
   let h = `<div class="navbar"><span class="lvl-chip">${lvl}</span><div class="crumbs">` +
-    crumbLink('🌍 Earthly HQ', 'data-act="fingo" data-scope="" title="Every season, added up"', null, !FINP.scope);
+    crumbLink('🌍 Global Level', 'data-act="fingo" data-scope="" title="Every season, added up"', null, !FINP.scope);
   if(D){
     const mk = st => st==='complete' ? ' ✓' : st==='pending' ? ' •' : '';
     const regShut = id => !!(D.regions.find(r=>r.id===id)||{}).closed;
@@ -15621,7 +15878,7 @@ function finNav(){
   const rb = $('#reportBtn'); if(rb) rb.style.display = '';
   // The masthead says where you are.
   setWhTitle('Finance');
-  const sl = $('#seasonLine'); if(sl){ sl.textContent = finScopeName() || 'Earthly HQ'; sl.style.display = ''; }
+  const sl = $('#seasonLine'); if(sl){ sl.textContent = finScopeName() || 'Global Level'; sl.style.display = ''; }
 }
 /* The wording is put on before the page is shown (b293): drawn and then
    re-worded 60ms later, every edited word flickered from the app's own wording to yours. */
@@ -16843,9 +17100,9 @@ function finChartsHTML(){
       what = f.r ? 'Event' : f.s ? 'Region' : 'Season';
       all.forEach(x=>{
         const fpN = nm(D.finPlaces || [], x.location);
-        const k = f.r ? (nm(D.events, x.location) || fpN || (nm(D.regions, f.r) || 'Region') + ' Warehouse')
+        const k = f.r ? (nm(D.events, x.location) || fpN || (f.r===HQ_REGION ? HQ_WH_NAME : (nm(D.regions, f.r) || 'Region') + ' Warehouse'))
           : f.s ? (nm(D.regions, x.regionId) || fpN || 'Season-wide')
-          : (nm(D.seasons, x.seasonId) || 'Earthly HQ');
+          : (nm(D.seasons, x.seasonId) || 'Global Level');
         byN[k] = (byN[k]||0) + (x.usd||0);
       });
       // Its own colours (b284), so it never reads as the by-type ring beside it.
@@ -16864,7 +17121,7 @@ function finChartsHTML(){
   if(sec==='todo'){
     const f = finScopeF(), I = finIdx(), byE = {};
     FIN.D.sales.filter(x=>x.pu > 0.004 && !x.con && (!f.s || x.s===f.s) && (!f.r || x.r===f.r) && (!f.e || x.e===f.e) && (!f.uE || f.uE.includes(x.e) || (f.u && !x.e && x.u===f.u)))
-      .forEach(x=>{ const k = x.e ? (I.e[x.e]||{}).name || 'An event' : ((I.r[x.r]||{}).name || 'Region') + ' Warehouse'; byE[k] = (byE[k]||0) + x.pu; });
+      .forEach(x=>{ const k = x.e ? (I.e[x.e]||{}).name || 'An event' : (x.r===HQ_REGION ? HQ_WH_NAME : ((I.r[x.r]||{}).name || 'Region') + ' Warehouse'); byE[k] = (byE[k]||0) + x.pu; });
     out.push(finChart('Pending Payments, by place', finDonutHTML(finTop(byE), 'Pending Payments, by place', 'Owed to the tour')));
     const byP = {}; finScopedTodo().reimb.forEach(x=>{ const k = x.forName || x.byName || '(no name)', y0 = FIN.D.expenses.find(y=>y.id===x.id)||{}, u = (y0.bw ? y0.bw.u : y0.usd) || 0; byP[k] = (byP[k]||0) + u; });
     out.push(finChart('Pending Reimbursements, by person', finDonutHTML(finTop(byP), 'Pending Reimbursements, by person', 'To pay back')));
@@ -17829,7 +18086,7 @@ function sheetsAskMaybe(tries){
    with a tick box, and "Activate All" / "Activate Selected". */
 function sheetsActivateHTML(map, whole){
   const groups = [];
-  if(map.hq && map.hq.off) groups.push({name:'Earthly HQ', files:[map.hq]});
+  if(map.hq && map.hq.off) groups.push({name:'Global Level', files:[map.hq]});
   (map.seasons||[]).forEach(se=>{
     const f = (se.files||[]).concat(se.consignFiles||[]).filter(x=>x.off);
     if(f.length) groups.push({name:se.name, files:f});
@@ -17936,7 +18193,7 @@ function renderDriveMap(map, note){
     body.innerHTML = `${note?`<div class="df-stale">${esc(note)}</div>`:''}
       <div class="hint">The spreadsheets your roles give you, to view. To work on the figures, open one and choose
         <b>File › Make a copy</b>: the originals are rebuilt from the app, so changes belong in the app itself.</div>
-      ${map.hq ? `<div class="cash-sub">Earthly HQ</div>${fileRow(map.hq)}` : ''}
+      ${map.hq ? `<div class="cash-sub">Global Level</div>${fileRow(map.hq)}` : ''}
       ${(map.seasons||[]).map(se=>`<div class="cash-sub">${esc(se.name)}</div>${se.files.map(fileRow).join('')}${
         se.consignFiles.length?`<div class="muted-note" style="margin-top:6px">Consignment</div>${se.consignFiles.map(fileRow).join('')}`:''}`).join('')}
       ${all.length ? '' : '<div class="cash-empty">No spreadsheets for your roles yet.</div>'}
@@ -17958,7 +18215,7 @@ function renderDriveMap(map, note){
       ? folderHead('📁', map.root.name, map.root.url, false, 'data-act="dfroot"')
       : `<div class="df-folder"><div class="df-fname">📁 <span class="muted">Not set up yet</span></div>
            <span class="df-btns"><button class="btn btn-ghost btn-xs" data-act="dfroot">Change</button></span></div>`}
-    ${map.hq && !map.hq.off ? `<div class="cash-sub">Earthly HQ</div>${fileRow(map.hq)}` : ''}
+    ${map.hq && !map.hq.off ? `<div class="cash-sub">Global Level</div>${fileRow(map.hq)}` : ''}
     <div class="cash-sub">Seasons</div>
     ${seasons || '<div class="cash-empty">No seasons yet.</div>'}
     ${offFiles.length ? sheetsActivateHTML(map, false) : ''}
@@ -18263,7 +18520,7 @@ function buildReport(part, opts){
     gap();
   });
 
-  // Earthly HQ's Net Sales by Season (b306): what its table shows, season by season.
+  // Global Level's Net Sales by Season (b306): what its table shows, season by season.
   if(money) section('netseason', ()=>{
     const {rows, tot} = seasonNetRows();
     const eq = (v, e) => (v < 0 ? '−' : '') + (e ? '≈' : '') + '$' + usd2(Math.abs(v));
@@ -18490,7 +18747,7 @@ const SPEC_KEY = 'tbs_spec_report';
 /* WhatsApp Reports (b300, practice; Gita: Specialty Reports and Report made
    one). 1. a place anywhere in the season, found by typing; 2. optionally more
    places, all added together; 3. what to include; then Generate. */
-/* Every place you can see, in every season and at Earthly HQ (b302, Gita:
+/* Every place you can see, in every season and at Global Level (b302, Gita:
    "If I have access to see something, any searchable menu will allow me to
    see it anywhere in the app"). Each season's records come from the server,
    which sends only what you may see; this device's copy if it can't. */
@@ -18510,7 +18767,7 @@ function waPlaces(states){
   const out = [], cur = STATE.activeSeason;
   const ids = Object.keys(states).sort((a,b)=>(a===cur ? -1 : b===cur ? 1 : 0) || (a===HQ_ID ? 1 : b===HQ_ID ? -1 : 0));
   ids.forEach(sid=>inState(states[sid], ()=>{
-    const sName = sid===HQ_ID ? 'Earthly HQ' : (STATE.seasonName || ((STATE.seasons||[]).find(x=>x.seasonId===sid)||{}).name || 'Season'), S = sid + '|';
+    const sName = sid===HQ_ID ? 'Global Level' : (STATE.seasonName || ((STATE.seasons||[]).find(x=>x.seasonId===sid)||{}).name || 'Season'), S = sid + '|';
     if(sid===HQ_ID){ out.push({v:S+'season', l:sName, shown:sName, kind:'season', sid, name:sName, locs:locsInRegion(HQ_REGION)}); return; }
     out.push({v:S+'season', l:sName + ' (the whole season)', shown:sName, kind:'season', sid, name:sName,
       locs:regionsList().flatMap(r=>locsInRegion(r.regionId)).concat((STATE.events||[]).filter(e=>!e.regionId).map(e=>e.eventId))});
@@ -19028,7 +19285,7 @@ function cashAccounts(){
     eventsOfRegion(reg.regionId).filter(e=>(STATE.sellerEvents||[]).includes(e.eventId)).forEach(e=>list.push({id:e.eventId,name:e.name}));
     list.push({id:regionBankId(reg.regionId), name:bankLabel(regionBankId(reg.regionId))});
   }else if(reg){
-    list.push({id:reg.whLoc, name:reg.name+' — Warehouse'});
+    list.push({id:reg.whLoc, name:whLabel(reg)});
     eventsOfRegion(reg.regionId).forEach(e=>list.push({id:e.eventId,name:e.name}));
     holdersOf(reg.regionId).forEach(h=>list.push({id:h.holderId,name:h.name+' (storing books)'}));
     /* The region's own account — where its coordinator actually banks. Shown
@@ -19109,7 +19366,7 @@ function cashAcctName(id){
   // Every kind of place a book can sit needs a name here, or the movement log
   // reads out internal ids like "wh_64c0ee" or "sh_137998".
   const r=(STATE.regions||[]).find(x=>x.whLoc===id);
-  if(r) return r.name+' — Warehouse';
+  if(r) return whLabel(r);
   const e=(STATE.events||[]).find(x=>x.eventId===id);
   if(e) return e.name;
   const hd=(STATE.holders||[]).find(x=>x.holderId===id);
@@ -19223,7 +19480,7 @@ function seasonCashModal(){
   const cell = (id,o) => `${money(o)}${noteOf(id,o)}`;
 
   const regions = regionsList().map(r=>{
-    const places=[{id:r.whLoc, name:r.name+' — Warehouse'}]
+    const places=[{id:r.whLoc, name:whLabel(r)}]
       .concat(eventsOfRegion(r.regionId).map(e=>({id:e.eventId,name:e.name})))
       .concat(holdersOf(r.regionId).map(h=>({id:h.holderId,name:h.name+' (storing books)'})));
     const tot={}, rows=[];
@@ -20333,7 +20590,7 @@ async function deliverPickModal(id, bundle){
   const need = {}; members.forEach(m=>need[m.bookId]=(need[m.bookId]||0)+1);
   /* Anywhere in the whole system that holds the titles (b298, Gita: "anywhere
      in the system that shows a book of that kind"): every season, region,
-     event, person storing books, and Earthly HQ. Read from the server, which
+     event, person storing books, and Global Level. Read from the server, which
      sees them all; this season's own shelves if it cannot be reached. */
   const far = await stockWhereMap(Object.keys(need));
   const invQty = (loc, bid) => far ? ((far[loc]||{}).qty||{})[bid]||0 : window.invQty(loc, bid);
@@ -20347,9 +20604,9 @@ async function deliverPickModal(id, bundle){
     Object.values(far).sort((a,b)=>rank(a)-rank(b) || String(a.season).localeCompare(String(b.season)) || String(a.region).localeCompare(String(b.region))
         || (a.kind==='warehouse' ? -1 : b.kind==='warehouse' ? 1 : String(a.name).localeCompare(String(b.name))))
       .forEach(p=>{
-        const up = p.seasonId==='HQ' ? ['Earthly HQ'] : p.kind==='warehouse' ? [p.season] : [p.region, p.season];
+        const up = p.seasonId==='HQ' ? ['Global Level'] : p.kind==='warehouse' ? [p.season] : [p.region, p.season];
         /* "Spain (warehouse)", the name alone in bold and the rest grey (b299, Gita: too much bold). */
-        const wh = p.kind==='warehouse', nm = wh ? (p.seasonId==='HQ' ? 'Earthly HQ' : String(p.region || p.name).replace(/ — Warehouse$/, '')) : p.name;
+        const wh = p.kind==='warehouse', nm = wh ? (p.seasonId==='HQ' ? 'Global Level' : String(p.region || p.name).replace(/ — Warehouse$/, '')) : p.name;
         // Named with its region and season, so two places of the same name in different seasons can be told apart.
         const full = [nm + (wh ? ' (warehouse)' : '')].concat(up).filter(Boolean).join(' · ');
         items.push({v:p.loc, l:full, shown:full, kind:(wh ? 'region' : 'event') + ' pp-dv', up:up.filter(Boolean), tag:tag(p.loc),
@@ -20774,7 +21031,7 @@ function priceGrid(edit, st, opts){
     if(!isEdit) return '';
     const pr=((st||STATE).prices||{})[edit.regionId];
     /* No price, or 0 (what the server gives a currency nobody priced, e.g.
-       Earthly HQ's rupees), is an empty box the calculator fills (b310). */
+       Global Level's rupees), is an empty box the calculator fills (b310). */
     const v = pr&&pr[bookId] ? pr[bookId][c] : undefined;
     return v===undefined || v===null || v==='' || Number(v)===0 ? '' : v;
   };
@@ -20981,7 +21238,7 @@ function regionModal(edit, after){
      out of sight, so saving keeps them as they are. */
   const lean = isEdit && edit.regionId!==HQ_REGION;   // live b311, with Edit Location
   openModal(`
-    ${mHead(isEdit?(edit.regionId===HQ_REGION?'Edit Earthly HQ':'Edit region'):'New region')}
+    ${mHead(isEdit?(edit.regionId===HQ_REGION?'Edit Global Level':'Edit region'):'New region')}
     <div class="m-body">
       <div class="hint">A region is the umbrella that contains all events in one locality.</div>
       <div class="field"><label>Region name</label>
@@ -21263,6 +21520,9 @@ function mergeRegionModal(rid){
    or one seller's) go to one of its events, or a new one. The server writes
    the books they took off the shelf as sent to the event first, so the
    warehouse keeps its count; cash records follow. The Activity Log undoes it. */
+/* b398 (Gita, 13 Dec; practice): a region's sales can also go to another
+   region's warehouse in the same season, for a region with no events. */
+const WHMOVE_REG_ON = PRACTICE;
 function whMoveModal(){
   if(!WHMOVE_ON || !isAdmin()) return;
   let pickEv = '', pickWho = '';
@@ -21274,7 +21534,11 @@ function whMoveModal(){
       all.forEach(x=>{ const k = sellerKey(x), w = who.get(k) || {n:0, name:x.soldBy || 'A sales link'}; w.n++; who.set(k, w); });
       if(pickWho && !who.has(pickWho)) pickWho = '';
       const evs = (st.events||[]).filter(e=>e.regionId===r.regionId && !(st===STATE && closureOf(e.eventId)));
-      if(pickEv!=='__new' && !evs.some(e=>e.eventId===pickEv)) pickEv = evs.length ? evs[0].eventId : '__new';
+      const regs = WHMOVE_REG_ON ? (st.regions||[]).filter(x=>x.regionId!==r.regionId && x.regionId!==HQ_REGION && x.whLoc && !x.closedAt && !(st===STATE && closureOf(x.whLoc))) : [];
+      const regOf = v => /^rg:/.test(v) ? regs.find(x=>x.regionId===v.slice(3)) : null;
+      const evsOf = rid => (st.events||[]).filter(e=>e.regionId===rid && !(st===STATE && closureOf(e.eventId)));
+      const anyEv = v => evs.concat(...regs.map(x=>evsOf(x.regionId))).find(e=>e.eventId===v);
+      if(pickEv!=='__new' && !anyEv(pickEv) && !regOf(pickEv)) pickEv = evs.length ? evs[0].eventId : '__new';
       const subs = ((((st.subRegions)||{}).regions||{})[r.regionId] || []).filter(x=>x && x.id && x.name);
       if(!all.length){
         $('#ppBody').innerHTML = `<div class="hint">Nothing has been sold at ${esc(r.name)}'s warehouse, so there is nothing to transfer.</div>`;
@@ -21285,8 +21549,11 @@ function whMoveModal(){
           <option value="">Everyone (${all.length})</option>
           ${[...who].map(([k,w])=>`<option value="${esc(k)}"${k===pickWho?' selected':''}>${esc(w.name)} (${w.n})</option>`).join('')}</select></div>
         <div class="field"><label>Transfer them to</label><select id="wmEv">
+          ${regs.length ? `<optgroup label="Events in ${esc(r.name)}">` : ''}
           ${evs.map(e=>`<option value="${esc(e.eventId)}"${e.eventId===pickEv?' selected':''}>${esc(e.name)}</option>`).join('')}
-          <option value="__new"${pickEv==='__new'?' selected':''}>＋ A new event…</option></select></div>
+          <option value="__new"${pickEv==='__new'?' selected':''}>＋ A new event…</option>${regs.length ? '</optgroup>' : ''}
+          ${regs.map(x=>`<optgroup label="${esc(x.name)}"><option value="rg:${esc(x.regionId)}"${'rg:'+x.regionId===pickEv?' selected':''}>${esc(x.name)} (Warehouse)</option>
+            ${evsOf(x.regionId).map(e=>`<option value="${esc(e.eventId)}"${e.eventId===pickEv?' selected':''}>${esc(e.name)}</option>`).join('')}</optgroup>`).join('')}</select></div>
         <div id="wmNew" ${pickEv==='__new'?'':'hidden'}>
           <div class="field"><label>New event's name</label><input id="wmName" type="text" maxlength="80" placeholder="e.g. Parikrama"></div>
           ${subs.length ? `<div class="field"><label>Sub-region</label><select id="wmSub"><option value="">${esc(r.name)}, general</option>
@@ -21300,7 +21567,7 @@ function whMoveModal(){
               unc = mine.filter(x=>x.type==='UNCAT').length;
         const parts = [books ? `${books} book${books===1?'':'s'} sold or gifted` : '', pre ? `${pre} pre-order${pre===1?'':'s'}` : '',
           don ? `${don} donation${don===1?'':'s'}` : '', unc ? `${unc} uncategorized sale${unc===1?'':'s'}` : ''].filter(Boolean);
-        const to = pickEv==='__new' ? (($('#wmName')||{}).value||'').trim() || 'the new event' : ((evs.find(e=>e.eventId===pickEv)||{}).name || 'the event');
+        const to = pickEv==='__new' ? (($('#wmName')||{}).value||'').trim() || 'the new event' : regOf(pickEv) ? regOf(pickEv).name + '\'s warehouse' : ((anyEv(pickEv)||{}).name || 'the event');
         $('#wmWhat').innerHTML = `<b>${parts.join(', ')}</b> go from ${esc(r.name)}'s warehouse to ${esc(to)}, with every payment, name and note.
           The books they took off the shelf show as sent to ${esc(to)} first, so the warehouse keeps the count it has now.
           Cash records made at the warehouse${pickWho ? ' by ' + esc((who.get(pickWho)||{}).name||'') : ''} go too. The Activity Log can undo this.`;
@@ -21316,14 +21583,17 @@ function whMoveModal(){
       if(pickEv==='__new' && !newName){ $('#modalErr').textContent = 'Give the new event a name.'; return; }
       if(newName && (st.events||[]).some(e=>e.regionId===r.regionId && String(e.name).toLowerCase()===newName.toLowerCase())){
         $('#modalErr').textContent = 'An event called "' + newName + '" is already in ' + r.name + '. Pick it from the list instead.'; return; }
-      const eventId = pickEv==='__new' ? 'ev_' + Math.random().toString(36).slice(2,8) : pickEv;
-      const payload = {action:'moveWhSales', regionId:r.regionId, eventId, newName, seller:pickWho,
+      const toReg = /^rg:/.test(pickEv) ? pickEv.slice(3) : '';
+      const toWh = toReg ? ((st.regions||[]).find(x=>x.regionId===toReg)||{}).whLoc : '';
+      const eventId = pickEv==='__new' ? 'ev_' + Math.random().toString(36).slice(2,8) : toReg ? '' : pickEv;
+      const payload = {action:'moveWhSales', regionId:r.regionId, eventId, newName, seller:pickWho, toRegion:toReg,
         subRegion: newName && $('#wmSub') ? $('#wmSub').value : '', moveId:'wm_' + Math.random().toString(36).slice(2,10), season:sn};
-      const to = newName || ((st.events||[]).find(e=>e.eventId===eventId)||{}).name || 'the event';
+      const to = newName || (toReg ? ((st.regions||[]).find(x=>x.regionId===toReg)||{}).name + '\'s warehouse' : '') || ((st.events||[]).find(e=>e.eventId===eventId)||{}).name || 'the event';
       if(sn===STATE.activeSeason){
         const ok = await commitSync(payload, 'Sales transferred to ' + to,
           ()=>!(STATE.sales||[]).some(x=>x.location===r.whLoc && (!pickWho || sellerKey(x)===pickWho)));
-        if(ok!==false && STATE.events.some(e=>e.eventId===eventId)) goTo('event', eventId);
+        if(ok!==false && toReg) goTo('region', toReg);
+        else if(ok!==false && STATE.events.some(e=>e.eventId===eventId)) goTo('event', eventId);
         return;
       }
       // Another season's: saved there, without leaving this one.
@@ -21428,10 +21698,10 @@ function stockPlaces(){
     : (STATE.seasons||[]).filter(s=>!s.closedAt)
         .map((s,i)=>({s,i})).sort((a,b)=>(b.s.seasonId===STATE.activeSeason)-(a.s.seasonId===STATE.activeSeason) || a.i-b.i)
         .map(x=>x.s);
-  /* Earthly HQ's warehouse (books from the printer) heads the list, once it
+  /* Delhi Warehouse (books from the printer) heads the list, once it
      exists — it is opened, and so made, from the 🌍 button. */
   if(!coord && (isHQ() || (STATE.allRegions||[]).some(r=>r.regionId===HQ_REGION)))
-    seasons.unshift({seasonId:HQ_ID, name:'Earthly HQ'});
+    seasons.unshift({seasonId:HQ_ID, name:'Global Level'});
   seasons.forEach(s=>{
     const here = s.seasonId===STATE.activeSeason;
     const regs = (here ? regionsList() : (STATE.allRegions||[]).filter(r=>r.seasonId===s.seasonId))
@@ -21453,7 +21723,7 @@ function stockPlaces(){
 }
 function placeLabel(p){
   if(!p) return '';
-  if(p.seasonId===HQ_ID) return p.kind==='season' ? 'Earthly HQ' : 'Earthly HQ Warehouse';
+  if(p.seasonId===HQ_ID) return p.kind==='season' ? 'Global Level' : 'Delhi Warehouse';
   const season = (STATE.seasons||[]).length>1 && p.seasonName ? ' ('+p.seasonName+')' : '';
   return (p.kind==='event' ? p.name+' — '+p.regionName : p.name) + season;
 }
@@ -22482,7 +22752,7 @@ function addStockModal(opts){
 }
 
 /* Subtract Stock (b258, practice): its own item under Advanced. It opens on
-   the place the menu was opened from (Earthly HQ's warehouse at Earthly HQ, an
+   the place the menu was opened from (Delhi Warehouse at Global Level, an
    event at that event) and lists every title with copies there, so a data
    entry mistake can be put right without hunting for the title. Add Stock
    keeps its own "−" for the same thing. */
@@ -22810,7 +23080,7 @@ function showSeason(state, rev, id){
    and settings we already know; the season's own records arrive a moment later. */
 function blankSeasonState(id){
   const seasons = STATE.seasons || [];
-  const name = id===HQ_ID ? 'Earthly HQ' : ((seasons.find(x=>x.seasonId===id)||{}).name || 'Season');
+  const name = id===HQ_ID ? 'Global Level' : ((seasons.find(x=>x.seasonId===id)||{}).name || 'Season');
   return {
     seasonName:name, activeSeason:id, seasons, role:STATE.role||'admin',
     books:STATE.books||[], payTypes:STATE.payTypes||[], currencies:STATE.currencies||[],
@@ -22824,13 +23094,13 @@ function blankSeasonState(id){
 }
 /* HQ opens on its own region straight away, before its records arrive. */
 function blankHQ(st){
-  st.regions = [{regionId:HQ_REGION, name:'Earthly HQ', whLoc:HQ_WH, currencies:['USD'], books:[],
+  st.regions = [{regionId:HQ_REGION, name:'Global Level', whLoc:HQ_WH, currencies:['USD'], books:[],
                  counts:{}, closedAt:'', payTypes:[], bookOrder:[], hidden:''}];
   return st;
 }
 
 /* Delete a season at once: it disappears from the screen — the season list,
-   Earthly HQ, and everything it held, books in transit included — the moment
+   Global Level, and everything it held, books in transit included — the moment
    the name is confirmed, and the server catches up behind (it is saved like a
    sale: kept on the device and resent until it lands). */
 function dropSeason(st, sid){
@@ -22913,7 +23183,7 @@ async function switchSeason(id, so){
       if(WO_PEND && !cached) woJump();
       WO_PEND = false;
       setStatus('ok','Saved · '+clock());
-      if(!cached && !so.quiet) toast('Now showing ' + (id===HQ_ID ? 'Earthly HQ'
+      if(!cached && !so.quiet) toast('Now showing ' + (id===HQ_ID ? 'Global Level'
         : ((STATE.seasons||[]).find(x=>x.seasonId===id)||{}).name));
     }
   }catch(err){
@@ -23662,7 +23932,7 @@ function reorderModal(kind){
   if(!kinds.length){ toast('Changing the order is not part of your role.', true); return; }
   if(!kinds.includes(kind)) kind = kinds[0];
   const NM = {season:'Season', region:'Region', event:'Event'};
-  /* b305 (Gita): also at Earthly HQ, with a way to go from season to season,
+  /* b305 (Gita): also at Global Level, with a way to go from season to season,
      and within a season from region to region. Universal picks the season;
      another season's regions and events come from the copy on this device,
      then fresh from the server. */
@@ -23781,12 +24051,12 @@ function reorderModal(kind){
    #ppBody; save(kind, place, st) saves it. ---- */
 function placePickModal({title, kinds, drawBody, save, saveLabel, dropdowns, seasonOpt}){
   if(!kinds.length){ toast('That is not part of your role.', true); return; }
-  const NM = {hq:'Earthly HQ', season:'Season', region:'Region', event:'Event'};
-  /* Earthly HQ is a location too (b307, Gita: "include it in changes to
+  const NM = {hq:'Global Level', season:'Season', region:'Region', event:'Event'};
+  /* Global Level is a location too (b307, Gita: "include it in changes to
      locations unless otherwise specified"): its own tab, opened at HQ. */
   let kind = isHQ() && kinds.includes('hq') ? 'hq' : kinds.includes(CUR_LEVEL==='event' ? 'event' : CUR_LEVEL==='region' && !isHQ() ? 'region' : 'season') ? (CUR_LEVEL==='event' ? 'event' : CUR_LEVEL==='region' && !isHQ() ? 'region' : 'season') : kinds[0];
   /* Drop-downs only (b313, Gita chose on a card for Change Prices): no tabs;
-     Season (Earthly HQ first), Region, then Event with "Whole region", the
+     Season (Global Level first), Region, then Event with "Whole region", the
      same at every level and opened where you are. */
   const dd = !!dropdowns;
   if(dd) kind = isHQ() && kinds.includes('hq') ? 'hq' : CUR_LEVEL==='event' && kinds.includes('event') ? 'event'
@@ -23811,7 +24081,7 @@ function placePickModal({title, kinds, drawBody, save, saveLabel, dropdowns, sea
     }).catch(()=>{ if(hqLoading){ hqLoading = false; if($('#ppBody') && kind==='hq') draw(); } });
   }
   /* Regions and events always come from the chosen season, whichever tab is
-     showing (b311: from Earthly HQ or the season tab, Region said "No regions
+     showing (b311: from Global Level or the season tab, Region said "No regions
      here yet"). */
   const snSt = () => snSel===STATE.activeSeason ? STATE : snState;
   const regsOf = () => ((snSt()||{}).regions||[]).filter(r=>r.regionId!==HQ_REGION);
@@ -23842,13 +24112,13 @@ function placePickModal({title, kinds, drawBody, save, saveLabel, dropdowns, sea
     const sel = (id, label, list, at, key) => `<div class="field"><label>${label}</label><select id="${id}">${
       list.map(x=>`<option value="${esc(x[key])}"${x[key]===at?' selected':''}>${esc(x.name)}</option>`).join('')}</select></div>`;
     const hq = kind==='hq', seasons = closedSort(snList, x=>!!x.closedAt);
-    const snOpts = (kinds.includes('hq') ? [{seasonId:'__hq', name:'Earthly HQ'}] : []).concat(pickSn || kinds.includes('hq') ? seasons : []);
+    const snOpts = (kinds.includes('hq') ? [{seasonId:'__hq', name:'Global Level'}] : []).concat(pickSn || kinds.includes('hq') ? seasons : []);
     const evOpts = (kinds.includes('region') ? [{eventId:'', name:'Whole region'}] : []).concat(closedSort(evsOf(), x=>!!x.closedAt));
     $('#ppPick').innerHTML = (snOpts.length ? sel('ppSn', 'Season', snOpts, hq ? '__hq' : snSel, 'seasonId') : '')
       + (hq ? '' : sel('ppReg', 'Region', (sOpt ? [{regionId:'__season', name:'Whole season'}] : []).concat(closedSort(regsOf(), x=>!!x.closedAt)), kind==='season' ? '__season' : reg, 'regionId'))
       + (hq || kind==='season' || !kinds.includes('event') ? '' : sel('ppEv', 'Event', evOpts, kind==='event' ? ev : '', 'eventId'));
     const p = place(), busy = hq ? hqLoading : snLoading;
-    if(busy) $('#ppBody').innerHTML = `<div class="hint">Opening ${hq ? 'Earthly HQ' : 'that season'}…</div>`;
+    if(busy) $('#ppBody').innerHTML = `<div class="hint">Opening ${hq ? 'Global Level' : 'that season'}…</div>`;
     else if(!p) $('#ppBody').innerHTML = `<div class="hint">No ${kind==='event' ? 'events' : 'regions'} here yet.</div>`;
     else drawBody(kind, p, stOf());
     $('#ppSave').disabled = !p || busy;
@@ -23869,7 +24139,7 @@ function placePickModal({title, kinds, drawBody, save, saveLabel, dropdowns, sea
       + (kind!=='season' ? sel('ppReg', 'Region', regsOf(), reg, 'regionId') : '')
       + (kind==='event' ? sel('ppEv', 'Event', evsOf(), ev, 'eventId') : '');
     const p = place(), busy = kind==='hq' ? hqLoading : snLoading;
-    if(busy) $('#ppBody').innerHTML = `<div class="hint">Opening ${kind==='hq' ? 'Earthly HQ' : 'that season'}…</div>`;
+    if(busy) $('#ppBody').innerHTML = `<div class="hint">Opening ${kind==='hq' ? 'Global Level' : 'that season'}…</div>`;
     else if(!p) $('#ppBody').innerHTML = `<div class="hint">No ${kind}s here yet.</div>`;
     else drawBody(kind, p, stOf());
     $('#ppSave').disabled = !p || busy;
@@ -23921,7 +24191,7 @@ function placeEditModal(){
   placePickModal({title:'Edit Location', kinds:placeKinds(),
     drawBody(kind, p, st){
       const id = placeIdOf(kind, p);
-      // Earthly HQ has a name and no dates, as in Edit Earthly HQ (b307).
+      // Global Level has a name and no dates, as in Edit Global Level (b307).
       const titles = REG_TITLES_ON && (kind==='region' || kind==='hq');
       $('#ppBody').innerHTML = `<div class="field"><label>Name</label><input id="ppName" type="text" value="${esc(p.name||'')}"></div>${kind==='hq' ? '' : placeMetaHTML(K[kind])}${titles ? regTitlesHTML(p, st) : ''}`;
       rtWas = titles ? [...document.querySelectorAll('#modal .rt-cb:checked')].map(c=>c.value).join(',') : null;
@@ -24683,7 +24953,7 @@ function shipArriveAllGo(id, items, n, toLoc, back){
 
 /* The batches that belong on the screen you are looking at — only where they
    are HEADED, never where they came from: at the season, those on their way to
-   one of its regions; at a region (or Earthly HQ), those coming to it; at an
+   one of its regions; at a region (or Global Level), those coming to it; at an
    event, those aimed at that event. (The sending region still keeps them in its
    records; they are simply not shown there.) */
 function transitLive(){ return (STATE.shipments||[]).filter(x=>x.status!=='ARRIVED' && shipTotal(x)>0); }
@@ -24927,7 +25197,7 @@ function transitReport(list, pick, part){
 /* ---- Stock Report + Set Opening Stock (b376, practice first; Gita, 8 Dec 2026) ----
    "How much stock did we bring? How much did we sell?" For the place you are
    standing in (an event, a region with its warehouse, storage and events, a
-   season, or Earthly HQ): what was brought (opening stock + added later),
+   season, or Global Level): what was brought (opening stock + added later),
    sold, gifted, sent on and left, for all books, each kind and each title,
    with % sold (sold books only; gifts beside it, Gita chose 8 Dec).
    The app fills every number from the stock movements and sales it already
@@ -24947,7 +25217,7 @@ function stockRepScope(){
   if(CUR_LEVEL==='event'){ place = CUR_LOC; name = locName(CUR_LOC); locs.add(CUR_LOC); }
   else if(CUR_LEVEL==='region'){
     const r = regionById(CUR_REGION); place = CUR_REGION;
-    name = isHQ() ? 'Earthly HQ' : ((r && r.name) || locName(CUR_LOC)); addRegion(r);
+    name = isHQ() ? 'Global Level' : ((r && r.name) || locName(CUR_LOC)); addRegion(r);
     if(!r && CUR_LOC) locs.add(CUR_LOC);
   } else {
     place = STATE.activeSeason || '';
@@ -25637,7 +25907,7 @@ async function pendExpSet(list){
 }
 /* Where a Pending Expense shows (b340, Gita: "The pending cost for shipping
    books is on every to-do list. It should only be on universal apps or the
-   cities involved"): Earthly HQ's own page, and any page that covers one of
+   cities involved"): Global Level's own page, and any page that covers one of
    the two places the books went between (that event, its region's page, its
    season's page). One kept from before b340 knows only where the books went. */
 function pendExpPlaces(x){
@@ -25650,7 +25920,7 @@ function pendExpPlaces(x){
   return [{loc, seasonId: er ? er.seasonId : ''}];
 }
 function pendExpHere(x){
-  if(isHQ() && CUR_LEVEL==='season') return true;           // Earthly HQ sees them all
+  if(isHQ() && CUR_LEVEL==='season') return true;           // Global Level sees them all
   return pendExpPlaces(x).some(p=>{
     if(CUR_LEVEL==='season') return !p.seasonId || p.seasonId===STATE.activeSeason;
     if(CUR_LEVEL==='region') return locsInRegion(CUR_REGION).includes(p.loc);
@@ -25750,7 +26020,7 @@ function transferStockModal(opts){
       <div class="xf-return"><button type="button" class="btn btn-ghost btn-sm" id="xfIn">⬇ Transfer In</button>
         <button type="button" class="btn btn-ghost btn-sm" id="xfOut">⬆ Transfer Out</button>
         <button type="button" class="btn btn-gold btn-sm" id="xfReturn">↩ Return all to warehouse</button>
-        <span class="muted-note">Everything at an event back to its region’s warehouse, or at a region back to Earthly HQ.</span></div>
+        <span class="muted-note">Everything at an event back to its region’s warehouse, or at a region back to Global Level.</span></div>
       <div class="field"><label>Transfer From</label>${placePickerHTML('xfFrom')}</div>
       <div class="field"><label>Transfer To</label>${placePickerHTML('xfTo')}
         <div class="sp-addnew">Can’t find your destination?
@@ -25785,7 +26055,7 @@ function transferStockModal(opts){
      ready to check and send. */
   let returnAll = false;
   /* Transfer In and Transfer Out (b303, Gita). In: from one step up (an
-     event's region, a region's Earthly HQ), to the place you are in. Out: from
+     event's region, a region's Global Level), to the place you are in. Out: from
      the place you are in, and "To" left for you to choose. */
   const hqWh = places.find(p=>p.seasonId===HQ_ID && p.kind==='region');
   const self = CUR_LEVEL==='event' ? CUR_LOC : CUR_LEVEL==='region' && reg ? reg.whLoc : isHQ() && hqWh ? hqWh.loc : '';
@@ -25798,7 +26068,7 @@ function transferStockModal(opts){
   $('#xfOut').addEventListener('click', ()=>{ $('#modalErr').textContent = ''; returnAll = false; mark('#xfOut');
     if(self) fromPick.set(self); else { fromPick.clear(); cancelLoad(); fromCtx = null; }
     toPick.clear(); sws = null; draw(); });
-  /* b305 (Gita): a region's books go back to Earthly HQ too, as an event's go
+  /* b305 (Gita): a region's books go back to Global Level too, as an event's go
      back to its region's warehouse. */
   $('#xfReturn').addEventListener('click', ()=>{ mark(''); $('#modalErr').textContent = '';
     let f = fromPick.value;
@@ -25808,9 +26078,9 @@ function transferStockModal(opts){
       $('#modalErr').textContent = 'Choose the event or region the books are coming back from in “Transfer From”, then press this again.';
       return;
     }
-    if(f.kind==='region' && f.seasonId===HQ_ID){ $('#modalErr').textContent = 'Earthly HQ’s warehouse is the top warehouse: there is nowhere further back.'; return; }
+    if(f.kind==='region' && f.seasonId===HQ_ID){ $('#modalErr').textContent = 'Delhi Warehouse is the top warehouse: there is nowhere further back.'; return; }
     const wh = f.kind==='region' ? hqWh : places.find(p=>p.kind==='region' && p.regionId===f.regionId && p.seasonId===f.seasonId);
-    if(!wh){ $('#modalErr').textContent = f.kind==='region' ? 'Could not find Earthly HQ’s warehouse.' : 'Could not find that event’s warehouse.'; return; }
+    if(!wh){ $('#modalErr').textContent = f.kind==='region' ? 'Could not find Delhi Warehouse.' : 'Could not find that event’s warehouse.'; return; }
     storage = 'one'; returnAll = true;
     toPick.set(wh.loc);
   });
@@ -26414,7 +26684,7 @@ function activityPrefetch(){
 function actSeasonTag(e){
   const sid = String(e.season||'');
   if(!sid || sid===STATE.activeSeason) return '';
-  if(sid===HQ_ID) return 'Earthly HQ';
+  if(sid===HQ_ID) return 'Global Level';
   const s = (STATE.seasons||[]).find(x=>x.seasonId===sid);
   return s ? (s.name||'') : '';
 }
@@ -26912,7 +27182,7 @@ function bookDisplayModal(){
   });
 }
 /* Book Order (b386, practice): everyone's shared order of the titles, for a
-   region or Earthly HQ, or for the whole season trickling down to the regions
+   region or Global Level, or for the whole season trickling down to the regions
    ticked. Each person's own ↕ Arrange still sits on top of it. */
 function bookOrderModal(){
   const kinds = placeKinds().filter(k=>k==='hq' || k==='season' || k==='region');
@@ -27096,10 +27366,10 @@ function gsItems(){
   const admin = isAdmin();
   const cur = STATE.activeSeason;
   const seasons = STATE.seasons || [];
-  const sName = sid => sid===HQ_ID ? 'Earthly HQ' : ((seasons.find(x=>x.seasonId===sid)||{}).name || '');
+  const sName = sid => sid===HQ_ID ? 'Global Level' : ((seasons.find(x=>x.seasonId===sid)||{}).name || '');
   const place = (o) => out.push(Object.assign({kind:'place'}, o));
   if(admin){
-    place({name:'Earthly HQ', ctx:'hq headquarters every season', tag:'Every season', go:{hq:true}, here:isHQ()});
+    place({name:'Global Level', ctx:'hq headquarters earthly global every season', tag:'Every season', go:{hq:true}, here:isHQ()});
     seasons.forEach(x=>place({name:x.name, ctx:'season seasonal hq overview', tag:'Seasonal HQ',
       go:{season:x.seasonId}, here:x.seasonId===cur, closed:!!x.closedAt}));
   }
@@ -27900,6 +28170,7 @@ document.addEventListener('click',e=>{
     bundleModal({bundle, members});
     return;
   }
+  if(a==='receipt'){ receiptModal(t.dataset.id, t.dataset.bundle); return; }
   if(a==='editsale'){
     const s=(STATE.sales||[]).find(x=>x.saleId===t.dataset.id); if(!s)return;
     if(s.type==='DONATION'){ donationModal(s); return; }

@@ -153,9 +153,9 @@ const API = 'http://api.test/';
       t.push([w + 'px season page: the report opens and fits', /Kartika/.test(await pg.evaluate(() => $('#modal h3').textContent)) && await fits(pg)]);
       await pg.evaluate(() => closeModal());
       await pg.evaluate(() => switchSeason(HQ_ID)); await pg.waitForTimeout(1500);
-      t.push([w + 'px Earthly HQ: in the menu, opens and fits', await pg.evaluate(() => !!document.querySelector('#sideNav [data-act="stockreport"]'))]);
+      t.push([w + 'px Global Level: in the menu, opens and fits', await pg.evaluate(() => !!document.querySelector('#sideNav [data-act="stockreport"]'))]);
       await pg.evaluate(() => stockReportModal()); await pg.waitForTimeout(300);
-      t.push([w + 'px …Earthly HQ report fits', /Earthly HQ/.test(await pg.evaluate(() => $('#modal h3').textContent)) && await fits(pg)]);
+      t.push([w + 'px …Global Level report fits', /Global Level/.test(await pg.evaluate(() => $('#modal h3').textContent)) && await fits(pg)]);
       await pg.screenshot({ path: shot('hq-' + w) });
       await pg.context().close();
       // Live app: not there yet.

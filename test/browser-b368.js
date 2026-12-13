@@ -122,9 +122,9 @@ const API = 'http://api.test/';
       await pg.evaluate(() => { document.querySelector('#sideNav .sn-item[data-act="xfer"]').click(); }); await pg.waitForTimeout(400);
       t.push([w + 'px …and it opens from there', await pg.evaluate(() => /Transfer Existing Stock/.test(($('#modal h3')||{}).textContent || ''))]);
       await pg.evaluate(() => closeModal());
-      // Earthly HQ.
+      // Global Level.
       await pg.evaluate(() => switchSeason(HQ_ID)); await pg.waitForTimeout(1500);
-      t.push([w + 'px Earthly HQ: the same heading button and menu line', (await head(pg)) === '⇄ Transfer Existing Stock' && (await menu(pg)).includes('xferlog') && (await fits(pg))]);
+      t.push([w + 'px Global Level: the same heading button and menu line', (await head(pg)) === '⇄ Transfer Existing Stock' && (await menu(pg)).includes('xferlog') && (await fits(pg))]);
       await pg.screenshot({ path: shot('hq-' + w) });
       // Reorganize Menu lists Transfer Log, not Transfer Existing Stock.
       await pg.evaluate(() => menuOrderModal()); await pg.waitForTimeout(300);

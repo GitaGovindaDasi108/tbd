@@ -1,4 +1,4 @@
-/* b354 All Sales (Gita): every sales level, Earthly HQ to events, like
+/* b354 All Sales (Gita): every sales level, Global Level to events, like
    Universal on the sales side, but no Finance portal and none of Universal's
    own setup (wording, menus, Permissions, People, links). */
 const path = require('path');
@@ -35,7 +35,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   const st = await A({ action: 'getState', season: SA });
   t.push(['sees the whole sales app, marked All Sales', st.ok && st.state.allSales === true && st.state.regions.some(r => r.regionId === 'rg_it')]);
   const hq = await A({ action: 'setSeason', seasonId: 'HQ' });
-  t.push(['…Earthly HQ too', hq.ok && !!hq.state]);
+  t.push(['…Global Level too', hq.ok && !!hq.state]);
   const sale = await A({ action: 'sell', season: SA, saleId: 'AS1', location: 'wh_it', bookId: 'sr_en', legs: [{ type: 'Cash', cur: 'EUR', amt: 35 }] });
   t.push(['…and can sell in any region', sale.ok]);
   const ev = await A({ action: 'createEvent', season: SA, regionId: 'rg_it', eventId: 'ev_x', name: 'Rome' });
@@ -47,7 +47,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   t.push(['(Finance does see that expense)', ((await O({ action: 'expList', scope: 'all' })).result || []).length === 1]);
   t.push(['…nor the Finance expense lists', exp.ok && Array.isArray(exp.result) && exp.result.length === 0]);
   const opts = await A({ action: 'expOptions' });
-  t.push(['may still Add an Expense, at any place (Earthly HQ included)', opts.ok && (opts.result.places || []).some(p => p.id === 'rg_hq')]);
+  t.push(['may still Add an Expense, at any place (Global Level included)', opts.ok && (opts.result.places || []).some(p => p.id === 'rg_hq')]);
   for (const [a, p] of [['permGet', {}], ['saveLabel', { key: 'x', text: 'y' }], ['setMenuOrder', { order: [] }], ['adminsList', {}]]) {
     const r = await A(Object.assign({ action: a, season: SA }, p));
     t.push([`Universal's own "${a}" is refused`, !r.ok]);

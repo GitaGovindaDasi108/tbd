@@ -289,7 +289,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   r = await Fi({ action: 'finPlaceAdd', name: 'hotel kraków', parent: 'rg_pl' });
   t.push(['…the same name under the same place is kept once', r.ok && r.result.id === FP]);
   r = await Fi({ action: 'finPlaceAdd', name: 'Somewhere', parent: 'ev_cp' });
-  t.push(['…it goes under Earthly HQ, a season or a region, not an event', !r.ok]);
+  t.push(['…it goes under Global Level, a season or a region, not an event', !r.ok]);
   r = await Fi({ action: 'expOptions' });
   t.push(['…Finance sees it in Where, named with its region', r.ok && r.result.places.some(x => x.id === FP && x.kind === 'fin' && /Hotel Kraków/.test(x.label || x.name))]);
   r = await S({ action: 'expOptions' });
@@ -302,7 +302,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   t.push(['…Finance\'s figures carry the place, under its region', r.ok && r.result.finPlaces.some(x => x.id === FP && x.parent === 'rg_pl') && r.result.expenses.some(x => x.id === 'Xfp00001' && x.f === FP && x.r === 'rg_pl')]);
   await Fi({ action: 'expDelete', id: 'Xfp00001' });
   r = await Fi({ action: 'finPlaceAdd', name: 'Airport store', parent: '' });
-  t.push(['…a place can sit under Earthly HQ too', r.ok && /^fp_/.test(r.result.id)]);
+  t.push(['…a place can sit under Global Level too', r.ok && /^fp_/.test(r.result.id)]);
 
   // View as (practice, Universal only).
   r = await O({ action: 'viewAsList' });
@@ -325,11 +325,11 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
     t.push(['View as is refused on the live server', !r1.ok]);
   }
 
-  // b291: a link for Earthly HQ starts its form there and saves there; Finance can delete a link.
+  // b291: a link for Global Level starts its form there and saves there; Finance can delete a link.
   {
     const lk = (await O({ action: 'expLinkMake', place: 'rg_hq', toName: 'Bhima', toPhone: '+385987654' })).result.key;
     let q = await ask({ k: lk, by: 'Bhima', action: 'expOptions' });
-    t.push(['b291: an Earthly HQ link\'s form starts at Earthly HQ', q.ok && q.result.location === 'rg_hq']);
+    t.push(['b291: an Global Level link\'s form starts at Global Level', q.ok && q.result.location === 'rg_hq']);
     q = await ask({ k: lk, by: 'Bhima', action: 'expSave', id: 'Xhq1aaaa', kind: 'reimburse', location: 'rg_hq', desc: 'Train', cur: 'EUR', amt: 12,
       method: q.result.methods[0] && q.result.methods[0].name, payTo: { phone: '+385987654' }, reimbCur: 'USD', contactPhone: '+385987654' });
     t.push(['b291: …and its expense is saved there', q.ok && q.result.location === 'rg_hq']);

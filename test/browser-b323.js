@@ -1,6 +1,6 @@
 /* Optional, needs Playwright + Chromium: node test/browser-b323.js
-   b323 (Make over Earthly HQ, practice; Gita: "We will never actually sell
-   directly from Earthly HQ ... remove the sales log ... Have it just be a
+   b323 (Make over Global Level, practice; Gita: "We will never actually sell
+   directly from Global Level ... remove the sales log ... Have it just be a
    summary, but with a to-do list summary that is usable"): in practice HQ has
    no Sales Portal, and a To Do Summary tops the Summaries Portal, one line per
    place, every season, opening to the items, with Go › to the place. The live
@@ -62,7 +62,7 @@ c({ action: 'setSeason', seasonId: SA });
     || [...document.querySelectorAll('#hqTodoPanel *')].some(e => e.offsetParent && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'auto' && getComputedStyle(e).overflowX !== 'scroll'));
   try {
     const live = await open(1150, false);
-    t.push(['live: Sales Portal still there, no To Do Summary', await visible(live, '#salesPortal .portal-h') && !(await visible(live, '#hqTodoPanel'))]);
+    t.push(['live: Sales Portal still there, and (b396) the To Do Summary too', await visible(live, '#salesPortal .portal-h') && (await visible(live, '#hqTodoPanel'))]);
     await live.close();
 
     for (const w of [1150, 390]) {

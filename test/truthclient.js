@@ -60,17 +60,17 @@ T.setUp(open); T.goTo('season'); T.renderTotals();
 t.push(['open again: $50 + $70 + $50 = $170', /Total Collections<\/div><div class="value">≈\$170</.test(store['#totals'].innerHTML)]);
 
 // At HQ: a closed region's rates come before its closed season's.
-T.setUp({ seasonName: 'Earthly HQ', activeSeason: 'HQ', role: 'admin', books: [{ id: 'b', name: 'Gita', cat: 'big' }],
+T.setUp({ seasonName: 'Global Level', activeSeason: 'HQ', role: 'admin', books: [{ id: 'b', name: 'Gita', cat: 'big' }],
   payTypes: ['Cash'], currencies: ['INR', 'USD'], rates: { perUsd: { EUR: 0.8, INR: 80, USD: 1 } },
   seasons: [{ seasonId: 'old', name: 'Tour 2025', closedAt: '2025-12-01' }],
-  regions: [{ regionId: 'rg_hq', name: 'Earthly HQ', whLoc: 'wh_hq', currencies: ['INR', 'USD'], books: [] }],
+  regions: [{ regionId: 'rg_hq', name: 'Global Level', whLoc: 'wh_hq', currencies: ['INR', 'USD'], books: [] }],
   events: [], holders: [], shipments: [], partners: [], payouts: [], prices: {}, inventory: [],
   sales: [], cash: [], costs: [], stockMoves: [], org: [], outstanding: {}, qr: [], keys: {}, allRegions: [],
   everywhere: {
     seasons: [{ seasonId: 'old', name: 'Tour 2025', closedAt: '2025-12-01', rates: { EUR: 0.4, USD: 1 } }],
     regions: [{ regionId: 'r1', name: 'Italy', whLoc: 'w1', seasonId: 'old', currencies: ['EUR'], closedAt: '2025-06-01', rates: { EUR: 0.5, USD: 1 } },
               { regionId: 'r2', name: 'Spain', whLoc: 'w2', seasonId: 'old', currencies: ['EUR'], closedAt: '', rates: null },
-              { regionId: 'rg_hq', name: 'Earthly HQ', whLoc: 'wh_hq', seasonId: 'HQ', currencies: ['INR', 'USD'] }],
+              { regionId: 'rg_hq', name: 'Global Level', whLoc: 'wh_hq', seasonId: 'HQ', currencies: ['INR', 'USD'] }],
     events: [], holders: [], partners: [], shipments: [],
     costs: [{ id: 'c2', location: 'w2', cur: 'EUR', amt: 4, category: 'Other', ts: 't' }],
     sales: [sale('w1', 'EUR', 40), sale('w2', 'EUR', 40), sale('w2', 'EUR', 40, { usdActual: 99 })],

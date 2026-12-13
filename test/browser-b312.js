@@ -71,7 +71,7 @@ c({ action: 'createEvent', eventId: 'ev_b311', name: 'Book Fair', regionId: R0.r
     t.push(['the shelf\'s ⇅ Arrange order no longer changes the stock drop-downs' + (so.err ? ' — ' + so.err : ''), !so.err && so.shelfOnly.join() === so.before.join()]);
     t.push(['"⇅ Stock Title Order" in the menu, listing every title', !so.err && so.inMenu && so.rows > 2]);
     t.push(['moving a title there puts it first in Add Stock (' + (so.after || [])[0] + ')', !so.err && so.after[0] === so.moved]);
-    t.push(['…at Earthly HQ too', await page.evaluate(async () => { await switchSeason(HQ_ID); goTo('region', HQ_REGION); const ok = !!document.querySelector('[data-act="stockorder"]'); await switchSeason(STATE.seasons.find(s => s.seasonId !== HQ_ID).seasonId); return ok; })]);
+    t.push(['…at Global Level too', await page.evaluate(async () => { await switchSeason(HQ_ID); goTo('region', HQ_REGION); const ok = !!document.querySelector('[data-act="stockorder"]'); await switchSeason(STATE.seasons.find(s => s.seasonId !== HQ_ID).seasonId); return ok; })]);
     await page.waitForTimeout(800); await rates();
 
     /* 3. Change Prices: no tick boxes, only the titles sold there. */
