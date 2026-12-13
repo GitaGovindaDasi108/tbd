@@ -246,7 +246,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b398';
+var SERVER_BUILD = 'b400';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -4022,8 +4022,35 @@ function isHQ_() { return activeSeasonId_() === HQ_ID; }
 
 /* Made the first time anyone opens HQ — never on a spreadsheet that has not
    asked for it. Under the lock, so two devices cannot make two. */
+/* b399 (Gita, 13 Dec: "Can we have old history revert to the new words?"):
+   once, the old names in past records become the new ones: the Activity Log's
+   text, expense descriptions and places, and book-cost notes. Only rows that
+   hold an old name are written. Undo journals and wording keys are left as
+   they are, and so are the Activity Log's "Changed wording" lines, which quote
+   the app's own text. */
+function hqWordsNew_(v) {
+  return String(v)
+    .replace(/(Earthly HQ|Global HQ \(Delhi\)) \(Warehouse(, (Earthly HQ|Global HQ \(Delhi\)|Global Level))?\)/g, HQ_WH_NAME)
+    .replace(/(Earthly HQ|Global HQ \(Delhi\))(’s|'s)? [Ww]arehouse/g, HQ_WH_NAME)
+    .replace(/Earthly HQ|Global HQ \(Delhi\)/g, HQ_NAME);
+}
+function hqWordsFix_() {
+  if (String(getMeta_('hqWords399', '') || '')) return;
+  var old = /Earthly HQ|Global HQ \(Delhi\)/;
+  var fix = function (t, cols, skip) {
+    if (!dbHas_(t)) return;
+    dbUpdate_(t, function (o) { return !(skip && skip(o)) && cols.some(function (c) { return old.test(String(o[c] == null ? '' : o[c])); }); },
+      function (o) { var f = {}; cols.forEach(function (c) { var v = String(o[c] == null ? '' : o[c]); if (old.test(v)) f[c] = hqWordsNew_(v); }); return f; });
+  };
+  fix('_activity', ['text'], function (o) { return /^Changed wording:/.test(String(o.text || '')); });
+  fix('_expenses', ['desc', 'placeLabel']);
+  fix('_costs', ['note']);
+  setMeta_('hqWords399', '1');
+  markDirtyAll_(); cacheClear_(); bumpRev_();
+}
 function ensureHQ_() {
   var hq0 = regionById_(HQ_REGION);
+  if (hq0) hqWordsFix_();
   if (hq0) {
     // b394: the old names become Global Level, once (one row written).
     if (HQ_OLD_NAMES_[String(hq0.name || '')]) {
