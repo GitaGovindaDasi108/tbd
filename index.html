@@ -2866,7 +2866,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b403</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b404</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="bell" id="bellBtn" type="button" title="Notifications" aria-label="Notifications" style="display:none"><span aria-hidden="true">🔔</span><span class="bell-n" id="bellN" hidden></span></button>
@@ -14533,7 +14533,34 @@ function finAgg(sales, exps){
 }
 /* Dollars worked out from an exchange rate carry ~ (Gita, 2026-10-21);
    dollars counted or logged as dollars don't. */
-const finUsd = (n, est) => { const a = Math.abs(Math.round(n*100)/100);
+/* b404 (Gita, 13 Dec; practice): Finance in any currency. Each person picks
+   their own (pref finCur); the dollar figures are turned into it at today's
+   rate, so they carry ≈. Dollars when unset or when there is no rate. */
+const FIN_CUR_ON = PRACTICE;
+function finCurMine(){ const v = FIN_CUR_ON && typeof ME!=='undefined' && ME && ME.prefs ? ME.prefs.finCur : ''; return v ? String(v) : ''; }
+function finDispCur(){ const c = finCurMine(); return c && c!=='USD' && STATE && fromUSD(1, c) > 0 ? c : 'USD'; }
+function finCurChoices(){
+  const set = new Set(['USD']);
+  try{ ((STATE&&STATE.rates&&STATE.rates.perUsd) ? Object.keys(STATE.rates.perUsd) : []).forEach(c=>set.add(c)); }catch(e){}
+  try{ (FIN.D.sales||[]).forEach(x=>Object.keys(x.cur||{}).forEach(c=>set.add(c))); }catch(e){}
+  return [...set].filter(c=>c==='USD' || fromUSD(1, c) > 0).sort((a,b)=>(a==='USD'?-1:b==='USD'?1:a.localeCompare(b)));
+}
+function finCurPickHTML(){
+  if(!FIN_CUR_ON) return '';
+  const cur = finDispCur(), cs = finCurChoices();
+  return `<label class="fin-curpick">Show in<select data-fcur="1">${cs.map(c=>`<option value="${esc(c)}"${c===cur?' selected':''}>${esc(c)}${CUR_SYM[c] && CUR_SYM[c]!==c ? ' ' + esc(CUR_SYM[c]) : ''}</option>`).join('')}</select></label>`;
+}
+document.addEventListener('change', async e=>{
+  const el = e.target && e.target.closest && e.target.closest('[data-fcur]'); if(!el) return;
+  const v = el.value==='USD' ? null : el.value;
+  try{ const r = await post({action:'setMyPref', key:'finCur', value:v}); if(r && r.result) ME = r.result; }catch(err){ toast(err.message, true); return; }
+  if(!ME.prefs) ME.prefs = {};
+  if(v) ME.prefs.finCur = v; else delete ME.prefs.finCur;
+  try{ finDrawAll(); }catch(err){}
+});
+const finUsd = (n, est) => { const dc = finDispCur();
+  if(dc!=='USD'){ const v = fromUSD(Math.abs(n), dc); return (n<0 && v ? '−' : '') + (v ? '≈' : '') + cashTrim(v, dc); }
+  const a = Math.abs(Math.round(n*100)/100);
   // Cents always in two places, $50.80 and $50.00 (b299, Gita: "even if there are .00 cents").
   // A minus goes first, "−≈$61.55". ≈, not ~ (b300, Gita: clearer beside a minus sign).
   return (n<0?'−':'') + (est && a ? '≈' : '') + '$' + usd2(a); };
@@ -14562,6 +14589,7 @@ function finFiltersHTML(f, search){
     ${search ? finSearchHTML() : ''}
     <label>From<input type="date" data-ff="from" value="${esc(f.from)}"></label>
     <label>To<input type="date" data-ff="to" value="${esc(f.to)}"></label>
+    ${finCurPickHTML()}
   </div>`;
 }
 
@@ -15195,7 +15223,7 @@ function qbLineHTML(ans){
   const lo = Math.min(0, ...vals), hi = Math.max(1, ...vals);
   const x = i => L + (pts.length===1 ? 0 : i * (W - L - Rr) / (pts.length - 1)), y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
   const money = !['books','bb','av','pre','gifts','npay','days','tail'].includes(k);
-  const tick = v => money ? '$' + fmt(Math.round(v)) : String(Math.round(v));
+  const tick = v => money ? (finDispCur()==='USD' ? '$' + fmt(Math.round(v)) : cashTrim(Math.round(fromUSD(v, finDispCur())), finDispCur())) : String(Math.round(v));
   const grid = [0, .5, 1].map(f=>{ const v = lo + (hi-lo)*f; return `<line x1="${L}" x2="${W-Rr}" y1="${y(v)}" y2="${y(v)}" class="qb-grid"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" class="qb-tick">${esc(tick(v))}</text>`; }).join('');
   const path = list => list.map((p,i)=>(i?'L':'M') + x(p.i) + ',' + y(p.v)).join(' ');
   const main = pts.map((p,i)=>({i, v:p.m.n})), two = pts.map((p,i)=>({i, v:oBy[p.l] ? oBy[p.l].n : null})).filter(p=>p.v!==null);
