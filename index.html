@@ -2866,7 +2866,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b405</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b406</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="bell" id="bellBtn" type="button" title="Notifications" aria-label="Notifications" style="display:none"><span aria-hidden="true">🔔</span><span class="bell-n" id="bellN" hidden></span></button>
@@ -11087,6 +11087,14 @@ function saleModal(opts){
     c=>basePrice(c), ()=>!edit && !isPre && payMode==='full' && ptype.value!=='Gift');
   /* The amount on the payment fields means different things in each mode:
      in "full" and "part" it is money received, in "none" it is money expected. */
+  /* b406 (Gita, 13 Dec): "(optional)" only when the name really is: not for a
+     pre-order, a partial or pending payment, or change we owe. */
+  function nameLblSet(){
+    const nl = $('#nameLbl'); if(!nl) return;
+    const need = isPre || payMode!=='full' || (Number(($('#chgamt')||{}).value)||0) > 0;
+    nl.textContent = need ? 'Name' : 'Name (optional)';
+  }
+  if($('#chgamt')) $('#chgamt').addEventListener('input', ()=>nameLblSet());
   function applyPayMode(){
     $('#dueBox').style.display = payMode==='part' ? 'block' : 'none';
     // Nothing handed over yet, so no change to give back (b358, Gita).
@@ -11097,6 +11105,7 @@ function saleModal(opts){
       : payMode==='part' ? 'Some has been collected; the rest is still owed.'
       : ('Nothing collected yet — ' + noneHint + '.' + (PEND_TYPE_ON ? ' The payment type is asked when it is marked paid.' : ''));
     // name box stays visible for every sale now; nothing to toggle here
+    nameLblSet();
     const lab = payMode==='none' ? 'Amount expected' : 'Amount received';
     const l1=$('#amtLabel'); if(l1) l1.textContent=lab;
     if(ptype.value==='Mixed') mix.refresh();
