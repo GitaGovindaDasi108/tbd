@@ -1193,7 +1193,7 @@ body.has-na .overlay{z-index:10000}
 .tcard.other::before{background:var(--teal)}
 .tcard.tc-sec::before{background:var(--sec)}
 /* b331: a section's small heading over its book cards. */
-.sec-h{grid-column:1/-1;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:4px 0 -3px}
+.sec-h{grid-column:1/-1;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:10px 0 4px}   /* b412 (Gita): more space between the heading and the cards */
 .sec-h:first-child{margin-top:0}
 .sec-row{display:grid;grid-template-columns:auto minmax(0,1fr) 34px 30px;gap:6px;align-items:center;margin:5px 0}
 .sec-row input[type=text]{min-width:0;width:100%;box-sizing:border-box}
@@ -1201,6 +1201,10 @@ body.has-na .overlay{z-index:10000}
 .sec-sw{width:34px;height:30px;padding:0;border:1px solid var(--line);border-radius:6px;background:none}
 span.sec-sw{border:0}
 .sec-bk{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:4px 0}
+.ts-row .ro-btns{display:flex;gap:4px;align-items:center;flex:0 0 auto}.ts-row[hidden]{display:none}
+.ts-name{min-width:0;flex:1 1 auto;overflow-wrap:anywhere}
+.ts-cat{max-width:120px;font-size:12.5px;padding:4px 6px}
+.ts-edit{display:grid;gap:6px;margin:-2px 0 8px 30px}.ts-edit input{min-width:0;width:100%;box-sizing:border-box}
 .sec-bt{min-width:0;flex:1 1 auto;overflow-wrap:anywhere}
 .sec-bk select{flex:0 0 auto;max-width:48%}
 .tcard.other .value{color:var(--teal)}
@@ -2872,7 +2876,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b411</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b412</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="bell" id="bellBtn" type="button" title="Notifications" aria-label="Notifications" style="display:none"><span aria-hidden="true">🔔</span><span class="bell-n" id="bellN" hidden></span></button>
@@ -3359,6 +3363,7 @@ function catOfBook(b){ const c=(b&&b.cat)||'big'; return CATS.includes(c) ? c : 
    CAT_SHORT and CAT_LABEL follow the server's list (state.sections), kept in
    place so everything holding them sees the change. */
 const SECTIONS_ON = PRACTICE;
+const TITLES_ON = PRACTICE;   // b412: Titles & Sections (see titlesModal)
 const SEC_COLOR = {};
 function secSync(st){
   const list = SECTIONS_ON && st && Array.isArray(st.sections) && st.sections.length ? st.sections : null;
@@ -6892,7 +6897,7 @@ function snLevelLabel(){
 }
 /* What each action is called, and its icon, in the menu (the owner's names). */
 const SN_ITEMS = {
-  addstock:['＋','Add New Stock'], xfer:['⇄','Transfer Existing Stock'], xferlog:['⇄','Transfer Log'], stockreport:['📦','Stock Report'], stockorder:['⇅','Stock Title Order'], bookorder:['⇅','Book Order'], stockreq:['📥','Request More Stock'], promcur:['💱','Prominent Currency'], curshow:['💱','Currencies Shown'], sections:['🗂','Edit Sections'], partners:['🤝','Consignment Books'],
+  addstock:['＋','Add New Stock'], xfer:['⇄','Transfer Existing Stock'], xferlog:['⇄','Transfer Log'], stockreport:['📦','Stock Report'], stockorder:TITLES_ON ? ['🗂','Titles & Sections'] : ['⇅','Stock Title Order'], bookorder:['⇅','Book Order'], stockreq:['📥','Request More Stock'], promcur:['💱','Prominent Currency'], curshow:['💱','Currencies Shown'], sections:['🗂','Edit Sections'], partners:['🤝','Consignment Books'],
   bookdisplay:['👁','Edit Book Display'], eventprices:['💲','Event Prices'], subregions:['🗺','Sub-regions'],
   cash:['💵','Track Cash'], costs:['🧾','Record Expenses'], paytypes:['💳','Edit Payment Types'], prices:['💲','Change Prices'],
   expenses:['🧾','Add an Expense'], fintodo:['💼','Finance To do'], reimbset:['⚙️','Reimbursement Settings'],
@@ -6957,7 +6962,7 @@ function menuOrderModal(){
      Go to Sales Portal became the top bar's portal button. Whenever a menu item
      is taken out of the app, it goes here too. */
   const gone = a => a==='bookdisplay' || (a==='reimbset' && FIN_ON) || a==='fintodo' || a==='specreport' || a==='report' || a==='finleave' || (a==='costs' && FIN_ON) || (a==='viewas' && !PRACTICE)
-    || (a==='fincarry' && PRACTICE) || (a==='subregions' && !SUBR_ON) || (a==='mytodoadd' && !MYTODO_ON) || (a==='bookorder' && !BOOK_ORDER_ON) || (a==='curshow' && !CUR_SHOW_ON) || !(MO_NAMES[a] || SN_ITEMS[a])
+    || (a==='fincarry' && PRACTICE) || (a==='subregions' && !SUBR_ON) || (a==='mytodoadd' && !MYTODO_ON) || (a==='bookorder' && !BOOK_ORDER_ON) || (a==='curshow' && !CUR_SHOW_ON) || ((a==='sections' || a==='bookorder') && TITLES_ON) || !(MO_NAMES[a] || SN_ITEMS[a])
     /* b360 (Gita): Count at Close is inside Reconcile, one screen under Event Admin. */
     || a==='closecount' || (a==='reconcile' && !RECON_ON) || (a==='stockreport' && !STOCK_REP_ON)
     // The Inventory role (b360): its books, and Reconcile.
@@ -7138,6 +7143,10 @@ function renderSideNav(fams){
   // Reorganize Menu (b283): Universal, in App Development.
   if(SECTIONS_ON && isUniv() && !byKey.sections) byKey.sections = `<button class="btn" data-act="sections">🗂 Edit Sections</button>`;   // b331
   if(isUniv() && !byKey.menuorder) byKey.menuorder = `<button class="btn" data-act="menuorder">↕ Reorganize Menu</button>`;
+  /* b412 (Gita): Edit Sections and Stock Title Order are one window, Titles & Sections; Book Order
+     leaves the menu and is in the bar at the foot of the screen while arranging the shelf (⇅). */
+  if(TITLES_ON){ delete byKey.sections; delete byKey.bookorder;
+    if(byKey.stockorder) byKey.stockorder = `<button class="btn" data-act="stockorder">🗂 Titles &amp; Sections</button>`; }
   /* The top bar keeps only the portal button and the Activity Log (b299 in
      practice, live since b301, Gita); Report moves to Advanced and your name
      to above Sign Out. */
@@ -22104,6 +22113,128 @@ function sectionsModal(){
     }catch(e){ $('#modalErr').textContent = e.message; btn.disabled = false; btn.textContent = 'Save'; }
   });
 }
+/* ---- Titles & Sections (b412, practice; Gita, 13 Dec: "Edit sections and stock
+   title order should be one feature, and perhaps this should also be where we can
+   edit titles of books") ----
+   One window: the sections (Universal), then every title under its section, in
+   your own order (drag or arrows: Add New Stock, Transfer and Subtract Stock
+   follow it, as Stock Title Order did). Universal also moves a title to another
+   section and renames it (✎: each language's full name). Your order is yours
+   (a personal setting); sections and names are for everyone. */
+function titlesModal(){
+  const admin = isAdmin() && !invOnly(), secOn = SECTIONS_ON && isUniv();
+  const builtIn = id => id==='big' || id==='aotm' || id==='other';
+  let secs = CATS.map(k=>({id:k, name:CAT_SHORT[k], color:SEC_COLOR[k]||''}));
+  const seen = new Map();
+  inStockOrder(inRegionOrder((STATE.books||[]).filter(b=>!b.partnerId))).forEach(b=>{
+    const k = stockTitleKey(b);
+    if(!seen.has(k)) seen.set(k, {id:k, name:bookLang(b).base, cat:catOfBook(b), books:[]});
+    seen.get(k).books.push(b); });
+  let list = [...seen.values()];
+  const cat0 = {}; list.forEach(x=>{ cat0[x.id] = x.cat; });
+  const names = {}, open = new Set();
+  let secTouched = false;
+  openModal(`${mHead('Titles & Sections')}
+    <div class="m-body">
+      ${secOn ? `<div class="cash-sub">Sections</div>
+      <div class="hint">The sections books are grouped and counted in, everywhere in the app, in this order. Big Books, Adventures and Other are always there.</div>
+      <div id="secList" class="sec-list"></div>
+      <div class="rp-add"><input id="secNew" type="text" maxlength="40" placeholder="New section, e.g. Diaries"><button type="button" class="btn btn-ghost btn-sm" id="secAdd">＋ Add</button></div>` : ''}
+      <div class="cash-sub">Titles</div>
+      <div class="hint">Your own order of the titles in Add New Stock, Transfer Existing Stock and Subtract Stock: drag a title, or use the arrows. The shelf keeps its own order.${admin ? ' ✎ renames a title, for everyone.' : ''}</div>
+      <input id="tsFind" class="al-search" type="search" placeholder="Search a title">
+      <div id="soList"></div>
+      <div class="err" id="modalErr"></div>
+    </div>
+    <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" id="soSave">Save</button></div>`, true);
+  const readSecs = () => document.querySelectorAll('#secList [data-sn]').forEach(i=>{ const x = secs[Number(i.dataset.sn)]; if(x && x.name!==i.value){ x.name = i.value; secTouched = true; } });
+  const readNames = () => document.querySelectorAll('#soList [data-tn]').forEach(i=>{ names[i.dataset.tn] = i.value; });
+  function drawSecs(){
+    if(!secOn) return;
+    $('#secList').innerHTML = secs.map((x,i)=>`<div class="sec-row">
+        <span class="sec-mv"><button type="button" class="btn btn-ghost btn-xs" data-sup="${i}" ${i?'':'disabled'} title="Move up">▲</button><button type="button" class="btn btn-ghost btn-xs" data-sdn="${i}" ${i<secs.length-1?'':'disabled'} title="Move down">▼</button></span>
+        <input type="text" maxlength="40" data-sn="${i}" value="${esc(x.name)}" aria-label="Section name">
+        ${builtIn(x.id) ? '<span class="sec-sw"></span>' : `<input type="color" class="sec-sw" data-sc="${i}" value="${esc(x.color || SEC_PALETTE[0])}" title="Colour of its card">`}
+        ${builtIn(x.id) ? '<span class="sec-x"></span>' : `<button type="button" class="btn btn-ghost btn-xs sec-x" data-sdel="${i}" title="Take this section away">✕</button>`}</div>`).join('');
+  }
+  function draw(){
+    const q = fold(($('#tsFind')||{}).value || '').trim();
+    const opts = cur => secs.map(x=>`<option value="${esc(x.id)}" ${x.id===cur?'selected':''}>${esc(x.name || '(no name)')}</option>`).join('');
+    $('#soList').innerHTML = secs.map(sec=>{
+      const mine = list.filter(x=>x.cat===sec.id); if(!mine.length) return '';
+      const shown = mine.filter(x=>!q || fold(x.name).includes(q) || x.books.some(b=>fold(names[b.id]||b.name).includes(q)));
+      if(!shown.length) return '';
+      return `<div class="cash-sub ts-sec">${esc(sec.name || '(no name)')}</div><div class="so-grp" data-cat="${esc(sec.id)}">${mine.map((x,i)=>`
+        <div class="ro-row ts-row" data-id="${esc(x.id)}" ${shown.includes(x) ? '' : 'hidden'}><span class="ro-grip" title="Drag to move">⠿</span>
+          <span class="ro-name ts-name ${sec.id==='aotm'?'aotm':''}">${esc(x.name)}</span>
+          <span class="ro-btns">${admin ? `<select class="ts-cat" data-tc="${esc(x.id)}" aria-label="Section">${opts(x.cat)}</select>
+            <button type="button" class="cash-mini" data-te="${esc(x.id)}" title="Rename">✎</button>` : ''}
+            <button type="button" class="cash-mini" data-so-up="${esc(x.id)}" ${i===0?'disabled':''}>↑</button>
+            <button type="button" class="cash-mini" data-so-dn="${esc(x.id)}" ${i===mine.length-1?'disabled':''}>↓</button></span></div>
+        ${admin && open.has(x.id) ? `<div class="ts-edit">${x.books.map(b=>`<input type="text" maxlength="120" data-tn="${esc(b.id)}" value="${esc(names[b.id]!==undefined ? names[b.id] : b.name)}" aria-label="Name of ${esc(b.name)}">`).join('')}</div>` : ''}`).join('')}</div>`;
+    }).join('') || '<div class="cash-empty">No titles match.</div>';
+    const move = (id, d) => { readNames(); const x = list.find(v=>v.id===id), mine = list.filter(v=>v.cat===x.cat), j = mine.indexOf(x) + d;
+      if(j<0 || j>=mine.length) return; const y = mine[j], a = list.indexOf(x), b = list.indexOf(y); [list[a], list[b]] = [list[b], list[a]]; draw(); };
+    document.querySelectorAll('#modal [data-so-up]').forEach(b=>b.onclick=()=>move(b.dataset.soUp, -1));
+    document.querySelectorAll('#modal [data-so-dn]').forEach(b=>b.onclick=()=>move(b.dataset.soDn, 1));
+    document.querySelectorAll('#modal [data-te]').forEach(b=>b.onclick=()=>{ readNames(); const id = b.dataset.te; open.has(id) ? open.delete(id) : open.add(id); draw(); });
+    document.querySelectorAll('#modal [data-tc]').forEach(sel=>sel.onchange=()=>{ readNames(); const x = list.find(v=>v.id===sel.dataset.tc); if(x){ x.cat = sel.value; } draw(); });
+    document.querySelectorAll('#soList .so-grp').forEach(g=>makeSortable(g, order=>{
+      readNames(); const cat = g.dataset.cat, moved = order.map(id=>list.find(x=>x.id===id)).filter(Boolean);
+      let k = 0; list = list.map(x=>x.cat===cat ? moved[k++] : x); draw(); }));
+  }
+  drawSecs(); draw();
+  $('#tsFind').addEventListener('input', ()=>{ readNames(); draw(); });
+  if(secOn){
+    $('#secList').addEventListener('click', e=>{
+      const up = e.target.closest('[data-sup]'), dn = e.target.closest('[data-sdn]'), del = e.target.closest('[data-sdel]');
+      if(!up && !dn && !del) return;
+      readSecs(); readNames(); secTouched = true;
+      if(up){ const i = Number(up.dataset.sup); [secs[i-1], secs[i]] = [secs[i], secs[i-1]]; }
+      if(dn){ const i = Number(dn.dataset.sdn); [secs[i+1], secs[i]] = [secs[i], secs[i+1]]; }
+      if(del){ const i = Number(del.dataset.sdel), x = secs[i]; secs.splice(i, 1); list.forEach(t=>{ if(t.cat===x.id) t.cat = 'other'; }); }
+      drawSecs(); draw();
+    });
+    $('#secList').addEventListener('change', e=>{ const c = e.target.closest('[data-sc]'); if(c){ secs[Number(c.dataset.sc)].color = c.value; secTouched = true; } });
+    $('#secList').addEventListener('input', e=>{ if(e.target.closest('[data-sn]')){ readSecs(); readNames(); draw(); } });
+    $('#secAdd').addEventListener('click', ()=>{
+      readSecs(); readNames(); const n = $('#secNew').value.replace(/\s+/g, ' ').trim(); if(!n) return;
+      if(secs.some(x=>x.name.toLowerCase()===n.toLowerCase())){ $('#modalErr').textContent = 'There is a section called ' + n + ' already.'; return; }
+      const used = new Set(secs.map(x=>x.color));
+      secs.push({id:'new:' + Date.now().toString(36), name:n, color:SEC_PALETTE.find(c=>!used.has(c)) || SEC_PALETTE[0]});
+      secTouched = true; $('#secNew').value = ''; $('#modalErr').textContent = ''; drawSecs(); draw();
+    });
+  }
+  $('#soSave').addEventListener('click', async ()=>{
+    readSecs(); readNames();
+    if(secOn && secs.some(x=>!x.name.trim())) return $('#modalErr').textContent = 'Every section needs a name.';
+    const renamed = Object.keys(names).filter(id=>{ const b = bookById(id); return b && names[id].replace(/\s+/g,' ').trim() !== b.name; });
+    if(renamed.some(id=>!names[id].trim())) return $('#modalErr').textContent = 'Every title needs a name.';
+    const btn = $('#soSave'); btn.disabled = true; btn.textContent = 'Saving…';
+    try{
+      await STOCK_ORDER.set(list.map(x=>x.id));
+      const recat = admin ? list.filter(x=>x.cat!==cat0[x.id]) : [];
+      if(admin && (secTouched || recat.length || renamed.length)){
+        let idOf = {};
+        if(secOn && secTouched){
+          const sent = secs.map(x=>({id: x.id.startsWith('new:') ? 'new' : x.id, name:x.name.trim(), color:x.color||''}));
+          const saved = (await post({action:'setSections', sections:sent})).result || [];
+          secs.forEach((x,i)=>{ idOf[x.id] = (saved[i]||{}).id || x.id; });
+        }
+        const todo = {};
+        recat.forEach(x=>x.books.forEach(b=>{ todo[b.id] = {cat: idOf[x.cat] || x.cat}; }));
+        renamed.forEach(id=>{ todo[id] = Object.assign(todo[id] || {}, {name: names[id].replace(/\s+/g,' ').trim()}); });
+        for(const id of Object.keys(todo)){
+          const b = bookById(id); if(!b) continue;
+          await post({action:'renameBook', bookId:id, name: todo[id].name || b.name, cat: todo[id].cat || catOfBook(b)});
+        }
+        await pull();
+      }
+      closeModal(); toast('Saved');
+    }catch(e){ $('#modalErr').textContent = e.message; btn.disabled = false; btn.textContent = 'Save'; }
+  });
+}
 function stockTitles(ctx){
   const groups = new Set((ctx.st.partners||[]).filter(p=>String(p.regionId)===String(ctx.regionId)).map(p=>p.partnerId));
   const carried = stockBooks(ctx), seen = new Set(carried.map(b=>b.id));
@@ -23831,9 +23962,9 @@ const bookGrids = () => [...document.querySelectorAll('#invGrid, .stat-grid[data
    Only where two or more sections have cards. */
 function secHeads(g){
   g.querySelectorAll(':scope > .sec-h').forEach(h=>h.remove());
-  /* Once the sections have been set in Edit Sections; not while arranging,
+  /* Once the sections have been set in Edit Sections; while arranging too (b412),
      where the books are moved in your own order across the whole shelf. */
-  if(!SECTIONS_ON || !STATE || !STATE.sectionsSet || arrOn(g)) return;
+  if(!SECTIONS_ON || !STATE || !STATE.sectionsSet) return;   // b412: shown while arranging too (Gita)
   const cards = [...g.querySelectorAll(':scope > [data-id]')];
   const books = cards.filter(c=>c.dataset.id!==DONATION_ID);
   const rank = c => secRank(bookById(c.dataset.id));
@@ -23900,6 +24031,7 @@ function arrangeUI(){
     ${canHideHere() ? `<button type="button" class="btn btn-ghost btn-sm" data-act="arrhidden">Hidden here${hiddenHere().size?' ('+hiddenHere().size+')':''}</button>` : ''}
     ${MY_ORDER.get().length ? '<button type="button" class="btn btn-ghost btn-sm" data-act="arrreset">Use the shared order</button>' : ''}
     <button type="button" class="btn btn-ghost btn-sm" data-act="arraz">Reset</button>
+    ${TITLES_ON && BOOK_ORDER_ON && isAdmin() ? '<button type="button" class="btn btn-ghost btn-sm" data-act="bookorder">⇅ Book Order</button>' : ''}
     <button type="button" class="btn btn-primary btn-sm" data-act="arrange">Done</button>`;
 }
 /* The new order of the titles on this shelf, folded into the whole catalogue:
@@ -23965,12 +24097,17 @@ function makeShelfSortable(grid){
      book passes, and it clicks into the place where it is dropped. Cards keep
      swapping. */
   const asList = () => !!grid.closest('.list-view');
+  /* b412 (Gita: "When rearranging book order, the categorizations should still show"): the section
+     headings stay while arranging, so a book is only swapped with another of its own section. */
+  const sameSec = o => !grid.querySelector(':scope > .sec-h') || o.dataset.id===DONATION_ID || card.dataset.id===DONATION_ID
+    || catOfBook(bookById(o.dataset.id))===catOfBook(bookById(card.dataset.id));
   function follow(){
     card.style.left = (x - dx) + 'px'; card.style.top = (y - dy) + 'px';
     if(asList()){
       let row = document.elementFromPoint(x, y);
       while(row && row.parentNode!==grid) row = row.parentNode;
       if(!row || row===gap || row===card || !row.dataset.id) return;
+      if(!sameSec(row)) return;   // b412: a book stays in its own section
       const r = row.getBoundingClientRect();
       if(y < r.top + r.height/2){ if(gap.nextSibling!==row) grid.insertBefore(gap, row); }
       else if(gap.previousSibling!==row) grid.insertBefore(gap, row.nextSibling);
@@ -23979,7 +24116,7 @@ function makeShelfSortable(grid){
     let over = document.elementFromPoint(x, y);
     while(over && over.parentNode!==grid) over = over.parentNode;
     if(over===gap) over = null;
-    const next = over && over!==card && over.dataset.id ? over : (over ? target : null);
+    const next = over && over!==card && over.dataset.id && sameSec(over) ? over : (over ? target : null);
     if(next===target) return;
     if(target) target.classList.remove('arr-target');
     target = next;
@@ -27307,19 +27444,28 @@ function bookOrderModal(){
   const sortBy = (books, order) => { const rank = {}; order.forEach((id,i)=>{ rank[id] = i; });
     const base = books.slice().sort((x,y)=>CATS.indexOf(catOfBook(x)) - CATS.indexOf(catOfBook(y)) || bookAZ(x, y));
     return byRank(base, rank); };
+  /* b412 (Gita: "When rearranging book order, the categorizations should still show"): the
+     titles sit under their section headings, each section in its own order. */
   function draw(){
-    $('#boList').innerHTML = list.map((b,i)=>`
+    list = CATS.flatMap(k=>list.filter(b=>catOfBook(b)===k)).concat(list.filter(b=>!CATS.includes(catOfBook(b))));
+    $('#boList').innerHTML = CATS.map(k=>{
+      const mine = list.filter(b=>catOfBook(b)===k); if(!mine.length) return '';
+      return `<div class="cash-sub bo-sec">${esc(CAT_SHORT[k]||'')}</div><div class="bo-grp" data-cat="${esc(k)}">${mine.map((b,i)=>`
       <div class="ro-row" data-id="${esc(b.id)}">
         <span class="ro-grip" title="Drag to move">⠿</span>
-        <span class="ro-name ${catOfBook(b)==='aotm'?'aotm':''}">${bookTitleHTML(b)}</span>
+        <span class="ro-name ${k==='aotm'?'aotm':''}">${bookTitleHTML(b)}</span>
         <span class="ro-btns">
-          <button type="button" class="cash-mini" data-bo-up="${i}" ${i===0?'disabled':''}>↑</button>
-          <button type="button" class="cash-mini" data-bo-dn="${i}" ${i===list.length-1?'disabled':''}>↓</button>
+          <button type="button" class="cash-mini" data-bo-up="${esc(b.id)}" ${i===0?'disabled':''}>↑</button>
+          <button type="button" class="cash-mini" data-bo-dn="${esc(b.id)}" ${i===mine.length-1?'disabled':''}>↓</button>
         </span>
-      </div>`).join('') || '<div class="cash-empty">No titles here yet.</div>';
-    document.querySelectorAll('#modal [data-bo-up]').forEach(b=>b.onclick=()=>{ const i=+b.dataset.boUp; [list[i-1],list[i]]=[list[i],list[i-1]]; draw(); });
-    document.querySelectorAll('#modal [data-bo-dn]').forEach(b=>b.onclick=()=>{ const i=+b.dataset.boDn; [list[i+1],list[i]]=[list[i],list[i+1]]; draw(); });
-    makeSortable($('#boList'), order=>{ list = order.map(id=>list.find(x=>x.id===id)).filter(Boolean); draw(); });
+      </div>`).join('')}</div>`; }).join('') || '<div class="cash-empty">No titles here yet.</div>';
+    const move = (id, d) => { const x = list.find(v=>v.id===id), mine = list.filter(v=>catOfBook(v)===catOfBook(x)), j = mine.indexOf(x) + d;
+      if(j<0 || j>=mine.length) return; const a = list.indexOf(x), b = list.indexOf(mine[j]); [list[a], list[b]] = [list[b], list[a]]; draw(); };
+    document.querySelectorAll('#modal [data-bo-up]').forEach(b=>b.onclick=()=>move(b.dataset.boUp, -1));
+    document.querySelectorAll('#modal [data-bo-dn]').forEach(b=>b.onclick=()=>move(b.dataset.boDn, 1));
+    document.querySelectorAll('#boList .bo-grp').forEach(g=>makeSortable(g, order=>{
+      const cat = g.dataset.cat, moved = order.map(id=>list.find(x=>x.id===id)).filter(Boolean);
+      let n = 0; list = list.map(x=>catOfBook(x)===cat ? moved[n++] : x); draw(); }));
   }
   placePickModal({title:'Book Order', kinds, dropdowns:true, seasonOpt:true,
     drawBody(kind, p, st){
@@ -27907,7 +28053,7 @@ document.addEventListener('click',e=>{
   }
   if(a==='shoutside'){ shipOutsideModal(); return; }
   if(a==='seasonxfer' || a==='xfer'){ transferStockModal(); return; }
-  if(a==='stockorder'){ stockOrderModal(); return; }
+  if(a==='stockorder'){ TITLES_ON ? titlesModal() : stockOrderModal(); return; }
   if(a==='bookorder'){ bookOrderModal(); return; }
   if(a==='activity'){ activityModal(); return; }
   if(a==='viewmode'){ setViewMode(document.body.classList.contains('list-view') ? 'cards' : 'list'); return; }

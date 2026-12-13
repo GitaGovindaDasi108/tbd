@@ -246,7 +246,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b411';
+var SERVER_BUILD = 'b412';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -9107,8 +9107,27 @@ function bookOrder_() {
   return o;
 }
 
+/* The app's standard titles, with any new name or section given them in the
+   app (b412, Gita: "this should also be where we can edit titles of books").
+   One _meta row, 'bookEdits' = {id: {name, cat}}, so a rename writes one row. */
+function bookEdits_() {
+  var raw = getMeta_('bookEdits', '');
+  if (!raw) return {};
+  try { var o = typeof raw === 'string' ? JSON.parse(raw) : raw; return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; }
+}
+function stdBooks_() {
+  var ed = bookEdits_();
+  if (!Object.keys(ed).length) return BOOKS;
+  return BOOKS.map(function (b) {
+    var e = ed[b.id]; if (!e) return b;
+    var c = {}; Object.keys(b).forEach(function (k) { c[k] = b[k]; });
+    if (e.name) c.name = String(e.name);
+    if (e.cat) c.cat = normCat_(e.cat);
+    return c;
+  });
+}
 function allBooks_() {
-  if (!_bookMemo) _bookMemo = BOOKS.concat(customBooks_());
+  if (!_bookMemo) _bookMemo = stdBooks_().concat(customBooks_());
   return _bookMemo;
 }
 
@@ -9302,7 +9321,17 @@ function doRenameBook(p) {
   var bSet = { name: name };
   if (p.cat) bSet.cat = normCat_(p.cat);
   var found = dbUpdate_('_custombooks', { id: id }, bSet);
-  if (!found) throw new Error('That is one of the standard titles and cannot be renamed.');
+  if (!found) {
+    // A standard title (b412): its new name and section are kept in one _meta row.
+    var std = BOOKS.filter(function (b) { return b.id === id; })[0];
+    if (!std) throw new Error('That title is not in the catalogue.');
+    var ed = bookEdits_(), e = {};
+    if (name !== std.name) e.name = name;
+    var cat = bSet.cat || (ed[id] && ed[id].cat) || '';
+    if (cat && cat !== std.cat) e.cat = cat;
+    if (Object.keys(e).length) ed[id] = e; else delete ed[id];
+    setMeta_('bookEdits', JSON.stringify(ed));
+  }
   bookMemoClear_();
   markDirtyRegions_(regionsTouchedByBook_(partnerOfBook_(id)));
 }
