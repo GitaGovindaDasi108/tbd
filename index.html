@@ -149,7 +149,7 @@ header.masthead{
 /* b397 (practice): each level of the headline in its own colour. */
 .title-block h1.h1-lvl .lv{white-space:normal;text-shadow:0 1px 2px rgba(80,30,0,.35)}
 .title-block h1.h1-lvl .lv-hq,.title-block h1.h1-lvl .lv-season{color:#FFF1A6}
-.title-block h1.h1-lvl .lv-region{color:#C4F5DF}
+.title-block h1.h1-lvl .lv-region{color:#E8F0D2}   /* b402 (Gita, 13 Dec): softer, between the yellow and white */
 .title-block h1.h1-lvl .lv-event{color:#FFFFFF}   /* b400 (Gita, 13 Dec): not purple; white */
 .title-block h1.h1-lvl .lv-sep{color:#FFE7B8;opacity:.75}
 .mantra{font-family:'Marcellus',serif;font-style:italic;font-size:clamp(11px,1.6vw,14px);
@@ -2858,7 +2858,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b400</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b402</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="bell" id="bellBtn" type="button" title="Notifications" aria-label="Notifications" style="display:none"><span aria-hidden="true">🔔</span><span class="bell-n" id="bellN" hidden></span></button>
@@ -20957,8 +20957,13 @@ function placeMetaBind(kind, nameSel, selfId, parent){
     const filed = st.cur && st.cur.seriesOwn ? st.cur.series : '';
     let m = repeatMatch(kind, nameEl.value, selfId);
     if(m && m.series===filed) m = null;                   // already filed with it
-    // By name first; otherwise by dates near another year's.
-    const opts = m ? [m] : (filed ? [] : repeatByDates(kind, ($('#pmFrom')||{}).value, selfId, ''));
+    /* b401 (Gita, 13 Dec): only when the name is similar AND the dates are
+       near another year's (within two weeks), never on one of them alone. */
+    if(m){
+      const near = repeatByDates(kind, ($('#pmFrom')||{}).value, selfId, '').find(o=>o.series===m.series);
+      m = near ? {series:m.series, items:near.items} : null;
+    }
+    const opts = m ? [m] : [];
     const sig = opts.map(o=>o.series).join('|');
     if(!opts.length){ box.hidden = true; st.ask = null; return; }
     if(!st.ask || st.ask.sig!==sig) st.answer = null;
