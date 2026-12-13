@@ -2575,6 +2575,14 @@ table.srep thead th{white-space:normal;line-height:1.15;vertical-align:bottom}
 .srx-words{font-size:13px;font-style:italic;text-align:right;margin:2px 0 6px}
 .srx-sign{display:flex;flex-direction:column;align-items:flex-end;margin-top:22px;font-size:13px;gap:26px}
 .srx-signline{border-top:1px solid #999;padding-top:3px;min-width:150px;text-align:center}
+.srx-sign:has(.srx-sigbox){gap:2px}
+.srx-sigbox{display:flex;flex-direction:column;align-items:center;min-width:150px}
+.srx-sigimg{display:block;width:150px;height:50px;object-fit:contain}
+.srx-sigby{font-size:10px;color:#666}
+.sig-wrap{position:relative;border:1.5px dashed var(--line-d);border-radius:10px;background:#fff;max-width:100%;aspect-ratio:3/1;overflow:hidden}
+.sig-wrap canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.sig-now{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.sig-now[hidden]{display:none}
 .srx-foot{flex-wrap:wrap}
 @media print{
   body.srx-printing > *:not(#overlay){display:none !important}
@@ -2858,7 +2866,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b402</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b403</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="bell" id="bellBtn" type="button" title="Notifications" aria-label="Notifications" style="display:none"><span aria-hidden="true">🔔</span><span class="bell-n" id="bellN" hidden></span></button>
@@ -4799,6 +4807,7 @@ function youModal(){
       </div>
       <div class="cost-acts"><button type="button" class="btn btn-primary btn-sm" id="myContactSave">Save</button></div>
       <div class="hint">When a form is sent to you, or you fill one in, these are filled in for you.</div>
+      ${RCPT_ON ? sigPadHTML() : ''}
       ${usable.length > 1 ? `<div class="cash-sub">Working as</div>
         ${usable.map(g=>`<label class="ppl-pick"><input type="radio" name="actAs" value="${esc(g.id)}" ${cur && cur.id===g.id?'checked':''}>
           <span>${grantLine(g)}</span></label>`).join('')}
@@ -4820,6 +4829,7 @@ function youModal(){
       $('#modalErr').textContent = ''; toast('Saved'); }
     catch(e){ $('#modalErr').textContent = e.message; }
   });
+  if(RCPT_ON) sigPadBind();
   document.querySelectorAll('#modal input[name="actAs"]').forEach(r=>r.addEventListener('change', ()=>{
     ACTING.set(r.value);
     // Another role sees another part of the tour: start afresh from the server.
@@ -8786,6 +8796,46 @@ function rcptMembers(id, bundle){
    once Gita gives them; an empty one is left off. */
 const RCPT_SELLER = { name:'', addr:'', taxId:'' };
 const RCPT_HSN = '4901';
+/* b403 (Gita, 13 Dec; practice): an electronic signature on receipts, set in
+   each person's own Profile (pref 'sig' = {on, img}). The receipt carries the
+   signature of whoever issues it. */
+const mySig = () => { const g = ME && ME.prefs && ME.prefs.sig; return g && g.on && /^data:image\/png;base64,/.test(g.img||'') ? g : null; };
+function sigPadHTML(){
+  const g = (ME && ME.prefs && ME.prefs.sig) || {};
+  return `<div class="cash-sub">Signature for receipts</div>
+    <label class="ppl-pick"><input type="checkbox" id="sigOn" ${g.on ? 'checked' : ''}> <span>Sign the receipts I issue</span></label>
+    <div class="sig-wrap"><canvas id="sigPad" width="600" height="200" aria-label="Sign here"></canvas>
+      ${g.img ? `<img id="sigNow" class="sig-now" src="${esc(g.img)}" alt="Your signature">` : ''}</div>
+    <div class="hint" id="sigHint">${g.img ? 'Your saved signature is shown. Sign in the box to replace it.' : 'Sign in the box with your finger or mouse.'}</div>
+    <div class="cost-acts"><button type="button" class="btn btn-ghost btn-sm" id="sigClear">Clear</button>
+      <button type="button" class="btn btn-primary btn-sm" id="sigSave">Save signature</button></div>`;
+}
+function sigPadBind(){
+  const c = $('#sigPad'); if(!c) return;
+  const x = c.getContext('2d'); let down = false, drew = false, last = null;
+  x.lineWidth = 4; x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = '#1b2a5a';
+  const at = e => { const b = c.getBoundingClientRect(); return [(e.clientX - b.left) * c.width / b.width, (e.clientY - b.top) * c.height / b.height]; };
+  c.addEventListener('pointerdown', e=>{ down = true; last = at(e); c.setPointerCapture(e.pointerId); const n = $('#sigNow'); if(n) n.hidden = true; e.preventDefault(); });
+  c.addEventListener('pointermove', e=>{ if(!down) return; const p = at(e); x.beginPath(); x.moveTo(last[0], last[1]); x.lineTo(p[0], p[1]); x.stroke(); last = p; drew = true; e.preventDefault(); });
+  ['pointerup','pointercancel','pointerleave'].forEach(k=>c.addEventListener(k, ()=>{ down = false; }));
+  $('#sigClear').addEventListener('click', ()=>{ x.clearRect(0, 0, c.width, c.height); drew = false; const n = $('#sigNow'); if(n) n.hidden = true; });
+  const save = async (v, msg) => {
+    try{ const r = await post({action:'setMyPref', key:'sig', value:v}); if(r && r.result) ME = r.result; $('#modalErr').textContent = ''; toast(msg); }
+    catch(e){ $('#modalErr').textContent = e.message; }
+  };
+  $('#sigSave').addEventListener('click', ()=>{
+    const old = (ME.prefs||{}).sig || {}, n = $('#sigNow');
+    // Kept small (300 × 100), so it saves as one short setting.
+    const small = () => { const o = document.createElement('canvas'); o.width = 300; o.height = 100; o.getContext('2d').drawImage(c, 0, 0, 300, 100); return o.toDataURL('image/png'); };
+    const img = drew ? small() : (n && !n.hidden ? old.img : '');
+    if(!img){ $('#modalErr').textContent = 'Sign in the box first.'; return; }
+    save({on: $('#sigOn').checked, img}, 'Signature saved');
+  });
+  $('#sigOn').addEventListener('change', ()=>{
+    const old = (ME.prefs||{}).sig || {};
+    if(old.img) save({on: $('#sigOn').checked, img: old.img}, $('#sigOn').checked ? 'Your receipts will be signed' : 'Your receipts will not be signed');
+  });
+}
 function rcptAmt(n, cur){
   n = Math.round((Number(n)||0)*100)/100;
   if(cur==='INR') return '₹' + n.toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2});
@@ -8863,7 +8913,7 @@ function rcptHTML(members){
     ${partial ? row('Amount Paid', esc(rcptMoneyOf(rcptSum(legs(one))))) : ''}
     ${pending ? row('Balance Due', esc(owed)) : ''}
     <div class="srx-thanks">Thank you!</div>
-    <div class="srx-sign"><span>${S.name ? 'For ' + esc(S.name) : ''}</span><span class="srx-signline">Authorised Signatory</span></div>
+    <div class="srx-sign"><span>${S.name ? 'For ' + esc(S.name) : ''}</span>${(()=>{ const g = mySig(); return g ? `<span class="srx-sigbox"><img class="srx-sigimg" src="${esc(g.img)}" alt="Signature"><span class="srx-sigby">Signed electronically by ${esc(ME.name||'')}</span></span>` : ''; })()}<span class="srx-signline">Authorised Signatory</span></div>
   </div>`;
 }
 // The receipt as plain words for WhatsApp, email or copying — read off the
@@ -8873,7 +8923,7 @@ function rcptText(){
   const vis = el => el.style.display !== 'none';
   const tx = el => el && vis(el) ? el.textContent.replace(/\s+/g, ' ').trim() : '';
   const out = [];
-  c.querySelectorAll('.srx-sname, .srx-saddr, .srx-title, .srx-row, .srx-tbl tbody tr, .srx-words, .srx-thanks').forEach(el=>{
+  c.querySelectorAll('.srx-sname, .srx-saddr, .srx-title, .srx-row, .srx-tbl tbody tr, .srx-words, .srx-thanks, .srx-sigby').forEach(el=>{
     if(!vis(el)) return;
     if(el.classList.contains('srx-row')){
       const kt = tx(el.querySelector('.srx-k')), vt = tx(el.querySelector('.srx-v'));
