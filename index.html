@@ -2541,6 +2541,29 @@ table.srep thead th{white-space:normal;line-height:1.15;vertical-align:bottom}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 #toast.err{background:var(--clay)}
 #toast.editing{pointer-events:auto}
+/* Receipts (b393, practice) */
+#toast.srx-toast{pointer-events:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;width:max-content}
+.srx-tbtn{background:#FFF3DE;color:var(--plum);border:0;border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer}
+.srx-card{background:#fff;border:1px solid var(--line,#e5dccd);border-radius:10px;padding:14px 16px;max-width:420px;margin:0 auto}
+.srx-title{font-size:18px;font-weight:700;text-align:center;margin-bottom:10px}
+.srx-row{display:flex;justify-content:space-between;gap:12px;padding:3px 0;font-size:14px}
+.srx-k{color:var(--muted,#7a6f66);flex-shrink:0;white-space:nowrap}
+.srx-line .srx-k{flex-shrink:1;white-space:normal;overflow-wrap:anywhere}
+.srx-line .srx-v{flex-shrink:0;white-space:nowrap}
+.srx-v{text-align:right;min-width:0;overflow-wrap:anywhere}
+.srx-lines{border-top:1px solid var(--line,#e5dccd);border-bottom:1px solid var(--line,#e5dccd);margin:8px 0;padding:6px 0}
+.srx-line .srx-k{color:inherit}
+.srx-total{font-weight:700}
+.srx-thanks{text-align:center;margin-top:12px}
+.srx-foot{flex-wrap:wrap}
+@media print{
+  body.srx-printing > *:not(#overlay){display:none !important}
+  body.srx-printing #overlay{position:static;background:none;padding:0}
+  body.srx-printing #modal > *:not(.m-body){display:none !important}
+  html:has(body.srx-printing), body.srx-printing{background:#fff !important}
+  body.srx-printing #modal{box-shadow:none;border:0;max-width:none;background:#fff}
+  body.srx-printing .srx-card{border:0}
+}
 /* A reimbursement link's page (b254): the form alone. */
 body.reimb-mode main, body.reimb-mode .util-bar > :not(.status), body.reimb-mode #sideNav, body.reimb-mode #snFab{display:none !important}
 body.reimb-mode #overlay .modal h3 button.x{display:none}
@@ -2815,7 +2838,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b392</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b393</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="bell" id="bellBtn" type="button" title="Notifications" aria-label="Notifications" style="display:none"><span aria-hidden="true">🔔</span><span class="bell-n" id="bellN" hidden></span></button>
@@ -8655,6 +8678,9 @@ function logItemHTML(x, opts){
 
   // What the book cost and what it made (b320, practice, Finance only).
   bcDetail(x, isDon).forEach(d=>det.push(d));
+  // A receipt for this sale (b393, practice).
+  if(RCPT_ON && (x._bundle ? (x._members||[]).some(rcptSale) : rcptSale(x)))
+    det.push(['Receipt', `<button class="btn btn-ghost btn-sm" data-act="receipt" ${x._bundle ? `data-bundle="${esc(x.bundle||(x._members[0]||{}).bundle||'')}"` : `data-id="${esc(x.saleId)}"`}>🧾 Issue Receipt</button>`]);
 
   const bAttr = x._bundle ? ` data-bundle="${x.bundle}"` : '';
   const idAttr = `data-id="${x.saleId}"${bAttr}`;
@@ -8685,6 +8711,103 @@ function logItemHTML(x, opts){
       ${det.map(d=>`<div><span class="k">${d[0]}</span> <span class="v">${d[1]}</span></div>`).join('')}
     </div>
   </div>`;
+}
+
+/* ---- Receipts for a sale (b393, practice first; Gita, 13 Dec 2026: "a
+   receipts function built into the sales flow ... issue a receipt based on
+   each sale"). Built from the sale as it is saved: nothing new is written to
+   the server, so it costs no Cloudflare rows. Offered right after a sale is
+   recorded (the "Sale recorded" note carries a 🧾 Receipt button) and on every
+   sale's drop-down in the Sales Log, for one book or several. */
+const RCPT_ON = PRACTICE;
+const rcptSale = x => !!x && (x.type==='SALE' || x.type==='PREORDER') && !isUncat(x);
+function rcptMembers(id, bundle){
+  const all = STATE.sales || [];
+  return bundle ? all.filter(x=>x.bundle===bundle) : all.filter(x=>x.saleId===id);
+}
+// "20 € + 5 $" from a list of legs (a gift has no money, so it says Gift).
+function rcptMoney(L){
+  const m = {}; L.forEach(l=>{ if(l.amt) m[l.cur] = (m[l.cur]||0) + l.amt; });
+  const k = Object.keys(m);
+  return k.length ? k.map(c=>`${fmt(Math.round(m[c]*100)/100, c)} ${CUR_SYM[c]||c}`).join(' + ')
+    : (L.some(l=>l.type==='Gift') ? 'Gift' : '');
+}
+function rcptHTML(members){
+  const one = members.length > 1 ? groupBundles(members).find(x=>x._bundle) || members[0] : members[0];
+  const lines = [], at = {};
+  members.forEach(m=>{
+    if(m.type==='DONATION'){ lines.push({name:'Donation', n:0, legs:legs(m)}); return; }
+    const pre = m.type==='PREORDER' && !m.delivered;
+    const k = m.bookId + (pre ? '|pre' : '');
+    if(!at[k]){ at[k] = {name:bookById(m.bookId).name + (pre ? ' (pre-order)' : ''), n:0, legs:[]}; lines.push(at[k]); }
+    at[k].n++; at[k].legs = at[k].legs.concat(legs(m));
+  });
+  const ts = one.ts ? new Date(one.ts) : null;
+  const date = ts && !isNaN(ts) ? ts.toLocaleDateString(LOCALE, {day:'numeric', month:'long', year:'numeric'}) : '';
+  const no = String(one.bundle || one.saleId || '').toUpperCase();
+  const pending = !isPaid(one), partial = isPartial(one);
+  const owed = dueParts(one).map(d=>`${fmt(d.amt, d.cur)} ${CUR_SYM[d.cur]||d.cur}`).join(' + ');
+  const row = (k, v, cls) => `<div class="srx-row${cls ? ' ' + cls : ''}"><span class="srx-k">${k}</span><span class="srx-v">${v}</span></div>`;
+  return `<div class="srx-card" id="srxCard">
+    <div class="srx-title">Receipt</div>
+    ${row('Receipt no.', esc(no))}
+    ${date ? row('Date', esc(date)) : ''}
+    ${row('Place', esc(locNameFull(one.location)))}
+    ${one.name ? row('Received from', esc(one.name)) : ''}
+    <div class="srx-lines">${lines.map(l=>row(esc(l.name) + (l.n > 1 ? ' × ' + l.n : ''), esc(rcptMoney(l.legs)), 'srx-line')).join('')}</div>
+    ${row('Total', esc(totalLabel(one)), 'srx-total')}
+    ${!pending || partial ? row('Paid with', esc(payLabel(one))) : ''}
+    ${pending ? row('Still to pay', esc(owed)) : ''}
+    <div class="srx-thanks">Thank you!</div>
+  </div>`;
+}
+// The receipt as plain words for WhatsApp, email or copying — read off the
+// window itself, so any wording changed with the pencils goes out as shown.
+function rcptText(){
+  const c = $('#srxCard'); if(!c) return '';
+  const vis = el => el.style.display !== 'none';
+  const out = [];
+  c.querySelectorAll('.srx-title, .srx-row, .srx-thanks').forEach(el=>{
+    if(!vis(el)) return;
+    if(el.classList.contains('srx-row')){
+      const k = el.querySelector('.srx-k'), v = el.querySelector('.srx-v');
+      const kt = k && vis(k) ? k.textContent.trim() : '', vt = v && vis(v) ? v.textContent.trim() : '';
+      if(kt || vt) out.push(kt && vt ? kt + ': ' + vt : kt || vt);
+    } else { const t = el.textContent.trim(); if(t) out.push(el.classList.contains('srx-title') ? '*' + t + '*' : t); }
+  });
+  return out.join('\n');
+}
+function receiptModal(id, bundle){
+  const members = rcptMembers(id, bundle);
+  if(!members.length){ toast('That sale is no longer here.', true); return; }
+  const phone = String(members[0].phone||'').replace(/\D/g,'');
+  openModal(`${mHead('Receipt')}
+    <div class="m-body">${rcptHTML(members)}</div>
+    <div class="m-foot srx-foot">
+      <button type="button" class="btn btn-ghost btn-sm" data-srx="wa">WhatsApp${phone ? ' to buyer' : ''}</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-srx="mail">Email</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-srx="copy">Copy</button>
+      <button type="button" class="btn btn-primary btn-sm" data-srx="print">Print / Save PDF</button>
+    </div>`);
+  $('#modal').dataset.srxPhone = phone;
+}
+document.addEventListener('click', e=>{
+  const b = e.target.closest('[data-srx]'); if(!b) return;
+  if(typeof EDIT_WORDING !== 'undefined' && EDIT_WORDING) return;
+  const t = rcptText(), k = b.dataset.srx;
+  if(k==='wa') window.open('https://wa.me/' + ($('#modal').dataset.srxPhone||'') + '?text=' + encodeURIComponent(t), '_blank', 'noopener');
+  else if(k==='mail') location.href = 'mailto:?subject=' + encodeURIComponent((t.split('\n')[0]||'Receipt').replace(/\*/g,'')) + '&body=' + encodeURIComponent(t.replace(/\*/g,''));
+  else if(k==='copy') (navigator.clipboard ? navigator.clipboard.writeText(t.replace(/\*/g,'')) : Promise.reject())
+    .then(()=>toast('Receipt copied'), ()=>toast('Could not copy on this device', true));
+  else if(k==='print'){ document.body.classList.add('srx-printing'); setTimeout(()=>{ window.print(); document.body.classList.remove('srx-printing'); }, 50); }
+});
+// "Sale recorded" with a 🧾 Receipt button beside it, for a few seconds.
+function toastReceipt(msg, id, bundle){
+  if(!RCPT_ON){ toast(msg); return; }
+  const t = $('#toast');
+  t.innerHTML = `<span>${esc(msg)}</span> <button type="button" class="srx-tbtn" data-act="receipt" ${bundle ? `data-bundle="${esc(bundle)}"` : `data-id="${esc(id)}"`}>🧾 Receipt</button>`;
+  t.className = 'show srx-toast';
+  clearTimeout(toast._t); toast._t = setTimeout(()=>t.className='', 8000);
 }
 
 /* ---- What each book cost (b320, practice first; Gita, 2026-10-29) ----
@@ -10932,7 +11055,8 @@ function saleModal(opts){
               comments:'Extra paid on a 1 book sale, counted as a donation'}, legFields(sp.don)));
             invAdd(st,loc,opts.bookId,-1);
           },
-          'Sale recorded, with '+fmt(extraDon, L[0].cur)+' '+(CUR_SYM[L[0].cur]||L[0].cur)+' as a donation');
+          null);
+        toastReceipt('Sale recorded, with '+fmt(extraDon, L[0].cur)+' '+(CUR_SYM[L[0].cur]||L[0].cur)+' as a donation', '', bundleId);
         return;
       }
       commit({action:'sell',saleId:id,location:loc,bookId:opts.bookId,isPreorder:isPre,legs:L,
@@ -10945,7 +11069,8 @@ function saleModal(opts){
             delivered:!isPre,name,phone,comments,fulfilBy}, legFields(L)));
           if(!isPre) invAdd(st,loc,opts.bookId,-1);
         },
-        isPre?'Pre-order recorded':'Sale recorded');
+        null);
+      toastReceipt(isPre?'Pre-order recorded':'Sale recorded', id, '');
     }
   });
 }
@@ -11526,7 +11651,9 @@ function bundleModal(edit){
           type:'DONATION',bookId:'',qty:0,pending:false,paid:true,dueamt:0,duecur:'',name,phone,
           comments:'Extra paid on a '+n+' book sale, counted as a donation',bundle:bundleId,usdActual:usdParts[items.length]}, seller, legFields(xsp.don)));
       },
-      (edit? (n+' books updated') : (n+' books recorded')) + (extraDon>0 ? ', with '+fmt(extraDon, L[0].cur)+' '+(CUR_SYM[L[0].cur]||L[0].cur)+' as a donation' : ''));
+      null);
+    { const msg = (edit? (n+' books updated') : (n+' books recorded')) + (extraDon>0 ? ', with '+fmt(extraDon, L[0].cur)+' '+(CUR_SYM[L[0].cur]||L[0].cur)+' as a donation' : '');
+      if(edit) toast(msg); else toastReceipt(msg, '', bundleId); }
   });
 }
 
@@ -27900,6 +28027,7 @@ document.addEventListener('click',e=>{
     bundleModal({bundle, members});
     return;
   }
+  if(a==='receipt'){ receiptModal(t.dataset.id, t.dataset.bundle); return; }
   if(a==='editsale'){
     const s=(STATE.sales||[]).find(x=>x.saleId===t.dataset.id); if(!s)return;
     if(s.type==='DONATION'){ donationModal(s); return; }
