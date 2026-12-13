@@ -246,7 +246,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b412';
+var SERVER_BUILD = 'b413';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -5194,6 +5194,7 @@ function readState() {
       }).sort(function (a, b) { return a.sort - b.sort; }),
     qrOrder: qrOrderAll_(),
     openStock: openStockAll_(),
+    stockMarks: stockMarksAll_(),   // b413
     payTypes: tourPayTypes_(),
     closeDrafts: closeDrafts_(),
     rates: (function () { var r = getRates_();
@@ -9275,6 +9276,23 @@ function openStockAll_() {
   });
   return out;
 }
+/* Stock Markers (b413, practice; Gita, 13 Dec: "Set opening stock should be 'Set Stock Marker'. I
+   should be able to set multiple markers and name them. Opening stock for Delhi, Stock for Delhi
+   day 2, Day 3"). The opening one stays in "openStk:<place>" (id 'open'); each other marker is one
+   _meta row of its own, "stkMark:<place>:<id>" = {n, d, o, l}, so a save writes one row. */
+function stockMarksAll_() {
+  var out = {};
+  objectsOf_('_meta').forEach(function (r) {
+    var k = String(r.key || ''), place = '', id = '';
+    if (k.indexOf('openStk:') === 0) { place = k.slice(8); id = 'open'; }
+    else if (k.indexOf('stkMark:') === 0) { var rest = k.slice(8), i = rest.lastIndexOf(':'); if (i <= 0) return; place = rest.slice(0, i); id = rest.slice(i + 1); }
+    else return;
+    var v; try { v = JSON.parse(String(r.value || '')); } catch (e) { return; }
+    if (!v || typeof v !== 'object') return;
+    (out[place] = out[place] || []).push({ id: id, n: String(v.n || ''), d: String(v.d || ''), o: v.o || {}, l: v.l || {} });
+  });
+  return out;
+}
 function openStockClean_(m) {
   var out = {};
   Object.keys(m || {}).forEach(function (b) {
@@ -9296,11 +9314,22 @@ function doOpenStock(p) {
   if (!place) throw new Error('Choose a place first.');
   if (!(place === HQ_ID || regionById_(place) || eventById_(place) || seasonById_(place))) throw new Error('That place is no longer listed.');
   var d = /^\d{4}-\d{2}-\d{2}$/.test(String(p.date || '')) ? String(p.date) : '';
+  // b413: which marker ('open' = the opening stock, kept where it always was), and its name.
+  var mark = String(p.mark || 'open').replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 24) || 'open';
+  var key = mark === 'open' ? 'openStk:' + place : 'stkMark:' + place + ':' + mark;
+  if (p.remove) {
+    if (mark === 'open') throw new Error('The opening stock cannot be taken away; set its numbers back instead.');
+    if (dbDelete_('_meta', { key: key })) markDirtyAll_();
+    return;
+  }
+  var n = String(p.name || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  if (mark !== 'open' && !n) throw new Error('Give the marker a name, e.g. Day 2.');
   var v = { d: d, o: openStockClean_(p.o), l: openStockClean_(p.l) };
+  if (n) v.n = n;
   var json = JSON.stringify(v);
   // Nothing changed: write nothing.
-  if (String(getMeta_('openStk:' + place, '')) === json) return;
-  setMeta_('openStk:' + place, json);
+  if (String(getMeta_(key, '')) === json) return;
+  setMeta_(key, json);
   markDirtyAll_();
 }
 
@@ -11223,7 +11252,7 @@ function describe_(action, p, result, moves, who) {
     case 'orgSave':      d = { text: 'Changed the org chart' }; break;
     case 'qrSave':       d = { text: 'Changed a payment QR' }; break;
     case 'qrOrder':      d = { text: 'Changed the order of the payment QRs' }; break;
-    case 'openStock':    d = { text: 'Set the opening stock for ' + openStockPlaceName_(p.place) }; break;
+    case 'openStock':    d = { text: (p.remove ? 'Took away the stock marker “' + String(p.name || '') + '” for ' : p.mark && p.mark !== 'open' ? 'Set the stock marker “' + String(p.name || '') + '” for ' : 'Set the opening stock for ') + openStockPlaceName_(p.place) }; break;
     case 'setKey': case 'sellerLink': d = { text: 'Changed a share link' }; break;
     case 'setDriveFolder': case 'setSeasonFolder': d = { text: 'Changed where the spreadsheets are filed' }; break;
     case 'descriptionsSheet': d = { text: 'Made the AI Descriptions spreadsheet' }; break;
