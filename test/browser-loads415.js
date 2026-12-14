@@ -119,7 +119,19 @@ const API = 'http://api.test/';
       set(1, 'carrier', 'Scooter, Gopal'); set(1, 'dest', hd); set(1, 'q', '3', 'sr_en');
     }, hd);
     await pg.waitForTimeout(150);
-    t.push([w + 'px two loads, and what stays behind is shown (1 Sri Radha)', await pg.evaluate(() => document.querySelectorAll('#ldList .ld-card').length === 2 && /Sri Radha \(English\) 1/.test($('#ldSum').textContent))]);
+    // b424 (Gita, 14 Dec): the total is what was counted (9 Sri Radha); batch 2 suggests total − batch 1.
+    t.push([w + 'px b424: "Total books to transfer: 19" at the top', await pg.evaluate(() => /Total books to transfer: 19/.test($('#ldTot').textContent))]);
+    t.push([w + 'px b424: batch 2 suggests 9 − 6 = 3 Sri Radha in grey (Left column 3)', await pg.evaluate(() => {
+      const i = document.querySelector('#ldList [data-li="1"][data-lf="q"][data-b="sr_en"]');
+      return i.placeholder === '3' && document.querySelector('[data-ldavail="1:sr_en"]').textContent === '3' && document.querySelector('[data-ldleft="1:sr_en"]').textContent === '0'; })]);
+    t.push([w + 'px two batches carry everything counted, and the bottom says so (19 of 19)', await pg.evaluate(() => document.querySelectorAll('#ldList .ld-card').length === 2
+      && /Every book to transfer is in a batch/.test($('#ldSum').textContent) && /19 of 19/.test($('#ldSum').textContent))]);
+    // A third batch: total − (batch 1 + batch 2) = 0 left to suggest.
+    await pg.click('#ldAdd'); await pg.waitForTimeout(150);
+    t.push([w + 'px b424: a third batch suggests 9 − (6 + 3) = 0', await pg.evaluate(() => document.querySelector('#ldList [data-li="2"][data-lf="q"][data-b="sr_en"]').placeholder === '0')]);
+    await pg.evaluate(() => document.querySelector('[data-ldx="2"]').click()); await pg.waitForTimeout(150);
+    await pg.evaluate(() => { const set = (i, f, v) => { const el = document.querySelector(`#ldList [data-li="${i}"][data-lf="${f}"]`); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
+      set(0, 'carrier', 'White Innova, Madhava'); set(0, 'phone', '+91 90000 11111'); set(1, 'carrier', 'Scooter, Gopal'); });
     t.push([w + 'px …it fits', await fits(pg)]);
     await pg.screenshot({ path: shot('loads-' + w) });
     await pg.evaluate(() => $('#ldGo').click()); await pg.waitForTimeout(2500);

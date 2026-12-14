@@ -118,13 +118,13 @@ const API = 'http://api.test/';
     // 2. Return Journey in batches.
     await pg.evaluate(() => loadsModal('ev_k', null)); await pg.waitForTimeout(400);
     const b1 = await pg.evaluate(() => ({ head: $('#ldList .ld-h').textContent, here: /\bhere\b/.test([...document.querySelectorAll('#ldList .ld-row')].map(r => r.textContent).join(' ')), title: $('#modal').textContent }));
-    t.push([tag + ': batch 1 says how many books it is taking (' + b1.head.trim() + '), not what is at the event', /Batch 1/.test(b1.head) && /being taken/.test(b1.head) && !b1.here && !/\bload/i.test(b1.title)]);
+    t.push([tag + ': batch 1 says how many books it is taking (' + b1.head.trim() + '), not what is at the event', /Batch 1/.test(b1.head) && /in this batch/.test(b1.head) && !b1.here && !/\bload/i.test(b1.title)]);
     await pg.evaluate(() => { const el = document.querySelector('#ldList [data-li="0"][data-lf="q"][data-b="sr_en"]'); el.value = '9'; el.dispatchEvent(new Event('input', { bubbles: true })); });
     await pg.waitForTimeout(100);
     const n1 = await pg.evaluate(() => $('[data-ldn="0"]').textContent);
     await pg.click('#ldAdd'); await pg.waitForTimeout(150);
     const b2 = await pg.evaluate(() => { const el = document.querySelector('#ldList [data-li="1"][data-lf="q"][data-b="sr_en"]'); return { v: el.value, ph: el.placeholder, left: String(invQty('ev_k', 'sr_en') - 9) }; });
-    t.push([tag + ': batch 1 count follows what is typed (' + n1 + ')', /^1[89] books being taken$/.test(n1)]);
+    t.push([tag + ': batch 1 count follows what is typed (' + n1 + ')', /^1[89] books in this batch$/.test(n1)]);
     t.push([tag + ': "Add another batch": what is left of Sri Radha is suggested in grey, not filled in (' + JSON.stringify(b2) + ')', b2.v === '' && b2.ph === b2.left && Number(b2.left) > 0]);
     t.push([tag + ': …it fits', await fits(pg)]);
     await pg.screenshot({ path: shot('batches-' + w) });
