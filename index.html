@@ -2447,6 +2447,7 @@ input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-
 .ld-row{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:8px;align-items:center}
 .ld-t{min-width:0;overflow-wrap:anywhere;font-size:13.5px}.ld-have{font-size:12px;color:var(--muted)}
 .ld-n{font-size:12px;color:var(--muted);margin-left:6px}
+.ld-tot{font-size:15px;color:var(--plum);margin:0 0 6px}
 .ld-row input{width:64px;box-sizing:border-box}
 .srep-marks{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;justify-content:space-between;margin-bottom:6px}
 .srep-mk{flex:1 1 200px;min-width:0;margin:0}.srep-mk select{width:100%;max-width:100%}
@@ -2905,7 +2906,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b423</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b424</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="bell" id="bellBtn" type="button" title="Notifications" aria-label="Notifications" style="display:none"><span aria-hidden="true">🔔</span><span class="bell-n" id="bellN" hidden></span></button>
@@ -12668,49 +12669,89 @@ function loadsModal(loc, counts){
   const reg = currentRegion() || {};
   const titles = shelfBooks().filter(b=>invQty(loc, b.id) > 0);
   if(!titles.length){ toast('There are no books here to send.'); return; }
-  const start = {};
-  titles.forEach(b=>{ const n = counts && counts[b.id]!==undefined ? counts[b.id] : invQty(loc, b.id); if(n > 0) start[b.id] = Math.min(n, invQty(loc, b.id)); });
-  let loads = [{carrier:'', phone:'', dest:reg.whLoc || (dests[0]||{}).id || '', q:Object.assign({}, start)}];
-  const have = id => invQty(loc, id);
-  const sent = id => loads.reduce((t,L)=>t + (Number(L.q[id])||0), 0);
+  /* b424 (Gita, 14 Dec): laid out like Transfer Existing Stock. The total to
+     transfer is what was counted (or, without a count, what is here); each
+     batch's grey suggestion is that total less the batches above it:
+     batch 2 = total − batch 1, batch 3 = total − (batch 1 + batch 2). */
+  const total = {};
+  titles.forEach(b=>{ const n = counts && counts[b.id]!==undefined ? counts[b.id] : invQty(loc, b.id); total[b.id] = Math.max(0, Math.min(Number(n)||0, invQty(loc, b.id))); });
+  const shown = titles.filter(b=>total[b.id] > 0);
+  if(!shown.length){ toast('Nothing was counted to send.'); return; }
+  let loads = [{carrier:'', phone:'', dest:reg.whLoc || (dests[0]||{}).id || '', q:Object.assign({}, total)}];
+  const num = n => Number(n)||0;
+  const sent = id => loads.reduce((t,L)=>t + num(L.q[id]), 0);
+  const before = (i, id) => loads.reduce((t,L,j)=>t + (j<i ? num(L.q[id]) : 0), 0);
+  const suggest = (i, id) => Math.max(0, total[id] - before(i, id));
+  const inBatch = L => Object.values(L.q).reduce((t,n)=>t + num(n), 0);
+  const allTotal = shown.reduce((t,b)=>t + total[b.id], 0);
+  const plural = n => n + ' book' + (n===1 ? '' : 's');
   const read = () => document.querySelectorAll('#ldList [data-lf]').forEach(el=>{
     const L = loads[Number(el.dataset.li)]; if(!L) return; const f = el.dataset.lf;
-    if(f==='q') L.q[el.dataset.b] = el.value==='' ? 0 : Math.max(0, Math.round(Number(el.value)||0)); else L[f] = el.value; });
-  function sumHTML(){
-    const over = titles.filter(b=>sent(b.id) > have(b.id)), left = titles.filter(b=>sent(b.id) < have(b.id));
-    return (over.length ? `<div class="warn">More than there is here: ${over.map(b=>esc(b.name) + ' (' + sent(b.id) + ' of ' + have(b.id) + ')').join(', ')}</div>` : '')
-      + (left.length ? `<div class="hint">Staying here for now: ${left.map(b=>esc(b.name) + ' ' + (have(b.id) - sent(b.id))).join(', ')}</div>` : '<div class="hint ld-all">✓ Every book here is in a batch.</div>');
+    if(f==='q') L.q[el.dataset.b] = el.value==='' ? 0 : Math.max(0, Math.round(num(el.value))); else L[f] = el.value; });
+  const kindOf = b => catOfBook(b);
+  function footHTML(){
+    const by = k => shown.filter(b=>kindOf(b)===k).reduce((t,b)=>t + sent(b.id), 0);
+    return `<div class="bulk-foot totals3">
+        <div><span class="tl">Big Books</span><b>${by('big')}</b></div>
+        <div><span class="tl">Other</span><b>${by('other')}</b></div>
+        <div><span class="tl">Adventures</span><b>${by('aotm')}</b></div>
+        <div class="all"><span class="tl">In batches</span><b>${shown.reduce((t,b)=>t + sent(b.id), 0)} of ${allTotal}</b></div>
+      </div>`;
   }
-  /* b422 (Gita, 14 Dec): each batch shows the books it is taking, not the
-     total at the event; a new batch suggests what is still left, in grey, as a
-     placeholder, so it is only counted once someone types it. */
-  const inBatch = L => Object.values(L.q).reduce((t,n)=>t + (Number(n)||0), 0);
-  const leftFor = (i, id) => Math.max(0, have(id) - loads.reduce((t,L,j)=>t + (j<i ? (Number(L.q[id])||0) : 0), 0));
-  const bHead = (L, i) => `<b>Batch ${i+1}</b> <span class="ld-n" data-ldn="${i}">${inBatch(L)} book${inBatch(L)===1?'':'s'} being taken</span>`;
+  function sumHTML(){
+    const over = shown.filter(b=>sent(b.id) > total[b.id]), left = shown.filter(b=>sent(b.id) < total[b.id]);
+    return footHTML() + (over.length ? `<div class="warn">More than the total to transfer: ${over.map(b=>esc(b.name) + ' (' + sent(b.id) + ' of ' + total[b.id] + ')').join(', ')}</div>` : '')
+      + (left.length ? `<div class="hint">Not in a batch yet: ${left.map(b=>esc(b.name) + ' ' + (total[b.id] - sent(b.id))).join(', ')}</div>` : '<div class="hint ld-all">✓ Every book to transfer is in a batch.</div>');
+  }
+  const cols = 'minmax(96px,1fr) 50px 64px 50px';
+  function tableHTML(L, i){
+    const row = b => `<div class="xf-row" style="grid-template-columns:${cols}">
+        <div class="bn ${isAotm(b)?'aotm':''}">${bookTitleHTML(b)}</div>
+        <div class="num" data-ldavail="${i}:${esc(b.id)}">${suggest(i, b.id)}</div>
+        <div><input class="xf-in" type="number" min="0" step="1" inputmode="numeric" data-li="${i}" data-lf="q" data-b="${esc(b.id)}" value="${L.q[b.id] || ''}" placeholder="${i ? suggest(i, b.id) : 0}"></div>
+        <div class="num next" data-ldleft="${i}:${esc(b.id)}">${suggest(i, b.id) - num(L.q[b.id])}</div></div>`;
+    const grouped = CATS.map(k=>{ const mine = shown.filter(b=>kindOf(b)===k);
+      return mine.length ? `<div class="bulk-sec">${esc(CAT_LABEL[k])}</div>` + mine.map(row).join('') : ''; }).join('');
+    return `<div class="xf-scroll"><div class="xf">
+      <div class="xf-row xf-head" style="grid-template-columns:${cols}"><span>Title</span><span>${i ? 'To Go' : 'Total'}</span><span>Move</span><span>Left</span></div>
+      ${grouped}</div></div>`;
+  }
+  const bHead = (L, i) => `<b>Batch ${i+1}</b> <span class="ld-n" data-ldn="${i}">${plural(inBatch(L))} in this batch</span>`;
   function draw(){
+    $('#ldTot').innerHTML = `Total books to transfer: <b>${allTotal}</b>`;
     $('#ldList').innerHTML = loads.map((L,i)=>`<div class="ld-card">
         <div class="ld-h"><span>${bHead(L, i)}</span>${loads.length>1 ? `<button type="button" class="sp-x" data-ldx="${i}" title="Take this batch away">✕</button>` : ''}</div>
-        <div class="row2"><div class="field"><label>Car or carrier</label><input type="text" maxlength="60" data-li="${i}" data-lf="carrier" value="${esc(L.carrier)}" placeholder="e.g. White Innova, Madhava"></div>
-          <div class="field"><label>Phone (optional)</label><input type="tel" maxlength="30" data-li="${i}" data-lf="phone" value="${esc(L.phone)}" placeholder="+91 98765 43210"></div></div>
-        <div class="field"><label>Going to</label><select data-li="${i}" data-lf="dest">${dests.map(d=>`<option value="${esc(d.id)}" ${d.id===L.dest?'selected':''}>${esc(d.name)}</option>`).join('')}</select></div>
-        <div class="ld-rows">${titles.map(b=>`<label class="ld-row"><span class="ld-t ${catOfBook(b)}">${esc(b.name)}</span>
-          <input type="number" min="0" step="1" inputmode="numeric" data-li="${i}" data-lf="q" data-b="${esc(b.id)}" value="${L.q[b.id] || ''}" placeholder="${i ? leftFor(i, b.id) : 0}"></label>`).join('')}</div>
+        <div class="field"><label>Transfer To</label><select data-li="${i}" data-lf="dest">${dests.map(d=>`<option value="${esc(d.id)}" ${d.id===L.dest?'selected':''}>${esc(d.name)}</option>`).join('')}</select></div>
+        <div class="row2"><div class="field"><label>Name of Devotee Courier</label><input type="text" maxlength="60" data-li="${i}" data-lf="carrier" value="${esc(L.carrier)}" placeholder="e.g. Madhava, white Innova"></div>
+          <div class="field"><label>WhatsApp Number</label><input type="tel" maxlength="30" data-li="${i}" data-lf="phone" value="${esc(L.phone)}" placeholder="+91 98765 43210"></div></div>
+        ${tableHTML(L, i)}
       </div>`).join('');
     $('#ldSum').innerHTML = sumHTML();
   }
+  // Typing updates every batch's numbers in place, so the box being typed in keeps its place.
+  function refresh(){
+    loads.forEach((L,i)=>{
+      const h = document.querySelector(`[data-ldn="${i}"]`); if(h) h.textContent = plural(inBatch(L)) + ' in this batch';
+      shown.forEach(b=>{
+        const a = document.querySelector(`[data-ldavail="${i}:${b.id}"]`); if(a) a.textContent = suggest(i, b.id);
+        const l = document.querySelector(`[data-ldleft="${i}:${b.id}"]`); if(l){ const v = suggest(i, b.id) - num(L.q[b.id]); l.textContent = v; l.classList.toggle('zero', v<0); }
+        const inp = document.querySelector(`#ldList input[data-li="${i}"][data-b="${b.id}"]`); if(inp && i) inp.placeholder = suggest(i, b.id);
+      });
+    });
+    $('#ldSum').innerHTML = sumHTML();
+  }
   openModal(`${mHead('Return Journey — ' + locName(loc))}
-    <div class="m-body">
-      <div class="hint">One batch for each car (or each person carrying books). Each batch says who carries it, where it goes and which books are in it, so every batch can be traced on its own in the Transfer Log. In a new batch, the grey numbers are what is still left here: type them in to send them.</div>
+    <div class="m-body sp">
+      <div class="ld-tot" id="ldTot"></div>
+      <div class="hint">One batch for each car (or each person carrying books). Each batch says who carries it, where it goes and which books are in it, so every batch can be traced on its own in the Transfer Log. Total is what is being transferred; Move is what this batch takes; Left is what still needs a batch. A new batch starts with what is left (To Go), shown in grey: type the numbers in to send them.</div>
       <div id="ldList"></div>
       <button type="button" class="btn btn-ghost btn-sm" id="ldAdd">＋ Add another batch</button>
       <div id="ldSum"></div>
       <div class="err" id="modalErr"></div>
     </div>
-    <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Later</button><button class="btn btn-primary" id="ldGo">Send the batches</button></div>`, true);
+    <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Later</button><button class="btn btn-primary" id="ldGo">Transfer</button></div>`, true);
   draw();
-  $('#ldList').addEventListener('input', ()=>{ read(); $('#ldSum').innerHTML = sumHTML();
-    loads.forEach((L,i)=>{ const h = document.querySelector(`[data-ldn="${i}"]`); if(h) h.textContent = inBatch(L) + ' book' + (inBatch(L)===1?'':'s') + ' being taken'; });
-    document.querySelectorAll('#ldList input[data-lf="q"]').forEach(el=>{ const i = Number(el.dataset.li); if(i) el.placeholder = leftFor(i, el.dataset.b); }); });
+  $('#ldList').addEventListener('input', ()=>{ read(); refresh(); });
   $('#ldList').addEventListener('change', ()=>read());
   $('#ldList').addEventListener('click', e=>{ const x = e.target.closest('[data-ldx]'); if(!x) return; read(); loads.splice(Number(x.dataset.ldx), 1); draw(); });
   $('#ldAdd').onclick = () => { read(); loads.push({carrier:'', phone:'', dest:(loads[loads.length-1]||{}).dest || reg.whLoc || '', q:{}}); draw(); };
@@ -12720,25 +12761,25 @@ function loadsModal(loc, counts){
     if(!real.length){ $('#modalErr').textContent = 'Put some books in a batch.'; return; }
     if(real.some(L=>!L.carrier.trim())){ $('#modalErr').textContent = 'Say who carries each batch (a car, or who is taking it).'; return; }
     if(real.some(L=>!L.dest)){ $('#modalErr').textContent = 'Choose where each batch is going.'; return; }
-    const over = titles.filter(b=>sent(b.id) > have(b.id));
+    const over = shown.filter(b=>sent(b.id) > invQty(loc, b.id));
     if(over.length){ $('#modalErr').textContent = 'There are more books in the batches than here: ' + over.map(b=>b.name).join(', ') + '.'; return; }
     const btn = $('#ldGo'); btn.disabled = true; btn.textContent = 'Sending…';
-    const total = real.length; let done = 0, last = null;
+    const count = real.length; let done = 0, last = null;
     try{
       for(const L of real){
-        const n = loads.indexOf(L) + 1, dn = (dests.find(d=>d.id===L.dest)||{}).name || '';
+        const n = real.indexOf(L) + 1, dn = (dests.find(d=>d.id===L.dest)||{}).name || '';
         const moves = Object.keys(L.q).filter(id=>L.q[id] > 0).map(id=>({from:loc, to:L.dest, bookId:id, qty:L.q[id]}));
-        const note = 'Batch ' + n + ' of ' + total + ' — ' + L.carrier.trim() + (L.phone.trim() ? ' (' + L.phone.trim() + ')' : '') + ' → ' + dn;
+        const note = 'Batch ' + n + ' of ' + count + ' — ' + L.carrier.trim() + (L.phone.trim() ? ' (' + L.phone.trim() + ')' : '') + ' → ' + dn;
         last = await sendInOrder({action:'transferMulti', moves, note, wantState:true, opId:newOpId()});
         done++; L.sentOk = true;
       }
       if(last && last.state){ BASE = last.state; REV = last.rev; STATE = derive(); renderAll(); } else await pull();
-      closeModal(); toast(total===1 ? 'The batch is on its way' : 'All ' + total + ' batches are on their way');
+      closeModal(); toast(count===1 ? 'The batch is on its way' : 'All ' + count + ' batches are on their way');
     }catch(e){
-      // What went already is not sent twice: those loads leave the list.
+      // What went already is not sent twice: those batches leave the list.
       loads = loads.filter(L=>!L.sentOk);
       try{ await pull(); }catch(_){}
-      draw(); btn.disabled = false; btn.textContent = 'Send the batches';
+      draw(); btn.disabled = false; btn.textContent = 'Transfer';
       $('#modalErr').textContent = (done ? done + ' batch' + (done===1?' was':'es were') + ' sent. ' : '') + (e.message || 'A batch could not be sent.') + ' Try again for the rest.';
     }
   };
