@@ -1304,6 +1304,10 @@ span.sec-sw{border:0}
    there at all as far as layout goes. */
 .portal:not(.on){display:contents}
 .portal:not(.on) > .portal-h{display:none}
+/* b422: Global Level shows the Delhi Warehouse's shelf only (practice). */
+#salesPortal.hq-wh > .portal-h,#salesPortal.hq-wh #salesFlow > :not(#regionCols),#salesPortal.hq-wh .log-col,
+#salesPortal.hq-wh .bk-btns,#salesPortal.hq-wh .don-card,#salesPortal.hq-wh #invMulti,#salesPortal.hq-wh .qr-btn,#salesPortal.hq-wh .tap-hint{display:none !important}
+#salesPortal.hq-wh #regionCols{grid-template-columns:1fr}
 .portal.on{border:1.5px solid var(--gold);border-radius:calc(var(--radius) + 4px);padding:4px 12px 14px;
   margin-top:16px;background:linear-gradient(180deg,var(--paper2),transparent 140px)}
 .portal-h{font-family:'Marcellus',serif;font-weight:400;font-size:22px;color:var(--plum);
@@ -2320,6 +2324,10 @@ body.has-va{padding-top:44px}
 .seg{display:flex;border:1.5px solid var(--line-d);border-radius:10px;overflow:hidden}
 .seg button{flex:1;background:var(--paper);color:var(--muted);border:none;padding:9px 8px;font-size:12.5px;font-weight:700;letter-spacing:.3px}
 .seg button.on{background:var(--plum);color:var(--gold-l)}
+/* b422: four tabs fit (Discount joins Payment status): words may wrap onto two even lines. */
+#paySeg button{padding:8px 4px;line-height:1.2;white-space:normal;min-width:0;font-size:12px}
+#paySeg button[hidden]{display:none}
+.dc-lbl{font-weight:700;font-size:13px;color:var(--ink)}
 .ro-tabs{margin:0 0 10px}.ro-tabs:empty{display:none}
 .bulk{display:flex;flex-direction:column}
 .bulk-head,.bulk-row{display:grid;grid-template-columns:1fr 58px 148px 58px;gap:10px;align-items:center}
@@ -2436,8 +2444,9 @@ input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-
 .ld-card{border:1px solid var(--line);border-radius:10px;padding:10px;margin:0 0 10px;background:var(--paper)}
 .ld-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
 .ld-rows{display:grid;gap:4px}
-.ld-row{display:grid;grid-template-columns:minmax(0,1fr) auto 64px;gap:8px;align-items:center}
+.ld-row{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:8px;align-items:center}
 .ld-t{min-width:0;overflow-wrap:anywhere;font-size:13.5px}.ld-have{font-size:12px;color:var(--muted)}
+.ld-n{font-size:12px;color:var(--muted);margin-left:6px}
 .ld-row input{width:64px;box-sizing:border-box}
 .srep-marks{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;justify-content:space-between;margin-bottom:6px}
 .srep-mk{flex:1 1 200px;min-width:0;margin:0}.srep-mk select{width:100%;max-width:100%}
@@ -2609,12 +2618,10 @@ table.srep thead th{white-space:normal;line-height:1.15;vertical-align:bottom}
 .srx-signline{border-top:1px solid #999;padding-top:3px;min-width:150px;text-align:center}
 .srx-sign:has(.srx-sigbox){gap:2px}
 .srx-sigbox{display:flex;flex-direction:column;align-items:center;min-width:150px}
-.srx-sigimg{display:block;width:150px;height:50px;object-fit:contain}
+.srx-signame,.sig-prev{font-family:'Segoe Script','Brush Script MT','Snell Roundhand','Apple Chancery','Lucida Handwriting',cursive;font-size:22px;color:#1b2a5a;line-height:1.2;max-width:100%;overflow-wrap:anywhere;text-align:center}
+.sig-prev{margin:2px 0 8px;padding:8px 10px;border:1.5px dashed var(--line-d);border-radius:10px;background:#fff;font-size:26px}
+.sig-prev[hidden]{display:none}
 .srx-sigby{font-size:10px;color:#666}
-.sig-wrap{position:relative;border:1.5px dashed var(--line-d);border-radius:10px;background:#fff;max-width:100%;aspect-ratio:3/1;overflow:hidden}
-.sig-wrap canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
-.sig-now{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
-.sig-now[hidden]{display:none}
 .srx-foot{flex-wrap:wrap}
 @media print{
   body.srx-printing > *:not(#overlay){display:none !important}
@@ -2898,7 +2905,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b421</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b423</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="bell" id="bellBtn" type="button" title="Notifications" aria-label="Notifications" style="display:none"><span aria-hidden="true">🔔</span><span class="bell-n" id="bellN" hidden></span></button>
@@ -6235,7 +6242,12 @@ function renderAll(){
   $('#salesPortal').classList.toggle('on', hq);
   /* Global Level never sells directly (b323, practice; Gita): no Sales Portal
      there, just the summaries, with a To Do Summary on top. */
-  $('#salesPortal').style.display = (hq && HQ_SUMMARY_ONLY) ? 'none' : '';
+  /* b422 (Gita, 14 Dec): "Global level does need to show the Delhi warehouse,
+     even though there is no sales portal." Practice: at Global Level the
+     portal shows only the warehouse's shelf (no selling, no Sales Log). */
+  const hqWh = hq && HQ_SUMMARY_ONLY;
+  $('#salesPortal').style.display = '';
+  $('#salesPortal').classList.toggle('hq-wh', !!hqWh);
   $('#hqTodoPanel').style.display = (hq && STATE.everywhere && HQ_TODO_ON) ? '' : 'none';
   $('#summaryPortal').style.display = (hq && STATE.everywhere) ? '' : 'none';
   /* b328 (Gita, 3 Nov): with no Sales Portal at Global Level, no "Summaries
@@ -6932,7 +6944,7 @@ const SN_ITEMS = {
   expenses:['🧾','Add an Expense'], fintodo:['💼','Finance To do'], reimbset:['⚙️','Reimbursement Settings'],
   finleave:['🏠','Go to Sales Portal'], finoverview:['📈','Overview'], finexpenses:['🧾','Expenses'], finreimb:['💸','Reimbursements'], viewas:['👁','View as'], placedates:['📅','Dates & Repeats'], fincarry:['📥','Bring Wording & Settings from Practice'],
   salesupload:['📤','Upload Sales Spreadsheet'],
-  whmove:['⇢','Transfer Sales to an Event'],
+  whmove:['⇢', PRACTICE ? 'Transfer Sales' : 'Transfer Sales to an Event'],   // b422: "Transfer Sales" (practice)
   substock:['−','Subtract Stock'], drivefolder:['📁','Spreadsheets'], specreport:['📊','Specialty Reports'], wareports:['💬','WhatsApp Reports'], sharelinks:['🔗','Sales Links'], people:['👥','App Access'],
   editwording:['✏️','Edit Wording'], menuorder:['↕','Reorganize Menu'], practice:['🧪','Practice'], permissions:['🔐','Permissions'],
   /* b384 (Gita, 10 Dec): "Change 'my expenses' to 'Logged Expenses'". */
@@ -7164,7 +7176,7 @@ function renderSideNav(fams){
   if(mayPromCur() && !byKey.promcur) byKey.promcur = `<button class="btn" data-act="promcur">💱 Prominent Currency</button>`;
   /* b386 (practice): the shared book order, a region or the whole season trickling down. Universal only (the server allows reorderBooks to admins). */
   if(BOOK_ORDER_ON && isAdmin() && !byKey.bookorder) byKey.bookorder = `<button class="btn" data-act="bookorder">⇅ Book Order</button>`;
-  if(WHMOVE_ON && isAdmin() && ME && !byKey.whmove) byKey.whmove = `<button class="btn" data-act="whmove">⇢ Transfer Sales to an Event</button>`;
+  if(WHMOVE_ON && isAdmin() && ME && !byKey.whmove) byKey.whmove = `<button class="btn" data-act="whmove">⇢ ${PRACTICE ? 'Transfer Sales' : 'Transfer Sales to an Event'}</button>`;
   // Dates & Repeats (b255): for now, to fill in the places made before dates were asked.
   if(FIN_ON && isUniv() && ME && !byKey.placedates) byKey.placedates = `<button class="btn" data-act="placedates">📅 Dates &amp; Repeats</button>`;
   // Finance's launch (b274): Universal, on the live app, brings over what was set up in practice.
@@ -8859,44 +8871,36 @@ function rcptMembers(id, bundle){
    once Gita gives them; an empty one is left off. */
 const RCPT_SELLER = { name:'', addr:'', taxId:'' };
 const RCPT_HSN = '4901';
-/* b403 (Gita, 13 Dec; practice): an electronic signature on receipts, set in
-   each person's own Profile (pref 'sig' = {on, img}). The receipt carries the
-   signature of whoever issues it. */
-const mySig = () => { const g = ME && ME.prefs && ME.prefs.sig; return g && g.on && /^data:image\/png;base64,/.test(g.img||'') ? g : null; };
+/* b403 (Gita, 13 Dec; practice): a signature on receipts, set in each person's
+   own Profile. b422 (Gita, 14 Dec): "Signatures should be digital signatures.
+   Just allow someone to type in the name they'd like to sign with." So the pref
+   is 'sig' = {on, name}; the receipt shows that name in a handwriting style,
+   with "Digitally signed by …" under it. */
+const mySig = () => { const g = ME && ME.prefs && ME.prefs.sig; return g && g.on && String(g.name||'').trim() ? g : null; };
 function sigPadHTML(){
   const g = (ME && ME.prefs && ME.prefs.sig) || {};
-  return `<div class="cash-sub">Signature for receipts</div>
+  return `<div class="cash-sub">Digital signature for receipts</div>
     <label class="ppl-pick"><input type="checkbox" id="sigOn" ${g.on ? 'checked' : ''}> <span>Sign the receipts I issue</span></label>
-    <div class="sig-wrap"><canvas id="sigPad" width="600" height="200" aria-label="Sign here"></canvas>
-      ${g.img ? `<img id="sigNow" class="sig-now" src="${esc(g.img)}" alt="Your signature">` : ''}</div>
-    <div class="hint" id="sigHint">${g.img ? 'Your saved signature is shown. Sign in the box to replace it.' : 'Sign in the box with your finger or mouse.'}</div>
-    <div class="cost-acts"><button type="button" class="btn btn-ghost btn-sm" id="sigClear">Clear</button>
-      <button type="button" class="btn btn-primary btn-sm" id="sigSave">Save signature</button></div>`;
+    <div class="field"><label for="sigName">Sign as</label><input id="sigName" type="text" maxlength="60" autocomplete="off" placeholder="The name you sign with" value="${esc(g.name || '')}"></div>
+    <div class="sig-prev" id="sigPrev" ${g.name ? '' : 'hidden'}>${esc(g.name || '')}</div>
+    <div class="cost-acts"><button type="button" class="btn btn-primary btn-sm" id="sigSave">Save signature</button></div>`;
 }
 function sigPadBind(){
-  const c = $('#sigPad'); if(!c) return;
-  const x = c.getContext('2d'); let down = false, drew = false, last = null;
-  x.lineWidth = 4; x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = '#1b2a5a';
-  const at = e => { const b = c.getBoundingClientRect(); return [(e.clientX - b.left) * c.width / b.width, (e.clientY - b.top) * c.height / b.height]; };
-  c.addEventListener('pointerdown', e=>{ down = true; last = at(e); c.setPointerCapture(e.pointerId); const n = $('#sigNow'); if(n) n.hidden = true; e.preventDefault(); });
-  c.addEventListener('pointermove', e=>{ if(!down) return; const p = at(e); x.beginPath(); x.moveTo(last[0], last[1]); x.lineTo(p[0], p[1]); x.stroke(); last = p; drew = true; e.preventDefault(); });
-  ['pointerup','pointercancel','pointerleave'].forEach(k=>c.addEventListener(k, ()=>{ down = false; }));
-  $('#sigClear').addEventListener('click', ()=>{ x.clearRect(0, 0, c.width, c.height); drew = false; const n = $('#sigNow'); if(n) n.hidden = true; });
+  const n = $('#sigName'); if(!n) return;
+  const prev = $('#sigPrev');
+  n.addEventListener('input', ()=>{ const v = n.value.trim(); prev.textContent = v; prev.hidden = !v; });
   const save = async (v, msg) => {
     try{ const r = await post({action:'setMyPref', key:'sig', value:v}); if(r && r.result) ME = r.result; $('#modalErr').textContent = ''; toast(msg); }
     catch(e){ $('#modalErr').textContent = e.message; }
   };
   $('#sigSave').addEventListener('click', ()=>{
-    const old = (ME.prefs||{}).sig || {}, n = $('#sigNow');
-    // Kept small (300 × 100), so it saves as one short setting.
-    const small = () => { const o = document.createElement('canvas'); o.width = 300; o.height = 100; o.getContext('2d').drawImage(c, 0, 0, 300, 100); return o.toDataURL('image/png'); };
-    const img = drew ? small() : (n && !n.hidden ? old.img : '');
-    if(!img){ $('#modalErr').textContent = 'Sign in the box first.'; return; }
-    save({on: $('#sigOn').checked, img}, 'Signature saved');
+    const name = n.value.trim();
+    if(!name){ $('#modalErr').textContent = 'Type the name you sign with first.'; return; }
+    save({on: $('#sigOn').checked, name}, 'Signature saved');
   });
   $('#sigOn').addEventListener('change', ()=>{
     const old = (ME.prefs||{}).sig || {};
-    if(old.img) save({on: $('#sigOn').checked, img: old.img}, $('#sigOn').checked ? 'Your receipts will be signed' : 'Your receipts will not be signed');
+    if(old.name) save({on: $('#sigOn').checked, name: old.name}, $('#sigOn').checked ? 'Your receipts will be signed' : 'Your receipts will not be signed');
   });
 }
 function rcptAmt(n, cur){
@@ -8976,7 +8980,7 @@ function rcptHTML(members){
     ${partial ? row('Amount Paid', esc(rcptMoneyOf(rcptSum(legs(one))))) : ''}
     ${pending ? row('Balance Due', esc(owed)) : ''}
     <div class="srx-thanks">Thank you!</div>
-    <div class="srx-sign"><span>${S.name ? 'For ' + esc(S.name) : ''}</span>${(()=>{ const g = mySig(); return g ? `<span class="srx-sigbox"><img class="srx-sigimg" src="${esc(g.img)}" alt="Signature"><span class="srx-sigby">Signed electronically by ${esc(ME.name||'')}</span></span>` : ''; })()}<span class="srx-signline">Authorised Signatory</span></div>
+    <div class="srx-sign"><span>${S.name ? 'For ' + esc(S.name) : ''}</span>${(()=>{ const g = mySig(); return g ? `<span class="srx-sigbox"><span class="srx-signame">${esc(g.name)}</span><span class="srx-sigby">Digitally signed by ${esc(g.name)}</span></span>` : ''; })()}<span class="srx-signline">Authorised Signatory</span></div>
   </div>`;
 }
 // The receipt as plain words for WhatsApp, email or copying — read off the
@@ -10781,11 +10785,11 @@ function askPayType(sale, onPick){
   const was = legs(sale).map(l=>l.type).find(t=>t && t!==PENDING_TYPE && t!=='Gift') || '';
   const owed = legs(sale).filter(l=>l.amt>0).map(l=>fmt(l.amt, l.cur)+' '+(CUR_SYM[l.cur]||l.cur)).join(' + ');
   openModal(`
-    ${mHead('Mark paid')}
+    ${mHead('Choose Payment Type')}
     <div class="m-body">
       ${owed ? `<div class="hint">${esc(sale.name ? sale.name+' · ' : '')}${esc(owed)}</div>` : ''}
-      <div class="field"><label>How was it paid?</label>
-        <select id="mpType"><option value="">Choose how it was paid…</option>${payTypeOptions(false,false)}</select></div>
+      <div class="field"><label for="mpType">Payment Types</label>
+        <select id="mpType"><option value="">Payment Types</option>${payTypeOptions(false,false)}</select></div>
       <div class="err" id="modalErr"></div>
     </div>
     <div class="m-foot">
@@ -10795,7 +10799,7 @@ function askPayType(sale, onPick){
   if(was) setSel($('#mpType'), was);
   $('#mpSave').addEventListener('click', ()=>{
     const t = $('#mpType').value;
-    if(!t){ $('#modalErr').textContent = 'Choose how it was paid.'; return; }
+    if(!t){ $('#modalErr').textContent = 'Choose a payment type.'; return; }
     closeModal(); onPick(t);
   });
 }
@@ -10817,20 +10821,24 @@ const EXTRA_DON_ON = PRACTICE;
    When less than the price is paid in full, a tick box offers "Sold at a discount", with the
    difference filled in. Saved on the sale (disc, in its currency); the Sales Log says "Discount". */
 const DISC_ON = PRACTICE;
+/* b422 (Gita, 14 Dec): the discount is a fourth tab under Specialized Sales ›
+   Payment status, "Discount", shown only while less than the price is entered.
+   Choosing it means paid in full, at a lower price; the difference is filled in. */
 function discHTML(){
   if(!DISC_ON) return '';
   return `<div class="xd-box disc-box" id="dcBox" hidden>
-      <label class="xd-chk"><input type="checkbox" id="dcOn"> <span>Sold at a discount</span></label>
-      <div class="xd-row" id="dcRow"><input id="dcAmt" type="number" step="0.01" min="0" inputmode="decimal" aria-label="Discount"><span class="xd-cur" id="dcCur"></span></div>
+      <div class="xd-row" id="dcRow"><label for="dcAmt" class="dc-lbl">Discount</label><input id="dcAmt" type="number" step="0.01" min="0" inputmode="decimal"><span class="xd-cur" id="dcCur"></span></div>
       <div class="hint" id="dcHint"></div>
     </div>`;
 }
-/* paid(): the legs; total(cur): the price; ok(): paid in full; preset: an edit's discount. */
-function discBind(paid, total, ok, preset){
-  const box = $('#dcBox'); if(!box) return {value:()=>0};
-  const amt = $('#dcAmt'), on = $('#dcOn'), r2 = n => Math.round(n*100)/100;
-  let typed = false;
-  if(preset > 0){ on.checked = true; amt.value = preset; typed = true; }
+/* paid(): the legs; total(cur): the price; ok(): a full payment that is not a gift;
+   isDisc(): the Discount tab is on; drop(): leave it, once nothing is under the price;
+   preset: an edit's discount. */
+function discBind(paid, total, ok, isDisc, drop, preset){
+  const box = $('#dcBox'), tab = $('#payDisc'); if(!box || !tab) return {value:()=>0, refresh(){}};
+  const amt = $('#dcAmt'), r2 = n => Math.round(n*100)/100;
+  let typed = false, last = null;
+  if(preset > 0){ amt.value = preset; typed = true; }
   function calc(){
     const L = (paid()||[]).filter(l=>l.type!=='Gift');
     const curs = new Set(L.map(l=>l.cur));
@@ -10839,22 +10847,21 @@ function discBind(paid, total, ok, preset){
     return price > 0 ? {cur, got, price, under: r2(price-got)} : null;
   }
   function refresh(){
-    const c = calc();
-    const show = !!c && (c.under > 0.004 || on.checked);
-    box.hidden = !show; if(!show) return;
-    if(!typed) amt.value = c.under > 0 ? c.under : '';
+    const c = calc(), avail = !!c && c.under > 0.004;
+    tab.hidden = !avail;
+    if(!avail && isDisc()) drop();
+    const show = avail && isDisc();
+    box.hidden = !show; last = show ? c : null; if(!show) return;
+    if(!typed) amt.value = c.under;
     $('#dcCur').textContent = CUR_SYM[c.cur]||c.cur;
-    amt.disabled = !on.checked; box.classList.toggle('off', !on.checked);
     const d = Number(amt.value)||0, money = n => fmt(r2(n), c.cur)+' '+(CUR_SYM[c.cur]||c.cur);
-    $('#dcHint').innerHTML = !on.checked ? `Paid ${money(c.got)}; the price is ${money(c.price)}. Tick this if it was a discount.`
-      : `Price <b>${money(c.price)}</b> − discount <b>${money(d)}</b> = paid <b>${money(c.price-d)}</b>.`;
+    $('#dcHint').innerHTML = `Price <b>${money(c.price)}</b> − discount <b>${money(d)}</b> = paid <b>${money(c.price-d)}</b>.`;
   }
   amt.addEventListener('input', ()=>{ typed = amt.value!==''; refresh(); });
-  on.addEventListener('change', refresh);
   const body = $('#modal .m-body');
   ['input','change','click'].forEach(ev=>body.addEventListener(ev, e=>{ if(!box.contains(e.target)) setTimeout(refresh, 0); }));
   refresh();
-  return { value: ()=>{ refresh(); return (!box.hidden && on.checked) ? r2(Math.max(0, Number(amt.value)||0)) : 0; } };
+  return { refresh, value: ()=>{ refresh(); return last ? r2(Math.max(0, Number(amt.value)||0)) : 0; } };
 }
 function extraDonHTML(){
   if(!EXTRA_DON_ON) return '';
@@ -11125,11 +11132,10 @@ function saleModal(opts){
 
       ${mixedPayHTML()}
       ${extraDonHTML()}
-      ${discHTML()}
 
       <details class="spec" id="specBox" ${specOpen?'open':''}>
         <summary><span class="spec-t">Specialized Sales</span>
-          <span class="spec-h">Part or pending payment, name and phone, change owed, comments, date</span></summary>
+          <span class="spec-h">Part or pending payment${DISC_ON ? ', discount' : ''}, name and phone, change owed, comments, date</span></summary>
         <div class="spec-body">
       <div class="field">
         <label>Payment status</label>
@@ -11137,8 +11143,10 @@ function saleModal(opts){
           <button type="button" data-pay="full" class="on">Paid in Full</button>
           <button type="button" data-pay="part">Partial Payment</button>
           <button type="button" data-pay="none">Payment Pending</button>
+          ${DISC_ON ? '<button type="button" data-pay="disc" id="payDisc" hidden>Discount</button>' : ''}
         </div>
         <div class="hint" id="payHint"></div>
+        ${discHTML()}
       </div>
       <div id="dueBox" style="display:none">
         <div class="leg-box">
@@ -11222,6 +11230,7 @@ function saleModal(opts){
   pcur.addEventListener('change',()=>{pamt.dataset.touched='';syncSingleAmount();});
   pamt.addEventListener('input',()=>{pamt.dataset.touched='1';});
   let payMode='full';
+  const isFull = () => payMode==='full' || payMode==='disc';   // b422: a discount is paid in full
   /* In "Partial payment" the amounts are what was handed over, so they are not
      filled up to the full price — the balance goes in "Still owed" instead. */
   const mix = bindMixedPay(c=>payMode==='part' ? 0 : basePrice(c),
@@ -11229,26 +11238,29 @@ function saleModal(opts){
   /* Extra paid as a donation (b371): a new sale only — an edit of a one-book
      sale keeps its payment as it is. */
   const xd = extraDonBind(()=>ptype.value==='Mixed' ? mix.legs() : [{type:ptype.value, cur:pcur.value, amt:Number(pamt.value)||0}],
-    c=>basePrice(c), ()=>!edit && !isPre && payMode==='full' && ptype.value!=='Gift');
+    c=>basePrice(c), ()=>!edit && !isPre && isFull() && ptype.value!=='Gift');
   const dc = discBind(()=>ptype.value==='Mixed' ? mix.legs() : [{type:ptype.value, cur:pcur.value, amt:Number(pamt.value)||0}],
-    c=>basePrice(c), ()=>payMode==='full' && ptype.value!=='Gift', edit ? Number(edit.disc)||0 : 0);   // b416
+    c=>basePrice(c), ()=>isFull() && ptype.value!=='Gift', ()=>payMode==='disc',
+    ()=>{ payMode = 'full'; [...$('#paySeg').children].forEach(x=>x.classList.toggle('on', x.dataset.pay==='full')); applyPayMode(); },
+    edit ? Number(edit.disc)||0 : 0);   // b416, b422
   /* The amount on the payment fields means different things in each mode:
      in "full" and "part" it is money received, in "none" it is money expected. */
   /* b406 (Gita, 13 Dec): "(optional)" only when the name really is: not for a
      pre-order, a partial or pending payment, or change we owe. */
   function nameLblSet(){
     const nl = $('#nameLbl'); if(!nl) return;
-    const need = isPre || payMode!=='full' || (Number(($('#chgamt')||{}).value)||0) > 0;
+    const need = isPre || !isFull() || (Number(($('#chgamt')||{}).value)||0) > 0;
     nl.textContent = need ? 'Name' : 'Name (optional)';
   }
   if($('#chgamt')) $('#chgamt').addEventListener('input', ()=>nameLblSet());
   function applyPayMode(){
     $('#dueBox').style.display = payMode==='part' ? 'block' : 'none';
     // Nothing handed over yet, so no change to give back (b358, Gita).
-    const cf = $('#chgField'); if(cf) cf.style.display = payMode==='full' ? '' : 'none';   // b405 (Gita): only for Paid in Full
+    const cf = $('#chgField'); if(cf) cf.style.display = isFull() ? '' : 'none';   // b405 (Gita): only for Paid in Full
     if(pendTypeView(payMode==='none', ptype, togglePay) && payMode==='none' && !pamt.dataset.touched) pamt.value = basePrice(pcur.value);
     $('#payHint').textContent =
       payMode==='full' ? 'The whole amount has been collected.'
+      : payMode==='disc' ? 'Paid in full, at a lower price.'
       : payMode==='part' ? 'Some has been collected; the rest is still owed.'
       : ('Nothing collected yet — ' + noneHint + '.' + (PEND_TYPE_ON ? ' The payment type is asked when it is marked paid.' : ''));
     // name box stays visible for every sale now; nothing to toggle here
@@ -11288,7 +11300,7 @@ function saleModal(opts){
     }else if(L.length===1){ if(L[0].type===PENDING_TYPE) pendTypeBlank(ptype); else setSel(ptype, L[0].type); togglePay(); setSel(pcur, L[0].cur); pamt.value=L[0].amt; pamt.dataset.touched='1';
       if(L[0].type==='Gift') pamt.disabled=true;
     }
-    payMode = pendingFlag(edit) ? 'none' : (isPartial(edit) ? 'part' : 'full');
+    payMode = pendingFlag(edit) ? 'none' : (isPartial(edit) ? 'part' : (DISC_ON && Number(edit.disc)>0 ? 'disc' : 'full'));
     [...$('#paySeg').children].forEach(x=>x.classList.toggle('on', x.dataset.pay===payMode));
     if(isPartial(edit)){ setSel($('#duecur'), dueCur(edit)); $('#dueamt').value=dueAmt(edit); $('#dueamt').dataset.touched='1'; }
     applyPayMode();
@@ -11325,11 +11337,11 @@ function saleModal(opts){
     const name=$('#cname').value.trim(), phone=cleanPhone($('#cphone').value), comments=$('#ccomments').value.trim();
     // The reverse of a part payment: they handed over more than the price and we
     // could not break it, so we owe them the difference.
-    const changeamt = payMode!=='full' ? 0 : Math.max(0, Number(($('#chgamt')||{}).value)||0);
+    const changeamt = !isFull() ? 0 : Math.max(0, Number(($('#chgamt')||{}).value)||0);
     const changecur = changeamt ? (($('#chgcur')||{}).value || pcur.value) : '';
     if(changeamt>0 && !name){$('#modalErr').textContent='Add a name so the change can be traced back to them.';return;}
     if(payMode==='part' && dueamt<=0){$('#modalErr').textContent='Enter how much is still owed, or choose "Paid in full".';return;}
-    if(payMode!=='full' && !name){$('#modalErr').textContent='Add a name so the outstanding payment can be traced.';return;}
+    if(!isFull() && !name){$('#modalErr').textContent='Add a name so the outstanding payment can be traced.';return;}
     if(isPre && !name){$('#modalErr').textContent='Add a name so the pre-ordered copy can be matched to a person.';return;}
 
     const disc = dc.value();   // b416
@@ -12580,9 +12592,9 @@ function ccFormHTML(loc){
         <div class="cl-diff" data-for="${esc(b.id)}"></div></div>`).join('')}</div>
     <div id="ccSum" class="cl-sum"></div>
     <div class="field"><label>Note (optional)</label><input id="ccNote" type="text" placeholder="e.g. counted with Tulasi"></div>
-    <div class="cc-acts"><button class="btn btn-sm btn-primary" id="ccGo">${wh ? 'Save the count' : 'Forward the books'}</button>
-    ${LOADS_ON && !wh ? '<button class="btn btn-sm btn-gold" id="ccRet">🚚 Save and Return to Warehouse</button>' : ''}</div>
-    ${LOADS_ON && !wh ? '<div class="hint">Save and Return to Warehouse keeps the count, then takes you straight to the return journey: one car or several, to one place or several.</div>' : ''}`;
+    <div class="cc-acts"><button class="btn btn-sm btn-primary" id="ccGo">${wh ? 'Save the count' : 'Transfer the Books'}</button>
+    ${LOADS_ON && !wh ? '<button class="btn btn-sm btn-gold" id="ccRet">🚚 Return to Warehouse</button>' : ''}</div>
+    ${LOADS_ON && !wh ? '<div class="hint">Transfer the Books saves the count and sends everything counted to the place chosen above, in one go. Return to Warehouse saves the count, then lets you split the books into batches, one for each car.</div>' : ''}`;
 }
 function ccWire(loc){
   if(!$('#ccGo')) return;
@@ -12637,7 +12649,7 @@ function ccWire(loc){
         invSet(st, dest, bk, invQty(dest, bk) + got);
         invSet(st, loc, bk, Math.max(0, exp - got));
       });
-    }, dest===loc ? 'Count saved' : 'Books forwarded to ' + (dests.find(d=>d.id===dest)||{}).name, {keepOpen:true, onDone:()=>{}});
+    }, dest===loc ? 'Count saved' : 'Books transferred to ' + (dests.find(d=>d.id===dest)||{}).name, {keepOpen:true, onDone:()=>{}});
     setTimeout(()=>reconModal(loc), 0);
   });
 }
@@ -12667,59 +12679,67 @@ function loadsModal(loc, counts){
   function sumHTML(){
     const over = titles.filter(b=>sent(b.id) > have(b.id)), left = titles.filter(b=>sent(b.id) < have(b.id));
     return (over.length ? `<div class="warn">More than there is here: ${over.map(b=>esc(b.name) + ' (' + sent(b.id) + ' of ' + have(b.id) + ')').join(', ')}</div>` : '')
-      + (left.length ? `<div class="hint">Staying here for now: ${left.map(b=>esc(b.name) + ' ' + (have(b.id) - sent(b.id))).join(', ')}</div>` : '<div class="hint ld-all">✓ Every book here is in a load.</div>');
+      + (left.length ? `<div class="hint">Staying here for now: ${left.map(b=>esc(b.name) + ' ' + (have(b.id) - sent(b.id))).join(', ')}</div>` : '<div class="hint ld-all">✓ Every book here is in a batch.</div>');
   }
+  /* b422 (Gita, 14 Dec): each batch shows the books it is taking, not the
+     total at the event; a new batch suggests what is still left, in grey, as a
+     placeholder, so it is only counted once someone types it. */
+  const inBatch = L => Object.values(L.q).reduce((t,n)=>t + (Number(n)||0), 0);
+  const leftFor = (i, id) => Math.max(0, have(id) - loads.reduce((t,L,j)=>t + (j<i ? (Number(L.q[id])||0) : 0), 0));
+  const bHead = (L, i) => `<b>Batch ${i+1}</b> <span class="ld-n" data-ldn="${i}">${inBatch(L)} book${inBatch(L)===1?'':'s'} being taken</span>`;
   function draw(){
     $('#ldList').innerHTML = loads.map((L,i)=>`<div class="ld-card">
-        <div class="ld-h"><b>Load ${i+1}</b>${loads.length>1 ? `<button type="button" class="sp-x" data-ldx="${i}" title="Take this load away">✕</button>` : ''}</div>
+        <div class="ld-h"><span>${bHead(L, i)}</span>${loads.length>1 ? `<button type="button" class="sp-x" data-ldx="${i}" title="Take this batch away">✕</button>` : ''}</div>
         <div class="row2"><div class="field"><label>Car or carrier</label><input type="text" maxlength="60" data-li="${i}" data-lf="carrier" value="${esc(L.carrier)}" placeholder="e.g. White Innova, Madhava"></div>
           <div class="field"><label>Phone (optional)</label><input type="tel" maxlength="30" data-li="${i}" data-lf="phone" value="${esc(L.phone)}" placeholder="+91 98765 43210"></div></div>
         <div class="field"><label>Going to</label><select data-li="${i}" data-lf="dest">${dests.map(d=>`<option value="${esc(d.id)}" ${d.id===L.dest?'selected':''}>${esc(d.name)}</option>`).join('')}</select></div>
-        <div class="ld-rows">${titles.map(b=>`<label class="ld-row"><span class="ld-t ${catOfBook(b)}">${esc(b.name)}</span><span class="ld-have">${have(b.id)} here</span>
-          <input type="number" min="0" step="1" inputmode="numeric" data-li="${i}" data-lf="q" data-b="${esc(b.id)}" value="${L.q[b.id] || ''}" placeholder="0"></label>`).join('')}</div>
+        <div class="ld-rows">${titles.map(b=>`<label class="ld-row"><span class="ld-t ${catOfBook(b)}">${esc(b.name)}</span>
+          <input type="number" min="0" step="1" inputmode="numeric" data-li="${i}" data-lf="q" data-b="${esc(b.id)}" value="${L.q[b.id] || ''}" placeholder="${i ? leftFor(i, b.id) : 0}"></label>`).join('')}</div>
       </div>`).join('');
     $('#ldSum').innerHTML = sumHTML();
   }
   openModal(`${mHead('Return Journey — ' + locName(loc))}
     <div class="m-body">
-      <div class="hint">One load for each car (or each person carrying books). Each load says what carries it, where it goes and which books are in it, so every load can be traced on its own in the Transfer Log.</div>
+      <div class="hint">One batch for each car (or each person carrying books). Each batch says who carries it, where it goes and which books are in it, so every batch can be traced on its own in the Transfer Log. In a new batch, the grey numbers are what is still left here: type them in to send them.</div>
       <div id="ldList"></div>
-      <button type="button" class="btn btn-ghost btn-sm" id="ldAdd">＋ Add another load</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="ldAdd">＋ Add another batch</button>
       <div id="ldSum"></div>
       <div class="err" id="modalErr"></div>
     </div>
-    <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Later</button><button class="btn btn-primary" id="ldGo">Send the loads</button></div>`, true);
+    <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Later</button><button class="btn btn-primary" id="ldGo">Send the batches</button></div>`, true);
   draw();
-  $('#ldList').addEventListener('input', ()=>{ read(); $('#ldSum').innerHTML = sumHTML(); });
+  $('#ldList').addEventListener('input', ()=>{ read(); $('#ldSum').innerHTML = sumHTML();
+    loads.forEach((L,i)=>{ const h = document.querySelector(`[data-ldn="${i}"]`); if(h) h.textContent = inBatch(L) + ' book' + (inBatch(L)===1?'':'s') + ' being taken'; });
+    document.querySelectorAll('#ldList input[data-lf="q"]').forEach(el=>{ const i = Number(el.dataset.li); if(i) el.placeholder = leftFor(i, el.dataset.b); }); });
   $('#ldList').addEventListener('change', ()=>read());
   $('#ldList').addEventListener('click', e=>{ const x = e.target.closest('[data-ldx]'); if(!x) return; read(); loads.splice(Number(x.dataset.ldx), 1); draw(); });
   $('#ldAdd').onclick = () => { read(); loads.push({carrier:'', phone:'', dest:(loads[loads.length-1]||{}).dest || reg.whLoc || '', q:{}}); draw(); };
   $('#ldGo').onclick = async () => {
     read();
     const real = loads.filter(L=>Object.values(L.q).some(n=>n>0));
-    if(!real.length){ $('#modalErr').textContent = 'Put some books in a load.'; return; }
-    if(real.some(L=>!L.carrier.trim())){ $('#modalErr').textContent = 'Say what carries each load (a car, or who is taking it).'; return; }
-    if(real.some(L=>!L.dest)){ $('#modalErr').textContent = 'Choose where each load is going.'; return; }
+    if(!real.length){ $('#modalErr').textContent = 'Put some books in a batch.'; return; }
+    if(real.some(L=>!L.carrier.trim())){ $('#modalErr').textContent = 'Say who carries each batch (a car, or who is taking it).'; return; }
+    if(real.some(L=>!L.dest)){ $('#modalErr').textContent = 'Choose where each batch is going.'; return; }
     const over = titles.filter(b=>sent(b.id) > have(b.id));
-    if(over.length){ $('#modalErr').textContent = 'There are more books in the loads than here: ' + over.map(b=>b.name).join(', ') + '.'; return; }
+    if(over.length){ $('#modalErr').textContent = 'There are more books in the batches than here: ' + over.map(b=>b.name).join(', ') + '.'; return; }
     const btn = $('#ldGo'); btn.disabled = true; btn.textContent = 'Sending…';
     const total = real.length; let done = 0, last = null;
     try{
       for(const L of real){
         const n = loads.indexOf(L) + 1, dn = (dests.find(d=>d.id===L.dest)||{}).name || '';
         const moves = Object.keys(L.q).filter(id=>L.q[id] > 0).map(id=>({from:loc, to:L.dest, bookId:id, qty:L.q[id]}));
-        const note = 'Load ' + n + ' of ' + total + ' — ' + L.carrier.trim() + (L.phone.trim() ? ' (' + L.phone.trim() + ')' : '') + ' → ' + dn;
+        const note = 'Batch ' + n + ' of ' + total + ' — ' + L.carrier.trim() + (L.phone.trim() ? ' (' + L.phone.trim() + ')' : '') + ' → ' + dn;
         last = await sendInOrder({action:'transferMulti', moves, note, wantState:true, opId:newOpId()});
         done++; L.sentOk = true;
       }
       if(last && last.state){ BASE = last.state; REV = last.rev; STATE = derive(); renderAll(); } else await pull();
-      closeModal(); toast(total===1 ? 'The load is on its way' : 'All ' + total + ' loads are on their way');
+      closeModal(); toast(total===1 ? 'The batch is on its way' : 'All ' + total + ' batches are on their way');
     }catch(e){
       // What went already is not sent twice: those loads leave the list.
       loads = loads.filter(L=>!L.sentOk);
       try{ await pull(); }catch(_){}
-      draw(); btn.disabled = false; btn.textContent = 'Send the loads';
-      $('#modalErr').textContent = (done ? done + ' load' + (done===1?' was':'s were') + ' sent. ' : '') + (e.message || 'A load could not be sent.') + ' Try again for the rest.';
+      draw(); btn.disabled = false; btn.textContent = 'Send the batches';
+      $('#modalErr').textContent = (done ? done + ' batch' + (done===1?' was':'es were') + ' sent. ' : '') + (e.message || 'A batch could not be sent.') + ' Try again for the rest.';
     }
   };
 }
@@ -21960,6 +21980,94 @@ function whMoveModal(){
       catch(err){ $('#ppSave').disabled = false; $('#modalErr').textContent = err.message; }
     }});
 }
+/* b422 (Gita, 14 Dec; practice): "I want to be able to transfer sales from any
+   place in the app to another place. I.e. make a region's sales an event's, or
+   an event's sales a region's." From: any region's warehouse or event (the
+   Season / Region / Event drop-downs). To: a searchable list of every warehouse
+   and event in that season, or a new event. Menu name "Transfer Sales". */
+function whMoveAnyModal(){
+  if(!WHMOVE_ON || !isAdmin()) return;
+  let pickTo = '', pickWho = '', lastSrc = '';
+  const sellerKey = x => x.soldById || ('name:' + (x.soldBy || ''));
+  placePickModal({title:'Transfer Sales', kinds:['region','event'], dropdowns:true, saveLabel:'Transfer sales',
+    drawBody(kind, p, st){
+      const src = kind==='event' ? p.eventId : p.whLoc, regId = p.regionId;
+      const reg = (st.regions||[]).find(x=>x.regionId===regId) || {};
+      const srcName = kind==='event' ? p.name : (p.name + '’s warehouse');
+      if(src!==lastSrc){ lastSrc = src; pickTo = ''; pickWho = ''; }
+      const all = (st.sales||[]).filter(x=>x.location===src);
+      const who = new Map();
+      all.forEach(x=>{ const k = sellerKey(x), w = who.get(k) || {n:0, name:x.soldBy || 'A sales link'}; w.n++; who.set(k, w); });
+      if(pickWho && !who.has(pickWho)) pickWho = '';
+      const shut = loc => st===STATE && closureOf(loc);
+      const regs = closedSort((st.regions||[]).filter(x=>x.regionId!==HQ_REGION && x.whLoc && !x.closedAt && !shut(x.whLoc)), x=>!!x.closedAt);
+      const items = [{v:'__new', l:'＋ A new event in ' + (reg.name || 'this region'), kind:'', up:[]}];
+      regs.forEach(x=>{
+        if(x.whLoc!==src) items.push({v:x.whLoc, l:x.name + ' (warehouse)', kind:'region', up:[x.name], shown:x.name + '’s warehouse'});
+        else items.push({v:'r:' + x.regionId, l:x.name, kind:'region', off:true, up:[x.name]});
+        (st.events||[]).filter(e=>e.regionId===x.regionId && e.eventId!==src && !e.closedAt && !shut(e.eventId))
+          .forEach(e=>items.push({v:e.eventId, l:e.name, kind:'event', up:[x.name], upIds:[x.whLoc!==src ? x.whLoc : 'r:' + x.regionId], shown:e.name + ' · ' + x.name}));
+      });
+      const real = items.filter(x=>!x.off);
+      if(!real.some(x=>x.v===pickTo)) pickTo = (real.find(x=>x.kind==='event' && (st.events||[]).some(e=>e.eventId===x.v && e.regionId===regId)) || real.find(x=>x.v!=='__new') || real[0]).v;
+      const toName = () => pickTo==='__new' ? ((($('#wmName')||{}).value||'').trim() || 'the new event') : ((real.find(x=>x.v===pickTo)||{}).shown || 'there');
+      const subs = ((((st.subRegions)||{}).regions||{})[regId] || []).filter(x=>x && x.id && x.name);
+      if(!all.length){
+        $('#ppBody').innerHTML = `<div class="hint">Nothing has been sold at ${esc(srcName)}, so there is nothing to transfer.</div>`;
+        $('#ppSave').disabled = true; return;
+      }
+      $('#ppBody').innerHTML = `
+        <div class="field"><label>Whose sales</label><select id="wmWho">
+          <option value="">Everyone (${all.length})</option>
+          ${[...who].map(([k,w])=>`<option value="${esc(k)}"${k===pickWho?' selected':''}>${esc(w.name)} (${w.n})</option>`).join('')}</select></div>
+        <div class="field"><label>Transfer them to</label>${comboHTML('wmToC', toName(), 'Search for a warehouse or event')}</div>
+        <div id="wmNew" ${pickTo==='__new'?'':'hidden'}>
+          <div class="field"><label>New event's name</label><input id="wmName" type="text" maxlength="80" placeholder="e.g. Parikrama"></div>
+          ${subs.length ? `<div class="field"><label>Sub-region</label><select id="wmSub"><option value="">${esc(reg.name||'')}, general</option>
+            ${subs.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select></div>` : ''}
+        </div>
+        <div class="hint" id="wmWhat"></div>`;
+      const what = ()=>{
+        const mine = all.filter(x=>!pickWho || sellerKey(x)===pickWho);
+        const books = mine.filter(x=>x.type==='SALE').reduce((t,x)=>t+(Number(x.qty)||0), 0);
+        const pre = mine.filter(x=>x.type==='PREORDER').length, don = mine.filter(x=>x.type==='DONATION').length,
+              unc = mine.filter(x=>x.type==='UNCAT').length;
+        const parts = [books ? `${books} book${books===1?'':'s'} sold or gifted` : '', pre ? `${pre} pre-order${pre===1?'':'s'}` : '',
+          don ? `${don} donation${don===1?'':'s'}` : '', unc ? `${unc} uncategorized sale${unc===1?'':'s'}` : ''].filter(Boolean);
+        const to = toName();
+        $('#wmWhat').innerHTML = `<b>${parts.join(', ')}</b> go from ${esc(srcName)} to ${esc(to)}, with every payment, name and note.
+          The books they took off the shelf show as sent to ${esc(to)} first, so ${esc(srcName)} keeps the count it has now.
+          Cash records made at ${esc(srcName)}${pickWho ? ' by ' + esc((who.get(pickWho)||{}).name||'') : ''} go too. The Activity Log can undo this.`;
+      };
+      what();
+      comboBind('wmToC', items, pickTo, v=>{ pickTo = v; $('#wmNew').hidden = pickTo!=='__new'; what(); if(pickTo==='__new') $('#wmName').focus(); });
+      $('#wmWho').onchange = e=>{ pickWho = e.target.value; what(); };
+      $('#wmName').oninput = what;
+    },
+    async save(kind, p, st, sn){
+      const src = kind==='event' ? p.eventId : p.whLoc, regId = p.regionId;
+      const newName = pickTo==='__new' ? $('#wmName').value.replace(/\s+/g,' ').trim() : '';
+      if(pickTo==='__new' && !newName){ $('#modalErr').textContent = 'Give the new event a name.'; return; }
+      if(newName && (st.events||[]).some(e=>e.regionId===regId && String(e.name).toLowerCase()===newName.toLowerCase())){
+        $('#modalErr').textContent = 'An event called "' + newName + '" is already in that region. Pick it from the list instead.'; return; }
+      const eventId = pickTo==='__new' ? 'ev_' + Math.random().toString(36).slice(2,8) : '';
+      const payload = {action:'moveWhSales', regionId:regId, fromLoc:src, toLoc: pickTo==='__new' ? '' : pickTo, eventId, newName, seller:pickWho,
+        subRegion: newName && $('#wmSub') ? $('#wmSub').value : '', moveId:'wm_' + Math.random().toString(36).slice(2,10), season:sn};
+      const toReg = (st.regions||[]).find(x=>x.whLoc===pickTo);
+      const to = newName || (toReg ? toReg.name + '’s warehouse' : ((st.events||[]).find(e=>e.eventId===pickTo)||{}).name) || 'there';
+      if(sn===STATE.activeSeason){
+        const ok = await commitSync(payload, 'Sales transferred to ' + to,
+          ()=>!(STATE.sales||[]).some(x=>x.location===src && (!pickWho || sellerKey(x)===pickWho)));
+        const dest = eventId || pickTo;
+        if(ok!==false && toReg) goTo('region', toReg.regionId);
+        else if(ok!==false && STATE.events.some(e=>e.eventId===dest)) goTo('event', dest);
+        return;
+      }
+      $('#ppSave').disabled = true;
+      try{ await post(payload); try{ localStorage.removeItem(SEASON_CACHE + sn); }catch(e){} closeModal(); toast('Sales transferred to ' + to); }
+      catch(err){ $('#ppSave').disabled = false; $('#modalErr').textContent = err.message; }
+    }});
+}
 function eventModal(edit, after){
   openModal(`
     ${mHead(edit?(FIN_ON?'Edit event':'Rename event'):'New event')}
@@ -25807,7 +25915,8 @@ function stockMarks(place){
   let open = raw.find(x=>x.id==='open');
   if(!open){ const o = (STATE.openStock||{})[place] || {}; open = {id:'open', n:'', d:o.d||'', o:o.o||{}, l:o.l||{}}; }
   const rest = raw.filter(x=>x.id!=='open').sort((a,b)=>String(a.d||'').localeCompare(String(b.d||'')) || String(a.n).localeCompare(String(b.n)));
-  return [Object.assign({}, open, {n: open.n || 'Opening Stock'})].concat(rest);
+  // b422 (Gita, 14 Dec): "Opening Stock" always stays in the list, under that name.
+  return [Object.assign({}, open, {n: 'Opening Stock'})].concat(rest);
 }
 function stockMarkNow(place){ const all = stockMarks(place); return all.find(x=>x.id===SREP_MARK[place]) || all[0]; }
 function stockReportModal(){
@@ -25863,7 +25972,7 @@ function openStockModal(markId){
   const sc = stockRepScope();
   const isNew = !markId, mark = isNew ? 'm' + Date.now().toString(36).slice(-8) : markId, isOpen = mark==='open';
   const saved = isNew ? {} : (stockMarks(sc.place).find(x=>x.id===mark) || {});
-  let mname = isNew ? '' : (isOpen ? (saved.n==='Opening Stock' ? '' : saved.n) : saved.n) || '';
+  let mname = isNew || isOpen ? '' : (saved.n || '');   // b422: the opening marker keeps its own name
   // What is typed so far, kept across redraws (a changed date, an added title).
   const ed = {o:Object.assign({}, saved.o||{}), l:Object.assign({}, saved.l||{})};
   let date = /^\d{4}-\d{2}-\d{2}$/.test(saved.d||'') ? saved.d : '', dateTouched = !!date;
@@ -25880,7 +25989,7 @@ function openStockModal(markId){
     const groups = CATS.map(k=>[k, R.rows.filter(r=>r.cat===k)]).filter(g=>g[1].length);
     openModal(`${mHead((isNew ? 'New Stock Marker' : 'Set Stock Marker') + ' — ' + sc.name)}
       <div class="m-body">
-        <label class="fld">Name of the marker <input type="text" id="osName" maxlength="60" value="${esc(mname)}" placeholder="${isOpen ? 'Opening Stock' : 'e.g. Stock for Delhi day 2'}"></label>
+        ${isOpen ? '<div class="srep-open"><b>Opening Stock</b></div>' : `<label class="fld">Name of the marker <input type="text" id="osName" maxlength="60" value="${esc(mname)}" placeholder="e.g. Stock for Delhi day 2"></label>`}
         <div class="hint">The app fills in every number from the books it has seen ${isOpen ? 'arrive here' : 'here by the marker\'s day, less what was sold or sent on before it'}. Type over any number to change it; ↺ puts the app's number back. This is for the Stock Report only: the books on the shelf do not change.</div>
         <label class="fld">Marker date <span class="muted-note">stock that arrived after this day counts as added later</span>
           <input type="date" id="osDate" value="${esc(R.day||'')}"></label>
@@ -26557,7 +26666,7 @@ function transferStockModal(opts){
       <div class="xf-return"><button type="button" class="btn btn-ghost btn-sm" id="xfIn">⬇ Transfer In</button>
         <button type="button" class="btn btn-ghost btn-sm" id="xfOut">⬆ Transfer Out</button>
         <button type="button" class="btn btn-gold btn-sm" id="xfReturn">↩ Return all to warehouse</button>
-        ${LOADS_ON && CUR_LEVEL==='event' && CUR_LOC ? '<button type="button" class="btn btn-ghost btn-sm" id="xfLoads">🚚 Several loads</button>' : ''}
+        ${LOADS_ON && CUR_LEVEL==='event' && CUR_LOC ? '<button type="button" class="btn btn-ghost btn-sm" id="xfLoads">🚚 Several batches</button>' : ''}
         <span class="muted-note">Everything at an event back to its region’s warehouse, or at a region back to Global Level.</span></div>
       <div class="field"><label>Transfer From</label>${placePickerHTML('xfFrom')}</div>
       <div class="field"><label>Transfer To</label>${placePickerHTML('xfTo')}
@@ -28598,7 +28707,7 @@ document.addEventListener('click',e=>{
   if(a==='salesupload'){ salesUploadModal(); return; }
   if(a==='stock' || a==='addstock'){ addStockModal(); return; }
   if(a==='substock'){ subtractStockModal(); return; }
-  if(a==='whmove'){ whMoveModal(); return; }
+  if(a==='whmove'){ WHMOVE_REG_ON ? whMoveAnyModal() : whMoveModal(); return; }
   if(a==='promcur'){ promCurModal(); return; }
   if(a==='curshow'){ curShowModal(); return; }
   if(a==='closecount'){ reconModal(CUR_LOC); return; }

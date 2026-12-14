@@ -99,13 +99,12 @@ const API = 'http://api.test/';
       await pg.evaluate(() => { const c = $('#pcur'); c.value = 'INR'; c.dispatchEvent(new Event('change', { bubbles: true }));
         const a = $('#pamt'); a.value = '2000'; a.dispatchEvent(new Event('input', { bubbles: true })); });
       await pg.waitForTimeout(200);
-      const box = await pg.evaluate(() => ({ el: !!$('#dcBox'), shown: !!$('#dcBox') && !$('#dcBox').hidden, amt: ($('#dcAmt') || {}).value, on: ($('#dcOn') || {}).checked }));
-      if (!q) { t.push([tag + ': no discount box yet', !box.el]); await pg.context().close(); continue; }
-      t.push([tag + ': paying ₹2,000 for a ₹2,150 book offers "Sold at a discount", ₹150 filled in, not ticked (' + JSON.stringify(box) + ')', box.shown && box.amt === '150' && !box.on]);
-      await pg.evaluate(() => { const a = $('#pamt'); a.value = '2150'; a.dispatchEvent(new Event('input', { bubbles: true })); }); await pg.waitForTimeout(200);
-      t.push([tag + ': paying the full price hides it', await pg.evaluate(() => $('#dcBox').hidden)]);
-      await pg.evaluate(() => { const a = $('#pamt'); a.value = '2000'; a.dispatchEvent(new Event('input', { bubbles: true })); $('#dcOn').click(); }); await pg.waitForTimeout(200);
-      t.push([tag + ': ticked, it spells it out', await pg.evaluate(() => /discount/.test($('#dcHint').textContent) && /2,?000/.test($('#dcHint').textContent))]);
+      const box = await pg.evaluate(() => ({ el: !!$('#dcBox'), tab: !!$('#payDisc') && !$('#payDisc').hidden }));
+      if (!q) { t.push([tag + ': no discount yet', !box.el]); await pg.context().close(); continue; }
+      // b422: a fourth Payment status tab, "Discount", only while less than the price is entered.
+      t.push([tag + ': paying ₹2,000 for a ₹2,150 book offers the Discount tab (' + JSON.stringify(box) + ')', box.tab]);
+      await pg.evaluate(() => { $('#specBox').open = true; $('#payDisc').click(); }); await pg.waitForTimeout(200);
+      t.push([tag + ': chosen, ₹150 is filled in and spelled out', await pg.evaluate(() => $('#dcAmt').value === '150' && /discount/.test($('#dcHint').textContent) && /2,?000/.test($('#dcHint').textContent))]);
       t.push([tag + ': …it fits', await fits(pg)]);
       await pg.screenshot({ path: shot('sell-' + w) });
       await pg.evaluate(() => $('#saveSale').click()); await pg.waitForTimeout(2000);

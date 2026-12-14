@@ -120,9 +120,9 @@ const API = 'http://api.test/';
       await pg.evaluate(() => closeModal());
       // Mark paid asks how.
       await markPaid(pg, { id: p.saleId }); await pg.waitForTimeout(300);
-      t.push([w + 'px "Paid" asks how it was paid', await pg.evaluate(() => !!$('#mpType') && /Mark paid/.test($('#modal h3').textContent))]);
+      t.push([w + 'px "Paid" asks how it was paid', await pg.evaluate(() => !!$('#mpType') && /Choose Payment Type/.test($("#modal h3").textContent) && /Payment Types/.test($("#modal label").textContent))]);
       await pg.click('#mpSave'); await pg.waitForTimeout(150);
-      t.push([w + 'px …it will not go on without a type, and it fits', /Choose how it was paid/.test(await pg.textContent('#modalErr')) && await fits(pg)]);
+      t.push([w + 'px …it will not go on without a type, and it fits', /Choose a payment type/.test(await pg.textContent('#modalErr')) && await fits(pg)]);
       await pg.screenshot({ path: shot('ask-' + w) });
       const ty = await pickType(pg); await pg.click('#mpSave'); await pg.waitForTimeout(1500);
       S = await srv(); const q = S.find(s => s.saleId === p.saleId);

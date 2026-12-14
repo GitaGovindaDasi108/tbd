@@ -250,7 +250,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b421';
+var SERVER_BUILD = 'b423';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -8206,24 +8206,38 @@ function undoMerge_(fromId) {
    down under 'whMoveUndo:<id>' so the Activity Log can put it all back. */
 function doMoveWhSales(p) {
   if (!WHMOVE_ON_) throw new Error('Moving sales into an event is in the practice space only, for now.');
-  var r = regionById_(String(p.regionId || ''));
-  if (!r || !r.whLoc) throw new Error('That region is no longer listed.');
-  if (r.regionId === HQ_REGION) throw new Error('Global Level has no events.');
-  var wh = r.whLoc;
-  if (isClosedLoc_(wh)) throw new Error(r.name + ' is closed. Reopen it first if something needs changing.');
+  /* b422 (Gita, 14 Dec): "transfer sales from any place in the app to another
+     place": fromLoc may be an event or a region's warehouse; toLoc any event or
+     warehouse in the same season. regionId/eventId/toRegion still work. */
+  var fromLoc = String(p.fromLoc || ''), fromEv = fromLoc ? eventById_(fromLoc) : null;
+  var r = fromEv ? regionById_(String(fromEv.regionId || '')) : regionById_(fromLoc ? regionOfLoc_(fromLoc) : String(p.regionId || ''));
+  if (!r || !r.whLoc) throw new Error('That place is no longer listed.');
+  if (fromLoc && !fromEv && r.whLoc !== fromLoc) throw new Error('That place is no longer listed.');
+  if (r.regionId === HQ_REGION) throw new Error('Global Level has no sales to move.');
+  var wh = fromEv ? fromLoc : r.whLoc, srcName = fromEv ? String(fromEv.name) : r.name + "'s warehouse";
+  if (isClosedLoc_(wh)) throw new Error(srcName + ' is closed. Reopen it first if something needs changing.');
   var id = String(p.moveId || '').replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 40) || ('wm_' + Utilities.getUuid().slice(0, 8));
   if (String(getMeta_('whMoveUndo:' + id, '') || '')) return { moveId: id };      // a resend
   var seller = String(p.seller || '');
   var mine = function (s) { return !seller || String(s.soldById || '') === seller || (!s.soldById && 'name:' + String(s.soldBy || '') === seller); };
   var sales = objectsOf_('_sales').filter(function (s) { return String(s.location) === wh && mine(s); });
-  if (!sales.length) throw new Error('There are no sales at ' + r.name + "'s warehouse to move.");
+  if (!sales.length) throw new Error('There are no sales at ' + srcName + ' to move.');
 
   // Where they go: an event of this region, or a new one.
   var evId = String(p.eventId || ''), created = false, ev = evId ? eventById_(evId) : null;
   /* b398 (Gita, 13 Dec): or another region's warehouse in the same season,
      for a region with no events. */
   var toR = p.toRegion ? regionById_(String(p.toRegion)) : null;
-  if (p.toRegion) {
+  if (p.toLoc) {
+    var tl = String(p.toLoc), tev = eventById_(tl);
+    if (tl === wh) throw new Error('Pick a different place.');
+    if (tev) { evId = tl; ev = tev; }
+    else {
+      var tr = regionById_(regionOfLoc_(tl));
+      if (!tr || tr.whLoc !== tl || tr.regionId === HQ_REGION) throw new Error('That place is no longer listed.');
+      evId = tl; ev = { name: tr.name + "'s warehouse", regionId: tr.regionId };
+    }
+  } else if (p.toRegion) {
     if (!toR || !toR.whLoc || toR.regionId === HQ_REGION) throw new Error('That region is no longer listed.');
     if (toR.regionId === r.regionId) throw new Error('Pick a different region.');
     if (String(toR.seasonId || '') !== String(r.seasonId || '')) throw new Error('Pick a region in the same season.');
@@ -8258,7 +8272,7 @@ function doMoveWhSales(p) {
     var mid = 'M' + Utilities.getUuid().slice(0, 7);
     stockMoveAppend_({ id: mid, kind: 'TRANSFER', fromLoc: wh, toLoc: evId, bookId: b, qty: took[b],
                        ts: first[b] ? new Date(first[b] - 1000) : new Date(),
-                       note: 'Sold at the warehouse, moved to ' + ev.name });
+                       note: (fromEv ? 'Sold at ' + srcName : 'Sold at the warehouse') + ', moved to ' + ev.name });
     U.moves.push(mid);
   });
   // The money follows: cash records written at the warehouse (that seller's only, when one is picked).
@@ -8293,7 +8307,7 @@ function doMoveWhSales(p) {
   setMeta_('whMoveUndo:' + id, JSON.stringify(U));
   markDirty_(wh); markDirty_(evId); markDirtyAll_();
   return { moveId: id, eventId: evId, sales: U.sales.length, books: Object.keys(took).reduce(function (t, b) { return t + took[b]; }, 0),
-           cash: U.cash.length + U.change.length + U.hand.length, eventName: ev.name, regionName: r.name };
+           cash: U.cash.length + U.change.length + U.hand.length, eventName: ev.name, regionName: r.name, fromName: srcName };
 }
 
 /* Put a move back (from the Activity Log): the sales and cash records go back
@@ -11187,8 +11201,9 @@ function describe_(action, p, result, moves, who) {
     case 'setSubRegions': d = { text: 'Changed the sub-regions of ' + reg(p.regionId) }; break;
     case 'mergeRegion': d = { text: 'Merged ' + String(p.confirmName || 'a region') + ' into ' + String((result && result.name) || reg(p.intoRegion)) + ' as a sub-region',
       undo: { type: 'merge', fromRegion: String(p.fromRegion) } }; regions[String(p.intoRegion)] = 1; break;
-    case 'moveWhSales': d = { text: 'Moved ' + plural_((result && result.sales) || 0, 'sale') + ' from ' + String((result && result.regionName) || reg(p.regionId)) +
-        "'s warehouse to " + String((result && result.eventName) || p.newName || 'an event') +
+    case 'moveWhSales': d = { text: 'Moved ' + plural_((result && result.sales) || 0, 'sale') + ' from ' +
+        ((result && result.fromName) ? String(result.fromName) : String((result && result.regionName) || reg(p.regionId)) + "'s warehouse") +
+        ' to ' + String((result && result.eventName) || p.newName || 'an event') +
         ((result && result.books) ? ' (' + plural_(result.books, 'book') + ' counted as sent there first)' : '') +
         ((result && result.cash) ? ', with ' + plural_(result.cash, 'cash record') : ''),
       undo: result && result.moveId ? { type: 'whmove', id: String(result.moveId) } : null }; regions[String(p.regionId)] = 1;
