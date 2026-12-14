@@ -40,7 +40,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
     const m = JSON.parse(fs.readFileSync(path.join(ROOT, mf), 'utf8')); ok(m.icons.every(i => /favicon-practice/.test(i.src)) && /\?practice/.test(m.start_url), 'practice manifest: practice favicon + opens practice');
     await page.goto(base); const lm = await page.getAttribute('link[rel=manifest]', 'href');
     const L = JSON.parse(fs.readFileSync(path.join(ROOT, lm), 'utf8'));
-    ok(lm === 'manifest.webmanifest' && L.icons.every(i => /^favicon-\d/.test(i.src)) && L.start_url === './', 'live links its manifest with the live favicon');
+    ok(lm === 'manifest.webmanifest' && L.icons.every(i => /^home-icon-/.test(i.src) && fs.existsSync(path.join(ROOT, i.src.split('?')[0]))) && L.start_url === './', 'live links its manifest with the home-screen photo');
+    ok(/home-icon-180/.test(await page.getAttribute('link[rel=apple-touch-icon]', 'href')) && /favicon\.ico/.test(await page.getAttribute('link[rel=icon]', 'href')), 'live iPhone icon = photo, tab favicon unchanged');
     await page.waitForTimeout(5000); ok(!(await page.$('.a2hs')), 'computer: never asked'); await ctx.close(); }
   // iPhone on live: asked too (live since b420), remembered apart from practice
   { const ctx = await browser.newContext({ ...devices['iPhone 13'] }); await block(ctx); const page = await ctx.newPage();
