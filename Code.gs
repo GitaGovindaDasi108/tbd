@@ -250,7 +250,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b424';
+var SERVER_BUILD = 'b425';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -2677,7 +2677,10 @@ function doSendShipment(p) {
   var to = regionById_(toRegion);
   if (!fromOutside && !from) throw new Error('Pick where the books are leaving from.');
   if (!to) throw new Error('Pick where the books are going.');
-  if (!fromOutside && fromRegion === toRegion) throw new Error('That is the same region — pick another.');
+  /* b425 (Gita, 14 Dec: "the books need to be marked as in transit until they are marked received"):
+     a Return Journey batch travels inside its own region, event → warehouse or sub-warehouse (local). */
+  var local = !!p.local && !fromOutside;
+  if (!fromOutside && fromRegion === toRegion && !local) throw new Error('That is the same region — pick another.');
 
   var items = (p.items || []).map(function (it) {
     return { bookId: String(it.bookId), qty: Math.max(0, Math.round(Number(it.qty) || 0)),
@@ -2775,7 +2778,7 @@ function doSendShipment(p) {
     addQty_(map, it.from, it.bookId, -it.qty);
     stockMoveAppend_({ kind: 'TRANSFER', fromLoc: it.from, toLoc: shipId,
       bookId: it.bookId, qty: it.qty,
-      note: 'Sent in transit to ' + to.name + (p.carrier ? ' with ' + p.carrier : ''),
+      note: local && p.note ? String(p.note) : 'Sent in transit to ' + to.name + (p.carrier ? ' with ' + p.carrier : ''),
       fromBefore: fB, fromAfter: getQty_(map, it.from, it.bookId),
       toBefore: 0, toAfter: it.qty });
   });

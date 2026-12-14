@@ -111,34 +111,44 @@ const API = 'http://api.test/';
     const L1 = await pg.evaluate(() => ({ title: $('#modal h3').textContent, cards: document.querySelectorAll('#ldList .ld-card').length,
       dest: document.querySelector('#ldList [data-lf="dest"]').value, sr: document.querySelector('#ldList [data-lf="q"][data-b="sr_en"]').value, go: document.querySelector('#ldList [data-lf="q"][data-b="go_en"]').value }));
     t.push([w + 'px straight into the return journey: one load to the warehouse with the counted books (' + JSON.stringify(L1) + ')', /Return Journey/.test(L1.title) && L1.cards === 1 && L1.dest === 'wh_in' && L1.sr === '9' && L1.go === '10']);
-    // Two cars: car 1 to the warehouse (6 Sri Radha, 10 Govardhana), car 2 to Radha Chandra's home (3 Sri Radha).
+    // b425: a title not in the count is never offered (Gita: "pulling books that I reported as sold").
+    // Two cars: car 1 to the warehouse (6 Sri Radha, 10 Govardhana); batch 2 is filled with the rest (3 Sri Radha) and goes to a NEW sub-warehouse.
+    await pg.evaluate(() => { const el = document.querySelector('#ldList [data-li="0"][data-lf="q"][data-b="sr_en"]'); el.value = '6'; el.dispatchEvent(new Event('input', { bubbles: true })); });
     await pg.click('#ldAdd'); await pg.waitForTimeout(150);
-    await pg.evaluate(hd => {
-      const set = (i, f, v, b) => { const el = document.querySelector(`#ldList [data-li="${i}"][data-lf="${f}"]` + (b ? `[data-b="${b}"]` : '')); el.value = v; el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); };
-      set(0, 'carrier', 'White Innova, Madhava'); set(0, 'phone', '+91 90000 11111'); set(0, 'q', '6', 'sr_en');
-      set(1, 'carrier', 'Scooter, Gopal'); set(1, 'dest', hd); set(1, 'q', '3', 'sr_en');
-    }, hd);
-    await pg.waitForTimeout(150);
-    // b424 (Gita, 14 Dec): the total is what was counted (9 Sri Radha); batch 2 suggests total − batch 1.
-    t.push([w + 'px b424: "Total books to transfer: 19" at the top', await pg.evaluate(() => /Total books to transfer: 19/.test($('#ldTot').textContent))]);
-    t.push([w + 'px b424: batch 2 suggests 9 − 6 = 3 Sri Radha in grey (Left column 3)', await pg.evaluate(() => {
-      const i = document.querySelector('#ldList [data-li="1"][data-lf="q"][data-b="sr_en"]');
-      return i.placeholder === '3' && document.querySelector('[data-ldavail="1:sr_en"]').textContent === '3' && document.querySelector('[data-ldleft="1:sr_en"]').textContent === '0'; })]);
-    t.push([w + 'px two batches carry everything counted, and the bottom says so (19 of 19)', await pg.evaluate(() => document.querySelectorAll('#ldList .ld-card').length === 2
+    t.push([w + 'px "Total books to transfer: 19" at the top', await pg.evaluate(() => /Total books to transfer: 19/.test($('#ldTot').textContent))]);
+    const b2 = await pg.evaluate(() => ({ sr: document.querySelector('#ldList [data-li="1"][data-lf="q"][data-b="sr_en"]').value, go: document.querySelector('#ldList [data-li="1"][data-lf="q"][data-b="go_en"]').value,
+      toGo: document.querySelector('[data-ldavail="1:sr_en"]').textContent, left: document.querySelector('[data-ldleft="1:sr_en"]').textContent }));
+    t.push([w + 'px b425: batch 2 is filled in with 9 − 6 = 3 Sri Radha, 0 Govardhana (' + JSON.stringify(b2) + ')', b2.sr === '3' && b2.go === '' && b2.toGo === '3' && b2.left === '0']);
+    t.push([w + 'px two batches carry everything counted (19 of 19)', await pg.evaluate(() => document.querySelectorAll('#ldList .ld-card').length === 2
       && /Every book to transfer is in a batch/.test($('#ldSum').textContent) && /19 of 19/.test($('#ldSum').textContent))]);
-    // A third batch: total − (batch 1 + batch 2) = 0 left to suggest.
-    await pg.click('#ldAdd'); await pg.waitForTimeout(150);
-    t.push([w + 'px b424: a third batch suggests 9 − (6 + 3) = 0', await pg.evaluate(() => document.querySelector('#ldList [data-li="2"][data-lf="q"][data-b="sr_en"]').placeholder === '0')]);
-    await pg.evaluate(() => document.querySelector('[data-ldx="2"]').click()); await pg.waitForTimeout(150);
-    await pg.evaluate(() => { const set = (i, f, v) => { const el = document.querySelector(`#ldList [data-li="${i}"][data-lf="${f}"]`); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
-      set(0, 'carrier', 'White Innova, Madhava'); set(0, 'phone', '+91 90000 11111'); set(1, 'carrier', 'Scooter, Gopal'); });
+    // Destinations: warehouse first, then sub-warehouses, then ＋ New sub-warehouse.
+    const opts = await pg.evaluate(() => [...document.querySelectorAll('#ldList [data-li="1"][data-lf="dest"] option')].map(o => o.value));
+    t.push([w + 'px b425: "Transfer To" = warehouse (default), sub-warehouses, ＋ New sub-warehouse (' + opts.join(', ') + ')', opts[0] === 'wh_in' && opts.includes(hd) && opts.includes('__newsw')]);
+    await pg.evaluate(() => { const set = (i, f, v) => { const el = document.querySelector(`#ldList [data-li="${i}"][data-lf="${f}"]`); el.value = v; el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); };
+      set(0, 'carrier', 'White Innova, Madhava'); set(0, 'phone', '+91 90000 11111'); set(1, 'carrier', 'Radha'); set(1, 'dest', '__newsw'); });
+    await pg.waitForTimeout(150);
+    t.push([w + 'px b425: a new sub-warehouse asks who keeps the books (the carrier\'s name filled in)', await pg.evaluate(() => !document.querySelector('[data-ldnew="1"]').hidden && document.querySelector('[data-li="1"][data-lf="swName"]').value === 'Radha')]);
+    await pg.evaluate(() => { const el = document.querySelector('[data-li="1"][data-lf="swPhone"]'); el.value = '+91 91111 22222'; el.dispatchEvent(new Event('input', { bubbles: true })); });
     t.push([w + 'px …it fits', await fits(pg)]);
     await pg.screenshot({ path: shot('loads-' + w) });
-    await pg.evaluate(() => $('#ldGo').click()); await pg.waitForTimeout(2500);
+    await pg.evaluate(() => $('#ldGo').click()); await pg.waitForTimeout(3000);
     s1 = await st();
-    t.push([w + 'px sent: warehouse 6 + 10, Radha Chandra 3, 1 left at the event', q(s1, 'wh_in', 'sr_en') === 6 && q(s1, 'wh_in', 'go_en') === 10 && q(s1, hd, 'sr_en') === 3 && q(s1, EV, 'sr_en') === 1 && q(s1, EV, 'go_en') === 0]);
-    const notes = (s1.stockMoves || []).filter(m => /^Batch \d of 2/.test(m.note || '')).map(m => m.note);
-    t.push([w + 'px each load is traced to its car and place in the moves (' + [...new Set(notes)].join(' | ') + ')', notes.some(n => /Batch 1 of 2 — White Innova, Madhava \(\+91 90000 11111\) → Vrindavana/.test(n)) && notes.some(n => /Batch 2 of 2 — Scooter, Gopal → Radha Chandra das/.test(n))]);
+    const ships = (s1.shipments || []).filter(x => /^Batch \d of 2/.test(x.note || '') && x.status === 'IN_TRANSIT');
+    const b2s = ships.find(x => /Batch 2/.test(x.note)) || {};
+    const radha = (s1.holders || []).find(h => h.holderId === b2s.toLoc && h.name === 'Radha' && h.regionId === 'rg_in' && h.phone === '+91 91111 22222');
+    t.push([w + 'px b425: Radha is a new sub-warehouse', !!radha]);
+    t.push([w + 'px b425: both batches are IN TRANSIT; 1 Sri Radha stays at the event, nothing has landed yet', ships.length === 2 && ships.every(x => x.status === 'IN_TRANSIT')
+      && q(s1, EV, 'sr_en') === 1 && q(s1, EV, 'go_en') === 0 && q(s1, 'wh_in', 'sr_en') === 0 && q(s1, radha ? radha.holderId : '', 'sr_en') === 0]);
+    t.push([w + 'px …each batch is traced to its car and place (' + ships.map(x => x.note).join(' | ') + ')', ships.some(x => /Batch 1 of 2 — White Innova, Madhava \(\+91 90000 11111\) → Vrindavana/.test(x.note) && x.toLoc === 'wh_in')
+      && ships.some(x => /Batch 2 of 2 — Radha → Radha/.test(x.note) && radha && x.toLoc === radha.holderId)]);
+    await pg.evaluate(() => pull()); await pg.waitForTimeout(800);
+    await go(pg, 'region', 'rg_in', 'wh_in');
+    t.push([w + 'px b425: the warehouse shows them as in transit, once (' + await pg.evaluate(() => inTransitQty('sr_en') + '/' + outTransitQty('sr_en')) + ')', await pg.evaluate(() => inTransitQty('sr_en') === 9 && outTransitQty('sr_en') === 0)]);
+    t.push([w + 'px b425: marked received, batch 2 lands at Radha\'s', await pg.evaluate(id => shipLandsAt((STATE.shipments || []).find(x => x.shipId === id)), (ships.find(x => /Batch 2/.test(x.note)) || {}).shipId) === (radha || {}).holderId]);
+    for (const x of ships) await O({ action: 'receiveShipment', shipId: x.shipId, toLoc: x.toLoc, items: Object.entries(JSON.parse(typeof x.manifest === 'string' ? x.manifest : JSON.stringify(x.manifest || {}))).map(([bookId, qty]) => ({ bookId, qty })), season: SA });
+    s1 = await st();
+    t.push([w + 'px received: warehouse 6 + 10, Radha 3', q(s1, 'wh_in', 'sr_en') === 6 && q(s1, 'wh_in', 'go_en') === 10 && q(s1, radha.holderId, 'sr_en') === 3]);
+    await go(pg, 'event', 'rg_in', EV);
     // From the Transfer window too.
     await pg.evaluate(() => transferStockModal()); await pg.waitForTimeout(400);
     t.push([w + 'px Transfer Existing Stock at an event offers "Several loads"', await pg.evaluate(() => !!$('#xfLoads'))]);
