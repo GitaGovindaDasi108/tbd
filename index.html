@@ -16,7 +16,8 @@
     + '<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon'+x+'.png'+v+'">'
     /* b418 (Gita: "ask if someone wants to add the app to their home screen; the favicon should be the icon"):
        the app's own description for phones, with the favicon as its home-screen icon. Practice first. */
-    + (pr ? '<link rel="manifest" href="manifest-practice.webmanifest"><meta name="apple-mobile-web-app-title" content="Practice">' : '')); })();
+    + (pr ? '<link rel="manifest" href="manifest-practice.webmanifest"><meta name="apple-mobile-web-app-title" content="Practice">'
+          : '<link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-title" content="Book Sales">')); })();  // live since b420 (Gita, 14 Dec)
 </script>
 <noscript><link rel="icon" type="image/x-icon" href="favicon.ico"></noscript>
 <script>
@@ -2895,7 +2896,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b419</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b420</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="bell" id="bellBtn" type="button" title="Notifications" aria-label="Notifications" style="display:none"><span aria-hidden="true">🔔</span><span class="bell-n" id="bellN" hidden></span></button>
@@ -10154,7 +10155,7 @@ function askSure(msg, yes){
    the home screen, with the favicon as its icon. Android/Chrome: the phone's own install window,
    from our button. iPhone/iPad: Gita's wording with the share icon. Never asked again after
    either answer, and never inside the app once it is opened from the home screen. Practice first. */
-const A2HS_ON = PRACTICE;
+const A2HS_ON = true;   // b418 practice; live since b420 (Gita, 14 Dec: "Push to live")
 const A2HS = { ev:null, key:'tbs_a2hs' + (PRACTICE ? '_pr' : '') };
 const a2hsAsked = () => { try{ return !!localStorage.getItem(A2HS.key); }catch(e){ return true; } };
 const a2hsMark = v => { try{ localStorage.setItem(A2HS.key, v); }catch(e){} };
