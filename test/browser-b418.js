@@ -1,7 +1,7 @@
 /* Optional, needs Playwright + Chromium: node test/browser-b418.js
    b418 (Gita, 14 Dec): phones are asked once to add the app to the home screen (practice).
    iPhone: Gita's wording with the share icon. Android: our window, then Chrome's own install.
-   Never again after an answer; never on a computer; never on live (yet). */
+   Never again after an answer; never on a computer. Live since b420. */
 const { chromium, devices } = (()=>{ try{ return require('playwright'); }catch(e){
   return require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'); } })();
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
@@ -38,11 +38,16 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
     await page.goto(base + '?practice'); const mf = await page.getAttribute('link[rel=manifest]', 'href');
     ok(mf === 'manifest-practice.webmanifest', 'practice links its manifest');
     const m = JSON.parse(fs.readFileSync(path.join(ROOT, mf), 'utf8')); ok(m.icons.every(i => /favicon-practice/.test(i.src)) && /\?practice/.test(m.start_url), 'practice manifest: practice favicon + opens practice');
-    await page.goto(base); ok(!(await page.$('link[rel=manifest]')), 'live has no manifest yet');
+    await page.goto(base); const lm = await page.getAttribute('link[rel=manifest]', 'href');
+    const L = JSON.parse(fs.readFileSync(path.join(ROOT, lm), 'utf8'));
+    ok(lm === 'manifest.webmanifest' && L.icons.every(i => /^favicon-\d/.test(i.src)) && L.start_url === './', 'live links its manifest with the live favicon');
     await page.waitForTimeout(5000); ok(!(await page.$('.a2hs')), 'computer: never asked'); await ctx.close(); }
-  // iPhone on live: not asked (practice first)
+  // iPhone on live: asked too (live since b420), remembered apart from practice
   { const ctx = await browser.newContext({ ...devices['iPhone 13'] }); await block(ctx); const page = await ctx.newPage();
-    await page.goto(base); await page.waitForTimeout(6500); ok(!(await page.$('.a2hs')), 'live iPhone: not asked yet'); await ctx.close(); }
+    await page.goto(base); await page.waitForSelector('.a2hs', { timeout: 15000 }).catch(() => {});
+    ok(!!(await page.$('.a2hs svg.a2hs-share')) && await fits(page) === true, 'live iPhone: asked, fits');
+    await page.screenshot({ path: path.join(os.tmpdir(), 'tbs-b420-live-iphone.png') });
+    await page.click('.a2hs [data-a2="0"].btn'); ok(await page.evaluate(() => localStorage.getItem('tbs_a2hs')) === 'no', 'live iPhone: remembered'); await ctx.close(); }
   // Android, practice: our window, then the browser's own install
   { const ctx = await browser.newContext({ ...devices['Pixel 7'] }); await block(ctx); const page = await ctx.newPage();
     await page.goto(base + '?practice'); await page.waitForTimeout(1500);
