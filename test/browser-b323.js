@@ -67,7 +67,11 @@ c({ action: 'setSeason', seasonId: SA });
 
     for (const w of [1150, 390]) {
       const page = await open(w, true);
-      t.push([w + ': practice: no Sales Portal, no Sales Log at HQ', !(await visible(page, '#salesPortal')) && !(await visible(page, '#log'))]);
+      t.push([w + ': practice: no Sales Portal heading, no Sales Log at HQ', !(await visible(page, '#salesPortal .portal-h')) && !(await visible(page, '#salesPortal .log-col')) && !(await visible(page, '#log'))]);
+      // b422 (Gita, 14 Dec): the Delhi Warehouse's shelf still shows, with nothing to sell from it.
+      t.push([w + ': b422: the Delhi Warehouse shelf shows, without Sell, Pre-order or Donation', await visible(page, '#invHeading') && /Delhi Warehouse/.test(await text(page, '#invHeading'))
+        && await page.evaluate(() => ![...document.querySelectorAll('#invGrid .sell-btn, #invGrid .pre-btn, #invGrid .don-card')].some(e => e.offsetParent))]);
+      if (w === 390) await page.screenshot({ path: require('os').tmpdir() + '/tbs-b422-hqwh-390.png', fullPage: false });
       // b325: Warehouse Overview, then Distribution by Title, then the To Do Summary.
       t.push([w + ': To Do Summary is third in the Summaries Portal', await visible(page, '#hqTodoPanel')
         && await page.evaluate(() => document.querySelectorAll('#summaryFlow .panel')[2].id === 'hqTodoPanel')]);

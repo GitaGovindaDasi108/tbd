@@ -125,8 +125,8 @@ const API = 'http://api.test/';
     await pg.evaluate(() => $('#ldGo').click()); await pg.waitForTimeout(2500);
     s1 = await st();
     t.push([w + 'px sent: warehouse 6 + 10, Radha Chandra 3, 1 left at the event', q(s1, 'wh_in', 'sr_en') === 6 && q(s1, 'wh_in', 'go_en') === 10 && q(s1, hd, 'sr_en') === 3 && q(s1, EV, 'sr_en') === 1 && q(s1, EV, 'go_en') === 0]);
-    const notes = (s1.stockMoves || []).filter(m => /^Load \d of 2/.test(m.note || '')).map(m => m.note);
-    t.push([w + 'px each load is traced to its car and place in the moves (' + [...new Set(notes)].join(' | ') + ')', notes.some(n => /Load 1 of 2 — White Innova, Madhava \(\+91 90000 11111\) → Vrindavana/.test(n)) && notes.some(n => /Load 2 of 2 — Scooter, Gopal → Radha Chandra das/.test(n))]);
+    const notes = (s1.stockMoves || []).filter(m => /^Batch \d of 2/.test(m.note || '')).map(m => m.note);
+    t.push([w + 'px each load is traced to its car and place in the moves (' + [...new Set(notes)].join(' | ') + ')', notes.some(n => /Batch 1 of 2 — White Innova, Madhava \(\+91 90000 11111\) → Vrindavana/.test(n)) && notes.some(n => /Batch 2 of 2 — Scooter, Gopal → Radha Chandra das/.test(n))]);
     // From the Transfer window too.
     await pg.evaluate(() => transferStockModal()); await pg.waitForTimeout(400);
     t.push([w + 'px Transfer Existing Stock at an event offers "Several loads"', await pg.evaluate(() => !!$('#xfLoads'))]);
