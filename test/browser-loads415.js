@@ -102,7 +102,7 @@ const API = 'http://api.test/';
     const pg = await open('owner@example.com', 'The Owner', w, '?practice');
     await go(pg, 'event', 'rg_in', EV);
     await pg.evaluate(ev => reconModal(ev), EV); await pg.waitForTimeout(600);
-    t.push([w + 'px Reconcile at an event has "Save and Return to Warehouse"', await pg.evaluate(() => !!$('#ccRet') && /Save and Return to Warehouse/.test($('#ccRet').textContent))]);
+    t.push([w + 'px Reconcile at an event has "Transfer the Books" and "Return to Warehouse" (b423)', await pg.evaluate(() => !!$('#ccRet') && /^🚚 Return to Warehouse$/.test($('#ccRet').textContent.trim()) && $('#ccGo').textContent.trim() === 'Transfer the Books')]);
     t.push([w + 'px …it fits', await fits(pg)]);
     await pg.evaluate(() => { document.querySelectorAll('#modal .rc-in').forEach(i => { i.value = i.dataset.book === 'sr_en' ? '9' : '10'; i.dispatchEvent(new Event('input', { bubbles: true })); }); $('#ccRet').click(); });
     await pg.waitForTimeout(2000);
