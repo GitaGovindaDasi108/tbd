@@ -2906,7 +2906,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b424</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b425</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="bell" id="bellBtn" type="button" title="Notifications" aria-label="Notifications" style="display:none"><span aria-hidden="true">🔔</span><span class="bell-n" id="bellN" hidden></span></button>
@@ -4343,7 +4343,8 @@ function inboundShipments(regionId){
   return (STATE.shipments||[]).filter(x=>x.toRegion===(regionId||CUR_REGION) && x.status!=='ARRIVED');
 }
 function outboundShipments(regionId){
-  return (STATE.shipments||[]).filter(x=>x.fromRegion===(regionId||CUR_REGION) && x.status!=='ARRIVED');
+  // A batch travelling inside the region (b425, Return Journey) is counted once, as on its way in.
+  return (STATE.shipments||[]).filter(x=>x.fromRegion===(regionId||CUR_REGION) && x.toRegion!==x.fromRegion && x.status!=='ARRIVED');
 }
 /** Copies of a title still traveling towards this region. */
 function inTransitQty(bookId, regionId){
@@ -12665,8 +12666,18 @@ function ccWire(loc){
 const LOADS_ON = PRACTICE;
 function loadsModal(loc, counts){
   if(!STATE) return;
-  const dests = ccDests(loc).map(d=>d.id===loc ? null : d).filter(Boolean);
   const reg = currentRegion() || {};
+  /* b425 (Gita, 14 Dec): the warehouse first (the default), then the region's
+     sub-warehouses, "＋ New sub-warehouse…" (e.g. Radha taking books home),
+     then the region's other events. */
+  const holders = (STATE.holders||[]).filter(h=>h.regionId===(reg.regionId||CUR_REGION) && !h.archived);
+  const evDests = eventsOfRegion(reg.regionId||CUR_REGION).filter(e=>e.eventId!==loc && !e.closedAt);
+  const dests = [].concat(reg.whLoc && reg.whLoc!==loc ? [{id:reg.whLoc, name:locName(reg.whLoc)}] : [],
+    holders.map(h=>({id:h.holderId, name:h.name})), evDests.map(e=>({id:e.eventId, name:e.name})));
+  const destOpts = L => `${reg.whLoc && reg.whLoc!==loc ? `<option value="${esc(reg.whLoc)}" ${L.dest===reg.whLoc?'selected':''}>${esc(locName(reg.whLoc))}</option>` : ''}
+    <optgroup label="Sub-warehouses">${holders.map(h=>`<option value="${esc(h.holderId)}" ${L.dest===h.holderId?'selected':''}>${esc(h.name)}${h.phone ? ' · ' + esc(h.phone) : ''}</option>`).join('')}
+      <option value="__newsw" ${L.dest==='__newsw'?'selected':''}>＋ New sub-warehouse…</option></optgroup>
+    ${evDests.length ? `<optgroup label="Other events">${evDests.map(e=>`<option value="${esc(e.eventId)}" ${L.dest===e.eventId?'selected':''}>${esc(e.name)}</option>`).join('')}</optgroup>` : ''}`;
   const titles = shelfBooks().filter(b=>invQty(loc, b.id) > 0);
   if(!titles.length){ toast('There are no books here to send.'); return; }
   /* b424 (Gita, 14 Dec): laid out like Transfer Existing Stock. The total to
@@ -12674,10 +12685,12 @@ function loadsModal(loc, counts){
      batch's grey suggestion is that total less the batches above it:
      batch 2 = total − batch 1, batch 3 = total − (batch 1 + batch 2). */
   const total = {};
-  titles.forEach(b=>{ const n = counts && counts[b.id]!==undefined ? counts[b.id] : invQty(loc, b.id); total[b.id] = Math.max(0, Math.min(Number(n)||0, invQty(loc, b.id))); });
+  /* b425 (Gita: "they are pulling books that I reported as sold … ONLY allow me to take books that I
+     have entered"): with a count, only what was counted can go; a title not counted is not offered. */
+  titles.forEach(b=>{ const n = counts ? (counts[b.id]||0) : invQty(loc, b.id); total[b.id] = Math.max(0, Math.min(Number(n)||0, invQty(loc, b.id))); });
   const shown = titles.filter(b=>total[b.id] > 0);
   if(!shown.length){ toast('Nothing was counted to send.'); return; }
-  let loads = [{carrier:'', phone:'', dest:reg.whLoc || (dests[0]||{}).id || '', q:Object.assign({}, total)}];
+  let loads = [{carrier:'', phone:'', dest:reg.whLoc || (dests[0]||{}).id || '', swName:'', swPhone:'', q:Object.assign({}, total)}];
   const num = n => Number(n)||0;
   const sent = id => loads.reduce((t,L)=>t + num(L.q[id]), 0);
   const before = (i, id) => loads.reduce((t,L,j)=>t + (j<i ? num(L.q[id]) : 0), 0);
@@ -12708,7 +12721,7 @@ function loadsModal(loc, counts){
     const row = b => `<div class="xf-row" style="grid-template-columns:${cols}">
         <div class="bn ${isAotm(b)?'aotm':''}">${bookTitleHTML(b)}</div>
         <div class="num" data-ldavail="${i}:${esc(b.id)}">${suggest(i, b.id)}</div>
-        <div><input class="xf-in" type="number" min="0" step="1" inputmode="numeric" data-li="${i}" data-lf="q" data-b="${esc(b.id)}" value="${L.q[b.id] || ''}" placeholder="${i ? suggest(i, b.id) : 0}"></div>
+        <div><input class="xf-in" type="number" min="0" step="1" inputmode="numeric" data-li="${i}" data-lf="q" data-b="${esc(b.id)}" value="${L.q[b.id] || ''}" placeholder="0"></div>
         <div class="num next" data-ldleft="${i}:${esc(b.id)}">${suggest(i, b.id) - num(L.q[b.id])}</div></div>`;
     const grouped = CATS.map(k=>{ const mine = shown.filter(b=>kindOf(b)===k);
       return mine.length ? `<div class="bulk-sec">${esc(CAT_LABEL[k])}</div>` + mine.map(row).join('') : ''; }).join('');
@@ -12721,7 +12734,11 @@ function loadsModal(loc, counts){
     $('#ldTot').innerHTML = `Total books to transfer: <b>${allTotal}</b>`;
     $('#ldList').innerHTML = loads.map((L,i)=>`<div class="ld-card">
         <div class="ld-h"><span>${bHead(L, i)}</span>${loads.length>1 ? `<button type="button" class="sp-x" data-ldx="${i}" title="Take this batch away">✕</button>` : ''}</div>
-        <div class="field"><label>Transfer To</label><select data-li="${i}" data-lf="dest">${dests.map(d=>`<option value="${esc(d.id)}" ${d.id===L.dest?'selected':''}>${esc(d.name)}</option>`).join('')}</select></div>
+        <div class="field"><label>Transfer To</label><select data-li="${i}" data-lf="dest">${destOpts(L)}</select></div>
+        <div class="ld-newsw" data-ldnew="${i}" ${L.dest==='__newsw' ? '' : 'hidden'}><div class="row2">
+          <div class="field"><label>Devotee keeping the books</label><input type="text" maxlength="60" data-li="${i}" data-lf="swName" value="${esc(L.swName||'')}" placeholder="e.g. Radha"></div>
+          <div class="field"><label>Their phone</label><input type="tel" maxlength="30" data-li="${i}" data-lf="swPhone" value="${esc(L.swPhone||'')}" placeholder="+91 98765 43210"></div></div>
+          <div class="hint">A new sub-warehouse is made for them, so the region can see who is holding these books.</div></div>
         <div class="row2"><div class="field"><label>Name of Devotee Courier</label><input type="text" maxlength="60" data-li="${i}" data-lf="carrier" value="${esc(L.carrier)}" placeholder="e.g. Madhava, white Innova"></div>
           <div class="field"><label>WhatsApp Number</label><input type="tel" maxlength="30" data-li="${i}" data-lf="phone" value="${esc(L.phone)}" placeholder="+91 98765 43210"></div></div>
         ${tableHTML(L, i)}
@@ -12735,7 +12752,6 @@ function loadsModal(loc, counts){
       shown.forEach(b=>{
         const a = document.querySelector(`[data-ldavail="${i}:${b.id}"]`); if(a) a.textContent = suggest(i, b.id);
         const l = document.querySelector(`[data-ldleft="${i}:${b.id}"]`); if(l){ const v = suggest(i, b.id) - num(L.q[b.id]); l.textContent = v; l.classList.toggle('zero', v<0); }
-        const inp = document.querySelector(`#ldList input[data-li="${i}"][data-b="${b.id}"]`); if(inp && i) inp.placeholder = suggest(i, b.id);
       });
     });
     $('#ldSum').innerHTML = sumHTML();
@@ -12743,7 +12759,7 @@ function loadsModal(loc, counts){
   openModal(`${mHead('Return Journey — ' + locName(loc))}
     <div class="m-body sp">
       <div class="ld-tot" id="ldTot"></div>
-      <div class="hint">One batch for each car (or each person carrying books). Each batch says who carries it, where it goes and which books are in it, so every batch can be traced on its own in the Transfer Log. Total is what is being transferred; Move is what this batch takes; Left is what still needs a batch. A new batch starts with what is left (To Go), shown in grey: type the numbers in to send them.</div>
+      <div class="hint">One batch for each car (or each person carrying books), each traced on its own and shown as in transit until it is marked received. Total is what you counted to transfer; Move is what this batch takes; Left is what still needs a batch. ＋ Add another batch fills in whatever is left.</div>
       <div id="ldList"></div>
       <button type="button" class="btn btn-ghost btn-sm" id="ldAdd">＋ Add another batch</button>
       <div id="ldSum"></div>
@@ -12752,29 +12768,43 @@ function loadsModal(loc, counts){
     <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Later</button><button class="btn btn-primary" id="ldGo">Transfer</button></div>`, true);
   draw();
   $('#ldList').addEventListener('input', ()=>{ read(); refresh(); });
-  $('#ldList').addEventListener('change', ()=>read());
+  $('#ldList').addEventListener('change', e=>{ read(); const d = e.target.closest('[data-lf="dest"]');
+    if(d){ const box = document.querySelector(`[data-ldnew="${d.dataset.li}"]`); if(box){ box.hidden = d.value!=='__newsw'; if(!box.hidden){ const n = box.querySelector('[data-lf="swName"]'); const L = loads[Number(d.dataset.li)];
+      if(n && !n.value && L && L.carrier){ n.value = L.carrier; L.swName = L.carrier; } n.focus(); } } } });
   $('#ldList').addEventListener('click', e=>{ const x = e.target.closest('[data-ldx]'); if(!x) return; read(); loads.splice(Number(x.dataset.ldx), 1); draw(); });
-  $('#ldAdd').onclick = () => { read(); loads.push({carrier:'', phone:'', dest:(loads[loads.length-1]||{}).dest || reg.whLoc || '', q:{}}); draw(); };
+  // b425 (Gita: "rather than suggest, just fill in the numbers as the batches get added"): a new batch
+  // is filled with everything not yet in a batch: total − (all the batches above it).
+  $('#ldAdd').onclick = () => { read(); const q = {}; shown.forEach(b=>{ const r = total[b.id] - sent(b.id); if(r > 0) q[b.id] = r; });
+    loads.push({carrier:'', phone:'', dest:reg.whLoc || (dests[0]||{}).id || '', swName:'', swPhone:'', q}); draw(); };
   $('#ldGo').onclick = async () => {
     read();
     const real = loads.filter(L=>Object.values(L.q).some(n=>n>0));
     if(!real.length){ $('#modalErr').textContent = 'Put some books in a batch.'; return; }
     if(real.some(L=>!L.carrier.trim())){ $('#modalErr').textContent = 'Say who carries each batch (a car, or who is taking it).'; return; }
     if(real.some(L=>!L.dest)){ $('#modalErr').textContent = 'Choose where each batch is going.'; return; }
+    if(real.some(L=>L.dest==='__newsw' && !String(L.swName||'').trim())){ $('#modalErr').textContent = 'Give the name of the devotee keeping the books.'; return; }
     const over = shown.filter(b=>sent(b.id) > invQty(loc, b.id));
     if(over.length){ $('#modalErr').textContent = 'There are more books in the batches than here: ' + over.map(b=>b.name).join(', ') + '.'; return; }
     const btn = $('#ldGo'); btn.disabled = true; btn.textContent = 'Sending…';
     const count = real.length; let done = 0, last = null;
     try{
       for(const L of real){
+        if(L.dest==='__newsw'){   // made first, so the transfer can point at it
+          const holderId = 'hd_' + Math.random().toString(36).slice(2,10), name = L.swName.trim(), phone = String(L.swPhone||'').trim();
+          await sendInOrder({action:'saveHolder', newHolderId:holderId, regionId:reg.regionId, name, phone, opId:newOpId()});
+          dests.push({id:holderId, name}); L.dest = holderId;
+        }
         const n = real.indexOf(L) + 1, dn = (dests.find(d=>d.id===L.dest)||{}).name || '';
-        const moves = Object.keys(L.q).filter(id=>L.q[id] > 0).map(id=>({from:loc, to:L.dest, bookId:id, qty:L.q[id]}));
+        const items = Object.keys(L.q).filter(id=>L.q[id] > 0).map(id=>({bookId:id, qty:L.q[id], fromLoc:loc}));
         const note = 'Batch ' + n + ' of ' + count + ' — ' + L.carrier.trim() + (L.phone.trim() ? ' (' + L.phone.trim() + ')' : '') + ' → ' + dn;
-        last = await sendInOrder({action:'transferMulti', moves, note, wantState:true, opId:newOpId()});
+        /* b425 (Gita): each batch is in transit until it is marked received, like any travelling books. */
+        last = await sendInOrder({action:'sendShipment', local:true, mode:'devotee', fromRegion:reg.regionId, toRegion:reg.regionId,
+          fromLoc:loc, toLoc:L.dest, shipId:'sh_' + Math.random().toString(36).slice(2,10), items, note,
+          carrier:L.carrier.trim(), phone:L.phone.trim(), wantState:true, opId:newOpId()});
         done++; L.sentOk = true;
       }
       if(last && last.state){ BASE = last.state; REV = last.rev; STATE = derive(); renderAll(); } else await pull();
-      closeModal(); toast(count===1 ? 'The batch is on its way' : 'All ' + count + ' batches are on their way');
+      closeModal(); toast((count===1 ? 'The batch is' : 'All ' + count + ' batches are') + ' in transit until marked received');
     }catch(e){
       // What went already is not sent twice: those batches leave the list.
       loads = loads.filter(L=>!L.sentOk);
@@ -25414,7 +25444,8 @@ function shipCardHTML(x, incoming, readOnly){
    the region's warehouse. */
 function shipLandsAt(x){
   const reg = regionById(x.toRegion);
-  const ok = x.toLoc && (x.toLoc===(reg||{}).whLoc || eventsOfRegion(x.toRegion).some(e=>e.eventId===x.toLoc && !e.closedAt));
+  const ok = x.toLoc && (x.toLoc===(reg||{}).whLoc || eventsOfRegion(x.toRegion).some(e=>e.eventId===x.toLoc && !e.closedAt)
+    || holdersOf(x.toRegion).some(h=>h.holderId===x.toLoc));   // b425: a Return Journey batch to a sub-warehouse
   return ok ? x.toLoc : (reg||{}).whLoc;
 }
 /* Carriers of one shipment (b345, practice first; Gita, 3 Dec: 44 books to

@@ -125,9 +125,14 @@ const API = 'http://api.test/';
     await pg.click('#ldAdd'); await pg.waitForTimeout(150);
     const b2 = await pg.evaluate(() => { const el = document.querySelector('#ldList [data-li="1"][data-lf="q"][data-b="sr_en"]'); return { v: el.value, ph: el.placeholder, left: String(invQty('ev_k', 'sr_en') - 9) }; });
     t.push([tag + ': batch 1 count follows what is typed (' + n1 + ')', /^1[89] books in this batch$/.test(n1)]);
-    t.push([tag + ': "Add another batch": what is left of Sri Radha is suggested in grey, not filled in (' + JSON.stringify(b2) + ')', b2.v === '' && b2.ph === b2.left && Number(b2.left) > 0]);
+    t.push([tag + ': b425: "Add another batch" fills in what is left of Sri Radha (' + JSON.stringify(b2) + ')', b2.v === b2.left && Number(b2.left) > 0]);
     t.push([tag + ': …it fits', await fits(pg)]);
     await pg.screenshot({ path: shot('batches-' + w) });
+    await pg.evaluate(() => closeModal());
+    // b425 (Gita): only what was counted can be transferred; a title left out of the count is not offered.
+    await pg.evaluate(() => loadsModal('ev_k', { sr_en: 5 })); await pg.waitForTimeout(300);
+    t.push([tag + ': b425: counted 5 Sri Radha only: total 5, Govardhana not offered', await pg.evaluate(() => /Total books to transfer: 5/.test($('#ldTot').textContent)
+      && !document.querySelector('#ldList [data-b="go_en"]') && document.querySelector('#ldList [data-b="sr_en"]').value === '5')]);
     await pg.evaluate(() => closeModal());
     // 3. Opening Stock always stays in the markers list, under that name.
     const mk = await pg.evaluate(() => { STATE.stockMarks = { ev_k: [{ id: 'open', n: 'Day one', d: '', o: {}, l: {} }, { id: 'm1', n: 'Day 2', d: '2026-12-10', o: {}, l: {} }] };
