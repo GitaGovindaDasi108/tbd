@@ -250,7 +250,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b429';
+var SERVER_BUILD = 'b431';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -11763,6 +11763,8 @@ function activityList_(who, seasonId) {
       // What kind of undo it is, so the app can show a stock undo straight away.
       undoType: (function () { try { return (JSON.parse(String(r.undo || '')) || {}).type || ''; } catch (e) { return ''; } })() ||
         (addedBookId_(r) ? 'book' : ''),
+      // b431: the shipment it undoes, so the app can drop that shipment's pending cost too.
+      undoShip: (function () { try { var u = JSON.parse(String(r.undo || '')) || {}; return u.type === 'ship' ? String(u.shipId || '') : ''; } catch (e) { return ''; } })(),
       undoBook: addedBookId_(r) });
   });
   return out.reverse().slice(0, 1500);
@@ -11840,7 +11842,7 @@ function setCascadeOn_(v) { CASCADE_ON_ = !!v; }
 var _cascadeLog = [];
 var msOf_ = function (t) { var n = new Date(t).getTime(); return isNaN(n) ? 0 : n; };
 function cascadeClear_(hit, want) {
-  var need = {}, since = {};
+  var need = {}, since = {}, plan = [];
   hit.forEach(function (m) {
     var q = Math.round(Number(m.qty) || 0), kind = String(m.kind);
     if (!(kind === 'TRANSFER' || (kind === 'ADJUST' && q > 0))) return;
@@ -11859,18 +11861,23 @@ function cascadeClear_(hit, want) {
       if (String(m.kind) === 'TRANSFER' && String(m.fromLoc) === loc && q > 0) later.push({ kind: 'move', t: msOf_(m.ts), m: m, q: q });
       if (String(m.kind) === 'ADJUST' && String(m.toLoc) === loc && q < 0) later.push({ kind: 'move', t: msOf_(m.ts), m: m, q: -q });
     });
-    objectsOf_('_sales').forEach(function (x) {
-      if (String(x.location) !== loc || String(x.bookId) !== b || msOf_(x.ts) < t0) return;
-      if (String(x.type) !== 'SALE' || restoreLocOf_(x) !== loc) return;
-      later.push({ kind: 'sale', t: msOf_(x.ts), x: x, q: 1 });
-    });
+    /* b431 (Gita: "I changed my mind about deleting a sale … remove that function. If a book has been
+       sold, and that is the only book available to delete the transfer, allow that book to be deleted by
+       hand"): sales are never taken back here; only later transfers are. */
     later.sort(function (a, c) { return c.t - a.t; });
+    plan.push({ loc: loc, b: b, short: short, later: later });
+  });
+  /* Check first, change nothing: if later transfers can't cover it, the sold books must be deleted by hand. */
+  plan.forEach(function (p) {
+    var can = p.later.reduce(function (s, it) { return s + it.q; }, 0);
+    if (can < p.short) throw new Error('Sold since: ' + (p.short - can) + ' × ' + bookName_(p.b) + ' at ' + locLabel_(p.loc)
+      + '. Delete ' + (p.short - can === 1 ? 'that sale' : 'those sales') + ' by hand first. Nothing was changed.');
+  });
+  plan.forEach(function (p) {
+    var loc = p.loc, b = p.b, short = p.short, later = p.later;
     for (var i = 0; i < later.length && short > 0; i++) {
       var it = later[i];
-      if (it.kind === 'sale') {
-        doDeleteSale({ saleId: it.x.saleId });
-        _cascadeLog.push('a sale of ' + bookName_(b) + ' at ' + locLabel_(loc) + (it.x.name ? ' (' + it.x.name + ')' : ''));
-      } else {
+      {
         undoMoves_([String(it.m.id)], true);
         markMovesUndone_([String(it.m.id)]);
         _cascadeLog.push(String(it.m.kind) === 'ADJUST' ? it.q + ' × ' + bookName_(b) + ' taken off at ' + locLabel_(loc)
@@ -11908,6 +11915,16 @@ function dropShipCosts_(moveIds, shipId) {
     return moveIds.some(function (id) { return id.indexOf(pre + '_') === 0; });
   });
   gone.forEach(function (x) { dbDelete_('_expenses', { id: x.id }); _shipCostsGone++; });
+  /* b431 (Gita: "the shipping cost needs to be deleted from the activity log and the expense report …
+     everything related to that transfer should no longer exist"): its own log line shows undone too. */
+  if (gone.length && dbHas_('_activity')) {
+    var ids = gone.map(function (x) { return String(x.id); });
+    objectsOf_('_activity').forEach(function (e) {
+      if (e.undoneAt) return;
+      var u = null; try { u = JSON.parse(String(e.undo || '')); } catch (x) { u = null; }
+      if (u && u.type === 'exp' && ids.indexOf(String(u.id)) >= 0) dbUpdate_('_activity', lastOnly_('_activity', { id: e.id }), { undoneAt: new Date(), undoneBy: _cashBy || '' });
+    });
+  }
 }
 
 /* Undo one line of a multi-line entry. When the last line goes, the entry

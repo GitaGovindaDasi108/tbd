@@ -134,6 +134,8 @@ header.masthead{
 .sq-row{display:flex;align-items:center;gap:10px;padding:6px 10px;border-bottom:1px solid #F1E9DA;min-width:0}
 .sq-row:last-child{border-bottom:0}.sq-row[hidden]{display:none}
 .lang-sub{font-size:12px;font-weight:600;color:var(--plum);padding:6px 10px 2px 14px}.lang-sub[hidden]{display:none}
+tr.lang-tr th.lang-sub{text-align:left;background:none;position:static}
+.lang-g{grid-column:1/-1;padding:2px 2px 0;margin:2px 0 -2px}
 .sq-sec{position:sticky;top:0;z-index:1;background:#FBF6EC;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);padding:6px 10px;border-bottom:1px solid #F1E9DA}.sq-sec[hidden]{display:none}
 .sq-name{flex:1 1 auto;min-width:0;font-size:13.5px;overflow-wrap:anywhere}
 .sq-q{flex:0 0 72px;width:72px;text-align:right}
@@ -557,6 +559,10 @@ button.sc-transit:hover{color:#1F4F86}
 .rp-cur-m.rp-local{color:var(--saffron-d,#8A4A12)}
 .rp{width:82px;border:1px solid var(--line-d);border-radius:7px;padding:6px 7px;font-size:12.5px}
 .muted-note{font-weight:400;color:var(--muted);font-size:11px}
+.sbh-h{font-weight:700;margin:12px 0 4px}
+.sbh-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--line,#eee)}
+.sbh-w{min-width:0;overflow-wrap:anywhere}
+.sbh-row .btn{flex:none}
 .req-star{color:#d32f2f;font-weight:700;margin-left:2px}   /* b426: required field (Gita, 16 Dec) */
 /* Dates and repeats on the place forms (b255, practice) */
 .pm-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -2447,6 +2453,11 @@ input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-
 .ln-pick .ln-lang{flex:0 1 150px}
 .ln-pick .ln-cat{flex:0 1 120px}
 .tl-btn[hidden]{display:none}
+/* b431 (Gita: "Give the '+ Sub-Warehouse' button a different color, and make all three buttons the same
+   height"): olive green (her pick on a card), and one height for the three heading buttons. Practice. */
+html.practice #invHeading .tl-split{background:#5E7A3A;color:#F3F7EA;border-color:#4B6330}
+html.practice #invHeading .tl-btn,html.practice #invHeading .qr-btn{height:28px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;padding-top:0;padding-bottom:0;line-height:1;font-size:12px;vertical-align:middle}
+html.practice #invHeading .tl-btn[hidden]{display:none}
 .tl-key{display:flex;gap:14px;font-size:12px;font-weight:700;margin:0 0 8px}
 /* Stock Report + Set Opening Stock (b376, practice) */
 .badge.disc{background:#E7F1EA;color:#2E6B45;border:1px solid #B9D6C3}
@@ -2605,6 +2616,7 @@ table.srep thead th{white-space:normal;line-height:1.15;vertical-align:bottom}
 #toast.srx-toast{pointer-events:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;width:max-content}
 .co-ticks{display:flex;flex-wrap:wrap;gap:6px 18px;margin:4px 0 6px}.co-tick,.field .co-tick{display:inline-flex;align-items:center;gap:6px;font-weight:400;color:inherit;text-transform:none;letter-spacing:0;font-size:15px;cursor:pointer}
 .srx-tbtn{background:#FFF3DE;color:var(--plum);border:0;border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer}
+.srx-choose{display:flex;flex-direction:column;gap:8px;margin-top:10px}
 .srx-card{box-sizing:border-box;min-width:0;width:100%;background:#fff;border:1px solid var(--line,#e5dccd);border-radius:10px;padding:14px 16px;max-width:420px;margin:0 auto}
 .srx-title{font-size:18px;font-weight:700;text-align:center;margin-bottom:10px}
 .srx-row{display:flex;justify-content:space-between;gap:12px;padding:3px 0;font-size:14px}
@@ -2919,7 +2931,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b429</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b431</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="bell" id="bellBtn" type="button" title="Notifications" aria-label="Notifications" style="display:none"><span aria-hidden="true">🔔</span><span class="bell-n" id="bellN" hidden></span></button>
@@ -3430,6 +3442,24 @@ const secRank = b => { const i = CATS.indexOf(catOfBook(b)); return i < 0 ? 0 : 
 /* b427 (Gita, 16 Dec: "anytime all books are listed they should be listed by type (Big Books,
    Adventures, etc.) and then they should be grouped by language"): by section, then by language
    (English first, then A to Z), each keeping the order it had. */
+/* b431 (Gita, 16 Dec 23:51 IST: "I'm not seeing the subsection by language. This should be the baseline
+   organizational structure everywhere"): every list of titles goes section, then language (English
+   first), each language under its own small heading. Practice first. langRuns keeps the sections' order
+   and the list's own order inside each language; head(lang) draws the heading (a table row in tables). */
+const LANG_SUB_ON = PRACTICE && !window.__noLangSub;   // (the old arranging test turns them off: its swaps cross languages)
+const BTN430_ON = PRACTICE;   // b431: Transfer Stock / Payment QRs names, the olive + Sub-Warehouse, the heading buttons one height
+function langRuns(list, row, opt){
+  opt = opt || {};
+  const bk = opt.book || (x=>x), head = opt.head || (l=>`<div class="lang-sub no-edit">${esc(l)}</div>`);
+  if(!LANG_SUB_ON) return list.map(row).join('');
+  const lk = x => langKey(bk(x)||{});
+  const sorted = list.map((x,i)=>({x,i,r:secRank(bk(x)||{}),k:lk(x)})).sort((a,b)=>a.r-b.r || (a.k===b.k ? 0 : a.k < b.k ? -1 : 1) || a.i-b.i);
+  let lastR = null, lastL = null;
+  return sorted.map(o=>{ let h = '';
+    const l = bookLang(bk(o.x)||{}).lang || 'English';
+    if(o.r!==lastR || l!==lastL) h = head(l);
+    lastR = o.r; lastL = l; return h + row(o.x); }).join('');
+}
 const langKey = b => { const l = bookLang(b).lang.toLowerCase(); return !l || l==='english' ? '' : l; };
 /* b429 (Gita, 16 Dec: "Big Books has a title, and then underneath the title, the language has a
    subtitle, then under that subtitle, the books in that language"): one section's titles, by language,
@@ -6842,7 +6872,7 @@ function renderAdmin(){
       // b368: the Transfer log is in the menu for everyone who sees the shelf; Transfer Existing Stock is on the shelf's heading.
       {key:'books', items: [`<button class="btn" data-act="xferlog">⇄ Transfer Log</button>`].concat(coord && STOCK_REP_ON ? [STOCK_REP_BTN] : []).concat(coord ? [
         `<button class="btn" data-act="addstock">＋ Add New Stock</button>`,
-        xferInMenu() ? `<button class="btn" data-act="xfer">⇄ Transfer Existing Stock</button>` : '',
+        xferInMenu() ? `<button class="btn" data-act="xfer">⇄ ${BTN430_ON ? 'Transfer Stock' : 'Transfer Existing Stock'}</button>` : '',
         `<button class="btn" data-act="stockorder">⇅ Stock Title Order</button>`,
         CUR_LEVEL==='event' ? eventPricesBtn() : ''] : [])}
     ]);
@@ -6895,7 +6925,7 @@ function renderAdmin(){
   cols[2].push(`<button class="btn" data-act="addstock">＋ Add New Stock</button>`);
   cols[2].push(`<button class="btn" data-act="xferlog">⇄ Transfer Log</button>`);   // b368: Transfer Existing Stock is on the shelf's heading
   if(STOCK_REP_ON) cols[2].push(STOCK_REP_BTN);   // b376, practice
-  if(xferInMenu()) cols[2].push(`<button class="btn" data-act="xfer">⇄ Transfer Existing Stock</button>`);
+  if(xferInMenu()) cols[2].push(`<button class="btn" data-act="xfer">⇄ ${BTN430_ON ? 'Transfer Stock' : 'Transfer Existing Stock'}</button>`);
   cols[2].push(`<button class="btn" data-act="stockorder">⇅ Stock Title Order</button>`);   // b312
   cols[2].push(`<button class="btn" data-act="partners">🤝 Consignment Books</button>`);
   /* The books are arranged, hidden and shown on the shelf itself (⇅ Arrange),
@@ -6982,7 +7012,7 @@ function snLevelLabel(){
 }
 /* What each action is called, and its icon, in the menu (the owner's names). */
 const SN_ITEMS = {
-  addstock:['＋','Add New Stock'], xfer:['⇄','Transfer Existing Stock'], xferlog:['⇄','Transfer Log'], stockreport:['📦','Stock Report'], stockorder:TITLES_ON ? ['🗂','Titles & Sections'] : ['⇅','Stock Title Order'], bookorder:['⇅','Book Order'], stockreq:['📥','Request More Stock'], curopts:['💱','Currency Options'], promcur:['💱','Prominent Currency'], curshow:['💱','Currencies Shown'], sections:['🗂','Edit Sections'], partners:['🤝','Consignment Books'],
+  addstock:['＋','Add New Stock'], xfer:['⇄',BTN430_ON ? 'Transfer Stock' : 'Transfer Existing Stock'], xferlog:['⇄','Transfer Log'], stockreport:['📦','Stock Report'], stockorder:TITLES_ON ? ['🗂','Titles & Sections'] : ['⇅','Stock Title Order'], bookorder:['⇅','Book Order'], stockreq:['📥','Request More Stock'], curopts:['💱','Currency Options'], promcur:['💱','Prominent Currency'], curshow:['💱','Currencies Shown'], sections:['🗂','Edit Sections'], partners:['🤝','Consignment Books'],
   bookdisplay:['👁','Edit Book Display'], eventprices:['💲','Event Prices'], subregions:['🗺','Sub-regions'],
   cash:['💵','Track Cash'], costs:['🧾','Record Expenses'], paytypes:['💳','Edit Payment Types'], prices:['💲','Change Prices'],
   expenses:['🧾','Add an Expense'], fintodo:['💼','Finance To do'], reimbset:['⚙️','Reimbursement Settings'],
@@ -7983,6 +8013,11 @@ function renderInventory(){
      was; the log went into the menu (Books), as it is used less often. Shown to
      whoever may move books: Universal and All Sales, region coordinators, Inventory. */
   { const tl = $('#invHeading .tl-btn'); if(tl) tl.hidden = !mayXfer(); }
+  /* b431 (Gita, 16 Dec 23:51 IST): "Make the transfer existing stock button say 'Transfer Stock', make the
+     'Digital Payment QRs' button say 'Payment QRs'". Practice first. */
+  if(BTN430_ON){ const tl = $('#invHeading .tl-btn[data-act="xfer"]'), qb = $('#invHeading .qr-btn');
+    if(tl && /Existing/.test(tl.textContent)) tl.textContent = '⇄ Transfer Stock';
+    if(qb && /Digital/.test(qb.textContent)) qb.textContent = '📱 Payment QRs'; }
   /* b428 (Gita, 16 Dec): "put a button on the warehouse itself at the regional level, Add Multiple
      Warehouses. Allow the user to split the stock into multiple sub-warehouses by name." Practice. */
   { const sp = $('#invHeading .tl-split'); if(sp) sp.hidden = !(SW_ANY_ON && mayXfer() && CUR_LEVEL==='region' && !isHQ() && isWarehouseLoc(CUR_LOC)); }
@@ -9170,7 +9205,17 @@ async function rcptPdfFile(){
   const card = $('#srxCard'); if(!card) throw new Error('The receipt is not open.');
   const h2c = await rcptLoadH2C();
   try{ if(document.fonts && document.fonts.ready) await document.fonts.ready; }catch(e){}
-  const cv = await h2c(card, {scale:2, backgroundColor:'#ffffff', logging:false, useCORS:true});
+  /* b431 (Gita: "The pdf that gets sent of the receipt should look like the receipt when it is in the
+     app"): a copy of the card, at its full width and height, outside the scrolling window, so nothing is
+     cut off or squeezed by the phone's screen. */
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;left:-10000px;top:0;width:420px;background:#fff;z-index:-1';
+  const copy = card.cloneNode(true); copy.removeAttribute('id'); copy.style.margin = '0';
+  copy.querySelectorAll('.pencil, .wd-pen, [data-pen]').forEach(x=>x.remove());
+  box.appendChild(copy); document.body.appendChild(box);
+  let cv;
+  try{ cv = await h2c(copy, {scale:3, backgroundColor:'#ffffff', logging:false, useCORS:true, windowWidth:1200}); }
+  finally{ box.remove(); }
   const bin = atob(cv.toDataURL('image/jpeg', 0.92).split(',')[1]);
   const jpeg = new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) jpeg[i] = bin.charCodeAt(i);
   const no = ((card.querySelector('.srx-meta .srx-v')||{}).textContent || '').replace(/[^A-Za-z0-9_-]+/g,'') || 'receipt';
@@ -9184,7 +9229,11 @@ async function rcptPdfFile(){
 function rcptPrep(){
   const card = $('#srxCard'); if(!card) return null;
   if(card._pdf) return card._pdf;
-  card._pdf = rcptPdfFile().then(f=>{ card._file = f; return f; }, err=>{ card._err = err; return null; });
+  /* b431: Share waits (a moment) for the picture of the receipt, so what is sent looks like the app's. */
+  const btn = document.querySelector('#modal [data-srx="share"]');
+  if(btn && !card._file){ btn.disabled = true; btn.dataset.lbl = btn.textContent; btn.textContent = '⏳ Preparing…'; }
+  const ready = () => { if(btn && btn.isConnected){ btn.disabled = false; btn.textContent = btn.dataset.lbl || '📤 Share Receipt'; } };
+  card._pdf = rcptPdfFile().then(f=>{ card._file = f; ready(); return f; }, err=>{ card._err = err; ready(); return null; });
   return card._pdf;
 }
 // A plain receipt drawn straight onto a page, word for word as the window shows it.
@@ -9212,17 +9261,41 @@ function rcptShare(t, btn){
   let file = card && card._file;
   if(!file){ try{ file = rcptPlainFile(t); }catch(e){ toast('Could not make the PDF: ' + e.message, true); return; } }
   if(navigator.canShare && navigator.share && navigator.canShare({files:[file]})){
-    navigator.share({files:[file], title:subj}).catch(e=>{ if(!e || e.name!=='AbortError') rcptSave(file); });
+    navigator.share({files:[file], title:subj}).catch(e=>{ if(!e || e.name!=='AbortError') rcptChoose(file, plain, subj); });
     return;
   }
-  rcptSave(file);
+  rcptChoose(file, plain, subj);
 }
-// No share sheet on this device: the PDF is saved, to attach wherever it is going.
-function rcptSave(file){
+/* b431 (Gita: "The share function is working in mobile, but not on desktop"). A computer's browser often
+   has no share menu for files, so it gets its own small choice: WhatsApp, Email or Save. The PDF is saved
+   first (a browser can't attach a file for you), then WhatsApp or the email app opens, ready to attach it. */
+function rcptChoose(file, plain, subj){
+  const phone = ($('#modal') && $('#modal').dataset.srxPhone) || '';
+  const ov = document.createElement('div'); ov.className = 'overlay show sure-ov';
+  ov.innerHTML = `<div class="modal" role="dialog">${mHead('Share Receipt')}<div class="m-body">
+      <div class="hint">The PDF (${esc(file.name)}) is saved to this computer, then attach it in the message.</div>
+      <div class="srx-choose">
+        <button type="button" class="btn btn-teal" data-rc="wa">💬 WhatsApp</button>
+        <button type="button" class="btn btn-teal" data-rc="mail">✉️ Email</button>
+        <button type="button" class="btn btn-ghost" data-rc="save">⬇️ Save PDF only</button>
+      </div></div></div>`;
+  const x = ov.querySelector('h3 .x'); if(x){ x.removeAttribute('onclick'); x.dataset.rc = 'x'; }
+  ov.addEventListener('click', e=>{
+    const b = e.target.closest('[data-rc]'); if(!b) return;
+    const k = b.dataset.rc; ov.remove(); if(k==='x') return;
+    rcptSave(file, k==='save' ? '' : 'quiet');
+    if(k==='wa') window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(subj + ' — the PDF is attached.'), '_blank');
+    if(k==='mail') window.open('mailto:?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(plain + '\n\n(The PDF receipt is attached.)'), '_blank');
+    if(k!=='save') toast(file.name + ' saved. Attach it from your Downloads.');
+  });
+  document.body.appendChild(ov);
+}
+// The PDF is saved, to attach wherever it is going.
+function rcptSave(file, quiet){
   const url = URL.createObjectURL(file), a = document.createElement('a');
   a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(url), 60000);
-  toast(file.name + ' saved. This device has no share menu, so attach it to a WhatsApp message or email.');
+  if(!quiet) toast(file.name + ' saved.');
 }
 // "Sale recorded" with a 🧾 Receipt button beside it, for a few seconds.
 function toastReceipt(msg, id, bundle){
@@ -12788,11 +12861,11 @@ function ccFormHTML(loc){
     <div class="field"><label>Where are the books going?</label>
       <select id="ccDest">${dests.map(d=>`<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('')}</select></div>
     <div class="rc-row rc-head"><div>Title</div><div class="rc-n">Records</div><div class="rc-n">Counted</div><div class="rc-n">Diff</div></div>
-    <div id="ccRows">${titles.map(b=>`<div class="rc-row">
+    <div id="ccRows">${langRuns(titles, b=>`<div class="rc-row">
         <div class="cl-name ${catOfBook(b)}">${esc(b.name)}</div>
         <div class="rc-n">${invQty(loc,b.id)}</div>
         <input class="cl-in rc-in" type="number" min="0" inputmode="numeric" data-book="${esc(b.id)}" data-exp="${invQty(loc,b.id)}">
-        <div class="cl-diff" data-for="${esc(b.id)}"></div></div>`).join('')}</div>
+        <div class="cl-diff" data-for="${esc(b.id)}"></div></div>`)}</div>
     <div id="ccSum" class="cl-sum"></div>
     <div class="field"><label>Note (optional)</label><input id="ccNote" type="text" placeholder="e.g. counted with Tulasi"></div>
     <div class="cc-acts"><button class="btn btn-sm btn-primary" id="ccGo">${wh ? 'Save the count' : 'Transfer the Books'}</button>
@@ -21239,7 +21312,7 @@ function supHTML(){
       <button type="button" class="btn btn-ghost btn-sm" data-supagain title="Nothing from it has been saved">🗑 Delete file</button></span></div>
     <div class="sup-sum">${on.length ? 'Ready to upload: ' + parts.join(', ') + ' · ' + fmt(total, S.cur) + ' ' + esc(S.cur) : 'Nothing ticked to upload yet.'}</div>
     ${stop && !/^Not enough/.test(stop) ? `<div class="warn">${stop}</div>` : stop ? `<div class="warn">${stop}<div class="sup-fix"><button type="button" class="btn btn-sm" data-act="addstock">＋ Add New Stock</button>
-        <button type="button" class="btn btn-sm" data-act="xfer">⇄ Transfer Existing Stock</button></div>
+        <button type="button" class="btn btn-sm" data-act="xfer">⇄ ${BTN430_ON ? 'Transfer Stock' : 'Transfer Existing Stock'}</button></div>
         <div class="hint">Your file stays here: come back with 📤 Upload Sales Spreadsheet.</div></div>` : ''}
     ${Object.keys(bookN).length ? `<div class="sup-sec"><div class="sup-h">Titles</div><div class="sup-map">${Object.keys(bookN).map(k=>`
       <div class="sup-k${S.books[k]?'':' sup-ask'}">${esc(k)} <span class="muted-note">×${bookN[k]}</span></div>
@@ -21839,7 +21912,7 @@ function priceGrid(edit, st, opts){
     const selAll = onlyHere ? '' : `<div class="rp-selall"><span>All titles:</span><button type="button" class="btn btn-ghost btn-sm rp-sel-b" data-sel="*" data-on="1">Select all</button><button type="button" class="btn btn-ghost btn-sm rp-sel-b" data-sel="*" data-on="0">Deselect all</button></div>`;
     return selAll + head
       + secPairs().map(([cat, label])=>{ const mine = az(all.filter(b=>catOfBook(b)===cat));   /* b331: every section, in its order */
-          return mine.length ? fill(esc(label), cat) + rowsFor(mine) : ''; }).join('');
+          return mine.length ? fill(esc(label), cat) + (LANG_SUB_ON ? langRuns(mine, b=>rowsFor([b])) : rowsFor(mine)) : ''; }).join('');
   }
 
   // Re-draw the price grid whenever the currency list changes, keeping anything typed.
@@ -24803,6 +24876,10 @@ function invFilterApply(){
   let head = null, any = false;
   [...grid.children].forEach(c=>{ if(c.classList.contains('sec-h')){ if(head) head.hidden = !any; head = c; any = false; } else if(c.dataset.id && c.dataset.id!==DONATION_ID && !c.hidden) any = true; });
   if(head) head.hidden = !any;
+  // …and a language heading the same way (b431).
+  head = null; any = false;
+  [...grid.children].forEach(c=>{ if(c.classList.contains('lang-g') || c.classList.contains('sec-h')){ if(head) head.hidden = !any; head = c.classList.contains('lang-g') ? c : null; any = false; } else if(c.dataset.id && c.dataset.id!==DONATION_ID && !c.hidden) any = true; });
+  if(head) head.hidden = !any;
   let none = grid.querySelector(':scope > .inv-none');
   if((q || lang) && !shown){ if(!none){ none = document.createElement('div'); none.className = 'cash-empty inv-none'; none.textContent = 'No titles match.'; grid.prepend(none); } }
   else if(none) none.remove();
@@ -24833,23 +24910,29 @@ const bookGrids = () => [...document.querySelectorAll('#invGrid, .stat-grid[data
    panel of book cards is grouped by section, in the sections' order, your own
    order kept inside each, under a small heading. The donation card stays last.
    Only where two or more sections have cards. */
+/* b431: inside each section the cards go by language (English first), each under its own heading. */
 function secHeads(g){
-  g.querySelectorAll(':scope > .sec-h').forEach(h=>h.remove());
+  g.querySelectorAll(':scope > .sec-h, :scope > .lang-g').forEach(h=>h.remove());
   /* Once the sections have been set in Edit Sections; while arranging too (b412),
      where the books are moved in your own order across the whole shelf. */
   /* b426: shown in practice whether or not Edit Sections was ever saved (a practice
      reset from live lost the saved flag and the headings with it; Gita, 16 Dec). */
-  if(!SECTIONS_ON || !STATE) return;   // b412: shown while arranging too (Gita)
+  if(!STATE || (!SECTIONS_ON && !LANG_SUB_ON)) return;   // b412: shown while arranging too (Gita)
   const cards = [...g.querySelectorAll(':scope > [data-id]')];
   const books = cards.filter(c=>c.dataset.id!==DONATION_ID);
-  const rank = c => secRank(bookById(c.dataset.id));
-  if(new Set(books.map(rank)).size < 2) return;
-  const sorted = books.map((c,i)=>({c,i,r:rank(c)})).sort((a,b)=>a.r-b.r || a.i-b.i).map(x=>x.c);
+  const rank = c => SECTIONS_ON ? secRank(bookById(c.dataset.id)) : 0;
+  const lk = c => LANG_SUB_ON ? langKey(bookById(c.dataset.id)||{}) : '';
+  const secs = new Set(books.map(rank)).size >= 2;
+  const langs = LANG_SUB_ON && new Set(books.map(lk)).size >= 2;
+  if(!secs && !langs) return;
+  const sorted = books.map((c,i)=>({c,i,r:rank(c),k:lk(c)})).sort((a,b)=>a.r-b.r || (a.k===b.k ? 0 : a.k < b.k ? -1 : 1) || a.i-b.i).map(x=>x.c);
   cards.filter(c=>c.dataset.id===DONATION_ID).forEach(c=>sorted.push(c));
-  let last = -1;
+  let last = -1, lastL = null;
   sorted.forEach(c=>{
     if(c.dataset.id!==DONATION_ID){ const r = rank(c);
-      if(r!==last){ const h = document.createElement('div'); h.className = 'sec-h no-edit'; h.textContent = CAT_SHORT[CATS[r]] || ''; g.appendChild(h); last = r; } }
+      if(r!==last){ if(secs){ const h = document.createElement('div'); h.className = 'sec-h no-edit'; h.textContent = CAT_SHORT[CATS[r]] || ''; g.appendChild(h); } last = r; lastL = null; }
+      if(langs){ const l = bookLang(bookById(c.dataset.id)||{}).lang || 'English';
+        if(l!==lastL){ const h = document.createElement('div'); h.className = 'lang-sub lang-g no-edit'; h.textContent = l; g.appendChild(h); lastL = l; } } }
     g.appendChild(c);
   });
 }
@@ -24974,8 +25057,10 @@ function makeShelfSortable(grid){
   const asList = () => !!grid.closest('.list-view');
   /* b412 (Gita: "When rearranging book order, the categorizations should still show"): the section
      headings stay while arranging, so a book is only swapped with another of its own section. */
-  const sameSec = o => !grid.querySelector(':scope > .sec-h') || o.dataset.id===DONATION_ID || card.dataset.id===DONATION_ID
-    || catOfBook(bookById(o.dataset.id))===catOfBook(bookById(card.dataset.id));
+  /* b431: with the language headings, a book is swapped only within its own language too. */
+  const sameSec = o => o.dataset.id===DONATION_ID || card.dataset.id===DONATION_ID
+    || ((!grid.querySelector(':scope > .sec-h') || catOfBook(bookById(o.dataset.id))===catOfBook(bookById(card.dataset.id)))
+      && (!grid.querySelector(':scope > .lang-g') || langKey(bookById(o.dataset.id)||{})===langKey(bookById(card.dataset.id)||{})));
   function follow(){
     card.style.left = (x - dx) + 'px'; card.style.top = (y - dy) + 'px';
     if(asList()){
@@ -25310,8 +25395,8 @@ function regTitlesHTML(p, st){
   const all = (STATE.books||[]).filter(b=>!b.partnerId), ch = asIdList(p.books), on = id => !ch.length || ch.includes(id);
   const cur = st===STATE;
   const grp = secPairs().map(([cat,label])=>{ const mine = all.filter(b=>catOfBook(b)===cat).sort(bookAZ); if(!mine.length) return '';
-    return `<div class="rt-kind">${esc(label)}</div>` + mine.map(b=>{ const n = cur ? regionStockOf(p.regionId, b.id) : 0;
-      return `<label class="rt-row"><input type="checkbox" class="rt-cb" value="${esc(b.id)}"${on(b.id) ? ' checked' : ''}> <span class="rt-name">${bookTitleHTML(b)}</span>${n ? ` <span class="ro-tag">${n} ${n===1?'copy':'copies'} here</span>` : ''}</label>`; }).join(''); }).join('');
+    return `<div class="rt-kind">${esc(label)}</div>` + langRuns(mine, b=>{ const n = cur ? regionStockOf(p.regionId, b.id) : 0;
+      return `<label class="rt-row"><input type="checkbox" class="rt-cb" value="${esc(b.id)}"${on(b.id) ? ' checked' : ''}> <span class="rt-name">${bookTitleHTML(b)}</span>${n ? ` <span class="ro-tag">${n} ${n===1?'copy':'copies'} here</span>` : ''}</label>`; }); }).join('');
   return `<div class="field"><label>Titles sold in this region</label>
     <div class="hint">Untick a title added by mistake and tick the right one. Copies already here stay until they are moved with Transfer Existing Stock.</div>
     <div class="rt-list">${grp}</div></div>`;
@@ -26179,13 +26264,13 @@ function shipCountModal(id){
   openModal(`
     ${mHead('Correct Contents')}
     <div class="m-body">
-      ${rows.map(r=>`<div class="cl-row">
+      ${langRuns(rows, r=>`<div class="cl-row">
         <div class="cl-name ${isAotm(r.b)?'aotm':''}">${esc(r.b.name)}</div>
         <div class="cl-exp">${r.n} in transit</div>
         <input class="cl-in sc-q" type="number" min="0" inputmode="numeric"
           data-book="${esc(r.b.id)}" data-was="${r.n}" value="${r.n}">
         <div class="cl-diff" data-for="${esc(r.b.id)}"></div>
-      </div>`).join('')}
+      </div>`, {book:r=>r.b})}
       <div id="scNewRows"></div>
       <div class="sc-new" id="scNewBox" hidden>
         <select id="scNcat" aria-label="Kind of book">${secPairs(1).map(([v,t])=>`<option value="${v}">${esc(t)}</option>`).join('')}</select>
@@ -26484,7 +26569,7 @@ function stockReportModal(){
     const un = k==='big' ? R.uncat.big : k==='aotm' ? R.uncat.aotm : 0;
     if(!rs.length && !un) return '';
     return `<details class="srep-kind" open><summary>${esc(CAT_SHORT[k] || k)} <span class="muted-note">by title</span></summary>
-      <div class="srep-scroll"><table class="srep">${head('Title')}<tbody>${rs.map(r=>`<tr><th>${esc(r.name)}${(r.eo || r.el) ? ' <span class="srep-ed" title="A number here was typed over the app\'s">edited</span>' : ''}</th>${cells(r)}</tr>`).join('')}
+      <div class="srep-scroll"><table class="srep">${head('Title')}<tbody>${langRuns(rs, r=>`<tr><th>${esc(r.name)}${(r.eo || r.el) ? ' <span class="srep-ed" title="A number here was typed over the app\'s">edited</span>' : ''}</th>${cells(r)}</tr>`, {book:r=>bookById(r.b)||{name:r.name}, head:l=>`<tr class="lang-tr"><th colspan="${cols.length+1}" class="lang-sub">${esc(l)}</th></tr>`})}
       ${un ? `<tr class="srep-un"><th>Uncategorized sales</th><td></td><td>${un}</td><td></td><td></td><td></td></tr>` : ''}</tbody></table></div></details>`;
   }).join('');
   openModal(`${mHead('Stock Report — ' + sc.name)}
@@ -26547,7 +26632,7 @@ function openStockModal(markId){
         <div class="field"><label>Marker date</label>
           <input type="date" id="osDate" value="${esc(R.day||'')}"><div class="muted-note">Stock that arrived after this day counts as added later.</div></div>
         <div class="srep-scroll"><table class="srep os-tab"><thead><tr><th>Title</th><th>${isOpen ? 'Opening stock' : 'Stock at marker'}</th><th>Added later</th></tr></thead><tbody>
-        ${groups.map(([k, rs])=>`<tr class="os-kind"><th colspan="3">${esc(CAT_SHORT[k] || k)}</th></tr>` + rs.map(r=>`<tr><th>${esc(r.name)}</th><td>${inp(r,'o')}</td><td>${inp(r,'l')}</td></tr>`).join('')).join('') || '<tr><td colspan="3" class="cash-empty">No books have come here yet. Add a title below.</td></tr>'}
+        ${groups.map(([k, rs])=>`<tr class="os-kind"><th colspan="3">${esc(CAT_SHORT[k] || k)}</th></tr>` + langRuns(rs, r=>`<tr><th>${esc(r.name)}</th><td>${inp(r,'o')}</td><td>${inp(r,'l')}</td></tr>`, {book:r=>bookById(r.b)||{name:r.name}, head:l=>`<tr class="lang-tr"><th colspan="3" class="lang-sub">${esc(l)}</th></tr>`})).join('') || '<tr><td colspan="3" class="cash-empty">No books have come here yet. Add a title below.</td></tr>'}
         </tbody></table></div>
         ${others.length ? `<div class="field"><label>Add a title the app has not seen here</label>${comboHTML('osAdd', '', 'Search titles')}</div>` : ''}
         </div>
@@ -27893,14 +27978,88 @@ function undoMovesShort(ids){
     if(have < need[k]) out.push(((bookById(b)||{}).name||'that title') + ' at ' + locName(loc) + ': ' + have + ' left of ' + need[k]); });
   return out;
 }
-async function undoCascade(ids, payload, refetch){
-  const short = undoMovesShort(ids);
-  if(!short.length) return false;
+/* b431 (Gita, 16 Dec 23:51 IST): "When a transfer is deleted, the shipping cost needs to be deleted from the
+   activity log and the expense report … everything related to that transfer should no longer exist." The
+   server deletes the cost and marks its log line undone; here Finance's copies are dropped and a Pending
+   Expense waiting for that transfer's cost goes too. */
+function undoCostsGone(ids, shipId){
+  try{ FIN.D = null; finCacheDrop(); EXP.all = null; }catch(e){}
+  const pre = new Set((ids||[]).map(i=>String(i).replace(/_[^_]*$/, '')));
+  const left = pendExps().filter(x=>{ const l = x.bookLink || {};
+    if(l.k==='tx' && pre.has(String(l.src||'').replace(/^m:/, ''))) return false;
+    if(l.k==='ship' && shipId && String(l.sh)===String(shipId)) return false;
+    return true; });
+  if(left.length !== pendExps().length) pendExpSet(left);
+}
+/* What an undo is short of, place by place: how much later transfers out of there can cover, and how
+   many books were sold there (b431: those are deleted by hand, never by the undo). */
+function cascadePlan(ids){
+  const want = new Set((ids||[]).map(String)), need = {}, since = {}, ms = t => { const n = new Date(t||0).getTime(); return isNaN(n) ? 0 : n; };
+  (STATE.stockMoves||[]).forEach(m=>{
+    if(!want.has(String(m.id))) return;
+    const q = Number(m.qty)||0;
+    if(m.kind==='ADJUST' && q<=0) return;
+    const k = m.toLoc+'|'+m.bookId; need[k] = (need[k]||0) + q; since[k] = Math.min(since[k]===undefined ? Infinity : since[k], ms(m.ts));
+  });
+  return Object.keys(need).map(k=>{
+    const [loc, b] = k.split('|'), short = need[k] - invQty(loc, b);
+    if(short <= 0) return null;
+    let later = 0;
+    (STATE.stockMoves||[]).forEach(m=>{
+      if(want.has(String(m.id)) || String(m.bookId)!==b || ms(m.ts) < since[k]) return;
+      const q = Math.round(Number(m.qty)||0);
+      if(m.kind==='TRANSFER' && m.fromLoc===loc && q>0) later += q;
+      if(m.kind==='ADJUST' && m.toLoc===loc && q<0) later += -q;
+    });
+    return {loc, b, short, later: Math.min(later, short), sold: Math.max(0, short - later)};
+  }).filter(Boolean);
+}
+/* "Allow that book to be deleted by hand": the sales of that title there, newest first, each with its own
+   Delete. The transfer can be deleted once nothing sold stands in the way. */
+function soldByHand(ids){
+  return new Promise(res=>{
+    const ov = document.createElement('div'); ov.className = 'overlay show sure-ov';
+    const fin = v => { ov.remove(); res(v); };
+    const draw = () => {
+      const plan = cascadePlan(ids), sold = plan.filter(p=>p.sold > 0);
+      const blocks = sold.map(p=>{
+        const rows = (STATE.sales||[]).filter(s=>s.type==='SALE' && s.bookId===p.b && restoreLocOf(s)===p.loc)
+          .sort((a, c)=>String(c.ts||'').localeCompare(String(a.ts||'')));
+        return `<div class="sbh-h">${esc(bookById(p.b).name||'That title')} at ${esc(locName(p.loc))}: delete ${p.sold} sale${p.sold===1?'':'s'}</div>` +
+          rows.map(s=>`<div class="sbh-row"><span class="sbh-w">${esc(fmtWhen(s.ts))}${s.name?' · '+esc(s.name):''}${s.bundle?' · <span class="muted">part of a multiple-book sale</span>':''}</span>
+            <button class="btn btn-xs btn-ghost" data-sbh="${esc(s.saleId)}">🗑 Delete</button></div>`).join('');
+      }).join('');
+      const later = plan.reduce((n, p)=>n + p.later, 0);
+      ov.innerHTML = `<div class="modal" role="dialog">${mHead('Sold Since the Transfer')}<div class="m-body">
+        <p class="muted-note">${sold.length ? 'Some of these books have been sold since. Delete the sales by hand (each copy goes back on the shelf), then delete the transfer.'
+          : 'Nothing sold stands in the way now.'}${later ? ' Later transfers of these books from there (' + later + ' book' + (later===1?'':'s') + ') are taken back too.' : ''}</p>${blocks}</div>
+        <div class="m-foot"><button class="btn btn-ghost" data-sbx="0">Cancel</button><button class="btn btn-primary" data-sbx="1"${sold.length?' disabled':''}>Delete the Transfer</button></div></div>`;
+      const x = ov.querySelector('h3 .x'); if(x){ x.removeAttribute('onclick'); x.dataset.sbx = '0'; }
+    };
+    ov.addEventListener('click', async e=>{
+      const c = e.target.closest('[data-sbx]'); if(c){ fin(c.dataset.sbx==='1'); return; }
+      const d = e.target.closest('[data-sbh]'); if(!d) return;
+      const id = d.dataset.sbh, s = (STATE.sales||[]).find(x=>x.saleId===id); if(!s) return;
+      if(!await askSure('Delete this sale of ' + (bookById(s.bookId).name||'this title') + (s.name ? ' to ' + s.name : '') + '? One copy goes back on the shelf, and its payment is deleted with it.', 'Delete')) return;
+      commit({action:'deleteSale', saleId:id},
+        st=>{ const i = st.sales.findIndex(x=>x.saleId===id); if(i<0) return;
+              const v = st.sales[i], back = restoreLocOf(v); if(back) invAdd(st, back, v.bookId, 1); st.sales.splice(i, 1); },
+        'Sale deleted', {keepOpen:true});
+      draw();
+    });
+    draw(); document.body.appendChild(ov);
+  });
+}
+async function undoCascade(ids, payload, refetch, shipId){
+  let plan = cascadePlan(ids);
+  if(!plan.length) return false;
   if(!CASCADE_ON) return null;
-  if(!await askSure('Some of these books have since been sold or moved on:\n' + short.join('\n') +
-    '\n\nDeleting this also takes back what followed it there, newest first, only as much as is needed: later sales (with their payments) and later transfers. Delete all of that?', 'Delete all of it')) return true;
+  if(plan.some(p=>p.sold > 0)){ if(!await soldByHand(ids)) return true; }
+  else if(!await askSure('Some of these books have since been moved on:\n' + undoMovesShort(ids).join('\n') +
+    '\n\nDeleting this also takes back the later transfers of them from there, newest first, only as much as is needed. Delete all of that?', 'Delete all of it')) return true;
   try{ const d = await sendInOrder(Object.assign({cascade:true, wantState:true, opId:newOpId()}, payload));
     if(d && d.state){ BASE=d.state; REV=d.rev; STATE=derive(); renderAll(); } else await pull();
+    undoCostsGone(ids, shipId);
     toast('Undone, with what followed it'); await refetch(); }
   catch(err){ toast(err.message, true); }
   return true;
@@ -28031,7 +28190,7 @@ function activityModal(){
       pend.note = note; pend.noteId = note.id; pend.landed = false;
       ACT_PENDING.set(entry.id, pend);
       commit({action:'undoActivityPart', id:entry.id, part:line.id}, st=>undoMovesLocal(st, ids), 'Undone',
-        {keepOpen:true, onDone:()=>{ pend.landed = true; refetch(); },
+        {keepOpen:true, onDone:()=>{ pend.landed = true; undoCostsGone(ids); refetch(); },
          onFail:()=>{ ACT_PENDING.delete(entry.id); Object.assign(entry, JSON.parse(was)); list = list.filter(x=>x.id!==note.id); activityCacheSave(sid, list); draw(); }});
       return;
     }
@@ -28067,7 +28226,7 @@ function activityModal(){
     if(!entry.loose && await undoCascade(ids, {action:'undoActivity', id:entry.id}, refetch)) return;
     if(!undoMovesFit(ids)) return;
     if(entry.loose){
-      commit({action:'undoStockMove', id:entry.moveId}, st=>undoMovesLocal(st, ids), 'Undone', {keepOpen:true});
+      commit({action:'undoStockMove', id:entry.moveId}, st=>undoMovesLocal(st, ids), 'Undone', {keepOpen:true, onDone:()=>undoCostsGone(ids)});
       draw(); return;
     }
     const was = JSON.stringify(entry);
@@ -28078,7 +28237,7 @@ function activityModal(){
     ACT_PENDING.set(entry.id, pend);
     commit({action:'undoActivity', id:entry.id}, st=>{ undoMovesLocal(st, ids);
         if(book){ st.books = (st.books||[]).filter(b=>b.id!==book); st.inventory = (st.inventory||[]).filter(r=>r.bookId!==book); } }, 'Undone',
-      {keepOpen:true, onDone:()=>{ pend.landed = true; refetch(); },
+      {keepOpen:true, onDone:()=>{ pend.landed = true; undoCostsGone(ids, entry.undoShip); refetch(); },
        onFail:()=>{ ACT_PENDING.delete(entry.id); Object.assign(entry, JSON.parse(was)); list = list.filter(x=>x.id!==note.id); activityCacheSave(sid, list); draw(); }});
   });
   // The undo is itself recorded — shown now, replaced by the server's copy next time.

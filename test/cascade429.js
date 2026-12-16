@@ -31,13 +31,26 @@ const tryUndo = p => { const o = m.call(Object.assign({ action: 'undoActivity', 
 t.push(['live: still refused when the books were sold (' + tryUndo({ cascade: true }).slice(0, 40) + ')', /not enough/.test(tryUndo({ cascade: true }))]);
 m.ev('setCascadeOn_(true)');
 t.push(['practice, not asked: refused', /not enough/.test(tryUndo({}))]);
+/* b431 (Gita, 16 Dec 23:51 IST): "I changed my mind about deleting a sale … If a book has been sold, and that
+   is the only book available to delete the transfer, allow that book to be deleted by hand." */
+const r0 = tryUndo({ cascade: true });
+t.push(['practice, asked, sold since: refused, sales are never deleted (' + r0.slice(0, 60) + ')', /^Sold since: 3 ×/.test(r0) && /by hand/.test(r0)]);
+const salesN = () => Number(m.ev("objectsOf_('_sales').filter(function(x){ return /^SC/.test(String(x.saleId)); }).length"));
+t.push(['…nothing was changed (W ' + q(W) + ', event ' + q('ev_c') + ', sales ' + salesN() + ')', q(W) === 6 && q('ev_c') === 1 && salesN() === 3 && has('X1')]);
+for (let i = 1; i <= 3; i++) m.call({ action: 'deleteSale', saleId: 'SC' + i, season: SA });
 const r = tryUndo({ cascade: true });
-const sales = m.ev("objectsOf_('_sales').filter(function(x){ return /^SC/.test(String(x.saleId)); }).length");
-t.push(['practice, asked: undone (' + r + ')', r === 'ok']);
-t.push(['…the later transfer and the 3 sales are taken back, all books home (W ' + q(W) + ', event ' + q('ev_c') + ', sales ' + sales + ')', q(W) === 10 && q('ev_c') === 0 && Number(sales) === 0]);
+t.push(['after the sold books are deleted by hand: undone (' + r + ')', r === 'ok']);
+t.push(['…the later transfer is taken back, all books home (W ' + q(W) + ', event ' + q('ev_c') + ')', q(W) === 10 && q('ev_c') === 0]);
 t.push(['…its shipping cost went too', !has('X1')]);
 const txt = m.ev("JSON.stringify(objectsOf_('_activity').map(function(e){return String(e.text)}))");
-t.push(['…the log names what was taken back', /Also taken back: .*a sale of/.test(txt) && /the transfer of 2/.test(txt)]);
+t.push(['…the log names what was taken back, and no sale', /Also taken back: .*the transfer of 2/.test(txt) && !/a sale of/.test(txt)]);
 t.push(['…and the later transfer\'s own line shows undone', m.ev("objectsOf_('_activity').filter(function(e){ return String(e.moves||'').indexOf('MB_')>=0; }).every(function(e){ return !!e.undoneAt; })") === true]);
+// The shipping cost's own Activity Log line shows as undone too.
+m.call({ action: 'transferMulti', moves: [{ from: W, to: 'ev_c', bookId: B, qty: 1 }], movePrefix: 'MQ', season: SA });
+exp('X2', { k: 'tx', src: 'm:MQ' });
+m.ev("dbInsert_('_activity', { id: 'AX2', text: 'Expense added', undo: JSON.stringify({ type: 'exp', op: 'add', id: 'X2' }) })");
+A = JSON.parse(actOf()).find(e => /MQ_/.test(e.moves));
+m.call({ action: 'undoActivity', id: A.id, season: SA });
+t.push(['the shipping cost\'s own log line is marked undone', !has('X2') && m.ev("objectsOf_('_activity').some(function(e){ return e.id==='AX2' && !!e.undoneAt; })") === true]);
 let bad = 0; t.forEach(([n, ok]) => { if (!ok) bad++; console.log((ok ? '  ok  ' : '  FAIL ') + n); });
 console.log('cascade429: ' + (bad ? bad + ' failed' : 'all ' + t.length + ' passed')); process.exit(bad ? 1 : 0);
