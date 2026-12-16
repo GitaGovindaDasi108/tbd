@@ -113,13 +113,13 @@ const API = 'http://api.test/';
       old: !!document.querySelector('#sideNav [data-act="promcur"], #sideNav [data-act="curshow"]') }));
     t.push([tag + ': Currency Options is in Laksmi; Prominent Currency and Currencies Shown are not listed on their own', menu.lak && !menu.old]);
     await pg.evaluate(() => curOptsModal()); await pg.waitForTimeout(300);
-    t.push([tag + ': it has both settings', await pg.evaluate(() => !!$('#pcSel') && !!$('#csSel'))]);
+    t.push([tag + ': it has both settings (b428: tick boxes)', await pg.evaluate(() => !!$('#pcSel') && document.querySelectorAll('#modal .co-tick input').length > 0)]);
     t.push([tag + ': …it fits', await fits(pg)]);
     await pg.screenshot({ path: shot('curopts-' + w) });
-    await pg.evaluate(() => { $('#pcSel').value = 'USD'; $('#csSel').value = '1'; $('#coSave').click(); }); await pg.waitForTimeout(900);
-    t.push([tag + ': saving keeps both as your own settings', await pg.evaluate(() => ME.prefs.promCur === 'USD' && ME.prefs.curShow === 1)]);
+    await pg.evaluate(() => { $('#pcSel').value = 'USD'; document.querySelector('#modal .co-tick input[value="USD"]').checked = false; $('#coSave').click(); }); await pg.waitForTimeout(900);
+    t.push([tag + ': saving keeps both as your own settings', await pg.evaluate(() => ME.prefs.promCur === 'USD' && JSON.stringify(ME.prefs.curHide) === '["USD"]')]);
     await pg.evaluate(() => curOptsModal()); await pg.waitForTimeout(200);
-    await pg.evaluate(() => { $('#pcSel').value = ''; $('#csSel').value = ''; $('#coSave').click(); }); await pg.waitForTimeout(900);
+    await pg.evaluate(() => { $('#pcSel').value = ''; document.querySelectorAll('#modal .co-tick input').forEach(i => { i.checked = true; }); $('#coSave').click(); }); await pg.waitForTimeout(900);
     // 3. Section headings in practice, without Edit Sections ever saved.
     await pg.evaluate(() => { STATE.books.find(b => b.id === 'go_en').cat = 'aotm'; renderAll(); }); await pg.waitForTimeout(300);
     t.push([tag + ': section headings show over the book cards (not saved in Edit Sections)', await pg.evaluate(() => !STATE.sectionsSet && document.querySelectorAll('.sec-h').length >= 2)]);

@@ -1928,6 +1928,10 @@ body.sn-open .sn-group:not(.shut) .sn-items{display:block}
 .sn-solo{border-top:1px solid var(--line);margin-top:6px;padding-top:6px}
 .sn-solo .sn-item{font-weight:400;color:var(--plum)}
 .m-foot:empty{display:none}
+/* b428 (Gita, 16 Dec, chose "Soft sage green" on a card): the practice app's side menu has its own colour. */
+html.practice .side-nav{background:#E8F0D2;border-right-color:#C9D6AE}
+html.practice .side-nav .sn-gh:hover,html.practice .side-nav .sn-item:hover{background:#D9E5BE}
+html.practice .side-nav .sn-foot,html.practice .side-nav .sn-solo{border-color:#C9D6AE}
 .sn-solo.sn-leave{border-top:0;margin:0 0 6px;padding:0 0 6px;border-bottom:1px solid var(--line)}
 .sn-pinbtn{color:var(--muted);font-size:12.5px}
 .sn-scrim{position:fixed;inset:0;background:rgba(60,40,20,.18);z-index:59;display:none}
@@ -2123,7 +2127,7 @@ body.mo-dragging, body.mo-dragging *{cursor:grabbing !important}
 .fc-pie2 text{font-family:'Inter',sans-serif;font-weight:700;pointer-events:none} .fc-pie2 .fc-lout{fill:var(--ink)}
 .fc-mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none}
 .fin-short{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}   /* b426: tap for the full figure */
-.fc-mid b{font-size:17px}.fc-mid span{font-size:11px;color:var(--muted);max-width:80px;line-height:1.2}
+.fc-mid b{font-size:17px;white-space:nowrap}.fc-mid span{font-size:11px;color:var(--muted);max-width:80px;line-height:1.2}
 .fc-legend{flex:1 1 230px;min-width:0;display:flex;flex-direction:column;gap:5px;font-size:13px}
 .fc-key{display:flex;gap:6px;align-items:baseline}.fc-key b{margin-left:auto;font-variant-numeric:tabular-nums}
 .fc-keys{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted);margin-bottom:8px}
@@ -2320,6 +2324,7 @@ body.has-va{padding-top:44px}
 .dt-wrap .dt-txt.dt-bad{border-color:var(--clay)}
 .dt-cal{flex:0 0 auto;border:0;background:none;padding:2px 4px;cursor:pointer;font-size:15px;line-height:1}
 .dt-wrap .dt-real{position:absolute;right:0;bottom:0;width:1px;height:1px;opacity:0;padding:0;border:0;pointer-events:none}
+.xf-split > .xf-return,.xf-split > .field{display:none}
 .xf-return{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 
 /* ---------- Bulk grid ---------- */
@@ -2595,6 +2600,7 @@ table.srep thead th{white-space:normal;line-height:1.15;vertical-align:bottom}
 #toast.editing{pointer-events:auto}
 /* Receipts (b393, practice) */
 #toast.srx-toast{pointer-events:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;width:max-content}
+.co-ticks{display:flex;flex-wrap:wrap;gap:6px 18px;margin:4px 0 6px}.co-tick{display:inline-flex;align-items:center;gap:6px;font-weight:400;color:inherit;text-transform:none;letter-spacing:0;font-size:15px;cursor:pointer}
 .srx-tbtn{background:#FFF3DE;color:var(--plum);border:0;border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer}
 .srx-card{box-sizing:border-box;min-width:0;width:100%;background:#fff;border:1px solid var(--line,#e5dccd);border-radius:10px;padding:14px 16px;max-width:420px;margin:0 auto}
 .srx-title{font-size:18px;font-weight:700;text-align:center;margin-bottom:10px}
@@ -2910,7 +2916,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b427</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b428</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="bell" id="bellBtn" type="button" title="Notifications" aria-label="Notifications" style="display:none"><span aria-hidden="true">🔔</span><span class="bell-n" id="bellN" hidden></span></button>
@@ -3027,6 +3033,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
     <section class="panel" data-fold="inventory">
       <h2 id="invHeading" class="inv-h2">Inventory
         <button class="btn btn-ghost btn-xs tl-btn no-edit" data-act="xfer" hidden title="Move books from here to another place">⇄ Transfer Existing Stock</button>
+        <button class="btn btn-ghost btn-xs tl-btn tl-split no-edit" data-act="splitwh" hidden title="Split this warehouse's stock into sub-warehouses, each kept by a devotee">🏠 Add Multiple Warehouses</button>
         <button class="btn btn-gold btn-sm qr-btn" data-act="qr">📱 Digital Payment QRs</button>
         <button class="btn btn-gold btn-sm sec-rep" data-act="report" data-part="inventory"
           title="Copy the shelf for WhatsApp">📋</button></h2>
@@ -5763,9 +5770,9 @@ function sqRows(books){
 function stockReqModal(){
   const loc = CUR_LOC, targets = stockReqTargets(loc);
   if(!targets.length){ toast('There is nowhere above this place to ask.', true); return; }
-  const r = regionById(regionOfLoc(loc));
-  const carried = carriedIds(r);
-  const books = byKindLang(inStockOrder((STATE.books||[]).filter(b=>!b.partnerId && (!carried || carried.has(b.id)))));
+  /* b428 (Gita, 16 Dec): "I need to be able to request all books in the system, not just the
+     books in that region." Every title, by type then language. */
+  const books = byKindLang(inStockOrder((STATE.books||[]).filter(b=>!b.partnerId)));
   openModal(`${mHead('Request More Stock')}
     <div class="m-body">
       <div class="hint">For <b>${esc(locName(loc))}</b>. The place you ask is notified, and you are told when they send it.</div>
@@ -7538,8 +7545,26 @@ function curShowMine(){
   if(typeof v==='number') return v;
   try{ const x = localStorage.getItem('tbs_cur_show'); return x===null ? null : Number(x); }catch(e){ return null; }
 }
+/* b428 (Gita, 16 Dec): "instead of numbers, have checkboxes with available currencies (INR and
+   USD are both available in a certain region. Do I want to see both?)". Personal pref curHide:
+   the codes unticked. Once saved it replaces the count; if every one is unticked, all show. */
+function curHideMine(){
+  const v = (typeof ME!=='undefined' && ME && ME.prefs) ? ME.prefs.curHide : undefined;
+  if(Array.isArray(v)) return v;
+  try{ const x = localStorage.getItem('tbs_cur_hide'); return x===null ? null : JSON.parse(x); }catch(e){ return null; }
+}
+async function setCurHide(v){
+  try{ localStorage.setItem('tbs_cur_hide', JSON.stringify(v)); }catch(e){}
+  if(typeof ME!=='undefined' && ME){ ME.prefs = Object.assign({}, ME.prefs); ME.prefs.curHide = v; }
+  renderAll();
+  if(!signedInHere()) return;
+  try{ const r = await post({action:'setMyPref', key:'curHide', value:v}); if(r && r.result) ME = r.result; }
+  catch(e){ toast('Kept on this device only for now: ' + e.message, true); }
+}
 function shownCurs(where){
-  const all = curCurrencies(), n = curShowMine();
+  const all = curCurrencies(), hide = CUR_SHOW_ON ? curHideMine() : null;
+  if(Array.isArray(hide)){ const keep = all.filter(c=>!hide.includes(c)); return keep.length ? keep : all; }
+  const n = curShowMine();
   if(n===null || isNaN(n)) return where==='card' ? all.slice(0,2) : all;
   return n>0 ? all.slice(0,n) : all;
 }
@@ -7580,22 +7605,28 @@ async function setPromCur(v){
 /* Currency Options (b426, Gita, 16 Dec: "Currency options should be in Laxmi; it should combine
    prominent currency and number of currencies to be shown"). Both are your own screen only. */
 function curOptsModal(){
-  const n = curShowMine(), cur = curCurrencies();
-  const opt = (v, l) => `<option value="${v}"${String(n===null ? '' : n)===String(v) ? ' selected' : ''}>${esc(l)}</option>`;
+  const cur = curCurrencies();
   const prom = mayPromCur();
+  /* b428 (Gita, 16 Dec): "don't have any redundancies (INR is listed twice). Just have the local
+     currency at the top, then a divider line, then all the currencies in the location". */
   const curs = promCurs(), first = curs[0] || 'USD', mine = promCurMine();
-  const popts = [...new Set(curs.concat(['USD']))];
+  const rest = [...new Set(curs.concat(mine && mine!==first ? [mine] : []))].filter(c=>c!==first);
+  const hide = curHideMine();
+  // Ticked now: what the cards show today (the old count, or as before), so nothing changes until a tick does.
+  const onNow = new Set(Array.isArray(hide) ? cur.filter(c=>!hide.includes(c)) : shownCurs('card'));
   openModal(`
     ${mHead('Currency Options')}
     <div class="m-body">
       <div class="hint">These change your screen only.</div>
       ${prom ? `<div class="field"><label>Prominent currency: show totals in</label>
-        <select id="pcSel"><option value="">${esc(CUR_LABEL[first]||first)} (${CUR_LEVEL==='season' ? 'the default here' : 'first currency set for sales here'})</option>
-          ${popts.map(c=>`<option value="${esc(c)}"${mine===c?' selected':''}>${esc(CUR_LABEL[c]||c)}</option>`).join('')}</select>
+        <select id="pcSel"><option value="">${esc(CUR_LABEL[first]||first)}</option>
+          ${rest.length ? '<option disabled>──────────</option>' : ''}
+          ${rest.map(c=>`<option value="${esc(c)}"${mine===c?' selected':''}>${esc(CUR_LABEL[c]||c)}</option>`).join('')}</select>
         <div class="muted-note">The currency the totals bar shows big.</div></div>` : ''}
       <div class="field"><label>Currencies shown</label>
-        <select id="csSel">${opt('', 'As before')}${opt(1, '1 currency')}${opt(2, '2 currencies')}${opt(3, '3 currencies')}${opt(0, 'All currencies')}</select>
-        <div class="muted-note">How many prices show on each book card and on the Sell pop-up's Price line. "As before" is 2 on the cards and all of them in the pop-up. Every currency can still be chosen when taking a payment.${cur.length ? ' Here: ' + cur.map(c=>esc(c)).join(', ') + ' (in the order set for sales).' : ''}</div></div>
+        ${cur.length ? `<div class="co-ticks">${cur.map(c=>`<label class="co-tick"><input type="checkbox" value="${esc(c)}"${onNow.has(c)?' checked':''}> <span>${esc(CUR_LABEL[c]||c)}</span></label>`).join('')}</div>`
+          : '<div class="hint">No currencies are set for sales here yet.</div>'}
+        <div class="muted-note">The prices on each book card and on the Sell pop-up's Price line. Every currency can still be chosen when taking a payment.</div></div>
       <div class="err" id="modalErr"></div>
     </div>
     <div class="m-foot">
@@ -7603,11 +7634,15 @@ function curOptsModal(){
       <button class="btn btn-primary" id="coSave">Save</button>
     </div>`);
   $('#coSave').addEventListener('click', async ()=>{
-    const v = $('#csSel').value, pv = prom ? $('#pcSel').value : null;
+    const pv = prom ? $('#pcSel').value : null;
+    const off = [...document.querySelectorAll('#modal .co-tick input')].filter(x=>!x.checked).map(x=>x.value);
+    if(cur.length && off.length===cur.length){ $('#modalErr').textContent = 'Tick at least one currency.'; return; }
+    // Codes not sold here keep their own tick from other places.
+    const nextHide = [...new Set((Array.isArray(hide) ? hide : []).filter(c=>!cur.includes(c)).concat(off))];
+    const changed = !Array.isArray(hide) || JSON.stringify([...hide].sort()) !== JSON.stringify([...nextHide].sort());
     closeModal();
     if(prom && pv !== (mine || '')) await setPromCur(pv);
-    const nv = v==='' ? null : Number(v);
-    if(nv !== n) await setCurShow(nv);
+    if(changed) await setCurHide(nextHide);
     toast('Saved for your screen');
   });
 }
@@ -7932,6 +7967,9 @@ function renderInventory(){
      was; the log went into the menu (Books), as it is used less often. Shown to
      whoever may move books: Universal and All Sales, region coordinators, Inventory. */
   { const tl = $('#invHeading .tl-btn'); if(tl) tl.hidden = !mayXfer(); }
+  /* b428 (Gita, 16 Dec): "put a button on the warehouse itself at the regional level, Add Multiple
+     Warehouses. Allow the user to split the stock into multiple sub-warehouses by name." Practice. */
+  { const sp = $('#invHeading .tl-split'); if(sp) sp.hidden = !(SW_ANY_ON && mayXfer() && CUR_LEVEL==='region' && !isHQ() && isWarehouseLoc(CUR_LOC)); }
   const s=scopedSales();
   const allSales=STATE.sales||[];
   let h='';
@@ -9073,6 +9111,7 @@ function receiptModal(id, bundle){
       <button type="button" class="btn btn-primary btn-sm" data-srx="print">Print / Save PDF</button>
     </div>`);
   $('#modal').dataset.srxPhone = phone;
+  setTimeout(()=>{ try{ rcptPrep(); }catch(e){} }, 300);
 }
 document.addEventListener('click', e=>{
   const b = e.target.closest('[data-srx]'); if(!b) return;
@@ -9122,25 +9161,63 @@ async function rcptPdfFile(){
   const no = ((card.querySelector('.srx-meta .srx-v')||{}).textContent || '').replace(/[^A-Za-z0-9_-]+/g,'') || 'receipt';
   return new File([rcptPdfBytes(jpeg, cv.width, cv.height)], 'Receipt-' + no + '.pdf', {type:'application/pdf'});
 }
-async function rcptSendPdf(k, t, btn){
+/* b428 (Gita, 16 Dec: "the button says Making the PDF and then nothing happens"). The share sheet
+   and new windows only open straight from a tap; after the wait for the PDF the tap had run out,
+   so the browser quietly refused. Now the PDF is made as soon as the receipt opens, and the tap
+   sends it at once. If it is still being made, the button says so and the next tap sends it. */
+function rcptPrep(){
+  const card = $('#srxCard'); if(!card) return null;
+  if(card._pdf) return card._pdf;
+  const timeout = new Promise((_, no)=>setTimeout(()=>no(new Error('The PDF took too long. Try again.')), 25000));
+  card._pdf = Promise.race([rcptPdfFile(), timeout]).then(f=>{ card._file = f; rcptBtns(); return f; },
+    err=>{ card._pdf = null; card._err = err; rcptBtns(); throw err; });
+  card._pdf.catch(()=>{});
+  return card._pdf;
+}
+function rcptBtns(){
+  const card = $('#srxCard'); if(!card) return;
+  document.querySelectorAll('#modal [data-srx="wa"], #modal [data-srx="mail"]').forEach(b=>{
+    if(!b.dataset.was) b.dataset.was = b.textContent;
+    b.disabled = false;
+    b.textContent = b.dataset.wait && card._file ? (b.dataset.srx==='wa' ? 'Tap to send on WhatsApp' : 'Tap to send the email') : b.dataset.was;
+  });
+}
+function rcptSendPdf(k, t, btn){
   const plain = t.replace(/\*/g,''), subj = (plain.split('\n')[0]||'Receipt');
   const phone = ($('#modal').dataset.srxPhone||'');
-  const was = btn.textContent; btn.disabled = true; btn.textContent = 'Making the PDF…';
-  let file;
-  try{ file = await rcptPdfFile(); }
-  catch(err){ btn.disabled = false; btn.textContent = was; toast(err.message || 'Could not make the PDF', true); return; }
-  btn.disabled = false; btn.textContent = was;
-  if(navigator.canShare && navigator.share && navigator.canShare({files:[file]})){
-    try{ await navigator.share({files:[file], title:subj, text: k==='mail' ? plain : ''}); return; }
-    catch(e){ if(e && e.name==='AbortError') return; }
+  const card = $('#srxCard'), file = card && card._file;
+  if(!file){
+    btn.dataset.wait = '1'; btn.textContent = 'Making the PDF…';
+    const pr = rcptPrep();
+    if(pr) pr.catch(err=>{ btn.dataset.wait = ''; toast(err.message || 'Could not make the PDF', true); });
+    return;
   }
-  // No file sharing here: save the PDF, then open WhatsApp or email to attach it.
+  btn.dataset.wait = ''; rcptBtns();
+  // Straight from the tap: the share sheet (phones, and computers that have one) with the PDF.
+  if(navigator.canShare && navigator.share && navigator.canShare({files:[file]})){
+    navigator.share({files:[file], title:subj, text: k==='mail' ? plain : ''})
+      .catch(e=>{ if(!e || e.name!=='AbortError') rcptSave(file, k, t, plain, subj, phone, true); });
+    return;
+  }
+  rcptSave(file, k, t, plain, subj, phone, false);
+}
+// No file sharing here: save the PDF, then open WhatsApp or email to attach it.
+function rcptSave(file, k, t, plain, subj, phone, late){
   const url = URL.createObjectURL(file), a = document.createElement('a');
   a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(url), 60000);
-  toast(file.name + ' saved. Attach it to the ' + (k==='wa' ? 'WhatsApp message' : 'email') + '.');
-  if(k==='wa') window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(t), '_blank', 'noopener');
-  else location.href = 'mailto:?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(plain);
+  const where = k==='wa' ? 'WhatsApp message' : 'email';
+  const link = k==='wa' ? 'https://wa.me/' + phone + '?text=' + encodeURIComponent(t)
+    : 'mailto:?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(plain);
+  let w = null;
+  if(!late){ if(k==='wa'){ w = window.open(link, '_blank'); if(w) try{ w.opener = null; }catch(e){} } else { location.href = link; w = true; } }
+  if(w) toast(file.name + ' saved. Attach it to the ' + where + '.');
+  else {
+    // The browser kept the new window shut: a link to tap instead.
+    const tEl = $('#toast');
+    tEl.innerHTML = `<span>${esc(file.name)} saved.</span> <a class="srx-tbtn" href="${esc(link)}" target="_blank" rel="noopener">Open ${k==='wa' ? 'WhatsApp' : 'email'}</a>`;
+    tEl.className = 'show srx-toast'; clearTimeout(toast._t); toast._t = setTimeout(()=>tEl.className='', 12000);
+  }
 }
 // "Sale recorded" with a 🧾 Receipt button beside it, for a few seconds.
 function toastReceipt(msg, id, bundle){
@@ -12855,11 +12932,11 @@ function loadsModal(loc, counts){
         <div class="ld-h"><span>${bHead(L, i)}</span>${loads.length>1 ? `<button type="button" class="sp-x" data-ldx="${i}" title="Take this batch away">✕</button>` : ''}</div>
         <div class="field"><label>Transfer To</label><select data-li="${i}" data-lf="dest">${destOpts(L)}</select></div>
         <div class="ld-newsw" data-ldnew="${i}" ${L.dest==='__newsw' ? '' : 'hidden'}><div class="row2">
-          <div class="field"><label>Devotee keeping the books</label><input type="text" maxlength="60" data-li="${i}" data-lf="swName" value="${esc(L.swName||'')}" placeholder="e.g. Radha"></div>
-          <div class="field"><label>Their phone</label><input type="tel" maxlength="30" data-li="${i}" data-lf="swPhone" value="${esc(L.swPhone||'')}" placeholder="+91 98765 43210"></div></div>
+          <div class="field"><label>Devotee keeping the books</label><input type="text" maxlength="60" data-li="${i}" data-lf="swName" data-ct="name" data-ctg="ls${i}" list="ctList" autocomplete="off" value="${esc(L.swName||'')}" placeholder="e.g. Radha"></div>
+          <div class="field"><label>Their phone</label><input type="tel" maxlength="30" data-li="${i}" data-lf="swPhone" data-ct="phone" data-ctg="ls${i}" value="${esc(L.swPhone||'')}" placeholder="+91 98765 43210"></div></div>
           <div class="hint">A new sub-warehouse is made for them, so the region can see who is holding these books.</div></div>
-        <div class="row2"><div class="field"><label>Name of Devotee Courier</label><input type="text" maxlength="60" data-li="${i}" data-lf="carrier" value="${esc(L.carrier)}" placeholder="e.g. Madhava, white Innova"></div>
-          <div class="field"><label>WhatsApp Number</label><input type="tel" maxlength="30" data-li="${i}" data-lf="phone" value="${esc(L.phone)}" placeholder="+91 98765 43210"></div></div>
+        <div class="row2"><div class="field"><label>Name of Devotee Courier</label><input type="text" maxlength="60" data-li="${i}" data-lf="carrier" data-ct="name" data-ctg="lc${i}" list="ctList" autocomplete="off" value="${esc(L.carrier)}" placeholder="e.g. Madhava, white Innova"></div>
+          <div class="field"><label>WhatsApp Number</label><input type="tel" maxlength="30" data-li="${i}" data-lf="phone" data-ct="phone" data-ctg="lc${i}" value="${esc(L.phone)}" placeholder="+91 98765 43210"></div></div>
         ${tableHTML(L, i)}
       </div>`).join('');
     $('#ldSum').innerHTML = sumHTML();
@@ -12896,6 +12973,7 @@ function loadsModal(loc, counts){
   $('#ldAdd').onclick = () => { read(); const q = {}; shown.forEach(b=>{ const r = total[b.id] - sent(b.id); if(r > 0) q[b.id] = r; });
     loads.push({carrier:'', phone:'', dest:reg.whLoc || (dests[0]||{}).id || '', swName:'', swPhone:'', q}); draw(); };
   $('#ldGo').onclick = async () => {
+    await contactCheck($('#ldList'));
     read();
     const real = loads.filter(L=>Object.values(L.q).some(n=>n>0));
     if(!real.length){ $('#modalErr').textContent = 'Put some books in a batch.'; return; }
@@ -15042,14 +15120,18 @@ const FIN_FULL = [];
 /* Each shortened figure carries an invisible tag (zero-width characters) naming its full number, so two
    figures that both read ≈25.0B still open their own full numbers. finShortMark takes the tags out. */
 const FS_A = '⁣', FS_0 = '​', FS_1 = '‌', FS_RE = /⁣([​‌]+)⁣/;
+/* b428 (Gita, 16 Dec: "currencies are still bleeding over. Nothing in any feature now or in the future
+   should ever bleed over. Ever."). Every figure of ten thousand or more is tagged too. It shows in full,
+   and if it does not fit its box once drawn, it shortens (≈952.0K YER, ≈8.6M YER): finFit. */
 function finShort(full, a){
-  if(!(a >= 1e7)) return full;
-  const num = a >= 1e9 ? (a/1e9).toFixed(1) + 'B' : (a/1e6).toFixed(1) + 'M';
+  if(!(a >= 1e4)) return full;
+  const num = a >= 1e9 ? (a/1e9).toFixed(1) + 'B' : a >= 1e6 ? (a/1e6).toFixed(1) + 'M' : (a/1e3).toFixed(1) + 'K';
   const short = full.replace(/\d[\d,.  ]*\d|\d/, num);
   if(short === full) return full;
   if(FIN_FULL.length > 5000) FIN_FULL.length = 0;
-  const id = FIN_FULL.push({s:short, f:full}) - 1;
-  return short + FS_A + id.toString(2).replace(/0/g, FS_0).replace(/1/g, FS_1) + FS_A;
+  const big = a >= 1e7;
+  const id = FIN_FULL.push({s:short, f:full, big}) - 1;
+  return (big ? short : full) + FS_A + id.toString(2).replace(/0/g, FS_0).replace(/1/g, FS_1) + FS_A;
 }
 const finUsd = (n, est) => { const dc = finDispCur();
   if(dc!=='USD'){ const v = fromUSD(Math.abs(n), dc); return finShort((n<0 && v ? '−' : '') + (v ? '≈' : '') + cashTrim(v, dc), v); }
@@ -15068,16 +15150,17 @@ function finShortMark(root){
     while((m = FS_RE.exec(node.nodeValue||''))){
       const it = FIN_FULL[finTagId(m[1])] || null, el = node.parentNode;
       const before = node.nodeValue.slice(0, m.index), after = node.nodeValue.slice(m.index + m[0].length);
-      if(!it || !el || el.namespaceURI === 'http://www.w3.org/2000/svg' || el.closest('.fin-short')){
+      if(!it || !el || el.namespaceURI === 'http://www.w3.org/2000/svg' || el.closest('.fin-short, .fin-fit')){
         node.nodeValue = before + after;
-        if(it && el && el.namespaceURI === 'http://www.w3.org/2000/svg' && !el.querySelector('title')){ const tt = document.createElementNS(el.namespaceURI, 'title'); tt.textContent = it.f; el.appendChild(tt); }
+        if(it && it.big && el && el.namespaceURI === 'http://www.w3.org/2000/svg' && !el.querySelector('title')){ const tt = document.createElementNS(el.namespaceURI, 'title'); tt.textContent = it.f; el.appendChild(tt); }
         continue;
       }
-      // The short figure ends just before the tag.
-      const k = before.lastIndexOf(it.s);
+      // The figure as shown ends just before the tag.
+      const shown = it.big ? it.s : it.f, k = before.lastIndexOf(shown);
       if(k < 0){ node.nodeValue = before + after; continue; }
       const sp = document.createElement('span');
-      sp.className = 'fin-short'; sp.title = it.f + ' (tap to switch)'; sp.dataset.s = it.s; sp.dataset.f = it.f; sp.textContent = it.s;
+      sp.dataset.s = it.s; sp.dataset.f = it.f; sp.textContent = shown;
+      if(it.big){ sp.className = 'fin-short'; sp.title = it.f + ' (tap to switch)'; } else sp.className = 'fin-fit';
       node.nodeValue = before.slice(0, k);
       const rest = document.createTextNode(after);
       el.insertBefore(sp, node.nextSibling); el.insertBefore(rest, sp.nextSibling);
@@ -15086,7 +15169,36 @@ function finShortMark(root){
   });
   // Tags inside attributes (tooltips) are invisible; take them out too.
   root.querySelectorAll('[title]').forEach(e=>{ const t = e.getAttribute('title'); if(/⁣/.test(t)) e.setAttribute('title', t.replace(/⁣[​‌]+⁣/g, '')); });
+  finFit(root);
 }
+/* A full figure that spills out of its box (a tile, a key line, a table cell) shortens; a box that
+   scrolls sideways on purpose (wide tables) is left as it is. Again when the window changes size. */
+function finSpills(sp, root){
+  for(let el = sp.parentElement; el; el = el.parentElement){
+    const ox = getComputedStyle(el).overflowX;
+    if(ox === 'auto' || ox === 'scroll') return false;
+    if(el.scrollWidth > el.clientWidth + 1) return true;
+    if(el === root) break;
+  }
+  return false;
+}
+function finFit(root){
+  if(!root || !root.isConnected) return;
+  root.querySelectorAll('.fin-short[data-auto]').forEach(sp=>{ sp.textContent = sp.dataset.f; sp.className = 'fin-fit'; sp.removeAttribute('title'); delete sp.dataset.auto; });
+  root.querySelectorAll('.fin-fit').forEach(sp=>{
+    if(!sp.getClientRects().length || !finSpills(sp, root)) return;
+    sp.textContent = sp.dataset.s; sp.className = 'fin-short'; sp.dataset.auto = '1'; sp.title = sp.dataset.f + ' (tap to switch)';
+  });
+  // Still too wide even shortened: that figure's letters get smaller until it fits.
+  root.querySelectorAll('.fin-short').forEach(sp=>{
+    sp.style.fontSize = '';
+    if(!sp.getClientRects().length) return;
+    let px = parseFloat(getComputedStyle(sp).fontSize) || 15;
+    while(px > 10 && finSpills(sp, root)){ px -= 1; sp.style.fontSize = px + 'px'; }
+  });
+}
+let finFitT = 0;
+window.addEventListener('resize', ()=>{ clearTimeout(finFitT); finFitT = setTimeout(()=>{ try{ if(FINP.on) finFit($('#fpBody')); }catch(e){} }, 150); });
 document.addEventListener('click', e=>{
   const sp = e.target.closest && e.target.closest('.fin-short'); if(!sp) return;
   sp.textContent = sp.textContent === sp.dataset.s ? sp.dataset.f : sp.dataset.s;
@@ -16850,7 +16962,10 @@ const finDual = (amt, cur, usd, est) => String(cur).toUpperCase()==='USD' || usd
 const finExpAmt = x => finDual(x.amt, x.cur, x.usd, !x.usdExact);
 /* Single lines (b279, Gita): the original amount in its own grey column,
    the dollars in the next, so every row lines up. */
-const finExpOrig = x => String(x.cur||'').toUpperCase()==='USD' ? '' : cashFmt(x.amt, x.cur);
+/* b428 (Gita, 16 Dec: "the column says Original but is showing the altered total. That should always
+   show the original total."): a book cost whose share moved with the books shows the amount first logged. */
+const finExpOrig = x => { const a = x.amt0!=null && !bcShipShare(x) ? x.amt0 : x.amt, usd = String(x.cur||'').toUpperCase()==='USD';
+  return usd && Number(a)===Number(x.amt) ? '' : cashFmt(a, x.cur); };
 const finExpUsd = x => x.usd==null ? '—' : finUsd(x.usd, !x.usdExact);
 function finPaySplit(xs){
   const P = finPayOut(xs), ks = Object.keys(P.by).filter(c=>c!=='USD' && Math.abs(P.by[c]) > 0.004).sort();
@@ -17562,10 +17677,13 @@ function finDonutSVG(rows, total, label){
 function finDonutHTML(rows, label, totalLabel){
   const total = finShare(rows);
   if(!rows.length) return '';
+  const svg = finDonutSVG(rows, total, label), vw = Number((svg.match(/viewBox="[^ ]+ [^ ]+ ([\d.]+)/)||[])[1]) || 240;
+  // b428: the middle figure stays inside the ring's hole (it shortens to fit, finFit).
+  const hole = Math.floor(2*70/vw*1000)/10;
   const legend = rows.map(r=>`<div class="fc-key"><span class="fin-key" style="background:${r.c}"></span><span class="no-edit">${esc(r.k)}</span>
       <b>${finUsd(r.v, r.e)}</b> <span class="muted-note">${finPct(r.p)}</span></div>`).join('');
-  return `<div class="fc-donut"><div class="fc-ring fc-ring2">${finDonutSVG(rows, total, label)}
-      <div class="fc-mid"><b>${finUsd(total, rows.some(r=>r.e))}</b><span>${esc(totalLabel || 'Total')}</span></div></div>
+  return `<div class="fc-donut"><div class="fc-ring fc-ring2">${svg}
+      <div class="fc-mid"><b style="max-width:${hole}%">${finUsd(total, rows.some(r=>r.e))}</b><span>${esc(totalLabel || 'Total')}</span></div></div>
     <div class="fc-legend">${legend}</div></div>`;
 }
 /* Bars across: what is in hand, and (lighter, behind) what is expected. */
@@ -22476,14 +22594,88 @@ function stockPlaces(){
       if(SW_ANY_ON && here && r.regionId!==HQ_REGION){
         holdersOf(r.regionId).filter(h=>!h.archived).forEach(h=>out.push({kind:'holder', seasonId:s.seasonId, seasonName:s.name,
           regionId:r.regionId, loc:h.holderId, name:h.name, regionName:r.name}));
-        out.push({kind:'newsw', seasonId:s.seasonId, seasonName:s.name, regionId:r.regionId, loc:'__newsw:' + r.regionId,
-          name:'＋ New sub-warehouse in ' + r.name, regionName:r.name});
+        /* b428 (Gita, 16 Dec): no "＋ New sub-warehouse" rows here any more; they are made with
+           "Add Multiple Warehouses" on the region's warehouse. */
       }
     });
   });
   return out;
 }
 const SW_ANY_ON = PRACTICE;
+
+/* ---- Saved contacts (b428, practice; Gita, 16 Dec) ----
+   "Once we type in someone's name and phone number, can it auto-populate for everyone? If someone types
+   a name/phone number that looks like it's already entered, can you have a pop-up that says 'Did you mean
+   NAME and NUMBER?'" The names and numbers already saved with batches, shipments and sub-warehouses are
+   the list, so nothing new is stored. A name box offers them as you type; picking one fills the phone. */
+const CONTACTS_ON = PRACTICE;
+const ctKey = t => fold(t).replace(/[^a-z0-9]/g,'');
+const ctDigits = t => String(t||'').replace(/\D/g,'').slice(-8);
+function contactsAll(){
+  const out = [], seen = new Set();
+  const add = (name, phone) => { name = String(name||'').replace(/\s+/g,' ').trim(); phone = String(phone||'').trim();
+    if(!name) return; const k = ctKey(name) + '|' + ctDigits(phone); if(seen.has(k)) return; seen.add(k); out.push({name, phone}); };
+  const S = STATE || {};
+  (S.holders||[]).forEach(h=>add(h.name, h.phone));
+  (S.shipments||[]).slice().reverse().forEach(x=>{ add(x.carrier, x.phone); add(x.receiver, x.receiverPhone); });
+  // A name with a phone beats the same name without one.
+  return out.filter(c=>c.phone || !out.some(o=>o!==c && o.phone && ctKey(o.name)===ctKey(c.name)));
+}
+function ctLev(a, b){
+  if(Math.abs(a.length - b.length) > 2) return 9;
+  const d = Array.from({length:b.length+1}, (_, j)=>j);
+  for(let i=1;i<=a.length;i++){ let prev = d[0]; d[0] = i;
+    for(let j=1;j<=b.length;j++){ const t = d[j]; d[j] = Math.min(d[j]+1, d[j-1]+1, prev + (a[i-1]===b[j-1]?0:1)); prev = t; } }
+  return d[b.length];
+}
+// The saved contact this looks like, if it is not exactly that contact.
+function contactLike(name, phone){
+  const n = ctKey(name), dg = ctDigits(phone), nm = String(name||'').replace(/\s+/g,' ').trim();
+  if(!n && dg.length < 7) return null;
+  for(const c of contactsAll()){
+    const cn = ctKey(c.name), cd = ctDigits(c.phone);
+    if(c.name===nm && (!dg || !cd || cd===dg)) continue;          // exactly this one
+    const phoneHit = dg.length >= 7 && cd===dg;
+    // The same name spelt a little differently (capitals, spaces, accents, a letter or two). Not a shared
+    // first name: "Radha" is not taken to mean "Radha Chandra das".
+    const nameHit = !!n && (cn===n || (n.length >= 4 && ctLev(n, cn) <= (n.length >= 8 ? 2 : 1)));
+    if(phoneHit || nameHit) return c;
+  }
+  return null;
+}
+function contactDatalist(){
+  let dl = document.getElementById('ctList');
+  if(!dl){ dl = document.createElement('datalist'); dl.id = 'ctList'; document.body.appendChild(dl); }
+  dl.innerHTML = contactsAll().map(c=>`<option value="${esc(c.name)}">${esc(c.phone || '')}</option>`).join('');
+}
+const ctPair = (inp, role) => { const sc = inp.closest('.modal') || document;
+  return sc.querySelector(`[data-ct="${role}"][data-ctg="${CSS.escape(inp.dataset.ctg||'')}"]`); };
+document.addEventListener('focusin', e=>{ const i = e.target.closest && e.target.closest('[data-ct="name"]'); if(i && CONTACTS_ON) contactDatalist(); });
+document.addEventListener('input', e=>{
+  const i = e.target.closest && e.target.closest('[data-ct="name"]'); if(!i || !CONTACTS_ON) return;
+  const nm = i.value.replace(/\s+/g,' ').trim(), c = nm && contactsAll().find(x=>x.name===nm && x.phone);
+  const ph = ctPair(i, 'phone');
+  if(c && ph && !ph.value.trim()){ ph.value = c.phone; ph.dispatchEvent(new Event('input', {bubbles:true})); }
+});
+// Before saving: each name and phone typed in this window that looks like a saved one is asked about.
+async function contactCheck(scope){
+  if(!CONTACTS_ON || !scope) return;
+  const asked = new Set();
+  for(const ni of [...scope.querySelectorAll('[data-ct="name"]')]){
+    if(!ni.getClientRects().length) continue;                 // not showing (another courier type)
+    const ph = ctPair(ni, 'phone'), name = ni.value, phone = ph ? ph.value : '';
+    if(!name.trim() && !phone.trim()) continue;
+    const c = contactLike(name, phone);
+    if(!c || asked.has(c.name + '|' + c.phone)) continue;
+    asked.add(c.name + '|' + c.phone);
+    if(await askSure('Did you mean ' + c.name + (c.phone ? ' and ' + c.phone : '') + '?', 'Yes, use that')){
+      ni.value = c.name; ni.dispatchEvent(new Event('input', {bubbles:true}));
+      if(ph && c.phone){ ph.value = c.phone; ph.dispatchEvent(new Event('input', {bubbles:true})); }
+    }
+  }
+}
+const XF_TRAVEL_ALL = PRACTICE;
+const XF_ORDER_ON = PRACTICE;     // b428: a region warehouse's own events first in Transfer To   // b428: every transfer asks whether the books travel
 /* Making a sub-warehouse from a place list (b427): asks the devotee's name, saves it, and hands
    back the new place. */
 async function newSwPlace(p, places){
@@ -23185,15 +23377,15 @@ function addStockModal(opts){
         </select></div>
       <div id="spDevotee" class="sp-group">
         <div class="field"><label>Name of Devotee Courier</label>
-          <input type="text" data-k="carrier" placeholder="Narada Muni"></div>
+          <input type="text" data-k="carrier" data-ct="name" data-ctg="xc" list="ctList" autocomplete="off" placeholder="Narada Muni"></div>
         <div class="field"><label>WhatsApp Number</label>
-          <input type="tel" data-k="phone" placeholder="+11081728108"></div>
+          <input type="tel" data-k="phone" data-ct="phone" data-ctg="xc" placeholder="+11081728108"></div>
         <div class="field"><label>Expected Arrival (if known)</label>
           <input type="date" data-k="etaD"></div>
       </div>
       <div id="spShipping" class="sp-group" hidden>
-        <div class="field"><label>Devotee Receiving the Books</label><input type="text" data-k="receiver" placeholder="Name"></div>
-        <div class="field"><label>Receiving Devotee's Phone Number</label><input type="tel" data-k="receiverPhone" placeholder="+11081728108"></div>
+        <div class="field"><label>Devotee Receiving the Books</label><input type="text" data-k="receiver" data-ct="name" data-ctg="xr" list="ctList" autocomplete="off" placeholder="Name"></div>
+        <div class="field"><label>Receiving Devotee's Phone Number</label><input type="tel" data-k="receiverPhone" data-ct="phone" data-ctg="xr" placeholder="+11081728108"></div>
         <div class="field"><label>Tracking Number</label><input type="text" data-k="tracking"></div>
         <div class="field"><label>Tracking Website</label><input type="url" data-k="trackingUrl" placeholder="https://…"></div>
         <div class="field"><label>Expected Arrival (Please fill when known)</label>
@@ -23513,6 +23705,7 @@ function addStockModal(opts){
 
   $('#spSave').addEventListener('click', async ()=>{
     if(!ctx || !where) return;
+    await contactCheck($('#modal .m-body'));
     const err = m=>{ $('#modalErr').textContent = m; };
     // The printing's cost (b320, practice, Finance): a General expense put on these copies.
     const pc = $('#spBc') && $('#spBc').checked ? {amt:Math.round((Number($('#spBcAmt').value)||0)*100)/100, cur:$('#spBcCur').value.trim().toUpperCase()} : null;
@@ -25013,6 +25206,9 @@ function placePickModal({title, kinds, drawBody, save, saveLabel, dropdowns, sea
   function fix(){
     if(!regsOf().some(r=>r.regionId===reg)) reg = firstOpen(regsOf()).regionId || '';
     if(!evsOf().some(e=>e.eventId===ev)) ev = firstOpen(evsOf()).eventId || '';
+    /* b428 (Gita, 16 Dec): a region with no events showed "Whole region" but stayed on
+       the event, so nothing could happen. With no event, it is the whole region. */
+    if(dd && kind==='event' && !ev && kinds.includes('region')) kind = 'region';
   }
   const place = () => kind==='hq' ? (((hqState||{}).regions||[]).find(r=>r.regionId===HQ_REGION) || null)
     : kind==='season' ? (snList.find(x=>x.seasonId===snSel) || null)
@@ -25027,6 +25223,7 @@ function placePickModal({title, kinds, drawBody, save, saveLabel, dropdowns, sea
     $('#ppPick').innerHTML = (snOpts.length ? sel('ppSn', 'Season', snOpts, hq ? '__hq' : snSel, 'seasonId') : '')
       + (hq ? '' : sel('ppReg', 'Region', (sOpt ? [{regionId:'__season', name:'Whole season'}] : []).concat(closedSort(regsOf(), x=>!!x.closedAt)), kind==='season' ? '__season' : reg, 'regionId'))
       + (hq || kind==='season' || !kinds.includes('event') ? '' : sel('ppEv', 'Event', evOpts, kind==='event' ? ev : '', 'eventId'));
+    if(kind==='event' && !ev && kinds.includes('region')) kind = 'region';
     const p = place(), busy = hq ? hqLoading : snLoading;
     if(busy) $('#ppBody').innerHTML = `<div class="hint">Opening ${hq ? 'Global Level' : 'that season'}…</div>`;
     else if(!p) $('#ppBody').innerHTML = `<div class="hint">No ${kind==='event' ? 'events' : 'regions'} here yet.</div>`;
@@ -26266,7 +26463,6 @@ function stockReportModal(){
       <div class="srep-scroll"><table class="srep">${head('Title')}<tbody>${rs.map(r=>`<tr><th>${esc(r.name)}${(r.eo || r.el) ? ' <span class="srep-ed" title="A number here was typed over the app\'s">edited</span>' : ''}</th>${cells(r)}</tr>`).join('')}
       ${un ? `<tr class="srep-un"><th>Uncategorized sales</th><td></td><td>${un}</td><td></td><td></td><td></td></tr>` : ''}</tbody></table></div></details>`;
   }).join('');
-  const canShare = typeof navigator !== 'undefined' && !!navigator.share;
   openModal(`${mHead('Stock Report — ' + sc.name)}
     <div class="m-body srep-body">
       <div class="srep-marks"><div class="field srep-mk"><label>Stock marker</label>${comboHTML('srepMark', mkLabel(mk), 'Search markers')}</div>
@@ -26279,7 +26475,7 @@ function stockReportModal(){
       <div class="err" id="modalErr"></div>
     </div>
     <div class="m-foot">
-      ${canShare ? `<button class="btn btn-teal" id="srepShare">Send…</button>` : ''}
+      <a class="btn btn-teal" id="srepShare" href="https://wa.me/?text=${encodeURIComponent(nfStrip(stockReportText(sc, R, mk)))}" target="_blank" rel="noopener">💬 Send on WhatsApp</a>
       <button class="btn btn-primary" id="srepCopy">📋 Copy Report</button>
     </div>`, true);
   const text = () => nfStrip(stockReportText(sc, R, mk));
@@ -26297,8 +26493,8 @@ function stockReportModal(){
     try{ if(navigator.clipboard){ await navigator.clipboard.writeText(text()); toast('Report copied'); return; } throw new Error('no clipboard'); }
     catch(e){ $('#modalErr').textContent = 'Copying was not available on this device.'; }
   };
-  const sb = $('#srepShare');
-  if(sb) sb.onclick = async () => { try{ await navigator.share({ text: text() }); } catch(e){ if(e && e.name!=='AbortError') $('#modalErr').textContent = 'Sharing was not available — copy it instead.'; } };
+  /* b428 (Gita, 16 Dec: "the send button on the stock report doesn't do anything"): the
+     share sheet is not on every computer, so it is a WhatsApp link, opened straight from the tap. */
 }
 function openStockModal(markId){
   const sc = stockRepScope();
@@ -26585,8 +26781,8 @@ function holdersModal(){
       ${season ? `<div class="hint">To add a devotee storing books, navigate to their region.</div>` : `
       <div class="cash-sub">Add someone</div>
       <div class="rp-add">
-        <input id="hdName" type="text" placeholder="Name">
-        <input id="hdPhone" type="tel" placeholder="WhatsApp (optional)">
+        <input id="hdName" type="text" placeholder="Name" data-ct="name" data-ctg="hd" list="ctList" autocomplete="off">
+        <input id="hdPhone" type="tel" placeholder="WhatsApp (optional)" data-ct="phone" data-ctg="hd">
         <button type="button" class="btn btn-primary btn-sm" id="hdAdd">Add</button>
       </div>`}
       <div class="err" id="modalErr"></div>
@@ -26595,6 +26791,7 @@ function holdersModal(){
 
   const addBtn = $('#hdAdd');
   if(addBtn) addBtn.addEventListener('click',async ()=>{
+    await contactCheck(addBtn.closest('.m-body'));
     const name=$('#hdName').value.trim();
     if(!name){ $('#modalErr').textContent='Enter a name.'; return; }
     if(await commitSync({action:'saveHolder', regionId:reg.regionId, name,
@@ -26993,10 +27190,13 @@ function transferStockModal(opts){
   let newN = 0;
   const typed = {};
   const bulk = {open:false, msg:''};
+  const split = !!opts.split;          // b428: one warehouse's stock into its sub-warehouses
+  if(split) storage = 'multi';
 
   openModal(`
-    ${mHead('Transfer Existing Stock')}
-    <div class="m-body sp">
+    ${mHead(split ? 'Add Multiple Warehouses' : 'Transfer Existing Stock')}
+    <div class="m-body sp${split ? ' xf-split' : ''}">
+      ${split ? `<div class="hint">Split the stock on this warehouse's shelf into sub-warehouses, each kept by a devotee. Name each one and type how many of each book goes there. Once made, they can be chosen as a destination any time books move, and when books come back from events (Reconcile).</div>` : ''}
       <div class="xf-return"><button type="button" class="btn btn-ghost btn-sm" id="xfIn">⬇ Transfer In</button>
         <button type="button" class="btn btn-ghost btn-sm" id="xfOut">⬆ Transfer Out</button>
         <button type="button" class="btn btn-gold btn-sm" id="xfReturn">↩ Return all to warehouse</button>
@@ -27017,8 +27217,23 @@ function transferStockModal(opts){
 
   // b415: several cars, each to its own place, from the event you are at.
   const xl = $('#xfLoads'); if(xl) xl.onclick = () => { const here = CUR_LOC; closeModal(); loadsModal(here); };
-  const fromPick = bindPlacePicker('xfFrom', places, opts.fromLoc || '', p=>{ loadFrom(p); });
-  const toPick   = bindPlacePicker('xfTo', places, opts.toLoc || '', ()=>{ sws = null; draw(); });
+  /* b428 (Gita, 16 Dec): "if transferring out is selected and the warehouse for a region is selected, then
+     the events for that region should be at the top of the list for where books are going." */
+  const toPlaces = places.slice();
+  function toOrder(f){
+    toPlaces.length = 0; toPlaces.push(...places);
+    if(!XF_ORDER_ON || !f || f.kind!=='region') return;
+    const mine = x => x.kind!=='season' && x.seasonId===f.seasonId && x.regionId===f.regionId;
+    const grp = places.filter(x=>mine(x) && x.kind==='event').concat(places.filter(x=>mine(x) && x.kind==='holder'), places.filter(x=>mine(x) && x.kind==='region'));
+    const head = places.find(x=>x.kind==='season' && x.seasonId===f.seasonId);
+    const rest = places.filter(x=>!mine(x) && x!==head && !(x.kind==='season' && x.seasonId===f.seasonId));
+    const sameSn = places.filter(x=>!mine(x) && x.kind!=='season' && x.seasonId===f.seasonId);
+    toPlaces.length = 0;
+    toPlaces.push(...(head ? [head] : []), ...grp, ...sameSn, ...rest.filter(x=>!sameSn.includes(x)));
+  }
+  const fromPick = bindPlacePicker('xfFrom', places, opts.fromLoc || '', p=>{ toOrder(p); loadFrom(p); });
+  const toPick   = bindPlacePicker('xfTo', toPlaces, opts.toLoc || '', ()=>{ sws = null; draw(); });
+  toOrder(fromPick.value);
   warmSeasons();
 
   function loadFrom(p){
@@ -27030,7 +27245,11 @@ function transferStockModal(opts){
     });
   }
 
-  const kind = ()=>transferKind(fromPick.value, toPick.value);
+  const kind = ()=>split && fromPick.value ? 'store' : transferKind(fromPick.value, toPick.value);
+  /* b428 (Gita, 16 Dec): "When I'm transferring something out to an event, I'm not getting the 'Do the
+     books arrive immediately or need to travel' function. This should always populate." Practice:
+     every transfer asks (not a split into sub-warehouses, nor books going into several of them). */
+  const asksTravel = k => k==='region' || k==='season' || (XF_TRAVEL_ALL && !split && (k==='event' || (k==='store' && storage==='one')));
   const toCtxHere = ()=>toPick.value && toPick.value.seasonId===STATE.activeSeason;
 
   /* The routine one, in a single tap: the event chosen (or the one you are at)
@@ -27073,7 +27292,7 @@ function transferStockModal(opts){
      holds any, side by side. */
   function sources(){
     const f = fromPick.value, st = fromCtx.st;
-    if(f.kind!=='region') return [{loc:f.loc, label:'', name:placeLabel(f)}];
+    if(f.kind!=='region' || split) return [{loc:f.loc, label:'', name:placeLabel(f)}];
     const books = st.books||[];
     const has = loc => books.some(b=>fromCtx.qty(loc,b.id)>0);
     const subs = swListOf(st, f.regionId).filter(h=>has(h.holderId))
@@ -27126,7 +27345,8 @@ function transferStockModal(opts){
     if(!fromCtx){ body.innerHTML = `<div class="hint sp-loading"><span class="spin-d"></span> Opening ${esc(placeLabel(fromPick.value))}…</div>`; return; }
 
     let h = '';
-    if(k==='store'){
+    if(k==='store' && split){ ensureSws(); h += swEditorHTML(); }
+    else if(k==='store'){
       h += `<div class="field"><label>Book Storage</label>
           <select id="xfStorage">
             <option value="" disabled ${storage?'':'selected'}>Choose one…</option>
@@ -27136,7 +27356,7 @@ function transferStockModal(opts){
       if(!storage){ body.innerHTML = h; bindTop(); return; }
       if(storage==='multi'){ ensureSws(); h += swEditorHTML(); }
     }
-    if(k==='region' || k==='season'){
+    if(asksTravel(k)){
       h += `<div class="field"><label>What kind of transfer is this?</label>
           <select id="xfTravel">
             <option value="" disabled ${travel?'':'selected'}>Choose one…</option>
@@ -27147,7 +27367,7 @@ function transferStockModal(opts){
       if(travel==='travel') h += courierHTML();
     }
     // b356 (practice): individual books or itemized boxes, for books that travel.
-    const boxing = BOX_ON && travel==='travel' && (k==='region'||k==='season');
+    const boxing = BOX_ON && travel==='travel' && asksTravel(k);
     if(boxing) h += boxAskHTML('xfPack', pack);
     if(boxing && pack==='boxes'){
       h += `<div id="xfBoxes"></div><div class="xf-boxtable" hidden>${tableHTML()}</div><div id="preWarn"></div>`;
@@ -27158,14 +27378,14 @@ function transferStockModal(opts){
       <div id="preWarn"></div>`;
     }
     // b328 (practice): "When transferring stock, there should also be a Shipping yes/no field."
-    h += shipAskHTML('xf', allCurList([...((regionById(toPick.value.regionId)||{}).currencies||[]), ...((regionById(fromPick.value.regionId)||{}).currencies||[])]), {unknown: !!ME});
+    if(!split) h += shipAskHTML('xf', allCurList([...((regionById(toPick.value.regionId)||{}).currencies||[]), ...((regionById(fromPick.value.regionId)||{}).currencies||[])]), {unknown: !!ME});
     if(k!=='store' || storage!=='multi')
       h += `<div class="field"><label>Note (optional)</label><input type="text" data-k="note"></div>`;
     body.innerHTML = h;
     restoreTyped();
     bindTop();
     shipAskBind('xf');
-    if(travel==='travel' && (k==='region'||k==='season')) syncCourier();
+    if(travel==='travel' && asksTravel(k)) syncCourier();
     const pk = $('#xfPack'); if(pk) pk.addEventListener('change', ()=>{ pack = pk.value; draw(); });
     if(boxing && pack==='boxes') boxEditor($('#xfBoxes'), boxRows, books(sources()), xfFromBoxes);
     if(returnAll && (k==='store' || k==='season') && document.querySelector('#xfBody .xf-in[data-src]')){
@@ -27205,13 +27425,13 @@ function transferStockModal(opts){
           <option value="shipping">Shipping Company</option>
         </select></div>
       <div id="xfDevotee" class="sp-group">
-        <div class="field"><label>Name of Devotee Courier</label><input type="text" data-k="carrier" placeholder="Narada Muni"></div>
-        <div class="field"><label>WhatsApp Number</label><input type="tel" data-k="phone" placeholder="+11081728108"></div>
+        <div class="field"><label>Name of Devotee Courier</label><input type="text" data-k="carrier" data-ct="name" data-ctg="xc" list="ctList" autocomplete="off" placeholder="Narada Muni"></div>
+        <div class="field"><label>WhatsApp Number</label><input type="tel" data-k="phone" data-ct="phone" data-ctg="xc" placeholder="+11081728108"></div>
         <div class="field"><label>Expected Arrival (if known)</label><input type="date" data-k="etaD"></div>
       </div>
       <div id="xfShipping" class="sp-group" hidden>
-        <div class="field"><label>Devotee Receiving the Books</label><input type="text" data-k="receiver" placeholder="Name"></div>
-        <div class="field"><label>Receiving Devotee's Phone Number</label><input type="tel" data-k="receiverPhone" placeholder="+11081728108"></div>
+        <div class="field"><label>Devotee Receiving the Books</label><input type="text" data-k="receiver" data-ct="name" data-ctg="xr" list="ctList" autocomplete="off" placeholder="Name"></div>
+        <div class="field"><label>Receiving Devotee's Phone Number</label><input type="tel" data-k="receiverPhone" data-ct="phone" data-ctg="xr" placeholder="+11081728108"></div>
         <div class="field"><label>Tracking Number</label><input type="text" data-k="tracking"></div>
         <div class="field"><label>Tracking Website</label><input type="url" data-k="trackingUrl" placeholder="https://…"></div>
         <div class="field"><label>Expected Arrival (Please fill when known)</label><input type="date" data-k="etaS"></div>
@@ -27292,8 +27512,8 @@ function transferStockModal(opts){
         ${s.holderId
           ? `<div class="xf-sw-who">${esc(s.name)}${s.phone?' · '+esc(s.phone):''}</div>`
           : `<div class="row2">
-              <div class="field"><label>Name</label><input type="text" data-k="swn:${esc(s.key)}" placeholder="e.g. Radha Chandra"></div>
-              <div class="field"><label>WhatsApp Number</label><input type="tel" data-k="swp:${esc(s.key)}" placeholder="+48 500 111 222"></div>
+              <div class="field"><label>Name</label><input type="text" data-k="swn:${esc(s.key)}" data-ct="name" data-ctg="sw${esc(s.key)}" list="ctList" autocomplete="off" placeholder="e.g. Radha Chandra"></div>
+              <div class="field"><label>WhatsApp Number</label><input type="tel" data-k="swp:${esc(s.key)}" data-ct="phone" data-ctg="sw${esc(s.key)}" placeholder="+48 500 111 222"></div>
             </div>`}
       </div>`).join('')}
       <button type="button" class="btn btn-ghost btn-sm" id="xfAddSw">＋ Add another sub-warehouse</button>
@@ -27413,7 +27633,7 @@ function transferStockModal(opts){
     const waiting = !fromCtx.fresh;
     go.disabled = !ready || over || waiting;
     if(waiting) go.innerHTML = '<span class="spin-d"></span> Checking counts…';
-    else go.textContent = (travel==='travel' && (kind()==='region'||kind()==='season')) ? 'Send — in transit' : 'Transfer';
+    else go.textContent = split ? 'Split the stock' : (travel==='travel' && asksTravel(kind())) ? 'Send — in transit' : 'Transfer';
   }
   /* Fresher counts arrived: update the numbers in place if the rows are the same. */
   function refresh(){
@@ -27476,7 +27696,8 @@ function transferStockModal(opts){
     if(drop){ keepTyped(); sws = sws.filter(s=>s.key!==drop.dataset.swdrop); draw(); }
   });
 
-  $('#xfGo').addEventListener('click', ()=>{
+  $('#xfGo').addEventListener('click', async ()=>{
+    await contactCheck($('#xfBody')); keepTyped();
     const k = kind(), f = fromPick.value, t = toPick.value;
     const err = m=>{ $('#modalErr').textContent = m; };
     const v = key => ((document.querySelector(`#xfBody [data-k="${key}"]`)||{}).value||'').trim();
@@ -27489,24 +27710,24 @@ function transferStockModal(opts){
       const unnamed = sws.find(s=>!s.holderId && used.has(s.key) && !v('swn:'+s.key));
       if(unnamed) return err('Give '+unnamed.label+' a name.');
     }
-    if(travel==='travel' && (k==='region'||k==='season') && v('courier')!=='shipping' && !v('carrier'))
+    if(travel==='travel' && asksTravel(k) && v('courier')!=='shipping' && !v('carrier'))
       return err('Who is bringing them? Enter the devotee’s name.');
     const ship = shipAskRead('xf');
     if(ship.err) return err(ship.err);
     // The count reminder already came with "Transfer everything"; this is the last check.
-    const msg = (LEAVING_MSG[k] ? LEAVING_MSG[k]+'\n\n' : '') + 'Are you 108% sure you’ve counted everything correctly?';
+    const msg = (LEAVING_MSG[k] && !split ? LEAVING_MSG[k]+'\n\n' : '') + 'Are you 108% sure you’ve counted everything correctly?';
     if(!confirm(msg)) return;
     err('');
     const season = f.seasonId, fromHere = f.seasonId===STATE.activeSeason, toHere = toCtxHere();
     const done = 'Transferred to '+placeLabel(t);
 
     // Traveling between regions: one batch in transit, each title from its own shelf.
-    if(travel==='travel' && (k==='region'||k==='season')){
+    if(travel==='travel' && asksTravel(k)){
       const mode = v('courier')==='shipping' ? 'shipping' : 'devotee';
       const items = ins.map(i=>({bookId:i.dataset.book, qty:val(i), fromLoc:i.dataset.src}));
       const shipId = 'sh_' + Math.random().toString(36).slice(2,10);
       const boxes = BOX_ON && pack==='boxes' ? boxNumbered(boxRows) : [];
-      const payload = {action:'sendShipment', mode, fromRegion:f.regionId, toRegion:t.regionId, toLoc:t.loc,
+      const payload = {action:'sendShipment', local: f.regionId===t.regionId, mode, fromRegion:f.regionId, toRegion:t.regionId, toLoc:t.loc,
         fromLoc:f.loc, shipId, season, note, items, boxes,
         carrier: mode==='devotee' ? v('carrier') : '', phone: mode==='devotee' ? v('phone') : '',
         tracking: mode==='shipping' ? v('tracking') : '', trackingUrl: mode==='shipping' ? v('trackingUrl') : '',
@@ -28784,6 +29005,7 @@ document.addEventListener('click',e=>{
   }
   if(a==='shoutside'){ shipOutsideModal(); return; }
   if(a==='seasonxfer' || a==='xfer'){ transferStockModal(); return; }
+  if(a==='splitwh'){ const r = currentRegion(); if(r && r.whLoc) transferStockModal({fromLoc:r.whLoc, toLoc:r.whLoc, split:true}); return; }
   if(a==='stockorder'){ TITLES_ON ? titlesModal() : stockOrderModal(); return; }
   if(a==='bookorder'){ bookOrderModal(); return; }
   if(a==='activity'){ activityModal(); return; }

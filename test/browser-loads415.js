@@ -140,7 +140,7 @@ const API = 'http://api.test/';
     t.push([w + 'px b425: both batches are IN TRANSIT; 1 Sri Radha stays at the event, nothing has landed yet', ships.length === 2 && ships.every(x => x.status === 'IN_TRANSIT')
       && q(s1, EV, 'sr_en') === 1 && q(s1, EV, 'go_en') === 0 && q(s1, 'wh_in', 'sr_en') === 0 && q(s1, radha ? radha.holderId : '', 'sr_en') === 0]);
     t.push([w + 'px …each batch is traced to its car and place (' + ships.map(x => x.note).join(' | ') + ')', ships.some(x => /Batch 1 of 2 — White Innova, Madhava \(\+91 90000 11111\) → Vrindavana/.test(x.note) && x.toLoc === 'wh_in')
-      && ships.some(x => /Batch 2 of 2 — Radha → Radha/.test(x.note) && radha && x.toLoc === radha.holderId)]);
+      && ships.some(x => /Batch 2 of 2 — Radha( \(\+91 91111 22222\))? → Radha/.test(x.note) && radha && x.toLoc === radha.holderId)]);
     await pg.evaluate(() => pull()); await pg.waitForTimeout(800);
     await go(pg, 'region', 'rg_in', 'wh_in');
     t.push([w + 'px b425: the warehouse shows them as in transit, once (' + await pg.evaluate(() => inTransitQty('sr_en') + '/' + outTransitQty('sr_en')) + ')', await pg.evaluate(() => inTransitQty('sr_en') === 9 && outTransitQty('sr_en') === 0)]);
