@@ -37,7 +37,7 @@ const EXPORTS = ['handle', 'doSaveLabel', 'purgeOrphans_', 'backfillRegionRates_
                  // (and for Dates & Repeats, b255: places in the app's own order)
                  'regionsOrdered_', 'eventsOrdered_',
                  // (and for what each book cost, b320: practice only, its figures for Finance)
-                 'setBookCostOn_', 'setSellerOwnOn_', 'bookCostSales_', 'bookCostOptions_',
+                 'setBookCostOn_', 'setSellerOwnOn_', 'setCascadeOn_', 'bookCostSales_', 'bookCostOptions_',
                  // (and for undo / redo across Finance too, b347)
                  'jrnBegin_', 'jrnAbort_', 'jrnPropTouch_', 'jrnFinish_', 'jrnExtSet_', 'jrnRecord_',
                  // (and for notifications, b382: what waits on each person)

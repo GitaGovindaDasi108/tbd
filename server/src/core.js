@@ -31,6 +31,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   app.setBookCostOn_(true);
   // b427: sellers change only their own sales, in practice first (Gita, 16 Dec).
   if (practice) app.setSellerOwnOn_(true);
+  if (practice) app.setCascadeOn_(true);   // b429: undoing a transfer takes back what followed it
 
   /* ---- Undo / redo for people, roles and each person's own settings (b361) ----
      Gita: "ABSOLUTELY EVERY ACTION SHOULD BE ABLE TO BE UNDONE OR REDONE".

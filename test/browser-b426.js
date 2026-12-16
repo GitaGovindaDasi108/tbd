@@ -151,7 +151,7 @@ const API = 'http://api.test/';
         let bin=''; b.forEach(x=>bin+=String.fromCharCode(x)); return { b64: btoa(bin), name: f.name, type: f.type, size: f.size, head: String.fromCharCode(...b.slice(0, 8)), tail: String.fromCharCode(...b.slice(-6)) }; });
       fs.writeFileSync(path.join(os.tmpdir(), 'tbs-b426-receipt.pdf'), Buffer.from(pdf.b64, 'base64'));
       t.push([tag + ': the receipt becomes a PDF (' + pdf.name + ', ' + pdf.size + ' bytes)', pdf.type === 'application/pdf' && pdf.head === '%PDF-1.4' && /%%EOF/.test(pdf.tail) && pdf.size > 5000 && /^Receipt-.+\.pdf$/.test(pdf.name)]);
-      t.push([tag + ': its buttons say WhatsApp PDF and Email PDF', await pg.evaluate(() => /WhatsApp PDF/.test($('[data-srx="wa"]').textContent) && /Email PDF/.test($('[data-srx="mail"]').textContent))]);
+      t.push([tag + ': b429: one Share Receipt button', await pg.evaluate(() => /Share Receipt/.test($('[data-srx="share"]').textContent) && !$('[data-srx="wa"]'))]);
       await pg.evaluate(() => closeModal());
       // 6. A whole region into another season, from Transfer Sales.
       await go(pg, 'region', 'rg_eu', 'wh_eu'); await pg.waitForTimeout(300);
