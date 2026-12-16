@@ -23,7 +23,7 @@ const CHECK_MS = 5 * 60 * 1000;
 const OUTBOX_MAX = 300;
 const LIST_MAX = 25;
 
-export function makeNotify({ app, auth, people, places, expenses, kv, practice, fetchImpl, liveUrl, liveSecret, now }) {
+export function makeNotify({ app, auth, people, places, expenses, kv, practice, fetchImpl, liveUrl, liveSecret, now, push }) {
   const clock = now || (() => Date.now());
   const parse = (raw, d) => { try { return raw ? JSON.parse(raw) : d; } catch (e) { return d; } };
 
@@ -106,14 +106,16 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     return { to: addressOf(email), subject: (practice ? '[Practice] ' : '') + 'Transcendental Book Sales: ' + bits.join(', '), body };
   }
   let lastCheck = 0;
-  /* Compare and queue. Returns the emails made. */
+  /* Compare and queue. Returns the emails made (the phone messages wait in pushOut for tick). */
   function check(force) {
     if (!force && clock() - lastCheck < CHECK_MS) return [];
     lastCheck = clock();
-    const prefs = mailPrefs(), made = [];
+    const prefs = mailPrefs(), made = [], memo = {};
+    const listOf = email => memo[email] || (memo[email] = forPerson(email));
+    checkPush(listOf);
     Object.keys(prefs).forEach(email => {
       try {
-        const list = wanted(forPerson(email), prefs[email]);
+        const list = wanted(listOf(email), prefs[email]);
         const raw = kv.getProp('mailSeen:' + email);
         if (!raw) { kv.setProp('mailSeen:' + email, JSON.stringify(list.map(n => n.key))); return; }
         const had = new Set(parse(raw, []));
@@ -142,8 +144,65 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
       await fetchImpl(liveUrl, { method: 'POST', body: JSON.stringify({ action: 'practiceMail', secret: liveSecret, mails }) });
     } catch (e) { console.log('practice mail: ' + e); }
   }
+  /* ---- Phone notifications (b430, practice first) ----
+     Their own setting "push" ('req' or 'all', like email) and the phones they
+     turned it on for (push.subs). Same idea as email: only what is new since
+     the last check is sent, as one short message per phone. */
+  let pushOut = [];
+  const pushPrefs = () => {
+    const all = auth.prefAll('push'), out = {};
+    Object.keys(all).forEach(m => { if (all[m] === 'req' || all[m] === 'all') out[m] = all[m]; });
+    return out;
+  };
+  function pushBaseline(email, mode) {
+    email = String(email || '').toLowerCase();
+    if (mode !== 'req' && mode !== 'all') { if (kv.getProp('pushSeen:' + email)) kv.delProp('pushSeen:' + email); return; }
+    kv.setProp('pushSeen:' + email, JSON.stringify(wanted(forPerson(email), mode).map(n => n.key)));
+  }
+  function pushMessage(fresh) {
+    const one = n => (n.place ? n.place + ': ' : '') + n.text;
+    const reqs = fresh.filter(n => n.group === 'req');
+    const body = fresh.length === 1 ? one(fresh[0])
+      : fresh.length + ' new' + (reqs.length ? ' (' + reqs.length + (reqs.length === 1 ? ' request' : ' requests') + ')' : '') + ': ' + one(fresh[0]);
+    return { title: (practice ? '[Practice] ' : '') + 'Book Sales', body: body.slice(0, 180), tag: 'tbs-' + (practice ? 'p' : 'l'),
+      url: APP_URL + (practice ? '?practice' : '') + '#bell' };
+  }
+  function checkPush(listOf) {
+    if (!push) return;
+    const prefs = pushPrefs();
+    Object.keys(prefs).forEach(email => {
+      try {
+        if (!push.subs.of(email).length) return;
+        const list = wanted(listOf(email), prefs[email]);
+        const raw = kv.getProp('pushSeen:' + email);
+        if (!raw) { kv.setProp('pushSeen:' + email, JSON.stringify(list.map(n => n.key))); return; }
+        const had = new Set(parse(raw, []));
+        const fresh = list.filter(n => !had.has(n.key));
+        if (!fresh.length) return;
+        kv.setProp('pushSeen:' + email, JSON.stringify(list.map(n => n.key)));
+        pushOut.push({ email, message: pushMessage(fresh) });
+      } catch (e) { console.log('push check ' + email + ': ' + e); }
+    });
+  }
+  /* Send what checkPush made. A phone the push service says is gone (404/410) is forgotten. */
+  async function sendPush() {
+    if (!push || !pushOut.length) return 0;
+    const out = pushOut; pushOut = [];
+    let sent = 0;
+    for (const { email, message } of out) {
+      for (const sub of push.subs.of(email)) {
+        try {
+          const st = await push.web.send(sub, message);
+          if (st === 404 || st === 410) push.subs.drop(sub.endpoint);
+          else if (st >= 200 && st < 300) sent++;
+          else console.log('push ' + st);
+        } catch (e) { console.log('push send: ' + e); }
+      }
+    }
+    return sent;
+  }
   /* Now and then, on a request (the pages ask for "ping" every few seconds). */
-  async function tick(force) { await sendOn(check(force)); }
+  async function tick(force) { await sendOn(check(force)); await sendPush(); }
   /* Google's Apps Script, each minute: the emails to send, at most `max`. */
   function take(max) {
     const box = parse(kv.getProp('mailOut'), []);
@@ -160,5 +219,5 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
       subject: /^\[Practice\]/.test(String(m && m.subject || '')) ? m.subject : '[Practice] ' + String(m && m.subject || '') }));
     return queue(list);
   }
-  return { forPerson, baseline, check, tick, take, fromPractice, queue, compose };
+  return { forPerson, baseline, check, tick, take, fromPractice, queue, compose, pushBaseline, sendPush, pushMessage };
 }

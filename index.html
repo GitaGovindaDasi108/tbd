@@ -5651,7 +5651,7 @@ function outboxDone(opId){ outboxSave(outboxLoad().filter(x=>x.opId!==opId)); }
    into, books in transit, cash handed to you), each with Go › to its place.
    What was seen is kept on this device, so looking costs the server nothing. */
 const NOTE_ON = PRACTICE;
-let NOTES = { items:[], mail:'', at:0, busy:false, err:'' };
+let NOTES = { items:[], mail:'', push:'', at:0, busy:false, err:'' };
 const NOTE_KINDS = {
   stock:['📦','Stock requested'], fulfil:['🤝','Pre-order to fulfill'], claim:['💸','Reimbursement claim'], signin:['🙋','Sign-in request'],
   pay:['💰','Payments owed'], pre:['📘','Pre-orders to deliver'], change:['🪙','Change we owe'], count:['🔢','Counts to look into'],
@@ -5678,12 +5678,13 @@ async function notesPull(force){
   try{
     const d = await post({action:'notices'});
     const r = (d && d.result) || {};
-    NOTES.items = Array.isArray(r.items) ? r.items : []; NOTES.mail = r.mail || ''; NOTES.err = '';
+    NOTES.items = Array.isArray(r.items) ? r.items : []; NOTES.mail = r.mail || ''; NOTES.push = r.push || ''; NOTES.err = '';
     NOTES.at = Date.now();
   }catch(e){ NOTES.err = e.message || String(e); }
   finally{ NOTES.busy = false; }
   bellDraw();
   if($('#ntBody')) bellBodyDraw();
+  bellFromHash();
 }
 setInterval(()=>{ try{ notesPull(); }catch(e){} }, 20000);
 function noteWhen(t){ try{ return t ? new Date(t).toLocaleDateString(LOCALE,{day:'numeric',month:'short'}) : ''; }catch(e){ return ''; } }
@@ -5753,7 +5754,9 @@ function bellBodyDraw(){
     + `<div class="nt-sec nt-mail"><div class="nt-h">Email me</div>
       <div class="nt-seg" role="radiogroup">${[['','Off'],['req','Requests only'],['all','Requests and To Do']].map(([v,l])=>
         `<label class="nt-opt${NOTES.mail===v?' on':''}"><input type="radio" name="ntMail" value="${v}"${NOTES.mail===v?' checked':''}> ${esc(l)}</label>`).join('')}</div>
-      <div class="hint">New ones are emailed to <b>${esc((ME && ME.prefs && ME.prefs.contact && ME.prefs.contact.email) || (ME && ME.email) || 'you')}</b> within a few minutes, gathered into one email. Change the address in your Profile.</div></div>`;
+      <div class="hint">New ones are emailed to <b>${esc((ME && ME.prefs && ME.prefs.contact && ME.prefs.contact.email) || (ME && ME.email) || 'you')}</b> within a few minutes, gathered into one email. Change the address in your Profile.</div></div>`
+    + pushSecHTML();
+  pushWire(body);
   body.querySelectorAll('input[name="ntMail"]').forEach(i=>i.addEventListener('change', async ()=>{
     const v = i.value || null, was = NOTES.mail;
     NOTES.mail = i.value; bellBodyDraw();
@@ -5762,7 +5765,77 @@ function bellBodyDraw(){
     }catch(e){ NOTES.mail = was; bellBodyDraw(); toast(e.message || String(e), true); }
   }));
 }
+/* ---- Phone notifications (b430) ----
+   A short message on this phone's lock screen when something new is asked of
+   them or lands on their To Do, sent free through the phone maker's own push
+   service. Turned on per phone; Off here stops only this phone. iPhones need
+   the app on the Home Screen first (Apple's rule). */
+let PUSH = { here:null, busy:false };
+const pushIOS = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints > 1);
+const pushStandalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+const pushCan = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+async function pushSubHere(){
+  try{ if(!pushCan()) return null; const reg = await navigator.serviceWorker.getRegistration(); return reg ? await reg.pushManager.getSubscription() : null; }
+  catch(e){ return null; }
+}
+async function pushCheck(){
+  const sub = await pushSubHere();
+  PUSH.here = !!sub;
+  if($('#ntBody')) bellBodyDraw();
+}
+const b64uBytes = t => { const s = String(t).replace(/-/g,'+').replace(/_/g,'/'); const b = atob(s + '==='.slice((s.length+3)%4)); return Uint8Array.from(b, c=>c.charCodeAt(0)); };
+function pushSecHTML(){
+  let note = '', can = true;
+  if(pushIOS() && !pushStandalone()){ can = false; note = 'On iPhone and iPad, first add the app to your Home Screen (Share › Add to Home Screen), open it from there, then choose here.'; }
+  else if(!pushCan()){ can = false; note = 'This browser cannot show notifications.'; }
+  else if(VIEW_AS.get()){ can = false; note = 'Stop “View as” to choose this for your own phone.'; }
+  else if(Notification.permission==='denied'){ can = false; note = 'Notifications are blocked for this app. Allow them in this phone’s settings, then come back here.'; }
+  const cur = PUSH.here ? (NOTES.push || 'all') : '';
+  return `<div class="nt-sec nt-push"><div class="nt-h">Notify me on this phone</div>
+    ${can ? `<div class="nt-seg" role="radiogroup">${[['','Off'],['req','Requests only'],['all','Requests and To Do']].map(([v,l])=>
+      `<label class="nt-opt${cur===v?' on':''}"><input type="radio" name="ntPush" value="${v}"${cur===v?' checked':''}${PUSH.busy||PUSH.here===null?' disabled':''}> ${esc(l)}</label>`).join('')}</div>
+    <div class="hint">A message appears on this phone when something new comes in. Your choice applies to every phone you turn this on for; Off stops only this one.</div>`
+    : `<div class="hint">${esc(note)}</div>`}</div>`;
+}
+function pushWire(body){
+  body.querySelectorAll('input[name="ntPush"]').forEach(i=>i.addEventListener('change', ()=>pushSet(i.value)));
+}
+async function pushSet(v){
+  if(PUSH.busy) return;
+  PUSH.busy = true; bellBodyDraw();
+  try{
+    if(!v){
+      const sub = await pushSubHere();
+      if(sub){ await post({action:'pushOff', endpoint:sub.endpoint}); await sub.unsubscribe().catch(()=>{}); }
+      PUSH.here = false; toast('No more notifications on this phone');
+    } else {
+      const perm = await Notification.requestPermission();
+      if(perm!=='granted') throw new Error('Notifications were not allowed on this phone.');
+      const reg = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
+      const k = await post({action:'pushKey'}), key = b64uBytes(k.result.key);
+      let sub = await reg.pushManager.getSubscription();
+      const same = sub && sub.options && sub.options.applicationServerKey &&
+        new Uint8Array(sub.options.applicationServerKey).join(',') === key.join(',');
+      if(sub && !same){ await sub.unsubscribe().catch(()=>{}); sub = null; }
+      if(!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:key });
+      await post({action:'pushSub', sub: sub.toJSON()});
+      const r = await post({action:'setMyPref', key:'push', value:v}); if(r && r.result){ ME = r.result; ME_CACHE.set(ME); }
+      NOTES.push = v; PUSH.here = true;
+      toast(v==='req' ? 'This phone will be notified of requests' : 'This phone will be notified of requests and your To Do');
+    }
+  }catch(e){ toast(e.message || String(e), true); }
+  finally{ PUSH.busy = false; bellBodyDraw(); }
+}
+/* A tap on a notification opens the app at #bell: the bell opens. */
+function bellFromHash(){
+  if(location.hash!=='#bell' || !noteOn()) return;
+  try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){}
+  if(!$('#ntBody')) bellModal();
+}
+window.addEventListener('hashchange', bellFromHash);
 function bellModal(){
+  try{ if(navigator.clearAppBadge) navigator.clearAppBadge().catch(()=>{}); }catch(e){}
+  pushCheck();
   NOTES.fresh = new Set(noteNew().map(n=>n.key));
   openModal(`${mHead('Notifications')}<div class="m-body nt-body" id="ntBody"></div>`, true);
   bellBodyDraw();
