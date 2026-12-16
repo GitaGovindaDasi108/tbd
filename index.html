@@ -556,6 +556,7 @@ button.sc-transit:hover{color:#1F4F86}
 .rp-cur-m.rp-local{color:var(--saffron-d,#8A4A12)}
 .rp{width:82px;border:1px solid var(--line-d);border-radius:7px;padding:6px 7px;font-size:12.5px}
 .muted-note{font-weight:400;color:var(--muted);font-size:11px}
+.req-star{color:#d32f2f;font-weight:700;margin-left:2px}   /* b426: required field (Gita, 16 Dec) */
 /* Dates and repeats on the place forms (b255, practice) */
 .pm-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .pm-row input[type=date]{flex:1 1 140px;min-width:0}
@@ -2121,6 +2122,8 @@ body.mo-dragging, body.mo-dragging *{cursor:grabbing !important}
 .fc-ring.fc-ring2{flex:0 0 auto;width:auto;max-width:100%} .fc-ring .fc-pie2{-webkit-mask:none;mask:none;max-width:100%;height:auto;display:block}
 .fc-pie2 text{font-family:'Inter',sans-serif;font-weight:700;pointer-events:none} .fc-pie2 .fc-lout{fill:var(--ink)}
 .fc-mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none}
+.fc-mid.fc-mid-out{position:static;margin-top:4px}   /* b426: a long figure goes under the ring */
+.fin-measure .fin-tv,.fin-measure .fin-ex-l{white-space:nowrap}.fin-tv{overflow-wrap:anywhere}
 .fc-mid b{font-size:17px}.fc-mid span{font-size:11px;color:var(--muted);max-width:80px;line-height:1.2}
 .fc-legend{flex:1 1 230px;min-width:0;display:flex;flex-direction:column;gap:5px;font-size:13px}
 .fc-key{display:flex;gap:6px;align-items:baseline}.fc-key b{margin-left:auto;font-variant-numeric:tabular-nums}
@@ -2450,8 +2453,10 @@ input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-
 .ld-tot{font-size:15px;color:var(--plum);margin:0 0 6px}
 .ld-row input{width:64px;box-sizing:border-box}
 .srep-marks{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;justify-content:space-between;margin-bottom:6px}
-.srep-mk{flex:1 1 200px;min-width:0;margin:0}.srep-mk select{width:100%;max-width:100%}
+.srep-mk{flex:1 1 220px;min-width:0;margin:0}.srep-mk .pp{width:100%}
+.srep-form{display:flex;flex-direction:column;gap:12px}.srep-form .field input[type=text]{width:100%;box-sizing:border-box}   /* b426: like the app's other forms */
 .srep-mbtns{display:flex;gap:6px;flex-wrap:wrap}
+.rgmv-row{margin:0 0 10px}.rgmv-name{font-size:15px;overflow-wrap:anywhere}   /* b426 */
 .srep-open{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px}
 .srep-scroll{overflow-x:auto;max-width:100%;margin:6px 0 10px}
 table.srep{width:100%;border-collapse:collapse;font-size:13px}
@@ -2467,7 +2472,7 @@ table.srep .srep-pct{font-weight:700}
 table.os-tab td{text-align:left}
 table.os-tab .os-kind th{font-weight:700;padding-top:10px}
 .os-cell{display:inline-flex;align-items:center;gap:4px}
-.os-in{width:68px;max-width:100%}
+.os-in{width:64px;max-width:100%;text-align:center;padding:7px 2px;border:1.5px solid var(--line-d);border-radius:8px;background:#fff;font-size:14px;font-weight:600;color:var(--ink)}   /* b426: same boxes as Transfer Existing Stock */
 .os-edited .os-in{font-weight:700}
 .os-reset{border:none;background:none;cursor:pointer;font-size:15px;padding:0 2px}
 table.srep thead th{white-space:normal;line-height:1.15;vertical-align:bottom}
@@ -2906,7 +2911,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b425</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b426</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="bell" id="bellBtn" type="button" title="Notifications" aria-label="Notifications" style="display:none"><span aria-hidden="true">🔔</span><span class="bell-n" id="bellN" hidden></span></button>
@@ -6340,6 +6345,7 @@ function fitCards(root){
 }
 let FIT_T = null;
 window.addEventListener('resize', ()=>{ clearTimeout(FIT_T); FIT_T = setTimeout(()=>{ try{ fitCards(); }catch(e){} }, 120); });
+window.addEventListener('resize', ()=>{ clearTimeout(finFitFigures._t); finFitFigures._t = setTimeout(()=>{ try{ if(typeof FINP!=='undefined' && FINP.on) finFitFigures($('#fpBody')); }catch(e){} }, 120); });   // b426
 
 /* ---- Global Level: every season added up ----
    The season's own panels (titles, collections, sales, payments, warehouses)
@@ -6940,7 +6946,7 @@ function snLevelLabel(){
 }
 /* What each action is called, and its icon, in the menu (the owner's names). */
 const SN_ITEMS = {
-  addstock:['＋','Add New Stock'], xfer:['⇄','Transfer Existing Stock'], xferlog:['⇄','Transfer Log'], stockreport:['📦','Stock Report'], stockorder:TITLES_ON ? ['🗂','Titles & Sections'] : ['⇅','Stock Title Order'], bookorder:['⇅','Book Order'], stockreq:['📥','Request More Stock'], promcur:['💱','Prominent Currency'], curshow:['💱','Currencies Shown'], sections:['🗂','Edit Sections'], partners:['🤝','Consignment Books'],
+  addstock:['＋','Add New Stock'], xfer:['⇄','Transfer Existing Stock'], xferlog:['⇄','Transfer Log'], stockreport:['📦','Stock Report'], stockorder:TITLES_ON ? ['🗂','Titles & Sections'] : ['⇅','Stock Title Order'], bookorder:['⇅','Book Order'], stockreq:['📥','Request More Stock'], curopts:['💱','Currency Options'], promcur:['💱','Prominent Currency'], curshow:['💱','Currencies Shown'], sections:['🗂','Edit Sections'], partners:['🤝','Consignment Books'],
   bookdisplay:['👁','Edit Book Display'], eventprices:['💲','Event Prices'], subregions:['🗺','Sub-regions'],
   cash:['💵','Track Cash'], costs:['🧾','Record Expenses'], paytypes:['💳','Edit Payment Types'], prices:['💲','Change Prices'],
   expenses:['🧾','Add an Expense'], fintodo:['💼','Finance To do'], reimbset:['⚙️','Reimbursement Settings'],
@@ -6970,7 +6976,7 @@ function snTopActivity(show){
 const SN_SECTIONS = [
   {key:'books',    icon:'📚', label:()=>'Books',           acts:['addstock','stockreq','xferlog','stockreport','xfer','stockorder','bookorder','sections','partners','bookdisplay','eventprices']},
   // "Laksmi" (Gita, 2026-10-21).
-  {key:'money',    icon:'💵', label:()=>FIN_ON ? 'Laksmi' : 'Money',           acts:['cash','costs','paytypes','prices','expenses']},
+  {key:'money',    icon:'💵', label:()=>FIN_ON ? 'Laksmi' : 'Money',           acts:['cash','costs','paytypes','prices','curopts','expenses']},
   {key:'finance',  icon:'📈', label:()=>'Finance',         acts:['finleave','finoverview','finexpenses','finreimb','reimbset','finplaces','bccost']},
   // The place's own actions (b292: arranged like the rest; anything new of its own still shows, after these).
   {key:'level',    icon:'📍', label:snLevelLabel,          fam:'location', acts:['reorderevent','editplace','reconcile','subregions','salesupload','closeplace','deleteplace']},
@@ -7005,7 +7011,7 @@ function menuOrderModal(){
      Go to Sales Portal became the top bar's portal button. Whenever a menu item
      is taken out of the app, it goes here too. */
   const gone = a => a==='bookdisplay' || (a==='reimbset' && FIN_ON) || a==='fintodo' || a==='specreport' || a==='report' || a==='finleave' || (a==='costs' && FIN_ON) || (a==='viewas' && !PRACTICE)
-    || (a==='fincarry' && PRACTICE) || (a==='subregions' && !SUBR_ON) || (a==='mytodoadd' && !MYTODO_ON) || (a==='bookorder' && !BOOK_ORDER_ON) || (a==='curshow' && !CUR_SHOW_ON) || ((a==='sections' || a==='bookorder') && TITLES_ON) || !(MO_NAMES[a] || SN_ITEMS[a])
+    || (a==='fincarry' && PRACTICE) || (a==='subregions' && !SUBR_ON) || (a==='mytodoadd' && !MYTODO_ON) || (a==='bookorder' && !BOOK_ORDER_ON) || a==='curshow' || a==='promcur' || ((a==='sections' || a==='bookorder') && TITLES_ON) || !(MO_NAMES[a] || SN_ITEMS[a])
     /* b360 (Gita): Count at Close is inside Reconcile, one screen under Event Admin. */
     || a==='closecount' || (a==='reconcile' && !RECON_ON) || (a==='stockreport' && !STOCK_REP_ON)
     // The Inventory role (b360): its books, and Reconcile.
@@ -7174,8 +7180,10 @@ function renderSideNav(fams){
   // Prominent Currency (b377): any Lead, for their own screen.
   // Request More Stock (b382, practice): at an event or a region's warehouse, asking up.
   if(stockReqHere() && !byKey.stockreq) byKey.stockreq = `<button class="btn" data-act="stockreq">📥 Request More Stock</button>`;
-  if(CUR_SHOW_ON && ME && !byKey.curshow) byKey.curshow = `<button class="btn" data-act="curshow">💱 Currencies Shown</button>`;
-  if(mayPromCur() && !byKey.promcur) byKey.promcur = `<button class="btn" data-act="promcur">💱 Prominent Currency</button>`;
+  /* b426 (Gita, 16 Dec, live): Prominent Currency and Currencies Shown are one window, Currency
+     Options, in Laksmi. Everyone signed in picks how many currencies show; Leads also pick the totals' currency. */
+  if(ME && STATE && !byKey.curopts) byKey.curopts = `<button class="btn" data-act="curopts">💱 Currency Options</button>`;
+  delete byKey.curshow; delete byKey.promcur;
   /* b386 (practice): the shared book order, a region or the whole season trickling down. Universal only (the server allows reorderBooks to admins). */
   if(BOOK_ORDER_ON && isAdmin() && !byKey.bookorder) byKey.bookorder = `<button class="btn" data-act="bookorder">⇅ Book Order</button>`;
   if(WHMOVE_ON && isAdmin() && ME && !byKey.whmove) byKey.whmove = `<button class="btn" data-act="whmove">⇢ ${PRACTICE ? 'Transfer Sales' : 'Transfer Sales to an Event'}</button>`;
@@ -7510,7 +7518,7 @@ function mayPromCur(){ return !!(ME && STATE && (isAdmin() || STATE.role==='coor
    Sell pop-up's Price line). Personal (pref curShow): 1, 2, 3 or 0 for all.
    Unset, the cards show 2 and the pop-up shows every one, as before. The
    currencies a payment can be taken in are never cut. */
-const CUR_SHOW_ON = PRACTICE;
+const CUR_SHOW_ON = true;   // live since b426 (Gita, 16 Dec), inside Currency Options
 function curShowMine(){
   if(!CUR_SHOW_ON) return null;
   const v = (typeof ME!=='undefined' && ME && ME.prefs) ? ME.prefs.curShow : undefined;
@@ -7555,6 +7563,40 @@ async function setPromCur(v){
   if(!signedInHere()) return;
   try{ const r = await post({action:'setMyPref', key:'promCur', value:v || null}); if(r && r.result) ME = r.result; }
   catch(e){ toast('Kept on this device only for now: ' + e.message, true); }
+}
+/* Currency Options (b426, Gita, 16 Dec: "Currency options should be in Laxmi; it should combine
+   prominent currency and number of currencies to be shown"). Both are your own screen only. */
+function curOptsModal(){
+  const n = curShowMine(), cur = curCurrencies();
+  const opt = (v, l) => `<option value="${v}"${String(n===null ? '' : n)===String(v) ? ' selected' : ''}>${esc(l)}</option>`;
+  const prom = mayPromCur();
+  const curs = promCurs(), first = curs[0] || 'USD', mine = promCurMine();
+  const popts = [...new Set(curs.concat(['USD']))];
+  openModal(`
+    ${mHead('Currency Options')}
+    <div class="m-body">
+      <div class="hint">These change your screen only.</div>
+      ${prom ? `<div class="field"><label>Prominent currency: show totals in</label>
+        <select id="pcSel"><option value="">${esc(CUR_LABEL[first]||first)} (${CUR_LEVEL==='season' ? 'the default here' : 'first currency set for sales here'})</option>
+          ${popts.map(c=>`<option value="${esc(c)}"${mine===c?' selected':''}>${esc(CUR_LABEL[c]||c)}</option>`).join('')}</select>
+        <div class="muted-note">The currency the totals bar shows big.</div></div>` : ''}
+      <div class="field"><label>Currencies shown</label>
+        <select id="csSel">${opt('', 'As before')}${opt(1, '1 currency')}${opt(2, '2 currencies')}${opt(3, '3 currencies')}${opt(0, 'All currencies')}</select>
+        <div class="muted-note">How many prices show on each book card and on the Sell pop-up's Price line. "As before" is 2 on the cards and all of them in the pop-up. Every currency can still be chosen when taking a payment.${cur.length ? ' Here: ' + cur.map(c=>esc(c)).join(', ') + ' (in the order set for sales).' : ''}</div></div>
+      <div class="err" id="modalErr"></div>
+    </div>
+    <div class="m-foot">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" id="coSave">Save</button>
+    </div>`);
+  $('#coSave').addEventListener('click', async ()=>{
+    const v = $('#csSel').value, pv = prom ? $('#pcSel').value : null;
+    closeModal();
+    if(prom && pv !== (mine || '')) await setPromCur(pv);
+    const nv = v==='' ? null : Number(v);
+    if(nv !== n) await setCurShow(nv);
+    toast('Saved for your screen');
+  });
 }
 function promCurModal(){
   const curs = promCurs(), first = curs[0] || 'USD', mine = promCurMine();
@@ -9012,8 +9054,8 @@ function receiptModal(id, bundle){
   openModal(`${mHead('Receipt')}
     <div class="m-body">${rcptHTML(members)}</div>
     <div class="m-foot srx-foot">
-      <button type="button" class="btn btn-ghost btn-sm" data-srx="wa">WhatsApp${phone ? ' to buyer' : ''}</button>
-      <button type="button" class="btn btn-ghost btn-sm" data-srx="mail">Email</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-srx="wa">WhatsApp PDF${phone ? ' to buyer' : ''}</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-srx="mail">Email PDF</button>
       <button type="button" class="btn btn-ghost btn-sm" data-srx="copy">Copy</button>
       <button type="button" class="btn btn-primary btn-sm" data-srx="print">Print / Save PDF</button>
     </div>`);
@@ -9023,12 +9065,70 @@ document.addEventListener('click', e=>{
   const b = e.target.closest('[data-srx]'); if(!b) return;
   if(typeof EDIT_WORDING !== 'undefined' && EDIT_WORDING) return;
   const t = rcptText(), k = b.dataset.srx;
-  if(k==='wa') window.open('https://wa.me/' + ($('#modal').dataset.srxPhone||'') + '?text=' + encodeURIComponent(t), '_blank', 'noopener');
-  else if(k==='mail') location.href = 'mailto:?subject=' + encodeURIComponent((t.split('\n')[0]||'Receipt').replace(/\*/g,'')) + '&body=' + encodeURIComponent(t.replace(/\*/g,''));
+  if(k==='wa' || k==='mail'){ rcptSendPdf(k, t, b); return; }
   else if(k==='copy') (navigator.clipboard ? navigator.clipboard.writeText(t.replace(/\*/g,'')) : Promise.reject())
     .then(()=>toast('Receipt copied'), ()=>toast('Could not copy on this device', true));
   else if(k==='print'){ document.body.classList.add('srx-printing'); setTimeout(()=>{ window.print(); document.body.classList.remove('srx-printing'); }, 50); }
 });
+/* b426 (Gita, 16 Dec): "Receipt function needs to WhatsApp or email a .pdf". The receipt card is
+   drawn into a picture (html2canvas, loaded only when needed from vendor/) and put on one PDF page.
+   Where the device can share files (phones), the share sheet opens with the PDF for WhatsApp or
+   email. Elsewhere the PDF is saved and WhatsApp or the email app opens to attach it. */
+function rcptLoadH2C(){
+  if(window.html2canvas) return Promise.resolve(window.html2canvas);
+  if(rcptLoadH2C._p) return rcptLoadH2C._p;
+  return rcptLoadH2C._p = new Promise((ok, no)=>{ const sc = document.createElement('script'); sc.src = 'vendor/html2canvas.min.js';
+    sc.onload = ()=>window.html2canvas ? ok(window.html2canvas) : no(new Error('not loaded')); sc.onerror = ()=>{ rcptLoadH2C._p = null; no(new Error('Could not load the PDF maker. Check the connection.')); };
+    document.head.appendChild(sc); });
+}
+// One page, the picture filling its width (points: 595 wide, as A4).
+function rcptPdfBytes(jpeg, w, h){
+  const W = 595, H = Math.round(W * h / w), enc = new TextEncoder(), parts = [], offs = [];
+  let len = 0; const put = x => { const b = typeof x==='string' ? enc.encode(x) : x; parts.push(b); len += b.length; };
+  const obj = (n, body, stream) => { offs[n] = len; put(n + ' 0 obj\n' + body); if(stream){ put('\nstream\n'); put(stream); put('\nendstream'); } put('\nendobj\n'); };
+  put('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  const content = enc.encode('q ' + W + ' 0 0 ' + H + ' 0 0 cm /Im0 Do Q');
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  obj(3, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + W + ' ' + H + '] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>');
+  obj(4, '<< /Type /XObject /Subtype /Image /Width ' + w + ' /Height ' + h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpeg.length + ' >>', jpeg);
+  obj(5, '<< /Length ' + content.length + ' >>', content);
+  const xref = len;
+  put('xref\n0 6\n0000000000 65535 f \n' + [1,2,3,4,5].map(n=>String(offs[n]).padStart(10,'0') + ' 00000 n \n').join(''));
+  put('trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF');
+  const out = new Uint8Array(len); let o = 0; parts.forEach(b=>{ out.set(b, o); o += b.length; });
+  return out;
+}
+async function rcptPdfFile(){
+  const card = $('#srxCard'); if(!card) throw new Error('The receipt is not open.');
+  const h2c = await rcptLoadH2C();
+  try{ if(document.fonts && document.fonts.ready) await document.fonts.ready; }catch(e){}
+  const cv = await h2c(card, {scale:2, backgroundColor:'#ffffff', logging:false, useCORS:true});
+  const bin = atob(cv.toDataURL('image/jpeg', 0.92).split(',')[1]);
+  const jpeg = new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) jpeg[i] = bin.charCodeAt(i);
+  const no = ((card.querySelector('.srx-meta .srx-v')||{}).textContent || '').replace(/[^A-Za-z0-9_-]+/g,'') || 'receipt';
+  return new File([rcptPdfBytes(jpeg, cv.width, cv.height)], 'Receipt-' + no + '.pdf', {type:'application/pdf'});
+}
+async function rcptSendPdf(k, t, btn){
+  const plain = t.replace(/\*/g,''), subj = (plain.split('\n')[0]||'Receipt');
+  const phone = ($('#modal').dataset.srxPhone||'');
+  const was = btn.textContent; btn.disabled = true; btn.textContent = 'Making the PDF…';
+  let file;
+  try{ file = await rcptPdfFile(); }
+  catch(err){ btn.disabled = false; btn.textContent = was; toast(err.message || 'Could not make the PDF', true); return; }
+  btn.disabled = false; btn.textContent = was;
+  if(navigator.canShare && navigator.share && navigator.canShare({files:[file]})){
+    try{ await navigator.share({files:[file], title:subj, text: k==='mail' ? plain : ''}); return; }
+    catch(e){ if(e && e.name==='AbortError') return; }
+  }
+  // No file sharing here: save the PDF, then open WhatsApp or email to attach it.
+  const url = URL.createObjectURL(file), a = document.createElement('a');
+  a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 60000);
+  toast(file.name + ' saved. Attach it to the ' + (k==='wa' ? 'WhatsApp message' : 'email') + '.');
+  if(k==='wa') window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(t), '_blank', 'noopener');
+  else location.href = 'mailto:?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(plain);
+}
 // "Sale recorded" with a 🧾 Receipt button beside it, for a few seconds.
 function toastReceipt(msg, id, bundle){
   if(!RCPT_ON){ toast(msg); return; }
@@ -11162,7 +11262,7 @@ function saleModal(opts){
       </div>
       <div id="nameBox" style="display:block">
         <div class="row2">
-          <div class="field"><label id="nameLbl">Name${isPre?'':' (optional)'}</label><input id="cname" type="text"></div>
+          <div class="field"><label id="nameLbl">Name${isPre?' <span class="req-star" title="Required" aria-label="required">*</span>':' (optional)'}</label><input id="cname" type="text"></div>
           <div class="field"><label>Phone${isPre?'':' (optional)'}</label><input id="cphone" type="tel" inputmode="tel" placeholder="+48 123 456 789 (include the +)"></div>
         </div>
       </div>
@@ -11252,7 +11352,8 @@ function saleModal(opts){
   function nameLblSet(){
     const nl = $('#nameLbl'); if(!nl) return;
     const need = isPre || !isFull() || (Number(($('#chgamt')||{}).value)||0) > 0;
-    nl.textContent = need ? 'Name' : 'Name (optional)';
+    /* b426 (Gita, 16 Dec, live): a red asterisk when the name is required. */
+    nl.innerHTML = need ? 'Name <span class="req-star" title="Required" aria-label="required">*</span>' : 'Name (optional)';
   }
   if($('#chgamt')) $('#chgamt').addEventListener('input', ()=>nameLblSet());
   function applyPayMode(){
@@ -11679,7 +11780,7 @@ function bundleModal(edit){
     // A pre-order needs a name, which lives under "Specialized Sales": show it.
     if(np>0 && $('#specBox') && !$('#specBox').open) $('#specBox').open = true;
     const nl=$('#nameLbl'), pl=$('#phoneLbl');
-    if(nl) nl.textContent = needName ? 'Name' : 'Name (optional)';
+    if(nl) nl.innerHTML = needName ? 'Name <span class="req-star" title="Required" aria-label="required">*</span>' : 'Name (optional)';   // b426: red asterisk when required
     if(pl) pl.textContent = needName ? 'Phone' : 'Phone (optional)';
     $('#saveBundle').textContent =
       (isWarehouseLoc(loc) && buyIds().some((id,i,arr)=>preorderShortfall(id, invQty(loc,id)-arr.filter(x=>x===id).length, loc)))
@@ -14898,7 +14999,16 @@ function finCurChoices(){
 function finCurPickHTML(){
   if(!FIN_CUR_ON) return '';
   const cur = finDispCur(), cs = finCurChoices();
-  return `<label class="fin-curpick">Show in<select data-fcur="1">${cs.map(c=>`<option value="${esc(c)}"${c===cur?' selected':''}>${esc(c)}${CUR_SYM[c] && CUR_SYM[c]!==c ? ' ' + esc(CUR_SYM[c]) : ''}</option>`).join('')}</select></label>`;
+  /* b426 (Gita, 16 Dec): two sections, "In Use" (the currencies the app's places, sales and expenses
+     use) first, then "Global" (every other currency there is a rate for). */
+  const used = new Set(['USD']);
+  try{ (FIN.D.regions||[]).forEach(r=>(r.cur||r.currencies||[]).forEach(c=>used.add(c))); }catch(e){}
+  try{ (STATE.regions||[]).forEach(r=>(r.currencies||[]).forEach(c=>used.add(c))); }catch(e){}
+  try{ (FIN.D.sales||[]).forEach(x=>Object.keys(x.cur||{}).forEach(c=>used.add(c))); }catch(e){}
+  try{ (FIN.D.expenses||[]).forEach(x=>{ if(x.cur) used.add(String(x.cur).toUpperCase()); }); }catch(e){}
+  const o = c => `<option value="${esc(c)}"${c===cur?' selected':''}>${esc(c)}${CUR_SYM[c] && CUR_SYM[c]!==c ? ' ' + esc(CUR_SYM[c]) : ''}</option>`;
+  const inUse = cs.filter(c=>used.has(c)), global = cs.filter(c=>!used.has(c));
+  return `<label class="fin-curpick">Show in<select data-fcur="1"><optgroup label="In Use">${inUse.map(o).join('')}</optgroup>${global.length ? `<optgroup label="Global">${global.map(o).join('')}</optgroup>` : ''}</select></label>`;
 }
 document.addEventListener('change', async e=>{
   const el = e.target && e.target.closest && e.target.closest('[data-fcur]'); if(!el) return;
@@ -16310,8 +16420,38 @@ function finNav(){
 }
 /* The wording is put on before the page is shown (b293): drawn and then
    re-worded 60ms later, every edited word flickered from the app's own wording to yours. */
+/* b426 bleed fix (Gita, 16 Dec: "when certain currencies are chosen, the numbers bleed out the
+   edges"): with long figures (≈25,000,000,000 VND) the tiles make room, each one at least as wide as
+   its widest figure, wrapping onto more lines; a donut's middle figure that is wider than the hole
+   goes under the ring. */
+function finFitFigures(root){
+  root = root || document;
+  root.querySelectorAll('.fin-tiles').forEach(g=>{
+    if(!g.offsetParent || g.classList.contains('fin-tiles1')) return;
+    g.style.gridTemplateColumns = '';
+    const tiles = [...g.children]; if(!tiles.length) return;
+    let need = 0;
+    g.classList.add('fin-measure');   // each figure on one line while measuring
+    tiles.forEach(t=>{ const cs = getComputedStyle(t), pad = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + 2;
+      t.querySelectorAll('.fin-tv, .fin-ex-l').forEach(e=>{ need = Math.max(need, Math.ceil(e.scrollWidth) + pad); }); });
+    const over = tiles.some(t=>t.scrollWidth > t.clientWidth + 1);
+    g.classList.remove('fin-measure');
+    const W = g.clientWidth, two = g.classList.contains('fin-tiles2'), min = two ? 200 : 128;
+    if(need <= min || !over) return;
+    const w = Math.min(need, W);
+    g.style.gridTemplateColumns = two ? `repeat(auto-fit,minmax(${w}px,${Math.max(260, w)}px))` : `repeat(auto-fit,minmax(${w}px,1fr))`;
+  });
+  root.querySelectorAll('.fc-ring2').forEach(r=>{
+    const mid = r.querySelector('.fc-mid'), svg = r.querySelector('svg'); if(!mid || !svg || !r.offsetParent) return;
+    mid.classList.remove('fc-mid-out');
+    const vb = (svg.getAttribute('viewBox')||'').split(/\s+/).map(Number), sw = svg.getBoundingClientRect().width;
+    const hole = vb[2] ? sw / vb[2] * 156 * 0.92 : 0, b = mid.querySelector('b');
+    if(b && hole && b.scrollWidth > hole) mid.classList.add('fc-mid-out');
+  });
+}
 function finRender(){
   finRender0();
+  try{ if(FINP.on) finFitFigures($('#fpBody')); }catch(e){}
   try{ if(FINP.on) applyLabels(); }catch(e){}
   try{ if(FINP.on) redNegatives($('#fpBody')); }catch(e){}
 }
@@ -22083,11 +22223,15 @@ function whMoveAnyModal(){
       if(!real.some(x=>x.v===pickTo)) pickTo = (real.find(x=>x.kind==='event' && (st.events||[]).some(e=>e.eventId===x.v && e.regionId===regId)) || real.find(x=>x.v!=='__new') || real[0]).v;
       const toName = () => pickTo==='__new' ? ((($('#wmName')||{}).value||'').trim() || 'the new event') : ((real.find(x=>x.v===pickTo)||{}).shown || 'there');
       const subs = ((((st.subRegions)||{}).regions||{})[regId] || []).filter(x=>x && x.id && x.name);
+      /* b426 (Gita, 16 Dec, practice): the whole region into another season, from here. */
+      const rgMove = PRACTICE && kind==='region' && regId!==HQ_REGION
+        ? `<div class="rgmv-row"><button type="button" class="btn btn-ghost" id="wmRegion">⇢ Move all of ${esc(reg.name || p.name)} to another season…</button></div>` : '';
+      const rgBind = ()=>{ const b = $('#wmRegion'); if(b) b.onclick = ()=>regionSeasonModal(regId, st); };
       if(!all.length){
-        $('#ppBody').innerHTML = `<div class="hint">Nothing has been sold at ${esc(srcName)}, so there is nothing to transfer.</div>`;
-        $('#ppSave').disabled = true; return;
+        $('#ppBody').innerHTML = `${rgMove}<div class="hint">Nothing has been sold at ${esc(srcName)}, so there is nothing to transfer.</div>`;
+        rgBind(); $('#ppSave').disabled = true; return;
       }
-      $('#ppBody').innerHTML = `
+      $('#ppBody').innerHTML = `${rgMove}
         <div class="field"><label>Whose sales</label><select id="wmWho">
           <option value="">Everyone (${all.length})</option>
           ${[...who].map(([k,w])=>`<option value="${esc(k)}"${k===pickWho?' selected':''}>${esc(w.name)} (${w.n})</option>`).join('')}</select></div>
@@ -22114,6 +22258,7 @@ function whMoveAnyModal(){
       comboBind('wmToC', items, pickTo, v=>{ pickTo = v; $('#wmNew').hidden = pickTo!=='__new'; what(); if(pickTo==='__new') $('#wmName').focus(); });
       $('#wmWho').onchange = e=>{ pickWho = e.target.value; what(); };
       $('#wmName').oninput = what;
+      rgBind();
     },
     async save(kind, p, st, sn){
       const src = kind==='event' ? p.eventId : p.whLoc, regId = p.regionId;
@@ -22138,6 +22283,39 @@ function whMoveAnyModal(){
       try{ await post(payload); try{ localStorage.removeItem(SEASON_CACHE + sn); }catch(e){} closeModal(); toast('Sales transferred to ' + to); }
       catch(err){ $('#ppSave').disabled = false; $('#modalErr').textContent = err.message; }
     }});
+}
+/* b426 (Gita, 16 Dec, practice): "transfer an entire region (Rishikesh) and put it in a different
+   season (India '26)". Everything in the region goes with it: events, warehouse, stock, sales,
+   prices, expenses. Universal only. The Activity Log can undo it. */
+function regionSeasonModal(regionId, st){
+  st = st || STATE;
+  const reg = (st.regions||[]).find(x=>x.regionId===regionId);
+  if(!reg || !isAdmin()) return;
+  const here = st.activeSeason || STATE.activeSeason;
+  const seasons = (STATE.seasons||[]).filter(x=>x.seasonId!==here && x.seasonId!==HQ_ID && !x.closedAt);
+  let pick = '';
+  const evN = (st.events||[]).filter(e=>e.regionId===regionId).length;
+  openModal(`${mHead('Move a Region to Another Season')}
+    <div class="m-body">
+      <div class="field"><label>Region</label><div class="rgmv-name"><b>${esc(reg.name)}</b> <span class="muted-note">now in ${esc(((STATE.seasons||[]).find(x=>x.seasonId===here)||{}).name || 'this season')}</span></div></div>
+      <div class="field"><label>Move it to</label>${seasons.length ? comboHTML('rgmvTo', '', 'Search seasons') : '<div class="hint">There is no other open season to move it to.</div>'}</div>
+      <div class="hint">Everything in ${esc(reg.name)} goes with it: ${evN ? evN + ' event' + (evN===1?'':'s') + ', ' : ''}its warehouse and sub-warehouses, stock, sales, prices and expenses. Nothing is copied or left behind. The Activity Log can undo this.</div>
+      <div class="err" id="modalErr"></div>
+    </div>
+    <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" id="rgmvGo" disabled>Move region</button></div>`);
+  if(seasons.length) comboBind('rgmvTo', seasons.map(x=>({v:x.seasonId, l:x.name})), '', v=>{ pick = v; $('#rgmvGo').disabled = !pick; });
+  $('#rgmvGo').onclick = async ()=>{
+    if(!pick) return;
+    const to = (seasons.find(x=>x.seasonId===pick)||{}).name || 'the season';
+    $('#rgmvGo').disabled = true; $('#modalErr').textContent = '';
+    try{
+      await post({action:'moveRegionSeason', regionId, toSeason:pick, season:here});
+      [here, pick].forEach(sn=>{ try{ localStorage.removeItem(SEASON_CACHE + sn); }catch(e){} });
+      closeModal(); toast(reg.name + ' moved to ' + to);
+      await switchSeason(pick, {quiet:true});
+      if((STATE.regions||[]).some(x=>x.regionId===regionId)) goTo('region', regionId);
+    }catch(err){ $('#rgmvGo').disabled = false; $('#modalErr').textContent = err.message; }
+  };
 }
 function eventModal(edit, after){
   openModal(`
@@ -24377,7 +24555,9 @@ function secHeads(g){
   g.querySelectorAll(':scope > .sec-h').forEach(h=>h.remove());
   /* Once the sections have been set in Edit Sections; while arranging too (b412),
      where the books are moved in your own order across the whole shelf. */
-  if(!SECTIONS_ON || !STATE || !STATE.sectionsSet) return;   // b412: shown while arranging too (Gita)
+  /* b426: shown in practice whether or not Edit Sections was ever saved (a practice
+     reset from live lost the saved flag and the headings with it; Gita, 16 Dec). */
+  if(!SECTIONS_ON || !STATE) return;   // b412: shown while arranging too (Gita)
   const cards = [...g.querySelectorAll(':scope > [data-id]')];
   const books = cards.filter(c=>c.dataset.id!==DONATION_ID);
   const rank = c => secRank(bookById(c.dataset.id));
@@ -25990,11 +26170,19 @@ function stockMarks(place){
   // b422 (Gita, 14 Dec): "Opening Stock" always stays in the list, under that name.
   return [Object.assign({}, open, {n: 'Opening Stock'})].concat(rest);
 }
+function stockOpenSaved(place){
+  return !!((STATE.openStock||{})[place] || ((STATE.stockMarks||{})[place]||[]).some(x=>x.id==='open'));
+}
 function stockMarkNow(place){ const all = stockMarks(place); return all.find(x=>x.id===SREP_MARK[place]) || all[0]; }
 function stockReportModal(){
   if(!STATE) return;
   const sc = stockRepScope();
   const marks = stockMarks(sc.place), mk = stockMarkNow(sc.place), isOpen = mk.id==='open';
+  /* b426 (Gita, 16 Dec): a saved marker cannot be overwritten, only taken away. The opening stock
+     can be set once; after that it too can only be taken away (the app's own numbers come back). */
+  const mkLabel = x => x.n + (x.d ? ' · ' + srepDayWords(x.d) : '');
+  const openSaved = stockOpenSaved(sc.place);
+  const canSetOpen = isOpen && !openSaved, canTake = !isOpen || openSaved;
   const ov = mk;
   const R = stockRepCalc(sc, ov);
   // b378 (Gita): no Sent on or Left; % Distributed beside % Sold.
@@ -26015,9 +26203,8 @@ function stockReportModal(){
   const canShare = typeof navigator !== 'undefined' && !!navigator.share;
   openModal(`${mHead('Stock Report — ' + sc.name)}
     <div class="m-body srep-body">
-      <div class="srep-marks"><label class="fld srep-mk">Stock marker
-          <select id="srepMark">${marks.map(x=>`<option value="${esc(x.id)}" ${x.id===mk.id?'selected':''}>${esc(x.n)}${x.d ? ' · ' + esc(srepDayWords(x.d)) : ''}</option>`).join('')}</select></label>
-        <span class="srep-mbtns"><button class="btn btn-sm" id="srepSet">✏️ Set Stock Marker</button><button class="btn btn-sm btn-ghost" id="srepNew">＋ New Marker</button></span></div>
+      <div class="srep-marks"><div class="field srep-mk"><label>Stock marker</label>${comboHTML('srepMark', mkLabel(mk), 'Search markers')}</div>
+        <span class="srep-mbtns">${canSetOpen ? '<button class="btn" id="srepSet">✏️ Set Opening Stock</button>' : ''}${canTake ? '<button class="btn btn-ghost" id="srepDel">🗑 Take away</button>' : ''}<button class="btn btn-ghost" id="srepNew">＋ New Marker</button></span></div>
       <div class="srep-open"><span>${R.day ? '<b>' + esc(mk.n) + '</b> as of <b>' + esc(srepDayWords(R.day)) + '</b>' : 'No stock has come here yet.'}${R.edits ? ' · <span class="srep-ed">' + R.edits + ' number' + (R.edits===1?'':'s') + ' typed over</span>' : ''}</span></div>
       <div class="hint">Brought = ${isOpen ? 'opening stock' : 'the stock at this marker'} + stock added later.${isOpen ? '' : ' Sales count from the marker\'s day on.'} % Sold counts sold books only (pre-orders included); gifts are shown beside it.</div>
       <div class="srep-scroll"><table class="srep srep-sum">${head('')}<tbody><tr class="srep-all"><th>All Books</th>${cells(R.all)}</tr>${kindRows}</tbody></table></div>
@@ -26030,9 +26217,16 @@ function stockReportModal(){
       <button class="btn btn-primary" id="srepCopy">📋 Copy Report</button>
     </div>`, true);
   const text = () => nfStrip(stockReportText(sc, R, mk));
-  $('#srepSet').onclick = () => openStockModal(mk.id);
+  if($('#srepSet')) $('#srepSet').onclick = () => openStockModal('open');
   $('#srepNew').onclick = () => openStockModal('');
-  $('#srepMark').onchange = e => { SREP_MARK[sc.place] = e.target.value; stockReportModal(); };
+  comboBind('srepMark', marks.map(x=>({v:x.id, l:mkLabel(x)})), mk.id, v=>{ SREP_MARK[sc.place] = v; stockReportModal(); });
+  if($('#srepDel')) $('#srepDel').onclick = async () => {
+    if(!(await askSure('Take away the stock marker “' + mk.n + '”?' + (isOpen ? ' The app\'s own opening numbers come back.' : ''), 'Take away'))) return;
+    commit({action:'openStock', place:sc.place, mark:mk.id, name:isOpen ? '' : mk.n, remove:true},
+      st=>{ st.stockMarks = Object.assign({}, st.stockMarks||{}); st.stockMarks[sc.place] = (st.stockMarks[sc.place]||[]).filter(x=>x.id!==mk.id);
+        if(isOpen){ st.openStock = Object.assign({}, st.openStock||{}); delete st.openStock[sc.place]; } },
+      'Stock marker taken away', {keepOpen:true});
+    delete SREP_MARK[sc.place]; stockReportModal(); };
   $('#srepCopy').onclick = async () => {
     try{ if(navigator.clipboard){ await navigator.clipboard.writeText(text()); toast('Report copied'); return; } throw new Error('no clipboard'); }
     catch(e){ $('#modalErr').textContent = 'Copying was not available on this device.'; }
@@ -26061,18 +26255,19 @@ function openStockModal(markId){
     const groups = CATS.map(k=>[k, R.rows.filter(r=>r.cat===k)]).filter(g=>g[1].length);
     openModal(`${mHead((isNew ? 'New Stock Marker' : 'Set Stock Marker') + ' — ' + sc.name)}
       <div class="m-body">
-        ${isOpen ? '<div class="srep-open"><b>Opening Stock</b></div>' : `<label class="fld">Name of the marker <input type="text" id="osName" maxlength="60" value="${esc(mname)}" placeholder="e.g. Stock for Delhi day 2"></label>`}
+        <div class="srep-form">
+        ${isOpen ? '<div class="srep-open"><b>Opening Stock</b></div>' : `<div class="field"><label>Name of the marker</label><input type="text" id="osName" maxlength="60" value="${esc(mname)}" placeholder="e.g. Stock for Delhi day 2"></div>`}
         <div class="hint">The app fills in every number from the books it has seen ${isOpen ? 'arrive here' : 'here by the marker\'s day, less what was sold or sent on before it'}. Type over any number to change it; ↺ puts the app's number back. This is for the Stock Report only: the books on the shelf do not change.</div>
-        <label class="fld">Marker date <span class="muted-note">stock that arrived after this day counts as added later</span>
-          <input type="date" id="osDate" value="${esc(R.day||'')}"></label>
+        <div class="field"><label>Marker date</label>
+          <input type="date" id="osDate" value="${esc(R.day||'')}"><div class="muted-note">Stock that arrived after this day counts as added later.</div></div>
         <div class="srep-scroll"><table class="srep os-tab"><thead><tr><th>Title</th><th>${isOpen ? 'Opening stock' : 'Stock at marker'}</th><th>Added later</th></tr></thead><tbody>
         ${groups.map(([k, rs])=>`<tr class="os-kind"><th colspan="3">${esc(CAT_SHORT[k] || k)}</th></tr>` + rs.map(r=>`<tr><th>${esc(r.name)}</th><td>${inp(r,'o')}</td><td>${inp(r,'l')}</td></tr>`).join('')).join('') || '<tr><td colspan="3" class="cash-empty">No books have come here yet. Add a title below.</td></tr>'}
         </tbody></table></div>
-        ${others.length ? `<label class="fld">Add a title the app has not seen here
-          <select id="osAdd"><option value="">Choose a title…</option>${others.map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}</select></label>` : ''}
+        ${others.length ? `<div class="field"><label>Add a title the app has not seen here</label>${comboHTML('osAdd', '', 'Search titles')}</div>` : ''}
+        </div>
         <div class="err" id="modalErr"></div>
       </div>
-      <div class="m-foot">${!isNew && !isOpen ? '<button class="btn btn-ghost os-del" id="osDel">Take away</button>' : ''}<button class="btn btn-ghost" id="osCancel">Cancel</button><button class="btn btn-primary" id="osSave">Save</button></div>`, true);
+      <div class="m-foot"><button class="btn btn-ghost" id="osCancel">Cancel</button><button class="btn btn-primary" id="osSave">Save</button></div>`, true);
     const nEl = $('#osName'); if(nEl) nEl.addEventListener('input', ()=>{ mname = nEl.value; });
     const keep = el => { const f = el.dataset.f, b = el.dataset.b, v = el.value.trim();
       if(v === '' || Number(v) === Number(el.dataset.auto) && !Object.prototype.hasOwnProperty.call(ed[f], b)) { delete ed[f][b]; }
@@ -26089,14 +26284,15 @@ function openStockModal(markId){
       const el = bt.parentNode.querySelector('.os-in'); el.value = el.dataset.auto; keep(el); });
     const dEl = $('#osDate');
     if(dEl) dEl.addEventListener('change', ()=>{ const v = dEl.value; if(/^\d{4}-\d{2}-\d{2}$/.test(v)){ date = v; dateTouched = true; } else { date = ''; dateTouched = false; } draw(); });
-    const add = $('#osAdd');
-    if(add) add.onchange = () => { if(add.value){ extra.add(add.value); draw(); } };
+    if(others.length) comboBind('osAdd', others.map(b=>({v:b.id, l:b.name})), '', v=>{ if(v){ extra.add(v); draw(); } });
     $('#osCancel').onclick = () => stockReportModal();
     $('#osSave').onclick = () => {
       const bad = [...document.querySelectorAll('#modal .os-in')].find(el=>el.value.trim()!=='' && !/^\d+$/.test(el.value.trim()));
       if(bad){ $('#modalErr').textContent = 'Use whole numbers only.'; bad.focus(); return; }
       const name = String(mname||'').replace(/\s+/g,' ').trim();
       if(!isOpen && !name){ $('#modalErr').textContent = 'Give the marker a name, e.g. Day 2.'; $('#osName').focus(); return; }
+      // b426: a new marker cannot take the name of one already saved here (no overwriting).
+      if(!isOpen && stockMarks(sc.place).some(x=>x.id!==mark && fold(x.n)===fold(name))){ $('#modalErr').textContent = 'There is already a marker called “' + name + '”. Give this one another name.'; $('#osName').focus(); return; }
       if(!isOpen && !dateTouched && !date){ $('#modalErr').textContent = 'Choose the marker\'s date.'; $('#osDate').focus(); return; }
       const v = {d: dateTouched ? date : '', o:ed.o, l:ed.l};
       const put = st=>{ if(isOpen){ st.openStock = Object.assign({}, st.openStock||{}); st.openStock[sc.place] = JSON.parse(JSON.stringify(v)); }
@@ -28058,7 +28254,7 @@ const GS_ALSO = {
   admins:'admin access users people permissions', signout:'log out logout',
   cash:'cash money tracker tracking track', costs:'costs expenses spending bills', paytypes:'payment types upi zelle paypal', prices:'prices price pricing currency currencies exchange',
   addstock:'add stock books printer new', xfer:'transfer move stock books send',
-  partners:'consignment partner group', bookdisplay:'books titles display show hide order', bookorder:'books titles order season arrange shared', mytodoadd:'to do todo task reminder note my own add', curshow:'currencies currency prices show how many cards sell',
+  partners:'consignment partner group', bookdisplay:'books titles display show hide order', bookorder:'books titles order season arrange shared', mytodoadd:'to do todo task reminder note my own add', curshow:'currencies currency prices show how many cards sell', curopts:'currency currencies options prominent totals show how many cards sell',
   reorder:'order sort arrange location seasons regions events', seasonedit:'rename season', editregion:'rename region prices currencies',
   closehere:'close finish', reopenhere:'reopen open', seasonclose:'close season', seasonreopen:'reopen season',
   renameevent:'rename event', viewmode:'list view cards', refresh:'refresh reload', syncsheet:'sync sheet spreadsheet'
@@ -28782,6 +28978,7 @@ document.addEventListener('click',e=>{
   if(a==='whmove'){ WHMOVE_REG_ON ? whMoveAnyModal() : whMoveModal(); return; }
   if(a==='promcur'){ promCurModal(); return; }
   if(a==='curshow'){ curShowModal(); return; }
+  if(a==='curopts'){ curOptsModal(); return; }
   if(a==='closecount'){ reconModal(CUR_LOC); return; }
   if(a==='reconcile'){ reconModal(CUR_LOC); return; }
   if(a==='addnewplace'){ addNewPlaceModal(t.dataset.then); return; }

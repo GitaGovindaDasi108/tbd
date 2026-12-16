@@ -18,8 +18,14 @@ r = A({ action: 'openStock', place: R, mark: 'd3', name: 'Day 3', remove: true }
 t.push(['a marker can be taken away', r.ok && marks().length === 2 && !marks().some(x => x.id === 'd3')]);
 r = A({ action: 'undoLast' }); m.clear();
 t.push(['↶ brings it back (' + (r.ok ? '' : r.error) + ')', marks().some(x => x.id === 'd3' && x.n === 'Day 3')]);
-r = A({ action: 'openStock', place: R, mark: 'open', remove: true });
-t.push(['the opening stock cannot be taken away', !r.ok]);
+r = A({ action: 'openStock', place: R, mark: 'd2', name: 'Stock for Delhi day 2', date: '2026-12-09', o: { sr_en: 1 }, l: {} });
+t.push(['b426: a saved marker cannot be overwritten', !r.ok && marks().some(x => x.id === 'd2' && x.o.sr_en === 14)]);
+r = A({ action: 'openStock', place: R, date: '2026-12-01', o: { sr_en: 5 }, l: {} });
+t.push(['b426: nor the saved opening stock', !r.ok && marks().find(x => x.id === 'open').o.sr_en === 20]);
+r = A({ action: 'openStock', place: R, mark: 'open', remove: true }); m.clear();
+t.push(['b426: the opening stock can be taken away', r.ok && !marks().some(x => x.id === 'open')]);
+r = A({ action: 'openStock', place: R, date: '2026-12-01', o: { sr_en: 5 }, l: {} });
+t.push(['b426: …and then set again', r.ok && marks().find(x => x.id === 'open').o.sr_en === 5]);
 const act = m.call({ action: 'activity', season: SA }).result; const rowsA = act.rows || act || [];
 t.push(['the Activity Log names the marker', rowsA.some(x => /stock marker “Stock for Delhi day 2”/.test(x.text || ''))]);
 let bad = 0; t.forEach(([n, ok]) => { if (!ok) bad++; console.log((ok ? '  ok  ' : '  FAIL ') + n); });

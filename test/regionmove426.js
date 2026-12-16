@@ -1,0 +1,31 @@
+/* b426 (Gita, 16 Dec): move a whole region (Rishikesh) into another season (India '26). Everything
+   that belongs to the region goes with it; ↶ takes it back. */
+const m = require(__dirname + '/mini.js');
+m.init();
+const t = [];
+const ok = (r, what) => { if (!r.ok) console.log('setup failed:', what, r.error); return r; };
+const S1 = ok(m.call({ action: 'saveSeason', name: "Year-Round '26" }), 's1').result;
+const S2 = ok(m.call({ action: 'saveSeason', name: "India '26" }), 's2').result;
+const in1 = p => m.call(Object.assign({ season: S1 }, p)), in2 = p => m.call(Object.assign({ season: S2 }, p));
+ok(in1({ action: 'createRegion', regionId: 'rg_rk', whLoc: 'wh_rk', name: 'Rishikesh Kirtan Fest', currencies: 'INR,USD' }), 'region');
+ok(in1({ action: 'createEvent', eventId: 'ev_rk', name: 'Ganga Kirtan', regionId: 'rg_rk' }), 'event');
+ok(in1({ action: 'setPrices', regionId: 'rg_rk', prices: { sr_en: { INR: 500 } } }), 'prices');
+ok(in1({ action: 'adjustStockBulk', location: 'wh_rk', items: [{ bookId: 'sr_en', delta: 10 }], override: true }), 'stock');
+ok(in1({ action: 'sell', saleId: 'S_rk1', location: 'wh_rk', bookId: 'sr_en', p1cur: 'INR', p1amt: 500 }), 'sale');
+const regs = sn => (m.call({ action: 'getState', season: sn }).state.regions || []).map(r => r.regionId);
+t.push(['set up: Rishikesh is in the first season', regs(S1).includes('rg_rk') && !regs(S2).includes('rg_rk')]);
+let r = in1({ action: 'moveRegionSeason', regionId: 'rg_rk', toSeason: S1 });
+t.push(['the same season is refused', !r.ok]);
+r = in1({ action: 'moveRegionSeason', regionId: 'rg_rk', toSeason: S2 }); m.clear();
+t.push(['moved (' + (r.ok ? '' : r.error) + ')', r.ok && !regs(S1).includes('rg_rk') && regs(S2).includes('rg_rk')]);
+const st2 = m.call({ action: 'getState', season: S2 }).state;
+t.push(['its event went with it', (st2.events || []).some(e => e.eventId === 'ev_rk')]);
+t.push(['its sale went with it', (st2.sales || []).some(s => s.saleId === 'S_rk1' || s.id === 'S_rk1')]);
+const rr = (st2.regions || []).find(x => x.regionId === 'rg_rk') || {};
+t.push(['its prices went with it', JSON.stringify(st2.prices || rr.prices || {}).includes('500')]);
+const act = m.call({ action: 'activity', season: S2 }).result; const rowsA = act.rows || act || [];
+t.push(['the Activity Log says so', rowsA.some(x => /Moved Rishikesh Kirtan Fest from Year-Round '26 to India '26/.test(x.text || ''))]);
+r = in2({ action: 'undoLast' }); m.clear();
+t.push(['↶ puts it back (' + (r.ok ? '' : r.error) + ')', regs(S1).includes('rg_rk') && !regs(S2).includes('rg_rk')]);
+let bad = 0; t.forEach(([n, ok]) => { if (!ok) bad++; console.log((ok ? '  ok  ' : '  FAIL ') + n); });
+console.log('regionmove426: ' + (bad ? bad + ' failed' : 'all ' + t.length + ' passed')); process.exit(bad ? 1 : 0);

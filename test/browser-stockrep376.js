@@ -125,7 +125,7 @@ const API = 'http://api.test/';
         t.push([w + 'px a number left empty comes straight back (10)', await pg.evaluate(() => document.querySelector('#modal .os-in[data-b="go_en"][data-f="o"]').value === '10')]);
         await pg.fill('#modal .os-in[data-b="sr_en"][data-f="o"]', '20');
         t.push([w + 'px a typed number is marked and gets ↺', await pg.evaluate(() => { const c = document.querySelector('#modal .os-in[data-b="sr_en"][data-f="o"]').closest('.os-cell'); return c.classList.contains('os-edited') && !c.querySelector('.os-reset').hidden; })]);
-        await pg.selectOption('#osAdd', 'we_en'); await pg.waitForTimeout(200);
+        await pg.click('#osAdd .pp-in'); await pg.waitForTimeout(150); await pg.evaluate(t => [...document.querySelectorAll('#osAdd .pp-row')].find(r => r.textContent.includes(t)).click(), await pg.evaluate(() => bookById('we_en').name)); await pg.waitForTimeout(300);
         t.push([w + 'px a title the app has not seen can be added, and what was typed stays', await pg.evaluate(() => !!document.querySelector('#modal .os-in[data-b="we_en"]') && document.querySelector('#modal .os-in[data-b="sr_en"][data-f="o"]').value === '20')]);
         await pg.fill('#modal .os-in[data-b="we_en"][data-f="l"]', '4');
         W = [];
@@ -142,14 +142,8 @@ const API = 'http://api.test/';
         // WhatsApp text.
         const txt = await pg.evaluate(() => stockReportText(stockRepScope(), stockRepCalc(stockRepScope(), (STATE.openStock||{})[stockRepScope().place])));
         t.push([w + 'px the WhatsApp report has the kinds and % sold', /\*Big Books\*/.test(txt) && /Brought: 34 \(Opening 30 \+ Added later 4\)/.test(txt) && /% sold/.test(txt) && /% distributed/.test(txt) && !/Left|Sent on/.test(txt)]);
-        // ↺ puts the app's number back.
-        await pg.click('#srepSet'); await pg.waitForTimeout(300);
-        await pg.click('#modal .os-reset[data-b="sr_en"][data-f="o"]');
-        t.push([w + 'px ↺ puts the app\'s 16 back', await pg.evaluate(() => document.querySelector('#modal .os-in[data-b="sr_en"][data-f="o"]').value === '16')]);
-        await pg.click('#osCancel'); await pg.waitForTimeout(300);
-        t.push([w + 'px Cancel goes back to the report without saving', (await row(pg, 'All Books', '.srep-sum')) === '67 21 1 31% 33%']);
-        // b413 Stock Markers: the button says Set Stock Marker; a new named marker; the report as of it; take it away.
-        t.push([w + 'px b413: the button is "Set Stock Marker", with ＋ New Marker', await pg.evaluate(() => /Set Stock Marker/.test($('#srepSet').textContent) && !!$('#srepNew') && !/Set Opening Stock/.test($('#modal').textContent))]);
+        // b426 (Gita, 16 Dec): a saved marker cannot be overwritten, only taken away.
+        t.push([w + 'px b426: once saved, the opening stock has no Set button, only Take away and ＋ New Marker', await pg.evaluate(() => !$('#srepSet') && !!$('#srepDel') && !!$('#srepNew'))]);
         await pg.click('#srepNew'); await pg.waitForTimeout(300);
         t.push([w + 'px b413: a new marker asks for a name, starts on today, and fits', await pg.evaluate(() => !!$('#osName') && $('#osName').value === '' && $('#osDate').value === srepIsoDay(Date.now())) && await fits(pg)]);
         await pg.screenshot({ path: shot('marker-new-' + w) });
@@ -157,7 +151,9 @@ const API = 'http://api.test/';
         t.push([w + 'px b413: no name, no save', await pg.evaluate(() => /name/.test($('#modalErr').textContent))]);
         await pg.fill('#osName', 'Stock for Madurai day 2');
         await pg.click('#osSave'); await pg.waitForTimeout(1500);
-        const mk = await pg.evaluate(() => ({ opts: [...document.querySelectorAll('#srepMark option')].map(o => o.textContent), sel: $('#srepMark').value, head: $('#modal .srep-open').textContent }));
+        await pg.click('#srepMark .pp-in'); await pg.waitForTimeout(150);
+        const mk = await pg.evaluate(() => ({ opts: [...document.querySelectorAll('#srepMark .pp-row')].map(o => o.textContent), sel: SREP_MARK[stockRepScope().place], head: $('#modal .srep-open').textContent }));
+        await pg.click('#modal h3'); await pg.waitForTimeout(100);
         t.push([w + 'px b413: the report now has two markers, showing the new one (' + mk.opts.join(' / ') + ')', mk.opts.length === 2 && /^Opening Stock/.test(mk.opts[0]) && /Stock for Madurai day 2/.test(mk.opts[1]) && mk.sel !== 'open' && /Stock for Madurai day 2 as of/.test(mk.head)]);
         t.push([w + 'px b413: …it fits', await fits(pg)]);
         await pg.screenshot({ path: shot('marker-' + w) });
@@ -166,14 +162,13 @@ const API = 'http://api.test/';
         t.push([w + 'px b413: the opening stock is untouched', JSON.stringify(st.openStock.rg_md) === JSON.stringify({ d: '', o: { sr_en: 20 }, l: { we_en: 4 } })]);
         const late = await pg.evaluate(() => { const R = stockRepCalc(stockRepScope(), { d: '2099-01-01', o: {}, l: {} }); return [R.all.sold, R.all.gifts, R.all.brought, R.all.left]; });
         t.push([w + 'px b413: a marker after every sale counts no sales, and its stock is what is left (' + late + ')', late[0] === 0 && late[1] === 0 && late[2] === late[3]]);
-        await pg.selectOption('#srepMark', 'open'); await pg.waitForTimeout(300);
+await pg.click('#srepMark .pp-in'); await pg.waitForTimeout(150); await pg.evaluate(t => [...document.querySelectorAll('#srepMark .pp-row')].find(r => r.textContent.includes(t)).click(), 'Opening Stock'); await pg.waitForTimeout(300);
         t.push([w + 'px b413: choosing Opening Stock shows the report as before', (await row(pg, 'All Books', '.srep-sum')) === '67 21 1 31% 33%']);
-        await pg.selectOption('#srepMark', { index: 1 }); await pg.waitForTimeout(300);
-        await pg.click('#srepSet'); await pg.waitForTimeout(300);
-        await pg.click('#osDel'); await pg.waitForTimeout(300);
+await pg.click('#srepMark .pp-in'); await pg.waitForTimeout(150); await pg.evaluate(t => [...document.querySelectorAll('#srepMark .pp-row')].find(r => r.textContent.includes(t)).click(), 'Madurai day 2'); await pg.waitForTimeout(300);
+        await pg.click('#srepDel'); await pg.waitForTimeout(300);
         await pg.click('.sure-ov [data-sure="1"]'); await pg.waitForTimeout(1500);
         st = (await S({ action: 'getState' })).state;
-        t.push([w + 'px b413: a marker can be taken away', (st.stockMarks.rg_md || []).length === 1 && await pg.evaluate(() => document.querySelectorAll('#srepMark option').length === 1)]);
+        t.push([w + 'px b413: a marker can be taken away', (st.stockMarks.rg_md || []).length === 1 && await pg.evaluate(() => stockMarks(stockRepScope().place).length === 1)]);
       }
       await go(pg, 'season', '', ''); await pg.evaluate(() => stockReportModal()); await pg.waitForTimeout(300);
       t.push([w + 'px season page: the report opens and fits', /Kartika/.test(await pg.evaluate(() => $('#modal h3').textContent)) && await fits(pg)]);
@@ -192,7 +187,7 @@ const API = 'http://api.test/';
     // A Regional Lead may set its own region, not another.
     const rita = (await ask({ action: 'signIn', idToken: await token('rita@example.com', 'Rita') })).result.session;
     const R = p => ask(Object.assign({ s: rita, season: SA }, p));
-    const okR = await R({ action: 'openStock', place: 'rg_md', o: { sr_en: 18 } });
+    const okR = await R({ action: 'openStock', place: 'rg_md', mark: 'rl1', name: 'Rita check', o: { sr_en: 18 } });
     t.push(['Regional Lead can set its own region', okR.ok === true]);
     await S({ action: 'createRegion', regionId: 'rg_x', whLoc: 'wh_x', name: 'Other', currencies: 'INR' });
     const noR = await R({ action: 'openStock', place: 'rg_x', o: { sr_en: 1 } });

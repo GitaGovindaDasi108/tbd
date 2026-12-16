@@ -100,6 +100,8 @@ const API = 'http://api.test/';
       const g0 = await gross();
       const opts = await own.$$eval('[data-fcur] option', o => o.map(x => x.value));
       tt.push([w + 'px: Finance has "Show in", with USD and INR (' + opts.join(',') + ')', opts[0] === 'USD' && opts.includes('INR')]);
+      const groups = await own.$$eval('[data-fcur] optgroup', g => g.map(x => x.label + ':' + [...x.children].map(o => o.value).join('/')));
+      tt.push([w + 'px: b426: "In Use" first, then "Global" (' + groups.map(g => g.slice(0, 30)).join(' | ') + ')', /^In Use:USD\/INR$/.test(groups[0] || '') && /^Global:/.test(groups[1] || '') && /PLN/.test(groups[1])]);
       await own.selectOption('[data-fcur]', 'INR'); await own.waitForTimeout(800);
       const g1 = await gross();
       tt.push([w + 'px: picking INR shows the figures in rupees, with ≈ (' + g0 + ' → ' + g1 + ')', /\$/.test(g0) && /^≈₹/.test(g1)]);
