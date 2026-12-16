@@ -2122,8 +2122,7 @@ body.mo-dragging, body.mo-dragging *{cursor:grabbing !important}
 .fc-ring.fc-ring2{flex:0 0 auto;width:auto;max-width:100%} .fc-ring .fc-pie2{-webkit-mask:none;mask:none;max-width:100%;height:auto;display:block}
 .fc-pie2 text{font-family:'Inter',sans-serif;font-weight:700;pointer-events:none} .fc-pie2 .fc-lout{fill:var(--ink)}
 .fc-mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none}
-.fc-mid.fc-mid-out{position:static;margin-top:4px}   /* b426: a long figure goes under the ring */
-.fin-measure .fin-tv,.fin-measure .fin-ex-l{white-space:nowrap}.fin-tv{overflow-wrap:anywhere}
+.fin-short{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}   /* b426: tap for the full figure */
 .fc-mid b{font-size:17px}.fc-mid span{font-size:11px;color:var(--muted);max-width:80px;line-height:1.2}
 .fc-legend{flex:1 1 230px;min-width:0;display:flex;flex-direction:column;gap:5px;font-size:13px}
 .fc-key{display:flex;gap:6px;align-items:baseline}.fc-key b{margin-left:auto;font-variant-numeric:tabular-nums}
@@ -6345,7 +6344,6 @@ function fitCards(root){
 }
 let FIT_T = null;
 window.addEventListener('resize', ()=>{ clearTimeout(FIT_T); FIT_T = setTimeout(()=>{ try{ fitCards(); }catch(e){} }, 120); });
-window.addEventListener('resize', ()=>{ clearTimeout(finFitFigures._t); finFitFigures._t = setTimeout(()=>{ try{ if(typeof FINP!=='undefined' && FINP.on) finFitFigures($('#fpBody')); }catch(e){} }, 120); });   // b426
 
 /* ---- Global Level: every season added up ----
    The season's own panels (titles, collections, sales, payments, warehouses)
@@ -15018,12 +15016,61 @@ document.addEventListener('change', async e=>{
   if(v) ME.prefs.finCur = v; else delete ME.prefs.finCur;
   try{ finDrawAll(); }catch(err){}
 });
+/* b426 (Gita, 16 Dec, chose "Shorten big numbers"): in Finance a figure of ten million or more shows
+   as ≈25.0B VND / $12.5M; tapping it shows the full number (finShortMark). The layout stays as it was. */
+const FIN_FULL = [];
+/* Each shortened figure carries an invisible tag (zero-width characters) naming its full number, so two
+   figures that both read ≈25.0B still open their own full numbers. finShortMark takes the tags out. */
+const FS_A = '⁣', FS_0 = '​', FS_1 = '‌', FS_RE = /⁣([​‌]+)⁣/;
+function finShort(full, a){
+  if(!(a >= 1e7)) return full;
+  const num = a >= 1e9 ? (a/1e9).toFixed(1) + 'B' : (a/1e6).toFixed(1) + 'M';
+  const short = full.replace(/\d[\d,.  ]*\d|\d/, num);
+  if(short === full) return full;
+  if(FIN_FULL.length > 5000) FIN_FULL.length = 0;
+  const id = FIN_FULL.push({s:short, f:full}) - 1;
+  return short + FS_A + id.toString(2).replace(/0/g, FS_0).replace(/1/g, FS_1) + FS_A;
+}
 const finUsd = (n, est) => { const dc = finDispCur();
-  if(dc!=='USD'){ const v = fromUSD(Math.abs(n), dc); return (n<0 && v ? '−' : '') + (v ? '≈' : '') + cashTrim(v, dc); }
+  if(dc!=='USD'){ const v = fromUSD(Math.abs(n), dc); return finShort((n<0 && v ? '−' : '') + (v ? '≈' : '') + cashTrim(v, dc), v); }
   const a = Math.abs(Math.round(n*100)/100);
   // Cents always in two places, $50.80 and $50.00 (b299, Gita: "even if there are .00 cents").
   // A minus goes first, "−≈$61.55". ≈, not ~ (b300, Gita: clearer beside a minus sign).
-  return (n<0?'−':'') + (est && a ? '≈' : '') + '$' + usd2(a); };
+  return finShort((n<0?'−':'') + (est && a ? '≈' : '') + '$' + usd2(a), a); };
+const finTagId = m => parseInt(m.replace(/​/g,'0').replace(/‌/g,'1'), 2);
+/* Each shortened figure on the page gets its full number as a tooltip, and a tap swaps between them. */
+function finShortMark(root){
+  if(!root) return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), hits = [];
+  while(w.nextNode()){ if(FS_RE.test(w.currentNode.nodeValue||'')) hits.push(w.currentNode); }
+  hits.forEach(node=>{
+    let m;
+    while((m = FS_RE.exec(node.nodeValue||''))){
+      const it = FIN_FULL[finTagId(m[1])] || null, el = node.parentNode;
+      const before = node.nodeValue.slice(0, m.index), after = node.nodeValue.slice(m.index + m[0].length);
+      if(!it || !el || el.namespaceURI === 'http://www.w3.org/2000/svg' || el.closest('.fin-short')){
+        node.nodeValue = before + after;
+        if(it && el && el.namespaceURI === 'http://www.w3.org/2000/svg' && !el.querySelector('title')){ const tt = document.createElementNS(el.namespaceURI, 'title'); tt.textContent = it.f; el.appendChild(tt); }
+        continue;
+      }
+      // The short figure ends just before the tag.
+      const k = before.lastIndexOf(it.s);
+      if(k < 0){ node.nodeValue = before + after; continue; }
+      const sp = document.createElement('span');
+      sp.className = 'fin-short'; sp.title = it.f + ' (tap to switch)'; sp.dataset.s = it.s; sp.dataset.f = it.f; sp.textContent = it.s;
+      node.nodeValue = before.slice(0, k);
+      const rest = document.createTextNode(after);
+      el.insertBefore(sp, node.nextSibling); el.insertBefore(rest, sp.nextSibling);
+      node = rest;
+    }
+  });
+  // Tags inside attributes (tooltips) are invisible; take them out too.
+  root.querySelectorAll('[title]').forEach(e=>{ const t = e.getAttribute('title'); if(/⁣/.test(t)) e.setAttribute('title', t.replace(/⁣[​‌]+⁣/g, '')); });
+}
+document.addEventListener('click', e=>{
+  const sp = e.target.closest && e.target.closest('.fin-short'); if(!sp) return;
+  sp.textContent = sp.textContent === sp.dataset.s ? sp.dataset.f : sp.dataset.s;
+});
 function finVal(m, v){
   if(v===null || v===undefined) return '—';
   if(m.pct) return Math.round(v*10)/10 + '%';
@@ -16420,38 +16467,9 @@ function finNav(){
 }
 /* The wording is put on before the page is shown (b293): drawn and then
    re-worded 60ms later, every edited word flickered from the app's own wording to yours. */
-/* b426 bleed fix (Gita, 16 Dec: "when certain currencies are chosen, the numbers bleed out the
-   edges"): with long figures (≈25,000,000,000 VND) the tiles make room, each one at least as wide as
-   its widest figure, wrapping onto more lines; a donut's middle figure that is wider than the hole
-   goes under the ring. */
-function finFitFigures(root){
-  root = root || document;
-  root.querySelectorAll('.fin-tiles').forEach(g=>{
-    if(!g.offsetParent || g.classList.contains('fin-tiles1')) return;
-    g.style.gridTemplateColumns = '';
-    const tiles = [...g.children]; if(!tiles.length) return;
-    let need = 0;
-    g.classList.add('fin-measure');   // each figure on one line while measuring
-    tiles.forEach(t=>{ const cs = getComputedStyle(t), pad = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + 2;
-      t.querySelectorAll('.fin-tv, .fin-ex-l').forEach(e=>{ need = Math.max(need, Math.ceil(e.scrollWidth) + pad); }); });
-    const over = tiles.some(t=>t.scrollWidth > t.clientWidth + 1);
-    g.classList.remove('fin-measure');
-    const W = g.clientWidth, two = g.classList.contains('fin-tiles2'), min = two ? 200 : 128;
-    if(need <= min || !over) return;
-    const w = Math.min(need, W);
-    g.style.gridTemplateColumns = two ? `repeat(auto-fit,minmax(${w}px,${Math.max(260, w)}px))` : `repeat(auto-fit,minmax(${w}px,1fr))`;
-  });
-  root.querySelectorAll('.fc-ring2').forEach(r=>{
-    const mid = r.querySelector('.fc-mid'), svg = r.querySelector('svg'); if(!mid || !svg || !r.offsetParent) return;
-    mid.classList.remove('fc-mid-out');
-    const vb = (svg.getAttribute('viewBox')||'').split(/\s+/).map(Number), sw = svg.getBoundingClientRect().width;
-    const hole = vb[2] ? sw / vb[2] * 156 * 0.92 : 0, b = mid.querySelector('b');
-    if(b && hole && b.scrollWidth > hole) mid.classList.add('fc-mid-out');
-  });
-}
 function finRender(){
   finRender0();
-  try{ if(FINP.on) finFitFigures($('#fpBody')); }catch(e){}
+  try{ if(FINP.on) finShortMark($('#fpBody')); }catch(e){}
   try{ if(FINP.on) applyLabels(); }catch(e){}
   try{ if(FINP.on) redNegatives($('#fpBody')); }catch(e){}
 }

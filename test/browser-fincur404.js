@@ -52,6 +52,7 @@ const API = 'http://api.test/';
   await sell('p2', 'ev_i1', 'sr_en', { pending: true, name: 'Arjuna', legs: [{ type: 'Cash', cur: 'INR', amt: 800.4 }] });
   await sell('p3', 'ev_i1', 'sr_en', { pending: true, name: 'Bhima', legs: [{ type: 'Cash', cur: 'INR', amt: 400 }] });
   await sell('p4', 'ev_i1', 'sr_en', { pending: true, name: 'Nakula', legs: [{ type: 'Cash', cur: 'USD', amt: 10 }] });
+  await sell('p5', 'ev_i1', 'sr_en', { legs: [{ type: 'Cash', cur: 'INR', amt: 80000000 }] });   // b426: a figure big enough to be shortened
   const fd = (await O({ action: 'finData' })).result.sales;
   const tt = [], errors = [], saved = [];
   tt.push(['server: a pending sale carries what is owed by currency', JSON.stringify(fd.find(x => x.id === 'p2').pc) === '{"INR":800.4}' && JSON.stringify(fd.find(x => x.id === 'p4').pc) === '{"USD":10}']);
@@ -106,6 +107,10 @@ const API = 'http://api.test/';
       const g1 = await gross();
       tt.push([w + 'px: picking INR shows the figures in rupees, with ≈ (' + g0 + ' → ' + g1 + ')', /\$/.test(g0) && /^≈₹/.test(g1)]);
       tt.push([w + 'px: …kept as their own setting', saved.some(p => p.key === 'finCur' && p.value === 'INR')]);
+      const sh = await own.evaluate(() => { const e = document.querySelector('.fin-tile .fin-short'); if (!e) return null;
+        const a = e.textContent; e.click(); const b = e.textContent; e.click();
+        return { a, b, c: e.textContent, tags: /\u2063/.test(document.body.innerText + [...document.querySelectorAll('[title]')].map(x => x.title).join('')) }; });
+      tt.push([w + 'px: b426: a big figure is shortened and a tap shows it in full (' + JSON.stringify(sh) + ')', !!sh && /^≈₹\d+\.\dM$/.test(sh.a) && /^≈₹[\d,]{9,}$/.test(sh.b) && sh.c === sh.a && !sh.tags]);
       const over = await own.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1 || [...document.querySelectorAll('.fin-tile, .fin-filters')].some(e => e.scrollWidth > e.clientWidth + 1));
       tt.push([w + 'px: nothing spills out', !over]);
       await own.screenshot({ path: '/tmp/fincur404-' + w + '.png' });
