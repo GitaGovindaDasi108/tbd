@@ -113,26 +113,27 @@ const API = 'http://api.test/';
     await pg.evaluate(() => transferStockModal()); await pg.waitForTimeout(500);
     await pg.click('#xfTo .pp-in'); await pg.waitForTimeout(200);
     const rows = await pg.evaluate(() => [...document.querySelectorAll('#xfTo .pp-row')].map(r => r.className.replace('pp-row', '').trim() + '|' + r.textContent));
-    t.push([tag + ': Transfer To lists Isvara as a sub-warehouse and offers a new one (' + rows.filter(r => /holder|newsw/.test(r)).join(' / ') + ')', rows.some(r => /pp-holder\|Isvara/.test(r)) && rows.some(r => /pp-newsw\|＋ New sub-warehouse in Vrindavana/.test(r))]);
+    // b428 (Gita): new sub-warehouses are made with "Add Multiple Warehouses", not from the list.
+    t.push([tag + ': Transfer To lists Isvara as a sub-warehouse (' + rows.filter(r => /holder|newsw/.test(r)).join(' / ') + ')', rows.some(r => /pp-holder\|Isvara/.test(r)) && !rows.some(r => /pp-newsw/.test(r))]);
     t.push([tag + ': …it fits', await fits(pg)]);
     await pg.screenshot({ path: shot('xfto-' + w) });
     if (w === 390) {
-      await pg.evaluate(() => [...document.querySelectorAll('#xfTo .pp-row')].find(r => /New sub-warehouse in Vrindavana/.test(r.textContent)).click()); await pg.waitForTimeout(300);
-      await pg.fill('.sure-ov .ask-in', 'Syama'); await pg.click('.sure-ov [data-ask="1"]'); await pg.waitForTimeout(1500);
-      const made = await pg.evaluate(() => ({ to: ($('#xfTo .pp-in') || {}).value, h: (STATE.holders || []).find(h => h.name === 'Syama') }));
-      t.push([tag + ': a new sub-warehouse is made from the list and chosen (' + made.to + ')', !!made.h && /Syama \(sub-warehouse\)/.test(made.to)]);
+      await pg.evaluate(() => [...document.querySelectorAll('#xfTo .pp-row')].find(r => /Isvara/.test(r.textContent)).click()); await pg.waitForTimeout(300);
+      const made = await pg.evaluate(() => ({ to: ($('#xfTo .pp-in') || {}).value }));
+      t.push([tag + ': a sub-warehouse can be chosen from the list (' + made.to + ')', /Isvara \(sub-warehouse\)/.test(made.to)]);
       // From the warehouse into it, at any time.
       await pg.click('#xfFrom .pp-in'); await pg.waitForTimeout(150);
       await pg.evaluate(() => [...document.querySelectorAll('#xfFrom .pp-row')].find(r => r.dataset.loc === 'wh_in').click()); await pg.waitForTimeout(1200);
+      if (await pg.$('#xfTravel')) { await pg.selectOption('#xfTravel', 'now'); await pg.waitForTimeout(300); }   // b428: every transfer asks
       await pg.evaluate(() => { const i = document.querySelector('#xfBody .xf-in[data-book="go_en"]') || document.querySelector('#xfBody .xf-in'); i.value = '4'; i.dispatchEvent(new Event('input', { bubbles: true })); });
       const before = await qty('wh_in', 'go_en');
       await pg.evaluate(() => $('#xfGo').click()); await pg.waitForTimeout(2500);
-      const hid = (await st()).holders.find(h => h.name === 'Syama').holderId;
-      t.push([tag + ': books move from the warehouse into the new sub-warehouse', await qty(hid, 'go_en') === 4 && await qty('wh_in', 'go_en') === before - 4]);
+      const hid = (await st()).holders.find(h => h.name === 'Isvara').holderId;
+      t.push([tag + ': books move from the warehouse into the sub-warehouse', await qty(hid, 'go_en') === 4 && await qty('wh_in', 'go_en') === before - 4]);
       // Add Stock can bring books straight into a sub-warehouse.
       await pg.evaluate(() => addStockModal()); await pg.waitForTimeout(500);
       await pg.click('#spPlace .pp-in'); await pg.waitForTimeout(200);
-      t.push([tag + ': Add New Stock lists the sub-warehouses too', await pg.evaluate(() => [...document.querySelectorAll('#spPlace .pp-row')].some(r => /Isvara/.test(r.textContent)) && [...document.querySelectorAll('#spPlace .pp-row')].some(r => /New sub-warehouse/.test(r.textContent)))]);
+      t.push([tag + ': Add New Stock lists the sub-warehouses too', await pg.evaluate(() => [...document.querySelectorAll('#spPlace .pp-row')].some(r => /Isvara/.test(r.textContent)) && ![...document.querySelectorAll('#spPlace .pp-row')].some(r => /New sub-warehouse/.test(r.textContent)))]);
       await pg.evaluate(() => closeModal());
     }
     await pg.context().close();

@@ -35,7 +35,7 @@
 const DAY = 24 * 3600 * 1000;
 export const SESSION_DAYS = 90;
 // The settings a person may keep with their login (b243): their book order on a computer, and on a phone (b244).
-const PREF_KEYS = ['bookOrder', 'bookOrderPhone', 'finSaved', 'contact', 'stockOrder', 'pendExp', 'sheets', 'promCur', 'mail', 'myTodo', 'curShow', 'sig', 'finCur'];   // finCur (b404): the currency Finance shows its figures in   // sig (b403, b422): { on, name } the name they sign receipts with   // curShow (b391): how many currencies the book cards and Sell pop-up show, 1-3 or 0 = all   // myTodo (b387): their own To Dos, [{id, subj, desc, ts}]   // mail (b382): notifications forwarded by email, 'req' or 'all'   // promCur (b377): the totals bar's prominent currency   // sheets (b355): their answer about spreadsheet access   // pendExp (b328): Pending Expenses on their own To Do   // stockOrder (b312): the titles' order in Add Stock and Transfer   // contact (b304): { whatsapp, email } from their Profile
+const PREF_KEYS = ['bookOrder', 'bookOrderPhone', 'finSaved', 'contact', 'stockOrder', 'pendExp', 'sheets', 'promCur', 'mail', 'myTodo', 'curShow', 'sig', 'finCur', 'curHide'];   // curHide (b428): currency codes they untick in Currency Options   // finCur (b404): the currency Finance shows its figures in   // sig (b403, b422): { on, name } the name they sign receipts with   // curShow (b391): how many currencies the book cards and Sell pop-up show, 1-3 or 0 = all   // myTodo (b387): their own To Dos, [{id, subj, desc, ts}]   // mail (b382): notifications forwarded by email, 'req' or 'all'   // promCur (b377): the totals bar's prominent currency   // sheets (b355): their answer about spreadsheet access   // pendExp (b328): Pending Expenses on their own To Do   // stockOrder (b312): the titles' order in Add Stock and Transfer   // contact (b304): { whatsapp, email } from their Profile
 const GOOGLE_KEYS = 'https://www.googleapis.com/oauth2/v3/certs';
 const GOOGLE_ISSUERS = ['accounts.google.com', 'https://accounts.google.com'];
 
@@ -248,6 +248,9 @@ export function makeAuth({ exec, clientId, adminEmails, fetchImpl, now, certsUrl
         const name = String(value.name || '').replace(/\s+/g, ' ').trim().slice(0, 60);
         if (!name) throw new Error('Type the name you sign with.');
         value = { on: !!value.on, name };
+      }
+      if (key === 'curHide') {   // b428: the currencies they untick, as codes; [] = every one shown
+        value = Array.isArray(value) ? [...new Set(value.map(c => String(c || '').toUpperCase()).filter(c => /^[A-Z]{3}$/.test(c)))].slice(0, 60) : null;
       }
       if (key === 'curShow') { const n = (value === null || value === undefined || value === '') ? NaN : Math.round(Number(value)); value = (n >= 0 && n <= 9) ? n : null; }
       if (key === 'myTodo') {   // b387: a subject line and a description each, kept short
