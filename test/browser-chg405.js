@@ -70,10 +70,10 @@ const SHOT = process.env.SHOT || '/tmp';
       await page.$eval('#modal [data-pay="part"]', b => b.click()); await page.waitForTimeout(100); const n1 = await lbl();
       await page.$eval('#modal [data-pay="none"]', b => b.click()); await page.waitForTimeout(100); const n2 = await lbl();
       await page.$eval('#modal [data-pay="full"]', b => b.click()); await page.waitForTimeout(100);
-      let n3 = 'Name';
+      let n3 = 'Name *';   // b426: a red asterisk when required
       if (kind === 'one') { await page.$eval('#chgamt', e => { e.value = '5'; e.dispatchEvent(new Event('input', { bubbles: true })); }); await page.waitForTimeout(100); n3 = await lbl();
         await page.$eval('#chgamt', e => { e.value = ''; e.dispatchEvent(new Event('input', { bubbles: true })); }); }
-      t.push([vp.tag + ' ' + kind + ' book(s): b406 "(optional)" only when the name is optional (' + [n0, n1, n2, n3] + ')', n0 === 'Name (optional)' && n1 === 'Name' && n2 === 'Name' && n3 === 'Name']);
+      t.push([vp.tag + ' ' + kind + ' book(s): b406 "(optional)" only when the name is optional (' + [n0, n1, n2, n3] + ')', n0 === 'Name (optional)' && n1 === 'Name *' && n2 === 'Name *' && n3 === 'Name *']);
       t.push([vp.tag + ' ' + kind + ' book(s): Change We Owe shows for Paid in Full only (' + [a, b, c, d] + ')', a && !b && !c && d]);
       t.push([vp.tag + ' ' + kind + ': nothing spills out (' + (await over()).join(', ') + ')', !(await over()).length]);
       await page.evaluate(() => closeModal()); await page.waitForTimeout(200);

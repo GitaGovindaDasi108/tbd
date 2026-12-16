@@ -104,7 +104,7 @@ const API = 'http://api.test/';
     await go(pg, 'event', 'rg_3', 'ev_3'); await pg.waitForTimeout(400);
     const c0 = await card(pg), p0 = await pop(pg), m0 = await pg.evaluate(() => JSON.stringify([curShowMine(), ME.prefs.curShow]));
     t.push([w + 'px unset: cards show 2, the Sell pop-up all 3 (' + c0 + '/' + p0 + ' ' + m0 + ')', c0 === 2 && p0 === 3]);
-    t.push([w + 'px Currencies Shown is in the menu', await pg.evaluate(() => !!document.querySelector('[data-act="curshow"]'))]);
+    t.push([w + 'px b426: Currencies Shown is in Currency Options in the menu', await pg.evaluate(() => !!document.querySelector('[data-act="curopts"]'))]);
     await pg.evaluate(() => curShowModal()); await pg.waitForTimeout(300);
     t.push([w + 'px its pop-up fits', await fits(pg)]);
     await pg.screenshot({ path: shot('modal-' + w) });
@@ -124,7 +124,7 @@ const API = 'http://api.test/';
   }
   const lv = await open('owner@example.com', 'The Owner', 1150, '');
   await go(lv, 'event', 'rg_3', 'ev_3'); await lv.waitForTimeout(400);
-  t.push(['live: no Currencies Shown, cards show 2', !(await lv.evaluate(() => !!document.querySelector('[data-act="curshow"]'))) && await card(lv) === 2]);
+  t.push(['live (b426): Currency Options is there, cards show 2 by default', (await lv.evaluate(() => !!document.querySelector('[data-act="curopts"]'))) && await card(lv) === 2]);
   t.push(['no errors in the page (' + errors.join(' | ') + ')', !errors.length]);
   await browser.close();
   t.forEach(([n, ok]) => console.log((ok ? 'PASS ' : 'FAIL ') + n));

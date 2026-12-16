@@ -250,7 +250,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b425';
+var SERVER_BUILD = 'b427';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -525,6 +525,21 @@ function bcSplit_(expenses, A, where, regs, evs, seasons) {
 var BOOKCOST_ON_ = true;  // b320 practice; live since b335 (Gita, 24 Nov)
 var WHMOVE_ON_ = true;    // b324 practice; live since b327 (Gita, 3 Nov)
 function setBookCostOn_(v) { BOOKCOST_ON_ = !!v; }
+/* b427 (Gita, 16 Dec, practice first): "If I only have seller permissions, I should not be able to
+   edit any sales other than my own." Switched on by the practice server (core.js). */
+var SELLER_OWN_ON_ = false;
+function setSellerOwnOn_(v) { SELLER_OWN_ON_ = !!v; }
+var SELLER_OWN_ = { editSale: 1, editBundle: 1, deleteSale: 1, editSaleNotes: 1 };
+function assertSellerOwns_(who, p) {
+  var id = String(p.saleId || ''), bundle = String(p.bundle || '');
+  if (!id && !bundle) return;
+  var email = String(who.email || _meEmail || '').toLowerCase(), name = String(who.name || p.by || '');
+  objectsOf_('_sales').forEach(function (r) {
+    if (!((id && String(r.saleId) === id) || (bundle && String(r.bundle || '') === bundle))) return;
+    var mine = r.soldById ? String(r.soldById).toLowerCase() === email : (!!name && String(r.soldBy || '') === name);
+    if (!mine) throw new Error('You can change only the sales you made yourself.');
+  });
+}
 function bcList_(raw) {
   if (!raw) return [];
   try { var o = JSON.parse(String(raw)); return Array.isArray(o) ? o : []; } catch (e) { return []; }
@@ -1182,6 +1197,7 @@ function handle(e) {
         case 'openStock':        doOpenStock(params);        break;
         case 'createRegion':     result = doCreateRegion(params); break;
         case 'editRegion':       doEditRegion(params);       break;
+        case 'moveRegionSeason': result = doMoveRegionSeason(params); break;
         case 'deleteRegion':     doDeleteRegion(params);     break;
         case 'saveSeason':       result = doSaveSeason(params); break;
         case 'deleteSeason':     doDeleteSeason(params);      break;
@@ -3380,6 +3396,7 @@ function assertAllowed_(who, action, params) {
            (who.eventLead && action === 'closeCount') ||
            (who.inventory && INVENTORY_ACTIONS[action]);
   if (!ok) throw new Error('That action is not available on this link.');
+  if (SELLER_OWN_ON_ && who.role === 'seller' && !who.eventLead && SELLER_OWN_[action]) assertSellerOwns_(who, params);
   /* Set Opening Stock (b376): a region of their own, one of their events, or
      a Season Lead's own season. Never the whole tour or Global Level. */
   if (action === 'openStock') {
@@ -6684,6 +6701,28 @@ function doCreateRegion(p) {
   return regionId;
 }
 
+/* b426 (Gita, 16 Dec, practice first): "transfer an entire region (Rishikesh) and put it in a
+   different season (India '26)". The region moves with everything that belongs to it: its
+   events, warehouse, stock, sales and prices follow its id; its expenses get the new season.
+   Only Universal (admins); the menu offers it in practice only for now. Undoable like every write. */
+function doMoveRegionSeason(p) {
+  var regionId = String(p.regionId || ''), r = regionById_(regionId);
+  if (!r) throw new Error('That region no longer exists.');
+  if (regionId === HQ_REGION) throw new Error('Global Level cannot move.');
+  var row = objectsOf_('_regions').filter(function (x) { return String(x.regionId) === regionId; })[0] || {};
+  var from = String(row.seasonId || ''), to = String(p.toSeason || '');
+  var sn = seasonById_(to);
+  if (!sn || to === HQ_ID) throw new Error('Choose the season to move it to.');
+  if (to === from) throw new Error(r.name + ' is already in that season.');
+  if (sn.closedAt) throw new Error('That season is closed. Reopen it first.');
+  dbUpdate_('_regions', { regionId: regionId }, { seasonId: to, sort: regionsOrdered_(to).length });
+  var exps = 0;
+  objectsOf_('_expenses').forEach(function (x) {
+    if (String(x.regionId || '') === regionId && String(x.seasonId || '') !== to) { dbUpdate_('_expenses', { id: x.id }, { seasonId: to }); exps++; }
+  });
+  markDirtyAll_();
+  return { from: from, to: to, expenses: exps };
+}
 function doEditRegion(p) {
   var regionId = String(p.regionId || '');
   var r = regionById_(regionId);
@@ -9346,10 +9385,13 @@ function doOpenStock(p) {
   var mark = String(p.mark || 'open').replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 24) || 'open';
   var key = mark === 'open' ? 'openStk:' + place : 'stkMark:' + place + ':' + mark;
   if (p.remove) {
-    if (mark === 'open') throw new Error('The opening stock cannot be taken away; set its numbers back instead.');
+    // b426 (Gita, 16 Dec): the opening stock can be taken away too; the app's own numbers come back.
     if (dbDelete_('_meta', { key: key })) markDirtyAll_();
     return;
   }
+  /* b426 (Gita, 16 Dec): "you should not be able to overwrite an existing marker (you should be able
+     to delete one, but not overwrite one)". */
+  if (String(getMeta_(key, '')) !== '') throw new Error('That stock marker is already saved. Take it away first to make it again.');
   var n = String(p.name || '').replace(/\s+/g, ' ').trim().slice(0, 60);
   if (mark !== 'open' && !n) throw new Error('Give the marker a name, e.g. Day 2.');
   var v = { d: d, o: openStockClean_(p.o), l: openStockClean_(p.l) };
@@ -11212,6 +11254,7 @@ function describe_(action, p, result, moves, who) {
       undo: result && result.moveId ? { type: 'whmove', id: String(result.moveId) } : null }; regions[String(p.regionId)] = 1;
       if (result && result.eventId) locs[String(result.eventId)] = 1; break;
     case 'createRegion': d = { text: 'Created region “' + p.name + '”' }; regions[String(result || p.regionId)] = 1; break;
+    case 'moveRegionSeason': d = { text: 'Moved ' + reg(p.regionId) + ' from ' + ((seasonById_((result || {}).from) || {}).name || 'its season') + ' to ' + ((seasonById_(p.toSeason) || {}).name || 'another season') }; break;
     case 'editRegion':   d = { text: 'Changed the settings of ' + (p.name || reg(p.regionId)) + ' (name, currencies, titles or prices)' }; break;
     case 'deleteRegion': d = { text: 'Deleted a region' + (mv ? ': ' + mv : '') }; break;
     case 'regionAddBooks':

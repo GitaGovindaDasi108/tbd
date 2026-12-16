@@ -29,6 +29,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   const app = makeApp(Object.assign(makeGoogle({ store, kv, web, timeZone, uuid }), { reportsHere: false }));
   // What each book cost (b320): practice first, live too since b335 (Gita, 24 Nov).
   app.setBookCostOn_(true);
+  // b427: sellers change only their own sales, in practice first (Gita, 16 Dec).
+  if (practice) app.setSellerOwnOn_(true);
 
   /* ---- Undo / redo for people, roles and each person's own settings (b361) ----
      Gita: "ABSOLUTELY EVERY ACTION SHOULD BE ABLE TO BE UNDONE OR REDONE".

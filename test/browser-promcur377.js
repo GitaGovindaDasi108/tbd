@@ -120,7 +120,7 @@ const API = 'http://api.test/';
       t.push([w + 'px …Pending Payments leads with 2,000 ₹', await pg.evaluate(() => /^(₹2,000|2,000\s₹)/.test(($('#totals .tcard.pend .value')||{}).textContent || ''))]);
       t.push([w + 'px …and every card fits', await totFits(pg)]);
       await pg.screenshot({ path: shot('india-' + w), clip: await pg.evaluate(() => { const r = $('#totals').getBoundingClientRect(); return { x: 0, y: r.top + scrollY, width: innerWidth, height: r.height }; }) });
-      t.push([w + 'px Universal: Advanced has "Prominent Currency"', (await menu(pg)).includes('promcur')]);
+      t.push([w + 'px Universal: b426: the menu has Currency Options (Prominent Currency inside)', (await menu(pg)).includes('curopts')]);
       await pg.evaluate(() => promCurModal()); await pg.waitForTimeout(200);
       t.push([w + 'px …it opens, offers the first currency as default plus USD, and fits', await pg.evaluate(() => { const o = [...$('#pcSel').options].map(o => o.value); return o[0] === '' && o.includes('USD') && o.includes('INR'); }) && await fits(pg)]);
       await pg.screenshot({ path: shot('modal-' + w) });
@@ -143,7 +143,7 @@ const API = 'http://api.test/';
       const rp = await open('rita@example.com', 'Rita', w);
       await rp.evaluate(() => { const b = document.querySelector('#shAskNo'); if (b) b.click(); }); await rp.waitForTimeout(600);
       await go(rp, 'event', 'rg_in', 'ev_k'); await rp.waitForTimeout(500);
-      t.push([w + 'px Regional Lead: has Prominent Currency in Advanced', (await menu(rp)).includes('promcur')]);
+      t.push([w + 'px Regional Lead: b426: has Currency Options', (await menu(rp)).includes('curopts')]);
       if (w === 390) {
         await rp.evaluate(() => setPromCur('USD')); await rp.waitForTimeout(800);
         const me = (await O({ action: 'getState', season: SA }));
