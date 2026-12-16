@@ -135,8 +135,9 @@ const API = 'http://api.test/';
     } else await pg.evaluate(() => closeModal());
     // 4. Receipt PDF (b429: one Share Receipt button; with no share menu the PDF is saved in the same tap).
     await pg.evaluate(() => { navigator.canShare = () => false; receiptModal('SO1'); });
+    await pg.waitForFunction(() => ($('#srxCard') || {})._file, null, { timeout: 10000 }).catch(() => {});   // b431: Share waits for the picture
     const dl = pg.waitForEvent('download', { timeout: 5000 }).catch(() => null);
-    await pg.evaluate(() => document.querySelector('[data-srx="share"]').click());
+    await pg.evaluate(() => { document.querySelector('[data-srx="share"]').click(); const s = document.querySelector('.sure-ov [data-rc="save"]'); if (s) s.click(); });   // b431: a computer chooses
     const d = await dl;
     t.push([tag + ': Share Receipt saves the PDF in the same tap where there is no share menu (' + (d && d.suggestedFilename()) + ')', !!d && /\.pdf$/.test(d.suggestedFilename())]);
     await pg.evaluate(() => closeModal());

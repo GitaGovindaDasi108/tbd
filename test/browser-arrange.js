@@ -60,7 +60,7 @@ const API = 'http://api.test/';
     opts = opts || {};
     const ctx = await browser.newContext(Object.assign({ viewport: { width: width || 1150, height: opts.height || 1000 } },
       opts.phone ? { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : {}));
-    await ctx.addInitScript(tok => { window.__TOKEN = tok; }, await token(email, name));
+    await ctx.addInitScript(tok => { window.__TOKEN = tok; window.__noLangSub = true; /* b431: these swaps cross languages; language headings refuse that */ }, await token(email, name));
     const page = await ctx.newPage();
     page.on('pageerror', e => errors.push(email + ': ' + e.message));
     page.on('dialog', d => d.accept(d.type() === 'prompt' ? 'UPI ref 4471' : undefined));

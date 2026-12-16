@@ -105,6 +105,7 @@ const API = 'http://api.test/';
     await pg.evaluate(() => { window.__sh = []; navigator.canShare = o => !!(o && o.files); navigator.share = o => { window.__sh.push(o); return Promise.resolve(); }; receiptModal('SO1'); });
     const btns = await pg.evaluate(() => [...document.querySelectorAll('#modal [data-srx]')].map(b => b.textContent.trim()));
     t.push([tag + ': the receipt has one "Share Receipt" button (' + btns.join(' | ') + ')', btns.includes('📤 Share Receipt') && !btns.some(b => /WhatsApp PDF|Email PDF/.test(b))]);
+    await pg.waitForFunction(() => ($('#srxCard') || {})._file, null, { timeout: 10000 }).catch(() => {});   // b431: Share waits for the picture
     await pg.evaluate(() => document.querySelector('[data-srx="share"]').click());
     const sh = await pg.evaluate(() => window.__sh.map(o => (o.files || []).map(f => f.name + ':' + f.type + ':' + f.size).join(',')));
     t.push([tag + ': …tapped at once, the share sheet opens with the PDF (' + sh.join(' ') + ')', sh.length === 1 && /Receipt-.*\.pdf:application\/pdf:\d{4,}/.test(sh[0])]);
@@ -114,7 +115,7 @@ const API = 'http://api.test/';
     if (w === 390) {
       await pg.evaluate(() => { navigator.canShare = () => false; });
       const dl = pg.waitForEvent('download', { timeout: 5000 }).catch(() => null);
-      await pg.evaluate(() => document.querySelector('[data-srx="share"]').click());
+      await pg.evaluate(() => { document.querySelector('[data-srx="share"]').click(); const s = document.querySelector('.sure-ov [data-rc="save"]'); if (s) s.click(); });   // b431: a computer chooses
       const d = await dl;
       t.push([tag + ': …with no share menu, the PDF is saved', !!d && /\.pdf$/.test(d.suggestedFilename())]);
     }
@@ -167,10 +168,9 @@ const API = 'http://api.test/';
       const ok = await pg.evaluate(() => { const row = [...document.querySelectorAll('#modal [data-alundo]')].find(b => /4 Books? Transferred|Govardhana/.test(b.closest('.al-item, .log-item, div').parentElement.textContent)); if (!row) return false; row.click(); return true; });
       await pg.waitForTimeout(600);
       const ask = await pg.evaluate(() => (document.querySelector('.sure-ov .m-body') || {}).textContent || '');
-      t.push([tag + ': undoing a transfer whose books were sold asks first (' + ask.slice(0, 70).replace(/\n/g, ' ') + ')', ok && /sold or moved on/.test(ask) && /Govardhana/.test(ask)]);
-      await pg.evaluate(() => document.querySelector('.sure-ov [data-sure="1"]').click()); await pg.waitForTimeout(3000);
-      // (This harness sends practice pages to the live server, where it is off: the server side is test/cascade429.js.)
-      t.push([tag + ': …"Delete all of it" sends the undo asking for what followed to be taken back', await pg.evaluate(() => window.__sent.some(p => p.action === 'undoActivity' && p.cascade === true))]);
+      // b431 (Gita): sales are no longer taken back by the undo; the sold books are deleted by hand (test/browser-b431.js).
+      t.push([tag + ': undoing a transfer whose books were sold asks first (' + ask.slice(0, 70).replace(/\n/g, ' ') + ')', ok && /sold since/.test(ask) && /Govardhana/.test(ask)]);
+      await pg.evaluate(() => document.querySelector('.sure-ov [data-sbx="0"]').click()); await pg.waitForTimeout(500);
     }
     await pg.context().close();
   }
