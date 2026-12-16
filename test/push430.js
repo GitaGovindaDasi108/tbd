@@ -112,9 +112,9 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   t.push(['it is signed with the server\'s key', await vapidOk(s1.init.headers.Authorization, key, s1.url)]);
   t.push(['it is sent encrypted (aes128gcm), kept a day', s1.init.headers['Content-Encoding'] === 'aes128gcm' && s1.init.headers.TTL === '86400']);
   let msg = null; try { msg = await open(ph1, s1.init.body); } catch (e) { msg = { err: String(e) }; }
-  t.push(['the phone can read it: ' + JSON.stringify(msg), msg && msg.title === 'Book Sales' && /Marco/.test(msg.body) && /#bell$/.test(msg.url)]);
+  t.push(['the phone can read it: ' + JSON.stringify(msg), msg && msg.title === 'Book Sales' && msg.body === 'Rocco has requested 1 Book from you.' && /#bell$/.test(msg.url)]);
   let msg2 = null; try { msg2 = await open(ph2, (sent.find(s => s.url.endsWith('a2')) || {}).init.body); } catch (e) {}
-  t.push(['…and so can his other phone', msg2 && /Marco/.test(msg2.body)]);
+  t.push(['…and so can his other phone', msg2 && /Rocco has requested/.test(msg2.body)]);
   sent.length = 0; await ask({ action: 'mailTake', secret: 'sh', max: 10 });
   t.push(['…once', sent.length === 0]);
   // A phone that is gone is forgotten.
@@ -136,6 +136,12 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   await R({ action: 'sell', saleId: 'p13', location: 'wh_it', bookId: book, isPreorder: true, name: 'Sita', fulfilBy: 'rg_pl', legs: [{ type: 'Cash', cur: 'EUR', amt: 10 }], override: true });
   await ask({ action: 'mailTake', secret: 'sh', max: 10 });
   t.push(['Off on his phone stops it there', sent.length === 0]);
+  await PL({ action: 'pushSub', sub: ph1.sub }); sent.length = 0;
+  r = await PL({ action: 'pushTest', endpoint: ph1.sub.endpoint });
+  let tmsg = null; try { tmsg = await open(ph1, sent[0].init.body); } catch (e) {}
+  t.push(['"Send a test" reaches this phone at once (' + JSON.stringify(r.result) + ')', r.ok && r.result.status === 201 && sent.length === 1 && tmsg && /test/.test(tmsg.body)]);
+  r = await R({ action: 'pushTest', endpoint: ph1.sub.endpoint });
+  t.push(['…only for one\'s own phone', r.ok && r.result.missing]);
   const exp = await ask({ action: 'readOnly', what: 'export', key: 'x'.repeat(30) });
   t.push(['the server\'s private key never leaves in an export', exp.ok && !JSON.stringify(exp).includes('vapidJwk')]);
 

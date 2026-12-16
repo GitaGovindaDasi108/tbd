@@ -61,7 +61,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   r = await R({ action: 'stockRequest', id: 'q3', location: 'wh_it', toRegion: 'rg_it', items: { [book]: 1 } });
   t.push(['a region cannot ask itself (' + (r.error || '') + ')', !r.ok]);
   let rn = await notes(R);
-  t.push(['the Regional Lead is notified of the request', rn.some(n => n.key === 'stk:q1' && n.group === 'req' && /Rome Festival asks for more stock/.test(n.text) && /×4/.test(n.text))]);
+  t.push(['the Regional Lead is notified of the request', rn.some(n => n.key === 'stk:q1' && n.group === 'req' && n.text === 'Elena has requested 4 Books from you.' && n.lines.some(l => / × 4$/.test(l)) && n.lines.includes('Note: “for Sunday”'))]);
   t.push(['Poland is not', !(await notes(PL)).some(n => n.key === 'stk:q1')]);
   r = await E({ action: 'stockRequestSet', id: 'q1', status: 'sent' });
   t.push(['the place that asked cannot mark it sent (' + (r.error || '') + ')', !r.ok]);
@@ -79,7 +79,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   t.push(['…and still cannot hand it to another region (' + (r.error || '') + ')', !r.ok]);
   r = await R({ action: 'setFulfilBy', remoteSaleId: 'p1', fulfilBy: 'rg_pl' });
   t.push(['the Regional Lead can (' + (r.error || 'ok') + ')', r.ok]);
-  t.push(['Poland\'s lead is notified', (await notes(PL)).some(n => n.key === 'ful:p1' && /Lucia/.test(n.text))]);
+  t.push(['Poland\'s lead is notified', (await notes(PL)).some(n => n.key === 'ful:p1' && n.text === 'Elena has requested 1 Book from you.' && n.lines.some(l => /for Lucia/.test(l)))]);
 
   // Email: opt in, nothing old is sent, then new things are.
   r = await PL({ action: 'setMyPref', key: 'mail', value: 'req' });
@@ -90,9 +90,20 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   await R({ action: 'sell', saleId: 'p2', location: 'wh_it', bookId: book, isPreorder: true, name: 'Marco', fulfilBy: 'rg_pl', legs: [{ type: 'Cash', cur: 'EUR', amt: 10 }], override: true });
   box = await ask({ action: 'mailTake', secret: 'sh', max: 10 });
   const m = (box.result || [])[0] || {};
-  t.push(['a new request is emailed to Piotr (' + m.subject + ')', box.result.length === 1 && m.to === 'pl@example.com' && /1 new request/.test(m.subject) && /Marco/.test(m.body) && !/Lucia/.test(m.body)]);
+  t.push(['a new request is emailed to Piotr (' + m.subject + ')', box.result.length === 1 && m.to === 'pl@example.com' && m.subject === 'Rocco has requested 1 Book from you.' && /Marco/.test(m.body) && !/Lucia/.test(m.body)]);
   box = await ask({ action: 'mailTake', secret: 'sh', max: 10 });
   t.push(['…once', box.result.length === 0]);
+  // b432: each request its own email, its subject the one line; books one per line.
+  await E({ action: 'stockRequest', id: 'q7', location: 'ev_rome', toRegion: 'rg_it', items: { [book]: 2 } });
+  await R({ action: 'setMyPref', key: 'mail', value: 'req' });
+  await E({ action: 'stockRequest', id: 'q8', location: 'ev_rome', toRegion: 'rg_it', items: { [book]: 3, [st.books.filter(b => !b.partnerId)[1].id]: 9 }, note: 'for the Ratha-yatra' });
+  await E({ action: 'stockRequest', id: 'q9', location: 'ev_rome', toRegion: 'rg_it', items: { [book]: 1 } });
+  box = await ask({ action: 'mailTake', secret: 'sh', max: 10 });
+  const subs = (box.result || []).map(x => x.subject).sort();
+  t.push(['two requests, two emails (' + subs.join(' | ') + ')', subs.join('|') === 'Elena has requested 1 Book from you.|Elena has requested 12 Books from you.']);
+  const b12 = ((box.result || []).find(x => /12 Books/.test(x.subject)) || {}).body || '';
+  t.push(['the books are one per line in the email', /\n[^\n]+ × 3\n[^\n]+ × 9\nNote: “for the Ratha-yatra”\nFor: /.test(b12)]);
+  await R({ action: 'setMyPref', key: 'mail', value: null });
   t.push(['mailTake needs the secret', !(await ask({ action: 'mailTake', secret: 'no', max: 10 })).ok]);
   t.push(['his own contact email is used when he set one', await (async () => {
     await PL({ action: 'setMyPref', key: 'contact', value: { email: 'piotr@home.example' } });

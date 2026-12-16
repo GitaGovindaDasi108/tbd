@@ -22,6 +22,12 @@ const APP_URL = 'https://gitagovindadasi108.github.io/tbd/';
 const CHECK_MS = 5 * 60 * 1000;
 const OUTBOX_MAX = 300;
 const LIST_MAX = 25;
+const SYM = { USD: '$', EUR: '€', GBP: '£', INR: '₹' };
+/* "$500", "€12.50", "300 PLN" (b432). */
+const money = (amt, cur) => {
+  const n = Math.round((Number(amt) || 0) * 100) / 100, t = n % 1 ? n.toFixed(2) : String(n);
+  return SYM[cur] ? SYM[cur] + t : t + ' ' + String(cur || '');
+};
 
 export function makeNotify({ app, auth, people, places, expenses, kv, practice, fetchImpl, liveUrl, liveSecret, now, push }) {
   const clock = now || (() => Date.now());
@@ -52,15 +58,17 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     if (fin) {
       try {
         expenses.claimsWaiting().forEach(c => take([{ key: 'clm:' + c.id, group: 'req', kind: 'claim', loc: '', place: c.place || 'Finance',
-          season: c.season || '', at: Date.parse(c.ts) || 0, id: c.id,
-          text: (c.name || 'Someone') + ' asks to be paid back ' + (Math.round(c.amt * 100) / 100) + ' ' + c.cur + (c.desc ? ' for ' + c.desc : '') }]));
+          season: c.season || '', at: Date.parse(c.ts) || 0, id: c.id, by: c.name || 'Someone',
+          lines: [...(c.desc ? ['For: ' + c.desc] : []), ...(c.place ? ['Where: ' + c.place] : [])],
+          text: (c.name || 'Someone') + ' has requested ' + money(c.amt, c.cur) + ' in reimbursement from you.' }]));
       } catch (e) { console.log('notices claims: ' + e); }
     }
     // Sign-in requests, for those who can give roles.
     if (universal || people.givesAny(P, grants, false)) {
       try {
         auth.requests().forEach(r => take([{ key: 'sgn:' + r.email, group: 'req', kind: 'signin', loc: '', place: 'People',
-          season: '', at: Date.parse(r.at) || 0, text: (r.name && r.name !== r.email ? r.name + ' (' + r.email + ')' : r.email) + ' asks to use the app' }]));
+          season: '', at: Date.parse(r.at) || 0, by: r.name || r.email, lines: [r.email],
+          text: (r.name || r.email) + ' has requested to use the app.' }]));
       } catch (e) {}
     }
     return out.sort((a, b) => (b.at || 0) - (a.at || 0));
@@ -85,25 +93,27 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     try { const c = auth.contactOf(email); if (c && c.email) return c.email; } catch (e) {}
     return email;
   }
+  /* b432 (Gita 17 Dec): each request is its own email, its subject the request's
+     one line ("Elena has requested 16 Books from you."), its books one per line.
+     What is new on their To Do comes together in one more email. */
   function compose(email, fresh) {
     const name = (() => { try { return auth.nameOf(email); } catch (e) { return ''; } })();
-    const reqs = fresh.filter(n => n.group === 'req'), todo = fresh.filter(n => n.group !== 'req');
-    const bits = [];
-    if (reqs.length) bits.push(reqs.length + (reqs.length === 1 ? ' new request' : ' new requests'));
-    if (todo.length) bits.push(todo.length + ' new on your To Do');
-    const line = n => '• ' + (n.place ? n.place + ': ' : '') + n.text;
-    const block = (title, list) => list.length ? [title, ...list.slice(0, LIST_MAX).map(line),
-      ...(list.length > LIST_MAX ? ['…and ' + (list.length - LIST_MAX) + ' more'] : []), ''] : [];
-    const url = APP_URL + (practice ? '?practice' : '');
-    const body = [
-      'Hare Krishna' + (name ? ' ' + name : '') + ',', '',
-      practice ? 'In the PRACTICE app, new since we last wrote:' : 'New since we last wrote:', '',
-      ...block('Requests for you', reqs),
-      ...block('On your To Do', todo),
-      'Open the app: ' + url, '',
-      'You get these emails because you turned them on in the app (the bell at the top › Email me). You can turn them off there.'
-    ].join('\n');
-    return { to: addressOf(email), subject: (practice ? '[Practice] ' : '') + 'Transcendental Book Sales: ' + bits.join(', '), body };
+    const to = addressOf(email), url = APP_URL + (practice ? '?practice' : '');
+    const pre = practice ? '[Practice] ' : '';
+    const foot = ['', 'Open the app: ' + url, '',
+      'You get these emails because you turned them on in the app (the bell at the top › Email me). You can turn them off there.'];
+    const hello = ['Hare Krishna' + (name ? ' ' + name : '') + ',', ''];
+    const out = fresh.filter(n => n.group === 'req').map(n => ({ to, subject: pre + n.text,
+      body: [...hello, n.text, '', ...(n.lines || []), ...foot].join('\n') }));
+    const todo = fresh.filter(n => n.group !== 'req');
+    if (todo.length) {
+      const lines = [];
+      todo.slice(0, LIST_MAX).forEach(n => { lines.push((n.place ? n.place + ': ' : '') + n.text); });
+      if (todo.length > LIST_MAX) lines.push('…and ' + (todo.length - LIST_MAX) + ' more');
+      const head = todo.length === 1 ? '1 new item is on your To Do.' : todo.length + ' new items are on your To Do.';
+      out.push({ to, subject: pre + head, body: [...hello, head, '', ...lines, ...foot].join('\n') });
+    }
+    return out;
   }
   let lastCheck = 0;
   /* Compare and queue. Returns the emails made (the phone messages wait in pushOut for tick). */
@@ -122,7 +132,7 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
         const fresh = list.filter(n => !had.has(n.key));
         if (!fresh.length) return;
         kv.setProp('mailSeen:' + email, JSON.stringify(list.map(n => n.key)));
-        made.push(compose(email, fresh));
+        made.push(...compose(email, fresh));
       } catch (e) { console.log('mail check ' + email + ': ' + e); }
     });
     return made;
@@ -159,20 +169,21 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     if (mode !== 'req' && mode !== 'all') { if (kv.getProp('pushSeen:' + email)) kv.delProp('pushSeen:' + email); return; }
     kv.setProp('pushSeen:' + email, JSON.stringify(wanted(forPerson(email), mode).map(n => n.key)));
   }
-  function pushMessage(fresh) {
-    const one = n => (n.place ? n.place + ': ' : '') + n.text;
-    const reqs = fresh.filter(n => n.group === 'req');
-    const body = fresh.length === 1 ? one(fresh[0])
-      : fresh.length + ' new' + (reqs.length ? ' (' + reqs.length + (reqs.length === 1 ? ' request' : ' requests') + ')' : '') + ': ' + one(fresh[0]);
-    return { title: (practice ? '[Practice] ' : '') + 'Book Sales', body: body.slice(0, 180), tag: 'tbs-' + (practice ? 'p' : 'l'),
-      url: APP_URL + (practice ? '?practice' : '') + '#bell' };
+  /* One message per request, its one line; new To Do items together in one more. */
+  function pushMessages(fresh) {
+    const title = (practice ? '[Practice] ' : '') + 'Book Sales', url = APP_URL + (practice ? '?practice' : '') + '#bell';
+    const out = fresh.filter(n => n.group === 'req').map(n => ({ title, body: n.text.slice(0, 180), tag: 'tbs-' + n.key, url }));
+    const todo = fresh.filter(n => n.group !== 'req');
+    if (todo.length) out.push({ title, url, tag: 'tbs-todo-' + (practice ? 'p' : 'l'),
+      body: (todo.length === 1 ? '1 new item is on your To Do: ' + todo[0].text : todo.length + ' new items are on your To Do.').slice(0, 180) });
+    return out;
   }
   function checkPush(listOf) {
     if (!push) return;
     const prefs = pushPrefs();
     Object.keys(prefs).forEach(email => {
       try {
-        if (!push.subs.of(email).length) return;
+        const phones = push.subs.of(email).length;
         const list = wanted(listOf(email), prefs[email]);
         const raw = kv.getProp('pushSeen:' + email);
         if (!raw) { kv.setProp('pushSeen:' + email, JSON.stringify(list.map(n => n.key))); return; }
@@ -180,7 +191,8 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
         const fresh = list.filter(n => !had.has(n.key));
         if (!fresh.length) return;
         kv.setProp('pushSeen:' + email, JSON.stringify(list.map(n => n.key)));
-        pushOut.push({ email, message: pushMessage(fresh) });
+        if (!phones) return;                    // no phone turned on: nothing is kept back for later
+        pushMessages(fresh).forEach(message => pushOut.push({ email, message }));
       } catch (e) { console.log('push check ' + email + ': ' + e); }
     });
   }
@@ -201,6 +213,16 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     }
     return sent;
   }
+  /* "Send a test" from the bell (b432): straight to this one phone, and the push service's answer back. */
+  async function pushTest(email, endpoint) {
+    if (!push) return { status: 0 };
+    const sub = push.subs.of(email).find(x => x.endpoint === String(endpoint || ''));
+    if (!sub) return { status: 0, missing: true };
+    const status = await push.web.send(sub, { title: (practice ? '[Practice] ' : '') + 'Book Sales', body: 'This is a test. Notifications work on this phone.',
+      tag: 'tbs-test', url: APP_URL + (practice ? '?practice' : '') + '#bell' });
+    if (status === 404 || status === 410) push.subs.drop(sub.endpoint);
+    return { status };
+  }
   /* Now and then, on a request (the pages ask for "ping" every few seconds). */
   async function tick(force) { await sendOn(check(force)); await sendPush(); }
   /* Google's Apps Script, each minute: the emails to send, at most `max`. */
@@ -219,5 +241,5 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
       subject: /^\[Practice\]/.test(String(m && m.subject || '')) ? m.subject : '[Practice] ' + String(m && m.subject || '') }));
     return queue(list);
   }
-  return { forPerson, baseline, check, tick, take, fromPractice, queue, compose, pushBaseline, sendPush, pushMessage };
+  return { forPerson, baseline, check, tick, take, fromPractice, queue, compose, pushBaseline, sendPush, pushMessages, pushTest };
 }

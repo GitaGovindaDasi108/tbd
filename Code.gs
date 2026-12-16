@@ -250,7 +250,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b431';
+var SERVER_BUILD = 'b432';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -12262,15 +12262,22 @@ function noticesFor_(who, grant, email) {
   stockReqsAll_().forEach(function (r) {
     if (r.status !== 'open' || !regs[r.toRegion]) return;
     if (!(all ? r.toRegion === HQ_REGION : (who.role === 'coordinator' && whoHasRegion_(who, r.toRegion)))) return;
-    add({ key: 'stk:' + r.id, group: 'req', kind: 'stock', loc: regs[r.toRegion].whLoc, at: at(r.ts), id: r.id,
-          text: path(r.location) + ' asks for more stock' + (r.by ? ' (' + r.by + ')' : '') + ': ' + stockReqText_(r) });
+    // b432 (Gita 17 Dec): one line ("NAME has requested 16 Books from you."), the books one per line underneath.
+    var n = 0, lines = Object.keys(r.items || {}).map(function (b) { n += Number(r.items[b]) || 0; return bookName_(b) + ' × ' + r.items[b]; });
+    var nm = r.by || path(r.location);
+    if (r.note) lines.push('Note: “' + r.note + '”');
+    lines.push('For: ' + path(r.location));
+    add({ key: 'stk:' + r.id, group: 'req', kind: 'stock', loc: regs[r.toRegion].whLoc, at: at(r.ts), id: r.id, by: nm, lines: lines,
+          text: nm + ' has requested ' + (n ? n + (n === 1 ? ' Book' : ' Books') : 'more books') + ' from you.' });
   });
   var sales = objectsOf_('_sales');
   // Asked of them: pre-orders another region wants them to deliver.
   if (who.role === 'coordinator') sales.forEach(function (s) {
     if (!isOpenPreorder_(s) || !s.fulfilBy || !whoHasRegion_(who, s.fulfilBy) || !regs[String(s.fulfilBy)]) return;
-    add({ key: 'ful:' + s.saleId, group: 'req', kind: 'fulfil', loc: regs[String(s.fulfilBy)].whLoc, at: at(s.ts), id: String(s.saleId),
-          text: path(s.location) + ' asks you to deliver ' + bookName_(String(s.bookId)) + (s.name ? ' to ' + s.name : '') });
+    var q = Number(s.qty) || 1, nm = String(s.soldBy || '') || path(s.location);
+    add({ key: 'ful:' + s.saleId, group: 'req', kind: 'fulfil', loc: regs[String(s.fulfilBy)].whLoc, at: at(s.ts), id: String(s.saleId), by: nm,
+          lines: [bookName_(String(s.bookId)) + ' × ' + q, 'A pre-order' + (s.name ? ' for ' + s.name : '') + ', to deliver', 'Ordered at: ' + path(s.location)],
+          text: nm + ' has requested ' + q + (q === 1 ? ' Book' : ' Books') + ' from you.' });
   });
   // On their To Do: payments owed, pre-orders to deliver, change we owe.
   if (money) sales.forEach(function (s) {
