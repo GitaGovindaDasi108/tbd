@@ -250,7 +250,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b426';
+var SERVER_BUILD = 'b427';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -525,6 +525,21 @@ function bcSplit_(expenses, A, where, regs, evs, seasons) {
 var BOOKCOST_ON_ = true;  // b320 practice; live since b335 (Gita, 24 Nov)
 var WHMOVE_ON_ = true;    // b324 practice; live since b327 (Gita, 3 Nov)
 function setBookCostOn_(v) { BOOKCOST_ON_ = !!v; }
+/* b427 (Gita, 16 Dec, practice first): "If I only have seller permissions, I should not be able to
+   edit any sales other than my own." Switched on by the practice server (core.js). */
+var SELLER_OWN_ON_ = false;
+function setSellerOwnOn_(v) { SELLER_OWN_ON_ = !!v; }
+var SELLER_OWN_ = { editSale: 1, editBundle: 1, deleteSale: 1, editSaleNotes: 1 };
+function assertSellerOwns_(who, p) {
+  var id = String(p.saleId || ''), bundle = String(p.bundle || '');
+  if (!id && !bundle) return;
+  var email = String(who.email || _meEmail || '').toLowerCase(), name = String(who.name || p.by || '');
+  objectsOf_('_sales').forEach(function (r) {
+    if (!((id && String(r.saleId) === id) || (bundle && String(r.bundle || '') === bundle))) return;
+    var mine = r.soldById ? String(r.soldById).toLowerCase() === email : (!!name && String(r.soldBy || '') === name);
+    if (!mine) throw new Error('You can change only the sales you made yourself.');
+  });
+}
 function bcList_(raw) {
   if (!raw) return [];
   try { var o = JSON.parse(String(raw)); return Array.isArray(o) ? o : []; } catch (e) { return []; }
@@ -3381,6 +3396,7 @@ function assertAllowed_(who, action, params) {
            (who.eventLead && action === 'closeCount') ||
            (who.inventory && INVENTORY_ACTIONS[action]);
   if (!ok) throw new Error('That action is not available on this link.');
+  if (SELLER_OWN_ON_ && who.role === 'seller' && !who.eventLead && SELLER_OWN_[action]) assertSellerOwns_(who, params);
   /* Set Opening Stock (b376): a region of their own, one of their events, or
      a Season Lead's own season. Never the whole tour or Global Level. */
   if (action === 'openStock') {

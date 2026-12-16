@@ -2419,7 +2419,7 @@ input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-
 .pp-row.pp-head{cursor:default;font-weight:700;color:var(--muted);font-size:12px;letter-spacing:.3px;text-transform:uppercase;padding-top:9px}
 .pp-row.pp-head:hover{background:none}
 .pp-row.pp-sub{padding-left:28px}
-.pp-row.pp-event{padding-left:44px}
+.pp-row.pp-event,.pp-row.pp-holder,.pp-row.pp-newsw{padding-left:44px}.pp-row.pp-newsw{color:var(--saffron-d);font-weight:600}   /* b427 */
 .pp-row:hover{background:#FFF3E4}
 .pp-row.on{background:var(--plum);color:var(--gold-l)}
 .pp-row.on .pp-tag{color:var(--gold-l)}
@@ -2910,7 +2910,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b426</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b427</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="bell" id="bellBtn" type="button" title="Notifications" aria-label="Notifications" style="display:none"><span aria-hidden="true">🔔</span><span class="bell-n" id="bellN" hidden></span></button>
@@ -3417,6 +3417,14 @@ const secExtra = () => SECTIONS_ON ? CATS.filter(k=>k!=='big' && k!=='aotm' && k
 /* Finance's "worked out from a rate" flag for a figure: eBb, eAv, eOt, eS_xxx. */
 const finEK = k => 'e' + k[0].toUpperCase() + k.slice(1);
 const secRank = b => { const i = CATS.indexOf(catOfBook(b)); return i < 0 ? 0 : i; };
+/* b427 (Gita, 16 Dec: "anytime all books are listed they should be listed by type (Big Books,
+   Adventures, etc.) and then they should be grouped by language"): by section, then by language
+   (English first, then A to Z), each keeping the order it had. */
+const langKey = b => { const l = bookLang(b).lang.toLowerCase(); return !l || l==='english' ? '' : l; };
+function byKindLang(list){
+  return list.map((b,i)=>({b,i,r:secRank(b),l:langKey(b)}))
+    .sort((x,y)=>x.r-y.r || (x.l===y.l ? 0 : x.l < y.l ? -1 : 1) || x.i-y.i).map(x=>x.b);
+}
 
 /* ---- Languages (b221) ----
    The same title comes in several languages: Sri Radha in English, Russian,
@@ -4523,6 +4531,13 @@ function isAdmin(){ return !SHARE_KEY && (STATE ? (STATE.role||'admin')==='admin
 const isAllSales = () => !!(STATE && STATE.allSales && isAdmin());
 const isUniv = () => isAdmin() && !isAllSales();
 function isSeller(){ return STATE && STATE.role==='seller'; }
+/* b427 (Gita, 16 Dec, practice): someone with seller permissions only (not an Event Lead) edits and
+   deletes only the sales they made. The server checks too. */
+function saleIsMine(x){
+  if(!PRACTICE || !isSeller() || (STATE && STATE.eventLead)) return true;
+  const ms = x && x._bundle ? (x._members||[]) : [x];
+  return ms.every(m=>m && isMine(m));
+}
 function hideMoney(){ return !!(STATE && STATE.hideMoney); }
 /* The Inventory role (b360, Gita chose on a card: given per region): books only,
    never money and no selling. The server enforces it; the page just doesn't offer it. */
@@ -5750,7 +5765,7 @@ function stockReqModal(){
   if(!targets.length){ toast('There is nowhere above this place to ask.', true); return; }
   const r = regionById(regionOfLoc(loc));
   const carried = carriedIds(r);
-  const books = inStockOrder((STATE.books||[]).filter(b=>!b.partnerId && (!carried || carried.has(b.id))));
+  const books = byKindLang(inStockOrder((STATE.books||[]).filter(b=>!b.partnerId && (!carried || carried.has(b.id)))));
   openModal(`${mHead('Request More Stock')}
     <div class="m-body">
       <div class="hint">For <b>${esc(locName(loc))}</b>. The place you ask is notified, and you are told when they send it.</div>
@@ -8881,10 +8896,10 @@ function logItemHTML(x, opts){
         ${owedBack>0?`<button class="btn btn-gold btn-xs" data-act="gavechange" data-id="${esc(x.saleId)}">Gave change</button>`:''}
         ${awaiting?`<button class="btn btn-green btn-xs" data-act="deliver" ${idAttr}>Deliver</button>`:''}
         ${usdBtn}
-        ${x._bundle
+        ${!saleIsMine(x) ? '' : x._bundle
           ? `<button class="btn btn-ghost btn-xs" data-act="editbundle" data-bundle="${x.bundle}">Edit</button>`
           : `<button class="btn btn-ghost btn-xs" data-act="editsale" data-id="${x.saleId}">Edit</button>`}
-        <button class="btn btn-danger btn-xs" data-act="delsale" ${idAttr}>Delete</button>
+        ${saleIsMine(x) ? `<button class="btn btn-danger btn-xs" data-act="delsale" ${idAttr}>Delete</button>` : ''}
       </span>
     </div>
     ${needsRow2?`<div class="li-row2">${r2.join('')}</div>`:''}
@@ -9956,7 +9971,7 @@ function myCash(){
   handoversHere().filter(h=>handoverIsMine(h) && h.status==='waiting').forEach(h=>waiting.push(h));
   return { taken, done, waiting, withMe };
 }
-/* The top tiles for a Seller: their own books and their own cash, never the event's totals. */
+/* The top tiles for a Seller: their own books and their own cash (b427, practice: and the whole event's books sold). */
 function sellerTilesHTML(){
   const mine = scopedSales().filter(isMine);
   const c = bookCounts(mine.filter(x=>x.bookId));
@@ -9967,6 +9982,11 @@ function sellerTilesHTML(){
     <div class="tcard"><div class="label">My sales</div>
       <div class="value">${c.sold}<span class="value-lbl">sold</span>${c.pre?`<span class="value-pre">${preNote(c)}</span>`:''}</div>
       <div class="sub">${giftNote(c) || (myName() ? 'by ' + esc(myName()) : '&nbsp;')}</div></div>
+    ${PRACTICE ? (()=>{ /* b427 (Gita, 16 Dec, practice): the books sold here by everyone selling, beside their own. */
+      const all = bookCounts(scopedSales().filter(x=>x.bookId && !isPartnerSale(x)));
+      return `<div class="tcard"><div class="label">${CUR_LEVEL==='event' ? 'Whole event' : 'Everyone here'}</div>
+      <div class="value">${all.sold}<span class="value-lbl">sold</span>${all.pre?`<span class="value-pre">${preNote(all)}</span>`:''}</div>
+      <div class="sub">by everyone selling${CUR_LEVEL==='event' ? ' at this event' : ' here'}</div></div>`; })() : ''}
     <div class="tcard usd"><div class="label">My cash</div>
       <div class="value my-cash">${withMe ? esc(Object.keys(cash.withMe).filter(c=>Math.abs(cash.withMe[c]) > 0.004).sort().map(c=>cashTrim(cash.withMe[c],c)).join(' · ') || withMe) : '—'}</div>
       <div class="sub">${cash.waiting.length ? cash.waiting.map(h=>`${esc(moneyLine(h.amounts))} waiting for ${esc(h.toName||'the Event Lead')} to confirm`).join('<br>') : 'cash you collected and still hold'}
@@ -12676,7 +12696,7 @@ function ccDests(loc){
 function ccFormHTML(loc){
   // A title already short in the count is the gap being reconciled, not books to count again.
   const short = new Set(reconOpen(loc).filter(r=>r.kind==='book' && r.counted < r.expected).map(r=>r.bookId));
-  const titles = shelfBooks().filter(b=>invQty(loc, b.id) > 0 && !short.has(b.id));
+  const titles = byKindLang(shelfBooks()).filter(b=>invQty(loc, b.id) > 0 && !short.has(b.id));
   if(!titles.length) return '';
   const dests = ccDests(loc), last = reconCountRow(loc);
   const wh = isWarehouseLoc(loc);
@@ -12777,7 +12797,7 @@ function loadsModal(loc, counts){
     <optgroup label="Sub-warehouses">${holders.map(h=>`<option value="${esc(h.holderId)}" ${L.dest===h.holderId?'selected':''}>${esc(h.name)}${h.phone ? ' · ' + esc(h.phone) : ''}</option>`).join('')}
       <option value="__newsw" ${L.dest==='__newsw'?'selected':''}>＋ New sub-warehouse…</option></optgroup>
     ${evDests.length ? `<optgroup label="Other events">${evDests.map(e=>`<option value="${esc(e.eventId)}" ${L.dest===e.eventId?'selected':''}>${esc(e.name)}</option>`).join('')}</optgroup>` : ''}`;
-  const titles = shelfBooks().filter(b=>invQty(loc, b.id) > 0);
+  const titles = byKindLang(shelfBooks().filter(b=>invQty(loc, b.id) > 0));   // b427: by type, then language
   if(!titles.length){ toast('There are no books here to send.'); return; }
   /* b424 (Gita, 14 Dec): laid out like Transfer Existing Stock. The total to
      transfer is what was counted (or, without a count, what is here); each
@@ -22450,15 +22470,38 @@ function stockPlaces(){
                        : (STATE.allEvents||[]).filter(e=>e.regionId===r.regionId);
       evs.filter(e=>!e.closedAt).forEach(e=>out.push({kind:'event', seasonId:s.seasonId,
         seasonName:s.name, regionId:r.regionId, loc:e.eventId, name:e.name, regionName:r.name}));
+      /* b427 (Gita, 16 Dec: "I need to be able to add sub-warehouses when I bring the stock in" /
+         "the ability to add a sub-warehouse at any time"): the region's sub-warehouses are places
+         too, and a new one can be made from the list. Practice. */
+      if(SW_ANY_ON && here && r.regionId!==HQ_REGION){
+        holdersOf(r.regionId).filter(h=>!h.archived).forEach(h=>out.push({kind:'holder', seasonId:s.seasonId, seasonName:s.name,
+          regionId:r.regionId, loc:h.holderId, name:h.name, regionName:r.name}));
+        out.push({kind:'newsw', seasonId:s.seasonId, seasonName:s.name, regionId:r.regionId, loc:'__newsw:' + r.regionId,
+          name:'＋ New sub-warehouse in ' + r.name, regionName:r.name});
+      }
     });
   });
   return out;
+}
+const SW_ANY_ON = PRACTICE;
+/* Making a sub-warehouse from a place list (b427): asks the devotee's name, saves it, and hands
+   back the new place. */
+async function newSwPlace(p, places){
+  const name = String(await askText('New sub-warehouse in ' + p.regionName, 'Name of the devotee keeping the books', '', 'Add') || '').replace(/\s+/g,' ').trim();
+  if(!name) return null;
+  const holderId = 'hd_' + Math.random().toString(36).slice(2,10);
+  // Saved in the background, so the window it was made from stays open.
+  commit({action:'saveHolder', newHolderId:holderId, regionId:p.regionId, name, phone:''},
+    st=>{ (st.holders=st.holders||[]).push({holderId, regionId:p.regionId, name, phone:'', note:''}); }, 'Sub-warehouse added: ' + name, {keepOpen:true});
+  const np = {kind:'holder', seasonId:p.seasonId, seasonName:p.seasonName, regionId:p.regionId, loc:holderId, name, regionName:p.regionName};
+  places.splice(places.indexOf(p), 0, np);
+  return np;
 }
 function placeLabel(p){
   if(!p) return '';
   if(p.seasonId===HQ_ID) return p.kind==='season' ? 'Global Level' : 'Delhi Warehouse';
   const season = (STATE.seasons||[]).length>1 && p.seasonName ? ' ('+p.seasonName+')' : '';
-  return (p.kind==='event' ? p.name+' — '+p.regionName : p.name) + season;
+  return (p.kind==='event' ? p.name+' — '+p.regionName : p.kind==='holder' ? p.name+' (sub-warehouse) — '+p.regionName : p.name) + season;
 }
 
 /* A searchable, indented list of places. Typing narrows it; a season or region
@@ -22492,13 +22535,14 @@ function bindPlacePicker(id, places, value, onPick){
     list.innerHTML = rows.length ? rows.map(p=> p.kind==='season'
       ? `<div class="pp-season">${esc(p.name)}</div>`
       : `<div class="pp-row pp-${p.kind}${cur&&cur.loc===p.loc?' on':''}" data-loc="${esc(p.loc)}">${esc(p.name)}${
-          p.kind==='region'?'<span class="pp-tag">warehouse</span>':''}</div>`).join('')
+          p.kind==='region'?'<span class="pp-tag">warehouse</span>':p.kind==='holder'?'<span class="pp-tag">sub-warehouse</span>':''}</div>`).join('')
       : `<div class="pp-empty">Nothing matches. Add it with the link below.</div>`;
     list.hidden = false;
   }
-  function pick(loc){
-    const p = places.find(x=>x.kind!=='season' && x.loc===loc);
+  async function pick(loc){
+    let p = places.find(x=>x.kind!=='season' && x.loc===loc);
     if(!p) return;
+    if(p.kind==='newsw'){ list.hidden = true; p = await newSwPlace(p, places); if(!p) return; }
     cur = p; inp.value = placeLabel(p); list.hidden = true; inp.blur();
     onPick(p);
   }
@@ -22567,9 +22611,9 @@ function stockBooks(ctx){
   if(!order.length) order = asIdList(st.seasonBookOrder);
   /* Then your own order for stock, set in ⇅ Stock Title Order, apart from the
      shelf's (b312, Gita: "adding stock and selling are two different things"). */
-  if(!order.length) return inStockOrder(list);
+  if(!order.length) return byKindLang(inStockOrder(list));
   const rank = {}; order.forEach((id,i)=>{ rank[id]=i; });
-  return inStockOrder(byRank(list, rank));
+  return byKindLang(inStockOrder(byRank(list, rank)));
 }
 function otherBooks(ctx){
   const on = new Set(stockBooks(ctx).map(b=>b.id));
@@ -22856,7 +22900,10 @@ function stockTitles(ctx){
     if(!map.has(k)) map.set(k, {key:k, base:bookLang(b).base, cat:catOfBook(b), partnerId:b.partnerId||'', books:[]});
     map.get(k).books.push(b);
   });
-  return [...map.values()];
+  // b427: by type first (Big Books, Adventures…), each title's languages English first.
+  const cr = c => { const i = CATS.indexOf(c); return i < 0 ? 0 : i; };
+  return [...map.values()].map((g,i)=>({g,i})).sort((x,y)=>cr(x.g.cat)-cr(y.g.cat) || x.i-y.i)
+    .map(x=>Object.assign(x.g, {books: byKindLang(x.g.books)}));
 }
 /* A list pasted from a spreadsheet, or a CSV file, for Add Stock (b258,
    practice): one title per line with its number, in any column order —
@@ -23824,7 +23871,7 @@ function addNewPlaceModal(then){
       });
     }
     if(kind==='event'){
-      const regions = stockPlaces().filter(p=>p.kind!=='event');
+      const regions = stockPlaces().filter(p=>p.kind!=='event' && p.kind!=='holder' && p.kind!=='newsw');
       step.innerHTML = `<div class="field"><label>Which region is the event in?</label>
           ${placePickerHTML('anRegion')}</div>
         <button type="button" class="btn btn-primary" id="anGo">Continue</button>`;
@@ -25906,7 +25953,7 @@ function shipCountModal(id){
   const x = (STATE.shipments||[]).find(v=>v.shipId===id);
   if(!x) return;
   const from = regionById(x.fromRegion);
-  const rows = shelfBooks().map(b=>({b, n:invQty(id,b.id)}));
+  const rows = byKindLang(shelfBooks()).map(b=>({b, n:invQty(id,b.id)}));
 
   openModal(`
     ${mHead('Correct Contents')}
@@ -26141,7 +26188,8 @@ function stockRepCalc(sc, ov, date){
     const o = has(O, b) ? Number(O[b]) : (autoO[b]||0), l = has(L, b) ? Number(L[b]) : (autoL[b]||0);
     return {b, name:(bookById(b)||{}).name || b, cat:catOf(b), autoO:autoO[b]||0, autoL:autoL[b]||0, o, l, eo:has(O, b), el:has(L, b),
       brought:o + l, sold:sold[b]||0, gifts:gifts[b]||0, sent:sent[b]||0, left:left[b]||0};
-  }).sort((a, b)=>bookAZ(bookById(a.b)||{}, bookById(b.b)||{}));
+  }).sort((a, b)=>{ const x = bookById(a.b)||{}, y = bookById(b.b)||{}, lx = langKey(x), ly = langKey(y);   // b427: language, then A to Z
+    return lx===ly ? bookAZ(x, y) : lx < ly ? -1 : 1; });
   const zero = () => ({brought:0, sold:0, gifts:0, sent:0, left:0, o:0, l:0});
   const kinds = {}; CATS.forEach(k=>{ kinds[k] = zero(); });
   const all = zero();
@@ -26506,7 +26554,7 @@ function holdersModal(){
   if(!season && !reg) return;
   const list = season ? (STATE.holders||[]) : holdersOf(reg.regionId);
   const row = h => {
-    const books = shelfBooks().map(b=>({b,n:invQty(h.holderId,b.id)})).filter(r=>r.n>0);
+    const books = byKindLang(shelfBooks()).map(b=>({b,n:invQty(h.holderId,b.id)})).filter(r=>r.n>0);
     const total = books.reduce((t,r)=>t+r.n,0);
     return `<div class="sh-card">
       <div class="sh-top">
@@ -27037,8 +27085,8 @@ function transferStockModal(opts){
   function books(srcs){
     const order = stockBooks(fromCtx).map(b=>b.id);
     const rank = id => { const i = order.indexOf(id); return i<0 ? 1e6 : i; };
-    return (fromCtx.st.books||[]).filter(b=>srcs.some(s=>fromCtx.qty(s.loc,b.id)>0))
-      .sort((a,b)=>rank(a.id)-rank(b.id));
+    return byKindLang((fromCtx.st.books||[]).filter(b=>srcs.some(s=>fromCtx.qty(s.loc,b.id)>0))
+      .sort((a,b)=>rank(a.id)-rank(b.id)));
   }
   /* Sub-warehouses for an event's books: the region's existing ones, then any
      new ones added here. Two empty ones to start if the region has none. */
