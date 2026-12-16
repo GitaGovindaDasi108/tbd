@@ -1,4 +1,4 @@
-/* Optional, needs Playwright + Chromium: node test/browser-b427.js
+/* Optional, needs Playwright + Chromium: node test/browser-b428.js
    b428 (Gita, 16 Dec evening): Transfer Sales for a region with no events, Request More Stock with every title, Currency Options tick boxes, receipt PDF from the tap, Stock Report WhatsApp, Add Multiple Warehouses, the travel question on every transfer, the region's events first, saved contacts, the practice menu colour, Finance figures that fit. */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){
   return require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'); } })();
@@ -133,14 +133,12 @@ const API = 'http://api.test/';
       t.push([tag + ': …unticking every one is refused', /Tick at least one/.test(await pg.evaluate(() => $('#modalErr').textContent))]);
       await pg.evaluate(() => { document.querySelectorAll('#modal .co-tick input').forEach(i => { i.checked = true; }); $('#coSave').click(); }); await pg.waitForTimeout(600);
     } else await pg.evaluate(() => closeModal());
-    // 4. Receipt PDF: made when the receipt opens, sent straight from the tap.
-    await pg.evaluate(() => { navigator.canShare = () => false; window.__open = []; window.open = (u) => { window.__open.push(u); return {}; }; receiptModal('SO1'); });
-    await pg.waitForTimeout(3000);
+    // 4. Receipt PDF (b429: one Share Receipt button; with no share menu the PDF is saved in the same tap).
+    await pg.evaluate(() => { navigator.canShare = () => false; receiptModal('SO1'); });
     const dl = pg.waitForEvent('download', { timeout: 5000 }).catch(() => null);
-    await pg.evaluate(() => document.querySelector('[data-srx="wa"]').click());
+    await pg.evaluate(() => document.querySelector('[data-srx="share"]').click());
     const d = await dl;
-    const op = await pg.evaluate(() => window.__open.slice());
-    t.push([tag + ': WhatsApp PDF saves the PDF and opens WhatsApp in the same tap (' + (d && d.suggestedFilename()) + ')', !!d && /\.pdf$/.test(d.suggestedFilename()) && op.length === 1 && /^https:\/\/wa\.me\//.test(op[0])]);
+    t.push([tag + ': Share Receipt saves the PDF in the same tap where there is no share menu (' + (d && d.suggestedFilename()) + ')', !!d && /\.pdf$/.test(d.suggestedFilename())]);
     await pg.evaluate(() => closeModal());
     // 6. Stock Report Send = a WhatsApp link.
     await pg.evaluate(() => stockReportModal()); await pg.waitForTimeout(300);
@@ -152,7 +150,7 @@ const API = 'http://api.test/';
     t.push([tag + ': "Add Multiple Warehouses" is on the region warehouse', await pg.evaluate(() => { const b = $('#invHeading .tl-split'); return !!b && !b.hidden && b.getClientRects().length > 0; })]);
     t.push([tag + ': …the Inventory heading fits', await pg.evaluate(() => { const h = $('#invHeading'); return h.scrollWidth <= h.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1; })]);
     await pg.evaluate(() => $('#invHeading .tl-split').click()); await pg.waitForTimeout(1200);
-    t.push([tag + ': …it opens the split, with Isvara and room for more', await pg.evaluate(() => /Add Multiple Warehouses/.test($('#modal h3').textContent) && /Isvara/.test($('#xfBody').innerText) && !!$('#xfAddSw') && !$('#xfStorage'))]);
+    t.push([tag + ': …it opens the split, with Isvara and room for more', await pg.evaluate(() => /Sub-Warehouses/.test($('#modal h3').textContent) && /Isvara/.test($('#xfBody').innerText) && !!$('#xfAddSw') && !$('#xfStorage'))]);
     t.push([tag + ': …it fits', await fits(pg)]);
     await pg.screenshot({ path: shot('split-' + w) });
     if (w === 1150) {

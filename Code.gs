@@ -250,7 +250,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b428';
+var SERVER_BUILD = 'b429';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -11802,11 +11802,15 @@ function movesById_() {
 
 /* Reverse a set of stock movements together: all checked first, then all done,
    so an undo never leaves half its books behind. */
-function undoMoves_(ids) {
+function undoMoves_(ids, cascade) {
   var want = {}; ids.forEach(function (id) { want[String(id)] = 1; });
   var rows = objectsOf_('_stockmoves');
   var hit = rows.filter(function (m) { return want[String(m.id)]; });
   if (!hit.length) throw new Error('Those movements are no longer in the record — nothing to undo.');
+  /* b429 (Gita, 16 Dec, practice): "if something is deleted back to the level of a transfer (even if the
+     book was sold), everything following that transfer should be deleted." What has since been sold or
+     moved on from where these books went is taken back first, newest first, as much as is needed. */
+  if (cascade && CASCADE_ON_) cascadeClear_(hit, want);
   var map = loadInvMap_();
   var need = {};
   hit.forEach(function (m) {
@@ -11829,6 +11833,81 @@ function undoMoves_(ids) {
   saveInvMap_(map);
   dbDelete_('_stockmoves', function (m) { return !!want[String(m.id)]; });
   markDirtyAll_();
+  dropShipCosts_(hit.map(function (m) { return String(m.id); }), '');
+}
+var CASCADE_ON_ = false;
+function setCascadeOn_(v) { CASCADE_ON_ = !!v; }
+var _cascadeLog = [];
+var msOf_ = function (t) { var n = new Date(t).getTime(); return isNaN(n) ? 0 : n; };
+function cascadeClear_(hit, want) {
+  var need = {}, since = {};
+  hit.forEach(function (m) {
+    var q = Math.round(Number(m.qty) || 0), kind = String(m.kind);
+    if (!(kind === 'TRANSFER' || (kind === 'ADJUST' && q > 0))) return;
+    var k = m.toLoc + '||' + m.bookId; need[k] = (need[k] || 0) + q;
+    since[k] = Math.min(since[k] === undefined ? Infinity : since[k], msOf_(m.ts));
+  });
+  Object.keys(need).forEach(function (k) {
+    var bits = k.split('||'), loc = bits[0], b = bits[1];
+    var short = need[k] - getQty_(loadInvMap_(), loc, b);
+    if (short <= 0) return;
+    var t0 = since[k];
+    var later = [];
+    objectsOf_('_stockmoves').forEach(function (m) {
+      if (want[String(m.id)] || String(m.bookId) !== b || msOf_(m.ts) < t0) return;
+      var q = Math.round(Number(m.qty) || 0);
+      if (String(m.kind) === 'TRANSFER' && String(m.fromLoc) === loc && q > 0) later.push({ kind: 'move', t: msOf_(m.ts), m: m, q: q });
+      if (String(m.kind) === 'ADJUST' && String(m.toLoc) === loc && q < 0) later.push({ kind: 'move', t: msOf_(m.ts), m: m, q: -q });
+    });
+    objectsOf_('_sales').forEach(function (x) {
+      if (String(x.location) !== loc || String(x.bookId) !== b || msOf_(x.ts) < t0) return;
+      if (String(x.type) !== 'SALE' || restoreLocOf_(x) !== loc) return;
+      later.push({ kind: 'sale', t: msOf_(x.ts), x: x, q: 1 });
+    });
+    later.sort(function (a, c) { return c.t - a.t; });
+    for (var i = 0; i < later.length && short > 0; i++) {
+      var it = later[i];
+      if (it.kind === 'sale') {
+        doDeleteSale({ saleId: it.x.saleId });
+        _cascadeLog.push('a sale of ' + bookName_(b) + ' at ' + locLabel_(loc) + (it.x.name ? ' (' + it.x.name + ')' : ''));
+      } else {
+        undoMoves_([String(it.m.id)], true);
+        markMovesUndone_([String(it.m.id)]);
+        _cascadeLog.push(String(it.m.kind) === 'ADJUST' ? it.q + ' × ' + bookName_(b) + ' taken off at ' + locLabel_(loc)
+          : 'the transfer of ' + it.q + ' × ' + bookName_(b) + ' from ' + locLabel_(loc) + ' to ' + locLabel_(it.m.toLoc));
+      }
+      short -= it.q;
+    }
+  });
+}
+/* A later movement taken back by a cascade: its own Activity Log line shows as undone too. */
+function markMovesUndone_(ids) {
+  if (!dbHas_('_activity')) return;
+  objectsOf_('_activity').forEach(function (e) {
+    var ms = String(e.moves || '').split(',').filter(Boolean);
+    if (!ms.some(function (i) { return ids.indexOf(i) >= 0; })) return;
+    var gone = String(e.undoneParts || '').split(',').filter(Boolean);
+    ids.forEach(function (i) { if (ms.indexOf(i) >= 0 && gone.indexOf(i) < 0) gone.push(i); });
+    var set = { undoneParts: gone.join(',') };
+    if (ms.every(function (i) { return gone.indexOf(i) >= 0; })) { set.undoneAt = new Date(); set.undoneBy = _cashBy || ''; }
+    dbUpdate_('_activity', lastOnly_('_activity', { id: e.id }), set);
+  });
+}
+/* b429 (Gita, 16 Dec): "If a transfer logs a shipping cost, and the transfer is deleted, the shipping
+   cost should also be deleted." Costs tied to these movements (bookLink tx 'm:<prefix>') or to this
+   shipment (bookLink ship) go with them. */
+var _shipCostsGone = 0;
+function dropShipCosts_(moveIds, shipId) {
+  if (!dbHas_('_expenses')) return;
+  var gone = objectsOf_('_expenses').filter(function (x) {
+    var L = null; try { L = typeof x.bookLink === 'string' ? JSON.parse(x.bookLink || 'null') : x.bookLink; } catch (e) { L = null; }
+    if (!L) return false;
+    if (shipId && String(L.k) === 'ship' && String(L.sh) === String(shipId)) return true;
+    if (String(L.k) !== 'tx' || !/^m:/.test(String(L.src || ''))) return false;
+    var pre = String(L.src).slice(2);
+    return moveIds.some(function (id) { return id.indexOf(pre + '_') === 0; });
+  });
+  gone.forEach(function (x) { dbDelete_('_expenses', { id: x.id }); _shipCostsGone++; });
 }
 
 /* Undo one line of a multi-line entry. When the last line goes, the entry
@@ -11866,7 +11945,8 @@ function doUndoActivityPart(p, who) {
     }
   }
   var gonePrev = gone.slice();
-  undoMoves_((line.ids || [part]).filter(function (i) { return gonePrev.indexOf(i) < 0; }));
+  _cascadeLog = []; _shipCostsGone = 0;
+  undoMoves_((line.ids || [part]).filter(function (i) { return gonePrev.indexOf(i) < 0; }), !!p.cascade);
   gone.push(part);
   (line.ids || []).forEach(function (i) { if (gone.indexOf(i) < 0) gone.push(i); });
   var set = { undoneParts: gone.join(',') };
@@ -11877,11 +11957,17 @@ function doUndoActivityPart(p, who) {
   dbUpdate_('_activity', mine, set);
   dbInsert_('_activity', { id: 'A' + Utilities.getUuid().replace(/-/g, '').slice(0, 10), ts: new Date(),
     season: String(e.season || ''), who: _cashBy || '', action: 'undoActivity',
-    text: 'Undid one line: ' + String(line.text), locs: String(e.locs || ''), regions: String(e.regions || ''),
+    text: 'Undid one line: ' + String(line.text) + cascadeWords_(), locs: String(e.locs || ''), regions: String(e.regions || ''),
     moves: '', undo: '', undoneAt: '', undoneBy: '', parts: '', undoneParts: '' });
   return 'undone';
 }
 
+function cascadeWords_() {
+  var w = '';
+  if (_cascadeLog.length) w += '. Also taken back: ' + _cascadeLog.join('; ');
+  if (_shipCostsGone) w += '. Its shipping cost' + (_shipCostsGone > 1 ? 's were' : ' was') + ' deleted too';
+  return w;
+}
 function doUndoActivity(p, who) {
   var id = String(p.id || '');
   if (!dbHas_('_activity')) throw new Error('That entry is no longer in the log.');
@@ -11901,15 +11987,17 @@ function doUndoActivity(p, who) {
   }
 
   var goneParts = String(e.undoneParts || '').split(',').filter(Boolean);
-  if (u.type === 'moves') undoMoves_((u.ids || []).filter(function (x) { return goneParts.indexOf(String(x)) < 0; }));
+  _cascadeLog = []; _shipCostsGone = 0;
+  if (u.type === 'moves') undoMoves_((u.ids || []).filter(function (x) { return goneParts.indexOf(String(x)) < 0; }), !!p.cascade);
   else if (u.type === 'ship') {
     var s = shipmentById_(u.shipId);
     if (!s) throw new Error('That shipment is already gone.');
     if (s.status !== 'IN_TRANSIT') throw new Error('Some of it has already arrived — undo those arrivals first.');
     doDeleteShipment({ shipId: u.shipId });
+    dropShipCosts_([], u.shipId);
   }
   else if (u.type === 'receive') {
-    undoMoves_(u.ids || []);
+    undoMoves_(u.ids || [], !!p.cascade);
     // Back on the road: in transit again, or partly delivered if other copies had arrived.
     var sp = shipmentById_(u.shipId);
     if (sp) {
@@ -11968,7 +12056,7 @@ function doUndoActivity(p, who) {
   dbUpdate_('_activity', lastOnly_('_activity', { id: id }), { undoneAt: new Date(), undoneBy: _cashBy || '' });
   dbInsert_('_activity', { id: 'A' + Utilities.getUuid().replace(/-/g, '').slice(0, 10), ts: new Date(),
     season: String(e.season || ''), who: _cashBy || '', action: 'undoActivity',
-    text: 'Undid: ' + String(e.text || ''), locs: String(e.locs || ''), regions: String(e.regions || ''),
+    text: 'Undid: ' + String(e.text || '') + cascadeWords_(), locs: String(e.locs || ''), regions: String(e.regions || ''),
     moves: '', undo: '', undoneAt: '', undoneBy: '' });
   return 'undone';
 }

@@ -133,6 +133,7 @@ header.masthead{
 .sq-list{max-height:min(46vh,380px);overflow:auto;border:1px solid #EADFCB;border-radius:10px;margin-top:6px}
 .sq-row{display:flex;align-items:center;gap:10px;padding:6px 10px;border-bottom:1px solid #F1E9DA;min-width:0}
 .sq-row:last-child{border-bottom:0}.sq-row[hidden]{display:none}
+.lang-sub{font-size:12px;font-weight:600;color:var(--plum);padding:6px 10px 2px 14px}.lang-sub[hidden]{display:none}
 .sq-sec{position:sticky;top:0;z-index:1;background:#FBF6EC;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);padding:6px 10px;border-bottom:1px solid #F1E9DA}.sq-sec[hidden]{display:none}
 .sq-name{flex:1 1 auto;min-width:0;font-size:13.5px;overflow-wrap:anywhere}
 .sq-q{flex:0 0 72px;width:72px;text-align:right}
@@ -1929,6 +1930,8 @@ body.sn-open .sn-group:not(.shut) .sn-items{display:block}
 .sn-solo .sn-item{font-weight:400;color:var(--plum)}
 .m-foot:empty{display:none}
 /* b428 (Gita, 16 Dec, chose "Soft sage green" on a card): the practice app's side menu has its own colour. */
+/* b429 (Gita, 16 Dec: "make the practice heading not orange, but another color"); colour chosen on a card. */
+html.practice body:not(.fin-mode) header.masthead{background:linear-gradient(180deg,#738F4A 0%,#5E7A3A 55%,#4B6330 100%)}
 html.practice .side-nav{background:#E8F0D2;border-right-color:#C9D6AE}
 html.practice .side-nav .sn-gh:hover,html.practice .side-nav .sn-item:hover{background:#D9E5BE}
 html.practice .side-nav .sn-foot,html.practice .side-nav .sn-solo{border-color:#C9D6AE}
@@ -2600,7 +2603,7 @@ table.srep thead th{white-space:normal;line-height:1.15;vertical-align:bottom}
 #toast.editing{pointer-events:auto}
 /* Receipts (b393, practice) */
 #toast.srx-toast{pointer-events:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;width:max-content}
-.co-ticks{display:flex;flex-wrap:wrap;gap:6px 18px;margin:4px 0 6px}.co-tick{display:inline-flex;align-items:center;gap:6px;font-weight:400;color:inherit;text-transform:none;letter-spacing:0;font-size:15px;cursor:pointer}
+.co-ticks{display:flex;flex-wrap:wrap;gap:6px 18px;margin:4px 0 6px}.co-tick,.field .co-tick{display:inline-flex;align-items:center;gap:6px;font-weight:400;color:inherit;text-transform:none;letter-spacing:0;font-size:15px;cursor:pointer}
 .srx-tbtn{background:#FFF3DE;color:var(--plum);border:0;border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer}
 .srx-card{box-sizing:border-box;min-width:0;width:100%;background:#fff;border:1px solid var(--line,#e5dccd);border-radius:10px;padding:14px 16px;max-width:420px;margin:0 auto}
 .srx-title{font-size:18px;font-weight:700;text-align:center;margin-bottom:10px}
@@ -2916,7 +2919,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b428</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b429</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="bell" id="bellBtn" type="button" title="Notifications" aria-label="Notifications" style="display:none"><span aria-hidden="true">🔔</span><span class="bell-n" id="bellN" hidden></span></button>
@@ -3033,7 +3036,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
     <section class="panel" data-fold="inventory">
       <h2 id="invHeading" class="inv-h2">Inventory
         <button class="btn btn-ghost btn-xs tl-btn no-edit" data-act="xfer" hidden title="Move books from here to another place">⇄ Transfer Existing Stock</button>
-        <button class="btn btn-ghost btn-xs tl-btn tl-split no-edit" data-act="splitwh" hidden title="Split this warehouse's stock into sub-warehouses, each kept by a devotee">🏠 Add Multiple Warehouses</button>
+        <button class="btn btn-ghost btn-xs tl-btn tl-split no-edit" data-act="splitwh" hidden title="Split this warehouse's stock into sub-warehouses, each kept by a devotee">+ Sub-Warehouse</button>
         <button class="btn btn-gold btn-sm qr-btn" data-act="qr">📱 Digital Payment QRs</button>
         <button class="btn btn-gold btn-sm sec-rep" data-act="report" data-part="inventory"
           title="Copy the shelf for WhatsApp">📋</button></h2>
@@ -3428,6 +3431,17 @@ const secRank = b => { const i = CATS.indexOf(catOfBook(b)); return i < 0 ? 0 : 
    Adventures, etc.) and then they should be grouped by language"): by section, then by language
    (English first, then A to Z), each keeping the order it had. */
 const langKey = b => { const l = bookLang(b).lang.toLowerCase(); return !l || l==='english' ? '' : l; };
+/* b429 (Gita, 16 Dec: "Big Books has a title, and then underneath the title, the language has a
+   subtitle, then under that subtitle, the books in that language"): one section's titles, by language,
+   each language under its own small heading. Titles that name no language come first, unheaded. */
+function langGroupsHTML(list, row, cls){
+  const lab = b => bookLang(b).lang || '';
+  const sorted = list.map((b,i)=>({b,i,k:langKey(b),l:lab(b)})).sort((x,y)=>(x.k===y.k ? 0 : x.k < y.k ? -1 : 1) || (x.l===y.l ? 0 : !x.l ? -1 : !y.l ? 1 : 0) || x.i-y.i);
+  let cur = null;
+  return sorted.map(x=>{ let h = '';
+    if(x.l && x.l!==cur) h = `<div class="lang-sub no-edit${cls ? ' ' + cls : ''}">${esc(x.l)}</div>`;
+    cur = x.l; return h + row(x.b); }).join('');
+}
 function byKindLang(list){
   return list.map((b,i)=>({b,i,r:secRank(b),l:langKey(b)}))
     .sort((x,y)=>x.r-y.r || (x.l===y.l ? 0 : x.l < y.l ? -1 : 1) || x.i-y.i).map(x=>x.b);
@@ -5765,7 +5779,7 @@ function sqRows(books){
   const groups = CATS.map(k=>({k, list:books.filter(b=>catOfBook(b)===k)})).filter(g=>g.list.length);
   const row = b=>`<div class="sq-row" data-name="${esc(fold(b.name))}"><span class="sq-name">${esc(b.name)}</span>
           <input type="number" min="0" step="1" inputmode="numeric" class="sq-q" data-b="${esc(b.id)}" placeholder="0" aria-label="${esc(b.name)}"></div>`;
-  return groups.map(g=>(groups.length>1 ? `<div class="sq-sec no-edit" data-sec="${esc(g.k)}">${esc(CAT_SHORT[g.k]||'')}</div>` : '') + g.list.map(row).join('')).join('');
+  return groups.map(g=>(groups.length>1 ? `<div class="sq-sec no-edit" data-sec="${esc(g.k)}">${esc(CAT_SHORT[g.k]||'')}</div>` : '') + langGroupsHTML(g.list, row, 'sq-lang')).join('');
 }
 function stockReqModal(){
   const loc = CUR_LOC, targets = stockReqTargets(loc);
@@ -5787,8 +5801,10 @@ function stockReqModal(){
   $('#sqFind').addEventListener('input', ()=>{ const q = fold($('#sqFind').value.trim());
     document.querySelectorAll('#sqList .sq-row').forEach(row=>{ row.hidden = !!q && !row.dataset.name.includes(q); });
     // A section heading hides when none of its titles match the search.
-    document.querySelectorAll('#sqList .sq-sec').forEach(h=>{ let n = h.nextElementSibling, any = false;
-      while(n && !n.classList.contains('sq-sec')){ if(!n.hidden) any = true; n = n.nextElementSibling; } h.hidden = !any; }); });
+    const head = n => n.classList.contains('sq-sec') || n.classList.contains('sq-lang');
+    document.querySelectorAll('#sqList .sq-sec, #sqList .sq-lang').forEach(h=>{ let n = h.nextElementSibling, any = false;
+      const lang = h.classList.contains('sq-lang');
+      while(n && !(lang ? head(n) : n.classList.contains('sq-sec'))){ if(!head(n) && !n.hidden) any = true; n = n.nextElementSibling; } h.hidden = !any; }); });
   $('#sqGo').addEventListener('click', async ()=>{
     const items = {}; let n = 0;
     document.querySelectorAll('#sqList .sq-q').forEach(i=>{ const q = Math.floor(Number(i.value)||0); if(q>0){ items[i.dataset.b] = q; n += q; } });
@@ -6863,7 +6879,7 @@ function renderAdmin(){
     cols[1].push(`<button class="btn" data-act="cash">💵 Track Cash</button>`);
     // No count on Record Costs or Consignment Books: the owner found it noise (b236).
     cols[1].push(`<button class="btn" data-act="costs">🧾 Record Expenses</button>`);
-    if(!season) cols[1].push(`<button class="btn" data-act="paytypes">💳 Edit Payment Types</button>`);
+    if(!season || (PT_SEASON_ON && !isHQ() && isAdmin())) cols[1].push(`<button class="btn" data-act="paytypes">💳 Edit Payment Types</button>`);
     // Prices in their own pop-up in Laksmi (practice b306; live since b310, Gita).
     if(CHANGE_PRICES_ON && placeKinds().some(k=>k!=='season')) cols[1].push(`<button class="btn" data-act="prices">💲 Change Prices</button>`);
   }
@@ -9105,8 +9121,7 @@ function receiptModal(id, bundle){
   openModal(`${mHead('Receipt')}
     <div class="m-body">${rcptHTML(members)}</div>
     <div class="m-foot srx-foot">
-      <button type="button" class="btn btn-ghost btn-sm" data-srx="wa">WhatsApp PDF${phone ? ' to buyer' : ''}</button>
-      <button type="button" class="btn btn-ghost btn-sm" data-srx="mail">Email PDF</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-srx="share">📤 Share Receipt</button>
       <button type="button" class="btn btn-ghost btn-sm" data-srx="copy">Copy</button>
       <button type="button" class="btn btn-primary btn-sm" data-srx="print">Print / Save PDF</button>
     </div>`);
@@ -9117,7 +9132,7 @@ document.addEventListener('click', e=>{
   const b = e.target.closest('[data-srx]'); if(!b) return;
   if(typeof EDIT_WORDING !== 'undefined' && EDIT_WORDING) return;
   const t = rcptText(), k = b.dataset.srx;
-  if(k==='wa' || k==='mail'){ rcptSendPdf(k, t, b); return; }
+  if(k==='share'){ rcptShare(t, b); return; }
   else if(k==='copy') (navigator.clipboard ? navigator.clipboard.writeText(t.replace(/\*/g,'')) : Promise.reject())
     .then(()=>toast('Receipt copied'), ()=>toast('Could not copy on this device', true));
   else if(k==='print'){ document.body.classList.add('srx-printing'); setTimeout(()=>{ window.print(); document.body.classList.remove('srx-printing'); }, 50); }
@@ -9161,63 +9176,53 @@ async function rcptPdfFile(){
   const no = ((card.querySelector('.srx-meta .srx-v')||{}).textContent || '').replace(/[^A-Za-z0-9_-]+/g,'') || 'receipt';
   return new File([rcptPdfBytes(jpeg, cv.width, cv.height)], 'Receipt-' + no + '.pdf', {type:'application/pdf'});
 }
-/* b428 (Gita, 16 Dec: "the button says Making the PDF and then nothing happens"). The share sheet
-   and new windows only open straight from a tap; after the wait for the PDF the tap had run out,
-   so the browser quietly refused. Now the PDF is made as soon as the receipt opens, and the tap
-   sends it at once. If it is still being made, the button says so and the next tap sends it. */
+/* b429 (Gita, 16 Dec: "PDF receipt is still getting stuck … is there a way to have a 'Share receipt'
+   function. It takes you to the protocol on a phone where you can share via WhatsApp or email or
+   whatever. On desktop, you would also just choose as normal."). One button. The PDF is ready the
+   moment it is tapped: the picture of the receipt made when it opened, or, if that is not ready (or
+   failed), a plain one drawn on the spot. So the share sheet opens straight from the tap. */
 function rcptPrep(){
   const card = $('#srxCard'); if(!card) return null;
   if(card._pdf) return card._pdf;
-  const timeout = new Promise((_, no)=>setTimeout(()=>no(new Error('The PDF took too long. Try again.')), 25000));
-  card._pdf = Promise.race([rcptPdfFile(), timeout]).then(f=>{ card._file = f; rcptBtns(); return f; },
-    err=>{ card._pdf = null; card._err = err; rcptBtns(); throw err; });
-  card._pdf.catch(()=>{});
+  card._pdf = rcptPdfFile().then(f=>{ card._file = f; return f; }, err=>{ card._err = err; return null; });
   return card._pdf;
 }
-function rcptBtns(){
-  const card = $('#srxCard'); if(!card) return;
-  document.querySelectorAll('#modal [data-srx="wa"], #modal [data-srx="mail"]').forEach(b=>{
-    if(!b.dataset.was) b.dataset.was = b.textContent;
-    b.disabled = false;
-    b.textContent = b.dataset.wait && card._file ? (b.dataset.srx==='wa' ? 'Tap to send on WhatsApp' : 'Tap to send the email') : b.dataset.was;
-  });
+// A plain receipt drawn straight onto a page, word for word as the window shows it.
+function rcptPlainFile(t){
+  const W = 1240, M = 90, lh = 40, lines = String(t||'').split('\n');
+  const cv = document.createElement('canvas'), cx = cv.getContext('2d');
+  const font = b => (b ? '700 ' : '400 ') + '28px Inter, "Helvetica Neue", Arial, sans-serif';
+  const wrap = (txt, b) => { cx.font = font(b); const out = []; let cur = '';
+    String(txt).split(' ').forEach(w=>{ const n = cur ? cur + ' ' + w : w; if(cx.measureText(n).width > W - 2*M && cur){ out.push(cur); cur = w; } else cur = n; });
+    out.push(cur); return out; };
+  const rows = []; lines.forEach(l=>{ const b = /^\*.*\*$/.test(l); wrap(l.replace(/^\*|\*$/g,''), b).forEach(x=>rows.push({x, b})); });
+  cv.width = W; cv.height = Math.max(Math.round(W * 1.414), M*2 + rows.length*lh);
+  cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+  cx.fillStyle = '#222'; cx.textBaseline = 'top';
+  rows.forEach((r, i)=>{ cx.font = font(r.b); cx.fillText(r.x, M, M + i*lh); });
+  const bin = atob(cv.toDataURL('image/jpeg', 0.9).split(',')[1]);
+  const jpeg = new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) jpeg[i] = bin.charCodeAt(i);
+  const card = $('#srxCard');
+  const no = ((card && card.querySelector('.srx-meta .srx-v'))||{}).textContent || '';
+  return new File([rcptPdfBytes(jpeg, cv.width, cv.height)], 'Receipt-' + (no.replace(/[^A-Za-z0-9_-]+/g,'') || 'receipt') + '.pdf', {type:'application/pdf'});
 }
-function rcptSendPdf(k, t, btn){
+function rcptShare(t, btn){
   const plain = t.replace(/\*/g,''), subj = (plain.split('\n')[0]||'Receipt');
-  const phone = ($('#modal').dataset.srxPhone||'');
-  const card = $('#srxCard'), file = card && card._file;
-  if(!file){
-    btn.dataset.wait = '1'; btn.textContent = 'Making the PDF…';
-    const pr = rcptPrep();
-    if(pr) pr.catch(err=>{ btn.dataset.wait = ''; toast(err.message || 'Could not make the PDF', true); });
-    return;
-  }
-  btn.dataset.wait = ''; rcptBtns();
-  // Straight from the tap: the share sheet (phones, and computers that have one) with the PDF.
+  const card = $('#srxCard');
+  let file = card && card._file;
+  if(!file){ try{ file = rcptPlainFile(t); }catch(e){ toast('Could not make the PDF: ' + e.message, true); return; } }
   if(navigator.canShare && navigator.share && navigator.canShare({files:[file]})){
-    navigator.share({files:[file], title:subj, text: k==='mail' ? plain : ''})
-      .catch(e=>{ if(!e || e.name!=='AbortError') rcptSave(file, k, t, plain, subj, phone, true); });
+    navigator.share({files:[file], title:subj}).catch(e=>{ if(!e || e.name!=='AbortError') rcptSave(file); });
     return;
   }
-  rcptSave(file, k, t, plain, subj, phone, false);
+  rcptSave(file);
 }
-// No file sharing here: save the PDF, then open WhatsApp or email to attach it.
-function rcptSave(file, k, t, plain, subj, phone, late){
+// No share sheet on this device: the PDF is saved, to attach wherever it is going.
+function rcptSave(file){
   const url = URL.createObjectURL(file), a = document.createElement('a');
   a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(url), 60000);
-  const where = k==='wa' ? 'WhatsApp message' : 'email';
-  const link = k==='wa' ? 'https://wa.me/' + phone + '?text=' + encodeURIComponent(t)
-    : 'mailto:?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(plain);
-  let w = null;
-  if(!late){ if(k==='wa'){ w = window.open(link, '_blank'); if(w) try{ w.opener = null; }catch(e){} } else { location.href = link; w = true; } }
-  if(w) toast(file.name + ' saved. Attach it to the ' + where + '.');
-  else {
-    // The browser kept the new window shut: a link to tap instead.
-    const tEl = $('#toast');
-    tEl.innerHTML = `<span>${esc(file.name)} saved.</span> <a class="srx-tbtn" href="${esc(link)}" target="_blank" rel="noopener">Open ${k==='wa' ? 'WhatsApp' : 'email'}</a>`;
-    tEl.className = 'show srx-toast'; clearTimeout(toast._t); toast._t = setTimeout(()=>tEl.className='', 12000);
-  }
+  toast(file.name + ' saved. This device has no share menu, so attach it to a WhatsApp message or email.');
 }
 // "Sale recorded" with a 🧾 Receipt button beside it, for a few seconds.
 function toastReceipt(msg, id, bundle){
@@ -12920,7 +12925,7 @@ function loadsModal(loc, counts){
         <div><input class="xf-in" type="number" min="0" step="1" inputmode="numeric" data-li="${i}" data-lf="q" data-b="${esc(b.id)}" value="${L.q[b.id] || ''}" placeholder="0"></div>
         <div class="num next" data-ldleft="${i}:${esc(b.id)}">${suggest(i, b.id) - num(L.q[b.id])}</div></div>`;
     const grouped = CATS.map(k=>{ const mine = shown.filter(b=>kindOf(b)===k);
-      return mine.length ? `<div class="bulk-sec">${esc(CAT_LABEL[k])}</div>` + mine.map(row).join('') : ''; }).join('');
+      return mine.length ? `<div class="bulk-sec">${esc(CAT_LABEL[k])}</div>` + langGroupsHTML(mine, row) : ''; }).join('');
     return `<div class="xf-scroll"><div class="xf">
       <div class="xf-row xf-head" style="grid-template-columns:${cols}"><span>Title</span><span>${i ? 'To Go' : 'Total'}</span><span>Move</span><span>Left</span></div>
       ${grouped}</div></div>`;
@@ -22544,9 +22549,9 @@ function bulkRows(cols){
       <div class="num next" data-next="${b.id}">${c.right}</div>
     </div>`;
   };
-  let h='<div class="bulk"><div class="bulk-sec">Big Books</div>'+big.map(row).join('');
-  if(aotm.length) h+=`<div class="bulk-sec">AoTM — Adventures</div>`+aotm.map(row).join('');
-  if(other.length) h+=`<div class="bulk-sec">Other</div>`+other.map(row).join('');
+  let h='<div class="bulk"><div class="bulk-sec">Big Books</div>'+langGroupsHTML(big, row);
+  if(aotm.length) h+=`<div class="bulk-sec">AoTM — Adventures</div>`+langGroupsHTML(aotm, row);
+  if(other.length) h+=`<div class="bulk-sec">Other</div>`+langGroupsHTML(other, row);
   return h+'</div>';
 }
 
@@ -24358,25 +24363,35 @@ function ptCurSelect(type){
     <option value="">—</option>${list.map(c=>`<option value="${esc(c)}" ${c===cur?'selected':''}>${esc(c)}</option>`).join('')}</select>`;
 }
 const PT_RENAME_ON = true;   // b358: live (Gita asked for it on live)
+/* b429 (Gita, 16 Dec, practice): "I should be able to change the payment types at the seasonal level
+   for all regions." At a season the same window has the season's regions as tick boxes; Save sets the
+   list for each ticked region. */
+const PT_SEASON_ON = PRACTICE;
 function payTypesModal(){
   const isEvent = CUR_LEVEL==='event';
+  const isSeason = PT_SEASON_ON && CUR_LEVEL==='season' && !isHQ();
   const reg = currentRegion();
-  if(!isEvent && !reg) return;
+  const sRegs = isSeason ? regionsList().filter(r=>r.regionId!==HQ_REGION && !r.closedAt) : [];
+  if(isSeason && !sRegs.length){ toast('There are no open regions in this season yet.', true); return; }
+  if(!isEvent && !isSeason && !reg) return;
   const kind = isEvent ? 'event' : 'region';
-  const id   = isEvent ? CUR_LOC : reg.regionId;
+  const id   = isEvent ? CUR_LOC : isSeason ? '' : reg.regionId;
+  const regTypes = r => (r.payTypes||[]).length ? r.payTypes : (STATE.payTypes||['Cash','Card','Zelle','PayPal','Wise','Other','Gift']);
   const here = isEvent
     ? (((STATE.events||[]).find(x=>x.eventId===CUR_LOC)||{}).payTypes || [])
-    : ((reg.payTypes)||[]);
-  const inherited = here.length===0;
+    : isSeason ? [...new Set(sRegs.flatMap(regTypes))] : ((reg.payTypes)||[]);
+  const inherited = !isSeason && here.length===0;
   const active = new Set(inherited ? curPayTypes() : here);
   // Everything the tour knows, plus anything this place has added of its own.
   // In this place's own order first (b284), then the rest the tour knows, unticked.
   const known = [...new Set([...(inherited ? curPayTypes() : here), ...(STATE.payTypes||[])])];
 
   openModal(`
-    ${mHead('Payments taken at ' + esc(isEvent ? locName(CUR_LOC) : reg.name))}
+    ${mHead('Payments taken at ' + esc(isEvent ? locName(CUR_LOC) : isSeason ? (STATE.seasonName || 'this season') : reg.name))}
     <div class="m-body">
-      <div class="hint">${inherited
+      ${isSeason ? `<div class="field"><label>Regions this applies to</label><div class="co-ticks" id="ptRegs">${sRegs.map(r=>`<label class="co-tick"><input type="checkbox" value="${esc(r.regionId)}" checked> <span>${esc(r.name)}</span></label>`).join('')}</div>
+        <div class="muted-note">Each ticked region takes exactly the payment types ticked below, in this order. Events that set their own keep theirs.</div></div>` : ''}
+      <div class="hint">${isSeason ? 'Select the payment types accepted in these regions.' : inherited
         ? 'Please select the payment types accepted in this region.'
         : 'select the forms of payment accepted in this region'}</div>
 
@@ -24392,11 +24407,11 @@ function payTypesModal(){
         <input id="ptNew" type="text" placeholder="e.g. Revolut, bank transfer">
         <button type="button" class="btn btn-ghost btn-sm" id="ptAdd">Add</button>
       </div>
-      <div class="hint">Payment types added here apply to this region only.</div>
+      <div class="hint">Payment types added here apply to ${isSeason ? 'the ticked regions' : 'this region'} only.</div>
       <div class="err" id="modalErr"></div>
     </div>
     <div class="m-foot">
-      ${inherited?'':`<button class="btn btn-ghost btn-sm" id="ptClear">Follow ${isEvent?'the region':'the tour'}</button>`}
+      ${inherited || isSeason?'':`<button class="btn btn-ghost btn-sm" id="ptClear">Follow ${isEvent?'the region':'the tour'}</button>`}
       <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
       <button class="btn btn-primary" id="ptSave">Save</button>
     </div>`, true);
@@ -24414,7 +24429,8 @@ function payTypesModal(){
      and that is the order they appear in when recording a sale. The types under
      Digital Payments move as one block, and among themselves (b284). */
   const on = {}; known.forEach(t=>{ on[t] = active.has(t); });
-  const g0 = payGrouped(known, (()=>{ const t = STATE.payTop && STATE.payTop[id]; return Array.isArray(t) && !inherited ? new Set(t) : inherited ? payTopHere() : null; })());
+  const g0 = payGrouped(known, (()=>{ if(isSeason){ const t = STATE.payTop && STATE.payTop[sRegs[0].regionId]; return Array.isArray(t) ? new Set(t) : payTopHere(); }
+    const t = STATE.payTop && STATE.payTop[id]; return Array.isArray(t) && !inherited ? new Set(t) : inherited ? payTopHere() : null; })());
   const units = []; let grp = null;
   g0.forEach(x=>{ if(x.dig){ if(!grp){ grp = {group:[]}; units.push(grp); } grp.group.push(x.t); } else units.push({t:x.t}); });
   if(!grp){ grp = {group:[]}; units.splice(Math.min(1, units.length), 0, grp); }
@@ -24508,6 +24524,14 @@ function payTypesModal(){
     const types = flat.filter(t=>on[t]);
     if(!types.length){ $('#modalErr').textContent='Keep at least one way of paying.'; return; }
     const top = units.filter(u=>!u.group && on[u.t]).map(u=>u.t);
+    if(isSeason){
+      const ids = [...document.querySelectorAll('#ptRegs input:checked')].map(i=>i.value);
+      if(!ids.length){ $('#modalErr').textContent = 'Tick at least one region.'; return; }
+      ids.forEach((rid, i)=>commit({action:'setPayTypes', kind:'region', id:rid, types, top},
+        st=>{ const r=(st.regions||[]).find(x=>x.regionId===rid); if(r) r.payTypes=types; st.payTop = Object.assign({}, st.payTop||{}, {[rid]: top}); },
+        i===ids.length-1 ? 'Saved for ' + ids.length + ' region' + (ids.length===1?'':'s') : null, i===ids.length-1 ? {} : {keepOpen:true}));
+      return;
+    }
     commit({action:'setPayTypes', kind, id, types, top},
       st=>{
         if(isEvent){ const e=(st.events||[]).find(x=>x.eventId===id); if(e) e.payTypes=types; }
@@ -27194,7 +27218,7 @@ function transferStockModal(opts){
   if(split) storage = 'multi';
 
   openModal(`
-    ${mHead(split ? 'Add Multiple Warehouses' : 'Transfer Existing Stock')}
+    ${mHead(split ? 'Sub-Warehouses' : 'Transfer Existing Stock')}
     <div class="m-body sp${split ? ' xf-split' : ''}">
       ${split ? `<div class="hint">Split the stock on this warehouse's shelf into sub-warehouses, each kept by a devotee. Name each one and type how many of each book goes there. Once made, they can be chosen as a destination any time books move, and when books come back from events (Reconcile).</div>` : ''}
       <div class="xf-return"><button type="button" class="btn btn-ghost btn-sm" id="xfIn">⬇ Transfer In</button>
@@ -27583,7 +27607,7 @@ function transferStockModal(opts){
     const groups = CATS.map(k=>[k, CAT_LABEL[k]]);
     const grouped = fn => groups.map(([cat,label])=>{
       const mine = list.filter(b=>catOfBook(b)===cat);
-      return mine.length ? `<div class="bulk-sec">${label}</div>` + mine.map(fn).join('') : '';
+      return mine.length ? `<div class="bulk-sec">${label}</div>` + langGroupsHTML(mine, fn) : '';
     }).join('');
     return (narrow
       ? `<div class="xf-cards">${grouped(card)}</div>`
@@ -27853,6 +27877,34 @@ function undoMovesLocal(st, ids){
 }
 /* The same check the server makes, asked first so a refusal is instant: the
    books must still be where they were put. */
+/* b429 (Gita, 16 Dec, practice): "if something is deleted back to the level of a transfer (even if the
+   book was sold), everything following that transfer should be deleted." When the books have since been
+   sold or moved on, ask, then the server takes back what followed, newest first, as much as is needed. */
+const CASCADE_ON = PRACTICE;
+function undoMovesShort(ids){
+  const want = new Set((ids||[]).map(String)), need = {}, out = [];
+  (STATE.stockMoves||[]).forEach(m=>{
+    if(!want.has(String(m.id))) return;
+    const q = Number(m.qty)||0;
+    if(m.kind==='ADJUST' && q<=0) return;
+    const k = m.toLoc+'|'+m.bookId; need[k] = (need[k]||0) + q;
+  });
+  Object.keys(need).forEach(k=>{ const [loc, b] = k.split('|'), have = invQty(loc, b);
+    if(have < need[k]) out.push(((bookById(b)||{}).name||'that title') + ' at ' + locName(loc) + ': ' + have + ' left of ' + need[k]); });
+  return out;
+}
+async function undoCascade(ids, payload, refetch){
+  const short = undoMovesShort(ids);
+  if(!short.length) return false;
+  if(!CASCADE_ON) return null;
+  if(!await askSure('Some of these books have since been sold or moved on:\n' + short.join('\n') +
+    '\n\nDeleting this also takes back what followed it there, newest first, only as much as is needed: later sales (with their payments) and later transfers. Delete all of that?', 'Delete all of it')) return true;
+  try{ const d = await sendInOrder(Object.assign({cascade:true, wantState:true, opId:newOpId()}, payload));
+    if(d && d.state){ BASE=d.state; REV=d.rev; STATE=derive(); renderAll(); } else await pull();
+    toast('Undone, with what followed it'); await refetch(); }
+  catch(err){ toast(err.message, true); }
+  return true;
+}
 function undoMovesFit(ids){
   const want = new Set((ids||[]).map(String)), need = {};
   (STATE.stockMoves||[]).forEach(m=>{
@@ -27968,6 +28020,7 @@ function activityModal(){
       if(!line || !confirm('Delete this line? This undoes it:\n\n' + line.text)) return;
       OPEN_ACT.add(entry.id);
       const ids = line.ids || [];
+      if(await undoCascade(ids, {action:'undoActivityPart', id:entry.id, part:line.id}, refetch)) return;
       if(!undoMovesFit(ids)) return;
       const was = JSON.stringify(entry);
       line.undone = true;
@@ -28011,6 +28064,7 @@ function activityModal(){
     const gone = new Set(); (entry.parts||[]).filter(x=>x.undone).forEach(x=>(x.ids||[]).forEach(i=>gone.add(String(i))));
     const ids = entry.loose ? [entry.moveId]
       : entry.undoType==='moves' ? (entry.moves||[]).filter(i=>!gone.has(String(i))) : [];
+    if(!entry.loose && await undoCascade(ids, {action:'undoActivity', id:entry.id}, refetch)) return;
     if(!undoMovesFit(ids)) return;
     if(entry.loose){
       commit({action:'undoStockMove', id:entry.moveId}, st=>undoMovesLocal(st, ids), 'Undone', {keepOpen:true});
