@@ -75,3 +75,28 @@ async function fresh(req, own) {
     throw err;
   }
 }
+
+/* Phone notifications (b430). The server sends a short message through the
+   phone maker's own free push service; here it is shown, and a tap opens the
+   app at the bell. A red count goes on the app's icon where the phone allows. */
+self.addEventListener('push', e => {
+  let m = {};
+  try { m = e.data ? e.data.json() : {}; } catch (err) { m = { body: e.data ? e.data.text() : '' }; }
+  const title = m.title || 'Book Sales';
+  e.waitUntil(Promise.all([
+    self.registration.showNotification(title, { body: m.body || '', tag: m.tag || 'tbs', renotify: true,
+      icon: 'home-icon-192.png', badge: 'favicon-192.png', data: { url: m.url || './' } }),
+    (self.navigator && self.navigator.setAppBadge) ? self.registration.getNotifications()
+      .then(list => self.navigator.setAppBadge(Math.max(1, list.length))).catch(() => {}) : Promise.resolve()
+  ]));
+});
+
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || './', self.location.href).href;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    const same = list.find(c => c.url.split('#')[0] === url.split('#')[0]);
+    if (same) { return same.focus().then(c => (c || same).navigate ? (c || same).navigate(url) : null).catch(() => same.focus()); }
+    return self.clients.openWindow(url);
+  }));
+});

@@ -10,6 +10,7 @@ import { makeAuth } from './auth.js';
 import * as people from './people.js';
 import { makeExpenses } from './expenses.js';
 import { makeNotify } from './notify.js';
+import { makeWebPush } from './webpush.js';
 
 // Where the exchange rates come from (the first source Code.gs tries).
 export const RATES_URL = 'https://open.er-api.com/v6/latest/USD';
@@ -127,7 +128,29 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     } });
 
   /* Notifications and their emails (b382). */
-  const notify = makeNotify({ app, auth, people, places: () => places(), expenses, kv, practice: !!practice, fetchImpl, liveUrl, liveSecret });
+  /* Phone notifications (b430): the phones each person turned them on for, one row per phone. */
+  let psReady = false;
+  const psTable = () => { if (!psReady) { exec('CREATE TABLE IF NOT EXISTS pushsub (endpoint TEXT PRIMARY KEY, email TEXT NOT NULL, p256dh TEXT NOT NULL, auth TEXT NOT NULL, at INTEGER NOT NULL)'); psReady = true; } };
+  const pushSubs = {
+    of: email => { psTable(); return exec('SELECT * FROM pushsub WHERE email = ?', String(email || '').toLowerCase())
+      .map(r => ({ endpoint: r.endpoint, keys: { p256dh: r.p256dh, auth: r.auth } })); },
+    put: (email, sub) => {
+      psTable();
+      const ep = String(sub && sub.endpoint || ''), k = (sub && sub.keys) || {};
+      if (!/^https:\/\/[^\s]{8,1000}$/.test(ep) || !/^[A-Za-z0-9_-]{40,200}$/.test(String(k.p256dh || '')) || !/^[A-Za-z0-9_-]{8,64}$/.test(String(k.auth || '')))
+        throw new Error('This phone could not be set up for notifications.');
+      const had = exec('SELECT email, p256dh, auth FROM pushsub WHERE endpoint = ?', ep)[0];
+      if (had && had.email === email && had.p256dh === k.p256dh && had.auth === k.auth) return;   // nothing to write
+      exec('INSERT OR REPLACE INTO pushsub (endpoint, email, p256dh, auth, at) VALUES (?, ?, ?, ?, ?)', ep, email, String(k.p256dh), String(k.auth), Date.now());
+    },
+    drop: endpoint => { psTable(); exec('DELETE FROM pushsub WHERE endpoint = ?', String(endpoint || '')); },
+    dropMine: (email, endpoint) => { psTable(); exec('DELETE FROM pushsub WHERE endpoint = ? AND email = ?', String(endpoint || ''), email); }
+  };
+  const webPush = makeWebPush({ kv, fetchImpl, subject: 'https://gitagovindadasi108.github.io/tbd/' });
+
+  /* Notifications and their emails (b382), and phone notifications (b430). */
+  const notify = makeNotify({ app, auth, people, places: () => places(), expenses, kv, practice: !!practice, fetchImpl, liveUrl, liveSecret,
+    push: { subs: pushSubs, web: webPush } });
 
   /* ---- View as (b238, the practice space only) ----
      Universal sees the app as someone else would: a person (with their own
@@ -219,7 +242,11 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     }
     if (action === 'signOut') { auth.signOut(p.s); return reply({ ok: true }); }
     // Google's spreadsheet side, calling in with the shared secret.
-    if (/^(reportExport|reportWriteBack|reportImport|reportState|mailTake)$/.test(action)) return reply(bridge(p));
+    if (/^(reportExport|reportWriteBack|reportImport|reportState|mailTake)$/.test(action)) {
+      const out = bridge(p);
+      if (action === 'mailTake' && out.ok) { try { await notify.sendPush(); } catch (err) { console.log('push: ' + err); } }   // b430: phones too, each minute
+      return reply(out);
+    }
     // A phone still pointed at Google, passed on by Google (Phase 3): answered as it always was.
     if (action === 'relay') return relay(p);
     const linkKey = String(p.k || '').trim();
@@ -261,8 +288,17 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     /* What waits on me (b382): requests made of me and my To Do, in every role I hold. Read only. */
     if (action === 'notices') {
       if (!me) return reply({ ok: false, error: 'Sign in to see your notifications.' });
-      try { return reply({ ok: true, result: { items: notify.forPerson(me), mail: (auth.prefsOf(me) || {}).mail || '' } }); }
+      try { const pr = auth.prefsOf(me) || {}; return reply({ ok: true, result: { items: notify.forPerson(me), mail: pr.mail || '', push: pr.push || '' } }); }
       catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
+    }
+    /* Phone notifications (b430): the server's public key, and this phone on or off. */
+    if (/^push(Key|Sub|Off)$/.test(action)) {
+      if (!me) return reply({ ok: false, error: 'Sign in to get notifications on this phone.' });
+      try {
+        if (action === 'pushKey') return reply({ ok: true, result: { key: await webPush.publicKey() } });
+        if (action === 'pushSub') { pushSubs.put(String(me).toLowerCase(), p.sub); return reply({ ok: true }); }
+        pushSubs.dropMine(String(me).toLowerCase(), p.endpoint); return reply({ ok: true });
+      } catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
     }
     // Permissions (b234): Universal reads and changes the table.
     if (!linkKey && /^perm(Get|Set)$/.test(action)) {
@@ -564,6 +600,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     if (action === 'setMyPref') { if (!me) throw new Error('Sign in to keep your own settings.'); auth.setPref(me, p.key, p.value);
       if (p.key === 'sheets') kv.setProp('shareDirty', '1');        // b355: their spreadsheets are shared, or not, on the next pass
       if (p.key === 'mail') notify.baseline(me, p.value);            // b382: email starts from what is waiting now
+      if (p.key === 'push') notify.pushBaseline(me, (auth.prefsOf(me) || {}).push);   // b430: so do phone notifications
       return meInfo(me); }
     if (action === 'emergencyLink') {
       const id = String(p.eventId || '');
@@ -848,7 +885,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     if (!practiceSecret || String(p.secret || '') !== practiceSecret) return { ok: false, error: 'Not allowed.' };
     app.sheetMemoClear_(); app.setSeasonContext_(''); app.flushStockMoves_();
     const props = kv.allProps();
-    Object.keys(props).forEach(k => { if (/^(dirtyLocs|cfInFlight|shareDirty|CF_|lastRenderError)/.test(k)) delete props[k]; });
+    Object.keys(props).forEach(k => { if (/^(dirtyLocs|cfInFlight|shareDirty|CF_|lastRenderError|vapidJwk)/.test(k)) delete props[k]; });
     return { ok: true, result: { tables: exportAll(), props, people: auth.peopleRows(), owners: auth.ownerList() } };
   }
   /* ---- The read-only key (b253) ----
@@ -864,7 +901,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     app.sheetMemoClear_(); app.setSeasonContext_('');
     if (p.what === 'export') {
       const props = kv.allProps();
-      Object.keys(props).forEach(k => { if (/^(dirtyLocs|cfInFlight|shareDirty|CF_|lastRenderError)/.test(k)) delete props[k]; });
+      Object.keys(props).forEach(k => { if (/^(dirtyLocs|cfInFlight|shareDirty|CF_|lastRenderError|vapidJwk)/.test(k)) delete props[k]; });
       return { ok: true, result: { tables: exportAll(), props, people: auth.peopleRows(), owners: auth.ownerList() } };
     }
     if (p.what === 'state') {
@@ -884,7 +921,9 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     } catch (err) { throw new Error('The live app could not be reached. Try again in a moment.'); }
     if (!r || !r.ok) throw new Error('The live app would not share a copy: ' + ((r && r.error) || 'no answer'));
     const rev = Number(kv.getProp('rev') || 0);
+    const vapid = kv.getProp('vapidJwk');                      // b430: this server's own phone-notification key stays
     importAll(r.result.tables || {}, r.result.props || {});
+    if (vapid) kv.setProp('vapidJwk', vapid);
     auth.replacePeople(r.result.people || {});
     kv.setProp('liveOwners', (r.result.owners || []).join(','));
     kv.setProp('practiceSeeded', String(Date.now()));
