@@ -250,7 +250,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b446';
+var SERVER_BUILD = 'b447';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -846,7 +846,24 @@ function bookCostSales_() {
     var L = bcJson_(x.bookLink);
     return !(L && L.k === 'post' && !res[String(L.sale || '')]);
   }).map(function (x) { return String(x.id); }) : [];
-  return { on: true, sales: res, ex: ex, held: C.held || {} };
+  /* b447 (Gita, 17 Dec 13:27 IST: "the price per book in the region where someone is … global level, and
+     then down through the regions"): where each place holding copies sits, {loc: {s, r, e}}; a sub-warehouse
+     with its region, copies on their way with where they are going, Delhi Warehouse as {hq: 1}. */
+  var held = C.held || {}, at = {}, regs = {}, evs = {}, whOf = {}, hold = {}, ships = {};
+  objectsOf_('_regions').forEach(function (r) { if (r && r.regionId) { regs[String(r.regionId)] = String(r.seasonId || ''); if (r.whLoc) whOf[String(r.whLoc)] = String(r.regionId); } });
+  objectsOf_('_events').forEach(function (e) { if (e && e.eventId) evs[String(e.eventId)] = String(e.regionId || ''); });
+  if (dbHas_('_holders')) objectsOf_('_holders').forEach(function (h) { if (h && h.holderId) hold[String(h.holderId)] = String(h.regionId || ''); });
+  shipmentsAll_().forEach(function (x) { ships[String(x.shipId)] = x; });
+  var put = function (loc) {
+    loc = String(loc || '');
+    if (loc === HQ_WH || loc === HQ_REGION) return { hq: 1 };
+    var e = evs[loc] !== undefined ? loc : '', r = e ? evs[loc] : whOf[loc] || hold[loc] || (regs[loc] !== undefined ? loc : '');
+    if (!r && ships[loc]) { var x = ships[loc], t = String(x.toLoc || ''); return t ? put(t) : put(x.toRegion); }
+    if (r === HQ_REGION) return { hq: 1 };
+    return r ? { s: regs[r] || '', r: r, e: e } : null;
+  };
+  Object.keys(held).forEach(function (loc) { var w = put(loc); if (w) at[loc] = w; });
+  return { on: true, sales: res, ex: ex, held: held, at: at };
 }
 /* What a printing or shipping cost can be put on, for the expense form:
    books brought into the app (from Add Stock), and shipments. Newest first. */
