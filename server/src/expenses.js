@@ -957,7 +957,49 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
   function list(w, p) {
     fresh();
     const all = p.scope === 'all' && isFin(w);
-    return rows().filter(r => all || ownList(w, r)).map(shown).sort((a, b) => String(b.ts).localeCompare(String(a.ts)));
+    return shipWords(rows().filter(r => all || ownList(w, r)).map(shown)).sort((a, b) => String(b.ts).localeCompare(String(a.ts)));
+  }
+  /* b442 (Gita, 17 Dec 12:49 IST: "Finance should also update its descriptions to match new region names
+     when they are updated (when the app creates the description)"): a transfer's shipping cost, which the
+     app named "Shipping: N books from A to B", is shown with the places' names as they are now. Only what
+     is shown changes; nothing is written. */
+  function shipWords(list) {
+    const re = /^(Shipping: \d+ books?) from .+ to .+$/;
+    const todo = list.filter(r => r.bookLink && /^(tx|ship)$/.test(r.bookLink.k) && re.test(String(r.desc || '')));
+    if (!todo.length) return list;   // live since b445 (Gita: "push everything in finance live")
+    app.setSeasonContext_('');
+    const F = app.financeFacts_(), regs = F.regions, evs = F.events, byWh = {};
+    Object.values(regs).forEach(r => { if (r.whLoc) byWh[r.whLoc] = r; });
+    const seasons = app.seasonsAll_().filter(x => String(x.seasonId) !== 'HQ'), sName = {}; seasons.forEach(x => { sName[String(x.seasonId)] = String(x.name || ''); });
+    const many = seasons.length > 1;
+    const holders = {}; if (app.dbHas_('_holders')) app.objectsOf_('_holders').forEach(h => { if (h && h.holderId) holders[String(h.holderId)] = h; });
+    // As the app names a place (index.html placeLabel).
+    const label = loc => {
+      loc = String(loc || '');
+      if (loc === 'wh_hq') return 'Delhi Warehouse';
+      if (loc === 'rg_hq') return 'Global Level';
+      const e = evs[loc], h = holders[loc], r = e ? regs[e.regionId] : h ? regs[String(h.regionId)] : byWh[loc] || regs[loc];
+      if (!r) return '';
+      const sz = many && sName[r.seasonId] ? ' (' + sName[r.seasonId] + ')' : '';
+      return (e ? e.name + ' — ' + r.name : h ? String(h.name || '') + ' (sub-warehouse) — ' + r.name : r.name) + sz;
+    };
+    let moves = null, ships = null;
+    todo.forEach(r => {
+      const L = r.bookLink; let f = '', t = '';
+      if (L.k === 'tx') {
+        moves = moves || (app.dbHas_('_stockmoves') ? app.objectsOf_('_stockmoves') : []);
+        const k = String(L.src || '').slice(2), m = k && moves.find(m => String(m.kind) === 'TRANSFER' && (String(m.id) === k || String(m.id).indexOf(k + '_') === 0));
+        if (m) { f = label(m.fromLoc); t = label(m.toLoc); }
+      } else {
+        ships = ships || (app.dbHas_('_shipments') ? app.objectsOf_('_shipments') : []);
+        const sh = ships.find(x => String(x.shipId) === String(L.sh));
+        if (sh) { const fr = regs[String(sh.fromRegion)], tr = regs[String(sh.toRegion)];
+          f = label(String(sh.origin || '') && label(sh.origin) ? sh.origin : fr ? fr.whLoc : sh.fromRegion);
+          t = label(String(sh.toLoc || '') || (tr ? tr.whLoc : sh.toRegion)); }
+      }
+      if (f && t) r.desc = String(r.desc).match(re)[1] + ' from ' + f + ' to ' + t;
+    });
+    return list;
   }
   /* Finance's To do: every payment still owed, and every expense still to be paid back, across the system. */
   function todo(w) {

@@ -33,7 +33,7 @@ const EXPORTS = ['handle', 'doSaveLabel', 'purgeOrphans_', 'backfillRegionRates_
                  // (and for the spreadsheets' sharing, b226: every file the app keeps)
                  'sheetFilesForAuth_',
                  // (and for expenses, b238: the tour's currencies, payment types and what is owed; who a link is)
-                 'financeFacts_', 'financeData_', 'roleFor_', 'dbCreate_', 'dbAddCols_', 'dbDelete_',
+                 'financeFacts_', 'financeData_', 'seasonsAll_', 'roleFor_', 'dbCreate_', 'dbAddCols_', 'dbDelete_',
                  // (and for Dates & Repeats, b255: places in the app's own order)
                  'regionsOrdered_', 'eventsOrdered_',
                  // (and for stock requests to people, b433)

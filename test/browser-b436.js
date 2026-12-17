@@ -138,14 +138,14 @@ const API = 'http://api.test/';
     const cen = await pg.evaluate(() => { const n = document.querySelector('.fin-netline'), r = n.getBoundingClientRect(), k = [...n.children].map(c => c.getBoundingClientRect());
       const L = k[0].left - r.left, R = r.right - k[k.length - 1].right, tl = parseFloat(getComputedStyle(n.querySelector('.fin-tl')).fontSize);
       return { d: Math.abs(L - R), tl }; });
-    t.push([tag + ': …b440: centred, with Net as a larger title (off by ' + Math.round(cen.d) + 'px, ' + cen.tl + 'px)', cen.d <= 4 && cen.tl >= 16]);
+    t.push([tag + ': …b441: centred, with Net as a larger title (off by ' + Math.round(cen.d) + 'px, ' + cen.tl + 'px)', cen.d <= 4 && cen.tl >= 16]);
     await pg.locator('.fin-tiles, .fin-netline').first().screenshot({ path: shot('net-' + w) }).catch(()=>{});
     t.push([tag + ': …all of it shows, nothing cut off (' + ln.fits + ')', ln.fits]);
     t.push([tag + ': …the page fits', await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 && [...document.querySelectorAll('.fin-tile')].every(e => e.scrollWidth <= e.clientWidth + 1 || getComputedStyle(e).overflowX === 'auto'))]);
     if (w === 1150) {
       await pg.evaluate(() => finGo('expenses', '')); await pg.waitForTimeout(2500);
       const ro = await pg.evaluate(() => [...document.querySelectorAll('#fpBody .fx-item')].map(i => i.querySelector('.fx-w').textContent.trim() + ' = ' + i.querySelector('.fx-o').textContent.trim()).filter(x => /Printing/.test(x)));
-      const bill = ro.find(x => /^Original Printing/.test(x)) || '', share = ro.find(x => /transferred to/.test(x)) || '';
+      const bill = ro.find(x => /^(Original )?Printing/.test(x)) || ''   /* b443: in its own words */, share = ro.find(x => /transferred to/.test(x)) || '';
       t.push([tag + ': Finance › Expenses: the printing bill\'s Original is the whole bill (' + bill + ')', /903,?054/.test(bill)]);
       // b437: moved shares now live on the Per-Book tab (see browser-b437.js)
       const mo = await pg.evaluate(() => [...document.querySelectorAll('#fpBody .fx-month, #fpBody .fx-item')].map(e => e.classList.contains('fx-month') ? '#' + e.textContent.trim() : '.').join(''));
@@ -171,9 +171,9 @@ const API = 'http://api.test/';
   await lv.evaluate(() => finGo('overview', '')); await lv.waitForTimeout(2500);
   t.push(['live: the menu\'s ☰ does nothing new yet', await lv.evaluate(() => !document.querySelector('#sideNav .sn-top[data-act]'))]);
   await lv.evaluate(() => finGo('expenses', '')); await lv.waitForTimeout(2000);
-  t.push(['live: no month headings yet', await lv.evaluate(() => !document.querySelector('.fx-month') && !!document.querySelector('.fx-item'))]);
+  t.push(['live (b445): month headings too', await lv.evaluate(() => !!document.querySelector('.fx-month') && !!document.querySelector('.fx-item'))]);
   await lv.evaluate(() => finGo('overview', '')); await lv.waitForTimeout(1500);
-  t.push(['live: Net stays last', await lv.$$eval('#fpBody .fin-tiles > .fin-tile .fin-tl', ts => ts[ts.length - 1].textContent.trim() === 'Net' && !document.querySelector('.fin-netline'))]);
+  t.push(['live (b445): Net first, on its own line', await lv.$$eval('#fpBody .fin-tiles > .fin-tile .fin-tl', ts => ts[0].textContent.trim() === 'Net' && !!document.querySelector('.fin-netline'))]);
   await lv.context().close();
   await browser.close();
   t.push(['no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''), !errors.length]);
