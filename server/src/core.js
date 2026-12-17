@@ -20,7 +20,7 @@ const SHEET_ACTIONS = /^(driveMap|syncSheets|setDriveFolder|setSeasonFolder|desc
 const IN_FLIGHT_MS = 15 * 60 * 1000;          // a spreadsheet run that never reported back
 
 export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, adminEmails, googleCertsUrl,
-                             reportUrl, reportSecret, practice, liveUrl, liveSecret, practiceSecret, readKey, aiRun }) {
+                             reportUrl, reportSecret, practice, liveUrl, liveSecret, practiceSecret, readKey, aiRun, lowOn }) {
   const { store, kv, forget, dump, exportAll, importAll } = makeSqlStore(exec);
   /* On the practice server the owners are the live server's (copied with the
      records), unless ADMIN_EMAILS is set on it as well. */
@@ -254,9 +254,37 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     return out;
   }
 
+  /* ---- Low stock alerts (b459, practice first) ----
+     Gita (17 Dec): Review under 250 to her; Critical under 150 to Rasika Mataji and her.
+     One small setting (lowStock) holds the two lines, the people for each and the titles
+     left off; it is written only when Universal saves the window. Until then: Review goes
+     to the owners, Critical to the owners and anyone in the app named Rasika. */
+  const LOW_ON = lowOn === undefined ? !!practice : !!lowOn;   // lowOn: the tests' own switch
+  const LOW_DEF = { review: 250, critical: 150 };
+  function lowStockCfg() {
+    let c = null; try { c = JSON.parse(kv.getProp('lowStock') || 'null'); } catch (e) {}
+    c = c && typeof c === 'object' ? c : {};
+    const owners = (auth.ownerList() || []).map(e => String(e).toLowerCase());
+    const review = Number(c.review) > 0 ? Number(c.review) : LOW_DEF.review;
+    const critical = Number(c.critical) > 0 ? Math.min(Number(c.critical), review) : LOW_DEF.critical;
+    let reviewTo = Array.isArray(c.reviewTo) ? c.reviewTo : null, critTo = Array.isArray(c.critTo) ? c.critTo : null;
+    if (!reviewTo) reviewTo = owners.slice();
+    if (!critTo) {
+      critTo = owners.slice();
+      try { directory().forEach(d => { if (/^rasika\b/i.test(d.name) && critTo.indexOf(d.email) < 0) critTo.push(d.email); }); } catch (e) {}
+    }
+    return { review, critical, reviewTo, critTo, skip: Array.isArray(c.skip) ? c.skip.map(String) : [], saved: !!c.review };
+  }
+  function lowStockNow() {
+    if (!LOW_ON) return null;
+    const cfg = lowStockCfg();
+    app.sheetMemoClear_(); app.setSeasonContext_('');
+    return Object.assign({ cfg }, app.lowStockAt_(cfg.review, cfg.critical, cfg.skip));
+  }
+
   /* Notifications and their emails (b382), and phone notifications (b430). */
   const notify = makeNotify({ app, auth, people, places: () => places(), expenses, kv, practice: !!practice, fetchImpl, liveUrl, liveSecret,
-    push: { subs: pushSubs, web: webPush } });
+    push: { subs: pushSubs, web: webPush }, lowStock: lowStockNow });
 
   /* ---- View as (b238, the practice space only) ----
      Universal sees the app as someone else would: a person (with their own
@@ -416,6 +444,27 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
           people: (c.people || []).map(e => dir.find(d => d.email === e)).filter(Boolean) }));
         const sug = p.cat ? supportPeople(String(p.cat), { shipId: p.shipId, loc: p.loc }) : [];
         return reply({ ok: true, result: { cats, dir, suggest: sug, may: auth.isAdmin(me) } });
+      } catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
+    }
+    /* Low stock alerts (b459): the window's figures, and saving it (Universal only). */
+    if (action === 'lowStockInfo' || action === 'lowStockSet') {
+      if (!LOW_ON) return reply({ ok: false, error: 'Low stock alerts are in the practice app for now.' });
+      if (!auth.isAdmin(me)) return reply({ ok: false, error: 'Only Universal can change the low stock alerts.' });
+      try {
+        if (action === 'lowStockSet') {
+          const known = {}; directory().forEach(d => { known[d.email] = 1; });
+          const ppl = v => (Array.isArray(v) ? v : []).map(e => String(e || '').toLowerCase()).filter(e => known[e]).slice(0, 20);
+          const review = Math.round(Number(p.review)), critical = Math.round(Number(p.critical));
+          if (!(review > 0) || !(critical > 0)) throw new Error('Type a number above 0 for both alerts.');
+          if (critical >= review) throw new Error('The Critical number must be lower than the Review number.');
+          const cfg = { review, critical, reviewTo: ppl(p.reviewTo), critTo: ppl(p.critTo),
+            skip: (Array.isArray(p.skip) ? p.skip : []).map(x => String(x).replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 40)).filter(Boolean).slice(0, 300) };
+          const raw = JSON.stringify(cfg);
+          if (kv.getProp('lowStock') !== raw) kv.setProp('lowStock', raw);      // one small setting, only when it changed
+        }
+        const d = lowStockNow();
+        return reply({ ok: true, result: { review: d.cfg.review, critical: d.cfg.critical, reviewTo: d.cfg.reviewTo, critTo: d.cfg.critTo,
+          where: d.where, titles: d.all, dir: directory() } });
       } catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
     }
     if (action === 'supportCatsSet') {
