@@ -97,23 +97,26 @@ const API = 'http://api.test/';
   await O({ action: 'expSave', id: 'Xprint9', kind: 'record', location: 'rg_in', date: '2026-11-01', desc: 'Printing: Seasons (Russian) (40 copies)', cur: 'INR', amt: 903054,
     category: 'Other', receipts: [], payTo: {}, forEmail: '*general', by: 'The Owner', bookLink: { k: 'print', src: 'm:Mprint9', shares: {} } });
   await O({ action: 'transferMulti', moves: [{ from: 'wh_in', to: 'ev_k', bookId: 'sr_ru', qty: 4 }], movePrefix: 'Mtx9', season: SA });
+  // b449: the place is picked by searching, as every drop-down is.
+  const pick = async (pg, txt) => { await pg.click('#finPbAt .pp-in'); await pg.fill('#finPbAt .pp-in', txt); await pg.waitForTimeout(200);
+    await pg.locator('#finPbAt .pp-list .pp-row', { hasText: new RegExp('^' + txt) }).first().click(); await pg.waitForTimeout(400); };
   for (const [w, q] of [[390, ''], [1150, ''], [1150, '?practice']]) {
     const tag = w + 'px' + (q ? ' practice' : ' live');
     const pg = await open('owner@example.com', 'The Owner', w, q);
     await pg.evaluate(() => finGo('perbook', '')); await pg.waitForTimeout(3000);
     const g = await pg.evaluate(() => { const b = document.querySelector('.fin-pb-bar'); if (!b) return null;
-      const t = [...b.querySelectorAll('.fin-tile')]; return { n: t.length, first: t[0].querySelector('.fin-tl').textContent, sel: b.querySelector('#finPbAt').selectedOptions[0].textContent,
-        opts: [...b.querySelectorAll('#finPbAt option')].map(o => o.textContent.trim()), txt: t[1].innerText.replace(/\s+/g, ' ') }; });
+      const t = [...b.querySelectorAll('.fin-tile')]; return { n: t.length, first: t[0].querySelector('.fin-tl').textContent, sel: b.querySelector('#finPbAt .pp-in').value,
+        opts: (finPbPlaces()).map(o => o.l), txt: t[1].innerText.replace(/\s+/g, ' ') }; });
     t.push([tag + ': the totals bar has Expenses, then Price per Book (' + (g && g.txt) + ')', !!g && g.n === 2 && g.first === 'Expenses' && /Price per Book at/.test(g.txt)]);
     t.push([tag + ': …starts at Global Level, with the places below it (' + (g && g.opts.join(' | ')) + ')', !!g && /Global Level/.test(g.sel) && g.opts.includes('Kartika') && g.opts.includes('Vrindavana') && g.opts.includes('Kirtan Mela')]);
     t.push([tag + ': …one copy of Seasons (Russian) costs ₹903054 ÷ 40 everywhere (' + (g && g.txt) + ')', !!g && /₹22,?57[67]/.test(g.txt) && /40 copies/.test(g.txt)]);
-    await pg.selectOption('#finPbAt', 'ev_k'); await pg.waitForTimeout(500);
+    await pick(pg, 'Kirtan Mela'); await pg.waitForTimeout(500);
     const e = await pg.evaluate(() => document.querySelector('.fin-pb-tile').innerText.replace(/\s+/g, ' '));
     t.push([tag + ': …at Kirtan Mela: its 4 copies (' + e + ')', /₹22,?57[67]/.test(e) && /4 copies/.test(e)]);
-    await pg.selectOption('#finPbAt', 'rg_eu'); await pg.waitForTimeout(500);
+    await pick(pg, 'Croatia'); await pg.waitForTimeout(500);
     const z = await pg.evaluate(() => document.querySelector('.fin-pb-tile').innerText.replace(/\s+/g, ' '));
     t.push([tag + ': …at Croatia: none (' + z + ')', /No copies/.test(z)]);
-    await pg.selectOption('#finPbAt', 'rg_in'); await pg.waitForTimeout(500);
+    await pick(pg, 'Vrindavana'); await pg.waitForTimeout(500);
     t.push([tag + ': …nothing spills over', await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 && [...document.querySelectorAll('.fin-pb-bar .fin-tile, .fin-pb-bar .fin-pb-h')].every(e => e.scrollWidth <= e.clientWidth + 1))]);
     // b448: Expenses: Original stays the whole bill, the dollars go down as its books move, the History shows.
     await pg.evaluate(() => finGo('expenses', '')); await pg.waitForTimeout(2500);
@@ -128,6 +131,12 @@ const API = 'http://api.test/';
     t.push([tag + ': …its drop-down shows Current and the History (' + bx.det.slice(0, 160) + ')', /Current ₹812,?749/i.test(bx.det) && bx.detRed && /History/i.test(bx.det)]);
     await pg.screenshot({ path: shot('exp-' + w + (q ? 'p' : '')) });
     await pg.evaluate(() => finGo('perbook', '')); await pg.waitForTimeout(2000);
+    await pg.click('#finPbAt .pp-in'); await pg.fill('#finPbAt .pp-in', 'kirt'); await pg.waitForTimeout(300);
+    const hits = await pg.evaluate(() => [...document.querySelectorAll('#finPbAt .pp-list .pp-row')].map(r => r.textContent.trim()));
+    t.push([tag + ': b449: the place box is searchable ("kirt" → ' + hits.join(', ') + ')', hits.includes('Kirtan Mela') && hits.includes('Zagreb Kirtan') && !hits.some(h => /Global|Delhi/.test(h))]);
+    t.push([tag + ': …the list fits', await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)]);
+    await pg.screenshot({ path: shot('search-' + w + (q ? 'p' : '')) });
+    await pg.keyboard.press('Escape');
     await pg.locator('.fin-pb-bar').screenshot({ path: shot('bar-' + w + (q ? 'p' : '')) });
     await pg.context().close();
   }
