@@ -2075,7 +2075,7 @@ body.fin-mode.has-na .util-bar .status{display:none}   /* the rest of the app re
 .fin-pb-bar{grid-template-columns:minmax(160px,260px) minmax(0,1fr)}   /* b447: Expenses, then Price per Book beside it */
 @media (max-width:560px){ .fin-pb-bar{grid-template-columns:1fr} }
 .fin-pb-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}
-.fin-pb-h select{min-width:0;max-width:100%;font-size:13px;padding:3px 6px}
+.fin-pb-h .pp{flex:1 1 200px;min-width:0;max-width:340px}.fin-pb-h .pp-in{font-size:13px;padding:4px 8px}
 .fin-pb-l{display:flex;align-items:baseline;gap:4px 8px;flex-wrap:wrap;font-size:15px;margin-top:2px}
 .fin-pb-l b{font-size:18px}.fin-pb-u{color:var(--muted);font-size:13px}.fin-pb-t{color:var(--muted);font-size:12.5px}
 .fin-radios{display:flex;flex-wrap:wrap;gap:6px 14px;margin:4px 0 8px;font-size:13px}
@@ -2964,7 +2964,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b448</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b449</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -17412,10 +17412,11 @@ function finPbLoad(){
     .finally(()=>{ FIN.pb.busy = false; if(FINP.on && FINP.sec==='perbook') finExpensesRender(); });
 }
 function finPbPlaces(){
-  const D = FIN.D || {seasons:[], regions:[], events:[]}, out = [{v:'', l:'Global Level (everywhere)'}];
-  (D.seasons||[]).filter(se=>se.id!=='HQ').forEach(se=>{ out.push({v:se.id, l:se.name, k:'s'});
-    (D.regions||[]).filter(r=>r.seasonId===se.id && r.id!=='rg_hq').forEach(r=>{ out.push({v:r.id, l:'\u00a0\u00a0' + r.name, k:'r'});
-      (D.events||[]).filter(e=>e.regionId===r.id).forEach(e=>out.push({v:e.id, l:'\u00a0\u00a0\u00a0\u00a0' + e.name, k:'e'})); }); });
+  /* b449 (Gita, 17 Dec 13:38 IST: "EVERY DROP DOWN ADDED SHOULD ALWAYS BE SEARCHABLE"): the app's searchable picker. */
+  const D = FIN.D || {seasons:[], regions:[], events:[]}, out = [{v:'', l:'Global Level (everywhere)', kind:'season'}, {v:'*hq', l:'Delhi Warehouse', k:'hq', kind:'region'}];
+  (D.seasons||[]).filter(se=>se.id!=='HQ').forEach(se=>{ out.push({v:se.id, l:se.name, shown:se.name + ' (the whole season)', k:'s', kind:'season'});
+    (D.regions||[]).filter(r=>r.seasonId===se.id && r.id!=='rg_hq').forEach(r=>{ out.push({v:r.id, l:r.name, shown:r.name + ' · ' + se.name, k:'r', kind:'region', up:[se.name], upIds:[se.id]});
+      (D.events||[]).filter(e=>e.regionId===r.id).forEach(e=>out.push({v:e.id, l:e.name, shown:e.name + ' · ' + r.name, k:'e', kind:'event', up:[r.name, se.name], upIds:[r.id, se.id]})); }); });
   return out;
 }
 function finPbBarHTML(T){
@@ -17429,7 +17430,7 @@ function finPbBarHTML(T){
   else {
     const held = P.d.held || {}, W = P.d.at || {}, t = {};
     Object.keys(held).forEach(loc=>{ const w = W[loc]; if(!w) return;
-      if(at.k==='s' ? w.s!==at.v : at.k==='r' ? w.r!==at.v : at.k==='e' ? w.e!==at.v : false) return;
+      if(at.k==='hq' ? !w.hq : at.k==='s' ? w.s!==at.v : at.k==='r' ? w.r!==at.v : at.k==='e' ? w.e!==at.v : false) return;
       Object.keys(held[loc]).forEach(b=>{ const h = held[loc][b], r = t[b] || (t[b] = {n:0, u:0, o:{}});
         r.n += Number(h[0])||0; r.u += Number(h[1])||0; Object.keys(h[2]||{}).forEach(c=>{ r.o[c] = (r.o[c]||0) + (Number(h[2][c])||0); }); }); });
     const rows = Object.keys(t).filter(b=>t[b].n > 0).map(b=>({b, name:(bookById(b)||{}).name || b, ...t[b]})).sort((a,b)=>a.name.localeCompare(b.name));
@@ -17442,7 +17443,7 @@ function finPbBarHTML(T){
   const ex = finExpFigs(T)[0];
   return `<div class="fin-tiles fin-tiles2 fin-pb-bar"><div class="fin-tile fin-exp"><div class="fin-tl">${esc(ex.l)}</div><div class="fin-tv">${ex.v}</div>${finExHTML(ex, 'fin-ts')}</div>
     <div class="fin-tile fin-pb-tile"><div class="fin-pb-h"><span class="fin-tl">Price per Book at</span>
-      <select id="finPbAt" aria-label="Where">${places.map(x=>`<option value="${esc(x.v)}"${x.v===at.v ? ' selected' : ''}>${esc(x.l)}</option>`).join('')}</select></div>${body}</div></div>`;
+      ${comboHTML('finPbAt', at.shown || at.l, 'Search for a season, region or event')}</div>${body}</div></div>`;
 }
 /* Send Reimbursements Link: a small button by the heading opens it (Gita, 2026-10-20). */
 function finSendLinkModal(){
@@ -17725,7 +17726,7 @@ function finDrBind(){
 }
 function finBindExpSec(){
   const E = FIN.ex, root = $('#finExS'); if(!root) return;
-  const pbAt = $('#finPbAt'); if(pbAt) pbAt.addEventListener('change', e=>{ FIN.pb.at = e.target.value; finExpensesRender(); });
+  if($('#finPbAt')) comboBind('finPbAt', finPbPlaces(), FIN.pb.at || '', v=>{ FIN.pb.at = v; finExpensesRender(); });
   const q = $('#finExQ');
   q.addEventListener('input', ()=>{ E.q = q.value; const pos = q.selectionStart; finExpensesRender(); const n = $('#finExQ'); n.focus(); try{ n.setSelectionRange(pos, pos); }catch(e){} });
   $('#finExSort').addEventListener('change', e=>{ E.sort = e.target.value; E.dir = E.sort==='date' || E.sort==='amount' ? -1 : 1; finExpensesRender(); });
