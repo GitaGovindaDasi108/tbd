@@ -1,5 +1,5 @@
 /* Optional, needs Playwright + Chromium: node test/browser-b452.js
-   b452 (Gita, 17 Dec 14:01 IST): Transfer Sales anywhere (any warehouse or event to any other in the season) is live. */
+   b452 (Gita, 17 Dec 14:01 IST): Transfer Sales anywhere (any warehouse or event to any other in the season) is live. b453 (17:41 IST): Move all of X to another season is live. */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){
   return require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'); } })();
 const fs = require('fs'), path = require('path'), os = require('os');
@@ -104,6 +104,15 @@ const API = 'http://api.test/';
     t.push([w + 'px live: it opens the any-place window (' + m.title.trim() + ')', /^Transfer Sales\W*$/.test(m.title.trim()) && !/to an Event/.test(m.title)]);
     t.push([w + 'px live: …it fits', await fits(pg)]);
     await pg.screenshot({ path: shot('win-' + w) });
+    // b453 (Gita, 17 Dec 17:41 IST): "Move all of X to another season" is live too.
+    await pg.evaluate(() => closeModal()); await go(pg, 'region', 'rg_in', 'wh_in'); await pg.waitForTimeout(500);
+    await pg.evaluate(() => { const b = [...document.querySelectorAll('#sideNav .sn-item')].find(x => x.dataset.act === 'whmove'); b.click(); }); await pg.waitForTimeout(1200);
+    const mv = await pg.evaluate(() => { const b = document.getElementById('wmRegion'); return b ? b.textContent.trim() : ''; });
+    t.push([w + 'px live: b453: at a region, "Move all of … to another season" is there (' + mv + ')', /Move all of Vrindavana to another season/.test(mv)]);
+    await pg.click('#wmRegion'); await pg.waitForTimeout(800);
+    t.push([w + 'px live: …it opens its window with a searchable season box', await pg.evaluate(() => !!document.querySelector('#rgmvTo .pp-in'))]);
+    t.push([w + 'px live: …it fits', await fits(pg)]);
+    await pg.screenshot({ path: shot('rgmv-' + w) });
     await pg.context().close();
   }
   t.push(['no page errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''), !errors.length]);
