@@ -172,10 +172,10 @@ const API = 'http://api.test/';
     t.push([tag + ': Finance › Expenses: the printing bill reads as logged (' + ex.filter(x => /Print/.test(x)).join(' / ') + ')', ex.includes('Printing: Seasons (English) (40 copies)') && !ex.some(x => /^Original Printing/.test(x))]);
     t.push([tag + ': …lines fit', await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)]);
     await pg.evaluate(() => finGo('perbook', '')); await pg.waitForTimeout(2500);
-    const sh = await pg.evaluate(() => [...document.querySelectorAll('#fpBody .fx-item')].map(i => i.querySelector('.fx-w').innerText.trim() + ' = ' + i.querySelector('.fx-o').textContent.trim()).find(x => /transferred to/.test(x)) || '');
-    t.push([tag + ': b444: 7 books that came in two batches: Original is 7 books\' worth, ₹903054 × 7 / 40 (' + sh + ')', /\(7 Books\) = ₹158,?03[45]/.test(sh)]);
+    const sh = await pg.evaluate(() => [...document.querySelectorAll('#fpBody .fx-item')].map(i => i.querySelector('.fx-w').innerText.trim() + ' = ' + i.querySelector('.fx-o').textContent.trim()).find(x => /transferred to/.test(x)) || '');   // b446: transfer first
+    t.push([tag + ': b444: 7 books that came in two batches: Original is 7 books\' worth, ₹903054 × 7 / 40 (' + sh + ')', /\(7 Books\).* = ₹158,?03[45]/.test(sh)]);
     const pb = await pg.evaluate(() => [...document.querySelectorAll('#fpBody .fx-item .fx-w')].map(e => e.innerText.trim()));
-    t.push([tag + ': Per-Book: its own words, then which share (' + pb.join(' / ') + ')', pb.filter(x => /^Printing/.test(x)).length === 2 && pb.filter(x => /^Printing/.test(x)).every(x => /^Printing: Seasons \(English\) \(40 copies\) · (Original Printing|Printing Costs transferred to)/.test(x))]);
+    t.push([tag + ': Per-Book: the bill in its own words, then which share; a transferred share first, then the bill (b446) (' + pb.join(' / ') + ')', pb.some(x => /^Printing: Seasons \(English\) \(40 copies\) · Original Printing/.test(x)) && pb.some(x => /^Printing Costs transferred to Kirtan Mela \(7 Books\) · Printing: Seasons \(English\) \(40 copies\)/.test(x))]);
     t.push([tag + ': …lines fit', await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 && [...document.querySelectorAll('#fpBody .fx-row')].every(r => r.scrollWidth <= r.clientWidth + 1))]);
     await pg.screenshot({ path: shot('perbook-' + w) });
     await pg.context().close();
