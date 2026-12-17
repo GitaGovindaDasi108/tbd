@@ -29,7 +29,7 @@ const money = (amt, cur) => {
   return SYM[cur] ? SYM[cur] + t : t + ' ' + String(cur || '');
 };
 
-export function makeNotify({ app, auth, people, places, expenses, kv, practice, fetchImpl, liveUrl, liveSecret, now, push }) {
+export function makeNotify({ app, auth, people, places, expenses, kv, practice, fetchImpl, liveUrl, liveSecret, now, push, lowStock }) {
   const clock = now || (() => Date.now());
   const parse = (raw, d) => { try { return raw ? JSON.parse(raw) : d; } catch (e) { return d; } };
 
@@ -101,7 +101,63 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
         status: 'changed', lines: [...(c.desc ? ['For: ' + c.desc] : []), ...(c.from ? ['You asked for: ' + money(c.from.amt, c.from.cur)] : [])],
         text: c.by + ' has changed your reimbursement request to ' + money(c.amt, c.cur) + '.' }]));
     } catch (e) { console.log('notices claim changes: ' + e); }
+    // b459: low stock at the main storehouse, for the people chosen for each level.
+    try { take(lowNotices(email)); } catch (e) { console.log('notices low stock: ' + e); }
     return out.sort((a, b) => (b.at || 0) - (a.at || 0));
+  }
+
+  /* ---- Low stock alerts (b459) ----
+     Gita (17 Dec): Review when a title at the main storehouse goes under 250, Critical under
+     150, each to the people chosen for it. In the bell for as long as it lasts; emailed (and
+     sent to their phones) once, when the title crosses the line, whatever their email setting.
+     The titles already alerted are one small setting (lowSent), written only when it changes. */
+  const LOW_WORD = { crit: 'Critical low stock', rev: 'Review stock' };
+  let lowMemo = null;                  // worked out once for a whole check, not kept after it
+  const lowNow = () => {
+    if (!lowStock) return null;
+    if (lowMemo) return lowMemo.d;
+    let d = null; try { d = lowStock(); } catch (e) { console.log('low stock: ' + e); }
+    return d;
+  };
+  const lowLine = (t, d) => t.name + ': ' + (t.qty > 0 ? t.qty + ' left' : 'none left') + ' at ' + d.where;
+  function lowNotices(email) {
+    const d = lowNow(); if (!d || !d.low.length) return [];
+    const crit = d.cfg.critTo.indexOf(email) >= 0, rev = d.cfg.reviewTo.indexOf(email) >= 0;
+    return d.low.filter(t => t.level === 'crit' ? crit : rev).map(t => ({
+      key: 'low:' + t.level + ':' + t.id, group: 'alert', kind: t.level === 'crit' ? 'lowcrit' : 'lowrev',
+      loc: '', region: 'rg_hq', event: '', season: '', place: d.where, at: 0, id: t.id,
+      text: t.name + ': ' + (t.qty > 0 ? t.qty + ' left' : 'none left') + ' (under ' + (t.level === 'crit' ? d.cfg.critical : d.cfg.review) + ')' }));
+  }
+  /* What crossed a line since the last check: one email per level to each of its people. */
+  function lowCheck() {
+    const d = lowNow(); if (!d) return [];
+    const sent = parse(kv.getProp('lowSent'), {}), next = {}, fresh = { crit: [], rev: [] };
+    d.low.forEach(t => {
+      next[t.id] = t.level;
+      if (sent[t.id] !== t.level && !(sent[t.id] === 'crit' && t.level === 'rev')) fresh[t.level].push(t);
+    });
+    if (JSON.stringify(next) !== JSON.stringify(sent)) {
+      if (Object.keys(next).length) kv.setProp('lowSent', JSON.stringify(next)); else kv.delProp('lowSent');
+    }
+    const out = [], pre = practice ? '[Practice] ' : '', url = APP_URL + (practice ? '?practice' : '') + '#bell';
+    ['crit', 'rev'].forEach(lv => {
+      if (!fresh[lv].length) return;
+      const line = lv === 'crit' ? d.cfg.critical : d.cfg.review, list = d.low.filter(t => t.level === lv);
+      const subject = LOW_WORD[lv] + ': ' + (fresh[lv].length === 1 ? lowLine(fresh[lv][0], d)
+        : fresh[lv].length + ' titles under ' + line + ' at ' + d.where);
+      const others = list.filter(t => fresh[lv].indexOf(t) < 0);
+      const lines = ['Now under ' + line + ':', ...fresh[lv].map(t => lowLine(t, d)),
+        ...(others.length ? ['', 'Already under ' + line + ':', ...others.map(t => lowLine(t, d))] : [])];
+      (lv === 'crit' ? d.cfg.critTo : d.cfg.reviewTo).forEach(email => {
+        const name = (() => { try { return auth.nameOf(email); } catch (e) { return ''; } })();
+        out.push({ to: addressOf(email), subject: pre + subject,
+          body: ['Hare Krishna' + (name ? ' ' + name : '') + ',', '', subject, '', ...lines, '',
+            'Open the app: ' + url, '', 'You get these because you were chosen for ' + LOW_WORD[lv] + ' alerts (Books › Low Stock Alerts).'].join('\n') });
+        if (push && push.subs.of(email).length) pushOut.push({ email, message: { title: (pre + subject).slice(0, 120),
+          body: fresh[lv].slice(0, 4).map(t => lowLine(t, d)).join('\n').slice(0, 240), tag: 'tbs-low-' + lv + (practice ? '-p' : ''), url } });
+      });
+    });
+    return out;
   }
 
   /* ---- Email ---- */
@@ -111,7 +167,7 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     return out;
   };
   const isAsk = n => n.group === 'req' || n.group === 'ans';            // a request, or the answer to one of theirs
-  const wanted = (list, mode) => list.filter(n => mode === 'all' || isAsk(n));
+  const wanted = (list, mode) => list.filter(n => n.group !== 'alert' && (mode === 'all' || isAsk(n)));   // b459: alerts mail themselves (lowCheck)
   /* Straight to that request in the app (b435, Gita: "take someone directly to the request"). */
   const linkTo = n => APP_URL + (practice ? '?practice' : '') + (n ? '#req=' + encodeURIComponent(n.key) : '#bell');
   /* Turning email on starts from what is already waiting: only what arrives
@@ -154,6 +210,7 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     if (!force && clock() - lastCheck < CHECK_MS) return [];
     lastCheck = clock();
     const prefs = mailPrefs(), made = [], memo = {};
+    lowMemo = null; lowMemo = { d: lowNow() };
     const listOf = email => memo[email] || (memo[email] = forPerson(email));
     checkPush(listOf);
     Object.keys(prefs).forEach(email => {
@@ -169,6 +226,8 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
       } catch (e) { console.log('mail check ' + email + ': ' + e); }
     });
     made.push(...instCheck());
+    try { made.push(...lowCheck()); } catch (e) { console.log('low stock check: ' + e); }
+    lowMemo = null;
     return made;
   }
   /* Installment reminders (b455): each payment's reminder once, on the day it is due. One

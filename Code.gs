@@ -250,7 +250,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b458';
+var SERVER_BUILD = 'b459';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -12729,6 +12729,38 @@ function supportMine_(email) {
       lines: lines, answeredBy: r.answeredBy, answeredAt: r.answeredAt, changedAt: 0, location: r.loc,
       text: 'You asked ' + (r.toName || 'someone') + ' for help' + (r.catName ? ' (' + r.catName + ')' : '') + '.' };
   });
+}
+
+/* ---- Low stock alerts (b459, practice first) ------------------------------
+   Gita (17 Dec): "Low stock alert in multiple levels. 1. Review stock alert when
+   stock reduces <250 in the main storehouse. Alert goes to you and me. 2. Critical
+   low stock alert when stock reduces <150 in the main storehouse. Alert goes to
+   Rasika Mataji, you and me."
+   The main storehouse is Global Level's own warehouse (Delhi). Each title there
+   is checked on its own, except titles hidden at Global Level and titles Gita
+   took off the watch list (skip). Read only: nothing is written here. */
+function lowStockAt_(review, critical, skip) {
+  review = Number(review) || 0; critical = Number(critical) || 0;
+  var hq = regionById_(HQ_REGION), out = { where: HQ_WH_NAME, all: [], low: [] };
+  if (!hq || !hq.whLoc) return out;
+  var wh = String(hq.whLoc), hid = {}, off = {}, qty = {};
+  String((objectsOf_('_regions').filter(function (r) { return String(r.regionId) === HQ_REGION; })[0] || {}).hidden || '')
+    .split(',').forEach(function (x) { x = String(x).trim(); if (x) hid[x] = 1; });
+  (skip || []).forEach(function (x) { off[String(x)] = 1; });
+  objectsOf_('_inventory').forEach(function (i) {
+    if (String(i.location) !== wh) return;
+    var b = String(i.bookId); qty[b] = (qty[b] || 0) + (Number(i.qty) || 0);
+  });
+  Object.keys(qty).forEach(function (b) {
+    if (hid[b] || !bookById_(b)) return;
+    var t = { id: b, name: bookName_(b), qty: qty[b], watch: !off[b] };
+    t.level = qty[b] < critical ? 'crit' : qty[b] < review ? 'rev' : '';
+    out.all.push(t);
+    if (t.watch && t.level) out.low.push(t);
+  });
+  out.all.sort(function (a, b) { return a.qty - b.qty || a.name.localeCompare(b.name); });
+  out.low.sort(function (a, b) { return a.qty - b.qty || a.name.localeCompare(b.name); });
+  return out;
 }
 
 /* Everything waiting on one person, in one of their roles (who): what was

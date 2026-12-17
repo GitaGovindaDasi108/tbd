@@ -112,6 +112,20 @@ header.masthead{
 .nt-n{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:#8A7B66;color:#fff;font-size:11px;text-align:center;line-height:18px;margin-left:4px;box-sizing:border-box}
 /* b440 (Gita 17 Dec): a number in a circle says how many; the circle turns blue when some are new. */
 .bell-n.on,.nt-n.on{background:#1F5F8B}
+/* b459 Low Stock Alerts window */
+.ls-lines{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.ls-lines .field input{width:100%;box-sizing:border-box}
+.ls-h{font-weight:700;margin:12px 0 4px}
+.ls-tbl{width:100%;border-collapse:collapse;table-layout:auto}
+.ls-tbl th{font-size:12px;color:#6b5e4b;font-weight:600;text-align:left;padding:4px 6px;border-bottom:1px solid #e6dccb;white-space:nowrap}
+.ls-tbl td{padding:5px 6px;border-bottom:1px solid #f0e8da;vertical-align:middle;overflow-wrap:anywhere}
+.ls-tbl th:not(:first-child),.ls-tbl td:not(:first-child){text-align:center;width:1%;white-space:nowrap}
+.ls-tbl td.ls-q{text-align:right;font-variant-numeric:tabular-nums}
+.ls-nm{display:block}.ls-lb{display:block;font-size:11px;color:#8A7B66}
+.ls-tag{display:inline-block;font-size:11px;border-radius:9px;padding:0 6px;line-height:17px;color:#fff;white-space:nowrap}
+.ls-crit{background:#B3261E}.ls-rev{background:#C9822B}
+.ls-off td:first-child,.ls-off td.ls-q{color:#a89c88}
+@media (max-width:420px){.ls-lines{grid-template-columns:1fr}}
 .nt-item,.nt-grp>summary{display:flex;align-items:flex-start;gap:9px;padding:8px 10px;border:1px solid #EADFCB;border-radius:10px;background:#fff;margin-bottom:6px;min-width:0}
 .nt-grp{margin-bottom:6px}.nt-grp>summary{list-style:none;cursor:pointer;margin-bottom:0;align-items:center}
 .nt-grp>summary::-webkit-details-marker{display:none}
@@ -3004,7 +3018,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b458</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b459</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -5747,7 +5761,8 @@ const NOTE_KINDS = {
   stock:['📦','Stock requested'], fulfil:['🤝','Pre-order to fulfill'], claim:['💸','Reimbursement claim'], signin:['🙋','Sign-in request'],
   pay:['💰','Payments owed'], pre:['📘','Pre-orders to deliver'], change:['🪙','Change we owe'], count:['🔢','Counts to look into'],
   transit:['🚚','Books in transit'], cash:['💵','Cash handed to you'],
-  receive:['📥','Books for you to receive'], support:['🛟','Support request']        // b455
+  receive:['📥','Books for you to receive'], support:['🛟','Support request'],        // b455
+  lowcrit:['🔴','Critical low stock'], lowrev:['🟠','Review stock']                   // b459
 };
 const noteOn = () => NOTE_ON && !SHARE_KEY && !REIMB_KEY && signedInHere() && !!ME;
 const noteSeenKey = () => 'tbs_note_seen_' + ((ME && ME.email) || '') + (VIEW_AS.get() ? '_va' : '');
@@ -5870,6 +5885,7 @@ function bellBodyDraw(){
   const body = $('#ntBody'); if(!body) return;
   const fresh = NOTES.fresh || new Set(noteNew().map(n=>n.key));   // "New" stays on what was new when it opened
   const reqs = NOTES.items.filter(n=>n.group==='req'), todo = NOTES.items.filter(n=>n.group==='todo');
+  const alerts = NOTES.items.filter(n=>n.group==='alert');   // b459: low stock at the main storehouse
   // What was open stays open when the list is drawn again (b435: no twitch).
   const wasOpen = new Set([...body.querySelectorAll('details[open][data-key]')].map(d=>d.dataset.key));
   const y = body.scrollTop;
@@ -5877,7 +5893,8 @@ function bellBodyDraw(){
     ${html || `<div class="cash-empty">${esc(empty)}</div>`}</div>`;
   const loading = !NOTES.at && !NOTES.err;
   body.innerHTML = (NOTES.err ? `<div class="err">${esc(NOTES.err)}</div>` : '') + (loading ? '<div class="hint sp-loading"><span class="spin-d"></span> Looking…</div>' :
-    sec('Requests for you', reqs.length, reqs.map(n=>noteItemHTML(n, fresh)).join(''), 'Nothing has been asked of you.', reqs.some(n=>fresh.has(n.key)))
+    (alerts.length ? sec('Stock alerts', alerts.length, noteTodoHTML(alerts, fresh), '', alerts.some(n=>fresh.has(n.key))) : '')
+    + sec('Requests for you', reqs.length, reqs.map(n=>noteItemHTML(n, fresh)).join(''), 'Nothing has been asked of you.', reqs.some(n=>fresh.has(n.key)))
     + sec('On your To Do', todo.length, noteTodoHTML(todo, fresh), 'Your To Do is clear.', todo.some(n=>fresh.has(n.key)))
     + myReqsHTML(fresh))
     + `<div class="nt-sec nt-mail"><div class="nt-h">Email me</div>
@@ -6409,6 +6426,64 @@ async function supportCatsModal(){
     b.disabled = true;
     try{ await post({action:'supportCatsSet', cats:cats.filter(c=>c.name.trim()).map(c=>({id:c.id, name:c.name.trim(), who:c.who, people:c.person.trim() ? [pdirFind(c.person).email] : []}))});
       ov.remove(); toast('Saved'); }
+    catch(e2){ b.disabled = false; err.textContent = e2.message || String(e2); }
+  });
+  draw();
+}
+
+/* ---- Low Stock Alerts (b459, practice first) ----
+   Gita (17 Dec): "Low stock alert in multiple levels. 1. Review stock alert when stock reduces <250
+   in the main storehouse. Alert goes to you and me. 2. Critical low stock alert when stock reduces
+   <150 in the main storehouse. Alert goes to Rasika Mataji, you and me."
+   Universal sets the two lines, who gets each, and which titles at Delhi Warehouse are watched.
+   Saving writes one small setting; nothing else is stored. */
+const LOW_ON = PRACTICE;
+async function lowStockModal(){
+  let I; try{ I = (await post({action:'lowStockInfo'})).result; }catch(e){ toast(e.message||String(e), true); return; }
+  const S = { review:I.review, critical:I.critical, rev:new Set(I.reviewTo), crit:new Set(I.critTo), skip:new Set(I.titles.filter(t=>!t.watch).map(t=>t.id)) };
+  const ov = document.createElement('div'); ov.className = 'overlay show sure-ov';
+  ov.innerHTML = `<div class="modal wide" role="dialog">${mHead('Low Stock Alerts')}<div class="m-body ls-body"></div>
+    <div class="m-foot"><button class="btn btn-ghost" data-ls="0">Cancel</button><button class="btn btn-primary" data-ls="1">Save</button></div></div>`;
+  const x = ov.querySelector('h3 .x'); if(x){ x.removeAttribute('onclick'); x.dataset.ls = '0'; }
+  document.body.appendChild(ov);
+  const body = ov.querySelector('.ls-body');
+  const lvl = q => q < S.critical ? 'crit' : q < S.review ? 'rev' : '';
+  function draw(){
+    const dir = I.dir.filter(d=>d.email);
+    body.innerHTML = `<div class="hint">Each title at <b>${esc(I.where)}</b> is checked on its own. When one drops under a line, the people ticked for it get an email (and a phone notification, if they turned those on), once. It stays in their 🔔 until the stock is back up.</div>
+      <div class="ls-lines">
+        <div class="field"><label>🟠 Review stock under</label><input type="text" inputmode="numeric" data-lsn="review" value="${esc(S.review)}"></div>
+        <div class="field"><label>🔴 Critical low stock under</label><input type="text" inputmode="numeric" data-lsn="critical" value="${esc(S.critical)}"></div>
+      </div>
+      <div class="ls-h">Who gets them</div>
+      <table class="ls-tbl"><thead><tr><th>Person</th><th>🟠 Review</th><th>🔴 Critical</th></tr></thead><tbody>
+        ${dir.map(d=>`<tr><td><span class="ls-nm">${esc(d.name)}</span>${d.label?`<span class="ls-lb">${esc(d.label)}</span>`:''}</td>
+          <td><input type="checkbox" data-lsp="rev" value="${esc(d.email)}"${S.rev.has(d.email)?' checked':''} aria-label="${esc(d.name)}: Review"></td>
+          <td><input type="checkbox" data-lsp="crit" value="${esc(d.email)}"${S.crit.has(d.email)?' checked':''} aria-label="${esc(d.name)}: Critical"></td></tr>`).join('')}
+      </tbody></table>
+      <div class="ls-h">Titles to watch</div>
+      <table class="ls-tbl ls-titles"><thead><tr><th>Title</th><th>In stock</th><th>Watch</th></tr></thead><tbody>
+        ${I.titles.map(t=>{ const l = lvl(t.qty); return `<tr${S.skip.has(t.id)?' class="ls-off"':''}><td>${esc(t.name)}${l?` <span class="ls-tag ls-${l}">${l==='crit'?'Critical':'Review'}</span>`:''}</td>
+          <td class="ls-q">${esc(t.qty)}</td>
+          <td><input type="checkbox" data-lst value="${esc(t.id)}"${S.skip.has(t.id)?'':' checked'} aria-label="Watch ${esc(t.name)}"></td></tr>`; }).join('')
+          || '<tr><td colspan="3" class="cash-empty">No titles at this warehouse yet.</td></tr>'}
+      </tbody></table>
+      <div class="err" data-lserr></div>`;
+  }
+  ov.addEventListener('change', e=>{
+    const t = e.target;
+    if(t.dataset.lsp){ const set = S[t.dataset.lsp]; t.checked ? set.add(t.value) : set.delete(t.value); }
+    if(t.hasAttribute('data-lst')){ t.checked ? S.skip.delete(t.value) : S.skip.add(t.value); draw(); }
+    if(t.dataset.lsn){ const n = Math.round(Number(String(t.value).replace(/[^\d.]/g,''))); if(n > 0){ S[t.dataset.lsn] = n; draw(); } }
+  });
+  ov.addEventListener('click', async e=>{
+    const b = e.target.closest('[data-ls]'); if(!b) return;
+    if(b.dataset.ls!=='1'){ ov.remove(); return; }
+    const err = ov.querySelector('[data-lserr]');
+    if(!(S.critical < S.review)){ err.textContent = 'The Critical number must be lower than the Review number.'; return; }
+    b.disabled = true;
+    try{ await post({action:'lowStockSet', review:S.review, critical:S.critical, reviewTo:[...S.rev], critTo:[...S.crit], skip:[...S.skip]});
+      ov.remove(); toast('Saved'); try{ notesPull(true); }catch(e3){} }
     catch(e2){ b.disabled = false; err.textContent = e2.message || String(e2); }
   });
   draw();
@@ -7590,6 +7665,7 @@ function renderAdmin(){
   if(xferInMenu()) cols[2].push(`<button class="btn" data-act="xfer">⇄ ${BTN430_ON ? 'Transfer Stock' : 'Transfer Existing Stock'}</button>`);
   if(mayOrderBooks()) cols[2].push(`<button class="btn" data-act="stockorder">⇅ Stock Title Order</button>`);   // b312; b458 Universal only
   cols[2].push(`<button class="btn" data-act="partners">🤝 Consignment Books</button>`);
+  if(LOW_ON && univ) cols[2].push(`<button class="btn" data-act="lowstock">🔔 Low Stock Alerts</button>`);   // b459, practice
   /* The books are arranged, hidden and shown on the shelf itself (⇅ Arrange),
      so Edit Book Display is no longer in the menu (practice b248, live b250). */
   if(CUR_LEVEL==='event' && !CHANGE_PRICES_ON) cols[2].push(eventPricesBtn());   // otherwise in Change Prices (b306)
@@ -7685,7 +7761,8 @@ const SN_ITEMS = {
   editwording:['✏️','Edit Wording'], menuorder:['↕','Reorganize Menu'], practice:['🧪','Practice'], permissions:['🔐','Permissions'],
   /* b384 (Gita, 10 Dec): "Change 'my expenses' to 'Logged Expenses'". */
   whoami:['👤','Profile'], myexpenses:['🧾','Logged Expenses'], mytodoadd:['＋','Add a To Do'], finplaces:['📍','Edit Finance-Only Locations'], bccost:['📚','Cost per Book'],
-  closecount:['📦','Count at Close'], reconcile:['🧮','Reconcile'], activity:['🗒','Activity Log']
+  closecount:['📦','Count at Close'], reconcile:['🧮','Reconcile'], activity:['🗒','Activity Log'],
+  lowstock:['🔔','Low Stock Alerts']   // b459
 };
 /* How Reorganize Menu names the items that read differently at each level (b292). */
 const MO_NAMES = {reorderevent:['↕','Change Location Order'], editplace:['✎','Edit Location'],
@@ -7705,7 +7782,7 @@ function snTopActivity(show){
   if(b) b.style.display = show ? '' : 'none';
 }
 const SN_SECTIONS = [
-  {key:'books',    icon:'📚', label:()=>'Books',           acts:['addstock','stockreq','xferlog','stockreport','xfer','stockorder','bookorder','sections','partners','bookdisplay','eventprices']},
+  {key:'books',    icon:'📚', label:()=>'Books',           acts:['addstock','stockreq','xferlog','stockreport','xfer','stockorder','bookorder','sections','partners','bookdisplay','eventprices','lowstock']},
   // "Laksmi" (Gita, 2026-10-21).
   {key:'money',    icon:'💵', label:()=>FIN_ON ? 'Laksmi' : 'Money',           acts:['cash','costs','paytypes','prices','curopts','expenses']},
   {key:'finance',  icon:'📈', label:()=>'Finance',         acts:['finleave','finoverview','finexpenses','finreimb','reimbset','finplaces','bccost']},
@@ -7761,7 +7838,7 @@ function menuOrderModal(){
   const gone = a => a==='bookdisplay' || a==='reorderevent' || (a==='reimbset' && FIN_ON) || a==='fintodo' || a==='specreport' || a==='report' || a==='finleave' || (a==='costs' && FIN_ON) || (a==='viewas' && !PRACTICE)
     || (a==='fincarry' && PRACTICE) || (a==='subregions' && !SUBR_ON) || (a==='mytodoadd' && !MYTODO_ON) || (a==='bookorder' && !BOOK_ORDER_ON) || a==='curshow' || a==='promcur' || ((a==='sections' || a==='bookorder') && TITLES_ON) || !(MO_NAMES[a] || SN_ITEMS[a])
     /* b360 (Gita): Count at Close is inside Reconcile, one screen under Event Admin. */
-    || a==='closecount' || (a==='reconcile' && !RECON_ON) || (a==='stockreport' && !STOCK_REP_ON)
+    || a==='closecount' || (a==='reconcile' && !RECON_ON) || (a==='stockreport' && !STOCK_REP_ON) || (a==='lowstock' && !LOW_ON)
     // The Inventory role (b360): its books, and Reconcile.
     || (invOnly() && !INV_MENU.has(a))
     /* b310 (Gita: "still sections showing up that don't exist"): Event Prices is
@@ -30397,6 +30474,7 @@ document.addEventListener('click',e=>{
   if(a==='ntgo'){ closeModal(); gsGoPlace(t.dataset.hq ? {hq:true} : {season:t.dataset.season, region:t.dataset.region, event:t.dataset.event||''}); return; }
   if(a==='streqans'){ stockReqAnswer(t.dataset.id, t.dataset.st); return; }
   if(a==='stockreq'){ stockReqModal(); return; }
+  if(a==='lowstock'){ lowStockModal(); return; }
   if(a==='gotoship'){
     closeModal();
     gsGoPlace(t.dataset.hq ? {hq:true} : {season:t.dataset.season, region:t.dataset.region, event:t.dataset.event||''});
