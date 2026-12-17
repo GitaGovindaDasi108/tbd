@@ -1997,6 +1997,12 @@ body.fin-mode.has-na .util-bar .status{display:none}   /* the rest of the app re
   .fp-seg .fp-sec{flex:1 1 auto;border-radius:0;margin-left:-1.5px;padding:8px 6px;font-size:12.5px;text-align:center;white-space:nowrap}
   .fp-seg .fp-sec:first-child{border-radius:10px 0 0 10px;margin-left:0}
   .fp-seg .fp-sec:nth-last-child(3){border-radius:0 10px 10px 0}
+  /* b437: with Per-Book Calculations there are four tabs: two rows of two, still one joined block. */
+  .fp-seg.fp-four .fp-sec{flex:1 1 calc(50% - 1px);margin-left:0;border-radius:0}
+  .fp-seg.fp-four .fp-sec:nth-child(1){border-radius:10px 0 0 0}
+  .fp-seg.fp-four .fp-sec:nth-child(2){border-radius:0 10px 0 0;margin-left:-1.5px}
+  .fp-seg.fp-four .fp-sec:nth-child(3){border-radius:0 0 0 10px;margin-top:-1.5px}
+  .fp-seg.fp-four .fp-sec:nth-child(4){border-radius:0 0 10px 0;margin-top:-1.5px;margin-left:-1.5px}
   .fp-seg .fp-gap{flex:1 1 100%;height:10px}
   .fp-seg .fp-acts{flex:1 1 100%;display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .fp-seg .fp-acts .btn{border-radius:999px;justify-content:center;white-space:normal}
@@ -2944,7 +2950,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b436</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b437</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -16591,7 +16597,11 @@ var FINP = { on:false, sec:'overview', scope:'', me:null };
 // To do stays in the practice space (Gita, 2026-10-21: "not needed" on live).
 /* Expenses and Reimbursements are two screens (b284, Gita: "you can just split them"). */
 // b292 (Gita): Finance To do is gone everywhere, practice too.
-const FIN_SECS = [['overview','📈','Overview'], ['expenses','🧾','Expenses'], ['reimb','💸','Reimbursements']];
+/* b437 (Gita, 17 Dec 12:20 IST: "a separate tab for 'Per-book calculations' … in Expenses you'll see the
+   first transaction, 903054 for printing. Then, as the app splinters off the printing and shipping costs
+   to calculate per book, those splinter expenses get tracked in a different tab"). Practice first. */
+const PERBOOK_ON = PRACTICE;
+const FIN_SECS = [['overview','📈','Overview'], ['expenses','🧾','Expenses'], ...(PERBOOK_ON ? [['perbook','📚','Per-Book Calculations']] : []), ['reimb','💸','Reimbursements']];
 const FIN_SEC_ALSO = [['settings','⚙️','Reimbursement Settings']];
 const FIN_RB_TABS = ['pending','paid','declined','links','settings'];
 const finRoot = () => FINP.on ? $('#fpBody') : $('#modal');
@@ -16889,6 +16899,7 @@ function finNav(){
      <span class="fp-acts">${STATE ? '' : `<button type="button" class="btn btn-ghost btn-sm" data-act="finleave">← Leave Finance</button>`}<button type="button" class="btn btn-ghost btn-sm" data-act="finsendlink">📨 Reimbursement Links</button><button type="button" class="btn btn-primary btn-sm" data-act="expenses">🧾 Add an Expense</button></span>`;
   if(FIN.secsH !== secs){ FIN.secsH = secs; $('#fpSecs').innerHTML = secs; }
   $('#fpSecs').classList.add('fp-seg');   // approved for live (b299, Gita: "looks better")
+  $('#fpSecs').classList.toggle('fp-four', FIN_SECS.length===4);   // b437: four tabs, two by two on a phone
   void fin;
   // The top 📋 Report is Finance's own here, for everyone who can see Finance.
   const rb = $('#reportBtn'); if(rb) rb.style.display = '';
@@ -16910,9 +16921,10 @@ function finRender0(){
   // New figures replace the old in one frame (b295: the b293 fade read as a flash), nothing blanked first.
   const sec = FINP.sec, f = finScopeF();
   if(sec==='todo'){ finDraw(); return; }
-  if(sec==='expenses'){
+  if(sec==='expenses' || sec==='perbook'){
     /* Expenses on their own again (b305, Gita): Dollars Received moved to the Overview. */
-    $('#fpBody').innerHTML = `<h2 class="fp-h">Expenses ${finRepBtn('expenses')} ${finCsvBtn('expenses')}</h2>${finScopeNote()}
+    $('#fpBody').innerHTML = `<h2 class="fp-h">${sec==='perbook' ? 'Per-Book Calculations' : 'Expenses'} ${finRepBtn('expenses')} ${finCsvBtn('expenses')}</h2>${finScopeNote()}${
+      sec==='perbook' ? '<div class="muted-note fin-pb-note">How each printing and shipping bill is shared out over its books: a line for each place the books went to, with what it carries now. Each bill itself, whole, is in Expenses.</div>' : ''}
       <div class="fin-one"><section class="fin-col" id="finExS">${finExpSecHTML()}</section></div>`;
     finBindExpSec(); finChartsMount(); return;
   }
@@ -17300,9 +17312,17 @@ function bcHistHTML(x){
 }
 /* Expenses: sort by date, name, amount or type; filter with checklists that
    drop down, as the sales log's do (Gita, 2026-10-20). */
+/* b437: Expenses shows each bill once, whole, as it was logged; Per-Book Calculations shows the shares
+   the app split it into, place by place, each with its History. */
+function finExpView(list){
+  if(!PERBOOK_ON) return list;
+  if(FINP.sec==='perbook') return list.filter(x=>x.of || x.bw);
+  return list.filter(x=>!x.of).map(x=>x.bw ? Object.assign({}, x, {amt:x.amt0!=null ? x.amt0 : x.amt, usd:Number(x.bw.u), bh:null, bw:null, bn:x.bn0, whole:true,
+    desc: x.bookLink && x.bookLink.k==='print' && !x.bookLink.ship && x.bn0 ? 'Original Printing (' + bcBooks(x.bn0) + ')' : x.desc}) : x);
+}
 function finExpShown(){
   const E = FIN.ex, q = fold(E.q.trim());
-  const list = finExpList().filter(x=>(!E.types.size || E.types.has(x.type)) && (!E.sts.size || E.sts.has(x.status)) &&
+  const list = finExpView(finExpList()).filter(x=>(!E.types.size || E.types.has(x.type)) && (!E.sts.size || E.sts.has(x.status)) &&
     (!q || [x.desc, x.who, x.type, x.placeLabel, x.notes, x.doneNote, x.payType, EXP_STATUS[x.status]].some(v=>String(v||'').toLowerCase().normalize('NFD').replace(FOLD_RE,'').includes(q))));
   const key = {date: x=>x.date + (x.ts||''), name: x=>x.who.toLowerCase(), amount: x=>x.usd===null ? -1 : x.usd, type: x=>x.type.toLowerCase()}[E.sort];
   return list.sort((a,b)=>{ const va = key(a), vb = key(b);
@@ -17326,7 +17346,7 @@ function finMonthRuns(list, row){
     return h + row(x); }).join('');
 }
 function finExpSecHTML(){
-  const E = FIN.ex, all = finExpList(), list = finExpShown();
+  const E = FIN.ex, all = finExpView(finExpList()), list = finExpShown();
   const types = [...new Set(all.map(x=>x.type))].sort((a,b)=>a.localeCompare(b));
   const sts = Object.keys(EXP_STATUS).filter(k=>all.some(x=>x.status===k));
   [...E.types].forEach(t=>{ if(!types.includes(t)) E.types.delete(t); });
@@ -17470,7 +17490,7 @@ function finExpensesRender(){
   box.innerHTML = finExpSecHTML(); finBindExpSec(); finChartsMount();
 }
 function finWaExpenses(L, noBar){
-  if(!noBar) finWaExpBar(finExpTotals(finExpList()), L);
+  if(!noBar) finWaExpBar(finExpTotals(finExpView(finExpList())), L);
   const list = finExpShown();
   if(list.length) L.push('');
   list.forEach(x=>L.push(x.date + ' ' + x.who + ': ' + x.desc + ' (' + x.type + ') - ' + finExpAmt(x) + (x.status==='recorded' ? '' : ' · ' + (EXP_STATUS[x.status]||x.status))));
@@ -18334,7 +18354,7 @@ function finReportText(part){
   if(part==='todo' || (!part && sec==='todo')) run('', finWaTodo);
   if(part==='expenses') run('', finWaExpenses);
   if(part==='reimb') run('', finWaReimb);
-  if(!part && sec==='expenses') run('', finWaExpenses);
+  if(!part && (sec==='expenses' || sec==='perbook')) run('', finWaExpenses);
   if(!part && sec==='reimb') run('', finWaReimb);
   if(part==='visual' || (!part && sec==='visual')) run('Expenses by Type', finWaVisual);
   if(!part && L.length) L.unshift('*' + where + ' — Finance ' + finSecName(sec) + '*', '');
