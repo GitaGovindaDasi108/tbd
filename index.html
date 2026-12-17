@@ -1654,8 +1654,11 @@ span.sec-sw{border:0}
 .ptg-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
 /* A table wider than its panel scrolls sideways (b295); the bar stays visible so it is plain there is more. */
 /* b306: the edge with more beyond it fades, with a round arrow on it (sxCue). */
-.sx-l, .sx-r{-webkit-mask-image:linear-gradient(to right, transparent 0, #000 var(--sx-fl,0px), #000 calc(100% - var(--sx-fr,0px)), transparent 100%);
-  mask-image:linear-gradient(to right, transparent 0, #000 var(--sx-fl,0px), #000 calc(100% - var(--sx-fr,0px)), transparent 100%)}
+/* b436 (Gita, 17 Dec: "the blur shouldn't happen over the title … it should occur at the left side of the
+   data"): where the names stay in view (a sticky first column, its width in --sx-st), the left fade starts
+   just past them. */
+.sx-l, .sx-r{-webkit-mask-image:linear-gradient(to right, #000 0, #000 var(--sx-st,0px), transparent var(--sx-st,0px), #000 calc(var(--sx-st,0px) + var(--sx-fl,0px)), #000 calc(100% - var(--sx-fr,0px)), transparent 100%);
+  mask-image:linear-gradient(to right, #000 0, #000 var(--sx-st,0px), transparent var(--sx-st,0px), #000 calc(var(--sx-st,0px) + var(--sx-fl,0px)), #000 calc(100% - var(--sx-fr,0px)), transparent 100%)}
 .sx-l{--sx-fl:44px} .sx-r{--sx-fr:44px}
 .sx-bar{position:relative;height:0;margin:0}
 .sx-btn{position:absolute;bottom:calc(var(--sx-h,40px)/2 - 15px);width:30px;height:30px;border-radius:50%;border:1.5px solid var(--line-d);
@@ -1914,6 +1917,7 @@ body.sn-pinned .side-nav{box-shadow:none}
 .sn-t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity .12s ease}
 body.sn-open .sn-t, body.sn-open .sn-chev, body.sn-open .sn-count, body.sn-open .side-nav .req-badge{opacity:1}
 .sn-top{display:flex;align-items:center;height:40px;color:var(--plum);font-weight:800;margin-bottom:4px}
+.sn-top[data-act]{cursor:pointer}
 .sn-title{font-family:'Marcellus',serif;font-size:17px;font-weight:400}
 .sn-gh,.sn-item{display:flex;align-items:center;width:100%;border:0;background:none;cursor:pointer;font:inherit;text-align:left;
   color:var(--ink);text-decoration:none;min-height:38px;padding:0 10px 0 0;border-radius:0}
@@ -2006,6 +2010,9 @@ body.fin-mode.has-na .util-bar .status{display:none}   /* the rest of the app re
 .fin-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:8px;margin:10px 0}
 .fin-tile{border:1px solid var(--line-d,#ddd);border-radius:10px;padding:8px 10px;background:var(--cream,#fff)}
 .fin-tile.fin-net{border-width:2px}
+.fin-tile.fin-netline{grid-column:1/-1;display:flex;align-items:baseline;gap:6px 14px;white-space:nowrap;overflow-x:auto}   /* b436 */
+.fin-netline .fin-tl{font-size:13px;font-weight:600;opacity:.85}.fin-netline .fin-tv{margin-top:0;font-size:20px}.fin-netline .fin-ts{margin-top:0;font-size:12.5px}
+.fin-netline > .fin-ts + .fin-ts::before{content:'·';margin-right:14px;color:var(--muted)}
 .fin-net .fin-tv, .fin-tbl td.fin-netc{color:var(--net)}
 /* Expenses are red everywhere (b328, Gita). */
 .fin-exp .fin-tv, .fin-tbl td.fin-expc, table.cbr td.cbr-exp, .exp-red, .exp-red .exp-fx{color:var(--clay)}
@@ -2620,6 +2627,8 @@ table.srep thead th{white-space:normal;line-height:1.15;vertical-align:bottom}
 #toast.srx-toast{pointer-events:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;width:max-content}
 .co-ticks{display:flex;flex-wrap:wrap;gap:6px 18px;margin:4px 0 6px}.co-tick,.field .co-tick{display:inline-flex;align-items:center;gap:6px;font-weight:400;color:inherit;text-transform:none;letter-spacing:0;font-size:15px;cursor:pointer}
 .srx-tbtn{background:#FFF3DE;color:var(--plum);border:0;border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer}
+.fx-month{font-size:13px;font-weight:700;color:var(--plum);margin:14px 0 4px;padding-bottom:3px;border-bottom:1px solid var(--line)}   /* b436 */
+.fx-month:first-child{margin-top:4px}
 .srx-choose{display:flex;flex-direction:column;gap:8px;margin-top:10px}
 .srx-card{box-sizing:border-box;min-width:0;width:100%;background:#fff;border:1px solid var(--line,#e5dccd);border-radius:10px;padding:14px 16px;max-width:420px;margin:0 auto}
 .srx-title{font-size:18px;font-weight:700;text-align:center;margin-bottom:10px}
@@ -2935,7 +2944,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b435</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b436</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -7489,7 +7498,7 @@ function renderSideNav(fams){
   const signout = byKey.signout ? snRow(byKey.signout, 'signout').replace(/<span class="sn-ic">•<\/span><span class="sn-t">[^<]*<\/span>/, '<span class="sn-ic">🚪</span><span class="sn-t">Sign Out</span>') : '';
   nav.innerHTML = `
     <div class="sn-scroll">
-      <div class="sn-top"><span class="sn-ic">☰</span><span class="sn-t sn-title">Menu</span></div>
+      <div class="sn-top"${SN_TOGGLE_ON ? ' data-act="snmenu" role="button" title="Close the menu"' : ''}><span class="sn-ic">☰</span><span class="sn-t sn-title">Menu</span></div>
       ${leave ? `<div class="sn-solo sn-leave">${leave}</div>` : ''}
       ${actRow ? `<div class="sn-solo sn-act">${actRow}</div>` : ''}
       ${sections.map(({sec, rows})=>`<div class="sn-group${SN.opened[sec.key]?'':' shut'}" data-sec="${sec.key}">
@@ -7539,6 +7548,7 @@ function snApply(){
   document.body.classList.toggle('sn-open', SN.open || SN.pinned);
   document.body.classList.toggle('sn-pinned', SN.pinned);
 }
+const SN_TOGGLE_ON = PRACTICE;   // b436: the ☰ closes the open menu
 function snShow(open){ SN.open = open; snApply(); }
 /* The ☰ rides on the top bar's row while it is on screen, then stays at the
    top of the screen (b258). */
@@ -8179,6 +8189,7 @@ function sxCue(el){
   const st = el.querySelector(':scope > table thead tr:last-child th:first-child, :scope > table thead th:first-child, :scope > .ptg > .ptg-h.ptg-first');
   const stick = st && getComputedStyle(st).position==='sticky' ? st.offsetWidth : 0;
   if(stick) bar.style.setProperty('--sx-lx', (stick + 4) + 'px'); else bar.style.removeProperty('--sx-lx');
+  if(stick) el.style.setProperty('--sx-st', stick + 'px'); else el.style.removeProperty('--sx-st');   // b436
 }
 let SX_T = 0;
 function sxAll(){ if(SX_T) return; SX_T = requestAnimationFrame(()=>{ SX_T = 0; document.querySelectorAll(SX_SEL).forEach(el=>{ try{ sxCue(el); }catch(e){} }); }); }
@@ -10908,7 +10919,7 @@ function backToBoot(){
 // A menu or top-bar button that opens a page: remembered once its window shows.
 document.addEventListener('click', e=>{
   const b = e.target && e.target.closest && e.target.closest(GS_BTNS);
-  if(!b || /^(signout|snpin|sngroup|snopen|snclose|practice|finleave|finsec|fingo|reload)$/.test(b.dataset.act || '')) return;
+  if(!b || /^(signout|snpin|sngroup|snopen|snclose|snmenu|practice|finleave|finsec|fingo|reload)$/.test(b.dataset.act || '')) return;
   BACKTO.clicked = {act:b.dataset.act, then:b.dataset.then || '', t:Date.now()};
 }, true);
 window.addEventListener('pagehide', backToSave);
@@ -15468,6 +15479,14 @@ function finFit(root){
     let px = parseFloat(getComputedStyle(sp).fontSize) || 15;
     while(px > 10 && finSpills(sp, root)){ px -= 1; sp.style.fontSize = px + 'px'; }
   });
+  /* b436: the Net line stays one line: on a narrow screen its letters get smaller until it all shows. */
+  root.querySelectorAll('.fin-netline').forEach(nl=>{
+    const kids = [...nl.querySelectorAll(':scope > span')]; kids.forEach(k=>{ k.style.fontSize = ''; }); nl.style.columnGap = '';
+    if(!nl.getClientRects().length) return;
+    const base = kids.map(k=>parseFloat(getComputedStyle(k).fontSize) || 13);
+    for(let f = 1; nl.scrollWidth > nl.clientWidth + 1 && f > 0.6; ){ f -= 0.05; nl.style.columnGap = Math.round(14 * f) + 'px';
+      kids.forEach((k, i)=>{ k.style.fontSize = (base[i] * f).toFixed(1) + 'px'; }); }
+  });
 }
 let finFitT = 0;
 window.addEventListener('resize', ()=>{ clearTimeout(finFitT); finFitT = setTimeout(()=>{ try{ if(FINP.on) finFit($('#fpBody')); }catch(e){} }, 150); });
@@ -15677,8 +15696,12 @@ function finOverviewFigs(a){
     {k:'pend', l:'Pending Payments',  v:finUsd(a.pend, a.ePend), sub:'', cur:finCurs(a.cur.pend)},
     {k:'gross', l:g.l,                v:g.v, sub:'', ex:g.ex, cur:finCurs(a.cur.coll)},
     {k:'exp',  l:e.l,                 v:e.v, sub:'', ex:e.ex, cur:finCurs(a.cur.exp)},
-    {k:'net',  l:n.l,                 v:n.v, sub:a.margin===null ? '' : 'Margin ' + finVal({pct:true}, a.margin), ex:n.ex}];
+    {k:'net',  l:n.l,                 v:n.v, sub:a.margin===null ? '' : 'Margin ' + finVal({pct:true}, a.margin), ex:n.ex}]
+    /* b436 (Gita, 17 Dec 12:08 IST): "NET always as the first number you see in Overview … its own line"
+       (practice). The WhatsApp report follows the same order. */
+    .sort((x, y)=>NET_TOP_ON ? (y.k==='net') - (x.k==='net') : 0);
 }
+const NET_TOP_ON = PRACTICE;
 /* One level down from where you are: every season, a season's regions, a
    region's events, an event's titles. A name takes you there. */
 function finOverviewRows(){
@@ -15727,7 +15750,11 @@ function finOverviewRows(){
 const finRepBtn = (part, title) => `<button type="button" class="btn btn-gold btn-sm sec-rep" data-act="finrep" data-part="${part}" title="${esc(title || 'Copy just this section for WhatsApp')}">📋</button>`;
 function finOverviewHTML(){
   const O = finOverviewRows(), a = O.total, figs = finOverviewFigs(a);
-  const tiles = figs.map(m=>`<div class="fin-tile${m.k==='net'?' fin-net':''}${m.k==='exp'?' fin-exp':''}"><div class="fin-tl">${esc(m.l)}</div>
+  /* b436: Net is a line of its own above the rest, everything in it on one line, an umbrella over the
+     other figures. It scrolls sideways rather than spill if a phone is too narrow. */
+  const netLine = m => `<div class="fin-tile fin-net fin-netline"><span class="fin-tl">${esc(m.l)}</span><span class="fin-tv">${m.v}</span>${
+    m.sub ? `<span class="fin-ts">${esc(m.sub)}</span>` : ''}${m.ex ? `<span class="fin-ts fin-ex-l">${esc(m.ex).replace(/(\S*\$[\d,.]+)/, '<span class="fin-nw">$1</span>')}</span>` : ''}</div>`;
+  const tiles = figs.map(m=>NET_TOP_ON && m.k==='net' ? netLine(m) : `<div class="fin-tile${m.k==='net'?' fin-net':''}${m.k==='exp'?' fin-exp':''}"><div class="fin-tl">${esc(m.l)}</div>
     <div class="fin-tv">${m.v}</div>${m.sub ? `<div class="fin-ts">${finSubH(m.sub)}</div>` : ''}${m.cur ? `<div class="fin-ts fin-cur">${esc(m.cur)}</div>` : ''}${finExHTML(m, 'fin-ts')}</div>`).join('');
   /* The table under the totals (b297, Gita): for Big Books, Adventures and
      Other each Sold, Gifted, Distributed and Gross; then Total Gross, the
@@ -17236,7 +17263,12 @@ const finExpAmt = x => finDual(x.amt, x.cur, x.usd, !x.usdExact);
    the dollars in the next, so every row lines up. */
 /* b428 (Gita, 16 Dec: "the column says Original but is showing the altered total. That should always
    show the original total."): a book cost whose share moved with the books shows the amount first logged. */
-const finExpOrig = x => { const a = x.amt0!=null && !bcShipShare(x) ? x.amt0 : x.amt, usd = String(x.cur||'').toUpperCase()==='USD';
+/* b436 (Gita, 17 Dec 12:11 IST: "original should show the Original cost of the individual expense itself …
+   the original cost of the shipping of 4 books … should be a much smaller number"): a share that moved with
+   its books (x.of) shows what it was when it first arrived there (the first line of its History), never the
+   whole bill; the bill itself keeps the amount first logged. */
+const finOrigAmt = x => x.of ? (x.bh && x.bh.length ? Math.abs(Number(x.bh[0].a) || 0) : x.amt) : (x.amt0!=null ? x.amt0 : x.amt);
+const finExpOrig = x => { const a = finOrigAmt(x), usd = String(x.cur||'').toUpperCase()==='USD';
   return usd && Number(a)===Number(x.amt) ? '' : cashFmt(a, x.cur); };
 const finExpUsd = x => x.usd==null ? '—' : finUsd(x.usd, !x.usdExact);
 function finPaySplit(xs){
@@ -17282,6 +17314,17 @@ function finExpShown(){
    Reimbursements section, whatever its tab draws goes inside, and
    FIN_EXP_END closes it. */
 const FIN_EXP_END = '</section></div>';
+/* b436 (Gita, 17 Dec 12:15 IST: "Can we have month breaks in finances? (I.e. January - then all the
+   expenses in January, February, then …)"): sorted by date, each month starts under its own heading,
+   with its year. Practice first. */
+const FIN_MONTHS_ON = PRACTICE;
+function finMonthRuns(list, row){
+  let last = null;
+  return list.map(x=>{ const m = String(x.date||'').slice(0, 7); let h = '';
+    if(m !== last){ last = m; const d = /^\d{4}-\d{2}$/.test(m) ? new Date(m + '-15T12:00:00') : null;
+      h = `<div class="fx-month no-edit">${d ? esc(d.toLocaleDateString('en-US', {month:'long', year:'numeric'})) : 'No date'}</div>`; }
+    return h + row(x); }).join('');
+}
 function finExpSecHTML(){
   const E = FIN.ex, all = finExpList(), list = finExpShown();
   const types = [...new Set(all.map(x=>x.type))].sort((a,b)=>a.localeCompare(b));
@@ -17305,8 +17348,9 @@ function finExpSecHTML(){
         <div><span class="k">Type</span> <span class="v">${esc(x.type)}</span></div>
         ${x.bh && x.bh.length && x.amt0!=null && !bcShipShare(x)
           /* b337 (Gita): a printing or shipping cost on books shows the bill as it was
-             logged (Original) and what is on the books here now (Current), each labelled. */
-          ? `<div class="fx-odet fx-bc"><span class="k">Original</span> <span class="v">${esc(cashFmt(x.amt0, x.cur))}</span></div>
+             logged (Original) and what is on the books here now (Current), each labelled.
+             b436: a share that moved here, its own Original (finOrigAmt), not the whole bill's. */
+          ? `<div class="fx-odet fx-bc"><span class="k">Original</span> <span class="v">${esc(cashFmt(finOrigAmt(x), x.cur))}</span></div>
              <div class="fx-odet fx-bc"><span class="k">Current</span> <span class="v">${esc(cashFmt(x.amt, x.cur))}</span></div>`
           : bcShipShare(x) ? `<div class="fx-odet fx-bc"><span class="k">Amount</span> <span class="v">${esc(cashFmt(x.amt, x.cur))}</span></div>`
           : finExpOrig(x) ? `<div class="fx-odet"><span class="k">Original</span> <span class="v">${esc(finExpOrig(x))}</span></div>` : ''}
@@ -17338,7 +17382,7 @@ function finExpSecHTML(){
       ${facet('status', 'Status', E.sts, sts.map(k=>[k, EXP_STATUS[k], all.filter(x=>x.status===k).length]))}</span></div>
     <div class="fin-ex">
       <div class="fx-row fx-head">${head('date','Date','fx-d')}<span class="fx-w">What for</span><span class="fx-o">Original</span>${head('amount','Dollars','fx-a')}<span class="li-chev"></span></div>
-      ${list.map(row).join('') || `<div class="cash-empty">${all.length ? 'Nothing matches.' : 'No expenses here yet.'}</div>`}</div>`;
+      ${(FIN_MONTHS_ON && E.sort==='date' ? finMonthRuns(list, row) : list.map(row).join('')) || `<div class="cash-empty">${all.length ? 'Nothing matches.' : 'No expenses here yet.'}</div>`}</div>`;
 }
 /* Dollars Received (b303, practice, Gita): every exchange written down,
    anywhere in the system, a line each like the sales log: where, and what
@@ -28956,7 +29000,7 @@ const GS_ALSO = {
 /* Where the buttons are: the classic panel, the top bar, the left-hand menu. */
 const GS_BTNS = '#adminActions [data-act], .util-bar [data-act], #sideNav .sn-item[data-act], #invHeading .tl-btn[data-act]';
 // The menu's own controls (open, fold, pin) are not things to search for.
-const GS_NOT = new Set(['sngroup','snpin','snclose','snopen']);
+const GS_NOT = new Set(['sngroup','snpin','snclose','snopen','snmenu']);
 function gsNorm(t){
   return String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'')
     .replace(/[^a-z0-9\s]/g,' ').replace(/\s+/g,' ').trim();
@@ -29240,7 +29284,10 @@ document.addEventListener('click',e=>{
     try{ localStorage.setItem('tbs_views', JSON.stringify(VIEWS)); }catch(e){}
     sectionViews(); return;
   }
-  if(a==='snopen'){ snShow(true); return; }
+  if(a==='snopen'){ snShow(SN_TOGGLE_ON ? !(SN.open || SN.pinned) : true); if(SN_TOGGLE_ON && SN.pinned && !SN.open){ SN.pinned = false; renderAdmin(); } return; }
+  /* b436 (Gita, 17 Dec 12:13 IST: "Tapping the three lines when the menu is open should close it (in
+     addition to tapping outside the menu)"). Practice first. A menu kept open is let go too. */
+  if(a==='snmenu'){ if(SN.pinned){ SN.pinned = false; SN.open = false; renderAdmin(); } else snShow(!SN.open); return; }
   if(a==='snclose'){ snShow(false); return; }
   if(a==='snpin'){ SN.pinned = !SN.pinned; SN.open = SN.pinned; renderAdmin(); return; }
   if(a==='sngroup'){
