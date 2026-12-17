@@ -38,6 +38,7 @@ const NOTICES = { mail: '', push: '', items: [
     const page = await browser.newPage(Object.assign({ viewport: { width: vp.width, height: vp.height } }, vp.ua ? { userAgent: vp.ua } : {}));
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
+    page.on('dialog', d => d.accept());           // "Are you 108% sure…" before a transfer
     await page.route('**/*', async route => {
       const url = route.request().url();
       if (url.includes('script.google.com')) {
@@ -82,7 +83,7 @@ const NOTICES = { mail: '', push: '', items: [
     t.push([vp.tag + ': an answer to your request counts on the bell (' + n + ')', n === '3']);
     await page.click('#bellBtn'); await page.waitForTimeout(700);
     const tabs = await page.$$eval('[data-ntab]', bs => bs.map(b => b.textContent.replace(/\s+/g, ' ').trim()));
-    t.push([vp.tag + ': Your requests has Active / Resolved / Withdrawn (' + tabs.join(' | ') + ')', tabs.length === 3 && /^Active 1$/.test(tabs[0]) && /^Resolved 1 New$/.test(tabs[1]) && /^Withdrawn 1$/.test(tabs[2])]);
+    t.push([vp.tag + ': Your requests has Active / Resolved / Withdrawn (' + tabs.join(' | ') + ')', tabs.length === 3 && /^Active 1$/.test(tabs[0]) && /^Resolved 1$/.test(tabs[1]) && await page.$eval('[data-ntab="done"] .nt-n', x => x.classList.contains('on')) && /^Withdrawn 1$/.test(tabs[2])]);
     const act = await page.evaluate(() => [...document.querySelectorAll('.nt-mine details')].map(d => ({ one: d.querySelector('summary .nt-text').textContent.trim(), open: d.open })));
     t.push([vp.tag + ': Active shows each request as one closed line (' + JSON.stringify(act) + ')', act.length === 1 && act[0].one === 'You requested 1 Book from Rocco.' && !act[0].open]);
     await page.click('[data-ntab="done"]'); await page.waitForTimeout(200);
@@ -134,6 +135,13 @@ const NOTICES = { mail: '', push: '', items: [
     const xo = (await over()).filter(x => x !== 'xfBody');
     t.push([vp.tag + ': nothing overflows in the transfer (' + xo + ')', !xo.length && ovf[0] - ovf[1] <= 2]);
     await page.screenshot({ path: SHOT + '/tbs-b438-fulfill-' + vp.tag + '.png', fullPage: false });
+    // b439: the transfer marks the request sent.
+    await page.evaluate(id => { const i = document.querySelector('#xfBody [data-k$=":' + id + '"]'); i.value = '5'; i.dispatchEvent(new Event('input', { bubbles: true })); }, books[1].id);
+    await page.waitForTimeout(200);
+    posted.length = 0;
+    await page.click('#xfGo'); await page.waitForTimeout(2500);
+    const acts = posted.map(p => p.action + (p.action === 'stockRequestSet' ? ':' + p.id + ':' + p.status : ''));
+    t.push([vp.tag + ': the transfer, then the request marked sent (' + acts.join(', ') + ')', acts.indexOf('transferMulti') >= 0 && acts.indexOf('stockRequestSet:qF:sent') > acts.indexOf('transferMulti')]);
     t.push([vp.tag + ': no page errors (' + errors.slice(0, 2) + ')', !errors.length]);
     NOTICES.mine.forEach(r => { if (r.id === 'w4') r.status = 'open'; });
     await page.close();

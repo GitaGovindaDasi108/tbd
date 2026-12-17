@@ -104,25 +104,27 @@ header.masthead{
 .undo-btn:disabled{opacity:.5}
 /* Notifications (b382): the bell, its red count, and its window. */
 .bell-btn{position:relative;width:30px;height:30px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:15px;line-height:1}
-.bell-n{position:absolute;top:-5px;right:-6px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:#D93025;color:#fff;
+.bell-n{position:absolute;top:-5px;right:-6px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:#8A7B66;color:#fff;
   font-size:10.5px;font-weight:700;line-height:17px;text-align:center;box-shadow:0 0 0 2px rgba(0,0,0,.18);box-sizing:border-box}
 .nt-body{display:flex;flex-direction:column;gap:14px}
 .nt-sec{min-width:0}
 .nt-h{font-weight:700;font-size:13px;letter-spacing:.02em;text-transform:uppercase;color:#6B5A44;margin:0 0 6px}
-.nt-n{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:#D93025;color:#fff;font-size:11px;text-align:center;line-height:18px;margin-left:4px}
+.nt-n{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:#8A7B66;color:#fff;font-size:11px;text-align:center;line-height:18px;margin-left:4px;box-sizing:border-box}
+/* b440 (Gita 17 Dec): a number in a circle says how many; the circle turns blue when some are new. */
+.bell-n.on,.nt-n.on{background:#1F5F8B}
 .nt-item,.nt-grp>summary{display:flex;align-items:flex-start;gap:9px;padding:8px 10px;border:1px solid #EADFCB;border-radius:10px;background:#fff;margin-bottom:6px;min-width:0}
 .nt-grp{margin-bottom:6px}.nt-grp>summary{list-style:none;cursor:pointer;margin-bottom:0;align-items:center}
 .nt-grp>summary::-webkit-details-marker{display:none}
 .nt-grp[open]>summary{border-bottom-left-radius:0;border-bottom-right-radius:0}
-.nt-new{border-color:#F2B8B0 !important;background:#FFF8F6 !important}
-.nt-grp.nt-new>summary{border-color:#F2B8B0;background:#FFF8F6}
+.nt-new{border-color:#A9C6DD !important;background:#F2F7FB !important}
+.nt-grp.nt-new>summary{border-color:#A9C6DD;background:#F2F7FB}
 .nt-ic{flex:0 0 auto;font-size:17px;line-height:1.3}
 .nt-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
 .nt-text{font-size:13.5px;line-height:1.35;overflow-wrap:anywhere}
 .nt-meta{font-size:11.5px;color:#8A7B66;overflow-wrap:anywhere}
 .nt-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}
 .nt-go{flex:0 0 auto}
-.nt-dot{display:inline-block;padding:0 6px;border-radius:8px;background:#D93025;color:#fff;font-size:10px;font-weight:700;line-height:16px;vertical-align:1px}
+.nt-dot{display:inline-block;padding:0 6px;border-radius:8px;background:#1F5F8B;color:#fff;font-size:10px;font-weight:700;line-height:16px;vertical-align:1px}
 .nt-sub{border:1px solid #EADFCB;border-top:0;border-radius:0 0 10px 10px;padding:6px 10px 6px 36px;background:#FFFCF6}
 .nt-li{font-size:12.5px;line-height:1.4;padding:3px 0;border-bottom:1px dashed #EFE6D6;overflow-wrap:anywhere}.nt-li:last-child{border-bottom:0}
 .nt-seg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
@@ -2954,7 +2956,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b438</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b440</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -5062,12 +5064,14 @@ async function permissionsModal(){
 
 /* 👥 People: who has which role, within your reach; giving and removing roles
    (only what you may give, only where); sign-in requests; emergency links. */
-async function peopleModal(){
+async function peopleModal(give){
   openModal(`
     ${mHead('People')}
     <div class="m-body"><div class="df-loading">Loading…</div></div>
     <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Close</button></div>`, true);
-  try{ drawPeople((await post({action:'peopleList'})).result); }
+  try{ drawPeople((await post({action:'peopleList'})).result);
+    // b440: Fulfill on a sign-in request lands on "Give a role" with their address in.
+    if(give){ const g = [...document.querySelectorAll('#modal [data-ppl="give"]')].find(x=>x.dataset.email===give); if(g) g.click(); } }
   catch(e){ const b=$('#modal .m-body'); if(b) b.innerHTML = `<div class="err">${esc(e.message)}</div>`; }
 }
 let PEOPLE = null;
@@ -5690,9 +5694,9 @@ function bellDraw(){
   const b = $('#bellBtn'); if(!b) return;
   b.style.display = noteOn() ? '' : 'none';
   if(!noteOn()) return;
-  const n = noteNew().length, c = $('#bellN');
-  c.hidden = !n; c.textContent = n > 99 ? '99+' : String(n);
-  b.title = n ? n + ' new notification' + (n===1?'':'s') : 'Notifications';
+  const n = noteNew().length, all = NOTES.items.length, c = $('#bellN');
+  c.hidden = !all; c.textContent = all > 99 ? '99+' : String(all); c.classList.toggle('on', !!n);
+  b.title = n ? n + ' new notification' + (n===1?'':'s') : all ? all + ' notification' + (all===1?'':'s') : 'Notifications';
   b.setAttribute('aria-label', b.title);
 }
 async function notesPull(force){
@@ -5722,16 +5726,21 @@ function noteGoAttrs(n){
    opening to its details, each book on its own line, and what can be done about it. */
 function noteItemHTML(n, fresh){
   const k = NOTE_KINDS[n.kind] || ['•',''];
-  const acts = n.kind==='stock' ? `${n.items && !isSeller() ? `<button type="button" class="btn btn-primary btn-xs" data-act="streqfill" data-key="${esc(n.key)}">Fulfill</button>` : ''}
-      <button type="button" class="btn btn-green btn-xs" data-act="streqans" data-id="${esc(n.id)}" data-st="sent">Mark as sent</button>
-      <button type="button" class="btn btn-ghost btn-xs" data-act="streqans" data-id="${esc(n.id)}" data-st="declined">Decline</button>` : '';
+  /* b440 (Gita 17 Dec): "With ANY request (financial or otherwise) I should be given a fulfill button…
+     It should take me immediately to the part of the app that can fulfill the request. So really, I should
+     have Fulfill, Deny, Modify and that's it." Modify only where there is something to change. */
+  const B = (cls, act, label) => `<button type="button" class="btn ${cls} btn-xs" data-act="${act}" data-key="${esc(n.key)}">${label}</button>`;
+  const acts = n.kind==='stock' ? (n.items && !isSeller() ? B('btn-primary','streqfill','Fulfill') : '') + B('btn-ghost','ntdeny','Deny') + (n.items ? B('btn-ghost','streqmod','Modify') : '')
+    : n.kind==='claim' ? B('btn-primary','ntfill','Fulfill') + B('btn-ghost','ntdeny','Deny') + B('btn-ghost','ntmod','Modify')
+    : n.kind==='fulfil' || n.kind==='signin' ? B('btn-primary','ntfill','Fulfill') + B('btn-ghost','ntdeny','Deny')
+    : `<button type="button" class="btn btn-ghost btn-xs" ${noteGoAttrs(n)}>Go ›</button>`;
   const lines = Array.isArray(n.lines) ? n.lines : [];
   return `<details class="nt-grp nt-req${fresh.has(n.key)?' nt-new':''}" data-key="${esc(n.key)}"><summary>
       <span class="nt-ic" aria-hidden="true">${k[0]}</span>
       <span class="nt-main"><span class="nt-text">${fresh.has(n.key)?'<span class="nt-dot">New</span> ':''}${esc(n.text)}</span>
       <span class="nt-meta">${esc(n.place||'')}${n.at?' · '+esc(noteWhen(n.at)):''}</span></span></summary>
     <div class="nt-sub">${lines.map(l=>`<div class="nt-li">${esc(l)}</div>`).join('')}
-      <div class="nt-acts">${acts}<button type="button" class="btn btn-ghost btn-xs" ${noteGoAttrs(n)}>Go ›</button></div></div>
+      <div class="nt-acts">${acts}</div></div>
   </details>`;
 }
 /* The To Do, one line per place and kind ("Rome Festival · 3 payments owed"), opening to the items. */
@@ -5742,7 +5751,7 @@ function noteTodoHTML(list, fresh){
     const n0 = g[0], k = NOTE_KINDS[n0.kind] || ['•',''], nNew = g.filter(n=>fresh.has(n.key)).length;
     return `<details class="nt-grp${nNew?' nt-new':''}" data-key="${esc('grp:' + n0.kind + '|' + (n0.place||''))}" data-keys="${esc(g.map(n=>n.key).join(' '))}"><summary>
         <span class="nt-ic" aria-hidden="true">${k[0]}</span>
-        <span class="nt-main"><span class="nt-text">${nNew?'<span class="nt-dot">'+nNew+' new</span> ':''}${esc(k[1])}: <b>${g.length}</b></span>
+        <span class="nt-main"><span class="nt-text">${esc(k[1])} <span class="nt-n${nNew?' on':''}">${g.length}</span></span>
         <span class="nt-meta">${esc(n0.place||'')}</span></span>
         <button type="button" class="btn btn-ghost btn-xs nt-go" ${noteGoAttrs(n0)}>Go ›</button></summary>
       <div class="nt-sub">${g.map(n=>`<div class="nt-li">${fresh.has(n.key)?'<span class="nt-dot">New</span> ':''}${esc(n.text)}${n.at?' <span class="nt-meta">· '+esc(noteWhen(n.at))+'</span>':''}</div>`).join('')}</div>
@@ -5754,8 +5763,9 @@ function noteTodoHTML(list, fresh){
    Resolved = sent or declined; each opens to its books, one per line. */
 const MYREQ_TABS = [['open','Active'],['done','Resolved'],['withdrawn','Withdrawn']];
 const myReqTab = r => r.status==='open' ? 'open' : r.status==='withdrawn' ? 'withdrawn' : 'done';
+const myAnsKey = r => r.status==='open' && r.changedAt ? 'ans:' + r.id + ':changed:' + r.changedAt : 'ans:' + r.id + ':' + r.status;   // b440: Modify
 function myReqHTML(r, fresh){
-  const ansKey = 'ans:' + r.id + ':' + r.status, isNew = fresh.has(ansKey);
+  const ansKey = myAnsKey(r), isNew = fresh.has(ansKey);
   const ans = NOTES.items.find(n=>n.key===ansKey);
   const when = r.status==='open' || r.status==='withdrawn' ? r.at : (r.answeredAt || r.at);
   return `<details class="nt-grp nt-req${isNew?' nt-new':''}" data-key="${esc('mine:' + r.id)}"${ans?` data-keys="${esc(ansKey)}"`:''}><summary>
@@ -5768,13 +5778,20 @@ function myReqHTML(r, fresh){
 }
 function myReqsHTML(fresh){
   const mine = NOTES.mine || [];
-  if(!mine.length) return '';
+  /* b440: changes made to your other requests (a reimbursement Finance changed), one line each. */
+  const keys = new Set(mine.map(myAnsKey)), other = NOTES.items.filter(n=>n.group==='ans' && !keys.has(n.key));
+  const otherHTML = other.map(n=>`<details class="nt-grp nt-req${fresh.has(n.key)?' nt-new':''}" data-key="${esc(n.key)}"><summary>
+      <span class="nt-ic" aria-hidden="true">💸</span>
+      <span class="nt-main"><span class="nt-text">${fresh.has(n.key)?'<span class="nt-dot">New</span> ':''}${esc(n.text)}</span>
+      <span class="nt-meta">${esc(n.place||'')}${n.at?' · '+esc(noteWhen(n.at)):''}</span></span></summary>
+    <div class="nt-sub">${(n.lines||[]).map(l=>`<div class="nt-li">${esc(l)}</div>`).join('')}</div></details>`).join('');
+  if(!mine.length) return otherHTML ? `<div class="nt-sec nt-mine"><div class="nt-h">Your requests</div>${otherHTML}</div>` : '';
   const tab = NOTES.tab || 'open';
   const list = mine.filter(r=>myReqTab(r)===tab);
-  const newIn = t => mine.some(r=>myReqTab(r)===t && fresh.has('ans:' + r.id + ':' + r.status));
-  return `<div class="nt-sec nt-mine"><div class="nt-h">Your requests</div>
+  const newIn = t => mine.some(r=>myReqTab(r)===t && fresh.has(myAnsKey(r)));
+  return `<div class="nt-sec nt-mine"><div class="nt-h">Your requests</div>${otherHTML}
     <div class="nt-tabs" role="tablist">${MYREQ_TABS.map(([k,l])=>{ const n = mine.filter(r=>myReqTab(r)===k).length;
-      return `<button type="button" role="tab" class="nt-tab${tab===k?' on':''}" data-ntab="${k}" aria-selected="${tab===k}">${esc(l)}${n?' <span class="nt-n">'+n+'</span>':''}${newIn(k)?' <span class="nt-dot">New</span>':''}</button>`; }).join('')}</div>
+      return `<button type="button" role="tab" class="nt-tab${tab===k?' on':''}" data-ntab="${k}" aria-selected="${tab===k}">${esc(l)}${n?' <span class="nt-n'+(newIn(k)?' on':'')+'">'+n+'</span>':''}</button>`; }).join('')}</div>
     ${list.map(r=>myReqHTML(r, fresh)).join('') || `<div class="cash-empty">${esc(tab==='open' ? 'No requests waiting.' : tab==='done' ? 'Nothing sent or declined yet.' : 'Nothing withdrawn.')}</div>`}</div>`;
 }
 function stockReqLine(r){       // b432: one book per line
@@ -5789,12 +5806,12 @@ function bellBodyDraw(){
   // What was open stays open when the list is drawn again (b435: no twitch).
   const wasOpen = new Set([...body.querySelectorAll('details[open][data-key]')].map(d=>d.dataset.key));
   const y = body.scrollTop;
-  const sec = (title, n, html, empty) => `<div class="nt-sec"><div class="nt-h">${esc(title)}${n?` <span class="nt-n">${n}</span>`:''}</div>
+  const sec = (title, n, html, empty, isNew) => `<div class="nt-sec"><div class="nt-h">${esc(title)}${n?` <span class="nt-n${isNew?' on':''}">${n}</span>`:''}</div>
     ${html || `<div class="cash-empty">${esc(empty)}</div>`}</div>`;
   const loading = !NOTES.at && !NOTES.err;
   body.innerHTML = (NOTES.err ? `<div class="err">${esc(NOTES.err)}</div>` : '') + (loading ? '<div class="hint sp-loading"><span class="spin-d"></span> Looking…</div>' :
-    sec('Requests for you', reqs.length, reqs.map(n=>noteItemHTML(n, fresh)).join(''), 'Nothing has been asked of you.')
-    + sec('On your To Do', todo.length, noteTodoHTML(todo, fresh), 'Your To Do is clear.')
+    sec('Requests for you', reqs.length, reqs.map(n=>noteItemHTML(n, fresh)).join(''), 'Nothing has been asked of you.', reqs.some(n=>fresh.has(n.key)))
+    + sec('On your To Do', todo.length, noteTodoHTML(todo, fresh), 'Your To Do is clear.', todo.some(n=>fresh.has(n.key)))
     + myReqsHTML(fresh))
     + `<div class="nt-sec nt-mail"><div class="nt-h">Email me</div>
       <div class="nt-seg" role="radiogroup">${[['','Off'],['req','Requests only'],['all','Requests and To Do']].map(([v,l])=>
@@ -5947,12 +5964,70 @@ function bellModal(){
    From: the warehouse of the region asked (Global Level's for a Global Level request). */
 function stockReqFulfill(n){
   closeModal();
-  transferStockModal({ fromLoc: n.loc || '', toLoc: n.forLoc || '', fill: n.items || {} });
+  transferStockModal({ fromLoc: n.loc || '', toLoc: n.forLoc || '', fill: n.items || {}, reqId: n.id });
+}
+/* b440: Fulfill / Deny / Modify on every kind of request in the bell. */
+const noteByKey = k => NOTES.items.find(x=>x.key===k);
+function noteGone(key){ NOTES.items = NOTES.items.filter(x=>x.key!==key); bellDraw(); if($('#ntBody')) bellBodyDraw(); setTimeout(()=>notesPull(true), 1500); }
+async function noteFill(n){
+  if(n.kind==='stock'){ stockReqFulfill(n); return; }
+  if(n.kind==='claim'){ closeModal(); FIN.rb.tab = 'pending'; finGo('reimb'); return; }        // Finance › Reimbursements, to pay it back
+  if(n.kind==='signin'){ peopleModal(n.key.slice(4)); return; }                              // People, their address ready to give a role
+  if(n.kind==='fulfil'){                                                                    // the region asked, then its Fulfill window
+    closeModal();
+    await gsGoPlace({season:n.season, region:n.region});
+    for(let i=0; i<40; i++){
+      const x = (STATE.remote||[]).find(v=>v.saleId===n.id);
+      if(x && CUR_LEVEL==='region' && CUR_REGION===n.region){ remoteFulfilModal(x); return; }
+      await new Promise(r=>setTimeout(r, 250));
+    }
+    toast('That pre-order could not be opened here. Try again in a moment.', true);
+  }
+}
+async function noteDeny(n){
+  try{
+    if(n.kind==='stock'){ stockReqAnswer(n.id, 'declined'); return; }
+    if(n.kind==='claim'){
+      const why = await askNote('Deny this reimbursement', 'Say why (they will see this)'); if(why===null) return;
+      await post({action:'expMark', id:n.id, status:'declined', note:why}); toast('Denied'); noteGone(n.key); return;
+    }
+    if(n.kind==='fulfil'){
+      if(!await askSure('Deny this request? The pre-order goes back to the region that took it, to deliver another way.', 'Deny')) return;
+      await commitSync({action:'setFulfilBy', remoteSaleId:n.id, fulfilBy:'', declined:true}, 'Denied', null, {quiet:true, keepOpen:bellOpen()});
+      noteGone(n.key); return;
+    }
+    if(n.kind==='signin'){
+      if(!await askSure('Deny ' + (n.by||'their') + '’s request to use the app?', 'Deny')) return;
+      await post({action:'peopleDecline', email:n.key.slice(4)}); toast('Denied'); noteGone(n.key); return;
+    }
+  }catch(e){ toast(e.message||String(e), true); }
+}
+/* Modify a stock request (b440, Gita chose "Change it and send it back"): change the numbers
+   (0 takes a book off); it stays open and the person who asked is told. */
+function stockReqModify(n){
+  const ids = Object.keys(n.items||{});
+  openModal(`${mHead('Modify this request')}<div class="m-body">
+      <div class="hint">${esc(n.text)} Change the numbers (0 takes a book off). ${esc(n.by||'They')} will be told what changed.</div>
+      <div class="sq-list">${ids.map(b=>`<div class="sq-row"><span class="sq-name">${esc((bookById(b)||{}).name||'a title')}</span>
+        <input type="number" class="sq-q" min="0" inputmode="numeric" data-smb="${esc(b)}" value="${Number(n.items[b])||0}"></div>`).join('')}</div>
+      <div class="field"><label>Note for ${esc(n.by||'them')} (optional)</label><input type="text" id="smNote" maxlength="300" placeholder="e.g. only 5 left here"></div>
+      <div class="err" id="modalErr"></div></div>
+    <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" id="smGo">Send the change</button></div>`);
+  $('#smGo').addEventListener('click', async ()=>{
+    const items = {};
+    document.querySelectorAll('#modal [data-smb]').forEach(i=>{ const q = Math.floor(Number(i.value)||0); if(q>0) items[i.dataset.smb] = q; });
+    if(!Object.keys(items).length){ $('#modalErr').textContent = 'Leave at least one book, or use Deny.'; return; }
+    try{
+      await commitSync({action:'stockRequestSet', id:n.id, status:'changed', items, answer:$('#smNote').value.trim()}, 'Change sent', null, {quiet:true});
+      const it = noteByKey(n.key); if(it) it.items = items;
+      notesPull(true);
+    }catch(e){ $('#modalErr').textContent = e.message||String(e); }
+  });
 }
 async function stockReqAnswer(id, st){
   const words = {sent:'Marked as sent', declined:'Declined', withdrawn:'Withdrawn'};
   let answer = '';
-  if(st==='declined'){ answer = await askText('Decline this request', 'Say why, if you like (optional)'); if(answer===null) return; }
+  if(st==='declined'){ answer = await askNote('Decline this request', 'Say why, if you like (optional)'); if(answer===null) return; }
   try{
     await commitSync({action:'stockRequestSet', id, status:st, answer}, words[st]||'Done', null, {quiet:true, keepOpen:bellOpen()});
     NOTES.items = NOTES.items.filter(n=>n.key!=='stk:'+id); bellDraw();
@@ -5962,7 +6037,7 @@ async function stockReqAnswer(id, st){
   }catch(e){ toast(e.message||String(e), true); }
 }
 /* A small typed answer, inside the app (native prompts can be blocked). Resolves null on Cancel. */
-function askText(title, placeholder){
+function askNote(title, placeholder){   // b440: was a second askText, hidden by the b358 one below (it refused an empty reason)
   return new Promise(res=>{
     const ov = document.createElement('div'); ov.className = 'ask-ov';
     ov.innerHTML = `<div class="ask-box"><div class="ask-t">${esc(title)}</div><textarea class="ask-in" rows="3" placeholder="${esc(placeholder||'')}"></textarea>
@@ -27867,7 +27942,7 @@ function transferStockModal(opts){
       if(want > total) short.push(nm(id) + ': ' + want + ' asked, ' + total + ' there');
     });
     const from = placeLabel(fromPick.value), el = $('#xfFillMsg');
-    if(el) el.innerHTML = `<div class="hint">The requested books are filled in below. Check the numbers, then transfer.</div>`
+    if(el) el.innerHTML = `<div class="hint">The requested books are filled in below. Check the numbers, then transfer: the request is then marked as sent.</div>`
       + (short.length ? `<div class="warn">More than there is at ${esc(from)}:<br>${short.map(esc).join('<br>')}</div>` : '')
       + (none.length ? `<div class="warn">None of these at ${esc(from)}, so left out:<br>${none.map(esc).join('<br>')}</div>` : '');
   }
@@ -28150,6 +28225,7 @@ function transferStockModal(opts){
         }
       } : ()=>{}, 'In transit to '+placeLabel(t));
       xfShipCost(ship, f, t, items.reduce((n,it)=>n+it.qty, 0), shipId);
+      xfReqSent();
       if(boxes.length && !(ship && ship.on && ship.reimb)) boxLabelReminder(boxes);
       return;
     }
@@ -28184,7 +28260,17 @@ function transferStockModal(opts){
       });
     } : ()=>{}, done);
     xfShipCost(ship, f, t, moves.reduce((n,m)=>n+m.qty, 0), '', movePrefix);
+    xfReqSent();
   });
+  /* b439 (Gita 17 Dec: "When I fulfill a request it should automatically mark as sent"):
+     a transfer opened from Fulfill marks that request sent, right after the transfer. */
+  function xfReqSent(){
+    const id = opts.reqId; if(!id) return;
+    commit({action:'stockRequestSet', id, status:'sent', answer:''},
+      st=>{ (st.stockReqs||[]).forEach(r=>{ if(r.id===id){ r.status = 'sent'; r.answeredAt = new Date().toISOString(); } }); }, null);
+    NOTES.items = NOTES.items.filter(n=>n.key!=='stk:'+id); bellDraw();
+    setTimeout(()=>notesPull(true), 4000);
+  }
 
   if(fromPick.value) loadFrom(fromPick.value); else draw();
 }
@@ -29335,7 +29421,10 @@ document.addEventListener('click',e=>{
     return;
   }
   if(a==='loc'){ const L=t.dataset.loc; goTo(isWarehouseLoc(L)?'region':'event', isWarehouseLoc(L)?regionOfLoc(L):L); return; }
-  if(a==='streqfill'){ const n = NOTES.items.find(x=>x.key===t.dataset.key); if(n) stockReqFulfill(n); return; }
+  if(a==='streqfill' || a==='ntfill'){ const n = noteByKey(t.dataset.key); if(n) noteFill(n); return; }
+  if(a==='ntdeny'){ const n = noteByKey(t.dataset.key); if(n) noteDeny(n); return; }
+  if(a==='streqmod'){ const n = noteByKey(t.dataset.key); if(n) stockReqModify(n); return; }
+  if(a==='ntmod'){ const n = noteByKey(t.dataset.key); if(n){ MYEX.on = false; expensesModal(n.id); } return; }
   if(a==='reloadapp'){ location.reload(); return; }   // b433: the Home Screen app has no browser refresh
   if(a==='refresh'){ setStatus('load','Refreshing…'); pull().catch(err=>{setStatus('bad','Offline');toast(err.message,true);}); return; }
   if(a==='viewpanel'){
