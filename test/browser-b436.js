@@ -135,6 +135,11 @@ const API = 'http://api.test/';
       return { full: Math.abs(r.width - g.width) < 2, one: kids.every(k => Math.abs(k.bottom - kids[1].bottom) < 8), fits: n.scrollWidth <= n.clientWidth + 1, text: n.innerText.replace(/\s+/g, ' ') }; });
     t.push([tag + ': …on a line of its own, the whole width (' + ln.text + ')', ln.full]);
     t.push([tag + ': …everything in it on one line', ln.one]);
+    const cen = await pg.evaluate(() => { const n = document.querySelector('.fin-netline'), r = n.getBoundingClientRect(), k = [...n.children].map(c => c.getBoundingClientRect());
+      const L = k[0].left - r.left, R = r.right - k[k.length - 1].right, tl = parseFloat(getComputedStyle(n.querySelector('.fin-tl')).fontSize);
+      return { d: Math.abs(L - R), tl }; });
+    t.push([tag + ': …b440: centred, with Net as a larger title (off by ' + Math.round(cen.d) + 'px, ' + cen.tl + 'px)', cen.d <= 4 && cen.tl >= 16]);
+    await pg.locator('.fin-tiles, .fin-netline').first().screenshot({ path: shot('net-' + w) }).catch(()=>{});
     t.push([tag + ': …all of it shows, nothing cut off (' + ln.fits + ')', ln.fits]);
     t.push([tag + ': …the page fits', await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 && [...document.querySelectorAll('.fin-tile')].every(e => e.scrollWidth <= e.clientWidth + 1 || getComputedStyle(e).overflowX === 'auto'))]);
     if (w === 1150) {
@@ -142,10 +147,7 @@ const API = 'http://api.test/';
       const ro = await pg.evaluate(() => [...document.querySelectorAll('#fpBody .fx-item')].map(i => i.querySelector('.fx-w').textContent.trim() + ' = ' + i.querySelector('.fx-o').textContent.trim()).filter(x => /Printing/.test(x)));
       const bill = ro.find(x => /^Original Printing/.test(x)) || '', share = ro.find(x => /transferred to/.test(x)) || '';
       t.push([tag + ': Finance › Expenses: the printing bill\'s Original is the whole bill (' + bill + ')', /903,?054/.test(bill)]);
-      t.push([tag + ': …the 4 books\' share shows its own Original, much smaller (' + share + ')', !!share && !/903,?054/.test(share) && /90,?30[56]/.test(share)]);
-      await pg.evaluate(() => [...document.querySelectorAll('#fpBody .fx-item')].find(i => /transferred to/.test(i.textContent)).querySelector('.fx-row').click()); await pg.waitForTimeout(300);
-      const det = await pg.evaluate(() => [...document.querySelectorAll('#fpBody .fx-item')].find(i => /transferred to/.test(i.textContent)).querySelector('.fx-det').innerText.replace(/\s+/g, ' '));
-      t.push([tag + ': …and its drop-down says so too (' + det.slice(0, 90) + ')', /Original ₹90,?30[56]/i.test(det) && !/903,?054/.test(det)]);
+      // b437: moved shares now live on the Per-Book tab (see browser-b437.js)
       const mo = await pg.evaluate(() => [...document.querySelectorAll('#fpBody .fx-month, #fpBody .fx-item')].map(e => e.classList.contains('fx-month') ? '#' + e.textContent.trim() : '.').join(''));
       t.push([tag + ': Expenses by date: a heading for each month (' + mo + ')', /^#December 2026\.+#November 2026\.+$/.test(mo)]);
       t.push([tag + ': …it fits', await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)]);
