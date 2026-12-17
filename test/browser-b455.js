@@ -20,11 +20,14 @@ c({ action: 'stockRequest', id: 'qA', location: 'ev_k', toRegion: R, items: { [b
 ['Ananta', 'Bhakti', 'Chaitanya'].forEach((n, i) => c({ action: 'sell', saleId: 'pp' + i, location: 'ev_k', bookId: books[0].id, pending: true, name: n + ' Dasa Brahmacari', legs: [{ type: 'Cash', cur: 'PLN', amt: 30 }], override: true }));
 c({ action: 'sell', saleId: 'pre1', location: WH, bookId: books[1].id, isPreorder: true, name: 'Lalita', legs: [{ type: 'Cash', cur: 'PLN', amt: 30 }], override: true });
 const WHO = { role: 'admin' };
-const DIR = [{ email: 'isha@example.com', name: 'Isha Devi Dasi', label: 'Inventory · Poland' }, { email: 'rocco@example.com', name: 'Rocco', label: 'Regional Lead · Poland' },
+const DIR = [{ email: 'isha@example.com', name: 'Isha Devi Dasi', label: 'Inventory · Poland' }, { email: 'rocco@example.com', name: 'Rocco', label: 'Regional Lead · Poland', leads: [R], phone: '+48 600 111 222', mail: 'rocco@example.com' },
   { email: 'gita@example.com', name: 'Gita Govinda', label: 'Universal' }, { email: 'rasika@example.com', name: 'Rasika', label: 'Finance' }];
 const EXTRA = [{ key: 'rcv:sh_x1', group: 'todo', kind: 'receive', loc: WH, id: 'sh_x1', at: Date.now(), place: 'Europe Tour › Poland', items: { [books[0].id]: 3 },
     lines: [books[0].name + ' × 3', 'To: Europe Tour › Poland', 'Sent by: Gita Govinda'], text: 'When 3 books arrive from Delhi Warehouse, count them, and then mark them as received.' },
-  { key: 'sup:s1', group: 'req', kind: 'support', loc: '', id: 's1', at: Date.now(), by: 'Elena', place: 'Books in Transit', lines: ['“Two books are missing from the box that came from Delhi on Tuesday”', 'About: A shipment'], text: 'Elena has asked you for help (A shipment).' }];
+  { key: 'sup:s1', group: 'req', kind: 'support', loc: '', id: 's1', at: Date.now(), by: 'Elena', place: 'Books in Transit', lines: ['“Two books are missing from the box that came from Delhi on Tuesday”', 'About: A shipment'], text: 'Elena has asked you for help (A shipment).',
+    byPhone: '+39 333 444 5555', byEmail: 'elena.from.rome.festival@example.com', help: true,
+    chat: [{ by: 'Elena', at: Date.now() - 3600e3, text: 'Two books are missing from the box that came from Delhi on Tuesday', mine: false },
+      { by: 'Gita Govinda', at: Date.now() - 1800e3, text: 'Which box? The one with the green tape?', mine: true }] }];
 const SHOT = process.env.SHOT || '/tmp';
 (async () => {
   const browser = await chromium.launch();
@@ -46,7 +49,7 @@ const SHOT = process.env.SHOT || '/tmp';
         if (p.action === 'supportInfo') { posted.push(p); return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: {
           cats: [{ id: 'app', name: 'App problem or question', who: 'owner', people: [] }, { id: 'ship', name: 'A shipment', who: 'sender', people: [] }, { id: 'fin', name: 'Money, payments or reimbursements', who: 'finance', people: [] }],
           dir: DIR, suggest: p.cat === 'fin' ? [DIR[3]] : [DIR[2]], may: true } }) }); }
-        if (/^(supportRequest|supportSet|receiveShipment|supportCatsSet)$/.test(p.action)) { posted.push(p); return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: 'x' }) }); }
+        if (/^(supportRequest|supportSet|supportMsg|receiveShipment|supportCatsSet)$/.test(p.action)) { posted.push(p); return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: 'x' }) }); }
         posted.push(p);
         const PEOPLE = [{ email: 'rocco@example.com', name: 'Rocco', role: 'Regional Lead', level: 1, toRegion: R },
           { email: 'isha@example.com', name: 'Isha Devi Dasi of the Inventory Team', role: 'Inventory', level: 1, toRegion: R },
@@ -116,10 +119,18 @@ const SHOT = process.env.SHOT || '/tmp';
     t.push([vp.tag + ': a new name is accepted, to be matched when they join', /join the app with this name/.test(await page.textContent('#xfBody [data-rcvst]'))]);
     await page.evaluate(() => closeModal());
 
-    // The bell: Mark received, and a support request with Fulfill / Deny / Pass on.
+    // The bell: Mark received, and a call for help as a conversation (b460: no Fulfill / Deny).
     await page.evaluate(() => bellModal()); await page.waitForTimeout(1200);
     const acts = await page.$$eval('#ntBody details[data-key="sup:s1"] .nt-acts button', bs => bs.map(b => b.textContent));
-    t.push([vp.tag + ': a support request has Fulfill, Deny, Pass on (' + acts + ')', acts.join() === 'Fulfill,Deny,Pass on']);
+    t.push([vp.tag + ': a call for help has Mark Solved and Pass on (' + acts + ')', acts.join() === 'Mark Solved,Pass on']);
+    await page.evaluate(() => document.querySelectorAll('#ntBody details').forEach(d => { d.open = true; }));
+    t.push([vp.tag + ': …the conversation, and the asker’s WhatsApp and email', await page.evaluate(() => { const d = document.querySelector('#ntBody details[data-key="sup:s1"]');
+      return d.querySelectorAll('.hc-msg').length === 2 && d.querySelector('.hc-msg.me') && /wa\.me\/393334445555/.test(d.querySelector('.hc-contact a').href) && /mailto:elena/.test(d.querySelectorAll('.hc-contact a')[1].href); })]);
+    t.push([vp.tag + ': the bell sends you to the Profile for notification settings', await page.evaluate(() => !document.querySelector('#ntBody input[name="ntMail"]') && !!document.querySelector('#ntBody [data-act="whoami"]'))]);
+    posted.length = 0;
+    await page.fill('#ntBody [data-hcin="s1"]', 'Found them, thank you'); await page.click('#ntBody [data-act="helpsend"][data-id="s1"]'); await page.waitForTimeout(600);
+    const hm = posted.find(p => p.action === 'supportMsg') || {};
+    t.push([vp.tag + ': writing back sends a message', hm.id === 's1' && hm.text === 'Found them, thank you']);
     await page.evaluate(() => document.querySelectorAll('#ntBody details').forEach(d => { d.open = true; }));
     t.push([vp.tag + ': nothing overflows in the bell (' + await over() + ')', !(await over()).length]);
     await page.screenshot({ path: SHOT + '/tbs-b455-bell-' + vp.tag + '.png' });
@@ -157,6 +168,17 @@ const SHOT = process.env.SHOT || '/tmp';
     await page.screenshot({ path: SHOT + '/tbs-b455-kinds-' + vp.tag + '.png' });
     await page.click('.sure-ov [data-sc="0"]');
 
+    // b460: notification settings in the Profile, with "Notify me about help requests".
+    await page.evaluate(() => { NOTES.at = Date.now(); youModal(); }); await page.waitForTimeout(800);
+    t.push([vp.tag + ': the Profile has Email me, this phone and Notify me about help requests', await page.evaluate(() => !!document.querySelector('#nfBox input[name="ntMail"]') && !!document.querySelector('#nfBox .nt-push') && document.getElementById('nfHelp').checked)]);
+    t.push([vp.tag + ': nothing overflows in the Profile (' + await over() + ')', !(await over()).length]);
+    await page.screenshot({ path: SHOT + '/tbs-b460-profile-' + vp.tag + '.png', fullPage: false });
+    posted.length = 0;
+    await page.uncheck('#nfHelp'); await page.waitForTimeout(500);
+    const hp = posted.find(p => p.action === 'setMyPref') || {};
+    t.push([vp.tag + ': unticking it saves help = off', hp.key === 'help' && hp.value === 'off']);
+    await page.evaluate(() => closeModal());
+
     // Installments on a part-paid sale.
     await page.evaluate(() => goTo('event', 'ev_k')); await page.waitForTimeout(600);
     await page.evaluate(b => saleModal({ bookId: b, loc: 'ev_k' }), books[0].id); await page.waitForTimeout(600);
@@ -165,19 +187,26 @@ const SHOT = process.env.SHOT || '/tmp';
     await page.fill('#pamt', '10');
     await page.click('#paySeg [data-pay="part"]'); await page.waitForTimeout(200);
     await page.fill('#dueamt', '30');
-    t.push([vp.tag + ': Reminders and Installments shows for Partial Payment', await page.evaluate(() => document.getElementById('instBox').style.display === 'block')]);
-    await page.click('#instSeg [data-inst="many"]');
-    await page.fill('#instDur', '3'); await page.fill('#instAmt', '10');
-    await page.fill('#instEmail', 'bhakta.tom@example.com'); await page.fill('#cname', 'Bhakta Tom');
+    t.push([vp.tag + ': Pay in Installments shows for Partial Payment, not ticked', await page.evaluate(() => document.getElementById('instBox').style.display === 'block' && !document.getElementById('instOn').checked && document.querySelector('#instBox .inst-many').hidden)]);
+    await page.check('#instOn'); await page.waitForTimeout(500);
+    t.push([vp.tag + ': ticked, the buyer’s name and phone are required (red *)', await page.evaluate(() => ['cname', 'cphone'].every(id => document.getElementById(id).closest('.field').querySelector('label .req-star')))]);
+    t.push([vp.tag + ': the local contact starts as the Regional Lead, with their phone', await page.evaluate(() => document.getElementById('instCt').value === 'Rocco' && document.getElementById('instCtPh').value === '+48 600 111 222')]);
+    await page.fill('#instDur', '3');
     const pv = await page.textContent('#instPlanTxt');
-    t.push([vp.tag + ': it shows the plan (' + pv + ')', /^3 payments of 10/.test(pv)]);
+    t.push([vp.tag + ': each payment is worked out (' + pv + ')', /in 3 payments of 10/.test(pv) && await page.evaluate(() => document.getElementById('instAmt').value === '10')]);
+    await page.fill('#cname', 'Bhakta Tom');
+    await page.evaluate(() => document.getElementById('instBox').scrollIntoView({ block: 'center' }));
+    await page.click('#saveSale'); await page.waitForTimeout(500);
+    t.push([vp.tag + ': …not saved without the buyer’s phone', /name and phone number/.test(await page.textContent('#modalErr'))]);
+    await page.fill('#cphone', '+48 700 800 900');
+    t.push([vp.tag + ': buyer names are not remembered by the browser', await page.evaluate(() => document.getElementById('cname').getAttribute('autocomplete') === 'off' && document.getElementById('cphone').getAttribute('autocomplete') === 'off')]);
     await page.evaluate(() => document.getElementById('instBox').scrollIntoView({ block: 'center' }));
     t.push([vp.tag + ': nothing overflows in the sale form (' + await over() + ')', !(await over()).length]);
     await page.screenshot({ path: SHOT + '/tbs-b455-installments-' + vp.tag + '.png' });
     posted.length = 0;
     await page.click('#saveSale'); await page.waitForTimeout(1500);
     const sale = posted.find(p => p.action === 'sell') || {}, ip = posted.find(p => p.action === 'instSet') || {};
-    t.push([vp.tag + ': the plan is saved with the sale (' + JSON.stringify(ip.dates) + ')', ip.id === sale.saleId && ip.dates && ip.dates.length === 3 && ip.amt === 10 && ip.email === 'bhakta.tom@example.com' && ip.contact === 'Gita Govinda']);
+    t.push([vp.tag + ': the plan is saved with the sale (' + JSON.stringify(ip.dates) + ')', ip.id === sale.saleId && ip.dates && ip.dates.length === 3 && ip.amt === 10 && !ip.email && ip.contactId === 'rocco@example.com' && ip.contactPhone === '+48 600 111 222']);
     await page.click('#paySeg [data-pay="none"]').catch(() => {});
     // Pending: the box shows too.
     await page.evaluate(b => saleModal({ bookId: b, loc: 'ev_k' }), books[0].id); await page.waitForTimeout(500);
@@ -195,10 +224,10 @@ const SHOT = process.env.SHOT || '/tmp';
   }
   // The payment page.
   const chk = r => { if (!r.ok) console.log('SETUP', r.error); return r; };
-  chk(m.call({ action: 'sell', saleId: 'IP1', season: SA, location: WH, bookId: books[0].id, legs: [{ type: 'Cash', cur: 'PLN', amt: 10 }], dueamt: 30, duecur: 'PLN', name: 'Bhakta Tom', override: true }));
+  chk(m.call({ action: 'sell', saleId: 'IP1', season: SA, location: WH, bookId: books[0].id, legs: [{ type: 'Cash', cur: 'PLN', amt: 10 }], dueamt: 30, duecur: 'PLN', name: 'Bhakta Tom', phone: '+48 700', override: true }));
   chk(m.call({ action: 'qrSave', scope: 'SEASON', season: SA, rows: [{ label: 'PayPal', caption: 'Poland', src: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="#000"/></svg>') }] }));
   const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
-  chk(m.call({ action: 'instSet', id: 'IP1', season: SA, location: WH, email: 'tom@example.com', contact: 'Rocco', contactPhone: '+48 600', amt: 10, cur: 'PLN', dates: [day(-1), day(30), day(60)] }));
+  chk(m.call({ action: 'instSet', id: 'IP1', season: SA, location: WH, contactId: 'rocco@example.com', contact: 'Rocco', contactPhone: '+48 600', amt: 10, cur: 'PLN', dates: [day(-1), day(30), day(60)] }));
   const tok = (m.call({ action: 'getState' }).state.instPlans || []).find(x => x.id === 'IP1').token;
   for (const vp of [{ width: 1150, height: 900, tag: '1150' }, { width: 390, height: 844, tag: '390' }]) {
     const pg = await browser.newPage({ viewport: { width: vp.width, height: vp.height } });

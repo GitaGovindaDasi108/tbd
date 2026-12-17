@@ -250,7 +250,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b458';
+var SERVER_BUILD = 'b460';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1179,6 +1179,7 @@ function handle(e) {
         case 'stockRequestSet':  result = doStockRequestSet(params, who); break;
         case 'supportRequest':   result = doSupportRequest(params, who); break;
         case 'supportSet':       result = doSupportSet(params, who); break;
+        case 'supportMsg':       result = doSupportMsg(params, who); break;
         case 'instSet':          result = doInstSet(params, who); break;
         case 'fulfilRemote':     result = doFulfilRemote(params, who); break;
         case 'transferExternal':  doTransferExternal(params);  break;
@@ -3490,7 +3491,7 @@ function assertAllowed_(who, action, params) {
     }
   }
   // b455: anyone signed in may ask for support, and answer what was asked of them (checked inside).
-  if ((action === 'supportRequest' || action === 'supportSet') && _meEmail) return;
+  if ((action === 'supportRequest' || action === 'supportSet' || action === 'supportMsg') && _meEmail) return;
   if (who.inventory && !INVENTORY_ACTIONS[action]) throw new Error('The Inventory role looks after the books only.');
   if (who.role === 'admin') {
     // All Sales (b354): every sales level, but not Universal's own setup.
@@ -4525,7 +4526,7 @@ var TABLE_KEYS_ = {
   _holders: ['holderId'], _shipments: ['shipId'], _regions: ['regionId'],
   _seasons: ['seasonId'], _prices: ['regionId', 'bookId', 'cur'], _events: ['eventId'],
   _inventory: ['location', 'bookId'], _sales: ['saleId'], _cash: ['id'], _org: ['id'],
-  _stockmoves: ['id'], _activity: ['id'], _handovers: ['id'], _mismatches: ['id'], _recon: ['id'], _stockreqs: ['id'], _support: ['id'], _instplans: ['id'],
+  _stockmoves: ['id'], _activity: ['id'], _handovers: ['id'], _mismatches: ['id'], _recon: ['id'], _stockreqs: ['id'], _support: ['id'], _supmsg: ['id'], _instplans: ['id'],
   _expenses: ['id']          // b238: kept by the server (server/src/expenses.js), never written here
 };
 
@@ -9011,8 +9012,18 @@ function doHandoverAnswer(p, who) {
    (byId = their email, by = their name). Nobody named = the lead the cash was
    handed to. */
 function reconOwnerOf_(loc) {
-  var r = reconAll_().filter(function (x) { return x.location === String(loc) && x.kind === 'owner'; })[0];
-  return r && r.answer ? { email: String(r.answer).toLowerCase(), name: r.answeredBy } : null;
+  var all = reconAll_();
+  var own = function (l) { var r = all.filter(function (x) { return x.location === String(l) && x.kind === 'owner'; })[0];
+    return r && r.answer ? { email: String(r.answer).toLowerCase(), name: r.answeredBy } : null; };
+  var o = own(loc);
+  if (o) return o;
+  /* b460 (Gita 17 Dec): "For setting reconciliation lead - it should filter down from the region into
+     the events. It can be changed at the event level, and it won't change the region." An event with
+     nobody of its own takes its region's. */
+  var ev = objectsOf_('_events').filter(function (e) { return e && String(e.eventId) === String(loc); })[0];
+  var reg = ev && regionById_(String(ev.regionId || ''));
+  if (reg && reg.whLoc && reg.whLoc !== String(loc)) { o = own(reg.whLoc); if (o) return Object.assign({ fromRegion: true }, o); }
+  return null;
 }
 function mayLeadRecon_(who, loc) {
   return who.role === 'admin' || ((who.role === 'coordinator' || who.eventLead) && whoCovers_(who, loc));
@@ -11163,7 +11174,8 @@ var ACTIVITY_SKIP = {
   sell:1, sellBundle:1, deleteBundle:1,
   donate:1, uncatSale:1, deleteSale:1, giveChange:1, setUsdActual:1,
   settle:1, deliver:1, undoActivity:1, undoActivityPart:1, saveCloseDraft:1, undoLast:1, redoLast:1,
-  handoverCash:1, handoverAnswer:1    // a record of its own, like a sale
+  handoverCash:1, handoverAnswer:1,   // a record of its own, like a sale
+  supportMsg:1                        // b460: a message in a call for help
 };
 var _cashIds = [];            // cash rows written by the current request
 var _activityBefore = null;   // what a change replaced, noted just before it runs
@@ -11383,8 +11395,8 @@ function describe_(action, p, result, moves, who) {
     }
     case 'supportSet': {
       var sv = supportAll_().filter(function (x) { return x.id === String(p.id || ''); })[0] || {};
-      var sverb = { done: 'Fulfilled', declined: 'Denied', withdrawn: 'Withdrew', passed: 'Passed on' }[String(p.status)] || 'Answered';
-      d = { text: sverb + ' a support request from ' + (sv.by || 'someone') + (sv.text ? ': “' + sv.text.slice(0, 120) + '”' : ''), undo: null };
+      var sverb = { done: 'Fulfilled', declined: 'Denied', withdrawn: 'Withdrew', passed: 'Passed on', solved: 'Marked solved' }[String(p.status)] || 'Answered';
+      d = { text: sverb + ' a call for help from ' + (sv.by || 'someone') + (sv.text ? ': “' + sv.text.slice(0, 120) + '”' : ''), undo: null };
       if (sv.loc) locs[String(sv.loc)] = 1;
       break;
     }
@@ -11641,7 +11653,7 @@ var _jrnProps = null;         // Finance settings (stored as properties) before 
 var _jrnActs = [];            // Activity Log lines this change wrote
 var JRN_OFF_ = { undoActivity: 1, undoActivityPart: 1, undoLast: 1, redoLast: 1, undoStockMove: 1,
                  saveCloseDraft: 1, ping: 1, getState: 1 };
-var JRN_SKIP_ = { _activity: 1, _stockmoves: 1 };
+var JRN_SKIP_ = { _activity: 1, _stockmoves: 1, _supmsg: 1 };   // b460: help messages are a conversation, not a change
 var JRN_MAX_ = 1500000;
 // The server's own bookkeeping (spreadsheet and folder ids): never part of a change.
 var JRN_META_SKIP_ = /^(drive|sheet|labelsBuiltIn|fid:|fnm:|placed:)|SheetId/;
@@ -12524,13 +12536,13 @@ function stockReqText_(r) {
    buyer's email, the local contact for cash, and a token for the payment page (pay.html), which
    shows what is owed and the payment QR codes without signing in. Each reminder sent is one
    small server setting (instSent:<id>), so nothing here is rewritten. */
-var INST_HEADERS = ['id','location','token','email','contact','contactPhone','amt','cur','dates','total','by','at','stopped'];
+var INST_HEADERS = ['id','location','token','email','contact','contactPhone','amt','cur','dates','total','by','at','stopped','contactId'];
 function instPlansAll_() {
   if (!dbHas_('_instplans')) return [];
   return objectsOf_('_instplans').filter(function (r) { return r && r.id; }).map(function (r) {
     var d = []; try { d = JSON.parse(String(r.dates || '[]')) || []; } catch (e) {}
     return { id: String(r.id), location: String(r.location || ''), token: String(r.token || ''), email: String(r.email || ''),
-      contact: String(r.contact || ''), contactPhone: String(r.contactPhone || ''), amt: Number(r.amt) || 0, cur: String(r.cur || ''),
+      contact: String(r.contact || ''), contactId: String(r.contactId || '').toLowerCase(), contactPhone: String(r.contactPhone || ''), amt: Number(r.amt) || 0, cur: String(r.cur || ''),
       dates: d.map(String), total: Number(r.total) || 0, by: String(r.by || ''), stopped: truthyCell_(r.stopped) };
   });
 }
@@ -12566,7 +12578,13 @@ function doInstSet(p) {
     .filter(function (d) { return /^\d{4}-\d{2}-\d{2}$/.test(d); }).sort();
   var amt = Math.max(0, Math.round((Number(p.amt) || 0) * 100) / 100);
   if (dates.length > 1 && !(amt > 0)) throw new Error('Type the amount of each installment.');
-  var vals = { id: id, location: loc, email: email, contact: String(p.contact || '').trim().slice(0, 80),
+  /* b460 (Gita 17 Dec): installments need the buyer's name and number, and a contact in the app
+     (checked against the app's people by the server) who is reminded to ask them for each payment. */
+  if (dates.length > 1) {
+    if (!String(rows[0].name || '').trim() || !String(rows[0].phone || '').trim()) throw new Error('For installments, type the buyer\u2019s name and phone number.');
+    if (!String(p.contactId || '').trim()) throw new Error('Choose the local contact from the app\u2019s people.');
+  }
+  var vals = { id: id, location: loc, email: email, contactId: String(p.contactId || '').toLowerCase().slice(0, 200), contact: String(p.contact || '').trim().slice(0, 80),
     contactPhone: String(p.contactPhone || '').trim().slice(0, 40), amt: amt, cur: cur, dates: JSON.stringify(dates),
     total: Math.max(0, Math.round((Number(p.total) || instOwed_(rows, cur)) * 100) / 100), by: String(_cashBy || '').slice(0, 60), stopped: false };
   if (!dbHas_('_instplans')) dbCreate_('_instplans', INST_HEADERS);
@@ -12595,25 +12613,26 @@ function instWhat_(rows) {
   var b = rows.filter(function (x) { return x.bookId; }).map(function (x) { return bookName_(String(x.bookId)); });
   return b.length > 2 ? b.length + ' books' : b.join(' and ') || 'your books';
 }
-/* The reminders due today, each once (sent = {id: k already emailed}). For the server's email check. */
-function instReminders_(today, sent, appUrl) {
+/* b460 (Gita 17 Dec): "The buyer doesn't get reminders, the local contact gets reminders to ask the
+   person to make payments. It happens through the app." On the contact's To Do from the day a
+   payment is due until it is paid: who, how much, their number. Read only. */
+function instNotices_(email, today) {
+  email = String(email || '').toLowerCase();
   var out = [];
+  if (!email) return out;
   instPlansAll_().forEach(function (pl) {
-    if (pl.stopped || !pl.email || !pl.dates.length) return;
+    if (pl.stopped || pl.contactId !== email || pl.dates.length < 2) return;
     var rows = instRows_(pl.id); if (!rows.length) return;
-    var step = instStep_(pl, instOwed_(rows, pl.cur), today);
-    if (!step || (Number(sent[pl.id]) || 0) >= step.k) return;
-    var nm = String(rows[0].name || ''), owed = instOwed_(rows, pl.cur), money = function (a) { return r2Text_(a) + ' ' + pl.cur; };
-    var head = step.n > 1 ? 'Installment ' + step.k + ' of ' + step.n + ' is due: ' + money(step.due) : 'Your payment is due: ' + money(step.due);
-    var body = ['Hare Krishna' + (nm ? ' ' + nm : '') + ',', '',
-      'This is a friendly reminder about ' + instWhat_(rows) + ' (' + placePath_(String(rows[0].location || '')) + ').', '',
-      head + '.', 'Still owed in all: ' + money(owed) + '.'];
-    if (step.n > 1 && step.k < step.n) body.push('Next payment: ' + pl.dates[step.k] + '.');
-    body.push('');
-    if (pl.contact || pl.contactPhone) body.push('To pay in cash, please contact ' + [pl.contact, pl.contactPhone].filter(Boolean).join(', ') + '.');
-    body.push('To pay online, open the payment QR codes: ' + appUrl + 'pay.html?t=' + pl.token);
-    body.push('', 'Thank you! Hare Krishna.');
-    out.push({ id: pl.id, k: step.k, to: pl.email, subject: head, body: body.join('\n') });
+    var owed = instOwed_(rows, pl.cur), step = instStep_(pl, owed, today);
+    if (!step) return;
+    var nm = String(rows[0].name || '').trim() || 'The buyer', ph = String(rows[0].phone || '').trim(), loc = String(rows[0].location || '');
+    var money = function (a) { return r2Text_(a) + ' ' + pl.cur; };
+    var lines = ['Payment ' + step.k + ' of ' + step.n + ', due ' + step.date + ': ' + money(step.due)];
+    if (ph) lines.push('Their phone: ' + ph);
+    lines.push('For: ' + instWhat_(rows), 'Still owed in all: ' + money(owed));
+    if (step.k < step.n) lines.push('Next payment: ' + pl.dates[step.k]);
+    out.push({ key: 'inst:' + pl.id + ':' + step.k, group: 'todo', kind: 'inst', loc: loc, place: placePath_(loc), at: new Date(step.date + 'T12:00:00').getTime(),
+      id: pl.id, phone: ph, lines: lines, text: 'Remind ' + nm + ' to pay installment ' + step.k + ' of ' + step.n + ': ' + money(step.due) });
   });
   return out;
 }
@@ -12641,54 +12660,97 @@ function payInfo_(token, today) {
    they'd like to field the request."
    One row per request. The person it goes to is checked by the server (core.js) against the
    people in the app; answering changes that one row. */
-var SUPPORT_HEADERS = ['id','ts','cat','catName','toPerson','toName','text','where','loc','shipId','by','byId','status','answeredAt','answeredBy','answer','passedFrom'];
+var SUPPORT_HEADERS = ['id','ts','cat','catName','toPerson','toName','text','where','loc','shipId','by','byId','status','answeredAt','answeredBy','answer','passedFrom','byPhone','byEmail'];
+/* b460 (Gita 17 Dec): "This is a different functionality than a request. This is a call for help,
+   and I need to be able to communicate with the person about it." Each message is one small row of
+   its own (_supmsg), so a conversation never rewrites the request; either side can mark it solved. */
+var SUPMSG_HEADERS = ['id','supId','ts','by','byId','text'];
+function supportMsgs_() {
+  var by = {};
+  if (!dbHas_('_supmsg')) return by;
+  objectsOf_('_supmsg').forEach(function (m) {
+    if (!m || !m.supId) return;
+    var t = m.ts ? new Date(m.ts).getTime() : 0;
+    (by[String(m.supId)] = by[String(m.supId)] || []).push({ id: String(m.id), at: isNaN(t) ? 0 : t, by: String(m.by || ''),
+      byId: String(m.byId || '').toLowerCase(), text: String(m.text || '') });
+  });
+  Object.keys(by).forEach(function (k) { by[k].sort(function (a, b) { return a.at - b.at; }); });
+  return by;
+}
 function supportAll_() {
   if (!dbHas_('_support')) return [];
   var t = function (v) { var n = v ? new Date(v).getTime() : 0; return isNaN(n) ? 0 : n; };
+  var msgs = supportMsgs_();
   return objectsOf_('_support').filter(function (r) { return r && r.id; }).map(function (r) {
     return { id: String(r.id), at: t(r.ts), cat: String(r.cat || ''), catName: String(r.catName || ''),
       toPerson: String(r.toPerson || '').toLowerCase(), toName: String(r.toName || ''), text: String(r.text || ''),
       where: String(r.where || ''), loc: String(r.loc || ''), shipId: String(r.shipId || ''),
       by: String(r.by || ''), byId: String(r.byId || '').toLowerCase(), status: String(r.status || 'open'),
-      answeredAt: t(r.answeredAt), answeredBy: String(r.answeredBy || ''), answer: String(r.answer || ''), passedFrom: String(r.passedFrom || '') };
+      answeredAt: t(r.answeredAt), answeredBy: String(r.answeredBy || ''), answer: String(r.answer || ''), passedFrom: String(r.passedFrom || ''),
+      byPhone: String(r.byPhone || ''), byEmail: String(r.byEmail || ''), msgs: msgs[String(r.id)] || [] };
   });
 }
 function supportLines_(r) {
-  var lines = ['“' + r.text + '”'];
+  var lines = [];
   if (r.catName) lines.push('About: ' + r.catName);
   if (r.where) lines.push('Asked from: ' + r.where);
   if (r.loc && locLabel_(r.loc)) lines.push('Place: ' + placePath_(r.loc));
   if (r.passedFrom) lines.push('Passed on by ' + r.passedFrom);
   return lines;
 }
+/* The conversation as each side sees it: the first message, then every reply, oldest first. */
+function supportChat_(r, me) {
+  var out = [{ by: r.by || 'They', at: r.at, text: r.text, mine: r.byId === me }];
+  r.msgs.forEach(function (m) { out.push({ by: m.by || 'Someone', at: m.at, text: m.text, mine: m.byId === me }); });
+  if (r.answer && (r.status === 'done' || r.status === 'declined')) out.push({ by: r.answeredBy || r.toName, at: r.answeredAt, text: r.answer, mine: r.toPerson === me });
+  return out;
+}
 function doSupportRequest(p) {
   var id = String(p.id || '').replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 40);
   if (!id) throw new Error('That request has no name; try again.');
-  if (!_meEmail) throw new Error('Sign in to send a support request.');
+  if (!_meEmail) throw new Error('Sign in to ask for help.');
   if (!dbHas_('_support')) dbCreate_('_support', SUPPORT_HEADERS);
   if (supportAll_().some(function (r) { return r.id === id; })) return id;    // a resend
   var to = String(p.toPerson || '').toLowerCase().slice(0, 200);
-  if (!to) throw new Error('Choose who should field this request.');
+  if (!to) throw new Error('Choose who should help.');
   var text = String(p.text || '').trim().slice(0, 2000);
   if (!text) throw new Error('Say what you need help with.');
+  var mail = String(p.byEmail || '').trim().slice(0, 200);
+  if (mail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) throw new Error('That email address does not look right.');
   var loc = String(p.loc || ''); if (loc && !locLabel_(loc)) loc = '';
   dbAddCols_('_support', SUPPORT_HEADERS);
   dbInsert_('_support', { id: id, ts: new Date(), cat: String(p.cat || '').slice(0, 40), catName: String(p.catName || '').slice(0, 80),
     toPerson: to, toName: String(p.toName || '').slice(0, 80), text: text, where: String(p.where || '').slice(0, 120), loc: loc,
     shipId: String(p.shipId || '').slice(0, 40), by: String(_cashBy || p.by || '').slice(0, 60), byId: String(_meEmail).toLowerCase(),
-    status: 'open', answeredAt: '', answeredBy: '', answer: '', passedFrom: '' });
+    status: 'open', answeredAt: '', answeredBy: '', answer: '', passedFrom: '',
+    byPhone: String(p.byPhone || '').trim().slice(0, 40), byEmail: mail });
   return id;
 }
-/* Fulfilled (answered) or denied by the one asked; passed on to someone else; withdrawn by the asker. */
+/* A message from either side (b460). One row, nothing else written. */
+function doSupportMsg(p) {
+  var r = supportAll_().filter(function (x) { return x.id === String(p.id || ''); })[0];
+  if (!r) throw new Error('That call for help is no longer listed.');
+  var me = String(_meEmail || '').toLowerCase();
+  if (me !== r.byId && me !== r.toPerson) throw new Error('Only the person who asked, and the person helping, can write here.');
+  if (r.status !== 'open') throw new Error('This call for help has been closed.');
+  var text = String(p.text || '').trim().slice(0, 2000);
+  if (!text) throw new Error('Type a message.');
+  var mid = String(p.mid || '').replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 40) || ('m' + Utilities.getUuid().replace(/-/g, '').slice(0, 12));
+  if (r.msgs.some(function (m) { return m.id === mid; })) return r.id;     // a resend
+  if (!dbHas_('_supmsg')) dbCreate_('_supmsg', SUPMSG_HEADERS);
+  dbInsert_('_supmsg', { id: mid, supId: r.id, ts: new Date(), by: String(_cashBy || '').slice(0, 60), byId: me, text: text });
+  return r.id;
+}
+/* Solved (either side), passed on to someone else (the helper), withdrawn (the asker).
+   done / declined are kept for requests answered before b460. */
 function doSupportSet(p) {
   var r = supportAll_().filter(function (x) { return x.id === String(p.id || ''); })[0];
-  if (!r) throw new Error('That request is no longer listed.');
+  if (!r) throw new Error('That call for help is no longer listed.');
   var me = String(_meEmail || '').toLowerCase(), st = String(p.status || '');
-  if (['done', 'declined', 'withdrawn', 'passed'].indexOf(st) < 0) throw new Error('That answer is not known.');
-  if (st === 'withdrawn' ? me !== r.byId : me !== r.toPerson) {
-    throw new Error(st === 'withdrawn' ? 'Only the person who asked can withdraw it.' : 'Only ' + (r.toName || 'the person asked') + ' can answer it.');
-  }
-  if (r.status !== 'open') throw new Error('That request has already been ' + ({ done: 'fulfilled', declined: 'denied', withdrawn: 'withdrawn' }[r.status] || 'answered') + '.');
+  if (['done', 'declined', 'withdrawn', 'passed', 'solved'].indexOf(st) < 0) throw new Error('That answer is not known.');
+  var ok = st === 'withdrawn' ? me === r.byId : st === 'solved' ? (me === r.byId || me === r.toPerson) : me === r.toPerson;
+  if (!ok) throw new Error(st === 'withdrawn' ? 'Only the person who asked can withdraw it.' : 'Only ' + (r.toName || 'the person helping') + ' can do that.');
+  if (r.status !== 'open') throw new Error('That call for help has already been ' + ({ done: 'answered', declined: 'denied', withdrawn: 'withdrawn', solved: 'solved' }[r.status] || 'closed') + '.');
   var by = String(_cashBy || '').slice(0, 60), answer = String(p.answer || '').trim().slice(0, 1000);
   if (st === 'passed') {
     var to = String(p.toPerson || '').toLowerCase().slice(0, 200);
@@ -12699,34 +12761,48 @@ function doSupportSet(p) {
   dbUpdate_('_support', firstOnly_({ id: r.id }), { status: st, answeredAt: new Date(), answeredBy: by, answer: answer });
   return r.id;
 }
-/* What waits on one person (asked of them), and the answers to what they asked (30 days). */
+/* What waits on one person: the calls for help made of them (open), and, on their own calls,
+   each new reply from the helper and its closing (30 days). A new message makes a new key,
+   so it shows as new (and is emailed or sent to the phone, if they chose that). */
 function supportNotices_(email, since) {
   email = String(email || '').toLowerCase();
   var out = [];
   if (!email) return out;
   supportAll_().forEach(function (r) {
+    var fromAsker = r.msgs.filter(function (m) { return m.byId === r.byId; }).length;
+    var fromHelper = r.msgs.filter(function (m) { return m.byId !== r.byId; });
     if (r.status === 'open' && r.toPerson === email) {
-      out.push({ key: 'sup:' + r.id + (r.passedFrom ? ':' + r.toPerson : ''), group: 'req', kind: 'support', loc: r.loc, place: r.where || 'Support', season: '', at: r.at, id: r.id,
-        by: r.by, lines: supportLines_(r), text: (r.by || 'Someone') + ' has asked you for help' + (r.catName ? ' (' + r.catName + ')' : '') + '.' });
+      var last = fromAsker ? r.msgs.filter(function (m) { return m.byId === r.byId; }).pop() : null;
+      out.push({ key: 'sup:' + r.id + (r.passedFrom ? ':' + r.toPerson : '') + (fromAsker ? ':' + fromAsker : ''), group: 'req', kind: 'support', help: true,
+        loc: r.loc, place: r.where || 'Help', season: '', at: last ? last.at : r.at, id: r.id, by: r.by,
+        lines: (last ? ['“' + last.text + '”'] : ['“' + r.text + '”']).concat(supportLines_(r)),
+        chat: supportChat_(r, email), byPhone: r.byPhone, byEmail: r.byEmail || r.byId, status: r.status,
+        text: last ? (r.by || 'They') + ' wrote again about their call for help.' : (r.by || 'Someone') + ' has asked you for help' + (r.catName ? ' (' + r.catName + ')' : '') + '.' });
     }
-    if (r.byId === email && (r.status === 'done' || r.status === 'declined') && r.answeredAt >= (since || 0)) {
-      var lines = ['You asked: “' + r.text + '”'];
-      if (r.answer) lines.push('Their answer: “' + r.answer + '”');
-      out.push({ key: 'ans:sup:' + r.id + ':' + r.status, group: 'ans', kind: 'answer', loc: r.loc, place: 'Support', season: '', at: r.answeredAt, id: r.id,
-        status: r.status, lines: lines,
-        text: (r.answeredBy || r.toName || 'They') + (r.status === 'done' ? ' has answered your support request.' : ' has declined your support request.') });
+    if (r.byId === email) {
+      var lastH = fromHelper[fromHelper.length - 1], closed = r.status !== 'open' && r.status !== 'withdrawn' && r.answeredAt >= (since || 0);
+      if (closed || (lastH && lastH.at >= (since || 0))) {
+        var key = 'ans:sup:' + r.id + ':' + (closed ? r.status : 'm' + fromHelper.length);
+        out.push({ key: key, group: 'ans', kind: 'answer', help: true, loc: r.loc, place: 'Help', season: '', at: closed ? r.answeredAt : lastH.at, id: r.id,
+          status: r.status, lines: closed ? [] : ['“' + lastH.text + '”'],
+          text: closed ? (r.answeredBy || r.toName || 'They') + (r.status === 'declined' ? ' has declined your call for help.' : r.status === 'solved' ? ' marked your call for help solved.' : ' has answered your call for help.')
+            : (lastH.by || r.toName || 'They') + ' replied to your call for help.' });
+      }
     }
   });
   return out;
 }
-/* Their own support requests, for the bell's "Your requests" (b455). */
+/* Their own calls for help, for the bell's "Your requests", with the conversation (b455, b460). */
 function supportMine_(email) {
   email = String(email || '').toLowerCase();
   return supportAll_().filter(function (r) { return r.byId === email; }).map(function (r) {
+    var fromHelper = r.msgs.filter(function (m) { return m.byId !== r.byId; }).length;
+    var closed = r.status !== 'open' && r.status !== 'withdrawn';
     var lines = supportLines_(r);
-    if (r.answer) lines.push((r.status === 'withdrawn' ? 'Why: “' : 'Their answer: “') + r.answer + '”');
+    if (r.answer && r.status === 'withdrawn') lines.push('Why: “' + r.answer + '”');
     return { id: 'sup:' + r.id, sup: true, at: r.at, status: r.status, to: r.toName, what: 'help',
-      lines: lines, answeredBy: r.answeredBy, answeredAt: r.answeredAt, changedAt: 0, location: r.loc,
+      lines: lines, chat: supportChat_(r, email), answeredBy: r.answeredBy, answeredAt: r.answeredAt, changedAt: 0, location: r.loc,
+      ansKey: 'ans:sup:' + r.id + ':' + (closed ? r.status : 'm' + fromHelper),
       text: 'You asked ' + (r.toName || 'someone') + ' for help' + (r.catName ? ' (' + r.catName + ')' : '') + '.' };
   });
 }
@@ -12832,7 +12908,9 @@ function noticesFor_(who, grant, email) {
       if (h.flag !== 'mismatch' || h.status === 'declined') return;
       if (!(h.location in owners)) owners[h.location] = reconOwnerOf_(h.location);
       var o = owners[h.location], to = o ? o.email : h.toId;
-      if (String(to || '').toLowerCase() !== email) return;
+      /* b460 (Gita 17 Dec): "when the cash is not reconciled, it should be seen all the way up the
+         hierarchy": also on the To Do of every lead above the place, and Universal's. */
+      if (String(to || '').toLowerCase() !== email && !(all || (who.role === 'coordinator' && whoCovers_(who, h.location)))) return;
       var line = function (m) { return Object.keys(m || {}).map(function (c) { return r2Text_(m[c]) + ' ' + c; }).join(' + ') || 'nothing'; };
       add({ key: 'chf:' + h.id, group: 'todo', kind: 'cashflag', loc: h.location, at: at(h.ts),
             text: 'Cash does not match: ' + (h.fromName || 'A seller') + ' handed over ' + line(h.amounts) + ', the records say ' + line(h.expected),

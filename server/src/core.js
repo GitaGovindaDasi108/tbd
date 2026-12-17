@@ -178,21 +178,29 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   /* ---- People in the app, and support (b455) ----
      Everyone who can use the app (an active role, or an owner): for the receiver of a
      batch and the person who fields a support request. Name, sign-in and a short label. */
-  function directory() {
+  function directory(withContact) {
     const P = places(), ROLES = people.ROLES, by = {};
-    const add = (email, name, label) => {
+    const add = (email, name, label, lead) => {
       email = String(email || '').toLowerCase(); if (!email) return;
-      const r = by[email] || (by[email] = { email, name: name || email.split('@')[0], labels: [] });
+      const r = by[email] || (by[email] = { email, name: name || email.split('@')[0], labels: [], leads: [] });
       if (label && r.labels.indexOf(label) < 0 && r.labels.length < 3) r.labels.push(label);
+      if (lead && r.leads.indexOf(lead) < 0) r.leads.push(lead);
     };
     (auth.ownerList() || []).forEach(o => add(o, auth.nameOf(o), 'Universal'));
     auth.allGrants().forEach(g => {
       if (!people.activeState(P, g).active) return;
       const pl = people.placeLabel(P, g.role, g.placeId);
-      add(g.email, g.name || g.googleName || '', (ROLES[g.role] || {}).name + (pl && (ROLES[g.role] || {}).kind !== 'all' ? ' · ' + pl : ''));
+      add(g.email, g.name || g.googleName || '', (ROLES[g.role] || {}).name + (pl && (ROLES[g.role] || {}).kind !== 'all' ? ' · ' + pl : ''),
+        g.role === 'RL' ? g.placeId : '');
     });
-    return Object.values(by).map(r => ({ email: r.email, name: r.name, label: r.labels.join(', ') }))
-      .sort((a, b) => a.name.localeCompare(b.name));
+    /* b460 (Gita 17 Dec): "Anytime we fill a name from the app -- the phone numbers and/or email
+       addresses on file should automatically populate." Only for people signed in to the app.
+       leads = the regions they are Regional Lead of (the installment contact starts there). */
+    return Object.values(by).map(r => {
+      const o = { email: r.email, name: r.name, label: r.labels.join(', '), leads: r.leads };
+      if (withContact) { let c = {}; try { c = auth.contactOf(r.email) || {}; } catch (e) {} o.phone = c.whatsapp || ''; o.mail = c.email || r.email; }
+      return o;
+    }).sort((a, b) => a.name.localeCompare(b.name));
   }
   /* The kinds of support request and who fields each (Universal changes them). "auto" ones
      work out the person from what the request is about: a shipment's sender, the place's leads. */
@@ -402,7 +410,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     // b455: the people in the app (receivers, support), the kinds of support request and who fields them.
     if (action === 'peopleDir' || action === 'supportInfo') {
       try {
-        const dir = directory();
+        const dir = directory(!!me);
         if (action === 'peopleDir') return reply({ ok: true, result: dir });
         const cats = supportCats().map(c => ({ id: c.id, name: c.name, who: c.who || 'choose',
           people: (c.people || []).map(e => dir.find(d => d.email === e)).filter(Boolean) }));
@@ -411,7 +419,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       } catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
     }
     if (action === 'supportCatsSet') {
-      if (!auth.isAdmin(me)) return reply({ ok: false, error: 'Only Universal can change who fields support requests.' });
+      if (!auth.isAdmin(me)) return reply({ ok: false, error: 'Only Universal and App Developers can change who helps with what.' });
       try {
         const known = {}; directory().forEach(d => { known[d.email] = 1; });
         const list = (Array.isArray(p.cats) ? p.cats : []).slice(0, 20).map((c, i) => ({
@@ -424,6 +432,12 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
         kv.setProp('supportCats', JSON.stringify(list));
         return reply({ ok: true, result: list });
       } catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
+    }
+    if (action === 'instSet' && p.contactId && !linkKey) {
+      const pick = directory().find(d => d.email === String(p.contactId).toLowerCase());
+      if (!pick) return reply({ ok: false, error: 'Choose the local contact from the app\u2019s people.' });
+      p.contactId = pick.email; p.contact = pick.name;
+      e = { postData: { contents: JSON.stringify(p) } };
     }
     if ((action === 'supportRequest' || (action === 'supportSet' && p.status === 'passed')) && !linkKey) {
       const pick = directory().find(d => d.email === String(p.toPerson || '').toLowerCase());
@@ -672,7 +686,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
         .map(x => ({ email: x.email, name: x.name || x.googleName || x.email.split('@')[0] }));
       return d;
     });
-    if (owner) grants.unshift({ id: '', role: 'U', roleName: 'Universal', placeId: '', place: 'Everywhere',
+    if (owner) grants.unshift({ id: '', role: 'AD', roleName: 'App Developer', placeId: '', place: 'Everywhere',   // b460: Gita's own access, named as it is
       active: true, why: '', usable: true, owner: true });
     return Object.assign(auth.person(me), {
       universal: auth.isAdmin(me), grants,
@@ -815,14 +829,17 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     }
     // The list: everyone with a role within my reach, and only those roles.
     const byEmail = {};
+    /* b460 (Gita 17 Dec): "people should only be able to see/give permissions to their level and
+       lower": App Developer (and the app's owners) only to App Developers. */
     auth.allGrants().forEach(g => {
       if (!people.maySee(P, mine, owner, g)) return;
+      if (g.role === 'AD' && !dev) return;
       const d = people.describe(P, g);
       d.removable = people.mayRemove(P, mine, owner, me, g) && (g.role !== 'AD' || dev);
       (byEmail[g.email] = byEmail[g.email] || { email: g.email, name: g.name || g.googleName || g.email.split('@')[0], grants: [] }).grants.push(d);
     });
     const list = Object.values(byEmail).sort((a, b) => a.name.localeCompare(b.name));
-    if (owner) auth.list(me).owners.forEach(o => {
+    if (owner && dev) auth.list(me).owners.forEach(o => {
       if (!byEmail[o]) list.unshift({ email: o, name: auth.nameOf(o), grants: [] });
       const row = list.find(x => x.email === o);
       row.owner = true;

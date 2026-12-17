@@ -94,6 +94,8 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
       app.sheetMemoClear_(); app.setSeasonContext_('');
       take(app.receiverNotices_(email, (() => { try { return auth.nameOf(email); } catch (e) { return ''; } })()));
       take(app.supportNotices_(email, clock() - 30 * 864e5));
+      // b460: installment payments due: on the local contact's To Do, to ask the buyer.
+      take(app.instNotices_(email, new Date(clock()).toISOString().slice(0, 10)));
     } catch (e) { console.log('notices receive/support: ' + e); }
     // Their reimbursement claims that Finance changed (b440, Modify), for 30 days.
     try {
@@ -111,7 +113,11 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     return out;
   };
   const isAsk = n => n.group === 'req' || n.group === 'ans';            // a request, or the answer to one of theirs
-  const wanted = (list, mode) => list.filter(n => mode === 'all' || isAsk(n));
+  /* b460 (Gita 17 Dec): "Notify me about help requests" (their own setting 'help', on unless 'off'):
+     calls for help still show in the bell, but are not emailed or sent to the phone when it is off. */
+  const helpOff = email => { try { return (auth.prefsOf(email) || {}).help === 'off'; } catch (e) { return false; } };
+  const wanted = (list, mode, email) => { const off = email && helpOff(email);
+    return list.filter(n => (mode === 'all' || isAsk(n)) && !(off && n.help)); };
   /* Straight to that request in the app (b435, Gita: "take someone directly to the request"). */
   const linkTo = n => APP_URL + (practice ? '?practice' : '') + (n ? '#req=' + encodeURIComponent(n.key) : '#bell');
   /* Turning email on starts from what is already waiting: only what arrives
@@ -119,7 +125,7 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
   function baseline(email, mode) {
     email = String(email || '').toLowerCase();
     if (mode !== 'req' && mode !== 'all') { if (kv.getProp('mailSeen:' + email)) kv.delProp('mailSeen:' + email); return; }
-    const keys = wanted(forPerson(email), mode).map(n => n.key);
+    const keys = wanted(forPerson(email), mode, email).map(n => n.key);
     kv.setProp('mailSeen:' + email, JSON.stringify(keys));
   }
   function addressOf(email) {
@@ -134,7 +140,7 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     const to = addressOf(email), url = APP_URL + (practice ? '?practice' : '');
     const pre = practice ? '[Practice] ' : '';
     const foot = ['', 'Open the app: ' + url, '',
-      'You get these emails because you turned them on in the app (the bell at the top › Email me). You can turn them off there.'];
+      'You get these emails because you turned them on in the app (your Profile › Email me). You can turn them off there.'];
     const hello = ['Hare Krishna' + (name ? ' ' + name : '') + ',', ''];
     const out = fresh.filter(isAsk).map(n => ({ to, subject: pre + n.text,
       body: [...hello, n.text, '', ...(n.lines || []), '', 'Open this request: ' + linkTo(n), ...foot].join('\n') }));
@@ -158,7 +164,7 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     checkPush(listOf);
     Object.keys(prefs).forEach(email => {
       try {
-        const list = wanted(listOf(email), prefs[email]);
+        const list = wanted(listOf(email), prefs[email], email);
         const raw = kv.getProp('mailSeen:' + email);
         if (!raw) { kv.setProp('mailSeen:' + email, JSON.stringify(list.map(n => n.key))); return; }
         const had = new Set(parse(raw, []));
@@ -168,22 +174,7 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
         made.push(...compose(email, fresh));
       } catch (e) { console.log('mail check ' + email + ': ' + e); }
     });
-    made.push(...instCheck());
-    return made;
-  }
-  /* Installment reminders (b455): each payment's reminder once, on the day it is due. One
-     small setting per reminder sent (instSent), nothing else written. */
-  function instCheck() {
-    try {
-      app.sheetMemoClear_(); app.setSeasonContext_('');
-      const sent = parse(kv.getProp('instSent'), {});
-      const list = app.instReminders_(new Date(clock()).toISOString().slice(0, 10), sent, APP_URL);
-      if (!list.length) return [];
-      list.forEach(m => { sent[m.id] = m.k; });
-      kv.setProp('instSent', JSON.stringify(sent));
-      return list.map(m => ({ to: m.to, subject: (practice ? '[Practice] ' : '') + m.subject,
-        body: practice ? m.body.replace(APP_URL + 'pay.html?t=', APP_URL + 'pay.html?practice&t=') : m.body }));
-    } catch (e) { console.log('installments: ' + e); return []; }
+    return made;   // b460: installment reminders go to the local contact's To Do (instNotices_), not to the buyer
   }
   function queue(mails) {
     mails = (mails || []).filter(m => m && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(m.to || '')));
@@ -215,7 +206,7 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
   function pushBaseline(email, mode) {
     email = String(email || '').toLowerCase();
     if (mode !== 'req' && mode !== 'all') { if (kv.getProp('pushSeen:' + email)) kv.delProp('pushSeen:' + email); return; }
-    kv.setProp('pushSeen:' + email, JSON.stringify(wanted(forPerson(email), mode).map(n => n.key)));
+    kv.setProp('pushSeen:' + email, JSON.stringify(wanted(forPerson(email), mode, email).map(n => n.key)));
   }
   /* One message per request, its one line; new To Do items together in one more. */
   function pushMessages(fresh) {
@@ -237,7 +228,7 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     Object.keys(prefs).forEach(email => {
       try {
         const phones = push.subs.of(email).length;
-        const list = wanted(listOf(email), prefs[email]);
+        const list = wanted(listOf(email), prefs[email], email);
         const raw = kv.getProp('pushSeen:' + email);
         if (!raw) { kv.setProp('pushSeen:' + email, JSON.stringify(list.map(n => n.key))); return; }
         const had = new Set(parse(raw, []));
