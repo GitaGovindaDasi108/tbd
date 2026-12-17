@@ -300,6 +300,18 @@ tr.cbr-sub td{color:var(--muted)}
 .rc-ok{color:var(--green);font-weight:700} .rc-bad{color:var(--clay)} .rc-lead{color:#8A5A12;font-size:12px}
 .rc-flag{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between;margin:12px 0 4px;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
 .rc-flag.on{background:#FDECEA;border-color:#E8A9A0;color:#8A2416}
+.rc-hand{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0;font-size:13px;min-width:0}
+.rc-hand.bad{background:#FDECEA;border-color:#E8A9A0}
+.rc-hsub{font-size:12px;color:var(--muted);margin:2px 0 6px;overflow-wrap:anywhere}
+.rc-hand .rc-hsub{margin:4px 0 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.rc-owner{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:0 0 10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;font-size:13px;overflow-wrap:anywhere}
+.rc-owner #rcOwnerPick{flex:1 1 100%;display:flex;flex-direction:column;gap:6px;min-width:0}
+.rc-owner #rcOwnerPick[hidden]{display:none}
+.rc-own{margin:8px 0}
+.rc-own .rc-row{grid-template-columns:minmax(0,1fr) 120px}
+.rc-own .rc-row .cl-in{width:120px}
+.rc-own[hidden]{display:none}
+#rcOwnOpen{margin:4px 0 10px}
 .rc-flag .hint{margin:0;flex:1 1 200px}
 .recon-bar{margin:8px 0;padding:8px 12px;border-radius:10px;font-size:13px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between}
 .recon-bar .rb-main{flex:1 1 220px;min-width:0}
@@ -2967,7 +2979,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b454</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b457</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -10539,36 +10551,56 @@ function sellerTilesHTML(){
       <div class="sub">${cash.waiting.length ? cash.waiting.map(h=>`${esc(moneyLine(h.amounts))} waiting for ${esc(h.toName||'the Event Lead')} to confirm`).join('<br>') : 'cash you collected and still hold'}
         ${withMe ? `<br><button class="btn btn-sm btn-primary hand-btn" data-act="handover">Hand your cash to ${esc(to)}</button>` : ''}</div></div>`;
 }
+/* b457 (Gita 17 Dec, practice: "If I'm a sales person, I type in the amount I
+   have to hand over, if it matches, then all good. If it doesn't match, it goes
+   into my sales lead's to-do list, and the data gets sent to the reconciliation
+   function"): the boxes start empty and the seller types what they count. What
+   the records say they hold goes with it; a difference is flagged into
+   Reconcile and onto the To Do of whoever reconciles the event. The seller is
+   never held up. Before b457 (and on live) the boxes were filled in. */
+const HAND_TYPE_ON = PRACTICE;   // goes live with Reconcile (RECON_ON)
 function handoverModal(){
   const cash = myCash(), leads = ((actingGrant()||{}).leads)||[];
-  const curs = Object.keys(cash.withMe).filter(c=>cash.withMe[c]>0);
-  if(!curs.length){ toast('You have no cash to hand over here.'); return; }
+  const held = Object.keys(cash.withMe).filter(c=>cash.withMe[c]>0);
+  if(!held.length && !HAND_TYPE_ON){ toast('You have no cash to hand over here.'); return; }
+  const curs = HAND_TYPE_ON ? [...new Set(held.concat(curCurrencies().slice(0,1)))] : held;
   const loc = CUR_LOC;
   openModal(`
     ${mHead('Hand over your cash')}
     <div class="m-body">
-      ${leads.length>1 ? `<div class="field"><label>To</label><select id="hoTo">${leads.map(l=>`<option value="${esc(l.email)}">${esc(l.name)}</option>`).join('')}</select></div>`
+      ${leads.length>1 ? `<div class="field"><label>To</label>${comboHTML('hoToC', leads[0].name, 'Search leads')}</div>`
         : `<div class="hint">To <b>${esc(leads.length ? leads[0].name : 'the Event Lead')}</b>, at ${esc(locName(loc))}.</div>`}
-      ${curs.map(c=>`<div class="field"><label>${esc(c)} — you hold ${esc(cashFmt(cash.withMe[c], c))}</label>
-        <input class="ho-amt" data-cur="${esc(c)}" type="number" step="0.01" min="0" inputmode="decimal" value="${cash.withMe[c]}"></div>`).join('')}
+      ${HAND_TYPE_ON ? `<div class="hint">Count your cash and type how much you are handing over.</div>` : ''}
+      ${curs.map(c=>`<div class="field"><label>${esc(c)}${HAND_TYPE_ON ? '' : ' — you hold ' + esc(cashFmt(cash.withMe[c], c))}</label>
+        <input class="ho-amt" data-cur="${esc(c)}" type="number" step="0.01" min="0" inputmode="decimal" value="${HAND_TYPE_ON ? '' : cash.withMe[c]}"></div>`).join('')}
       <div class="hint">They tap to confirm they received it. Until then it shows as waiting.</div>
       <div class="err" id="modalErr"></div>
     </div>
     <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
       <button class="btn btn-primary" id="hoGo">Hand it over</button></div>`);
+  let toEmail = leads.length ? leads[0].email : '';
+  if(leads.length>1) comboBind('hoToC', leads.map(l=>({v:l.email, l:l.name})), toEmail, v=>{ toEmail = v; });
   $('#hoGo').addEventListener('click', ()=>{
     const amounts = {};
     document.querySelectorAll('#modal .ho-amt').forEach(i=>{ const v = Math.round((Number(i.value)||0)*100)/100; if(v>0) amounts[i.dataset.cur]=v; });
     if(!Object.keys(amounts).length){ $('#modalErr').textContent = 'Enter how much you are handing over.'; return; }
-    const sel = $('#hoTo'), lead = sel ? leads.find(l=>l.email===sel.value) : leads[0];
+    const lead = leads.find(l=>l.email===toEmail) || leads[0];
     const id = 'H' + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+    const expected = {}; held.forEach(c=>{ expected[c] = Math.round(cash.withMe[c]*100)/100; });
+    const differs = HAND_TYPE_ON && handDiffers(amounts, expected);
     const rec = { id, ts:new Date().toISOString(), location:loc, fromId: ME ? ME.email : '', fromName: myName(),
-      toId: lead ? lead.email : '', toName: lead ? lead.name : '', amounts, status:'waiting', answeredAt:'', answeredBy:'' };
-    commit({action:'handoverCash', id, location:loc, toId:rec.toId, toName:rec.toName, amounts},
+      toId: lead ? lead.email : '', toName: lead ? lead.name : '', amounts, status:'waiting', answeredAt:'', answeredBy:'',
+      expected: HAND_TYPE_ON ? expected : null, flag: differs ? 'mismatch' : '' };
+    const to = rec.toName || 'the Event Lead';
+    commit(Object.assign({action:'handoverCash', id, location:loc, toId:rec.toId, toName:rec.toName, amounts}, HAND_TYPE_ON ? {expected} : {}),
       st=>{ (st.handovers = st.handovers || []).push(rec); },
-      'Handed over — waiting for ' + (rec.toName || 'the Event Lead') + ' to confirm');
+      differs ? 'Handed over. It does not match the records, so it has gone to ' + ((reconOwner(loc) || {}).name || to) + ' to sort out'
+        : (HAND_TYPE_ON ? '✓ It matches. ' : '') + 'Handed over — waiting for ' + to + ' to confirm');
     closeModal();
   });
+}
+function handDiffers(a, e){
+  return [...new Set(Object.keys(a||{}).concat(Object.keys(e||{})))].some(c=>Math.abs((Number((a||{})[c])||0) - (Number((e||{})[c])||0)) >= 0.005);
 }
 /* May this page confirm a handover? The person it was handed to; any Event
    Lead there when it named nobody; Universal. Never your own. */
@@ -13028,6 +13060,68 @@ function reconOpen(loc){ return reconRows(loc).filter(r=>(r.kind==='book' || r.k
 // The event's one Flag (b367, Gita: "When something can't be resolved, there should be a flag button"), kept on its Notes row.
 function reconFlagRow(loc){ const r = reconRows(loc).find(x=>x.kind==='note'); return r && r.answer==='flagged' ? r : null; }
 function reconPayRows(loc){ return reconRows(loc).filter(r=>r.kind==='pay'); }
+/* ---- Cash handed over, in Reconcile (b457, Gita 17 Dec, practice) ----
+   "With multiple sales people collecting cash, when they hand over, the cash
+   gets automatically added to the reconciliation function. If the sales lead
+   collected any cash, they can add this in manually." A handover that did not
+   match the records is flagged here and on the To Do of whoever is in charge
+   of reconciling the event ("We also need a way to designate who is in charge
+   of reconciliation for each event so that the notifications go to the right
+   person"). Nobody chosen = the lead each handover went to. */
+function reconOwnerRow(loc){ return reconRows(loc).find(r=>r.kind==='owner') || null; }
+function reconOwner(loc){ const r = reconOwnerRow(loc); return r && r.answer ? {email:r.answer, name:r.answeredBy || r.answer} : null; }
+function reconHands(loc){ return (STATE.handovers||[]).filter(h=>h && h.location===loc && h.status!=='declined'); }
+function reconHandFlags(loc){ return reconHands(loc).filter(h=>h.flag==='mismatch'); }
+function reconHandTotal(loc){ return sumAmounts(reconHands(loc)); }
+function mayLeadRecon(loc){
+  if(!RECON_ON || !STATE) return false;
+  const o = reconOwner(loc);
+  return isAdmin() || STATE.role==='coordinator' || !!STATE.eventLead || !!(o && ME && o.email===ME.email);
+}
+/* What the handovers bring to a Cash count, or '' (b457). */
+function reconHandFill(loc, m){
+  if(m.ptype!=='Cash') return '';
+  const v = Math.round((reconHandTotal(loc)[m.cur]||0)*100)/100;
+  return v > 0 ? v : '';
+}
+function reconHandHTML(loc){
+  const hs = reconHands(loc).slice().sort((a,b)=>(a.flag==='mismatch'?0:1)-(b.flag==='mismatch'?0:1) || new Date(b.ts)-new Date(a.ts));
+  const lead = mayLeadRecon(loc), own = lead && loc===CUR_LOC;
+  const row = h => {
+    const self = h.fromId && h.fromId===h.toId;
+    const off = h.expected ? minusAmounts(h.amounts||{}, h.expected) : {};
+    const gap = Object.keys(off).map(c=>`${reconMoney(Math.abs(off[c]), c)} ${off[c]<0?'short':'over'}`).join(' · ');
+    return `<div class="rc-hand${h.flag==='mismatch'?' bad':''}">
+      <div class="rc-gt"><b>${esc(h.fromName||'A seller')}</b>${self ? ' <span class="rc-cur">own cash</span>' : ''}
+        <span class="rc-nums">${esc(moneyLine(h.amounts))}${h.status==='waiting' ? ' · waiting for ' + esc(h.toName||'the lead') : ''}</span>
+        ${h.flag==='mismatch' ? `<b class="rc-bad">⚠ ${esc(gap)}</b>` : h.flag==='sorted' ? `<span class="rc-ok">✓ sorted${h.sortedBy ? ' by ' + esc(h.sortedBy) : ''}</span>`
+          : h.expected ? '<span class="rc-ok">✓ matched</span>' : ''}</div>
+      ${h.flag==='mismatch' ? `<div class="rc-hsub">The records say ${esc(moneyLine(h.expected) || 'nothing')}.
+        ${lead ? `<button class="btn btn-xs btn-ghost" data-hsort="${esc(h.id)}">Mark sorted</button>` : ''}</div>` : ''}
+    </div>`;
+  };
+  return `<div class="rc-sub">Cash handed over</div>
+    ${hs.length ? hs.map(row).join('') : '<div class="cash-empty">No cash has been handed over here yet.</div>'}
+    ${own ? `<div class="rc-own" id="rcOwn" hidden>
+        <div class="hint">The cash you collected yourself. It is added to the cash counted here.</div>
+        ${[...new Set(Object.keys((reconMine(loc))).concat(curCurrencies().slice(0,1)))].map(c=>`<div class="rc-row"><div class="rc-m">Cash <span class="rc-cur">${esc(c)}</span></div>
+          <input class="cl-in rc-ownin" type="number" step="any" min="0" inputmode="decimal" data-c="${esc(c)}"></div>`).join('')}
+        <button class="btn btn-sm btn-primary" id="rcOwnSave">Add my cash</button></div>
+      <button class="btn btn-sm btn-ghost" id="rcOwnOpen">＋ Add cash I collected myself</button>` : ''}`;
+}
+/* The cash the records say I still hold at this place (to check my own entry against). */
+function reconMine(loc){
+  const out = {};
+  Object.values(cashPeopleAt(loc).people).filter(p=>p.mine).forEach(p=>Object.keys(p.withThem).forEach(c=>{ out[c] = Math.round(((out[c]||0) + p.withThem[c])*100)/100; }));
+  return out;
+}
+/* Who is in charge of reconciling, with a searchable list to change it. */
+function reconOwnerHTML(loc){
+  const o = reconOwner(loc), can = mayLeadRecon(loc) && (isAdmin() || STATE.role==='coordinator' || !!STATE.eventLead);
+  return `<div class="rc-owner"><span>In charge of reconciling: <b>${esc(o ? o.name : 'the lead the cash is handed to')}</b></span>
+    ${can ? `<button class="btn btn-xs btn-ghost" id="rcOwnerChange">Change</button>` : ''}
+    <div id="rcOwnerPick" hidden></div></div>`;
+}
 function mayCloseCount(){
   // b373 (Gita: "I'd like to be able to reconcile regions too"): at a region, its warehouse.
   if(!RECON_ON || !(CUR_LEVEL==='event' || CUR_LEVEL==='region') || !STATE || !CUR_LOC) return false;
@@ -13572,6 +13666,7 @@ function reconModal(loc){
     ${mHead('Reconcile ' + (regionWide ? ((regionById(regionWide)||{}).name || here) : here))}
     <div class="m-body">
       ${!regionWide && loc!==CUR_LOC && isWarehouseLoc(CUR_LOC) ? `<button type="button" class="rc-plink rc-back" data-rcplace="${esc(CUR_LOC)}">‹ Whole region</button>` : ''}
+      ${reconOwnerHTML(loc)}
       ${regionWide ? reconRegionHTML(regionWide) : ''}
       <div class="cash-sub">${regionWide ? 'Warehouse books' : 'Books'}</div>
       ${(()=>{ const c = reconCountRow(loc); return c ? `<div class="hint">Books counted${isWarehouseLoc(loc)?'':' at close'}${c.by?' by '+esc(c.by):''}${c.dest===loc ? ', kept here' : ' and sent to '+esc(locName(c.dest))}.</div>` : ''; })()}
@@ -13580,14 +13675,15 @@ function reconModal(loc){
         : reconCountRow(loc) ? '<div class="cl-ok">Every title matched.</div>' : (canCount && ccFormHTML(loc)) ? '' : '<div class="cash-empty">The books have not been counted yet.</div>'}
       ${seesMoney ? `<div class="cash-sub">${regionWide ? 'Warehouse money' : 'Money'}</div>
       <div class="hint">Count the cash in the box (leave out any change float) and check each statement: GPay and every other method.</div>
+      ${reconHandHTML(loc)}
       <div class="rc-row rc-head"><div>Method</div><div class="rc-n">Records</div><div class="rc-n">Counted</div><div class="rc-n">Diff</div></div>
       <div id="rcPay">${methods.map(m=>{ const prev = pays.find(r=>r.ptype===m.ptype && r.cur===m.cur);
         const shots = m.ptype!=='Cash';
         return `<div class="rc-row"><div class="rc-m">${esc(m.ptype)} <span class="rc-cur">${esc(m.cur)}</span>
             ${shots ? `<label class="upi-btn" title="Add statement screenshots">📷<input type="file" accept="image/*" multiple hidden data-upifile="${esc(m.ptype+'|'+m.cur)}"></label>` : ''}</div>
           <div class="rc-n">${esc(reconMoney(m.expected, m.cur))}</div>
-          <input class="cl-in rc-pin" type="number" step="any" inputmode="decimal" data-t="${esc(m.ptype)}" data-c="${esc(m.cur)}" data-exp="${m.expected}" value="${prev ? prev.counted : ''}">
-          <div class="cl-diff" data-pd="${esc(m.ptype+'|'+m.cur)}"></div></div>${
+          <input class="cl-in rc-pin" type="number" step="any" inputmode="decimal" data-t="${esc(m.ptype)}" data-c="${esc(m.cur)}" data-exp="${m.expected}" value="${prev ? prev.counted : reconHandFill(loc, m)}"${reconHandFill(loc, m)!=='' ? ` data-fill="${reconHandFill(loc, m)}"` : ''}>
+          <div class="cl-diff" data-pd="${esc(m.ptype+'|'+m.cur)}"></div></div>${reconHandFill(loc, m)!=='' ? `<div class="rc-hsub">Cash handed over here: ${esc(reconMoney(reconHandFill(loc, m), m.cur))}</div>` : ''}${
           prev && prev.status==='done' && prev.files ? `<div class="rc-files">${String(prev.files).split(/\s+/).filter(Boolean).map(id=>{ nfMeta(id);
             return fileDelChip(id, `data-rcfdel="${esc(prev.id)}" data-file="${esc(id)}"`); }).join('')}</div>` : ''}${shots ? upiBoxHTML(loc, m.ptype, m.cur) : ''}`; }).join('')}</div>
       ${methods.some(m=>m.ptype!=='Cash') ? '<div class="hint">📷 beside a method: add screenshots of its statement (GPay, PhonePe, Paytm…) and the app adds up the amounts for you.</div>' : ''}
@@ -13608,6 +13704,7 @@ function reconModal(loc){
     </div>
     <div class="m-foot">${open.length ? `<button class="btn btn-ghost" onclick="closeModal()">Remind me later</button>` : ''}</div>`, true);
   ccWire(loc);
+  reconHandWire(loc);
   // A place in the whole-region list opens its own Reconcile (b375).
   document.querySelector('#modal .m-body').addEventListener('click', e=>{
     const p = e.target.closest('[data-rcplace]'); if(!p || p.dataset.rcplace===loc) return;
@@ -13725,6 +13822,55 @@ function reconModal(loc){
     setTimeout(()=>reconModal(loc), 0);
   });
 }
+function reconHandWire(loc){
+  // Cash filled in from the handovers comes back whenever the box is left empty (Gita's autofill rule).
+  document.querySelectorAll('#modal .rc-pin[data-fill]').forEach(i=>i.addEventListener('blur', ()=>{
+    if(i.value==='') { i.value = i.dataset.fill; i.dispatchEvent(new Event('input', {bubbles:true})); } }));
+  const op = $('#rcOwnOpen');
+  if(op) op.addEventListener('click', ()=>{ $('#rcOwn').hidden = false; op.hidden = true; const f = document.querySelector('#modal .rc-ownin'); if(f) f.focus(); });
+  const os = $('#rcOwnSave');
+  if(os) os.addEventListener('click', ()=>{
+    const amounts = {};
+    document.querySelectorAll('#modal .rc-ownin').forEach(i=>{ const v = Math.round((Number(i.value)||0)*100)/100; if(v>0) amounts[i.dataset.c] = v; });
+    if(!Object.keys(amounts).length){ $('#modalErr').textContent = 'Enter how much cash you collected.'; return; }
+    const expected = reconMine(loc), differs = handDiffers(amounts, expected);
+    const id = 'H' + Date.now().toString(36) + Math.random().toString(36).slice(2,6), me = ME ? ME.email : '', nm = myName() || meLabel();
+    const rec = { id, ts:new Date().toISOString(), location:loc, fromId:me, fromName:nm, toId:me, toName:nm, amounts, status:'received',
+      answeredAt:new Date().toISOString(), answeredBy:nm, expected, flag: differs ? 'mismatch' : '' };
+    commit({action:'handoverCash', id, location:loc, amounts, expected, self:true}, st=>{ (st.handovers = st.handovers || []).push(rec); },
+      differs ? 'Added. It does not match the records, so it is flagged here' : '✓ Added, and it matches', {keepOpen:true, onDone:()=>{}});
+    setTimeout(()=>reconModal(loc), 0);
+  });
+  document.querySelectorAll('#modal [data-hsort]').forEach(b=>b.addEventListener('click', ()=>{
+    const id = b.dataset.hsort, nm = myName() || meLabel();
+    commit({action:'handoverSort', id, sorted:true}, st=>{ const h = (st.handovers||[]).find(x=>x.id===id); if(h){ h.flag = 'sorted'; h.sortedBy = nm; h.sortedAt = new Date().toISOString(); } },
+      'Marked sorted', {keepOpen:true, onDone:()=>{}});
+    setTimeout(()=>reconModal(loc), 0);
+  }));
+  const ch = $('#rcOwnerChange');
+  if(ch) ch.addEventListener('click', async ()=>{
+    const box = $('#rcOwnerPick'); box.hidden = false; box.innerHTML = '<span class="hint">Loading…</span>'; ch.hidden = true;
+    let ppl = [];
+    try{ ppl = (await post({action:'reconPeople', location:loc})).result || []; }catch(e){ box.innerHTML = `<span class="err">${esc(e.message||'Could not load the list.')}</span>`; return; }
+    if(!ppl.length){ box.innerHTML = '<span class="hint">Nobody leads this place yet. Give someone a role in People first.</span>'; return; }
+    const o = reconOwner(loc);
+    box.innerHTML = comboHTML('rcOwnerC', o ? o.name : '', 'Search people') +
+      (o ? '<button class="btn btn-xs btn-ghost" id="rcOwnerClear">Back to the lead the cash is handed to</button>' : '');
+    const save = (email, name) => {
+      const rid = reconNewId(), by = myName() || meLabel();
+      commit({action:'reconOwner', location:loc, email, name, id:rid}, st=>{
+        st.recon = st.recon || [];
+        let r = st.recon.find(x=>x.location===loc && x.kind==='owner');
+        if(!r){ r = {id:rid, ts:new Date().toISOString(), location:loc, kind:'owner', status:'done', note:'', counted:0, expected:0}; st.recon.push(r); }
+        r.answer = email; r.answeredBy = email ? name : ''; r.by = by;
+      }, email ? name + ' is in charge of reconciling' : 'Back to the lead the cash is handed to', {keepOpen:true, onDone:()=>{}});
+      setTimeout(()=>reconModal(loc), 0);
+    };
+    comboBind('rcOwnerC', ppl.map(x=>({v:x.email, l:x.name, tag:x.role, up:[x.role]})), o ? o.email : '', v=>{ const x = ppl.find(y=>y.email===v); if(x) save(x.email, x.name); });
+    const cl = $('#rcOwnerClear'); if(cl) cl.addEventListener('click', ()=>save('', ''));
+    const inp = box.querySelector('.pp-in'); if(inp) inp.focus();
+  });
+}
 /* The reminder: each time the app is opened, anyone who sold at an event with
    gaps still open is asked to reconcile it (they can skip it). */
 function reconRemind(){
@@ -13742,7 +13888,8 @@ function reconBar(){
   let bar = document.getElementById('reconBar');
   // At a region (b375): the issues of every place in it, each named.
   const locs = CUR_LEVEL==='region' && CUR_REGION ? locsInRegion(CUR_REGION) : [CUR_LOC];
-  const show = RECON_ON && STATE && (CUR_LEVEL==='event' || CUR_LEVEL==='region') && CUR_LOC && locs.some(l=>reconCountRow(l) || reconPayRows(l).length || reconFlagRow(l));
+  const show = RECON_ON && STATE && (CUR_LEVEL==='event' || CUR_LEVEL==='region') && CUR_LOC && locs.some(l=>reconCountRow(l) || reconPayRows(l).length || reconFlagRow(l)
+    || (reconSeesMoney() && !plainSeller() && reconHandFlags(l).length));
   if(!show){ if(bar) bar.remove(); return; }
   if(!bar){ bar = document.createElement('div'); bar.id = 'reconBar'; bar.className = 'recon-bar';
     const main = document.querySelector('main'), pb = document.getElementById('practiceBar');
@@ -13761,11 +13908,16 @@ function reconBar(){
     return `<li><button type="button" class="rb-issue" data-act="reconcile">${at}<b>${what}</b>: ${esc(gap)}${r.status==='lead' ? ' <i>(with the Regional Lead)</i>' : ''}</button></li>`;
   };
   const flag = locs.map(l=>reconFlagRow(l)).find(Boolean);
-  const todo = open.length || (!counted && seesMoney) || flag;
+  // b457: cash handovers that did not match the records.
+  const hflags = seesMoney && !plainSeller() ? [].concat(...locs.map(l=>reconHandFlags(l))) : [];
+  const hIssue = h => { const off = minusAmounts(h.amounts||{}, h.expected||{}), at = h.location!==CUR_LOC ? esc(locName(h.location)) + ' · ' : '';
+    return `<li><button type="button" class="rb-issue" data-act="reconcile">${at}<b>Cash from ${esc(h.fromName||'a seller')}</b>: ${esc(Object.keys(off).map(c=>reconMoney(Math.abs(off[c]), c)+(off[c]<0?' short':' over')).join(' · '))}</button></li>`; };
+  const nIss = open.length + hflags.length;
+  const todo = nIss || (!counted && seesMoney) || flag;
   bar.className = 'recon-bar' + (todo ? ' todo' : ' done');
-  bar.innerHTML = `<div class="rb-main">${flag ? '<div>🚩 <b>Flagged</b>'+(flag.answeredBy?' by '+esc(flag.answeredBy):'')+'</div>' : ''}${open.length ? `<b>To reconcile (${open.length})</b><ul class="rb-list">${open.map(issue).join('')}</ul>` : ''}
+  bar.innerHTML = `<div class="rb-main">${flag ? '<div>🚩 <b>Flagged</b>'+(flag.answeredBy?' by '+esc(flag.answeredBy):'')+'</div>' : ''}${nIss ? `<b>To reconcile (${nIss})</b><ul class="rb-list">${hflags.map(hIssue).join('')}${open.map(issue).join('')}</ul>` : ''}
       ${!counted && seesMoney ? (CUR_LEVEL==='region' ? '<div>The warehouse\'s money still needs counting.</div>' : `<div>${open.length ? '' : '<b>Books counted at close.</b> '}The money still needs counting.</div>`)
-        : !open.length ? '<b>Reconciled.</b> Books and money match or are explained.' : ''}</div>
+        : !nIss ? '<b>Reconciled.</b> Books and money match or are explained.' : ''}</div>
     <button class="btn btn-sm ${todo?'btn-primary':'btn-ghost'}" data-act="reconcile">${todo ? 'Reconcile' : 'View'}</button>`;
 }
 

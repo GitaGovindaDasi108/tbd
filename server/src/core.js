@@ -175,6 +175,29 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     return out;
   }
 
+  /* Who may be put in charge of reconciling a place (b457): its Event Leads,
+     the region's Regional Leads and Assistants, the season's leads, and
+     Universal. Nearest first. */
+  function reconPeople(location) {
+    app.sheetMemoClear_(); app.setSeasonContext_('');
+    const w = app.stockReqPlace_(String(location || ''));
+    if (!w.regionId) return [];
+    const P = places(), out = [], seen = {}, ROLES = people.ROLES;
+    const add = (email, name, roleName) => {
+      email = String(email || '').toLowerCase();
+      if (!email || seen[email]) return;
+      seen[email] = 1; out.push({ email, name: name || email.split('@')[0], role: roleName });
+    };
+    const grants = auth.allGrants().filter(g => people.activeState(P, g).active && people.worksAs(P, g));
+    const nm = g => g.name || g.googleName || '';
+    if (!w.isWh) grants.filter(g => g.role === 'EL' && g.placeId === w.loc).forEach(g => add(g.email, nm(g), ROLES.EL.name));
+    ['RL', 'RA'].forEach(r => grants.filter(g => g.role === r && g.placeId === w.regionId).forEach(g => add(g.email, nm(g), ROLES[r].name)));
+    ['SL', 'SA'].forEach(r => grants.filter(g => g.role === r && g.placeId === w.seasonId).forEach(g => add(g.email, nm(g), ROLES[r].name)));
+    (auth.ownerList() || []).forEach(o => add(o, auth.nameOf(o), ROLES.U.name));
+    grants.filter(g => g.role === 'U').forEach(g => add(g.email, nm(g), ROLES.U.name));
+    return out;
+  }
+
   /* Notifications and their emails (b382), and phone notifications (b430). */
   const notify = makeNotify({ app, auth, people, places: () => places(), expenses, kv, practice: !!practice, fetchImpl, liveUrl, liveSecret,
     push: { subs: pushSubs, web: webPush } });
@@ -325,6 +348,16 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     if (action === 'stockReqPlaces') {
       try { app.sheetMemoClear_(); app.setSeasonContext_(''); return reply({ ok: true, result: app.stockReqPlaces_() }); }
       catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
+    }
+    if (action === 'reconPeople') {
+      try { return reply({ ok: true, result: reconPeople(p.location) }); }
+      catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
+    }
+    if (action === 'reconOwner' && p.email) {
+      const pick = reconPeople(p.location).find(x => x.email === String(p.email).toLowerCase());
+      if (!pick) return reply({ ok: false, error: 'Choose someone who leads this place or the levels above it.' });
+      p.email = pick.email; p.name = pick.name;
+      e = { postData: { contents: JSON.stringify(p) } };
     }
     if (action === 'stockReqPeople') {
       try { return reply({ ok: true, result: stockReqPeople(p.location) }); }

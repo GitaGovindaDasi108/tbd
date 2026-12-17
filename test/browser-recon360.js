@@ -220,7 +220,7 @@ const API = 'http://api.test/';
       if (w === 390) {
         st = (await S({ action: 'getState' })).state;
         t.push([w + 'px: no suggestions any more, only what needs reconciling', await pg.evaluate(() => !document.querySelector('#modal .rc-sug') && !/might explain/.test(document.querySelector('#modal .m-body').textContent)
-          && [...document.querySelectorAll('#modal .rc-sub')].length === 2)]);
+          && [...document.querySelectorAll('#modal .rc-sub')].filter(e => !/Cash handed over/.test(e.textContent)).length === 2)]);
         t.push([w + 'px: the cash gap (₹700 short) is listed to reconcile', await pg.evaluate(() => [...document.querySelectorAll('#modal .rc-gap')].some(g => /Cash/.test(g.textContent) && /700 short/.test(g.textContent)))]);
         t.push([w + 'px: the screenshot left is kept with the GPay count', (st.recon.find(r => r.kind === 'pay' && r.ptype === 'GPay') || {}).files.split(' ').length === 1]);
         // b370: 🗑 on a screenshot kept with the saved count.
