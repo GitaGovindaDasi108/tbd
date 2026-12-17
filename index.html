@@ -2967,7 +2967,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b451</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b452</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -3211,6 +3211,9 @@ const CONFIG = Object.assign({
 const PRACTICE = /[?&]practice(=|&|$)/.test(location.search);
 /* Transfer Sales to an Event (b324 practice; live since b327, Gita 3 Nov). */
 const WHMOVE_ON = true;
+/* b398 (practice): a region's sales to another region's warehouse; b422: from any warehouse or event to any other in the season.
+   b452: live (Gita, 17 Dec 14:01 IST: "Push the function where I can transfer sales anywhere live"). */
+const WHMOVE_REG_ON = true;
 /* Finance, Expenses & Reimbursements and Dates & Repeats were tried in the
    practice space first and are now on in the live app too (b274, Gita,
    2026-10-21). Set to PRACTICE to send them back to practice only. */
@@ -7324,7 +7327,7 @@ const SN_ITEMS = {
   expenses:['🧾','Add an Expense'], fintodo:['💼','Finance To do'], reimbset:['⚙️','Reimbursement Settings'],
   finleave:['🏠','Go to Sales Portal'], finoverview:['📈','Overview'], finexpenses:['🧾','Expenses'], finreimb:['💸','Reimbursements'], viewas:['👁','View as'], placedates:['📅','Dates & Repeats'], fincarry:['📥','Bring Wording & Settings from Practice'],
   salesupload:['📤','Upload Sales Spreadsheet'],
-  whmove:['⇢', PRACTICE ? 'Transfer Sales' : 'Transfer Sales to an Event'],   // b422: "Transfer Sales" (practice)
+  whmove:['⇢', WHMOVE_REG_ON ? 'Transfer Sales' : 'Transfer Sales to an Event'],   // b422: "Transfer Sales" (practice)
   substock:['−','Subtract Stock'], drivefolder:['📁','Spreadsheets'], specreport:['📊','Specialty Reports'], wareports:['💬','WhatsApp Reports'], sharelinks:['🔗','Sales Links'], people:['👥','App Access'],
   editwording:['✏️','Edit Wording'], menuorder:['↕','Reorganize Menu'], practice:['🧪','Practice'], permissions:['🔐','Permissions'],
   /* b384 (Gita, 10 Dec): "Change 'my expenses' to 'Logged Expenses'". */
@@ -7576,7 +7579,7 @@ function renderSideNav(fams){
   delete byKey.curshow; delete byKey.promcur;
   /* b386 (practice): the shared book order, a region or the whole season trickling down. Universal only (the server allows reorderBooks to admins). */
   if(BOOK_ORDER_ON && isAdmin() && !byKey.bookorder) byKey.bookorder = `<button class="btn" data-act="bookorder">⇅ Book Order</button>`;
-  if(WHMOVE_ON && isAdmin() && ME && !byKey.whmove) byKey.whmove = `<button class="btn" data-act="whmove">⇢ ${PRACTICE ? 'Transfer Sales' : 'Transfer Sales to an Event'}</button>`;
+  if(WHMOVE_ON && isAdmin() && ME && !byKey.whmove) byKey.whmove = `<button class="btn" data-act="whmove">⇢ ${WHMOVE_REG_ON ? 'Transfer Sales' : 'Transfer Sales to an Event'}</button>`;
   // Dates & Repeats (b255): for now, to fill in the places made before dates were asked.
   if(FIN_ON && isUniv() && ME && !byKey.placedates) byKey.placedates = `<button class="btn" data-act="placedates">📅 Dates &amp; Repeats</button>`;
   // Finance's launch (b274): Universal, on the live app, brings over what was set up in practice.
@@ -22869,7 +22872,6 @@ function mergeRegionModal(rid){
    warehouse keeps its count; cash records follow. The Activity Log undoes it. */
 /* b398 (Gita, 13 Dec; practice): a region's sales can also go to another
    region's warehouse in the same season, for a region with no events. */
-const WHMOVE_REG_ON = PRACTICE;
 function whMoveModal(){
   if(!WHMOVE_ON || !isAdmin()) return;
   let pickEv = '', pickWho = '';
