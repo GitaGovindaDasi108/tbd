@@ -63,7 +63,12 @@ export function makeAuth({ exec, clientId, adminEmails, fetchImpl, now, certsUrl
   /* Universal: an owner, or holding the Universal role. (Never closes.) */
   const isAdmin = email => {
     email = String(email || '').toLowerCase();
-    return !!email && (isOwner(email) || grantsOf(email).some(g => g.role === 'U'));
+    return !!email && (isOwner(email) || grantsOf(email).some(g => g.role === 'U' || g.role === 'AD'));
+  };
+  /* App Developer (b458): the owner, or holding the App Developer role. */
+  const isDev = email => {
+    email = String(email || '').toLowerCase();
+    return !!email && (isOwner(email) || grantsOf(email).some(g => g.role === 'AD'));
   };
   /* May sign in at all: Universal, or any role (even one whose place is closed:
      the app then says so, rather than asking them to sign in again). */
@@ -180,7 +185,7 @@ export function makeAuth({ exec, clientId, adminEmails, fetchImpl, now, certsUrl
     sweep() { exec('DELETE FROM session WHERE exp <= ?', now()); },
 
     /* ---- People and roles (b222) ---- */
-    isAdmin, isOwner, grantsOf,
+    isAdmin, isDev, isOwner, grantsOf,
     nameOf(email) {
       const p = exec('SELECT name, googleName FROM person WHERE email = ?', String(email || '').toLowerCase())[0];
       return (p && (p.name || p.googleName)) || String(email || '').split('@')[0];
@@ -269,7 +274,7 @@ export function makeAuth({ exec, clientId, adminEmails, fetchImpl, now, certsUrl
     addGrant(me, email, name, role, placeId) {
       email = String(email || '').trim().toLowerCase();
       if (!EMAIL.test(email)) throw new Error('Enter a full email address, like name@gmail.com.');
-      if (grantsOf(email).some(g => g.role === role && g.placeId === String(placeId || '')) || (role === 'U' && isOwner(email)))
+      if (grantsOf(email).some(g => g.role === role && g.placeId === String(placeId || '')) || ((role === 'U' || role === 'AD') && isOwner(email)))
         throw new Error('They already have that role there.');
       const req = exec('SELECT name FROM access_request WHERE email = ?', email)[0];
       ensurePerson(email, String(name || (req && req.name) || ''), me);

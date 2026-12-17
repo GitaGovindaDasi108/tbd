@@ -49,7 +49,7 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     };
     if (universal) run({ role: 'admin' }, 'U');
     grants.forEach(g => {
-      if (universal && (g.role === 'U' || g.role === 'AS')) return;
+      if (universal && (g.role === 'U' || g.role === 'AD' || g.role === 'AS')) return;
       const who = people.worksAs(P, g);
       if (who) run(who, g.role);
     });

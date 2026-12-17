@@ -38,7 +38,8 @@ whatever any of their roles allows, each only within that role's reach.
 | All Sales | AS | every sales level (Earthly HQ, every season, region and event), no Finance portal (b354) |
 | Finance | F | everything |
 | Finance Assistant | FA | everything |
-| Universal | U | everything, and can give any login |
+| Universal | U | everything a user does, and can give any login but App Developer |
+| App Developer (b458) | AD | Universal, plus the App Development menu |
 
 - **Assistants see everything their lead sees, but change nothing** (with the
   exceptions in the table: recording costs, entering "$ Received").
@@ -48,6 +49,16 @@ whatever any of their roles allows, each only within that role's reach.
 - A role **ends by itself** when its place closes: an event role when the
   event closes, a region role when the region closes, a season role when the
   season closes. Reopening the place brings it back.
+
+**App Developer (b458, Gita, 17 Dec 2026).** Universal "has all the user
+functionality"; the App Development menu (Edit Wording, Reorganize Menu with
+its Hide, Permissions, View as, Dates & Repeats, Bring Wording & Settings from
+Practice) is the App Developer's. The owner (ADMIN_EMAILS) always is one; only
+an App Developer gives or removes the role. The server refuses saveLabel,
+setMenuOrder, permSet, finCarryIn/Out and View as to anyone else. Everyone
+else who may use the practice space sees Practice as its own menu row.
+Changing the order of the books (⇅ Arrange, Titles & Sections / Stock Title
+Order, Book Order, reorderBooks) is Universal's; others see the shared order.
 
 **All Sales (b354, Gita, 6 Dec 2026).** Works the whole sales app as Universal
 does, Earthly HQ down to every event, but never sees the Finance portal (no
