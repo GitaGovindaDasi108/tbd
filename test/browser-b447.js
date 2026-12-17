@@ -115,6 +115,19 @@ const API = 'http://api.test/';
     t.push([tag + ': …at Croatia: none (' + z + ')', /No copies/.test(z)]);
     await pg.selectOption('#finPbAt', 'rg_in'); await pg.waitForTimeout(500);
     t.push([tag + ': …nothing spills over', await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 && [...document.querySelectorAll('.fin-pb-bar .fin-tile, .fin-pb-bar .fin-pb-h')].every(e => e.scrollWidth <= e.clientWidth + 1))]);
+    // b448: Expenses: Original stays the whole bill, the dollars go down as its books move, the History shows.
+    await pg.evaluate(() => finGo('expenses', '')); await pg.waitForTimeout(2500);
+    const bx = await pg.evaluate(() => { const i = [...document.querySelectorAll('#fpBody .fx-item')].find(i => /Printing/.test(i.querySelector('.fx-w').textContent));
+      i.querySelector('.fx-row').click();
+      const x = [...document.querySelectorAll('#fpBody .fx-item')].find(i => /Printing/.test(i.querySelector('.fx-w').textContent));
+      const tot = document.querySelector('#fpBody .fin-exp .fin-tv').textContent;
+      return { now: (x.querySelector('.fx-o .fx-now') || {}).textContent || '', red: !!x.querySelector('.fx-o .fx-now.exp-red'), o: x.querySelector('.fx-o').firstChild.textContent.trim(), a: x.querySelector('.fx-a').textContent.trim(), detRed: !!x.querySelector('.fx-det .exp-red'), det: x.querySelector('.fx-det').innerText.replace(/\s+/g, ' '), tot }; });
+    const num = v => Number(String(v).replace(/[^0-9.]/g, ''));
+    t.push([tag + ': b448 Expenses: Original ₹903054, the dollars 36/40 of it (' + bx.o + ', ' + bx.a + ', total ' + bx.tot + ')', /903,?054/.test(bx.o) && Math.abs(num(bx.a) / num(bx.tot) - 0.9) < 0.01]);
+    if (w > 560) t.push([tag + ': …and on its line, under the Original, what is left in red (' + bx.now + ')', /812,?749/.test(bx.now) && bx.red]);
+    t.push([tag + ': …its drop-down shows Current and the History (' + bx.det.slice(0, 160) + ')', /Current ₹812,?749/i.test(bx.det) && bx.detRed && /History/i.test(bx.det)]);
+    await pg.screenshot({ path: shot('exp-' + w + (q ? 'p' : '')) });
+    await pg.evaluate(() => finGo('perbook', '')); await pg.waitForTimeout(2000);
     await pg.locator('.fin-pb-bar').screenshot({ path: shot('bar-' + w + (q ? 'p' : '')) });
     await pg.context().close();
   }
