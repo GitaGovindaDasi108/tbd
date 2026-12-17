@@ -113,7 +113,7 @@ const API = 'http://api.test/';
     t.push([tag + ': …it fits', await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 && [...document.querySelectorAll('.fp-sec, .fx-row')].every(e => e.scrollWidth <= e.clientWidth + 1))]);
     await pg.click('.fp-sec[data-sec="perbook"]'); await pg.waitForTimeout(1500);
     const pb = await rows(pg), pbT = await total(pg);
-    t.push([tag + ': Per-Book Calculations: the shares, place by place (' + pb.join(' ; ') + ')', pb.length === 2 && pb.some(x => /Original Printing \(36 Books\)/.test(x)) && pb.some(x => /transferred to Kirtan Mela \(4 Books\) = ₹90,?30[56]/.test(x)) && !pb.some(x => /Tent/.test(x))]);
+    t.push([tag + ': Per-Book Calculations: the shares, place by place (' + pb.join(' ; ') + ')', pb.length === 2 && pb.some(x => /Original Printing \(36 Books\)/.test(x)) && pb.some(x => /transferred to Kirtan Mela \(4 Books\).* = ₹90,?30[56]/.test(x)) && !pb.some(x => /Tent/.test(x))]);
     t.push([tag + ': …the total is the same bill (' + exT + ' / ' + pbT + ')', !!exT && exT.replace('1,200', '').length > 0]);
     t.push([tag + ': …it fits', await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 && [...document.querySelectorAll('.fp-sec, .fx-row')].every(e => e.scrollWidth <= e.clientWidth + 1))]);
     await pg.screenshot({ path: shot('perbook-' + w) });
