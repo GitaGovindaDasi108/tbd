@@ -2954,7 +2954,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b438</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b439</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -15504,6 +15504,14 @@ function finFit(root){
     let px = parseFloat(getComputedStyle(sp).fontSize) || 15;
     while(px > 10 && finSpills(sp, root)){ px -= 1; sp.style.fontSize = px + 'px'; }
   });
+  /* b439 (Gita, 17 Dec 12:30 IST: "Bleed here", the donut's middle figure): the figure in a ring's hole
+     gets smaller until it fits inside the hole, whatever it is wrapped in. */
+  root.querySelectorAll('.fc-mid b').forEach(b=>{
+    b.style.fontSize = '';
+    if(!b.getClientRects().length) return;
+    let px = parseFloat(getComputedStyle(b).fontSize) || 17;
+    while(px > 9 && b.scrollWidth > b.clientWidth + 1){ px -= 0.5; b.style.fontSize = px + 'px'; }
+  });
   /* b436: the Net line stays one line: on a narrow screen its letters get smaller until it all shows. */
   root.querySelectorAll('.fin-netline').forEach(nl=>{
     const kids = [...nl.querySelectorAll(':scope > span')]; kids.forEach(k=>{ k.style.fontSize = ''; }); nl.style.columnGap = '';
@@ -18219,6 +18227,7 @@ function finChartsMount(){
   try{ box.innerHTML = finChartsHTML(); }catch(e){ box.innerHTML = ''; }
   box.hidden = !box.innerHTML;
   finEstMark();
+  try{ finFit(box); }catch(e){}   // b439: the ring's middle figure fits its hole
 }
 /* Dollars received, from the figure itself (b291, Gita, practice first): any
    dollar amount with a ~ is an estimate from an exchange rate; tapping it opens
