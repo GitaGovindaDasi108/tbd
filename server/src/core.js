@@ -315,7 +315,9 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     /* What waits on me (b382): requests made of me and my To Do, in every role I hold. Read only. */
     if (action === 'notices') {
       if (!me) return reply({ ok: false, error: 'Sign in to see your notifications.' });
-      try { const pr = auth.prefsOf(me) || {}; return reply({ ok: true, result: { items: notify.forPerson(me), mail: pr.mail || '', push: pr.push || '' } }); }
+      try { const pr = auth.prefsOf(me) || {}, items = notify.forPerson(me);
+        app.sheetMemoClear_(); app.setSeasonContext_('');
+        return reply({ ok: true, result: { items, mail: pr.mail || '', push: pr.push || '', mine: app.stockReqsMine_(String(me).toLowerCase()) } }); }
       catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
     }
     /* Request More Stock (b433, Gita 17 Dec: "the requests should go to people, not locations"):

@@ -71,6 +71,17 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
           text: (r.name || r.email) + ' has requested to use the app.' }]));
       } catch (e) {}
     }
+    // Answers to their own stock requests (b435, Gita: "I should get a notification in either case"), for 30 days.
+    try {
+      const since = clock() - 30 * 864e5;
+      app.stockReqsMine_(email).forEach(r => {
+        if ((r.status !== 'sent' && r.status !== 'declined') || (r.answeredAt || 0) < since) return;
+        const who = r.answeredBy || r.to;
+        take([{ key: 'ans:' + r.id + ':' + r.status, group: 'ans', kind: 'answer', loc: r.location, place: '', season: '', at: r.answeredAt, id: r.id,
+          status: r.status, lines: r.lines,
+          text: r.status === 'sent' ? who + ' has sent the ' + r.what + ' you requested.' : who + ' has declined your request for ' + r.what + '.' }]);
+      });
+    } catch (e) { console.log('notices answers: ' + e); }
     return out.sort((a, b) => (b.at || 0) - (a.at || 0));
   }
 
@@ -80,7 +91,10 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     Object.keys(all).forEach(m => { if (all[m] === 'req' || all[m] === 'all') out[m] = all[m]; });
     return out;
   };
-  const wanted = (list, mode) => list.filter(n => mode === 'all' || n.group === 'req');
+  const isAsk = n => n.group === 'req' || n.group === 'ans';            // a request, or the answer to one of theirs
+  const wanted = (list, mode) => list.filter(n => mode === 'all' || isAsk(n));
+  /* Straight to that request in the app (b435, Gita: "take someone directly to the request"). */
+  const linkTo = n => APP_URL + (practice ? '?practice' : '') + (n ? '#req=' + encodeURIComponent(n.key) : '#bell');
   /* Turning email on starts from what is already waiting: only what arrives
      afterwards is sent, so nobody's first email is a list of everything. */
   function baseline(email, mode) {
@@ -103,9 +117,9 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     const foot = ['', 'Open the app: ' + url, '',
       'You get these emails because you turned them on in the app (the bell at the top › Email me). You can turn them off there.'];
     const hello = ['Hare Krishna' + (name ? ' ' + name : '') + ',', ''];
-    const out = fresh.filter(n => n.group === 'req').map(n => ({ to, subject: pre + n.text,
-      body: [...hello, n.text, '', ...(n.lines || []), ...foot].join('\n') }));
-    const todo = fresh.filter(n => n.group !== 'req');
+    const out = fresh.filter(isAsk).map(n => ({ to, subject: pre + n.text,
+      body: [...hello, n.text, '', ...(n.lines || []), '', 'Open this request: ' + linkTo(n), ...foot].join('\n') }));
+    const todo = fresh.filter(n => !isAsk(n));
     if (todo.length) {
       const lines = [];
       todo.slice(0, LIST_MAX).forEach(n => { lines.push((n.place ? n.place + ': ' : '') + n.text); });
@@ -172,8 +186,8 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
   /* One message per request, its one line; new To Do items together in one more. */
   function pushMessages(fresh) {
     const title = (practice ? '[Practice] ' : '') + 'Book Sales', url = APP_URL + (practice ? '?practice' : '') + '#bell';
-    const out = fresh.filter(n => n.group === 'req').map(n => ({ title, body: n.text.slice(0, 180), tag: 'tbs-' + n.key, url }));
-    const todo = fresh.filter(n => n.group !== 'req');
+    const out = fresh.filter(isAsk).map(n => ({ title, body: n.text.slice(0, 180), tag: 'tbs-' + n.key, url: linkTo(n) }));
+    const todo = fresh.filter(n => !isAsk(n));
     if (todo.length) out.push({ title, url, tag: 'tbs-todo-' + (practice ? 'p' : 'l'),
       body: (todo.length === 1 ? '1 new item is on your To Do: ' + todo[0].text : todo.length + ' new items are on your To Do.').slice(0, 180) });
     return out;

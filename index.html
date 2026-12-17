@@ -129,6 +129,8 @@ header.masthead{
 .nt-opt{display:inline-flex;align-items:center;gap:5px;padding:6px 11px;border:1px solid #DCCDB2;border-radius:999px;font-size:13px;cursor:pointer;background:#fff}
 .nt-opt.on{border-color:#1F5F8B;background:#EAF2F9;color:#1F5F8B;font-weight:600}
 .nt-opt input{margin:0}
+button.nt-opt{font:inherit;font-size:13px;color:inherit}button.nt-opt.on{color:#1F5F8B}
+.nt-grp.nt-here>summary{box-shadow:0 0 0 2px #1F5F8B inset}
 .st-open{color:#B26A00}.st-sent{color:#2E8065}.st-declined,.st-withdrawn{color:#8A7B66}
 .sq-list{max-height:min(46vh,380px);overflow:auto;border:1px solid #EADFCB;border-radius:10px;margin-top:6px}
 .sq-row{display:flex;align-items:center;gap:10px;padding:6px 10px;border-bottom:1px solid #F1E9DA;min-width:0}
@@ -2931,7 +2933,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b433</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b435</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -5679,7 +5681,7 @@ async function notesPull(force){
   try{
     const d = await post({action:'notices'});
     const r = (d && d.result) || {};
-    NOTES.items = Array.isArray(r.items) ? r.items : []; NOTES.mail = r.mail || ''; NOTES.push = r.push || ''; NOTES.err = '';
+    NOTES.items = Array.isArray(r.items) ? r.items : []; NOTES.mail = r.mail || ''; NOTES.push = r.push || ''; NOTES.mine = Array.isArray(r.mine) ? r.mine : []; NOTES.err = '';
     NOTES.at = Date.now();
   }catch(e){ NOTES.err = e.message || String(e); }
   finally{ NOTES.busy = false; }
@@ -5702,7 +5704,7 @@ function noteItemHTML(n, fresh){
   const acts = n.kind==='stock' ? `<button type="button" class="btn btn-green btn-xs" data-act="streqans" data-id="${esc(n.id)}" data-st="sent">Mark as sent</button>
       <button type="button" class="btn btn-ghost btn-xs" data-act="streqans" data-id="${esc(n.id)}" data-st="declined">Decline</button>` : '';
   const lines = Array.isArray(n.lines) ? n.lines : [];
-  return `<details class="nt-grp nt-req${fresh.has(n.key)?' nt-new':''}"><summary>
+  return `<details class="nt-grp nt-req${fresh.has(n.key)?' nt-new':''}" data-key="${esc(n.key)}"><summary>
       <span class="nt-ic" aria-hidden="true">${k[0]}</span>
       <span class="nt-main"><span class="nt-text">${fresh.has(n.key)?'<span class="nt-dot">New</span> ':''}${esc(n.text)}</span>
       <span class="nt-meta">${esc(n.place||'')}${n.at?' · '+esc(noteWhen(n.at)):''}</span></span></summary>
@@ -5716,7 +5718,7 @@ function noteTodoHTML(list, fresh){
   list.forEach(n=>{ const g = n.kind + '|' + (n.place||''); if(!groups.has(g)) groups.set(g, []); groups.get(g).push(n); });
   return [...groups.values()].map(g=>{
     const n0 = g[0], k = NOTE_KINDS[n0.kind] || ['•',''], nNew = g.filter(n=>fresh.has(n.key)).length;
-    return `<details class="nt-grp${nNew?' nt-new':''}"><summary>
+    return `<details class="nt-grp${nNew?' nt-new':''}" data-key="${esc('grp:' + n0.kind + '|' + (n0.place||''))}" data-keys="${esc(g.map(n=>n.key).join(' '))}"><summary>
         <span class="nt-ic" aria-hidden="true">${k[0]}</span>
         <span class="nt-main"><span class="nt-text">${nNew?'<span class="nt-dot">'+nNew+' new</span> ':''}${esc(k[1])}: <b>${g.length}</b></span>
         <span class="nt-meta">${esc(n0.place||'')}</span></span>
@@ -5725,13 +5727,33 @@ function noteTodoHTML(list, fresh){
     </details>`;
   }).join('');
 }
-/* Stock requests this person's own places made, still open or answered lately. */
-function myStockReqs(){
-  const mine = new Set(); (STATE.events||[]).forEach(e=>mine.add(e.eventId)); regionsList().forEach(r=>{ if(r.whLoc) mine.add(r.whLoc); });
-  const week = Date.now() - 14*864e5;
-  return (STATE.stockReqs||[]).filter(r=>(r.byId && ME && r.byId===ME.email) || (isSeller() && mine.has(r.location)))
-    .filter(r=>r.status==='open' || (new Date(r.answeredAt||r.ts).getTime()||0) > week)
-    .sort((a,b)=>(new Date(b.ts).getTime()||0)-(new Date(a.ts).getTime()||0));
+/* Your own stock requests (b435, Gita 17 Dec): "The requests list should also follow the
+   one-line rule. My requests should have three tabs: Active, Resolved and Withdrawn."
+   Resolved = sent or declined; each opens to its books, one per line. */
+const MYREQ_TABS = [['open','Active'],['done','Resolved'],['withdrawn','Withdrawn']];
+const myReqTab = r => r.status==='open' ? 'open' : r.status==='withdrawn' ? 'withdrawn' : 'done';
+function myReqHTML(r, fresh){
+  const ansKey = 'ans:' + r.id + ':' + r.status, isNew = fresh.has(ansKey);
+  const ans = NOTES.items.find(n=>n.key===ansKey);
+  const when = r.status==='open' || r.status==='withdrawn' ? r.at : (r.answeredAt || r.at);
+  return `<details class="nt-grp nt-req${isNew?' nt-new':''}" data-key="${esc('mine:' + r.id)}"${ans?` data-keys="${esc(ansKey)}"`:''}><summary>
+      <span class="nt-ic" aria-hidden="true">📦</span>
+      <span class="nt-main"><span class="nt-text">${isNew?'<span class="nt-dot">New</span> ':''}${esc(ans ? ans.text : r.text)}</span>
+      <span class="nt-meta"><b class="st-${esc(r.status)}">${esc(STREQ_WORDS[r.status]||r.status)}</b>${r.answeredBy && r.status!=='open'?' by '+esc(r.answeredBy):''}${when?' · '+esc(noteWhen(when)):''}</span></span></summary>
+    <div class="nt-sub">${(ans ? [r.text] : []).concat(r.lines||[]).map(l=>`<div class="nt-li">${esc(l)}</div>`).join('')}
+      ${r.status==='open'?`<div class="nt-acts"><button type="button" class="btn btn-ghost btn-xs" data-act="streqans" data-id="${esc(r.id)}" data-st="withdrawn">Withdraw</button></div>`:''}</div>
+  </details>`;
+}
+function myReqsHTML(fresh){
+  const mine = NOTES.mine || [];
+  if(!mine.length) return '';
+  const tab = NOTES.tab || 'open';
+  const list = mine.filter(r=>myReqTab(r)===tab);
+  const newIn = t => mine.some(r=>myReqTab(r)===t && fresh.has('ans:' + r.id + ':' + r.status));
+  return `<div class="nt-sec nt-mine"><div class="nt-h">Your requests</div>
+    <div class="nt-seg nt-tabs" role="tablist">${MYREQ_TABS.map(([k,l])=>{ const n = mine.filter(r=>myReqTab(r)===k).length;
+      return `<button type="button" role="tab" class="nt-opt${tab===k?' on':''}" data-ntab="${k}" aria-selected="${tab===k}">${esc(l)}${n?' <span class="nt-n">'+n+'</span>':''}${newIn(k)?' <span class="nt-dot">New</span>':''}</button>`; }).join('')}</div>
+    ${list.map(r=>myReqHTML(r, fresh)).join('') || `<div class="cash-empty">${esc(tab==='open' ? 'No requests waiting.' : tab==='done' ? 'Nothing sent or declined yet.' : 'Nothing withdrawn.')}</div>`}</div>`;
 }
 function stockReqLine(r){       // b432: one book per line
   const books = Object.keys(r.items||{}).map(b=>esc(((bookById(b)||{}).name||'a title')+' × '+r.items[b]));
@@ -5741,26 +5763,26 @@ const STREQ_WORDS = {open:'Waiting', sent:'Sent', declined:'Declined', withdrawn
 function bellBodyDraw(){
   const body = $('#ntBody'); if(!body) return;
   const fresh = NOTES.fresh || new Set(noteNew().map(n=>n.key));   // "New" stays on what was new when it opened
-  const reqs = NOTES.items.filter(n=>n.group==='req'), todo = NOTES.items.filter(n=>n.group!=='req');
-  const mine = myStockReqs();
+  const reqs = NOTES.items.filter(n=>n.group==='req'), todo = NOTES.items.filter(n=>n.group==='todo');
+  // What was open stays open when the list is drawn again (b435: no twitch).
+  const wasOpen = new Set([...body.querySelectorAll('details[open][data-key]')].map(d=>d.dataset.key));
+  const y = body.scrollTop;
   const sec = (title, n, html, empty) => `<div class="nt-sec"><div class="nt-h">${esc(title)}${n?` <span class="nt-n">${n}</span>`:''}</div>
     ${html || `<div class="cash-empty">${esc(empty)}</div>`}</div>`;
   const loading = !NOTES.at && !NOTES.err;
   body.innerHTML = (NOTES.err ? `<div class="err">${esc(NOTES.err)}</div>` : '') + (loading ? '<div class="hint sp-loading"><span class="spin-d"></span> Looking…</div>' :
     sec('Requests for you', reqs.length, reqs.map(n=>noteItemHTML(n, fresh)).join(''), 'Nothing has been asked of you.')
     + sec('On your To Do', todo.length, noteTodoHTML(todo, fresh), 'Your To Do is clear.')
-    + (mine.length ? sec('Your requests for stock', 0, mine.map(r=>`<div class="nt-item">
-        <span class="nt-ic" aria-hidden="true">📦</span>
-        <div class="nt-main"><div class="nt-text">${stockReqLine(r)}</div>
-          <div class="nt-meta">${esc(locName(r.location))} → ${esc(r.toName || (r.toRegion===HQ_REGION?'Global Level':anyRegionName(r.toRegion)))} · <b class="st-${esc(r.status)}">${esc(STREQ_WORDS[r.status]||r.status)}</b>${
-            r.answeredBy?' by '+esc(r.answeredBy):''}${r.answer?' — “'+esc(r.answer)+'”':''}</div>
-          ${r.status==='open'?`<div class="nt-acts"><button type="button" class="btn btn-ghost btn-xs" data-act="streqans" data-id="${esc(r.id)}" data-st="withdrawn">Withdraw</button></div>`:''}</div>
-      </div>`).join(''), '') : ''))
+    + myReqsHTML(fresh))
     + `<div class="nt-sec nt-mail"><div class="nt-h">Email me</div>
       <div class="nt-seg" role="radiogroup">${[['','Off'],['req','Requests only'],['all','Requests and To Do']].map(([v,l])=>
         `<label class="nt-opt${NOTES.mail===v?' on':''}"><input type="radio" name="ntMail" value="${v}"${NOTES.mail===v?' checked':''}> ${esc(l)}</label>`).join('')}</div>
       <div class="hint">New ones are emailed to <b>${esc((ME && ME.prefs && ME.prefs.contact && ME.prefs.contact.email) || (ME && ME.email) || 'you')}</b> within a few minutes: each request in its own email, new To Do items together in one. Change the address in your Profile.</div></div>`
     + pushSecHTML();
+  body.querySelectorAll('details[data-key]').forEach(d=>{ if(wasOpen.has(d.dataset.key)) d.open = true; if(d.dataset.key===NOTES.here) d.classList.add('nt-here'); });
+  body.scrollTop = y;
+  body.querySelectorAll('[data-ntab]').forEach(b=>b.addEventListener('click', ()=>{ NOTES.tab = b.dataset.ntab; bellBodyDraw(); }));
+  if(NOTES.goKey) bellGoTo();
   pushWire(body);
   body.querySelectorAll('input[name="ntMail"]').forEach(i=>i.addEventListener('change', async ()=>{
     const v = i.value || null, was = NOTES.mail;
@@ -5857,14 +5879,31 @@ async function pushSet(v){
   }catch(e){ toast(e.message || String(e), true); }
   finally{ PUSH.busy = false; bellBodyDraw(); }
 }
-/* A tap on a notification opens the app at #bell: the bell opens. */
+/* A tap on a notification opens the app at #bell: the bell opens. b435 (Gita: "take someone
+   directly to the request"): #req=KEY opens the bell at that request, opened. */
 function bellFromHash(){
-  if(location.hash!=='#bell' || !noteOn()) return;
+  const h = location.hash, m = /^#req=(.+)$/.exec(h);
+  if((h!=='#bell' && !m) || !noteOn()) return;
   try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){}
-  if(!$('#ntBody')) bellModal();
+  if(m){ try{ NOTES.goKey = decodeURIComponent(m[1]); }catch(e){ NOTES.goKey = m[1]; } }
+  if(!bellOpen()) bellModal(); else bellBodyDraw();
+}
+const bellOpen = () => !!$('#ntBody') && $('#overlay').classList.contains('show');   // a closed window keeps its last insides
+function bellGoTo(){
+  const key = NOTES.goKey, body = $('#ntBody'); if(!key || !body) return;
+  const a = /^ans:(.+):[a-z]+$/.exec(key);
+  if(a){ const r = (NOTES.mine||[]).find(x=>x.id===a[1]); if(!r){ if(NOTES.at) NOTES.goKey = ''; return; }
+    if(NOTES.tab !== myReqTab(r)){ NOTES.tab = myReqTab(r); NOTES.goKey = key; bellBodyDraw(); return; } }
+  const el = [...body.querySelectorAll('details[data-key]')].find(d=>d.dataset.key===key || (d.dataset.keys||'').split(' ').includes(key)
+    || (a && d.dataset.key==='mine:' + a[1]));
+  if(!el){ if(NOTES.at) NOTES.goKey = ''; return; }      // not on the list (any more)
+  NOTES.goKey = ''; NOTES.here = el.dataset.key;
+  el.open = true; el.classList.add('nt-here');
+  setTimeout(()=>{ try{ el.scrollIntoView({block:'center'}); }catch(e){} }, 30);
 }
 window.addEventListener('hashchange', bellFromHash);
 function bellModal(){
+  if(!NOTES.goKey) NOTES.here = '';
   try{ if(navigator.clearAppBadge) navigator.clearAppBadge().catch(()=>{}); }catch(e){}
   pushCheck();
   NOTES.fresh = new Set(noteNew().map(n=>n.key));
@@ -5879,8 +5918,10 @@ async function stockReqAnswer(id, st){
   let answer = '';
   if(st==='declined'){ answer = await askText('Decline this request', 'Say why, if you like (optional)'); if(answer===null) return; }
   try{
-    await commitSync({action:'stockRequestSet', id, status:st, answer}, words[st]||'Done', null, {quiet:true, keepOpen:!!$('#ntBody')});
+    await commitSync({action:'stockRequestSet', id, status:st, answer}, words[st]||'Done', null, {quiet:true, keepOpen:bellOpen()});
     NOTES.items = NOTES.items.filter(n=>n.key!=='stk:'+id); bellDraw();
+    (NOTES.mine||[]).forEach(r=>{ if(r.id===id) r.status = st; });     // b435: it moves tab at once
+    if($('#ntBody')) bellBodyDraw();
     notesPull(true);
   }catch(e){ toast(e.message||String(e), true); }
 }
@@ -10061,7 +10102,7 @@ function hqTodoItemHTML(k, x){
   if(k==='req'){
     const when = x.ts ? new Date(x.ts).toLocaleDateString(LOCALE, {month:'short', day:'numeric'}) : '';
     return `<div class="htd-it">${when ? `<span class="htd-when">${esc(when)}</span>` : ''}<span class="htd-who">From ${esc(locNameFull(x.location) || x.location || '')}${x.by ? ' (' + esc(x.by) + ')' : ''}</span>
-      <span class="htd-what">${esc(stockReqLine(x))}</span></div>`;
+      <span class="htd-what">${stockReqLine(x)}</span></div>`;
   }
   if(k==='transit'){
     const from = x.fromRegion==='OUTSIDE' ? (x.origin || 'outside the system') : ((HQTODO_EV.regions||[]).find(r=>r.regionId===x.fromRegion)||{}).name || 'another place';

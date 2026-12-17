@@ -250,7 +250,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b433';
+var SERVER_BUILD = 'b435';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -12185,6 +12185,24 @@ function stockReqPlace_(loc) {
   var rid = regionOfAnyLoc_(loc), r = rid && regionById_(rid);
   return { loc: loc, regionId: rid || '', seasonId: r ? String(r.seasonId || '') : '', isWh: !!r && loc === r.whLoc,
            targets: stockReqTargets_(loc), closed: isClosedLoc_(loc) };
+}
+/* The stock requests a person made (b435, Gita 17 Dec: "My requests should have three tabs.
+   Active, Resolved and Withdrawn"), each as one line with its details underneath. */
+function stockReqsMine_(email) {
+  email = String(email || '').toLowerCase();
+  if (!email) return [];
+  return stockReqsAll_().filter(function (r) { return String(r.byId || '').toLowerCase() === email; }).map(function (r) {
+    var n = 0, lines = Object.keys(r.items || {}).map(function (b) { n += Number(r.items[b]) || 0; return bookName_(b) + ' × ' + r.items[b]; });
+    if (r.note) lines.push('Note: “' + r.note + '”');
+    lines.push('For: ' + placePath_(r.location));
+    var to = r.toName || (r.toRegion === HQ_REGION ? 'Global Level' : ((regionById_(r.toRegion) || {}).name || 'the region'));
+    var what = n ? n + (n === 1 ? ' Book' : ' Books') : 'more books';
+    if (r.answer) lines.push((r.status === 'withdrawn' ? 'Why: “' : 'Their answer: “') + r.answer + '”');
+    var t = r.ts ? new Date(r.ts).getTime() : 0;
+    return { id: r.id, at: isNaN(t) ? 0 : t, status: r.status, location: r.location, to: to, what: what, lines: lines,
+             answeredBy: r.answeredBy, answeredAt: r.answeredAt ? new Date(r.answeredAt).getTime() || 0 : 0,
+             text: 'You requested ' + what + ' from ' + to + '.' };
+  }).sort(function (a, b) { return b.at - a.at; });
 }
 /* Every open place that can ask for stock (b433, Gita chose: at Global Level, pick
    the place, then the person): each region's warehouse, then its events, in the app's order. */
