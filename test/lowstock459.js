@@ -102,6 +102,29 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   t.push(['a title left off is not alerted; the new lines apply', !mine.some(n => n.id === a) && mine.some(n => n.key === 'low:crit:' + b) && !hers.some(n => n.group === 'alert')]);
   t.push(['someone not in the app cannot be added', !(await O({ action: 'lowStockSet', review: 300, critical: 260, reviewTo: ['x@nowhere.com'], critTo: [] })).result.reviewTo.length]);
 
+  // b461: Gita dismisses one title for herself; Madhu still has it. Back on Critical, a dismissed Review alert returns.
+  r = await O({ action: 'lowStockSet', review: 250, critical: 150, reviewTo: ['owner@example.com', 'madhu@example.com'], critTo: ['owner@example.com', 'madhu@example.com'], skip: [] });
+  await O({ action: 'adjustStockBulk', location: 'wh_hq', items: [{ bookId: c, delta: -200 }], override: true, season: 'HQ' });   // c: 200, Review
+  mine = await notes(owner);
+  t.push(['b461: c is on Review for Gita', mine.some(n => n.key === 'low:rev:' + c)]);
+  await O({ action: 'setMyPref', key: 'lowOff', value: { [c]: 'rev' } });
+  let nb = await O({ action: 'notices' });
+  t.push(['b461: dismissed, it leaves her bell and shows under Dismissed', !nb.result.items.some(n => n.id === c) && nb.result.lowOff.some(x => x.id === c)]);
+  t.push(['b461: …Madhu still has it', (await notes(md)).some(n => n.key === 'low:rev:' + c)]);
+  mailed = [];
+  await O({ action: 'adjustStockBulk', location: 'wh_hq', items: [{ bookId: c, delta: -100 }], override: true, season: 'HQ' });   // c: 100, Critical
+  clock += 6 * 60 * 1000; await take();
+  t.push(['b461: falling to Critical brings it back for her, and emails her', (await notes(owner)).some(n => n.key === 'low:crit:' + c) && mailed.some(m => m.to === 'owner@example.com' && /Critical/.test(m.subject))]);
+  await O({ action: 'setMyPref', key: 'lowOff', value: { [c]: 'crit' } });
+  mailed = [];
+  await O({ action: 'adjustStockBulk', location: 'wh_hq', items: [{ bookId: c, delta: 300 }, { bookId: c, delta: -320 }], override: true, season: 'HQ' });
+  clock += 6 * 60 * 1000; await take();
+  t.push(['b461: a Critical dismissal stays away', !(await notes(owner)).some(n => n.id === c)]);
+  // b461: Logistics Lead first for stock asked of Global Level and for help with a shipment.
+  const sp = (await O({ action: 'stockReqPeople', location: 'wh_it', season: SA })).result || [];
+  t.push(['b461: stock asked of Global Level goes to Madhu first (' + sp.map(x => x.name).join(', ') + ')', sp.length && sp[0].email === 'madhu@example.com']);
+  const si = (await O({ action: 'supportInfo', cat: 'ship' })).result || {};
+  t.push(['b461: help with a shipment goes to Madhu first', (si.suggest || [])[0] && si.suggest[0].email === 'madhu@example.com']);
   Date.now = realNow;
   let bad = 0;
   t.forEach(([n, ok]) => { if (!ok) bad++; console.log((ok ? '  ok  ' : '  FAIL ') + n); });

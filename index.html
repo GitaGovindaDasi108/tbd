@@ -123,7 +123,8 @@ header.masthead{
 .ls-tbl td.ls-q{text-align:right;font-variant-numeric:tabular-nums}
 .ls-nm{display:block}.ls-lb{display:block;font-size:11px;color:#8A7B66}
 .ls-tag{display:inline-block;font-size:11px;border-radius:9px;padding:0 6px;line-height:17px;color:#fff;white-space:nowrap}
-.ls-crit{background:#B3261E}.ls-rev{background:#C9822B}
+.ls-crit{background:#B3261E}
+.nt-lowoff{margin-left:6px;vertical-align:baseline}.ls-rev{background:#C9822B}
 .ls-off td:first-child,.ls-off td.ls-q{color:#a89c88}
 @media (max-width:420px){.ls-lines{grid-template-columns:1fr}}
 .nt-item,.nt-grp>summary{display:flex;align-items:flex-start;gap:9px;padding:8px 10px;border:1px solid #EADFCB;border-radius:10px;background:#fff;margin-bottom:6px;min-width:0}
@@ -5803,7 +5804,7 @@ async function notesPull(force){
   try{
     const d = await post({action:'notices'});
     const r = (d && d.result) || {};
-    NOTES.items = Array.isArray(r.items) ? r.items : []; NOTES.mail = r.mail || ''; NOTES.push = r.push || ''; NOTES.mine = Array.isArray(r.mine) ? r.mine : []; NOTES.err = '';
+    NOTES.items = Array.isArray(r.items) ? r.items : []; NOTES.mail = r.mail || ''; NOTES.push = r.push || ''; NOTES.mine = Array.isArray(r.mine) ? r.mine : []; NOTES.lowOff = Array.isArray(r.lowOff) ? r.lowOff : []; NOTES.err = '';
     NOTES.at = Date.now();
   }catch(e){ NOTES.err = e.message || String(e); }
   finally{ NOTES.busy = false; }
@@ -5887,7 +5888,7 @@ function noteTodoHTML(list, fresh){
         ${n0.kind==='receive' ? '' : `<button type="button" class="btn btn-ghost btn-xs nt-go" ${noteGoAttrs(n0)}>Go ›</button>`}</summary>
       <div class="nt-sub">${g.map(n=>`<div class="nt-li">${fresh.has(n.key)?'<span class="nt-dot">New</span> ':''}${esc(n.text)}${n.at?' <span class="nt-meta">· '+esc(noteWhen(n.at))+'</span>':''}
         ${n.kind==='receive' ? `${(n.lines||[]).map(l=>`<div class="nt-meta">${esc(l)}</div>`).join('')}<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="ntrecv" data-key="${esc(n.key)}">Counted: Mark Received</button></div>` : ''}
-        ${n.kind==='inst' || n.kind==='cashflag' ? `${(n.lines||[]).map(l=>`<div class="nt-meta">${esc(l)}</div>`).join('')}${n.phone ? `<div class="nt-acts"><a class="btn btn-ghost btn-xs" href="${esc(waUrl(n.phone))}" target="_blank" rel="noopener">💬 WhatsApp them</a></div>` : ''}` : ''}</div>`).join('')}</div>
+        ${n.kind==='inst' || n.kind==='cashflag' ? `${(n.lines||[]).map(l=>`<div class="nt-meta">${esc(l)}</div>`).join('')}${n.phone ? `<div class="nt-acts"><a class="btn btn-ghost btn-xs" href="${esc(waUrl(n.phone))}" target="_blank" rel="noopener">💬 WhatsApp them</a></div>` : ''}` : ''}${n.group==='alert' ? ` <button type="button" class="btn btn-ghost btn-xs nt-lowoff" data-lowoff="${esc(n.id)}" data-lv="${esc(n.level||'')}" title="Stop alerts for this title (for you only)">Dismiss</button>` : ''}</div>`).join('')}</div>
     </details>`;
   }).join('');
 }
@@ -5945,7 +5946,7 @@ function bellBodyDraw(){
     ${html || `<div class="cash-empty">${esc(empty)}</div>`}</div>`;
   const loading = !NOTES.at && !NOTES.err;
   body.innerHTML = (NOTES.err ? `<div class="err">${esc(NOTES.err)}</div>` : '') + (loading ? '<div class="hint sp-loading"><span class="spin-d"></span> Looking…</div>' :
-    (alerts.length ? sec('Stock alerts', alerts.length, noteTodoHTML(alerts, fresh), '', alerts.some(n=>fresh.has(n.key))) : '')
+    (alerts.length || (NOTES.lowOff||[]).length ? sec('Stock alerts', alerts.length, noteTodoHTML(alerts, fresh) + lowOffHTML(), 'No titles need your attention.', alerts.some(n=>fresh.has(n.key))) : '')
     + sec('Requests for you', reqs.length, reqs.map(n=>noteItemHTML(n, fresh)).join(''), 'Nothing has been asked of you.', reqs.some(n=>fresh.has(n.key)))
     + sec('On your To Do', todo.length, noteTodoHTML(todo, fresh), 'Your To Do is clear.', todo.some(n=>fresh.has(n.key)))
     + myReqsHTML(fresh))
@@ -5954,6 +5955,7 @@ function bellBodyDraw(){
   body.querySelectorAll('details[data-key]').forEach(d=>{ if(wasOpen.has(d.dataset.key)) d.open = true; if(d.dataset.key===NOTES.here) d.classList.add('nt-here'); });
   body.scrollTop = y;
   body.querySelectorAll('[data-ntab]').forEach(b=>b.addEventListener('click', ()=>{ NOTES.tab = b.dataset.ntab; bellBodyDraw(); }));
+  body.querySelectorAll('[data-lowoff],[data-lowon]').forEach(b=>b.addEventListener('click', e=>{ e.preventDefault(); e.stopPropagation(); lowOffSet(b); }));
   if(NOTES.goKey) bellGoTo();
 }
 /* ---- How they are notified, in their Profile (b460, Gita 17 Dec: "Move notification settings to
@@ -6532,6 +6534,28 @@ async function supportCatsModal(){
   draw();
 }
 
+/* b461 (Gita, 18 Dec): "When stock is critically low, I need a recourse flow. For some, it's ok
+   (Diaries for example). For others, it requires action. So for each alert for each individual book,
+   please allow me to dismiss the ones that aren't important." Dismiss is for you only (your own
+   setting): a dismissed Review alert comes back if the title falls to Critical. Bring back undoes it. */
+function lowOffHTML(){
+  const L = NOTES.lowOff || [];
+  if(!L.length) return '';
+  return `<details class="nt-grp nt-lowoffs" data-key="lowoffs"><summary><span class="nt-ic" aria-hidden="true">🔕</span>
+      <span class="nt-main"><span class="nt-text">Dismissed <span class="nt-n">${L.length}</span></span><span class="nt-meta">Still low, no alerts for you</span></span></summary>
+    <div class="nt-sub">${L.map(t=>`<div class="nt-li">${esc(t.name)}: ${t.qty>0 ? esc(t.qty)+' left' : 'none left'}
+      <button type="button" class="btn btn-ghost btn-xs nt-lowoff" data-lowon="${esc(t.id)}">Bring back</button></div>`).join('')}</div></details>`;
+}
+async function lowOffSet(b){
+  const cur = Object.assign({}, (ME && ME.prefs && ME.prefs.lowOff) || {});
+  if(b.dataset.lowoff){ cur[b.dataset.lowoff] = b.dataset.lv==='crit' ? 'crit' : 'rev'; } else delete cur[b.dataset.lowon];
+  b.disabled = true;
+  try{ const r = await post({action:'setMyPref', key:'lowOff', value:Object.keys(cur).length ? cur : null});
+    if(r && r.result){ ME = r.result; ME_CACHE.set(ME); }
+    toast(b.dataset.lowoff ? 'Dismissed: no more alerts for this title' : 'Alerts are back for this title');
+    await notesPull(true); }
+  catch(e){ b.disabled = false; toast(e.message||String(e), true); }
+}
 /* ---- Low Stock Alerts (b459, practice first) ----
    Gita (17 Dec): "Low stock alert in multiple levels. 1. Review stock alert when stock reduces <250
    in the main storehouse. Alert goes to you and me. 2. Critical low stock alert when stock reduces

@@ -170,8 +170,10 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
         .forEach(g => add(g.email, nm(g), ROLES[r].name, 1, w.regionId)));
     ['SL', 'SA'].forEach(r => grants.filter(g => g.role === r && g.placeId === w.seasonId)
       .forEach(g => add(g.email, nm(g), ROLES[r].name, 2, HQ)));
+    // b461 (Gita chose on a card, 18 Dec): stock asked of Global Level goes to the Logistics Lead first.
+    grants.filter(g => g.role === 'LL').forEach(g => add(g.email, nm(g), ROLES.LL.name, 3, HQ));
     (auth.ownerList() || []).forEach(o => add(o, auth.nameOf(o), ROLES.U.name, 3, HQ));
-    ['AD', 'U', 'LL', 'AS'].forEach(r => grants.filter(g => g.role === r).forEach(g => add(g.email, nm(g), ROLES[r].name, 3, HQ)));
+    ['AD', 'U', 'AS'].forEach(r => grants.filter(g => g.role === r).forEach(g => add(g.email, nm(g), ROLES[r].name, 3, HQ)));
     return out;
   }
 
@@ -222,6 +224,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     const add = e => { e = String(e || '').toLowerCase(); if (e && byE[e] && !seen[e]) { seen[e] = 1; out.push(byE[e]); } };
     const c = supportCats().find(x => x.id === cat) || {};
     (c.people || []).forEach(add);                              // named by Universal
+    // b461 (Gita chose on a card, 18 Dec): help with a shipment goes to the Logistics Lead first.
+    if (c.who === 'sender') auth.allGrants().filter(g => g.role === 'LL' && people.activeState(P, g).active).forEach(g => add(g.email));
     if (c.who === 'owner') (auth.ownerList() || []).forEach(add);
     if (c.who === 'finance') auth.allGrants().filter(g => (g.role === 'F' || g.role === 'FA') && people.activeState(P, g).active).forEach(g => add(g.email));
     if (c.who === 'sender' && ctx.shipId) {
@@ -435,7 +439,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       if (!me) return reply({ ok: false, error: 'Sign in to see your notifications.' });
       try { const pr = auth.prefsOf(me) || {}, items = notify.forPerson(me);
         app.sheetMemoClear_(); app.setSeasonContext_('');
-        return reply({ ok: true, result: { items, mail: pr.mail || '', push: pr.push || '', mine: app.stockReqsMine_(String(me).toLowerCase()).concat(app.supportMine_(String(me).toLowerCase())) } }); }
+        return reply({ ok: true, result: { items, mail: pr.mail || '', push: pr.push || '', mine: app.stockReqsMine_(String(me).toLowerCase()).concat(app.supportMine_(String(me).toLowerCase())), lowOff: notify.lowDismissed(me) } }); }
       catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
     }
     // b455: the people in the app (receivers, support), the kinds of support request and who fields them.

@@ -122,15 +122,32 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     return d;
   };
   const lowLine = (t, d) => t.name + ': ' + (t.qty > 0 ? t.qty + ' left' : 'none left') + ' at ' + d.where;
+  /* b461 (Gita, 18 Dec: "for each alert for each individual book, please allow me to dismiss the
+     ones that aren't important", e.g. diaries): each person's own dismissals (setting lowOff,
+     { bookId: 'rev' | 'crit' }). A dismissed Review alert comes back if the title falls to Critical;
+     a dismissed Critical one stays away until they bring it back. */
+  const lowOffOf = email => { try { const o = (auth.prefsOf(email) || {}).lowOff; return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } };
+  const lowHidden = (off, t) => !!off[t.id] && (off[t.id] === 'crit' || t.level === 'rev');
+  const lowFor = (d, email) => {
+    const crit = d.cfg.critTo.indexOf(email) >= 0, rev = d.cfg.reviewTo.indexOf(email) >= 0;
+    return d.low.filter(t => t.level === 'crit' ? crit : rev);
+  };
   function lowNotices(email) {
     const d = lowNow(); if (!d || !d.low.length) return [];
-    const crit = d.cfg.critTo.indexOf(email) >= 0, rev = d.cfg.reviewTo.indexOf(email) >= 0;
-    return d.low.filter(t => t.level === 'crit' ? crit : rev).map(t => ({
+    const off = lowOffOf(email);
+    return lowFor(d, email).filter(t => !lowHidden(off, t)).map(t => ({
       key: 'low:' + t.level + ':' + t.id, group: 'alert', kind: t.level === 'crit' ? 'lowcrit' : 'lowrev',
-      loc: '', region: 'rg_hq', event: '', season: '', place: d.where, at: 0, id: t.id,
+      loc: '', region: 'rg_hq', event: '', season: '', place: d.where, at: 0, id: t.id, level: t.level,
       text: t.name + ': ' + (t.qty > 0 ? t.qty + ' left' : 'none left') + ' (under ' + (t.level === 'crit' ? d.cfg.critical : d.cfg.review) + ')' }));
   }
-  /* What crossed a line since the last check: one email per level to each of its people. */
+  /* What they dismissed that is still low, so the bell can offer to bring it back. */
+  function lowDismissed(email) {
+    const d = lowNow(); if (!d || !d.low.length) return [];
+    const off = lowOffOf(email);
+    return lowFor(d, email).filter(t => lowHidden(off, t)).map(t => ({ id: t.id, name: t.name, qty: t.qty, level: t.level }));
+  }
+  /* What crossed a line since the last check: one email per level to each of its people
+     (leaving out what each of them dismissed). */
   function lowCheck() {
     const d = lowNow(); if (!d) return [];
     const sent = parse(kv.getProp('lowSent'), {}), next = {}, fresh = { crit: [], rev: [] };
@@ -144,19 +161,20 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     const out = [], pre = practice ? '[Practice] ' : '', url = APP_URL + (practice ? '?practice' : '') + '#bell';
     ['crit', 'rev'].forEach(lv => {
       if (!fresh[lv].length) return;
-      const line = lv === 'crit' ? d.cfg.critical : d.cfg.review, list = d.low.filter(t => t.level === lv);
-      const subject = LOW_WORD[lv] + ': ' + (fresh[lv].length === 1 ? lowLine(fresh[lv][0], d)
-        : fresh[lv].length + ' titles under ' + line + ' at ' + d.where);
-      const others = list.filter(t => fresh[lv].indexOf(t) < 0);
-      const lines = ['Now under ' + line + ':', ...fresh[lv].map(t => lowLine(t, d)),
-        ...(others.length ? ['', 'Already under ' + line + ':', ...others.map(t => lowLine(t, d))] : [])];
+      const line = lv === 'crit' ? d.cfg.critical : d.cfg.review;
       (lv === 'crit' ? d.cfg.critTo : d.cfg.reviewTo).forEach(email => {
+        const off = lowOffOf(email), news = fresh[lv].filter(t => !lowHidden(off, t));
+        if (!news.length) return;
+        const others = d.low.filter(t => t.level === lv && news.indexOf(t) < 0 && !lowHidden(off, t));
+        const subject = LOW_WORD[lv] + ': ' + (news.length === 1 ? lowLine(news[0], d) : news.length + ' titles under ' + line + ' at ' + d.where);
+        const lines = ['Now under ' + line + ':', ...news.map(t => lowLine(t, d)),
+          ...(others.length ? ['', 'Already under ' + line + ':', ...others.map(t => lowLine(t, d))] : [])];
         const name = (() => { try { return auth.nameOf(email); } catch (e) { return ''; } })();
         out.push({ to: addressOf(email), subject: pre + subject,
           body: ['Hare Krishna' + (name ? ' ' + name : '') + ',', '', subject, '', ...lines, '',
-            'Open the app: ' + url, '', 'You get these because you were chosen for ' + LOW_WORD[lv] + ' alerts (Books › Low Stock Alerts).'].join('\n') });
+            'Open the app: ' + url, '', 'You get these because you were chosen for ' + LOW_WORD[lv] + ' alerts (Books › Low Stock Alerts). Dismiss a title in the bell to stop its alerts.'].join('\n') });
         if (push && push.subs.of(email).length) pushOut.push({ email, message: { title: (pre + subject).slice(0, 120),
-          body: fresh[lv].slice(0, 4).map(t => lowLine(t, d)).join('\n').slice(0, 240), tag: 'tbs-low-' + lv + (practice ? '-p' : ''), url } });
+          body: news.slice(0, 4).map(t => lowLine(t, d)).join('\n').slice(0, 240), tag: 'tbs-low-' + lv + (practice ? '-p' : ''), url } });
       });
     });
     return out;
@@ -345,5 +363,5 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
       subject: /^\[Practice\]/.test(String(m && m.subject || '')) ? m.subject : '[Practice] ' + String(m && m.subject || '') }));
     return queue(list);
   }
-  return { forPerson, baseline, check, tick, take, fromPractice, queue, compose, pushBaseline, sendPush, pushMessages, pushTest };
+  return { forPerson, lowDismissed, baseline, check, tick, take, fromPractice, queue, compose, pushBaseline, sendPush, pushMessages, pushTest };
 }
