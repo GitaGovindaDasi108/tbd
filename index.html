@@ -2072,10 +2072,13 @@ body.fin-mode.has-na .util-bar .status{display:none}   /* the rest of the app re
 .fin-cs{font-size:11px;color:var(--muted);font-weight:400}
 .fin-tbl td{vertical-align:top}
 .fin-tiles2{grid-template-columns:repeat(auto-fit,minmax(200px,260px))}
-.fin-pb-bar{grid-template-columns:minmax(160px,260px) minmax(0,1fr)}   /* b447: Expenses, then Price per Book beside it */
+.fin-pb-bar{grid-template-columns:repeat(2,minmax(0,1fr))}   /* b451: Price per Book where you are, then the look-up */
 @media (max-width:560px){ .fin-pb-bar{grid-template-columns:1fr} }
 .fin-pb-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}
-.fin-pb-h .pp{flex:1 1 200px;min-width:0;max-width:340px}.fin-pb-h .pp-in{font-size:13px;padding:4px 8px}
+.fin-pb-h .pp{flex:1 1 200px;min-width:0;max-width:340px}
+/* b451 (Gita: "make the drop-down … look more searchable looking"): a magnifying glass and a search field's rounded outline. */
+.fin-pb-h .pp-in{font-size:13px;padding:5px 10px 5px 30px;border-radius:999px;border:1.5px solid var(--line-d,#bbb);background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='16' height='16'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5' fill='none' stroke='%23777' stroke-width='2.4'/%3E%3Cpath d='M15.5 15.5l5 5' stroke='%23777' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat 9px center}
+.fin-pb-h .pp-in:focus{border-color:var(--plum,#5a3d6b);outline:none;box-shadow:0 0 0 3px rgba(90,61,107,.15)}
 .fin-pb-l{display:flex;align-items:baseline;gap:4px 8px;flex-wrap:wrap;font-size:15px;margin-top:2px}
 .fin-pb-l b{font-size:18px}.fin-pb-u{color:var(--muted);font-size:13px}.fin-pb-t{color:var(--muted);font-size:12.5px}
 .fin-radios{display:flex;flex-wrap:wrap;gap:6px 14px;margin:4px 0 8px;font-size:13px}
@@ -2964,7 +2967,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b450</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b451</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -15667,8 +15670,13 @@ function finFit(root){
   });
   /* b436: the Net line stays one line: on a narrow screen its letters get smaller until it all shows. */
   root.querySelectorAll('.fin-netline').forEach(nl=>{
-    const kids = [...nl.querySelectorAll(':scope > span')]; kids.forEach(k=>{ k.style.fontSize = ''; }); nl.style.columnGap = '';
+    const kids = [...nl.querySelectorAll(':scope > span')]; kids.forEach(k=>{ k.style.fontSize = ''; }); nl.style.columnGap = ''; nl.style.width = '';
     if(!nl.getClientRects().length) return;
+    /* b451 (Gita, 17 Dec 13:48 IST: "have the net box only be the width of the boxes below it"): it ends where
+       the furthest box below it ends. */
+    const sibs = [...nl.parentElement.children].filter(x=>x!==nl && x.getClientRects().length);
+    if(sibs.length){ const L = nl.getBoundingClientRect().left, R = Math.max(...sibs.map(x=>x.getBoundingClientRect().right));
+      if(R - L > 40 && R - L < nl.getBoundingClientRect().width - 1) nl.style.width = Math.floor(R - L) + 'px'; }
     const base = kids.map(k=>parseFloat(getComputedStyle(k).fontSize) || 13);
     for(let f = 1; nl.scrollWidth > nl.clientWidth + 1 && f > 0.6; ){ f -= 0.05; nl.style.columnGap = Math.round(14 * f) + 'px';
       kids.forEach((k, i)=>{ k.style.fontSize = (base[i] * f).toFixed(1) + 'px'; }); }
@@ -17419,31 +17427,36 @@ function finPbPlaces(){
       (D.events||[]).filter(e=>e.regionId===r.id).forEach(e=>out.push({v:e.id, l:e.name, shown:e.name + ' · ' + r.name, k:'e', kind:'event', up:[r.name, se.name], upIds:[r.id, se.id]})); }); });
   return out;
 }
-function finPbBarHTML(T){
+/* b451 (Gita, 17 Dec 13:47 IST: "We don't need the expense total in per-book calculation, just the per book price.
+   … that first box be the per-book price wherever the user is in the navigational system. The second box can remain
+   a look-up box. What you look up in the second box will not alter the first box."). */
+function finPbBody(at){
+  const P = FIN.pb;
+  if(!P.d) return '<div class="fin-ts">Working it out…</div>';
+  if(P.d.err) return `<div class="fin-ts">${esc(P.d.err)}</div>`;
+  const held = P.d.held || {}, W = P.d.at || {}, t = {};
+  Object.keys(held).forEach(loc=>{ const w = W[loc]; if(!w) return;
+    if(at.k==='hq' ? !w.hq : at.k==='s' ? w.s!==at.v : at.k==='r' ? w.r!==at.v : at.k==='e' ? w.e!==at.v : false) return;
+    Object.keys(held[loc]).forEach(b=>{ const h = held[loc][b], r = t[b] || (t[b] = {n:0, u:0, o:{}});
+      r.n += Number(h[0])||0; r.u += Number(h[1])||0; Object.keys(h[2]||{}).forEach(c=>{ r.o[c] = (r.o[c]||0) + (Number(h[2][c])||0); }); }); });
+  const rows = Object.keys(t).filter(b=>t[b].n > 0).map(b=>({b, name:(bookById(b)||{}).name || b, ...t[b]})).sort((a,b)=>a.name.localeCompare(b.name));
+  const one = r => { const ks = Object.keys(r.o).filter(c=>Math.abs(r.o[c]) > 0.004);
+    const loc = ks.length===1 && ks[0].toUpperCase()!=='USD' ? cashFmt(Math.round(r.o[ks[0]] / r.n * 100) / 100, ks[0]) : '';
+    return `<div class="fin-pb-l"><b>${loc || finUsd(r.u / r.n, true)}</b>${loc ? ' <span class="fin-pb-u">' + finUsd(r.u / r.n, true) + '</span>' : ''}
+      <span class="fin-pb-t">${esc(r.name)} · ${fmt(r.n)} ${r.n===1 ? 'copy' : 'copies'}</span></div>`; };
+  return rows.length ? rows.map(one).join('') : '<div class="fin-ts">No copies with a printing cost here.</div>';
+}
+function finPbBarHTML(){
   const P = FIN.pb, places = finPbPlaces();
-  if(P.scope !== FINP.scope){ P.scope = FINP.scope; const f = finScopeF(); const here = f.e || f.r || f.s || ''; P.at = places.some(x=>x.v===here) ? here : ''; }
   if(!P.d && !P.busy) finPbLoad();
-  const at = places.find(x=>x.v===P.at) || places[0];
-  let body;
-  if(!P.d) body = '<div class="fin-ts">Working it out…</div>';
-  else if(P.d.err) body = `<div class="fin-ts">${esc(P.d.err)}</div>`;
-  else {
-    const held = P.d.held || {}, W = P.d.at || {}, t = {};
-    Object.keys(held).forEach(loc=>{ const w = W[loc]; if(!w) return;
-      if(at.k==='hq' ? !w.hq : at.k==='s' ? w.s!==at.v : at.k==='r' ? w.r!==at.v : at.k==='e' ? w.e!==at.v : false) return;
-      Object.keys(held[loc]).forEach(b=>{ const h = held[loc][b], r = t[b] || (t[b] = {n:0, u:0, o:{}});
-        r.n += Number(h[0])||0; r.u += Number(h[1])||0; Object.keys(h[2]||{}).forEach(c=>{ r.o[c] = (r.o[c]||0) + (Number(h[2][c])||0); }); }); });
-    const rows = Object.keys(t).filter(b=>t[b].n > 0).map(b=>({b, name:(bookById(b)||{}).name || b, ...t[b]})).sort((a,b)=>a.name.localeCompare(b.name));
-    const one = r => { const ks = Object.keys(r.o).filter(c=>Math.abs(r.o[c]) > 0.004);
-      const loc = ks.length===1 && ks[0].toUpperCase()!=='USD' ? cashFmt(Math.round(r.o[ks[0]] / r.n * 100) / 100, ks[0]) : '';
-      return `<div class="fin-pb-l"><b>${loc || finUsd(r.u / r.n, true)}</b>${loc ? ' <span class="fin-pb-u">' + finUsd(r.u / r.n, true) + '</span>' : ''}
-        <span class="fin-pb-t">${esc(r.name)} · ${fmt(r.n)} ${r.n===1 ? 'copy' : 'copies'}</span></div>`; };
-    body = rows.length ? rows.map(one).join('') : '<div class="fin-ts">No copies with a printing cost here.</div>';
-  }
-  const ex = finExpFigs(T)[0];
-  return `<div class="fin-tiles fin-tiles2 fin-pb-bar"><div class="fin-tile fin-exp"><div class="fin-tl">${esc(ex.l)}</div><div class="fin-tv">${ex.v}</div>${finExHTML(ex, 'fin-ts')}</div>
-    <div class="fin-tile fin-pb-tile"><div class="fin-pb-h"><span class="fin-tl">Price per Book at</span>
-      ${comboHTML('finPbAt', at.shown || at.l, 'Search for a season, region or event')}</div>${body}</div></div>`;
+  // The first box: where Finance is looking (a sub-region or Finance-only place counts as its region).
+  const f = finScopeF(), hv = f.e || f.r || f.s || '', here = places.find(x=>x.v===hv) || places[0];
+  // The second: a look-up of its own, starting at Global Level.
+  const at = places.find(x=>x.v===(P.at || '')) || places[0];
+  return `<div class="fin-tiles fin-tiles2 fin-pb-bar">
+    <div class="fin-tile fin-pb-tile fin-pb-here"><div class="fin-pb-h"><span class="fin-tl">Price per Book · <b class="no-edit">${esc(here.shown || here.l)}</b></span></div>${finPbBody(here)}</div>
+    <div class="fin-tile fin-pb-tile fin-pb-look"><div class="fin-pb-h"><span class="fin-tl">Look up</span>
+      ${comboHTML('finPbAt', at.shown || at.l, 'Search for a season, region or event')}</div>${finPbBody(at)}</div></div>`;
 }
 /* Send Reimbursements Link: a small button by the heading opens it (Gita, 2026-10-20). */
 function finSendLinkModal(){
@@ -17638,7 +17651,7 @@ function finExpSecHTML(){
      Dollars received is reached by tapping a ~ figure (practice), not a button here. */
   /* b448: the total counts every share where it is now (the bills' remainders and the shares moved here). */
   const TT = PERBOOK_ON ? finExpTotals(finExpList()) : finExpTotals(all);
-  return `${FINP.sec==='perbook' && PB_PRICE_ON ? finPbBarHTML(TT) : finExpBarHTML(TT, 0)}
+  return `${FINP.sec==='perbook' && PB_PRICE_ON ? finPbBarHTML() : finExpBarHTML(TT, 0)}
     <div class="fin-filters">
       <label class="fin-search">Search<input type="search" id="finExQ" value="${esc(E.q)}" placeholder="Names, what for, places…"></label>
       <label>Sort by<select id="finExSort">${[['date','Date'],['name','Name'],['amount','Amount'],['type','Type']].map(([k,l])=>
