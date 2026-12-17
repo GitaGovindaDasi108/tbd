@@ -72,7 +72,7 @@ let bad = 0;
     await page.goto('http://app.test/index.html'); await page.waitForTimeout(2500);
     await page.evaluate(() => goTo('region', 'rg_old')); await page.waitForTimeout(600);
     await page.evaluate(() => document.querySelector('[data-act="editsale"][data-id="sl_paid"]').click()); await page.waitForTimeout(400);
-    t.push(['live: Edit of a settled sale at a closed place is still refused', !(await page.$('#snCom'))]);
+    t.push(['live (b454): Edit of a settled sale at a closed place opens its notes', !!(await page.$('#snCom'))]);
   } catch (e) { t.push(['ran without error: ' + e.message, false]); }
   t.push(['no page errors (' + errors.join(' | ') + ')', !errors.length]);
   t.forEach(([w, ok]) => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + W + 'px ' + w); });

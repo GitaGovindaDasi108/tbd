@@ -250,7 +250,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b453';
+var SERVER_BUILD = 'b454';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -527,7 +527,7 @@ var WHMOVE_ON_ = true;    // b324 practice; live since b327 (Gita, 3 Nov)
 function setBookCostOn_(v) { BOOKCOST_ON_ = !!v; }
 /* b427 (Gita, 16 Dec, practice first): "If I only have seller permissions, I should not be able to
    edit any sales other than my own." Switched on by the practice server (core.js). */
-var SELLER_OWN_ON_ = false;
+var SELLER_OWN_ON_ = true;   // b454: live too (Gita, 17 Dec)
 function setSellerOwnOn_(v) { SELLER_OWN_ON_ = !!v; }
 var SELLER_OWN_ = { editSale: 1, editBundle: 1, deleteSale: 1, editSaleNotes: 1 };
 function assertSellerOwns_(who, p) {
@@ -11854,7 +11854,7 @@ function undoMoves_(ids, cascade) {
   markDirtyAll_();
   dropShipCosts_(hit.map(function (m) { return String(m.id); }), '');
 }
-var CASCADE_ON_ = false;
+var CASCADE_ON_ = true;   // b454: live too (Gita, 17 Dec)
 function setCascadeOn_(v) { CASCADE_ON_ = !!v; }
 var _cascadeLog = [];
 var msOf_ = function (t) { var n = new Date(t).getTime(); return isNaN(n) ? 0 : n; };

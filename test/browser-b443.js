@@ -185,7 +185,7 @@ const API = 'http://api.test/';
     const pg = await open('owner@example.com', 'The Owner', 1150, '');
     await go(pg, 'event', 'rg_in', 'ev_k'); await pg.waitForTimeout(500);
     const mo = await pg.evaluate(() => { menuOrderModal(); return [...document.querySelectorAll('#moList .mo-row')].map(r => r.dataset.a); });
-    t.push(['live: Reorganize Menu as before (no Sign Out in it yet)', !mo.includes('signout') && mo.includes('menuorder')]);
+    t.push(['live (b454): Reorganize Menu has every row, Sign Out too', mo.includes('signout') && mo.includes('menuorder')]);
     await pg.context().close();
   }
   t.push(['no page errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''), !errors.length]);

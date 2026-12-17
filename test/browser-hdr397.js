@@ -119,7 +119,7 @@ const API = 'http://api.test/';
   const lv = await open('owner@example.com', 'The Owner', 1150, '');
   await go(lv, 'event', 'rg_in', 'ev_k'); await lv.waitForTimeout(400);
   const L = await look(lv);
-  t.push(['live is unchanged: "Transcendental Book Sales: Vrindavana — Kirtan Mela"', /^Transcendental Book Sales: Vrindavana — Kirtan Mela$/.test(L.text) && L.top === 'Kartika']);
+  t.push(['live (b454): the same Season › Region › Event headline (' + L.text + ')', /Vrindavana › Kirtan Mela/.test(L.text)]);
   await lv.context().close();
   t.push(['no errors in the page (' + errors.join(' | ') + ')', !errors.length]);
   await browser.close();
