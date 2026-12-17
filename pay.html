@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Payment</title>
+<link rel="icon" href="favicon.png">
+<!-- b455 (Gita, 17 Dec): "there should be a way to send a QR code for payment." The page a payment
+     reminder links to: what is still owed, the next installment, the local contact for cash, and the
+     payment QR codes. No sign-in; the link's own token is the key, and it shows nothing else. -->
+<style>
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#faf6ee;color:#2b2118}
+  main{max-width:560px;margin:0 auto;padding:20px 16px 40px;box-sizing:border-box}
+  h1{font-family:Georgia,serif;font-weight:400;font-size:24px;color:#5b2a4a;margin:4px 0 14px}
+  .card{background:#fff;border:1px solid #e6dccb;border-radius:12px;padding:14px 16px;margin-bottom:14px;overflow-wrap:anywhere}
+  .big{font-size:22px;font-weight:700;color:#5b2a4a}
+  .muted{color:#7a6a58;font-size:14px}
+  .qrs{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+  .qr{text-align:center}
+  .qr img{width:100%;max-width:260px;height:auto;border-radius:8px;border:1px solid #eee}
+  .qr b{display:block;margin-top:6px}
+  .err{color:#b3261e}
+</style>
+</head>
+<body>
+<main id="pay"><p class="muted">Opening…</p></main>
+<script src="config.js"></script>
+<script>
+(function(){
+  const C = window.TBS_CONFIG || {};
+  const q = new URLSearchParams(location.search), practice = q.has('practice');
+  let url = C.APPS_SCRIPT_URL || '';
+  if(practice){ const m = url.match(/^(https?:\/\/)tbs-server(\.[^/]+\.workers\.dev.*)$/); url = C.PRACTICE_URL || (m ? m[1] + 'tbs-practice' + m[2] : ''); }
+  const el = document.getElementById('pay');
+  const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const money = (a, c) => { const n = Math.round((Number(a)||0)*100)/100; return (n % 1 ? n.toFixed(2) : String(n)) + ' ' + c; };
+  const day = d => { try{ return new Date(d + 'T12:00:00').toLocaleDateString(undefined, {day:'numeric', month:'long', year:'numeric'}); }catch(e){ return d; } };
+  fetch(url, {method:'POST', body: JSON.stringify({action:'payInfo', t: q.get('t') || ''})})
+    .then(r => r.json()).then(d => {
+      if(!d.ok) throw new Error(d.error || 'This payment link is no longer in use.');
+      const r = d.result;
+      const next = r.dates.find(x => x >= new Date().toISOString().slice(0,10));
+      el.innerHTML = `<h1>${practice ? '[Practice] ' : ''}Hare Krishna${r.name ? ', ' + esc(r.name) : ''}</h1>
+        <div class="card">
+          <div class="muted">For ${esc(r.what)} · ${esc(r.place)}</div>
+          ${r.owed > 0 ? `<div class="big">Still owed: ${esc(money(r.owed, r.cur))}</div>
+            ${r.due > 0 ? `<div>${r.n > 1 ? 'Installment ' + r.k + ' of ' + r.n + ' is due now: ' : 'Due now: '}<b>${esc(money(r.due, r.cur))}</b></div>`
+              : next ? `<div>${r.n > 1 ? 'Next installment' : 'Due'}: ${esc(day(next))}${r.n > 1 ? ' (' + esc(money(r.amt, r.cur)) + ')' : ''}</div>` : ''}`
+          : '<div class="big">All paid. Thank you!</div>'}
+        </div>
+        ${r.owed > 0 && (r.contact || r.contactPhone) ? `<div class="card"><b>To pay in cash</b><div>Please contact ${esc([r.contact, r.contactPhone].filter(Boolean).join(', '))}.</div></div>` : ''}
+        ${r.owed > 0 && r.qr.length ? `<div class="card"><b>To pay online</b><div class="muted">Scan a code, or open it on another device to scan.</div>
+          <div class="qrs">${r.qr.map(x => `<div class="qr"><img src="${esc(x.src)}" alt="${esc(x.label)}"><b>${esc(x.label)}</b><div class="muted">${esc(x.caption)}</div></div>`).join('')}</div></div>` : ''}`;
+    }).catch(e => { el.innerHTML = '<p class="err">' + esc(e.message || e) + '</p>'; });
+})();
+</script>
+</body>
+</html>

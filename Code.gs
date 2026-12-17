@@ -250,7 +250,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b454';
+var SERVER_BUILD = 'b455';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -3046,12 +3046,14 @@ function doEditShipment(p) {
   var id = String(p.shipId || '');
   var oldTo = '';
   if (p.receiver !== undefined || p.receiverPhone !== undefined) dbAddCols_('_shipments', ['receiver', 'receiverPhone']);
+  if (p.receiverId !== undefined) dbAddCols_('_shipments', ['receiverId']);
   var found = dbUpdate_('_shipments', { shipId: id }, function (o) {
     var set = {};
     // Where outside books came from is typed in, so a typo can be put right.
     ['carrier','phone','tracking','trackingUrl','note','origin','receiver','receiverPhone'].forEach(function (f) {
       if (p[f] !== undefined) set[f] = String(p[f]).trim();
     });
+    if (p.receiverId !== undefined) { var ri = String(p.receiverId || '').trim().toLowerCase(); set.receiverId = /^[^@\s]+@[^@\s]+$/.test(ri) ? ri : ''; }
     if (p.eta !== undefined) set.eta = p.eta ? new Date(p.eta) : '';
     // Plans change on the road — a batch bound for Croatia may end up meeting
     // the tour in London instead. The books are already in the shipment, so
