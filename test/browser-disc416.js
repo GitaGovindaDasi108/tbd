@@ -100,7 +100,7 @@ const API = 'http://api.test/';
         const a = $('#pamt'); a.value = '2000'; a.dispatchEvent(new Event('input', { bubbles: true })); });
       await pg.waitForTimeout(200);
       const box = await pg.evaluate(() => ({ el: !!$('#dcBox'), tab: !!$('#payDisc') && !$('#payDisc').hidden }));
-      if (!q) { t.push([tag + ': no discount yet', !box.el]); await pg.context().close(); continue; }
+      if (!q) { t.push([tag + ': live (b454): the discount is there', !!box.el]); await pg.context().close(); continue; }
       // b422: a fourth Payment status tab, "Discount", only while less than the price is entered.
       t.push([tag + ': paying ₹2,000 for a ₹2,150 book offers the Discount tab (' + JSON.stringify(box) + ')', box.tab]);
       await pg.evaluate(() => { $('#specBox').open = true; $('#payDisc').click(); }); await pg.waitForTimeout(200);

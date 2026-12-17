@@ -28,7 +28,8 @@ for (let i = 1; i <= 3; i++) m.call({ action: 'sell', saleId: 'SC' + i, location
 m.call({ action: 'transferMulti', moves: [{ from: 'ev_c', to: W, bookId: B, qty: 2 }], movePrefix: 'MB', season: SA });
 A = JSON.parse(actOf()).find(e => /MA_/.test(e.moves));
 const tryUndo = p => { const o = m.call(Object.assign({ action: 'undoActivity', id: A.id, season: SA }, p)); return o.ok ? 'ok' : String(o.error); };
-t.push(['live: still refused when the books were sold (' + tryUndo({ cascade: true }).slice(0, 40) + ')', /not enough/.test(tryUndo({ cascade: true }))]);
+m.ev('setCascadeOn_(false)');   // b454: on everywhere now; the switch still turns it off
+t.push(['off: still refused when the books were sold (' + tryUndo({ cascade: true }).slice(0, 40) + ')', /not enough/.test(tryUndo({ cascade: true }))]);
 m.ev('setCascadeOn_(true)');
 t.push(['practice, not asked: refused', /not enough/.test(tryUndo({}))]);
 /* b431 (Gita, 16 Dec 23:51 IST): "I changed my mind about deleting a sale … If a book has been sold, and that

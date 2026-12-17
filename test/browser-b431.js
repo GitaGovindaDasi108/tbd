@@ -185,8 +185,8 @@ const API = 'http://api.test/';
   }
   const lv = await open('owner@example.com', 'The Owner', 1150, '');
   await go(lv, 'region', 'rg_in', 'wh_in'); await lv.waitForTimeout(300);
-  t.push(['live: the heading buttons keep their names', await lv.evaluate(() => /Transfer Existing Stock/.test($('#invHeading .tl-btn').textContent) && /Digital Payment QRs/.test($('#invHeading .qr-btn').textContent))]);
-  t.push(['live: no language headings on the shelf yet', await lv.evaluate(() => !document.querySelector('#invGrid .lang-g'))]);
+  t.push(['live (b454): the heading buttons have the new names', await lv.evaluate(() => /Transfer Stock/.test($('#invHeading .tl-btn').textContent) && /Payment QRs/.test($('#invHeading .qr-btn').textContent))]);
+  t.push(['live (b454): language headings on the shelf', await lv.evaluate(() => !!document.querySelector('#invGrid .lang-g'))]);
   await lv.context().close();
   await browser.close();
   t.push(['no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''), !errors.length]);

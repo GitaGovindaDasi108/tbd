@@ -164,7 +164,7 @@ const API = 'http://api.test/';
       const lv = await open('owner@example.com', 'The Owner', w);
       await go(lv, 'event', 'rg_in', 'ev_k'); await lv.waitForTimeout(300);
       await lv.evaluate(() => saleModal({ bookId: 'go_en', loc: 'ev_k' })); await lv.waitForTimeout(300);
-      t.push([w + 'px live app: no donation box (practice only)', await lv.evaluate(() => !$('#xdBox'))]);
+      t.push([w + 'px live app (b454): the donation box is there', await lv.evaluate(() => !!$('#xdBox'))]);
       await lv.context().close();
     }
   } finally { await browser.close(); }

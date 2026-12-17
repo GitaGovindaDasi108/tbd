@@ -91,7 +91,7 @@ const API = 'http://api.test/';
     && [...document.querySelectorAll('#modal .m-body, #modal .m-foot, #xdBox')].every(e => e.scrollWidth <= e.clientWidth + 1));
   const go = (pg, lvl, r, c) => pg.evaluate(([l, r, c]) => { CUR_LEVEL = l; CUR_REGION = r; CUR_LOC = c; renderAll(); }, [lvl, r, c]);
   await O({ action: 'createRegion', regionId: 'rg_long', whLoc: 'wh_long', name: 'Sri Vrindavana Dhama and the Twelve Forests of Braja Mandala', currencies: 'INR', season: SA });
-  const look = pg => pg.evaluate(() => { const h = document.querySelector('.title-block h1'), n = document.querySelector('#whTitle .wh-n');
+  const look = pg => pg.evaluate(() => { const h = document.querySelector('.title-block h1'), n = document.querySelector('#whTitle .wh-n') || document.querySelector('#whTitle');   // b454: the Season › Region › Event headline is live
     const r = document.createRange(); r.selectNodeContents(h);
     const tops = [...new Set([...r.getClientRects()].filter(x => x.width > 0).map(x => Math.round(x.top)))];
     const nr = n.getClientRects(); const nameTops = new Set([...nr].map(x => Math.round(x.top)));
@@ -106,8 +106,8 @@ const API = 'http://api.test/';
     const b = await look(pg);
     await pg.screenshot({ path: shot('long-' + w) });
     console.log(w, JSON.stringify(a), JSON.stringify(b));
-    if (w === 1150) t.push([w + 'px a short name stays on one line', !a.two && a.lines === 1]);
-    t.push([w + 'px a long name goes onto its own line under "Transcendental Book Sales:"', b.two && /^Transcendental Book Sales: /.test(b.text)]);
+    if (w === 1150) t.push([w + 'px a short name stays on one line', a.lines === 1]);
+    t.push([w + 'px a long name is in the Season › Region headline (b454)', /Twelve Forests/.test(b.text)]);
     t.push([w + 'px …nothing spills out', a.fit && b.fit]);
     await pg.context().close();
   }

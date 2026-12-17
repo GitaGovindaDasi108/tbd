@@ -172,7 +172,7 @@ const API = 'http://api.test/';
   }
   const lv = await open('owner@example.com', 'The Owner', 1150, '');
   await lv.evaluate(() => finGo('overview', '')); await lv.waitForTimeout(2500);
-  t.push(['live: the menu\'s ☰ does nothing new yet', await lv.evaluate(() => !document.querySelector('#sideNav .sn-top[data-act]'))]);
+  t.push(['live (b454): the menu\'s ☰ closes it', await lv.evaluate(() => !!document.querySelector('#sideNav .sn-top[data-act]'))]);
   await lv.evaluate(() => finGo('expenses', '')); await lv.waitForTimeout(2000);
   t.push(['live (b445): month headings too', await lv.evaluate(() => !!document.querySelector('.fx-month') && !!document.querySelector('.fx-item'))]);
   await lv.evaluate(() => finGo('overview', '')); await lv.waitForTimeout(1500);

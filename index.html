@@ -2967,7 +2967,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b453</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b454</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -3232,7 +3232,9 @@ const VIEW_AS = {
 /* b397 (Gita, 13 Dec; practice): "Transcendental Book Sales" goes on the small
    line at the top, and the headline names where you are, Season › Region ›
    Event, each level in its own colour. */
-const HDR_LVL_ON = PRACTICE;
+const HDR_LVL_ON = true;
+const CLOSED_NOTES_ON = true;   // b454: names, phones and notes editable at closed places, live (Gita, 17 Dec)
+const WHOLE_EVENT_ON = true;   // b454: the Whole event / Everyone here card, live
 const H1_APP = 'Transcendental Book Sales';
 function h1Text(t){
   const wt = $('#whTitle'), h1 = wt && wt.parentNode; if(!h1) return;
@@ -3254,7 +3256,7 @@ function lvlParts(){
 function setLvlTitle(parts){
   const wt = $('#whTitle'); if(!wt) return;
   h1Text('');
-  wt.parentNode.classList.remove('h1-two');
+  if(wt.parentNode && wt.parentNode.classList) wt.parentNode.classList.remove('h1-two');
   wt.innerHTML = parts.map(([k, nm])=>`<span class="lv lv-${k}">${esc(nm)}</span>`).join('<span class="lv-sep" aria-hidden="true"> › </span>');
 }
 function setWhTitle(name){
@@ -3458,8 +3460,8 @@ function catOfBook(b){ const c=(b&&b.cat)||'big'; return CATS.includes(c) ? c : 
    (Diaries…), each counted on its own, in the order set there. CATS,
    CAT_SHORT and CAT_LABEL follow the server's list (state.sections), kept in
    place so everything holding them sees the change. */
-const SECTIONS_ON = PRACTICE;
-const TITLES_ON = PRACTICE;   // b412: Titles & Sections (see titlesModal)
+const SECTIONS_ON = true;
+const TITLES_ON = true;   // b412: Titles & Sections (see titlesModal)
 const SEC_COLOR = {};
 function secSync(st){
   const list = SECTIONS_ON && st && Array.isArray(st.sections) && st.sections.length ? st.sections : null;
@@ -3486,8 +3488,8 @@ const secRank = b => { const i = CATS.indexOf(catOfBook(b)); return i < 0 ? 0 : 
    organizational structure everywhere"): every list of titles goes section, then language (English
    first), each language under its own small heading. Practice first. langRuns keeps the sections' order
    and the list's own order inside each language; head(lang) draws the heading (a table row in tables). */
-const LANG_SUB_ON = PRACTICE && !window.__noLangSub;   // (the old arranging test turns them off: its swaps cross languages)
-const BTN430_ON = PRACTICE;   // b431: Transfer Stock / Payment QRs names, the olive + Sub-Warehouse, the heading buttons one height
+const LANG_SUB_ON = !window.__noLangSub;   // (the old arranging test turns them off: its swaps cross languages)
+const BTN430_ON = true;   // b431: Transfer Stock / Payment QRs names, the olive + Sub-Warehouse, the heading buttons one height
 function langRuns(list, row, opt){
   opt = opt || {};
   const bk = opt.book || (x=>x), head = opt.head || (l=>`<div class="lang-sub no-edit">${esc(l)}</div>`);
@@ -4624,8 +4626,9 @@ const isUniv = () => isAdmin() && !isAllSales();
 function isSeller(){ return STATE && STATE.role==='seller'; }
 /* b427 (Gita, 16 Dec, practice): someone with seller permissions only (not an Event Lead) edits and
    deletes only the sales they made. The server checks too. */
+const SELLER_OWN_ON = true;   // b454: live (Gita, 17 Dec)
 function saleIsMine(x){
-  if(!PRACTICE || !isSeller() || (STATE && STATE.eventLead)) return true;
+  if(!SELLER_OWN_ON || !isSeller() || (STATE && STATE.eventLead)) return true;
   const ms = x && x._bundle ? (x._members||[]) : [x];
   return ms.every(m=>m && isMine(m));
 }
@@ -7113,9 +7116,9 @@ function renderTabs(){
         ? '✓ Closed and settled — everything here is final.'
         : '• Closed, but still has payments or pre-orders outstanding.'}
       <span class="cn-sub">${shut==='complete'
-        ? (PRACTICE ? 'Records stay visible. Pre-orders, delivered or not, can still be edited; other sales and money can’t change until it is reopened, but their names, phones and notes still can (Edit).'
+        ? (CLOSED_NOTES_ON ? 'Records stay visible. Pre-orders, delivered or not, can still be edited; other sales and money can’t change until it is reopened, but their names, phones and notes still can (Edit).'
                     : 'Records stay visible. Pre-orders, delivered or not, can still be edited; nothing else can change until it is reopened.')
-        : (PRACTICE ? 'Anything still pending (payments owed, change owed, pre-orders) and delivered pre-orders can still be edited, delivered or marked received; other sales keep only their names, phones and notes editable. It becomes fully closed once nothing is outstanding.'
+        : (CLOSED_NOTES_ON ? 'Anything still pending (payments owed, change owed, pre-orders) and delivered pre-orders can still be edited, delivered or marked received; other sales keep only their names, phones and notes editable. It becomes fully closed once nothing is outstanding.'
                     : 'Anything still pending (payments owed, change owed, pre-orders) and delivered pre-orders can still be edited, delivered or marked received. It becomes fully closed once nothing is outstanding.')}</span></div>`;
   }
   $('#locTabs').innerHTML=h;
@@ -7339,8 +7342,8 @@ const MO_NAMES = {reorderevent:['↕','Change Location Order'], editplace:['✎'
   subregions:['🗺','Sub-regions'], salesupload:['📤','Upload Sales Spreadsheet'],
   whoami:['👤','Profile'], org:['🛟','Support'], signout:['🚪','Sign Out'], snpin:['📌','Keep the menu open / Collapse the menu'], closeplace:['🔒','Close / Reopen (season, region or event)'], deleteplace:['🗑','Delete (season, region or event)']};
 if(PRACTICE) SN_ITEMS.practice = ['🧪','Leave Practice'];
-const MO_ALL_ON = PRACTICE;   // b443: every menu row in Reorganize Menu
-const ACT_SIDE_ON = PRACTICE;   // b434: Activity Log in the side menu, its own row
+const MO_ALL_ON = true;   // b443: every menu row in Reorganize Menu
+const ACT_SIDE_ON = true;   // b434: Activity Log in the side menu, its own row
 function snTopActivity(show){
   let b = document.getElementById('actTopBtn');
   if(show && !b){
@@ -7732,7 +7735,7 @@ function snApply(){
   document.body.classList.toggle('sn-open', SN.open || SN.pinned);
   document.body.classList.toggle('sn-pinned', SN.pinned);
 }
-const SN_TOGGLE_ON = PRACTICE;   // b436: the ☰ closes the open menu
+const SN_TOGGLE_ON = true;   // b436: the ☰ closes the open menu
 function snShow(open){ SN.open = open; snApply(); }
 /* The ☰ rides on the top bar's row while it is on screen, then stays at the
    top of the screen (b258). */
@@ -10526,7 +10529,7 @@ function sellerTilesHTML(){
     <div class="tcard"><div class="label">My sales</div>
       <div class="value">${c.sold}<span class="value-lbl">sold</span>${c.pre?`<span class="value-pre">${preNote(c)}</span>`:''}</div>
       <div class="sub">${giftNote(c) || (myName() ? 'by ' + esc(myName()) : '&nbsp;')}</div></div>
-    ${PRACTICE ? (()=>{ /* b427 (Gita, 16 Dec, practice): the books sold here by everyone selling, beside their own. */
+    ${WHOLE_EVENT_ON ? (()=>{ /* b427 (Gita, 16 Dec, practice; live b454): the books sold here by everyone selling, beside their own. */
       const all = bookCounts(scopedSales().filter(x=>x.bookId && !isPartnerSale(x)));
       return `<div class="tcard"><div class="label">${CUR_LEVEL==='event' ? 'Whole event' : 'Everyone here'}</div>
       <div class="value">${all.sold}<span class="value-lbl">sold</span>${all.pre?`<span class="value-pre">${preNote(all)}</span>`:''}</div>
@@ -11478,13 +11481,13 @@ function applyPayType(m, t){
    entry as 13000, but I want the numbers to show 12900 for the books and then
    100 as donation"). The payment stays as paid; the extra is split off on the
    server into a donation inside the same transaction. */
-const EXTRA_DON_ON = PRACTICE;
+const EXTRA_DON_ON = true;
 /* ---- Discount (b416, practice; Gita: "Add a discount checkbox / function. Add a way to mark a
    transaction as a discount so that a lower book price is not confused with a donation or an
    unexplained mismatch") ----
    When less than the price is paid in full, a tick box offers "Sold at a discount", with the
    difference filled in. Saved on the sale (disc, in its currency); the Sales Log says "Discount". */
-const DISC_ON = PRACTICE;
+const DISC_ON = true;
 /* b422 (Gita, 14 Dec): the discount is a fourth tab under Specialized Sales ›
    Payment status, "Discount", shown only while less than the price is entered.
    Choosing it means paid in full, at a lower price; the difference is filled in. */
@@ -11555,6 +11558,8 @@ function extraDonBind(paid, total, ok){
     const curs = new Set(L.map(l=>l.cur));
     if(!ok() || !L.length || curs.size!==1) return null;
     const cur = L[0].cur, got = r2(L.reduce((t,l)=>t+Number(l.amt),0)), price = r2(Number(total(cur))||0);
+    // b454: no price in that currency, so nothing to call extra (it blocked the sale: "donation must be less").
+    if(!(price > 0)) return null;
     return {cur, got, price, over: r2(got-price)};
   }
   function refresh(){
@@ -23279,7 +23284,7 @@ async function contactCheck(scope){
     }
   }
 }
-const XF_TRAVEL_ALL = PRACTICE;
+const XF_TRAVEL_ALL = true;
 const XF_ORDER_ON = PRACTICE;     // b428: a region warehouse's own events first in Transfer To   // b428: every transfer asks whether the books travel
 /* Making a sub-warehouse from a place list (b427): asks the devotee's name, saves it, and hands
    back the new place. */
@@ -24966,7 +24971,7 @@ const PT_RENAME_ON = true;   // b358: live (Gita asked for it on live)
 /* b429 (Gita, 16 Dec, practice): "I should be able to change the payment types at the seasonal level
    for all regions." At a season the same window has the season's regions as tick boxes; Save sets the
    list for each ticked region. */
-const PT_SEASON_ON = PRACTICE;
+const PT_SEASON_ON = true;
 function payTypesModal(){
   const isEvent = CUR_LEVEL==='event';
   const isSeason = PT_SEASON_ON && CUR_LEVEL==='season' && !isHQ();
@@ -25917,7 +25922,7 @@ const placeIdOf = (kind, p) => kind==='event' ? p.eventId : kind==='season' ? p.
    Dec: "I added Sri Radha in russian to a region, but it should've been
    english ... I'd like to just be able to edit instead"). Tick boxes, Big
    Books, Adventures and Other, each A to Z. */
-const REG_TITLES_ON = PRACTICE;
+const REG_TITLES_ON = true;
 function regTitlesHTML(p, st){
   const all = (STATE.books||[]).filter(b=>!b.partnerId), ch = asIdList(p.books), on = id => !ch.length || ch.includes(id);
   const cur = st===STATE;
@@ -25975,7 +25980,7 @@ function placeEditModal(){
    from the season level ... a trickle down effect ... the ability to choose
    which regions changes trickle down to." Every region of the season is
    listed with a tick box: open ones start ticked, closed ones unticked. */
-const SEASON_SET_ON = PRACTICE;   // Change Prices › Whole season
+const SEASON_SET_ON = true;   // Change Prices › Whole season
 /* ⇅ Book Order, the whole season trickling down, is live (b390, Gita, 12 Dec:
    "Push Book order from Seasons downward to live"). */
 const BOOK_ORDER_ON = true;
@@ -26948,7 +26953,7 @@ function transitReport(list, pick, part){
    has. Set Opening Stock lets anyone who looks after the books type over a
    number; only typed numbers are saved (one row per place). It never
    changes the books on the shelf. */
-const STOCK_REP_ON = PRACTICE;
+const STOCK_REP_ON = true;
 const STOCK_REP_BTN = `<button class="btn" data-act="stockreport">📦 Stock Report</button>`;
 /* Notes of corrections, not books brought in: they change what is left only. */
 const SREP_FIX = /^(Closing count|Count at Close|Shipment|Fulfilled a pre-order|Change )/;
@@ -28522,7 +28527,7 @@ function undoMovesLocal(st, ids){
 /* b429 (Gita, 16 Dec, practice): "if something is deleted back to the level of a transfer (even if the
    book was sold), everything following that transfer should be deleted." When the books have since been
    sold or moved on, ask, then the server takes back what followed, newest first, as much as is needed. */
-const CASCADE_ON = PRACTICE;
+const CASCADE_ON = true;
 function undoMovesShort(ids){
   const want = new Set((ids||[]).map(String)), need = {}, out = [];
   (STATE.stockMoves||[]).forEach(m=>{
@@ -29559,7 +29564,7 @@ document.addEventListener('click',e=>{
     const rec = recs[0];
     // A delivered pre-order too (b339, Gita: "edit pre-orders even after they're fulfilled").
     if(rec && recs.some(x=>salePending(x) || wasPreorderSale(x))) pendingEdit = true;
-    else if(PRACTICE && rec && closureOf(rec.location)){ saleNotesModal(rec, a==='editbundle' ? t.dataset.bundle : ''); return; }
+    else if(CLOSED_NOTES_ON && rec && closureOf(rec.location)){ saleNotesModal(rec, a==='editbundle' ? t.dataset.bundle : ''); return; }
   }
   if(!pendingEdit && isClosedHere() && CLOSED_STOP.has(a)){ closedSay(); return; }
   if(invOnly() && INV_STOP.has(a)){ toast('The Inventory role looks after the books only.', true); return; }

@@ -11,7 +11,8 @@ m.call({ action: 'sell', saleId: 'SY', location: W, bookId: B, legs: [{ type: 'C
 m.ev("dbUpdate_('_sales', { saleId: 'SY' }, { soldById: 'sam@example.com', soldBy: 'Sam' })");
 const check = (who, action, p) => { try { m.ev('assertAllowed_(' + JSON.stringify(who) + ', ' + JSON.stringify(action) + ', ' + JSON.stringify(p) + ')'); return 'ok'; } catch (e) { return e.message; } };
 const sam = { role: 'seller', email: 'sam@example.com', name: 'Sam', eventId: W, eventIds: [W] };
-t.push(['off (live): a seller is not limited', check(sam, 'editSaleNotes', { saleId: 'SX' }) === 'ok' || !/only the sales you made/.test(check(sam, 'editSaleNotes', { saleId: 'SX' }))]);
+m.ev('setSellerOwnOn_(false)');   // b454: on everywhere now; the switch still turns it off
+t.push(['off: a seller is not limited', check(sam, 'editSaleNotes', { saleId: 'SX' }) === 'ok' || !/only the sales you made/.test(check(sam, 'editSaleNotes', { saleId: 'SX' }))]);
 m.ev('setSellerOwnOn_(true)');
 t.push(['on (practice): someone else\'s sale is refused', /only the sales you made/.test(check(sam, 'editSaleNotes', { saleId: 'SX' })) && /only the sales you made/.test(check(sam, 'deleteSale', { saleId: 'SX' }))]);
 t.push(['…their own is not', !/only the sales you made/.test(check(sam, 'editSaleNotes', { saleId: 'SY' }))]);

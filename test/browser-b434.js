@@ -114,7 +114,7 @@ const API = 'http://api.test/';
   }
   const lv = await open('owner@example.com', 'The Owner', 1150, '');
   await go(lv, 'event', 'rg_in', 'ev_k'); await lv.waitForTimeout(300);
-  t.push(['live: the Activity Log stays in the top bar', await lv.evaluate(() => { const b = document.getElementById('actTopBtn'); return !!b && b.style.display !== 'none'; }) && await lv.evaluate(() => !document.querySelector('#sideNav .sn-act'))]);
+  t.push(['live (b454): the Activity Log is a side menu row, not in the top bar', await lv.evaluate(() => { const b = document.getElementById('actTopBtn'); return !b || b.style.display === 'none' || !b.getClientRects().length; }) && await lv.evaluate(() => [...document.querySelectorAll('#sideNav [data-act="activity"]')].some(r => !r.closest('.sn-group')))]);
   await lv.context().close();
   await browser.close();
   t.push(['no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''), !errors.length]);
