@@ -121,7 +121,7 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
     const universal = auth.isAdmin(me);
     const fin = universal ? 'U' : grants.some(g => g.role === 'F') ? 'F' : grants.some(g => g.role === 'FA') ? 'FA' : '';
     // All Sales (b354) records an expense anywhere too, but sees no Finance lists (fin stays '').
-    const reach = { all: !!fin || grants.some(g => g.role === 'U' || g.role === 'AS'), seasons: [], regions: [], events: [] };
+    const reach = { all: !!fin || grants.some(g => g.role === 'U' || g.role === 'AD' || g.role === 'AS'), seasons: [], regions: [], events: [] };
     grants.forEach(g => {
       const kind = (people.ROLES[g.role] || {}).kind;
       if (kind === 'season') reach.seasons.push(g.placeId);

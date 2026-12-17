@@ -2113,6 +2113,13 @@ body:not(.fin-mode) .sn-item[data-act="finleave"], body:not(.fin-mode) .sn-leave
 .mo-sh{font-weight:700;color:var(--plum)}
 .mo-row{padding:4px 0 4px 14px;border-top:1px dashed var(--line);font-size:13.5px}
 .mo-t{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* b458: Hide / Show on each row, and the Hidden box at the foot of Reorganize Menu. */
+.mo-hb{flex:0 0 auto;padding:2px 10px;min-height:0;font-size:12px}
+.mo-row .mo-t{white-space:normal;overflow:visible;overflow-wrap:anywhere}   /* b458: every name in full, beside its button */
+.mo-hidsec{border-style:dashed;background:transparent}
+.mo-hidsec .mo-row .mo-t{color:var(--muted)}
+.mo-hidnote{margin:4px 0 2px;font-size:12px}
+.mo-hidsec:not(.mo-empty) .mo-hidnote{display:none}
 .mo-grab{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
 .mo-h{color:var(--muted);font-size:14px;flex:none;width:14px;text-align:center}
 .mo-items{min-height:10px}
@@ -2967,7 +2974,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b454</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b458</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -4246,7 +4253,7 @@ const MY_ORDER = {
   key(){ return isPhoneView() ? 'tbs_my_order_phone' : 'tbs_my_order'; },
   local(){ try{ const v = JSON.parse(localStorage.getItem(this.key())||'[]'); return Array.isArray(v) ? v : []; }catch(e){ return []; } },
   get(){
-    if(SHARED_ORDER_ONLY) return [];
+    if(SHARED_ORDER_ONLY || !mayOrderBooks()) return [];
     if(typeof ME!=='undefined' && ME && ME.prefs){ const v = ME.prefs[this.pref()]; return Array.isArray(v) ? v : []; }
     return this.local();
   },
@@ -4623,6 +4630,14 @@ function isAdmin(){ return !SHARE_KEY && (STATE ? (STATE.role||'admin')==='admin
    not the Finance portal nor Universal's own setup (wording, menus, Permissions). */
 const isAllSales = () => !!(STATE && STATE.allSales && isAdmin());
 const isUniv = () => isAdmin() && !isAllSales();
+/* App Developer (b458, Gita, 17 Dec): Universal and the App Development menu (Edit Wording,
+   Reorganize Menu, Permissions, View as, Dates & Repeats, Bring from Practice). The owner always is;
+   others are given it in People by an App Developer. The server checks too. */
+const isDev = () => isUniv() && (typeof ME!=='undefined' && ME ? !!ME.appDev : true);
+const DEV_ITEMS = new Set(['editwording','menuorder','permissions','viewas','placedates','fincarry']);
+/* b458 (Gita): "take away the ability to change the order of the books unless you are a universal
+   user". Everyone else sees the shared order, and their own saved orders are no longer used. */
+const mayOrderBooks = () => isUniv();
 function isSeller(){ return STATE && STATE.role==='seller'; }
 /* b427 (Gita, 16 Dec, practice): someone with seller permissions only (not an Event Lead) edits and
    deletes only the sales they made. The server checks too. */
@@ -7185,7 +7200,7 @@ function renderAdmin(){
       {key:'books', items: [`<button class="btn" data-act="xferlog">⇄ Transfer Log</button>`].concat(coord && STOCK_REP_ON ? [STOCK_REP_BTN] : []).concat(coord ? [
         `<button class="btn" data-act="addstock">＋ Add New Stock</button>`,
         xferInMenu() ? `<button class="btn" data-act="xfer">⇄ ${BTN430_ON ? 'Transfer Stock' : 'Transfer Existing Stock'}</button>` : '',
-        `<button class="btn" data-act="stockorder">⇅ Stock Title Order</button>`,
+        mayOrderBooks() ? `<button class="btn" data-act="stockorder">⇅ Stock Title Order</button>` : '',
         CUR_LEVEL==='event' ? eventPricesBtn() : ''] : [])}
     ]);
     return;
@@ -7210,7 +7225,7 @@ function renderAdmin(){
   // A copy of the app to try things in (b231): the practice space, or back from it.
   if(PRACTICE || univ || (ME && ME.practiceOk)) cols[0].push(PRACTICE ? `<a class="btn" href="${esc(practiceLink(false))}">🧪 Leave Practice Space</a>`
     : `<a class="btn" href="${esc(practiceLink(true))}" target="_blank" rel="noopener">🧪 Practice Space</a>`);
-  if(univ) cols[0].push(`<button class="btn" data-act="editwording">✏️ ${EDIT_WORDING?'Done Editing Wording':'Edit Wording'}</button>`);
+  if(isDev()) cols[0].push(`<button class="btn" data-act="editwording">✏️ ${EDIT_WORDING?'Done Editing Wording':'Edit Wording'}</button>`);
   if(CONFIG.GOOGLE_CLIENT_ID){
     if(univ || (ME && ME.seesPeople)) cols[0].push(`<button class="btn" data-act="people">👥 People${ADMIN_REQUESTS?` <span class="req-badge">${ADMIN_REQUESTS} waiting</span>`:''}</button>`);
     cols[0].push(`<button class="btn" data-act="signout">🚪 Sign Out</button>`);
@@ -7238,7 +7253,7 @@ function renderAdmin(){
   cols[2].push(`<button class="btn" data-act="xferlog">⇄ Transfer Log</button>`);   // b368: Transfer Existing Stock is on the shelf's heading
   if(STOCK_REP_ON) cols[2].push(STOCK_REP_BTN);   // b376, practice
   if(xferInMenu()) cols[2].push(`<button class="btn" data-act="xfer">⇄ ${BTN430_ON ? 'Transfer Stock' : 'Transfer Existing Stock'}</button>`);
-  cols[2].push(`<button class="btn" data-act="stockorder">⇅ Stock Title Order</button>`);   // b312
+  if(mayOrderBooks()) cols[2].push(`<button class="btn" data-act="stockorder">⇅ Stock Title Order</button>`);   // b312; b458 Universal only
   cols[2].push(`<button class="btn" data-act="partners">🤝 Consignment Books</button>`);
   /* The books are arranged, hidden and shown on the shelf itself (⇅ Arrange),
      so Edit Book Display is no longer in the menu (practice b248, live b250). */
@@ -7374,6 +7389,9 @@ const SN_SECTIONS = [
   {key:'foot',    icon:'⬇', label:()=>'Foot of the menu (no heading)', solo:true, foot:true, acts:['signout','snpin']}
 ] : []);
 const SN_TOP_FIRST = ['top'];
+const SN_PRACTICE_SOLO = {key:'practicesolo', icon:'🧪', label:()=>'Practice', solo:true, acts:['practice']};
+/* b458: the menu items hidden for now (Reorganize Menu › Hidden). */
+const menuHidden = () => { const h = STATE && STATE.menuOrder && STATE.menuOrder.hidden; return Array.isArray(h) ? h : []; };
 /* The sections and their items in the order Universal arranged them (b283,
    Reorganize Menu): a section's listed items first, in that order, then any
    of its own not moved elsewhere; sections not listed keep their places after. */
@@ -7417,7 +7435,12 @@ function menuOrderModal(){
        section left with nothing is not listed. */
     || (a==='prices' && !CHANGE_PRICES_ON) || (a==='eventprices' && CHANGE_PRICES_ON) || (a==='whoami' && SIDE_NAV && !MO_ALL_ON)
     || (a==='activity' && !ACT_SIDE_ON) || (a==='mytodoadd' && !mayMyTodo()) || (a==='myexpenses' && !(ME && FIN_ON));
-  const M = snOrdered().map(x=>({key:x.sec.key, label:x.sec.label(), icon:x.sec.icon, acts:x.acts.filter(a=>!gone(a))})).filter(x=>x.acts.length);
+  const HID = new Set(menuHidden());
+  const M = snOrdered().map(x=>({key:x.sec.key, label:x.sec.label(), icon:x.sec.icon, acts:x.acts.filter(a=>!gone(a) && !HID.has(a))})).filter(x=>x.acts.length);
+  /* b458: where each item goes back to when shown again (its section in the app's own order). */
+  const home = {}; SN_SECTIONS.forEach(x=>(x.acts||[]).forEach(a=>{ home[a] = x.key; }));
+  const hidRows = [...HID].filter(a=>!gone(a));
+  const keepHid = [...HID].filter(a=>gone(a));   // hidden things this screen does not list stay hidden
   /* Each item named as the menu itself shows it (b314, Gita: "Reorganize Menu
      should always reflect the current menu offerings and nothing else"). A
      place's own items read differently at each level, so they keep one name. */
@@ -7427,11 +7450,16 @@ function menuOrderModal(){
     if(ic && t) shownAs[snKey(b.outerHTML)] = [ic.textContent, t.textContent.trim()]; });
   const name = a => MO_NAMES[a] || shownAs[a] || SN_ITEMS[a] || ['•', a];
   openModal(`${mHead('Reorganize Menu')}<div class="m-body">
-      <div class="hint">Drag a section by its heading, or an item by its row, to where it should go, into any section. The menu changes for everyone once you save. Each person still sees only the items their access allows.</div>
+      <div class="hint">Drag a section by its heading, or an item by its row, to where it should go, into any section. Tap Hide to take an item off the menu for now; it waits under Hidden until you Show it. The menu changes for everyone once you save. Each person still sees only the items their access allows.</div>
       <div id="moList" class="mo-list">${M.map(sec=>`<div class="mo-sec" data-sec="${esc(sec.key)}">
           <div class="mo-sh mo-grab" data-drag="sec"><span class="mo-h" aria-hidden="true">⠿</span><span class="mo-t">${sec.icon} ${esc(sec.label)}</span></div>
-          <div class="mo-items">${sec.acts.map(a=>`<div class="mo-row mo-grab" data-drag="row" data-a="${esc(a)}"><span class="mo-h" aria-hidden="true">⠿</span><span class="mo-t">${name(a)[0]} ${esc(name(a)[1])}</span></div>`).join('')}</div>
-        </div>`).join('')}</div>
+          <div class="mo-items">${sec.acts.map(a=>moRowHTML(a, name(a), home[a] || sec.key)).join('')}</div>
+        </div>`).join('')}
+        <div class="mo-sec mo-hidsec" data-sec="__hidden">
+          <div class="mo-sh"><span class="mo-t">🙈 Hidden for now</span></div>
+          <div class="mo-items">${hidRows.map(a=>moRowHTML(a, name(a), home[a] || 'dev')).join('')}</div>
+          <div class="mo-hidnote hint">Nobody sees these on the menu. Drag one out, or tap Show.</div>
+        </div></div>
       <div class="err" id="modalErr"></div></div>
     <div class="m-foot"><button type="button" class="btn btn-ghost btn-sm" id="moReset">Back to the original order</button>
       <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
@@ -7439,15 +7467,38 @@ function menuOrderModal(){
   moDrag($('#moList'));
   const save = order => commit({action:'setMenuOrder', order}, st=>{ st.menuOrder = order; },
     order ? 'Menu arranged' : 'Menu back to its original order');
+  // b458: Hide moves a row under Hidden; Show puts it back at the foot of its own section.
+  $('#moList').addEventListener('click', e=>{
+    const b = e.target.closest('.mo-hb'); if(!b) return;
+    const row = b.closest('.mo-row'), hidSec = $('#moList .mo-hidsec .mo-items');
+    if(row.closest('.mo-hidsec')){
+      const to = $(`#moList .mo-sec[data-sec="${row.dataset.home}"] .mo-items`) || $('#moList .mo-sec:not(.mo-hidsec) .mo-items');
+      if(to) to.appendChild(row);
+    }else hidSec.appendChild(row);
+    moHideLabels();
+  });
+  moHideLabels();
   $('#moSave').addEventListener('click', ()=>{
-    const secs = [...document.querySelectorAll('#moList .mo-sec')], items = {};
+    // Reorganize Menu itself never hides: it is how things are shown again.
+    const mo = $('#moList .mo-hidsec .mo-row[data-a="menuorder"]');
+    if(mo){ const to = $(`#moList .mo-sec[data-sec="${mo.dataset.home}"] .mo-items`) || $('#moList .mo-sec:not(.mo-hidsec) .mo-items'); if(to) to.appendChild(mo); }
+    const secs = [...document.querySelectorAll('#moList .mo-sec:not(.mo-hidsec)')], items = {};
     secs.forEach(x=>{ items[x.dataset.sec] = [...x.querySelectorAll('.mo-row')].map(r=>r.dataset.a); });
-    save({sections: secs.map(x=>x.dataset.sec), items}); closeModal();
+    const hidden = [...document.querySelectorAll('#moList .mo-hidsec .mo-row')].map(r=>r.dataset.a).concat(keepHid);
+    save(Object.assign({sections: secs.map(x=>x.dataset.sec), items}, hidden.length ? {hidden} : {})); closeModal();
   });
   $('#moReset').addEventListener('click', ()=>{
-    if(!confirm('Put the menu back to the app’s own order, for everyone?')) return;
-    save(null); closeModal();
+    if(!confirm('Put the menu back to the app’s own order, for everyone? Hidden items stay hidden.')) return;
+    save(HID.size ? {sections:[], items:{}, hidden:[...HID]} : null); closeModal();
   });
+}
+/* One row of Reorganize Menu (b458: with Hide / Show). */
+function moRowHTML(a, nm, home){
+  return `<div class="mo-row mo-grab" data-drag="row" data-a="${esc(a)}" data-home="${esc(home)}"><span class="mo-h" aria-hidden="true">⠿</span><span class="mo-t">${nm[0]} ${esc(nm[1])}</span>${a==='menuorder' ? '' : '<button type="button" class="btn btn-ghost btn-sm mo-hb">Hide</button>'}</div>`;
+}
+function moHideLabels(){
+  document.querySelectorAll('#moList .mo-row .mo-hb').forEach(b=>{ b.textContent = b.closest('.mo-hidsec') ? 'Show' : 'Hide'; });
+  const hs = document.querySelector('#moList .mo-hidsec'); if(hs) hs.classList.toggle('mo-empty', !hs.querySelector('.mo-row'));
 }
 /* Dragging in Reorganize Menu: one pointer (mouse, finger or pen) picks the
    section or row up, a gap the same height shows where it will land, and it
@@ -7479,6 +7530,7 @@ function moDrag(list){
     D.raf = requestAnimationFrame(scroll);
   };
   list.addEventListener('pointerdown', e=>{
+    if(e.target.closest('.mo-hb')) return;   // b458: the Hide / Show button is a tap, not a drag
     const h = e.target.closest('.mo-grab'); if(!h || e.button>0) return;
     const el = h.dataset.drag==='sec' ? h.closest('.mo-sec') : h;
     const r = el.getBoundingClientRect();
@@ -7502,7 +7554,7 @@ function moDrag(list){
     cancelAnimationFrame(D.raf);
     D.gap.parentNode.insertBefore(D.el, D.gap); D.gap.remove();
     D.el.removeAttribute('style'); D.el.classList.remove('mo-lift'); document.body.classList.remove('mo-dragging');
-    D = null;
+    D = null; moHideLabels();
   };
   list.addEventListener('pointerup', drop); list.addEventListener('pointercancel', drop);
 }
@@ -7581,7 +7633,7 @@ function renderSideNav(fams){
   if(ME && STATE && !byKey.curopts) byKey.curopts = `<button class="btn" data-act="curopts">💱 Currency Options</button>`;
   delete byKey.curshow; delete byKey.promcur;
   /* b386 (practice): the shared book order, a region or the whole season trickling down. Universal only (the server allows reorderBooks to admins). */
-  if(BOOK_ORDER_ON && isAdmin() && !byKey.bookorder) byKey.bookorder = `<button class="btn" data-act="bookorder">⇅ Book Order</button>`;
+  if(BOOK_ORDER_ON && mayOrderBooks() && !byKey.bookorder) byKey.bookorder = `<button class="btn" data-act="bookorder">⇅ Book Order</button>`;
   if(WHMOVE_ON && isAdmin() && ME && !byKey.whmove) byKey.whmove = `<button class="btn" data-act="whmove">⇢ ${WHMOVE_REG_ON ? 'Transfer Sales' : 'Transfer Sales to an Event'}</button>`;
   // Dates & Repeats (b255): for now, to fill in the places made before dates were asked.
   if(FIN_ON && isUniv() && ME && !byKey.placedates) byKey.placedates = `<button class="btn" data-act="placedates">📅 Dates &amp; Repeats</button>`;
@@ -7615,6 +7667,12 @@ function renderSideNav(fams){
      "We don't need 'Go to Sales Portal' in the menu now"). */
   const leave = '';
   delete byKey.finleave;
+  /* b458 (Gita): App Development is the App Developer's. Universal keeps everything else. */
+  if(!isDev()){ DEV_ITEMS.forEach(k=>{ delete byKey[k]; });
+    if(EDIT_WORDING){ EDIT_WORDING = false; try{ localStorage.removeItem('tbs_edit_wording'); lblBodyClass(); }catch(e){} } }
+  /* b458 (Gita: "a hide function on the menu, for those things that maybe we want for the future but
+     aren't relevant now"): what Reorganize Menu hid is gone from everyone's menu until it is shown again. */
+  menuHidden().forEach(k=>{ if(k!=='menuorder') delete byKey[k]; });
   // The Inventory role (b360): its books and Reconcile, and the usual Profile / Support / Sign Out.
   if(invOnly()) Object.keys(byKey).forEach(k=>{ if(!INV_MENU.has(k) && !/^(signout|org|whoami)$/.test(k)) delete byKey[k]; });
   /* b434 (Gita, 17 Dec 12:03 IST: "With the undo and redo buttons in the headline bar, you can move
@@ -7680,7 +7738,15 @@ function snRenderAll(nav, byKey, famOf, meName, hadAct){
     if(k==='whoami' && sec!=='me') return r.replace(/<span class="sn-t">[^<]*<\/span>/, `<span class="sn-t">${meName}</span>`);
     return r;
   };
-  const ordered = snOrdered(), allActs = new Set(ordered.flatMap(x=>x.acts));
+  let ordered = snOrdered();
+  /* b458 (Gita): "For everyone else, make Practice its own option on the menu" (an App Developer
+     keeps it in App Development, wherever Reorganize Menu put it). Before Support. */
+  if(!isDev() && byKey.practice){
+    ordered = ordered.map(x=>({sec:x.sec, acts:x.acts.filter(a=>a!=='practice')}));
+    const at = ordered.findIndex(x=>x.sec.key==='support' || x.sec.foot);
+    ordered.splice(at<0 ? ordered.length : at, 0, {sec:SN_PRACTICE_SOLO, acts:['practice']});
+  }
+  const allActs = new Set(ordered.flatMap(x=>x.acts));
   const secs = ordered.map(({sec, acts})=>{
     const keys = acts.filter(k=>byKey[k]).concat(sec.fam ? Object.keys(byKey).filter(k=>famOf[k]===sec.fam && !allActs.has(k)) : []);
     return {sec, rows: keys.map(k=>row(k, sec.key)).filter(Boolean)};
@@ -23431,6 +23497,7 @@ function stockTitleKey(b){ return bookLang(b).base.trim().toLowerCase() + '|' + 
    title sits together. Titles never placed keep the region's order behind. */
 const STOCK_ORDER = {
   get(){
+    if(!mayOrderBooks()) return [];
     if(typeof ME!=='undefined' && ME && ME.prefs){ const v = ME.prefs.stockOrder; return Array.isArray(v) ? v : []; }
     try{ const v = JSON.parse(localStorage.getItem('tbs_stock_order')||'[]'); return Array.isArray(v) ? v : []; }catch(e){ return []; }
   },
@@ -25469,6 +25536,7 @@ function secHeads(g){
   });
 }
 function arrangeUI(){
+  if(ARRANGE && !mayOrderBooks()) ARRANGE = '';   // b458: Universal only
   const grids = bookGrids();
   grids.forEach(g=>{ try{ secHeads(g); }catch(e){} });
   grids.forEach(g=>{
@@ -25497,7 +25565,7 @@ function arrangeUI(){
   document.querySelectorAll('.panel').forEach(p=>{
     const h = p.querySelector(':scope > h2'); if(!h) return;
     let b = h.querySelector('.arr-tg');
-    if(!grids.some(g=>p.contains(g))){ if(b) b.remove(); return; }
+    if(!grids.some(g=>p.contains(g)) || !mayOrderBooks()){ if(b) b.remove(); return; }
     if(!b){
       b = document.createElement('button'); b.type = 'button'; b.className = 'view-tg arr-tg no-edit'; b.dataset.act = 'arrange';
       const tg = h.querySelector('.view-tg:not(.arr-tg)');
@@ -25521,7 +25589,7 @@ function arrangeUI(){
     ${canHideHere() ? `<button type="button" class="btn btn-ghost btn-sm" data-act="arrhidden">Hidden here${hiddenHere().size?' ('+hiddenHere().size+')':''}</button>` : ''}
     ${MY_ORDER.get().length ? '<button type="button" class="btn btn-ghost btn-sm" data-act="arrreset">Use the shared order</button>' : ''}
     <button type="button" class="btn btn-ghost btn-sm" data-act="arraz">Reset</button>
-    ${TITLES_ON && BOOK_ORDER_ON && isAdmin() ? '<button type="button" class="btn btn-ghost btn-sm" data-act="bookorder">⇅ Book Order</button>' : ''}
+    ${TITLES_ON && BOOK_ORDER_ON && mayOrderBooks() ? '<button type="button" class="btn btn-ghost btn-sm" data-act="bookorder">⇅ Book Order</button>' : ''}
     <button type="button" class="btn btn-primary btn-sm" data-act="arrange">Done</button>`;
 }
 /* The new order of the titles on this shelf, folded into the whole catalogue:

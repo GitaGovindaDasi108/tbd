@@ -7,6 +7,10 @@
 
 /* The ten roles, highest first, with the kind of place each is tied to. */
 export const ROLES = {
+  /* b458 (Gita, 17 Dec): App Developer = Universal and the App Development menu
+     (Edit Wording, Reorganize Menu, Permissions, View as, Dates & Repeats, Bring from Practice).
+     Only the owner, or another App Developer, gives it. */
+  AD: { name: 'App Developer',      kind: 'all',    rank: 6 },
   U:  { name: 'Universal',          kind: 'all',    rank: 5 },
   F:  { name: 'Finance',            kind: 'all',    rank: 4 },
   FA: { name: 'Finance Assistant',  kind: 'all',    rank: 4 },
@@ -21,22 +25,25 @@ export const ROLES = {
   EL: { name: 'Event Lead',         kind: 'event',  rank: 1 },
   S:  { name: 'Seller',             kind: 'event',  rank: 0 },
 };
-export const ROLE_ORDER = ['U', 'F', 'FA', 'AS', 'SL', 'SA', 'RL', 'RA', 'IN', 'EL', 'S'];
+/* Universal, or App Developer (which is Universal and more). */
+export const isU = r => r === 'U' || r === 'AD';
+export const ROLE_ORDER = ['AD', 'U', 'F', 'FA', 'AS', 'SL', 'SA', 'RL', 'RA', 'IN', 'EL', 'S'];
 
 /* Which roles each role may give (section 3): any role below its own, and a
    lead its own level's assistant. Assistants and Finance give none. */
 const GIVES = {
-  U:  ROLE_ORDER.slice(),
+  AD: ROLE_ORDER.slice(),
+  U:  ROLE_ORDER.filter(r => r !== 'AD'),
   SL: ['SA', 'RL', 'RA', 'IN', 'EL', 'S'],
   RL: ['RA', 'IN', 'EL', 'S'],
   EL: ['S'],
 };
 /* Who may see the people with roles in their reach (assistants see, not change). */
-const SEES_PEOPLE = { U: 1, SL: 1, SA: 1, RL: 1, RA: 1, EL: 1 };
+const SEES_PEOPLE = { AD: 1, U: 1, SL: 1, SA: 1, RL: 1, RA: 1, EL: 1 };
 
 /* Until Stage 2 enforces every rule, a role works through the nearest
    permission set the app already had — never a wider one (PERMISSIONS.md §6). */
-const WORKS_AS = { U: 'admin', RL: 'coordinator', EL: 'seller', S: 'seller' };
+const WORKS_AS = { AD: 'admin', U: 'admin', RL: 'coordinator', EL: 'seller', S: 'seller' };
 
 export function indexPlaces(pl) {
   const seasons = {}, regions = {}, events = {};
@@ -103,7 +110,7 @@ export function mayGive(P, myGrants, owner, role, placeId) {
   const kind = ROLES[role].kind;
   if (owner) return kind === 'all' ? !placeId : !!chain(P, kind, placeId);
   return myGrants.some(g => activeState(P, g).active && (GIVES[g.role] || []).indexOf(role) >= 0 &&
-    (kind === 'all' ? (g.role === 'U' && !placeId) : within(P, g, kind, placeId)));
+    (kind === 'all' ? (isU(g.role) && !placeId) : within(P, g, kind, placeId)));
 }
 
 /* May they take away grant `target`? The same people who could give it, and an
@@ -123,7 +130,7 @@ export function maySee(P, myGrants, owner, target) {
   if (owner) return true;
   return myGrants.some(g => {
     if (!SEES_PEOPLE[g.role] || !activeState(P, g).active) return false;
-    if (g.role === 'U') return true;
+    if (isU(g.role)) return true;
     const kind = (ROLES[target.role] || {}).kind;
     if (!kind || kind === 'all') return false;
     return within(P, g, kind, target.placeId);
@@ -237,7 +244,7 @@ export function sheetsWanted(grants, owners, files, optOf) {
   const opt = m => (optOf ? optOf(m) : 'all');
   const ownerSet = new Set((owners || []).map(lower).filter(Boolean));
   const editors = new Set(ownerSet);
-  (grants || []).forEach(g => { if (g.role === 'U') editors.add(lower(g.email)); });
+  (grants || []).forEach(g => { if (isU(g.role)) editors.add(lower(g.email)); });
   const out = {};
   (files || []).forEach(f => {
     if (!f || !f.id) return;
@@ -260,7 +267,7 @@ export function sheetsMarkOff(map, opt) {
   return map;
 }
 /** Does anyone with these roles get any spreadsheet at all? */
-export const seesSheets = grants => (grants || []).some(g => g.role === 'U' || SHEET_VIEW[g.role]);
+export const seesSheets = grants => (grants || []).some(g => isU(g.role) || SHEET_VIEW[g.role]);
 
 /* The Spreadsheet Links map (Code.gs driveMap_) cut down to one person's own
    files, without folders (they are not shared, so their links would not open). */

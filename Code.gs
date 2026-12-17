@@ -250,7 +250,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b454';
+var SERVER_BUILD = 'b458';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -3378,7 +3378,13 @@ function assertCashAllowed_(who, action, params, allowed) {
    Finance"): wording, menus, sections, links' keys, spreadsheets, merging
    payment types. Everything else on the sales side works as for Universal. */
 var ALL_SALES_NOT = { saveLabel: 1, setMenuOrder: 1, setSections: 1, setKey: 1, mergePayType: 1,
-  syncSheets: 1, setDriveFolder: 1, descriptionsSheet: 1, setSeasonFolder: 1, driveMap: 1 };
+  syncSheets: 1, setDriveFolder: 1, descriptionsSheet: 1, setSeasonFolder: 1, driveMap: 1,
+  // b458 (Gita): the order of the books is Universal's.
+  reorderBooks: 1 };
+/* App Development (b458, Gita: "App Developer will have access to the app developer menu"):
+   Edit Wording and Reorganize Menu, for App Developers. The Cloudflare server says who is one
+   (appDev on the trusted who); Google and the tests, which never say, are left as they were. */
+var APP_DEV_ONLY = { saveLabel: 1, setMenuOrder: 1 };
 
 /* The Inventory role (b360, Gita: "Inventory team can enter the books to be
    transferred back to the warehouse. In fact, they won't be able to see the
@@ -3396,6 +3402,7 @@ function assertAllowed_(who, action, params) {
   if (who.role === 'admin') {
     // All Sales (b354): every sales level, but not Universal's own setup.
     if (who.allSales && ALL_SALES_NOT[action]) throw new Error('That is for Universal only.');
+    if (who.appDev === false && APP_DEV_ONLY[action]) throw new Error('That is for App Developers only.');
     return;
   }
   if (who.role === 'invalid') {
@@ -7979,8 +7986,12 @@ function menuOrder_() {
 function doSetMenuOrder(p) {
   var key = function (x) { return String(x || '').replace(/[^a-z0-9_]/gi, '').slice(0, 40); };
   var o = p.order || null;
-  if (!o || !o.sections) { setMeta_('menuOrder', ''); return null; }
+  if (!o || (!o.sections && !(o.hidden && o.hidden.length))) { setMeta_('menuOrder', ''); return null; }
   var out = { sections: [], items: {} };
+  // b458 (Gita): items hidden from the menu for now (kept for the future), for everyone.
+  var hid = [];
+  (o.hidden || []).slice(0, 80).forEach(function (a) { a = key(a); if (a && a !== 'menuorder' && hid.indexOf(a) < 0) hid.push(a); });
+  if (hid.length) out.hidden = hid;
   (o.sections || []).slice(0, 40).forEach(function (k) { k = key(k); if (k && out.sections.indexOf(k) < 0) out.sections.push(k); });
   var seen = {};
   Object.keys(o.items || {}).slice(0, 40).forEach(function (sk) {
