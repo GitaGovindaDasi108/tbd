@@ -63,7 +63,7 @@ export function makeAuth({ exec, clientId, adminEmails, fetchImpl, now, certsUrl
   /* Universal: an owner, or holding the Universal role. (Never closes.) */
   const isAdmin = email => {
     email = String(email || '').toLowerCase();
-    return !!email && (isOwner(email) || grantsOf(email).some(g => g.role === 'U' || g.role === 'AD'));
+    return !!email && (isOwner(email) || grantsOf(email).some(g => g.role === 'U' || g.role === 'AD' || g.role === 'LL'));   // b461: Logistics Lead
   };
   /* App Developer (b458): the owner, or holding the App Developer role. */
   const isDev = email => {

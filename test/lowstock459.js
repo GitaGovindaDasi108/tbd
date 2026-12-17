@@ -42,6 +42,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   await O({ action: 'createRegion', regionId: 'rg_it', whLoc: 'wh_it', name: 'Italy', currencies: 'EUR,USD', season: SA });
   await O({ action: 'peopleAdd', email: 'rasika@example.com', name: 'Rasika Mataji', role: 'U', placeId: '' });
   await O({ action: 'peopleAdd', email: 'rl@example.com', name: 'Rocco', role: 'RL', placeId: 'rg_it' });
+  await O({ action: 'peopleAdd', email: 'madhu@example.com', name: 'Madhu Krishna', role: 'LL', placeId: '' });
   const st = (await O({ action: 'getState', season: 'HQ' })).state;
   const [a, b, c] = st.books.filter(x => !x.partnerId).map(x => x.id);
   const name = id => st.books.find(x => x.id === id).name;
@@ -54,8 +55,11 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
 
   let info = await O({ action: 'lowStockInfo' });
   t.push(['the window opens with 250 and 150 (' + (info.error || 'ok') + ')', info.ok && info.result.review === 250 && info.result.critical === 150 && info.result.where === 'Delhi Warehouse']);
-  t.push(['…Review goes to Gita, Critical to Gita and Rasika until it is saved', info.ok && info.result.reviewTo.join() === 'owner@example.com'
-    && info.result.critTo.sort().join() === 'owner@example.com,rasika@example.com']);
+  t.push(['…Review goes to Gita and Madhu (Logistics Lead), Critical to them and Rasika until it is saved', info.ok && info.result.reviewTo.sort().join() === 'madhu@example.com,owner@example.com'
+    && info.result.critTo.sort().join() === 'madhu@example.com,owner@example.com,rasika@example.com']);
+  const md = await sessionOf('madhu@example.com', 'Madhu Krishna');
+  t.push(['b461: a Logistics Lead has Universal access (opens the window)', (await ask({ s: md, action: 'lowStockInfo' })).ok]);
+  t.push(['b461: …and sees both alerts in the bell', (await notes(md)).filter(n => n.group === 'alert').length === 2]);
   t.push(['…it lists the titles at Delhi only, fewest first', info.ok && info.result.titles.map(x => x.id).join() === [c, b, a].join() && info.result.titles[0].level === 'crit' && info.result.titles[1].level === 'rev' && info.result.titles[2].level === '']);
   t.push(['only Universal may open it', !(await ask({ s: rl, action: 'lowStockInfo' })).ok]);
 
@@ -68,7 +72,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   // The first check emails what is already low: one email per level to each of its people.
   clock += 6 * 60 * 1000; await take();
   const subj = m => m.to + ' | ' + m.subject;
-  t.push(['emails: ' + mailed.map(subj).join(' ; '), mailed.length === 3
+  t.push(['emails: ' + mailed.map(subj).join(' ; '), mailed.length === 5 && mailed.filter(m => m.to === 'madhu@example.com').length === 2
     && mailed.some(m => m.to === 'owner@example.com' && m.subject === 'Critical low stock: ' + name(c) + ': 100 left at Delhi Warehouse')
     && mailed.some(m => m.to === 'rasika@example.com' && /Critical low stock/.test(m.subject))
     && mailed.some(m => m.to === 'owner@example.com' && m.subject === 'Review stock: ' + name(b) + ': 200 left at Delhi Warehouse')]);
@@ -80,8 +84,8 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   await O({ action: 'adjustStockBulk', location: 'wh_hq', items: [{ bookId: b, delta: -60 }, { bookId: a, delta: -160 }], override: true, season: 'HQ' });
   clock += 6 * 60 * 1000; await take();
   const crit = mailed.filter(m => /Critical/.test(m.subject));
-  t.push(['a title falling to Critical is emailed to both: ' + mailed.map(subj).join(' ; '), crit.length === 2
-    && crit.every(m => /: 140 left at Delhi/.test(m.subject) && /Already under 150:/.test(m.body)) && mailed.some(m => m.to === 'owner@example.com' && /Review stock: .*240 left/.test(m.subject)) && mailed.length === 3]);
+  t.push(['a title falling to Critical is emailed to both: ' + mailed.map(subj).join(' ; '), crit.length === 3
+    && crit.every(m => /: 140 left at Delhi/.test(m.subject) && /Already under 150:/.test(m.body)) && mailed.some(m => m.to === 'owner@example.com' && /Review stock: .*240 left/.test(m.subject)) && mailed.length === 5]);
 
   // Restocked, then low again: emailed again.
   mailed = [];
