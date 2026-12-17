@@ -87,6 +87,25 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   r = await E({ action: 'stockRequest', id: 'w4', location: 'ev_rome', toRegion: 'rg_it', items: { [book]: 1 } });
   t.push(['a request with no person still goes to the region\'s leads', r.ok && (await notes(R)).some(n => n.key === 'stk:w4')]);
 
+  // b435: the asker hears back, and sees their own requests by state.
+  const en = await notes(E);
+  t.push(['Elena is told Rocco sent it', en.some(n => n.key === 'ans:w2:sent' && n.group === 'ans' && n.text === 'Rocco has sent the 5 Books you requested.')]);
+  let mine = ((await E({ action: 'notices' })).result || {}).mine || [];
+  const m2 = mine.find(x => x.id === 'w2') || {};
+  t.push(['her own requests, one line each (' + m2.text + ')', m2.text === 'You requested 5 Books from Rocco.' && m2.status === 'sent' && m2.lines.length >= 3]);
+  await E({ action: 'setMyPref', key: 'mail', value: 'req' });
+  await E({ action: 'stockRequest', id: 'w5', location: 'ev_rome', toRegion: 'rg_it', toPerson: 'rl@example.com', items: { [book]: 1 } });
+  await ask({ action: 'mailTake', secret: 'sh', max: 10 });
+  await R({ action: 'stockRequestSet', id: 'w5', status: 'declined', answer: 'None left' });
+  const box = (await ask({ action: 'mailTake', secret: 'sh', max: 10 })).result || [];
+  const em = box.find(x => x.to === 'el@example.com') || {};
+  t.push(['a declined request is emailed to her (' + em.subject + ')', em.subject === 'Rocco has declined your request for 1 Book.' && /Their answer: “None left”/.test(em.body)]);
+  t.push(['…with a link straight to it', /#req=ans%3Aw5%3Adeclined/.test(em.body || '')]);
+  await E({ action: 'stockRequest', id: 'w6', location: 'ev_rome', toRegion: 'rg_it', toPerson: 'rl@example.com', items: { [book]: 1 } });
+  await E({ action: 'stockRequestSet', id: 'w6', status: 'withdrawn' });
+  mine = ((await E({ action: 'notices' })).result || {}).mine || [];
+  t.push(['withdrawn, active and resolved are told apart', (mine.find(x => x.id === 'w6') || {}).status === 'withdrawn' && (mine.find(x => x.id === 'w5') || {}).status === 'declined' && (mine.find(x => x.id === 'w4') || {}).status === 'open']);
+
   let fails = 0;
   t.forEach(([name, ok]) => { if (!ok) fails++; console.log((ok ? '  ✓ ' : '  ✗ ') + name); });
   console.log(fails ? fails + ' FAILED' : 'stockpeople433: all ' + t.length + ' passed');

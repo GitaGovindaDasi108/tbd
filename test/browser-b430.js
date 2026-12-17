@@ -111,7 +111,7 @@ const SHOT = process.env.SHOT || '/tmp';
     // A tap on a notification opens the app at #bell: the bell opens.
     await page.evaluate(() => closeModal());
     await page.evaluate(() => { location.hash = 'bell'; }); await page.waitForTimeout(500);
-    t.push([vp.tag + ': opening the app at #bell opens the bell', await page.evaluate(() => !!document.getElementById('ntBody') && location.hash === '')]);
+    t.push([vp.tag + ': opening the app at #bell opens the bell', await page.evaluate(() => bellOpen() && location.hash === '')]);
     t.push([vp.tag + ': no page errors (' + errors.slice(0, 2) + ')', !errors.length]);
     await page.close();
   }
