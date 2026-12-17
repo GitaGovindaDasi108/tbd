@@ -2977,7 +2977,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b454</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b455</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -6143,7 +6143,7 @@ function instBind(owed, existing){
     else if(existing.dates.length > 1){ $('#instAmt').value = existing.amt || ''; box.dataset.keep = existing.dates.join(','); }
     box.querySelector('.inst-link').hidden = !existing.token;
   } else {
-    $('#instCt').value = whoAmI() || '';
+    $('#instCt').value = (ME && ME.name) || whoAmI() || '';
     const ph = ME && ME.prefs && ME.prefs.contact && ME.prefs.contact.phone; if(ph) $('#instCtPh').value = ph;
   }
   function plan(){
@@ -6226,7 +6226,7 @@ function receiveAsReceiver(n){
     if(!items.length){ ov.querySelector('[data-rcerr]').textContent = 'Type how many arrived.'; return; }
     b.disabled = true;
     try{
-      await post({action:'receiveShipment', shipId:n.id, items, note:'Counted and received by ' + (whoAmI() || 'the receiver'), opId:newOpId()});
+      await post({action:'receiveShipment', shipId:n.id, items, note:'Counted and received by ' + ((ME && ME.name) || whoAmI() || 'the receiver'), opId:newOpId()});
       ov.remove(); toast('Marked received'); noteGone(n.key); pull().catch(()=>{});
     }catch(err){ b.disabled = false; ov.querySelector('[data-rcerr]').textContent = err.message || String(err); }
   });
