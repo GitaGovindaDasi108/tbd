@@ -1177,6 +1177,8 @@ function handle(e) {
         case 'setFulfilBy':      result = doSetFulfilBy(params, who); break;
         case 'stockRequest':     result = doStockRequest(params, who); break;
         case 'stockRequestSet':  result = doStockRequestSet(params, who); break;
+        case 'supportRequest':   result = doSupportRequest(params, who); break;
+        case 'supportSet':       result = doSupportSet(params, who); break;
         case 'fulfilRemote':     result = doFulfilRemote(params, who); break;
         case 'transferExternal':  doTransferExternal(params);  break;
         case 'editSale':         doEditSale(params);         break;
@@ -2789,6 +2791,11 @@ function doSendShipment(p) {
   dbAddCols_('_shipments', ['toLoc']);
   // b356 (Gita): who receives a shipping company's books, and the boxes they travel in.
   dbAddCols_('_shipments', ['receiver', 'receiverPhone', 'boxes']);
+  /* b455 (Gita 17 Dec): a receiver for every batch that travels, picked from the people in the app
+     (receiverId = their sign-in) or typed in; and who sent it, so a support request about it goes to them. */
+  var rcvId = String(p.receiverId || '').trim().toLowerCase().slice(0, 200);
+  if (rcvId && !/^[^@\s]+@[^@\s]+$/.test(rcvId)) rcvId = '';
+  if (rcvId || _meEmail) dbAddCols_('_shipments', ['receiverId', 'sentBy', 'sentById']);
   var rowS = { shipId: shipId, fromRegion: fromRegion, toRegion: toRegion, mode: mode,
     receiver: String(p.receiver || '').trim().slice(0, 80), receiverPhone: String(p.receiverPhone || '').trim().slice(0, 40),
     boxes: shipBoxesClean_(p.boxes),
@@ -2797,6 +2804,12 @@ function doSendShipment(p) {
     eta: p.eta ? new Date(p.eta) : '', note: String(p.note || '').trim(),
     status: 'IN_TRANSIT', createdAt: new Date(), arrivedAt: '', manifest: JSON.stringify(manifest),
     origin: String(p.origin || '').trim(), toLoc: toLoc };
+  if (rcvId) rowS.receiverId = rcvId;
+  if (_meEmail) { rowS.sentById = String(_meEmail).toLowerCase(); rowS.sentBy = String(_cashBy || '').slice(0, 60); }
+  /* Several couriers named in the first window (b455, Gita: "add couriers from the first protocol"):
+     the same list the Carriers window keeps, each with the books they carry. */
+  var cps = shipPartsClean_(p.parts, manifest);
+  if (cps.length) { dbAddCols_('_shipments', ['parts']); rowS.parts = JSON.stringify(cps); }
   dbInsert_('_shipments', rowS);
 
   items.forEach(function (it) {
@@ -3100,6 +3113,63 @@ function doSetShipParts(p) {
   markDirtyRegions_([ship.fromRegion, ship.toRegion]);
 }
 
+/* Couriers given in the transfer window itself (b455): [{carrier, phone, items}], each title's
+   copies no more than the batch holds. Fewer than two couriers is no list (the one courier is the batch's own). */
+function shipPartsClean_(list, manifest) {
+  if (!Array.isArray(list) || list.length < 2) return [];
+  var sum = {};
+  var out = list.slice(0, 20).map(function (x, i) {
+    var items = {};
+    Object.keys((x && x.items) || {}).forEach(function (b) {
+      var q = Math.max(0, Math.round(Number(x.items[b]) || 0)); b = String(b).slice(0, 60);
+      if (q > 0 && manifest[b]) { items[b] = q; sum[b] = (sum[b] || 0) + q; }
+    });
+    return { id: 'cp' + i + '_' + Utilities.getUuid().slice(0, 6), carrier: String((x && x.carrier) || '').trim().slice(0, 80),
+             phone: String((x && x.phone) || '').trim().slice(0, 40), items: items, at: '', by: '' };
+  }).filter(function (x) { return x.carrier; });
+  Object.keys(sum).forEach(function (b) {
+    if (sum[b] > manifest[b]) throw new Error('More copies of ' + bookName_(b) + ' are given to couriers (' + sum[b] + ') than are being sent (' + manifest[b] + ').');
+  });
+  return out.length >= 2 ? out : [];
+}
+
+/* The person a batch was given to receive (b455): by their sign-in, or (typed in before they joined
+   the app) by their name, so someone who registers later still finds it on their To Do. */
+function isShipReceiver_(x, email, name) {
+  if (!x) return false;
+  email = String(email || '').toLowerCase();
+  if (x.receiverId) return !!email && x.receiverId === email;
+  var f = function (t) { return String(t || '').toLowerCase().replace(/\s+/g, ' ').trim(); };
+  return !!x.receiver && !!f(name) && f(x.receiver) === f(name);
+}
+/* What a person has been given to receive (b455, Gita: "When XXX books arrive from Delhi, count them,
+   and then mark them as received."). Read only. */
+function receiverNotices_(email, name) {
+  var onShip = {}, left = {};
+  objectsOf_('_inventory').forEach(function (i) {
+    var l = String(i.location), q = Number(i.qty) || 0;
+    onShip[l] = (onShip[l] || 0) + q;
+    if (q > 0) (left[l] = left[l] || {})[String(i.bookId)] = q;
+  });
+  var out = [];
+  shipmentsAll_().forEach(function (x) {
+    if (x.status === 'ARRIVED' || !(onShip[x.shipId] > 0) || !isShipReceiver_(x, email, name)) return;
+    var to = regionById_(x.toRegion); if (!to) return;
+    var loc = x.toLoc || to.whLoc, n = onShip[x.shipId];
+    var from = x.fromRegion === OUTSIDE_ORIGIN ? (x.origin || '') : ((regionById_(x.fromRegion) || {}).name || '');
+    var t = x.createdAt ? new Date(x.createdAt).getTime() : 0;
+    var items = left[x.shipId] || {};
+    var lines = Object.keys(items).map(function (b) { return bookName_(b) + ' × ' + items[b]; });
+    lines.push('To: ' + placePath_(loc));
+    if (x.carrier) lines.push('Courier: ' + x.carrier + (x.phone ? ' ' + x.phone : ''));
+    if (x.sentBy) lines.push('Sent by: ' + x.sentBy);
+    out.push({ key: 'rcv:' + x.shipId, group: 'todo', kind: 'receive', loc: loc, at: isNaN(t) ? 0 : t, id: x.shipId, items: items,
+      season: to.seasonId || '', region: x.toRegion, event: loc !== to.whLoc ? loc : '', place: placePath_(loc), lines: lines,
+      text: 'When ' + n + (n === 1 ? ' book arrives' : ' books arrive') + (from ? ' from ' + from : '') + ', count them, and then mark them as received.' });
+  });
+  return out;
+}
+
 /* Receive some or all of a shipment. Anything not received stays in transit,
    so a porter who hands over half their bag is recorded honestly. */
 function doReceiveShipment(p) {
@@ -3392,6 +3462,18 @@ var INVENTORY_ACTIONS = { getState:1, ping:1, transferBulk:1, transferMulti:1, r
 
 /** Throws unless this role may run this action against this location. */
 function assertAllowed_(who, action, params) {
+  /* b455: the person a batch was given to receive marks it received, wherever their own roles are.
+     Only onto the place it was sent to. */
+  if (action === 'receiveShipment' && _meEmail) {
+    var rsh = shipmentById_(String(params.shipId || ''));
+    if (rsh && isShipReceiver_(rsh, _meEmail, _cashBy)) {
+      var rto = regionById_(rsh.toRegion);
+      params.toLoc = rsh.toLoc || (rto ? rto.whLoc : '');
+      return;
+    }
+  }
+  // b455: anyone signed in may ask for support, and answer what was asked of them (checked inside).
+  if ((action === 'supportRequest' || action === 'supportSet') && _meEmail) return;
   if (who.inventory && !INVENTORY_ACTIONS[action]) throw new Error('The Inventory role looks after the books only.');
   if (who.role === 'admin') {
     // All Sales (b354): every sales level, but not Universal's own setup.
@@ -4363,6 +4445,8 @@ function shipmentsAll_() {
                parts: bcList_(x.parts),
                // b356: who receives a shipping company's books; the itemized boxes (practice).
                receiver: String(x.receiver || ''), receiverPhone: String(x.receiverPhone || ''),
+               receiverId: String(x.receiverId || '').toLowerCase(),          // b455: the receiver's sign-in, when picked from the app's people
+               sentBy: String(x.sentBy || ''), sentById: String(x.sentById || '').toLowerCase(),
                boxes: bcList_(x.boxes) };
     });
 }
@@ -4423,7 +4507,7 @@ var TABLE_KEYS_ = {
   _holders: ['holderId'], _shipments: ['shipId'], _regions: ['regionId'],
   _seasons: ['seasonId'], _prices: ['regionId', 'bookId', 'cur'], _events: ['eventId'],
   _inventory: ['location', 'bookId'], _sales: ['saleId'], _cash: ['id'], _org: ['id'],
-  _stockmoves: ['id'], _activity: ['id'], _handovers: ['id'], _mismatches: ['id'], _recon: ['id'], _stockreqs: ['id'],
+  _stockmoves: ['id'], _activity: ['id'], _handovers: ['id'], _mismatches: ['id'], _recon: ['id'], _stockreqs: ['id'], _support: ['id'],
   _expenses: ['id']          // b238: kept by the server (server/src/expenses.js), never written here
 };
 
@@ -11191,6 +11275,19 @@ function describe_(action, p, result, moves, who) {
       if (sr.toRegion) regions[String(sr.toRegion)] = 1;
       break;
     }
+    case 'supportRequest': {
+      var su = supportAll_().filter(function (x) { return x.id === String(result || p.id || ''); })[0] || {};
+      d = { text: 'Asked ' + (su.toName || 'someone') + ' for help' + (su.catName ? ' (' + su.catName + ')' : '') + (su.text ? ': “' + su.text.slice(0, 120) + '”' : ''), undo: null };
+      if (su.loc) locs[String(su.loc)] = 1;
+      break;
+    }
+    case 'supportSet': {
+      var sv = supportAll_().filter(function (x) { return x.id === String(p.id || ''); })[0] || {};
+      var sverb = { done: 'Fulfilled', declined: 'Denied', withdrawn: 'Withdrew', passed: 'Passed on' }[String(p.status)] || 'Answered';
+      d = { text: sverb + ' a support request from ' + (sv.by || 'someone') + (sv.text ? ': “' + sv.text.slice(0, 120) + '”' : ''), undo: null };
+      if (sv.loc) locs[String(sv.loc)] = 1;
+      break;
+    }
     case 'fulfilRemote': {
       var fr = saleRowById_(p.remoteSaleId), fro = fr ? fr.o : {};
       d = { text: 'Fulfilled a pre-order for ' + placePath_(fro.location) + ': ' + bookName_(String(fro.bookId || '')) +
@@ -12312,6 +12409,104 @@ function stockReqChange_(r, p, who) {
 function stockReqText_(r) {
   var parts = Object.keys(r.items || {}).map(function (b) { return bookName_(b) + ' ×' + r.items[b]; });
   return parts.join(', ') + (r.note ? (parts.length ? ' — ' : '') + '“' + r.note + '”' : '');
+}
+
+/* ---- Support requests (b455, practice first) ------------------------------
+   Gita (17 Dec): "There needs to be a 'Create support request' from any feature in the app. There
+   should be categories and people assigned to those categories. App-related requests go to Gita
+   Govinda. If I have an issue with a shipment, it is assigned to the sender of the shipment.
+   Financial questions to Rasika. If the app doesn't know, the person can choose the person who
+   they'd like to field the request."
+   One row per request. The person it goes to is checked by the server (core.js) against the
+   people in the app; answering changes that one row. */
+var SUPPORT_HEADERS = ['id','ts','cat','catName','toPerson','toName','text','where','loc','shipId','by','byId','status','answeredAt','answeredBy','answer','passedFrom'];
+function supportAll_() {
+  if (!dbHas_('_support')) return [];
+  var t = function (v) { var n = v ? new Date(v).getTime() : 0; return isNaN(n) ? 0 : n; };
+  return objectsOf_('_support').filter(function (r) { return r && r.id; }).map(function (r) {
+    return { id: String(r.id), at: t(r.ts), cat: String(r.cat || ''), catName: String(r.catName || ''),
+      toPerson: String(r.toPerson || '').toLowerCase(), toName: String(r.toName || ''), text: String(r.text || ''),
+      where: String(r.where || ''), loc: String(r.loc || ''), shipId: String(r.shipId || ''),
+      by: String(r.by || ''), byId: String(r.byId || '').toLowerCase(), status: String(r.status || 'open'),
+      answeredAt: t(r.answeredAt), answeredBy: String(r.answeredBy || ''), answer: String(r.answer || ''), passedFrom: String(r.passedFrom || '') };
+  });
+}
+function supportLines_(r) {
+  var lines = ['“' + r.text + '”'];
+  if (r.catName) lines.push('About: ' + r.catName);
+  if (r.where) lines.push('Asked from: ' + r.where);
+  if (r.loc && locLabel_(r.loc)) lines.push('Place: ' + placePath_(r.loc));
+  if (r.passedFrom) lines.push('Passed on by ' + r.passedFrom);
+  return lines;
+}
+function doSupportRequest(p) {
+  var id = String(p.id || '').replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 40);
+  if (!id) throw new Error('That request has no name; try again.');
+  if (!_meEmail) throw new Error('Sign in to send a support request.');
+  if (!dbHas_('_support')) dbCreate_('_support', SUPPORT_HEADERS);
+  if (supportAll_().some(function (r) { return r.id === id; })) return id;    // a resend
+  var to = String(p.toPerson || '').toLowerCase().slice(0, 200);
+  if (!to) throw new Error('Choose who should field this request.');
+  var text = String(p.text || '').trim().slice(0, 2000);
+  if (!text) throw new Error('Say what you need help with.');
+  var loc = String(p.loc || ''); if (loc && !locLabel_(loc)) loc = '';
+  dbAddCols_('_support', SUPPORT_HEADERS);
+  dbInsert_('_support', { id: id, ts: new Date(), cat: String(p.cat || '').slice(0, 40), catName: String(p.catName || '').slice(0, 80),
+    toPerson: to, toName: String(p.toName || '').slice(0, 80), text: text, where: String(p.where || '').slice(0, 120), loc: loc,
+    shipId: String(p.shipId || '').slice(0, 40), by: String(_cashBy || p.by || '').slice(0, 60), byId: String(_meEmail).toLowerCase(),
+    status: 'open', answeredAt: '', answeredBy: '', answer: '', passedFrom: '' });
+  return id;
+}
+/* Fulfilled (answered) or denied by the one asked; passed on to someone else; withdrawn by the asker. */
+function doSupportSet(p) {
+  var r = supportAll_().filter(function (x) { return x.id === String(p.id || ''); })[0];
+  if (!r) throw new Error('That request is no longer listed.');
+  var me = String(_meEmail || '').toLowerCase(), st = String(p.status || '');
+  if (['done', 'declined', 'withdrawn', 'passed'].indexOf(st) < 0) throw new Error('That answer is not known.');
+  if (st === 'withdrawn' ? me !== r.byId : me !== r.toPerson) {
+    throw new Error(st === 'withdrawn' ? 'Only the person who asked can withdraw it.' : 'Only ' + (r.toName || 'the person asked') + ' can answer it.');
+  }
+  if (r.status !== 'open') throw new Error('That request has already been ' + ({ done: 'fulfilled', declined: 'denied', withdrawn: 'withdrawn' }[r.status] || 'answered') + '.');
+  var by = String(_cashBy || '').slice(0, 60), answer = String(p.answer || '').trim().slice(0, 1000);
+  if (st === 'passed') {
+    var to = String(p.toPerson || '').toLowerCase().slice(0, 200);
+    if (!to || to === r.toPerson) throw new Error('Choose someone else to pass it to.');
+    dbUpdate_('_support', firstOnly_({ id: r.id }), { toPerson: to, toName: String(p.toName || '').slice(0, 80), passedFrom: by + (answer ? ': “' + answer + '”' : '') });
+    return r.id;
+  }
+  dbUpdate_('_support', firstOnly_({ id: r.id }), { status: st, answeredAt: new Date(), answeredBy: by, answer: answer });
+  return r.id;
+}
+/* What waits on one person (asked of them), and the answers to what they asked (30 days). */
+function supportNotices_(email, since) {
+  email = String(email || '').toLowerCase();
+  var out = [];
+  if (!email) return out;
+  supportAll_().forEach(function (r) {
+    if (r.status === 'open' && r.toPerson === email) {
+      out.push({ key: 'sup:' + r.id + (r.passedFrom ? ':' + r.toPerson : ''), group: 'req', kind: 'support', loc: r.loc, place: r.where || 'Support', season: '', at: r.at, id: r.id,
+        by: r.by, lines: supportLines_(r), text: (r.by || 'Someone') + ' has asked you for help' + (r.catName ? ' (' + r.catName + ')' : '') + '.' });
+    }
+    if (r.byId === email && (r.status === 'done' || r.status === 'declined') && r.answeredAt >= (since || 0)) {
+      var lines = ['You asked: “' + r.text + '”'];
+      if (r.answer) lines.push('Their answer: “' + r.answer + '”');
+      out.push({ key: 'ans:sup:' + r.id + ':' + r.status, group: 'ans', kind: 'answer', loc: r.loc, place: 'Support', season: '', at: r.answeredAt, id: r.id,
+        status: r.status, lines: lines,
+        text: (r.answeredBy || r.toName || 'They') + (r.status === 'done' ? ' has answered your support request.' : ' has declined your support request.') });
+    }
+  });
+  return out;
+}
+/* Their own support requests, for the bell's "Your requests" (b455). */
+function supportMine_(email) {
+  email = String(email || '').toLowerCase();
+  return supportAll_().filter(function (r) { return r.byId === email; }).map(function (r) {
+    var lines = supportLines_(r);
+    if (r.answer) lines.push((r.status === 'withdrawn' ? 'Why: “' : 'Their answer: “') + r.answer + '”');
+    return { id: 'sup:' + r.id, sup: true, at: r.at, status: r.status, to: r.toName, what: 'help',
+      lines: lines, answeredBy: r.answeredBy, answeredAt: r.answeredAt, changedAt: 0, location: r.loc,
+      text: 'You asked ' + (r.toName || 'someone') + ' for help' + (r.catName ? ' (' + r.catName + ')' : '') + '.' };
+  });
 }
 
 /* Everything waiting on one person, in one of their roles (who): what was

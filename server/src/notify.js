@@ -88,6 +88,13 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
           text: r.status === 'sent' ? who + ' has sent the ' + r.what + ' you requested.' : who + ' has declined your request for ' + r.what + '.' }]);
       });
     } catch (e) { console.log('notices answers: ' + e); }
+    // b455: batches they were given to receive (by sign-in, or by name if typed before they joined),
+    // support requests asked of them, and the answers to theirs (30 days).
+    try {
+      app.sheetMemoClear_(); app.setSeasonContext_('');
+      take(app.receiverNotices_(email, (() => { try { return auth.nameOf(email); } catch (e) { return ''; } })()));
+      take(app.supportNotices_(email, clock() - 30 * 864e5));
+    } catch (e) { console.log('notices receive/support: ' + e); }
     // Their reimbursement claims that Finance changed (b440, Modify), for 30 days.
     try {
       expenses.claimsChangedFor(email, clock() - 30 * 864e5).forEach(c => take([{ key: 'ans:x:' + c.id + ':' + c.at, group: 'ans', kind: 'answer', loc: '', place: 'Finance', season: '', at: c.at, id: c.id,

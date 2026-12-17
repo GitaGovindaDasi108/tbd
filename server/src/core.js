@@ -175,6 +175,54 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     return out;
   }
 
+  /* ---- People in the app, and support (b455) ----
+     Everyone who can use the app (an active role, or an owner): for the receiver of a
+     batch and the person who fields a support request. Name, sign-in and a short label. */
+  function directory() {
+    const P = places(), ROLES = people.ROLES, by = {};
+    const add = (email, name, label) => {
+      email = String(email || '').toLowerCase(); if (!email) return;
+      const r = by[email] || (by[email] = { email, name: name || email.split('@')[0], labels: [] });
+      if (label && r.labels.indexOf(label) < 0 && r.labels.length < 3) r.labels.push(label);
+    };
+    (auth.ownerList() || []).forEach(o => add(o, auth.nameOf(o), 'Universal'));
+    auth.allGrants().forEach(g => {
+      if (!people.activeState(P, g).active) return;
+      const pl = people.placeLabel(P, g.role, g.placeId);
+      add(g.email, g.name || g.googleName || '', (ROLES[g.role] || {}).name + (pl && (ROLES[g.role] || {}).kind !== 'all' ? ' · ' + pl : ''));
+    });
+    return Object.values(by).map(r => ({ email: r.email, name: r.name, label: r.labels.join(', ') }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }
+  /* The kinds of support request and who fields each (Universal changes them). "auto" ones
+     work out the person from what the request is about: a shipment's sender, the place's leads. */
+  const SUPPORT_DEFAULT = [
+    { id: 'app', name: 'App problem or question', who: 'owner' },
+    { id: 'ship', name: 'A shipment', who: 'sender' },
+    { id: 'fin', name: 'Money, payments or reimbursements', who: 'finance' },
+    { id: 'stock', name: 'Books and stock', who: 'leads' },
+    { id: 'other', name: 'Something else', who: 'choose' }];
+  function supportCats() {
+    let c = null; try { c = JSON.parse(kv.getProp('supportCats') || 'null'); } catch (e) {}
+    return Array.isArray(c) && c.length ? c : SUPPORT_DEFAULT;
+  }
+  /* Who fields a request of this kind, about this (a shipment, a place): nearest first. */
+  function supportPeople(cat, ctx) {
+    ctx = ctx || {};
+    const dir = directory(), byE = {}; dir.forEach(d => { byE[d.email] = d; });
+    const P = places(), out = [], seen = {};
+    const add = e => { e = String(e || '').toLowerCase(); if (e && byE[e] && !seen[e]) { seen[e] = 1; out.push(byE[e]); } };
+    const c = supportCats().find(x => x.id === cat) || {};
+    (c.people || []).forEach(add);                              // named by Universal
+    if (c.who === 'owner') (auth.ownerList() || []).forEach(add);
+    if (c.who === 'finance') auth.allGrants().filter(g => (g.role === 'F' || g.role === 'FA') && people.activeState(P, g).active).forEach(g => add(g.email));
+    if (c.who === 'sender' && ctx.shipId) {
+      try { app.sheetMemoClear_(); app.setSeasonContext_(''); const x = app.shipmentById_(String(ctx.shipId)); if (x) add(x.sentById); } catch (e) {}
+    }
+    if ((c.who === 'leads' || c.who === 'sender') && ctx.loc) { try { stockReqPeople(ctx.loc).forEach(x => add(x.email)); } catch (e) {} }
+    return out;
+  }
+
   /* Notifications and their emails (b382), and phone notifications (b430). */
   const notify = makeNotify({ app, auth, people, places: () => places(), expenses, kv, practice: !!practice, fetchImpl, liveUrl, liveSecret,
     push: { subs: pushSubs, web: webPush } });
@@ -317,8 +365,40 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       if (!me) return reply({ ok: false, error: 'Sign in to see your notifications.' });
       try { const pr = auth.prefsOf(me) || {}, items = notify.forPerson(me);
         app.sheetMemoClear_(); app.setSeasonContext_('');
-        return reply({ ok: true, result: { items, mail: pr.mail || '', push: pr.push || '', mine: app.stockReqsMine_(String(me).toLowerCase()) } }); }
+        return reply({ ok: true, result: { items, mail: pr.mail || '', push: pr.push || '', mine: app.stockReqsMine_(String(me).toLowerCase()).concat(app.supportMine_(String(me).toLowerCase())) } }); }
       catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
+    }
+    // b455: the people in the app (receivers, support), the kinds of support request and who fields them.
+    if (action === 'peopleDir' || action === 'supportInfo') {
+      try {
+        const dir = directory();
+        if (action === 'peopleDir') return reply({ ok: true, result: dir });
+        const cats = supportCats().map(c => ({ id: c.id, name: c.name, who: c.who || 'choose',
+          people: (c.people || []).map(e => dir.find(d => d.email === e)).filter(Boolean) }));
+        const sug = p.cat ? supportPeople(String(p.cat), { shipId: p.shipId, loc: p.loc }) : [];
+        return reply({ ok: true, result: { cats, dir, suggest: sug, may: auth.isAdmin(me) } });
+      } catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
+    }
+    if (action === 'supportCatsSet') {
+      if (!auth.isAdmin(me)) return reply({ ok: false, error: 'Only Universal can change who fields support requests.' });
+      try {
+        const known = {}; directory().forEach(d => { known[d.email] = 1; });
+        const list = (Array.isArray(p.cats) ? p.cats : []).slice(0, 20).map((c, i) => ({
+          id: String(c.id || ('c' + i + Date.now().toString(36))).replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 30),
+          name: String(c.name || '').trim().slice(0, 60),
+          who: ['owner', 'sender', 'finance', 'leads', 'choose'].indexOf(c.who) >= 0 ? c.who : 'choose',
+          people: (Array.isArray(c.people) ? c.people : []).map(e => String(e || '').toLowerCase()).filter(e => known[e]).slice(0, 5) }))
+          .filter(c => c.name);
+        if (!list.length) throw new Error('Keep at least one kind of request.');
+        kv.setProp('supportCats', JSON.stringify(list));
+        return reply({ ok: true, result: list });
+      } catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
+    }
+    if ((action === 'supportRequest' || (action === 'supportSet' && p.status === 'passed')) && !linkKey) {
+      const pick = directory().find(d => d.email === String(p.toPerson || '').toLowerCase());
+      if (!pick) return reply({ ok: false, error: 'Choose someone who uses the app.' });
+      p.toPerson = pick.email; p.toName = pick.name;
+      e = { postData: { contents: JSON.stringify(p) } };
     }
     /* Request More Stock (b433, Gita 17 Dec: "the requests should go to people, not locations"):
        the people above a place, and a request checked against them. */
