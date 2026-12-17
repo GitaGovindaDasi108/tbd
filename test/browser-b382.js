@@ -64,11 +64,15 @@ const SHOT = process.env.SHOT || '/tmp';
     await page.evaluate(() => { const d = document.querySelector('.nt-grp'); if (d) d.open = true; });
     t.push([vp.tag + ': nothing in the window overflows (' + await over() + ')', !(await over()).length]);
     await page.screenshot({ path: SHOT + '/tbs-b382-bell-' + vp.tag + '.png', fullPage: false });
-    t.push([vp.tag + ': opening it clears the red count', await page.evaluate(() => document.getElementById('bellN').hidden)]);
+    t.push([vp.tag + ': opening it turns the count from blue to grey (b440)', await page.evaluate(() => !document.getElementById('bellN').classList.contains('on'))]);
     if (vp.tag === '1150') {
-      await page.click('[data-act="streqans"][data-st="sent"]'); await page.waitForTimeout(1200);
+      await page.evaluate(() => { const d = document.querySelector('.nt-req[data-key="stk:qA"]'); if (d) d.open = true; });
+      const btns = await page.$$eval('.nt-req[data-key="stk:qA"] .nt-acts button', bs => bs.map(b => b.textContent.trim()));
+      t.push(['b440: a stock request offers only Fulfill, Deny, Modify (' + btns + ')', btns.join() === 'Fulfill,Deny,Modify']);
+      await page.click('.nt-req[data-key="stk:qA"] [data-act="ntdeny"]'); await page.waitForSelector('.ask-ov'); await page.fill('.ask-in', 'none left');
+      await page.click('.ask-ov [data-r="1"]'); await page.waitForTimeout(1200);
       const q = (m.call({ action: 'getState', season: SA }).state.stockReqs || []).find(x => x.id === 'qA');
-      t.push(['Mark as sent answers the request', q && q.status === 'sent']);
+      t.push(['Deny declines the request', q && q.status === 'declined']);
       await page.evaluate(() => closeModal());
     } else await page.evaluate(() => closeModal());
     // Request More Stock, at the event.

@@ -115,6 +115,19 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   await R({ action: 'sell', saleId: 'p4', location: 'wh_it', bookId: book, isPreorder: true, name: 'Nino', fulfilBy: 'rg_pl', legs: [{ type: 'Cash', cur: 'EUR', amt: 10 }], override: true });
   t.push(['turned off, nothing more is sent', (await ask({ action: 'mailTake', secret: 'sh', max: 10 })).result.length === 0]);
 
+  // b440 Modify: the one asked changes the numbers; it stays open and the asker is told.
+  r = await E({ action: 'stockRequestSet', id: 'q1', status: 'changed', items: { [book]: 2 } });
+  t.push(['b440: the asker cannot Modify their own request (' + (r.error || '') + ')', !r.ok]);
+  r = await R({ action: 'stockRequestSet', id: 'q1', status: 'changed', items: { [book]: 2 }, answer: 'only 2 spare', by: 'Rocco' });
+  const chg = (await notes(E)).find(n => n.group === 'ans' && n.id === 'q1');
+  t.push(['b440: Modify tells the asker (' + (chg && chg.text) + ')', r.ok && chg && chg.text === 'Rocco has changed your request to 2 Books.' && chg.lines.some(l => /You first asked for: .*×4/.test(l))]);
+  t.push(['b440: …and it is still waiting for the Regional Lead', (await notes(R)).some(n => n.key === 'stk:q1' && n.items[book] === 2)]);
+  // b440 Modify on a reimbursement: Finance changes the amount, the claimant is told.
+  await E({ action: 'expSave', id: 'Xm1aaaaa', kind: 'reimburse', location: 'ev_rome', date: '2026-10-17', desc: 'Flowers', cur: 'EUR', amt: 45, method: 'Cash', reimbCur: 'EUR', payTo: { phone: '1' } });
+  r = await O({ action: 'expSave', id: 'Xm1aaaaa', kind: 'reimburse', location: 'ev_rome', date: '2026-10-17', desc: 'Flowers', cur: 'EUR', amt: 40, method: 'Cash', reimbCur: 'EUR', payTo: { phone: '1' } });
+  const xc = (await notes(E)).find(n => n.group === 'ans' && n.id === 'Xm1aaaaa');
+  t.push(['b440: Finance changing a claim tells the claimant (' + (r.error || (xc && xc.text)) + ')', r.ok && xc && /changed your reimbursement request to €40/.test(xc.text) && xc.lines.some(l => /You asked for: €45/.test(l))]);
+
   // Answering, and the Activity Log.
   r = await R({ action: 'stockRequestSet', id: 'q1', status: 'sent' });
   t.push(['the Regional Lead marks it sent', r.ok && !(await notes(R)).some(n => n.key === 'stk:q1')]);

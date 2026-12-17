@@ -68,7 +68,9 @@ const COLS = ['id', 'ts', 'seasonId', 'regionId', 'location', 'placeLabel', 'dat
   // dollars at the rate on the day of the expense, worked out by the server.
   'usdAmt', 'usdDay',
   // b320 (practice): the books this printing, shipping or postage cost is put on (Code.gs bookCostCalc_).
-  'bookLink'];
+  'bookLink',
+  // b440: Modify — Finance changed someone's claim (when, who, and what it was), so they are told.
+  'modAt', 'modBy', 'modFrom'];
 const T = '_expenses';
 const PART = 900 * 1024;                    // characters of base64 per stored part
 const MAX_FILE = 8 * 1024 * 1024;           // bytes, after the phone has shrunk a photo
@@ -848,6 +850,11 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
       payAmt: kind === 'reimburse' ? payAmtFor(p, old, { cur, reimbCur, amt, date, usdAmt }) || cleanPayAmt(p.payAmt || (old && old.cur === cur && old.reimbCur === reimbCur && old.date === date ? parse(old.payAmt, null) : null), cur, reimbCur, amt) : ''
     };
     row.bookLink = bookLinkFor(w, p, old);
+    // b440 (Modify): Finance changing someone else's claim; they get a notification of the change.
+    const changedAmt = old && kind === 'reimburse' && !mine(w, old) && (Number(old.amt) !== amt || String(old.cur) !== cur);
+    row.modAt = changedAmt ? new Date(now()).toISOString() : old ? String(old.modAt || '') : '';
+    row.modBy = changedAmt ? w.name : old ? String(old.modBy || '') : '';
+    row.modFrom = changedAmt ? (old.modFrom || JSON.stringify({ amt: Number(old.amt) || 0, cur: String(old.cur || '') })) : old ? String(old.modFrom || '') : '';
     if (!row.byName && !forName) throw new Error('Say who you are first.');
     app.dbCreate_(T, COLS); app.dbAddCols_(T, COLS);
     if (old) app.dbUpdate_(T, { id }, row); else app.dbInsert_(T, row);
@@ -1260,5 +1267,14 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
       id: String(r.id), ts: String(r.ts || ''), name: String(r.forName || r.byName || ''), amt: Number(r.amt) || 0,
       cur: String(r.cur || ''), desc: String(r.desc || ''), place: String(r.placeLabel || ''), season: String(r.seasonId || '') }));
   }
-  return { handle, sweep, claimsWaiting, isAction: a => Object.prototype.hasOwnProperty.call(ACTIONS, a), isRead: a => !!READS[a], effective, METHOD_FIELDS };
+  /* Claims of this person's that Finance changed (b440), within `since`. Read only. */
+  function claimsChangedFor(email, since) {
+    email = String(email || '').toLowerCase();
+    if (!email) return [];
+    return rows().filter(r => r.kind === 'reimburse' && r.modAt && Date.parse(r.modAt) >= since &&
+        (String(r.forEmail || '').toLowerCase() === email || (!r.forEmail && String(r.byEmail || '').toLowerCase() === email))).map(r => ({
+      id: String(r.id), at: Date.parse(r.modAt) || 0, by: String(r.modBy || 'Finance'), amt: Number(r.amt) || 0, cur: String(r.cur || ''),
+      from: parse(r.modFrom, null), desc: String(r.desc || ''), status: String(r.status || '') }));
+  }
+  return { handle, sweep, claimsWaiting, claimsChangedFor, isAction: a => Object.prototype.hasOwnProperty.call(ACTIONS, a), isRead: a => !!READS[a], effective, METHOD_FIELDS };
 }
