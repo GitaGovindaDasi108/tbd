@@ -168,7 +168,22 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
         made.push(...compose(email, fresh));
       } catch (e) { console.log('mail check ' + email + ': ' + e); }
     });
+    made.push(...instCheck());
     return made;
+  }
+  /* Installment reminders (b455): each payment's reminder once, on the day it is due. One
+     small setting per reminder sent (instSent), nothing else written. */
+  function instCheck() {
+    try {
+      app.sheetMemoClear_(); app.setSeasonContext_('');
+      const sent = parse(kv.getProp('instSent'), {});
+      const list = app.instReminders_(new Date(clock()).toISOString().slice(0, 10), sent, APP_URL);
+      if (!list.length) return [];
+      list.forEach(m => { sent[m.id] = m.k; });
+      kv.setProp('instSent', JSON.stringify(sent));
+      return list.map(m => ({ to: m.to, subject: (practice ? '[Practice] ' : '') + m.subject,
+        body: practice ? m.body.replace(APP_URL + 'pay.html?t=', APP_URL + 'pay.html?practice&t=') : m.body }));
+    } catch (e) { console.log('installments: ' + e); return []; }
   }
   function queue(mails) {
     mails = (mails || []).filter(m => m && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(m.to || '')));

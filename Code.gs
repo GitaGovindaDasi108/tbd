@@ -1179,6 +1179,7 @@ function handle(e) {
         case 'stockRequestSet':  result = doStockRequestSet(params, who); break;
         case 'supportRequest':   result = doSupportRequest(params, who); break;
         case 'supportSet':       result = doSupportSet(params, who); break;
+        case 'instSet':          result = doInstSet(params, who); break;
         case 'fulfilRemote':     result = doFulfilRemote(params, who); break;
         case 'transferExternal':  doTransferExternal(params);  break;
         case 'editSale':         doEditSale(params);         break;
@@ -1411,6 +1412,7 @@ function scopedStateBuild_(who) {
   if (full.handovers) full.handovers = full.handovers.filter(function (h) { return mine[String(h.location)]; });
   if (full.mismatches) full.mismatches = full.mismatches.filter(function (m) { return mine[String(m.location)]; });
   if (full.stockReqs) full.stockReqs = full.stockReqs.filter(function (r) { return mine[String(r.location)] || (!isSeller && !!myRegs[r.toRegion]); });
+  if (full.instPlans) full.instPlans = full.instPlans.filter(function (r) { return mine[String(r.location)]; });
   if (full.eventPrices) Object.keys(full.eventPrices).forEach(function (e) { if (!mine[e]) delete full.eventPrices[e]; });
   var drafts = {};
   Object.keys(full.closeDrafts || {}).forEach(function (k) {
@@ -1501,6 +1503,7 @@ function scopeToSeason_(st) {
   if (st.handovers) st.handovers = st.handovers.filter(function (h) { return mine[String(h.location)]; });
   if (st.mismatches) st.mismatches = st.mismatches.filter(function (m) { return mine[String(m.location)]; });
   if (st.stockReqs) st.stockReqs = st.stockReqs.filter(function (r) { return mine[String(r.location)] || regionOk[r.toRegion]; });
+  if (st.instPlans) st.instPlans = st.instPlans.filter(function (r) { return mine[String(r.location)]; });
   // Requests this season's regions were asked to fulfill, wherever they came from.
   st.remote = (st.remote || []).filter(function (x) { return regionOk[String(x.fulfilBy)]; });
   /* Change follows the money, so it can be sitting with a coordinator rather
@@ -3292,7 +3295,9 @@ var SELLER_ACTIONS = {
   // The sales team counts the money and answers the gaps (b359, checked inside).
   reconPay:1, reconFix:1, reconFileDel:1,
   // Requests for more stock, up the hierarchy only (b382, checked inside).
-  stockRequest:1, stockRequestSet:1
+  stockRequest:1, stockRequestSet:1,
+  // Installments and payment reminders on a sale still owed (b455, checked inside).
+  instSet:1
 };
 var COORD_EXTRA = {
   // Set Opening Stock (b376), at their own places; checked in assertAllowed_.
@@ -4507,7 +4512,7 @@ var TABLE_KEYS_ = {
   _holders: ['holderId'], _shipments: ['shipId'], _regions: ['regionId'],
   _seasons: ['seasonId'], _prices: ['regionId', 'bookId', 'cur'], _events: ['eventId'],
   _inventory: ['location', 'bookId'], _sales: ['saleId'], _cash: ['id'], _org: ['id'],
-  _stockmoves: ['id'], _activity: ['id'], _handovers: ['id'], _mismatches: ['id'], _recon: ['id'], _stockreqs: ['id'], _support: ['id'],
+  _stockmoves: ['id'], _activity: ['id'], _handovers: ['id'], _mismatches: ['id'], _recon: ['id'], _stockreqs: ['id'], _support: ['id'], _instplans: ['id'],
   _expenses: ['id']          // b238: kept by the server (server/src/expenses.js), never written here
 };
 
@@ -5350,6 +5355,8 @@ function readState() {
     shipments: shipmentsAll_(),
     // Requests for more stock (b382).
     stockReqs: stockReqsAll_(),
+    // Installment plans and payment reminders (b455).
+    instPlans: instPlansAll_(),
     partners: partnersAll_().map(function (pt) {
       var t = partnerTally_(pt.partnerId);
       var o = { partnerId: pt.partnerId, regionId: pt.regionId, name: pt.name, note: pt.note,
@@ -11275,6 +11282,13 @@ function describe_(action, p, result, moves, who) {
       if (sr.toRegion) regions[String(sr.toRegion)] = 1;
       break;
     }
+    case 'instSet': {
+      var ir = instRows_(p.id)[0] || {};
+      d = { text: (p.stopped ? 'Stopped the payment reminders for ' : 'Set the payment plan for ') + (ir.bookId ? bookName_(String(ir.bookId)) : 'a sale') + (ir.name ? ' for ' + ir.name : '') +
+                  (!p.stopped && (p.dates || []).length > 1 ? ': ' + p.dates.length + ' installments of ' + r2Text_(p.amt) + ' ' + p.cur : ''), undo: null };
+      if (ir.location) locs[String(ir.location)] = 1;
+      break;
+    }
     case 'supportRequest': {
       var su = supportAll_().filter(function (x) { return x.id === String(result || p.id || ''); })[0] || {};
       d = { text: 'Asked ' + (su.toName || 'someone') + ' for help' + (su.catName ? ' (' + su.catName + ')' : '') + (su.text ? ': “' + su.text.slice(0, 120) + '”' : ''), undo: null };
@@ -12409,6 +12423,126 @@ function stockReqChange_(r, p, who) {
 function stockReqText_(r) {
   var parts = Object.keys(r.items || {}).map(function (b) { return bookName_(b) + ' ×' + r.items[b]; });
   return parts.join(', ') + (r.note ? (parts.length ? ' — ' : '') + '“' + r.note + '”' : '');
+}
+
+/* ---- Installments and payment reminders (b455, practice first) -------------
+   Gita (17 Dec): "Need to have an installment option. (Pay off over the course of several
+   payments. Have automatic reminders to the person to pay via email.) This can activate under
+   'partial payment' or 'payment pending'. It should have 'Installment' - Duration, Payment Amount
+   Per Installment." And: "a way to collect email and to have automatic reminders sent to the
+   person when their payment is due … a field … listing the local contact's information (if
+   they're paying cash). Or there should be a way to send a QR code for payment."
+   One row per sale (or multi-book sale): the dates each payment is due, the amount of each, the
+   buyer's email, the local contact for cash, and a token for the payment page (pay.html), which
+   shows what is owed and the payment QR codes without signing in. Each reminder sent is one
+   small server setting (instSent:<id>), so nothing here is rewritten. */
+var INST_HEADERS = ['id','location','token','email','contact','contactPhone','amt','cur','dates','total','by','at','stopped'];
+function instPlansAll_() {
+  if (!dbHas_('_instplans')) return [];
+  return objectsOf_('_instplans').filter(function (r) { return r && r.id; }).map(function (r) {
+    var d = []; try { d = JSON.parse(String(r.dates || '[]')) || []; } catch (e) {}
+    return { id: String(r.id), location: String(r.location || ''), token: String(r.token || ''), email: String(r.email || ''),
+      contact: String(r.contact || ''), contactPhone: String(r.contactPhone || ''), amt: Number(r.amt) || 0, cur: String(r.cur || ''),
+      dates: d.map(String), total: Number(r.total) || 0, by: String(r.by || ''), stopped: truthyCell_(r.stopped) };
+  });
+}
+/* The rows of the sale a plan is for: one sale, or every book of a multi-book sale. */
+function instRows_(id) {
+  id = String(id || '');
+  return objectsOf_('_sales').filter(function (x) { return String(x.saleId) === id || (String(x.bundle || '') === id); });
+}
+/* What is still owed on it, in the plan's currency (0 once it is paid). */
+function instOwed_(rows, cur) {
+  var owed = 0;
+  rows.forEach(function (x) {
+    if (pendingFlag_(x)) eachLeg_(x, function (l) { if (String(l.cur) === cur) owed += Number(l.amt) || 0; });
+    else if (dueAmt_(x) > 0 && String(x.duecur || '') === cur) owed += dueAmt_(x);
+  });
+  return Math.round(owed * 100) / 100;
+}
+function doInstSet(p) {
+  var id = String(p.id || '').slice(0, 60);
+  var rows = instRows_(id);
+  if (!rows.length) throw new Error('That sale is no longer in the log.');
+  var loc = String(rows[0].location || '');
+  if (String(p.location || '') !== loc) throw new Error('That sale is at another place.');
+  var old = instPlansAll_().filter(function (x) { return x.id === id; })[0];
+  if (p.stopped) {
+    if (old) dbUpdate_('_instplans', firstOnly_({ id: id }), { stopped: true });
+    return id;
+  }
+  var email = String(p.email || '').trim().slice(0, 200);
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('That email address does not look right.');
+  var cur = String(p.cur || '').slice(0, 8);
+  var dates = (Array.isArray(p.dates) ? p.dates : []).slice(0, 60).map(function (d) { return String(d || '').slice(0, 10); })
+    .filter(function (d) { return /^\d{4}-\d{2}-\d{2}$/.test(d); }).sort();
+  var amt = Math.max(0, Math.round((Number(p.amt) || 0) * 100) / 100);
+  if (dates.length > 1 && !(amt > 0)) throw new Error('Type the amount of each installment.');
+  var vals = { id: id, location: loc, email: email, contact: String(p.contact || '').trim().slice(0, 80),
+    contactPhone: String(p.contactPhone || '').trim().slice(0, 40), amt: amt, cur: cur, dates: JSON.stringify(dates),
+    total: Math.max(0, Math.round((Number(p.total) || instOwed_(rows, cur)) * 100) / 100), by: String(_cashBy || '').slice(0, 60), stopped: false };
+  if (!dbHas_('_instplans')) dbCreate_('_instplans', INST_HEADERS);
+  dbAddCols_('_instplans', INST_HEADERS);
+  if (old) {
+    var set = {};
+    Object.keys(vals).forEach(function (k) { if (k !== 'id' && String(vals[k]) !== String(k === 'dates' ? JSON.stringify(old.dates) : old[k])) set[k] = vals[k]; });
+    if (Object.keys(set).length) dbUpdate_('_instplans', firstOnly_({ id: id }), set);   // only what changed
+  } else {
+    vals.token = Utilities.getUuid().replace(/-/g, '').slice(0, 20);
+    vals.at = new Date();
+    dbInsert_('_instplans', vals);
+  }
+  return id;
+}
+/* Which payment is due on a day: the latest date passed, and what should be left after it. */
+function instStep_(pl, owed, today) {
+  var n = pl.dates.length, k = 0;
+  pl.dates.forEach(function (d, i) { if (d <= today) k = i + 1; });
+  if (!k || !(owed > 0)) return null;
+  var left = n === 1 ? 0 : Math.max(0, Math.round((pl.total - k * pl.amt) * 100) / 100);
+  if (owed <= left + 0.005) return null;                       // paid up to this one
+  return { k: k, n: n, due: Math.round((owed - left) * 100) / 100, date: pl.dates[k - 1] };
+}
+function instWhat_(rows) {
+  var b = rows.filter(function (x) { return x.bookId; }).map(function (x) { return bookName_(String(x.bookId)); });
+  return b.length > 2 ? b.length + ' books' : b.join(' and ') || 'your books';
+}
+/* The reminders due today, each once (sent = {id: k already emailed}). For the server's email check. */
+function instReminders_(today, sent, appUrl) {
+  var out = [];
+  instPlansAll_().forEach(function (pl) {
+    if (pl.stopped || !pl.email || !pl.dates.length) return;
+    var rows = instRows_(pl.id); if (!rows.length) return;
+    var step = instStep_(pl, instOwed_(rows, pl.cur), today);
+    if (!step || (Number(sent[pl.id]) || 0) >= step.k) return;
+    var nm = String(rows[0].name || ''), owed = instOwed_(rows, pl.cur), money = function (a) { return r2Text_(a) + ' ' + pl.cur; };
+    var head = step.n > 1 ? 'Installment ' + step.k + ' of ' + step.n + ' is due: ' + money(step.due) : 'Your payment is due: ' + money(step.due);
+    var body = ['Hare Krishna' + (nm ? ' ' + nm : '') + ',', '',
+      'This is a friendly reminder about ' + instWhat_(rows) + ' (' + placePath_(String(rows[0].location || '')) + ').', '',
+      head + '.', 'Still owed in all: ' + money(owed) + '.'];
+    if (step.n > 1 && step.k < step.n) body.push('Next payment: ' + pl.dates[step.k] + '.');
+    body.push('');
+    if (pl.contact || pl.contactPhone) body.push('To pay in cash, please contact ' + [pl.contact, pl.contactPhone].filter(Boolean).join(', ') + '.');
+    body.push('To pay online, open the payment QR codes: ' + appUrl + 'pay.html?t=' + pl.token);
+    body.push('', 'Thank you! Hare Krishna.');
+    out.push({ id: pl.id, k: step.k, to: pl.email, subject: head, body: body.join('\n') });
+  });
+  return out;
+}
+/* The public payment page (pay.html?t=…): what is owed and the QR codes to pay with. Nothing else. */
+function payInfo_(token, today) {
+  token = String(token || '');
+  var pl = token && instPlansAll_().filter(function (x) { return x.token === token; })[0];
+  if (!pl) return null;
+  var rows = instRows_(pl.id); if (!rows.length) return null;
+  var loc = String(rows[0].location || ''), rid = regionOfAnyLoc_(loc), owed = instOwed_(rows, pl.cur);
+  var step = instStep_(pl, owed, today);
+  var qr = objectsOf_('_qr').filter(function (q) { return q && q.src && (String(q.scope) === rid || String(q.scope) === SEASON); })
+    .sort(function (a, b) { return (Number(a.sort) || 0) - (Number(b.sort) || 0); })
+    .map(function (q) { return { label: String(q.label || ''), caption: String(q.caption || ''), src: String(q.src || '') }; });
+  return { name: String(rows[0].name || ''), what: instWhat_(rows), place: placePath_(loc), owed: owed, cur: pl.cur,
+    due: step ? step.due : 0, k: step ? step.k : 0, n: pl.dates.length, dates: pl.dates, amt: pl.amt,
+    contact: pl.contact, contactPhone: pl.contactPhone, qr: qr };
 }
 
 /* ---- Support requests (b455, practice first) ------------------------------

@@ -117,6 +117,32 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   const fin = (await E({ action: 'supportInfo', cat: 'fin' })).result || {};
   t.push(['…and it is used', fin.cats.length === 2 && fin.cats[0].people.length === 1 && (fin.suggest[0] || {}).email === 'rl@example.com']);
 
+
+  // ---- Installments and payment reminders (b455) ----
+  const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+  await O({ action: 'qrSave', scope: 'rg_it', rows: [{ label: 'PayPal', caption: 'Italy', src: 'data:image/png;base64,AAAA' }], season: SA });
+  r = await E({ action: 'sell', saleId: 'IN1', location: 'ev_rome', bookId: book, legs: [{ type: 'Cash', cur: 'EUR', amt: 10 }], dueamt: 30, duecur: 'EUR', name: 'Bhakta Tom' });
+  t.push(['a part-paid sale (' + (r.error || 'ok') + ')', r.ok]);
+  r = await E({ action: 'instSet', id: 'IN1', location: 'ev_rome', email: 'tom@example.com', contact: 'Elena', contactPhone: '+39 333', amt: 10, cur: 'EUR', dates: [day(-1), day(30), day(60)] });
+  t.push(['the Event Lead sets 3 installments of 10 EUR (' + (r.error || 'ok') + ')', r.ok]);
+  r = await E({ action: 'instSet', id: 'IN1', location: 'wh_it', amt: 10, cur: 'EUR', dates: [day(1)] });
+  t.push(['…only at the sale’s own place (' + (r.error || '') + ')', !r.ok]);
+  r = await E({ action: 'instSet', id: 'IN1', location: 'ev_rome', email: 'not an email', amt: 10, cur: 'EUR', dates: [day(1)] });
+  t.push(['…and a real email address (' + (r.error || '') + ')', !r.ok]);
+  const plan = ((await E({ action: 'getState' })).state.instPlans || []).find(x => x.id === 'IN1') || {};
+  t.push(['the plan is kept with the sale', plan.total === 30 && plan.dates.length === 3 && plan.token.length === 20]);
+  let box = (await ask({ action: 'mailTake', secret: 'sh', max: 20 })).result || [];
+  let rem = box.find(m => m.to === 'tom@example.com');
+  t.push(['the buyer is emailed the first installment: ' + (rem && rem.subject), !!rem && rem.subject === 'Installment 1 of 3 is due: 10 EUR'
+    && /Still owed in all: 30 EUR/.test(rem.body) && /contact Elena, \+39 333/.test(rem.body) && /pay\.html\?t=/.test(rem.body)]);
+  box = (await ask({ action: 'mailTake', secret: 'sh', max: 20 })).result || [];
+  t.push(['…only once', !box.some(m => m.to === 'tom@example.com')]);
+  const pi = await ask({ action: 'payInfo', t: plan.token });
+  t.push(['the payment page shows what is owed and the QR codes (' + (pi.error || 'ok') + ')', pi.ok && pi.result.owed === 30 && pi.result.due === 10 && pi.result.qr.length === 1 && pi.result.name === 'Bhakta Tom']);
+  t.push(['…and nothing without the right link', !(await ask({ action: 'payInfo', t: 'nope' })).ok]);
+  r = await E({ action: 'editSale', saleId: 'IN1', type: 'SALE', location: 'ev_rome', bookId: book, legs: [{ type: 'Cash', cur: 'EUR', amt: 20 }], dueamt: 20, duecur: 'EUR', name: 'Bhakta Tom' });
+  t.push(['paid the first installment, the page shows nothing due now', r.ok && (await ask({ action: 'payInfo', t: plan.token })).result.due === 0]);
+
   let fails = 0;
   t.forEach(([name, ok]) => { if (!ok) fails++; console.log((ok ? '  ✓ ' : '  ✗ ') + name); });
   console.log(fails ? fails + ' FAILED' : 'support455: all ' + t.length + ' passed');

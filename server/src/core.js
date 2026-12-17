@@ -293,6 +293,13 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     if (practice && !kv.getProp('practiceSeeded') && liveUrl && liveSecret) {
       try { await practiceReset(); } catch (err) { console.log('practice copy: ' + err); }
     }
+    // b455: the payment page (pay.html) for a sale paid in installments. No sign-in: the token is the key.
+    if (action === 'payInfo') {
+      try { app.sheetMemoClear_(); app.setSeasonContext_('');
+        const r = app.payInfo_(String(p.t || ''), new Date().toISOString().slice(0, 10));
+        return reply(r ? { ok: true, result: r } : { ok: false, error: 'This payment link is no longer in use.' }); }
+      catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
+    }
     if (action === 'practiceInfo') return reply({ ok: true, result: { practice: !!practice, copiedAt: Number(kv.getProp('practiceSeeded')) || 0 } });
     if (action === 'signIn') {
       if (!googleClientId) return reply({ ok: false, error: 'Sign-in is not set up on this server yet.' });
