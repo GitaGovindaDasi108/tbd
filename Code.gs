@@ -250,7 +250,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b437';
+var SERVER_BUILD = 'b438';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -12316,6 +12316,7 @@ function noticesFor_(who, grant, email) {
     if (r.note) lines.push('Note: “' + r.note + '”');
     lines.push('For: ' + path(r.location));
     add({ key: 'stk:' + r.id, group: 'req', kind: 'stock', loc: regs[r.toRegion].whLoc, at: at(r.ts), id: r.id, by: nm, lines: lines,
+          items: r.items, forLoc: r.location,                        // b438: Fulfill fills a transfer with these
           text: nm + ' has requested ' + (n ? n + (n === 1 ? ' Book' : ' Books') : 'more books') + ' from you.' });
   });
   var sales = objectsOf_('_sales');

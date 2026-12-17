@@ -83,6 +83,8 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   t.push(['Universal asks for Rome Festival, of a Global Level person (' + (r.error || 'ok') + ')', r.ok]);
   t.push(['…who is notified', (await notes(O)).some(n => n.key === 'stk:w3')]);
   t.push(['…and Rocco is not', !(await notes(R)).some(n => n.key === 'stk:w3')]);
+  const om = ((await O({ action: 'notices' })).result || {}).mine || [];
+  t.push(['Universal sees their own request in Your requests (' + om.map(x => x.id) + ')', om.some(x => x.id === 'w3')]);
   // Old way (a page from before b433): still to the region.
   r = await E({ action: 'stockRequest', id: 'w4', location: 'ev_rome', toRegion: 'rg_it', items: { [book]: 1 } });
   t.push(['a request with no person still goes to the region\'s leads', r.ok && (await notes(R)).some(n => n.key === 'stk:w4')]);

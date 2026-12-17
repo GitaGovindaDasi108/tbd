@@ -22,6 +22,8 @@ const SHOT = process.env.SHOT || '/tmp';
 const NOTICES = { mail: '', push: '', items: [
   { key: 'stk:qA', group: 'req', kind: 'stock', id: 'qA', place: 'Europe Tour › Poland', at: Date.now() - 3600e3, text: 'Elena Devi Dasi has requested 16 Books from you.',
     lines: ['Sri Radha (English) × 12', 'Western (English) × 4', 'For: Europe Tour › Poland › Krakow Ratha-yatra Festival in the Main Market Square'] },
+  { key: 'stk:qF', group: 'req', kind: 'stock', id: 'qF', place: 'Europe Tour › Poland', at: Date.now() - 1800e3, text: 'Elena has requested 18 Books from you.',
+    loc: WH, forLoc: 'ev_k', items: { [books[0].id]: 3, [books[1].id]: 15 }, lines: ['x'] },
   { key: 'ans:w2:sent', group: 'ans', kind: 'answer', id: 'w2', at: Date.now() - 600e3, text: 'Rocco has sent the 5 Books you requested.', lines: [] }],
   mine: [
   { id: 'w4', at: Date.now() - 7200e3, status: 'open', location: 'ev_k', to: 'Rocco', what: '1 Book', text: 'You requested 1 Book from Rocco.', lines: ['Sri Radha (English) × 1', 'For: Europe Tour › Poland › Krakow'] },
@@ -77,7 +79,7 @@ const NOTICES = { mail: '', push: '', items: [
       CONFIG.GOOGLE_CLIENT_ID = CONFIG.GOOGLE_CLIENT_ID || 'test-client'; SESSION.set('test-session'); notesPull(true); });
     await page.waitForTimeout(800);
     const n = await page.evaluate(() => document.getElementById('bellN').textContent);
-    t.push([vp.tag + ': an answer to your request counts on the bell (' + n + ')', n === '2']);
+    t.push([vp.tag + ': an answer to your request counts on the bell (' + n + ')', n === '3']);
     await page.click('#bellBtn'); await page.waitForTimeout(700);
     const tabs = await page.$$eval('[data-ntab]', bs => bs.map(b => b.textContent.replace(/\s+/g, ' ').trim()));
     t.push([vp.tag + ': Your requests has Active / Resolved / Withdrawn (' + tabs.join(' | ') + ')', tabs.length === 3 && /^Active 1$/.test(tabs[0]) && /^Resolved 1 New$/.test(tabs[1]) && /^Withdrawn 1$/.test(tabs[2])]);
@@ -92,7 +94,7 @@ const NOTICES = { mail: '', push: '', items: [
     t.push([vp.tag + ': a redraw keeps an opened request open', await page.evaluate(() => document.querySelector('.nt-req[data-key="stk:qA"]').open)]);
     t.push([vp.tag + ': nothing overflows (' + await over() + ')', !(await over()).length]);
     await page.evaluate(() => { document.querySelector('.nt-mine').scrollIntoView(); document.querySelector('.nt-mine details').open = true; });
-    await page.screenshot({ path: SHOT + '/tbs-b435-mine-' + vp.tag + '.png', fullPage: false });
+    await page.screenshot({ path: SHOT + '/tbs-b438-mine-' + vp.tag + '.png', fullPage: false });
     // Withdraw moves it to Withdrawn at once.
     await page.click('[data-ntab="open"]'); await page.waitForTimeout(200);
     await page.evaluate(() => { document.querySelector('.nt-mine details').open = true; });
@@ -110,7 +112,28 @@ const NOTICES = { mail: '', push: '', items: [
     t.push([vp.tag + ': a link to a request opens it', await page.evaluate(() => { const d = document.querySelector('.nt-req[data-key="stk:qA"]'); return !!d && d.open && d.classList.contains('nt-here') && location.hash === ''; })]);
     await page.waitForTimeout(1500);
     t.push([vp.tag + ': …and it stays open', await page.evaluate(() => bellOpen())]);
-    await page.screenshot({ path: SHOT + '/tbs-b435-link-' + vp.tag + '.png', fullPage: false });
+    await page.screenshot({ path: SHOT + '/tbs-b438-link-' + vp.tag + '.png', fullPage: false });
+    // b438: a notification tapped while the app is open: the worker tells the page where to go.
+    await page.evaluate(() => closeModal());
+    await page.evaluate(() => swGo({ type: 'tbs-go', url: 'https://x.test/tbd/?practice#req=' + encodeURIComponent('stk:qA') }));
+    await page.waitForTimeout(800);
+    t.push([vp.tag + ': a tap with the app open goes to that request', await page.evaluate(() => { const d = document.querySelector('.nt-req[data-key="stk:qA"]'); return bellOpen() && !!d && d.open; })]);
+    // b438: Fulfill opens Transfer Stock with the books, numbers and destination filled in.
+    await page.evaluate(() => closeModal());
+    await page.click('#bellBtn'); await page.waitForTimeout(500);
+    await page.evaluate(() => { document.querySelector('.nt-req[data-key="stk:qF"]').open = true; });
+    await page.click('.nt-req[data-key="stk:qF"] [data-act="streqfill"]'); await page.waitForTimeout(1500);
+    const xf = await page.evaluate(() => ({ from: (document.querySelector('#xfFrom .pp-in') || {}).value, to: (document.querySelector('#xfTo .pp-in') || {}).value }));
+    t.push([vp.tag + ': Fulfill opens Transfer with From and To filled (' + JSON.stringify(xf) + ')', /Poland/.test(xf.from || '') && /Krakow/.test(xf.to || '')]);
+    const tv = await page.$('#xfTravel'); if (tv) { await page.selectOption('#xfTravel', 'now'); await page.waitForTimeout(300); }
+    const q = await page.evaluate(ids => ids.map(id => { const i = document.querySelector('#xfBody [data-k$=":' + id + '"]'); return i ? i.value : null; }), [books[0].id, books[1].id]);
+    t.push([vp.tag + ': …and the requested numbers (' + q + ')', q[0] === '3' && q[1] === '15']);
+    t.push([vp.tag + ': …and says where there are too few', await page.evaluate(() => /More than there is/.test((document.getElementById('xfFillMsg') || {}).textContent || ''))]);
+    const ovf = await page.evaluate(() => { const b = document.getElementById('xfBody'); return [b.scrollWidth, b.clientWidth, [...b.querySelectorAll('*')].filter(e => e.getBoundingClientRect().right > b.getBoundingClientRect().right + 1).map(e => e.tagName + '.' + e.className).slice(0, 5)]; });
+    // The transfer table's own 2px bleed (.xf-scroll margin:0 -2px) was there before; anything else counts.
+    const xo = (await over()).filter(x => x !== 'xfBody');
+    t.push([vp.tag + ': nothing overflows in the transfer (' + xo + ')', !xo.length && ovf[0] - ovf[1] <= 2]);
+    await page.screenshot({ path: SHOT + '/tbs-b438-fulfill-' + vp.tag + '.png', fullPage: false });
     t.push([vp.tag + ': no page errors (' + errors.slice(0, 2) + ')', !errors.length]);
     NOTICES.mine.forEach(r => { if (r.id === 'w4') r.status = 'open'; });
     await page.close();

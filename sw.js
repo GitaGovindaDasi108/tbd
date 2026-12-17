@@ -94,9 +94,15 @@ self.addEventListener('push', e => {
 self.addEventListener('notificationclick', e => {
   e.notification.close();
   const url = new URL((e.notification.data && e.notification.data.url) || './', self.location.href).href;
+  /* b438: an app already open is told where to go (iPhones do not let a worker change an
+     open app's address), so the bell opens at that request; otherwise the app opens there. */
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
-    const same = list.find(c => c.url.split('#')[0] === url.split('#')[0]);
-    if (same) { return same.focus().then(c => (c || same).navigate ? (c || same).navigate(url) : null).catch(() => same.focus()); }
+    const base = u => u.split('#')[0].split('?')[0];
+    const same = list.find(c => base(c.url) === base(url) && /[?&]practice/.test(c.url) === /[?&]practice/.test(url)) || list[0];
+    if (same) {
+      same.postMessage({ type: 'tbs-go', url });
+      return same.focus().catch(() => {});
+    }
     return self.clients.openWindow(url);
   }));
 });

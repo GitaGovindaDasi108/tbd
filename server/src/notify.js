@@ -186,10 +186,15 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
   /* One message per request, its one line; new To Do items together in one more. */
   function pushMessages(fresh) {
     const title = (practice ? '[Practice] ' : '') + 'Book Sales', url = APP_URL + (practice ? '?practice' : '') + '#bell';
-    const out = fresh.filter(isAsk).map(n => ({ title, body: n.text.slice(0, 180), tag: 'tbs-' + n.key, url: linkTo(n) }));
+    /* b438 (Gita: "Can my app notification tell me what's happening?"): the heading is what
+       happened ("Elena has requested 16 Books from you."), the details underneath. */
+    const pre = practice ? '[Practice] ' : '';
+    const out = fresh.filter(isAsk).map(n => ({ title: (pre + n.text).slice(0, 120),
+      body: ((n.lines || []).slice(0, 4).join('\n') || n.place || title).slice(0, 240), tag: 'tbs-' + n.key, url: linkTo(n) }));
     const todo = fresh.filter(n => !isAsk(n));
-    if (todo.length) out.push({ title, url, tag: 'tbs-todo-' + (practice ? 'p' : 'l'),
-      body: (todo.length === 1 ? '1 new item is on your To Do: ' + todo[0].text : todo.length + ' new items are on your To Do.').slice(0, 180) });
+    if (todo.length) out.push({ url, tag: 'tbs-todo-' + (practice ? 'p' : 'l'),
+      title: pre + (todo.length === 1 ? '1 new item is on your To Do' : todo.length + ' new items are on your To Do'),
+      body: todo.slice(0, 4).map(n => (n.place ? n.place + ': ' : '') + n.text).join('\n').slice(0, 240) });
     return out;
   }
   function checkPush(listOf) {
