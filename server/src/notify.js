@@ -75,6 +75,12 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     try {
       const since = clock() - 30 * 864e5;
       app.stockReqsMine_(email).forEach(r => {
+        // Modify (b440): the one asked changed it; it is still open.
+        if (r.status === 'open' && (r.changedAt || 0) >= since) {
+          take([{ key: 'ans:' + r.id + ':changed:' + r.changedAt, group: 'ans', kind: 'answer', loc: r.location, place: '', season: '', at: r.changedAt, id: r.id,
+            status: 'changed', lines: r.lines, text: (r.changedBy || r.to) + ' has changed your request to ' + r.what + '.' }]);
+          return;
+        }
         if ((r.status !== 'sent' && r.status !== 'declined') || (r.answeredAt || 0) < since) return;
         const who = r.answeredBy || r.to;
         take([{ key: 'ans:' + r.id + ':' + r.status, group: 'ans', kind: 'answer', loc: r.location, place: '', season: '', at: r.answeredAt, id: r.id,
@@ -82,6 +88,12 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
           text: r.status === 'sent' ? who + ' has sent the ' + r.what + ' you requested.' : who + ' has declined your request for ' + r.what + '.' }]);
       });
     } catch (e) { console.log('notices answers: ' + e); }
+    // Their reimbursement claims that Finance changed (b440, Modify), for 30 days.
+    try {
+      expenses.claimsChangedFor(email, clock() - 30 * 864e5).forEach(c => take([{ key: 'ans:x:' + c.id + ':' + c.at, group: 'ans', kind: 'answer', loc: '', place: 'Finance', season: '', at: c.at, id: c.id,
+        status: 'changed', lines: [...(c.desc ? ['For: ' + c.desc] : []), ...(c.from ? ['You asked for: ' + money(c.from.amt, c.from.cur)] : [])],
+        text: c.by + ' has changed your reimbursement request to ' + money(c.amt, c.cur) + '.' }]));
+    } catch (e) { console.log('notices claim changes: ' + e); }
     return out.sort((a, b) => (b.at || 0) - (a.at || 0));
   }
 

@@ -250,7 +250,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b439';
+var SERVER_BUILD = 'b440';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -11168,7 +11168,7 @@ function describe_(action, p, result, moves, who) {
     }
     case 'stockRequestSet': {
       var sr = stockReqsAll_().filter(function (x) { return x.id === String(p.id || ''); })[0] || {};
-      var verb = { sent: 'Marked as sent', declined: 'Declined', withdrawn: 'Withdrew', open: 'Reopened' }[String(p.status)] || 'Answered';
+      var verb = { sent: 'Marked as sent', declined: 'Declined', withdrawn: 'Withdrew', open: 'Reopened', changed: 'Changed' }[String(p.status)] || 'Answered';
       d = { text: verb + ' the request for more stock from ' + locLabel_(sr.location || '') + (sr.items ? ': ' + stockReqText_(sr) : ''), undo: null };
       if (sr.location) locs[String(sr.location)] = 1;
       if (sr.toRegion) regions[String(sr.toRegion)] = 1;
@@ -12157,7 +12157,7 @@ function doSetFulfilBy(p, who) {
    region's warehouse or Global Level; a region's warehouse asks Global Level. The
    region (or HQ) that was asked marks it sent, or declines it; the place that
    asked may withdraw it. One row per request; answering changes that row only. */
-var STOCKREQ_HEADERS = ['id','ts','location','toRegion','items','note','by','byId','status','answeredAt','answeredBy','answer','toPerson','toName'];   // toPerson/toName (b433): the person asked
+var STOCKREQ_HEADERS = ['id','ts','location','toRegion','items','note','by','byId','status','answeredAt','answeredBy','answer','toPerson','toName','changedAt','changedBy','changedFrom'];   // toPerson/toName (b433): the person asked; changed* (b440): Modify
 function stockReqsAll_() {
   if (!dbHas_('_stockreqs')) return [];
   return objectsOf_('_stockreqs').filter(function (r) { return r && r.id; }).map(function (r) {
@@ -12166,7 +12166,8 @@ function stockReqsAll_() {
              items: items, note: String(r.note || ''), by: String(r.by || ''), byId: String(r.byId || ''),
              status: String(r.status || 'open'), answeredAt: r.answeredAt ? dateText_(r.answeredAt) : '',
              answeredBy: String(r.answeredBy || ''), answer: String(r.answer || ''),
-             toPerson: String(r.toPerson || '').toLowerCase(), toName: String(r.toName || '') };
+             toPerson: String(r.toPerson || '').toLowerCase(), toName: String(r.toName || ''),
+             changedAt: r.changedAt ? dateText_(r.changedAt) : '', changedBy: String(r.changedBy || ''), changedFrom: String(r.changedFrom || '') };
   });
 }
 /* Where a place may ask for stock: the regions above it, nearest first. */
@@ -12197,10 +12198,12 @@ function stockReqsMine_(email) {
     lines.push('For: ' + placePath_(r.location));
     var to = r.toName || (r.toRegion === HQ_REGION ? 'Global Level' : ((regionById_(r.toRegion) || {}).name || 'the region'));
     var what = n ? n + (n === 1 ? ' Book' : ' Books') : 'more books';
+    if (r.changedFrom) lines.push('You first asked for: ' + r.changedFrom);
     if (r.answer) lines.push((r.status === 'withdrawn' ? 'Why: “' : 'Their answer: “') + r.answer + '”');
     var t = r.ts ? new Date(r.ts).getTime() : 0;
     return { id: r.id, at: isNaN(t) ? 0 : t, status: r.status, location: r.location, to: to, what: what, lines: lines,
              answeredBy: r.answeredBy, answeredAt: r.answeredAt ? new Date(r.answeredAt).getTime() || 0 : 0,
+             changedBy: r.changedBy, changedAt: r.changedAt ? new Date(r.changedAt).getTime() || 0 : 0,
              text: 'You requested ' + what + ' from ' + to + '.' };
   }).sort(function (a, b) { return b.at - a.at; });
 }
@@ -12256,6 +12259,7 @@ function doStockRequestSet(p, who) {
   var r = stockReqsAll_().filter(function (x) { return x.id === String(p.id || ''); })[0];
   if (!r) throw new Error('That request is no longer listed.');
   var st = String(p.status || '');
+  if (st === 'changed') return stockReqChange_(r, p, who);
   if (['sent', 'declined', 'withdrawn', 'open'].indexOf(st) < 0) throw new Error('That answer is not known.');
   var ok = st === 'withdrawn' ? (whoCovers_(who, r.location) || who.role === 'admin')
          : st === 'open' ? (whoCovers_(who, r.location) || stockReqAnswerer_(who, r.toRegion, r.toPerson))
@@ -12266,6 +12270,25 @@ function doStockRequestSet(p, who) {
   dbUpdate_('_stockreqs', firstOnly_({ id: r.id }), st === 'open'
     ? { status: 'open', answeredAt: '', answeredBy: '', answer: '' }
     : { status: st, answeredAt: new Date(), answeredBy: String(p.by || _cashBy || '').slice(0, 60), answer: String(p.answer || '').trim().slice(0, 300) });
+  markDirty_(r.location);
+  return r.id;
+}
+/* Modify (b440, Gita chose "Change it and send it back"): the one asked changes the books
+   and numbers; it stays open, and the person who asked is told what changed. One row updated. */
+function stockReqChange_(r, p, who) {
+  if (!stockReqAnswerer_(who, r.toRegion, r.toPerson)) throw new Error('Only the one asked can change this request.');
+  if (r.status !== 'open') throw new Error('Only a request still waiting can be changed.');
+  var items = {}, n = 0;
+  Object.keys(p.items || {}).forEach(function (b) {
+    var q = Math.floor(Number(p.items[b]) || 0);
+    if (q > 0 && q < 100000 && bookById_(b)) { items[b] = q; n += q; }
+  });
+  if (!n) throw new Error('Leave at least one book, or use Deny.');
+  if (JSON.stringify(items) === JSON.stringify(r.items)) return r.id;
+  dbAddCols_('_stockreqs', STOCKREQ_HEADERS);
+  dbUpdate_('_stockreqs', firstOnly_({ id: r.id }), { items: JSON.stringify(items), changedAt: new Date(),
+    changedBy: String(p.by || _cashBy || '').slice(0, 60), changedFrom: r.changedFrom || stockReqText_({ items: r.items }),
+    answer: String(p.answer || '').trim().slice(0, 300) });
   markDirty_(r.location);
   return r.id;
 }
