@@ -253,6 +253,8 @@ tr.cbr-sub td{color:var(--muted)}
 .cl-in{width:78px;border:1px solid var(--line-d);border-radius:7px;padding:6px 8px;font-size:13px;text-align:right}
 .cl-diff{font-size:12px;font-weight:800;text-align:right}
 .cl-diff.ok{color:var(--green)} .cl-diff.bad{color:var(--clay)}
+/* b457 (Gita chose 17 Dec): a difference too big for the Diff column goes on its own line under the row. */
+.rc-row .cl-diff.rc-dline{grid-column:1/-1;text-align:right;white-space:normal;margin-top:-4px}
 .cl-checks{display:flex;flex-direction:column;gap:7px;margin:4px 0 8px}
 .cl-check{display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.45;cursor:pointer}
 .cl-check input{margin-top:2px;flex:none}
@@ -14026,7 +14028,8 @@ function reconRegionHTML(regionId){
     : '<span class="rc-lead">Not counted yet</span>';
   const ids = Object.keys(S.books).filter(id=>S.books[id].records || S.books[id].gap)
     .sort((a,b)=>((bookById(a)||{}).name||a).localeCompare((bookById(b)||{}).name||b));
-  const diff = d => Math.abs(d) < 0.005 ? '<span class="cl-diff ok">✓</span>' : `<span class="cl-diff bad">${d>0?'+':'−'}${fmt(Math.abs(d))}</span>`;
+  const diff = (d, c) => Math.abs(d) < 0.005 ? '<span class="cl-diff ok">✓</span>'
+    : `<span class="cl-diff bad"${c ? ` data-long="${esc(reconMoney(Math.abs(d), c) + (d<0 ? ' short' : ' over'))}"` : ''}>${d>0?'+':'−'}${fmt(Math.abs(d))}</span>`;
   const notYet = S.places.filter(p=>p.state==='none' || p.state==='part').map(p=>p.wh ? 'the warehouse' : locName(p.loc));
   const mk = Object.keys(S.money).sort((a,b)=>(a.startsWith('Cash|')?0:1)-(b.startsWith('Cash|')?0:1) || a.localeCompare(b));
   return `<div class="cash-sub">Whole region</div>
@@ -14039,7 +14042,7 @@ function reconRegionHTML(regionId){
     ${seesMoney && mk.length ? `<div class="rc-row rc-head"><div>Money</div><div class="rc-n">Records</div><div class="rc-n">Counted</div><div class="rc-n">Diff</div></div>
       ${mk.map(k=>{ const [t, c] = k.split('|'), x = S.money[k], d = Math.round((x.counted - x.records)*100)/100;
         return `<div class="rc-row"><div class="rc-m">${esc(t)} <span class="rc-cur">${esc(c)}</span></div>
-          <div class="rc-n">${esc(reconMoney(x.records, c))}</div><div class="rc-n">${esc(reconMoney(x.counted, c))}</div><div class="rc-n">${diff(d)}</div></div>`; }).join('')}` : ''}`;
+          <div class="rc-n">${esc(reconMoney(x.records, c))}</div><div class="rc-n">${esc(reconMoney(x.counted, c))}</div>${diff(d, c).replace('class="cl-diff', 'class="rc-n cl-diff')}</div>`; }).join('')}` : ''}`;
 }
 
 /* ---- The sales team: count the money, answer the gaps ---- */
@@ -14146,7 +14149,8 @@ function reconModal(loc){
     const cell = document.querySelector(`#modal .cl-diff[data-pd="${CSS.escape(i.dataset.t+'|'+i.dataset.c)}"]`); if(!cell) return;
     if(i.value===''){ cell.textContent=''; cell.className='cl-diff'; return; }
     const d = Math.round((Number(i.value) - Number(i.dataset.exp))*100)/100;
-    cell.textContent = Math.abs(d)<0.005 ? '✓' : (d>0?'+':'−') + fmt(Math.abs(d)); cell.className = 'cl-diff' + (Math.abs(d)<0.005?' ok':' bad'); });
+    cell.textContent = Math.abs(d)<0.005 ? '✓' : (d>0?'+':'−') + fmt(Math.abs(d)); cell.className = 'cl-diff' + (Math.abs(d)<0.005?' ok':' bad');
+    cell.dataset.long = Math.abs(d)<0.005 ? '' : reconMoney(Math.abs(d), i.dataset.c) + (d<0 ? ' short' : ' over'); rcDiffFit(cell); });
   $('#rcPay').addEventListener('input', payDiff); payDiff();
   /* Drawn again (a method added, a screenshot read) keeping whatever was typed. */
   const redraw = (set)=>{
@@ -14231,7 +14235,16 @@ function reconModal(loc){
     setTimeout(()=>reconModal(loc), 0);
   });
 }
+/* A Diff figure that does not fit its column moves onto its own line, spelled out (b457, Gita chose). */
+function rcDiffFit(cell){
+  if(!cell) return;
+  if(cell.dataset.short !== undefined){ cell.textContent = cell.dataset.short; delete cell.dataset.short; }
+  cell.classList.remove('rc-dline');
+  if(!cell.dataset.long || cell.scrollWidth <= cell.clientWidth + 1) return;
+  cell.dataset.short = cell.textContent; cell.textContent = cell.dataset.long; cell.classList.add('rc-dline');
+}
 function reconHandWire(loc){
+  document.querySelectorAll('#modal .rc-row .cl-diff[data-long]').forEach(rcDiffFit);
   // Cash filled in from the handovers comes back whenever the box is left empty (Gita's autofill rule).
   document.querySelectorAll('#modal .rc-pin[data-fill]').forEach(i=>i.addEventListener('blur', ()=>{
     if(i.value==='') { i.value = i.dataset.fill; i.dispatchEvent(new Event('input', {bubbles:true})); } }));

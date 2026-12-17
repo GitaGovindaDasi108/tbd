@@ -143,6 +143,8 @@ const API = 'http://api.test/';
         t.push([w + 'px: emptied, the Cash count fills itself back in', await lp.evaluate(() => $('#modal .rc-pin[data-t="Cash"][data-c="INR"]').value) === '5000']);
         await lp.click('#rcOwnOpen'); await lp.waitForTimeout(200);
         await lp.fill('#modal .rc-ownin[data-c="INR"]', '2500');
+        const dl = await lp.evaluate(() => { const c = document.querySelector('#modal .cl-diff[data-pd="Cash|INR"]'); return { t: c.textContent, line: c.classList.contains('rc-dline') }; });
+        t.push([w + 'px: a big Diff goes on its own line, spelled out (' + dl.t + ')', dl.line && /2,?500 short/.test(dl.t)]);
         t.push([w + 'px: adding own cash fits' + await lp.evaluate(() => [...document.querySelectorAll('#modal *')].filter(e => e.scrollWidth > e.clientWidth + 1 && e.clientWidth).slice(0, 4).map(e => ' ' + e.className + ':' + e.scrollWidth + '/' + e.clientWidth).join('')), await fits(lp)]);
         await lp.screenshot({ path: shot('own-' + w), fullPage: true });
         await lp.click('#rcOwnSave'); await lp.waitForTimeout(2500);
