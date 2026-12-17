@@ -35,6 +35,7 @@ const SHOT = process.env.SHOT || '/tmp';
           body: JSON.stringify({ ok: true, result: { items: m.ev('noticesFor_(' + JSON.stringify(WHO) + ', "RL", "")'), mail: '' } }) }); }
         if (/^push|setMyPref/.test(p.action)) posted.push(p);
         if (p.action === 'pushKey') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { key: 'BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' } }) });
+        if (p.action === 'pushTest') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 201 } }) });
         if (/^push(Sub|Off)$/.test(p.action)) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) });
         if (p.action === 'setMyPref') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: null }) });
         return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(m.call(p)) });
@@ -73,6 +74,14 @@ const SHOT = process.env.SHOT || '/tmp';
     await page.click('#bellBtn'); await page.waitForTimeout(700);
     const txt = await page.textContent('#ntBody');
     t.push([vp.tag + ': the window has "Notify me on this phone"', /Notify me on this phone/.test(txt)]);
+    // b432: a request is one line, opening to its books one per line.
+    const req = await page.evaluate(() => { const d = document.querySelector('.nt-req'); if (!d) return null;
+      const one = d.querySelector('summary .nt-text').textContent; d.open = true;
+      return { one, lines: [...d.querySelectorAll('.nt-li')].map(x => x.textContent) }; });
+    t.push([vp.tag + ': a request is one line (' + (req && req.one) + ')', req && /^New Gita has requested 16 Books from you\.$/.test(req.one.trim())]);
+    t.push([vp.tag + ': opened, its books are one per line (' + (req && req.lines.join(' / ')) + ')', req && req.lines.filter(l => / × \d+$/.test(l)).length === 2]);
+    t.push([vp.tag + ': opened request does not overflow (' + await over() + ')', !(await over()).length]);
+    await page.screenshot({ path: SHOT + '/tbs-b432-request-' + vp.tag + '.png', fullPage: false });
     if (vp.tag === 'iPhone') {
       t.push([vp.tag + ': outside the Home Screen it says to add the app there first', /add the app to your Home Screen/.test(txt) && !(await page.$('input[name="ntPush"]'))]);
     } else {
@@ -85,6 +94,12 @@ const SHOT = process.env.SHOT || '/tmp';
         t.push([vp.tag + ': Requests only asks for the key, keeps this phone, saves the choice (' + acts + ')', acts.join() === 'pushKey,pushSub,setMyPref:push=req']);
         const now = await page.$$eval('input[name="ntPush"]', is => is.filter(i => i.checked).map(i => i.value).join());
         t.push([vp.tag + ': it then shows Requests only', now === 'req']);
+        posted.length = 0;
+        await page.click('#ntPushTest'); await page.waitForTimeout(800);
+        t.push([vp.tag + ': Send a test to this phone asks the server (' + posted.map(p => p.action) + ')', posted.map(p => p.action).join() === 'pushTest']);
+        await page.evaluate(() => { const s = document.querySelector('.nt-push'); if (s) s.scrollIntoView(); });
+        t.push([vp.tag + ': with the test button, nothing overflows (' + await over() + ')', !(await over()).length]);
+        await page.screenshot({ path: SHOT + '/tbs-b432-push-on-' + vp.tag + '.png', fullPage: false });
         posted.length = 0;
         await page.click('input[name="ntPush"][value=""]'); await page.waitForTimeout(800);
         t.push([vp.tag + ': Off forgets this phone only (' + posted.map(p => p.action) + ')', posted.map(p => p.action).join() === 'pushOff']);

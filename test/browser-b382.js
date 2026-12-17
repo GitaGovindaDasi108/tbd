@@ -60,7 +60,7 @@ const SHOT = process.env.SHOT || '/tmp';
     await page.click('#bellBtn'); await page.waitForTimeout(600);
     t.push([vp.tag + ': what is new is marked New', await page.evaluate(() => document.querySelectorAll('#ntBody .nt-dot').length > 0)]);
     const txt = await page.textContent('#ntBody');
-    t.push([vp.tag + ': the window lists the request and the To Do', /Requests for you/.test(txt) && (vp.tag === '390' || /asks for more stock/.test(txt)) && /Payments owed: 3/.test(txt) && /Pre-orders to deliver: 1/.test(txt) && /Email me/.test(txt)]);
+    t.push([vp.tag + ': the window lists the request and the To Do', /Requests for you/.test(txt) && (vp.tag === '390' || /has requested 16 Books from you/.test(txt)) && /Payments owed: 3/.test(txt) && /Pre-orders to deliver: 1/.test(txt) && /Email me/.test(txt)]);
     await page.evaluate(() => { const d = document.querySelector('.nt-grp'); if (d) d.open = true; });
     t.push([vp.tag + ': nothing in the window overflows (' + await over() + ')', !(await over()).length]);
     await page.screenshot({ path: SHOT + '/tbs-b382-bell-' + vp.tag + '.png', fullPage: false });

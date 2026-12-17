@@ -2931,7 +2931,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b431</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b432</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="bell" id="bellBtn" type="button" title="Notifications" aria-label="Notifications" style="display:none"><span aria-hidden="true">🔔</span><span class="bell-n" id="bellN" hidden></span></button>
@@ -5694,16 +5694,20 @@ function noteGoAttrs(n){
   if(n.region===HQ_REGION) return 'data-act="ntgo" data-hq="1"';
   return `data-act="ntgo" data-season="${esc(n.season||'')}" data-region="${esc(n.region||'')}" data-event="${esc(n.event||'')}"`;
 }
+/* A request (b432, Gita 17 Dec): one line ("Elena has requested 16 Books from you."),
+   opening to its details, each book on its own line, and what can be done about it. */
 function noteItemHTML(n, fresh){
   const k = NOTE_KINDS[n.kind] || ['•',''];
   const acts = n.kind==='stock' ? `<button type="button" class="btn btn-green btn-xs" data-act="streqans" data-id="${esc(n.id)}" data-st="sent">Mark as sent</button>
       <button type="button" class="btn btn-ghost btn-xs" data-act="streqans" data-id="${esc(n.id)}" data-st="declined">Decline</button>` : '';
-  return `<div class="nt-item${fresh.has(n.key)?' nt-new':''}">
-    <span class="nt-ic" aria-hidden="true">${k[0]}</span>
-    <div class="nt-main"><div class="nt-text">${fresh.has(n.key)?'<span class="nt-dot">New</span> ':''}${esc(n.text)}</div>
-      <div class="nt-meta">${esc(n.place||'')}${n.at?' · '+esc(noteWhen(n.at)):''}</div>
+  const lines = Array.isArray(n.lines) ? n.lines : [];
+  return `<details class="nt-grp nt-req${fresh.has(n.key)?' nt-new':''}"><summary>
+      <span class="nt-ic" aria-hidden="true">${k[0]}</span>
+      <span class="nt-main"><span class="nt-text">${fresh.has(n.key)?'<span class="nt-dot">New</span> ':''}${esc(n.text)}</span>
+      <span class="nt-meta">${esc(n.place||'')}${n.at?' · '+esc(noteWhen(n.at)):''}</span></span></summary>
+    <div class="nt-sub">${lines.map(l=>`<div class="nt-li">${esc(l)}</div>`).join('')}
       <div class="nt-acts">${acts}<button type="button" class="btn btn-ghost btn-xs" ${noteGoAttrs(n)}>Go ›</button></div></div>
-  </div>`;
+  </details>`;
 }
 /* The To Do, one line per place and kind ("Rome Festival · 3 payments owed"), opening to the items. */
 function noteTodoHTML(list, fresh){
@@ -5728,9 +5732,9 @@ function myStockReqs(){
     .filter(r=>r.status==='open' || (new Date(r.answeredAt||r.ts).getTime()||0) > week)
     .sort((a,b)=>(new Date(b.ts).getTime()||0)-(new Date(a.ts).getTime()||0));
 }
-function stockReqLine(r){
-  const books = Object.keys(r.items||{}).map(b=>((bookById(b)||{}).name||'a title')+' ×'+r.items[b]).join(', ');
-  return books + (r.note ? (books?' — ':'') + '“' + r.note + '”' : '');
+function stockReqLine(r){       // b432: one book per line
+  const books = Object.keys(r.items||{}).map(b=>esc(((bookById(b)||{}).name||'a title')+' × '+r.items[b]));
+  return books.concat(r.note ? [esc('“' + r.note + '”')] : []).join('<br>');
 }
 const STREQ_WORDS = {open:'Waiting', sent:'Sent', declined:'Declined', withdrawn:'Withdrawn'};
 function bellBodyDraw(){
@@ -5746,7 +5750,7 @@ function bellBodyDraw(){
     + sec('On your To Do', todo.length, noteTodoHTML(todo, fresh), 'Your To Do is clear.')
     + (mine.length ? sec('Your requests for stock', 0, mine.map(r=>`<div class="nt-item">
         <span class="nt-ic" aria-hidden="true">📦</span>
-        <div class="nt-main"><div class="nt-text">${esc(stockReqLine(r))}</div>
+        <div class="nt-main"><div class="nt-text">${stockReqLine(r)}</div>
           <div class="nt-meta">${esc(locName(r.location))} → ${esc(r.toRegion===HQ_REGION?'Global Level':anyRegionName(r.toRegion))} · <b class="st-${esc(r.status)}">${esc(STREQ_WORDS[r.status]||r.status)}</b>${
             r.answeredBy?' by '+esc(r.answeredBy):''}${r.answer?' — “'+esc(r.answer)+'”':''}</div>
           ${r.status==='open'?`<div class="nt-acts"><button type="button" class="btn btn-ghost btn-xs" data-act="streqans" data-id="${esc(r.id)}" data-st="withdrawn">Withdraw</button></div>`:''}</div>
@@ -5754,7 +5758,7 @@ function bellBodyDraw(){
     + `<div class="nt-sec nt-mail"><div class="nt-h">Email me</div>
       <div class="nt-seg" role="radiogroup">${[['','Off'],['req','Requests only'],['all','Requests and To Do']].map(([v,l])=>
         `<label class="nt-opt${NOTES.mail===v?' on':''}"><input type="radio" name="ntMail" value="${v}"${NOTES.mail===v?' checked':''}> ${esc(l)}</label>`).join('')}</div>
-      <div class="hint">New ones are emailed to <b>${esc((ME && ME.prefs && ME.prefs.contact && ME.prefs.contact.email) || (ME && ME.email) || 'you')}</b> within a few minutes, gathered into one email. Change the address in your Profile.</div></div>`
+      <div class="hint">New ones are emailed to <b>${esc((ME && ME.prefs && ME.prefs.contact && ME.prefs.contact.email) || (ME && ME.email) || 'you')}</b> within a few minutes: each request in its own email, new To Do items together in one. Change the address in your Profile.</div></div>`
     + pushSecHTML();
   pushWire(body);
   body.querySelectorAll('input[name="ntMail"]').forEach(i=>i.addEventListener('change', async ()=>{
@@ -5794,11 +5798,28 @@ function pushSecHTML(){
   return `<div class="nt-sec nt-push"><div class="nt-h">Notify me on this phone</div>
     ${can ? `<div class="nt-seg" role="radiogroup">${[['','Off'],['req','Requests only'],['all','Requests and To Do']].map(([v,l])=>
       `<label class="nt-opt${cur===v?' on':''}"><input type="radio" name="ntPush" value="${v}"${cur===v?' checked':''}${PUSH.busy||PUSH.here===null?' disabled':''}> ${esc(l)}</label>`).join('')}</div>
-    <div class="hint">A message appears on this phone when something new comes in. Your choice applies to every phone you turn this on for; Off stops only this one.</div>`
+    <div class="hint">A message appears on this phone when something new comes in. Your choice applies to every phone you turn this on for; Off stops only this one.</div>
+    ${PUSH.here ? `<div class="nt-acts"><button type="button" class="btn btn-ghost btn-xs" id="ntPushTest"${PUSH.busy?' disabled':''}>Send a test to this phone</button></div>` : ''}`
     : `<div class="hint">${esc(note)}</div>`}</div>`;
 }
 function pushWire(body){
   body.querySelectorAll('input[name="ntPush"]').forEach(i=>i.addEventListener('change', ()=>pushSet(i.value)));
+  const tb = body.querySelector('#ntPushTest'); if(tb) tb.addEventListener('click', pushTest);
+}
+/* b432: a test straight to this phone, and what the phone maker's push service answered. */
+async function pushTest(){
+  if(PUSH.busy) return;
+  PUSH.busy = true; bellBodyDraw();
+  try{
+    const sub = await pushSubHere();
+    if(!sub) throw new Error('This phone is not turned on. Choose Requests only or Requests and To Do first.');
+    const r = await post({action:'pushTest', endpoint:sub.endpoint}), st = (r && r.result) || {};
+    if(st.missing){ await post({action:'pushSub', sub: sub.toJSON()}); throw new Error('This phone had to be set up again. Press Send a test once more.'); }
+    if(st.status >= 200 && st.status < 300) toast('Test sent. It should appear on this phone in a few seconds.');
+    else if(st.status===404 || st.status===410){ PUSH.here = false; await sub.unsubscribe().catch(()=>{}); throw new Error('The phone’s push service says this phone is no longer set up. Choose an option again.'); }
+    else throw new Error('The phone’s push service did not accept it (' + (st.status||'no answer') + ').');
+  }catch(e){ toast(e.message || String(e), true); }
+  finally{ PUSH.busy = false; bellBodyDraw(); }
 }
 async function pushSet(v){
   if(PUSH.busy) return;

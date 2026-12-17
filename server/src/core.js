@@ -292,11 +292,12 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
     }
     /* Phone notifications (b430): the server's public key, and this phone on or off. */
-    if (/^push(Key|Sub|Off)$/.test(action)) {
+    if (/^push(Key|Sub|Off|Test)$/.test(action)) {
       if (!me) return reply({ ok: false, error: 'Sign in to get notifications on this phone.' });
       try {
         if (action === 'pushKey') return reply({ ok: true, result: { key: await webPush.publicKey() } });
         if (action === 'pushSub') { pushSubs.put(String(me).toLowerCase(), p.sub); return reply({ ok: true }); }
+        if (action === 'pushTest') return reply({ ok: true, result: await notify.pushTest(String(me).toLowerCase(), p.endpoint) });
         pushSubs.dropMine(String(me).toLowerCase(), p.endpoint); return reply({ ok: true });
       } catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
     }
