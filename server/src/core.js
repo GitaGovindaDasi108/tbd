@@ -148,6 +148,33 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   };
   const webPush = makeWebPush({ kv, fetchImpl, subject: 'https://gitagovindadasi108.github.io/tbd/' });
 
+  /* The people a place may ask for stock (b433): up the hierarchy only. From an
+     event: its region's Regional Leads, Assistants and Inventory, then its
+     season's leads and Global Level's people; from a region's warehouse: the
+     season's leads and Global Level's. Nearest first. */
+  function stockReqPeople(location) {
+    app.sheetMemoClear_(); app.setSeasonContext_('');
+    const w = app.stockReqPlace_(String(location || ''));
+    if (!w.targets.length) return [];
+    const P = places(), HQ = w.targets[w.targets.length - 1], out = [], seen = {};
+    const add = (email, name, roleName, level, toRegion) => {
+      email = String(email || '').toLowerCase();
+      if (!email || seen[email]) return;
+      seen[email] = 1; out.push({ email, name: name || email.split('@')[0], role: roleName, level, toRegion });
+    };
+    const grants = auth.allGrants().filter(g => people.activeState(P, g).active && people.worksAs(P, g));   // only roles that can use the app
+    const nm = g => g.name || g.googleName || '';
+    const ROLES = people.ROLES;
+    if (!w.isWh && w.targets.indexOf(w.regionId) >= 0)
+      ['RL', 'RA', 'IN'].forEach(r => grants.filter(g => g.role === r && g.placeId === w.regionId)
+        .forEach(g => add(g.email, nm(g), ROLES[r].name, 1, w.regionId)));
+    ['SL', 'SA'].forEach(r => grants.filter(g => g.role === r && g.placeId === w.seasonId)
+      .forEach(g => add(g.email, nm(g), ROLES[r].name, 2, HQ)));
+    (auth.ownerList() || []).forEach(o => add(o, auth.nameOf(o), ROLES.U.name, 3, HQ));
+    ['U', 'AS'].forEach(r => grants.filter(g => g.role === r).forEach(g => add(g.email, nm(g), ROLES[r].name, 3, HQ)));
+    return out;
+  }
+
   /* Notifications and their emails (b382), and phone notifications (b430). */
   const notify = makeNotify({ app, auth, people, places: () => places(), expenses, kv, practice: !!practice, fetchImpl, liveUrl, liveSecret,
     push: { subs: pushSubs, web: webPush } });
@@ -290,6 +317,22 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       if (!me) return reply({ ok: false, error: 'Sign in to see your notifications.' });
       try { const pr = auth.prefsOf(me) || {}; return reply({ ok: true, result: { items: notify.forPerson(me), mail: pr.mail || '', push: pr.push || '' } }); }
       catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
+    }
+    /* Request More Stock (b433, Gita 17 Dec: "the requests should go to people, not locations"):
+       the people above a place, and a request checked against them. */
+    if (action === 'stockReqPlaces') {
+      try { app.sheetMemoClear_(); app.setSeasonContext_(''); return reply({ ok: true, result: app.stockReqPlaces_() }); }
+      catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
+    }
+    if (action === 'stockReqPeople') {
+      try { return reply({ ok: true, result: stockReqPeople(p.location) }); }
+      catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
+    }
+    if (action === 'stockRequest' && p.toPerson) {
+      const pick = stockReqPeople(p.location).find(x => x.email === String(p.toPerson).toLowerCase());
+      if (!pick) return reply({ ok: false, error: 'Stock can only be requested from someone above this place.' });
+      p.toPerson = pick.email; p.toName = pick.name; p.toRegion = pick.toRegion;
+      e = { postData: { contents: JSON.stringify(p) } };
     }
     /* Phone notifications (b430): the server's public key, and this phone on or off. */
     if (/^push(Key|Sub|Off|Test)$/.test(action)) {

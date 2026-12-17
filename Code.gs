@@ -250,7 +250,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b432';
+var SERVER_BUILD = 'b433';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -11161,7 +11161,7 @@ function describe_(action, p, result, moves, who) {
     }
     case 'stockRequest': {
       var sq = stockReqsAll_().filter(function (x) { return x.id === String(result || p.id || ''); })[0];
-      d = { text: 'Asked ' + (String(p.toRegion) === HQ_REGION ? 'Global Level' : reg(p.toRegion)) + ' for more stock for ' +
+      d = { text: 'Asked ' + (sq && sq.toName ? sq.toName : (String(p.toRegion) === HQ_REGION ? 'Global Level' : reg(p.toRegion))) + ' for more stock for ' +
                   locLabel_(p.location) + (sq ? ': ' + stockReqText_(sq) : ''), undo: null };
       if (p.toRegion) regions[String(p.toRegion)] = 1;
       break;
@@ -12157,7 +12157,7 @@ function doSetFulfilBy(p, who) {
    region's warehouse or Global Level; a region's warehouse asks Global Level. The
    region (or HQ) that was asked marks it sent, or declines it; the place that
    asked may withdraw it. One row per request; answering changes that row only. */
-var STOCKREQ_HEADERS = ['id','ts','location','toRegion','items','note','by','byId','status','answeredAt','answeredBy','answer'];
+var STOCKREQ_HEADERS = ['id','ts','location','toRegion','items','note','by','byId','status','answeredAt','answeredBy','answer','toPerson','toName'];   // toPerson/toName (b433): the person asked
 function stockReqsAll_() {
   if (!dbHas_('_stockreqs')) return [];
   return objectsOf_('_stockreqs').filter(function (r) { return r && r.id; }).map(function (r) {
@@ -12165,7 +12165,8 @@ function stockReqsAll_() {
     return { id: String(r.id), ts: r.ts, location: String(r.location || ''), toRegion: String(r.toRegion || ''),
              items: items, note: String(r.note || ''), by: String(r.by || ''), byId: String(r.byId || ''),
              status: String(r.status || 'open'), answeredAt: r.answeredAt ? dateText_(r.answeredAt) : '',
-             answeredBy: String(r.answeredBy || ''), answer: String(r.answer || '') };
+             answeredBy: String(r.answeredBy || ''), answer: String(r.answer || ''),
+             toPerson: String(r.toPerson || '').toLowerCase(), toName: String(r.toName || '') };
   });
 }
 /* Where a place may ask for stock: the regions above it, nearest first. */
@@ -12177,9 +12178,33 @@ function stockReqTargets_(loc) {
   if (rid !== HQ_REGION && regionById_(HQ_REGION)) out.push(HQ_REGION);
   return out;
 }
-/* May this person answer requests made of this region? */
-function stockReqAnswerer_(who, toRegion) {
+/* Where a place sits, for choosing the people above it (b433): its region and
+   season, and the levels it may ask (the server picks people from these). */
+function stockReqPlace_(loc) {
+  loc = placeOf_(loc);
+  var rid = regionOfAnyLoc_(loc), r = rid && regionById_(rid);
+  return { loc: loc, regionId: rid || '', seasonId: r ? String(r.seasonId || '') : '', isWh: !!r && loc === r.whLoc,
+           targets: stockReqTargets_(loc), closed: isClosedLoc_(loc) };
+}
+/* Every open place that can ask for stock (b433, Gita chose: at Global Level, pick
+   the place, then the person): each region's warehouse, then its events, in the app's order. */
+function stockReqPlaces_() {
+  var out = [];
+  allRegionsEverywhere_().forEach(function (r) {
+    if (!r || r.regionId === HQ_REGION || !r.whLoc) return;
+    if (!isClosedLoc_(r.whLoc) && stockReqTargets_(r.whLoc).length) out.push({ loc: r.whLoc, name: placePath_(r.whLoc) });
+    objectsOf_('_events').forEach(function (e) {
+      if (!e || String(e.regionId) !== r.regionId || e.closedAt) return;
+      var loc = String(e.eventId);
+      if (!isClosedLoc_(loc) && stockReqTargets_(loc).length) out.push({ loc: loc, name: placePath_(loc) });
+    });
+  });
+  return out;
+}
+/* May this person answer requests made of this region (or of them by name, b433)? */
+function stockReqAnswerer_(who, toRegion, toPerson) {
   if (who.role === 'admin') return true;
+  if (toPerson) return !!_meEmail && String(_meEmail).toLowerCase() === toPerson;
   return toRegion !== HQ_REGION && who.role === 'coordinator' && whoHasRegion_(who, toRegion);
 }
 function doStockRequest(p, who) {
@@ -12192,6 +12217,8 @@ function doStockRequest(p, who) {
   if (isClosedLoc_(loc)) throw new Error(locLabel_(loc) + ' is closed.');
   var to = String(p.toRegion || '');
   if (stockReqTargets_(loc).indexOf(to) < 0) throw new Error('Stock can only be requested from a place above this one.');
+  // The person asked (b433), already checked by the server against the people above this place.
+  var toPerson = String(p.toPerson || '').toLowerCase().slice(0, 200), toName = toPerson ? String(p.toName || '').slice(0, 80) : '';
   var items = {}, n = 0;
   Object.keys(p.items || {}).forEach(function (b) {
     var q = Math.floor(Number(p.items[b]) || 0);
@@ -12199,8 +12226,10 @@ function doStockRequest(p, who) {
   });
   var note = String(p.note || '').trim().slice(0, 500);
   if (!n && !note) throw new Error('Type how many of each book you need, or a note saying what you need.');
+  dbAddCols_('_stockreqs', STOCKREQ_HEADERS);
   dbInsert_('_stockreqs', { id: id, ts: new Date(), location: loc, toRegion: to, items: JSON.stringify(items), note: note,
-    by: String(p.by || _cashBy || '').slice(0, 60), byId: _meEmail, status: 'open', answeredAt: '', answeredBy: '', answer: '' });
+    by: String(p.by || _cashBy || '').slice(0, 60), byId: _meEmail, status: 'open', answeredAt: '', answeredBy: '', answer: '',
+    toPerson: toPerson, toName: toName });
   markDirty_(loc);
   return id;
 }
@@ -12211,10 +12240,10 @@ function doStockRequestSet(p, who) {
   var st = String(p.status || '');
   if (['sent', 'declined', 'withdrawn', 'open'].indexOf(st) < 0) throw new Error('That answer is not known.');
   var ok = st === 'withdrawn' ? (whoCovers_(who, r.location) || who.role === 'admin')
-         : st === 'open' ? (whoCovers_(who, r.location) || stockReqAnswerer_(who, r.toRegion))
-         : stockReqAnswerer_(who, r.toRegion);
+         : st === 'open' ? (whoCovers_(who, r.location) || stockReqAnswerer_(who, r.toRegion, r.toPerson))
+         : stockReqAnswerer_(who, r.toRegion, r.toPerson);
   if (!ok) throw new Error(st === 'withdrawn' ? 'Only the place that asked can withdraw it.'
-    : 'Only ' + (r.toRegion === HQ_REGION ? 'Global Level' : ((regionById_(r.toRegion) || {}).name || 'the region asked')) + ' can answer it.');
+    : 'Only ' + (r.toName || (r.toRegion === HQ_REGION ? 'Global Level' : ((regionById_(r.toRegion) || {}).name || 'the region asked'))) + ' can answer it.');
   if (r.status === st) return r.id;
   dbUpdate_('_stockreqs', firstOnly_({ id: r.id }), st === 'open'
     ? { status: 'open', answeredAt: '', answeredBy: '', answer: '' }
@@ -12261,7 +12290,8 @@ function noticesFor_(who, grant, email) {
   // Asked of them: stock (to their region, or to Global Level for the whole-tour roles).
   stockReqsAll_().forEach(function (r) {
     if (r.status !== 'open' || !regs[r.toRegion]) return;
-    if (!(all ? r.toRegion === HQ_REGION : (who.role === 'coordinator' && whoHasRegion_(who, r.toRegion)))) return;
+    if (r.toPerson) { if (r.toPerson !== email) return; }          // b433: asked of one person, by name
+    else if (!(all ? r.toRegion === HQ_REGION : (who.role === 'coordinator' && whoHasRegion_(who, r.toRegion)))) return;
     // b432 (Gita 17 Dec): one line ("NAME has requested 16 Books from you."), the books one per line underneath.
     var n = 0, lines = Object.keys(r.items || {}).map(function (b) { n += Number(r.items[b]) || 0; return bookName_(b) + ' × ' + r.items[b]; });
     var nm = r.by || path(r.location);
