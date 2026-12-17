@@ -179,7 +179,9 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   r = await ask({ action: 'getState', s: helper });
   t.push(['someone given Universal gets the full app', r.ok && r.state.role === 'admin']);
   r = await ask({ action: 'peopleList', s: helper });
-  t.push(['…sees everyone, the owner included', r.ok && r.result.people.some(x => x.email === 'owner@example.com' && x.owner)]);
+  // b460 (Gita 17 Dec): "people should only be able to see/give permissions to their level and lower":
+  // Universal sees everyone with a role, but not the owner, who is App Developer.
+  t.push(['…sees everyone at their level and below, not the owner (App Developer)', r.ok && r.result.people.length > 1 && !r.result.people.some(x => x.email === 'owner@example.com')]);
   r = await ask({ action: 'adminsList', s: helper });
   t.push(['the old Admins panel lists Universal people', r.ok && r.result.admins.some(a => a.email === 'helper@example.com')]);
 

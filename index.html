@@ -112,6 +112,20 @@ header.masthead{
 .nt-n{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:#8A7B66;color:#fff;font-size:11px;text-align:center;line-height:18px;margin-left:4px;box-sizing:border-box}
 /* b440 (Gita 17 Dec): a number in a circle says how many; the circle turns blue when some are new. */
 .bell-n.on,.nt-n.on{background:#1F5F8B}
+/* b459 Low Stock Alerts window */
+.ls-lines{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.ls-lines .field input{width:100%;box-sizing:border-box}
+.ls-h{font-weight:700;margin:12px 0 4px}
+.ls-tbl{width:100%;border-collapse:collapse;table-layout:auto}
+.ls-tbl th{font-size:12px;color:#6b5e4b;font-weight:600;text-align:left;padding:4px 6px;border-bottom:1px solid #e6dccb;white-space:nowrap}
+.ls-tbl td{padding:5px 6px;border-bottom:1px solid #f0e8da;vertical-align:middle;overflow-wrap:anywhere}
+.ls-tbl th:not(:first-child),.ls-tbl td:not(:first-child){text-align:center;width:1%;white-space:nowrap}
+.ls-tbl td.ls-q{text-align:right;font-variant-numeric:tabular-nums}
+.ls-nm{display:block}.ls-lb{display:block;font-size:11px;color:#8A7B66}
+.ls-tag{display:inline-block;font-size:11px;border-radius:9px;padding:0 6px;line-height:17px;color:#fff;white-space:nowrap}
+.ls-crit{background:#B3261E}.ls-rev{background:#C9822B}
+.ls-off td:first-child,.ls-off td.ls-q{color:#a89c88}
+@media (max-width:420px){.ls-lines{grid-template-columns:1fr}}
 .nt-item,.nt-grp>summary{display:flex;align-items:flex-start;gap:9px;padding:8px 10px;border:1px solid #EADFCB;border-radius:10px;background:#fff;margin-bottom:6px;min-width:0}
 .nt-grp{margin-bottom:6px}.nt-grp>summary{list-style:none;cursor:pointer;margin-bottom:0;align-items:center}
 .nt-grp>summary::-webkit-details-marker{display:none}
@@ -131,6 +145,20 @@ header.masthead{
 .nt-opt{display:inline-flex;align-items:center;gap:5px;padding:6px 11px;border:1px solid #DCCDB2;border-radius:999px;font-size:13px;cursor:pointer;background:#fff}
 .nt-opt.on{border-color:#1F5F8B;background:#EAF2F9;color:#1F5F8B;font-weight:600}
 .nt-opt input{margin:0}
+/* b460: calls for help as a conversation; notification settings in the Profile */
+#nfBox .nt-sec{margin:0 0 12px}
+.nt-tick{display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer}
+.nt-tick input{margin:0;width:18px;height:18px}
+.hc-list{display:flex;flex-direction:column;gap:6px;margin:4px 0 8px}
+.hc-msg{max-width:88%;padding:7px 10px;border-radius:12px;background:#F4EEE3;align-self:flex-start;overflow-wrap:anywhere}
+.hc-msg.me{background:#EAF2F9;align-self:flex-end}
+.hc-by{font-size:11px;color:#6B5A44;margin-bottom:2px}
+.hc-tx{font-size:14px;white-space:pre-wrap}
+.hc-reply{display:flex;gap:6px;align-items:flex-end;margin:0 0 6px}
+.hc-reply textarea{flex:1;min-width:0;font-size:14px;resize:vertical}
+.hc-contact{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px}
+.hc-contact a{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:none}
+.inst-tick{margin:8px 0 4px}
 /* b438 (Gita: "Make them look like tabs, not bubble"): folder tabs on a line, the chosen one joined to the list below. */
 .nt-tabs{display:flex;gap:2px;border-bottom:1px solid #DCCDB2;margin:0 0 8px;min-width:0}
 .nt-tab{font:inherit;font-size:13px;color:#6B5A44;background:#F6EFE2;border:1px solid #DCCDB2;border-bottom:0;border-radius:8px 8px 0 0;
@@ -3004,7 +3032,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b458</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b460</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -5020,6 +5048,7 @@ function youModal(){
       </div>
       <div class="cost-acts"><button type="button" class="btn btn-primary btn-sm" id="myContactSave">Save</button></div>
       <div class="hint">When a form is sent to you, or you fill one in, these are filled in for you.</div>
+      ${noteOn() ? '<div class="cash-sub">Notifications</div><div id="nfBox"></div>' : ''}
       ${RCPT_ON ? sigPadHTML() : ''}
       ${usable.length > 1 ? `<div class="cash-sub">Working as</div>
         ${usable.map(g=>`<label class="ppl-pick"><input type="radio" name="actAs" value="${esc(g.id)}" ${cur && cur.id===g.id?'checked':''}>
@@ -5043,6 +5072,7 @@ function youModal(){
     catch(e){ $('#modalErr').textContent = e.message; }
   });
   if(RCPT_ON) sigPadBind();
+  if(noteOn()){ notifRedraw(); pushCheck(); }
   document.querySelectorAll('#modal input[name="actAs"]').forEach(r=>r.addEventListener('change', ()=>{
     ACTING.set(r.value);
     // Another role sees another part of the tour: start afresh from the server.
@@ -5158,7 +5188,7 @@ function drawPeople(L, keepForm){
         : `<div class="cash-empty">Nobody is waiting. Anyone can ask by opening the app and signing in with Google.</div>`}` : ''}
     <div class="cash-sub">People</div>
     ${(L.people||[]).length ? L.people.map(p=>`<div class="ppl-person">
-        <div class="adm-who">${who(p.name, p.email)}${p.owner?' <span class="ppl-tag">Universal · permanent</span>':''}${p.email===ME.email?' <span class="ppl-tag">you</span>':''}</div>
+        <div class="adm-who">${who(p.name, p.email)}${p.owner?' <span class="ppl-tag">App Developer · permanent</span>':''}${p.email===ME.email?' <span class="ppl-tag">you</span>':''}</div>
         <div class="ppl-roles">${p.grants.map(g=>`<div class="ppl-role${g.active&&g.usable?'':' off'}">${grantLine(g)}
             ${grantStatus(g)?`<span class="muted-note">— ${esc(grantStatus(g))}</span>`:''}
             ${g.removable?`<button class="ppl-x" data-ppl="remove" data-id="${esc(g.id)}" data-what="${esc(g.roleName+' · '+g.place)}" data-email="${esc(p.email)}" title="Remove this role">✕</button>`:''}</div>`).join('')}
@@ -5747,7 +5777,9 @@ const NOTE_KINDS = {
   stock:['📦','Stock requested'], fulfil:['🤝','Pre-order to fulfill'], claim:['💸','Reimbursement claim'], signin:['🙋','Sign-in request'],
   pay:['💰','Payments owed'], pre:['📘','Pre-orders to deliver'], change:['🪙','Change we owe'], count:['🔢','Counts to look into'],
   transit:['🚚','Books in transit'], cash:['💵','Cash handed to you'],
-  receive:['📥','Books for you to receive'], support:['🛟','Support request']        // b455
+  receive:['📥','Books for you to receive'], support:['🛟','Call for help'],        // b455
+  inst:['📅','Installments to collect'], cashflag:['⚠️','Cash that does not match'],                   // b460
+  lowcrit:['🔴','Critical low stock'], lowrev:['🟠','Review stock']                   // b459
 };
 const noteOn = () => NOTE_ON && !SHARE_KEY && !REIMB_KEY && signedInHere() && !!ME;
 const noteSeenKey = () => 'tbs_note_seen_' + ((ME && ME.email) || '') + (VIEW_AS.get() ? '_va' : '');
@@ -5798,16 +5830,49 @@ function noteItemHTML(n, fresh){
   const acts = n.kind==='stock' ? (n.items && !isSeller() ? B('btn-primary','streqfill','Fulfill') : '') + B('btn-ghost','ntdeny','Deny') + (n.items ? B('btn-ghost','streqmod','Modify') : '')
     : n.kind==='claim' ? B('btn-primary','ntfill','Fulfill') + B('btn-ghost','ntdeny','Deny') + B('btn-ghost','ntmod','Modify')
     : n.kind==='fulfil' || n.kind==='signin' ? B('btn-primary','ntfill','Fulfill') + B('btn-ghost','ntdeny','Deny')
-    : n.kind==='support' ? B('btn-primary','ntfill','Fulfill') + B('btn-ghost','ntdeny','Deny') + B('btn-ghost','ntpass','Pass on')   // b455
+    : n.kind==='support' ? B('btn-primary','supsolve','Mark Solved') + B('btn-ghost','ntpass','Pass on')   // b460: a conversation, not Fulfill/Deny
     : `<button type="button" class="btn btn-ghost btn-xs" ${noteGoAttrs(n)}>Go ›</button>`;
-  const lines = Array.isArray(n.lines) ? n.lines : [];
+  const lines = n.kind==='support' && n.chat ? [] : Array.isArray(n.lines) ? n.lines : [];
+  const chat = n.kind==='support' && n.chat ? helpContactHTML(n) + helpChatHTML(n.chat) + helpReplyHTML(n.id) + (n.lines||[]).filter(l=>!/^“/.test(l)).map(l=>`<div class="nt-li nt-meta">${esc(l)}</div>`).join('') : '';
   return `<details class="nt-grp nt-req${fresh.has(n.key)?' nt-new':''}" data-key="${esc(n.key)}"><summary>
       <span class="nt-ic" aria-hidden="true">${k[0]}</span>
       <span class="nt-main"><span class="nt-text">${fresh.has(n.key)?'<span class="nt-dot">New</span> ':''}${esc(n.text)}</span>
       <span class="nt-meta">${esc(n.place||'')}${n.at?' · '+esc(noteWhen(n.at)):''}</span></span></summary>
-    <div class="nt-sub">${lines.map(l=>`<div class="nt-li">${esc(l)}</div>`).join('')}
+    <div class="nt-sub">${chat}${lines.map(l=>`<div class="nt-li">${esc(l)}</div>`).join('')}
       <div class="nt-acts">${acts}</div></div>
   </details>`;
+}
+/* ---- Calls for help as a conversation (b460, Gita 17 Dec) ----
+   "This is a different functionality than a request. This is a call for help, and I need to be able
+   to communicate with the person about it." The messages, oldest first, a box to write back, and the
+   asker's WhatsApp and email (from their Profile) to reach them outside the app. */
+function helpChatHTML(chat){
+  return `<div class="hc-list">${(chat||[]).map(m=>`<div class="hc-msg${m.mine?' me':''}"><div class="hc-by">${esc(m.mine ? 'You' : m.by)}${m.at?' · '+esc(noteWhen(m.at)):''}</div><div class="hc-tx">${esc(m.text)}</div></div>`).join('')}</div>`;
+}
+function helpReplyHTML(id){
+  return `<div class="hc-reply"><textarea rows="2" maxlength="2000" data-hcin="${esc(id)}" placeholder="Write back…"></textarea>
+    <button type="button" class="btn btn-primary btn-xs" data-act="helpsend" data-id="${esc(id)}">Send</button></div>`;
+}
+const waUrl = ph => 'https://wa.me/' + String(ph||'').replace(/[^\d]/g,'');
+function helpContactHTML(n){
+  const ph = n.byPhone, em = n.byEmail;
+  if(!ph && !em) return '';
+  return `<div class="hc-contact">${ph ? `<a class="btn btn-ghost btn-xs" href="${esc(waUrl(ph))}" target="_blank" rel="noopener">💬 WhatsApp ${esc(ph)}</a>` : ''}${em ? `<a class="btn btn-ghost btn-xs" href="mailto:${esc(em)}">✉️ ${esc(em)}</a>` : ''}</div>`;
+}
+async function helpSend(id, btn){
+  const box = document.querySelector(`[data-hcin="${CSS.escape(id)}"]`), text = box ? box.value.trim() : '';
+  if(!text){ if(box) box.focus(); return; }
+  btn.disabled = true;
+  try{
+    await post({action:'supportMsg', id:String(id).replace(/^sup:/,''), text, mid:'m' + Date.now().toString(36) + Math.random().toString(36).slice(2,6), opId:newOpId()});
+    box.value = ''; toast('Sent'); await notesPull(true);
+  }catch(e){ toast(e.message || String(e), true); }
+  finally{ btn.disabled = false; }
+}
+async function helpSolve(id){
+  if(!await askSure('Mark this call for help solved?', 'Mark Solved')) return;
+  try{ await post({action:'supportSet', id:String(id).replace(/^sup:/,''), status:'solved', opId:newOpId()}); toast('Marked solved'); notesPull(true); }
+  catch(e){ toast(e.message || String(e), true); }
 }
 /* The To Do, one line per place and kind ("Rome Festival · 3 payments owed"), opening to the items. */
 function noteTodoHTML(list, fresh){
@@ -5821,7 +5886,8 @@ function noteTodoHTML(list, fresh){
         <span class="nt-meta">${esc(n0.place||'')}</span></span>
         ${n0.kind==='receive' ? '' : `<button type="button" class="btn btn-ghost btn-xs nt-go" ${noteGoAttrs(n0)}>Go ›</button>`}</summary>
       <div class="nt-sub">${g.map(n=>`<div class="nt-li">${fresh.has(n.key)?'<span class="nt-dot">New</span> ':''}${esc(n.text)}${n.at?' <span class="nt-meta">· '+esc(noteWhen(n.at))+'</span>':''}
-        ${n.kind==='receive' ? `${(n.lines||[]).map(l=>`<div class="nt-meta">${esc(l)}</div>`).join('')}<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="ntrecv" data-key="${esc(n.key)}">Counted: Mark Received</button></div>` : ''}</div>`).join('')}</div>
+        ${n.kind==='receive' ? `${(n.lines||[]).map(l=>`<div class="nt-meta">${esc(l)}</div>`).join('')}<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="ntrecv" data-key="${esc(n.key)}">Counted: Mark Received</button></div>` : ''}
+        ${n.kind==='inst' || n.kind==='cashflag' ? `${(n.lines||[]).map(l=>`<div class="nt-meta">${esc(l)}</div>`).join('')}${n.phone ? `<div class="nt-acts"><a class="btn btn-ghost btn-xs" href="${esc(waUrl(n.phone))}" target="_blank" rel="noopener">💬 WhatsApp them</a></div>` : ''}` : ''}</div>`).join('')}</div>
     </details>`;
   }).join('');
 }
@@ -5830,7 +5896,7 @@ function noteTodoHTML(list, fresh){
    Resolved = sent or declined; each opens to its books, one per line. */
 const MYREQ_TABS = [['open','Active'],['done','Resolved'],['withdrawn','Withdrawn']];
 const myReqTab = r => r.status==='open' ? 'open' : r.status==='withdrawn' ? 'withdrawn' : 'done';
-const myAnsKey = r => r.status==='open' && r.changedAt ? 'ans:' + r.id + ':changed:' + r.changedAt : 'ans:' + r.id + ':' + r.status;   // b440: Modify
+const myAnsKey = r => r.ansKey ? r.ansKey : r.status==='open' && r.changedAt ? 'ans:' + r.id + ':changed:' + r.changedAt : 'ans:' + r.id + ':' + r.status;   // b440: Modify
 function myReqHTML(r, fresh){
   const ansKey = myAnsKey(r), isNew = fresh.has(ansKey);
   const ans = NOTES.items.find(n=>n.key===ansKey);
@@ -5839,8 +5905,9 @@ function myReqHTML(r, fresh){
       <span class="nt-ic" aria-hidden="true">${r.sup ? '🛟' : '📦'}</span>
       <span class="nt-main"><span class="nt-text">${isNew?'<span class="nt-dot">New</span> ':''}${esc(ans ? ans.text : r.text)}</span>
       <span class="nt-meta"><b class="st-${esc(r.status)}">${esc(STREQ_WORDS[r.status]||r.status)}</b>${r.answeredBy && r.status!=='open'?' by '+esc(r.answeredBy):''}${when?' · '+esc(noteWhen(when)):''}</span></span></summary>
-    <div class="nt-sub">${(ans ? [r.text] : []).concat(r.lines||[]).map(l=>`<div class="nt-li">${esc(l)}</div>`).join('')}
-      ${r.status==='open'?`<div class="nt-acts"><button type="button" class="btn btn-ghost btn-xs" data-act="${r.sup ? 'supwd' : 'streqans'}" data-id="${esc(r.id)}" data-st="withdrawn">Withdraw</button></div>`:''}</div>
+    <div class="nt-sub">${r.sup && r.chat ? helpChatHTML(r.chat) + (r.status==='open' ? helpReplyHTML(r.id) : '') + (r.lines||[]).map(l=>`<div class="nt-li nt-meta">${esc(l)}</div>`).join('')
+        : (ans ? [r.text] : []).concat(r.lines||[]).map(l=>`<div class="nt-li">${esc(l)}</div>`).join('')}
+      ${r.status==='open'?`<div class="nt-acts">${r.sup ? `<button type="button" class="btn btn-primary btn-xs" data-act="supsolve" data-id="${esc(r.id)}">Mark Solved</button>` : ''}<button type="button" class="btn btn-ghost btn-xs" data-act="${r.sup ? 'supwd' : 'streqans'}" data-id="${esc(r.id)}" data-st="withdrawn">Withdraw</button></div>`:''}</div>
   </details>`;
 }
 function myReqsHTML(fresh){
@@ -5865,11 +5932,12 @@ function stockReqLine(r){       // b432: one book per line
   const books = Object.keys(r.items||{}).map(b=>esc(((bookById(b)||{}).name||'a title')+' × '+r.items[b]));
   return books.concat(r.note ? [esc('“' + r.note + '”')] : []).join('<br>');
 }
-const STREQ_WORDS = {open:'Waiting', sent:'Sent', declined:'Declined', withdrawn:'Withdrawn', done:'Fulfilled'};
+const STREQ_WORDS = {open:'Waiting', sent:'Sent', declined:'Declined', withdrawn:'Withdrawn', done:'Fulfilled', solved:'Solved'};
 function bellBodyDraw(){
   const body = $('#ntBody'); if(!body) return;
   const fresh = NOTES.fresh || new Set(noteNew().map(n=>n.key));   // "New" stays on what was new when it opened
   const reqs = NOTES.items.filter(n=>n.group==='req'), todo = NOTES.items.filter(n=>n.group==='todo');
+  const alerts = NOTES.items.filter(n=>n.group==='alert');   // b459: low stock at the main storehouse
   // What was open stays open when the list is drawn again (b435: no twitch).
   const wasOpen = new Set([...body.querySelectorAll('details[open][data-key]')].map(d=>d.dataset.key));
   const y = body.scrollTop;
@@ -5877,26 +5945,47 @@ function bellBodyDraw(){
     ${html || `<div class="cash-empty">${esc(empty)}</div>`}</div>`;
   const loading = !NOTES.at && !NOTES.err;
   body.innerHTML = (NOTES.err ? `<div class="err">${esc(NOTES.err)}</div>` : '') + (loading ? '<div class="hint sp-loading"><span class="spin-d"></span> Looking…</div>' :
-    sec('Requests for you', reqs.length, reqs.map(n=>noteItemHTML(n, fresh)).join(''), 'Nothing has been asked of you.', reqs.some(n=>fresh.has(n.key)))
+    (alerts.length ? sec('Stock alerts', alerts.length, noteTodoHTML(alerts, fresh), '', alerts.some(n=>fresh.has(n.key))) : '')
+    + sec('Requests for you', reqs.length, reqs.map(n=>noteItemHTML(n, fresh)).join(''), 'Nothing has been asked of you.', reqs.some(n=>fresh.has(n.key)))
     + sec('On your To Do', todo.length, noteTodoHTML(todo, fresh), 'Your To Do is clear.', todo.some(n=>fresh.has(n.key)))
     + myReqsHTML(fresh))
-    + `<div class="nt-sec nt-mail"><div class="nt-h">Email me</div>
-      <div class="nt-seg" role="radiogroup">${[['','Off'],['req','Requests only'],['all','Requests and To Do']].map(([v,l])=>
-        `<label class="nt-opt${NOTES.mail===v?' on':''}"><input type="radio" name="ntMail" value="${v}"${NOTES.mail===v?' checked':''}> ${esc(l)}</label>`).join('')}</div>
-      <div class="hint">New ones are emailed to <b>${esc((ME && ME.prefs && ME.prefs.contact && ME.prefs.contact.email) || (ME && ME.email) || 'you')}</b> within a few minutes: each request in its own email, new To Do items together in one. Change the address in your Profile.</div></div>`
-    + pushSecHTML();
+    // b460 (Gita 17 Dec): "Move notification settings to profile."
+    + `<div class="nt-sec nt-mail"><div class="hint">Email, this phone and calls for help: choose how you are notified in your <button type="button" class="linkish" data-act="whoami">Profile</button>.</div></div>`;
   body.querySelectorAll('details[data-key]').forEach(d=>{ if(wasOpen.has(d.dataset.key)) d.open = true; if(d.dataset.key===NOTES.here) d.classList.add('nt-here'); });
   body.scrollTop = y;
   body.querySelectorAll('[data-ntab]').forEach(b=>b.addEventListener('click', ()=>{ NOTES.tab = b.dataset.ntab; bellBodyDraw(); }));
   if(NOTES.goKey) bellGoTo();
-  pushWire(body);
-  body.querySelectorAll('input[name="ntMail"]').forEach(i=>i.addEventListener('change', async ()=>{
+}
+/* ---- How they are notified, in their Profile (b460, Gita 17 Dec: "Move notification settings to
+   profile. We also need to add 'notify me about help requests'") ---- */
+function notifPrefsHTML(){
+  const pr = (ME && ME.prefs) || {}, mail = NOTES.at ? (NOTES.mail||'') : (pr.mail||''), helpOn = pr.help !== 'off';
+  return `<div class="nt-sec nt-mail"><div class="nt-h">Email me</div>
+      <div class="nt-seg" role="radiogroup">${[['','Off'],['req','Requests only'],['all','Requests and To Do']].map(([v,l])=>
+        `<label class="nt-opt${mail===v?' on':''}"><input type="radio" name="ntMail" value="${v}"${mail===v?' checked':''}> ${esc(l)}</label>`).join('')}</div>
+      <div class="hint">New ones are emailed to <b>${esc((pr.contact && pr.contact.email) || (ME && ME.email) || 'you')}</b> within a few minutes: each request in its own email, new To Do items together in one. Change the address above.</div></div>`
+    + pushSecHTML()
+    + `<div class="nt-sec nt-help"><label class="nt-tick"><input type="checkbox" id="nfHelp"${helpOn?' checked':''}> Notify me about help requests</label>
+      <div class="hint">Calls for help made of you, and replies to yours, by email and on your phone as chosen above. Off: they still show in the 🔔.</div></div>`;
+}
+function notifRedraw(){
+  if($('#ntBody')) bellBodyDraw();
+  const box = $('#nfBox'); if(!box) return;
+  box.innerHTML = notifPrefsHTML();
+  pushWire(box);
+  box.querySelectorAll('input[name="ntMail"]').forEach(i=>i.addEventListener('change', async ()=>{
     const v = i.value || null, was = NOTES.mail;
-    NOTES.mail = i.value; bellBodyDraw();
+    NOTES.mail = i.value; NOTES.at = NOTES.at || Date.now(); notifRedraw();
     try{ const r = await post({action:'setMyPref', key:'mail', value:v}); if(r && r.result){ ME = r.result; ME_CACHE.set(ME); }
       toast(v ? (v==='req' ? 'Requests will be emailed to you' : 'Requests and your To Do will be emailed to you') : 'No more emails');
-    }catch(e){ NOTES.mail = was; bellBodyDraw(); toast(e.message || String(e), true); }
+    }catch(e){ NOTES.mail = was; notifRedraw(); toast(e.message || String(e), true); }
   }));
+  const h = box.querySelector('#nfHelp');
+  if(h) h.addEventListener('change', async ()=>{
+    try{ const r = await post({action:'setMyPref', key:'help', value: h.checked ? null : 'off'}); if(r && r.result){ ME = r.result; ME_CACHE.set(ME); }
+      toast(h.checked ? 'You will be notified about help requests' : 'No more emails or phone messages about help requests'); }
+    catch(e){ h.checked = !h.checked; toast(e.message || String(e), true); }
+  });
 }
 /* ---- Phone notifications (b430) ----
    A short message on this phone's lock screen when something new is asked of
@@ -5923,7 +6012,7 @@ async function pushSubHere(){
 async function pushCheck(){
   const sub = await pushSubHere();
   PUSH.here = !!sub;
-  if($('#ntBody')) bellBodyDraw();
+  notifRedraw();
 }
 const b64uBytes = t => { const s = String(t).replace(/-/g,'+').replace(/_/g,'/'); const b = atob(s + '==='.slice((s.length+3)%4)); return Uint8Array.from(b, c=>c.charCodeAt(0)); };
 function pushSecHTML(){
@@ -5947,7 +6036,7 @@ function pushWire(body){
 /* b432: a test straight to this phone, and what the phone maker's push service answered. */
 async function pushTest(){
   if(PUSH.busy) return;
-  PUSH.busy = true; bellBodyDraw();
+  PUSH.busy = true; notifRedraw();
   try{
     const sub = await pushSubHere();
     if(!sub) throw new Error('This phone is not turned on. Choose Requests only or Requests and To Do first.');
@@ -5957,11 +6046,11 @@ async function pushTest(){
     else if(st.status===404 || st.status===410){ PUSH.here = false; await sub.unsubscribe().catch(()=>{}); throw new Error('The phone’s push service says this phone is no longer set up. Choose an option again.'); }
     else throw new Error('The phone’s push service did not accept it (' + (st.status||'no answer') + ').');
   }catch(e){ toast(e.message || String(e), true); }
-  finally{ PUSH.busy = false; bellBodyDraw(); }
+  finally{ PUSH.busy = false; notifRedraw(); }
 }
 async function pushSet(v){
   if(PUSH.busy) return;
-  PUSH.busy = true; bellBodyDraw();
+  PUSH.busy = true; notifRedraw();
   try{
     if(!v){
       const sub = await pushSubHere();
@@ -5983,7 +6072,7 @@ async function pushSet(v){
       toast(v==='req' ? 'This phone will be notified of requests' : 'This phone will be notified of requests and your To Do');
     }
   }catch(e){ toast(e.message || String(e), true); }
-  finally{ PUSH.busy = false; bellBodyDraw(); }
+  finally{ PUSH.busy = false; notifRedraw(); }
 }
 /* A tap on a notification opens the app at #bell: the bell opens. b435 (Gita: "take someone
    directly to the request"): #req=KEY opens the bell at that request, opened. */
@@ -6141,64 +6230,89 @@ function instDates(n, dur, unit, from){
   const start = from ? new Date(from + 'T12:00:00') : new Date();
   const end = new Date(start); if(unit==='w') end.setDate(end.getDate() + 7*dur); else end.setMonth(end.getMonth() + dur);
   const step = (end - start) / n, out = [];
-  for(let k=1; k<=n; k++) out.push(isoDay(new Date(start.getTime() + step*k)));
+  for(let k=1; k<=n; k++){
+    // b460: whole months and weeks fall on the same day each time (17 Dec, 17 Jan, 17 Feb…).
+    if((dur*k) % n === 0){ const d = new Date(start); if(unit==='w') d.setDate(d.getDate() + 7*dur*k/n); else d.setMonth(d.getMonth() + dur*k/n); out.push(isoDay(d)); }
+    else out.push(isoDay(new Date(start.getTime() + step*k)));
+  }
   return out;
 }
 function instHTML(){
   if(!INST_ON) return '';
-  return `<div id="instBox" class="leg-box inst-box" style="display:none">
-      <div class="lg-title">Reminders and Installments</div>
-      <div class="seg" id="instSeg"><button type="button" data-inst="one" class="on">One Payment</button><button type="button" data-inst="many">Installments</button></div>
-      <div class="inst-one"><div class="field"><label>Payment due by (optional)</label><input type="date" id="instDue"></div></div>
-      <div class="inst-many" hidden>
-        <div class="row2"><div class="field"><label>Duration</label><div class="mixrow"><input id="instDur" type="number" min="1" max="60" inputmode="numeric" placeholder="e.g. 4">
+  /* b460 (Gita 17 Dec): "Installments shouldn't automatically populate as it's a very rare occurrence. It should
+     only come up selected. 'Pay in Installments.'" Ticked, it asks how long, works out each payment from what is
+     left, and names a local contact from the app's people (the region's Regional Lead to start with), who is
+     reminded in the app on each due date. "The buyer doesn't get reminders." */
+  return `<div id="instBox" class="inst-box" style="display:none">
+      <label class="nt-tick inst-tick"><input type="checkbox" id="instOn"> Pay in Installments</label>
+      <div class="leg-box inst-many" hidden>
+        <div class="lg-title">Installments</div>
+        <div class="row2"><div class="field"><label>Over how long</label><div class="mixrow"><input id="instDur" type="number" min="1" max="60" inputmode="numeric" placeholder="e.g. 3">
             <select id="instUnit"><option value="m">Months</option><option value="w">Weeks</option></select></div></div>
-          <div class="field"><label id="instAmtLbl">Payment per installment</label><input id="instAmt" type="number" step="0.01" min="0" inputmode="decimal"></div></div>
+          <div class="field"><label id="instAmtLbl">Each payment</label><input id="instAmt" type="text" readonly tabindex="-1"></div></div>
         <div class="hint" id="instPlanTxt"></div>
+        <div class="row2"><div class="field"><label>Local contact <span class="req-star" title="Required" aria-label="required">*</span></label><input id="instCt" type="text" maxlength="80" list="ppList" data-ctg="inst" autocomplete="off" placeholder="Search the app’s people"></div>
+          <div class="field"><label>Contact’s phone</label><input id="instCtPh" type="tel" inputmode="tel" maxlength="40" data-ct="phone" data-ctg="inst" placeholder="+48 123 456 789"></div></div>
+        <div class="hint">On each due date the local contact gets a To Do in the app to ask the buyer for that payment. The buyer gets no messages from the app.</div>
+        <div class="inst-link" hidden><button type="button" class="btn btn-ghost btn-sm" id="instShare">📨 Send the payment QR codes</button></div>
       </div>
-      <div class="field"><label>Their email, for reminders (optional)</label><input id="instEmail" type="email" inputmode="email" autocomplete="off" maxlength="200" placeholder="name@example.com"></div>
-      <div class="row2"><div class="field"><label>Local contact for cash payments</label><input id="instCt" type="text" maxlength="80" placeholder="Name"></div>
-        <div class="field"><label>Contact’s phone</label><input id="instCtPh" type="tel" inputmode="tel" maxlength="40" placeholder="+48 123 456 789"></div></div>
-      <div class="hint">With an email, they are reminded on each due date while it is still owed, with this contact for cash and a link to the payment QR codes.</div>
-      <div class="inst-link" hidden><button type="button" class="btn btn-ghost btn-sm" id="instShare">📨 Send the payment QR codes</button></div>
     </div>`;
 }
 /* owed() → {amt, cur}: what is still owed, from the form. existing: the sale's plan, when editing. */
 function instBind(owed, existing){
   const box = $('#instBox'); if(!box) return { show(){}, value(){ return null; }, err(){ return ''; } };
-  if(existing && existing.stopped) existing = null;
-  let mode = existing && existing.dates.length > 1 ? 'many' : 'one';
-  const seg = $('#instSeg');
-  const setMode = m => { mode = m; [...seg.children].forEach(b=>b.classList.toggle('on', b.dataset.inst===m));
-    box.querySelector('.inst-one').hidden = m!=='one'; box.querySelector('.inst-many').hidden = m!=='many'; preview(); };
-  seg.addEventListener('click', e=>{ const b = e.target.closest('[data-inst]'); if(b) setMode(b.dataset.inst); });
+  if(existing && (existing.stopped || existing.dates.length < 2)) existing = null;
+  const on = $('#instOn'), many = box.querySelector('.inst-many'), modal = box.closest('.modal') || document;
+  const nameIn = modal.querySelector('#cname'), phoneIn = modal.querySelector('#cphone');
+  const lblOf = el => el && el.closest('.field') && el.closest('.field').querySelector('label');
+  // The buyer's name and number are needed for installments (red asterisks).
+  function stars(){
+    const want = box.style.display!=='none' && on.checked;
+    [nameIn, phoneIn].forEach(el=>{ const l = lblOf(el); if(!l) return;
+      let st = l.querySelector('.inst-star');
+      if(want && !l.dataset.instOrig){ l.dataset.instOrig = l.innerHTML; l.innerHTML = l.innerHTML.replace(/\s*\(optional\)/i, ''); }
+      if(want && !st && !l.querySelector('.req-star')){ l.insertAdjacentHTML('beforeend', ' <span class="req-star inst-star" title="Required" aria-label="required">*</span>'); }
+      if(!want && l.dataset.instOrig){ l.innerHTML = l.dataset.instOrig; delete l.dataset.instOrig; }
+      else if(!want && st) st.remove();
+      l.classList.toggle('inst-req', want);
+    });
+  }
+  const keepDur = existing ? existing.dates.length : 0;
   if(existing){
-    $('#instEmail').value = existing.email || ''; $('#instCt').value = existing.contact || ''; $('#instCtPh').value = existing.contactPhone || '';
-    if(existing.dates.length === 1) $('#instDue').value = existing.dates[0];
-    else if(existing.dates.length > 1){ $('#instAmt').value = existing.amt || ''; box.dataset.keep = existing.dates.join(','); }
+    on.checked = true; many.hidden = false;
+    $('#instDur').value = keepDur;
+    const gap = existing.dates.length > 1 ? (new Date(existing.dates[1]) - new Date(existing.dates[0])) / 864e5 : 30;
+    $('#instUnit').value = gap < 20 ? 'w' : 'm';
+    $('#instCt').value = existing.contact || ''; $('#instCtPh').value = existing.contactPhone || '';
     box.querySelector('.inst-link').hidden = !existing.token;
-  } else {
-    $('#instCt').value = (ME && ME.name) || whoAmI() || '';
-    const ph = ME && ME.prefs && ME.prefs.contact && ME.prefs.contact.phone; if(ph) $('#instCtPh').value = ph;
+  }
+  async function defaultContact(){
+    if(existing || $('#instCt').value.trim()) return;
+    const dir = await peopleDirLoad(); ppDatalist();
+    if($('#instCt').value.trim()) return;
+    const rid = CUR_REGION || ((currentRegion()||{}).regionId) || '';
+    const p = dir.find(x=>(x.leads||[]).indexOf(rid)>=0) || (ME && dir.find(x=>x.email===ME.email));
+    if(p){ $('#instCt').value = p.name; pdirFill($('#instCt')); }
   }
   function plan(){
-    const o = owed(), dur = Math.floor(Number($('#instDur').value)||0), amt = Number($('#instAmt').value)||0;
-    if(mode!=='many') return { dates: $('#instDue').value ? [$('#instDue').value] : [], amt: o.amt, cur: o.cur };
-    if(box.dataset.keep && !dur) return { dates: box.dataset.keep.split(','), amt, cur: o.cur, kept: true };
-    if(!(dur > 0) || !(amt > 0) || !(o.amt > 0)) return { dates: [], amt, cur: o.cur };
-    const n = Math.max(1, Math.ceil(o.amt / amt - 1e-9));
+    const o = owed(), dur = Math.floor(Number($('#instDur').value)||0);
+    if(existing && dur===keepDur && !box.dataset.touched) return { dates: existing.dates.slice(), amt: existing.amt, cur: o.cur || existing.cur, kept: true };
+    if(!(dur > 0) || !(o.amt > 0)) return { dates: [], amt: 0, cur: o.cur };
+    const n = Math.max(1, dur), amt = Math.ceil(o.amt / n * 100 - 1e-9) / 100;   // each the same, the last a little less if it does not divide
     return { dates: instDates(n, dur, $('#instUnit').value), amt, cur: o.cur };
   }
   function preview(){
-    const o = owed(); $('#instAmtLbl').textContent = 'Payment per installment' + (o.cur ? ' (' + o.cur + ')' : '');
-    if(mode!=='many') return;
-    const p = plan(), t = $('#instPlanTxt');
+    const o = owed(), p = plan(), t = $('#instPlanTxt');
+    $('#instAmtLbl').textContent = 'Each payment' + (o.cur ? ' (' + o.cur + ')' : '');
+    $('#instAmt').value = p.amt > 0 ? fmt(p.amt, p.cur) : '';
     const d = x => new Date(x + 'T12:00:00').toLocaleDateString(LOCALE, {day:'numeric', month:'short', year:'numeric'});
-    t.textContent = !p.dates.length ? 'Type how long they have, and how much each payment is.'
-      : p.dates.length + ' payment' + (p.dates.length===1?'':'s') + ' of ' + fmt(p.amt, p.cur) + ' ' + (CUR_SYM[p.cur]||p.cur)
-        + (o.amt % p.amt > 0.004 && p.dates.length > 1 && !p.kept ? ' (the last one less)' : '') + ': ' + p.dates.map(d).join(', ') + (p.kept ? ' (as set before)' : '');
+    t.textContent = !(o.amt > 0) ? 'Type what they still owe first.' : !p.dates.length ? 'Type how long they have to pay it off.'
+      : fmt(o.amt, o.cur) + ' ' + (CUR_SYM[o.cur]||o.cur) + ' in ' + p.dates.length + ' payment' + (p.dates.length===1?'':'s') + ' of ' + fmt(p.amt, p.cur) + ' ' + (CUR_SYM[p.cur]||p.cur)
+        + (Math.abs(p.amt * p.dates.length - o.amt) > 0.004 && p.dates.length > 1 && !p.kept ? ' (the last one less)' : '') + ': ' + p.dates.map(d).join(', ') + (p.kept ? ' (as set before)' : '');
   }
-  box.addEventListener('input', preview); box.addEventListener('change', preview);
+  on.addEventListener('change', ()=>{ many.hidden = !on.checked; stars(); if(on.checked){ defaultContact(); preview(); } });
+  box.addEventListener('input', e=>{ if(e.target.id==='instDur' || e.target.id==='instUnit') box.dataset.touched = '1'; preview(); });
+  box.addEventListener('change', e=>{ if(e.target.id==='instUnit') box.dataset.touched = '1'; preview(); });
   const sh = $('#instShare');
   if(sh) sh.addEventListener('click', ()=>{
     const pl = existing; if(!pl || !pl.token) return;
@@ -6206,24 +6320,21 @@ function instBind(owed, existing){
     if(navigator.share) navigator.share({ text: msg }).catch(()=>{});
     else { try{ navigator.clipboard.writeText(url); toast('Payment link copied'); }catch(e){ toast(url); } }
   });
-  if(existing) setMode(mode);
   return {
-    show(on){ box.style.display = on ? 'block' : 'none'; if(on) preview(); },
+    show(v){ box.style.display = v ? 'block' : 'none'; stars(); if(v && on.checked) preview(); },
     err(){
-      if(box.style.display==='none') return '';
-      const e = $('#instEmail').value.trim();
-      if(e && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) return 'That email address does not look right.';
-      if(mode==='many' && !plan().dates.length) return 'Type how long they have, and how much each installment is (or choose One Payment).';
+      if(box.style.display==='none' || !on.checked) return '';
+      if(!plan().dates.length) return 'Type how long they have to pay it off (or untick Pay in Installments).';
+      if((nameIn && !nameIn.value.trim()) || (phoneIn && !phoneIn.value.trim())) return 'For installments, type the buyer’s name and phone number.';
+      if(!pdirFind($('#instCt').value)) return 'Choose the local contact from the app’s people.';
       return '';
     },
-    // The plan to save, or null when nothing is asked (no email, date or installments).
+    // The plan to save, or null when there is none (installments not ticked).
     value(){
-      if(box.style.display==='none') return existing ? { stopped: true } : null;
-      const p = plan(), o = owed();
-      const v = { email: $('#instEmail').value.trim(), contact: $('#instCt').value.trim(), contactPhone: $('#instCtPh').value.trim(),
+      if(box.style.display==='none' || !on.checked) return existing ? { stopped: true } : null;
+      const p = plan(), o = owed(), c = pdirFind($('#instCt').value) || {};
+      return { email: '', contact: c.name || $('#instCt').value.trim(), contactId: c.email || '', contactPhone: $('#instCtPh').value.trim(),
         amt: p.amt, cur: p.cur || o.cur, dates: p.dates, total: o.amt };
-      if(!existing && !v.email && !v.dates.length) return null;
-      return v;
     }
   };
 }
@@ -6296,6 +6407,9 @@ async function supportModal(ctx){
   document.body.appendChild(ov);
   const body = ov.querySelector('.sup-body'), go = ov.querySelector('[data-sp="1"]');
   let cat = ctx.cat || 'app', text = '', pick = '', other = '';
+  // b460 (Gita 17 Dec): "When people ask for help, we need their WhatsApp number and email address (auto-populate from the app)".
+  const myCt = (ME && ME.prefs && ME.prefs.contact) || {};
+  let myWa = myCt.whatsapp || '', myMail = myCt.email || (ME && ME.email) || '';
   async function load(){
     try{ SUPINFO = (await post({action:'supportInfo', cat, shipId:ctx.shipId||'', loc:ctx.loc||''})).result; PDIR = SUPINFO.dir; PDIR_AT = Date.now(); }
     catch(e){ body.innerHTML = `<div class="err">${esc(e.message||String(e))}</div>`; return; }
@@ -6309,11 +6423,13 @@ async function supportModal(ctx){
     body.innerHTML = `<div class="field"><label>What is it about?</label>
         <select data-spc>${I.cats.map(c=>`<option value="${esc(c.id)}"${c.id===cat?' selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
       <div class="field"><label>Who should field it?</label>
-        <select data-spp>${sug.map(p=>`<option value="${esc(p.email)}"${p.email===pick?' selected':''}>${esc(p.name)}${p.label?' · '+esc(p.label):''}</option>`).join('')}
+        <select data-spp>${sug.map(p=>`<option value="${esc(p.email)}"${p.email===pick?' selected':''}>${esc(p.name)}</option>`).join('')}
           <option value=""${pick?'':' selected'}>${sug.length ? 'Someone else…' : 'Choose someone…'}</option></select>
         <div class="sup-other"${pick?' hidden':''}><input type="text" data-spo list="ppList" autocomplete="off" maxlength="80" placeholder="Search the app’s people" value="${esc(other)}"></div></div>
       <div class="field"><label>What do you need help with?</label><textarea data-spt rows="4" maxlength="2000" placeholder="Say what happened, and what you need.">${esc(text)}</textarea></div>
-      <div class="hint">Sent from: <b>${esc(ctx.where||'The app')}</b>. They see it in their 🔔 notifications (and by email or on their phone if they turned that on), and you see their answer there.</div>
+      <div class="row2"><div class="field"><label>Your WhatsApp Number</label><input type="tel" data-spwa maxlength="40" inputmode="tel" placeholder="+48 600 000 000" value="${esc(myWa)}"></div>
+        <div class="field"><label>Your Email</label><input type="email" data-spmail maxlength="200" inputmode="email" value="${esc(myMail)}"></div></div>
+      <div class="hint">Sent from: <b>${esc(ctx.where||'The app')}</b>. They see it in their 🔔 notifications and can write back to you there, or reach you on WhatsApp or by email.</div>
       ${I.may ? '<div><button type="button" class="linkish" data-spedit>Change the kinds of request and who fields each</button></div>' : ''}
       <div class="err" data-sperr></div>`;
     ppDatalist();
@@ -6328,6 +6444,8 @@ async function supportModal(ctx){
   ov.addEventListener('input', e=>{
     if(e.target.matches('[data-spt]')) text = e.target.value;
     if(e.target.matches('[data-spo]')) other = e.target.value;
+    if(e.target.matches('[data-spwa]')) myWa = e.target.value;
+    if(e.target.matches('[data-spmail]')) myMail = e.target.value;
     sync();
   });
   ov.addEventListener('click', async e=>{
@@ -6340,7 +6458,7 @@ async function supportModal(ctx){
     b.disabled = true;
     try{
       await post({action:'supportRequest', id:'sp' + Date.now().toString(36) + Math.random().toString(36).slice(2,6), cat, catName:c.name||'',
-        toPerson:to, text:text.trim(), where:ctx.where||'', loc:ctx.loc||'', shipId:ctx.shipId||'', opId:newOpId()});
+        toPerson:to, text:text.trim(), where:ctx.where||'', loc:ctx.loc||'', shipId:ctx.shipId||'', byPhone:myWa.trim(), byEmail:myMail.trim(), opId:newOpId()});
       ov.remove(); toast('Sent to ' + (pp.name || 'them')); setTimeout(()=>notesPull(true), 1500);
     }catch(err){ b.disabled = false; ov.querySelector('[data-sperr]').textContent = err.message || String(err); }
   });
@@ -6414,6 +6532,64 @@ async function supportCatsModal(){
   draw();
 }
 
+/* ---- Low Stock Alerts (b459, practice first) ----
+   Gita (17 Dec): "Low stock alert in multiple levels. 1. Review stock alert when stock reduces <250
+   in the main storehouse. Alert goes to you and me. 2. Critical low stock alert when stock reduces
+   <150 in the main storehouse. Alert goes to Rasika Mataji, you and me."
+   Universal sets the two lines, who gets each, and which titles at Delhi Warehouse are watched.
+   Saving writes one small setting; nothing else is stored. */
+const LOW_ON = PRACTICE;
+async function lowStockModal(){
+  let I; try{ I = (await post({action:'lowStockInfo'})).result; }catch(e){ toast(e.message||String(e), true); return; }
+  const S = { review:I.review, critical:I.critical, rev:new Set(I.reviewTo), crit:new Set(I.critTo), skip:new Set(I.titles.filter(t=>!t.watch).map(t=>t.id)) };
+  const ov = document.createElement('div'); ov.className = 'overlay show sure-ov';
+  ov.innerHTML = `<div class="modal wide" role="dialog">${mHead('Low Stock Alerts')}<div class="m-body ls-body"></div>
+    <div class="m-foot"><button class="btn btn-ghost" data-ls="0">Cancel</button><button class="btn btn-primary" data-ls="1">Save</button></div></div>`;
+  const x = ov.querySelector('h3 .x'); if(x){ x.removeAttribute('onclick'); x.dataset.ls = '0'; }
+  document.body.appendChild(ov);
+  const body = ov.querySelector('.ls-body');
+  const lvl = q => q < S.critical ? 'crit' : q < S.review ? 'rev' : '';
+  function draw(){
+    const dir = I.dir.filter(d=>d.email);
+    body.innerHTML = `<div class="hint">Each title at <b>${esc(I.where)}</b> is checked on its own. When one drops under a line, the people ticked for it get an email (and a phone notification, if they turned those on), once. It stays in their 🔔 until the stock is back up.</div>
+      <div class="ls-lines">
+        <div class="field"><label>🟠 Review stock under</label><input type="text" inputmode="numeric" data-lsn="review" value="${esc(S.review)}"></div>
+        <div class="field"><label>🔴 Critical low stock under</label><input type="text" inputmode="numeric" data-lsn="critical" value="${esc(S.critical)}"></div>
+      </div>
+      <div class="ls-h">Who gets them</div>
+      <table class="ls-tbl"><thead><tr><th>Person</th><th>🟠 Review</th><th>🔴 Critical</th></tr></thead><tbody>
+        ${dir.map(d=>`<tr><td><span class="ls-nm">${esc(d.name)}</span>${d.label?`<span class="ls-lb">${esc(d.label)}</span>`:''}</td>
+          <td><input type="checkbox" data-lsp="rev" value="${esc(d.email)}"${S.rev.has(d.email)?' checked':''} aria-label="${esc(d.name)}: Review"></td>
+          <td><input type="checkbox" data-lsp="crit" value="${esc(d.email)}"${S.crit.has(d.email)?' checked':''} aria-label="${esc(d.name)}: Critical"></td></tr>`).join('')}
+      </tbody></table>
+      <div class="ls-h">Titles to watch</div>
+      <table class="ls-tbl ls-titles"><thead><tr><th>Title</th><th>In stock</th><th>Watch</th></tr></thead><tbody>
+        ${I.titles.map(t=>{ const l = lvl(t.qty); return `<tr${S.skip.has(t.id)?' class="ls-off"':''}><td>${esc(t.name)}${l?` <span class="ls-tag ls-${l}">${l==='crit'?'Critical':'Review'}</span>`:''}</td>
+          <td class="ls-q">${esc(t.qty)}</td>
+          <td><input type="checkbox" data-lst value="${esc(t.id)}"${S.skip.has(t.id)?'':' checked'} aria-label="Watch ${esc(t.name)}"></td></tr>`; }).join('')
+          || '<tr><td colspan="3" class="cash-empty">No titles at this warehouse yet.</td></tr>'}
+      </tbody></table>
+      <div class="err" data-lserr></div>`;
+  }
+  ov.addEventListener('change', e=>{
+    const t = e.target;
+    if(t.dataset.lsp){ const set = S[t.dataset.lsp]; t.checked ? set.add(t.value) : set.delete(t.value); }
+    if(t.hasAttribute('data-lst')){ t.checked ? S.skip.delete(t.value) : S.skip.add(t.value); draw(); }
+    if(t.dataset.lsn){ const n = Math.round(Number(String(t.value).replace(/[^\d.]/g,''))); if(n > 0){ S[t.dataset.lsn] = n; draw(); } }
+  });
+  ov.addEventListener('click', async e=>{
+    const b = e.target.closest('[data-ls]'); if(!b) return;
+    if(b.dataset.ls!=='1'){ ov.remove(); return; }
+    const err = ov.querySelector('[data-lserr]');
+    if(!(S.critical < S.review)){ err.textContent = 'The Critical number must be lower than the Review number.'; return; }
+    b.disabled = true;
+    try{ await post({action:'lowStockSet', review:S.review, critical:S.critical, reviewTo:[...S.rev], critTo:[...S.crit], skip:[...S.skip]});
+      ov.remove(); toast('Saved'); try{ notesPull(true); }catch(e3){} }
+    catch(e2){ b.disabled = false; err.textContent = e2.message || String(e2); }
+  });
+  draw();
+}
+
 /* Request More Stock: from an event to its region's warehouse or Global Level;
    from a region's warehouse to Global Level. Never down, never sideways. */
 function stockReqTargets(loc){
@@ -6469,7 +6645,7 @@ function stockReqModal(){
       if(!people.length){ sel.innerHTML = '<option value="">Nobody above this place has a role yet</option>'; return; }
       const me = ((ME && ME.email) || '').toLowerCase();
       sel.innerHTML = [1,2,3].filter(l=>people.some(p=>p.level===l)).map(l=>`<optgroup label="${esc(LEVEL[l])}">${
-        people.filter(p=>p.level===l).map(p=>`<option value="${esc(p.email)}">${esc(p.name + (p.email===me ? ' (you)' : '') + ' — ' + p.role)}</option>`).join('')}</optgroup>`).join('');
+        people.filter(p=>p.level===l).map(p=>`<option value="${esc(p.email)}">${esc(p.name + (p.email===me ? ' (you)' : ''))}</option>`).join('')}</optgroup>`).join('');
       sel.disabled = false;
     }catch(e){ sel.innerHTML = '<option value="">Could not load the people</option>'; const er = $('#modalErr'); if(er) er.textContent = e.message || String(e); }
   }
@@ -7590,6 +7766,7 @@ function renderAdmin(){
   if(xferInMenu()) cols[2].push(`<button class="btn" data-act="xfer">⇄ ${BTN430_ON ? 'Transfer Stock' : 'Transfer Existing Stock'}</button>`);
   if(mayOrderBooks()) cols[2].push(`<button class="btn" data-act="stockorder">⇅ Stock Title Order</button>`);   // b312; b458 Universal only
   cols[2].push(`<button class="btn" data-act="partners">🤝 Consignment Books</button>`);
+  if(LOW_ON && univ) cols[2].push(`<button class="btn" data-act="lowstock">🔔 Low Stock Alerts</button>`);   // b459, practice
   /* The books are arranged, hidden and shown on the shelf itself (⇅ Arrange),
      so Edit Book Display is no longer in the menu (practice b248, live b250). */
   if(CUR_LEVEL==='event' && !CHANGE_PRICES_ON) cols[2].push(eventPricesBtn());   // otherwise in Change Prices (b306)
@@ -7685,7 +7862,8 @@ const SN_ITEMS = {
   editwording:['✏️','Edit Wording'], menuorder:['↕','Reorganize Menu'], practice:['🧪','Practice'], permissions:['🔐','Permissions'],
   /* b384 (Gita, 10 Dec): "Change 'my expenses' to 'Logged Expenses'". */
   whoami:['👤','Profile'], myexpenses:['🧾','Logged Expenses'], mytodoadd:['＋','Add a To Do'], finplaces:['📍','Edit Finance-Only Locations'], bccost:['📚','Cost per Book'],
-  closecount:['📦','Count at Close'], reconcile:['🧮','Reconcile'], activity:['🗒','Activity Log']
+  closecount:['📦','Count at Close'], reconcile:['🧮','Reconcile'], activity:['🗒','Activity Log'],
+  lowstock:['🔔','Low Stock Alerts']   // b459
 };
 /* How Reorganize Menu names the items that read differently at each level (b292). */
 const MO_NAMES = {reorderevent:['↕','Change Location Order'], editplace:['✎','Edit Location'],
@@ -7705,7 +7883,7 @@ function snTopActivity(show){
   if(b) b.style.display = show ? '' : 'none';
 }
 const SN_SECTIONS = [
-  {key:'books',    icon:'📚', label:()=>'Books',           acts:['addstock','stockreq','xferlog','stockreport','xfer','stockorder','bookorder','sections','partners','bookdisplay','eventprices']},
+  {key:'books',    icon:'📚', label:()=>'Books',           acts:['addstock','stockreq','xferlog','stockreport','xfer','stockorder','bookorder','sections','partners','bookdisplay','eventprices','lowstock']},
   // "Laksmi" (Gita, 2026-10-21).
   {key:'money',    icon:'💵', label:()=>FIN_ON ? 'Laksmi' : 'Money',           acts:['cash','costs','paytypes','prices','curopts','expenses']},
   {key:'finance',  icon:'📈', label:()=>'Finance',         acts:['finleave','finoverview','finexpenses','finreimb','reimbset','finplaces','bccost']},
@@ -7761,7 +7939,7 @@ function menuOrderModal(){
   const gone = a => a==='bookdisplay' || a==='reorderevent' || (a==='reimbset' && FIN_ON) || a==='fintodo' || a==='specreport' || a==='report' || a==='finleave' || (a==='costs' && FIN_ON) || (a==='viewas' && !PRACTICE)
     || (a==='fincarry' && PRACTICE) || (a==='subregions' && !SUBR_ON) || (a==='mytodoadd' && !MYTODO_ON) || (a==='bookorder' && !BOOK_ORDER_ON) || a==='curshow' || a==='promcur' || ((a==='sections' || a==='bookorder') && TITLES_ON) || !(MO_NAMES[a] || SN_ITEMS[a])
     /* b360 (Gita): Count at Close is inside Reconcile, one screen under Event Admin. */
-    || a==='closecount' || (a==='reconcile' && !RECON_ON) || (a==='stockreport' && !STOCK_REP_ON)
+    || a==='closecount' || (a==='reconcile' && !RECON_ON) || (a==='stockreport' && !STOCK_REP_ON) || (a==='lowstock' && !LOW_ON)
     // The Inventory role (b360): its books, and Reconcile.
     || (invOnly() && !INV_MENU.has(a))
     /* b310 (Gita: "still sections showing up that don't exist"): Event Prices is
@@ -12254,8 +12432,8 @@ function saleModal(opts){
       ${instHTML()}
       <div id="nameBox" style="display:block">
         <div class="row2">
-          <div class="field"><label id="nameLbl">Name${isPre?' <span class="req-star" title="Required" aria-label="required">*</span>':' (optional)'}</label><input id="cname" type="text"></div>
-          <div class="field"><label>Phone${isPre?'':' (optional)'}</label><input id="cphone" type="tel" inputmode="tel" placeholder="+48 123 456 789 (include the +)"></div>
+          <div class="field"><label id="nameLbl">Name${isPre?' <span class="req-star" title="Required" aria-label="required">*</span>':' (optional)'}</label><input id="cname" type="text" autocomplete="off"></div>
+          <div class="field"><label>Phone${isPre?'':' (optional)'}</label><input id="cphone" type="tel" autocomplete="off" inputmode="tel" placeholder="+48 123 456 789 (include the +)"></div>
         </div>
       </div>
       <div class="field" id="chgField"><label>CHANGE <b>WE</b> OWE <span class="muted-note">(optional)</span></label>
@@ -12686,8 +12864,8 @@ function bundleModal(edit){
       ${instHTML()}
       <div id="nameBox" style="display:block">
         <div class="row2">
-          <div class="field"><label id="nameLbl">Name (optional)</label><input id="cname" type="text"></div>
-          <div class="field"><label id="phoneLbl">Phone (optional)</label><input id="cphone" type="tel" inputmode="tel" placeholder="+48 123 456 789 (include the +)"></div>
+          <div class="field"><label id="nameLbl">Name (optional)</label><input id="cname" type="text" autocomplete="off"></div>
+          <div class="field"><label id="phoneLbl">Phone (optional)</label><input id="cphone" type="tel" autocomplete="off" inputmode="tel" placeholder="+48 123 456 789 (include the +)"></div>
         </div>
       </div>
       <div class="field" id="chgField"><label>CHANGE <b>WE</b> OWE <span class="muted-note">(optional)</span></label>
@@ -13390,8 +13568,8 @@ function saleNotesModal(s, bundle){
         ${row('Sale', kind ? kind+' · '+what : what)}${row('When', when)}${row('Paid with', paid)}${row('Still owed', owed>0 ? fmt(owed, dueCur(s))+' '+(CUR_SYM[dueCur(s)]||dueCur(s)) : paidNote)}
       </div>
       ${uc ? '' : `<div class="row2">
-        <div class="field"><label>Name (optional)</label><input id="snName" type="text"></div>
-        <div class="field"><label>Phone (optional)</label><input id="snPhone" type="tel" inputmode="tel" placeholder="+48 123 456 789 (include the +)"></div>
+        <div class="field"><label>Name (optional)</label><input id="snName" type="text" autocomplete="off"></div>
+        <div class="field"><label>Phone (optional)</label><input id="snPhone" type="tel" autocomplete="off" inputmode="tel" placeholder="+48 123 456 789 (include the +)"></div>
       </div>`}
       <div class="field"><label>Comments (optional)</label><textarea id="snCom"></textarea></div>
       <div class="err" id="modalErr"></div>
@@ -13480,7 +13658,18 @@ function reconPayRows(loc){ return reconRows(loc).filter(r=>r.kind==='pay'); }
    of reconciliation for each event so that the notifications go to the right
    person"). Nobody chosen = the lead each handover went to. */
 function reconOwnerRow(loc){ return reconRows(loc).find(r=>r.kind==='owner') || null; }
-function reconOwner(loc){ const r = reconOwnerRow(loc); return r && r.answer ? {email:r.answer, name:r.answeredBy || r.answer} : null; }
+function reconOwnOf(loc){ const r = reconOwnerRow(loc); return r && r.answer ? {email:r.answer, name:r.answeredBy || r.answer} : null; }
+/* b460 (Gita 17 Dec): "For setting reconciliation lead - it should filter down from the region into the
+   events. It can be changed at the event level, and it won't change the region." */
+function reconRegionLoc(loc){
+  if(!(STATE.events||[]).some(e=>e.eventId===loc)) return '';
+  const r = regionById(regionOfLoc(loc)); return r && r.whLoc && r.whLoc!==loc ? r.whLoc : '';
+}
+function reconOwner(loc){
+  const o = reconOwnOf(loc); if(o) return o;
+  const rl = reconRegionLoc(loc), ro = rl ? reconOwnOf(rl) : null;
+  return ro ? Object.assign({fromRegion:true}, ro) : null;
+}
 function reconHands(loc){ return (STATE.handovers||[]).filter(h=>h && h.location===loc && h.status!=='declined'); }
 function reconHandFlags(loc){ return reconHands(loc).filter(h=>h.flag==='mismatch'); }
 function reconHandTotal(loc){ return sumAmounts(reconHands(loc)); }
@@ -13529,7 +13718,7 @@ function reconMine(loc){
 /* Who is in charge of reconciling, with a searchable list to change it. */
 function reconOwnerHTML(loc){
   const o = reconOwner(loc), can = mayLeadRecon(loc) && (isAdmin() || STATE.role==='coordinator' || !!STATE.eventLead);
-  return `<div class="rc-owner"><span>In charge of reconciling: <b>${esc(o ? o.name : 'the lead the cash is handed to')}</b></span>
+  return `<div class="rc-owner"><span>In charge of reconciling: <b>${esc(o ? o.name : 'the lead the cash is handed to')}</b>${o && o.fromRegion ? ' <span class="muted-note">(set for the whole region)</span>' : ''}</span>
     ${can ? `<button class="btn btn-xs btn-ghost" id="rcOwnerChange">Change</button>` : ''}
     <div id="rcOwnerPick" hidden></div></div>`;
 }
@@ -14275,9 +14464,10 @@ function reconHandWire(loc){
     let ppl = [];
     try{ ppl = (await post({action:'reconPeople', location:loc})).result || []; }catch(e){ box.innerHTML = `<span class="err">${esc(e.message||'Could not load the list.')}</span>`; return; }
     if(!ppl.length){ box.innerHTML = '<span class="hint">Nobody leads this place yet. Give someone a role in People first.</span>'; return; }
-    const o = reconOwner(loc);
+    const o = reconOwner(loc), own = reconOwnOf(loc), isEv = !!reconRegionLoc(loc);
     box.innerHTML = comboHTML('rcOwnerC', o ? o.name : '', 'Search people') +
-      (o ? '<button class="btn btn-xs btn-ghost" id="rcOwnerClear">Back to the lead the cash is handed to</button>' : '');
+      (own ? `<button class="btn btn-xs btn-ghost" id="rcOwnerClear">${isEv ? 'Back to the region’s choice' : 'Back to the lead the cash is handed to'}</button>` : '')
+      + (isEv ? '<div class="hint">Changing it here changes this event only, not the region.</div>' : CUR_LEVEL==='region' ? '<div class="hint">Every event in this region takes this person, unless an event chooses its own.</div>' : '');
     const save = (email, name) => {
       const rid = reconNewId(), by = myName() || meLabel();
       commit({action:'reconOwner', location:loc, email, name, id:rid}, st=>{
@@ -14288,7 +14478,7 @@ function reconHandWire(loc){
       }, email ? name + ' is in charge of reconciling' : 'Back to the lead the cash is handed to', {keepOpen:true, onDone:()=>{}});
       setTimeout(()=>reconModal(loc), 0);
     };
-    comboBind('rcOwnerC', ppl.map(x=>({v:x.email, l:x.name, tag:x.role, up:[x.role]})), o ? o.email : '', v=>{ const x = ppl.find(y=>y.email===v); if(x) save(x.email, x.name); });
+    comboBind('rcOwnerC', ppl.map(x=>({v:x.email, l:x.name})), o ? o.email : '', v=>{ /* b460: names only */ const x = ppl.find(y=>y.email===v); if(x) save(x.email, x.name); });
     const cl = $('#rcOwnerClear'); if(cl) cl.addEventListener('click', ()=>save('', ''));
     const inp = box.querySelector('.pp-in'); if(inp) inp.focus();
   });
@@ -14305,9 +14495,29 @@ function reconRemind(){
   RECON_ASKED.add(locs[0]);
   reconModal(locs[0]);
 }
+/* b460 (Gita 17 Dec): "when the cash is not reconciled, it should be seen all the way up the hierarchy."
+   At a season and at Global Level: every cash handover that does not match, each naming its place, a tap
+   away. (Regions and events already list theirs.) Returns true when it has drawn, or removed, the bar. */
+function reconBarUp(){
+  if(!RECON_ON || !STATE || CUR_LEVEL!=='season') return false;
+  let bar = document.getElementById('reconBar');
+  const hs = reconSeesMoney() && !plainSeller() ? (STATE.handovers||[]).filter(h=>h && h.flag==='mismatch' && h.status!=='declined') : [];
+  if(!hs.length){ if(bar) bar.remove(); return true; }
+  if(!bar){ bar = document.createElement('div'); bar.id = 'reconBar';
+    const main = document.querySelector('main'), pb = document.getElementById('practiceBar');
+    main.insertBefore(bar, pb ? pb.nextSibling : main.firstChild); }
+  bar.className = 'recon-bar todo';
+  const go = h => { const ev = (STATE.events||[]).some(e=>e.eventId===h.location), rid = regionOfLoc(h.location), r = regionById(rid) || {};
+    return `data-act="ntgo" data-season="${esc(r.seasonId||STATE.activeSeason||'')}" data-region="${esc(rid||'')}" data-event="${esc(ev ? h.location : '')}"`; };
+  const item = h => { const off = minusAmounts(h.amounts||{}, h.expected||{});
+    return `<li><button type="button" class="rb-issue" ${go(h)}>${esc(locName(h.location))} · <b>Cash from ${esc(h.fromName||'a seller')}</b>: ${esc(Object.keys(off).map(c=>reconMoney(Math.abs(off[c]), c)+(off[c]<0?' short':' over')).join(' · '))}</button></li>`; };
+  bar.innerHTML = `<div class="rb-main"><b>Cash that does not match (${hs.length})</b><ul class="rb-list">${hs.map(item).join('')}</ul></div>`;
+  return true;
+}
 /* At an event: a line saying the count is done and what is left to reconcile. */
 function reconBar(){
   let bar = document.getElementById('reconBar');
+  if(reconBarUp()) return;
   // At a region (b375): the issues of every place in it, each named.
   const locs = CUR_LEVEL==='region' && CUR_REGION ? locsInRegion(CUR_REGION) : [CUR_LOC];
   const show = RECON_ON && STATE && (CUR_LEVEL==='event' || CUR_LEVEL==='region') && CUR_LOC && locs.some(l=>reconCountRow(l) || reconPayRows(l).length || reconFlagRow(l)
@@ -21968,8 +22178,8 @@ function donationModal(edit){
       </div></div>
       ${mixedPayHTML()}
       <div class="row2">
-        <div class="field"><label>Name (optional)</label><input id="cname" type="text"></div>
-        <div class="field"><label>Phone (optional)</label><input id="cphone" type="tel" placeholder="+48 123 456 789 (include the +)"></div>
+        <div class="field"><label>Name (optional)</label><input id="cname" type="text" autocomplete="off"></div>
+        <div class="field"><label>Phone (optional)</label><input id="cphone" type="tel" autocomplete="off" placeholder="+48 123 456 789 (include the +)"></div>
       </div>
       ${edit && Number(edit.changeamt)>0 ? `<div class="field"><label>CHANGE <b>WE</b> OWE <span class="muted-note">(optional)</span></label>
         <div class="mixrow">
@@ -23862,7 +24072,8 @@ function ppDatalist(){
   let dl = document.getElementById('ppList');
   if(!dl){ dl = document.createElement('datalist'); dl.id = 'ppList'; document.body.appendChild(dl); }
   const seen = new Set();
-  dl.innerHTML = (PDIR||[]).map(p=>{ seen.add(pdirKey(p.name)); return `<option value="${esc(p.name)}">${esc('In the app' + (p.label ? ' · ' + p.label : ''))}</option>`; }).join('')
+  // b460 (Gita 17 Dec): "just names, we don't need roles".
+  dl.innerHTML = (PDIR||[]).map(p=>{ seen.add(pdirKey(p.name)); return `<option value="${esc(p.name)}"></option>`; }).join('')
     + (CONTACTS_ON ? contactsAll().filter(c=>!seen.has(pdirKey(c.name))).map(c=>`<option value="${esc(c.name)}">${esc(c.phone||'')}</option>`).join('') : '');
 }
 function rcvHTML(g){
@@ -23879,7 +24090,18 @@ function rcvStatus(inp){
   st.classList.toggle('rcv-ok', !!p);
 }
 document.addEventListener('focusin', e=>{ const i = e.target.closest && e.target.closest('input[list="ppList"]'); if(i && RCV_ON) peopleDirLoad().then(()=>{ ppDatalist(); rcvStatus(i); }); });
-document.addEventListener('input', e=>{ const i = e.target.closest && e.target.closest('input[list="ppList"]'); if(i) rcvStatus(i); });
+document.addEventListener('input', e=>{ const i = e.target.closest && e.target.closest('input[list="ppList"]'); if(i){ rcvStatus(i); pdirFill(i); } });
+/* b460 (Gita 17 Dec): "Anytime we fill a name from the app -- the phone numbers and/or email addresses on
+   file should automatically populate if there is a phone number or email field related to their name."
+   The phone or email box beside it (data-ct="phone" / "email", same data-ctg) takes what their Profile says. */
+function pdirFill(inp){
+  const p = pdirFind(inp.value); if(!p) return;
+  const sc = inp.closest('.modal') || document, g = inp.dataset.ctg;
+  if(!g) return;
+  const fill = (role, v) => { const el = sc.querySelector(`[data-ct="${role}"][data-ctg="${CSS.escape(g)}"]`);
+    if(el && v && el.value.trim()!==v){ el.value = v; el.dispatchEvent(new Event('input', {bubbles:true})); } };
+  fill('phone', p.phone); fill('email', p.mail);
+}
 const rcvIdOf = name => (RCV_ON && pdirFind(name) || {}).email || '';
 
 // Before saving: each name and phone typed in this window that looks like a saved one is asked about.
@@ -27427,8 +27649,8 @@ function shipEditModal(id){
             .map(r=>`<option value="${esc(r.regionId)}" ${r.regionId===x.toRegion?'selected':''}>${esc(r.name)}</option>`).join('')}
         </select></div>
       ${x.mode==='shipping' || RCV_ON ? `
-        <div class="field rcv-f"><label>Devotee Receiving the Books</label><input id="seRecv" type="text" maxlength="80" ${RCV_ON ? 'list="ppList" autocomplete="off"' : ''} value="${esc(x.receiver||'')}">${RCV_ON ? '<div class="hint rcv-st" data-rcvst></div>' : ''}</div>
-        <div class="field"><label>Receiving Devotee's Phone Number</label><input id="seRecvPh" type="tel" value="${esc(x.receiverPhone||'')}"></div>` : ''}
+        <div class="field rcv-f"><label>Devotee Receiving the Books</label><input id="seRecv" type="text" data-ctg="se" maxlength="80" ${RCV_ON ? 'list="ppList" autocomplete="off"' : ''} value="${esc(x.receiver||'')}">${RCV_ON ? '<div class="hint rcv-st" data-rcvst></div>' : ''}</div>
+        <div class="field"><label>Receiving Devotee's Phone Number</label><input id="seRecvPh" type="tel" data-ct="phone" data-ctg="se" value="${esc(x.receiverPhone||'')}"></div>` : ''}
       ${x.mode==='shipping' ? `
         <div class="field"><label>Tracking number</label><input id="seTracking" type="text" value="${esc(x.tracking)}"></div>
         <div class="field"><label>Tracking website</label><input id="seUrl" type="url" value="${esc(x.trackingUrl)}"></div>`
@@ -30339,6 +30561,8 @@ document.addEventListener('click',e=>{
   if(a==='ntpass'){ const n = noteByKey(t.dataset.key); if(n) supportPass(n); return; }
   if(a==='ntrecv'){ const n = noteByKey(t.dataset.key); if(n) receiveAsReceiver(n); return; }
   if(a==='supwd'){ supportWithdraw(t.dataset.id); return; }
+  if(a==='helpsend'){ helpSend(t.dataset.id, t); return; }
+  if(a==='supsolve'){ const n = t.dataset.key ? noteByKey(t.dataset.key) : null; helpSolve(n ? n.id : t.dataset.id); return; }
   if(a==='support'){ supportModal(supportCtx(t)); return; }
   if(a==='streqmod'){ const n = noteByKey(t.dataset.key); if(n) stockReqModify(n); return; }
   if(a==='ntmod'){ const n = noteByKey(t.dataset.key); if(n){ MYEX.on = false; expensesModal(n.id); } return; }
@@ -30397,6 +30621,7 @@ document.addEventListener('click',e=>{
   if(a==='ntgo'){ closeModal(); gsGoPlace(t.dataset.hq ? {hq:true} : {season:t.dataset.season, region:t.dataset.region, event:t.dataset.event||''}); return; }
   if(a==='streqans'){ stockReqAnswer(t.dataset.id, t.dataset.st); return; }
   if(a==='stockreq'){ stockReqModal(); return; }
+  if(a==='lowstock'){ lowStockModal(); return; }
   if(a==='gotoship'){
     closeModal();
     gsGoPlace(t.dataset.hq ? {hq:true} : {season:t.dataset.season, region:t.dataset.region, event:t.dataset.event||''});

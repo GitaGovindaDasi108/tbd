@@ -29,7 +29,7 @@ const money = (amt, cur) => {
   return SYM[cur] ? SYM[cur] + t : t + ' ' + String(cur || '');
 };
 
-export function makeNotify({ app, auth, people, places, expenses, kv, practice, fetchImpl, liveUrl, liveSecret, now, push }) {
+export function makeNotify({ app, auth, people, places, expenses, kv, practice, fetchImpl, liveUrl, liveSecret, now, push, lowStock }) {
   const clock = now || (() => Date.now());
   const parse = (raw, d) => { try { return raw ? JSON.parse(raw) : d; } catch (e) { return d; } };
 
@@ -94,6 +94,8 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
       app.sheetMemoClear_(); app.setSeasonContext_('');
       take(app.receiverNotices_(email, (() => { try { return auth.nameOf(email); } catch (e) { return ''; } })()));
       take(app.supportNotices_(email, clock() - 30 * 864e5));
+      // b460: installment payments due: on the local contact's To Do, to ask the buyer.
+      take(app.instNotices_(email, new Date(clock()).toISOString().slice(0, 10)));
     } catch (e) { console.log('notices receive/support: ' + e); }
     // Their reimbursement claims that Finance changed (b440, Modify), for 30 days.
     try {
@@ -101,7 +103,63 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
         status: 'changed', lines: [...(c.desc ? ['For: ' + c.desc] : []), ...(c.from ? ['You asked for: ' + money(c.from.amt, c.from.cur)] : [])],
         text: c.by + ' has changed your reimbursement request to ' + money(c.amt, c.cur) + '.' }]));
     } catch (e) { console.log('notices claim changes: ' + e); }
+    // b459: low stock at the main storehouse, for the people chosen for each level.
+    try { take(lowNotices(email)); } catch (e) { console.log('notices low stock: ' + e); }
     return out.sort((a, b) => (b.at || 0) - (a.at || 0));
+  }
+
+  /* ---- Low stock alerts (b459) ----
+     Gita (17 Dec): Review when a title at the main storehouse goes under 250, Critical under
+     150, each to the people chosen for it. In the bell for as long as it lasts; emailed (and
+     sent to their phones) once, when the title crosses the line, whatever their email setting.
+     The titles already alerted are one small setting (lowSent), written only when it changes. */
+  const LOW_WORD = { crit: 'Critical low stock', rev: 'Review stock' };
+  let lowMemo = null;                  // worked out once for a whole check, not kept after it
+  const lowNow = () => {
+    if (!lowStock) return null;
+    if (lowMemo) return lowMemo.d;
+    let d = null; try { d = lowStock(); } catch (e) { console.log('low stock: ' + e); }
+    return d;
+  };
+  const lowLine = (t, d) => t.name + ': ' + (t.qty > 0 ? t.qty + ' left' : 'none left') + ' at ' + d.where;
+  function lowNotices(email) {
+    const d = lowNow(); if (!d || !d.low.length) return [];
+    const crit = d.cfg.critTo.indexOf(email) >= 0, rev = d.cfg.reviewTo.indexOf(email) >= 0;
+    return d.low.filter(t => t.level === 'crit' ? crit : rev).map(t => ({
+      key: 'low:' + t.level + ':' + t.id, group: 'alert', kind: t.level === 'crit' ? 'lowcrit' : 'lowrev',
+      loc: '', region: 'rg_hq', event: '', season: '', place: d.where, at: 0, id: t.id,
+      text: t.name + ': ' + (t.qty > 0 ? t.qty + ' left' : 'none left') + ' (under ' + (t.level === 'crit' ? d.cfg.critical : d.cfg.review) + ')' }));
+  }
+  /* What crossed a line since the last check: one email per level to each of its people. */
+  function lowCheck() {
+    const d = lowNow(); if (!d) return [];
+    const sent = parse(kv.getProp('lowSent'), {}), next = {}, fresh = { crit: [], rev: [] };
+    d.low.forEach(t => {
+      next[t.id] = t.level;
+      if (sent[t.id] !== t.level && !(sent[t.id] === 'crit' && t.level === 'rev')) fresh[t.level].push(t);
+    });
+    if (JSON.stringify(next) !== JSON.stringify(sent)) {
+      if (Object.keys(next).length) kv.setProp('lowSent', JSON.stringify(next)); else kv.delProp('lowSent');
+    }
+    const out = [], pre = practice ? '[Practice] ' : '', url = APP_URL + (practice ? '?practice' : '') + '#bell';
+    ['crit', 'rev'].forEach(lv => {
+      if (!fresh[lv].length) return;
+      const line = lv === 'crit' ? d.cfg.critical : d.cfg.review, list = d.low.filter(t => t.level === lv);
+      const subject = LOW_WORD[lv] + ': ' + (fresh[lv].length === 1 ? lowLine(fresh[lv][0], d)
+        : fresh[lv].length + ' titles under ' + line + ' at ' + d.where);
+      const others = list.filter(t => fresh[lv].indexOf(t) < 0);
+      const lines = ['Now under ' + line + ':', ...fresh[lv].map(t => lowLine(t, d)),
+        ...(others.length ? ['', 'Already under ' + line + ':', ...others.map(t => lowLine(t, d))] : [])];
+      (lv === 'crit' ? d.cfg.critTo : d.cfg.reviewTo).forEach(email => {
+        const name = (() => { try { return auth.nameOf(email); } catch (e) { return ''; } })();
+        out.push({ to: addressOf(email), subject: pre + subject,
+          body: ['Hare Krishna' + (name ? ' ' + name : '') + ',', '', subject, '', ...lines, '',
+            'Open the app: ' + url, '', 'You get these because you were chosen for ' + LOW_WORD[lv] + ' alerts (Books › Low Stock Alerts).'].join('\n') });
+        if (push && push.subs.of(email).length) pushOut.push({ email, message: { title: (pre + subject).slice(0, 120),
+          body: fresh[lv].slice(0, 4).map(t => lowLine(t, d)).join('\n').slice(0, 240), tag: 'tbs-low-' + lv + (practice ? '-p' : ''), url } });
+      });
+    });
+    return out;
   }
 
   /* ---- Email ---- */
@@ -111,7 +169,12 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     return out;
   };
   const isAsk = n => n.group === 'req' || n.group === 'ans';            // a request, or the answer to one of theirs
-  const wanted = (list, mode) => list.filter(n => mode === 'all' || isAsk(n));
+  /* b460 (Gita 17 Dec): "Notify me about help requests" (their own setting 'help', on unless 'off'):
+     calls for help still show in the bell, but are not emailed or sent to the phone when it is off.
+     b459: alerts mail themselves (lowCheck). */
+  const helpOff = email => { try { return (auth.prefsOf(email) || {}).help === 'off'; } catch (e) { return false; } };
+  const wanted = (list, mode, email) => { const off = email && helpOff(email);
+    return list.filter(n => n.group !== 'alert' && (mode === 'all' || isAsk(n)) && !(off && n.help)); };
   /* Straight to that request in the app (b435, Gita: "take someone directly to the request"). */
   const linkTo = n => APP_URL + (practice ? '?practice' : '') + (n ? '#req=' + encodeURIComponent(n.key) : '#bell');
   /* Turning email on starts from what is already waiting: only what arrives
@@ -119,7 +182,7 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
   function baseline(email, mode) {
     email = String(email || '').toLowerCase();
     if (mode !== 'req' && mode !== 'all') { if (kv.getProp('mailSeen:' + email)) kv.delProp('mailSeen:' + email); return; }
-    const keys = wanted(forPerson(email), mode).map(n => n.key);
+    const keys = wanted(forPerson(email), mode, email).map(n => n.key);
     kv.setProp('mailSeen:' + email, JSON.stringify(keys));
   }
   function addressOf(email) {
@@ -134,7 +197,7 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     const to = addressOf(email), url = APP_URL + (practice ? '?practice' : '');
     const pre = practice ? '[Practice] ' : '';
     const foot = ['', 'Open the app: ' + url, '',
-      'You get these emails because you turned them on in the app (the bell at the top › Email me). You can turn them off there.'];
+      'You get these emails because you turned them on in the app (your Profile › Email me). You can turn them off there.'];
     const hello = ['Hare Krishna' + (name ? ' ' + name : '') + ',', ''];
     const out = fresh.filter(isAsk).map(n => ({ to, subject: pre + n.text,
       body: [...hello, n.text, '', ...(n.lines || []), '', 'Open this request: ' + linkTo(n), ...foot].join('\n') }));
@@ -154,11 +217,12 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     if (!force && clock() - lastCheck < CHECK_MS) return [];
     lastCheck = clock();
     const prefs = mailPrefs(), made = [], memo = {};
+    lowMemo = null; lowMemo = { d: lowNow() };
     const listOf = email => memo[email] || (memo[email] = forPerson(email));
     checkPush(listOf);
     Object.keys(prefs).forEach(email => {
       try {
-        const list = wanted(listOf(email), prefs[email]);
+        const list = wanted(listOf(email), prefs[email], email);
         const raw = kv.getProp('mailSeen:' + email);
         if (!raw) { kv.setProp('mailSeen:' + email, JSON.stringify(list.map(n => n.key))); return; }
         const had = new Set(parse(raw, []));
@@ -168,22 +232,9 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
         made.push(...compose(email, fresh));
       } catch (e) { console.log('mail check ' + email + ': ' + e); }
     });
-    made.push(...instCheck());
-    return made;
-  }
-  /* Installment reminders (b455): each payment's reminder once, on the day it is due. One
-     small setting per reminder sent (instSent), nothing else written. */
-  function instCheck() {
-    try {
-      app.sheetMemoClear_(); app.setSeasonContext_('');
-      const sent = parse(kv.getProp('instSent'), {});
-      const list = app.instReminders_(new Date(clock()).toISOString().slice(0, 10), sent, APP_URL);
-      if (!list.length) return [];
-      list.forEach(m => { sent[m.id] = m.k; });
-      kv.setProp('instSent', JSON.stringify(sent));
-      return list.map(m => ({ to: m.to, subject: (practice ? '[Practice] ' : '') + m.subject,
-        body: practice ? m.body.replace(APP_URL + 'pay.html?t=', APP_URL + 'pay.html?practice&t=') : m.body }));
-    } catch (e) { console.log('installments: ' + e); return []; }
+    try { made.push(...lowCheck()); } catch (e) { console.log('low stock check: ' + e); }
+    lowMemo = null;
+    return made;   // b460: installment reminders go to the local contact's To Do (instNotices_), not to the buyer
   }
   function queue(mails) {
     mails = (mails || []).filter(m => m && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(m.to || '')));
@@ -215,7 +266,7 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
   function pushBaseline(email, mode) {
     email = String(email || '').toLowerCase();
     if (mode !== 'req' && mode !== 'all') { if (kv.getProp('pushSeen:' + email)) kv.delProp('pushSeen:' + email); return; }
-    kv.setProp('pushSeen:' + email, JSON.stringify(wanted(forPerson(email), mode).map(n => n.key)));
+    kv.setProp('pushSeen:' + email, JSON.stringify(wanted(forPerson(email), mode, email).map(n => n.key)));
   }
   /* One message per request, its one line; new To Do items together in one more. */
   function pushMessages(fresh) {
@@ -237,7 +288,7 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     Object.keys(prefs).forEach(email => {
       try {
         const phones = push.subs.of(email).length;
-        const list = wanted(listOf(email), prefs[email]);
+        const list = wanted(listOf(email), prefs[email], email);
         const raw = kv.getProp('pushSeen:' + email);
         if (!raw) { kv.setProp('pushSeen:' + email, JSON.stringify(list.map(n => n.key))); return; }
         const had = new Set(parse(raw, []));

@@ -20,7 +20,7 @@ const SHEET_ACTIONS = /^(driveMap|syncSheets|setDriveFolder|setSeasonFolder|desc
 const IN_FLIGHT_MS = 15 * 60 * 1000;          // a spreadsheet run that never reported back
 
 export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, adminEmails, googleCertsUrl,
-                             reportUrl, reportSecret, practice, liveUrl, liveSecret, practiceSecret, readKey, aiRun }) {
+                             reportUrl, reportSecret, practice, liveUrl, liveSecret, practiceSecret, readKey, aiRun, lowOn }) {
   const { store, kv, forget, dump, exportAll, importAll } = makeSqlStore(exec);
   /* On the practice server the owners are the live server's (copied with the
      records), unless ADMIN_EMAILS is set on it as well. */
@@ -178,21 +178,29 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   /* ---- People in the app, and support (b455) ----
      Everyone who can use the app (an active role, or an owner): for the receiver of a
      batch and the person who fields a support request. Name, sign-in and a short label. */
-  function directory() {
+  function directory(withContact) {
     const P = places(), ROLES = people.ROLES, by = {};
-    const add = (email, name, label) => {
+    const add = (email, name, label, lead) => {
       email = String(email || '').toLowerCase(); if (!email) return;
-      const r = by[email] || (by[email] = { email, name: name || email.split('@')[0], labels: [] });
+      const r = by[email] || (by[email] = { email, name: name || email.split('@')[0], labels: [], leads: [] });
       if (label && r.labels.indexOf(label) < 0 && r.labels.length < 3) r.labels.push(label);
+      if (lead && r.leads.indexOf(lead) < 0) r.leads.push(lead);
     };
     (auth.ownerList() || []).forEach(o => add(o, auth.nameOf(o), 'Universal'));
     auth.allGrants().forEach(g => {
       if (!people.activeState(P, g).active) return;
       const pl = people.placeLabel(P, g.role, g.placeId);
-      add(g.email, g.name || g.googleName || '', (ROLES[g.role] || {}).name + (pl && (ROLES[g.role] || {}).kind !== 'all' ? ' · ' + pl : ''));
+      add(g.email, g.name || g.googleName || '', (ROLES[g.role] || {}).name + (pl && (ROLES[g.role] || {}).kind !== 'all' ? ' · ' + pl : ''),
+        g.role === 'RL' ? g.placeId : '');
     });
-    return Object.values(by).map(r => ({ email: r.email, name: r.name, label: r.labels.join(', ') }))
-      .sort((a, b) => a.name.localeCompare(b.name));
+    /* b460 (Gita 17 Dec): "Anytime we fill a name from the app -- the phone numbers and/or email
+       addresses on file should automatically populate." Only for people signed in to the app.
+       leads = the regions they are Regional Lead of (the installment contact starts there). */
+    return Object.values(by).map(r => {
+      const o = { email: r.email, name: r.name, label: r.labels.join(', '), leads: r.leads };
+      if (withContact) { let c = {}; try { c = auth.contactOf(r.email) || {}; } catch (e) {} o.phone = c.whatsapp || ''; o.mail = c.email || r.email; }
+      return o;
+    }).sort((a, b) => a.name.localeCompare(b.name));
   }
   /* The kinds of support request and who fields each (Universal changes them). "auto" ones
      work out the person from what the request is about: a shipment's sender, the place's leads. */
@@ -246,9 +254,37 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     return out;
   }
 
+  /* ---- Low stock alerts (b459, practice first) ----
+     Gita (17 Dec): Review under 250 to her; Critical under 150 to Rasika Mataji and her.
+     One small setting (lowStock) holds the two lines, the people for each and the titles
+     left off; it is written only when Universal saves the window. Until then: Review goes
+     to the owners, Critical to the owners and anyone in the app named Rasika. */
+  const LOW_ON = lowOn === undefined ? !!practice : !!lowOn;   // lowOn: the tests' own switch
+  const LOW_DEF = { review: 250, critical: 150 };
+  function lowStockCfg() {
+    let c = null; try { c = JSON.parse(kv.getProp('lowStock') || 'null'); } catch (e) {}
+    c = c && typeof c === 'object' ? c : {};
+    const owners = (auth.ownerList() || []).map(e => String(e).toLowerCase());
+    const review = Number(c.review) > 0 ? Number(c.review) : LOW_DEF.review;
+    const critical = Number(c.critical) > 0 ? Math.min(Number(c.critical), review) : LOW_DEF.critical;
+    let reviewTo = Array.isArray(c.reviewTo) ? c.reviewTo : null, critTo = Array.isArray(c.critTo) ? c.critTo : null;
+    if (!reviewTo) reviewTo = owners.slice();
+    if (!critTo) {
+      critTo = owners.slice();
+      try { directory().forEach(d => { if (/^rasika\b/i.test(d.name) && critTo.indexOf(d.email) < 0) critTo.push(d.email); }); } catch (e) {}
+    }
+    return { review, critical, reviewTo, critTo, skip: Array.isArray(c.skip) ? c.skip.map(String) : [], saved: !!c.review };
+  }
+  function lowStockNow() {
+    if (!LOW_ON) return null;
+    const cfg = lowStockCfg();
+    app.sheetMemoClear_(); app.setSeasonContext_('');
+    return Object.assign({ cfg }, app.lowStockAt_(cfg.review, cfg.critical, cfg.skip));
+  }
+
   /* Notifications and their emails (b382), and phone notifications (b430). */
   const notify = makeNotify({ app, auth, people, places: () => places(), expenses, kv, practice: !!practice, fetchImpl, liveUrl, liveSecret,
-    push: { subs: pushSubs, web: webPush } });
+    push: { subs: pushSubs, web: webPush }, lowStock: lowStockNow });
 
   /* ---- View as (b238, the practice space only) ----
      Universal sees the app as someone else would: a person (with their own
@@ -402,7 +438,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     // b455: the people in the app (receivers, support), the kinds of support request and who fields them.
     if (action === 'peopleDir' || action === 'supportInfo') {
       try {
-        const dir = directory();
+        const dir = directory(!!me);
         if (action === 'peopleDir') return reply({ ok: true, result: dir });
         const cats = supportCats().map(c => ({ id: c.id, name: c.name, who: c.who || 'choose',
           people: (c.people || []).map(e => dir.find(d => d.email === e)).filter(Boolean) }));
@@ -410,8 +446,29 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
         return reply({ ok: true, result: { cats, dir, suggest: sug, may: auth.isAdmin(me) } });
       } catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
     }
+    /* Low stock alerts (b459): the window's figures, and saving it (Universal only). */
+    if (action === 'lowStockInfo' || action === 'lowStockSet') {
+      if (!LOW_ON) return reply({ ok: false, error: 'Low stock alerts are in the practice app for now.' });
+      if (!auth.isAdmin(me)) return reply({ ok: false, error: 'Only Universal can change the low stock alerts.' });
+      try {
+        if (action === 'lowStockSet') {
+          const known = {}; directory().forEach(d => { known[d.email] = 1; });
+          const ppl = v => (Array.isArray(v) ? v : []).map(e => String(e || '').toLowerCase()).filter(e => known[e]).slice(0, 20);
+          const review = Math.round(Number(p.review)), critical = Math.round(Number(p.critical));
+          if (!(review > 0) || !(critical > 0)) throw new Error('Type a number above 0 for both alerts.');
+          if (critical >= review) throw new Error('The Critical number must be lower than the Review number.');
+          const cfg = { review, critical, reviewTo: ppl(p.reviewTo), critTo: ppl(p.critTo),
+            skip: (Array.isArray(p.skip) ? p.skip : []).map(x => String(x).replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 40)).filter(Boolean).slice(0, 300) };
+          const raw = JSON.stringify(cfg);
+          if (kv.getProp('lowStock') !== raw) kv.setProp('lowStock', raw);      // one small setting, only when it changed
+        }
+        const d = lowStockNow();
+        return reply({ ok: true, result: { review: d.cfg.review, critical: d.cfg.critical, reviewTo: d.cfg.reviewTo, critTo: d.cfg.critTo,
+          where: d.where, titles: d.all, dir: directory() } });
+      } catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
+    }
     if (action === 'supportCatsSet') {
-      if (!auth.isAdmin(me)) return reply({ ok: false, error: 'Only Universal can change who fields support requests.' });
+      if (!auth.isAdmin(me)) return reply({ ok: false, error: 'Only Universal and App Developers can change who helps with what.' });
       try {
         const known = {}; directory().forEach(d => { known[d.email] = 1; });
         const list = (Array.isArray(p.cats) ? p.cats : []).slice(0, 20).map((c, i) => ({
@@ -424,6 +481,12 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
         kv.setProp('supportCats', JSON.stringify(list));
         return reply({ ok: true, result: list });
       } catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
+    }
+    if (action === 'instSet' && p.contactId && !linkKey) {
+      const pick = directory().find(d => d.email === String(p.contactId).toLowerCase());
+      if (!pick) return reply({ ok: false, error: 'Choose the local contact from the app\u2019s people.' });
+      p.contactId = pick.email; p.contact = pick.name;
+      e = { postData: { contents: JSON.stringify(p) } };
     }
     if ((action === 'supportRequest' || (action === 'supportSet' && p.status === 'passed')) && !linkKey) {
       const pick = directory().find(d => d.email === String(p.toPerson || '').toLowerCase());
@@ -672,7 +735,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
         .map(x => ({ email: x.email, name: x.name || x.googleName || x.email.split('@')[0] }));
       return d;
     });
-    if (owner) grants.unshift({ id: '', role: 'U', roleName: 'Universal', placeId: '', place: 'Everywhere',
+    if (owner) grants.unshift({ id: '', role: 'AD', roleName: 'App Developer', placeId: '', place: 'Everywhere',   // b460: Gita's own access, named as it is
       active: true, why: '', usable: true, owner: true });
     return Object.assign(auth.person(me), {
       universal: auth.isAdmin(me), grants,
@@ -815,14 +878,17 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     }
     // The list: everyone with a role within my reach, and only those roles.
     const byEmail = {};
+    /* b460 (Gita 17 Dec): "people should only be able to see/give permissions to their level and
+       lower": App Developer (and the app's owners) only to App Developers. */
     auth.allGrants().forEach(g => {
       if (!people.maySee(P, mine, owner, g)) return;
+      if (g.role === 'AD' && !dev) return;
       const d = people.describe(P, g);
       d.removable = people.mayRemove(P, mine, owner, me, g) && (g.role !== 'AD' || dev);
       (byEmail[g.email] = byEmail[g.email] || { email: g.email, name: g.name || g.googleName || g.email.split('@')[0], grants: [] }).grants.push(d);
     });
     const list = Object.values(byEmail).sort((a, b) => a.name.localeCompare(b.name));
-    if (owner) auth.list(me).owners.forEach(o => {
+    if (owner && dev) auth.list(me).owners.forEach(o => {
       if (!byEmail[o]) list.unshift({ email: o, name: auth.nameOf(o), grants: [] });
       const row = list.find(x => x.email === o);
       row.owner = true;

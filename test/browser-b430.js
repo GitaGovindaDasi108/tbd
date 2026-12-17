@@ -73,7 +73,8 @@ const SHOT = process.env.SHOT || '/tmp';
     await page.waitForTimeout(800);
     await page.click('#bellBtn'); await page.waitForTimeout(700);
     const txt = await page.textContent('#ntBody');
-    t.push([vp.tag + ': the window has "Notify me on this phone"', /Notify me on this phone/.test(txt)]);
+    // b460 (Gita 17 Dec): "Move notification settings to profile": the bell points there.
+    t.push([vp.tag + ': the bell points to the Profile for notification settings', await page.evaluate(() => !!document.querySelector('#ntBody [data-act="whoami"]'))]);
     // b432: a request is one line, opening to its books one per line.
     const req = await page.evaluate(() => { const d = document.querySelector('.nt-req'); if (!d) return null;
       const one = d.querySelector('summary .nt-text').textContent; d.open = true;
@@ -82,8 +83,11 @@ const SHOT = process.env.SHOT || '/tmp';
     t.push([vp.tag + ': opened, its books are one per line (' + (req && req.lines.join(' / ')) + ')', req && req.lines.filter(l => / × \d+$/.test(l)).length === 2]);
     t.push([vp.tag + ': opened request does not overflow (' + await over() + ')', !(await over()).length]);
     await page.screenshot({ path: SHOT + '/tbs-b432-request-' + vp.tag + '.png', fullPage: false });
+    await page.evaluate(() => youModal()); await page.waitForTimeout(800);
+    const ptxt = await page.textContent('#nfBox');
+    t.push([vp.tag + ': the Profile has "Notify me on this phone"', /Notify me on this phone/.test(ptxt)]);
     if (vp.tag === 'iPhone') {
-      t.push([vp.tag + ': outside the Home Screen it says to add the app there first', /add the app to your Home Screen/.test(txt) && !(await page.$('input[name="ntPush"]'))]);
+      t.push([vp.tag + ': outside the Home Screen it says to add the app there first', /add the app to your Home Screen/.test(ptxt) && !(await page.$('input[name="ntPush"]'))]);
     } else {
       const radios = await page.$$eval('input[name="ntPush"]', is => is.map(i => i.value + (i.checked ? '*' : '') + (i.disabled ? '-' : '')));
       t.push([vp.tag + ': Off / Requests only / Requests and To Do, Off chosen (' + radios + ')', radios.join() === '*,req,all']);
