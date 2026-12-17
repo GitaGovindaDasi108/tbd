@@ -36,6 +36,8 @@ const EXPORTS = ['handle', 'doSaveLabel', 'purgeOrphans_', 'backfillRegionRates_
                  'financeFacts_', 'financeData_', 'roleFor_', 'dbCreate_', 'dbAddCols_', 'dbDelete_',
                  // (and for Dates & Repeats, b255: places in the app's own order)
                  'regionsOrdered_', 'eventsOrdered_',
+                 // (and for stock requests to people, b433)
+                 'stockReqPlace_', 'stockReqPlaces_',
                  // (and for what each book cost, b320: practice only, its figures for Finance)
                  'setBookCostOn_', 'setSellerOwnOn_', 'setCascadeOn_', 'bookCostSales_', 'bookCostOptions_',
                  // (and for undo / redo across Finance too, b347)

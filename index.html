@@ -2931,9 +2931,10 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b432</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b433</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
+    <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
     <button class="btn-refresh bell-btn" data-act="bell" id="bellBtn" type="button" title="Notifications" aria-label="Notifications" style="display:none"><span aria-hidden="true">🔔</span><span class="bell-n" id="bellN" hidden></span></button>
     <button class="btn-refresh" data-act="whoami" id="whoBtn" style="display:none"></button>
     <button class="btn-refresh" data-act="report" id="reportBtn" title="Copy a summary to send on WhatsApp">📋 Report</button>
@@ -5751,7 +5752,7 @@ function bellBodyDraw(){
     + (mine.length ? sec('Your requests for stock', 0, mine.map(r=>`<div class="nt-item">
         <span class="nt-ic" aria-hidden="true">📦</span>
         <div class="nt-main"><div class="nt-text">${stockReqLine(r)}</div>
-          <div class="nt-meta">${esc(locName(r.location))} → ${esc(r.toRegion===HQ_REGION?'Global Level':anyRegionName(r.toRegion))} · <b class="st-${esc(r.status)}">${esc(STREQ_WORDS[r.status]||r.status)}</b>${
+          <div class="nt-meta">${esc(locName(r.location))} → ${esc(r.toName || (r.toRegion===HQ_REGION?'Global Level':anyRegionName(r.toRegion)))} · <b class="st-${esc(r.status)}">${esc(STREQ_WORDS[r.status]||r.status)}</b>${
             r.answeredBy?' by '+esc(r.answeredBy):''}${r.answer?' — “'+esc(r.answer)+'”':''}</div>
           ${r.status==='open'?`<div class="nt-acts"><button type="button" class="btn btn-ghost btn-xs" data-act="streqans" data-id="${esc(r.id)}" data-st="withdrawn">Withdraw</button></div>`:''}</div>
       </div>`).join(''), '') : ''))
@@ -5776,6 +5777,15 @@ function bellBodyDraw(){
    the app on the Home Screen first (Apple's rule). */
 let PUSH = { here:null, busy:false };
 const pushIOS = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints > 1);
+/* b433 (Gita 17 Dec: "I need a refresh button for the bookmarked mobile app"): ↻ in the top bar,
+   only in the app opened from the Home Screen, which has no browser refresh. Practice first. */
+const RELOAD_ON = PRACTICE;
+function reloadBtnDraw(){
+  const b = document.getElementById('reloadBtn'); if(!b) return;
+  const sa = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  b.style.display = RELOAD_ON && sa ? '' : 'none';
+}
+try{ reloadBtnDraw(); addEventListener('pageshow', reloadBtnDraw); }catch(e){}
 const pushStandalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
 const pushCan = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 async function pushSubHere(){
@@ -5869,7 +5879,7 @@ async function stockReqAnswer(id, st){
   let answer = '';
   if(st==='declined'){ answer = await askText('Decline this request', 'Say why, if you like (optional)'); if(answer===null) return; }
   try{
-    await commitSync({action:'stockRequestSet', id, status:st, answer}, words[st]||'Done');
+    await commitSync({action:'stockRequestSet', id, status:st, answer}, words[st]||'Done', null, {quiet:true, keepOpen:!!$('#ntBody')});
     NOTES.items = NOTES.items.filter(n=>n.key!=='stk:'+id); bellDraw();
     notesPull(true);
   }catch(e){ toast(e.message||String(e), true); }
@@ -5894,7 +5904,7 @@ function stockReqTargets(loc){
   if(rid!==HQ_REGION) out.push({id:HQ_REGION, name:'Global Level'});
   return out;
 }
-const stockReqHere = () => NOTE_ON && STATE && !isHQ() && (CUR_LEVEL==='event' || (CUR_LEVEL==='region' && !!CUR_LOC)) && stockReqTargets(CUR_LOC).length > 0;
+const stockReqHere = () => NOTE_ON && STATE && (isHQ() ? isAdmin() : ((CUR_LEVEL==='event' || (CUR_LEVEL==='region' && !!CUR_LOC)) && stockReqTargets(CUR_LOC).length > 0));   // b433: Global Level too
 /* b411 (Gita: "Request more stock needs to be sectioned off like the books are sectioned off in the
    practice version warehouse"): the titles are grouped under the same section headings as the book
    cards (Big Books, Adventures, Other, and any made in Edit Sections), in the sections' order, the
@@ -5905,16 +5915,21 @@ function sqRows(books){
           <input type="number" min="0" step="1" inputmode="numeric" class="sq-q" data-b="${esc(b.id)}" placeholder="0" aria-label="${esc(b.name)}"></div>`;
   return groups.map(g=>(groups.length>1 ? `<div class="sq-sec no-edit" data-sec="${esc(g.k)}">${esc(CAT_SHORT[g.k]||'')}</div>` : '') + langGroupsHTML(g.list, row, 'sq-lang')).join('');
 }
+/* b433 (Gita 17 Dec): "the requests should go to people, not locations" — Ask lists the people
+   above this place (nearest first), from the server. At Global Level (Gita chose on a card):
+   first the place that needs the stock, then the person above it. */
 function stockReqModal(){
-  const loc = CUR_LOC, targets = stockReqTargets(loc);
-  if(!targets.length){ toast('There is nowhere above this place to ask.', true); return; }
+  const hq = isHQ();
+  const loc0 = hq ? '' : CUR_LOC;
+  if(!hq && !stockReqTargets(loc0).length){ toast('There is nowhere above this place to ask.', true); return; }
   /* b428 (Gita, 16 Dec): "I need to be able to request all books in the system, not just the
      books in that region." Every title, by type then language. */
   const books = byKindLang(inStockOrder((STATE.books||[]).filter(b=>!b.partnerId)));
   openModal(`${mHead('Request More Stock')}
     <div class="m-body">
-      <div class="hint">For <b>${esc(locName(loc))}</b>. The place you ask is notified, and you are told when they send it.</div>
-      <div class="field"><label>Ask</label><select id="sqTo">${targets.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}</select></div>
+      ${hq ? `<div class="field"><label>For</label><select id="sqFor" disabled><option value="">Loading the places…</option></select></div>`
+           : `<div class="hint">For <b>${esc(locName(loc0))}</b>. The person you ask is notified, and you are told when they send it.</div>`}
+      <div class="field"><label>Ask</label><select id="sqTo" disabled><option value="">${hq ? 'Choose the place first' : 'Loading the people…'}</option></select></div>
       <div class="field"><label>How many of each book</label>
         <input id="sqFind" class="al-search" type="search" placeholder="Search a title">
         <div class="sq-list" id="sqList">${sqRows(books) || '<div class="cash-empty">No titles here yet: say what you need in the note.</div>'}</div></div>
@@ -5922,6 +5937,32 @@ function stockReqModal(){
       <div class="err" id="modalErr"></div>
     </div>
     <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" id="sqGo">Send the request</button></div>`);
+  let people = [];
+  const LEVEL = {1:'Region', 2:'Season', 3:'Global Level'};
+  async function loadPeople(loc){
+    const sel = $('#sqTo'); if(!sel) return;
+    people = []; sel.disabled = true; sel.innerHTML = `<option value="">${loc ? 'Loading the people…' : 'Choose the place first'}</option>`;
+    if(!loc) return;
+    try{
+      const r = await post({action:'stockReqPeople', location:loc});
+      if(!$('#sqTo') || ((hq ? ($('#sqFor')||{}).value : loc0) !== loc)) return;     // moved on meanwhile
+      people = (r && r.result) || [];
+      if(!people.length){ sel.innerHTML = '<option value="">Nobody above this place has a role yet</option>'; return; }
+      const me = ((ME && ME.email) || '').toLowerCase();
+      sel.innerHTML = [1,2,3].filter(l=>people.some(p=>p.level===l)).map(l=>`<optgroup label="${esc(LEVEL[l])}">${
+        people.filter(p=>p.level===l).map(p=>`<option value="${esc(p.email)}">${esc(p.name + (p.email===me ? ' (you)' : '') + ' — ' + p.role)}</option>`).join('')}</optgroup>`).join('');
+      sel.disabled = false;
+    }catch(e){ sel.innerHTML = '<option value="">Could not load the people</option>'; const er = $('#modalErr'); if(er) er.textContent = e.message || String(e); }
+  }
+  if(hq){
+    post({action:'stockReqPlaces'}).then(r=>{
+      const sel = $('#sqFor'); if(!sel) return;
+      const list = (r && r.result) || [];
+      sel.innerHTML = '<option value="">Choose the place that needs the stock</option>' + list.map(p=>`<option value="${esc(p.loc)}">${esc(p.name)}</option>`).join('');
+      sel.disabled = false;
+      sel.addEventListener('change', ()=>loadPeople(sel.value));
+    }).catch(e=>{ const er = $('#modalErr'); if(er) er.textContent = e.message || String(e); });
+  } else loadPeople(loc0);
   $('#sqFind').addEventListener('input', ()=>{ const q = fold($('#sqFind').value.trim());
     document.querySelectorAll('#sqList .sq-row').forEach(row=>{ row.hidden = !!q && !row.dataset.name.includes(q); });
     // A section heading hides when none of its titles match the search.
@@ -5930,13 +5971,17 @@ function stockReqModal(){
       const lang = h.classList.contains('sq-lang');
       while(n && !(lang ? head(n) : n.classList.contains('sq-sec'))){ if(!head(n) && !n.hidden) any = true; n = n.nextElementSibling; } h.hidden = !any; }); });
   $('#sqGo').addEventListener('click', async ()=>{
+    const loc = hq ? ($('#sqFor')||{}).value : loc0;
+    if(!loc){ $('#modalErr').textContent = 'Choose the place that needs the stock.'; return; }
+    const who = people.find(p=>p.email===$('#sqTo').value);
+    if(!who){ $('#modalErr').textContent = 'Choose who to ask.'; return; }
     const items = {}; let n = 0;
     document.querySelectorAll('#sqList .sq-q').forEach(i=>{ const q = Math.floor(Number(i.value)||0); if(q>0){ items[i.dataset.b] = q; n += q; } });
     const note = $('#sqNote').value.trim();
     if(!n && !note){ $('#modalErr').textContent = 'Type how many of each book you need, or a note saying what you need.'; return; }
-    const to = $('#sqTo').value, name = (targets.find(t=>t.id===to)||{}).name || 'them';
-    await commitSync({action:'stockRequest', id:'q'+newOpId().replace(/[^A-Za-z0-9]/g,'').slice(-12), location:loc, toRegion:to, items, note},
-      'Request sent to ' + name.replace(/ warehouse$/,''));
+    await commitSync({action:'stockRequest', id:'q'+newOpId().replace(/[^A-Za-z0-9]/g,'').slice(-12), location:loc, toRegion:who.toRegion, toPerson:who.email, items, note},
+      'Request sent to ' + who.name, null, {quiet:true});
+    notesPull(true);
   });
 }
 /* Asking another region to fulfill a pre-order (b382, Gita): Regional Leads and up only. */
@@ -6095,7 +6140,11 @@ function commit(payload, apply, okMsg, opts){
 /* Structural changes need an id from the server, so these do wait. */
 /* Returns true only if the write landed, so a caller that wants to carry on
    (reopening a panel, say) doesn't do so on top of a failure. */
-async function commitSync(payload, okMsg, landed){
+async function commitSync(payload, okMsg, landed, opts){
+  /* opts.quiet (b433): nothing on the page changes, so it is not redrawn under the
+     open window (the redraw was the "twitch" Gita saw sending a stock request).
+     opts.keepOpen: the window stays open. */
+  const quiet = !!(opts && opts.quiet), keep = !!(opts && opts.keepOpen);
   payload.opId = payload.opId || newOpId();
   const btns=[...document.querySelectorAll('#modal .btn')]; btns.forEach(b=>b.disabled=true);
   setStatus('load','Saving…');
@@ -6104,9 +6153,9 @@ async function commitSync(payload, okMsg, landed){
        Falls back to a separate fetch if the server is an older deployment. */
     // In line behind any sale still being sent, so nothing overtakes it.
     const d = await sendInOrder(Object.assign({wantState:true}, payload));
-    if(d && d.state){ BASE=d.state; REV=d.rev; STATE=derive(); renderAll(); }
+    if(d && d.state){ BASE=d.state; REV=d.rev; STATE=derive(); if(!quiet) renderAll(); }
     else await pull();
-    closeModal();
+    if(!keep) closeModal(); else btns.forEach(b=>b.disabled=false);
     if(okMsg) toast(okMsg);
     setStatus('ok','Saved · '+clock());
     return true;
@@ -29133,6 +29182,7 @@ document.addEventListener('click',e=>{
     return;
   }
   if(a==='loc'){ const L=t.dataset.loc; goTo(isWarehouseLoc(L)?'region':'event', isWarehouseLoc(L)?regionOfLoc(L):L); return; }
+  if(a==='reloadapp'){ location.reload(); return; }   // b433: the Home Screen app has no browser refresh
   if(a==='refresh'){ setStatus('load','Refreshing…'); pull().catch(err=>{setStatus('bad','Offline');toast(err.message,true);}); return; }
   if(a==='viewpanel'){
     const id = t.dataset.panel; VIEWS[id] = VIEWS[id]==='list' ? 'cards' : 'list';
