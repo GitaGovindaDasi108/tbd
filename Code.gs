@@ -250,7 +250,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b456';
+var SERVER_BUILD = 'b457';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1189,6 +1189,8 @@ function handle(e) {
         case 'giveChange':       doGiveChange(params);       break;
         case 'handoverCash':     doHandoverCash(params, who); break;
         case 'handoverAnswer':   doHandoverAnswer(params, who); break;
+        case 'handoverSort':     result = doHandoverSort(params, who); break;
+        case 'reconOwner':       doReconOwner(params, who); break;
         case 'mismatchAnswer':   result = doMismatchAnswer(params, who); break;
         case 'closeCount':       result = doCloseCount(params, who); break;
         case 'reconPay':         doReconPay(params);         break;
@@ -1927,7 +1929,7 @@ var MUTATING_ACTIONS = {
 var SETTLING_ACTIONS = {
   markPaid:1, giveChange:1, markDelivered:1, markDeliveredBundle:1, settle:1, deliver:1,
   // Reconciling a Count at Close (b359): explaining what is already there.
-  reconPay:1, reconFix:1, reconNote:1, reconFileDel:1
+  reconPay:1, reconFix:1, reconNote:1, reconFileDel:1, handoverSort:1, reconOwner:1
 };
 
 /* Still open business on one sale (b338, Gita: "The event is closed, but
@@ -3289,6 +3291,8 @@ var SELLER_ACTIONS = {
   getState:1, ping:1, orgSave:1, giveChange:1,
   // Cash handed from a seller to their Event Lead; who may confirm is checked inside (b223).
   handoverCash:1, handoverAnswer:1,
+  // b457: a flagged handover marked sorted, and who reconciles a place (checked inside).
+  handoverSort:1, reconOwner:1,
   sell:1, sellBundle:1, donate:1,
   editSale:1, editBundle:1, deleteSale:1,
   // The name, phone and notes on a sale, even at a closed place (b322).
@@ -8910,7 +8914,8 @@ function doGiveChange(p) {
    they received it (or declines, if it never reached them). Nothing moves in
    the Cash Tracker — the cash was already the event's; this records which
    person has it, so a seller's "cash with me" goes down only once confirmed. */
-var HANDOVER_HEADERS = ['id','ts','location','fromId','fromName','toId','toName','amounts','status','answeredAt','answeredBy'];
+var HANDOVER_HEADERS = ['id','ts','location','fromId','fromName','toId','toName','amounts','status','answeredAt','answeredBy',
+                        'expected','flag','sortedBy','sortedAt'];
 function handoversAll_() {
   if (!dbHas_('_handovers')) return [];
   return objectsOf_('_handovers').filter(function (h) { return h && h.id; }).map(function (h) {
@@ -8919,8 +8924,32 @@ function handoversAll_() {
              fromId: String(h.fromId || ''), fromName: String(h.fromName || ''),
              toId: String(h.toId || ''), toName: String(h.toName || ''), amounts: a,
              status: String(h.status || 'waiting'), answeredAt: h.answeredAt ? dateText_(h.answeredAt) : '',
-             answeredBy: String(h.answeredBy || '') };
+             answeredBy: String(h.answeredBy || ''), expected: handoverExp_(h.expected), flag: String(h.flag || ''),
+             sortedBy: String(h.sortedBy || ''), sortedAt: h.sortedAt ? dateText_(h.sortedAt) : '' };
   });
+}
+function handoverExp_(v) {
+  if (!v) return null;
+  try { var o = JSON.parse(String(v)); return o && typeof o === 'object' ? o : null; } catch (e) { return null; }
+}
+function cleanAmounts_(o) {
+  var out = {};
+  Object.keys(o || {}).forEach(function (c) {
+    var n = Math.round((Number(o[c]) || 0) * 100) / 100;
+    if (n > 0 && /^[A-Z]{3}$/.test(c)) out[c] = n;
+  });
+  return out;
+}
+/* b457 (Gita 17 Dec: "If I'm a sales person, I type in the amount I have to
+   hand over, if it matches, then all good. If it doesn't match, it goes into my
+   sales lead's to-do list, and the data gets sent to the reconciliation
+   function"): the seller types what they hand over; the page sends what the
+   records say they hold. Any difference flags the handover ('mismatch'); the
+   seller is never stopped. */
+function handoverDiffers_(amounts, expected) {
+  if (!expected) return false;
+  var keys = {}; Object.keys(amounts).concat(Object.keys(expected)).forEach(function (c) { keys[c] = 1; });
+  return Object.keys(keys).some(function (c) { return Math.abs((Number(amounts[c]) || 0) - (Number(expected[c]) || 0)) >= 0.005; });
 }
 /* Does this request's role cover this place? (A link: its events or region.) */
 function whoCovers_(who, loc) {
@@ -8932,18 +8961,22 @@ function doHandoverCash(p, who) {
   var id = String(p.id || '').replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 40);
   if (!id) throw new Error('That handover has no name; try again.');
   if (!dbHas_('_handovers')) dbCreate_('_handovers', HANDOVER_HEADERS);
+  dbAddCols_('_handovers', HANDOVER_HEADERS);
   if (objectsOf_('_handovers').some(function (h) { return String(h.id) === id; })) return id;   // a resend
   var loc = placeOf_(p.location);
-  var amounts = {};
-  Object.keys(p.amounts || {}).forEach(function (c) {
-    var n = Math.round((Number(p.amounts[c]) || 0) * 100) / 100;
-    if (n > 0 && /^[A-Z]{3}$/.test(c)) amounts[c] = n;
-  });
+  var amounts = cleanAmounts_(p.amounts);
   if (!Object.keys(amounts).length) throw new Error('Enter how much cash you are handing over.');
+  var expected = p.expected && typeof p.expected === 'object' ? cleanAmounts_(p.expected) : null;
+  var flag = handoverDiffers_(amounts, expected) ? 'mismatch' : '';
+  /* b457 (Gita: "If the sales lead collected any cash, they can add this in
+     manually"): a lead's own cash goes into Reconcile as already received. */
+  var self = !!p.self;
+  if (self && !(who.role === 'admin' || who.role === 'coordinator' || who.eventLead)) throw new Error('Only a lead adds their own cash here.');
   // Allowed after the event closes, like settling a debt: the cash still has to change hands.
   dbInsert_('_handovers', { id: id, ts: new Date(), location: loc, fromId: _meEmail, fromName: _cashBy,
-    toId: String(p.toId || '').toLowerCase().slice(0, 120), toName: String(p.toName || '').slice(0, 40),
-    amounts: JSON.stringify(amounts), status: 'waiting', answeredAt: '', answeredBy: '' });
+    toId: self ? _meEmail : String(p.toId || '').toLowerCase().slice(0, 120), toName: self ? _cashBy : String(p.toName || '').slice(0, 40),
+    amounts: JSON.stringify(amounts), status: self ? 'received' : 'waiting', answeredAt: self ? new Date() : '', answeredBy: self ? _cashBy : '',
+    expected: expected ? JSON.stringify(expected) : '', flag: flag, sortedBy: '', sortedAt: '' });
   markDirty_(loc);
   return id;
 }
@@ -8960,6 +8993,46 @@ function doHandoverAnswer(p, who) {
   dbUpdate_('_handovers', { id: id }, { status: status, answeredAt: new Date(), answeredBy: _cashBy });
   markDirty_(h.location);
   return status;
+}
+/* Who is in charge of reconciling a place (b457, Gita: "We also need a way to
+   designate who is in charge of reconciliation for each event so that the
+   notifications go to the right person"): one _recon row of kind 'owner'
+   (byId = their email, by = their name). Nobody named = the lead the cash was
+   handed to. */
+function reconOwnerOf_(loc) {
+  var r = reconAll_().filter(function (x) { return x.location === String(loc) && x.kind === 'owner'; })[0];
+  return r && r.answer ? { email: String(r.answer).toLowerCase(), name: r.answeredBy } : null;
+}
+function mayLeadRecon_(who, loc) {
+  return who.role === 'admin' || ((who.role === 'coordinator' || who.eventLead) && whoCovers_(who, loc));
+}
+function doReconOwner(p, who) {
+  var loc = String(p.location || '');
+  if (!reconPlaceOk_(loc)) throw new Error('Reconcile is for an event or a region.');
+  if (!mayLeadRecon_(who, loc)) throw new Error('Only a lead here can choose who reconciles.');
+  var email = String(p.email || '').toLowerCase().slice(0, 120), name = String(p.name || '').slice(0, 60);
+  if (email && !/^[^@\s]+@[^@\s]+$/.test(email)) throw new Error('Choose a person from the list.');
+  reconEnsure_();
+  var row = reconAll_().filter(function (r) { return r.location === loc && r.kind === 'owner'; })[0];
+  var set = { answer: email, answeredBy: email ? name : '', answeredAt: new Date(), by: _cashBy, byId: _meEmail };
+  if (row) dbUpdate_('_recon', { id: row.id }, set);
+  else dbInsert_('_recon', [Object.assign({ id: reconId_(p.id), ts: new Date(), location: loc, kind: 'owner', bookId: '', ptype: '', cur: '',
+    expected: 0, counted: 0, status: 'done', note: '', dest: '', files: '' }, set)]);
+  markDirtyRegions_([regionOfLoc_(loc)]);
+}
+/* A flagged handover looked into (b457): off the To Do, still listed in Reconcile. */
+function doHandoverSort(p, who) {
+  var id = String(p.id || '');
+  var h = handoversAll_().filter(function (x) { return x.id === id; })[0];
+  if (!h) throw new Error('That handover is no longer listed.');
+  var owner = reconOwnerOf_(h.location);
+  if (!(mayLeadRecon_(who, h.location) || (owner && _meEmail && owner.email === _meEmail))) throw new Error('Only the person reconciling here can mark it sorted.');
+  var on = !(p.sorted === false || String(p.sorted) === 'false');
+  if (on && h.flag !== 'mismatch') return h.flag;
+  if (!on && h.flag !== 'sorted') return h.flag;
+  dbUpdate_('_handovers', { id: id }, on ? { flag: 'sorted', sortedBy: _cashBy, sortedAt: new Date() } : { flag: 'mismatch', sortedBy: '', sortedAt: '' });
+  markDirty_(h.location);
+  return on ? 'sorted' : 'mismatch';
 }
 
 function doMarkPaid(p) {
@@ -11462,6 +11535,8 @@ function describe_(action, p, result, moves, who) {
       d = { text: 'Count at Close at ' + locLabel_(p.location) + (p.dest === p.location ? ': books counted, kept there' : ': books forwarded to ' + locLabel_(p.dest)) +
                   (result && result.gaps ? ' (' + plural_(result.gaps, 'title') + ' to reconcile)' : ' (everything matched)') }; break;
     case 'reconPay': d = { text: 'Counted the money at ' + locLabel_(p.location) }; break;
+    case 'reconOwner': d = { text: (p.email ? 'Put ' + String(p.name || p.email) + ' in charge of reconciling ' : 'Cleared who reconciles ') + locLabel_(p.location) }; break;
+    case 'handoverSort': d = { text: (p.sorted === false ? 'Reopened' : 'Marked sorted') + ' a cash handover that did not match' }; break;
     case 'reconFileDel': d = { text: 'Deleted a screenshot from the money count at ' + locLabel_(p.location) }; break;
     case 'reconNote': d = { text: p.flag !== undefined ? (p.flag ? 'Flagged the reconciliation at ' : 'Removed the reconciliation flag at ') + locLabel_(p.location)
                   : 'Reconcile notes at ' + locLabel_(p.location) + ': “' + String(p.text || '').slice(0, 120) + '”' }; break;
@@ -12737,6 +12812,22 @@ function noticesFor_(who, grant, email) {
     add({ key: 'csh:' + h.id, group: 'todo', kind: 'cash', loc: String(h.location || ''), at: at(h.ts),
           text: (h.fromName || 'A seller') + ' handed you ' + Object.keys(a).map(function (c) { return r2Text_(a[c]) + ' ' + c; }).join(' + ') + ' — Received?' });
   });
+  /* b457: a handover that did not match what the records say the seller held
+     goes on the To Do of whoever reconciles that place (else the lead it was
+     handed to), until it is marked sorted. */
+  if (money && email && dbHas_('_handovers')) {
+    var owners = {};
+    handoversAll_().forEach(function (h) {
+      if (h.flag !== 'mismatch' || h.status === 'declined') return;
+      if (!(h.location in owners)) owners[h.location] = reconOwnerOf_(h.location);
+      var o = owners[h.location], to = o ? o.email : h.toId;
+      if (String(to || '').toLowerCase() !== email) return;
+      var line = function (m) { return Object.keys(m || {}).map(function (c) { return r2Text_(m[c]) + ' ' + c; }).join(' + ') || 'nothing'; };
+      add({ key: 'chf:' + h.id, group: 'todo', kind: 'cashflag', loc: h.location, at: at(h.ts),
+            text: 'Cash does not match: ' + (h.fromName || 'A seller') + ' handed over ' + line(h.amounts) + ', the records say ' + line(h.expected),
+            lines: ['Handed over: ' + line(h.amounts), 'Records: ' + line(h.expected), 'At: ' + path(h.location)] });
+    });
+  }
   return out;
 }
 
