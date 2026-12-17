@@ -747,6 +747,12 @@ svg.qb-chart{width:100%;height:auto;max-width:720px;display:block}
 .ro-gap{box-sizing:border-box;border:1.5px dashed var(--saffron);border-radius:9px;margin-bottom:6px;background:#FBF6EC}
 body.ro-dragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .ro-btns{display:flex;gap:4px;flex:none}
+/* b456: the order inside Edit Location; the place being edited stands out. */
+.pp-ord{max-height:40vh;overflow:auto;padding:2px}
+.pp-ord .ro-row{justify-content:flex-start}
+.pp-ord .ro-name{flex:1;text-align:left}
+.ro-row.ro-me{border-color:var(--saffron);background:#FBF6EC}
+.ro-row .ro-name{min-width:0;overflow-wrap:anywhere}
 /* Busy indicator: a small ring by the status text, plus a thin bar across the
    very top so it is visible even when scrolled away from the header. */
 .spin{display:none;width:12px;height:12px;border-radius:50%;flex:none;
@@ -2977,7 +2983,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b455</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b456</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -7563,10 +7569,10 @@ function renderAdmin(){
   if(isHQ()){
     // HQ is always there: never closed or deleted. From here Change Location
     // Order arranges every season's places (b305, Gita).
-    if(locOrderKinds().length) cols[3].push(`<button class="btn" data-act="reorder">↕ Change Location Order</button>`);
+    /* b456 (Gita, 17 Dec): "Edit Location should be a new merged option -
+       changing the location order should appear there." */
     cols[3].push(EDIT_LOC_BTN);   // Global Level is in Edit Location (b307; live b311)
   }else{
-  if(locOrderKinds().length) cols[3].push(`<button class="btn" data-act="reorder">↕ Change Location Order</button>`);
   if(season){
     const sn = (STATE.seasons||[]).find(x=>x.seasonId===STATE.activeSeason) || {};
     cols[3].push(EDIT_LOC_BTN);
@@ -7675,7 +7681,7 @@ const SN_SECTIONS = [
   {key:'money',    icon:'💵', label:()=>FIN_ON ? 'Laksmi' : 'Money',           acts:['cash','costs','paytypes','prices','curopts','expenses']},
   {key:'finance',  icon:'📈', label:()=>'Finance',         acts:['finleave','finoverview','finexpenses','finreimb','reimbset','finplaces','bccost']},
   // The place's own actions (b292: arranged like the rest; anything new of its own still shows, after these).
-  {key:'level',    icon:'📍', label:snLevelLabel,          fam:'location', acts:['reorderevent','editplace','reconcile','subregions','salesupload','closeplace','deleteplace']},
+  {key:'level',    icon:'📍', label:snLevelLabel,          fam:'location', acts:['editplace','reconcile','subregions','salesupload','closeplace','deleteplace']},
   {key:'advanced', icon:'🧰', label:()=>'Advanced',        acts:['substock','whmove','promcur','curshow','drivefolder','wareports','specreport','sharelinks','people','report']},
   {key:'dev',      icon:'🛠', label:()=>'App Development', acts:['editwording','menuorder','practice','permissions','viewas','placedates','fincarry']},
   {key:'settings', icon:'⚙️', label:()=>'Settings',        acts:MO_ALL_ON ? [] : ['whoami']}
@@ -7720,7 +7726,7 @@ function menuOrderModal(){
   /* b303 (Gita): Specialty Reports and Report became WhatsApp Reports, and
      Go to Sales Portal became the top bar's portal button. Whenever a menu item
      is taken out of the app, it goes here too. */
-  const gone = a => a==='bookdisplay' || (a==='reimbset' && FIN_ON) || a==='fintodo' || a==='specreport' || a==='report' || a==='finleave' || (a==='costs' && FIN_ON) || (a==='viewas' && !PRACTICE)
+  const gone = a => a==='bookdisplay' || a==='reorderevent' || (a==='reimbset' && FIN_ON) || a==='fintodo' || a==='specreport' || a==='report' || a==='finleave' || (a==='costs' && FIN_ON) || (a==='viewas' && !PRACTICE)
     || (a==='fincarry' && PRACTICE) || (a==='subregions' && !SUBR_ON) || (a==='mytodoadd' && !MYTODO_ON) || (a==='bookorder' && !BOOK_ORDER_ON) || a==='curshow' || a==='promcur' || ((a==='sections' || a==='bookorder') && TITLES_ON) || !(MO_NAMES[a] || SN_ITEMS[a])
     /* b360 (Gita): Count at Close is inside Reconcile, one screen under Event Admin. */
     || a==='closecount' || (a==='reconcile' && !RECON_ON) || (a==='stockreport' && !STOCK_REP_ON)
@@ -25115,7 +25121,7 @@ function runPicked(act){
   if(act==='deleteregion'){ deleteRegionModal(); return; }
   if(act==='closehere'){ closeModalFor('region'); return; }
   if(act==='newevent'){ eventModal(); return; }
-  if(act==='eventorder'){ reorderModal('event'); return; }
+  if(act==='eventorder'){ placeEditModal(); return; }   // b456: the order is in Edit Location
   if(act==='seasonxfer'){ transferStockModal(); return; }
 }
 
@@ -26312,15 +26318,55 @@ function regTitlesHTML(p, st){
     <div class="hint">Untick a title added by mistake and tick the right one. Copies already here stay until they are moved with Transfer Existing Stock.</div>
     <div class="rt-list">${grp}</div></div>`;
 }
+/* The order of a place among its own kind, inside Edit Location (b456, Gita,
+   17 Dec: "Edit Location should be a new merged option - changing the location
+   order should appear there"). A season among the seasons, a region among its
+   season's regions, an event among its region's events; who may move them is
+   as before (locOrderKinds). Saved with the rest of Edit Location; only the
+   rows whose place in the order changed are written. */
+function placeOrderList(kind, p, st){
+  if(kind==='hq' || !locOrderKinds().includes(kind)) return null;
+  st = st || {};
+  const regs = (st.regions||[]).filter(r=>r.regionId!==HQ_REGION);
+  const regClosed = id => !!((regs.find(r=>r.regionId===id)||{}).closedAt);
+  if(kind==='season') return (STATE.seasons||[]).filter(x=>x.seasonId!==HQ_ID).map(x=>({id:x.seasonId, name:x.name, closed:!!x.closedAt}));
+  if(kind==='region') return regs.map(r=>({id:r.regionId, name:r.name, closed:!!r.closedAt}));
+  return (st.events||[]).filter(e=>(e.regionId||'')===(p.regionId||'')).map(e=>({id:e.eventId, name:e.name, closed:!!e.closedAt || regClosed(e.regionId)}));
+}
+function placeOrderHTML(kind, p, st){
+  const rg = kind==='event' ? (((st||{}).regions||[]).find(r=>r.regionId===p.regionId)||{}).name : '';
+  const among = kind==='season' ? 'the seasons' : kind==='region' ? 'the regions of this season' : 'the events of ' + esc(rg || 'this region');
+  return `<div class="field"><label>Order</label>
+    <div class="hint">Where <b>${esc(p.name||'')}</b> sits among ${among}. Drag ⠿ or use ↑ ↓.</div>
+    <div id="ppOrd" class="pp-ord"></div></div>`;
+}
 function placeEditModal(){
-  let pm = null, rtWas = null;
+  let pm = null, rtWas = null, ord = null, ordWas = null, ordKind = '', ordMe = '';
+  const drawOrd = () => {
+    const box = $('#ppOrd'); if(!box || !ord) return;
+    box.innerHTML = ord.map((x,i)=>`
+      <div class="ro-row${x.id===ordMe?' ro-me':''}" data-id="${esc(x.id)}">
+        <span class="ro-grip" title="Drag to move">⠿</span>
+        <span class="ro-name">${esc(x.name)}${x.closed?'<span class="ro-tag done">closed</span>':''}</span>
+        <span class="ro-btns">
+          <button type="button" class="cash-mini" data-po-up="${i}" ${i===0?'disabled':''}>↑</button>
+          <button type="button" class="cash-mini" data-po-dn="${i}" ${i===ord.length-1?'disabled':''}>↓</button>
+        </span>
+      </div>`).join('');
+    box.querySelectorAll('[data-po-up]').forEach(b=>b.onclick=()=>{ const i=+b.dataset.poUp; [ord[i-1],ord[i]]=[ord[i],ord[i-1]]; drawOrd(); });
+    box.querySelectorAll('[data-po-dn]').forEach(b=>b.onclick=()=>{ const i=+b.dataset.poDn; [ord[i+1],ord[i]]=[ord[i],ord[i+1]]; drawOrd(); });
+    makeSortable(box, ids=>{ ord = ids.map(id=>ord.find(x=>x.id===id)).filter(Boolean); drawOrd(); });
+  };
   const K = {season:'seasons', region:'regions', event:'events'};
   placePickModal({title:'Edit Location', kinds:placeKinds(),
     drawBody(kind, p, st){
       const id = placeIdOf(kind, p);
       // Global Level has a name and no dates, as in Edit Global Level (b307).
       const titles = REG_TITLES_ON && (kind==='region' || kind==='hq');
-      $('#ppBody').innerHTML = `<div class="field"><label>Name</label><input id="ppName" type="text" value="${esc(p.name||'')}"></div>${kind==='hq' ? '' : placeMetaHTML(K[kind])}${titles ? regTitlesHTML(p, st) : ''}`;
+      const ol = placeOrderList(kind, p, st);
+      ord = ol && ol.length > 1 ? ol : null; ordWas = ord ? ord.map(x=>x.id).join(',') : null; ordKind = kind; ordMe = id;
+      $('#ppBody').innerHTML = `<div class="field"><label>Name</label><input id="ppName" type="text" value="${esc(p.name||'')}"></div>${kind==='hq' ? '' : placeMetaHTML(K[kind])}${ord ? placeOrderHTML(kind, p, st) : ''}${titles ? regTitlesHTML(p, st) : ''}`;
+      drawOrd();
       rtWas = titles ? [...document.querySelectorAll('#modal .rt-cb:checked')].map(c=>c.value).join(',') : null;
       pm = kind==='hq' ? null : placeMetaBind(K[kind], '#ppName', id, ()=>'');
     },
@@ -26346,6 +26392,17 @@ function placeEditModal(){
           s2=>{ if(!here && kind!=='hq') return; const r=(s2.regions||[]).find(x=>x.regionId===id); if(r) r.books = rtNow.split(','); }, null);
       }
       if(FIN_ON && K[kind]) placeMetaSave(K[kind], id, meta);
+      const ids = ord ? ord.map(x=>x.id) : null;
+      if(ids && ordKind===kind && ids.join(',')!==ordWas){
+        const k = kind, sortIn = s2=>{
+          const bag = k==='season' ? (s2.seasons||[]) : k==='region' ? (s2.regions||[]) : (s2.events||[]);
+          ids.forEach((x,i)=>{ const row = bag.find(y=>y[k+'Id']===x); if(row) row.sort = i; });
+          bag.sort((a,b)=>(Number(a.sort)||0)-(Number(b.sort)||0));
+        };
+        if(k!=='season' && !here && st && st!==STATE){ sortIn(st); const c = seasonCacheLoad(sn); if(c) seasonCacheSave(sn, st, c.rev); }
+        if(k==='season') commit({action:'reorder', kind:k, ids}, sortIn, null, {anySeason:true});
+        else commit({action:'reorder', kind:k, ids, season:sn}, s2=>{ if(here) sortIn(s2); }, null);
+      }
       closeModal(); toast('Saved');
     }});
 }
@@ -29760,7 +29817,7 @@ const GS_ALSO = {
   cash:'cash money tracker tracking track', costs:'costs expenses spending bills', paytypes:'payment types upi zelle paypal', prices:'prices price pricing currency currencies exchange',
   addstock:'add stock books printer new', xfer:'transfer move stock books send',
   partners:'consignment partner group', bookdisplay:'books titles display show hide order', bookorder:'books titles order season arrange shared', mytodoadd:'to do todo task reminder note my own add', curshow:'currencies currency prices show how many cards sell', curopts:'currency currencies options prominent totals show how many cards sell',
-  reorder:'order sort arrange location seasons regions events', seasonedit:'rename season', editregion:'rename region prices currencies',
+  placeedit:'edit location rename name dates order sort arrange move seasons regions events', seasonedit:'rename season', editregion:'rename region prices currencies',
   closehere:'close finish', reopenhere:'reopen open', seasonclose:'close season', seasonreopen:'reopen season',
   renameevent:'rename event', viewmode:'list view cards', refresh:'refresh reload', syncsheet:'sync sheet spreadsheet'
 };
@@ -30216,7 +30273,8 @@ document.addEventListener('click',e=>{
     commitSync({action:'reopenSeason', seasonId:STATE.activeSeason}, 'Season reopened').then(ok=>{ if(ok) pull(); });
     return;
   }
-  if(a==='reorder'){ reorderModal(t.dataset.kind || (CUR_LEVEL==='season' || isHQ() ? 'region' : 'event')); return; }
+  if(a==='reorder'){ placeEditModal(); return; }   // b456: the order is in Edit Location
+  if(a==='reorderold'){ reorderModal(t.dataset.kind || (CUR_LEVEL==='season' || isHQ() ? 'region' : 'event')); return; }
   if(a==='partners'){ partnersModal(); return; }
   if(a==='conpay'){ partnerPayModal(t.dataset.id, t.dataset.method); return; }
   if(a==='conbook'){ partnerBookModal(t.dataset.id, t.dataset.book||''); return; }
