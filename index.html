@@ -15579,6 +15579,14 @@ function finFit(root){
     let px = parseFloat(getComputedStyle(sp).fontSize) || 15;
     while(px > 10 && finSpills(sp, root)){ px -= 1; sp.style.fontSize = px + 'px'; }
   });
+  /* b439 (Gita, 17 Dec 12:30 IST: "Bleed here", the donut's middle figure): the figure in a ring's hole
+     gets smaller until it fits inside the hole, whatever it is wrapped in. */
+  root.querySelectorAll('.fc-mid b').forEach(b=>{
+    b.style.fontSize = '';
+    if(!b.getClientRects().length) return;
+    let px = parseFloat(getComputedStyle(b).fontSize) || 17;
+    while(px > 9 && b.scrollWidth > b.clientWidth + 1){ px -= 0.5; b.style.fontSize = px + 'px'; }
+  });
   /* b436: the Net line stays one line: on a narrow screen its letters get smaller until it all shows. */
   root.querySelectorAll('.fin-netline').forEach(nl=>{
     const kids = [...nl.querySelectorAll(':scope > span')]; kids.forEach(k=>{ k.style.fontSize = ''; }); nl.style.columnGap = '';
@@ -18294,6 +18302,7 @@ function finChartsMount(){
   try{ box.innerHTML = finChartsHTML(); }catch(e){ box.innerHTML = ''; }
   box.hidden = !box.innerHTML;
   finEstMark();
+  try{ finFit(box); }catch(e){}   // b439: the ring's middle figure fits its hole
 }
 /* Dollars received, from the figure itself (b291, Gita, practice first): any
    dollar amount with a ~ is an estimate from an exchange rate; tapping it opens
