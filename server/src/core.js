@@ -171,7 +171,78 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     ['SL', 'SA'].forEach(r => grants.filter(g => g.role === r && g.placeId === w.seasonId)
       .forEach(g => add(g.email, nm(g), ROLES[r].name, 2, HQ)));
     (auth.ownerList() || []).forEach(o => add(o, auth.nameOf(o), ROLES.U.name, 3, HQ));
-    ['U', 'AS'].forEach(r => grants.filter(g => g.role === r).forEach(g => add(g.email, nm(g), ROLES[r].name, 3, HQ)));
+    ['AD', 'U', 'AS'].forEach(r => grants.filter(g => g.role === r).forEach(g => add(g.email, nm(g), ROLES[r].name, 3, HQ)));
+    return out;
+  }
+
+  /* ---- People in the app, and support (b455) ----
+     Everyone who can use the app (an active role, or an owner): for the receiver of a
+     batch and the person who fields a support request. Name, sign-in and a short label. */
+  function directory() {
+    const P = places(), ROLES = people.ROLES, by = {};
+    const add = (email, name, label) => {
+      email = String(email || '').toLowerCase(); if (!email) return;
+      const r = by[email] || (by[email] = { email, name: name || email.split('@')[0], labels: [] });
+      if (label && r.labels.indexOf(label) < 0 && r.labels.length < 3) r.labels.push(label);
+    };
+    (auth.ownerList() || []).forEach(o => add(o, auth.nameOf(o), 'Universal'));
+    auth.allGrants().forEach(g => {
+      if (!people.activeState(P, g).active) return;
+      const pl = people.placeLabel(P, g.role, g.placeId);
+      add(g.email, g.name || g.googleName || '', (ROLES[g.role] || {}).name + (pl && (ROLES[g.role] || {}).kind !== 'all' ? ' · ' + pl : ''));
+    });
+    return Object.values(by).map(r => ({ email: r.email, name: r.name, label: r.labels.join(', ') }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }
+  /* The kinds of support request and who fields each (Universal changes them). "auto" ones
+     work out the person from what the request is about: a shipment's sender, the place's leads. */
+  const SUPPORT_DEFAULT = [
+    { id: 'app', name: 'App problem or question', who: 'owner' },
+    { id: 'ship', name: 'A shipment', who: 'sender' },
+    { id: 'fin', name: 'Money, payments or reimbursements', who: 'finance' },
+    { id: 'stock', name: 'Books and stock', who: 'leads' },
+    { id: 'other', name: 'Something else', who: 'choose' }];
+  function supportCats() {
+    let c = null; try { c = JSON.parse(kv.getProp('supportCats') || 'null'); } catch (e) {}
+    return Array.isArray(c) && c.length ? c : SUPPORT_DEFAULT;
+  }
+  /* Who fields a request of this kind, about this (a shipment, a place): nearest first. */
+  function supportPeople(cat, ctx) {
+    ctx = ctx || {};
+    const dir = directory(), byE = {}; dir.forEach(d => { byE[d.email] = d; });
+    const P = places(), out = [], seen = {};
+    const add = e => { e = String(e || '').toLowerCase(); if (e && byE[e] && !seen[e]) { seen[e] = 1; out.push(byE[e]); } };
+    const c = supportCats().find(x => x.id === cat) || {};
+    (c.people || []).forEach(add);                              // named by Universal
+    if (c.who === 'owner') (auth.ownerList() || []).forEach(add);
+    if (c.who === 'finance') auth.allGrants().filter(g => (g.role === 'F' || g.role === 'FA') && people.activeState(P, g).active).forEach(g => add(g.email));
+    if (c.who === 'sender' && ctx.shipId) {
+      try { app.sheetMemoClear_(); app.setSeasonContext_(''); const x = app.shipmentById_(String(ctx.shipId)); if (x) add(x.sentById); } catch (e) {}
+    }
+    if ((c.who === 'leads' || c.who === 'sender') && ctx.loc) { try { stockReqPeople(ctx.loc).forEach(x => add(x.email)); } catch (e) {} }
+    return out;
+  }
+
+  /* Who may be put in charge of reconciling a place (b457): its Event Leads,
+     the region's Regional Leads and Assistants, the season's leads, and
+     Universal. Nearest first. */
+  function reconPeople(location) {
+    app.sheetMemoClear_(); app.setSeasonContext_('');
+    const w = app.stockReqPlace_(String(location || ''));
+    if (!w.regionId) return [];
+    const P = places(), out = [], seen = {}, ROLES = people.ROLES;
+    const add = (email, name, roleName) => {
+      email = String(email || '').toLowerCase();
+      if (!email || seen[email]) return;
+      seen[email] = 1; out.push({ email, name: name || email.split('@')[0], role: roleName });
+    };
+    const grants = auth.allGrants().filter(g => people.activeState(P, g).active && people.worksAs(P, g));
+    const nm = g => g.name || g.googleName || '';
+    if (!w.isWh) grants.filter(g => g.role === 'EL' && g.placeId === w.loc).forEach(g => add(g.email, nm(g), ROLES.EL.name));
+    ['RL', 'RA'].forEach(r => grants.filter(g => g.role === r && g.placeId === w.regionId).forEach(g => add(g.email, nm(g), ROLES[r].name)));
+    ['SL', 'SA'].forEach(r => grants.filter(g => g.role === r && g.placeId === w.seasonId).forEach(g => add(g.email, nm(g), ROLES[r].name)));
+    (auth.ownerList() || []).forEach(o => add(o, auth.nameOf(o), ROLES.U.name));
+    grants.filter(g => g.role === 'U').forEach(g => add(g.email, nm(g), ROLES.U.name));
     return out;
   }
 
@@ -187,14 +258,15 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
      Never on the live server. */
   const PREVIEW = 'preview@practice.invalid';
   let VIEW = null;
-  const realAuth = { grantsOf: auth.grantsOf, isAdmin: auth.isAdmin, isOwner: auth.isOwner, nameOf: auth.nameOf, person: auth.person };
+  const realAuth = { grantsOf: auth.grantsOf, isAdmin: auth.isAdmin, isDev: auth.isDev, isOwner: auth.isOwner, nameOf: auth.nameOf, person: auth.person };
   auth.grantsOf = e => (VIEW && VIEW.grants && e === PREVIEW) ? VIEW.grants : realAuth.grantsOf(e);
-  auth.isAdmin = e => (VIEW && e === PREVIEW) ? VIEW.role === 'U' : realAuth.isAdmin(e);
+  auth.isAdmin = e => (VIEW && e === PREVIEW) ? (VIEW.role === 'U' || VIEW.role === 'AD') : realAuth.isAdmin(e);
+  auth.isDev = e => (VIEW && e === PREVIEW) ? VIEW.role === 'AD' : realAuth.isDev(e);
   auth.isOwner = e => (VIEW && e === PREVIEW) ? false : realAuth.isOwner(e);
   auth.nameOf = e => (VIEW && e === PREVIEW) ? VIEW.name : realAuth.nameOf(e);
   auth.person = e => (VIEW && e === PREVIEW) ? { email: PREVIEW, name: VIEW.name, googleName: '', owner: false } : realAuth.person(e);
   function viewAs(me, va) {
-    if (!practice || !va || !realAuth.isAdmin(me)) return me;
+    if (!practice || !va || !realAuth.isDev(me)) return me;   // View as is App Development (b458)
     if (va.email) {
       const email = String(va.email).trim().toLowerCase();
       return realAuth.grantsOf(email).length || realAuth.isOwner(email) ? email : me;
@@ -244,6 +316,13 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     // The practice server fills itself from live the first time it is used.
     if (practice && !kv.getProp('practiceSeeded') && liveUrl && liveSecret) {
       try { await practiceReset(); } catch (err) { console.log('practice copy: ' + err); }
+    }
+    // b455: the payment page (pay.html) for a sale paid in installments. No sign-in: the token is the key.
+    if (action === 'payInfo') {
+      try { app.sheetMemoClear_(); app.setSeasonContext_('');
+        const r = app.payInfo_(String(p.t || ''), new Date().toISOString().slice(0, 10));
+        return reply(r ? { ok: true, result: r } : { ok: false, error: 'This payment link is no longer in use.' }); }
+      catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
     }
     if (action === 'practiceInfo') return reply({ ok: true, result: { practice: !!practice, copiedAt: Number(kv.getProp('practiceSeeded')) || 0 } });
     if (action === 'signIn') {
@@ -317,14 +396,56 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       if (!me) return reply({ ok: false, error: 'Sign in to see your notifications.' });
       try { const pr = auth.prefsOf(me) || {}, items = notify.forPerson(me);
         app.sheetMemoClear_(); app.setSeasonContext_('');
-        return reply({ ok: true, result: { items, mail: pr.mail || '', push: pr.push || '', mine: app.stockReqsMine_(String(me).toLowerCase()) } }); }
+        return reply({ ok: true, result: { items, mail: pr.mail || '', push: pr.push || '', mine: app.stockReqsMine_(String(me).toLowerCase()).concat(app.supportMine_(String(me).toLowerCase())) } }); }
       catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
+    }
+    // b455: the people in the app (receivers, support), the kinds of support request and who fields them.
+    if (action === 'peopleDir' || action === 'supportInfo') {
+      try {
+        const dir = directory();
+        if (action === 'peopleDir') return reply({ ok: true, result: dir });
+        const cats = supportCats().map(c => ({ id: c.id, name: c.name, who: c.who || 'choose',
+          people: (c.people || []).map(e => dir.find(d => d.email === e)).filter(Boolean) }));
+        const sug = p.cat ? supportPeople(String(p.cat), { shipId: p.shipId, loc: p.loc }) : [];
+        return reply({ ok: true, result: { cats, dir, suggest: sug, may: auth.isAdmin(me) } });
+      } catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
+    }
+    if (action === 'supportCatsSet') {
+      if (!auth.isAdmin(me)) return reply({ ok: false, error: 'Only Universal can change who fields support requests.' });
+      try {
+        const known = {}; directory().forEach(d => { known[d.email] = 1; });
+        const list = (Array.isArray(p.cats) ? p.cats : []).slice(0, 20).map((c, i) => ({
+          id: String(c.id || ('c' + i + Date.now().toString(36))).replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 30),
+          name: String(c.name || '').trim().slice(0, 60),
+          who: ['owner', 'sender', 'finance', 'leads', 'choose'].indexOf(c.who) >= 0 ? c.who : 'choose',
+          people: (Array.isArray(c.people) ? c.people : []).map(e => String(e || '').toLowerCase()).filter(e => known[e]).slice(0, 5) }))
+          .filter(c => c.name);
+        if (!list.length) throw new Error('Keep at least one kind of request.');
+        kv.setProp('supportCats', JSON.stringify(list));
+        return reply({ ok: true, result: list });
+      } catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
+    }
+    if ((action === 'supportRequest' || (action === 'supportSet' && p.status === 'passed')) && !linkKey) {
+      const pick = directory().find(d => d.email === String(p.toPerson || '').toLowerCase());
+      if (!pick) return reply({ ok: false, error: 'Choose someone who uses the app.' });
+      p.toPerson = pick.email; p.toName = pick.name;
+      e = { postData: { contents: JSON.stringify(p) } };
     }
     /* Request More Stock (b433, Gita 17 Dec: "the requests should go to people, not locations"):
        the people above a place, and a request checked against them. */
     if (action === 'stockReqPlaces') {
       try { app.sheetMemoClear_(); app.setSeasonContext_(''); return reply({ ok: true, result: app.stockReqPlaces_() }); }
       catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
+    }
+    if (action === 'reconPeople') {
+      try { return reply({ ok: true, result: reconPeople(p.location) }); }
+      catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
+    }
+    if (action === 'reconOwner' && p.email) {
+      const pick = reconPeople(p.location).find(x => x.email === String(p.email).toLowerCase());
+      if (!pick) return reply({ ok: false, error: 'Choose someone who leads this place or the levels above it.' });
+      p.email = pick.email; p.name = pick.name;
+      e = { postData: { contents: JSON.stringify(p) } };
     }
     if (action === 'stockReqPeople') {
       try { return reply({ ok: true, result: stockReqPeople(p.location) }); }
@@ -349,6 +470,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     // Permissions (b234): Universal reads and changes the table.
     if (!linkKey && /^perm(Get|Set)$/.test(action)) {
       if (!auth.isAdmin(me)) return reply({ ok: false, error: 'Only Universal can change permissions.' });
+      // b458: Permissions is in App Development, the App Developer's.
+      if (action === 'permSet' && !auth.isDev(me)) return reply({ ok: false, error: 'Only an App Developer can change permissions.' });
       const parse = (k, d) => { try { return JSON.parse(kv.getProp(k) || '') || d; } catch (e) { return d; } };
       if (action === 'permSet') journaled(me, action, p, () => {
         const t = people.cleanPermTable(p.table), pp = people.cleanPermPeople(p.people);
@@ -402,6 +525,9 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     /* Expenses (b238): anyone signed in, in any role (even one the rest of the
        app cannot use yet), and any link. expenses.js decides who may do what. */
     if (expenses.isAction(action)) {
+      // b458: Bring Wording & Settings from Practice is in App Development.
+      if (/^finCarry(In|Out)$/.test(action) && !linkKey && !auth.isDev(me))
+        return reply({ ok: false, error: 'Only an App Developer can bring settings from practice.' });
       /* An expense's dollars at the rate on its day (b265), looked up here
          (the page's own figure is never taken). */
       if (action === 'expSave') {
@@ -512,7 +638,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       } catch (err) { return text; }
     }
     // Who is asking, told to Code.gs directly: the role acted in, their name, their address (b223).
-    if (universal || finAdd) app.setTrustedWho_({ role: 'admin', name: auth.nameOf(me), email: me, grant: universal ? 'U' : 'F' });
+    if (universal || finAdd) app.setTrustedWho_({ role: 'admin', name: auth.nameOf(me), email: me, grant: universal ? 'U' : 'F',
+      appDev: !!(universal && auth.isDev(me)) });   // b458: Code.gs keeps App Development's actions for App Developers
     if (acting) {
       app.setTrustedWho_(Object.assign({ name: auth.nameOf(me), email: me, grant: acting.grant.role }, acting.who));
       const out = answer(e);
@@ -549,6 +676,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       active: true, why: '', usable: true, owner: true });
     return Object.assign(auth.person(me), {
       universal: auth.isAdmin(me), grants,
+      // b458: App Developer (the owner, or the role): the App Development menu.
+      appDev: !!me && auth.isDev(me),
       netSales: seesNet(me, mine),
       practiceOk: !practice && !!me && (auth.isAdmin(me) || permAllows(me, mine.map(g => g.role), PRACTICE_KEY, propJSON('permTable'), propJSON('permPeople'))),
       prefs: me ? auth.prefsOf(me) : {},
@@ -617,7 +746,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     }
     if ((d.owners || []).indexOf(email) >= 0) return true;
     const roles = (d.grants || []).filter(g => String(g.email).toLowerCase() === email).map(g => g.role);
-    if (roles.indexOf('U') >= 0) return true;
+    if (roles.indexOf('U') >= 0 || roles.indexOf('AD') >= 0) return true;
     return permAllows(email, roles, PRACTICE_KEY, d.table, d.people);
   }
   const NO_PRACTICE = 'The practice space is only for the people who have been given it. ' +
@@ -639,7 +768,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       people.activeState(P, g).active && people.mayGive(P, [g], false, 'S', eventId));
   }
   function peopleAction(me, action, p) {
-    const P = places(), mine = auth.grantsOf(me), owner = auth.isOwner(me) || mine.some(g => g.role === 'U');
+    const P = places(), mine = auth.grantsOf(me), owner = auth.isOwner(me) || mine.some(g => g.role === 'U' || g.role === 'AD');
+    const dev = auth.isDev(me);   // b458: only an App Developer gives or takes App Developer
     if (action === 'me') return meInfo(me);
     if (action === 'setMyName') { auth.setName(me, p.name); return meInfo(me); }
     // Their own settings, e.g. the order they like the books in (b243).
@@ -664,6 +794,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     if (action === 'peopleAdd') {
       const role = String(p.role || ''), placeId = (people.ROLES[role] || {}).kind === 'all' ? '' : String(p.placeId || '');
       if (!people.mayGive(P, mine, owner, role, placeId)) throw new Error('You cannot give that role there.');
+      if (role === 'AD' && !dev) throw new Error('Only an App Developer can give App Developer.');
       if (people.ROLES[role].kind !== 'all' && !people.activeState(P, { role, placeId }).active)
         throw new Error('That place is closed, so a role there would do nothing.');
       auth.addGrant(me, p.email, p.name, role, placeId);
@@ -672,6 +803,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     if (action === 'peopleRemove') {
       const g = auth.grantById(p.id);
       if (!g) throw new Error('That role has already been removed.');
+      if (g.role === 'AD' && !dev) throw new Error('Only an App Developer can remove App Developer.');
       if (!people.mayRemove(P, mine, owner, me, g)) throw new Error(g.email === me
         ? 'You cannot remove your own role. Ask someone above you.' : 'You cannot remove that role.');
       auth.removeGrant(g.id);
@@ -686,7 +818,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     auth.allGrants().forEach(g => {
       if (!people.maySee(P, mine, owner, g)) return;
       const d = people.describe(P, g);
-      d.removable = people.mayRemove(P, mine, owner, me, g);
+      d.removable = people.mayRemove(P, mine, owner, me, g) && (g.role !== 'AD' || dev);
       (byEmail[g.email] = byEmail[g.email] || { email: g.email, name: g.name || g.googleName || g.email.split('@')[0], grants: [] }).grants.push(d);
     });
     const list = Object.values(byEmail).sort((a, b) => a.name.localeCompare(b.name));
@@ -697,7 +829,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     });
     return { me: meInfo(me), people: list,
       requests: people.givesAny(P, mine, owner) ? auth.requests() : [],
-      choices: people.giveChoices(P, mine, owner) };
+      choices: people.giveChoices(P, mine, owner).filter(c => c.role !== 'AD' || dev) };
   }
 
   /* ---- The spreadsheets, still made by Google ----

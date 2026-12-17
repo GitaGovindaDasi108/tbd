@@ -253,6 +253,8 @@ tr.cbr-sub td{color:var(--muted)}
 .cl-in{width:78px;border:1px solid var(--line-d);border-radius:7px;padding:6px 8px;font-size:13px;text-align:right}
 .cl-diff{font-size:12px;font-weight:800;text-align:right}
 .cl-diff.ok{color:var(--green)} .cl-diff.bad{color:var(--clay)}
+/* b457 (Gita chose 17 Dec): a difference too big for the Diff column goes on its own line under the row. */
+.rc-row .cl-diff.rc-dline{grid-column:1/-1;text-align:right;white-space:normal;margin-top:-4px}
 .cl-checks{display:flex;flex-direction:column;gap:7px;margin:4px 0 8px}
 .cl-check{display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.45;cursor:pointer}
 .cl-check input{margin-top:2px;flex:none}
@@ -300,6 +302,18 @@ tr.cbr-sub td{color:var(--muted)}
 .rc-ok{color:var(--green);font-weight:700} .rc-bad{color:var(--clay)} .rc-lead{color:#8A5A12;font-size:12px}
 .rc-flag{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between;margin:12px 0 4px;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
 .rc-flag.on{background:#FDECEA;border-color:#E8A9A0;color:#8A2416}
+.rc-hand{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0;font-size:13px;min-width:0}
+.rc-hand.bad{background:#FDECEA;border-color:#E8A9A0}
+.rc-hsub{font-size:12px;color:var(--muted);margin:2px 0 6px;overflow-wrap:anywhere}
+.rc-hand .rc-hsub{margin:4px 0 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.rc-owner{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:0 0 10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;font-size:13px;overflow-wrap:anywhere}
+.rc-owner #rcOwnerPick{flex:1 1 100%;display:flex;flex-direction:column;gap:6px;min-width:0}
+.rc-owner #rcOwnerPick[hidden]{display:none}
+.rc-own{margin:8px 0}
+.rc-own .rc-row{grid-template-columns:minmax(0,1fr) 120px}
+.rc-own .rc-row .cl-in{width:120px}
+.rc-own[hidden]{display:none}
+#rcOwnOpen{margin:4px 0 10px}
 .rc-flag .hint{margin:0;flex:1 1 200px}
 .recon-bar{margin:8px 0;padding:8px 12px;border-radius:10px;font-size:13px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between}
 .recon-bar .rb-main{flex:1 1 220px;min-width:0}
@@ -747,6 +761,12 @@ svg.qb-chart{width:100%;height:auto;max-width:720px;display:block}
 .ro-gap{box-sizing:border-box;border:1.5px dashed var(--saffron);border-radius:9px;margin-bottom:6px;background:#FBF6EC}
 body.ro-dragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .ro-btns{display:flex;gap:4px;flex:none}
+/* b456: the order inside Edit Location; the place being edited stands out. */
+.pp-ord{max-height:40vh;overflow:auto;padding:2px}
+.pp-ord .ro-row{justify-content:flex-start}
+.pp-ord .ro-name{flex:1;text-align:left}
+.ro-row.ro-me{border-color:var(--saffron);background:#FBF6EC}
+.ro-row .ro-name{min-width:0;overflow-wrap:anywhere}
 /* Busy indicator: a small ring by the status text, plus a thin bar across the
    very top so it is visible even when scrolled away from the header. */
 .spin{display:none;width:12px;height:12px;border-radius:50%;flex:none;
@@ -2113,6 +2133,13 @@ body:not(.fin-mode) .sn-item[data-act="finleave"], body:not(.fin-mode) .sn-leave
 .mo-sh{font-weight:700;color:var(--plum)}
 .mo-row{padding:4px 0 4px 14px;border-top:1px dashed var(--line);font-size:13.5px}
 .mo-t{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* b458: Hide / Show on each row, and the Hidden box at the foot of Reorganize Menu. */
+.mo-hb{flex:0 0 auto;padding:2px 10px;min-height:0;font-size:12px}
+.mo-row .mo-t{white-space:normal;overflow:visible;overflow-wrap:anywhere}   /* b458: every name in full, beside its button */
+.mo-hidsec{border-style:dashed;background:transparent}
+.mo-hidsec .mo-row .mo-t{color:var(--muted)}
+.mo-hidnote{margin:4px 0 2px;font-size:12px}
+.mo-hidsec:not(.mo-empty) .mo-hidnote{display:none}
 .mo-grab{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
 .mo-h{color:var(--muted);font-size:14px;flex:none;width:14px;text-align:center}
 .mo-items{min-height:10px}
@@ -2293,6 +2320,16 @@ body.has-va{padding-top:44px}
   padding:14px 18px;background:var(--plum);display:flex;justify-content:space-between;align-items:center;gap:10px}
 .modal h3 .pencil{margin-right:auto}
 .modal h3 .x{background:none;border:none;color:var(--gold-l);font-size:22px;line-height:1;padding:0 2px}
+/* b455: ? beside ✕ asks for help with this window. */
+.modal h3 .hlp{margin-left:auto;flex:0 0 auto;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--gold-l);background:none;
+  color:var(--gold-l);font:700 13px/1 system-ui,sans-serif;padding:0;cursor:pointer}
+.modal h3 .hlp + .x{margin-left:0}
+.rcv-st{margin-top:4px}.rcv-st.rcv-ok{color:#2e7d32}
+.xf-cpadd{margin:-4px 0 4px}.xf-cp .cp-top{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.xf-cp .cp-nm{flex:1 1 140px;min-width:0}.xf-cp .cp-ph{flex:1 1 110px;min-width:0}
+.xf-cp .sq-list{margin-top:6px}.xf-cprest .err-t{color:var(--red,#b3261e)}
+.sup-other{margin-top:6px}.sup-other input{width:100%;box-sizing:border-box}
+.sc-row{display:flex;flex-direction:column;gap:6px}
 .modal .m-body{padding:16px 18px;display:flex;flex-direction:column;gap:12px;overflow:auto;flex:1 1 auto;min-height:0}
 .modal .m-foot{padding:13px 18px;border-top:1px solid var(--line);display:flex;gap:10px;justify-content:flex-end;background:var(--paper2)}
 .modal .m-foot.dup-foot{flex-wrap:wrap}.sure-ov .modal.dup-m{max-width:480px}.dup-foot .btn{max-width:100%;overflow-wrap:anywhere;white-space:normal}
@@ -2967,11 +3004,12 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b454</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b458</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
     <button class="btn-refresh bell-btn" data-act="bell" id="bellBtn" type="button" title="Notifications" aria-label="Notifications" style="display:none"><span aria-hidden="true">🔔</span><span class="bell-n" id="bellN" hidden></span></button>
+    <button class="btn-refresh sup-btn" data-act="support" id="supBtn" type="button" title="Ask for help" aria-label="Ask for help" style="display:none"><span aria-hidden="true">🛟</span></button>
     <button class="btn-refresh" data-act="whoami" id="whoBtn" style="display:none"></button>
     <button class="btn-refresh" data-act="report" id="reportBtn" title="Copy a summary to send on WhatsApp">📋 Report</button>
     <button class="btn-refresh" data-act="viewmode" id="viewBtn" title="Show everything as cards or as a compact list">☰ List view</button>
@@ -4246,7 +4284,7 @@ const MY_ORDER = {
   key(){ return isPhoneView() ? 'tbs_my_order_phone' : 'tbs_my_order'; },
   local(){ try{ const v = JSON.parse(localStorage.getItem(this.key())||'[]'); return Array.isArray(v) ? v : []; }catch(e){ return []; } },
   get(){
-    if(SHARED_ORDER_ONLY) return [];
+    if(SHARED_ORDER_ONLY || !mayOrderBooks()) return [];
     if(typeof ME!=='undefined' && ME && ME.prefs){ const v = ME.prefs[this.pref()]; return Array.isArray(v) ? v : []; }
     return this.local();
   },
@@ -4623,6 +4661,14 @@ function isAdmin(){ return !SHARE_KEY && (STATE ? (STATE.role||'admin')==='admin
    not the Finance portal nor Universal's own setup (wording, menus, Permissions). */
 const isAllSales = () => !!(STATE && STATE.allSales && isAdmin());
 const isUniv = () => isAdmin() && !isAllSales();
+/* App Developer (b458, Gita, 17 Dec): Universal and the App Development menu (Edit Wording,
+   Reorganize Menu, Permissions, View as, Dates & Repeats, Bring from Practice). The owner always is;
+   others are given it in People by an App Developer. The server checks too. */
+const isDev = () => isUniv() && (typeof ME!=='undefined' && ME ? !!ME.appDev : true);
+const DEV_ITEMS = new Set(['editwording','menuorder','permissions','viewas','placedates','fincarry']);
+/* b458 (Gita): "take away the ability to change the order of the books unless you are a universal
+   user". Everyone else sees the shared order, and their own saved orders are no longer used. */
+const mayOrderBooks = () => isUniv();
 function isSeller(){ return STATE && STATE.role==='seller'; }
 /* b427 (Gita, 16 Dec, practice): someone with seller permissions only (not an Event Lead) edits and
    deletes only the sales they made. The server checks too. */
@@ -5700,7 +5746,8 @@ let NOTES = { items:[], mail:'', push:'', at:0, busy:false, err:'' };
 const NOTE_KINDS = {
   stock:['📦','Stock requested'], fulfil:['🤝','Pre-order to fulfill'], claim:['💸','Reimbursement claim'], signin:['🙋','Sign-in request'],
   pay:['💰','Payments owed'], pre:['📘','Pre-orders to deliver'], change:['🪙','Change we owe'], count:['🔢','Counts to look into'],
-  transit:['🚚','Books in transit'], cash:['💵','Cash handed to you']
+  transit:['🚚','Books in transit'], cash:['💵','Cash handed to you'],
+  receive:['📥','Books for you to receive'], support:['🛟','Support request']        // b455
 };
 const noteOn = () => NOTE_ON && !SHARE_KEY && !REIMB_KEY && signedInHere() && !!ME;
 const noteSeenKey = () => 'tbs_note_seen_' + ((ME && ME.email) || '') + (VIEW_AS.get() ? '_va' : '');
@@ -5708,6 +5755,7 @@ function noteSeen(){ try{ return new Set(JSON.parse(localStorage.getItem(noteSee
 function noteMarkSeen(){ try{ localStorage.setItem(noteSeenKey(), JSON.stringify(NOTES.items.map(n=>n.key))); }catch(e){} }
 function noteNew(){ const s = noteSeen(); return NOTES.items.filter(n=>!s.has(n.key)); }
 function bellDraw(){
+  const sb = $('#supBtn'); if(sb) sb.style.display = supportOn() ? '' : 'none';   // b455
   const b = $('#bellBtn'); if(!b) return;
   b.style.display = noteOn() ? '' : 'none';
   if(!noteOn()) return;
@@ -5750,6 +5798,7 @@ function noteItemHTML(n, fresh){
   const acts = n.kind==='stock' ? (n.items && !isSeller() ? B('btn-primary','streqfill','Fulfill') : '') + B('btn-ghost','ntdeny','Deny') + (n.items ? B('btn-ghost','streqmod','Modify') : '')
     : n.kind==='claim' ? B('btn-primary','ntfill','Fulfill') + B('btn-ghost','ntdeny','Deny') + B('btn-ghost','ntmod','Modify')
     : n.kind==='fulfil' || n.kind==='signin' ? B('btn-primary','ntfill','Fulfill') + B('btn-ghost','ntdeny','Deny')
+    : n.kind==='support' ? B('btn-primary','ntfill','Fulfill') + B('btn-ghost','ntdeny','Deny') + B('btn-ghost','ntpass','Pass on')   // b455
     : `<button type="button" class="btn btn-ghost btn-xs" ${noteGoAttrs(n)}>Go ›</button>`;
   const lines = Array.isArray(n.lines) ? n.lines : [];
   return `<details class="nt-grp nt-req${fresh.has(n.key)?' nt-new':''}" data-key="${esc(n.key)}"><summary>
@@ -5770,8 +5819,9 @@ function noteTodoHTML(list, fresh){
         <span class="nt-ic" aria-hidden="true">${k[0]}</span>
         <span class="nt-main"><span class="nt-text">${esc(k[1])} <span class="nt-n${nNew?' on':''}">${g.length}</span></span>
         <span class="nt-meta">${esc(n0.place||'')}</span></span>
-        <button type="button" class="btn btn-ghost btn-xs nt-go" ${noteGoAttrs(n0)}>Go ›</button></summary>
-      <div class="nt-sub">${g.map(n=>`<div class="nt-li">${fresh.has(n.key)?'<span class="nt-dot">New</span> ':''}${esc(n.text)}${n.at?' <span class="nt-meta">· '+esc(noteWhen(n.at))+'</span>':''}</div>`).join('')}</div>
+        ${n0.kind==='receive' ? '' : `<button type="button" class="btn btn-ghost btn-xs nt-go" ${noteGoAttrs(n0)}>Go ›</button>`}</summary>
+      <div class="nt-sub">${g.map(n=>`<div class="nt-li">${fresh.has(n.key)?'<span class="nt-dot">New</span> ':''}${esc(n.text)}${n.at?' <span class="nt-meta">· '+esc(noteWhen(n.at))+'</span>':''}
+        ${n.kind==='receive' ? `${(n.lines||[]).map(l=>`<div class="nt-meta">${esc(l)}</div>`).join('')}<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="ntrecv" data-key="${esc(n.key)}">Counted: Mark Received</button></div>` : ''}</div>`).join('')}</div>
     </details>`;
   }).join('');
 }
@@ -5786,11 +5836,11 @@ function myReqHTML(r, fresh){
   const ans = NOTES.items.find(n=>n.key===ansKey);
   const when = r.status==='open' || r.status==='withdrawn' ? r.at : (r.answeredAt || r.at);
   return `<details class="nt-grp nt-req${isNew?' nt-new':''}" data-key="${esc('mine:' + r.id)}"${ans?` data-keys="${esc(ansKey)}"`:''}><summary>
-      <span class="nt-ic" aria-hidden="true">📦</span>
+      <span class="nt-ic" aria-hidden="true">${r.sup ? '🛟' : '📦'}</span>
       <span class="nt-main"><span class="nt-text">${isNew?'<span class="nt-dot">New</span> ':''}${esc(ans ? ans.text : r.text)}</span>
       <span class="nt-meta"><b class="st-${esc(r.status)}">${esc(STREQ_WORDS[r.status]||r.status)}</b>${r.answeredBy && r.status!=='open'?' by '+esc(r.answeredBy):''}${when?' · '+esc(noteWhen(when)):''}</span></span></summary>
     <div class="nt-sub">${(ans ? [r.text] : []).concat(r.lines||[]).map(l=>`<div class="nt-li">${esc(l)}</div>`).join('')}
-      ${r.status==='open'?`<div class="nt-acts"><button type="button" class="btn btn-ghost btn-xs" data-act="streqans" data-id="${esc(r.id)}" data-st="withdrawn">Withdraw</button></div>`:''}</div>
+      ${r.status==='open'?`<div class="nt-acts"><button type="button" class="btn btn-ghost btn-xs" data-act="${r.sup ? 'supwd' : 'streqans'}" data-id="${esc(r.id)}" data-st="withdrawn">Withdraw</button></div>`:''}</div>
   </details>`;
 }
 function myReqsHTML(fresh){
@@ -5815,7 +5865,7 @@ function stockReqLine(r){       // b432: one book per line
   const books = Object.keys(r.items||{}).map(b=>esc(((bookById(b)||{}).name||'a title')+' × '+r.items[b]));
   return books.concat(r.note ? [esc('“' + r.note + '”')] : []).join('<br>');
 }
-const STREQ_WORDS = {open:'Waiting', sent:'Sent', declined:'Declined', withdrawn:'Withdrawn'};
+const STREQ_WORDS = {open:'Waiting', sent:'Sent', declined:'Declined', withdrawn:'Withdrawn', done:'Fulfilled'};
 function bellBodyDraw(){
   const body = $('#ntBody'); if(!body) return;
   const fresh = NOTES.fresh || new Set(noteNew().map(n=>n.key));   // "New" stays on what was new when it opened
@@ -5990,6 +6040,12 @@ async function noteFill(n){
   if(n.kind==='stock'){ stockReqFulfill(n); return; }
   if(n.kind==='claim'){ closeModal(); FIN.rb.tab = 'pending'; finGo('reimb'); return; }        // Finance › Reimbursements, to pay it back
   if(n.kind==='signin'){ peopleModal(n.key.slice(4)); return; }                              // People, their address ready to give a role
+  if(n.kind==='support'){                                                                   // b455: what was done, then it is closed
+    const a = await askNote('Fulfill: ' + (n.by||'their') + '’s request', 'Your answer, or what you did (they will see this)'); if(a===null) return;
+    try{ await commitSync({action:'supportSet', id:n.id, status:'done', answer:a}, 'Fulfilled', null, {quiet:true, keepOpen:bellOpen()}); noteGone(n.key); }
+    catch(e){ toast(e.message||String(e), true); }
+    return;
+  }
   if(n.kind==='fulfil'){                                                                    // the region asked, then its Fulfill window
     closeModal();
     await gsGoPlace({season:n.season, region:n.region});
@@ -6012,6 +6068,10 @@ async function noteDeny(n){
       if(!await askSure('Deny this request? The pre-order goes back to the region that took it, to deliver another way.', 'Deny')) return;
       await commitSync({action:'setFulfilBy', remoteSaleId:n.id, fulfilBy:'', declined:true}, 'Denied', null, {quiet:true, keepOpen:bellOpen()});
       noteGone(n.key); return;
+    }
+    if(n.kind==='support'){
+      const why = await askNote('Deny this request', 'Say why (they will see this)'); if(why===null) return;
+      await commitSync({action:'supportSet', id:n.id, status:'declined', answer:why}, 'Denied', null, {quiet:true, keepOpen:bellOpen()}); noteGone(n.key); return;
     }
     if(n.kind==='signin'){
       if(!await askSure('Deny ' + (n.by||'their') + '’s request to use the app?', 'Deny')) return;
@@ -6064,6 +6124,296 @@ function askNote(title, placeholder){   // b440: was a second askText, hidden by
     ov.addEventListener('click', e=>{ const b = e.target.closest('[data-r]'); if(!b) return; const v = inp.value.trim(); ov.remove(); res(b.dataset.r==='1' ? v : null); });
   });
 }
+/* ---- Installments and payment reminders (b455, practice; Gita, 17 Dec) ----
+   "Need to have an installment option. (Pay off over the course of several payments. Have automatic
+   reminders to the person to pay via email.) This can activate under 'partial payment' or 'payment
+   pending'. It should have 'Installment' - Duration, Payment Amount Per Installment." And: "a way to
+   collect email and to have automatic reminders sent to the person when their payment is due … the local
+   contact's information (if they're paying cash). Or there should be a way to send a QR code for payment."
+   One payment (by a date) or installments (how long, how much each); the dates follow evenly. The buyer
+   is emailed on each date while it is still owed, with the local contact and a link to the payment page
+   (pay.html), which shows what is owed and the payment QR codes. */
+const INST_ON = PRACTICE;
+const instPlanOf = id => ((STATE && STATE.instPlans) || []).find(p=>p.id===id) || null;
+const payLink = pl => location.origin + location.pathname.replace(/[^/]*$/, '') + 'pay.html?' + (PRACTICE ? 'practice&' : '') + 't=' + encodeURIComponent(pl.token);
+const isoDay = d => new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+function instDates(n, dur, unit, from){
+  const start = from ? new Date(from + 'T12:00:00') : new Date();
+  const end = new Date(start); if(unit==='w') end.setDate(end.getDate() + 7*dur); else end.setMonth(end.getMonth() + dur);
+  const step = (end - start) / n, out = [];
+  for(let k=1; k<=n; k++) out.push(isoDay(new Date(start.getTime() + step*k)));
+  return out;
+}
+function instHTML(){
+  if(!INST_ON) return '';
+  return `<div id="instBox" class="leg-box inst-box" style="display:none">
+      <div class="lg-title">Reminders and Installments</div>
+      <div class="seg" id="instSeg"><button type="button" data-inst="one" class="on">One Payment</button><button type="button" data-inst="many">Installments</button></div>
+      <div class="inst-one"><div class="field"><label>Payment due by (optional)</label><input type="date" id="instDue"></div></div>
+      <div class="inst-many" hidden>
+        <div class="row2"><div class="field"><label>Duration</label><div class="mixrow"><input id="instDur" type="number" min="1" max="60" inputmode="numeric" placeholder="e.g. 4">
+            <select id="instUnit"><option value="m">Months</option><option value="w">Weeks</option></select></div></div>
+          <div class="field"><label id="instAmtLbl">Payment per installment</label><input id="instAmt" type="number" step="0.01" min="0" inputmode="decimal"></div></div>
+        <div class="hint" id="instPlanTxt"></div>
+      </div>
+      <div class="field"><label>Their email, for reminders (optional)</label><input id="instEmail" type="email" inputmode="email" autocomplete="off" maxlength="200" placeholder="name@example.com"></div>
+      <div class="row2"><div class="field"><label>Local contact for cash payments</label><input id="instCt" type="text" maxlength="80" placeholder="Name"></div>
+        <div class="field"><label>Contact’s phone</label><input id="instCtPh" type="tel" inputmode="tel" maxlength="40" placeholder="+48 123 456 789"></div></div>
+      <div class="hint">With an email, they are reminded on each due date while it is still owed, with this contact for cash and a link to the payment QR codes.</div>
+      <div class="inst-link" hidden><button type="button" class="btn btn-ghost btn-sm" id="instShare">📨 Send the payment QR codes</button></div>
+    </div>`;
+}
+/* owed() → {amt, cur}: what is still owed, from the form. existing: the sale's plan, when editing. */
+function instBind(owed, existing){
+  const box = $('#instBox'); if(!box) return { show(){}, value(){ return null; }, err(){ return ''; } };
+  if(existing && existing.stopped) existing = null;
+  let mode = existing && existing.dates.length > 1 ? 'many' : 'one';
+  const seg = $('#instSeg');
+  const setMode = m => { mode = m; [...seg.children].forEach(b=>b.classList.toggle('on', b.dataset.inst===m));
+    box.querySelector('.inst-one').hidden = m!=='one'; box.querySelector('.inst-many').hidden = m!=='many'; preview(); };
+  seg.addEventListener('click', e=>{ const b = e.target.closest('[data-inst]'); if(b) setMode(b.dataset.inst); });
+  if(existing){
+    $('#instEmail').value = existing.email || ''; $('#instCt').value = existing.contact || ''; $('#instCtPh').value = existing.contactPhone || '';
+    if(existing.dates.length === 1) $('#instDue').value = existing.dates[0];
+    else if(existing.dates.length > 1){ $('#instAmt').value = existing.amt || ''; box.dataset.keep = existing.dates.join(','); }
+    box.querySelector('.inst-link').hidden = !existing.token;
+  } else {
+    $('#instCt').value = (ME && ME.name) || whoAmI() || '';
+    const ph = ME && ME.prefs && ME.prefs.contact && ME.prefs.contact.phone; if(ph) $('#instCtPh').value = ph;
+  }
+  function plan(){
+    const o = owed(), dur = Math.floor(Number($('#instDur').value)||0), amt = Number($('#instAmt').value)||0;
+    if(mode!=='many') return { dates: $('#instDue').value ? [$('#instDue').value] : [], amt: o.amt, cur: o.cur };
+    if(box.dataset.keep && !dur) return { dates: box.dataset.keep.split(','), amt, cur: o.cur, kept: true };
+    if(!(dur > 0) || !(amt > 0) || !(o.amt > 0)) return { dates: [], amt, cur: o.cur };
+    const n = Math.max(1, Math.ceil(o.amt / amt - 1e-9));
+    return { dates: instDates(n, dur, $('#instUnit').value), amt, cur: o.cur };
+  }
+  function preview(){
+    const o = owed(); $('#instAmtLbl').textContent = 'Payment per installment' + (o.cur ? ' (' + o.cur + ')' : '');
+    if(mode!=='many') return;
+    const p = plan(), t = $('#instPlanTxt');
+    const d = x => new Date(x + 'T12:00:00').toLocaleDateString(LOCALE, {day:'numeric', month:'short', year:'numeric'});
+    t.textContent = !p.dates.length ? 'Type how long they have, and how much each payment is.'
+      : p.dates.length + ' payment' + (p.dates.length===1?'':'s') + ' of ' + fmt(p.amt, p.cur) + ' ' + (CUR_SYM[p.cur]||p.cur)
+        + (o.amt % p.amt > 0.004 && p.dates.length > 1 && !p.kept ? ' (the last one less)' : '') + ': ' + p.dates.map(d).join(', ') + (p.kept ? ' (as set before)' : '');
+  }
+  box.addEventListener('input', preview); box.addEventListener('change', preview);
+  const sh = $('#instShare');
+  if(sh) sh.addEventListener('click', ()=>{
+    const pl = existing; if(!pl || !pl.token) return;
+    const url = payLink(pl), msg = 'Hare Krishna! Here are the payment QR codes and what is still owed: ' + url;
+    if(navigator.share) navigator.share({ text: msg }).catch(()=>{});
+    else { try{ navigator.clipboard.writeText(url); toast('Payment link copied'); }catch(e){ toast(url); } }
+  });
+  if(existing) setMode(mode);
+  return {
+    show(on){ box.style.display = on ? 'block' : 'none'; if(on) preview(); },
+    err(){
+      if(box.style.display==='none') return '';
+      const e = $('#instEmail').value.trim();
+      if(e && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) return 'That email address does not look right.';
+      if(mode==='many' && !plan().dates.length) return 'Type how long they have, and how much each installment is (or choose One Payment).';
+      return '';
+    },
+    // The plan to save, or null when nothing is asked (no email, date or installments).
+    value(){
+      if(box.style.display==='none') return existing ? { stopped: true } : null;
+      const p = plan(), o = owed();
+      const v = { email: $('#instEmail').value.trim(), contact: $('#instCt').value.trim(), contactPhone: $('#instCtPh').value.trim(),
+        amt: p.amt, cur: p.cur || o.cur, dates: p.dates, total: o.amt };
+      if(!existing && !v.email && !v.dates.length) return null;
+      return v;
+    }
+  };
+}
+/* Saved after the sale itself (the sale's id, or its multi-book id, names the plan). */
+function instSave(id, loc, v){
+  if(!INST_ON || !v) return;
+  commit(Object.assign({action:'instSet', id, location:loc}, v), st=>{
+    const L = st.instPlans = st.instPlans || [], i = L.findIndex(p=>p.id===id);
+    if(v.stopped){ if(i>=0) L[i].stopped = true; return; }
+    const pl = Object.assign({}, i>=0 ? L[i] : {token:''}, {id, location:loc, stopped:false}, v);
+    if(i>=0) L[i] = pl; else L.push(pl);
+  }, null);
+}
+
+/* ---- Books to receive (b455) ----
+   The person a batch was given to receive counts it and marks it received, from their own To Do,
+   whatever their own role is. It lands where it was sent. */
+function receiveAsReceiver(n){
+  const ids = Object.keys(n.items||{});
+  const name = id => ((bookById(id)||{}).name) || ((n.lines||[]).find(l=>l.indexOf(' × ')>0 && ids.length===1)||'').split(' × ')[0] || 'a title';
+  const ov = document.createElement('div'); ov.className = 'overlay show sure-ov';
+  ov.innerHTML = `<div class="modal" role="dialog">${mHead('Count, then mark received')}<div class="m-body">
+      <div class="hint">${esc(n.text)} Type what actually arrived.</div>
+      <div class="sq-list">${ids.map((b,i)=>`<div class="sq-row"><span class="sq-name">${esc(bookById(b) ? bookById(b).name : String((n.lines||[])[i]||'').replace(/ × \d+$/,''))}</span>
+        <input type="number" class="sq-q" min="0" inputmode="numeric" data-rcb="${esc(b)}" value="${Number(n.items[b])||0}"></div>`).join('')}</div>
+      <div class="hint">${esc((n.lines||[]).filter(l=>!/ × \d+$/.test(l)).join(' · '))}</div>
+      <div class="err" data-rcerr></div></div>
+    <div class="m-foot"><button class="btn btn-ghost" data-rc="0">Cancel</button><button class="btn btn-primary" data-rc="1">Mark Received</button></div></div>`;
+  const x = ov.querySelector('h3 .x'); if(x){ x.removeAttribute('onclick'); x.dataset.rc = '0'; }
+  document.body.appendChild(ov);
+  ov.addEventListener('click', async e=>{
+    const b = e.target.closest('[data-rc]'); if(!b) return;
+    if(b.dataset.rc!=='1'){ ov.remove(); return; }
+    const items = [...ov.querySelectorAll('[data-rcb]')].map(i=>({bookId:i.dataset.rcb, qty:Math.max(0, Math.round(Number(i.value)||0))})).filter(i=>i.qty>0);
+    if(!items.length){ ov.querySelector('[data-rcerr]').textContent = 'Type how many arrived.'; return; }
+    b.disabled = true;
+    try{
+      await post({action:'receiveShipment', shipId:n.id, items, note:'Counted and received by ' + ((ME && ME.name) || whoAmI() || 'the receiver'), opId:newOpId()});
+      ov.remove(); toast('Marked received'); noteGone(n.key); pull().catch(()=>{});
+    }catch(err){ b.disabled = false; ov.querySelector('[data-rcerr]').textContent = err.message || String(err); }
+  });
+}
+
+/* ---- Support requests (b455, practice; Gita, 17 Dec) ----
+   "There needs to be a 'Create support request' from any feature in the app. There should be categories
+   and people assigned to those categories. App-related requests go to Gita Govinda. If I have an issue
+   with a shipment, it is assigned to the sender of the shipment. Financial questions to Rasika. If the
+   app doesn't know, the person can choose the person who they'd like to field the request."
+   A ? beside the ✕ of every window (and 🛟 in the top bar) opens a small form above what is open, so
+   nothing is lost. It goes to one person, who sees it in their bell with Fulfill, Deny and Pass on. */
+const SUPPORT_ON = PRACTICE;
+const supportOn = () => SUPPORT_ON && !SHARE_KEY && !REIMB_KEY && signedInHere() && !!ME;
+const SUP_WHO = {owner:'The app’s owner', sender:'Whoever sent the shipment', finance:'Finance', leads:'The leads above this place', choose:'The person asks'};
+function supportCtx(t){
+  const m = t && t.closest('.modal'), h = m && m.querySelector('h3');
+  const title = h ? (h.getAttribute('data-orig') || [...h.childNodes].filter(x=>x.nodeType===3 || (x.tagName && !/^BUTTON$/.test(x.tagName))).map(x=>x.textContent).join('')).trim() : '';
+  const place = CUR_LOC ? locName(CUR_LOC) : isHQ() ? 'Global Level' : (currentRegion()||{}).name || '';
+  const shipId = (t && t.dataset.ship) || '';
+  return { where: [title, place].filter(Boolean).join(' · ') || 'The app', loc: CUR_LOC || (currentRegion()||{}).whLoc || '', shipId,
+           cat: shipId ? 'ship' : document.body.classList.contains('fin-mode') ? 'fin' : t && t.closest('.modal') ? 'app' : 'app' };
+}
+let SUPINFO = null;
+async function supportModal(ctx){
+  if(!supportOn()) return;
+  ctx = ctx || {};
+  const ov = document.createElement('div'); ov.className = 'overlay show sure-ov sup-ov';
+  ov.innerHTML = `<div class="modal" role="dialog">${mHead('Ask for Help')}<div class="m-body sup-body"><div class="hint sp-loading"><span class="spin-d"></span> Opening…</div></div>
+    <div class="m-foot"><button class="btn btn-ghost" data-sp="0">Cancel</button><button class="btn btn-primary" data-sp="1" disabled>Send</button></div></div>`;
+  const x = ov.querySelector('h3 .x'); if(x){ x.removeAttribute('onclick'); x.dataset.sp = '0'; }
+  document.body.appendChild(ov);
+  const body = ov.querySelector('.sup-body'), go = ov.querySelector('[data-sp="1"]');
+  let cat = ctx.cat || 'app', text = '', pick = '', other = '';
+  async function load(){
+    try{ SUPINFO = (await post({action:'supportInfo', cat, shipId:ctx.shipId||'', loc:ctx.loc||''})).result; PDIR = SUPINFO.dir; PDIR_AT = Date.now(); }
+    catch(e){ body.innerHTML = `<div class="err">${esc(e.message||String(e))}</div>`; return; }
+    const sug = SUPINFO.suggest || [];
+    if(!pick || !sug.some(p=>p.email===pick)) pick = sug.length ? sug[0].email : '';
+    draw();
+  }
+  function draw(){
+    const I = SUPINFO, sug = I.suggest || [];
+    if(!I.cats.some(c=>c.id===cat)) cat = I.cats[0].id;
+    body.innerHTML = `<div class="field"><label>What is it about?</label>
+        <select data-spc>${I.cats.map(c=>`<option value="${esc(c.id)}"${c.id===cat?' selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
+      <div class="field"><label>Who should field it?</label>
+        <select data-spp>${sug.map(p=>`<option value="${esc(p.email)}"${p.email===pick?' selected':''}>${esc(p.name)}${p.label?' · '+esc(p.label):''}</option>`).join('')}
+          <option value=""${pick?'':' selected'}>${sug.length ? 'Someone else…' : 'Choose someone…'}</option></select>
+        <div class="sup-other"${pick?' hidden':''}><input type="text" data-spo list="ppList" autocomplete="off" maxlength="80" placeholder="Search the app’s people" value="${esc(other)}"></div></div>
+      <div class="field"><label>What do you need help with?</label><textarea data-spt rows="4" maxlength="2000" placeholder="Say what happened, and what you need.">${esc(text)}</textarea></div>
+      <div class="hint">Sent from: <b>${esc(ctx.where||'The app')}</b>. They see it in their 🔔 notifications (and by email or on their phone if they turned that on), and you see their answer there.</div>
+      ${I.may ? '<div><button type="button" class="linkish" data-spedit>Change the kinds of request and who fields each</button></div>' : ''}
+      <div class="err" data-sperr></div>`;
+    ppDatalist();
+    sync();
+  }
+  const who = () => pick || ((pdirFind(other)||{}).email || '');
+  function sync(){ go.disabled = !who() || !text.trim(); }
+  ov.addEventListener('change', e=>{
+    if(e.target.matches('[data-spc]')){ cat = e.target.value; body.insertAdjacentHTML('afterbegin', ''); load(); }
+    if(e.target.matches('[data-spp]')){ pick = e.target.value; ov.querySelector('.sup-other').hidden = !!pick; sync(); }
+  });
+  ov.addEventListener('input', e=>{
+    if(e.target.matches('[data-spt]')) text = e.target.value;
+    if(e.target.matches('[data-spo]')) other = e.target.value;
+    sync();
+  });
+  ov.addEventListener('click', async e=>{
+    if(e.target.closest('[data-spedit]')){ ov.remove(); supportCatsModal(); return; }
+    const b = e.target.closest('[data-sp]'); if(!b) return;
+    if(b.dataset.sp!=='1'){ ov.remove(); return; }
+    const to = who(), c = (SUPINFO.cats.find(x=>x.id===cat)||{});
+    if(!to){ ov.querySelector('[data-sperr]').textContent = 'Choose someone who uses the app.'; return; }
+    const pp = (SUPINFO.dir||[]).find(p=>p.email===to) || {};
+    b.disabled = true;
+    try{
+      await post({action:'supportRequest', id:'sp' + Date.now().toString(36) + Math.random().toString(36).slice(2,6), cat, catName:c.name||'',
+        toPerson:to, text:text.trim(), where:ctx.where||'', loc:ctx.loc||'', shipId:ctx.shipId||'', opId:newOpId()});
+      ov.remove(); toast('Sent to ' + (pp.name || 'them')); setTimeout(()=>notesPull(true), 1500);
+    }catch(err){ b.disabled = false; ov.querySelector('[data-sperr]').textContent = err.message || String(err); }
+  });
+  load();
+}
+/* Pass a support request on to someone else (b455). */
+async function supportPass(n){
+  await peopleDirLoad(); ppDatalist();
+  const ov = document.createElement('div'); ov.className = 'overlay show sure-ov';
+  ov.innerHTML = `<div class="modal" role="dialog">${mHead('Pass this request on')}<div class="m-body">
+      <div class="hint">${esc(n.text)}</div>
+      <div class="field"><label>Pass it to</label><input type="text" data-pso list="ppList" autocomplete="off" maxlength="80" placeholder="Search the app’s people"></div>
+      <div class="field"><label>Note for them (optional)</label><input type="text" data-psn maxlength="300"></div>
+      <div class="err" data-pserr></div></div>
+    <div class="m-foot"><button class="btn btn-ghost" data-ps="0">Cancel</button><button class="btn btn-primary" data-ps="1">Pass on</button></div></div>`;
+  const x = ov.querySelector('h3 .x'); if(x){ x.removeAttribute('onclick'); x.dataset.ps = '0'; }
+  document.body.appendChild(ov);
+  ov.addEventListener('click', async e=>{
+    const b = e.target.closest('[data-ps]'); if(!b) return;
+    if(b.dataset.ps!=='1'){ ov.remove(); return; }
+    const p = pdirFind(ov.querySelector('[data-pso]').value);
+    if(!p){ ov.querySelector('[data-pserr]').textContent = 'Choose someone who uses the app.'; return; }
+    b.disabled = true;
+    try{ await post({action:'supportSet', id:n.id, status:'passed', toPerson:p.email, answer:ov.querySelector('[data-psn]').value.trim(), opId:newOpId()});
+      ov.remove(); toast('Passed to ' + p.name); noteGone(n.key); }
+    catch(err){ b.disabled = false; ov.querySelector('[data-pserr]').textContent = err.message || String(err); }
+  });
+}
+async function supportWithdraw(id){
+  const why = await askNote('Withdraw this request', 'Say why, if you like (optional)'); if(why===null) return;
+  try{ await post({action:'supportSet', id:String(id).replace(/^sup:/,''), status:'withdrawn', answer:why, opId:newOpId()});
+    (NOTES.mine||[]).forEach(r=>{ if(r.id===id) r.status = 'withdrawn'; }); if($('#ntBody')) bellBodyDraw(); toast('Withdrawn'); notesPull(true); }
+  catch(e){ toast(e.message||String(e), true); }
+}
+/* Universal: the kinds of request and who fields each (b455). */
+async function supportCatsModal(){
+  let I; try{ I = (await post({action:'supportInfo'})).result; }catch(e){ toast(e.message||String(e), true); return; }
+  PDIR = I.dir; PDIR_AT = Date.now();
+  const cats = I.cats.map(c=>({id:c.id, name:c.name, who:c.who, person:(c.people[0]||{}).name||''}));
+  const ov = document.createElement('div'); ov.className = 'overlay show sure-ov';
+  ov.innerHTML = `<div class="modal wide" role="dialog">${mHead('Kinds of Support Request')}<div class="m-body sup-cats"></div>
+    <div class="m-foot"><button class="btn btn-ghost" data-sc="0">Cancel</button><button class="btn btn-primary" data-sc="1">Save</button></div></div>`;
+  const x = ov.querySelector('h3 .x'); if(x){ x.removeAttribute('onclick'); x.dataset.sc = '0'; }
+  document.body.appendChild(ov);
+  const body = ov.querySelector('.sup-cats');
+  function draw(){
+    body.innerHTML = `<div class="hint">Each kind goes to the person named here first. If none is named, the app works it out as chosen; the person asking can always choose someone else.</div>
+      ${cats.map((c,i)=>`<div class="cp-box sc-row" data-sci="${i}">
+        <div class="field"><label>Kind of request</label><input type="text" data-scf="name" maxlength="60" value="${esc(c.name)}"></div>
+        <div class="row2"><div class="field"><label>Goes to</label><input type="text" data-scf="person" list="ppList" autocomplete="off" maxlength="80" placeholder="Search the app’s people" value="${esc(c.person)}"></div>
+          <div class="field"><label>If nobody is named</label><select data-scf="who">${Object.keys(SUP_WHO).map(k=>`<option value="${k}"${c.who===k?' selected':''}>${esc(SUP_WHO[k])}</option>`).join('')}</select></div></div>
+        <div><button type="button" class="btn btn-ghost btn-sm" data-scdel="${i}">Remove this kind</button></div></div>`).join('')}
+      <div><button type="button" class="btn btn-ghost btn-sm" data-scadd>＋ Add a kind</button></div><div class="err" data-scerr></div>`;
+    ppDatalist();
+  }
+  ov.addEventListener('input', e=>{ const r = e.target.closest('[data-sci]'); if(r && e.target.dataset.scf) cats[Number(r.dataset.sci)][e.target.dataset.scf] = e.target.value; });
+  ov.addEventListener('change', e=>{ const r = e.target.closest('[data-sci]'); if(r && e.target.dataset.scf) cats[Number(r.dataset.sci)][e.target.dataset.scf] = e.target.value; });
+  ov.addEventListener('click', async e=>{
+    if(e.target.closest('[data-scadd]')){ cats.push({id:'', name:'', who:'choose', person:''}); draw(); return; }
+    const d = e.target.closest('[data-scdel]'); if(d){ cats.splice(Number(d.dataset.scdel), 1); draw(); return; }
+    const b = e.target.closest('[data-sc]'); if(!b) return;
+    if(b.dataset.sc!=='1'){ ov.remove(); return; }
+    const err = ov.querySelector('[data-scerr]');
+    const bad = cats.find(c=>c.person.trim() && !pdirFind(c.person));
+    if(bad){ err.textContent = '“' + bad.person + '” is not someone in the app. Pick from the list, or leave it empty.'; return; }
+    b.disabled = true;
+    try{ await post({action:'supportCatsSet', cats:cats.filter(c=>c.name.trim()).map(c=>({id:c.id, name:c.name.trim(), who:c.who, people:c.person.trim() ? [pdirFind(c.person).email] : []}))});
+      ov.remove(); toast('Saved'); }
+    catch(e2){ b.disabled = false; err.textContent = e2.message || String(e2); }
+  });
+  draw();
+}
+
 /* Request More Stock: from an event to its region's warehouse or Global Level;
    from a region's warehouse to Global Level. Never down, never sideways. */
 function stockReqTargets(loc){
@@ -7185,7 +7535,7 @@ function renderAdmin(){
       {key:'books', items: [`<button class="btn" data-act="xferlog">⇄ Transfer Log</button>`].concat(coord && STOCK_REP_ON ? [STOCK_REP_BTN] : []).concat(coord ? [
         `<button class="btn" data-act="addstock">＋ Add New Stock</button>`,
         xferInMenu() ? `<button class="btn" data-act="xfer">⇄ ${BTN430_ON ? 'Transfer Stock' : 'Transfer Existing Stock'}</button>` : '',
-        `<button class="btn" data-act="stockorder">⇅ Stock Title Order</button>`,
+        mayOrderBooks() ? `<button class="btn" data-act="stockorder">⇅ Stock Title Order</button>` : '',
         CUR_LEVEL==='event' ? eventPricesBtn() : ''] : [])}
     ]);
     return;
@@ -7210,7 +7560,7 @@ function renderAdmin(){
   // A copy of the app to try things in (b231): the practice space, or back from it.
   if(PRACTICE || univ || (ME && ME.practiceOk)) cols[0].push(PRACTICE ? `<a class="btn" href="${esc(practiceLink(false))}">🧪 Leave Practice Space</a>`
     : `<a class="btn" href="${esc(practiceLink(true))}" target="_blank" rel="noopener">🧪 Practice Space</a>`);
-  if(univ) cols[0].push(`<button class="btn" data-act="editwording">✏️ ${EDIT_WORDING?'Done Editing Wording':'Edit Wording'}</button>`);
+  if(isDev()) cols[0].push(`<button class="btn" data-act="editwording">✏️ ${EDIT_WORDING?'Done Editing Wording':'Edit Wording'}</button>`);
   if(CONFIG.GOOGLE_CLIENT_ID){
     if(univ || (ME && ME.seesPeople)) cols[0].push(`<button class="btn" data-act="people">👥 People${ADMIN_REQUESTS?` <span class="req-badge">${ADMIN_REQUESTS} waiting</span>`:''}</button>`);
     cols[0].push(`<button class="btn" data-act="signout">🚪 Sign Out</button>`);
@@ -7238,7 +7588,7 @@ function renderAdmin(){
   cols[2].push(`<button class="btn" data-act="xferlog">⇄ Transfer Log</button>`);   // b368: Transfer Existing Stock is on the shelf's heading
   if(STOCK_REP_ON) cols[2].push(STOCK_REP_BTN);   // b376, practice
   if(xferInMenu()) cols[2].push(`<button class="btn" data-act="xfer">⇄ ${BTN430_ON ? 'Transfer Stock' : 'Transfer Existing Stock'}</button>`);
-  cols[2].push(`<button class="btn" data-act="stockorder">⇅ Stock Title Order</button>`);   // b312
+  if(mayOrderBooks()) cols[2].push(`<button class="btn" data-act="stockorder">⇅ Stock Title Order</button>`);   // b312; b458 Universal only
   cols[2].push(`<button class="btn" data-act="partners">🤝 Consignment Books</button>`);
   /* The books are arranged, hidden and shown on the shelf itself (⇅ Arrange),
      so Edit Book Display is no longer in the menu (practice b248, live b250). */
@@ -7248,10 +7598,10 @@ function renderAdmin(){
   if(isHQ()){
     // HQ is always there: never closed or deleted. From here Change Location
     // Order arranges every season's places (b305, Gita).
-    if(locOrderKinds().length) cols[3].push(`<button class="btn" data-act="reorder">↕ Change Location Order</button>`);
+    /* b456 (Gita, 17 Dec): "Edit Location should be a new merged option -
+       changing the location order should appear there." */
     cols[3].push(EDIT_LOC_BTN);   // Global Level is in Edit Location (b307; live b311)
   }else{
-  if(locOrderKinds().length) cols[3].push(`<button class="btn" data-act="reorder">↕ Change Location Order</button>`);
   if(season){
     const sn = (STATE.seasons||[]).find(x=>x.seasonId===STATE.activeSeason) || {};
     cols[3].push(EDIT_LOC_BTN);
@@ -7360,7 +7710,7 @@ const SN_SECTIONS = [
   {key:'money',    icon:'💵', label:()=>FIN_ON ? 'Laksmi' : 'Money',           acts:['cash','costs','paytypes','prices','curopts','expenses']},
   {key:'finance',  icon:'📈', label:()=>'Finance',         acts:['finleave','finoverview','finexpenses','finreimb','reimbset','finplaces','bccost']},
   // The place's own actions (b292: arranged like the rest; anything new of its own still shows, after these).
-  {key:'level',    icon:'📍', label:snLevelLabel,          fam:'location', acts:['reorderevent','editplace','reconcile','subregions','salesupload','closeplace','deleteplace']},
+  {key:'level',    icon:'📍', label:snLevelLabel,          fam:'location', acts:['editplace','reconcile','subregions','salesupload','closeplace','deleteplace']},
   {key:'advanced', icon:'🧰', label:()=>'Advanced',        acts:['substock','whmove','promcur','curshow','drivefolder','wareports','specreport','sharelinks','people','report']},
   {key:'dev',      icon:'🛠', label:()=>'App Development', acts:['editwording','menuorder','practice','permissions','viewas','placedates','fincarry']},
   {key:'settings', icon:'⚙️', label:()=>'Settings',        acts:MO_ALL_ON ? [] : ['whoami']}
@@ -7374,6 +7724,9 @@ const SN_SECTIONS = [
   {key:'foot',    icon:'⬇', label:()=>'Foot of the menu (no heading)', solo:true, foot:true, acts:['signout','snpin']}
 ] : []);
 const SN_TOP_FIRST = ['top'];
+const SN_PRACTICE_SOLO = {key:'practicesolo', icon:'🧪', label:()=>'Practice', solo:true, acts:['practice']};
+/* b458: the menu items hidden for now (Reorganize Menu › Hidden). */
+const menuHidden = () => { const h = STATE && STATE.menuOrder && STATE.menuOrder.hidden; return Array.isArray(h) ? h : []; };
 /* The sections and their items in the order Universal arranged them (b283,
    Reorganize Menu): a section's listed items first, in that order, then any
    of its own not moved elsewhere; sections not listed keep their places after. */
@@ -7405,7 +7758,7 @@ function menuOrderModal(){
   /* b303 (Gita): Specialty Reports and Report became WhatsApp Reports, and
      Go to Sales Portal became the top bar's portal button. Whenever a menu item
      is taken out of the app, it goes here too. */
-  const gone = a => a==='bookdisplay' || (a==='reimbset' && FIN_ON) || a==='fintodo' || a==='specreport' || a==='report' || a==='finleave' || (a==='costs' && FIN_ON) || (a==='viewas' && !PRACTICE)
+  const gone = a => a==='bookdisplay' || a==='reorderevent' || (a==='reimbset' && FIN_ON) || a==='fintodo' || a==='specreport' || a==='report' || a==='finleave' || (a==='costs' && FIN_ON) || (a==='viewas' && !PRACTICE)
     || (a==='fincarry' && PRACTICE) || (a==='subregions' && !SUBR_ON) || (a==='mytodoadd' && !MYTODO_ON) || (a==='bookorder' && !BOOK_ORDER_ON) || a==='curshow' || a==='promcur' || ((a==='sections' || a==='bookorder') && TITLES_ON) || !(MO_NAMES[a] || SN_ITEMS[a])
     /* b360 (Gita): Count at Close is inside Reconcile, one screen under Event Admin. */
     || a==='closecount' || (a==='reconcile' && !RECON_ON) || (a==='stockreport' && !STOCK_REP_ON)
@@ -7417,7 +7770,12 @@ function menuOrderModal(){
        section left with nothing is not listed. */
     || (a==='prices' && !CHANGE_PRICES_ON) || (a==='eventprices' && CHANGE_PRICES_ON) || (a==='whoami' && SIDE_NAV && !MO_ALL_ON)
     || (a==='activity' && !ACT_SIDE_ON) || (a==='mytodoadd' && !mayMyTodo()) || (a==='myexpenses' && !(ME && FIN_ON));
-  const M = snOrdered().map(x=>({key:x.sec.key, label:x.sec.label(), icon:x.sec.icon, acts:x.acts.filter(a=>!gone(a))})).filter(x=>x.acts.length);
+  const HID = new Set(menuHidden());
+  const M = snOrdered().map(x=>({key:x.sec.key, label:x.sec.label(), icon:x.sec.icon, acts:x.acts.filter(a=>!gone(a) && !HID.has(a))})).filter(x=>x.acts.length);
+  /* b458: where each item goes back to when shown again (its section in the app's own order). */
+  const home = {}; SN_SECTIONS.forEach(x=>(x.acts||[]).forEach(a=>{ home[a] = x.key; }));
+  const hidRows = [...HID].filter(a=>!gone(a));
+  const keepHid = [...HID].filter(a=>gone(a));   // hidden things this screen does not list stay hidden
   /* Each item named as the menu itself shows it (b314, Gita: "Reorganize Menu
      should always reflect the current menu offerings and nothing else"). A
      place's own items read differently at each level, so they keep one name. */
@@ -7427,11 +7785,16 @@ function menuOrderModal(){
     if(ic && t) shownAs[snKey(b.outerHTML)] = [ic.textContent, t.textContent.trim()]; });
   const name = a => MO_NAMES[a] || shownAs[a] || SN_ITEMS[a] || ['•', a];
   openModal(`${mHead('Reorganize Menu')}<div class="m-body">
-      <div class="hint">Drag a section by its heading, or an item by its row, to where it should go, into any section. The menu changes for everyone once you save. Each person still sees only the items their access allows.</div>
+      <div class="hint">Drag a section by its heading, or an item by its row, to where it should go, into any section. Tap Hide to take an item off the menu for now; it waits under Hidden until you Show it. The menu changes for everyone once you save. Each person still sees only the items their access allows.</div>
       <div id="moList" class="mo-list">${M.map(sec=>`<div class="mo-sec" data-sec="${esc(sec.key)}">
           <div class="mo-sh mo-grab" data-drag="sec"><span class="mo-h" aria-hidden="true">⠿</span><span class="mo-t">${sec.icon} ${esc(sec.label)}</span></div>
-          <div class="mo-items">${sec.acts.map(a=>`<div class="mo-row mo-grab" data-drag="row" data-a="${esc(a)}"><span class="mo-h" aria-hidden="true">⠿</span><span class="mo-t">${name(a)[0]} ${esc(name(a)[1])}</span></div>`).join('')}</div>
-        </div>`).join('')}</div>
+          <div class="mo-items">${sec.acts.map(a=>moRowHTML(a, name(a), home[a] || sec.key)).join('')}</div>
+        </div>`).join('')}
+        <div class="mo-sec mo-hidsec" data-sec="__hidden">
+          <div class="mo-sh"><span class="mo-t">🙈 Hidden for now</span></div>
+          <div class="mo-items">${hidRows.map(a=>moRowHTML(a, name(a), home[a] || 'dev')).join('')}</div>
+          <div class="mo-hidnote hint">Nobody sees these on the menu. Drag one out, or tap Show.</div>
+        </div></div>
       <div class="err" id="modalErr"></div></div>
     <div class="m-foot"><button type="button" class="btn btn-ghost btn-sm" id="moReset">Back to the original order</button>
       <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
@@ -7439,15 +7802,38 @@ function menuOrderModal(){
   moDrag($('#moList'));
   const save = order => commit({action:'setMenuOrder', order}, st=>{ st.menuOrder = order; },
     order ? 'Menu arranged' : 'Menu back to its original order');
+  // b458: Hide moves a row under Hidden; Show puts it back at the foot of its own section.
+  $('#moList').addEventListener('click', e=>{
+    const b = e.target.closest('.mo-hb'); if(!b) return;
+    const row = b.closest('.mo-row'), hidSec = $('#moList .mo-hidsec .mo-items');
+    if(row.closest('.mo-hidsec')){
+      const to = $(`#moList .mo-sec[data-sec="${row.dataset.home}"] .mo-items`) || $('#moList .mo-sec:not(.mo-hidsec) .mo-items');
+      if(to) to.appendChild(row);
+    }else hidSec.appendChild(row);
+    moHideLabels();
+  });
+  moHideLabels();
   $('#moSave').addEventListener('click', ()=>{
-    const secs = [...document.querySelectorAll('#moList .mo-sec')], items = {};
+    // Reorganize Menu itself never hides: it is how things are shown again.
+    const mo = $('#moList .mo-hidsec .mo-row[data-a="menuorder"]');
+    if(mo){ const to = $(`#moList .mo-sec[data-sec="${mo.dataset.home}"] .mo-items`) || $('#moList .mo-sec:not(.mo-hidsec) .mo-items'); if(to) to.appendChild(mo); }
+    const secs = [...document.querySelectorAll('#moList .mo-sec:not(.mo-hidsec)')], items = {};
     secs.forEach(x=>{ items[x.dataset.sec] = [...x.querySelectorAll('.mo-row')].map(r=>r.dataset.a); });
-    save({sections: secs.map(x=>x.dataset.sec), items}); closeModal();
+    const hidden = [...document.querySelectorAll('#moList .mo-hidsec .mo-row')].map(r=>r.dataset.a).concat(keepHid);
+    save(Object.assign({sections: secs.map(x=>x.dataset.sec), items}, hidden.length ? {hidden} : {})); closeModal();
   });
   $('#moReset').addEventListener('click', ()=>{
-    if(!confirm('Put the menu back to the app’s own order, for everyone?')) return;
-    save(null); closeModal();
+    if(!confirm('Put the menu back to the app’s own order, for everyone? Hidden items stay hidden.')) return;
+    save(HID.size ? {sections:[], items:{}, hidden:[...HID]} : null); closeModal();
   });
+}
+/* One row of Reorganize Menu (b458: with Hide / Show). */
+function moRowHTML(a, nm, home){
+  return `<div class="mo-row mo-grab" data-drag="row" data-a="${esc(a)}" data-home="${esc(home)}"><span class="mo-h" aria-hidden="true">⠿</span><span class="mo-t">${nm[0]} ${esc(nm[1])}</span>${a==='menuorder' ? '' : '<button type="button" class="btn btn-ghost btn-sm mo-hb">Hide</button>'}</div>`;
+}
+function moHideLabels(){
+  document.querySelectorAll('#moList .mo-row .mo-hb').forEach(b=>{ b.textContent = b.closest('.mo-hidsec') ? 'Show' : 'Hide'; });
+  const hs = document.querySelector('#moList .mo-hidsec'); if(hs) hs.classList.toggle('mo-empty', !hs.querySelector('.mo-row'));
 }
 /* Dragging in Reorganize Menu: one pointer (mouse, finger or pen) picks the
    section or row up, a gap the same height shows where it will land, and it
@@ -7479,6 +7865,7 @@ function moDrag(list){
     D.raf = requestAnimationFrame(scroll);
   };
   list.addEventListener('pointerdown', e=>{
+    if(e.target.closest('.mo-hb')) return;   // b458: the Hide / Show button is a tap, not a drag
     const h = e.target.closest('.mo-grab'); if(!h || e.button>0) return;
     const el = h.dataset.drag==='sec' ? h.closest('.mo-sec') : h;
     const r = el.getBoundingClientRect();
@@ -7502,7 +7889,7 @@ function moDrag(list){
     cancelAnimationFrame(D.raf);
     D.gap.parentNode.insertBefore(D.el, D.gap); D.gap.remove();
     D.el.removeAttribute('style'); D.el.classList.remove('mo-lift'); document.body.classList.remove('mo-dragging');
-    D = null;
+    D = null; moHideLabels();
   };
   list.addEventListener('pointerup', drop); list.addEventListener('pointercancel', drop);
 }
@@ -7581,7 +7968,7 @@ function renderSideNav(fams){
   if(ME && STATE && !byKey.curopts) byKey.curopts = `<button class="btn" data-act="curopts">💱 Currency Options</button>`;
   delete byKey.curshow; delete byKey.promcur;
   /* b386 (practice): the shared book order, a region or the whole season trickling down. Universal only (the server allows reorderBooks to admins). */
-  if(BOOK_ORDER_ON && isAdmin() && !byKey.bookorder) byKey.bookorder = `<button class="btn" data-act="bookorder">⇅ Book Order</button>`;
+  if(BOOK_ORDER_ON && mayOrderBooks() && !byKey.bookorder) byKey.bookorder = `<button class="btn" data-act="bookorder">⇅ Book Order</button>`;
   if(WHMOVE_ON && isAdmin() && ME && !byKey.whmove) byKey.whmove = `<button class="btn" data-act="whmove">⇢ ${WHMOVE_REG_ON ? 'Transfer Sales' : 'Transfer Sales to an Event'}</button>`;
   // Dates & Repeats (b255): for now, to fill in the places made before dates were asked.
   if(FIN_ON && isUniv() && ME && !byKey.placedates) byKey.placedates = `<button class="btn" data-act="placedates">📅 Dates &amp; Repeats</button>`;
@@ -7615,6 +8002,12 @@ function renderSideNav(fams){
      "We don't need 'Go to Sales Portal' in the menu now"). */
   const leave = '';
   delete byKey.finleave;
+  /* b458 (Gita): App Development is the App Developer's. Universal keeps everything else. */
+  if(!isDev()){ DEV_ITEMS.forEach(k=>{ delete byKey[k]; });
+    if(EDIT_WORDING){ EDIT_WORDING = false; try{ localStorage.removeItem('tbs_edit_wording'); lblBodyClass(); }catch(e){} } }
+  /* b458 (Gita: "a hide function on the menu, for those things that maybe we want for the future but
+     aren't relevant now"): what Reorganize Menu hid is gone from everyone's menu until it is shown again. */
+  menuHidden().forEach(k=>{ if(k!=='menuorder') delete byKey[k]; });
   // The Inventory role (b360): its books and Reconcile, and the usual Profile / Support / Sign Out.
   if(invOnly()) Object.keys(byKey).forEach(k=>{ if(!INV_MENU.has(k) && !/^(signout|org|whoami)$/.test(k)) delete byKey[k]; });
   /* b434 (Gita, 17 Dec 12:03 IST: "With the undo and redo buttons in the headline bar, you can move
@@ -7680,7 +8073,15 @@ function snRenderAll(nav, byKey, famOf, meName, hadAct){
     if(k==='whoami' && sec!=='me') return r.replace(/<span class="sn-t">[^<]*<\/span>/, `<span class="sn-t">${meName}</span>`);
     return r;
   };
-  const ordered = snOrdered(), allActs = new Set(ordered.flatMap(x=>x.acts));
+  let ordered = snOrdered();
+  /* b458 (Gita): "For everyone else, make Practice its own option on the menu" (an App Developer
+     keeps it in App Development, wherever Reorganize Menu put it). Before Support. */
+  if(!isDev() && byKey.practice){
+    ordered = ordered.map(x=>({sec:x.sec, acts:x.acts.filter(a=>a!=='practice')}));
+    const at = ordered.findIndex(x=>x.sec.key==='support' || x.sec.foot);
+    ordered.splice(at<0 ? ordered.length : at, 0, {sec:SN_PRACTICE_SOLO, acts:['practice']});
+  }
+  const allActs = new Set(ordered.flatMap(x=>x.acts));
   const secs = ordered.map(({sec, acts})=>{
     const keys = acts.filter(k=>byKey[k]).concat(sec.fam ? Object.keys(byKey).filter(k=>famOf[k]===sec.fam && !allActs.has(k)) : []);
     return {sec, rows: keys.map(k=>row(k, sec.key)).filter(Boolean)};
@@ -10539,36 +10940,56 @@ function sellerTilesHTML(){
       <div class="sub">${cash.waiting.length ? cash.waiting.map(h=>`${esc(moneyLine(h.amounts))} waiting for ${esc(h.toName||'the Event Lead')} to confirm`).join('<br>') : 'cash you collected and still hold'}
         ${withMe ? `<br><button class="btn btn-sm btn-primary hand-btn" data-act="handover">Hand your cash to ${esc(to)}</button>` : ''}</div></div>`;
 }
+/* b457 (Gita 17 Dec, practice: "If I'm a sales person, I type in the amount I
+   have to hand over, if it matches, then all good. If it doesn't match, it goes
+   into my sales lead's to-do list, and the data gets sent to the reconciliation
+   function"): the boxes start empty and the seller types what they count. What
+   the records say they hold goes with it; a difference is flagged into
+   Reconcile and onto the To Do of whoever reconciles the event. The seller is
+   never held up. Before b457 (and on live) the boxes were filled in. */
+const HAND_TYPE_ON = PRACTICE;   // goes live with Reconcile (RECON_ON)
 function handoverModal(){
   const cash = myCash(), leads = ((actingGrant()||{}).leads)||[];
-  const curs = Object.keys(cash.withMe).filter(c=>cash.withMe[c]>0);
-  if(!curs.length){ toast('You have no cash to hand over here.'); return; }
+  const held = Object.keys(cash.withMe).filter(c=>cash.withMe[c]>0);
+  if(!held.length && !HAND_TYPE_ON){ toast('You have no cash to hand over here.'); return; }
+  const curs = HAND_TYPE_ON ? [...new Set(held.concat(curCurrencies().slice(0,1)))] : held;
   const loc = CUR_LOC;
   openModal(`
     ${mHead('Hand over your cash')}
     <div class="m-body">
-      ${leads.length>1 ? `<div class="field"><label>To</label><select id="hoTo">${leads.map(l=>`<option value="${esc(l.email)}">${esc(l.name)}</option>`).join('')}</select></div>`
+      ${leads.length>1 ? `<div class="field"><label>To</label>${comboHTML('hoToC', leads[0].name, 'Search leads')}</div>`
         : `<div class="hint">To <b>${esc(leads.length ? leads[0].name : 'the Event Lead')}</b>, at ${esc(locName(loc))}.</div>`}
-      ${curs.map(c=>`<div class="field"><label>${esc(c)} — you hold ${esc(cashFmt(cash.withMe[c], c))}</label>
-        <input class="ho-amt" data-cur="${esc(c)}" type="number" step="0.01" min="0" inputmode="decimal" value="${cash.withMe[c]}"></div>`).join('')}
+      ${HAND_TYPE_ON ? `<div class="hint">Count your cash and type how much you are handing over.</div>` : ''}
+      ${curs.map(c=>`<div class="field"><label>${esc(c)}${HAND_TYPE_ON ? '' : ' — you hold ' + esc(cashFmt(cash.withMe[c], c))}</label>
+        <input class="ho-amt" data-cur="${esc(c)}" type="number" step="0.01" min="0" inputmode="decimal" value="${HAND_TYPE_ON ? '' : cash.withMe[c]}"></div>`).join('')}
       <div class="hint">They tap to confirm they received it. Until then it shows as waiting.</div>
       <div class="err" id="modalErr"></div>
     </div>
     <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
       <button class="btn btn-primary" id="hoGo">Hand it over</button></div>`);
+  let toEmail = leads.length ? leads[0].email : '';
+  if(leads.length>1) comboBind('hoToC', leads.map(l=>({v:l.email, l:l.name})), toEmail, v=>{ toEmail = v; });
   $('#hoGo').addEventListener('click', ()=>{
     const amounts = {};
     document.querySelectorAll('#modal .ho-amt').forEach(i=>{ const v = Math.round((Number(i.value)||0)*100)/100; if(v>0) amounts[i.dataset.cur]=v; });
     if(!Object.keys(amounts).length){ $('#modalErr').textContent = 'Enter how much you are handing over.'; return; }
-    const sel = $('#hoTo'), lead = sel ? leads.find(l=>l.email===sel.value) : leads[0];
+    const lead = leads.find(l=>l.email===toEmail) || leads[0];
     const id = 'H' + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+    const expected = {}; held.forEach(c=>{ expected[c] = Math.round(cash.withMe[c]*100)/100; });
+    const differs = HAND_TYPE_ON && handDiffers(amounts, expected);
     const rec = { id, ts:new Date().toISOString(), location:loc, fromId: ME ? ME.email : '', fromName: myName(),
-      toId: lead ? lead.email : '', toName: lead ? lead.name : '', amounts, status:'waiting', answeredAt:'', answeredBy:'' };
-    commit({action:'handoverCash', id, location:loc, toId:rec.toId, toName:rec.toName, amounts},
+      toId: lead ? lead.email : '', toName: lead ? lead.name : '', amounts, status:'waiting', answeredAt:'', answeredBy:'',
+      expected: HAND_TYPE_ON ? expected : null, flag: differs ? 'mismatch' : '' };
+    const to = rec.toName || 'the Event Lead';
+    commit(Object.assign({action:'handoverCash', id, location:loc, toId:rec.toId, toName:rec.toName, amounts}, HAND_TYPE_ON ? {expected} : {}),
       st=>{ (st.handovers = st.handovers || []).push(rec); },
-      'Handed over — waiting for ' + (rec.toName || 'the Event Lead') + ' to confirm');
+      differs ? 'Handed over. It does not match the records, so it has gone to ' + ((reconOwner(loc) || {}).name || to) + ' to sort out'
+        : (HAND_TYPE_ON ? '✓ It matches. ' : '') + 'Handed over — waiting for ' + to + ' to confirm');
     closeModal();
   });
+}
+function handDiffers(a, e){
+  return [...new Set(Object.keys(a||{}).concat(Object.keys(e||{})))].some(c=>Math.abs((Number((a||{})[c])||0) - (Number((e||{})[c])||0)) >= 0.005);
 }
 /* May this page confirm a handover? The person it was handed to; any Event
    Lead there when it named nobody; Universal. Never your own. */
@@ -10785,6 +11206,9 @@ function openModal(html,wide){
   // Every window has its ✕ (it only closes when you ask it to: ✕, Cancel or the button that finishes it).
   if(!m.querySelector('.x')){ const h = m.querySelector('h3');
     if(h) h.insertAdjacentHTML('beforeend', '<button class="x" onclick="closeModal()" aria-label="Close">×</button>'); }
+  // b455: "Create support request" from any window: a ? beside its ✕.
+  if(supportOn()){ const x = m.querySelector('h3 .x');
+    if(x && !m.querySelector('h3 .hlp')) x.insertAdjacentHTML('beforebegin', '<button class="hlp" type="button" data-act="support" title="Ask for help with this" aria-label="Ask for help with this">?</button>'); }
   /* The ✕ is the way out (b299, Gita): a "Close" button at the bottom as well
      is one too many, so it goes, and an empty footer is hidden. Cancel stays. */
   if(m.querySelector('.x')) m.querySelectorAll('.m-foot').forEach(f=>{
@@ -11827,6 +12251,7 @@ function saleModal(opts){
           <div class="hint" id="dueHint"></div>
         </div>
       </div>
+      ${instHTML()}
       <div id="nameBox" style="display:block">
         <div class="row2">
           <div class="field"><label id="nameLbl">Name${isPre?' <span class="req-star" title="Required" aria-label="required">*</span>':' (optional)'}</label><input id="cname" type="text"></div>
@@ -11925,6 +12350,7 @@ function saleModal(opts){
   if($('#chgamt')) $('#chgamt').addEventListener('input', ()=>nameLblSet());
   function applyPayMode(){
     $('#dueBox').style.display = payMode==='part' ? 'block' : 'none';
+    inst.show(payMode==='part' || payMode==='none');   // b455
     // Nothing handed over yet, so no change to give back (b358, Gita).
     const cf = $('#chgField'); if(cf) cf.style.display = isFull() ? '' : 'none';   // b405 (Gita): only for Paid in Full
     if(pendTypeView(payMode==='none', ptype, togglePay) && payMode==='none' && !pamt.dataset.touched) pamt.value = basePrice(pcur.value);
@@ -11963,6 +12389,10 @@ function saleModal(opts){
   $('#duecur').addEventListener('change',()=>{ const d=$('#dueamt'); if(d) d.dataset.touched=''; suggestDue(); });
   $('#dueamt').addEventListener('input',()=>{ $('#dueamt').dataset.touched='1'; });
   pamt.addEventListener('input',()=>{ if(payMode==='part'){ const d=$('#dueamt'); if(d) d.dataset.touched=''; suggestDue(); } });
+  // b455: what is still owed, for the installments (the outstanding amount, or all of it while pending).
+  const inst = instBind(()=>payMode==='part' ? {amt:Number(($('#dueamt')||{}).value)||0, cur:($('#duecur')||{}).value||''}
+    : ptype.value==='Mixed' ? (L=>({amt:L.reduce((t,l)=>t+(l.cur===(L[0]||{}).cur ? Number(l.amt)||0 : 0),0), cur:(L[0]||{}).cur||''}))(mix.legs())
+    : {amt:Number(pamt.value)||0, cur:pcur.value}, edit ? instPlanOf(edit.saleId) : null);
 
   if(edit){
     const L=legs(edit);
@@ -12013,6 +12443,8 @@ function saleModal(opts){
     if(payMode==='part' && dueamt<=0){$('#modalErr').textContent='Enter how much is still owed, or choose "Paid in full".';return;}
     if(!isFull() && !name){$('#modalErr').textContent='Add a name so the outstanding payment can be traced.';return;}
     if(isPre && !name){$('#modalErr').textContent='Add a name so the pre-ordered copy can be matched to a person.';return;}
+    { const ie = inst.err(); if(ie){ $('#modalErr').textContent = ie; return; } }
+    const instV = inst.value();   // b455
 
     const disc = dc.value();   // b416
     const tsVal = fromLocalInput($('#csTs').value);
@@ -12035,6 +12467,7 @@ function saleModal(opts){
                 {location:newLoc,pending,paid:!pending&&dueamt<=0,dueamt,duecur,name,phone,comments,
                  changeamt,changecur,ts:tsVal||s.ts}); },
         moved ? 'Moved to '+locName(newLoc) : 'Sale updated');
+      instSave(edit.saleId, newLoc, instV);
     }else{
       // The shelf may have emptied while the dialog was open (another device's sale).
       if(!isPre && invQty(loc, opts.bookId)<=0){
@@ -12085,6 +12518,7 @@ function saleModal(opts){
           if(!isPre) invAdd(st,loc,opts.bookId,-1);
         },
         null);
+      instSave(id, loc, instV);
       toastReceipt(isPre?'Pre-order recorded':'Sale recorded', id, '');
     }
   });
@@ -12249,6 +12683,7 @@ function bundleModal(edit){
           </div>
         </div>
       </div>
+      ${instHTML()}
       <div id="nameBox" style="display:block">
         <div class="row2">
           <div class="field"><label id="nameLbl">Name (optional)</label><input id="cname" type="text"></div>
@@ -12275,6 +12710,10 @@ function bundleModal(edit){
 
   const ptype=$('#ptype'), pcur=$('#pcur'), pamt=$('#pamt');
   let payMode='full';
+  // b455: what is still owed, for the installments (the outstanding amount, or all of it while pending).
+  const inst = instBind(()=>{ try{ return payMode==='part' ? {amt:Number(($('#dueamt')||{}).value)||0, cur:($('#duecur')||{}).value||''}
+    : ptype.value==='Mixed' ? (L=>({amt:L.reduce((t,l)=>t+(l.cur===(L[0]||{}).cur ? Number(l.amt)||0 : 0),0), cur:(L[0]||{}).cur||''}))(mix.legs())
+    : {amt:Number(pamt.value)||0, cur:pcur.value}; }catch(e){ return {amt:0, cur:pcur.value}; } }, edit ? instPlanOf(edit.bundle) : null);
   // counts[bookId] = { buy: n, pre: n }
   const counts={};
   bundleBooks().forEach(b=>counts[b.id]={buy:0,pre:0});
@@ -12356,6 +12795,7 @@ function bundleModal(edit){
 
   function applyPayMode(){
     $('#dueBox').style.display = payMode==='part' ? 'block' : 'none';
+    inst.show(payMode==='part' || payMode==='none');   // b455
     const cf = $('#chgField'); if(cf) cf.style.display = payMode==='full' ? '' : 'none';   // b405 (Gita): only for Paid in Full   // b358
     if(pendTypeView(payMode==='none', ptype, togglePay) && payMode==='none' && !pamt.dataset.touched) pamt.value = listTotal(pcur.value) || '';
     $('#amtLabel').textContent = payMode==='none' ? 'Amount expected' : 'Amount received';
@@ -12589,6 +13029,8 @@ function bundleModal(edit){
     const changecur = changeamt ? (($('#chgcur')||{}).value || defaultCur()) : '';
     if(payMode==='part' && dueamt<=0){ $('#modalErr').textContent='Enter how much is still owed, or choose "Paid in Full".'; return; }
     if((pre.length>0 || payMode!=='full') && !name){ $('#modalErr').textContent='Add a name so the pre-order or balance can be traced.'; return; }
+    { const ie = inst.err(); if(ie){ $('#modalErr').textContent = ie; return; } }
+    const instV = inst.value();   // b455
 
     // The last word on stock, in case it changed while the dialog was open.
     { const need={}; buy.forEach(id=>{ need[id]=(need[id]||0)+1; });
@@ -12667,6 +13109,7 @@ function bundleModal(edit){
           comments:'Extra paid on a '+n+' book sale, counted as a donation',bundle:bundleId,usdActual:usdParts[items.length]}, seller, legFields(xsp.don)));
       },
       null);
+    instSave(bundleId, loc, instV);
     { const msg = (edit? (n+' books updated') : (n+' books recorded')) + (extraDon>0 ? ', with '+fmt(extraDon, L[0].cur)+' '+(CUR_SYM[L[0].cur]||L[0].cur)+' as a donation' : '');
       if(edit) toast(msg); else toastReceipt(msg, '', bundleId); }
   });
@@ -13028,6 +13471,68 @@ function reconOpen(loc){ return reconRows(loc).filter(r=>(r.kind==='book' || r.k
 // The event's one Flag (b367, Gita: "When something can't be resolved, there should be a flag button"), kept on its Notes row.
 function reconFlagRow(loc){ const r = reconRows(loc).find(x=>x.kind==='note'); return r && r.answer==='flagged' ? r : null; }
 function reconPayRows(loc){ return reconRows(loc).filter(r=>r.kind==='pay'); }
+/* ---- Cash handed over, in Reconcile (b457, Gita 17 Dec, practice) ----
+   "With multiple sales people collecting cash, when they hand over, the cash
+   gets automatically added to the reconciliation function. If the sales lead
+   collected any cash, they can add this in manually." A handover that did not
+   match the records is flagged here and on the To Do of whoever is in charge
+   of reconciling the event ("We also need a way to designate who is in charge
+   of reconciliation for each event so that the notifications go to the right
+   person"). Nobody chosen = the lead each handover went to. */
+function reconOwnerRow(loc){ return reconRows(loc).find(r=>r.kind==='owner') || null; }
+function reconOwner(loc){ const r = reconOwnerRow(loc); return r && r.answer ? {email:r.answer, name:r.answeredBy || r.answer} : null; }
+function reconHands(loc){ return (STATE.handovers||[]).filter(h=>h && h.location===loc && h.status!=='declined'); }
+function reconHandFlags(loc){ return reconHands(loc).filter(h=>h.flag==='mismatch'); }
+function reconHandTotal(loc){ return sumAmounts(reconHands(loc)); }
+function mayLeadRecon(loc){
+  if(!RECON_ON || !STATE) return false;
+  const o = reconOwner(loc);
+  return isAdmin() || STATE.role==='coordinator' || !!STATE.eventLead || !!(o && ME && o.email===ME.email);
+}
+/* What the handovers bring to a Cash count, or '' (b457). */
+function reconHandFill(loc, m){
+  if(m.ptype!=='Cash') return '';
+  const v = Math.round((reconHandTotal(loc)[m.cur]||0)*100)/100;
+  return v > 0 ? v : '';
+}
+function reconHandHTML(loc){
+  const hs = reconHands(loc).slice().sort((a,b)=>(a.flag==='mismatch'?0:1)-(b.flag==='mismatch'?0:1) || new Date(b.ts)-new Date(a.ts));
+  const lead = mayLeadRecon(loc), own = lead && loc===CUR_LOC;
+  const row = h => {
+    const self = h.fromId && h.fromId===h.toId;
+    const off = h.expected ? minusAmounts(h.amounts||{}, h.expected) : {};
+    const gap = Object.keys(off).map(c=>`${reconMoney(Math.abs(off[c]), c)} ${off[c]<0?'short':'over'}`).join(' · ');
+    return `<div class="rc-hand${h.flag==='mismatch'?' bad':''}">
+      <div class="rc-gt"><b>${esc(h.fromName||'A seller')}</b>${self ? ' <span class="rc-cur">own cash</span>' : ''}
+        <span class="rc-nums">${esc(moneyLine(h.amounts))}${h.status==='waiting' ? ' · waiting for ' + esc(h.toName||'the lead') : ''}</span>
+        ${h.flag==='mismatch' ? `<b class="rc-bad">⚠ ${esc(gap)}</b>` : h.flag==='sorted' ? `<span class="rc-ok">✓ sorted${h.sortedBy ? ' by ' + esc(h.sortedBy) : ''}</span>`
+          : h.expected ? '<span class="rc-ok">✓ matched</span>' : ''}</div>
+      ${h.flag==='mismatch' ? `<div class="rc-hsub">The records say ${esc(moneyLine(h.expected) || 'nothing')}.
+        ${lead ? `<button class="btn btn-xs btn-ghost" data-hsort="${esc(h.id)}">Mark sorted</button>` : ''}</div>` : ''}
+    </div>`;
+  };
+  return `<div class="rc-sub">Cash handed over</div>
+    ${hs.length ? hs.map(row).join('') : '<div class="cash-empty">No cash has been handed over here yet.</div>'}
+    ${own ? `<div class="rc-own" id="rcOwn" hidden>
+        <div class="hint">The cash you collected yourself. It is added to the cash counted here.</div>
+        ${[...new Set(Object.keys((reconMine(loc))).concat(curCurrencies().slice(0,1)))].map(c=>`<div class="rc-row"><div class="rc-m">Cash <span class="rc-cur">${esc(c)}</span></div>
+          <input class="cl-in rc-ownin" type="number" step="any" min="0" inputmode="decimal" data-c="${esc(c)}"></div>`).join('')}
+        <button class="btn btn-sm btn-primary" id="rcOwnSave">Add my cash</button></div>
+      <button class="btn btn-sm btn-ghost" id="rcOwnOpen">＋ Add cash I collected myself</button>` : ''}`;
+}
+/* The cash the records say I still hold at this place (to check my own entry against). */
+function reconMine(loc){
+  const out = {};
+  Object.values(cashPeopleAt(loc).people).filter(p=>p.mine).forEach(p=>Object.keys(p.withThem).forEach(c=>{ out[c] = Math.round(((out[c]||0) + p.withThem[c])*100)/100; }));
+  return out;
+}
+/* Who is in charge of reconciling, with a searchable list to change it. */
+function reconOwnerHTML(loc){
+  const o = reconOwner(loc), can = mayLeadRecon(loc) && (isAdmin() || STATE.role==='coordinator' || !!STATE.eventLead);
+  return `<div class="rc-owner"><span>In charge of reconciling: <b>${esc(o ? o.name : 'the lead the cash is handed to')}</b></span>
+    ${can ? `<button class="btn btn-xs btn-ghost" id="rcOwnerChange">Change</button>` : ''}
+    <div id="rcOwnerPick" hidden></div></div>`;
+}
 function mayCloseCount(){
   // b373 (Gita: "I'd like to be able to reconcile regions too"): at a region, its warehouse.
   if(!RECON_ON || !(CUR_LEVEL==='event' || CUR_LEVEL==='region') || !STATE || !CUR_LOC) return false;
@@ -13523,7 +14028,8 @@ function reconRegionHTML(regionId){
     : '<span class="rc-lead">Not counted yet</span>';
   const ids = Object.keys(S.books).filter(id=>S.books[id].records || S.books[id].gap)
     .sort((a,b)=>((bookById(a)||{}).name||a).localeCompare((bookById(b)||{}).name||b));
-  const diff = d => Math.abs(d) < 0.005 ? '<span class="cl-diff ok">✓</span>' : `<span class="cl-diff bad">${d>0?'+':'−'}${fmt(Math.abs(d))}</span>`;
+  const diff = (d, c) => Math.abs(d) < 0.005 ? '<span class="cl-diff ok">✓</span>'
+    : `<span class="cl-diff bad"${c ? ` data-long="${esc(reconMoney(Math.abs(d), c) + (d<0 ? ' short' : ' over'))}"` : ''}>${d>0?'+':'−'}${fmt(Math.abs(d))}</span>`;
   const notYet = S.places.filter(p=>p.state==='none' || p.state==='part').map(p=>p.wh ? 'the warehouse' : locName(p.loc));
   const mk = Object.keys(S.money).sort((a,b)=>(a.startsWith('Cash|')?0:1)-(b.startsWith('Cash|')?0:1) || a.localeCompare(b));
   return `<div class="cash-sub">Whole region</div>
@@ -13536,7 +14042,7 @@ function reconRegionHTML(regionId){
     ${seesMoney && mk.length ? `<div class="rc-row rc-head"><div>Money</div><div class="rc-n">Records</div><div class="rc-n">Counted</div><div class="rc-n">Diff</div></div>
       ${mk.map(k=>{ const [t, c] = k.split('|'), x = S.money[k], d = Math.round((x.counted - x.records)*100)/100;
         return `<div class="rc-row"><div class="rc-m">${esc(t)} <span class="rc-cur">${esc(c)}</span></div>
-          <div class="rc-n">${esc(reconMoney(x.records, c))}</div><div class="rc-n">${esc(reconMoney(x.counted, c))}</div><div class="rc-n">${diff(d)}</div></div>`; }).join('')}` : ''}`;
+          <div class="rc-n">${esc(reconMoney(x.records, c))}</div><div class="rc-n">${esc(reconMoney(x.counted, c))}</div>${diff(d, c).replace('class="cl-diff', 'class="rc-n cl-diff')}</div>`; }).join('')}` : ''}`;
 }
 
 /* ---- The sales team: count the money, answer the gaps ---- */
@@ -13572,6 +14078,7 @@ function reconModal(loc){
     ${mHead('Reconcile ' + (regionWide ? ((regionById(regionWide)||{}).name || here) : here))}
     <div class="m-body">
       ${!regionWide && loc!==CUR_LOC && isWarehouseLoc(CUR_LOC) ? `<button type="button" class="rc-plink rc-back" data-rcplace="${esc(CUR_LOC)}">‹ Whole region</button>` : ''}
+      ${reconOwnerHTML(loc)}
       ${regionWide ? reconRegionHTML(regionWide) : ''}
       <div class="cash-sub">${regionWide ? 'Warehouse books' : 'Books'}</div>
       ${(()=>{ const c = reconCountRow(loc); return c ? `<div class="hint">Books counted${isWarehouseLoc(loc)?'':' at close'}${c.by?' by '+esc(c.by):''}${c.dest===loc ? ', kept here' : ' and sent to '+esc(locName(c.dest))}.</div>` : ''; })()}
@@ -13580,14 +14087,15 @@ function reconModal(loc){
         : reconCountRow(loc) ? '<div class="cl-ok">Every title matched.</div>' : (canCount && ccFormHTML(loc)) ? '' : '<div class="cash-empty">The books have not been counted yet.</div>'}
       ${seesMoney ? `<div class="cash-sub">${regionWide ? 'Warehouse money' : 'Money'}</div>
       <div class="hint">Count the cash in the box (leave out any change float) and check each statement: GPay and every other method.</div>
+      ${reconHandHTML(loc)}
       <div class="rc-row rc-head"><div>Method</div><div class="rc-n">Records</div><div class="rc-n">Counted</div><div class="rc-n">Diff</div></div>
       <div id="rcPay">${methods.map(m=>{ const prev = pays.find(r=>r.ptype===m.ptype && r.cur===m.cur);
         const shots = m.ptype!=='Cash';
         return `<div class="rc-row"><div class="rc-m">${esc(m.ptype)} <span class="rc-cur">${esc(m.cur)}</span>
             ${shots ? `<label class="upi-btn" title="Add statement screenshots">📷<input type="file" accept="image/*" multiple hidden data-upifile="${esc(m.ptype+'|'+m.cur)}"></label>` : ''}</div>
           <div class="rc-n">${esc(reconMoney(m.expected, m.cur))}</div>
-          <input class="cl-in rc-pin" type="number" step="any" inputmode="decimal" data-t="${esc(m.ptype)}" data-c="${esc(m.cur)}" data-exp="${m.expected}" value="${prev ? prev.counted : ''}">
-          <div class="cl-diff" data-pd="${esc(m.ptype+'|'+m.cur)}"></div></div>${
+          <input class="cl-in rc-pin" type="number" step="any" inputmode="decimal" data-t="${esc(m.ptype)}" data-c="${esc(m.cur)}" data-exp="${m.expected}" value="${prev ? prev.counted : reconHandFill(loc, m)}"${reconHandFill(loc, m)!=='' ? ` data-fill="${reconHandFill(loc, m)}"` : ''}>
+          <div class="cl-diff" data-pd="${esc(m.ptype+'|'+m.cur)}"></div></div>${reconHandFill(loc, m)!=='' ? `<div class="rc-hsub">Cash handed over here: ${esc(reconMoney(reconHandFill(loc, m), m.cur))}</div>` : ''}${
           prev && prev.status==='done' && prev.files ? `<div class="rc-files">${String(prev.files).split(/\s+/).filter(Boolean).map(id=>{ nfMeta(id);
             return fileDelChip(id, `data-rcfdel="${esc(prev.id)}" data-file="${esc(id)}"`); }).join('')}</div>` : ''}${shots ? upiBoxHTML(loc, m.ptype, m.cur) : ''}`; }).join('')}</div>
       ${methods.some(m=>m.ptype!=='Cash') ? '<div class="hint">📷 beside a method: add screenshots of its statement (GPay, PhonePe, Paytm…) and the app adds up the amounts for you.</div>' : ''}
@@ -13608,6 +14116,7 @@ function reconModal(loc){
     </div>
     <div class="m-foot">${open.length ? `<button class="btn btn-ghost" onclick="closeModal()">Remind me later</button>` : ''}</div>`, true);
   ccWire(loc);
+  reconHandWire(loc);
   // A place in the whole-region list opens its own Reconcile (b375).
   document.querySelector('#modal .m-body').addEventListener('click', e=>{
     const p = e.target.closest('[data-rcplace]'); if(!p || p.dataset.rcplace===loc) return;
@@ -13640,7 +14149,8 @@ function reconModal(loc){
     const cell = document.querySelector(`#modal .cl-diff[data-pd="${CSS.escape(i.dataset.t+'|'+i.dataset.c)}"]`); if(!cell) return;
     if(i.value===''){ cell.textContent=''; cell.className='cl-diff'; return; }
     const d = Math.round((Number(i.value) - Number(i.dataset.exp))*100)/100;
-    cell.textContent = Math.abs(d)<0.005 ? '✓' : (d>0?'+':'−') + fmt(Math.abs(d)); cell.className = 'cl-diff' + (Math.abs(d)<0.005?' ok':' bad'); });
+    cell.textContent = Math.abs(d)<0.005 ? '✓' : (d>0?'+':'−') + fmt(Math.abs(d)); cell.className = 'cl-diff' + (Math.abs(d)<0.005?' ok':' bad');
+    cell.dataset.long = Math.abs(d)<0.005 ? '' : reconMoney(Math.abs(d), i.dataset.c) + (d<0 ? ' short' : ' over'); rcDiffFit(cell); });
   $('#rcPay').addEventListener('input', payDiff); payDiff();
   /* Drawn again (a method added, a screenshot read) keeping whatever was typed. */
   const redraw = (set)=>{
@@ -13725,6 +14235,64 @@ function reconModal(loc){
     setTimeout(()=>reconModal(loc), 0);
   });
 }
+/* A Diff figure that does not fit its column moves onto its own line, spelled out (b457, Gita chose). */
+function rcDiffFit(cell){
+  if(!cell) return;
+  if(cell.dataset.short !== undefined){ cell.textContent = cell.dataset.short; delete cell.dataset.short; }
+  cell.classList.remove('rc-dline');
+  if(!cell.dataset.long || cell.scrollWidth <= cell.clientWidth + 1) return;
+  cell.dataset.short = cell.textContent; cell.textContent = cell.dataset.long; cell.classList.add('rc-dline');
+}
+function reconHandWire(loc){
+  document.querySelectorAll('#modal .rc-row .cl-diff[data-long]').forEach(rcDiffFit);
+  // Cash filled in from the handovers comes back whenever the box is left empty (Gita's autofill rule).
+  document.querySelectorAll('#modal .rc-pin[data-fill]').forEach(i=>i.addEventListener('blur', ()=>{
+    if(i.value==='') { i.value = i.dataset.fill; i.dispatchEvent(new Event('input', {bubbles:true})); } }));
+  const op = $('#rcOwnOpen');
+  if(op) op.addEventListener('click', ()=>{ $('#rcOwn').hidden = false; op.hidden = true; const f = document.querySelector('#modal .rc-ownin'); if(f) f.focus(); });
+  const os = $('#rcOwnSave');
+  if(os) os.addEventListener('click', ()=>{
+    const amounts = {};
+    document.querySelectorAll('#modal .rc-ownin').forEach(i=>{ const v = Math.round((Number(i.value)||0)*100)/100; if(v>0) amounts[i.dataset.c] = v; });
+    if(!Object.keys(amounts).length){ $('#modalErr').textContent = 'Enter how much cash you collected.'; return; }
+    const expected = reconMine(loc), differs = handDiffers(amounts, expected);
+    const id = 'H' + Date.now().toString(36) + Math.random().toString(36).slice(2,6), me = ME ? ME.email : '', nm = myName() || meLabel();
+    const rec = { id, ts:new Date().toISOString(), location:loc, fromId:me, fromName:nm, toId:me, toName:nm, amounts, status:'received',
+      answeredAt:new Date().toISOString(), answeredBy:nm, expected, flag: differs ? 'mismatch' : '' };
+    commit({action:'handoverCash', id, location:loc, amounts, expected, self:true}, st=>{ (st.handovers = st.handovers || []).push(rec); },
+      differs ? 'Added. It does not match the records, so it is flagged here' : '✓ Added, and it matches', {keepOpen:true, onDone:()=>{}});
+    setTimeout(()=>reconModal(loc), 0);
+  });
+  document.querySelectorAll('#modal [data-hsort]').forEach(b=>b.addEventListener('click', ()=>{
+    const id = b.dataset.hsort, nm = myName() || meLabel();
+    commit({action:'handoverSort', id, sorted:true}, st=>{ const h = (st.handovers||[]).find(x=>x.id===id); if(h){ h.flag = 'sorted'; h.sortedBy = nm; h.sortedAt = new Date().toISOString(); } },
+      'Marked sorted', {keepOpen:true, onDone:()=>{}});
+    setTimeout(()=>reconModal(loc), 0);
+  }));
+  const ch = $('#rcOwnerChange');
+  if(ch) ch.addEventListener('click', async ()=>{
+    const box = $('#rcOwnerPick'); box.hidden = false; box.innerHTML = '<span class="hint">Loading…</span>'; ch.hidden = true;
+    let ppl = [];
+    try{ ppl = (await post({action:'reconPeople', location:loc})).result || []; }catch(e){ box.innerHTML = `<span class="err">${esc(e.message||'Could not load the list.')}</span>`; return; }
+    if(!ppl.length){ box.innerHTML = '<span class="hint">Nobody leads this place yet. Give someone a role in People first.</span>'; return; }
+    const o = reconOwner(loc);
+    box.innerHTML = comboHTML('rcOwnerC', o ? o.name : '', 'Search people') +
+      (o ? '<button class="btn btn-xs btn-ghost" id="rcOwnerClear">Back to the lead the cash is handed to</button>' : '');
+    const save = (email, name) => {
+      const rid = reconNewId(), by = myName() || meLabel();
+      commit({action:'reconOwner', location:loc, email, name, id:rid}, st=>{
+        st.recon = st.recon || [];
+        let r = st.recon.find(x=>x.location===loc && x.kind==='owner');
+        if(!r){ r = {id:rid, ts:new Date().toISOString(), location:loc, kind:'owner', status:'done', note:'', counted:0, expected:0}; st.recon.push(r); }
+        r.answer = email; r.answeredBy = email ? name : ''; r.by = by;
+      }, email ? name + ' is in charge of reconciling' : 'Back to the lead the cash is handed to', {keepOpen:true, onDone:()=>{}});
+      setTimeout(()=>reconModal(loc), 0);
+    };
+    comboBind('rcOwnerC', ppl.map(x=>({v:x.email, l:x.name, tag:x.role, up:[x.role]})), o ? o.email : '', v=>{ const x = ppl.find(y=>y.email===v); if(x) save(x.email, x.name); });
+    const cl = $('#rcOwnerClear'); if(cl) cl.addEventListener('click', ()=>save('', ''));
+    const inp = box.querySelector('.pp-in'); if(inp) inp.focus();
+  });
+}
 /* The reminder: each time the app is opened, anyone who sold at an event with
    gaps still open is asked to reconcile it (they can skip it). */
 function reconRemind(){
@@ -13742,7 +14310,8 @@ function reconBar(){
   let bar = document.getElementById('reconBar');
   // At a region (b375): the issues of every place in it, each named.
   const locs = CUR_LEVEL==='region' && CUR_REGION ? locsInRegion(CUR_REGION) : [CUR_LOC];
-  const show = RECON_ON && STATE && (CUR_LEVEL==='event' || CUR_LEVEL==='region') && CUR_LOC && locs.some(l=>reconCountRow(l) || reconPayRows(l).length || reconFlagRow(l));
+  const show = RECON_ON && STATE && (CUR_LEVEL==='event' || CUR_LEVEL==='region') && CUR_LOC && locs.some(l=>reconCountRow(l) || reconPayRows(l).length || reconFlagRow(l)
+    || (reconSeesMoney() && !plainSeller() && reconHandFlags(l).length));
   if(!show){ if(bar) bar.remove(); return; }
   if(!bar){ bar = document.createElement('div'); bar.id = 'reconBar'; bar.className = 'recon-bar';
     const main = document.querySelector('main'), pb = document.getElementById('practiceBar');
@@ -13761,11 +14330,16 @@ function reconBar(){
     return `<li><button type="button" class="rb-issue" data-act="reconcile">${at}<b>${what}</b>: ${esc(gap)}${r.status==='lead' ? ' <i>(with the Regional Lead)</i>' : ''}</button></li>`;
   };
   const flag = locs.map(l=>reconFlagRow(l)).find(Boolean);
-  const todo = open.length || (!counted && seesMoney) || flag;
+  // b457: cash handovers that did not match the records.
+  const hflags = seesMoney && !plainSeller() ? [].concat(...locs.map(l=>reconHandFlags(l))) : [];
+  const hIssue = h => { const off = minusAmounts(h.amounts||{}, h.expected||{}), at = h.location!==CUR_LOC ? esc(locName(h.location)) + ' · ' : '';
+    return `<li><button type="button" class="rb-issue" data-act="reconcile">${at}<b>Cash from ${esc(h.fromName||'a seller')}</b>: ${esc(Object.keys(off).map(c=>reconMoney(Math.abs(off[c]), c)+(off[c]<0?' short':' over')).join(' · '))}</button></li>`; };
+  const nIss = open.length + hflags.length;
+  const todo = nIss || (!counted && seesMoney) || flag;
   bar.className = 'recon-bar' + (todo ? ' todo' : ' done');
-  bar.innerHTML = `<div class="rb-main">${flag ? '<div>🚩 <b>Flagged</b>'+(flag.answeredBy?' by '+esc(flag.answeredBy):'')+'</div>' : ''}${open.length ? `<b>To reconcile (${open.length})</b><ul class="rb-list">${open.map(issue).join('')}</ul>` : ''}
+  bar.innerHTML = `<div class="rb-main">${flag ? '<div>🚩 <b>Flagged</b>'+(flag.answeredBy?' by '+esc(flag.answeredBy):'')+'</div>' : ''}${nIss ? `<b>To reconcile (${nIss})</b><ul class="rb-list">${hflags.map(hIssue).join('')}${open.map(issue).join('')}</ul>` : ''}
       ${!counted && seesMoney ? (CUR_LEVEL==='region' ? '<div>The warehouse\'s money still needs counting.</div>' : `<div>${open.length ? '' : '<b>Books counted at close.</b> '}The money still needs counting.</div>`)
-        : !open.length ? '<b>Reconciled.</b> Books and money match or are explained.' : ''}</div>
+        : !nIss ? '<b>Reconciled.</b> Books and money match or are explained.' : ''}</div>
     <button class="btn btn-sm ${todo?'btn-primary':'btn-ghost'}" data-act="reconcile">${todo ? 'Reconcile' : 'View'}</button>`;
 }
 
@@ -23267,6 +23841,47 @@ document.addEventListener('input', e=>{
   const ph = ctPair(i, 'phone');
   if(c && ph && !ph.value.trim()){ ph.value = c.phone; ph.dispatchEvent(new Event('input', {bubbles:true})); }
 });
+/* ---- Receivers (b455, practice; Gita, 17 Dec) ----
+   "There was no 'receiver' for transfer stock protocol. This needs to be added. It should populate from a
+   searchable drop down of people who are registered in the app, and allow for people to type in new people
+   as well. When someone is marked as a receiver for a shipment, they should receive a notification if they
+   are registered for the app. If they register for the app after they are marked as a receiver, the app
+   should identify this for their to-do list." A name picked from the app's people is sent with their
+   sign-in (receiverId); a typed name is matched to the person by name once they join. */
+const RCV_ON = PRACTICE;
+let PDIR = null, PDIR_AT = 0;
+async function peopleDirLoad(){
+  if(SHARE_KEY || REIMB_KEY || !ME) return PDIR || [];
+  if(PDIR && Date.now() - PDIR_AT < 300000) return PDIR;
+  try{ PDIR = (await post({action:'peopleDir'})).result || []; PDIR_AT = Date.now(); }catch(e){ PDIR = PDIR || []; }
+  return PDIR;
+}
+const pdirKey = t => fold(t).replace(/\s+/g,' ').trim();
+function pdirFind(name){ const k = pdirKey(name); return (k && (PDIR||[]).find(p=>pdirKey(p.name)===k)) || null; }
+function ppDatalist(){
+  let dl = document.getElementById('ppList');
+  if(!dl){ dl = document.createElement('datalist'); dl.id = 'ppList'; document.body.appendChild(dl); }
+  const seen = new Set();
+  dl.innerHTML = (PDIR||[]).map(p=>{ seen.add(pdirKey(p.name)); return `<option value="${esc(p.name)}">${esc('In the app' + (p.label ? ' · ' + p.label : ''))}</option>`; }).join('')
+    + (CONTACTS_ON ? contactsAll().filter(c=>!seen.has(pdirKey(c.name))).map(c=>`<option value="${esc(c.name)}">${esc(c.phone||'')}</option>`).join('') : '');
+}
+function rcvHTML(g){
+  return `<div class="field rcv-f"><label>Devotee Receiving the Books</label>
+      <input type="text" data-k="receiver" data-ct="name" data-ctg="${g}" list="${RCV_ON ? 'ppList' : 'ctList'}" autocomplete="off" maxlength="80" placeholder="${RCV_ON ? 'Search the app’s people, or type a name' : 'Name'}">
+      ${RCV_ON ? '<div class="hint rcv-st" data-rcvst></div>' : ''}</div>
+    <div class="field"><label>Receiving Devotee's Phone Number</label><input type="tel" data-k="receiverPhone" data-ct="phone" data-ctg="${g}" placeholder="+11081728108"></div>`;
+}
+function rcvStatus(inp){
+  const st = inp && inp.closest('.rcv-f') && inp.closest('.rcv-f').querySelector('[data-rcvst]'); if(!st) return;
+  const v = inp.value.trim(), p = v && pdirFind(v);
+  st.textContent = !v ? '' : p ? '✓ In the app: they will be notified, and it goes on their To Do.'
+    : 'Not in the app yet. If they join the app with this name, it goes on their To Do then.';
+  st.classList.toggle('rcv-ok', !!p);
+}
+document.addEventListener('focusin', e=>{ const i = e.target.closest && e.target.closest('input[list="ppList"]'); if(i && RCV_ON) peopleDirLoad().then(()=>{ ppDatalist(); rcvStatus(i); }); });
+document.addEventListener('input', e=>{ const i = e.target.closest && e.target.closest('input[list="ppList"]'); if(i) rcvStatus(i); });
+const rcvIdOf = name => (RCV_ON && pdirFind(name) || {}).email || '';
+
 // Before saving: each name and phone typed in this window that looks like a saved one is asked about.
 async function contactCheck(scope){
   if(!CONTACTS_ON || !scope) return;
@@ -23431,6 +24046,7 @@ function stockTitleKey(b){ return bookLang(b).base.trim().toLowerCase() + '|' + 
    title sits together. Titles never placed keep the region's order behind. */
 const STOCK_ORDER = {
   get(){
+    if(!mayOrderBooks()) return [];
     if(typeof ME!=='undefined' && ME && ME.prefs){ const v = ME.prefs.stockOrder; return Array.isArray(v) ? v : []; }
     try{ const v = JSON.parse(localStorage.getItem('tbs_stock_order')||'[]'); return Array.isArray(v) ? v : []; }catch(e){ return []; }
   },
@@ -23993,9 +24609,9 @@ function addStockModal(opts){
         <div class="field"><label>Expected Arrival (if known)</label>
           <input type="date" data-k="etaD"></div>
       </div>
+      ${RCV_ON ? rcvHTML('xr') : ''}
       <div id="spShipping" class="sp-group" hidden>
-        <div class="field"><label>Devotee Receiving the Books</label><input type="text" data-k="receiver" data-ct="name" data-ctg="xr" list="ctList" autocomplete="off" placeholder="Name"></div>
-        <div class="field"><label>Receiving Devotee's Phone Number</label><input type="tel" data-k="receiverPhone" data-ct="phone" data-ctg="xr" placeholder="+11081728108"></div>
+        ${RCV_ON ? '' : rcvHTML('xr')}
         <div class="field"><label>Tracking Number</label><input type="text" data-k="tracking"></div>
         <div class="field"><label>Tracking Website</label><input type="url" data-k="trackingUrl" placeholder="https://…"></div>
         <div class="field"><label>Expected Arrival (Please fill when known)</label>
@@ -24436,7 +25052,8 @@ function addStockModal(opts){
       toLoc:ctx.loc, shipId, season,
       carrier: mode==='devotee' ? v('carrier') : '', phone: mode==='devotee' ? v('phone') : '',
       tracking: mode==='shipping' ? v('tracking') : '', trackingUrl: mode==='shipping' ? v('trackingUrl') : '',
-      receiver: mode==='shipping' ? v('receiver') : '', receiverPhone: mode==='shipping' ? v('receiverPhone') : '',
+      receiver: mode==='shipping' || RCV_ON ? v('receiver') : '', receiverPhone: mode==='shipping' || RCV_ON ? v('receiverPhone') : '',
+      receiverId: rcvIdOf(v('receiver')),
       eta: mode==='devotee' ? v('etaD') : v('etaS'), note:typedNote, origin:source, items, boxes};
     if(switchOn()) commit(switchOn(), here?applyOn:()=>{}, null);
     commit(payload, here ? st=>{
@@ -24736,7 +25353,7 @@ function runPicked(act){
   if(act==='deleteregion'){ deleteRegionModal(); return; }
   if(act==='closehere'){ closeModalFor('region'); return; }
   if(act==='newevent'){ eventModal(); return; }
-  if(act==='eventorder'){ reorderModal('event'); return; }
+  if(act==='eventorder'){ placeEditModal(); return; }   // b456: the order is in Edit Location
   if(act==='seasonxfer'){ transferStockModal(); return; }
 }
 
@@ -25469,6 +26086,7 @@ function secHeads(g){
   });
 }
 function arrangeUI(){
+  if(ARRANGE && !mayOrderBooks()) ARRANGE = '';   // b458: Universal only
   const grids = bookGrids();
   grids.forEach(g=>{ try{ secHeads(g); }catch(e){} });
   grids.forEach(g=>{
@@ -25497,7 +26115,7 @@ function arrangeUI(){
   document.querySelectorAll('.panel').forEach(p=>{
     const h = p.querySelector(':scope > h2'); if(!h) return;
     let b = h.querySelector('.arr-tg');
-    if(!grids.some(g=>p.contains(g))){ if(b) b.remove(); return; }
+    if(!grids.some(g=>p.contains(g)) || !mayOrderBooks()){ if(b) b.remove(); return; }
     if(!b){
       b = document.createElement('button'); b.type = 'button'; b.className = 'view-tg arr-tg no-edit'; b.dataset.act = 'arrange';
       const tg = h.querySelector('.view-tg:not(.arr-tg)');
@@ -25521,7 +26139,7 @@ function arrangeUI(){
     ${canHideHere() ? `<button type="button" class="btn btn-ghost btn-sm" data-act="arrhidden">Hidden here${hiddenHere().size?' ('+hiddenHere().size+')':''}</button>` : ''}
     ${MY_ORDER.get().length ? '<button type="button" class="btn btn-ghost btn-sm" data-act="arrreset">Use the shared order</button>' : ''}
     <button type="button" class="btn btn-ghost btn-sm" data-act="arraz">Reset</button>
-    ${TITLES_ON && BOOK_ORDER_ON && isAdmin() ? '<button type="button" class="btn btn-ghost btn-sm" data-act="bookorder">⇅ Book Order</button>' : ''}
+    ${TITLES_ON && BOOK_ORDER_ON && mayOrderBooks() ? '<button type="button" class="btn btn-ghost btn-sm" data-act="bookorder">⇅ Book Order</button>' : ''}
     <button type="button" class="btn btn-primary btn-sm" data-act="arrange">Done</button>`;
 }
 /* The new order of the titles on this shelf, folded into the whole catalogue:
@@ -25933,15 +26551,55 @@ function regTitlesHTML(p, st){
     <div class="hint">Untick a title added by mistake and tick the right one. Copies already here stay until they are moved with Transfer Existing Stock.</div>
     <div class="rt-list">${grp}</div></div>`;
 }
+/* The order of a place among its own kind, inside Edit Location (b456, Gita,
+   17 Dec: "Edit Location should be a new merged option - changing the location
+   order should appear there"). A season among the seasons, a region among its
+   season's regions, an event among its region's events; who may move them is
+   as before (locOrderKinds). Saved with the rest of Edit Location; only the
+   rows whose place in the order changed are written. */
+function placeOrderList(kind, p, st){
+  if(kind==='hq' || !locOrderKinds().includes(kind)) return null;
+  st = st || {};
+  const regs = (st.regions||[]).filter(r=>r.regionId!==HQ_REGION);
+  const regClosed = id => !!((regs.find(r=>r.regionId===id)||{}).closedAt);
+  if(kind==='season') return (STATE.seasons||[]).filter(x=>x.seasonId!==HQ_ID).map(x=>({id:x.seasonId, name:x.name, closed:!!x.closedAt}));
+  if(kind==='region') return regs.map(r=>({id:r.regionId, name:r.name, closed:!!r.closedAt}));
+  return (st.events||[]).filter(e=>(e.regionId||'')===(p.regionId||'')).map(e=>({id:e.eventId, name:e.name, closed:!!e.closedAt || regClosed(e.regionId)}));
+}
+function placeOrderHTML(kind, p, st){
+  const rg = kind==='event' ? (((st||{}).regions||[]).find(r=>r.regionId===p.regionId)||{}).name : '';
+  const among = kind==='season' ? 'the seasons' : kind==='region' ? 'the regions of this season' : 'the events of ' + esc(rg || 'this region');
+  return `<div class="field"><label>Order</label>
+    <div class="hint">Where <b>${esc(p.name||'')}</b> sits among ${among}. Drag ⠿ or use ↑ ↓.</div>
+    <div id="ppOrd" class="pp-ord"></div></div>`;
+}
 function placeEditModal(){
-  let pm = null, rtWas = null;
+  let pm = null, rtWas = null, ord = null, ordWas = null, ordKind = '', ordMe = '';
+  const drawOrd = () => {
+    const box = $('#ppOrd'); if(!box || !ord) return;
+    box.innerHTML = ord.map((x,i)=>`
+      <div class="ro-row${x.id===ordMe?' ro-me':''}" data-id="${esc(x.id)}">
+        <span class="ro-grip" title="Drag to move">⠿</span>
+        <span class="ro-name">${esc(x.name)}${x.closed?'<span class="ro-tag done">closed</span>':''}</span>
+        <span class="ro-btns">
+          <button type="button" class="cash-mini" data-po-up="${i}" ${i===0?'disabled':''}>↑</button>
+          <button type="button" class="cash-mini" data-po-dn="${i}" ${i===ord.length-1?'disabled':''}>↓</button>
+        </span>
+      </div>`).join('');
+    box.querySelectorAll('[data-po-up]').forEach(b=>b.onclick=()=>{ const i=+b.dataset.poUp; [ord[i-1],ord[i]]=[ord[i],ord[i-1]]; drawOrd(); });
+    box.querySelectorAll('[data-po-dn]').forEach(b=>b.onclick=()=>{ const i=+b.dataset.poDn; [ord[i+1],ord[i]]=[ord[i],ord[i+1]]; drawOrd(); });
+    makeSortable(box, ids=>{ ord = ids.map(id=>ord.find(x=>x.id===id)).filter(Boolean); drawOrd(); });
+  };
   const K = {season:'seasons', region:'regions', event:'events'};
   placePickModal({title:'Edit Location', kinds:placeKinds(),
     drawBody(kind, p, st){
       const id = placeIdOf(kind, p);
       // Global Level has a name and no dates, as in Edit Global Level (b307).
       const titles = REG_TITLES_ON && (kind==='region' || kind==='hq');
-      $('#ppBody').innerHTML = `<div class="field"><label>Name</label><input id="ppName" type="text" value="${esc(p.name||'')}"></div>${kind==='hq' ? '' : placeMetaHTML(K[kind])}${titles ? regTitlesHTML(p, st) : ''}`;
+      const ol = placeOrderList(kind, p, st);
+      ord = ol && ol.length > 1 ? ol : null; ordWas = ord ? ord.map(x=>x.id).join(',') : null; ordKind = kind; ordMe = id;
+      $('#ppBody').innerHTML = `<div class="field"><label>Name</label><input id="ppName" type="text" value="${esc(p.name||'')}"></div>${kind==='hq' ? '' : placeMetaHTML(K[kind])}${ord ? placeOrderHTML(kind, p, st) : ''}${titles ? regTitlesHTML(p, st) : ''}`;
+      drawOrd();
       rtWas = titles ? [...document.querySelectorAll('#modal .rt-cb:checked')].map(c=>c.value).join(',') : null;
       pm = kind==='hq' ? null : placeMetaBind(K[kind], '#ppName', id, ()=>'');
     },
@@ -25967,6 +26625,17 @@ function placeEditModal(){
           s2=>{ if(!here && kind!=='hq') return; const r=(s2.regions||[]).find(x=>x.regionId===id); if(r) r.books = rtNow.split(','); }, null);
       }
       if(FIN_ON && K[kind]) placeMetaSave(K[kind], id, meta);
+      const ids = ord ? ord.map(x=>x.id) : null;
+      if(ids && ordKind===kind && ids.join(',')!==ordWas){
+        const k = kind, sortIn = s2=>{
+          const bag = k==='season' ? (s2.seasons||[]) : k==='region' ? (s2.regions||[]) : (s2.events||[]);
+          ids.forEach((x,i)=>{ const row = bag.find(y=>y[k+'Id']===x); if(row) row.sort = i; });
+          bag.sort((a,b)=>(Number(a.sort)||0)-(Number(b.sort)||0));
+        };
+        if(k!=='season' && !here && st && st!==STATE){ sortIn(st); const c = seasonCacheLoad(sn); if(c) seasonCacheSave(sn, st, c.rev); }
+        if(k==='season') commit({action:'reorder', kind:k, ids}, sortIn, null, {anySeason:true});
+        else commit({action:'reorder', kind:k, ids, season:sn}, s2=>{ if(here) sortIn(s2); }, null);
+      }
       closeModal(); toast('Saved');
     }});
 }
@@ -26519,6 +27188,7 @@ function shipCardHTML(x, incoming, readOnly){
       <button class="btn btn-ghost btn-sm" data-act="shcount" data-id="${esc(x.shipId)}">Correct Contents</button>
       <button class="btn btn-danger btn-sm" data-act="shdel" data-id="${esc(x.shipId)}">Delete</button>`:''}
       ${admin && BC_ON ? `<button class="btn btn-ghost btn-sm" data-act="shreturn" data-id="${esc(x.shipId)}">Shipment Returned</button>` : ''}
+      ${supportOn() ? `<button class="btn btn-ghost btn-sm" data-act="support" data-ship="${esc(x.shipId)}">Ask for Help</button>` : ''}
     </div>
   </details>`;
 }
@@ -26756,9 +27426,10 @@ function shipEditModal(id){
           ${regionsList().filter(r=>r.regionId!==x.fromRegion)
             .map(r=>`<option value="${esc(r.regionId)}" ${r.regionId===x.toRegion?'selected':''}>${esc(r.name)}</option>`).join('')}
         </select></div>
+      ${x.mode==='shipping' || RCV_ON ? `
+        <div class="field rcv-f"><label>Devotee Receiving the Books</label><input id="seRecv" type="text" maxlength="80" ${RCV_ON ? 'list="ppList" autocomplete="off"' : ''} value="${esc(x.receiver||'')}">${RCV_ON ? '<div class="hint rcv-st" data-rcvst></div>' : ''}</div>
+        <div class="field"><label>Receiving Devotee's Phone Number</label><input id="seRecvPh" type="tel" value="${esc(x.receiverPhone||'')}"></div>` : ''}
       ${x.mode==='shipping' ? `
-        <div class="field"><label>Devotee Receiving the Books</label><input id="seRecv" type="text" value="${esc(x.receiver||'')}"></div>
-        <div class="field"><label>Receiving Devotee's Phone Number</label><input id="seRecvPh" type="tel" value="${esc(x.receiverPhone||'')}"></div>
         <div class="field"><label>Tracking number</label><input id="seTracking" type="text" value="${esc(x.tracking)}"></div>
         <div class="field"><label>Tracking website</label><input id="seUrl" type="url" value="${esc(x.trackingUrl)}"></div>`
       : `
@@ -26775,9 +27446,10 @@ function shipEditModal(id){
   $('#seSave').addEventListener('click',async ()=>{
     const payload = {action:'editShipment', shipId:id, toRegion:$('#seTo').value,
                      eta:$('#seEta').value, note:$('#seNote').value.trim()};
-    if(x.mode==='shipping'){ payload.tracking=$('#seTracking').value.trim(); payload.trackingUrl=$('#seUrl').value.trim();
-      payload.receiver=$('#seRecv').value.trim(); payload.receiverPhone=$('#seRecvPh').value.trim(); }
+    if(x.mode==='shipping'){ payload.tracking=$('#seTracking').value.trim(); payload.trackingUrl=$('#seUrl').value.trim(); }
     else { payload.carrier=$('#seCarrier').value.trim(); payload.phone=$('#sePhone').value.trim(); }
+    if($('#seRecv')){ payload.receiver=$('#seRecv').value.trim(); payload.receiverPhone=$('#seRecvPh').value.trim();
+      if(RCV_ON){ await peopleDirLoad(); payload.receiverId = rcvIdOf(payload.receiver); } }
     if($('#seOrigin')) payload.origin = $('#seOrigin').value.trim();
     if(await commitSync(payload,'Shipment updated')) shipmentsModal();
   });
@@ -27837,7 +28509,8 @@ function transferStockModal(opts){
   openModal(`
     ${mHead(split ? 'Sub-Warehouses' : 'Transfer Existing Stock')}
     <div class="m-body sp${split ? ' xf-split' : ''}">
-      ${split ? `<div class="hint">Split the stock on this warehouse's shelf into sub-warehouses, each kept by a devotee. Name each one and type how many of each book goes there. Once made, they can be chosen as a destination any time books move, and when books come back from events (Reconcile).</div>` : ''}
+      ${split ? `<div class="hint">Split the stock on this warehouse's shelf into sub-warehouses, each kept by a devotee. Name each one and type how many of each book goes there. Once made, they can be chosen as a destination any time books move, and when books come back from events (Reconcile).</div>
+        <div class="warn sw-first">There must be books in stock before you can transfer them into sub-warehouses. If you have books in transit, please wait until you accept the original inventory.</div>` : ''}
       <div class="xf-return"><button type="button" class="btn btn-ghost btn-sm" id="xfIn">⬇ Transfer In</button>
         <button type="button" class="btn btn-ghost btn-sm" id="xfOut">⬆ Transfer Out</button>
         <button type="button" class="btn btn-gold btn-sm" id="xfReturn">↩ Return all to warehouse</button>
@@ -28028,7 +28701,7 @@ function transferStockModal(opts){
     restoreTyped();
     bindTop();
     shipAskBind('xf');
-    if(travel==='travel' && asksTravel(k)) syncCourier();
+    if(travel==='travel' && asksTravel(k)){ syncCourier(); cpsDraw(); }
     const pk = $('#xfPack'); if(pk) pk.addEventListener('change', ()=>{ pack = pk.value; draw(); });
     if(boxing && pack==='boxes') boxEditor($('#xfBoxes'), boxRows, books(sources()), xfFromBoxes);
     if(returnAll && (k==='store' || k==='season') && document.querySelector('#xfBody .xf-in[data-src]')){
@@ -28070,11 +28743,12 @@ function transferStockModal(opts){
       <div id="xfDevotee" class="sp-group">
         <div class="field"><label>Name of Devotee Courier</label><input type="text" data-k="carrier" data-ct="name" data-ctg="xc" list="ctList" autocomplete="off" placeholder="Narada Muni"></div>
         <div class="field"><label>WhatsApp Number</label><input type="tel" data-k="phone" data-ct="phone" data-ctg="xc" placeholder="+11081728108"></div>
+        ${RCV_ON ? `<div id="xfCps"></div><div class="xf-cpadd"><button type="button" class="btn btn-ghost btn-sm" id="xfCpAdd">＋ Add another courier</button></div>` : ''}
         <div class="field"><label>Expected Arrival (if known)</label><input type="date" data-k="etaD"></div>
       </div>
+      ${RCV_ON ? rcvHTML('xr') : ''}
       <div id="xfShipping" class="sp-group" hidden>
-        <div class="field"><label>Devotee Receiving the Books</label><input type="text" data-k="receiver" data-ct="name" data-ctg="xr" list="ctList" autocomplete="off" placeholder="Name"></div>
-        <div class="field"><label>Receiving Devotee's Phone Number</label><input type="tel" data-k="receiverPhone" data-ct="phone" data-ctg="xr" placeholder="+11081728108"></div>
+        ${RCV_ON ? '' : rcvHTML('xr')}
         <div class="field"><label>Tracking Number</label><input type="text" data-k="tracking"></div>
         <div class="field"><label>Tracking Website</label><input type="url" data-k="trackingUrl" placeholder="https://…"></div>
         <div class="field"><label>Expected Arrival (Please fill when known)</label><input type="date" data-k="etaS"></div>
@@ -28086,6 +28760,42 @@ function transferStockModal(opts){
     const c = $('#xfCourier'); if(!c) return;
     $('#xfDevotee').hidden = c.value!=='devotee';
     $('#xfShipping').hidden = c.value!=='shipping';
+  }
+  /* More couriers (b455, practice; Gita, 17 Dec: "At the 'transfer stock' level, I need to be able to add
+     couriers from the first protocol."). Each one added says how many of each title they carry; the first
+     courier carries the rest. They become the batch's Carriers list, each with a tick box on arrival. */
+  const cps = [];
+  function cpMoving(){
+    const t = {};
+    document.querySelectorAll('#xfBody .xf-in').forEach(i=>{ const q = val(i); if(q>0) t[i.dataset.book] = (t[i.dataset.book]||0) + q; });
+    return t;
+  }
+  const cpName = id => ((bookById(id) || ((fromCtx && fromCtx.st.books)||[]).find(b=>b.id===id) || {}).name || 'a title');
+  function cpRest(mv){
+    const r = {};
+    Object.keys(mv).forEach(id=>{ r[id] = mv[id] - cps.reduce((n,c)=>n + (Number(c.items[id])||0), 0); });
+    return r;
+  }
+  function cpsDraw(){
+    const box = $('#xfCps'); if(!box) return;
+    const mv = cpMoving(), ids = Object.keys(mv);
+    box.innerHTML = cps.map((c,i)=>`<div class="cp-box xf-cp" data-cpi="${i}">
+        <div class="cp-top"><input class="cp-nm" type="text" data-cpf="carrier" placeholder="Courier ${i+2}’s name" maxlength="80" list="ctList" autocomplete="off" value="${esc(c.carrier)}">
+          <input class="cp-ph" type="tel" data-cpf="phone" placeholder="WhatsApp" value="${esc(c.phone)}">
+          <button class="btn btn-ghost btn-sm cp-del" type="button" data-cpdel="${i}" aria-label="Remove this courier">✕</button></div>
+        ${ids.length ? `<div class="sq-list">${ids.map(id=>`<div class="sq-row"><span class="sq-name">${esc(cpName(id))}</span>
+          <input type="number" class="sq-q" min="0" inputmode="numeric" data-cpb="${esc(id)}" value="${Number(c.items[id])||''}" placeholder="0"></div>`).join('')}</div>`
+          : '<div class="hint">Type the numbers to move below; then say here how many of each this courier carries.</div>'}
+      </div>`).join('') + (cps.length ? '<div class="hint xf-cprest" id="xfCpRest"></div>' : '');
+    cpRestDraw();
+  }
+  function cpRestDraw(){
+    const el = $('#xfCpRest'); if(!el) return;
+    const mv = cpMoving(), r = cpRest(mv), ids = Object.keys(mv).filter(id=>r[id]>0);
+    const who = ((document.querySelector('#xfBody [data-k="carrier"]')||{}).value||'').trim() || 'The first courier';
+    const over = Object.keys(r).filter(id=>r[id]<0);
+    el.innerHTML = over.length ? `<span class="err-t">More ${esc(over.map(cpName).join(', '))} given to couriers than are being sent.</span>`
+      : `${esc(who)} carries the rest: ${ids.length ? esc(ids.map(id=>cpName(id)+' × '+r[id]).join(' · ')) : 'nothing'}.`;
   }
 
   /* Several titles at once (b334, Gita): the same box as Add Stock's, with
@@ -28310,7 +29020,20 @@ function transferStockModal(opts){
   }
 
   const body = $('#xfBody');
-  body.addEventListener('input', e=>{ if(e.target.closest('.xf-in')) recalc(); });
+  body.addEventListener('input', e=>{
+    if(e.target.closest('.xf-in')){ recalc(); if(cps.length) cpsDraw(); }
+    const cb = e.target.closest('.xf-cp');
+    if(cb){ const c = cps[Number(cb.dataset.cpi)]; if(c){
+      if(e.target.dataset.cpb) c.items[e.target.dataset.cpb] = Math.max(0, Math.round(Number(e.target.value)||0));
+      else if(e.target.dataset.cpf) c[e.target.dataset.cpf] = e.target.value; }
+      cpRestDraw(); }
+    if(e.target.dataset && e.target.dataset.k==='carrier') cpRestDraw();
+  });
+  body.addEventListener('click', e=>{
+    if(e.target.closest('#xfCpAdd')){ cps.push({carrier:'', phone:'', items:{}}); cpsDraw();
+      const n = document.querySelector(`#xfCps .xf-cp[data-cpi="${cps.length-1}"] .cp-nm`); if(n) n.focus(); return; }
+    const d = e.target.closest('[data-cpdel]'); if(d){ cps.splice(Number(d.dataset.cpdel), 1); cpsDraw(); }
+  });
   body.addEventListener('change', e=>{
     if(e.target.id==='xfCourier') syncCourier();
     if(e.target.id==='xfCsv'){
@@ -28372,6 +29095,15 @@ function transferStockModal(opts){
     }
     if(travel==='travel' && asksTravel(k) && v('courier')!=='shipping' && !v('carrier'))
       return err('Who is bringing them? Enter the devotee’s name.');
+    // b455: more couriers, each with a name, and no more of a title than is being sent.
+    let parts = [];
+    if(travel==='travel' && asksTravel(k) && v('courier')!=='shipping' && cps.length){
+      if(cps.some(c=>!c.carrier.trim())) return err('Give each courier a name.');
+      const mv = cpMoving(), r = cpRest(mv), over = Object.keys(r).filter(id=>r[id]<0);
+      if(over.length) return err('More ' + over.map(cpName).join(', ') + ' given to couriers than are being sent.');
+      const it = o => { const x = {}; Object.keys(o).forEach(id=>{ if(o[id]>0 && mv[id]) x[id] = o[id]; }); return x; };
+      parts = [{carrier:v('carrier'), phone:v('phone'), items:it(r)}].concat(cps.map(c=>({carrier:c.carrier.trim(), phone:c.phone.trim(), items:it(c.items)})));
+    }
     const ship = shipAskRead('xf');
     if(ship.err) return err(ship.err);
     // The count reminder already came with "Transfer everything"; this is the last check.
@@ -28391,7 +29123,8 @@ function transferStockModal(opts){
         fromLoc:f.loc, shipId, season, note, items, boxes,
         carrier: mode==='devotee' ? v('carrier') : '', phone: mode==='devotee' ? v('phone') : '',
         tracking: mode==='shipping' ? v('tracking') : '', trackingUrl: mode==='shipping' ? v('trackingUrl') : '',
-        receiver: mode==='shipping' ? v('receiver') : '', receiverPhone: mode==='shipping' ? v('receiverPhone') : '',
+        receiver: mode==='shipping' || RCV_ON ? v('receiver') : '', receiverPhone: mode==='shipping' || RCV_ON ? v('receiverPhone') : '',
+        receiverId: rcvIdOf(v('receiver')), parts,
         eta: mode==='devotee' ? v('etaD') : v('etaS')};
       commit(payload, fromHere ? st=>{
         items.forEach(it=>invAdd(st, it.fromLoc, it.bookId, -it.qty));
@@ -28399,8 +29132,8 @@ function transferStockModal(opts){
           const manifest={}; items.forEach(it=>{ manifest[it.bookId]=(manifest[it.bookId]||0)+it.qty; });
           (st.shipments=st.shipments||[]).push({shipId, fromRegion:f.regionId, toRegion:t.regionId, toLoc:t.loc,
             mode, carrier:payload.carrier, phone:payload.phone, tracking:payload.tracking,
-            trackingUrl:payload.trackingUrl, receiver:payload.receiver, receiverPhone:payload.receiverPhone, boxes:payload.boxes||[], eta:payload.eta, note, status:'IN_TRANSIT',
-            createdAt:new Date().toISOString(), arrivedAt:'', manifest, origin:''});
+            trackingUrl:payload.trackingUrl, receiver:payload.receiver, receiverPhone:payload.receiverPhone, receiverId:payload.receiverId, boxes:payload.boxes||[], eta:payload.eta, note, status:'IN_TRANSIT',
+            createdAt:new Date().toISOString(), arrivedAt:'', manifest, origin:'', parts:parts.map((p,i)=>Object.assign({id:'cpx'+i, at:'', by:''}, p))});
           items.forEach(it=>invAdd(st, shipId, it.bookId, it.qty));
         }
       } : ()=>{}, 'In transit to '+placeLabel(t));
@@ -29317,7 +30050,7 @@ const GS_ALSO = {
   cash:'cash money tracker tracking track', costs:'costs expenses spending bills', paytypes:'payment types upi zelle paypal', prices:'prices price pricing currency currencies exchange',
   addstock:'add stock books printer new', xfer:'transfer move stock books send',
   partners:'consignment partner group', bookdisplay:'books titles display show hide order', bookorder:'books titles order season arrange shared', mytodoadd:'to do todo task reminder note my own add', curshow:'currencies currency prices show how many cards sell', curopts:'currency currencies options prominent totals show how many cards sell',
-  reorder:'order sort arrange location seasons regions events', seasonedit:'rename season', editregion:'rename region prices currencies',
+  placeedit:'edit location rename name dates order sort arrange move seasons regions events', seasonedit:'rename season', editregion:'rename region prices currencies',
   closehere:'close finish', reopenhere:'reopen open', seasonclose:'close season', seasonreopen:'reopen season',
   renameevent:'rename event', viewmode:'list view cards', refresh:'refresh reload', syncsheet:'sync sheet spreadsheet'
 };
@@ -29603,6 +30336,10 @@ document.addEventListener('click',e=>{
   if(a==='loc'){ const L=t.dataset.loc; goTo(isWarehouseLoc(L)?'region':'event', isWarehouseLoc(L)?regionOfLoc(L):L); return; }
   if(a==='streqfill' || a==='ntfill'){ const n = noteByKey(t.dataset.key); if(n) noteFill(n); return; }
   if(a==='ntdeny'){ const n = noteByKey(t.dataset.key); if(n) noteDeny(n); return; }
+  if(a==='ntpass'){ const n = noteByKey(t.dataset.key); if(n) supportPass(n); return; }
+  if(a==='ntrecv'){ const n = noteByKey(t.dataset.key); if(n) receiveAsReceiver(n); return; }
+  if(a==='supwd'){ supportWithdraw(t.dataset.id); return; }
+  if(a==='support'){ supportModal(supportCtx(t)); return; }
   if(a==='streqmod'){ const n = noteByKey(t.dataset.key); if(n) stockReqModify(n); return; }
   if(a==='ntmod'){ const n = noteByKey(t.dataset.key); if(n){ MYEX.on = false; expensesModal(n.id); } return; }
   if(a==='reloadapp'){ location.reload(); return; }   // b433: the Home Screen app has no browser refresh
@@ -29769,7 +30506,8 @@ document.addEventListener('click',e=>{
     commitSync({action:'reopenSeason', seasonId:STATE.activeSeason}, 'Season reopened').then(ok=>{ if(ok) pull(); });
     return;
   }
-  if(a==='reorder'){ reorderModal(t.dataset.kind || (CUR_LEVEL==='season' || isHQ() ? 'region' : 'event')); return; }
+  if(a==='reorder'){ placeEditModal(); return; }   // b456: the order is in Edit Location
+  if(a==='reorderold'){ reorderModal(t.dataset.kind || (CUR_LEVEL==='season' || isHQ() ? 'region' : 'event')); return; }
   if(a==='partners'){ partnersModal(); return; }
   if(a==='conpay'){ partnerPayModal(t.dataset.id, t.dataset.method); return; }
   if(a==='conbook'){ partnerBookModal(t.dataset.id, t.dataset.book||''); return; }

@@ -250,7 +250,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b454';
+var SERVER_BUILD = 'b458';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1177,6 +1177,9 @@ function handle(e) {
         case 'setFulfilBy':      result = doSetFulfilBy(params, who); break;
         case 'stockRequest':     result = doStockRequest(params, who); break;
         case 'stockRequestSet':  result = doStockRequestSet(params, who); break;
+        case 'supportRequest':   result = doSupportRequest(params, who); break;
+        case 'supportSet':       result = doSupportSet(params, who); break;
+        case 'instSet':          result = doInstSet(params, who); break;
         case 'fulfilRemote':     result = doFulfilRemote(params, who); break;
         case 'transferExternal':  doTransferExternal(params);  break;
         case 'editSale':         doEditSale(params);         break;
@@ -1186,6 +1189,8 @@ function handle(e) {
         case 'giveChange':       doGiveChange(params);       break;
         case 'handoverCash':     doHandoverCash(params, who); break;
         case 'handoverAnswer':   doHandoverAnswer(params, who); break;
+        case 'handoverSort':     result = doHandoverSort(params, who); break;
+        case 'reconOwner':       doReconOwner(params, who); break;
         case 'mismatchAnswer':   result = doMismatchAnswer(params, who); break;
         case 'closeCount':       result = doCloseCount(params, who); break;
         case 'reconPay':         doReconPay(params);         break;
@@ -1409,6 +1414,7 @@ function scopedStateBuild_(who) {
   if (full.handovers) full.handovers = full.handovers.filter(function (h) { return mine[String(h.location)]; });
   if (full.mismatches) full.mismatches = full.mismatches.filter(function (m) { return mine[String(m.location)]; });
   if (full.stockReqs) full.stockReqs = full.stockReqs.filter(function (r) { return mine[String(r.location)] || (!isSeller && !!myRegs[r.toRegion]); });
+  if (full.instPlans) full.instPlans = full.instPlans.filter(function (r) { return mine[String(r.location)]; });
   if (full.eventPrices) Object.keys(full.eventPrices).forEach(function (e) { if (!mine[e]) delete full.eventPrices[e]; });
   var drafts = {};
   Object.keys(full.closeDrafts || {}).forEach(function (k) {
@@ -1499,6 +1505,7 @@ function scopeToSeason_(st) {
   if (st.handovers) st.handovers = st.handovers.filter(function (h) { return mine[String(h.location)]; });
   if (st.mismatches) st.mismatches = st.mismatches.filter(function (m) { return mine[String(m.location)]; });
   if (st.stockReqs) st.stockReqs = st.stockReqs.filter(function (r) { return mine[String(r.location)] || regionOk[r.toRegion]; });
+  if (st.instPlans) st.instPlans = st.instPlans.filter(function (r) { return mine[String(r.location)]; });
   // Requests this season's regions were asked to fulfill, wherever they came from.
   st.remote = (st.remote || []).filter(function (x) { return regionOk[String(x.fulfilBy)]; });
   /* Change follows the money, so it can be sitting with a coordinator rather
@@ -1922,7 +1929,7 @@ var MUTATING_ACTIONS = {
 var SETTLING_ACTIONS = {
   markPaid:1, giveChange:1, markDelivered:1, markDeliveredBundle:1, settle:1, deliver:1,
   // Reconciling a Count at Close (b359): explaining what is already there.
-  reconPay:1, reconFix:1, reconNote:1, reconFileDel:1
+  reconPay:1, reconFix:1, reconNote:1, reconFileDel:1, handoverSort:1, reconOwner:1
 };
 
 /* Still open business on one sale (b338, Gita: "The event is closed, but
@@ -2789,6 +2796,11 @@ function doSendShipment(p) {
   dbAddCols_('_shipments', ['toLoc']);
   // b356 (Gita): who receives a shipping company's books, and the boxes they travel in.
   dbAddCols_('_shipments', ['receiver', 'receiverPhone', 'boxes']);
+  /* b455 (Gita 17 Dec): a receiver for every batch that travels, picked from the people in the app
+     (receiverId = their sign-in) or typed in; and who sent it, so a support request about it goes to them. */
+  var rcvId = String(p.receiverId || '').trim().toLowerCase().slice(0, 200);
+  if (rcvId && !/^[^@\s]+@[^@\s]+$/.test(rcvId)) rcvId = '';
+  if (rcvId || _meEmail) dbAddCols_('_shipments', ['receiverId', 'sentBy', 'sentById']);
   var rowS = { shipId: shipId, fromRegion: fromRegion, toRegion: toRegion, mode: mode,
     receiver: String(p.receiver || '').trim().slice(0, 80), receiverPhone: String(p.receiverPhone || '').trim().slice(0, 40),
     boxes: shipBoxesClean_(p.boxes),
@@ -2797,6 +2809,12 @@ function doSendShipment(p) {
     eta: p.eta ? new Date(p.eta) : '', note: String(p.note || '').trim(),
     status: 'IN_TRANSIT', createdAt: new Date(), arrivedAt: '', manifest: JSON.stringify(manifest),
     origin: String(p.origin || '').trim(), toLoc: toLoc };
+  if (rcvId) rowS.receiverId = rcvId;
+  if (_meEmail) { rowS.sentById = String(_meEmail).toLowerCase(); rowS.sentBy = String(_cashBy || '').slice(0, 60); }
+  /* Several couriers named in the first window (b455, Gita: "add couriers from the first protocol"):
+     the same list the Carriers window keeps, each with the books they carry. */
+  var cps = shipPartsClean_(p.parts, manifest);
+  if (cps.length) { dbAddCols_('_shipments', ['parts']); rowS.parts = JSON.stringify(cps); }
   dbInsert_('_shipments', rowS);
 
   items.forEach(function (it) {
@@ -3030,12 +3048,14 @@ function doEditShipment(p) {
   var id = String(p.shipId || '');
   var oldTo = '';
   if (p.receiver !== undefined || p.receiverPhone !== undefined) dbAddCols_('_shipments', ['receiver', 'receiverPhone']);
+  if (p.receiverId !== undefined) dbAddCols_('_shipments', ['receiverId']);
   var found = dbUpdate_('_shipments', { shipId: id }, function (o) {
     var set = {};
     // Where outside books came from is typed in, so a typo can be put right.
     ['carrier','phone','tracking','trackingUrl','note','origin','receiver','receiverPhone'].forEach(function (f) {
       if (p[f] !== undefined) set[f] = String(p[f]).trim();
     });
+    if (p.receiverId !== undefined) { var ri = String(p.receiverId || '').trim().toLowerCase(); set.receiverId = /^[^@\s]+@[^@\s]+$/.test(ri) ? ri : ''; }
     if (p.eta !== undefined) set.eta = p.eta ? new Date(p.eta) : '';
     // Plans change on the road — a batch bound for Croatia may end up meeting
     // the tour in London instead. The books are already in the shipment, so
@@ -3098,6 +3118,63 @@ function doSetShipParts(p) {
   dbAddCols_('_shipments', ['parts']);
   dbUpdate_('_shipments', { shipId: id }, { parts: parts.length ? JSON.stringify(parts) : '' });
   markDirtyRegions_([ship.fromRegion, ship.toRegion]);
+}
+
+/* Couriers given in the transfer window itself (b455): [{carrier, phone, items}], each title's
+   copies no more than the batch holds. Fewer than two couriers is no list (the one courier is the batch's own). */
+function shipPartsClean_(list, manifest) {
+  if (!Array.isArray(list) || list.length < 2) return [];
+  var sum = {};
+  var out = list.slice(0, 20).map(function (x, i) {
+    var items = {};
+    Object.keys((x && x.items) || {}).forEach(function (b) {
+      var q = Math.max(0, Math.round(Number(x.items[b]) || 0)); b = String(b).slice(0, 60);
+      if (q > 0 && manifest[b]) { items[b] = q; sum[b] = (sum[b] || 0) + q; }
+    });
+    return { id: 'cp' + i + '_' + Utilities.getUuid().slice(0, 6), carrier: String((x && x.carrier) || '').trim().slice(0, 80),
+             phone: String((x && x.phone) || '').trim().slice(0, 40), items: items, at: '', by: '' };
+  }).filter(function (x) { return x.carrier; });
+  Object.keys(sum).forEach(function (b) {
+    if (sum[b] > manifest[b]) throw new Error('More copies of ' + bookName_(b) + ' are given to couriers (' + sum[b] + ') than are being sent (' + manifest[b] + ').');
+  });
+  return out.length >= 2 ? out : [];
+}
+
+/* The person a batch was given to receive (b455): by their sign-in, or (typed in before they joined
+   the app) by their name, so someone who registers later still finds it on their To Do. */
+function isShipReceiver_(x, email, name) {
+  if (!x) return false;
+  email = String(email || '').toLowerCase();
+  if (x.receiverId) return !!email && x.receiverId === email;
+  var f = function (t) { return String(t || '').toLowerCase().replace(/\s+/g, ' ').trim(); };
+  return !!x.receiver && !!f(name) && f(x.receiver) === f(name);
+}
+/* What a person has been given to receive (b455, Gita: "When XXX books arrive from Delhi, count them,
+   and then mark them as received."). Read only. */
+function receiverNotices_(email, name) {
+  var onShip = {}, left = {};
+  objectsOf_('_inventory').forEach(function (i) {
+    var l = String(i.location), q = Number(i.qty) || 0;
+    onShip[l] = (onShip[l] || 0) + q;
+    if (q > 0) (left[l] = left[l] || {})[String(i.bookId)] = q;
+  });
+  var out = [];
+  shipmentsAll_().forEach(function (x) {
+    if (x.status === 'ARRIVED' || !(onShip[x.shipId] > 0) || !isShipReceiver_(x, email, name)) return;
+    var to = regionById_(x.toRegion); if (!to) return;
+    var loc = x.toLoc || to.whLoc, n = onShip[x.shipId];
+    var from = x.fromRegion === OUTSIDE_ORIGIN ? (x.origin || '') : ((regionById_(x.fromRegion) || {}).name || '');
+    var t = x.createdAt ? new Date(x.createdAt).getTime() : 0;
+    var items = left[x.shipId] || {};
+    var lines = Object.keys(items).map(function (b) { return bookName_(b) + ' × ' + items[b]; });
+    lines.push('To: ' + placePath_(loc));
+    if (x.carrier) lines.push('Courier: ' + x.carrier + (x.phone ? ' ' + x.phone : ''));
+    if (x.sentBy) lines.push('Sent by: ' + x.sentBy);
+    out.push({ key: 'rcv:' + x.shipId, group: 'todo', kind: 'receive', loc: loc, at: isNaN(t) ? 0 : t, id: x.shipId, items: items,
+      season: to.seasonId || '', region: x.toRegion, event: loc !== to.whLoc ? loc : '', place: placePath_(loc), lines: lines,
+      text: 'When ' + n + (n === 1 ? ' book arrives' : ' books arrive') + (from ? ' from ' + from : '') + ', count them, and then mark them as received.' });
+  });
+  return out;
 }
 
 /* Receive some or all of a shipment. Anything not received stays in transit,
@@ -3214,6 +3291,8 @@ var SELLER_ACTIONS = {
   getState:1, ping:1, orgSave:1, giveChange:1,
   // Cash handed from a seller to their Event Lead; who may confirm is checked inside (b223).
   handoverCash:1, handoverAnswer:1,
+  // b457: a flagged handover marked sorted, and who reconciles a place (checked inside).
+  handoverSort:1, reconOwner:1,
   sell:1, sellBundle:1, donate:1,
   editSale:1, editBundle:1, deleteSale:1,
   // The name, phone and notes on a sale, even at a closed place (b322).
@@ -3222,7 +3301,9 @@ var SELLER_ACTIONS = {
   // The sales team counts the money and answers the gaps (b359, checked inside).
   reconPay:1, reconFix:1, reconFileDel:1,
   // Requests for more stock, up the hierarchy only (b382, checked inside).
-  stockRequest:1, stockRequestSet:1
+  stockRequest:1, stockRequestSet:1,
+  // Installments and payment reminders on a sale still owed (b455, checked inside).
+  instSet:1
 };
 var COORD_EXTRA = {
   // Set Opening Stock (b376), at their own places; checked in assertAllowed_.
@@ -3378,7 +3459,13 @@ function assertCashAllowed_(who, action, params, allowed) {
    Finance"): wording, menus, sections, links' keys, spreadsheets, merging
    payment types. Everything else on the sales side works as for Universal. */
 var ALL_SALES_NOT = { saveLabel: 1, setMenuOrder: 1, setSections: 1, setKey: 1, mergePayType: 1,
-  syncSheets: 1, setDriveFolder: 1, descriptionsSheet: 1, setSeasonFolder: 1, driveMap: 1 };
+  syncSheets: 1, setDriveFolder: 1, descriptionsSheet: 1, setSeasonFolder: 1, driveMap: 1,
+  // b458 (Gita): the order of the books is Universal's.
+  reorderBooks: 1 };
+/* App Development (b458, Gita: "App Developer will have access to the app developer menu"):
+   Edit Wording and Reorganize Menu, for App Developers. The Cloudflare server says who is one
+   (appDev on the trusted who); Google and the tests, which never say, are left as they were. */
+var APP_DEV_ONLY = { saveLabel: 1, setMenuOrder: 1 };
 
 /* The Inventory role (b360, Gita: "Inventory team can enter the books to be
    transferred back to the warehouse. In fact, they won't be able to see the
@@ -3392,10 +3479,23 @@ var INVENTORY_ACTIONS = { getState:1, ping:1, transferBulk:1, transferMulti:1, r
 
 /** Throws unless this role may run this action against this location. */
 function assertAllowed_(who, action, params) {
+  /* b455: the person a batch was given to receive marks it received, wherever their own roles are.
+     Only onto the place it was sent to. */
+  if (action === 'receiveShipment' && _meEmail) {
+    var rsh = shipmentById_(String(params.shipId || ''));
+    if (rsh && isShipReceiver_(rsh, _meEmail, _cashBy)) {
+      var rto = regionById_(rsh.toRegion);
+      params.toLoc = rsh.toLoc || (rto ? rto.whLoc : '');
+      return;
+    }
+  }
+  // b455: anyone signed in may ask for support, and answer what was asked of them (checked inside).
+  if ((action === 'supportRequest' || action === 'supportSet') && _meEmail) return;
   if (who.inventory && !INVENTORY_ACTIONS[action]) throw new Error('The Inventory role looks after the books only.');
   if (who.role === 'admin') {
     // All Sales (b354): every sales level, but not Universal's own setup.
     if (who.allSales && ALL_SALES_NOT[action]) throw new Error('That is for Universal only.');
+    if (who.appDev === false && APP_DEV_ONLY[action]) throw new Error('That is for App Developers only.');
     return;
   }
   if (who.role === 'invalid') {
@@ -4363,6 +4463,8 @@ function shipmentsAll_() {
                parts: bcList_(x.parts),
                // b356: who receives a shipping company's books; the itemized boxes (practice).
                receiver: String(x.receiver || ''), receiverPhone: String(x.receiverPhone || ''),
+               receiverId: String(x.receiverId || '').toLowerCase(),          // b455: the receiver's sign-in, when picked from the app's people
+               sentBy: String(x.sentBy || ''), sentById: String(x.sentById || '').toLowerCase(),
                boxes: bcList_(x.boxes) };
     });
 }
@@ -4423,7 +4525,7 @@ var TABLE_KEYS_ = {
   _holders: ['holderId'], _shipments: ['shipId'], _regions: ['regionId'],
   _seasons: ['seasonId'], _prices: ['regionId', 'bookId', 'cur'], _events: ['eventId'],
   _inventory: ['location', 'bookId'], _sales: ['saleId'], _cash: ['id'], _org: ['id'],
-  _stockmoves: ['id'], _activity: ['id'], _handovers: ['id'], _mismatches: ['id'], _recon: ['id'], _stockreqs: ['id'],
+  _stockmoves: ['id'], _activity: ['id'], _handovers: ['id'], _mismatches: ['id'], _recon: ['id'], _stockreqs: ['id'], _support: ['id'], _instplans: ['id'],
   _expenses: ['id']          // b238: kept by the server (server/src/expenses.js), never written here
 };
 
@@ -5266,6 +5368,8 @@ function readState() {
     shipments: shipmentsAll_(),
     // Requests for more stock (b382).
     stockReqs: stockReqsAll_(),
+    // Installment plans and payment reminders (b455).
+    instPlans: instPlansAll_(),
     partners: partnersAll_().map(function (pt) {
       var t = partnerTally_(pt.partnerId);
       var o = { partnerId: pt.partnerId, regionId: pt.regionId, name: pt.name, note: pt.note,
@@ -7979,8 +8083,12 @@ function menuOrder_() {
 function doSetMenuOrder(p) {
   var key = function (x) { return String(x || '').replace(/[^a-z0-9_]/gi, '').slice(0, 40); };
   var o = p.order || null;
-  if (!o || !o.sections) { setMeta_('menuOrder', ''); return null; }
+  if (!o || (!o.sections && !(o.hidden && o.hidden.length))) { setMeta_('menuOrder', ''); return null; }
   var out = { sections: [], items: {} };
+  // b458 (Gita): items hidden from the menu for now (kept for the future), for everyone.
+  var hid = [];
+  (o.hidden || []).slice(0, 80).forEach(function (a) { a = key(a); if (a && a !== 'menuorder' && hid.indexOf(a) < 0) hid.push(a); });
+  if (hid.length) out.hidden = hid;
   (o.sections || []).slice(0, 40).forEach(function (k) { k = key(k); if (k && out.sections.indexOf(k) < 0) out.sections.push(k); });
   var seen = {};
   Object.keys(o.items || {}).slice(0, 40).forEach(function (sk) {
@@ -8817,7 +8925,8 @@ function doGiveChange(p) {
    they received it (or declines, if it never reached them). Nothing moves in
    the Cash Tracker — the cash was already the event's; this records which
    person has it, so a seller's "cash with me" goes down only once confirmed. */
-var HANDOVER_HEADERS = ['id','ts','location','fromId','fromName','toId','toName','amounts','status','answeredAt','answeredBy'];
+var HANDOVER_HEADERS = ['id','ts','location','fromId','fromName','toId','toName','amounts','status','answeredAt','answeredBy',
+                        'expected','flag','sortedBy','sortedAt'];
 function handoversAll_() {
   if (!dbHas_('_handovers')) return [];
   return objectsOf_('_handovers').filter(function (h) { return h && h.id; }).map(function (h) {
@@ -8826,8 +8935,32 @@ function handoversAll_() {
              fromId: String(h.fromId || ''), fromName: String(h.fromName || ''),
              toId: String(h.toId || ''), toName: String(h.toName || ''), amounts: a,
              status: String(h.status || 'waiting'), answeredAt: h.answeredAt ? dateText_(h.answeredAt) : '',
-             answeredBy: String(h.answeredBy || '') };
+             answeredBy: String(h.answeredBy || ''), expected: handoverExp_(h.expected), flag: String(h.flag || ''),
+             sortedBy: String(h.sortedBy || ''), sortedAt: h.sortedAt ? dateText_(h.sortedAt) : '' };
   });
+}
+function handoverExp_(v) {
+  if (!v) return null;
+  try { var o = JSON.parse(String(v)); return o && typeof o === 'object' ? o : null; } catch (e) { return null; }
+}
+function cleanAmounts_(o) {
+  var out = {};
+  Object.keys(o || {}).forEach(function (c) {
+    var n = Math.round((Number(o[c]) || 0) * 100) / 100;
+    if (n > 0 && /^[A-Z]{3}$/.test(c)) out[c] = n;
+  });
+  return out;
+}
+/* b457 (Gita 17 Dec: "If I'm a sales person, I type in the amount I have to
+   hand over, if it matches, then all good. If it doesn't match, it goes into my
+   sales lead's to-do list, and the data gets sent to the reconciliation
+   function"): the seller types what they hand over; the page sends what the
+   records say they hold. Any difference flags the handover ('mismatch'); the
+   seller is never stopped. */
+function handoverDiffers_(amounts, expected) {
+  if (!expected) return false;
+  var keys = {}; Object.keys(amounts).concat(Object.keys(expected)).forEach(function (c) { keys[c] = 1; });
+  return Object.keys(keys).some(function (c) { return Math.abs((Number(amounts[c]) || 0) - (Number(expected[c]) || 0)) >= 0.005; });
 }
 /* Does this request's role cover this place? (A link: its events or region.) */
 function whoCovers_(who, loc) {
@@ -8839,18 +8972,22 @@ function doHandoverCash(p, who) {
   var id = String(p.id || '').replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 40);
   if (!id) throw new Error('That handover has no name; try again.');
   if (!dbHas_('_handovers')) dbCreate_('_handovers', HANDOVER_HEADERS);
+  dbAddCols_('_handovers', HANDOVER_HEADERS);
   if (objectsOf_('_handovers').some(function (h) { return String(h.id) === id; })) return id;   // a resend
   var loc = placeOf_(p.location);
-  var amounts = {};
-  Object.keys(p.amounts || {}).forEach(function (c) {
-    var n = Math.round((Number(p.amounts[c]) || 0) * 100) / 100;
-    if (n > 0 && /^[A-Z]{3}$/.test(c)) amounts[c] = n;
-  });
+  var amounts = cleanAmounts_(p.amounts);
   if (!Object.keys(amounts).length) throw new Error('Enter how much cash you are handing over.');
+  var expected = p.expected && typeof p.expected === 'object' ? cleanAmounts_(p.expected) : null;
+  var flag = handoverDiffers_(amounts, expected) ? 'mismatch' : '';
+  /* b457 (Gita: "If the sales lead collected any cash, they can add this in
+     manually"): a lead's own cash goes into Reconcile as already received. */
+  var self = !!p.self;
+  if (self && !(who.role === 'admin' || who.role === 'coordinator' || who.eventLead)) throw new Error('Only a lead adds their own cash here.');
   // Allowed after the event closes, like settling a debt: the cash still has to change hands.
   dbInsert_('_handovers', { id: id, ts: new Date(), location: loc, fromId: _meEmail, fromName: _cashBy,
-    toId: String(p.toId || '').toLowerCase().slice(0, 120), toName: String(p.toName || '').slice(0, 40),
-    amounts: JSON.stringify(amounts), status: 'waiting', answeredAt: '', answeredBy: '' });
+    toId: self ? _meEmail : String(p.toId || '').toLowerCase().slice(0, 120), toName: self ? _cashBy : String(p.toName || '').slice(0, 40),
+    amounts: JSON.stringify(amounts), status: self ? 'received' : 'waiting', answeredAt: self ? new Date() : '', answeredBy: self ? _cashBy : '',
+    expected: expected ? JSON.stringify(expected) : '', flag: flag, sortedBy: '', sortedAt: '' });
   markDirty_(loc);
   return id;
 }
@@ -8867,6 +9004,46 @@ function doHandoverAnswer(p, who) {
   dbUpdate_('_handovers', { id: id }, { status: status, answeredAt: new Date(), answeredBy: _cashBy });
   markDirty_(h.location);
   return status;
+}
+/* Who is in charge of reconciling a place (b457, Gita: "We also need a way to
+   designate who is in charge of reconciliation for each event so that the
+   notifications go to the right person"): one _recon row of kind 'owner'
+   (byId = their email, by = their name). Nobody named = the lead the cash was
+   handed to. */
+function reconOwnerOf_(loc) {
+  var r = reconAll_().filter(function (x) { return x.location === String(loc) && x.kind === 'owner'; })[0];
+  return r && r.answer ? { email: String(r.answer).toLowerCase(), name: r.answeredBy } : null;
+}
+function mayLeadRecon_(who, loc) {
+  return who.role === 'admin' || ((who.role === 'coordinator' || who.eventLead) && whoCovers_(who, loc));
+}
+function doReconOwner(p, who) {
+  var loc = String(p.location || '');
+  if (!reconPlaceOk_(loc)) throw new Error('Reconcile is for an event or a region.');
+  if (!mayLeadRecon_(who, loc)) throw new Error('Only a lead here can choose who reconciles.');
+  var email = String(p.email || '').toLowerCase().slice(0, 120), name = String(p.name || '').slice(0, 60);
+  if (email && !/^[^@\s]+@[^@\s]+$/.test(email)) throw new Error('Choose a person from the list.');
+  reconEnsure_();
+  var row = reconAll_().filter(function (r) { return r.location === loc && r.kind === 'owner'; })[0];
+  var set = { answer: email, answeredBy: email ? name : '', answeredAt: new Date(), by: _cashBy, byId: _meEmail };
+  if (row) dbUpdate_('_recon', { id: row.id }, set);
+  else dbInsert_('_recon', [Object.assign({ id: reconId_(p.id), ts: new Date(), location: loc, kind: 'owner', bookId: '', ptype: '', cur: '',
+    expected: 0, counted: 0, status: 'done', note: '', dest: '', files: '' }, set)]);
+  markDirtyRegions_([regionOfLoc_(loc)]);
+}
+/* A flagged handover looked into (b457): off the To Do, still listed in Reconcile. */
+function doHandoverSort(p, who) {
+  var id = String(p.id || '');
+  var h = handoversAll_().filter(function (x) { return x.id === id; })[0];
+  if (!h) throw new Error('That handover is no longer listed.');
+  var owner = reconOwnerOf_(h.location);
+  if (!(mayLeadRecon_(who, h.location) || (owner && _meEmail && owner.email === _meEmail))) throw new Error('Only the person reconciling here can mark it sorted.');
+  var on = !(p.sorted === false || String(p.sorted) === 'false');
+  if (on && h.flag !== 'mismatch') return h.flag;
+  if (!on && h.flag !== 'sorted') return h.flag;
+  dbUpdate_('_handovers', { id: id }, on ? { flag: 'sorted', sortedBy: _cashBy, sortedAt: new Date() } : { flag: 'mismatch', sortedBy: '', sortedAt: '' });
+  markDirty_(h.location);
+  return on ? 'sorted' : 'mismatch';
 }
 
 function doMarkPaid(p) {
@@ -11191,6 +11368,26 @@ function describe_(action, p, result, moves, who) {
       if (sr.toRegion) regions[String(sr.toRegion)] = 1;
       break;
     }
+    case 'instSet': {
+      var ir = instRows_(p.id)[0] || {};
+      d = { text: (p.stopped ? 'Stopped the payment reminders for ' : 'Set the payment plan for ') + (ir.bookId ? bookName_(String(ir.bookId)) : 'a sale') + (ir.name ? ' for ' + ir.name : '') +
+                  (!p.stopped && (p.dates || []).length > 1 ? ': ' + p.dates.length + ' installments of ' + r2Text_(p.amt) + ' ' + p.cur : ''), undo: null };
+      if (ir.location) locs[String(ir.location)] = 1;
+      break;
+    }
+    case 'supportRequest': {
+      var su = supportAll_().filter(function (x) { return x.id === String(result || p.id || ''); })[0] || {};
+      d = { text: 'Asked ' + (su.toName || 'someone') + ' for help' + (su.catName ? ' (' + su.catName + ')' : '') + (su.text ? ': “' + su.text.slice(0, 120) + '”' : ''), undo: null };
+      if (su.loc) locs[String(su.loc)] = 1;
+      break;
+    }
+    case 'supportSet': {
+      var sv = supportAll_().filter(function (x) { return x.id === String(p.id || ''); })[0] || {};
+      var sverb = { done: 'Fulfilled', declined: 'Denied', withdrawn: 'Withdrew', passed: 'Passed on' }[String(p.status)] || 'Answered';
+      d = { text: sverb + ' a support request from ' + (sv.by || 'someone') + (sv.text ? ': “' + sv.text.slice(0, 120) + '”' : ''), undo: null };
+      if (sv.loc) locs[String(sv.loc)] = 1;
+      break;
+    }
     case 'fulfilRemote': {
       var fr = saleRowById_(p.remoteSaleId), fro = fr ? fr.o : {};
       d = { text: 'Fulfilled a pre-order for ' + placePath_(fro.location) + ': ' + bookName_(String(fro.bookId || '')) +
@@ -11349,6 +11546,8 @@ function describe_(action, p, result, moves, who) {
       d = { text: 'Count at Close at ' + locLabel_(p.location) + (p.dest === p.location ? ': books counted, kept there' : ': books forwarded to ' + locLabel_(p.dest)) +
                   (result && result.gaps ? ' (' + plural_(result.gaps, 'title') + ' to reconcile)' : ' (everything matched)') }; break;
     case 'reconPay': d = { text: 'Counted the money at ' + locLabel_(p.location) }; break;
+    case 'reconOwner': d = { text: (p.email ? 'Put ' + String(p.name || p.email) + ' in charge of reconciling ' : 'Cleared who reconciles ') + locLabel_(p.location) }; break;
+    case 'handoverSort': d = { text: (p.sorted === false ? 'Reopened' : 'Marked sorted') + ' a cash handover that did not match' }; break;
     case 'reconFileDel': d = { text: 'Deleted a screenshot from the money count at ' + locLabel_(p.location) }; break;
     case 'reconNote': d = { text: p.flag !== undefined ? (p.flag ? 'Flagged the reconciliation at ' : 'Removed the reconciliation flag at ') + locLabel_(p.location)
                   : 'Reconcile notes at ' + locLabel_(p.location) + ': “' + String(p.text || '').slice(0, 120) + '”' }; break;
@@ -12314,6 +12513,224 @@ function stockReqText_(r) {
   return parts.join(', ') + (r.note ? (parts.length ? ' — ' : '') + '“' + r.note + '”' : '');
 }
 
+/* ---- Installments and payment reminders (b455, practice first) -------------
+   Gita (17 Dec): "Need to have an installment option. (Pay off over the course of several
+   payments. Have automatic reminders to the person to pay via email.) This can activate under
+   'partial payment' or 'payment pending'. It should have 'Installment' - Duration, Payment Amount
+   Per Installment." And: "a way to collect email and to have automatic reminders sent to the
+   person when their payment is due … a field … listing the local contact's information (if
+   they're paying cash). Or there should be a way to send a QR code for payment."
+   One row per sale (or multi-book sale): the dates each payment is due, the amount of each, the
+   buyer's email, the local contact for cash, and a token for the payment page (pay.html), which
+   shows what is owed and the payment QR codes without signing in. Each reminder sent is one
+   small server setting (instSent:<id>), so nothing here is rewritten. */
+var INST_HEADERS = ['id','location','token','email','contact','contactPhone','amt','cur','dates','total','by','at','stopped'];
+function instPlansAll_() {
+  if (!dbHas_('_instplans')) return [];
+  return objectsOf_('_instplans').filter(function (r) { return r && r.id; }).map(function (r) {
+    var d = []; try { d = JSON.parse(String(r.dates || '[]')) || []; } catch (e) {}
+    return { id: String(r.id), location: String(r.location || ''), token: String(r.token || ''), email: String(r.email || ''),
+      contact: String(r.contact || ''), contactPhone: String(r.contactPhone || ''), amt: Number(r.amt) || 0, cur: String(r.cur || ''),
+      dates: d.map(String), total: Number(r.total) || 0, by: String(r.by || ''), stopped: truthyCell_(r.stopped) };
+  });
+}
+/* The rows of the sale a plan is for: one sale, or every book of a multi-book sale. */
+function instRows_(id) {
+  id = String(id || '');
+  return objectsOf_('_sales').filter(function (x) { return String(x.saleId) === id || (String(x.bundle || '') === id); });
+}
+/* What is still owed on it, in the plan's currency (0 once it is paid). */
+function instOwed_(rows, cur) {
+  var owed = 0;
+  rows.forEach(function (x) {
+    if (pendingFlag_(x)) eachLeg_(x, function (l) { if (String(l.cur) === cur) owed += Number(l.amt) || 0; });
+    else if (dueAmt_(x) > 0 && String(x.duecur || '') === cur) owed += dueAmt_(x);
+  });
+  return Math.round(owed * 100) / 100;
+}
+function doInstSet(p) {
+  var id = String(p.id || '').slice(0, 60);
+  var rows = instRows_(id);
+  if (!rows.length) throw new Error('That sale is no longer in the log.');
+  var loc = String(rows[0].location || '');
+  if (String(p.location || '') !== loc) throw new Error('That sale is at another place.');
+  var old = instPlansAll_().filter(function (x) { return x.id === id; })[0];
+  if (p.stopped) {
+    if (old) dbUpdate_('_instplans', firstOnly_({ id: id }), { stopped: true });
+    return id;
+  }
+  var email = String(p.email || '').trim().slice(0, 200);
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('That email address does not look right.');
+  var cur = String(p.cur || '').slice(0, 8);
+  var dates = (Array.isArray(p.dates) ? p.dates : []).slice(0, 60).map(function (d) { return String(d || '').slice(0, 10); })
+    .filter(function (d) { return /^\d{4}-\d{2}-\d{2}$/.test(d); }).sort();
+  var amt = Math.max(0, Math.round((Number(p.amt) || 0) * 100) / 100);
+  if (dates.length > 1 && !(amt > 0)) throw new Error('Type the amount of each installment.');
+  var vals = { id: id, location: loc, email: email, contact: String(p.contact || '').trim().slice(0, 80),
+    contactPhone: String(p.contactPhone || '').trim().slice(0, 40), amt: amt, cur: cur, dates: JSON.stringify(dates),
+    total: Math.max(0, Math.round((Number(p.total) || instOwed_(rows, cur)) * 100) / 100), by: String(_cashBy || '').slice(0, 60), stopped: false };
+  if (!dbHas_('_instplans')) dbCreate_('_instplans', INST_HEADERS);
+  dbAddCols_('_instplans', INST_HEADERS);
+  if (old) {
+    var set = {};
+    Object.keys(vals).forEach(function (k) { if (k !== 'id' && String(vals[k]) !== String(k === 'dates' ? JSON.stringify(old.dates) : old[k])) set[k] = vals[k]; });
+    if (Object.keys(set).length) dbUpdate_('_instplans', firstOnly_({ id: id }), set);   // only what changed
+  } else {
+    vals.token = Utilities.getUuid().replace(/-/g, '').slice(0, 20);
+    vals.at = new Date();
+    dbInsert_('_instplans', vals);
+  }
+  return id;
+}
+/* Which payment is due on a day: the latest date passed, and what should be left after it. */
+function instStep_(pl, owed, today) {
+  var n = pl.dates.length, k = 0;
+  pl.dates.forEach(function (d, i) { if (d <= today) k = i + 1; });
+  if (!k || !(owed > 0)) return null;
+  var left = n === 1 ? 0 : Math.max(0, Math.round((pl.total - k * pl.amt) * 100) / 100);
+  if (owed <= left + 0.005) return null;                       // paid up to this one
+  return { k: k, n: n, due: Math.round((owed - left) * 100) / 100, date: pl.dates[k - 1] };
+}
+function instWhat_(rows) {
+  var b = rows.filter(function (x) { return x.bookId; }).map(function (x) { return bookName_(String(x.bookId)); });
+  return b.length > 2 ? b.length + ' books' : b.join(' and ') || 'your books';
+}
+/* The reminders due today, each once (sent = {id: k already emailed}). For the server's email check. */
+function instReminders_(today, sent, appUrl) {
+  var out = [];
+  instPlansAll_().forEach(function (pl) {
+    if (pl.stopped || !pl.email || !pl.dates.length) return;
+    var rows = instRows_(pl.id); if (!rows.length) return;
+    var step = instStep_(pl, instOwed_(rows, pl.cur), today);
+    if (!step || (Number(sent[pl.id]) || 0) >= step.k) return;
+    var nm = String(rows[0].name || ''), owed = instOwed_(rows, pl.cur), money = function (a) { return r2Text_(a) + ' ' + pl.cur; };
+    var head = step.n > 1 ? 'Installment ' + step.k + ' of ' + step.n + ' is due: ' + money(step.due) : 'Your payment is due: ' + money(step.due);
+    var body = ['Hare Krishna' + (nm ? ' ' + nm : '') + ',', '',
+      'This is a friendly reminder about ' + instWhat_(rows) + ' (' + placePath_(String(rows[0].location || '')) + ').', '',
+      head + '.', 'Still owed in all: ' + money(owed) + '.'];
+    if (step.n > 1 && step.k < step.n) body.push('Next payment: ' + pl.dates[step.k] + '.');
+    body.push('');
+    if (pl.contact || pl.contactPhone) body.push('To pay in cash, please contact ' + [pl.contact, pl.contactPhone].filter(Boolean).join(', ') + '.');
+    body.push('To pay online, open the payment QR codes: ' + appUrl + 'pay.html?t=' + pl.token);
+    body.push('', 'Thank you! Hare Krishna.');
+    out.push({ id: pl.id, k: step.k, to: pl.email, subject: head, body: body.join('\n') });
+  });
+  return out;
+}
+/* The public payment page (pay.html?t=…): what is owed and the QR codes to pay with. Nothing else. */
+function payInfo_(token, today) {
+  token = String(token || '');
+  var pl = token && instPlansAll_().filter(function (x) { return x.token === token; })[0];
+  if (!pl) return null;
+  var rows = instRows_(pl.id); if (!rows.length) return null;
+  var loc = String(rows[0].location || ''), rid = regionOfAnyLoc_(loc), owed = instOwed_(rows, pl.cur);
+  var step = instStep_(pl, owed, today);
+  var qr = objectsOf_('_qr').filter(function (q) { return q && q.src && (String(q.scope) === rid || String(q.scope) === SEASON); })
+    .sort(function (a, b) { return (Number(a.sort) || 0) - (Number(b.sort) || 0); })
+    .map(function (q) { return { label: String(q.label || ''), caption: String(q.caption || ''), src: String(q.src || '') }; });
+  return { name: String(rows[0].name || ''), what: instWhat_(rows), place: placePath_(loc), owed: owed, cur: pl.cur,
+    due: step ? step.due : 0, k: step ? step.k : 0, n: pl.dates.length, dates: pl.dates, amt: pl.amt,
+    contact: pl.contact, contactPhone: pl.contactPhone, qr: qr };
+}
+
+/* ---- Support requests (b455, practice first) ------------------------------
+   Gita (17 Dec): "There needs to be a 'Create support request' from any feature in the app. There
+   should be categories and people assigned to those categories. App-related requests go to Gita
+   Govinda. If I have an issue with a shipment, it is assigned to the sender of the shipment.
+   Financial questions to Rasika. If the app doesn't know, the person can choose the person who
+   they'd like to field the request."
+   One row per request. The person it goes to is checked by the server (core.js) against the
+   people in the app; answering changes that one row. */
+var SUPPORT_HEADERS = ['id','ts','cat','catName','toPerson','toName','text','where','loc','shipId','by','byId','status','answeredAt','answeredBy','answer','passedFrom'];
+function supportAll_() {
+  if (!dbHas_('_support')) return [];
+  var t = function (v) { var n = v ? new Date(v).getTime() : 0; return isNaN(n) ? 0 : n; };
+  return objectsOf_('_support').filter(function (r) { return r && r.id; }).map(function (r) {
+    return { id: String(r.id), at: t(r.ts), cat: String(r.cat || ''), catName: String(r.catName || ''),
+      toPerson: String(r.toPerson || '').toLowerCase(), toName: String(r.toName || ''), text: String(r.text || ''),
+      where: String(r.where || ''), loc: String(r.loc || ''), shipId: String(r.shipId || ''),
+      by: String(r.by || ''), byId: String(r.byId || '').toLowerCase(), status: String(r.status || 'open'),
+      answeredAt: t(r.answeredAt), answeredBy: String(r.answeredBy || ''), answer: String(r.answer || ''), passedFrom: String(r.passedFrom || '') };
+  });
+}
+function supportLines_(r) {
+  var lines = ['“' + r.text + '”'];
+  if (r.catName) lines.push('About: ' + r.catName);
+  if (r.where) lines.push('Asked from: ' + r.where);
+  if (r.loc && locLabel_(r.loc)) lines.push('Place: ' + placePath_(r.loc));
+  if (r.passedFrom) lines.push('Passed on by ' + r.passedFrom);
+  return lines;
+}
+function doSupportRequest(p) {
+  var id = String(p.id || '').replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 40);
+  if (!id) throw new Error('That request has no name; try again.');
+  if (!_meEmail) throw new Error('Sign in to send a support request.');
+  if (!dbHas_('_support')) dbCreate_('_support', SUPPORT_HEADERS);
+  if (supportAll_().some(function (r) { return r.id === id; })) return id;    // a resend
+  var to = String(p.toPerson || '').toLowerCase().slice(0, 200);
+  if (!to) throw new Error('Choose who should field this request.');
+  var text = String(p.text || '').trim().slice(0, 2000);
+  if (!text) throw new Error('Say what you need help with.');
+  var loc = String(p.loc || ''); if (loc && !locLabel_(loc)) loc = '';
+  dbAddCols_('_support', SUPPORT_HEADERS);
+  dbInsert_('_support', { id: id, ts: new Date(), cat: String(p.cat || '').slice(0, 40), catName: String(p.catName || '').slice(0, 80),
+    toPerson: to, toName: String(p.toName || '').slice(0, 80), text: text, where: String(p.where || '').slice(0, 120), loc: loc,
+    shipId: String(p.shipId || '').slice(0, 40), by: String(_cashBy || p.by || '').slice(0, 60), byId: String(_meEmail).toLowerCase(),
+    status: 'open', answeredAt: '', answeredBy: '', answer: '', passedFrom: '' });
+  return id;
+}
+/* Fulfilled (answered) or denied by the one asked; passed on to someone else; withdrawn by the asker. */
+function doSupportSet(p) {
+  var r = supportAll_().filter(function (x) { return x.id === String(p.id || ''); })[0];
+  if (!r) throw new Error('That request is no longer listed.');
+  var me = String(_meEmail || '').toLowerCase(), st = String(p.status || '');
+  if (['done', 'declined', 'withdrawn', 'passed'].indexOf(st) < 0) throw new Error('That answer is not known.');
+  if (st === 'withdrawn' ? me !== r.byId : me !== r.toPerson) {
+    throw new Error(st === 'withdrawn' ? 'Only the person who asked can withdraw it.' : 'Only ' + (r.toName || 'the person asked') + ' can answer it.');
+  }
+  if (r.status !== 'open') throw new Error('That request has already been ' + ({ done: 'fulfilled', declined: 'denied', withdrawn: 'withdrawn' }[r.status] || 'answered') + '.');
+  var by = String(_cashBy || '').slice(0, 60), answer = String(p.answer || '').trim().slice(0, 1000);
+  if (st === 'passed') {
+    var to = String(p.toPerson || '').toLowerCase().slice(0, 200);
+    if (!to || to === r.toPerson) throw new Error('Choose someone else to pass it to.');
+    dbUpdate_('_support', firstOnly_({ id: r.id }), { toPerson: to, toName: String(p.toName || '').slice(0, 80), passedFrom: by + (answer ? ': “' + answer + '”' : '') });
+    return r.id;
+  }
+  dbUpdate_('_support', firstOnly_({ id: r.id }), { status: st, answeredAt: new Date(), answeredBy: by, answer: answer });
+  return r.id;
+}
+/* What waits on one person (asked of them), and the answers to what they asked (30 days). */
+function supportNotices_(email, since) {
+  email = String(email || '').toLowerCase();
+  var out = [];
+  if (!email) return out;
+  supportAll_().forEach(function (r) {
+    if (r.status === 'open' && r.toPerson === email) {
+      out.push({ key: 'sup:' + r.id + (r.passedFrom ? ':' + r.toPerson : ''), group: 'req', kind: 'support', loc: r.loc, place: r.where || 'Support', season: '', at: r.at, id: r.id,
+        by: r.by, lines: supportLines_(r), text: (r.by || 'Someone') + ' has asked you for help' + (r.catName ? ' (' + r.catName + ')' : '') + '.' });
+    }
+    if (r.byId === email && (r.status === 'done' || r.status === 'declined') && r.answeredAt >= (since || 0)) {
+      var lines = ['You asked: “' + r.text + '”'];
+      if (r.answer) lines.push('Their answer: “' + r.answer + '”');
+      out.push({ key: 'ans:sup:' + r.id + ':' + r.status, group: 'ans', kind: 'answer', loc: r.loc, place: 'Support', season: '', at: r.answeredAt, id: r.id,
+        status: r.status, lines: lines,
+        text: (r.answeredBy || r.toName || 'They') + (r.status === 'done' ? ' has answered your support request.' : ' has declined your support request.') });
+    }
+  });
+  return out;
+}
+/* Their own support requests, for the bell's "Your requests" (b455). */
+function supportMine_(email) {
+  email = String(email || '').toLowerCase();
+  return supportAll_().filter(function (r) { return r.byId === email; }).map(function (r) {
+    var lines = supportLines_(r);
+    if (r.answer) lines.push((r.status === 'withdrawn' ? 'Why: “' : 'Their answer: “') + r.answer + '”');
+    return { id: 'sup:' + r.id, sup: true, at: r.at, status: r.status, to: r.toName, what: 'help',
+      lines: lines, answeredBy: r.answeredBy, answeredAt: r.answeredAt, changedAt: 0, location: r.loc,
+      text: 'You asked ' + (r.toName || 'someone') + ' for help' + (r.catName ? ' (' + r.catName + ')' : '') + '.' };
+  });
+}
+
 /* Everything waiting on one person, in one of their roles (who): what was
    asked of them, and what is on their To Do. Read only: nothing is written.
    Each item has a key that stays the same while it waits, so the page (and the
@@ -12406,6 +12823,22 @@ function noticesFor_(who, grant, email) {
     add({ key: 'csh:' + h.id, group: 'todo', kind: 'cash', loc: String(h.location || ''), at: at(h.ts),
           text: (h.fromName || 'A seller') + ' handed you ' + Object.keys(a).map(function (c) { return r2Text_(a[c]) + ' ' + c; }).join(' + ') + ' — Received?' });
   });
+  /* b457: a handover that did not match what the records say the seller held
+     goes on the To Do of whoever reconciles that place (else the lead it was
+     handed to), until it is marked sorted. */
+  if (money && email && dbHas_('_handovers')) {
+    var owners = {};
+    handoversAll_().forEach(function (h) {
+      if (h.flag !== 'mismatch' || h.status === 'declined') return;
+      if (!(h.location in owners)) owners[h.location] = reconOwnerOf_(h.location);
+      var o = owners[h.location], to = o ? o.email : h.toId;
+      if (String(to || '').toLowerCase() !== email) return;
+      var line = function (m) { return Object.keys(m || {}).map(function (c) { return r2Text_(m[c]) + ' ' + c; }).join(' + ') || 'nothing'; };
+      add({ key: 'chf:' + h.id, group: 'todo', kind: 'cashflag', loc: h.location, at: at(h.ts),
+            text: 'Cash does not match: ' + (h.fromName || 'A seller') + ' handed over ' + line(h.amounts) + ', the records say ' + line(h.expected),
+            lines: ['Handed over: ' + line(h.amounts), 'Records: ' + line(h.expected), 'At: ' + path(h.location)] });
+    });
+  }
   return out;
 }
 

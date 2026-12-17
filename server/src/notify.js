@@ -49,7 +49,7 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     };
     if (universal) run({ role: 'admin' }, 'U');
     grants.forEach(g => {
-      if (universal && (g.role === 'U' || g.role === 'AS')) return;
+      if (universal && (g.role === 'U' || g.role === 'AD' || g.role === 'AS')) return;
       const who = people.worksAs(P, g);
       if (who) run(who, g.role);
     });
@@ -88,6 +88,13 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
           text: r.status === 'sent' ? who + ' has sent the ' + r.what + ' you requested.' : who + ' has declined your request for ' + r.what + '.' }]);
       });
     } catch (e) { console.log('notices answers: ' + e); }
+    // b455: batches they were given to receive (by sign-in, or by name if typed before they joined),
+    // support requests asked of them, and the answers to theirs (30 days).
+    try {
+      app.sheetMemoClear_(); app.setSeasonContext_('');
+      take(app.receiverNotices_(email, (() => { try { return auth.nameOf(email); } catch (e) { return ''; } })()));
+      take(app.supportNotices_(email, clock() - 30 * 864e5));
+    } catch (e) { console.log('notices receive/support: ' + e); }
     // Their reimbursement claims that Finance changed (b440, Modify), for 30 days.
     try {
       expenses.claimsChangedFor(email, clock() - 30 * 864e5).forEach(c => take([{ key: 'ans:x:' + c.id + ':' + c.at, group: 'ans', kind: 'answer', loc: '', place: 'Finance', season: '', at: c.at, id: c.id,
@@ -161,7 +168,22 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
         made.push(...compose(email, fresh));
       } catch (e) { console.log('mail check ' + email + ': ' + e); }
     });
+    made.push(...instCheck());
     return made;
+  }
+  /* Installment reminders (b455): each payment's reminder once, on the day it is due. One
+     small setting per reminder sent (instSent), nothing else written. */
+  function instCheck() {
+    try {
+      app.sheetMemoClear_(); app.setSeasonContext_('');
+      const sent = parse(kv.getProp('instSent'), {});
+      const list = app.instReminders_(new Date(clock()).toISOString().slice(0, 10), sent, APP_URL);
+      if (!list.length) return [];
+      list.forEach(m => { sent[m.id] = m.k; });
+      kv.setProp('instSent', JSON.stringify(sent));
+      return list.map(m => ({ to: m.to, subject: (practice ? '[Practice] ' : '') + m.subject,
+        body: practice ? m.body.replace(APP_URL + 'pay.html?t=', APP_URL + 'pay.html?practice&t=') : m.body }));
+    } catch (e) { console.log('installments: ' + e); return []; }
   }
   function queue(mails) {
     mails = (mails || []).filter(m => m && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(m.to || '')));
