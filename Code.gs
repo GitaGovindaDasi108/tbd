@@ -40,7 +40,7 @@ var HQ_ID     = 'HQ';
 var HQ_REGION = 'rg_hq';
 var HQ_WH     = 'wh_hq';
 /* b394 (Gita, 13 Dec): the top level is "Global Level", its warehouse "Delhi Warehouse". */
-var HQ_NAME = 'Global Level', HQ_WH_NAME = 'Delhi Warehouse';
+var HQ_NAME = 'Global Level', HQ_WH_NAME = 'Delhi Warehouse (Global)';   // b470
 var HQ_OLD_NAMES_ = { 'Earthly HQ': 1, 'Global HQ (Delhi)': 1 };
 var SEASON    = 'SEASON';               // the whole tour: every region rolled up together
 var SUMMARY   = 'SUMMARY';              // synthetic key: the cross-everything aggregator tab
@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b469';
+var SERVER_BUILD = 'b470';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1481,6 +1481,7 @@ function scopedStateBuild_(who) {
      cash, change, costs or money counts. */
   if (who.inventory) {
     full.inventoryOnly = true; full.hideMoney = true; full.hideBank = true;
+    full.soldCounts = soldCounts_(full.sales);
     full.sales = []; full.cash = []; full.change = []; full.costs = []; full.handovers = [];
     if (full.recon) full.recon = full.recon.filter(function (r) { return r.kind !== 'pay'; });
   }
@@ -1564,6 +1565,18 @@ function whoStateJson_(who) {
   return who.allSales ? '{"allSales":true,' + s.replace(/^\s*\{/, '') : s;
 }
 
+/* b470 (Gita 19 Dec: "I think everyone should be able to see number of books sold though. This is a commonly
+   asked about number."): how many of each title were sold at each place, for those who see no sales. */
+function soldCounts_(sales) {
+  var out = {};
+  (sales || []).forEach(function (x) {
+    if (!x || String(x.type) !== 'SALE' || !x.bookId) return;
+    var l = String(x.location || ''), b = String(x.bookId);
+    (out[l] = out[l] || {})[b] = (out[l][b] || 0) + 1;
+  });
+  return out;
+}
+
 /* Logistics (b464, Gita: "Doesn't need to see any of the money. Doesn't need to see sales."):
    Universal's copy with the books and batches only, as the Inventory role sees its region. */
 function logisticsStateJson_() {
@@ -1572,6 +1585,7 @@ function logisticsStateJson_() {
   if (hit) return hit;
   var full = JSON.parse(stateJson_());
   full.inventoryOnly = true; full.logistics = true; full.hideMoney = true; full.hideBank = true;
+  full.soldCounts = soldCounts_(full.sales);
   full.sales = []; full.cash = []; full.change = []; full.costs = []; full.handovers = []; full.instPlans = [];
   if (full.recon) full.recon = full.recon.filter(function (r) { return r.kind !== 'pay'; });
   if (full.everywhere) { full.everywhere.sales = []; full.everywhere.costs = []; }
@@ -5475,6 +5489,7 @@ function readState() {
       var R = r.RATES || {};
       return { perUsd: R, plnPerUsd: R.PLN || RATE_PLN_PER_USD, eurPerUsd: R.EUR || RATE_EUR_PER_USD,
                live: !!r.live, asOf: r.asOf || '', frozen: !!r.frozen }; })(),
+    drOff: (function () { try { return !!(JSON.parse(propGet_('drOff') || '{}') || {})[activeSeasonId_()]; } catch (e) { return false; } })(),   // b470
     seasonName: isHQ_() ? 'Global Level' : ((seasonById_(activeSeasonId_()) || {}).name || getSeasonName_()),
     seasons: seasonsOrdered_().map(function (x) {
       return { seasonId: x.seasonId, name: x.name, closedAt: x.closedAt };
@@ -13252,12 +13267,14 @@ function noticesFor_(who, grant, email) {
           text: nm + ' has requested ' + q + (q === 1 ? ' Book' : ' Books') + ' from you.' });
   });
   // On their To Do: payments owed, pre-orders to deliver, change we owe.
+  var instIds = {}; try { instPlansAll_().forEach(function (pl) { if (!pl.stopped) instIds[String(pl.id)] = 1; }); } catch (e) {}
   if (money) sales.forEach(function (s) {
     var loc = String(s.location || '');
     if (!covers(loc)) return;
     var b = bookName_(String(s.bookId || '')), who2 = s.name ? ' — ' + s.name : '';
     if (pendingFlag_(s) || (Number(s.dueamt) || 0) > 0)
-      add({ key: 'pay:' + s.saleId, group: 'todo', kind: 'pay', loc: loc, at: at(s.ts), text: 'Payment still owed: ' + b + who2 });
+      add({ key: 'pay:' + s.saleId, group: 'todo', kind: 'pay', loc: loc, at: at(s.ts), text: 'Payment still owed: ' + b + who2,
+            instPlan: !!(instIds[String(s.saleId)] || (s.bundle && instIds[String(s.bundle)])) });   // b470: its plan sends its own email
     if (String(s.type) === 'PREORDER' && !isDelivered_(s))
       add({ key: 'pre:' + s.saleId, group: 'todo', kind: 'pre', loc: loc, at: at(s.ts), text: 'Pre-order to deliver: ' + b + who2 });
     if ((Number(s.changeamt) || 0) > 0)

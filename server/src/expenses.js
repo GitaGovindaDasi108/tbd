@@ -536,6 +536,7 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
     D.expenses.forEach(x => { if (!(x.usd > 0) && x.amt > 0 && String(x.cur).toUpperCase() !== 'USD') {
       const r = rateNow(String(x.cur).toUpperCase(), 'USD', x.d); if (r && r.rate > 0) { x.usd = Math.round(x.amt * r.rate * 100) / 100; x.usdExact = 0; } } });
     D.convs = convApply(D);
+    D.drOff = parse(kv.getProp('drOff'), {}) || {};   // b470: seasons with Dollars Received turned off
     return D;
   }
 
@@ -961,6 +962,46 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
       { type: 'exp', op: 'mark', id, was: old.status || 'pending' });
     return shown(now2);
   }
+  /* b470 (Gita 19 Dec: "If someone asks for reimbursement in a different currency, the reimbursements person
+     should be able to set the reimbursement amount. It should be a button. 'Set Reimbursement'. The person can
+     also decline the exchange, and choose to reimburse in the same currency."). Finance only; one row changes. */
+  function setPay(w, p) {
+    if (!mayPay(w)) throw new Error('Only Finance can set a reimbursement.');
+    fresh();
+    const id = clip(p.id, 40), old = rows().find(r => String(r.id) === id);
+    if (!old) throw new Error('That expense is no longer listed.');
+    if (old.kind !== 'reimburse') throw new Error('That expense was recorded for the records, not to be paid back.');
+    if (old.status === 'paid') throw new Error('That expense has been paid back already.');
+    const was = parse(old.payAmt, null);
+    let set, words;
+    if (p.same) {
+      set = { reimbCur: old.cur, payAmt: '' };
+      words = 'Set ' + (old.forName || old.byName || 'someone') + '’s reimbursement to ' + money(Number(old.amt) || 0, old.cur) + ' (same currency, no exchange) for ' + old.desc;
+    } else {
+      const amt = Math.round((Number(p.amt) || 0) * 100) / 100;
+      if (!(amt > 0)) throw new Error('Type the amount to reimburse.');
+      if (!old.reimbCur || old.reimbCur === old.cur) throw new Error('This expense is reimbursed in its own currency.');
+      set = { payAmt: JSON.stringify({ amt, cur: old.reimbCur, exact: true, set: true, by: w.name, on: new Date(now()).toISOString().slice(0, 10) }) };
+      words = 'Set ' + (old.forName || old.byName || 'someone') + '’s reimbursement to ' + money(amt, old.reimbCur) + ' for ' + old.desc;
+    }
+    app.dbAddCols_(T, COLS);
+    app.dbUpdate_(T, { id }, set);
+    const now2 = Object.assign({}, old, set);
+    actLog(w, now2, 'expSetPay', words, { type: 'exp', op: 'setpay', id, wasCur: old.reimbCur || '', wasPay: was ? JSON.stringify(was) : '' });
+    return shown(now2);
+  }
+  /* b470 (Gita 19 Dec: "we need to be able to activate and de-activate the 'Dollars received' function
+     depending on the season"). One small setting, {seasonId: true} for each season it is off in. */
+  function drSet(w, p) {
+    if (!mayPay(w)) throw new Error('Only Finance can turn Dollars Received on or off.');
+    const sid = clip(p.season, 60), P = places();
+    if (!P.raw.seasons.some(x => String(x.id) === sid)) throw new Error('That season is no longer listed.');
+    const off = parse(kv.getProp('drOff'), {}) || {};
+    if (p.off) off[sid] = true; else delete off[sid];
+    setP('drOff', JSON.stringify(off));
+    actLog(w, {}, 'finDrSet', 'Turned Dollars Received ' + (p.off ? 'off' : 'on') + ' for ' + ((P.raw.seasons.find(x => String(x.id) === sid) || {}).name || 'a season'), null);
+    return { off };
+  }
   function list(w, p) {
     fresh();
     const all = p.scope === 'all' && isFin(w);
@@ -983,7 +1024,7 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
     // As the app names a place (index.html placeLabel).
     const label = loc => {
       loc = String(loc || '');
-      if (loc === 'wh_hq') return 'Delhi Warehouse';
+      if (loc === 'wh_hq') return 'Delhi Warehouse (Global)';   // b470
       if (loc === 'rg_hq') return 'Global Level';
       const e = evs[loc], h = holders[loc], r = e ? regs[e.regionId] : h ? regs[String(h.regionId)] : byWh[loc] || regs[loc];
       if (!r) return '';
@@ -1138,6 +1179,10 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
       setP('finConv', JSON.stringify(all.slice(-2000)));
     } else if (u.op === 'add') remove(w, { id: u.id });
     else if (u.op === 'mark') mark(w, { id: u.id, status: 'pending' });
+    else if (u.op === 'setpay') {
+      if (!mayPay(w)) throw new Error('Only Finance can set a reimbursement.');
+      app.dbUpdate_(T, { id: String(u.id) }, { reimbCur: u.wasCur || '', payAmt: u.wasPay || '' });
+    }
     else if (u.op === 'delete') {
       if (!mayPay(w) && !mine(w, u.row)) throw new Error('That expense is not yours to bring back.');
       if (rows().some(r => String(r.id) === String(u.id))) throw new Error('That expense is already back.');
@@ -1228,7 +1273,7 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
   const READS = { bookCostOpts: 1, bookCostSales: 1, expLinkList: 1, expLinkInfo: 1, expOptions: 1, expList: 1, expTodo: 1, receiptGet: 1, finData: 1, expRulesGet: 1, placeMetaGet: 1, finCarryOut: 1 };
   const OPEN_ACTIONS = { expOptions: 1, expSave: 1, receiptPut: 1, expLinkInfo: 1, expLinkAsk: 1 };
 
-  const ACTIONS = { expLinkList: linkList, expLinkMake: linkMake, expLinkOff: linkOff, expLinkDel: linkDel, expLinkInfo: linkInfo, expLinkAsk: () => ({ asked: false }), expOptions: options, expSave: save, expDelete: remove, expMark: mark, expList: list, expTodo: todo,
+  const ACTIONS = { expLinkList: linkList, expLinkMake: linkMake, expLinkOff: linkOff, expLinkDel: linkDel, expLinkInfo: linkInfo, expLinkAsk: () => ({ asked: false }), expOptions: options, expSave: save, expDelete: remove, expMark: mark, expSetPay: setPay, finDrSet: drSet, expList: list, expTodo: todo,
     expRulesGet: rulesGet, expRulesSet: rulesSet, expMethodGone: methodGone, expCatAdd: catAdd, expCatGone: catGone, expPayAdd: payAdd, expPayGone: payGone, finPlaceAdd, finPlaceEdit, receiptPut, receiptGet, finData, finSeriesSet: seriesSet,
     placeMetaGet, placeMetaSet, expUndo: undo, finConvSet: convSet, finConvDel: convDel, finCarryOut: carryOut, finCarryIn: carryIn,
     bookCostOpts, bookCostSales, bookWeightsSet };
