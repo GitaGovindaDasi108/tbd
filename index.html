@@ -1792,6 +1792,29 @@ span.sec-sw{border:0}
 .log::-webkit-scrollbar-thumb{background:var(--line-d);border-radius:99px;border:2px solid var(--paper2)}
 .log::-webkit-scrollbar-thumb:hover{background:var(--gold)}
 .log-item{border:1px solid var(--line);border-radius:9px;padding:6px 9px;background:var(--paper2);flex:none}
+/* b462: the pre-order spreadsheet list. Every line wraps rather than spills. */
+.po-tools{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-bottom:8px}
+.po-tools input[type=search]{flex:1 1 200px;min-width:0;max-width:100%;padding:7px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13px}
+.po-warn{font-size:12px;color:var(--clay);margin:0 0 8px;overflow-wrap:anywhere}
+.po-list{display:flex;flex-direction:column;gap:6px;max-height:520px;overflow-y:auto;overflow-x:hidden}
+.po-item .po-top{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;min-width:0}
+.po-item .po-name{font-weight:700;color:var(--plum);font-size:13px;margin-right:auto;min-width:0;overflow-wrap:anywhere}
+.po-item .po-city{font-size:11px;font-weight:700;color:#5B7FA6;white-space:nowrap}
+.po-item .po-sub{font-size:11.5px;color:var(--muted);overflow-wrap:anywhere;margin-top:2px}
+.po-item .po-note{font-size:11.5px;color:#6b6257;font-style:italic;overflow-wrap:anywhere;margin-top:2px}
+.po-item .po-st{display:flex;flex-wrap:wrap;gap:5px 8px;align-items:center;margin-top:5px}
+.po-chip{font-size:10.5px;font-weight:700;letter-spacing:.3px;text-transform:uppercase;padding:2px 7px;border-radius:10px;white-space:nowrap}
+.po-chip.ok{background:#E4F2E7;color:#2E7D4F}
+.po-chip.no{background:#FBE3D6;color:var(--clay)}
+.po-chip.wait{background:#E3ECF6;color:#3F6690}
+.po-st .btn{margin-left:0}
+.po-st .po-btns{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+.po-script{width:100%;height:180px !important;min-height:180px !important;max-width:100%;box-sizing:border-box;font:11px/1.4 ui-monospace,Menlo,Consolas,monospace;white-space:pre;overflow:auto}
+.po-cfg{border:1px solid var(--line);border-radius:9px;padding:8px 10px;margin-bottom:8px;background:var(--paper2)}
+.po-cfg b{overflow-wrap:anywhere}
+.po-cfg .po-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.po-steps{padding-left:20px;margin:6px 0;font-size:13px}
+.po-steps li{margin:3px 0;overflow-wrap:anywhere}
 /* Two states worth spotting from across a table: money still owed, and a copy
    still to hand over. Each gets a tint and a colored edge so they read at a
    glance rather than needing the badge to be studied. */
@@ -3032,7 +3055,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b460</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b462</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -3199,6 +3222,16 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
         <div class="todo-pane tp-counts" id="countPanel" data-tab="counts"><div class="log" id="countList"></div></div>
         <div class="todo-pane tp-pexp" id="pexpPanel" data-tab="pexp"><div class="log" id="pexpList"></div></div>
         </div>
+      </div>
+    </section>
+    <!-- b462: the season's pre-order spreadsheet, for every seller at every event (practice). -->
+    <section class="panel po-panel" id="poSheetPanel" data-fold="posheet" style="display:none">
+      <h2 class="sec-h2"><span id="poSheetTitle">Pre-Order Sheet</span> <span class="hint" id="poSheetCount"></span></h2>
+      <div class="body">
+        <div class="po-tools"><input type="search" id="poSearch" placeholder="Search name, phone, email or city" autocomplete="off">
+          <span class="sortbar" id="poShow"></span></div>
+        <div class="po-warn" id="poWarn" hidden></div>
+        <div class="log po-list" id="poList"></div>
       </div>
     </section>
     <section class="panel rq-panel" id="remotePanel" data-fold="remote" style="display:none">
@@ -6538,6 +6571,227 @@ async function supportCatsModal(){
    <150 in the main storehouse. Alert goes to Rasika Mataji, you and me."
    Universal sets the two lines, who gets each, and which titles at Delhi Warehouse are watched.
    Saving writes one small setting; nothing else is stored. */
+/* ---- Pre-order spreadsheet (b462, practice; Gita 17 Dec: "I have a
+   spreadsheet tracking pre-orders that needs to auto-update to the app") ----
+   Universal connects a Google Sheet (📥 Pre-Order Spreadsheet in Books) and
+   pastes the script the app gives into the sheet. Every row becomes a
+   pre-order at the region named in its city column, and the season's list is
+   shown to every seller at every event (Gita's exception), so whoever is at the
+   table can mark a pre-order paid and hand the book over. */
+const POSHEET_ON = PRACTICE;
+let PO_UI = { show:'open', q:'' };
+try{ const v = JSON.parse(localStorage.getItem('tbs_po')||'{}'); if(v && v.show) PO_UI.show = v.show; }catch(e){}
+function poSave(){ try{ localStorage.setItem('tbs_po', JSON.stringify({show:PO_UI.show})); }catch(e){} }
+function poItems(){ const p = STATE && STATE.poSheet; return (p && Array.isArray(p.items)) ? p.items : []; }
+function poItem(id){ return poItems().find(x=>x.id===id); }
+const poOpen = x => x.paid < x.qty || x.handed < x.qty;
+function poItemHTML(x){
+  const book = (bookById(x.bookId)||{}).name || 'Book';
+  const owed = x.qty - x.paid, toGive = x.qty - x.handed;
+  const each = x.qty ? x.amt / x.qty : 0;
+  const amt = x.cur && owed > 0 ? ' ' + fmt(each*owed, x.cur) + ' ' + (CUR_SYM[x.cur]||x.cur) : '';
+  const cls = owed > 0 ? ' pending' : toGive > 0 ? ' awaiting' : '';
+  const sub = [x.phone, x.email].filter(v=>v && v!=='Unknown');
+  return `<div class="log-item po-item${cls}" data-po="${esc(x.id)}">
+    <div class="po-top"><span class="po-name">${esc(x.name || 'Unknown')}</span><span class="po-city">${esc(x.city || 'Unknown')}</span></div>
+    <div class="po-sub">${esc(x.qty + ' × ' + book)}${sub.length ? ' · ' + sub.map(esc).join(' · ') : (x.phone==='Unknown' ? ' · phone and email unknown' : '')}</div>
+    ${x.comments ? `<div class="po-note">${esc(x.comments)}</div>` : ''}
+    <div class="po-st">
+      <span class="po-chip ${owed>0?'no':'ok'}">${owed>0 ? 'Not paid' + esc(amt) : 'Paid'}</span>
+      <span class="po-chip ${toGive>0?'wait':'ok'}">${toGive>0 ? 'To hand over' : 'Handed over'}</span>
+      <span class="po-btns">${owed>0 ? `<button class="btn btn-ghost btn-sm" data-act="popaid" data-id="${esc(x.id)}">Mark paid</button>` : ''}${toGive>0 ? `<button class="btn btn-primary btn-sm" data-act="pohand" data-id="${esc(x.id)}">Hand over</button>` : ''}</span>
+    </div></div>`;
+}
+/** Draws the list; returns how many pre-orders there are (0 hides the section). */
+function renderPoSheet(){
+  const panel = $('#poSheetPanel'); if(!panel) return 0;
+  const P = STATE && STATE.poSheet, all = poItems();
+  if(!POSHEET_ON || !P || !all.length){ panel.style.display = 'none'; return 0; }
+  panel.style.display = '';
+  const sheets = P.sheets || [];
+  $('#poSheetTitle').textContent = sheets.length === 1 && sheets[0].title ? sheets[0].title : 'Pre-Order Sheet';
+  const open = all.filter(poOpen).length;
+  $('#poSheetCount').textContent = `(${open} of ${all.length} still open)`;
+  const warn = sheets.map(c=>c.warn).filter(Boolean).join(' ');
+  $('#poWarn').hidden = !warn; $('#poWarn').textContent = warn;
+  const opt = (v, l) => `<button class="sort-btn${PO_UI.show===v?' on':''}" data-act="poshow" data-v="${v}">${l}</button>`;
+  $('#poShow').innerHTML = 'Show ' + opt('open','Still open') + opt('all','All');
+  const box = $('#poSearch');
+  if(!box._bound){ box._bound = true; box.addEventListener('input', ()=>{ PO_UI.q = box.value; poDrawList(); }); }
+  poDrawList();
+  return all.length;
+}
+function poDrawList(){
+  const q = String(PO_UI.q||'').trim().toLowerCase();
+  const here = CUR_LEVEL==='season' ? '' : (regionById(CUR_REGION)||{}).whLoc;
+  let list = poItems().filter(x=>PO_UI.show==='all' || poOpen(x));
+  if(q) list = list.filter(x=>[x.name, x.phone, x.email, x.city, x.comments].join(' ').toLowerCase().includes(q));
+  // This region's own pre-orders first, then by name.
+  list = list.slice().sort((a,b)=>((b.loc===here)-(a.loc===here)) || String(a.name).localeCompare(String(b.name)));
+  $('#poList').innerHTML = list.length ? list.map(poItemHTML).join('')
+    : `<div class="empty">${q ? 'No pre-order matches that search.' : 'Every pre-order on the sheet is paid and handed over.'}</div>`;
+}
+function poMarkPaid(id){
+  const x = poItem(id); if(!x) return;
+  const each = x.qty ? x.amt / x.qty : 0, owed = x.qty - x.paid;
+  const fake = {name:x.name, p1type:PENDING_TYPE, p1cur:x.cur, p1amt:each*owed, pending:true};
+  askPayType(fake, t=>{
+    commitSync(x.ids.length > 1 && x.bundle ? {action:'markPaidBundle', bundle:x.bundle, payType:t} : {action:'markPaid', saleId:x.ids[0], payType:t}, 'Marked paid');
+  });
+}
+/* Handing the book over at the table: the copy comes off this page's own shelf
+   (the event, or the region's warehouse), or from outside the system. */
+function poHandOver(id){
+  const x = poItem(id); if(!x) return;
+  const n = x.qty - x.handed;
+  const src = CUR_LEVEL==='event' ? CUR_LOC : CUR_LEVEL==='region' ? ((regionById(CUR_REGION)||{}).whLoc || '') : '';
+  const have = src ? invQty(src, x.bookId) : 0;
+  const book = (bookById(x.bookId)||{}).name || 'the book';
+  openModal(`
+    ${mHead('Hand Over — ' + x.name)}
+    <div class="m-body">
+      <div class="note">${esc(n + ' × ' + book)}${x.qty - x.paid > 0 ? ' · not paid yet' : ''}</div>
+      <div class="opts">
+        ${src ? `<button class="opt" data-src="${esc(src)}"${have >= n ? '' : ' disabled'}><b>From ${esc(locName(src))}</b>
+          <span>${have >= n ? 'Takes ' + (n>1 ? n + ' copies' : 'one copy') + ' off this shelf (' + have + ' here).' : 'Not enough copies here (' + have + ').'}</span></button>` : ''}
+        <button class="opt" data-src="outside"><b>Delivered from outside the system</b>
+          <span>Nothing comes off a shelf. It still counts as sold.</span></button>
+      </div>
+      ${x.qty - x.paid > 0 ? `<div class="hint">Still to be paid: use Mark paid once the money is in.</div>` : ''}
+      <div class="err" id="modalErr"></div>
+    </div>
+    <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button></div>`);
+  $('#modal').querySelectorAll('.opt[data-src]').forEach(b=>b.addEventListener('click', ()=>{
+    if(b.disabled) return;
+    const fromStock = b.dataset.src !== 'outside', from = fromStock ? b.dataset.src : '';
+    commitSync(x.ids.length > 1 && x.bundle ? {action:'markDeliveredBundle', bundle:x.bundle, fromStock, fromLoc:from}
+      : {action:'markDelivered', saleId:x.ids.find(i=>true), fromStock, fromLoc:from}, 'Handed over');
+  }));
+}
+/* The script pasted into the spreadsheet (Extensions › Apps Script). It sends
+   the rows when the sheet changes and every 5 minutes, and writes back what
+   was marked paid or handed over in the app. */
+function poScript(cfg){
+  const url = String(CONFIG.APPS_SCRIPT_URL||'');
+  const gid = (/[#&?]gid=(\d+)/.exec(cfg.url||'')||[])[1] || '';
+  return `/* Sends this sheet's pre-orders to the book sales app (${cfg.title}).
+   1. Save, 2. choose "setup" above and press Run, 3. allow it. That is all. */
+var APP_URL = '${url}';
+var APP_KEY = '${cfg.key}';
+var SHEET_GID = '${gid}';
+
+function setup() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { ScriptApp.deleteTrigger(t); });
+  var ss = SpreadsheetApp.getActive();
+  ScriptApp.newTrigger('sendToApp').forSpreadsheet(ss).onFormSubmit().create();
+  ScriptApp.newTrigger('sendToApp').forSpreadsheet(ss).onEdit().create();
+  ScriptApp.newTrigger('sendToApp').forSpreadsheet(ss).onChange().create();
+  ScriptApp.newTrigger('sendToApp').timeBased().everyMinutes(5).create();
+  sendToApp();
+}
+
+function sendToApp() {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return;
+  try {
+    var ss = SpreadsheetApp.getActive();
+    var sh = ss.getSheets().filter(function (s) { return String(s.getSheetId()) === SHEET_GID; })[0] || ss.getSheets()[0];
+    var range = sh.getDataRange();
+    var shown = range.getDisplayValues(), vals = range.getValues();
+    var rows = shown.slice(1), iso = vals.slice(1).map(function (r) {
+      for (var i = 0; i < r.length; i++) if (r[i] instanceof Date) return r[i].toISOString();
+      return '';
+    });
+    var res = UrlFetchApp.fetch(APP_URL, { method: 'post', contentType: 'text/plain', muteHttpExceptions: true,
+      payload: JSON.stringify({ action: 'poSheetSync', key: APP_KEY, header: shown[0], rows: rows, iso: iso,
+        rowNums: rows.map(function (r, i) { return i + 2; }) }) });
+    var d = JSON.parse(res.getContentText());
+    if (!d.ok) throw new Error(d.error || 'The app said no.');
+    (d.result.back || []).forEach(function (b) {
+      if (sh.getRange(b.row, 1).getDisplayValue() !== shown[b.row - 1][0]) return;   // the rows moved: next time
+      if (b.payCol != null) sh.getRange(b.row, b.payCol + 1).setValue(b.pay);
+      if (b.handedCol != null) sh.getRange(b.row, b.handedCol + 1).setValue(b.handed);
+    });
+    Logger.log('Sent ' + rows.length + ' rows. ' + (d.result.changed ? d.result.changed + ' pre-orders changed in the app.' : 'Nothing new.'));
+  } finally { lock.releaseLock(); }
+}
+`;
+}
+function poScriptModal(cfg){
+  openModal(`
+    ${mHead('Connect the Sheet — ' + cfg.title)}
+    <div class="m-body">
+      <ol class="po-steps">
+        <li>Open the spreadsheet${cfg.url ? ` (<a href="${esc(cfg.url)}" target="_blank" rel="noopener">open it</a>)` : ''}.</li>
+        <li>Choose <b>Extensions › Apps Script</b>.</li>
+        <li>Delete what is there, paste the script below, and press <b>Save</b>.</li>
+        <li>Choose <b>setup</b> in the bar at the top, press <b>Run</b>, and allow it with your Google account.</li>
+      </ol>
+      <div class="hint">From then on, every change in the sheet reaches the app within a minute or so, and the app checks every 5 minutes. Pre-orders marked paid or handed over in the app are written back into the sheet.</div>
+      <div class="field"><label>The script <button class="btn btn-gold btn-sm" id="poCopy" type="button">Copy</button></label>
+        <textarea class="po-script" id="poScriptBox" readonly spellcheck="false"></textarea></div>
+      <div class="hint">The script holds this sheet's own key. Keep it to this spreadsheet.</div>
+    </div>
+    <div class="m-foot"><button class="btn btn-primary" onclick="closeModal()">Done</button></div>`);
+  const box = $('#poScriptBox'); box.value = poScript(cfg);
+  $('#poCopy').addEventListener('click', async ()=>{
+    try{ if(navigator.clipboard){ await navigator.clipboard.writeText(box.value); toast('Script copied'); return; } throw new Error('no clipboard'); }
+    catch(e){ box.focus(); box.select(); toast('Selected: copy it with Ctrl+C / ⌘C'); }
+  });
+}
+function poSheetModal(){
+  const P = STATE.poSheet || {sheets:[]};
+  const seasons = (STATE.seasons||[]).filter(x=>!x.closedAt);
+  const books = (STATE.books||[]);
+  const seasonName = id => ((STATE.seasons||[]).find(x=>x.seasonId===id)||{}).name || '';
+  const sheets = P.sheets || [];
+  const seasonNow = STATE.activeSeason && STATE.activeSeason !== HQ_ID ? STATE.activeSeason : ((seasons[0]||{}).seasonId||'');
+  const seasonsBook = books.find(b=>/^seasons\b/i.test(b.name)) || books[0] || {};
+  const tm = s => { const d = new Date(s); return isNaN(d) ? '' : d.toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}); };
+  openModal(`
+    ${mHead('Pre-Order Spreadsheet')}
+    <div class="m-body">
+      <div class="hint">A Google Sheet of pre-orders (a Google Form's responses) that keeps the app up to date by itself. Each row becomes a pre-order at the region named in its city column; every seller of the season sees the list at every event.</div>
+      ${sheets.map(c=>`<div class="po-cfg"><b>${esc(c.title)}</b> · ${esc((bookById(c.bookId)||{}).name||'')}
+        <div class="hint">${c.lastAt ? 'Last change brought in ' + esc(tm(c.lastAt)) + ': ' + esc(c.last) : 'Nothing brought in yet. Paste the script into the sheet.'}</div>
+        ${c.warn ? `<div class="po-warn">${esc(c.warn)}</div>` : ''}
+        <div class="po-btns"><button class="btn btn-ghost btn-sm" data-po-script="${esc(c.id)}">Show the script</button>
+          <button class="btn btn-ghost btn-sm" data-po-gone="${esc(c.id)}">Disconnect</button></div></div>`).join('')}
+      <h4 style="margin:12px 0 6px">${sheets.length ? 'Connect another sheet' : 'Connect a sheet'}</h4>
+      <div class="field"><label for="poUrl">The Google Sheet's link</label>
+        <input id="poUrl" type="url" placeholder="https://docs.google.com/spreadsheets/d/…" autocomplete="off"></div>
+      <div class="field"><label for="poTitle">Name it</label>
+        <input id="poTitle" type="text" value="Book Tour Pre-Orders" maxlength="80"></div>
+      <div class="field"><label for="poSeason">Season</label>
+        <select id="poSeason">${seasons.map(x=>`<option value="${esc(x.seasonId)}"${x.seasonId===seasonNow?' selected':''}>${esc(x.name)}</option>`).join('')}</select></div>
+      <div class="field"><label for="poBook">The book being pre-ordered</label>
+        <select id="poBook">${books.map(b=>`<option value="${esc(b.id)}"${b.id===seasonsBook.id?' selected':''}>${esc(b.name)}</option>`).join('')}</select></div>
+      <div class="err" id="modalErr"></div>
+    </div>
+    <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Close</button>
+      <button class="btn btn-primary" id="poGo">Connect</button></div>`);
+  const showScript = async id => {
+    try{ const r = await post({action:'poSheetSet', id}); const c = sheets.find(x=>x.id===id) || {};
+      poScriptModal(Object.assign({}, c, {key:r.result.key})); }
+    catch(e){ toast(e.message||String(e), true); }
+  };
+  $('#modal').querySelectorAll('[data-po-script]').forEach(b=>b.addEventListener('click', ()=>showScript(b.dataset.poScript)));
+  $('#modal').querySelectorAll('[data-po-gone]').forEach(b=>b.addEventListener('click', ()=>{
+    const c = sheets.find(x=>x.id===b.dataset.poGone) || {};
+    askSure('Disconnect ' + (c.title||'this sheet') + '? Its pre-orders stay in the app as ordinary pre-orders, and the sheet stops updating them.', ()=>{
+      commitSync({action:'poSheetRemove', id:c.id}, 'Disconnected');
+    });
+  }));
+  $('#poGo').addEventListener('click', async ()=>{
+    const url = $('#poUrl').value.trim(), title = $('#poTitle').value.trim();
+    if(!/\/spreadsheets\/d\//.test(url)){ $('#modalErr').textContent = 'Paste the Google Sheet\'s link.'; return; }
+    try{
+      const r = await post({action:'poSheetSet', url, title, seasonId:$('#poSeason').value, bookId:$('#poBook').value});
+      await pull();
+      poScriptModal({id:r.result.id, key:r.result.key, url, title: title || 'Pre-orders'});
+    }catch(e){ $('#modalErr').textContent = e.message || String(e); }
+  });
+}
 const LOW_ON = PRACTICE;
 async function lowStockModal(){
   let I; try{ I = (await post({action:'lowStockInfo'})).result; }catch(e){ toast(e.message||String(e), true); return; }
@@ -7767,6 +8021,7 @@ function renderAdmin(){
   if(mayOrderBooks()) cols[2].push(`<button class="btn" data-act="stockorder">⇅ Stock Title Order</button>`);   // b312; b458 Universal only
   cols[2].push(`<button class="btn" data-act="partners">🤝 Consignment Books</button>`);
   if(LOW_ON && univ) cols[2].push(`<button class="btn" data-act="lowstock">🔔 Low Stock Alerts</button>`);   // b459, practice
+  if(POSHEET_ON && univ) cols[2].push(`<button class="btn" data-act="posheet">📥 Pre-Order Spreadsheet</button>`);   // b462, practice
   /* The books are arranged, hidden and shown on the shelf itself (⇅ Arrange),
      so Edit Book Display is no longer in the menu (practice b248, live b250). */
   if(CUR_LEVEL==='event' && !CHANGE_PRICES_ON) cols[2].push(eventPricesBtn());   // otherwise in Change Prices (b306)
@@ -7863,7 +8118,8 @@ const SN_ITEMS = {
   /* b384 (Gita, 10 Dec): "Change 'my expenses' to 'Logged Expenses'". */
   whoami:['👤','Profile'], myexpenses:['🧾','Logged Expenses'], mytodoadd:['＋','Add a To Do'], finplaces:['📍','Edit Finance-Only Locations'], bccost:['📚','Cost per Book'],
   closecount:['📦','Count at Close'], reconcile:['🧮','Reconcile'], activity:['🗒','Activity Log'],
-  lowstock:['🔔','Low Stock Alerts']   // b459
+  lowstock:['🔔','Low Stock Alerts'],   // b459
+  posheet:['📥','Pre-Order Spreadsheet']   // b462
 };
 /* How Reorganize Menu names the items that read differently at each level (b292). */
 const MO_NAMES = {reorderevent:['↕','Change Location Order'], editplace:['✎','Edit Location'],
@@ -7883,7 +8139,7 @@ function snTopActivity(show){
   if(b) b.style.display = show ? '' : 'none';
 }
 const SN_SECTIONS = [
-  {key:'books',    icon:'📚', label:()=>'Books',           acts:['addstock','stockreq','xferlog','stockreport','xfer','stockorder','bookorder','sections','partners','bookdisplay','eventprices','lowstock']},
+  {key:'books',    icon:'📚', label:()=>'Books',           acts:['addstock','stockreq','xferlog','stockreport','xfer','stockorder','bookorder','sections','partners','bookdisplay','eventprices','lowstock','posheet']},
   // "Laksmi" (Gita, 2026-10-21).
   {key:'money',    icon:'💵', label:()=>FIN_ON ? 'Laksmi' : 'Money',           acts:['cash','costs','paytypes','prices','curopts','expenses']},
   {key:'finance',  icon:'📈', label:()=>'Finance',         acts:['finleave','finoverview','finexpenses','finreimb','reimbset','finplaces','bccost']},
@@ -7939,7 +8195,7 @@ function menuOrderModal(){
   const gone = a => a==='bookdisplay' || a==='reorderevent' || (a==='reimbset' && FIN_ON) || a==='fintodo' || a==='specreport' || a==='report' || a==='finleave' || (a==='costs' && FIN_ON) || (a==='viewas' && !PRACTICE)
     || (a==='fincarry' && PRACTICE) || (a==='subregions' && !SUBR_ON) || (a==='mytodoadd' && !MYTODO_ON) || (a==='bookorder' && !BOOK_ORDER_ON) || a==='curshow' || a==='promcur' || ((a==='sections' || a==='bookorder') && TITLES_ON) || !(MO_NAMES[a] || SN_ITEMS[a])
     /* b360 (Gita): Count at Close is inside Reconcile, one screen under Event Admin. */
-    || a==='closecount' || (a==='reconcile' && !RECON_ON) || (a==='stockreport' && !STOCK_REP_ON) || (a==='lowstock' && !LOW_ON)
+    || a==='closecount' || (a==='reconcile' && !RECON_ON) || (a==='stockreport' && !STOCK_REP_ON) || (a==='lowstock' && !LOW_ON) || (a==='posheet' && !POSHEET_ON)
     // The Inventory role (b360): its books, and Reconcile.
     || (invOnly() && !INV_MENU.has(a))
     /* b310 (Gita: "still sections showing up that don't exist"): Event Prices is
@@ -10663,7 +10919,8 @@ function renderBottom(){
   if(road.length) $('#transitList').innerHTML = road.map(r=>shipCardHTML(r.x, r.incoming)).join('');
   const hand = renderHandovers();
   const todo = renderTodo({pending:unpaid, pre:owed, change});
-  const showing = [todo, road.length, asks.length, hand].filter(Boolean).length;
+  const poN = renderPoSheet();   // b462
+  const showing = [todo, road.length, asks.length, hand, poN].filter(Boolean).length;
   row.style.display = showing?'':'none';
   row.classList.toggle('single', showing<2);
   renderSellers();
@@ -30622,6 +30879,10 @@ document.addEventListener('click',e=>{
   if(a==='streqans'){ stockReqAnswer(t.dataset.id, t.dataset.st); return; }
   if(a==='stockreq'){ stockReqModal(); return; }
   if(a==='lowstock'){ lowStockModal(); return; }
+  if(a==='posheet'){ poSheetModal(); return; }
+  if(a==='popaid'){ poMarkPaid(t.dataset.id); return; }
+  if(a==='pohand'){ poHandOver(t.dataset.id); return; }
+  if(a==='poshow'){ PO_UI.show = t.dataset.v; poSave(); renderPoSheet(); return; }
   if(a==='gotoship'){
     closeModal();
     gsGoPlace(t.dataset.hq ? {hq:true} : {season:t.dataset.season, region:t.dataset.region, event:t.dataset.event||''});
