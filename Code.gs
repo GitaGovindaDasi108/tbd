@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b464';
+var SERVER_BUILD = 'b465';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1566,7 +1566,8 @@ function whoStateJson_(who) {
 /* Logistics (b464, Gita: "Doesn't need to see any of the money. Doesn't need to see sales."):
    Universal's copy with the books and batches only, as the Inventory role sees its region. */
 function logisticsStateJson_() {
-  var rev = getRev_(), hit = cacheGet_(rev + '_logistics');
+  // Per season and build too, as stateJson_ is (b465: switching to Global Level showed the season before).
+  var rev = getRev_() + '_' + activeSeasonId_() + '_' + SERVER_BUILD, hit = cacheGet_(rev + '_logistics');
   if (hit) return hit;
   var full = JSON.parse(stateJson_());
   full.inventoryOnly = true; full.logistics = true; full.hideMoney = true; full.hideBank = true;

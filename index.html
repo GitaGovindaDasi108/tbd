@@ -247,6 +247,11 @@ body.lvl-region{background:#FDF8F0}
 body.lvl-event {background:#EDF6F1}
 /* The practice space has one background of its own on every page, events and Finance included (b352, Gita chose). */
 html.practice{--practice-bg:#FFF3C4}
+/* b465: Logistics sees books everywhere, never money or sales. */
+html.logi #totals,html.logi #seasonTitlePanel,html.logi #titlePanel,html.logi #payPanelRegion,html.logi #handPanel,
+html.logi [data-fold="collBy"],html.logi [data-fold="salesBy"],html.logi [data-fold="payments"],html.logi [data-fold="log"],
+html.logi #hqTitlePanel,html.logi [data-fold="sumCollBy"],html.logi [data-fold="sumSalesBy"],html.logi [data-fold="sumPayments"],
+html.logi .bk-btns,html.logi .qr-btn,html.logi .don-card,html.logi #invMulti,html.logi .bk-sold{display:none!important}
 html.practice body,html.practice body.lvl-season,html.practice body.lvl-region,html.practice body.lvl-event,html.practice body.fin-mode{background:var(--practice-bg)}
 
 body.lvl-season{--lvl:#8A4A12; --lvl-soft:#FAE7CE; --lvl-line:#E0B278}
@@ -3099,7 +3104,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b464</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b465</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -5881,7 +5886,7 @@ async function notesPull(force){
   try{
     const d = await post({action:'notices'});
     const r = (d && d.result) || {};
-    NOTES.items = Array.isArray(r.items) ? r.items : []; NOTES.mail = r.mail || ''; NOTES.push = r.push || ''; NOTES.mine = Array.isArray(r.mine) ? r.mine : []; NOTES.lowOff = Array.isArray(r.lowOff) ? r.lowOff : []; NOTES.err = '';
+    NOTES.items = Array.isArray(r.items) ? r.items : []; NOTES.mail = r.mail || ''; NOTES.push = r.push || ''; NOTES.mine = Array.isArray(r.mine) ? r.mine : []; NOTES.lowOff = Array.isArray(r.lowOff) ? r.lowOff : []; NOTES.lowOffMap = (r.lowOffMap && typeof r.lowOffMap==='object') ? r.lowOffMap : null; NOTES.err = '';
     NOTES.at = Date.now();
   }catch(e){ NOTES.err = e.message || String(e); }
   finally{ NOTES.busy = false; }
@@ -6843,7 +6848,8 @@ function lowOffHTML(){
       <button type="button" class="btn btn-ghost btn-xs nt-lowoff" data-lowon="${esc(t.id)}">Bring back</button></div>`).join('');
 }
 async function lowOffSet(b){
-  const cur = Object.assign({}, (ME && ME.prefs && ME.prefs.lowOff) || {});
+  // b465: the server's own list, so a title that came back on is not dismissed again by an old copy.
+  const cur = Object.assign({}, NOTES.lowOffMap || (ME && ME.prefs && ME.prefs.lowOff) || {});
   if(b.dataset.lowoff){ cur[b.dataset.lowoff] = b.dataset.lv==='crit' ? 'crit' : 'rev'; } else delete cur[b.dataset.lowon];
   b.disabled = true;
   try{ const r = await post({action:'setMyPref', key:'lowOff', value:Object.keys(cur).length ? cur : null});
@@ -7645,6 +7651,9 @@ function renderAll(){
   // One sub-region chosen (b280): the same page, over just its part of the region.
   if(STATE && !SUB_IN && curSub()) return withSub(renderAll);
   practiceBanner();
+  // b465 (Gita, 18 Dec: Logistics "can see all the events and all the seasons and all the regions and all
+  // the locations. They just can't see the finances, the money, or sell anything"): money and sales panels go.
+  try{ document.documentElement.classList.toggle('logi', isLogistics()); }catch(e){}
   undoBarShow();
   try{ bellDraw(); notesPull(); }catch(e){}
   if(RECON_ON){ try{ reconBar(); }catch(e){} setTimeout(()=>{ try{ reconRemind(); }catch(e){} }, 400); }

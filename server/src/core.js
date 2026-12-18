@@ -338,14 +338,23 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
      the owner's app needs a signed-in admin's session. */
   const reply = o => JSON.stringify(o);
   async function request(e) {
-    VIEW = null;
-    try { return await request1(e); } finally { VIEW = null; }
+    VIEW = null; LAST_ACT = '';
+    try {
+      const out = await request1(e);
+      // b465: stock that went back up turns its dismissed low stock alert back on, at once.
+      if (LOW_ON && STOCK_UP.test(LAST_ACT) && typeof out === 'string' && out.startsWith('{"ok":true')) {
+        try { notify.lowSettle(); } catch (err) { console.log('low stock settle: ' + err); } }
+      return out;
+    } finally { VIEW = null; }
   }
+  let LAST_ACT = '';
+  const STOCK_UP = /^(adjustStockBulk|setStockBulk|regionAddBooks|addBook|receiveShipment|transferBulk|transferMulti|transferExternal|sendShipment|openStock|closeCount|deleteSale|editSale|editBundle|deleteHolder|fulfilRemote|undoActivity|undoActivityPart|undoStockMove|undoLast|redoLast)$/;
   async function request1(e) {
     let p = {};
     try { p = e.postData ? JSON.parse(e.postData.contents || '{}') : (e.parameter || {}); }
     catch (err) { return reply({ ok: false, error: 'That request could not be read.' }); }
     const action = String(p.action || 'getState');
+    LAST_ACT = action;
     // The live server, asked for a copy by the practice server (b231).
     if (action === 'practiceExport') return reply(practiceExport(p));
     if (action === 'practiceAccess') return reply(practiceAccess(p));
@@ -457,7 +466,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       if (!me) return reply({ ok: false, error: 'Sign in to see your notifications.' });
       try { const pr = auth.prefsOf(me) || {}, items = notify.forPerson(me);
         app.sheetMemoClear_(); app.setSeasonContext_('');
-        return reply({ ok: true, result: { items, mail: pr.mail || '', push: pr.push || '', mine: app.stockReqsMine_(String(me).toLowerCase()).concat(app.supportMine_(String(me).toLowerCase())), lowOff: notify.lowDismissed(me) } }); }
+        return reply({ ok: true, result: { items, mail: pr.mail || '', push: pr.push || '', mine: app.stockReqsMine_(String(me).toLowerCase()).concat(app.supportMine_(String(me).toLowerCase())), lowOff: notify.lowDismissed(me), lowOffMap: (pr.lowOff && typeof pr.lowOff === 'object') ? pr.lowOff : {} } }); }
       catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
     }
     /* b462: Support › Help Requests — every call for help made of me, and every one I made, open or closed. */

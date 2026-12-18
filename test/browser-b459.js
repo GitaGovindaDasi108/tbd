@@ -71,7 +71,7 @@ const SHOT = process.env.SHOT || '/tmp';
     const heads = await page.$$eval('#ntBody .nt-h', hs => hs.map(h => h.textContent.trim()));
     t.push([vp.tag + ': the bell starts with Stock alerts (' + heads.slice(0, 2) + ')', /^Stock alerts/.test(heads[0])]);
     t.push([vp.tag + ': nothing overflows in the bell (' + await over() + ')', !(await over()).length]);
-    t.push([vp.tag + ': every alert has Dismiss, and Dismissed lists Bring back', (await page.$$('#ntBody [data-lowoff]')).length === 3 && (await page.$$('#ntBody [data-lowon]')).length === 1]);
+    t.push([vp.tag + ': every alert has Dismiss, and Dismissed lists Bring back', (await page.$$('#ntBody [data-lowoff]')).length === 3 && await page.evaluate(() => (NOTES.lowOff||[]).length === 1 && (lowOffHTML().match(/data-lowon/g)||[]).length === 1)]);   // b464: Dismissed is its own tab
     await page.screenshot({ path: SHOT + '/tbs-b459-bell-' + vp.tag + '.png' });
     posted.length = 0;
     await page.click('#ntBody [data-lowoff="ea_ru"]'); await page.waitForTimeout(600);

@@ -194,6 +194,31 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     return out;
   }
 
+  /* b465 (Gita, 18 Dec: "I tested to see if a dismissed low stock would retrigger after adding enough
+     stock and then having the stock return to below the trigger threshold. It didn't."): the check above
+     runs at most every 5 minutes, so stock that went up and came down again in between was never seen
+     above the lines. Now, straight after any change that can add stock, a title no longer low is taken
+     off everyone's dismissed list and off the alerted list, so its next fall alerts again. Written only
+     when something changes. */
+  function lowSettle() {
+    if (!lowStock) return 0;
+    const sent = parse(kv.getProp('lowSent'), {}), sentIds = Object.keys(sent);
+    let offAll = null;
+    if (!sentIds.length) { offAll = auth.prefAll('lowOff') || {}; if (!Object.keys(offAll).length) return 0; }
+    const d = lowNow(); if (!d) return 0;
+    const low = {}; d.low.forEach(t => { low[t.id] = 1; });
+    let n = 0;
+    offAll = offAll || auth.prefAll('lowOff') || {};
+    Object.keys(offAll).forEach(email => { const o = offAll[email]; if (!o || typeof o !== 'object') return;
+      const gone = Object.keys(o).filter(id => !low[id]); if (!gone.length) return;
+      const k = Object.assign({}, o); gone.forEach(id => { delete k[id]; });
+      auth.setPref(email, 'lowOff', Object.keys(k).length ? k : null); n++; });
+    const up = sentIds.filter(id => !low[id]);
+    if (up.length) { const k = {}; sentIds.forEach(id => { if (low[id]) k[id] = sent[id]; });
+      if (Object.keys(k).length) kv.setProp('lowSent', JSON.stringify(k)); else kv.delProp('lowSent'); n++; }
+    return n;
+  }
+
   /* ---- Email ---- */
   const mailPrefs = () => {
     const all = auth.prefAll('mail'), out = {};
@@ -391,5 +416,5 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
       subject: /^\[Practice\]/.test(String(m && m.subject || '')) ? m.subject : '[Practice] ' + String(m && m.subject || '') }));
     return queue(list);
   }
-  return { forPerson, lowDismissed, baseline, check, tick, take, fromPractice, queue, compose, pushBaseline, sendPush, pushMessages, pushTest };
+  return { forPerson, lowDismissed, lowSettle, baseline, check, tick, take, fromPractice, queue, compose, pushBaseline, sendPush, pushMessages, pushTest };
 }
