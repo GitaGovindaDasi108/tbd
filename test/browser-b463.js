@@ -111,13 +111,16 @@ const SHOT = process.env.SHOT || '/tmp';
     // ---- Support › Help Requests ----
     t.push([vp.tag + ': Help Requests is under Support in the menu', await page.evaluate(() => { const s = document.querySelector('#sideNav [data-act="org"]'), h = document.querySelector('#sideNav [data-act="helpreqs"]'); return !!s && !!h && s.nextElementSibling === h; })]);
     await page.evaluate(() => helpReqsOpen()); await page.waitForTimeout(800);
-    t.push([vp.tag + ': Help Requests lists calls by subject, open first', await page.evaluate(() => [...document.querySelectorAll('.hr-item .nt-text')].map(x => x.textContent).join('|') === 'Two books missing from the Delhi box|Receipt printer prints blank pages')]);
-    await page.evaluate(() => document.querySelector('.hr-item').open = true); await page.waitForTimeout(200);
-    t.push([vp.tag + ': …each opens to its conversation, a reply box and Mark Solved / Pass on', await page.evaluate(() => { const d = document.querySelector('.hr-item'); return d.querySelectorAll('.hc-msg').length === 2 && !!d.querySelector('[data-hcin]') && [...d.querySelectorAll('.nt-acts button')].map(b => b.textContent).join() === 'Mark Solved,Pass on'; })]);
+    // b464: three tabs, Active / Resolved / Delegated.
+    t.push([vp.tag + ': b464: Help Requests has Active, Resolved and Delegated tabs', await page.evaluate(() => [...document.querySelectorAll('[data-hrtab]')].map(b => b.dataset.hrtab).join() === 'active,resolved,delegated')]);
+    t.push([vp.tag + ': Active lists the open calls by subject, asked of you and your own', await page.evaluate(() => { const s = [...document.querySelectorAll('.hr-item .nt-text')].map(x => x.textContent);
+      return s.length === 2 && s.includes('Two books missing from the Delhi box') && s.includes('Italy shipping cost missing'); })]);
+    await page.evaluate(() => document.querySelector('.hr-item[data-hr="sup:s1"]').open = true); await page.waitForTimeout(200);
+    t.push([vp.tag + ': …each opens to its conversation, a reply box and Mark Solved / Pass on', await page.evaluate(() => { const d = document.querySelector('.hr-item[data-hr="sup:s1"]'); return d.querySelectorAll('.hc-msg').length === 2 && !!d.querySelector('[data-hcin]') && [...d.querySelectorAll('.nt-acts button')].map(b => b.textContent).join() === 'Mark Solved,Pass on'; })]);
     t.push([vp.tag + ': nothing overflows in Help Requests (' + await over() + ')', !(await over()).length]);
     await page.screenshot({ path: SHOT + '/tbs-b463-helpreqs-' + vp.tag + '.png' });
-    await page.click('[data-hrtab="mine"]'); await page.waitForTimeout(200);
-    t.push([vp.tag + ': …and your own calls in the second tab', /Italy shipping cost missing/.test(await page.textContent('.hr-body'))]);
+    await page.click('[data-hrtab="resolved"]'); await page.waitForTimeout(200);
+    t.push([vp.tag + ': b464: …solved ones under Resolved', /Receipt printer prints blank pages/.test(await page.textContent('.hr-body')) && !/Italy shipping/.test(await page.textContent('.hr-body'))]);
     await page.evaluate(() => closeModal());
 
     // ---- Transfer: step 1, then couriers and receivers ----

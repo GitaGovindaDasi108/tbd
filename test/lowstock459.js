@@ -58,7 +58,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   t.push(['…Review goes to Gita and Madhu (Logistics Lead), Critical to them and Rasika until it is saved', info.ok && info.result.reviewTo.sort().join() === 'madhu@example.com,owner@example.com'
     && info.result.critTo.sort().join() === 'madhu@example.com,owner@example.com,rasika@example.com']);
   const md = await sessionOf('madhu@example.com', 'Madhu Krishna');
-  t.push(['b461: a Logistics Lead has Universal access (opens the window)', (await ask({ s: md, action: 'lowStockInfo' })).ok]);
+  t.push(['b464: Logistics is no longer Universal (the window is Universal\'s)', !(await ask({ s: md, action: 'lowStockInfo' })).ok]);
   t.push(['b461: …and sees both alerts in the bell', (await notes(md)).filter(n => n.group === 'alert').length === 2]);
   t.push(['…it lists the titles at Delhi only, fewest first', info.ok && info.result.titles.map(x => x.id).join() === [c, b, a].join() && info.result.titles[0].level === 'crit' && info.result.titles[1].level === 'rev' && info.result.titles[2].level === '']);
   t.push(['only Universal may open it', !(await ask({ s: rl, action: 'lowStockInfo' })).ok]);

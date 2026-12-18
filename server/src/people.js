@@ -12,9 +12,12 @@ export const ROLES = {
      Only the owner, or another App Developer, gives it. */
   AD: { name: 'App Developer',      kind: 'all',    rank: 6 },
   U:  { name: 'Universal',          kind: 'all',    rank: 5 },
-  /* b461 (Gita, 18 Dec): Logistics Lead = Universal access, and all logistics (shipping from the
-     point of printing to the point of going to a region) is theirs: Global Level's low stock alerts. */
-  LL: { name: 'Logistics Lead',     kind: 'all',    rank: 5 },
+  /* b461 (Gita, 18 Dec): all logistics (shipping from the point of printing to the point of going to a
+     region): Global Level's low stock alerts. b464 (Gita, 18 Dec): "Need a 'logistics' role. Able to add
+     and subtract stock, able to transfer books (with all requisite adding of shipping, etc.) Need to be
+     able to see the delhi warehouse. Doesn't need to see any of the money. Doesn't need to see sales."
+     So no longer Universal: every place's books (as the Inventory role has its region's), never money. */
+  LL: { name: 'Logistics',          kind: 'all',    rank: 1 },
   F:  { name: 'Finance',            kind: 'all',    rank: 4 },
   FA: { name: 'Finance Assistant',  kind: 'all',    rank: 4 },
   // b354 (Gita): every sales level, Global Level to events, but not the Finance portal.
@@ -29,7 +32,7 @@ export const ROLES = {
   S:  { name: 'Seller',             kind: 'event',  rank: 0 },
 };
 /* Universal, or App Developer (which is Universal and more). */
-export const isU = r => r === 'U' || r === 'AD' || r === 'LL';   // b461: Logistics Lead is Universal too
+export const isU = r => r === 'U' || r === 'AD';
 export const ROLE_ORDER = ['AD', 'U', 'LL', 'F', 'FA', 'AS', 'SL', 'SA', 'RL', 'RA', 'IN', 'EL', 'S'];
 
 /* Which roles each role may give (section 3): any role below its own, and a
@@ -37,17 +40,16 @@ export const ROLE_ORDER = ['AD', 'U', 'LL', 'F', 'FA', 'AS', 'SL', 'SA', 'RL', '
 const GIVES = {
   AD: ROLE_ORDER.slice(),
   U:  ROLE_ORDER.filter(r => r !== 'AD'),
-  LL: ROLE_ORDER.filter(r => r !== 'AD'),
   SL: ['SA', 'RL', 'RA', 'IN', 'EL', 'S'],
   RL: ['RA', 'IN', 'EL', 'S'],
   EL: ['S'],
 };
 /* Who may see the people with roles in their reach (assistants see, not change). */
-const SEES_PEOPLE = { AD: 1, U: 1, LL: 1, SL: 1, SA: 1, RL: 1, RA: 1, EL: 1 };
+const SEES_PEOPLE = { AD: 1, U: 1, SL: 1, SA: 1, RL: 1, RA: 1, EL: 1 };
 
 /* Until Stage 2 enforces every rule, a role works through the nearest
    permission set the app already had — never a wider one (PERMISSIONS.md §6). */
-const WORKS_AS = { AD: 'admin', U: 'admin', LL: 'admin', RL: 'coordinator', EL: 'seller', S: 'seller' };
+const WORKS_AS = { AD: 'admin', U: 'admin', RL: 'coordinator', EL: 'seller', S: 'seller' };
 
 export function indexPlaces(pl) {
   const seasons = {}, regions = {}, events = {};
@@ -172,6 +174,8 @@ export function worksAs(P, g) {
   if (g.role === 'AS') return { role: 'admin', allSales: true };
   // Inventory (b360): its region's books, as a Regional Lead moves them; Code.gs keeps the money and selling back.
   if (g.role === 'IN') return P.regions[g.placeId] ? { role: 'coordinator', regionId: g.placeId, inventory: true } : null;
+  // Logistics (b464): every place's books, as Universal moves them; Code.gs keeps the money and selling back.
+  if (g.role === 'LL') return { role: 'admin', inventory: true, logistics: true };
   const as = WORKS_AS[g.role];
   if (!as) return null;
   if (as === 'admin') return { role: 'admin' };

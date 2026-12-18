@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b463';
+var SERVER_BUILD = 'b464';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1203,6 +1203,7 @@ function handle(e) {
         case 'editSaleNotes':    doEditSaleNotes(params);    break;
         case 'deleteSale':       doDeleteSale(params);       break;
         case 'markPaid':         doMarkPaid(params);         break;
+        case 'instPay':          result = doInstPay(params); break;
         case 'giveChange':       doGiveChange(params);       break;
         case 'handoverCash':     doHandoverCash(params, who); break;
         case 'handoverAnswer':   doHandoverAnswer(params, who); break;
@@ -1557,8 +1558,24 @@ function scopeToSeason_(st) {
    marked, so the page leaves out what is Universal's alone. */
 function whoStateJson_(who) {
   if (who.role !== 'admin') return JSON.stringify(scopedState_(who));
+  if (who.inventory) return logisticsStateJson_();
   var s = stateJson_();
   return who.allSales ? '{"allSales":true,' + s.replace(/^\s*\{/, '') : s;
+}
+
+/* Logistics (b464, Gita: "Doesn't need to see any of the money. Doesn't need to see sales."):
+   Universal's copy with the books and batches only, as the Inventory role sees its region. */
+function logisticsStateJson_() {
+  var rev = getRev_(), hit = cacheGet_(rev + '_logistics');
+  if (hit) return hit;
+  var full = JSON.parse(stateJson_());
+  full.inventoryOnly = true; full.logistics = true; full.hideMoney = true; full.hideBank = true;
+  full.sales = []; full.cash = []; full.change = []; full.costs = []; full.handovers = []; full.instPlans = [];
+  if (full.recon) full.recon = full.recon.filter(function (r) { return r.kind !== 'pay'; });
+  if (full.everywhere) { full.everywhere.sales = []; full.everywhere.costs = []; }
+  var out = JSON.stringify(full);
+  try { cachePut_(out, rev + '_logistics'); } catch (e) {}
+  return out;
 }
 
 function consistentStateReply_(who) {
@@ -1937,7 +1954,7 @@ function isClosedLoc_(loc) { return !!closedAtOf_(loc); }
 /* Actions that change what happened somewhere. Reading is always allowed. */
 var MUTATING_ACTIONS = {
   sell:1, sellBundle:1, donate:1, importSales:1, uncatSale:1, editSale:1, editBundle:1, deleteSale:1,
-  settle:1, deliver:1, markPaid:1,
+  settle:1, deliver:1, markPaid:1, instPay:1,
   transferBulk:1, transferExternal:1, adjustStockBulk:1, setStockBulk:1,
   undoStockMove:1, transferMulti:1, fulfilRemote:1, closeCount:1
 };
@@ -1947,7 +1964,7 @@ var MUTATING_ACTIONS = {
    Allowing exactly these lets a partly-closed region finish settling itself,
    and it flips to fully closed the moment nothing is outstanding. */
 var SETTLING_ACTIONS = {
-  markPaid:1, giveChange:1, markDelivered:1, markDeliveredBundle:1, settle:1, deliver:1,
+  markPaid:1, giveChange:1, markDelivered:1, markDeliveredBundle:1, settle:1, deliver:1, instPay:1,
   // Reconciling a Count at Close (b359): explaining what is already there.
   reconPay:1, reconFix:1, reconNote:1, reconFileDel:1, handoverSort:1, reconOwner:1
 };
@@ -3232,6 +3249,25 @@ function doReceiveShipment(p) {
   var to = regionById_(ship.toRegion);
   if (!to) throw new Error('That shipment has nowhere to arrive.');
   var destLoc = String(p.toLoc || to.whLoc);
+  /* b464 (Gita, 18 Dec: "When I asked the transfer protocol to create sub-warehouses, it didn't work."): the whole
+     batch marked arrived at once (no courier ticked) went to the warehouse. Now each courier still on the road
+     has their own books put in their receiver's sub-warehouse first; anything left over goes as before. */
+  if (ship.swb && !p.partId) {
+    var open = (ship.parts || []).filter(function (x) { return x && !x.at && (x.receiver || ship.receiver); });
+    if (open.length) {
+      var want = {};
+      (p.items || []).forEach(function (it) { var b = String(it.bookId); want[b] = (want[b] || 0) + Math.max(0, Math.round(Number(it.qty) || 0)); });
+      var res = null;
+      open.forEach(function (pt) {
+        var its = [];
+        Object.keys(pt.items || {}).forEach(function (b) { var q = Math.min(want[b] || 0, Number(pt.items[b]) || 0); if (q > 0) { its.push({ bookId: b, qty: q }); want[b] -= q; } });
+        if (its.length) res = doReceiveShipment({ shipId: id, partId: pt.id, items: its, note: p.note, by: p.by });
+      });
+      var rest = Object.keys(want).filter(function (b) { return want[b] > 0; }).map(function (b) { return { bookId: b, qty: want[b] }; });
+      if (!rest.length && res) return res;
+      p = Object.assign({}, p, { items: rest }); ship = shipmentById_(id);
+    }
+  }
   /* b462: batches into sub-warehouses: a courier's books land in the sub-warehouse of their receiver. */
   var swHere = null;
   if (ship.swb && p.partId) {
@@ -3360,7 +3396,7 @@ var SELLER_ACTIONS = {
   editSale:1, editBundle:1, deleteSale:1,
   // The name, phone and notes on a sale, even at a closed place (b322).
   editSaleNotes:1,
-  settle:1, deliver:1, markPaid:1,
+  settle:1, deliver:1, markPaid:1, instPay:1,
   // The sales team counts the money and answers the gaps (b359, checked inside).
   reconPay:1, reconFix:1, reconFileDel:1,
   // Requests for more stock, up the hierarchy only (b382, checked inside).
@@ -3542,6 +3578,11 @@ var INVENTORY_ACTIONS = { getState:1, ping:1, transferBulk:1, transferMulti:1, r
   // Requests for more stock (b382): books only.
   stockRequest:1, stockRequestSet:1 };
 
+/* Logistics (b464, Gita: "Able to add and subtract stock, able to transfer books (with all requisite
+   adding of shipping, etc.)"): the Inventory role's actions, and these, everywhere. */
+var LOGISTICS_ACTIONS = { sendShipment: 1, regionAddBooks: 1, addBook: 1, adjustStockBulk: 1, setStockBulk: 1,
+  deleteHolder: 1, undoActivity: 1, undoActivityPart: 1 };
+
 /** Throws unless this role may run this action against this location. */
 function assertAllowed_(who, action, params) {
   /* b455: the person a batch was given to receive marks it received, wherever their own roles are.
@@ -3556,7 +3597,8 @@ function assertAllowed_(who, action, params) {
   }
   // b455: anyone signed in may ask for support, and answer what was asked of them (checked inside).
   if ((action === 'supportRequest' || action === 'supportSet' || action === 'supportMsg') && _meEmail) return;
-  if (who.inventory && !INVENTORY_ACTIONS[action]) throw new Error('The Inventory role looks after the books only.');
+  if (who.inventory && !INVENTORY_ACTIONS[action] && !(who.logistics && LOGISTICS_ACTIONS[action]))
+    throw new Error(who.logistics ? 'The Logistics role looks after the books only.' : 'The Inventory role looks after the books only.');
   if (who.role === 'admin') {
     // All Sales (b354): every sales level, but not Universal's own setup.
     if (who.allSales && ALL_SALES_NOT[action]) throw new Error('That is for Universal only.');
@@ -6125,6 +6167,7 @@ function cfTick_(force) {
   var cfg = cfConfig_();
   // b385 (Gita): emails go out from a separate account (mailer/Mailer.gs), unless SEND_EMAILS is 'yes' here.
   if (String(propGet_('SEND_EMAILS') || '') === 'yes') { try { cfMail_(cfg); } catch (e) { console.log('notification emails: ' + e); } }
+  try { poFeedTick_(cfg); } catch (e) { console.log('pre-order sheets: ' + e); }   // b464
   var ex = cfCall_(cfg, { action: 'reportExport', mode: force ? 'sync' : 'tick' });
   if (ex.idle) return;
   var r = withMirror_(ex, function () { return force ? syncSheets(true) : syncEverySeason_(); });
@@ -9194,6 +9237,58 @@ function doMarkPaid(p) {
   throw new Error('That sale is no longer in the log.');
 }
 
+/* b464 (Gita, 18 Dec): "Rather than just 'settled' it needs to have 'Next payment' button. When pressed, it pops
+   up a window where you can enter the amount paid, and then it will automatically calculate how much is left/when
+   the next payment is due, etc. (Sometimes we may not get the promised installment, so this needs to be flexible.)"
+   One payment of any size towards a sale (or each sale of a multi-book sale in turn), in the currency owed.
+   A sale with nothing collected yet becomes part paid; what is left stays owed; paid off, it is paid. Only the
+   sale rows touched are written. */
+function doInstPay(p) {
+  var payType = String(p.payType || '').trim();
+  if (!payType || payType === PENDING_TYPE_ || payType === 'Gift') throw new Error('Choose how it was paid.');
+  var amt = round2_(Number(p.amt) || 0);
+  if (!(amt > 0)) throw new Error('Type the amount paid.');
+  var cur = String(p.cur || '').toUpperCase();
+  var bundle = String(p.bundle || ''), id = String(p.saleId || '');
+  var rows = objectsOf_('_sales').filter(function (x) { return bundle ? String(x.bundle || '') === bundle : String(x.saleId) === id; });
+  if (!rows.length) throw new Error('That sale is no longer in the log.');
+  var owedOf = function (o) {
+    if (pendingFlag_(o)) {
+      var t = 0, c = '';
+      normalizeLegs_([{ type: o.p1type, cur: o.p1cur, amt: o.p1amt }, { type: o.p2type, cur: o.p2cur, amt: o.p2amt }].concat(pmoreRead_(o.pmore)))
+        .forEach(function (l) { if (l.type === 'Gift') return; c = c || String(l.cur); if (String(l.cur) === c) t += Number(l.amt) || 0; });
+      return { amt: round2_(t), cur: c || cur };
+    }
+    return { amt: dueAmt_(o), cur: dueCur_(o) };
+  };
+  var left = amt, owedAll = 0, owedCur = '';
+  rows.forEach(function (o) {
+    var w = owedOf(o); if (!(w.amt > 0)) return;
+    owedCur = owedCur || w.cur;
+    if (w.cur === owedCur) owedAll += w.amt;
+  });
+  if (!(owedAll > 0)) throw new Error('Nothing is owed on this sale.');
+  if (cur && cur !== owedCur) throw new Error('Type the payment in ' + owedCur + ', the currency it is owed in.');
+  if (amt > owedAll + 0.005) throw new Error('That is more than is owed (' + round2_(owedAll) + ' ' + owedCur + ').');
+  rows.forEach(function (o) {
+    if (!(left > 0.004)) return;
+    var w = owedOf(o); if (!(w.amt > 0) || w.cur !== owedCur) return;
+    var pay = Math.min(left, w.amt), rest = round2_(w.amt - pay), set = {};
+    left = round2_(left - pay);
+    if (pendingFlag_(o)) {
+      set = { p1type: payType, p1cur: owedCur, p1amt: round2_(pay), p2type: '', p2cur: '', p2amt: '', pmore: '', pending: false };
+    } else {
+      var more = pmoreRead_(o.pmore); more.push({ type: payType, cur: owedCur, amt: round2_(pay) });
+      set = { pmore: JSON.stringify(more) };
+    }
+    if (rest > 0.004) { set.paid = false; set.dueamt = rest; set.duecur = owedCur; }
+    else { set.paid = true; set.dueamt = 0; set.duecur = ''; }
+    dbUpdate_('_sales', firstOnly_({ saleId: String(o.saleId) }), set);
+    markDirty_(String(o.location));
+  });
+  return { left: round2_(owedAll - amt), cur: owedCur };
+}
+
 /* ============================ LOOKUPS ============================ */
 
 /* Titles added after the app shipped — a Spanish edition, a Macedonian
@@ -11527,6 +11622,14 @@ function describe_(action, p, result, moves, who) {
       locs[sn.loc] = 1;
       break;
     }
+    case 'instPay': {
+      var ip = saleSnap_(p.bundle ? 'markPaidBundle' : 'markPaid', p);
+      if (!ip) return null;
+      d = { text: 'Installment paid: ' + round2_(Number(p.amt) || 0) + ' ' + String(p.cur || '') + ' (' + String(p.payType || '') + ') for ' + ip.what + ' at ' + locLabel_(ip.loc) +
+        ((result && result.left > 0) ? ' — ' + result.left + ' ' + result.cur + ' still owed' : ' — paid in full') };
+      locs[ip.loc] = 1;
+      break;
+    }
     case 'editSale': case 'editBundle': case 'markPaid': case 'markPaidBundle': case 'uncatSale': {
       var sb = _activityBefore && _activityBefore.sale, sa = saleSnap_(action, p) || sb;
       if (!sa) return null;
@@ -12746,7 +12849,7 @@ function payInfo_(token, today) {
    they'd like to field the request."
    One row per request. The person it goes to is checked by the server (core.js) against the
    people in the app; answering changes that one row. */
-var SUPPORT_HEADERS = ['id','ts','cat','catName','toPerson','toName','text','where','loc','shipId','by','byId','status','answeredAt','answeredBy','answer','passedFrom','byPhone','byEmail','subject'];
+var SUPPORT_HEADERS = ['id','ts','cat','catName','toPerson','toName','text','where','loc','shipId','by','byId','status','answeredAt','answeredBy','answer','passedFrom','byPhone','byEmail','subject','passedBy'];
 /* b460 (Gita 17 Dec): "This is a different functionality than a request. This is a call for help,
    and I need to be able to communicate with the person about it." Each message is one small row of
    its own (_supmsg), so a conversation never rewrites the request; either side can mark it solved. */
@@ -12773,7 +12876,8 @@ function supportAll_() {
       where: String(r.where || ''), loc: String(r.loc || ''), shipId: String(r.shipId || ''),
       by: String(r.by || ''), byId: String(r.byId || '').toLowerCase(), status: String(r.status || 'open'),
       answeredAt: t(r.answeredAt), answeredBy: String(r.answeredBy || ''), answer: String(r.answer || ''), passedFrom: String(r.passedFrom || ''),
-      byPhone: String(r.byPhone || ''), byEmail: String(r.byEmail || ''), subject: String(r.subject || ''), msgs: msgs[String(r.id)] || [] };
+      byPhone: String(r.byPhone || ''), byEmail: String(r.byEmail || ''), subject: String(r.subject || ''), msgs: msgs[String(r.id)] || [],
+      passedBy: String(r.passedBy || '').toLowerCase().split(',').filter(Boolean) };
   });
 }
 function supportLines_(r) {
@@ -12844,7 +12948,10 @@ function doSupportSet(p) {
   if (st === 'passed') {
     var to = String(p.toPerson || '').toLowerCase().slice(0, 200);
     if (!to || to === r.toPerson) throw new Error('Choose someone else to pass it to.');
-    dbUpdate_('_support', firstOnly_({ id: r.id }), { toPerson: to, toName: String(p.toName || '').slice(0, 80), passedFrom: by + (answer ? ': “' + answer + '”' : '') });
+    // b464: who passed it on, so it shows in their Delegated tab until it is resolved.
+    dbAddCols_('_support', SUPPORT_HEADERS);
+    dbUpdate_('_support', firstOnly_({ id: r.id }), { toPerson: to, toName: String(p.toName || '').slice(0, 80), passedFrom: by + (answer ? ': “' + answer + '”' : ''),
+      passedBy: r.passedBy.filter(function (x) { return x !== me; }).concat([me]).join(',').slice(0, 1000) });
     return r.id;
   }
   dbUpdate_('_support', firstOnly_({ id: r.id }), { status: st, answeredAt: new Date(), answeredBy: by, answer: answer });
@@ -12904,12 +13011,12 @@ function supportSubj_(r, yours) {
 /* b462 (Gita 18 Dec): "There should also be a different place to do this than notifications. It should go
    under Support - Help requests." Every call for help made of this person, open or closed, newest first,
    with the conversation. Read only. */
-function supportForMe_(email) {
+function supportForMe_(email, delegated) {
   email = String(email || '').toLowerCase();
-  return supportAll_().filter(function (r) { return r.toPerson === email; }).map(function (r) {
+  return supportAll_().filter(function (r) { return delegated ? (r.toPerson !== email && r.byId !== email && r.passedBy.indexOf(email) >= 0) : r.toPerson === email; }).map(function (r) {
     return { id: 'sup:' + r.id, sup: true, at: r.at, status: r.status, by: r.by, byId: r.byId, subject: r.subject,
       byPhone: r.byPhone, byEmail: r.byEmail || r.byId, lines: supportLines_(r), chat: supportChat_(r, email),
-      answeredBy: r.answeredBy, answeredAt: r.answeredAt, location: r.loc,
+      answeredBy: r.answeredBy, answeredAt: r.answeredAt, location: r.loc, to: r.toName, toId: r.toPerson,
       text: (r.by || 'Someone') + ' asked you for help: ' + supportSubj_(r) + '.' };
   }).sort(function (a, b) { return b.at - a.at; });
 }
@@ -13181,6 +13288,45 @@ var PO_SHEETS_KEY = 'poSheets';
 var PO_SHEET_ACTS_ = { markPaid: 1, markPaidBundle: 1, markDelivered: 1, markDeliveredBundle: 1 };
 var PO_UNKNOWN = 'Unknown';
 var PO_PAID_TYPE = 'Unknown';
+
+/* b464 (Gita, 18 Dec: "can we do this on the back end without having to have it be a menu item/visible
+   on the app? Can we just have it run somehow?"): the sheets this script reads by itself every 5 minutes
+   (poFeedTick_, from cfTick_), and what each holds. Nothing to set up in the sheet. */
+var PO_FEEDS_ = [{ sheetId: '127x05oEh2nvcPjD9mheAhlIbAjy5_Fu7HqP3OcBI2gg', gid: '1576440545',
+  seasonId: 'sn_f797bc', bookId: 'bk_mxaby09j', title: 'The Seasons of Vrindavan pre-orders' }];
+/** The key of the connection for a fed sheet; connected here first when allowed (the practice space). */
+function poFeedKey_(sheetId, connect) {
+  sheetId = String(sheetId || '');
+  var have = poSheetsAll_().filter(function (c) { return String(c.url || '').indexOf('/d/' + sheetId) >= 0; })[0];
+  if (have) return have.key;
+  var f = PO_FEEDS_.filter(function (x) { return x.sheetId === sheetId; })[0];
+  if (!connect || !f || !seasonById_(f.seasonId) || !bookById_(f.bookId)) return '';
+  doPoSheetSet({ seasonId: f.seasonId, bookId: f.bookId, title: f.title,
+    url: 'https://docs.google.com/spreadsheets/d/' + f.sheetId + '/edit#gid=' + f.gid });
+  return poFeedKey_(sheetId, false);
+}
+/** Google side, each minute from cfTick_: every 5th minute, each fed sheet's rows to the server. */
+function poFeedTick_(cfg) {
+  if (new Date().getMinutes() % 5) return;
+  PO_FEEDS_.forEach(function (f) {
+    try {
+      var ss = SpreadsheetApp.openById(f.sheetId);
+      var sh = ss.getSheets().filter(function (s) { return String(s.getSheetId()) === String(f.gid); })[0] || ss.getSheets()[0];
+      var range = sh.getDataRange(), shown = range.getDisplayValues(), vals = range.getValues();
+      var rows = shown.slice(1), iso = vals.slice(1).map(function (r) {
+        for (var i = 0; i < r.length; i++) if (r[i] instanceof Date) return r[i].toISOString();
+        return '';
+      });
+      var res = cfCall_(cfg, { action: 'poSheetFeed', sheetId: f.sheetId, header: shown[0] || [], rows: rows, iso: iso,
+        rowNums: rows.map(function (r, i) { return i + 2; }) }) || {};
+      (res.back || []).forEach(function (b) {
+        if (sh.getRange(b.row, 1).getDisplayValue() !== shown[b.row - 1][0]) return;   // the rows moved: next time
+        if (b.payCol != null) sh.getRange(b.row, b.payCol + 1).setValue(b.pay);
+        if (b.handedCol != null) sh.getRange(b.row, b.handedCol + 1).setValue(b.handed);
+      });
+    } catch (e) { console.log('pre-order sheet ' + f.sheetId + ': ' + e); }
+  });
+}
 
 function poSheetsAll_() {
   try { var a = JSON.parse(propGet_(PO_SHEETS_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }

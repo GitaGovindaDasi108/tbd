@@ -102,8 +102,9 @@ const SHOT = process.env.SHOT || '/tmp';
     await page.click('#xfCpAdd'); await page.waitForTimeout(200);
     await page.fill('#xfCps .cp-nm', 'Gopal Krishna Prabhu from the Krakow temple');
     await page.fill('#xfCps .sq-q', '1'); await page.waitForTimeout(200);
-    const rest = await page.textContent('#xfCpRest');
-    t.push([vp.tag + ': the first courier carries the rest (' + rest + ')', /Madhava carries the rest: .* × 2/.test(rest)]);
+    // b464: Courier 1 gets its own number boxes (the rest, until typed), and no grey line.
+    const c1 = await page.$$eval('#xfC1Q .sq-q', is => is.map(i => i.value));
+    t.push([vp.tag + ': b464: the first courier has its own numbers, starting with the rest (' + c1.join() + ')', c1.join() === '2' && !(await page.textContent('#xfCpRest')).trim()]);
     t.push([vp.tag + ': nothing overflows in Transfer (' + await over() + ')', !(await over()).length]);
     await page.evaluate(() => document.querySelector('#xfCps').scrollIntoView({ block: 'center' }));
     await page.screenshot({ path: SHOT + '/tbs-b455-transfer-' + vp.tag + '.png' });
