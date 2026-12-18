@@ -116,8 +116,8 @@ const API = 'http://api.test/';
     await sita.evaluate(() => document.querySelector('#sideNav [data-act="expenses"]').click());
     await sita.waitForTimeout(800);
     let m = await modal(sita);
-    t.push(['b259: the form starts as record-keeping, with "Check to receive reimbursement"', /Check to receive reimbursement/.test(m) && !(await sita.$eval('#xReimb', c => c.checked)) && !(await sita.$('#xMethod'))]);
-    await sita.check('#xReimb'); await sita.waitForTimeout(300);
+    t.push(['b259/b469: the form asks "Do you want this expense reimbursed?", nothing chosen', /Do you want this expense reimbursed\?/i.test(m) && !(await sita.$eval('input[name="xRbQ"][value="reimburse"]', c => c.checked)) && !(await sita.$('#xMethod'))]);
+    await sita.check('input[name=\"xRbQ\"][value=\"reimburse\"]'); await sita.waitForTimeout(300);
     t.push(['…for her event', /Chowpatty Program · Delhi · Kartika/.test(m)]);
     t.push(['…the currency starts at rupees, the region\'s own', await sita.$eval('#xCur', s => s.value) === 'INR']);
     t.push(['…the date starts at today', await sita.$eval('#xDate', i => i.value) === new Date().toISOString().slice(0, 10)]);
@@ -144,13 +144,13 @@ const API = 'http://api.test/';
     t.push(['…with how to pay her and the receipt', /sita@okbank/.test(m) && /tbs-receipt\.jpg/.test(m)]);
     await sita.screenshot({ path: shot('seller') });
     // Record-keeping only: no way of paying back is asked.
-    if (await sita.$eval('#xReimb', c => c.checked)) { await sita.uncheck('#xReimb'); await sita.waitForTimeout(200); }
+    await sita.check('input[name="xRbQ"][value="record"]'); await sita.waitForTimeout(200);
     t.push(['record-keeping asks no way of paying back', !(await sita.$('#xMethod'))]);
     await sita.fill('#xAmt', '40'); await sita.fill('#xDesc', 'Packing tape');
     await saveIt(sita);
     t.push(['…and is recorded', /Packing tape/.test(await modal(sita)) && /Recorded/.test(await modal(sita))]);
     // The next one remembers her UPI ID.
-    await sita.check('#xReimb'); await sita.waitForTimeout(300);
+    await sita.check('input[name=\"xRbQ\"][value=\"reimburse\"]'); await sita.waitForTimeout(300);
     await sita.selectOption('#xMethod', 'UPI'); await sita.waitForTimeout(200);
     t.push(['her UPI ID is remembered on this phone for next time', await sita.$eval('[data-payto="upi"]', i => i.value) === 'sita@okbank']);
 
@@ -196,7 +196,7 @@ const API = 'http://api.test/';
     await fin.click('#xFor .pp-row'); await fin.waitForTimeout(800);
     await pick(fin, 'xLocC', 'Chowpatty', 'ev_cp'); await fin.waitForTimeout(600);
     await fin.fill('#xAmt', '120'); await fin.fill('#xDesc', 'Chai for the helpers');
-    await fin.check('#xReimb'); await fin.waitForTimeout(300);
+    await fin.check('input[name=\"xRbQ\"][value=\"reimburse\"]'); await fin.waitForTimeout(300);
     await fin.selectOption('#xMethod', 'Cash'); await fin.waitForTimeout(200);
     await fin.fill('[data-payto="phone"]', '+91 98 0000');
     await saveIt(fin);
@@ -212,7 +212,7 @@ const API = 'http://api.test/';
     t.push(['…a region below shows UPI off, from above (b291: a tick, on or off)', await fin.$eval('[data-rsm="UPI"]', o => o.type === 'checkbox' && !o.checked)]);
     await fin.screenshot({ path: shot('settings') });
     await sita.evaluate(() => expensesModal()); await sita.waitForTimeout(1000);
-    await sita.check('#xReimb'); await sita.waitForTimeout(300);
+    await sita.check('input[name=\"xRbQ\"][value=\"reimburse\"]'); await sita.waitForTimeout(300);
     const methods2 = await sita.$$eval('#xMethod option', os => os.map(o => o.value).filter(Boolean));
     t.push(['the Seller is no longer offered UPI', !methods2.includes('UPI') && methods2.includes('Cash')]);
 

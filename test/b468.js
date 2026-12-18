@@ -54,11 +54,18 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   await O({ action: 'sell', season: SA, saleId: 'P1', location: 'ev_g', bookId: book, name: 'Buyer', phone: '+1234567', legs: [{ type: 'Cash', cur: 'INR', amt: 500 }], dueamt: 2000, duecur: 'INR', override: true });
   // Nothing paid: marked pending.
   await O({ action: 'sell', season: SA, saleId: 'P0', location: 'ev_g', bookId: book, name: 'Second Buyer', phone: '+91 2', pending: true, legs: [{ type: 'Cash', cur: 'INR', amt: 2500 }], override: true });
-  console.log = quiet; await srv.housekeeping && 0; liveMail.length = 0;
+  console.log = quiet; await srv.housekeeping && 0;
+  // b469: Rocco has every email on, so a plan's own Requests item would be emailed too if it were not left out.
+  await RL({ action: 'setMyPref', key: 'mail', value: 'rth' });
+  liveMail.length = 0;
   let r = await O({ season: SA, action: 'instSet', id: 'P1', location: 'ev_g', contact: 'Rocco', contactId: 'rl@example.com', amt: 500, cur: 'INR', dates: [ist(1), ist(31), ist(61), ist(91)], total: 2000 });
   t.push(['a plan for the part-paid sale (' + (r.error || 'ok') + ')', r.ok]);
   r = await O({ season: SA, action: 'instSet', id: 'P0', location: 'ev_g', contact: 'Rocco', contactId: 'rl@example.com', amt: 830, cur: 'INR', dates: [ist(30), ist(60), ist(90)], total: 2500 });
   await new Promise(res => setTimeout(res, 50));
+  liveMail.push(...((await ask({ action: 'mailTake', secret: 'sh', max: 50 })).result || [])); await new Promise(res => setTimeout(res, 50));
+  const toRl = liveMail.filter(m => m.to === 'rl@example.com' && !/\[Test\]/.test(m.subject));
+  t.push(['b469: Rocco gets one sign-up email per plan and nothing about monitoring (' + toRl.map(m => m.subject).join(' | ') + ')',
+    toRl.filter(m => /has signed up/.test(m.subject)).length === 2 && !toRl.some(m => /monitor/i.test(m.subject + m.body))]);
   const up = liveMail.filter(m => /has signed up/.test(m.subject) && m.to === 'rl@example.com');
   const a1 = up.find(m => /^(\[Practice\] )?Buyer has/.test(m.subject)) || { body: '' }, a0 = up.find(m => /Second Buyer/.test(m.subject)) || { body: '' };
   t.push(['500 paid at the sale shows "They have already paid ₹500."', /They have already paid ₹500\./.test(a1.body)]);
@@ -69,12 +76,12 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
     'Thank you for your service!!', '', 'Your aspiring servants,', 'IDS Book Tour Team'];
   const got = a0.body.split('\n').map((l, i) => i === 2 ? l.replace(/pay for .+ in 3/, 'pay for X in 3') : /^Their next payment/.test(l) ? 'Their next payment is due on D.' : /^https:/.test(l) ? 'U' : l);
   t.push(['sign-up email exactly in Gita\'s layout' + (got.join('|') === want.join('|') ? '' : ' (got: ' + got.join(' ¶ ') + ')'), got.join('|') === want.join('|')]);
-  t.push(['…link to the transaction', /\?practice#inst=P0@ev_g$/m.test(a0.body)]);
+  t.push(['…link to the transaction', /\?practice#inst=P0@ev_g(@[^@\s]*@[^@\s]+)?$/m.test(a0.body)]);
   // Gita gets the two test emails, once.
   liveMail.push(...((await ask({ action: 'mailTake', secret: 'sh', max: 50 })).result || [])); await new Promise(res => setTimeout(res, 50));
   const tests = liveMail.filter(m => /\[Test\]/.test(m.subject));
-  t.push(['two [Test] emails to Gita (' + tests.map(m => m.to + ': ' + m.subject).join(' | ') + ')', tests.length === 2 && tests.every(m => m.to === 'gita@example.com') && tests.some(m => /signed up/.test(m.subject)) && tests.some(m => /^\[Practice\] \[Test\] Remind /.test(m.subject))]);
-  t.push(['…the reminder says what this payment is and the QR line', tests.some(m => /This payment, they owe ₹\d+/.test(m.body) && /QR codes for Gpay/.test(m.body))]);
+  t.push(['two [Test] emails to Gita (' + tests.map(m => m.to + ': ' + m.subject).join(' | ') + ')', tests.length === 2 && tests.every(m => m.to === 'gita@example.com') && tests.some(m => /signed up/.test(m.subject)) && tests.some(m => /^\[Practice\] \[Test\] Please follow-up on payment \d+ of \d+\.$/.test(m.subject))]);
+  t.push(['…the follow-up is Gita\'s drafted email with the link', tests.every(m => /The transaction can be found at the following url:/.test(m.body) && !/This payment, they owe/.test(m.body))]);
   liveMail.push(...((await ask({ action: 'mailTake', secret: 'sh', max: 50 })).result || [])); await new Promise(res => setTimeout(res, 50));
   t.push(['…only once', liveMail.filter(m => /\[Test\]/.test(m.subject)).length === 2]);
   // The contact's bell: the plan to monitor (Requests) and the day-before To Do.
