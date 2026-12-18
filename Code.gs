@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b470';
+var SERVER_BUILD = 'b471';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1388,7 +1388,7 @@ function scopedStateFor_(who) {
   // made selling from a link feel sluggish.
   var rev = getRev_();
   // An Event Lead sees its event's cash and a Seller does not, so they keep apart (b319).
-  var tag = 'sc_' + (who.inventory ? 'in_' : '') + (who.role === 'seller' ? (who.eventLead ? 'el_' : '') + (who.eventIds || [who.eventId]).join('.') : (who.seasonLead ? 'sl_' + who.seasonId : who.regionId));
+  var tag = 'sc_' + (who.inventory ? 'in_' : '') + (who.role === 'seller' ? (who.eventLead ? 'el_' : '') + (who.eventIds || [who.eventId]).join('.') : (who.seasonLead ? 'sl_' + who.seasonId : who.invLead ? 'ri_' + who.seasonId + '_' + who.regionId : who.regionId));
   var hit = cacheGet_(rev + '_' + tag);
   if (hit) { try { return JSON.parse(hit); } catch (e) { /* rebuild */ } }
   var out = scopedStateBuild_(who);
@@ -1415,9 +1415,10 @@ function scopedStateBuild_(who) {
 
   full.role = who.role;
   // A Season Lead moves around its season like Universal does inside one season.
-  full.lockedRegion = who.seasonLead ? '' : regionId;
+  full.lockedRegion = (who.seasonLead || who.invLead) ? '' : regionId;
   full.seasonLead = !!who.seasonLead;
-  if (who.seasonLead) full.lockedSeason = String(who.seasonId);
+  if (who.seasonLead || who.invLead) full.lockedSeason = String(who.seasonId);   // b470: a Regional Inventory Lead moves between its season's regions
+  if (who.invLead) { full.invLead = true; full.homeRegion = String(regionId || ''); }
   // One event means the app can lock onto it; several means a chooser.
   full.lockedEvent = (isSeller && myEvents.length === 1) ? myEvents[0] : '';
   full.eventLead = !!who.eventLead;
@@ -1481,6 +1482,7 @@ function scopedStateBuild_(who) {
      cash, change, costs or money counts. */
   if (who.inventory) {
     full.inventoryOnly = true; full.hideMoney = true; full.hideBank = true;
+    if (who.logistics) full.logistics = true;   // b470: a Regional Inventory Lead, Logistics' view in its season
     full.soldCounts = soldCounts_(full.sales);
     full.sales = []; full.cash = []; full.change = []; full.costs = []; full.handovers = [];
     if (full.recon) full.recon = full.recon.filter(function (r) { return r.kind !== 'pay'; });
@@ -2137,6 +2139,11 @@ function doCloseLocation(p) {
   if (kind === 'region') regionEventsSet_(id, '', closedNow);
   // A region's dollars stop moving the day it closes.
   if (kind === 'region') freezeRegionRates_(id, null);
+  /* b470: an event that closed by itself, with no dates given, freezes its rates now. */
+  if (kind === 'event' && p.auto) {
+    var pd = {}; try { pd = ((JSON.parse(propGet_('placeDates') || '{}') || {}).events || {})[id] || {}; } catch (e) { pd = {}; }
+    if (!pd.to) try { freezeEventRates_(id, null); } catch (e) {}
+  }
   /* Only redraw the spreadsheets if the closing actually changed a number.
 
      A clean close — counts matching what the app expected — alters nothing but
@@ -3617,7 +3624,7 @@ function assertAllowed_(who, action, params) {
   if ((action === 'supportRequest' || action === 'supportSet' || action === 'supportMsg') && _meEmail) return;
   if (action === 'instDelegate' && _meEmail) return;   // b468: the contact hands the plan on (checked inside)
   if (who.inventory && !INVENTORY_ACTIONS[action] && !(who.logistics && LOGISTICS_ACTIONS[action]))
-    throw new Error(who.logistics ? 'The Logistics role looks after the books only.' : 'The Inventory role looks after the books only.');
+    throw new Error(who.invLead ? 'The Regional Inventory Lead role looks after the books only.' : who.logistics ? 'The Logistics role looks after the books only.' : 'The Inventory role looks after the books only.');
   if (who.role === 'admin') {
     // All Sales (b354): every sales level, but not Universal's own setup.
     if (who.allSales && ALL_SALES_NOT[action]) throw new Error('That is for Universal only.');
@@ -3696,8 +3703,9 @@ function assertAllowed_(who, action, params) {
   }
   /* A regional link may bring books in from outside, into its own region only.
      Sending its stock to another region is the owner's call. */
+  /* b470: a Regional Inventory Lead also ships between the regions of its own season. */
   if (action === 'sendShipment' &&
-      (String(params.fromRegion) !== OUTSIDE_ORIGIN || !whoHasRegion_(who, params.toRegion) ||
+      ((String(params.fromRegion) !== OUTSIDE_ORIGIN && !(who.invLead && whoHasRegion_(who, params.fromRegion))) || !whoHasRegion_(who, params.toRegion) ||
        (params.toLoc && !allowed[String(params.toLoc)]))) {
     throw new Error('This link can only bring books into its own region.');
   }
@@ -4375,7 +4383,7 @@ function everywhere_(sales, inv) {
                closedAt: r.closedAt ? dateText_(r.closedAt) : '', rates: regionFrozenRates_(r) };
     }),
     events: objectsOf_('_events').filter(function (e) { return e && e.eventId; }).map(function (e) {
-      return { eventId: String(e.eventId), name: String(e.name), regionId: String(e.regionId || '') };
+      return { eventId: String(e.eventId), name: String(e.name), regionId: String(e.regionId || ''), rates: eventFrozenRates_(e) };
     }),
     holders: objectsOf_('_holders').filter(function (h) { return h && h.holderId && !truthyCell_(h.archived); })
       .map(function (h) { return { holderId: String(h.holderId), regionId: String(h.regionId), name: String(h.name || '') }; }),
@@ -5400,6 +5408,7 @@ function eventsOrdered_() {
              hidden: String(e.hidden || ''),          // titles not offered here
              regionId: String(e.regionId || ''), closedAt: e.closedAt || '',
              sort: (e.sort === '' || e.sort === null || e.sort === undefined) ? '' : Number(e.sort),
+             rates: eventFrozenRates_(e),               // b470: the rates its dollars count at, once frozen
              _t: isNaN(t) ? 0 : t, _i: i };
   }).sort(function (a, b) {
     // A hand-picked order wins; anything unranked keeps its creation order
@@ -5416,7 +5425,7 @@ function eventsOrdered_() {
     // hidden, which says which titles this event is not offering.
     return { eventId: e.eventId, name: e.name, createdAt: e.createdAt,
              payTypes: e.payTypes || [], hidden: e.hidden || '',
-             regionId: e.regionId, closedAt: e.closedAt, sort: e.sort };
+             regionId: e.regionId, closedAt: e.closedAt, sort: e.sort, rates: e.rates || null };
   }));
 }
 /* Once a place has closed it drops below the open ones and takes its place in
@@ -10145,6 +10154,73 @@ function regionFrozenRates_(r) {
   if (!r || !r.closedAt || !r.frozenRates) return null;
   try { var fr = JSON.parse(r.frozenRates); return (fr && fr.RATES) ? fr.RATES : null; } catch (e) { return null; }
 }
+/* b470 (Gita 19 Dec): "If dates for the event have been entered, the conversion for dollars should freeze on
+   the last day of the event." / "If no date has been entered for the event, this is when [it closes by itself]
+   the dollar conversion amounts can freeze." An event's own rates, kept on its row. */
+function eventFrozenRates_(e) {
+  if (!e || !e.frozenRates) return null;
+  try { var fr = JSON.parse(e.frozenRates); return (fr && fr.RATES) ? fr.RATES : null; } catch (x) { return null; }
+}
+function freezeEventRates_(eventId, given, asOf) {
+  var ev = eventById_(String(eventId)); if (!ev) return false;
+  var curs = regionCurrencies_(ev.regionId), src = given, when = asOf || '';
+  if (!src) { var fx = getRates_(); if (!fx || !(fx.live || fx.frozen)) return false; src = fx.RATES || {}; when = fx.asOf || ''; }
+  var out = { USD: 1 };
+  for (var i = 0; i < curs.length; i++) { var v = Number(src[curs[i]]); if (!(v > 0)) { if (String(curs[i]).toUpperCase() === 'USD') continue; return false; } out[curs[i]] = v; }
+  dbAddCols_('_events', ['frozenRates']);
+  dbUpdate_('_events', { eventId: String(eventId) }, { frozenRates: JSON.stringify({ RATES: out, asOf: String(when), frozenAt: new Date().toISOString() }) });
+  _locFxMemo = null;
+  return true;
+}
+/* Events whose last day (Finance's dates) has passed and whose rates are not frozen yet, with their
+   currencies, for the server to look up that day's rates. */
+function eventsToFreeze_(todayIso) {
+  var d = {}; try { d = (JSON.parse(propGet_('placeDates') || '{}') || {}).events || {}; } catch (e) { d = {}; }
+  var out = [];
+  objectsOf_('_events').forEach(function (e) {
+    if (!e || !e.eventId || e.frozenRates) return;
+    var to = (d[String(e.eventId)] || {}).to || '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(to) || to >= String(todayIso)) return;
+    out.push({ id: String(e.eventId), on: to, curs: regionCurrencies_(e.regionId).filter(function (c) { return String(c).toUpperCase() !== 'USD'; }) });
+  });
+  return out;
+}
+/* b470 (Gita 19 Dec): "Once an event has zero stock, all payments are reconciled, and all to-dos are gone, it
+   can automatically close." Of the events given, the open ones that are finished: no books on the shelf or on
+   their way to it, nothing owed or to deliver, no count or Reconcile gap left, no stock request or cash handover
+   waiting, and (if anything was sold there) its money reconciled. */
+function autoCloseFind_(ids) {
+  var want = {}; (ids || []).forEach(function (id) { if (id) want[String(id)] = 1; });
+  var evs = objectsOf_('_events').filter(function (e) { return e && want[String(e.eventId)] && !e.closedAt; });
+  if (!evs.length) return [];
+  var map = loadInvMap_(), rec = reconAll_(), ships = shipmentsAll_(), reqs = stockReqsAll_(), hands = handoversAll_(), sales = tourSales_();
+  return evs.map(function (e) { return String(e.eventId); }).filter(function (id) {
+    for (var k in map) if (k.indexOf(id + '||') === 0 && (Number(map[k]) || 0) > 0) return false;
+    if (ships.some(function (x) { return x.status !== 'ARRIVED' && x.toLoc === id; })) return false;
+    var o = outstandingAt_([id]); if (o.owed || o.undelivered || o.counts || o.recon) return false;
+    if (reqs.some(function (r) { return r.status === 'open' && r.location === id; })) return false;
+    if (hands.some(function (h) { return h.location === id && (h.status === 'waiting' || (h.flag === 'mismatch' && h.status !== 'declined')); })) return false;
+    var sold = sales.some(function (x) { return String(x.location) === id && String(x.type) !== 'PREORDER'; });
+    var mine = rec.filter(function (r) { return r.location === id; });
+    if (sold && !mine.some(function (r) { return r.kind === 'pay'; })) return false;   // its money never counted
+    if (!sold && !mine.length && !stockEverAt_(id)) return false;                       // nothing ever happened there
+    return true;
+  });
+}
+/* The events an action touched (its places, its moves, the sale it named), to check for closing. */
+function autoCloseCands_(p) {
+  p = p || {}; var ids = {};
+  ['location', 'fromLoc', 'toLoc', 'from', 'to', 'dest'].forEach(function (k) { if (p[k]) ids[String(p[k])] = 1; });
+  if (p.kind === 'event' && p.id) ids[String(p.id)] = 1;
+  (Array.isArray(p.moves) ? p.moves : []).forEach(function (m) { if (m && m.from) ids[String(m.from)] = 1; if (m && m.to) ids[String(m.to)] = 1; });
+  var sid = String(p.saleId || p.id || ''), bun = String(p.bundle || '');
+  if (sid || bun) tourSales_().forEach(function (x) { if ((sid && String(x.saleId) === sid) || (bun && String(x.bundle) === bun)) ids[String(x.location)] = 1; });
+  if (p.shipId) { var sh = shipmentById_(String(p.shipId)); if (sh && sh.toLoc) ids[String(sh.toLoc)] = 1; }
+  return autoCloseFind_(Object.keys(ids));
+}
+function stockEverAt_(loc) {
+  try { return objectsOf_('_stockmoves').some(function (m) { return String(m.toLoc) === loc || String(m.fromLoc) === loc; }); } catch (e) { return false; }
+}
 /** Location -> frozen rates, for every place in a closed region (any season). */
 function locFxMap_() {
   if (_locFxMemo) return _locFxMemo;
@@ -10159,6 +10235,9 @@ function locFxMap_() {
     objectsOf_('_events').forEach(function (e) { var fx = byRegion[String(e.regionId || '')]; if (fx) out[String(e.eventId)] = fx; });
     objectsOf_('_holders').forEach(function (h) { var fx = byRegion[String(h.regionId || '')]; if (fx) out[String(h.holderId)] = fx; });
   }
+  // b470: an event frozen on its own last day (or when it closed by itself) counts at those rates.
+  if (dbCols_('_events').indexOf('frozenRates') >= 0)
+    objectsOf_('_events').forEach(function (e) { var fx = eventFrozenRates_(e); if (fx) out[String(e.eventId)] = fx; });
   _locFxMemo = out;
   return out;
 }
@@ -11716,7 +11795,7 @@ function describe_(action, p, result, moves, who) {
     case 'closeSeason':  d = { text: 'Closed season ' + ((seasonById_(p.seasonId) || {}).name || '') + ' — its dollar figures are now fixed at that day’s exchange rates' }; break;
     case 'reopenSeason': d = { text: 'Reopened season ' + ((seasonById_(p.seasonId) || {}).name || '') }; break;
     case 'deleteSeason': d = { text: 'Deleted a season' }; break;
-    case 'closeLocation':  d = { text: 'Closed ' + (p.kind === 'region' ? reg(p.id) : locLabel_(p.id)) + (mv ? ' — ' + mv : '') }; break;
+    case 'closeLocation':  d = { text: 'Closed ' + (p.kind === 'region' ? reg(p.id) : locLabel_(p.id)) + (p.auto ? ' automatically (no books left, reconciled, nothing left to do)' : '') + (mv ? ' — ' + mv : '') }; break;
     case 'reopenLocation': d = { text: 'Reopened ' + (p.kind === 'region' ? reg(p.id) : locLabel_(p.id)) }; break;
     case 'reorder':      d = { text: 'Changed the order of ' + (p.kind === 'event' ? 'events' : p.kind === 'season' ? 'seasons' : 'regions') }; break;
     case 'reorderBooks': d = { text: 'Changed the order of the titles' + (p.regionIds ? ' for the season' : '') }; break;

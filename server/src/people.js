@@ -28,19 +28,22 @@ export const ROLES = {
   RA: { name: 'Regional Assistant', kind: 'region', rank: 2 },
   // b360 (Gita chose on a card): the inventory team, given per region; books only, never money.
   IN: { name: 'Inventory',          kind: 'region', rank: 1 },
+  /* b470 (Gita, 19 Dec): "There needs to be a Regional Inventory Lead permission. Like logistics - but they can
+     only see their region and other regions in the season. They can't see higher up. Also, no money." */
+  RI: { name: 'Regional Inventory Lead', kind: 'region', rank: 1 },
   EL: { name: 'Event Lead',         kind: 'event',  rank: 1 },
   S:  { name: 'Seller',             kind: 'event',  rank: 0 },
 };
 /* Universal, or App Developer (which is Universal and more). */
 export const isU = r => r === 'U' || r === 'AD';
-export const ROLE_ORDER = ['AD', 'U', 'LL', 'F', 'FA', 'AS', 'SL', 'SA', 'RL', 'RA', 'IN', 'EL', 'S'];
+export const ROLE_ORDER = ['AD', 'U', 'LL', 'F', 'FA', 'AS', 'SL', 'SA', 'RL', 'RA', 'RI', 'IN', 'EL', 'S'];
 
 /* Which roles each role may give (section 3): any role below its own, and a
    lead its own level's assistant. Assistants and Finance give none. */
 const GIVES = {
   AD: ROLE_ORDER.slice(),
   U:  ROLE_ORDER.filter(r => r !== 'AD'),
-  SL: ['SA', 'RL', 'RA', 'IN', 'EL', 'S'],
+  SL: ['SA', 'RL', 'RA', 'RI', 'IN', 'EL', 'S'],
   RL: ['RA', 'IN', 'EL', 'S'],
   EL: ['S'],
 };
@@ -174,6 +177,12 @@ export function worksAs(P, g) {
   if (g.role === 'AS') return { role: 'admin', allSales: true };
   // Inventory (b360): its region's books, as a Regional Lead moves them; Code.gs keeps the money and selling back.
   if (g.role === 'IN') return P.regions[g.placeId] ? { role: 'coordinator', regionId: g.placeId, inventory: true } : null;
+  // Regional Inventory Lead (b470): the books of every region in its own season, as Logistics moves them; no money.
+  if (g.role === 'RI') {
+    const rg = P.regions[g.placeId]; if (!rg) return null;
+    const regionIds = Object.values(P.regions).filter(r => r.seasonId === rg.seasonId).map(r => r.id);
+    return { role: 'coordinator', regionId: g.placeId, regionIds, seasonId: rg.seasonId, inventory: true, logistics: true, invLead: true };
+  }
   // Logistics (b464): every place's books, as Universal moves them; Code.gs keeps the money and selling back.
   if (g.role === 'LL') return { role: 'admin', inventory: true, logistics: true };
   const as = WORKS_AS[g.role];
