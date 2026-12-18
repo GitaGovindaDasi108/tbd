@@ -367,6 +367,11 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
         return reply(r ? { ok: true, result: r } : { ok: false, error: 'This payment link is no longer in use.' }); }
       catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
     }
+    /* b462: a pre-order spreadsheet's own script, calling in with its key (checked in Code.gs). */
+    if (action === 'poSheetSync') {
+      app.setTrustedWho_({ role: 'admin', name: 'Pre-order sheet', email: '', grant: 'U' });
+      return answer(e);
+    }
     if (action === 'practiceInfo') return reply({ ok: true, result: { practice: !!practice, copiedAt: Number(kv.getProp('practiceSeeded')) || 0 } });
     if (action === 'signIn') {
       if (!googleClientId) return reply({ ok: false, error: 'Sign-in is not set up on this server yet.' });
