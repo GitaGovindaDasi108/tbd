@@ -442,6 +442,13 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
         return reply({ ok: true, result: { items, mail: pr.mail || '', push: pr.push || '', mine: app.stockReqsMine_(String(me).toLowerCase()).concat(app.supportMine_(String(me).toLowerCase())), lowOff: notify.lowDismissed(me) } }); }
       catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
     }
+    /* b462: Support › Help Requests — every call for help made of me, and every one I made, open or closed. */
+    if (action === 'supportList') {
+      if (!me) return reply({ ok: false, error: 'Sign in to see your calls for help.' });
+      try { const em = String(me).toLowerCase(); app.sheetMemoClear_(); app.setSeasonContext_('');
+        return reply({ ok: true, result: { forMe: app.supportForMe_(em), mine: app.supportMine_(em).sort((a, b) => b.at - a.at) } }); }
+      catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
+    }
     // b455: the people in the app (receivers, support), the kinds of support request and who fields them.
     if (action === 'peopleDir' || action === 'supportInfo') {
       try {

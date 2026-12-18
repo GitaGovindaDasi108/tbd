@@ -68,7 +68,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   t.push(['a person picked from the app comes with their phone and email', ro.phone === '+39 333 444 5555' && ro.mail === 'rocco.mail@example.com']);
   t.push(['…and which regions they lead', (ro.leads || []).join() === 'rg_it']);
   // ---- Calls for help as a conversation ----
-  let r = await E({ action: 'supportRequest', id: 'hp1', cat: 'app', catName: 'App', toPerson: 'rl@example.com', text: 'The bell is empty', byPhone: '+39 999 000 1111', byEmail: 'elena@example.com' });
+  let r = await E({ action: 'supportRequest', id: 'hp1', subject: 'Empty bell', cat: 'app', catName: 'App', toPerson: 'rl@example.com', text: 'The bell is empty', byPhone: '+39 999 000 1111', byEmail: 'elena@example.com' });
   t.push(['Elena calls for help with her WhatsApp and email (' + (r.error || 'ok') + ')', r.ok]);
   let n = (await notes(R)).find(x => x.kind === 'support');
   t.push(['Rocco sees it with her number and email', !!n && n.byPhone === '+39 999 000 1111' && n.byEmail === 'elena@example.com' && n.chat.length === 1 && n.help === true]);
@@ -79,12 +79,12 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   const msgs = (await notes(R)).find(x => x.kind === 'support').chat;
   t.push(['…once, even if it is sent twice', msgs.length === 2 && msgs[1].mine && msgs[1].text === 'Which page?']);
   n = (await notes(E)).find(x => x.key === 'ans:sup:hp1:m1');
-  t.push(['Elena is told: ' + (n && n.text), !!n && n.text === 'Rocco replied to your call for help.' && n.lines[0] === '“Which page?”']);
+  t.push(['Elena is told: ' + (n && n.text), !!n && n.text === 'Rocco replied about “Empty bell”.' && n.lines[0] === '“Which page?”']);
   let mine = (((await E({ action: 'notices' })).result || {}).mine || []).find(m => m.id === 'sup:hp1') || {};
   t.push(['her own request has the conversation and knows it is new', mine.chat.length === 2 && mine.ansKey === 'ans:sup:hp1:m1']);
   r = await E({ action: 'supportMsg', id: 'hp1', text: 'The Rome page', mid: 'm2' });
   n = (await notes(R)).find(x => x.kind === 'support');
-  t.push(['her reply comes back to Rocco as new (' + (r.error || 'ok') + ')', r.ok && n.key !== k1 && n.text === 'Elena wrote again about their call for help.']);
+  t.push(['her reply comes back to Rocco as new (' + (r.error || 'ok') + ')', r.ok && n.key !== k1 && n.text === 'Elena wrote again about “Empty bell”.']);
   r = await NK({ action: 'supportMsg', id: 'hp1', text: 'me too', mid: 'm3' });
   t.push(['…nobody else can write in it (' + (r.error || '') + ')', !r.ok]);
   const before = writes; 
@@ -100,12 +100,12 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   t.push(['only Universal and App Developers change the kinds of help (' + (r.error || '') + ')', !r.ok && /App Developers/.test(r.error)]);
   // ---- "Notify me about help requests" ----
   await R({ action: 'setMyPref', key: 'mail', value: 'req' });
-  await E({ action: 'supportRequest', id: 'hp2', toPerson: 'rl@example.com', text: 'Second question' });
+  await E({ action: 'supportRequest', id: 'hp2', subject: 'Second', toPerson: 'rl@example.com', text: 'Second question' });
   let box = (await ask({ action: 'mailTake', secret: 'sh', max: 50 })).result || [];
   t.push(['with it on, a call for help is emailed', box.some(m => m.to === 'rocco.mail@example.com' && /asked you for help/.test(m.subject))]);
   r = await R({ action: 'setMyPref', key: 'help', value: 'off' });
   t.push(['Rocco turns it off (' + (r.error || 'ok') + ')', r.ok]);
-  await E({ action: 'supportRequest', id: 'hp3', toPerson: 'rl@example.com', text: 'Third question' });
+  await E({ action: 'supportRequest', id: 'hp3', subject: 'Third', toPerson: 'rl@example.com', text: 'Third question' });
   box = (await ask({ action: 'mailTake', secret: 'sh', max: 50 })).result || [];
   t.push(['…then it is not emailed', !box.some(m => /asked you for help/.test(m.subject || ''))]);
   t.push(['…but it is still in the bell', (await notes(R)).some(x => x.id === 'hp3')]);

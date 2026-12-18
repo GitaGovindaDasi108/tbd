@@ -2816,6 +2816,13 @@ function doSendShipment(p) {
      the same list the Carriers window keeps, each with the books they carry. */
   var cps = shipPartsClean_(p.parts, manifest);
   if (cps.length) { dbAddCols_('_shipments', ['parts']); rowS.parts = JSON.stringify(cps); }
+  /* b462 (Gita 18 Dec): "Create Sub-Warehouses for these batches": on arrival each courier's books go into a
+     sub-warehouse kept by their receiver (swb). Sub-warehouses this batch emptied and that were marked to go
+     are deleted once it has all arrived (dropHd). */
+  if (p.swb && cps.length) { dbAddCols_('_shipments', ['swb']); rowS.swb = true; }
+  var dropHd = (Array.isArray(p.dropHolders) ? p.dropHolders : []).map(function (h) { return String(h || ''); })
+    .filter(function (h) { return /^hd_[A-Za-z0-9_\-]{2,20}$/.test(h) && srcLocs.indexOf(h) >= 0; }).slice(0, 20);
+  if (dropHd.length) { dbAddCols_('_shipments', ['dropHd']); rowS.dropHd = JSON.stringify(dropHd); }
   dbInsert_('_shipments', rowS);
 
   items.forEach(function (it) {
@@ -3132,8 +3139,16 @@ function shipPartsClean_(list, manifest) {
       var q = Math.max(0, Math.round(Number(x.items[b]) || 0)); b = String(b).slice(0, 60);
       if (q > 0 && manifest[b]) { items[b] = q; sum[b] = (sum[b] || 0) + q; }
     });
-    return { id: 'cp' + i + '_' + Utilities.getUuid().slice(0, 6), carrier: String((x && x.carrier) || '').trim().slice(0, 80),
+    var o = { id: 'cp' + i + '_' + Utilities.getUuid().slice(0, 6), carrier: String((x && x.carrier) || '').trim().slice(0, 80),
              phone: String((x && x.phone) || '').trim().slice(0, 40), items: items, at: '', by: '' };
+    /* b462 (Gita 18 Dec): each courier's receiver, when it is not the batch's own. */
+    var rv = String((x && x.receiver) || '').trim().slice(0, 80);
+    if (rv) {
+      o.receiver = rv; o.receiverPhone = String((x && x.receiverPhone) || '').trim().slice(0, 40);
+      var rid = String((x && x.receiverId) || '').trim().toLowerCase().slice(0, 200);
+      if (/^[^@\s]+@[^@\s]+$/.test(rid)) o.receiverId = rid;
+    }
+    return o;
   }).filter(function (x) { return x.carrier; });
   Object.keys(sum).forEach(function (b) {
     if (sum[b] > manifest[b]) throw new Error('More copies of ' + bookName_(b) + ' are given to couriers (' + sum[b] + ') than are being sent (' + manifest[b] + ').');
@@ -3178,6 +3193,17 @@ function receiverNotices_(email, name) {
   return out;
 }
 
+/* The sub-warehouse kept by a receiver in a region (b462): the one already named for them, or a new one. */
+function holderFor_(regionId, name, phone) {
+  var k = function (t) { return String(t || '').toLowerCase().replace(/\s+/g, ' ').trim(); };
+  var h = objectsOf_('_holders').filter(function (r) { return String(r.regionId) === String(regionId) && !truthyCell_(r.archived) && k(r.name) === k(name); })[0];
+  if (h) return String(h.holderId);
+  var id = 'hd_' + Utilities.getUuid().replace(/-/g, '').slice(0, 8);
+  dbInsert_('_holders', { holderId: id, regionId: String(regionId), name: String(name).trim().slice(0, 80), phone: String(phone || '').trim().slice(0, 40),
+    note: '', createdAt: new Date(), archived: false });
+  markDirtyRegions_([String(regionId)]);
+  return id;
+}
 /* Receive some or all of a shipment. Anything not received stays in transit,
    so a porter who hands over half their bag is recorded honestly. */
 function doReceiveShipment(p) {
@@ -3187,6 +3213,13 @@ function doReceiveShipment(p) {
   var to = regionById_(ship.toRegion);
   if (!to) throw new Error('That shipment has nowhere to arrive.');
   var destLoc = String(p.toLoc || to.whLoc);
+  /* b462: batches into sub-warehouses: a courier's books land in the sub-warehouse of their receiver. */
+  var swHere = null;
+  if (ship.swb && p.partId) {
+    var pt = (ship.parts || []).filter(function (x) { return x && String(x.id) === String(p.partId); })[0];
+    var rv = pt && (pt.receiver || ship.receiver);
+    if (rv) { swHere = holderFor_(ship.toRegion, rv, pt.receiver ? pt.receiverPhone : ship.receiverPhone); destLoc = swHere; }
+  }
 
   var map = loadInvMap_();
   var items = (p.items || []).map(function (it) {
@@ -3222,6 +3255,16 @@ function doReceiveShipment(p) {
   var status = left > 0 ? 'PARTIAL' : 'ARRIVED';
   dbUpdate_('_shipments', { shipId: id },
     status === 'ARRIVED' ? { status: status, arrivedAt: new Date() } : { status: status });
+  /* b462: "If they mark for deletion, then once the shipment has arrived at the event, the subwarehouse
+     disappears" — only one that is still empty. */
+  if (status === 'ARRIVED' && (ship.dropHd || []).length) {
+    var inv = loadInvMap_();
+    ship.dropHd.forEach(function (h) {
+      h = String(h);
+      var has = allBooks_().some(function (b) { return getQty_(inv, h, b.id) > 0; });
+      if (!has && objectsOf_('_holders').some(function (r) { return String(r.holderId) === h; })) dbDelete_('_holders', { holderId: h });
+    });
+  }
   markDirty_(destLoc);
   markDirtyRegions_([ship.fromRegion, ship.toRegion]);
   return { status: status, remaining: left };
@@ -4466,7 +4509,8 @@ function shipmentsAll_() {
                receiver: String(x.receiver || ''), receiverPhone: String(x.receiverPhone || ''),
                receiverId: String(x.receiverId || '').toLowerCase(),          // b455: the receiver's sign-in, when picked from the app's people
                sentBy: String(x.sentBy || ''), sentById: String(x.sentById || '').toLowerCase(),
-               boxes: bcList_(x.boxes) };
+               boxes: bcList_(x.boxes),
+               swb: truthyCell_(x.swb), dropHd: bcList_(x.dropHd) };   // b462
     });
 }
 /** Shipments still on their way TO a region. */
@@ -12660,7 +12704,7 @@ function payInfo_(token, today) {
    they'd like to field the request."
    One row per request. The person it goes to is checked by the server (core.js) against the
    people in the app; answering changes that one row. */
-var SUPPORT_HEADERS = ['id','ts','cat','catName','toPerson','toName','text','where','loc','shipId','by','byId','status','answeredAt','answeredBy','answer','passedFrom','byPhone','byEmail'];
+var SUPPORT_HEADERS = ['id','ts','cat','catName','toPerson','toName','text','where','loc','shipId','by','byId','status','answeredAt','answeredBy','answer','passedFrom','byPhone','byEmail','subject'];
 /* b460 (Gita 17 Dec): "This is a different functionality than a request. This is a call for help,
    and I need to be able to communicate with the person about it." Each message is one small row of
    its own (_supmsg), so a conversation never rewrites the request; either side can mark it solved. */
@@ -12687,7 +12731,7 @@ function supportAll_() {
       where: String(r.where || ''), loc: String(r.loc || ''), shipId: String(r.shipId || ''),
       by: String(r.by || ''), byId: String(r.byId || '').toLowerCase(), status: String(r.status || 'open'),
       answeredAt: t(r.answeredAt), answeredBy: String(r.answeredBy || ''), answer: String(r.answer || ''), passedFrom: String(r.passedFrom || ''),
-      byPhone: String(r.byPhone || ''), byEmail: String(r.byEmail || ''), msgs: msgs[String(r.id)] || [] };
+      byPhone: String(r.byPhone || ''), byEmail: String(r.byEmail || ''), subject: String(r.subject || ''), msgs: msgs[String(r.id)] || [] };
   });
 }
 function supportLines_(r) {
@@ -12715,6 +12759,9 @@ function doSupportRequest(p) {
   if (!to) throw new Error('Choose who should help.');
   var text = String(p.text || '').trim().slice(0, 2000);
   if (!text) throw new Error('Say what you need help with.');
+  /* b462 (Gita 18 Dec): "There should be subjects in the calls for help", so two calls can be told apart. */
+  var subject = String(p.subject || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  if (!subject) throw new Error('Give your call for help a subject.');
   var mail = String(p.byEmail || '').trim().slice(0, 200);
   if (mail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) throw new Error('That email address does not look right.');
   var loc = String(p.loc || ''); if (loc && !locLabel_(loc)) loc = '';
@@ -12723,7 +12770,7 @@ function doSupportRequest(p) {
     toPerson: to, toName: String(p.toName || '').slice(0, 80), text: text, where: String(p.where || '').slice(0, 120), loc: loc,
     shipId: String(p.shipId || '').slice(0, 40), by: String(_cashBy || p.by || '').slice(0, 60), byId: String(_meEmail).toLowerCase(),
     status: 'open', answeredAt: '', answeredBy: '', answer: '', passedFrom: '',
-    byPhone: String(p.byPhone || '').trim().slice(0, 40), byEmail: mail });
+    byPhone: String(p.byPhone || '').trim().slice(0, 40), byEmail: mail, subject: subject });
   return id;
 }
 /* A message from either side (b460). One row, nothing else written. */
@@ -12777,16 +12824,17 @@ function supportNotices_(email, since) {
         loc: r.loc, place: r.where || 'Help', season: '', at: last ? last.at : r.at, id: r.id, by: r.by,
         lines: (last ? ['“' + last.text + '”'] : ['“' + r.text + '”']).concat(supportLines_(r)),
         chat: supportChat_(r, email), byPhone: r.byPhone, byEmail: r.byEmail || r.byId, status: r.status,
-        text: last ? (r.by || 'They') + ' wrote again about their call for help.' : (r.by || 'Someone') + ' has asked you for help' + (r.catName ? ' (' + r.catName + ')' : '') + '.' });
+        subject: r.subject,
+        text: last ? (r.by || 'They') + ' wrote again about ' + supportSubj_(r) + '.' : (r.by || 'Someone') + ' has asked you for help: ' + supportSubj_(r) + '.' });
     }
     if (r.byId === email) {
       var lastH = fromHelper[fromHelper.length - 1], closed = r.status !== 'open' && r.status !== 'withdrawn' && r.answeredAt >= (since || 0);
       if (closed || (lastH && lastH.at >= (since || 0))) {
         var key = 'ans:sup:' + r.id + ':' + (closed ? r.status : 'm' + fromHelper.length);
         out.push({ key: key, group: 'ans', kind: 'answer', help: true, loc: r.loc, place: 'Help', season: '', at: closed ? r.answeredAt : lastH.at, id: r.id,
-          status: r.status, lines: closed ? [] : ['“' + lastH.text + '”'],
-          text: closed ? (r.answeredBy || r.toName || 'They') + (r.status === 'declined' ? ' has declined your call for help.' : r.status === 'solved' ? ' marked your call for help solved.' : ' has answered your call for help.')
-            : (lastH.by || r.toName || 'They') + ' replied to your call for help.' });
+          status: r.status, lines: closed ? [] : ['“' + lastH.text + '”'], subject: r.subject,
+          text: closed ? (r.answeredBy || r.toName || 'They') + (r.status === 'declined' ? ' has declined' : r.status === 'solved' ? ' marked solved' : ' has answered') + ' your call for help' + (r.subject ? ': \u201c' + r.subject + '\u201d' : r.catName ? ' (' + r.catName + ')' : '') + '.'
+            : (lastH.by || r.toName || 'They') + ' replied about ' + supportSubj_(r, true) + '.' });
       }
     }
   });
@@ -12800,11 +12848,28 @@ function supportMine_(email) {
     var closed = r.status !== 'open' && r.status !== 'withdrawn';
     var lines = supportLines_(r);
     if (r.answer && r.status === 'withdrawn') lines.push('Why: “' + r.answer + '”');
-    return { id: 'sup:' + r.id, sup: true, at: r.at, status: r.status, to: r.toName, what: 'help',
+    return { id: 'sup:' + r.id, sup: true, at: r.at, status: r.status, to: r.toName, what: 'help', subject: r.subject, toId: r.toPerson,
       lines: lines, chat: supportChat_(r, email), answeredBy: r.answeredBy, answeredAt: r.answeredAt, changedAt: 0, location: r.loc,
       ansKey: 'ans:sup:' + r.id + ':' + (closed ? r.status : 'm' + fromHelper),
-      text: 'You asked ' + (r.toName || 'someone') + ' for help' + (r.catName ? ' (' + r.catName + ')' : '') + '.' };
+      text: 'You asked ' + (r.toName || 'someone') + ' for help: ' + supportSubj_(r) + '.' };
   });
+}
+/* The subject in quotes, or what it was about for calls made before subjects (b462). */
+function supportSubj_(r, yours) {
+  if (r.subject) return '\u201c' + r.subject + '\u201d';
+  return (yours ? 'your call for help' : 'their call for help') + (r.catName ? ' (' + r.catName + ')' : '');
+}
+/* b462 (Gita 18 Dec): "There should also be a different place to do this than notifications. It should go
+   under Support - Help requests." Every call for help made of this person, open or closed, newest first,
+   with the conversation. Read only. */
+function supportForMe_(email) {
+  email = String(email || '').toLowerCase();
+  return supportAll_().filter(function (r) { return r.toPerson === email; }).map(function (r) {
+    return { id: 'sup:' + r.id, sup: true, at: r.at, status: r.status, by: r.by, byId: r.byId, subject: r.subject,
+      byPhone: r.byPhone, byEmail: r.byEmail || r.byId, lines: supportLines_(r), chat: supportChat_(r, email),
+      answeredBy: r.answeredBy, answeredAt: r.answeredAt, location: r.loc,
+      text: (r.by || 'Someone') + ' asked you for help: ' + supportSubj_(r) + '.' };
+  }).sort(function (a, b) { return b.at - a.at; });
 }
 
 /* ---- Low stock alerts (b459, practice first) ------------------------------

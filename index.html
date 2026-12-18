@@ -148,6 +148,9 @@ header.masthead{
 .nt-opt input{margin:0}
 /* b460: calls for help as a conversation; notification settings in the Profile */
 #nfBox .nt-sec{margin:0 0 12px}
+.nf-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid #F1E9DA}
+.nf-row:last-child{border-bottom:0}.nf-l{display:flex;flex-direction:column;min-width:0;flex:1 1 160px}.nf-l .hint{margin:0}
+.nf-seg{margin:0;flex:none}.nf-opt{font:inherit;font-size:13px}.nf-opt[disabled]{opacity:.45;cursor:default}
 .nt-tick{display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer}
 .nt-tick input{margin:0;width:18px;height:18px}
 .hc-list{display:flex;flex-direction:column;gap:6px;margin:4px 0 8px}
@@ -173,6 +176,11 @@ header.masthead{
 .lang-sub{font-size:12px;font-weight:600;color:var(--plum);padding:6px 10px 2px 14px}.lang-sub[hidden]{display:none}
 tr.lang-tr th.lang-sub{text-align:left;background:none;position:static}
 .lang-g{grid-column:1/-1;padding:2px 2px 0;margin:2px 0 -2px}
+/* b462: the language over the first card of its run, the cards running on in one grid. */
+.lh-on{row-gap:20px !important;padding-top:14px}.lh-on > .sec-h + [data-id], .lh-on > .sec-h{margin-top:0}
+.lh-on > [data-lh]{position:relative}
+.lh-on > [data-lh]::before{content:attr(data-lh);position:absolute;left:2px;bottom:calc(100% + 4px);font-size:12px;font-weight:600;color:var(--plum);
+  white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 .sq-sec{position:sticky;top:0;z-index:1;background:#FBF6EC;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);padding:6px 10px;border-bottom:1px solid #F1E9DA}.sq-sec[hidden]{display:none}
 .sq-name{flex:1 1 auto;min-width:0;font-size:13.5px;overflow-wrap:anywhere}
 .sq-q{flex:0 0 72px;width:72px;text-align:right}
@@ -2326,7 +2334,14 @@ body.has-va{padding-top:44px}
   display:none;align-items:flex-start;justify-content:center;padding:20px;z-index:50;overflow:auto}
 .overlay.show{display:flex}
 .a2hs .m-body p{margin:0 0 8px}.a2hs .m-body p:last-child{margin:0}.a2hs-share{display:inline-block;width:1.15em;height:1.15em;vertical-align:-.2em;color:#0a84ff}
-.sure-ov{z-index:10001}.cv-rows{display:grid;gap:6px;margin-bottom:6px}.cv-blk:not(.cv-folded) ~ .cv-blk:not(.cv-folded){border-top:1px solid var(--line);margin-top:10px;padding-top:8px}.cv-blk.cv-folded{display:none}.cv-bh{display:flex;align-items:center;justify-content:space-between;gap:8px}.cv-row .cv-rm{flex:0 0 auto}.sure-ov .modal{max-width:380px}.sure-ov .m-body{white-space:pre-line}
+.sure-ov{z-index:10001}
+/* b462 (Gita 18 Dec): the Ask for Help window as wide as the other windows, and boxes side by side line up
+   at the bottom however long their labels are. */
+.sure-ov .modal.sup-m{max-width:480px}.sure-ov .sup-m .m-body{white-space:normal}
+.sup-m .row2{align-items:end}
+.sn-item.sn-helpreq{padding-left:22px;font-size:13px}
+.hr-list{display:flex;flex-direction:column;gap:6px}
+.nt-li.nt-li-here{background:#EAF2F9;border-radius:6px;box-shadow:0 0 0 2px #1F5F8B inset;padding:4px 6px}.cv-rows{display:grid;gap:6px;margin-bottom:6px}.cv-blk:not(.cv-folded) ~ .cv-blk:not(.cv-folded){border-top:1px solid var(--line);margin-top:10px;padding-top:8px}.cv-blk.cv-folded{display:none}.cv-bh{display:flex;align-items:center;justify-content:space-between;gap:8px}.cv-row .cv-rm{flex:0 0 auto}.sure-ov .modal{max-width:380px}.sure-ov .m-body{white-space:pre-line}
 .modal{background:var(--paper);border-radius:16px;max-width:480px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.35);
   /* Pinned to the top, not centred (b278, Gita: "not squirrelly"): a window
      whose contents grow or shrink stays where it is instead of sliding. */
@@ -2354,7 +2369,12 @@ body.has-va{padding-top:44px}
   color:var(--gold-l);font:700 13px/1 system-ui,sans-serif;padding:0;cursor:pointer}
 .modal h3 .hlp + .x{margin-left:0}
 .rcv-st{margin-top:4px}.rcv-st.rcv-ok{color:#2e7d32}
-.xf-cpadd{margin:-4px 0 4px}.xf-cp .cp-top{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.xf-cpadd{margin:-4px 0 4px}
+/* b462: the two-step transfer. On the second screen only the couriers and receivers show. */
+.xf-s2 .xf-return,.xf-s2 > .field,.xf-s2 #xfFillMsg,.xf-s2 #xfBody{display:none}
+.xf-s2sum{padding:8px 10px;border-radius:9px;background:#F6EFE2;font-size:14px}
+.xf-ticks{display:flex;flex-wrap:wrap;gap:6px 16px}.xf-ticks .nt-tick{margin:0}
+.xf-c1 .lg-title,.xf-cp .lg-title{margin-bottom:4px;font-size:11px;font-weight:700;color:var(--saffron-d);text-transform:uppercase;letter-spacing:.5px}.xf-same{margin:4px 0 2px}.xf-cprcv{margin-top:6px}.xf-cp .cp-top{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .xf-cp .cp-nm{flex:1 1 140px;min-width:0}.xf-cp .cp-ph{flex:1 1 110px;min-width:0}
 .xf-cp .sq-list{margin-top:6px}.xf-cprest .err-t{color:var(--red,#b3261e)}
 .sup-other{margin-top:6px}.sup-other input{width:100%;box-sizing:border-box}
@@ -2524,6 +2544,8 @@ input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-
 /* A list that drops down covers what is under it; the form stays still (b307, Gita). */
 .pp{position:relative}
 .pp > .pp-list{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:60;box-shadow:0 8px 24px rgba(0,0,0,.16)}
+/* b462: a name box with the app's people under it (plWrap). */
+.pl-pp{flex:1 1 auto;min-width:0;gap:0}.pl-pp > .pp-in{width:100%;box-sizing:border-box}
 .pp-season{font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;font-weight:700;color:var(--muted);
   padding:9px 12px 4px}
 .pp-row{padding:8px 12px;font-size:13.5px;cursor:pointer;color:var(--ink);line-height:1.3}
@@ -3139,7 +3161,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
       </section>
     </div>
     <section class="panel" id="hqWhPanel" data-fold="sumWarehouses">
-      <h2 class="sec-h2">Seasonal Warehouse Overview <span class="hint">(where every title sits, season by season)</span> <button class="btn btn-gold btn-sm sec-rep" data-act="report" data-part="stock" data-rollup="1" title="Copy just this section for WhatsApp">📋</button></h2>
+      <h2 class="sec-h2">Seasonal Warehouse Overview <span class="hint">(where every title sits, season by season)</span> <button class="btn btn-ghost btn-xs tl-btn wo-xfer no-edit" data-act="xfer" hidden title="Move books from one place to another">⇄ Transfer Stock</button> <button class="btn btn-gold btn-sm sec-rep" data-act="report" data-part="stock" data-rollup="1" title="Copy just this section for WhatsApp">📋</button></h2>
       <div class="body"><div id="hqWhOverview"></div></div>
     </section>
     </div>
@@ -5049,8 +5071,7 @@ function youModal(){
       </div>
       <div class="cost-acts"><button type="button" class="btn btn-primary btn-sm" id="myContactSave">Save</button></div>
       <div class="hint">When a form is sent to you, or you fill one in, these are filled in for you.</div>
-      ${noteOn() ? '<div class="cash-sub">Notifications</div><div id="nfBox"></div>' : ''}
-      ${RCPT_ON ? sigPadHTML() : ''}
+      ${noteOn() || RCPT_ON ? `<div class="hint">${noteOn() ? '<button type="button" class="linkish" data-act="notifset">🔔 Notifications</button>' : ''}${noteOn() && RCPT_ON ? ' · ' : ''}${RCPT_ON ? '<button type="button" class="linkish" data-act="sigset">✍️ Digital Signature</button>' : ''} have their own windows in the menu.</div>` : ''}
       ${usable.length > 1 ? `<div class="cash-sub">Working as</div>
         ${usable.map(g=>`<label class="ppl-pick"><input type="radio" name="actAs" value="${esc(g.id)}" ${cur && cur.id===g.id?'checked':''}>
           <span>${grantLine(g)}</span></label>`).join('')}
@@ -5072,8 +5093,6 @@ function youModal(){
       $('#modalErr').textContent = ''; toast('Saved'); }
     catch(e){ $('#modalErr').textContent = e.message; }
   });
-  if(RCPT_ON) sigPadBind();
-  if(noteOn()){ notifRedraw(); pushCheck(); }
   document.querySelectorAll('#modal input[name="actAs"]').forEach(r=>r.addEventListener('change', ()=>{
     ACTING.set(r.value);
     // Another role sees another part of the tour: start afresh from the server.
@@ -5866,13 +5885,13 @@ async function helpSend(id, btn){
   btn.disabled = true;
   try{
     await post({action:'supportMsg', id:String(id).replace(/^sup:/,''), text, mid:'m' + Date.now().toString(36) + Math.random().toString(36).slice(2,6), opId:newOpId()});
-    box.value = ''; toast('Sent'); await notesPull(true);
+    box.value = ''; toast('Sent'); helpReqsAgain(); await notesPull(true);
   }catch(e){ toast(e.message || String(e), true); }
   finally{ btn.disabled = false; }
 }
 async function helpSolve(id){
   if(!await askSure('Mark this call for help solved?', 'Mark Solved')) return;
-  try{ await post({action:'supportSet', id:String(id).replace(/^sup:/,''), status:'solved', opId:newOpId()}); toast('Marked solved'); notesPull(true); }
+  try{ await post({action:'supportSet', id:String(id).replace(/^sup:/,''), status:'solved', opId:newOpId()}); toast('Marked solved'); helpReqsAgain(); notesPull(true); }
   catch(e){ toast(e.message || String(e), true); }
 }
 /* The To Do, one line per place and kind ("Rome Festival · 3 payments owed"), opening to the items. */
@@ -5886,7 +5905,7 @@ function noteTodoHTML(list, fresh){
         <span class="nt-main"><span class="nt-text">${esc(k[1])} <span class="nt-n${nNew?' on':''}">${g.length}</span></span>
         <span class="nt-meta">${esc(n0.place||'')}</span></span>
         ${n0.kind==='receive' ? '' : `<button type="button" class="btn btn-ghost btn-xs nt-go" ${noteGoAttrs(n0)}>Go ›</button>`}</summary>
-      <div class="nt-sub">${g.map(n=>`<div class="nt-li">${fresh.has(n.key)?'<span class="nt-dot">New</span> ':''}${esc(n.text)}${n.at?' <span class="nt-meta">· '+esc(noteWhen(n.at))+'</span>':''}
+      <div class="nt-sub">${g.map(n=>`<div class="nt-li" data-nk="${esc(n.key)}">${fresh.has(n.key)?'<span class="nt-dot">New</span> ':''}${esc(n.text)}${n.at?' <span class="nt-meta">· '+esc(noteWhen(n.at))+'</span>':''}
         ${n.kind==='receive' ? `${(n.lines||[]).map(l=>`<div class="nt-meta">${esc(l)}</div>`).join('')}<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="ntrecv" data-key="${esc(n.key)}">Counted: Mark Received</button></div>` : ''}
         ${n.kind==='inst' || n.kind==='cashflag' ? `${(n.lines||[]).map(l=>`<div class="nt-meta">${esc(l)}</div>`).join('')}${n.phone ? `<div class="nt-acts"><a class="btn btn-ghost btn-xs" href="${esc(waUrl(n.phone))}" target="_blank" rel="noopener">💬 WhatsApp them</a></div>` : ''}` : ''}${n.group==='alert' ? ` <button type="button" class="btn btn-ghost btn-xs nt-lowoff" data-lowoff="${esc(n.id)}" data-lv="${esc(n.level||'')}" title="Stop alerts for this title (for you only)">Dismiss</button>` : ''}</div>`).join('')}</div>
     </details>`;
@@ -5951,7 +5970,7 @@ function bellBodyDraw(){
     + sec('On your To Do', todo.length, noteTodoHTML(todo, fresh), 'Your To Do is clear.', todo.some(n=>fresh.has(n.key)))
     + myReqsHTML(fresh))
     // b460 (Gita 17 Dec): "Move notification settings to profile."
-    + `<div class="nt-sec nt-mail"><div class="hint">Email, this phone and calls for help: choose how you are notified in your <button type="button" class="linkish" data-act="whoami">Profile</button>.</div></div>`;
+    + `<div class="nt-sec nt-mail"><div class="hint">Push and email for requests, your To Do and calls for help: choose them in <button type="button" class="linkish" data-act="notifset">Notifications</button>.</div></div>`;
   body.querySelectorAll('details[data-key]').forEach(d=>{ if(wasOpen.has(d.dataset.key)) d.open = true; if(d.dataset.key===NOTES.here) d.classList.add('nt-here'); });
   body.scrollTop = y;
   body.querySelectorAll('[data-ntab]').forEach(b=>b.addEventListener('click', ()=>{ NOTES.tab = b.dataset.ntab; bellBodyDraw(); }));
@@ -5960,34 +5979,77 @@ function bellBodyDraw(){
 }
 /* ---- How they are notified, in their Profile (b460, Gita 17 Dec: "Move notification settings to
    profile. We also need to add 'notify me about help requests'") ---- */
+/* b462 (Gita 18 Dec): "Notification options should show up as follows: Requests - Off, Push, Email; To Do -
+   Off, Push, Email; Help - Off, Push, Email." One row each; Push and Email can both be chosen, Off clears both.
+   Saved as letters (r requests, t To Do, h help) in the mail and push settings. Push is this device: phones, and
+   computers too ("Notify me on this phone should show up on computers"). */
+const NF_ROWS = [['r','Requests','Asked of you, and the answers to yours'],['t','To Do','New items on your To Do'],['h','Help','Calls for help made of you, and replies to yours']];
+function nfLetters(mode){
+  const pr = (ME && ME.prefs) || {}, helpOn = pr.help !== 'off';
+  if(mode==='req') return 'r' + (helpOn ? 'h' : '');
+  if(mode==='all') return 'rt' + (helpOn ? 'h' : '');
+  return /^[rth]+$/.test(mode||'') ? mode : '';
+}
+const nfJoin = set => ['r','t','h'].filter(c=>set.has(c)).join('');
+function pushBlocked(){
+  if(pushIOS() && !pushStandalone()) return 'On iPhone and iPad, first add the app to your Home Screen (Share › Add to Home Screen), open it from there, then choose Push here.';
+  if(!pushCan()) return 'This browser cannot show notifications, so Push is not available here.';
+  if(VIEW_AS.get()) return 'Stop “View as” to choose Push for your own device.';
+  if(typeof Notification!=='undefined' && Notification.permission==='denied') return 'Notifications are blocked for this app. Allow them in this device’s settings, then come back here.';
+  return '';
+}
 function notifPrefsHTML(){
-  const pr = (ME && ME.prefs) || {}, mail = NOTES.at ? (NOTES.mail||'') : (pr.mail||''), helpOn = pr.help !== 'off';
-  return `<div class="nt-sec nt-mail"><div class="nt-h">Email me</div>
-      <div class="nt-seg" role="radiogroup">${[['','Off'],['req','Requests only'],['all','Requests and To Do']].map(([v,l])=>
-        `<label class="nt-opt${mail===v?' on':''}"><input type="radio" name="ntMail" value="${v}"${mail===v?' checked':''}> ${esc(l)}</label>`).join('')}</div>
-      <div class="hint">New ones are emailed to <b>${esc((pr.contact && pr.contact.email) || (ME && ME.email) || 'you')}</b> within a few minutes: each request in its own email, new To Do items together in one. Change the address above.</div></div>`
-    + pushSecHTML()
-    + `<div class="nt-sec nt-help"><label class="nt-tick"><input type="checkbox" id="nfHelp"${helpOn?' checked':''}> Notify me about help requests</label>
-      <div class="hint">Calls for help made of you, and replies to yours, by email and on your phone as chosen above. Off: they still show in the 🔔.</div></div>`;
+  const pr = (ME && ME.prefs) || {};
+  const M = nfLetters(NOTES.at ? (NOTES.mail||'') : (pr.mail||''));
+  const P = PUSH.here ? nfLetters(NOTES.at ? (NOTES.push||'') : (pr.push||'')) : '';
+  const blocked = pushBlocked(), busy = PUSH.busy || (PUSH.here===null && !blocked);
+  const cell = (c, kind, on, label, dis) => `<button type="button" class="nt-opt nf-opt${on?' on':''}" data-nf="${kind}" data-nfc="${c}" aria-pressed="${on}"${dis?' disabled':''}>${label}</button>`;
+  return `<div class="nt-sec nf-grid" role="group" aria-label="How you are notified">
+      ${NF_ROWS.map(([c,l,h])=>{ const p = P.includes(c), m = M.includes(c);
+        return `<div class="nf-row"><div class="nf-l"><b>${esc(l)}</b><span class="hint">${esc(h)}</span></div>
+          <div class="nt-seg nf-seg">${cell(c,'off',!p && !m,'Off')}${cell(c,'push',p,'Push', !!blocked || busy)}${cell(c,'mail',m,'Email')}</div></div>`; }).join('')}
+    </div>
+    <div class="hint">Email goes to <b>${esc((pr.contact && pr.contact.email) || (ME && ME.email) || 'you')}</b> within a few minutes (change it in your Profile).
+      ${blocked ? esc(blocked) : 'Push shows a message on this device (phone or computer); your Push choices apply to every device you turn it on for.'}</div>
+    ${PUSH.here && !blocked ? `<div class="nt-acts"><button type="button" class="btn btn-ghost btn-xs" id="ntPushTest"${PUSH.busy?' disabled':''}>Send a test to this device</button></div>` : ''}`;
+}
+async function nfSet(kind, c){
+  const pr = (ME && ME.prefs) || {};
+  const M = new Set(nfLetters(NOTES.at ? (NOTES.mail||'') : (pr.mail||''))), P = new Set(PUSH.here ? nfLetters(NOTES.at ? (NOTES.push||'') : (pr.push||'')) : '');
+  const m0 = nfJoin(M), p0 = nfJoin(P);
+  if(kind==='off'){ M.delete(c); P.delete(c); }
+  if(kind==='mail'){ M.has(c) ? M.delete(c) : M.add(c); }
+  if(kind==='push'){ P.has(c) ? P.delete(c) : P.add(c); }
+  const m1 = nfJoin(M), p1 = nfJoin(P);
+  if(m1 !== m0 || (m1 && !/^[rth]+$/.test(NOTES.mail||pr.mail||''))){
+    const was = NOTES.mail; NOTES.mail = m1; NOTES.at = NOTES.at || Date.now(); notifRedraw();
+    try{ const r = await post({action:'setMyPref', key:'mail', value:m1 || null}); if(r && r.result){ ME = r.result; ME_CACHE.set(ME); } }
+    catch(e){ NOTES.mail = was; notifRedraw(); toast(e.message || String(e), true); return; }
+  }
+  if(p1 !== p0) await pushSet(p1);
+  else if(m1 !== m0) toast('Saved');
 }
 function notifRedraw(){
   if($('#ntBody')) bellBodyDraw();
   const box = $('#nfBox'); if(!box) return;
   box.innerHTML = notifPrefsHTML();
-  pushWire(box);
-  box.querySelectorAll('input[name="ntMail"]').forEach(i=>i.addEventListener('change', async ()=>{
-    const v = i.value || null, was = NOTES.mail;
-    NOTES.mail = i.value; NOTES.at = NOTES.at || Date.now(); notifRedraw();
-    try{ const r = await post({action:'setMyPref', key:'mail', value:v}); if(r && r.result){ ME = r.result; ME_CACHE.set(ME); }
-      toast(v ? (v==='req' ? 'Requests will be emailed to you' : 'Requests and your To Do will be emailed to you') : 'No more emails');
-    }catch(e){ NOTES.mail = was; notifRedraw(); toast(e.message || String(e), true); }
-  }));
-  const h = box.querySelector('#nfHelp');
-  if(h) h.addEventListener('change', async ()=>{
-    try{ const r = await post({action:'setMyPref', key:'help', value: h.checked ? null : 'off'}); if(r && r.result){ ME = r.result; ME_CACHE.set(ME); }
-      toast(h.checked ? 'You will be notified about help requests' : 'No more emails or phone messages about help requests'); }
-    catch(e){ h.checked = !h.checked; toast(e.message || String(e), true); }
-  });
+  box.querySelectorAll('[data-nf]').forEach(b=>b.addEventListener('click', ()=>nfSet(b.dataset.nf, b.dataset.nfc)));
+  const tb = box.querySelector('#ntPushTest'); if(tb) tb.addEventListener('click', pushTest);
+}
+/* b462 (Gita 18 Dec): "Notification settings should be its own section (not attached to profile). It should be
+   profile (you can keep role here), notifications, digital signature. Three separate sections." */
+function notifModal(){
+  if(!noteOn()) return;
+  openModal(`${mHead('Notifications')}<div class="m-body"><div class="hint">How you hear about what is new. Everything also shows in the 🔔.</div>
+      <div id="nfBox"></div><div class="err" id="modalErr"></div></div>
+    <div class="m-foot"><button class="btn btn-primary" onclick="closeModal()">Done</button></div>`);
+  notifRedraw(); pushCheck();
+}
+function sigModal(){
+  if(!ME || !RCPT_ON) return;
+  openModal(`${mHead('Digital Signature')}<div class="m-body">${sigPadHTML()}<div class="err" id="modalErr"></div></div>
+    <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" id="sigSave">Save</button></div>`);
+  sigPadBind();
 }
 /* ---- Phone notifications (b430) ----
    A short message on this phone's lock screen when something new is asked of
@@ -6057,7 +6119,8 @@ async function pushSet(v){
     if(!v){
       const sub = await pushSubHere();
       if(sub){ await post({action:'pushOff', endpoint:sub.endpoint}); await sub.unsubscribe().catch(()=>{}); }
-      PUSH.here = false; toast('No more notifications on this phone');
+      PUSH.here = false; toast('No more notifications on this device');
+      if(/^[rth]*$/.test(NOTES.push||'')){ try{ const r = await post({action:'setMyPref', key:'push', value:null}); if(r && r.result){ ME = r.result; ME_CACHE.set(ME); } NOTES.push = ''; }catch(e){} }
     } else {
       const perm = await Notification.requestPermission();
       if(perm!=='granted') throw new Error('Notifications were not allowed on this phone.');
@@ -6071,7 +6134,7 @@ async function pushSet(v){
       await post({action:'pushSub', sub: sub.toJSON()});
       const r = await post({action:'setMyPref', key:'push', value:v}); if(r && r.result){ ME = r.result; ME_CACHE.set(ME); }
       NOTES.push = v; PUSH.here = true;
-      toast(v==='req' ? 'This phone will be notified of requests' : 'This phone will be notified of requests and your To Do');
+      toast(v==='req' ? 'This phone will be notified of requests' : v==='all' ? 'This phone will be notified of requests and your To Do' : 'Saved. This device will be notified.');
     }
   }catch(e){ toast(e.message || String(e), true); }
   finally{ PUSH.busy = false; notifRedraw(); }
@@ -6083,6 +6146,9 @@ function bellFromHash(){
   if((h!=='#bell' && !m) || !noteOn()) return;
   try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){}
   if(m){ try{ NOTES.goKey = decodeURIComponent(m[1]); }catch(e){ NOTES.goKey = m[1]; } }
+  /* b463 (Gita 18 Dec): a call for help, or a reply to one, opens in Support › Help Requests, at that call. */
+  const sk = /^(ans:)?sup:([^:]+)/.exec(NOTES.goKey || '');
+  if(sk && supportOn()){ NOTES.goKey = ''; HELPR.tab = sk[1] ? 'mine' : 'forMe'; HELPR.open.add('sup:' + sk[2]); HELPR.go = 'sup:' + sk[2]; helpReqsOpen(); return; }
   if(!bellOpen()) bellModal(); else bellBodyDraw();
 }
 const bellOpen = () => !!$('#ntBody') && $('#overlay').classList.contains('show');   // a closed window keeps its last insides
@@ -6096,7 +6162,10 @@ function bellGoTo(){
   if(!el){ if(NOTES.at) NOTES.goKey = ''; return; }      // not on the list (any more)
   NOTES.goKey = ''; NOTES.here = el.dataset.key;
   el.open = true; el.classList.add('nt-here');
-  setTimeout(()=>{ try{ el.scrollIntoView({block:'center'}); }catch(e){} }, 30);
+  // b463: inside a group (a To Do place, the low stock alerts), the very item the notification was about.
+  const li = el.dataset.key!==key && [...el.querySelectorAll('[data-nk]')].find(x=>x.dataset.nk===key);
+  if(li) li.classList.add('nt-li-here');
+  setTimeout(()=>{ try{ (li || el).scrollIntoView({block:'center'}); }catch(e){} }, 30);
 }
 window.addEventListener('hashchange', bellFromHash);
 /* b438: a tapped notification, while the app is already open — go to what it is about. */
@@ -6253,7 +6322,7 @@ function instHTML(){
             <select id="instUnit"><option value="m">Months</option><option value="w">Weeks</option></select></div></div>
           <div class="field"><label id="instAmtLbl">Each payment</label><input id="instAmt" type="text" readonly tabindex="-1"></div></div>
         <div class="hint" id="instPlanTxt"></div>
-        <div class="row2"><div class="field"><label>Local contact <span class="req-star" title="Required" aria-label="required">*</span></label><input id="instCt" type="text" maxlength="80" list="ppList" data-ctg="inst" autocomplete="off" placeholder="Search the app’s people"></div>
+        <div class="row2"><div class="field"><label>Local contact <span class="req-star" title="Required" aria-label="required">*</span></label><input id="instCt" type="text" maxlength="80" data-pl="ppList" data-ctg="inst" autocomplete="off" placeholder="Search the app’s people"></div>
           <div class="field"><label>Contact’s phone</label><input id="instCtPh" type="tel" inputmode="tel" maxlength="40" data-ct="phone" data-ctg="inst" placeholder="+48 123 456 789"></div></div>
         <div class="hint">On each due date the local contact gets a To Do in the app to ask the buyer for that payment. The buyer gets no messages from the app.</div>
         <div class="inst-link" hidden><button type="button" class="btn btn-ghost btn-sm" id="instShare">📨 Send the payment QR codes</button></div>
@@ -6300,8 +6369,13 @@ function instBind(owed, existing){
     const o = owed(), dur = Math.floor(Number($('#instDur').value)||0);
     if(existing && dur===keepDur && !box.dataset.touched) return { dates: existing.dates.slice(), amt: existing.amt, cur: o.cur || existing.cur, kept: true };
     if(!(dur > 0) || !(o.amt > 0)) return { dates: [], amt: 0, cur: o.cur };
-    const n = Math.max(1, dur), amt = Math.ceil(o.amt / n * 100 - 1e-9) / 100;   // each the same, the last a little less if it does not divide
-    return { dates: instDates(n, dur, $('#instUnit').value), amt, cur: o.cur };
+    /* b462 (Gita 18 Dec): "map out the payments to nearest 10, and then share that the last payment will be
+       different." Each payment is what is owed ÷ how many, to the nearest 10; the last one takes up the rest. */
+    const n = Math.max(1, dur);
+    let amt = Math.round(o.amt / n / 10) * 10;
+    if(n < 2 || !(amt > 0) || amt * (n - 1) >= o.amt - 0.005) amt = Math.ceil(o.amt / n * 100 - 1e-9) / 100;
+    const last = n > 1 ? Math.round((o.amt - amt * (n - 1)) * 100) / 100 : amt;
+    return { dates: instDates(n, dur, $('#instUnit').value), amt, last, cur: o.cur };
   }
   function preview(){
     const o = owed(), p = plan(), t = $('#instPlanTxt');
@@ -6310,8 +6384,14 @@ function instBind(owed, existing){
     const d = x => new Date(x + 'T12:00:00').toLocaleDateString(LOCALE, {day:'numeric', month:'short', year:'numeric'});
     t.textContent = !(o.amt > 0) ? 'Type what they still owe first.' : !p.dates.length ? 'Type how long they have to pay it off.'
       : fmt(o.amt, o.cur) + ' ' + (CUR_SYM[o.cur]||o.cur) + ' in ' + p.dates.length + ' payment' + (p.dates.length===1?'':'s') + ' of ' + fmt(p.amt, p.cur) + ' ' + (CUR_SYM[p.cur]||p.cur)
-        + (Math.abs(p.amt * p.dates.length - o.amt) > 0.004 && p.dates.length > 1 && !p.kept ? ' (the last one less)' : '') + ': ' + p.dates.map(d).join(', ') + (p.kept ? ' (as set before)' : '');
+        + (p.dates.length > 1 && !p.kept && Math.abs(p.last - p.amt) > 0.004 ? ', except the last payment, which is ' + fmt(p.last, p.cur) + ' ' + (CUR_SYM[p.cur]||p.cur) : '')
+        + ': ' + p.dates.map(d).join(', ') + (p.kept ? ' (as set before)' : '');
   }
+  /* b462 (Gita 18 Dec: "Installments did not auto-calculate"): what is owed is typed outside this box (or filled
+     in by the form itself), so work the plan out again on any change anywhere in the window. */
+  const again = ()=>{ if(box.style.display!=='none' && on.checked) preview(); };
+  modal.addEventListener('input', again); modal.addEventListener('change', again);
+  if(modal !== document){ const t = setInterval(()=>{ if(!document.body.contains(box)) return clearInterval(t); again(); }, 700); }
   on.addEventListener('change', ()=>{ many.hidden = !on.checked; stars(); if(on.checked){ defaultContact(); preview(); } });
   box.addEventListener('input', e=>{ if(e.target.id==='instDur' || e.target.id==='instUnit') box.dataset.touched = '1'; preview(); });
   box.addEventListener('change', e=>{ if(e.target.id==='instUnit') box.dataset.touched = '1'; preview(); });
@@ -6403,49 +6483,49 @@ async function supportModal(ctx){
   if(!supportOn()) return;
   ctx = ctx || {};
   const ov = document.createElement('div'); ov.className = 'overlay show sure-ov sup-ov';
-  ov.innerHTML = `<div class="modal" role="dialog">${mHead('Ask for Help')}<div class="m-body sup-body"><div class="hint sp-loading"><span class="spin-d"></span> Opening…</div></div>
+  ov.innerHTML = `<div class="modal sup-m" role="dialog">${mHead('Ask for Help')}<div class="m-body sup-body"><div class="hint sp-loading"><span class="spin-d"></span> Opening…</div></div>
     <div class="m-foot"><button class="btn btn-ghost" data-sp="0">Cancel</button><button class="btn btn-primary" data-sp="1" disabled>Send</button></div></div>`;
   const x = ov.querySelector('h3 .x'); if(x){ x.removeAttribute('onclick'); x.dataset.sp = '0'; }
   document.body.appendChild(ov);
   const body = ov.querySelector('.sup-body'), go = ov.querySelector('[data-sp="1"]');
-  let cat = ctx.cat || 'app', text = '', pick = '', other = '';
+  let cat = ctx.cat || 'app', text = '', subject = '', whoName = '', whoTouched = false;
   // b460 (Gita 17 Dec): "When people ask for help, we need their WhatsApp number and email address (auto-populate from the app)".
   const myCt = (ME && ME.prefs && ME.prefs.contact) || {};
   let myWa = myCt.whatsapp || '', myMail = myCt.email || (ME && ME.email) || '';
   async function load(){
     try{ SUPINFO = (await post({action:'supportInfo', cat, shipId:ctx.shipId||'', loc:ctx.loc||''})).result; PDIR = SUPINFO.dir; PDIR_AT = Date.now(); }
     catch(e){ body.innerHTML = `<div class="err">${esc(e.message||String(e))}</div>`; return; }
+    /* b462 (Gita 18 Dec): "The person should auto-populate in the one field, and then if someone wants to
+       change it, they can search for someone else." One box: the suggested person, searchable. */
     const sug = SUPINFO.suggest || [];
-    if(!pick || !sug.some(p=>p.email===pick)) pick = sug.length ? sug[0].email : '';
+    if(!whoTouched) whoName = sug.length ? sug[0].name : '';
     draw();
   }
   function draw(){
     const I = SUPINFO, sug = I.suggest || [];
     if(!I.cats.some(c=>c.id===cat)) cat = I.cats[0].id;
-    body.innerHTML = `<div class="field"><label>What is it about?</label>
+    body.innerHTML = `<div class="field"><label>Subject</label><input type="text" data-sps maxlength="120" placeholder="A few words, e.g. Books from Delhi not arrived" value="${esc(subject)}"></div>
+      <div class="row2"><div class="field"><label>What is it about?</label>
         <select data-spc>${I.cats.map(c=>`<option value="${esc(c.id)}"${c.id===cat?' selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
-      <div class="field"><label>Who should field it?</label>
-        <select data-spp>${sug.map(p=>`<option value="${esc(p.email)}"${p.email===pick?' selected':''}>${esc(p.name)}</option>`).join('')}
-          <option value=""${pick?'':' selected'}>${sug.length ? 'Someone else…' : 'Choose someone…'}</option></select>
-        <div class="sup-other"${pick?' hidden':''}><input type="text" data-spo list="ppList" autocomplete="off" maxlength="80" placeholder="Search the app’s people" value="${esc(other)}"></div></div>
+      <div class="field"><label>Who should field it?</label><input type="text" data-spo data-pl="ppList" autocomplete="off" maxlength="80" placeholder="Search the app’s people" value="${esc(whoName)}"></div></div>
       <div class="field"><label>What do you need help with?</label><textarea data-spt rows="4" maxlength="2000" placeholder="Say what happened, and what you need.">${esc(text)}</textarea></div>
-      <div class="row2"><div class="field"><label>Your WhatsApp Number</label><input type="tel" data-spwa maxlength="40" inputmode="tel" placeholder="+48 600 000 000" value="${esc(myWa)}"></div>
+      <div class="row2 sup-ct"><div class="field"><label>Your WhatsApp Number</label><input type="tel" data-spwa maxlength="40" inputmode="tel" placeholder="+48 600 000 000" value="${esc(myWa)}"></div>
         <div class="field"><label>Your Email</label><input type="email" data-spmail maxlength="200" inputmode="email" value="${esc(myMail)}"></div></div>
-      <div class="hint">Sent from: <b>${esc(ctx.where||'The app')}</b>. They see it in their 🔔 notifications and can write back to you there, or reach you on WhatsApp or by email.</div>
+      <div class="hint">Sent from: <b>${esc(ctx.where||'The app')}</b>. You can both write to each other about it in Support › Help Requests, or reach each other on WhatsApp or by email.</div>
       ${I.may ? '<div><button type="button" class="linkish" data-spedit>Change the kinds of request and who fields each</button></div>' : ''}
       <div class="err" data-sperr></div>`;
     ppDatalist();
     sync();
   }
-  const who = () => pick || ((pdirFind(other)||{}).email || '');
-  function sync(){ go.disabled = !who() || !text.trim(); }
+  const who = () => (pdirFind(whoName)||{}).email || '';
+  function sync(){ go.disabled = !who() || !text.trim() || !subject.trim(); }
   ov.addEventListener('change', e=>{
-    if(e.target.matches('[data-spc]')){ cat = e.target.value; body.insertAdjacentHTML('afterbegin', ''); load(); }
-    if(e.target.matches('[data-spp]')){ pick = e.target.value; ov.querySelector('.sup-other').hidden = !!pick; sync(); }
+    if(e.target.matches('[data-spc]')){ cat = e.target.value; load(); }
   });
   ov.addEventListener('input', e=>{
     if(e.target.matches('[data-spt]')) text = e.target.value;
-    if(e.target.matches('[data-spo]')) other = e.target.value;
+    if(e.target.matches('[data-sps]')) subject = e.target.value;
+    if(e.target.matches('[data-spo]')){ whoName = e.target.value; whoTouched = true; }
     if(e.target.matches('[data-spwa]')) myWa = e.target.value;
     if(e.target.matches('[data-spmail]')) myMail = e.target.value;
     sync();
@@ -6460,19 +6540,78 @@ async function supportModal(ctx){
     b.disabled = true;
     try{
       await post({action:'supportRequest', id:'sp' + Date.now().toString(36) + Math.random().toString(36).slice(2,6), cat, catName:c.name||'',
-        toPerson:to, text:text.trim(), where:ctx.where||'', loc:ctx.loc||'', shipId:ctx.shipId||'', byPhone:myWa.trim(), byEmail:myMail.trim(), opId:newOpId()});
-      ov.remove(); toast('Sent to ' + (pp.name || 'them')); setTimeout(()=>notesPull(true), 1500);
+        toPerson:to, subject:subject.trim(), text:text.trim(), where:ctx.where||'', loc:ctx.loc||'', shipId:ctx.shipId||'', byPhone:myWa.trim(), byEmail:myMail.trim(), opId:newOpId()});
+      ov.remove(); toast('Sent to ' + (pp.name || 'them')); helpReqsAgain(); setTimeout(()=>notesPull(true), 1500);
     }catch(err){ b.disabled = false; ov.querySelector('[data-sperr]').textContent = err.message || String(err); }
   });
   load();
 }
+/* ---- Support › Help Requests (b462, Gita 18 Dec) ----
+   "There should be subjects in the calls for help. And there should be an ability to update in the same call
+   for help, and the ability to hold a conversation in the same call for help… There should also be a
+   different place to do this than notifications. It should go under Support - Help requests."
+   Two tabs: the calls made of you, and your own. Each opens to its conversation, a box to write back while it
+   is open, and Mark Solved / Pass on / Withdraw. Read when opened; nothing is stored on the device. */
+const HELPR = { tab:'forMe', data:null, open:new Set(), busy:false };
+async function helpReqsLoad(){
+  try{ HELPR.data = (await post({action:'supportList'})).result || {forMe:[], mine:[]}; HELPR.err = ''; }
+  catch(e){ HELPR.err = e.message || String(e); }
+  helpReqsDraw();
+}
+function helpReqsOpen(){
+  if(!supportOn()) return;
+  HELPR.data = HELPR.data || null;
+  openModal(`${mHead('Help Requests')}<div class="m-body hr-body"><div class="hint sp-loading"><span class="spin-d"></span> Opening…</div></div>
+    <div class="m-foot"><button class="btn btn-primary" data-act="support">＋ Ask for Help</button></div>`, true);
+  helpReqsLoad();
+}
+const HR_ST = {open:'Open', solved:'Solved', done:'Answered', declined:'Declined', withdrawn:'Withdrawn'};
+function helpReqItemHTML(r, mine){
+  const open = r.status==='open', id = r.id;
+  const who = mine ? 'To ' + (r.to || 'someone') : 'From ' + (r.by || 'someone');
+  const subj = r.subject || (mine ? r.text : r.text);
+  const acts = !open ? '' : mine
+    ? `<button type="button" class="btn btn-primary btn-xs" data-act="hrsolve" data-id="${esc(id)}">Mark Solved</button><button type="button" class="btn btn-ghost btn-xs" data-act="hrwithdraw" data-id="${esc(id)}">Withdraw</button>`
+    : `<button type="button" class="btn btn-primary btn-xs" data-act="hrsolve" data-id="${esc(id)}">Mark Solved</button><button type="button" class="btn btn-ghost btn-xs" data-act="hrpass" data-id="${esc(id)}">Pass on</button>`;
+  return `<details class="nt-grp nt-req hr-item" data-hr="${esc(id)}"${HELPR.open.has(id)?' open':''}><summary>
+      <span class="nt-ic" aria-hidden="true">🛟</span>
+      <span class="nt-main"><span class="nt-text">${esc(subj)}</span>
+      <span class="nt-meta">${esc(who)}${r.at?' · '+esc(noteWhen(r.at)):''} · <span class="st-${esc(r.status)}">${esc(HR_ST[r.status]||r.status)}</span></span></span></summary>
+    <div class="nt-sub">${mine ? '' : helpContactHTML(r)}${helpChatHTML(r.chat)}${open ? helpReplyHTML(id) : ''}
+      ${(r.lines||[]).map(l=>`<div class="nt-li nt-meta">${esc(l)}</div>`).join('')}
+      ${acts ? `<div class="nt-acts">${acts}</div>` : ''}</div>
+  </details>`;
+}
+function helpReqsDraw(){
+  const body = document.querySelector('.hr-body'); if(!body) return;
+  if(HELPR.err && !HELPR.data){ body.innerHTML = `<div class="err">${esc(HELPR.err)}</div>`; return; }
+  if(!HELPR.data) return;
+  const D = HELPR.data, tabs = [['forMe','Asked of you'],['mine','Your calls for help']];
+  const list = (D[HELPR.tab]||[]).slice().sort((a,b)=>(a.status==='open'?0:1)-(b.status==='open'?0:1) || b.at-a.at);
+  body.innerHTML = `<div class="nt-tabs" role="tablist">${tabs.map(([k,l])=>{ const n = (D[k]||[]).filter(r=>r.status==='open').length;
+      return `<button type="button" role="tab" class="nt-tab${HELPR.tab===k?' on':''}" data-hrtab="${k}" aria-selected="${HELPR.tab===k}">${esc(l)}${n?' <span class="nt-n">'+n+'</span>':''}</button>`; }).join('')}</div>
+    ${list.length ? `<div class="hr-list">${list.map(r=>helpReqItemHTML(r, HELPR.tab==='mine')).join('')}</div>`
+      : `<div class="empty">${HELPR.tab==='mine' ? 'You have not asked for help yet. Use ＋ Ask for Help, or the ? at the top of any window.' : 'Nobody has asked you for help.'}</div>`}`;
+  // b463: opened from a notification: that call, highlighted.
+  if(HELPR.go){ const el = body.querySelector(`details[data-hr="${CSS.escape(HELPR.go)}"]`); HELPR.go = '';
+    if(el){ el.open = true; el.classList.add('nt-here'); setTimeout(()=>{ try{ el.scrollIntoView({block:'center'}); }catch(e){} }, 30); } }
+}
+document.addEventListener('click', e=>{
+  const t = e.target.closest && e.target.closest('[data-hrtab]'); if(!t) return;
+  HELPR.tab = t.dataset.hrtab; helpReqsDraw();
+});
+document.addEventListener('toggle', e=>{
+  const d = e.target; if(!d || !d.matches || !d.matches('details[data-hr]')) return;
+  if(d.open) HELPR.open.add(d.dataset.hr); else HELPR.open.delete(d.dataset.hr);
+}, true);
+const helpReqsAgain = () => { if(document.querySelector('.hr-body')) helpReqsLoad(); };
 /* Pass a support request on to someone else (b455). */
 async function supportPass(n){
   await peopleDirLoad(); ppDatalist();
   const ov = document.createElement('div'); ov.className = 'overlay show sure-ov';
   ov.innerHTML = `<div class="modal" role="dialog">${mHead('Pass this request on')}<div class="m-body">
       <div class="hint">${esc(n.text)}</div>
-      <div class="field"><label>Pass it to</label><input type="text" data-pso list="ppList" autocomplete="off" maxlength="80" placeholder="Search the app’s people"></div>
+      <div class="field"><label>Pass it to</label><input type="text" data-pso data-pl="ppList" autocomplete="off" maxlength="80" placeholder="Search the app’s people"></div>
       <div class="field"><label>Note for them (optional)</label><input type="text" data-psn maxlength="300"></div>
       <div class="err" data-pserr></div></div>
     <div class="m-foot"><button class="btn btn-ghost" data-ps="0">Cancel</button><button class="btn btn-primary" data-ps="1">Pass on</button></div></div>`;
@@ -6485,14 +6624,14 @@ async function supportPass(n){
     if(!p){ ov.querySelector('[data-pserr]').textContent = 'Choose someone who uses the app.'; return; }
     b.disabled = true;
     try{ await post({action:'supportSet', id:n.id, status:'passed', toPerson:p.email, answer:ov.querySelector('[data-psn]').value.trim(), opId:newOpId()});
-      ov.remove(); toast('Passed to ' + p.name); noteGone(n.key); }
+      ov.remove(); toast('Passed to ' + p.name); if(n.key) noteGone(n.key); helpReqsAgain(); }
     catch(err){ b.disabled = false; ov.querySelector('[data-pserr]').textContent = err.message || String(err); }
   });
 }
 async function supportWithdraw(id){
   const why = await askNote('Withdraw this request', 'Say why, if you like (optional)'); if(why===null) return;
   try{ await post({action:'supportSet', id:String(id).replace(/^sup:/,''), status:'withdrawn', answer:why, opId:newOpId()});
-    (NOTES.mine||[]).forEach(r=>{ if(r.id===id) r.status = 'withdrawn'; }); if($('#ntBody')) bellBodyDraw(); toast('Withdrawn'); notesPull(true); }
+    (NOTES.mine||[]).forEach(r=>{ if(r.id===id) r.status = 'withdrawn'; }); if($('#ntBody')) bellBodyDraw(); toast('Withdrawn'); helpReqsAgain(); notesPull(true); }
   catch(e){ toast(e.message||String(e), true); }
 }
 /* Universal: the kinds of request and who fields each (b455). */
@@ -6510,7 +6649,7 @@ async function supportCatsModal(){
     body.innerHTML = `<div class="hint">Each kind goes to the person named here first. If none is named, the app works it out as chosen; the person asking can always choose someone else.</div>
       ${cats.map((c,i)=>`<div class="cp-box sc-row" data-sci="${i}">
         <div class="field"><label>Kind of request</label><input type="text" data-scf="name" maxlength="60" value="${esc(c.name)}"></div>
-        <div class="row2"><div class="field"><label>Goes to</label><input type="text" data-scf="person" list="ppList" autocomplete="off" maxlength="80" placeholder="Search the app’s people" value="${esc(c.person)}"></div>
+        <div class="row2"><div class="field"><label>Goes to</label><input type="text" data-scf="person" data-pl="ppList" autocomplete="off" maxlength="80" placeholder="Search the app’s people" value="${esc(c.person)}"></div>
           <div class="field"><label>If nobody is named</label><select data-scf="who">${Object.keys(SUP_WHO).map(k=>`<option value="${k}"${c.who===k?' selected':''}>${esc(SUP_WHO[k])}</option>`).join('')}</select></div></div>
         <div><button type="button" class="btn btn-ghost btn-sm" data-scdel="${i}">Remove this kind</button></div></div>`).join('')}
       <div><button type="button" class="btn btn-ghost btn-sm" data-scadd>＋ Add a kind</button></div><div class="err" data-scerr></div>`;
@@ -7193,6 +7332,8 @@ function renderAll(){
   if(!sumBox) $('#summaryPortal').classList.remove('folded');
   if(hq && STATE.everywhere && HQ_TODO_ON){ const ev = STATE.everywhere; withRollup(()=>renderHqTodo(ev)); }
   if(hq && HQ_SUMMARY_ONLY) hqSummaryOrder();
+  /* b462 (Gita 18 Dec): "There should be a transfer stock button on the 'warehouse overview' in global". */
+  { const b = $('#hqWhPanel .wo-xfer'); if(b) b.hidden = !(WO_XFER_ON && isHQ() && mayXfer()); }
   if(hq && STATE.everywhere) withRollup(()=>{
     renderTitleList('#hqTitleList');
     renderCollectionsByRegion('#hqCollBy');
@@ -7885,7 +8026,7 @@ const SN_ITEMS = {
   substock:['−','Subtract Stock'], drivefolder:['📁','Spreadsheets'], specreport:['📊','Specialty Reports'], wareports:['💬','WhatsApp Reports'], sharelinks:['🔗','Sales Links'], people:['👥','App Access'],
   editwording:['✏️','Edit Wording'], menuorder:['↕','Reorganize Menu'], practice:['🧪','Practice'], permissions:['🔐','Permissions'],
   /* b384 (Gita, 10 Dec): "Change 'my expenses' to 'Logged Expenses'". */
-  whoami:['👤','Profile'], myexpenses:['🧾','Logged Expenses'], mytodoadd:['＋','Add a To Do'], finplaces:['📍','Edit Finance-Only Locations'], bccost:['📚','Cost per Book'],
+  whoami:['👤','Profile'], notifset:['🔔','Notifications'], sigset:['✍️','Digital Signature'], myexpenses:['🧾','Logged Expenses'], mytodoadd:['＋','Add a To Do'], finplaces:['📍','Edit Finance-Only Locations'], bccost:['📚','Cost per Book'],
   closecount:['📦','Count at Close'], reconcile:['🧮','Reconcile'], activity:['🗒','Activity Log'],
   lowstock:['🔔','Low Stock Alerts']   // b459
 };
@@ -7922,7 +8063,7 @@ const SN_SECTIONS = [
      (your name) and "foot" stay at the foot of the menu. Practice first. */
   {key:'top',     icon:'⬆', label:()=>'Top of the menu (no heading)',  solo:true, acts:['activity']},
   {key:'support', icon:'⬇', label:()=>'After the sections (no heading)', solo:true, acts:['org']},
-  {key:'me',      icon:'👤', label:()=>'Your name (at the foot)', foot:true, acts:['whoami','myexpenses','mytodoadd']},
+  {key:'me',      icon:'👤', label:()=>'Your name (at the foot)', foot:true, acts:['whoami','notifset','sigset','myexpenses','mytodoadd']},
   {key:'foot',    icon:'⬇', label:()=>'Foot of the menu (no heading)', solo:true, foot:true, acts:['signout','snpin']}
 ] : []);
 const SN_TOP_FIRST = ['top'];
@@ -7961,7 +8102,7 @@ function menuOrderModal(){
      Go to Sales Portal became the top bar's portal button. Whenever a menu item
      is taken out of the app, it goes here too. */
   const gone = a => a==='bookdisplay' || a==='reorderevent' || (a==='reimbset' && FIN_ON) || a==='fintodo' || a==='specreport' || a==='report' || a==='finleave' || (a==='costs' && FIN_ON) || (a==='viewas' && !PRACTICE)
-    || (a==='fincarry' && PRACTICE) || (a==='subregions' && !SUBR_ON) || (a==='mytodoadd' && !MYTODO_ON) || (a==='bookorder' && !BOOK_ORDER_ON) || a==='curshow' || a==='promcur' || ((a==='sections' || a==='bookorder') && TITLES_ON) || !(MO_NAMES[a] || SN_ITEMS[a])
+    || (a==='fincarry' && PRACTICE) || (a==='subregions' && !SUBR_ON) || (a==='mytodoadd' && !MYTODO_ON) || (a==='notifset' && !NOTE_ON) || (a==='sigset' && !RCPT_ON) || (a==='bookorder' && !BOOK_ORDER_ON) || a==='curshow' || a==='promcur' || ((a==='sections' || a==='bookorder') && TITLES_ON) || !(MO_NAMES[a] || SN_ITEMS[a])
     /* b360 (Gita): Count at Close is inside Reconcile, one screen under Event Admin. */
     || a==='closecount' || (a==='reconcile' && !RECON_ON) || (a==='stockreport' && !STOCK_REP_ON) || (a==='lowstock' && !LOW_ON)
     // The Inventory role (b360): its books, and Reconcile.
@@ -8097,6 +8238,7 @@ function moDrag(list){
 }
 /* One menu row from a panel button: its own attributes (so it does exactly
    what the button does) and the menu's icon and words. Any count it carried is dropped. */
+const SN_HELP_ROW = () => supportOn() ? '<button type="button" class="sn-item sn-helpreq" data-act="helpreqs" title="Help Requests"><span class="sn-ic">🆘</span><span class="sn-t">Help Requests</span></button>' : '';
 function snRow(html, key){
   const m = html.match(/^<(button|a)\b([^>]*)>([\s\S]*)<\/\1>$/);
   if(!m) return '';
@@ -8224,7 +8366,7 @@ function renderSideNav(fams){
     const keys = acts.filter(k=>byKey[k]).concat(sec.fam ? Object.keys(byKey).filter(k=>famOf[k]===sec.fam && !allActs.has(k)) : []);
     return {sec, rows: keys.map(k=>snRow(byKey[k], k)).filter(Boolean)};
   }).filter(x=>x.rows.length);
-  const support = byKey.org ? snRow(byKey.org, 'org').replace('<span class="sn-ic">•</span><span class="sn-t">App and Sales Support</span>', '<span class="sn-ic">🛟</span><span class="sn-t">Support</span>') : '';
+  const support = byKey.org ? snRow(byKey.org, 'org').replace('<span class="sn-ic">•</span><span class="sn-t">App and Sales Support</span>', '<span class="sn-ic">🛟</span><span class="sn-t">Support</span>') + SN_HELP_ROW() : '';
   const signout = byKey.signout ? snRow(byKey.signout, 'signout').replace(/<span class="sn-ic">•<\/span><span class="sn-t">[^<]*<\/span>/, '<span class="sn-ic">🚪</span><span class="sn-t">Sign Out</span>') : '';
   nav.innerHTML = `
     <div class="sn-scroll">
@@ -8261,6 +8403,8 @@ function renderSideNav(fams){
    outside the sections too: Top of the menu, After the sections, your name and the foot. */
 function snRenderAll(nav, byKey, famOf, meName, hadAct){
   if(ME) byKey.myexpenses = byKey.myexpenses || '<button class="btn" data-act="myexpenses">🧾 Logged Expenses</button>';
+  if(noteOn()) byKey.notifset = '<button class="btn" data-act="notifset">🔔 Notifications</button>';   // b462
+  if(ME && RCPT_ON) byKey.sigset = '<button class="btn" data-act="sigset">✍️ Digital Signature</button>';
   if(mayMyTodo()) byKey.mytodoadd = byKey.mytodoadd || '<button class="btn" data-act="mytodoadd">＋ Add a To Do</button>';
   if(!(ME && FIN_ON)) delete byKey.myexpenses;
   if(!ACT_SIDE_ON) delete byKey.activity;
@@ -8269,7 +8413,7 @@ function snRenderAll(nav, byKey, famOf, meName, hadAct){
     if(k==='snpin') return `<button type="button" class="sn-item sn-pinbtn" data-act="snpin" title="${SN.pinned?'Let it fold away':'Keep it open beside the page'}">
         <span class="sn-ic">${SN.pinned?'⇤':'📌'}</span><span class="sn-t">${SN.pinned?'Collapse the menu':'Keep the menu open'}</span></button>`;
     const r = snRow(byKey[k], k);
-    if(k==='org') return r.replace(/<span class="sn-ic">[^<]*<\/span><span class="sn-t">[^<]*<\/span>/, '<span class="sn-ic">🛟</span><span class="sn-t">Support</span>');
+    if(k==='org') return r.replace(/<span class="sn-ic">[^<]*<\/span><span class="sn-t">[^<]*<\/span>/, '<span class="sn-ic">🛟</span><span class="sn-t">Support</span>') + SN_HELP_ROW();   // b462: Support › Help Requests
     if(k==='signout') return r.replace(/<span class="sn-ic">[^<]*<\/span><span class="sn-t">[^<]*<\/span>/, '<span class="sn-ic">🚪</span><span class="sn-t">Sign Out</span>');
     // Profile on its own, away from your name, says whose it is.
     if(k==='whoami' && sec!=='me') return r.replace(/<span class="sn-t">[^<]*<\/span>/, `<span class="sn-t">${meName}</span>`);
@@ -10017,31 +10161,25 @@ const RCPT_HSN = '4901';
    Just allow someone to type in the name they'd like to sign with." So the pref
    is 'sig' = {on, name}; the receipt shows that name in a handwriting style,
    with "Digitally signed by …" under it. */
-const mySig = () => { const g = ME && ME.prefs && ME.prefs.sig; return g && g.on && String(g.name||'').trim() ? g : null; };
+const mySig = () => { const g = (ME && ME.prefs && ME.prefs.sig) || {}, name = String(g.name || (ME && ME.name) || '').trim(); return name ? {on:true, name} : null; };   // b462: always signed
+/* b462 (Gita 18 Dec): "People shouldn't have a choice about signing receipts. Just have an option to change the
+   name for signing. It should just be a setting. 'Name for Digital Signatures'". Every receipt is signed: with
+   this name, or their own name until they set one. */
 function sigPadHTML(){
-  const g = (ME && ME.prefs && ME.prefs.sig) || {};
-  return `<div class="cash-sub">Digital signature for receipts</div>
-    <label class="ppl-pick"><input type="checkbox" id="sigOn" ${g.on ? 'checked' : ''}> <span>Sign the receipts I issue</span></label>
-    <div class="field"><label for="sigName">Sign as</label><input id="sigName" type="text" maxlength="60" autocomplete="off" placeholder="The name you sign with" value="${esc(g.name || '')}"></div>
-    <div class="sig-prev" id="sigPrev" ${g.name ? '' : 'hidden'}>${esc(g.name || '')}</div>
-    <div class="cost-acts"><button type="button" class="btn btn-primary btn-sm" id="sigSave">Save signature</button></div>`;
+  const g = (ME && ME.prefs && ME.prefs.sig) || {}, nm = g.name || (ME && ME.name) || '';
+  return `<div class="field"><label for="sigName">Name for Digital Signatures</label><input id="sigName" type="text" maxlength="60" autocomplete="off" placeholder="The name you sign with" value="${esc(nm)}"></div>
+    <div class="sig-prev" id="sigPrev" ${nm ? '' : 'hidden'}>${esc(nm)}</div>
+    <div class="hint">The receipts you issue are signed with this name.</div>`;
 }
 function sigPadBind(){
   const n = $('#sigName'); if(!n) return;
   const prev = $('#sigPrev');
   n.addEventListener('input', ()=>{ const v = n.value.trim(); prev.textContent = v; prev.hidden = !v; });
-  const save = async (v, msg) => {
-    try{ const r = await post({action:'setMyPref', key:'sig', value:v}); if(r && r.result) ME = r.result; $('#modalErr').textContent = ''; toast(msg); }
+  $('#sigSave').addEventListener('click', async ()=>{
+    const name = n.value.replace(/\s+/g,' ').trim();
+    if(!name){ $('#modalErr').textContent = 'Type the name you sign with.'; return; }
+    try{ const r = await post({action:'setMyPref', key:'sig', value:{on:true, name}}); if(r && r.result) ME = r.result; closeModal(); toast('Signature saved'); }
     catch(e){ $('#modalErr').textContent = e.message; }
-  };
-  $('#sigSave').addEventListener('click', ()=>{
-    const name = n.value.trim();
-    if(!name){ $('#modalErr').textContent = 'Type the name you sign with first.'; return; }
-    save({on: $('#sigOn').checked, name}, 'Signature saved');
-  });
-  $('#sigOn').addEventListener('change', ()=>{
-    const old = (ME.prefs||{}).sig || {};
-    if(old.name) save({on: $('#sigOn').checked, name: old.name}, $('#sigOn').checked ? 'Your receipts will be signed' : 'Your receipts will not be signed');
   });
 }
 function rcptAmt(n, cur){
@@ -10809,6 +10947,7 @@ function myTodoModal(id){
    Drawn inside withRollup, so STATE.sales/inventory/shipments are every
    season's; the real places come from STATE.everywhere. */
 const HQ_SUMMARY_ONLY = PRACTICE;
+const WO_XFER_ON = PRACTICE;   // b462: ⇄ Transfer Stock on Global Level's Warehouse Overview
 /* b396 (Gita, 13 Dec): Global Level's To Do Summary is live: everything still
    up in the air across the whole system. The Sales Portal stays as it is. */
 const HQ_TODO_ON = true;
@@ -12456,7 +12595,7 @@ function saleModal(opts){
       ${instHTML()}
       <div id="nameBox" style="display:block">
         <div class="row2">
-          <div class="field"><label id="nameLbl">Name${isPre?' <span class="req-star" title="Required" aria-label="required">*</span>':' (optional)'}</label><input id="cname" type="text" autocomplete="off"></div>
+          <div class="field"><label id="nameLbl">Buyer Name${isPre?' <span class="req-star" title="Required" aria-label="required">*</span>':' (optional)'}</label><input id="cname" type="text" autocomplete="off"></div>
           <div class="field"><label>Phone${isPre?'':' (optional)'}</label><input id="cphone" type="tel" autocomplete="off" inputmode="tel" placeholder="+48 123 456 789 (include the +)"></div>
         </div>
       </div>
@@ -12547,7 +12686,7 @@ function saleModal(opts){
     const nl = $('#nameLbl'); if(!nl) return;
     const need = isPre || !isFull() || (Number(($('#chgamt')||{}).value)||0) > 0;
     /* b426 (Gita, 16 Dec, live): a red asterisk when the name is required. */
-    nl.innerHTML = need ? 'Name <span class="req-star" title="Required" aria-label="required">*</span>' : 'Name (optional)';
+    nl.innerHTML = need ? 'Buyer Name <span class="req-star" title="Required" aria-label="required">*</span>' : 'Buyer Name (optional)';
   }
   if($('#chgamt')) $('#chgamt').addEventListener('input', ()=>nameLblSet());
   function applyPayMode(){
@@ -12888,7 +13027,7 @@ function bundleModal(edit){
       ${instHTML()}
       <div id="nameBox" style="display:block">
         <div class="row2">
-          <div class="field"><label id="nameLbl">Name (optional)</label><input id="cname" type="text" autocomplete="off"></div>
+          <div class="field"><label id="nameLbl">Buyer Name (optional)</label><input id="cname" type="text" autocomplete="off"></div>
           <div class="field"><label id="phoneLbl">Phone (optional)</label><input id="cphone" type="tel" autocomplete="off" inputmode="tel" placeholder="+48 123 456 789 (include the +)"></div>
         </div>
       </div>
@@ -12988,7 +13127,7 @@ function bundleModal(edit){
     // A pre-order needs a name, which lives under "Specialized Sales": show it.
     if(np>0 && $('#specBox') && !$('#specBox').open) $('#specBox').open = true;
     const nl=$('#nameLbl'), pl=$('#phoneLbl');
-    if(nl) nl.innerHTML = needName ? 'Name <span class="req-star" title="Required" aria-label="required">*</span>' : 'Name (optional)';   // b426: red asterisk when required
+    if(nl) nl.innerHTML = needName ? 'Buyer Name <span class="req-star" title="Required" aria-label="required">*</span>' : 'Buyer Name (optional)';   // b426: red asterisk when required
     if(pl) pl.textContent = needName ? 'Phone' : 'Phone (optional)';
     $('#saveBundle').textContent =
       (isWarehouseLoc(loc) && buyIds().some((id,i,arr)=>preorderShortfall(id, invQty(loc,id)-arr.filter(x=>x===id).length, loc)))
@@ -13592,7 +13731,7 @@ function saleNotesModal(s, bundle){
         ${row('Sale', kind ? kind+' · '+what : what)}${row('When', when)}${row('Paid with', paid)}${row('Still owed', owed>0 ? fmt(owed, dueCur(s))+' '+(CUR_SYM[dueCur(s)]||dueCur(s)) : paidNote)}
       </div>
       ${uc ? '' : `<div class="row2">
-        <div class="field"><label>Name (optional)</label><input id="snName" type="text" autocomplete="off"></div>
+        <div class="field"><label>Buyer Name (optional)</label><input id="snName" type="text" autocomplete="off"></div>
         <div class="field"><label>Phone (optional)</label><input id="snPhone" type="tel" autocomplete="off" inputmode="tel" placeholder="+48 123 456 789 (include the +)"></div>
       </div>`}
       <div class="field"><label>Comments (optional)</label><textarea id="snCom"></textarea></div>
@@ -14122,10 +14261,10 @@ function loadsModal(loc, counts){
         <div class="ld-h"><span>${bHead(L, i)}</span>${loads.length>1 ? `<button type="button" class="sp-x" data-ldx="${i}" title="Take this batch away">✕</button>` : ''}</div>
         <div class="field"><label>Transfer To</label><select data-li="${i}" data-lf="dest">${destOpts(L)}</select></div>
         <div class="ld-newsw" data-ldnew="${i}" ${L.dest==='__newsw' ? '' : 'hidden'}><div class="row2">
-          <div class="field"><label>Devotee keeping the books</label><input type="text" maxlength="60" data-li="${i}" data-lf="swName" data-ct="name" data-ctg="ls${i}" list="ctList" autocomplete="off" value="${esc(L.swName||'')}" placeholder="e.g. Radha"></div>
+          <div class="field"><label>Devotee keeping the books</label><input type="text" maxlength="60" data-li="${i}" data-lf="swName" data-ct="name" data-ctg="ls${i}" data-pl="ctList" autocomplete="off" value="${esc(L.swName||'')}" placeholder="e.g. Radha"></div>
           <div class="field"><label>Their phone</label><input type="tel" maxlength="30" data-li="${i}" data-lf="swPhone" data-ct="phone" data-ctg="ls${i}" value="${esc(L.swPhone||'')}" placeholder="+91 98765 43210"></div></div>
           <div class="hint">A new sub-warehouse is made for them, so the region can see who is holding these books.</div></div>
-        <div class="row2"><div class="field"><label>Name of Devotee Courier</label><input type="text" maxlength="60" data-li="${i}" data-lf="carrier" data-ct="name" data-ctg="lc${i}" list="ctList" autocomplete="off" value="${esc(L.carrier)}" placeholder="e.g. Madhava, white Innova"></div>
+        <div class="row2"><div class="field"><label>Name of Devotee Courier</label><input type="text" maxlength="60" data-li="${i}" data-lf="carrier" data-ct="name" data-ctg="lc${i}" data-pl="ctList" autocomplete="off" value="${esc(L.carrier)}" placeholder="e.g. Madhava, white Innova"></div>
           <div class="field"><label>WhatsApp Number</label><input type="tel" maxlength="30" data-li="${i}" data-lf="phone" data-ct="phone" data-ctg="lc${i}" value="${esc(L.phone)}" placeholder="+91 98765 43210"></div></div>
         ${tableHTML(L, i)}
       </div>`).join('');
@@ -22202,7 +22341,7 @@ function donationModal(edit){
       </div></div>
       ${mixedPayHTML()}
       <div class="row2">
-        <div class="field"><label>Name (optional)</label><input id="cname" type="text" autocomplete="off"></div>
+        <div class="field"><label>Buyer Name (optional)</label><input id="cname" type="text" autocomplete="off"></div>
         <div class="field"><label>Phone (optional)</label><input id="cphone" type="tel" autocomplete="off" placeholder="+48 123 456 789 (include the +)"></div>
       </div>
       ${edit && Number(edit.changeamt)>0 ? `<div class="field"><label>CHANGE <b>WE</b> OWE <span class="muted-note">(optional)</span></label>
@@ -24102,7 +24241,7 @@ function ppDatalist(){
 }
 function rcvHTML(g){
   return `<div class="field rcv-f"><label>Devotee Receiving the Books</label>
-      <input type="text" data-k="receiver" data-ct="name" data-ctg="${g}" list="${RCV_ON ? 'ppList' : 'ctList'}" autocomplete="off" maxlength="80" placeholder="${RCV_ON ? 'Search the app’s people, or type a name' : 'Name'}">
+      <input type="text" data-k="receiver" data-ct="name" data-ctg="${g}" data-pl="${RCV_ON ? 'ppList' : 'ctList'}" autocomplete="off" maxlength="80" placeholder="${RCV_ON ? 'Search the app’s people, or type a name' : 'Name'}">
       ${RCV_ON ? '<div class="hint rcv-st" data-rcvst></div>' : ''}</div>
     <div class="field"><label>Receiving Devotee's Phone Number</label><input type="tel" data-k="receiverPhone" data-ct="phone" data-ctg="${g}" placeholder="+11081728108"></div>`;
 }
@@ -24113,8 +24252,8 @@ function rcvStatus(inp){
     : 'Not in the app yet. If they join the app with this name, it goes on their To Do then.';
   st.classList.toggle('rcv-ok', !!p);
 }
-document.addEventListener('focusin', e=>{ const i = e.target.closest && e.target.closest('input[list="ppList"]'); if(i && RCV_ON) peopleDirLoad().then(()=>{ ppDatalist(); rcvStatus(i); }); });
-document.addEventListener('input', e=>{ const i = e.target.closest && e.target.closest('input[list="ppList"]'); if(i){ rcvStatus(i); pdirFill(i); } });
+document.addEventListener('focusin', e=>{ const i = e.target.closest && e.target.closest('input[data-pl="ppList"]'); if(i && RCV_ON) peopleDirLoad().then(()=>{ ppDatalist(); rcvStatus(i); }); });
+document.addEventListener('input', e=>{ const i = e.target.closest && e.target.closest('input[data-pl="ppList"]'); if(i){ rcvStatus(i); pdirFill(i); } });
 /* b460 (Gita 17 Dec): "Anytime we fill a name from the app -- the phone numbers and/or email addresses on
    file should automatically populate if there is a phone number or email field related to their name."
    The phone or email box beside it (data-ct="phone" / "email", same data-ctg) takes what their Profile says. */
@@ -24127,6 +24266,90 @@ function pdirFill(inp){
   fill('phone', p.phone); fill('email', p.mail);
 }
 const rcvIdOf = name => (RCV_ON && pdirFind(name) || {}).email || '';
+/* ---- People drop-downs (b462, Gita 18 Dec: "make the devotee list alphabetical order, please also make it
+   searchable in the same way the places are searchable - inside of the drop-down, rather than that strange
+   black pop-up drop-down") ----
+   Every name box that offered the device's own list (data-pl="ppList": the app's people; "ctList": saved
+   couriers and receivers) gets the same list the place boxes have: A–Z, narrowed as you type, full screen on
+   a phone. A name that is not on the list can still be typed. The lists themselves are still filled by
+   ppDatalist() / contactDatalist(); only how they are shown has changed. */
+function plSource(kind){
+  if(kind==='ppList') ppDatalist(); else if(CONTACTS_ON) contactDatalist();
+  const dl = document.getElementById(kind); if(!dl) return [];
+  const seen = new Set(), out = [];
+  [...dl.querySelectorAll('option')].forEach(o=>{ const v = String(o.value||'').replace(/\s+/g,' ').trim(), k = pdirKey(v);
+    if(v && !seen.has(k)){ seen.add(k); out.push(v); } });
+  return out.sort((a,b)=>a.localeCompare(b, undefined, {sensitivity:'base'}));
+}
+function plWrap(inp){
+  if(inp.dataset.plw || !inp.parentNode) return;
+  inp.dataset.plw = '1';
+  const w = document.createElement('div'); w.className = 'pp pl-pp';
+  inp.parentNode.insertBefore(w, inp); w.appendChild(inp); inp.classList.add('pp-in');
+  inp.setAttribute('autocomplete', 'off');
+  const list = document.createElement('div'); list.className = 'pp-list'; list.hidden = true; w.appendChild(list);
+  let hi = -1;
+  function draw(all){
+    const q = all ? '' : fold(inp.value.trim()), names = plSource(inp.dataset.pl).filter(n=>!q || fold(n).includes(q));
+    // Nothing to offer (a new name being typed): no list, so nothing covers the boxes below.
+    if(!names.length || (!all && names.length===1 && pdirKey(names[0])===pdirKey(inp.value))){ list.hidden = true; list.innerHTML = ''; return; }
+    list.innerHTML = names.map((n,i)=>`<div class="pp-row${i===hi?' on':''}" data-pln="${esc(n)}">${esc(n)}</div>`).join('');
+    list.hidden = false;
+  }
+  function pick(n){
+    inp.value = n; list.hidden = true; hi = -1;
+    inp.dispatchEvent(new Event('input', {bubbles:true})); inp.dispatchEvent(new Event('change', {bubbles:true}));
+    inp.blur();
+  }
+  // Opened: the whole list (what is in the box is selected, so typing replaces it), as the place boxes do.
+  inp.addEventListener('focus', ()=>{ hi = -1; draw(true); try{ inp.select(); }catch(e){}
+    if(inp.dataset.pl==='ppList') peopleDirLoad().then(()=>{ if(document.activeElement===inp) draw(true); }); });
+  inp.addEventListener('input', e=>{ if(e.isTrusted){ hi = -1; draw(); } });
+  inp.addEventListener('keydown', e=>{
+    const rows = [...list.querySelectorAll('.pp-row')];
+    if(e.key==='ArrowDown' || e.key==='ArrowUp'){ e.preventDefault(); if(!rows.length) return;
+      hi = (hi + (e.key==='ArrowDown' ? 1 : rows.length - 1 + (hi<0 ? 1 : 0))) % rows.length;
+      rows.forEach((r,i)=>r.classList.toggle('on', i===hi)); rows[hi].scrollIntoView({block:'nearest'}); }
+    if(e.key==='Enter' && hi>=0 && rows[hi]){ e.preventDefault(); pick(rows[hi].dataset.pln); }
+    if(e.key==='Escape'){ list.hidden = true; }
+  });
+  list.addEventListener('mousedown', e=>e.preventDefault());
+  list.addEventListener('click', e=>{ const r = e.target.closest('.pp-row'); if(r) pick(r.dataset.pln); });
+  inp.addEventListener('blur', ()=>setTimeout(()=>{ if(document.activeElement!==inp) list.hidden = true; }, 150));
+}
+function plWrapAll(root){
+  if(!root || !root.querySelectorAll) return;
+  if(root.matches && root.matches('input[data-pl]')) plWrap(root);
+  root.querySelectorAll('input[data-pl]:not([data-plw])').forEach(plWrap);
+}
+if(typeof MutationObserver !== 'undefined' && document.body){
+  new MutationObserver(ms=>{ for(const m of ms) m.addedNodes.forEach(n=>{ if(n.nodeType===1) plWrapAll(n); }); })
+    .observe(document.body, {childList:true, subtree:true});
+}
+
+/* ---- Drop-downs inside a window, on a computer (b462, Gita 18 Dec: "When the dropdowns are used, the
+   windows should expand so you can actually see them. (this is desktop…)") ----
+   A list that would hang past the bottom of its window makes the window taller (as far as the screen
+   allows) and scrolls it into view; closing the list puts the window back. Phones keep their full-screen
+   lists (b358). */
+function ppGrow(list){
+  const body = list.closest('.m-body'); if(!body || ppfPhone()) return;
+  if(list.hidden || !list.getClientRects().length){
+    if(body._ppGrow && body._ppGrow===list){ body.style.paddingBottom = body._ppPad || ''; body._ppGrow = null; }
+    return;
+  }
+  if(body._ppGrow !== list){ if(!body._ppGrow) body._ppPad = body.style.paddingBottom; body._ppGrow = list; }
+  body.style.paddingBottom = body._ppPad || '';
+  const need = list.getBoundingClientRect().bottom - (body.getBoundingClientRect().bottom - parseFloat(getComputedStyle(body).paddingBottom || 0)) + 12;
+  if(need > 0){ body.style.paddingBottom = (parseFloat(getComputedStyle(body).paddingBottom) + need) + 'px'; }
+  const lb = list.getBoundingClientRect().bottom, bb = body.getBoundingClientRect().bottom;
+  if(lb > bb) body.scrollTop += lb - bb + 4;
+}
+if(typeof MutationObserver !== 'undefined' && document.body){
+  new MutationObserver(ms=>{ const seen = new Set();
+    for(const m of ms){ const t = m.target; if(t && t.classList && t.classList.contains('pp-list') && !seen.has(t)){ seen.add(t); requestAnimationFrame(()=>ppGrow(t)); } } })
+    .observe(document.body, {attributes:true, attributeFilter:['hidden'], subtree:true});
+}
 
 // Before saving: each name and phone typed in this window that looks like a saved one is asked about.
 async function contactCheck(scope){
@@ -24146,6 +24369,7 @@ async function contactCheck(scope){
   }
 }
 const XF_TRAVEL_ALL = true;
+const XF2_ON = PRACTICE;   // b462: two-step transfer (where/how many, then couriers and receivers), practice first
 const XF_ORDER_ON = PRACTICE;     // b428: a region warehouse's own events first in Transfer To   // b428: every transfer asks whether the books travel
 /* Making a sub-warehouse from a place list (b427): asks the devotee's name, saves it, and hands
    back the new place. */
@@ -24849,7 +25073,7 @@ function addStockModal(opts){
         </select></div>
       <div id="spDevotee" class="sp-group">
         <div class="field"><label>Name of Devotee Courier</label>
-          <input type="text" data-k="carrier" data-ct="name" data-ctg="xc" list="ctList" autocomplete="off" placeholder="Narada Muni"></div>
+          <input type="text" data-k="carrier" data-ct="name" data-ctg="xc" data-pl="ctList" autocomplete="off" placeholder="Narada Muni"></div>
         <div class="field"><label>WhatsApp Number</label>
           <input type="tel" data-k="phone" data-ct="phone" data-ctg="xc" placeholder="+11081728108"></div>
         <div class="field"><label>Expected Arrival (if known)</label>
@@ -26306,8 +26530,16 @@ const bookGrids = () => [...document.querySelectorAll('#invGrid, .stat-grid[data
    order kept inside each, under a small heading. The donation card stays last.
    Only where two or more sections have cards. */
 /* b431: inside each section the cards go by language (English first), each under its own heading. */
+/* b462 (Gita 18 Dec, practice): "you can actually put like cards on the same row with titles over (for example,
+   Adventures English and Russian can be in the same row, just with their russian and english titles above). Try
+   to maximize space as much as possible here while maintaining sorting clarity." Inside a section the languages
+   no longer start a row of their own: the cards run on, and the first card of each language carries the
+   language's name just above it. Sections keep their full-width headings. */
+const LANG_ROW_ON = PRACTICE;
 function secHeads(g){
   g.querySelectorAll(':scope > .sec-h, :scope > .lang-g').forEach(h=>h.remove());
+  g.querySelectorAll(':scope > [data-lh]').forEach(c=>c.removeAttribute('data-lh'));
+  g.classList.remove('lh-on');
   /* Once the sections have been set in Edit Sections; while arranging too (b412),
      where the books are moved in your own order across the whole shelf. */
   /* b426: shown in practice whether or not Edit Sections was ever saved (a practice
@@ -26327,7 +26559,9 @@ function secHeads(g){
     if(c.dataset.id!==DONATION_ID){ const r = rank(c);
       if(r!==last){ if(secs){ const h = document.createElement('div'); h.className = 'sec-h no-edit'; h.textContent = CAT_SHORT[CATS[r]] || ''; g.appendChild(h); } last = r; lastL = null; }
       if(langs){ const l = bookLang(bookById(c.dataset.id)||{}).lang || 'English';
-        if(l!==lastL){ const h = document.createElement('div'); h.className = 'lang-sub lang-g no-edit'; h.textContent = l; g.appendChild(h); lastL = l; } } }
+        if(l!==lastL){ if(LANG_ROW_ON){ c.dataset.lh = l; g.classList.add('lh-on'); }
+          else { const h = document.createElement('div'); h.className = 'lang-sub lang-g no-edit'; h.textContent = l; g.appendChild(h); }
+          lastL = l; } } }
     g.appendChild(c);
   });
 }
@@ -27491,20 +27725,23 @@ async function shipPartArrive(id, partId, box){
   const items = Object.keys(p.items||{}).map(b=>({bookId:b, qty:Math.min(Number(p.items[b])||0, invQty(id,b))})).filter(i=>i.qty>0);
   const n = items.reduce((t,i)=>t+i.qty,0);
   const toLoc = shipLandsAt(x);
-  if(!await askSure(n ? `${p.carrier} arrived with ${n} book${n===1?'':'s'}? They will be added at ${locName(toLoc)}.`
+  // b462: batches into sub-warehouses: this courier's books go to their receiver's sub-warehouse (the server finds or makes it).
+  const swRcv = x.swb ? (p.receiver || x.receiver || '') : '';
+  const there = swRcv ? 'a sub-warehouse kept by ' + swRcv : locName(toLoc);
+  if(!await askSure(n ? `${p.carrier} arrived with ${n} book${n===1?'':'s'}? They will be added at ${there}.`
                       : `Mark ${p.carrier} as arrived? Their books have already been received.`, 'Yes, arrived')){
     if(box) box.checked = false; return;
   }
   commit({action:'receiveShipment', shipId:id, toLoc, items, partId, note:'Arrived with '+p.carrier},
     st=>{
-      items.forEach(it=>{ invAdd(st, id, it.bookId, -it.qty); invAdd(st, toLoc, it.bookId, it.qty); });
+      items.forEach(it=>{ invAdd(st, id, it.bookId, -it.qty); if(!swRcv) invAdd(st, toLoc, it.bookId, it.qty); });
       const ship=(st.shipments||[]).find(v=>v.shipId===id);
       if(ship){
         (ship.parts||[]).forEach(v=>{ if(v.id===partId) v.at = new Date().toISOString(); });
         const left=(st.books||[]).reduce((t,b)=>{ const r=(st.inventory||[]).find(i=>i.location===id && i.bookId===b.id); return t+(r?r.qty:0); },0);
         ship.status = left>0 ? 'PARTIAL' : 'ARRIVED';
       }
-    }, n ? `Arrived with ${p.carrier} — ${n} book${n===1?'':'s'} added at ${locName(toLoc)}` : `${p.carrier} marked as arrived`, {keepOpen:true});
+    }, n ? `Arrived with ${p.carrier} — ${n} book${n===1?'':'s'} added at ${there}` : `${p.carrier} marked as arrived`, {keepOpen:true});
   if($('#overlay').classList.contains('show')) setTimeout(shipmentsModal, 0);
 }
 function shipPartsModal(id){
@@ -27673,7 +27910,7 @@ function shipEditModal(id){
             .map(r=>`<option value="${esc(r.regionId)}" ${r.regionId===x.toRegion?'selected':''}>${esc(r.name)}</option>`).join('')}
         </select></div>
       ${x.mode==='shipping' || RCV_ON ? `
-        <div class="field rcv-f"><label>Devotee Receiving the Books</label><input id="seRecv" type="text" data-ctg="se" maxlength="80" ${RCV_ON ? 'list="ppList" autocomplete="off"' : ''} value="${esc(x.receiver||'')}">${RCV_ON ? '<div class="hint rcv-st" data-rcvst></div>' : ''}</div>
+        <div class="field rcv-f"><label>Devotee Receiving the Books</label><input id="seRecv" type="text" data-ctg="se" maxlength="80" ${RCV_ON ? 'data-pl="ppList" autocomplete="off"' : ''} value="${esc(x.receiver||'')}">${RCV_ON ? '<div class="hint rcv-st" data-rcvst></div>' : ''}</div>
         <div class="field"><label>Receiving Devotee's Phone Number</label><input id="seRecvPh" type="tel" data-ct="phone" data-ctg="se" value="${esc(x.receiverPhone||'')}"></div>` : ''}
       ${x.mode==='shipping' ? `
         <div class="field"><label>Tracking number</label><input id="seTracking" type="text" value="${esc(x.tracking)}"></div>
@@ -28340,7 +28577,7 @@ function holdersModal(){
       ${season ? `<div class="hint">To add a devotee storing books, navigate to their region.</div>` : `
       <div class="cash-sub">Add someone</div>
       <div class="rp-add">
-        <input id="hdName" type="text" placeholder="Name" data-ct="name" data-ctg="hd" list="ctList" autocomplete="off">
+        <input id="hdName" type="text" placeholder="Name" data-ct="name" data-ctg="hd" data-pl="ctList" autocomplete="off">
         <input id="hdPhone" type="tel" placeholder="WhatsApp (optional)" data-ct="phone" data-ctg="hd">
         <button type="button" class="btn btn-primary btn-sm" id="hdAdd">Add</button>
       </div>`}
@@ -28751,6 +28988,13 @@ function transferStockModal(opts){
   const bulk = {open:false, msg:''};
   const split = !!opts.split;          // b428: one warehouse's stock into its sub-warehouses
   if(split) storage = 'multi';
+  /* b462 (Gita 18 Dec, practice): "Transfers need to operate as follows: From where to where - keep the same.
+     Immediately or need to travel -- this time they click a check box, but nothing happens yet. Total Stock
+     Moving gets entered… If they clicked 'immediately' then they get a 'transfer' button… If they click
+     'Travel' they get a 'save and continue' button… a new screen (with a back button…) takes them through
+     adding devotee couriers and receivers." step 1 = where, how, how many; step 2 = who carries and receives. */
+  let step = 1, swb = '';
+  const drop = {};                     // sub-warehouse emptied by this transfer → 'del' (gone once the books arrive) or 'keep'
 
   openModal(`
     ${mHead(split ? 'Sub-Warehouses' : 'Transfer Existing Stock')}
@@ -28768,10 +29012,11 @@ function transferStockModal(opts){
           <button type="button" class="linkish" data-act="addnewplace" data-then="transfer">Click here to add it.</button></div>
       </div>
       ${opts.fill ? '<div id="xfFillMsg"></div>' : ''}
-      <div id="xfBody" class="sp-group"></div>
+      <div id="xfWrap"><div id="xfBody" class="sp-group"></div><div id="xfStep2" class="sp-group" hidden></div></div>
       <div class="err" id="modalErr"></div>
     </div>
     <div class="m-foot">
+      <button class="btn btn-ghost" id="xfBack" hidden>‹ Back</button>
       <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
       <button class="btn btn-primary" id="xfGo" disabled>Transfer</button>
     </div>`, true);
@@ -28891,10 +29136,10 @@ function transferStockModal(opts){
   }
 
   function keepTyped(){
-    document.querySelectorAll('#xfBody [data-k]').forEach(i=>{ typed[i.dataset.k] = i.value; });
+    document.querySelectorAll('#xfWrap [data-k]').forEach(i=>{ typed[i.dataset.k] = i.value; });
   }
   function restoreTyped(){
-    document.querySelectorAll('#xfBody [data-k]').forEach(i=>{ if(typed[i.dataset.k]!==undefined) i.value = typed[i.dataset.k]; });
+    document.querySelectorAll('#xfWrap [data-k]').forEach(i=>{ if(typed[i.dataset.k]!==undefined) i.value = typed[i.dataset.k]; });
   }
 
   function draw(kept){
@@ -28918,7 +29163,11 @@ function transferStockModal(opts){
       if(!storage){ body.innerHTML = h; bindTop(); return; }
       if(storage==='multi'){ ensureSws(); h += swEditorHTML(); }
     }
-    if(asksTravel(k)){
+    if(asksTravel(k) && XF2_ON){
+      h += `<div class="field"><label>What kind of transfer is this?</label><div class="xf-ticks">
+          <label class="nt-tick"><input type="checkbox" data-xft="now"${travel==='now'?' checked':''}> Books Arrive Immediately</label>
+          <label class="nt-tick"><input type="checkbox" data-xft="travel"${travel==='travel'?' checked':''}> Books Need to Travel</label></div></div>`;
+    }else if(asksTravel(k)){
       h += `<div class="field"><label>What kind of transfer is this?</label>
           <select id="xfTravel">
             <option value="" disabled ${travel?'':'selected'}>Choose one…</option>
@@ -28941,13 +29190,14 @@ function transferStockModal(opts){
     }
     // b328 (practice): "When transferring stock, there should also be a Shipping yes/no field."
     if(!split) h += shipAskHTML('xf', allCurList([...((regionById(toPick.value.regionId)||{}).currencies||[]), ...((regionById(fromPick.value.regionId)||{}).currencies||[])]), {unknown: !!ME});
+    if(XF2_ON) h += '<div id="xfDrop"></div>';
     if(k!=='store' || storage!=='multi')
       h += `<div class="field"><label>Note (optional)</label><input type="text" data-k="note"></div>`;
     body.innerHTML = h;
     restoreTyped();
     bindTop();
     shipAskBind('xf');
-    if(travel==='travel' && asksTravel(k)){ syncCourier(); cpsDraw(); }
+    if(travel==='travel' && asksTravel(k) && !XF2_ON){ syncCourier(); cpsDraw(); }
     const pk = $('#xfPack'); if(pk) pk.addEventListener('change', ()=>{ pack = pk.value; draw(); });
     if(boxing && pack==='boxes') boxEditor($('#xfBoxes'), boxRows, books(sources()), xfFromBoxes);
     if(returnAll && (k==='store' || k==='season') && document.querySelector('#xfBody .xf-in[data-src]')){
@@ -28978,6 +29228,11 @@ function transferStockModal(opts){
   function bindTop(){
     const s = $('#xfStorage'); if(s) s.addEventListener('change', ()=>{ storage = s.value; draw(); });
     const t = $('#xfTravel');  if(t) t.addEventListener('change', ()=>{ travel = t.value; draw(); });
+    // b462: two tick boxes, one at a time; choosing one changes only the button at the bottom.
+    document.querySelectorAll('#xfBody [data-xft]').forEach(x=>x.addEventListener('change', ()=>{
+      travel = x.checked ? x.dataset.xft : '';
+      document.querySelectorAll('#xfBody [data-xft]').forEach(y=>{ if(y!==x) y.checked = false; });
+      keepTyped(); if(BOX_ON) draw(); else recalc(); }));
   }
 
   function courierHTML(){
@@ -28987,7 +29242,7 @@ function transferStockModal(opts){
           <option value="shipping">Shipping Company</option>
         </select></div>
       <div id="xfDevotee" class="sp-group">
-        <div class="field"><label>Name of Devotee Courier</label><input type="text" data-k="carrier" data-ct="name" data-ctg="xc" list="ctList" autocomplete="off" placeholder="Narada Muni"></div>
+        <div class="field"><label>Name of Devotee Courier</label><input type="text" data-k="carrier" data-ct="name" data-ctg="xc" data-pl="ctList" autocomplete="off" placeholder="Narada Muni"></div>
         <div class="field"><label>WhatsApp Number</label><input type="tel" data-k="phone" data-ct="phone" data-ctg="xc" placeholder="+11081728108"></div>
         ${RCV_ON ? `<div id="xfCps"></div><div class="xf-cpadd"><button type="button" class="btn btn-ghost btn-sm" id="xfCpAdd">＋ Add another courier</button></div>` : ''}
         <div class="field"><label>Expected Arrival (if known)</label><input type="date" data-k="etaD"></div>
@@ -29026,19 +29281,23 @@ function transferStockModal(opts){
     const box = $('#xfCps'); if(!box) return;
     const mv = cpMoving(), ids = Object.keys(mv);
     box.innerHTML = cps.map((c,i)=>`<div class="cp-box xf-cp" data-cpi="${i}">
-        <div class="cp-top"><input class="cp-nm" type="text" data-cpf="carrier" placeholder="Courier ${i+2}’s name" maxlength="80" list="ctList" autocomplete="off" value="${esc(c.carrier)}">
+        ${XF2_ON ? `<div class="lg-title">Courier ${i+2}</div>` : ''}
+        <div class="cp-top"><input class="cp-nm" type="text" data-cpf="carrier" placeholder="Courier ${i+2}’s name" maxlength="80" data-pl="ctList" autocomplete="off" value="${esc(c.carrier)}">
           <input class="cp-ph" type="tel" data-cpf="phone" placeholder="WhatsApp" value="${esc(c.phone)}">
           <button class="btn btn-ghost btn-sm cp-del" type="button" data-cpdel="${i}" aria-label="Remove this courier">✕</button></div>
+        ${XF2_ON ? `<label class="nt-tick xf-same"><input type="checkbox" data-cpsame="${i}"${c.same!==false?' checked':''}> Same receiver</label>
+          ${c.same===false ? `<div class="row2 xf-cprcv"><div class="field"><label>Devotee Receiving Courier ${i+2}’s Books</label><input type="text" data-cpf="receiver" data-ct="name" data-ctg="cpr${i}" data-pl="${RCV_ON ? 'ppList' : 'ctList'}" autocomplete="off" maxlength="80" placeholder="Search the app’s people, or type a name" value="${esc(c.receiver||'')}"></div>
+            <div class="field"><label>Receiving Devotee's Phone Number</label><input type="tel" data-cpf="receiverPhone" data-ct="phone" data-ctg="cpr${i}" placeholder="+11081728108" value="${esc(c.receiverPhone||'')}"></div></div>` : ''}` : ''}
         ${ids.length ? `<div class="sq-list">${ids.map(id=>`<div class="sq-row"><span class="sq-name">${esc(cpName(id))}</span>
           <input type="number" class="sq-q" min="0" inputmode="numeric" data-cpb="${esc(id)}" value="${Number(c.items[id])||''}" placeholder="0"></div>`).join('')}</div>`
           : '<div class="hint">Type the numbers to move below; then say here how many of each this courier carries.</div>'}
       </div>`).join('') + (cps.length ? '<div class="hint xf-cprest" id="xfCpRest"></div>' : '');
-    cpRestDraw();
+    cpRestDraw(); swbDraw();
   }
   function cpRestDraw(){
     const el = $('#xfCpRest'); if(!el) return;
     const mv = cpMoving(), r = cpRest(mv), ids = Object.keys(mv).filter(id=>r[id]>0);
-    const who = ((document.querySelector('#xfBody [data-k="carrier"]')||{}).value||'').trim() || 'The first courier';
+    const who = ((document.querySelector('#xfWrap [data-k="carrier"]')||{}).value||'').trim() || 'The first courier';
     const over = Object.keys(r).filter(id=>r[id]<0);
     el.innerHTML = over.length ? `<span class="err-t">More ${esc(over.map(cpName).join(', '))} given to couriers than are being sent.</span>`
       : `${esc(who)} carries the rest: ${ids.length ? esc(ids.map(id=>cpName(id)+' × '+r[id]).join(' · ')) : 'nothing'}.`;
@@ -29128,7 +29387,7 @@ function transferStockModal(opts){
         ${s.holderId
           ? `<div class="xf-sw-who">${esc(s.name)}${s.phone?' · '+esc(s.phone):''}</div>`
           : `<div class="row2">
-              <div class="field"><label>Name</label><input type="text" data-k="swn:${esc(s.key)}" data-ct="name" data-ctg="sw${esc(s.key)}" list="ctList" autocomplete="off" placeholder="e.g. Radha Chandra"></div>
+              <div class="field"><label>Name</label><input type="text" data-k="swn:${esc(s.key)}" data-ct="name" data-ctg="sw${esc(s.key)}" data-pl="ctList" autocomplete="off" placeholder="e.g. Radha Chandra"></div>
               <div class="field"><label>WhatsApp Number</label><input type="tel" data-k="swp:${esc(s.key)}" data-ct="phone" data-ctg="sw${esc(s.key)}" placeholder="+48 500 111 222"></div>
             </div>`}
       </div>`).join('')}
@@ -29166,7 +29425,9 @@ function transferStockModal(opts){
        data-book="${esc(b.id)}" ${attrs}${bg?` style="background:${bg}"`:''}>`;
     /* On a phone, several shelves side by side do not fit: each title becomes a
        small card instead, one tinted line per shelf, so nothing runs off the edge. */
-    const narrow = (multiSrc || multiDst) && window.matchMedia && window.matchMedia('(max-width:560px)').matches;
+    /* b462 (Gita 18 Dec): "Have the subwarehouses be serial (one on top of the other)": with several
+       sub-warehouses, each title is a card with one line per sub-warehouse, on computers too (practice). */
+    const narrow = (multiSrc || multiDst) && (XF2_ON || (window.matchMedia && window.matchMedia('(max-width:560px)').matches));
     const card = b=>{
       const total = srcs.reduce((t,s)=>t+fromCtx.qty(s.loc,b.id),0);
       const lines = multiSrc
@@ -29247,9 +29508,12 @@ function transferStockModal(opts){
     }
     const ready = !!document.querySelector('#xfBody .xf-in');
     const waiting = !fromCtx.fresh;
-    go.disabled = !ready || over || waiting;
+    const noHow = XF2_ON && asksTravel(kind()) && !travel;
+    go.disabled = !ready || over || waiting || noHow;
     if(waiting) go.innerHTML = '<span class="spin-d"></span> Checking counts…';
-    else go.textContent = split ? 'Split the stock' : (travel==='travel' && asksTravel(kind())) ? 'Send — in transit' : 'Transfer';
+    else go.textContent = split ? 'Split the stock' : XF2_ON && travel==='travel' && asksTravel(kind()) ? (step===1 ? 'Save and Continue' : 'Transfer')
+      : (travel==='travel' && asksTravel(kind())) ? 'Send — in transit' : 'Transfer';
+    if(XF2_ON) dropDraw();
   }
   /* Fresher counts arrived: update the numbers in place if the rows are the same. */
   function refresh(){
@@ -29265,7 +29529,7 @@ function transferStockModal(opts){
     recalc();
   }
 
-  const body = $('#xfBody');
+  const body = $('#xfWrap');
   body.addEventListener('input', e=>{
     if(e.target.closest('.xf-in')){ recalc(); if(cps.length) cpsDraw(); }
     const cb = e.target.closest('.xf-cp');
@@ -29276,12 +29540,15 @@ function transferStockModal(opts){
     if(e.target.dataset && e.target.dataset.k==='carrier') cpRestDraw();
   });
   body.addEventListener('click', e=>{
-    if(e.target.closest('#xfCpAdd')){ cps.push({carrier:'', phone:'', items:{}}); cpsDraw();
+    if(e.target.closest('#xfCpAdd')){ cps.push({carrier:'', phone:'', items:{}, same:true, receiver:'', receiverPhone:''}); cpsDraw();
       const n = document.querySelector(`#xfCps .xf-cp[data-cpi="${cps.length-1}"] .cp-nm`); if(n) n.focus(); return; }
     const d = e.target.closest('[data-cpdel]'); if(d){ cps.splice(Number(d.dataset.cpdel), 1); cpsDraw(); }
   });
   body.addEventListener('change', e=>{
     if(e.target.id==='xfCourier') syncCourier();
+    if(e.target.dataset && e.target.dataset.cpsame!==undefined){ const c = cps[Number(e.target.dataset.cpsame)]; if(c){ c.same = e.target.checked; cpsDraw(); } }
+    if(e.target.name==='xfSwb'){ swb = e.target.value; }
+    if(e.target.dataset && e.target.dataset.xfdrop){ drop[e.target.dataset.xfdrop] = e.target.value; }
     if(e.target.id==='xfCsv'){
       const f = e.target.files && e.target.files[0]; if(!f) return;
       const rd = new FileReader();
@@ -29326,13 +29593,15 @@ function transferStockModal(opts){
   });
 
   $('#xfGo').addEventListener('click', async ()=>{
-    await contactCheck($('#xfBody')); keepTyped();
     const k = kind(), f = fromPick.value, t = toPick.value;
     const err = m=>{ $('#modalErr').textContent = m; };
-    const v = key => ((document.querySelector(`#xfBody [data-k="${key}"]`)||{}).value||'').trim();
-    const note = v('note');
     const ins = [...document.querySelectorAll('#xfBody .xf-in')].filter(i=>val(i)>0);
     if(!ins.length) return err('Enter a quantity for at least one title.');
+    // b462: the first screen's Save and Continue opens the couriers and receivers.
+    if(XF2_ON && step===1 && travel==='travel' && asksTravel(k)){ keepTyped(); step = 2; drawStep2(); return; }
+    await contactCheck($('#xfWrap')); keepTyped();
+    const v = key => ((document.querySelector(`#xfWrap [data-k="${key}"]`)||{}).value||'').trim();
+    const note = v('note');
     const multiDst = k==='store' && storage==='multi';
     if(multiDst){
       const used = new Set(ins.map(i=>i.dataset.dst));
@@ -29345,10 +29614,16 @@ function transferStockModal(opts){
     let parts = [];
     if(travel==='travel' && asksTravel(k) && v('courier')!=='shipping' && cps.length){
       if(cps.some(c=>!c.carrier.trim())) return err('Give each courier a name.');
+      if(XF2_ON && cps.some(c=>c.same===false && !String(c.receiver||'').trim())) return err('Give each courier’s receiver a name, or tick Same receiver.');
+      if(XF2_ON && cpsDiffer() && !swb) return err('Say whether to create sub-warehouses for these batches.');
       const mv = cpMoving(), r = cpRest(mv), over = Object.keys(r).filter(id=>r[id]<0);
       if(over.length) return err('More ' + over.map(cpName).join(', ') + ' given to couriers than are being sent.');
       const it = o => { const x = {}; Object.keys(o).forEach(id=>{ if(o[id]>0 && mv[id]) x[id] = o[id]; }); return x; };
-      parts = [{carrier:v('carrier'), phone:v('phone'), items:it(r)}].concat(cps.map(c=>({carrier:c.carrier.trim(), phone:c.phone.trim(), items:it(c.items)})));
+      // b462: each courier's receiver (the batch's own unless "Same receiver" is unticked).
+      const rcv0 = {receiver:v('receiver'), receiverPhone:v('receiverPhone'), receiverId:rcvIdOf(v('receiver'))};
+      const rcvOf = c => XF2_ON && c.same===false ? {receiver:String(c.receiver||'').trim(), receiverPhone:String(c.receiverPhone||'').trim(), receiverId:rcvIdOf(c.receiver)} : rcv0;
+      parts = [Object.assign({carrier:v('carrier'), phone:v('phone'), items:it(r)}, XF2_ON ? rcv0 : {})]
+        .concat(cps.map(c=>Object.assign({carrier:c.carrier.trim(), phone:c.phone.trim(), items:it(c.items)}, XF2_ON ? rcvOf(c) : {})));
     }
     const ship = shipAskRead('xf');
     if(ship.err) return err(ship.err);
@@ -29369,14 +29644,15 @@ function transferStockModal(opts){
         fromLoc:f.loc, shipId, season, note, items, boxes,
         carrier: mode==='devotee' ? v('carrier') : '', phone: mode==='devotee' ? v('phone') : '',
         tracking: mode==='shipping' ? v('tracking') : '', trackingUrl: mode==='shipping' ? v('trackingUrl') : '',
-        receiver: mode==='shipping' || RCV_ON ? v('receiver') : '', receiverPhone: mode==='shipping' || RCV_ON ? v('receiverPhone') : '',
-        receiverId: rcvIdOf(v('receiver')), parts,
+        receiver: mode==='shipping' || RCV_ON ? v(XF2_ON && mode==='shipping' ? 'receiverS' : 'receiver') : '', receiverPhone: mode==='shipping' || RCV_ON ? v(XF2_ON && mode==='shipping' ? 'receiverPhoneS' : 'receiverPhone') : '',
+        receiverId: rcvIdOf(v(XF2_ON && mode==='shipping' ? 'receiverS' : 'receiver')), parts,
+        swb: XF2_ON && mode==='devotee' && cpsDiffer() && swb==='yes', dropHolders: XF2_ON ? dropList() : [],
         eta: mode==='devotee' ? v('etaD') : v('etaS')};
       commit(payload, fromHere ? st=>{
         items.forEach(it=>invAdd(st, it.fromLoc, it.bookId, -it.qty));
         if(toHere){
           const manifest={}; items.forEach(it=>{ manifest[it.bookId]=(manifest[it.bookId]||0)+it.qty; });
-          (st.shipments=st.shipments||[]).push({shipId, fromRegion:f.regionId, toRegion:t.regionId, toLoc:t.loc,
+          (st.shipments=st.shipments||[]).push({shipId, fromRegion:f.regionId, toRegion:t.regionId, toLoc:t.loc, swb:!!payload.swb,
             mode, carrier:payload.carrier, phone:payload.phone, tracking:payload.tracking,
             trackingUrl:payload.trackingUrl, receiver:payload.receiver, receiverPhone:payload.receiverPhone, receiverId:payload.receiverId, boxes:payload.boxes||[], eta:payload.eta, note, status:'IN_TRANSIT',
             createdAt:new Date().toISOString(), arrivedAt:'', manifest, origin:'', parts:parts.map((p,i)=>Object.assign({id:'cpx'+i, at:'', by:''}, p))});
@@ -29419,8 +29695,81 @@ function transferStockModal(opts){
       });
     } : ()=>{}, done);
     xfShipCost(ship, f, t, moves.reduce((n,m)=>n+m.qty, 0), '', movePrefix);
+    // b462: a sub-warehouse emptied by this transfer and marked Delete goes now (the books have arrived).
+    if(XF2_ON) dropList().forEach(hid=>commit({action:'deleteHolder', holderId:hid, season},
+      fromHere ? st=>{ st.holders = (st.holders||[]).filter(h=>h.holderId!==hid); } : ()=>{}, null));
     xfReqSent();
   });
+  /* ---- b462: the second screen, couriers and receivers ---- */
+  function drawStep2(){
+    const s2 = $('#xfStep2'), mb = $('#modal .m-body'), f = fromPick.value, t = toPick.value;
+    const n = [...document.querySelectorAll('#xfBody .xf-in')].reduce((a,i)=>a+val(i),0);
+    mb.classList.add('xf-s2'); s2.hidden = false; $('#xfBack').hidden = false;
+    s2.innerHTML = `<div class="xf-s2sum"><b>${n} book${n===1?'':'s'}</b> from ${esc(placeLabel(f))} to ${esc(placeLabel(t))}</div>` + courier2HTML();
+    restoreTyped(); syncCourier(); cpsDraw(); recalc();
+    mb.scrollTop = 0;
+  }
+  $('#xfBack').addEventListener('click', ()=>{
+    keepTyped(); step = 1;
+    $('#modal .m-body').classList.remove('xf-s2'); $('#xfStep2').hidden = true; $('#xfStep2').innerHTML = ''; $('#xfBack').hidden = true;
+    $('#modalErr').textContent = ''; recalc();
+  });
+  function courier2HTML(){
+    return `<div class="field"><label>Courier for Books</label>
+        <select id="xfCourier" data-k="courier">
+          <option value="devotee">Devotee</option>
+          <option value="shipping">Shipping Company</option>
+        </select></div>
+      <div id="xfDevotee" class="sp-group">
+        <div class="cp-box xf-c1"><div class="lg-title">Courier 1</div>
+          <div class="row2"><div class="field"><label>Name of Devotee Courier</label><input type="text" data-k="carrier" data-ct="name" data-ctg="xc" data-pl="ctList" autocomplete="off" placeholder="Narada Muni"></div>
+          <div class="field"><label>WhatsApp Number</label><input type="tel" data-k="phone" data-ct="phone" data-ctg="xc" placeholder="+11081728108"></div></div>
+          <div class="row2">${rcvHTML('xr')}</div></div>
+        <div id="xfCps"></div>
+        <div class="xf-cpadd"><button type="button" class="btn btn-ghost btn-sm" id="xfCpAdd">＋ Add courier</button></div>
+        <div id="xfSwb"></div>
+        <div class="field"><label>Expected Arrival (if known)</label><input type="date" data-k="etaD"></div>
+      </div>
+      <div id="xfShipping" class="sp-group" hidden>
+        <div class="row2">${rcvHTML('xs').replace('data-k="receiver"', 'data-k="receiverS"').replace('data-k="receiverPhone"', 'data-k="receiverPhoneS"')}</div>
+        <div class="field"><label>Tracking Number</label><input type="text" data-k="tracking"></div>
+        <div class="field"><label>Tracking Website</label><input type="url" data-k="trackingUrl" placeholder="https://…"></div>
+        <div class="field"><label>Expected Arrival (Please fill when known)</label><input type="date" data-k="etaS"></div>
+      </div>
+      <div class="hint">Press Transfer: the books leave ${esc(placeLabel(fromPick.value))} and show as <b>in transit</b> to
+        ${esc(placeLabel(toPick.value))} until they are marked arrived.</div>`;
+  }
+  const cpsDiffer = () => XF2_ON && cps.some(c=>c.same===false);
+  function swbDraw(){
+    const el = $('#xfSwb'); if(!el) return;
+    if(!cpsDiffer()){ el.innerHTML = ''; return; }
+    el.innerHTML = `<div class="field xf-swb"><label>Create Sub-Warehouses for these batches?</label>
+      <div class="xf-ticks"><label class="nt-tick"><input type="radio" name="xfSwb" value="yes"${swb==='yes'?' checked':''}> Yes</label>
+        <label class="nt-tick"><input type="radio" name="xfSwb" value="no"${swb==='no'?' checked':''}> No</label></div>
+      <div class="hint">Yes: when each batch is marked Arrived, its books go into a sub-warehouse kept by its receiver (one for each receiver). No: they all go to ${esc(placeLabel(toPick.value))}.</div></div>`;
+  }
+  /* Sub-warehouses this transfer empties: Keep, or Delete once the books arrive (b462, Gita 18 Dec: "only allow
+     this option if someone transfers all the stock away from the sub warehouse"). */
+  function dropCands(){
+    if(!fromCtx || split) return [];
+    const st = fromCtx.st, hs = st.holders || [];
+    return sources().filter(sr=>hs.some(h=>h.holderId===sr.loc)).filter(sr=>{
+      const books = st.books || []; let have = 0, mv = 0;
+      books.forEach(b=>{ have += fromCtx.qty(sr.loc, b.id); });
+      document.querySelectorAll(`#xfBody .xf-in[data-src="${CSS.escape(sr.loc)}"]`).forEach(i=>{ mv += val(i); });
+      return have > 0 && mv >= have;
+    }).map(sr=>({loc:sr.loc, name:(hs.find(h=>h.holderId===sr.loc)||{}).name || sr.name}));
+  }
+  const dropList = () => dropCands().filter(c=>drop[c.loc]==='del').map(c=>c.loc);
+  function dropDraw(){
+    const el = $('#xfDrop'); if(!el) return;
+    const cs = dropCands();
+    const sig = cs.map(c=>c.loc + ':' + (drop[c.loc]||'keep')).join(',');
+    if(el.dataset.sig===sig) return; el.dataset.sig = sig;
+    el.innerHTML = cs.map(c=>`<div class="field xf-drop"><label>All of ${esc(c.name)}’s books are moving. Afterwards:</label>
+      <div class="xf-ticks"><label class="nt-tick"><input type="radio" name="xfd_${esc(c.loc)}" data-xfdrop="${esc(c.loc)}" value="keep"${drop[c.loc]!=='del'?' checked':''}> Keep this sub-warehouse</label>
+        <label class="nt-tick"><input type="radio" name="xfd_${esc(c.loc)}" data-xfdrop="${esc(c.loc)}" value="del"${drop[c.loc]==='del'?' checked':''}> Delete it once the books have arrived</label></div></div>`).join('');
+  }
   /* b439 (Gita 17 Dec: "When I fulfill a request it should automatically mark as sent"):
      a transfer opened from Fulfill marks that request sent, right after the transfer. */
   function xfReqSent(){
@@ -30588,6 +30937,10 @@ document.addEventListener('click',e=>{
   if(a==='helpsend'){ helpSend(t.dataset.id, t); return; }
   if(a==='supsolve'){ const n = t.dataset.key ? noteByKey(t.dataset.key) : null; helpSolve(n ? n.id : t.dataset.id); return; }
   if(a==='support'){ supportModal(supportCtx(t)); return; }
+  if(a==='helpreqs'){ helpReqsOpen(); return; }
+  if(a==='hrsolve'){ helpSolve(t.dataset.id); return; }
+  if(a==='hrwithdraw'){ supportWithdraw(t.dataset.id); return; }
+  if(a==='hrpass'){ const r = ((HELPR.data||{}).forMe||[]).find(x=>x.id===t.dataset.id); if(r) supportPass({id:String(r.id).replace(/^sup:/,''), text:r.subject||r.text, key:''}); return; }
   if(a==='streqmod'){ const n = noteByKey(t.dataset.key); if(n) stockReqModify(n); return; }
   if(a==='ntmod'){ const n = noteByKey(t.dataset.key); if(n){ MYEX.on = false; expensesModal(n.id); } return; }
   if(a==='reloadapp'){ location.reload(); return; }   // b433: the Home Screen app has no browser refresh
@@ -30692,6 +31045,8 @@ document.addEventListener('click',e=>{
     return;
   }
   if(a==='whoami'){ if(ME) youModal(); else askWhoAmI(true); return; }
+  if(a==='notifset'){ notifModal(); return; }
+  if(a==='sigset'){ sigModal(); return; }
   if(a==='people'){ peopleModal(); return; }
   if(a==='handover'){ handoverModal(); return; }
   if(a==='cntanswer'){ mismatchModal(t.dataset.id); return; }

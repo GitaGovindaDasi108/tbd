@@ -247,7 +247,9 @@ export function makeAuth({ exec, clientId, adminEmails, fetchImpl, now, certsUrl
           value = { pick: ids };
         }
       }
-      if ((key === 'mail' || key === 'push') && value !== 'req' && value !== 'all') value = null;
+      // b462: 'req', 'all', or any of r (requests), t (To Do), h (help), each once, in that order
+      if (key === 'mail' || key === 'push') { const v = String(value || ''); value = v === 'req' || v === 'all' ? v
+        : /^[rth]{1,3}$/.test(v) ? ['r', 't', 'h'].filter(c => v.indexOf(c) >= 0).join('') : null; }
       if (key === 'lowOff' && value) {   // b461: { bookId: 'rev' | 'crit' }, at most 300
         const o = {}; Object.keys(value).slice(0, 300).forEach(k => { const id = String(k).replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 40);
           if (id && (value[k] === 'rev' || value[k] === 'crit')) o[id] = value[k]; });

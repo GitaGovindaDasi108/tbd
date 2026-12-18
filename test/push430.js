@@ -142,6 +142,15 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   t.push(['"Send a test" reaches this phone at once (' + JSON.stringify(r.result) + ')', r.ok && r.result.status === 201 && sent.length === 1 && tmsg && /test/.test(tmsg.body)]);
   r = await R({ action: 'pushTest', endpoint: ph1.sub.endpoint });
   t.push(['…only for one\'s own phone', r.ok && r.result.missing]);
+  // b463 (Gita 18 Dec): a To Do item is its own phone message, saying what it is, and opens at it.
+  await PL({ action: 'setMyPref', key: 'push', value: 'rt' });
+  await ask({ action: 'mailTake', secret: 'sh', max: 10 }); sent.length = 0;
+  await O({ action: 'adjustStockBulk', location: 'wh_pl', items: [{ bookId: book, delta: 2 }], override: true, season: SA });
+  await PL({ action: 'sell', saleId: 'pz1', location: 'wh_pl', bookId: book, pending: true, name: 'Bhakta Jan', legs: [{ type: 'Cash', cur: 'PLN', amt: 30 }], override: true, season: SA });
+  await ask({ action: 'mailTake', secret: 'sh', max: 10 });
+  const tds = []; for (const x of sent.filter(s => s.url.endsWith('a1'))) { try { tds.push(await open(ph1, x.init.body)); } catch (e) {} }
+  const tdm = tds.find(m => m && /#req=/.test(m.url) && !/new items? (is|are) on your To Do/.test(m.title));
+  t.push(['a new To Do item is its own phone message, opening at it: ' + JSON.stringify(tdm || tds), !!tdm && tdm.title.length > 5]);
   const exp = await ask({ action: 'readOnly', what: 'export', key: 'x'.repeat(30) });
   t.push(['the server\'s private key never leaves in an export', exp.ok && !JSON.stringify(exp).includes('vapidJwk')]);
 
