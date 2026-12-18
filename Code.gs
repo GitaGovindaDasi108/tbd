@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b466';
+var SERVER_BUILD = 'b467';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -2594,6 +2594,8 @@ function doTransferMulti(p) {
       if (!known[l]) throw new Error('One of those places is no longer listed. Nothing was moved.');
     });
   });
+  var busy = {};
+  moves.forEach(function (m) { if (busy[m.to] === undefined) busy[m.to] = reconBusy_(m.to); if (busy[m.to]) throw new Error(RECON_BUSY_MSG); });
 
   var map = loadInvMap_();
   var need = {};
@@ -8740,11 +8742,20 @@ function doDeleteEvent(p) {
 }
 
 /** One trip moves many titles at once. All-or-nothing: nothing moves if any line is short. */
+/* b467 (Gita, 18 Dec): "Books can't be transferred to an event that is in active reconciliation."
+   An event is being reconciled once its Count at Close is saved (a 'count' row in _recon). */
+var RECON_BUSY_MSG = 'This event is currently being reconciled, which means that it is over. Please select an active event.';
+function reconBusy_(loc) {
+  loc = String(loc || '');
+  if (!loc || !dbHas_('_recon')) return false;
+  return objectsOf_('_recon').some(function (r) { return r && String(r.location) === loc && String(r.kind) === 'count'; });
+}
 function doTransferBulk(p) {
   var from = String(p.from);
   var to = String(p.to);
   var items = p.items || [];
   if (from === to) throw new Error('Pick two different locations.');
+  if (reconBusy_(to)) throw new Error(RECON_BUSY_MSG);
 
   var map = loadInvMap_();
   var moves = [];
@@ -11572,7 +11583,7 @@ function describe_(action, p, result, moves, who) {
     }
     case 'supportSet': {
       var sv = supportAll_().filter(function (x) { return x.id === String(p.id || ''); })[0] || {};
-      var sverb = { done: 'Fulfilled', declined: 'Denied', withdrawn: 'Withdrew', passed: 'Passed on', solved: 'Marked solved' }[String(p.status)] || 'Answered';
+      var sverb = { done: 'Fulfilled', declined: 'Denied', withdrawn: 'Withdrew', passed: 'Delegated', solved: 'Marked solved' }[String(p.status)] || 'Answered';
       d = { text: sverb + ' a call for help from ' + (sv.by || 'someone') + (sv.text ? ': “' + sv.text.slice(0, 120) + '”' : ''), undo: null };
       if (sv.loc) locs[String(sv.loc)] = 1;
       break;
@@ -12827,15 +12838,40 @@ function instNotices_(email, today) {
   return out;
 }
 /* b466 (Gita, 18 Dec: "I'm not getting a message when someone signs up for a payment plan. Nor an email."):
-   what the message about a new plan says. Read only. */
-function instNewInfo_(id) {
+   what the message about a new plan says. b467 (Gita, 18 Dec 17:52 IST): in her own wording, so it also
+   carries what is already paid, the period, the next date and the place (for the link). Read only. */
+function instMailInfo_(pl, rows, today) {
+  var loc = String(rows[0].location || ''), owed = instOwed_(rows, pl.cur), n = pl.dates.length;
+  var t0 = new Date(pl.dates[0] + 'T12:00:00').getTime(), t1 = new Date(pl.dates[n - 1] + 'T12:00:00').getTime();
+  var days = n > 1 ? Math.round((t1 - t0) / 864e5 / (n - 1) * n) : 0;
+  var next = pl.dates.filter(function (d) { return d > String(today || ''); })[0] || pl.dates[n - 1];
+  return { id: pl.id, loc: loc, contactId: pl.contactId, contact: pl.contact, by: pl.by, buyer: String(rows[0].name || '').trim() || 'A buyer',
+    phone: String(rows[0].phone || '').trim(), place: placePath_(loc), what: instWhat_(rows), amt: pl.amt, cur: pl.cur,
+    dates: pl.dates, n: n, days: days, owed: owed, total: pl.total, paid: Math.max(0, Math.round((pl.total - owed) * 100) / 100), next: next };
+}
+function instNewInfo_(id, today) {
   var pl = instPlansAll_().filter(function (x) { return x.id === String(id || ''); })[0];
   if (!pl || pl.stopped || pl.dates.length < 2) return null;
   var rows = instRows_(pl.id); if (!rows.length) return null;
-  var loc = String(rows[0].location || '');
-  return { id: pl.id, contactId: pl.contactId, contact: pl.contact, by: pl.by, buyer: String(rows[0].name || '').trim() || 'A buyer',
-    phone: String(rows[0].phone || '').trim(), place: placePath_(loc), what: instWhat_(rows), amt: pl.amt, cur: pl.cur,
-    dates: pl.dates, owed: instOwed_(rows, pl.cur) };
+  return instMailInfo_(pl, rows, today || Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd'));
+}
+/* b467 (Gita): "Reminders are emailed 24 hours before each due date." Every payment due on `day` (the day
+   after today) that is not paid yet: which one of how many, and what it is. Read only; the server keeps
+   which reminders went out. */
+function instDueOn_(day) {
+  day = String(day || '');
+  var out = [];
+  instPlansAll_().forEach(function (pl) {
+    if (pl.stopped || pl.dates.length < 2 || !pl.contactId) return;
+    var i = pl.dates.indexOf(day); if (i < 0) return;
+    var rows = instRows_(pl.id); if (!rows.length) return;
+    var step = instStep_(pl, instOwed_(rows, pl.cur), day);
+    if (!step || step.k !== i + 1) return;                     // already paid up to this one
+    var info = instMailInfo_(pl, rows, day);
+    info.k = step.k; info.due = step.due; info.next = day;
+    out.push(info);
+  });
+  return out;
 }
 /* The public payment page (pay.html?t=…): what is owed and the QR codes to pay with. Nothing else. */
 function payInfo_(token, today) {
@@ -12897,7 +12933,7 @@ function supportLines_(r) {
   if (r.catName) lines.push('About: ' + r.catName);
   if (r.where) lines.push('Asked from: ' + r.where);
   if (r.loc && locLabel_(r.loc)) lines.push('Place: ' + placePath_(r.loc));
-  if (r.passedFrom) lines.push('Passed on by ' + r.passedFrom);
+  if (r.passedFrom) lines.push('Delegated by ' + r.passedFrom);
   return lines;
 }
 /* The conversation as each side sees it: the first message, then every reply, oldest first. */
@@ -12959,7 +12995,7 @@ function doSupportSet(p) {
   var by = String(_cashBy || '').slice(0, 60), answer = String(p.answer || '').trim().slice(0, 1000);
   if (st === 'passed') {
     var to = String(p.toPerson || '').toLowerCase().slice(0, 200);
-    if (!to || to === r.toPerson) throw new Error('Choose someone else to pass it to.');
+    if (!to || to === r.toPerson) throw new Error('Choose someone else to delegate it to.');
     // b464: who passed it on, so it shows in their Delegated tab until it is resolved.
     dbAddCols_('_support', SUPPORT_HEADERS);
     dbUpdate_('_support', firstOnly_({ id: r.id }), { toPerson: to, toName: String(p.toName || '').slice(0, 80), passedFrom: by + (answer ? ': “' + answer + '”' : ''),
@@ -13002,14 +13038,21 @@ function supportNotices_(email, since) {
   return out;
 }
 /* Their own calls for help, for the bell's "Your requests", with the conversation (b455, b460). */
-function supportMine_(email) {
+/* b467 (Gita, 18 Dec: "There is a previous help item that I delegated that still shows as being in active"):
+   who delegated a call. Calls delegated before b464 kept only the name ("Passed on by Gita…"), so that counts too. */
+function supportDelegatedBy_(r, email, name) {
+  if (r.passedBy.indexOf(email) >= 0) return true;
+  name = String(name || '').trim();
+  return !r.passedBy.length && !!name && r.passedFrom.indexOf(name) === 0;
+}
+function supportMine_(email, name) {
   email = String(email || '').toLowerCase();
   return supportAll_().filter(function (r) { return r.byId === email; }).map(function (r) {
     var fromHelper = r.msgs.filter(function (m) { return m.byId !== r.byId; }).length;
     var closed = r.status !== 'open' && r.status !== 'withdrawn';
     var lines = supportLines_(r);
     if (r.answer && r.status === 'withdrawn') lines.push('Why: “' + r.answer + '”');
-    return { id: 'sup:' + r.id, sup: true, at: r.at, status: r.status, to: r.toName, what: 'help', subject: r.subject, toId: r.toPerson,
+    return { id: 'sup:' + r.id, sup: true, at: r.at, status: r.status, to: r.toName, what: 'help', subject: r.subject, toId: r.toPerson, delegated: supportDelegatedBy_(r, email, name),
       lines: lines, chat: supportChat_(r, email), answeredBy: r.answeredBy, answeredAt: r.answeredAt, changedAt: 0, location: r.loc,
       ansKey: 'ans:sup:' + r.id + ':' + (closed ? r.status : 'm' + fromHelper),
       text: 'You asked ' + (r.toName || 'someone') + ' for help: ' + supportSubj_(r) + '.' };
@@ -13023,9 +13066,9 @@ function supportSubj_(r, yours) {
 /* b462 (Gita 18 Dec): "There should also be a different place to do this than notifications. It should go
    under Support - Help requests." Every call for help made of this person, open or closed, newest first,
    with the conversation. Read only. */
-function supportForMe_(email, delegated) {
+function supportForMe_(email, delegated, name) {
   email = String(email || '').toLowerCase();
-  return supportAll_().filter(function (r) { return delegated ? (r.toPerson !== email && r.byId !== email && r.passedBy.indexOf(email) >= 0) : r.toPerson === email; }).map(function (r) {
+  return supportAll_().filter(function (r) { return delegated ? (r.toPerson !== email && supportDelegatedBy_(r, email, name)) : r.toPerson === email; }).map(function (r) {
     return { id: 'sup:' + r.id, sup: true, at: r.at, status: r.status, by: r.by, byId: r.byId, subject: r.subject,
       byPhone: r.byPhone, byEmail: r.byEmail || r.byId, lines: supportLines_(r), chat: supportChat_(r, email),
       answeredBy: r.answeredBy, answeredAt: r.answeredAt, location: r.loc, to: r.toName, toId: r.toPerson,

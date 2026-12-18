@@ -100,7 +100,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   r = await PL({ action: 'supportSet', id: 'sp1', status: 'passed', toPerson: 'rl@example.com', answer: 'Rocco has them' });
   t.push(['the sender passes it on (' + (r.error || 'ok') + ')', r.ok && !(await notes(PL)).some(x => x.kind === 'support')]);
   n = (await notes(R)).find(x => x.kind === 'support');
-  t.push(['…to the Regional Lead, who sees who passed it', !!n && n.lines.some(l => /Passed on by Piotr/.test(l))]);
+  t.push(['…to the Regional Lead, who sees who passed it', !!n && n.lines.some(l => /Delegated by Piotr/.test(l))]);
   r = await R({ action: 'supportSet', id: 'sp1', status: 'done', answer: 'Found them in the car' });
   t.push(['the Regional Lead fulfills it (' + (r.error || 'ok') + ')', r.ok]);
   n = (await notes(E)).find(x => x.key === 'ans:sup:sp1:done');

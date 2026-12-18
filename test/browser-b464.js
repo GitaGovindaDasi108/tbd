@@ -104,7 +104,7 @@ const SHOT = process.env.SHOT || '/tmp';
     // ---- Help Requests: Delegated ----
     await page.evaluate(() => helpReqsOpen()); await page.waitForTimeout(800);
     await page.click('[data-hrtab="delegated"]'); await page.waitForTimeout(200);
-    t.push([vp.tag + ': Delegated lists the open call passed on, with who has it', await page.evaluate(() => { const x = document.querySelector('.hr-body').textContent; return /Card machine broken/.test(x) && /passed to Rasika/.test(x) && !/Old one now solved/.test(x); })]);
+    t.push([vp.tag + ': Delegated lists the open call passed on, with who has it', await page.evaluate(() => { const x = document.querySelector('.hr-body').textContent; return /Card machine broken/.test(x) && /delegated to Rasika/.test(x) && !/Old one now solved/.test(x); })]);
     await page.click('[data-hrtab="resolved"]'); await page.waitForTimeout(200);
     t.push([vp.tag + ': …and once solved it is under Resolved', /Old one now solved/.test(await page.textContent('.hr-body'))]);
     t.push([vp.tag + ': nothing overflows in Help Requests (' + await over() + ')', !(await over()).length]);

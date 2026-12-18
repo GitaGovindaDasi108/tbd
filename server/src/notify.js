@@ -220,21 +220,57 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
   }
 
   /* b466: someone has signed up to pay in installments. Their local contact and the owners hear at once, by
-     email and on their phones, whatever their settings (it happens rarely and needs someone to follow it up). */
+     email and on their phones, whatever their settings (it happens rarely and needs someone to follow it up).
+     b467 (Gita, 18 Dec 17:52 IST): the emails in her own words, and a reminder email 24 hours before each payment. */
+  const istDay = t => new Date(t + 5.5 * 3600e3).toISOString().slice(0, 10);       // the day in India
+  const longDate = d => { try { return new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }); } catch (e) { return d; } };
+  const periodText = days => { const u = days >= 56 ? ['month', Math.round(days / 30.44)] : days >= 14 ? ['week', Math.round(days / 7)] : ['day', Math.max(1, days)];
+    return u[1] + ' ' + u[0] + (u[1] === 1 ? '' : 's'); };
+  const instLink = info => APP_URL + (practice ? '?practice' : '') + '#inst=' + encodeURIComponent(info.id) + '@' + encodeURIComponent(info.loc || '');
+  function instBody(info, email, remind) {
+    const name = (() => { try { return auth.nameOf(email) || ''; } catch (e) { return ''; } })();
+    return ['Hare Krishna' + (name ? ', ' + name : '') + '!', '',
+      'A devotee in your region has signed up to pay for ' + info.what + ' in ' + info.n + ' installments over ' + periodText(info.days) + '.', '',
+      'They have already paid ' + money(info.paid, info.cur) + '.',
+      ...(remind ? ['', 'This payment, they owe ' + money(info.due, info.cur) + '.'] : []), '',
+      'Here is their contact information.', info.buyer, info.phone || '', '',
+      'Their next payment is due on ' + longDate(info.next) + '.',
+      ...(remind ? [] : ['You will receive an email 24 hours before this date so that you can remind them of the payment due.']), '',
+      ...(remind ? ['If you need QR codes for Gpay to forward, please find them in the app.', ''] : []),
+      'Please remember to log the payment in the app.', instLink(info), '',
+      'Thank you for your service!!', '', 'Your aspiring servants,', 'IDS Book Tour Team'].join('\n');
+  }
   function instNew(info) {
     if (!info) return 0;
     const to = [];
     const add = e => { e = String(e || '').toLowerCase(); if (e && to.indexOf(e) < 0) to.push(e); };
     add(info.contactId); (auth.ownerList() || []).forEach(add);
-    const pre = practice ? '[Practice] ' : '', money = a => (Math.round(Number(a) * 100) / 100) + ' ' + info.cur;
-    const n = info.dates.length, subject = pre + 'New payment plan: ' + info.buyer + ' will pay ' + money(info.owed) + ' in ' + n + ' payments';
-    const lines = ['For: ' + info.what, 'At: ' + info.place, 'Payments: ' + n + ' of about ' + money(info.amt) + ', the first due ' + info.dates[0] + ', the last ' + info.dates[n - 1],
-      ...(info.phone ? ['Their phone: ' + info.phone] : []), 'Local contact: ' + (info.contact || info.contactId), ...(info.by ? ['Set up by: ' + info.by] : [])];
-    const url = APP_URL + (practice ? '?practice' : '');
-    const mails = to.map(email => ({ to: addressOf(email), subject, body: ['Hare Krishna,', '', subject.replace(pre, ''), '', ...lines, '', 'Open the app: ' + url].join('\n') }));
-    if (push) to.forEach(email => { if (push.subs.of(email).length) pushOut.push({ email, message: { title: subject.slice(0, 120), body: lines.slice(0, 3).join(' · ').slice(0, 240),
-      tag: 'tbs-instnew:' + info.id + (practice ? '-p' : ''), url: url } }); });
+    const pre = practice ? '[Practice] ' : '';
+    const subject = pre + info.buyer + ' has signed up for an installment plan.';
+    const mails = to.map(email => ({ to: addressOf(email), subject, body: instBody(info, email, false) }));
+    if (push) to.forEach(email => { if (push.subs.of(email).length) pushOut.push({ email, message: { title: subject.slice(0, 120),
+      body: (info.what + ' · ' + info.n + ' installments · next due ' + longDate(info.next)).slice(0, 240),
+      tag: 'tbs-instnew:' + info.id + (practice ? '-p' : ''), url: instLink(info) } }); });
     return mails;
+  }
+  /* 24 hours before a payment is due (the day before, in India), the local contact is emailed once for it.
+     Which reminders went out is one small setting (instRem), written only when one is sent. */
+  function instRemind() {
+    if (!app.instDueOn_) return [];
+    const tomorrow = istDay(clock() + 864e5);
+    app.sheetMemoClear_(); app.setSeasonContext_('');
+    const due = app.instDueOn_(tomorrow) || [];
+    if (!due.length) return [];
+    const sent = parse(kv.getProp('instRem'), []), out = [], pre = practice ? '[Practice] ' : '';
+    due.forEach(info => {
+      const key = info.id + ':' + info.k;
+      if (sent.indexOf(key) >= 0 || !info.contactId) return;
+      sent.push(key);
+      out.push({ to: addressOf(info.contactId), subject: pre + 'Remind ' + info.buyer + ' to make payment ' + info.k + ' of ' + info.n + ' for their installment plan.',
+        body: instBody(info, info.contactId, true) });
+    });
+    if (out.length) kv.setProp('instRem', JSON.stringify(sent.slice(-500)));
+    return out;
   }
 
   /* ---- Email ---- */
@@ -317,6 +353,7 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
       } catch (e) { console.log('mail check ' + email + ': ' + e); }
     });
     try { made.push(...lowCheck()); } catch (e) { console.log('low stock check: ' + e); }
+    try { made.push(...instRemind()); } catch (e) { console.log('installment reminders: ' + e); }
     lowMemo = null;
     return made;   // b460: installment reminders go to the local contact's To Do (instNotices_), not to the buyer
   }
@@ -434,5 +471,5 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
       subject: /^\[Practice\]/.test(String(m && m.subject || '')) ? m.subject : '[Practice] ' + String(m && m.subject || '') }));
     return queue(list);
   }
-  return { forPerson, lowDismissed, lowSettle, instNew, sendOn, baseline, check, tick, take, fromPractice, queue, compose, pushBaseline, sendPush, pushMessages, pushTest };
+  return { forPerson, lowDismissed, lowSettle, instNew, instRemind, sendOn, baseline, check, tick, take, fromPractice, queue, compose, pushBaseline, sendPush, pushMessages, pushTest };
 }

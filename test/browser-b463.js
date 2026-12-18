@@ -116,7 +116,7 @@ const SHOT = process.env.SHOT || '/tmp';
     t.push([vp.tag + ': Active lists the open calls by subject, asked of you and your own', await page.evaluate(() => { const s = [...document.querySelectorAll('.hr-item .nt-text')].map(x => x.textContent);
       return s.length === 2 && s.includes('Two books missing from the Delhi box') && s.includes('Italy shipping cost missing'); })]);
     await page.evaluate(() => document.querySelector('.hr-item[data-hr="sup:s1"]').open = true); await page.waitForTimeout(200);
-    t.push([vp.tag + ': …each opens to its conversation, a reply box and Mark Solved / Pass on', await page.evaluate(() => { const d = document.querySelector('.hr-item[data-hr="sup:s1"]'); return d.querySelectorAll('.hc-msg').length === 2 && !!d.querySelector('[data-hcin]') && [...d.querySelectorAll('.nt-acts button')].map(b => b.textContent).join() === 'Mark Solved,Pass on'; })]);
+    t.push([vp.tag + ': …each opens to its conversation, a reply box and Mark Solved / Delegate', await page.evaluate(() => { const d = document.querySelector('.hr-item[data-hr="sup:s1"]'); return d.querySelectorAll('.hc-msg').length === 2 && !!d.querySelector('[data-hcin]') && [...d.querySelectorAll('.nt-acts button')].map(b => b.textContent).join() === 'Mark Solved,Delegate'; })]);
     t.push([vp.tag + ': nothing overflows in Help Requests (' + await over() + ')', !(await over()).length]);
     await page.screenshot({ path: SHOT + '/tbs-b463-helpreqs-' + vp.tag + '.png' });
     await page.click('[data-hrtab="resolved"]'); await page.waitForTimeout(200);
