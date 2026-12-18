@@ -378,6 +378,14 @@ tr.cbr-sub td{color:var(--muted)}
 .rc-ok{color:var(--green);font-weight:700} .rc-bad{color:var(--clay)} .rc-lead{color:#8A5A12;font-size:12px}
 .rc-flag{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between;margin:12px 0 4px;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
 .rc-flag.on{background:#FDECEA;border-color:#E8A9A0;color:#8A2416}
+/* b469: Reconcile in steps */
+.rc-dots{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.rc-dot{font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;background:#F3EFE6;color:var(--muted);border:1px solid var(--line)}
+.rc-dot.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.rc-dot.done{color:var(--green);border-color:#bcd9c4;background:#EEF7F0}
+.rc-finish{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.exp-rbq .ship-yn .ch-tick{flex:none;white-space:nowrap}
+.exp-rbq input[type=radio]{width:auto !important;min-width:0 !important;height:auto !important;padding:0 !important;margin:0 4px 0 0 !important;flex:none;box-shadow:none !important}
 .rc-hand{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0;font-size:13px;min-width:0}
 .rc-hand.bad{background:#FDECEA;border-color:#E8A9A0}
 .rc-hsub{font-size:12px;color:var(--muted);margin:2px 0 6px;overflow-wrap:anywhere}
@@ -1954,6 +1962,7 @@ span.sec-sw{border:0}
 .badge{font-size:9.5px;font-weight:700;padding:1px 5px;border-radius:5px;letter-spacing:.4px;text-transform:uppercase;vertical-align:1px}
 .badge.sale{background:var(--green-l);color:var(--green)}
 .badge.pre{background:#E4ECF7;color:var(--blue)}
+.badge.po-loc{background:#EEF3E6;color:#3d5a1e;border:1px solid #cfdcb8}
 /* What a sale IS, carried by the row rather than a bubble. */
 .log-item.kind-aotm{background:var(--aotm-l);border-color:var(--aotm-b)}
 .log-item.kind-con{background:var(--consign-l);border-color:var(--consign-b)}
@@ -3151,7 +3160,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b468</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b469</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -6334,15 +6343,18 @@ async function pushSet(v){
    sale's place and its Next payment window. */
 let INST_GO = '';
 async function instFromHash(){
-  const m = /^#inst=([^@]+)@(.+)$/.exec(location.hash || ''); if(!m || !STATE) return;
+  const m = /^#inst=([^@]+)@([^@]*)(?:@([^@]*)@([^@]*))?$/.exec(location.hash || ''); if(!m || !STATE) return;
   try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){}
   const id = decodeURIComponent(m[1]), loc = decodeURIComponent(m[2]);
   if(INST_GO===id) return; INST_GO = id;
   const ev = (STATE.allEvents||[]).concat(STATE.events||[]).find(e=>e.eventId===loc);
   const hd = (STATE.holders||[]).find(h=>h.holderId===loc);
-  const rid = ev ? ev.regionId : hd ? hd.regionId : ((STATE.allRegions||[]).concat(STATE.regions||[]).find(r=>r.whLoc===loc)||{}).regionId;
+  /* b469 (Gita, 18 Dec: the link "took me to the page that was currently open"): the link names the sale's season and
+     region, so it opens there even when this device has another season open, or the place is a sub-warehouse. */
+  const rid = (m[4] ? decodeURIComponent(m[4]) : '') || (ev ? ev.regionId : hd ? hd.regionId : ((STATE.allRegions||[]).concat(STATE.regions||[]).find(r=>r.whLoc===loc)||{}).regionId);
   const rg = (STATE.allRegions||[]).concat(STATE.regions||[]).find(r=>r.regionId===rid);
-  try{ if(rg) await gsGoPlace({season: rg.seasonId || STATE.activeSeason, region: rg.regionId, event: ev ? loc : ''}); }catch(e){}
+  const sid = (m[3] ? decodeURIComponent(m[3]) : '') || (rg && rg.seasonId) || STATE.activeSeason;
+  try{ if(rid) await gsGoPlace({season: sid, region: rid, event: ev ? loc : ''}); }catch(e){}
   /* b468 (Gita, 18 Dec 21:59 IST): the link takes them to the transaction itself: its line in the Sales Log,
      opened and shown. */
   const open = () => { const ms = (STATE.sales||[]).filter(s=>s.saleId===id || s.bundle===id); if(!ms.length) return false;
@@ -6351,7 +6363,9 @@ async function instFromHash(){
     OPEN.add(row.dataset.id); item.classList.add('open', 'gs-flash');
     setTimeout(()=>{ try{ item.scrollIntoView({block:'center', behavior:'smooth'}); }catch(e){} }, 50);
     setTimeout(()=>item.classList.remove('gs-flash'), 2500); return true; };
-  if(!open()) setTimeout(()=>{ open(); INST_GO = ''; }, 1500); else INST_GO = '';
+  // The season may still be loading: keep trying for a while (b469).
+  let tries = 0; const again = () => { if(open() || ++tries > 25){ INST_GO = ''; return; } setTimeout(again, 400); };
+  again();
 }
 function bellFromHash(){
   if(/^#inst=/.test(location.hash || '')){ instFromHash(); return; }
@@ -7024,6 +7038,9 @@ async function lowOffSet(b){
    shown to every seller at every event (Gita's exception), so whoever is at the
    table can mark a pre-order paid and hand the book over. */
 const POSHEET_ON = PRACTICE;
+const PO_PLAIN_ON = PRACTICE;   // b469
+/* A pre-order that came from the pre-order spreadsheet (sale ids po<sheet>_<row>_<n>). */
+const isSheetPo = x => /^po[a-z0-9]{4}_[a-z0-9]+_\d+$/.test(String(((x && x._members && x._members[0]) || x || {}).saleId || ''));
 let PO_UI = { show:'open', q:'' };
 try{ const v = JSON.parse(localStorage.getItem('tbs_po')||'{}'); if(v && v.show) PO_UI.show = v.show; }catch(e){}
 function poSave(){ try{ localStorage.setItem('tbs_po', JSON.stringify({show:PO_UI.show})); }catch(e){} }
@@ -7051,7 +7068,10 @@ function poItemHTML(x){
 function renderPoSheet(){
   const panel = $('#poSheetPanel'); if(!panel) return 0;
   const P = STATE && STATE.poSheet, all = poItems();
-  if(!POSHEET_ON || !P || !all.length){ panel.style.display = 'none'; return 0; }
+  /* b469 (Gita, 18 Dec): "I don't think we need an extra function for the seasons pre-orders ... they're just in
+     the regular section for pre-orders, nothing special needed." The sheet's rows are ordinary pre-orders of their
+     own region (To Do › Pre-Orders, Sales Log), every region's at the season; this list is no longer shown. */
+  if(!POSHEET_ON || PO_PLAIN_ON || !P || !all.length){ panel.style.display = 'none'; return 0; }
   panel.style.display = '';
   const sheets = P.sheets || [];
   $('#poSheetTitle').textContent = sheets.length === 1 && sheets[0].title ? sheets[0].title : 'Pre-Order Sheet';
@@ -7919,6 +7939,7 @@ function renderAll(){
   // repeat what is already in front of them.
   $('#bottomRow').style.display = isSeller() ? 'none' : '';
   renderBottom();
+  if(!ARRANGE) try{ bookGrids().forEach(g=>{ if(!g.querySelector(':scope > .sec-h, :scope > [data-lh]')) secHeads(g); }); }catch(e){}   // b469: headings with the cards
   try{ applyFolds(); }catch(e){}
   try{ fitCards(); }catch(e){}
   try{ redNegatives(); }catch(e){}
@@ -9797,6 +9818,9 @@ function renderInventory(){
   </div>`;
   h = donSlot >= 0 ? h.slice(0, donSlot) + donHtml + h.slice(donSlot) : h + donHtml;
   $('#invGrid').innerHTML=h;
+  /* b469 (Gita, 18 Dec: "the app is still twitchy after I transfer books out"): the section headings (Big Books,
+     Adventures) are put in with the cards, not a moment later, so the shelf never shows without them in between. */
+  if(!ARRANGE) try{ secHeads($('#invGrid')); }catch(e){}
   invFilterDraw();
   // One-line entry point for a multi-book transaction, under the grid.
   /* Titles kept off this event's shelf are still one tap away to pre-order —
@@ -9941,6 +9965,7 @@ function renderTitleList(target){
   // The grid stays even when empty, so ⇅ is still there to arrange every title.
   $(target||'#titleList').innerHTML = `<div class="stat-grid" data-books="1">${h}</div>${
     h.trim() ? '' : '<div class="cash-empty">Nothing distributed here yet.</div>'}`;
+  if(!ARRANGE) try{ const g = $(target||'#titleList').querySelector('.stat-grid[data-books]'); if(g) secHeads(g); }catch(e){}   // b469: no flicker
 }
 
 /* ============================ TOTALS BY PAYMENT TYPE ============================
@@ -10534,8 +10559,11 @@ function logItemHTML(x, opts){
        default   — the main log, where the timestamp earns its place */
   const ctx = opts.context || 'log';
   const bits=[];
+  // b469 (Gita, 18 Dec): a spreadsheet pre-order shows its city (its region) as a bubble on the first line.
+  const poCity = PO_PLAIN_ON && isSheetPo(x) ? (anyRegionName(regionOfLoc(x.location)) || locName(x.location)) : '';
+  if(poCity) bits.push(`<span class="badge po-loc">${esc(poCity)}</span>`);
   if(ctx==='pre'){
-    if((CUR_LEVEL==='season') || (isWarehouseLoc(CUR_LOC) && x.location!==CUR_LOC)) bits.push(esc(locNameFull(x.location)));
+    if(!poCity && ((CUR_LEVEL==='season') || (isWarehouseLoc(CUR_LOC) && x.location!==CUR_LOC))) bits.push(esc(locNameFull(x.location)));
   }else if(ctx==='log'){
     if(when) bits.push(esc(when));
   }
@@ -11370,7 +11398,10 @@ function renderBottom(){
      is a Sales Log (a region or an event), the panel sits right under it; elsewhere it stays in the row below. */
   try{ const tp = $('#transitPanel'), logSec = document.querySelector('#regionCols .log-col > section[data-fold="log"]'), sp = $('#salesPortal');
     const underLog = !!(XF2_ON && tp && logSec && logSec.after && CUR_LEVEL!=='season' && !(sp && sp.classList.contains('hq-wh')));
-    if(underLog && tp.previousElementSibling!==logSec) logSec.after(tp);
+    /* b469 (Gita, 18 Dec): "At the regional level, books in transit should be at the top, even above sales log." */
+    const above = underLog && CUR_LEVEL==='region';
+    if(above && tp.nextElementSibling!==logSec) logSec.before(tp);
+    else if(underLog && !above && tp.previousElementSibling!==logSec) logSec.after(tp);
     else if(tp && !underLog && tp.dataset && tp.dataset.under){ const hp = $('#handPanel'); if(hp && hp.before) hp.before(tp); }
     if(tp && tp.dataset) tp.dataset.under = underLog ? '1' : '';
     const lc = logSec && logSec.parentElement; if(lc && lc.classList) lc.classList.toggle('has-transit', underLog && road.length > 0); }catch(e){}
@@ -12637,7 +12668,7 @@ function selItems(sel){
   return out;
 }
 function selSearchable(sel){
-  if(!SEL_SEARCH_ON || !sel || sel._ssItems || sel._ptItems || sel.multiple || sel.dataset.nosearch!==undefined) return;
+  if(!SEL_SEARCH_ON || !sel || !sel.isConnected || !sel.parentNode || sel._ssItems || sel._ptItems || sel.multiple || sel.dataset.nosearch!==undefined) return;
   if(sel.matches('#ptype, [data-mix="type"]') || sel.closest('.pp')) return;
   const items = selItems(sel);
   if(items.filter(i=>i.kind!=='head').length <= 3) return;
@@ -12646,7 +12677,8 @@ function selSearchable(sel){
   const ph = ((sel.querySelector('option[disabled][value=""]')||{}).textContent || 'Type to search').trim();
   const shown = () => { const it = items.find(i=>i.v===sel.value && i.kind!=='head'); return it ? it.l : ''; };
   sel.insertAdjacentHTML('beforebegin', comboHTML(id, shown(), ph));
-  const box = document.getElementById(id), inp = box.querySelector('.pp-in');
+  const box = document.getElementById(id); if(!box){ delete sel._ssItems; return; }   // b469: drawn over meanwhile
+  const inp = box.querySelector('.pp-in');
   box.classList.add('ss-box'); if(sel.id) box.dataset.for = sel.id;
   sel.style.display = 'none'; sel.dataset.ss = id;
   inp.disabled = sel.disabled;
@@ -14751,13 +14783,10 @@ function ccFormHTML(loc){
         <div class="cl-diff" data-for="${esc(b.id)}"></div></div>`)}</div>
     <div id="ccSum" class="cl-sum"></div>
     <div class="field"><label>Note (optional)</label><input id="ccNote" type="text" placeholder="e.g. counted with Tulasi"></div>
-    <div class="cc-acts"><button class="btn btn-sm btn-primary" id="ccGo">${wh ? 'Save the count' : '➡ Transfer to Next Event'}</button>
-    ${!wh ? '<button class="btn btn-sm btn-gold" id="ccRet">🚚 Return to Warehouse</button>' : ''}</div>
-    ${!wh ? '<div class="hint">Both save the count, then open Transfer Stock with the counted books filled in. Several cars are several couriers there.</div>' : ''}`;
+`;
 }
 function ccWire(loc){
-  if(!$('#ccGo')) return;
-  const dests = ccDests(loc);
+  if(!$('#ccRows')) return;
   const recount = ()=>{
     let gaps = 0, blank = 0;
     document.querySelectorAll('#modal .rc-in').forEach(i=>{
@@ -14775,60 +14804,129 @@ function ccWire(loc){
   let ccT = null;
   $('#ccRows').addEventListener('input', e=>{ clearTimeout(ccT); if(e.isTrusted) ccT = setTimeout(recount, 350); else recount(); });
   recount();
-  /* b415 (Gita: "After the event's Reconcile count is saved, provide a clear action to begin the
-     return-to-warehouse transfer flow ... take them directly into the transfer protocol"): the count
-     is saved with the books still here, then the return journey opens with the counted books in it. */
-  const ret = $('#ccRet');
-  if(ret) ret.addEventListener('click', ()=>{
-    const ins = [...document.querySelectorAll('#modal .rc-in')];
-    if(ins.some(i=>i.value==='')){ $('#modalErr').textContent = 'Enter a count for every title (0 if none).'; return; }
-    const counts = {}, ids = {}; ins.forEach(i=>{ counts[i.dataset.book] = Math.max(0, Math.round(Number(i.value)||0)); ids[i.dataset.book] = reconNewId(); });
-    const note = $('#ccNote').value.trim(), when = new Date().toISOString(), by = myName() || meLabel();
-    commit({action:'closeCount', location:loc, dest:loc, keep:true, counts, ids, note}, st=>{
-      st.recon = (st.recon||[]).filter(r=>!(r.location===loc && r.kind==='book' && r.status!=='done'));
-      st.recon.push({id:'tmpRc'+Date.now(), ts:when, location:loc, kind:'count', status:'done', by, dest:loc, counted:0, expected:0});
-      Object.keys(counts).forEach(bk=>{ const exp = invQty(loc, bk), got = counts[bk];
-        if(got!==exp) st.recon.push({id:ids[bk], ts:when, location:loc, kind:'book', bookId:bk, expected:exp, counted:got, status:'open', by, dest:loc});
-        if(got > exp) invSet(st, loc, bk, got); });
-    }, 'Count saved', {keepOpen:true, onDone:()=>{}});
-    setTimeout(()=>reconTransfer(loc, (currentRegion()||{}).whLoc || '', counts), 0);
-  });
-  $('#ccGo').addEventListener('click', ()=>{
-    const ins = [...document.querySelectorAll('#modal .rc-in')];
-    if(ins.some(i=>i.value==='')){ $('#modalErr').textContent = 'Enter a count for every title (0 if none).'; return; }
-    /* b467: no drop-down. At a warehouse the books stay; at an event they go to the next event, chosen in
-       Transfer Stock (filled in when the region has only one other open event). */
-    const nextEvs = dests.filter(d=>d.ev);
-    const dest = isWarehouseLoc(loc) ? loc : (nextEvs.length===1 ? nextEvs[0].id : '');
-    const counts = {}, ids = {}; ins.forEach(i=>{ counts[i.dataset.book] = Math.max(0, Math.round(Number(i.value)||0)); ids[i.dataset.book] = reconNewId(); });
-    const note = $('#ccNote').value.trim(), when = new Date().toISOString(), by = myName() || meLabel();
-    /* b464 (Gita, 18 Dec): "the reconcile function just triggers the regular transfer protocol, with pre-filled
-       information on numbers… A transfer is a transfer is a transfer." The count is saved with the books still
-       here, then Transfer Stock opens from here to the place chosen, the counted books filled in. */
-    if(dest!==loc){
-      commit({action:'closeCount', location:loc, dest:loc, keep:true, counts, ids, note}, st=>{
-        st.recon = (st.recon||[]).filter(r=>!(r.location===loc && r.kind==='book' && r.status!=='done'));
-        st.recon.push({id:'tmpRc'+Date.now(), ts:when, location:loc, kind:'count', status:'done', by, dest:loc, counted:0, expected:0});
-        Object.keys(counts).forEach(bk=>{ const exp = invQty(loc, bk), got = counts[bk];
-          if(got!==exp) st.recon.push({id:ids[bk], ts:when, location:loc, kind:'book', bookId:bk, expected:exp, counted:got, status:'open', by, dest:loc});
-          if(got > exp) invSet(st, loc, bk, got); });
-      }, 'Count saved', {keepOpen:true, onDone:()=>{}});
-      setTimeout(()=>reconTransfer(loc, dest, counts), 0);
-      return;
-    }
-    commit({action:'closeCount', location:loc, dest, counts, ids, note}, st=>{
+}
+/* ---- b469: Reconcile as steps (Gita, 18 Dec 23:06 IST: "If I cancel at ANY POINT in the reconcile process, it
+   starts over from scratch. (If I bail during the transfer process, it all goes back to pre-reconciled state.) So,
+   with that said, I should have back and forth buttons. I should be able to go back in the process and edit if
+   needed.") Nothing is saved until the last step: Save, or the transfer itself. Cancel (or ✕) keeps nothing. ---- */
+let RD = null;                    // what has been typed, kept while moving between Reconcile and its transfer
+function reconSnap(loc){
+  const m = document.querySelector('#modal'); if(!m || !m.querySelector('.rc-steps')) return RD;
+  const bk = {}, pay = {};
+  m.querySelectorAll('.rc-in').forEach(i=>{ if(i.value!=='') bk[i.dataset.book] = i.value; });
+  m.querySelectorAll('.rc-pin').forEach(i=>{ if(i.value!=='' && i.value!==(i.dataset.fill||'\u0000')) pay[i.dataset.t+'|'+i.dataset.c] = i.value; });
+  const fl = $('#rcFlag');
+  RD = {loc, step: Number(m.querySelector('.rc-steps').dataset.step)||0, bk, pay,
+    ccNote: ($('#ccNote')||{}).value || '', note: ($('#rcNote')||{}).value, flag: fl ? fl.dataset.on==='1' : false};
+  return RD;
+}
+function reconRestore(loc){
+  if(!RD || RD.loc!==loc) return;
+  document.querySelectorAll('#modal .rc-in').forEach(i=>{ if(RD.bk[i.dataset.book]!==undefined) i.value = RD.bk[i.dataset.book]; });
+  if($('#ccNote')) $('#ccNote').value = RD.ccNote || '';
+  if($('#ccRows')) $('#ccRows').dispatchEvent(new Event('input'));
+  document.querySelectorAll('#modal .rc-pin').forEach(i=>{ const v = RD.pay[i.dataset.t+'|'+i.dataset.c]; if(v!==undefined) i.value = v; });
+  document.querySelectorAll('#modal .rc-pin').forEach(i=>i.dispatchEvent(new Event('input', {bubbles:true})));
+  if($('#rcNote') && RD.note!==undefined) $('#rcNote').value = RD.note;
+  reconFlagShow(RD.flag);
+  reconGoStep(RD.step || 0);
+}
+/* Drawn again (something saved on its own, a method added, a screenshot read), keeping what was typed and the step. */
+function reconAgain(loc, set){
+  reconSnap(loc); if(RD && set) Object.assign(RD.pay, set);
+  reconModal(loc, 'keep');
+}
+function reconFlagShow(on){
+  const fb = $('#rcFlag'); if(!fb) return;
+  fb.dataset.on = on ? '1' : ''; fb.textContent = on ? 'Remove flag' : '🚩 Flag';
+  fb.className = 'btn btn-sm ' + (on ? 'btn-ghost' : 'btn-primary');
+  const box = fb.closest('.rc-flag'); if(box) box.classList.toggle('on', !!on);
+  const tx = $('#rcFlagTxt'); if(tx) tx.innerHTML = on ? '🚩 <b>Flagged</b> (saved when you finish)' : 'Something here can\u2019t be resolved? Flag it.';
+}
+function reconGoStep(n){
+  const box = document.querySelector('#modal .rc-steps'); if(!box) return;
+  const steps = [...box.querySelectorAll(':scope > .rc-step')];
+  n = Math.max(0, Math.min(steps.length - 1, n));
+  box.dataset.step = n;
+  steps.forEach((el, i)=>{ el.hidden = i!==n; });
+  document.querySelectorAll('#modal .rc-dot').forEach((d, i)=>{ d.classList.toggle('on', i===n); d.classList.toggle('done', i<n); });
+  const b = $('#rcBack'), nx = $('#rcNext');
+  if(b) b.hidden = n===0;
+  if(nx) nx.hidden = n===steps.length - 1;
+  $('#modalErr') && ($('#modalErr').textContent = '');
+  const mb = document.querySelector('#modal .m-body'); if(mb) mb.scrollTop = 0;
+}
+/* The counts typed: {} when none, null (with the reason shown) when only some are. */
+function reconCounts(){
+  const ins = [...document.querySelectorAll('#modal .rc-in')];
+  const typed = ins.filter(i=>i.value!=='');
+  if(!typed.length) return {};
+  if(typed.length < ins.length){ $('#modalErr').textContent = 'Enter a count for every title (0 if none), or leave them all empty to skip the books.'; return null; }
+  const counts = {}; ins.forEach(i=>{ counts[i.dataset.book] = Math.max(0, Math.round(Number(i.value)||0)); });
+  return counts;
+}
+/* Everything typed in Reconcile, saved at once (the last step, or just before its transfer goes). */
+function reconSaveAll(loc, counts, keep){
+  const d = RD && RD.loc===loc ? RD : reconSnap(loc) || {bk:{}, pay:{}};
+  const when = new Date().toISOString(), by = myName() || meLabel();
+  if(counts && Object.keys(counts).length){
+    const ids = {}; Object.keys(counts).forEach(b=>{ ids[b] = reconNewId(); });
+    const dest = loc, note = String(d.ccNote||'').trim();
+    commit(Object.assign({action:'closeCount', location:loc, dest, counts, ids, note}, keep ? {keep:true} : {}), st=>{
       st.recon = (st.recon||[]).filter(r=>!(r.location===loc && r.kind==='book' && r.status!=='done'));
       st.recon.push({id:'tmpRc'+Date.now(), ts:when, location:loc, kind:'count', status:'done', by, dest, counted:0, expected:0});
-      Object.keys(counts).forEach((bk,i)=>{
-        const exp = invQty(loc, bk), got = counts[bk];
+      Object.keys(counts).forEach(bk=>{ const exp = invQty(loc, bk), got = counts[bk];
         if(got!==exp) st.recon.push({id:ids[bk], ts:when, location:loc, kind:'book', bookId:bk, expected:exp, counted:got, status:'open', by, dest});
-        // Kept at the warehouse (b375): only extra copies found change the shelf.
-        if(dest===loc){ if(got > exp) invSet(st, loc, bk, got); return; }
-        invSet(st, dest, bk, invQty(dest, bk) + got);
-        invSet(st, loc, bk, Math.max(0, exp - got));
-      });
-    }, dest===loc ? 'Count saved' : 'Books transferred to ' + (dests.find(d=>d.id===dest)||{}).name, {keepOpen:true, onDone:()=>{}});
-    setTimeout(()=>reconModal(loc), 0);
+        if(got > exp) invSet(st, loc, bk, got); });
+    }, null, {keepOpen:true, onDone:()=>{}});
+  }
+  const pk = Object.keys(d.pay||{});
+  if(pk.length){
+    const exp = {}; reconMethods(loc, RECON_EXTRA[loc]).forEach(m=>{ exp[m.ptype+'|'+m.cur] = m.expected; });
+    const items = pk.map(k=>{ const [t, c] = k.split('|'); const st = RECON_SHOTS[upiKey(loc, t, c)];
+      return {id:reconNewId(), ptype:t, cur:c, expected:Number(exp[k])||0, counted:Number(d.pay[k]), files: st ? st.files.map(f=>f.id).join(' ') : ''}; });
+    commit({action:'reconPay', location:loc, items}, st=>{
+      st.recon = (st.recon||[]).filter(r=>!(r.location===loc && r.kind==='pay' && r.status!=='done'));
+      items.forEach(it=>{ const same = Math.abs(it.counted-it.expected)<0.005;
+        st.recon.push({id:it.id, ts:when, location:loc, kind:'pay', ptype:it.ptype, cur:it.cur, expected:it.expected, counted:it.counted,
+          status: same?'done':'open', answer: same?'Matched':'', by, files: it.files}); });
+    }, null, {keepOpen:true, onDone:()=>{}});
+  }
+  const nr = reconRows(loc).find(x=>x.kind==='note') || {}, wasFlag = nr.answer==='flagged';
+  const text = String(d.note===undefined ? (nr.note||'') : d.note).trim();
+  if(text !== String(nr.note||'').trim()){ const id = reconNewId();
+    commit({action:'reconNote', location:loc, text, id}, st=>{
+      st.recon = st.recon || []; const r = st.recon.find(x=>x.location===loc && x.kind==='note');
+      if(r){ r.note = text; r.by = by; r.ts = when; } else st.recon.push({id, ts:when, location:loc, kind:'note', status:'done', note:text, by, counted:0, expected:0});
+    }, null, {keepOpen:true, onDone:()=>{}}); }
+  if(!!d.flag !== wasFlag){ const id = reconNewId(), on = !!d.flag;
+    commit({action:'reconNote', location:loc, flag:on, id}, st=>{
+      st.recon = st.recon || []; let r = st.recon.find(x=>x.location===loc && x.kind==='note');
+      if(!r){ r = {id, ts:when, location:loc, kind:'note', status:'done', note:'', counted:0, expected:0}; st.recon.push(r); }
+      r.answer = on ? 'flagged' : ''; r.answeredBy = on ? by : ''; r.answeredAt = on ? when : '';
+    }, null, {keepOpen:true, onDone:()=>{}}); }
+  Object.keys(RECON_SHOTS).forEach(k=>{ if(k.indexOf(loc + '|')===0) delete RECON_SHOTS[k]; });
+  delete RECON_EXTRA[loc];
+}
+function reconFinishWire(loc){
+  const go = $('#ccGo'), ret = $('#ccRet'), sv = $('#rcSave');
+  const toTransfer = dest => {
+    const counts = reconCounts(); if(counts===null) return;
+    reconSnap(loc); RD.step = Number((document.querySelector('#modal .rc-steps')||{dataset:{}}).dataset.step)||0;
+    const fill = {}; Object.keys(counts).forEach(b=>{ if(counts[b] > 0) fill[b] = counts[b]; });
+    if(!Object.keys(fill).length){ $('#modalErr').textContent = 'Nothing was counted to send.'; return; }
+    transferStockModal({fromLoc:loc, toLoc:dest || '', fill, fillWhy:'recon', cap: Object.assign({}, counts),
+      back: ()=>reconModal(loc, 'keep'), beforeSend: ()=>reconSaveAll(loc, counts, true)});
+  };
+  if(go) go.addEventListener('click', ()=>{
+    const nextEvs = ccDests(loc).filter(d=>d.ev);
+    toTransfer(nextEvs.length===1 ? nextEvs[0].id : '');
+  });
+  if(ret) ret.addEventListener('click', ()=>toTransfer((currentRegion()||{}).whLoc || ''));
+  if(sv) sv.addEventListener('click', ()=>{
+    const counts = reconCounts(); if(counts===null) return;
+    reconSnap(loc); reconSaveAll(loc, counts, false); RD = null;
+    closeModal(); toast('Reconcile saved');
   });
 }
 
@@ -15078,8 +15176,10 @@ function reconRegionHTML(regionId){
 /* ---- The sales team: count the money, answer the gaps ---- */
 let RECON_ASKED = new Set();       // reminded once each time the app is opened
 let RECON_EXTRA = {};             // methods added by hand, per event, until the page is left
-function reconModal(loc){
+function reconModal(loc, mode){
   loc = loc || CUR_LOC;
+  // b469: a fresh Reconcile starts from scratch; 'keep' is the same one drawn again.
+  if(mode!=='keep'){ RD = null; delete RECON_EXTRA[loc]; Object.keys(RECON_SHOTS).forEach(k=>{ if(k.indexOf(loc + '|')===0) delete RECON_SHOTS[k]; }); }
   const here = locName(loc), rows = reconRows(loc);
   const pays = rows.filter(r=>r.kind==='pay'), books = rows.filter(r=>r.kind==='book');
   const counted = pays.length > 0;
@@ -15108,6 +15208,8 @@ function reconModal(loc){
     ${mHead('Reconcile ' + (regionWide ? ((regionById(regionWide)||{}).name || here) : here))}
     <div class="m-body">
       ${!regionWide && loc!==CUR_LOC && isWarehouseLoc(CUR_LOC) ? `<button type="button" class="rc-plink rc-back" data-rcplace="${esc(CUR_LOC)}">‹ Whole region</button>` : ''}
+      <div class="rc-dots">${['Books'].concat(seesMoney ? ['Money'] : [], ['Notes and finish']).map((l,i)=>`<span class="rc-dot${i===0?' on':''}">${i+1}. ${l}</span>`).join('')}</div>
+      <div class="rc-steps" data-step="0"><div class="rc-step" data-s="books">
       ${reconOwnerHTML(loc)}
       ${regionWide ? reconRegionHTML(regionWide) : ''}
       <div class="cash-sub">${regionWide ? 'Warehouse books' : 'Books'}</div>
@@ -15116,7 +15218,8 @@ function reconModal(loc){
       ${reconSentHTML(loc)}
       ${books.length ? `<div class="rc-sub">To reconcile</div>${books.map(gapRow).join('')}`
         : reconCountRow(loc) ? '<div class="cl-ok">Every title matched.</div>' : (canCount && ccFormHTML(loc)) ? '' : '<div class="cash-empty">The books have not been counted yet.</div>'}
-      ${seesMoney ? `<div class="cash-sub">${regionWide ? 'Warehouse money' : 'Money'}</div>
+      </div>
+      ${seesMoney ? `<div class="rc-step" data-s="money" hidden><div class="cash-sub">${regionWide ? 'Warehouse money' : 'Money'}</div>
       <div class="hint">Count the cash in the box (leave out any change float) and check each statement: GPay and every other method.</div>
       ${reconHandHTML(loc)}
       <div class="rc-row rc-head"><div>Method</div><div class="rc-n">Records</div><div class="rc-n">Counted</div><div class="rc-n">Diff</div></div>
@@ -15133,21 +15236,38 @@ function reconModal(loc){
       <div class="rc-add"><select id="rcAddT">${curPayTypes().filter(t=>!/^(gift|mixed)$/i.test(t)).map(t=>`<option>${esc(t)}</option>`).join('')}</select>
         <select id="rcAddC">${curCurrencies().map(c=>`<option>${esc(c)}</option>`).join('')}</select>
         <button class="btn btn-sm btn-ghost" id="rcAdd">＋ Add a method</button></div>
-      <button class="btn btn-sm ${counted?'btn-ghost':'btn-primary'}" id="rcPaySave">${counted ? 'Save a new count' : 'Save the count'}</button>
       ${counted ? (()=>{ const g = pays.filter(r=>r.status!=='done' || r.answer!=='Matched');
-        return g.length ? `<div class="rc-sub">To reconcile</div>${g.map(gapRow).join('')}` : '<div class="cl-ok">The money matches.</div>'; })() : ''}` : ''}
+        return g.length ? `<div class="rc-sub">To reconcile</div>${g.map(gapRow).join('')}` : '<div class="cl-ok">The money matches.</div>'; })() : ''}</div>` : ''}
+      <div class="rc-step" data-s="finish" hidden>
       <div class="cash-sub">Notes</div>
-      <div class="field"><label>Notes</label><textarea id="rcNote" rows="3" placeholder="Anything about this event's count, for everyone reconciling">${esc((reconRows(loc).find(r=>r.kind==='note')||{}).note||'')}</textarea></div>
-      <button class="btn btn-sm btn-ghost" id="rcNoteSave">Save notes</button>
+      <div class="field"><textarea id="rcNote" rows="3" placeholder="Anything about this event's count, for everyone reconciling">${esc((reconRows(loc).find(r=>r.kind==='note')||{}).note||'')}</textarea></div>
       ${(()=>{ const f = reconFlagRow(loc); return `<div class="rc-flag${f?' on':''}">
-        ${f ? `<span>🚩 <b>Flagged</b>${f.answeredBy?' by '+esc(f.answeredBy):''}${f.answeredAt?', '+esc(new Date(f.answeredAt).toLocaleString(LOCALE,{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})):''}</span>`
-          : `<span class="hint">Something here can't be resolved? Flag it. Once messages are set up, the flag will go to the right person.</span>`}
+        <span class="hint" id="rcFlagTxt">${f ? `🚩 <b>Flagged</b>${f.answeredBy?' by '+esc(f.answeredBy):''}` : 'Something here can\u2019t be resolved? Flag it.'}</span>
         <button class="btn btn-sm ${f?'btn-ghost':'btn-primary'}" id="rcFlag" data-on="${f?'1':''}">${f ? 'Remove flag' : '🚩 Flag'}</button></div>`; })()}
+      ${(()=>{ const wh = isWarehouseLoc(loc), cc = canCount && !!ccFormHTML(loc);
+        return `<div class="cc-acts rc-finish">${cc && !wh ? `<button class="btn btn-sm btn-primary" id="ccGo">➡ Transfer to Next Event</button>
+          <button class="btn btn-sm btn-gold" id="ccRet">🚚 Return to Warehouse</button>` : ''}
+          <button class="btn btn-sm ${cc && !wh ? 'btn-ghost' : 'btn-primary'}" id="rcSave">${cc && !wh ? 'Save without moving books' : 'Save'}</button></div>
+          <div class="hint">${cc && !wh ? 'Transfer to Next Event and Return to Warehouse open Transfer Stock with the counted books filled in. Nothing is saved until the transfer goes; Back there returns here.' : 'Nothing is saved until you press Save. Cancel keeps nothing.'}</div>`; })()}
+      </div></div>
       <div class="err" id="modalErr"></div>
     </div>
-    <div class="m-foot">${open.length ? `<button class="btn btn-ghost" onclick="closeModal()">Remind me later</button>` : ''}</div>`, true);
+    <div class="m-foot"><button class="btn btn-ghost" id="rcCancel">Cancel</button>
+      <button class="btn btn-ghost" id="rcBack" hidden>‹ Back</button>
+      <button class="btn btn-primary" id="rcNext">Next ›</button></div>`, true);
   ccWire(loc);
   reconHandWire(loc);
+  reconFinishWire(loc);
+  $('#rcCancel').addEventListener('click', ()=>{ RD = null; delete RECON_EXTRA[loc];
+    Object.keys(RECON_SHOTS).forEach(k=>{ if(k.indexOf(loc + '|')===0) delete RECON_SHOTS[k]; }); closeModal(); });
+  $('#rcBack').addEventListener('click', ()=>reconGoStep(Number(document.querySelector('#modal .rc-steps').dataset.step) - 1));
+  $('#rcNext').addEventListener('click', ()=>{
+    const n = Number(document.querySelector('#modal .rc-steps').dataset.step);
+    if(n===0 && reconCounts()===null) return;
+    reconGoStep(n + 1);
+  });
+  $('#rcFlag') && $('#rcFlag').addEventListener('click', ()=>reconFlagShow($('#rcFlag').dataset.on!=='1'));
+  if(mode==='keep') reconRestore(loc);
   // A place in the whole-region list opens its own Reconcile (b375).
   document.querySelector('#modal .m-body').addEventListener('click', e=>{
     const p = e.target.closest('[data-rcplace]'); if(!p || p.dataset.rcplace===loc) return;
@@ -15163,17 +15283,7 @@ function reconModal(loc){
       const r = (st.recon||[]).find(x=>x.id===id);
       if(r) r.files = String(r.files||'').split(/\s+/).filter(f=>f && f!==file).join(' ');
     }, 'Screenshot deleted', {keepOpen:true, onDone:()=>{}});
-    setTimeout(()=>reconModal(loc), 0);
-  });
-  // The one general Notes box (b363).
-  $('#rcNoteSave').addEventListener('click', ()=>{
-    const text = $('#rcNote').value.trim(), by = myName() || meLabel(), when = new Date().toISOString(), id = reconNewId();
-    commit({action:'reconNote', location:loc, text, id}, st=>{
-      st.recon = st.recon || [];
-      const r = st.recon.find(x=>x.location===loc && x.kind==='note');
-      if(r){ r.note = text; r.by = by; r.ts = when; }
-      else st.recon.push({id, ts:when, location:loc, kind:'note', status:'done', note:text, by, counted:0, expected:0});
-    }, 'Notes saved', {keepOpen:true});
+    reconSnap(loc); setTimeout(()=>reconModal(loc, 'keep'), 0);
   });
   if($('#rcPay')){
   const payDiff = ()=>document.querySelectorAll('#modal .rc-pin').forEach(i=>{
@@ -15189,20 +15299,7 @@ function reconModal(loc){
   let payT = null;
   $('#rcPay').addEventListener('input', e=>{ clearTimeout(payT); if(e.isTrusted) payT = setTimeout(payDiff, 350); else payDiff(); }); payDiff();
   /* Drawn again (a method added, a screenshot read) keeping whatever was typed. */
-  const redraw = (set)=>{
-    if(!document.querySelector('#modal #rcPay')) return;
-    const typed = {}; document.querySelectorAll('#modal .rc-pin').forEach(i=>{ if(i.value!=='') typed[i.dataset.t+'|'+i.dataset.c] = i.value; });
-    Object.assign(typed, set || {});
-    // The book counts being typed above stay too (b360: one screen).
-    const bk = {}; document.querySelectorAll('#modal .rc-in').forEach(i=>{ if(i.value!=='') bk[i.dataset.book] = i.value; });
-    const note = ($('#ccNote')||{}).value;
-    reconModal(loc);
-    document.querySelectorAll('#modal .rc-in').forEach(i=>{ if(bk[i.dataset.book]!==undefined) i.value = bk[i.dataset.book]; });
-    if(note && $('#ccNote')) $('#ccNote').value = note;
-    if($('#ccRows')) $('#ccRows').dispatchEvent(new Event('input'));
-    document.querySelectorAll('#modal .rc-pin').forEach(i=>{ const v = typed[i.dataset.t+'|'+i.dataset.c]; if(v!==undefined) i.value = v; });
-    document.querySelectorAll('#modal .rc-pin').forEach(i=>i.dispatchEvent(new Event('input', {bubbles:true})));
-  };
+  const redraw = (set)=>{ if(document.querySelector('#modal #rcPay')) reconAgain(loc, set); };
   $('#rcAdd').addEventListener('click', ()=>{
     (RECON_EXTRA[loc] = RECON_EXTRA[loc] || []).push($('#rcAddT').value+'|'+$('#rcAddC').value);
     redraw();
@@ -15242,34 +15339,7 @@ function reconModal(loc){
     st.amts.push({ amt:v, who, when:'', line: (who ? who + ' · ' : '') + 'added by hand', sign:'', on:true, shot:0 });
     const k = box.dataset.upi.split('|').slice(1).join('|'); redraw(totalInto(k));
   });
-  $('#rcPaySave').addEventListener('click', ()=>{
-    const items = [...document.querySelectorAll('#modal .rc-pin')].filter(i=>i.value!=='').map(i=>{
-      const st = RECON_SHOTS[upiKey(loc, i.dataset.t, i.dataset.c)];
-      return {id:reconNewId(), ptype:i.dataset.t, cur:i.dataset.c, expected:Number(i.dataset.exp), counted:Number(i.value),
-        files: st ? st.files.map(f=>f.id).join(' ') : ''}; });
-    if(!items.length){ $('#modalErr').textContent = 'Enter what you counted for at least one method.'; return; }
-    const when = new Date().toISOString(), by = myName() || meLabel();
-    commit({action:'reconPay', location:loc, items}, st=>{
-      st.recon = (st.recon||[]).filter(r=>!(r.location===loc && r.kind==='pay' && r.status!=='done'));
-      items.forEach((it,i)=>{ const same = Math.abs(it.counted-it.expected)<0.005;
-        st.recon.push({id:it.id, ts:when, location:loc, kind:'pay', ptype:it.ptype, cur:it.cur, expected:it.expected, counted:it.counted,
-          status: same?'done':'open', answer: same?'Matched':'', by, files: it.files}); });
-    }, 'Count saved', {keepOpen:true, onDone:()=>{}});
-    setTimeout(()=>reconModal(loc), 0);
-  });
   }
-  // The one Flag for the event (b367).
-  const fb = $('#rcFlag');
-  if(fb) fb.addEventListener('click', ()=>{
-    const on = fb.dataset.on!=='1', by = myName() || meLabel(), when = new Date().toISOString(), id = reconNewId();
-    commit({action:'reconNote', location:loc, flag:on, id}, st=>{
-      st.recon = st.recon || [];
-      let r = st.recon.find(x=>x.location===loc && x.kind==='note');
-      if(!r){ r = {id, ts:when, location:loc, kind:'note', status:'done', note:'', counted:0, expected:0}; st.recon.push(r); }
-      r.answer = on ? 'flagged' : ''; r.answeredBy = on ? by : ''; r.answeredAt = on ? when : '';
-    }, on ? 'Flagged' : 'Flag removed', {keepOpen:true});
-    setTimeout(()=>reconModal(loc), 0);
-  });
 }
 /* A Diff figure that does not fit its column moves onto its own line, spelled out (b457, Gita chose). */
 function rcDiffFit(cell){
@@ -15297,13 +15367,13 @@ function reconHandWire(loc){
       answeredAt:new Date().toISOString(), answeredBy:nm, expected, flag: differs ? 'mismatch' : '' };
     commit({action:'handoverCash', id, location:loc, amounts, expected, self:true}, st=>{ (st.handovers = st.handovers || []).push(rec); },
       differs ? 'Added. It does not match the records, so it is flagged here' : '✓ Added, and it matches', {keepOpen:true, onDone:()=>{}});
-    setTimeout(()=>reconModal(loc), 0);
+    reconSnap(loc); setTimeout(()=>reconModal(loc, 'keep'), 0);
   });
   document.querySelectorAll('#modal [data-hsort]').forEach(b=>b.addEventListener('click', ()=>{
     const id = b.dataset.hsort, nm = myName() || meLabel();
     commit({action:'handoverSort', id, sorted:true}, st=>{ const h = (st.handovers||[]).find(x=>x.id===id); if(h){ h.flag = 'sorted'; h.sortedBy = nm; h.sortedAt = new Date().toISOString(); } },
       'Marked sorted', {keepOpen:true, onDone:()=>{}});
-    setTimeout(()=>reconModal(loc), 0);
+    reconSnap(loc); setTimeout(()=>reconModal(loc, 'keep'), 0);
   }));
   const ch = $('#rcOwnerChange');
   if(ch) ch.addEventListener('click', async ()=>{
@@ -15323,7 +15393,7 @@ function reconHandWire(loc){
         if(!r){ r = {id:rid, ts:new Date().toISOString(), location:loc, kind:'owner', status:'done', note:'', counted:0, expected:0}; st.recon.push(r); }
         r.answer = email; r.answeredBy = email ? name : ''; r.by = by;
       }, email ? name + ' is in charge of reconciling' : 'Back to the lead the cash is handed to', {keepOpen:true, onDone:()=>{}});
-      setTimeout(()=>reconModal(loc), 0);
+      reconSnap(loc); setTimeout(()=>reconModal(loc, 'keep'), 0);
     };
     comboBind('rcOwnerC', ppl.map(x=>({v:x.email, l:x.name})), o ? o.email : '', v=>{ /* b460: names only */ const x = ppl.find(y=>y.email===v); if(x) save(x.email, x.name); });
     const cl = $('#rcOwnerClear'); if(cl) cl.addEventListener('click', ()=>save('', ''));
@@ -16022,7 +16092,7 @@ async function expensesModal(editId, presetPartner, preset){
   if(preset && !edit){ if(preset.desc) EXP.form.desc = preset.desc; if(preset.notes) EXP.form.notes = preset.notes; if(preset.category && (EXP.opt.categories||[]).includes(preset.category)) EXP.form.category = preset.category;
     if(preset.mine){
       // b328: the person's own cost, to be paid back (shipping on a delivery or a transfer).
-      if(preset.kind) EXP.form.kind = preset.kind;
+      if(preset.kind){ EXP.form.kind = preset.kind; EXP.form.rbAns = true; }
       if(preset.amt) EXP.form.amt = preset.amt;
       if(preset.cur) EXP.form.cur = preset.cur;
       if(preset.location) EXP.form.location = preset.location;   // the place that made the sale, even another region's
@@ -16244,7 +16314,9 @@ function expDraw(){
       <div class="exp-form">
         ${forPick}${whoBox}
         ${expBatchHTML()}
-        ${P || f.forEmail==='*general' ? '' : FIN_ON ? `<label class="exp-rb"><input type="checkbox" id="xReimb" ${f.kind==='reimburse'?'checked':''}> Check to receive reimbursement</label>` : `<div class="exp-kind">
+        ${P || f.forEmail==='*general' ? '' : FIN_ON ? `<div class="field exp-rbq"><label>Do you want this expense reimbursed?</label><div class="ship-yn">
+          <label class="ch-tick"><input type="radio" name="xRbQ" value="record" ${f.rbAns && f.kind!=='reimburse'?'checked':''}> No</label>
+          <label class="ch-tick"><input type="radio" name="xRbQ" value="reimburse" ${f.rbAns && f.kind==='reimburse'?'checked':''}> Yes</label></div></div>` : `<div class="exp-kind">
           <label class="exp-k${f.kind==='record'?' on':''}"><input type="radio" name="xKind" value="record" ${f.kind==='record'?'checked':''}>
             <b>For record-keeping</b><span>Spent and settled: kept in the records.</span></label>
           <label class="exp-k${f.kind==='reimburse'?' on':''}"><input type="radio" name="xKind" value="reimburse" ${f.kind==='reimburse'?'checked':''}>
@@ -16382,7 +16454,9 @@ function expBind(){
   const oc = $('#xOtherCur'); if(oc) oc.addEventListener('change', ()=>{ expRead(); f.otherCur = oc.checked;
     if(f.otherCur && f.reimbCur===f.cur){ const m = o.methods.find(x=>x.name===f.method); const alt = (m && m.cur && m.cur!==f.cur && o.curs.includes(m.cur)) ? m.cur : o.curs.find(c=>c!==f.cur); if(alt) f.reimbCur = alt; }
     expDraw(); expPrefetch(f); });
-  const rbx = $('#xReimb'); if(rbx) rbx.addEventListener('change', ()=>{ expRead(); f.kind = rbx.checked ? 'reimburse' : 'record'; expDraw(); });
+  /* b469 (Gita, 18 Dec 23:28 IST): "If I add an expense in the expense form, each expense should ask me if I want
+     that particular expense reimbursed." A Yes / No on every expense, answered before it can be sent. */
+  document.querySelectorAll('#modal input[name="xRbQ"]').forEach(r=>r.addEventListener('change', ()=>{ if(!r.checked) return; expRead(); f.kind = r.value; f.rbAns = true; expDraw(); }));
   const bcx = $('#xBc'); if(bcx) bcx.addEventListener('change', ()=>{ expRead(); f.bc.on = bcx.checked; if(f.bc.on){ if(f.bc.k==='post' && !f.bc.sale) f.bc.k = 'print'; bcOpts(); } expDraw(); });
   ['xBcK', 'xBcSrc'].forEach(id=>{ const el = $('#' + id); if(el) el.addEventListener('change', ()=>{ expRead(); expDraw(); }); });
   const placeChanged = async ()=>{ f.reimbCur = ''; await expReloadOptions();
@@ -16538,6 +16612,7 @@ function expCheck(f){
   if(!f.location) return 'Choose where the expense belongs.';
   if(!(Number(f.amt) > 0)) return 'Give the expense an amount.';
   if(!String(f.desc||'').trim()) return 'Say what the expense was for.';
+  if(FIN_ON && !EXP.pub && f.forEmail!=='*general' && !f.rbAns && !f.editing) return 'Say whether you want this expense reimbursed (Yes or No).';
   if(f.kind==='reimburse' && !f.method) return 'Choose how you would like to be paid back.';
   if(f.kind==='reimburse'){
     const mm = ((EXP.opt||{}).methods||[]).find(m=>m.name===f.method), fl = mm && (mm.fields||[]).find(x=>x.req && !String((f.payTo||{})[x.k]||'').trim());
@@ -16581,7 +16656,7 @@ function expBatchHTML(){
 }
 // The next form keeps where, whose, the currency, the date and how to be paid back.
 function expNextForm(f){
-  return {id:expId('X'), kind:f.kind, location:f.location, date:f.date, desc:'', cur:f.cur, amt:'', category:'Other', payType:f.payType,
+  return {id:expId('X'), kind: FIN_ON ? 'record' : f.kind, rbAns:false, location:f.location, date:f.date, desc:'', cur:f.cur, amt:'', category:'Other', payType:f.payType,
     payOther:f.payOther, partnerId:f.partnerId, method:f.method, reimbCur:f.reimbCur, otherCur:f.otherCur, payTo:Object.assign({}, f.payTo), same:Object.assign({}, f.same), notes:'', receipts:[],
     forEmail:f.forEmail, forName:f.forName, catOther:'', lockPay: !!(f.lockPay || f.kind==='reimburse')};
 }
@@ -16638,7 +16713,7 @@ async function expSave(){
     toast(f.kind==='reimburse' ? 'Saved. Finance will pay you back.' : 'Expense recorded');
     const i = EXP.list.findIndex(x=>x.id===f.id);
     if(i>=0) EXP.list[i] = r.result; else EXP.list.unshift(r.result);
-    expensesModal();
+    closeModal();   // b469 (Gita): "once submitted, the screen should go away, it shouldn't pop back up"
   }catch(e){ err.textContent = e.message; btn.disabled = false; btn.textContent = expSaveLabel(f, !!f.editing); }
 }
 // `more`: others follow in the same sending, so a one-time link stays open for them.
@@ -16762,7 +16837,7 @@ async function expReview(all){
     if(P){ reimbPublicDone(done); return; }
     toast(done.length===1 ? (done[0].kind==='reimburse' && !done[0].forEmail ? 'Saved. Finance will pay you back.' : 'Expense recorded') : done.length + ' expenses saved');
     if(FINP.on){ closeModal(); finGo(FINP.sec, undefined, {reload:true}); return; }
-    expensesModal();
+    closeModal();   // b469: the window goes once sent
   });
   };
   draw();
@@ -29665,10 +29740,21 @@ function placeCtx(place, cb){
    should be available to list shipping costs"): the ones given first (the
    places involved), then every other one any place or the app knows, A to Z. */
 function allCurList(first){
-  const rest = new Set(Object.keys(CUR_SYM));
-  (STATE.regions||[]).forEach(r=>(r.currencies||[]).forEach(c=>rest.add(String(c).toUpperCase())));
-  const lead = [...new Set((first||[]).map(c=>String(c).toUpperCase()).filter(Boolean))];
-  return lead.concat([...rest].filter(c=>!lead.includes(c)).sort());
+  /* b469 (Gita, 18 Dec): "The currency at the top of the list should be that of the origin location ... the second
+     choice (if not the same currency) should be of the destination location. Third choice, always USD, then the rest
+     of currencies we use in the app, then the rest of the currencies on earth." */
+  const U = c => String(c||'').toUpperCase();
+  const used = new Set(); (STATE.regions||[]).forEach(r=>(r.currencies||[]).forEach(c=>used.add(U(c))));
+  (STATE.currencies||[]).forEach(c=>used.add(U(c)));
+  const lead = [...new Set((first||[]).map(U).filter(Boolean).concat(['USD']))];
+  const app = [...used].filter(c=>c && !lead.includes(c)).sort();
+  const earth = Object.keys(CUR_SYM).map(U).filter(c=>!lead.includes(c) && !used.has(c)).sort();
+  return lead.concat(app, [...new Set(earth)]);
+}
+/* The first currency of the place a transfer starts from, then of where it goes (b469). */
+function xfCurLead(from, to){
+  const first = p => { if(!p) return ''; const r = regionById(p.regionId) || (p.seasonId===HQ_ID ? regionById(HQ_REGION) : null); return ((r||{}).currencies||[])[0] || ''; };
+  return [first(from), first(to)];
 }
 function xfShipCost(ship, f, t, n, shipId, movePrefix){
   if(!ship || !ship.on) return;
@@ -30016,7 +30102,7 @@ function transferStockModal(opts){
       <div id="preWarn"></div>`;
     }
     // b328 (practice): "When transferring stock, there should also be a Shipping yes/no field."
-    if(!split) h += shipAskHTML('xf', allCurList([...((regionById(toPick.value.regionId)||{}).currencies||[]), ...((regionById(fromPick.value.regionId)||{}).currencies||[])]), {unknown: !!ME});
+    if(!split) h += shipAskHTML('xf', allCurList(xfCurLead(fromPick.value, toPick.value)), {unknown: !!ME});
     if(XF2_ON) h += '<div id="xfDrop"></div>';
     if(k!=='store' || storage!=='multi')
       h += `<div class="field"><label>Note (optional)</label><input type="text" data-k="note"></div>`;
@@ -30570,6 +30656,8 @@ function transferStockModal(opts){
     const msg = (LEAVING_MSG[k] && !split ? LEAVING_MSG[k]+'\n\n' : '') + 'Are you 108% sure you’ve counted everything correctly?';
     if(!confirm(msg)) return;
     err('');
+    // b469: Reconcile's count is saved only now, as the books go (backing out of the transfer saves nothing).
+    if(opts.beforeSend){ try{ opts.beforeSend(); }catch(e){} opts.beforeSend = null; RD = null; }
     const season = f.seasonId, fromHere = f.seasonId===STATE.activeSeason, toHere = toCtxHere();
     const done = 'Transferred to '+placeLabel(t);
 
@@ -30648,9 +30736,12 @@ function transferStockModal(opts){
     restoreTyped(); syncCourier(); cpsDraw(); recalc();
     mb.scrollTop = 0;
   }
+  // b469: opened from Reconcile, the first screen's Back returns there, with everything typed.
+  if(opts.back) $('#xfBack').hidden = false;
   $('#xfBack').addEventListener('click', ()=>{
+    if(step!==2 && opts.back){ opts.back(); return; }
     keepTyped(); step = 1;
-    $('#modal .m-body').classList.remove('xf-s2'); $('#xfStep2').hidden = true; $('#xfStep2').innerHTML = ''; $('#xfBack').hidden = true;
+    $('#modal .m-body').classList.remove('xf-s2'); $('#xfStep2').hidden = true; $('#xfStep2').innerHTML = ''; $('#xfBack').hidden = !opts.back;
     $('#modalErr').textContent = ''; recalc();
   });
   function courier2HTML(){

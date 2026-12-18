@@ -225,18 +225,20 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
   const longDate = d => { try { return new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }); } catch (e) { return d; } };
   const periodText = days => { const u = days >= 56 ? ['month', Math.round(days / 30.44)] : days >= 14 ? ['week', Math.round(days / 7)] : ['day', Math.max(1, days)];
     return u[1] + ' ' + u[0] + (u[1] === 1 ? '' : 's'); };
-  const instLink = info => APP_URL + (practice ? '?practice' : '') + '#inst=' + encodeURIComponent(info.id) + '@' + encodeURIComponent(info.loc || '');
-  /* b468 (Gita, 18 Dec 21:59 IST): her layout, a blank line between each part, and the link to the transaction. */
-  function instBody(info, email, remind) {
+  const instLink = info => APP_URL + (practice ? '?practice' : '') + '#inst=' + encodeURIComponent(info.id) + '@' + encodeURIComponent(info.loc || '')
+    + (info.rid ? '@' + encodeURIComponent(info.sid || '') + '@' + encodeURIComponent(info.rid) : '');   // b469: season and region
+  /* b468 (Gita, 18 Dec 21:59 IST): her layout, a blank line between each part, and the link to the transaction.
+     b469 (Gita, 18 Dec 23:06 IST: "The follow up emails should be drafted as I instructed ... with the email I
+     drafted for you earlier"): the follow-up is the same email, only its subject differs. */
+  const instFollowSubject = info => 'Please follow-up on payment ' + info.k + ' of ' + info.n + '.';
+  function instBody(info, email) {
     const name = (() => { try { return auth.nameOf(email) || ''; } catch (e) { return ''; } })();
     return ['Hare Krishna' + (name ? ', ' + name : '') + '!', '',
       'A devotee in your region has signed up to pay for ' + info.what + ' in ' + info.n + ' installments over ' + periodText(info.days) + '.', '',
       'They have already paid ' + money(info.paid, info.cur) + '.', '',
-      ...(remind ? ['This payment, they owe ' + money(info.due, info.cur) + '.', ''] : []),
       'Here is their contact information.', info.buyer, ...(info.phone ? [info.phone] : []), '',
       'Their next payment is due on ' + longDate(info.next) + '.', '',
-      ...(remind ? ['If you need QR codes for Gpay to forward, please find them in the app.', '']
-        : ['You will receive an email 24 hours before this date so that you can remind them of the payment due.', '']),
+      'You will receive an email 24 hours before this date so that you can remind them of the payment due.', '',
       'The transaction can be found at the following url:', instLink(info), '',
       'Thank you for your service!!', '', 'Your aspiring servants,', 'IDS Book Tour Team'].join('\n');
   }
@@ -247,7 +249,7 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     add(info.contactId); (auth.ownerList() || []).forEach(add);
     const pre = practice ? '[Practice] ' : '';
     const subject = pre + info.buyer + ' has signed up for an installment plan.';
-    const mails = to.map(email => ({ to: addressOf(email), subject, body: instBody(info, email, false) }));
+    const mails = to.map(email => ({ to: addressOf(email), subject, body: instBody(info, email) }));
     if (push) to.forEach(email => { if (push.subs.of(email).length) pushOut.push({ email, message: { title: (pre + info.buyer + ' signed up for a payment plan').slice(0, 120), body: '',
       tag: 'tbs-instnew:' + info.id + (practice ? '-p' : ''), url: instLink(info) } }); });
     return mails;
@@ -256,7 +258,7 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
      app, the newest plan's sign-up email and its next reminder, marked [Test], to Gita (the owner of that name, or
      the first owner). One small setting records that it was sent. */
   function instTest() {
-    if (!practice || !app.instLatest_ || kv.getProp('instTest468')) return [];
+    if (!practice || !app.instLatest_ || kv.getProp('instTest469')) return [];
     app.sheetMemoClear_(); app.setSeasonContext_('');
     const info = app.instLatest_(istDay(clock()));
     if (!info) return [];
@@ -264,10 +266,10 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     const plain = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');   // "Gīta" is Gita too
     const to = owners.find(e => { try { return /gita/i.test(plain(auth.nameOf(e))) || /gita/i.test(e); } catch (err) { return false; } }) || owners[0];
     if (!to) return [];
-    kv.setProp('instTest468', '1');
+    kv.setProp('instTest469', '1');
     const pre = '[Practice] [Test] ';
-    return [{ to: addressOf(to), subject: pre + info.buyer + ' has signed up for an installment plan.', body: instBody(info, info.contactId || to, false) },
-      { to: addressOf(to), subject: pre + 'Remind ' + info.buyer + ' to make payment ' + info.k + ' of ' + info.n + ' for their installment plan.', body: instBody(info, info.contactId || to, true) }];
+    return [{ to: addressOf(to), subject: pre + info.buyer + ' has signed up for an installment plan.', body: instBody(info, info.contactId || to) },
+      { to: addressOf(to), subject: pre + instFollowSubject(info), body: instBody(info, info.contactId || to) }];
   }
   /* 24 hours before a payment is due (the day before, in India), the local contact is emailed once for it.
      Which reminders went out is one small setting (instRem), written only when one is sent. */
@@ -282,8 +284,8 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
       const key = info.id + ':' + info.k;
       if (sent.indexOf(key) >= 0 || !info.contactId) return;
       sent.push(key);
-      const subject = pre + 'Remind ' + info.buyer + ' to make payment ' + info.k + ' of ' + info.n + ' for their installment plan.';
-      out.push({ to: addressOf(info.contactId), subject, body: instBody(info, info.contactId, true) });
+      const subject = pre + instFollowSubject(info);
+      out.push({ to: addressOf(info.contactId), subject, body: instBody(info, info.contactId) });
       // b468: and a notification on their phone, whatever their settings.
       if (push && push.subs.of(info.contactId).length) pushOut.push({ email: info.contactId, message: { title: (pre + 'Remind ' + info.buyer + ' about their payment tomorrow').slice(0, 120), body: '',
         tag: 'tbs-instrem:' + key + (practice ? '-p' : ''), url: instLink(info) } });
@@ -312,8 +314,13 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     const m = String(mode || ''); return { r: m.indexOf('r') >= 0, t: m.indexOf('t') >= 0, h: m.indexOf('h') >= 0 };
   };
   const kindOf = n => n.help ? 'h' : isAsk(n) ? 'r' : 't';
+  /* b469 (Gita, 18 Dec: "You created an email about monitoring a payment plan. This should not be used ... When
+     someone signs up for an installment: 1 notification in the app, 1 to the phone, 1 email. That's it."): a payment
+     plan's own Requests item, and its day-before To Do, are never emailed or pushed on their own; instNew and
+     instRemind send the one email and the one phone notification. */
+  const ownMail = n => n.kind === 'instmon' || /^instpre:/.test(String(n.key || ''));
   const wanted = (list, mode, email) => { const s = modeSet(mode, email);
-    return list.filter(n => n.group !== 'alert' && s[kindOf(n)]); };
+    return list.filter(n => n.group !== 'alert' && !ownMail(n) && s[kindOf(n)]); };
   /* Straight to that request in the app (b435, Gita: "take someone directly to the request"). */
   const linkTo = n => APP_URL + (practice ? '?practice' : '') + (n ? '#req=' + encodeURIComponent(n.key) : '#bell');
   /* Turning email on starts from what is already waiting: only what arrives

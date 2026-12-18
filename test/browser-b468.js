@@ -137,7 +137,7 @@ const SHOT = process.env.SHOT || '/tmp';
     const exp = await page.evaluate(() => Number(document.querySelector('#modal .rc-in').dataset.exp));
     await page.evaluate(() => { const i = document.querySelector('#modal .rc-in'); i.value = String(Number(i.dataset.exp) - 3); i.dispatchEvent(new Event('input', { bubbles: true })); document.querySelectorAll('#modal .rc-in').forEach((x, k) => { if (k) { x.value = x.dataset.exp; x.dispatchEvent(new Event('input', { bubbles: true })); } }); });
     await page.waitForTimeout(500);
-    await page.click('#ccRet'); await page.waitForTimeout(2200);
+    await page.evaluate(() => reconGoStep(9)); await page.click('#ccRet'); await page.waitForTimeout(2200);
     const row = await page.evaluate(() => { const i = document.querySelector('#xfBody .xf-in'); const r = i.closest('.xf-row, .xf-r, div'); return { v: i.value, max: i.max, txt: (i.closest('[class*="xf-"]') || i.parentNode).parentNode.innerText.replace(/\s+/g, ' ') }; });
     t.push([vp.tag + ': counted ' + (exp - 3) + ' of ' + exp + ': the transfer offers ' + row.max + ' and moves ' + row.v, Number(row.max) === exp - 3 && Number(row.v) === exp - 3]);
     await page.evaluate(() => closeModal());

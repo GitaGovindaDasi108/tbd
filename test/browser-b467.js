@@ -190,7 +190,7 @@ const SHOT = process.env.SHOT || '/tmp';
     await page.evaluate(() => goTo('event', 'ev_k')); await page.waitForTimeout(800);
     await page.evaluate(() => reconModal('ev_k')); await page.waitForTimeout(700);
     t.push([vp.tag + ': no "Where are the books going?"', !(await page.$('#ccDest')) && !/Where are the books going/.test(await page.textContent('#modal'))]);
-    t.push([vp.tag + ': the two buttons: Transfer to Next Event, Return to Warehouse', /Transfer to Next Event/.test(await page.textContent('#ccGo')) && /Return to Warehouse/.test(await page.textContent('#ccRet'))]);
+    t.push([vp.tag + ': the two buttons (b469: on the last step): Transfer to Next Event, Return to Warehouse', /Transfer to Next Event/.test(await page.textContent('#ccGo')) && /Return to Warehouse/.test(await page.textContent('#ccRet'))]);
     // Typing a count: nothing is judged until typing stops.
     const inp = await page.$('#modal .rc-in');
     await inp.click(); await page.keyboard.type('1');
@@ -206,7 +206,7 @@ const SHOT = process.env.SHOT || '/tmp';
         const mb = document.querySelector('#modal'), r = mb ? mb.getBoundingClientRect() : {top:0,height:0};
         const k = s + '|' + h + '|top' + Math.round(r.top) + '|y' + Math.round(scrollY); if (k !== last) { window.__tw.push(Math.round(performance.now() - t0) + 'ms ' + k); last = k; } if (performance.now() - t0 < 2500) requestAnimationFrame(tick); };
       requestAnimationFrame(tick); });
-    await page.click('#ccRet'); await page.waitForTimeout(2700);
+    await page.evaluate(() => { reconGoStep(9); }); await page.click('#ccRet'); await page.waitForTimeout(2700);
     const tw = await page.evaluate(() => window.__tw);
     t.push([vp.tag + ': Return to Warehouse opens Transfer once, steady (' + tw.join(' → ') + ')', tw.length <= 3 && /Transfer/.test(tw[tw.length - 1])]);
     t.push([vp.tag + ': …with the warehouse filled in', await page.evaluate(() => /Warehouse|Poland/.test((document.querySelector('#xfTo .pp-in')||{}).value || ''))]);

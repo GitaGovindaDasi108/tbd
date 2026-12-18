@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b468';
+var SERVER_BUILD = 'b469';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -12900,7 +12900,18 @@ function instMailInfo_(pl, rows, today) {
   var next = pl.dates.filter(function (d) { return d > String(today || ''); })[0] || pl.dates[n - 1];
   return { id: pl.id, loc: loc, contactId: pl.contactId, contact: pl.contact, by: pl.by, buyer: String(rows[0].name || '').trim() || 'A buyer',
     phone: String(rows[0].phone || '').trim(), place: placePath_(loc), what: instWhat_(rows), amt: pl.amt, cur: pl.cur,
-    dates: pl.dates, n: n, days: days, owed: owed, total: pl.total, paid: instPaid_(rows, pl.cur), next: next };
+    dates: pl.dates, n: n, days: days, owed: owed, total: pl.total, paid: instPaid_(rows, pl.cur), next: next,
+    rid: instRegionOf_(loc), sid: (regionById_(instRegionOf_(loc)) || {}).seasonId || '' };
+}
+/* b469 (Gita, 18 Dec: "When I clicked the link to go to the transaction it did not take me to it"): the region of
+   the sale's place, whatever the season, a sub-warehouse's too, so the link can open the right season and region. */
+function instRegionOf_(loc) {
+  loc = String(loc || '');
+  var r = allRegionsEverywhere_().filter(function (x) { return x.whLoc === loc; })[0];
+  if (r) return r.regionId;
+  var e = eventById_(loc); if (e) return String(e.regionId || '');
+  var h = holderById_(loc); if (h) return h.regionId;
+  return '';
 }
 /* b468 (Gita, 18 Dec 21:59 IST: "The email for installments is not showing the proper amount received"): what is
    really in hand, in the plan's currency: the payments on every book of the sale that is not marked unpaid (a sale

@@ -52,7 +52,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   t.push(['a plan is set up (' + (r.error || 'ok') + ')', r.ok]);
   let mails = (await ask({ action: 'mailTake', secret: 'sh', max: 50 })).result || [];
   const up = mails.filter(m => /has signed up for an installment plan\./.test(m.subject));
-  const rm = mails.filter(m => /^Remind /.test(m.subject));
+  const rm = mails.filter(m => /^Please follow-up on payment /.test(m.subject));
   const toR = up.find(m => m.to === 'rl@example.com') || { body: '' };
   t.push(['sign-up subject is "Radha Kunda has signed up for an installment plan." (' + up.map(m => m.to).join(', ') + ')', up.length === 2 && up[0].subject === 'Radha Kunda has signed up for an installment plan.']);
   t.push(['…"Hare Krishna, Rocco!"', /^Hare Krishna, Rocco!/.test(toR.body)]);
@@ -61,11 +61,11 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   t.push(['…their name and WhatsApp number', /Here is their contact information\.\nRadha Kunda\n\+48 600 1/.test(toR.body)]);
   t.push(['…next payment date and the 24-hour line', /Their next payment is due on \d+ \w+ \d{4}\.\n\nYou will receive an email 24 hours before this date/.test(toR.body)]);
   t.push(['…link to the transaction (b468 wording), signed IDS Book Tour Team', /The transaction can be found at the following url:\nhttps:\/\/\S+#inst=IS1@ev_k/.test(toR.body) && /Thank you for your service!!\n\nYour aspiring servants,\nIDS Book Tour Team$/.test(toR.body)]);
-  t.push(['a payment due tomorrow: one reminder to the contact (' + rm.map(m => m.to + ': ' + m.subject).join(' | ') + ')', rm.length === 1 && rm[0].to === 'rl@example.com' && rm[0].subject === 'Remind Radha Kunda to make payment 2 of 3 for their installment plan.']);
-  t.push(['…"This payment, they owe 30 PLN" and the QR line', rm.length === 1 && /They have already paid 30 PLN\.\n\nThis payment, they owe 30 PLN\./.test(rm[0].body) && /If you need QR codes for Gpay to forward, please find them in the app\./.test(rm[0].body)]);
+  t.push(['a payment due tomorrow: one reminder to the contact (' + rm.map(m => m.to + ': ' + m.subject).join(' | ') + ')', rm.length === 1 && rm[0].to === 'rl@example.com' && rm[0].subject === 'Please follow-up on payment 2 of 3.']);
+  t.push(['…b469: the same email Gita drafted, with the link', rm.length === 1 && /They have already paid 30 PLN\.\n\nHere is their contact information\./.test(rm[0].body) && /The transaction can be found at the following url:\nhttps:/.test(rm[0].body)]);
   mails = (await ask({ action: 'mailTake', secret: 'sh', max: 50 })).result || [];
   if (process.env.PRINT) quiet('=====SIGNUP\n' + up.find(m => m.to === 'rl@example.com').subject + '\n\n' + toR.body + '\n=====REMIND\n' + rm[0].subject + '\n\n' + rm[0].body);
-  t.push(['the reminder goes once', !mails.some(m => /^Remind /.test(m.subject))]);
+  t.push(['the reminder goes once', !mails.some(m => /^Please follow-up/.test(m.subject))]);
   // Count at Close at Krakow: it is being reconciled, nothing may be sent there.
   r = await O({ season: SA, action: 'closeCount', location: 'ev_k', dest: 'ev_k', keep: true, counts: { [book]: 4 }, ids: { [book]: 'rcx1' }, note: '' });
   t.push(['Krakow counted at close (' + (r.error || 'ok') + ')', r.ok]);
