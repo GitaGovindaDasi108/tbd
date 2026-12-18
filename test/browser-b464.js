@@ -151,7 +151,7 @@ const SHOT = process.env.SHOT || '/tmp';
     await page.fill('#xfCps .cp-nm', 'Gopal'); await page.fill('#xfCps .sq-q', '1'); await page.waitForTimeout(200);
     t.push([vp.tag + ': …which follow what the others carry until typed (2)', (await page.$$eval('#xfC1Q .sq-q', is => is.map(i => i.value))).join() === '2' && !(await page.textContent('#xfCpRest')).trim()]);
     await page.fill('#xfC1Q .sq-q', '1'); await page.waitForTimeout(200);
-    t.push([vp.tag + ': a short count is said in red (' + (await page.textContent('#xfCpRest')).trim() + ')', /Not yet given to a courier/.test(await page.textContent('#xfCpRest'))]);
+    t.push([vp.tag + ': a short count is said in red (' + (await page.textContent('#xfCpRest')).trim() + ')', /Books not yet given to a courier/.test(await page.textContent('#xfCpRest'))]);
     t.push([vp.tag + ': nothing overflows in Transfer (' + await over() + ')', !(await over()).length]);
     await page.screenshot({ path: SHOT + '/tbs-b464-couriers-' + vp.tag + '.png' });
     await page.evaluate(() => closeModal());

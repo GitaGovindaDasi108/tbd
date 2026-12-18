@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b465';
+var SERVER_BUILD = 'b466';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -12825,6 +12825,17 @@ function instNotices_(email, today) {
       id: pl.id, phone: ph, lines: lines, text: 'Remind ' + nm + ' to pay installment ' + step.k + ' of ' + step.n + ': ' + money(step.due) });
   });
   return out;
+}
+/* b466 (Gita, 18 Dec: "I'm not getting a message when someone signs up for a payment plan. Nor an email."):
+   what the message about a new plan says. Read only. */
+function instNewInfo_(id) {
+  var pl = instPlansAll_().filter(function (x) { return x.id === String(id || ''); })[0];
+  if (!pl || pl.stopped || pl.dates.length < 2) return null;
+  var rows = instRows_(pl.id); if (!rows.length) return null;
+  var loc = String(rows[0].location || '');
+  return { id: pl.id, contactId: pl.contactId, contact: pl.contact, by: pl.by, buyer: String(rows[0].name || '').trim() || 'A buyer',
+    phone: String(rows[0].phone || '').trim(), place: placePath_(loc), what: instWhat_(rows), amt: pl.amt, cur: pl.cur,
+    dates: pl.dates, owed: instOwed_(rows, pl.cur) };
 }
 /* The public payment page (pay.html?t=…): what is owed and the QR codes to pay with. Nothing else. */
 function payInfo_(token, today) {

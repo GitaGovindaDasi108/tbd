@@ -246,6 +246,12 @@ body.lvl-season{background:#FBF1E2}
 body.lvl-region{background:#FDF8F0}
 body.lvl-event {background:#EDF6F1}
 /* The practice space has one background of its own on every page, events and Finance included (b352, Gita chose). */
+/* b466 (Gita, 18 Dec: "All dropdowns everywhere should have rounded edges"): every drop-down and every
+   searchable drop-down box is rounded (later, more particular rules keep their own pill shapes). */
+select{border-radius:10px}
+.pp > .pp-in{border-radius:10px}
+/* The browser's own ✕ in a search box (Gita: "something strange happens when you click it") is gone. */
+.pp-in::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;display:none}
 html.practice{--practice-bg:#FFF3C4}
 /* b465: Logistics sees books everywhere, never money or sales. */
 html.logi #totals,html.logi #seasonTitlePanel,html.logi #titlePanel,html.logi #payPanelRegion,html.logi #handPanel,
@@ -398,6 +404,23 @@ tr.cbr-sub td{color:var(--muted)}
 .crumb-pick::after{content:'▾';position:absolute;right:10px;top:50%;transform:translateY(-50%);
   font-size:10px;pointer-events:none;color:currentColor;opacity:.7}
 .crumb-pick:has(.crumb-sel.on)::after{color:#FFF6E9}
+/* b466: the path's drop-downs, now searchable, keep the path's own look. */
+.crumb-pick .ss-box > .pp-in{border:1.5px solid var(--lvl-line,var(--line-d));background:var(--paper);color:var(--lvl,var(--plum));
+  border-radius:999px;padding:5px 26px 5px 12px;font:inherit;font-weight:700;font-size:13px;width:190px;max-width:44vw;box-sizing:border-box}
+.crumb-pick .ss-box > .pp-in::placeholder{color:var(--lvl,var(--plum));opacity:.85}
+.crumb-pick:has(.crumb-sel.on) .ss-box > .pp-in{background:var(--lvl,var(--plum));color:#FFF6E9;border-color:var(--lvl,var(--plum))}
+.crumb-pick:has(.crumb-sel.on) .ss-box > .pp-in::placeholder{color:#FFF6E9}
+.crumb-pick .ss-box .pp-list,.crumb-more .ss-box .pp-list{min-width:260px;max-width:min(360px,90vw)}
+/* The ▾ beside a step stays a small ▾; tapped, it opens a full-size search box over the path. */
+.crumb-more .ss-box{position:absolute;inset:0}
+.crumb-more .ss-box > .pp-in{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;padding:0;border:0;min-width:0}
+.crumb-more .ss-box:focus-within,.crumb-more:focus-within,.crumb-step:focus-within{z-index:60}
+.crumb-step:focus-within{position:relative}
+.crumb-more:focus-within{opacity:1}
+.nav-line:focus-within,.crumbs:focus-within,.loc-nav:focus-within{position:relative;z-index:70}
+.crumb-more .ss-box:focus-within > .pp-in{opacity:1;inset:auto;left:0;top:-2px;width:260px;max-width:90vw;height:30px;box-sizing:border-box;padding:0 12px;
+  border:1.5px solid var(--lvl-line,var(--line-d));border-radius:999px;background:#FFFDF8;color:var(--lvl,var(--plum));font-size:13px;font-weight:700}
+.crumb-more .ss-box .pp-list{top:30px;left:0}
 .nav-line{display:flex;align-items:center;gap:5px;overflow-x:auto;padding:2px 0 4px;
   scrollbar-width:thin;-webkit-overflow-scrolling:touch}
 .nav-line::-webkit-scrollbar{height:5px}
@@ -2605,6 +2628,11 @@ input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-
 .pp-row.pp-head:hover{background:none}
 .pp-row.pp-sub{padding-left:28px}
 .pp-row.pp-event,.pp-row.pp-holder,.pp-row.pp-newsw{padding-left:44px}.pp-row.pp-newsw{color:var(--saffron-d);font-weight:600}   /* b427 */
+/* b466 (Gita, 18 Dec: "In the searchable menu, sub warehouses should be distinct from events in the formatting"):
+   a sub-warehouse reads as a store, in green italics with a ↳ under its region; events stay plain. */
+.pp-row.pp-holder{color:#2F6B4F;font-style:italic}
+.pp-row.pp-holder::before{content:'↳ ';font-style:normal;opacity:.7}
+.pp-row.pp-holder .pp-tag{font-style:normal;color:#2F6B4F}
 .pp-row:hover{background:#FFF3E4}
 .pp-row.on{background:var(--plum);color:var(--gold-l)}
 .pp-row.on .pp-tag{color:var(--gold-l)}
@@ -3104,7 +3132,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b465</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b466</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -6015,6 +6043,42 @@ function stockReqLine(r){       // b432: one book per line
   const books = Object.keys(r.items||{}).map(b=>esc(((bookById(b)||{}).name||'a title')+' × '+r.items[b]));
   return books.concat(r.note ? [esc('“' + r.note + '”')] : []).join('<br>');
 }
+/* b466 (Gita, 18 Dec: "No tabs for requests are showing up. I put the active resolved and delegated tabs just
+   for help cases, but you can make it for all of requests."): Requests for you has the same three tabs.
+   Active = what waits on you now; Resolved = stock requests asked of you that are answered (sent, declined,
+   fulfilled or withdrawn) and calls for help that are closed; Delegated = calls for help you passed on. */
+const RQ_TABS = [['active','Active'],['resolved','Resolved'],['delegated','Delegated']];
+async function reqHelpLoad(){
+  if(!supportOn() || NOTES.rqHelpBusy) return;
+  NOTES.rqHelpBusy = true;
+  try{ HELPR.data = (await post({action:'supportList'})).result || HELPR.data; }catch(e){}
+  NOTES.rqHelpBusy = false; NOTES.rqHelpAt = Date.now();
+  if(document.querySelector('#ntBody')) bellBodyDraw();
+}
+function reqsAskedDone(){
+  const me = String((ME && ME.email) || '').toLowerCase();
+  const mine = new Set(isAdmin() ? [HQ_REGION] : (STATE && STATE.role==='coordinator') ? regionsList().map(r=>r.regionId) : []);
+  return (STATE && STATE.stockReqs || []).filter(r=>r && r.status!=='open' && (r.toPerson ? String(r.toPerson).toLowerCase()===me : mine.has(r.toRegion)))
+    .map(r=>({ id:r.id, status:r.status, at: new Date(r.answeredAt || r.ts || 0).getTime() || 0, by: r.by || locName(r.location),
+      books: Object.keys(r.items||{}).reduce((t,b)=>t+(Number(r.items[b])||0), 0), r }));
+}
+function reqTabsHTML(reqs, fresh){
+  const tab = RQ_TABS.some(t=>t[0]===NOTES.rqTab) ? NOTES.rqTab : 'active';
+  const help = HELPR.data ? helpReqsAll() : [];
+  const done = reqsAskedDone(), helpDone = help.filter(r=>r.side!=='asker' && hrTabOf(r)==='resolved'), passed = help.filter(r=>hrTabOf(r)==='delegated');
+  const n = {active: reqs.length, resolved: done.length + helpDone.length, delegated: passed.length};
+  const loading = tab!=='active' && supportOn() && !HELPR.data;
+  let list = '';
+  if(tab==='active') list = reqs.map(x=>noteItemHTML(x, fresh)).join('') || '<div class="cash-empty">Nothing has been asked of you.</div>';
+  else if(tab==='resolved'){
+    const rows = done.map(d=>({at:d.at, html:`<div class="nt-li nt-rq-done"><span class="nt-ic" aria-hidden="true">📦</span><span class="nt-main"><span class="nt-text">${esc(d.by)} requested ${d.books ? d.books + (d.books===1?' Book':' Books') : 'more books'}</span>
+        <span class="nt-meta">${esc(stockReqLine(d.r).replace(/<br>/g,' · ').replace(/<[^>]+>/g,''))}${d.at?' · '+esc(noteWhen(d.at)):''} · <span class="st-${esc(d.status)}">${esc(STREQ_WORDS[d.status]||d.status)}</span></span></span></div>`}))
+      .concat(helpDone.map(r=>({at:r.answeredAt||r.at, html:helpReqItemHTML(r, false, false)})))
+      .sort((a,b)=>b.at-a.at);
+    list = rows.map(x=>x.html).join('') || (loading ? '<div class="hint sp-loading"><span class="spin-d"></span> Looking…</div>' : '<div class="cash-empty">Nothing resolved yet.</div>');
+  }else list = passed.map(r=>helpReqItemHTML(r, false, true)).join('') || (loading ? '<div class="hint sp-loading"><span class="spin-d"></span> Looking…</div>' : '<div class="cash-empty">You have not passed anything on.</div>');
+  return `<div class="nt-tabs" role="tablist">${RQ_TABS.map(([k,l])=>`<button type="button" role="tab" class="nt-tab${tab===k?' on':''}" data-rqtab="${k}" aria-selected="${tab===k}">${esc(l)}${n[k] && k!=='resolved'?' <span class="nt-n">'+n[k]+'</span>':''}</button>`).join('')}</div>${list}`;
+}
 const STREQ_WORDS = {open:'Waiting', sent:'Sent', declined:'Declined', withdrawn:'Withdrawn', done:'Fulfilled', solved:'Solved'};
 function bellBodyDraw(){
   const body = $('#ntBody'); if(!body) return;
@@ -6029,7 +6093,7 @@ function bellBodyDraw(){
   const loading = !NOTES.at && !NOTES.err;
   body.innerHTML = (NOTES.err ? `<div class="err">${esc(NOTES.err)}</div>` : '') + (loading ? '<div class="hint sp-loading"><span class="spin-d"></span> Looking…</div>' :
     (alerts.length || (NOTES.lowOff||[]).length ? sec('Stock alerts', alerts.length, lowTabsHTML(alerts, fresh), '', alerts.some(n=>fresh.has(n.key))) : '')
-    + sec('Requests for you', reqs.length, reqs.map(n=>noteItemHTML(n, fresh)).join(''), 'Nothing has been asked of you.', reqs.some(n=>fresh.has(n.key)))
+    + sec('Requests for you', reqs.length, reqTabsHTML(reqs, fresh), '', reqs.some(n=>fresh.has(n.key)))
     + sec('On your To Do', todo.length, noteTodoHTML(todo, fresh), 'Your To Do is clear.', todo.some(n=>fresh.has(n.key)))
     + myReqsHTML(fresh))
     // b460 (Gita 17 Dec): "Move notification settings to profile."
@@ -6038,6 +6102,7 @@ function bellBodyDraw(){
   body.scrollTop = y;
   body.querySelectorAll('[data-ntab]').forEach(b=>b.addEventListener('click', ()=>{ NOTES.tab = b.dataset.ntab; bellBodyDraw(); }));
   body.querySelectorAll('[data-lowtab]').forEach(b=>b.addEventListener('click', ()=>{ NOTES.lowTab = b.dataset.lowtab; bellBodyDraw(); }));
+  body.querySelectorAll('[data-rqtab]').forEach(b=>b.addEventListener('click', ()=>{ NOTES.rqTab = b.dataset.rqtab; if(NOTES.rqTab!=='active') reqHelpLoad(); bellBodyDraw(); }));
   body.querySelectorAll('[data-lowoff],[data-lowon]').forEach(b=>b.addEventListener('click', e=>{ e.preventDefault(); e.stopPropagation(); lowOffSet(b); }));
   if(NOTES.goKey) bellGoTo();
 }
@@ -6389,7 +6454,6 @@ function instHTML(){
         <div class="row2"><div class="field"><label>Local contact <span class="req-star" title="Required" aria-label="required">*</span></label><input id="instCt" type="text" maxlength="80" data-pl="ppList" data-ctg="inst" autocomplete="off" placeholder="Search the app’s people"></div>
           <div class="field"><label>Contact’s phone</label><input id="instCtPh" type="tel" inputmode="tel" maxlength="40" data-ct="phone" data-ctg="inst" placeholder="+48 123 456 789"></div></div>
         <div class="hint">On each due date the local contact gets a To Do in the app to ask the buyer for that payment. The buyer gets no messages from the app.</div>
-        <div class="inst-link" hidden><button type="button" class="btn btn-ghost btn-sm" id="instShare">📨 Send the payment QR codes</button></div>
       </div>
     </div>`;
 }
@@ -6419,7 +6483,7 @@ function instBind(owed, existing){
     const gap = existing.dates.length > 1 ? (new Date(existing.dates[1]) - new Date(existing.dates[0])) / 864e5 : 30;
     $('#instUnit').value = gap < 20 ? 'w' : 'm';
     $('#instCt').value = existing.contact || ''; $('#instCtPh').value = existing.contactPhone || '';
-    box.querySelector('.inst-link').hidden = !existing.token;
+    // b466 (Gita, 18 Dec): "the 'Send payment QRs' button doesn't do anything. Just get rid of it."
   }
   async function defaultContact(){
     if(existing || $('#instCt').value.trim()) return;
@@ -8930,7 +8994,7 @@ function transitOfBookModal(bookId, everySeason, sentFrom){
         <div class="hint">${bookTitleHTML(b)} — <b>${n}</b> on the way${live.length>1?` in ${live.length} batches`:''}.</div>
         ${live.map(x=>`<div class="wt-line"><span><b>${invQty(x.shipId, bookId)}</b> of them: ${esc(shipLabel(x))}</span>
           ${goToShipHTML(x)}</div>
-          ${shipCardHTML(x, false, everySeason)}`).join('') || '<div class="cash-empty">Nothing on the way.</div>'}
+          ${shipCardsHTML(x, false, everySeason)}`).join('') || '<div class="cash-empty">Nothing on the way.</div>'}
       </div>
       <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Close</button></div>`, true);
   };
@@ -11221,7 +11285,7 @@ function renderBottom(){
     const lc = logSec && logSec.parentElement; if(lc && lc.classList) lc.classList.toggle('has-transit', underLog && road.length > 0); }catch(e){}
   $('#transitPanel').style.display = road.length?'':'none';
   $('#transitPanel [data-act="transitrep"]').hidden = !TRANSIT_REP_ON;
-  if(road.length) $('#transitList').innerHTML = road.map(r=>shipCardHTML(r.x, r.incoming)).join('');
+  if(road.length) $('#transitList').innerHTML = road.map(r=>shipCardsHTML(r.x, r.incoming)).join('');
   const hand = renderHandovers();
   const todo = renderTodo({pending:unpaid, pre:owed, change});
   const poN = renderPoSheet();   // b462
@@ -12503,6 +12567,18 @@ function selSearchable(sel){
   comboBind(id, items, sel.value, v=>{ if(d.get.call(sel)===v) return; d.set.call(sel, v);
     sel.dispatchEvent(new Event('input', {bubbles:true})); sel.dispatchEvent(new Event('change', {bubbles:true})); });
 }
+/* b466: the path's ▾, opened, stays on the screen: moved left as far as it needs to (a phone's right edge). */
+document.addEventListener('focusin', e=>{
+  const i = e.target; if(!i || !i.matches || !i.matches('.crumb-more .ss-box > .pp-in')) return;
+  const box = i.parentElement, host = box.closest('.crumb-more'); box.style.left = ''; box.style.right = '';
+  requestAnimationFrame(()=>{ const w = Math.min(260, innerWidth * .9), x = host.getBoundingClientRect().left;
+    const shift = Math.min(0, innerWidth - 10 - (x + w));
+    i.style.left = shift + 'px'; const l = box.querySelector('.pp-list'); if(l) l.style.left = shift + 'px'; });
+});
+document.addEventListener('focusout', e=>{
+  const i = e.target; if(!i || !i.matches || !i.matches('.crumb-more .ss-box > .pp-in')) return;
+  setTimeout(()=>{ if(document.activeElement!==i){ i.style.left = ''; const l = i.parentElement.querySelector('.pp-list'); if(l) l.style.left = ''; } }, 200);
+});
 function selSearchAll(root){
   if(!root || !root.querySelectorAll) return;
   if(root.tagName==='SELECT') selSearchable(root);
@@ -28193,7 +28269,16 @@ function partnerEditModal(id){
 // Which batches are open stays put when the screen is drawn again.
 const SH_OPEN = new Set();
 document.addEventListener('toggle', e=>{ const d = e.target; if(d && d.dataset && d.dataset.sh){ if(d.open) SH_OPEN.add(d.dataset.sh); else SH_OPEN.delete(d.dataset.sh); } }, true);
-function shipCardHTML(x, incoming, readOnly){
+/* b466 (Gita, 18 Dec: "If I mark two different couriers, they should have their own separate cards in 'books in
+   transit'"): a batch split between couriers is one card per courier still on the way, once every book on the
+   road is with one of them. Each card is ticked arrived on its own; the batch's own buttons stay on each. */
+function shipCardsHTML(x, incoming, readOnly){
+  const all = shipPartList(x), open = all.filter(p=>!p.at);
+  if(!XF2_ON || all.length < 2 || !open.length || shipUnassigned(x).length) return shipCardHTML(x, incoming, readOnly);
+  return open.map(p=>shipCardHTML(x, incoming, readOnly, p)).join('');
+}
+function shipCardHTML(x, incoming, readOnly, part){
+  if(part) return shipPartCardHTML(x, incoming, readOnly, part);
   const books = shipBooks(x);
   const eta = x.eta ? new Date(x.eta).toLocaleDateString(LOCALE,{day:'numeric',month:'short'}) : '';
   const admin = isAdmin() && !readOnly;
@@ -28231,6 +28316,28 @@ function shipCardHTML(x, incoming, readOnly){
   </details>`;
 }
 
+function shipPartCardHTML(x, incoming, readOnly, p){
+  const admin = isAdmin() && !readOnly;
+  if(readOnly) incoming = false;
+  const key = x.shipId + ':' + p.id, n = shipPartN(p), i = shipPartList(x).indexOf(p) + 1, of = shipPartList(x).length;
+  const eta = x.eta ? new Date(x.eta).toLocaleDateString(LOCALE,{day:'numeric',month:'short'}) : '';
+  const rcv = p.receiver || x.receiver, rcvPh = p.receiver ? p.receiverPhone : x.receiverPhone;
+  return `<details class="sh-card sh-line sh-pcard" data-sh="${esc(key)}"${SH_OPEN.has(key)?' open':''}>
+    <summary class="sh-sum"><span class="sh-nm">${esc(p.carrier)}</span>${p.phone?`<span class="sh-ph">${waLink(p.phone)}</span>`:''}
+      <span class="sh-count">${n} book${n===1?'':'s'}</span><span class="sh-car" aria-hidden="true">▸</span></summary>
+    <div class="sh-route sh-in">${esc(shipLabel(x))}</div>
+    <div class="sh-who">Courier ${i} of ${of}${x.carrier && x.carrier!==p.carrier ? ' · batch sent with ' + esc(x.carrier) : ''}</div>
+    ${rcv || rcvPh ? `<div class="sh-who">Receiving: ${esc(rcv||'')}${rcvPh ? ` <span class="sh-ph">${waLink(rcvPh)}</span>` : ''}</div>` : ''}
+    <div class="sh-meta">${eta?`Expected ${esc(eta)}`:'No arrival date yet'}${x.note?' · '+esc(x.note):''}</div>
+    <div class="sh-books">${Object.keys(p.items||{}).filter(b=>p.items[b]>0).map(b=>`<span class="sh-chip">${esc((bookById(b)||{}).name||'A title')}: <b>${p.items[b]}</b></span>`).join('')}</div>
+    <div class="sh-acts">
+      ${incoming?`<button class="btn btn-green btn-sm" data-act="shpartarrive" data-id="${esc(x.shipId)}" data-part="${esc(p.id)}">${esc(p.carrier)}’s Books Arrived</button>`:''}
+      ${admin?`<button class="btn btn-ghost btn-sm" data-act="shedit" data-id="${esc(x.shipId)}">Edit Details</button>
+      <button class="btn btn-ghost btn-sm" data-act="shparts" data-id="${esc(x.shipId)}">Carriers</button>`:''}
+      ${supportOn() ? `<button class="btn btn-ghost btn-sm" data-act="support" data-ship="${esc(x.shipId)}">Ask for Help</button>` : ''}
+    </div>
+  </details>`;
+}
 /* Where a batch lands when all of it has come: the place it was aimed at, or
    the region's warehouse. */
 function shipLandsAt(x){
@@ -28447,7 +28554,7 @@ function shipmentsModal(){
     ? (STATE.shipments||[]).filter(x=>x.status!=='ARRIVED' && mine.has(x.toRegion))
     : inboundShipments(reg.regionId);
 
-  const card = (x, incoming) => shipCardHTML(x, incoming);
+  const card = (x, incoming) => shipCardsHTML(x, incoming);
 
   openModal(`
     ${mHead('Books in transit')}
@@ -29546,7 +29653,11 @@ function transferStockModal(opts){
   /* From and To start blank (b304, Gita): ⬇ Transfer In and ⬆ Transfer Out
      fill them. A caller can still name them (e.g. after adding a new place). */
   let fromCtx = null, cancelLoad = ()=>{};
-  let storage = '', travel = '';
+  /* b466 (Gita, 18 Dec: "Make it feel like this transfer flow is the same going in any direction AND regardless
+     of whether it's coming from reconcile or 'transfer stock'"): no Book Storage question first; every transfer,
+     to a warehouse too, asks Immediately or Travel, then the numbers, then couriers. Books for several
+     sub-warehouses go with couriers and their receivers (Create Sub-Warehouses), or pick the sub-warehouse as To. */
+  let storage = XF2_ON ? 'one' : '', travel = '';
   let pack = 'books';                  // b356: individual books or itemized boxes
   const boxRows = [];
   let sws = null;                      // sub-warehouses chosen for an event's books
@@ -29720,7 +29831,7 @@ function transferStockModal(opts){
 
     let h = '';
     if(k==='store' && split){ ensureSws(); h += swEditorHTML(); }
-    else if(k==='store'){
+    else if(k==='store' && !XF2_ON){
       h += `<div class="field"><label>Book Storage</label>
           <select id="xfStorage">
             <option value="" disabled ${storage?'':'selected'}>Choose one…</option>
@@ -29859,10 +29970,30 @@ function transferStockModal(opts){
     Object.keys(mv).forEach(id=>{ r[id] = mv[id] - cps.reduce((n,c)=>n + (Number(cpItemsOf(c)[id])||0), 0); });
     return r;
   }
-  function c1Auto(){
-    if(c1.touched || !cps.length) return;
-    if(byBoxes()){ c1.bx = {}; boxNumbered(boxRows).forEach((x,j)=>{ const n = x.to - x.from + 1 - cps.reduce((a,c)=>a + (Math.max(0, Math.round(Number((c.bx||{})[j])||0))), 0); c1.bx[j] = Math.max(0, n); }); }
-    else { const r = cpRest(cpMoving()); c1.items = {}; Object.keys(r).forEach(id=>{ if(r[id]>0) c1.items[id] = r[id]; }); }
+  /* b466 (Gita, 18 Dec: "if I reduce the number of boxes in the first courier, the second courier should
+     auto-adjust to take the rest of the stock"): the last courier nobody has typed into takes whatever the
+     others don't carry. Courier 1 starts with everything when a second courier is added. */
+  const boxCount = (c, j) => Math.max(0, Math.round(Number((c.bx||{})[j])||0));
+  function cpBalance(){
+    if(!XF2_ON || !cps.length) return null;
+    const all = [c1, ...cps]; let bal = null;
+    for(let i = all.length - 1; i >= 0; i--) if(!all[i].touched){ bal = all[i]; break; }
+    if(!bal) return null;
+    const others = all.filter(c=>c!==bal);
+    if(byBoxes()){ bal.bx = {}; boxNumbered(boxRows).forEach((x,j)=>{ bal.bx[j] = Math.max(0, x.to - x.from + 1 - others.reduce((a,c)=>a + boxCount(c, j), 0)); }); }
+    else { const mv = cpMoving(); bal.items = {}; Object.keys(mv).forEach(id=>{ const r = mv[id] - others.reduce((n,c)=>n + (Number((c.items||{})[id])||0), 0); if(r>0) bal.items[id] = r; }); }
+    return bal;
+  }
+  function cpSeed(){        // Courier 1 holds everything until it is changed
+    if(byBoxes()){ c1.bx = {}; boxNumbered(boxRows).forEach((x,j)=>{ c1.bx[j] = x.to - x.from + 1; }); }
+    else c1.items = Object.assign({}, cpMoving());
+  }
+  const cpEl = c => c===c1 ? $('#xfC1Q') : document.querySelector(`#xfCps .xf-cp[data-cpi="${cps.indexOf(c)}"]`);
+  function cpPaint(c){
+    const el = c && cpEl(c); if(!el) return;
+    el.querySelectorAll('[data-cpb]').forEach(i=>{ if(i!==document.activeElement) i.value = Number((c.items||{})[i.dataset.cpb])||''; });
+    el.querySelectorAll('[data-cpx]').forEach(i=>{ if(i!==document.activeElement) i.value = Number((c.bx||{})[i.dataset.cpx])||''; });
+    const t = el.querySelector('.cp-bks b'); if(t) t.textContent = cpBooks(c);
   }
   // The number boxes of one courier: a box count for each line of boxes, or a number for each title.
   function cpQtyHTML(c, attr){
@@ -29880,12 +30011,13 @@ function transferStockModal(opts){
   function c1Draw(){
     const el = $('#xfC1Q'); if(!el) return;
     if(!XF2_ON || !cps.length){ el.innerHTML = ''; return; }
-    c1Auto();
+    cpBalance();
     el.innerHTML = `<div class="cash-sub">${byBoxes() ? 'Boxes Courier 1 carries' : 'Books Courier 1 carries'}</div>` + cpQtyHTML(c1, 'data-c1');
   }
   function cpsDraw(){
     const box = $('#xfCps'); if(!box) return;
     const mv = cpMoving(), ids = Object.keys(mv);
+    cpBalance();
     box.innerHTML = cps.map((c,i)=>`<div class="cp-box xf-cp" data-cpi="${i}">
         ${XF2_ON ? `<div class="lg-title">Courier ${i+2}</div>` : ''}
         <div class="cp-top"><input class="cp-nm" type="text" data-cpf="carrier" placeholder="Courier ${i+2}’s name" maxlength="80" data-pl="ctList" autocomplete="off" value="${esc(c.carrier)}">
@@ -29902,6 +30034,14 @@ function transferStockModal(opts){
   }
   /* What the couriers carry against what is moving: nothing is said while it adds up (b464: no grey line). */
   function cpGap(){
+    /* b466 (Gita, 18 Dec): "The red 'Not Given to a Courier' message should read in boxes when things are being
+       shipped in boxes, and individual books when things are being shipped as individual books." */
+    if(XF2_ON && byBoxes()){
+      const lines = boxNumbered(boxRows), over = [], short = [];
+      lines.forEach((x,j)=>{ const have = x.to - x.from + 1, given = [c1, ...cps].reduce((a,c)=>a + boxCount(c, j), 0);
+        if(given > have) over.push(boxLineText(x, boxNameOf)); else if(given < have) short.push(boxLineText(x, boxNameOf) + ': ' + (have - given) + (have - given === 1 ? ' box' : ' boxes')); });
+      return {boxes:true, over, short};
+    }
     const mv = cpMoving(), all = {};
     if(XF2_ON) Object.entries(cpItemsOf(c1)).forEach(([id,q])=>{ all[id] = (all[id]||0) + q; });
     cps.forEach(c=>Object.entries(cpItemsOf(c)).forEach(([id,q])=>{ all[id] = (all[id]||0) + q; }));
@@ -29920,8 +30060,10 @@ function transferStockModal(opts){
       return;
     }
     const g = cpGap();
+    if(g.boxes){ el.innerHTML = g.over.length ? `<span class="err-t">More boxes given to couriers than are being sent: ${esc(g.over.join(' · '))}.</span>`
+      : g.short.length ? `<span class="err-t">Boxes not yet given to a courier: ${esc(g.short.join(' · '))}.</span>` : ''; return; }
     el.innerHTML = g.over.length ? `<span class="err-t">More ${esc(g.over.map(cpName).join(', '))} given to couriers than are being sent.</span>`
-      : g.short.length ? `<span class="err-t">Not yet given to a courier: ${esc(g.short.map(id=>cpName(id)+' × '+(g.mv[id]-(g.all[id]||0))).join(' · '))}.</span>` : '';
+      : g.short.length ? `<span class="err-t">Books not yet given to a courier: ${esc(g.short.map(id=>cpName(id)+' × '+(g.mv[id]-(g.all[id]||0))).join(' · '))}.</span>` : '';
   }
 
   /* Several titles at once (b334, Gita): the same box as Add Stock's, with
@@ -30157,20 +30299,22 @@ function transferStockModal(opts){
     const cb = e.target.closest('.xf-cp');
     const num = () => Math.max(0, Math.round(Number(e.target.value)||0));
     if(cb){ const c = cps[Number(cb.dataset.cpi)]; if(c){
-      if(e.target.dataset.cpb) c.items[e.target.dataset.cpb] = num();
-      else if(e.target.dataset.cpx!==undefined){ (c.bx = c.bx || {})[e.target.dataset.cpx] = num();
+      if(e.target.dataset.cpb){ c.touched = true; c.items[e.target.dataset.cpb] = num(); }
+      else if(e.target.dataset.cpx!==undefined){ c.touched = true; (c.bx = c.bx || {})[e.target.dataset.cpx] = num();
         const t = cb.querySelector('.cp-bks b'); if(t) t.textContent = cpBooks(c); }
       else if(e.target.dataset.cpf) c[e.target.dataset.cpf] = e.target.value; }
-      if(!c1.touched) c1Draw();
+      if(XF2_ON && (e.target.dataset.cpb || e.target.dataset.cpx!==undefined)) cpPaint(cpBalance());
       cpRestDraw(); }
     if(e.target.closest('#xfC1Q')){ c1.touched = true;
       if(e.target.dataset.cpb) c1.items[e.target.dataset.cpb] = num();
       else if(e.target.dataset.cpx!==undefined){ c1.bx[e.target.dataset.cpx] = num(); const t = document.querySelector('#xfC1Q .cp-bks b'); if(t) t.textContent = cpBooks(c1); }
+      cpPaint(cpBalance());
       cpRestDraw(); }
     if(e.target.dataset && e.target.dataset.k==='carrier') cpRestDraw();
   });
   body.addEventListener('click', e=>{
-    if(e.target.closest('#xfCpAdd')){ cps.push({carrier:'', phone:'', items:{}, bx:{}, same:true, receiver:'', receiverPhone:''}); cpsDraw();
+    if(e.target.closest('#xfCpAdd')){ if(XF2_ON && !cps.length && !c1.touched) cpSeed();
+      cps.push({carrier:'', phone:'', items:{}, bx:{}, same:true, receiver:'', receiverPhone:'', touched:false}); cpsDraw();
       const n = document.querySelector(`#xfCps .xf-cp[data-cpi="${cps.length-1}"] .cp-nm`); if(n) n.focus(); return; }
     const d = e.target.closest('[data-cpdel]'); if(d){ cps.splice(Number(d.dataset.cpdel), 1); if(!cps.length) c1.touched = false; cpsDraw(); }
   });
@@ -30249,8 +30393,10 @@ function transferStockModal(opts){
       const mv = cpMoving(), r = cpRest(mv), over = Object.keys(r).filter(id=>r[id]<0);
       if(over.length) return err('More ' + over.map(cpName).join(', ') + ' given to couriers than are being sent.');
       if(XF2_ON){ const g = cpGap();
+        if(g.boxes && g.over.length) return err('More boxes given to couriers than are being sent: ' + g.over.join(', ') + '.');
+        if(g.boxes && g.short.length) return err('Boxes not yet given to a courier: ' + g.short.join(', ') + '. Say which courier carries them.');
         if(g.over.length) return err('More ' + g.over.map(cpName).join(', ') + ' given to couriers than are being sent.');
-        if(g.short.length) return err('Not yet given to a courier: ' + g.short.map(id=>cpName(id)+' × '+(g.mv[id]-(g.all[id]||0))).join(', ') + '. Say which courier carries them.'); }
+        if(g.short.length) return err('Books not yet given to a courier: ' + g.short.map(id=>cpName(id)+' × '+(g.mv[id]-(g.all[id]||0))).join(', ') + '. Say which courier carries them.'); }
       const it = o => { const x = {}; Object.keys(o).forEach(id=>{ if(o[id]>0 && mv[id]) x[id] = o[id]; }); return x; };
       // b462: each courier's receiver (the batch's own unless "Same receiver" is unticked).
       const rcv0 = {receiver:v('receiver'), receiverPhone:v('receiverPhone'), receiverId:rcvIdOf(v('receiver'))};
@@ -31787,6 +31933,7 @@ document.addEventListener('click',e=>{
   if(a==='shparts'){ shipPartsModal(t.dataset.id); return; }
   if(a==='undolast' || a==='redolast'){ undoRedo(a==='undolast'); return; }
   if(a==='shpartgo'){ shipPartArrive(t.dataset.id, t.dataset.part, t); return; }
+  if(a==='shpartarrive'){ shipPartArrive(t.dataset.id, t.dataset.part, null); return; }   // b466: a courier's own card
   if(a==='shcount'){ shipCountModal(t.dataset.id); return; }
   if(a==='xferlog'){ transferLogModal(); return; }
   if(a==='stockreport'){ stockReportModal(); return; }

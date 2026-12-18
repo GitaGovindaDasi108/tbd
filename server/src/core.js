@@ -344,10 +344,25 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       // b465: stock that went back up turns its dismissed low stock alert back on, at once.
       if (LOW_ON && STOCK_UP.test(LAST_ACT) && typeof out === 'string' && out.startsWith('{"ok":true')) {
         try { notify.lowSettle(); } catch (err) { console.log('low stock settle: ' + err); } }
+      if (LAST_ACT === 'instSet' && typeof out === 'string' && out.startsWith('{"ok":true')) {
+        try { await instTell(e); } catch (err) { console.log('payment plan message: ' + err); } }
       return out;
     } finally { VIEW = null; }
   }
   let LAST_ACT = '';
+  /* b466: a new payment plan, told once (its id kept in one small setting, written only for a new plan). */
+  async function instTell(e) {
+    let p = {}; try { p = JSON.parse(e.postData.contents || '{}'); } catch (err) { return; }
+    const id = String(p.id || ''); if (!id || p.stopped) return;
+    const told = (() => { try { return JSON.parse(kv.getProp('instTold') || '[]'); } catch (err) { return []; } })();
+    if (told.indexOf(id) >= 0) return;
+    app.sheetMemoClear_(); app.setSeasonContext_('');
+    const info = app.instNewInfo_(id); if (!info) return;
+    kv.setProp('instTold', JSON.stringify(told.concat(id).slice(-500)));
+    const mails = notify.instNew(info) || [];
+    await notify.sendOn(mails);
+    try { await notify.sendPush(); } catch (err) { console.log('push: ' + err); }
+  }
   const STOCK_UP = /^(adjustStockBulk|setStockBulk|regionAddBooks|addBook|receiveShipment|transferBulk|transferMulti|transferExternal|sendShipment|openStock|closeCount|deleteSale|editSale|editBundle|deleteHolder|fulfilRemote|undoActivity|undoActivityPart|undoStockMove|undoLast|redoLast)$/;
   async function request1(e) {
     let p = {};

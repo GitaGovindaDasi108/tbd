@@ -219,6 +219,24 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     return n;
   }
 
+  /* b466: someone has signed up to pay in installments. Their local contact and the owners hear at once, by
+     email and on their phones, whatever their settings (it happens rarely and needs someone to follow it up). */
+  function instNew(info) {
+    if (!info) return 0;
+    const to = [];
+    const add = e => { e = String(e || '').toLowerCase(); if (e && to.indexOf(e) < 0) to.push(e); };
+    add(info.contactId); (auth.ownerList() || []).forEach(add);
+    const pre = practice ? '[Practice] ' : '', money = a => (Math.round(Number(a) * 100) / 100) + ' ' + info.cur;
+    const n = info.dates.length, subject = pre + 'New payment plan: ' + info.buyer + ' will pay ' + money(info.owed) + ' in ' + n + ' payments';
+    const lines = ['For: ' + info.what, 'At: ' + info.place, 'Payments: ' + n + ' of about ' + money(info.amt) + ', the first due ' + info.dates[0] + ', the last ' + info.dates[n - 1],
+      ...(info.phone ? ['Their phone: ' + info.phone] : []), 'Local contact: ' + (info.contact || info.contactId), ...(info.by ? ['Set up by: ' + info.by] : [])];
+    const url = APP_URL + (practice ? '?practice' : '');
+    const mails = to.map(email => ({ to: addressOf(email), subject, body: ['Hare Krishna,', '', subject.replace(pre, ''), '', ...lines, '', 'Open the app: ' + url].join('\n') }));
+    if (push) to.forEach(email => { if (push.subs.of(email).length) pushOut.push({ email, message: { title: subject.slice(0, 120), body: lines.slice(0, 3).join(' · ').slice(0, 240),
+      tag: 'tbs-instnew:' + info.id + (practice ? '-p' : ''), url: url } }); });
+    return mails;
+  }
+
   /* ---- Email ---- */
   const mailPrefs = () => {
     const all = auth.prefAll('mail'), out = {};
@@ -416,5 +434,5 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
       subject: /^\[Practice\]/.test(String(m && m.subject || '')) ? m.subject : '[Practice] ' + String(m && m.subject || '') }));
     return queue(list);
   }
-  return { forPerson, lowDismissed, lowSettle, baseline, check, tick, take, fromPractice, queue, compose, pushBaseline, sendPush, pushMessages, pushTest };
+  return { forPerson, lowDismissed, lowSettle, instNew, sendOn, baseline, check, tick, take, fromPractice, queue, compose, pushBaseline, sendPush, pushMessages, pushTest };
 }
