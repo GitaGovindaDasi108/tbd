@@ -346,10 +346,43 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
         try { notify.lowSettle(); } catch (err) { console.log('low stock settle: ' + err); } }
       if (LAST_ACT === 'instSet' && typeof out === 'string' && out.startsWith('{"ok":true')) {
         try { await instTell(e); } catch (err) { console.log('payment plan message: ' + err); } }
+      // b470: an event left with nothing to do closes by itself (practice first).
+      if (AUTO_CLOSE_ON && AUTO_ACTS.test(LAST_ACT) && typeof out === 'string' && out.startsWith('{"ok":true')) {
+        try { autoClose(e); } catch (err) { console.log('auto close: ' + err); } }
       return out;
     } finally { VIEW = null; }
   }
   let LAST_ACT = '';
+  /* b470 (Gita 19 Dec): "Once an event has zero stock, all payments are reconciled, and all to-dos are gone, it can
+     automatically close." Checked only for the events an action just touched, so nothing is read otherwise; a close
+     is an ordinary Close (in the Activity Log, undoable), made by "The app". */
+  const AUTO_CLOSE_ON = !!practice;
+  const AUTO_ACTS = /^(sell|sellMulti|editSale|editBundle|deleteSale|markPaid|markBundlePaid|deliver|deliverPreorder|fulfilRemote|transferMulti|transferBulk|adjustStockBulk|setStockBulk|closeCount|reconSave\w*|reconAnswer|reconFlag|mismatchAnswer|cashHandover\w*|handover\w*|stockRequestSet|receiveShipment|instPay|instSet|undoActivity|undoActivityPart)$/;
+  function autoClose(e) {
+    let p = {}; try { p = JSON.parse(e.postData.contents || '{}'); } catch (err) { return; }
+    app.sheetMemoClear_(); app.setSeasonContext_(String(p.season || ''));
+    const ids = app.autoCloseCands_(p) || [];
+    ids.slice(0, 5).forEach(id => {
+      app.setTrustedWho_({ role: 'admin', name: 'The app', email: '', grant: 'U' });
+      answer({ postData: { contents: JSON.stringify({ action: 'closeLocation', kind: 'event', id, auto: true, counts: {}, season: p.season || '',
+        opId: 'ac' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) }) } });
+    });
+  }
+  /* b470: an event whose last day (Finance's dates) has passed counts its dollars at that day's rates. Looked at
+     on the regular check at most once an hour; one row is written per event, once. */
+  let FREEZE_AT = 0;
+  async function freezeDue() {
+    if (Date.now() - FREEZE_AT < 3600e3) return; FREEZE_AT = Date.now();
+    app.sheetMemoClear_(); app.setSeasonContext_('');
+    const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);   // today in India
+    const due = app.eventsToFreeze_(today) || [];
+    for (const ev of due.slice(0, 10)) {
+      const rates = { USD: 1 };
+      let ok = true;
+      for (const c of ev.curs) { try { const r = await fxOn(ev.on, 'USD', c, true); if (r && r.rate > 0) rates[c] = r.rate; else ok = false; } catch (err) { ok = false; } }
+      if (ok) { app.sheetMemoClear_(); app.setSeasonContext_(''); app.freezeEventRates_(ev.id, rates, ev.on); try { app.bumpRev_(); } catch (err) {} }
+    }
+  }
   /* b466: a new payment plan, told once (its id kept in one small setting, written only for a new plan). */
   async function instTell(e) {
     let p = {}; try { p = JSON.parse(e.postData.contents || '{}'); } catch (err) { return; }
@@ -460,6 +493,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       // Notification emails are worked out now and then, on someone's ping (b382).
       try { await notify.tick(false); } catch (err) { console.log('mail tick: ' + err); }
       try { await poFeedPull(); } catch (err) { console.log('pre-order feed: ' + err); }
+      try { await freezeDue(); } catch (err) { console.log('event rates: ' + err); }
       const out = answer(e);
       // ...and, for someone who can give logins, how many sign-in requests are waiting.
       if (!me) return out;

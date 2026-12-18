@@ -385,6 +385,8 @@ tr.cbr-sub td{color:var(--muted)}
 .rc-dot.done{color:var(--green);border-color:#bcd9c4;background:#EEF7F0}
 .dr-switch{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;color:var(--muted,#7a6f66);white-space:nowrap;cursor:pointer}
 .dr-switch input{width:16px;height:16px;margin:0}
+main{transition:opacity .16s ease}
+html.nav-jump main{opacity:0;transition:none}
 .sp-or{text-align:center;color:var(--muted,#7a6f66);font-size:12px;margin:8px 0}
 .sp-same{width:100%;white-space:normal;text-align:center}
 .exp-grp-h{font-size:12px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--muted);margin:10px 0 4px}
@@ -3165,7 +3167,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b470</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b471</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -3838,6 +3840,8 @@ function ratesAt(loc){
 }
 function frozenAt(loc){
   if(STATE.locFx) return STATE.locFx[loc]||null;               // HQ: worked out per place
+  // b470: an event frozen on its own last day (or when it closed by itself).
+  { const ev = (STATE.events||[]).find(e=>e.eventId===loc); if(ev && ev.rates) return ev.rates; }
   let rid = regionOfLoc(loc);
   if(!rid){ const h=(STATE.holders||[]).find(x=>x.holderId===loc); rid = h ? (h.regionId||'') : ''; }
   const r = rid ? regionById(rid) : null;
@@ -5563,6 +5567,15 @@ async function pull(){
       }
       return;
     }
+    /* b470: a Regional Inventory Lead moves between its season's regions, never above them (no season page). */
+    if(BASE.invLead){
+      const home = regs.find(r=>r.regionId===BASE.homeRegion) || regs[0];
+      if(CUR_LEVEL==='season' || !regs.some(r=>r.regionId===CUR_REGION)){
+        if(!home) return;
+        CUR_LEVEL='region'; CUR_REGION=home.regionId; CUR_LOC=home.whLoc;
+      }
+      return;
+    }
     if(BASE.lockedRegion && (BASE.role||'admin')!=='admin'){
       const r=regs[0];
       if(CUR_LEVEL==='season'||!r){ CUR_LEVEL='region'; }
@@ -6370,17 +6383,20 @@ async function instFromHash(){
   const rid = (m[4] ? decodeURIComponent(m[4]) : '') || (ev ? ev.regionId : hd ? hd.regionId : ((STATE.allRegions||[]).concat(STATE.regions||[]).find(r=>r.whLoc===loc)||{}).regionId);
   const rg = (STATE.allRegions||[]).concat(STATE.regions||[]).find(r=>r.regionId===rid);
   const sid = (m[3] ? decodeURIComponent(m[3]) : '') || (rg && rg.seasonId) || STATE.activeSeason;
-  try{ if(rid) await gsGoPlace({season: sid, region: rid, event: ev ? loc : ''}); }catch(e){}
+  jumpVeil(true);
+  try{ if(rid) await gsGoPlace({season: sid, region: rid, event: ev ? loc : ''}, true); }catch(e){}
   /* b468 (Gita, 18 Dec 21:59 IST): the link takes them to the transaction itself: its line in the Sales Log,
      opened and shown. */
   const open = () => { const ms = (STATE.sales||[]).filter(s=>s.saleId===id || s.bundle===id); if(!ms.length) return false;
     const row = [...document.querySelectorAll('.log-item [data-id]')].find(b=>b.dataset.bundle===id || b.dataset.id===id);
     const item = row && row.closest('.log-item'); if(!item) return false;
-    OPEN.add(row.dataset.id); item.classList.add('open', 'gs-flash');
-    setTimeout(()=>{ try{ item.scrollIntoView({block:'center', behavior:'smooth'}); }catch(e){} }, 50);
-    setTimeout(()=>item.classList.remove('gs-flash'), 2500); return true; };
+    OPEN.add(row.dataset.id); item.classList.add('open');
+    // b470: put in place while the page is still faded, then shown once and flashed.
+    try{ item.scrollIntoView({block:'center'}); }catch(e){}
+    requestAnimationFrame(()=>{ jumpVeil(false); item.classList.add('gs-flash'); setTimeout(()=>item.classList.remove('gs-flash'), 2500); });
+    return true; };
   // The season may still be loading: keep trying for a while (b469).
-  let tries = 0; const again = () => { if(open() || ++tries > 25){ INST_GO = ''; return; } setTimeout(again, 400); };
+  let tries = 0; const again = () => { if(open() || ++tries > 25){ INST_GO = ''; jumpVeil(false); return; } setTimeout(again, 200); };
   again();
 }
 function bellFromHash(){
@@ -8040,6 +8056,7 @@ function rollupState(){
     const fx = regFx[realRegion[loc]] || frozen[unitOf[loc]];
     if(fx) locFx[loc]=fx;
   });
+  (ev.events||[]).forEach(e=>{ if(e.rates) locFx[e.eventId] = e.rates; });   // b470: an event's own frozen rates
   // HQ's own records come from the live state, so a sale just made counts at once.
   const mine = new Set([HQ_WH].concat((STATE.holders||[]).filter(h=>h.regionId===HQ_REGION).map(h=>h.holderId)));
   const sales = (ev.sales||[]).filter(x=>!mine.has(x.location))
@@ -8262,16 +8279,16 @@ function renderTabs(){
   /* A Season Lead (b317; live b318) moves around its own season: the
      season, any of its regions, any event in that region. No Global Level and no
      other seasons. */
-  if(locked && STATE.seasonLead){
-    const sn = (STATE.seasons||[]).find(x=>x.seasonId===STATE.activeSeason);
-    h += `<button type="button" class="crumb-btn${CUR_LEVEL==='season'?' on':''}" data-act="slseason">${esc(sn ? sn.name : 'Season')}</button>`;
-    h += `<span class="crumb-sep">›</span><span class="crumb-pick"><select class="crumb-sel${CUR_LEVEL!=='season'?' on':''}" data-act="slregion">
-        ${opt('', 'Regions…', CUR_LEVEL==='season')}${regions.map(r=>opt(r.regionId, r.name + mark(regionClosure(r.regionId)), CUR_LEVEL!=='season' && r.regionId===CUR_REGION)).join('')}
-        ${opt('__new', '＋ New region…', false)}</select></span>`;
+  if(locked && (STATE.seasonLead || STATE.invLead)){
+    const sn = (STATE.seasons||[]).find(x=>x.seasonId===STATE.activeSeason), ril = !STATE.seasonLead;   // b470: a Regional Inventory Lead: regions only
+    if(!ril) h += `<button type="button" class="crumb-btn${CUR_LEVEL==='season'?' on':''}" data-act="slseason">${esc(sn ? sn.name : 'Season')}</button><span class="crumb-sep">›</span>`;
+    h += `<span class="crumb-pick"><select class="crumb-sel${CUR_LEVEL!=='season'?' on':''}" data-act="slregion">
+        ${ril ? '' : opt('', 'Regions…', CUR_LEVEL==='season')}${regions.map(r=>opt(r.regionId, r.name + mark(regionClosure(r.regionId)), CUR_LEVEL!=='season' && r.regionId===CUR_REGION)).join('')}
+        ${ril ? '' : opt('__new', '＋ New region…', false)}</select></span>`;
     if(CUR_LEVEL!=='season' && reg){
       h += `<span class="crumb-sep">›</span><span class="crumb-pick"><select class="crumb-sel${CUR_LEVEL==='event'?' on':''}" data-act="slevent">
           ${opt(reg.whLoc, reg.name + ' Summary', CUR_LEVEL==='region')}${eventsOfRegion(reg.regionId).map(e=>opt(e.eventId, e.name + mark(closureOf(e.eventId)), CUR_LOC===e.eventId)).join('')}
-          ${opt('__new', '＋ New event…', false)}</select></span>`;
+          ${ril ? '' : opt('__new', '＋ New event…', false)}</select></span>`;
     }
     h += `</div></div>`;
     $('#locTabs').innerHTML=h;
@@ -16398,7 +16415,7 @@ function expDraw(){
         </div>
         ${/* Not on the reimbursement link (Gita, 2026-10-21): there the exact amount
              is asked on the check page, and only when paid back in another currency. */
-          FIN_ON && !EXP.pub && String(f.cur).toUpperCase()!=='USD' ? `<div class="field exp-usd"><label>Exact amount in dollars (optional)</label>
+          FIN_ON && !EXP.pub && !(o && o.drOff) && String(f.cur).toUpperCase()!=='USD' ? `<div class="field exp-usd"><label>Exact amount in dollars (optional)</label>
           <input id="xUsd" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(f.usdAmt||'')}" placeholder="$ 0.00">
           <div class="muted-note">Otherwise it is worked out at the exchange rate on the day of the expense. What you put here is used instead.</div></div>` : ''}
         <div class="field"><label>What was it for?</label>
@@ -16499,6 +16516,7 @@ function expRead(){
   f.date = v('xDate') || f.date; f.amt = v('xAmt'); f.cur = v('xCur') || f.cur; f.desc = v('xDesc');
   f.notes = v('xNotes') || '';
   if(v('xUsd')!==null) f.usdAmt = v('xUsd');
+  if(EXP.opt && EXP.opt.drOff) f.usdAmt = '';   // b470: Dollars Received is off for this season (the check page's exact numbers for reimbursement stay, Gita 19 Dec 01:08 IST)
   if(String(f.cur).toUpperCase()==='USD') f.usdAmt = '';
   if(v('xCat')!==null) f.category = v('xCat');
   if(v('xPay')!==null) f.payType = v('xPay');
@@ -31928,8 +31946,22 @@ function gsClose(){
 /* Go to a place, in whichever season it is. Another season opens first (from
    the copy on this device when there is one, as the season picker does); the
    place is chosen as soon as that season's records hold it. */
-async function gsGoPlace(go){
-  if(go.hq){ if(!isHQ()) switchSeason(HQ_ID); return; }
+/* b470 (Gita 19 Dec: links to transactions and places "are working. However, it is quite clunky. Lots of little
+   shifty things."): while a link travels (another season loading, the page redrawn, the row opened and scrolled
+   to), the page is faded out, and it fades back in once, already in place. */
+function jumpVeil(on){
+  clearTimeout(jumpVeil._t);
+  document.documentElement.classList.toggle('nav-jump', !!on);
+  if(on) jumpVeil._t = setTimeout(()=>jumpVeil(false), 4000);     // never left hidden
+}
+async function gsGoPlace(go, keepVeil){
+  try{ return await gsGoPlace1(go); }
+  finally{ if(!keepVeil) requestAnimationFrame(()=>requestAnimationFrame(()=>jumpVeil(false))); }
+}
+async function gsGoPlace1(go){
+  const away = go.hq ? !isHQ() : (go.season!==STATE.activeSeason || (go.event ? CUR_LOC!==go.event : go.region ? !(CUR_LEVEL==='region' && CUR_REGION===go.region) : CUR_LEVEL!=='season'));
+  if(away) jumpVeil(true);
+  if(go.hq){ if(!isHQ()) await switchSeason(HQ_ID); return; }
   const there = () => go.event
     ? (STATE.events||[]).some(e=>e.eventId===go.event)
     : go.region ? !!regionById(go.region) : true;
@@ -31939,7 +31971,7 @@ async function gsGoPlace(go){
     else goTo('season');
     // b468: a sub-warehouse found by search: its own bubble on the warehouse, shown.
     if(go.holder) setTimeout(()=>{ const el = document.querySelector(`[data-holder="${CSS.escape(go.holder)}"]`);
-      if(el){ try{ el.scrollIntoView({block:'center', behavior:'smooth'}); }catch(e){} el.classList.add('gs-flash'); setTimeout(()=>el.classList.remove('gs-flash'), 2200); } }, 400);
+      if(el){ try{ el.scrollIntoView({block:'center'}); }catch(e){} el.classList.add('gs-flash'); setTimeout(()=>el.classList.remove('gs-flash'), 2200); } }, 0);
   };
   if(go.season===STATE.activeSeason){ land(); return; }
   const sid = go.season;

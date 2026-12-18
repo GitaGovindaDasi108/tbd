@@ -409,6 +409,8 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
       places: list, location: pl ? pl.id : '', defaultCur: regionCurs(F, pl)[0] || 'USD',
       spendCurs: [...spend], methods: eff.methods.map(m => methodInfo(F, m)), curs: eff.curs,
       categories: catList(), payTypes: payList(F),
+      // b470 (Gita 19 Dec): Dollars Received off for the place's season, so no exact dollars are asked for.
+      drOff: (() => { const sp = pl ? placeOf(w.P, pl.id) : null; return !!(sp && sp.seasonId && (parse(kv.getProp('drOff'), {}) || {})[sp.seasonId]); })(),
       // The consignment groups of the place's region (and only the place's own event's, for an event group).
       partners: pl && pl.regionId ? F.partners.filter(g => g.regionId === pl.regionId && (!g.eventId || g.eventId === pl.eventId))
         .map(g => ({ id: g.id, name: g.name })) : [],

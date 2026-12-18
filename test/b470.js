@@ -24,8 +24,9 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   const liveMail = [];
   const fetchImpl = async function (url) {
     if (/oauth2\/v3\/certs/.test(url)) return { ok: true, status: 200, json: async () => ({ keys: [pub] }) };
+    if (/frankfurter\.app\/2026-11-30/.test(url)) return { ok: true, status: 200, text: async () => JSON.stringify({ date: '2026-11-30', rates: { INR: 85 } }) };
     if (/open\.er-api/.test(url)) return { ok: true, status: 200, text: async () => JSON.stringify({ rates: { USD: 1, INR: 80, PLN: 4 }, time_last_update_utc: 'today' }) };
-    if (/live\.test/.test(url)) { const b = JSON.parse(arguments[1].body); if (b.action === 'practiceMail') liveMail.push(...b.mails); if (b.action === 'practiceAccess') return { ok: true, status: 200, text: async () => JSON.stringify({ ok: true, result: { owners: ['gita@example.com', 'rl@example.com', 'mk@example.com'], grants: [], table: {}, people: {} } }) }; return { ok: true, status: 200, text: async () => '{"ok":true}', json: async () => ({ ok: true }) }; }
+    if (/live\.test/.test(url)) { const b = JSON.parse(arguments[1].body); if (b.action === 'practiceMail') liveMail.push(...b.mails); if (b.action === 'practiceAccess') return { ok: true, status: 200, text: async () => JSON.stringify({ ok: true, result: { owners: ['gita@example.com', 'rl@example.com', 'mk@example.com', 'ri@example.com'], grants: [], table: {}, people: {} } }) }; return { ok: true, status: 200, text: async () => '{"ok":true}', json: async () => ({ ok: true }) }; }
     throw new Error('offline');
   };
   const srv = makeServer({ exec, timeZone: 'UTC', fetchImpl, googleClientId: 'client-123', adminEmails: 'gita@example.com', reportSecret: 'sh', practice: true, liveUrl: 'https://live.test/', liveSecret: 'ls' });
@@ -67,10 +68,12 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   t.push(['Finance turns Dollars Received off for the season (' + (r.error || 'ok') + ')', r.ok && r.result.off[SA] === true]);
   t.push(['…the app knows it is off there', (await O({ action: 'getState', season: SA })).state.drOff === true]);
   t.push(['…Finance figures say so', ((await O({ action: 'finData' })).result.drOff || {})[SA] === true]);
+  t.push(['…the expense form asks no exact dollars there', (await O({ action: 'expOptions', location: 'rg_d' })).result.drOff === true]);
   r = await RL({ action: 'finDrSet', season: SA, off: false });
   t.push(['…only Finance may switch it', !r.ok]);
   await O({ action: 'finDrSet', season: SA, off: false });
   t.push(['…and on again', (await O({ action: 'getState', season: SA })).state.drOff === false]);
+  t.push(['…and asks again once it is on', (await O({ action: 'expOptions', location: 'rg_d' })).result.drOff === false]);
   // Set Reimbursement: an exact amount in the currency asked for, or no exchange at all.
   const rx = await O({ action: 'expSave', id: 'Xrb4701', kind: 'reimburse', location: 'rg_d', date: '2026-12-01', desc: 'Rickshaws', cur: 'INR', amt: 400,
     category: 'Shipping', receipts: [], method: 'Cash', reimbCur: 'USD', payTo: { phone: '+91 1' }, forEmail: 'rl@example.com', forName: 'Rocco', contactEmail: 'rl@example.com' });
@@ -81,6 +84,54 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   t.push(['Set Reimbursement: $4.85 (' + JSON.stringify(r.result && r.result.payAmt) + ')', r.ok && r.result.payAmt.amt === 4.85 && r.result.payAmt.cur === 'USD' && r.result.payAmt.exact]);
   r = await O({ action: 'expSetPay', id: 'Xrb4701', same: true });
   t.push(['…or reimburse in the same currency, no exchange', r.ok && r.result.reimbCur === 'INR' && r.result.amt === 400]);
+  // Regional Inventory Lead: every region of its own season, books only, nothing higher up.
+  await O({ action: 'createRegion', regionId: 'rg_s', whLoc: 'wh_s', name: 'Surat', currencies: 'INR', season: SA });
+  await O({ action: 'saveSeason', name: 'Other Tour' });
+  const SB = (await O({ action: 'getState' })).state.seasons.find(x => x.name === 'Other Tour').seasonId;
+  await O({ action: 'createRegion', regionId: 'rg_o', whLoc: 'wh_o', name: 'Oslo', currencies: 'NOK', season: SB });
+  await O({ action: 'adjustStockBulk', location: 'wh_d', items: [{ bookId: book, delta: 20 }], override: true, season: SA });
+  r = await O({ action: 'peopleAdd', email: 'ri@example.com', name: 'Indira', role: 'RI', placeId: 'rg_d' });
+  t.push(['Universal gives "Regional Inventory Lead" (' + (r.error || 'ok') + ')', r.ok]);
+  const ri = await sessionOf('ri@example.com', 'Indira'), RI = p => ask(Object.assign({ s: ri, season: SA }, p));
+  const rs = (await RI({ action: 'getState' })).state;
+  t.push(['…sees its season\'s regions (' + rs.regions.map(x => x.regionId).join() + ')', rs.regions.map(x => x.regionId).sort().join() === 'rg_d,rg_s']);
+  t.push(['…no money, no sales, but books sold', rs.hideMoney && rs.logistics && !(rs.sales || []).length && rs.soldCounts && rs.soldCounts.ev_g && rs.soldCounts.ev_g[book] === 2]);
+  t.push(['…not Global Level (locked to its season)', rs.lockedSeason === SA && rs.role === 'coordinator']);
+  r = await RI({ action: 'adjustStockBulk', location: 'wh_s', items: [{ bookId: book, delta: 3 }] });
+  t.push(['…adds stock in another region of its season (' + (r.error || 'ok') + ')', r.ok]);
+  r = await RI({ action: 'sell', saleId: 'SX', location: 'ev_g', bookId: book, legs: [{ type: 'Cash', cur: 'INR', amt: 500 }] });
+  t.push(['…cannot sell (' + r.error + ')', !r.ok]);
+  r = await RI({ action: 'adjustStockBulk', location: 'wh_o', season: SB, items: [{ bookId: book, delta: 3 }] });
+  t.push(['…cannot touch another season (' + r.error + ')', !r.ok]);
+  r = await RI({ action: 'sendShipment', fromRegion: 'rg_d', toRegion: 'rg_s', fromLoc: 'wh_d', toLoc: 'wh_s', shipId: 'sh_ri1', mode: 'devotee', items: [{ bookId: book, qty: 2, fromLoc: 'wh_d' }], carrier: 'Gopal' });
+  t.push(['…ships between its season\'s regions (' + (r.error || 'ok') + ')', r.ok]);
+  // An event with nothing left closes by itself: no books, money counted, nothing owed or to do.
+  await O({ action: 'createEvent', eventId: 'ev_a', name: 'Auto Close Fair', regionId: 'rg_d', season: SA });
+  await O({ action: 'adjustStockBulk', location: 'ev_a', items: [{ bookId: book, delta: 2 }], override: true, season: SA });
+  await O({ action: 'sell', season: SA, saleId: 'SA1', location: 'ev_a', bookId: book, name: 'Buyer', legs: [{ type: 'Cash', cur: 'INR', amt: 500 }], override: true });
+  const evOf = async id => ((await O({ action: 'getState', season: SA })).state.events || []).find(e => e.eventId === id) || {};
+  t.push(['…still open while a book is on its shelf', !(await evOf('ev_a')).closedAt]);
+  await O({ action: 'reconPay', season: SA, location: 'ev_a', items: [{ id: 'rp_a1', ptype: 'Cash', cur: 'INR', expected: 500, counted: 500 }] });
+  t.push(['…still open with the money counted but a book left', !(await evOf('ev_a')).closedAt]);
+  r = await O({ action: 'transferMulti', season: SA, moves: [{ from: 'ev_a', to: 'wh_d', bookId: book, qty: 1 }], movePrefix: 'Mac1' });
+  const ea = await evOf('ev_a');
+  t.push(['…closes by itself once the last book goes back (' + (r.error || 'ok') + ', closedAt ' + ea.closedAt + ')', r.ok && !!ea.closedAt]);
+  t.push(['…its dollars freeze then, as it had no dates (' + JSON.stringify(ea.rates) + ')', ea.rates && ea.rates.INR === 80]);
+  const act = (await O({ action: 'activity', season: SA })) || {};
+  t.push(['…the Activity Log says so', JSON.stringify(act).indexOf('Auto Close Fair automatically') >= 0]);
+  // One still owed money stays open.
+  await O({ action: 'createEvent', eventId: 'ev_b', name: 'Owed Fair', regionId: 'rg_d', season: SA });
+  await O({ action: 'adjustStockBulk', location: 'ev_b', items: [{ bookId: book, delta: 1 }], override: true, season: SA });
+  await O({ action: 'sell', season: SA, saleId: 'SB1', location: 'ev_b', bookId: book, name: 'Buyer', pending: true, legs: [{ type: 'Cash', cur: 'INR', amt: 500 }], override: true });
+  await O({ action: 'reconPay', season: SA, location: 'ev_b', items: [{ id: 'rp_b1', ptype: 'Cash', cur: 'INR', expected: 0, counted: 0 }] });
+  t.push(['an event with a payment still owed stays open', !(await evOf('ev_b')).closedAt]);
+  // Dates given: its dollars freeze at its last day's rate.
+  await O({ action: 'createEvent', eventId: 'ev_c', name: 'Dated Fair', regionId: 'rg_d', season: SA });
+  r = await O({ action: 'placeMetaSet', kind: 'events', id: 'ev_c', from: '2026-11-28', to: '2026-11-30' });
+  t.push(['Finance gives the event its dates (' + (r.error || 'ok') + ')', r.ok]);
+  await O({ action: 'ping' });
+  const ec = await evOf('ev_c');
+  t.push(['…its dollars count at its last day\'s rate (' + JSON.stringify(ec.rates) + ')', ec.rates && ec.rates.INR === 85]);
   // Emails: one To Do item = one email, its own subject.
   { const src = require('fs').readFileSync(path.join(ROOT, 'server', 'src', 'notify.js'), 'utf8');
     t.push(['every To Do item is its own email', /Open this To Do item: /.test(src) && !/new items are on your To Do'\s*:/.test(src)]); }

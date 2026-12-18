@@ -33,7 +33,7 @@ const SHOT = process.env.SHOT || '/tmp';
           body: JSON.stringify({ ok: true, result: { items: EXTRA.concat(m.ev('noticesFor_(' + JSON.stringify(WHO) + ', "U", "")')), mail: '', mine: [], lowOff: [{ id: books[1].id, name: books[1].name, qty: 90, level: 'crit' }] } }) }); }
         if (p.action === 'expOptions') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { location: R, defaultCur: 'PLN', curs: ['PLN', 'EUR', 'USD'], spendCurs: ['PLN', 'EUR', 'USD'],
           methods: [{ name: 'Bank transfer', fields: [{ k: 'iban', label: 'IBAN', req: false }] }], categories: ['Shipping', 'Other'], payTypes: ['Cash', 'Card'], people: [], partners: [], fin: true, me: { email: 'gita@example.com', name: 'Gita Govinda' },
-          places: [{ id: R, name: 'Poland', label: 'Poland · Europe Tour', kind: 'region' }] } }) });
+          places: [{ id: R, name: 'Poland', label: 'Poland · Europe Tour', kind: 'region' }], drOff: !!global.DROFF } }) });
         if (p.action === 'expList') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: [] }) });
         if (p.action === 'peopleDir') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: DIR }) });
         if (p.action === 'supportInfo') { posted.push(p); return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: {
@@ -53,6 +53,8 @@ const SHOT = process.env.SHOT || '/tmp';
         if (p.action === 'pushTest') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { status: 201 } }) });
         if (/^push(Sub|Off)$/.test(p.action)) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) });
         if (p.action === 'setMyPref') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: null }) });
+        if (p.action === 'getState' && global.RIL) { const out = m.call(p); Object.assign(out.state, global.RIL, { homeRegion: out.state.regions[0].regionId, lockedSeason: out.state.activeSeason });
+          return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(out) }); }
         return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(m.call(p)) });
       }
       if (url.startsWith('http://app.test/')) {
@@ -124,6 +126,32 @@ const SHOT = process.env.SHOT || '/tmp';
     t.push([vp.tag + ': Set Reimbursement window fits (' + await over() + ')', !(await over()).length && await page.evaluate(() => !!document.querySelector('#spAmt') && /Decline the exchange/.test(document.querySelector('.sure-ov').textContent))]);
     await page.screenshot({ path: SHOT + '/b470-setreimb-' + vp.tag + '.png' });
     await page.evaluate(() => { document.querySelector('.sure-ov [data-sp="x"]').click(); });
+    // ---- Dollars Received off: no exact dollars on the expense form ----
+    for (const off of [false, true]) {
+      global.DROFF = off;
+      await page.evaluate(() => expensesModal()); await page.waitForTimeout(700);
+      const has = await page.evaluate(() => !!document.querySelector('#xUsd'));
+      t.push([vp.tag + ': Dollars Received ' + (off ? 'off' : 'on') + ': exact dollars on the expense form ' + (has ? 'shown' : 'hidden'), has === !off]);
+      await page.evaluate(() => closeModal()); await page.waitForTimeout(200);
+    }
+    global.DROFF = false;
+    // ---- Links: the page fades while it travels and comes back once, in place ----
+    await page.evaluate(R => goTo('region', R), R); await page.waitForTimeout(400);
+    const vj = await page.evaluate(async () => { const p = gsGoPlace({ season: STATE.activeSeason, region: STATE.regions[0].regionId, event: 'ev_k' }); const during = document.documentElement.classList.contains('nav-jump'); await p; return during; });
+    await page.waitForTimeout(200);
+    t.push([vp.tag + ': a place link fades the page while it moves (' + vj + '), then shows it', vj && !(await page.evaluate(() => document.documentElement.classList.contains('nav-jump'))) && await page.evaluate(() => CUR_LOC === 'ev_k')]);
+    await page.evaluate(R => goTo('region', R), R); await page.waitForTimeout(300);
+    await page.evaluate(() => { location.hash = '#inst=so1@ev_k'; }); await page.waitForTimeout(1500);
+    const ij = await page.evaluate(() => ({ veil: document.documentElement.classList.contains('nav-jump'), at: CUR_LOC, open: !!document.querySelector('#log .log-item.open') }));
+    t.push([vp.tag + ': a transaction link lands on it, opened, page shown (' + JSON.stringify(ij) + ')', !ij.veil && ij.at === 'ev_k' && ij.open]);
+    // ---- Regional Inventory Lead: its season's regions, nothing above ----
+    global.RIL = { role: 'coordinator', invLead: true, logistics: true, inventoryOnly: true, hideMoney: true, lockedRegion: '' };
+    await page.evaluate(() => { CUR_LEVEL = 'season'; return pull(); }); await page.waitForTimeout(600);
+    const ril = await page.evaluate(() => { const sel = document.querySelector('#locTabs [data-act="slregion"]');
+      return { level: CUR_LEVEL, season: !!document.querySelector('#locTabs [data-act="slseason"]'), opts: sel ? [...sel.options].map(o => o.value) : null, logi: document.documentElement.classList.contains('logi') }; });
+    t.push([vp.tag + ': Regional Inventory Lead lands on a region, no season page, no New region (' + JSON.stringify(ril) + ')', ril.level === 'region' && !ril.season && ril.opts && ril.opts.length >= 1 && !ril.opts.includes('__new') && !ril.opts.includes('') && ril.logi]);
+    await page.screenshot({ path: SHOT + '/b470-ril-' + vp.tag + '.png' });
+    global.RIL = null;
     t.push([vp.tag + ': no page errors (' + errors.join(' | ') + ')', !errors.length]);
     await page.close();
   }
