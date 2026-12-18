@@ -120,8 +120,9 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
     await ask({ action: 'peopleAdd', email, name: email.split('@')[0], role, placeId });
   session('Snew', 'new@x.com'); session('Sno', 'no@x.com'); session('Ssel', 'sel@x.com'); session('Sel2', 'el2@x.com'); session('Sfin', 'fin@x.com');
   const meOf = async tok => (await ask({ action: 'me' }, tok)).result || {};
-  t.push(['b355: a new Regional Lead is asked on first sign-in', (await meOf('Snew')).sheetsAsk === true]);
-  t.push(['b355: …a new Seasonal Lead too', (await meOf('Sno')).sheetsAsk === true]);
+  // b472 (Gita, 19 Dec): nobody is asked any more; access starts only from the Spreadsheets window.
+  t.push(['b472: a new Regional Lead is not asked on first sign-in, and has no file', (await meOf('Snew')).sheetsAsk === false && (await meOf('Snew')).sheetsOpt === 'none']);
+  t.push(['b472: …nor a new Seasonal Lead', (await meOf('Sno')).sheetsAsk === false]);
   t.push(['b355: a Seller is never asked', (await meOf('Ssel')).sheetsAsk === false]);
   t.push(['b355: an Event Lead is not asked (Gita: leave them out for now)', (await meOf('Sel2')).sheetsAsk === false]);
   t.push(['b355: someone given access before is not asked, and keeps every file', (await meOf('Sfin')).sheetsAsk === false && (await meOf('Sfin')).sheetsOpt === 'all']);

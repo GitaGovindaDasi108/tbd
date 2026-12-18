@@ -39,7 +39,7 @@ const PREF_KEYS = ['bookOrder', 'bookOrderPhone', 'finSaved', 'contact', 'stockO
 const GOOGLE_KEYS = 'https://www.googleapis.com/oauth2/v3/certs';
 const GOOGLE_ISSUERS = ['accounts.google.com', 'https://accounts.google.com'];
 
-export function makeAuth({ exec, clientId, adminEmails, fetchImpl, now, certsUrl }) {
+export function makeAuth({ exec, clientId, adminEmails, fetchImpl, now, certsUrl, practice }) {
   now = now || (() => Date.now());
   exec('CREATE TABLE IF NOT EXISTS session (token TEXT PRIMARY KEY, email TEXT NOT NULL, exp INTEGER NOT NULL, made INTEGER NOT NULL)');
   exec('CREATE TABLE IF NOT EXISTS admin (email TEXT PRIMARY KEY, name TEXT NOT NULL, addedBy TEXT NOT NULL, addedAt INTEGER NOT NULL)');
@@ -58,7 +58,13 @@ export function makeAuth({ exec, clientId, adminEmails, fetchImpl, now, certsUrl
   exec('DELETE FROM admin');
   // (A function on the practice server: its owners are the live server's, b231.)
   const owners = () => String((typeof adminEmails === 'function' ? adminEmails() : adminEmails) || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
-  const grantsOf = email => exec('SELECT id, email, role, placeId, addedBy, addedAt FROM grant_ WHERE email = ? ORDER BY addedAt', String(email || '').toLowerCase());
+  /* Practice Only Access (b472, Gita 19 Dec: "I need a Practice Only Access for a group of trainees"): a role
+     whose id starts gP_ works in the practice space only. The live app keeps it (so the practice copy brings it
+     over, and it can be removed) but never lets it in or counts it. */
+  const isPracticeOnly = g => String((g && g.id) || '').indexOf('gP_') === 0;
+  const realGrant = g => !!practice || !isPracticeOnly(g);
+  const grantsAll = email => exec('SELECT id, email, role, placeId, addedBy, addedAt FROM grant_ WHERE email = ? ORDER BY addedAt', String(email || '').toLowerCase());
+  const grantsOf = email => grantsAll(email).filter(realGrant);
   const isOwner = email => owners().indexOf(String(email || '').toLowerCase()) >= 0;
   /* Universal: an owner, or holding the Universal role. (Never closes.) */
   const isAdmin = email => {
@@ -73,6 +79,8 @@ export function makeAuth({ exec, clientId, adminEmails, fetchImpl, now, certsUrl
   /* May sign in at all: Universal, or any role (even one whose place is closed:
      the app then says so, rather than asking them to sign in again). */
   const mayEnter = email => isAdmin(email) || grantsOf(email).length > 0;
+  const allGrantsAny = () => exec('SELECT g.id, g.email, g.role, g.placeId, g.addedBy, g.addedAt, p.name, p.googleName FROM grant_ g LEFT JOIN person p ON p.email = g.email ORDER BY g.addedAt')
+    .map(g => Object.assign(g, { practiceOnly: isPracticeOnly(g) }));
   const EMAIL = /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/;
 
   let keys = null, keysAt = 0;
@@ -125,6 +133,7 @@ export function makeAuth({ exec, clientId, adminEmails, fetchImpl, now, certsUrl
         else if (isOwner(email)) exec('INSERT INTO person (email, name, googleName, addedBy, addedAt) VALUES (?, ?, ?, ?, ?)', email, '', who.name, 'owner', now());
       }
       if (!mayEnter(email)) {
+        if (!practice && grantsAll(email).some(isPracticeOnly)) return { practiceOnly: true, email, name: who.name };
         const had = exec('SELECT status FROM access_request WHERE email = ?', email)[0];
         if (had && had.status === 'declined') return { declined: true, email };
         if (!had) exec('INSERT INTO access_request (email, name, at, status) VALUES (?, ?, ?, ?)', email, who.name || email, now(), 'pending');
@@ -278,14 +287,15 @@ export function makeAuth({ exec, clientId, adminEmails, fetchImpl, now, certsUrl
       exec('INSERT INTO pref (email, key, value, at) VALUES (?, ?, ?, ?)', email, key, text, now());
     },
     /* Give a role. The rules (who may give what, where) are checked by the caller. */
-    addGrant(me, email, name, role, placeId) {
+    addGrant(me, email, name, role, placeId, practiceOnly) {
       email = String(email || '').trim().toLowerCase();
       if (!EMAIL.test(email)) throw new Error('Enter a full email address, like name@gmail.com.');
-      if (grantsOf(email).some(g => g.role === role && g.placeId === String(placeId || '')) || ((role === 'U' || role === 'AD') && isOwner(email)))
-        throw new Error('They already have that role there.');
+      practiceOnly = !!practiceOnly && !practice;
+      if (grantsAll(email).some(g => g.role === role && g.placeId === String(placeId || '') && isPracticeOnly(g) === practiceOnly) || ((role === 'U' || role === 'AD') && isOwner(email)))
+        throw new Error(practiceOnly ? 'They already have that role there in practice.' : 'They already have that role there.');
       const req = exec('SELECT name FROM access_request WHERE email = ?', email)[0];
       ensurePerson(email, String(name || (req && req.name) || ''), me);
-      const id = role === 'U' ? 'gU_' + email : newId();
+      const id = practiceOnly ? 'gP_' + newId() : role === 'U' ? 'gU_' + email : newId();
       exec('INSERT INTO grant_ (id, email, role, placeId, addedBy, addedAt) VALUES (?, ?, ?, ?, ?, ?)', id, email, role, String(placeId || ''), me, now());
       exec('DELETE FROM access_request WHERE email = ?', email);
       return id;
@@ -327,9 +337,10 @@ export function makeAuth({ exec, clientId, adminEmails, fetchImpl, now, certsUrl
       });
       exec('DELETE FROM access_request WHERE email = ?', email);
     },
-    allGrants() {
-      return exec('SELECT g.id, g.email, g.role, g.placeId, g.addedBy, g.addedAt, p.name, p.googleName FROM grant_ g LEFT JOIN person p ON p.email = g.email ORDER BY g.addedAt');
-    },
+    allGrants() { return allGrantsAny().filter(realGrant); },
+    // Practice-only roles too (b472), marked: for the People list and the practice space's own check.
+    allGrantsAny,
+    isPracticeOnly,
     requests() {
       return exec("SELECT email, name, at FROM access_request WHERE status = 'pending' ORDER BY at").map(r => ({
         email: r.email, name: r.name, at: new Date(Number(r.at)).toISOString() }));

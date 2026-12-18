@@ -3424,6 +3424,8 @@ var SELLER_ACTIONS = {
   settle:1, deliver:1, markPaid:1, instPay:1,
   // The sales team counts the money and answers the gaps (b359, checked inside).
   reconPay:1, reconFix:1, reconFileDel:1,
+  // b472: the notes and finish, for the person in charge of reconciling (checked in assertAllowed_).
+  reconNote:1,
   // Requests for more stock, up the hierarchy only (b382, checked inside).
   stockRequest:1, stockRequestSet:1,
   // Installments and payment reminders on a sale still owed (b455, checked inside).
@@ -3661,6 +3663,10 @@ function assertAllowed_(who, action, params) {
            (who.inventory && INVENTORY_ACTIONS[action]);
   if (!ok) throw new Error('That action is not available on this link.');
   if (SELLER_OWN_ON_ && who.role === 'seller' && !who.eventLead && SELLER_OWN_[action]) assertSellerOwns_(who, params);
+  if (action === 'reconNote' && who.role === 'seller' && !who.eventLead) {
+    var rnOwner = reconOwnerOf_(String(params.location || ''));
+    if (!(rnOwner && _meEmail && rnOwner.email === _meEmail)) throw new Error('Only the person in charge of reconciling here can finish it.');
+  }
   /* Set Opening Stock (b376): a region of their own, one of their events, or
      a Season Lead's own season. Never the whole tour or Global Level. */
   if (action === 'openStock') {
@@ -10200,12 +10206,40 @@ function autoCloseFind_(ids) {
     var o = outstandingAt_([id]); if (o.owed || o.undelivered || o.counts || o.recon) return false;
     if (reqs.some(function (r) { return r.status === 'open' && r.location === id; })) return false;
     if (hands.some(function (h) { return h.location === id && (h.status === 'waiting' || (h.flag === 'mismatch' && h.status !== 'declined')); })) return false;
-    var sold = sales.some(function (x) { return String(x.location) === id && String(x.type) !== 'PREORDER'; });
-    var mine = rec.filter(function (r) { return r.location === id; });
-    if (sold && !mine.some(function (r) { return r.kind === 'pay'; })) return false;   // its money never counted
-    if (!sold && !mine.length && !stockEverAt_(id)) return false;                       // nothing ever happened there
+    /* b472 (Gita 19 Dec: "Under the new rules for closing events, Madurai should be closed"): payments
+       reconciled = nothing owed and no money gap left (above), not a Reconcile count, which older events never had. */
+    var sold = sales.some(function (x) { return String(x.location) === id; });
+    if (!sold && !rec.some(function (r) { return r.location === id; }) && !stockEverAt_(id)) return false;   // nothing ever happened there
     return true;
   });
+}
+/* b472 (Gita 19 Dec): a region closes by itself too, once every event in it is closed and its own warehouse and
+   sub-warehouses are as finished as an event must be. */
+function autoCloseRegions_(regionIds) {
+  var want = {}; (regionIds || []).forEach(function (id) { if (id) want[String(id)] = 1; });
+  var regs = objectsOf_('_regions').filter(function (r) { return r && want[String(r.regionId)] && !r.closedAt && String(r.regionId) !== HQ_REGION; });
+  if (!regs.length) return [];
+  var evs = objectsOf_('_events'), map = loadInvMap_(), ships = shipmentsAll_(), reqs = stockReqsAll_(), hands = handoversAll_();
+  var holders = dbHas_('_holders') ? objectsOf_('_holders') : [];
+  return regs.filter(function (r) {
+    var rid = String(r.regionId), mine = evs.filter(function (e) { return String(e.regionId) === rid; });
+    if (!mine.length || mine.some(function (e) { return !e.closedAt; })) return false;
+    var locs = [String(r.whLoc)].concat(holders.filter(function (h) { return String(h.regionId) === rid; }).map(function (h) { return String(h.holderId); }));
+    for (var k in map) if ((Number(map[k]) || 0) > 0 && locs.indexOf(k.split('||')[0]) >= 0) return false;
+    if (ships.some(function (x) { return x.status !== 'ARRIVED' && (x.toRegion === rid || x.fromRegion === rid); })) return false;
+    var o = outstandingAt_(locs.concat(mine.map(function (e) { return String(e.eventId); })));
+    if (o.owed || o.undelivered || o.counts || o.recon) return false;
+    if (reqs.some(function (q) { return q.status === 'open' && (locs.indexOf(q.location) >= 0 || q.toRegion === rid); })) return false;
+    if (hands.some(function (h) { return locs.indexOf(h.location) >= 0 && (h.status === 'waiting' || (h.flag === 'mismatch' && h.status !== 'declined')); })) return false;
+    return true;
+  }).map(function (r) { return String(r.regionId); });
+}
+/* The hourly look over this season: its open events, then its regions (an event closed now counts at once). */
+function autoCloseSweep_() {
+  var sid = activeSeasonId_(), regs = objectsOf_('_regions').filter(function (r) { return r && String(r.seasonId) === String(sid) && !r.closedAt; });
+  var rids = {}; regs.forEach(function (r) { rids[String(r.regionId)] = 1; });
+  var evIds = objectsOf_('_events').filter(function (e) { return e && rids[String(e.regionId)] && !e.closedAt; }).map(function (e) { return String(e.eventId); });
+  return { events: autoCloseFind_(evIds), regions: Object.keys(rids) };
 }
 /* The events an action touched (its places, its moves, the sale it named), to check for closing. */
 function autoCloseCands_(p) {

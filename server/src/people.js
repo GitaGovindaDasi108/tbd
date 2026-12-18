@@ -250,6 +250,10 @@ export function sheetOpt(pref, firstGrantAt, askFrom, owner) {
 const optHas = (opt, id) => opt === 'all' || (Array.isArray(opt) && opt.indexOf(String(id)) >= 0);
 /** Should this person be asked the question now? */
 export function sheetAsk(grants, pref, firstGrantAt, askFrom, owner) {
+  /* b472 (Gita, 19 Dec 03:55 IST): "don't give anyone spreadsheet access until they get curious enough to click
+     the Spreadsheet button": nobody is asked on signing in any more; the Spreadsheets window still activates them. */
+  return false;
+  // eslint-disable-next-line no-unreachable
   if (owner || !seesSheets(grants)) return false;
   if (pref === 'yes' || pref === 'no' || (pref && Array.isArray(pref.pick))) return false;
   return sheetOpt(pref, firstGrantAt, askFrom, owner) === 'none';
@@ -311,7 +315,12 @@ export function sheetsMapFor(P, grants, map) {
    but not change · n no. Universal can change it for a whole level (a role),
    and for one person (an override that wins over their roles). It is kept
    now; the app follows it once Stage 2 enforces every rule. */
-export const PERM_ROLES = ['S', 'EL', 'RL', 'RA', 'SL', 'SA', 'AS', 'F', 'FA', 'U', 'IN'];
+/* The def strings below follow PERM_DEF_ROLES. b472 (Gita, 19 Dec 03:48 IST: "The regional inventory lead
+   position doesn't exist anywhere"): Regional Inventory Lead and Logistics join the table, starting from the
+   Inventory column, and the columns follow the hierarchy (lowest first). */
+const PERM_DEF_ROLES = ['S', 'EL', 'RL', 'RA', 'SL', 'SA', 'AS', 'F', 'FA', 'U', 'IN'];
+const PERM_DEF_FROM = { RI: 'IN', LL: 'IN' };
+export const PERM_ROLES = ['S', 'EL', 'IN', 'RL', 'RA', 'RI', 'SL', 'SA', 'AS', 'F', 'FA', 'LL', 'U'];
 export const PERM_CAPS = [
   { group: "Selling", key: "sell_books_take_pre_orders_r", label: "Sell books, take pre-orders, record donations", def: "yyyvyvyvvyn" },
   { group: "Selling", key: "edit_or_delete_a_sale", label: "Edit or delete a sale", def: "oyynynynnyn" },
@@ -360,7 +369,7 @@ export const PERM_CAPS = [
 export const PERM_VALUES = ['y', 'o', 'v', 'n'];
 export function permDefaults() {
   const out = {};
-  PERM_CAPS.forEach(c => { out[c.key] = {}; PERM_ROLES.forEach((r, i) => { out[c.key][r] = c.def[i]; }); });
+  PERM_CAPS.forEach(c => { out[c.key] = {}; PERM_ROLES.forEach(r => { out[c.key][r] = c.def[PERM_DEF_ROLES.indexOf(PERM_DEF_FROM[r] || r)]; }); });
   return out;
 }
 /* Only known rows, roles and values are kept; anything else is dropped. */
