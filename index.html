@@ -109,6 +109,9 @@ header.masthead{
 .nt-body{display:flex;flex-direction:column;gap:14px}
 .nt-sec{min-width:0}
 /* b467 (Gita): each notifications section sits in its own container box. */
+.gs-flash{outline:3px solid #1F5F8B;outline-offset:2px;transition:outline-color .6s}
+.nt-jump{font-size:13px;line-height:1.7;color:var(--muted)}
+.nt-jump a{color:#1F5F8B;text-decoration:underline;white-space:nowrap}
 .nt-body > .nt-sec{border:1px solid #E3D6BF;border-radius:12px;padding:10px 10px 6px;background:#FDFAF4}
 .nt-h{font-weight:700;font-size:13px;letter-spacing:.02em;text-transform:uppercase;color:#6B5A44;margin:0 0 6px}
 .nt-n{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:#8A7B66;color:#fff;font-size:11px;text-align:center;line-height:18px;margin-left:4px;box-sizing:border-box}
@@ -186,6 +189,10 @@ header.masthead{
 .nt-grp.nt-here>summary{box-shadow:0 0 0 2px #1F5F8B inset}
 .st-open{color:#B26A00}.st-sent{color:#2E8065}.st-declined,.st-withdrawn{color:#8A7B66}
 .sq-list{max-height:min(46vh,380px);overflow:auto;border:1px solid #EADFCB;border-radius:10px;margin-top:6px}
+/* b468 (Gita): the search sits in the same box as the books. */
+.sq-box{border:1px solid #EADFCB;border-radius:10px;margin-top:6px;overflow:hidden;background:#fff}
+.sq-box > .sq-find{border:0;border-bottom:1px solid #EADFCB;border-radius:0;display:block;box-sizing:border-box}
+.sq-box > .sq-list{border:0;border-radius:0;margin-top:0}
 .sq-row{display:flex;align-items:center;gap:10px;padding:6px 10px;border-bottom:1px solid #F1E9DA;min-width:0}
 .sq-row:last-child{border-bottom:0}.sq-row[hidden]{display:none}
 .lang-sub{font-size:12px;font-weight:600;color:var(--plum);padding:6px 10px 2px 14px}.lang-sub[hidden]{display:none}
@@ -1015,14 +1022,10 @@ body.busy #busyBar{opacity:1}
 .bx-mn{margin-top:6px}
 .bx-adds{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
 .bx-sum{border-top:1px solid var(--line);padding-top:8px;font-size:13.5px}
-.bx-stock{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:10px;background:#fafafa}
-.bx-sl{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;font-size:13px;padding:3px 0;border-top:1px dashed var(--line)}
-.bx-stock .cash-sub + .bx-sl{border-top:0}
-.bx-stock .cash-sub{margin-top:0;border-top:0;padding-top:0}
+.bx-have{font-size:12px;color:var(--muted);margin-top:3px;min-height:15px}
+.bx-mhave{grid-column:1 / -1;margin-top:-2px}
+.bx-have .bx-neg{color:#c0392b}
 .bx-mline > select,.bx-mline > input{box-sizing:border-box;height:36px;min-height:0}   /* b467: lines up with the roomier drop-down beside it */
-.bx-sn{min-width:0;overflow-wrap:anywhere}
-.bx-sq{color:var(--muted);white-space:nowrap}
-.bx-over .bx-sq b{color:#c0392b}
 .bx-labels{margin-top:8px}
 .bx-lab{font-size:13px;padding:4px 0;border-bottom:1px dashed var(--line);overflow-wrap:anywhere}
 .sh-boxes{font-size:12px;color:var(--muted);margin:4px 0;overflow-wrap:anywhere}
@@ -3148,7 +3151,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b467</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b468</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -3269,6 +3272,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
         <button class="btn btn-ghost btn-xs tl-btn no-edit" data-act="xfer" hidden title="Move books from here to another place">⇄ Transfer Existing Stock</button>
         <button class="btn btn-ghost btn-xs tl-btn tl-split no-edit" data-act="splitwh" hidden title="Split this warehouse's stock into sub-warehouses, each kept by a devotee">+ Sub-Warehouse</button>
         <button class="btn btn-gold btn-sm qr-btn" data-act="qr">📱 Digital Payment QRs</button>
+        <button class="btn btn-ghost btn-xs tl-btn tl-recon no-edit" data-act="reconcile" hidden title="Count the books and money here">🧮 Reconcile</button>
         <button class="btn btn-gold btn-sm sec-rep" data-act="report" data-part="inventory"
           title="Copy the shelf for WhatsApp">📋</button></h2>
       <div class="body"><div class="inv-filter no-edit" id="invFilter" hidden></div><div class="inv-grid" id="invGrid"></div><div id="invMulti"></div></div>
@@ -5901,6 +5905,7 @@ function outboxDone(opId){ outboxSave(outboxLoad().filter(x=>x.opId!==opId)); }
 const NOTE_ON = PRACTICE;
 let NOTES = { items:[], mail:'', push:'', at:0, busy:false, err:'' };
 const NOTE_KINDS = {
+  instmon:['💳','Payment plan to monitor'],   // b468
   stock:['📦','Stock requested'], fulfil:['🤝','Pre-order to fulfill'], claim:['💸','Reimbursement claim'], signin:['🙋','Sign-in request'],
   pay:['💰','Payments owed'], pre:['📘','Pre-orders to deliver'], change:['🪙','Change we owe'], count:['🔢','Counts to look into'],
   transit:['🚚','Books in transit'], cash:['💵','Cash handed to you'],
@@ -5954,10 +5959,12 @@ function noteItemHTML(n, fresh){
      It should take me immediately to the part of the app that can fulfill the request. So really, I should
      have Fulfill, Deny, Modify and that's it." Modify only where there is something to change. */
   const B = (cls, act, label) => `<button type="button" class="btn ${cls} btn-xs" data-act="${act}" data-key="${esc(n.key)}">${label}</button>`;
-  const acts = n.kind==='stock' ? (n.items && !isSeller() ? B('btn-primary','streqfill','Fulfill') : '') + B('btn-ghost','ntdeny','Deny') + (n.items ? B('btn-ghost','streqmod','Modify') : '')
+  // b468 (Gita, 18 Dec 22:06 IST): "a delegate button on all items within requests that have a 'Delegate' tab".
+  const acts = n.kind==='stock' ? (n.items && !isSeller() ? B('btn-primary','streqfill','Fulfill') : '') + B('btn-ghost','ntdeny','Deny') + (n.items ? B('btn-ghost','streqmod','Modify') : '') + B('btn-ghost','streqdel','Delegate')
     : n.kind==='claim' ? B('btn-primary','ntfill','Fulfill') + B('btn-ghost','ntdeny','Deny') + B('btn-ghost','ntmod','Modify')
     : n.kind==='fulfil' || n.kind==='signin' ? B('btn-primary','ntfill','Fulfill') + B('btn-ghost','ntdeny','Deny')
     : n.kind==='support' ? B('btn-primary','supsolve','Mark Solved') + B('btn-ghost','ntpass','Delegate')   // b460: a conversation, not Fulfill/Deny
+    : n.kind==='instmon' ? `<button type="button" class="btn btn-ghost btn-xs" data-act="instgo" data-id="${esc(n.id)}" data-loc="${esc(n.loc||'')}">Open the sale ›</button>` + B('btn-ghost','instdel','Delegate')
     : `<button type="button" class="btn btn-ghost btn-xs" ${noteGoAttrs(n)}>Go ›</button>`;
   const lines = n.kind==='support' && n.chat ? [] : Array.isArray(n.lines) ? n.lines : [];
   const chat = n.kind==='support' && n.chat ? helpContactHTML(n) + helpChatHTML(n.chat) + helpReplyHTML(n.id) + (n.lines||[]).filter(l=>!/^“/.test(l)).map(l=>`<div class="nt-li nt-meta">${esc(l)}</div>`).join('') : '';
@@ -6063,7 +6070,7 @@ function stockReqLine(r){       // b432: one book per line
    for help cases, but you can make it for all of requests."): Requests for you has the same three tabs.
    Active = what waits on you now; Resolved = stock requests asked of you that are answered (sent, declined,
    fulfilled or withdrawn) and calls for help that are closed; Delegated = calls for help you passed on. */
-const RQ_TABS = [['active','Active'],['resolved','Resolved'],['delegated','Delegated']];
+const RQ_TABS = [['active','Active'],['delegated','Delegated'],['resolved','Resolved']];   // b468: Resolved after Delegated
 async function reqHelpLoad(){
   if(!supportOn() || NOTES.rqHelpBusy) return;
   NOTES.rqHelpBusy = true;
@@ -6074,18 +6081,33 @@ async function reqHelpLoad(){
 function reqsAskedDone(){
   const me = String((ME && ME.email) || '').toLowerCase();
   const mine = new Set(isAdmin() ? [HQ_REGION] : (STATE && STATE.role==='coordinator') ? regionsList().map(r=>r.regionId) : []);
-  return (STATE && STATE.stockReqs || []).filter(r=>r && r.status!=='open' && (r.toPerson ? String(r.toPerson).toLowerCase()===me : mine.has(r.toRegion)))
+  const del = r => !!me && String(r.passedBy||'').toLowerCase().split(',').includes(me);   // b468: one you delegated, now answered
+  return (STATE && STATE.stockReqs || []).filter(r=>r && r.status!=='open' && (del(r) || (r.toPerson ? String(r.toPerson).toLowerCase()===me : mine.has(r.toRegion))))
     .map(r=>({ id:r.id, status:r.status, at: new Date(r.answeredAt || r.ts || 0).getTime() || 0, by: r.by || locName(r.location),
       books: Object.keys(r.items||{}).reduce((t,b)=>t+(Number(r.items[b])||0), 0), r }));
 }
 /* b467 (Gita, 18 Dec): "Help and requests should be two separate sections, each in its own container box,
    each with Active / Resolved / Delegated." mode 'req' = stock requests asked of you; mode 'help' = calls for help. */
+function reqsDelegated(){
+  const me = String((ME && ME.email) || '').toLowerCase(); if(!me) return [];
+  const mine = r => String(r.passedBy||'').toLowerCase().split(',').includes(me);
+  const out = [];
+  (STATE && STATE.stockReqs || []).filter(r=>r && r.status==='open' && mine(r)).forEach(r=>{
+    const n = Object.keys(r.items||{}).reduce((t,b)=>t+(Number(r.items[b])||0), 0);
+    out.push({icon:'📦', text:(r.by || locName(r.location)) + ' requested ' + (n ? n + (n===1?' Book':' Books') : 'more books'), meta:'Delegated to ' + (r.toName || 'someone')}); });
+  (STATE && STATE.instPlans || []).filter(p=>p && !p.stopped && mine(p)).forEach(p=>{
+    const s = (STATE.sales||[]).find(x=>x.saleId===p.id || x.bundle===p.id) || {};
+    out.push({icon:'💳', text:'Payment plan for ' + (s.name || 'a buyer'), meta:'Delegated to ' + (p.contact || 'someone')}); });
+  return out;
+}
 function reqTabsHTML(reqs, fresh, mode){
   const help = mode==='help', key = help ? 'hpTab' : 'rqTab';
   const tab = RQ_TABS.some(t=>t[0]===NOTES[key]) ? NOTES[key] : 'active';
   const hall = help && HELPR.data ? helpReqsAll() : [];
   const done = help ? [] : reqsAskedDone(), helpDone = hall.filter(r=>r.side!=='asker' && hrTabOf(r)==='resolved'), passed = hall.filter(r=>hrTabOf(r)==='delegated');
-  const n = {active: reqs.length, resolved: done.length + helpDone.length, delegated: passed.length};
+  // b468: stock requests and payment plans you delegated (open ones; answered ones are under Resolved).
+  const rqDel = help ? [] : reqsDelegated();
+  const n = {active: reqs.length, resolved: done.length + helpDone.length, delegated: passed.length + rqDel.length};
   const loading = help && tab!=='active' && supportOn() && !HELPR.data;
   const looking = '<div class="hint sp-loading"><span class="spin-d"></span> Looking…</div>';
   let list = '';
@@ -6096,7 +6118,8 @@ function reqTabsHTML(reqs, fresh, mode){
       .concat(helpDone.map(r=>({at:r.answeredAt||r.at, html:helpReqItemHTML(r, false, false)})))
       .sort((a,b)=>b.at-a.at);
     list = rows.map(x=>x.html).join('') || (loading ? looking : '<div class="cash-empty">Nothing resolved yet.</div>');
-  }else list = passed.map(r=>helpReqItemHTML(r, false, true)).join('') || (loading ? looking : '<div class="cash-empty">You have not delegated anything.</div>');
+  }else list = rqDel.map(d=>`<div class="nt-li nt-rq-done"><span class="nt-ic" aria-hidden="true">${d.icon}</span><span class="nt-main"><span class="nt-text">${esc(d.text)}</span>
+        <span class="nt-meta">${esc(d.meta)}</span></span></div>`).join('') + passed.map(r=>helpReqItemHTML(r, false, true)).join('') || (loading ? looking : '<div class="cash-empty">You have not delegated anything.</div>');
   return `<div class="nt-tabs" role="tablist">${RQ_TABS.map(([k,l])=>`<button type="button" role="tab" class="nt-tab${tab===k?' on':''}" data-rqtab="${k}" data-rqm="${help?'help':'req'}" aria-selected="${tab===k}">${esc(l)}${n[k] && k!=='resolved'?' <span class="nt-n">'+n[k]+'</span>':''}</button>`).join('')}</div>${list}`;
 }
 const STREQ_WORDS = {open:'Waiting', sent:'Sent', declined:'Declined', withdrawn:'Withdrawn', done:'Fulfilled', solved:'Solved'};
@@ -6120,6 +6143,20 @@ function bellBodyDraw(){
     + myReqsHTML(fresh))
     // b460 (Gita 17 Dec): "Move notification settings to profile."
     + `<div class="nt-sec nt-mail"><div class="hint">Push and email for requests, your To Do and calls for help: choose them in <button type="button" class="linkish" data-act="notifset">Notifications</button>.</div></div>`;
+  /* b468 (Gita, 18 Dec 21:59 IST): "have clickable hyperlinks that take you to the specific notifications at the
+     top. Make them just plain text." One plain line of links, each jumping to its section. */
+  if(!loading){
+    const hs = [...body.querySelectorAll(':scope > .nt-sec')].filter(x=>x.querySelector(':scope > .nt-h'));
+    if(hs.length > 1){
+      const nav = document.createElement('div'); nav.className = 'nt-jump';
+      nav.innerHTML = hs.map((x, i)=>{ x.id = 'ntSec' + i; const h = x.querySelector(':scope > .nt-h'), n = h.querySelector('.nt-n');
+        const name = [...h.childNodes].filter(c=>c.nodeType===3).map(c=>c.textContent).join('').trim();
+        return `<a href="#" data-ntjump="${i}">${esc(name)}${n ? ' (' + esc(n.textContent.trim()) + ')' : ''}</a>`; }).join('<span aria-hidden="true"> · </span>');
+      body.insertBefore(nav, body.firstChild);
+      nav.addEventListener('click', e=>{ const l = e.target.closest('[data-ntjump]'); if(!l) return; e.preventDefault();
+        const t = document.getElementById('ntSec' + l.dataset.ntjump); if(t) t.scrollIntoView({block:'start', behavior:'smooth'}); });
+    }
+  }
   body.querySelectorAll('details[data-key]').forEach(d=>{ if(wasOpen.has(d.dataset.key)) d.open = true; if(d.dataset.key===NOTES.here) d.classList.add('nt-here'); });
   body.scrollTop = y;
   body.querySelectorAll('[data-ntab]').forEach(b=>b.addEventListener('click', ()=>{ NOTES.tab = b.dataset.ntab; bellBodyDraw(); }));
@@ -6306,8 +6343,14 @@ async function instFromHash(){
   const rid = ev ? ev.regionId : hd ? hd.regionId : ((STATE.allRegions||[]).concat(STATE.regions||[]).find(r=>r.whLoc===loc)||{}).regionId;
   const rg = (STATE.allRegions||[]).concat(STATE.regions||[]).find(r=>r.regionId===rid);
   try{ if(rg) await gsGoPlace({season: rg.seasonId || STATE.activeSeason, region: rg.regionId, event: ev ? loc : ''}); }catch(e){}
+  /* b468 (Gita, 18 Dec 21:59 IST): the link takes them to the transaction itself: its line in the Sales Log,
+     opened and shown. */
   const open = () => { const ms = (STATE.sales||[]).filter(s=>s.saleId===id || s.bundle===id); if(!ms.length) return false;
-    const isB = ms.some(s=>s.bundle===id); instNextModal(isB ? '' : id, isB ? id : ''); return true; };
+    const row = [...document.querySelectorAll('.log-item [data-id]')].find(b=>b.dataset.bundle===id || b.dataset.id===id);
+    const item = row && row.closest('.log-item'); if(!item) return false;
+    OPEN.add(row.dataset.id); item.classList.add('open', 'gs-flash');
+    setTimeout(()=>{ try{ item.scrollIntoView({block:'center', behavior:'smooth'}); }catch(e){} }, 50);
+    setTimeout(()=>item.classList.remove('gs-flash'), 2500); return true; };
   if(!open()) setTimeout(()=>{ open(); INST_GO = ''; }, 1500); else INST_GO = '';
 }
 function bellFromHash(){
@@ -6831,7 +6874,7 @@ function helpReqItemHTML(r, mine, passed){
    when it gets marked as resolved by one person in the other party, then it moves to the resolved tab."
    Active = open calls you are in (asked of you, or yours); Delegated = open calls you passed on;
    Resolved = every closed one (solved, answered, declined, withdrawn), whichever tab it came from. */
-const HR_TABS = [['active','Active'],['resolved','Resolved'],['delegated','Delegated']];
+const HR_TABS = [['active','Active'],['delegated','Delegated'],['resolved','Resolved']];   // b468
 function helpReqsAll(){
   const D = HELPR.data || {}, seen = new Set(), out = [];
   const add = (list, side) => (list||[]).forEach(r=>{ if(seen.has(r.id)) return; seen.add(r.id); out.push(Object.assign({side}, r)); });
@@ -6869,7 +6912,7 @@ document.addEventListener('toggle', e=>{
 }, true);
 const helpReqsAgain = () => { if(document.querySelector('.hr-body')) helpReqsLoad(); };
 /* Pass a support request on to someone else (b455). */
-async function supportPass(n){
+async function supportPass(n, send){
   await peopleDirLoad(); ppDatalist();
   const ov = document.createElement('div'); ov.className = 'overlay show sure-ov';
   ov.innerHTML = `<div class="modal" role="dialog">${mHead('Delegate this request')}<div class="m-body">
@@ -6886,8 +6929,9 @@ async function supportPass(n){
     const p = pdirFind(ov.querySelector('[data-pso]').value);
     if(!p){ ov.querySelector('[data-pserr]').textContent = 'Choose someone who uses the app.'; return; }
     b.disabled = true;
-    try{ await post({action:'supportSet', id:n.id, status:'passed', toPerson:p.email, answer:ov.querySelector('[data-psn]').value.trim(), opId:newOpId()});
-      ov.remove(); toast('Delegated to ' + p.name); if(n.key) noteGone(n.key); helpReqsAgain(); }
+    try{ if(send) await send(p, ov.querySelector('[data-psn]').value.trim());
+      else await post({action:'supportSet', id:n.id, status:'passed', toPerson:p.email, answer:ov.querySelector('[data-psn]').value.trim(), opId:newOpId()});
+      ov.remove(); toast('Delegated to ' + p.name); if(n.key) noteGone(n.key); if(send) notesPull(true); else helpReqsAgain(); }
     catch(err){ b.disabled = false; ov.querySelector('[data-pserr]').textContent = err.message || String(err); }
   });
 }
@@ -7281,8 +7325,8 @@ function stockReqModal(){
            : `<div class="hint">For <b>${esc(locName(loc0))}</b>. The person you ask is notified, and you are told when they send it.</div>`}
       <div class="field"><label>Ask</label><select id="sqTo" disabled><option value="">${hq ? 'Choose the place first' : 'Loading the people…'}</option></select></div>
       <div class="field"><label>How many of each book</label>
-        <input id="sqFind" class="al-search" type="search" placeholder="Search a title">
-        <div class="sq-list" id="sqList">${sqRows(books) || '<div class="cash-empty">No titles here yet: say what you need in the note.</div>'}</div></div>
+        <div class="sq-box"><input id="sqFind" class="al-search sq-find" type="search" placeholder="Search a title">
+        <div class="sq-list" id="sqList">${sqRows(books) || '<div class="cash-empty">No titles here yet: say what you need in the note.</div>'}</div></div></div>
       <div class="field"><label>Note (optional)</label><textarea id="sqNote" rows="2" placeholder="e.g. for Sunday's festival"></textarea></div>
       <div class="err" id="modalErr"></div>
     </div>
@@ -7764,7 +7808,7 @@ function renderAll(){
   try{ document.documentElement.classList.toggle('logi', isLogistics()); }catch(e){}
   undoBarShow();
   try{ bellDraw(); notesPull(); }catch(e){}
-  if(RECON_ON){ try{ reconBar(); }catch(e){} setTimeout(()=>{ try{ reconRemind(); }catch(e){} }, 400); }
+  if(RECON_ON){ try{ reconBar(); }catch(e){} /* b468 (Gita): Reconcile opens only when chosen; no pop-up by itself. */ }
   // The build number and the status light are for Universal; others see the light only when something is wrong (b234).
   document.body.classList.toggle('is-u', !!(STATE && isAdmin()));
   setTimeout(sectionViews, 0);
@@ -9657,6 +9701,9 @@ function renderInventory(){
   /* b428 (Gita, 16 Dec): "put a button on the warehouse itself at the regional level, Add Multiple
      Warehouses. Allow the user to split the stock into multiple sub-warehouses by name." Practice. */
   { const sp = $('#invHeading .tl-split'); if(sp) sp.hidden = true; }   // b467: in Location Admin now
+  /* b468 (Gita, 18 Dec 21:59 IST): "the reconcile event/region button needs to be on the page itself. In the top of
+     event inventory or regional inventory, to the right of QR payments. (You can also reconcile a region.)" */
+  { const rb = $('#invHeading .tl-recon'); if(rb) rb.hidden = !(RECON_ON && STATE && !isHQ() && (CUR_LEVEL==='event' || (CUR_LEVEL==='region' && CUR_LOC))); }
   const s=scopedSales();
   const allSales=STATE.sales||[];
   let h='';
@@ -14363,7 +14410,11 @@ const CLOSE_CHECKS = {
     'Has that destination been logged in the system?'
   ]
 };
+/* b468 (Gita, 18 Dec 21:59 IST): "let's remove the checklist to close a region or an event or season. This
+   reconcile function is replacing that." Practice first. */
+const CLOSE_CHECKS_OFF = PRACTICE;
 function closeChecklist(kind){
+  if(CLOSE_CHECKS_OFF) return '';
   const list = CLOSE_CHECKS[kind] || [];
   return `
     <div class="cash-sub">Before closing</div>
@@ -14785,7 +14836,7 @@ function ccWire(loc){
 function reconTransfer(loc, dest, counts){
   const fill = {}; Object.keys(counts||{}).forEach(b=>{ if(counts[b] > 0) fill[b] = counts[b]; });
   if(!Object.keys(fill).length){ toast('Nothing was counted to send.'); return; }
-  transferStockModal({fromLoc:loc, toLoc:dest || '', fill, fillWhy:'recon'});
+  transferStockModal({fromLoc:loc, toLoc:dest || '', fill, fillWhy:'recon', cap: Object.assign({}, counts||{})});
 }
 /* b464 (Gita, 18 Dec): "For the reconcile protocol ... there should be a record of how many books were
    transferred back to the warehouse or transferred to the next event." Every transfer out of this place,
@@ -29437,7 +29488,7 @@ function boxEditor(el, rows, books, onChange, stockOf){
       return `<div class="bx-row" data-i="${i}">${head}
         <div class="bx-grid">
           <div class="field"><label>Book type</label><select class="bx-kind" data-i="${i}">${['big','aotm','other'].filter(k=>kinds.includes(k) || k===r.kind).map(k=>`<option value="${k}" ${k===r.kind?'selected':''}>${BOX_KIND[k]}</option>`).join('')}</select></div>
-          <div class="field"><label>Title</label><select class="bx-book" data-i="${i}">${opt(list, r.b)}</select></div>
+          <div class="field"><label>Title</label><select class="bx-book" data-i="${i}">${opt(list, r.b)}</select>${stockOf ? `<div class="bx-have" data-b="${esc(r.b||'')}">${haveHTML(r.b)}</div>` : ''}</div>
           <div class="field"><label>Number of boxes</label><input class="bx-n" data-i="${i}" type="number" min="0" step="1" inputmode="numeric" placeholder="0" value="${esc(r.n)}"></div>
           <div class="field"><label>Books per box</label><input class="bx-per" data-i="${i}" type="number" min="0" step="1" inputmode="numeric" value="${fixed ? BOX_STD[r.kind] : esc(r.per)}" ${fixed?'disabled':''}></div>
         </div>
@@ -29448,7 +29499,8 @@ function boxEditor(el, rows, books, onChange, stockOf){
       <div class="bx-mix">${r.items.map((it,j)=>`<div class="bx-mline">
         <select class="bx-mb" data-i="${i}" data-j="${j}">${opt(books, it.b)}</select>
         <input class="bx-mq" data-i="${i}" data-j="${j}" type="number" min="0" step="1" inputmode="numeric" placeholder="0" value="${esc(it.q)}" aria-label="Number in the box">
-        ${r.items.length>1 ? `<button type="button" class="sp-x bx-mdel" data-i="${i}" data-j="${j}" aria-label="Remove">✕</button>` : '<span></span>'}</div>`).join('')}
+        ${r.items.length>1 ? `<button type="button" class="sp-x bx-mdel" data-i="${i}" data-j="${j}" aria-label="Remove">✕</button>` : '<span></span>'}
+        ${stockOf ? `<div class="bx-have bx-mhave" data-b="${esc(it.b||'')}">${haveHTML(it.b)}</div>` : ''}</div>`).join('')}
         <button type="button" class="btn btn-ghost btn-xs bx-madd" data-i="${i}">＋ Add another title to this box</button></div>
       <div class="field bx-mn"><label>Number of boxes like this</label><input class="bx-n" data-i="${i}" type="number" min="0" step="1" inputmode="numeric" value="${esc(r.n)}"></div>
       <div class="bx-res">${boxN(r)} box${boxN(r)===1?'':'es'} · <b>${boxBooks(r)} book${boxBooks(r)===1?'':'s'}</b></div></div>`;
@@ -29462,17 +29514,15 @@ function boxEditor(el, rows, books, onChange, stockOf){
       ${nums.length ? `<div class="bx-labels"><div class="cash-sub">Box Labels</div>${nums.map(x=>`<div class="bx-lab">${esc(boxLineText(x, boxNameOf))}</div>`).join('')}
         <div class="hint">Please visibly label each box with the number shown.</div></div>` : ''}`;
   }
-  /* b467 (Gita): "Boxes protocol for transferring should still show me the stock
-     that I have to ship." Each title: in stock, in boxes so far, still to box. */
-  function stockHTML(){
-    if(!stockOf) return '';
-    const t = boxTotals(rows);
-    const lines = books.map(b=>{ const have = stockOf(b.id)||0, inBox = t[b.id]||0, left = have - inBox;
-      return `<div class="bx-sl${left<0?' bx-over':''}"><span class="bx-sn">${esc(nm(b))}</span><span class="bx-sq">${have} in stock · ${inBox} in boxes · <b>${left<0 ? (-left) + ' too many' : left + ' left'}</b></span></div>`; });
-    return lines.length ? `<div class="cash-sub">Stock to ship</div>${lines.join('')}` : '';
+  /* b468 (Gita, 18 Dec 21:59 IST): "Instead of showing total stock for everything in the origin when shipping by
+     box, when I choose a book to put in boxes, show me how many books are there. Remove the full breakdown." */
+  function haveHTML(id){
+    if(!stockOf || !id) return '';
+    const have = stockOf(id)||0, left = have - (boxTotals(rows)[id]||0);
+    return `${have} here · <b class="${left<0?'bx-neg':''}">${left<0 ? (-left) + ' too many in boxes' : left + ' left'}</b>`;
   }
   function draw(){
-    el.innerHTML = `<div class="bx">${stockOf ? `<div class="bx-stock">${stockHTML()}</div>` : ''}${rows.map(rowHTML).join('')}
+    el.innerHTML = `<div class="bx">${rows.map(rowHTML).join('')}
       <div class="bx-adds"><button type="button" class="btn btn-ghost btn-sm bx-add" data-cat="single">＋ Single-type box</button>
         <button type="button" class="btn btn-ghost btn-sm bx-add" data-cat="mixed">＋ Mixed box</button></div>
       <div class="bx-out">${sumHTML()}</div></div>`;
@@ -29483,7 +29533,7 @@ function boxEditor(el, rows, books, onChange, stockOf){
     el.querySelectorAll('.bx-row').forEach(div=>{ const r = rows[Number(div.dataset.i)], res = div.querySelector(':scope > .bx-res');
       if(r && res) res.innerHTML = `${boxN(r)} box${boxN(r)===1?'':'es'} · <b>${boxBooks(r)} book${boxBooks(r)===1?'':'s'}</b>`; });
     const out = el.querySelector('.bx-out'); if(out) out.innerHTML = sumHTML();
-    const sk = el.querySelector('.bx-stock'); if(sk) sk.innerHTML = stockHTML();
+    el.querySelectorAll('.bx-have').forEach(h=>{ h.innerHTML = haveHTML(h.dataset.b); });
     onChange(boxTotals(rows));
   }
   if(!el.dataset.bx){
@@ -29502,9 +29552,9 @@ function boxEditor(el, rows, books, onChange, stockOf){
       e.stopPropagation();
       if(t.classList.contains('bx-cat')){ if(t.value!==r.cat) rows[Number(t.dataset.i)] = boxNewRow(t.value); draw(); }
       else if(t.classList.contains('bx-kind')){ r.kind = t.value; r.b = ''; draw(); }
-      else if(t.classList.contains('bx-book')){ r.b = t.value; soft(); }
+      else if(t.classList.contains('bx-book')){ r.b = t.value; const h = t.parentNode.querySelector('.bx-have'); if(h) h.dataset.b = r.b; soft(); }
       else if(t.classList.contains('bx-nsb')){ r.ns = t.checked; if(r.ns && !r.per) r.per = String(BOX_STD[r.kind]||''); draw(); }
-      else if(t.classList.contains('bx-mb')){ r.items[Number(t.dataset.j)].b = t.value; soft(); }
+      else if(t.classList.contains('bx-mb')){ r.items[Number(t.dataset.j)].b = t.value; const h = t.closest('.bx-mline') && t.closest('.bx-mline').querySelector('.bx-have'); if(h) h.dataset.b = t.value; soft(); }
     });
     el.addEventListener('click', e=>{
       const t = e.target.closest('button'); if(!t || !el.contains(t)) return;
@@ -29819,6 +29869,11 @@ function transferStockModal(opts){
     cancelLoad = placeCtx(p, (c, err)=>{
       if(err){ $('#modalErr').textContent = err.message || 'Could not open that place.'; return; }
       const first = !fromCtx; fromCtx = c;
+      /* b468 (Gita, 18 Dec 21:59 IST): from Reconcile, the books not counted (left behind or missing) are as if they
+         do not exist for this transfer: what is there to move is what was counted. */
+      if(opts.cap && p && p.loc===opts.fromLoc && !c.capped){ const q0 = c.qty, cap = opts.cap;
+        c.qty = (loc, id) => { const n = q0.call(c, loc, id); return loc===opts.fromLoc && Object.prototype.hasOwnProperty.call(cap, id) ? Math.min(n, cap[id]) : n; };
+        c.capped = true; }
       if(first && opts.fill && !opts.filled){ opts.filled = true; fillItems(opts.fill); draw(true); }
       else if(first) draw(); else refresh();
     });
@@ -29998,6 +30053,7 @@ function transferStockModal(opts){
     if(over.length) $('#modalErr').textContent = 'More in the boxes than there is to send: ' + over.map(id=>boxNameOf(id)).join(', ') + '.';
   }
   function bindTop(){
+    document.querySelectorAll('#xfBody input[data-k^="swn:"]').forEach(i=>{ i.addEventListener('input', ()=>swNameLive(i)); i.addEventListener('change', ()=>swNameLive(i)); });
     const s = $('#xfStorage'); if(s) s.addEventListener('change', ()=>{ storage = s.value; draw(); });
     const t = $('#xfTravel');  if(t) t.addEventListener('change', ()=>{ travel = t.value; draw(); });
     // b462: two tick boxes, one at a time; choosing one changes only the button at the bottom.
@@ -30236,11 +30292,21 @@ function transferStockModal(opts){
     draw(true);
   }
 
+  /* b468 (Gita, 18 Dec 21:59 IST): "In the add sub-warehouse function, when I fill in the name, it should
+     automatically populate below it." The name shows at once in its card, the table's column and the lines. */
+  function swNameLive(inp){
+    const key = String(inp.dataset.k||'').slice(4), s = (sws||[]).find(x=>x.key===key); if(!s) return;
+    const v = inp.value.replace(/\s+/g,' ').trim(); typed['swn:'+key] = inp.value;
+    const c = document.querySelector(`#xfBody [data-swc="${CSS.escape(key)}"]`);
+    if(c) c.textContent = SW_NAMES_ON && !v ? 'New sub-warehouse' : swShown(s.label, v);
+    document.querySelectorAll(`#xfBody [data-swh="${CSS.escape(key)}"]`).forEach(h=>{ h.textContent = '@' + swShown(s.label, v, true); h.title = v || s.label; });
+    document.querySelectorAll(`#xfBody [data-swline="${CSS.escape(key)}"]`).forEach(l=>{ l.innerHTML = SW_NAMES_ON ? '<b>@' + esc(swShown(s.label, v)) + '</b>' : '<b>@' + esc(s.label) + '</b> ' + esc(v); });
+  }
   function swEditorHTML(){
     relabel();
     return `<div class="xf-sws">${sws.map((s,i)=>`
       <div class="xf-sw" style="background:${SW_TINTS[(Number(String(s.label).slice(2))-1)%SW_TINTS.length]||SW_TINTS[0]}">
-        <div class="xf-sw-h"><b>${esc(SW_NAMES_ON && !s.holderId && !typed['swn:'+s.key] ? 'New sub-warehouse' : swShown(s.label, s.holderId ? s.name : typed['swn:'+s.key]))}</b>${s.holderId?' <span class="muted-note">already storing books for this region</span>':''}
+        <div class="xf-sw-h"><b data-swc="${esc(s.key)}">${esc(SW_NAMES_ON && !s.holderId && !typed['swn:'+s.key] ? 'New sub-warehouse' : swShown(s.label, s.holderId ? s.name : typed['swn:'+s.key]))}</b>${s.holderId?' <span class="muted-note">already storing books for this region</span>':''}
           ${sws.length>1?`<button type="button" class="sp-x" data-swdrop="${esc(s.key)}" title="Leave out of this transfer">✕</button>`:''}</div>
         ${s.holderId
           ? `<div class="xf-sw-who">${esc(s.name)}${s.phone?' · '+esc(s.phone):''}</div>`
@@ -30274,7 +30340,7 @@ function transferStockModal(opts){
     }else if(multiDst){
       cols = `minmax(96px,1fr) 44px ${sws.map(()=>'52px').join(' ')} 44px`;
       head = `<span>Title</span><span>Avail</span>${sws.map((s,i)=>
-        `<span title="${esc(s.holderId?s.name:(typed['swn:'+s.key]||s.label))}" style="background:${tint(i)}">@${esc(swShown(s.label, s.holderId ? s.name : typed['swn:'+s.key], true))}</span>`).join('')}<span>Left</span>`;
+        `<span title="${esc(s.holderId?s.name:(typed['swn:'+s.key]||s.label))}" style="background:${tint(i)}" data-swh="${esc(s.key)}">@${esc(swShown(s.label, s.holderId ? s.name : typed['swn:'+s.key], true))}</span>`).join('')}<span>Left</span>`;
     }else{
       cols = `minmax(96px,1fr) 50px 64px 50px`;
       head = `<span>Title</span><span>Avail</span><span>Move</span><span>Left</span>`;
@@ -30293,7 +30359,7 @@ function transferStockModal(opts){
             <span class="xf-line-l">${SW_NAMES_ON && s.label!=='WH' ? '<b>' + esc(s.name) + '</b>' : '<b>' + esc(s.label) + '</b> ' + esc(s.name)}</span><span class="xf-line-n">${have} here</span>
             ${inp(b, `data-src="${esc(s.loc)}" data-k="m:${esc(s.loc)}:${esc(b.id)}" max="${have}"`)}</div>` : ''; }).join('')
         : sws.map((s,i)=>`<div class="xf-line" style="background:${tint(i)}">
-            <span class="xf-line-l">${SW_NAMES_ON ? '<b>@' + esc(swShown(s.label, s.holderId ? s.name : typed['swn:'+s.key])) + '</b>' : '<b>@' + esc(s.label) + '</b> ' + esc(s.holderId ? s.name : (typed['swn:'+s.key]||''))}</span><span class="xf-line-n"></span>
+            <span class="xf-line-l" data-swline="${esc(s.key)}">${SW_NAMES_ON ? '<b>@' + esc(swShown(s.label, s.holderId ? s.name : typed['swn:'+s.key])) + '</b>' : '<b>@' + esc(s.label) + '</b> ' + esc(s.holderId ? s.name : (typed['swn:'+s.key]||''))}</span><span class="xf-line-n"></span>
             ${inp(b, `data-dst="${esc(s.key)}" data-k="d:${esc(s.key)}:${esc(b.id)}"`)}</div>`).join('');
       return `<div class="xf-card">
         <div class="xf-card-h"><span class="bn ${isAotm(b)?'aotm':''}">${bookTitleHTML(b)}</span>
@@ -31440,6 +31506,8 @@ function closeSeasonModal(){
     <div class="m-body">
       <div class="hint">Closing finishes the season. Its dollar figures are then fixed at today’s exchange
         rates, on screen and in its spreadsheets, so the result stops moving.</div>
+      ${CLOSE_CHECKS_OFF ? `<div class="hint"><span class="${q1ok?'cl-ok':'cl-bad'}">${q1ok ? 'Every region is closed.' : 'Still open: '+esc(open.map(r=>r.name).join(', '))+'. Close them first.'}</span><br>
+        <span class="${q2ok?'cl-ok':'cl-bad'}">${q2ok ? 'No books are left in this season.' : left+' book'+(left===1?' is':'s are')+' still here (on shelves or in transit). Transfer them to another season first.'}</span></div>` : `
       <label class="cl-check"><input type="checkbox" id="csQ1" ${q1ok?'':'disabled'}>
         <span><b>Have all regions been closed?</b><br>
         <span class="${q1ok?'cl-ok':'cl-bad'}">${q1ok ? 'Yes — every region is closed.'
@@ -31447,15 +31515,15 @@ function closeSeasonModal(){
       <label class="cl-check"><input type="checkbox" id="csQ2" ${q2ok?'':'disabled'}>
         <span><b>Have all books from all regions been relocated elsewhere and accounted for?</b><br>
         <span class="${q2ok?'cl-ok':'cl-bad'}">${q2ok ? 'Yes — no books are left in this season.'
-          : 'Not yet — '+left+' book'+(left===1?' is':'s are')+' still here (on shelves or in transit). Transfer them to another season first.'}</span></span></label>
+          : 'Not yet — '+left+' book'+(left===1?' is':'s are')+' still here (on shelves or in transit). Transfer them to another season first.'}</span></span></label>`}
       <div class="err" id="modalErr"></div>
     </div>
     <div class="m-foot">
       <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
-      <button class="btn btn-danger" id="csGo" disabled>Close Season</button>
+      <button class="btn btn-danger" id="csGo" ${CLOSE_CHECKS_OFF && q1ok && q2ok ? '' : 'disabled'}>Close Season</button>
     </div>`);
-  const sync = ()=>{ $('#csGo').disabled = !($('#csQ1').checked && $('#csQ2').checked); };
-  $('#csQ1').addEventListener('change', sync); $('#csQ2').addEventListener('change', sync);
+  if(!CLOSE_CHECKS_OFF){ const sync = ()=>{ $('#csGo').disabled = !($('#csQ1').checked && $('#csQ2').checked); };
+    $('#csQ1').addEventListener('change', sync); $('#csQ2').addEventListener('change', sync); }
   $('#csGo').addEventListener('click', async ()=>{
     if(await commitSync({action:'closeSeason', seasonId:STATE.activeSeason}, 'Season closed — dollar figures fixed at today’s rates')){
       try{ pull(); }catch(e){}
@@ -31581,6 +31649,10 @@ function gsItems(){
     evs.forEach(e=>place({name:e.name, ctx:'event '+r.name+' '+sn, tag:r.name+(admin && sn?' · '+sn:''),
       go:{season:sid, region:r.regionId, event:e.eventId}, here, closed:!!e.closedAt}));
   });
+  /* b468 (Gita, 18 Dec 21:59 IST): "I should be able to search for sub-warehouses in the search function." This
+     season's sub-warehouses; choosing one opens its region's warehouse. */
+  if(!isHQ()) hereRegs.forEach(r=>holdersOf(r.regionId).filter(h=>!h.archived).forEach(h=>place({name:h.name,
+    ctx:'sub warehouse subwarehouse sub-warehouse '+r.name, tag:'Sub-warehouse · '+r.name, go:{season:cur, region:r.regionId, holder:h.holderId}, here:true, closed:!!r.closedAt})));
   /* Actions: the buttons on offer right now, in the admin panel and the top
      bar. Hidden ones (a sales link's missing Report button) are left out. */
   const seen = new Set();
@@ -31646,6 +31718,9 @@ async function gsGoPlace(go){
     if(go.event) goTo('event', go.event);
     else if(go.region) goTo('region', go.region);
     else goTo('season');
+    // b468: a sub-warehouse found by search: its own bubble on the warehouse, shown.
+    if(go.holder) setTimeout(()=>{ const el = document.querySelector(`[data-holder="${CSS.escape(go.holder)}"]`);
+      if(el){ try{ el.scrollIntoView({block:'center', behavior:'smooth'}); }catch(e){} el.classList.add('gs-flash'); setTimeout(()=>el.classList.remove('gs-flash'), 2200); } }, 400);
   };
   if(go.season===STATE.activeSeason){ land(); return; }
   const sid = go.season;
@@ -31806,6 +31881,8 @@ document.addEventListener('click',e=>{
   if(a==='loc'){ const L=t.dataset.loc; goTo(isWarehouseLoc(L)?'region':'event', isWarehouseLoc(L)?regionOfLoc(L):L); return; }
   if(a==='streqfill' || a==='ntfill'){ const n = noteByKey(t.dataset.key); if(n) noteFill(n); return; }
   if(a==='ntdeny'){ const n = noteByKey(t.dataset.key); if(n) noteDeny(n); return; }
+  if(a==='streqdel'){ const n = noteByKey(t.dataset.key); if(n) supportPass(n, p=>post({action:'stockRequestSet', id:n.id, status:'delegated', toPerson:p.email, by:myName()||meLabel(), opId:newOpId()})); return; }
+  if(a==='instdel'){ const n = noteByKey(t.dataset.key); if(n) supportPass(n, p=>post({action:'instDelegate', id:n.id, contactId:p.email, opId:newOpId()})); return; }
   if(a==='ntpass'){ const n = noteByKey(t.dataset.key); if(n) supportPass(n); return; }
   if(a==='ntrecv'){ const n = noteByKey(t.dataset.key); if(n) receiveAsReceiver(n); return; }
   if(a==='supwd'){ supportWithdraw(t.dataset.id); return; }
@@ -32299,6 +32376,7 @@ document.addEventListener('click',e=>{
   if(a==='preorder'){ saleModal({bookId:t.dataset.book,isPreorder:true,loc:CUR_LOC}); return; }
   if(a==='multi'){ bundleModal(); return; }
 
+  if(a==='instgo'){ closeModal(); location.hash = '#inst=' + encodeURIComponent(t.dataset.id) + '@' + encodeURIComponent(t.dataset.loc||''); return; }
   if(a==='instnext'){ instNextModal(t.dataset.id, t.dataset.bundle || ''); return; }
   if(a==='markpaid'){
     const id=t.dataset.id;

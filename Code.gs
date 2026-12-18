@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b467';
+var SERVER_BUILD = 'b468';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1193,6 +1193,7 @@ function handle(e) {
         case 'setFulfilBy':      result = doSetFulfilBy(params, who); break;
         case 'stockRequest':     result = doStockRequest(params, who); break;
         case 'stockRequestSet':  result = doStockRequestSet(params, who); break;
+        case 'instDelegate':     result = doInstDelegate(params, who); break;
         case 'supportRequest':   result = doSupportRequest(params, who); break;
         case 'supportSet':       result = doSupportSet(params, who); break;
         case 'supportMsg':       result = doSupportMsg(params, who); break;
@@ -3600,6 +3601,7 @@ function assertAllowed_(who, action, params) {
   }
   // b455: anyone signed in may ask for support, and answer what was asked of them (checked inside).
   if ((action === 'supportRequest' || action === 'supportSet' || action === 'supportMsg') && _meEmail) return;
+  if (action === 'instDelegate' && _meEmail) return;   // b468: the contact hands the plan on (checked inside)
   if (who.inventory && !INVENTORY_ACTIONS[action] && !(who.logistics && LOGISTICS_ACTIONS[action]))
     throw new Error(who.logistics ? 'The Logistics role looks after the books only.' : 'The Inventory role looks after the books only.');
   if (who.role === 'admin') {
@@ -11562,10 +11564,16 @@ function describe_(action, p, result, moves, who) {
     }
     case 'stockRequestSet': {
       var sr = stockReqsAll_().filter(function (x) { return x.id === String(p.id || ''); })[0] || {};
-      var verb = { sent: 'Marked as sent', declined: 'Declined', withdrawn: 'Withdrew', open: 'Reopened', changed: 'Changed' }[String(p.status)] || 'Answered';
+      var verb = { sent: 'Marked as sent', declined: 'Declined', withdrawn: 'Withdrew', open: 'Reopened', changed: 'Changed', delegated: 'Delegated' }[String(p.status)] || 'Answered';
       d = { text: verb + ' the request for more stock from ' + locLabel_(sr.location || '') + (sr.items ? ': ' + stockReqText_(sr) : ''), undo: null };
       if (sr.location) locs[String(sr.location)] = 1;
       if (sr.toRegion) regions[String(sr.toRegion)] = 1;
+      break;
+    }
+    case 'instDelegate': {
+      var dr = instRows_(p.id)[0] || {};
+      d = { text: 'Delegated the payment plan' + (dr.name ? ' for ' + dr.name : '') + ' to ' + (p.contact || 'someone'), undo: null };
+      if (dr.location) locs[String(dr.location)] = 1;
       break;
     }
     case 'instSet': {
@@ -12586,7 +12594,7 @@ function doSetFulfilBy(p, who) {
    region's warehouse or Global Level; a region's warehouse asks Global Level. The
    region (or HQ) that was asked marks it sent, or declines it; the place that
    asked may withdraw it. One row per request; answering changes that row only. */
-var STOCKREQ_HEADERS = ['id','ts','location','toRegion','items','note','by','byId','status','answeredAt','answeredBy','answer','toPerson','toName','changedAt','changedBy','changedFrom'];   // toPerson/toName (b433): the person asked; changed* (b440): Modify
+var STOCKREQ_HEADERS = ['id','ts','location','toRegion','items','note','by','byId','status','answeredAt','answeredBy','answer','toPerson','toName','changedAt','changedBy','changedFrom','passedBy','passedFrom'];   // toPerson/toName (b433): the person asked; changed* (b440): Modify
 function stockReqsAll_() {
   if (!dbHas_('_stockreqs')) return [];
   return objectsOf_('_stockreqs').filter(function (r) { return r && r.id; }).map(function (r) {
@@ -12596,7 +12604,8 @@ function stockReqsAll_() {
              status: String(r.status || 'open'), answeredAt: r.answeredAt ? dateText_(r.answeredAt) : '',
              answeredBy: String(r.answeredBy || ''), answer: String(r.answer || ''),
              toPerson: String(r.toPerson || '').toLowerCase(), toName: String(r.toName || ''),
-             changedAt: r.changedAt ? dateText_(r.changedAt) : '', changedBy: String(r.changedBy || ''), changedFrom: String(r.changedFrom || '') };
+             changedAt: r.changedAt ? dateText_(r.changedAt) : '', changedBy: String(r.changedBy || ''), changedFrom: String(r.changedFrom || ''),
+             passedBy: String(r.passedBy || '').toLowerCase(), passedFrom: String(r.passedFrom || '') };
   });
 }
 /* Where a place may ask for stock: the regions above it, nearest first. */
@@ -12689,6 +12698,22 @@ function doStockRequestSet(p, who) {
   if (!r) throw new Error('That request is no longer listed.');
   var st = String(p.status || '');
   if (st === 'changed') return stockReqChange_(r, p, who);
+  /* b468 (Gita, 18 Dec 22:06 IST): "There needs to be a delegate button on all items within requests that have a
+     'Delegate' tab." The one asked hands it to someone else in the app (checked by the server against the app's
+     people); who delegated it is kept, so it shows in their Delegated tab. One row updated. */
+  if (st === 'delegated') {
+    if (!stockReqAnswerer_(who, r.toRegion, r.toPerson)) throw new Error('Only the one asked can delegate this request.');
+    if (r.status !== 'open') throw new Error('Only a request still waiting can be delegated.');
+    var to = String(p.toPerson || '').toLowerCase();
+    if (!to || to === r.toPerson) throw new Error('Choose someone else to delegate it to.');
+    dbAddCols_('_stockreqs', STOCKREQ_HEADERS);
+    var me = String(_meEmail || '').toLowerCase(), pb = r.passedBy ? r.passedBy.split(',') : [];
+    if (me && pb.indexOf(me) < 0) pb.push(me);
+    dbUpdate_('_stockreqs', firstOnly_({ id: r.id }), { toPerson: to, toName: String(p.toName || '').slice(0, 80), passedBy: pb.join(',').slice(0, 500),
+      passedFrom: String(p.by || _cashBy || '').slice(0, 60) });
+    markDirty_(r.location);
+    return r.id;
+  }
   if (['sent', 'declined', 'withdrawn', 'open'].indexOf(st) < 0) throw new Error('That answer is not known.');
   var ok = st === 'withdrawn' ? (whoCovers_(who, r.location) || who.role === 'admin')
          : st === 'open' ? (whoCovers_(who, r.location) || stockReqAnswerer_(who, r.toRegion, r.toPerson))
@@ -12737,14 +12762,14 @@ function stockReqText_(r) {
    buyer's email, the local contact for cash, and a token for the payment page (pay.html), which
    shows what is owed and the payment QR codes without signing in. Each reminder sent is one
    small server setting (instSent:<id>), so nothing here is rewritten. */
-var INST_HEADERS = ['id','location','token','email','contact','contactPhone','amt','cur','dates','total','by','at','stopped','contactId'];
+var INST_HEADERS = ['id','location','token','email','contact','contactPhone','amt','cur','dates','total','by','at','stopped','contactId','passedBy'];
 function instPlansAll_() {
   if (!dbHas_('_instplans')) return [];
   return objectsOf_('_instplans').filter(function (r) { return r && r.id; }).map(function (r) {
     var d = []; try { d = JSON.parse(String(r.dates || '[]')) || []; } catch (e) {}
     return { id: String(r.id), location: String(r.location || ''), token: String(r.token || ''), email: String(r.email || ''),
       contact: String(r.contact || ''), contactId: String(r.contactId || '').toLowerCase(), contactPhone: String(r.contactPhone || ''), amt: Number(r.amt) || 0, cur: String(r.cur || ''),
-      dates: d.map(String), total: Number(r.total) || 0, by: String(r.by || ''), stopped: truthyCell_(r.stopped) };
+      dates: d.map(String), total: Number(r.total) || 0, by: String(r.by || ''), stopped: truthyCell_(r.stopped), passedBy: String(r.passedBy || '').toLowerCase() };
   });
 }
 /* The rows of the sale a plan is for: one sale, or every book of a multi-book sale. */
@@ -12801,6 +12826,22 @@ function doInstSet(p) {
   }
   return id;
 }
+/* b468 (Gita, 18 Dec 22:06 IST): "a delegate button on all items within requests". The contact watching a
+   payment plan hands it to someone else in the app; who delegated it is kept. One row updated. */
+function doInstDelegate(p, who) {
+  var pl = instPlansAll_().filter(function (x) { return x.id === String(p.id || ''); })[0];
+  if (!pl || pl.stopped) throw new Error('That payment plan is no longer running.');
+  var me = String(_meEmail || '').toLowerCase();
+  if (!(who && who.role === 'admin') && pl.contactId !== me) throw new Error('Only ' + (pl.contact || 'its contact') + ' can delegate this payment plan.');
+  var to = String(p.contactId || '').toLowerCase();
+  if (!to || to === pl.contactId) throw new Error('Choose someone else to delegate it to.');
+  dbAddCols_('_instplans', INST_HEADERS);
+  var pb = pl.passedBy ? pl.passedBy.split(',') : [];
+  if (me && pb.indexOf(me) < 0) pb.push(me);
+  dbUpdate_('_instplans', firstOnly_({ id: pl.id }), { contactId: to, contact: String(p.contact || '').slice(0, 80), passedBy: pb.join(',').slice(0, 500) });
+  markDirty_(pl.location);
+  return pl.id;
+}
 /* Which payment is due on a day: the latest date passed, and what should be left after it. */
 function instStep_(pl, owed, today) {
   var n = pl.dates.length, k = 0;
@@ -12825,9 +12866,21 @@ function instNotices_(email, today) {
     if (pl.stopped || pl.contactId !== email || pl.dates.length < 2) return;
     var rows = instRows_(pl.id); if (!rows.length) return;
     var owed = instOwed_(rows, pl.cur), step = instStep_(pl, owed, today);
-    if (!step) return;
     var nm = String(rows[0].name || '').trim() || 'The buyer', ph = String(rows[0].phone || '').trim(), loc = String(rows[0].location || '');
     var money = function (a) { return r2Text_(a) + ' ' + pl.cur; };
+    /* b468 (Gita, 18 Dec 21:59 IST): the plan is in the contact's Requests, "You have been requested to monitor a
+       payment plan for BUYER", while anything is still owed. */
+    if (owed > 0) out.push({ key: 'instmon:' + pl.id, group: 'req', kind: 'instmon', loc: loc, place: placePath_(loc), at: new Date(pl.dates[0] + 'T12:00:00').getTime(),
+      id: pl.id, phone: ph, lines: ['For: ' + instWhat_(rows), 'Payments: ' + pl.dates.length + ', still owed: ' + money(owed)].concat(ph ? ['Their phone: ' + ph] : []),
+      text: 'You have been requested to monitor a payment plan for ' + nm });
+    /* b468: "The day before a payment is due, a notification should fire to remind the devotee to check in about
+       payments." On the To Do the day before (its own key, so it is a new notification). */
+    var tmr = new Date(new Date(String(today) + 'T12:00:00Z').getTime() + 864e5).toISOString().slice(0, 10);
+    var ti = pl.dates.indexOf(tmr), pre = ti >= 0 ? instStep_(pl, owed, tmr) : null;
+    if (pre && pre.k === ti + 1) out.push({ key: 'instpre:' + pl.id + ':' + pre.k, group: 'todo', kind: 'inst', loc: loc, place: placePath_(loc), at: new Date(tmr + 'T00:00:00').getTime(),
+      id: pl.id, phone: ph, lines: ['Payment ' + pre.k + ' of ' + pre.n + ', due tomorrow (' + tmr + '): ' + money(pre.due)].concat(ph ? ['Their phone: ' + ph] : []),
+      text: 'Tomorrow: check in with ' + nm + ' about payment ' + pre.k + ' of ' + pre.n + ' (' + money(pre.due) + ')' });
+    if (!step) return;
     var lines = ['Payment ' + step.k + ' of ' + step.n + ', due ' + step.date + ': ' + money(step.due)];
     if (ph) lines.push('Their phone: ' + ph);
     lines.push('For: ' + instWhat_(rows), 'Still owed in all: ' + money(owed));
@@ -12847,13 +12900,37 @@ function instMailInfo_(pl, rows, today) {
   var next = pl.dates.filter(function (d) { return d > String(today || ''); })[0] || pl.dates[n - 1];
   return { id: pl.id, loc: loc, contactId: pl.contactId, contact: pl.contact, by: pl.by, buyer: String(rows[0].name || '').trim() || 'A buyer',
     phone: String(rows[0].phone || '').trim(), place: placePath_(loc), what: instWhat_(rows), amt: pl.amt, cur: pl.cur,
-    dates: pl.dates, n: n, days: days, owed: owed, total: pl.total, paid: Math.max(0, Math.round((pl.total - owed) * 100) / 100), next: next };
+    dates: pl.dates, n: n, days: days, owed: owed, total: pl.total, paid: instPaid_(rows, pl.cur), next: next };
+}
+/* b468 (Gita, 18 Dec 21:59 IST: "The email for installments is not showing the proper amount received"): what is
+   really in hand, in the plan's currency: the payments on every book of the sale that is not marked unpaid (a sale
+   marked pending holds what is owed, not what was paid). Gifts are not money received. */
+function instPaid_(rows, cur) {
+  var paid = 0;
+  rows.forEach(function (x) {
+    if (pendingFlag_(x)) return;
+    eachLeg_(x, function (l) { if (String(l.cur) === cur && String(l.type) !== 'Gift') paid += Number(l.amt) || 0; });
+  });
+  return Math.round(paid * 100) / 100;
 }
 function instNewInfo_(id, today) {
   var pl = instPlansAll_().filter(function (x) { return x.id === String(id || ''); })[0];
   if (!pl || pl.stopped || pl.dates.length < 2) return null;
   var rows = instRows_(pl.id); if (!rows.length) return null;
   return instMailInfo_(pl, rows, today || Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd'));
+}
+/* b468 (Gita, 18 Dec 21:59 IST: "Can you send me test emails for the follow up emails?"): the newest payment plan,
+   as its sign-up email and the reminder for its next payment would show it. Read only. */
+function instLatest_(today) {
+  var all = instPlansAll_().filter(function (pl) { return !pl.stopped && pl.dates.length > 1; });
+  for (var i = all.length - 1; i >= 0; i--) {
+    var pl = all[i], rows = instRows_(pl.id); if (!rows.length) continue;
+    var info = instMailInfo_(pl, rows, today), k = pl.dates.indexOf(info.next) + 1;
+    var step = instStep_(pl, instOwed_(rows, pl.cur), info.next);
+    info.k = step ? step.k : Math.max(1, k); info.due = step ? step.due : pl.amt;
+    return info;
+  }
+  return null;
 }
 /* b467 (Gita): "Reminders are emailed 24 hours before each due date." Every payment due on `day` (the day
    after today) that is not paid yet: which one of how many, and what it is. Read only; the server keeps
@@ -13149,6 +13226,7 @@ function noticesFor_(who, grant, email) {
     var nm = r.by || path(r.location);
     if (r.note) lines.push('Note: “' + r.note + '”');
     lines.push('For: ' + path(r.location));
+    if (r.passedFrom) lines.push('Delegated by ' + r.passedFrom);   // b468
     add({ key: 'stk:' + r.id, group: 'req', kind: 'stock', loc: regs[r.toRegion].whLoc, at: at(r.ts), id: r.id, by: nm, lines: lines,
           items: r.items, forLoc: r.location,                        // b438: Fulfill fills a transfer with these
           text: nm + ' has requested ' + (n ? n + (n === 1 ? ' Book' : ' Books') : 'more books') + ' from you.' });

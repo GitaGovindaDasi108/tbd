@@ -545,6 +545,14 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       p.contactId = pick.email; p.contact = pick.name;
       e = { postData: { contents: JSON.stringify(p) } };
     }
+    // b468: delegating a stock request or a payment plan: only to someone who uses the app.
+    if (((action === 'stockRequestSet' && p.status === 'delegated') || action === 'instDelegate') && !linkKey) {
+      const k = action === 'instDelegate' ? 'contactId' : 'toPerson';
+      const pick = directory().find(d => d.email === String(p[k] || '').toLowerCase());
+      if (!pick) return reply({ ok: false, error: 'Choose someone who uses the app.' });
+      p[k] = pick.email; if (k === 'contactId') p.contact = pick.name; else p.toName = pick.name;
+      e = { postData: { contents: JSON.stringify(p) } };
+    }
     if ((action === 'supportRequest' || (action === 'supportSet' && p.status === 'passed')) && !linkKey) {
       const pick = directory().find(d => d.email === String(p.toPerson || '').toLowerCase());
       if (!pick) return reply({ ok: false, error: 'Choose someone who uses the app.' });

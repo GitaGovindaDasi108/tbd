@@ -97,7 +97,7 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
       take(app.receiverNotices_(email, (() => { try { return auth.nameOf(email); } catch (e) { return ''; } })()));
       take(app.supportNotices_(email, clock() - 30 * 864e5));
       // b460: installment payments due: on the local contact's To Do, to ask the buyer.
-      take(app.instNotices_(email, new Date(clock()).toISOString().slice(0, 10)));
+      take(app.instNotices_(email, istDay(clock())));
     } catch (e) { console.log('notices receive/support: ' + e); }
     // Their reimbursement claims that Finance changed (b440, Modify), for 30 days.
     try {
@@ -186,8 +186,7 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
             'Open the app: ' + url, '', 'You get these because you were chosen for ' + LOW_WORD[lv] + ' alerts (Books › Low Stock Alerts). Dismiss a title in the bell to stop its alerts.'].join('\n') });
         /* b463 (Gita 18 Dec: "Alerts show why there is an alert, and then when I click it, it takes me to the
            specific alert itself"): one message per title, opening at that title's alert. */
-        if (push && push.subs.of(email).length) news.slice(0, 6).forEach(t => pushOut.push({ email, message: { title: (pre + LOW_WORD[lv] + ': ' + t.name).slice(0, 120),
-          body: (lowLine(t, d) + ' (under ' + (lv === 'crit' ? d.cfg.critical : d.cfg.review) + ')').slice(0, 240), tag: 'tbs-low:' + lv + ':' + t.id + (practice ? '-p' : ''),
+        if (push && push.subs.of(email).length) news.slice(0, 6).forEach(t => pushOut.push({ email, message: { title: (pre + t.name + (t.qty > 0 ? ' is down to ' + t.qty : ' has run out') + ' at ' + d.where).slice(0, 120), body: '', tag: 'tbs-low:' + lv + ':' + t.id + (practice ? '-p' : ''),
           url: linkTo({ key: 'low:' + lv + ':' + t.id }) } }));
       });
     });
@@ -227,17 +226,18 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
   const periodText = days => { const u = days >= 56 ? ['month', Math.round(days / 30.44)] : days >= 14 ? ['week', Math.round(days / 7)] : ['day', Math.max(1, days)];
     return u[1] + ' ' + u[0] + (u[1] === 1 ? '' : 's'); };
   const instLink = info => APP_URL + (practice ? '?practice' : '') + '#inst=' + encodeURIComponent(info.id) + '@' + encodeURIComponent(info.loc || '');
+  /* b468 (Gita, 18 Dec 21:59 IST): her layout, a blank line between each part, and the link to the transaction. */
   function instBody(info, email, remind) {
     const name = (() => { try { return auth.nameOf(email) || ''; } catch (e) { return ''; } })();
     return ['Hare Krishna' + (name ? ', ' + name : '') + '!', '',
       'A devotee in your region has signed up to pay for ' + info.what + ' in ' + info.n + ' installments over ' + periodText(info.days) + '.', '',
-      'They have already paid ' + money(info.paid, info.cur) + '.',
-      ...(remind ? ['', 'This payment, they owe ' + money(info.due, info.cur) + '.'] : []), '',
-      'Here is their contact information.', info.buyer, info.phone || '', '',
-      'Their next payment is due on ' + longDate(info.next) + '.',
-      ...(remind ? [] : ['You will receive an email 24 hours before this date so that you can remind them of the payment due.']), '',
-      ...(remind ? ['If you need QR codes for Gpay to forward, please find them in the app.', ''] : []),
-      'Please remember to log the payment in the app.', instLink(info), '',
+      'They have already paid ' + money(info.paid, info.cur) + '.', '',
+      ...(remind ? ['This payment, they owe ' + money(info.due, info.cur) + '.', ''] : []),
+      'Here is their contact information.', info.buyer, ...(info.phone ? [info.phone] : []), '',
+      'Their next payment is due on ' + longDate(info.next) + '.', '',
+      ...(remind ? ['If you need QR codes for Gpay to forward, please find them in the app.', '']
+        : ['You will receive an email 24 hours before this date so that you can remind them of the payment due.', '']),
+      'The transaction can be found at the following url:', instLink(info), '',
       'Thank you for your service!!', '', 'Your aspiring servants,', 'IDS Book Tour Team'].join('\n');
   }
   function instNew(info) {
@@ -248,10 +248,26 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     const pre = practice ? '[Practice] ' : '';
     const subject = pre + info.buyer + ' has signed up for an installment plan.';
     const mails = to.map(email => ({ to: addressOf(email), subject, body: instBody(info, email, false) }));
-    if (push) to.forEach(email => { if (push.subs.of(email).length) pushOut.push({ email, message: { title: subject.slice(0, 120),
-      body: (info.what + ' · ' + info.n + ' installments · next due ' + longDate(info.next)).slice(0, 240),
+    if (push) to.forEach(email => { if (push.subs.of(email).length) pushOut.push({ email, message: { title: (pre + info.buyer + ' signed up for a payment plan').slice(0, 120), body: '',
       tag: 'tbs-instnew:' + info.id + (practice ? '-p' : ''), url: instLink(info) } }); });
     return mails;
+  }
+  /* b468 (Gita, 18 Dec 21:59 IST: "Can you send me test emails for the follow up emails?"): once, from the practice
+     app, the newest plan's sign-up email and its next reminder, marked [Test], to Gita (the owner of that name, or
+     the first owner). One small setting records that it was sent. */
+  function instTest() {
+    if (!practice || !app.instLatest_ || kv.getProp('instTest468')) return [];
+    app.sheetMemoClear_(); app.setSeasonContext_('');
+    const info = app.instLatest_(istDay(clock()));
+    if (!info) return [];
+    const owners = auth.ownerList() || [];
+    const plain = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');   // "Gīta" is Gita too
+    const to = owners.find(e => { try { return /gita/i.test(plain(auth.nameOf(e))) || /gita/i.test(e); } catch (err) { return false; } }) || owners[0];
+    if (!to) return [];
+    kv.setProp('instTest468', '1');
+    const pre = '[Practice] [Test] ';
+    return [{ to: addressOf(to), subject: pre + info.buyer + ' has signed up for an installment plan.', body: instBody(info, info.contactId || to, false) },
+      { to: addressOf(to), subject: pre + 'Remind ' + info.buyer + ' to make payment ' + info.k + ' of ' + info.n + ' for their installment plan.', body: instBody(info, info.contactId || to, true) }];
   }
   /* 24 hours before a payment is due (the day before, in India), the local contact is emailed once for it.
      Which reminders went out is one small setting (instRem), written only when one is sent. */
@@ -266,8 +282,11 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
       const key = info.id + ':' + info.k;
       if (sent.indexOf(key) >= 0 || !info.contactId) return;
       sent.push(key);
-      out.push({ to: addressOf(info.contactId), subject: pre + 'Remind ' + info.buyer + ' to make payment ' + info.k + ' of ' + info.n + ' for their installment plan.',
-        body: instBody(info, info.contactId, true) });
+      const subject = pre + 'Remind ' + info.buyer + ' to make payment ' + info.k + ' of ' + info.n + ' for their installment plan.';
+      out.push({ to: addressOf(info.contactId), subject, body: instBody(info, info.contactId, true) });
+      // b468: and a notification on their phone, whatever their settings.
+      if (push && push.subs.of(info.contactId).length) pushOut.push({ email: info.contactId, message: { title: (pre + 'Remind ' + info.buyer + ' about their payment tomorrow').slice(0, 120), body: '',
+        tag: 'tbs-instrem:' + key + (practice ? '-p' : ''), url: instLink(info) } });
     });
     if (out.length) kv.setProp('instRem', JSON.stringify(sent.slice(-500)));
     return out;
@@ -354,6 +373,7 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     });
     try { made.push(...lowCheck()); } catch (e) { console.log('low stock check: ' + e); }
     try { made.push(...instRemind()); } catch (e) { console.log('installment reminders: ' + e); }
+    try { made.push(...instTest()); } catch (e) { console.log('installment test emails: ' + e); }
     lowMemo = null;
     return made;   // b460: installment reminders go to the local contact's To Do (instNotices_), not to the buyer
   }
@@ -389,23 +409,38 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     if (!modeOk(mode)) { if (kv.getProp('pushSeen:' + email)) kv.delProp('pushSeen:' + email); return; }
     kv.setProp('pushSeen:' + email, JSON.stringify(wanted(forPerson(email), mode, email).map(n => n.key)));
   }
+  /* b468 (Gita 18 Dec: "details on the phone notifications should be the human sounding line 'Madhu Krishna
+     requested 8 books' 'Anshu asked for your help!' Don't put all the details in the notification"): one
+     short line, nothing under it. The tap still opens that exact item. */
+  function pushLine(n) {
+    const t = String(n.text || ''), by = n.by || '';
+    const books = q => q + (q === 1 ? ' book' : ' books');
+    const num = (t.match(/requested (\d+)/) || [])[1];
+    if ((n.kind === 'stock' || n.kind === 'fulfil') && by) return by + ' requested ' + (num ? books(Number(num)) : 'more books');
+    if (n.kind === 'support') return /wrote again/.test(t) ? (by || 'Someone') + ' wrote to you again' : (by || 'Someone') + ' asked for your help!';
+    if (n.kind === 'answer') return t.replace(/: \u201c[\s\S]*$| \([^)]*\)\.?$/, '').replace(/\.$/, '');
+    if (n.kind === 'instmon') return t;
+    if (n.kind === 'inst') { const m = t.match(/(?:with|Remind) (.+?) (?:about|to pay)/); return m ? (/^Tomorrow/.test(t) ? 'Check in with ' + m[1] + ' about a payment due tomorrow' : 'Remind ' + m[1] + ' to pay today') : t; }
+    if (n.kind === 'receive') { const m = t.match(/^When (\d+) books? arrives?( from [^,]+)?/); return m ? books(Number(m[1])) + ' coming' + (m[2] || '') + ' for you to receive' : t; }
+    if (n.kind === 'transit') return t.replace(/, to receive$/, '');
+    if (n.kind === 'cash') return t.replace(/ \u2014 Received\?$/, '');
+    const cut = t.indexOf(': ');
+    return (cut > 0 && t.slice(0, cut).split(' ').length >= 2 ? t.slice(0, cut) : t).replace(/\.$/, '');
+  }
   /* One message per request, its one line; new To Do items together in one more. */
   function pushMessages(fresh) {
     const title = (practice ? '[Practice] ' : '') + 'Book Sales', url = APP_URL + (practice ? '?practice' : '') + '#bell';
     /* b438 (Gita: "Can my app notification tell me what's happening?"): the heading is what
        happened ("Elena has requested 16 Books from you."), the details underneath. */
     const pre = practice ? '[Practice] ' : '';
-    const out = fresh.filter(isAsk).map(n => ({ title: (pre + n.text).slice(0, 120),
-      body: ((n.lines || []).slice(0, 4).join('\n') || n.place || title).slice(0, 240), tag: 'tbs-' + n.key, url: linkTo(n) }));
+    const out = fresh.filter(isAsk).map(n => ({ title: (pre + pushLine(n)).slice(0, 120), body: '', tag: 'tbs-' + n.key, url: linkTo(n) }));
     /* b463 (Gita 18 Dec: "Phone notifications are not specific and they do not take me to the specific
        request"): each new To Do item is its own message, saying what it is, and opens at that item. Only a
        long burst (more than 5) ends with one message for the rest. */
     const todo = fresh.filter(n => !isAsk(n));
-    todo.slice(0, todo.length > 6 ? 5 : 6).forEach(n => out.push({ title: (pre + n.text).slice(0, 120),
-      body: ([n.place].concat((n.lines || []).slice(0, 3)).filter(Boolean).join('\n') || title).slice(0, 240), tag: 'tbs-' + n.key, url: linkTo(n) }));
+    todo.slice(0, todo.length > 6 ? 5 : 6).forEach(n => out.push({ title: (pre + pushLine(n)).slice(0, 120), body: '', tag: 'tbs-' + n.key, url: linkTo(n) }));
     if (todo.length > 6) out.push({ url, tag: 'tbs-todo-' + (practice ? 'p' : 'l'),
-      title: pre + (todo.length - 5) + ' more new items are on your To Do',
-      body: todo.slice(5, 9).map(n => (n.place ? n.place + ': ' : '') + n.text).join('\n').slice(0, 240) });
+      title: pre + (todo.length - 5) + ' more new items are on your To Do', body: '' });
     return out;
   }
   function checkPush(listOf) {
@@ -471,5 +506,5 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
       subject: /^\[Practice\]/.test(String(m && m.subject || '')) ? m.subject : '[Practice] ' + String(m && m.subject || '') }));
     return queue(list);
   }
-  return { forPerson, lowDismissed, lowSettle, instNew, instRemind, sendOn, baseline, check, tick, take, fromPractice, queue, compose, pushBaseline, sendPush, pushMessages, pushTest };
+  return { forPerson, lowDismissed, lowSettle, instNew, instRemind, instTest, sendOn, baseline, check, tick, take, fromPractice, queue, compose, pushBaseline, sendPush, pushMessages, pushTest };
 }
