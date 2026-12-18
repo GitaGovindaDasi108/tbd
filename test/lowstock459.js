@@ -54,7 +54,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   const take = async () => { await ask({ action: 'ping' }); mailed.push(...((await ask({ action: 'mailTake', secret: 'sh', max: 50 })).result || [])); };
 
   let info = await O({ action: 'lowStockInfo' });
-  t.push(['the window opens with 250 and 150 (' + (info.error || 'ok') + ')', info.ok && info.result.review === 250 && info.result.critical === 150 && info.result.where === 'Delhi Warehouse']);
+  t.push(['the window opens with 250 and 150 (' + (info.error || 'ok') + ')', info.ok && info.result.review === 250 && info.result.critical === 150 && info.result.where === 'Delhi Warehouse (Global)']);
   t.push(['…Review goes to Gita and Madhu (Logistics Lead), Critical to them and Rasika until it is saved', info.ok && info.result.reviewTo.sort().join() === 'madhu@example.com,owner@example.com'
     && info.result.critTo.sort().join() === 'madhu@example.com,owner@example.com,rasika@example.com']);
   const md = await sessionOf('madhu@example.com', 'Madhu Krishna');
@@ -73,9 +73,9 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   clock += 6 * 60 * 1000; await take();
   const subj = m => m.to + ' | ' + m.subject;
   t.push(['emails: ' + mailed.map(subj).join(' ; '), mailed.length === 5 && mailed.filter(m => m.to === 'madhu@example.com').length === 2
-    && mailed.some(m => m.to === 'owner@example.com' && m.subject === 'Critical low stock: ' + name(c) + ': 100 left at Delhi Warehouse')
+    && mailed.some(m => m.to === 'owner@example.com' && m.subject === 'Critical low stock: ' + name(c) + ': 100 left at Delhi Warehouse (Global)')
     && mailed.some(m => m.to === 'rasika@example.com' && /Critical low stock/.test(m.subject))
-    && mailed.some(m => m.to === 'owner@example.com' && m.subject === 'Review stock: ' + name(b) + ': 200 left at Delhi Warehouse')]);
+    && mailed.some(m => m.to === 'owner@example.com' && m.subject === 'Review stock: ' + name(b) + ': 200 left at Delhi Warehouse (Global)')]);
   mailed = [];
   clock += 6 * 60 * 1000; await take();
   t.push(['nothing is emailed again while nothing changes', mailed.length === 0]);

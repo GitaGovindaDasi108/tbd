@@ -65,7 +65,7 @@ const SHOT = process.env.SHOT || '/tmp';
     let txt = await page.evaluate(() => rcptText());
     t.push([vp.tag + ': one-book receipt has number, place, buyer, book, total, paid with (' + JSON.stringify(txt) + ')',
       /Receipt No\.: SONE/.test(txt) && /Date: \d\d\/\d\d\/2026/.test(txt) && /Place of Sale: Krakow/.test(txt) && /Received from: Govinda/.test(txt) && /Phone: \+48 600 100 200/.test(txt)
-      && /1\. Sri Radha \(English\) · HSN 4901 · 1 × 30 zł = 30 zł/.test(txt) && /Total: 30 zł/.test(txt) && /Payment Mode: Cash/.test(txt) && /Thank you!/.test(txt)]);
+      && /1\. Sri Radha \(English\) · 1 × 30 zł = 30 zł/.test(txt) && /Total: 30 zł/.test(txt) && /Payment Mode: Cash/.test(txt) && /Thank you!/.test(txt)]);
     t.push([vp.tag + ': WhatsApp goes to the buyer\'s number', await page.evaluate(() => document.getElementById('modal').dataset.srxPhone === '48600100200')]);
     t.push([vp.tag + ': nothing in the one-book receipt overflows (' + await over() + ')', !(await over()).length]);
     await page.screenshot({ path: SHOT + '/tbs-b393-one-' + vp.tag + '.png' });
@@ -74,7 +74,7 @@ const SHOT = process.env.SHOT || '/tmp';
     await page.evaluate(() => receiptModal('', 'Btwo')); await page.waitForTimeout(400);
     txt = await page.evaluate(() => rcptText());
     t.push([vp.tag + ': multi-book receipt lists each title with ×, the pre-order and the donation (' + JSON.stringify(txt) + ')',
-      /HSN 4901 · 2 × 30 zł = 60 zł/.test(txt) && /\(pre-order\)/.test(txt) && /3\. Donation · 10 zł/.test(txt) && /Total: 100 zł/.test(txt)]);
+      /Sri Radha \(English\) · 2 × 30 zł = 60 zł/.test(txt) && /\(pre-order\)/.test(txt) && /3\. Donation · 10 zł/.test(txt) && /Total: 100 zł/.test(txt)]);
     t.push([vp.tag + ': nothing in the multi-book receipt overflows (' + await over() + ')', !(await over()).length]);
     await page.screenshot({ path: SHOT + '/tbs-b393-multi-' + vp.tag + '.png' });
     await page.evaluate(() => closeModal());

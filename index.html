@@ -272,7 +272,7 @@ html.practice{--practice-bg:#FFF3C4}
 html.logi #totals,html.logi #seasonTitlePanel,html.logi #titlePanel,html.logi #payPanelRegion,html.logi #handPanel,
 html.logi [data-fold="collBy"],html.logi [data-fold="salesBy"],html.logi [data-fold="payments"],html.logi [data-fold="log"],
 html.logi #hqTitlePanel,html.logi [data-fold="sumCollBy"],html.logi [data-fold="sumSalesBy"],html.logi [data-fold="sumPayments"],
-html.logi .bk-btns,html.logi .qr-btn,html.logi .don-card,html.logi #invMulti,html.logi .bk-sold{display:none!important}
+html.logi .bk-btns,html.logi .qr-btn,html.logi .don-card,html.logi #invMulti{display:none!important}
 html.practice body,html.practice body.lvl-season,html.practice body.lvl-region,html.practice body.lvl-event,html.practice body.fin-mode{background:var(--practice-bg)}
 
 body.lvl-season{--lvl:#8A4A12; --lvl-soft:#FAE7CE; --lvl-line:#E0B278}
@@ -383,6 +383,11 @@ tr.cbr-sub td{color:var(--muted)}
 .rc-dot{font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;background:#F3EFE6;color:var(--muted);border:1px solid var(--line)}
 .rc-dot.on{background:var(--blue);color:#fff;border-color:var(--blue)}
 .rc-dot.done{color:var(--green);border-color:#bcd9c4;background:#EEF7F0}
+.dr-switch{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;color:var(--muted,#7a6f66);white-space:nowrap;cursor:pointer}
+.dr-switch input{width:16px;height:16px;margin:0}
+.sp-or{text-align:center;color:var(--muted,#7a6f66);font-size:12px;margin:8px 0}
+.sp-same{width:100%;white-space:normal;text-align:center}
+.exp-grp-h{font-size:12px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--muted);margin:10px 0 4px}
 .rc-finish{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .exp-rbq .ship-yn .ch-tick{flex:none;white-space:nowrap}
 .exp-rbq input[type=radio]{width:auto !important;min-width:0 !important;height:auto !important;padding:0 !important;margin:0 4px 0 0 !important;flex:none;box-shadow:none !important}
@@ -3160,7 +3165,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b469</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b470</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -3565,7 +3570,7 @@ const SEASON = 'SEASON';
    plus a Summaries Portal adding up every season (rollupState). */
 const HQ_ID = 'HQ', HQ_REGION = 'rg_hq', HQ_WH = 'wh_hq';
 /* b394 (Gita, 13 Dec): the top level is "Global Level" and its warehouse "Delhi Warehouse". */
-const HQ_WH_NAME = 'Delhi Warehouse';
+const HQ_WH_NAME = 'Delhi Warehouse (Global)';   // b470 (Gita, 19 Dec): "Delhi Warehouse should say Delhi Warehouse (Global)"
 const whLabel = r => r.regionId===HQ_REGION ? HQ_WH_NAME : r.name+' — Warehouse';
 function isHQ(){ return !!STATE && STATE.activeSeason===HQ_ID; }
 /* Where a new device starts: the season. No region is anyone's default. */
@@ -5952,7 +5957,18 @@ async function notesPull(force){
   if($('#ntBody')) bellBodyDraw();
   bellFromHash();
 }
-setInterval(()=>{ try{ notesPull(); }catch(e){} }, 20000);
+/* b470 (Gita, 19 Dec 00:21 IST: "There's a little bit of a lag in the notifications. Any way to make these instant?
+   (I had to click them to see the new ones.)"): while the app is on screen the bell asks every 15 seconds (it waited
+   a minute between asks before), and at once when the app comes back on screen. Reads only. */
+/* b470 (Gita chose "Live connection (truly instant)"): the server's live line says the moment anything is saved,
+   and the bell is read again then (liveRev). This check is only the safety net: once a minute while the live
+   line is open, every 15 seconds when it is not. */
+setInterval(()=>{ try{ if(document.hidden) return; if(typeof LIVE!=='undefined' && LIVE.open && Date.now() - (NOTES.at||0) < 60000) return; notesPull(true); }catch(e){} }, 15000);
+let NOTES_SOON = 0;
+function notesSoon(){ clearTimeout(NOTES_SOON); const wait = Math.max(400, 4000 - (Date.now() - (NOTES.at||0)));   // a burst of saves is read once
+  NOTES_SOON = setTimeout(()=>{ try{ if(!document.hidden) notesPull(true); }catch(e){} }, wait); }
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) try{ notesPull(true); }catch(e){} });
+window.addEventListener('focus', ()=>{ try{ if(Date.now() - NOTES.at > 5000) notesPull(true); }catch(e){} });
 function noteWhen(t){ try{ return t ? new Date(t).toLocaleDateString(LOCALE,{day:'numeric',month:'short'}) : ''; }catch(e){ return ''; } }
 function noteGoAttrs(n){
   if(n.kind==='claim') return 'data-act="finreimb"';
@@ -7682,6 +7698,8 @@ function liveRetry(){
 /* The server says the records are now at revision `rev`. */
 function liveRev(rev){
   finHeard(rev);
+  // b470: something was saved, so the bell is read again at once (instant notifications).
+  if(rev !== LIVE.noteRev){ const first = LIVE.noteRev === undefined; LIVE.noteRev = rev; if(!first) try{ notesSoon(); }catch(e){} }
   if(rev === REV || REV < 0) return;           // (REV < 0: the first load is still on its way; NaN: fetch anyway)
   if(LIVE.pulling){ LIVE.due = true; return; }
   // Not while a form is open (the regular check picks it up once it closes).
@@ -9708,7 +9726,7 @@ if(typeof window!=='undefined' && window.addEventListener) window.addEventListen
 function renderInventory(){
   // Not while a card is being dragged: it is redrawn when it is dropped.
   if(dragging()){ SHELF_DRAG.redraw = true; return; }
-  $('#invHeading').firstChild.textContent = isHQ() ? 'Delhi Warehouse '
+  $('#invHeading').firstChild.textContent = isHQ() ? HQ_WH_NAME + ' '
     : (isWarehouseLoc(CUR_LOC)?'Warehouse Inventory ':'Event Inventory ');
   /* b368 (Gita, 7 Dec): Transfer Existing Stock sits here, where the Transfer log
      was; the log went into the menu (Books), as it is used less often. Shown to
@@ -9742,7 +9760,7 @@ function renderInventory(){
     const subs = isWarehouseLoc(CUR_LOC) ? swHoldingsHere(b.id) : [];
     const q=shownQty(b.id)+subs.reduce((t,x)=>t+x.n,0), held=reservedQty(CUR_LOC,b.id), avail=Math.max(0,q-held);
     const mine=b.partnerId?allSales:s;
-    const sold=mine.filter(x=>x.type==='SALE'&&x.bookId===b.id&&x.location===CUR_LOC).length;
+    const sold=STATE.soldCounts ? ((STATE.soldCounts[CUR_LOC]||{})[b.id]||0) : mine.filter(x=>x.type==='SALE'&&x.bookId===b.id&&x.location===CUR_LOC).length;   // b470: Inventory and Logistics see sold counts too
     const region = isWarehouseLoc(CUR_LOC) ? regionUnsold(b.id) : q;
     // A copy that is physically here can always be sold — the pre-order hold is
     // a warning, not a lock.
@@ -10628,14 +10646,14 @@ function logItemHTML(x, opts){
      as dollars, minus fees. Entering what actually arrived keeps the tour's
      dollar figure honest while the sale itself still counts in the currency it
      was made in. */
-  if(!x._bundle && (digitalSale(x) || hasUsdActual(x))){
+  if(!x._bundle && !(STATE && STATE.drOff) && (digitalSale(x) || hasUsdActual(x))){
     det.push(['Dollars received',
       hasUsdActual(x)
         ? `$${usd2(Number(x.usdActual))} <button class="btn btn-ghost btn-sm" data-act="usdactual" data-id="${esc(x.saleId)}">Change</button>`
         : `<button class="btn btn-ghost btn-sm" data-act="usdactual" data-id="${esc(x.saleId)}">Enter what arrived</button>`]);
   }
   // A multi-book transaction: one figure for the whole of it, as for one book.
-  if(x._bundle && (x._members||[]).some(m=>digitalSale(m) || hasUsdActual(m))){
+  if(x._bundle && !(STATE && STATE.drOff) && (x._members||[]).some(m=>digitalSale(m) || hasUsdActual(m))){
     const had = x._members.filter(hasUsdActual);
     det.push(['Dollars received',
       had.length
@@ -10822,8 +10840,8 @@ function rcptHTML(members){
       ${one.phone ? row('Phone', esc(phoneText(one.phone))) : ''}
     </div>
     <div class="srx-tbl-wrap"><table class="srx-tbl">
-      <thead><tr><th class="srx-sn">S.No.</th><th>Description</th><th>HSN</th><th class="srx-n">Qty</th><th class="srx-n">Rate</th><th class="srx-n">Amount</th></tr></thead>
-      <tbody>${lines.map((l, i)=>`<tr><td class="srx-sn">${i+1}</td><td>${esc(l.name)}</td><td>${esc(l.hsn)}</td>
+      <thead><tr><th class="srx-sn">S.No.</th><th>Description</th><th class="srx-n">Qty</th><th class="srx-n">Rate</th><th class="srx-n">Amount</th></tr></thead>
+      <tbody>${lines.map((l, i)=>`<tr><td class="srx-sn">${i+1}</td><td>${esc(l.name)}</td>
         <td class="srx-n">${l.n || ''}</td><td class="srx-n">${esc(rate(l))}</td>
         <td class="srx-n">${esc(rcptMoneyOf(rcptSum(l.legs)) || (l.legs.some(x=>x.type==='Gift') ? 'Gift' : ''))}</td></tr>`).join('')}</tbody>
     </table></div>
@@ -10850,8 +10868,8 @@ function rcptText(){
       if(kt || vt) out.push(kt && vt ? kt + ': ' + vt : kt || vt);
     } else if(el.tagName==='TR'){
       const d = [...el.children].map(tx);
-      // "1. Sri Radha (English) · HSN 4901 · 2 × ₹300.00 = ₹600.00"
-      out.push(d[0] + '. ' + d[1] + (d[2] ? ' · HSN ' + d[2] : '') + ' · ' + (d[3] && d[4] ? d[3] + ' × ' + d[4] + ' = ' : '') + d[5]);
+      // "1. Sri Radha (English) · 2 × ₹300.00 = ₹600.00" (b470: no HSN, Gita)
+      out.push(d[0] + '. ' + d[1] + ' · ' + (d[2] && d[3] ? d[2] + ' × ' + d[3] + ' = ' : '') + d[4]);
     } else { const t = tx(el); if(t) out.push(el.classList.contains('srx-title') || el.classList.contains('srx-sname') ? '*' + t + '*' : t); }
   });
   return out.join('\n');
@@ -10860,14 +10878,21 @@ function receiptModal(id, bundle){
   const members = rcptMembers(id, bundle);
   if(!members.length){ toast('That sale is no longer here.', true); return; }
   const phone = String(members[0].phone||'').replace(/\D/g,'');
+  const mail = /@/.test(String(members[0].email||'')) ? String(members[0].email).trim() : '';
+  /* b470 (Gita: "Receipts in Desktop - just have print and email"): a computer gets only Print and Email. */
+  const desk = rcptDesk();
   openModal(`${mHead('Receipt')}
     <div class="m-body">${rcptHTML(members)}</div>
-    <div class="m-foot srx-foot">
+    <div class="m-foot srx-foot">${desk ? `
+      <button type="button" class="btn btn-ghost btn-sm" data-srx="email">✉️ Email</button>
+      <button type="button" class="btn btn-primary btn-sm" data-srx="print">🖨️ Print</button>` : `
       <button type="button" class="btn btn-ghost btn-sm" data-srx="share">📤 Share Receipt</button>
       <button type="button" class="btn btn-ghost btn-sm" data-srx="copy">Copy</button>
-      <button type="button" class="btn btn-primary btn-sm" data-srx="print">Print / Save PDF</button>
+      <button type="button" class="btn btn-primary btn-sm" data-srx="print">Print / Save PDF</button>`}
     </div>`);
   $('#modal').dataset.srxPhone = phone;
+  $('#modal').dataset.srxMail = mail;
+  if(desk) return;
   setTimeout(()=>{ try{ rcptPrep(); }catch(e){} }, 300);
 }
 document.addEventListener('click', e=>{
@@ -10875,6 +10900,7 @@ document.addEventListener('click', e=>{
   if(typeof EDIT_WORDING !== 'undefined' && EDIT_WORDING) return;
   const t = rcptText(), k = b.dataset.srx;
   if(k==='share'){ rcptShare(t, b); return; }
+  if(k==='email'){ rcptEmail(t); return; }
   else if(k==='copy') (navigator.clipboard ? navigator.clipboard.writeText(t.replace(/\*/g,'')) : Promise.reject())
     .then(()=>toast('Receipt copied'), ()=>toast('Could not copy on this device', true));
   else if(k==='print'){ document.body.classList.add('srx-printing'); setTimeout(()=>{ window.print(); document.body.classList.remove('srx-printing'); }, 50); }
@@ -10996,6 +11022,35 @@ function rcptChoose(file, plain, subj){
     if(k!=='save') toast(file.name + ' saved. Attach it from your Downloads.');
   });
   document.body.appendChild(ov);
+}
+// b470: a computer (mouse, no touch) — its receipt window has only Print and Email.
+const rcptDesk = () => { if(window.__rcptPhone) return false; try{ return matchMedia('(hover:hover) and (pointer:fine)').matches; }catch(e){ return false; } };
+/* b470: Email sends the receipt from the app itself (the same mail as the notification emails), so it
+   goes out even on a computer with no email program set up. The buyer's email, if the sale has one, is filled in. */
+function rcptEmail(t){
+  const plain = t.replace(/\*/g,''), subj = (plain.split('\n')[0]||'Receipt');
+  const no = ($('#srxCard') && ([...$('#srxCard').querySelectorAll('.srx-row')].find(r=>/Receipt No/i.test(r.textContent))||{}).textContent||'').replace(/Receipt No\.?/i,'').trim();
+  const ov = document.createElement('div'); ov.className = 'overlay show sure-ov';
+  ov.innerHTML = `<div class="modal" role="dialog">${mHead('Email Receipt')}<div class="m-body">
+      <div class="field"><label for="rcMailTo">Send to (email)</label><input id="rcMailTo" type="email" autocomplete="email" value="${esc(($('#modal') && $('#modal').dataset.srxMail) || '')}" placeholder="name@example.com"></div>
+      <div class="err" id="rcMailErr" hidden></div>
+    </div><div class="m-foot"><button type="button" class="btn btn-ghost btn-sm" data-rm="x">Cancel</button><button type="button" class="btn btn-primary btn-sm" data-rm="send">✉️ Send</button></div></div>`;
+  const x = ov.querySelector('h3 .x'); if(x){ x.removeAttribute('onclick'); x.dataset.rm = 'x'; }
+  const err = m => { const e = ov.querySelector('#rcMailErr'); e.textContent = m; e.hidden = !m; };
+  ov.addEventListener('click', async e=>{
+    const b = e.target.closest('[data-rm]'); if(!b) return;
+    if(b.dataset.rm==='x'){ ov.remove(); return; }
+    const to = ov.querySelector('#rcMailTo').value.trim();
+    if(!/^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/.test(to)){ err('Please type one email address.'); return; }
+    b.disabled = true; b.textContent = 'Sending…'; err('');
+    try{
+      const r = await post({action:'receiptMail', to, subject: 'Receipt' + (no ? ' ' + no : '') + (subj && !/^receipt$/i.test(subj) ? ' from ' + subj : ''), body: plain + '\n'});
+      if(!r || r.ok===false) throw new Error((r && r.error) || 'Could not send.');
+      ov.remove(); toast('Receipt emailed to ' + to + '. It goes out within a minute.');
+    }catch(ex){ b.disabled = false; b.textContent = '✉️ Send'; err(ex.message || 'Could not send.'); }
+  });
+  document.body.appendChild(ov);
+  setTimeout(()=>{ const i = ov.querySelector('#rcMailTo'); if(i){ i.focus(); i.select(); } }, 30);
 }
 // The PDF is saved, to attach wherever it is going.
 function rcptSave(file, quiet){
@@ -14755,6 +14810,12 @@ function upiBoxHTML(loc, t, c){
    and forwarded here, and the inventory team sees only this part, never the
    money. */
 function reconSeesMoney(){ return !(STATE && STATE.inventoryOnly); }
+// b470: a plain seller sees the money only, unless they are the one in charge of reconciling here.
+function reconSeesBooks(loc){
+  if(!STATE || !isSeller() || STATE.eventLead) return true;
+  const o = reconOwner(loc);
+  return !!(o && ME && String(o.email||'').toLowerCase()===String(ME.email||'').toLowerCase());
+}
 function ccDests(loc){
   const reg = currentRegion() || {}, dests = [];
   // At the warehouse itself the counted books can just stay (b375).
@@ -14845,7 +14906,7 @@ function reconFlagShow(on){
 }
 function reconGoStep(n){
   const box = document.querySelector('#modal .rc-steps'); if(!box) return;
-  const steps = [...box.querySelectorAll(':scope > .rc-step')];
+  const steps = [...box.querySelectorAll(':scope > .rc-step:not([data-off])')];
   n = Math.max(0, Math.min(steps.length - 1, n));
   box.dataset.step = n;
   steps.forEach((el, i)=>{ el.hidden = i!==n; });
@@ -15203,16 +15264,20 @@ function reconModal(loc, mode){
       ${statusTxt(r)}
     </div>`;
   };
-  const regionWide = isWarehouseLoc(loc) && regionOfLoc(loc);
+  /* b470 (Gita 19 Dec): "Reconcile should only fire for the exact place where it's clicked" — at a region,
+     its warehouse only (no events added up). And by role: "Sales people will only need to see cash screens.
+     Inventory people will only need to see the book screen. If it's a lead or the person in charge of
+     reconciliation, they can see both." */
+  const regionWide = false;
+  const seesBooks = reconSeesBooks(loc);
+  const stepNames = (seesBooks ? ['Books'] : []).concat(seesMoney ? ['Money'] : [], ['Notes and finish']);
   openModal(`
-    ${mHead('Reconcile ' + (regionWide ? ((regionById(regionWide)||{}).name || here) : here))}
+    ${mHead('Reconcile ' + here)}
     <div class="m-body">
-      ${!regionWide && loc!==CUR_LOC && isWarehouseLoc(CUR_LOC) ? `<button type="button" class="rc-plink rc-back" data-rcplace="${esc(CUR_LOC)}">‹ Whole region</button>` : ''}
-      <div class="rc-dots">${['Books'].concat(seesMoney ? ['Money'] : [], ['Notes and finish']).map((l,i)=>`<span class="rc-dot${i===0?' on':''}">${i+1}. ${l}</span>`).join('')}</div>
-      <div class="rc-steps" data-step="0"><div class="rc-step" data-s="books">
-      ${reconOwnerHTML(loc)}
-      ${regionWide ? reconRegionHTML(regionWide) : ''}
-      <div class="cash-sub">${regionWide ? 'Warehouse books' : 'Books'}</div>
+      <div class="rc-dots">${stepNames.map((l,i)=>`<span class="rc-dot${i===0?' on':''}">${i+1}. ${l}</span>`).join('')}</div>
+      <div class="rc-steps" data-step="0">${seesBooks ? '' : reconOwnerHTML(loc)}<div class="rc-step" data-s="books"${seesBooks ? '' : ' hidden data-off="1"'}>
+      ${seesBooks ? reconOwnerHTML(loc) : ''}
+      <div class="cash-sub">Books</div>
       ${(()=>{ const c = reconCountRow(loc); return c ? `<div class="hint">Books counted${isWarehouseLoc(loc)?'':' at close'}${c.by?' by '+esc(c.by):''}${c.dest===loc ? ', kept here' : ' and sent to '+esc(locName(c.dest))}.</div>` : ''; })()}
       ${canCount ? ccFormHTML(loc) : ''}
       ${reconSentHTML(loc)}
@@ -15267,6 +15332,7 @@ function reconModal(loc, mode){
     reconGoStep(n + 1);
   });
   $('#rcFlag') && $('#rcFlag').addEventListener('click', ()=>reconFlagShow($('#rcFlag').dataset.on!=='1'));
+  if(!seesBooks) reconGoStep(0);
   if(mode==='keep') reconRestore(loc);
   // A place in the whole-region list opens its own Reconcile (b375).
   document.querySelector('#modal .m-body').addEventListener('click', e=>{
@@ -15976,6 +16042,7 @@ function expCardHTML(x, fin){
     if(x.status==='pending'){
       btns.push(`<button class="btn btn-primary btn-xs" data-act="exppaid" data-id="${esc(x.id)}">✓ Mark paid back</button>`);
       btns.push(`<button class="btn btn-ghost btn-xs" data-act="expdecline" data-id="${esc(x.id)}">Decline</button>`);
+      if(expOtherCur(x)) btns.push(`<button class="btn btn-teal btn-xs" data-act="expsetpay" data-id="${esc(x.id)}">Set Reimbursement</button>`);
     } else btns.push(`<button class="btn btn-ghost btn-xs" data-act="expreopen" data-id="${esc(x.id)}">Back to waiting</button>`);
   }
   if((!fin || (EXP.opt && EXP.opt.mayPay)) && mayChange){
@@ -16789,18 +16856,23 @@ async function expReview(all){
     openModal(`${P ? pubHead(all.length===1 ? 'Check your expense' : 'Check your expenses') : mHead(all.length===1 ? 'Check your expense' : 'Check your expenses')}
     <div class="m-body">
       <div class="hint">${all.length===1 ? 'Check it, then ' + (P ? 'send it in.' : 'save it.') : all.length + ' expenses. Check them, then ' + (P ? 'send them in' : 'save them') + ' together.'}</div>
-      <div class="exp-batch exp-rev">${all.map((x,i)=>`<div class="exp-bi"><span class="exp-bi-t"><b class="no-edit">${esc(x.desc)}</b>
+      <div class="exp-batch exp-rev">${(()=>{ /* b470 (Gita, 19 Dec 00:21 IST): "Split the transactions between straight
+        expenses and reimbursements so it's clear which transactions will be reimbursed and which are just logged expenses." */
+        const row = (x,i)=>`<div class="exp-bi"><span class="exp-bi-t"><b class="no-edit">${esc(x.desc)}</b>
           <span class="muted-note">${esc([x.date, x.category==='Other' && x.catOther ? 'Other: ' + x.catOther : x.category, expPlaceName(x.location)].filter(Boolean).join(' · '))}${
-            x.kind==='reimburse' && !P ? ' · to pay back' : ''} · ${x.receipts.length ? '🧾 ' + x.receipts.length : 'no receipt'}</span>${
+            x.kind==='reimburse' && !P ? ' · to be reimbursed' : ''} · ${x.receipts.length ? '🧾 ' + x.receipts.length : 'no receipt'}</span>${
             expOtherCur(x) ? `<span class="exp-fx" data-fxline="${i}"${expPayAmtLine(x) ? '' : ' hidden'}>${esc(expPayAmtLine(x))}</span>` : ''}${
             expOtherCur(x) && EXP.revExact ? `<label class="exp-exact">Exact amount to pay back in ${esc(x.reimbCur)}
               <input type="number" min="0" step="0.01" inputmode="decimal" data-xex="${i}" value="${esc(x.payExact||'')}" placeholder="0.00"></label>` : ''}</span>
-          <b class="exp-bi-a">${esc(cashFmt(Number(x.amt), x.cur))}</b></div>`).join('')}
+          <b class="exp-bi-a">${esc(cashFmt(Number(x.amt), x.cur))}</b></div>`;
+        const ix = all.map((x,i)=>[x,i]), rb = ix.filter(([x])=>x.kind==='reimburse'), lg = ix.filter(([x])=>x.kind!=='reimburse');
+        const grp = (h, l) => l.length ? `<div class="exp-grp-h">${h}</div>` + l.map(([x,i])=>row(x,i)).join('') : '';
+        return P ? ix.map(([x,i])=>row(x,i)).join('') : grp('Expenses (logged only)', lg) + grp('To Be Reimbursed', rb); })()}
         <div class="exp-bi exp-tot"><span class="exp-bi-t"><b>Total</b></span><b class="exp-bi-a">${esc(tot)}</b></div>
-        ${pay ? `<div class="exp-bi exp-tot"><span class="exp-bi-t"><b>To be paid back</b></span><b class="exp-bi-a" id="xrPay">${esc(pay)}</b></div>` : ''}</div>
+        ${pay ? `<div class="exp-bi exp-tot"><span class="exp-bi-t"><b>To Be Reimbursed</b></span><b class="exp-bi-a" id="xrPay">${esc(pay)}</b></div>` : ''}</div>
       ${fx.length ? `<div class="exp-est" id="xrEst"${fx.some(expIsEst) ? '' : ' hidden'}>${esc(EXP_EST_NOTE)}</div>
         <label class="exp-rb"><input type="checkbox" id="xrExact" ${EXP.revExact ? 'checked' : ''}> I have the exact numbers for reimbursement</label>` : ''}
-      ${all.some(x=>x.kind==='reimburse') ? `<div class="hint">To be paid back by <b>${esc([...new Set(all.filter(x=>x.kind==='reimburse').map(x=>x.method))].join(', '))}</b>.</div>` : ''}
+      ${all.some(x=>x.kind==='reimburse') ? `<div class="hint">To Be Reimbursed by <b>${esc([...new Set(all.filter(x=>x.kind==='reimburse').map(x=>x.method))].join(', '))}</b>.</div>` : ''}
       <div class="err" id="modalErr"></div>
     </div>
     <div class="m-foot"><button class="btn btn-ghost" id="xrBack">← Change something</button>
@@ -16968,7 +17040,7 @@ function finDraw(){
     ${esc(label)} <span class="fin-n">${n}</span></button>`;
   let body = '';
   if(EXP.tab==='reimb') body = reimb.length
-    ? `<div class="hint">To pay back: <b>${esc(finPayText(reimb) || finTotals(reimb, x=>[[x.amt, x.cur]]))}</b></div>${expGroups(reimb).map(expGroupHTML).join('')}`
+    ? `<div class="hint">To Be Reimbursed: <b>${esc(finPayText(reimb) || finTotals(reimb, x=>[[x.amt, x.cur]]))}</b></div>${expGroups(reimb).map(expGroupHTML).join('')}`
     : '<div class="cash-empty">Nothing waiting to be paid back.</div>';
   if(EXP.tab==='pay') body = pend.length
     ? `<div class="hint">Still owed to the tour: <b>${esc(finTotals(pend, p=>(p.owed||[]).map(o=>[o.amt, o.cur])))}</b></div>
@@ -17036,6 +17108,42 @@ async function finMark(idList, status, keep){
     toast(status==='paid' ? (yes > 1 ? yes + ' paid' : 'Paid') + (no.length ? ', ' + no.length + ' declined' : '') : status==='declined' ? 'Declined' : 'Back on the list');
     if(FINP.on && FINP.sec!=='todo') finRender(); else finDraw();
   }catch(e){ toast(e.message, true); }
+}
+
+/* b470 (Gita 19 Dec): "If someone asks for reimbursement in a different currency, the reimbursements person
+   should be able to set the reimbursement amount. It should be a button. 'Set Reimbursement'. The person can
+   also decline the exchange, and choose to reimburse in the same currency." Finance with the right to pay. */
+function expSetPayModal(id){
+  const x = (EXP.all||[]).find(y=>y.id===id) || (EXP.todo.reimb||[]).find(y=>y.id===id);
+  if(!x) { toast('That expense is no longer listed.', true); return; }
+  const out = expPayOut(x);
+  const ov = document.createElement('div'); ov.className = 'overlay show sure-ov';
+  ov.innerHTML = `<div class="modal" role="dialog">${mHead('Set Reimbursement')}<div class="m-body">
+      <div class="hint no-edit"><b>${esc(x.desc)}</b> · ${esc(x.forName || x.byName || '')}<br>Spent ${esc(cashFmt(x.amt, x.cur))}, asked back in ${esc(x.reimbCur)}.</div>
+      <div class="field"><label for="spAmt">Reimbursement amount (${esc(x.reimbCur)})</label>
+        <input id="spAmt" type="number" inputmode="decimal" min="0" step="0.01" value="${out && String(out[1]).toUpperCase()===String(x.reimbCur).toUpperCase() ? esc(out[0]) : ''}"></div>
+      <div class="err" id="spErr" hidden></div>
+      <div class="sp-or">or</div>
+      <button type="button" class="btn btn-ghost btn-sm sp-same" data-sp="same">Decline the exchange: reimburse ${esc(cashFmt(x.amt, x.cur))} in ${esc(x.cur)}</button>
+    </div><div class="m-foot"><button type="button" class="btn btn-ghost btn-sm" data-sp="x">Cancel</button><button type="button" class="btn btn-primary btn-sm" data-sp="set">Set Reimbursement</button></div></div>`;
+  const xb = ov.querySelector('h3 .x'); if(xb){ xb.removeAttribute('onclick'); xb.dataset.sp = 'x'; }
+  const err = m => { const e = ov.querySelector('#spErr'); e.textContent = m; e.hidden = !m; };
+  ov.addEventListener('click', async e=>{
+    const b = e.target.closest('[data-sp]'); if(!b) return;
+    if(b.dataset.sp==='x'){ ov.remove(); return; }
+    const same = b.dataset.sp==='same', amt = Number(ov.querySelector('#spAmt').value);
+    if(!same && !(amt > 0)){ err('Type the amount to reimburse.'); return; }
+    ov.querySelectorAll('button').forEach(y=>y.disabled = true); err('');
+    try{
+      const r = (await post(same ? {action:'expSetPay', id, same:true} : {action:'expSetPay', id, amt})).result;
+      const i = (EXP.all||[]).findIndex(y=>y.id===id); if(i>=0) EXP.all[i] = r;
+      const j = (EXP.todo.reimb||[]).findIndex(y=>y.id===id); if(j>=0) EXP.todo.reimb[j] = r;
+      ov.remove(); toast(same ? 'Reimbursed in ' + x.cur + ', no exchange' : 'Reimbursement set: ' + cashFmt(amt, x.reimbCur));
+      if(FINP.on && FINP.sec!=='todo') finRender(); else finDraw();
+    }catch(ex){ ov.querySelectorAll('button').forEach(y=>y.disabled = false); err(ex.message); }
+  });
+  document.body.appendChild(ov);
+  setTimeout(()=>{ const i = ov.querySelector('#spAmt'); if(i) i.focus(); }, 30);
 }
 
 /* ---- Reimbursement Settings (Finance): which ways of paying back, and which
@@ -19114,7 +19222,7 @@ function finMix(o){
 }
 function finExpFigs(T){
   const ex = {l:'Expenses', v:finUsd(T.current, T.est), sub:'', ex:T.due > 0.004 ? 'Expected ' + finUsd(T.all, T.est) : ''};
-  return [ex, {l:'Reimbursements Due', v:esc(finPayText(T.dueList || []) || finUsd(0)), sub: T.dueN ? T.dueN + ' to pay back' : ''}];
+  return [ex, {l:'Reimbursements Due', v:esc(finPayText(T.dueList || []) || finUsd(0)), sub: T.dueN ? T.dueN + ' to be reimbursed' : ''}];
 }
 function finExpBarHTML(T, only){
   const figs = finExpFigs(T).filter((m,i)=>only===undefined || i===only);
@@ -19135,7 +19243,7 @@ function finPbLoad(){
 }
 function finPbPlaces(){
   /* b449 (Gita, 17 Dec 13:38 IST: "EVERY DROP DOWN ADDED SHOULD ALWAYS BE SEARCHABLE"): the app's searchable picker. */
-  const D = FIN.D || {seasons:[], regions:[], events:[]}, out = [{v:'', l:'Global Level (everywhere)', kind:'season'}, {v:'*hq', l:'Delhi Warehouse', k:'hq', kind:'region'}];
+  const D = FIN.D || {seasons:[], regions:[], events:[]}, out = [{v:'', l:'Global Level (everywhere)', kind:'season'}, {v:'*hq', l:HQ_WH_NAME, k:'hq', kind:'region'}];
   (D.seasons||[]).filter(se=>se.id!=='HQ').forEach(se=>{ out.push({v:se.id, l:se.name, shown:se.name + ' (the whole season)', k:'s', kind:'season'});
     (D.regions||[]).filter(r=>r.seasonId===se.id && r.id!=='rg_hq').forEach(r=>{ out.push({v:r.id, l:r.name, shown:r.name + ' · ' + se.name, k:'r', kind:'region', up:[se.name], upIds:[se.id]});
       (D.events||[]).filter(e=>e.regionId===r.id).forEach(e=>out.push({v:e.id, l:e.name, shown:e.name + ' · ' + r.name, k:'e', kind:'event', up:[r.name, se.name], upIds:[r.id, se.id]})); }); });
@@ -19403,7 +19511,17 @@ function finDrShown(){
       && (!R.curs.size || curOf(c).some(x=>R.curs.has(x))) && (!R.from || String(c.date) >= R.from) && (!R.to || String(c.date) <= R.to))
     .sort((x,y)=>R.dir * (R.sort==='amount' ? (x.usd||0)-(y.usd||0) : R.sort==='name' ? String(x.label||finDrPlace(x.place)).localeCompare(String(y.label||finDrPlace(y.place))) : String(x.date).localeCompare(String(y.date))));
 }
+/* b470 (Gita 19 Dec): Dollars Received is turned on or off for each season. */
+const finDrSeason = () => { try{ return finScopeF().s || ''; }catch(e){ return ''; } };
+const finDrOff = () => { const s = finDrSeason(); return !!(s && FIN.D && FIN.D.drOff && FIN.D.drOff[s]); };
+function finDrSwitchHTML(){
+  const s = finDrSeason(); if(!s || !(FIN.D && FIN.D.mayEdit)) return '';
+  const off = finDrOff(), nm = ((FIN.D.seasons||[]).find(x=>x.id===s)||{}).name || 'this season';
+  return `<label class="dr-switch" title="Dollars Received for ${esc(nm)}"><input type="checkbox" data-act="drswitch" data-season="${esc(s)}" ${off ? '' : 'checked'}> On for ${esc(nm)}</label>`;
+}
 function finDrSecHTML(){
+  if(finDrOff()) return `<div class="fin-sh dr-head"><h3 class="fin-h3">Dollars Received</h3>${finDrSwitchHTML()}</div>
+    <div class="cash-empty">Dollars Received is turned off for this season.</div>`;
   const all = finDrList(), may = FIN.D && FIN.D.mayEdit;
   FIN.drOpen = FIN.drOpen || new Set();
   const R = FIN.dr = FIN.dr || {q:'', sort:'date', dir:-1, curs:new Set(), open:'', from:'', to:''};
@@ -19429,7 +19547,7 @@ function finDrSecHTML(){
         <div><span class="k">Notes</span> <span class="v no-edit">${esc(c.note || '—')}</span></div>
       </div></div>`; };
   // The 💵 button on the title's line (b305, Gita).
-  return `<div class="fin-sh dr-head"><h3 class="fin-h3">Dollars Received</h3>${may ? `<button type="button" class="btn btn-primary btn-sm" data-act="drnew">💵 Enter Dollars Received</button>` : ''}</div>
+  return `<div class="fin-sh dr-head"><h3 class="fin-h3">Dollars Received</h3>${finDrSwitchHTML()}${may ? `<button type="button" class="btn btn-primary btn-sm" data-act="drnew">💵 Enter Dollars Received</button>` : ''}</div>
     <div class="fin-filters">
       <label>Sort by<select id="finDrSort">${[['date','Date'],['name','Place'],['amount','Dollars']].map(([k,l])=>`<option value="${k}" ${R.sort===k?'selected':''}>${l}</option>`).join('')}</select></label>
       <label>Order<select id="finDrDir"><option value="-1" ${R.dir<0?'selected':''}>${R.sort==='date'?'Newest first':R.sort==='amount'?'Largest first':'Z to A'}</option>
@@ -19445,7 +19563,15 @@ function finDrRender(){
   box.innerHTML = finDrSecHTML(); finDrBind();
 }
 function finDrBind(){
-  const R = FIN.dr, root = $('#finDrS'); if(!root || !R) return;
+  const root0 = $('#finDrS'), sw = root0 && root0.querySelector('[data-act="drswitch"]');
+  if(sw) sw.addEventListener('change', async ()=>{
+    sw.disabled = true;
+    try{ const r = (await post({action:'finDrSet', season: sw.dataset.season, off: !sw.checked})).result;
+      FIN.D.drOff = r.off || {}; toast('Dollars Received turned ' + (sw.checked ? 'on' : 'off') + ' for this season');
+      const box = $('#finDrS'); if(box){ box.innerHTML = finDrSecHTML(); finDrBind(); } }
+    catch(e){ sw.checked = !sw.checked; sw.disabled = false; toast(e.message, true); }
+  });
+  const R = FIN.dr, root = $('#finDrS'); if(!root || !R || !$('#finDrSort')) return;
   $('#finDrSort').addEventListener('change', e=>{ R.sort = e.target.value; R.dir = R.sort==='name' ? 1 : -1; finDrRender(); });
   $('#finDrDir').addEventListener('change', e=>{ R.dir = Number(e.target.value); finDrRender(); });
   root.querySelectorAll('[data-drc]').forEach(c=>c.addEventListener('change', ()=>{ if(c.checked) R.curs.add(c.value); else R.curs.delete(c.value); finDrRender(); }));
@@ -19567,7 +19693,8 @@ function expGroupHTML(xs){
       ${may ? `<div class="exp-btns exp-line">${xs.length > 1 ? `
         <button type="button" class="btn btn-xs ${off ? 'btn-ghost' : 'btn-ok'}" data-act="rbline" data-id="${esc(y.id)}" data-on="1" aria-pressed="${!off}">✓ Accept</button>
         <button type="button" class="btn btn-xs ${off ? 'btn-danger' : 'btn-ghost'}" data-act="rbline" data-id="${esc(y.id)}" data-on="" aria-pressed="${off}">✕ Decline</button>` : ''}
-        <span class="exp-gap"></span>
+        <span class="exp-gap"></span>${expOtherCur(y) ? `
+        <button class="btn btn-teal btn-xs" data-act="expsetpay" data-id="${esc(y.id)}">Set Reimbursement</button>` : ''}
         <button class="btn btn-ghost btn-xs" data-act="expedit" data-id="${esc(y.id)}">Edit</button>
         <button class="btn btn-ghost btn-xs" data-act="expdel" data-id="${esc(y.id)}" title="Delete">🗑</button></div>` : ''}</div>`; }).join('');
   const sub = [xs.length === 1 ? esc(x.desc) : xs.length + ' expenses', yes.length < xs.length ? (xs.length - yes.length) + ' declined' : '',
@@ -19630,7 +19757,7 @@ function finReimbRender(){
      half the screen each, side by side; on a phone one above the other. */
   const paidList = RB_FIX_ON && R.tab==='pending' ? all.filter(x=>x.status==='paid')
     .sort((a,b)=>String(b.paidOn||b.doneAt||'').localeCompare(String(a.paidOn||a.doneAt||''))) : [];
-  const dueHTML = list.length ? `<div class="hint">To pay back: <b>${esc(finPayText(list) || tot)}</b></div>${expGroups(list).map(expGroupHTML).join('')}` : `<div class="cash-empty">${empty}</div>`;
+  const dueHTML = list.length ? `<div class="hint">To Be Reimbursed: <b>${esc(finPayText(list) || tot)}</b></div>${expGroups(list).map(expGroupHTML).join('')}` : `<div class="cash-empty">${empty}</div>`;
   $('#fpBody').innerHTML = finExpTop() + awayNote + (RB_FIX_ON && R.tab==='pending'
     ? `<div class="fin-two rb-two">
         <div class="rb-col"><h3 class="fin-h3">Reimbursements Due</h3>${dueHTML}</div>
@@ -19659,7 +19786,7 @@ function finWaReimb(L, noBar){
       xs.forEach(x=>{ const o = expOtherCur(x) && expPayOut(x);
         L.push('   ' + x.desc + ' - ' + (o && String(o[1]).toUpperCase()==='USD' ? finDual(x.amt, x.cur, o[0]) : cashFmt(x.amt, x.cur) + (o ? ' (' + cashFmt(...o) + ')' : ''))); });
     });
-    L.push('To pay back - ' + (finPayText(pend) || finTotals(pend, x=>[[x.amt, x.cur]])));
+    L.push('To Be Reimbursed - ' + (finPayText(pend) || finTotals(pend, x=>[[x.amt, x.cur]])));
   }
   // b356 (practice): Reimbursements Fulfilled, as the page shows them beside the ones due.
   const paid = RB_FIX_ON ? all.filter(x=>x.kind==='reimburse' && x.status==='paid').map(rbFix) : [];
@@ -20154,7 +20281,7 @@ function finChartsHTML(){
     // Reimbursements on their own screen (b284): who is waiting, and what was paid back month by month.
     const rb = finExpList().filter(x=>x.kind==='reimburse').map(rbFix), byP = {};
     rb.filter(x=>x.status==='pending').forEach(x=>{ const k = x.who || '(no name)'; byP[k] = (byP[k]||0) + (x.usd||0); });
-    out.push(finChart('Waiting to be paid back, by person', finDonutHTML(finTop(byP).map((r,i)=>Object.assign(r, {c:VIZ_PLACE[i % VIZ_PLACE.length]})), 'Waiting to be paid back, by person', 'To pay back')));
+    out.push(finChart('Waiting to be paid back, by person', finDonutHTML(finTop(byP).map((r,i)=>Object.assign(r, {c:VIZ_PLACE[i % VIZ_PLACE.length]})), 'Waiting to be paid back, by person', 'To Be Reimbursed')));
     out.push(finChart('Paid back, by month', finMonthsHTML([{l:'Paid back', c:FIN_C.net, by:finByMonth(rb.filter(x=>x.status==='paid'), x=>x.paidOn || x.date, x=>x.usd||0)}]), true));
   }
   if(sec==='todo'){
@@ -20163,7 +20290,7 @@ function finChartsHTML(){
       .forEach(x=>{ const k = x.e ? (I.e[x.e]||{}).name || 'An event' : (x.r===HQ_REGION ? HQ_WH_NAME : ((I.r[x.r]||{}).name || 'Region') + ' Warehouse'); byE[k] = (byE[k]||0) + x.pu; });
     out.push(finChart('Pending Payments, by place', finDonutHTML(finTop(byE), 'Pending Payments, by place', 'Owed to the tour')));
     const byP = {}; finScopedTodo().reimb.forEach(x=>{ const k = x.forName || x.byName || '(no name)', y0 = FIN.D.expenses.find(y=>y.id===x.id)||{}, u = (y0.bw ? y0.bw.u : y0.usd) || 0; byP[k] = (byP[k]||0) + u; });
-    out.push(finChart('Pending Reimbursements, by person', finDonutHTML(finTop(byP), 'Pending Reimbursements, by person', 'To pay back')));
+    out.push(finChart('Pending Reimbursements, by person', finDonutHTML(finTop(byP), 'Pending Reimbursements, by person', 'To Be Reimbursed')));
   }
   const boxes = out.filter(Boolean);
   return boxes.length ? `<h3 class="fin-h3">📊 At a glance</h3><div class="fc-grid">${boxes.join('')}</div>
@@ -20186,7 +20313,7 @@ function finChartsMount(){
    Dollars received for the place being looked at, to put in the exact amount.
    Live since b293 (Gita, 2026-10-22: "You can push dollars in finance to live app"). */
 function finEstMark(){
-  if(!FINP.on || !FIN.D || !FIN.D.mayEdit) return;
+  if(!FINP.on || !FIN.D || !FIN.D.mayEdit || finDrOff()) return;
   const body = $('#fpBody'); if(!body) return;
   const re = /−?≈\$[\d,]+(?:\.\d+)?/g, hits = [];
   const walk = document.createTreeWalker(body, NodeFilter.SHOW_TEXT, { acceptNode: n =>
@@ -20302,7 +20429,7 @@ function finWaTodo(L){
   if(T.reimb.length){
     L.push('*Pending Reimbursements*');
     T.reimb.forEach(x=>L.push((x.forName || x.byName || '') + ': ' + (x.desc || '') + ' - ' + amt(x)));
-    L.push('To pay back - ' + finTotals(T.reimb, x=>[[x.amt, x.cur]]), '');
+    L.push('To Be Reimbursed - ' + finTotals(T.reimb, x=>[[x.amt, x.cur]]), '');
   }
   if(T.pending.length){
     L.push('*Pending Payments*');
@@ -25208,7 +25335,7 @@ async function newSwPlace(p, places){
 }
 function placeLabel(p){
   if(!p) return '';
-  if(p.seasonId===HQ_ID) return p.kind==='season' ? 'Global Level' : 'Delhi Warehouse';
+  if(p.seasonId===HQ_ID) return p.kind==='season' ? 'Global Level' : HQ_WH_NAME;
   const season = (STATE.seasons||[]).length>1 && p.seasonName ? ' ('+p.seasonName+')' : '';
   return (p.kind==='event' ? p.name+' — '+p.regionName : p.kind==='holder' ? p.name+' (sub-warehouse) — '+p.regionName : p.name) + season;
 }
@@ -29655,7 +29782,7 @@ function swAddAnywhere(){
       <div class="field"><label>Which warehouse are the books in?</label>${comboHTML('swAddC', '', 'Search the warehouses')}</div>
       <div class="err" id="modalErr"></div></div>
     <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button></div>`, true);
-  comboBind('swAddC', regs.map(r=>({v:r.regionId, l:r.regionId===HQ_REGION ? 'Delhi Warehouse' : r.name})), '', v=>go(regs.find(r=>r.regionId===v)));
+  comboBind('swAddC', regs.map(r=>({v:r.regionId, l:r.regionId===HQ_REGION ? HQ_WH_NAME : r.name})), '', v=>go(regs.find(r=>r.regionId===v)));
 }
 /* After sending: the reminder to label each box, with its number. */
 function boxLabelReminder(boxes){
@@ -31737,7 +31864,8 @@ function gsItems(){
     const sn = sName(sid), here = sid===cur;
     place({name:r.name, ctx:'region warehouse '+sn, tag:'Region'+(admin && sn?' · '+sn:''),
       go:{season:sid, region:r.regionId}, here, closed:!!r.closedAt});
-    evs.forEach(e=>place({name:e.name, ctx:'event '+r.name+' '+sn, tag:r.name+(admin && sn?' · '+sn:''),
+    /* b470 (Gita 19 Dec): "Closed events should stop showing up in inventory searches." */
+    evs.filter(e=>!e.closedAt).forEach(e=>place({name:e.name, ctx:'event '+r.name+' '+sn, tag:r.name+(admin && sn?' · '+sn:''),
       go:{season:sid, region:r.regionId, event:e.eventId}, here, closed:!!e.closedAt}));
   });
   /* b468 (Gita, 18 Dec 21:59 IST): "I should be able to search for sub-warehouses in the search function." This
@@ -32357,6 +32485,7 @@ document.addEventListener('click',e=>{
   if(a==='fintodo'){ finGo('overview'); return; }
   if(a==='fintab'){ EXP.tab = t.dataset.tab; finDraw(); return; }
   if(a==='exppaid'){ finMark(t.dataset.id, 'paid'); return; }
+  if(a==='expsetpay'){ expSetPayModal(t.dataset.id); return; }
   if(a==='finsendlink'){ finSendLinkModal(); return; }
   if(a==='finexflt'){ FIN.ex.open = FIN.ex.open===t.dataset.f ? '' : t.dataset.f; finExpensesRender(); return; }
   if(a==='finexclr'){ (t.dataset.f==='type' ? FIN.ex.types : FIN.ex.sts).clear(); finExpensesRender(); return; }

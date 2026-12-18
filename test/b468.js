@@ -112,21 +112,19 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   t.push(['…Rocco is kept as who delegated it', sq.passedBy === 'rl@example.com' && sq.toPerson === 'mk@example.com']);
   r = await RL({ action: 'stockRequestSet', id: 'Q1', status: 'delegated', toPerson: 'gita@example.com', by: 'Rocco' });
   t.push(['…and he cannot delegate it again (' + r.error + ')', !r.ok]);
-  // Phone notifications are one short human line (Gita 18 Dec 22:24 IST).
+  // Phone notifications: b470 (Gita 19 Dec) "Stock Alert (NAME)" / "Request (Stock, Help, etc.)".
   { const src = require('fs').readFileSync(__dirname + '/../server/src/notify.js', 'utf8');
-    const f = src.slice(src.indexOf('function pushLine(n)'), src.indexOf('/* One message per request'));
-    const pushLine = new Function(f + '; return pushLine;')();
+    const f = src.slice(src.indexOf('const PUSH_KIND'), src.indexOf('/* One message per request'));
+    const pushLine = new Function('isAsk', f + '; return pushLine;')(n => n.group === 'req' || n.group === 'ans');
     const cases = [
-      [{ kind: 'stock', by: 'Madhu Krishna', text: 'Madhu Krishna has requested 8 Books from you.' }, 'Madhu Krishna requested 8 books'],
-      [{ kind: 'support', by: 'Anshu', text: 'Anshu has asked you for help: Two books missing.' }, 'Anshu asked for your help!'],
-      [{ kind: 'support', by: 'Anshu', text: 'Anshu wrote again about Two books missing.' }, 'Anshu wrote to you again'],
-      [{ kind: 'answer', text: 'Madhu has answered your call for help: \u201cBoxes\u201d.' }, 'Madhu has answered your call for help'],
-      [{ kind: 'inst', text: 'Tomorrow: check in with Buyer about payment 2 of 3 (₹840)' }, 'Check in with Buyer about a payment due tomorrow'],
-      [{ kind: 'inst', text: 'Remind Buyer to pay installment 2 of 3: ₹840' }, 'Remind Buyer to pay today'],
-      [{ kind: 'receive', text: 'When 12 books arrive from Delhi, count them, and then mark them as received.' }, '12 books coming from Delhi for you to receive'],
-      [{ kind: 'pay', text: 'Payment still owed: Seasons (English) (Marco)' }, 'Payment still owed'],
-      [{ kind: 'cash', text: 'Rocco handed you 500 INR \u2014 Received?' }, 'Rocco handed you 500 INR'],
-      [{ kind: 'instmon', text: 'You have been requested to monitor a payment plan for Buyer' }, 'You have been requested to monitor a payment plan for Buyer']];
+      [{ kind: 'stock', by: 'Madhu Krishna', text: 'Madhu Krishna has requested 8 Books from you.' }, 'Request (Stock)'],
+      [{ kind: 'support', by: 'Anshu', text: 'Anshu has asked you for help: Two books missing.' }, 'Request (Help)'],
+      [{ kind: 'answer', text: 'Madhu has answered your call for help: \u201cBoxes\u201d.' }, 'Request (Reply)'],
+      [{ kind: 'lowcrit', text: 'Seasons (English): 40 left (under 150)' }, 'Stock Alert (Seasons (English))'],
+      [{ kind: 'inst', text: 'Remind Buyer to pay installment 2 of 3: ₹840' }, 'To Do (Payment Reminder)'],
+      [{ kind: 'receive', text: 'When 12 books arrive from Delhi, count them.' }, 'To Do (Receive Books)'],
+      [{ kind: 'pay', text: 'Payment still owed: Seasons (English) (Marco)' }, 'To Do (Payment)'],
+      [{ kind: 'zzz', group: 'todo', text: 'Something' }, 'To Do']];
     cases.forEach(([n, want]) => { const got = pushLine(n); t.push(['phone line: "' + got + '"', got === want]); }); }
   console.log = quiet;
   let bad = 0;

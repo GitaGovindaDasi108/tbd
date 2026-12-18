@@ -595,6 +595,18 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
         pushSubs.dropMine(String(me).toLowerCase(), p.endpoint); return reply({ ok: true });
       } catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
     }
+    /* b470 (Gita: "Receipts in Desktop - just have print and email. Make sure email deploys."): the receipt,
+       sent by the app's own mail (the same outbox as the notification emails), to one address. */
+    if (action === 'receiptMail') {
+      if (!me) return reply({ ok: false, error: 'Sign in to email a receipt.' });
+      const to = String(p.to || '').trim();
+      if (!/^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/.test(to)) return reply({ ok: false, error: 'That email address does not look right.' });
+      const subject = String(p.subject || 'Receipt').replace(/\s+/g, ' ').slice(0, 150);
+      const body = String(p.body || '').slice(0, 8000);
+      if (!body.trim()) return reply({ ok: false, error: 'The receipt is empty.' });
+      try { await notify.sendOn([{ to, subject: /receipt/i.test(subject) ? subject : 'Receipt: ' + subject, body }]); return reply({ ok: true, result: { to } }); }
+      catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
+    }
     // Permissions (b234): Universal reads and changes the table.
     if (!linkKey && /^perm(Get|Set)$/.test(action)) {
       if (!auth.isAdmin(me)) return reply({ ok: false, error: 'Only Universal can change permissions.' });

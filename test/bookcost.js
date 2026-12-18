@@ -136,7 +136,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   t.push(['Global Level keeps 700 copies\' worth', near(gh.amt, 70000, 0.5) && gh.s === 'HQ']);
   t.push(['…Delhi 280 and Surat 20', near(g('rg_in').amt, 28000, 0.5) && near(g('rg_su').amt, 2000, 0.5)]);
   t.push(['…HQ\'s History: the bill, then 300 to Delhi', gh.bh && gh.bh.length === 2 && gh.bh[0].a === 100000 && gh.bh[1].n === 300 && gh.bh[1].w === 'Delhi' && near(gh.bh[1].a, -30000, 0.5)]);
-  t.push(['…Delhi\'s: 300 in from Delhi Warehouse, 20 on to Surat', (g('rg_in').bh || []).map(h => h.n + h.w + Math.round(h.a)).join() === '300Delhi Warehouse30000,20Surat-2000']);
+  t.push(['…Delhi\'s: 300 in from Delhi Warehouse, 20 on to Surat', (g('rg_in').bh || []).map(h => h.n + h.w + Math.round(h.a)).join() === '300Delhi Warehouse (Global)30000,20Surat-2000']);
   /* b342 (Gita, 3 Dec): "I just shipped 96 books from Global Level to Vrindavan
      ... it cost 2000, and that it is ... If I send anything to Madurai, that
      should just be included in the per-book cost, but there should be no

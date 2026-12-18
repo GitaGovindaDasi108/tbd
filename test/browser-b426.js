@@ -57,7 +57,7 @@ const API = 'http://api.test/';
   async function open(email, name, width, q) {
     const ctx = await browser.newContext({ viewport: { width, height: 900 } });
     await ctx.addInitScript(tok => { window.__TOKEN = tok; }, await token(email, name));
-    const page = await ctx.newPage();
+    const page = await ctx.newPage(); await page.addInitScript(() => { window.__rcptPhone = 1; });   // b470: these check the phone share; a computer has only Print and Email
     page.on('pageerror', e => errors.push(email + ': ' + e.message));
     page.on('dialog', d => d.accept());
     await page.route('**/*', async route => {
