@@ -654,6 +654,16 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
         pushSubs.dropMine(String(me).toLowerCase(), p.endpoint); return reply({ ok: true });
       } catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
     }
+    /* b472 (Gita, 19 Dec 03:48 IST: "I still did not get the test emails"): a test email to me, now, through the
+       same outbox as every other email, and when Google's mailer last collected emails from it. */
+    if (action === 'mailTest') {
+      if (!me) return reply({ ok: false, error: 'Sign in to get a test email.' });
+      const to = notify.addressOf(String(me).toLowerCase());
+      await notify.sendOn([{ to, subject: (practice ? '[Practice] ' : '') + 'Test email from Transcendental Book Sales',
+        body: 'This is the test email you asked for from the app. If you can read this, the app\'s emails reach you.\n\n' +
+          'Sent ' + new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC.' }]);
+      return reply({ ok: true, result: { to, takenAt: Number(kv.getProp('mailTakenAt')) || 0, practice: !!practice } });
+    }
     /* b470 (Gita: "Receipts in Desktop - just have print and email. Make sure email deploys."): the receipt,
        sent by the app's own mail (the same outbox as the notification emails), to one address. */
     if (action === 'receiptMail') {
@@ -663,7 +673,11 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       const subject = String(p.subject || 'Receipt').replace(/\s+/g, ' ').slice(0, 150);
       const body = String(p.body || '').slice(0, 8000);
       if (!body.trim()) return reply({ ok: false, error: 'The receipt is empty.' });
-      try { await notify.sendOn([{ to, subject: /receipt/i.test(subject) ? subject : 'Receipt: ' + subject, body }]); return reply({ ok: true, result: { to } }); }
+      // b472: the receipt's PDF, attached (base64, kept small; anything else is dropped, the text still goes).
+      const pf = p.pdf && typeof p.pdf === 'object' ? p.pdf : null;
+      const pdf = pf && typeof pf.b64 === 'string' && pf.b64.length <= 700000 && /^[A-Za-z0-9+/=]+$/.test(pf.b64)
+        ? { name: String(pf.name || 'Receipt.pdf').replace(/[^\w .()\-]/g, '').slice(0, 80).replace(/(\.pdf)?$/i, '.pdf'), b64: pf.b64 } : null;
+      try { await notify.sendOn([Object.assign({ to, subject: /receipt/i.test(subject) ? subject : 'Receipt: ' + subject, body }, pdf ? { pdf } : {})]); return reply({ ok: true, result: { to, pdf: !!pdf } }); }
       catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
     }
     // Permissions (b234): Universal reads and changes the table.

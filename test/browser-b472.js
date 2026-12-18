@@ -34,6 +34,9 @@ const SHOT = process.env.SHOT || '/tmp';
         if (p.action === 'expOptions') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { location: R, defaultCur: 'PLN', curs: ['PLN', 'EUR', 'USD'], spendCurs: ['PLN', 'EUR', 'USD'],
           methods: [{ name: 'Bank transfer', fields: [{ k: 'iban', label: 'IBAN', req: false }] }], categories: ['Shipping', 'Other'], payTypes: ['Cash', 'Card'], people: [], partners: [], fin: true, me: { email: 'gita@example.com', name: 'Gita Govinda' },
           places: [{ id: R, name: 'Poland', label: 'Poland · Europe Tour', kind: 'region' }], drOff: !!global.DROFF } }) });
+        if (p.action === 'permGet') { const pp = await import(ROOT + '/server/src/people.js');
+          return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { caps: pp.PERM_CAPS, roles: pp.PERM_ROLES,
+            names: Object.fromEntries(pp.PERM_ROLES.map(r => [r, pp.ROLES[r].name])), defaults: pp.permDefaults(), table: {}, people: {}, persons: [{ email: 'a@x.com', name: 'Asha', roles: ['RI'] }], practice: true } }) }); }
         if (p.action === 'expList') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: [] }) });
         if (p.action === 'peopleDir') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: DIR }) });
         if (p.action === 'supportInfo') { posted.push(p); return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: {
@@ -93,6 +96,54 @@ const SHOT = process.env.SHOT || '/tmp';
       t.push([vp.tag + ' ' + lv + ': one Transfer Stock, in the first section, not in the menu (' + JSON.stringify(xf) + ')', xf.inFirst && xf.shown === 1 && !xf.menu && xf.fits]);
       await page.screenshot({ path: SHOT + '/b472-' + lv + '-' + vp.tag + '.png' });
     }
+    // ---- Delhi Warehouse in search ----
+    const gs = await page.evaluate(() => gsResults('delhi').places.map(x => x.name));
+    t.push([vp.tag + ': searching "delhi" finds Delhi Warehouse (Global) (' + gs.join(', ') + ')', gs.includes('Delhi Warehouse (Global)')]);
+    // ---- SOS in the folded menu: same column as the other icons ----
+    if (vp.width >= 900) {
+      await page.evaluate(() => { SN.pinned = false; SN.open = false; snShow && snShow(false); }); await page.waitForTimeout(300);
+      const ic = await page.evaluate(() => [...document.querySelectorAll('#sideNav .sn-solo .sn-item .sn-ic, #sideNav .sn-helpreq .sn-ic')].filter(x => x.offsetParent).map(x => Math.round(x.getBoundingClientRect().left + x.getBoundingClientRect().width / 2)));
+      const sos = await page.evaluate(() => { const x = document.querySelector('#sideNav .sn-helpreq .sn-ic'); if (!x) return null; const r = x.getBoundingClientRect(); return Math.round(r.left + r.width / 2); });
+      t.push([vp.tag + ': folded menu: 🆘 sits in the icon column (' + sos + ' vs ' + ic.join(',') + ')', sos !== null && ic.every(c => Math.abs(c - sos) <= 2)]);
+      await page.screenshot({ path: SHOT + '/b472-sos-' + vp.tag + '.png', clip: { x: 0, y: 0, width: 120, height: 900 } });
+    }
+    // ---- Permissions: role titles, wider ----
+    await page.evaluate(() => permissionsModal()); await page.waitForTimeout(800);
+    const pm = await page.evaluate(() => ({ th: [...document.querySelectorAll('#modal .pm-level th')].map(x => x.textContent.trim()).filter(Boolean), w: document.querySelector('#modal').getBoundingClientRect().width }));
+    t.push([vp.tag + ': Permissions shows role titles incl. Regional Inventory Lead and Logistics (' + pm.th.slice(0, 13).join(' | ') + ')', pm.th.includes('Regional Inventory Lead') && pm.th.includes('Logistics') && !pm.th.includes('RI')]);
+    t.push([vp.tag + ': Permissions window is wide (' + Math.round(pm.w) + 'px)', vp.width < 900 || pm.w >= 990]);
+    const pmo = await page.evaluate(() => { const m = document.querySelector('#modal').getBoundingClientRect(), nav = document.querySelector('#sideNav');
+      const sel = [...document.querySelectorAll('#modal .pm-level td .pp-in, #modal .pm-level td select')].filter(x => x.offsetParent).some(x => x.scrollWidth > x.clientWidth + 1);
+      return { left: Math.round(m.left), right: Math.round(m.right), navR: nav && getComputedStyle(nav).display !== 'none' && innerWidth >= 900 ? Math.round(nav.getBoundingClientRect().right) : 0, clip: sel }; });
+    t.push([vp.tag + ': Permissions window clear of the menu and on screen, choices not cut off (' + JSON.stringify(pmo) + ')', pmo.left >= pmo.navR && pmo.right <= vp.width && !pmo.clip]);
+    await page.screenshot({ path: SHOT + '/b472-perms-' + vp.tag + '.png' });
+    await page.evaluate(() => closeModal());
+    // ---- Packing scheme ----
+    const pk = await page.evaluate(() => { const r = boxSuggest({ sr_en: 30, adv_en: 50 }); return { t: boxTotals(r), n: boxNumbered(r).slice(-1)[0].to, rows: r }; });
+    t.push([vp.tag + ': suggested packing: 30 Big Books + 50 Adventures → 5 boxes, every book packed (' + JSON.stringify(pk.t) + ', ' + pk.n + ')', pk.t.sr_en === 30 && pk.t.adv_en === 50 && pk.n === 5]);
+    await page.evaluate(() => { openModal(`${mHead('Boxes test')}<div class="m-body"><div id="bxT"></div></div>`, true);
+      window.__bxRows = []; boxEditor(document.querySelector('#bxT'), window.__bxRows, STATE.books.filter(b => !b.partnerId).slice(0, 12), () => {}, id => 100); });
+    await page.waitForTimeout(200);
+    const modes = await page.evaluate(() => [...document.querySelectorAll('#modal .bx-mode label')].map(l => l.textContent.trim()));
+    t.push([vp.tag + ': Boxes offers both choices (' + modes.join(' | ') + ')', modes.join('|') === 'I have my own packing scheme|Please suggest a packing scheme']);
+    await page.click('#modal input[name="bxMode"][value="suggest"]'); await page.waitForTimeout(200);
+    await page.fill('#modal .bx-sq[data-b="sr_en"]', '25'); await page.fill('#modal .bx-sq[data-b="adv_en"]', '45'); await page.waitForTimeout(200);
+    const sug = await page.evaluate(() => ({ t: boxTotals(window.__bxRows), labels: [...document.querySelectorAll('#modal .bx-lab')].map(x => x.textContent) }));
+    t.push([vp.tag + ': typing the numbers makes the scheme (' + sug.labels.join(' / ') + ')', sug.t.sr_en === 25 && sug.t.adv_en === 45 && sug.labels.length >= 3]);
+    t.push([vp.tag + ': the packing scheme fits (' + await over() + ')', !(await over()).length]);
+    await page.screenshot({ path: SHOT + '/b472-boxes-' + vp.tag + '.png' });
+    await page.click('#modal input[name="bxMode"][value="own"]'); await page.waitForTimeout(200);
+    t.push([vp.tag + ': switching to own scheme keeps the suggested boxes to edit', await page.evaluate(() => document.querySelectorAll('#modal .bx-row').length >= 3)]);
+    await page.evaluate(() => closeModal());
+    // ---- You sent stock to RECEIVER ----
+    await page.evaluate(() => { STATE.shipments = (STATE.shipments || []).concat([
+      { shipId: 'shX', status: 'IN_TRANSIT', toRegion: STATE.regions[0].regionId, toLoc: 'ev_k', receiver: 'Madhava', sentById: 'gita@example.com', manifest: { sr_en: 6 }, createdAt: new Date().toISOString() },
+      { shipId: 'shY', status: 'ARRIVED', toRegion: STATE.regions[0].regionId, toLoc: 'ev_k', receiver: 'Lalita', sentById: 'gita@example.com', manifest: { sr_en: 2 }, createdAt: new Date().toISOString(), arrivedAt: new Date().toISOString() }]); NOTES.rqTab = 'active'; });
+    const act = await page.evaluate(() => reqTabsHTML([], new Set(), 'req'));
+    t.push([vp.tag + ': Active has "You sent stock to Madhava."', /You sent stock to Madhava\./.test(act) && !/Lalita/.test(act)]);
+    const res = await page.evaluate(() => { NOTES.rqTab = 'resolved'; return reqTabsHTML([], new Set(), 'req'); });
+    t.push([vp.tag + ': Resolved has the one received ("You sent stock to Lalita." · Received)', /You sent stock to Lalita\./.test(res) && /Received/.test(res) && !/Madhava/.test(res)]);
+    await page.evaluate(() => { NOTES.rqTab = 'active'; STATE.shipments = STATE.shipments.filter(x => !/^sh[XY]$/.test(x.shipId)); });
     t.push([vp.tag + ': no page errors (' + errors.join(' | ') + ')', !errors.length]);
     await page.close();
   }

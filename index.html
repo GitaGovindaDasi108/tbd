@@ -1025,6 +1025,12 @@ body.busy #busyBar{opacity:1}
 .qr-img{width:100%;max-width:230px;height:auto;border-radius:8px;display:block;margin:0 auto 8px}
 .qr-line{font-size:12px;color:var(--muted);word-break:break-all;line-height:1.5}
 .bx-row{border:1px solid var(--line-d);border-radius:10px;padding:8px 10px;margin-bottom:10px;background:var(--paper)}
+/* b472: own packing scheme or a suggested one. */
+.bx-mode{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.bx-sug{border:1px solid var(--line-d);border-radius:10px;padding:8px 10px;margin-bottom:10px;background:var(--paper)}
+.bx-sline{display:grid;grid-template-columns:minmax(0,1fr) 76px;gap:8px;align-items:center;margin-bottom:6px}
+.bx-sname{min-width:0;overflow-wrap:anywhere}
+.bx-sline input{box-sizing:border-box;width:100%;height:36px}
 .bx-top{display:flex;align-items:center;gap:8px;margin-bottom:6px}
 .bx-top select{flex:1;min-width:0}
 .bx-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
@@ -2070,8 +2076,9 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .pm-person{min-width:420px} .pm-base{color:var(--muted)}
 /* b472: titles only, wider (Gita: "The Permissions table is unreadable"). */
 .modal.wide.pm-modal{max-width:min(1500px,96vw)}
-.pm-level{min-width:1240px;table-layout:fixed}
-.pm-level th{text-transform:none;letter-spacing:0;font-size:11.5px;font-weight:700;color:var(--ink);line-height:1.25;vertical-align:bottom;padding:6px 4px;width:84px;white-space:normal;z-index:2}
+@media (min-width:900px){ .modal.wide.pm-modal{max-width:min(1500px,calc(100vw - 150px))} }
+.pm-level{min-width:1580px;table-layout:fixed}
+.pm-level th{text-transform:none;letter-spacing:0;font-size:11.5px;font-weight:700;color:var(--ink);line-height:1.25;vertical-align:bottom;padding:6px 4px;width:102px;white-space:normal;z-index:2}
 .pm-level th.pm-cap,.pm-level td.pm-cap{width:240px;position:sticky;left:0;background:var(--paper);z-index:1}
 .pm-level th.pm-cap{z-index:3}
 .pm-level td{padding:3px 4px}
@@ -3181,7 +3188,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b471</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b472</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -3303,6 +3310,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
         <button class="btn btn-ghost btn-xs tl-btn tl-split no-edit" data-act="splitwh" hidden title="Split this warehouse's stock into sub-warehouses, each kept by a devotee">+ Sub-Warehouse</button>
         <button class="btn btn-gold btn-sm qr-btn" data-act="qr">📱 Digital Payment QRs</button>
         <button class="btn btn-ghost btn-xs tl-btn tl-recon no-edit" data-act="reconcile" hidden title="Count the books and money here">🧮 Reconcile</button>
+        <button class="btn btn-ghost btn-xs tl-btn tl-ready no-edit" data-act="salesready" hidden title="Tell the Regional Lead and the sellers the books here are ready">✅ Ready for Sales Team</button>
         <button class="btn btn-gold btn-sm sec-rep" data-act="report" data-part="inventory"
           title="Copy the shelf for WhatsApp">📋</button></h2>
       <div class="body"><div class="inv-filter no-edit" id="invFilter" hidden></div><div class="inv-grid" id="invGrid"></div><div id="invMulti"></div></div>
@@ -5984,7 +5992,7 @@ const NOTE_KINDS = {
   pay:['💰','Payments owed'], pre:['📘','Pre-orders to deliver'], change:['🪙','Change we owe'], count:['🔢','Counts to look into'],
   transit:['🚚','Books in transit'], cash:['💵','Cash handed to you'],
   receive:['📥','Books for you to receive'], support:['🛟','Call for help'],        // b455
-  inst:['📅','Installments to collect'], cashflag:['⚠️','Cash that does not match'],                   // b460
+  inst:['📅','Installments to collect'], cashflag:['⚠️','Cash that does not match'], ready:['✅','Ready for the sales team'],                   // b460
   lowcrit:['🔴','Critical low stock'], lowrev:['🟠','Review stock']                   // b459
 };
 const noteOn = () => NOTE_ON && !SHARE_KEY && !REIMB_KEY && signedInHere() && !!ME;
@@ -6185,6 +6193,20 @@ function reqsDelegated(){
     out.push({icon:'💳', text:'Payment plan for ' + (s.name || 'a buyer'), meta:'Delegated to ' + (p.contact || 'someone')}); });
   return out;
 }
+/* b472 (Gita, 19 Dec 03:48 IST): "When an inventory lead records stock being sent, they get an active
+   notification: 'You sent stock to RECEIVER.' When the receiver clicks 'Received', it moves to the Resolved tab."
+   Built from the batches they sent (sentById); a batch that has arrived is resolved. */
+function sentByMe(){
+  const me = String((ME && ME.email) || '').toLowerCase(); if(!me || !STATE) return [];
+  const n = x => Object.values(x.manifest||{}).reduce((t,q)=>t+(Number(q)||0), 0);
+  return (STATE.shipments||[]).filter(x=>x && String(x.sentById||'').toLowerCase()===me).map(x=>{
+    const to = x.toLoc || (regionById(x.toRegion)||{}).whLoc || '', who = x.receiver || locName(to) || 'the receiver', k = n(x);
+    const done = x.status==='ARRIVED';
+    return { id:x.shipId, done, at: new Date((done && x.arrivedAt) || x.createdAt || 0).getTime() || 0,
+      html:`<div class="nt-li nt-rq-done nt-sent"><span class="nt-ic" aria-hidden="true">🚚</span><span class="nt-main"><span class="nt-text">You sent stock to ${esc(who)}.</span>
+        <span class="nt-meta">${k ? k + (k===1?' book':' books') + ' · ' : ''}${esc(locName(to) || '')}${x.createdAt ? ' · ' + esc(noteWhen(new Date(x.createdAt).getTime())) : ''}${done ? ' · <span class="st-done">Received</span>' : ''}</span></span></div>` };
+  });
+}
 function reqTabsHTML(reqs, fresh, mode){
   const help = mode==='help', key = help ? 'hpTab' : 'rqTab';
   const tab = RQ_TABS.some(t=>t[0]===NOTES[key]) ? NOTES[key] : 'active';
@@ -6192,15 +6214,17 @@ function reqTabsHTML(reqs, fresh, mode){
   const done = help ? [] : reqsAskedDone(), helpDone = hall.filter(r=>r.side!=='asker' && hrTabOf(r)==='resolved'), passed = hall.filter(r=>hrTabOf(r)==='delegated');
   // b468: stock requests and payment plans you delegated (open ones; answered ones are under Resolved).
   const rqDel = help ? [] : reqsDelegated();
-  const n = {active: reqs.length, resolved: done.length + helpDone.length, delegated: passed.length + rqDel.length};
+  const sent = help ? [] : sentByMe(), sentOpen = sent.filter(x=>!x.done), sentDone = sent.filter(x=>x.done);
+  const n = {active: reqs.length + sentOpen.length, resolved: done.length + helpDone.length + sentDone.length, delegated: passed.length + rqDel.length};
   const loading = help && tab!=='active' && supportOn() && !HELPR.data;
   const looking = '<div class="hint sp-loading"><span class="spin-d"></span> Looking…</div>';
   let list = '';
-  if(tab==='active') list = reqs.map(x=>noteItemHTML(x, fresh)).join('') || `<div class="cash-empty">${help ? 'No one has asked you for help.' : 'Nothing has been asked of you.'}</div>`;
+  if(tab==='active') list = reqs.map(x=>noteItemHTML(x, fresh)).join('') + sentOpen.sort((a,b)=>b.at-a.at).map(x=>x.html).join('') || `<div class="cash-empty">${help ? 'No one has asked you for help.' : 'Nothing has been asked of you.'}</div>`;
   else if(tab==='resolved'){
     const rows = done.map(d=>({at:d.at, html:`<div class="nt-li nt-rq-done"><span class="nt-ic" aria-hidden="true">📦</span><span class="nt-main"><span class="nt-text">${esc(d.by)} requested ${d.books ? d.books + (d.books===1?' Book':' Books') : 'more books'}</span>
         <span class="nt-meta">${esc(stockReqLine(d.r).replace(/<br>/g,' · ').replace(/<[^>]+>/g,''))}${d.at?' · '+esc(noteWhen(d.at)):''} · <span class="st-${esc(d.status)}">${esc(STREQ_WORDS[d.status]||d.status)}</span></span></span></div>`}))
       .concat(helpDone.map(r=>({at:r.answeredAt||r.at, html:helpReqItemHTML(r, false, false)})))
+      .concat(sentDone.map(x=>({at:x.at, html:x.html})))
       .sort((a,b)=>b.at-a.at);
     list = rows.map(x=>x.html).join('') || (loading ? looking : '<div class="cash-empty">Nothing resolved yet.</div>');
   }else list = rqDel.map(d=>`<div class="nt-li nt-rq-done"><span class="nt-ic" aria-hidden="true">${d.icon}</span><span class="nt-main"><span class="nt-text">${esc(d.text)}</span>
@@ -6222,7 +6246,7 @@ function bellBodyDraw(){
   const loading = !NOTES.at && !NOTES.err;
   body.innerHTML = (NOTES.err ? `<div class="err">${esc(NOTES.err)}</div>` : '') + (loading ? '<div class="hint sp-loading"><span class="spin-d"></span> Looking…</div>' :
     (alerts.length || (NOTES.lowOff||[]).length ? sec('Stock alerts', alerts.length, lowTabsHTML(alerts, fresh), '', alerts.some(n=>fresh.has(n.key))) : '')
-    + sec('Requests for you', stockRq.length, reqTabsHTML(stockRq, fresh, 'req'), '', stockRq.some(n=>fresh.has(n.key)))
+    + sec('Requests for you', stockRq.length + sentByMe().filter(x=>!x.done).length, reqTabsHTML(stockRq, fresh, 'req'), '', stockRq.some(n=>fresh.has(n.key)))
     + (supportOn() || helpRq.length ? sec('Help', helpRq.length, reqTabsHTML(helpRq, fresh, 'help'), '', helpRq.some(n=>fresh.has(n.key))) : '')
     + sec('On your To Do', todo.length, noteTodoHTML(todo, fresh), 'Your To Do is clear.', todo.some(n=>fresh.has(n.key)))
     + myReqsHTML(fresh))
@@ -6315,9 +6339,23 @@ function notifRedraw(){
 function notifModal(){
   if(!noteOn()) return;
   openModal(`${mHead('Notifications')}<div class="m-body"><div class="hint">How you hear about what is new. Everything also shows in the 🔔.</div>
-      <div id="nfBox"></div><div class="err" id="modalErr"></div></div>
+      <div id="nfBox"></div>
+      <div class="nt-acts nf-mailtest"><button type="button" class="btn btn-ghost btn-sm" id="nfMailTest">✉️ Send me a test email</button></div>
+      <div class="hint" id="nfMailOut" hidden></div><div class="err" id="modalErr"></div></div>
     <div class="m-foot"><button class="btn btn-primary" onclick="closeModal()">Done</button></div>`);
   notifRedraw(); pushCheck();
+  /* b472 (Gita, 19 Dec 03:48 IST: "I still did not get the test emails"): one test email, now, and where it went. */
+  $('#nfMailTest').addEventListener('click', async ()=>{
+    const b = $('#nfMailTest'), out = $('#nfMailOut'); b.disabled = true;
+    try{
+      const r = (await post({action:'mailTest'})).result || {};
+      const ago = r.takenAt ? Math.round((Date.now() - r.takenAt)/60000) : null;
+      out.hidden = false;
+      out.innerHTML = `Sent to <b>${esc(r.to||'')}</b>. It should arrive within a minute or two. If it does not, look in Spam and Promotions.`
+        + (ago!==null ? ` The mailer last collected emails ${ago < 1 ? 'less than a minute' : ago + ' minute' + (ago===1?'':'s')} ago.` : '');
+    }catch(e){ const er = $('#modalErr'); if(er) er.textContent = e.message; }
+    b.disabled = false;
+  });
 }
 function sigModal(){
   if(!ME || !RCPT_ON) return;
@@ -9809,6 +9847,9 @@ function renderInventory(){
   { const sp = $('#invHeading .tl-split'); if(sp) sp.hidden = true; }   // b467: in Location Admin now
   /* b468 (Gita, 18 Dec 21:59 IST): "the reconcile event/region button needs to be on the page itself. In the top of
      event inventory or regional inventory, to the right of QR payments. (You can also reconcile a region.)" */
+  /* b472 (Gita, 19 Dec 03:48 IST): "The Regional Inventory Lead needs a 'Ready for Sales Team' button after
+     transferring stock to an event. It notifies the regional lead and all the sellers." Practice first. */
+  { const rd = $('#invHeading .tl-ready'); if(rd) rd.hidden = !(RDY_ON && STATE && STATE.invLead && CUR_LEVEL==='event' && !isClosedHere()); }
   { const rb = $('#invHeading .tl-recon'); if(rb) rb.hidden = !(RECON_ON && STATE && !isHQ() && (CUR_LEVEL==='event' || (CUR_LEVEL==='region' && CUR_LOC)) && maySeeRecon(CUR_LOC)); }
   const s=scopedSales();
   const allSales=STATE.sales||[];
@@ -11111,7 +11152,17 @@ function rcptEmail(t){
     if(!/^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/.test(to)){ err('Please type one email address.'); return; }
     b.disabled = true; b.textContent = 'Sending…'; err('');
     try{
-      const r = await post({action:'receiptMail', to, subject: 'Receipt' + (no ? ' ' + no : '') + (subj && !/^receipt$/i.test(subj) ? ' from ' + subj : ''), body: plain + '\n'});
+      /* b472 (Gita, 19 Dec 03:48 IST): "The receipt email should contain a PDF of the receipt." The same PDF
+         that Share and Save make, attached. */
+      let pdf = null;
+      try{
+        const card = $('#srxCard');
+        let file = card && (card._file || (card._pdf && await card._pdf));
+        if(!file) file = rcptPlainFile(t);
+        if(file){ const b64 = await new Promise((ok, no)=>{ const fr = new FileReader(); fr.onload = ()=>ok(String(fr.result).split(',')[1]||''); fr.onerror = no; fr.readAsDataURL(file); });
+          if(b64 && b64.length <= 700000) pdf = {name: file.name || 'Receipt.pdf', b64}; }
+      }catch(e){}
+      const r = await post({action:'receiptMail', to, subject: 'Receipt' + (no ? ' ' + no : '') + (subj && !/^receipt$/i.test(subj) ? ' from ' + subj : ''), body: plain + '\n' + (pdf ? '\nThe receipt is attached as a PDF.\n' : ''), pdf});
       if(!r || r.ok===false) throw new Error((r && r.error) || 'Could not send.');
       ov.remove(); toast('Receipt emailed to ' + to + '. It goes out within a minute.');
     }catch(ex){ b.disabled = false; b.textContent = '✉️ Send'; err(ex.message || 'Could not send.'); }
@@ -14676,6 +14727,13 @@ function reconOwnerHTML(loc){
 function reconIsOwner(loc){
   const o = reconOwner(loc || CUR_LOC);
   return !!(o && ME && String(o.email||'').toLowerCase()===String(ME.email||'').toLowerCase());
+}
+const RDY_ON = PRACTICE;
+async function salesReadyGo(loc){
+  const ev = (STATE.events||[]).find(e=>e.eventId===loc); if(!ev) return;
+  if(!(await askSure('Tell the Regional Lead and every seller at ' + ev.name + ' that the books are ready for the sales team?', 'Tell them'))) return;
+  try{ await post({action:'salesReady', location:loc, season:STATE.activeSeason}); toast('The sales team at ' + ev.name + ' has been told.'); }
+  catch(e){ toast('Could not send that — ' + e.message); }
 }
 function maySeeRecon(loc){
   if(!STATE) return false;
@@ -29714,6 +29772,7 @@ function holderEditModal(id){
    the person to write each number on its box. On arrival they are books. */
 const BOX_ON = true;   // b356 practice; live since b357 (Gita, 6 Dec)
 const BOX_STD = {big:12, aotm:40};
+const BOX_SUGGEST_ON = PRACTICE;   // b472
 const BOX_KIND = {big:'Big Books', aotm:'Adventures', other:'Other'};
 function boxNewRow(cat){ return cat==='mixed' ? {cat:'mixed', n:'1', items:[{b:'', q:''}]} : {cat:'single', kind:'big', b:'', n:'', ns:false, per:''}; }
 const boxPer = r => r.cat==='single' ? (r.ns || r.kind==='other' ? Math.max(0, Math.round(Number(r.per)||0)) : BOX_STD[r.kind]) : 0;
@@ -29757,6 +29816,43 @@ function boxAskHTML(id, v){
   return `<div class="field"><label>How are the books being shipped?</label>
     <select id="${id}"><option value="books" ${v!=='boxes'?'selected':''}>Individual Books</option>
       <option value="boxes" ${v==='boxes'?'selected':''}>Itemized Boxes</option></select></div>`;
+}
+/* b472 (Gita, 19 Dec 03:48 IST): "When Boxes are chosen, offer 'I have my own packing scheme' or 'Please suggest a
+   packing scheme'. For a suggestion, the person enters the number of individual books and the app makes a packing
+   scheme: 12 big books per box, 40 adventures per box, or 18 adventures in a 12-big-book box."
+   Full boxes of one title first (12 Big Books, 40 Adventures); what is left of the Big Books shares 12-book boxes
+   (a Big Book takes the room of 1½ Adventures, so 18 Adventures fill one), the Adventures left over fill any room
+   left in those, then 40-Adventure boxes. Other books go in a box of their own, per title. */
+const BOX_UNITS = {big:3, aotm:2}, BOX_CAP = 36;
+function boxSuggest(want){
+  const rows = [], kind = id => { const k = catOfBook(bookById(id) || {id}); return k==='big' || k==='aotm' ? k : 'other'; };
+  const ids = Object.keys(want||{}).filter(id=>Math.round(Number(want[id])||0) > 0);
+  const left = {};
+  ids.forEach(id=>{
+    const q = Math.round(Number(want[id])||0), k = kind(id);
+    if(k==='other'){ rows.push({cat:'single', kind:'other', b:id, n:'1', ns:false, per:String(q)}); return; }
+    const full = Math.floor(q / BOX_STD[k]);
+    if(full) rows.push({cat:'single', kind:k, b:id, n:String(full), ns:false, per:''});
+    if(q - full*BOX_STD[k]) left[id] = q - full*BOX_STD[k];
+  });
+  const mixed = [];                  // {items:{id:q}, used, cap, adv}
+  const put = (id, unit, boxCap, adv) => {
+    while(left[id] > 0){
+      let box = mixed.find(b=>b.adv===adv && b.cap - b.used >= unit);
+      if(!box){ box = {items:{}, used:0, cap:boxCap, adv}; mixed.push(box); }
+      const n = Math.min(left[id], Math.floor((box.cap - box.used) / unit));
+      box.items[id] = (box.items[id]||0) + n; box.used += n*unit; left[id] -= n;
+    }
+  };
+  ids.filter(id=>kind(id)==='big' && left[id]).forEach(id=>put(id, BOX_UNITS.big, BOX_CAP, false));
+  // Adventures left over: first into the room left in the Big Book boxes, then into boxes of 40.
+  ids.filter(id=>kind(id)==='aotm' && left[id]).forEach(id=>{
+    mixed.filter(b=>!b.adv).forEach(b=>{ const n = Math.min(left[id], Math.floor((b.cap - b.used) / BOX_UNITS.aotm));
+      if(n > 0){ b.items[id] = (b.items[id]||0) + n; b.used += n*BOX_UNITS.aotm; left[id] -= n; } });
+    put(id, 1, BOX_STD.aotm, true);
+  });
+  mixed.forEach(b=>rows.push({cat:'mixed', n:'1', items:Object.keys(b.items).map(id=>({b:id, q:String(b.items[id])}))}));
+  return rows;
 }
 /* The box editor. rows is kept by the caller across redraws; books are the
    titles that may go in a box; onChange(totals) after every change. */
@@ -29806,13 +29902,26 @@ function boxEditor(el, rows, books, onChange, stockOf){
     const have = stockOf(id)||0, left = have - (boxTotals(rows)[id]||0);
     return `${have} here · <b class="${left<0?'bx-neg':''}">${left<0 ? (-left) + ' too many in boxes' : left + ' left'}</b>`;
   }
+  const want = rows.want = rows.want || {};
+  const modeHTML = () => BOX_SUGGEST_ON ? `<div class="bx-mode" role="radiogroup">
+      <label class="ch-tick"><input type="radio" name="bxMode" value="own" ${rows.mode!=='suggest'?'checked':''}> <span>I have my own packing scheme</span></label>
+      <label class="ch-tick"><input type="radio" name="bxMode" value="suggest" ${rows.mode==='suggest'?'checked':''}> <span>Please suggest a packing scheme</span></label></div>` : '';
+  const suggestHTML = () => {
+    const list = books.filter(b=>!stockOf || (stockOf(b.id)||0) > 0 || Number(want[b.id]) > 0);
+    return `<div class="bx-sug"><div class="hint">Enter how many of each title are going. The app packs them: 12 Big Books a box, 40 Adventures a box, or 18 Adventures in a Big Book box.</div>
+      ${['big','aotm','other'].map(k=>{ const L = list.filter(b=>{ const c = catOfBook(b); return k==='other' ? c!=='big' && c!=='aotm' : c===k; }); return L.length ? `<div class="cash-sub">${BOX_KIND[k]}</div>${L.map(b=>`<div class="bx-sline">
+        <span class="bx-sname">${esc(nm(b))}${stockOf ? ` <span class="muted-note">${stockOf(b.id)||0} here</span>` : ''}</span>
+        <input class="bx-sq" data-b="${esc(b.id)}" type="number" min="0" step="1" inputmode="numeric" placeholder="0" value="${esc(want[b.id]||'')}" aria-label="How many ${esc(nm(b))}"></div>`).join('')}` : ''; }).join('')}</div>`;
+  };
   function draw(){
-    el.innerHTML = `<div class="bx">${rows.map(rowHTML).join('')}
+    el.innerHTML = rows.mode==='suggest' ? `<div class="bx">${modeHTML()}${suggestHTML()}<div class="bx-out">${sumHTML()}</div></div>`
+      : `<div class="bx">${modeHTML()}${rows.map(rowHTML).join('')}
       <div class="bx-adds"><button type="button" class="btn btn-ghost btn-sm bx-add" data-cat="single">＋ Single-type box</button>
         <button type="button" class="btn btn-ghost btn-sm bx-add" data-cat="mixed">＋ Mixed box</button></div>
       <div class="bx-out">${sumHTML()}</div></div>`;
     onChange(boxTotals(rows));
   }
+  const suggestNow = () => { const r = boxSuggest(want); rows.length = 0; r.forEach(x=>rows.push(x)); if(!rows.length) rows.push(boxNewRow('single')); };
   // Typing updates the figures without redrawing the box being typed in.
   function soft(){
     el.querySelectorAll('.bx-row').forEach(div=>{ const r = rows[Number(div.dataset.i)], res = div.querySelector(':scope > .bx-res');
@@ -29824,7 +29933,9 @@ function boxEditor(el, rows, books, onChange, stockOf){
   if(!el.dataset.bx){
     el.dataset.bx = '1';
     el.addEventListener('input', e=>{
-      const t = e.target, r = rows[Number(t.dataset.i)]; if(!r) return;
+      const t = e.target;
+      if(t.classList.contains('bx-sq')){ e.stopPropagation(); want[t.dataset.b] = t.value; suggestNow(); soft(); return; }
+      const r = rows[Number(t.dataset.i)]; if(!r) return;
       e.stopPropagation();
       if(t.classList.contains('bx-n')) r.n = t.value;
       else if(t.classList.contains('bx-per')) r.per = t.value;
@@ -29833,7 +29944,10 @@ function boxEditor(el, rows, books, onChange, stockOf){
       soft();
     });
     el.addEventListener('change', e=>{
-      const t = e.target, r = rows[Number(t.dataset.i)]; if(!r) return;
+      const t = e.target;
+      if(t.name==='bxMode'){ e.stopPropagation(); rows.mode = t.value; if(t.value==='suggest') suggestNow(); draw(); return; }
+      if(t.classList.contains('bx-sq')){ e.stopPropagation(); return; }
+      const r = rows[Number(t.dataset.i)]; if(!r) return;
       e.stopPropagation();
       if(t.classList.contains('bx-cat')){ if(t.value!==r.cat) rows[Number(t.dataset.i)] = boxNewRow(t.value); draw(); }
       else if(t.classList.contains('bx-kind')){ r.kind = t.value; r.b = ''; draw(); }
@@ -32670,6 +32784,7 @@ document.addEventListener('click',e=>{
   if(a==='curopts'){ curOptsModal(); return; }
   if(a==='closecount'){ reconModal(CUR_LOC); return; }
   if(a==='reconcile'){ reconModal(CUR_LOC); return; }
+  if(a==='salesready'){ salesReadyGo(CUR_LOC); return; }
   if(a==='addnewplace'){ addNewPlaceModal(t.dataset.then); return; }
   if(a==='transfer' || a==='externaltransfer'){ transferStockModal(); return; }
   // A closed place is read-only: refuse before anything is attempted, so the

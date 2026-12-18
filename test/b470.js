@@ -56,6 +56,15 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   liveMail.length = 0;
   let r = await RL({ action: 'receiptMail', to: 'buyer@example.com', subject: 'Receipt S1', body: '*Receipt*\nTotal: 500 INR' });
   t.push(['receipt email goes out (' + (r.error || 'ok') + ')', r.ok && liveMail.some(m => m.to === 'buyer@example.com' && /Receipt S1/.test(m.subject) && /Total: 500 INR/.test(m.body))]);
+  // b472: the receipt's PDF goes with it; the live outbox keeps it for the mailer to attach.
+  liveMail.length = 0;
+  r = await RL({ action: 'receiptMail', to: 'buyer@example.com', subject: 'Receipt S2', body: 'Total: 1', pdf: { name: 'Receipt S2.pdf', b64: Buffer.from('%PDF-1.4 test').toString('base64') } });
+  t.push(['b472: the receipt email carries its PDF', r.ok && r.result.pdf && liveMail.some(m => m.pdf && m.pdf.name === 'Receipt S2.pdf' && Buffer.from(m.pdf.b64, 'base64').toString() === '%PDF-1.4 test')]);
+  r = await RL({ action: 'receiptMail', to: 'buyer@example.com', subject: 'Receipt S3', body: 'Total: 1', pdf: { name: 'x', b64: '<script>' } });
+  t.push(['b472: a bad PDF is dropped, the email still goes', r.ok && !r.result.pdf]);
+  liveMail.length = 0;
+  r = await RL({ action: 'mailTest' });
+  t.push(['b472: Send me a test email goes to me (' + (r.result || {}).to + ')', r.ok && liveMail.some(m => /Test email from Transcendental Book Sales/.test(m.subject))]);
   r = await RL({ action: 'receiptMail', to: 'a@b.com, c@d.com', body: 'x' });
   t.push(['…one address only (' + r.error + ')', !r.ok]);
   r = await ask({ action: 'receiptMail', to: 'buyer@example.com', body: 'x' });

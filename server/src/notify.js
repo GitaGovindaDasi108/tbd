@@ -258,7 +258,7 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
      app, the newest plan's sign-up email and its next reminder, marked [Test], to Gita (the owner of that name, or
      the first owner). One small setting records that it was sent. */
   function instTest() {
-    if (!practice || !app.instLatest_ || kv.getProp('instTest470')) return [];
+    if (!practice || !app.instLatest_ || kv.getProp('instTest472')) return [];
     app.sheetMemoClear_(); app.setSeasonContext_('');
     const info = app.instLatest_(istDay(clock()));
     if (!info) return [];
@@ -266,7 +266,7 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     const plain = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');   // "Gīta" is Gita too
     const to = owners.find(e => { try { return /gita/i.test(plain(auth.nameOf(e))) || /gita/i.test(e); } catch (err) { return false; } }) || owners[0];
     if (!to) return [];
-    kv.setProp('instTest470', '1');
+    kv.setProp('instTest472', '1');
     const pre = '[Practice] [Test] ';
     return [{ to: addressOf(to), subject: pre + info.buyer + ' has signed up for an installment plan.', body: instBody(info, info.contactId || to) },
       { to: addressOf(to), subject: pre + instFollowSubject(info), body: instBody(info, info.contactId || to) }];
@@ -389,8 +389,13 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     mails = (mails || []).filter(m => m && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(m.to || '')));
     if (!mails.length) return 0;
     const box = parse(kv.getProp('mailOut'), []);
-    mails.forEach(m => box.push({ to: String(m.to).slice(0, 200), subject: String(m.subject || '').slice(0, 200), body: String(m.body || '').slice(0, 20000) }));
-    kv.setProp('mailOut', JSON.stringify(box.slice(-OUTBOX_MAX)));
+    mails.forEach(m => box.push(Object.assign({ to: String(m.to).slice(0, 200), subject: String(m.subject || '').slice(0, 200), body: String(m.body || '').slice(0, 20000) },
+      // b472: a receipt's PDF rides along (base64), for the mailer to attach.
+      m.pdf && typeof m.pdf.b64 === 'string' && m.pdf.b64.length <= 700000 && /^[A-Za-z0-9+/=]+$/.test(m.pdf.b64) ? { pdf: { name: String(m.pdf.name || 'Receipt.pdf').slice(0, 80), b64: m.pdf.b64 } } : {})));
+    let keep = box.slice(-OUTBOX_MAX), text = JSON.stringify(keep);
+    // The outbox stays well under the database's size for one value: the oldest PDFs go first (their text stays).
+    for (let i = 0; text.length > 1500000 && i < keep.length; i++) if (keep[i].pdf) { delete keep[i].pdf; text = JSON.stringify(keep); }
+    kv.setProp('mailOut', text);
     return mails.length;
   }
   /* Practice: its emails go to the live server's outbox. */
@@ -425,7 +430,7 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
   const PUSH_KIND = { stock: 'Request (Stock)', fulfil: 'Request (Pre-order)', support: 'Request (Help)', answer: 'Request (Reply)',
     instmon: 'Request (Payment Plan)', signin: 'Request (Sign-in)', claim: 'Request (Claim)',
     pay: 'To Do (Payment)', pre: 'To Do (Pre-order)', count: 'To Do (Count)', cash: 'To Do (Cash)', cashflag: 'To Do (Cash)',
-    change: 'To Do (Change)', receive: 'To Do (Receive Books)', transit: 'To Do (Receive Books)', inst: 'To Do (Payment Reminder)' };
+    change: 'To Do (Change)', receive: 'To Do (Receive Books)', transit: 'To Do (Receive Books)', inst: 'To Do (Payment Reminder)', ready: 'To Do (Ready for Sales)' };
   function pushLine(n) {
     if (n.kind === 'lowcrit' || n.kind === 'lowrev') return 'Stock Alert (' + String(n.text || '').split(': ')[0] + ')';
     return PUSH_KIND[n.kind] || (isAsk(n) ? 'Request' : 'To Do');
@@ -501,6 +506,7 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     if (!n) return [];
     const out = box.slice(0, n), rest = box.slice(n);
     if (rest.length) kv.setProp('mailOut', JSON.stringify(rest)); else kv.delProp('mailOut');
+    kv.setProp('mailTakenAt', String(Date.now()));   // b472: only when emails were actually collected (one row)
     return out;
   }
   /* The practice server's emails, handed over (checked by the caller's secret). */
@@ -509,5 +515,5 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
       subject: /^\[Practice\]/.test(String(m && m.subject || '')) ? m.subject : '[Practice] ' + String(m && m.subject || '') }));
     return queue(list);
   }
-  return { forPerson, lowDismissed, lowSettle, instNew, instRemind, instTest, sendOn, baseline, check, tick, take, fromPractice, queue, compose, pushBaseline, sendPush, pushMessages, pushTest };
+  return { addressOf, forPerson, lowDismissed, lowSettle, instNew, instRemind, instTest, sendOn, baseline, check, tick, take, fromPractice, queue, compose, pushBaseline, sendPush, pushMessages, pushTest };
 }

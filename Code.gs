@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b471';
+var SERVER_BUILD = 'b472';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1210,6 +1210,7 @@ function handle(e) {
         case 'handoverAnswer':   doHandoverAnswer(params, who); break;
         case 'handoverSort':     result = doHandoverSort(params, who); break;
         case 'reconOwner':       doReconOwner(params, who); break;
+        case 'salesReady':       result = doSalesReady(params, who); break;
         case 'mismatchAnswer':   result = doMismatchAnswer(params, who); break;
         case 'closeCount':       result = doCloseCount(params, who); break;
         case 'reconPay':         doReconPay(params);         break;
@@ -3437,6 +3438,7 @@ var COORD_EXTRA = {
   transferBulk:1, createEvent:1, adjustStockBulk:1, setStockBulk:1, closeLocation:1, saveCloseDraft:1,
   // Add Stock: books on their way in, and switching on an existing title here.
   sendShipment:1, regionAddBooks:1,
+  salesReady:1,   // b472
   // A payment type typed into the sale form (b283), at their own region's places.
   addPayType:1,
   // Uncategorized sales (b293): money for books whose titles aren't known.
@@ -3603,7 +3605,9 @@ var INVENTORY_ACTIONS = { getState:1, ping:1, transferBulk:1, transferMulti:1, r
   // Set Opening Stock (b376): the numbers on the Stock Report, never the shelf.
   openStock:1,
   // Requests for more stock (b382): books only.
-  stockRequest:1, stockRequestSet:1 };
+  stockRequest:1, stockRequestSet:1,
+  // b472: "Ready for Sales Team" after stocking an event.
+  salesReady:1 };
 
 /* Logistics (b464, Gita: "Able to add and subtract stock, able to transfer books (with all requisite
    adding of shipping, etc.)"): the Inventory role's actions, and these, everywhere. */
@@ -6221,7 +6225,11 @@ function cfMail_(cfg) {
   if (left < 1) return;
   var mails = cfCall_(cfg, { action: 'mailTake', max: Math.min(left, 40) }) || [];
   mails.forEach(function (m) {
-    try { MailApp.sendEmail({ to: m.to, subject: m.subject, body: m.body, name: 'Transcendental Book Sales' }); }
+    // b472: a receipt's PDF is attached (Gita: "The receipt email should contain a PDF of the receipt").
+    var mail = { to: m.to, subject: m.subject, body: m.body, name: 'Transcendental Book Sales' };
+    try { if (m.pdf && m.pdf.b64) mail.attachments = [Utilities.newBlob(Utilities.base64Decode(m.pdf.b64), 'application/pdf', m.pdf.name || 'Receipt.pdf')]; }
+    catch (e) { console.log('receipt PDF for ' + m.to + ': ' + e); }
+    try { MailApp.sendEmail(mail); }
     catch (e) { console.log('email to ' + m.to + ': ' + e); }
   });
 }
@@ -9196,6 +9204,22 @@ function reconOwnerOf_(loc) {
 function mayLeadRecon_(who, loc) {
   return who.role === 'admin' || ((who.role === 'coordinator' || who.eventLead) && whoCovers_(who, loc));
 }
+/* b472 (Gita, 19 Dec 03:48 IST): "The Regional Inventory Lead needs a 'Ready for Sales Team' button after
+   transferring stock to an event. It notifies the regional lead and all the sellers." One prop, one write:
+   { eventId: { at, by } }; each person's notices show it (noticesFor_) until the event closes or 3 days pass. */
+var SALES_READY_DAYS_ = 3;
+function salesReadyAll_() { try { return JSON.parse(propGet_('salesReady') || '{}') || {}; } catch (e) { return {}; } }
+function doSalesReady(p, who) {
+  var loc = String(p.location || ''), ev = eventById_(loc);
+  if (!ev) throw new Error('Ready for Sales Team is for an event.');
+  if (ev.closedAt) throw new Error('That event is closed.');
+  var all = salesReadyAll_(), now = Date.now(), keep = {};
+  Object.keys(all).forEach(function (k) { if (now - Number(all[k].at || 0) < SALES_READY_DAYS_ * 864e5) keep[k] = all[k]; });
+  keep[loc] = { at: now, by: _cashBy || (who && who.name) || '' };
+  propSet_('salesReady', JSON.stringify(keep));
+  return keep[loc];
+}
+
 function doReconOwner(p, who) {
   var loc = String(p.location || '');
   if (!reconPlaceOk_(loc)) throw new Error('Reconcile is for an event or a region.');
@@ -11895,6 +11919,7 @@ function describe_(action, p, result, moves, who) {
       d = { text: 'Count at Close at ' + locLabel_(p.location) + (p.dest === p.location ? ': books counted, kept there' : ': books forwarded to ' + locLabel_(p.dest)) +
                   (result && result.gaps ? ' (' + plural_(result.gaps, 'title') + ' to reconcile)' : ' (everything matched)') }; break;
     case 'reconPay': d = { text: 'Counted the money at ' + locLabel_(p.location) }; break;
+    case 'salesReady': d = { text: 'Told the sales team the books at ' + locLabel_(p.location) + ' are ready' }; break;
     case 'reconOwner': d = { text: (p.email ? 'Put ' + String(p.name || p.email) + ' in charge of reconciling ' : 'Cleared who reconciles ') + locLabel_(p.location) }; break;
     case 'handoverSort': d = { text: (p.sorted === false ? 'Reopened' : 'Marked sorted') + ' a cash handover that did not match' }; break;
     case 'reconFileDel': d = { text: 'Deleted a screenshot from the money count at ' + locLabel_(p.location) }; break;
@@ -13411,6 +13436,17 @@ function noticesFor_(who, grant, email) {
     if (!covers(loc) && !(who.role === 'coordinator' && whoHasRegion_(who, x.toRegion))) return;
     add({ key: 'shp:' + x.shipId, group: 'todo', kind: 'transit', loc: loc, at: at(x.createdAt),
           text: onShip[x.shipId] + ' books on the way' + (x.fromRegion && regs[x.fromRegion] ? ' from ' + regs[x.fromRegion].name : '') + ', to receive' });
+  });
+  // b472: an event's stock is ready for the sales team: its sellers and the Regional Lead are told.
+  var rdy = salesReadyAll_();
+  Object.keys(rdy).forEach(function (loc) {
+    var r = rdy[loc], t = Number(r.at) || 0;
+    if (!evs[loc] || evs[loc].closedAt || Date.now() - t > SALES_READY_DAYS_ * 864e5 || who.inventory) return;
+    var mineR = who.role === 'seller' ? (who.eventIds || [who.eventId]).indexOf(loc) >= 0
+      : (who.role === 'coordinator' && !who.seasonLead && whoCovers_(who, loc));
+    if (!mineR) return;
+    add({ key: 'rdy:' + loc + ':' + t, group: 'todo', kind: 'ready', loc: loc, at: t,
+          text: 'The books at ' + String(evs[loc].name || 'the event') + ' are ready for the sales team' + (r.by ? ' (' + r.by + ')' : '') + '.' });
   });
   // Cash handed to them, to confirm.
   if (money && email && dbHas_('_handovers')) objectsOf_('_handovers').forEach(function (h) {
