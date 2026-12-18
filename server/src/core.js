@@ -356,8 +356,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     const id = String(p.id || ''); if (!id || p.stopped) return;
     const told = (() => { try { return JSON.parse(kv.getProp('instTold') || '[]'); } catch (err) { return []; } })();
     if (told.indexOf(id) >= 0) return;
-    app.sheetMemoClear_(); app.setSeasonContext_('');
-    const info = app.instNewInfo_(id); if (!info) return;
+    app.sheetMemoClear_(); app.setSeasonContext_(String(p.season || ''));
+    const info = app.instNewInfo_(id, new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10)); if (!info) return;   // today in India
     kv.setProp('instTold', JSON.stringify(told.concat(id).slice(-500)));
     const mails = notify.instNew(info) || [];
     await notify.sendOn(mails);
@@ -488,7 +488,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     if (action === 'supportList') {
       if (!me) return reply({ ok: false, error: 'Sign in to see your calls for help.' });
       try { const em = String(me).toLowerCase(); app.sheetMemoClear_(); app.setSeasonContext_('');
-        return reply({ ok: true, result: { forMe: app.supportForMe_(em), mine: app.supportMine_(em).sort((a, b) => b.at - a.at), passed: app.supportForMe_(em, true) } }); }
+        const nm = (() => { try { return auth.nameOf(em) || ''; } catch (err) { return ''; } })();
+        return reply({ ok: true, result: { forMe: app.supportForMe_(em), mine: app.supportMine_(em, nm).sort((a, b) => b.at - a.at), passed: app.supportForMe_(em, true, nm) } }); }
       catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
     }
     // b455: the people in the app (receivers, support), the kinds of support request and who fields them.

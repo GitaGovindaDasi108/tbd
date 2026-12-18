@@ -48,12 +48,12 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   let r = await O({ season: SA, action: 'instSet', id: 'IS1', location: 'ev_k', contact: 'Rocco', contactId: 'rl@example.com', amt: 30, cur: 'PLN', dates: [d(10), d(40), d(70)], total: 90 });
   t.push(['a plan is set up (' + (r.error || 'ok') + ')', r.ok]);
   let mails = (await ask({ action: 'mailTake', secret: 'sh', max: 50 })).result || [];
-  const plan = mails.filter(m => /New payment plan/.test(m.subject));
+  const plan = mails.filter(m => /signed up for an installment plan/.test(m.subject));   // b467: Gita's wording
   t.push(['an email about it to the contact and the owner (' + plan.map(m => m.to).join(', ') + ')', plan.some(m => m.to === 'rl@example.com') && plan.some(m => m.to === 'owner@example.com')]);
-  t.push(['…saying who, how much and when', plan.length > 0 && /Radha Kunda/.test(plan[0].subject) && /90 PLN/.test(plan[0].subject) && /3 payments/.test(plan[0].subject) && /Krakow/.test(plan[0].body)]);
+  t.push(['…saying who, how much and when', plan.length > 0 && /Radha Kunda/.test(plan[0].subject) && /in 3 installments over 3 months/.test(plan[0].body) && /#inst=IS1@ev_k/.test(plan[0].body)]);
   r = await O({ season: SA, action: 'instSet', id: 'IS1', location: 'ev_k', contact: 'Rocco', contactId: 'rl@example.com', amt: 30, cur: 'PLN', dates: [d(11), d(41), d(71)], total: 90 });
   mails = (await ask({ action: 'mailTake', secret: 'sh', max: 50 })).result || [];
-  t.push(['changing the plan later sends no second one', !mails.some(m => /New payment plan/.test(m.subject))]);
+  t.push(['changing the plan later sends no second one', !mails.some(m => /installment plan/.test(m.subject))]);
   const bad = t.filter(x => !x[1]);
   t.forEach(x => console.log((x[1] ? '  ✓ ' : '  ✗ ') + x[0]));
   console.log(bad.length ? bad.length + ' FAILED' : 'b466: all ' + t.length + ' passed');

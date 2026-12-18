@@ -117,12 +117,12 @@ const SHOT = process.env.SHOT || '/tmp';
 
     // ---- Requests for you: Active / Resolved / Delegated ----
     await page.evaluate(() => bellModal()); await page.waitForTimeout(1200);
-    t.push([vp.tag + ': Requests for you has Active, Resolved and Delegated', await page.evaluate(() => [...document.querySelectorAll('[data-rqtab]')].map(b => b.textContent.replace(/\s+\d+$/, '').trim()).join() === 'Active,Resolved,Delegated')]);
-    await page.click('[data-rqtab="resolved"]'); await page.waitForTimeout(600);
+    t.push([vp.tag + ': Requests for you has Active, Resolved and Delegated', await page.evaluate(() => [...document.querySelectorAll('[data-rqm="req"][data-rqtab]')].map(b => b.textContent.replace(/\s+\d+$/, '').trim()).join() === 'Active,Resolved,Delegated')]);
+    await page.click('[data-rqm="req"][data-rqtab="resolved"]'); await page.waitForTimeout(600);
     t.push([vp.tag + ': Resolved lists a stock request already sent', /Sent/.test(await page.textContent('#ntBody')) && /requested 2 Books/.test(await page.textContent('#ntBody'))]);
-    await page.click('[data-rqtab="delegated"]'); await page.waitForTimeout(400);
+    await page.click('[data-rqm="help"][data-rqtab="delegated"]'); await page.waitForTimeout(400);
     t.push([vp.tag + ': Delegated lists calls passed on', /Card machine broken/.test(await page.textContent('#ntBody'))]);
-    await page.click('[data-rqtab="active"]'); await page.waitForTimeout(200);
+    await page.click('[data-rqm="req"][data-rqtab="active"]'); await page.waitForTimeout(200);
     await page.screenshot({ path: SHOT + '/tbs-b466-requests-' + vp.tag + '.png' });
     await page.evaluate(() => { try{ closeModal(); }catch(e){} document.querySelectorAll('.overlay.show').forEach(o => { if(o.id !== 'modal') o.remove(); }); });
 

@@ -22,7 +22,7 @@ const build = (src.match(/var SERVER_BUILD = '([^']+)'/) || [])[1] || '?';
 const GOOGLE = ['Utilities', 'ContentService', 'LockService', 'Session', 'UrlFetchApp', 'SpreadsheetApp',
                 'DriveApp', 'ScriptApp', 'Logger', 'PropertiesService', 'CacheService'];
 // What the server calls in it.
-const EXPORTS = ['handle', 'poFeedKey_', 'instNewInfo_', 'doSaveLabel', 'purgeOrphans_', 'backfillRegionRates_', 'bumpRev_', 'cacheClear_', 'getRev_',
+const EXPORTS = ['handle', 'poFeedKey_', 'instNewInfo_', 'instDueOn_', 'doSaveLabel', 'purgeOrphans_', 'backfillRegionRates_', 'bumpRev_', 'cacheClear_', 'getRev_',
                  'sheetMemoClear_', 'setSeasonContext_', 'flushStockMoves_',
                  // (and for the tests, which start from the same sample tour as test/mini.js)
                  'ensureReady', 'markDirtyAll_', 'doCreateRegion', 'dbUpdate_', 'activeSeasonId_', 'objectsOf_',
@@ -45,7 +45,7 @@ const EXPORTS = ['handle', 'poFeedKey_', 'instNewInfo_', 'doSaveLabel', 'purgeOr
                  // (and for notifications, b382: what waits on each person)
                  'noticesFor_',
                  // (and for receivers and support requests, b455)
-                 'shipmentById_', 'receiverNotices_', 'supportNotices_', 'supportMine_', 'supportForMe_',
+                 'shipmentById_', 'receiverNotices_', 'supportNotices_', 'supportMine_', 'supportForMe_', 'supportDelegatedBy_',
                  // (and for installment reminders and the payment page, b455)
                  'instNotices_', 'payInfo_',
                  // (and for low stock alerts, b459)
