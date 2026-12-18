@@ -21,7 +21,9 @@ const REPORTS = ['checkDriveAccess', 'removeStaleTabs_', 'openOrCreateSheetFile_
   // A renamed or deleted event's old readable tab is removed on the spot.
   'doRenameEvent', 'doDeleteEvent',
   // Sharing each spreadsheet with the people whose roles reach it (b226).
-  'shareSpreadsheets_'];
+  'shareSpreadsheets_',
+  // The pre-order spreadsheet, read by the app's own script every 5 minutes (b464).
+  'poFeedTick_'];
 
 // Drop comments so explanations may mention the services freely.
 const code = src.replace(/\/\*[\s\S]*?\*\//g, m => m.replace(/[^\n]/g, ' '))

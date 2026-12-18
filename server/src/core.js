@@ -303,7 +303,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   let VIEW = null;
   const realAuth = { grantsOf: auth.grantsOf, isAdmin: auth.isAdmin, isDev: auth.isDev, isOwner: auth.isOwner, nameOf: auth.nameOf, person: auth.person };
   auth.grantsOf = e => (VIEW && VIEW.grants && e === PREVIEW) ? VIEW.grants : realAuth.grantsOf(e);
-  auth.isAdmin = e => (VIEW && e === PREVIEW) ? (VIEW.role === 'U' || VIEW.role === 'AD' || VIEW.role === 'LL') : realAuth.isAdmin(e);
+  auth.isAdmin = e => (VIEW && e === PREVIEW) ? (VIEW.role === 'U' || VIEW.role === 'AD') : realAuth.isAdmin(e);
   auth.isDev = e => (VIEW && e === PREVIEW) ? VIEW.role === 'AD' : realAuth.isDev(e);
   auth.isOwner = e => (VIEW && e === PREVIEW) ? false : realAuth.isOwner(e);
   auth.nameOf = e => (VIEW && e === PREVIEW) ? VIEW.name : realAuth.nameOf(e);
@@ -401,6 +401,18 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       if (action === 'mailTake' && out.ok) { try { await notify.sendPush(); } catch (err) { console.log('push: ' + err); } }   // b430: phones too, each minute
       return reply(out);
     }
+    /* b464 (Gita, 18 Dec: "The pre-order spreadsheet - can we do this on the back end without having to have
+       it be a menu item/visible on the app? Can we just have it run somehow?"): the app's own Google script
+       reads the sheet every 5 minutes and hands the rows in here, with the shared secret. */
+    if (action === 'poSheetFeed') {
+      if (!reportSecret || String(p.secret || '') !== reportSecret) return reply({ ok: false, error: 'Not allowed.' });
+      return reply(poFeedTake(p));
+    }
+    // The practice server reads the last rows from here (its own secret).
+    if (action === 'poFeedGet') {
+      if (!practiceSecret || String(p.secret || '') !== practiceSecret) return reply({ ok: false, error: 'Not allowed.' });
+      return reply({ ok: true, result: poFeedsAll(Number(p.since) || 0) });
+    }
     // A phone still pointed at Google, passed on by Google (Phase 3): answered as it always was.
     if (action === 'relay') return relay(p);
     const linkKey = String(p.k || '').trim();
@@ -423,6 +435,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     if (action === 'ping') {                                       // the revision number, nothing more
       // Notification emails are worked out now and then, on someone's ping (b382).
       try { await notify.tick(false); } catch (err) { console.log('mail tick: ' + err); }
+      try { await poFeedPull(); } catch (err) { console.log('pre-order feed: ' + err); }
       const out = answer(e);
       // ...and, for someone who can give logins, how many sign-in requests are waiting.
       if (!me) return out;
@@ -451,7 +464,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     if (action === 'supportList') {
       if (!me) return reply({ ok: false, error: 'Sign in to see your calls for help.' });
       try { const em = String(me).toLowerCase(); app.sheetMemoClear_(); app.setSeasonContext_('');
-        return reply({ ok: true, result: { forMe: app.supportForMe_(em), mine: app.supportMine_(em).sort((a, b) => b.at - a.at) } }); }
+        return reply({ ok: true, result: { forMe: app.supportForMe_(em), mine: app.supportMine_(em).sort((a, b) => b.at - a.at), passed: app.supportForMe_(em, true) } }); }
       catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
     }
     // b455: the people in the app (receivers, support), the kinds of support request and who fields them.
@@ -734,6 +747,47 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     return answer(e);
   }
 
+  /* ---- Pre-order spreadsheets, fed from the back (b464) ----
+     The rows are kept (one setting per sheet, written only when they change) so the practice
+     server can read them too. A sheet connected here is brought up to date at once, as when the
+     sheet's own script called in (b462). Practice connects the known sheet by itself; live only
+     once someone connects it. */
+  const feedRowsKey = id => 'poFeed:' + String(id).replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 80);
+  function poFeedRun(sheetId, d) {
+    let key = '';
+    try { app.sheetMemoClear_(); app.setSeasonContext_(''); key = app.poFeedKey_(sheetId, !!practice); } catch (err) { console.log('pre-order feed key: ' + err); }
+    if (!key) return { back: [], changed: 0, connected: false };
+    app.setTrustedWho_({ role: 'admin', name: 'Pre-order sheet', email: '', grant: 'U' });
+    const out = JSON.parse(answer({ postData: { contents: JSON.stringify({ action: 'poSheetSync', key, header: d.header, rows: d.rows, iso: d.iso, rowNums: d.rowNums }) } }));
+    if (!out.ok) throw new Error(out.error || 'The pre-order sheet could not be read.');
+    return Object.assign({ connected: true }, out.result || {});
+  }
+  function poFeedTake(p) {
+    try {
+      const sheetId = String(p.sheetId || ''); if (!sheetId) throw new Error('Which sheet?');
+      const d = { header: Array.isArray(p.header) ? p.header : [], rows: Array.isArray(p.rows) ? p.rows : [], iso: Array.isArray(p.iso) ? p.iso : [], rowNums: Array.isArray(p.rowNums) ? p.rowNums : [] };
+      const k = feedRowsKey(sheetId), was = parse(kv.getProp(k), null), body = JSON.stringify(d);
+      if (!was || JSON.stringify({ header: was.header, rows: was.rows, iso: was.iso, rowNums: was.rowNums }) !== body)
+        kv.setProp(k, JSON.stringify(Object.assign({ at: Date.now() }, d)));
+      return { ok: true, result: poFeedRun(sheetId, d) };
+    } catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+  }
+  function poFeedsAll(since) {
+    const out = {};
+    (app.PO_FEEDS_ || []).forEach(f => { const d = parse(kv.getProp(feedRowsKey(f.sheetId)), null); if (d && d.at > since) out[f.sheetId] = d; });
+    return out;
+  }
+  let poPulledAt = 0;
+  async function poFeedPull() {
+    if (!practice || !liveUrl || !liveSecret || Date.now() - poPulledAt < 180000) return;
+    poPulledAt = Date.now();
+    // Every few minutes the whole (small) sheet; the sync writes only what changed.
+    const res = await fetchImpl(liveUrl, { method: 'POST', body: JSON.stringify({ action: 'poFeedGet', secret: liveSecret, since: 0 }) });
+    const r = JSON.parse(await res.text());
+    if (!r || !r.ok || !r.result) return;
+    Object.keys(r.result).forEach(id => poFeedRun(id, r.result[id]));
+  }
+
   /* ---- People and roles (b222; the rules are in people.js) ---- */
   let placesMemo = null;
   function places() {
@@ -828,7 +882,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     }
     if ((d.owners || []).indexOf(email) >= 0) return true;
     const roles = (d.grants || []).filter(g => String(g.email).toLowerCase() === email).map(g => g.role);
-    if (roles.indexOf('U') >= 0 || roles.indexOf('AD') >= 0 || roles.indexOf('LL') >= 0) return true;
+    if (roles.indexOf('U') >= 0 || roles.indexOf('AD') >= 0) return true;
     return permAllows(email, roles, PRACTICE_KEY, d.table, d.people);
   }
   const NO_PRACTICE = 'The practice space is only for the people who have been given it. ' +
@@ -850,7 +904,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       people.activeState(P, g).active && people.mayGive(P, [g], false, 'S', eventId));
   }
   function peopleAction(me, action, p) {
-    const P = places(), mine = auth.grantsOf(me), owner = auth.isOwner(me) || mine.some(g => g.role === 'U' || g.role === 'AD' || g.role === 'LL');
+    const P = places(), mine = auth.grantsOf(me), owner = auth.isOwner(me) || mine.some(g => g.role === 'U' || g.role === 'AD');
     const dev = auth.isDev(me);   // b458: only an App Developer gives or takes App Developer
     if (action === 'me') return meInfo(me);
     if (action === 'setMyName') { auth.setName(me, p.name); return meInfo(me); }

@@ -22,7 +22,7 @@ const build = (src.match(/var SERVER_BUILD = '([^']+)'/) || [])[1] || '?';
 const GOOGLE = ['Utilities', 'ContentService', 'LockService', 'Session', 'UrlFetchApp', 'SpreadsheetApp',
                 'DriveApp', 'ScriptApp', 'Logger', 'PropertiesService', 'CacheService'];
 // What the server calls in it.
-const EXPORTS = ['handle', 'doSaveLabel', 'purgeOrphans_', 'backfillRegionRates_', 'bumpRev_', 'cacheClear_', 'getRev_',
+const EXPORTS = ['handle', 'poFeedKey_', 'doSaveLabel', 'purgeOrphans_', 'backfillRegionRates_', 'bumpRev_', 'cacheClear_', 'getRev_',
                  'sheetMemoClear_', 'setSeasonContext_', 'flushStockMoves_',
                  // (and for the tests, which start from the same sample tour as test/mini.js)
                  'ensureReady', 'markDirtyAll_', 'doCreateRegion', 'dbUpdate_', 'activeSeasonId_', 'objectsOf_',
@@ -60,7 +60,7 @@ ${src}
 // ----- end of Code.gs -----
   STORE_ = G.store; KV_ = G.kv;          // the database, not the hidden sheets
   REPORTS_HERE_ = G.reportsHere !== false;   // spreadsheets stay with Google
-  return { ${EXPORTS.map(n => n + ': ' + n).join(', ')}, BOOKS: BOOKS, WAREHOUSE: WAREHOUSE, QUIET_MS: QUIET_MS };
+  return { ${EXPORTS.map(n => n + ': ' + n).join(', ')}, BOOKS: BOOKS, WAREHOUSE: WAREHOUSE, PO_FEEDS_: PO_FEEDS_, QUIET_MS: QUIET_MS };
 }
 `;
 fs.mkdirSync(path.join(__dirname, 'src'), { recursive: true });

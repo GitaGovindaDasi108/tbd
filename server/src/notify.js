@@ -51,7 +51,7 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     };
     if (universal) run({ role: 'admin' }, 'U');
     grants.forEach(g => {
-      if (universal && (g.role === 'U' || g.role === 'AD' || g.role === 'LL' || g.role === 'AS')) return;
+      if (universal && (g.role === 'U' || g.role === 'AD' || g.role === 'AS')) return;
       const who = people.worksAs(P, g);
       if (who) run(who, g.role);
     });
@@ -159,6 +159,15 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     });
     if (JSON.stringify(next) !== JSON.stringify(sent)) {
       if (Object.keys(next).length) kv.setProp('lowSent', JSON.stringify(next)); else kv.delProp('lowSent');
+      /* b464 (Gita, 18 Dec): "If I dismiss a low stock alert -- when there is new stock added and it is
+         higher than the thresholds, please turn the alert back on." A title back above both lines is
+         taken off everyone's dismissed list, so its next fall alerts again. Only the people who had
+         dismissed it are written. */
+      const up = Object.keys(sent).filter(id => !next[id]);
+      if (up.length) { try { const all = auth.prefAll('lowOff') || {};
+        Object.keys(all).forEach(email => { const o = all[email]; if (!o || typeof o !== 'object' || !up.some(id => o[id])) return;
+          const n = Object.assign({}, o); up.forEach(id => { delete n[id]; });
+          auth.setPref(email, 'lowOff', Object.keys(n).length ? n : null); }); } catch (e) { console.log('low stock back on: ' + e); } }
     }
     const out = [], pre = practice ? '[Practice] ' : '', url = APP_URL + (practice ? '?practice' : '') + '#bell';
     ['crit', 'rev'].forEach(lv => {
