@@ -211,7 +211,9 @@ var SALES_HEADERS = ['saleId','ts','location','type','bookId','qty',
   /* A discount (b416, Gita): how much below the price the book was sold, in the
      sale's own currency (p1cur), so a lower price is not taken for a donation
      or an unexplained gap. Empty = none. */
-  'disc'];
+  'disc',
+  /* The buyer's email (b462), from a pre-order spreadsheet. */
+  'email'];
 
 // Sheet theme — mirrors the colors used in index.html.
 var TH = {
@@ -250,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b460';
+var SERVER_BUILD = 'b463';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1125,6 +1127,17 @@ function handle(e) {
       if (lsid) setSeasonContext_(lsid);
     }
 
+    /* b462: the pre-order spreadsheet calling in. Its own key is the pass; a
+       visit that changes nothing writes nothing (Cloudflare's daily limit). */
+    if (action === 'poSheetSync') {
+      var poc = poSheetByKey_(params.key);
+      if (!poc) throw new Error('This spreadsheet is not connected to the app (or its key was changed).');
+      var pplan = poSheetPlan_(poc, params);
+      if (!pplan.ops.length) return raw(JSON.stringify({ ok: true, result: { back: pplan.back, warn: pplan.warn, changed: 0 } }));
+      who = { role: 'admin' };
+      _cashBy = 'Pre-order sheet';
+    }
+
     // Everything below writes. Refuse anything this link isn't entitled to,
     // and anything aimed at a place that has been closed off.
     assertAllowed_(who, action, params);
@@ -1157,6 +1170,9 @@ function handle(e) {
         case 'donate':           doDonate(params);           break;
         case 'uncatSale':        doUncatSale(params);        break;
         case 'importSales':      result = doImportSales(params); break;
+        case 'poSheetSync':      result = doPoSheetSync(params); break;
+        case 'poSheetSet':       result = doPoSheetSet(params); break;
+        case 'poSheetRemove':    doPoSheetRemove(params);       break;
         case 'setPayTypes':      doSetPayTypes(params);      break;
         case 'addPayType':       result = doAddPayType(params); break;
         case 'mergePayType':     result = doMergePayType(params, who); break;
@@ -1628,6 +1644,9 @@ function stateJson_() {
   if (evp) st.eventPrices = evp;
   // At HQ, every season's records ride along, taken before HQ's own trim.
   if (isHQ_()) st.everywhere = everywhere_(st.sales, st.inventory);
+  // b462: the season's pre-order spreadsheet list, for every seller at every event (Gita's exception).
+  var pol = poSheetList_(activeSeasonId_());
+  if (pol) st.poSheet = pol;
   var str = JSON.stringify(scopeToSeason_(st));
   cachePut_(str, rev);
   return str;
@@ -2816,6 +2835,13 @@ function doSendShipment(p) {
      the same list the Carriers window keeps, each with the books they carry. */
   var cps = shipPartsClean_(p.parts, manifest);
   if (cps.length) { dbAddCols_('_shipments', ['parts']); rowS.parts = JSON.stringify(cps); }
+  /* b462 (Gita 18 Dec): "Create Sub-Warehouses for these batches": on arrival each courier's books go into a
+     sub-warehouse kept by their receiver (swb). Sub-warehouses this batch emptied and that were marked to go
+     are deleted once it has all arrived (dropHd). */
+  if (p.swb && cps.length) { dbAddCols_('_shipments', ['swb']); rowS.swb = true; }
+  var dropHd = (Array.isArray(p.dropHolders) ? p.dropHolders : []).map(function (h) { return String(h || ''); })
+    .filter(function (h) { return /^hd_[A-Za-z0-9_\-]{2,20}$/.test(h) && srcLocs.indexOf(h) >= 0; }).slice(0, 20);
+  if (dropHd.length) { dbAddCols_('_shipments', ['dropHd']); rowS.dropHd = JSON.stringify(dropHd); }
   dbInsert_('_shipments', rowS);
 
   items.forEach(function (it) {
@@ -3132,8 +3158,16 @@ function shipPartsClean_(list, manifest) {
       var q = Math.max(0, Math.round(Number(x.items[b]) || 0)); b = String(b).slice(0, 60);
       if (q > 0 && manifest[b]) { items[b] = q; sum[b] = (sum[b] || 0) + q; }
     });
-    return { id: 'cp' + i + '_' + Utilities.getUuid().slice(0, 6), carrier: String((x && x.carrier) || '').trim().slice(0, 80),
+    var o = { id: 'cp' + i + '_' + Utilities.getUuid().slice(0, 6), carrier: String((x && x.carrier) || '').trim().slice(0, 80),
              phone: String((x && x.phone) || '').trim().slice(0, 40), items: items, at: '', by: '' };
+    /* b462 (Gita 18 Dec): each courier's receiver, when it is not the batch's own. */
+    var rv = String((x && x.receiver) || '').trim().slice(0, 80);
+    if (rv) {
+      o.receiver = rv; o.receiverPhone = String((x && x.receiverPhone) || '').trim().slice(0, 40);
+      var rid = String((x && x.receiverId) || '').trim().toLowerCase().slice(0, 200);
+      if (/^[^@\s]+@[^@\s]+$/.test(rid)) o.receiverId = rid;
+    }
+    return o;
   }).filter(function (x) { return x.carrier; });
   Object.keys(sum).forEach(function (b) {
     if (sum[b] > manifest[b]) throw new Error('More copies of ' + bookName_(b) + ' are given to couriers (' + sum[b] + ') than are being sent (' + manifest[b] + ').');
@@ -3178,6 +3212,17 @@ function receiverNotices_(email, name) {
   return out;
 }
 
+/* The sub-warehouse kept by a receiver in a region (b462): the one already named for them, or a new one. */
+function holderFor_(regionId, name, phone) {
+  var k = function (t) { return String(t || '').toLowerCase().replace(/\s+/g, ' ').trim(); };
+  var h = objectsOf_('_holders').filter(function (r) { return String(r.regionId) === String(regionId) && !truthyCell_(r.archived) && k(r.name) === k(name); })[0];
+  if (h) return String(h.holderId);
+  var id = 'hd_' + Utilities.getUuid().replace(/-/g, '').slice(0, 8);
+  dbInsert_('_holders', { holderId: id, regionId: String(regionId), name: String(name).trim().slice(0, 80), phone: String(phone || '').trim().slice(0, 40),
+    note: '', createdAt: new Date(), archived: false });
+  markDirtyRegions_([String(regionId)]);
+  return id;
+}
 /* Receive some or all of a shipment. Anything not received stays in transit,
    so a porter who hands over half their bag is recorded honestly. */
 function doReceiveShipment(p) {
@@ -3187,6 +3232,13 @@ function doReceiveShipment(p) {
   var to = regionById_(ship.toRegion);
   if (!to) throw new Error('That shipment has nowhere to arrive.');
   var destLoc = String(p.toLoc || to.whLoc);
+  /* b462: batches into sub-warehouses: a courier's books land in the sub-warehouse of their receiver. */
+  var swHere = null;
+  if (ship.swb && p.partId) {
+    var pt = (ship.parts || []).filter(function (x) { return x && String(x.id) === String(p.partId); })[0];
+    var rv = pt && (pt.receiver || ship.receiver);
+    if (rv) { swHere = holderFor_(ship.toRegion, rv, pt.receiver ? pt.receiverPhone : ship.receiverPhone); destLoc = swHere; }
+  }
 
   var map = loadInvMap_();
   var items = (p.items || []).map(function (it) {
@@ -3222,6 +3274,16 @@ function doReceiveShipment(p) {
   var status = left > 0 ? 'PARTIAL' : 'ARRIVED';
   dbUpdate_('_shipments', { shipId: id },
     status === 'ARRIVED' ? { status: status, arrivedAt: new Date() } : { status: status });
+  /* b462: "If they mark for deletion, then once the shipment has arrived at the event, the subwarehouse
+     disappears" — only one that is still empty. */
+  if (status === 'ARRIVED' && (ship.dropHd || []).length) {
+    var inv = loadInvMap_();
+    ship.dropHd.forEach(function (h) {
+      h = String(h);
+      var has = allBooks_().some(function (b) { return getQty_(inv, h, b.id) > 0; });
+      if (!has && objectsOf_('_holders').some(function (r) { return String(r.holderId) === h; })) dbDelete_('_holders', { holderId: h });
+    });
+  }
   markDirty_(destLoc);
   markDirtyRegions_([ship.fromRegion, ship.toRegion]);
   return { status: status, remaining: left };
@@ -3462,7 +3524,9 @@ function assertCashAllowed_(who, action, params, allowed) {
 var ALL_SALES_NOT = { saveLabel: 1, setMenuOrder: 1, setSections: 1, setKey: 1, mergePayType: 1,
   syncSheets: 1, setDriveFolder: 1, descriptionsSheet: 1, setSeasonFolder: 1, driveMap: 1,
   // b458 (Gita): the order of the books is Universal's.
-  reorderBooks: 1 };
+  reorderBooks: 1,
+  // b462: connecting a pre-order spreadsheet is Universal's.
+  poSheetSet: 1, poSheetRemove: 1 };
 /* App Development (b458, Gita: "App Developer will have access to the app developer menu"):
    Edit Wording and Reorganize Menu, for App Developers. The Cloudflare server says who is one
    (appDev on the trusted who); Google and the tests, which never say, are left as they were. */
@@ -3501,6 +3565,20 @@ function assertAllowed_(who, action, params) {
   }
   if (who.role === 'invalid') {
     throw new Error('That link is no longer valid. Ask for a new one.');
+  }
+  /* b462 (Gita: "we want all sales people to be able to see this list in the
+     app at every event ... any sales person is able to mark the sale as paid
+     and delivered"): a pre-order from the season's spreadsheet may be marked
+     paid or delivered by anyone selling in that season, wherever it was
+     ordered. Its copy still comes off one of their own shelves. */
+  if (PO_SHEET_ACTS_[action] && poSheetSaleInSeason_(params, whoSeason_(who))) {
+    if (params.fromLoc && params.fromStock !== false) {
+      var poAllowed = {};
+      if (who.role === 'seller') (who.eventIds || [who.eventId]).forEach(function (id) { if (id) poAllowed[id] = 1; });
+      else whoLocs_(who).forEach(function (l) { poAllowed[l] = 1; });
+      if (!poAllowed[String(params.fromLoc)]) throw new Error('This link does not cover ' + locLabel_(String(params.fromLoc)) + '.');
+    }
+    return;
   }
   var ok = SELLER_ACTIONS[action] ||
            (who.role === 'coordinator' && COORD_EXTRA[action]) ||
@@ -4466,7 +4544,8 @@ function shipmentsAll_() {
                receiver: String(x.receiver || ''), receiverPhone: String(x.receiverPhone || ''),
                receiverId: String(x.receiverId || '').toLowerCase(),          // b455: the receiver's sign-in, when picked from the app's people
                sentBy: String(x.sentBy || ''), sentById: String(x.sentById || '').toLowerCase(),
-               boxes: bcList_(x.boxes) };
+               boxes: bcList_(x.boxes),
+               swb: truthyCell_(x.swb), dropHd: bcList_(x.dropHd) };   // b462
     });
 }
 /** Shipments still on their way TO a region. */
@@ -5321,6 +5400,7 @@ function readState() {
       dueamt: Number(s.dueamt) || 0,
       duecur: String(s.duecur || ''),
       name: String(s.name || ''), phone: phoneRead_(s.phone), comments: String(s.comments || ''),
+      email: String(s.email || ''),
       bundle: String(s.bundle || ''),
       fulfilBy: String(s.fulfilBy || ''), fulfilLoc: String(s.fulfilLoc || ''), fulfilAt: s.fulfilAt || '',
       fulfilDeclined: String(s.fulfilDeclined || ''),
@@ -7879,7 +7959,8 @@ function appendSale_(o) {
     est: o.est ? 'TRUE' : '',
     aqty: Number(o.aqty) || '',
     aest: o.aest === undefined ? '' : (o.aest ? 'TRUE' : 'FALSE'),
-    disc: discIn_(o.disc)
+    disc: discIn_(o.disc),
+    email: String(o.email || '').trim().slice(0, 120)
   };
   /* Written by position, so the sheet must carry every column first. */
   dbAddCols_('_sales', SALES_HEADERS);
@@ -11409,6 +11490,11 @@ function describe_(action, p, result, moves, who) {
       if (fro.location) locs[String(fro.location)] = 1;
       break;
     }
+    case 'poSheetSync': {
+      var por = result || {};
+      d = { text: 'Pre-order spreadsheet' + (por.title ? ' (' + por.title + ')' : '') + ': ' + (por.summary || 'brought up to date'), undo: null };
+      break;
+    }
     case 'markDelivered': case 'markDeliveredBundle': {
       var dIds = action === 'markDelivered' ? [String(p.saleId || '')] : ((_activityBefore && _activityBefore.pre) || []);
       var dRows = objectsOf_('_sales').filter(function (x) { return dIds.indexOf(String(x.saleId)) >= 0; });
@@ -11652,7 +11738,7 @@ var _jrnMoves = [];           // movement rows already written by this change
 var _jrnProps = null;         // Finance settings (stored as properties) before this change
 var _jrnActs = [];            // Activity Log lines this change wrote
 var JRN_OFF_ = { undoActivity: 1, undoActivityPart: 1, undoLast: 1, redoLast: 1, undoStockMove: 1,
-                 saveCloseDraft: 1, ping: 1, getState: 1 };
+                 saveCloseDraft: 1, ping: 1, getState: 1, poSheetSync: 1 };
 var JRN_SKIP_ = { _activity: 1, _stockmoves: 1, _supmsg: 1 };   // b460: help messages are a conversation, not a change
 var JRN_MAX_ = 1500000;
 // The server's own bookkeeping (spreadsheet and folder ids): never part of a change.
@@ -12660,7 +12746,7 @@ function payInfo_(token, today) {
    they'd like to field the request."
    One row per request. The person it goes to is checked by the server (core.js) against the
    people in the app; answering changes that one row. */
-var SUPPORT_HEADERS = ['id','ts','cat','catName','toPerson','toName','text','where','loc','shipId','by','byId','status','answeredAt','answeredBy','answer','passedFrom','byPhone','byEmail'];
+var SUPPORT_HEADERS = ['id','ts','cat','catName','toPerson','toName','text','where','loc','shipId','by','byId','status','answeredAt','answeredBy','answer','passedFrom','byPhone','byEmail','subject'];
 /* b460 (Gita 17 Dec): "This is a different functionality than a request. This is a call for help,
    and I need to be able to communicate with the person about it." Each message is one small row of
    its own (_supmsg), so a conversation never rewrites the request; either side can mark it solved. */
@@ -12687,7 +12773,7 @@ function supportAll_() {
       where: String(r.where || ''), loc: String(r.loc || ''), shipId: String(r.shipId || ''),
       by: String(r.by || ''), byId: String(r.byId || '').toLowerCase(), status: String(r.status || 'open'),
       answeredAt: t(r.answeredAt), answeredBy: String(r.answeredBy || ''), answer: String(r.answer || ''), passedFrom: String(r.passedFrom || ''),
-      byPhone: String(r.byPhone || ''), byEmail: String(r.byEmail || ''), msgs: msgs[String(r.id)] || [] };
+      byPhone: String(r.byPhone || ''), byEmail: String(r.byEmail || ''), subject: String(r.subject || ''), msgs: msgs[String(r.id)] || [] };
   });
 }
 function supportLines_(r) {
@@ -12715,6 +12801,9 @@ function doSupportRequest(p) {
   if (!to) throw new Error('Choose who should help.');
   var text = String(p.text || '').trim().slice(0, 2000);
   if (!text) throw new Error('Say what you need help with.');
+  /* b462 (Gita 18 Dec): "There should be subjects in the calls for help", so two calls can be told apart. */
+  var subject = String(p.subject || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  if (!subject) throw new Error('Give your call for help a subject.');
   var mail = String(p.byEmail || '').trim().slice(0, 200);
   if (mail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) throw new Error('That email address does not look right.');
   var loc = String(p.loc || ''); if (loc && !locLabel_(loc)) loc = '';
@@ -12723,7 +12812,7 @@ function doSupportRequest(p) {
     toPerson: to, toName: String(p.toName || '').slice(0, 80), text: text, where: String(p.where || '').slice(0, 120), loc: loc,
     shipId: String(p.shipId || '').slice(0, 40), by: String(_cashBy || p.by || '').slice(0, 60), byId: String(_meEmail).toLowerCase(),
     status: 'open', answeredAt: '', answeredBy: '', answer: '', passedFrom: '',
-    byPhone: String(p.byPhone || '').trim().slice(0, 40), byEmail: mail });
+    byPhone: String(p.byPhone || '').trim().slice(0, 40), byEmail: mail, subject: subject });
   return id;
 }
 /* A message from either side (b460). One row, nothing else written. */
@@ -12777,16 +12866,17 @@ function supportNotices_(email, since) {
         loc: r.loc, place: r.where || 'Help', season: '', at: last ? last.at : r.at, id: r.id, by: r.by,
         lines: (last ? ['“' + last.text + '”'] : ['“' + r.text + '”']).concat(supportLines_(r)),
         chat: supportChat_(r, email), byPhone: r.byPhone, byEmail: r.byEmail || r.byId, status: r.status,
-        text: last ? (r.by || 'They') + ' wrote again about their call for help.' : (r.by || 'Someone') + ' has asked you for help' + (r.catName ? ' (' + r.catName + ')' : '') + '.' });
+        subject: r.subject,
+        text: last ? (r.by || 'They') + ' wrote again about ' + supportSubj_(r) + '.' : (r.by || 'Someone') + ' has asked you for help: ' + supportSubj_(r) + '.' });
     }
     if (r.byId === email) {
       var lastH = fromHelper[fromHelper.length - 1], closed = r.status !== 'open' && r.status !== 'withdrawn' && r.answeredAt >= (since || 0);
       if (closed || (lastH && lastH.at >= (since || 0))) {
         var key = 'ans:sup:' + r.id + ':' + (closed ? r.status : 'm' + fromHelper.length);
         out.push({ key: key, group: 'ans', kind: 'answer', help: true, loc: r.loc, place: 'Help', season: '', at: closed ? r.answeredAt : lastH.at, id: r.id,
-          status: r.status, lines: closed ? [] : ['“' + lastH.text + '”'],
-          text: closed ? (r.answeredBy || r.toName || 'They') + (r.status === 'declined' ? ' has declined your call for help.' : r.status === 'solved' ? ' marked your call for help solved.' : ' has answered your call for help.')
-            : (lastH.by || r.toName || 'They') + ' replied to your call for help.' });
+          status: r.status, lines: closed ? [] : ['“' + lastH.text + '”'], subject: r.subject,
+          text: closed ? (r.answeredBy || r.toName || 'They') + (r.status === 'declined' ? ' has declined' : r.status === 'solved' ? ' marked solved' : ' has answered') + ' your call for help' + (r.subject ? ': \u201c' + r.subject + '\u201d' : r.catName ? ' (' + r.catName + ')' : '') + '.'
+            : (lastH.by || r.toName || 'They') + ' replied about ' + supportSubj_(r, true) + '.' });
       }
     }
   });
@@ -12800,11 +12890,28 @@ function supportMine_(email) {
     var closed = r.status !== 'open' && r.status !== 'withdrawn';
     var lines = supportLines_(r);
     if (r.answer && r.status === 'withdrawn') lines.push('Why: “' + r.answer + '”');
-    return { id: 'sup:' + r.id, sup: true, at: r.at, status: r.status, to: r.toName, what: 'help',
+    return { id: 'sup:' + r.id, sup: true, at: r.at, status: r.status, to: r.toName, what: 'help', subject: r.subject, toId: r.toPerson,
       lines: lines, chat: supportChat_(r, email), answeredBy: r.answeredBy, answeredAt: r.answeredAt, changedAt: 0, location: r.loc,
       ansKey: 'ans:sup:' + r.id + ':' + (closed ? r.status : 'm' + fromHelper),
-      text: 'You asked ' + (r.toName || 'someone') + ' for help' + (r.catName ? ' (' + r.catName + ')' : '') + '.' };
+      text: 'You asked ' + (r.toName || 'someone') + ' for help: ' + supportSubj_(r) + '.' };
   });
+}
+/* The subject in quotes, or what it was about for calls made before subjects (b462). */
+function supportSubj_(r, yours) {
+  if (r.subject) return '\u201c' + r.subject + '\u201d';
+  return (yours ? 'your call for help' : 'their call for help') + (r.catName ? ' (' + r.catName + ')' : '');
+}
+/* b462 (Gita 18 Dec): "There should also be a different place to do this than notifications. It should go
+   under Support - Help requests." Every call for help made of this person, open or closed, newest first,
+   with the conversation. Read only. */
+function supportForMe_(email) {
+  email = String(email || '').toLowerCase();
+  return supportAll_().filter(function (r) { return r.toPerson === email; }).map(function (r) {
+    return { id: 'sup:' + r.id, sup: true, at: r.at, status: r.status, by: r.by, byId: r.byId, subject: r.subject,
+      byPhone: r.byPhone, byEmail: r.byEmail || r.byId, lines: supportLines_(r), chat: supportChat_(r, email),
+      answeredBy: r.answeredBy, answeredAt: r.answeredAt, location: r.loc,
+      text: (r.by || 'Someone') + ' asked you for help: ' + supportSubj_(r) + '.' };
+  }).sort(function (a, b) { return b.at - a.at; });
 }
 
 /* ---- Low stock alerts (b459, practice first) ------------------------------
@@ -13045,4 +13152,376 @@ function doReopenSeason(p) {
   var id = String(p.seasonId || '');
   dbUpdate_('_seasons', { seasonId: id }, { closedAt: '', frozenRates: '' });
   cacheClear_(); markDirtyAll_();
+}
+
+
+/* ================= PRE-ORDER SPREADSHEET (b462, practice first) =================
+
+   Gita, 17 Dec 2026: "I have a spreadsheet tracking pre-orders that needs to
+   auto-update to the app." A Google Form's responses sheet (one row per
+   person: name, spiritual name, email, phone, number of books, the city they
+   pick up in, payment yes/No, Book Handed over yes/No, remarks).
+
+   A small script inside that spreadsheet (shown in the app, pasted once)
+   sends every row here whenever the sheet changes, and every few minutes. Each
+   row becomes a pre-order of the chosen title at the warehouse of the region
+   named in its city column, in the chosen season:
+     - "No" in payment: a pending payment; "No" in handed over: still to
+       deliver (so both land in that region's To do);
+     - a field changed in the sheet changes the pre-order; a row deleted from
+       the sheet deletes it; anything missing reads "Unknown".
+   The sheet only wins for what changed IN THE SHEET since its last visit
+   (remembered in one prop, poSeen:<id>): a pre-order marked paid or delivered
+   in the app stays so, and the reply tells the script to write it back into
+   the sheet. A visit that changes nothing writes nothing.
+
+   Ids: po<sheet id>_<row hash>_<n>, one sale per book; the row hash is the
+   bundle when there are several books. */
+var PO_SHEETS_KEY = 'poSheets';
+var PO_SHEET_ACTS_ = { markPaid: 1, markPaidBundle: 1, markDelivered: 1, markDeliveredBundle: 1 };
+var PO_UNKNOWN = 'Unknown';
+var PO_PAID_TYPE = 'Unknown';
+
+function poSheetsAll_() {
+  try { var a = JSON.parse(propGet_(PO_SHEETS_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+}
+function poSheetsSave_(list) { propSet_(PO_SHEETS_KEY, JSON.stringify(list)); }
+function poSheetByKey_(key) {
+  key = String(key || '');
+  if (key.length < 16) return null;
+  return poSheetsAll_().filter(function (c) { return c.key === key; })[0] || null;
+}
+function poSheetById_(id) { return poSheetsAll_().filter(function (c) { return c.id === String(id || ''); })[0] || null; }
+function poBaseOf_(saleId) {
+  var m = /^(po[a-z0-9]{4}_[a-z0-9]+)_\d+$/.exec(String(saleId || ''));
+  return m ? m[1] : '';
+}
+function poCfgOfBase_(base) {
+  var m = /^po([a-z0-9]{4})_/.exec(String(base || ''));
+  return m ? poSheetById_(m[1]) : null;
+}
+/** Is the sale (or bundle) in this request one of a pre-order sheet of season sid? */
+function poSheetSaleInSeason_(params, sid) {
+  var base = String(params.bundle || '') || poBaseOf_(params.saleId);
+  if (!base || !sid) return false;
+  var cfg = poCfgOfBase_(base);
+  return !!cfg && String(cfg.seasonId) === String(sid);
+}
+
+/* A short, steady name for a row: its timestamp and email (a form response's
+   own identity), else its name and phone. */
+function poHash_(text) {
+  var h1 = 0x811c9dc5, h2 = 0x1505;
+  for (var i = 0; i < text.length; i++) {
+    var c = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 16777619) >>> 0;
+    h2 = (Math.imul(h2, 33) + c) >>> 0;
+  }
+  return (h1.toString(36) + h2.toString(36)).slice(0, 12);
+}
+function poCols_(header) {
+  var cols = {};
+  var tests = [
+    ['ts', /time ?stamp|^date/],
+    ['legal', /legal name|full name|^your name$|^name$/],
+    ['spirit', /spiritual|initiated/],
+    ['email', /e-?mail/],
+    ['phone', /phone|mobile|whats ?app|contact/],
+    ['qty', /number of books|how many|quantity|^qty|no\.? of books|copies/],
+    ['handed', /handed|picked up|collected|delivered|received/],
+    ['city', /city|pick ?up|location|where/],
+    ['pay', /pay|paid/],
+    ['remarks', /remark|note|comment/]
+  ];
+  (header || []).forEach(function (h, i) {
+    var t = String(h || '').trim().toLowerCase();
+    if (!t) return;
+    for (var k = 0; k < tests.length; k++) {
+      if (cols[tests[k][0]] === undefined && tests[k][1].test(t)) { cols[tests[k][0]] = i; return; }
+    }
+  });
+  if (cols.legal === undefined) {
+    (header || []).forEach(function (h, i) { if (cols.legal === undefined && /name/.test(String(h).toLowerCase()) && i !== cols.spirit) cols.legal = i; });
+  }
+  return cols;
+}
+function poYes_(v) {
+  var t = String(v || '').trim().toLowerCase();
+  if (!t || /\bnot\b|^no\b|^n$|unpaid|pending|false/.test(t)) return false;
+  return /^(y|yes|paid|done|true|ok|given|handed|delivered|collected|picked)/.test(t) || /[✓✔]/.test(t);
+}
+/** The sheet's rows, read: [{hash, row, ts, n, p, e, q, c, y, h, r}]. */
+function poParse_(p) {
+  var header = Array.isArray(p.header) ? p.header : [];
+  var cols = poCols_(header);
+  var get = function (row, k) { return cols[k] === undefined ? '' : String(row[cols[k]] == null ? '' : row[cols[k]]).trim(); };
+  var seen = {}, out = [];
+  (Array.isArray(p.rows) ? p.rows : []).forEach(function (row, i) {
+    if (!Array.isArray(row) || !row.some(function (x) { return String(x == null ? '' : x).trim(); })) return;   // a blank row
+    var legal = get(row, 'legal'), spirit = get(row, 'spirit');
+    var name = legal && spirit ? legal + ' (' + spirit + ')' : (legal || spirit);
+    var q = Math.round(Number(String(get(row, 'qty')).replace(/[^0-9.]/g, '')));
+    var ts = get(row, 'ts'), email = get(row, 'email');
+    var idText = ts ? ts + '|' + email.toLowerCase() : name.toLowerCase() + '|' + get(row, 'phone');
+    var hash = poHash_(idText);
+    seen[hash] = (seen[hash] || 0) + 1;
+    if (seen[hash] > 1) hash = poHash_(idText + '#' + seen[hash]);
+    var iso = Array.isArray(p.iso) ? String(p.iso[i] || '') : '';
+    out.push({ hash: hash, row: Array.isArray(p.rowNums) ? Number(p.rowNums[i]) || 0 : i + 2,
+      ts: iso && !isNaN(new Date(iso)) ? iso : ts,
+      n: (name || PO_UNKNOWN).slice(0, 120), p: (get(row, 'phone') || PO_UNKNOWN).slice(0, 60), e: (email || PO_UNKNOWN).slice(0, 120),
+      q: q > 0 && q < 100 ? q : 1, c: get(row, 'city'), y: poYes_(get(row, 'pay')), h: poYes_(get(row, 'handed')),
+      r: get(row, 'remarks').slice(0, 300) });
+  });
+  return { rows: out, cols: cols };
+}
+/** The region of the season whose name the city names ('' if none). */
+function poRegionFor_(seasonId, city) {
+  var c = String(city || '').trim().toLowerCase();
+  if (!c) return null;
+  var regs = allRegionsEverywhere_().filter(function (r) { return r.seasonId === String(seasonId) && r.whLoc; });
+  var norm = function (x) { return String(x).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); };
+  var cn = norm(c);
+  return regs.filter(function (r) { return norm(r.name) === cn; })[0] ||
+         regs.filter(function (r) { var n = norm(r.name); return n && (cn.indexOf(n) === 0 || n.indexOf(cn) === 0); })[0] ||
+         regs.filter(function (r) { var n = norm(r.name); return n && (cn.indexOf(n) >= 0 || n.indexOf(cn) >= 0); })[0] || null;
+}
+function poPlaceFor_(cfg, city) {
+  var r = poRegionFor_(cfg.seasonId, city);
+  if (r) return { loc: r.whLoc, regionId: r.regionId };
+  var hq = regionById_(HQ_REGION);
+  return { loc: hq ? hq.whLoc : 'wh_hq', regionId: HQ_REGION };
+}
+function poPrice_(cfg, regionId) {
+  var reg = regionById_(regionId) || {};
+  var cur = (reg.currencies || [])[0] || 'INR';
+  var amt = priceFor_(regionId, cfg.bookId, cur) || priceFor_(HQ_REGION, cfg.bookId, cur) || 0;
+  return { cur: cur, amt: amt };
+}
+function poGroups_(cfgId) {
+  var pre = 'po' + cfgId + '_', g = {};
+  objectsOf_('_sales').forEach(function (s) {
+    var id = String(s.saleId || '');
+    if (id.indexOf(pre) !== 0) return;
+    var b = poBaseOf_(id);
+    if (b) (g[b] = g[b] || []).push(s);
+  });
+  return g;
+}
+function poSeen_(cfgId) {
+  try { return JSON.parse(propGet_('poSeen:' + cfgId) || '{}') || {}; } catch (e) { return {}; }
+}
+var PO_FIELDS = ['n', 'p', 'e', 'q', 'c', 'y', 'h', 'r'];
+function poVals_(r) { var o = {}; PO_FIELDS.forEach(function (k) { o[k] = r[k]; }); return o; }
+
+/** What a visit from the sheet would change, without changing anything. */
+function poSheetPlan_(cfg, p) {
+  var parsed = poParse_(p);
+  if (parsed.cols.legal === undefined && parsed.cols.email === undefined && parsed.cols.phone === undefined)
+    throw new Error('The sheet has no name, email or phone column the app can read.');
+  var groups = poGroups_(cfg.id), seen = poSeen_(cfg.id), ops = [], back = [], warn = '';
+  var present = {};
+  parsed.rows.forEach(function (r) {
+    var base = 'po' + cfg.id + '_' + r.hash;
+    present[base] = 1;
+    var legs = groups[base] || [], was = seen[r.hash] || null;
+    var v = poVals_(r);
+    if (!legs.length) {
+      if (!was) ops.push({ op: 'create', base: base, r: r });
+      // Deleted in the app on purpose: left deleted.
+      else if (JSON.stringify(was) !== JSON.stringify(v)) ops.push({ op: 'seen', base: base, r: r });
+      return;
+    }
+    var changed = function (k) { return !was || was[k] !== v[k]; };
+    var o = legs[0], d = [];
+    var place = poPlaceFor_(cfg, r.c);
+    if ((changed('n') && String(o.name) !== r.n) || (changed('p') && String(o.phone) !== r.p) ||
+        (changed('e') && String(o.email || '') !== r.e) || (changed('r') && String(o.comments || '') !== r.r)) d.push('fields');
+    if (changed('c') && legs.some(function (x) { return String(x.location) !== place.loc; })) d.push('move');
+    if (changed('q') && legs.length !== r.q) d.push('qty');
+    var appPaid = legs.every(function (x) { return !pendingFlag_(x); });
+    var appHanded = legs.every(isDelivered_);
+    if (changed('y') && r.y !== appPaid) d.push(r.y ? 'paid' : 'unpaid');
+    if (changed('h') && r.h !== appHanded) d.push(r.h ? 'deliver' : 'undeliver');
+    if (d.length) ops.push({ op: 'update', base: base, r: r, what: d });
+    else if (!was || JSON.stringify(was) !== JSON.stringify(v)) ops.push({ op: 'seen', base: base, r: r });
+    // The app is ahead of the sheet (marked paid or delivered there): write it back.
+    var wantY = changed('y') ? r.y : appPaid, wantH = changed('h') ? r.h : appHanded;
+    if ((wantY !== r.y && parsed.cols.pay !== undefined) || (wantH !== r.h && parsed.cols.handed !== undefined))
+      back.push({ row: r.row, ts: r.ts, pay: wantY ? 'yes' : 'No', handed: wantH ? 'yes' : 'No',
+                  payCol: parsed.cols.pay, handedCol: parsed.cols.handed });
+  });
+  var gone = Object.keys(groups).filter(function (b) { return !present[b]; });
+  var total = Object.keys(groups).length;
+  /* A sheet that arrives empty or half-empty is more likely a bad read than a
+     mass deletion: nothing is deleted then, and the app says so. */
+  if (gone.length && (!parsed.rows.length || (gone.length > 3 && gone.length * 2 > total))) {
+    warn = gone.length + ' pre-orders are missing from the sheet all at once, so none were deleted. Delete them in the app if that was meant.';
+    gone = [];
+  }
+  gone.forEach(function (b) { ops.push({ op: 'delete', base: b }); });
+  Object.keys(seen).forEach(function (h) {
+    if (!present['po' + cfg.id + '_' + h] && !groups['po' + cfg.id + '_' + h]) ops.push({ op: 'forget', hash: h });
+  });
+  return { ops: ops, back: back, warn: warn };
+}
+
+function poNextId_(base, taken) {
+  for (var n = 1; n < 1000; n++) {
+    var id = base + '_' + n;
+    if (!taken[id] && !isDeleted_(id)) { taken[id] = 1; return id; }
+  }
+  throw new Error('Too many books on one pre-order row.');
+}
+function poDeliver_(s) {
+  var wh = homeWarehouse_(String(s.location));
+  var has = wh && getQty_(loadInvMap_(), wh, String(s.bookId)) > 0;
+  doMarkDelivered({ saleId: String(s.saleId), fromStock: !!has, fromLoc: has ? wh : '' });
+}
+function poUndeliver_(s) {
+  if (!isDelivered_(s) || String(s.type) !== 'SALE') return;
+  var src = String(s.dsource) === DSRC_WAREHOUSE ? deliveredFrom_(s) : '';
+  if (src) { var map = loadInvMap_(); addQty_(map, src, String(s.bookId), 1); saveInvMap_(map); markDirty_(src); }
+  dbUpdate_('_sales', firstOnly_({ saleId: String(s.saleId) }), { type: 'PREORDER', delivered: false, dsource: '', dfrom: '' });
+}
+function poLegs_(base) {
+  return objectsOf_('_sales').filter(function (s) { return poBaseOf_(s.saleId) === base; })
+    .sort(function (a, b) { return Number(String(a.saleId).split('_').pop()) - Number(String(b.saleId).split('_').pop()); });
+}
+function poAddLegs_(cfg, base, r, n, bundle) {
+  var place = poPlaceFor_(cfg, r.c), price = poPrice_(cfg, place.regionId);
+  var taken = {}; objectsOf_('_sales').forEach(function (s) { taken[String(s.saleId)] = 1; });
+  offerTitleInRegion_(place.loc, cfg.bookId);
+  for (var i = 0; i < n; i++) {
+    appendSale_({ saleId: poNextId_(base, taken), soldBy: 'Pre-order sheet', location: place.loc, type: 'PREORDER',
+      bookId: cfg.bookId, qty: 1, legs: [{ type: r.y ? PO_PAID_TYPE : PENDING_TYPE_, cur: price.cur, amt: price.amt }],
+      pending: !r.y, name: r.n, phone: r.p, email: r.e, comments: r.r, ts: r.ts && !isNaN(new Date(r.ts)) ? r.ts : '',
+      bundle: bundle });
+  }
+  markDirty_(place.loc);
+}
+
+function doPoSheetSync(p) {
+  var cfg = poSheetByKey_(p.key);
+  if (!cfg) throw new Error('This spreadsheet is not connected to the app.');
+  if (!bookById_(cfg.bookId)) throw new Error('The title chosen for this spreadsheet is no longer in the catalogue.');
+  var plan = poSheetPlan_(cfg, p);
+  var seen = poSeen_(cfg.id), seenWas = JSON.stringify(seen);
+  var n = { add: 0, chg: 0, del: 0 };
+  plan.ops.forEach(function (op) {
+    var r = op.r;
+    if (op.op === 'forget') { delete seen[op.hash]; return; }
+    if (op.op === 'seen') { seen[r.hash] = poVals_(r); return; }
+    if (op.op === 'delete') {
+      poLegs_(op.base).forEach(function (s) { doDeleteSale({ saleId: String(s.saleId) }); });
+      n.del++; return;
+    }
+    if (op.op === 'create') {
+      poAddLegs_(cfg, op.base, r, r.q, r.q > 1 ? op.base : '');
+      if (r.h) poLegs_(op.base).forEach(poDeliver_);
+      seen[r.hash] = poVals_(r); n.add++; return;
+    }
+    // update
+    var w = {}; op.what.forEach(function (k) { w[k] = 1; });
+    var legs = poLegs_(op.base);
+    if (w.qty) {
+      if (r.q > legs.length) poAddLegs_(cfg, op.base, { c: r.c, y: legs.length ? !pendingFlag_(legs[0]) : r.y, n: legs[0].name, p: legs[0].phone,
+        e: legs[0].email, r: legs[0].comments, ts: legs[0].ts }, r.q - legs.length, '');
+      else {
+        // The extra books go: those not yet handed over first.
+        var drop = legs.slice().sort(function (a, b) { return (isDelivered_(a) ? 1 : 0) - (isDelivered_(b) ? 1 : 0); }).slice(0, legs.length - r.q);
+        drop.forEach(function (s) { doDeleteSale({ saleId: String(s.saleId) }); });
+      }
+      legs = poLegs_(op.base);
+      var bun = legs.length > 1 ? op.base : '';
+      dbUpdate_('_sales', function (o) { return poBaseOf_(o.saleId) === op.base; }, { bundle: bun });
+    }
+    if (w.fields) dbUpdate_('_sales', function (o) { return poBaseOf_(o.saleId) === op.base; },
+      { name: r.n, phone: r.p, email: r.e, comments: r.r });
+    if (w.move) {
+      var place = poPlaceFor_(cfg, r.c);
+      legs.forEach(function (s) { markDirty_(String(s.location)); });
+      dbUpdate_('_sales', function (o) { return poBaseOf_(o.saleId) === op.base; }, { location: place.loc });
+      offerTitleInRegion_(place.loc, cfg.bookId);
+      markDirty_(place.loc);
+    }
+    legs = poLegs_(op.base);
+    if (w.paid) legs.forEach(function (s) { if (pendingFlag_(s)) doMarkPaid({ saleId: String(s.saleId), payType: PO_PAID_TYPE }); });
+    if (w.unpaid) dbUpdate_('_sales', function (o) { return poBaseOf_(o.saleId) === op.base; },
+      { pending: true, paid: false, p1type: PENDING_TYPE_, dueamt: 0, duecur: '' });
+    if (w.deliver) poLegs_(op.base).forEach(function (s) { if (!isDelivered_(s)) poDeliver_(s); });
+    if (w.undeliver) poLegs_(op.base).forEach(poUndeliver_);
+    seen[r.hash] = poVals_(r); n.chg++;
+  });
+  if (JSON.stringify(seen) !== seenWas) propSet_('poSeen:' + cfg.id, JSON.stringify(seen));
+  var parts = [];
+  if (n.add) parts.push(plural_(n.add, 'new pre-order'));
+  if (n.chg) parts.push(plural_(n.chg, 'pre-order') + ' changed');
+  if (n.del) parts.push(plural_(n.del, 'pre-order') + ' deleted');
+  var summary = parts.join(', ');
+  if (parts.length || plan.warn !== String(cfg.warn || '')) {
+    poSheetsSave_(poSheetsAll_().map(function (c) {
+      if (c.id !== cfg.id) return c;
+      return Object.assign({}, c, parts.length ? { lastAt: new Date().toISOString(), last: summary } : {}, { warn: plan.warn });
+    }));
+  }
+  return { title: cfg.title, summary: summary || 'brought up to date', back: plan.back, warn: plan.warn, changed: n.add + n.chg + n.del };
+}
+
+/** Connect (or change) a spreadsheet: Universal only. Returns its id and key. */
+function doPoSheetSet(p) {
+  var list = poSheetsAll_();
+  var id = String(p.id || '');
+  var old = id ? list.filter(function (c) { return c.id === id; })[0] : null;
+  if (id && !old) throw new Error('That spreadsheet is no longer connected.');
+  var seasonId = String(p.seasonId || (old && old.seasonId) || '');
+  if (!seasonById_(seasonId)) throw new Error('Choose the season these pre-orders belong to.');
+  var bookId = String(p.bookId || (old && old.bookId) || '');
+  if (!bookById_(bookId)) throw new Error('Choose the book being pre-ordered.');
+  var url = String(p.url || (old && old.url) || '').trim().slice(0, 300);
+  var m = /\/spreadsheets\/d\/([A-Za-z0-9_\-]{20,})/.exec(url);
+  if (url && !m) throw new Error('That does not look like a Google Sheets link.');
+  var title = String(p.title || (old && old.title) || '').trim().slice(0, 80) || 'Pre-orders';
+  var uuid = function () { return Utilities.getUuid().replace(/[^a-z0-9]/gi, '').toLowerCase(); };
+  if (!old) {
+    var nid; do { nid = uuid().slice(0, 4).replace(/[^a-z0-9]/g, 'x'); } while (list.some(function (c) { return c.id === nid; }));
+    old = { id: nid, key: 'pk' + uuid().slice(0, 12) + uuid().slice(0, 12), createdAt: new Date().toISOString() };
+    list.push(old);
+  }
+  var cfg = Object.assign(old, { seasonId: seasonId, bookId: bookId, url: url, title: title });
+  if (p.newKey) cfg.key = 'pk' + uuid().slice(0, 12) + uuid().slice(0, 12);
+  poSheetsSave_(list.map(function (c) { return c.id === cfg.id ? cfg : c; }));
+  return { id: cfg.id, key: cfg.key };
+}
+/** Disconnect a spreadsheet. Its pre-orders stay as ordinary pre-orders. */
+function doPoSheetRemove(p) {
+  var id = String(p.id || '');
+  poSheetsSave_(poSheetsAll_().filter(function (c) { return c.id !== id; }));
+  propDel_('poSeen:' + id);
+}
+
+/** The season's pre-order sheets and their pre-orders, for every seller (or null). */
+function poSheetList_(seasonId) {
+  // Earthly HQ sees every season's sheets.
+  var cfgs = poSheetsAll_().filter(function (c) { return String(seasonId) === HQ_ID || c.seasonId === String(seasonId || ''); });
+  if (!cfgs.length) return null;
+  var names = {}; allRegionsEverywhere_().forEach(function (r) { names[r.whLoc] = r.name; });
+  var items = [];
+  cfgs.forEach(function (cfg) {
+    var g = poGroups_(cfg.id);
+    Object.keys(g).forEach(function (base) {
+      var legs = g[base], o = legs[0], amt = 0, cur = '';
+      legs.forEach(function (s) { eachLeg_(s, function (l) { amt += Number(l.amt) || 0; cur = cur || String(l.cur || ''); }); });
+      items.push({ id: base, sheet: cfg.id, ids: legs.map(function (s) { return String(s.saleId); }),
+        bundle: String(o.bundle || ''), name: String(o.name || ''), phone: phoneRead_(o.phone), email: String(o.email || ''),
+        comments: String(o.comments || ''), loc: String(o.location), city: names[String(o.location)] || PO_UNKNOWN,
+        bookId: String(o.bookId || ''), qty: legs.length,
+        paid: legs.filter(function (s) { return !pendingFlag_(s); }).length,
+        handed: legs.filter(isDelivered_).length,
+        amt: Math.round(amt * 100) / 100, cur: cur, ts: o.ts });
+    });
+  });
+  items.sort(function (a, b) { return (new Date(a.ts).getTime() || 0) - (new Date(b.ts).getTime() || 0); });
+  return { sheets: cfgs.map(function (c) { return { id: c.id, title: c.title, bookId: c.bookId, url: c.url || '',
+    lastAt: c.lastAt || '', last: c.last || '', warn: c.warn || '' }; }), items: items };
 }

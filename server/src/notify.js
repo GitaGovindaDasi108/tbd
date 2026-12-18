@@ -22,6 +22,8 @@ const APP_URL = 'https://gitagovindadasi108.github.io/tbd/';
 const CHECK_MS = 5 * 60 * 1000;
 const OUTBOX_MAX = 300;
 const LIST_MAX = 25;
+/* b462: a mail or push setting: 'req', 'all', or letters of r (requests), t (To Do), h (help). */
+export const modeOk = v => v === 'req' || v === 'all' || (typeof v === 'string' && /^[rth]{1,3}$/.test(v));
 const SYM = { USD: '$', EUR: '€', GBP: '£', INR: '₹' };
 /* "$500", "€12.50", "300 PLN" (b432). */
 const money = (amt, cur) => {
@@ -49,7 +51,7 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     };
     if (universal) run({ role: 'admin' }, 'U');
     grants.forEach(g => {
-      if (universal && (g.role === 'U' || g.role === 'AD' || g.role === 'AS')) return;
+      if (universal && (g.role === 'U' || g.role === 'AD' || g.role === 'LL' || g.role === 'AS')) return;
       const who = people.worksAs(P, g);
       if (who) run(who, g.role);
     });
@@ -122,15 +124,32 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     return d;
   };
   const lowLine = (t, d) => t.name + ': ' + (t.qty > 0 ? t.qty + ' left' : 'none left') + ' at ' + d.where;
+  /* b461 (Gita, 18 Dec: "for each alert for each individual book, please allow me to dismiss the
+     ones that aren't important", e.g. diaries): each person's own dismissals (setting lowOff,
+     { bookId: 'rev' | 'crit' }). A dismissed Review alert comes back if the title falls to Critical;
+     a dismissed Critical one stays away until they bring it back. */
+  const lowOffOf = email => { try { const o = (auth.prefsOf(email) || {}).lowOff; return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } };
+  const lowHidden = (off, t) => !!off[t.id] && (off[t.id] === 'crit' || t.level === 'rev');
+  const lowFor = (d, email) => {
+    const crit = d.cfg.critTo.indexOf(email) >= 0, rev = d.cfg.reviewTo.indexOf(email) >= 0;
+    return d.low.filter(t => t.level === 'crit' ? crit : rev);
+  };
   function lowNotices(email) {
     const d = lowNow(); if (!d || !d.low.length) return [];
-    const crit = d.cfg.critTo.indexOf(email) >= 0, rev = d.cfg.reviewTo.indexOf(email) >= 0;
-    return d.low.filter(t => t.level === 'crit' ? crit : rev).map(t => ({
+    const off = lowOffOf(email);
+    return lowFor(d, email).filter(t => !lowHidden(off, t)).map(t => ({
       key: 'low:' + t.level + ':' + t.id, group: 'alert', kind: t.level === 'crit' ? 'lowcrit' : 'lowrev',
-      loc: '', region: 'rg_hq', event: '', season: '', place: d.where, at: 0, id: t.id,
+      loc: '', region: 'rg_hq', event: '', season: '', place: d.where, at: 0, id: t.id, level: t.level,
       text: t.name + ': ' + (t.qty > 0 ? t.qty + ' left' : 'none left') + ' (under ' + (t.level === 'crit' ? d.cfg.critical : d.cfg.review) + ')' }));
   }
-  /* What crossed a line since the last check: one email per level to each of its people. */
+  /* What they dismissed that is still low, so the bell can offer to bring it back. */
+  function lowDismissed(email) {
+    const d = lowNow(); if (!d || !d.low.length) return [];
+    const off = lowOffOf(email);
+    return lowFor(d, email).filter(t => lowHidden(off, t)).map(t => ({ id: t.id, name: t.name, qty: t.qty, level: t.level }));
+  }
+  /* What crossed a line since the last check: one email per level to each of its people
+     (leaving out what each of them dismissed). */
   function lowCheck() {
     const d = lowNow(); if (!d) return [];
     const sent = parse(kv.getProp('lowSent'), {}), next = {}, fresh = { crit: [], rev: [] };
@@ -144,19 +163,23 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     const out = [], pre = practice ? '[Practice] ' : '', url = APP_URL + (practice ? '?practice' : '') + '#bell';
     ['crit', 'rev'].forEach(lv => {
       if (!fresh[lv].length) return;
-      const line = lv === 'crit' ? d.cfg.critical : d.cfg.review, list = d.low.filter(t => t.level === lv);
-      const subject = LOW_WORD[lv] + ': ' + (fresh[lv].length === 1 ? lowLine(fresh[lv][0], d)
-        : fresh[lv].length + ' titles under ' + line + ' at ' + d.where);
-      const others = list.filter(t => fresh[lv].indexOf(t) < 0);
-      const lines = ['Now under ' + line + ':', ...fresh[lv].map(t => lowLine(t, d)),
-        ...(others.length ? ['', 'Already under ' + line + ':', ...others.map(t => lowLine(t, d))] : [])];
+      const line = lv === 'crit' ? d.cfg.critical : d.cfg.review;
       (lv === 'crit' ? d.cfg.critTo : d.cfg.reviewTo).forEach(email => {
+        const off = lowOffOf(email), news = fresh[lv].filter(t => !lowHidden(off, t));
+        if (!news.length) return;
+        const others = d.low.filter(t => t.level === lv && news.indexOf(t) < 0 && !lowHidden(off, t));
+        const subject = LOW_WORD[lv] + ': ' + (news.length === 1 ? lowLine(news[0], d) : news.length + ' titles under ' + line + ' at ' + d.where);
+        const lines = ['Now under ' + line + ':', ...news.map(t => lowLine(t, d)),
+          ...(others.length ? ['', 'Already under ' + line + ':', ...others.map(t => lowLine(t, d))] : [])];
         const name = (() => { try { return auth.nameOf(email); } catch (e) { return ''; } })();
         out.push({ to: addressOf(email), subject: pre + subject,
           body: ['Hare Krishna' + (name ? ' ' + name : '') + ',', '', subject, '', ...lines, '',
-            'Open the app: ' + url, '', 'You get these because you were chosen for ' + LOW_WORD[lv] + ' alerts (Books › Low Stock Alerts).'].join('\n') });
-        if (push && push.subs.of(email).length) pushOut.push({ email, message: { title: (pre + subject).slice(0, 120),
-          body: fresh[lv].slice(0, 4).map(t => lowLine(t, d)).join('\n').slice(0, 240), tag: 'tbs-low-' + lv + (practice ? '-p' : ''), url } });
+            'Open the app: ' + url, '', 'You get these because you were chosen for ' + LOW_WORD[lv] + ' alerts (Books › Low Stock Alerts). Dismiss a title in the bell to stop its alerts.'].join('\n') });
+        /* b463 (Gita 18 Dec: "Alerts show why there is an alert, and then when I click it, it takes me to the
+           specific alert itself"): one message per title, opening at that title's alert. */
+        if (push && push.subs.of(email).length) news.slice(0, 6).forEach(t => pushOut.push({ email, message: { title: (pre + LOW_WORD[lv] + ': ' + t.name).slice(0, 120),
+          body: (lowLine(t, d) + ' (under ' + (lv === 'crit' ? d.cfg.critical : d.cfg.review) + ')').slice(0, 240), tag: 'tbs-low:' + lv + ':' + t.id + (practice ? '-p' : ''),
+          url: linkTo({ key: 'low:' + lv + ':' + t.id }) } }));
       });
     });
     return out;
@@ -165,7 +188,7 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
   /* ---- Email ---- */
   const mailPrefs = () => {
     const all = auth.prefAll('mail'), out = {};
-    Object.keys(all).forEach(m => { if (all[m] === 'req' || all[m] === 'all') out[m] = all[m]; });
+    Object.keys(all).forEach(m => { if (modeOk(all[m])) out[m] = all[m]; });
     return out;
   };
   const isAsk = n => n.group === 'req' || n.group === 'ans';            // a request, or the answer to one of theirs
@@ -173,15 +196,24 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
      calls for help still show in the bell, but are not emailed or sent to the phone when it is off.
      b459: alerts mail themselves (lowCheck). */
   const helpOff = email => { try { return (auth.prefsOf(email) || {}).help === 'off'; } catch (e) { return false; } };
-  const wanted = (list, mode, email) => { const off = email && helpOff(email);
-    return list.filter(n => n.group !== 'alert' && (mode === 'all' || isAsk(n)) && !(off && n.help)); };
+  /* b462 (Gita 18 Dec): "Notification options should show up as follows: Requests - Off, Push, Email; To Do - Off,
+     Push, Email; Help - Off, Push, Email". A setting (mail or push) can now be any of the letters r (requests),
+     t (To Do) and h (help). The older 'req' (requests and help) and 'all' (with the To Do) still work, with the
+     b460 'help' switch. */
+  const modeSet = (mode, email) => {
+    if (mode === 'req' || mode === 'all') { const off = email && helpOff(email); return { r: true, t: mode === 'all', h: !off }; }
+    const m = String(mode || ''); return { r: m.indexOf('r') >= 0, t: m.indexOf('t') >= 0, h: m.indexOf('h') >= 0 };
+  };
+  const kindOf = n => n.help ? 'h' : isAsk(n) ? 'r' : 't';
+  const wanted = (list, mode, email) => { const s = modeSet(mode, email);
+    return list.filter(n => n.group !== 'alert' && s[kindOf(n)]); };
   /* Straight to that request in the app (b435, Gita: "take someone directly to the request"). */
   const linkTo = n => APP_URL + (practice ? '?practice' : '') + (n ? '#req=' + encodeURIComponent(n.key) : '#bell');
   /* Turning email on starts from what is already waiting: only what arrives
      afterwards is sent, so nobody's first email is a list of everything. */
   function baseline(email, mode) {
     email = String(email || '').toLowerCase();
-    if (mode !== 'req' && mode !== 'all') { if (kv.getProp('mailSeen:' + email)) kv.delProp('mailSeen:' + email); return; }
+    if (!modeOk(mode)) { if (kv.getProp('mailSeen:' + email)) kv.delProp('mailSeen:' + email); return; }
     const keys = wanted(forPerson(email), mode, email).map(n => n.key);
     kv.setProp('mailSeen:' + email, JSON.stringify(keys));
   }
@@ -197,7 +229,7 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     const to = addressOf(email), url = APP_URL + (practice ? '?practice' : '');
     const pre = practice ? '[Practice] ' : '';
     const foot = ['', 'Open the app: ' + url, '',
-      'You get these emails because you turned them on in the app (your Profile › Email me). You can turn them off there.'];
+      'You get these emails because you turned them on in the app (Menu › your name › Notifications). You can turn them off there.'];
     const hello = ['Hare Krishna' + (name ? ' ' + name : '') + ',', ''];
     const out = fresh.filter(isAsk).map(n => ({ to, subject: pre + n.text,
       body: [...hello, n.text, '', ...(n.lines || []), '', 'Open this request: ' + linkTo(n), ...foot].join('\n') }));
@@ -260,12 +292,12 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
   let pushOut = [];
   const pushPrefs = () => {
     const all = auth.prefAll('push'), out = {};
-    Object.keys(all).forEach(m => { if (all[m] === 'req' || all[m] === 'all') out[m] = all[m]; });
+    Object.keys(all).forEach(m => { if (modeOk(all[m])) out[m] = all[m]; });
     return out;
   };
   function pushBaseline(email, mode) {
     email = String(email || '').toLowerCase();
-    if (mode !== 'req' && mode !== 'all') { if (kv.getProp('pushSeen:' + email)) kv.delProp('pushSeen:' + email); return; }
+    if (!modeOk(mode)) { if (kv.getProp('pushSeen:' + email)) kv.delProp('pushSeen:' + email); return; }
     kv.setProp('pushSeen:' + email, JSON.stringify(wanted(forPerson(email), mode, email).map(n => n.key)));
   }
   /* One message per request, its one line; new To Do items together in one more. */
@@ -276,10 +308,15 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     const pre = practice ? '[Practice] ' : '';
     const out = fresh.filter(isAsk).map(n => ({ title: (pre + n.text).slice(0, 120),
       body: ((n.lines || []).slice(0, 4).join('\n') || n.place || title).slice(0, 240), tag: 'tbs-' + n.key, url: linkTo(n) }));
+    /* b463 (Gita 18 Dec: "Phone notifications are not specific and they do not take me to the specific
+       request"): each new To Do item is its own message, saying what it is, and opens at that item. Only a
+       long burst (more than 5) ends with one message for the rest. */
     const todo = fresh.filter(n => !isAsk(n));
-    if (todo.length) out.push({ url, tag: 'tbs-todo-' + (practice ? 'p' : 'l'),
-      title: pre + (todo.length === 1 ? '1 new item is on your To Do' : todo.length + ' new items are on your To Do'),
-      body: todo.slice(0, 4).map(n => (n.place ? n.place + ': ' : '') + n.text).join('\n').slice(0, 240) });
+    todo.slice(0, todo.length > 6 ? 5 : 6).forEach(n => out.push({ title: (pre + n.text).slice(0, 120),
+      body: ([n.place].concat((n.lines || []).slice(0, 3)).filter(Boolean).join('\n') || title).slice(0, 240), tag: 'tbs-' + n.key, url: linkTo(n) }));
+    if (todo.length > 6) out.push({ url, tag: 'tbs-todo-' + (practice ? 'p' : 'l'),
+      title: pre + (todo.length - 5) + ' more new items are on your To Do',
+      body: todo.slice(5, 9).map(n => (n.place ? n.place + ': ' : '') + n.text).join('\n').slice(0, 240) });
     return out;
   }
   function checkPush(listOf) {
@@ -345,5 +382,5 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
       subject: /^\[Practice\]/.test(String(m && m.subject || '')) ? m.subject : '[Practice] ' + String(m && m.subject || '') }));
     return queue(list);
   }
-  return { forPerson, baseline, check, tick, take, fromPractice, queue, compose, pushBaseline, sendPush, pushMessages, pushTest };
+  return { forPerson, lowDismissed, baseline, check, tick, take, fromPractice, queue, compose, pushBaseline, sendPush, pushMessages, pushTest };
 }

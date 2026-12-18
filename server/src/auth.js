@@ -35,7 +35,7 @@
 const DAY = 24 * 3600 * 1000;
 export const SESSION_DAYS = 90;
 // The settings a person may keep with their login (b243): their book order on a computer, and on a phone (b244).
-const PREF_KEYS = ['bookOrder', 'bookOrderPhone', 'finSaved', 'contact', 'stockOrder', 'pendExp', 'sheets', 'promCur', 'mail', 'myTodo', 'curShow', 'sig', 'finCur', 'curHide', 'push', 'help'];   // help (b460): 'off' = no email or phone message for calls for help   // push (b430): phone notifications, 'req' or 'all'   // curHide (b428): currency codes they untick in Currency Options   // finCur (b404): the currency Finance shows its figures in   // sig (b403, b422): { on, name } the name they sign receipts with   // curShow (b391): how many currencies the book cards and Sell pop-up show, 1-3 or 0 = all   // myTodo (b387): their own To Dos, [{id, subj, desc, ts}]   // mail (b382): notifications forwarded by email, 'req' or 'all'   // promCur (b377): the totals bar's prominent currency   // sheets (b355): their answer about spreadsheet access   // pendExp (b328): Pending Expenses on their own To Do   // stockOrder (b312): the titles' order in Add Stock and Transfer   // contact (b304): { whatsapp, email } from their Profile
+const PREF_KEYS = ['bookOrder', 'bookOrderPhone', 'finSaved', 'contact', 'stockOrder', 'pendExp', 'sheets', 'promCur', 'mail', 'myTodo', 'curShow', 'sig', 'finCur', 'curHide', 'push', 'help', 'lowOff'];   // lowOff (b461): low stock titles they dismissed, { bookId: 'rev'|'crit' }   // help (b460): 'off' = no email or phone message for calls for help   // push (b430): phone notifications, 'req' or 'all'   // curHide (b428): currency codes they untick in Currency Options   // finCur (b404): the currency Finance shows its figures in   // sig (b403, b422): { on, name } the name they sign receipts with   // curShow (b391): how many currencies the book cards and Sell pop-up show, 1-3 or 0 = all   // myTodo (b387): their own To Dos, [{id, subj, desc, ts}]   // mail (b382): notifications forwarded by email, 'req' or 'all'   // promCur (b377): the totals bar's prominent currency   // sheets (b355): their answer about spreadsheet access   // pendExp (b328): Pending Expenses on their own To Do   // stockOrder (b312): the titles' order in Add Stock and Transfer   // contact (b304): { whatsapp, email } from their Profile
 const GOOGLE_KEYS = 'https://www.googleapis.com/oauth2/v3/certs';
 const GOOGLE_ISSUERS = ['accounts.google.com', 'https://accounts.google.com'];
 
@@ -63,7 +63,7 @@ export function makeAuth({ exec, clientId, adminEmails, fetchImpl, now, certsUrl
   /* Universal: an owner, or holding the Universal role. (Never closes.) */
   const isAdmin = email => {
     email = String(email || '').toLowerCase();
-    return !!email && (isOwner(email) || grantsOf(email).some(g => g.role === 'U' || g.role === 'AD'));
+    return !!email && (isOwner(email) || grantsOf(email).some(g => g.role === 'U' || g.role === 'AD' || g.role === 'LL'));   // b461: Logistics Lead
   };
   /* App Developer (b458): the owner, or holding the App Developer role. */
   const isDev = email => {
@@ -247,7 +247,14 @@ export function makeAuth({ exec, clientId, adminEmails, fetchImpl, now, certsUrl
           value = { pick: ids };
         }
       }
-      if ((key === 'mail' || key === 'push') && value !== 'req' && value !== 'all') value = null;
+      // b462: 'req', 'all', or any of r (requests), t (To Do), h (help), each once, in that order
+      if (key === 'mail' || key === 'push') { const v = String(value || ''); value = v === 'req' || v === 'all' ? v
+        : /^[rth]{1,3}$/.test(v) ? ['r', 't', 'h'].filter(c => v.indexOf(c) >= 0).join('') : null; }
+      if (key === 'lowOff' && value) {   // b461: { bookId: 'rev' | 'crit' }, at most 300
+        const o = {}; Object.keys(value).slice(0, 300).forEach(k => { const id = String(k).replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 40);
+          if (id && (value[k] === 'rev' || value[k] === 'crit')) o[id] = value[k]; });
+        value = Object.keys(o).length ? o : null;
+      }
       if (key === 'finCur') { const c = String(value || '').toUpperCase(); value = /^[A-Z]{3}$/.test(c) && c !== 'USD' ? c : null; }
       if (key === 'sig' && value) {   // b403, b422: the name they sign with, typed in their Profile
         const name = String(value.name || '').replace(/\s+/g, ' ').trim().slice(0, 60);

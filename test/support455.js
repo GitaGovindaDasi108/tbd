@@ -89,12 +89,12 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   t.push(['a shipment question goes first to its sender', ((info.suggest || [])[0] || {}).email === 'owner@example.com']);
   const app1 = (await E({ action: 'supportInfo', cat: 'app' })).result || {};
   t.push(['an app question goes to the owner', ((app1.suggest || [])[0] || {}).email === 'owner@example.com']);
-  r = await E({ action: 'supportRequest', id: 'sp1', cat: 'ship', catName: 'A shipment', toPerson: 'pl@example.com', text: 'Two books are missing', where: 'Books in Transit', loc: 'ev_rome', shipId: 'sh_rcv001' });
+  r = await E({ action: 'supportRequest', id: 'sp1', subject: 'Missing books', cat: 'ship', catName: 'A shipment', toPerson: 'pl@example.com', text: 'Two books are missing', where: 'Books in Transit', loc: 'ev_rome', shipId: 'sh_rcv001' });
   t.push(['an Event Lead asks for help (' + (r.error || 'ok') + ')', r.ok]);
-  r = await E({ action: 'supportRequest', id: 'sp2', toPerson: 'stranger@example.com', text: 'x' });
+  r = await E({ action: 'supportRequest', id: 'sp2', subject: 'x', toPerson: 'stranger@example.com', text: 'x' });
   t.push(['…only of someone in the app (' + (r.error || '') + ')', !r.ok]);
   n = (await notes(PL)).find(x => x.kind === 'support');
-  t.push(['the sender sees it: ' + (n && n.text), !!n && n.group === 'req' && n.text === 'Elena has asked you for help (A shipment).' && n.lines[0] === '“Two books are missing”']);
+  t.push(['the sender sees it: ' + (n && n.text), !!n && n.group === 'req' && n.text === 'Elena has asked you for help: “Missing books”.' && n.lines[0] === '“Two books are missing”']);
   r = await E({ action: 'supportSet', id: 'sp1', status: 'done', answer: 'ok' });
   t.push(['…the asker cannot answer it (' + (r.error || '') + ')', !r.ok]);
   r = await PL({ action: 'supportSet', id: 'sp1', status: 'passed', toPerson: 'rl@example.com', answer: 'Rocco has them' });
@@ -104,7 +104,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   r = await R({ action: 'supportSet', id: 'sp1', status: 'done', answer: 'Found them in the car' });
   t.push(['the Regional Lead fulfills it (' + (r.error || 'ok') + ')', r.ok]);
   n = (await notes(E)).find(x => x.key === 'ans:sup:sp1:done');
-  t.push(['the asker is told: ' + (n && n.text), !!n && n.text === 'Rocco has answered your call for help.']);
+  t.push(['the asker is told: ' + (n && n.text), !!n && n.text === 'Rocco has answered your call for help: “Missing books”.']);
   const mine = ((await E({ action: 'notices' })).result || {}).mine || [];
   t.push(['it is in their own requests, resolved, with the answer in the conversation', mine.some(m => m.id === 'sup:sp1' && m.status === 'done' && m.chat.some(c => c.text === 'Found them in the car'))]);
   const act = JSON.stringify((await O({ action: 'activity', season: SA })).result || '');

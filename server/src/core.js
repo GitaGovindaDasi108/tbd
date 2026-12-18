@@ -170,6 +170,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
         .forEach(g => add(g.email, nm(g), ROLES[r].name, 1, w.regionId)));
     ['SL', 'SA'].forEach(r => grants.filter(g => g.role === r && g.placeId === w.seasonId)
       .forEach(g => add(g.email, nm(g), ROLES[r].name, 2, HQ)));
+    // b461 (Gita chose on a card, 18 Dec): stock asked of Global Level goes to the Logistics Lead first.
+    grants.filter(g => g.role === 'LL').forEach(g => add(g.email, nm(g), ROLES.LL.name, 3, HQ));
     (auth.ownerList() || []).forEach(o => add(o, auth.nameOf(o), ROLES.U.name, 3, HQ));
     ['AD', 'U', 'AS'].forEach(r => grants.filter(g => g.role === r).forEach(g => add(g.email, nm(g), ROLES[r].name, 3, HQ)));
     return out;
@@ -222,6 +224,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     const add = e => { e = String(e || '').toLowerCase(); if (e && byE[e] && !seen[e]) { seen[e] = 1; out.push(byE[e]); } };
     const c = supportCats().find(x => x.id === cat) || {};
     (c.people || []).forEach(add);                              // named by Universal
+    // b461 (Gita chose on a card, 18 Dec): help with a shipment goes to the Logistics Lead first.
+    if (c.who === 'sender') auth.allGrants().filter(g => g.role === 'LL' && people.activeState(P, g).active).forEach(g => add(g.email));
     if (c.who === 'owner') (auth.ownerList() || []).forEach(add);
     if (c.who === 'finance') auth.allGrants().filter(g => (g.role === 'F' || g.role === 'FA') && people.activeState(P, g).active).forEach(g => add(g.email));
     if (c.who === 'sender' && ctx.shipId) {
@@ -258,13 +262,16 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
      Gita (17 Dec): Review under 250 to her; Critical under 150 to Rasika Mataji and her.
      One small setting (lowStock) holds the two lines, the people for each and the titles
      left off; it is written only when Universal saves the window. Until then: Review goes
-     to the owners, Critical to the owners and anyone in the app named Rasika. */
+     to the owners and Logistics Leads, Critical to them and anyone in the app named Rasika. */
   const LOW_ON = lowOn === undefined ? !!practice : !!lowOn;   // lowOn: the tests' own switch
   const LOW_DEF = { review: 250, critical: 150 };
   function lowStockCfg() {
     let c = null; try { c = JSON.parse(kv.getProp('lowStock') || 'null'); } catch (e) {}
     c = c && typeof c === 'object' ? c : {};
-    const owners = (auth.ownerList() || []).map(e => String(e).toLowerCase());
+    // b461 (Gita, 18 Dec: "The 'I' is Madhu Krishna", a Logistics Lead): the owners and every Logistics Lead.
+    const P = places(), owners = (auth.ownerList() || []).map(e => String(e).toLowerCase());
+    auth.allGrants().forEach(g => { const e = String(g.email || '').toLowerCase();
+      if (g.role === 'LL' && people.activeState(P, g).active && owners.indexOf(e) < 0) owners.push(e); });
     const review = Number(c.review) > 0 ? Number(c.review) : LOW_DEF.review;
     const critical = Number(c.critical) > 0 ? Math.min(Number(c.critical), review) : LOW_DEF.critical;
     let reviewTo = Array.isArray(c.reviewTo) ? c.reviewTo : null, critTo = Array.isArray(c.critTo) ? c.critTo : null;
@@ -296,7 +303,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   let VIEW = null;
   const realAuth = { grantsOf: auth.grantsOf, isAdmin: auth.isAdmin, isDev: auth.isDev, isOwner: auth.isOwner, nameOf: auth.nameOf, person: auth.person };
   auth.grantsOf = e => (VIEW && VIEW.grants && e === PREVIEW) ? VIEW.grants : realAuth.grantsOf(e);
-  auth.isAdmin = e => (VIEW && e === PREVIEW) ? (VIEW.role === 'U' || VIEW.role === 'AD') : realAuth.isAdmin(e);
+  auth.isAdmin = e => (VIEW && e === PREVIEW) ? (VIEW.role === 'U' || VIEW.role === 'AD' || VIEW.role === 'LL') : realAuth.isAdmin(e);
   auth.isDev = e => (VIEW && e === PREVIEW) ? VIEW.role === 'AD' : realAuth.isDev(e);
   auth.isOwner = e => (VIEW && e === PREVIEW) ? false : realAuth.isOwner(e);
   auth.nameOf = e => (VIEW && e === PREVIEW) ? VIEW.name : realAuth.nameOf(e);
@@ -359,6 +366,11 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
         const r = app.payInfo_(String(p.t || ''), new Date().toISOString().slice(0, 10));
         return reply(r ? { ok: true, result: r } : { ok: false, error: 'This payment link is no longer in use.' }); }
       catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
+    }
+    /* b462: a pre-order spreadsheet's own script, calling in with its key (checked in Code.gs). */
+    if (action === 'poSheetSync') {
+      app.setTrustedWho_({ role: 'admin', name: 'Pre-order sheet', email: '', grant: 'U' });
+      return answer(e);
     }
     if (action === 'practiceInfo') return reply({ ok: true, result: { practice: !!practice, copiedAt: Number(kv.getProp('practiceSeeded')) || 0 } });
     if (action === 'signIn') {
@@ -432,7 +444,14 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       if (!me) return reply({ ok: false, error: 'Sign in to see your notifications.' });
       try { const pr = auth.prefsOf(me) || {}, items = notify.forPerson(me);
         app.sheetMemoClear_(); app.setSeasonContext_('');
-        return reply({ ok: true, result: { items, mail: pr.mail || '', push: pr.push || '', mine: app.stockReqsMine_(String(me).toLowerCase()).concat(app.supportMine_(String(me).toLowerCase())) } }); }
+        return reply({ ok: true, result: { items, mail: pr.mail || '', push: pr.push || '', mine: app.stockReqsMine_(String(me).toLowerCase()).concat(app.supportMine_(String(me).toLowerCase())), lowOff: notify.lowDismissed(me) } }); }
+      catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
+    }
+    /* b462: Support › Help Requests — every call for help made of me, and every one I made, open or closed. */
+    if (action === 'supportList') {
+      if (!me) return reply({ ok: false, error: 'Sign in to see your calls for help.' });
+      try { const em = String(me).toLowerCase(); app.sheetMemoClear_(); app.setSeasonContext_('');
+        return reply({ ok: true, result: { forMe: app.supportForMe_(em), mine: app.supportMine_(em).sort((a, b) => b.at - a.at) } }); }
       catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
     }
     // b455: the people in the app (receivers, support), the kinds of support request and who fields them.
@@ -809,7 +828,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     }
     if ((d.owners || []).indexOf(email) >= 0) return true;
     const roles = (d.grants || []).filter(g => String(g.email).toLowerCase() === email).map(g => g.role);
-    if (roles.indexOf('U') >= 0 || roles.indexOf('AD') >= 0) return true;
+    if (roles.indexOf('U') >= 0 || roles.indexOf('AD') >= 0 || roles.indexOf('LL') >= 0) return true;
     return permAllows(email, roles, PRACTICE_KEY, d.table, d.people);
   }
   const NO_PRACTICE = 'The practice space is only for the people who have been given it. ' +
@@ -831,7 +850,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       people.activeState(P, g).active && people.mayGive(P, [g], false, 'S', eventId));
   }
   function peopleAction(me, action, p) {
-    const P = places(), mine = auth.grantsOf(me), owner = auth.isOwner(me) || mine.some(g => g.role === 'U' || g.role === 'AD');
+    const P = places(), mine = auth.grantsOf(me), owner = auth.isOwner(me) || mine.some(g => g.role === 'U' || g.role === 'AD' || g.role === 'LL');
     const dev = auth.isDev(me);   // b458: only an App Developer gives or takes App Developer
     if (action === 'me') return meInfo(me);
     if (action === 'setMyName') { auth.setName(me, p.name); return meInfo(me); }

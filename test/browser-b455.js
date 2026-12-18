@@ -76,7 +76,7 @@ const SHOT = process.env.SHOT || '/tmp';
     });
     const over = () => page.evaluate(() => [...document.querySelectorAll('#modal, #modal *, .util-bar, .util-bar *, .sure-ov .modal, .sure-ov .modal *')]
       .filter(el => { const r = el.getBoundingClientRect(); if (!r.width) return false;
-        return r.right > innerWidth + 1 || r.left < -1 || (el.id !== 'bellBtn' && el.id !== 'xfBody' && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== 'auto' && getComputedStyle(el).overflowX !== 'scroll' && !/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)); })
+        return r.right > innerWidth + 1 || r.left < -1 || (el.id !== 'bellBtn' && el.id !== 'xfBody' && el.id !== 'xfWrap' && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== 'auto' && getComputedStyle(el).overflowX !== 'scroll' && !/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)); })
       .map(el => (el.id || el.tagName + '.' + String(el.className)).slice(0, 40)).slice(0, 6));
     page.on('dialog', d => d.accept());
     await page.goto('http://app.test/index.html?practice'); await page.waitForTimeout(2500);
@@ -87,14 +87,16 @@ const SHOT = process.env.SHOT || '/tmp';
 
     // Transfer: Poland → Italy, travelling, with a receiver from the app's people and a second courier.
     await page.evaluate(wh => transferStockModal({ fromLoc: wh, toLoc: 'wh_it' }), WH); await page.waitForTimeout(1500);
-    await page.selectOption('#xfTravel', 'travel'); await page.waitForTimeout(400);
+    await page.check('#xfBody [data-xft="travel"]'); await page.waitForTimeout(400);
     t.push([vp.tag + ': the ? is beside the ✕ of the window', await page.evaluate(() => { const h = document.querySelector('#modal h3'), q = h.querySelector('.hlp'), x = h.querySelector('.x'); return !!q && q.nextElementSibling === x; })]);
-    await page.fill('#xfBody [data-k="carrier"]', 'Madhava');
     const ins = await page.$$('#xfBody .xf-in');
     await ins[0].fill('3');
-    await page.click('#xfBody [data-k="receiver"]'); await page.waitForTimeout(500);
-    await page.fill('#xfBody [data-k="receiver"]', 'Isha Devi Dasi'); await page.waitForTimeout(200);
-    t.push([vp.tag + ': a person in the app is recognised (' + await page.textContent('#xfBody [data-rcvst]') + ')', /In the app/.test(await page.textContent('#xfBody [data-rcvst]'))]);
+    // b462: Save and Continue opens the couriers and receivers.
+    await page.click('#xfGo'); await page.waitForTimeout(400);
+    await page.fill('#xfStep2 [data-k="carrier"]', 'Madhava');
+    await page.click('#xfStep2 [data-k="receiver"]'); await page.waitForTimeout(500);
+    await page.fill('#xfStep2 [data-k="receiver"]', 'Isha Devi Dasi'); await page.waitForTimeout(200);
+    t.push([vp.tag + ': a person in the app is recognised (' + await page.textContent('#xfStep2 [data-rcvst]') + ')', /In the app/.test(await page.textContent('#xfStep2 [data-rcvst]'))]);
     const dl = await page.$$eval('#ppList option', os => os.map(o => o.value));
     t.push([vp.tag + ': the receiver list offers the app’s people', dl.includes('Rasika') && dl.includes('Isha Devi Dasi')]);
     await page.click('#xfCpAdd'); await page.waitForTimeout(200);
@@ -114,9 +116,10 @@ const SHOT = process.env.SHOT || '/tmp';
       && sh.parts[1].carrier.startsWith('Gopal') && Object.values(sh.parts[1].items)[0] === 1 && Object.values(sh.parts[0].items)[0] === 2]);
     // A typed name not in the app.
     await page.evaluate(wh => transferStockModal({ fromLoc: wh, toLoc: 'wh_it' }), WH); await page.waitForTimeout(1500);
-    await page.selectOption('#xfTravel', 'travel'); await page.waitForTimeout(300);
-    await page.click('#xfBody [data-k="receiver"]'); await page.fill('#xfBody [data-k="receiver"]', 'Nanda Kishor'); await page.waitForTimeout(300);
-    t.push([vp.tag + ': a new name is accepted, to be matched when they join', /join the app with this name/.test(await page.textContent('#xfBody [data-rcvst]'))]);
+    await page.check('#xfBody [data-xft="travel"]'); await page.waitForTimeout(300);
+    await (await page.$$('#xfBody .xf-in'))[0].fill('1'); await page.click('#xfGo'); await page.waitForTimeout(400);
+    await page.click('#xfStep2 [data-k="receiver"]'); await page.fill('#xfStep2 [data-k="receiver"]', 'Nanda Kishor'); await page.waitForTimeout(300);
+    t.push([vp.tag + ': a new name is accepted, to be matched when they join', /join the app with this name/.test(await page.textContent('#xfStep2 [data-rcvst]'))]);
     await page.evaluate(() => closeModal());
 
     // The bell: Mark received, and a call for help as a conversation (b460: no Fulfill / Deny).
@@ -126,7 +129,7 @@ const SHOT = process.env.SHOT || '/tmp';
     await page.evaluate(() => document.querySelectorAll('#ntBody details').forEach(d => { d.open = true; }));
     t.push([vp.tag + ': …the conversation, and the asker’s WhatsApp and email', await page.evaluate(() => { const d = document.querySelector('#ntBody details[data-key="sup:s1"]');
       return d.querySelectorAll('.hc-msg').length === 2 && d.querySelector('.hc-msg.me') && /wa\.me\/393334445555/.test(d.querySelector('.hc-contact a').href) && /mailto:elena/.test(d.querySelectorAll('.hc-contact a')[1].href); })]);
-    t.push([vp.tag + ': the bell sends you to the Profile for notification settings', await page.evaluate(() => !document.querySelector('#ntBody input[name="ntMail"]') && !!document.querySelector('#ntBody [data-act="whoami"]'))]);
+    t.push([vp.tag + ': the bell sends you to Notifications for the settings', await page.evaluate(() => !document.querySelector('#ntBody input[name="ntMail"]') && !!document.querySelector('#ntBody [data-act="notifset"]'))]);
     posted.length = 0;
     await page.fill('#ntBody [data-hcin="s1"]', 'Found them, thank you'); await page.click('#ntBody [data-act="helpsend"][data-id="s1"]'); await page.waitForTimeout(600);
     const hm = posted.find(p => p.action === 'supportMsg') || {};
@@ -151,16 +154,17 @@ const SHOT = process.env.SHOT || '/tmp';
     await page.evaluate(wh => transferStockModal({ fromLoc: wh, toLoc: 'wh_it' }), WH); await page.waitForTimeout(1200);
     await page.click('#modal h3 .hlp'); await page.waitForTimeout(800);
     t.push([vp.tag + ': Ask for Help says where it was asked from', /Transfer Existing Stock/.test(await page.textContent('.sup-ov .hint:last-of-type').catch(() => '')) || /Transfer Existing Stock/.test(await page.textContent('.sup-ov'))]);
-    t.push([vp.tag + ': an app question goes to Gita first', await page.evaluate(() => document.querySelector('.sup-ov [data-spp]').value === 'gita@example.com')]);
+    t.push([vp.tag + ': an app question goes to Gita first', await page.evaluate(() => document.querySelector('.sup-ov [data-spo]').value === 'Gita Govinda')]);
     await page.selectOption('.sup-ov [data-spc]', 'fin'); await page.waitForTimeout(600);
-    t.push([vp.tag + ': a money question goes to Rasika', await page.evaluate(() => document.querySelector('.sup-ov [data-spp]').value === 'rasika@example.com')]);
+    t.push([vp.tag + ': a money question goes to Rasika', await page.evaluate(() => document.querySelector('.sup-ov [data-spo]').value === 'Rasika')]);
+    await page.fill('.sup-ov [data-sps]', 'Italy shipping cost missing');
     await page.fill('.sup-ov [data-spt]', 'The shipping cost for the Italy batch is not showing in Finance.');
     t.push([vp.tag + ': nothing overflows in Ask for Help (' + await over() + ')', !(await over()).length]);
     await page.screenshot({ path: SHOT + '/tbs-b455-help-' + vp.tag + '.png' });
     posted.length = 0;
     await page.click('.sup-ov [data-sp="1"]'); await page.waitForTimeout(800);
     const sr = posted.find(p => p.action === 'supportRequest') || {};
-    t.push([vp.tag + ': sent to Rasika, from the Transfer window, which is still open', sr.toPerson === 'rasika@example.com' && sr.cat === 'fin' && /Transfer Existing Stock/.test(sr.where)
+    t.push([vp.tag + ': sent to Rasika, from the Transfer window, which is still open', sr.toPerson === 'rasika@example.com' && sr.cat === 'fin' && sr.subject === 'Italy shipping cost missing' && /Transfer Existing Stock/.test(sr.where)
       && await page.evaluate(() => !!document.getElementById('xfFrom') || !!document.querySelector('#modal h3'))]);
     await page.evaluate(() => closeModal());
     await page.evaluate(() => supportCatsModal()); await page.waitForTimeout(700);
@@ -168,15 +172,15 @@ const SHOT = process.env.SHOT || '/tmp';
     await page.screenshot({ path: SHOT + '/tbs-b455-kinds-' + vp.tag + '.png' });
     await page.click('.sure-ov [data-sc="0"]');
 
-    // b460: notification settings in the Profile, with "Notify me about help requests".
-    await page.evaluate(() => { NOTES.at = Date.now(); youModal(); }); await page.waitForTimeout(800);
-    t.push([vp.tag + ': the Profile has Email me, this phone and Notify me about help requests', await page.evaluate(() => !!document.querySelector('#nfBox input[name="ntMail"]') && !!document.querySelector('#nfBox .nt-push') && document.getElementById('nfHelp').checked)]);
-    t.push([vp.tag + ': nothing overflows in the Profile (' + await over() + ')', !(await over()).length]);
-    await page.screenshot({ path: SHOT + '/tbs-b460-profile-' + vp.tag + '.png', fullPage: false });
+    // b462: notifications have their own window: Requests / To Do / Help, each Off, Push, Email.
+    await page.evaluate(() => { NOTES.at = Date.now(); notifModal(); }); await page.waitForTimeout(800);
+    t.push([vp.tag + ': Notifications has three rows of Off / Push / Email', await page.evaluate(() => [...document.querySelectorAll('#nfBox .nf-row')].map(r => r.querySelector('b').textContent + ':' + [...r.querySelectorAll('[data-nf]')].map(b => b.textContent).join('/')).join() === 'Requests:Off/Push/Email,To Do:Off/Push/Email,Help:Off/Push/Email')]);
+    t.push([vp.tag + ': nothing overflows in Notifications (' + await over() + ')', !(await over()).length]);
+    await page.screenshot({ path: SHOT + '/tbs-b463-notifications-' + vp.tag + '.png', fullPage: false });
     posted.length = 0;
-    await page.uncheck('#nfHelp'); await page.waitForTimeout(500);
+    await page.click('#nfBox [data-nf="mail"][data-nfc="h"]'); await page.waitForTimeout(500);
     const hp = posted.find(p => p.action === 'setMyPref') || {};
-    t.push([vp.tag + ': unticking it saves help = off', hp.key === 'help' && hp.value === 'off']);
+    t.push([vp.tag + ': Email for Help saves mail = h', hp.key === 'mail' && hp.value === 'h']);
     await page.evaluate(() => closeModal());
 
     // Installments on a part-paid sale.

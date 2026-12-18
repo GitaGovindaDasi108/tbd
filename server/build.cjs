@@ -45,7 +45,7 @@ const EXPORTS = ['handle', 'doSaveLabel', 'purgeOrphans_', 'backfillRegionRates_
                  // (and for notifications, b382: what waits on each person)
                  'noticesFor_',
                  // (and for receivers and support requests, b455)
-                 'shipmentById_', 'receiverNotices_', 'supportNotices_', 'supportMine_',
+                 'shipmentById_', 'receiverNotices_', 'supportNotices_', 'supportMine_', 'supportForMe_',
                  // (and for installment reminders and the payment page, b455)
                  'instNotices_', 'payInfo_',
                  // (and for low stock alerts, b459)

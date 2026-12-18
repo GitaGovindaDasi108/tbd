@@ -11,7 +11,7 @@ const DIR = [{ email: 'gita@example.com', name: 'Gita Govinda', label: 'Universa
 const TITLES = [{ id: 'v2', name: 'Volume 2 (English)', qty: 0, watch: true, level: 'crit' }, { id: 'sr_es', name: 'Sri Radha (Spanish)', qty: 3, watch: true, level: 'crit' },
   { id: 'ea_ru', name: 'Eastern (Russian)', qty: 135, watch: true, level: 'crit' }, { id: 'we_en', name: 'Western (English)', qty: 172, watch: true, level: 'rev' },
   { id: 'adv_ru', name: 'Adventures (Russian)', qty: 219, watch: true, level: 'rev' }, { id: 'sea', name: 'Seasons (English)', qty: 2343, watch: true, level: '' }];
-const ALERTS = [{ key: 'low:crit:ea_ru', group: 'alert', kind: 'lowcrit', region: 'rg_hq', place: 'Delhi Warehouse', at: 0, id: 'ea_ru', text: 'Eastern (Russian): 135 left (under 150)' },
+const ALERTS = [{ key: 'low:crit:ea_ru', group: 'alert', kind: 'lowcrit', level: 'crit', region: 'rg_hq', place: 'Delhi Warehouse', at: 0, id: 'ea_ru', text: 'Eastern (Russian): 135 left (under 150)' },
   { key: 'low:crit:sr_es', group: 'alert', kind: 'lowcrit', region: 'rg_hq', place: 'Delhi Warehouse', at: 0, id: 'sr_es', text: 'Sri Radha (Spanish): 3 left (under 150)' },
   { key: 'low:rev:we_en', group: 'alert', kind: 'lowrev', region: 'rg_hq', place: 'Delhi Warehouse', at: 0, id: 'we_en', text: 'Western (English): 172 left (under 250)' }];
 const SHOT = process.env.SHOT || '/tmp';
@@ -27,9 +27,10 @@ const SHOT = process.env.SHOT || '/tmp';
       const J = o => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(o) });
       if (url.includes('script.google.com')) {
         let p = {}; try { p = JSON.parse(route.request().postData() || '{}'); } catch (e) {}
-        if (p.action === 'notices') return J({ ok: true, result: { items: ALERTS, mail: '', mine: [] } });
+        if (p.action === 'notices') return J({ ok: true, result: { items: ALERTS, mail: '', mine: [], lowOff: [{ id: 'dia', name: 'Diary Set (English)', qty: 40, level: 'crit' }] } });
         if (p.action === 'lowStockInfo' || p.action === 'lowStockSet') { posted.push(p); return J({ ok: true, result: { review: 250, critical: 150,
           reviewTo: ['gita@example.com'], critTo: ['gita@example.com', 'rasika@example.com'], where: 'Delhi Warehouse', titles: TITLES, dir: DIR } }); }
+        if (p.action === 'setMyPref') { posted.push(p); return J({ ok: true, result: null }); }
         return J(m.call(p));
       }
       if (url.startsWith('http://app.test/')) {
@@ -70,7 +71,12 @@ const SHOT = process.env.SHOT || '/tmp';
     const heads = await page.$$eval('#ntBody .nt-h', hs => hs.map(h => h.textContent.trim()));
     t.push([vp.tag + ': the bell starts with Stock alerts (' + heads.slice(0, 2) + ')', /^Stock alerts/.test(heads[0])]);
     t.push([vp.tag + ': nothing overflows in the bell (' + await over() + ')', !(await over()).length]);
+    t.push([vp.tag + ': every alert has Dismiss, and Dismissed lists Bring back', (await page.$$('#ntBody [data-lowoff]')).length === 3 && (await page.$$('#ntBody [data-lowon]')).length === 1]);
     await page.screenshot({ path: SHOT + '/tbs-b459-bell-' + vp.tag + '.png' });
+    posted.length = 0;
+    await page.click('#ntBody [data-lowoff="ea_ru"]'); await page.waitForTimeout(600);
+    const lo = posted.find(p => p.action === 'setMyPref') || {};
+    t.push([vp.tag + ': Dismiss keeps it in your own setting', lo.key === 'lowOff' && lo.value && lo.value.ea_ru === 'crit']);
     t.push([vp.tag + ': no page errors (' + errors.join(' | ').slice(0, 200) + ')', !errors.length]);
     await page.close();
   }
