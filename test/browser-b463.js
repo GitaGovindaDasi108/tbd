@@ -112,7 +112,7 @@ const SHOT = process.env.SHOT || '/tmp';
     t.push([vp.tag + ': Help Requests is under Support in the menu', await page.evaluate(() => { const s = document.querySelector('#sideNav [data-act="org"]'), h = document.querySelector('#sideNav [data-act="helpreqs"]'); return !!s && !!h && s.nextElementSibling === h; })]);
     await page.evaluate(() => helpReqsOpen()); await page.waitForTimeout(800);
     // b464: three tabs, Active / Resolved / Delegated.
-    t.push([vp.tag + ': b464: Help Requests has Active, Resolved and Delegated tabs', await page.evaluate(() => [...document.querySelectorAll('[data-hrtab]')].map(b => b.dataset.hrtab).join() === 'active,resolved,delegated')]);
+    t.push([vp.tag + ': b464: Help Requests has Active, Resolved and Delegated tabs', await page.evaluate(() => [...document.querySelectorAll('[data-hrtab]')].map(b => b.dataset.hrtab).join() === 'active,delegated,resolved')]);
     t.push([vp.tag + ': Active lists the open calls by subject, asked of you and your own', await page.evaluate(() => { const s = [...document.querySelectorAll('.hr-item .nt-text')].map(x => x.textContent);
       return s.length === 2 && s.includes('Two books missing from the Delhi box') && s.includes('Italy shipping cost missing'); })]);
     await page.evaluate(() => document.querySelector('.hr-item[data-hr="sup:s1"]').open = true); await page.waitForTimeout(200);

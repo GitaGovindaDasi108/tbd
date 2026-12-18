@@ -112,9 +112,9 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   t.push(['it is signed with the server\'s key', await vapidOk(s1.init.headers.Authorization, key, s1.url)]);
   t.push(['it is sent encrypted (aes128gcm), kept a day', s1.init.headers['Content-Encoding'] === 'aes128gcm' && s1.init.headers.TTL === '86400']);
   let msg = null; try { msg = await open(ph1, s1.init.body); } catch (e) { msg = { err: String(e) }; }
-  t.push(['the phone can read it: ' + JSON.stringify(msg), msg && msg.title === 'Rocco has requested 1 Book from you.' && /Sri Radha \(English\) × 1\nA pre-order for Marco/.test(msg.body) && /#req=ful%3Ap9$/.test(msg.url)]);
+  t.push(['the phone can read it: ' + JSON.stringify(msg), msg && msg.title === 'Rocco requested 1 book' && msg.body === ''  /* b468: one human line */ && /#req=ful%3Ap9$/.test(msg.url)]);
   let msg2 = null; try { msg2 = await open(ph2, (sent.find(s => s.url.endsWith('a2')) || {}).init.body); } catch (e) {}
-  t.push(['…and so can his other phone', msg2 && /Rocco has requested/.test(msg2.title)]);
+  t.push(['…and so can his other phone', msg2 && /Rocco requested/.test(msg2.title)]);
   sent.length = 0; await ask({ action: 'mailTake', secret: 'sh', max: 10 });
   t.push(['…once', sent.length === 0]);
   // A phone that is gone is forgotten.

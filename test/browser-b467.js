@@ -129,7 +129,7 @@ const SHOT = process.env.SHOT || '/tmp';
     const secs = await page.$$eval('#ntBody > .nt-sec', ss => ss.map(s => ({ h: (s.querySelector('.nt-h')||{}).textContent || '', b: getComputedStyle(s).borderTopWidth, r: getComputedStyle(s).borderTopLeftRadius })));
     t.push([vp.tag + ': sections ' + secs.map(x => x.h.replace(/\s*\d+$/, '')).join(' | '), secs.some(x => /^Requests for you/.test(x.h)) && secs.some(x => /^Help/.test(x.h))]);
     t.push([vp.tag + ': each section is in a container box', secs.length > 1 && secs.every(x => parseFloat(x.b) >= 1 && parseFloat(x.r) >= 8)]);
-    t.push([vp.tag + ': both have Active, Resolved and Delegated', await page.evaluate(() => ['req', 'help'].every(m => [...document.querySelectorAll('[data-rqm="' + m + '"]')].map(b => b.textContent.replace(/\s+\d+$/, '').trim()).join() === 'Active,Resolved,Delegated'))]);
+    t.push([vp.tag + ': both have Active, Resolved and Delegated', await page.evaluate(() => ['req', 'help'].every(m => [...document.querySelectorAll('[data-rqm="' + m + '"]')].map(b => b.textContent.replace(/\s+\d+$/, '').trim()).join() === 'Active,Delegated,Resolved'   /* b468 order */))]);
     t.push([vp.tag + ': the call for help is under Help, not Requests', await page.evaluate(() => { const s = [...document.querySelectorAll('#ntBody > .nt-sec')]; const h = s.find(x => /^Help/.test(x.querySelector('.nt-h').textContent)), r = s.find(x => /^Requests for you/.test(x.querySelector('.nt-h').textContent));
       return /Elena has asked you for help/.test(h.textContent) && !/Elena has asked you for help/.test(r.textContent); })]);
     t.push([vp.tag + ': its button says Delegate', await page.evaluate(() => [...document.querySelectorAll('#ntBody [data-act="ntpass"]')].every(b => b.textContent.trim() === 'Delegate') && document.querySelectorAll('#ntBody [data-act="ntpass"]').length > 0)]);
@@ -159,13 +159,13 @@ const SHOT = process.env.SHOT || '/tmp';
     if (await page.$('#xfBody [data-xft="travel"]')) await page.check('#xfBody [data-xft="travel"]'); else await page.selectOption('#xfTravel', 'travel');
     await page.waitForTimeout(400);
     await page.selectOption('#xfPack', 'boxes'); await page.waitForTimeout(500);
-    t.push([vp.tag + ': Itemized Boxes still shows the stock to ship', await page.evaluate(() => { const s = document.querySelector('#xfBoxes .bx-stock'); return !!s && /Stock to ship/.test(s.textContent) && s.querySelectorAll('.bx-sl').length >= 2 && /10 in stock · 0 in boxes · 10 left/.test(s.textContent); })]);
+    // b468: the full list became the chosen title's own count (browser-b468 checks it).
     // A mixed box with 4 of the first title: the stock line follows.
     await page.selectOption('#xfBoxes .bx-cat', 'mixed'); await page.waitForTimeout(300);
     await page.evaluate(id => { const sel = document.querySelector('#xfBoxes .bx-mb'); sel.value = id; sel.dispatchEvent(new Event('change', { bubbles: true })); }, books[0].id); await page.waitForTimeout(200);
     await page.fill('#xfBoxes .bx-mq', '4'); await page.fill('#xfBoxes .bx-n', '1'); await page.waitForTimeout(300);
-    const line = await page.evaluate(n => [...document.querySelectorAll('#xfBoxes .bx-sl')].map(x => x.textContent).find(x => x.includes(n)) || '', books[0].name);
-    const mm = /(\d+) in stock · 4 in boxes · (\d+) left/.exec(line);
+    const line = await page.evaluate(() => (document.querySelector('#xfBoxes .bx-have')||{}).textContent || '');
+    const mm = /(\d+) here · (\d+) left/.exec(line);   // b468 wording
     t.push([vp.tag + ': …4 in a box: "' + line.replace(/\s+/g, ' ').trim() + '"', !!mm && Number(mm[1]) - 4 === Number(mm[2])]);
     t.push([vp.tag + ': a mixed-box line: title and number line up ' + await page.evaluate(() => [...document.querySelectorAll('#xfBoxes .bx-mline > *')].map(e => { const r = e.getBoundingClientRect(), c = getComputedStyle(e); return e.tagName + ' ' + Math.round(r.top) + '/' + Math.round(r.height) + ' ' + c.padding + ' ' + c.minHeight; }).join(', ')), await page.evaluate(() => { const l = document.querySelector('#xfBoxes .bx-mline'); const a = l.querySelector('select').getBoundingClientRect(), b = l.querySelector('input').getBoundingClientRect(); return Math.abs(a.top - b.top) <= 1 && Math.abs(a.bottom - b.bottom) <= 1; })]);
     t.push([vp.tag + ': nothing overflows in Transfer boxes (' + await over() + ')', !(await over()).length]);
@@ -216,7 +216,7 @@ const SHOT = process.env.SHOT || '/tmp';
     // ---- The installment emails' link opens the sale's Next Payment window at its place ----
     await page.evaluate(R => goTo('region', R), R); await page.waitForTimeout(600);
     await page.evaluate(() => { location.hash = '#inst=inst1@ev_k'; }); await page.waitForTimeout(1500);
-    t.push([vp.tag + ': email link #inst=… opens Next Payment for Radha Kunda at Krakow', await page.evaluate(() => CUR_LOC === 'ev_k' && /Next Payment/.test((document.querySelector('#modal')||{}).textContent || '') && location.hash === '')]);
+    t.push([vp.tag + ': email link #inst=… opens Radha Kunda\'s sale at Krakow (b468: in the Sales Log)', await page.evaluate(() => CUR_LOC === 'ev_k' && [...document.querySelectorAll('.log-item.open')].some(x => /Radha Kunda/.test(x.textContent)) && location.hash === '')]);
     await page.evaluate(() => closeModal());
     t.push([vp.tag + ': nothing on the page overflows', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)]);
     if (errors.length) t.push([vp.tag + ': page errors: ' + errors.slice(0, 3).join(' | '), false]);

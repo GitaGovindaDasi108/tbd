@@ -117,7 +117,7 @@ const SHOT = process.env.SHOT || '/tmp';
 
     // ---- Requests for you: Active / Resolved / Delegated ----
     await page.evaluate(() => bellModal()); await page.waitForTimeout(1200);
-    t.push([vp.tag + ': Requests for you has Active, Resolved and Delegated', await page.evaluate(() => [...document.querySelectorAll('[data-rqm="req"][data-rqtab]')].map(b => b.textContent.replace(/\s+\d+$/, '').trim()).join() === 'Active,Resolved,Delegated')]);
+    t.push([vp.tag + ': Requests for you has Active, Resolved and Delegated', await page.evaluate(() => [...document.querySelectorAll('[data-rqm="req"][data-rqtab]')].map(b => b.textContent.replace(/\s+\d+$/, '').trim()).join() === 'Active,Delegated,Resolved'   /* b468 order */)]);
     await page.click('[data-rqm="req"][data-rqtab="resolved"]'); await page.waitForTimeout(600);
     t.push([vp.tag + ': Resolved lists a stock request already sent', /Sent/.test(await page.textContent('#ntBody')) && /requested 2 Books/.test(await page.textContent('#ntBody'))]);
     await page.click('[data-rqm="help"][data-rqtab="delegated"]'); await page.waitForTimeout(400);

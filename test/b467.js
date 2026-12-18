@@ -59,8 +59,8 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   t.push(['…book, 3 installments over 3 months', /signed up to pay for .+ in 3 installments over 3 months\./.test(toR.body)]);
   t.push(['…already paid 30 PLN', /They have already paid 30 PLN\./.test(toR.body)]);
   t.push(['…their name and WhatsApp number', /Here is their contact information\.\nRadha Kunda\n\+48 600 1/.test(toR.body)]);
-  t.push(['…next payment date and the 24-hour line', /Their next payment is due on \d+ \w+ \d{4}\.\nYou will receive an email 24 hours before this date/.test(toR.body)]);
-  t.push(['…log it, link to the transaction, signed IDS Book Tour Team', /Please remember to log the payment in the app\.\nhttps:\/\/\S+#inst=IS1@ev_k/.test(toR.body) && /Thank you for your service!!\n\nYour aspiring servants,\nIDS Book Tour Team$/.test(toR.body)]);
+  t.push(['…next payment date and the 24-hour line', /Their next payment is due on \d+ \w+ \d{4}\.\n\nYou will receive an email 24 hours before this date/.test(toR.body)]);
+  t.push(['…link to the transaction (b468 wording), signed IDS Book Tour Team', /The transaction can be found at the following url:\nhttps:\/\/\S+#inst=IS1@ev_k/.test(toR.body) && /Thank you for your service!!\n\nYour aspiring servants,\nIDS Book Tour Team$/.test(toR.body)]);
   t.push(['a payment due tomorrow: one reminder to the contact (' + rm.map(m => m.to + ': ' + m.subject).join(' | ') + ')', rm.length === 1 && rm[0].to === 'rl@example.com' && rm[0].subject === 'Remind Radha Kunda to make payment 2 of 3 for their installment plan.']);
   t.push(['…"This payment, they owe 30 PLN" and the QR line', rm.length === 1 && /They have already paid 30 PLN\.\n\nThis payment, they owe 30 PLN\./.test(rm[0].body) && /If you need QR codes for Gpay to forward, please find them in the app\./.test(rm[0].body)]);
   mails = (await ask({ action: 'mailTake', secret: 'sh', max: 50 })).result || [];
