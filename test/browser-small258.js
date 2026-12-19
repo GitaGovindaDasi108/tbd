@@ -154,6 +154,8 @@ c({ action: 'sell', location: pl.whLoc, bookId: B1, legs: [{ type: 'Zelle', cur:
     await page.click('#spBody [data-bulkopen]'); await page.waitForTimeout(150);
     await page.fill('#spPaste', `${n0} 20\n${n1} 6`);
     await page.click('#spBody [data-bulkuse]'); await page.waitForTimeout(300);
+    // b482 (practice): the list is checked first ("Does this look like what you're trying to add?").
+    if (await page.$('.lr-ov')) { await page.click('.lr-ov [data-lr-do="some"]'); await page.waitForTimeout(300); }
     const typed = await page.evaluate(([a, b]) => [document.querySelector(`#spBody input.d-delta[data-book="${a}"]`)?.value,
       document.querySelector(`#spBody input.d-delta[data-book="${b}"]`)?.value], [B0, B1]);
     t.push(['Add Stock: lines typed with spaces fill their titles (' + typed.join(', ') + ')', typed[0] === '20' && typed[1] === '6']);
@@ -164,10 +166,13 @@ c({ action: 'sell', location: pl.whLoc, bookId: B1, legs: [{ type: 'Zelle', cur:
     await page.click('#spBody [data-bulkopen]'); await page.waitForTimeout(150);
     await page.fill('#spPaste', `${n0}\t4\n${n1}\t2\nNo Such Book\t3`);
     await page.click('#spBody [data-bulkuse]'); await page.waitForTimeout(300);
+    let missRow = '';
+    if (await page.$('.lr-ov')) { missRow = await page.evaluate(() => [...document.querySelectorAll('.lr-row.lr-miss .lr-typed')].map(e => e.textContent).join(' '));
+      await page.click('.lr-ov [data-lr-do="some"]'); await page.waitForTimeout(300); }
     const filled = await page.evaluate(([a, b]) => [document.querySelector(`#spBody input.d-delta[data-book="${a}"]`)?.value,
       document.querySelector(`#spBody input.d-delta[data-book="${b}"]`)?.value, document.querySelector('#spBulkMsg').textContent], [B0, B1]);
     t.push(['Add Stock: a pasted list fills a line per title with its number', filled[0] === '4' && filled[1] === '2']);
-    t.push(['…and names the line it did not recognise', /No Such Book/.test(filled[2])]);
+    t.push(['…and names the line it did not recognise', /No Such Book/.test(filled[2] + missRow)]);
     await page.screenshot({ path: shot('bulk') });
     const before0 = qty(B0), before1 = qty(B1);
     await page.click('#spSave'); await page.waitForTimeout(1500);
