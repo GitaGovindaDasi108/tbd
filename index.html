@@ -1473,6 +1473,7 @@ span.sec-sw{border:0}
 #salesPortal.hq-wh > .portal-h,#salesPortal.hq-wh #salesFlow > :not(#regionCols),#salesPortal.hq-wh .log-col,
 #salesPortal.hq-wh .bk-btns,#salesPortal.hq-wh .don-card,#salesPortal.hq-wh #invMulti,#salesPortal.hq-wh .qr-btn,#salesPortal.hq-wh .tap-hint{display:none !important}
 #salesPortal.hq-wh #regionCols{grid-template-columns:1fr}
+.hq-inv .bk-btns,.hq-inv .don-card,.hq-inv #invMulti,.hq-inv .qr-btn,.hq-inv .tap-hint{display:none !important}
 /* b475 (Gita: "Remove the sales portal"): at Global Level no portal box around the Delhi Warehouse either. */
 #salesPortal.hq-wh.on{border:0;padding:0;background:none;border-radius:0}
 .portal.on{border:1.5px solid var(--gold);border-radius:calc(var(--radius) + 4px);padding:4px 12px 14px;
@@ -8039,6 +8040,11 @@ function renderAll(){
      ditch the full screen version." At Global Level the Delhi shelf goes; the Warehouse Overview stays, first. */
   $('#salesPortal').style.display = hqWh ? 'none' : '';
   $('#salesPortal').classList.toggle('hq-wh', !!hqWh);
+  /* b477 (Gita, 19 Dec 13:36 IST, "Box 1 (Half-Screen): Delhi Warehouse. Box 2 (Half-Screen): To-do list, Box 3:
+     Distribution by Title, Box 4: Net sales by season, Box 5: Total collections by payment, Box 6: Sales by season"):
+     at Global Level the Delhi shelf joins the summaries as the first half-width box; elsewhere it goes home. */
+  { const inv = document.querySelector('section.panel[data-fold="inventory"]'), home = $('#regionCols');
+    if(inv && home && !hqWh && inv.parentElement !== home && home.prepend){ home.prepend(inv); inv.classList.remove('hq-inv'); } }
   /* b475 (Gita, 19 Dec 13:14 IST): "I need the Warehouse for Delhi to be the first thing you see." */
   if(hqWh){ const sp = $('#salesPortal'), su = $('#summaryPortal');
     if(sp && su && su.compareDocumentPosition && su.parentNode === sp.parentNode && (su.compareDocumentPosition(sp) & Node.DOCUMENT_POSITION_FOLLOWING)) su.parentNode.insertBefore(sp, su); }
@@ -11787,7 +11793,11 @@ const HQ_TODO_ON = true;
    rest keep their order after them. */
 function hqSummaryOrder(){
   const flow = $('#summaryFlow'); if(!flow || !flow.prepend) return;
-  const want = ['#hqWhPanel', '#hqTitlePanel', '#hqTodoPanel'].map(q=>$(q)).filter(Boolean);
+  const sec = q => { const x = $(q); return x && x.closest ? x.closest('section') : null; };
+  const inv = document.querySelector('section.panel[data-fold="inventory"]');
+  if(inv) inv.classList.add('hq-inv');
+  const wp = $('#hqWhPanel'); if(wp) wp.style.display = 'none';      // b477: the warehouse once (Gita)
+  const want = [inv, $('#hqTodoPanel'), $('#hqTitlePanel'), sec('#hqCollBy'), sec('#hqPayBody'), sec('#hqSalesBy')].filter(Boolean);
   if(want.every((el,i)=>flow.children[i]===el)) return;
   want.slice().reverse().forEach(el=>flow.prepend(el));
   const h = $('#hqWhPanel > h2'); if(h && h.firstChild && h.firstChild.nodeType===3) h.firstChild.textContent = 'Warehouse Overview ';
