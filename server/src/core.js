@@ -507,8 +507,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     if (action === 'viewAsList') {
       if (!practice || !me || !realAuth.isAdmin(me)) return reply({ ok: false, error: 'View as is for Universal, in the practice space.' });
       const P = places(), by = {};
-      auth.allGrants().forEach(g => { (by[g.email] = by[g.email] || { email: g.email, name: g.name || g.googleName || g.email.split('@')[0], roles: [] })
-        .roles.push(people.describe(P, g)); });
+      auth.allGrants().forEach(g => { const x = (by[g.email] = by[g.email] || { email: g.email, name: g.name || g.googleName || g.email.split('@')[0], roles: [] });
+        x.roles.push(people.describe(P, g)); if (auth.isPracticeOnly(g)) x.practiceOnly = true; });   // b475: trainees marked
       return reply({ ok: true, result: { people: Object.values(by).sort((a, b) => a.name.localeCompare(b.name)),
         roles: people.ROLE_ORDER.map(r => ({ role: r, name: people.ROLES[r].name, kind: people.ROLES[r].kind })),
         places: { seasons: P.raw.seasons, regions: P.raw.regions, events: P.raw.events } } });
