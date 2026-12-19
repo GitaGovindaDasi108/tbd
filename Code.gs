@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b479';
+var SERVER_BUILD = 'b480';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -8552,12 +8552,16 @@ function doMoveWhSales(p) {
      place": fromLoc may be an event or a region's warehouse; toLoc any event or
      warehouse in the same season. regionId/eventId/toRegion still work. */
   var fromLoc = String(p.fromLoc || ''), fromEv = fromLoc ? eventById_(fromLoc) : null;
-  var r = fromEv ? regionById_(String(fromEv.regionId || '')) : regionById_(fromLoc ? regionOfLoc_(fromLoc) : String(p.regionId || ''));
+  // b480: a warehouse of any season (regionOfLoc_ only looks in the season open).
+  var whRegion = function (loc) { var id = regionOfLoc_(loc); if (id) return id;
+    var rows = objectsOf_('_regions'); for (var i = 0; i < rows.length; i++) if (String(rows[i].whLoc) === String(loc)) return String(rows[i].regionId);
+    return String(loc) === HQ_WH ? HQ_REGION : ''; };
+  var r = fromEv ? regionById_(String(fromEv.regionId || '')) : regionById_(fromLoc ? whRegion(fromLoc) : String(p.regionId || ''));
   if (!r || !r.whLoc) throw new Error('That place is no longer listed.');
   if (fromLoc && !fromEv && r.whLoc !== fromLoc) throw new Error('That place is no longer listed.');
-  if (r.regionId === HQ_REGION) throw new Error('Global Level has no sales to move.');
-  var wh = fromEv ? fromLoc : r.whLoc, srcName = fromEv ? String(fromEv.name) : r.name + "'s warehouse";
-  if (isClosedLoc_(wh)) throw new Error(srcName + ' is closed. Reopen it first if something needs changing.');
+  /* b480 (Gita, 19 Dec 15:42 IST): "I should be able to transfer sales wherever I want to" (within her permissions,
+     Universal): Global Level, closed places and other seasons are all allowed now. */
+  var wh = fromEv ? fromLoc : r.whLoc, srcName = fromEv ? String(fromEv.name) : (r.regionId === HQ_REGION ? HQ_WH_NAME : r.name + "'s warehouse");
   var id = String(p.moveId || '').replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 40) || ('wm_' + Utilities.getUuid().slice(0, 8));
   if (String(getMeta_('whMoveUndo:' + id, '') || '')) return { moveId: id };      // a resend
   var seller = String(p.seller || '');
@@ -8575,15 +8579,13 @@ function doMoveWhSales(p) {
     if (tl === wh) throw new Error('Pick a different place.');
     if (tev) { evId = tl; ev = tev; }
     else {
-      var tr = regionById_(regionOfLoc_(tl));
-      if (!tr || tr.whLoc !== tl || tr.regionId === HQ_REGION) throw new Error('That place is no longer listed.');
-      evId = tl; ev = { name: tr.name + "'s warehouse", regionId: tr.regionId };
+      var tr = regionById_(whRegion(tl));
+      if (!tr || tr.whLoc !== tl) throw new Error('That place is no longer listed.');
+      evId = tl; ev = { name: tr.regionId === HQ_REGION ? HQ_WH_NAME : tr.name + "'s warehouse", regionId: tr.regionId };
     }
   } else if (p.toRegion) {
-    if (!toR || !toR.whLoc || toR.regionId === HQ_REGION) throw new Error('That region is no longer listed.');
+    if (!toR || !toR.whLoc) throw new Error('That region is no longer listed.');
     if (toR.regionId === r.regionId) throw new Error('Pick a different region.');
-    if (String(toR.seasonId || '') !== String(r.seasonId || '')) throw new Error('Pick a region in the same season.');
-    if (isClosedLoc_(toR.whLoc)) throw new Error(toR.name + ' is closed. Reopen it first if something needs changing.');
     evId = toR.whLoc; ev = { name: toR.name + "'s warehouse", regionId: r.regionId };
   } else if (p.newName) {
     var nm = String(p.newName).trim().slice(0, 80);
@@ -8591,10 +8593,7 @@ function doMoveWhSales(p) {
     ev = eventById_(evId); created = true;
   }
   // b398: an event in any region of the same season will do (Gita: "cross category if needed").
-  var evR = ev ? regionById_(String(ev.regionId)) : null;
-  if (!ev || (String(ev.regionId) !== r.regionId && !(evR && String(evR.seasonId || '') === String(r.seasonId || ''))))
-    throw new Error('Pick a place in the same season as ' + r.name + '.');
-  if (isClosedLoc_(evId)) throw new Error(ev.name + ' is closed. Reopen it first if something needs changing.');
+  if (!ev) throw new Error('Pick where the sales go.');
 
   var U = { id: id, regionId: r.regionId, wh: wh, ev: evId, created: created, sales: [], cash: [], change: [], hand: [], moves: [], tags: {}, evSub: null };
   // The books that came off the warehouse shelf for these sales.
