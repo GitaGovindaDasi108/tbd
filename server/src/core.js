@@ -99,6 +99,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     if (action === 'setMyName') return 'Changed your name';
     if (action === 'peopleAdd') return 'Gave ' + (who || 'someone') + ' a role' + ((people.ROLES[p.role] || {}).name ? ' (' + people.ROLES[p.role].name + ')' : '');
     if (action === 'peopleRemove') return 'Removed a role';
+    if (action === 'peopleMakeReal') return p.all ? 'Let every Practice only role into the real app' : 'Let a Practice only role into the real app';
     if (action === 'peopleDecline' || action === 'adminsDecline') return 'Declined a sign-in request';
     if (action === 'permSet') return 'Changed Permissions';
     if (action === 'adminsRemove') return 'Took away Universal';
@@ -799,7 +800,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       catch (err) { if (writes) { try { app.jrnAbort_(); } catch (e) {} } return reply({ ok: false, error: String(err && err.message || err) }); }
     }
     // Who I am, my roles, and the People panel (b222).
-    if (!linkKey && /^(me|setMyName|setMyPref|people(List|Add|Remove|Decline)|emergencyLink)$/.test(action)) {
+    if (!linkKey && /^(me|setMyName|setMyPref|people(List|Add|Remove|Decline|MakeReal)|emergencyLink)$/.test(action)) {
       try { return reply({ ok: true, result: /^(me|peopleList|emergencyLink)$/.test(action) ? peopleAction(me, action, p)
         : journaled(me, action, p, () => peopleAction(me, action, p)) }); }
       catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
@@ -1100,6 +1101,16 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       auth.removeGrant(g.id);
       kv.setProp('shareDirty', '1');
     }
+    /* b489: Practice only → real: one role (id), or every one this person may give (all). */
+    if (action === 'peopleMakeReal') {
+      const mayReal = g => auth.isPracticeOnly(g) && people.mayGive(P, mine, owner, g.role, g.placeId) && (g.role !== 'AD' || dev) && (g.role !== 'RS' || regSellOk(me));
+      const list = p.all ? auth.allGrantsAny().filter(mayReal) : [auth.grantById(p.id)].filter(Boolean);
+      if (!p.all && !list.length) throw new Error('That role is no longer listed.');
+      if (!p.all && !mayReal(list[0])) throw new Error(auth.isPracticeOnly(list[0]) ? 'You cannot give that role there.' : 'That role is already real.');
+      if (!list.length) throw new Error('There are no Practice only roles you can let in.');
+      list.forEach(g => auth.makeReal(g.id));
+      kv.setProp('shareDirty', '1');
+    }
     if (action === 'peopleDecline') {
       if (!people.givesAny(P, mine, owner)) throw new Error('You cannot answer sign-in requests.');
       auth.decline(p.email);
@@ -1113,6 +1124,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       if (g.role === 'AD' && !dev) return;
       const d = people.describe(P, g);
       if (g.practiceOnly) d.practiceOnly = true;   // b472: Practice Only Access, shown with its role
+      if (g.practiceOnly && people.mayGive(P, mine, owner, g.role, g.placeId) && (g.role !== 'AD' || dev) && (g.role !== 'RS' || regSellOk(me))) d.realable = true;   // b489
       d.removable = people.mayRemove(P, mine, owner, me, g) && (g.role !== 'AD' || dev);
       (byEmail[g.email] = byEmail[g.email] || { email: g.email, name: g.name || g.googleName || g.email.split('@')[0], grants: [] }).grants.push(d);
     });
