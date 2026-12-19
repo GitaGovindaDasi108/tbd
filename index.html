@@ -3501,6 +3501,9 @@ const PRACTICE = /[?&]practice(=|&|$)/.test(location.search);
    Practice Only (a trainee, ME.trainee) sees in the practice space only what the live app has: the features still
    being tried in practice switch on with PRACTICE_NEW, not PRACTICE. Read from the last sign-in kept on this
    device; loadMe() reloads the page once if that changed. */
+/* b488 (Gita, 19 Dec 21:19 IST): "App developer still needs the practice space where they are testing features.
+   Everyone else's practice space should be like the trainee space." The server marks everyone but the owner and
+   App Developers as trainee in practice; every role may now open the practice space. */
 const TRAINEE = PRACTICE && (()=>{ try{ return !!(JSON.parse(localStorage.getItem('tbs_me') || 'null') || {}).trainee; }catch(e){ return false; } })();
 const PRACTICE_NEW = PRACTICE && !TRAINEE;
 /* Transfer Sales to an Event (b324 practice; live since b327, Gita 3 Nov). */

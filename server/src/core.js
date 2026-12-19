@@ -357,7 +357,9 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
      app. It's a space to practice what already exists. I don't want to confuse people." Someone whose every role
      is Practice Only (a trainee) gets, in the practice space, only what the live app has. */
   let LAST_TRAINEE = false;
-  const isTrainee = me => !!practice && !!me && !auth.isOwner(me) && (() => { const g = auth.grantsOf(me); return g.length > 0 && g.every(auth.isPracticeOnly); })();
+  /* b488 (Gita, 19 Dec 21:19 IST): "App developer still needs the practice space where they are testing features.
+     Everyone else's practice space should be like the trainee space." So everyone but the owner and App Developers. */
+  const isTrainee = me => !!practice && !!me && !auth.isDev(me);
   /* b470 (Gita 19 Dec): "Once an event has zero stock, all payments are reconciled, and all to-dos are gone, it can
      automatically close." Checked only for the events an action just touched, so nothing is read otherwise; a close
      is an ordinary Close (in the Activity Log, undoable), made by "The app". */
@@ -962,7 +964,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       appDev: !!me && auth.isDev(me),
       trainee: isTrainee(me),   // b484: Practice Only Access sees only what is live
       netSales: seesNet(me, mine),
-      practiceOk: !practice && !!me && (auth.isAdmin(me) || permAllows(me, mine.map(g => g.role), PRACTICE_KEY, propJSON('permTable'), propJSON('permPeople'))),
+      // b488 (Gita, 19 Dec 21:17 IST): "All permissions should have access to the practice space."
+      practiceOk: !practice && !!me && (auth.isAdmin(me) || mine.length > 0),
       prefs: me ? auth.prefsOf(me) : {},
       // b355: ask about the spreadsheet backup the first time they sign in (not Sellers or Event Leads).
       sheetsAsk: !!me && people.sheetAsk(mine, (auth.prefsOf(me) || {}).sheets, auth.firstGrantAt(me), sheetsAskFrom(), owner),
@@ -1025,11 +1028,12 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   function practiceBy(email, d) {
     if (!d) {
       const parse = (k) => { try { return JSON.parse(kv.getProp(k) || '') || {}; } catch (e) { return {}; } };
-      if (realAuth.grantsOf(email).some(g => String(g.id).indexOf('gP_') === 0)) return true;   // b472: Practice Only Access
+      if (realAuth.grantsOf(email).length) return true;   // b488: every role (and Practice Only Access, b472)
       return permAllows(email, realAuth.grantsOf(email).map(g => g.role), PRACTICE_KEY, parse('permTable'), parse('permPeople'));
     }
     if ((d.owners || []).indexOf(email) >= 0) return true;
     const mineG = (d.grants || []).filter(g => String(g.email).toLowerCase() === email);
+    if (mineG.length) return true;   // b488 (Gita): every role may use the practice space
     if (mineG.some(g => String(g.id || '').indexOf('gP_') === 0)) return true;   // b472: Practice Only Access
     const roles = mineG.map(g => g.role);
     if (roles.indexOf('U') >= 0 || roles.indexOf('AD') >= 0) return true;
