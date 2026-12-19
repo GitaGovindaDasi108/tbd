@@ -621,7 +621,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     /* App Improvement (b483, practice first; Gita, 19 Dec): "When someone fills it out, I get notified in a
        special category called App Upgrades." It always goes to the app's owner, whatever the page sent. */
     if (action === 'supportRequest' && String(p.cat || '') === 'upg' && !linkKey) {
-      if (!practice) return reply({ ok: false, error: 'App Improvement is in the practice app for now.' });
+      // b486 (Gita, 19 Dec): live.
       const dir = directory(), owner = (auth.ownerList() || []).map(o => dir.find(d => d.email === String(o || '').toLowerCase())).filter(Boolean)[0];
       if (!owner) return reply({ ok: false, error: 'The app\u2019s owner could not be found.' });
       p.toPerson = owner.email; p.catName = 'App Upgrades';

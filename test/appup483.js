@@ -81,7 +81,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   const L = await server(false);
   const lo = await L.session('owner@example.com', 'Gita Govinda');
   r = await L.ask(Object.assign({ s: lo }, base, { id: 'au9' }));
-  t.push(['live refuses it for now', !r.ok && /practice/.test(r.error)]);
+  t.push(['b486: live takes it too (' + (r.error || 'ok') + ')', r.ok]);
   console.log = quiet;
   let fails = 0;
   t.forEach(([name, ok]) => { if (!ok) fails++; console.log((ok ? '  ✓ ' : '  ✗ ') + name); });
