@@ -83,12 +83,12 @@ c({ action: 'sell', saleId: 'po1', location: 'ev_k', bookId: books[1].id, isPreo
     await page.evaluate(() => goTo('event', 'ev_k')); await page.waitForTimeout(800);
     await page.evaluate(() => { SN.pinned = false; SN.open = false; renderAll(); }); await page.waitForTimeout(300);
     await page.evaluate(() => switchSeason(HQ_ID)); await page.waitForTimeout(1500);
-    const hq = await page.evaluate(() => { const vis = el => el && el.offsetParent !== null && getComputedStyle(el).display !== 'none';
-      const sp = document.querySelector('#salesPortal'), su = document.querySelector('#summaryPortal');
-      const inv = document.querySelector('#regionCols'), sum = document.querySelector('#summaryFlow');
-      return { invFirst: !!(inv && sum && (inv.compareDocumentPosition(sum) & Node.DOCUMENT_POSITION_FOLLOWING)), salesH: vis(sp.querySelector('.portal-h')), sumH: vis(su.querySelector('.portal-h')), log: vis(document.querySelector('#salesPortal .log-col')), inv: !!document.querySelector('#invHeading') && document.querySelector('#invHeading').getBoundingClientRect().height > 0, box: getComputedStyle(sp).borderTopWidth }; });
-    t.push([vp.tag + ': live Global Level: Delhi Warehouse first, no Sales Portal / Summaries Portal boxes, no Sales Log (' + JSON.stringify(hq) + ')', hq.invFirst && hq.inv && hq.box === '0px' && !hq.salesH && !hq.sumH && !hq.log]);
-    await page.screenshot({ path: SHOT + '/b475-hq-' + vp.tag + '.png' });
+    const hq = await page.evaluate(() => { const vis = el => !!el && el.getBoundingClientRect().height > 0;
+      const first = [...document.querySelectorAll('main section.panel')].find(x => vis(x) && x.querySelector('h2'));
+      return { shelf: vis(document.querySelector('#invHeading')), first: first ? first.id : '', xfer: !!(first && first.querySelector('#xfFirst:not([hidden])')),
+        sumH: vis(document.querySelector('#summaryPortal .portal-h')), salesH: vis(document.querySelector('#salesPortal .portal-h')) }; });
+    t.push([vp.tag + ': live Global Level: one warehouse (Warehouse Overview first, with Transfer Stock), no Delhi shelf, no portal boxes (' + JSON.stringify(hq) + ')', !hq.shelf && hq.first === 'hqWhPanel' && hq.xfer && !hq.sumH && !hq.salesH]);
+    await page.screenshot({ path: SHOT + '/b475-hq-' + vp.tag + '.png', fullPage: true });
     t.push([vp.tag + ': no page errors (' + errors.join(' | ') + ')', !errors.length]);
     await page.close();
   }
