@@ -15,9 +15,79 @@ c({ action: 'adjustStockBulk', location: WH, items: books.slice(0, 8).map(b => (
 c({ action: 'adjustStockBulk', location: 'ev_k', items: books.slice(0, 3).map(b => ({ bookId: b.id, delta: 40 })), override: true });
 c({ action: 'saveHolder', regionId: R, name: 'Radha Chandra', phone: '' });
 c({ action: 'saveHolder', regionId: R, name: 'Lalita Sakhi', phone: '' });
-const SHOT = process.env.SHOT || '/tmp/s482';
+const SHOT = process.env.SHOT || '/tmp';
 const MODE = process.argv[2] || 'test';
 const PRACTICE = process.env.LIVE ? '' : '?practice';
+const stepsA = async ({page, vp, t, over, SHOT, WH, books}) => {
+  const T = vp.tag + ': ';
+  const setSel = (q, i) => page.evaluate(([q,i])=>{ const s=[...document.querySelectorAll(q)].pop(); s.selectedIndex=i; s.dispatchEvent(new Event('change',{bubbles:true})); }, [q,i]);
+  await page.evaluate(() => addStockModal()); await page.waitForTimeout(600);
+  await page.click('#spPlace .pp-in'); await page.waitForTimeout(300);
+  await page.click(`#spPlace .pp-row[data-loc="${WH}"]`); await page.waitForTimeout(400);
+  await page.selectOption('#spWhere', 'there'); await page.waitForTimeout(400);
+  // English chosen by itself
+  await setSel('.ln-title', 1); await page.waitForTimeout(300);
+  const lang = await page.evaluate(()=>{ const s=document.querySelector('.ln-lang'); return s && s.options[s.selectedIndex].textContent; });
+  t.push([T+'a title chosen starts in English (' + lang + ')', lang==='English']);
+  await setSel('.ln-title', 2); await page.waitForTimeout(300);
+  await page.evaluate(()=>{ const b=document.querySelector('#modal .m-body'); b.scrollTop = 400; });
+  await page.screenshot({ path: SHOT + '/b482-add-' + vp.tag + '.png' });
+  t.push([T+'Add Stock: nothing spills (' + (await over()).join(', ') + ')', !(await over()).length]);
+  // loose list
+  await page.click('[data-bulkopen]'); await page.waitForTimeout(300);
+  await page.fill('#spPaste', '- Westren - russian - 12\n• Sri Radh x5\nEastrn Eng 7\nrandom thing 4');
+  await page.click('[data-bulkuse]'); await page.waitForTimeout(500);
+  const rv = await page.evaluate(()=>[...document.querySelectorAll('.lr-row')].map(r=>r.querySelector('.lr-book').selectedOptions[0].textContent + '=' + r.querySelector('.lr-qty').value + (r.querySelector('.lr-tick').checked?'✓':'')));
+  t.push([T+'review shows each line read (' + rv.join(' · ') + ')', rv.join('|')==='Western (Russian)=12✓|Sri Radha (English)=5✓|Eastern (English)=7✓|Choose the title…=4']);
+  await page.screenshot({ path: SHOT + '/b482-review-' + vp.tag + '.png' });
+  t.push([T+'review: nothing spills (' + (await over()).join(', ') + ')', !(await over()).length]);
+  await page.click('[data-lr-do="some"]'); await page.waitForTimeout(500);
+  const got = await page.evaluate(()=>[...document.querySelectorAll('#spBody .d-delta')].map(i=>i.dataset.book+':'+i.value).join(','));
+  t.push([T+'approved lines go in the table (' + got + ')', (got.match(/:12|:5|:7/g)||[]).length===3]);
+  await page.evaluate(() => closeModal());
+  // Transfer: New sub-warehouse in To, Transfer everything asks
+  await page.evaluate(() => transferStockModal()); await page.waitForTimeout(600);
+  await page.click('#xfFrom .pp-in'); await page.click('#xfFrom .pp-row[data-loc="ev_k"]').catch(async()=>{}); await page.waitForTimeout(300);
+  await page.click('#xfFrom .pp-in'); await page.waitForTimeout(200);
+  await page.evaluate(()=>document.activeElement.blur()); await page.waitForTimeout(200);
+  await page.click('#xfTo .pp-in'); await page.waitForTimeout(300);
+  t.push([T+'Transfer To lists ＋ New sub-warehouse', !!(await page.$('#xfTo .pp-row.pp-newsw'))]);
+  await page.screenshot({ path: SHOT + '/b482-xfpick-' + vp.tag + '.png' });
+  await page.click(`#xfTo .pp-row[data-loc="${WH}"]`).catch(()=>{}); await page.waitForTimeout(500);
+  await page.screenshot({ path: SHOT + '/b482-xf-' + vp.tag + '.png' });
+};
+const steps = async (ctx) => {
+  await stepsA(ctx);
+  const {page, vp, t, over, SHOT, WH} = ctx, T = vp.tag + ': ';
+  await page.click('#xfAll'); await page.waitForTimeout(400);
+  const ch = await page.evaluate(()=>[...document.querySelectorAll('.sure-ov .ask-pick')].map(b=>b.textContent));
+  t.push([T+'Transfer everything asks Which Sub-Warehouse? (' + ch.join(' · ') + ')', ch.length>=4 && ch[2]==='Lalita Sakhi']);
+  await page.screenshot({ path: SHOT + '/b482-xfask-' + vp.tag + '.png' });
+  t.push([T+'ask: nothing spills (' + (await over()).join(', ') + ')', !(await over()).length]);
+  await page.click('.sure-ov .ask-pick:nth-child(3)'); await page.waitForTimeout(700);
+  const r = await page.evaluate(()=>({to:document.querySelector('#xfTo .pp-in').value, vals:[...document.querySelectorAll('#xfBody .xf-in')].map(i=>i.value).join(',')}));
+  t.push([T+'the chosen sub-warehouse becomes Transfer To, everything filled (' + JSON.stringify(r) + ')', /Lalita/.test(r.to) && r.vals==='40,40,40']);
+  await page.screenshot({ path: SHOT + '/b482-xf2-' + vp.tag + '.png' });
+  t.push([T+'Transfer: nothing spills (' + (await over()).join(', ') + ')', !(await over()).length]);
+  // new sub-warehouse from Transfer To
+  await page.click('#xfTo .pp-in'); await page.waitForTimeout(300);
+  await page.click('#xfTo .pp-row.pp-newsw'); await page.waitForTimeout(400);
+  await page.fill('.sure-ov .ask-in', 'Vishakha ' + vp.tag); await page.keyboard.press('Enter'); await page.waitForTimeout(800);
+  const to = await page.evaluate(()=>document.querySelector('#xfTo .pp-in').value);
+  t.push([T+'a new sub-warehouse made from Transfer To is chosen (' + to + ')', /Vishakha/.test(to)]);
+  // split modal: several sub-warehouses → ask among them
+  await page.evaluate(() => closeModal()); await page.waitForTimeout(300);
+  await page.evaluate(WH => transferStockModal({split:true, fromLoc:WH, toLoc:WH}), WH); await page.waitForTimeout(900);
+  if (await page.$('#xfAll')) {
+    await page.click('#xfAll'); await page.waitForTimeout(400);
+    const ch2 = await page.evaluate(()=>[...document.querySelectorAll('.sure-ov .ask-pick')].map(b=>b.textContent));
+    t.push([T+'splitting: Transfer everything asks which sub-warehouse (' + ch2.join(' · ') + ')', ch2.length>=2]);
+    await page.click('.sure-ov .ask-pick:nth-child(2)'); await page.waitForTimeout(400);
+    const v2 = await page.evaluate(()=>[...document.querySelectorAll('#xfBody .xf-card')].slice(0,1).map(c=>[...c.querySelectorAll('.xf-in')].map(i=>i.value).join('/')).join(''));
+    t.push([T+'…and fills only that one (' + v2 + ')', /^\/12345/.test(v2)]);
+  } else t.push([T+'split modal opened', false]);
+};
+
 (async () => {
   const browser = await chromium.launch();
   const t = [];
@@ -54,7 +124,7 @@ const PRACTICE = process.env.LIVE ? '' : '?practice';
       CONFIG.GOOGLE_CLIENT_ID = CONFIG.GOOGLE_CLIENT_ID || 'test-client'; SESSION.set('test-session'); renderAll(); });
     await page.evaluate(R => goTo('region', R), R); await page.waitForTimeout(800);
     const ctx = { page, vp, t, over, errors, R, WH, books, SHOT };
-    await require(SHOT + '/steps.js')(ctx);
+    await steps(ctx);
     t.push([vp.tag + ': no page errors (' + errors.join(' | ') + ')', !errors.length]);
     await page.close();
   }
