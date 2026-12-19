@@ -81,6 +81,7 @@ const steps = async ({page, vp, t, over, SHOT, WH, R}) => {
   await page.screenshot({ path: SHOT + '/b485-people-' + vp.tag + '.png' });
   t.push([T+'People: nothing spills (' + (await over()).join(', ') + ')', !(await over()).length]);
   await page.evaluate(() => closeModal());
+  if (process.env.LIVE) { t.push([T+'live: no Re-open (stays in practice)', !(await page.evaluate(()=>SUP_REOPEN_ON))]); return; }   // b488: View as and Re-open stay in practice
   // 6. View as: ↕ Arrange the roles
   await page.evaluate(() => viewAsModal()); await page.waitForTimeout(700);
   await page.click('#vaArrOpen'); await page.waitForTimeout(200);
