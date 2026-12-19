@@ -3194,7 +3194,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b474</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b475</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -6007,7 +6007,8 @@ const NOTE_KINDS = {
   transit:['🚚','Books in transit'], cash:['💵','Cash handed to you'],
   receive:['📥','Books for you to receive'], support:['🛟','Call for help'],        // b455
   inst:['📅','Installments to collect'], cashflag:['⚠️','Cash that does not match'], ready:['✅','Ready for the sales team'],                   // b460
-  lowcrit:['🔴','Critical low stock'], lowrev:['🟠','Review stock']                   // b459
+  lowcrit:['🔴','Critical low stock'], lowrev:['🟠','Review stock'],                  // b459
+  permnew:['🔐','Permissions to set']                                                   // b475
 };
 const noteOn = () => NOTE_ON && !SHARE_KEY && !REIMB_KEY && signedInHere() && !!ME;
 const noteSeenKey = () => 'tbs_note_seen_' + ((ME && ME.email) || '') + (VIEW_AS.get() ? '_va' : '');
@@ -6055,6 +6056,7 @@ function noteWhen(t){ try{ return t ? new Date(t).toLocaleDateString(LOCALE,{day
 function noteGoAttrs(n){
   if(n.kind==='claim') return 'data-act="finreimb"';
   if(n.kind==='signin') return 'data-act="people"';
+  if(n.kind==='permnew') return 'data-act="permissions"';                                 // b475
   if(n.region===HQ_REGION) return 'data-act="ntgo" data-hq="1"';
   return `data-act="ntgo" data-season="${esc(n.season||'')}" data-region="${esc(n.region||'')}" data-event="${esc(n.event||'')}"`;
 }
@@ -11028,6 +11030,7 @@ function receiptModal(id, bundle){
   openModal(`${mHead('Receipt')}
     <div class="m-body">${rcptHTML(members)}</div>
     <div class="m-foot srx-foot">${desk ? `
+      ${RCPT_WA_ON ? `<button type="button" class="btn btn-ghost btn-sm" data-srx="wa">💬 WhatsApp</button>` : ''}
       <button type="button" class="btn btn-ghost btn-sm" data-srx="email">✉️ Email</button>
       <button type="button" class="btn btn-primary btn-sm" data-srx="print">🖨️ Print</button>` : `
       <button type="button" class="btn btn-ghost btn-sm" data-srx="share">📤 Share Receipt</button>
@@ -11036,7 +11039,9 @@ function receiptModal(id, bundle){
     </div>`);
   $('#modal').dataset.srxPhone = phone;
   $('#modal').dataset.srxMail = mail;
-  if(desk) return;
+  /* b475 (Gita: "the pdf should LOOK LIKE THE RECEIPT IN THE APP"): a computer makes the picture of the
+     receipt too, so the emailed and WhatsApp PDF is the card as shown, not the plain words. */
+  if(desk && !RCPT_WA_ON) return;
   setTimeout(()=>{ try{ rcptPrep(); }catch(e){} }, 300);
 }
 document.addEventListener('click', e=>{
@@ -11044,6 +11049,7 @@ document.addEventListener('click', e=>{
   if(typeof EDIT_WORDING !== 'undefined' && EDIT_WORDING) return;
   const t = rcptText(), k = b.dataset.srx;
   if(k==='share'){ rcptShare(t, b); return; }
+  if(k==='wa'){ rcptWaDesk(t, b); return; }
   if(k==='email'){ rcptEmail(t); return; }
   else if(k==='copy') (navigator.clipboard ? navigator.clipboard.writeText(t.replace(/\*/g,'')) : Promise.reject())
     .then(()=>toast('Receipt copied'), ()=>toast('Could not copy on this device', true));
@@ -11166,6 +11172,29 @@ function rcptChoose(file, plain, subj){
     if(k!=='save') toast(file.name + ' saved. Attach it from your Downloads.');
   });
   document.body.appendChild(ov);
+}
+/* b475 (Gita, 19 Dec 12:46 IST: "Can we try to whatsapp a pdf receipt on desktop"). WhatsApp gives a computer's
+   browser no way to attach a file for you, so: where the computer's own share menu takes files (Windows, Mac),
+   it opens with the PDF and WhatsApp is chosen there; otherwise the PDF is saved and WhatsApp opens on the
+   buyer's chat (their phone from the sale), ready for it to be dragged in. */
+const RCPT_WA_ON = PRACTICE;
+async function rcptWaDesk(t, btn){
+  const plain = t.replace(/\*/g,''), subj = (plain.split('\n')[0]||'Receipt');
+  const phone = ($('#modal') && $('#modal').dataset.srxPhone) || '';
+  const card = $('#srxCard');
+  const lbl = btn.textContent; btn.disabled = true; btn.textContent = '⏳ Preparing…';
+  let file = null;
+  try{ file = card && (card._file || (card._pdf && await card._pdf)); if(!file) file = await rcptPdfFile(); }
+  catch(e){ try{ file = rcptPlainFile(t); }catch(e2){} }
+  if(btn.isConnected){ btn.disabled = false; btn.textContent = lbl; }
+  if(!file){ toast('Could not make the PDF.', true); return; }
+  if(navigator.canShare && navigator.share && navigator.canShare({files:[file]})){
+    try{ await navigator.share({files:[file], title:subj}); return; }
+    catch(e){ if(e && e.name==='AbortError') return; }
+  }
+  rcptSave(file, 'quiet');
+  window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(subj + ' — the PDF receipt is attached.'), '_blank');
+  toast(file.name + ' saved. Drag it from Downloads into the WhatsApp chat.');
 }
 // b470: a computer (mouse, no touch) — its receipt window has only Print and Email.
 const rcptDesk = () => { if(window.__rcptPhone) return false; try{ return matchMedia('(hover:hover) and (pointer:fine)').matches; }catch(e){ return false; } };

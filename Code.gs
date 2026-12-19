@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b474';
+var SERVER_BUILD = 'b475';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -12380,7 +12380,10 @@ var STOCK_ENTRY_ACTIONS_ = { adjustStockBulk: 1, setStockBulk: 1, transferBulk: 
 function hqWhText_(t) {
   return String(t || '')
     .replace(/Global Level \(Warehouse(, [^)]*)?\)/g, HQ_WH_NAME)
-    .replace(/(from|to|at) Global Level(?= →| to |,|$)/g, '$1 ' + HQ_WH_NAME);
+    .replace(/(from|to|at) Global Level(?= →| to |,|$)/g, function (m, w) {
+      // Only stock lines: an expense or a price at Global Level stays "at Global Level".
+      return /stock|book|transfer|shipment|batch|count/i.test(t) && !/^expense/i.test(t) ? w + ' ' + HQ_WH_NAME : m;
+    });
 }
 function stockEntryText_(r) {
   var text = String(r.text || '');

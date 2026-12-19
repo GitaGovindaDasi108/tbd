@@ -65,6 +65,16 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
           text: (c.name || 'Someone') + ' has requested ' + money(c.amt, c.cur) + ' in reimbursement from you.' }]));
       } catch (e) { console.log('notices claims: ' + e); }
     }
+    // b475: a new feature's permissions to set, for the App Developer, until Permissions is saved.
+    try {
+      if (practice && auth.isDev(email)) {   // practice first
+        const known = parse(kv.getProp('permKnown'), []);
+        const fresh = people.PERM_CAPS.filter(c => c.added && known.indexOf(c.key) < 0);
+        if (fresh.length) take([{ key: 'perm:' + fresh.map(c => c.key).join(','), group: 'todo', kind: 'permnew', loc: '', place: 'Permissions',
+          season: '', at: Math.max(...fresh.map(c => Date.parse(c.added) || 0)), lines: fresh.map(c => c.label),
+          text: fresh.length === 1 ? 'New feature: set who may use it (' + fresh[0].label + ').' : fresh.length + ' new features: set who may use them.' }]);
+      }
+    } catch (e) { console.log('notices perm: ' + e); }
     // Sign-in requests, for those who can give roles.
     if (universal || people.givesAny(P, grants, false)) {
       try {
@@ -430,7 +440,8 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
   const PUSH_KIND = { stock: 'Request (Stock)', fulfil: 'Request (Pre-order)', support: 'Request (Help)', answer: 'Request (Reply)',
     instmon: 'Request (Payment Plan)', signin: 'Request (Sign-in)', claim: 'Request (Claim)',
     pay: 'To Do (Payment)', pre: 'To Do (Pre-order)', count: 'To Do (Count)', cash: 'To Do (Cash)', cashflag: 'To Do (Cash)',
-    change: 'To Do (Change)', receive: 'To Do (Receive Books)', transit: 'To Do (Receive Books)', inst: 'To Do (Payment Reminder)', ready: 'To Do (Ready for Sales)' };
+    change: 'To Do (Change)', receive: 'To Do (Receive Books)', transit: 'To Do (Receive Books)', inst: 'To Do (Payment Reminder)', ready: 'To Do (Ready for Sales)',
+    permnew: 'To Do (Permissions)' };
   function pushLine(n) {
     if (n.kind === 'lowcrit' || n.kind === 'lowrev') return 'Stock Alert (' + String(n.text || '').split(': ')[0] + ')';
     return PUSH_KIND[n.kind] || (isAsk(n) ? 'Request' : 'To Do');

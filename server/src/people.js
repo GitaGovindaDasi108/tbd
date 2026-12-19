@@ -364,6 +364,10 @@ export const PERM_CAPS = [
   { group: "Records", key: "see_the_activity_log", label: "See the Activity Log", def: "oyyvyvyvvyn" },
   { group: "Records", key: "undo_from_the_activity_log", label: "Undo from the Activity Log", def: "oyynynynnyn" },
   { group: "Records", key: "google_spreadsheets", label: "Google spreadsheets", def: "nnvvvvvvvyn" },
+  /* b475 (Gita, 19 Dec 12:46 IST: "everytime a new feature is added a notification is sent to the App Developer
+     (me!) to set permissions for that feature"): every new feature gets a row here with added: the day it came.
+     The App Developer is told (a To Do) until Permissions is saved once after it arrived. */
+  { group: "Stock", key: "request_stock_from_a_pre_ord", label: "Request Stock from a pre-order (asks the Logistics Lead)", def: "nyynynynnyn", added: "2026-12-19" },
 ];
 
 export const PERM_VALUES = ['y', 'o', 'v', 'n'];
