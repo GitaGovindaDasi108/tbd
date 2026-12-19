@@ -1,6 +1,6 @@
-# b486: Regional Seller role
+# b486 + b487: Regional Seller role
 
-Asked by Gita, 19 Dec 2026, 7:25 PM IST: "We need a 'regional seller' role. They are sellers who will have access to every event in a region." Its own PR, not folded into any other. **Live and practice** (Gita, 7:36 PM IST: "push this role live").
+Asked by Gita, 19 Dec 2026, 7:25 PM IST: "We need a 'regional seller' role. They are sellers who will have access to every event in a region." Its own PR, not folded into any other. **Live and practice**. b486 (PR #242, merged) was practice only; b487 makes it live (Gita, 7:36 PM IST: "push this role live").
 
 - [ ] **1. New role: Regional Seller.** People › Add someone › Role: "Regional Seller", under Sales between Event Lead and Seller. Where: a region. Shown on the person as "Regional Seller · Vietnam · Kartika".
 - [ ] **2. Every event in the region.** A Regional Seller signs in as a Seller and can pick any event of their region from the place bar (Region › Event ▾). Events of other regions are never shown. An event added to the region later appears by itself; a closed event drops off.
