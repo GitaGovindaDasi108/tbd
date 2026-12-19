@@ -8039,7 +8039,7 @@ function renderAll(){
   $('#salesPortal').classList.toggle('hq-wh', !!hqWh);
   /* b475 (Gita, 19 Dec 13:14 IST): "I need the Warehouse for Delhi to be the first thing you see." */
   if(hqWh){ const sp = $('#salesPortal'), su = $('#summaryPortal');
-    if(sp && su && su.parentNode === sp.parentNode && (su.compareDocumentPosition(sp) & Node.DOCUMENT_POSITION_FOLLOWING)) su.parentNode.insertBefore(sp, su); }
+    if(sp && su && su.compareDocumentPosition && su.parentNode === sp.parentNode && (su.compareDocumentPosition(sp) & Node.DOCUMENT_POSITION_FOLLOWING)) su.parentNode.insertBefore(sp, su); }
   $('#hqTodoPanel').style.display = (hq && STATE.everywhere && HQ_TODO_ON) ? '' : 'none';
   $('#summaryPortal').style.display = (hq && STATE.everywhere) ? '' : 'none';
   /* b328 (Gita, 3 Nov): with no Sales Portal at Global Level, no "Summaries
