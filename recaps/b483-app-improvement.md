@@ -7,7 +7,7 @@ Asked by Gita, 19 Dec 2026, 5:54 PM IST. Everything here is **practice only** un
 - [ ] **All three needed.** Send stays off until all three have words in them (screenshots alone do not count as a description). The server refuses one with a missing answer too.
 - [ ] **📎 Add screenshots** under the description: several at once, each shown as a chip with × to remove. They open from the 🔔 like any other attachment.
 - [ ] **It always goes to the app's owner** (Gita), whoever sends it.
-- [ ] **🔔 › App Upgrades**, a section of its own (between Help and On your To Do), with its own Active / Delegated / Resolved tabs and a jump link at the top. Each shows 💡, who sent it, the three answers under their questions, the screenshots, their WhatsApp and email, Write back, Mark Solved and Delegate. Push and email follow her Notifications settings for requests.
+- [ ] **🔔 › App Upgrades**, a section of its own (between Help and On your To Do), with its own Active / Delegated / Resolved tabs and a jump link at the top. Each shows 💡, who sent it, the three answers under their questions, the screenshots, their WhatsApp and email, Write back, Mark Solved and Delegate. Push and email follow her Notifications settings, the same as calls for help.
 - [ ] The sender sees theirs in their own Help Requests and in 🔔 › Your requests. The Activity Log says "Sent an App Improvement to …".
 
 Manual step: merge the PR (the Cloudflare server deploys on merge), then hard-refresh practice.
