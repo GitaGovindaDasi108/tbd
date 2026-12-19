@@ -362,6 +362,10 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
      automatically close." Checked only for the events an action just touched, so nothing is read otherwise; a close
      is an ordinary Close (in the Activity Log, undoable), made by "The app". */
   const AUTO_CLOSE_ON = !!practice;
+  /* b486 (Gita, 19 Dec 19:25 IST): the Regional Seller role, practice first. Live (and trainees, who see only what
+     is live) neither offer it nor let it be given. */
+  const REGSELL_ON = !!practice;
+  const regSellOk = me => REGSELL_ON && !isTrainee(me);
   const AUTO_ACTS = /^(sell|sellMulti|editSale|editBundle|deleteSale|markPaid|markBundlePaid|deliver|deliverPreorder|fulfilRemote|transferMulti|transferBulk|adjustStockBulk|setStockBulk|closeCount|reconSave\w*|reconAnswer|reconFlag|mismatchAnswer|cashHandover\w*|handover\w*|stockRequestSet|receiveShipment|instPay|instSet|undoActivity|undoActivityPart)$/;
   function autoShut(kind, id, season) {
     app.setTrustedWho_({ role: 'admin', name: 'The app', email: '', grant: 'U' });
@@ -730,7 +734,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
         Object.keys(ppl).forEach(m => { delete ppl[m][PRACTICE_KEY]; if (!Object.keys(ppl[m]).length) delete ppl[m]; });
         Object.keys(live.people || {}).forEach(m => { const v = (live.people[m] || {})[PRACTICE_KEY]; if (v) (ppl[m] = ppl[m] || {})[PRACTICE_KEY] = v; });
       }
-      return reply({ ok: true, result: { caps: people.PERM_CAPS, roles: people.PERM_ROLES, names: Object.fromEntries(people.PERM_ROLES.map(r => [r, people.ROLES[r].name])),
+      const permRoles = people.PERM_ROLES.filter(r => r !== 'RS' || REGSELL_ON);   // b486: Regional Seller, practice first
+      return reply({ ok: true, result: { caps: people.PERM_CAPS, roles: permRoles, names: Object.fromEntries(permRoles.map(r => [r, people.ROLES[r].name])),
         defaults: people.permDefaults(), table, people: ppl, persons: Object.values(persons), practice: !!practice } });
     }
     /* Photos and files on notes (b356, Gita: "Anywhere there is a note, allow
@@ -944,6 +949,9 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       // At an event: its Event Leads by name, so a Seller can "Hand your cash to Gita" (b223).
       if ((people.ROLES[g.role] || {}).kind === 'event') d.leads = all.filter(x => x.role === 'EL' && x.placeId === g.placeId && x.email !== me)
         .map(x => ({ email: x.email, name: x.name || x.googleName || x.email.split('@')[0] }));
+      /* b486: a Regional Seller hands its cash to the Event Lead of the event it is at, so each lead says where. */
+      if (g.role === 'RS') d.leads = all.filter(x => x.role === 'EL' && x.email !== me && P.events[x.placeId] && P.events[x.placeId].regionId === g.placeId)
+        .map(x => ({ email: x.email, name: x.name || x.googleName || x.email.split('@')[0], eventId: x.placeId }));
       return d;
     });
     if (owner) grants.unshift({ id: '', role: 'AD', roleName: 'App Developer', placeId: '', place: 'Everywhere',   // b460: Gita's own access, named as it is
@@ -1073,6 +1081,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       const role = String(p.role || ''), placeId = (people.ROLES[role] || {}).kind === 'all' ? '' : String(p.placeId || '');
       if (!people.mayGive(P, mine, owner, role, placeId)) throw new Error('You cannot give that role there.');
       if (role === 'AD' && !dev) throw new Error('Only an App Developer can give App Developer.');
+      if (role === 'RS' && !regSellOk(me)) throw new Error('The Regional Seller role is in the practice app for now.');
       if (people.ROLES[role].kind !== 'all' && !people.activeState(P, { role, placeId }).active)
         throw new Error('That place is closed, so a role there would do nothing.');
       auth.addGrant(me, p.email, p.name, role, placeId, !!p.practiceOnly);   // b485: Practice only can be tried in practice too
@@ -1111,7 +1120,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     });
     return { me: meInfo(me), people: list,
       requests: people.givesAny(P, mine, owner) ? auth.requests() : [],
-      choices: people.giveChoices(P, mine, owner).filter(c => c.role !== 'AD' || dev) };
+      choices: people.giveChoices(P, mine, owner).filter(c => (c.role !== 'AD' || dev) && (c.role !== 'RS' || regSellOk(me))) };
   }
 
   /* ---- The spreadsheets, still made by Google ----
