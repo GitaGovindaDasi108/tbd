@@ -29,6 +29,7 @@ whatever any of their roles allows, each only within that role's reach.
 | Role | Short | Reach |
 |---|---|---|
 | Seller | S | one event |
+| Regional Seller (b486, practice) | RS | every open event of one region, as a Seller |
 | Event Lead | EL | one event |
 | Regional Lead | RL | one region and its events |
 | Regional Assistant | RA | one region and its events |
@@ -60,6 +61,14 @@ else who may use the practice space sees Practice as its own menu row.
 Changing the order of the books (⇅ Arrange, Titles & Sections / Stock Title
 Order, Book Order, reorderBooks) is Universal's; others see the shared order.
 
+**Regional Seller (b486, Gita, 19 Dec 2026: "They are sellers who will have
+access to every event in a region").** A Seller, given for a region: every event
+of that region that is still open (one added later joins by itself, a closed
+one drops off), with a Seller's permissions and nothing above the events. They
+hand their cash to the Event Lead of the event they are at. Universal, the
+Seasonal Lead and the Regional Lead give it; its Permissions column starts as
+the Seller's. Practice only for now: the live server neither offers nor gives it.
+
 **All Sales (b354, Gita, 6 Dec 2026).** Works the whole sales app as Universal
 does, Earthly HQ down to every event, but never sees the Finance portal (no
 Finance, Expenses or Reimbursements screens, no Finance figures) and none of
@@ -74,8 +83,8 @@ practice space set to no.
 - You may give **any role below your own**, at a place **within your reach**:
   - Universal → any role, anywhere.
   - Seasonal Lead → Seasonal Assistant, Regional Lead, Regional Assistant,
-    Event Lead, Seller — within their season.
-  - Regional Lead → Regional Assistant, Inventory, Event Lead, Seller — within their region.
+    Event Lead, Regional Seller, Seller — within their season.
+  - Regional Lead → Regional Assistant, Inventory, Event Lead, Regional Seller, Seller — within their region.
   - Event Lead → Seller — at their own event.
   - Assistants and Finance roles give no logins (assistants can see who has access).
 - Removing: the same people, for roles they could give. An Event Lead removes

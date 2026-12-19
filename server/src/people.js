@@ -32,19 +32,23 @@ export const ROLES = {
      only see their region and other regions in the season. They can't see higher up. Also, no money." */
   RI: { name: 'Regional Inventory Lead', kind: 'region', rank: 1 },
   EL: { name: 'Event Lead',         kind: 'event',  rank: 1 },
+  /* b486 (Gita, 19 Dec 19:25 IST): "We need a 'regional seller' role. They are sellers who will have access to
+     every event in a region." A Seller, given per region: every open event of that region, and none above them.
+     Practice first (core.js REGSELL_ON). */
+  RS: { name: 'Regional Seller',    kind: 'region', rank: 0 },
   S:  { name: 'Seller',             kind: 'event',  rank: 0 },
 };
 /* Universal, or App Developer (which is Universal and more). */
 export const isU = r => r === 'U' || r === 'AD';
-export const ROLE_ORDER = ['AD', 'U', 'LL', 'F', 'FA', 'AS', 'SL', 'SA', 'RL', 'RA', 'RI', 'IN', 'EL', 'S'];
+export const ROLE_ORDER = ['AD', 'U', 'LL', 'F', 'FA', 'AS', 'SL', 'SA', 'RL', 'RA', 'RI', 'IN', 'EL', 'RS', 'S'];
 
 /* Which roles each role may give (section 3): any role below its own, and a
    lead its own level's assistant. Assistants and Finance give none. */
 const GIVES = {
   AD: ROLE_ORDER.slice(),
   U:  ROLE_ORDER.filter(r => r !== 'AD'),
-  SL: ['SA', 'RL', 'RA', 'RI', 'IN', 'EL', 'S'],
-  RL: ['RA', 'IN', 'EL', 'S'],
+  SL: ['SA', 'RL', 'RA', 'RI', 'IN', 'EL', 'RS', 'S'],
+  RL: ['RA', 'IN', 'EL', 'RS', 'S'],
   EL: ['S'],
 };
 /* Who may see the people with roles in their reach (assistants see, not change). */
@@ -183,6 +187,13 @@ export function worksAs(P, g) {
     const regionIds = Object.values(P.regions).filter(r => r.seasonId === rg.seasonId).map(r => r.id);
     return { role: 'coordinator', regionId: g.placeId, regionIds, seasonId: rg.seasonId, inventory: true, logistics: true, invLead: true };
   }
+  /* Regional Seller (b486): a Seller at every event of its region that is still open, so an event added later
+     joins by itself and a closed one drops off. Code.gs already knows a seller with several events (a chooser). */
+  if (g.role === 'RS') {
+    if (!P.regions[g.placeId]) return null;
+    const eventIds = Object.values(P.events).filter(e => e.regionId === g.placeId && !e.closed).map(e => e.id);
+    return { role: 'seller', regionId: g.placeId, eventIds, eventId: eventIds[0] || '', regionSeller: true };
+  }
   // Logistics (b464): every place's books, as Universal moves them; Code.gs keeps the money and selling back.
   if (g.role === 'LL') return { role: 'admin', inventory: true, logistics: true };
   const as = WORKS_AS[g.role];
@@ -319,8 +330,8 @@ export function sheetsMapFor(P, grants, map) {
    position doesn't exist anywhere"): Regional Inventory Lead and Logistics join the table, starting from the
    Inventory column, and the columns follow the hierarchy (lowest first). */
 const PERM_DEF_ROLES = ['S', 'EL', 'RL', 'RA', 'SL', 'SA', 'AS', 'F', 'FA', 'U', 'IN'];
-const PERM_DEF_FROM = { RI: 'IN', LL: 'IN' };
-export const PERM_ROLES = ['S', 'EL', 'IN', 'RL', 'RA', 'RI', 'SL', 'SA', 'AS', 'F', 'FA', 'LL', 'U'];
+const PERM_DEF_FROM = { RI: 'IN', LL: 'IN', RS: 'S' };   // b486: Regional Seller starts as a Seller
+export const PERM_ROLES = ['S', 'RS', 'EL', 'IN', 'RL', 'RA', 'RI', 'SL', 'SA', 'AS', 'F', 'FA', 'LL', 'U'];
 export const PERM_CAPS = [
   { group: "Selling", key: "sell_books_take_pre_orders_r", label: "Sell books, take pre-orders, record donations", def: "yyyvyvyvvyn" },
   { group: "Selling", key: "edit_or_delete_a_sale", label: "Edit or delete a sale", def: "oyynynynnyn" },
