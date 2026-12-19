@@ -11784,7 +11784,7 @@ const HQ_TODO_ON = true;
    distribution, then to-do"; at Global Level it reads "Warehouse Overview". The
    rest keep their order after them. */
 function hqSummaryOrder(){
-  const flow = $('#summaryFlow'); if(!flow) return;
+  const flow = $('#summaryFlow'); if(!flow || !flow.prepend) return;
   const want = ['#hqWhPanel', '#hqTitlePanel', '#hqTodoPanel'].map(q=>$(q)).filter(Boolean);
   if(want.every((el,i)=>flow.children[i]===el)) return;
   want.slice().reverse().forEach(el=>flow.prepend(el));
