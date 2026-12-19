@@ -3197,7 +3197,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b479</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b480</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -25066,35 +25066,51 @@ function whMoveModal(){
    an event's sales a region's." From: any region's warehouse or event (the
    Season / Region / Event drop-downs). To: a searchable list of every warehouse
    and event in that season, or a new event. Menu name "Transfer Sales". */
+/* b480 (Gita, 19 Dec 15:42 IST): "I need to be able to transform events into regions, regions into seasons, and
+   seasons into events if I want to ... I should be able to transfer sales wherever I want to" ("within my permissions",
+   Universal). From: Global Level, a whole season, a region's warehouse or an event, closed or open. To: any warehouse
+   or event in any season, Global Level's Delhi Warehouse included, closed ones too. Each place moved is its own
+   step in the Activity Log, so each can be undone. */
 function whMoveAnyModal(){
   if(!WHMOVE_ON || !isAdmin()) return;
   let pickTo = '', pickWho = '', lastSrc = '';
   const sellerKey = x => x.soldById || ('name:' + (x.soldBy || ''));
-  placePickModal({title:'Transfer Sales', kinds:['region','event'], dropdowns:true, saveLabel:'Transfer sales',
+  const mark = c => c ? ' ✓' : '';
+  placePickModal({title:'Transfer Sales', kinds:['hq','season','region','event'], dropdowns:true, seasonOpt:true, saveLabel:'Transfer sales',
     drawBody(kind, p, st){
-      const src = kind==='event' ? p.eventId : p.whLoc, regId = p.regionId;
+      const evs = st.events||[], regsHere = (st.regions||[]).filter(x=>x.regionId!==HQ_REGION);
+      const srcs = kind==='event' ? [p.eventId] : kind==='region' ? [p.whLoc] : kind==='hq' ? [HQ_WH]
+        : regsHere.map(x=>x.whLoc).filter(Boolean).concat(evs.filter(e=>regsHere.some(r=>r.regionId===e.regionId)).map(e=>e.eventId));
+      const regId = kind==='event' || kind==='region' ? p.regionId : '';
       const reg = (st.regions||[]).find(x=>x.regionId===regId) || {};
-      const srcName = kind==='event' ? p.name : (p.name + '’s warehouse');
-      if(src!==lastSrc){ lastSrc = src; pickTo = ''; pickWho = ''; }
-      const all = (st.sales||[]).filter(x=>x.location===src);
+      const srcName = kind==='event' ? p.name : kind==='region' ? (p.name + '’s warehouse') : kind==='hq' ? HQ_WH_NAME : ('all of ' + (p.name || 'the season'));
+      const key = kind + ':' + srcs.join(',');
+      if(key!==lastSrc){ lastSrc = key; pickTo = ''; pickWho = ''; }
+      const S = new Set(srcs), all = (st.sales||[]).filter(x=>S.has(x.location));
       const who = new Map();
       all.forEach(x=>{ const k = sellerKey(x), w = who.get(k) || {n:0, name:x.soldBy || 'A sales link'}; w.n++; who.set(k, w); });
       if(pickWho && !who.has(pickWho)) pickWho = '';
-      const shut = loc => st===STATE && closureOf(loc);
-      const regs = closedSort((st.regions||[]).filter(x=>x.regionId!==HQ_REGION && x.whLoc && !x.closedAt && !shut(x.whLoc)), x=>!!x.closedAt);
-      const items = [{v:'__new', l:'＋ A new event in ' + (reg.name || 'this region'), kind:'', up:[]}];
-      regs.forEach(x=>{
-        if(x.whLoc!==src) items.push({v:x.whLoc, l:x.name + ' (warehouse)', kind:'region', up:[x.name], shown:x.name + '’s warehouse'});
-        else items.push({v:'r:' + x.regionId, l:x.name, kind:'region', off:true, up:[x.name]});
-        (st.events||[]).filter(e=>e.regionId===x.regionId && e.eventId!==src && !e.closedAt && !shut(e.eventId))
-          .forEach(e=>items.push({v:e.eventId, l:e.name, kind:'event', up:[x.name], upIds:[x.whLoc!==src ? x.whLoc : 'r:' + x.regionId], shown:e.name + ' · ' + x.name}));
+      // Every warehouse and event, every season, Global Level first.
+      const allR = (STATE.allRegions||[]).filter(r=>r.whLoc), allE = STATE.allEvents||[];
+      if(!allR.some(r=>r.regionId===HQ_REGION)) allR.unshift({regionId:HQ_REGION, whLoc:HQ_WH, name:HQ_WH_NAME});
+      const sns = [{seasonId:HQ_ID, name:'Global Level'}].concat(closedSort((STATE.seasons||[]).filter(x=>x.seasonId!==HQ_ID), x=>!!x.closedAt));
+      const items = regId ? [{v:'__new', l:'＋ A new event in ' + (reg.name || 'this region'), kind:'', up:[]}] : [];
+      sns.forEach(sn=>{
+        const rs = closedSort(allR.filter(r=>sn.seasonId===HQ_ID ? r.regionId===HQ_REGION : r.regionId!==HQ_REGION && r.seasonId===sn.seasonId), r=>!!r.closedAt);
+        if(!rs.length) return;
+        const h = '#s:' + sn.seasonId; items.push({v:h, l:sn.name, kind:'head'});
+        rs.forEach(r=>{
+          const rn = r.regionId===HQ_REGION ? HQ_WH_NAME : r.name;
+          if(!(srcs.length===1 && S.has(r.whLoc))) items.push({v:r.whLoc, l:(r.regionId===HQ_REGION ? rn : rn + ' (warehouse)') + mark(r.closedAt), kind:'region', up:[rn, sn.name], upIds:[h], shown:(r.regionId===HQ_REGION ? rn : rn + '’s warehouse') + ' · ' + sn.name});
+          closedSort(allE.filter(e=>e.regionId===r.regionId && !(srcs.length===1 && S.has(e.eventId))), e=>!!e.closedAt)
+            .forEach(e=>items.push({v:e.eventId, l:e.name + mark(e.closedAt), kind:'event', up:[rn, sn.name], upIds:[h], shown:e.name + ' · ' + rn + ' · ' + sn.name}));
+        });
       });
-      const real = items.filter(x=>!x.off);
-      if(!real.some(x=>x.v===pickTo)) pickTo = (real.find(x=>x.kind==='event' && (st.events||[]).some(e=>e.eventId===x.v && e.regionId===regId)) || real.find(x=>x.v!=='__new') || real[0]).v;
+      const real = items.filter(x=>x.kind!=='head');
+      if(!real.some(x=>x.v===pickTo)) pickTo = (real.find(x=>x.kind==='event' && evs.some(e=>e.eventId===x.v && e.regionId===regId && !e.closedAt)) || real.find(x=>x.kind==='event' && evs.some(e=>e.eventId===x.v && e.regionId===regId)) || real.find(x=>x.v!=='__new') || real[0] || {}).v || '';
       const toName = () => pickTo==='__new' ? ((($('#wmName')||{}).value||'').trim() || 'the new event') : ((real.find(x=>x.v===pickTo)||{}).shown || 'there');
-      const subs = ((((st.subRegions)||{}).regions||{})[regId] || []).filter(x=>x && x.id && x.name);
-      /* b426 (Gita, 16 Dec, practice): the whole region into another season, from here. */
-      /* b453: live (Gita, 17 Dec 17:41 IST: "Move all of X, make it live"). */
+      const subs = regId ? ((((st.subRegions)||{}).regions||{})[regId] || []).filter(x=>x && x.id && x.name) : [];
+      /* b426 / b453 (live): the whole region into another season, from here. */
       const rgMove = kind==='region' && regId!==HQ_REGION
         ? `<div class="rgmv-row"><button type="button" class="btn btn-ghost" id="wmRegion">⇢ Move all of ${esc(reg.name || p.name)} to another season…</button></div>` : '';
       const rgBind = ()=>{ const b = $('#wmRegion'); if(b) b.onclick = ()=>regionSeasonModal(regId, st); };
@@ -25106,7 +25122,7 @@ function whMoveAnyModal(){
         <div class="field"><label>Whose sales</label><select id="wmWho">
           <option value="">Everyone (${all.length})</option>
           ${[...who].map(([k,w])=>`<option value="${esc(k)}"${k===pickWho?' selected':''}>${esc(w.name)} (${w.n})</option>`).join('')}</select></div>
-        <div class="field"><label>Transfer them to</label>${comboHTML('wmToC', toName(), 'Search for a warehouse or event')}</div>
+        <div class="field"><label>Transfer them to</label>${comboHTML('wmToC', toName(), 'Search for a warehouse or event, any season')}</div>
         <div id="wmNew" ${pickTo==='__new'?'':'hidden'}>
           <div class="field"><label>New event's name</label><input id="wmName" type="text" maxlength="80" placeholder="e.g. Parikrama"></div>
           ${subs.length ? `<div class="field"><label>Sub-region</label><select id="wmSub"><option value="">${esc(reg.name||'')}, general</option>
@@ -25114,16 +25130,16 @@ function whMoveAnyModal(){
         </div>
         <div class="hint" id="wmWhat"></div>`;
       const what = ()=>{
-        const mine = all.filter(x=>!pickWho || sellerKey(x)===pickWho);
+        const mine = all.filter(x=>(!pickWho || sellerKey(x)===pickWho) && x.location!==pickTo);
         const books = mine.filter(x=>x.type==='SALE').reduce((t,x)=>t+(Number(x.qty)||0), 0);
         const pre = mine.filter(x=>x.type==='PREORDER').length, don = mine.filter(x=>x.type==='DONATION').length,
               unc = mine.filter(x=>x.type==='UNCAT').length;
         const parts = [books ? `${books} book${books===1?'':'s'} sold or gifted` : '', pre ? `${pre} pre-order${pre===1?'':'s'}` : '',
           don ? `${don} donation${don===1?'':'s'}` : '', unc ? `${unc} uncategorized sale${unc===1?'':'s'}` : ''].filter(Boolean);
         const to = toName();
-        $('#wmWhat').innerHTML = `<b>${parts.join(', ')}</b> go from ${esc(srcName)} to ${esc(to)}, with every payment, name and note.
+        $('#wmWhat').innerHTML = `<b>${parts.join(', ') || 'Nothing'}</b> go${parts.length ? '' : 'es'} from ${esc(srcName)} to ${esc(to)}, with every payment, name and note.
           The books they took off the shelf show as sent to ${esc(to)} first, so ${esc(srcName)} keeps the count it has now.
-          Cash records made at ${esc(srcName)}${pickWho ? ' by ' + esc((who.get(pickWho)||{}).name||'') : ''} go too. The Activity Log can undo this.`;
+          Cash records made there${pickWho ? ' by ' + esc((who.get(pickWho)||{}).name||'') : ''} go too. The Activity Log can undo this.`;
       };
       what();
       comboBind('wmToC', items, pickTo, v=>{ pickTo = v; $('#wmNew').hidden = pickTo!=='__new'; what(); if(pickTo==='__new') $('#wmName').focus(); });
@@ -25132,27 +25148,33 @@ function whMoveAnyModal(){
       rgBind();
     },
     async save(kind, p, st, sn){
-      const src = kind==='event' ? p.eventId : p.whLoc, regId = p.regionId;
+      const evs = st.events||[], regsHere = (st.regions||[]).filter(x=>x.regionId!==HQ_REGION);
+      const srcs = kind==='event' ? [p.eventId] : kind==='region' ? [p.whLoc] : kind==='hq' ? [HQ_WH]
+        : regsHere.map(x=>x.whLoc).filter(Boolean).concat(evs.filter(e=>regsHere.some(r=>r.regionId===e.regionId)).map(e=>e.eventId));
+      const regId = kind==='event' || kind==='region' ? p.regionId : '';
       const newName = pickTo==='__new' ? $('#wmName').value.replace(/\s+/g,' ').trim() : '';
       if(pickTo==='__new' && !newName){ $('#modalErr').textContent = 'Give the new event a name.'; return; }
-      if(newName && (st.events||[]).some(e=>e.regionId===regId && String(e.name).toLowerCase()===newName.toLowerCase())){
+      if(!pickTo){ $('#modalErr').textContent = 'Choose where the sales go.'; return; }
+      if(newName && evs.some(e=>e.regionId===regId && String(e.name).toLowerCase()===newName.toLowerCase())){
         $('#modalErr').textContent = 'An event called "' + newName + '" is already in that region. Pick it from the list instead.'; return; }
-      const eventId = pickTo==='__new' ? 'ev_' + Math.random().toString(36).slice(2,8) : '';
-      const payload = {action:'moveWhSales', regionId:regId, fromLoc:src, toLoc: pickTo==='__new' ? '' : pickTo, eventId, newName, seller:pickWho,
-        subRegion: newName && $('#wmSub') ? $('#wmSub').value : '', moveId:'wm_' + Math.random().toString(36).slice(2,10), season:sn};
-      const toReg = (st.regions||[]).find(x=>x.whLoc===pickTo);
-      const to = newName || (toReg ? toReg.name + '’s warehouse' : ((st.events||[]).find(e=>e.eventId===pickTo)||{}).name) || 'there';
-      if(sn===STATE.activeSeason){
-        const ok = await commitSync(payload, 'Sales transferred to ' + to,
-          ()=>!(STATE.sales||[]).some(x=>x.location===src && (!pickWho || sellerKey(x)===pickWho)));
-        const dest = eventId || pickTo;
-        if(ok!==false && toReg) goTo('region', toReg.regionId);
-        else if(ok!==false && STATE.events.some(e=>e.eventId===dest)) goTo('event', dest);
-        return;
-      }
+      const has = loc => (st.sales||[]).some(x=>x.location===loc && (!pickWho || sellerKey(x)===pickWho));
+      const from = srcs.filter(loc=>loc!==pickTo && has(loc));
+      if(!from.length){ $('#modalErr').textContent = 'There is nothing to transfer.'; return; }
+      let eventId = pickTo==='__new' ? 'ev_' + Math.random().toString(36).slice(2,8) : '';
+      const dR = (STATE.allRegions||[]).find(x=>x.whLoc===pickTo), dE = (STATE.allEvents||[]).find(e=>e.eventId===pickTo);
+      const to = newName || (dR ? (dR.regionId===HQ_REGION ? HQ_WH_NAME : dR.name + '’s warehouse') : (dE||{}).name) || 'there';
       $('#ppSave').disabled = true;
-      try{ await post(payload); try{ localStorage.removeItem(SEASON_CACHE + sn); }catch(e){} closeModal(); toast('Sales transferred to ' + to); }
-      catch(err){ $('#ppSave').disabled = false; $('#modalErr').textContent = err.message; }
+      try{
+        for(let i = 0; i < from.length; i++){
+          const made = i > 0 && eventId;
+          await post({action:'moveWhSales', regionId:regId, fromLoc:from[i], toLoc: made ? eventId : (pickTo==='__new' ? '' : pickTo), eventId: made ? '' : eventId,
+            newName: made ? '' : newName, seller:pickWho, subRegion: newName && !made && $('#wmSub') ? $('#wmSub').value : '',
+            moveId:'wm_' + Math.random().toString(36).slice(2,10), season:sn});
+        }
+        [sn, dR && (dR.regionId===HQ_REGION ? HQ_ID : dR.seasonId)].filter(Boolean).forEach(x=>{ try{ localStorage.removeItem(SEASON_CACHE + x); }catch(e){} });
+        closeModal(); toast('Sales transferred to ' + to);
+        await pull();
+      }catch(err){ $('#ppSave').disabled = false; $('#modalErr').textContent = err.message; }
     }});
 }
 /* b426 (Gita, 16 Dec, practice): "transfer an entire region (Rishikesh) and put it in a different
