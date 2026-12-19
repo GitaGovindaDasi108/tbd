@@ -91,6 +91,12 @@ c({ action: 'sell', saleId: 'po1', location: 'ev_k', bookId: books[1].id, isPreo
     const mo = await page.evaluate(() => ({ open: !!document.querySelector('#modal .m-body'), title: (document.querySelector('#modal h3')||{}).textContent, body: (document.querySelector('#modal .m-body')||{}).textContent.slice(0,200), toast: (document.querySelector('.toast')||{}).textContent }));
     t.push([vp.tag + ': live Global Level: Sub-Warehouse in the menu and its window opens (' + JSON.stringify({ menu, ...mo }) + ')', menu && mo.open]);
     t.push([vp.tag + ': nothing spills (' + (await over()).join(', ') + ')', !(await over()).length]);
+    // b479: a sub-warehouse with no books in it
+    if (await page.evaluate(() => (STATE.holders||[]).length)) { await page.click('#xfAddSw'); await page.waitForTimeout(300); }
+    const all = await page.$$('#xfWrap [data-k^="swn:"]'), inp = all[all.length - 1];
+    if (inp) { await inp.fill('Rasika Empty ' + vp.tag); await page.click('#xfGo'); await page.waitForTimeout(1500); }
+    const emp = await page.evaluate(() => ({ made: (STATE.holders||[]).some(h => /^Rasika Empty/.test(h.name) && h.name.endsWith(String(innerWidth > 900 ? 1150 : 390))), open: !!document.querySelector('#xfWrap'), shown: document.querySelector('#overlay') ? getComputedStyle(document.querySelector('#overlay')).display + '|' + (document.querySelector('#modal h3')||{}).textContent : '', err: (document.querySelector('#modalErr')||{}).textContent }));
+    t.push([vp.tag + ': an empty sub-warehouse can be made with no books (' + JSON.stringify(emp) + ')', !!inp && emp.made && /^none/.test(emp.shown)]);
     await page.evaluate(() => closeModal());
     const hp = await page.evaluate(async () => { await post({ action: 'saveHolder', season: HQ_ID, regionId: HQ_REGION, name: 'Madhu Krishna' }); await pull();
       return stockPlaces().filter(p => p.kind === 'holder').map(p => p.name + '@' + p.regionId); });

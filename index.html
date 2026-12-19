@@ -30986,12 +30986,12 @@ function transferStockModal(opts){
       }).filter(Boolean);
       pw.innerHTML = preorderWarning(lines, ['transfer it','transfer them']);
     }
-    const ready = !!document.querySelector('#xfBody .xf-in');
+    const ready = split || !!document.querySelector('#xfBody .xf-in');   // b479: a split may make empty sub-warehouses
     const waiting = !fromCtx.fresh;
     const noHow = XF2_ON && asksTravel(kind()) && !travel;
     go.disabled = !ready || over || waiting || noHow;
     if(waiting) go.innerHTML = '<span class="spin-d"></span> Checking counts…';
-    else go.textContent = split ? 'Split the stock' : XF2_ON && travel==='travel' && asksTravel(kind()) ? (step===1 ? 'Save and Continue' : 'Transfer')
+    else go.textContent = split ? ([...document.querySelectorAll('#xfBody .xf-in')].some(i=>val(i)>0) ? 'Split the stock' : 'Add Sub-Warehouse') : XF2_ON && travel==='travel' && asksTravel(kind()) ? (step===1 ? 'Save and Continue' : 'Transfer')
       : (travel==='travel' && asksTravel(kind())) ? 'Send — in transit' : 'Transfer';
     if(XF2_ON) dropDraw();
   }
@@ -31086,6 +31086,20 @@ function transferStockModal(opts){
     const k = kind(), f = fromPick.value, t = toPick.value;
     const err = m=>{ $('#modalErr').textContent = m; };
     const ins = [...document.querySelectorAll('#xfBody .xf-in')].filter(i=>val(i)>0);
+    /* b479 (Gita, 19 Dec 14:25 IST): "I would like to add a sub-warehouse even though I have no books to put in it."
+       With no quantities, the named new sub-warehouses are simply made, empty. */
+    if(split && !ins.length && sws){
+      keepTyped();
+      const nv = key => String(typed[key] || ((document.querySelector(`#xfWrap [data-k="${key}"]`)||{}).value) || '').replace(/\s+/g,' ').trim();
+      const fresh = sws.filter(s=>!s.holderId && nv('swn:'+s.key));
+      const rid = (toPick.value||{}).regionId || (fromPick.value||{}).regionId;
+      if(fresh.length && rid){
+        for(const s of fresh) await commitSync({action:'saveHolder', regionId:rid, name:nv('swn:'+s.key), phone:nv('swp:'+s.key)}, null, null, {quiet:true});
+        closeModal(); toast(fresh.length===1 ? 'Sub-warehouse added: ' + nv('swn:'+fresh[0].key) : fresh.length + ' sub-warehouses added');
+        return;
+      }
+      if(!fresh.length) return err('Give the new sub-warehouse a name, or enter a quantity for at least one title.');
+    }
     if(!ins.length) return err('Enter a quantity for at least one title.');
     // b462: the first screen's Save and Continue opens the couriers and receivers.
     if(XF2_ON && step===1 && travel==='travel' && asksTravel(k)){ keepTyped(); step = 2; drawStep2(); return; }
