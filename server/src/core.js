@@ -263,7 +263,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
      One small setting (lowStock) holds the two lines, the people for each and the titles
      left off; it is written only when Universal saves the window. Until then: Review goes
      to the owners and Logistics Leads, Critical to them and anyone in the app named Rasika. */
-  const LOW_ON = lowOn === undefined ? true : !!lowOn;   // b482 (Gita, 19 Dec): live too   // lowOn: the tests' own switch
+  const LOW_ON = lowOn === undefined ? true : !!lowOn;   // b484 (Gita, 19 Dec): live too   // lowOn: the tests' own switch
   const LOW_DEF = { review: 250, critical: 150 };
   function lowStockCfg() {
     let c = null; try { c = JSON.parse(kv.getProp('lowStock') || 'null'); } catch (e) {}
@@ -353,7 +353,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     } finally { VIEW = null; }
   }
   let LAST_ACT = '';
-  /* b482 (Gita, 19 Dec 17:49 IST): "Practice-Only Permissions - currently needs to have only what is live in the
+  /* b484 (Gita, 19 Dec 17:49 IST): "Practice-Only Permissions - currently needs to have only what is live in the
      app. It's a space to practice what already exists. I don't want to confuse people." Someone whose every role
      is Practice Only (a trainee) gets, in the practice space, only what the live app has. */
   let LAST_TRAINEE = false;
@@ -949,7 +949,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       universal: auth.isAdmin(me), grants,
       // b458: App Developer (the owner, or the role): the App Development menu.
       appDev: !!me && auth.isDev(me),
-      trainee: isTrainee(me),   // b482: Practice Only Access sees only what is live
+      trainee: isTrainee(me),   // b484: Practice Only Access sees only what is live
       netSales: seesNet(me, mine),
       practiceOk: !practice && !!me && (auth.isAdmin(me) || permAllows(me, mine.map(g => g.role), PRACTICE_KEY, propJSON('permTable'), propJSON('permPeople'))),
       prefs: me ? auth.prefsOf(me) : {},

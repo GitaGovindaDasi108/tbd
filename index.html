@@ -3229,7 +3229,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b483</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b484</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -3484,7 +3484,7 @@ const CONFIG = Object.assign({
    — the saved state, the queue of unsent saves, the sign-in — is kept apart
    under "practice:", so practice and live can never mix. */
 const PRACTICE = /[?&]practice(=|&|$)/.test(location.search);
-/* b482 (Gita, 19 Dec 17:49 IST): "Practice-Only Permissions - currently needs to have only what is live in the app.
+/* b484 (Gita, 19 Dec 17:49 IST): "Practice-Only Permissions - currently needs to have only what is live in the app.
    It's a space to practice what already exists. I don't want to confuse people." Someone whose every role is
    Practice Only (a trainee, ME.trainee) sees in the practice space only what the live app has: the features still
    being tried in practice switch on with PRACTICE_NEW, not PRACTICE. Read from the last sign-in kept on this
@@ -5213,7 +5213,7 @@ const signedInHere = () => !SHARE_KEY && !!CONFIG.GOOGLE_CLIENT_ID && !!SESSION.
 async function loadMe(){
   if(!signedInHere()) return;
   try{ ME = (await post({action:'me'})).result; ME_CACHE.set(ME); renderAll(); }catch(e){}
-  // b482: a trainee's practice space shows only what is live; the switches are read once, as the page loads.
+  // b484: a trainee's practice space shows only what is live; the switches are read once, as the page loads.
   if(PRACTICE && ME && !!ME.trainee !== TRAINEE){
     const k = 'tbs_trainee_reload', want = ME.trainee ? '1' : '0';
     try{ if(sessionStorage.getItem(k) !== want){ sessionStorage.setItem(k, want); location.reload(); return; } }catch(e){}
@@ -6045,7 +6045,7 @@ function outboxDone(opId){ outboxSave(outboxLoad().filter(x=>x.opId!==opId)); }
    To Do" (payments owed, pre-orders to deliver, change we owe, counts to look
    into, books in transit, cash handed to you), each with Go › to its place.
    What was seen is kept on this device, so looking costs the server nothing. */
-const NOTE_ON = true;   // b482 (Gita, 19 Dec): bell and Request Stock live
+const NOTE_ON = true;   // b484 (Gita, 19 Dec): bell and Request Stock live
 let NOTES = { items:[], mail:'', push:'', at:0, busy:false, err:'' };
 const NOTE_KINDS = {
   instmon:['💳','Payment plan to monitor'],   // b468
@@ -6704,7 +6704,7 @@ function askNote(title, placeholder){   // b440: was a second askText, hidden by
    One payment (by a date) or installments (how long, how much each); the dates follow evenly. The buyer
    is emailed on each date while it is still owed, with the local contact and a link to the payment page
    (pay.html), which shows what is owed and the payment QR codes. */
-const INST_ON = true;   // b482 (Gita, 19 Dec): live
+const INST_ON = true;   // b484 (Gita, 19 Dec): live
 const instPlanOf = id => ((STATE && STATE.instPlans) || []).find(p=>p.id===id) || null;
 const payLink = pl => location.origin + location.pathname.replace(/[^/]*$/, '') + 'pay.html?' + (PRACTICE ? 'practice&' : '') + 't=' + encodeURIComponent(pl.token);
 const isoDay = d => new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0,10);
@@ -6950,7 +6950,7 @@ function receiveAsReceiver(n){
    app doesn't know, the person can choose the person who they'd like to field the request."
    A ? beside the ✕ of every window (and 🛟 in the top bar) opens a small form above what is open, so
    nothing is lost. It goes to one person, who sees it in their bell with Fulfill, Deny and Delegate. */
-const SUPPORT_ON = true;   // b482 (Gita, 19 Dec): live
+const SUPPORT_ON = true;   // b484 (Gita, 19 Dec): live
 const supportOn = () => SUPPORT_ON && !SHARE_KEY && !REIMB_KEY && signedInHere() && !!ME;
 const SUP_WHO = {owner:'The app’s owner', sender:'Whoever sent the shipment', finance:'Finance', leads:'The leads above this place', choose:'The person asks'};
 function supportCtx(t){
@@ -7035,7 +7035,7 @@ async function supportModal(ctx){
    It requires people to proceed in a very specific way. Through three fields. They cannot submit the request
    without the three fields being filled out." Screenshots go with the details. It is one call for help
    (one row), always to the app's owner, so it has the same conversation, Mark Solved and Delegate. */
-const APPUP_ON = PRACTICE;
+const APPUP_ON = PRACTICE_NEW;   // b484: trainees see only what is live
 const appUpOn = () => APPUP_ON && supportOn();
 const SN_APPUP_ROW = () => appUpOn() ? '<button type="button" class="sn-item sn-helpreq" data-act="appimprove" title="App Improvement"><span class="sn-ic">💡</span><span class="sn-t">App Improvement</span></button>' : '';
 function appImproveModal(){
@@ -7489,7 +7489,7 @@ function poSheetModal(){
     }catch(e){ $('#modalErr').textContent = e.message || String(e); }
   });
 }
-const LOW_ON = true;   // b482 (Gita, 19 Dec): live
+const LOW_ON = true;   // b484 (Gita, 19 Dec): live
 async function lowStockModal(){
   let I; try{ I = (await post({action:'lowStockInfo'})).result; }catch(e){ toast(e.message||String(e), true); return; }
   const S = { review:I.review, critical:I.critical, rev:new Set(I.reviewTo), crit:new Set(I.critTo), skip:new Set(I.titles.filter(t=>!t.watch).map(t=>t.id)) };
@@ -7567,7 +7567,7 @@ function sqRows(books){
 /* b475 (Gita, 19 Dec 12:50 IST): "Pre-orders need a 'Request Stock' function where I can
    immediately request the book from the Logistics Lead." opts = {loc, items:{bookId:qty}, note, toLL}:
    the pre-order's place, its books filled in, the Logistics Lead already chosen. */
-const STOCKREQ_PO_ON = true;   // b482 (Gita, 19 Dec): live
+const STOCKREQ_PO_ON = true;   // b484 (Gita, 19 Dec): live
 function stockReqModal(opts){
   opts = opts || {};
   const hq = isHQ() && !opts.loc;
@@ -11284,7 +11284,7 @@ function rcptChoose(file, plain, subj){
    browser no way to attach a file for you, so: where the computer's own share menu takes files (Windows, Mac),
    it opens with the PDF and WhatsApp is chosen there; otherwise the PDF is saved and WhatsApp opens on the
    buyer's chat (their phone from the sale), ready for it to be dragged in. */
-/* b482 (Gita, 19 Dec 17:44 IST: "Remove Whats App option for computers."): the 💬 WhatsApp button is gone from
+/* b484 (Gita, 19 Dec 17:44 IST: "Remove Whats App option for computers."): the 💬 WhatsApp button is gone from
    a computer's receipt; Email and Print stay, and the emailed PDF is still the picture of the receipt. */
 const RCPT_WA_ON = false;
 async function rcptWaDesk(t, btn){
@@ -11830,7 +11830,7 @@ function renderTodo(lists){
    open it with a drop-down and see whatever description I put there." Kept
    with the person's login (pref myTodo), so only they see them, on every
    page and device; oldest first, in the order added. ↶ takes a change back. */
-const MYTODO_ON = true;   // b482 (Gita, 19 Dec): live
+const MYTODO_ON = true;   // b484 (Gita, 19 Dec): live
 const mayMyTodo = () => MYTODO_ON && !!(ME && ME.email);
 const myTodos = () => (mayMyTodo() && ME.prefs && Array.isArray(ME.prefs.myTodo)) ? ME.prefs.myTodo : [];
 const MYTODO_OPEN = new Set();
@@ -13203,7 +13203,7 @@ function mixedPayHTML(){
    a payment as pending it should omit the payment type. When you mark the sale
    as paid the app should ask you for the type of payment"). It carries the
    stand-in type "Pending" until it is marked paid. */
-const PEND_TYPE_ON = true;   // b482 (Gita, 19 Dec): live
+const PEND_TYPE_ON = true;   // b484 (Gita, 19 Dec): live
 const PENDING_TYPE = 'Pending';
 /* Hide the payment type while "Payment Pending" is chosen; one amount box shows. */
 function pendTypeView(none, ptype, restore){
@@ -14795,7 +14795,7 @@ const CLOSE_CHECKS = {
 };
 /* b468 (Gita, 18 Dec 21:59 IST): "let's remove the checklist to close a region or an event or season. This
    reconcile function is replacing that." Practice first. */
-const CLOSE_CHECKS_OFF = true;   // b482 (Gita, 19 Dec): live
+const CLOSE_CHECKS_OFF = true;   // b484 (Gita, 19 Dec): live
 function closeChecklist(kind){
   if(CLOSE_CHECKS_OFF) return '';
   const list = CLOSE_CHECKS[kind] || [];
@@ -14909,7 +14909,7 @@ function reconIsOwner(loc){
   const o = reconOwner(loc || CUR_LOC);
   return !!(o && ME && String(o.email||'').toLowerCase()===String(ME.email||'').toLowerCase());
 }
-const RDY_ON = true;   // b482 (Gita, 19 Dec): live
+const RDY_ON = true;   // b484 (Gita, 19 Dec): live
 async function salesReadyGo(loc){
   const ev = (STATE.events||[]).find(e=>e.eventId===loc); if(!ev) return;
   if(!(await askSure('Tell the Regional Lead and every seller at ' + ev.name + ' that the books are ready for the sales team?', 'Tell them'))) return;
@@ -25615,7 +25615,7 @@ function contactsAll(){
   const add = (name, phone, mail) => { name = String(name||'').replace(/\s+/g,' ').trim(); phone = String(phone||'').trim();
     if(!name) return; const k = ctKey(name) + '|' + ctDigits(phone); if(seen.has(k)) return; seen.add(k); out.push({name, phone, mail:mail||''}); };
   const S = STATE || {};
-  /* b482 (Gita, 19 Dec 17:44 IST): "When they get a login and fill in information, the information they fill
+  /* b484 (Gita, 19 Dec 17:44 IST): "When they get a login and fill in information, the information they fill
      in related to their login should overwrite whatever was written in by hand before." A typed contact who
      is now one of the app's people (same name, or same phone) shows their Profile's name, phone and email;
      what their Profile leaves blank keeps what was typed. Only what is shown and filled in changes: the
@@ -25677,7 +25677,7 @@ function ctAuto(inp){
   const nm = String(inp.value||'').replace(/\s+/g,' ').trim();
   const p = nm && typeof pdirFind==='function' ? pdirFind(nm) : null;
   const c = nm && CONTACTS_ON ? contactsAll().find(x=>x.name===nm || (p && pdirKey(x.name)===pdirKey(nm))) : null;
-  // b482: their Profile first; what it leaves blank, from what was typed for them before.
+  // b484: their Profile first; what it leaves blank, from what was typed for them before.
   const known = p || c, vals = {phone:(p && p.phone) || (c && c.phone) || '', email:(p && p.mail) || (c && c.mail) || ''};
   const P = ctPairs(inp);
   ['phone','email'].forEach(role=>{
@@ -26371,7 +26371,7 @@ function parseStockList(text, books){
    able to figure it out), Language, Amount. There should be able to be dashes, or small typos…" Each line is read
    for a number, a language and a title, each matched loosely (spelling slips, dashes, bullets, any order). No
    language means English. Nothing is put in the table until the review ("Does this look like…?") approves it. */
-const LIST_LOOSE_ON = PRACTICE;
+const LIST_LOOSE_ON = PRACTICE_NEW;
 const LOOSE_HINT = `<div class="hint">One line per title: the title, its language and the number, in any order, for example
   <b>Bhagavad Gita - Russian - 12</b>. Spelling slips and dashes are fine, and no language means English. You check every line before anything is used. Or upload a CSV file.</div>`;
 function looseLev(a, b){
@@ -26522,10 +26522,10 @@ function placesWithNewSw(places){
       loc:'newsw:' + p.regionId, name:'＋ New sub-warehouse'}); }
   return places;
 }
-const SW_XF_NEW_ON = PRACTICE;   // b482: "＋ New sub-warehouse" in Transfer To too
-const XF_ALL_SW_ON = PRACTICE;   // b482: "Transfer everything" asks "Which Sub-Warehouse?"
-const LANG_EN_ON = PRACTICE;     // b482: a title chosen in Add Stock starts in English
-const STOCK_COMPACT_ON = PRACTICE;   // b482: Add Stock and Transfer take less room
+const SW_XF_NEW_ON = PRACTICE_NEW;   // b482: "＋ New sub-warehouse" in Transfer To too
+const XF_ALL_SW_ON = PRACTICE_NEW;   // b482: "Transfer everything" asks "Which Sub-Warehouse?"
+const LANG_EN_ON = PRACTICE_NEW;     // b482: a title chosen in Add Stock starts in English
+const STOCK_COMPACT_ON = PRACTICE_NEW;   // b482: Add Stock and Transfer take less room
 const SUBTRACT_WARNING = 'Subtracting is only for correcting a data entry mistake. '
   + 'If you are moving books, please use “Transfer Existing Stock” instead of subtracting '
   + 'here or lowering the stock numbers by hand.';

@@ -1,4 +1,4 @@
-/* b482 (Gita, 19 Dec 2026): "There is now a new column on the sheet that says how the person paid.
+/* b484 (Gita, 19 Dec 2026): "There is now a new column on the sheet that says how the person paid.
    Can you have the integration add this information to their data?" The pre-order sheet's
    "how they paid" column becomes the pre-order's payment type. */
 const m = require(__dirname + '/mini.js');

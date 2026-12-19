@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b483';
+var SERVER_BUILD = 'b484';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -13712,7 +13712,7 @@ function poCols_(header) {
     ['qty', /number of books|how many|quantity|^qty|no\.? of books|copies/],
     ['handed', /handed|picked up|collected|delivered|received/],
     ['city', /city|pick ?up|location|where/],
-    /* b482 (Gita, 19 Dec 17:44 IST): "There is now a new column on the sheet that says how the person paid."
+    /* b484 (Gita, 19 Dec 17:44 IST): "There is now a new column on the sheet that says how the person paid."
        Read before the yes/No payment column, so a heading like "Payment method" is not taken for it. */
     ['how', /how.*\bpa(y|id)|pa(y|id) (by|via|with|through|using)|payment (method|type|mode)|(mode|method|type) of payment/],
     ['pay', /pay|paid/],
@@ -13842,7 +13842,7 @@ function poSheetPlan_(cfg, p) {
     var appHanded = legs.every(isDelivered_);
     if (changed('y') && r.y !== appPaid) d.push(r.y ? 'paid' : 'unpaid');
     if (changed('h') && r.h !== appHanded) d.push(r.h ? 'deliver' : 'undeliver');
-    /* b482: how it was paid, from the sheet. Its first visit since the column came only fills in "Unknown";
+    /* b484: how it was paid, from the sheet. Its first visit since the column came only fills in "Unknown";
        after that, a change in the sheet changes the pre-order. */
     if (changed('t') && r.t && poTypeLegs_(legs, r.t, !was || was.t === undefined).length) d.push('paytype');
     if (d.length) ops.push({ op: 'update', base: base, r: r, what: d });
@@ -13868,7 +13868,7 @@ function poSheetPlan_(cfg, p) {
   return { ops: ops, back: back, warn: warn };
 }
 
-/** The paid, one-payment legs whose payment type the sheet's would change (b482). */
+/** The paid, one-payment legs whose payment type the sheet's would change (b484). */
 function poTypeLegs_(legs, t, unknownOnly) {
   return legs.filter(function (x) {
     return !pendingFlag_(x) && !String(x.p2type || '') && String(x.p1type || '') !== t &&
