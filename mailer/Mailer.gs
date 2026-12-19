@@ -1,5 +1,5 @@
 /* ============================================================
-   Transcendental Book Sales — the notification emails (b385)
+   Transcendental Book Sales — the notification emails (b385; b472 receipt PDFs)
    ------------------------------------------------------------
    This small script lives in its OWN Apps Script project, in the
    Google account the emails should come from (not the account
@@ -30,7 +30,11 @@ function sendQueuedEmails() {
   var d = JSON.parse(resp.getContentText());
   if (!d.ok) throw new Error('The app\'s server said: ' + (d.error || 'refused'));
   (d.result || []).forEach(function (m) {
-    try { MailApp.sendEmail({ to: m.to, subject: m.subject, body: m.body, name: 'Transcendental Book Sales' }); }
+    // b472: a receipt's PDF is attached (Gita: "The receipt email should contain a PDF of the receipt").
+    var mail = { to: m.to, subject: m.subject, body: m.body, name: 'Transcendental Book Sales' };
+    try { if (m.pdf && m.pdf.b64) mail.attachments = [Utilities.newBlob(Utilities.base64Decode(m.pdf.b64), 'application/pdf', m.pdf.name || 'Receipt.pdf')]; }
+    catch (e) { console.log('receipt PDF for ' + m.to + ': ' + e); }
+    try { MailApp.sendEmail(mail); }
     catch (e) { console.log('Could not email ' + m.to + ': ' + e); }
   });
 }

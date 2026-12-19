@@ -387,6 +387,7 @@ tr.cbr-sub td{color:var(--muted)}
 .dr-switch input{width:16px;height:16px;margin:0}
 main{transition:opacity .16s ease}
 html.nav-jump main{opacity:0;transition:none}
+.closed-note .cn-reopen{margin-top:8px}
 .sp-or{text-align:center;color:var(--muted,#7a6f66);font-size:12px;margin:8px 0}
 .sp-same{width:100%;white-space:normal;text-align:center}
 .exp-grp-h{font-size:12px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--muted);margin:10px 0 4px}
@@ -1024,6 +1025,12 @@ body.busy #busyBar{opacity:1}
 .qr-img{width:100%;max-width:230px;height:auto;border-radius:8px;display:block;margin:0 auto 8px}
 .qr-line{font-size:12px;color:var(--muted);word-break:break-all;line-height:1.5}
 .bx-row{border:1px solid var(--line-d);border-radius:10px;padding:8px 10px;margin-bottom:10px;background:var(--paper)}
+/* b472: own packing scheme or a suggested one. */
+.bx-mode{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.bx-sug{border:1px solid var(--line-d);border-radius:10px;padding:8px 10px;margin-bottom:10px;background:var(--paper)}
+.bx-sline{display:grid;grid-template-columns:minmax(0,1fr) 76px;gap:8px;align-items:center;margin-bottom:6px}
+.bx-sname{min-width:0;overflow-wrap:anywhere}
+.bx-sline input{box-sizing:border-box;width:100%;height:36px}
 .bx-top{display:flex;align-items:center;gap:8px;margin-bottom:6px}
 .bx-top select{flex:1;min-width:0}
 .bx-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
@@ -2067,6 +2074,15 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .pm-now{display:inline-block;margin-left:4px;padding:0 6px;border-radius:8px;background:#E3F1E6;color:#2F6B3A;font-size:11px;font-weight:600;white-space:nowrap}
 .pm-changed .pm-sel{background:#FFF1C9;border-color:#E2B33F}
 .pm-person{min-width:420px} .pm-base{color:var(--muted)}
+/* b472: titles only, wider (Gita: "The Permissions table is unreadable"). */
+.modal.wide.pm-modal{max-width:min(1500px,96vw)}
+@media (min-width:900px){ .modal.wide.pm-modal{max-width:min(1500px,calc(100vw - 150px))} }
+.pm-level{min-width:1580px;table-layout:fixed}
+.pm-level th{text-transform:none;letter-spacing:0;font-size:11.5px;font-weight:700;color:var(--ink);line-height:1.25;vertical-align:bottom;padding:6px 4px;width:102px;white-space:normal;z-index:2}
+.pm-level th.pm-cap,.pm-level td.pm-cap{width:240px;position:sticky;left:0;background:var(--paper);z-index:1}
+.pm-level th.pm-cap{z-index:3}
+.pm-level td{padding:3px 4px}
+.pm-level .pm-sel{font-size:12px;padding:4px 4px}
 .view-tg{border:1px solid var(--line-d);background:var(--paper);color:var(--muted);border-radius:7px;font-size:13px;line-height:1;
   padding:4px 7px;cursor:pointer;margin-left:6px;vertical-align:middle}
 .view-tg:hover{color:var(--plum);border-color:var(--plum)}
@@ -2445,7 +2461,10 @@ body.has-va{padding-top:44px}
    at the bottom however long their labels are. */
 .sure-ov .modal.sup-m{max-width:480px}.sure-ov .sup-m .m-body{white-space:normal}
 .sup-m .row2{align-items:end}
-.sn-item.sn-helpreq{padding-left:22px;font-size:13px}
+/* b472 (Gita, 19 Dec 03:48 IST: "The SOS button is oddly positioned when the menu is collapsed"): indented only
+   while the menu is open; folded, its 🆘 sits in the same column as every other icon. */
+.sn-item.sn-helpreq{font-size:13px}
+body.sn-open .sn-item.sn-helpreq{padding-left:22px}
 .hr-list{display:flex;flex-direction:column;gap:6px}
 .nt-li.nt-li-here{background:#EAF2F9;border-radius:6px;box-shadow:0 0 0 2px #1F5F8B inset;padding:4px 6px}.cv-rows{display:grid;gap:6px;margin-bottom:6px}.cv-blk:not(.cv-folded) ~ .cv-blk:not(.cv-folded){border-top:1px solid var(--line);margin-top:10px;padding-top:8px}.cv-blk.cv-folded{display:none}.cv-bh{display:flex;align-items:center;justify-content:space-between;gap:8px}.cv-row .cv-rm{flex:0 0 auto}.sure-ov .modal{max-width:380px}.sure-ov .m-body{white-space:pre-line}
 .modal{background:var(--paper);border-radius:16px;max-width:480px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.35);
@@ -3137,6 +3156,8 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
 .ppl-role{font-size:13px;display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px}
 .ppl-role.off{opacity:.62}
 .ppl-tag{display:inline-block;font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:9px;background:var(--paper2);border:1px solid var(--line-d);color:var(--muted);margin-left:4px}
+.ppl-tag.ppl-po{background:#FFF3C4;border-color:#E2C766;color:#7A5A12}
+.ppl-potick{margin:2px 0 10px}
 .ppl-x{border:0;background:none;color:var(--clay);cursor:pointer;font-size:13px;padding:0 4px}
 .ppl-more{align-self:flex-start;margin-top:2px}
 .ppl-form{display:flex;flex-direction:column;gap:6px}
@@ -3167,7 +3188,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b471</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b472</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -3289,6 +3310,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
         <button class="btn btn-ghost btn-xs tl-btn tl-split no-edit" data-act="splitwh" hidden title="Split this warehouse's stock into sub-warehouses, each kept by a devotee">+ Sub-Warehouse</button>
         <button class="btn btn-gold btn-sm qr-btn" data-act="qr">📱 Digital Payment QRs</button>
         <button class="btn btn-ghost btn-xs tl-btn tl-recon no-edit" data-act="reconcile" hidden title="Count the books and money here">🧮 Reconcile</button>
+        <button class="btn btn-ghost btn-xs tl-btn tl-ready no-edit" data-act="salesready" hidden title="Tell the Regional Lead and the sellers the books here are ready">✅ Ready for Sales Team</button>
         <button class="btn btn-gold btn-sm sec-rep" data-act="report" data-part="inventory"
           title="Copy the shelf for WhatsApp">📋</button></h2>
       <div class="body"><div class="inv-filter no-edit" id="invFilter" hidden></div><div class="inv-grid" id="invGrid"></div><div id="invMulti"></div></div>
@@ -4861,7 +4883,29 @@ function hideMoney(){ return !!(STATE && STATE.hideMoney); }
    never money and no selling. The server enforces it; the page just doesn't offer it. */
 function invOnly(){ return !!(STATE && STATE.inventoryOnly); }
 /* b368: a season's page has no shelf (so no heading to hold Transfer Existing Stock): there it stays in the menu. */
-const xferInMenu = () => !!STATE && CUR_LEVEL==='season' && !isHQ();
+/* b472 (Gita, 19 Dec 03:48 IST): "The Transfer Stock button should be in the same place everywhere, never in the
+   menu: in the first section of the page, whatever that is." One button, moved into the heading of the first
+   section showing (xfFirstPlace); the season page's menu row goes. Practice first. */
+const XF_FIRST_ON = PRACTICE;
+const xferInMenu = () => !XF_FIRST_ON && !!STATE && CUR_LEVEL==='season' && !isHQ();
+function xfFirstPlace(){
+  if(!XF_FIRST_ON) return;
+  const old = [...document.querySelectorAll('#invHeading .tl-btn[data-act="xfer"], .wo-xfer')];
+  old.forEach(b=>{ if(b.id!=='xfFirst') b.hidden = true; });
+  let btn = document.getElementById('xfFirst');
+  if(!btn){ btn = document.createElement('button'); btn.type = 'button'; btn.id = 'xfFirst';
+    btn.className = 'btn btn-ghost btn-xs tl-btn no-edit xf-first'; btn.dataset.act = 'xfer';
+    btn.title = 'Move books from one place to another'; btn.textContent = '⇄ Transfer Stock'; }
+  const on = !!STATE && mayXfer() && !isClosedHere();
+  const first = on ? [...document.querySelectorAll('main section.panel')].find(x=>!x.hidden && x.offsetParent && x.querySelector('h2')) : null;
+  if(!first){ btn.hidden = true; return; }
+  const h = first.querySelector('h2'), hint = [...h.children].find(c=>c.classList.contains('hint'));
+  const after = hint || h.firstChild;
+  // Only moved when it has to be: the page stays still (Gita's no-twitch rule).
+  if(btn.parentNode!==h || btn.previousSibling!==after){ if(after && after.nextSibling) h.insertBefore(btn, after.nextSibling); else h.appendChild(btn);
+    h.insertBefore(document.createTextNode(' '), btn); }
+  btn.hidden = false;
+}
 const mayXfer = () => !!STATE && !isSeller() && (isAdmin() || STATE.role==='coordinator' || invOnly());
 const INV_MENU_BASE = new Set(['stockreq','xfer','xferlog','stockreport','stockorder','reconcile','splitwh','whoami']);
 // b464: Logistics also adds and subtracts stock, and sees Books in Transit and the help pages.
@@ -5029,6 +5073,13 @@ async function signedIn(resp){
        Said kindly, not as an error; the Google button stays, to try again
        once approved. */
     const r = e.reply || {};
+    // b472: Practice Only Access, at the real app's door: a link to the practice space.
+    if(r.practiceOnly){
+      err.className = 'signin-note';
+      err.innerHTML = 'You have <b>Practice Only Access</b>, so you can use the practice space but not the real app. '
+        + `<a class="btn btn-primary btn-sm" href="${esc(practiceLink(true))}">Open the practice space</a>`;
+      return;
+    }
     if(r.pending || r.declined){
       err.className = 'signin-note';
       err.textContent = r.pending
@@ -5133,7 +5184,7 @@ function grantStatus(g){
   if(!g.usable) return 'starts with the next update';
   return '';
 }
-const grantLine = g => `<b>${esc(g.roleName)}</b> · ${esc(g.place)}`;
+const grantLine = g => `<b>${esc(g.roleName)}</b> · ${esc(g.place)}${g.practiceOnly ? ' <span class="ppl-tag ppl-po">🧪 Practice only</span>' : ''}`;
 
 /* None of their roles can be used yet: say so plainly, with each role and why. */
 function showNoAccess(me){
@@ -5238,6 +5289,8 @@ const PERM_WORD = {y:'Can', o:'Own only', v:'View', n:'No'};
 async function permissionsModal(){
   openModal(`${mHead('Permissions')}<div class="m-body"><div class="df-loading">Loading…</div></div>
     <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Close</button></div>`, true);
+  /* b472 (Gita, 19 Dec 03:48 IST): "The Permissions table is unreadable" → role titles only, wider window. */
+  $('#modal').classList.add('pm-modal');
   let d;
   try{ d = (await post({action:'permGet'})).result; }
   catch(err){ const b=$('#modal .m-body'); if(b) b.innerHTML = `<div class="err">${esc(err.message)}</div>`; return; }
@@ -5258,11 +5311,11 @@ async function permissionsModal(){
     + (liveOnly(c) ? '<div class="muted-note">Set this in the live app.</div>' : '');
   function draw(){
     const body = $('#modal .m-body'); if(!body) return;
-    const levelHTML = `<div class="pm-wrap"><table class="pm-table"><thead><tr><th></th>${d.roles.map(r=>`<th title="${esc(d.names[r])}">${esc(r)}</th>`).join('')}</tr></thead>
+    const levelHTML = `<div class="pm-wrap"><table class="pm-table pm-level"><thead><tr><th class="pm-cap"></th>${d.roles.map(r=>`<th>${esc(d.names[r])}</th>`).join('')}</tr></thead>
       <tbody>${groups.map(g=>`<tr class="pm-grp"><td colspan="${d.roles.length+1}">${esc(g)}</td></tr>` + d.caps.filter(c=>c.group===g).map(c=>`<tr><td class="pm-cap">${capLabel(c)}</td>${
         d.roles.map(r=>{ const v = val(c.key, r), changed = v !== d.defaults[c.key][r];
           return `<td class="${changed?'pm-changed':''}">${sel('pm-lv', v, `data-cap="${c.key}" data-role="${r}" title="${esc(d.names[r])}: ${esc(c.label)}"${liveOnly(c)?' disabled':''}`)}</td>`; }).join('')}</tr>`).join('')).join('')}</tbody></table></div>
-      <div class="hint">${d.roles.map(r=>`<b>${esc(r)}</b> ${esc(d.names[r])}`).join(' · ')}. A highlighted box differs from the standard table.</div>`;
+      <div class="hint">A highlighted box differs from the standard table.</div>`;
     const person = d.persons.find(x=>x.email===who);
     const mine = ppl[who] || {};
     const personHTML = d.persons.length ? `<div class="field"><label>Person</label><select id="pmWho">${d.persons.map(x=>
@@ -5323,7 +5376,7 @@ function drawPeople(L, keepForm){
   const body = $('#modal .m-body'); if(!body) return;
   const gives = (L.choices||[]).length > 0;
   const form = keepForm ? {email:($('#pplEmail')||{}).value||'', name:($('#pplName')||{}).value||'',
-    role:($('#pplRole')||{}).value||'', place:($('#pplPlace')||{}).value||''} : null;
+    role:($('#pplRole')||{}).value||'', place:($('#pplPlace')||{}).value||'', po:!!($('#pplPO')||{}).checked} : null;
   const when = s => { try{ return new Date(s).toLocaleDateString(LOCALE, {day:'numeric', month:'short'}); }catch(e){ return ''; } };
   const who = (name, email) => `<b>${esc(name || email)}</b>${name && name!==email ? ` <span class="muted-note">${esc(email)}</span>` : ''}`;
   body.innerHTML = `
@@ -5353,6 +5406,7 @@ function drawPeople(L, keepForm){
           <div class="field"><label>Role</label><select id="pplRole">${L.choices.map(c=>`<option value="${esc(c.role)}">${esc(c.name)}</option>`).join('')}</select></div>
           <div class="field"><label>Where</label><select id="pplPlace"></select></div>
         </div>
+        ${PRACTICE ? '' : `<label class="ch-tick ppl-potick"><input type="checkbox" id="pplPO"> <span><b>Practice only</b> — for trainees: this role works in the practice space only, never in the real app</span></label>`}
         <button type="button" class="btn btn-primary" id="pplAdd">Give this role</button>
         <div class="hint">They sign in with that Google account and land in their role. A role ends by itself when its place closes.</div>
       </div>` : ''}
@@ -5373,10 +5427,11 @@ function drawPeople(L, keepForm){
     $('#pplRole').value = L.choices[L.choices.length-1].role;
     if(form && form.role) $('#pplRole').value = form.role;
     fillPlaces();
-    if(form){ $('#pplEmail').value=form.email; $('#pplName').value=form.name; if(form.place) $('#pplPlace').value=form.place; }
+    if(form){ $('#pplEmail').value=form.email; $('#pplName').value=form.name; if(form.place) $('#pplPlace').value=form.place; if($('#pplPO')) $('#pplPO').checked = form.po; }
     $('#pplRole').addEventListener('change', fillPlaces);
     $('#pplAdd').addEventListener('click', ()=>peopleDo({action:'peopleAdd', email:$('#pplEmail').value.trim(),
-      name:$('#pplName').value.trim(), role:$('#pplRole').value, placeId:$('#pplPlace').value}, 'Role given'));
+      name:$('#pplName').value.trim(), role:$('#pplRole').value, placeId:$('#pplPlace').value, practiceOnly:!!($('#pplPO')||{}).checked},
+      ($('#pplPO')||{}).checked ? 'Practice-only role given' : 'Role given'));
   }
   body.querySelectorAll('[data-ppl]').forEach(b=>b.addEventListener('click', ()=>{
     const k = b.dataset.ppl;
@@ -5937,7 +5992,7 @@ const NOTE_KINDS = {
   pay:['💰','Payments owed'], pre:['📘','Pre-orders to deliver'], change:['🪙','Change we owe'], count:['🔢','Counts to look into'],
   transit:['🚚','Books in transit'], cash:['💵','Cash handed to you'],
   receive:['📥','Books for you to receive'], support:['🛟','Call for help'],        // b455
-  inst:['📅','Installments to collect'], cashflag:['⚠️','Cash that does not match'],                   // b460
+  inst:['📅','Installments to collect'], cashflag:['⚠️','Cash that does not match'], ready:['✅','Ready for the sales team'],                   // b460
   lowcrit:['🔴','Critical low stock'], lowrev:['🟠','Review stock']                   // b459
 };
 const noteOn = () => NOTE_ON && !SHARE_KEY && !REIMB_KEY && signedInHere() && !!ME;
@@ -6138,6 +6193,20 @@ function reqsDelegated(){
     out.push({icon:'💳', text:'Payment plan for ' + (s.name || 'a buyer'), meta:'Delegated to ' + (p.contact || 'someone')}); });
   return out;
 }
+/* b472 (Gita, 19 Dec 03:48 IST): "When an inventory lead records stock being sent, they get an active
+   notification: 'You sent stock to RECEIVER.' When the receiver clicks 'Received', it moves to the Resolved tab."
+   Built from the batches they sent (sentById); a batch that has arrived is resolved. */
+function sentByMe(){
+  const me = String((ME && ME.email) || '').toLowerCase(); if(!me || !STATE) return [];
+  const n = x => Object.values(x.manifest||{}).reduce((t,q)=>t+(Number(q)||0), 0);
+  return (STATE.shipments||[]).filter(x=>x && String(x.sentById||'').toLowerCase()===me).map(x=>{
+    const to = x.toLoc || (regionById(x.toRegion)||{}).whLoc || '', who = x.receiver || locName(to) || 'the receiver', k = n(x);
+    const done = x.status==='ARRIVED';
+    return { id:x.shipId, done, at: new Date((done && x.arrivedAt) || x.createdAt || 0).getTime() || 0,
+      html:`<div class="nt-li nt-rq-done nt-sent"><span class="nt-ic" aria-hidden="true">🚚</span><span class="nt-main"><span class="nt-text">You sent stock to ${esc(who)}.</span>
+        <span class="nt-meta">${k ? k + (k===1?' book':' books') + ' · ' : ''}${esc(locName(to) || '')}${x.createdAt ? ' · ' + esc(noteWhen(new Date(x.createdAt).getTime())) : ''}${done ? ' · <span class="st-done">Received</span>' : ''}</span></span></div>` };
+  });
+}
 function reqTabsHTML(reqs, fresh, mode){
   const help = mode==='help', key = help ? 'hpTab' : 'rqTab';
   const tab = RQ_TABS.some(t=>t[0]===NOTES[key]) ? NOTES[key] : 'active';
@@ -6145,15 +6214,17 @@ function reqTabsHTML(reqs, fresh, mode){
   const done = help ? [] : reqsAskedDone(), helpDone = hall.filter(r=>r.side!=='asker' && hrTabOf(r)==='resolved'), passed = hall.filter(r=>hrTabOf(r)==='delegated');
   // b468: stock requests and payment plans you delegated (open ones; answered ones are under Resolved).
   const rqDel = help ? [] : reqsDelegated();
-  const n = {active: reqs.length, resolved: done.length + helpDone.length, delegated: passed.length + rqDel.length};
+  const sent = help ? [] : sentByMe(), sentOpen = sent.filter(x=>!x.done), sentDone = sent.filter(x=>x.done);
+  const n = {active: reqs.length + sentOpen.length, resolved: done.length + helpDone.length + sentDone.length, delegated: passed.length + rqDel.length};
   const loading = help && tab!=='active' && supportOn() && !HELPR.data;
   const looking = '<div class="hint sp-loading"><span class="spin-d"></span> Looking…</div>';
   let list = '';
-  if(tab==='active') list = reqs.map(x=>noteItemHTML(x, fresh)).join('') || `<div class="cash-empty">${help ? 'No one has asked you for help.' : 'Nothing has been asked of you.'}</div>`;
+  if(tab==='active') list = reqs.map(x=>noteItemHTML(x, fresh)).join('') + sentOpen.sort((a,b)=>b.at-a.at).map(x=>x.html).join('') || `<div class="cash-empty">${help ? 'No one has asked you for help.' : 'Nothing has been asked of you.'}</div>`;
   else if(tab==='resolved'){
     const rows = done.map(d=>({at:d.at, html:`<div class="nt-li nt-rq-done"><span class="nt-ic" aria-hidden="true">📦</span><span class="nt-main"><span class="nt-text">${esc(d.by)} requested ${d.books ? d.books + (d.books===1?' Book':' Books') : 'more books'}</span>
         <span class="nt-meta">${esc(stockReqLine(d.r).replace(/<br>/g,' · ').replace(/<[^>]+>/g,''))}${d.at?' · '+esc(noteWhen(d.at)):''} · <span class="st-${esc(d.status)}">${esc(STREQ_WORDS[d.status]||d.status)}</span></span></span></div>`}))
       .concat(helpDone.map(r=>({at:r.answeredAt||r.at, html:helpReqItemHTML(r, false, false)})))
+      .concat(sentDone.map(x=>({at:x.at, html:x.html})))
       .sort((a,b)=>b.at-a.at);
     list = rows.map(x=>x.html).join('') || (loading ? looking : '<div class="cash-empty">Nothing resolved yet.</div>');
   }else list = rqDel.map(d=>`<div class="nt-li nt-rq-done"><span class="nt-ic" aria-hidden="true">${d.icon}</span><span class="nt-main"><span class="nt-text">${esc(d.text)}</span>
@@ -6175,7 +6246,7 @@ function bellBodyDraw(){
   const loading = !NOTES.at && !NOTES.err;
   body.innerHTML = (NOTES.err ? `<div class="err">${esc(NOTES.err)}</div>` : '') + (loading ? '<div class="hint sp-loading"><span class="spin-d"></span> Looking…</div>' :
     (alerts.length || (NOTES.lowOff||[]).length ? sec('Stock alerts', alerts.length, lowTabsHTML(alerts, fresh), '', alerts.some(n=>fresh.has(n.key))) : '')
-    + sec('Requests for you', stockRq.length, reqTabsHTML(stockRq, fresh, 'req'), '', stockRq.some(n=>fresh.has(n.key)))
+    + sec('Requests for you', stockRq.length + sentByMe().filter(x=>!x.done).length, reqTabsHTML(stockRq, fresh, 'req'), '', stockRq.some(n=>fresh.has(n.key)))
     + (supportOn() || helpRq.length ? sec('Help', helpRq.length, reqTabsHTML(helpRq, fresh, 'help'), '', helpRq.some(n=>fresh.has(n.key))) : '')
     + sec('On your To Do', todo.length, noteTodoHTML(todo, fresh), 'Your To Do is clear.', todo.some(n=>fresh.has(n.key)))
     + myReqsHTML(fresh))
@@ -6268,9 +6339,23 @@ function notifRedraw(){
 function notifModal(){
   if(!noteOn()) return;
   openModal(`${mHead('Notifications')}<div class="m-body"><div class="hint">How you hear about what is new. Everything also shows in the 🔔.</div>
-      <div id="nfBox"></div><div class="err" id="modalErr"></div></div>
+      <div id="nfBox"></div>
+      <div class="nt-acts nf-mailtest"><button type="button" class="btn btn-ghost btn-sm" id="nfMailTest">✉️ Send me a test email</button></div>
+      <div class="hint" id="nfMailOut" hidden></div><div class="err" id="modalErr"></div></div>
     <div class="m-foot"><button class="btn btn-primary" onclick="closeModal()">Done</button></div>`);
   notifRedraw(); pushCheck();
+  /* b472 (Gita, 19 Dec 03:48 IST: "I still did not get the test emails"): one test email, now, and where it went. */
+  $('#nfMailTest').addEventListener('click', async ()=>{
+    const b = $('#nfMailTest'), out = $('#nfMailOut'); b.disabled = true;
+    try{
+      const r = (await post({action:'mailTest'})).result || {};
+      const ago = r.takenAt ? Math.round((Date.now() - r.takenAt)/60000) : null;
+      out.hidden = false;
+      out.innerHTML = `Sent to <b>${esc(r.to||'')}</b>. It should arrive within a minute or two. If it does not, look in Spam and Promotions.`
+        + (ago!==null ? ` The mailer last collected emails ${ago < 1 ? 'less than a minute' : ago + ' minute' + (ago===1?'':'s')} ago.` : '');
+    }catch(e){ const er = $('#modalErr'); if(er) er.textContent = e.message; }
+    b.disabled = false;
+  });
 }
 function sigModal(){
   if(!ME || !RCPT_ON) return;
@@ -7867,6 +7952,7 @@ function renderAll(){
   document.body.classList.toggle('is-u', !!(STATE && isAdmin()));
   setTimeout(sectionViews, 0);
   setTimeout(arrangeUI, 0);
+  setTimeout(()=>{ try{ xfFirstPlace(); }catch(e){} }, 0);
   if(!STATE) return;
   // Whatever wording you have rewritten is put in place after every redraw.
   setTimeout(()=>{ try{ applyLabels(); }catch(e){} }, 0);
@@ -7926,7 +8012,7 @@ function renderAll(){
   if(hq && STATE.everywhere && HQ_TODO_ON){ const ev = STATE.everywhere; withRollup(()=>renderHqTodo(ev)); }
   if(hq && HQ_SUMMARY_ONLY) hqSummaryOrder();
   /* b462 (Gita 18 Dec): "There should be a transfer stock button on the 'warehouse overview' in global". */
-  { const b = $('#hqWhPanel .wo-xfer'); if(b) b.hidden = !(WO_XFER_ON && isHQ() && mayXfer()); }
+  { const b = $('#hqWhPanel .wo-xfer'); if(b) b.hidden = !(WO_XFER_ON && !XF_FIRST_ON && isHQ() && mayXfer()); }
   if(hq && STATE.everywhere) withRollup(()=>{
     renderTitleList('#hqTitleList');
     renderCollectionsByRegion('#hqCollBy');
@@ -8405,7 +8491,9 @@ function renderTabs(){
         ? (CLOSED_NOTES_ON ? 'Records stay visible. Pre-orders, delivered or not, can still be edited; other sales and money can’t change until it is reopened, but their names, phones and notes still can (Edit).'
                     : 'Records stay visible. Pre-orders, delivered or not, can still be edited; nothing else can change until it is reopened.')
         : (CLOSED_NOTES_ON ? 'Anything still pending (payments owed, change owed, pre-orders) and delivered pre-orders can still be edited, delivered or marked received; other sales keep only their names, phones and notes editable. It becomes fully closed once nothing is outstanding.'
-                    : 'Anything still pending (payments owed, change owed, pre-orders) and delivered pre-orders can still be edited, delivered or marked received. It becomes fully closed once nothing is outstanding.')}</span></div>`;
+                    : 'Anything still pending (payments owed, change owed, pre-orders) and delivered pre-orders can still be edited, delivered or marked received. It becomes fully closed once nothing is outstanding.')}</span>${
+        /* b472 (Gita 19 Dec: "If the app auto-closes a region, there needs to be a way to re-open it."): right here. */
+        isAdmin() ? `<button type="button" class="btn btn-ghost btn-sm cn-reopen" data-act="reopenhere">↺ Reopen ${CUR_LEVEL==='event' ? 'Event' : 'Region'}</button>` : ''}</div>`;
   }
   $('#locTabs').innerHTML=h;
 
@@ -8899,7 +8987,7 @@ function renderSideNav(fams){
      books and counts the money. */
   /* b467 (Gita): "+ Sub-Warehouse" moves from the Inventory heading into Location Admin, at every level. */
   if(SW_ANY_ON && STATE && mayXfer() && !byKey.splitwh) byKey.splitwh = `<button class="btn" data-act="splitwh">＋ Sub-Warehouse</button>`;
-  if(RECON_ON && (CUR_LEVEL==='event' || (CUR_LEVEL==='region' && CUR_LOC)) && STATE && !byKey.reconcile) byKey.reconcile = `<button class="btn" data-act="reconcile">🧮 Reconcile</button>`;
+  if(RECON_ON && (CUR_LEVEL==='event' || (CUR_LEVEL==='region' && CUR_LOC)) && STATE && maySeeRecon(CUR_LOC) && !byKey.reconcile) byKey.reconcile = `<button class="btn" data-act="reconcile">🧮 Reconcile</button>`;
   // Transfer Sales to an Event (b324, practice): Universal, under Advanced, at every level.
   // Prominent Currency (b377): any Lead, for their own screen.
   // Request More Stock (b382, practice): at an event or a region's warehouse, asking up.
@@ -9748,10 +9836,10 @@ function renderInventory(){
   /* b368 (Gita, 7 Dec): Transfer Existing Stock sits here, where the Transfer log
      was; the log went into the menu (Books), as it is used less often. Shown to
      whoever may move books: Universal and All Sales, region coordinators, Inventory. */
-  { const tl = $('#invHeading .tl-btn'); if(tl) tl.hidden = !mayXfer(); }
+  { const tl = $('#invHeading .tl-btn:not(#xfFirst)'); if(tl) tl.hidden = !mayXfer() || XF_FIRST_ON; }
   /* b431 (Gita, 16 Dec 23:51 IST): "Make the transfer existing stock button say 'Transfer Stock', make the
      'Digital Payment QRs' button say 'Payment QRs'". Practice first. */
-  if(BTN430_ON){ const tl = $('#invHeading .tl-btn[data-act="xfer"]'), qb = $('#invHeading .qr-btn');
+  if(BTN430_ON){ const tl = $('#invHeading .tl-btn[data-act="xfer"]:not(#xfFirst)'), qb = $('#invHeading .qr-btn');
     if(tl && /Existing/.test(tl.textContent)) tl.textContent = '⇄ Transfer Stock';
     if(qb && /Digital/.test(qb.textContent)) qb.textContent = '📱 Payment QRs'; }
   /* b428 (Gita, 16 Dec): "put a button on the warehouse itself at the regional level, Add Multiple
@@ -9759,7 +9847,10 @@ function renderInventory(){
   { const sp = $('#invHeading .tl-split'); if(sp) sp.hidden = true; }   // b467: in Location Admin now
   /* b468 (Gita, 18 Dec 21:59 IST): "the reconcile event/region button needs to be on the page itself. In the top of
      event inventory or regional inventory, to the right of QR payments. (You can also reconcile a region.)" */
-  { const rb = $('#invHeading .tl-recon'); if(rb) rb.hidden = !(RECON_ON && STATE && !isHQ() && (CUR_LEVEL==='event' || (CUR_LEVEL==='region' && CUR_LOC))); }
+  /* b472 (Gita, 19 Dec 03:48 IST): "The Regional Inventory Lead needs a 'Ready for Sales Team' button after
+     transferring stock to an event. It notifies the regional lead and all the sellers." Practice first. */
+  { const rd = $('#invHeading .tl-ready'); if(rd) rd.hidden = !(RDY_ON && STATE && STATE.invLead && CUR_LEVEL==='event' && !isClosedHere()); }
+  { const rb = $('#invHeading .tl-recon'); if(rb) rb.hidden = !(RECON_ON && STATE && !isHQ() && (CUR_LEVEL==='event' || (CUR_LEVEL==='region' && CUR_LOC)) && maySeeRecon(CUR_LOC)); }
   const s=scopedSales();
   const allSales=STATE.sales||[];
   let h='';
@@ -11061,7 +11152,17 @@ function rcptEmail(t){
     if(!/^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/.test(to)){ err('Please type one email address.'); return; }
     b.disabled = true; b.textContent = 'Sending…'; err('');
     try{
-      const r = await post({action:'receiptMail', to, subject: 'Receipt' + (no ? ' ' + no : '') + (subj && !/^receipt$/i.test(subj) ? ' from ' + subj : ''), body: plain + '\n'});
+      /* b472 (Gita, 19 Dec 03:48 IST): "The receipt email should contain a PDF of the receipt." The same PDF
+         that Share and Save make, attached. */
+      let pdf = null;
+      try{
+        const card = $('#srxCard');
+        let file = card && (card._file || (card._pdf && await card._pdf));
+        if(!file) file = rcptPlainFile(t);
+        if(file){ const b64 = await new Promise((ok, no)=>{ const fr = new FileReader(); fr.onload = ()=>ok(String(fr.result).split(',')[1]||''); fr.onerror = no; fr.readAsDataURL(file); });
+          if(b64 && b64.length <= 700000) pdf = {name: file.name || 'Receipt.pdf', b64}; }
+      }catch(e){}
+      const r = await post({action:'receiptMail', to, subject: 'Receipt' + (no ? ' ' + no : '') + (subj && !/^receipt$/i.test(subj) ? ' from ' + subj : ''), body: plain + '\n' + (pdf ? '\nThe receipt is attached as a PDF.\n' : ''), pdf});
       if(!r || r.ok===false) throw new Error((r && r.error) || 'Could not send.');
       ov.remove(); toast('Receipt emailed to ' + to + '. It goes out within a minute.');
     }catch(ex){ b.disabled = false; b.textContent = '✉️ Send'; err(ex.message || 'Could not send.'); }
@@ -14621,6 +14722,24 @@ function reconOwnerHTML(loc){
     ${can ? `<button class="btn btn-xs btn-ghost" id="rcOwnerChange">Change</button>` : ''}
     <div id="rcOwnerPick" hidden></div></div>`;
 }
+/* b472 (Gita, 19 Dec 03:48 IST): "Sellers should not see the reconcile button. Only the person designated as the
+   reconciliation human and people further up in the hierarchy should see this button." */
+function reconIsOwner(loc){
+  const o = reconOwner(loc || CUR_LOC);
+  return !!(o && ME && String(o.email||'').toLowerCase()===String(ME.email||'').toLowerCase());
+}
+const RDY_ON = PRACTICE;
+async function salesReadyGo(loc){
+  const ev = (STATE.events||[]).find(e=>e.eventId===loc); if(!ev) return;
+  if(!(await askSure('Tell the Regional Lead and every seller at ' + ev.name + ' that the books are ready for the sales team?', 'Tell them'))) return;
+  try{ await post({action:'salesReady', location:loc, season:STATE.activeSeason}); toast('The sales team at ' + ev.name + ' has been told.'); }
+  catch(e){ toast('Could not send that — ' + e.message); }
+}
+function maySeeRecon(loc){
+  if(!STATE) return false;
+  if(isAdmin() || STATE.role==='coordinator' || STATE.eventLead || STATE.inventoryOnly || !isSeller()) return true;
+  return reconIsOwner(loc);
+}
 function mayCloseCount(){
   // b373 (Gita: "I'd like to be able to reconcile regions too"): at a region, its warehouse.
   if(!RECON_ON || !(CUR_LEVEL==='event' || CUR_LEVEL==='region') || !STATE || !CUR_LOC) return false;
@@ -15263,7 +15382,10 @@ function reconModal(loc, mode){
   const counted = pays.length > 0;
   const methods = reconMethods(loc, RECON_EXTRA[loc]);
   // b360 (Gita): the inventory team sees the books only; the sales team, the books and the money.
-  const seesMoney = reconSeesMoney(), canCount = loc===CUR_LOC && mayCloseCount();
+  /* b472 (Gita, 19 Dec 03:48 IST): the person in charge of reconciling sees what inventory entered for the books,
+     read only, and enters the payment totals. Leads above them and the inventory team still count. */
+  const ownerOnly = reconIsOwner(loc) && !isAdmin() && STATE.role!=='coordinator' && !STATE.inventoryOnly;
+  const seesMoney = reconSeesMoney(), canCount = loc===CUR_LOC && mayCloseCount() && !ownerOnly;
   const open = reconOpen(loc).filter(r=>seesMoney || r.kind==='book');
   const statusTxt = r => r.status==='done' ? `<span class="rc-ok">✓ ${esc(r.answer||'Done')}</span>`
     : r.status==='lead' ? `<span class="rc-lead">With the Regional Lead${r.answer && r.answer!=='Not known' ? ': “'+esc(r.answer)+'”' : ''}</span>` : '';
@@ -15297,6 +15419,7 @@ function reconModal(loc, mode){
       <div class="cash-sub">Books</div>
       ${(()=>{ const c = reconCountRow(loc); return c ? `<div class="hint">Books counted${isWarehouseLoc(loc)?'':' at close'}${c.by?' by '+esc(c.by):''}${c.dest===loc ? ', kept here' : ' and sent to '+esc(locName(c.dest))}.</div>` : ''; })()}
       ${canCount ? ccFormHTML(loc) : ''}
+      ${ownerOnly ? '<div class="hint rc-ro">What the inventory team entered. You can see it here; the books are theirs to count.</div>' : ''}
       ${reconSentHTML(loc)}
       ${books.length ? `<div class="rc-sub">To reconcile</div>${books.map(gapRow).join('')}`
         : reconCountRow(loc) ? '<div class="cl-ok">Every title matched.</div>' : (canCount && ccFormHTML(loc)) ? '' : '<div class="cash-empty">The books have not been counted yet.</div>'}
@@ -15705,10 +15828,10 @@ function closeModalFor(kind){
   });
 }
 
-function reopenHere(){
+async function reopenHere(){
   const isEvent = CUR_LEVEL==='event';
   const name = isEvent ? locName(CUR_LOC) : (currentRegion()||{}).name;
-  if(!confirm('Reopen '+name+'? Selling and stock changes become possible again.')) return;
+  if(!await askSure('Reopen '+name+'? Selling and stock changes become possible again.', 'Reopen')) return;
   /* Instant: clearing the closed mark is all it does, so show it now and
      save behind (the outbox retries if the network is slow). */
   const id = isEvent ? CUR_LOC : CUR_REGION;
@@ -29649,6 +29772,7 @@ function holderEditModal(id){
    the person to write each number on its box. On arrival they are books. */
 const BOX_ON = true;   // b356 practice; live since b357 (Gita, 6 Dec)
 const BOX_STD = {big:12, aotm:40};
+const BOX_SUGGEST_ON = PRACTICE;   // b472
 const BOX_KIND = {big:'Big Books', aotm:'Adventures', other:'Other'};
 function boxNewRow(cat){ return cat==='mixed' ? {cat:'mixed', n:'1', items:[{b:'', q:''}]} : {cat:'single', kind:'big', b:'', n:'', ns:false, per:''}; }
 const boxPer = r => r.cat==='single' ? (r.ns || r.kind==='other' ? Math.max(0, Math.round(Number(r.per)||0)) : BOX_STD[r.kind]) : 0;
@@ -29692,6 +29816,43 @@ function boxAskHTML(id, v){
   return `<div class="field"><label>How are the books being shipped?</label>
     <select id="${id}"><option value="books" ${v!=='boxes'?'selected':''}>Individual Books</option>
       <option value="boxes" ${v==='boxes'?'selected':''}>Itemized Boxes</option></select></div>`;
+}
+/* b472 (Gita, 19 Dec 03:48 IST): "When Boxes are chosen, offer 'I have my own packing scheme' or 'Please suggest a
+   packing scheme'. For a suggestion, the person enters the number of individual books and the app makes a packing
+   scheme: 12 big books per box, 40 adventures per box, or 18 adventures in a 12-big-book box."
+   Full boxes of one title first (12 Big Books, 40 Adventures); what is left of the Big Books shares 12-book boxes
+   (a Big Book takes the room of 1½ Adventures, so 18 Adventures fill one), the Adventures left over fill any room
+   left in those, then 40-Adventure boxes. Other books go in a box of their own, per title. */
+const BOX_UNITS = {big:3, aotm:2}, BOX_CAP = 36;
+function boxSuggest(want){
+  const rows = [], kind = id => { const k = catOfBook(bookById(id) || {id}); return k==='big' || k==='aotm' ? k : 'other'; };
+  const ids = Object.keys(want||{}).filter(id=>Math.round(Number(want[id])||0) > 0);
+  const left = {};
+  ids.forEach(id=>{
+    const q = Math.round(Number(want[id])||0), k = kind(id);
+    if(k==='other'){ rows.push({cat:'single', kind:'other', b:id, n:'1', ns:false, per:String(q)}); return; }
+    const full = Math.floor(q / BOX_STD[k]);
+    if(full) rows.push({cat:'single', kind:k, b:id, n:String(full), ns:false, per:''});
+    if(q - full*BOX_STD[k]) left[id] = q - full*BOX_STD[k];
+  });
+  const mixed = [];                  // {items:{id:q}, used, cap, adv}
+  const put = (id, unit, boxCap, adv) => {
+    while(left[id] > 0){
+      let box = mixed.find(b=>b.adv===adv && b.cap - b.used >= unit);
+      if(!box){ box = {items:{}, used:0, cap:boxCap, adv}; mixed.push(box); }
+      const n = Math.min(left[id], Math.floor((box.cap - box.used) / unit));
+      box.items[id] = (box.items[id]||0) + n; box.used += n*unit; left[id] -= n;
+    }
+  };
+  ids.filter(id=>kind(id)==='big' && left[id]).forEach(id=>put(id, BOX_UNITS.big, BOX_CAP, false));
+  // Adventures left over: first into the room left in the Big Book boxes, then into boxes of 40.
+  ids.filter(id=>kind(id)==='aotm' && left[id]).forEach(id=>{
+    mixed.filter(b=>!b.adv).forEach(b=>{ const n = Math.min(left[id], Math.floor((b.cap - b.used) / BOX_UNITS.aotm));
+      if(n > 0){ b.items[id] = (b.items[id]||0) + n; b.used += n*BOX_UNITS.aotm; left[id] -= n; } });
+    put(id, 1, BOX_STD.aotm, true);
+  });
+  mixed.forEach(b=>rows.push({cat:'mixed', n:'1', items:Object.keys(b.items).map(id=>({b:id, q:String(b.items[id])}))}));
+  return rows;
 }
 /* The box editor. rows is kept by the caller across redraws; books are the
    titles that may go in a box; onChange(totals) after every change. */
@@ -29741,13 +29902,26 @@ function boxEditor(el, rows, books, onChange, stockOf){
     const have = stockOf(id)||0, left = have - (boxTotals(rows)[id]||0);
     return `${have} here · <b class="${left<0?'bx-neg':''}">${left<0 ? (-left) + ' too many in boxes' : left + ' left'}</b>`;
   }
+  const want = rows.want = rows.want || {};
+  const modeHTML = () => BOX_SUGGEST_ON ? `<div class="bx-mode" role="radiogroup">
+      <label class="ch-tick"><input type="radio" name="bxMode" value="own" ${rows.mode!=='suggest'?'checked':''}> <span>I have my own packing scheme</span></label>
+      <label class="ch-tick"><input type="radio" name="bxMode" value="suggest" ${rows.mode==='suggest'?'checked':''}> <span>Please suggest a packing scheme</span></label></div>` : '';
+  const suggestHTML = () => {
+    const list = books.filter(b=>!stockOf || (stockOf(b.id)||0) > 0 || Number(want[b.id]) > 0);
+    return `<div class="bx-sug"><div class="hint">Enter how many of each title are going. The app packs them: 12 Big Books a box, 40 Adventures a box, or 18 Adventures in a Big Book box.</div>
+      ${['big','aotm','other'].map(k=>{ const L = list.filter(b=>{ const c = catOfBook(b); return k==='other' ? c!=='big' && c!=='aotm' : c===k; }); return L.length ? `<div class="cash-sub">${BOX_KIND[k]}</div>${L.map(b=>`<div class="bx-sline">
+        <span class="bx-sname">${esc(nm(b))}${stockOf ? ` <span class="muted-note">${stockOf(b.id)||0} here</span>` : ''}</span>
+        <input class="bx-sq" data-b="${esc(b.id)}" type="number" min="0" step="1" inputmode="numeric" placeholder="0" value="${esc(want[b.id]||'')}" aria-label="How many ${esc(nm(b))}"></div>`).join('')}` : ''; }).join('')}</div>`;
+  };
   function draw(){
-    el.innerHTML = `<div class="bx">${rows.map(rowHTML).join('')}
+    el.innerHTML = rows.mode==='suggest' ? `<div class="bx">${modeHTML()}${suggestHTML()}<div class="bx-out">${sumHTML()}</div></div>`
+      : `<div class="bx">${modeHTML()}${rows.map(rowHTML).join('')}
       <div class="bx-adds"><button type="button" class="btn btn-ghost btn-sm bx-add" data-cat="single">＋ Single-type box</button>
         <button type="button" class="btn btn-ghost btn-sm bx-add" data-cat="mixed">＋ Mixed box</button></div>
       <div class="bx-out">${sumHTML()}</div></div>`;
     onChange(boxTotals(rows));
   }
+  const suggestNow = () => { const r = boxSuggest(want); rows.length = 0; r.forEach(x=>rows.push(x)); if(!rows.length) rows.push(boxNewRow('single')); };
   // Typing updates the figures without redrawing the box being typed in.
   function soft(){
     el.querySelectorAll('.bx-row').forEach(div=>{ const r = rows[Number(div.dataset.i)], res = div.querySelector(':scope > .bx-res');
@@ -29759,7 +29933,9 @@ function boxEditor(el, rows, books, onChange, stockOf){
   if(!el.dataset.bx){
     el.dataset.bx = '1';
     el.addEventListener('input', e=>{
-      const t = e.target, r = rows[Number(t.dataset.i)]; if(!r) return;
+      const t = e.target;
+      if(t.classList.contains('bx-sq')){ e.stopPropagation(); want[t.dataset.b] = t.value; suggestNow(); soft(); return; }
+      const r = rows[Number(t.dataset.i)]; if(!r) return;
       e.stopPropagation();
       if(t.classList.contains('bx-n')) r.n = t.value;
       else if(t.classList.contains('bx-per')) r.per = t.value;
@@ -29768,7 +29944,10 @@ function boxEditor(el, rows, books, onChange, stockOf){
       soft();
     });
     el.addEventListener('change', e=>{
-      const t = e.target, r = rows[Number(t.dataset.i)]; if(!r) return;
+      const t = e.target;
+      if(t.name==='bxMode'){ e.stopPropagation(); rows.mode = t.value; if(t.value==='suggest') suggestNow(); draw(); return; }
+      if(t.classList.contains('bx-sq')){ e.stopPropagation(); return; }
+      const r = rows[Number(t.dataset.i)]; if(!r) return;
       e.stopPropagation();
       if(t.classList.contains('bx-cat')){ if(t.value!==r.cat) rows[Number(t.dataset.i)] = boxNewRow(t.value); draw(); }
       else if(t.classList.contains('bx-kind')){ r.kind = t.value; r.b = ''; draw(); }
@@ -31865,6 +32044,8 @@ function gsItems(){
   const place = (o) => out.push(Object.assign({kind:'place'}, o));
   if(admin){
     place({name:'Global Level', ctx:'hq headquarters earthly global every season', tag:'Every season', go:{hq:true}, here:isHQ()});
+    /* b472 (Gita, 19 Dec 03:48 IST): "Delhi Warehouse - Should show up in searches." */
+    place({name:HQ_WH_NAME, ctx:'delhi warehouse global hq main storehouse', tag:'Global Level', go:{hq:true}, here:isHQ()});
     seasons.forEach(x=>place({name:x.name, ctx:'season seasonal hq overview', tag:'Seasonal HQ',
       go:{season:x.seasonId}, here:x.seasonId===cur, closed:!!x.closedAt}));
   }
@@ -32603,6 +32784,7 @@ document.addEventListener('click',e=>{
   if(a==='curopts'){ curOptsModal(); return; }
   if(a==='closecount'){ reconModal(CUR_LOC); return; }
   if(a==='reconcile'){ reconModal(CUR_LOC); return; }
+  if(a==='salesready'){ salesReadyGo(CUR_LOC); return; }
   if(a==='addnewplace'){ addNewPlaceModal(t.dataset.then); return; }
   if(a==='transfer' || a==='externaltransfer'){ transferStockModal(); return; }
   // A closed place is read-only: refuse before anything is attempted, so the

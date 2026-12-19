@@ -25,7 +25,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   /* On the practice server the owners are the live server's (copied with the
      records), unless ADMIN_EMAILS is set on it as well. */
   const owners = practice ? () => adminEmails || kv.getProp('liveOwners') || '' : adminEmails;
-  const auth = makeAuth({ exec, clientId: googleClientId, adminEmails: owners, fetchImpl, certsUrl: googleCertsUrl });
+  const auth = makeAuth({ exec, clientId: googleClientId, adminEmails: owners, fetchImpl, certsUrl: googleCertsUrl, practice: !!practice });
   const web = makeWebCache(kv, 6 * 3600 * 1000);
   const app = makeApp(Object.assign(makeGoogle({ store, kv, web, timeZone, uuid }), { reportsHere: false }));
   // What each book cost (b320): practice first, live too since b335 (Gita, 24 Nov).
@@ -358,14 +358,35 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
      is an ordinary Close (in the Activity Log, undoable), made by "The app". */
   const AUTO_CLOSE_ON = !!practice;
   const AUTO_ACTS = /^(sell|sellMulti|editSale|editBundle|deleteSale|markPaid|markBundlePaid|deliver|deliverPreorder|fulfilRemote|transferMulti|transferBulk|adjustStockBulk|setStockBulk|closeCount|reconSave\w*|reconAnswer|reconFlag|mismatchAnswer|cashHandover\w*|handover\w*|stockRequestSet|receiveShipment|instPay|instSet|undoActivity|undoActivityPart)$/;
+  function autoShut(kind, id, season) {
+    app.setTrustedWho_({ role: 'admin', name: 'The app', email: '', grant: 'U' });
+    answer({ postData: { contents: JSON.stringify({ action: 'closeLocation', kind, id, auto: true, counts: {}, season: season || '',
+      opId: 'ac' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) }) } });
+  }
+  // b472: once its events are closed, the region itself (Gita: "If the app auto-closes a region, there needs to be a way to re-open it").
+  function autoShutRegions(rids, season) {
+    app.sheetMemoClear_(); app.setSeasonContext_(String(season || ''));
+    (app.autoCloseRegions_([...new Set(rids)]) || []).slice(0, 5).forEach(id => autoShut('region', id, season));
+  }
   function autoClose(e) {
     let p = {}; try { p = JSON.parse(e.postData.contents || '{}'); } catch (err) { return; }
     app.sheetMemoClear_(); app.setSeasonContext_(String(p.season || ''));
     const ids = app.autoCloseCands_(p) || [];
-    ids.slice(0, 5).forEach(id => {
-      app.setTrustedWho_({ role: 'admin', name: 'The app', email: '', grant: 'U' });
-      answer({ postData: { contents: JSON.stringify({ action: 'closeLocation', kind: 'event', id, auto: true, counts: {}, season: p.season || '',
-        opId: 'ac' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) }) } });
+    ids.slice(0, 5).forEach(id => autoShut('event', id, p.season));
+    if (ids.length) { const P = places(); autoShutRegions(ids.map(id => (P.events[id] || {}).regionId).filter(Boolean), p.season); }
+  }
+  /* b472: once an hour, every open season looked over, so a place finished before this existed closes too. */
+  let SWEEP_AT = 0;
+  function autoSweep() {
+    if (!AUTO_CLOSE_ON || Date.now() - SWEEP_AT < 3600e3) return; SWEEP_AT = Date.now();
+    const P = places();
+    P.raw.seasons.filter(x => !x.closed).forEach(x => {
+      try {
+        app.sheetMemoClear_(); app.setSeasonContext_(x.id);
+        const r = app.autoCloseSweep_() || { events: [], regions: [] };
+        r.events.slice(0, 20).forEach(id => autoShut('event', id, x.id));
+        autoShutRegions(r.regions, x.id);
+      } catch (err) { console.log('auto close sweep: ' + err); }
     });
   }
   /* b470: an event whose last day (Finance's dates) has passed counts its dollars at that day's rates. Looked at
@@ -444,6 +465,9 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
           auth.signOut(r.session);
           return reply({ ok: false, noPractice: true, email: r.email, error: NO_PRACTICE });
         }
+        // b472: Practice Only Access, signing in to the real app: sent to the practice space.
+        if (r.practiceOnly) return reply({ ok: false, practiceOnly: true, email: r.email,
+          error: 'You have Practice Only Access, so you can use the practice space but not the real app.' });
         if (r.pending) return reply({ ok: false, pending: true, email: r.email, name: r.name || '',
           error: 'Your request has been sent to the admins. You can come in once one of them approves it.' });
         if (r.declined) return reply({ ok: false, declined: true, email: r.email,
@@ -494,6 +518,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       try { await notify.tick(false); } catch (err) { console.log('mail tick: ' + err); }
       try { await poFeedPull(); } catch (err) { console.log('pre-order feed: ' + err); }
       try { await freezeDue(); } catch (err) { console.log('event rates: ' + err); }
+      try { autoSweep(); } catch (err) { console.log('auto close sweep: ' + err); }
       const out = answer(e);
       // ...and, for someone who can give logins, how many sign-in requests are waiting.
       if (!me) return out;
@@ -629,6 +654,16 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
         pushSubs.dropMine(String(me).toLowerCase(), p.endpoint); return reply({ ok: true });
       } catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
     }
+    /* b472 (Gita, 19 Dec 03:48 IST: "I still did not get the test emails"): a test email to me, now, through the
+       same outbox as every other email, and when Google's mailer last collected emails from it. */
+    if (action === 'mailTest') {
+      if (!me) return reply({ ok: false, error: 'Sign in to get a test email.' });
+      const to = notify.addressOf(String(me).toLowerCase());
+      await notify.sendOn([{ to, subject: (practice ? '[Practice] ' : '') + 'Test email from Transcendental Book Sales',
+        body: 'This is the test email you asked for from the app. If you can read this, the app\'s emails reach you.\n\n' +
+          'Sent ' + new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC.' }]);
+      return reply({ ok: true, result: { to, takenAt: Number(kv.getProp('mailTakenAt')) || 0, practice: !!practice } });
+    }
     /* b470 (Gita: "Receipts in Desktop - just have print and email. Make sure email deploys."): the receipt,
        sent by the app's own mail (the same outbox as the notification emails), to one address. */
     if (action === 'receiptMail') {
@@ -638,7 +673,11 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       const subject = String(p.subject || 'Receipt').replace(/\s+/g, ' ').slice(0, 150);
       const body = String(p.body || '').slice(0, 8000);
       if (!body.trim()) return reply({ ok: false, error: 'The receipt is empty.' });
-      try { await notify.sendOn([{ to, subject: /receipt/i.test(subject) ? subject : 'Receipt: ' + subject, body }]); return reply({ ok: true, result: { to } }); }
+      // b472: the receipt's PDF, attached (base64, kept small; anything else is dropped, the text still goes).
+      const pf = p.pdf && typeof p.pdf === 'object' ? p.pdf : null;
+      const pdf = pf && typeof pf.b64 === 'string' && pf.b64.length <= 700000 && /^[A-Za-z0-9+/=]+$/.test(pf.b64)
+        ? { name: String(pf.name || 'Receipt.pdf').replace(/[^\w .()\-]/g, '').slice(0, 80).replace(/(\.pdf)?$/i, '.pdf'), b64: pf.b64 } : null;
+      try { await notify.sendOn([Object.assign({ to, subject: /receipt/i.test(subject) ? subject : 'Receipt: ' + subject, body }, pdf ? { pdf } : {})]); return reply({ ok: true, result: { to, pdf: !!pdf } }); }
       catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
     }
     // Permissions (b234): Universal reads and changes the table.
@@ -957,10 +996,13 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   function practiceBy(email, d) {
     if (!d) {
       const parse = (k) => { try { return JSON.parse(kv.getProp(k) || '') || {}; } catch (e) { return {}; } };
+      if (realAuth.grantsOf(email).some(g => String(g.id).indexOf('gP_') === 0)) return true;   // b472: Practice Only Access
       return permAllows(email, realAuth.grantsOf(email).map(g => g.role), PRACTICE_KEY, parse('permTable'), parse('permPeople'));
     }
     if ((d.owners || []).indexOf(email) >= 0) return true;
-    const roles = (d.grants || []).filter(g => String(g.email).toLowerCase() === email).map(g => g.role);
+    const mineG = (d.grants || []).filter(g => String(g.email).toLowerCase() === email);
+    if (mineG.some(g => String(g.id || '').indexOf('gP_') === 0)) return true;   // b472: Practice Only Access
+    const roles = mineG.map(g => g.role);
     if (roles.indexOf('U') >= 0 || roles.indexOf('AD') >= 0) return true;
     return permAllows(email, roles, PRACTICE_KEY, d.table, d.people);
   }
@@ -973,7 +1015,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     const parse = (k) => { try { return JSON.parse(kv.getProp(k) || '') || {}; } catch (e) { return {}; } };
     const rows = auth.peopleRows();
     return { ok: true, result: { table: parse('permTable'), people: parse('permPeople'), owners: auth.ownerList(),
-      grants: rows.grants.map(g => ({ email: g.email, role: g.role })), rows } };
+      grants: rows.grants.map(g => ({ id: g.id, email: g.email, role: g.role })), rows } };
   }
   /* An emergency link (Seller permissions, one event): Event Leads and above. */
   function mayLink(P, me, eventId) {
@@ -1012,7 +1054,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       if (role === 'AD' && !dev) throw new Error('Only an App Developer can give App Developer.');
       if (people.ROLES[role].kind !== 'all' && !people.activeState(P, { role, placeId }).active)
         throw new Error('That place is closed, so a role there would do nothing.');
-      auth.addGrant(me, p.email, p.name, role, placeId);
+      auth.addGrant(me, p.email, p.name, role, placeId, !!p.practiceOnly && !practice);
       kv.setProp('shareDirty', '1');           // the spreadsheets may have someone new to share with (b226)
     }
     if (action === 'peopleRemove') {
@@ -1032,10 +1074,11 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     const byEmail = {};
     /* b460 (Gita 17 Dec): "people should only be able to see/give permissions to their level and
        lower": App Developer (and the app's owners) only to App Developers. */
-    auth.allGrants().forEach(g => {
+    auth.allGrantsAny().forEach(g => {
       if (!people.maySee(P, mine, owner, g)) return;
       if (g.role === 'AD' && !dev) return;
       const d = people.describe(P, g);
+      if (g.practiceOnly) d.practiceOnly = true;   // b472: Practice Only Access, shown with its role
       d.removable = people.mayRemove(P, mine, owner, me, g) && (g.role !== 'AD' || dev);
       (byEmail[g.email] = byEmail[g.email] || { email: g.email, name: g.name || g.googleName || g.email.split('@')[0], grants: [] }).grants.push(d);
     });

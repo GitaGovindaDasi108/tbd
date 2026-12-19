@@ -56,6 +56,15 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   liveMail.length = 0;
   let r = await RL({ action: 'receiptMail', to: 'buyer@example.com', subject: 'Receipt S1', body: '*Receipt*\nTotal: 500 INR' });
   t.push(['receipt email goes out (' + (r.error || 'ok') + ')', r.ok && liveMail.some(m => m.to === 'buyer@example.com' && /Receipt S1/.test(m.subject) && /Total: 500 INR/.test(m.body))]);
+  // b472: the receipt's PDF goes with it; the live outbox keeps it for the mailer to attach.
+  liveMail.length = 0;
+  r = await RL({ action: 'receiptMail', to: 'buyer@example.com', subject: 'Receipt S2', body: 'Total: 1', pdf: { name: 'Receipt S2.pdf', b64: Buffer.from('%PDF-1.4 test').toString('base64') } });
+  t.push(['b472: the receipt email carries its PDF', r.ok && r.result.pdf && liveMail.some(m => m.pdf && m.pdf.name === 'Receipt S2.pdf' && Buffer.from(m.pdf.b64, 'base64').toString() === '%PDF-1.4 test')]);
+  r = await RL({ action: 'receiptMail', to: 'buyer@example.com', subject: 'Receipt S3', body: 'Total: 1', pdf: { name: 'x', b64: '<script>' } });
+  t.push(['b472: a bad PDF is dropped, the email still goes', r.ok && !r.result.pdf]);
+  liveMail.length = 0;
+  r = await RL({ action: 'mailTest' });
+  t.push(['b472: Send me a test email goes to me (' + (r.result || {}).to + ')', r.ok && liveMail.some(m => /Test email from Transcendental Book Sales/.test(m.subject))]);
   r = await RL({ action: 'receiptMail', to: 'a@b.com, c@d.com', body: 'x' });
   t.push(['…one address only (' + r.error + ')', !r.ok]);
   r = await ask({ action: 'receiptMail', to: 'buyer@example.com', body: 'x' });
@@ -119,6 +128,16 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   t.push(['…its dollars freeze then, as it had no dates (' + JSON.stringify(ea.rates) + ')', ea.rates && ea.rates.INR === 80]);
   const act = (await O({ action: 'activity', season: SA })) || {};
   t.push(['…the Activity Log says so', JSON.stringify(act).indexOf('Auto Close Fair automatically') >= 0]);
+  // b472: a region closes by itself once its events are closed and its warehouse is empty.
+  await O({ action: 'createRegion', regionId: 'rg_m', whLoc: 'wh_m', name: 'Madurai', currencies: 'INR', season: SA });
+  await O({ action: 'createEvent', eventId: 'ev_m', name: 'Mantra Beats', regionId: 'rg_m', season: SA });
+  await O({ action: 'adjustStockBulk', location: 'ev_m', items: [{ bookId: book, delta: 1 }], override: true, season: SA });
+  r = await O({ action: 'sell', season: SA, saleId: 'SM1', location: 'ev_m', bookId: book, name: 'Buyer', legs: [{ type: 'Cash', cur: 'INR', amt: 500 }], override: true });
+  const stM = (await O({ action: 'getState', season: SA })).state;
+  t.push(['b472: an event sold out with nothing owed closes, no Reconcile count needed', !!(stM.events.find(e => e.eventId === 'ev_m') || {}).closedAt]);
+  t.push(['b472: …and its region closes with it (' + JSON.stringify((stM.regions.find(x => x.regionId === 'rg_m') || {}).closedAt) + ')', !!(stM.regions.find(x => x.regionId === 'rg_m') || {}).closedAt]);
+  r = await O({ action: 'reopenLocation', kind: 'region', id: 'rg_m', season: SA });
+  t.push(['b472: …and it can be reopened (' + (r.error || 'ok') + ')', r.ok && !((await O({ action: 'getState', season: SA })).state.regions.find(x => x.regionId === 'rg_m') || {}).closedAt]);
   // One still owed money stays open.
   await O({ action: 'createEvent', eventId: 'ev_b', name: 'Owed Fair', regionId: 'rg_d', season: SA });
   await O({ action: 'adjustStockBulk', location: 'ev_b', items: [{ bookId: book, delta: 1 }], override: true, season: SA });

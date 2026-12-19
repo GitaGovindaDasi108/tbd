@@ -155,14 +155,9 @@ const API = 'http://api.test/';
       if (w === 390) {
         pg = await open('rita@example.com', 'Rita', w);
         await pg.waitForTimeout(800);
-        const q = await pg.evaluate(() => ({ h: ($('#modal h3')||{}).textContent || '', b: ($('#modal .m-body')||{}).textContent || '' }));
-        t.push([w + 'px: a new Regional Lead is asked about the Google Sheets backup, in Gita\'s words', /Spreadsheet Backup/.test(q.h)
-          && /Our database is backed up on Google Sheets\. Would you like access to the google sheets backup\?/.test(q.b)
-          && /If you click “no” now, you can change your mind later by using the “Spreadsheets” option in the “Advanced Menu\.”/.test(q.b)]);
-        t.push([w + 'px: …the question fits', await fits(pg)]);
-        await pg.screenshot({ path: shot('ask-' + w) });
-        await pg.click('#shAskNo'); await pg.waitForTimeout(1200);
-        t.push([w + 'px: …"No" is kept', await pg.evaluate(() => ME.sheetsOpt === 'none' && !ME.sheetsAsk)]);
+        // b472 (Gita, 19 Dec): nobody is asked any more; they start with no spreadsheets until they open Spreadsheets.
+        const q = await pg.evaluate(() => ({ h: ($('#modal h3')||{}).textContent || '' }));
+        t.push([w + 'px: a new Regional Lead is not asked about spreadsheets (b472), and has none', !/Spreadsheet Backup/.test(q.h) && await pg.evaluate(() => ME.sheetsOpt === 'none' && !ME.sheetsAsk)]);
         // Spreadsheet Links, after "no": the activation page (a map drawn as the server would send it).
         await pg.evaluate(() => {
           openModal(`${mHead(sheetsNone() ? 'Activate Access to Spreadsheets' : 'Spreadsheet Links')}<div class="m-body"></div>`, true);

@@ -1,0 +1,22 @@
+/* b472 (Gita, 19 Dec 03:48 IST): Ready for Sales Team tells the Regional Lead and the event's sellers. */
+const m = require(__dirname + '/mini.js');
+m.init();
+const st = m.call({ action: 'getState' }).state, SA = st.activeSeason;
+const c = (p) => { const r = m.call(Object.assign({ season: SA, by: 'Riya' }, p)); if (!r.ok) throw new Error(p.action + ': ' + r.error); return r; };
+const R = st.regions[0].regionId;
+c({ action: 'createEvent', eventId: 'ev_a', name: 'Ahmedabad Sunday Program', regionId: R });
+c({ action: 'createEvent', eventId: 'ev_b', name: 'Other Event', regionId: R });
+const t = [];
+const rd = m.call({ action: 'salesReady', season: SA, location: 'ev_a', by: 'Riya' });
+t.push(['Ready for Sales Team is saved for the event', rd.ok, rd.error]);
+const items = who => m.ev('noticesFor_(' + JSON.stringify(who) + ', "", "")').filter(n => n.kind === 'ready');
+const sel = items({ role: 'seller', eventIds: ['ev_a'], eventId: 'ev_a' });
+t.push(['a seller at that event is told (' + (sel[0] || {}).text + ')', sel.length === 1 && /Ahmedabad Sunday Program are ready for the sales team/.test(sel[0].text) && sel[0].group === 'todo']);
+t.push(['a seller at another event is not', items({ role: 'seller', eventIds: ['ev_b'], eventId: 'ev_b' }).length === 0]);
+t.push(['the Regional Lead is told', items({ role: 'coordinator', regionId: R, regionIds: [R] }).length === 1]);
+t.push(['the inventory team is not', items({ role: 'coordinator', regionId: R, regionIds: [R], inventory: true }).length === 0]);
+t.push(['an event is needed', !m.call({ action: 'salesReady', season: SA, location: st.regions[0].whLoc }).ok]);
+let bad = 0;
+t.forEach(([n, ok, why]) => { if (!ok) bad++; console.log((ok ? '  ok  ' : '  FAIL ') + n + (ok || !why ? '' : ' — ' + why)); });
+console.log(bad ? 'b472: ' + bad + ' FAILED' : 'b472: all ' + t.length + ' passed');
+process.exit(bad ? 1 : 0);
