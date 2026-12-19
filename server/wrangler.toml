@@ -17,6 +17,11 @@ keep_vars = true
 # The time zone dates are written in (Apps Script used the script's own).
 TIME_ZONE = "UTC"
 
+# Cloudflare's image reader for Reconcile's UPI screenshots (b360 practice; live since b473
+# with Reconcile). Free daily allowance, no key, nothing to pay.
+[ai]
+binding = "AI"
+
 [[durable_objects.bindings]]
 name = "TBS"
 class_name = "TbsServer"
@@ -45,8 +50,7 @@ LIVE_URL = "https://tbs-server.gitagovinda.workers.dev/"
 GOOGLE_CLIENT_ID = "29414235907-a1hvfe3pq2707vbu8bbkfc2hude19o41.apps.googleusercontent.com"
 
 # Cloudflare's image reader (b360): reads UPI statement screenshots, on the
-# free daily allowance (no key, nothing to pay). Practice only for now; the
-# live server gets the same two lines (as [ai]) when Reconcile goes live.
+# free daily allowance (no key, nothing to pay). Live has it too since b473.
 [env.practice.ai]
 binding = "AI"
 
