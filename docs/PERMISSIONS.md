@@ -29,7 +29,7 @@ whatever any of their roles allows, each only within that role's reach.
 | Role | Short | Reach |
 |---|---|---|
 | Seller | S | one event |
-| Regional Seller (b486, practice) | RS | every open event of one region, as a Seller |
+| Regional Seller (b486) | RS | every open event of one region, as a Seller |
 | Event Lead | EL | one event |
 | Regional Lead | RL | one region and its events |
 | Regional Assistant | RA | one region and its events |
@@ -67,7 +67,7 @@ of that region that is still open (one added later joins by itself, a closed
 one drops off), with a Seller's permissions and nothing above the events. They
 hand their cash to the Event Lead of the event they are at. Universal, the
 Seasonal Lead and the Regional Lead give it; its Permissions column starts as
-the Seller's. Practice only for now: the live server neither offers nor gives it.
+the Seller's. Live (Gita, 19 Dec 2026 19:36 IST: "push this role live").
 
 **All Sales (b354, Gita, 6 Dec 2026).** Works the whole sales app as Universal
 does, Earthly HQ down to every event, but never sees the Finance portal (no
