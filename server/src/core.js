@@ -626,6 +626,9 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       if (!owner) return reply({ ok: false, error: 'The app\u2019s owner could not be found.' });
       p.toPerson = owner.email; p.catName = 'App Upgrades';
     }
+    // b485: re-opening a solved call for help is in the practice app for now.
+    if (action === 'supportSet' && String(p.status || '') === 'open' && !practice)
+      return reply({ ok: false, error: 'Re-opening a solved request is in the practice app for now.' });
     if ((action === 'supportRequest' || (action === 'supportSet' && p.status === 'passed')) && !linkKey) {
       const pick = directory().find(d => d.email === String(p.toPerson || '').toLowerCase());
       if (!pick) return reply({ ok: false, error: 'Choose someone who uses the app.' });
@@ -1072,7 +1075,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       if (role === 'AD' && !dev) throw new Error('Only an App Developer can give App Developer.');
       if (people.ROLES[role].kind !== 'all' && !people.activeState(P, { role, placeId }).active)
         throw new Error('That place is closed, so a role there would do nothing.');
-      auth.addGrant(me, p.email, p.name, role, placeId, !!p.practiceOnly && !practice);
+      auth.addGrant(me, p.email, p.name, role, placeId, !!p.practiceOnly);   // b485: Practice only can be tried in practice too
       kv.setProp('shareDirty', '1');           // the spreadsheets may have someone new to share with (b226)
     }
     if (action === 'peopleRemove') {

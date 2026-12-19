@@ -142,7 +142,8 @@ const API = 'http://api.test/';
   const lv = await open('owner@example.com', 'The Owner', 1150, '');
   await go(lv, 'event', 'rg_in', 'ev_k'); await lv.waitForTimeout(400);
   const lvx = await lv.evaluate(() => ({ add: !!$('#todoAdd') && !$('#todoAdd').hidden, menu: [...document.querySelectorAll('[data-act="mytodoadd"]:not(#todoAdd)')].map(e => e.id || e.outerHTML.slice(0, 80)) }));
-  t.push(['live: no ＋ To Do and no menu item (' + JSON.stringify(lvx) + ')', !lvx.add && !lvx.menu.length]);
+  // b484 (Gita, 19 Dec): My To Dos is live now, so the live app offers it too.
+  t.push(['live: ＋ To Do and its menu item are there (b484) (' + JSON.stringify(lvx) + ')', lvx.add && lvx.menu.length > 0]);
   t.push(['no errors in the page (' + errors.join(' | ') + ')', !errors.length]);
   await browser.close();
   t.forEach(([n, ok]) => console.log((ok ? 'PASS ' : 'FAIL ') + n));

@@ -86,21 +86,10 @@ const state = () => m.call({ action: 'getState', season: SA }).state;
     t.push(['Sell is in its language\'s colour (Deliver\'s green with none)', !!card && card.sell === card.green]);
     await (await page.$('.book.out')).screenshot({ path: shot('1-soldout') });
 
-    // 4. Closing checklist: save progress, and it comes back.
+    // 4. Closing an event has no checklist (b484, Gita 19 Dec: "No checklist when closing a region, event or season").
     await page.evaluate(() => goTo('event', 'ev_new')); await page.waitForTimeout(300);
     await page.evaluate(() => closeModalFor('event')); await page.waitForTimeout(300);
-    await page.check('#modal .cl-q[data-i="0"]');
-    await page.fill(`#modal .cl-in[data-key="ev_new|${B0}"]`, '1');
-    await page.fill('#clNote', 'half done');
-    await page.click('#clSave'); await page.waitForTimeout(1200);
-    const d = (state().closeDrafts || {})['event:ev_new'];
-    t.push(['Save progress stores the ticks, counts and note', !!d && d.checks.includes(0) && d.counts[`ev_new|${B0}`] === 1 && d.note === 'half done']);
-    await page.evaluate(() => closeModal());
-    await page.evaluate(() => closeModalFor('event')); await page.waitForTimeout(300);
-    const back = await page.evaluate(b => ({ q: document.querySelector('#modal .cl-q[data-i="0"]').checked,
-      n: document.querySelector(`#modal .cl-in[data-key="ev_new|${b}"]`).value, note: document.querySelector('#clNote').value,
-      saved: document.querySelector('#clSaved').textContent }), B0);
-    t.push(['reopened: everything is as it was left', back.q && back.n === '1' && back.note === 'half done' && /Progress saved/.test(back.saved)]);
+    t.push(['closing an event shows no checklist (b484)', !(await page.$('#modal .cl-q'))]);
     await page.screenshot({ path: shot('2-close') });
     await page.evaluate(() => closeModal());
 

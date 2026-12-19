@@ -193,6 +193,7 @@ header.masthead{
 .st-open{color:#B26A00}.st-sent{color:#2E8065}.st-declined,.st-withdrawn{color:#8A7B66}
 .sq-list{max-height:min(46vh,380px);overflow:auto;border:1px solid #EADFCB;border-radius:10px;margin-top:6px}
 /* b468 (Gita): the search sits in the same box as the books. */
+.sq-allpo{margin:4px 0 2px}
 .sq-box{border:1px solid #EADFCB;border-radius:10px;margin-top:6px;overflow:hidden;background:#fff}
 .sq-box > .sq-find{border:0;border-bottom:1px solid #EADFCB;border-radius:0;display:block;box-sizing:border-box}
 .sq-box > .sq-list{border:0;border-radius:0;margin-top:0}
@@ -2441,6 +2442,11 @@ body.mo-dragging, body.mo-dragging *{cursor:grabbing !important}
 .fin-rows{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .fin-cols{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px}
 .fin-group .rs-row input{min-width:180px}
+.va-sub{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.va-arr{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0 10px;background:#fff}
+.va-arr-list{display:flex;flex-direction:column;gap:4px;margin:6px 0}
+.va-arr-row{display:flex;align-items:center;gap:6px}.va-arr-t{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.va-arr-foot{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .va-pick{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .va-pick .va-role{flex:0 1 160px;min-width:130px}.va-pick .va-place{flex:1 1 200px;min-width:0}.va-pick .pp{width:100%}
 .va-pick .pp-in,#vaQ{padding:10px 11px;border:1.5px solid var(--line-d);border-radius:9px;background:#fff;color:var(--ink);font-size:14px;box-sizing:border-box;width:100%}
@@ -2738,6 +2744,10 @@ input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-
 .sp.cmp .ln-pick > .pp{flex:1 1 0;min-width:0}
 .sp.cmp .ln-pick > .pp > .pp-in{width:100%;box-sizing:border-box;font-family:'Inter',sans-serif;font-size:13px;font-weight:600;text-align:left;padding-left:9px;padding-right:9px}
 .sp.cmp .ln-pick:has(.ln-new) {flex-wrap:wrap}
+/* b485 (Gita, 19 Dec: "The add stock function is defaulting back to the old font when you choose a book. Have it
+   keep the new font of the low profile change."): a short list (three languages or fewer) stays a plain drop-down,
+   which kept the old, thinner look; it now matches the searchable boxes beside it. */
+.sp.cmp .ln-pick > select{flex:1 1 0;min-width:0;font-family:'Inter',sans-serif;font-size:13px;font-weight:600;padding-left:9px}
 .sp.cmp .bulk-row{padding:5px 2px}
 .sp.cmp .bulk-row input{padding:5px 4px}
 .sp.cmp .xf-row{padding-top:3px;padding-bottom:3px}
@@ -3229,7 +3239,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b484</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b485</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -5237,6 +5247,9 @@ function grantStatus(g){
   if(!g.usable) return 'starts with the next update';
   return '';
 }
+/* b485 (Gita, 19 Dec: "I'd like to be able to see the 'Practice Only access' in practice."): the Practice only
+   tick is offered in the practice space too, so it can be tried there. */
+const PO_TICK_PRACTICE_ON = PRACTICE_NEW;
 const grantLine = g => `<b>${esc(g.roleName)}</b> · ${esc(g.place)}${g.practiceOnly ? ' <span class="ppl-tag ppl-po">🧪 Practice only</span>' : ''}`;
 
 /* None of their roles can be used yet: say so plainly, with each role and why. */
@@ -5464,7 +5477,7 @@ function drawPeople(L, keepForm){
           <div class="field"><label>Role</label><input type="hidden" id="pplRole">${comboHTML('pplRoleC', '', 'Search roles')}</div>
           <div class="field"><label>Where</label><select id="pplPlace"></select></div>
         </div>
-        ${PRACTICE ? '' : `<label class="ch-tick ppl-potick"><input type="checkbox" id="pplPO"> <span><b>Practice only</b> — for trainees: this role works in the practice space only, never in the real app</span></label>`}
+        ${PRACTICE && !PO_TICK_PRACTICE_ON ? '' : `<label class="ch-tick ppl-potick"><input type="checkbox" id="pplPO"> <span><b>Practice only</b> — for trainees: this role works in the practice space only, never in the real app</span></label>`}
         <button type="button" class="btn btn-primary" id="pplAdd">Give this role</button>
         <div class="hint">They sign in with that Google account and land in their role. A role ends by itself when its place closes.</div>
       </div>` : ''}
@@ -6159,6 +6172,17 @@ async function helpSend(id, btn){
   }catch(e){ toast(e.message || String(e), true); }
   finally{ btn.disabled = false; }
 }
+/* b485 (Gita, 19 Dec: "People need to be able to re-open requests marked 'solved' if they don't think they're
+   resolved."): either side of a solved call for help can re-open it, saying why if they like. It goes back to
+   Active for both, and the other side is told (the reason is a message in the conversation). */
+const SUP_REOPEN_ON = PRACTICE_NEW;
+async function helpReopen(id){
+  const why = await askNote('Re-open this request', 'Why isn’t it resolved yet? (optional)'); if(why===null) return;
+  try{ await post({action:'supportSet', id:String(id).replace(/^sup:/,''), status:'open', answer:why, mid:'m' + Date.now().toString(36) + Math.random().toString(36).slice(2,6), opId:newOpId()});
+    (NOTES.mine||[]).forEach(r=>{ if(r.id===id) r.status = 'open'; }); if($('#ntBody')) bellBodyDraw();
+    toast('Re-opened'); HELPR.tab = 'active'; helpReqsAgain(); notesPull(true); }
+  catch(e){ toast(e.message || String(e), true); }
+}
 async function helpSolve(id){
   if(!await askSure('Mark this call for help solved?', 'Mark Solved')) return;
   try{ await post({action:'supportSet', id:String(id).replace(/^sup:/,''), status:'solved', opId:newOpId()}); toast('Marked solved'); helpReqsAgain(); notesPull(true); }
@@ -6197,7 +6221,7 @@ function myReqHTML(r, fresh){
       <span class="nt-meta"><b class="st-${esc(r.status)}">${esc(STREQ_WORDS[r.status]||r.status)}</b>${r.answeredBy && r.status!=='open'?' by '+esc(r.answeredBy):''}${when?' · '+esc(noteWhen(when)):''}</span></span></summary>
     <div class="nt-sub">${r.sup && r.chat ? helpChatHTML(r.chat) + (r.status==='open' ? helpReplyHTML(r.id) : '') + (r.lines||[]).map(l=>`<div class="nt-li nt-meta">${esc(l)}</div>`).join('')
         : (ans ? [r.text] : []).concat(r.lines||[]).map(l=>`<div class="nt-li">${esc(l)}</div>`).join('')}
-      ${r.status==='open'?`<div class="nt-acts">${r.sup ? `<button type="button" class="btn btn-primary btn-xs" data-act="supsolve" data-id="${esc(r.id)}">Mark Solved</button>` : ''}<button type="button" class="btn btn-ghost btn-xs" data-act="${r.sup ? 'supwd' : 'streqans'}" data-id="${esc(r.id)}" data-st="withdrawn">Withdraw</button></div>`:''}</div>
+      ${r.status==='open'?`<div class="nt-acts">${r.sup ? `<button type="button" class="btn btn-primary btn-xs" data-act="supsolve" data-id="${esc(r.id)}">Mark Solved</button>` : ''}<button type="button" class="btn btn-ghost btn-xs" data-act="${r.sup ? 'supwd' : 'streqans'}" data-id="${esc(r.id)}" data-st="withdrawn">Withdraw</button></div>`:''}${SUP_REOPEN_ON && r.sup && r.status==='solved' ? `<div class="nt-acts"><button type="button" class="btn btn-ghost btn-xs" data-act="hrreopen" data-id="${esc(r.id)}">Re-open</button></div>` : ''}</div>
   </details>`;
 }
 function myReqsHTML(fresh){
@@ -7105,13 +7129,14 @@ function helpReqItemHTML(r, mine, passed){
   const acts = !open ? '' : mine
     ? `<button type="button" class="btn btn-primary btn-xs" data-act="hrsolve" data-id="${esc(id)}">Mark Solved</button><button type="button" class="btn btn-ghost btn-xs" data-act="hrwithdraw" data-id="${esc(id)}">Withdraw</button>`
     : `<button type="button" class="btn btn-primary btn-xs" data-act="hrsolve" data-id="${esc(id)}">Mark Solved</button><button type="button" class="btn btn-ghost btn-xs" data-act="hrpass" data-id="${esc(id)}">Delegate</button>`;
+  const reopen = SUP_REOPEN_ON && r.status==='solved' && !passed ? `<button type="button" class="btn btn-ghost btn-xs" data-act="hrreopen" data-id="${esc(id)}">Re-open</button>` : '';
   return `<details class="nt-grp nt-req hr-item" data-hr="${esc(id)}"${HELPR.open.has(id)?' open':''}><summary>
       <span class="nt-ic" aria-hidden="true">${r.upg ? '💡' : '🛟'}</span>
       <span class="nt-main"><span class="nt-text">${esc(subj)}</span>
       <span class="nt-meta">${esc(who)}${r.at?' · '+esc(noteWhen(r.at)):''} · <span class="st-${esc(r.status)}">${esc(HR_ST[r.status]||r.status)}</span></span></span></summary>
     <div class="nt-sub">${mine ? '' : helpContactHTML(r)}${helpChatHTML(r.chat)}${open ? helpReplyHTML(id) : ''}
       ${(r.lines||[]).map(l=>`<div class="nt-li nt-meta">${esc(l)}</div>`).join('')}
-      ${acts ? `<div class="nt-acts">${acts}</div>` : ''}</div>
+      ${acts || reopen ? `<div class="nt-acts">${acts}${reopen}</div>` : ''}</div>
   </details>`;
 }
 /* b464 (Gita, 18 Dec): "Help section needs three tabs. 'Active' 'Resolved' 'Delegated'. If it's active, I'm
@@ -7568,6 +7593,26 @@ function sqRows(books){
    immediately request the book from the Logistics Lead." opts = {loc, items:{bookId:qty}, note, toLL}:
    the pre-order's place, its books filled in, the Logistics Lead already chosen. */
 const STOCKREQ_PO_ON = true;   // b484 (Gita, 19 Dec): live
+/* b485 (Gita, 19 Dec: "When I request stock from a location that has pre-orders, put a 'Request stock for all
+   pre-orders' button. This fills in the exact number of books needed based on pre-orders in the location."):
+   for each title, the copies still waiting on pre-orders there, less what is already on that shelf. A region's
+   warehouse answers for every pre-order in its region (as the pre-order holds do); an event for its own. */
+const SQ_ALLPO_ON = PRACTICE_NEW;
+function sqPreorderNeeds(loc){
+  if(!loc || !STATE) return null;
+  const places = isWarehouseLoc(loc) ? locsInRegion(regionOfLoc(loc)) : [loc];
+  const want = {};
+  (STATE.sales||[]).forEach(x=>{ if(x.type==='PREORDER' && !x.delivered && x.bookId && places.includes(x.location))
+    want[x.bookId] = (want[x.bookId]||0) + (Number(x.qty)||1); });
+  if(!Object.keys(want).length) return null;
+  const need = {}; let n = 0, all = 0;
+  Object.keys(want).forEach(b=>{ all += want[b]; const k = Math.max(0, want[b] - invQty(loc, b)); if(k){ need[b] = k; n += k; } });
+  return {need, n, all};
+}
+function sqAllPoHTML(loc){
+  const P = SQ_ALLPO_ON ? sqPreorderNeeds(loc) : null;
+  return P ? `<button type="button" class="btn btn-ghost btn-sm sq-allpo" id="sqAllPo">Request stock for all pre-orders</button>` : '';
+}
 function stockReqModal(opts){
   opts = opts || {};
   const hq = isHQ() && !opts.loc;
@@ -7582,6 +7627,7 @@ function stockReqModal(opts){
            : `<div class="hint">For <b>${esc(locName(loc0))}</b>. The person you ask is notified, and you are told when they send it.</div>`}
       <div class="field"><label>Ask</label><select id="sqTo" disabled><option value="">${hq ? 'Choose the place first' : 'Loading the people…'}</option></select></div>
       <div class="field"><label>How many of each book</label>
+        <div id="sqAllPoWrap">${hq ? '' : sqAllPoHTML(loc0)}</div>
         <div class="sq-box"><input id="sqFind" class="al-search sq-find" type="search" placeholder="Search a title">
         <div class="sq-list" id="sqList">${sqRows(books) || '<div class="cash-empty">No titles here yet: say what you need in the note.</div>'}</div></div></div>
       <div class="field"><label>Note (optional)</label><textarea id="sqNote" rows="2" placeholder="e.g. for Sunday's festival"></textarea></div>
@@ -7613,11 +7659,20 @@ function stockReqModal(opts){
       const list = (r && r.result) || [];
       sel.innerHTML = '<option value="">Choose the place that needs the stock</option>' + list.map(p=>`<option value="${esc(p.loc)}">${esc(p.name)}</option>`).join('');
       sel.disabled = false;
-      sel.addEventListener('change', ()=>loadPeople(sel.value));
+      sel.addEventListener('change', ()=>{ loadPeople(sel.value); const w = $('#sqAllPoWrap'); if(w) w.innerHTML = sqAllPoHTML(sel.value); });
     }).catch(e=>{ const er = $('#modalErr'); if(er) er.textContent = e.message || String(e); });
   } else loadPeople(loc0);
   if(opts.items) Object.keys(opts.items).forEach(b=>{ const i = document.querySelector(`#sqList .sq-q[data-b="${CSS.escape(b)}"]`); if(i) i.value = opts.items[b]; });
   if(opts.note && $('#sqNote')) $('#sqNote').value = opts.note;
+  $('#sqAllPoWrap').addEventListener('click', e=>{
+    if(!e.target.closest('#sqAllPo')) return;
+    const loc = hq ? ($('#sqFor')||{}).value : loc0, P = sqPreorderNeeds(loc);
+    if(!P) return;
+    if(!P.n){ toast('The shelf there already holds enough for every pre-order.'); return; }
+    let missed = 0;
+    Object.keys(P.need).forEach(b=>{ const i = document.querySelector(`#sqList .sq-q[data-b="${CSS.escape(b)}"]`); if(i) i.value = P.need[b]; else missed++; });
+    toast(P.n + ' book' + (P.n===1?'':'s') + ' filled in for the pre-orders' + (missed ? ' (' + missed + ' title' + (missed===1?'':'s') + ' not on this list)' : ''));
+  });
   $('#sqFind').addEventListener('input', ()=>{ const q = fold($('#sqFind').value.trim());
     document.querySelectorAll('#sqList .sq-row').forEach(row=>{ row.hidden = !!q && !row.dataset.name.includes(q); });
     // A section heading hides when none of its titles match the search.
@@ -20858,6 +20913,34 @@ function vaPlaces(kind){
   out.forEach(x=>{ if(x.label) x.shown = x.label; });
   return out;
 }
+/* b485 (Gita, 19 Dec: "The View-AS menu. Where I am viewing as other roles. I need to be able to rearrange
+   this."): ↕ Arrange in View as puts the roles in your own order (↑ ↓), kept with your login like your other
+   own settings (one row). Arranged, the list follows your order without the category headings; "Back to the
+   original order" brings the categories back. */
+const VA_ARRANGE_ON = PRACTICE_NEW;
+const vaMyOrder = () => { const v = VA_ARRANGE_ON && ME && ME.prefs && ME.prefs.vaOrder; return Array.isArray(v) ? v : []; };
+function vaRoleItems(roles){
+  const mine = vaMyOrder();
+  if(!mine.length) return roleItems(roles);
+  const at = r => { const i = mine.indexOf(r.role); return i < 0 ? 1000 + roleRank(r.role) : i; };
+  return roles.slice().sort((a,b)=>at(a)-at(b)).map(r=>({v:r.role, l:r.name, kind:'role'}));
+}
+async function vaSaveOrder(list){
+  const v = list && list.length ? list : null;
+  ME.prefs = Object.assign({}, ME.prefs); if(v) ME.prefs.vaOrder = v; else delete ME.prefs.vaOrder;
+  try{ const r = await post({action:'setMyPref', key:'vaOrder', value:v, va:null}); if(r && r.result && !VIEW_AS.get()) ME = r.result; toast(v ? 'Your order is kept' : 'Back to the original order'); }
+  catch(e){ toast(e.message || String(e), true); }
+}
+function vaArrangeDraw(){
+  const box = $('#vaArr'); if(!box) return;
+  const list = vaRoleItems(VA.D.roles).filter(x=>x.kind!=='head');
+  box.innerHTML = `<div class="hint">Move a role with ↑ ↓. Only your own View as list changes.</div>
+    <div class="va-arr-list">${list.map((x,i)=>`<div class="va-arr-row" data-r="${esc(x.v)}"><span class="va-arr-t">${esc(x.l)}</span>
+      <button type="button" class="btn btn-ghost btn-xs" data-vamv="-1" ${i?'':'disabled'} aria-label="Up">↑</button>
+      <button type="button" class="btn btn-ghost btn-xs" data-vamv="1" ${i<list.length-1?'':'disabled'} aria-label="Down">↓</button></div>`).join('')}</div>
+    <div class="va-arr-foot"><button type="button" class="btn btn-ghost btn-sm" id="vaArrReset" ${vaMyOrder().length?'':'disabled'}>Back to the original order</button>
+      <button type="button" class="btn btn-primary btn-sm" id="vaArrDone">Done</button></div>`;
+}
 function vaDraw(){
   const D = VA.D, q = fold(VA.q.trim());
   const role = D.roles.find(r=>r.role===VA.role) || D.roles[0], items = vaPlaces(role.kind), places = items.filter(x=>!x.off);
@@ -20870,7 +20953,8 @@ function vaDraw(){
     <div class="m-body">
       <div class="hint">See the practice app exactly as someone else would: their menu, their places, what they may change.
         Only this browser tab changes, and anything done while viewing is done as them, in practice only.</div>
-      <div class="cash-sub">A role, at a place</div>
+      <div class="cash-sub va-sub">A role, at a place${VA_ARRANGE_ON ? ' <button type="button" class="btn btn-ghost btn-xs" id="vaArrOpen">↕ Arrange</button>' : ''}</div>
+      ${VA_ARRANGE_ON ? '<div id="vaArr" class="va-arr" hidden></div>' : ''}
       <div class="va-pick">
         <span class="va-role">${comboHTML('vaRoleC', role.name, 'Search roles')}</span>
         ${places.length ? `<span class="va-place">${comboHTML('vaPlaceC', curP ? curP.label : '', 'Search for a season, region or event')}</span>` : '<span class="muted-note">Everywhere</span>'}
@@ -20884,12 +20968,31 @@ function vaDraw(){
     </div>
     <div class="m-foot">${VIEW_AS.get() ? '<button class="btn btn-ghost" data-act="viewstop">Stop viewing</button>' : ''}
       <button class="btn btn-ghost" onclick="closeModal()">Close</button></div>`);
-  comboBind('vaRoleC', roleItems(D.roles), role.role, v=>{ if(v===VA.role) return; VA.role = v; VA.placeId = ''; vaDraw(); });
+  comboBind('vaRoleC', vaRoleItems(D.roles), role.role, v=>{ if(v===VA.role) return; VA.role = v; VA.placeId = ''; vaDraw(); });
   if(places.length) comboBind('vaPlaceC', items, VA.placeId, v=>{ VA.placeId = v; });
   $('#vaGo').addEventListener('click', ()=>{
     const p = places.find(x=>x.v===VA.placeId);
     viewAsStart({role:role.role, placeId: places.length ? VA.placeId : '', label: role.name + (p ? ' · ' + p.label : '')});
   });
+  if(VA_ARRANGE_ON){
+    const arr = $('#vaArr');
+    if(VA.arr){ arr.hidden = false; vaArrangeDraw(); }
+    $('#vaArrOpen').addEventListener('click', ()=>{ VA.arr = !VA.arr; arr.hidden = !VA.arr; if(VA.arr) vaArrangeDraw(); });
+    arr.addEventListener('click', async e=>{
+      const mv = e.target.closest('[data-vamv]');
+      if(mv){
+        const list = vaRoleItems(VA.D.roles).filter(x=>x.kind!=='head').map(x=>x.v);
+        const i = list.indexOf(mv.closest('.va-arr-row').dataset.r), j = i + Number(mv.dataset.vamv);
+        if(i < 0 || j < 0 || j >= list.length) return;
+        [list[i], list[j]] = [list[j], list[i]];
+        ME.prefs = Object.assign({}, ME.prefs, {vaOrder:list}); vaArrangeDraw();
+        clearTimeout(VA.saveT); VA.saveT = setTimeout(()=>vaSaveOrder(vaMyOrder()), 900);   // one save after the last move
+        return;
+      }
+      if(e.target.closest('#vaArrReset')){ clearTimeout(VA.saveT); VA.arr = false; await vaSaveOrder(null); vaDraw(); return; }
+      if(e.target.closest('#vaArrDone')){ VA.arr = false; vaDraw(); }
+    });
+  }
   const qi = $('#vaQ');
   qi.addEventListener('input', ()=>{ VA.q = qi.value; vaDraw(); const n = $('#vaQ'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); });
   $('#modal').querySelectorAll('.va-person').forEach(b=>b.addEventListener('click', ()=>
@@ -26526,6 +26629,10 @@ const SW_XF_NEW_ON = PRACTICE_NEW;   // b482: "＋ New sub-warehouse" in Transfe
 const XF_ALL_SW_ON = PRACTICE_NEW;   // b482: "Transfer everything" asks "Which Sub-Warehouse?"
 const LANG_EN_ON = PRACTICE_NEW;     // b482: a title chosen in Add Stock starts in English
 const STOCK_COMPACT_ON = PRACTICE_NEW;   // b482: Add Stock and Transfer take less room
+/* b485 (Gita, 19 Dec: "This pre-order warning is not needed in the 'add stock' function. In the subtract stock
+   function, it makes sense."): Add Stock warns only for a title whose count is being lowered (− or Set lower);
+   Subtract Stock warns as you type. */
+const PO_WARN_SUB_ON = PRACTICE_NEW;
 const SUBTRACT_WARNING = 'Subtracting is only for correcting a data entry mistake. '
   + 'If you are moving books, please use “Transfer Existing Stock” instead of subtracting '
   + 'here or lowering the stock numbers by hand.';
@@ -26936,7 +27043,8 @@ function addStockModal(opts){
     const pw = $('#preWarn');
     if(pw){
       const lines = (where==='there' && ctx.here && ctx.place.kind==='region' && ctx.regionId===CUR_REGION && isWarehouseLoc(CUR_LOC))
-        ? chosen().map(b=>shortfallLine(b.id, nextFor(b.id), CUR_LOC)).filter(Boolean) : [];
+        ? chosen().filter(b=>!PO_WARN_SUB_ON || nextFor(b.id) < ctx.qty(ctx.loc,b.id))
+            .map(b=>shortfallLine(b.id, nextFor(b.id), CUR_LOC)).filter(Boolean) : [];
       pw.innerHTML = preorderWarning(lines, ['reduce this count','reduce these counts']);
     }
   }
@@ -27308,6 +27416,7 @@ function subtractStockModal(){
                  data-book="${esc(b.id)}" data-k="${esc(b.id)}"></div>
           <div class="num next" data-next="${esc(b.id)}">${ctx.qty(ctx.loc,b.id)}</div>
         </div>`).join('')}</div></div>
+        ${PO_WARN_SUB_ON ? '<div id="ssPreWarn"></div>' : ''}
         <div class="field"><label>Reason</label>
           <input type="text" id="ssNote" placeholder="e.g. counted twice by mistake"></div>`;
     document.querySelectorAll('#ssBody input[data-k]').forEach(i=>{ if(typed[i.dataset.k]!==undefined) i.value = typed[i.dataset.k]; });
@@ -27325,6 +27434,9 @@ function subtractStockModal(){
       const c = document.querySelector(`#ssBody [data-next="${b.id}"]`);
       if(c){ c.textContent = Math.max(0, now-n); c.classList.toggle('zero', now-n<=0); }
     });
+    const pw = $('#ssPreWarn');
+    if(pw) pw.innerHTML = ctx.here && isWarehouseLoc(ctx.loc)
+      ? preorderWarning(onShelf().filter(b=>amount(b.id)>0).map(b=>shortfallLine(b.id, ctx.qty(ctx.loc,b.id)-amount(b.id), ctx.loc)).filter(Boolean), ['subtract it','subtract them']) : '';
     const save = $('#ssSave');
     save.disabled = !any || !ctx.fresh;
     $('#modalErr').textContent = over ? 'That is more than is in stock for one of the titles.' : '';
@@ -32987,6 +33099,7 @@ document.addEventListener('click',e=>{
   if(a==='helpreqs'){ helpReqsOpen(); return; }
   if(a==='appimprove'){ appImproveModal(); return; }
   if(a==='hrsolve'){ helpSolve(t.dataset.id); return; }
+  if(a==='hrreopen'){ helpReopen(t.dataset.id); return; }
   if(a==='hrwithdraw'){ supportWithdraw(t.dataset.id); return; }
   if(a==='hrpass'){ const r = ((HELPR.data||{}).forMe||[]).find(x=>x.id===t.dataset.id); if(r) supportPass({id:String(r.id).replace(/^sup:/,''), text:r.subject||r.text, key:''}); return; }
   if(a==='streqmod'){ const n = noteByKey(t.dataset.key); if(n) stockReqModify(n); return; }

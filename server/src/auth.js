@@ -35,7 +35,7 @@
 const DAY = 24 * 3600 * 1000;
 export const SESSION_DAYS = 90;
 // The settings a person may keep with their login (b243): their book order on a computer, and on a phone (b244).
-const PREF_KEYS = ['bookOrder', 'bookOrderPhone', 'finSaved', 'contact', 'stockOrder', 'pendExp', 'sheets', 'promCur', 'mail', 'myTodo', 'curShow', 'sig', 'finCur', 'curHide', 'push', 'help', 'lowOff'];   // lowOff (b461): low stock titles they dismissed, { bookId: 'rev'|'crit' }   // help (b460): 'off' = no email or phone message for calls for help   // push (b430): phone notifications, 'req' or 'all'   // curHide (b428): currency codes they untick in Currency Options   // finCur (b404): the currency Finance shows its figures in   // sig (b403, b422): { on, name } the name they sign receipts with   // curShow (b391): how many currencies the book cards and Sell pop-up show, 1-3 or 0 = all   // myTodo (b387): their own To Dos, [{id, subj, desc, ts}]   // mail (b382): notifications forwarded by email, 'req' or 'all'   // promCur (b377): the totals bar's prominent currency   // sheets (b355): their answer about spreadsheet access   // pendExp (b328): Pending Expenses on their own To Do   // stockOrder (b312): the titles' order in Add Stock and Transfer   // contact (b304): { whatsapp, email } from their Profile
+const PREF_KEYS = ['bookOrder', 'bookOrderPhone', 'finSaved', 'contact', 'stockOrder', 'pendExp', 'sheets', 'promCur', 'mail', 'myTodo', 'curShow', 'sig', 'finCur', 'curHide', 'push', 'help', 'lowOff', 'vaOrder'];   // vaOrder (b485): their own order of the roles in View as   // lowOff (b461): low stock titles they dismissed, { bookId: 'rev'|'crit' }   // help (b460): 'off' = no email or phone message for calls for help   // push (b430): phone notifications, 'req' or 'all'   // curHide (b428): currency codes they untick in Currency Options   // finCur (b404): the currency Finance shows its figures in   // sig (b403, b422): { on, name } the name they sign receipts with   // curShow (b391): how many currencies the book cards and Sell pop-up show, 1-3 or 0 = all   // myTodo (b387): their own To Dos, [{id, subj, desc, ts}]   // mail (b382): notifications forwarded by email, 'req' or 'all'   // promCur (b377): the totals bar's prominent currency   // sheets (b355): their answer about spreadsheet access   // pendExp (b328): Pending Expenses on their own To Do   // stockOrder (b312): the titles' order in Add Stock and Transfer   // contact (b304): { whatsapp, email } from their Profile
 const GOOGLE_KEYS = 'https://www.googleapis.com/oauth2/v3/certs';
 const GOOGLE_ISSUERS = ['accounts.google.com', 'https://accounts.google.com'];
 
@@ -290,7 +290,7 @@ export function makeAuth({ exec, clientId, adminEmails, fetchImpl, now, certsUrl
     addGrant(me, email, name, role, placeId, practiceOnly) {
       email = String(email || '').trim().toLowerCase();
       if (!EMAIL.test(email)) throw new Error('Enter a full email address, like name@gmail.com.');
-      practiceOnly = !!practiceOnly && !practice;
+      practiceOnly = !!practiceOnly;   // b485: in the practice space too (Gita: "see the 'Practice Only access' in practice")
       if (grantsAll(email).some(g => g.role === role && g.placeId === String(placeId || '') && isPracticeOnly(g) === practiceOnly) || ((role === 'U' || role === 'AD') && isOwner(email)))
         throw new Error(practiceOnly ? 'They already have that role there in practice.' : 'They already have that role there.');
       const req = exec('SELECT name FROM access_request WHERE email = ?', email)[0];
