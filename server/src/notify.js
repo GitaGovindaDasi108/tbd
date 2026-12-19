@@ -72,7 +72,7 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
         const fresh = people.PERM_CAPS.filter(c => c.added && known.indexOf(c.key) < 0);
         if (fresh.length) take([{ key: 'perm:' + fresh.map(c => c.key).join(','), group: 'todo', kind: 'permnew', loc: '', place: 'Permissions',
           season: '', at: Math.max(...fresh.map(c => Date.parse(c.added) || 0)), lines: fresh.map(c => c.label),
-          text: fresh.length === 1 ? 'New feature: set who may use it (' + fresh[0].label + ').' : fresh.length + ' new features: set who may use them.' }]);
+          text: fresh.length === 1 ? 'New feature: set who may use “' + fresh[0].label + '”.' : fresh.length + ' new features: set who may use them.' }]);
       }
     } catch (e) { console.log('notices perm: ' + e); }
     // Sign-in requests, for those who can give roles.
