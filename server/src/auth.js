@@ -300,6 +300,17 @@ export function makeAuth({ exec, clientId, adminEmails, fetchImpl, now, certsUrl
       exec('DELETE FROM access_request WHERE email = ?', email);
       return id;
     },
+    /* b489 (Gita, 19 Dec 21:34 IST): "I need a way to transform practice-only permissions to real permissions. Now
+       that a batch has gone through the training, they are ready to be let into the real app." The role keeps its
+       person, role and place; only its id changes (gP_… → a real one), one row. A real one already there: the
+       practice one simply goes. */
+    makeReal(id) {
+      const g = exec('SELECT id, email, role, placeId FROM grant_ WHERE id = ?', String(id || ''))[0];
+      if (!g || !isPracticeOnly(g)) return false;
+      if (grantsAll(g.email).some(x => !isPracticeOnly(x) && x.role === g.role && x.placeId === g.placeId)) { exec('DELETE FROM grant_ WHERE id = ?', g.id); return true; }
+      exec('UPDATE grant_ SET id = ? WHERE id = ?', g.role === 'U' ? 'gU_' + g.email : newId(), g.id);
+      return true;
+    },
     grantById(id) { return exec('SELECT id, email, role, placeId, addedBy, addedAt FROM grant_ WHERE id = ?', String(id || ''))[0] || null; },
     removeGrant(id) {
       const g = exec('SELECT email FROM grant_ WHERE id = ?', String(id || ''))[0];

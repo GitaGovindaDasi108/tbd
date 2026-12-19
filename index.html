@@ -3208,6 +3208,8 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
 .ppl-roles{display:flex;flex-direction:column;gap:4px;margin-top:5px}
 .ppl-role{font-size:13px;display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px}
 .ppl-role.off{opacity:.62}
+.ppl-realall{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;margin:4px 0 8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.ppl-real{margin-left:4px}
 .ppl-tag{display:inline-block;font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:9px;background:var(--paper2);border:1px solid var(--line-d);color:var(--muted);margin-left:4px}
 .ppl-tag.ppl-po{background:#FFF3C4;border-color:#E2C766;color:#7A5A12}
 .ppl-potick{margin:2px 0 10px}
@@ -3241,7 +3243,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b488</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b489</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -5465,10 +5467,16 @@ function drawPeople(L, keepForm){
             <button class="btn btn-ghost btn-sm" data-ppl="decline" data-email="${esc(r.email)}">Decline</button></span></div>`).join('')
         : `<div class="cash-empty">Nobody is waiting. Anyone can ask by opening the app and signing in with Google.</div>`}` : ''}
     <div class="cash-sub">People</div>
+    ${(()=>{ const n = (L.people||[]).reduce((k,p)=>k + p.grants.filter(g=>g.realable).length, 0);
+      /* b489 (Gita, 19 Dec 21:34 IST): "I need a way to transform practice-only permissions to real permissions. Now
+         that a batch has gone through the training, they are ready to be let into the real app." */
+      return n ? `<div class="ppl-realall"><span class="hint">${n} 🧪 Practice only role${n===1?'':'s'}. Once the training is done:</span>
+        <button type="button" class="btn btn-primary btn-sm" data-ppl="realall">Let ${n===1?'it':'all '+n} into the real app</button></div>` : ''; })()}
     ${(L.people||[]).length ? L.people.map(p=>`<div class="ppl-person">
         <div class="adm-who">${who(p.name, p.email)}${p.owner?' <span class="ppl-tag">App Developer · permanent</span>':''}${p.email===ME.email?' <span class="ppl-tag">you</span>':''}</div>
         <div class="ppl-roles">${p.grants.map(g=>`<div class="ppl-role${g.active&&g.usable?'':' off'}">${grantLine(g)}
             ${grantStatus(g)?`<span class="muted-note">— ${esc(grantStatus(g))}</span>`:''}
+            ${g.realable?`<button class="btn btn-ghost btn-xs ppl-real" data-ppl="real" data-id="${esc(g.id)}" data-what="${esc(g.roleName+' · '+g.place)}" data-email="${esc(p.name||p.email)}" title="Make this a real role: they can then use the real app">Let into the real app</button>`:''}
             ${g.removable?`<button class="ppl-x" data-ppl="remove" data-id="${esc(g.id)}" data-what="${esc(g.roleName+' · '+g.place)}" data-email="${esc(p.email)}" title="Remove this role">✕</button>`:''}</div>`).join('')}
           ${gives?`<button class="btn btn-ghost btn-sm ppl-more" data-ppl="give" data-email="${esc(p.email)}" data-name="${esc(p.name)}">＋ Another role</button>`:''}</div>
       </div>`).join('') : `<div class="cash-empty">Nobody has a role here yet.</div>`}
@@ -5519,6 +5527,10 @@ function drawPeople(L, keepForm){
       $('#pplAddH').scrollIntoView({block:'start', behavior:'smooth'}); $('#pplRole').focus();
     }
     if(k==='decline') peopleDo({action:'peopleDecline', email:b.dataset.email}, 'Declined');
+    if(k==='real') askSure('Let ' + b.dataset.email + ' into the real app as “' + b.dataset.what + '”? The role stops being Practice only.', 'Let in')
+      .then(ok=>{ if(ok) peopleDo({action:'peopleMakeReal', id:b.dataset.id}, 'Now a real role'); });
+    if(k==='realall') askSure('Let every Practice only role listed here into the real app? Each becomes a real role, at the same place.', 'Let them in')
+      .then(ok=>{ if(ok) peopleDo({action:'peopleMakeReal', all:true}, 'Let into the real app'); });
     if(k==='remove' && confirm('Remove “' + b.dataset.what + '” from ' + b.dataset.email + '?\n\nIf it is their last role, they are signed out at once.'))
       peopleDo({action:'peopleRemove', id:b.dataset.id}, 'Role removed');
   }));
