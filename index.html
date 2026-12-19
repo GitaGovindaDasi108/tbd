@@ -3200,7 +3200,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b481</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b483</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -4921,7 +4921,7 @@ function xfFirstPlace(){
 const mayXfer = () => !!STATE && !isSeller() && (isAdmin() || STATE.role==='coordinator' || invOnly());
 const INV_MENU_BASE = new Set(['stockreq','xfer','xferlog','stockreport','stockorder','reconcile','splitwh','whoami']);
 // b464: Logistics also adds and subtracts stock, and sees Books in Transit and the help pages.
-const INV_MENU = {has:k=>INV_MENU_BASE.has(k) || (isLogistics() && /^(addstock|substock|transit|intransit|shremain|support|helpreqs|notifset|sigset|you|bell)$/.test(k))};
+const INV_MENU = {has:k=>INV_MENU_BASE.has(k) || (isLogistics() && /^(addstock|substock|transit|intransit|shremain|support|helpreqs|appimprove|notifset|sigset|you|bell)$/.test(k))};
 const INV_STOP = new Set(['sell','preorder','bundle','multi','donation','uncat','salesupload','editsale','deletesale','delsale','editbundle',
   'cash','costs','expenses','addstock','substock','paytypes','prices','eventprices']);
 
@@ -6069,7 +6069,7 @@ function noteGoAttrs(n){
 /* A request (b432, Gita 17 Dec): one line ("Elena has requested 16 Books from you."),
    opening to its details, each book on its own line, and what can be done about it. */
 function noteItemHTML(n, fresh){
-  const k = NOTE_KINDS[n.kind] || ['•',''];
+  const k = n.upg ? ['💡','App Improvement'] : NOTE_KINDS[n.kind] || ['•',''];
   /* b440 (Gita 17 Dec): "With ANY request (financial or otherwise) I should be given a fulfill button…
      It should take me immediately to the part of the app that can fulfill the request. So really, I should
      have Fulfill, Deny, Modify and that's it." Modify only where there is something to change. */
@@ -6230,9 +6230,10 @@ function sentByMe(){
   });
 }
 function reqTabsHTML(reqs, fresh, mode){
-  const help = mode==='help', key = help ? 'hpTab' : 'rqTab';
+  // b483: 'upg' is App Upgrades, the App Improvements: calls for help of their own, kept out of Help.
+  const upg = mode==='upg', help = mode==='help' || upg, key = upg ? 'upTab' : help ? 'hpTab' : 'rqTab';
   const tab = RQ_TABS.some(t=>t[0]===NOTES[key]) ? NOTES[key] : 'active';
-  const hall = help && HELPR.data ? helpReqsAll() : [];
+  const hall = help && HELPR.data ? helpReqsAll().filter(r=>!!r.upg===upg) : [];
   const done = help ? [] : reqsAskedDone(), helpDone = hall.filter(r=>r.side!=='asker' && hrTabOf(r)==='resolved'), passed = hall.filter(r=>hrTabOf(r)==='delegated');
   // b468: stock requests and payment plans you delegated (open ones; answered ones are under Resolved).
   const rqDel = help ? [] : reqsDelegated();
@@ -6241,7 +6242,7 @@ function reqTabsHTML(reqs, fresh, mode){
   const loading = help && tab!=='active' && supportOn() && !HELPR.data;
   const looking = '<div class="hint sp-loading"><span class="spin-d"></span> Looking…</div>';
   let list = '';
-  if(tab==='active') list = reqs.map(x=>noteItemHTML(x, fresh)).join('') + sentOpen.sort((a,b)=>b.at-a.at).map(x=>x.html).join('') || `<div class="cash-empty">${help ? 'No one has asked you for help.' : 'Nothing has been asked of you.'}</div>`;
+  if(tab==='active') list = reqs.map(x=>noteItemHTML(x, fresh)).join('') + sentOpen.sort((a,b)=>b.at-a.at).map(x=>x.html).join('') || `<div class="cash-empty">${upg ? 'No App Improvements are waiting.' : help ? 'No one has asked you for help.' : 'Nothing has been asked of you.'}</div>`;
   else if(tab==='resolved'){
     const rows = done.map(d=>({at:d.at, html:`<div class="nt-item nt-rq-done"><span class="nt-ic" aria-hidden="true">📦</span><span class="nt-main"><span class="nt-text">${esc(d.by)} requested ${d.books ? d.books + (d.books===1?' Book':' Books') : 'more books'}</span>
         <span class="nt-meta">${esc(stockReqLine(d.r).replace(/<br>/g,' · ').replace(/<[^>]+>/g,''))}${d.at?' · '+esc(noteWhen(d.at)):''} · <span class="st-${esc(d.status)}">${esc(STREQ_WORDS[d.status]||d.status)}</span></span></span></div>`}))
@@ -6251,14 +6252,15 @@ function reqTabsHTML(reqs, fresh, mode){
     list = rows.map(x=>x.html).join('') || (loading ? looking : '<div class="cash-empty">Nothing resolved yet.</div>');
   }else list = rqDel.map(d=>`<div class="nt-item nt-rq-done"><span class="nt-ic" aria-hidden="true">${d.icon}</span><span class="nt-main"><span class="nt-text">${esc(d.text)}</span>
         <span class="nt-meta">${esc(d.meta)}</span></span></div>`).join('') + passed.map(r=>helpReqItemHTML(r, false, true)).join('') || (loading ? looking : '<div class="cash-empty">You have not delegated anything.</div>');
-  return `<div class="nt-tabs" role="tablist">${RQ_TABS.map(([k,l])=>`<button type="button" role="tab" class="nt-tab${tab===k?' on':''}" data-rqtab="${k}" data-rqm="${help?'help':'req'}" aria-selected="${tab===k}">${esc(l)}${n[k] && k!=='resolved'?' <span class="nt-n">'+n[k]+'</span>':''}</button>`).join('')}</div>${list}`;
+  return `<div class="nt-tabs" role="tablist">${RQ_TABS.map(([k,l])=>`<button type="button" role="tab" class="nt-tab${tab===k?' on':''}" data-rqtab="${k}" data-rqm="${upg?'upg':help?'help':'req'}" aria-selected="${tab===k}">${esc(l)}${n[k] && k!=='resolved'?' <span class="nt-n">'+n[k]+'</span>':''}</button>`).join('')}</div>${list}`;
 }
 const STREQ_WORDS = {open:'Waiting', sent:'Sent', declined:'Declined', withdrawn:'Withdrawn', done:'Fulfilled', solved:'Solved'};
 function bellBodyDraw(){
   const body = $('#ntBody'); if(!body) return;
   const fresh = NOTES.fresh || new Set(noteNew().map(n=>n.key));   // "New" stays on what was new when it opened
   const reqs = NOTES.items.filter(n=>n.group==='req'), todo = NOTES.items.filter(n=>n.group==='todo');
-  const helpRq = reqs.filter(n=>n.help || n.kind==='support'), stockRq = reqs.filter(n=>!(n.help || n.kind==='support'));
+  const helpAll = reqs.filter(n=>n.help || n.kind==='support'), stockRq = reqs.filter(n=>!(n.help || n.kind==='support'));
+  const upgRq = helpAll.filter(n=>n.upg), helpRq = helpAll.filter(n=>!n.upg);   // b483: App Upgrades, its own section
   const alerts = NOTES.items.filter(n=>n.group==='alert');   // b459: low stock at the main storehouse
   // What was open stays open when the list is drawn again (b435: no twitch).
   const wasOpen = new Set([...body.querySelectorAll('details[open][data-key]')].map(d=>d.dataset.key));
@@ -6270,6 +6272,7 @@ function bellBodyDraw(){
     (alerts.length || (NOTES.lowOff||[]).length ? sec('Stock alerts', alerts.length, lowTabsHTML(alerts, fresh), '', alerts.some(n=>fresh.has(n.key))) : '')
     + sec('Requests for you', stockRq.length + sentByMe().filter(x=>!x.done).length, reqTabsHTML(stockRq, fresh, 'req'), '', stockRq.some(n=>fresh.has(n.key)))
     + (supportOn() || helpRq.length ? sec('Help', helpRq.length, reqTabsHTML(helpRq, fresh, 'help'), '', helpRq.some(n=>fresh.has(n.key))) : '')
+    + ((appUpOn() && isUniv()) || upgRq.length ? sec('App Upgrades', upgRq.length, reqTabsHTML(upgRq, fresh, 'upg'), '', upgRq.some(n=>fresh.has(n.key))) : '')
     + sec('On your To Do', todo.length, noteTodoHTML(todo, fresh), 'Your To Do is clear.', todo.some(n=>fresh.has(n.key)))
     + myReqsHTML(fresh))
     // b460 (Gita 17 Dec): "Move notification settings to profile."
@@ -6292,8 +6295,8 @@ function bellBodyDraw(){
   body.scrollTop = y;
   body.querySelectorAll('[data-ntab]').forEach(b=>b.addEventListener('click', ()=>{ NOTES.tab = b.dataset.ntab; bellBodyDraw(); }));
   body.querySelectorAll('[data-lowtab]').forEach(b=>b.addEventListener('click', ()=>{ NOTES.lowTab = b.dataset.lowtab; bellBodyDraw(); }));
-  body.querySelectorAll('[data-rqtab]').forEach(b=>b.addEventListener('click', ()=>{ const help = b.dataset.rqm==='help';
-    NOTES[help ? 'hpTab' : 'rqTab'] = b.dataset.rqtab; if(help && b.dataset.rqtab!=='active') reqHelpLoad(); bellBodyDraw(); }));
+  body.querySelectorAll('[data-rqtab]').forEach(b=>b.addEventListener('click', ()=>{ const m = b.dataset.rqm, help = m==='help' || m==='upg';
+    NOTES[m==='upg' ? 'upTab' : help ? 'hpTab' : 'rqTab'] = b.dataset.rqtab; if(help && b.dataset.rqtab!=='active') reqHelpLoad(); bellBodyDraw(); }));
   body.querySelectorAll('[data-lowoff],[data-lowon]').forEach(b=>b.addEventListener('click', e=>{ e.preventDefault(); e.stopPropagation(); lowOffSet(b); }));
   if(NOTES.goKey) bellGoTo();
 }
@@ -6985,6 +6988,55 @@ async function supportModal(ctx){
   });
   load();
 }
+/* ---- App Improvement (b483, practice first; Gita, 19 Dec 17:54 IST) ----
+   "I need a way for people to be able to speak to me about the app. It's a specialty function - we'll call it
+   'App Improvement'. When someone fills it out, I get notified in a special category called 'App Upgrades'.
+   It requires people to proceed in a very specific way. Through three fields. They cannot submit the request
+   without the three fields being filled out." Screenshots go with the details. It is one call for help
+   (one row), always to the app's owner, so it has the same conversation, Mark Solved and Delegate. */
+const APPUP_ON = PRACTICE;
+const appUpOn = () => APPUP_ON && supportOn();
+const SN_APPUP_ROW = () => appUpOn() ? '<button type="button" class="sn-item sn-helpreq" data-act="appimprove" title="App Improvement"><span class="sn-ic">💡</span><span class="sn-t">App Improvement</span></button>' : '';
+function appImproveModal(){
+  if(!appUpOn()) return;
+  const ov = document.createElement('div'); ov.className = 'overlay show sure-ov sup-ov';
+  ov.innerHTML = `<div class="modal sup-m au-m" role="dialog">${mHead('App Improvement')}<div class="m-body sup-body">
+      <div class="hint">Goes to the app’s owner, under App Upgrades. All three are needed.</div>
+      <div class="field"><label for="auWhat">What isn’t working or could be improved?</label><textarea id="auWhat" data-au="what" rows="2" maxlength="300"></textarea></div>
+      <div class="field"><label for="auHow">Please describe the issue in as much detail as you can.</label><textarea id="auHow" data-au="how" rows="5" maxlength="2000"></textarea>
+        <div class="nf-box"><span class="nf-chips"></span><label class="btn btn-ghost btn-xs nf-add">📎 Add screenshots<input type="file" accept="image/*" multiple hidden></label></div></div>
+      <div class="field"><label for="auFix">Please propose a solution.</label><textarea id="auFix" data-au="fix" rows="4" maxlength="2000"></textarea></div>
+      <div class="err" data-auerr></div></div>
+    <div class="m-foot"><button class="btn btn-ghost" data-au-go="0">Cancel</button><button class="btn btn-primary" data-au-go="1" disabled>Send</button></div></div>`;
+  const x = ov.querySelector('h3 .x'); if(x){ x.removeAttribute('onclick'); x.dataset.auGo = '0'; }
+  document.body.appendChild(ov);
+  const f = k => ov.querySelector(`[data-au="${k}"]`), go = ov.querySelector('[data-au-go="1"]'), how = f('how');
+  const add = ov.querySelector('.nf-add');
+  // Only screenshots ([📎…]) is not a description: words are needed in all three.
+  const sync = () => { go.disabled = add.classList.contains('nf-busy') || !f('what').value.trim() || !nfStrip(how.value).replace(/📎/g,'').trim() || !f('fix').value.trim(); };
+  ov.querySelector('input[type="file"]').addEventListener('change', async e=>{
+    const files = [...(e.target.files||[])]; e.target.value = '';
+    for(const file of files){ await nfAdd(how, file); }
+    sync();
+  });
+  how.addEventListener('input', ()=>nfDrawChips(how));
+  ov.addEventListener('input', sync);
+  ov.addEventListener('click', async e=>{
+    const b = e.target.closest('[data-au-go]'); if(!b) return;
+    if(b.dataset.auGo!=='1'){ ov.remove(); return; }
+    sync(); if(go.disabled) return;
+    b.disabled = true;
+    const myCt = (ME && ME.prefs && ME.prefs.contact) || {};
+    try{
+      await post({action:'supportRequest', id:'sp' + Date.now().toString(36) + Math.random().toString(36).slice(2,6), cat:'upg', catName:'App Upgrades',
+        toPerson:'', subject:f('what').value.trim(), text:how.value.trim(), solution:f('fix').value.trim(), where:'App Improvement', loc:'', shipId:'',
+        byPhone:String(myCt.whatsapp||'').trim(), byEmail:String(myCt.email || (ME && ME.email) || '').trim(), opId:newOpId()});
+      ov.remove(); toast('Thank you. Your App Improvement was sent.'); helpReqsAgain(); setTimeout(()=>notesPull(true), 1500);
+    }catch(err){ b.disabled = false; ov.querySelector('[data-auerr]').textContent = err.message || String(err); }
+  });
+  try{ applyLabels(ov); }catch(e){}
+  setTimeout(()=>{ try{ f('what').focus(); }catch(e){} }, 30);
+}
 /* ---- Support › Help Requests (b462, Gita 18 Dec) ----
    "There should be subjects in the calls for help. And there should be an ability to update in the same call
    for help, and the ability to hold a conversation in the same call for help… There should also be a
@@ -7013,7 +7065,7 @@ function helpReqItemHTML(r, mine, passed){
     ? `<button type="button" class="btn btn-primary btn-xs" data-act="hrsolve" data-id="${esc(id)}">Mark Solved</button><button type="button" class="btn btn-ghost btn-xs" data-act="hrwithdraw" data-id="${esc(id)}">Withdraw</button>`
     : `<button type="button" class="btn btn-primary btn-xs" data-act="hrsolve" data-id="${esc(id)}">Mark Solved</button><button type="button" class="btn btn-ghost btn-xs" data-act="hrpass" data-id="${esc(id)}">Delegate</button>`;
   return `<details class="nt-grp nt-req hr-item" data-hr="${esc(id)}"${HELPR.open.has(id)?' open':''}><summary>
-      <span class="nt-ic" aria-hidden="true">🛟</span>
+      <span class="nt-ic" aria-hidden="true">${r.upg ? '💡' : '🛟'}</span>
       <span class="nt-main"><span class="nt-text">${esc(subj)}</span>
       <span class="nt-meta">${esc(who)}${r.at?' · '+esc(noteWhen(r.at)):''} · <span class="st-${esc(r.status)}">${esc(HR_ST[r.status]||r.status)}</span></span></span></summary>
     <div class="nt-sub">${mine ? '' : helpContactHTML(r)}${helpChatHTML(r.chat)}${open ? helpReplyHTML(id) : ''}
@@ -9104,7 +9156,7 @@ function renderSideNav(fams){
     const keys = acts.filter(k=>byKey[k]).concat(sec.fam ? Object.keys(byKey).filter(k=>famOf[k]===sec.fam && !allActs.has(k)) : []);
     return {sec, rows: keys.map(k=>snRow(byKey[k], k)).filter(Boolean)};
   }).filter(x=>x.rows.length);
-  const support = byKey.org ? snRow(byKey.org, 'org').replace('<span class="sn-ic">•</span><span class="sn-t">App and Sales Support</span>', '<span class="sn-ic">🛟</span><span class="sn-t">Support</span>') + SN_HELP_ROW() : '';
+  const support = byKey.org ? snRow(byKey.org, 'org').replace('<span class="sn-ic">•</span><span class="sn-t">App and Sales Support</span>', '<span class="sn-ic">🛟</span><span class="sn-t">Support</span>') + SN_HELP_ROW() + SN_APPUP_ROW() : '';
   const signout = byKey.signout ? snRow(byKey.signout, 'signout').replace(/<span class="sn-ic">•<\/span><span class="sn-t">[^<]*<\/span>/, '<span class="sn-ic">🚪</span><span class="sn-t">Sign Out</span>') : '';
   nav.innerHTML = `
     <div class="sn-scroll">
@@ -9151,7 +9203,7 @@ function snRenderAll(nav, byKey, famOf, meName, hadAct){
     if(k==='snpin') return `<button type="button" class="sn-item sn-pinbtn" data-act="snpin" title="${SN.pinned?'Let it fold away':'Keep it open beside the page'}">
         <span class="sn-ic">${SN.pinned?'⇤':'📌'}</span><span class="sn-t">${SN.pinned?'Collapse the menu':'Keep the menu open'}</span></button>`;
     const r = snRow(byKey[k], k);
-    if(k==='org') return r.replace(/<span class="sn-ic">[^<]*<\/span><span class="sn-t">[^<]*<\/span>/, '<span class="sn-ic">🛟</span><span class="sn-t">Support</span>') + SN_HELP_ROW();   // b462: Support › Help Requests
+    if(k==='org') return r.replace(/<span class="sn-ic">[^<]*<\/span><span class="sn-t">[^<]*<\/span>/, '<span class="sn-ic">🛟</span><span class="sn-t">Support</span>') + SN_HELP_ROW() + SN_APPUP_ROW();   // b462: Support › Help Requests
     if(k==='signout') return r.replace(/<span class="sn-ic">[^<]*<\/span><span class="sn-t">[^<]*<\/span>/, '<span class="sn-ic">🚪</span><span class="sn-t">Sign Out</span>');
     // Profile on its own, away from your name, says whose it is.
     if(k==='whoami' && sec!=='me') return r.replace(/<span class="sn-t">[^<]*<\/span>/, `<span class="sn-t">${meName}</span>`);
@@ -32682,6 +32734,7 @@ document.addEventListener('click',e=>{
   if(a==='supsolve'){ const n = t.dataset.key ? noteByKey(t.dataset.key) : null; helpSolve(n ? n.id : t.dataset.id); return; }
   if(a==='support'){ supportModal(supportCtx(t)); return; }
   if(a==='helpreqs'){ helpReqsOpen(); return; }
+  if(a==='appimprove'){ appImproveModal(); return; }
   if(a==='hrsolve'){ helpSolve(t.dataset.id); return; }
   if(a==='hrwithdraw'){ supportWithdraw(t.dataset.id); return; }
   if(a==='hrpass'){ const r = ((HELPR.data||{}).forMe||[]).find(x=>x.id===t.dataset.id); if(r) supportPass({id:String(r.id).replace(/^sup:/,''), text:r.subject||r.text, key:''}); return; }

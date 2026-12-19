@@ -612,6 +612,14 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       p[k] = pick.email; if (k === 'contactId') p.contact = pick.name; else p.toName = pick.name;
       e = { postData: { contents: JSON.stringify(p) } };
     }
+    /* App Improvement (b483, practice first; Gita, 19 Dec): "When someone fills it out, I get notified in a
+       special category called App Upgrades." It always goes to the app's owner, whatever the page sent. */
+    if (action === 'supportRequest' && String(p.cat || '') === 'upg' && !linkKey) {
+      if (!practice) return reply({ ok: false, error: 'App Improvement is in the practice app for now.' });
+      const dir = directory(), owner = (auth.ownerList() || []).map(o => dir.find(d => d.email === String(o || '').toLowerCase())).filter(Boolean)[0];
+      if (!owner) return reply({ ok: false, error: 'The app\u2019s owner could not be found.' });
+      p.toPerson = owner.email; p.catName = 'App Upgrades';
+    }
     if ((action === 'supportRequest' || (action === 'supportSet' && p.status === 'passed')) && !linkKey) {
       const pick = directory().find(d => d.email === String(p.toPerson || '').toLowerCase());
       if (!pick) return reply({ ok: false, error: 'Choose someone who uses the app.' });
