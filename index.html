@@ -2714,6 +2714,35 @@ input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-
   border-radius:8px;background:#fff;color:var(--ink);max-width:100%;flex:1 1 140px}
 .ln-pick .ln-lang{flex:0 1 150px}
 .ln-pick .ln-cat{flex:0 1 120px}
+/* b482: "Does this look like what you're trying to add/transfer?" — one line per line read, ticked to approve. */
+.lr-ov .modal{max-width:560px}
+.lr-q{margin:0 0 4px;font-weight:700;color:var(--plum)}
+.lr-list{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.lr-row{display:grid;grid-template-columns:22px minmax(0,1fr) 64px;gap:8px;align-items:start;padding:7px 8px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.lr-row.lr-check{border-color:var(--gold,#C9A227);background:#FFFBEA}
+.lr-row.lr-miss{border-color:var(--clay,#B5533C);background:#FFF4F0}
+.lr-tick{width:18px;height:18px;margin:8px 0 0}
+.lr-main{min-width:0}
+.lr-main .pp{margin:0}
+.lr-main .pp-in,.lr-main select{width:100%;box-sizing:border-box;font-size:13.5px}
+.lr-typed{font-size:11.5px;color:var(--muted);margin-top:3px;overflow-wrap:anywhere}
+.lr-qty{width:100%;box-sizing:border-box;text-align:center;padding:7px 4px;border:1.5px solid var(--line-d);border-radius:8px;font-size:14px}
+.lr-ov .m-foot{flex-wrap:wrap}
+.ask-picks{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.ask-pick{width:100%;text-align:left;overflow-wrap:anywhere;white-space:normal}
+/* b482 (Gita): "for adding/transferring, let's try to actually conserve space": tighter boxes, and in Add Stock a
+   title and its language share one line. */
+.sp.cmp .field{margin-bottom:10px}
+.sp.cmp .pp > .pp-in,.sp.cmp select{min-height:30px;padding-top:4px;padding-bottom:4px}
+.sp.cmp .ln-pick{flex-wrap:nowrap;gap:5px}
+.sp.cmp .ln-pick > .pp{flex:1 1 0;min-width:0}
+.sp.cmp .ln-pick > .pp > .pp-in{width:100%;box-sizing:border-box;font-family:'Inter',sans-serif;font-size:13px;font-weight:600;text-align:left;padding-left:9px;padding-right:9px}
+.sp.cmp .ln-pick:has(.ln-new) {flex-wrap:wrap}
+.sp.cmp .bulk-row{padding:5px 2px}
+.sp.cmp .bulk-row input{padding:5px 4px}
+.sp.cmp .xf-row{padding-top:3px;padding-bottom:3px}
+.sp.cmp .xf-in{padding-top:4px;padding-bottom:4px}
+.sp.cmp .how-to{margin:4px 0 8px}
 .tl-btn[hidden]{display:none}
 /* b431 (Gita: "Give the '+ Sub-Warehouse' button a different color, and make all three buttons the same
    height"): olive green (her pick on a card), and one height for the three heading buttons. Practice. */
@@ -3200,7 +3229,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b481</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b482</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -25871,7 +25900,7 @@ function bindPlacePicker(id, places, value, onPick, refuse){
     if(document.activeElement===inp) return;
     list.hidden = true; inp.value = placeLabel(cur);
   }, 150));
-  return { get value(){ return cur; }, set(loc){ pick(loc); }, clear(){ cur = null; inp.value = ''; list.hidden = true; } };
+  return { get value(){ return cur; }, set(loc){ return pick(loc); }, clear(){ cur = null; inp.value = ''; list.hidden = true; } };
 }
 
 /* The place's season, as data. The season on screen is used as it stands.
@@ -26262,6 +26291,166 @@ function parseStockList(text, books){
   });
   return {found:[...found.values()], missing};
 }
+/* b482 (Gita, 19 Dec 17:37 IST): "For list-based uploads when adding or transferring stock, formatting requirements
+   need to be more liberal. So long as three elements are there. Book title (can be misspelled and the app should be
+   able to figure it out), Language, Amount. There should be able to be dashes, or small typos…" Each line is read
+   for a number, a language and a title, each matched loosely (spelling slips, dashes, bullets, any order). No
+   language means English. Nothing is put in the table until the review ("Does this look like…?") approves it. */
+const LIST_LOOSE_ON = PRACTICE;
+const LOOSE_HINT = `<div class="hint">One line per title: the title, its language and the number, in any order, for example
+  <b>Bhagavad Gita - Russian - 12</b>. Spelling slips and dashes are fine, and no language means English. You check every line before anything is used. Or upload a CSV file.</div>`;
+function looseLev(a, b){
+  if(a===b) return 0;
+  const d = Array.from({length:b.length+1}, (_, j)=>j);
+  for(let i=1;i<=a.length;i++){ let prev = d[0]; d[0] = i;
+    for(let j=1;j<=b.length;j++){ const t = d[j]; d[j] = Math.min(d[j]+1, d[j-1]+1, prev + (a[i-1]===b[j-1]?0:1)); prev = t; } }
+  return d[b.length];
+}
+// How alike two words are, 0 to 1 (1 = the same).
+const looseSim = (a, b) => !a || !b ? 0 : 1 - looseLev(a, b) / Math.max(a.length, b.length);
+const looseNorm = v => fold(v).replace(/[’'`]/g,'').replace(/[^a-z0-9\u0400-\u04ff\u0900-\u097f]+/g,' ').replace(/\s+/g,' ').trim();
+const LOOSE_LANG_ALIAS = {en:'english', eng:'english', engl:'english', ru:'russian', rus:'russian', hi:'hindi', hin:'hindi',
+  es:'spanish', esp:'spanish', spa:'spanish', fr:'french', fra:'french', fre:'french', de:'german', ger:'german', deu:'german',
+  it:'italian', ita:'italian', pl:'polish', pol:'polish', pt:'portuguese', por:'portuguese', vi:'vietnamese', vn:'vietnamese', viet:'vietnamese',
+  bn:'bengali', ben:'bengali', bangla:'bengali', ua:'ukrainian', ukr:'ukrainian', cz:'czech', cze:'czech', zh:'chinese', chi:'chinese'};
+function parseStockListLoose(text, books){
+  const titles = new Map();          // base title → {base, words, books}
+  books.forEach(b=>{
+    const {base, lang} = bookLang(b), k = looseNorm(base);
+    if(!k) return;
+    if(!titles.has(k)) titles.set(k, {base, key:k, words:k.split(' '), books:[]});
+    titles.get(k).books.push({b, lang:looseNorm(lang)});
+  });
+  const langs = [...new Set(books.map(b=>looseNorm(bookLang(b).lang)).filter(Boolean))];
+  // A word that names a language: exactly, by a short form (Eng, Rus), or with a slip (Englsh, Rusian).
+  const langOf = w => {
+    if(!w || /^\d+$/.test(w)) return '';
+    if(langs.includes(w)) return w;
+    const al = LOOSE_LANG_ALIAS[w]; if(al && langs.includes(al)) return al;
+    if(w.length >= 3){ const pre = langs.filter(l=>l.startsWith(w)); if(pre.length===1) return pre[0]; }
+    if(w.length >= 5){ const near = langs.filter(l=>looseLev(w, l) <= (w.length >= 8 ? 2 : 1)); if(near.length===1) return near[0]; }
+    return '';
+  };
+  // How well the words typed fit a title: every title word found (allowing slips), and few words left over.
+  const fit = (typed, t) => {
+    if(!typed.length) return 0;
+    const whole = looseSim(typed.join(' '), t.key), joined = looseSim(typed.join(''), t.words.join(''));
+    let got = 0; const used = new Set();
+    t.words.forEach(tw=>{ let best = 0, bi = -1;
+      typed.forEach((w,i)=>{ if(used.has(i)) return; const s = looseSim(w, tw); if(s > best){ best = s; bi = i; } });
+      if(best >= .6){ got += best; used.add(bi); } });
+    const cover = got / t.words.length, extra = (typed.length - used.size) / typed.length;
+    return Math.max(whole, joined, cover * (1 - extra * .5));
+  };
+  const rows = [];
+  String(text||'').split(/\r?\n/).forEach(raw=>{
+    let line = raw.trim(); if(!line) return;
+    line = line.replace(/^\s*(?:[-–—•*·▪►>]+|\d+[.)](?=\s))\s*/, '');           // a bullet or "1." at the start
+    // The amount: a number standing on its own ("20", "x20", "20 pcs", "qty: 20"), the last one if several.
+    const nums = [...line.matchAll(/(?:^|[^\p{L}\d])(?:qty|quantity|amount|x|×)?\s*[:=]?\s*(\d{1,7})\s*(?:x|×|pcs|pc|copies|copy|books|nos?|units?)?(?=$|[^\p{L}\d])/giu)];
+    if(!nums.length) return;                                             // a heading or a note: nothing to add
+    const nm = nums[nums.length-1], qty = Number(nm[1]);
+    const rest = (line.slice(0, nm.index) + ' ' + line.slice(nm.index + nm[0].length));
+    let words = looseNorm(rest).split(' ').filter(Boolean);
+    // The language: the word that names one (the last such word, so a title that is a language name still works).
+    let lang = '', li = -1;
+    for(let i = words.length - 1; i >= 0; i--){ const l = langOf(words[i]); if(l){ lang = l; li = i; break; } }
+    if(li >= 0 && words.length > 1) words.splice(li, 1); else if(li >= 0){ lang = ''; }
+    let best = null, bs = 0, second = 0;
+    titles.forEach(t=>{ const s = fit(words, t); if(s > bs){ second = bs; bs = s; best = t; } else if(s > second) second = s; });
+    let book = null, sure = false, langGuess = false;
+    if(best && bs >= .55){
+      const want = lang || 'english';
+      const hit = best.books.find(x=>x.lang===want) || (!lang && best.books.length===1 ? best.books[0] : null);
+      if(hit){ book = hit.b; langGuess = !lang && hit.lang==='english'; }
+      else if(!lang){ book = (best.books.find(x=>x.lang==='english') || best.books[0]).b; langGuess = true; }
+      sure = !!hit && bs >= .85 && bs - second >= .1;
+    }
+    rows.push({raw:raw.trim(), qty, book, sure, langGuess, lang, score:bs});
+  });
+  return rows;
+}
+
+/* b482: "the app should give me a 'Does this look like what you're trying to add/transfer?' Then I can approve all,
+   or approve on a line-by-line basis." Each line read shows what the app understood, as a title-and-language box
+   that can be changed (English unless the line said otherwise) and its number. Answers [{book, qty}], or null. */
+function stockListReview(rows, books, verb){
+  return new Promise(res=>{
+    const opts = byKindLang(books.slice()).map(b=>({id:b.id, name:b.name}));
+    const optHTML = cur => `<option value="" ${cur?'':'selected'} disabled>Choose the title…</option>` + opts.map(o=>`<option value="${esc(o.id)}" ${cur===o.id?'selected':''}>${esc(o.name)}</option>`).join('');
+    const ov = document.createElement('div'); ov.className = 'overlay show sure-ov lr-ov';
+    ov.innerHTML = `<div class="modal" role="dialog">${mHead('Check your list')}<div class="m-body">
+      <p class="lr-q">Does this look like what you’re trying to ${esc(verb)}?</p>
+      <div class="hint">Untick a line to leave it out. Change a title or its language in its box.</div>
+      <div class="lr-list">${rows.map((r,i)=>`<div class="lr-row${r.book ? (r.sure ? '' : ' lr-check') : ' lr-miss'}" data-lr="${i}">
+          <input type="checkbox" class="lr-tick" aria-label="Approve this line" ${r.book?'checked':''}>
+          <div class="lr-main"><select class="lr-book" aria-label="Title and language">${optHTML(r.book ? r.book.id : '')}</select>
+            <div class="lr-typed">${r.book ? (r.sure ? '' : '<b>Please check.</b> ') : '<b>Not recognised:</b> choose the title, or untick. '}You typed “${esc(r.raw)}”${r.langGuess ? ' · English chosen, as no language was given' : ''}</div></div>
+          <input type="number" class="lr-qty" min="0" step="1" inputmode="numeric" value="${r.qty}" aria-label="Number">
+        </div>`).join('')}</div>
+      <div class="err lr-err"></div></div>
+      <div class="m-foot"><button class="btn btn-ghost" data-lr-do="no">Cancel</button>
+        <button class="btn btn-ghost" data-lr-do="some">Approve ticked</button>
+        <button class="btn btn-primary" data-lr-do="all">Approve all</button></div></div>`;
+    const x = ov.querySelector('h3 .x'); if(x){ x.removeAttribute('onclick'); x.dataset.lrDo = 'no'; }
+    const tickBtn = () => { const n = ov.querySelectorAll('.lr-tick:checked').length; ov.querySelector('[data-lr-do="some"]').textContent = 'Approve ticked (' + n + ')'; };
+    ov.addEventListener('change', e=>{
+      const sel = e.target.closest('.lr-book');
+      if(sel){ const row = sel.closest('.lr-row'); row.classList.remove('lr-miss','lr-check'); row.querySelector('.lr-tick').checked = !!sel.value;
+        const ty = row.querySelector('.lr-typed b'); if(ty) ty.remove(); }
+      tickBtn();
+    });
+    ov.addEventListener('click', e=>{
+      const b = e.target.closest('[data-lr-do]'); if(!b) return;
+      const how = b.dataset.lrDo;
+      if(how==='no'){ ov.remove(); res(null); return; }
+      const out = new Map(), blank = [];
+      ov.querySelectorAll('.lr-row').forEach(row=>{
+        if(how==='some' && !row.querySelector('.lr-tick').checked) return;
+        const id = row.querySelector('.lr-book').value, q = Math.max(0, Math.round(Number(row.querySelector('.lr-qty').value)||0));
+        if(!id){ if(how==='all') blank.push(rows[Number(row.dataset.lr)].raw); return; }
+        if(!q) return;
+        const book = books.find(z=>z.id===id);
+        out.set(id, {book, qty:(out.has(id) ? out.get(id).qty : 0) + q});
+      });
+      if(how==='all' && blank.length){ ov.querySelector('.lr-err').textContent = 'Choose a title for every line, or untick the ones to leave out and press Approve ticked.'; return; }
+      if(!out.size){ ov.querySelector('.lr-err').textContent = 'Nothing ticked to ' + verb + '.'; return; }
+      ov.remove(); res([...out.values()]);
+    });
+    document.body.appendChild(ov);
+    tickBtn();
+    try{ applyLabels(ov); }catch(e){}
+  });
+}
+/* b482: a small window asking to choose one of a few things (e.g. "Which Sub-Warehouse?"): answers its value, or null. */
+function askPick(title, choices, note){
+  return new Promise(res=>{
+    const ov = document.createElement('div'); ov.className = 'overlay show sure-ov';
+    ov.innerHTML = `<div class="modal" role="dialog">${mHead(esc(title))}<div class="m-body">${note ? `<div class="hint">${esc(note)}</div>` : ''}
+      <div class="ask-picks">${choices.map((c,i)=>`<button type="button" class="btn ${c.add ? 'btn-ghost' : 'btn-primary'} ask-pick" data-pick="${i}">${esc(c.label)}</button>`).join('')}</div></div>
+      <div class="m-foot"><button class="btn btn-ghost" data-pick="-1">Cancel</button></div></div>`;
+    const x = ov.querySelector('h3 .x'); if(x){ x.removeAttribute('onclick'); x.dataset.pick = '-1'; }
+    ov.addEventListener('click', e=>{ const b = e.target.closest('[data-pick]'); if(!b) return; const i = Number(b.dataset.pick);
+      ov.remove(); res(i < 0 ? null : choices[i].value); });
+    document.body.appendChild(ov);
+  });
+}
+/* b482 (Gita): "I should be able to add stock or transfer stock directly to a sub warehouse. If the sub warehouse
+   exists, I can choose it in the picker, if it doesn't, there should be an option to add one." Under each warehouse
+   of this season (Global Level's too, when you are there), "＋ New sub-warehouse" asks the devotee's name. */
+function placesWithNewSw(places){
+  const here = STATE.activeSeason;
+  for(let i = places.length - 1; i >= 0; i--){ const p = places[i];
+    if(p.kind!=='region' || p.seasonId!==here) continue;
+    let j = i + 1; while(j < places.length && places[j].kind==='holder' && places[j].regionId===p.regionId) j++;
+    places.splice(j, 0, {kind:'newsw', seasonId:p.seasonId, seasonName:p.seasonName, regionId:p.regionId, regionName:p.regionName,
+      loc:'newsw:' + p.regionId, name:'＋ New sub-warehouse'}); }
+  return places;
+}
+const SW_XF_NEW_ON = PRACTICE;   // b482: "＋ New sub-warehouse" in Transfer To too
+const XF_ALL_SW_ON = PRACTICE;   // b482: "Transfer everything" asks "Which Sub-Warehouse?"
+const LANG_EN_ON = PRACTICE;     // b482: a title chosen in Add Stock starts in English
+const STOCK_COMPACT_ON = PRACTICE;   // b482: Add Stock and Transfer take less room
 const SUBTRACT_WARNING = 'Subtracting is only for correcting a data entry mistake. '
   + 'If you are moving books, please use “Transfer Existing Stock” instead of subtracting '
   + 'here or lowering the stock numbers by hand.';
@@ -26272,14 +26461,7 @@ function addStockModal(opts){
   const places = stockPlaces();
   /* b479 (Gita, 19 Dec 14:42 IST): "Let me add a sub-warehouse directly from add stock": under each warehouse of
      this season (and Global Level's), "＋ New sub-warehouse" asks the devotee's name and makes it the destination. */
-  if(SW_ANY_ON){
-    const here = STATE.activeSeason;
-    for(let i = places.length - 1; i >= 0; i--){ const p = places[i];
-      if(p.kind!=='region' || p.seasonId!==here) continue;
-      let j = i + 1; while(j < places.length && places[j].kind==='holder' && places[j].regionId===p.regionId) j++;
-      places.splice(j, 0, {kind:'newsw', seasonId:p.seasonId, seasonName:p.seasonName, regionId:p.regionId, regionName:p.regionName,
-        loc:'newsw:' + p.regionId, name:'＋ New sub-warehouse'}); }
-  }
+  if(SW_ANY_ON) placesWithNewSw(places);
   const reg = currentRegion();
   const startLoc = opts.loc
     || (CUR_LEVEL==='event' ? CUR_LOC : (CUR_LEVEL==='region' && reg ? reg.whLoc : ''));
@@ -26296,7 +26478,7 @@ function addStockModal(opts){
 
   openModal(`
     ${mHead('Add Stock')}
-    <div class="m-body sp">
+    <div class="m-body sp${STOCK_COMPACT_ON ? ' cmp' : ''}">
       <div class="field"><label>Coming From</label>
         <div class="hint">Where are these books coming from? (For example: the printer, a temple, a devotee.)</div>
         <input id="spSource" type="text" placeholder="Source"></div>
@@ -26393,8 +26575,8 @@ function addStockModal(opts){
     return `<div class="sp-bulkadd">
         <button type="button" class="btn btn-ghost btn-sm" data-bulkopen>${bulk.open?'▾':'▸'} Add several titles at once</button>
         <div class="sp-bulkbox"${bulk.open?'':' hidden'}>
-          <div class="hint">Paste from a spreadsheet: one title per line with its number beside it,
-            for example <b>Sri Radha (English)&nbsp;&nbsp;20</b>. Or upload a CSV file with the same two columns.</div>
+          ${LIST_LOOSE_ON ? LOOSE_HINT : `<div class="hint">Paste from a spreadsheet: one title per line with its number beside it,
+            for example <b>Sri Radha (English)&nbsp;&nbsp;20</b>. Or upload a CSV file with the same two columns.</div>`}
           <textarea id="spPaste" rows="6" placeholder="Sri Radha (English)&#9;20&#10;Bhagavad Gita (Russian)&#9;12"></textarea>
           <div class="sp-bulkacts">
             <button type="button" class="btn btn-plum btn-sm" data-bulkuse>Put these in the table</button>
@@ -26405,9 +26587,13 @@ function addStockModal(opts){
         </div>
       </div>`;
   }
-  function bulkUse(text){
+  async function bulkUse(text){
     const valid = stockTitles(ctx).flatMap(g=>g.books);
-    const {found, missing} = parseStockList(text, valid);
+    let {found, missing} = LIST_LOOSE_ON ? {found:[], missing:[]} : parseStockList(text, valid);
+    if(LIST_LOOSE_ON){   // b482: read loosely, then "Does this look like what you're trying to add?"
+      const rows = parseStockListLoose(text, valid.filter(b=>!b.staged));
+      if(rows.length){ const ok = await stockListReview(rows, valid.filter(b=>!b.staged), 'add'); if(!ok) return; found = ok; }
+    }
     found.forEach(({book, qty})=>{
       if(!lines.some(l=>l.b===book.id)){
         const blank = lines.length && !lines[lines.length-1].t && !lines[lines.length-1].mode ? lines.pop() : null;
@@ -26416,6 +26602,8 @@ function addStockModal(opts){
       }
       if(where==='there'){ typed['d:'+book.id] = String(Math.abs(qty)); typed['sign:'+book.id] = qty<0 ? '-1' : '1'; typed['s:'+book.id] = ''; }
       else typed['q:'+book.id] = String(Math.max(0, qty));
+      // b482: a title already on a line keeps the number just read (the redraw reads the boxes on screen first).
+      if(LIST_LOOSE_ON) ['d','s','q'].forEach(k=>{ const i = document.querySelector(`#spBody [data-k="${k}:${book.id}"]`); if(i && typed[k+':'+book.id]!==undefined) i.value = typed[k+':'+book.id]; });
     });
     bulk.msg = (found.length ? `<div class="hint">✓ ${found.length} title${found.length===1?'':'s'} put in the table below. Check the numbers, then save.</div>` : '')
       + (missing.length ? `<div class="warn">Not recognised, so left out (check the spelling, or add the title on a line below):<br>${missing.map(esc).join('<br>')}</div>` : '')
@@ -26708,11 +26896,11 @@ function addStockModal(opts){
     if(e.target.id==='spCsv'){
       const f = e.target.files && e.target.files[0]; if(!f) return;
       const rd = new FileReader();
-      rd.onload = ()=>{ keepTyped(); bulk.text = String(rd.result||'');
+      rd.onload = async ()=>{ keepTyped(); bulk.text = String(rd.result||'');
         // b370: remember what the file put in the table, so 🗑 can take it out again.
         const had = new Set(lines.map(l=>l.b).filter(Boolean));
         bulk.csv = {name: f.name || 'file.csv', ids: []};
-        bulkUse(bulk.text);
+        await bulkUse(bulk.text);
         bulk.csv.ids = lines.map(l=>l.b).filter(b=>b && !had.has(b)); draw(); };
       e.target.value = '';
       rd.readAsText(f);
@@ -26728,6 +26916,8 @@ function addStockModal(opts){
       const used = new Set(lines.map(z=>z.b));
       const free = g ? g.books.filter(b=>!used.has(b.id)) : [];
       if(g && g.books.length===1 && free.length===1) l.b = free[0].id;
+      // b482 (Gita): "have the app automatically choose English as the language, and then if it needs to change, the user can change it."
+      else if(LANG_EN_ON && g){ const en = free.find(b=>/^english$/i.test(bookLang(b).lang)); if(en) l.b = en.id; }
       draw(); focusLine(l);
       return;
     }
@@ -30576,7 +30766,7 @@ function transferStockModal(opts){
 
   openModal(`
     ${mHead(split ? 'Sub-Warehouses' : 'Transfer Existing Stock')}
-    <div class="m-body sp${split ? ' xf-split' : ''}">
+    <div class="m-body sp${split ? ' xf-split' : ''}${STOCK_COMPACT_ON ? ' cmp' : ''}">
       ${split ? `<div class="hint">Split the stock on this warehouse's shelf into sub-warehouses, each kept by a devotee. Name each one and type how many of each book goes there. Once made, they can be chosen as a destination any time books move, and when books come back from events (Reconcile).</div>
         <div class="warn sw-first">There must be books in stock before you can transfer them into sub-warehouses. If you have books in transit, please wait until you accept the original inventory.</div>` : ''}
       <div class="xf-return"><button type="button" class="btn btn-ghost btn-sm" id="xfIn">⬇ Transfer In</button>
@@ -30603,20 +30793,25 @@ function transferStockModal(opts){
   const xl = $('#xfLoads'); if(xl) xl.onclick = () => { const here = CUR_LOC; closeModal(); loadsModal(here); };
   /* b428 (Gita, 16 Dec): "if transferring out is selected and the warehouse for a region is selected, then
      the events for that region should be at the top of the list for where books are going." */
-  const toPlaces = places.slice();
+  const toBase = SW_XF_NEW_ON && SW_ANY_ON ? placesWithNewSw(places.slice()) : places;   // b482: "＋ New sub-warehouse" in Transfer To
+  const toPlaces = toBase.slice();
   function toOrder(f){
-    toPlaces.length = 0; toPlaces.push(...places);
+    toPlaces.length = 0; toPlaces.push(...toBase);
     if(!XF_ORDER_ON || !f || f.kind!=='region') return;
     const mine = x => x.kind!=='season' && x.seasonId===f.seasonId && x.regionId===f.regionId;
-    const grp = places.filter(x=>mine(x) && x.kind==='event').concat(places.filter(x=>mine(x) && x.kind==='region'), places.filter(x=>mine(x) && x.kind==='holder'));   // b467: sub-warehouses under their warehouse
-    const head = places.find(x=>x.kind==='season' && x.seasonId===f.seasonId);
-    const rest = places.filter(x=>!mine(x) && x!==head && !(x.kind==='season' && x.seasonId===f.seasonId));
-    const sameSn = places.filter(x=>!mine(x) && x.kind!=='season' && x.seasonId===f.seasonId);
+    const grp = toBase.filter(x=>mine(x) && x.kind==='event').concat(toBase.filter(x=>mine(x) && x.kind==='region'), toBase.filter(x=>mine(x) && (x.kind==='holder' || x.kind==='newsw')));   // b467: sub-warehouses under their warehouse
+    const head = toBase.find(x=>x.kind==='season' && x.seasonId===f.seasonId);
+    const rest = toBase.filter(x=>!mine(x) && x!==head && !(x.kind==='season' && x.seasonId===f.seasonId));
+    const sameSn = toBase.filter(x=>!mine(x) && x.kind!=='season' && x.seasonId===f.seasonId);
     toPlaces.length = 0;
     toPlaces.push(...(head ? [head] : []), ...grp, ...sameSn, ...rest.filter(x=>!sameSn.includes(x)));
   }
   const fromPick = bindPlacePicker('xfFrom', places, opts.fromLoc || '', p=>{ toOrder(p); loadFrom(p); });
-  const toPick   = bindPlacePicker('xfTo', toPlaces, opts.toLoc || '', ()=>{ sws = null; draw(); }, p=>reconBusy(p) ? RECON_BUSY_MSG : '');
+  const toPick   = bindPlacePicker('xfTo', toPlaces, opts.toLoc || '', p=>{
+      // b482: a sub-warehouse just made here stays in the list when it is reordered.
+      if(p && p.kind==='holder' && !toBase.includes(p)){ const n = toBase.findIndex(x=>x.kind==='newsw' && x.regionId===p.regionId); toBase.splice(n < 0 ? toBase.length : n, 0, p); }
+      sws = null; draw(); if(fillAll){ fillAll = false; fillAllNow(); } }, p=>reconBusy(p) ? RECON_BUSY_MSG : '');
+  let fillAll = false;
   toOrder(fromPick.value);
   warmSeasons();
 
@@ -30981,8 +31176,8 @@ function transferStockModal(opts){
     return `<div class="sp-bulkadd">
         <button type="button" class="btn btn-ghost btn-sm" data-xfbulkopen>${bulk.open?'▾':'▸'} Add several titles at once</button>
         <div class="sp-bulkbox"${bulk.open?'':' hidden'}>
-          <div class="hint">Paste from a spreadsheet: one title per line with the number to move beside it,
-            for example <b>Sri Radha (English)&nbsp;&nbsp;20</b>. Or upload a CSV file with the same two columns.</div>
+          ${LIST_LOOSE_ON ? LOOSE_HINT : `<div class="hint">Paste from a spreadsheet: one title per line with the number to move beside it,
+            for example <b>Sri Radha (English)&nbsp;&nbsp;20</b>. Or upload a CSV file with the same two columns.</div>`}
           <textarea id="xfPaste" data-k="bulkText" rows="6" placeholder="Sri Radha (English)&#9;20&#10;Bhagavad Gita (Russian)&#9;12"></textarea>
           <div class="sp-bulkacts">
             <button type="button" class="btn btn-plum btn-sm" data-xfbulkuse>Put these in the table</button>
@@ -31011,10 +31206,14 @@ function transferStockModal(opts){
       + (short.length ? `<div class="warn">More than there is at ${esc(from)}:<br>${short.map(esc).join('<br>')}</div>` : '')
       + (none.length ? `<div class="warn">None of these at ${esc(from)}, so left out:<br>${none.map(esc).join('<br>')}</div>` : '');
   }
-  function xfBulkUse(text){
+  async function xfBulkUse(text){
     const srcs = sources(), list = books(srcs), here = new Set(list.map(b=>b.id));
     const multiDst = kind()==='store' && storage==='multi';
-    const {found, missing} = parseStockList(text, fromCtx.st.books||[]);
+    let {found, missing} = LIST_LOOSE_ON ? {found:[], missing:[]} : parseStockList(text, fromCtx.st.books||[]);
+    if(LIST_LOOSE_ON){   // b482: read loosely against what is there to move, then "Does this look like what you're trying to transfer?"
+      const rows = parseStockListLoose(text, list);
+      if(rows.length){ const ok = await stockListReview(rows, list, 'transfer'); if(!ok) return; found = ok; }
+    }
     const none = [], short = [], put = [];
     const nm = b => { const {base, lang} = bookLang(b); return base + (lang ? ' (' + lang + ')' : ''); };
     found.forEach(({book, qty})=>{
@@ -31209,6 +31408,45 @@ function transferStockModal(opts){
     recalc();
   }
 
+  /* Every copy there, to move: into the one sub-warehouse chosen (dst), or the first when several are open. */
+  function fillAllNow(dst){
+    const multiDst = kind()==='store' && storage==='multi';
+    document.querySelectorAll('#xfBody [data-left]').forEach(cell=>{
+      const id = cell.dataset.left;
+      if(multiDst){
+        const ins = [...document.querySelectorAll(`#xfBody .xf-in[data-book="${id}"]`)];
+        const at = dst ? ins.findIndex(i=>i.dataset.dst===dst) : 0;
+        ins.forEach((i,n)=>{ i.value = n===(at < 0 ? 0 : at) ? cell.dataset.total : ''; });
+      } else {
+        document.querySelectorAll(`#xfBody .xf-in[data-book="${id}"][data-src]`).forEach(i=>{
+          i.value = fromCtx.qty(i.dataset.src, id) || ''; });
+      }
+    });
+    recalc();
+  }
+  /* b482 (Gita): "When you do have sub-warehouses, and you want to transfer everything into one, when you click
+     Transfer everything it should ask you 'Which Sub-Warehouse?' and then you can choose." Splitting a warehouse:
+     one of the sub-warehouses on screen. Any other transfer to a warehouse that has sub-warehouses: the warehouse
+     shelf itself, one of them (it becomes Transfer To), or a new one. */
+  async function xfAllAsk(){
+    const multiDst = kind()==='store' && storage==='multi';
+    if(multiDst && sws && sws.length > 1){
+      keepTyped();
+      const v = await askPick('Which Sub-Warehouse?', sws.map(x=>({value:x.key,
+        label: swShown(x.label, x.holderId ? x.name : typed['swn:'+x.key]) || x.label})), 'Everything goes into the one you choose.');
+      if(v) fillAllNow(v); return;
+    }
+    const t = toPick.value;
+    const subs = t && t.kind==='region' && !multiDst ? toBase.filter(x=>x.kind==='holder' && x.regionId===t.regionId && x.seasonId===t.seasonId) : [];
+    if(!subs.length){ fillAllNow(); return; }
+    const nsw = toBase.find(x=>x.kind==='newsw' && x.regionId===t.regionId);
+    const v = await askPick('Which Sub-Warehouse?', [{value:t.loc, label:placeLabel(t) + ' (the warehouse itself)'}]
+      .concat(subs.map(x=>({value:x.loc, label:x.name})), nsw ? [{value:nsw.loc, label:'＋ New sub-warehouse', add:true}] : []),
+      'Everything goes into the one you choose.');
+    if(!v) return;
+    if(v===t.loc){ fillAllNow(); return; }
+    fillAll = true; await toPick.set(v); fillAll = false;
+  }
   const body = $('#xfWrap');
   body.addEventListener('input', e=>{
     if(e.target.closest('.xf-in')){ recalc(); if(cps.length) cpsDraw(); }
@@ -31242,10 +31480,10 @@ function transferStockModal(opts){
     if(e.target.id==='xfCsv'){
       const f = e.target.files && e.target.files[0]; if(!f) return;
       const rd = new FileReader();
-      rd.onload = ()=>{ keepTyped(); typed.bulkText = String(rd.result||'');
+      rd.onload = async ()=>{ keepTyped(); typed.bulkText = String(rd.result||'');
         // b370: remember what the file filled in, so 🗑 can take it out again.
         bulk.csv = {name: f.name || 'file.csv', ids: []};
-        xfBulkUse(typed.bulkText); bulk.csv.ids = (bulk.lastPut||[]).slice(); draw(true); };
+        await xfBulkUse(typed.bulkText); bulk.csv.ids = (bulk.lastPut||[]).slice(); draw(true); };
       e.target.value = '';
       rd.readAsText(f);
     }
@@ -31253,18 +31491,8 @@ function transferStockModal(opts){
   body.addEventListener('click', e=>{
     if(e.target.closest('#xfAll')){
       alert(COUNT_MSG);
-      const multiDst = kind()==='store' && storage==='multi';
-      document.querySelectorAll('#xfBody [data-left]').forEach(cell=>{
-        const id = cell.dataset.left;
-        if(multiDst){
-          const ins = [...document.querySelectorAll(`#xfBody .xf-in[data-book="${id}"]`)];
-          ins.forEach((i,n)=>{ i.value = n===0 ? cell.dataset.total : ''; });
-        } else {
-          document.querySelectorAll(`#xfBody .xf-in[data-book="${id}"][data-src]`).forEach(i=>{
-            i.value = fromCtx.qty(i.dataset.src, id) || ''; });
-        }
-      });
-      recalc(); return;
+      if(XF_ALL_SW_ON){ xfAllAsk(); return; }
+      fillAllNow(); return;
     }
     // b328 (Gita): undo a "Transfer everything" pressed by mistake.
     if(e.target.closest('#xfClear')){
