@@ -62,9 +62,7 @@ const steps = async ({page, vp, t, over, SHOT, WH, R}) => {
   const wSs = await page.evaluate(()=>($('#ssPreWarn')||{}).innerHTML||'');
   t.push([T+'Subtract Stock warns about the pre-orders', /pre-orders/.test(wSs)]);
   await page.screenshot({ path: SHOT + '/b485-sub-' + vp.tag + '.png' });
-  // The "Current" heading is 3 px too wide at 390 px on main already (b484): asked Gita, not changed here.
-  const ssOver = (await over()).filter(x=>!/^SPAN\.\[Current\]<bulk-head/.test(x));
-  t.push([T+'Subtract Stock: nothing new spills (' + ssOver.join(', ') + ')', !ssOver.length]);
+  t.push([T+'Subtract Stock: nothing spills (b488 shrank the headings) (' + (await over()).join(', ') + ')', !(await over()).length]);
   await page.evaluate(() => closeModal());
   // 3. Request stock for all pre-orders, from the event
   await page.evaluate(() => goTo('event', 'ev_k')); await page.waitForTimeout(700);
@@ -83,6 +81,7 @@ const steps = async ({page, vp, t, over, SHOT, WH, R}) => {
   await page.screenshot({ path: SHOT + '/b485-people-' + vp.tag + '.png' });
   t.push([T+'People: nothing spills (' + (await over()).join(', ') + ')', !(await over()).length]);
   await page.evaluate(() => closeModal());
+  if (process.env.LIVE) { t.push([T+'live: no Re-open (stays in practice)', !(await page.evaluate(()=>SUP_REOPEN_ON))]); return; }   // b488: View as and Re-open stay in practice
   // 6. View as: ↕ Arrange the roles
   await page.evaluate(() => viewAsModal()); await page.waitForTimeout(700);
   await page.click('#vaArrOpen'); await page.waitForTimeout(200);

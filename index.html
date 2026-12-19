@@ -2992,6 +2992,8 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   main{padding:12px 12px 60px}
   .bulk-head,.bulk-row{grid-template-columns:1fr 42px 104px 54px;gap:6px}
   .bulk-head{font-size:9px;letter-spacing:.2px}
+  /* b488 (Gita, 19 Dec: "Shrink it"): the four-column headings (Subtract Stock's "CURRENT") fit their columns. */
+  .bulk-head:not(.five){font-size:8.5px;letter-spacing:0}
   /* The five-column stock table has to fit a phone too: the title keeps what is
      left once four narrow number columns (room for "208") are placed. */
   .bulk-head.five,.bulk-row.five{grid-template-columns:1fr 44px 86px 44px 44px;gap:5px}
@@ -3239,7 +3241,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b487</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b488</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -5249,7 +5251,7 @@ function grantStatus(g){
 }
 /* b485 (Gita, 19 Dec: "I'd like to be able to see the 'Practice Only access' in practice."): the Practice only
    tick is offered in the practice space too, so it can be tried there. */
-const PO_TICK_PRACTICE_ON = PRACTICE_NEW;
+const PO_TICK_PRACTICE_ON = true;   // b488 (Gita, 19 Dec 7:32 PM IST: "Everything live except reopening solved requests"): live.
 const grantLine = g => `<b>${esc(g.roleName)}</b> · ${esc(g.place)}${g.practiceOnly ? ' <span class="ppl-tag ppl-po">🧪 Practice only</span>' : ''}`;
 
 /* None of their roles can be used yet: say so plainly, with each role and why. */
@@ -7059,7 +7061,7 @@ async function supportModal(ctx){
    It requires people to proceed in a very specific way. Through three fields. They cannot submit the request
    without the three fields being filled out." Screenshots go with the details. It is one call for help
    (one row), always to the app's owner, so it has the same conversation, Mark Solved and Delegate. */
-const APPUP_ON = PRACTICE_NEW;   // b484: trainees see only what is live
+const APPUP_ON = true;   // b488 (Gita, 19 Dec 7:32 PM IST: "Everything live except reopening solved requests"): live.   // b484: trainees see only what is live
 const appUpOn = () => APPUP_ON && supportOn();
 const SN_APPUP_ROW = () => appUpOn() ? '<button type="button" class="sn-item sn-helpreq" data-act="appimprove" title="App Improvement"><span class="sn-ic">💡</span><span class="sn-t">App Improvement</span></button>' : '';
 function appImproveModal(){
@@ -7294,8 +7296,8 @@ async function lowOffSet(b){
    pre-order at the region named in its city column, and the season's list is
    shown to every seller at every event (Gita's exception), so whoever is at the
    table can mark a pre-order paid and hand the book over. */
-const POSHEET_ON = PRACTICE_NEW;
-const PO_PLAIN_ON = PRACTICE_NEW;   // b469
+const POSHEET_ON = true;   // b488 (Gita, 19 Dec 7:32 PM IST: "Everything live except reopening solved requests"): live.
+const PO_PLAIN_ON = true;   // b488 (Gita, 19 Dec 7:32 PM IST: "Everything live except reopening solved requests"): live.   // b469
 /* A pre-order that came from the pre-order spreadsheet (sale ids po<sheet>_<row>_<n>). */
 const isSheetPo = x => /^po[a-z0-9]{4}_[a-z0-9]+_\d+$/.test(String(((x && x._members && x._members[0]) || x || {}).saleId || ''));
 let PO_UI = { show:'open', q:'' };
@@ -7597,7 +7599,7 @@ const STOCKREQ_PO_ON = true;   // b484 (Gita, 19 Dec): live
    pre-orders' button. This fills in the exact number of books needed based on pre-orders in the location."):
    for each title, the copies still waiting on pre-orders there, less what is already on that shelf. A region's
    warehouse answers for every pre-order in its region (as the pre-order holds do); an event for its own. */
-const SQ_ALLPO_ON = PRACTICE_NEW;
+const SQ_ALLPO_ON = true;   // b488 (Gita, 19 Dec 7:32 PM IST: "Everything live except reopening solved requests"): live.
 function sqPreorderNeeds(loc){
   if(!loc || !STATE) return null;
   const places = isWarehouseLoc(loc) ? locsInRegion(regionOfLoc(loc)) : [loc];
@@ -11045,7 +11047,7 @@ function logItemHTML(x, opts){
    the server, so it costs no Cloudflare rows. Offered right after a sale is
    recorded (the "Sale recorded" note carries a 🧾 Receipt button) and on every
    sale's drop-down in the Sales Log, for one book or several. */
-const RCPT_ON = PRACTICE_NEW;
+const RCPT_ON = true;   // b488 (Gita, 19 Dec 7:32 PM IST: "Everything live except reopening solved requests"): live.
 const rcptSale = x => !!x && (x.type==='SALE' || x.type==='PREORDER') && !isUncat(x);
 function rcptMembers(id, bundle){
   const all = STATE.sales || [];
@@ -12154,9 +12156,9 @@ function actingRole(){
   if(SHARE_KEY) return isSeller() ? 'S' : 'RL';
   return 'U';
 }
-// b486: a Regional Seller is a Seller at every event of its region (practice first, server REGSELL_ON).
+// b488: a Regional Seller is a Seller at every event of its region (practice first, server REGSELL_ON).
 const plainSeller = () => isSeller() && (actingRole()==='S' || actingRole()==='RS');
-/* The Event Leads a seller hands cash to: a Regional Seller's are those of the event it is at (b486). */
+/* The Event Leads a seller hands cash to: a Regional Seller's are those of the event it is at (b488). */
 function myLeads(){
   const all = ((actingGrant()||{}).leads)||[];
   return all.some(l=>l.eventId) ? all.filter(l=>!l.eventId || l.eventId===CUR_LOC) : all;
@@ -25716,7 +25718,7 @@ const SW_ANY_ON = true;   // b478 (Gita, 19 Dec 13:58 IST): "Push sub-warehouse 
    a name/phone number that looks like it's already entered, can you have a pop-up that says 'Did you mean
    NAME and NUMBER?'" The names and numbers already saved with batches, shipments and sub-warehouses are
    the list, so nothing new is stored. A name box offers them as you type; picking one fills the phone. */
-const CONTACTS_ON = PRACTICE_NEW;
+const CONTACTS_ON = true;   // b488 (Gita, 19 Dec 7:32 PM IST: "Everything live except reopening solved requests"): live.
 const ctKey = t => fold(t).replace(/[^a-z0-9]/g,'');
 const ctDigits = t => String(t||'').replace(/\D/g,'').slice(-8);
 function contactsAll(){
@@ -26480,7 +26482,7 @@ function parseStockList(text, books){
    able to figure it out), Language, Amount. There should be able to be dashes, or small typos…" Each line is read
    for a number, a language and a title, each matched loosely (spelling slips, dashes, bullets, any order). No
    language means English. Nothing is put in the table until the review ("Does this look like…?") approves it. */
-const LIST_LOOSE_ON = PRACTICE_NEW;
+const LIST_LOOSE_ON = true;   // b488 (Gita, 19 Dec 7:32 PM IST: "Everything live except reopening solved requests"): live.
 const LOOSE_HINT = `<div class="hint">One line per title: the title, its language and the number, in any order, for example
   <b>Bhagavad Gita - Russian - 12</b>. Spelling slips and dashes are fine, and no language means English. You check every line before anything is used. Or upload a CSV file.</div>`;
 function looseLev(a, b){
@@ -26631,14 +26633,14 @@ function placesWithNewSw(places){
       loc:'newsw:' + p.regionId, name:'＋ New sub-warehouse'}); }
   return places;
 }
-const SW_XF_NEW_ON = PRACTICE_NEW;   // b482: "＋ New sub-warehouse" in Transfer To too
-const XF_ALL_SW_ON = PRACTICE_NEW;   // b482: "Transfer everything" asks "Which Sub-Warehouse?"
-const LANG_EN_ON = PRACTICE_NEW;     // b482: a title chosen in Add Stock starts in English
-const STOCK_COMPACT_ON = PRACTICE_NEW;   // b482: Add Stock and Transfer take less room
+const SW_XF_NEW_ON = true;   // b488 (Gita, 19 Dec 7:32 PM IST: "Everything live except reopening solved requests"): live.   // b482: "＋ New sub-warehouse" in Transfer To too
+const XF_ALL_SW_ON = true;   // b488 (Gita, 19 Dec 7:32 PM IST: "Everything live except reopening solved requests"): live.   // b482: "Transfer everything" asks "Which Sub-Warehouse?"
+const LANG_EN_ON = true;   // b488 (Gita, 19 Dec 7:32 PM IST: "Everything live except reopening solved requests"): live.     // b482: a title chosen in Add Stock starts in English
+const STOCK_COMPACT_ON = true;   // b488 (Gita, 19 Dec 7:32 PM IST: "Everything live except reopening solved requests"): live.   // b482: Add Stock and Transfer take less room
 /* b485 (Gita, 19 Dec: "This pre-order warning is not needed in the 'add stock' function. In the subtract stock
    function, it makes sense."): Add Stock warns only for a title whose count is being lowered (− or Set lower);
    Subtract Stock warns as you type. */
-const PO_WARN_SUB_ON = PRACTICE_NEW;
+const PO_WARN_SUB_ON = true;   // b488 (Gita, 19 Dec 7:32 PM IST: "Everything live except reopening solved requests"): live.
 const SUBTRACT_WARNING = 'Subtracting is only for correcting a data entry mistake. '
   + 'If you are moving books, please use “Transfer Existing Stock” instead of subtracting '
   + 'here or lowering the stock numbers by hand.';

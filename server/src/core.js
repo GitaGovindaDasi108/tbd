@@ -362,7 +362,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
      automatically close." Checked only for the events an action just touched, so nothing is read otherwise; a close
      is an ordinary Close (in the Activity Log, undoable), made by "The app". */
   const AUTO_CLOSE_ON = !!practice;
-  /* b486 (Gita, 19 Dec 19:25 IST): the Regional Seller role. Built practice first, then live at once (Gita, 19 Dec
+  /* b488 (Gita, 19 Dec 19:25 IST): the Regional Seller role. Built practice first, then live at once (Gita, 19 Dec
      19:36 IST: "push this role live"). Turning this to !!practice takes it back to practice only. */
   const REGSELL_ON = true;
   const regSellOk = () => REGSELL_ON;
@@ -625,7 +625,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     /* App Improvement (b483, practice first; Gita, 19 Dec): "When someone fills it out, I get notified in a
        special category called App Upgrades." It always goes to the app's owner, whatever the page sent. */
     if (action === 'supportRequest' && String(p.cat || '') === 'upg' && !linkKey) {
-      if (!practice) return reply({ ok: false, error: 'App Improvement is in the practice app for now.' });
+      // b488 (Gita, 19 Dec): live.
       const dir = directory(), owner = (auth.ownerList() || []).map(o => dir.find(d => d.email === String(o || '').toLowerCase())).filter(Boolean)[0];
       if (!owner) return reply({ ok: false, error: 'The app\u2019s owner could not be found.' });
       p.toPerson = owner.email; p.catName = 'App Upgrades';
@@ -734,7 +734,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
         Object.keys(ppl).forEach(m => { delete ppl[m][PRACTICE_KEY]; if (!Object.keys(ppl[m]).length) delete ppl[m]; });
         Object.keys(live.people || {}).forEach(m => { const v = (live.people[m] || {})[PRACTICE_KEY]; if (v) (ppl[m] = ppl[m] || {})[PRACTICE_KEY] = v; });
       }
-      const permRoles = people.PERM_ROLES.filter(r => r !== 'RS' || REGSELL_ON);   // b486: Regional Seller (live since Gita's word, 19 Dec 19:36 IST)
+      const permRoles = people.PERM_ROLES.filter(r => r !== 'RS' || REGSELL_ON);   // b488: Regional Seller (live since Gita's word, 19 Dec 19:36 IST)
       return reply({ ok: true, result: { caps: people.PERM_CAPS, roles: permRoles, names: Object.fromEntries(permRoles.map(r => [r, people.ROLES[r].name])),
         defaults: people.permDefaults(), table, people: ppl, persons: Object.values(persons), practice: !!practice } });
     }
@@ -949,7 +949,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       // At an event: its Event Leads by name, so a Seller can "Hand your cash to Gita" (b223).
       if ((people.ROLES[g.role] || {}).kind === 'event') d.leads = all.filter(x => x.role === 'EL' && x.placeId === g.placeId && x.email !== me)
         .map(x => ({ email: x.email, name: x.name || x.googleName || x.email.split('@')[0] }));
-      /* b486: a Regional Seller hands its cash to the Event Lead of the event it is at, so each lead says where. */
+      /* b488: a Regional Seller hands its cash to the Event Lead of the event it is at, so each lead says where. */
       if (g.role === 'RS') d.leads = all.filter(x => x.role === 'EL' && x.email !== me && P.events[x.placeId] && P.events[x.placeId].regionId === g.placeId)
         .map(x => ({ email: x.email, name: x.name || x.googleName || x.email.split('@')[0], eventId: x.placeId }));
       return d;
