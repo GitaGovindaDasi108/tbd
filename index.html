@@ -2992,6 +2992,8 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   main{padding:12px 12px 60px}
   .bulk-head,.bulk-row{grid-template-columns:1fr 42px 104px 54px;gap:6px}
   .bulk-head{font-size:9px;letter-spacing:.2px}
+  /* b486 (Gita, 19 Dec: "Shrink it"): the four-column headings (Subtract Stock's "CURRENT") fit their columns. */
+  .bulk-head:not(.five){font-size:8.5px;letter-spacing:0}
   /* The five-column stock table has to fit a phone too: the title keeps what is
      left once four narrow number columns (room for "208") are placed. */
   .bulk-head.five,.bulk-row.five{grid-template-columns:1fr 44px 86px 44px 44px;gap:5px}
@@ -3239,7 +3241,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b485</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b486</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
