@@ -62,7 +62,7 @@ const steps = async ({page, vp, t, over, SHOT, WH, R}) => {
   const wSs = await page.evaluate(()=>($('#ssPreWarn')||{}).innerHTML||'');
   t.push([T+'Subtract Stock warns about the pre-orders', /pre-orders/.test(wSs)]);
   await page.screenshot({ path: SHOT + '/b485-sub-' + vp.tag + '.png' });
-  t.push([T+'Subtract Stock: nothing spills (b486 shrank the headings) (' + (await over()).join(', ') + ')', !(await over()).length]);
+  t.push([T+'Subtract Stock: nothing spills (b488 shrank the headings) (' + (await over()).join(', ') + ')', !(await over()).length]);
   await page.evaluate(() => closeModal());
   // 3. Request stock for all pre-orders, from the event
   await page.evaluate(() => goTo('event', 'ev_k')); await page.waitForTimeout(700);
