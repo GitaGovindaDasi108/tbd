@@ -47,14 +47,18 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   t.push(['…with the live people and roles: the owner is Universal there too (from live)', !!st && st.role === 'admin']);
   /* b332: the practice space is for those the LIVE Permissions give it. */
   const rita0 = await ask(practice, { s: 'Prita', action: 'getState', season: SA });
-  t.push(['b332: a Regional Lead without "Use the practice space" is kept out of practice', !rita0.ok && rita0.noPractice === true && /Use the practice space/.test(rita0.error)]);
-  t.push(['b332: live says Rita may not open practice (no menu link)', (await ask(live, { s: 'Lown', action: 'me' })).result.practiceOk === true
-    && (session(liveDb, 'Lrita', 'rita@example.com'), (await ask(live, { s: 'Lrita', action: 'me' })).result.practiceOk === false)]);
+  // b488 (Gita, 19 Dec 21:17 IST): "All permissions should have access to the practice space."
+  t.push(['b488: a Regional Lead comes into practice with no tick needed', rita0.ok]);
+  t.push(['b488: live shows Rita the Practice Space link', (await ask(live, { s: 'Lown', action: 'me' })).result.practiceOk === true
+    && (session(liveDb, 'Lrita', 'rita@example.com'), (await ask(live, { s: 'Lrita', action: 'me' })).result.practiceOk === true)]);
   const pg = (await L({ action: 'permGet' })).result;
   t.push(['b332: Permissions has the row, Universal only as standard', pg.caps.some(c => c.key === 'use_the_practice_space' && c.def === 'nnnnnnnnnyn')]);
   await L({ action: 'permSet', table: { use_the_practice_space: { RL: 'y' } }, people: {} });
   const rita = await ask(practice, { s: 'Prita', action: 'me' });
   t.push(['b332: ticked for Regional Leads on live, Rita comes into practice at once', rita.ok]);
+  // b488 (Gita, 19 Dec 21:19 IST): "App developer still needs the practice space where they are testing features. Everyone else's practice space should be like the trainee space."
+  t.push(['b488: in practice a Regional Lead sees only what is live (trainee)', rita.ok && rita.result.trainee === true]);
+  t.push(['b488: …the owner (an App Developer) keeps the testing space', (await P({ action: 'me' })).result.trainee === false]);
   t.push(['…and Rita is Regional Lead for Italy there too', rita.ok && (rita.result.grants || []).some(g => g.role === 'RL' && g.placeId === 'rg_it')]);
   t.push(['b332: …and live now shows her the Practice Space link', (await ask(live, { s: 'Lrita', action: 'me' })).result.practiceOk === true]);
   // Practice's own Permissions show live's answer for that row and cannot change it.
@@ -65,7 +69,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   // A person's own "no" on live wins over their role.
   await L({ action: 'permSet', table: { use_the_practice_space: { RL: 'y' } }, people: { 'rita@example.com': { use_the_practice_space: 'n' } } });
   await P({ action: 'permGet' });     // a "no" reaches practice within a minute; this asks live at once
-  t.push(['b332: a "no" for Rita by name on live keeps her out', (await ask(practice, { s: 'Prita', action: 'getState', season: SA })).noPractice === true]);
+  t.push(['b488: a "no" by name on live no longer keeps a role out', (await ask(practice, { s: 'Prita', action: 'getState', season: SA })).ok]);
   await L({ action: 'permSet', table: { use_the_practice_space: { RL: 'y' } }, people: {} });
   t.push(['practiceInfo says it is practice, and when it was copied', (await ask(practice, { action: 'practiceInfo' })).result.copiedAt > 0
     && (await ask(live, { action: 'practiceInfo' })).result.practice === false]);
