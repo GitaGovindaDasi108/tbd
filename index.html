@@ -12156,9 +12156,9 @@ function actingRole(){
   if(SHARE_KEY) return isSeller() ? 'S' : 'RL';
   return 'U';
 }
-// b488: a Regional Seller is a Seller at every event of its region (practice first, server REGSELL_ON).
+// b486: a Regional Seller is a Seller at every event of its region (practice first, server REGSELL_ON).
 const plainSeller = () => isSeller() && (actingRole()==='S' || actingRole()==='RS');
-/* The Event Leads a seller hands cash to: a Regional Seller's are those of the event it is at (b488). */
+/* The Event Leads a seller hands cash to: a Regional Seller's are those of the event it is at (b486). */
 function myLeads(){
   const all = ((actingGrant()||{}).leads)||[];
   return all.some(l=>l.eventId) ? all.filter(l=>!l.eventId || l.eventId===CUR_LOC) : all;
