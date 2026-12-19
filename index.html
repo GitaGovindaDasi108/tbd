@@ -26080,6 +26080,16 @@ function addStockModal(opts){
   opts = opts || {};
   if(isSeller()) return;
   const places = stockPlaces();
+  /* b479 (Gita, 19 Dec 14:42 IST): "Let me add a sub-warehouse directly from add stock": under each warehouse of
+     this season (and Global Level's), "＋ New sub-warehouse" asks the devotee's name and makes it the destination. */
+  if(SW_ANY_ON){
+    const here = STATE.activeSeason;
+    for(let i = places.length - 1; i >= 0; i--){ const p = places[i];
+      if(p.kind!=='region' || p.seasonId!==here) continue;
+      let j = i + 1; while(j < places.length && places[j].kind==='holder' && places[j].regionId===p.regionId) j++;
+      places.splice(j, 0, {kind:'newsw', seasonId:p.seasonId, seasonName:p.seasonName, regionId:p.regionId, regionName:p.regionName,
+        loc:'newsw:' + p.regionId, name:'＋ New sub-warehouse'}); }
+  }
   const reg = currentRegion();
   const startLoc = opts.loc
     || (CUR_LEVEL==='event' ? CUR_LOC : (CUR_LEVEL==='region' && reg ? reg.whLoc : ''));
