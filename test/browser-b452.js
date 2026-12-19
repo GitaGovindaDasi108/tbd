@@ -107,9 +107,9 @@ const API = 'http://api.test/';
     // b453 (Gita, 17 Dec 17:41 IST): "Move all of X to another season" is live too.
     await pg.evaluate(() => closeModal()); await go(pg, 'region', 'rg_in', 'wh_in'); await pg.waitForTimeout(500);
     await pg.evaluate(() => { const b = [...document.querySelectorAll('#sideNav .sn-item')].find(x => x.dataset.act === 'whmove'); b.click(); }); await pg.waitForTimeout(1200);
-    const mv = await pg.evaluate(() => { const b = document.getElementById('wmRegion'); return b ? b.textContent.trim() : ''; });
-    t.push([w + 'px live: b453: at a region, "Move all of … to another season" is there (' + mv + ')', /Move all of Vrindavana to another season/.test(mv)]);
-    await pg.click('#wmRegion'); await pg.waitForTimeout(800);
+    const mv = await pg.evaluate(() => { const b = document.getElementById('sftWhole'); return b ? b.textContent.trim() : ''; });
+    t.push([w + 'px live: b453: at a region, "Move all of … to another season" is there (' + mv + ')', /move the whole of Vrindavana .*to another season/.test(mv)]);
+    await pg.click('#sftWhole'); await pg.waitForTimeout(800);
     t.push([w + 'px live: …it opens its window with a searchable season box', await pg.evaluate(() => !!document.querySelector('#rgmvTo .pp-in'))]);
     t.push([w + 'px live: …it fits', await fits(pg)]);
     await pg.screenshot({ path: shot('rgmv-' + w) });
