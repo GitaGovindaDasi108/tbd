@@ -17,13 +17,14 @@ T.setUp({ seasonName: 'Tour', activeSeason: 'sA', role: 'admin', books: [{ id: '
 const ids = () => T.transitHere().map(r => r.x.shipId).sort().join(',');
 const t = [];
 T.goTo('region', 'it');
-t.push(['Italy, which sent them, does not show them', ids() === '']);
+// b464/b473 (Gita, 18 Dec; live since b473): a region also sees what it sent, still on the road.
+t.push(['Italy sees the batch it sent, still on the road', ids() === 'sh1']);
 T.goTo('region', 'es');
-t.push(['Spain shows the batch coming to it, not the one it sent to HQ', ids() === 'sh1']);
+t.push(['Spain shows the batch coming to it and the one it sent to HQ', ids() === 'sh1,sh2']);
 T.goTo('event', 'e_es');
 t.push(['the Madrid festival shows the batch aimed at it', ids() === 'sh1']);
 T.goTo('season');
-t.push(['the season shows only batches going into its own regions', ids() === 'sh1']);
+t.push(['the season shows batches to or from its own regions', ids() === 'sh1,sh2']);
 T.goTo('region', 'es');
 T.shipmentsModal();
 const m = (store['#modal'] || {}).innerHTML || '';

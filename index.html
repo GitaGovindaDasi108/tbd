@@ -3188,7 +3188,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b472</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b473</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -4886,7 +4886,7 @@ function invOnly(){ return !!(STATE && STATE.inventoryOnly); }
 /* b472 (Gita, 19 Dec 03:48 IST): "The Transfer Stock button should be in the same place everywhere, never in the
    menu: in the first section of the page, whatever that is." One button, moved into the heading of the first
    section showing (xfFirstPlace); the season page's menu row goes. Practice first. */
-const XF_FIRST_ON = PRACTICE;
+const XF_FIRST_ON = true;   // b472 practice; live since b473 (Gita, 19 Dec)
 const xferInMenu = () => !XF_FIRST_ON && !!STATE && CUR_LEVEL==='season' && !isHQ();
 function xfFirstPlace(){
   if(!XF_FIRST_ON) return;
@@ -11706,7 +11706,7 @@ function myTodoModal(id){
    Drawn inside withRollup, so STATE.sales/inventory/shipments are every
    season's; the real places come from STATE.everywhere. */
 const HQ_SUMMARY_ONLY = PRACTICE;
-const WO_XFER_ON = PRACTICE;   // b462: ⇄ Transfer Stock on Global Level's Warehouse Overview
+const WO_XFER_ON = true;     // b462: ⇄ Transfer Stock on Global Level's Warehouse Overview
 /* b396 (Gita, 13 Dec): Global Level's To Do Summary is live: everything still
    up in the air across the whole system. The Sales Portal stays as it is. */
 const HQ_TODO_ON = true;
@@ -12047,7 +12047,7 @@ function sellerTilesHTML(){
    the records say they hold goes with it; a difference is flagged into
    Reconcile and onto the To Do of whoever reconciles the event. The seller is
    never held up. Before b457 (and on live) the boxes were filled in. */
-const HAND_TYPE_ON = PRACTICE;   // goes live with Reconcile (RECON_ON)
+const HAND_TYPE_ON = true;   // live with Reconcile (RECON_ON) since b473
 function handoverModal(){
   const cash = myCash(), leads = ((actingGrant()||{}).leads)||[];
   const held = Object.keys(cash.withMe).filter(c=>cash.withMe[c]>0);
@@ -14638,7 +14638,7 @@ function closeChecklist(kind){
    suggestions were taken out). They are reminded
    each time they open the app (Gita chose: a reminder they can skip). What
    nobody can explain goes to the Regional Lead. */
-const RECON_ON = PRACTICE;
+const RECON_ON = true;   // b359 practice; live since b473 (Gita, 19 Dec: "Everything related to transfers.")
 const reconNewId = () => 'R' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 function reconRows(loc){ return (STATE.recon||[]).filter(r=>r && r.location===loc); }
 /* b467 (Gita, 18 Dec): no books into an event that is being reconciled (its Count at Close is saved). */
@@ -15161,7 +15161,7 @@ function reconSentHTML(loc){
    Each load: who or what carries it (a car, a driver), their phone, where it goes, and how many of each
    title. Sent as one transfer per load, its note naming the load and its carrier, so the Transfer Log
    shows every load on its own. Starts with one load to the warehouse holding everything counted. */
-const LOADS_ON = PRACTICE;
+const LOADS_ON = true;   // live since b473 (with Reconcile)
 function loadsModal(loc, counts){
   if(!STATE) return;
   const reg = currentRegion() || {};
@@ -25280,7 +25280,7 @@ document.addEventListener('input', e=>{ const t = e.target; if(e.isTrusted && t 
    are registered for the app. If they register for the app after they are marked as a receiver, the app
    should identify this for their to-do list." A name picked from the app's people is sent with their
    sign-in (receiverId); a typed name is matched to the person by name once they join. */
-const RCV_ON = PRACTICE;
+const RCV_ON = true;   // live since b473 (Gita, 19 Dec)
 let PDIR = null, PDIR_AT = 0;
 async function peopleDirLoad(){
   if(SHARE_KEY || REIMB_KEY || !ME) return PDIR || [];
@@ -25362,7 +25362,12 @@ function plWrap(inp){
   }
   // Opened: the whole list (what is in the box is selected, so typing replaces it), as the place boxes do.
   inp.addEventListener('focus', ()=>{ hi = -1; draw(true); try{ inp.select(); }catch(e){}
-    if(inp.dataset.pl==='ppList') peopleDirLoad().then(()=>{ if(document.activeElement===inp) draw(true); }); });
+    // b473: if a name was typed while the people were still loading, the list narrows to it (not the whole list again).
+    const v0 = inp.value;
+    if(inp.dataset.pl==='ppList') peopleDirLoad().then(()=>{
+      if(document.activeElement===inp) draw(inp.value===v0);
+      // ...and their phone/email fill in now that the people are known.
+      if(inp.value!==v0 && inp.value.trim()) inp.dispatchEvent(new Event('input', {bubbles:true})); }); });
   inp.addEventListener('input', e=>{ if(e.isTrusted){ hi = -1; draw(); } });
   inp.addEventListener('keydown', e=>{
     const rows = [...list.querySelectorAll('.pp-row')];
@@ -25459,8 +25464,8 @@ async function contactCheck(scope){
   }
 }
 const XF_TRAVEL_ALL = true;
-const XF2_ON = PRACTICE;   // b462: two-step transfer (where/how many, then couriers and receivers), practice first
-const XF_ORDER_ON = PRACTICE;     // b428: a region warehouse's own events first in Transfer To   // b428: every transfer asks whether the books travel
+const XF2_ON = true;   // b462: two-step transfer (where/how many, then couriers and receivers); live since b473 (Gita, 19 Dec)
+const XF_ORDER_ON = true;     // b428: a region warehouse's own events first in Transfer To; live since b473
 /* Making a sub-warehouse from a place list (b427): asks the devotee's name, saves it, and hands
    back the new place. */
 async function newSwPlace(p, places){
@@ -29772,7 +29777,7 @@ function holderEditModal(id){
    the person to write each number on its box. On arrival they are books. */
 const BOX_ON = true;   // b356 practice; live since b357 (Gita, 6 Dec)
 const BOX_STD = {big:12, aotm:40};
-const BOX_SUGGEST_ON = PRACTICE;   // b472
+const BOX_SUGGEST_ON = true;   // b472; live since b473
 const BOX_KIND = {big:'Big Books', aotm:'Adventures', other:'Other'};
 function boxNewRow(cat){ return cat==='mixed' ? {cat:'mixed', n:'1', items:[{b:'', q:''}]} : {cat:'single', kind:'big', b:'', n:'', ns:false, per:''}; }
 const boxPer = r => r.cat==='single' ? (r.ns || r.kind==='other' ? Math.max(0, Math.round(Number(r.per)||0)) : BOX_STD[r.kind]) : 0;
@@ -30020,7 +30025,7 @@ function swListOf(st, regionId){
 /* b414 (Gita: "Use custodian names for sub-warehouses. Replace generic labels such as 'Sub-warehouse 1'
    with the name of the devotee holding the books"): shown by the devotee's name, practice first. The
    SWn label stays underneath only for each one's colour. A short form (first name) where room is tight. */
-const SW_NAMES_ON = PRACTICE;
+const SW_NAMES_ON = true;   // b414 practice; live since b473 (Gita, 19 Dec)
 function swShown(label, name, short){
   const n = String(name||'').trim();
   if(!SW_NAMES_ON || !n) return label;
