@@ -24,3 +24,5 @@ Merge the PR (the Cloudflare server deploys itself on merge), then hard-refresh 
 - The real pre-order Google Sheet and a real phone.
 
 Cloudflare: re-opening writes the request's one row and one message row; the View as order is one row per save (saved once after the last move); the payment-type fix writes only pre-orders whose type changes.
+
+Also in this PR: test/browser-mytodo387.js and test/browser-round7.js now expect what b484 made live (My To Dos on live; no checklist when closing). browser-cloudflare and browser-pendtype372 fail on main too; unchanged.
