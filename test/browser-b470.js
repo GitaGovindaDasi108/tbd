@@ -81,7 +81,7 @@ const SHOT = process.env.SHOT || '/tmp';
     // ---- Receipts on a computer: Print and Email only, no HSN ----
     await page.evaluate(() => { const x = STATE.sales.find(y => y.saleId === 'so1'); if (x) x.email = 'radha@example.com'; receiptModal('so1'); }); await page.waitForTimeout(500);
     const foot = await page.evaluate(() => [...document.querySelectorAll('#modal .srx-foot button')].map(b => b.textContent.trim()));
-    t.push([vp.tag + ': receipt buttons on a computer: ' + foot.join(' | '), foot.length === 2 && /Email/.test(foot[0]) && /Print/.test(foot[1])]);
+    t.push([vp.tag + ': receipt buttons on a computer: ' + foot.join(' | '), (foot.length === 2 || (foot.length === 3 && /WhatsApp/.test(foot[0]))) && /Email/.test(foot[foot.length - 2]) && /Print/.test(foot[foot.length - 1])]);   // b475: WhatsApp joins (practice)
     const hsn = await page.evaluate(() => /HSN/.test(document.querySelector('#srxCard').textContent) || /HSN/.test(rcptText()));
     t.push([vp.tag + ': no HSN on the receipt', !hsn]);
     t.push([vp.tag + ': the receipt fits (' + await over() + ')', !(await over()).length]);
@@ -147,8 +147,8 @@ const SHOT = process.env.SHOT || '/tmp';
     // ---- Regional Inventory Lead: its season's regions, nothing above ----
     global.RIL = { role: 'coordinator', invLead: true, logistics: true, inventoryOnly: true, hideMoney: true, lockedRegion: '' };
     await page.evaluate(() => { CUR_LEVEL = 'season'; return pull(); }); await page.waitForTimeout(600);
-    const ril = await page.evaluate(() => { const sel = document.querySelector('#locTabs [data-act="slregion"]');
-      return { level: CUR_LEVEL, season: !!document.querySelector('#locTabs [data-act="slseason"]'), opts: sel ? [...sel.options].map(o => o.value) : null, logi: document.documentElement.classList.contains('logi') }; });
+    const ril = await page.evaluate(() => { const sel = document.querySelector('#locTabs [data-act="pickregion"]');   // b475: the path is drawn the Universal way
+      return { level: CUR_LEVEL, season: !!document.querySelector('#locTabs [data-act="goseason"]'), opts: sel ? [...sel.options].map(o => o.value) : null, logi: document.documentElement.classList.contains('logi') }; });
     t.push([vp.tag + ': Regional Inventory Lead lands on a region, no season page, no New region (' + JSON.stringify(ril) + ')', ril.level === 'region' && !ril.season && ril.opts && ril.opts.length >= 1 && !ril.opts.includes('__new') && !ril.opts.includes('') && ril.logi]);
     await page.screenshot({ path: SHOT + '/b470-ril-' + vp.tag + '.png' });
     global.RIL = null;

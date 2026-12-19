@@ -109,9 +109,12 @@ const SHOT = process.env.SHOT || '/tmp';
     }
     // ---- Permissions: role titles, wider ----
     await page.evaluate(() => permissionsModal()); await page.waitForTimeout(800);
-    const pm = await page.evaluate(() => ({ th: [...document.querySelectorAll('#modal .pm-level th')].map(x => x.textContent.trim()).filter(Boolean), w: document.querySelector('#modal').getBoundingClientRect().width }));
-    t.push([vp.tag + ': Permissions shows role titles incl. Regional Inventory Lead and Logistics (' + pm.th.slice(0, 13).join(' | ') + ')', pm.th.includes('Regional Inventory Lead') && pm.th.includes('Logistics') && !pm.th.includes('RI')]);
-    t.push([vp.tag + ': Permissions window is wide (' + Math.round(pm.w) + 'px)', vp.width < 900 || pm.w >= 990]);
+    // b475 (Gita): Permissions = choose one role (grouped, searchable) and edit only that one.
+    await page.focus('#pmRoleC .pp-in'); await page.waitForTimeout(300);
+    const pm = await page.evaluate(() => ({ th: [...document.querySelectorAll('#pmRoleC .pp-row')].map(x => x.textContent.trim()).filter(Boolean),
+      cols: document.querySelectorAll('#modal .pm-one thead th').length, w: document.querySelector('#modal').getBoundingClientRect().width }));
+    t.push([vp.tag + ': Permissions role list has titles incl. Regional Inventory Lead and Logistics, grouped (' + pm.th.slice(0, 16).join(' | ') + ')', pm.th.includes('Regional Inventory Lead') && pm.th.includes('Logistics') && pm.th.includes('Sales') && !pm.th.includes('RI')]);
+    t.push([vp.tag + ': Permissions shows one role at a time (' + pm.cols + ' columns, ' + Math.round(pm.w) + 'px)', pm.cols === 2 && pm.w <= 780]);
     const pmo = await page.evaluate(() => { const m = document.querySelector('#modal').getBoundingClientRect(), nav = document.querySelector('#sideNav');
       const sel = [...document.querySelectorAll('#modal .pm-level td .pp-in, #modal .pm-level td select')].filter(x => x.offsetParent).some(x => x.scrollWidth > x.clientWidth + 1);
       return { left: Math.round(m.left), right: Math.round(m.right), navR: nav && getComputedStyle(nav).display !== 'none' && innerWidth >= 900 ? Math.round(nav.getBoundingClientRect().right) : 0, clip: sel }; });

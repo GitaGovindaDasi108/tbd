@@ -134,6 +134,9 @@ header.masthead{
 @media (max-width:420px){.ls-lines{grid-template-columns:1fr}}
 .nt-item,.nt-grp>summary{display:flex;align-items:flex-start;gap:9px;padding:8px 10px;border:1px solid #EADFCB;border-radius:10px;background:#fff;margin-bottom:6px;min-width:0}
 .nt-grp{margin-bottom:6px}.nt-grp>summary{list-style:none;cursor:pointer;margin-bottom:0;align-items:center}
+/* b475 (Gita, 19 Dec 12:46 IST): "Every item in notifications needs a container box": answered, delegated, sent and dismissed ones too. */
+.nt-item.nt-rq-done,.nt-item.nt-lowli{align-items:center;font-size:12.5px;line-height:1.4;overflow-wrap:anywhere}
+.nt-item.nt-lowli{justify-content:space-between}
 .nt-grp>summary::-webkit-details-marker{display:none}
 .nt-grp[open]>summary{border-bottom-left-radius:0;border-bottom-right-radius:0}
 .nt-new{border-color:#A9C6DD !important;background:#F2F7FB !important}
@@ -1470,6 +1473,8 @@ span.sec-sw{border:0}
 #salesPortal.hq-wh > .portal-h,#salesPortal.hq-wh #salesFlow > :not(#regionCols),#salesPortal.hq-wh .log-col,
 #salesPortal.hq-wh .bk-btns,#salesPortal.hq-wh .don-card,#salesPortal.hq-wh #invMulti,#salesPortal.hq-wh .qr-btn,#salesPortal.hq-wh .tap-hint{display:none !important}
 #salesPortal.hq-wh #regionCols{grid-template-columns:1fr}
+/* b475 (Gita: "Remove the sales portal"): at Global Level no portal box around the Delhi Warehouse either. */
+#salesPortal.hq-wh.on{border:0;padding:0;background:none;border-radius:0}
 .portal.on{border:1.5px solid var(--gold);border-radius:calc(var(--radius) + 4px);padding:4px 12px 14px;
   margin-top:16px;background:linear-gradient(180deg,var(--paper2),transparent 140px)}
 .portal-h{font-family:'Marcellus',serif;font-weight:400;font-size:22px;color:var(--plum);
@@ -2075,8 +2080,10 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .pm-changed .pm-sel{background:#FFF1C9;border-color:#E2B33F}
 .pm-person{min-width:420px} .pm-base{color:var(--muted)}
 /* b472: titles only, wider (Gita: "The Permissions table is unreadable"). */
-.modal.wide.pm-modal{max-width:min(1500px,96vw)}
-@media (min-width:900px){ .modal.wide.pm-modal{max-width:min(1500px,calc(100vw - 150px))} }
+.modal.wide.pm-modal{max-width:760px}
+.pm-one{min-width:0}.pm-one td.pm-cap{width:auto}.pm-one td:last-child,.pm-one th:last-child{width:150px}
+.pm-one th:last-child{text-transform:none;letter-spacing:0;font-size:12px;color:var(--ink)}
+.pm-rolepick{max-width:360px}
 .pm-level{min-width:1580px;table-layout:fixed}
 .pm-level th{text-transform:none;letter-spacing:0;font-size:11.5px;font-weight:700;color:var(--ink);line-height:1.25;vertical-align:bottom;padding:6px 4px;width:102px;white-space:normal;z-index:2}
 .pm-level th.pm-cap,.pm-level td.pm-cap{width:240px;position:sticky;left:0;background:var(--paper);z-index:1}
@@ -2680,6 +2687,7 @@ input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-
 /* Payment types: a group's heading, and its types indented beneath (b284). */
 .pp-row.pp-head{cursor:default;font-weight:700;color:var(--muted);font-size:12px;letter-spacing:.3px;text-transform:uppercase;padding-top:9px}
 .pp-row.pp-head:hover{background:none}
+.pp-row.pp-role{padding-left:26px}   /* b475: roles indented under their category */
 .pp-row.pp-sub{padding-left:28px}
 .pp-row.pp-event,.pp-row.pp-holder,.pp-row.pp-newsw{padding-left:44px}.pp-row.pp-newsw{color:var(--saffron-d);font-weight:600}   /* b427 */
 /* b466 (Gita, 18 Dec: "In the searchable menu, sub warehouses should be distinct from events in the formatting"):
@@ -3188,7 +3196,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b474</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b475</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -5289,13 +5297,13 @@ const PERM_WORD = {y:'Can', o:'Own only', v:'View', n:'No'};
 async function permissionsModal(){
   openModal(`${mHead('Permissions')}<div class="m-body"><div class="df-loading">Loading…</div></div>
     <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Close</button></div>`, true);
-  /* b472 (Gita, 19 Dec 03:48 IST): "The Permissions table is unreadable" → role titles only, wider window. */
+  /* b472/b475: role titles only; one role at a time. */
   $('#modal').classList.add('pm-modal');
   let d;
   try{ d = (await post({action:'permGet'})).result; }
   catch(err){ const b=$('#modal .m-body'); if(b) b.innerHTML = `<div class="err">${esc(err.message)}</div>`; return; }
   const table = JSON.parse(JSON.stringify(d.table||{})), ppl = JSON.parse(JSON.stringify(d.people||{}));
-  let tab = 'level', who = (d.persons[0]||{}).email || '';
+  let tab = 'level', who = (d.persons[0]||{}).email || '', pmRole = '';
   const val = (k,r) => (table[k] && table[k][r]) || d.defaults[k][r];
   // A person's standing from their roles: the most their roles give (can > own > view > no).
   const rank = {y:3, o:2, v:1, n:0};
@@ -5311,10 +5319,14 @@ async function permissionsModal(){
     + (liveOnly(c) ? '<div class="muted-note">Set this in the live app.</div>' : '');
   function draw(){
     const body = $('#modal .m-body'); if(!body) return;
-    const levelHTML = `<div class="pm-wrap"><table class="pm-table pm-level"><thead><tr><th class="pm-cap"></th>${d.roles.map(r=>`<th>${esc(d.names[r])}</th>`).join('')}</tr></thead>
-      <tbody>${groups.map(g=>`<tr class="pm-grp"><td colspan="${d.roles.length+1}">${esc(g)}</td></tr>` + d.caps.filter(c=>c.group===g).map(c=>`<tr><td class="pm-cap">${capLabel(c)}</td>${
-        d.roles.map(r=>{ const v = val(c.key, r), changed = v !== d.defaults[c.key][r];
-          return `<td class="${changed?'pm-changed':''}">${sel('pm-lv', v, `data-cap="${c.key}" data-role="${r}" title="${esc(d.names[r])}: ${esc(c.label)}"${liveOnly(c)?' disabled':''}`)}</td>`; }).join('')}</tr>`).join('')).join('')}</tbody></table></div>
+    /* b475 (Gita, 19 Dec 12:46 IST): "Permissions should turn into a choose which one you want to edit and just
+       focus on that one." One role at a time, picked from the roles grouped by category. */
+    const roleList = d.roles.map(r=>({role:r, name:d.names[r]})).sort((x,y)=>roleRank(x.role)-roleRank(y.role));
+    if(!d.roles.includes(pmRole)) pmRole = roleList[0].role;
+    const levelHTML = `<div class="field pm-rolepick"><label>Role to edit</label>${comboHTML('pmRoleC', d.names[pmRole], 'Search roles')}</div>
+      <div class="pm-wrap"><table class="pm-table pm-one"><thead><tr><th></th><th>${esc(d.names[pmRole])}</th></tr></thead>
+      <tbody>${groups.map(g=>`<tr class="pm-grp"><td colspan="2">${esc(g)}</td></tr>` + d.caps.filter(c=>c.group===g).map(c=>{ const r = pmRole, v = val(c.key, r), changed = v !== d.defaults[c.key][r];
+          return `<tr><td class="pm-cap">${capLabel(c)}</td><td class="${changed?'pm-changed':''}">${sel('pm-lv', v, `data-cap="${c.key}" data-role="${r}" title="${esc(d.names[r])}: ${esc(c.label)}"${liveOnly(c)?' disabled':''}`)}</td></tr>`; }).join('')).join('')}</tbody></table></div>
       <div class="hint">A highlighted box differs from the standard table.</div>`;
     const person = d.persons.find(x=>x.email===who);
     const mine = ppl[who] || {};
@@ -5333,6 +5345,7 @@ async function permissionsModal(){
       ${tab==='level' ? levelHTML : personHTML}
       <div class="err" id="modalErr"></div>`;
     body.querySelectorAll('[data-pmtab]').forEach(b=>b.onclick=()=>{ tab = b.dataset.pmtab; draw(); });
+    if(tab==='level') comboBind('pmRoleC', roleItems(roleList), pmRole, v=>{ pmRole = v; draw(); });
     const w = $('#pmWho'); if(w) w.onchange = ()=>{ who = w.value; draw(); };
     body.querySelectorAll('.pm-lv').forEach(x=>x.onchange=()=>{
       const k = x.dataset.cap, r = x.dataset.role;
@@ -5403,7 +5416,7 @@ function drawPeople(L, keepForm){
           <div class="field"><label>Name (optional)</label><input id="pplName" type="text" maxlength="40" placeholder="as people know them"></div>
         </div>
         <div class="row2">
-          <div class="field"><label>Role</label><select id="pplRole">${L.choices.map(c=>`<option value="${esc(c.role)}">${esc(c.name)}</option>`).join('')}</select></div>
+          <div class="field"><label>Role</label><input type="hidden" id="pplRole">${comboHTML('pplRoleC', '', 'Search roles')}</div>
           <div class="field"><label>Where</label><select id="pplPlace"></select></div>
         </div>
         ${PRACTICE ? '' : `<label class="ch-tick ppl-potick"><input type="checkbox" id="pplPO"> <span><b>Practice only</b> — for trainees: this role works in the practice space only, never in the real app</span></label>`}
@@ -5429,6 +5442,9 @@ function drawPeople(L, keepForm){
     fillPlaces();
     if(form){ $('#pplEmail').value=form.email; $('#pplName').value=form.name; if(form.place) $('#pplPlace').value=form.place; if($('#pplPO')) $('#pplPO').checked = form.po; }
     $('#pplRole').addEventListener('change', fillPlaces);
+    // b475: the roles grouped by category, searchable (Gita chose the order on a card).
+    comboBind('pplRoleC', roleItems(L.choices), $('#pplRole').value, v=>{ $('#pplRole').value = v; $('#pplRole').dispatchEvent(new Event('change')); });
+    { const rc = $('#pplRoleC'); if(rc && rc._set) rc._set($('#pplRole').value); }
     $('#pplAdd').addEventListener('click', ()=>peopleDo({action:'peopleAdd', email:$('#pplEmail').value.trim(),
       name:$('#pplName').value.trim(), role:$('#pplRole').value, placeId:$('#pplPlace').value, practiceOnly:!!($('#pplPO')||{}).checked},
       ($('#pplPO')||{}).checked ? 'Practice-only role given' : 'Role given'));
@@ -5993,7 +6009,8 @@ const NOTE_KINDS = {
   transit:['🚚','Books in transit'], cash:['💵','Cash handed to you'],
   receive:['📥','Books for you to receive'], support:['🛟','Call for help'],        // b455
   inst:['📅','Installments to collect'], cashflag:['⚠️','Cash that does not match'], ready:['✅','Ready for the sales team'],                   // b460
-  lowcrit:['🔴','Critical low stock'], lowrev:['🟠','Review stock']                   // b459
+  lowcrit:['🔴','Critical low stock'], lowrev:['🟠','Review stock'],                  // b459
+  permnew:['🔐','Permissions to set']                                                   // b475
 };
 const noteOn = () => NOTE_ON && !SHARE_KEY && !REIMB_KEY && signedInHere() && !!ME;
 const noteSeenKey = () => 'tbs_note_seen_' + ((ME && ME.email) || '') + (VIEW_AS.get() ? '_va' : '');
@@ -6041,6 +6058,7 @@ function noteWhen(t){ try{ return t ? new Date(t).toLocaleDateString(LOCALE,{day
 function noteGoAttrs(n){
   if(n.kind==='claim') return 'data-act="finreimb"';
   if(n.kind==='signin') return 'data-act="people"';
+  if(n.kind==='permnew') return 'data-act="permissions"';                                 // b475
   if(n.region===HQ_REGION) return 'data-act="ntgo" data-hq="1"';
   return `data-act="ntgo" data-season="${esc(n.season||'')}" data-region="${esc(n.region||'')}" data-event="${esc(n.event||'')}"`;
 }
@@ -6203,7 +6221,7 @@ function sentByMe(){
     const to = x.toLoc || (regionById(x.toRegion)||{}).whLoc || '', who = x.receiver || locName(to) || 'the receiver', k = n(x);
     const done = x.status==='ARRIVED';
     return { id:x.shipId, done, at: new Date((done && x.arrivedAt) || x.createdAt || 0).getTime() || 0,
-      html:`<div class="nt-li nt-rq-done nt-sent"><span class="nt-ic" aria-hidden="true">🚚</span><span class="nt-main"><span class="nt-text">You sent stock to ${esc(who)}.</span>
+      html:`<div class="nt-item nt-rq-done nt-sent"><span class="nt-ic" aria-hidden="true">🚚</span><span class="nt-main"><span class="nt-text">You sent stock to ${esc(who)}.</span>
         <span class="nt-meta">${k ? k + (k===1?' book':' books') + ' · ' : ''}${esc(locName(to) || '')}${x.createdAt ? ' · ' + esc(noteWhen(new Date(x.createdAt).getTime())) : ''}${done ? ' · <span class="st-done">Received</span>' : ''}</span></span></div>` };
   });
 }
@@ -6221,13 +6239,13 @@ function reqTabsHTML(reqs, fresh, mode){
   let list = '';
   if(tab==='active') list = reqs.map(x=>noteItemHTML(x, fresh)).join('') + sentOpen.sort((a,b)=>b.at-a.at).map(x=>x.html).join('') || `<div class="cash-empty">${help ? 'No one has asked you for help.' : 'Nothing has been asked of you.'}</div>`;
   else if(tab==='resolved'){
-    const rows = done.map(d=>({at:d.at, html:`<div class="nt-li nt-rq-done"><span class="nt-ic" aria-hidden="true">📦</span><span class="nt-main"><span class="nt-text">${esc(d.by)} requested ${d.books ? d.books + (d.books===1?' Book':' Books') : 'more books'}</span>
+    const rows = done.map(d=>({at:d.at, html:`<div class="nt-item nt-rq-done"><span class="nt-ic" aria-hidden="true">📦</span><span class="nt-main"><span class="nt-text">${esc(d.by)} requested ${d.books ? d.books + (d.books===1?' Book':' Books') : 'more books'}</span>
         <span class="nt-meta">${esc(stockReqLine(d.r).replace(/<br>/g,' · ').replace(/<[^>]+>/g,''))}${d.at?' · '+esc(noteWhen(d.at)):''} · <span class="st-${esc(d.status)}">${esc(STREQ_WORDS[d.status]||d.status)}</span></span></span></div>`}))
       .concat(helpDone.map(r=>({at:r.answeredAt||r.at, html:helpReqItemHTML(r, false, false)})))
       .concat(sentDone.map(x=>({at:x.at, html:x.html})))
       .sort((a,b)=>b.at-a.at);
     list = rows.map(x=>x.html).join('') || (loading ? looking : '<div class="cash-empty">Nothing resolved yet.</div>');
-  }else list = rqDel.map(d=>`<div class="nt-li nt-rq-done"><span class="nt-ic" aria-hidden="true">${d.icon}</span><span class="nt-main"><span class="nt-text">${esc(d.text)}</span>
+  }else list = rqDel.map(d=>`<div class="nt-item nt-rq-done"><span class="nt-ic" aria-hidden="true">${d.icon}</span><span class="nt-main"><span class="nt-text">${esc(d.text)}</span>
         <span class="nt-meta">${esc(d.meta)}</span></span></div>`).join('') + passed.map(r=>helpReqItemHTML(r, false, true)).join('') || (loading ? looking : '<div class="cash-empty">You have not delegated anything.</div>');
   return `<div class="nt-tabs" role="tablist">${RQ_TABS.map(([k,l])=>`<button type="button" role="tab" class="nt-tab${tab===k?' on':''}" data-rqtab="${k}" data-rqm="${help?'help':'req'}" aria-selected="${tab===k}">${esc(l)}${n[k] && k!=='resolved'?' <span class="nt-n">'+n[k]+'</span>':''}</button>`).join('')}</div>${list}`;
 }
@@ -7127,7 +7145,7 @@ function lowOffHTML(){
   const L = NOTES.lowOff || [];
   if(!L.length) return '<div class="cash-empty">Nothing dismissed. A dismissed title comes back here until new stock lifts it above the lines.</div>';
   return `<div class="hint">Still low, no alerts for you. Each comes back on by itself once new stock lifts it above the lines.</div>`
-    + L.map(t=>`<div class="nt-li nt-lowli"><span>${esc(t.name)}: ${t.qty>0 ? esc(t.qty)+' left' : 'none left'}</span>
+    + L.map(t=>`<div class="nt-item nt-lowli"><span>${esc(t.name)}: ${t.qty>0 ? esc(t.qty)+' left' : 'none left'}</span>
       <button type="button" class="btn btn-ghost btn-xs nt-lowoff" data-lowon="${esc(t.id)}">Bring back</button></div>`).join('');
 }
 async function lowOffSet(b){
@@ -7449,9 +7467,14 @@ function sqRows(books){
 /* b433 (Gita 17 Dec): "the requests should go to people, not locations" — Ask lists the people
    above this place (nearest first), from the server. At Global Level (Gita chose on a card):
    first the place that needs the stock, then the person above it. */
-function stockReqModal(){
-  const hq = isHQ();
-  const loc0 = hq ? '' : CUR_LOC;
+/* b475 (Gita, 19 Dec 12:50 IST): "Pre-orders need a 'Request Stock' function where I can
+   immediately request the book from the Logistics Lead." opts = {loc, items:{bookId:qty}, note, toLL}:
+   the pre-order's place, its books filled in, the Logistics Lead already chosen. */
+const STOCKREQ_PO_ON = PRACTICE;
+function stockReqModal(opts){
+  opts = opts || {};
+  const hq = isHQ() && !opts.loc;
+  const loc0 = hq ? '' : (opts.loc || CUR_LOC);
   if(!hq && !stockReqTargets(loc0).length){ toast('There is nowhere above this place to ask.', true); return; }
   /* b428 (Gita, 16 Dec): "I need to be able to request all books in the system, not just the
      books in that region." Every title, by type then language. */
@@ -7483,6 +7506,8 @@ function stockReqModal(){
       sel.innerHTML = [1,2,3].filter(l=>people.some(p=>p.level===l)).map(l=>`<optgroup label="${esc(LEVEL[l])}">${
         people.filter(p=>p.level===l).map(p=>`<option value="${esc(p.email)}">${esc(p.name + (p.email===me ? ' (you)' : ''))}</option>`).join('')}</optgroup>`).join('');
       sel.disabled = false;
+      if(opts.toLL){ const ll = people.find(p=>p.level===3 && /logistic/i.test(p.role||'')) || people.find(p=>p.level===3);
+        if(ll) sel.value = ll.email; }
     }catch(e){ sel.innerHTML = '<option value="">Could not load the people</option>'; const er = $('#modalErr'); if(er) er.textContent = e.message || String(e); }
   }
   if(hq){
@@ -7494,6 +7519,8 @@ function stockReqModal(){
       sel.addEventListener('change', ()=>loadPeople(sel.value));
     }).catch(e=>{ const er = $('#modalErr'); if(er) er.textContent = e.message || String(e); });
   } else loadPeople(loc0);
+  if(opts.items) Object.keys(opts.items).forEach(b=>{ const i = document.querySelector(`#sqList .sq-q[data-b="${CSS.escape(b)}"]`); if(i) i.value = opts.items[b]; });
+  if(opts.note && $('#sqNote')) $('#sqNote').value = opts.note;
   $('#sqFind').addEventListener('input', ()=>{ const q = fold($('#sqFind').value.trim());
     document.querySelectorAll('#sqList .sq-row').forEach(row=>{ row.hidden = !!q && !row.dataset.name.includes(q); });
     // A section heading hides when none of its titles match the search.
@@ -7514,6 +7541,14 @@ function stockReqModal(){
       'Request sent to ' + who.name, null, {quiet:true});
     notesPull(true);
   });
+}
+function poReqStock(id, bundle){
+  const ms = bundle ? (STATE.sales||[]).filter(s=>s.bundle===bundle && s.type==='PREORDER' && !s.delivered)
+                    : [(STATE.sales||[]).find(s=>s.saleId===id)].filter(Boolean);
+  if(!ms.length) return;
+  const items = {}; ms.forEach(m=>{ if(m.bookId) items[m.bookId] = (items[m.bookId]||0) + (Number(m.qty)||1); });
+  const who = ms[0].name || '';
+  stockReqModal({loc: ms[0].location, items, toLL:true, note: 'For a pre-order' + (who ? ' (' + who + ')' : '')});
 }
 /* Asking another region to fulfill a pre-order (b382, Gita): Regional Leads and up only. */
 const mayAskRegion = () => !NOTE_ON || isAdmin() || (!!STATE && STATE.role==='coordinator' && !invOnly());
@@ -8002,6 +8037,9 @@ function renderAll(){
   const hqWh = hq && HQ_SUMMARY_ONLY;
   $('#salesPortal').style.display = '';
   $('#salesPortal').classList.toggle('hq-wh', !!hqWh);
+  /* b475 (Gita, 19 Dec 13:14 IST): "I need the Warehouse for Delhi to be the first thing you see." */
+  if(hqWh){ const sp = $('#salesPortal'), su = $('#summaryPortal');
+    if(sp && su && su.compareDocumentPosition && su.parentNode === sp.parentNode && (su.compareDocumentPosition(sp) & Node.DOCUMENT_POSITION_FOLLOWING)) su.parentNode.insertBefore(sp, su); }
   $('#hqTodoPanel').style.display = (hq && STATE.everywhere && HQ_TODO_ON) ? '' : 'none';
   $('#summaryPortal').style.display = (hq && STATE.everywhere) ? '' : 'none';
   /* b328 (Gita, 3 Nov): with no Sales Portal at Global Level, no "Summaries
@@ -8365,47 +8403,49 @@ function renderTabs(){
   /* A Season Lead (b317; live b318) moves around its own season: the
      season, any of its regions, any event in that region. No Global Level and no
      other seasons. */
+  /* b475 (Gita, 19 Dec 12:46 IST): "The season, region, location, etc. in all permissions need to
+     work like they do in Universal with clickable hyperlinks and dropdowns." Every role's path is
+     drawn the Universal way (crumbLink/crumbNext): each step a link, a ▾ for the others at that
+     level, the last step a drop-down of what is below. Each role still only lists the places it
+     may open. */
   if(locked && (STATE.seasonLead || STATE.invLead)){
     const sn = (STATE.seasons||[]).find(x=>x.seasonId===STATE.activeSeason), ril = !STATE.seasonLead;   // b470: a Regional Inventory Lead: regions only
-    if(!ril) h += `<button type="button" class="crumb-btn${CUR_LEVEL==='season'?' on':''}" data-act="slseason">${esc(sn ? sn.name : 'Season')}</button><span class="crumb-sep">›</span>`;
-    h += `<span class="crumb-pick"><select class="crumb-sel${CUR_LEVEL!=='season'?' on':''}" data-act="slregion">
-        ${ril ? '' : opt('', 'Regions…', CUR_LEVEL==='season')}${regions.map(r=>opt(r.regionId, r.name + mark(regionClosure(r.regionId)), CUR_LEVEL!=='season' && r.regionId===CUR_REGION)).join('')}
-        ${ril ? '' : opt('__new', '＋ New region…', false)}</select></span>`;
-    if(CUR_LEVEL!=='season' && reg){
-      h += `<span class="crumb-sep">›</span><span class="crumb-pick"><select class="crumb-sel${CUR_LEVEL==='event'?' on':''}" data-act="slevent">
-          ${opt(reg.whLoc, reg.name + ' Summary', CUR_LEVEL==='region')}${eventsOfRegion(reg.regionId).map(e=>opt(e.eventId, e.name + mark(closureOf(e.eventId)), CUR_LOC===e.eventId)).join('')}
-          ${ril ? '' : opt('__new', '＋ New event…', false)}</select></span>`;
+    if(!ril) h += crumbLink(sn ? sn.name : 'Season', 'data-act="goseason" title="The whole tour"', null, CUR_LEVEL==='season') + CRUMB_SEP;
+    const regOpts = cur => closedSort(regions, r=>!!r.closedAt).map(r=>opt(r.regionId, r.name + mark(regionClosure(r.regionId)), r.regionId===cur)).join('')
+      + (ril ? '' : opt('__new', '＋ New region…', false));
+    if(CUR_LEVEL==='season' || !reg){
+      h += crumbNext('data-act="pickregion" title="Open a region"', opt('', 'Regions…', true) + regOpts(''));
+    }else{
+      h += crumbLink(reg.name, `data-act="goregion" data-id="${esc(reg.regionId)}"`, {attrs:'data-act="pickregion"', opts:regOpts(reg.regionId)}, CUR_LEVEL==='region');
+      const evs = closedSort(eventsOfRegion(reg.regionId), e=>!!closureOf(e.eventId));
+      const evOpts = evs.map(e=>opt(e.eventId, e.name + mark(closureOf(e.eventId)), CUR_LOC===e.eventId)).join('') + (ril ? '' : opt('__new', '＋ New event…', false));
+      const ev = CUR_LEVEL==='event' && (STATE.events||[]).find(e=>e.eventId===CUR_LOC);
+      if(ev) h += CRUMB_SEP + crumbLink(ev.name + mark(closureOf(CUR_LOC)), 'data-act="goevent"', {attrs:'data-act="pickloc"', opts:evOpts}, true);
+      else if(evs.length || !ril) h += CRUMB_SEP + crumbNext('data-act="pickloc" title="Open an event"', opt('', 'Events…', true) + evOpts);
     }
     h += `</div></div>`;
     $('#locTabs').innerHTML=h;
-    const b = $('#locTabs [data-act="slseason"]'); if(b) b.addEventListener('click', ()=>goTo('season'));
-    const rs = $('#locTabs [data-act="slregion"]');
-    if(rs) rs.addEventListener('change', ()=>{ const v = rs.value; if(v==='__new'){ renderTabs(); regionModal(); return; } if(v) goTo('region', v); else goTo('season'); });
-    const es = $('#locTabs [data-act="slevent"]');
-    if(es) es.addEventListener('change', ()=>{ const v = es.value; if(v==='__new'){ renderTabs(); eventModal(); return; }
-      if(v===reg.whLoc) goTo('region', reg.regionId); else goTo('event', v); });
+    wireCrumbs();
     return;
   }
   if(locked){
-    const where = reg ? reg.name : '';
     const mine = STATE.sellerEvents || [];
-    if(mine.length > 1){
-      /* The link covers several events — usually because reconciling is under
-         way — so a chooser, limited to exactly those. */
-      h += `<span class="crumb-btn on">${esc(where)}</span><span class="crumb-sep">›</span>
-        <span class="crumb-pick">
-          <select class="crumb-sel on" data-act="pickloc">
-            ${mine.map(id=>opt(id, locName(id), id===CUR_LOC)).join('')}
-          </select></span>`;
-    }else{
-      // Exactly one place: nothing to navigate to.
-      h += `<span class="crumb-btn on">${esc(where)}${CUR_LEVEL==='event'?' › '+esc(locName(CUR_LOC)):''}</span>`;
+    const seller = STATE.role==='seller';
+    // A seller's link covers its own events; a region's people every event of the region.
+    const evs = closedSort((STATE.events||[]).filter(e=>seller ? mine.includes(e.eventId) : (!reg || e.regionId===reg.regionId)), e=>!!closureOf(e.eventId));
+    if(reg) h += seller ? `<span class="crumb-btn">${esc(reg.name)}</span>`
+                        : crumbLink(reg.name, `data-act="goregion" data-id="${esc(reg.regionId)}"`, null, CUR_LEVEL==='region');
+    const evOpts = evs.map(e=>opt(e.eventId, e.name + mark(closureOf(e.eventId)), CUR_LOC===e.eventId)).join('');
+    if(CUR_LEVEL==='event'){
+      const ev = (STATE.events||[]).find(e=>e.eventId===CUR_LOC);
+      h += (reg ? CRUMB_SEP : '') + crumbLink((ev ? ev.name : locName(CUR_LOC)) + mark(closureOf(CUR_LOC)), 'data-act="goevent"',
+        evs.length > 1 ? {attrs:'data-act="pickloc"', opts:evOpts} : null, true);
+    }else if(evs.length){
+      h += (reg ? CRUMB_SEP : '') + crumbNext('data-act="pickloc" title="Open an event"', opt('', 'Events…', true) + evOpts);
     }
     h += `</div></div>`;
     $('#locTabs').innerHTML=h;
-    // This branch returns early, so its chooser has to be wired here.
-    const sel=$('#locTabs').querySelector('[data-act="pickloc"]');
-    if(sel) sel.addEventListener('change',()=>{ goTo('event', sel.value); });
+    wireCrumbs();
     return;
   }
 
@@ -8496,8 +8536,10 @@ function renderTabs(){
         isAdmin() ? `<button type="button" class="btn btn-ghost btn-sm cn-reopen" data-act="reopenhere">↺ Reopen ${CUR_LEVEL==='event' ? 'Event' : 'Region'}</button>` : ''}</div>`;
   }
   $('#locTabs').innerHTML=h;
-
-  // Wire the pickers here, since this markup is rebuilt on every render.
+  wireCrumbs();
+}
+// Wire the pickers here, since this markup is rebuilt on every render.
+function wireCrumbs(){
   $('#locTabs').querySelectorAll('[data-act="pickseason"]').forEach(ss=>ss.addEventListener('change',()=>{
     const v=ss.value;
     if(v==='__new'){ renderTabs(); newSeasonModal(); return; }
@@ -10823,6 +10865,7 @@ function logItemHTML(x, opts){
         ${pending ? (instPl ? `<button class="btn btn-inst btn-xs" data-act="instnext" ${idAttr}>Next payment</button>` : `<button class="btn btn-primary btn-xs" data-act="markpaid" ${idAttr}>${partial?'Settle':'Paid'}</button>`) : ''}
         ${owedBack>0?`<button class="btn btn-gold btn-xs" data-act="gavechange" data-id="${esc(x.saleId)}">Gave change</button>`:''}
         ${awaiting?`<button class="btn btn-green btn-xs" data-act="deliver" ${idAttr}>Deliver</button>`:''}
+        ${awaiting && STOCKREQ_PO_ON ?`<button class="btn btn-ghost btn-xs" data-act="poreqstock" ${idAttr}>Request Stock</button>`:''}
         ${usdBtn}
         ${!saleIsMine(x) ? '' : x._bundle
           ? `<button class="btn btn-ghost btn-xs" data-act="editbundle" data-bundle="${x.bundle}">Edit</button>`
@@ -10992,6 +11035,7 @@ function receiptModal(id, bundle){
   openModal(`${mHead('Receipt')}
     <div class="m-body">${rcptHTML(members)}</div>
     <div class="m-foot srx-foot">${desk ? `
+      ${RCPT_WA_ON ? `<button type="button" class="btn btn-ghost btn-sm" data-srx="wa">💬 WhatsApp</button>` : ''}
       <button type="button" class="btn btn-ghost btn-sm" data-srx="email">✉️ Email</button>
       <button type="button" class="btn btn-primary btn-sm" data-srx="print">🖨️ Print</button>` : `
       <button type="button" class="btn btn-ghost btn-sm" data-srx="share">📤 Share Receipt</button>
@@ -11000,7 +11044,9 @@ function receiptModal(id, bundle){
     </div>`);
   $('#modal').dataset.srxPhone = phone;
   $('#modal').dataset.srxMail = mail;
-  if(desk) return;
+  /* b475 (Gita: "the pdf should LOOK LIKE THE RECEIPT IN THE APP"): a computer makes the picture of the
+     receipt too, so the emailed and WhatsApp PDF is the card as shown, not the plain words. */
+  if(desk && !RCPT_WA_ON) return;
   setTimeout(()=>{ try{ rcptPrep(); }catch(e){} }, 300);
 }
 document.addEventListener('click', e=>{
@@ -11008,6 +11054,7 @@ document.addEventListener('click', e=>{
   if(typeof EDIT_WORDING !== 'undefined' && EDIT_WORDING) return;
   const t = rcptText(), k = b.dataset.srx;
   if(k==='share'){ rcptShare(t, b); return; }
+  if(k==='wa'){ rcptWaDesk(t, b); return; }
   if(k==='email'){ rcptEmail(t); return; }
   else if(k==='copy') (navigator.clipboard ? navigator.clipboard.writeText(t.replace(/\*/g,'')) : Promise.reject())
     .then(()=>toast('Receipt copied'), ()=>toast('Could not copy on this device', true));
@@ -11130,6 +11177,29 @@ function rcptChoose(file, plain, subj){
     if(k!=='save') toast(file.name + ' saved. Attach it from your Downloads.');
   });
   document.body.appendChild(ov);
+}
+/* b475 (Gita, 19 Dec 12:46 IST: "Can we try to whatsapp a pdf receipt on desktop"). WhatsApp gives a computer's
+   browser no way to attach a file for you, so: where the computer's own share menu takes files (Windows, Mac),
+   it opens with the PDF and WhatsApp is chosen there; otherwise the PDF is saved and WhatsApp opens on the
+   buyer's chat (their phone from the sale), ready for it to be dragged in. */
+const RCPT_WA_ON = PRACTICE;
+async function rcptWaDesk(t, btn){
+  const plain = t.replace(/\*/g,''), subj = (plain.split('\n')[0]||'Receipt');
+  const phone = ($('#modal') && $('#modal').dataset.srxPhone) || '';
+  const card = $('#srxCard');
+  const lbl = btn.textContent; btn.disabled = true; btn.textContent = '⏳ Preparing…';
+  let file = null;
+  try{ file = card && (card._file || (card._pdf && await card._pdf)); if(!file) file = await rcptPdfFile(); }
+  catch(e){ try{ file = rcptPlainFile(t); }catch(e2){} }
+  if(btn.isConnected){ btn.disabled = false; btn.textContent = lbl; }
+  if(!file){ toast('Could not make the PDF.', true); return; }
+  if(navigator.canShare && navigator.share && navigator.canShare({files:[file]})){
+    try{ await navigator.share({files:[file], title:subj}); return; }
+    catch(e){ if(e && e.name==='AbortError') return; }
+  }
+  rcptSave(file, 'quiet');
+  window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(subj + ' — the PDF receipt is attached.'), '_blank');
+  toast(file.name + ' saved. Drag it from Downloads into the WhatsApp chat.');
 }
 // b470: a computer (mouse, no touch) — its receipt window has only Print and Email.
 const rcptDesk = () => { if(window.__rcptPhone) return false; try{ return matchMedia('(hover:hover) and (pointer:fine)').matches; }catch(e){ return false; } };
@@ -11705,7 +11775,7 @@ function myTodoModal(id){
    "Go ›" takes you to that place, where its own To Do can act on them.
    Drawn inside withRollup, so STATE.sales/inventory/shipments are every
    season's; the real places come from STATE.everywhere. */
-const HQ_SUMMARY_ONLY = PRACTICE;
+const HQ_SUMMARY_ONLY = true;   // b475 (Gita, 19 Dec 13:14 IST: "Push to live"): live too
 const WO_XFER_ON = true;     // b462: ⇄ Transfer Stock on Global Level's Warehouse Overview
 /* b396 (Gita, 13 Dec): Global Level's To Do Summary is live: everything still
    up in the air across the whole system. The Sales Portal stays as it is. */
@@ -11714,7 +11784,7 @@ const HQ_TODO_ON = true;
    distribution, then to-do"; at Global Level it reads "Warehouse Overview". The
    rest keep their order after them. */
 function hqSummaryOrder(){
-  const flow = $('#summaryFlow'); if(!flow) return;
+  const flow = $('#summaryFlow'); if(!flow || !flow.prepend) return;
   const want = ['#hqWhPanel', '#hqTitlePanel', '#hqTodoPanel'].map(q=>$(q)).filter(Boolean);
   if(want.every((el,i)=>flow.children[i]===el)) return;
   want.slice().reverse().forEach(el=>flow.prepend(el));
@@ -14717,6 +14787,9 @@ function reconMine(loc){
 }
 /* Who is in charge of reconciling, with a searchable list to change it. */
 function reconOwnerHTML(loc){
+  /* b475 (Gita, 19 Dec 12:46 IST): "Inventory managers shouldn't see anything about cash in the reconcile function,
+     and certainly shouldn't be able to change who is in charge of that." */
+  if(STATE && STATE.inventoryOnly) return '';
   const o = reconOwner(loc), can = mayLeadRecon(loc) && (isAdmin() || STATE.role==='coordinator' || !!STATE.eventLead);
   return `<div class="rc-owner"><span>In charge of reconciling: <b>${esc(o ? o.name : 'the lead the cash is handed to')}</b>${o && o.fromRegion ? ' <span class="muted-note">(set for the whole region)</span>' : ''}</span>
     ${can ? `<button class="btn btn-xs btn-ghost" id="rcOwnerChange">Change</button>` : ''}
@@ -20631,6 +20704,22 @@ function FIN_BTNS(fin){
    or as any role at any place, without signing in as them. The server answers
    every request as them while this tab is viewing (core.js viewAs). ---- */
 const VA = { D:null, q:'', role:'S', placeId:'' };
+/* b475 (Gita chose on a card, 19 Dec 12:48 IST): roles in four categories, App Development, Sales, Logistics,
+   Finance, each role indented under its category, highest first. Every role picker uses this (roleItems). */
+const ROLE_GROUPS = [['App Development', ['AD','U']], ['Sales', ['AS','SL','SA','RL','RA','EL','S']],
+  ['Logistics', ['LL','RI','IN']], ['Finance', ['F','FA']]];
+function roleItems(list){   // list: [{role, name}] -> searchable drop-down items, grouped and indented
+  const out = [], by = {}; (list||[]).forEach(r=>{ by[r.role] = r; });
+  const placed = new Set();
+  ROLE_GROUPS.forEach(([g, roles])=>{
+    const here = roles.filter(r=>by[r]); if(!here.length) return;
+    out.push({v:'#g:' + g, l:g, kind:'head'});
+    here.forEach(r=>{ placed.add(r); out.push({v:r, l:by[r].name, kind:'role', up:[g], upIds:['#g:' + g]}); });
+  });
+  (list||[]).filter(r=>!placed.has(r.role)).forEach(r=>out.push({v:r.role, l:r.name, kind:'role'}));
+  return out;
+}
+const roleRank = r => { let i = 0; for(const [, roles] of ROLE_GROUPS){ const k = roles.indexOf(r); if(k >= 0) return i + k; i += roles.length; } return 99; };
 async function viewAsModal(){
   openModal(`${mHead('View as')}<div class="m-body"><div class="cash-empty">Loading…</div></div>`);
   try{ VA.D = (await post({action:'viewAsList', va:null})).result; }
@@ -20682,12 +20771,12 @@ function vaDraw(){
       <div class="cash-sub">A person</div>
       <input type="search" id="vaQ" class="fin-q" placeholder="Search names, emails or roles" value="${esc(VA.q)}">
       <div class="va-list">${ppl.map(p=>`<button type="button" class="va-person" data-email="${esc(p.email)}" data-name="${esc(p.name)}">
-          <b>${esc(p.name)}</b> <span class="muted-note">${esc(p.email)}</span><div class="muted-note">${p.roles.map(r=>esc(typeof r==='string' ? r : (r.roleName || r.role || '') + (r.place ? ' at ' + r.place : ''))).join(' · ')}</div></button>`).join('')
+          <b>${esc(p.name)}</b> <span class="muted-note">${esc(p.email)}</span>${p.practiceOnly ? ' <span class="ppl-tag ppl-po">🧪 Practice only</span>' : ''}<div class="muted-note">${p.roles.map(r=>esc(typeof r==='string' ? r : (r.roleName || r.role || '') + (r.place ? ' at ' + r.place : ''))).join(' · ')}</div></button>`).join('')
         || '<div class="cash-empty">No one matches.</div>'}</div>
     </div>
     <div class="m-foot">${VIEW_AS.get() ? '<button class="btn btn-ghost" data-act="viewstop">Stop viewing</button>' : ''}
       <button class="btn btn-ghost" onclick="closeModal()">Close</button></div>`);
-  comboBind('vaRoleC', D.roles.map(r=>({v:r.role, l:r.name})), role.role, v=>{ if(v===VA.role) return; VA.role = v; VA.placeId = ''; vaDraw(); });
+  comboBind('vaRoleC', roleItems(D.roles), role.role, v=>{ if(v===VA.role) return; VA.role = v; VA.placeId = ''; vaDraw(); });
   if(places.length) comboBind('vaPlaceC', items, VA.placeId, v=>{ VA.placeId = v; });
   $('#vaGo').addEventListener('click', ()=>{
     const p = places.find(x=>x.v===VA.placeId);
@@ -22377,15 +22466,40 @@ function qrOrderModal(){
 
 /* Add, caption or remove the codes for this page. Images are read straight into
    the sheet as data URLs, so there's no separate hosting to keep alive. */
-function qrEditModal(which){
-  // The tour-wide codes and a region's own are two separate sets. An owner can
-  // edit either — otherwise the ones seeded for the whole tour could never be
-  // corrected from inside a region, which is where you usually are.
-  const canSeason = isAdmin();
-  const scope = (which==='season' || !CUR_REGION) ? SEASON : (which==='region' ? CUR_REGION : (CUR_REGION||SEASON));
-  let work = (STATE.qr||[]).filter(q=>q.scope===scope)
-    .map(q=>({id:q.id,label:q.label,caption:q.caption,src:q.src}));
-  const shared = (STATE.qr||[]).filter(q=>q.scope===SEASON && scope!==SEASON);
+/* b475 (Gita, 19 Dec 12:46 IST): "Manage Payment QRs should give me access to all locations within my
+   permission-set. Even if I'm in Madurai, I should be able to edit Book Tour's QRs from that button." Any season's
+   tour-wide set or any region's own set, picked from a searchable list; another season's codes are fetched for it. */
+async function qrEditModal(which){
+  const t = which && typeof which==='object' ? which
+    : {season:STATE.activeSeason, scope:(which==='season' || !CUR_REGION) ? SEASON : CUR_REGION};
+  let all = STATE.qr || [];
+  if(t.season!==STATE.activeSeason){
+    openModal(`${mHead('Manage payment codes')}<div class="m-body"><div class="hint sp-loading"><span class="spin-d"></span> Loading…</div></div>`);
+    try{ all = (await post({action:'qrList', season:t.season})).result || []; }
+    catch(e){ openModal(`${mHead('Manage payment codes')}<div class="m-body"><div class="err">${esc(e.message)}</div></div><div class="m-foot"><button class="btn btn-ghost" data-act="qr">Back</button></div>`); return; }
+  }
+  qrEditDraw(t, all);
+}
+function qrPlaces(){
+  const seasons = (STATE.seasons||[]).slice(), regs = (STATE.allRegions||[]).concat(STATE.regions||[]);
+  const seen = new Set(), out = [];
+  seasons.forEach(s=>{
+    const sid = s.seasonId; if(!sid) return;
+    out.push({v:sid + '|' + SEASON, l:(sid===HQ_ID ? 'Global Level' : s.name) + ' — whole season', kind:'season', shown:(sid===HQ_ID ? 'Global Level' : s.name) + ' — whole season'});
+    regs.filter(r=>r && r.seasonId===sid && r.regionId!==HQ_REGION).forEach(r=>{
+      const k = sid + '|' + r.regionId; if(seen.has(k)) return; seen.add(k);
+      out.push({v:k, l:r.name, kind:'region', up:[s.name], upIds:[sid + '|' + SEASON], shown:r.name + ' · ' + s.name});
+    });
+  });
+  return out;
+}
+function qrEditDraw(t, all){
+  const scope = t.scope, sid = t.season;
+  const sName = sid===HQ_ID ? 'Global Level' : ((STATE.seasons||[]).find(x=>x.seasonId===sid)||{}).name || 'this season';
+  const rName = scope===SEASON ? '' : (((STATE.allRegions||[]).concat(STATE.regions||[])).find(r=>r.regionId===scope)||{}).name || 'this region';
+  let work = all.filter(q=>q.scope===scope).map(q=>({id:q.id,label:q.label,caption:q.caption,src:q.src}));
+  const shared = all.filter(q=>q.scope===SEASON && scope!==SEASON);
+  const places = qrPlaces(), cur = sid + '|' + scope, curP = places.find(x=>x.v===cur);
 
   function render(){
     const rows = work.map((q,i)=>`
@@ -22406,12 +22520,8 @@ function qrEditModal(which){
   openModal(`
     ${mHead('Manage payment codes')}
     <div class="m-body">
-      ${canSeason && CUR_REGION ? `<div class="field"><label>Which set</label>
-        <select id="qrScope">
-          <option value="region" ${scope!==SEASON?'selected':''}>Just ${esc((currentRegion()||{}).name||'this region')}</option>
-          <option value="season" ${scope===SEASON?'selected':''}>Shared across the whole tour</option>
-        </select></div>` : ''}
-      <div class="hint">Editing the <b>${scope===SEASON?'tour-wide':esc((currentRegion()||{}).name||'region')}</b> set.
+      <div class="field"><label>Which page’s codes</label>${comboHTML('qrPlaceC', curP ? curP.shown : '', 'Search seasons and regions')}</div>
+      <div class="hint">Editing the <b>${scope===SEASON ? esc(sName) + ' whole-season' : esc(rName) + ' (' + esc(sName) + ')'}</b> set.
         Change a label or caption, or remove a code with ✕.</div>
       <div id="qrList"></div>
       <div class="cash-sub">Add a code</div>
@@ -22426,11 +22536,9 @@ function qrEditModal(which){
     <div class="m-foot">
       <button class="btn btn-ghost" data-act="qr">Cancel</button>
       <button class="btn btn-primary" id="qrSave">Save</button>
-    </div>`);
+    </div>`, true);
   render();
-
-  const scopeSel=$('#qrScope');
-  if(scopeSel) scopeSel.addEventListener('change',()=>qrEditModal(scopeSel.value));
+  comboBind('qrPlaceC', places, cur, v=>{ const [s2, sc2] = v.split('|'); if(s2 && sc2 && v!==cur) qrEditModal({season:s2, scope:sc2}); });
 
   const pick=$('#qrPick');
   if(pick) pick.addEventListener('change',()=>{
@@ -22449,14 +22557,20 @@ function qrEditModal(which){
     fr.readAsDataURL(f);
   });
 
-  $('#qrSave').addEventListener('click',()=>{
+  $('#qrSave').addEventListener('click', async ()=>{
     const bad=work.find(q=>!q.label.trim());
     if(bad){ $('#modalErr').textContent='Give every code a label.'; return; }
-    commit({action:'qrSave',scope,rows:work},
-      st=>{ st.qr=(st.qr||[]).filter(q=>q.scope!==scope)
-              .concat(work.map((q,i)=>({id:q.id||('tmp'+i),scope,label:q.label,caption:q.caption,src:q.src,sort:i}))); },
-      'Payment codes saved');
-    setTimeout(qrModal,0);
+    if(sid===STATE.activeSeason){
+      commit({action:'qrSave',scope,rows:work},
+        st=>{ st.qr=(st.qr||[]).filter(q=>q.scope!==scope)
+                .concat(work.map((q,i)=>({id:q.id||('tmp'+i),scope,label:q.label,caption:q.caption,src:q.src,sort:i}))); },
+        'Payment codes saved');
+      setTimeout(qrModal,0);
+      return;
+    }
+    const btn = $('#qrSave'); btn.disabled = true;
+    try{ await post({action:'qrSave', season:sid, scope, rows:work}); toast('Payment codes saved for ' + (scope===SEASON ? sName : rName + ' · ' + sName)); closeModal(); }
+    catch(e){ btn.disabled = false; $('#modalErr').textContent = e.message; }
   });
 }
 
@@ -25288,15 +25402,20 @@ async function peopleDirLoad(){
   try{ PDIR = (await post({action:'peopleDir'})).result || []; PDIR_AT = Date.now(); }catch(e){ PDIR = PDIR || []; }
   return PDIR;
 }
-const pdirKey = t => fold(t).replace(/\s+/g,' ').trim();
+/* b475 (Gita, 19 Dec 12:46 IST: "Why is my name here twice? ... There is only one of each person"): "Gīta-govinda
+   Dasi" and "Gita Govinda Dasi" are one name: accents, hyphens and dots don't count. */
+const pdirKey = t => fold(t).replace(/[-‐–—_.,'’]+/g,' ').replace(/\s+/g,' ').trim();
+const phoneKey = t => String(t||'').replace(/\D/g,'').slice(-9);
 function pdirFind(name){ const k = pdirKey(name); return (k && (PDIR||[]).find(p=>pdirKey(p.name)===k)) || null; }
 function ppDatalist(){
   let dl = document.getElementById('ppList');
   if(!dl){ dl = document.createElement('datalist'); dl.id = 'ppList'; document.body.appendChild(dl); }
   const seen = new Set();
   // b460 (Gita 17 Dec): "just names, we don't need roles".
-  dl.innerHTML = (PDIR||[]).map(p=>{ seen.add(pdirKey(p.name)); return `<option value="${esc(p.name)}"></option>`; }).join('')
-    + (CONTACTS_ON ? contactsAll().filter(c=>!seen.has(pdirKey(c.name))).map(c=>`<option value="${esc(c.name)}">${esc(c.phone||'')}</option>`).join('') : '');
+  const phones = new Set((PDIR||[]).map(p=>phoneKey(p.phone)).filter(k=>k.length >= 7));
+  dl.innerHTML = (PDIR||[]).filter(p=>{ const k = pdirKey(p.name); if(seen.has(k)) return false; seen.add(k); return true; }).map(p=>`<option value="${esc(p.name)}"></option>`).join('')
+    // A name saved on this device that is already one of the app's people (same name, or same phone) isn't listed again.
+    + (CONTACTS_ON ? contactsAll().filter(c=>{ const k = pdirKey(c.name), ph = phoneKey(c.phone); if(seen.has(k) || (ph.length >= 7 && phones.has(ph))) return false; seen.add(k); return true; }).map(c=>`<option value="${esc(c.name)}">${esc(c.phone||'')}</option>`).join('') : '');
 }
 function rcvHTML(g){
   return `<div class="field rcv-f"><label>Devotee Receiving the Books</label>
@@ -32886,6 +33005,7 @@ document.addEventListener('click',e=>{
     return;
   }
   if(a==='deliver'){ deliverModal(t.dataset.id, t.dataset.bundle); return; }
+  if(a==='poreqstock'){ poReqStock(t.dataset.id, t.dataset.bundle); return; }
   if(a==='delsale'){
     const id=t.dataset.id;
     const bundle=t.dataset.bundle;

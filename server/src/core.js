@@ -507,8 +507,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     if (action === 'viewAsList') {
       if (!practice || !me || !realAuth.isAdmin(me)) return reply({ ok: false, error: 'View as is for Universal, in the practice space.' });
       const P = places(), by = {};
-      auth.allGrants().forEach(g => { (by[g.email] = by[g.email] || { email: g.email, name: g.name || g.googleName || g.email.split('@')[0], roles: [] })
-        .roles.push(people.describe(P, g)); });
+      auth.allGrants().forEach(g => { const x = (by[g.email] = by[g.email] || { email: g.email, name: g.name || g.googleName || g.email.split('@')[0], roles: [] });
+        x.roles.push(people.describe(P, g)); if (auth.isPracticeOnly(g)) x.practiceOnly = true; });   // b475: trainees marked
       return reply({ ok: true, result: { people: Object.values(by).sort((a, b) => a.name.localeCompare(b.name)),
         roles: people.ROLE_ORDER.map(r => ({ role: r, name: people.ROLES[r].name, kind: people.ROLES[r].kind })),
         places: { seasons: P.raw.seasons, regions: P.raw.regions, events: P.raw.events } } });
@@ -698,6 +698,9 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
         }
         kv.setProp('permTable', JSON.stringify(t));
         kv.setProp('permPeople', JSON.stringify(pp));
+        // b475: saving Permissions answers the "set permissions for the new feature" To Do (one row, only when it changes).
+        const added = people.PERM_CAPS.filter(c => c.added).map(c => c.key), known = parse('permKnown', []);
+        if (added.some(k => known.indexOf(k) < 0)) kv.setProp('permKnown', JSON.stringify(added));
       });
       const persons = {};
       auth.allGrants().forEach(g => { const x = persons[g.email] || (persons[g.email] = { email: g.email, name: g.name || g.googleName || g.email, roles: [] });

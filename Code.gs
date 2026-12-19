@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b474';
+var SERVER_BUILD = 'b475';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1061,6 +1061,13 @@ function handle(e) {
     // ---- Reads: no lock, cache-backed. ----
     if (action === 'getState') {
       return raw(consistentStateReply_(who));
+    }
+    /* b475 (Gita, 19 Dec 12:46 IST): "Manage Payment QRs should give me access to all locations within my
+       permission-set. Even if I'm in Madurai, I should be able to edit Book Tour's QRs." One season's codes, read only. */
+    if (action === 'qrList') {
+      if (who.role !== 'admin') throw new Error('Managing payment codes is for Universal.');
+      return raw(JSON.stringify({ ok: true, result: objectsOf_('_qr').filter(function (q) { return q && q.id && q.src; }).map(function (q) {
+        return { id: String(q.id), scope: String(q.scope || ''), label: String(q.label || ''), caption: String(q.caption || ''), src: String(q.src || ''), sort: Number(q.sort) || 0 }; }) }));
     }
     // Every pre-order still waiting, in any season — to take one on for another region.
     if (action === 'openPreorders') {
@@ -9223,6 +9230,7 @@ function doSalesReady(p, who) {
 function doReconOwner(p, who) {
   var loc = String(p.location || '');
   if (!reconPlaceOk_(loc)) throw new Error('Reconcile is for an event or a region.');
+  if (who && who.inventory) throw new Error('The inventory team does not choose who reconciles the money.');   // b475
   if (!mayLeadRecon_(who, loc)) throw new Error('Only a lead here can choose who reconciles.');
   var email = String(p.email || '').toLowerCase().slice(0, 120), name = String(p.name || '').slice(0, 60);
   if (email && !/^[^@\s]+@[^@\s]+$/.test(email)) throw new Error('Choose a person from the list.');
@@ -10125,6 +10133,8 @@ function locLabel_(loc) {
   // storing books, or a batch on the road — so messages and the spreadsheet
   // never fall back to an internal id.
   var regs = regionsOrdered_();
+  // b475 (Gita, 19 Dec 12:46 IST): stock additions and transfers name Delhi's warehouse, not "Global Level".
+  if (String(loc) === HQ_WH) return HQ_WH_NAME;
   for (var i = 0; i < regs.length; i++) {
     if (regs[i].whLoc === loc) return regs[i].name + ' (Warehouse)';
   }
@@ -11670,7 +11680,7 @@ function describe_(action, p, result, moves, who) {
     if (p[f] && p[f] !== OUTSIDE_ORIGIN) regions[String(p[f])] = 1; });
   var note = p.note ? ' — “' + String(p.note) + '”' : '';
   var movesUndo = ids.length ? { type: 'moves', ids: ids } : null;
-  var reg = function (id) { var r = regionById_(String(id || '')); return r ? r.name : 'a region'; };
+  var reg = function (id) { if (String(id || '') === HQ_REGION) return HQ_WH_NAME; var r = regionById_(String(id || '')); return r ? r.name : 'a region'; };   // b475: Delhi's warehouse by its name
   var d = { text: '', undo: null };
 
   switch (action) {
@@ -12327,7 +12337,7 @@ function activityList_(who, seasonId) {
     if (!mine) return;
     if (who.role !== 'admin' && !regions.some(function (x) { return whoHasRegion_(who, x); })) return;
     out.push({ id: String(r.id), ts: r.ts, who: String(r.who || ''), action: String(r.action || ''), season: String(r.season || ''),
-      text: stockEntryText_(r), locs: String(r.locs || '').split(',').filter(Boolean), regions: regions,
+      text: hqWhText_(stockEntryText_(r)), locs: String(r.locs || '').split(',').filter(Boolean), regions: regions,
       moves: String(r.moves || '').split(',').filter(Boolean),
       canUndo: (String(r.action) === 'addBook' ? !!addedBookId_(r) : !!String(r.undo || '')) && !r.undoneAt, undoneAt: r.undoneAt || '', undoneBy: String(r.undoneBy || ''),
       parts: (function () {
@@ -12365,6 +12375,16 @@ function activityList_(who, seasonId) {
    note that was typed with it. Other entries read as they were written. */
 var STOCK_ENTRY_ACTIONS_ = { adjustStockBulk: 1, setStockBulk: 1, transferBulk: 1, transferMulti: 1,
                              transferExternal: 1, seasonTransfer: 1, sendShipment: 1 };
+/* b475 (Gita, 19 Dec 12:46 IST): "When looking at stock additions or transfers, it should say Delhi Global
+   Warehouse rather than Global Level." Past entries are read with the new name (nothing rewritten). */
+function hqWhText_(t) {
+  return String(t || '')
+    .replace(/Global Level \(Warehouse(, [^)]*)?\)/g, HQ_WH_NAME)
+    .replace(/(from|to|at) Global Level(?= →| to |,|$)/g, function (m, w) {
+      // Only stock lines: an expense or a price at Global Level stays "at Global Level".
+      return /stock|book|transfer|shipment|batch|count/i.test(t) && !/^expense/i.test(t) ? w + ' ' + HQ_WH_NAME : m;
+    });
+}
 function stockEntryText_(r) {
   var text = String(r.text || '');
   if (!STOCK_ENTRY_ACTIONS_[String(r.action)] || String(r.undo || '').indexOf('"moves"') < 0) return text;
