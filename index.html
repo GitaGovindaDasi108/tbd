@@ -2736,6 +2736,9 @@ html.practice #invHeading .tl-btn[hidden]{display:none}
 .srep-mk{flex:1 1 220px;min-width:0;margin:0}.srep-mk .pp{width:100%}
 .srep-form{display:flex;flex-direction:column;gap:12px}.srep-form .field input[type=text]{width:100%;box-sizing:border-box}   /* b426: like the app's other forms */
 .srep-mbtns{display:flex;gap:6px;flex-wrap:wrap}
+.sft-say{font-size:15px;line-height:1.9;margin:0 0 12px}.sft-say .pp{display:inline-block;width:150px;max-width:100%;vertical-align:middle;margin:2px 4px;line-height:normal}   /* b481 */
+.sft-say .pp-in{padding:10px 11px;border:1.5px solid var(--line-d);border-radius:10px;background:#fff;color:var(--ink);width:100%;box-sizing:border-box}
+.sft-step{margin:0 0 6px}.sft-h{font-weight:700;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted,#8a7a66);margin:4px 0 6px}
 .rgmv-row{margin:0 0 10px}.rgmv-name{font-size:15px;overflow-wrap:anywhere}   /* b426 */
 .srep-open{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px}
 .srep-scroll{overflow-x:auto;max-width:100%;margin:6px 0 10px}
@@ -3197,7 +3200,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b480</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b481</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -25177,6 +25180,171 @@ function whMoveAnyModal(){
       }catch(err){ $('#ppSave').disabled = false; $('#modalErr').textContent = err.message; }
     }});
 }
+/* b481 (Gita, 19 Dec 16:12 IST): "Let's just make this way easier. It starts with 'I would like to transfer sales
+   from being a [LOCATION TYPE] to being a [LOCATION TYPE]'. Let's say I want to make an event a region. I first choose
+   the Event. Then I'll choose the Season in which I want the region to go. Etc. for all the logical conclusions."
+   From: an event, a region (its warehouse and its events), a season (everything in it) or Global Level.
+   To: an event, a region's warehouse, a season (into one of its regions) or the Delhi Warehouse (Global).
+   A new season, region or event can be made on the way; the new name starts as the old place's name. */
+function salesFromToModal(){
+  if(!WHMOVE_ON || !isAdmin()) return;
+  const KN = [{v:'event', l:'an Event'}, {v:'region', l:'a Region'}, {v:'season', l:'a Season'}, {v:'hq', l:'Global Level'}];
+  const NEW = '__new', rnd = () => Math.random().toString(36).slice(2,8);
+  const sns = () => closedSort((STATE.seasons||[]).filter(x=>x.seasonId!==HQ_ID), x=>!!x.closedAt);
+  const regsOf = sn => closedSort((STATE.allRegions||[]).filter(r=>r.whLoc && r.regionId!==HQ_REGION && r.seasonId===sn), r=>!!r.closedAt);
+  const evsOf = rg => closedSort((STATE.allEvents||[]).filter(e=>e.regionId===rg), e=>!!e.closedAt);
+  const mk = c => c ? ' ✓' : '';
+  const bind = (id, items, cur, fn) => { comboBind(id, items, cur, fn); const i = document.querySelector('#' + id + ' .pp-in'), it = items.find(x=>x.v===cur); if(i && it) i.value = it.shown || it.l; };
+  const here = isHQ() ? ((sns().find(x=>!x.closedAt)||sns()[0]||{}).seasonId || '') : STATE.activeSeason;
+  const S = {fk: CUR_LEVEL==='event' ? 'event' : isHQ() ? 'hq' : CUR_LEVEL==='region' ? 'region' : 'season', tk:'region', who:'',
+    f:{sn:here, rg:(!isHQ() && CUR_REGION) || '', ev:CUR_LEVEL==='event' ? CUR_LOC : ''}, t:{sn:here, rg:NEW, ev:NEW}, names:{}};
+  const fix = () => {
+    const f = S.f, t = S.t;
+    if(!sns().some(x=>x.seasonId===f.sn)) f.sn = here;
+    const fr = regsOf(f.sn); if(!fr.some(r=>r.regionId===f.rg)) f.rg = ((fr.find(r=>!r.closedAt)||fr[0])||{}).regionId || '';
+    const fe = evsOf(f.rg); if(!fe.some(e=>e.eventId===f.ev)) f.ev = ((fe.find(e=>!e.closedAt)||fe[0])||{}).eventId || '';
+    if(t.sn!==NEW && !sns().some(x=>x.seasonId===t.sn)) t.sn = here;
+    if(t.sn===NEW) t.rg = NEW; else if(t.rg!==NEW && !regsOf(t.sn).some(r=>r.regionId===t.rg)) t.rg = NEW;
+    if(t.rg===NEW) t.ev = NEW; else if(t.ev!==NEW && !evsOf(t.rg).some(e=>e.eventId===t.ev)) t.ev = NEW;
+  };
+  // Sales live with each season's state: the source season is fetched when it is not the one open.
+  const stCache = {}, loading = {};
+  const srcSn = () => S.fk==='hq' ? HQ_ID : S.f.sn;
+  const stOf = sn => {
+    if(sn===STATE.activeSeason && !isHQ()) return STATE;
+    if(sn===HQ_ID && isHQ()) return STATE;
+    if(stCache[sn]) return stCache[sn];
+    if(!loading[sn]){ loading[sn] = 1; const c = seasonCacheLoad(sn); if(c){ stCache[sn] = c.state; }
+      post({action:'getState', season:sn}).then(d=>{ if(d && d.state){ seasonCacheSave(sn, d.state, d.rev); stCache[sn] = d.state; } loading[sn] = 0; if($('#sftBody')) draw(); })
+        .catch(()=>{ loading[sn] = 0; }); }
+    return stCache[sn] || null;
+  };
+  const regRow = id => (STATE.allRegions||[]).find(r=>r.regionId===id) || {};
+  const srcLocs = () => {
+    const f = S.f;
+    if(S.fk==='hq') return [HQ_WH];
+    if(S.fk==='event') return f.ev ? [f.ev] : [];
+    const rs = S.fk==='region' ? [regRow(f.rg)].filter(r=>r.whLoc) : regsOf(f.sn);
+    return rs.map(r=>r.whLoc).concat(...rs.map(r=>evsOf(r.regionId).map(e=>e.eventId)));
+  };
+  const srcName = () => S.fk==='hq' ? HQ_WH_NAME : S.fk==='event' ? ((STATE.allEvents||[]).find(e=>e.eventId===S.f.ev)||{}).name || ''
+    : S.fk==='region' ? regRow(S.f.rg).name || '' : (sns().find(x=>x.seasonId===S.f.sn)||{}).name || '';
+  const nm = k => S.names[k]!=null ? S.names[k] : srcName();
+  const sellerKey = x => x.soldById || ('name:' + (x.soldBy || ''));
+  const field = (label, id) => `<div class="field"><label>${label}</label>${comboHTML(id, '', 'Type to search')}</div>`;
+  const nameBox = (k, label) => `<div class="field"><label>${label}</label><input type="text" maxlength="80" data-nm="${k}" value="${esc(nm(k))}"></div>`;
+  function draw(){
+    fix();
+    const f = S.f, t = S.t, fk = S.fk, tk = S.tk;
+    const tn = tk==='season';   // sales go into a region of that season
+    let fromH = '', toH = '';
+    if(fk!=='hq') fromH += field('Season', 'sftFSn');
+    if(fk==='region' || fk==='event') fromH += field('Region', 'sftFRg');
+    if(fk==='event') fromH += field('Event', 'sftFEv');
+    if(fk==='hq') fromH = `<div class="hint">${esc(HQ_WH_NAME)}</div>`;
+    if(tk==='hq') toH = `<div class="hint">${esc(HQ_WH_NAME)}</div>`;
+    else {
+      toH += field('Season', 'sftTSn') + (t.sn===NEW ? nameBox('sn', 'New season’s name') : '');
+      toH += field(tn ? 'Into which region' : 'Region', 'sftTRg') + (t.rg===NEW ? nameBox('rg', 'New region’s name') : '');
+      if(tk==='event') toH += field('Event', 'sftTEv') + (t.ev===NEW ? nameBox('ev', 'New event’s name') : '');
+    }
+    const st = stOf(srcSn()), locs = new Set(srcLocs());
+    const all = st ? (st.sales||[]).filter(x=>locs.has(x.location)) : null;
+    const who = new Map(); (all||[]).forEach(x=>{ const k = sellerKey(x), w = who.get(k) || {n:0, name:x.soldBy || 'A sales link'}; w.n++; who.set(k, w); });
+    if(S.who && !who.has(S.who)) S.who = '';
+    const rgMove = fk==='region' && tk==='region' && f.rg
+      ? `<div class="rgmv-row"><button type="button" class="btn btn-ghost" id="sftWhole">⇢ Or move the whole of ${esc(regRow(f.rg).name||'')} (events, stock and all) to another season…</button></div>` : '';
+    $('#sftBody').innerHTML = `
+      <div class="sft-say">I would like to transfer sales from being ${comboHTML('sftFk', '', '')} to being ${comboHTML('sftTk', '', '')}</div>
+      <div class="sft-step"><div class="sft-h">From</div>${fromH}</div>
+      <div class="sft-step"><div class="sft-h">To</div>${toH}</div>
+      ${rgMove}
+      ${all && all.length ? `<div class="field"><label>Whose sales</label>${comboHTML('sftWho', '', 'Type to search')}</div>` : ''}
+      <div class="hint" id="sftWhat"></div>`;
+    bind('sftFk', KN, fk, v=>{ S.fk = v; draw(); });
+    bind('sftTk', KN, tk, v=>{ S.tk = v; if(v==='season'){ S.t.sn = NEW; } draw(); });
+    const snItems = sns().map(x=>({v:x.seasonId, l:x.name + mk(x.closedAt)}));
+    const rgItems = sn => regsOf(sn).map(r=>({v:r.regionId, l:r.name + mk(r.closedAt)}));
+    const evItems = rg => evsOf(rg).map(e=>({v:e.eventId, l:e.name + mk(e.closedAt)}));
+    bind('sftFSn', snItems, f.sn, v=>{ f.sn = v; draw(); });
+    bind('sftFRg', rgItems(f.sn), f.rg, v=>{ f.rg = v; draw(); });
+    bind('sftFEv', evItems(f.rg), f.ev, v=>{ f.ev = v; draw(); });
+    bind('sftTSn', [{v:NEW, l:'＋ A new season'}].concat(snItems), t.sn, v=>{ t.sn = v; draw(); });
+    bind('sftTRg', [{v:NEW, l:'＋ A new region'}].concat(t.sn===NEW ? [] : rgItems(t.sn)), t.rg, v=>{ t.rg = v; draw(); });
+    bind('sftTEv', [{v:NEW, l:'＋ A new event'}].concat(t.rg===NEW ? [] : evItems(t.rg)), t.ev, v=>{ t.ev = v; draw(); });
+    if($('#sftWho')) bind('sftWho', [{v:'', l:'Everyone (' + all.length + ')'}].concat([...who].map(([k,w])=>({v:k, l:w.name + ' (' + w.n + ')'}))), S.who, v=>{ S.who = v; what(); });
+    document.querySelectorAll('#sftBody [data-nm]').forEach(i=>i.oninput = ()=>{ S.names[i.dataset.nm] = i.value; what(); });
+    const wb = $('#sftWhole'); if(wb) wb.onclick = ()=>regionSeasonModal(f.rg, stOf(f.sn) || STATE);
+    function what(){
+      const el = $('#sftWhat'); if(!el) return;
+      if(!all){ el.textContent = 'Opening that season…'; $('#ppSave').disabled = true; return; }
+      const to = toName(), mine = all.filter(x=>(!S.who || sellerKey(x)===S.who) && x.location!==toLoc());
+      const books = mine.filter(x=>x.type==='SALE').reduce((s,x)=>s+(Number(x.qty)||0), 0),
+            pre = mine.filter(x=>x.type==='PREORDER').length, don = mine.filter(x=>x.type==='DONATION').length, unc = mine.filter(x=>x.type==='UNCAT').length;
+      const parts = [books ? `${books} book${books===1?'':'s'} sold or gifted` : '', pre ? `${pre} pre-order${pre===1?'':'s'}` : '',
+        don ? `${don} donation${don===1?'':'s'}` : '', unc ? `${unc} uncategorized sale${unc===1?'':'s'}` : ''].filter(Boolean);
+      el.innerHTML = mine.length ? `<b>${parts.join(', ')}</b> go from ${esc(srcName())} to ${esc(to)}, with every payment, name and note. The Activity Log can undo this.`
+        : `Nothing has been sold at ${esc(srcName() || 'that place')}, so there is nothing to transfer.`;
+      $('#ppSave').disabled = !mine.length;
+    }
+    what();
+  }
+  const toLoc = () => S.tk==='hq' ? HQ_WH : S.tk==='event' ? (S.t.ev===NEW ? '' : S.t.ev) : (S.t.rg===NEW ? '' : regRow(S.t.rg).whLoc || '');
+  const toName = () => {
+    const t = S.t; if(S.tk==='hq') return HQ_WH_NAME;
+    const snN = t.sn===NEW ? (nm('sn').trim() || 'the new season') : (sns().find(x=>x.seasonId===t.sn)||{}).name || '';
+    const rgN = t.rg===NEW ? (nm('rg').trim() || 'the new region') : regRow(t.rg).name || '';
+    if(S.tk==='event') return (t.ev===NEW ? (nm('ev').trim() || 'the new event') : ((STATE.allEvents||[]).find(e=>e.eventId===t.ev)||{}).name || '') + ' · ' + rgN + ' · ' + snN;
+    return rgN + '’s warehouse · ' + snN;
+  };
+  openModal(`${mHead('Transfer Sales')}
+    <div class="m-body"><div id="sftBody"></div><div class="err" id="modalErr"></div></div>
+    <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" id="ppSave" disabled>Transfer sales</button></div>`);
+  draw();
+  $('#ppSave').onclick = async ()=>{
+    const t = S.t, err = $('#modalErr'), sn0 = srcSn();
+    const st = stOf(sn0); if(!st) return;
+    const want = k => nm(k).replace(/\s+/g,' ').trim();
+    if(S.tk!=='hq'){
+      if(t.sn===NEW && !want('sn')){ err.textContent = 'Give the new season a name.'; return; }
+      if(t.rg===NEW && !want('rg')){ err.textContent = 'Give the new region a name.'; return; }
+      if(S.tk==='event' && t.ev===NEW && !want('ev')){ err.textContent = 'Give the new event a name.'; return; }
+      if(t.sn===NEW && sns().some(x=>x.name.toLowerCase()===want('sn').toLowerCase())){ err.textContent = 'A season called "' + want('sn') + '" is already there. Pick it from the list.'; return; }
+      if(t.sn!==NEW && t.rg===NEW && regsOf(t.sn).some(r=>r.name.toLowerCase()===want('rg').toLowerCase())){ err.textContent = 'A region called "' + want('rg') + '" is already in that season. Pick it from the list.'; return; }
+      if(S.tk==='event' && t.rg!==NEW && t.ev===NEW && evsOf(t.rg).some(e=>e.name.toLowerCase()===want('ev').toLowerCase())){ err.textContent = 'An event called "' + want('ev') + '" is already in that region. Pick it from the list.'; return; }
+    }
+    const to = toName(), locs = srcLocs();
+    $('#ppSave').disabled = true; err.textContent = '';
+    try{
+      let dSn = S.tk==='hq' ? HQ_ID : t.sn, dest = toLoc();
+      if(S.tk!=='hq'){
+        if(t.sn===NEW){
+          const back = STATE.activeSeason;
+          const d = await post({action:'saveSeason', name:want('sn')}); dSn = String((d && d.result) || '');
+          if(!dSn) throw new Error('The new season could not be made.');
+          if(back) await post({action:'setSeason', seasonId:back});   // making a season opens it on the server; keep the one in use
+        }
+        if(t.rg===NEW){
+          const src = (st.regions||[]).find(r=>r.regionId===(S.fk==='event' ? ((STATE.allEvents||[]).find(e=>e.eventId===S.f.ev)||{}).regionId : S.f.rg)) || (st.regions||[])[0] || {};
+          const rid = 'rg_' + rnd(), wh = 'wh_' + rnd();
+          await post({action:'createRegion', season:dSn, regionId:rid, whLoc:wh, name:want('rg'), currencies:src.currencies || 'USD'});
+          dest = wh; t.rg = rid;
+        }
+        if(S.tk==='event' && t.ev===NEW){
+          const eid = 'ev_' + rnd();
+          await post({action:'createEvent', season:dSn, eventId:eid, name:want('ev'), regionId:t.rg});
+          dest = eid;
+        }
+      }
+      const has = loc => (st.sales||[]).some(x=>x.location===loc && (!S.who || sellerKey(x)===S.who));
+      for(const loc of locs.filter(l=>l!==dest && has(l)))
+        await post({action:'moveWhSales', fromLoc:loc, toLoc:dest, seller:S.who, moveId:'wm_' + rnd() + rnd(), season:sn0});
+      [sn0, dSn].filter(Boolean).forEach(x=>{ try{ localStorage.removeItem(SEASON_CACHE + x); }catch(e){} });
+      closeModal(); toast('Sales transferred to ' + to);
+      await pull();
+    }catch(e){ $('#ppSave').disabled = false; err.textContent = e.message; }
+  };
+}
 /* b426 (Gita, 16 Dec, practice): "transfer an entire region (Rishikesh) and put it in a different
    season (India '26)". Everything in the region goes with it: events, warehouse, stock, sales,
    prices, expenses. Universal only. The Activity Log can undo it. */
@@ -32970,7 +33138,7 @@ document.addEventListener('click',e=>{
   if(a==='salesupload'){ salesUploadModal(); return; }
   if(a==='stock' || a==='addstock'){ addStockModal(); return; }
   if(a==='substock'){ subtractStockModal(); return; }
-  if(a==='whmove'){ WHMOVE_REG_ON ? whMoveAnyModal() : whMoveModal(); return; }
+  if(a==='whmove'){ WHMOVE_REG_ON ? salesFromToModal() : whMoveModal(); return; }
   if(a==='promcur'){ promCurModal(); return; }
   if(a==='curshow'){ curShowModal(); return; }
   if(a==='curopts'){ curOptsModal(); return; }
