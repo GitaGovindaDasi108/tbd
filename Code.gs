@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b482';
+var SERVER_BUILD = 'b483';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -11746,7 +11746,8 @@ function describe_(action, p, result, moves, who) {
     }
     case 'supportRequest': {
       var su = supportAll_().filter(function (x) { return x.id === String(result || p.id || ''); })[0] || {};
-      d = { text: 'Asked ' + (su.toName || 'someone') + ' for help' + (su.catName ? ' (' + su.catName + ')' : '') + (su.text ? ': “' + su.text.slice(0, 120) + '”' : ''), undo: null };
+      d = { text: su.upg ? 'Sent an App Improvement to ' + (su.toName || 'the app\u2019s owner') + ': “' + su.subject.slice(0, 120) + '”'
+                : 'Asked ' + (su.toName || 'someone') + ' for help' + (su.catName ? ' (' + su.catName + ')' : '') + (su.text ? ': “' + su.text.slice(0, 120) + '”' : ''), undo: null };
       if (su.loc) locs[String(su.loc)] = 1;
       break;
     }
@@ -13157,7 +13158,7 @@ function payInfo_(token, today) {
    they'd like to field the request."
    One row per request. The person it goes to is checked by the server (core.js) against the
    people in the app; answering changes that one row. */
-var SUPPORT_HEADERS = ['id','ts','cat','catName','toPerson','toName','text','where','loc','shipId','by','byId','status','answeredAt','answeredBy','answer','passedFrom','byPhone','byEmail','subject','passedBy'];
+var SUPPORT_HEADERS = ['id','ts','cat','catName','toPerson','toName','text','where','loc','shipId','by','byId','status','answeredAt','answeredBy','answer','passedFrom','byPhone','byEmail','subject','passedBy','solution'];
 /* b460 (Gita 17 Dec): "This is a different functionality than a request. This is a call for help,
    and I need to be able to communicate with the person about it." Each message is one small row of
    its own (_supmsg), so a conversation never rewrites the request; either side can mark it solved. */
@@ -13185,7 +13186,8 @@ function supportAll_() {
       by: String(r.by || ''), byId: String(r.byId || '').toLowerCase(), status: String(r.status || 'open'),
       answeredAt: t(r.answeredAt), answeredBy: String(r.answeredBy || ''), answer: String(r.answer || ''), passedFrom: String(r.passedFrom || ''),
       byPhone: String(r.byPhone || ''), byEmail: String(r.byEmail || ''), subject: String(r.subject || ''), msgs: msgs[String(r.id)] || [],
-      passedBy: String(r.passedBy || '').toLowerCase().split(',').filter(Boolean) };
+      passedBy: String(r.passedBy || '').toLowerCase().split(',').filter(Boolean),
+      solution: String(r.solution || ''), upg: String(r.cat || '') === 'upg' };
   });
 }
 function supportLines_(r) {
@@ -13198,7 +13200,9 @@ function supportLines_(r) {
 }
 /* The conversation as each side sees it: the first message, then every reply, oldest first. */
 function supportChat_(r, me) {
-  var out = [{ by: r.by || 'They', at: r.at, text: r.text, mine: r.byId === me }];
+  // b483: an App Improvement opens with its three answers, each under its question.
+  var first = r.upg ? 'What isn\u2019t working or could be improved?\n' + r.subject + '\n\nThe issue in detail:\n' + r.text + '\n\nProposed solution:\n' + r.solution : r.text;
+  var out = [{ by: r.by || 'They', at: r.at, text: first, mine: r.byId === me }];
   r.msgs.forEach(function (m) { out.push({ by: m.by || 'Someone', at: m.at, text: m.text, mine: m.byId === me }); });
   if (r.answer && (r.status === 'done' || r.status === 'declined')) out.push({ by: r.answeredBy || r.toName, at: r.answeredAt, text: r.answer, mine: r.toPerson === me });
   return out;
@@ -13212,10 +13216,13 @@ function doSupportRequest(p) {
   var to = String(p.toPerson || '').toLowerCase().slice(0, 200);
   if (!to) throw new Error('Choose who should help.');
   var text = String(p.text || '').trim().slice(0, 2000);
-  if (!text) throw new Error('Say what you need help with.');
+  if (!text) throw new Error(String(p.cat || '') === 'upg' ? 'Please describe the issue.' : 'Say what you need help with.');
   /* b462 (Gita 18 Dec): "There should be subjects in the calls for help", so two calls can be told apart. */
-  var subject = String(p.subject || '').replace(/\s+/g, ' ').trim().slice(0, 120);
-  if (!subject) throw new Error('Give your call for help a subject.');
+  var upg = String(p.cat || '') === 'upg';     // b483: App Improvement, three answers, all needed
+  var subject = String(p.subject || '').replace(/\s+/g, ' ').trim().slice(0, upg ? 300 : 120);
+  if (!subject) throw new Error(upg ? 'Say what isn\u2019t working or could be improved.' : 'Give your call for help a subject.');
+  var solution = upg ? String(p.solution || '').trim().slice(0, 2000) : '';
+  if (upg && !solution) throw new Error('Please propose a solution.');
   var mail = String(p.byEmail || '').trim().slice(0, 200);
   if (mail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) throw new Error('That email address does not look right.');
   var loc = String(p.loc || ''); if (loc && !locLabel_(loc)) loc = '';
@@ -13224,7 +13231,7 @@ function doSupportRequest(p) {
     toPerson: to, toName: String(p.toName || '').slice(0, 80), text: text, where: String(p.where || '').slice(0, 120), loc: loc,
     shipId: String(p.shipId || '').slice(0, 40), by: String(_cashBy || p.by || '').slice(0, 60), byId: String(_meEmail).toLowerCase(),
     status: 'open', answeredAt: '', answeredBy: '', answer: '', passedFrom: '',
-    byPhone: String(p.byPhone || '').trim().slice(0, 40), byEmail: mail, subject: subject });
+    byPhone: String(p.byPhone || '').trim().slice(0, 40), byEmail: mail, subject: subject, solution: solution });
   return id;
 }
 /* A message from either side (b460). One row, nothing else written. */
@@ -13281,15 +13288,15 @@ function supportNotices_(email, since) {
         loc: r.loc, place: r.where || 'Help', season: '', at: last ? last.at : r.at, id: r.id, by: r.by,
         lines: (last ? ['“' + last.text + '”'] : ['“' + r.text + '”']).concat(supportLines_(r)),
         chat: supportChat_(r, email), byPhone: r.byPhone, byEmail: r.byEmail || r.byId, status: r.status,
-        subject: r.subject,
-        text: last ? (r.by || 'They') + ' wrote again about ' + supportSubj_(r) + '.' : (r.by || 'Someone') + ' has asked you for help: ' + supportSubj_(r) + '.' });
+        subject: r.subject, upg: r.upg,
+        text: last ? (r.by || 'They') + ' wrote again about ' + supportSubj_(r) + '.' : (r.by || 'Someone') + (r.upg ? ' sent an App Improvement: ' : ' has asked you for help: ') + supportSubj_(r) + '.' });
     }
     if (r.byId === email) {
       var lastH = fromHelper[fromHelper.length - 1], closed = r.status !== 'open' && r.status !== 'withdrawn' && r.answeredAt >= (since || 0);
       if (closed || (lastH && lastH.at >= (since || 0))) {
         var key = 'ans:sup:' + r.id + ':' + (closed ? r.status : 'm' + fromHelper.length);
         out.push({ key: key, group: 'ans', kind: 'answer', help: true, loc: r.loc, place: 'Help', season: '', at: closed ? r.answeredAt : lastH.at, id: r.id,
-          status: r.status, lines: closed ? [] : ['“' + lastH.text + '”'], subject: r.subject,
+          status: r.status, lines: closed ? [] : ['“' + lastH.text + '”'], subject: r.subject, upg: r.upg,
           text: closed ? (r.answeredBy || r.toName || 'They') + (r.status === 'declined' ? ' has declined' : r.status === 'solved' ? ' marked solved' : ' has answered') + ' your call for help' + (r.subject ? ': \u201c' + r.subject + '\u201d' : r.catName ? ' (' + r.catName + ')' : '') + '.'
             : (lastH.by || r.toName || 'They') + ' replied about ' + supportSubj_(r, true) + '.' });
       }
@@ -13312,10 +13319,10 @@ function supportMine_(email, name) {
     var closed = r.status !== 'open' && r.status !== 'withdrawn';
     var lines = supportLines_(r);
     if (r.answer && r.status === 'withdrawn') lines.push('Why: “' + r.answer + '”');
-    return { id: 'sup:' + r.id, sup: true, at: r.at, status: r.status, to: r.toName, what: 'help', subject: r.subject, toId: r.toPerson, delegated: supportDelegatedBy_(r, email, name),
+    return { id: 'sup:' + r.id, sup: true, at: r.at, status: r.status, to: r.toName, what: 'help', subject: r.subject, upg: r.upg, toId: r.toPerson, delegated: supportDelegatedBy_(r, email, name),
       lines: lines, chat: supportChat_(r, email), answeredBy: r.answeredBy, answeredAt: r.answeredAt, changedAt: 0, location: r.loc,
       ansKey: 'ans:sup:' + r.id + ':' + (closed ? r.status : 'm' + fromHelper),
-      text: 'You asked ' + (r.toName || 'someone') + ' for help: ' + supportSubj_(r) + '.' };
+      text: r.upg ? 'You sent an App Improvement: ' + supportSubj_(r) + '.' : 'You asked ' + (r.toName || 'someone') + ' for help: ' + supportSubj_(r) + '.' };
   });
 }
 /* The subject in quotes, or what it was about for calls made before subjects (b462). */
@@ -13329,10 +13336,10 @@ function supportSubj_(r, yours) {
 function supportForMe_(email, delegated, name) {
   email = String(email || '').toLowerCase();
   return supportAll_().filter(function (r) { return delegated ? (r.toPerson !== email && supportDelegatedBy_(r, email, name)) : r.toPerson === email; }).map(function (r) {
-    return { id: 'sup:' + r.id, sup: true, at: r.at, status: r.status, by: r.by, byId: r.byId, subject: r.subject,
+    return { id: 'sup:' + r.id, sup: true, at: r.at, status: r.status, by: r.by, byId: r.byId, subject: r.subject, upg: r.upg,
       byPhone: r.byPhone, byEmail: r.byEmail || r.byId, lines: supportLines_(r), chat: supportChat_(r, email),
       answeredBy: r.answeredBy, answeredAt: r.answeredAt, location: r.loc, to: r.toName, toId: r.toPerson,
-      text: (r.by || 'Someone') + ' asked you for help: ' + supportSubj_(r) + '.' };
+      text: (r.by || 'Someone') + (r.upg ? ' sent an App Improvement: ' : ' asked you for help: ') + supportSubj_(r) + '.' };
   }).sort(function (a, b) { return b.at - a.at; });
 }
 
