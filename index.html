@@ -3196,7 +3196,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b475</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b476</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -27755,7 +27755,7 @@ const bookGrids = () => [...document.querySelectorAll('#invGrid, .stat-grid[data
    to maximize space as much as possible here while maintaining sorting clarity." Inside a section the languages
    no longer start a row of their own: the cards run on, and the first card of each language carries the
    language's name just above it. Sections keep their full-width headings. */
-const LANG_ROW_ON = PRACTICE;
+const LANG_ROW_ON = true;   // b476 (Gita, 19 Dec 13:23 IST): "push live the update that saves space by having book cards next to each other"
 function secHeads(g){
   g.querySelectorAll(':scope > .sec-h, :scope > .lang-g').forEach(h=>h.remove());
   g.querySelectorAll(':scope > [data-lh]').forEach(c=>c.removeAttribute('data-lh'));
