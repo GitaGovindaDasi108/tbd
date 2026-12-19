@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b484';
+var SERVER_BUILD = 'b485';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -11753,7 +11753,7 @@ function describe_(action, p, result, moves, who) {
     }
     case 'supportSet': {
       var sv = supportAll_().filter(function (x) { return x.id === String(p.id || ''); })[0] || {};
-      var sverb = { done: 'Fulfilled', declined: 'Denied', withdrawn: 'Withdrew', passed: 'Delegated', solved: 'Marked solved' }[String(p.status)] || 'Answered';
+      var sverb = { done: 'Fulfilled', declined: 'Denied', withdrawn: 'Withdrew', passed: 'Delegated', solved: 'Marked solved', open: 'Re-opened' }[String(p.status)] || 'Answered';
       d = { text: sverb + ' a call for help from ' + (sv.by || 'someone') + (sv.text ? ': “' + sv.text.slice(0, 120) + '”' : ''), undo: null };
       if (sv.loc) locs[String(sv.loc)] = 1;
       break;
@@ -13255,6 +13255,20 @@ function doSupportSet(p) {
   var r = supportAll_().filter(function (x) { return x.id === String(p.id || ''); })[0];
   if (!r) throw new Error('That call for help is no longer listed.');
   var me = String(_meEmail || '').toLowerCase(), st = String(p.status || '');
+  /* b485 (Gita, 19 Dec: "People need to be able to re-open requests marked 'solved' if they don't think they're
+     resolved."): either side re-opens a solved one. One row changed, and one message row saying so. */
+  if (st === 'open') {
+    if (me !== r.byId && me !== r.toPerson) throw new Error('Only the person who asked, and the person helping, can re-open it.');
+    if (r.status === 'open') return r.id;                                  // a resend
+    if (r.status !== 'solved') throw new Error('Only a call for help marked solved can be re-opened.');
+    dbUpdate_('_support', firstOnly_({ id: r.id }), { status: 'open', answeredAt: '', answeredBy: '', answer: '' });
+    var why = String(p.answer || '').trim().slice(0, 1900);
+    var rmid = String(p.mid || '').replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 40) || ('m' + Utilities.getUuid().replace(/-/g, '').slice(0, 12));
+    if (!dbHas_('_supmsg')) dbCreate_('_supmsg', SUPMSG_HEADERS);
+    dbInsert_('_supmsg', { id: rmid, supId: r.id, ts: new Date(), by: String(_cashBy || '').slice(0, 60), byId: me,
+      text: 'Re-opened' + (why ? ': ' + why : ': not resolved yet.') });
+    return r.id;
+  }
   if (['done', 'declined', 'withdrawn', 'passed', 'solved'].indexOf(st) < 0) throw new Error('That answer is not known.');
   var ok = st === 'withdrawn' ? me === r.byId : st === 'solved' ? (me === r.byId || me === r.toPerson) : me === r.toPerson;
   if (!ok) throw new Error(st === 'withdrawn' ? 'Only the person who asked can withdraw it.' : 'Only ' + (r.toName || 'the person helping') + ' can do that.');
@@ -13294,7 +13308,9 @@ function supportNotices_(email, since) {
     if (r.byId === email) {
       var lastH = fromHelper[fromHelper.length - 1], closed = r.status !== 'open' && r.status !== 'withdrawn' && r.answeredAt >= (since || 0);
       if (closed || (lastH && lastH.at >= (since || 0))) {
-        var key = 'ans:sup:' + r.id + ':' + (closed ? r.status : 'm' + fromHelper.length);
+        // b485: solved again after a re-open is news again (keys of calls never re-opened stay as they were).
+        var reop = r.msgs.filter(function (m) { return /^Re-opened/.test(m.text); }).length;
+        var key = 'ans:sup:' + r.id + ':' + (closed ? r.status + (reop ? ':r' + reop : '') : 'm' + fromHelper.length);
         out.push({ key: key, group: 'ans', kind: 'answer', help: true, loc: r.loc, place: 'Help', season: '', at: closed ? r.answeredAt : lastH.at, id: r.id,
           status: r.status, lines: closed ? [] : ['“' + lastH.text + '”'], subject: r.subject, upg: r.upg,
           text: closed ? (r.answeredBy || r.toName || 'They') + (r.status === 'declined' ? ' has declined' : r.status === 'solved' ? ' marked solved' : ' has answered') + ' your call for help' + (r.subject ? ': \u201c' + r.subject + '\u201d' : r.catName ? ' (' + r.catName + ')' : '') + '.'
@@ -13737,8 +13753,11 @@ function poPayType_(v) {
   var key = function (x) { return String(x).toLowerCase().replace(/[^a-z0-9]/g, ''); };
   var known = [];
   try { known = tourPayTypes_(); } catch (e) {}
-  // The regions' and events' own payment types too (UPI in India, say).
-  try { allRegionsEverywhere_().forEach(function (r) { known = known.concat(parsePayList_(r.payTypes)); }); } catch (e) {}
+  /* The regions' and events' own payment types too (UPI in India, say). b485: read from the regions and events
+     themselves; the list used before carried no payment types, so "gpay" stayed "gpay" instead of GPay. */
+  ['_regions', '_events'].forEach(function (tb) {
+    try { objectsOf_(tb).forEach(function (r) { if (r) known = known.concat(parsePayList_(r.payTypes)); }); } catch (e) {}
+  });
   var hit = known.filter(function (k) { return key(k) === key(t); })[0];
   if (hit) return hit;
   if (key(t) === key(PENDING_TYPE_) || key(t) === 'gift' || key(t) === 'no' || key(t) === 'unknown') return '';
