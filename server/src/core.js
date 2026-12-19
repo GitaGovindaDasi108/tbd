@@ -362,10 +362,10 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
      automatically close." Checked only for the events an action just touched, so nothing is read otherwise; a close
      is an ordinary Close (in the Activity Log, undoable), made by "The app". */
   const AUTO_CLOSE_ON = !!practice;
-  /* b486 (Gita, 19 Dec 19:25 IST): the Regional Seller role, practice first. Live (and trainees, who see only what
-     is live) neither offer it nor let it be given. */
-  const REGSELL_ON = !!practice;
-  const regSellOk = me => REGSELL_ON && !isTrainee(me);
+  /* b486 (Gita, 19 Dec 19:25 IST): the Regional Seller role. Built practice first, then live at once (Gita, 19 Dec
+     19:36 IST: "push this role live"). Turning this to !!practice takes it back to practice only. */
+  const REGSELL_ON = true;
+  const regSellOk = () => REGSELL_ON;
   const AUTO_ACTS = /^(sell|sellMulti|editSale|editBundle|deleteSale|markPaid|markBundlePaid|deliver|deliverPreorder|fulfilRemote|transferMulti|transferBulk|adjustStockBulk|setStockBulk|closeCount|reconSave\w*|reconAnswer|reconFlag|mismatchAnswer|cashHandover\w*|handover\w*|stockRequestSet|receiveShipment|instPay|instSet|undoActivity|undoActivityPart)$/;
   function autoShut(kind, id, season) {
     app.setTrustedWho_({ role: 'admin', name: 'The app', email: '', grant: 'U' });
@@ -734,7 +734,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
         Object.keys(ppl).forEach(m => { delete ppl[m][PRACTICE_KEY]; if (!Object.keys(ppl[m]).length) delete ppl[m]; });
         Object.keys(live.people || {}).forEach(m => { const v = (live.people[m] || {})[PRACTICE_KEY]; if (v) (ppl[m] = ppl[m] || {})[PRACTICE_KEY] = v; });
       }
-      const permRoles = people.PERM_ROLES.filter(r => r !== 'RS' || REGSELL_ON);   // b486: Regional Seller, practice first
+      const permRoles = people.PERM_ROLES.filter(r => r !== 'RS' || REGSELL_ON);   // b486: Regional Seller (live since Gita's word, 19 Dec 19:36 IST)
       return reply({ ok: true, result: { caps: people.PERM_CAPS, roles: permRoles, names: Object.fromEntries(permRoles.map(r => [r, people.ROLES[r].name])),
         defaults: people.permDefaults(), table, people: ppl, persons: Object.values(persons), practice: !!practice } });
     }

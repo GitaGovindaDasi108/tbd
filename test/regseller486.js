@@ -1,5 +1,5 @@
 /* b486 (Gita, 19 Dec 19:25 IST): "We need a 'regional seller' role. They are sellers who will have access to every
-   event in a region." Practice first: the practice server offers and gives it; live refuses it. */
+   event in a region." Built practice first, then made live (Gita, 19 Dec 19:36 IST: "push this role live"). */
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
 require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server', 'build.cjs')], { stdio: 'ignore' });
@@ -28,14 +28,17 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
     await O({ action: 'createEvent', season: SA, eventId: 'ev_p', name: 'Paris', regionId: 'rg_fr' });
     return { O, SA };
   };
-  // Live: not offered, not given.
+  // Live: offered and given (b486 went live at once).
   const L = await setUp(live, liveDb);
   const lList = await L.O({ action: 'peopleList' });
-  t.push(['live does not offer Regional Seller', lList.ok && !(lList.result.choices || []).some(c => c.role === 'RS'), lList.error]);
+  t.push(['live offers Regional Seller', lList.ok && (lList.result.choices || []).some(c => c.role === 'RS'), lList.error]);
   const lAdd = await L.O({ action: 'peopleAdd', email: 'rs@example.com', name: 'Radha', role: 'RS', placeId: 'rg_it' });
-  t.push(['live refuses to give Regional Seller', !lAdd.ok && /practice/.test(lAdd.error || '')]);
+  t.push(['live gives Regional Seller', lAdd.ok, lAdd.error]);
+  session(liveDb, 'lrs', 'rs@example.com');
+  const lst = await ask(live, { s: 'lrs', season: L.SA, action: 'getState' });
+  t.push(['…and on live they work as a seller at both Italy events', lst.ok && lst.state.role === 'seller' && lst.state.events.map(e => e.eventId).sort().join(',') === 'ev_m,ev_r', lst.error]);
   const lPerm = await L.O({ action: 'permGet' });
-  t.push(['live Permissions has no Regional Seller column', lPerm.ok && (lPerm.result.roles || []).indexOf('RS') < 0, lPerm.error]);
+  t.push(['live Permissions has a Regional Seller column', lPerm.ok && (lPerm.result.roles || []).indexOf('RS') >= 0, lPerm.error]);
   // Practice.
   const P = await setUp(pr, prDb);
   const pList = await P.O({ action: 'peopleList' });
