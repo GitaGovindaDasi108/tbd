@@ -3188,7 +3188,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b473</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b474</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -29777,10 +29777,18 @@ function holderEditModal(id){
    the person to write each number on its box. On arrival they are books. */
 const BOX_ON = true;   // b356 practice; live since b357 (Gita, 6 Dec)
 const BOX_STD = {big:12, aotm:40};
+/* b474 (Gita, 19 Dec 12:32 IST): "Standard boxes for Govardhana Hindi and Govardhana English are now 10. If these
+   books are chosen for single boxes, then auto-fill 10 instead of 12. All other big books remains as 12." */
+const BOX_STD_TITLE = [{re:/^govardhana\s*\((hindi|english)\)/i, per:10}];
+function boxStd(kind, bookId){
+  if(kind==='big' && bookId){ const b = bookById(bookId), nm = String((b && b.name) || '').trim();
+    const hit = BOX_STD_TITLE.find(x=>x.re.test(nm)); if(hit) return hit.per; }
+  return BOX_STD[kind];
+}
 const BOX_SUGGEST_ON = true;   // b472; live since b473
 const BOX_KIND = {big:'Big Books', aotm:'Adventures', other:'Other'};
 function boxNewRow(cat){ return cat==='mixed' ? {cat:'mixed', n:'1', items:[{b:'', q:''}]} : {cat:'single', kind:'big', b:'', n:'', ns:false, per:''}; }
-const boxPer = r => r.cat==='single' ? (r.ns || r.kind==='other' ? Math.max(0, Math.round(Number(r.per)||0)) : BOX_STD[r.kind]) : 0;
+const boxPer = r => r.cat==='single' ? (r.ns || r.kind==='other' ? Math.max(0, Math.round(Number(r.per)||0)) : boxStd(r.kind, r.b)) : 0;
 const boxN = r => Math.max(0, Math.round(Number(r.n)||0));
 // Books in one box of this line, by title.
 function boxContents(r){
@@ -29836,9 +29844,9 @@ function boxSuggest(want){
   ids.forEach(id=>{
     const q = Math.round(Number(want[id])||0), k = kind(id);
     if(k==='other'){ rows.push({cat:'single', kind:'other', b:id, n:'1', ns:false, per:String(q)}); return; }
-    const full = Math.floor(q / BOX_STD[k]);
+    const per = boxStd(k, id), full = Math.floor(q / per);
     if(full) rows.push({cat:'single', kind:k, b:id, n:String(full), ns:false, per:''});
-    if(q - full*BOX_STD[k]) left[id] = q - full*BOX_STD[k];
+    if(q - full*per) left[id] = q - full*per;
   });
   const mixed = [];                  // {items:{id:q}, used, cap, adv}
   const put = (id, unit, boxCap, adv) => {
@@ -29876,7 +29884,7 @@ function boxEditor(el, rows, books, onChange, stockOf){
           <div class="field"><label>Book type</label><select class="bx-kind" data-i="${i}">${['big','aotm','other'].filter(k=>kinds.includes(k) || k===r.kind).map(k=>`<option value="${k}" ${k===r.kind?'selected':''}>${BOX_KIND[k]}</option>`).join('')}</select></div>
           <div class="field"><label>Title</label><select class="bx-book" data-i="${i}">${opt(list, r.b)}</select>${stockOf ? `<div class="bx-have" data-b="${esc(r.b||'')}">${haveHTML(r.b)}</div>` : ''}</div>
           <div class="field"><label>Number of boxes</label><input class="bx-n" data-i="${i}" type="number" min="0" step="1" inputmode="numeric" placeholder="0" value="${esc(r.n)}"></div>
-          <div class="field"><label>Books per box</label><input class="bx-per" data-i="${i}" type="number" min="0" step="1" inputmode="numeric" value="${fixed ? BOX_STD[r.kind] : esc(r.per)}" ${fixed?'disabled':''}></div>
+          <div class="field"><label>Books per box</label><input class="bx-per" data-i="${i}" type="number" min="0" step="1" inputmode="numeric" value="${fixed ? boxStd(r.kind, r.b) : esc(r.per)}" ${fixed?'disabled':''}></div>
         </div>
         ${r.kind!=='other' ? `<label class="bx-ns"><input type="checkbox" class="bx-nsb" data-i="${i}" ${r.ns?'checked':''}> Non-standard box</label>` : ''}
         <div class="bx-res">${boxN(r)} box${boxN(r)===1?'':'es'} · <b>${boxBooks(r)} book${boxBooks(r)===1?'':'s'}</b></div></div>`;
@@ -29956,8 +29964,9 @@ function boxEditor(el, rows, books, onChange, stockOf){
       e.stopPropagation();
       if(t.classList.contains('bx-cat')){ if(t.value!==r.cat) rows[Number(t.dataset.i)] = boxNewRow(t.value); draw(); }
       else if(t.classList.contains('bx-kind')){ r.kind = t.value; r.b = ''; draw(); }
-      else if(t.classList.contains('bx-book')){ r.b = t.value; const h = t.parentNode.querySelector('.bx-have'); if(h) h.dataset.b = r.b; soft(); }
-      else if(t.classList.contains('bx-nsb')){ r.ns = t.checked; if(r.ns && !r.per) r.per = String(BOX_STD[r.kind]||''); draw(); }
+      else if(t.classList.contains('bx-book')){ r.b = t.value; const h = t.parentNode.querySelector('.bx-have'); if(h) h.dataset.b = r.b;
+        const pe = t.closest('.bx-row') && t.closest('.bx-row').querySelector('.bx-per'); if(pe && pe.disabled) pe.value = boxStd(r.kind, r.b); soft(); }
+      else if(t.classList.contains('bx-nsb')){ r.ns = t.checked; if(r.ns && !r.per) r.per = String(boxStd(r.kind, r.b)||''); draw(); }
       else if(t.classList.contains('bx-mb')){ r.items[Number(t.dataset.j)].b = t.value; const h = t.closest('.bx-mline') && t.closest('.bx-mline').querySelector('.bx-have'); if(h) h.dataset.b = t.value; soft(); }
     });
     el.addEventListener('click', e=>{
