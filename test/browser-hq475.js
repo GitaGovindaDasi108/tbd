@@ -83,12 +83,14 @@ c({ action: 'sell', saleId: 'po1', location: 'ev_k', bookId: books[1].id, isPreo
     await page.evaluate(() => goTo('event', 'ev_k')); await page.waitForTimeout(800);
     await page.evaluate(() => { SN.pinned = false; SN.open = false; renderAll(); }); await page.waitForTimeout(300);
     await page.evaluate(() => switchSeason(HQ_ID)); await page.waitForTimeout(1500);
-    const hq = await page.evaluate(() => { const vis = el => el && el.offsetParent !== null && getComputedStyle(el).display !== 'none';
-      const sp = document.querySelector('#salesPortal'), su = document.querySelector('#summaryPortal');
-      const inv = document.querySelector('#regionCols'), sum = document.querySelector('#summaryFlow');
-      return { invFirst: !!(inv && sum && (inv.compareDocumentPosition(sum) & Node.DOCUMENT_POSITION_FOLLOWING)), salesH: vis(sp.querySelector('.portal-h')), sumH: vis(su.querySelector('.portal-h')), log: vis(document.querySelector('#salesPortal .log-col')), inv: !!document.querySelector('#invHeading') && document.querySelector('#invHeading').getBoundingClientRect().height > 0, box: getComputedStyle(sp).borderTopWidth }; });
-    t.push([vp.tag + ': live Global Level: Delhi Warehouse first, no Sales Portal / Summaries Portal boxes, no Sales Log (' + JSON.stringify(hq) + ')', hq.invFirst && hq.inv && hq.box === '0px' && !hq.salesH && !hq.sumH && !hq.log]);
-    await page.screenshot({ path: SHOT + '/b475-hq-' + vp.tag + '.png' });
+    const hq = await page.evaluate(() => { const vis = el => !!el && el.getBoundingClientRect().height > 0;
+      const secs = [...document.querySelectorAll('main section.panel')].filter(x => vis(x) && x.querySelector('h2'));
+      const r0 = secs[0] && secs[0].getBoundingClientRect(), r1 = secs[1] && secs[1].getBoundingClientRect();
+      return { order: secs.slice(0, 6).map(x => x.querySelector('h2').firstChild.textContent.trim().slice(0, 24)), half: !!(r0 && r1 && Math.abs(r0.top - r1.top) < 2 && r0.width < innerWidth * 0.6),
+        xfer: !!(secs[0] && secs[0].querySelector('#xfFirst:not([hidden])')), sell: [...secs[0].querySelectorAll('.bk-btns, .don-card')].some(vis),
+        sumH: vis(document.querySelector('#summaryPortal .portal-h')) }; });
+    t.push([vp.tag + ': live Global Level boxes in Gita\'s order (' + JSON.stringify(hq) + ')', /Delhi|Inventory/.test(hq.order[0]) && /To Do/.test(hq.order[1]) && /Distribution/.test(hq.order[2]) && /Net Sales/.test(hq.order[3]) && /Total Collections/.test(hq.order[4]) && /Sales by Season/.test(hq.order[5]) && (vp.width < 900 || hq.half) && hq.xfer && !hq.sell && !hq.sumH]);
+    await page.screenshot({ path: SHOT + '/b475-hq-' + vp.tag + '.png', fullPage: true });
     t.push([vp.tag + ': no page errors (' + errors.join(' | ') + ')', !errors.length]);
     await page.close();
   }
