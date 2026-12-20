@@ -1,5 +1,5 @@
-/* Optional, needs Playwright + Chromium: node test/browser-b494.js   (LIVE=1 for the live app)
-   b494 (Gita, 20 Dec 2026): Search titles in Add Stock, Multiple Destinations (pages, Review and submit),
+/* Optional, needs Playwright + Chromium: node test/browser-b493.js   (LIVE=1 for the live app)
+   b493 (Gita, 20 Dec 2026): Search titles in Add Stock, Multiple Destinations (pages, Review and submit),
    "Page N of M" on protocols with several pages, Transfer Stock back in the Books menu. Practice only. */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){ return require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'); } })();
 const fs = require('fs'), path = require('path');
@@ -25,7 +25,7 @@ const PRACTICE = process.env.LIVE ? '' : '?practice';
 const steps = async ({page, vp, t, over, SHOT, WH, R}) => {
   const T = vp.tag + (PRACTICE ? ' practice' : ' live') + ': ';
   const B0 = books[0], B1 = books[1];
-  const shot = n => page.screenshot({ path: SHOT + '/b494-' + n + '-' + vp.tag + '.png' });
+  const shot = n => page.screenshot({ path: SHOT + '/b493-' + n + '-' + vp.tag + '.png' });
   // 1. Add Stock: Search titles above the table
   await page.evaluate(() => addStockModal()); await page.waitForTimeout(600);
   await page.click('#spPlace .pp-in'); await page.waitForTimeout(300);
@@ -183,6 +183,6 @@ const SETNAME = [];
   await browser.close();
   let bad = 0;
   t.forEach(([n, ok]) => { if (!ok) bad++; console.log((ok ? '  ok  ' : '  FAIL ') + n); });
-  console.log(bad ? 'browser-b494: ' + bad + ' FAILED' : 'browser-b494: all ' + t.length + ' passed');
+  console.log(bad ? 'browser-b493: ' + bad + ' FAILED' : 'browser-b493: all ' + t.length + ' passed');
   process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

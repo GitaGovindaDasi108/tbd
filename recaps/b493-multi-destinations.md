@@ -1,4 +1,4 @@
-# b494: Search titles, Multiple Destinations, page counters, Transfer Stock in the Books menu (practice)
+# b493: Search titles, Multiple Destinations, page counters, Transfer Stock in the Books menu (practice)
 
 Gita, 20 Dec 2026, 9:42 AM IST. All practice only (`PRACTICE_NEW`: App Developers in practice; trainees and live don't see it).
 
@@ -15,4 +15,4 @@ Left out of Multiple Destinations for now (ask if wanted): the printing-cost and
 
 Manual steps: merge, then hard-refresh the practice app.
 
-Tests: `node test/browser-b494.js` at 390 px and 1150 px in practice (58 checks: search, all four pages, errors, review, Submit adds 7 to the shelf and sends 5 in transit, Reconcile pages, menu, nothing spills) and `LIVE=1` (8 checks: none of it shows on live). `node test/run-all.js` all clear; `browser-b490.js` 32 pass. `browser-addstock.js` stops at the same step on main too (it predates this). Not tested: Transfer Stock's "Page 1 of 2" was checked as present, not driven through a real two-page transfer; not tried on a real phone.
+Tests: `node test/browser-b493.js` at 390 px and 1150 px in practice (58 checks: search, all four pages, errors, review, Submit adds 7 to the shelf and sends 5 in transit, Reconcile pages, menu, nothing spills) and `LIVE=1` (8 checks: none of it shows on live). `node test/run-all.js` all clear; `browser-b490.js` 32 pass. `browser-addstock.js` stops at the same step on main too (it predates this). Not tested: Transfer Stock's "Page 1 of 2" was checked as present, not driven through a real two-page transfer; not tried on a real phone.
