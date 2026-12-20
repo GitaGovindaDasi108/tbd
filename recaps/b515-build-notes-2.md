@@ -1,5 +1,10 @@
 # b515: Gita's Build Notes, round 2 (20 Dec 2026)
 
+## Live (Gita, 20 Dec 10:53 PM IST, "push live"; built in another thread and folded in here)
+
+- [ ] Auto-close of events and regions, Delegate on "You sent stock", 🔔 ＋ To Do, Global Level ＋ To Do and My To Dos, App Access one line per person, App details edit (✎ name, WhatsApp, email), the "Which is the correct pairing?" contact choice, and Search titles in Add Stock.
+- Still practice: Did you mean, Multiple Destinations, Page N of M, Transfer in the Books menu.
+
 ## Practice only
 
 - [ ] **Merging a saved contact fills in a missing number** (App Development › Saved Contacts › 🔗 Merge with app profile). If the contact has a phone number and the person's app profile has none, the number goes on their profile, and a toast says so. If both have a number (or a name), the profile's stays: what the person entered in the app wins. The number is never given to someone whose profile already uses it.
@@ -21,4 +26,4 @@
 ## Manual steps
 
 - Merge the PR. The Cloudflare server deploys by itself.
-- Hard-refresh practice.
+- Hard-refresh live and practice.
