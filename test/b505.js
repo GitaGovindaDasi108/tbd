@@ -81,12 +81,12 @@ let m = (await ship(RL)).monitor || {};
   r = await RL({ action: 'undoLast', season: SA });
   m = (await ship(O)).monitor || {};
   t.push(['↶ takes Rocco\'s delegation back (' + (r.error || 'ok') + ', ' + JSON.stringify(m.ids) + ')', r.ok && JSON.stringify(m.ids) === '["rl@example.com"]']);
-  // The live app refuses it.
+  // b515 (Gita, 20 Dec): live too, so the live app no longer calls it practice only.
   const live = mkSrv(false); await live.warm();
   const lask = async p => JSON.parse(await live.request({ postData: { contents: JSON.stringify(p) } }));
   const ls = (await lask({ action: 'signIn', idToken: await token('gita@example.com', 'Gita Govinda') })).result.session;
   r = await lask({ s: ls, action: 'shipDelegate', shipId: SH, toPerson: 'rl@example.com' });
-  t.push(['the live app says it is practice only (' + r.error + ')', !r.ok && /practice/.test(r.error)]);
+  t.push(['b515: the live app no longer says practice only (' + (r.error || 'ok') + ')', !/practice/.test(r.error || '')]);
   console.log = quiet;
   let bad = 0;
   t.forEach(([n, ok]) => { if (!ok) bad++; console.log((ok ? '  ✓ ' : '  ✗ ') + n); });

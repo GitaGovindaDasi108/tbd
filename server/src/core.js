@@ -372,14 +372,14 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   /* b470 (Gita 19 Dec): "Once an event has zero stock, all payments are reconciled, and all to-dos are gone, it can
      automatically close." Checked only for the events an action just touched, so nothing is read otherwise; a close
      is an ordinary Close (in the Activity Log, undoable), made by "The app". */
-  const AUTO_CLOSE_ON = !!practice;
+  const AUTO_CLOSE_ON = true;   // b515: live (Gita, 20 Dec 10:53 PM IST)
   /* b486 (Gita, 19 Dec 19:25 IST): the Regional Seller role. Built practice first, then live at once (Gita, 19 Dec
      19:36 IST: "push this role live"). Turning this to !!practice takes it back to practice only. */
   const REGSELL_ON = true;
   /* b492 (Gita, 20 Dec): Build Notes, the App Developers' own list of what to build next. Practice first. */
   const BNOTE_ON = !!practice;
   /* b505 (Gita, 20 Dec): delegate watching a batch you sent. Practice first. */
-  const SHIPDEL_ON = !!practice;
+  const SHIPDEL_ON = true;   // b515: live (Gita, 20 Dec 10:53 PM IST)
   const regSellOk = () => REGSELL_ON;
   /* b500: a Solo copy leaves the server with customers' and team members' names, phones and emails swapped for
      stand-ins (solohide.js), so a phone never holds anyone's contact details. */
@@ -601,7 +601,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     if (action === 'buildNotes') {
       if (!BNOTE_ON) return reply({ ok: false, error: 'Build Notes are in the practice app for now.' });
       if (!me || !auth.isDev(me)) return reply({ ok: false, error: 'Build Notes are for App Developers only.' });
-      try { app.sheetMemoClear_(); app.setSeasonContext_(''); return reply({ ok: true, result: app.buildNotesAll_() }); }
+      try { app.sheetMemoClear_(); app.setSeasonContext_(''); bnAutoBuilt(); return reply({ ok: true, result: app.buildNotesAll_() }); }
       catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
     }
     /* b462: Support › Help Requests — every call for help made of me, and every one I made, open or closed. */
@@ -666,7 +666,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       e = { postData: { contents: JSON.stringify(p) } };
     }
     if (action === 'shipDelegate') {
-      if (!SHIPDEL_ON || isTrainee(me)) return reply({ ok: false, error: 'Delegating a batch you sent is in the practice app for now.' });
+      if (!SHIPDEL_ON) return reply({ ok: false, error: 'Delegating a batch you sent is in the practice app for now.' });
       if (linkKey) return reply({ ok: false, error: 'Sign in to delegate.' });
       const pick = directory().find(d => d.email === String(p.toPerson || '').toLowerCase());
       if (!pick) return reply({ ok: false, error: 'Choose someone who uses the app.' });
@@ -694,7 +694,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     if (action === 'sendShipment' && p.fromAdd && !practice && !NOTARR_ON)
       return reply({ ok: false, error: 'Not Arrived Yet is in the practice app for now.' });
     // b508: choosing the right contact pairing is practice first.
-    const CT_PICK_ON = !!practice;
+    const CT_PICK_ON = true;   // b515: live (Gita, 20 Dec 10:53 PM IST)
     if (action === 'ctPair' && !CT_PICK_ON) return reply({ ok: false, error: 'Choosing the right contact is in the practice app for now.' });
     // b510: App Development › Saved Contacts: App Developers only, signed in, practice first (not in Training).
     const CT_FIX_ON = true;   // b512: live (Gita, 20 Dec 8:55 PM IST)
@@ -1187,7 +1187,6 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
        an App Developer changes the name anyone sees for a person (their Profile name). One row; undoable.
        Practice only for now. */
     if (action === 'peopleSetName') {
-      if (!practice) throw new Error('Editing display names is still being tried in the practice space.');
       if (!dev) throw new Error('Only App Developers can edit display names.');
       const email = String(p.email || '').toLowerCase();
       if (!email || !(auth.allGrantsAny().some(g => g.email === email) || auth.isOwner(email))) throw new Error('That person is no longer listed.');
@@ -1197,13 +1196,13 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
        practice."): an App Developer changes a person's name, WhatsApp number and contact email (what their own Profile
        holds), in People › ✎. Only what changed is written (the person row, the contact setting); ↶ takes it back. */
     if (action === 'peopleSetDetails') {
-      if (!practice) throw new Error('Editing people\u2019s details is still being tried in the practice space.');
       if (!dev) throw new Error('Only App Developers can edit people\u2019s details.');
       const email = String(p.email || '').toLowerCase();
       if (!email || !(auth.allGrantsAny().some(g => g.email === email) || auth.isOwner(email))) throw new Error('That person is no longer listed.');
       const nm = String(p.name || '').replace(/\s+/g, ' ').trim();
       if (nm && nm !== auth.nameOf(email)) auth.setName(email, nm);
-      const was = auth.contactOf(email), w = String(p.phone || '').trim(), m = String(p.mail || '').trim().toLowerCase();
+      /* b515: a field not sent stays as it is (merging a saved contact sends only the missing WhatsApp number). */
+      const was = auth.contactOf(email), w = p.phone === undefined ? was.whatsapp : String(p.phone || '').trim(), m = p.mail === undefined ? was.email : String(p.mail || '').trim().toLowerCase();
       if (w !== was.whatsapp || m !== was.email) auth.setPref(email, 'contact', (w || m) ? { whatsapp: w, email: m } : null);
     }
     if (action === 'peopleDecline') {
@@ -1231,7 +1230,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     });
     // b513: App Developers in practice see each person's contact details, to edit them.
     if (practice && dev) list.forEach(x => { const c = auth.contactOf(x.email); x.phone = c.whatsapp; x.mail = c.email; });
-    return { me: meInfo(me), people: list, nameEdit: !!practice && dev,
+    return { me: meInfo(me), people: list, nameEdit: dev,
       requests: people.givesAny(P, mine, owner) ? auth.requests() : [],
       choices: people.giveChoices(P, mine, owner).filter(c => (c.role !== 'AD' || dev) && (c.role !== 'RS' || regSellOk(me))) };
   }
@@ -1635,8 +1634,16 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   /* The background jobs Google's minute trigger used to run that are about the
      records, not the spreadsheets: clearing leftovers of deleted seasons, and
      filling in the rates of regions closed before rates were kept. */
+  /* b515: the notes a build says it built move to Built, once per build (practice, where Build Notes live). */
+  function bnAutoBuilt() {
+    if (!BNOTE_ON) return;
+    const done = String(kv.getProp('bnAutoBuilt') || '').split(',').filter(Boolean);
+    const now = app.buildNotesMarkBuilt_(done);
+    if (now.length) kv.setProp('bnAutoBuilt', done.concat(now).join(','));
+  }
   function housekeeping() {
     app.sheetMemoClear_(); app.setSeasonContext_('');
+    try { bnAutoBuilt(); } catch (e) { console.log('bnAutoBuilt: ' + e); }
     try { app.purgeOrphans_(); } catch (e) { console.log('purgeOrphans_: ' + e); }
     try { app.backfillRegionRates_(); } catch (e) { console.log('backfillRegionRates_: ' + e); }
     try { app.reopenParentsFix_(); } catch (e) { console.log('reopenParentsFix_: ' + e); }   // b502, once

@@ -28,9 +28,9 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
     srv.SA = SA;
   }
   let r = await ask(live, { s: 'own', action: 'peopleList' });
-  t.push(['live: People does not offer ✎', r.ok && !r.result.nameEdit]);
+  t.push(['b515 live: People offers ✎ to an App Developer', r.ok && r.result.nameEdit === true, r.error]);
   r = await ask(live, { s: 'own', action: 'peopleSetName', email: 'tara@example.com', name: 'Tara Devi' });
-  t.push(['live: the server refuses (practice first)', !r.ok]);
+  t.push(['b515 live: an App Developer can rename', r.ok, r.error]);
   r = await ask(practice, { s: 'dev', action: 'peopleList' });
   t.push(['practice: an App Developer is offered ✎', r.ok && r.result.nameEdit === true, r.error]);
   r = await ask(practice, { s: 'uni', action: 'peopleList' });
@@ -50,7 +50,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   t.push(['↶ puts the old name back ("' + before + '" → "' + after + '")', log.ok && after === before, log.error]);
   // b513 (Gita, 20 Dec 9:24 PM IST): name, WhatsApp number and email together, in People › ✎ (practice, App Developers).
   r = await ask(live, { s: 'own', action: 'peopleSetDetails', email: 'tara@example.com', name: 'Tara', phone: '+91 95555 44444', mail: '' });
-  t.push(['b513 live: editing details is refused (practice first)', !r.ok]);
+  t.push(['b515 live: an App Developer can edit details', r.ok, r.error]);
   r = await ask(practice, { s: 'uni', action: 'peopleSetDetails', email: 'tara@example.com', name: 'Tara', phone: '+91 95555 44444', mail: '' });
   t.push(['b513: Universal (not App Developer) cannot', !r.ok && /App Developers/.test(r.error)]);
   const cOf = () => { const x = sqlOf(prDb)("SELECT value FROM pref WHERE email = ? AND key = 'contact'", 'tara@example.com')[0]; return x ? JSON.parse(x.value) : null; };

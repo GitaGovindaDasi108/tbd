@@ -100,6 +100,19 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   t.push(['…but no other file', !r.ok]);
   // live: not yet
   const L = await server(false);
+  /* b515: a build's notes move to Built by themselves, once; one put back by hand stays put. */
+  const P5 = await server(true), o5 = await P5.session('owner@example.com', 'Gita Govinda'), D5 = p => P5.ask(Object.assign({ s: o5 }, p));
+  await D5({ action: 'buildNoteSave', isNew: true, id: 'bnmxw1jq2jhdpa', text: 'Plus To Do at every level' });
+  await D5({ action: 'buildNoteSave', isNew: true, id: 'bnmxw254on0i37', text: 'Autosave' });
+  let w0 = P5.writes;
+  let l5 = (await D5({ action: 'buildNotes' })).result || [];
+  const st5 = id => (l5.find(n => n.id === id) || {}).status;
+  t.push(['b515: notes a merged build lists move to Built', st5('bnmxw1jq2jhdpa') === 'built' && st5('bnmxw254on0i37') === 'built' && /Claude \(b514\)/.test((l5.find(n => n.id === 'bnmxw1jq2jhdpa') || {}).doneBy || '')]);
+  t.push(['b515: …a few rows only (' + (P5.writes - w0) + ')', P5.writes - w0 > 0 && P5.writes - w0 <= 6]);
+  await D5({ action: 'buildNoteSave', id: 'bnmxw254on0i37', status: 'open' });
+  w0 = P5.writes;
+  l5 = (await D5({ action: 'buildNotes' })).result || [];
+  t.push(['b515: one put back by hand stays on To Build, and nothing is written again', st5('bnmxw254on0i37') === 'open' && P5.writes === w0]);
   const lo = await L.session('owner@example.com', 'Gita Govinda');
   t.push(['live refuses for now', !(await L.ask({ s: lo, action: 'buildNoteSave', isNew: true, id: 'bn9', text: 'x' })).ok && !(await L.ask({ s: lo, action: 'buildNotes' })).ok]);
   console.log = quiet;

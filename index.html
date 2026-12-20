@@ -1548,6 +1548,9 @@ span.sec-sw{border:0}
    so neighbouring panels end level. .f-measure is foldRows measuring. */
 .flow .f-full, .flow .f-half, .flow .f-half2, .flow .f-inv, .flow .f-log{min-width:0}
 .flow.f-measure > *, .flow.f-measure > .cols > *, .flow.f-measure > .cols-2 > *{align-self:start}
+/* b515: boxes laid like bricks (see flowMasonry) */
+@media (min-width:901px){ .flow.f-mas{grid-auto-rows:4px;row-gap:0}
+  .flow.f-mas > *, .flow.f-mas > .cols > *, .flow.f-mas > .cols-2 > *{align-self:start} }
 /* Beside anything but the shelf, the sales log has no height to borrow: its
    own, up to about a screen, and it scrolls inside that. */
 .flow .log-col:not(.f-log) > .panel{position:static;max-height:85vh}
@@ -3334,13 +3337,14 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b514</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b515</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
     <button class="btn-refresh bell-btn" data-act="bell" id="bellBtn" type="button" title="Notifications" aria-label="Notifications" style="display:none"><span aria-hidden="true">🔔</span><span class="bell-n" id="bellN" hidden></span></button>
     <button class="btn-refresh sup-btn" data-act="support" id="supBtn" type="button" title="Ask for help" aria-label="Ask for help" style="display:none"><span aria-hidden="true">🛟</span></button>
     <button class="btn-refresh sup-btn" data-act="buildnotes" id="bnBtn" type="button" title="Build Notes" aria-label="Build Notes" style="display:none"><span aria-hidden="true">📝</span></button>
+    <button class="btn-refresh sup-btn" data-act="mytodoadd" id="todoTopBtn" type="button" title="Add a To Do" aria-label="Add a To Do" style="display:none"><span aria-hidden="true">＋</span></button>
     <button class="btn-refresh" data-act="whoami" id="whoBtn" style="display:none"></button>
     <button class="btn-refresh" data-act="report" id="reportBtn" title="Copy a summary to send on WhatsApp">📋 Report</button>
     <button class="btn-refresh" data-act="viewmode" id="viewBtn" title="Show everything as cards or as a compact list">☰ List view</button>
@@ -5690,7 +5694,7 @@ function pplDetailsEdit(b){
    assign another role button."): App Access lists each person on one line (▸ name, role, ✎), in the look of Saved
    Contacts' one-line rows; tapping it opens their email, phone, each role (with its ✕ and Training only steps),
    ✎ Edit and ＋ Assign another role. Practice first. */
-const PPL_COMPACT_ON = PRACTICE_NEW;
+const PPL_COMPACT_ON = true;   // b515: live (Gita, 20 Dec 10:53 PM IST)
 const PPL_OPEN = new Set();
 function pplCompactHTML(p, L, gives, who){
   const open = PPL_OPEN.has(p.email), edit = NAME_EDIT_ON && L.nameEdit;
@@ -5711,7 +5715,7 @@ function pplCompactHTML(p, L, gives, who){
 }
 /* b490 (Gita, 20 Dec: "I need the ability as an app developer to edit people's display names in the App."):
    App Developers get ✎ beside each name in People. Practice first; the server says who may (nameEdit). */
-const NAME_EDIT_ON = PRACTICE_NEW;
+const NAME_EDIT_ON = true;   // b515: live (Gita, 20 Dec 10:53 PM IST)
 function drawPeople(L, keepForm){
   PEOPLE = L; if(L.me) ME = L.me;
   ADMIN_REQUESTS = (L.requests||[]).length; renderAdmin();
@@ -6371,6 +6375,9 @@ function noteMarkSeen(){ try{ localStorage.setItem(noteSeenKey(), JSON.stringify
 function noteNew(){ const s = noteSeen(); return NOTES.items.filter(n=>!s.has(n.key)); }
 function bellDraw(){
   const sb = $('#supBtn'); if(sb) sb.style.display = supportOn() ? '' : 'none';   // b455
+  /* b515 (Gita, 20 Dec 10:51 PM IST: "Add a + (and have it mean add to do) at the top next the lifesaver and my build
+     notes."): ＋ at the top opens Add a To Do. Practice first. */
+  try{ const tb = $('#todoTopBtn'); if(tb) tb.style.display = TOP_TODO_ON && mayMyTodo() ? '' : 'none'; }catch(e){}
   try{ const bb = $('#bnBtn'); if(bb) bb.style.display = BN_EVERYWHERE_ON && bnoteOn() ? '' : 'none'; }catch(e){}   // b514 (try: may run before Build Notes are defined)
   const b = $('#bellBtn'); if(!b) return;
   b.style.display = noteOn() ? '' : 'none';
@@ -6595,7 +6602,7 @@ function reqsDelegated(){
    monitoring" and "allow me to choose. Maybe it's active for both of us." While the books are on the way, whoever
    watches the batch can Delegate it to anyone who uses the app, and chooses whether it stays in their own Active.
    Who watches it is the batch's monitor (from the server); before any delegation, the sender. Practice first. */
-const SHIPDEL_ON = PRACTICE_NEW;
+const SHIPDEL_ON = true;   // b515: live (Gita, 20 Dec 10:53 PM IST)
 const shipWatchers = x => x.monitor && Array.isArray(x.monitor.ids) ? x.monitor.ids : [String(x.sentById||'').toLowerCase()];
 function sentByMe(){
   const me = String((ME && ME.email) || '').toLowerCase(); if(!me || !STATE) return [];
@@ -6658,7 +6665,7 @@ function reqTabsHTML(reqs, fresh, mode){
 /* b492 (Gita, 20 Dec 9:36 AM IST): "I should be able to add a to-do directly in notifications".
    A ＋ To Do button on the bell's "On your To Do" heading opens Add a To Do; Add or Cancel comes back
    to the bell. Practice first (not for trainees). */
-const BELL_TODO_ON = PRACTICE_NEW;
+const BELL_TODO_ON = true;   // b515: live (Gita, 20 Dec 10:53 PM IST)
 const bellTodoOn = () => BELL_TODO_ON && mayMyTodo();
 const STREQ_WORDS = {open:'Waiting', sent:'Sent', declined:'Declined', withdrawn:'Withdrawn', done:'Fulfilled', solved:'Solved'};
 function bellBodyDraw(){
@@ -9070,6 +9077,8 @@ function foldRows(){
       : k.classList.contains('f-log') ? '24 / -1' : 'span 20', ''));
     const h = new Map(items.map(k=>[k, k.getBoundingClientRect().height]));
     flow.classList.remove('f-measure');
+    if(MASONRY_ON){ flowMasonry(flow, items, h, box, half); return; }
+    flow.classList.remove('f-mas');
     const fits = (a, b, tall) => h.get(a) + 16 + h.get(b) <= h.get(tall) + FLOW_FIT;
     let row = 1, i = 0;
     while(i < items.length){
@@ -9107,6 +9116,51 @@ function foldRows(){
       if(room && b.getBoundingClientRect().height < room - 1){ b.style.minHeight = b.style.maxHeight = room + 'px'; }
     });
   });
+}
+/* b515 (Gita, 20 Dec, Build Notes: "In all screens across all locations - try to maximize space with the boxes. For
+   example, the \"To Do Summary\" on global, has a lot of space under it, where you could easily fit the next box. Fix
+   this issue there, with all boxes, and everywhere."): on a computer, the boxes fill two columns like bricks. Each half
+   width box goes, in its order, under whichever column is shorter, straight under the box above it, so no box is
+   stretched to fill a row and no gap is left beneath one. A box across the page still starts below both columns, and the
+   shelf beside the sales log keep their pairing (the log reaching the shelf's foot, b504). The grid runs in 4 px rows;
+   each box takes as many as it needs, and when a box grows or shrinks (a list opened, a To Do added) the page is laid
+   out again. Practice first; phones are one box per line as before. */
+const MASONRY_ON = PRACTICE_NEW;
+const MAS_ROW = 4, MAS_GAP = 16;
+const MAS_SEEN = new WeakMap();
+let MAS_RO = null, MAS_T = 0;
+function flowMasonry(flow, items, h, box, half){
+  flow.classList.add('f-mas');
+  const span = px => Math.max(1, Math.ceil((px + MAS_GAP) / MAS_ROW));
+  let col = [1, 1];                       // the next free row in each column
+  const at = (k, c, r0, n) => { k.style.gridColumn = c; k.style.gridRow = r0 + ' / span ' + n; };
+  for(let i = 0; i < items.length; i++){
+    const k = items[i];
+    if(k.classList.contains('f-inv')){
+      const l = items[i+1], r0 = Math.max(col[0], col[1]), n = Math.max(span(h.get(k)), l ? span(h.get(l)) : 1);
+      at(k, '1 / span 23', r0, n); if(l){ at(l, '24 / -1', r0, n); const b = box(l); const want = h.get(k) - (h.get(l) - b.getBoundingClientRect().height);
+        if(b.getBoundingClientRect().height < want - 1) b.style.minHeight = want + 'px'; i++; }
+      col = [r0 + n, r0 + n]; continue;
+    }
+    if(!half(k) || k.classList.contains('f-full')){
+      const r0 = Math.max(col[0], col[1]), n = span(h.get(k));
+      k.classList.remove('f-half','f-half2'); k.classList.add('f-full');
+      at(k, '1 / -1', r0, n); col = [r0 + n, r0 + n]; continue;
+    }
+    const c = col[1] < col[0] ? 1 : 0, n = span(h.get(k));
+    k.classList.remove('f-full','f-half','f-half2'); k.classList.add(c ? 'f-half2' : 'f-half');
+    at(k, c ? '21 / -1' : '1 / span 20', col[c], n); col[c] += n;
+  }
+  // Laid out again when a box changes height (its height as now laid out, the log's reach included).
+  items.forEach(k=>MAS_SEEN.set(k, Math.round(k.getBoundingClientRect().height)));
+  if(typeof ResizeObserver==='undefined') return;
+  if(!MAS_RO) MAS_RO = new ResizeObserver(es=>{
+    if(es.some(e=>{ const was = MAS_SEEN.get(e.target); return was !== undefined && Math.abs(Math.round(e.target.getBoundingClientRect().height) - was) > 2
+; })){
+      clearTimeout(MAS_T); MAS_T = setTimeout(()=>{ try{ foldRows(); }catch(err){} }, 60);
+    }
+  });
+  items.forEach(k=>{ try{ MAS_RO.observe(k); }catch(e){} });
 }
 let FLOW_RESIZE = 0;
 if(typeof window!=='undefined' && window.addEventListener) window.addEventListener('resize', ()=>{ clearTimeout(FLOW_RESIZE); FLOW_RESIZE = setTimeout(()=>{ try{ foldRows(); }catch(e){} }, 150); });
@@ -12694,7 +12748,8 @@ function hqTodoItemHTML(k, x){
    show up here. anyone who has access, their personal to-do's should show up here as well."): Global Level's To Do
    Summary has ＋ To Do, and your own To Dos (b387, kept with your login, so each person sees their own) come first,
    as at every other level. Practice first. */
-const HQ_MYTODO_ON = PRACTICE_NEW;
+const HQ_MYTODO_ON = true;   // b515: live (Gita, 20 Dec 10:53 PM IST)
+const TOP_TODO_ON = PRACTICE_NEW;   // b515: ＋ at the top of the page opens Add a To Do
 const hqMine = () => HQ_MYTODO_ON ? myTodos() : [];
 /* Your own To Dos alone, redrawn after adding, editing, opening or ticking one (the rest needs every season's records). */
 function renderHqMine(){
@@ -26474,7 +26529,7 @@ const CT_ONE_ON = true;   // b506: LIVE (Gita, 20 Dec 2:19 PM IST: "Push live no
    win is whatever the user puts in as their phone number and name in they are in the app itself." On Save, a clash
    asks which pairing is right; the answer is saved for everyone (one row) and wins from then on. Someone's own Profile
    in the app always wins, without a question. Cancel goes back to the form. */
-const CT_PICK_ON = PRACTICE_NEW;   // b508: practice first
+const CT_PICK_ON = true;   // b508 practice first; b515: live (Gita, 20 Dec 10:53 PM IST)
 const ctTs = v => { const t = v && typeof v==='object' ? v.$d : v, n = t ? new Date(t).getTime() : NaN; return isNaN(n) ? Date.now() : n; };
 function contactsOne(S, loginOf){
   const raw = [];
@@ -26534,6 +26589,7 @@ function ctFixOf(S, name, phone){
    (▸ name, number), opening to where they are used, each with Go to ›, and ✎ Edit, 🔗 Merge with app profile,
    🗑 Remove. Merging is one correction row that points the typed name at the person's app Profile, so from then on
    they are only in the app list, with their Profile's name and number. */
+const CT_MERGE_PHONE_ON = PRACTICE_NEW;   // b515: merging fills a missing profile number (practice)
 const CTA = { q:'', open:'', edit:'', merge:'' };
 const ctaWhen = v => { const t = ctTs(v); try{ return new Date(t).toLocaleDateString(LOCALE, {day:'numeric', month:'short'}); }catch(e){ return ''; } };
 function ctaRegionGo(regionId){
@@ -26614,7 +26670,16 @@ document.addEventListener('click', e=>{
   if(a==='ctamergego'){
     const p = pdirFind(it.querySelector('[data-ctain="person"]').value);
     if(!p) return err('Choose someone who uses the app.');
-    ctFixSave(t.dataset.name, t.dataset.phone, String(p.name||'').replace(/\s+/g,' ').trim(), String(p.phone||'').trim(), false, p.email || p.name);
+    /* b515 (Gita, 20 Dec, Build Notes: "When we merge contacts from the saved contacts list. If it has a phone number and
+       the app information doesn't, then you can add the phone number to the person's profile. Otherwise, if there are two
+       phone numbers or two names, then whatever the person entered for themselves in the app wins."): practice first. */
+    const cph = String(t.dataset.phone||'').trim(), pph = String(p.phone||'').trim();
+    const fill = CT_MERGE_PHONE_ON && !!p.email && !ctDigits(pph) && ctDigits(cph).length >= 7
+      && !(PDIR||[]).some(o=>o!==p && ctDigits(o.phone)===ctDigits(cph));   // not someone else's number
+    ctFixSave(t.dataset.name, t.dataset.phone, String(p.name||'').replace(/\s+/g,' ').trim(), fill ? cph : pph, false, p.email || p.name);
+    if(fill){ PDIR_AT = 0; post({action:'peopleSetDetails', email:p.email, phone:cph, opId:newOpId()})
+      .then(()=>{ p.phone = cph; toast('Their number is now on ' + (p.name||'their') + '’s profile'); peopleDirLoad(); })
+      .catch(e=>toast('The number could not be put on their profile: ' + e.message, true)); }
     CTA.open = ''; CTA.merge = ''; ctAdminDraw(); return;
   }
   if(a==='ctasave'){
@@ -27656,7 +27721,7 @@ const SUBTRACT_WARNING = 'Subtracting is only for correcting a data entry mistak
    "Put 'Transfer Stock' back into the books menu. Also keep it where it is."
    All practice first. Each destination saves exactly what a single Add Stock saves (one adjustStockBulk or one
    sendShipment, plus regionAddBooks only when a title is new there), so no extra Cloudflare rows. */
-const TITLE_FIND_ON = PRACTICE_NEW;
+const TITLE_FIND_ON = true;   // b515: live (Gita, 20 Dec 10:53 PM IST)
 const MULTI_DEST_ON = PRACTICE_NEW;
 const PAGE_OF_ON = PRACTICE_NEW;
 const XF_MENU_ON = PRACTICE_NEW;

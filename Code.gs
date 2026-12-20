@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b514';
+var SERVER_BUILD = 'b515';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -13586,6 +13586,27 @@ function buildNotesAll_() {
       status: String(r.status || 'open'), src: String(r.src || ''), srcBy: String(r.srcBy || ''), editedAt: t(r.editedAt),
       doneAt: t(r.doneAt), doneBy: String(r.doneBy || '') };
   }).sort(function (a, b) { return b.at - a.at; });
+}
+/* b515 (Gita, 20 Dec, Build Notes: "When you build things, you should move them to built here."): each build lists the
+   notes it built. When that build reaches the practice server (on merge), those notes move to Built by themselves, once:
+   one row each, and only a note still under To Build (one put back by hand stays put; a build is done only once). */
+var BUILT_BY_CLAUDE_ = {
+  b514: ['bnmxw1jq2jhdpa', 'bnmxw20ow7f01w', 'bnmxw254on0i37', 'bnmxw2cdifqg4p', 'bnmxw2dhwi1qf9'],
+  b515: ['bnmxw3ta5yt5ym', 'bnmxw3nbl0o3fy', 'bnmxw3oqwtietw']
+};
+/** The builds whose notes are not yet moved (done: the builds already moved); returns the builds now done. */
+function buildNotesMarkBuilt_(done) {
+  done = done || [];
+  var todo = Object.keys(BUILT_BY_CLAUDE_).filter(function (b) { return done.indexOf(b) < 0; });
+  if (!todo.length || !dbHas_('_buildnotes')) return [];                   // no notes yet: nothing to move, nothing written
+  var all = buildNotesAll_();
+  todo.forEach(function (b) {
+    BUILT_BY_CLAUDE_[b].forEach(function (id) {
+      var r = all.filter(function (x) { return x.id === id; })[0];
+      if (r && r.status === 'open') dbUpdate_('_buildnotes', firstOnly_({ id: id }), { status: 'built', doneAt: new Date(), doneBy: 'Claude (' + b + ')' });
+    });
+  });
+  return todo;
 }
 var _bnSame = false;
 function doBuildNoteSave(p, who) {

@@ -68,7 +68,8 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   t.push(['a number too short is refused', !r.ok]);
   const L = await server(false);
   const lo = await L.session('owner@example.com', 'Gita Govinda');
-  t.push(['live refuses for now', !(await L.ask({ s: lo, action: 'ctPair', name: 'A B', phone: '+91 92000 22233' })).ok]);
+  { const lr = await L.ask({ s: lo, action: 'ctPair', name: 'A B', phone: '+91 92000 22233' });
+    t.push(['b515: live takes it too (' + (lr.error || 'ok') + ')', lr.ok]); }
   console.log = quiet;
   let fails = 0;
   t.forEach(([name, ok]) => { if (!ok) fails++; console.log((ok ? '  ✓ ' : '  ✗ ') + name); });
