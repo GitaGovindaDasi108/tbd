@@ -2520,6 +2520,7 @@ body.sn-open .sn-item.sn-helpreq{padding-left:22px}
 .xf-s2 .xf-return,.xf-s2 > .field,.xf-s2 #xfFillMsg,.xf-s2 #xfBody{display:none}
 .xf-s2sum{padding:8px 10px;border-radius:9px;background:#F6EFE2;font-size:14px}
 .xf-ticks{display:flex;flex-wrap:wrap;gap:6px 16px}.xf-ticks .nt-tick{margin:0}
+.sr-h{margin:12px 0 6px}.sr-sub{margin:8px 0 2px;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
 .xf-c1 .lg-title,.xf-cp .lg-title{margin-bottom:4px;font-size:11px;font-weight:700;color:var(--saffron-d);text-transform:uppercase;letter-spacing:.5px}.xf-same{margin:4px 0 2px}.xf-cprcv{margin-top:6px}.xf-cp .cp-top{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .xf-cp .cp-nm{flex:1 1 140px;min-width:0}.xf-cp .cp-ph{flex:1 1 110px;min-width:0}
 .xf-cp .sq-list{margin-top:6px}.xf-cprest .err-t{color:var(--red,#b3261e)}
@@ -27055,7 +27056,7 @@ function addStockMultiModal(o){
           <option value="there" ${d.where==='there'?'selected':''}>Already at the destination</option>
           <option value="transit" ${transit?'selected':''}>Not there yet</option>
         </select></div>
-      ${transit ? `<div class="field"><label>Courier for Books</label>
+      ${transit ? `<div class="cash-sub sr-h">Sending</div><div class="field"><label>Courier for Books</label>
         <select data-k="courier">
           <option value="devotee" ${f.courier!=='shipping'?'selected':''}>Devotee</option>
           <option value="shipping" ${f.courier==='shipping'?'selected':''}>Shipping Company</option>
@@ -27065,11 +27066,11 @@ function addStockMultiModal(o){
         <div class="field"><label>WhatsApp Number</label>
           <input type="tel" data-k="phone" data-ct="phone" data-ctg="mc${d.key}" placeholder="+11081728108" value="${v('phone')}"></div>
         <div class="field"><label>Expected Arrival (if known)</label><input type="date" data-k="etaD" value="${v('etaD')}"></div>
-        ${RCV_ON ? rcvHTML('mr' + d.key) : ''}`
-      : `${rcvHTML('mr' + d.key)}
-        <div class="field"><label>Tracking Number</label><input type="text" data-k="tracking" value="${v('tracking')}"></div>
+        ${RCV_ON ? '<div class="cash-sub sr-h">Receiving</div>' + rcvHTML('mr' + d.key) : ''}`
+      : `<div class="field"><label>Tracking Number</label><input type="text" data-k="tracking" value="${v('tracking')}"></div>
         <div class="field"><label>Tracking Website</label><input type="url" data-k="trackingUrl" placeholder="https://…" value="${v('trackingUrl')}"></div>
-        <div class="field"><label>Expected Arrival (Please fill when known)</label><input type="date" data-k="etaS" value="${v('etaS')}"></div>`}
+        <div class="field"><label>Expected Arrival (Please fill when known)</label><input type="date" data-k="etaS" value="${v('etaS')}"></div>
+        <div class="cash-sub sr-h">Receiving</div>${rcvHTML('mr' + d.key)}`}
       <div class="hint">Nothing is added to the shelf yet. The books show as <b>in transit</b> to ${esc(placeLabel(d.place))} until someone marks them arrived in “Books in transit”.</div>` : ''}
       ${d.where ? `<div class="field"><label>Note (optional)</label><input type="text" data-k="note" value="${v('note')}" placeholder="${transit ? 'e.g. two boxes, one bag' : 'e.g. carton from Kraków, damaged copies removed'}"></div>` : ''}`;
   }
@@ -27487,7 +27488,7 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
 
   /* 3B — not there yet: who is bringing them, and what is coming. */
   function transitHTML(){
-    return `<div class="field"><label>Courier for Books</label>
+    return `<div class="cash-sub sr-h">Sending</div><div class="field"><label>Courier for Books</label>
         <select id="spCourier" data-k="courier">
           <option value="devotee">Devotee</option>
           <option value="shipping">Shipping Company</option>
@@ -27500,7 +27501,6 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
         <div class="field"><label>Expected Arrival (if known)</label>
           <input type="date" data-k="etaD"></div>
       </div>
-      ${RCV_ON ? rcvHTML('xr') : ''}
       <div id="spShipping" class="sp-group" hidden>
         ${RCV_ON ? '' : rcvHTML('xr')}
         <div class="field"><label>Tracking Number</label><input type="text" data-k="tracking"></div>
@@ -27508,6 +27508,7 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
         <div class="field"><label>Expected Arrival (Please fill when known)</label>
           <input type="date" data-k="etaS"></div>
       </div>
+      ${RCV_ON ? '<div class="cash-sub sr-h">Receiving</div>' + rcvHTML('xr') : ''}
       <div class="hint">Nothing is added to the shelf yet. The books show as <b>in transit</b> to
         ${esc(placeLabel(ctx.place))} until someone marks them arrived in “Books in transit”.</div>
       ${BOX_ON ? boxAskHTML('spPack', spPack) : ''}
@@ -28186,7 +28187,7 @@ function notArrivedModal(){
           <div class="num next" data-next="${esc(b.id)}">${ctx.qty(ctx.loc,b.id)}</div>
         </div>`).join('')}</div></div>
         ${titles(e).some(b=>e.done[b.id]) ? `<div class="hint">Already marked not arrived from this entry: ${titles(e).filter(b=>e.done[b.id]).map(b=>esc(b.name)+' '+e.done[b.id]).join(', ')}.</div>` : ''}
-        <div class="field"><label>Courier for Books</label>
+        <div class="cash-sub sr-h">Sending</div><div class="field"><label>Courier for Books</label>
           <select id="naCourier" data-k="courier">
             <option value="devotee">Devotee</option>
             <option value="shipping">Shipping Company</option>
@@ -28199,7 +28200,6 @@ function notArrivedModal(){
           <div class="field"><label>Expected Arrival (if known)</label>
             <input type="date" data-k="etaD"></div>
         </div>
-        ${RCV_ON ? rcvHTML('nr') : ''}
         <div id="naShipping" class="sp-group" hidden>
           ${RCV_ON ? '' : rcvHTML('nr')}
           <div class="field"><label>Tracking Number</label><input type="text" data-k="tracking"></div>
@@ -28207,6 +28207,7 @@ function notArrivedModal(){
           <div class="field"><label>Expected Arrival (Please fill when known)</label>
             <input type="date" data-k="etaS"></div>
         </div>
+        ${RCV_ON ? '<div class="cash-sub sr-h">Receiving</div>' + rcvHTML('nr') : ''}
         <div class="field"><label>Note (optional)</label>
           <input type="text" data-k="note" placeholder="e.g. still with the publisher"></div>`);
     comboBind('naEntry', list.map(x=>({v:x.key, l:entryLabel(x)})), addKey, v=>{ addKey = v; Object.keys(typed).filter(k=>k.startsWith('n:')).forEach(k=>delete typed[k]); draw(); });
@@ -32017,7 +32018,7 @@ function transferStockModal(opts){
   }
 
   function courierHTML(){
-    return `<div class="field"><label>Courier for Books</label>
+    return `<div class="cash-sub sr-h">Sending</div><div class="field"><label>Courier for Books</label>
         <select id="xfCourier" data-k="courier">
           <option value="devotee">Devotee</option>
           <option value="shipping">Shipping Company</option>
@@ -32028,13 +32029,13 @@ function transferStockModal(opts){
         ${RCV_ON ? `<div id="xfCps"></div><div class="xf-cpadd"><button type="button" class="btn btn-ghost btn-sm" id="xfCpAdd">＋ Add another courier</button></div>` : ''}
         <div class="field"><label>Expected Arrival (if known)</label><input type="date" data-k="etaD"></div>
       </div>
-      ${RCV_ON ? rcvHTML('xr') : ''}
       <div id="xfShipping" class="sp-group" hidden>
         ${RCV_ON ? '' : rcvHTML('xr')}
         <div class="field"><label>Tracking Number</label><input type="text" data-k="tracking"></div>
         <div class="field"><label>Tracking Website</label><input type="url" data-k="trackingUrl" placeholder="https://…"></div>
         <div class="field"><label>Expected Arrival (Please fill when known)</label><input type="date" data-k="etaS"></div>
       </div>
+      ${RCV_ON ? '<div class="cash-sub sr-h">Receiving</div>' + rcvHTML('xr') : ''}
       <div class="hint">The books leave ${esc(placeLabel(fromPick.value))} now and show as <b>in transit</b> to
         ${esc(placeLabel(toPick.value))} until someone marks them arrived.</div>`;
   }
@@ -32127,7 +32128,7 @@ function transferStockModal(opts){
           <input class="cp-ph" type="tel" data-cpf="phone" placeholder="WhatsApp" value="${esc(c.phone)}">
           <button class="btn btn-ghost btn-sm cp-del" type="button" data-cpdel="${i}" aria-label="Remove this courier">✕</button></div>
         ${XF2_ON ? `<label class="nt-tick ch-tick xf-same"><input type="checkbox" data-cpsame="${i}"${c.same!==false?' checked':''}> Same receiver</label>
-          ${c.same===false ? `<div class="row2 xf-cprcv"><div class="field"><label>Devotee Receiving Courier ${i+2}’s Books</label><input type="text" data-cpf="receiver" data-ct="name" data-ctg="cpr${i}" data-pl="${RCV_ON ? 'ppList' : 'ctList'}" autocomplete="off" maxlength="80" placeholder="Search the app’s people, or type a name" value="${esc(c.receiver||'')}"></div>
+          ${c.same===false ? `<div class="sr-sub">Receiving</div><div class="row2 xf-cprcv"><div class="field"><label>Devotee Receiving Courier ${i+2}’s Books</label><input type="text" data-cpf="receiver" data-ct="name" data-ctg="cpr${i}" data-pl="${RCV_ON ? 'ppList' : 'ctList'}" autocomplete="off" maxlength="80" placeholder="Search the app’s people, or type a name" value="${esc(c.receiver||'')}"></div>
             <div class="field"><label>Receiving Devotee's Phone Number</label><input type="tel" data-cpf="receiverPhone" data-ct="phone" data-ctg="cpr${i}" placeholder="+11081728108" value="${esc(c.receiverPhone||'')}"></div></div>` : ''}` : ''}
         ${XF2_ON ? cpQtyHTML(c, 'data-cpq') : (ids.length ? `<div class="sq-list">${ids.map(id=>`<div class="sq-row"><span class="sq-name">${esc(cpName(id))}</span>
           <input type="number" class="sq-q" min="0" inputmode="numeric" data-cpb="${esc(id)}" value="${Number(c.items[id])||''}" placeholder="0"></div>`).join('')}</div>`
@@ -32661,7 +32662,7 @@ function transferStockModal(opts){
     $('#modalErr').textContent = ''; recalc();
   });
   function courier2HTML(){
-    return `<div class="field"><label>Courier for Books</label>
+    return `<div class="cash-sub sr-h">Sending</div><div class="field"><label>Courier for Books</label>
         <select id="xfCourier" data-k="courier">
           <option value="devotee">Devotee</option>
           <option value="shipping">Shipping Company</option>
@@ -32670,17 +32671,17 @@ function transferStockModal(opts){
         <div class="cp-box xf-c1"><div class="lg-title">Courier 1</div>
           <div class="row2"><div class="field"><label>Name of Devotee Courier</label><input type="text" data-k="carrier" data-ct="name" data-ctg="xc" data-pl="ctList" autocomplete="off" placeholder="Narada Muni"></div>
           <div class="field"><label>WhatsApp Number</label><input type="tel" data-k="phone" data-ct="phone" data-ctg="xc" placeholder="+11081728108"></div></div>
-          <div class="row2">${rcvHTML('xr')}</div><div id="xfC1Q"></div></div>
+          <div class="sr-sub">Receiving</div><div class="row2">${rcvHTML('xr')}</div><div id="xfC1Q"></div></div>
         <div id="xfCps"></div>
         <div class="xf-cpadd"><button type="button" class="btn btn-ghost btn-sm" id="xfCpAdd">＋ Add courier</button></div>
         <div id="xfSwb"></div>
         <div class="field"><label>Expected Arrival (if known)</label><input type="date" data-k="etaD"></div>
       </div>
       <div id="xfShipping" class="sp-group" hidden>
-        <div class="row2">${rcvHTML('xs').replace('data-k="receiver"', 'data-k="receiverS"').replace('data-k="receiverPhone"', 'data-k="receiverPhoneS"')}</div>
         <div class="field"><label>Tracking Number</label><input type="text" data-k="tracking"></div>
         <div class="field"><label>Tracking Website</label><input type="url" data-k="trackingUrl" placeholder="https://…"></div>
         <div class="field"><label>Expected Arrival (Please fill when known)</label><input type="date" data-k="etaS"></div>
+        <div class="cash-sub sr-h">Receiving</div><div class="row2">${rcvHTML('xs').replace('data-k="receiver"', 'data-k="receiverS"').replace('data-k="receiverPhone"', 'data-k="receiverPhoneS"')}</div>
       </div>
       <div class="hint">Press Transfer: the books leave ${esc(placeLabel(fromPick.value))} and show as <b>in transit</b> to
         ${esc(placeLabel(toPick.value))} until they are marked arrived.</div>`;
