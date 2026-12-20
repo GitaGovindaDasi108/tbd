@@ -480,7 +480,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
         }
         // b472: Practice Only Access, signing in to the real app: sent to the practice space.
         if (r.practiceOnly) return reply({ ok: false, practiceOnly: true, email: r.email,
-          error: 'You have Practice Only Access, so you can use the practice space but not the real app.' });
+          error: 'You have Training Only Access, so you can use the training space but not the real app.' });
         if (r.pending) return reply({ ok: false, pending: true, email: r.email, name: r.name || '',
           error: 'Your request has been sent to the admins. You can come in once one of them approves it.' });
         if (r.declined) return reply({ ok: false, declined: true, email: r.email,
@@ -637,9 +637,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     // b494: Not Arrived Yet (an Add Stock entry's copies back in transit) is in the practice app for now.
     if (action === 'sendShipment' && p.fromAdd && !practice)
       return reply({ ok: false, error: 'Not Arrived Yet is in the practice app for now.' });
-    // b485: re-opening a solved call for help is in the practice app for now.
-    if (action === 'supportSet' && String(p.status || '') === 'open' && !practice)
-      return reply({ ok: false, error: 'Re-opening a solved request is in the practice app for now.' });
+    // b485: re-opening a solved call for help; live since b495 (Gita, 20 Dec: "You can push re-open requests live").
     if ((action === 'supportRequest' || (action === 'supportSet' && p.status === 'passed')) && !linkKey) {
       const pick = directory().find(d => d.email === String(p.toPerson || '').toLowerCase());
       if (!pick) return reply({ ok: false, error: 'Choose someone who uses the app.' });

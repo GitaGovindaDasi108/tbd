@@ -2444,8 +2444,9 @@ body.mo-dragging, body.mo-dragging *{cursor:grabbing !important}
 .fin-group .rs-row input{min-width:180px}
 .va-sub{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .va-arr{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0 10px;background:#fff}
-.va-arr-list{display:flex;flex-direction:column;gap:4px;margin:6px 0}
-.va-arr-row{display:flex;align-items:center;gap:6px}.va-arr-t{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.va-arr-list{margin:6px 0}
+.va-arr-row{justify-content:flex-start;margin-bottom:4px}.va-arr-t{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.va-arr-h{margin:8px 0 4px}.va-arr-h:first-child{margin-top:0}
 .va-arr-foot{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .va-pick{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .va-pick .va-role{flex:0 1 160px;min-width:130px}.va-pick .va-place{flex:1 1 200px;min-width:0}.va-pick .pp{width:100%}
@@ -3249,7 +3250,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b494</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b495</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -3514,6 +3515,13 @@ const PRACTICE = /[?&]practice(=|&|$)/.test(location.search);
    App Developers as trainee in practice; every role may now open the practice space. */
 const TRAINEE = PRACTICE && (()=>{ try{ return !!(JSON.parse(localStorage.getItem('tbs_me') || 'null') || {}).trainee; }catch(e){ return false; } })();
 const PRACTICE_NEW = PRACTICE && !TRAINEE;
+/* b495 (Gita, 20 Dec: "Everyone has access to the training space. Only app development has access to the Practice
+   space. You can change the language to make these things distinct in the app as well."): one copy of the app, two
+   names. App Developers (and the owner) see the 🧪 Practice space, with the features still being tried; everyone
+   else sees the 🎓 Training space, which has only what is live. Practice Only roles are now Training only. */
+const SPACE_DEV = () => PRACTICE ? !TRAINEE : (typeof isDev==='function' && isDev());
+const spaceName = () => SPACE_DEV() ? 'Practice' : 'Training';
+const spaceIc = () => SPACE_DEV() ? '🧪' : '🎓';
 /* Transfer Sales to an Event (b324 practice; live since b327, Gita 3 Nov). */
 const WHMOVE_ON = true;
 /* b398 (practice): a region's sales to another region's warehouse; b422: from any warehouse or event to any other in the season.
@@ -3607,13 +3615,13 @@ function practiceBanner(){
   if(!bar){
     bar = document.createElement('div'); bar.id = 'practiceBar'; bar.className = 'practice-bar no-edit';
     const main = document.querySelector('main'); main.insertBefore(bar, main.firstChild);
-    document.title = '🧪 Practice — Transcendental Book Sales';
+    document.title = spaceIc() + ' ' + spaceName() + ' — Transcendental Book Sales';
   }
   const when = PRACTICE_INFO && PRACTICE_INFO.copiedAt ? new Date(PRACTICE_INFO.copiedAt).toLocaleString(LOCALE, {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}) : '';
-  bar.innerHTML = `<b>🧪 Practice space</b> — a copy of the real app to try things in, together. Nothing done here touches the real
+  bar.innerHTML = `<b>${spaceIc()} ${spaceName()} space</b> — a copy of the real app to ${TRAINEE ? 'practise in' : 'try things in'}, together. Nothing done here touches the real
     records or the spreadsheets.${when ? ` <span class="pb-when">Copied from the live app ${esc(when)}.</span>` : ''}
     <span class="pb-btns">${isUniv() ? '<button class="btn btn-sm btn-ghost" data-act="practicereset">Start over from the live app</button>' : ''}
-    <a class="btn btn-sm btn-ghost" href="${esc(practiceLink(false))}">Leave practice</a></span>`;
+    <a class="btn btn-sm btn-ghost" href="${esc(practiceLink(false))}">Leave ${spaceName().toLowerCase()}</a></span>`;
 }
 let PRACTICE_INFO = null;
 async function practiceReset(){
@@ -5147,8 +5155,8 @@ async function signedIn(resp){
     // b472: Practice Only Access, at the real app's door: a link to the practice space.
     if(r.practiceOnly){
       err.className = 'signin-note';
-      err.innerHTML = 'You have <b>Practice Only Access</b>, so you can use the practice space but not the real app. '
-        + `<a class="btn btn-primary btn-sm" href="${esc(practiceLink(true))}">Open the practice space</a>`;
+      err.innerHTML = 'You have <b>Training Only Access</b>, so you can use the training space but not the real app. '
+        + `<a class="btn btn-primary btn-sm" href="${esc(practiceLink(true))}">Open the training space</a>`;
       return;
     }
     if(r.pending || r.declined){
@@ -5263,7 +5271,7 @@ function grantStatus(g){
 /* b485 (Gita, 19 Dec: "I'd like to be able to see the 'Practice Only access' in practice."): the Practice only
    tick is offered in the practice space too, so it can be tried there. */
 const PO_TICK_PRACTICE_ON = true;   // b488 (Gita, 19 Dec 7:32 PM IST: "Everything live except reopening solved requests"): live.
-const grantLine = g => `<b>${esc(g.roleName)}</b> · ${esc(g.place)}${g.practiceOnly ? ' <span class="ppl-tag ppl-po">🧪 Practice only</span>' : ''}`;
+const grantLine = g => `<b>${esc(g.roleName)}</b> · ${esc(g.place)}${g.practiceOnly ? ' <span class="ppl-tag ppl-po">🎓 Training only</span>' : ''}`;
 
 /* None of their roles can be used yet: say so plainly, with each role and why. */
 function showNoAccess(me){
@@ -5479,7 +5487,7 @@ function drawPeople(L, keepForm){
     ${(()=>{ const n = (L.people||[]).reduce((k,p)=>k + p.grants.filter(g=>g.realable).length, 0);
       /* b489 (Gita, 19 Dec 21:34 IST): "I need a way to transform practice-only permissions to real permissions. Now
          that a batch has gone through the training, they are ready to be let into the real app." */
-      return n ? `<div class="ppl-realall"><span class="hint">${n} 🧪 Practice only role${n===1?'':'s'}. Once the training is done:</span>
+      return n ? `<div class="ppl-realall"><span class="hint">${n} 🎓 Training only role${n===1?'':'s'}. Once the training is done:</span>
         <button type="button" class="btn btn-primary btn-sm" data-ppl="realall">Let ${n===1?'it':'all '+n} into the real app</button></div>` : ''; })()}
     ${(L.people||[]).length ? L.people.map(p=>`<div class="ppl-person">
         <div class="adm-who">${who(p.name, p.email)}${NAME_EDIT_ON && L.nameEdit?`<button type="button" class="cash-mini ppl-rename" data-ppl="rename" data-email="${esc(p.email)}" data-name="${esc(p.name||'')}" title="Edit the name everyone sees for this person">✎</button>`:''}${p.owner?' <span class="ppl-tag">App Developer · permanent</span>':''}${p.email===ME.email?' <span class="ppl-tag">you</span>':''}</div>
@@ -5499,7 +5507,7 @@ function drawPeople(L, keepForm){
           <div class="field"><label>Role</label><input type="hidden" id="pplRole">${comboHTML('pplRoleC', '', 'Search roles')}</div>
           <div class="field"><label>Where</label><select id="pplPlace"></select></div>
         </div>
-        ${PRACTICE && !PO_TICK_PRACTICE_ON ? '' : `<label class="ch-tick ppl-potick"><input type="checkbox" id="pplPO"> <span><b>Practice only</b> — for trainees: this role works in the practice space only, never in the real app</span></label>`}
+        ${PRACTICE && !PO_TICK_PRACTICE_ON ? '' : `<label class="ch-tick ppl-potick"><input type="checkbox" id="pplPO"> <span><b>Training only</b> — for trainees: this role works in the training space only, never in the real app</span></label>`}
         <button type="button" class="btn btn-primary" id="pplAdd">Give this role</button>
         <div class="hint">They sign in with that Google account and land in their role. A role ends by itself when its place closes.</div>
       </div>` : ''}
@@ -5527,7 +5535,7 @@ function drawPeople(L, keepForm){
     { const rc = $('#pplRoleC'); if(rc && rc._set) rc._set($('#pplRole').value); }
     $('#pplAdd').addEventListener('click', ()=>peopleDo({action:'peopleAdd', email:$('#pplEmail').value.trim(),
       name:$('#pplName').value.trim(), role:$('#pplRole').value, placeId:$('#pplPlace').value, practiceOnly:!!($('#pplPO')||{}).checked},
-      ($('#pplPO')||{}).checked ? 'Practice-only role given' : 'Role given'));
+      ($('#pplPO')||{}).checked ? 'Training-only role given' : 'Role given'));
   }
   body.querySelectorAll('[data-ppl]').forEach(b=>b.addEventListener('click', ()=>{
     const k = b.dataset.ppl;
@@ -5538,9 +5546,9 @@ function drawPeople(L, keepForm){
     if(k==='decline') peopleDo({action:'peopleDecline', email:b.dataset.email}, 'Declined');
     if(k==='rename') askText('Display name', 'The name everyone sees for ' + (b.dataset.name || 'this person'), b.dataset.name, 'Save')
       .then(v=>{ if(v && v!==b.dataset.name) peopleDo({action:'peopleSetName', email:b.dataset.email, name:v}, 'Name changed'); });
-    if(k==='real') askSure('Let ' + b.dataset.email + ' into the real app as “' + b.dataset.what + '”? The role stops being Practice only.', 'Let in')
+    if(k==='real') askSure('Let ' + b.dataset.email + ' into the real app as “' + b.dataset.what + '”? The role stops being Training only.', 'Let in')
       .then(ok=>{ if(ok) peopleDo({action:'peopleMakeReal', id:b.dataset.id}, 'Now a real role'); });
-    if(k==='realall') askSure('Let every Practice only role listed here into the real app? Each becomes a real role, at the same place.', 'Let them in')
+    if(k==='realall') askSure('Let every Training only role listed here into the real app? Each becomes a real role, at the same place.', 'Let them in')
       .then(ok=>{ if(ok) peopleDo({action:'peopleMakeReal', all:true}, 'Let into the real app'); });
     if(k==='remove' && confirm('Remove “' + b.dataset.what + '” from ' + b.dataset.email + '?\n\nIf it is their last role, they are signed out at once.'))
       peopleDo({action:'peopleRemove', id:b.dataset.id}, 'Role removed');
@@ -6203,7 +6211,7 @@ async function helpSend(id, btn){
 /* b485 (Gita, 19 Dec: "People need to be able to re-open requests marked 'solved' if they don't think they're
    resolved."): either side of a solved call for help can re-open it, saying why if they like. It goes back to
    Active for both, and the other side is told (the reason is a message in the conversation). */
-const SUP_REOPEN_ON = PRACTICE_NEW;
+const SUP_REOPEN_ON = true;   // b495 (Gita, 20 Dec: "You can push re-open requests live"): live.
 async function helpReopen(id){
   const why = await askNote('Re-open this request', 'Why isn’t it resolved yet? (optional)'); if(why===null) return;
   try{ await post({action:'supportSet', id:String(id).replace(/^sup:/,''), status:'open', answer:why, mid:'m' + Date.now().toString(36) + Math.random().toString(36).slice(2,6), opId:newOpId()});
@@ -6417,8 +6425,11 @@ function pushBlocked(){
 function notifPrefsHTML(){
   const pr = (ME && ME.prefs) || {};
   const M = nfLetters(NOTES.at ? (NOTES.mail||'') : (pr.mail||''));
-  const P = PUSH.here ? nfLetters(NOTES.at ? (NOTES.push||'') : (pr.push||'')) : '';
-  const blocked = pushBlocked(), busy = PUSH.busy || (PUSH.here===null && !blocked);
+  /* b495 (Gita, 20 Dec: "when I press one button, only one button should be or look affected. It is this way for
+     email already. Right now, all three buttons are greying out"): Push now shows the choice at once, like Email,
+     while the phone is set up behind it; no other button greys out. If the phone refuses, the choice goes back. */
+  const P = nfLetters(pushShown());
+  const blocked = pushBlocked(), busy = PUSH.here===null && !blocked;
   const cell = (c, kind, on, label, dis) => `<button type="button" class="nt-opt nf-opt${on?' on':''}" data-nf="${kind}" data-nfc="${c}" aria-pressed="${on}"${dis?' disabled':''}>${label}</button>`;
   return `<div class="nt-sec nf-grid" role="group" aria-label="How you are notified">
       ${NF_ROWS.map(([c,l,h])=>{ const p = P.includes(c), m = M.includes(c);
@@ -6427,11 +6438,11 @@ function notifPrefsHTML(){
     </div>
     <div class="hint">Email goes to <b>${esc((pr.contact && pr.contact.email) || (ME && ME.email) || 'you')}</b> within a few minutes (change it in your Profile).
       ${blocked ? esc(blocked) : 'Push shows a message on this device (phone or computer); your Push choices apply to every device you turn it on for.'}</div>
-    ${PUSH.here && !blocked ? `<div class="nt-acts"><button type="button" class="btn btn-ghost btn-xs" id="ntPushTest"${PUSH.busy?' disabled':''}>Send a test to this device</button></div>` : ''}`;
+    ${PUSH.here && !blocked ? `<div class="nt-acts"><button type="button" class="btn btn-ghost btn-xs" id="ntPushTest"${PUSH.testing?' disabled':''}>Send a test to this device</button></div>` : ''}`;
 }
 async function nfSet(kind, c){
   const pr = (ME && ME.prefs) || {};
-  const M = new Set(nfLetters(NOTES.at ? (NOTES.mail||'') : (pr.mail||''))), P = new Set(PUSH.here ? nfLetters(NOTES.at ? (NOTES.push||'') : (pr.push||'')) : '');
+  const M = new Set(nfLetters(NOTES.at ? (NOTES.mail||'') : (pr.mail||''))), P = new Set(nfLetters(pushShown()));
   const m0 = nfJoin(M), p0 = nfJoin(P);
   if(kind==='off'){ M.delete(c); P.delete(c); }
   if(kind==='mail'){ M.has(c) ? M.delete(c) : M.add(c); }
@@ -6442,7 +6453,7 @@ async function nfSet(kind, c){
     try{ const r = await post({action:'setMyPref', key:'mail', value:m1 || null}); if(r && r.result){ ME = r.result; ME_CACHE.set(ME); } }
     catch(e){ NOTES.mail = was; notifRedraw(); toast(e.message || String(e), true); return; }
   }
-  if(p1 !== p0) await pushSet(p1);
+  if(p1 !== p0) await pushSet(p1 || '');
   else if(m1 !== m0) toast('Saved');
 }
 function notifRedraw(){
@@ -6529,8 +6540,8 @@ function pushWire(body){
 }
 /* b432: a test straight to this phone, and what the phone maker's push service answered. */
 async function pushTest(){
-  if(PUSH.busy) return;
-  PUSH.busy = true; notifRedraw();
+  if(PUSH.busy || PUSH.testing) return;
+  PUSH.testing = true; notifRedraw();
   try{
     const sub = await pushSubHere();
     if(!sub) throw new Error('This phone is not turned on. Choose Requests only or Requests and To Do first.');
@@ -6540,12 +6551,26 @@ async function pushTest(){
     else if(st.status===404 || st.status===410){ PUSH.here = false; await sub.unsubscribe().catch(()=>{}); throw new Error('The phone’s push service says this phone is no longer set up. Choose an option again.'); }
     else throw new Error('The phone’s push service did not accept it (' + (st.status||'no answer') + ').');
   }catch(e){ toast(e.message || String(e), true); }
-  finally{ PUSH.busy = false; notifRedraw(); }
+  finally{ PUSH.testing = false; notifRedraw(); }
 }
+/* b495: what the Push buttons show: the choice just pressed while the phone is still being set up, else what is saved. */
+function pushShown(){
+  if(PUSH.want != null) return PUSH.want;
+  const pr = (ME && ME.prefs) || {};
+  return PUSH.here ? (NOTES.at ? (NOTES.push||'') : (pr.push||'')) : '';
+}
+/* b495: a press while the phone is still being set up is not lost: the newest choice is applied when the last one is done. */
 async function pushSet(v){
+  PUSH.want = v || ''; notifRedraw();
   if(PUSH.busy) return;
-  PUSH.busy = true; notifRedraw();
-  try{
+  PUSH.busy = true;
+  let last = null;
+  try{ while(PUSH.want != null && PUSH.want !== last){ last = PUSH.want; await pushApply(last); } }
+  catch(e){ toast(e.message || String(e), true); }
+  finally{ PUSH.busy = false; PUSH.want = null; notifRedraw(); }
+}
+async function pushApply(v){
+  {
     if(!v){
       const sub = await pushSubHere();
       if(sub){ await post({action:'pushOff', endpoint:sub.endpoint}); await sub.unsubscribe().catch(()=>{}); }
@@ -6576,8 +6601,7 @@ async function pushSet(v){
       NOTES.push = v; PUSH.here = true;
       toast(v==='req' ? 'This phone will be notified of requests' : v==='all' ? 'This phone will be notified of requests and your To Do' : 'Saved. This device will be notified.');
     }
-  }catch(e){ toast(e.message || String(e), true); }
-  finally{ PUSH.busy = false; notifRedraw(); }
+  }
 }
 /* A tap on a notification opens the app at #bell: the bell opens. b435 (Gita: "take someone
    directly to the request"): #req=KEY opens the bell at that request, opened. */
@@ -8107,12 +8131,38 @@ const NEEDS_SERVER = 'b239';
    saved on the device, which can be older than the server now is. */
 let LIVE_BUILD = '';
 function buildNo(b){ const m = /b(\d+)/.exec(b || ''); return m ? +m[1] : 0; }
+let PAGE_NEW = { n:0, at:0, t:0, tries:0 };
+async function pageNewCheck(){
+  if(PAGE_NEW.t || PAGE_NEW.tries >= 20) return;      // a check is already waiting; or ten minutes of trying is enough
+  PAGE_NEW.tries++;
+  const wait = Math.max(0, PAGE_NEW.at + 30000 - Date.now());
+  PAGE_NEW.t = setTimeout(async ()=>{
+    PAGE_NEW.at = Date.now();
+    try{
+      // Only the start of the page, where its build number is (not the whole 2 MB) each time.
+      const r = await fetch(location.pathname, {cache:'no-store', headers:{Range:'bytes=0-320000'}});
+      const m = /id="bld"[^>]*>\s*(b\d+)/.exec(await r.text());
+      const n = m ? buildNo(m[1]) : 0, mine = buildNo(($('#bld')||{}).textContent);
+      // Newer: fetch it whole once, so the browser keeps it and the refresh opens it.
+      if(n > mine) await fetch(location.pathname, {cache:'reload'}).then(x=>x.text());
+      PAGE_NEW.n = n;
+    }catch(e){}
+    PAGE_NEW.t = 0;
+    try{ checkServerBuild(); }catch(e){}
+  }, wait);
+}
 function checkServerBuild(){
   let bar = document.getElementById('buildWarn');
   const page = ($('#bld')||{}).textContent || '';
   const server = LIVE_BUILD;
   const s = buildNo(server), p = buildNo(page);
-  const behind = s && s < buildNo(NEEDS_SERVER), stalePage = s && p && s > p;
+  const behind = s && s < buildNo(NEEDS_SERVER);
+  /* b495 (Gita, 20 Dec 10:05 AM IST: "The 'refresh to get the update' shouldn't show up until the refresh is ready.
+     I shouldn't press that button and have the same error message still be there."): the server updates a minute
+     or two before the page does, so the notice now waits until the newer page can really be fetched (the copy
+     fetched is kept by the browser, so the refresh opens it), checking again every 30 seconds until then. */
+  let stalePage = s && p && s > p;
+  if(stalePage && !behind && isAdmin() && !(PAGE_NEW.n > p)){ pageNewCheck(); stalePage = false; }
   if(!isAdmin() || !(behind || stalePage)){ if(bar) bar.remove(); return; }
   if(!bar){
     bar = document.createElement('div'); bar.id = 'buildWarn'; bar.className = 'build-warn no-edit';
@@ -8787,8 +8837,8 @@ function renderAdmin(){
         `<button class="btn" data-act="org">👥 App and Sales Support</button>`,
         ME && ME.seesPeople ? `<button class="btn" data-act="people">👥 People${ADMIN_REQUESTS?` <span class="req-badge">${ADMIN_REQUESTS} waiting</span>`:''}</button>` : '',
         // The practice space, for those Permissions give it (b332).
-        ME && PRACTICE ? `<a class="btn" href="${esc(practiceLink(false))}">🧪 Leave Practice Space</a>`
-          : ME && ME.practiceOk ? `<a class="btn" href="${esc(practiceLink(true))}" target="_blank" rel="noopener">🧪 Practice Space</a>` : '',
+        ME && PRACTICE ? `<a class="btn" href="${esc(practiceLink(false))}">${spaceIc()} Leave ${spaceName()} Space</a>`
+          : ME && ME.practiceOk ? `<a class="btn" href="${esc(practiceLink(true))}" target="_blank" rel="noopener">${spaceIc()} ${spaceName()} Space</a>` : '',
         ME ? `<button class="btn" data-act="signout">🚪 Sign Out</button>` : '']},
       // Expenses, for every link and role (b238); Finance's To do for a Finance person working in another role.
       // Track Cash for every lead: season, region, event (b319, Gita).
@@ -8821,8 +8871,8 @@ function renderAdmin(){
   cols[0].push(`<button class="btn" data-act="specreport">📊 Speciality Reports</button>`);
   cols[0].push(`<button class="btn" data-act="drivefolder">📁 Spreadsheet Links</button>`);
   // A copy of the app to try things in (b231): the practice space, or back from it.
-  if(PRACTICE || univ || (ME && ME.practiceOk)) cols[0].push(PRACTICE ? `<a class="btn" href="${esc(practiceLink(false))}">🧪 Leave Practice Space</a>`
-    : `<a class="btn" href="${esc(practiceLink(true))}" target="_blank" rel="noopener">🧪 Practice Space</a>`);
+  if(PRACTICE || univ || (ME && ME.practiceOk)) cols[0].push(PRACTICE ? `<a class="btn" href="${esc(practiceLink(false))}">${spaceIc()} Leave ${spaceName()} Space</a>`
+    : `<a class="btn" href="${esc(practiceLink(true))}" target="_blank" rel="noopener">${spaceIc()} ${spaceName()} Space</a>`);
   if(isDev()) cols[0].push(`<button class="btn" data-act="editwording">✏️ ${EDIT_WORDING?'Done Editing Wording':'Edit Wording'}</button>`);
   if(CONFIG.GOOGLE_CLIENT_ID){
     if(univ || (ME && ME.seesPeople)) cols[0].push(`<button class="btn" data-act="people">👥 People${ADMIN_REQUESTS?` <span class="req-badge">${ADMIN_REQUESTS} waiting</span>`:''}</button>`);
@@ -8989,7 +9039,7 @@ const SN_SECTIONS = [
   {key:'foot',    icon:'⬇', label:()=>'Foot of the menu (no heading)', solo:true, foot:true, acts:['signout','snpin']}
 ] : []);
 const SN_TOP_FIRST = ['top'];
-const SN_PRACTICE_SOLO = {key:'practicesolo', icon:'🧪', label:()=>'Practice', solo:true, acts:['practice']};
+const SN_PRACTICE_SOLO = {key:'practicesolo', icon:'🎓', label:()=>'Training', solo:true, acts:['practice']};   // b495: not an App Developer, so the Training space
 /* b458: the menu items hidden for now (Reorganize Menu › Hidden). */
 const menuHidden = () => { const h = STATE && STATE.menuOrder && STATE.menuOrder.hidden; return Array.isArray(h) ? h : []; };
 /* The sections and their items in the order Universal arranged them (b283,
@@ -9168,7 +9218,8 @@ function snRow(html, key){
   const inner = m[3];
   // No numbers on menu items, ever (b258, Gita's rule), until there is a to-do section for them.
   const badge = '';
-  const named = SN_ITEMS[key];
+  // b495: the side menu says Training or Practice, as the space is for this person.
+  const named = key==='practice' ? [spaceIc(), (PRACTICE ? 'Leave ' : '') + spaceName()] : SN_ITEMS[key];
   // b291 (Gita): the menu says how to stop while wording is being edited.
   const text = key==='editwording' && EDIT_WORDING ? 'Turn off Editing Wording' : named ? named[1] : inner.replace(/<[^>]+>/g,'').replace(/\s*\(\d+[^)]*\)\s*$/,'').replace(/^[^\w(]+/, '').trim();
   // A place's own actions get an icon from what they do.
@@ -9186,7 +9237,7 @@ const SN_PLACE_KEY = {eventorder:'reorderevent', seasonedit:'editplace', placeed
   seasonclose:'closeplace', seasonreopen:'closeplace', closehere:'closeplace', reopenhere:'closeplace',
   seasondel:'deleteplace', deleteregion:'deleteplace', deleteevent:'deleteplace'};
 function snKey(html){
-  if(/Practice Space/.test(html)) return 'practice';
+  if(/(Practice|Training) Space/.test(html)) return 'practice';
   let act = (html.match(/data-act="([^"]+)"/) || [])[1] || '';
   if(act==='pick') act = (html.match(/data-then="([^"]+)"/) || [])[1] || act;
   /* b304 (Gita): Change Event Order and Change Regional Order became one item,
@@ -20964,12 +21015,20 @@ function vaPlaces(kind){
    own settings (one row). Arranged, the list follows your order without the category headings; "Back to the
    original order" brings the categories back. */
 const VA_ARRANGE_ON = PRACTICE_NEW;
+/* b495 (Gita, 20 Dec: "Arrange roles needs to show me the titles that separate them so that I can properly arrange.
+   Needs to be drag+drop."): the section titles (App Development, Sales, Logistics, Finance) now stay, while
+   arranging and in the View as list; each section is put in your own order by dragging (⠿) or ↑ ↓, the same way
+   Book Order keeps its sections. A role stays in its own section. */
 const vaMyOrder = () => { const v = VA_ARRANGE_ON && ME && ME.prefs && ME.prefs.vaOrder; return Array.isArray(v) ? v : []; };
 function vaRoleItems(roles){
   const mine = vaMyOrder();
   if(!mine.length) return roleItems(roles);
   const at = r => { const i = mine.indexOf(r.role); return i < 0 ? 1000 + roleRank(r.role) : i; };
-  return roles.slice().sort((a,b)=>at(a)-at(b)).map(r=>({v:r.role, l:r.name, kind:'role'}));
+  const res = []; let buf = [];
+  const flush = () => { res.push(...buf.sort((a,b)=>at({role:a.v})-at({role:b.v}))); buf = []; };
+  // Each heading stays where it is; the roles under it go into your order.
+  roleItems(roles).forEach(x=>{ if(x.kind==='role' && x.up) buf.push(x); else { flush(); res.push(x); } });
+  flush(); return res;
 }
 async function vaSaveOrder(list){
   const v = list && list.length ? list : null;
@@ -20977,15 +21036,23 @@ async function vaSaveOrder(list){
   try{ const r = await post({action:'setMyPref', key:'vaOrder', value:v, va:null}); if(r && r.result && !VIEW_AS.get()) ME = r.result; toast(v ? 'Your order is kept' : 'Back to the original order'); }
   catch(e){ toast(e.message || String(e), true); }
 }
+function vaSetOrder(list){   // list: every role, in order; one save after the last move
+  ME.prefs = Object.assign({}, ME.prefs, {vaOrder:list}); vaArrangeDraw();
+  clearTimeout(VA.saveT); VA.saveT = setTimeout(()=>vaSaveOrder(vaMyOrder()), 900);
+}
 function vaArrangeDraw(){
   const box = $('#vaArr'); if(!box) return;
-  const list = vaRoleItems(VA.D.roles).filter(x=>x.kind!=='head');
-  box.innerHTML = `<div class="hint">Move a role with ↑ ↓. Only your own View as list changes.</div>
-    <div class="va-arr-list">${list.map((x,i)=>`<div class="va-arr-row" data-r="${esc(x.v)}"><span class="va-arr-t">${esc(x.l)}</span>
-      <button type="button" class="btn btn-ghost btn-xs" data-vamv="-1" ${i?'':'disabled'} aria-label="Up">↑</button>
-      <button type="button" class="btn btn-ghost btn-xs" data-vamv="1" ${i<list.length-1?'':'disabled'} aria-label="Down">↓</button></div>`).join('')}</div>
+  const items = vaRoleItems(VA.D.roles), groups = [];
+  items.forEach(x=>{ if(x.kind==='head') groups.push({h:x.l, rs:[]}); else { if(!groups.length || !x.up) groups.push({h:'', rs:[]}); groups[groups.length-1].rs.push(x); } });
+  box.innerHTML = `<div class="hint">Drag a role by ⠿, or use ↑ ↓, within its section. Only your own View as list changes.</div>
+    <div class="va-arr-list">${groups.map((g,gi)=>`${g.h ? `<div class="cash-sub va-arr-h">${esc(g.h)}</div>` : ''}<div class="va-arr-grp" data-g="${gi}">${g.rs.map((x,i)=>`<div class="ro-row va-arr-row" data-id="${esc(x.v)}" data-r="${esc(x.v)}">
+      <span class="ro-grip" title="Drag to move">⠿</span><span class="ro-name va-arr-t">${esc(x.l)}</span>
+      <span class="ro-btns"><button type="button" class="cash-mini" data-vamv="-1" ${i?'':'disabled'} aria-label="Up">↑</button>
+      <button type="button" class="cash-mini" data-vamv="1" ${i<g.rs.length-1?'':'disabled'} aria-label="Down">↓</button></span></div>`).join('')}</div>`).join('')}</div>
     <div class="va-arr-foot"><button type="button" class="btn btn-ghost btn-sm" id="vaArrReset" ${vaMyOrder().length?'':'disabled'}>Back to the original order</button>
       <button type="button" class="btn btn-primary btn-sm" id="vaArrDone">Done</button></div>`;
+  const all = () => [...box.querySelectorAll('.va-arr-row')].map(r=>r.dataset.r);
+  box.querySelectorAll('.va-arr-grp').forEach(g=>makeSortable(g, ()=>vaSetOrder(all())));
 }
 function vaDraw(){
   const D = VA.D, q = fold(VA.q.trim());
@@ -21009,7 +21076,7 @@ function vaDraw(){
       <div class="cash-sub">A person</div>
       <input type="search" id="vaQ" class="fin-q" placeholder="Search names, emails or roles" value="${esc(VA.q)}">
       <div class="va-list">${ppl.map(p=>`<button type="button" class="va-person" data-email="${esc(p.email)}" data-name="${esc(p.name)}">
-          <b>${esc(p.name)}</b> <span class="muted-note">${esc(p.email)}</span>${p.practiceOnly ? ' <span class="ppl-tag ppl-po">🧪 Practice only</span>' : ''}<div class="muted-note">${p.roles.map(r=>esc(typeof r==='string' ? r : (r.roleName || r.role || '') + (r.place ? ' at ' + r.place : ''))).join(' · ')}</div></button>`).join('')
+          <b>${esc(p.name)}</b> <span class="muted-note">${esc(p.email)}</span>${p.practiceOnly ? ' <span class="ppl-tag ppl-po">🎓 Training only</span>' : ''}<div class="muted-note">${p.roles.map(r=>esc(typeof r==='string' ? r : (r.roleName || r.role || '') + (r.place ? ' at ' + r.place : ''))).join(' · ')}</div></button>`).join('')
         || '<div class="cash-empty">No one matches.</div>'}</div>
     </div>
     <div class="m-foot">${VIEW_AS.get() ? '<button class="btn btn-ghost" data-act="viewstop">Stop viewing</button>' : ''}
@@ -21026,13 +21093,13 @@ function vaDraw(){
     $('#vaArrOpen').addEventListener('click', ()=>{ VA.arr = !VA.arr; arr.hidden = !VA.arr; if(VA.arr) vaArrangeDraw(); });
     arr.addEventListener('click', async e=>{
       const mv = e.target.closest('[data-vamv]');
-      if(mv){
-        const list = vaRoleItems(VA.D.roles).filter(x=>x.kind!=='head').map(x=>x.v);
-        const i = list.indexOf(mv.closest('.va-arr-row').dataset.r), j = i + Number(mv.dataset.vamv);
-        if(i < 0 || j < 0 || j >= list.length) return;
+      if(mv){   // ↑ ↓ swap with the neighbour in the same section
+        const row = mv.closest('.va-arr-row'), sib = Number(mv.dataset.vamv) < 0 ? row.previousElementSibling : row.nextElementSibling;
+        if(!sib) return;
+        const list = [...$('#vaArr').querySelectorAll('.va-arr-row')].map(r=>r.dataset.r);
+        const i = list.indexOf(row.dataset.r), j = list.indexOf(sib.dataset.r);
         [list[i], list[j]] = [list[j], list[i]];
-        ME.prefs = Object.assign({}, ME.prefs, {vaOrder:list}); vaArrangeDraw();
-        clearTimeout(VA.saveT); VA.saveT = setTimeout(()=>vaSaveOrder(vaMyOrder()), 900);   // one save after the last move
+        vaSetOrder(list);
         return;
       }
       if(e.target.closest('#vaArrReset')){ clearTimeout(VA.saveT); VA.arr = false; await vaSaveOrder(null); vaDraw(); return; }
@@ -25787,12 +25854,21 @@ function ctLev(a, b){
   return d[b.length];
 }
 // The saved contact this looks like, if it is not exactly that contact.
+/* b495 (Gita, 20 Dec: "say 'Did you mean xxxx' for contacts when the person has entered something incorrectly. If
+   it's a capitalization issue on the name (and the name is entered correctly otherwise) just automatically use the
+   capitalized name without asking."): the app's own people are looked at too, not only saved couriers and
+   receivers, and a name that differs only in capitals comes back marked caseOnly, to be put right without asking. */
+const CT_MEAN_ON = PRACTICE_NEW;   // b495: practice first
 function contactLike(name, phone){
   const n = ctKey(name), dg = ctDigits(phone), nm = String(name||'').replace(/\s+/g,' ').trim();
   if(!n && dg.length < 7) return null;
-  for(const c of contactsAll()){
+  const all = contactsAll().concat((CT_MEAN_ON ? PDIR||[] : []).map(p=>({name:String(p.name||'').replace(/\s+/g,' ').trim(), phone:p.phone||'', mail:p.mail||''})).filter(c=>c.name));
+  const fits = c => { const cd = ctDigits(c.phone); return !dg || !cd || cd===dg; };
+  if(all.some(c=>c.name===nm && fits(c))) return null;            // exactly one of them
+  const lc = nm.toLowerCase(), cased = CT_MEAN_ON && nm && all.find(c=>c.name.toLowerCase()===lc && fits(c));
+  if(cased) return Object.assign({caseOnly:true}, cased);
+  for(const c of all){
     const cn = ctKey(c.name), cd = ctDigits(c.phone);
-    if(c.name===nm && (!dg || !cd || cd===dg)) continue;          // exactly this one
     const phoneHit = dg.length >= 7 && cd===dg;
     // The same name spelt a little differently (capitals, spaces, accents, a letter or two). Not a shared
     // first name: "Radha" is not taken to mean "Radha Chandra das".
@@ -26023,12 +26099,14 @@ if(typeof MutationObserver !== 'undefined' && document.body){
 // Before saving: each name and phone typed in this window that looks like a saved one is asked about.
 async function contactCheck(scope){
   if(!CONTACTS_ON || !scope) return;
+  if(CT_MEAN_ON) await peopleDirLoad();
   const asked = new Set();
   for(const ni of [...scope.querySelectorAll('[data-ct="name"]')]){
     if(!ni.getClientRects().length) continue;                 // not showing (another courier type)
     const ph = ctPair(ni, 'phone'), name = ni.value, phone = ph ? ph.value : '';
     if(!name.trim() && !phone.trim()) continue;
     const c = contactLike(name, phone);
+    if(c && c.caseOnly){ ni.value = c.name; ni.dispatchEvent(new Event('input', {bubbles:true})); continue; }   // b495: capitals only, no question
     if(!c || asked.has(c.name + '|' + c.phone)) continue;
     asked.add(c.name + '|' + c.phone);
     if(await askSure('Did you mean ' + c.name + (c.phone ? ' and ' + c.phone : '') + '?', 'Yes, use that')){
