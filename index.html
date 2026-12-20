@@ -3282,7 +3282,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b502</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b505</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -6365,15 +6365,43 @@ function reqsDelegated(){
 /* b472 (Gita, 19 Dec 03:48 IST): "When an inventory lead records stock being sent, they get an active
    notification: 'You sent stock to RECEIVER.' When the receiver clicks 'Received', it moves to the Resolved tab."
    Built from the batches they sent (sentById); a batch that has arrived is resolved. */
+/* b505 (Gita, 20 Dec 2:02 PM IST): "I sent 5 books to vishal, I should be able to give that to someone else for
+   monitoring" and "allow me to choose. Maybe it's active for both of us." While the books are on the way, whoever
+   watches the batch can Delegate it to anyone who uses the app, and chooses whether it stays in their own Active.
+   Who watches it is the batch's monitor (from the server); before any delegation, the sender. Practice first. */
+const SHIPDEL_ON = PRACTICE_NEW;
+const shipWatchers = x => x.monitor && Array.isArray(x.monitor.ids) ? x.monitor.ids : [String(x.sentById||'').toLowerCase()];
 function sentByMe(){
   const me = String((ME && ME.email) || '').toLowerCase(); if(!me || !STATE) return [];
   const n = x => Object.values(x.manifest||{}).reduce((t,q)=>t+(Number(q)||0), 0);
-  return (STATE.shipments||[]).filter(x=>x && String(x.sentById||'').toLowerCase()===me).map(x=>{
+  return (STATE.shipments||[]).filter(x=>x && (shipWatchers(x).includes(me) || String(x.sentById||'').toLowerCase()===me
+      || (x.monitor && (x.monitor.passed||[]).includes(me)))).map(x=>{
     const to = x.toLoc || (regionById(x.toRegion)||{}).whLoc || '', who = x.receiver || locName(to) || 'the receiver', k = n(x);
-    const done = x.status==='ARRIVED';
-    return { id:x.shipId, done, at: new Date((done && x.arrivedAt) || x.createdAt || 0).getTime() || 0,
-      html:`<div class="nt-item nt-rq-done nt-sent"><span class="nt-ic" aria-hidden="true">🚚</span><span class="nt-main"><span class="nt-text">You sent stock to ${esc(who)}.</span>
-        <span class="nt-meta">${k ? k + (k===1?' book':' books') + ' · ' : ''}${esc(locName(to) || '')}${x.createdAt ? ' · ' + esc(noteWhen(new Date(x.createdAt).getTime())) : ''}${done ? ' · <span class="st-done">Received</span>' : ''}</span></span></div>` };
+    const done = x.status==='ARRIVED', m = x.monitor || null, watching = shipWatchers(x).includes(me);
+    const mineSent = String(x.sentById||'').toLowerCase()===me;
+    const nm = e => (m && m.names && m.names[e]) || 'someone';
+    // Handed on and not kept: under Delegated while the books travel, then Resolved like the rest.
+    const deleg = !watching && !!m;
+    const others = m ? m.ids.filter(e=>e!==me) : [];
+    const sentence = (mineSent ? 'You' : (x.sentBy || 'Someone')) + ' sent stock to ' + who + '.';
+    const meta = (k ? k + (k===1?' book':' books') + ' · ' : '') + (locName(to) || '') + (x.createdAt ? ' · ' + noteWhen(new Date(x.createdAt).getTime()) : '');
+    const dMeta = deleg ? 'Delegated to ' + others.map(nm).join(', ') : '';
+    const byMe = m ? (m.notes||[]).slice().reverse().find(t=>t && t.toId===me) : null;   // who handed it to me, and their note
+    const base = { id:x.shipId, done, deleg, at: new Date((done && x.arrivedAt) || x.createdAt || 0).getTime() || 0 };
+    if(!done && watching && SHIPDEL_ON){
+      const lines = Object.keys(x.manifest||{}).filter(b=>Number(x.manifest[b])>0).map(b=>((bookById(b)||{}).name || 'a title') + ' × ' + x.manifest[b]);
+      if(!mineSent && x.sentBy) lines.push('Sent by ' + x.sentBy);
+      if(byMe && byMe.by) lines.push('Delegated by ' + byMe.by + (byMe.note ? ': “' + byMe.note + '”' : ''));
+      if(others.length) lines.push('Also watching: ' + others.map(nm).join(', '));
+      base.html = `<details class="nt-grp nt-req nt-sent" data-key="shipmon:${esc(x.shipId)}"><summary><span class="nt-ic" aria-hidden="true">🚚</span><span class="nt-main"><span class="nt-text">${esc(sentence)}</span>
+        <span class="nt-meta">${esc(meta)}</span></span></summary>
+        <div class="nt-sub">${lines.map(l=>`<div class="nt-li">${esc(l)}</div>`).join('')}
+          <div class="nt-acts"><button type="button" class="btn btn-ghost btn-xs" data-act="shipdel" data-id="${esc(x.shipId)}">Delegate</button></div></div></details>`;
+      return base;
+    }
+    base.html = `<div class="nt-item nt-rq-done nt-sent"><span class="nt-ic" aria-hidden="true">🚚</span><span class="nt-main"><span class="nt-text">${esc(sentence)}</span>
+        <span class="nt-meta">${esc(meta)}${dMeta ? ' · ' + esc(dMeta) : ''}${done ? ' · <span class="st-done">Received</span>' : ''}</span></span></div>`;
+    return base;
   });
 }
 function reqTabsHTML(reqs, fresh, mode){
@@ -6384,8 +6412,8 @@ function reqTabsHTML(reqs, fresh, mode){
   const done = help ? [] : reqsAskedDone(), helpDone = hall.filter(r=>r.side!=='asker' && hrTabOf(r)==='resolved'), passed = hall.filter(r=>hrTabOf(r)==='delegated');
   // b468: stock requests and payment plans you delegated (open ones; answered ones are under Resolved).
   const rqDel = help ? [] : reqsDelegated();
-  const sent = help ? [] : sentByMe(), sentOpen = sent.filter(x=>!x.done), sentDone = sent.filter(x=>x.done);
-  const n = {active: reqs.length + sentOpen.length, resolved: done.length + helpDone.length + sentDone.length, delegated: passed.length + rqDel.length};
+  const sent = help ? [] : sentByMe(), sentOpen = sent.filter(x=>!x.done && !x.deleg), sentDone = sent.filter(x=>x.done), sentDeleg = sent.filter(x=>!x.done && x.deleg);   // b505
+  const n = {active: reqs.length + sentOpen.length, resolved: done.length + helpDone.length + sentDone.length, delegated: passed.length + rqDel.length + sentDeleg.length};
   const loading = help && tab!=='active' && supportOn() && !HELPR.data;
   const looking = '<div class="hint sp-loading"><span class="spin-d"></span> Looking…</div>';
   let list = '';
@@ -6398,7 +6426,7 @@ function reqTabsHTML(reqs, fresh, mode){
       .sort((a,b)=>b.at-a.at);
     list = rows.map(x=>x.html).join('') || (loading ? looking : '<div class="cash-empty">Nothing resolved yet.</div>');
   }else list = rqDel.map(d=>`<div class="nt-item nt-rq-done"><span class="nt-ic" aria-hidden="true">${d.icon}</span><span class="nt-main"><span class="nt-text">${esc(d.text)}</span>
-        <span class="nt-meta">${esc(d.meta)}</span></span></div>`).join('') + passed.map(r=>helpReqItemHTML(r, false, true)).join('') || (loading ? looking : '<div class="cash-empty">You have not delegated anything.</div>');
+        <span class="nt-meta">${esc(d.meta)}</span></span></div>`).join('') + sentDeleg.sort((a,b)=>b.at-a.at).map(x=>x.html).join('') + passed.map(r=>helpReqItemHTML(r, false, true)).join('') || (loading ? looking : '<div class="cash-empty">You have not delegated anything.</div>');
   return `<div class="nt-tabs" role="tablist">${RQ_TABS.map(([k,l])=>`<button type="button" role="tab" class="nt-tab${tab===k?' on':''}" data-rqtab="${k}" data-rqm="${upg?'upg':help?'help':'req'}" aria-selected="${tab===k}">${esc(l)}${n[k] && k!=='resolved'?' <span class="nt-n">'+n[k]+'</span>':''}</button>`).join('')}</div>${list}`;
 }
 /* b492 (Gita, 20 Dec 9:36 AM IST): "I should be able to add a to-do directly in notifications".
@@ -6422,7 +6450,7 @@ function bellBodyDraw(){
   const loading = !NOTES.at && !NOTES.err;
   body.innerHTML = (NOTES.err ? `<div class="err">${esc(NOTES.err)}</div>` : '') + (loading ? '<div class="hint sp-loading"><span class="spin-d"></span> Looking…</div>' :
     (alerts.length || (NOTES.lowOff||[]).length ? sec('Stock alerts', alerts.length, lowTabsHTML(alerts, fresh), '', alerts.some(n=>fresh.has(n.key))) : '')
-    + sec('Requests for you', stockRq.length + sentByMe().filter(x=>!x.done).length, reqTabsHTML(stockRq, fresh, 'req'), '', stockRq.some(n=>fresh.has(n.key)))
+    + sec('Requests for you', stockRq.length + sentByMe().filter(x=>!x.done && !x.deleg).length, reqTabsHTML(stockRq, fresh, 'req'), '', stockRq.some(n=>fresh.has(n.key)))
     + (supportOn() || helpRq.length ? sec('Help', helpRq.length, reqTabsHTML(helpRq, fresh, 'help'), '', helpRq.some(n=>fresh.has(n.key))) : '')
     + ((appUpOn() && isUniv()) || upgRq.length ? sec('App Upgrades', upgRq.length, reqTabsHTML(upgRq, fresh, 'upg'), '', upgRq.some(n=>fresh.has(n.key))) : '')
     + sec('On your To Do', todo.length, noteTodoHTML(todo, fresh), 'Your To Do is clear.', todo.some(n=>fresh.has(n.key)),
@@ -7413,13 +7441,14 @@ document.addEventListener('toggle', e=>{
 }, true);
 const helpReqsAgain = () => { if(document.querySelector('.hr-body')) helpReqsLoad(); };
 /* Pass a support request on to someone else (b455). */
-async function supportPass(n, send){
+async function supportPass(n, send, keepAsk){   // b505: keepAsk adds "Keep it in my Active too"
   await peopleDirLoad(); ppDatalist();
   const ov = document.createElement('div'); ov.className = 'overlay show sure-ov';
-  ov.innerHTML = `<div class="modal" role="dialog">${mHead('Delegate this request')}<div class="m-body">
+  ov.innerHTML = `<div class="modal" role="dialog">${mHead(n.title || 'Delegate this request')}<div class="m-body">
       <div class="hint">${esc(n.text)}</div>
       <div class="field"><label>Delegate to</label><input type="text" data-pso data-pl="ppList" autocomplete="off" maxlength="80" placeholder="Search the app’s people"></div>
       <div class="field"><label>Note for them (optional)</label><input type="text" data-psn maxlength="300"></div>
+      ${keepAsk ? '<label class="ch-tick"><input type="checkbox" data-pskeep> <span>Keep it in my Active too</span></label>' : ''}
       <div class="err" data-pserr></div></div>
     <div class="m-foot"><button class="btn btn-ghost" data-ps="0">Cancel</button><button class="btn btn-primary" data-ps="1">Delegate</button></div></div>`;
   const x = ov.querySelector('h3 .x'); if(x){ x.removeAttribute('onclick'); x.dataset.ps = '0'; }
@@ -7430,7 +7459,7 @@ async function supportPass(n, send){
     const p = pdirFind(ov.querySelector('[data-pso]').value);
     if(!p){ ov.querySelector('[data-pserr]').textContent = 'Choose someone who uses the app.'; return; }
     b.disabled = true;
-    try{ if(send) await send(p, ov.querySelector('[data-psn]').value.trim());
+    try{ if(send) await send(p, ov.querySelector('[data-psn]').value.trim(), !!(ov.querySelector('[data-pskeep]')||{}).checked);
       else await post({action:'supportSet', id:n.id, status:'passed', toPerson:p.email, answer:ov.querySelector('[data-psn]').value.trim(), opId:newOpId()});
       ov.remove(); toast('Delegated to ' + p.name); if(n.key) noteGone(n.key); if(send) notesPull(true); else helpReqsAgain(); }
     catch(err){ b.disabled = false; ov.querySelector('[data-pserr]').textContent = err.message || String(err); }
@@ -33987,6 +34016,12 @@ document.addEventListener('click',e=>{
   if(a==='streqfill' || a==='ntfill'){ const n = noteByKey(t.dataset.key); if(n) noteFill(n); return; }
   if(a==='ntdeny'){ const n = noteByKey(t.dataset.key); if(n) noteDeny(n); return; }
   if(a==='streqdel'){ const n = noteByKey(t.dataset.key); if(n) supportPass(n, p=>post({action:'stockRequestSet', id:n.id, status:'delegated', toPerson:p.email, by:myName()||meLabel(), opId:newOpId()})); return; }
+  if(a==='shipdel'){   // b505: hand on watching a batch you sent
+    const x = (STATE.shipments||[]).find(s=>s.shipId===t.dataset.id); if(!x) return;
+    const who = x.receiver || locName(x.toLoc || (regionById(x.toRegion)||{}).whLoc || '') || 'the receiver';
+    supportPass({title:'Delegate these books', text:'Books on the way to ' + who + '. The person you choose watches them until they are received.'},
+      async (p, note, keep)=>{ await post({action:'shipDelegate', shipId:x.shipId, toPerson:p.email, note, keep, opId:newOpId()}); await pull().catch(()=>{}); bellBodyDraw(); }, true);
+    return; }
   if(a==='instdel'){ const n = noteByKey(t.dataset.key); if(n) supportPass(n, p=>post({action:'instDelegate', id:n.id, contactId:p.email, opId:newOpId()})); return; }
   if(a==='ntpass'){ const n = noteByKey(t.dataset.key); if(n) supportPass(n); return; }
   if(a==='ntrecv'){ const n = noteByKey(t.dataset.key); if(n) receiveAsReceiver(n); return; }

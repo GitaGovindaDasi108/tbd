@@ -373,6 +373,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   const REGSELL_ON = true;
   /* b492 (Gita, 20 Dec): Build Notes, the App Developers' own list of what to build next. Practice first. */
   const BNOTE_ON = !!practice;
+  /* b505 (Gita, 20 Dec): delegate watching a batch you sent. Practice first. */
+  const SHIPDEL_ON = !!practice;
   const regSellOk = () => REGSELL_ON;
   const AUTO_ACTS = /^(sell|sellMulti|editSale|editBundle|deleteSale|markPaid|markBundlePaid|deliver|deliverPreorder|fulfilRemote|transferMulti|transferBulk|adjustStockBulk|setStockBulk|closeCount|reconSave\w*|reconAnswer|reconFlag|mismatchAnswer|cashHandover\w*|handover\w*|stockRequestSet|receiveShipment|instPay|instSet|undoActivity|undoActivityPart)$/;
   function autoShut(kind, id, season) {
@@ -627,6 +629,14 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       const pick = directory().find(d => d.email === String(p.contactId).toLowerCase());
       if (!pick) return reply({ ok: false, error: 'Choose the local contact from the app\u2019s people.' });
       p.contactId = pick.email; p.contact = pick.name;
+      e = { postData: { contents: JSON.stringify(p) } };
+    }
+    if (action === 'shipDelegate') {
+      if (!SHIPDEL_ON || isTrainee(me)) return reply({ ok: false, error: 'Delegating a batch you sent is in the practice app for now.' });
+      if (linkKey) return reply({ ok: false, error: 'Sign in to delegate.' });
+      const pick = directory().find(d => d.email === String(p.toPerson || '').toLowerCase());
+      if (!pick) return reply({ ok: false, error: 'Choose someone who uses the app.' });
+      p.toPerson = pick.email; p.toName = pick.name;
       e = { postData: { contents: JSON.stringify(p) } };
     }
     // b468: delegating a stock request or a payment plan: only to someone who uses the app.
