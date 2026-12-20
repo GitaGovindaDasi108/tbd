@@ -65,9 +65,14 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   t.push(['Poland is not', !(await notes(PL)).some(n => n.key === 'stk:q1')]);
   r = await E({ action: 'stockRequestSet', id: 'q1', status: 'sent' });
   t.push(['the place that asked cannot mark it sent (' + (r.error || '') + ')', !r.ok]);
-  const before = writes;
+  // b517: a look keeps its answer in one row per person (so a server woken from sleep reads 1 row, not ~2,000);
+  // looking again with nothing changed writes nothing.
+  let before = writes;
   await notes(R); await notes(E);
-  t.push(['looking at notifications writes nothing (' + (writes - before) + ')', writes === before]);
+  t.push(['looking at notifications keeps at most one row a person (' + (writes - before) + ')', writes - before <= 2]);
+  before = writes;
+  await notes(R); await notes(E);
+  t.push(['looking again writes nothing (' + (writes - before) + ')', writes === before]);
 
   // Pre-orders: Regional Leads and up may ask another region.
   r = await E({ action: 'sell', saleId: 'p1', location: 'ev_rome', bookId: book, isPreorder: true, name: 'Lucia', fulfilBy: 'rg_pl', legs: [{ type: 'Cash', cur: 'EUR', amt: 10 }], override: true });

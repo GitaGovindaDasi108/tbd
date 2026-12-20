@@ -56,7 +56,8 @@ export function makeSqlStore(exec) {
   function nextSeq(tb) { return tb.seqs.length ? tb.seqs[tb.seqs.length - 1] + 1 : 1; }
 
   const store = {
-    has: t => !!load(t),
+    // b517: asking whether a table exists reads its one line in tbl, not the whole table (each server wake-up asked about _meta).
+    has: t => !!(cache[t] || exec('SELECT 1 AS x FROM tbl WHERE name = ?', t).length),
     read: t => { const tb = load(t); return { cols: tb.cols.slice(), rows: tb.rows.map(copy) }; },
     create: (t, cols) => {
       exec('INSERT OR REPLACE INTO tbl (name, cols) VALUES (?, ?)', t, JSON.stringify(cols));
