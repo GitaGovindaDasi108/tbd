@@ -341,7 +341,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
      the owner's app needs a signed-in admin's session. */
   const reply = o => JSON.stringify(o);
   async function request(e) {
-    VIEW = null; LAST_ACT = ''; LAST_TRAINEE = false;
+    VIEW = null; LAST_ACT = ''; LAST_TRAINEE = false; TRAIN = false;
     // b502: the one-time repair runs on the first request after this deploy, not an hour later.
     if (!REOPEN_FIXED) { REOPEN_FIXED = true; try { app.sheetMemoClear_(); app.setSeasonContext_(''); app.reopenParentsFix_(); } catch (err) { console.log('reopenParentsFix_: ' + err); } }
     try {
@@ -364,7 +364,9 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   let LAST_TRAINEE = false;
   /* b488 (Gita, 19 Dec 21:19 IST): "App developer still needs the practice space where they are testing features.
      Everyone else's practice space should be like the trainee space." So everyone but the owner and App Developers. */
-  const isTrainee = me => !!practice && !!me && !auth.isDev(me);
+  /* b505 (Gita, 20 Dec): an App Developer who switched the practice space to 🎓 Training ("tr") is a trainee there. */
+  let TRAIN = false;
+  const isTrainee = me => !!practice && !!me && (TRAIN || !auth.isDev(me));
   /* b470 (Gita 19 Dec): "Once an event has zero stock, all payments are reconciled, and all to-dos are gone, it can
      automatically close." Checked only for the events an action just touched, so nothing is read otherwise; a close
      is an ordinary Close (in the Activity Log, undoable), made by "The app". */
@@ -374,6 +376,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   const REGSELL_ON = true;
   /* b492 (Gita, 20 Dec): Build Notes, the App Developers' own list of what to build next. Practice first. */
   const BNOTE_ON = !!practice;
+  /* b505 (Gita, 20 Dec): delegate watching a batch you sent. Practice first. */
+  const SHIPDEL_ON = !!practice;
   const regSellOk = () => REGSELL_ON;
   /* b500: a Solo copy leaves the server with customers' and team members' names, phones and emails swapped for
      stand-ins (solohide.js), so a phone never holds anyone's contact details. */
@@ -545,6 +549,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       return reply({ ok: true, result: SOLO_HIDE ? soloHide(copy, me) : copy });
     }
     // View as someone else (practice only, Universal only).
+    TRAIN = !!(practice && me && p.tr && realAuth.isDev(me));
     if (me && p.va && typeof p.va === 'object') me = viewAs(me, p.va);
     LAST_TRAINEE = isTrainee(me);
     // The people Universal may view the app as (practice only).
@@ -655,6 +660,14 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       p.contactId = pick.email; p.contact = pick.name;
       e = { postData: { contents: JSON.stringify(p) } };
     }
+    if (action === 'shipDelegate') {
+      if (!SHIPDEL_ON || isTrainee(me)) return reply({ ok: false, error: 'Delegating a batch you sent is in the practice app for now.' });
+      if (linkKey) return reply({ ok: false, error: 'Sign in to delegate.' });
+      const pick = directory().find(d => d.email === String(p.toPerson || '').toLowerCase());
+      if (!pick) return reply({ ok: false, error: 'Choose someone who uses the app.' });
+      p.toPerson = pick.email; p.toName = pick.name;
+      e = { postData: { contents: JSON.stringify(p) } };
+    }
     // b468: delegating a stock request or a payment plan: only to someone who uses the app.
     if (((action === 'stockRequestSet' && p.status === 'delegated') || action === 'instDelegate') && !linkKey) {
       const k = action === 'instDelegate' ? 'contactId' : 'toPerson';
@@ -675,6 +688,9 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     const NOTARR_ON = true;
     if (action === 'sendShipment' && p.fromAdd && !practice && !NOTARR_ON)
       return reply({ ok: false, error: 'Not Arrived Yet is in the practice app for now.' });
+    // b508: choosing the right contact pairing is practice first.
+    const CT_PICK_ON = !!practice;
+    if (action === 'ctPair' && !CT_PICK_ON) return reply({ ok: false, error: 'Choosing the right contact is in the practice app for now.' });
     // b492: Build Notes are changed by App Developers only, signed in (never a link).
     if (action === 'buildNoteSave') {
       if (!BNOTE_ON) return reply({ ok: false, error: 'Build Notes are in the practice app for now.' });

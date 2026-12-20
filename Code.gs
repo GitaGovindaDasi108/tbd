@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b505';
+var SERVER_BUILD = 'b508';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1212,10 +1212,12 @@ function handle(e) {
         case 'stockRequest':     result = doStockRequest(params, who); break;
         case 'stockRequestSet':  result = doStockRequestSet(params, who); break;
         case 'instDelegate':     result = doInstDelegate(params, who); break;
+        case 'shipDelegate':     result = doShipDelegate(params, who); break;
         case 'supportRequest':   result = doSupportRequest(params, who); break;
         case 'supportSet':       result = doSupportSet(params, who); break;
         case 'supportMsg':       result = doSupportMsg(params, who); break;
         case 'buildNoteSave':    result = doBuildNoteSave(params, who); break;
+        case 'ctPair':           result = doCtPair(params); break;
         case 'instSet':          result = doInstSet(params, who); break;
         case 'fulfilRemote':     result = doFulfilRemote(params, who); break;
         case 'transferExternal':  doTransferExternal(params);  break;
@@ -3615,7 +3617,9 @@ var SELLER_ACTIONS = {
   // Requests for more stock, up the hierarchy only (b382, checked inside).
   stockRequest:1, stockRequestSet:1,
   // Installments and payment reminders on a sale still owed (b455, checked inside).
-  instSet:1
+  instSet:1,
+  // b508: choosing the right contact pairing when a name and number clash (anyone who meets the question).
+  ctPair:1
 };
 var COORD_EXTRA = {
   // Set Opening Stock (b376), at their own places; checked in assertAllowed_.
@@ -3787,7 +3791,7 @@ var APP_DEV_ONLY = { saveLabel: 1, setMenuOrder: 1,
 /* The Inventory role (b360, Gita: "Inventory team can enter the books to be
    transferred back to the warehouse. In fact, they won't be able to see the
    money"): its region's books only. No selling, no money. */
-var INVENTORY_ACTIONS = { getState:1, ping:1, transferBulk:1, transferMulti:1, receiveShipment:1, saveHolder:1,
+var INVENTORY_ACTIONS = { getState:1, ping:1, transferBulk:1, transferMulti:1, receiveShipment:1, saveHolder:1, ctPair:1,
   closeCount:1, reconFix:1, reconNote:1,
   // Set Opening Stock (b376): the numbers on the Stock Report, never the shelf.
   openStock:1,
@@ -3816,6 +3820,7 @@ function assertAllowed_(who, action, params) {
   // b455: anyone signed in may ask for support, and answer what was asked of them (checked inside).
   if ((action === 'supportRequest' || action === 'supportSet' || action === 'supportMsg') && _meEmail) return;
   if (action === 'instDelegate' && _meEmail) return;   // b468: the contact hands the plan on (checked inside)
+  if (action === 'shipDelegate' && _meEmail) return;   // b505: whoever watches a batch hands it on (checked inside)
   if (who.inventory && !INVENTORY_ACTIONS[action] && !(who.logistics && LOGISTICS_ACTIONS[action]))
     throw new Error(who.invLead ? 'The Regional Inventory Lead role looks after the books only.' : who.logistics ? 'The Logistics role looks after the books only.' : 'The Inventory role looks after the books only.');
   if (who.role === 'admin') {
@@ -4811,6 +4816,7 @@ function shipmentsAll_() {
                receiver: String(x.receiver || ''), receiverPhone: String(x.receiverPhone || ''),
                receiverId: String(x.receiverId || '').toLowerCase(),          // b455: the receiver's sign-in, when picked from the app's people
                sentBy: String(x.sentBy || ''), sentById: String(x.sentById || '').toLowerCase(),
+               monitor: shipMonitor_(x),                                     // b505: who watches it now, once delegated
                boxes: bcList_(x.boxes),
                swb: truthyCell_(x.swb), dropHd: bcList_(x.dropHd),   // b462
                fromAdd: String(x.fromAdd || '') };                     // b494: Not Arrived Yet, from this Add Stock entry
@@ -5691,6 +5697,7 @@ function readState() {
     qrOrder: qrOrderAll_(),
     openStock: openStockAll_(),
     stockMarks: stockMarksAll_(),   // b413
+    ctPairs: ctPairsAll_(),   // b508
     payTypes: tourPayTypes_(),
     closeDrafts: closeDrafts_(),
     rates: (function () { var r = getRates_();
@@ -9981,6 +9988,29 @@ function openStockAll_() {
   });
   return out;
 }
+/* Contact pairings (b508, practice; Gita, 20 Dec: "if this happens again, and there are two numbers with two
+   separate names, please build something where you can choose what is correct. ... the newest pairing should not
+   always win."). When a typed name and number clash with a saved contact, the person chooses which pairing is right;
+   that choice is one _meta row, "ctPair:<last 8 digits>" = {n, p}, and from then on it beats every typed pairing for
+   that number and that name, for everyone. A Profile in the app still beats it (the client applies that). */
+function ctPairsAll_() {
+  var out = [];
+  objectsOf_('_meta').forEach(function (r) {
+    var k = String(r.key || ''); if (k.indexOf('ctPair:') !== 0) return;
+    var v; try { v = JSON.parse(String(r.value || '')); } catch (e) { return; }
+    if (v && v.n && v.p) out.push({ n: String(v.n), p: String(v.p), t: String(v.t || '') });
+  });
+  return out;
+}
+function doCtPair(p) {
+  var name = String(p.name || '').replace(/\s+/g, ' ').trim().slice(0, 80), phone = String(p.phone || '').trim().slice(0, 30);
+  var dg = phone.replace(/\D/g, '').slice(-8);
+  if (!name || dg.length < 7) throw new Error('A name and a phone number are needed.');
+  var key = 'ctPair:' + dg, old = String(getMeta_(key, ''));
+  try { var o = JSON.parse(old || '{}'); if (o && o.n === name && o.p === phone) return 'same'; } catch (e) {}   // the same: write nothing
+  setMeta_(key, JSON.stringify({ n: name, p: phone, t: new Date().toISOString() }));
+  markDirtyAll_();
+}
 /* Stock Markers (b413, practice; Gita, 13 Dec: "Set opening stock should be 'Set Stock Marker'. I
    should be able to set multiple markers and name them. Opening stock for Delhi, Stock for Delhi
    day 2, Day 3"). The opening one stays in "openStk:<place>" (id 'open'); each other marker is one
@@ -11930,6 +11960,14 @@ function describe_(action, p, result, moves, who) {
       if (dr.location) locs[String(dr.location)] = 1;
       break;
     }
+    case 'shipDelegate': {
+      var sx = shipmentById_(String(p.shipId || '')) || {}, sm = shipMonitor_(sx) || { notes: [] }, sn = sm.notes[sm.notes.length - 1] || {};
+      d = { text: 'Delegated watching the books sent to ' + (sx.receiver || locLabel_(sx.toLoc || '') || 'the receiver') + ' to ' + (p.toName || 'someone') +
+                  (sn.keep ? ' (still watching it too)' : '') + (sn.note ? ': “' + sn.note.slice(0, 120) + '”' : ''), undo: null };
+      if (sx.toLoc) locs[String(sx.toLoc)] = 1;
+      if (sx.toRegion) regions[String(sx.toRegion)] = 1;
+      break;
+    }
     case 'instSet': {
       var ir = instRows_(p.id)[0] || {};
       d = { text: (p.stopped ? 'Stopped the payment reminders for ' : 'Set the payment plan for ') + (ir.bookId ? bookName_(String(ir.bookId)) : 'a sale') + (ir.name ? ' for ' + ir.name : '') +
@@ -12124,6 +12162,7 @@ function describe_(action, p, result, moves, who) {
     case 'orgSave':      d = { text: 'Changed the org chart' }; break;
     case 'qrSave':       d = { text: 'Changed a payment QR' }; break;
     case 'qrOrder':      d = { text: 'Changed the order of the payment QRs' }; break;
+    case 'ctPair':       if (result === 'same') return null; d = { text: 'Chose the right contact: ' + String(p.name || '').replace(/\s+/g, ' ').trim().slice(0, 80) + ' with ' + String(p.phone || '').trim().slice(0, 30) }; break;
     case 'openStock':    d = { text: (p.remove ? 'Took away the stock marker “' + String(p.name || '') + '” for ' : p.mark && p.mark !== 'open' ? 'Set the stock marker “' + String(p.name || '') + '” for ' : 'Set the opening stock for ') + openStockPlaceName_(p.place) }; break;
     case 'setKey': case 'sellerLink': d = { text: 'Changed a share link' }; break;
     case 'setDriveFolder': case 'setSeasonFolder': d = { text: 'Changed where the spreadsheets are filed' }; break;
@@ -13217,6 +13256,43 @@ function doInstDelegate(p, who) {
   dbUpdate_('_instplans', firstOnly_({ id: pl.id }), { contactId: to, contact: String(p.contact || '').slice(0, 80), passedBy: pb.join(',').slice(0, 500) });
   markDirty_(pl.location);
   return pl.id;
+}
+/* b505 (Gita, 20 Dec 2:02 PM IST): "For tasks I create by doing an operation in the app, I should be able to
+   delegate that task to someone else ... I sent 5 books to Vishal, I should be able to give that to someone
+   else for monitoring." and "allow me to choose. Maybe it's active for both of us." The sender's "You sent
+   stock to …" item can be delegated to anyone who uses the app; the one who delegates chooses whether it
+   stays in their Active too. Kept in one cell of the batch's own row (one row written). Practice first. */
+function shipMonitor_(x) {
+  var m = x && x.monitor && typeof x.monitor === 'object' ? x.monitor : null;
+  if (!m) try { m = JSON.parse(String((x && x.monitor) || '')); } catch (e) { m = null; }
+  if (!m || !Array.isArray(m.ids)) return null;
+  return { ids: m.ids.map(function (e) { return String(e || '').toLowerCase(); }).filter(Boolean),
+           names: (m.names && typeof m.names === 'object') ? m.names : {},
+           passed: (Array.isArray(m.passed) ? m.passed : []).map(function (e) { return String(e || '').toLowerCase(); }).filter(Boolean),
+           notes: Array.isArray(m.notes) ? m.notes.slice(-10) : [] };
+}
+function doShipDelegate(p, who) {
+  var x = shipmentById_(String(p.shipId || p.id || ''));
+  if (!x) throw new Error('That batch is no longer in the app.');
+  if (x.status === 'ARRIVED') throw new Error('Those books have already been received.');
+  var me = String(_meEmail || '').toLowerCase();
+  var m = shipMonitor_(x) || { ids: [String(x.sentById || '').toLowerCase()].filter(Boolean), names: {}, passed: [], notes: [] };
+  if (!m.names[String(x.sentById || '').toLowerCase()] && x.sentBy) m.names[String(x.sentById).toLowerCase()] = String(x.sentBy);
+  if (!(who && who.role === 'admin') && m.ids.indexOf(me) < 0) throw new Error('Only someone watching this batch can delegate it.');
+  var to = String(p.toPerson || '').toLowerCase();
+  if (!to || !/^[^@\s]+@[^@\s]+$/.test(to)) throw new Error('Choose someone who uses the app.');
+  if (m.ids.indexOf(to) >= 0) throw new Error('They are already watching this batch.');
+  var keep = p.keep === true || p.keep === 'true';
+  if (!keep) m.ids = m.ids.filter(function (e) { return e !== me; });
+  m.ids.push(to);
+  m.names[to] = String(p.toName || '').slice(0, 80);
+  if (me && !m.names[me]) m.names[me] = String(_cashBy || '').slice(0, 80);
+  if (!keep && me && m.passed.indexOf(me) < 0) m.passed.push(me);
+  if (keep) m.passed = m.passed.filter(function (e) { return e !== me; });
+  m.notes.push({ by: String(_cashBy || '').slice(0, 60), to: m.names[to], toId: to, note: String(p.note || '').trim().slice(0, 300), at: Date.now(), keep: keep });
+  dbAddCols_('_shipments', ['monitor']);
+  dbUpdate_('_shipments', firstOnly_({ shipId: x.shipId }), { monitor: JSON.stringify(m) });
+  return x.shipId;
 }
 /* Which payment is due on a day: the latest date passed, and what should be left after it. */
 function instStep_(pl, owed, today) {
