@@ -695,10 +695,10 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     const CT_PICK_ON = !!practice;
     if (action === 'ctPair' && !CT_PICK_ON) return reply({ ok: false, error: 'Choosing the right contact is in the practice app for now.' });
     // b510: App Development › Saved Contacts: App Developers only, signed in, practice first (not in Training).
-    const CT_FIX_ON = !!practice;
+    const CT_FIX_ON = true;   // b512: live (Gita, 20 Dec 8:55 PM IST)
     if (action === 'ctFix') {
-      if (!CT_FIX_ON || isTrainee(me)) return reply({ ok: false, error: 'Saved Contacts is in the practice app for now.' });
-      if (linkKey || !me || !auth.isDev(me)) return reply({ ok: false, error: 'Saved Contacts is for App Developers only.' });
+      if (!CT_FIX_ON) return reply({ ok: false, error: 'Saved Contacts is in the practice app for now.' });
+      if (linkKey || !me || !realAuth.isDev(me)) return reply({ ok: false, error: 'Saved Contacts is for App Developers only.' });
     }
     // b492: Build Notes are changed by App Developers only, signed in (never a link).
     if (action === 'buildNoteSave') {
