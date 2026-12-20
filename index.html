@@ -6553,7 +6553,7 @@ function sentByMe(){
   const n = x => Object.values(x.manifest||{}).reduce((t,q)=>t+(Number(q)||0), 0);
   return (STATE.shipments||[]).filter(x=>x && (shipWatchers(x).includes(me) || String(x.sentById||'').toLowerCase()===me
       || (x.monitor && (x.monitor.passed||[]).includes(me)))).map(x=>{
-    const to = x.toLoc || (regionById(x.toRegion)||{}).whLoc || '', who = x.receiver || locName(to) || 'the receiver', k = n(x);
+    const to = x.toLoc || (regionById(x.toRegion)||{}).whLoc || '', who = ctShown(x.receiver, x.receiverPhone) || locName(to) || 'the receiver', k = n(x);
     const done = x.status==='ARRIVED', m = x.monitor || null, watching = shipWatchers(x).includes(me);
     const mineSent = String(x.sentById||'').toLowerCase()===me;
     const nm = e => (m && m.names && m.names[e]) || 'someone';
@@ -12289,13 +12289,15 @@ function renderBottom(){
   /* b464 (Gita, 18 Dec): "Books in transit should show up just after the sales log in the portal." Where there
      is a Sales Log (a region or an event), the panel sits right under it; elsewhere it stays in the row below. */
   try{ const tp = $('#transitPanel'), logSec = document.querySelector('#regionCols .log-col > section[data-fold="log"]'), sp = $('#salesPortal');
+    const atHQ = !!(HQ_TRANSIT_ON && sp && sp.classList.contains('hq-wh'));   // b514: placed by hqSummaryOrder, under the To Do Summary
     const underLog = !!(XF2_ON && tp && logSec && logSec.after && CUR_LEVEL!=='season' && !(sp && sp.classList.contains('hq-wh')));
+    if(tp && !atHQ && tp.parentElement && tp.parentElement.id==='summaryFlow'){ const hp = $('#handPanel'); if(hp && hp.before) hp.before(tp); }
     /* b469 (Gita, 18 Dec): "At the regional level, books in transit should be at the top, even above sales log." */
     const above = underLog && CUR_LEVEL==='region';
     if(above && tp.nextElementSibling!==logSec) logSec.before(tp);
     else if(underLog && !above && tp.previousElementSibling!==logSec) logSec.after(tp);
-    else if(tp && !underLog && tp.dataset && tp.dataset.under){ const hp = $('#handPanel'); if(hp && hp.before) hp.before(tp); }
-    if(tp && tp.dataset) tp.dataset.under = underLog ? '1' : '';
+    else if(tp && !underLog && !atHQ && tp.dataset && tp.dataset.under){ const hp = $('#handPanel'); if(hp && hp.before) hp.before(tp); }
+    if(tp && tp.dataset) tp.dataset.under = (underLog || atHQ) ? '1' : '';
     const lc = logSec && logSec.parentElement; if(lc && lc.classList) lc.classList.toggle('has-transit', underLog && road.length > 0); }catch(e){}
   $('#transitPanel').style.display = road.length?'':'none';
   $('#transitPanel [data-act="transitrep"]').hidden = !TRANSIT_REP_ON;
@@ -12430,6 +12432,7 @@ const WO_XFER_ON = true;     // b462: ⇄ Transfer Stock on Global Level's Wareh
 /* b396 (Gita, 13 Dec): Global Level's To Do Summary is live: everything still
    up in the air across the whole system. The Sales Portal stays as it is. */
 const HQ_TODO_ON = true;
+const HQ_TRANSIT_ON = true;   // b514: live (a fix: Global Level's Books in Transit was hidden)
 /* Gita (2 Nov): "Warehouse needs to be the first item in the portal, then
    distribution, then to-do"; at Global Level it reads "Warehouse Overview". The
    rest keep their order after them. */
@@ -12439,7 +12442,10 @@ function hqSummaryOrder(){
   const inv = document.querySelector('section.panel[data-fold="inventory"]');
   if(inv) inv.classList.add('hq-inv');
   const wp = $('#hqWhPanel'); if(wp) wp.style.display = 'none';      // b477: the warehouse once (Gita)
-  const want = [inv, $('#hqTodoPanel'), $('#hqTitlePanel'), sec('#hqCollBy'), sec('#hqPayBody'), sec('#hqSalesBy')].filter(Boolean);
+  /* b514 (Gita, 20 Dec, Build Notes: "There is an issue with seeing books in transit at the global level"): since b477
+     hid Global Level's Sales Portal, the Books in Transit cards went with it, so a batch coming to Global Level could not
+     be seen or received there (the To Do Summary's "Global Level · Go ›" led nowhere). They sit under the To Do Summary. */
+  const want = [inv, $('#hqTodoPanel'), HQ_TRANSIT_ON ? $('#transitPanel') : null, $('#hqTitlePanel'), sec('#hqCollBy'), sec('#hqPayBody'), sec('#hqSalesBy')].filter(Boolean);
   if(want.every((el,i)=>flow.children[i]===el)) return;
   want.slice().reverse().forEach(el=>flow.prepend(el));
   const h = $('#hqWhPanel > h2'); if(h && h.firstChild && h.firstChild.nodeType===3) h.firstChild.textContent = 'Warehouse Overview ';
@@ -26342,6 +26348,21 @@ function contactsOne(S, loginOf){
   raw.forEach(c=>{ const k = ctKey(c.name); if((c.phone && !CT_PICK_ON) || names.has(k)) return; names.add(k); out.push({name:c.name, phone:'', mail:c.mail}); });
   return out;
 }
+/* b514 (Gita, 20 Dec, Build Notes: "Anmol store is listed as receiver for delhi shipment. So is danvir prabhu. There is
+   only one, it's danvir."): the Harper Collins batch to Global Level was typed with the receiver "Anmol Store" and
+   Danvir Nitai Prabhu's number. A number belongs to one person (b506), so a batch's receiver is shown as whoever that
+   number belongs to, on its card, in its 📋 report and in Saved Contacts (where it was listed under both). Nothing stored
+   is rewritten (no Cloudflare rows); with no number, the typed name is shown as before. */
+const CT_SHOWN_ON = true;   // b514: live (a fix)
+let CT_SHOWN_MEMO = null;
+function ctShown(name, phone){
+  name = String(name||''); if(!CT_SHOWN_ON || !CT_ONE_ON || !CONTACTS_ON) return name;
+  const d = ctDigits(phone); if(d.length < 7) return name;
+  if(!CT_SHOWN_MEMO || CT_SHOWN_MEMO.s !== STATE || CT_SHOWN_MEMO.d !== PDIR){
+    const by = new Map(); try{ contactsAll().forEach(c=>{ const k = ctDigits(c.phone); if(k.length >= 7 && !by.has(k)) by.set(k, c.name); }); }catch(e){}
+    CT_SHOWN_MEMO = {s:STATE, d:PDIR, by}; }
+  return CT_SHOWN_MEMO.by.get(d) || name;
+}
 /* ---- Saved Contacts (b510, practice; Gita, 20 Dec: "Is there somewhere where app developer can see/edit/modify saved
    contacts?") ----
    App Development › 📇 Saved Contacts lists the devotees typed into the app (couriers, receivers, sub-warehouse
@@ -26373,7 +26394,8 @@ function ctaRegionGo(regionId){
 function ctAdminList(){
   const S = STATE || {}, dir = PDIR || [];
   const inApp = c => { const k = pdirKey(c.name), ph = phoneKey(c.phone); return dir.some(p=>pdirKey(p.name)===k || (ph.length >= 7 && phoneKey(p.phone)===ph)); };
-  const uses = c => { const k = ctKey(c.name), d = ctDigits(c.phone), hit = (n, ph) => n && (ctKey(n)===k || (d.length >= 7 && ctDigits(ph)===d));
+  // b514: a batch with a number counts for whoever that number belongs to, not also for the name typed beside it.
+  const uses = c => { const k = ctKey(c.name), d = ctDigits(c.phone), hit = (n, ph) => n && (CT_SHOWN_ON && ctDigits(ph).length >= 7 ? ctKey(ctShown(n, ph))===k : (ctKey(n)===k || (d.length >= 7 && ctDigits(ph)===d)));
     const out = [];
     (S.shipments||[]).slice().sort((a,b)=>ctTs(b.createdAt)-ctTs(a.createdAt)).forEach(x=>{
       const go = goToShipHTML(x).replace('btn-sm', 'btn-xs'), lbl = shipLabel(x) + (x.createdAt ? ' · ' + ctaWhen(x.createdAt) : '');
@@ -30870,7 +30892,7 @@ function shipCardHTML(x, incoming, readOnly, part){
         shipSentTotal(x)>shipTotal(x) ? ` <span class="sh-of">of ${shipSentTotal(x)}</span>` : ''}</span><span class="sh-car" aria-hidden="true">▸</span></summary>
     <div class="sh-route sh-in">${esc(shipLabel(x))}</div>
     ${x.mode==='shipping' && x.tracking ? `<div class="sh-who">${esc(shipWho(x))}</div>` : ''}
-    ${x.receiver || x.receiverPhone ? `<div class="sh-who">Receiving: ${esc(x.receiver||'')}${x.receiverPhone ? ` <span class="sh-ph">${waLink(x.receiverPhone)}</span>` : ''}</div>` : ''}
+    ${x.receiver || x.receiverPhone ? `<div class="sh-who">Receiving: ${esc(ctShown(x.receiver, x.receiverPhone))}${x.receiverPhone ? ` <span class="sh-ph">${waLink(x.receiverPhone)}</span>` : ''}</div>` : ''}
     ${shipBoxesHTML(x)}
     ${x.trackingUrl?`<div class="sh-who"><a href="${esc(x.trackingUrl)}" target="_blank" rel="noopener">Track it</a></div>`:''}
     <div class="sh-meta">${eta?`Expected ${esc(eta)}`:'No arrival date yet'}
@@ -30899,7 +30921,7 @@ function shipPartCardHTML(x, incoming, readOnly, p){
   if(readOnly) incoming = false;
   const key = x.shipId + ':' + p.id, n = shipPartN(p), i = shipPartList(x).indexOf(p) + 1, of = shipPartList(x).length;
   const eta = x.eta ? new Date(x.eta).toLocaleDateString(LOCALE,{day:'numeric',month:'short'}) : '';
-  const rcv = p.receiver || x.receiver, rcvPh = p.receiver ? p.receiverPhone : x.receiverPhone;
+  const rcvPh = p.receiver ? p.receiverPhone : x.receiverPhone, rcv = ctShown(p.receiver || x.receiver, rcvPh);
   return `<details class="sh-card sh-line sh-pcard" data-sh="${esc(key)}"${SH_OPEN.has(key)?' open':''}>
     <summary class="sh-sum"><span class="sh-nm">${esc(p.carrier)}</span>${p.phone?`<span class="sh-ph">${waLink(p.phone)}</span>`:''}
       <span class="sh-count">${n} book${n===1?'':'s'}</span><span class="sh-car" aria-hidden="true">▸</span></summary>
@@ -30969,7 +30991,7 @@ async function shipPartArrive(id, partId, box){
   const n = items.reduce((t,i)=>t+i.qty,0);
   const toLoc = shipLandsAt(x);
   // b462: batches into sub-warehouses: this courier's books go to their receiver's sub-warehouse (the server finds or makes it).
-  const swRcv = x.swb ? (p.receiver || x.receiver || '') : '';
+  const swRcv = x.swb ? ctShown(p.receiver || x.receiver || '', p.receiver ? p.receiverPhone : x.receiverPhone) : '';
   const there = swRcv ? 'a sub-warehouse kept by ' + swRcv : locName(toLoc);
   if(!await askSure(n ? `${p.carrier} arrived with ${n} book${n===1?'':'s'}? They will be added at ${there}.`
                       : `Mark ${p.carrier} as arrived? Their books have already been received.`, 'Yes, arrived')){
@@ -31333,7 +31355,7 @@ function transitReport(list, pick, part){
     L.push('', '*' + (x.carrier || (x.mode==='shipping' ? (courierName(x.trackingUrl) || 'Courier') : 'A devotee')) + '*', shipLabel(x).replace(' → ', ' to '));   // b505: the courier's name, as on screen
     if(x.phone) L.push(x.phone);
     if(x.mode==='shipping' && x.tracking) L.push('Tracking ' + x.tracking);
-    if(x.receiver || x.receiverPhone) L.push('Receiving: ' + [x.receiver, x.receiverPhone].filter(Boolean).join(' '));
+    if(x.receiver || x.receiverPhone) L.push('Receiving: ' + [ctShown(x.receiver, x.receiverPhone), x.receiverPhone].filter(Boolean).join(' '));
     shipBoxLines(x).forEach(b=>L.push(b));
     L.push(x.eta ? 'Expected ' + day(x.eta) : 'No arrival date yet');
     const arr = rows.filter(r=>r.arrived>0), left = rows.filter(r=>r.left>0);
@@ -34497,7 +34519,7 @@ document.addEventListener('click',e=>{
   if(a==='streqdel'){ const n = noteByKey(t.dataset.key); if(n) supportPass(n, p=>post({action:'stockRequestSet', id:n.id, status:'delegated', toPerson:p.email, by:myName()||meLabel(), opId:newOpId()})); return; }
   if(a==='shipdel'){   // b505: hand on watching a batch you sent
     const x = (STATE.shipments||[]).find(s=>s.shipId===t.dataset.id); if(!x) return;
-    const who = x.receiver || locName(x.toLoc || (regionById(x.toRegion)||{}).whLoc || '') || 'the receiver';
+    const who = ctShown(x.receiver, x.receiverPhone) || locName(x.toLoc || (regionById(x.toRegion)||{}).whLoc || '') || 'the receiver';
     supportPass({title:'Delegate these books', text:'Books on the way to ' + who + '. The person you choose watches them until they are received.'},
       async (p, note, keep)=>{ await post({action:'shipDelegate', shipId:x.shipId, toPerson:p.email, note, keep, opId:newOpId()}); await pull().catch(()=>{}); bellBodyDraw(); }, true);
     return; }
