@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b508';
+var SERVER_BUILD = 'b509';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -557,6 +557,24 @@ function bookWeights_() {
   Object.keys(o).forEach(function (k) { var g = Number(o[k]); if (g > 0) out[k] = g; });
   return out;
 }
+/* b509 (Gita, 20 Dec, live: "When Sales get transferred, the name in all transactions needs to
+   transfer with it"): a place whose sales were moved somewhere else and which was then deleted
+   (Vrindavana, an event turned into its own region) now goes by where they went. Read from the
+   sales moves' own undo notes, so nothing is written. {gone place: where its sales went} */
+function goneTo_() {
+  var live = {}, out = {};
+  live[HQ_WH] = 1;
+  objectsOf_('_events').forEach(function (e) { if (e && e.eventId) live[String(e.eventId)] = 1; });
+  objectsOf_('_regions').forEach(function (r) { if (r && r.whLoc) live[String(r.whLoc)] = 1; });
+  objectsOf_('_meta').forEach(function (m) {
+    if (!m || String(m.key || '').indexOf('whMoveUndo:') !== 0 || !m.value) return;
+    var U = null; try { U = JSON.parse(String(m.value)); } catch (e) {}
+    if (U && U.wh && U.ev && !live[String(U.wh)] && String(U.wh) !== String(U.ev)) out[String(U.wh)] = String(U.ev);
+  });
+  // A place moved on again later: follow it to where it is now.
+  Object.keys(out).forEach(function (k) { var to = out[k], n = 0; while (out[to] && n++ < 10) to = out[to]; out[k] = to; });
+  return out;
+}
 function bcTime_(v) { var t = (v instanceof Date ? v : new Date(v)).getTime(); return isNaN(t) ? 0 : t; }
 /* Does this stock movement belong to a printing's source? */
 function bcSrcHas_(src, m) {
@@ -614,11 +632,13 @@ function bookCostCalc_() {
      Surat. Copies on their way count at the place they are going to. A sold
      or lost copy's cost stays where it was. `al` keeps each expense's share
      per place and the journey, for its card's History. */
+  var gone = goneTo_();
   var hold = {};
   if (dbHas_('_holders')) objectsOf_('_holders').forEach(function (h) { if (h && h.holderId) hold[String(h.holderId)] = String(h.regionId || ''); });
   var placeOf = function (loc) {
     loc = String(loc || '');
     if (ships[loc]) loc = String(shipLandsAtSrv_(ships[loc]) || '');
+    if (gone[loc]) loc = gone[loc];   // b509: a deleted place's share is where its sales went
     if (!loc || loc === HQ_REGION || loc === HQ_WH) return HQ_WH;
     /* b505 (Gita, 20 Dec, live: "Why does printing seasons say $0"): a devotee
        storing books holds them for their region, so the cost stays with that
@@ -768,6 +788,10 @@ function bookCostCalc_() {
     var fromL = String(m.fromLoc), toL = String(m.toLoc);
     var pieces = take(fromL, b2, q).map(function (p) { return copyOf(p, p.n); });
     var isRet = String(m.id).indexOf('RT_') === 0, pf = placeOf(fromL), pt = placeOf(toL);
+    /* b509: books put in transit and taken back when that shipment was deleted never left;
+       the cost stays put (it showed as a code, e.g. "sh_3569uo78", in Vrindavana's History). */
+    var shGone = function (l) { return /^sh_/.test(l) && !ships[l]; };
+    if (shGone(toL)) pt = pf; else if (shGone(fromL)) pf = pt;
     // The copies' costs go with them (b321).
     /* Shipping costs too (b344, Gita changed her mind on b342: "If a book gets
        sent to another region to be sold, the shipping cost should travel with
@@ -5715,6 +5739,7 @@ function readState() {
     activeSeason: activeSeasonId_(),
     allRegions: allRegionsEverywhere_(),
     // Every season's events, only so that a place in another season can be named.
+    goneTo: goneTo_(),   // b509: a deleted place goes by where its sales went
     allEvents: objectsOf_('_events').filter(function (e) { return e && e.eventId; })
       .map(function (e) { return { eventId: String(e.eventId), name: String(e.name), regionId: String(e.regionId || ''),
                                    closedAt: e.closedAt ? dateText_(e.closedAt) : '' }; }),
@@ -10378,6 +10403,8 @@ function locLabel_(loc) {
     var er = allRegionsEverywhere_().filter(function (r) { return r.regionId === String(evAll.regionId); })[0];
     return String(evAll.name) + (er ? ' (' + er.seasonName + ')' : '');
   }
+  var gt = goneTo_()[String(loc)];   // b509: a deleted place goes by where its sales went
+  if (gt) return locLabel_(gt);
   return loc;
 }
 

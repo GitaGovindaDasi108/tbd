@@ -202,6 +202,27 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
     t.push(['undoing a return takes its refund away again', !F2.expenses.some(x => x.of === 'Xship002' && x.s === 'HQ')]);
   } else t.push(['the return is in the Activity Log', false]);
 
+  /* b509 (Gita, 20 Dec, live: "When Sales get transferred, the name in all transactions needs to
+     transfer with it"): an event whose sales and books moved to Surat's warehouse, then deleted. */
+  const suBefore = ((await O({ action: 'finData' })).result.expenses.find(x => x.of === 'Xprint02' && x.r === 'rg_su') || {}).amt || 0;
+  await O({ action: 'createEvent', eventId: 'ev_vrn', name: 'Vrindavana', regionId: 'rg_su', season: SA });
+  await O({ action: 'transferBulk', from: 'wh_hq', to: 'ev_vrn', items: [{ bookId: 'go_en', qty: 50 }], movePrefix: 'Mvr1', override: true, season: SA });
+  await wait();
+  await O({ action: 'sell', saleId: 'sVR1', location: 'ev_vrn', bookId: 'go_en', legs: [{ type: 'Cash', cur: 'INR', amt: 500 }], season: SA });
+  await wait();
+  const wm = await O({ action: 'moveWhSales', fromLoc: 'ev_vrn', toLoc: 'wh_su', moveId: 'wm_vrn1', season: SA });
+  await O({ action: 'transferBulk', from: 'ev_vrn', to: 'wh_su', items: [{ bookId: 'go_en', qty: 49 }], movePrefix: 'Mvr2', override: true, season: SA });
+  await wait();
+  const del = await O({ action: 'deleteEvent', eventId: 'ev_vrn', season: SA });
+  await wait();
+  const GV = (await O({ action: 'finData' })).result.expenses.filter(x => x.id === 'Xprint02' || x.of === 'Xprint02');
+  const vh = (GV.find(x => x.id === 'Xprint02') || {}).bh || [];
+  t.push(['b509 sales moved, event deleted: Global Level\'s History says "50 to Surat", not a code',
+    wm.ok && del.ok && vh.some(h => h.n === 50 && h.w === 'Surat') && !GV.some(x => /ev_vrn/.test(JSON.stringify(x)))]);
+  t.push(['…and the 50 copies\' share (5,000 ₹) is Surat\'s now', near(((GV.find(x => x.of === 'Xprint02' && x.r === 'rg_su') || {}).amt || 0) - suBefore, 5000, 0.5)]);
+  const stV = (await O({ action: 'getState', season: SA })).state;
+  t.push(['…the app is told where the deleted event\'s sales went', (stV.goneTo || {}).ev_vrn === 'wh_su']);
+
   // The live server works it out too (b335, Gita: "I need the per-book expenses to go live").
   r = await askLive({ s: lo, action: 'bookCostSales' });
   t.push(['the live server answers for book costs too', r.ok]);
