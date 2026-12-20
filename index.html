@@ -5749,6 +5749,12 @@ function derive(){
    which is the flicker between the two views. Keying by the link means each
    only ever redraws its own last state. */
 const CACHE_KEY = 'tbs_cache' + (SHARE_KEY ? '_' + SHARE_KEY : '');
+/* b505 (Gita, 20 Dec: 'The "closed but still pending" banner still flashes when you open italy and the UK. Whenever a
+   change is made to anything, there should never be shadows like this of what used to be.'): the copy kept on the device
+   draws the page at once, but it can be from before a re-open. Whether a place is closed is shown only once the server
+   has answered for that season in this visit. */
+const FRESH_SEASONS = new Set();
+const freshHere = () => !!(STATE && FRESH_SEASONS.has(STATE.activeSeason || ''));
 function cacheSave(){
   try{ localStorage.setItem(CACHE_KEY, JSON.stringify({rev:REV,state:BASE})); }catch(e){}
 }
@@ -5805,6 +5811,7 @@ async function pull(){
     return;                       // stale: you have moved on since this was asked for
   }
   BASE = d.state; REV = d.rev;
+  if(gotSeason) FRESH_SEASONS.add(gotSeason);   // b505: this season's closures are now the server's, not a saved copy's
   // What the server says it is running, from this reply — not from a saved copy.
   LIVE_BUILD = d.build || (d.state && d.state.serverBuild) || LIVE_BUILD;
   if(!ACT_PREFETCHED) setTimeout(activityPrefetch, 3000);   // the log, ready before it is opened
@@ -8889,7 +8896,7 @@ function renderTabs(){
      took to get here. Each step is a dropdown, so the whole tour is reachable
      in two taps without a wall of buttons. */
   // A quiet marker beside a name: ✓ finished, • closed with work still to do.
-  const mark = st => st==='complete' ? ' ✓' : st==='pending' ? ' •' : '';
+  const mark = st => !freshHere() ? '' : st==='complete' ? ' ✓' : st==='pending' ? ' •' : '';
   const opt=(v,label,sel)=>`<option value="${esc(v)}" ${sel?'selected':''}>${esc(label)}</option>`;
 
   const locked = !isAdmin();
@@ -9013,7 +9020,8 @@ function renderTabs(){
       }
     });
   }
-  const shut = CUR_LEVEL==='event' ? closureOf(CUR_LOC)
+  const shut = !freshHere() ? ''   // b505: never a saved copy's closure
+             : CUR_LEVEL==='event' ? closureOf(CUR_LOC)
              : CUR_LEVEL==='region' ? regionClosure(CUR_REGION) : '';
   h += `</div></div>`;
   /* Sub-regions (b280): one is chosen in the place picker above (b285). The
@@ -28746,6 +28754,7 @@ async function switchSeason(id, so){
     if(myEpoch !== SEASON_EPOCH) return;      // you have switched again since
     if(d.state){
       seasonCacheSave(id, d.state, d.rev);
+      FRESH_SEASONS.add(id);   // b505
       BASE = d.state; REV = d.rev; STATE = derive(); renderAll();
       if(WO_PEND && !cached) woJump();
       WO_PEND = false;
