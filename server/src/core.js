@@ -369,6 +369,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   /* b486 (Gita, 19 Dec 19:25 IST): the Regional Seller role. Built practice first, then live at once (Gita, 19 Dec
      19:36 IST: "push this role live"). Turning this to !!practice takes it back to practice only. */
   const REGSELL_ON = true;
+  /* b492 (Gita, 20 Dec): Build Notes, the App Developers' own list of what to build next. Practice first. */
+  const BNOTE_ON = !!practice;
   const regSellOk = () => REGSELL_ON;
   const AUTO_ACTS = /^(sell|sellMulti|editSale|editBundle|deleteSale|markPaid|markBundlePaid|deliver|deliverPreorder|fulfilRemote|transferMulti|transferBulk|adjustStockBulk|setStockBulk|closeCount|reconSave\w*|reconAnswer|reconFlag|mismatchAnswer|cashHandover\w*|handover\w*|stockRequestSet|receiveShipment|instPay|instSet|undoActivity|undoActivityPart)$/;
   function autoShut(kind, id, season) {
@@ -557,6 +559,13 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
         return reply({ ok: true, result: { items, mail: pr.mail || '', push: pr.push || '', mine: app.stockReqsMine_(String(me).toLowerCase()).concat(app.supportMine_(String(me).toLowerCase())), lowOff: notify.lowDismissed(me), lowOffMap: (pr.lowOff && typeof pr.lowOff === 'object') ? pr.lowOff : {} } }); }
       catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
     }
+    /* b492: Build Notes, read when opened. App Developers only. */
+    if (action === 'buildNotes') {
+      if (!BNOTE_ON) return reply({ ok: false, error: 'Build Notes are in the practice app for now.' });
+      if (!me || !auth.isDev(me)) return reply({ ok: false, error: 'Build Notes are for App Developers only.' });
+      try { app.sheetMemoClear_(); app.setSeasonContext_(''); return reply({ ok: true, result: app.buildNotesAll_() }); }
+      catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
+    }
     /* b462: Support › Help Requests — every call for help made of me, and every one I made, open or closed. */
     if (action === 'supportList') {
       if (!me) return reply({ ok: false, error: 'Sign in to see your calls for help.' });
@@ -633,6 +642,11 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       const dir = directory(), owner = (auth.ownerList() || []).map(o => dir.find(d => d.email === String(o || '').toLowerCase())).filter(Boolean)[0];
       if (!owner) return reply({ ok: false, error: 'The app\u2019s owner could not be found.' });
       p.toPerson = owner.email; p.catName = 'App Upgrades';
+    }
+    // b492: Build Notes are changed by App Developers only, signed in (never a link).
+    if (action === 'buildNoteSave') {
+      if (!BNOTE_ON) return reply({ ok: false, error: 'Build Notes are in the practice app for now.' });
+      if (linkKey || !me || !auth.isDev(me)) return reply({ ok: false, error: 'Build Notes are for App Developers only.' });
     }
     // b485: re-opening a solved call for help is in the practice app for now.
     if (action === 'supportSet' && String(p.status || '') === 'open' && !practice)
@@ -1406,7 +1420,14 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       if (p.season) q.season = String(p.season);
       return JSON.parse(answer({ postData: { contents: JSON.stringify(q) } }));
     }
-    return { ok: false, error: 'Ask for "export" or "state".' };
+    /* b492: the Build Notes alone, and a screenshot named in one of them, for building what Gita asked. */
+    if (p.what === 'buildnotes') return { ok: true, result: app.buildNotesAll_() };
+    if (p.what === 'file') {
+      const id = String(p.id || '');
+      if (!app.buildNotesAll_().some(n => n.text.indexOf('[\u{1F4CE}' + id + ']') >= 0)) return { ok: false, error: 'Only files in the Build Notes can be read here.' };
+      return { ok: true, result: noteFileGet({ id }) };
+    }
+    return { ok: false, error: 'Ask for "export", "state", "buildnotes" or "file".' };
   }
   async function practiceReset() {
     if (!practice || !liveUrl || !liveSecret) throw new Error('The practice space is not connected to the live app yet (LIVE_URL and LIVE_SECRET).');

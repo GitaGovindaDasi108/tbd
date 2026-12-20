@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b491';
+var SERVER_BUILD = 'b492';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1204,6 +1204,7 @@ function handle(e) {
         case 'supportRequest':   result = doSupportRequest(params, who); break;
         case 'supportSet':       result = doSupportSet(params, who); break;
         case 'supportMsg':       result = doSupportMsg(params, who); break;
+        case 'buildNoteSave':    result = doBuildNoteSave(params, who); break;
         case 'instSet':          result = doInstSet(params, who); break;
         case 'fulfilRemote':     result = doFulfilRemote(params, who); break;
         case 'transferExternal':  doTransferExternal(params);  break;
@@ -3602,7 +3603,9 @@ var ALL_SALES_NOT = { saveLabel: 1, setMenuOrder: 1, setSections: 1, setKey: 1, 
 /* App Development (b458, Gita: "App Developer will have access to the app developer menu"):
    Edit Wording and Reorganize Menu, for App Developers. The Cloudflare server says who is one
    (appDev on the trusted who); Google and the tests, which never say, are left as they were. */
-var APP_DEV_ONLY = { saveLabel: 1, setMenuOrder: 1 };
+var APP_DEV_ONLY = { saveLabel: 1, setMenuOrder: 1,
+  // b492: Build Notes, the App Developers' own list of what to build next.
+  buildNoteSave: 1 };
 
 /* The Inventory role (b360, Gita: "Inventory team can enter the books to be
    transferred back to the warehouse. In fact, they won't be able to see the
@@ -4691,7 +4694,7 @@ var TABLE_KEYS_ = {
   _holders: ['holderId'], _shipments: ['shipId'], _regions: ['regionId'],
   _seasons: ['seasonId'], _prices: ['regionId', 'bookId', 'cur'], _events: ['eventId'],
   _inventory: ['location', 'bookId'], _sales: ['saleId'], _cash: ['id'], _org: ['id'],
-  _stockmoves: ['id'], _activity: ['id'], _handovers: ['id'], _mismatches: ['id'], _recon: ['id'], _stockreqs: ['id'], _support: ['id'], _supmsg: ['id'], _instplans: ['id'],
+  _stockmoves: ['id'], _activity: ['id'], _handovers: ['id'], _mismatches: ['id'], _recon: ['id'], _stockreqs: ['id'], _support: ['id'], _supmsg: ['id'], _instplans: ['id'], _buildnotes: ['id'],
   _expenses: ['id']          // b238: kept by the server (server/src/expenses.js), never written here
 };
 
@@ -11758,6 +11761,15 @@ function describe_(action, p, result, moves, who) {
       if (sv.loc) locs[String(sv.loc)] = 1;
       break;
     }
+    /* b492: Build Notes are the App Developers' own; the log says what was done, never the note's words. */
+    case 'buildNoteSave': {
+      var bn = buildNotesAll_().filter(function (x) { return x.id === String(result || p.id || ''); })[0] || {};
+      var bverb = p.status === 'deleted' ? 'Deleted a build note' : p.status === 'built' ? 'Marked a build note built'
+        : p.status === 'open' && !p.isNew && p.text === undefined ? 'Put a build note back on the list'
+        : p.isNew ? (bn.src ? 'Put an App Improvement' + (bn.srcBy ? ' from ' + bn.srcBy : '') + ' in the build notes' : 'Added a build note') : 'Edited a build note';
+      d = { text: _bnSame ? '' : bverb, undo: null };
+      break;
+    }
     case 'fulfilRemote': {
       var fr = saleRowById_(p.remoteSaleId), fro = fr ? fr.o : {};
       d = { text: 'Fulfilled a pre-order for ' + placePath_(fro.location) + ': ' + bookName_(String(fro.bookId || '')) +
@@ -13232,6 +13244,58 @@ function doSupportRequest(p) {
     shipId: String(p.shipId || '').slice(0, 40), by: String(_cashBy || p.by || '').slice(0, 60), byId: String(_meEmail).toLowerCase(),
     status: 'open', answeredAt: '', answeredBy: '', answer: '', passedFrom: '',
     byPhone: String(p.byPhone || '').trim().slice(0, 40), byEmail: mail, subject: subject, solution: solution });
+  return id;
+}
+/* ---- Build Notes (b492, Gita, 20 Dec 9:34 AM IST) ----
+   "I need a special communication line with you that is just me to you." "I want it to be in the app so I'm not
+   having to switch screens to do it. And it's an App-Developer role feature." "When I like a suggestion from a user
+   and it doesn't need editing, I'd like to be able to push it straight to this feature."
+   One row per note; adding, editing, marking built or deleting changes that one row (deleted is kept, so it can be
+   put back). Read only by App Developers (and by Claude, with the read-only key, when Gita says to build them). */
+var BNOTE_HEADERS = ['id','ts','by','byId','text','status','src','srcBy','editedAt','doneAt','doneBy'];
+function buildNotesAll_() {
+  if (!dbHas_('_buildnotes')) return [];
+  var t = function (v) { var n = v ? new Date(v).getTime() : 0; return isNaN(n) ? 0 : n; };
+  return objectsOf_('_buildnotes').filter(function (r) { return r && r.id; }).map(function (r) {
+    return { id: String(r.id), at: t(r.ts), by: String(r.by || ''), byId: String(r.byId || '').toLowerCase(), text: String(r.text || ''),
+      status: String(r.status || 'open'), src: String(r.src || ''), srcBy: String(r.srcBy || ''), editedAt: t(r.editedAt),
+      doneAt: t(r.doneAt), doneBy: String(r.doneBy || '') };
+  }).sort(function (a, b) { return b.at - a.at; });
+}
+var _bnSame = false;
+function doBuildNoteSave(p, who) {
+  _bnSame = false;
+  if (who && who.role !== 'admin') throw new Error('Build Notes are for App Developers only.');
+  var id = String(p.id || '').replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 40);
+  if (!id) throw new Error('That note has no name; try again.');
+  var all = buildNotesAll_(), r = all.filter(function (x) { return x.id === id; })[0];
+  var text = p.text === undefined ? null : String(p.text || '').trim().slice(0, 6000);
+  if (p.isNew) {
+    if (r) return id;                                                      // a resend
+    var src = String(p.src || '').replace(/[^A-Za-z0-9_\-:]/g, '').slice(0, 60);
+    // An App Improvement already in the list (and not deleted) is not added twice.
+    var had = src && all.filter(function (x) { return x.src === src && x.status !== 'deleted'; })[0];
+    if (had) return had.id;
+    if (!text) throw new Error('Write the note first.');
+    if (!dbHas_('_buildnotes')) dbCreate_('_buildnotes', BNOTE_HEADERS);
+    dbInsert_('_buildnotes', { id: id, ts: new Date(), by: String(_cashBy || '').slice(0, 60), byId: String(_meEmail || '').toLowerCase(),
+      text: text, status: 'open', src: src, srcBy: String(p.srcBy || '').slice(0, 80), editedAt: '', doneAt: '', doneBy: '' });
+    return id;
+  }
+  if (!r) throw new Error('That note is no longer listed.');
+  var f = {};
+  if (text !== null) { if (!text) throw new Error('A note cannot be empty. Delete it instead.'); if (text !== r.text) { f.text = text; f.editedAt = new Date(); } }
+  if (p.status !== undefined) {
+    var st = String(p.status);
+    if (['open', 'built', 'deleted'].indexOf(st) < 0) throw new Error('That is not a known state for a note.');
+    if (st !== r.status) {
+      f.status = st;
+      if (st === 'built') { f.doneAt = new Date(); f.doneBy = String(_cashBy || '').slice(0, 60); }
+      if (st === 'open' && r.status === 'built') { f.doneAt = ''; f.doneBy = ''; }
+    }
+  }
+  _bnSame = !Object.keys(f).length;                                        // nothing changed: nothing in the log either
+  if (!_bnSame) dbUpdate_('_buildnotes', firstOnly_({ id: id }), f);      // that one row, only what changed
   return id;
 }
 /* A message from either side (b460). One row, nothing else written. */
