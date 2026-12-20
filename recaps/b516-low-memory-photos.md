@@ -1,4 +1,4 @@
-# b515: "low memory" when adding a photo (Gita, 20 Dec 2026, practice)
+# b516: "low memory" when adding a photo (Gita, 20 Dec 2026, practice)
 
 The "low memory" message came from the phone (Chrome on Android), not the app: the phone closed the
 browser while the camera or the file picker was open, and the page loaded again. Gita: "Go ahead and add both".
@@ -18,7 +18,7 @@ browser while the camera or the file picker was open, and the page loaded again.
 - Nothing is sent to or written on the server for either: no Cloudflare rows.
 - Live: unchanged (flag `LOWMEM_ON = PRACTICE_NEW`).
 
-Tested: `test/browser-b515.js` (19 checks, desktop and phone 390 px), `node test/run-all.js` all clear,
+Tested: `test/browser-b516.js` (19 checks, desktop and phone 390 px), `node test/run-all.js` all clear,
 `browser-appup483.js` all pass. `browser-expenses.js` (1 of 8: "no errors on the pages") and
 `browser-b356.js` (timeout) fail the same way on main without this change.
 Not tested: a real phone actually running out of memory (cannot be made to happen here).

@@ -1,5 +1,5 @@
-/* Optional, needs Playwright + Chromium: node test/browser-b515.js
-   b515 (Gita, 20 Dec, practice): "low memory" on the phone while adding a photo.
+/* Optional, needs Playwright + Chromium: node test/browser-b516.js
+   b516 (Gita, 20 Dec, practice): "low memory" on the phone while adding a photo.
    1. A photo is opened already at the smaller size (createImageBitmap), the same
       size and the right way up as before, camera turn (EXIF) included.
    2. An expense, a note and an App Improvement being typed are kept on the phone when
@@ -10,7 +10,7 @@ const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){
 const fs = require('fs'), path = require('path'), os = require('os');
 const ROOT = path.join(__dirname, '..');
 require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server', 'build.cjs')], { stdio: 'ignore' });
-const shot = n => path.join(os.tmpdir(), 'tbs-b515-' + n + '.png');
+const shot = n => path.join(os.tmpdir(), 'tbs-b516-' + n + '.png');
 const API = 'http://api.test/';
 
 (async () => {

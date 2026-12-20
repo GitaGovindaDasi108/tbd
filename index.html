@@ -3337,7 +3337,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b515</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b516</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -7474,7 +7474,7 @@ function appImproveModal(){
       ov.remove(); toast('Thank you. Your App Improvement was sent.'); helpReqsAgain(); setTimeout(()=>notesPull(true), 1500);
     }catch(err){ b.disabled = false; ov.querySelector('[data-auerr]').textContent = err.message || String(err); }
   });
-  ['what', 'how', 'fix'].forEach(k=>nfDraftBack(f(k)));   // b515 (practice)
+  ['what', 'how', 'fix'].forEach(k=>nfDraftBack(f(k)));   // b516 (practice)
   try{ applyLabels(ov); }catch(e){}
   setTimeout(()=>{ try{ f('what').focus(); }catch(e){} }, 30);
 }
@@ -13400,7 +13400,7 @@ function nfUpgrade(root){
     });
     inp.addEventListener('input', ()=>nfDrawChips(inp));
     nfDrawChips(inp);
-    nfDraftBack(inp);   // b515 (practice)
+    nfDraftBack(inp);   // b516 (practice)
   });
 }
 async function nfAdd(inp, file){
@@ -17310,7 +17310,7 @@ async function expensesModal(editId, presetPartner, preset){
       if(preset.location) EXP.form.location = preset.location;   // the place that made the sale, even another region's
     } else { EXP.form.forEmail = '*general'; EXP.form.forName = 'General'; } }
   EXP.batch = [];
-  if(!edit && !preset && !presetPartner) await expDraftBack();   // b515 (practice): kept when the phone closed the page
+  if(!edit && !preset && !presetPartner) await expDraftBack();   // b516 (practice): kept when the phone closed the page
   if(EXP.form.bc.on && bcMine()) bcOpts();
   expDraw();
 }
@@ -17783,7 +17783,7 @@ function expBindFor(){
 }
 /* A photo is made smaller on the phone first (long side 1800px, JPEG): a
    receipt stays readable, and a 6 MB camera picture sends as about 400 KB. */
-/* b515 (Gita, 20 Dec, practice): "low memory" on the phone. The whole camera picture
+/* b516 (Gita, 20 Dec, practice): "low memory" on the phone. The whole camera picture
    (48 MP is about 190 MB once opened) was opened before being made smaller, and the
    phone could close the browser for it. Now the browser is asked to open it already
    at the smaller size, and the drawing space is let go of straight after. Any phone
@@ -17828,7 +17828,7 @@ function expShrink(file){
   });
 }
 const expReadFile = file => new Promise((res, rej)=>{ const r = new FileReader(); r.onload = ()=>res(r.result); r.onerror = ()=>rej(r.error); r.readAsDataURL(file); });
-/* b515 (Gita, 20 Dec, practice): when the camera or the file picker opens, the page goes to the
+/* b516 (Gita, 20 Dec, practice): when the camera or the file picker opens, the page goes to the
    background, and a phone short of memory may close it; coming back, the page loads again and an
    expense or note being typed was lost. So, the moment the page goes to the background, an open
    expense (new, not one being changed), the notes being typed and an App Improvement are kept on this
@@ -18212,7 +18212,7 @@ async function reimbPublicStart(){
     return;
   }
   reimbPublicNew();
-  if(await expDraftBack()) expDraw();   // b515 (practice)
+  if(await expDraftBack()) expDraw();   // b516 (practice)
 }
 /* A link that has been used or turned off (b272, Gita): it says so, and one
    button asks Finance to turn it back on. Finance sees a red dot on Links. */
