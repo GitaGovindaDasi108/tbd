@@ -3249,7 +3249,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b490</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b491</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -6554,13 +6554,23 @@ async function pushSet(v){
     } else {
       const perm = await Notification.requestPermission();
       if(perm!=='granted') throw new Error('Notifications were not allowed on this phone.');
-      const reg = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
+      /* b491 (Gita, 20 Dec: "When I set up push notifications on my phone, it took two presses to turn it on. Should
+         only need one."): the first press subscribed through the registration register() handed back, whose
+         service worker could still be installing, so the phone refused; the second press found it active. Now it
+         subscribes through the active one (serviceWorker.ready), and if the phone still refuses the first time, it
+         waits a moment and tries once more by itself. */
+      await navigator.serviceWorker.register('sw.js').catch(()=>null);
+      const reg = await navigator.serviceWorker.ready;
       const k = await post({action:'pushKey'}), key = b64uBytes(k.result.key);
       let sub = await reg.pushManager.getSubscription();
       const same = sub && sub.options && sub.options.applicationServerKey &&
         new Uint8Array(sub.options.applicationServerKey).join(',') === key.join(',');
       if(sub && !same){ await sub.unsubscribe().catch(()=>{}); sub = null; }
-      if(!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:key });
+      if(!sub){
+        const opts = { userVisibleOnly:true, applicationServerKey:key };
+        try{ sub = await reg.pushManager.subscribe(opts); }
+        catch(e1){ await new Promise(r=>setTimeout(r, 1200)); sub = await (await navigator.serviceWorker.ready).pushManager.subscribe(opts); }
+      }
       await post({action:'pushSub', sub: sub.toJSON()});
       const r = await post({action:'setMyPref', key:'push', value:v}); if(r && r.result){ ME = r.result; ME_CACHE.set(ME); }
       NOTES.push = v; PUSH.here = true;
