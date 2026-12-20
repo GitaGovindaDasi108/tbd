@@ -86,7 +86,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   const tara = await P.session('tr@example.com', 'Tara');
   const me = await P.ask({ s: tara, action: 'me' });
   t.push(['…and they are a trainee in practice (' + JSON.stringify(me).slice(0, 80) + ')', /"trainee":true/.test(JSON.stringify(me))]);
-  // live: re-open is live since b495 (Gita, 20 Dec), so live no longer says "practice" (x is simply not listed)
+  // live: re-open is live since b497 (Gita, 20 Dec), so live no longer says "practice" (x is simply not listed)
   const L = await server(false);
   const lo = await L.session('owner@example.com', 'Gita Govinda');
   r = await L.ask({ s: lo, action: 'supportSet', id: 'x', status: 'open' });

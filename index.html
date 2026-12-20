@@ -3282,7 +3282,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b495</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b497</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -3547,7 +3547,7 @@ const PRACTICE = /[?&]practice(=|&|$)/.test(location.search);
    App Developers as trainee in practice; every role may now open the practice space. */
 const TRAINEE = PRACTICE && (()=>{ try{ return !!(JSON.parse(localStorage.getItem('tbs_me') || 'null') || {}).trainee; }catch(e){ return false; } })();
 const PRACTICE_NEW = PRACTICE && !TRAINEE;
-/* b495 (Gita, 20 Dec: "Everyone has access to the training space. Only app development has access to the Practice
+/* b497 (Gita, 20 Dec: "Everyone has access to the training space. Only app development has access to the Practice
    space. You can change the language to make these things distinct in the app as well."): one copy of the app, two
    names. App Developers (and the owner) see the 🧪 Practice space, with the features still being tried; everyone
    else sees the 🎓 Training space, which has only what is live. Practice Only roles are now Training only. */
@@ -6243,7 +6243,7 @@ async function helpSend(id, btn){
 /* b485 (Gita, 19 Dec: "People need to be able to re-open requests marked 'solved' if they don't think they're
    resolved."): either side of a solved call for help can re-open it, saying why if they like. It goes back to
    Active for both, and the other side is told (the reason is a message in the conversation). */
-const SUP_REOPEN_ON = true;   // b495 (Gita, 20 Dec: "You can push re-open requests live"): live.
+const SUP_REOPEN_ON = true;   // b497 (Gita, 20 Dec: "You can push re-open requests live"): live.
 async function helpReopen(id){
   const why = await askNote('Re-open this request', 'Why isn’t it resolved yet? (optional)'); if(why===null) return;
   try{ await post({action:'supportSet', id:String(id).replace(/^sup:/,''), status:'open', answer:why, mid:'m' + Date.now().toString(36) + Math.random().toString(36).slice(2,6), opId:newOpId()});
@@ -6463,7 +6463,7 @@ function pushBlocked(){
 function notifPrefsHTML(){
   const pr = (ME && ME.prefs) || {};
   const M = nfLetters(NOTES.at ? (NOTES.mail||'') : (pr.mail||''));
-  /* b495 (Gita, 20 Dec: "when I press one button, only one button should be or look affected. It is this way for
+  /* b497 (Gita, 20 Dec: "when I press one button, only one button should be or look affected. It is this way for
      email already. Right now, all three buttons are greying out"): Push now shows the choice at once, like Email,
      while the phone is set up behind it; no other button greys out. If the phone refuses, the choice goes back. */
   const P = nfLetters(pushShown());
@@ -6591,13 +6591,13 @@ async function pushTest(){
   }catch(e){ toast(e.message || String(e), true); }
   finally{ PUSH.testing = false; notifRedraw(); }
 }
-/* b495: what the Push buttons show: the choice just pressed while the phone is still being set up, else what is saved. */
+/* b497: what the Push buttons show: the choice just pressed while the phone is still being set up, else what is saved. */
 function pushShown(){
   if(PUSH.want != null) return PUSH.want;
   const pr = (ME && ME.prefs) || {};
   return PUSH.here ? (NOTES.at ? (NOTES.push||'') : (pr.push||'')) : '';
 }
-/* b495: a press while the phone is still being set up is not lost: the newest choice is applied when the last one is done. */
+/* b497: a press while the phone is still being set up is not lost: the newest choice is applied when the last one is done. */
 async function pushSet(v){
   PUSH.want = v || ''; notifRedraw();
   if(PUSH.busy) return;
@@ -8311,7 +8311,7 @@ function checkServerBuild(){
   const server = LIVE_BUILD;
   const s = buildNo(server), p = buildNo(page);
   const behind = s && s < buildNo(NEEDS_SERVER);
-  /* b495 (Gita, 20 Dec 10:05 AM IST: "The 'refresh to get the update' shouldn't show up until the refresh is ready.
+  /* b497 (Gita, 20 Dec 10:05 AM IST: "The 'refresh to get the update' shouldn't show up until the refresh is ready.
      I shouldn't press that button and have the same error message still be there."): the server updates a minute
      or two before the page does, so the notice now waits until the newer page can really be fetched (the copy
      fetched is kept by the browser, so the refresh opens it), checking again every 30 seconds until then. */
@@ -9194,7 +9194,7 @@ const SN_SECTIONS = [
   {key:'foot',    icon:'⬇', label:()=>'Foot of the menu (no heading)', solo:true, foot:true, acts:['signout','snpin']}
 ] : []);
 const SN_TOP_FIRST = ['top'];
-const SN_PRACTICE_SOLO = {key:'practicesolo', icon:'🎓', label:()=>'Training', solo:true, acts:['practice']};   // b495: not an App Developer, so the Training space
+const SN_PRACTICE_SOLO = {key:'practicesolo', icon:'🎓', label:()=>'Training', solo:true, acts:['practice']};   // b497: not an App Developer, so the Training space
 /* b458: the menu items hidden for now (Reorganize Menu › Hidden). */
 const menuHidden = () => { const h = STATE && STATE.menuOrder && STATE.menuOrder.hidden; return Array.isArray(h) ? h : []; };
 /* The sections and their items in the order Universal arranged them (b283,
@@ -9373,7 +9373,7 @@ function snRow(html, key){
   const inner = m[3];
   // No numbers on menu items, ever (b258, Gita's rule), until there is a to-do section for them.
   const badge = '';
-  // b495: the side menu says Training or Practice, as the space is for this person.
+  // b497: the side menu says Training or Practice, as the space is for this person.
   const named = key==='practice' ? [spaceIc(), (PRACTICE ? 'Leave ' : '') + spaceName()] : SN_ITEMS[key];
   // b291 (Gita): the menu says how to stop while wording is being edited.
   const text = key==='editwording' && EDIT_WORDING ? 'Turn off Editing Wording' : named ? named[1] : inner.replace(/<[^>]+>/g,'').replace(/\s*\(\d+[^)]*\)\s*$/,'').replace(/^[^\w(]+/, '').trim();
@@ -21175,7 +21175,7 @@ function vaPlaces(kind){
    own settings (one row). Arranged, the list follows your order without the category headings; "Back to the
    original order" brings the categories back. */
 const VA_ARRANGE_ON = PRACTICE_NEW;
-/* b495 (Gita, 20 Dec: "Arrange roles needs to show me the titles that separate them so that I can properly arrange.
+/* b497 (Gita, 20 Dec: "Arrange roles needs to show me the titles that separate them so that I can properly arrange.
    Needs to be drag+drop."): the section titles (App Development, Sales, Logistics, Finance) now stay, while
    arranging and in the View as list; each section is put in your own order by dragging (⠿) or ↑ ↓, the same way
    Book Order keeps its sections. A role stays in its own section. */
@@ -26014,11 +26014,11 @@ function ctLev(a, b){
   return d[b.length];
 }
 // The saved contact this looks like, if it is not exactly that contact.
-/* b495 (Gita, 20 Dec: "say 'Did you mean xxxx' for contacts when the person has entered something incorrectly. If
+/* b497 (Gita, 20 Dec: "say 'Did you mean xxxx' for contacts when the person has entered something incorrectly. If
    it's a capitalization issue on the name (and the name is entered correctly otherwise) just automatically use the
    capitalized name without asking."): the app's own people are looked at too, not only saved couriers and
    receivers, and a name that differs only in capitals comes back marked caseOnly, to be put right without asking. */
-const CT_MEAN_ON = PRACTICE_NEW;   // b495: practice first
+const CT_MEAN_ON = PRACTICE_NEW;   // b497: practice first
 function contactLike(name, phone){
   const n = ctKey(name), dg = ctDigits(phone), nm = String(name||'').replace(/\s+/g,' ').trim();
   if(!n && dg.length < 7) return null;
@@ -26266,7 +26266,7 @@ async function contactCheck(scope){
     const ph = ctPair(ni, 'phone'), name = ni.value, phone = ph ? ph.value : '';
     if(!name.trim() && !phone.trim()) continue;
     const c = contactLike(name, phone);
-    if(c && c.caseOnly){ ni.value = c.name; ni.dispatchEvent(new Event('input', {bubbles:true})); continue; }   // b495: capitals only, no question
+    if(c && c.caseOnly){ ni.value = c.name; ni.dispatchEvent(new Event('input', {bubbles:true})); continue; }   // b497: capitals only, no question
     if(!c || asked.has(c.name + '|' + c.phone)) continue;
     asked.add(c.name + '|' + c.phone);
     if(await askSure('Did you mean ' + c.name + (c.phone ? ' and ' + c.phone : '') + '?', 'Yes, use that')){
@@ -28092,7 +28092,7 @@ function subtractStockModal(){
    don't want to delete them." The Add Stock entry and its costs stay exactly as they are; the copies typed here
    leave the shelf into a batch in transit to that same place, with its courier, until someone marks them arrived
    in Books in Transit. Undo (↶) puts them back on the shelf. */
-const NOTARR_ON = PRACTICE_NEW;
+const NOTARR_ON = true;   // b496: live (Gita, 20 Dec 10:08 AM IST: "Push live.")
 const addKeyOf = id => /^M[a-z0-9]+_/i.test(id) ? id.split('_')[0] : id;
 function notArrivedModal(){
   if(isSeller() || !NOTARR_ON) return;

@@ -643,15 +643,16 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       if (!owner) return reply({ ok: false, error: 'The app\u2019s owner could not be found.' });
       p.toPerson = owner.email; p.catName = 'App Upgrades';
     }
-    // b494: Not Arrived Yet (an Add Stock entry's copies back in transit) is in the practice app for now.
-    if (action === 'sendShipment' && p.fromAdd && !practice)
+    // b494: Not Arrived Yet (an Add Stock entry's copies back in transit). Live since b496 (Gita, 20 Dec 10:08 AM IST: "Push live.").
+    const NOTARR_ON = true;
+    if (action === 'sendShipment' && p.fromAdd && !practice && !NOTARR_ON)
       return reply({ ok: false, error: 'Not Arrived Yet is in the practice app for now.' });
     // b492: Build Notes are changed by App Developers only, signed in (never a link).
     if (action === 'buildNoteSave') {
       if (!BNOTE_ON) return reply({ ok: false, error: 'Build Notes are in the practice app for now.' });
       if (linkKey || !me || !auth.isDev(me)) return reply({ ok: false, error: 'Build Notes are for App Developers only.' });
     }
-    // b485: re-opening a solved call for help; live since b495 (Gita, 20 Dec: "You can push re-open requests live").
+    // b485: re-opening a solved call for help; live since b497 (Gita, 20 Dec: "You can push re-open requests live").
     if ((action === 'supportRequest' || (action === 'supportSet' && p.status === 'passed')) && !linkKey) {
       const pick = directory().find(d => d.email === String(p.toPerson || '').toLowerCase());
       if (!pick) return reply({ ok: false, error: 'Choose someone who uses the app.' });

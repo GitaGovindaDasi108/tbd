@@ -1,5 +1,5 @@
-/* Optional, needs Playwright + Chromium: node test/browser-b495.js   (LIVE=1 for the live app)
-   b495 (Gita, 20 Dec 2026): View as ↕ Arrange keeps section titles and drags; Push buttons, only the pressed one
+/* Optional, needs Playwright + Chromium: node test/browser-b497.js   (LIVE=1 for the live app)
+   b497 (Gita, 20 Dec 2026): View as ↕ Arrange keeps section titles and drags; Push buttons, only the pressed one
    changes; contacts Did you mean (app people) and capitals fixed silently; Training vs Practice wording; the update
    notice waits for the new page; Sending first, Receiving second, with titles. */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){ return require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'); } })();
@@ -26,7 +26,7 @@ const PRACTICE = process.env.LIVE ? '' : '?practice';
 let FAKE_BLD = '';
 const steps = async ({page, vp, t, over, SHOT, WH, R}) => {
   const T = vp.tag + (PRACTICE ? ' practice' : ' live') + ': ';
-  const shot = n => page.screenshot({ path: SHOT + '/b495-' + n + '-' + vp.tag + '.png' });
+  const shot = n => page.screenshot({ path: SHOT + '/b497-' + n + '-' + vp.tag + '.png' });
   // 1. Wording: practice for App Developers, training for everyone else
   if(PRACTICE){
     const bar = await page.evaluate(() => (document.getElementById('practiceBar')||{}).textContent || '');
@@ -171,6 +171,6 @@ const steps = async ({page, vp, t, over, SHOT, WH, R}) => {
   await browser.close();
   let bad = 0;
   t.forEach(([n, ok]) => { if (!ok) bad++; console.log((ok ? '  ok  ' : '  FAIL ') + n); });
-  console.log(bad ? 'browser-b495: ' + bad + ' FAILED' : 'browser-b495: all ' + t.length + ' passed');
+  console.log(bad ? 'browser-b497: ' + bad + ' FAILED' : 'browser-b497: all ' + t.length + ' passed');
   process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
