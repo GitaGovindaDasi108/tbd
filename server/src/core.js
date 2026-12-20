@@ -381,7 +381,10 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   const regSellOk = () => REGSELL_ON;
   /* b500: a Solo copy leaves the server with customers' and team members' names, phones and emails swapped for
      stand-ins (solohide.js), so a phone never holds anyone's contact details. */
-  const SOLO_HIDE = true;
+  /* b510 (Gita, 20 Dec 8:29 PM IST: "I know I told you to hide people's details, but actually, the solo app should
+     operate exactly like the app, it should just only affect that person's data without messing with the group field
+     of data"): the Solo copy is the shared training copy as it is, real names and numbers. solohide.js stays, off. */
+  const SOLO_HIDE = false;
   const AUTO_ACTS = /^(sell|sellMulti|editSale|editBundle|deleteSale|markPaid|markBundlePaid|deliver|deliverPreorder|fulfilRemote|transferMulti|transferBulk|adjustStockBulk|setStockBulk|closeCount|reconSave\w*|reconAnswer|reconFlag|mismatchAnswer|cashHandover\w*|handover\w*|stockRequestSet|receiveShipment|instPay|instSet|undoActivity|undoActivityPart)$/;
   function autoShut(kind, id, season) {
     app.setTrustedWho_({ role: 'admin', name: 'The app', email: '', grant: 'U' });
@@ -691,6 +694,12 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     // b508: choosing the right contact pairing is practice first.
     const CT_PICK_ON = !!practice;
     if (action === 'ctPair' && !CT_PICK_ON) return reply({ ok: false, error: 'Choosing the right contact is in the practice app for now.' });
+    // b510: App Development › Saved Contacts: App Developers only, signed in, practice first (not in Training).
+    const CT_FIX_ON = !!practice;
+    if (action === 'ctFix') {
+      if (!CT_FIX_ON || isTrainee(me)) return reply({ ok: false, error: 'Saved Contacts is in the practice app for now.' });
+      if (linkKey || !me || !auth.isDev(me)) return reply({ ok: false, error: 'Saved Contacts is for App Developers only.' });
+    }
     // b492: Build Notes are changed by App Developers only, signed in (never a link).
     if (action === 'buildNoteSave') {
       if (!BNOTE_ON) return reply({ ok: false, error: 'Build Notes are in the practice app for now.' });
@@ -1485,7 +1494,12 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     if (!r || !r.ok) throw new Error('The live app would not share a copy: ' + ((r && r.error) || 'no answer'));
     const rev = Number(kv.getProp('rev') || 0);
     const vapid = kv.getProp('vapidJwk');                      // b430: this server's own phone-notification key stays
-    importAll(r.result.tables || {}, r.result.props || {});
+    /* b511 (Gita, 20 Dec: her practice Build Notes were erased by "Start practice over"): the notes live only
+       in practice and wait there to be built, so the copy from live keeps them. Their unchanged rows are not
+       rewritten (importAll writes only what differs), and their screenshots (notefile) were never touched. */
+    const tables = Object.assign({}, r.result.tables || {});
+    if (!tables._buildnotes && app.dbHas_('_buildnotes')) { const keep = exportAll()._buildnotes; if (keep) tables._buildnotes = keep; }
+    importAll(tables, r.result.props || {});
     if (vapid) kv.setProp('vapidJwk', vapid);
     auth.replacePeople(r.result.people || {});
     kv.setProp('liveOwners', (r.result.owners || []).join(','));

@@ -30,8 +30,9 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   t.push(['soloCopy answers a signed-in person', r.ok]);
   t.push(['soloCopy writes no rows beyond the usual sign-in refresh (' + (A.writes - w0) + ')', A.writes - w0 <= 1]);
   const s = JSON.stringify(r.result);
-  t.push(['customer name, phone and email hidden', !/Radhika/.test(s) && !/98765/.test(s) && !/radhika@mail/.test(s) && /Customer 1/.test(s)]);
-  t.push(['other team members hidden (owner email)', !/gita@example\.com/.test(s)]);
+  // b510 (Gita, 20 Dec 8:29 PM IST): "the solo app should operate exactly like the app": nothing is swapped for stand-ins.
+  t.push(['b510: the customer\'s real name, phone and email are in the copy', /Radhika/.test(s) && /98765/.test(s) && /radhika@mail/.test(s) && !/Customer 1/.test(s)]);
+  t.push(['b510: team members as they are (owner email)', /gita@example\.com/.test(s)]);
   t.push(['the asker keeps their own email and name', /rl@example\.com/.test(s) && /Rocco Brewer/.test(s)]);
   t.push(['places and books kept', /Gita Jayanti/.test(s) && /Delhi/.test(s)]);
   t.push(['not signed in: refused', !(await ask({ action: 'soloCopy' })).ok]);

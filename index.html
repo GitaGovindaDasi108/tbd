@@ -176,6 +176,13 @@ header.masthead{
 .bn-item{border:1px solid #EADFCB;border-radius:10px;background:#FFFCF6;padding:8px 10px;margin:0 0 8px;min-width:0}
 .bn-tx{overflow-wrap:anywhere;margin-bottom:3px}
 .bn-item textarea{width:100%;box-sizing:border-box;resize:vertical}
+/* b510: Saved Contacts (App Development), in Build Notes' cards. */
+.cta-top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;min-width:0}
+.cta-nm{font-weight:700;color:var(--plum);font-size:13px;overflow-wrap:anywhere;min-width:0;flex:1 1 auto}
+.cta-ph{margin-left:auto;font-size:11px;color:var(--muted);white-space:nowrap}
+.cta-n{margin:0 0 6px}
+.cta-item .row2 .field{min-width:0}
+.cta-item input{width:100%;box-sizing:border-box}
 .inst-tick{margin:8px 0 4px}
 /* b438 (Gita: "Make them look like tabs, not bubble"): folder tabs on a line, the chosen one joined to the list below. */
 .nt-tabs{display:flex;gap:2px;border-bottom:1px solid #DCCDB2;margin:0 0 8px;min-width:0}
@@ -872,6 +879,14 @@ svg.qb-chart{width:100%;height:auto;max-width:720px;display:block}
 .mt-subj{all:unset;cursor:pointer;font-weight:600;flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
 .mt-subj .tw{color:var(--muted,#7a7368);font-size:11px}
 .mt-desc{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:#4a443b;padding:6px 2px 2px 16px}
+/* b510 (Gita, 20 Dec: "Can we make to-dos blend in a little better with the rest of the aesthetic? The font and font
+   size is glaringly not aligned."): your own To Do reads like the other rows of the To Do panel (the subject as a
+   row's title, Inter 13px bold plum; the description as a row's note, 12.5px muted; the ▸ in gold like their ▸), and
+   the heading's ＋ To Do is in the app's Inter like the filter buttons, not the heading's serif. */
+.mt-item .mt-subj{font-family:'Inter',system-ui,-apple-system,sans-serif;font-size:13px;font-weight:700;color:var(--plum);line-height:1.35}
+.mt-item .mt-subj .tw{color:var(--gold);font-size:11px;opacity:.75}
+.mt-item .mt-desc{font-size:12.5px;color:var(--muted);line-height:1.4;padding:4px 2px 1px 15px}
+#todoAdd,.nt-todoadd{font-family:'Inter',system-ui,-apple-system,sans-serif;font-weight:700}
 /* b386: whole-season tick boxes and a region's titles (practice). */
 .ss-regs{display:flex;flex-wrap:wrap;gap:6px 14px}
 .ss-reg{display:inline-flex;align-items:center;gap:6px;font-size:14px;white-space:nowrap}
@@ -3291,7 +3306,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b509</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b510</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -3734,17 +3749,18 @@ function practiceBanner(){
     document.title = spaceIc() + ' ' + spaceName() + ' — Transcendental Book Sales';
   }
   const when = PRACTICE_INFO && PRACTICE_INFO.copiedAt ? new Date(PRACTICE_INFO.copiedAt).toLocaleString(LOCALE, {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}) : '';
-  // b505: App Developers switch 🧪 Practice ⇄ 🎓 Training here.
-  const devSeg = (DEV_TRAINING || (ME && ME.appDev && !TRAINEE)) ? `<span class="seg pb-seg" role="group" aria-label="Practice or Training">
-      <button type="button" class="${DEV_TRAINING ? '' : 'on'}" data-act="dev-practice" title="The space where new features are tried">🧪 Practice</button>
-      <button type="button" class="${DEV_TRAINING ? 'on' : ''}" data-act="dev-training" title="See the space exactly as trainees do">🎓 Training</button></span> ` : '';
+  /* b510 (Gita, 20 Dec: "practice and training should be two distinct places with two access points in the menu. I
+     don't actually want to be able to toggle between practice and training. You can add training to the app developer
+     menu and remove the toggle."): no 🧪 Practice | 🎓 Training switch here any more. App Development has its own
+     🎓 Training item (and 🧪 Practice from Training). */
+  const devSeg = '';
   // b500: Group (the shared copy) or Solo (your own copy on this phone).
   const seg = SOLO_ON ? `<span class="seg pb-seg" role="group" aria-label="Group or Solo">
       <button type="button" class="${SOLO_MODE ? '' : 'on'}" data-act="solo-group" title="The shared copy everyone trains in">👥 Group</button>
       <button type="button" class="${SOLO_MODE ? 'on' : ''}" data-act="solo-solo" title="Your own copy, on this phone only">👤 Solo</button></span> ` : '';
   if(SOLO_MODE){
     bar.innerHTML = `${devSeg}${seg}<b>${spaceIc()} ${spaceName()} space · Solo</b> — your own copy, kept on this phone only. Do whatever you like: nobody
-      else sees it, and nothing touches the real records or the spreadsheets. People's names, phones and emails are stand-ins.${when ? ` <span class="pb-when">Copied from the shared ${spaceName().toLowerCase()} space ${esc(when)}.</span>` : ''}
+      else sees it, and nothing touches the real records or the spreadsheets.${when ? ` <span class="pb-when">Copied from the shared ${spaceName().toLowerCase()} space ${esc(when)}.</span>` : ''}
       <span class="pb-btns"><button class="btn btn-sm btn-ghost" data-act="solo-reset">Start my Solo copy over</button>
       <a class="btn btn-sm btn-ghost" href="${esc(practiceLink(false))}">Leave ${spaceName().toLowerCase()}</a></span>`;
     return;
@@ -5079,7 +5095,7 @@ function isLogistics(){ return !!(STATE && STATE.logistics); }
    Reorganize Menu, Permissions, View as, Dates & Repeats, Bring from Practice). The owner always is;
    others are given it in People by an App Developer. The server checks too. */
 const isDev = () => isUniv() && (typeof ME!=='undefined' && ME ? !!ME.appDev : true);
-const DEV_ITEMS = new Set(['editwording','menuorder','permissions','viewas','placedates','fincarry','buildnotes']);
+const DEV_ITEMS = new Set(['editwording','menuorder','permissions','viewas','placedates','fincarry','buildnotes','training','contacts']);
 /* b458 (Gita): "take away the ability to change the order of the books unless you are a universal
    user". Everyone else sees the shared order, and their own saved orders are no longer used. */
 const mayOrderBooks = () => isUniv();
@@ -9193,7 +9209,6 @@ function renderAdmin(){
   // A copy of the app to try things in (b231): the practice space, or back from it.
   if(PRACTICE || univ || (ME && ME.practiceOk)) cols[0].push(PRACTICE ? `<a class="btn" href="${esc(practiceLink(false))}">${spaceIc()} Leave ${spaceName()} Space</a>`
     : `<a class="btn" href="${esc(practiceLink(true))}" target="_blank" rel="noopener">${spaceIc()} ${spaceName()} Space</a>`);
-  if(TRAIN_LINK_LIVE && !PRACTICE && isDev()) cols[0].push(`<a class="btn" href="${esc(practiceLink(true) + '&training')}" target="_blank" rel="noopener">🎓 Training Space</a>`);
   if(isDev()) cols[0].push(`<button class="btn" data-act="editwording">✏️ ${EDIT_WORDING?'Done Editing Wording':'Edit Wording'}</button>`);
   if(CONFIG.GOOGLE_CLIENT_ID){
     if(univ || (ME && ME.seesPeople)) cols[0].push(`<button class="btn" data-act="people">👥 People${ADMIN_REQUESTS?` <span class="req-badge">${ADMIN_REQUESTS} waiting</span>`:''}</button>`);
@@ -9317,7 +9332,8 @@ const SN_ITEMS = {
   salesupload:['📤','Upload Sales Spreadsheet'],
   whmove:['⇢', WHMOVE_REG_ON ? 'Transfer Sales' : 'Transfer Sales to an Event'],   // b422: "Transfer Sales" (practice)
   substock:['−','Subtract Stock'], notarrived:['🚚','Not Arrived Yet'], drivefolder:['📁','Spreadsheets'], specreport:['📊','Specialty Reports'], wareports:['💬','WhatsApp Reports'], sharelinks:['🔗','Sales Links'], people:['👥','App Access'],
-  editwording:['✏️','Edit Wording'], menuorder:['↕','Reorganize Menu'], practice:['🧪','Practice'], permissions:['🔐','Permissions'],
+  editwording:['✏️','Edit Wording'], menuorder:['↕','Reorganize Menu'], practice:['🧪','Practice'], training:['🎓','Training'], permissions:['🔐','Permissions'],
+  contacts:['📇','Saved Contacts'],   // b510
   /* b384 (Gita, 10 Dec): "Change 'my expenses' to 'Logged Expenses'". */
   whoami:['👤','Profile'], notifset:['🔔','Notifications'], sigset:['✍️','Digital Signature'], myexpenses:['🧾','Logged Expenses'], mytodoadd:['＋','Add a To Do'], finplaces:['📍','Edit Finance-Only Locations'], bccost:['📚','Cost per Book'],
   closecount:['📦','Count at Close'], reconcile:['🧮','Reconcile'], activity:['🗒','Activity Log'],
@@ -9349,7 +9365,7 @@ const SN_SECTIONS = [
   // The place's own actions (b292: arranged like the rest; anything new of its own still shows, after these).
   {key:'level',    icon:'📍', label:snLevelLabel,          fam:'location', acts:['editplace','splitwh','reconcile','subregions','salesupload','closeplace','deleteplace']},
   {key:'advanced', icon:'🧰', label:()=>'Advanced',        acts:['substock','notarrived','whmove','promcur','curshow','drivefolder','wareports','specreport','sharelinks','people','report']},
-  {key:'dev',      icon:'🛠', label:()=>'App Development', acts:['buildnotes','editwording','menuorder','practice','permissions','viewas','placedates','fincarry']},
+  {key:'dev',      icon:'🛠', label:()=>'App Development', acts:['buildnotes','editwording','menuorder','practice','training','contacts','permissions','viewas','placedates','fincarry']},
   {key:'settings', icon:'⚙️', label:()=>'Settings',        acts:MO_ALL_ON ? [] : ['whoami']}
 ].concat(MO_ALL_ON ? [
   /* b443 (Gita, 17 Dec 12:45 IST: "Put anything on the menu in the Reorganize Menu function"): the rows
@@ -9396,7 +9412,7 @@ function menuOrderModal(){
      Go to Sales Portal became the top bar's portal button. Whenever a menu item
      is taken out of the app, it goes here too. */
   const gone = a => a==='bookdisplay' || a==='posheet' || a==='reorderevent' || (a==='reimbset' && FIN_ON) || a==='fintodo' || a==='specreport' || a==='report' || a==='finleave' || (a==='costs' && FIN_ON) || (a==='viewas' && !PRACTICE)
-    || (a==='fincarry' && PRACTICE) || (a==='subregions' && !SUBR_ON) || (a==='mytodoadd' && !MYTODO_ON) || (a==='notifset' && !NOTE_ON) || (a==='sigset' && !RCPT_ON) || (a==='bookorder' && !BOOK_ORDER_ON) || a==='curshow' || a==='promcur' || ((a==='sections' || a==='bookorder') && TITLES_ON) || !(MO_NAMES[a] || SN_ITEMS[a])
+    || (a==='fincarry' && PRACTICE) || (a==='training' && !PRACTICE && !TRAIN_LINK_LIVE) || (a==='contacts' && !CT_FIX_ON) || (a==='subregions' && !SUBR_ON) || (a==='mytodoadd' && !MYTODO_ON) || (a==='notifset' && !NOTE_ON) || (a==='sigset' && !RCPT_ON) || (a==='bookorder' && !BOOK_ORDER_ON) || a==='curshow' || a==='promcur' || ((a==='sections' || a==='bookorder') && TITLES_ON) || !(MO_NAMES[a] || SN_ITEMS[a])
     /* b360 (Gita): Count at Close is inside Reconcile, one screen under Event Admin. */
     || a==='closecount' || (a==='reconcile' && !RECON_ON) || (a==='stockreport' && !STOCK_REP_ON) || (a==='lowstock' && !LOW_ON) || (a==='posheet' && !POSHEET_ON)
     // The Inventory role (b360): its books, and Reconcile.
@@ -9541,7 +9557,7 @@ function snRow(html, key){
   // No numbers on menu items, ever (b258, Gita's rule), until there is a to-do section for them.
   const badge = '';
   // b497: the side menu says Training or Practice, as the space is for this person.
-  const named = key==='practice' ? [spaceIc(), (PRACTICE ? 'Leave ' : '') + spaceName()] : SN_ITEMS[key];
+  const named = key==='practice' ? [spaceIc(), (PRACTICE ? 'Leave ' : '') + spaceName()] : key==='training' && DEV_TRAINING ? ['🧪','Practice'] : SN_ITEMS[key];
   // b291 (Gita): the menu says how to stop while wording is being edited.
   const text = key==='editwording' && EDIT_WORDING ? 'Turn off Editing Wording' : named ? named[1] : inner.replace(/<[^>]+>/g,'').replace(/\s*\(\d+[^)]*\)\s*$/,'').replace(/^[^\w(]+/, '').trim();
   // A place's own actions get an icon from what they do.
@@ -9617,6 +9633,13 @@ function renderSideNav(fams){
   if(FIN_ON && isUniv() && ME && !byKey.placedates) byKey.placedates = `<button class="btn" data-act="placedates">📅 Dates &amp; Repeats</button>`;
   // Finance's launch (b274): Universal, on the live app, brings over what was set up in practice.
   if(!PRACTICE && isUniv() && ME && !byKey.fincarry) byKey.fincarry = `<button class="btn" data-act="fincarry">📥 Bring Wording &amp; Settings from Practice</button>`;
+  /* b510: 🎓 Training, its own item in App Development (no toggle): from 🧪 Practice it opens Training; from Training,
+     🧪 Practice takes you back. From the live app only once TRAIN_LINK_LIVE is on (practice first). */
+  if(isDev() && ME && !byKey.training){
+    if(PRACTICE) byKey.training = DEV_TRAINING ? `<button class="btn" data-act="dev-practice">🧪 Practice</button>` : `<button class="btn" data-act="dev-training">🎓 Training</button>`;
+    else if(TRAIN_LINK_LIVE) byKey.training = `<a class="btn" href="${esc(practiceLink(true) + '&training')}" target="_blank" rel="noopener">🎓 Training</a>`;
+  }
+  if(ctAdminOn() && !byKey.contacts) byKey.contacts = `<button class="btn" data-act="ctadmin">📇 Saved Contacts</button>`;   // b510
   // b492: Build Notes, App Developers only (practice first).
   if(bnoteOn() && !byKey.buildnotes) byKey.buildnotes = `<button class="btn" data-act="buildnotes">📝 Build Notes</button>`;
   // Reorganize Menu (b283): Universal, in App Development.
@@ -26250,6 +26273,9 @@ const ctTs = v => { const t = v && typeof v==='object' ? v.$d : v, n = t ? new D
 function contactsOne(S, loginOf){
   const raw = [];
   const add = (name, phone, ts) => { name = String(name||'').replace(/\s+/g,' ').trim(); phone = String(phone||'').trim(); if(!name) return;
+    // b510: an App Developer's correction in Saved Contacts (or its removal) beats what was typed.
+    for(let i = 0, f; i < 4 && (f = ctFixOf(S, name, phone)); i++){ if(f.h) return; name = f.n; phone = f.p; ts = 1e15 + (Date.parse(f.t)||0); }
+    if(!name) return;
     const p = loginOf(name, phone);
     if(p) raw.push({name:String(p.name||'').replace(/\s+/g,' ').trim() || name, phone:String(p.phone||'').trim() || phone, mail:p.mail||'', ts:Infinity});
     else raw.push({name, phone, mail:'', ts}); };
@@ -26266,6 +26292,83 @@ function contactsOne(S, loginOf){
   raw.forEach(c=>{ const k = ctKey(c.name); if((c.phone && !CT_PICK_ON) || names.has(k)) return; names.add(k); out.push({name:c.name, phone:'', mail:c.mail}); });
   return out;
 }
+/* ---- Saved Contacts (b510, practice; Gita, 20 Dec: "Is there somewhere where app developer can see/edit/modify saved
+   contacts?") ----
+   App Development › 📇 Saved Contacts lists the devotees typed into the app (couriers, receivers, sub-warehouse
+   keepers), A–Z with a search box, and an App Developer can change a name or number, or remove one from the list.
+   The batches and shipments are never rewritten: each correction is one row (ctFix) that wins over what was typed,
+   for everyone. People who use the app are not listed: their Profile is always used. ↶ takes a change back. */
+const CT_FIX_ON = PRACTICE_NEW;
+const ctAdminOn = () => CT_FIX_ON && CONTACTS_ON && !!ME && isDev();
+function ctFixOf(S, name, phone){
+  if(!CT_FIX_ON) return null;
+  const k = ctKey(name), d = ctDigits(phone);
+  return (S.ctFixes||[]).find(f=>ctKey(f.fn)===k && (f.h || !ctDigits(f.fp) || !d || ctDigits(f.fp)===d)
+    && !(ctKey(f.n)===k && ctDigits(f.p)===d)) || null;
+}
+const CTA = { q:'', edit:'' };
+function ctAdminList(){
+  const S = STATE || {}, dir = PDIR || [];
+  const inApp = c => { const k = pdirKey(c.name), ph = phoneKey(c.phone); return dir.some(p=>pdirKey(p.name)===k || (ph.length >= 7 && phoneKey(p.phone)===ph)); };
+  const uses = c => { const k = ctKey(c.name), d = ctDigits(c.phone), hit = (n, ph) => n && (ctKey(n)===k || (d.length >= 7 && ctDigits(ph)===d));
+    const cour = (S.shipments||[]).filter(x=>hit(x.carrier, x.phone)).length, rcv = (S.shipments||[]).filter(x=>hit(x.receiver, x.receiverPhone)).length;
+    const keep = (S.holders||[]).filter(h=>hit(h.name, h.phone)).length;
+    return [cour ? 'Courier on ' + cour + (cour===1 ? ' batch' : ' batches') : '', rcv ? 'Receiver on ' + rcv + (rcv===1 ? ' batch' : ' batches') : '',
+      keep ? 'Keeps ' + (keep===1 ? 'a sub-warehouse' : keep + ' sub-warehouses') : ''].filter(Boolean).join(' · '); };
+  return contactsAll().filter(c=>!inApp(c)).map(c=>Object.assign({}, c, {uses:uses(c),
+      edited:(S.ctFixes||[]).some(f=>!f.h && ctKey(f.n)===ctKey(c.name))}))
+    .sort((a,b)=>a.name.localeCompare(b.name, undefined, {sensitivity:'base'}));
+}
+function ctAdminOpen(){
+  if(!ctAdminOn()) return;
+  CTA.q = ''; CTA.edit = '';
+  openModal(`${mHead('Saved Contacts')}<div class="m-body cta-body">
+      <div class="hint">The devotees typed into the app as couriers, receivers and sub-warehouse keepers. A change here is used everywhere from now on; the batches already saved keep what was typed. People who use the app are in App Access: their Profile name and number are always used.</div>
+      <div class="field"><input type="search" id="ctaQ" placeholder="Search names and numbers" autocomplete="off"></div>
+      <div class="cta-list"><div class="hint sp-loading"><span class="spin-d"></span> Opening…</div></div></div>`, true);
+  peopleDirLoad().then(ctAdminDraw);
+}
+function ctAdminDraw(){
+  const box = document.querySelector('.cta-list'); if(!box) return;
+  const q = fold(CTA.q.trim()), qd = CTA.q.replace(/\D/g,'');
+  const all = ctAdminList(), list = all.filter(c=>!q || fold(c.name).includes(q) || (qd.length >= 3 && String(c.phone).replace(/\D/g,'').includes(qd)));
+  const row = (c, i) => {
+    if(CTA.edit===c.name) return `<div class="bn-item cta-item" data-cta="${i}">
+        <div class="row2"><div class="field"><label>Name</label><input type="text" data-ctain="name" maxlength="80" value="${esc(c.name)}"></div>
+        <div class="field"><label>Phone Number</label><input type="tel" data-ctain="phone" maxlength="30" value="${esc(c.phone)}"></div></div>
+        <div class="err" data-ctaerr></div>
+        <div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="ctasave" data-name="${esc(c.name)}" data-phone="${esc(c.phone)}">Save</button><button type="button" class="btn btn-ghost btn-xs" data-act="ctaedit" data-name="">Cancel</button></div></div>`;
+    return `<div class="bn-item cta-item" data-cta="${i}"><div class="cta-top"><span class="cta-nm">${esc(c.name)}</span><span class="cta-ph">${esc(c.phone || 'No number')}</span></div>
+      <div class="nt-meta">${esc([c.uses, c.edited ? 'changed in Saved Contacts' : ''].filter(Boolean).join(' · '))}</div>
+      <div class="nt-acts"><button type="button" class="btn btn-ghost btn-xs" data-act="ctaedit" data-name="${esc(c.name)}">✎ Edit</button><button type="button" class="btn btn-ghost btn-xs" data-act="ctadrop" data-name="${esc(c.name)}" data-phone="${esc(c.phone)}">🗑 Remove</button></div></div>`;
+  };
+  box.innerHTML = (all.length ? `<div class="nt-meta cta-n">${list.length === all.length ? all.length + (all.length===1 ? ' contact' : ' contacts') : list.length + ' of ' + all.length}</div>` : '')
+    + (list.length ? list.map(row).join('') : `<div class="cash-empty">${all.length ? 'No contact matches that.' : 'No contacts saved yet.'}</div>`);
+}
+function ctFixSave(fromName, fromPhone, name, phone, hide){
+  const t = new Date().toISOString(), k = ctKey(fromName);
+  commit({action:'ctFix', fromName, fromPhone, name, phone, hide},
+    st=>{ st.ctFixes = (st.ctFixes||[]).filter(f=>ctKey(f.fn)!==k).concat([{fn:fromName, fp:fromPhone, n:hide ? '' : name, p:hide ? '' : phone, h:!!hide, t}]); },
+    hide ? 'Removed from Saved Contacts. ↶ brings it back.' : 'Saved', {keepOpen:true});
+}
+document.addEventListener('input', e=>{ if(e.target && e.target.id==='ctaQ'){ CTA.q = e.target.value; CTA.edit = ''; ctAdminDraw(); } });
+document.addEventListener('click', e=>{
+  const t = e.target.closest && e.target.closest('[data-act^="cta"]'); if(!t || !t.closest('.cta-body')) return;
+  const a = t.dataset.act;
+  if(a==='ctaedit'){ CTA.edit = t.dataset.name || ''; ctAdminDraw();
+    const i = document.querySelector('.cta-list [data-ctain="name"]'); if(i) i.focus(); return; }
+  if(a==='ctadrop'){ ctFixSave(t.dataset.name, t.dataset.phone, '', '', true); CTA.edit = ''; ctAdminDraw(); return; }
+  if(a==='ctasave'){
+    const it = t.closest('.cta-item'), name = it.querySelector('[data-ctain="name"]').value.replace(/\s+/g,' ').trim(), phone = it.querySelector('[data-ctain="phone"]').value.trim();
+    const err = m => { it.querySelector('[data-ctaerr]').textContent = m; };
+    if(!name) return err('Give the contact a name.');
+    if(name===t.dataset.name && phone===t.dataset.phone){ CTA.edit = ''; ctAdminDraw(); return; }
+    const d = ctDigits(phone), clash = d.length >= 7 && ctAdminList().concat((PDIR||[]).map(p=>({name:p.name, phone:p.phone||''})))
+      .find(c=>ctKey(c.name)!==ctKey(t.dataset.name) && ctKey(c.name)!==ctKey(name) && ctDigits(c.phone)===d);
+    if(clash) return err('That number is already ' + clash.name + '’s. One number, one name.');
+    ctFixSave(t.dataset.name, t.dataset.phone, name, phone, false); CTA.edit = ''; ctAdminDraw(); return;
+  }
+});
 function ctLev(a, b){
   if(Math.abs(a.length - b.length) > 2) return 9;
   const d = Array.from({length:b.length+1}, (_, j)=>j);
@@ -26308,6 +26411,7 @@ function contactLike(name, phone, skip){
 function contactDatalist(){
   let dl = document.getElementById('ctList');
   if(!dl){ dl = document.createElement('datalist'); dl.id = 'ctList'; document.body.appendChild(dl); }
+  if(REG2_ON){ dl.innerHTML = ppBothOptions(true); return; }   // b510: the app's people and the typed-in devotees
   dl.innerHTML = contactsAll().map(c=>`<option value="${esc(c.name)}">${esc(c.phone || '')}</option>`).join('');
 }
 const ctPair = (inp, role) => { const sc = inp.closest('.modal') || document;
@@ -26366,9 +26470,18 @@ async function peopleDirLoad(){
 const pdirKey = t => fold(t).replace(/[-‐–—_.,'’]+/g,' ').replace(/\s+/g,' ').trim();
 const phoneKey = t => String(t||'').replace(/\D/g,'').slice(-9);
 function pdirFind(name){ const k = pdirKey(name); return (k && (PDIR||[]).find(p=>pdirKey(p.name)===k)) || null; }
+/* b510 (Gita, 20 Dec: "We have two separate devotee registries. One is a registry of people who are actively using
+   the app. Anytime we're delegating, sending messages, etc - only people using the app should appear. Then, we have a
+   registry of devotees entered into the app who are acting as couriers, sub-warehouse people, etc. These people AND
+   app-registered people can both show up for transfers, couriers, things like this."): the people boxes for
+   delegating and asking (ppList) offer only the app's people; the courier, receiver and sub-warehouse boxes (ctList)
+   offer the app's people and the typed-in devotees. Practice first. */
+const REG2_ON = PRACTICE_NEW;
+const RCV_PL = () => REG2_ON ? 'ctList' : RCV_ON ? 'ppList' : 'ctList';
 function ppDatalist(){
   let dl = document.getElementById('ppList');
   if(!dl){ dl = document.createElement('datalist'); dl.id = 'ppList'; document.body.appendChild(dl); }
+  if(REG2_ON){ dl.innerHTML = ppBothOptions(false); return; }
   const seen = new Set();
   // b460 (Gita 17 Dec): "just names, we don't need roles".
   const phones = new Set((PDIR||[]).map(p=>phoneKey(p.phone)).filter(k=>k.length >= 7));
@@ -26376,9 +26489,15 @@ function ppDatalist(){
     // A name saved on this device that is already one of the app's people (same name, or same phone) isn't listed again.
     + (CONTACTS_ON ? contactsAll().filter(c=>{ const k = pdirKey(c.name), ph = phoneKey(c.phone); if(seen.has(k) || (ph.length >= 7 && phones.has(ph))) return false; seen.add(k); return true; }).map(c=>`<option value="${esc(c.name)}">${esc(c.phone||'')}</option>`).join('') : '');
 }
+// b510: the app's people (A–Z, each name once), and with typed: the saved devotees who are not one of them.
+function ppBothOptions(typed){
+  const seen = new Set(), phones = new Set((PDIR||[]).map(p=>phoneKey(p.phone)).filter(k=>k.length >= 7));
+  return (PDIR||[]).filter(p=>{ const k = pdirKey(p.name); if(!k || seen.has(k)) return false; seen.add(k); return true; }).map(p=>`<option value="${esc(p.name)}">${esc(p.phone||'')}</option>`).join('')
+    + (typed && CONTACTS_ON ? contactsAll().filter(c=>{ const k = pdirKey(c.name), ph = phoneKey(c.phone); if(seen.has(k) || (ph.length >= 7 && phones.has(ph))) return false; seen.add(k); return true; }).map(c=>`<option value="${esc(c.name)}">${esc(c.phone||'')}</option>`).join('') : '');
+}
 function rcvHTML(g){
   return `<div class="field rcv-f"><label>Devotee Receiving the Books</label>
-      <input type="text" data-k="receiver" data-ct="name" data-ctg="${g}" data-pl="${RCV_ON ? 'ppList' : 'ctList'}" autocomplete="off" maxlength="80" placeholder="${RCV_ON ? 'Search the app’s people, or type a name' : 'Name'}">
+      <input type="text" data-k="receiver" data-ct="name" data-ctg="${g}" data-pl="${RCV_PL()}" data-rcv="1" autocomplete="off" maxlength="80" placeholder="${RCV_ON ? (REG2_ON ? 'Search the app’s people and saved contacts, or type a name' : 'Search the app’s people, or type a name') : 'Name'}">
       ${RCV_ON ? '<div class="hint rcv-st" data-rcvst></div>' : ''}</div>
     <div class="field"><label>Receiving Devotee's Phone Number</label><input type="tel" data-k="receiverPhone" data-ct="phone" data-ctg="${g}" placeholder="+11081728108"></div>`;
 }
@@ -26389,8 +26508,8 @@ function rcvStatus(inp){
     : 'Not in the app yet. If they join the app with this name, it goes on their To Do then.';
   st.classList.toggle('rcv-ok', !!p);
 }
-document.addEventListener('focusin', e=>{ const i = e.target.closest && e.target.closest('input[data-pl="ppList"]'); if(i && RCV_ON) peopleDirLoad().then(()=>{ ppDatalist(); rcvStatus(i); }); });
-document.addEventListener('input', e=>{ const i = e.target.closest && e.target.closest('input[data-pl="ppList"]'); if(i){ rcvStatus(i); if(!i.matches('[data-ct="name"]')) pdirFill(i); } });
+document.addEventListener('focusin', e=>{ const i = e.target.closest && e.target.closest('input[data-pl="ppList"], input[data-rcv], input[data-pl="ctList"]'); if(i && RCV_ON) peopleDirLoad().then(()=>{ i.dataset.pl==='ctList' ? contactDatalist() : ppDatalist(); rcvStatus(i); }); });
+document.addEventListener('input', e=>{ const i = e.target.closest && e.target.closest('input[data-pl="ppList"], input[data-rcv]'); if(i){ rcvStatus(i); if(!i.matches('[data-ct="name"]')) pdirFill(i); } });
 /* b460 (Gita 17 Dec): "Anytime we fill a name from the app -- the phone numbers and/or email addresses on
    file should automatically populate if there is a phone number or email field related to their name."
    The phone or email box beside it (data-ct="phone" / "email", same data-ctg) takes what their Profile says. */
@@ -30955,7 +31074,7 @@ function shipEditModal(id){
             .map(r=>`<option value="${esc(r.regionId)}" ${r.regionId===x.toRegion?'selected':''}>${esc(r.name)}</option>`).join('')}
         </select></div>
       ${x.mode==='shipping' || RCV_ON ? `
-        <div class="field rcv-f"><label>Devotee Receiving the Books</label><input id="seRecv" type="text" data-ctg="se" maxlength="80" ${RCV_ON ? 'data-pl="ppList" autocomplete="off"' : ''} value="${esc(x.receiver||'')}">${RCV_ON ? '<div class="hint rcv-st" data-rcvst></div>' : ''}</div>
+        <div class="field rcv-f"><label>Devotee Receiving the Books</label><input id="seRecv" type="text" data-ctg="se" maxlength="80" ${RCV_ON ? `data-pl="${RCV_PL()}" data-rcv="1" autocomplete="off"` : ''} value="${esc(x.receiver||'')}">${RCV_ON ? '<div class="hint rcv-st" data-rcvst></div>' : ''}</div>
         <div class="field"><label>Receiving Devotee's Phone Number</label><input id="seRecvPh" type="tel" data-ct="phone" data-ctg="se" value="${esc(x.receiverPhone||'')}"></div>` : ''}
       ${x.mode==='shipping' ? `
         <div class="field"><label>Tracking number</label><input id="seTracking" type="text" value="${esc(x.tracking)}"></div>
@@ -32508,7 +32627,7 @@ function transferStockModal(opts){
           <input class="cp-ph" type="tel" data-cpf="phone" placeholder="WhatsApp" value="${esc(c.phone)}">
           <button class="btn btn-ghost btn-sm cp-del" type="button" data-cpdel="${i}" aria-label="Remove this courier">✕</button></div>
         ${XF2_ON ? `<label class="nt-tick ch-tick xf-same"><input type="checkbox" data-cpsame="${i}"${c.same!==false?' checked':''}> Same receiver</label>
-          ${c.same===false ? `<div class="sr-sub">Receiving</div><div class="row2 xf-cprcv"><div class="field"><label>Devotee Receiving Courier ${i+2}’s Books</label><input type="text" data-cpf="receiver" data-ct="name" data-ctg="cpr${i}" data-pl="${RCV_ON ? 'ppList' : 'ctList'}" autocomplete="off" maxlength="80" placeholder="Search the app’s people, or type a name" value="${esc(c.receiver||'')}"></div>
+          ${c.same===false ? `<div class="sr-sub">Receiving</div><div class="row2 xf-cprcv"><div class="field"><label>Devotee Receiving Courier ${i+2}’s Books</label><input type="text" data-cpf="receiver" data-ct="name" data-ctg="cpr${i}" data-pl="${RCV_PL()}" data-rcv="1" autocomplete="off" maxlength="80" placeholder="${REG2_ON ? 'Search the app’s people and saved contacts, or type a name' : 'Search the app’s people, or type a name'}" value="${esc(c.receiver||'')}"></div>
             <div class="field"><label>Receiving Devotee's Phone Number</label><input type="tel" data-cpf="receiverPhone" data-ct="phone" data-ctg="cpr${i}" placeholder="+11081728108" value="${esc(c.receiverPhone||'')}"></div></div>` : ''}` : ''}
         ${XF2_ON ? cpQtyHTML(c, 'data-cpq') : (ids.length ? `<div class="sq-list">${ids.map(id=>`<div class="sq-row"><span class="sq-name">${esc(cpName(id))}</span>
           <input type="number" class="sq-q" min="0" inputmode="numeric" data-cpb="${esc(id)}" value="${Number(c.items[id])||''}" placeholder="0"></div>`).join('')}</div>`
@@ -34734,6 +34853,7 @@ document.addEventListener('click',e=>{
   if(a==='viewas'){ viewAsModal(); return; }
   if(a==='placedates'){ datesModal(); return; }
   if(a==='buildnotes'){ buildNotesOpen(); return; }
+  if(a==='ctadmin'){ ctAdminOpen(); return; }   // b510
   if(a==='fincarry'){ finCarryModal(); return; }
   if(a==='viewstop'){ viewAsStart(null); return; }
   if(a==='concost'){ costsModal(null, t.dataset.id); return; }

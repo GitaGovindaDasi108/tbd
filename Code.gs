@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b509';
+var SERVER_BUILD = 'b510';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1242,6 +1242,7 @@ function handle(e) {
         case 'supportMsg':       result = doSupportMsg(params, who); break;
         case 'buildNoteSave':    result = doBuildNoteSave(params, who); break;
         case 'ctPair':           result = doCtPair(params); break;
+        case 'ctFix':            result = doCtFix(params); break;
         case 'instSet':          result = doInstSet(params, who); break;
         case 'fulfilRemote':     result = doFulfilRemote(params, who); break;
         case 'transferExternal':  doTransferExternal(params);  break;
@@ -3810,7 +3811,9 @@ var ALL_SALES_NOT = { saveLabel: 1, setMenuOrder: 1, setSections: 1, setKey: 1, 
    (appDev on the trusted who); Google and the tests, which never say, are left as they were. */
 var APP_DEV_ONLY = { saveLabel: 1, setMenuOrder: 1,
   // b492: Build Notes, the App Developers' own list of what to build next.
-  buildNoteSave: 1 };
+  buildNoteSave: 1,
+  // b510: App Development › Saved Contacts (edit or remove a typed-in contact).
+  ctFix: 1 };
 
 /* The Inventory role (b360, Gita: "Inventory team can enter the books to be
    transferred back to the warehouse. In fact, they won't be able to see the
@@ -5722,6 +5725,7 @@ function readState() {
     openStock: openStockAll_(),
     stockMarks: stockMarksAll_(),   // b413
     ctPairs: ctPairsAll_(),   // b508
+    ctFixes: ctFixesAll_(),   // b510
     payTypes: tourPayTypes_(),
     closeDrafts: closeDrafts_(),
     rates: (function () { var r = getRates_();
@@ -10036,6 +10040,31 @@ function doCtPair(p) {
   setMeta_(key, JSON.stringify({ n: name, p: phone, t: new Date().toISOString() }));
   markDirtyAll_();
 }
+/* Saved Contacts (b510, practice; Gita, 20 Dec: "Is there somewhere where app developer can see/edit/modify saved
+   contacts?"). The typed-in contacts are still read from the batches, shipments and sub-warehouses; an App Developer's
+   correction is one _meta row, "ctFix:<the contact's name, letters and digits only>" = {fn, fp, n, p, h, t}: the
+   contact as it was (fn, fp), what it should be (n, p), or h = removed from the list. The saved records are never
+   rewritten, so an edit writes one row, and ↶ puts the row back. */
+function ctFixesAll_() {
+  var out = [];
+  objectsOf_('_meta').forEach(function (r) {
+    var k = String(r.key || ''); if (k.indexOf('ctFix:') !== 0) return;
+    var v; try { v = JSON.parse(String(r.value || '')); } catch (e) { return; }
+    if (v && v.fn) out.push({ fn: String(v.fn), fp: String(v.fp || ''), n: String(v.n || ''), p: String(v.p || ''), h: !!v.h, t: String(v.t || '') });
+  });
+  return out;
+}
+function doCtFix(p) {
+  var fn = String(p.fromName || '').replace(/\s+/g, ' ').trim().slice(0, 80), fp = String(p.fromPhone || '').trim().slice(0, 30);
+  var name = String(p.name || '').replace(/\s+/g, ' ').trim().slice(0, 80), phone = String(p.phone || '').trim().slice(0, 30), hide = !!p.hide;
+  var k = fn.toLowerCase().replace(/[^a-z0-9]/g, '') || fn.toLowerCase().replace(/\s+/g, '');
+  if (!k) throw new Error('Which contact?');
+  if (!hide && !name) throw new Error('Give the contact a name.');
+  var key = 'ctFix:' + k.slice(0, 60), old = String(getMeta_(key, ''));
+  try { var o = JSON.parse(old || '{}'); if (o && o.fn === fn && o.fp === fp && o.n === (hide ? '' : name) && o.p === (hide ? '' : phone) && !!o.h === hide) return 'same'; } catch (e) {}
+  setMeta_(key, JSON.stringify({ fn: fn, fp: fp, n: hide ? '' : name, p: hide ? '' : phone, h: hide, t: new Date().toISOString() }));
+  markDirtyAll_();
+}
 /* Stock Markers (b413, practice; Gita, 13 Dec: "Set opening stock should be 'Set Stock Marker'. I
    should be able to set multiple markers and name them. Opening stock for Delhi, Stock for Delhi
    day 2, Day 3"). The opening one stays in "openStk:<place>" (id 'open'); each other marker is one
@@ -12189,6 +12218,8 @@ function describe_(action, p, result, moves, who) {
     case 'orgSave':      d = { text: 'Changed the org chart' }; break;
     case 'qrSave':       d = { text: 'Changed a payment QR' }; break;
     case 'qrOrder':      d = { text: 'Changed the order of the payment QRs' }; break;
+    case 'ctFix':        if (result === 'same') return null; d = { text: p.hide ? 'Removed the saved contact ' + String(p.fromName || '').trim().slice(0, 80)
+                           : 'Changed the saved contact ' + String(p.fromName || '').trim().slice(0, 80) + ' to ' + String(p.name || '').replace(/\s+/g, ' ').trim().slice(0, 80) + (String(p.phone || '').trim() ? ' with ' + String(p.phone || '').trim().slice(0, 30) : '') }; break;
     case 'ctPair':       if (result === 'same') return null; d = { text: 'Chose the right contact: ' + String(p.name || '').replace(/\s+/g, ' ').trim().slice(0, 80) + ' with ' + String(p.phone || '').trim().slice(0, 30) }; break;
     case 'openStock':    d = { text: (p.remove ? 'Took away the stock marker “' + String(p.name || '') + '” for ' : p.mark && p.mark !== 'open' ? 'Set the stock marker “' + String(p.name || '') + '” for ' : 'Set the opening stock for ') + openStockPlaceName_(p.place) }; break;
     case 'setKey': case 'sellerLink': d = { text: 'Changed a share link' }; break;
