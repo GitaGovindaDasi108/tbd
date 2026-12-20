@@ -614,10 +614,21 @@ function bookCostCalc_() {
      Surat. Copies on their way count at the place they are going to. A sold
      or lost copy's cost stays where it was. `al` keeps each expense's share
      per place and the journey, for its card's History. */
+  var hold = {};
+  if (dbHas_('_holders')) objectsOf_('_holders').forEach(function (h) { if (h && h.holderId) hold[String(h.holderId)] = String(h.regionId || ''); });
   var placeOf = function (loc) {
     loc = String(loc || '');
     if (ships[loc]) loc = String(shipLandsAtSrv_(ships[loc]) || '');
     if (!loc || loc === HQ_REGION || loc === HQ_WH) return HQ_WH;
+    /* b505 (Gita, 20 Dec, live: "Why does printing seasons say $0"): a devotee
+       storing books holds them for their region, so the cost stays with that
+       region (Global Level for Delhi Warehouse (Global)'s). 2,320 Seasons put
+       with a Global Level devotee took the whole printing off Global Level. */
+    if (hold[loc] !== undefined) {
+      if (hold[loc] === HQ_REGION) return HQ_WH;
+      var hr = regionById_(hold[loc]);
+      if (hr) return String(hr.whLoc || hr.regionId);
+    }
     var r = regionById_(loc);
     if (r) return String(r.regionId) === HQ_REGION ? HQ_WH : String(r.whLoc || loc);
     return loc;

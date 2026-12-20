@@ -137,6 +137,21 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   t.push(['…Delhi 280 and Surat 20', near(g('rg_in').amt, 28000, 0.5) && near(g('rg_su').amt, 2000, 0.5)]);
   t.push(['…HQ\'s History: the bill, then 300 to Delhi', gh.bh && gh.bh.length === 2 && gh.bh[0].a === 100000 && gh.bh[1].n === 300 && gh.bh[1].w === 'Delhi' && near(gh.bh[1].a, -30000, 0.5)]);
   t.push(['…Delhi\'s: 300 in from Delhi Warehouse, 20 on to Surat', (g('rg_in').bh || []).map(h => h.n + h.w + Math.round(h.a)).join() === '300Delhi Warehouse (Global)30000,20Surat-2000']);
+  /* b505 (Gita, 20 Dec, live: "Why does printing seasons say $0"): books put with a
+     devotee storing books keep their cost at that devotee's level. */
+  await O({ action: 'saveHolder', regionId: 'rg_hq', name: 'Danvir', newHolderId: 'hd_danv01', season: 'HQ' });
+  await O({ action: 'saveHolder', regionId: 'rg_su', name: 'Radha', newHolderId: 'hd_radh01' });
+  await O({ action: 'transferBulk', from: 'wh_hq', to: 'hd_danv01', items: [{ bookId: 'go_en', qty: 600 }], movePrefix: 'Mhd1', override: true, season: 'HQ' });
+  await O({ action: 'transferBulk', from: 'wh_su', to: 'hd_radh01', items: [{ bookId: 'go_en', qty: 5 }], movePrefix: 'Mhd2', override: true, season: SA });
+  await wait();
+  const GH = (await O({ action: 'finData' })).result.expenses, gH = r => GH.find(x => (x.id === 'Xprint02' || x.of === 'Xprint02') && x.r === r) || {};
+  const ghH = GH.find(x => x.id === 'Xprint02') || {};
+  t.push(['b505 600 copies with a Global Level devotee: Global Level still carries 700 copies\' worth, not $0', near(ghH.amt, 70000, 0.5) && ghH.bn === 700]);
+  t.push(['…5 with a Surat devotee stay Surat\'s, and no card of its own for either devotee',
+    near(gH('rg_su').amt, 2000, 0.5) && !GH.some(x => x.of === 'Xprint02' && /hd_/.test(x.id))]);
+  await O({ action: 'transferBulk', from: 'hd_danv01', to: 'wh_hq', items: [{ bookId: 'go_en', qty: 600 }], movePrefix: 'Mhd3', override: true, season: 'HQ' });
+  await O({ action: 'transferBulk', from: 'hd_radh01', to: 'wh_su', items: [{ bookId: 'go_en', qty: 5 }], movePrefix: 'Mhd4', override: true, season: SA });
+  await wait();
   /* b342 (Gita, 3 Dec): "I just shipped 96 books from Global Level to Vrindavan
      ... it cost 2000, and that it is ... If I send anything to Madurai, that
      should just be included in the per-book cost, but there should be no
