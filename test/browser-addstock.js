@@ -127,8 +127,9 @@ const qty = (loc, bookId) => { const r = (m.call({ action: 'getState', season: S
   await pickPlace(page, 'Italy', 'Italy');
   await page.selectOption('#spWhere', 'there'); await page.waitForTimeout(200);
   await pickBook(page, books[0].id);
-  await page.click(`#spBody .sign-btn[data-sign="${books[0].id}"]`);
-  await page.fill(`#spBody input.d-delta[data-book="${books[0].id}"]`, '2');
+  // b490: Add Stock only adds (Subtract Stock is its own item); lowering here is by the Set column.
+  t.push(['Add Stock has no ＋/− switch (b490)', !(await page.$(`#spBody button.sign-btn`))]);
+  await page.fill(`#spBody input.d-set[data-set="${books[0].id}"]`, '3');
   const warn = await page.textContent('#spSubWarn');
   t.push(['subtracting shows the "use Transfer instead" warning', /Transfer Existing Stock/.test(warn)]);
   page.__dialogs = [];

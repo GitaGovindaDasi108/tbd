@@ -2641,6 +2641,7 @@ input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-
 .sign-btn{flex:none;width:30px;border:1.5px solid var(--line-d);background:var(--paper);border-radius:8px;
   font-size:15px;font-weight:800;color:var(--plum);cursor:pointer;line-height:1;padding:0;touch-action:manipulation}
 .sign-btn.on{background:var(--clay);color:#fff;border-color:var(--clay)}
+.sign-fix{display:inline-flex;align-items:center;justify-content:center;cursor:default}   /* b490: Add Stock only adds */
 .bulk-row .d-set{width:calc(50% - 3px);display:inline-block;border-style:dashed}
 .bulk-row input.dim{opacity:.35;background:var(--paper2)}
 .bulk-sec{font-size:10px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);
@@ -2748,6 +2749,10 @@ input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-
    keep the new font of the low profile change."): a short list (three languages or fewer) stays a plain drop-down,
    which kept the old, thinner look; it now matches the searchable boxes beside it. */
 .sp.cmp .ln-pick > select{flex:1 1 0;min-width:0;font-family:'Inter',sans-serif;font-size:13px;font-weight:600;padding-left:9px}
+/* b490 (Gita, 20 Dec: "This is not the right font. Have it match the low profile font."): the open list under
+   "Choose a title…" (and a long language list) uses the same low-profile font as its box. */
+.sp.cmp .ln-pick > .pp > .pp-list .pp-row{font-family:'Inter',sans-serif;font-size:13px;font-weight:600}
+.sp.cmp .ln-pick > .pp > .pp-list .pp-row.pp-head{font-size:12px;font-weight:700}
 .sp.cmp .bulk-row{padding:5px 2px}
 .sp.cmp .bulk-row input{padding:5px 4px}
 .sp.cmp .xf-row{padding-top:3px;padding-bottom:3px}
@@ -3210,6 +3215,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
 .ppl-role.off{opacity:.62}
 .ppl-realall{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;margin:4px 0 8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#fff}
 .ppl-real{margin-left:4px}
+.ppl-rename{margin-left:6px;vertical-align:1px}
 .ppl-tag{display:inline-block;font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:9px;background:var(--paper2);border:1px solid var(--line-d);color:var(--muted);margin-left:4px}
 .ppl-tag.ppl-po{background:#FFF3C4;border-color:#E2C766;color:#7A5A12}
 .ppl-potick{margin:2px 0 10px}
@@ -3243,7 +3249,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b489</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b490</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -5448,6 +5454,9 @@ async function peopleModal(give){
   catch(e){ const b=$('#modal .m-body'); if(b) b.innerHTML = `<div class="err">${esc(e.message)}</div>`; }
 }
 let PEOPLE = null;
+/* b490 (Gita, 20 Dec: "I need the ability as an app developer to edit people's display names in the App."):
+   App Developers get ✎ beside each name in People. Practice first; the server says who may (nameEdit). */
+const NAME_EDIT_ON = PRACTICE_NEW;
 function drawPeople(L, keepForm){
   PEOPLE = L; if(L.me) ME = L.me;
   ADMIN_REQUESTS = (L.requests||[]).length; renderAdmin();
@@ -5473,7 +5482,7 @@ function drawPeople(L, keepForm){
       return n ? `<div class="ppl-realall"><span class="hint">${n} 🧪 Practice only role${n===1?'':'s'}. Once the training is done:</span>
         <button type="button" class="btn btn-primary btn-sm" data-ppl="realall">Let ${n===1?'it':'all '+n} into the real app</button></div>` : ''; })()}
     ${(L.people||[]).length ? L.people.map(p=>`<div class="ppl-person">
-        <div class="adm-who">${who(p.name, p.email)}${p.owner?' <span class="ppl-tag">App Developer · permanent</span>':''}${p.email===ME.email?' <span class="ppl-tag">you</span>':''}</div>
+        <div class="adm-who">${who(p.name, p.email)}${NAME_EDIT_ON && L.nameEdit?`<button type="button" class="cash-mini ppl-rename" data-ppl="rename" data-email="${esc(p.email)}" data-name="${esc(p.name||'')}" title="Edit the name everyone sees for this person">✎</button>`:''}${p.owner?' <span class="ppl-tag">App Developer · permanent</span>':''}${p.email===ME.email?' <span class="ppl-tag">you</span>':''}</div>
         <div class="ppl-roles">${p.grants.map(g=>`<div class="ppl-role${g.active&&g.usable?'':' off'}">${grantLine(g)}
             ${grantStatus(g)?`<span class="muted-note">— ${esc(grantStatus(g))}</span>`:''}
             ${g.realable?`<button class="btn btn-ghost btn-xs ppl-real" data-ppl="real" data-id="${esc(g.id)}" data-what="${esc(g.roleName+' · '+g.place)}" data-email="${esc(p.name||p.email)}" title="Make this a real role: they can then use the real app">Let into the real app</button>`:''}
@@ -5527,6 +5536,8 @@ function drawPeople(L, keepForm){
       $('#pplAddH').scrollIntoView({block:'start', behavior:'smooth'}); $('#pplRole').focus();
     }
     if(k==='decline') peopleDo({action:'peopleDecline', email:b.dataset.email}, 'Declined');
+    if(k==='rename') askText('Display name', 'The name everyone sees for ' + (b.dataset.name || 'this person'), b.dataset.name, 'Save')
+      .then(v=>{ if(v && v!==b.dataset.name) peopleDo({action:'peopleSetName', email:b.dataset.email, name:v}, 'Name changed'); });
     if(k==='real') askSure('Let ' + b.dataset.email + ' into the real app as “' + b.dataset.what + '”? The role stops being Practice only.', 'Let in')
       .then(ok=>{ if(ok) peopleDo({action:'peopleMakeReal', id:b.dataset.id}, 'Now a real role'); });
     if(k==='realall') askSure('Let every Practice only role listed here into the real app? Each becomes a real role, at the same place.', 'Let them in')
@@ -26655,6 +26666,10 @@ const STOCK_COMPACT_ON = true;   // b488 (Gita, 19 Dec 7:32 PM IST: "Everything 
 /* b485 (Gita, 19 Dec: "This pre-order warning is not needed in the 'add stock' function. In the subtract stock
    function, it makes sense."): Add Stock warns only for a title whose count is being lowered (− or Set lower);
    Subtract Stock warns as you type. */
+/* b490 (Gita, 20 Dec: "I many iterations ago split the add stock and subtract stock functions. They are separate.
+   ... Subtract stock is it's own function in the advance features. Please revert."): Add Stock only adds. Its
+   "＋" no longer flips to "−", and taking copies off is done in Advanced › Subtract Stock. A revert, so live. */
+const ADD_ONLY_ON = true;
 const PO_WARN_SUB_ON = true;   // b488 (Gita, 19 Dec 7:32 PM IST: "Everything live except reopening solved requests"): live.
 const SUBTRACT_WARNING = 'Subtracting is only for correcting a data entry mistake. '
   + 'If you are moving books, please use “Transfer Existing Stock” instead of subtracting '
@@ -26762,13 +26777,13 @@ function addStockModal(opts){
 
   function keepTyped(){
     document.querySelectorAll('#spBody input[data-k], #spBody select[data-k]').forEach(i=>{ typed[i.dataset.k] = i.value; });
-    document.querySelectorAll('#spBody .sign-btn').forEach(b=>{ typed['sign:'+b.dataset.sign] = b.dataset.dir; });
+    document.querySelectorAll('#spBody button.sign-btn').forEach(b=>{ typed['sign:'+b.dataset.sign] = b.dataset.dir; });
     const ta = $('#spPaste'); if(ta) bulk.text = ta.value;
   }
   function restoreTyped(){
     document.querySelectorAll('#spBody input[data-k], #spBody select[data-k]').forEach(i=>{
       if(typed[i.dataset.k]!==undefined) i.value = typed[i.dataset.k]; });
-    document.querySelectorAll('#spBody .sign-btn').forEach(b=>{
+    document.querySelectorAll('#spBody button.sign-btn').forEach(b=>{
       if(typed['sign:'+b.dataset.sign]==='-1'){ b.dataset.dir='-1'; b.classList.add('on');
         b.textContent='−'; b.title='Subtracting — tap to add instead'; } });
     const ta = $('#spPaste'); if(ta) ta.value = bulk.text;
@@ -26805,7 +26820,7 @@ function addStockModal(opts){
         lines.push({t:stockTitleKey(book), b:book.id});
         if(blank) lines.push(blank);
       }
-      if(where==='there'){ typed['d:'+book.id] = String(Math.abs(qty)); typed['sign:'+book.id] = qty<0 ? '-1' : '1'; typed['s:'+book.id] = ''; }
+      if(where==='there'){ typed['d:'+book.id] = String(Math.abs(qty)); typed['sign:'+book.id] = (qty<0 && !ADD_ONLY_ON) ? '-1' : '1'; typed['s:'+book.id] = ''; }
       else typed['q:'+book.id] = String(Math.max(0, qty));
       // b482: a title already on a line keeps the number just read (the redraw reads the boxes on screen first).
       if(LIST_LOOSE_ON) ['d','s','q'].forEach(k=>{ const i = document.querySelector(`#spBody [data-k="${k}:${book.id}"]`); if(i && typed[k+':'+book.id]!==undefined) i.value = typed[k+':'+book.id]; });
@@ -26872,14 +26887,14 @@ function addStockModal(opts){
     return `<ol class="how-to">
         <li><b>Choose the title, then its language.</b><span class="how-rest"> A new line opens below for the next one.</span></li>
         <li><b>To add stock</b><span class="how-rest">, enter the amount to be added in the field next to the “+” sign.</span></li>
-        <li><b>To subtract stock</b><span class="how-rest">, click the “+” sign, and then enter the number to be subtracted.</span></li>
-        <li><b>To manually change stock</b><span class="how-rest">, enter number in the “Set” column.</span></li>
+${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest">, click the “+” sign, and then enter the number to be subtracted.</span></li>
+`}        <li><b>To manually change stock</b><span class="how-rest">, enter number in the “Set” column.</span></li>
       </ol>
       ${bulkHTML()}
-      <div class="sp-table"><div class="bulk-head five"><span>Title and language</span><span>Current</span><span>Add/Subtract</span><span>Set</span><span>Updated</span></div>
+      <div class="sp-table"><div class="bulk-head five"><span>Title and language</span><span>Current</span><span>${ADD_ONLY_ON ? 'Add' : 'Add/Subtract'}</span><span>Set</span><span>Updated</span></div>
       ${linesHTML(b=>({
         left: ctx.qty(ctx.loc,b.id),
-        input:`<span class="delta-wrap"><button type="button" class="sign-btn" data-sign="${esc(b.id)}" data-dir="1" title="Adding — tap to subtract instead">＋</button>`
+        input:`<span class="delta-wrap">${ADD_ONLY_ON ? `<span class="sign-btn sign-fix" aria-hidden="true">＋</span>` : `<button type="button" class="sign-btn" data-sign="${esc(b.id)}" data-dir="1" title="Adding — tap to subtract instead">＋</button>`}`
              +`<input class="d-delta" type="number" step="1" min="0" inputmode="numeric" data-book="${esc(b.id)}" data-k="d:${esc(b.id)}"></span>`,
         input2:`<input class="d-set" type="number" min="0" step="1" inputmode="numeric" data-set="${esc(b.id)}" data-k="s:${esc(b.id)}">`,
         right: ctx.qty(ctx.loc,b.id)
@@ -27076,7 +27091,7 @@ function addStockModal(opts){
   const body = $('#spBody');
   body.addEventListener('input', recalc);
   body.addEventListener('click', e=>{
-    const sb = e.target.closest('.sign-btn');
+    const sb = e.target.closest('button.sign-btn');
     if(sb){
       const minus = sb.dataset.dir !== '-1';
       sb.dataset.dir = minus ? '-1' : '1';

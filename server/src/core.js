@@ -99,6 +99,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     if (action === 'setMyName') return 'Changed your name';
     if (action === 'peopleAdd') return 'Gave ' + (who || 'someone') + ' a role' + ((people.ROLES[p.role] || {}).name ? ' (' + people.ROLES[p.role].name + ')' : '');
     if (action === 'peopleRemove') return 'Removed a role';
+    if (action === 'peopleSetName') return 'Changed a display name to ' + who;
     if (action === 'peopleMakeReal') return p.all ? 'Let every Practice only role into the real app' : 'Let a Practice only role into the real app';
     if (action === 'peopleDecline' || action === 'adminsDecline') return 'Declined a sign-in request';
     if (action === 'permSet') return 'Changed Permissions';
@@ -800,7 +801,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       catch (err) { if (writes) { try { app.jrnAbort_(); } catch (e) {} } return reply({ ok: false, error: String(err && err.message || err) }); }
     }
     // Who I am, my roles, and the People panel (b222).
-    if (!linkKey && /^(me|setMyName|setMyPref|people(List|Add|Remove|Decline|MakeReal)|emergencyLink)$/.test(action)) {
+    if (!linkKey && /^(me|setMyName|setMyPref|people(List|Add|Remove|Decline|MakeReal|SetName)|emergencyLink)$/.test(action)) {
       try { return reply({ ok: true, result: /^(me|peopleList|emergencyLink)$/.test(action) ? peopleAction(me, action, p)
         : journaled(me, action, p, () => peopleAction(me, action, p)) }); }
       catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
@@ -1111,6 +1112,16 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       list.forEach(g => auth.makeReal(g.id));
       kv.setProp('shareDirty', '1');
     }
+    /* b490 (Gita, 20 Dec: "I need the ability as an app developer to edit people's display names in the App."):
+       an App Developer changes the name anyone sees for a person (their Profile name). One row; undoable.
+       Practice only for now. */
+    if (action === 'peopleSetName') {
+      if (!practice) throw new Error('Editing display names is still being tried in the practice space.');
+      if (!dev) throw new Error('Only App Developers can edit display names.');
+      const email = String(p.email || '').toLowerCase();
+      if (!email || !(auth.allGrantsAny().some(g => g.email === email) || auth.isOwner(email))) throw new Error('That person is no longer listed.');
+      auth.setName(email, p.name);
+    }
     if (action === 'peopleDecline') {
       if (!people.givesAny(P, mine, owner)) throw new Error('You cannot answer sign-in requests.');
       auth.decline(p.email);
@@ -1134,7 +1145,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       const row = list.find(x => x.email === o);
       row.owner = true;
     });
-    return { me: meInfo(me), people: list,
+    return { me: meInfo(me), people: list, nameEdit: !!practice && dev,
       requests: people.givesAny(P, mine, owner) ? auth.requests() : [],
       choices: people.giveChoices(P, mine, owner).filter(c => (c.role !== 'AD' || dev) && (c.role !== 'RS' || regSellOk(me))) };
   }
