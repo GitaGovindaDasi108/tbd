@@ -1,4 +1,4 @@
-/* b493 (Gita, 20 Dec): Not Arrived Yet. Copies an Add Stock entry put straight on the shelf, but that are really
+/* b494 (Gita, 20 Dec): Not Arrived Yet. Copies an Add Stock entry put straight on the shelf, but that are really
    still travelling, go back in transit to the same shelf. The Add Stock entry (and its cost split) stays as it is. */
 const m = require(__dirname + '/mini.js');
 m.init();

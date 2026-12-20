@@ -1,4 +1,4 @@
-/* b493: Not Arrived Yet on the real server: practice only for now, and a printing's cost per copy stays the same. */
+/* b494: Not Arrived Yet on the real server: practice only for now, and a printing's cost per copy stays the same. */
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
 require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server', 'build.cjs')], { stdio: 'ignore' });

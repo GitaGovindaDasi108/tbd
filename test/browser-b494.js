@@ -1,5 +1,5 @@
-/* Optional, needs Playwright + Chromium: node test/browser-b493.js
-   b493 (Gita, 20 Dec 2026): Advanced › Not Arrived Yet. */
+/* Optional, needs Playwright + Chromium: node test/browser-b494.js
+   b494 (Gita, 20 Dec 2026): Advanced › Not Arrived Yet. */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){ return require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'); } })();
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
@@ -13,7 +13,7 @@ const books = st.books.filter(b => !b.partnerId);
 c({ action: 'createEvent', eventId: 'ev_k', name: 'Krakow Ratha-yatra', regionId: R });
 c({ action: 'adjustStockBulk', location: WH, items: books.slice(0, 8).map(b => ({ bookId: b.id, delta: 12345 })), override: true });
 c({ action: 'adjustStockBulk', location: 'ev_k', items: books.slice(0, 3).map(b => ({ bookId: b.id, delta: 40 })), override: true });
-c({ action: 'adjustStockBulk', location: WH, items: [{ bookId: books[0].id, delta: 500 }, { bookId: books[1].id, delta: 123456 }], override: true,
+c({ action: 'adjustStockBulk', location: WH, items: [{ bookId: books[0].id, delta: 500 }, { bookId: books[1].id, delta: 99999 }], override: true,
     movePrefix: 'Mhcpub1', note: 'From Publisher - Harper Collins — a long note to check that nothing spills out of the drop-down' });
 const SAVED = [], SETS = [];
 const SHOT = process.env.SHOT || '/tmp';
@@ -32,7 +32,7 @@ const steps = async ({page, vp, t, over, SHOT, WH, R}) => {
   const pre = await page.evaluate(()=>({ title: document.querySelector('#modal h3')?.textContent || '', entry: !!document.querySelector('#naEntry') }));
   t.push([T+'window opens with the entry list (' + JSON.stringify(pre) + ')', /Not Arrived Yet/.test(pre.title) && pre.entry]);
   await page.click('#naEntry .pp-in'); await page.waitForTimeout(300);
-  await page.screenshot({ path: SHOT + '/b493-list-' + vp.tag + '.png' });
+  await page.screenshot({ path: SHOT + '/b494-list-' + vp.tag + '.png' });
   t.push([T+'entry list open: nothing spills (' + (await over()).join(', ') + ')', !(await over()).length]);
   const rows = await page.evaluate(()=>[...document.querySelectorAll('#naEntry .pp-row')].map(r=>r.textContent));
   t.push([T+'the Harper Collins entry is listed (' + rows.length + ')', rows.some(r=>/Harper Collins/.test(r) && /copies/.test(r))]);
@@ -48,9 +48,9 @@ const steps = async ({page, vp, t, over, SHOT, WH, R}) => {
   const next = await page.evaluate(B=>document.querySelector(`#naBody [data-next="${B}"]`).textContent, B0);
   t.push([T+'On shelf shows what stays (' + next + ')', Number(next) > 0]);
   await page.evaluate(()=>{ const b=document.querySelector('#modal .m-body'); b.scrollTop = 0; });
-  await page.screenshot({ path: SHOT + '/b493-top-' + vp.tag + '.png' });
+  await page.screenshot({ path: SHOT + '/b494-top-' + vp.tag + '.png' });
   await page.evaluate(()=>{ const b=document.querySelector('#modal .m-body'); b.scrollTop = 99999; });
-  await page.screenshot({ path: SHOT + '/b493-bottom-' + vp.tag + '.png' });
+  await page.screenshot({ path: SHOT + '/b494-bottom-' + vp.tag + '.png' });
   t.push([T+'filled window: nothing spills (' + (await over()).join(', ') + ')', !(await over()).length]);
   t.push([T+'Mark in transit is ready', !(await page.evaluate(()=>document.querySelector('#naSave').disabled))]);
   await page.click('#naSave'); await page.waitForTimeout(1200);
@@ -60,7 +60,7 @@ const steps = async ({page, vp, t, over, SHOT, WH, R}) => {
   const lab = await page.evaluate(id=>shipLabel(STATE.shipments.find(x=>x.shipId===id)), sh && sh.shipId);
   t.push([T+'Books in transit names it from Harper Collins (' + lab + ')', /^Publisher - Harper Collins → /.test(lab)]);
   await page.evaluate(() => shipmentsModal()); await page.waitForTimeout(600);
-  await page.screenshot({ path: SHOT + '/b493-transit-' + vp.tag + '.png' });
+  await page.screenshot({ path: SHOT + '/b494-transit-' + vp.tag + '.png' });
   t.push([T+'Books in transit window: nothing spills (' + (await over()).join(', ') + ')', !(await over()).length]);
   await page.evaluate(() => closeModal());
 };
@@ -119,6 +119,6 @@ const SETNAME = [];
   await browser.close();
   let bad = 0;
   t.forEach(([n, ok]) => { if (!ok) bad++; console.log((ok ? '  ok  ' : '  FAIL ') + n); });
-  console.log(bad ? 'browser-b493: ' + bad + ' FAILED' : 'browser-b493: all ' + t.length + ' passed');
+  console.log(bad ? 'browser-b494: ' + bad + ' FAILED' : 'browser-b494: all ' + t.length + ' passed');
   process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

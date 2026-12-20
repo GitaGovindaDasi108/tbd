@@ -3249,7 +3249,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b493</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b494</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -4787,7 +4787,7 @@ function shipLabel(x){
   // A batch from beyond the tour is named by where it actually came from.
   const from = x.fromRegion===OUTSIDE_ORIGIN
     ? (x.origin || 'Outside the system')
-    : x.fromAdd && x.origin ? x.origin : anyRegionName(x.fromRegion);   // b493: Not Arrived Yet names the stock's source
+    : x.fromAdd && x.origin ? x.origin : anyRegionName(x.fromRegion);   // b494: Not Arrived Yet names the stock's source
   return from + ' → ' + to;
 }
 function shipWho(x){
@@ -9221,7 +9221,7 @@ function renderSideNav(fams){
   if(PRACTICE && isUniv() && ME && !byKey.viewas) byKey.viewas = `<button class="btn" data-act="viewas">👁 View as</button>`;
   // Subtract Stock (b258; live since b275): wherever Add Stock is offered.
   if(byKey.addstock && !byKey.substock) byKey.substock = `<button class="btn" data-act="substock">− Subtract Stock</button>`;
-  // Not Arrived Yet (b493, practice): beside Subtract Stock, wherever Add Stock is offered.
+  // Not Arrived Yet (b494, practice): beside Subtract Stock, wherever Add Stock is offered.
   if(NOTARR_ON && byKey.addstock && !byKey.notarrived) byKey.notarrived = `<button class="btn" data-act="notarrived">🚚 Not Arrived Yet</button>`;
   /* Reconcile (b359, practice; one screen under Event Admin since b360, Gita):
      the inventory team counts and forwards the books; the sales team sees the
@@ -27515,7 +27515,7 @@ function subtractStockModal(){
   if(picker.value) choose(picker.value); else draw();
 }
 
-/* Not Arrived Yet (b493, practice; Gita, 20 Dec): "My user put in 500 titles directly to the Delhi warehouse ...
+/* Not Arrived Yet (b494, practice; Gita, 20 Dec): "My user put in 500 titles directly to the Delhi warehouse ...
    we put that the books were already there, but they're not. ... he needs to go back into that and actually mark
    that 50 of those books are in transit ... Because these 50 books are connected to a (now) split shipping cost, I
    don't want to delete them." The Add Stock entry and its costs stay exactly as they are; the copies typed here

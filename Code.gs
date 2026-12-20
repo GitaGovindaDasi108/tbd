@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b493';
+var SERVER_BUILD = 'b494';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -2863,7 +2863,7 @@ function doSendShipment(p) {
      first time without anyone having to re-run initialize. */
   var toLoc = String(p.toLoc || '');
   if (toLoc && locsInRegion_(toRegion).indexOf(toLoc) < 0) toLoc = '';
-  /* b493 (Gita, 20 Dec): "Not Arrived Yet" - copies that an Add Stock entry put straight on the shelf but that are
+  /* b494 (Gita, 20 Dec): "Not Arrived Yet" - copies that an Add Stock entry put straight on the shelf but that are
      really still travelling. The Add Stock entry and its costs stay as they are; these copies leave the shelf into a
      batch heading back to the same shelf. No more than that entry added, less what was already marked. */
   var fromAdd = String(p.fromAdd || '');
@@ -2922,7 +2922,7 @@ function doSendShipment(p) {
   return shipId;
 }
 
-/* b493: the checks for "Not Arrived Yet" (see doSendShipment). */
+/* b494: the checks for "Not Arrived Yet" (see doSendShipment). */
 function fromAddCheck_(fromAdd, local, fromRegion, toRegion, toLoc, items) {
   if (!/^M[A-Za-z0-9]{3,40}$/.test(fromAdd)) throw new Error('That Add Stock entry could not be found.');
   if (!local || fromRegion !== toRegion || !toLoc) throw new Error('Books not arrived yet stay headed for the place they were added to.');
@@ -2945,7 +2945,7 @@ function fromAddCheck_(fromAdd, local, fromRegion, toRegion, toLoc, items) {
       ', so at most ' + Math.max(0, room) + ' can be marked now. Nothing was changed.');
   });
 }
-/* A batch's starting point in words: where it came from outside the tour, or (b493) the source of the stock
+/* A batch's starting point in words: where it came from outside the tour, or (b494) the source of the stock
    that turned out not to have arrived. */
 function shipFromName_(s) {
   if (s.fromRegion === OUTSIDE_ORIGIN) return s.origin || 'Outside the system';
@@ -4670,7 +4670,7 @@ function shipmentsAll_() {
                sentBy: String(x.sentBy || ''), sentById: String(x.sentById || '').toLowerCase(),
                boxes: bcList_(x.boxes),
                swb: truthyCell_(x.swb), dropHd: bcList_(x.dropHd),   // b462
-               fromAdd: String(x.fromAdd || '') };                     // b493: Not Arrived Yet, from this Add Stock entry
+               fromAdd: String(x.fromAdd || '') };                     // b494: Not Arrived Yet, from this Add Stock entry
     });
 }
 /** Shipments still on their way TO a region. */
