@@ -5690,7 +5690,7 @@ function pplDetailsEdit(b){
    assign another role button."): App Access lists each person on one line (▸ name, role, ✎), in the look of Saved
    Contacts' one-line rows; tapping it opens their email, phone, each role (with its ✕ and Training only steps),
    ✎ Edit and ＋ Assign another role. Practice first. */
-const PPL_COMPACT_ON = PRACTICE_NEW;
+const PPL_COMPACT_ON = true;   // b515: live (Gita, 20 Dec 10:53 PM IST)
 const PPL_OPEN = new Set();
 function pplCompactHTML(p, L, gives, who){
   const open = PPL_OPEN.has(p.email), edit = NAME_EDIT_ON && L.nameEdit;
@@ -5711,7 +5711,7 @@ function pplCompactHTML(p, L, gives, who){
 }
 /* b490 (Gita, 20 Dec: "I need the ability as an app developer to edit people's display names in the App."):
    App Developers get ✎ beside each name in People. Practice first; the server says who may (nameEdit). */
-const NAME_EDIT_ON = PRACTICE_NEW;
+const NAME_EDIT_ON = true;   // b515: live (Gita, 20 Dec 10:53 PM IST)
 function drawPeople(L, keepForm){
   PEOPLE = L; if(L.me) ME = L.me;
   ADMIN_REQUESTS = (L.requests||[]).length; renderAdmin();
@@ -6595,7 +6595,7 @@ function reqsDelegated(){
    monitoring" and "allow me to choose. Maybe it's active for both of us." While the books are on the way, whoever
    watches the batch can Delegate it to anyone who uses the app, and chooses whether it stays in their own Active.
    Who watches it is the batch's monitor (from the server); before any delegation, the sender. Practice first. */
-const SHIPDEL_ON = PRACTICE_NEW;
+const SHIPDEL_ON = true;   // b515: live (Gita, 20 Dec 10:53 PM IST)
 const shipWatchers = x => x.monitor && Array.isArray(x.monitor.ids) ? x.monitor.ids : [String(x.sentById||'').toLowerCase()];
 function sentByMe(){
   const me = String((ME && ME.email) || '').toLowerCase(); if(!me || !STATE) return [];
@@ -6658,7 +6658,7 @@ function reqTabsHTML(reqs, fresh, mode){
 /* b492 (Gita, 20 Dec 9:36 AM IST): "I should be able to add a to-do directly in notifications".
    A ＋ To Do button on the bell's "On your To Do" heading opens Add a To Do; Add or Cancel comes back
    to the bell. Practice first (not for trainees). */
-const BELL_TODO_ON = PRACTICE_NEW;
+const BELL_TODO_ON = true;   // b515: live (Gita, 20 Dec 10:53 PM IST)
 const bellTodoOn = () => BELL_TODO_ON && mayMyTodo();
 const STREQ_WORDS = {open:'Waiting', sent:'Sent', declined:'Declined', withdrawn:'Withdrawn', done:'Fulfilled', solved:'Solved'};
 function bellBodyDraw(){
@@ -12694,7 +12694,7 @@ function hqTodoItemHTML(k, x){
    show up here. anyone who has access, their personal to-do's should show up here as well."): Global Level's To Do
    Summary has ＋ To Do, and your own To Dos (b387, kept with your login, so each person sees their own) come first,
    as at every other level. Practice first. */
-const HQ_MYTODO_ON = PRACTICE_NEW;
+const HQ_MYTODO_ON = true;   // b515: live (Gita, 20 Dec 10:53 PM IST)
 const hqMine = () => HQ_MYTODO_ON ? myTodos() : [];
 /* Your own To Dos alone, redrawn after adding, editing, opening or ticking one (the rest needs every season's records). */
 function renderHqMine(){
@@ -26474,7 +26474,7 @@ const CT_ONE_ON = true;   // b506: LIVE (Gita, 20 Dec 2:19 PM IST: "Push live no
    win is whatever the user puts in as their phone number and name in they are in the app itself." On Save, a clash
    asks which pairing is right; the answer is saved for everyone (one row) and wins from then on. Someone's own Profile
    in the app always wins, without a question. Cancel goes back to the form. */
-const CT_PICK_ON = PRACTICE_NEW;   // b508: practice first
+const CT_PICK_ON = true;   // b508 practice first; b515: live (Gita, 20 Dec 10:53 PM IST)
 const ctTs = v => { const t = v && typeof v==='object' ? v.$d : v, n = t ? new Date(t).getTime() : NaN; return isNaN(n) ? Date.now() : n; };
 function contactsOne(S, loginOf){
   const raw = [];
@@ -27656,7 +27656,7 @@ const SUBTRACT_WARNING = 'Subtracting is only for correcting a data entry mistak
    "Put 'Transfer Stock' back into the books menu. Also keep it where it is."
    All practice first. Each destination saves exactly what a single Add Stock saves (one adjustStockBulk or one
    sendShipment, plus regionAddBooks only when a title is new there), so no extra Cloudflare rows. */
-const TITLE_FIND_ON = PRACTICE_NEW;
+const TITLE_FIND_ON = true;   // b515: live (Gita, 20 Dec 10:53 PM IST)
 const MULTI_DEST_ON = PRACTICE_NEW;
 const PAGE_OF_ON = PRACTICE_NEW;
 const XF_MENU_ON = PRACTICE_NEW;

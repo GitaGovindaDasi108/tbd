@@ -40,11 +40,7 @@ const steps = async ({page, vp, t, over}) => {
   const names = () => page.evaluate(() => contactsAll().map(c=>c.name + '=' + c.phone).sort().join(' | '));
   await fill('Rupa Manjari', DANVIR); await page.waitForTimeout(400);
   let d = await dlg();
-  if(!PRACTICE){
-    t.push([T+'live: still b506 (' + (d && d.note) + ')', !!d && !d.picks.length]);
-    await page.evaluate(() => document.querySelectorAll('.sure-ov').forEach(o=>o.remove()));
-    return;
-  }
+  // b515 (Gita, 20 Dec): live too, so live runs the same checks.
   t.push([T+'new name + taken number: "' + (d && d.title) + '" / "' + (d && d.note) + '" / ' + (d && d.picks.join(' ; ')),
     !!d && /Which is the correct pairing\?/.test(d.title) && d.note === 'This phone number (' + DANVIR + ') is already listed as being associated with Danvir Nitai Prabhu.'
     && d.picks[0] === 'Danvir Nitai Prabhu · ' + DANVIR && d.picks[1] === 'Rupa Manjari · ' + DANVIR]);

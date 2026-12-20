@@ -32,7 +32,7 @@ const steps = async ({page, vp, t, over, SHOT, WH, R}) => {
   await page.click(`#spPlace .pp-row[data-loc="${WH}"]`); await page.waitForTimeout(400);
   await page.selectOption('#spWhere', 'there'); await page.waitForTimeout(400);
   const hasFind = !!(await page.$('#spFind'));
-  t.push([T+'Search titles box ' + (PRACTICE ? 'shown' : 'not on live'), PRACTICE ? hasFind : !hasFind]);
+  t.push([T+'Search titles box shown (b515: live too)', hasFind]);
   t.push([T+'"＋ Multiple Destinations" under the destination ' + (PRACTICE ? 'shown' : 'not on live'), PRACTICE ? !!(await page.$('#spMulti')) : !(await page.$('#spMulti'))]);
   if(!PRACTICE){ await page.evaluate(() => closeModal());
     const menu = await page.evaluate(() => [...document.querySelectorAll('[data-act="xfer"]')].filter(b => b.id !== 'xfFirst' && !b.closest('main')).length);
