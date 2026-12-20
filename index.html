@@ -2714,6 +2714,31 @@ input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-
 .sp-new-tag{display:inline-block;font-family:'Inter',sans-serif;font-size:9.5px;font-weight:700;letter-spacing:.4px;
   text-transform:uppercase;color:var(--teal);background:var(--teal-l);border:1px solid var(--teal-b);
   border-radius:999px;padding:1px 6px;vertical-align:middle}
+/* b494: "Page 1 of 3" on every protocol with several pages; Search titles; Multiple Destinations. */
+.pg-of{font-family:'Inter',sans-serif;font-size:11.5px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+.pg-of[hidden]{display:none}
+.sp-multi{margin:6px 0 4px}
+.t-find{margin-bottom:8px}
+.t-find .pp-in{width:100%;box-sizing:border-box}
+.md-intro{margin:0 0 10px}
+.md-card{border:1.5px solid var(--line-d);border-radius:12px;padding:10px 10px 8px;margin:0 0 12px;background:#fff;min-width:0}
+.md-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px;color:var(--plum);min-width:0}
+.md-top b{min-width:0;overflow-wrap:anywhere}
+.md-head,.md-line{display:grid;grid-template-columns:minmax(0,1fr) 60px 26px;gap:6px;align-items:center}
+.md-head{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);margin:8px 0 2px}
+.md-line{padding:4px 0;border-top:1px solid var(--line)}
+.md-q{width:100%;box-sizing:border-box;text-align:center;padding:5px 2px;border:1.5px solid var(--line-d);border-radius:8px;font-size:14px}
+.md-tot{font-size:12px;color:var(--muted);margin-top:6px;overflow-wrap:anywhere}
+.md-tot b{color:var(--ink)}
+.md-add{margin:0 0 6px}
+.md-dh{font-weight:700;color:var(--plum);font-size:15px;margin:0 0 2px}
+.md-dn{font-weight:600;margin:0 0 6px;overflow-wrap:anywhere}
+.md-sum{font-size:12.5px;color:var(--muted);margin:0 0 10px;overflow-wrap:anywhere}
+.md-how{font-size:12.5px;color:var(--ink);overflow-wrap:anywhere;margin:0 0 2px}
+.md-rvl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;font-size:13px;margin:6px 0}
+.md-rvl span{min-width:0;overflow-wrap:anywhere}
+.md-rvl span:nth-child(2n){text-align:right;font-weight:700}
+.md-all{font-size:13px;color:var(--plum);margin:4px 0 8px;overflow-wrap:anywhere}
 /* Add Stock: a title, then its language (b227). */
 .ln-pick{display:flex;flex-wrap:wrap;gap:5px;align-items:center;min-width:0}
 .ln-pick select{min-width:0}
@@ -3249,7 +3274,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b491</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b494</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -8797,7 +8822,7 @@ function renderAdmin(){
       // b368: the Transfer log is in the menu for everyone who sees the shelf; Transfer Existing Stock is on the shelf's heading.
       {key:'books', items: [`<button class="btn" data-act="xferlog">⇄ Transfer Log</button>`].concat(coord && STOCK_REP_ON ? [STOCK_REP_BTN] : []).concat(coord ? [
         `<button class="btn" data-act="addstock">＋ Add New Stock</button>`,
-        xferInMenu() ? `<button class="btn" data-act="xfer">⇄ ${BTN430_ON ? 'Transfer Stock' : 'Transfer Existing Stock'}</button>` : '',
+        xferInMenu() || (XF_MENU_ON && mayXfer() && !isClosedHere()) ? `<button class="btn" data-act="xfer">⇄ ${BTN430_ON ? 'Transfer Stock' : 'Transfer Existing Stock'}</button>` : '',
         mayOrderBooks() ? `<button class="btn" data-act="stockorder">⇅ Stock Title Order</button>` : '',
         CUR_LEVEL==='event' ? eventPricesBtn() : ''] : [])}
     ]);
@@ -8850,7 +8875,8 @@ function renderAdmin(){
   cols[2].push(`<button class="btn" data-act="addstock">＋ Add New Stock</button>`);
   cols[2].push(`<button class="btn" data-act="xferlog">⇄ Transfer Log</button>`);   // b368: Transfer Existing Stock is on the shelf's heading
   if(STOCK_REP_ON) cols[2].push(STOCK_REP_BTN);   // b376, practice
-  if(xferInMenu()) cols[2].push(`<button class="btn" data-act="xfer">⇄ ${BTN430_ON ? 'Transfer Stock' : 'Transfer Existing Stock'}</button>`);
+  // b494 (Gita, 20 Dec: "Put 'Transfer Stock' back into the books menu. Also keep it where it is."): practice first.
+  if(xferInMenu() || (XF_MENU_ON && mayXfer() && !isClosedHere())) cols[2].push(`<button class="btn" data-act="xfer">⇄ ${BTN430_ON ? 'Transfer Stock' : 'Transfer Existing Stock'}</button>`);
   if(mayOrderBooks()) cols[2].push(`<button class="btn" data-act="stockorder">⇅ Stock Title Order</button>`);   // b312; b458 Universal only
   cols[2].push(`<button class="btn" data-act="partners">🤝 Consignment Books</button>`);
   if(LOW_ON && univ) cols[2].push(`<button class="btn" data-act="lowstock">🔔 Low Stock Alerts</button>`);   // b459, practice
@@ -15330,6 +15356,7 @@ function reconGoStep(n){
   const b = $('#rcBack'), nx = $('#rcNext');
   if(b) b.hidden = n===0;
   if(nx) nx.hidden = n===steps.length - 1;
+  const pg = $('#rcPgOf'); if(pg){ pg.textContent = 'Page ' + (n + 1) + ' of ' + steps.length; pg.hidden = steps.length < 2; }   // b494
   $('#modalErr') && ($('#modalErr').textContent = '');
   const mb = document.querySelector('#modal .m-body'); if(mb) mb.scrollTop = 0;
 }
@@ -15694,6 +15721,7 @@ function reconModal(loc, mode){
     ${mHead('Reconcile ' + here)}
     <div class="m-body">
       <div class="rc-dots">${stepNames.map((l,i)=>`<span class="rc-dot${i===0?' on':''}">${i+1}. ${l}</span>`).join('')}</div>
+      ${PAGE_OF_ON ? '<div class="pg-of" id="rcPgOf"></div>' : ''}
       <div class="rc-steps" data-step="0">${seesBooks ? '' : reconOwnerHTML(loc)}<div class="rc-step" data-s="books"${seesBooks ? '' : ' hidden data-off="1"'}>
       ${seesBooks ? reconOwnerHTML(loc) : ''}
       <div class="cash-sub">Books</div>
@@ -15752,7 +15780,7 @@ function reconModal(loc, mode){
     reconGoStep(n + 1);
   });
   $('#rcFlag') && $('#rcFlag').addEventListener('click', ()=>reconFlagShow($('#rcFlag').dataset.on!=='1'));
-  if(!seesBooks) reconGoStep(0);
+  if(!seesBooks || PAGE_OF_ON) reconGoStep(0);
   if(mode==='keep') reconRestore(loc);
   // A place in the whole-region list opens its own Reconcile (b375).
   document.querySelector('#modal .m-body').addEventListener('click', e=>{
@@ -26685,6 +26713,322 @@ const SUBTRACT_WARNING = 'Subtracting is only for correcting a data entry mistak
   + 'If you are moving books, please use “Transfer Existing Stock” instead of subtracting '
   + 'here or lowering the stock numbers by hand.';
 
+/* ---- b494 (Gita, 20 Dec 9:42 AM IST) ----
+   "We need a search for titles field in the add stock protocol." A box over the titles that finds any title in
+   any language ("gita russian") and puts it on a line with its language chosen.
+   "When we're adding stock, we need the ability to send stock to multiple destinations directly from printing.
+   Please add, directly under destination for stock, 'Multiple Destinations'. Have it be an 'Add destination'
+   protocol. They can add the stock to the multiple destinations on the first page. Then, have them go through
+   destination by destination on separate pages to add in the courier/contact information. All protocols that
+   require multiple pages should display progress (Page 1 of 6, Page 2 of 3, etc.). At the end, there should be a
+   review and submit screen."
+   "Put 'Transfer Stock' back into the books menu. Also keep it where it is."
+   All practice first. Each destination saves exactly what a single Add Stock saves (one adjustStockBulk or one
+   sendShipment, plus regionAddBooks only when a title is new there), so no extra Cloudflare rows. */
+const TITLE_FIND_ON = PRACTICE_NEW;
+const MULTI_DEST_ON = PRACTICE_NEW;
+const PAGE_OF_ON = PRACTICE_NEW;
+const XF_MENU_ON = PRACTICE_NEW;
+const pageOfHTML = (n, of) => `<div class="pg-of">Page ${n} of ${of}</div>`;
+
+function titleFindHTML(id){
+  return `<div class="field t-find"><label>Search titles</label>${comboHTML(id, '', 'Title or language, e.g. Gita Russian')}</div>`;
+}
+/* Every title in every language this place can take, under its kind (Big Books, Adventures…). Picking one hands
+   the book to onPick; a title already on a line is greyed out. */
+function titleFindBind(id, ctx, usedIds, onPick){
+  if(!document.getElementById(id) || !ctx) return;
+  const used = new Set(usedIds());
+  const titles = stockTitles(ctx), items = [];
+  const group = (label, list) => {
+    if(!list.length) return;
+    const h = '@' + id + items.length; items.push({v:h, l:label, kind:'head'});
+    list.forEach(g=>g.books.forEach(b=>{ const lg = bookLang(b);
+      items.push({v:b.id, l:b.name + (g.partnerId ? ' — ' + ((partnerById(g.partnerId)||{}).name || 'consignment') : ''), kind:'sub',
+        up:[label, (lg.base + ' ' + (lg.lang||'')).trim()], upIds:[h], off:used.has(b.id)}); }));
+  };
+  secPairs().forEach(([cat, label])=>group(label, titles.filter(x=>!x.partnerId && x.cat===cat)));
+  group('Consignment', titles.filter(x=>x.partnerId));
+  comboBind(id, items, '', v=>{ const b = ctx.books.find(x=>x.id===v); if(b) onPick(b); });
+}
+
+/* Multiple Destinations: page 1 = where from, each destination and its books; then one page per destination
+   for who is bringing them; then Review and submit. */
+function addStockMultiModal(o){
+  o = o || {};
+  if(isSeller()) return;
+  const places = stockPlaces();
+  if(SW_ANY_ON) placesWithNewSw(places);
+  const M = {source:o.source || '', page:0, dests:[]};
+  const newDest = () => ({key:Math.random().toString(36).slice(2,8), place:null, ctx:null, tok:0, err:'', lines:[], where:'', f:{courier:'devotee'}});
+  M.dests.push(newDest(), newDest());
+  const pages = () => M.dests.length + 2;
+  const carried = (ctx, b) => { if(b.partnerId) return true; const list = carriedIds(ctx.region, ctx.st); return !list || list.has(b.id) || ctx.qty(ctx.loc,b.id)>0; };
+  const bookOf = (d, id) => (d.ctx && d.ctx.books.find(b=>b.id===id)) || bookById(id);
+  const goods = d => d.lines.filter(l=>l.b && Math.round(Number(l.q)||0) > 0).map(l=>({b:bookOf(d, l.b), q:Math.round(Number(l.q))})).filter(x=>x.b);
+  const sums = list => { const s = {big:0, aotm:0, other:0, all:0}; list.forEach(x=>{ const c = catOfBook(x.b); s[c==='aotm'||c==='big' ? c : 'other'] += x.q; s.all += x.q; }); return s; };
+  const sumLine = s => `Big Books <b>${s.big}</b> · Other <b>${s.other}</b> · Adventures <b>${s.aotm}</b> · All <b>${s.all}</b>`;
+
+  openModal(`
+    ${mHead('Add Stock')}
+    <div class="m-body sp cmp md"><div id="mdBody"></div><div class="err" id="modalErr"></div></div>
+    <div class="m-foot">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-ghost" id="mdBack" hidden>‹ Back</button>
+      <button class="btn btn-plum" id="mdNext">Next ›</button>
+    </div>`, true);
+  const body = $('#mdBody'), err = m => { $('#modalErr').textContent = m || ''; };
+
+  async function loadCtx(d, p){
+    d.place = p; d.ctx = null; d.err = ''; const mine = ++d.tok;
+    if(p.seasonId===STATE.activeSeason){ d.ctx = makeStockCtx(p, null); render(); return; }
+    const cached = seasonCacheLoad(p.seasonId);
+    if(cached && cached.state) d.ctx = makeStockCtx(p, cached.state);
+    render();
+    try{
+      const r = await post({action:'getState', season:p.seasonId});
+      if(mine!==d.tok) return;
+      if(!r || !r.state) throw new Error('Could not open that season.');
+      seasonCacheSave(p.seasonId, r.state, r.rev);
+      if(d.ctx) d.ctx.setOther(r.state); else { d.ctx = makeStockCtx(p, r.state); render(); }
+    }catch(e){ if(mine!==d.tok) return; if(!d.ctx){ d.err = e.message || 'Could not open that place.'; render(); } }
+  }
+
+  const titleOpts = (titles, cur) => `<option value="">Choose a title…</option>` + secPairs().map(([cat,label])=>{
+      const mine = titles.filter(x=>!x.partnerId && x.cat===cat);
+      return mine.length ? `<optgroup label="${label}">${mine.map(x=>`<option value="${esc(x.key)}" ${x.key===cur?'selected':''}>${esc(x.base)}</option>`).join('')}</optgroup>` : '';
+    }).join('') + (()=>{ const con = titles.filter(x=>x.partnerId);
+      return con.length ? `<optgroup label="Consignment">${con.map(x=>`<option value="${esc(x.key)}" ${x.key===cur?'selected':''}>${esc(x.base)} — ${esc((partnerById(x.partnerId)||{}).name||'consignment')}</option>`).join('')}</optgroup>` : ''; })();
+  function destBooksHTML(d, i){
+    if(!d.place) return '';
+    if(!d.ctx) return d.err ? `<div class="err">${esc(d.err)}</div>` : `<div class="hint sp-loading"><span class="spin-d"></span> Opening ${esc(placeLabel(d.place))}…</div>`;
+    const titles = stockTitles(d.ctx), byKey = new Map(titles.map(x=>[x.key, x]));
+    const used = new Set(d.lines.map(l=>l.b).filter(Boolean));
+    const rows = d.lines.concat([{t:'', b:'', q:''}]).map((l, j)=>{
+      const g = byKey.get(l.t);
+      let pick = `<select class="md-title" data-d="${i}" data-j="${j}" aria-label="Title">${titleOpts(titles, l.t)}</select>`;
+      if(g) pick += `<select class="md-lang" data-d="${i}" data-j="${j}" aria-label="Language"><option value="">Choose the language…</option>${
+        g.books.map(x=>`<option value="${esc(x.id)}" ${x.id===l.b?'selected':''} ${used.has(x.id)&&x.id!==l.b?'disabled':''}>${esc(bookLang(x).lang||'(no language given)')}${used.has(x.id)&&x.id!==l.b?' — already above':''}</option>`).join('')}</select>`;
+      const last = j===d.lines.length;
+      return `<div class="md-line" data-j="${j}"><div class="ln-pick">${pick}</div>
+        <input class="md-q" type="number" min="0" step="1" inputmode="numeric" placeholder="0" data-d="${i}" data-j="${j}" value="${esc(l.q===undefined?'':String(l.q))}"${l.b?'':' disabled'} aria-label="Copies">
+        ${last ? '<span></span>' : `<button type="button" class="sp-x" data-mdun="${i}:${j}" title="Take this line off">✕</button>`}</div>`;
+    }).join('');
+    return `${TITLE_FIND_ON ? titleFindHTML('mdF' + d.key) : ''}
+      <div class="md-head"><span>Title and language</span><span>Copies</span><span></span></div>
+      <div class="md-lines">${rows}</div>
+      <div class="md-tot" data-tot="${i}">${sumLine(sums(goods(d)))}</div>`;
+  }
+  function page1HTML(){
+    return `${pageOfHTML(1, pages())}
+      <div class="field"><label>Coming From</label>
+        <div class="hint">Where are these books coming from? (For example: the printer, a temple, a devotee.)</div>
+        <input id="mdSource" type="text" placeholder="Source" value="${esc(M.source)}"></div>
+      <div class="hint md-intro">Choose each destination and the books going there. The next pages ask, one destination at a time, who is bringing them.</div>
+      ${M.dests.map((d, i)=>`<div class="md-card" data-d="${i}">
+        <div class="md-top"><b>Destination ${i+1}</b>${M.dests.length>1 ? `<button type="button" class="sp-x" data-mdrm="${i}" title="Take this destination off">✕</button>` : ''}</div>
+        ${placePickerHTML('mdP' + d.key)}
+        ${destBooksHTML(d, i)}</div>`).join('')}
+      <button type="button" class="btn btn-ghost btn-sm md-add" id="mdAdd">＋ Add destination</button>`;
+  }
+  function destPageHTML(i){
+    const d = M.dests[i], f = d.f, g = goods(d), v = k => esc(f[k] || '');
+    const transit = d.where==='transit';
+    return `${pageOfHTML(i + 2, pages())}
+      <div class="md-dh">Destination ${i+1} of ${M.dests.length}</div>
+      <div class="md-dn">${esc(placeLabel(d.place))}</div>
+      <div class="md-sum">${g.map(x=>`${esc(x.b.name)} × ${x.q}`).join(' · ')}</div>
+      <div class="field"><label>Where are the books right now?</label>
+        <select data-k="where">
+          <option value="" disabled ${d.where?'':'selected'}>Choose one…</option>
+          <option value="there" ${d.where==='there'?'selected':''}>Already at the destination</option>
+          <option value="transit" ${transit?'selected':''}>Not there yet</option>
+        </select></div>
+      ${transit ? `<div class="field"><label>Courier for Books</label>
+        <select data-k="courier">
+          <option value="devotee" ${f.courier!=='shipping'?'selected':''}>Devotee</option>
+          <option value="shipping" ${f.courier==='shipping'?'selected':''}>Shipping Company</option>
+        </select></div>
+      ${f.courier!=='shipping' ? `<div class="field"><label>Name of Devotee Courier</label>
+          <input type="text" data-k="carrier" data-ct="name" data-ctg="mc${d.key}" data-pl="ctList" autocomplete="off" placeholder="Narada Muni" value="${v('carrier')}"></div>
+        <div class="field"><label>WhatsApp Number</label>
+          <input type="tel" data-k="phone" data-ct="phone" data-ctg="mc${d.key}" placeholder="+11081728108" value="${v('phone')}"></div>
+        <div class="field"><label>Expected Arrival (if known)</label><input type="date" data-k="etaD" value="${v('etaD')}"></div>
+        ${RCV_ON ? rcvHTML('mr' + d.key) : ''}`
+      : `${rcvHTML('mr' + d.key)}
+        <div class="field"><label>Tracking Number</label><input type="text" data-k="tracking" value="${v('tracking')}"></div>
+        <div class="field"><label>Tracking Website</label><input type="url" data-k="trackingUrl" placeholder="https://…" value="${v('trackingUrl')}"></div>
+        <div class="field"><label>Expected Arrival (Please fill when known)</label><input type="date" data-k="etaS" value="${v('etaS')}"></div>`}
+      <div class="hint">Nothing is added to the shelf yet. The books show as <b>in transit</b> to ${esc(placeLabel(d.place))} until someone marks them arrived in “Books in transit”.</div>` : ''}
+      ${d.where ? `<div class="field"><label>Note (optional)</label><input type="text" data-k="note" value="${v('note')}" placeholder="${transit ? 'e.g. two boxes, one bag' : 'e.g. carton from Kraków, damaged copies removed'}"></div>` : ''}`;
+  }
+  function howLine(d){
+    const f = d.f;
+    if(d.where==='there') return 'Already there: added to the shelf now.';
+    const eta = f.courier==='shipping' ? f.etaS : f.etaD;
+    const bits = f.courier==='shipping'
+      ? ['Shipping company', f.tracking ? 'tracking ' + f.tracking : '', f.receiver ? 'received by ' + f.receiver + (f.receiverPhone ? ' (' + f.receiverPhone + ')' : '') : '']
+      : ['Devotee courier: ' + (f.carrier || ''), f.phone || '', RCV_ON && f.receiver ? 'received by ' + f.receiver + (f.receiverPhone ? ' (' + f.receiverPhone + ')' : '') : ''];
+    return 'Not there yet. ' + bits.filter(Boolean).join(' · ') + (eta ? ' · expected ' + eta : '');
+  }
+  function reviewHTML(){
+    const all = sums([].concat(...M.dests.map(goods)));
+    return `${pageOfHTML(pages(), pages())}
+      <div class="md-dh">Review and submit</div>
+      ${M.source ? `<div class="md-sum">Coming from: <b>${esc(M.source)}</b></div>` : ''}
+      ${M.dests.map((d, i)=>{ const g = goods(d);
+        return `<div class="md-card md-rv">
+          <div class="md-top"><b>${i+1}. ${esc(placeLabel(d.place))}</b><button type="button" class="linkish" data-mdgo="${i+1}">Change</button></div>
+          <div class="md-how">${esc(howLine(d))}</div>
+          ${d.f.note ? `<div class="md-how">Note: ${esc(d.f.note)}</div>` : ''}
+          <div class="md-rvl">${g.map(x=>`<span>${esc(x.b.name)}</span><span>${x.q}</span>`).join('')}</div>
+          <div class="md-tot">${sumLine(sums(g))}</div></div>`; }).join('')}
+      <div class="md-all">All destinations: ${sumLine(all)}</div>
+      <div class="hint">Nothing is saved until you press Submit. Each destination is then saved as its own Add Stock, in the Activity Log.</div>`;
+  }
+
+  function render(toTop){
+    const mb = $('#modal .m-body'); if(!mb || !body.isConnected) return;
+    const st = mb.scrollTop;
+    body.innerHTML = M.page===0 ? page1HTML() : M.page===pages() - 1 ? reviewHTML() : destPageHTML(M.page - 1);
+    mb.scrollTop = toTop ? 0 : st;
+    $('#mdBack').hidden = M.page===0;
+    $('#mdNext').textContent = M.page===pages() - 1 ? 'Submit' : 'Next ›';
+    if(M.page!==0) return;
+    M.dests.forEach((d, i)=>{
+      bindPlacePicker('mdP' + d.key, places, d.place ? d.place.loc : '', p=>{ err(''); loadCtx(d, p); },
+        p=>M.dests.some((x, k)=>k!==i && x.place && x.place.loc===p.loc) ? 'Already chosen as another destination.' : '');
+      if(TITLE_FIND_ON && d.ctx) titleFindBind('mdF' + d.key, d.ctx, ()=>d.lines.map(l=>l.b).filter(Boolean), b=>{
+        if(!d.lines.some(l=>l.b===b.id)) d.lines.push({t:stockTitleKey(b), b:b.id, q:''});
+        render(); focusQ(i, b.id); });
+    });
+  }
+  function focusQ(i, id){
+    if(EXP_TOUCH) return;
+    const j = M.dests[i].lines.findIndex(l=>l.b===id);
+    const inp = body.querySelector(`.md-q[data-d="${i}"][data-j="${j}"]`);
+    if(inp) try{ inp.focus({preventScroll:true}); }catch(e){ inp.focus(); }
+  }
+
+  body.addEventListener('input', e=>{
+    const t = e.target;
+    if(t.id==='mdSource'){ M.source = t.value; return; }
+    if(t.classList.contains('md-q')){
+      const d = M.dests[Number(t.dataset.d)], l = d && d.lines[Number(t.dataset.j)]; if(!l) return;
+      l.q = t.value; const tot = body.querySelector(`[data-tot="${t.dataset.d}"]`); if(tot) tot.innerHTML = sumLine(sums(goods(d)));
+      return;
+    }
+    if(t.dataset.k && M.page>0 && M.page<pages()-1 && t.tagName!=='SELECT'){ M.dests[M.page-1].f[t.dataset.k] = t.value; err(''); }
+  });
+  body.addEventListener('change', e=>{
+    const t = e.target;
+    if(t.classList.contains('md-title')){
+      const d = M.dests[Number(t.dataset.d)], j = Number(t.dataset.j); if(!d) return;
+      if(!t.value){ if(d.lines[j]){ d.lines[j].t = ''; d.lines[j].b = ''; } render(); return; }
+      const l = d.lines[j] || (d.lines[j] = {t:'', b:'', q:''});
+      l.t = t.value; l.b = '';
+      const g = stockTitles(d.ctx).find(x=>x.key===l.t), used = new Set(d.lines.map(z=>z.b));
+      const free = g ? g.books.filter(b=>!used.has(b.id)) : [];
+      if(g && g.books.length===1 && free.length===1) l.b = free[0].id;
+      else if(LANG_EN_ON && g){ const en = free.find(b=>/^english$/i.test(bookLang(b).lang)); if(en) l.b = en.id; }
+      render(); if(l.b) focusQ(Number(t.dataset.d), l.b); return;
+    }
+    if(t.classList.contains('md-lang')){
+      const d = M.dests[Number(t.dataset.d)], l = d && d.lines[Number(t.dataset.j)]; if(!l) return;
+      l.b = t.value; render(); if(l.b) focusQ(Number(t.dataset.d), l.b); return;
+    }
+    if(t.dataset.k && M.page>0 && M.page<pages()-1){
+      const d = M.dests[M.page-1];
+      if(t.dataset.k==='where'){ d.where = t.value; render(); return; }
+      d.f[t.dataset.k] = t.value;
+      if(t.dataset.k==='courier') render();
+    }
+  });
+  body.addEventListener('click', e=>{
+    const un = e.target.closest('[data-mdun]');
+    if(un){ const [i, j] = un.dataset.mdun.split(':').map(Number); M.dests[i].lines.splice(j, 1); render(); return; }
+    const rm = e.target.closest('[data-mdrm]');
+    if(rm){ M.dests.splice(Number(rm.dataset.mdrm), 1); render(); return; }
+    if(e.target.closest('#mdAdd')){ M.dests.push(newDest()); render();
+      const last = M.dests[M.dests.length-1], inp = document.querySelector(`#mdP${last.key} .pp-in`);
+      if(inp && !EXP_TOUCH) inp.focus(); return; }
+    const go = e.target.closest('[data-mdgo]');
+    if(go){ err(''); M.page = Number(go.dataset.mdgo); render(true); }
+  });
+
+  $('#mdBack').addEventListener('click', ()=>{ err(''); M.page = Math.max(0, M.page - 1); render(true); });
+  $('#mdNext').addEventListener('click', async ()=>{
+    err('');
+    if(M.page===0){
+      const i = M.dests.findIndex(d=>!d.place);
+      if(i>=0) return err('Choose Destination ' + (i+1) + ', or take it off with ✕.');
+      const w = M.dests.findIndex(d=>!d.ctx);
+      if(w>=0) return err('Still opening ' + placeLabel(M.dests[w].place) + '. One moment, then press Next again.');
+      const n = M.dests.findIndex(d=>!goods(d).length);
+      if(n>=0) return err('Enter how many copies of at least one title go to ' + placeLabel(M.dests[n].place) + '.');
+    } else if(M.page < pages() - 1){
+      const d = M.dests[M.page-1];
+      if(!d.where) return err('Are the books already at ' + placeLabel(d.place) + ', or not there yet?');
+      await contactCheck(body);
+      if(d.where==='transit' && d.f.courier!=='shipping' && !String(d.f.carrier||'').trim()) return err('Who is bringing them? Enter the devotee’s name.');
+    } else return submit();
+    M.page++; render(true);
+  });
+
+  /* Each destination is saved as one Add Stock would save it. */
+  function submit(){
+    const source = M.source.trim();
+    const n = M.dests.length;
+    M.dests.forEach(d=>{
+      const ctx = d.ctx, place = d.place, season = ctx.seasonId, here = ctx.here, loc = ctx.loc, f = d.f;
+      const g = goods(d);
+      const extras = g.filter(x=>!carried(ctx, x.b)).map(x=>x.b.id);
+      if(extras.length && asIdList(ctx.region.books).length)
+        commit({action:'regionAddBooks', regionId:ctx.regionId, bookIds:extras.join(','), season},
+          here ? st=>{ const r = (st.regions||[]).find(x=>x.regionId===ctx.regionId);
+            if(r && asIdList(r.books).length) r.books = asIdList(r.books).concat(extras.filter(id=>!asIdList(r.books).includes(id))); } : ()=>{}, null, {keepOpen:true});
+      const typedNote = String(f.note||'').trim();
+      if(d.where==='there'){
+        const note = source ? ('From ' + source + (typedNote ? ' — ' + typedNote : '')) : typedNote;
+        const items = g.map(x=>({bookId:x.b.id, delta:x.q}));
+        const before = {}; items.forEach(it=>{ before[it.bookId] = ctx.qty(loc, it.bookId); });
+        const movePrefix = 'M'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+        commit({action:'adjustStockBulk', location:loc, items, note, override:true, movePrefix, season},
+          here ? st=>items.forEach(it=>{
+            invAdd(st, loc, it.bookId, it.delta);
+            (st.stockMoves=st.stockMoves||[]).push({id:movePrefix+'_'+it.bookId, ts:new Date().toISOString(),
+              kind:'ADJUST', fromLoc:'', toLoc:loc, bookId:it.bookId, qty:it.delta, note,
+              toBefore:before[it.bookId], toAfter:before[it.bookId]+it.delta});
+          }) : ()=>{}, null, {keepOpen:true});
+        return;
+      }
+      const items = g.map(x=>({bookId:x.b.id, qty:x.q}));
+      const mode = f.courier==='shipping' ? 'shipping' : 'devotee', v = k => String(f[k]||'').trim();
+      const shipId = 'sh_' + Math.random().toString(36).slice(2,10);
+      const payload = {action:'sendShipment', mode, fromRegion:OUTSIDE_ORIGIN, toRegion:ctx.regionId, toLoc:loc, shipId, season,
+        carrier: mode==='devotee' ? v('carrier') : '', phone: mode==='devotee' ? v('phone') : '',
+        tracking: mode==='shipping' ? v('tracking') : '', trackingUrl: mode==='shipping' ? v('trackingUrl') : '',
+        receiver: mode==='shipping' || RCV_ON ? v('receiver') : '', receiverPhone: mode==='shipping' || RCV_ON ? v('receiverPhone') : '',
+        receiverId: rcvIdOf(v('receiver')),
+        eta: mode==='devotee' ? v('etaD') : v('etaS'), note:typedNote, origin:source, items, boxes:[]};
+      commit(payload, here ? st=>{
+        const manifest = {}; items.forEach(it=>{ manifest[it.bookId] = it.qty; });
+        (st.shipments=st.shipments||[]).push({shipId, fromRegion:OUTSIDE_ORIGIN, toRegion:ctx.regionId, toLoc:loc, mode,
+          carrier:payload.carrier, phone:payload.phone, tracking:payload.tracking, trackingUrl:payload.trackingUrl,
+          receiver:payload.receiver, receiverPhone:payload.receiverPhone, boxes:[], eta:payload.eta, note:typedNote, status:'IN_TRANSIT',
+          createdAt:new Date().toISOString(), arrivedAt:'', manifest, origin:source});
+        items.forEach(it=>invAdd(st, shipId, it.bookId, it.qty));
+      } : ()=>{}, null, {keepOpen:true});
+    });
+    closeModal();
+    toast('Stock added for ' + n + ' destination' + (n===1 ? '' : 's'));
+  }
+
+  // From the single Add Stock: what was filled in there comes along as Destination 1.
+  if(o.place){ M.dests[0].lines = (o.lines||[]).filter(l=>l.b).map(l=>({t:l.t, b:l.b, q:l.q ? String(l.q) : ''})); loadCtx(M.dests[0], o.place); }
+  else render();
+}
+
 function addStockModal(opts){
   opts = opts || {};
   if(isSeller()) return;
@@ -26720,6 +27064,7 @@ function addStockModal(opts){
       <div class="field"><label>Destination for Books</label>
         <div class="hint">Enter the <b>region</b> or <b>event</b> where you’d like to add inventory.</div>
         ${placePickerHTML('spPlace')}
+        ${MULTI_DEST_ON ? `<div class="sp-multi"><button type="button" class="btn btn-ghost btn-sm" id="spMulti">＋ Multiple Destinations</button></div>` : ''}
         <div class="sp-addnew">Can’t find your destination?
           <button type="button" class="linkish" data-act="addnewplace" data-then="stock">Click here to add it.</button></div>
       </div>
@@ -26740,6 +27085,14 @@ function addStockModal(opts){
 
   const picker = bindPlacePicker('spPlace', places, startLoc, p=>choose(p));
   shipAskBind('sp');
+  /* b494: "＋ Multiple Destinations" carries what is filled in so far (where they come from, the place chosen,
+     the titles and their numbers) to the multiple destinations pages. */
+  if($('#spMulti')) $('#spMulti').addEventListener('click', ()=>{
+    keepTyped();
+    const carry = ctx ? chosen().map(b=>({t:stockTitleKey(b), b:b.id,
+      q:Math.max(0, Math.round(Number(typed['q:'+b.id] || typed['d:'+b.id] || 0)) || 0)})) : [];
+    addStockMultiModal({source:(($('#spSource')||{}).value||'').trim(), place:picker.value, lines:carry});
+  });
   const spBc = $('#spBc'); if(spBc) spBc.addEventListener('change', ()=>{ $('#spBcBox').hidden = !spBc.checked; });
   warmSeasons();
   $('#spWhere').addEventListener('change', ()=>{ where = $('#spWhere').value; draw(); });
@@ -26887,6 +27240,12 @@ function addStockModal(opts){
     saveState();
     if(where==='transit') syncCourier();
     const pk = $('#spPack'); if(pk) pk.addEventListener('change', e=>{ e.stopPropagation(); spPack = pk.value; draw(); });
+    if(TITLE_FIND_ON) titleFindBind('spFind', ctx, ()=>lines.map(l=>l.b).filter(Boolean), b=>{
+      const have = lines.find(l=>l.b===b.id);
+      if(!have){ const blank = lines.length && !lines[lines.length-1].t && !lines[lines.length-1].mode ? lines.pop() : null;
+        lines.push({t:stockTitleKey(b), b:b.id}); if(blank) lines.push(blank); draw(); }
+      focusLine(have || lines.find(l=>l.b===b.id));
+    });
     if(where==='transit' && BOX_ON && spPack==='boxes')
       boxEditor($('#spBoxes'), spBoxRows, stockTitles(ctx).flatMap(g=>g.books).filter(b=>!staged.includes(b)), t=>{ spBoxT = t; recalc(); });
     recalc();
@@ -26901,6 +27260,7 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
 `}        <li><b>To manually change stock</b><span class="how-rest">, enter number in the “Set” column.</span></li>
       </ol>
       ${bulkHTML()}
+      ${TITLE_FIND_ON ? titleFindHTML('spFind') : ''}
       <div class="sp-table"><div class="bulk-head five"><span>Title and language</span><span>Current</span><span>${ADD_ONLY_ON ? 'Add' : 'Add/Subtract'}</span><span>Set</span><span>Updated</span></div>
       ${linesHTML(b=>({
         left: ctx.qty(ctx.loc,b.id),
@@ -26941,6 +27301,7 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
         ${esc(placeLabel(ctx.place))} until someone marks them arrived in “Books in transit”.</div>
       ${BOX_ON ? boxAskHTML('spPack', spPack) : ''}
       ${BOX_ON && spPack==='boxes' ? `<div id="spBoxes"></div>${totalsHTML()}` : `${bulkHTML()}
+      ${TITLE_FIND_ON ? titleFindHTML('spFind') : ''}
       <div class="sp-table"><div class="bulk-head"><span>Title and language</span><span>Now</span><span>Coming</span><span>Expected</span></div>
       ${linesHTML(b=>({
         left: ctx.qty(ctx.loc,b.id),
@@ -31015,6 +31376,7 @@ function transferStockModal(opts){
           <button type="button" class="linkish" data-act="addnewplace" data-then="transfer">Click here to add it.</button></div>
       </div>
       ${opts.fill ? '<div id="xfFillMsg"></div>' : ''}
+      ${PAGE_OF_ON && !split ? '<div class="pg-of" id="xfPgOf" hidden></div>' : ''}
       <div id="xfWrap"><div id="xfBody" class="sp-group"></div><div id="xfStep2" class="sp-group" hidden></div></div>
       <div class="err" id="modalErr"></div>
     </div>
@@ -31627,6 +31989,8 @@ function transferStockModal(opts){
     if(waiting) go.innerHTML = '<span class="spin-d"></span> Checking counts…';
     else go.textContent = split ? ([...document.querySelectorAll('#xfBody .xf-in')].some(i=>val(i)>0) ? 'Split the stock' : 'Add Sub-Warehouse') : XF2_ON && travel==='travel' && asksTravel(kind()) ? (step===1 ? 'Save and Continue' : 'Transfer')
       : (travel==='travel' && asksTravel(kind())) ? 'Send — in transit' : 'Transfer';
+    // b494: two pages (books, then couriers and receivers) say which one this is.
+    const pg = $('#xfPgOf'); if(pg){ const two = XF2_ON && travel==='travel' && asksTravel(kind()); pg.hidden = !two; if(two) pg.textContent = 'Page ' + step + ' of 2'; }
     if(XF2_ON) dropDraw();
   }
   /* Fresher counts arrived: update the numbers in place if the rows are the same. */
