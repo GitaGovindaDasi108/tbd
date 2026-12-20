@@ -2002,7 +2002,6 @@ span.sec-sw{border:0}
 .badge.part{background:#FDEBD0;color:#9C5A12}
 .badge.aotm{background:#F6EEDC;color:var(--gold);border:1px solid var(--gold-l)}
 .badge.filled{background:#DCE9F7;color:var(--blue);border:1px solid #BFD6EE}
-.badge.ready{background:var(--green-l);color:var(--green);border:1px solid #BFDCC6}
 .empty{color:var(--muted);font-size:13.5px;text-align:center;padding:20px 8px;font-style:italic}
 
 .bottom-panels .panel{max-height:420px}
@@ -11236,7 +11235,6 @@ function logItemHTML(x, opts){
   const poCity = PO_PLAIN_ON && isSheetPo(x) ? (anyRegionName(regionOfLoc(x.location)) || locName(x.location)) : '';
   if(poCity) bits.push(`<span class="badge po-loc">${esc(poCity)}</span>`);
   if(ctx==='pre'){
-    if(poReady(x)) bits.push('<span class="badge ready" title="The book is on the shelf here: deliver it to the buyer">📦 In stock · deliver now</span>');
     if(!poCity && ((CUR_LEVEL==='season') || (isWarehouseLoc(CUR_LOC) && x.location!==CUR_LOC))) bits.push(esc(locNameFull(x.location)));
   }else if(ctx==='log'){
     if(when) bits.push(esc(when));
@@ -12186,14 +12184,6 @@ try{ const v = JSON.parse(localStorage.getItem('tbs_todo')||'{}'); if(v && v.off
 function todoSave(){ try{ localStorage.setItem('tbs_todo', JSON.stringify({off:TODO.off, rep:TODO.rep})); }catch(e){} }
 const newestFirst = list => list.slice().sort((a,b)=>(new Date(b.ts).getTime()||0)-(new Date(a.ts).getTime()||0));
 let TODO_LISTS = null;
-/* b504 (Gita, 20 Dec, chose "Keep them, ask to deliver"): a pre-order whose book has come into stock where it was
-   taken stays held for the buyer, and its To Do row says "📦 In stock · deliver now", listed first. Practice first. */
-const READY_ON = PRACTICE_NEW;
-function poReady(x){
-  if(!READY_ON || !x) return false;
-  if(x._bundle) return (x._members||[]).some(m=>m.type==='PREORDER' && !m.delivered && m.bookId && invQty(m.location, m.bookId) > 0);
-  return x.type==='PREORDER' && !x.delivered && !!x.bookId && invQty(x.location, x.bookId) > 0;
-}
 function renderTodo(lists){
   const panel = $('#todoPanel'); if(!panel) return 0;
   const counts = plainSeller() ? [] : mismatchesHere().filter(m=>m.status==='open');
@@ -12226,9 +12216,7 @@ function renderTodo(lists){
   });
   const on = k => shown.some(x=>x.key===k);
   if(on('pending')) $('#pendingList').innerHTML = newestFirst(lists.pending).map(x=>logItemHTML(x,{showOwed:true,context:'pending'})).join('');
-  if(on('pre')){ const pl = newestFirst(lists.pre);   // b504: the ones whose books are here first
-    if(READY_ON) pl.sort((a,b)=>(poReady(b)?1:0)-(poReady(a)?1:0));
-    $('#preList').innerHTML = pl.map(x=>logItemHTML(x,{context:'pre'})).join(''); }
+  if(on('pre')) $('#preList').innerHTML = newestFirst(lists.pre).map(x=>logItemHTML(x,{context:'pre'})).join('');
   if(on('change')) $('#changeList').innerHTML = newestFirst(lists.change).map(x=>logItemHTML(x,{context:'change'})).join('');
   if(on('counts')) renderMismatches(newestFirst(counts));
   if(on('pexp')) $('#pexpList').innerHTML = newestFirst(all.pexp).map(pendExpItemHTML).join('');
@@ -22536,15 +22524,13 @@ function buildReport(part, opts){
     due.forEach(x=>{
       const key = x.bundle ? 'b:' + x.bundle : 's:' + x.saleId;
       let p = byKey[key];
-      if(!p){ p = byKey[key] = { name: x.name, phone: x.phone, books: [], notes: [], ready: false }; people.push(p); }
+      if(!p){ p = byKey[key] = { name: x.name, phone: x.phone, books: [], notes: [] }; people.push(p); }
       p.books.push(bookById(x.bookId).name);
-      if(typeof poReady==='function' && poReady(x)) p.ready = true;   // b504: mirrors "📦 In stock · deliver now"
-
       const c = String(x.comments||'').trim();
       if(c && !p.notes.includes(c)) p.notes.push(c);
     });
     people.forEach((p, i)=>{
-      L.push((i+1) + '. ' + (String(p.name||'').trim() || '(no name)') + (p.ready ? ' — 📦 in stock, deliver now' : ''));
+      L.push((i+1) + '. ' + (String(p.name||'').trim() || '(no name)'));
       L.push('   📞 ' + (String(p.phone||'').trim() || 'no number'));
       // The same title twice shows as "×2".
       const count = {}; p.books.forEach(b=>{ count[b]=(count[b]||0)+1; });
