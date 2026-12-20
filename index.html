@@ -172,7 +172,18 @@ header.masthead{
 .hc-contact{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px}
 .hc-contact a{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:none}
 /* b492: Build Notes */
-.bn-addrow{display:flex;justify-content:flex-end;margin:-4px 0 12px}
+.bn-addrow{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin:-4px 0 12px}
+.bn-st{font-size:12px;color:var(--muted);margin-right:auto}.bn-st-err{color:#C0392B}
+.nt-acts .bn-st{margin:0 0 0 4px;align-self:center}
+.sure-ov.bn-ov .modal{max-width:620px}.sure-ov.bn-ov .m-body{white-space:normal}
+/* b514: Build Notes leave the window behind them clear and usable (no blur, no dimming; scroll and tap it as usual).
+   On a computer they sit at the right, so the window stays in view. */
+.overlay.bn-ov{background:none;backdrop-filter:none;pointer-events:none}
+.overlay.bn-ov > .modal{pointer-events:auto;box-shadow:0 10px 40px rgba(43,34,48,.35),0 0 0 1px rgba(43,34,48,.12)}
+@media (min-width:900px){ .overlay.bn-ov{justify-content:flex-end;align-items:flex-start}
+  .overlay.bn-ov > .modal{max-width:440px;margin:16px 16px 16px auto;max-height:calc(100vh - 32px);overflow:auto} }
+.modal h3 .bn-hlp{font-size:12px;border-color:transparent}
+.modal h3 .bn-hlp + .hlp{margin-left:0}
 .bn-item{border:1px solid #EADFCB;border-radius:10px;background:#FFFCF6;padding:8px 10px;margin:0 0 8px;min-width:0}
 .bn-tx{overflow-wrap:anywhere;margin-bottom:3px}
 .bn-item textarea{width:100%;box-sizing:border-box;resize:vertical}
@@ -3329,6 +3340,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
     <button class="btn-refresh bell-btn" data-act="bell" id="bellBtn" type="button" title="Notifications" aria-label="Notifications" style="display:none"><span aria-hidden="true">🔔</span><span class="bell-n" id="bellN" hidden></span></button>
     <button class="btn-refresh sup-btn" data-act="support" id="supBtn" type="button" title="Ask for help" aria-label="Ask for help" style="display:none"><span aria-hidden="true">🛟</span></button>
+    <button class="btn-refresh sup-btn" data-act="buildnotes" id="bnBtn" type="button" title="Build Notes" aria-label="Build Notes" style="display:none"><span aria-hidden="true">📝</span></button>
     <button class="btn-refresh" data-act="whoami" id="whoBtn" style="display:none"></button>
     <button class="btn-refresh" data-act="report" id="reportBtn" title="Copy a summary to send on WhatsApp">📋 Report</button>
     <button class="btn-refresh" data-act="viewmode" id="viewBtn" title="Show everything as cards or as a compact list">☰ List view</button>
@@ -6359,6 +6371,7 @@ function noteMarkSeen(){ try{ localStorage.setItem(noteSeenKey(), JSON.stringify
 function noteNew(){ const s = noteSeen(); return NOTES.items.filter(n=>!s.has(n.key)); }
 function bellDraw(){
   const sb = $('#supBtn'); if(sb) sb.style.display = supportOn() ? '' : 'none';   // b455
+  try{ const bb = $('#bnBtn'); if(bb) bb.style.display = BN_EVERYWHERE_ON && bnoteOn() ? '' : 'none'; }catch(e){}   // b514 (try: may run before Build Notes are defined)
   const b = $('#bellBtn'); if(!b) return;
   b.style.display = noteOn() ? '' : 'none';
   if(!noteOn()) return;
@@ -7474,29 +7487,101 @@ async function bnLoad(){
   catch(e){ BN.err = e.message || String(e); }
   bnDraw();
 }
+/* b514 (Gita, 20 Dec, Build Notes): "Build notes access... needs some way to be everywhere. Like the help question mark,
+   I should be able to be in a feature, click the access point, and not have the feature close so I can see it while
+   I'm making build notes." Build Notes open in their own layer over whatever is open, from 📝 beside the ? of every
+   window and beside 🛟 at the top of the page; closing them leaves the window behind as it was.
+   "Can we have build notes auto-save, instead of having to click submit?" What you write saves itself a moment after
+   you stop typing (and when you close), as one note; "＋ New note" starts the next. Editing a note saves the same way.
+   Each save is that one row (only when the words changed), and in the Activity Log like before. */
+const BN_EVERYWHERE_ON = BNOTE_ON;   // practice, with Build Notes
+const BN_AUTO_ON = BNOTE_ON;
+const BN_WAIT = 1500;
+const BNA = { id:'', timer:0, busy:false, again:false, state:'' };   // the note being written in the top box
 function buildNotesOpen(){
   if(!bnoteOn()) return;
+  if(BN_EVERYWHERE_ON && document.getElementById('bnOv')){ const i = document.querySelector('#bnNew'); if(i) i.focus(); return; }
   BN.edit = '';
-  openModal(`${mHead('Build Notes')}<div class="m-body bn-body">
+  const html = `${mHead('Build Notes')}<div class="m-body bn-body">
       <div class="hint">Only App Developers see these. When you are ready, tell Claude “build my notes”.</div>
       <div class="field bn-new"><label for="bnNew">What should be built or fixed?</label><textarea id="bnNew" data-bnin="new" rows="4" maxlength="5800"></textarea>
         <div class="nf-box"><span class="nf-chips"></span><label class="btn btn-ghost btn-xs nf-add">📎 Add screenshots<input type="file" accept="image/*" multiple hidden></label></div></div>
-      <div class="bn-addrow"><button type="button" class="btn btn-primary btn-sm" data-act="bnadd" disabled>＋ Add to Build Notes</button></div>
-      <div class="bn-list"><div class="hint sp-loading"><span class="spin-d"></span> Opening…</div></div></div>`, true);
+      <div class="bn-addrow">${BN_AUTO_ON ? '<span class="bn-st" data-bnst></span><button type="button" class="btn btn-ghost btn-sm" data-act="bnnext" hidden>＋ New note</button>' : '<button type="button" class="btn btn-primary btn-sm" data-act="bnadd" disabled>＋ Add to Build Notes</button>'}</div>
+      <div class="bn-list"><div class="hint sp-loading"><span class="spin-d"></span> Opening…</div></div></div>`;
+  if(BN_EVERYWHERE_ON){
+    const ov = document.createElement('div'); ov.className = 'overlay show sure-ov bn-ov'; ov.id = 'bnOv';
+    ov.innerHTML = `<div class="modal wide" role="dialog" aria-label="Build Notes">${html}</div>`;
+    const x = ov.querySelector('h3 .x'); if(x){ x.removeAttribute('onclick'); x.dataset.act = 'bnclose'; }
+    document.body.appendChild(ov);
+  } else openModal(html, true);
   const inp = document.querySelector('#bnNew'); if(inp){ inp.value = BN.draft; nfDrawChips(inp); bnSync(); }
   bnLoad();
+  setTimeout(()=>{ try{ if(inp && BN_EVERYWHERE_ON) inp.focus(); }catch(e){} }, 30);
+}
+async function bnClose(){
+  if(BN_AUTO_ON) await bnFlush();
+  const ov = document.getElementById('bnOv'); if(ov) ov.remove();
 }
 function bnSync(){
-  const inp = document.querySelector('#bnNew'), b = document.querySelector('[data-act="bnadd"]'); if(!inp || !b) return;
+  const inp = document.querySelector('#bnNew'); if(!inp) return;
   const busy = !!(inp.parentNode.querySelector('.nf-add.nf-busy'));
+  if(BN_AUTO_ON){
+    const st = document.querySelector('[data-bnst]'), nx = document.querySelector('[data-act="bnnext"]');
+    if(st) st.textContent = BNA.state==='saving' ? 'Saving…' : BNA.state==='saved' ? '✓ Saved' : BNA.state==='err' ? 'Not saved yet. It will try again.' : '';
+    if(st) st.classList.toggle('bn-st-err', BNA.state==='err');
+    if(nx) nx.hidden = !BNA.id;
+    return;
+  }
+  const b = document.querySelector('[data-act="bnadd"]'); if(!b) return;
   b.disabled = busy || !inp.value.trim();
+}
+/* The top box, saved a moment after typing stops: the first save adds the note, later ones change it. */
+function bnAutoLater(){ clearTimeout(BNA.timer); BNA.timer = setTimeout(bnAutoSave, BN_WAIT); }
+async function bnAutoSave(){
+  clearTimeout(BNA.timer); BNA.timer = 0;
+  const inp = document.querySelector('#bnNew'); if(!inp) return;
+  if(inp.parentNode.querySelector('.nf-add.nf-busy')){ bnAutoLater(); return; }   // a screenshot still on its way
+  const text = inp.value.trim();
+  if(!text || (BNA.id && text===BNA.last)) return;
+  if(BNA.busy){ BNA.again = true; return; }
+  BNA.busy = true; BNA.state = 'saving'; bnSync();
+  const isNew = !BNA.id, id = BNA.id || bnId();
+  try{
+    await post(Object.assign({action:'buildNoteSave', opId:newOpId(), id, text}, isNew ? {isNew:true} : {}));
+    BNA.id = id; BNA.last = text; BNA.state = 'saved'; BN.tab = 'open';
+    try{ BN.list = (await post({action:'buildNotes'})).result || BN.list; }catch(e){}
+    bnDraw();
+  }catch(e){ BNA.state = 'err'; if(isNew) BNA.id = ''; bnAutoLater(); }
+  BNA.busy = false; bnSync();
+  if(BNA.again){ BNA.again = false; bnAutoSave(); }
+}
+async function bnFlush(){
+  if(BNA.timer) await bnAutoSave();
+  for(let i = 0; i < 40 && BNA.busy; i++) await new Promise(r=>setTimeout(r, 100));
+  const ed = document.querySelector('.bn-list textarea[data-bnin]'); if(ed) await bnEditSave(ed.dataset.bnin, true);
+}
+function bnNext(){
+  const inp = document.querySelector('#bnNew'); if(!inp) return;
+  BNA.id = ''; BNA.last = ''; BNA.state = ''; BN.draft = ''; inp.value = ''; nfDrawChips(inp); bnSync(); inp.focus();
+}
+/* An edited note, saved the same way. */
+const BNE = { timer:0, last:{} };
+async function bnEditSave(id, quiet){
+  clearTimeout(BNE.timer); BNE.timer = 0;
+  const inp = document.querySelector(`textarea[data-bnin="${CSS.escape(id)}"]`); if(!inp) return;
+  if(inp.closest('.field').querySelector('.nf-add.nf-busy')){ if(!quiet) BNE.timer = setTimeout(()=>bnEditSave(id), BN_WAIT); return; }
+  const text = inp.value.trim(), was = (BN.list||[]).find(n=>n.id===id);
+  if(!text || (was && was.text===text) || BNE.last[id]===text) return;
+  const st = inp.closest('.bn-item').querySelector('[data-bnest]'); if(st) st.textContent = 'Saving…';
+  try{ await post({action:'buildNoteSave', opId:newOpId(), id, text}); BNE.last[id] = text; if(was) was.text = text; if(st) st.textContent = '✓ Saved'; }
+  catch(e){ if(st) st.textContent = 'Not saved yet. It will try again.'; if(!quiet) BNE.timer = setTimeout(()=>bnEditSave(id), BN_WAIT * 2); }
 }
 function bnItemHTML(n){
   const meta = [n.by || 'Someone', n.at ? noteWhen(n.at) : '', n.src ? 'from an App Improvement' + (n.srcBy ? ' by ' + n.srcBy : '') : '',
     n.editedAt ? 'edited ' + noteWhen(n.editedAt) : '', n.status==='built' && n.doneAt ? 'built ' + noteWhen(n.doneAt) : ''].filter(Boolean).join(' · ');
   if(BN.edit===n.id) return `<div class="bn-item" data-bn="${esc(n.id)}"><div class="field"><textarea data-bnin="${esc(n.id)}" rows="5" maxlength="5800">${esc(n.text)}</textarea>
       <div class="nf-box"><span class="nf-chips"></span><label class="btn btn-ghost btn-xs nf-add">📎 Add screenshots<input type="file" accept="image/*" multiple hidden></label></div></div>
-    <div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="bnsave" data-id="${esc(n.id)}">Save</button><button type="button" class="btn btn-ghost btn-xs" data-act="bnedit" data-id="">Cancel</button></div></div>`;
+    <div class="nt-acts">${BN_AUTO_ON ? `<button type="button" class="btn btn-primary btn-xs" data-act="bndone" data-id="${esc(n.id)}">Done</button><span class="bn-st" data-bnest></span>` : `<button type="button" class="btn btn-primary btn-xs" data-act="bnsave" data-id="${esc(n.id)}">Save</button><button type="button" class="btn btn-ghost btn-xs" data-act="bnedit" data-id="">Cancel</button>`}</div></div>`;
   const B = (act, label, st) => `<button type="button" class="btn btn-ghost btn-xs" data-act="${act}" data-id="${esc(n.id)}"${st?` data-st="${st}"`:''}>${label}</button>`;
   const acts = n.status==='open' ? B('bnedit','✎ Edit') + B('bnset','✓ Mark Built','built') + B('bnset','🗑 Delete','deleted')
     : n.status==='built' ? B('bnset','↺ Back to To Build','open') : B('bnset','↺ Put back','open');
@@ -7534,6 +7619,7 @@ document.addEventListener('input', e=>{
   const t = e.target; if(!t.matches || !t.matches('textarea[data-bnin]')) return;
   if(t.dataset.bnin==='new') BN.draft = t.value;
   nfDrawChips(t); bnSync();
+  if(BN_AUTO_ON){ if(t.dataset.bnin==='new') bnAutoLater(); else { const id = t.dataset.bnin; clearTimeout(BNE.timer); BNE.timer = setTimeout(()=>bnEditSave(id), BN_WAIT); } }
 });
 document.addEventListener('change', async e=>{
   const t = e.target; if(!t.matches || !t.matches('.bn-body .nf-add input[type="file"]')) return;
@@ -7541,6 +7627,7 @@ document.addEventListener('change', async e=>{
   const files = [...(t.files||[])]; t.value = '';
   for(const f of files){ await nfAdd(inp, f); }
   bnSync();
+  if(BN_AUTO_ON){ if(inp.dataset.bnin==='new') bnAutoLater(); else bnEditSave(inp.dataset.bnin); }
 });
 document.addEventListener('click', async e=>{
   const t = e.target.closest && e.target.closest('[data-act^="bn"],[data-act="tobnote"]'); if(!t) return;
@@ -7550,7 +7637,10 @@ document.addEventListener('click', async e=>{
     bnFromUpg(n, t); return;
   }
   if(a==='bntab'){ BN.tab = t.dataset.tab; BN.edit = ''; bnDraw(); return; }
-  if(a==='bnedit'){ BN.edit = t.dataset.id || ''; bnDraw(); return; }
+  if(a==='bnclose'){ bnClose(); return; }
+  if(a==='bnnext'){ await bnAutoSave(); bnNext(); return; }
+  if(a==='bndone'){ await bnEditSave(t.dataset.id, true); BN.edit = ''; bnDraw(); return; }
+  if(a==='bnedit'){ if(BN_AUTO_ON){ const ed = document.querySelector('.bn-list textarea[data-bnin]'); if(ed) await bnEditSave(ed.dataset.bnin, true); } BN.edit = t.dataset.id || ''; bnDraw(); return; }
   if(a==='bnadd'){
     const inp = document.querySelector('#bnNew'); if(!inp || !inp.value.trim()) return;
     t.disabled = true;
@@ -13102,6 +13192,9 @@ function openModal(html,wide){
   // b455: "Create support request" from any window: a ? beside its ✕.
   if(supportOn()){ const x = m.querySelector('h3 .x');
     if(x && !m.querySelector('h3 .hlp')) x.insertAdjacentHTML('beforebegin', '<button class="hlp" type="button" data-act="support" title="Ask for help with this" aria-label="Ask for help with this">?</button>'); }
+  // b514: 📝 Build Notes from any window, over it (App Developers).
+  try{ if(BN_EVERYWHERE_ON && bnoteOn()){ const x = m.querySelector('h3 .hlp') || m.querySelector('h3 .x');
+    if(x && !m.querySelector('h3 .bn-hlp')) x.insertAdjacentHTML('beforebegin', '<button class="hlp bn-hlp" type="button" data-act="buildnotes" title="Build Notes" aria-label="Build Notes">📝</button>'); } }catch(e){}
   /* The ✕ is the way out (b299, Gita): a "Close" button at the bottom as well
      is one too many, so it goes, and an empty footer is hidden. Cancel stays. */
   if(m.querySelector('.x')) m.querySelectorAll('.m-foot').forEach(f=>{
