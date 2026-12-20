@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b499';
+var SERVER_BUILD = 'b500';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -2631,7 +2631,7 @@ function autoReopenedNote_(ids) {
     if (had) propSet_(AUTO_CLOSED_KEY, JSON.stringify(acl));
   } catch (e) {}
 }
-/* b499 (Gita, 20 Dec 1:31 PM IST: "Seasons should auto close as well, in practice."): of the seasons given, the
+/* b500 (Gita, 20 Dec 1:31 PM IST: "Seasons should auto close as well, in practice."): of the seasons given, the
    open ones whose every region is closed and that hold no books (Close Season's own two rules), never Global
    Level, never one a person reopened, and only one that has regions. */
 function autoCloseSeasons_(ids) {

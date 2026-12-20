@@ -385,7 +385,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     shut.forEach(id => autoShut('region', id, season));
     if (shut.length && season) autoShutSeason(season);
   }
-  /* b499 (Gita, 20 Dec 1:31 PM IST: "Seasons should auto close as well, in practice."): once its regions are closed. */
+  /* b500 (Gita, 20 Dec 1:31 PM IST: "Seasons should auto close as well, in practice."): once its regions are closed. */
   function autoShutSeason(season) {
     app.sheetMemoClear_(); app.setSeasonContext_(String(season || ''));
     (app.autoCloseSeasons_([String(season)]) || []).forEach(id => {
