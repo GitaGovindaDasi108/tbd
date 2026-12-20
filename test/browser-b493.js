@@ -13,7 +13,7 @@ const books = st.books.filter(b => !b.partnerId);
 c({ action: 'createEvent', eventId: 'ev_k', name: 'Krakow Ratha-yatra', regionId: R });
 c({ action: 'adjustStockBulk', location: WH, items: books.slice(0, 8).map(b => ({ bookId: b.id, delta: 12345 })), override: true });
 c({ action: 'adjustStockBulk', location: 'ev_k', items: books.slice(0, 3).map(b => ({ bookId: b.id, delta: 40 })), override: true });
-c({ action: 'adjustStockBulk', location: WH, items: [{ bookId: books[0].id, delta: 500 }, { bookId: books[1].id, delta: 1234567 }], override: true,
+c({ action: 'adjustStockBulk', location: WH, items: [{ bookId: books[0].id, delta: 500 }, { bookId: books[1].id, delta: 123456 }], override: true,
     movePrefix: 'Mhcpub1', note: 'From Publisher - Harper Collins — a long note to check that nothing spills out of the drop-down' });
 const SAVED = [], SETS = [];
 const SHOT = process.env.SHOT || '/tmp';
@@ -35,7 +35,7 @@ const steps = async ({page, vp, t, over, SHOT, WH, R}) => {
   await page.screenshot({ path: SHOT + '/b493-list-' + vp.tag + '.png' });
   t.push([T+'entry list open: nothing spills (' + (await over()).join(', ') + ')', !(await over()).length]);
   const rows = await page.evaluate(()=>[...document.querySelectorAll('#naEntry .pp-row')].map(r=>r.textContent));
-  t.push([T+'the Harper Collins entry is listed (' + rows.length + ')', rows.some(r=>/Harper Collins/.test(r) && /1234 ?567|1,234,567|1234567|copies/.test(r))]);
+  t.push([T+'the Harper Collins entry is listed (' + rows.length + ')', rows.some(r=>/Harper Collins/.test(r) && /copies/.test(r))]);
   await page.click('#naEntry .pp-row[data-v="Mhcpub1"]'); await page.waitForTimeout(300);
   const B0 = await page.evaluate(()=>document.querySelector('#naBody input[data-book]').dataset.book);
   await page.fill(`#naBody input[data-book="${B0}"]`, '501'); await page.waitForTimeout(200);

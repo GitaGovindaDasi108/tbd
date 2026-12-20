@@ -16,7 +16,7 @@ Gita, 20 Dec 2026 (thread "Mark arrived stock as in transit"). Place chosen on a
 - One batch row, one movement row and two stock rows per title, one Activity Log row. Nothing is rewritten.
 
 ## Not done / found
-- On a phone, a 7-digit count (1,234,567) in the Added column runs under the input box. Subtract Stock already does the same with 7-digit counts. Asked Gita how to fix; up to 6 digits fits.
+- On a phone, a 7-digit count (1,234,567) in the Added column runs under the input box. Subtract Stock already does the same with 7-digit counts. Gita chose "Leave as is" (20 Dec): counts that big are unlikely, and up to 6 digits fits.
 
 ## Manual steps
 - Merge the PR, then hard-refresh practice.
@@ -24,6 +24,6 @@ Gita, 20 Dec 2026 (thread "Mark arrived stock as in transit"). Place chosen on a
 ## Tests
 - test/notarrived493.js (10 checks): marks 50, 450 stay, entry untouched, Activity Log, caps, other places refused, arrival, undo.
 - test/notarrivedcost493.js (5, real server): live refuses, printing still counts 500 copies, cost per copy unchanged.
-- test/browser-b493.js at 390 px and 1150 px, practice and live: menu item only in practice, window, cap message, save, Books in Transit label, nothing spills except the 7-digit count above.
+- test/browser-b493.js at 390 px and 1150 px, practice and live: menu item only in practice, window, cap message, save, Books in Transit label, nothing spills (checked with a 6-digit count).
 - node test/run-all.js: all pass except appup483's row count check, which is flaky on main too.
 - Not tested on a real phone.
