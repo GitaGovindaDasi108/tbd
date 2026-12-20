@@ -58,14 +58,15 @@ const steps = async ({page, vp, t, over, SHOT, WH, R}) => {
   t.push([T+'People: ✎ beside names ' + (PRACTICE ? 'shown' : 'not shown on live'), PRACTICE ? !!pen : !pen]);
   if(pen){
     await pen.click(); await page.waitForTimeout(300);
-    const d = await page.evaluate(()=>({ v: (document.querySelector('.sure-ov .ask-in')||{}).value, l: (document.querySelector('.sure-ov label')||{}).textContent }));
-    t.push([T+'✎ opens "Display name" with the current name (' + JSON.stringify(d) + ')', d.v === 'Tara']);
-    await page.fill('.sure-ov .ask-in', 'Tara Devi Dasi');
+    // b513: ✎ opens the person's app details: name, WhatsApp number, email for messages.
+    const d = await page.evaluate(()=>({ v: (document.querySelector('.sure-ov [data-pde="name"]')||{}).value, ph: (document.querySelector('.sure-ov [data-pde="phone"]')||{}).value, m: !!document.querySelector('.sure-ov [data-pde="mail"]') }));
+    t.push([T+'b513: ✎ opens "App details" with the current name, WhatsApp and email (' + JSON.stringify(d) + ')', d.v === 'Tara' && d.ph === '+91 95555 44444' && d.m]);
+    await page.fill('.sure-ov [data-pde="name"]', 'Tara Devi Dasi');
     await page.screenshot({ path: SHOT + '/b490-name-' + vp.tag + '.png' });
     t.push([T+'Display name window: nothing spills (' + (await over()).join(', ') + ')', !(await over()).length]);
-    await page.click('.sure-ov [data-ask="1"]'); await page.waitForTimeout(500);
+    await page.click('.sure-ov [data-pdego="1"]'); await page.waitForTimeout(500);
     t.push([T+'after saving, ✎ still beside the name', !!(await page.$('#modal [data-ppl="rename"]'))]);
-    t.push([T+'Save sends peopleSetName', SETNAME.some(x=>x.email==='tara@example.com' && x.name==='Tara Devi Dasi')]);
+    t.push([T+'Save sends the details', SETNAME.some(x=>x.email==='tara@example.com' && x.name==='Tara Devi Dasi' && x.phone==='+91 95555 44444')]);
   }
   await page.screenshot({ path: SHOT + '/b490-people-' + vp.tag + '.png' });
   t.push([T+'People: nothing spills (' + (await over()).join(', ') + ')', !(await over()).length]);
@@ -100,8 +101,8 @@ const SETNAME = [];
         if (p.action === 'supportList') return J({ forMe: [{ id: 'sup:s0', status: 'solved', by: 'Madhava', subject: 'Receipt printer prints blank pages, a long subject that goes on and on to check nothing spills', at: Date.now() - 864e5, chat: [] }], mine: [], passed: [{ id: 'sup:d2', status: 'solved', by: 'Elena', to: 'Rocco', subject: 'Old one now solved', at: Date.now() - 9e5, answeredAt: Date.now(), chat: [] }] });
         if (p.action === 'viewAsList') return J({ roles: [['S','Seller','event'],['EL','Event Lead','event'],['RL','Regional Lead','region'],['U','Universal','all'],['LL','Logistics','all']].map(([role,name,kind])=>({role,name,kind})),
           places: { seasons: [{id:'s1',name:'Europe Tour'}], regions: [{id:'r1',name:'Poland',seasonId:'s1'}], events: [{id:'e1',name:'Krakow Ratha-yatra',regionId:'r1'}] }, people: [] });
-        if (p.action === 'peopleSetName') SETNAME.push({email: p.email, name: p.name});
-        if (p.action === 'peopleList' || p.action === 'peopleSetName') return J({ nameEdit: !process.env.LIVE, me: { email: 'gita@example.com', name: 'Gita Govinda', prefs: {}, universal: true, grants: [], seesPeople: true }, people: [{ email: 'tara@example.com', name: 'Tara', grants: [{ id: 'gP_1', roleName: 'Seller', place: 'Krakow Ratha-yatra', practiceOnly: true }] }], requests: [], choices: [{ role: 'S', name: 'Seller', kind: 'event', places: [{ id: 'ev_k', label: 'Krakow Ratha-yatra' }] }], seesPeople: true });
+        if (p.action === 'peopleSetName' || p.action === 'peopleSetDetails') SETNAME.push({email: p.email, name: p.name, phone: p.phone});
+        if (p.action === 'peopleList' || p.action === 'peopleSetName' || p.action === 'peopleSetDetails') return J({ nameEdit: !process.env.LIVE, me: { email: 'gita@example.com', name: 'Gita Govinda', prefs: {}, universal: true, grants: [], seesPeople: true }, people: [{ email: 'tara@example.com', name: 'Tara', phone: '+91 95555 44444', mail: '', grants: [{ id: 'gP_1', roleName: 'Seller', place: 'Krakow Ratha-yatra', practiceOnly: true }] }], requests: [], choices: [{ role: 'S', name: 'Seller', kind: 'event', places: [{ id: 'ev_k', label: 'Krakow Ratha-yatra' }] }], seesPeople: true });
         if (p.action === 'pushKey') return J({ key: 'BElw' });
         if (p.action === 'pushSub') return J(true);
         if (/^(notices|expOptions|expList|peopleDir|supportInfo|stockReqPeople|stockReqPlaces|pushKey|permGet)$/.test(p.action))

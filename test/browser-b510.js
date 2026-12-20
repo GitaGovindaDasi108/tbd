@@ -106,13 +106,24 @@ const SHOT = process.env.SHOT || '/tmp';
     let L = await names();
     t.push([T + 'Saved Contacts lists the typed-in devotees, not app people (' + L.join(' | ') + ')',
       L.some(x=>x==='Madhava Prabhu=+91 98111 22233') && L.some(x=>x==='Anmol Store=+91 90000 11168') && L.some(x=>/^Radha Chandra/.test(x)) && !L.some(x=>/Tara Devi|Rocco/.test(x))]);
-    const meta = await page.evaluate(() => [...document.querySelectorAll('.cta-item')].map(e=>e.querySelector('.nt-meta').textContent).join(' | '));
-    t.push([T + 'each says where it is used (' + meta + ')', /Courier on 2 batches/.test(meta) && /Receiver on 1 batch/.test(meta) && /Keeps a sub-warehouse/.test(meta)]);
+    const meta = await page.evaluate(() => [...document.querySelectorAll('.cta-item .cta-sum')].map(e=>e.textContent).join(' | '));
+    t.push([T + 'b513: one line each, with what they are (' + meta + ')', /Courier ×2/.test(meta) && /Receiver ×1/.test(meta) && /Sub-warehouse/.test(meta)
+      && await page.evaluate(() => [...document.querySelectorAll('.cta-line')].every(b => b.getBoundingClientRect().height < 60) && !document.querySelector('.cta-det'))]);
+    const az = await page.evaluate(() => [...document.querySelectorAll('.cta-nm')].map(e=>e.textContent));
+    t.push([T + 'b513: A–Z (' + az.join(', ') + ')', az.join('|') === az.slice().sort((a,b)=>a.localeCompare(b)).join('|')]);
+    // open one: where they are, each with Go to ›
+    await page.evaluate(() => [...document.querySelectorAll('.cta-line')].find(b=>/Madhava/.test(b.textContent)).click()); await page.waitForTimeout(200);
+    const det = await page.evaluate(() => [...document.querySelectorAll('.cta-det .cta-use')].map(u=>u.querySelector('.cta-ut').textContent + ' [' + ((u.querySelector('[data-act="gotoship"]')||{}).textContent||'') + ']'));
+    t.push([T + 'b513: tapping a name opens where they are, each with Go to › (' + det.join(' | ') + ')', det.length === 2 && det.every(x=>/^Courier: .*\[Go to .+ ›\]$/.test(x))]);
+    await page.screenshot({ path: SHOT + '/b513-contact-open-' + vp.tag + '.png' });
+    t.push([T + 'open row: nothing spills (' + (await over()).join(', ') + ')', !(await over()).length]);
+    await page.evaluate(() => document.querySelector('.cta-line[aria-expanded="true"]').click()); await page.waitForTimeout(150);
     await page.screenshot({ path: SHOT + '/b510-contacts-' + vp.tag + '.png' });
     t.push([T + 'Saved Contacts: nothing spills (' + (await over()).join(', ') + ')', !(await over()).length]);
     await page.fill('#ctaQ', 'madh'); await page.waitForTimeout(200);
     L = await names();
     t.push([T + 'search narrows the list (' + L.join(' | ') + ')', L.length === 1 && /^Madhava/.test(L[0])]);
+    await page.click('.cta-item .cta-line'); await page.waitForTimeout(150);
     await page.click('.cta-item [data-act="ctaedit"]'); await page.waitForTimeout(200);
     await page.screenshot({ path: SHOT + '/b510-contact-edit-' + vp.tag + '.png' });
     t.push([T + 'edit form: nothing spills (' + (await over()).join(', ') + ')', !(await over()).length]);
@@ -130,7 +141,9 @@ const SHOT = process.env.SHOT || '/tmp';
     const fill = await page.evaluate(() => { const ct = plSource('ctList'); return ct.includes('Madhava Dasa') && !ct.includes('Madhava Prabhu'); });
     t.push([T + 'the courier box now offers the corrected name', fill]);
     // remove, then ↶
-    await page.evaluate(() => { const it = [...document.querySelectorAll('.cta-item')].find(e=>/Anmol/.test(e.textContent)); it.querySelector('[data-act="ctadrop"]').click(); });
+    await page.evaluate(() => { const it = [...document.querySelectorAll('.cta-item')].find(e=>/Anmol/.test(e.textContent)); it.querySelector('.cta-line').click(); });
+    await page.waitForTimeout(150);
+    await page.evaluate(() => document.querySelector('.cta-item.open [data-act="ctadrop"]').click());
     await page.waitForTimeout(1500);
     L = await names();
     t.push([T + 'Remove takes it off the list (' + L.join(' | ') + ')', !L.some(x=>/Anmol/.test(x))]);
@@ -143,6 +156,33 @@ const SHOT = process.env.SHOT || '/tmp';
     await page.evaluate(() => undoRedo(true)); await page.waitForTimeout(1800);
     await page.evaluate(() => ctAdminDraw()); L = await names();
     t.push([T + '↶ again undoes the edit (' + L.join(' | ') + ')', L.some(x=>/Madhava Prabhu/.test(x)) && !L.some(x=>/Madhava Dasa/.test(x))]);
+    // b513: Merge with app profile
+    await page.evaluate(() => { [...document.querySelectorAll('.cta-line')].find(b=>/Radha Chandra/.test(b.textContent)).click(); });
+    await page.waitForTimeout(150);
+    await page.evaluate(() => document.querySelector('.cta-item.open [data-act="ctamerge"]').click()); await page.waitForTimeout(200);
+    await page.screenshot({ path: SHOT + '/b513-contact-merge-' + vp.tag + '.png' });
+    t.push([T + 'merge form: nothing spills (' + (await over()).join(', ') + ')', !(await over()).length]);
+    await page.click('.cta-item.open [data-act="ctamergego"]'); await page.waitForTimeout(200);
+    const me1 = await page.evaluate(() => (document.querySelector('.cta-item.open [data-ctaerr]')||{}).textContent || '');
+    t.push([T + 'b513: merging needs someone in the app (' + me1 + ')', /uses the app/.test(me1)]);
+    await page.evaluate(() => { const i = document.querySelector('.cta-item.open [data-ctain="person"]'); i.value = 'Rocco'; });
+    await page.click('.cta-item.open [data-act="ctamergego"]'); await page.waitForTimeout(1500);
+    L = await names();
+    const mg = await page.evaluate(() => ({ ct: contactsAll().map(c=>c.name + '=' + c.phone).join(' | '), pp: plSource('ctList').join(', ') }));
+    t.push([T + 'b513: merged: gone from Saved Contacts, now only the app person (' + L.join(' | ') + ' / ' + mg.ct + ')',
+      !L.some(x=>/Radha Chandra/.test(x)) && !/Radha Chandra/.test(mg.ct) && /Rocco=\+48 600 111 222/.test(mg.ct) && !/Radha Chandra/.test(mg.pp)]);
+    const act2 = JSON.stringify(m.call({ action: 'activity', season: SA })).slice(0, 6000);
+    t.push([T + 'b513: the merge is in the Activity Log', /Merged the saved contact Radha Chandra[^"]* with the app profile of Rocco/.test(act2)]);
+    await page.evaluate(() => undoRedo(true)); await page.waitForTimeout(1800);
+    await page.evaluate(() => ctAdminDraw()); L = await names();
+    t.push([T + 'b513: ↶ takes the merge back (' + L.join(' | ') + ')', L.some(x=>/Radha Chandra/.test(x))]);
+    // Go to › takes you there
+    await page.evaluate(() => { [...document.querySelectorAll('.cta-line')].find(b=>/Madhava/.test(b.textContent)).click(); });
+    await page.waitForTimeout(150);
+    await page.evaluate(() => document.querySelector('.cta-item.open [data-act="gotoship"]').click()); await page.waitForTimeout(800);
+    const went = await page.evaluate(() => ({ modal: !!document.querySelector('#modal.show, .overlay.show #modal'), lvl: CUR_LEVEL, reg: CUR_REGION }));
+    t.push([T + 'b513: Go to › closes and goes to that place (' + JSON.stringify(went) + ')', went.reg === R || went.lvl === 'event']);
+    await page.evaluate(R => goTo('region', R), R); await page.waitForTimeout(400);
     await page.evaluate(() => closeModal());
 
     // 4b. In Training: 🧪 Practice takes you back, Leave Training to live

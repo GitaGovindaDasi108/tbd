@@ -177,9 +177,18 @@ header.masthead{
 .bn-tx{overflow-wrap:anywhere;margin-bottom:3px}
 .bn-item textarea{width:100%;box-sizing:border-box;resize:vertical}
 /* b510: Saved Contacts (App Development), in Build Notes' cards. */
-.cta-top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;min-width:0}
+/* b513: one line each (▸ name · what they are · number), opening to the details. */
+.cta-item{border:1px solid #EADFCB;border-radius:10px;background:#FFFCF6;margin:0 0 6px;min-width:0}
+.cta-line{all:unset;box-sizing:border-box;display:flex;align-items:baseline;gap:8px;width:100%;padding:7px 10px;cursor:pointer;min-width:0;font-family:'Inter',system-ui,-apple-system,sans-serif}
+.cta-tw{flex:none;color:var(--gold);font-size:11px;opacity:.75}
 .cta-nm{font-weight:700;color:var(--plum);font-size:13px;overflow-wrap:anywhere;min-width:0;flex:1 1 auto}
-.cta-ph{margin-left:auto;font-size:11px;color:var(--muted);white-space:nowrap}
+.cta-sum{flex:none;font-size:11px;color:var(--muted);white-space:nowrap}
+.cta-ph{flex:none;font-size:11px;color:var(--muted);white-space:nowrap}
+@media (max-width:560px){ .cta-sum{display:none} }
+.cta-det{padding:0 10px 8px 26px;min-width:0}
+.cta-use{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:4px 0;border-top:1px dashed var(--line-d);font-size:12.5px;color:var(--ink)}
+.cta-use:first-child{border-top:0}
+.cta-ut{flex:1 1 180px;min-width:0;overflow-wrap:anywhere}
 .cta-n{margin:0 0 6px}
 .cta-item .row2 .field{min-width:0}
 .cta-item input{width:100%;box-sizing:border-box}
@@ -3306,7 +3315,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b512</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b513</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -5627,6 +5636,35 @@ async function peopleModal(give){
   catch(e){ const b=$('#modal .m-body'); if(b) b.innerHTML = `<div class="err">${esc(e.message)}</div>`; }
 }
 let PEOPLE = null;
+/* b513 (Gita, 20 Dec 9:24 PM IST: "where can I edit app people's information? Please reveal that function in
+   practice."): People › ✎ beside a name opens their app details: the name everyone sees, their WhatsApp number and
+   their email for messages (what their own Profile holds). App Developers, practice. One person's changes only;
+   ↶ takes them back. */
+function pplDetailsEdit(b){
+  const d = b.dataset, ov = document.createElement('div'); ov.className = 'overlay show sure-ov';
+  ov.innerHTML = `<div class="modal" role="dialog">${mHead('App details')}<div class="m-body">
+      <div class="hint">${esc(d.email)} · what everyone sees for this person in the app, and where messages reach them.</div>
+      <div class="field"><label>Name</label><input type="text" data-pde="name" maxlength="40" value="${esc(d.name||'')}"></div>
+      <div class="row2"><div class="field"><label>WhatsApp Number</label><input type="tel" data-pde="phone" maxlength="40" placeholder="+91 98765 43210" value="${esc(d.phone||'')}"></div>
+        <div class="field"><label>Email for Messages</label><input type="email" data-pde="mail" maxlength="120" placeholder="${esc(d.email)}" value="${esc(d.mail||'')}"></div></div>
+      <div class="err" data-pdeerr></div></div>
+    <div class="m-foot"><button class="btn btn-ghost" data-pdego="0">Cancel</button><button class="btn btn-primary" data-pdego="1">Save</button></div></div>`;
+  const x = ov.querySelector('h3 .x'); if(x){ x.removeAttribute('onclick'); x.dataset.pdego = '0'; }
+  document.body.appendChild(ov);
+  ov.addEventListener('click', e=>{
+    const g = e.target.closest('[data-pdego]'); if(!g) return;
+    if(g.dataset.pdego!=='1'){ ov.remove(); return; }
+    const v = k => ov.querySelector(`[data-pde="${k}"]`).value.replace(/\s+/g,' ').trim();
+    const name = v('name'), phone = v('phone'), mail = v('mail').toLowerCase();
+    const err = m => { ov.querySelector('[data-pdeerr]').textContent = m; };
+    if(!name) return err('Give them a name.');
+    if(phone && phone.replace(/\D/g,'').length < 7) return err('That WhatsApp number looks too short. Include the country code, e.g. +91.');
+    if(mail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) return err('That email address does not look right.');
+    if(name===(d.name||'') && phone===(d.phone||'') && mail===(d.mail||'')){ ov.remove(); return; }
+    ov.remove(); PDIR_AT = 0;
+    peopleDo({action:'peopleSetDetails', email:d.email, name, phone, mail}, 'Details saved');
+  });
+}
 /* b490 (Gita, 20 Dec: "I need the ability as an app developer to edit people's display names in the App."):
    App Developers get ✎ beside each name in People. Practice first; the server says who may (nameEdit). */
 const NAME_EDIT_ON = PRACTICE_NEW;
@@ -5655,7 +5693,7 @@ function drawPeople(L, keepForm){
       return n ? `<div class="ppl-realall"><span class="hint">${n} 🎓 Training only role${n===1?'':'s'}. Once the training is done:</span>
         <button type="button" class="btn btn-primary btn-sm" data-ppl="realall">Let ${n===1?'it':'all '+n} into the real app</button></div>` : ''; })()}
     ${(L.people||[]).length ? L.people.map(p=>`<div class="ppl-person">
-        <div class="adm-who">${who(p.name, p.email)}${NAME_EDIT_ON && L.nameEdit?`<button type="button" class="cash-mini ppl-rename" data-ppl="rename" data-email="${esc(p.email)}" data-name="${esc(p.name||'')}" title="Edit the name everyone sees for this person">✎</button>`:''}${p.owner?' <span class="ppl-tag">App Developer · permanent</span>':''}${p.email===ME.email?' <span class="ppl-tag">you</span>':''}</div>
+        <div class="adm-who">${who(p.name, p.email)}${NAME_EDIT_ON && L.nameEdit?`<button type="button" class="cash-mini ppl-rename" data-ppl="rename" data-email="${esc(p.email)}" data-name="${esc(p.name||'')}" data-phone="${esc(p.phone||'')}" data-mail="${esc(p.mail||'')}" title="Edit this person’s name, WhatsApp number and email">✎</button>`:''}${p.owner?' <span class="ppl-tag">App Developer · permanent</span>':''}${p.email===ME.email?' <span class="ppl-tag">you</span>':''}</div>
         <div class="ppl-roles">${p.grants.map(g=>`<div class="ppl-role${g.active&&g.usable?'':' off'}">${grantLine(g)}
             ${grantStatus(g)?`<span class="muted-note">— ${esc(grantStatus(g))}</span>`:''}
             ${g.realable?`<button class="btn btn-ghost btn-xs ppl-real" data-ppl="real" data-id="${esc(g.id)}" data-what="${esc(g.roleName+' · '+g.place)}" data-email="${esc(p.name||p.email)}" title="Make this a real role: they can then use the real app">Let into the real app</button>`:''}
@@ -5709,8 +5747,7 @@ function drawPeople(L, keepForm){
       $('#pplAddH').scrollIntoView({block:'start', behavior:'smooth'}); $('#pplRole').focus();
     }
     if(k==='decline') peopleDo({action:'peopleDecline', email:b.dataset.email}, 'Declined');
-    if(k==='rename') askText('Display name', 'The name everyone sees for ' + (b.dataset.name || 'this person'), b.dataset.name, 'Save')
-      .then(v=>{ if(v && v!==b.dataset.name) peopleDo({action:'peopleSetName', email:b.dataset.email, name:v}, 'Name changed'); });
+    if(k==='rename') pplDetailsEdit(b);
     if(k==='real') askSure('Let ' + b.dataset.email + ' into the real app as “' + b.dataset.what + '”? The role stops being Training only.', 'Let in')
       .then(ok=>{ if(ok) peopleDo({action:'peopleMakeReal', id:b.dataset.id}, 'Now a real role'); });
     if(k==='realall') askSure('Let every Training only role listed here into the real app? Each becomes a real role, at the same place.', 'Let them in')
@@ -26319,24 +26356,43 @@ function ctFixOf(S, name, phone){
   return (S.ctFixes||[]).find(f=>ctKey(f.fn)===k && (f.h || !ctDigits(f.fp) || !d || ctDigits(f.fp)===d)
     && !(ctKey(f.n)===k && ctDigits(f.p)===d)) || null;
 }
-const CTA = { q:'', edit:'' };
+/* b513 (Gita, 20 Dec 9:24 PM IST: "Saved contacts - alphabetical order sort, one line summary with drop down of
+   details - it should give me the ability to click to where they are in the app. I should also have the ability to
+   'Merge with app profile.' in this case, instead of this person showing up in saved contacts, they are JUST with the
+   app list. ... If someone is in the app, they should only be one place and have one phone number."): one line each
+   (▸ name, number), opening to where they are used, each with Go to ›, and ✎ Edit, 🔗 Merge with app profile,
+   🗑 Remove. Merging is one correction row that points the typed name at the person's app Profile, so from then on
+   they are only in the app list, with their Profile's name and number. */
+const CTA = { q:'', open:'', edit:'', merge:'' };
+const ctaWhen = v => { const t = ctTs(v); try{ return new Date(t).toLocaleDateString(LOCALE, {day:'numeric', month:'short'}); }catch(e){ return ''; } };
+function ctaRegionGo(regionId){
+  if(regionId===HQ_REGION) return `<button type="button" class="btn btn-ghost btn-xs" data-act="gotoship" data-hq="1">Go to Global Level ›</button>`;
+  const r = (STATE.allRegions||[]).find(a=>a.regionId===regionId) || regionById(regionId); if(!r) return '';
+  return `<button type="button" class="btn btn-ghost btn-xs" data-act="gotoship" data-season="${esc(r.seasonId || STATE.activeSeason)}" data-region="${esc(r.regionId)}" data-event="">Go to ${esc(r.name)} ›</button>`;
+}
 function ctAdminList(){
   const S = STATE || {}, dir = PDIR || [];
   const inApp = c => { const k = pdirKey(c.name), ph = phoneKey(c.phone); return dir.some(p=>pdirKey(p.name)===k || (ph.length >= 7 && phoneKey(p.phone)===ph)); };
   const uses = c => { const k = ctKey(c.name), d = ctDigits(c.phone), hit = (n, ph) => n && (ctKey(n)===k || (d.length >= 7 && ctDigits(ph)===d));
-    const cour = (S.shipments||[]).filter(x=>hit(x.carrier, x.phone)).length, rcv = (S.shipments||[]).filter(x=>hit(x.receiver, x.receiverPhone)).length;
-    const keep = (S.holders||[]).filter(h=>hit(h.name, h.phone)).length;
-    return [cour ? 'Courier on ' + cour + (cour===1 ? ' batch' : ' batches') : '', rcv ? 'Receiver on ' + rcv + (rcv===1 ? ' batch' : ' batches') : '',
-      keep ? 'Keeps ' + (keep===1 ? 'a sub-warehouse' : keep + ' sub-warehouses') : ''].filter(Boolean).join(' · '); };
-  return contactsAll().filter(c=>!inApp(c)).map(c=>Object.assign({}, c, {uses:uses(c),
-      edited:(S.ctFixes||[]).some(f=>!f.h && ctKey(f.n)===ctKey(c.name))}))
+    const out = [];
+    (S.shipments||[]).slice().sort((a,b)=>ctTs(b.createdAt)-ctTs(a.createdAt)).forEach(x=>{
+      const go = goToShipHTML(x).replace('btn-sm', 'btn-xs'), lbl = shipLabel(x) + (x.createdAt ? ' · ' + ctaWhen(x.createdAt) : '');
+      if(hit(x.carrier, x.phone)) out.push({k:'cour', t:'Courier: ' + lbl, go});
+      if(hit(x.receiver, x.receiverPhone)) out.push({k:'rcv', t:'Receiver: ' + lbl, go});
+    });
+    (S.holders||[]).filter(h=>hit(h.name, h.phone)).forEach(h=>out.push({k:'keep', t:'Keeps the sub-warehouse ' + (h.name||'') + ' · ' + anyRegionName(h.regionId), go:ctaRegionGo(h.regionId)}));
+    return out; };
+  const sum = u => { const n = k => u.filter(x=>x.k===k).length, c = n('cour'), r = n('rcv'), h = n('keep');
+    return [c ? 'Courier ×' + c : '', r ? 'Receiver ×' + r : '', h ? 'Sub-warehouse' + (h>1 ? ' ×' + h : '') : ''].filter(Boolean).join(' · '); };
+  return contactsAll().filter(c=>!inApp(c)).map(c=>{ const u = uses(c); return Object.assign({}, c, {uses:u, sum:sum(u),
+      edited:(S.ctFixes||[]).some(f=>!f.h && ctKey(f.n)===ctKey(c.name))}); })
     .sort((a,b)=>a.name.localeCompare(b.name, undefined, {sensitivity:'base'}));
 }
 function ctAdminOpen(){
   if(!ctAdminOn()) return;
-  CTA.q = ''; CTA.edit = '';
+  CTA.q = ''; CTA.open = ''; CTA.edit = ''; CTA.merge = '';
   openModal(`${mHead('Saved Contacts')}<div class="m-body cta-body">
-      <div class="hint">The devotees typed into the app as couriers, receivers and sub-warehouse keepers. A change here is used everywhere from now on; the batches already saved keep what was typed. People who use the app are in App Access: their Profile name and number are always used.</div>
+      <div class="hint">Devotees typed into the app as couriers, receivers and sub-warehouse keepers. Tap a name to see where they are. People who use the app are in <button type="button" class="linkish" data-act="ctapeople">App Access</button>, with their Profile's name and number.</div>
       <div class="field"><input type="search" id="ctaQ" placeholder="Search names and numbers" autocomplete="off"></div>
       <div class="cta-list"><div class="hint sp-loading"><span class="spin-d"></span> Opening…</div></div></div>`, true);
   peopleDirLoad().then(ctAdminDraw);
@@ -26345,41 +26401,58 @@ function ctAdminDraw(){
   const box = document.querySelector('.cta-list'); if(!box) return;
   const q = fold(CTA.q.trim()), qd = CTA.q.replace(/\D/g,'');
   const all = ctAdminList(), list = all.filter(c=>!q || fold(c.name).includes(q) || (qd.length >= 3 && String(c.phone).replace(/\D/g,'').includes(qd)));
-  const row = (c, i) => {
-    if(CTA.edit===c.name) return `<div class="bn-item cta-item" data-cta="${i}">
-        <div class="row2"><div class="field"><label>Name</label><input type="text" data-ctain="name" maxlength="80" value="${esc(c.name)}"></div>
+  const A = c => `data-name="${esc(c.name)}" data-phone="${esc(c.phone)}"`;
+  const row = c => {
+    const open = CTA.open===c.name;
+    let det = '';
+    if(open && CTA.edit===c.name) det = `<div class="row2"><div class="field"><label>Name</label><input type="text" data-ctain="name" maxlength="80" value="${esc(c.name)}"></div>
         <div class="field"><label>Phone Number</label><input type="tel" data-ctain="phone" maxlength="30" value="${esc(c.phone)}"></div></div>
         <div class="err" data-ctaerr></div>
-        <div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="ctasave" data-name="${esc(c.name)}" data-phone="${esc(c.phone)}">Save</button><button type="button" class="btn btn-ghost btn-xs" data-act="ctaedit" data-name="">Cancel</button></div></div>`;
-    return `<div class="bn-item cta-item" data-cta="${i}"><div class="cta-top"><span class="cta-nm">${esc(c.name)}</span><span class="cta-ph">${esc(c.phone || 'No number')}</span></div>
-      <div class="nt-meta">${esc([c.uses, c.edited ? 'changed in Saved Contacts' : ''].filter(Boolean).join(' · '))}</div>
-      <div class="nt-acts"><button type="button" class="btn btn-ghost btn-xs" data-act="ctaedit" data-name="${esc(c.name)}">✎ Edit</button><button type="button" class="btn btn-ghost btn-xs" data-act="ctadrop" data-name="${esc(c.name)}" data-phone="${esc(c.phone)}">🗑 Remove</button></div></div>`;
+        <div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="ctasave" ${A(c)}>Save</button><button type="button" class="btn btn-ghost btn-xs" data-act="ctaedit" data-name="">Cancel</button></div>`;
+    else if(open && CTA.merge===c.name) det = `<div class="field"><label>Which person in the app is ${esc(c.name)}?</label><input type="text" data-ctain="person" data-pl="ppList" autocomplete="off" maxlength="80" placeholder="Search the app’s people"></div>
+        <div class="hint">From now on ${esc(c.name)} is only in the app list, with that person's Profile name and number. The batches already saved keep what was typed.</div>
+        <div class="err" data-ctaerr></div>
+        <div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="ctamergego" ${A(c)}>Merge</button><button type="button" class="btn btn-ghost btn-xs" data-act="ctamerge" data-name="">Cancel</button></div>`;
+    else if(open) det = `${c.uses.length ? c.uses.map(u=>`<div class="cta-use"><span class="cta-ut">${esc(u.t)}</span>${u.go}</div>`).join('') : '<div class="nt-meta">Not on any batch or sub-warehouse this season.</div>'}
+        ${c.edited ? '<div class="nt-meta">Changed in Saved Contacts.</div>' : ''}
+        <div class="nt-acts"><button type="button" class="btn btn-ghost btn-xs" data-act="ctaedit" ${A(c)}>✎ Edit</button><button type="button" class="btn btn-ghost btn-xs" data-act="ctamerge" ${A(c)}>🔗 Merge with app profile</button><button type="button" class="btn btn-ghost btn-xs" data-act="ctadrop" ${A(c)}>🗑 Remove</button></div>`;
+    return `<div class="cta-item${open ? ' open' : ''}"><button type="button" class="cta-line" data-act="ctaopen" ${A(c)} aria-expanded="${open}">
+        <span class="cta-tw">${open ? '▾' : '▸'}</span><span class="cta-nm">${esc(c.name)}</span><span class="cta-sum">${esc(c.sum)}</span><span class="cta-ph">${esc(c.phone || 'No number')}</span></button>
+      ${open ? `<div class="cta-det">${det}</div>` : ''}</div>`;
   };
   box.innerHTML = (all.length ? `<div class="nt-meta cta-n">${list.length === all.length ? all.length + (all.length===1 ? ' contact' : ' contacts') : list.length + ' of ' + all.length}</div>` : '')
     + (list.length ? list.map(row).join('') : `<div class="cash-empty">${all.length ? 'No contact matches that.' : 'No contacts saved yet.'}</div>`);
 }
-function ctFixSave(fromName, fromPhone, name, phone, hide){
+function ctFixSave(fromName, fromPhone, name, phone, hide, merge){
   const t = new Date().toISOString(), k = ctKey(fromName);
-  commit({action:'ctFix', fromName, fromPhone, name, phone, hide},
+  commit(Object.assign({action:'ctFix', fromName, fromPhone, name, phone, hide}, merge ? {merge} : {}),
     st=>{ st.ctFixes = (st.ctFixes||[]).filter(f=>ctKey(f.fn)!==k).concat([{fn:fromName, fp:fromPhone, n:hide ? '' : name, p:hide ? '' : phone, h:!!hide, t}]); },
-    hide ? 'Removed from Saved Contacts. ↶ brings it back.' : 'Saved', {keepOpen:true});
+    hide ? 'Removed from Saved Contacts. ↶ brings it back.' : merge ? 'Merged: now only in the app list. ↶ takes it back.' : 'Saved', {keepOpen:true});
 }
-document.addEventListener('input', e=>{ if(e.target && e.target.id==='ctaQ'){ CTA.q = e.target.value; CTA.edit = ''; ctAdminDraw(); } });
+document.addEventListener('input', e=>{ if(e.target && e.target.id==='ctaQ'){ CTA.q = e.target.value; CTA.edit = ''; CTA.merge = ''; ctAdminDraw(); } });
 document.addEventListener('click', e=>{
   const t = e.target.closest && e.target.closest('[data-act^="cta"]'); if(!t || !t.closest('.cta-body')) return;
-  const a = t.dataset.act;
-  if(a==='ctaedit'){ CTA.edit = t.dataset.name || ''; ctAdminDraw();
-    const i = document.querySelector('.cta-list [data-ctain="name"]'); if(i) i.focus(); return; }
-  if(a==='ctadrop'){ ctFixSave(t.dataset.name, t.dataset.phone, '', '', true); CTA.edit = ''; ctAdminDraw(); return; }
+  const a = t.dataset.act, focus = sel => { const i = document.querySelector('.cta-list ' + sel); if(i) i.focus(); };
+  if(a==='ctapeople'){ closeModal(); peopleModal(); return; }
+  if(a==='ctaopen'){ CTA.open = CTA.open===t.dataset.name ? '' : t.dataset.name; CTA.edit = ''; CTA.merge = ''; ctAdminDraw(); return; }
+  if(a==='ctaedit'){ CTA.edit = t.dataset.name || ''; CTA.merge = ''; ctAdminDraw(); focus('[data-ctain="name"]'); return; }
+  if(a==='ctamerge'){ CTA.merge = t.dataset.name || ''; CTA.edit = ''; ctAdminDraw(); focus('[data-ctain="person"]'); return; }
+  if(a==='ctadrop'){ ctFixSave(t.dataset.name, t.dataset.phone, '', '', true); CTA.open = ''; ctAdminDraw(); return; }
+  const it = t.closest('.cta-item'), err = m => { it.querySelector('[data-ctaerr]').textContent = m; };
+  if(a==='ctamergego'){
+    const p = pdirFind(it.querySelector('[data-ctain="person"]').value);
+    if(!p) return err('Choose someone who uses the app.');
+    ctFixSave(t.dataset.name, t.dataset.phone, String(p.name||'').replace(/\s+/g,' ').trim(), String(p.phone||'').trim(), false, p.email || p.name);
+    CTA.open = ''; CTA.merge = ''; ctAdminDraw(); return;
+  }
   if(a==='ctasave'){
-    const it = t.closest('.cta-item'), name = it.querySelector('[data-ctain="name"]').value.replace(/\s+/g,' ').trim(), phone = it.querySelector('[data-ctain="phone"]').value.trim();
-    const err = m => { it.querySelector('[data-ctaerr]').textContent = m; };
+    const name = it.querySelector('[data-ctain="name"]').value.replace(/\s+/g,' ').trim(), phone = it.querySelector('[data-ctain="phone"]').value.trim();
     if(!name) return err('Give the contact a name.');
     if(name===t.dataset.name && phone===t.dataset.phone){ CTA.edit = ''; ctAdminDraw(); return; }
     const d = ctDigits(phone), clash = d.length >= 7 && ctAdminList().concat((PDIR||[]).map(p=>({name:p.name, phone:p.phone||''})))
       .find(c=>ctKey(c.name)!==ctKey(t.dataset.name) && ctKey(c.name)!==ctKey(name) && ctDigits(c.phone)===d);
     if(clash) return err('That number is already ' + clash.name + '’s. One number, one name.');
-    ctFixSave(t.dataset.name, t.dataset.phone, name, phone, false); CTA.edit = ''; ctAdminDraw(); return;
+    ctFixSave(t.dataset.name, t.dataset.phone, name, phone, false); CTA.edit = ''; CTA.open = name; ctAdminDraw(); return;
   }
 });
 function ctLev(a, b){
