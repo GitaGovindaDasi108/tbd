@@ -417,9 +417,29 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     if (ids.length) { const P = places(); autoShutRegions(ids.map(id => (P.events[id] || {}).regionId).filter(Boolean), p.season); }
   }
   /* b472: once an hour, every open season looked over, so a place finished before this existed closes too. */
-  let SWEEP_AT = 0;
+  /* b517: the hourly jobs below (and the pre-order feed) remember when they last ran in one setting ("jobsAt"),
+     not only in memory: a server woken from sleep ran every one of them again on its first ping, reading the
+     whole database each time (20 Dec: the daily 5,000,000 rows read ran out and the app went offline). */
+  let JOBS_AT = null;
+  function jobDue(name, ms) {
+    if (!JOBS_AT) { try { JOBS_AT = JSON.parse(kv.getProp('jobsAt') || '{}') || {}; } catch (err) { JOBS_AT = {}; } }
+    if (!name) return false;
+    const now = Date.now();
+    if (now - (Number(JOBS_AT[name]) || 0) < ms) return false;
+    JOBS_AT[name] = now; kv.setProp('jobsAt', JSON.stringify(JOBS_AT));
+    return true;
+  }
+  const hashStr = x => { let h = 2166136261; for (let i = 0; i < x.length; i++) { h ^= x.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + '.' + x.length; };
+  function mailDue() {
+    jobDue('', 0);   // reads jobsAt once
+    const now = Date.now(), at = Number(JOBS_AT.mail) || 0;
+    return now - at >= 3600e3 || Number(JOBS_AT.mailRev) !== rev();
+  }
+  function mailDone() {   // after the work, so a revision it moved on itself does not count as new
+    JOBS_AT.mail = Date.now(); JOBS_AT.mailRev = rev(); kv.setProp('jobsAt', JSON.stringify(JOBS_AT));
+  }
   function autoSweep() {
-    if (!AUTO_CLOSE_ON || Date.now() - SWEEP_AT < 3600e3) return; SWEEP_AT = Date.now();
+    if (!AUTO_CLOSE_ON || !jobDue('sweep', 3600e3)) return;
     const P = places();
     P.raw.seasons.filter(x => !x.closed).forEach(x => {
       try {
@@ -433,9 +453,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   }
   /* b470: an event whose last day (Finance's dates) has passed counts its dollars at that day's rates. Looked at
      on the regular check at most once an hour; one row is written per event, once. */
-  let FREEZE_AT = 0;
   async function freezeDue() {
-    if (Date.now() - FREEZE_AT < 3600e3) return; FREEZE_AT = Date.now();
+    if (!jobDue('freeze', 3600e3)) return;
     app.sheetMemoClear_(); app.setSeasonContext_('');
     const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);   // today in India
     const due = app.eventsToFreeze_(today) || [];
@@ -569,7 +588,9 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     }
     if (action === 'ping') {                                       // the revision number, nothing more
       // Notification emails are worked out now and then, on someone's ping (b382).
-      try { await notify.tick(false); } catch (err) { console.log('mail tick: ' + err); }
+      /* b517: worked out only when something was saved since the last time, and once an hour anyway (reminders
+         that come with the date). Working it out reads most of the records. */
+      try { if (mailDue()) { const m = notify.check(true); mailDone(); await notify.sendOn(m); } await notify.sendPush(); } catch (err) { console.log('mail tick: ' + err); }
       try { await poFeedPull(); } catch (err) { console.log('pre-order feed: ' + err); }
       try { await freezeDue(); } catch (err) { console.log('event rates: ' + err); }
       try { autoSweep(); } catch (err) { console.log('auto close sweep: ' + err); }
@@ -592,9 +613,22 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     /* What waits on me (b382): requests made of me and my To Do, in every role I hold. Read only. */
     if (action === 'notices') {
       if (!me) return reply({ ok: false, error: 'Sign in to see your notifications.' });
-      try { const pr = auth.prefsOf(me) || {}, items = notify.forPerson(me);
-        app.sheetMemoClear_(); app.setSeasonContext_('');
-        return reply({ ok: true, result: { items, mail: pr.mail || '', push: pr.push || '', mine: app.stockReqsMine_(String(me).toLowerCase()).concat(app.supportMine_(String(me).toLowerCase())), lowOff: notify.lowDismissed(me), lowOffMap: (pr.lowOff && typeof pr.lowOff === 'object') ? pr.lowOff : {} } }); }
+      try { const pr = auth.prefsOf(me) || {}, lc = String(me).toLowerCase();
+        /* b517: the answer is kept (one row a person) until something it depends on changes: any save (the
+           revision), roles, this person's settings, sign-in requests, permissions, low stock lines, view as, or the hour. Working it out
+           on a server just woken from sleep read about 2,000 rows; the kept answer is one. */
+        const stamp = hashStr([rev(), Math.floor(Date.now() / 3600e3), JSON.stringify(exec('SELECT id, email, role, placeId FROM grant_ ORDER BY id')),
+          JSON.stringify(pr), auth.isAdmin(me) ? 1 : 0, auth.requestCount(), JSON.stringify(p.va || ''), TRAIN ? 1 : 0, LAST_TRAINEE ? 1 : 0, CODE_BUILD]
+          .concat(['permKnown', 'permTable', 'permPeople', 'lowStock', 'supportCats', 'liveOwners'].map(k => kv.getProp(k) || '')).join('|'));
+        let body = null;
+        try { const o = JSON.parse(kv.getTemp('ntc:' + lc) || 'null'); if (o && o.h === stamp) body = o.b; } catch (err) {}
+        if (!body) {
+          const items = notify.forPerson(me);
+          app.sheetMemoClear_(); app.setSeasonContext_('');
+          body = { items, mine: app.stockReqsMine_(lc).concat(app.supportMine_(lc)), lowOff: notify.lowDismissed(me) };
+          try { kv.putTemp('ntc:' + lc, JSON.stringify({ h: stamp, b: body }), 3600); } catch (err) {}
+        }
+        return reply({ ok: true, result: { items: body.items, mail: pr.mail || '', push: pr.push || '', mine: body.mine, lowOff: body.lowOff, lowOffMap: (pr.lowOff && typeof pr.lowOff === 'object') ? pr.lowOff : {} } }); }
       catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
     }
     /* b492: Build Notes, read when opened. App Developers only. */
@@ -995,10 +1029,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     (app.PO_FEEDS_ || []).forEach(f => { const d = parse(kv.getProp(feedRowsKey(f.sheetId)), null); if (d && d.at > since) out[f.sheetId] = d; });
     return out;
   }
-  let poPulledAt = 0;
   async function poFeedPull() {
-    if (!practice || !liveUrl || !liveSecret || Date.now() - poPulledAt < 180000) return;
-    poPulledAt = Date.now();
+    if (!practice || !liveUrl || !liveSecret || !jobDue('po', 180000)) return;
     // Every few minutes the whole (small) sheet; the sync writes only what changed.
     const res = await fetchImpl(liveUrl, { method: 'POST', body: JSON.stringify({ action: 'poFeedGet', secret: liveSecret, since: 0 }) });
     const r = JSON.parse(await res.text());
@@ -1254,7 +1286,12 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       app.sheetMemoClear_(); app.setSeasonContext_('');
       app.flushStockMoves_();
       // Notification emails (b382): made now, and handed to Google to send (at most what its daily allowance has left).
-      if (p.action === 'mailTake') { notify.queue(notify.check(true)); return { ok: true, result: notify.take(p.max) }; }
+      if (p.action === 'mailTake') {
+        /* b517: Google asks every minute. The emails are worked out on the same schedule as on a ping (when
+           something was saved, else hourly); before, every minute's ask read most of the records. */
+        if (mailDue()) { notify.queue(notify.check(true)); mailDone(); }
+        return { ok: true, result: notify.take(p.max) };
+      }
       if (p.action === 'reportImport') return { ok: true, result: reportImport(p) };
       if (p.action === 'reportState') return { ok: true, result: reportState(p) };
       return { ok: true, result: p.action === 'reportExport' ? reportExport(String(p.mode || 'tick')) : reportWriteBack(p.back || {}) };
