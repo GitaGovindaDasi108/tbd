@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b506';
+var SERVER_BUILD = 'b507';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1206,6 +1206,7 @@ function handle(e) {
         case 'supportSet':       result = doSupportSet(params, who); break;
         case 'supportMsg':       result = doSupportMsg(params, who); break;
         case 'buildNoteSave':    result = doBuildNoteSave(params, who); break;
+        case 'ctPair':           result = doCtPair(params); break;
         case 'instSet':          result = doInstSet(params, who); break;
         case 'fulfilRemote':     result = doFulfilRemote(params, who); break;
         case 'transferExternal':  doTransferExternal(params);  break;
@@ -3605,7 +3606,9 @@ var SELLER_ACTIONS = {
   // Requests for more stock, up the hierarchy only (b382, checked inside).
   stockRequest:1, stockRequestSet:1,
   // Installments and payment reminders on a sale still owed (b455, checked inside).
-  instSet:1
+  instSet:1,
+  // b507: choosing the right contact pairing when a name and number clash (anyone who meets the question).
+  ctPair:1
 };
 var COORD_EXTRA = {
   // Set Opening Stock (b376), at their own places; checked in assertAllowed_.
@@ -3777,7 +3780,7 @@ var APP_DEV_ONLY = { saveLabel: 1, setMenuOrder: 1,
 /* The Inventory role (b360, Gita: "Inventory team can enter the books to be
    transferred back to the warehouse. In fact, they won't be able to see the
    money"): its region's books only. No selling, no money. */
-var INVENTORY_ACTIONS = { getState:1, ping:1, transferBulk:1, transferMulti:1, receiveShipment:1, saveHolder:1,
+var INVENTORY_ACTIONS = { getState:1, ping:1, transferBulk:1, transferMulti:1, receiveShipment:1, saveHolder:1, ctPair:1,
   closeCount:1, reconFix:1, reconNote:1,
   // Set Opening Stock (b376): the numbers on the Stock Report, never the shelf.
   openStock:1,
@@ -5683,6 +5686,7 @@ function readState() {
     qrOrder: qrOrderAll_(),
     openStock: openStockAll_(),
     stockMarks: stockMarksAll_(),   // b413
+    ctPairs: ctPairsAll_(),   // b507
     payTypes: tourPayTypes_(),
     closeDrafts: closeDrafts_(),
     rates: (function () { var r = getRates_();
@@ -9973,6 +9977,29 @@ function openStockAll_() {
   });
   return out;
 }
+/* Contact pairings (b507, practice; Gita, 20 Dec: "if this happens again, and there are two numbers with two
+   separate names, please build something where you can choose what is correct. ... the newest pairing should not
+   always win."). When a typed name and number clash with a saved contact, the person chooses which pairing is right;
+   that choice is one _meta row, "ctPair:<last 8 digits>" = {n, p}, and from then on it beats every typed pairing for
+   that number and that name, for everyone. A Profile in the app still beats it (the client applies that). */
+function ctPairsAll_() {
+  var out = [];
+  objectsOf_('_meta').forEach(function (r) {
+    var k = String(r.key || ''); if (k.indexOf('ctPair:') !== 0) return;
+    var v; try { v = JSON.parse(String(r.value || '')); } catch (e) { return; }
+    if (v && v.n && v.p) out.push({ n: String(v.n), p: String(v.p), t: String(v.t || '') });
+  });
+  return out;
+}
+function doCtPair(p) {
+  var name = String(p.name || '').replace(/\s+/g, ' ').trim().slice(0, 80), phone = String(p.phone || '').trim().slice(0, 30);
+  var dg = phone.replace(/\D/g, '').slice(-8);
+  if (!name || dg.length < 7) throw new Error('A name and a phone number are needed.');
+  var key = 'ctPair:' + dg, old = String(getMeta_(key, ''));
+  try { var o = JSON.parse(old || '{}'); if (o && o.n === name && o.p === phone) return 'same'; } catch (e) {}   // the same: write nothing
+  setMeta_(key, JSON.stringify({ n: name, p: phone, t: new Date().toISOString() }));
+  markDirtyAll_();
+}
 /* Stock Markers (b413, practice; Gita, 13 Dec: "Set opening stock should be 'Set Stock Marker'. I
    should be able to set multiple markers and name them. Opening stock for Delhi, Stock for Delhi
    day 2, Day 3"). The opening one stays in "openStk:<place>" (id 'open'); each other marker is one
@@ -12124,6 +12151,7 @@ function describe_(action, p, result, moves, who) {
     case 'orgSave':      d = { text: 'Changed the org chart' }; break;
     case 'qrSave':       d = { text: 'Changed a payment QR' }; break;
     case 'qrOrder':      d = { text: 'Changed the order of the payment QRs' }; break;
+    case 'ctPair':       if (result === 'same') return null; d = { text: 'Chose the right contact: ' + String(p.name || '').replace(/\s+/g, ' ').trim().slice(0, 80) + ' with ' + String(p.phone || '').trim().slice(0, 30) }; break;
     case 'openStock':    d = { text: (p.remove ? 'Took away the stock marker “' + String(p.name || '') + '” for ' : p.mark && p.mark !== 'open' ? 'Set the stock marker “' + String(p.name || '') + '” for ' : 'Set the opening stock for ') + openStockPlaceName_(p.place) }; break;
     case 'setKey': case 'sellerLink': d = { text: 'Changed a share link' }; break;
     case 'setDriveFolder': case 'setSeasonFolder': d = { text: 'Changed where the spreadsheets are filed' }; break;

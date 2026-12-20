@@ -685,6 +685,9 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     const NOTARR_ON = true;
     if (action === 'sendShipment' && p.fromAdd && !practice && !NOTARR_ON)
       return reply({ ok: false, error: 'Not Arrived Yet is in the practice app for now.' });
+    // b507: choosing the right contact pairing is practice first.
+    const CT_PICK_ON = !!practice;
+    if (action === 'ctPair' && !CT_PICK_ON) return reply({ ok: false, error: 'Choosing the right contact is in the practice app for now.' });
     // b492: Build Notes are changed by App Developers only, signed in (never a link).
     if (action === 'buildNoteSave') {
       if (!BNOTE_ON) return reply({ ok: false, error: 'Build Notes are in the practice app for now.' });
