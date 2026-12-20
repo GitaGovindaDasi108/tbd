@@ -2468,6 +2468,10 @@ body.has-va{padding-top:44px}
   color:#1F5E36;border-radius:12px;padding:10px 14px;margin:0 0 12px;font-size:13px;line-height:1.5}
 .practice-bar .pb-when{color:#3C7A52}
 .practice-bar .pb-btns{display:inline-flex;gap:6px;margin-left:6px;flex-wrap:wrap;vertical-align:middle}
+.practice-bar .pb-seg{display:inline-flex;vertical-align:middle;margin:0 8px 4px 0;background:#fff}
+.practice-bar .pb-seg button{flex:0 0 auto;padding:5px 11px;font-size:12px;background:transparent;color:#1F5E36}
+.practice-bar .pb-seg{border-color:#8CC9A0}
+.practice-bar .pb-seg button.on{background:#1F5E36;color:#fff}
 .build-warn{background:var(--clay-l);border:1.5px solid #E7A89E;color:var(--clay);border-radius:12px;
   padding:11px 14px;font-size:13.5px;line-height:1.5;margin-bottom:12px}
 .bottom-panels .log{gap:5px}
@@ -3282,7 +3286,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b502</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b504</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -3634,6 +3638,60 @@ if(PRACTICE){
     Storage.prototype[fn] = function(k, ...rest){ return orig.call(this, 'practice:' + k, ...rest); };
   });
 }
+/* b500 (Gita, 20 Dec: "in the training space - have two settings: Solo, Group. This way if someone is training solo
+   they can do whatever they want with data without affecting others."): Group is the shared copy, as before; Solo is
+   your own copy, kept on this phone only (solo.js runs the server's own code here), so it writes nothing to Cloudflare
+   and nobody else sees it. Practice first: PRACTICE_NEW, so the 🧪 Practice space has it and 🎓 Training gets it
+   when it goes live (set to PRACTICE). */
+const SOLO_ON = PRACTICE_NEW;
+const SOLO_MODE = SOLO_ON && (()=>{ try{ return localStorage.getItem('tbs_solo') === '1'; }catch(e){ return false; } })();
+// What always goes to the practice server, even in Solo: signing in and out, and fetching the copy itself.
+const SOLO_NET = /^(signIn|signOut|soloCopy)$/;
+const soloWho = () => { try{ return JSON.parse(localStorage.getItem('tbs_solo_who') || 'null') || {}; }catch(e){ return {}; } };
+const soloWhoSet = (email, s) => { try{ localStorage.setItem('tbs_solo_who', JSON.stringify({email: String(email||'').toLowerCase(), s})); }catch(e){} };
+function soloLoad(){
+  if(window.SOLO) return Promise.resolve();
+  return soloLoad.p = soloLoad.p || new Promise((ok, bad)=>{
+    const sc = document.createElement('script'); sc.src = 'solo.js?v=' + encodeURIComponent(($('#bld')||{}).textContent || '');
+    sc.onload = ok; sc.onerror = ()=>{ soloLoad.p = null; bad(new Error('Solo training could not load. Check the connection and try again.')); };
+    document.head.appendChild(sc);
+  });
+}
+async function soloFetchCopy(){
+  const res = await fetch(CONFIG.APPS_SCRIPT_URL, {method:'POST', body: JSON.stringify({action:'soloCopy', s: SESSION.get()})});
+  const d = JSON.parse(await res.text());
+  if(!d.ok) throw new Error(d.error || 'The training copy could not be fetched.');
+  return d.result;
+}
+async function soloAsk(payload){
+  await soloLoad();
+  const w = soloWho(), s = SESSION.get();
+  if(!w.email) throw Object.assign(new Error('Please sign in.'), {network:true});
+  return SOLO.ask(payload, { who: {email: w.email, s}, build: ($('#bld')||{}).textContent || '', fetchCopy: soloFetchCopy });
+}
+/* Group ⇄ Solo. Saves still waiting to be sent belong to the copy they were made in, so the switch waits for them. */
+async function soloSwitch(on){
+  if(!SOLO_ON || on === SOLO_MODE) return;
+  if(outboxLoad().length){ toast('Some saves are still being sent. Try again in a moment.', true); return; }
+  if(on){
+    if(!ME || !ME.email){ toast('Please sign in first.', true); return; }
+    soloWhoSet(ME.email, SESSION.get());
+    setStatus('load', 'Making your Solo copy…');
+    try{ await soloLoad(); if(!(await SOLO.has(ME.email))) await soloAsk({action:'ping'}); }
+    catch(e){ toast(e.message || String(e), true); setStatus('bad', 'Error'); return; }
+  }
+  try{ on ? localStorage.setItem('tbs_solo', '1') : localStorage.removeItem('tbs_solo'); localStorage.removeItem(CACHE_KEY); }catch(e){}
+  location.reload();
+}
+async function soloReset(){
+  if(!SOLO_MODE) return;
+  if(!confirm('Start your Solo copy over? Everything you did in Solo is replaced by a fresh copy of the shared training space.')) return;
+  const w = soloWho();
+  try{ await soloLoad(); await SOLO.forget(w.email); outboxSave([]); localStorage.removeItem(CACHE_KEY); }catch(e){}
+  setStatus('load', 'Making your Solo copy…');
+  try{ await soloAsk({action:'ping'}); }catch(e){ toast(e.message || String(e), true); setStatus('bad', 'Error'); return; }
+  location.reload();
+}
 /** The other side: the practice space from the live app, or the live app from practice. */
 function practiceLink(on){
   const q = new URLSearchParams(location.search);
@@ -3650,7 +3708,18 @@ function practiceBanner(){
     document.title = spaceIc() + ' ' + spaceName() + ' — Transcendental Book Sales';
   }
   const when = PRACTICE_INFO && PRACTICE_INFO.copiedAt ? new Date(PRACTICE_INFO.copiedAt).toLocaleString(LOCALE, {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}) : '';
-  bar.innerHTML = `<b>${spaceIc()} ${spaceName()} space</b> — a copy of the real app to ${TRAINEE ? 'practise in' : 'try things in'}, together. Nothing done here touches the real
+  // b500: Group (the shared copy) or Solo (your own copy on this phone).
+  const seg = SOLO_ON ? `<span class="seg pb-seg" role="group" aria-label="Group or Solo">
+      <button type="button" class="${SOLO_MODE ? '' : 'on'}" data-act="solo-group" title="The shared copy everyone trains in">👥 Group</button>
+      <button type="button" class="${SOLO_MODE ? 'on' : ''}" data-act="solo-solo" title="Your own copy, on this phone only">👤 Solo</button></span> ` : '';
+  if(SOLO_MODE){
+    bar.innerHTML = `${seg}<b>${spaceIc()} ${spaceName()} space · Solo</b> — your own copy, kept on this phone only. Do whatever you like: nobody
+      else sees it, and nothing touches the real records or the spreadsheets. People's names, phones and emails are stand-ins.${when ? ` <span class="pb-when">Copied from the shared ${spaceName().toLowerCase()} space ${esc(when)}.</span>` : ''}
+      <span class="pb-btns"><button class="btn btn-sm btn-ghost" data-act="solo-reset">Start my Solo copy over</button>
+      <a class="btn btn-sm btn-ghost" href="${esc(practiceLink(false))}">Leave ${spaceName().toLowerCase()}</a></span>`;
+    return;
+  }
+  bar.innerHTML = `${seg}<b>${spaceIc()} ${spaceName()} space</b> — a copy of the real app to ${TRAINEE ? 'practise in' : 'try things in'}, together. Nothing done here touches the real
     records or the spreadsheets.${when ? ` <span class="pb-when">Copied from the live app ${esc(when)}.</span>` : ''}
     <span class="pb-btns">${isUniv() ? '<button class="btn btn-sm btn-ghost" data-act="practicereset">Start over from the live app</button>' : ''}
     <a class="btn btn-sm btn-ghost" href="${esc(practiceLink(false))}">Leave ${spaceName().toLowerCase()}</a></span>`;
@@ -5071,10 +5140,16 @@ async function post(payload, opts){
   const timer = ctl ? setTimeout(()=>ctl.abort(), limit) : null;
   let res, txt;
   try{
+    if(SOLO_MODE && !SOLO_NET.test(payload.action || '')) txt = await soloAsk(payload);   // b500: your Solo copy, on this phone
+    else {
     res = await fetch(CONFIG.APPS_SCRIPT_URL, Object.assign({method:'POST',body:JSON.stringify(payload)},
                                                              ctl?{signal:ctl.signal}:{}));
     txt = await res.text();
+    }
   }catch(netErr){
+    if(SOLO_MODE && !SOLO_NET.test(payload.action || '')){   // b500: Solo could not start; kept and sent again, like no signal
+      const err = new Error(String(netErr && netErr.message || netErr)); err.network = true; throw err;
+    }
     const timedOut = ctl && ctl.signal.aborted;
     const err = new Error(timedOut ? 'The server took too long to answer.' : 'No connection to the server.');
     err.network = true;
@@ -5171,6 +5246,7 @@ async function signedIn(resp){
   try{
     const d = await post({action:'signIn', idToken: resp.credential});
     SESSION.set(d.result.session);
+    if(SOLO_ON) soloWhoSet(d.result.email, d.result.session);   // b500: Solo answers as whoever signed in
     ACTING.set('');
     const box = $('#signIn'); if(box) box.remove();
     loadMe();
@@ -8182,6 +8258,7 @@ function liveUrl(){
   }catch(e){ return ''; }
 }
 function liveConnect(){
+  if(SOLO_MODE) return;                        // b500: a Solo copy has nobody else's changes to hear
   const url = liveUrl();
   if(!url || LIVE.ws) return;
   clearTimeout(LIVE.retry);
@@ -8704,7 +8781,11 @@ function foldRows(){
     const set = (k, cls) => { k.classList.remove('f-full','f-half','f-half2','f-inv','f-log'); k.classList.add(cls); };
     const place = (k, col, row) => { k.style.gridColumn = col; k.style.gridRow = row; };
     // What stretches: the panel itself, or the sales log's panel inside its column.
-    const box = k => k.matches('.panel') ? k : (k.querySelector(':scope > .panel') || k);
+    /* b504 (Gita, 20 Dec: "When there are books in transit, please have that box window be as small as possible, so
+       that the sales log can be as big as possible underneath it."): in the log's column it is always the Sales Log
+       that stretches. Books in Transit sits above it at a region, and used to be the one stretched, leaving a tall
+       empty box and the log squeezed to its smallest. */
+    const box = k => k.matches('.panel') ? k : (k.querySelector(':scope > section[data-fold="log"]') || k.querySelector(':scope > .panel') || k);
     items.forEach(k=>{ const b = box(k); b.style.minHeight = b.style.maxHeight = ''; });
     // First the plain pairing, as before (b217): it gives every panel its width.
     let waiting = null;                   // an open panel still looking for a partner
@@ -10331,6 +10412,8 @@ function renderInventory(){
     const subs = isWarehouseLoc(CUR_LOC) ? swHoldingsHere(b.id) : [];
     const q=shownQty(b.id)+subs.reduce((t,x)=>t+x.n,0), held=reservedQty(CUR_LOC,b.id), avail=Math.max(0,q-held);
     const mine=b.partnerId?allSales:s;
+    /* b504 (Gita, 20 Dec: "I just think that "0 available" needs to go away."): with nothing free, the card says only
+       "N pre-ordered", never "· 0 free". */
     const sold=STATE.soldCounts ? ((STATE.soldCounts[CUR_LOC]||{})[b.id]||0) : mine.filter(x=>x.type==='SALE'&&x.bookId===b.id&&x.location===CUR_LOC).length;   // b470: Inventory and Logistics see sold counts too
     const region = isWarehouseLoc(CUR_LOC) ? regionUnsold(b.id) : q;
     // A copy that is physically here can always be sold — the pre-order hold is
@@ -10381,7 +10464,7 @@ function renderInventory(){
                 + (sent ? `<div class="region transit">In transit (sent): ${sent}</div>` : '');
             })()}</div>
         </div>
-        ${(held || extra) ? `<div class="bk-more">${held?`<div class="resv">${held} pre-ordered · ${avail} free</div>`:''}${extra}</div>` : ''}
+        ${(held || extra) ? `<div class="bk-more">${held?`<div class="resv">${held} pre-ordered${avail ? ` · ${avail} free` : ''}</div>`:''}${extra}</div>` : ''}
       </div>
       <div class="bk-btns">
         <button class="sell-btn" data-act="sell" data-book="${b.id}" ${sellable?'':'disabled'}>Sell</button>
@@ -34038,6 +34121,9 @@ document.addEventListener('click',e=>{
     try{ localStorage.setItem('tbs_hqtodo', JSON.stringify({off:HQTODO.off})); }catch(e){} const ev = STATE.everywhere; if(ev) withRollup(()=>renderHqTodo(ev)); return; }
   if(a==='hqtodoreport'){ hqTodoReport(); return; }
   if(a==='practicereset'){ practiceReset(); return; }
+  if(a==='solo-group'){ soloSwitch(false); return; }
+  if(a==='solo-solo'){ soloSwitch(true); return; }
+  if(a==='solo-reset'){ soloReset(); return; }
   if(a==='syncsheet'){ closeModal(); syncSheet(); return; }
   if(a==='newevent'){ eventModal(); return; }
   if(a==='renameevent'){ eventModal(CUR_LOC); return; }
