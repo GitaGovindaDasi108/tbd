@@ -8781,7 +8781,11 @@ function foldRows(){
     const set = (k, cls) => { k.classList.remove('f-full','f-half','f-half2','f-inv','f-log'); k.classList.add(cls); };
     const place = (k, col, row) => { k.style.gridColumn = col; k.style.gridRow = row; };
     // What stretches: the panel itself, or the sales log's panel inside its column.
-    const box = k => k.matches('.panel') ? k : (k.querySelector(':scope > .panel') || k);
+    /* b504 (Gita, 20 Dec: "When there are books in transit, please have that box window be as small as possible, so
+       that the sales log can be as big as possible underneath it."): in the log's column it is always the Sales Log
+       that stretches. Books in Transit sits above it at a region, and used to be the one stretched, leaving a tall
+       empty box and the log squeezed to its smallest. */
+    const box = k => k.matches('.panel') ? k : (k.querySelector(':scope > section[data-fold="log"]') || k.querySelector(':scope > .panel') || k);
     items.forEach(k=>{ const b = box(k); b.style.minHeight = b.style.maxHeight = ''; });
     // First the plain pairing, as before (b217): it gives every panel its width.
     let waiting = null;                   // an open panel still looking for a partner
