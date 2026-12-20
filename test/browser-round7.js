@@ -86,10 +86,10 @@ const state = () => m.call({ action: 'getState', season: SA }).state;
     t.push(['Sell is in its language\'s colour (Deliver\'s green with none)', !!card && card.sell === card.green]);
     await (await page.$('.book.out')).screenshot({ path: shot('1-soldout') });
 
-    // 4. Closing an event has no checklist (b484, Gita 19 Dec: "No checklist when closing a region, event or season").
+    // 4. Live: closing an event has its checklist again (b498, Gita 20 Dec: the no-checklist close is back to practice only).
     await page.evaluate(() => goTo('event', 'ev_new')); await page.waitForTimeout(300);
     await page.evaluate(() => closeModalFor('event')); await page.waitForTimeout(300);
-    t.push(['closing an event shows no checklist (b484)', !(await page.$('#modal .cl-q'))]);
+    t.push(['live: closing an event shows its checklist again (b498)', !!(await page.$('#modal .cl-q'))]);
     await page.screenshot({ path: shot('2-close') });
     await page.evaluate(() => closeModal());
 
