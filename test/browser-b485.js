@@ -51,7 +51,7 @@ const steps = async ({page, vp, t, over, SHOT, WH, R}) => {
   await page.fill(`#spBody input.d-delta[data-book="${PB}"]`, '2'); await page.waitForTimeout(300);
   const wAdd = await page.evaluate(()=>($('#preWarn')||{}).innerHTML||'');
   t.push([T+'Add Stock: adding shows no pre-order warning (' + picked + ')', picked && !/pre-orders/.test(wAdd)]);
-  await page.click(`#spBody .sign-btn[data-sign="${PB}"]`); await page.fill(`#spBody input.d-delta[data-book="${PB}"]`, '1'); await page.waitForTimeout(300);
+  await page.fill(`#spBody input.d-delta[data-book="${PB}"]`, ''); await page.fill(`#spBody input.d-set[data-set="${PB}"]`, '0'); await page.waitForTimeout(300);   // b490: lowering by Set
   const wSub = await page.evaluate(()=>($('#preWarn')||{}).innerHTML||'');
   t.push([T+'Add Stock: subtracting still warns', /pre-orders/.test(wSub)]);
   await page.evaluate(() => closeModal());
