@@ -64,10 +64,11 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     }
   });
   const JX_PROPS = ['permTable', 'permPeople'];
-  function jxSnap(me, onlyPrefs) {
+  function jxSnap(me, onlyPrefs, other) {
     const out = {};
     const add = (t, rows) => { out[t] = {}; rows.forEach(r => { out[t][jxKey(t, r)] = jxRow(t, r); }); };
-    add('@pref', exec('SELECT * FROM pref WHERE email = ?', String(me || '').toLowerCase()));
+    // b513: an App Developer changing someone else's contact details: that person's settings are kept for ↶ too.
+    add('@pref', exec('SELECT * FROM pref WHERE email = ? OR email = ?', String(me || '').toLowerCase(), String(other || '').toLowerCase()));
     if (!onlyPrefs) {
       add('@person', exec('SELECT * FROM person'));
       add('@grant', exec('SELECT * FROM grant_'));
@@ -101,6 +102,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     if (action === 'peopleAdd') return 'Gave ' + (who || 'someone') + ' a role' + ((people.ROLES[p.role] || {}).name ? ' (' + people.ROLES[p.role].name + ')' : '');
     if (action === 'peopleRemove') return 'Removed a role';
     if (action === 'peopleSetName') return 'Changed a display name to ' + who;
+    if (action === 'peopleSetDetails') return 'Changed the app details of ' + who;
     if (action === 'peopleMakeReal') return p.all ? 'Let every Practice only role into the real app' : 'Let a Practice only role into the real app';
     if (action === 'peopleDecline' || action === 'adminsDecline') return 'Declined a sign-in request';
     if (action === 'permSet') return 'Changed Permissions';
@@ -109,12 +111,12 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   }
   /* Runs one change, and keeps it for ↶ when anything changed. Never costs the change itself. */
   function journaled(me, action, p, fn) {
-    const onlyPrefs = action === 'setMyPref';
+    const onlyPrefs = action === 'setMyPref', other = action === 'peopleSetDetails' ? p.email : '';
     let b = null;
-    try { b = jxSnap(me, onlyPrefs); } catch (e) { b = null; }
+    try { b = jxSnap(me, onlyPrefs, other); } catch (e) { b = null; }
     const r = fn();
     if (b) try {
-      const ch = jxDiff(b, jxSnap(me, onlyPrefs));
+      const ch = jxDiff(b, jxSnap(me, onlyPrefs, other));
       if (ch.length) app.jrnRecord_(auth.nameOf(me), p.season, action, ch, jxText(action, p));
     } catch (e) {}
     return r;
@@ -870,7 +872,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       catch (err) { if (writes) { try { app.jrnAbort_(); } catch (e) {} } return reply({ ok: false, error: String(err && err.message || err) }); }
     }
     // Who I am, my roles, and the People panel (b222).
-    if (!linkKey && /^(me|setMyName|setMyPref|people(List|Add|Remove|Decline|MakeReal|SetName)|emergencyLink)$/.test(action)) {
+    if (!linkKey && /^(me|setMyName|setMyPref|people(List|Add|Remove|Decline|MakeReal|SetName|SetDetails)|emergencyLink)$/.test(action)) {
       try { return reply({ ok: true, result: /^(me|peopleList|emergencyLink)$/.test(action) ? peopleAction(me, action, p)
         : journaled(me, action, p, () => peopleAction(me, action, p)) }); }
       catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
@@ -1191,6 +1193,19 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       if (!email || !(auth.allGrantsAny().some(g => g.email === email) || auth.isOwner(email))) throw new Error('That person is no longer listed.');
       auth.setName(email, p.name);
     }
+    /* b513 (Gita, 20 Dec 9:24 PM IST: "where can I edit app people's information? Please reveal that function in
+       practice."): an App Developer changes a person's name, WhatsApp number and contact email (what their own Profile
+       holds), in People › ✎. Only what changed is written (the person row, the contact setting); ↶ takes it back. */
+    if (action === 'peopleSetDetails') {
+      if (!practice) throw new Error('Editing people\u2019s details is still being tried in the practice space.');
+      if (!dev) throw new Error('Only App Developers can edit people\u2019s details.');
+      const email = String(p.email || '').toLowerCase();
+      if (!email || !(auth.allGrantsAny().some(g => g.email === email) || auth.isOwner(email))) throw new Error('That person is no longer listed.');
+      const nm = String(p.name || '').replace(/\s+/g, ' ').trim();
+      if (nm && nm !== auth.nameOf(email)) auth.setName(email, nm);
+      const was = auth.contactOf(email), w = String(p.phone || '').trim(), m = String(p.mail || '').trim().toLowerCase();
+      if (w !== was.whatsapp || m !== was.email) auth.setPref(email, 'contact', (w || m) ? { whatsapp: w, email: m } : null);
+    }
     if (action === 'peopleDecline') {
       if (!people.givesAny(P, mine, owner)) throw new Error('You cannot answer sign-in requests.');
       auth.decline(p.email);
@@ -1214,6 +1229,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       const row = list.find(x => x.email === o);
       row.owner = true;
     });
+    // b513: App Developers in practice see each person's contact details, to edit them.
+    if (practice && dev) list.forEach(x => { const c = auth.contactOf(x.email); x.phone = c.whatsapp; x.mail = c.email; });
     return { me: meInfo(me), people: list, nameEdit: !!practice && dev,
       requests: people.givesAny(P, mine, owner) ? auth.requests() : [],
       choices: people.giveChoices(P, mine, owner).filter(c => (c.role !== 'AD' || dev) && (c.role !== 'RS' || regSellOk(me))) };

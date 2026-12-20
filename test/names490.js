@@ -48,6 +48,24 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   const log = await ask(practice, { s: 'dev', action: 'undoLast', season: practice.SA });
   const after = sqlOf(prDb)('SELECT name FROM person WHERE email = ?', 'tara@example.com')[0].name;
   t.push(['↶ puts the old name back ("' + before + '" → "' + after + '")', log.ok && after === before, log.error]);
+  // b513 (Gita, 20 Dec 9:24 PM IST): name, WhatsApp number and email together, in People › ✎ (practice, App Developers).
+  r = await ask(live, { s: 'own', action: 'peopleSetDetails', email: 'tara@example.com', name: 'Tara', phone: '+91 95555 44444', mail: '' });
+  t.push(['b513 live: editing details is refused (practice first)', !r.ok]);
+  r = await ask(practice, { s: 'uni', action: 'peopleSetDetails', email: 'tara@example.com', name: 'Tara', phone: '+91 95555 44444', mail: '' });
+  t.push(['b513: Universal (not App Developer) cannot', !r.ok && /App Developers/.test(r.error)]);
+  const cOf = () => { const x = sqlOf(prDb)("SELECT value FROM pref WHERE email = ? AND key = 'contact'", 'tara@example.com')[0]; return x ? JSON.parse(x.value) : null; };
+  const c0 = cOf();
+  r = await ask(practice, { s: 'dev', action: 'peopleSetDetails', email: 'tara@example.com', name: 'Tara Devi Dasi', phone: '+91 95555 44444', mail: 'tara.devi@example.com' });
+  const row2 = r.ok && r.result.people.find(p => p.email === 'tara@example.com');
+  t.push(['b513: an App Developer changes name, WhatsApp and email (' + JSON.stringify(row2 && { n: row2.name, p: row2.phone, m: row2.mail }) + ')',
+    row2 && row2.name === 'Tara Devi Dasi' && row2.phone === '+91 95555 44444' && row2.mail === 'tara.devi@example.com', r.error]);
+  const dir = await ask(practice, { s: 'dev', action: 'peopleDir' });
+  t.push(['b513: the app people list carries the new number', dir.ok && dir.result.some(d => d.name === 'Tara Devi Dasi' && d.phone === '+91 95555 44444')]);
+  r = await ask(practice, { s: 'dev', action: 'peopleSetDetails', email: 'tara@example.com', name: 'Tara Devi Dasi', phone: '12', mail: '' });
+  t.push(['b513: a too-short number is refused', !r.ok]);
+  const u2 = await ask(practice, { s: 'dev', action: 'undoLast', season: practice.SA });
+  const nm2 = sqlOf(prDb)('SELECT name FROM person WHERE email = ?', 'tara@example.com')[0].name;
+  t.push(['b513: ↶ takes back the name and the contact details together ("' + nm2 + '", ' + JSON.stringify(cOf()) + ')', u2.ok && nm2 === before && JSON.stringify(cOf()) === JSON.stringify(c0), u2.error]);
   let bad = 0;
   t.forEach(([n, ok, why]) => { if (!ok) bad++; console.log((ok ? '  ok  ' : '  FAIL ') + n + (ok || !why ? '' : ' — ' + why)); });
   console.log(bad ? 'names490: ' + bad + ' FAILED' : 'names490: all ' + t.length + ' passed');
