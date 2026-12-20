@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b499';
+var SERVER_BUILD = 'b502';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -2621,6 +2621,51 @@ function doReopenLocation(p) {
   } catch (e) {}
   if (seasonOpened) { cacheClear_(); markDirtyAll_(); }
   else markDirtyRegions_([rid || (kind === 'event' ? regionOfLoc_(id) : id)]);
+}
+/* b502 (Gita, 20 Dec 1:40 PM IST: "if a lower-level location re-opens, it has to by nature of the request, re-open
+   all the levels above. If italy re-opens, then europe tour has to re-open."): b499 does this for every re-open
+   from now on. Places re-opened before b499 went live (Italy, The Manor on 20 Dec) still sit under a closed
+   region or season, so once, the levels above every place re-opened since 19 Dec and still open are re-opened.
+   Writes only the closed rows above them, one Activity Log line each, and one prop row so it never runs again. */
+var REOPEN_FIX_KEY = 'reopenFix502';
+function reopenParentsFix_() {
+  if (propGet_(REOPEN_FIX_KEY) || !dbHas_('_activity')) return 0;
+  propSet_(REOPEN_FIX_KEY, new Date().toISOString());
+  var since = new Date('2026-12-19T00:00:00Z').getTime(), done = 0;
+  var evs = objectsOf_('_events'), regs = objectsOf_('_regions'), sns = objectsOf_('_seasons');
+  var log = function (sid, text) {
+    try { dbInsert_('_activity', { id: 'A' + Utilities.getUuid().replace(/-/g, '').slice(0, 10), ts: new Date(), season: sid, who: 'The app',
+      action: 'reopenLocation', text: text, locs: '', regions: '', moves: '', undo: '', undoneAt: '', undoneBy: '', parts: '', undoneParts: '', jrn: '' }); } catch (e) {}
+  };
+  var openSeason = function (sid, why) {
+    var sn = sns.filter(function (x) { return String(x.seasonId) === sid && x.closedAt; })[0]; if (!sn) return;
+    var ch = { closedAt: '' }; if (dbCols_('_seasons').indexOf('frozenRates') >= 0) ch.frozenRates = '';
+    dbUpdate_('_seasons', { seasonId: sid }, ch); sn.closedAt = ''; done++;
+    log(sid, 'Reopened season ' + sn.name + ' (' + why + ' was re-opened)');
+  };
+  var openRegion = function (r, why) {
+    if (r.closedAt) {
+      var ch = { closedAt: '' }; if (dbCols_('_regions').indexOf('frozenRates') >= 0) ch.frozenRates = '';
+      dbUpdate_('_regions', { regionId: String(r.regionId) }, ch); r.closedAt = ''; done++;
+      log(String(r.seasonId || ''), 'Reopened ' + r.name + ' (' + why + ' was re-opened)');
+    }
+    openSeason(String(r.seasonId || ''), why);
+  };
+  objectsOf_('_activity').forEach(function (a) {
+    if (String(a.action) !== 'reopenLocation' || String(a.who) === 'The app') return;
+    var t = new Date(a.ts).getTime(); if (!(t >= since)) return;
+    var name = String(a.text || '').replace(/^Reopened /, ''), sid = String(a.season || '');
+    var inSn = function (r) { return !sid || String(r.seasonId) === sid; };
+    var r = regs.filter(function (x) { return inSn(x) && String(x.name) === name && !x.closedAt; })[0];
+    if (r) { openRegion(r, r.name); return; }
+    var e = evs.filter(function (x) {
+      if (x.closedAt) return false;
+      var rr = regs.filter(function (y) { return String(y.regionId) === String(x.regionId); })[0];
+      return rr && inSn(rr) && (String(x.name) === name || locLabel_(String(x.eventId)) === name); })[0];
+    if (e) { var er = regs.filter(function (y) { return String(y.regionId) === String(e.regionId); })[0]; if (er) openRegion(er, e.name); }
+  });
+  if (done) { cacheClear_(); markDirtyAll_(); }
+  return done;
 }
 var AUTO_REOPENED_KEY = 'acReopened', AUTO_CLOSED_KEY = 'acClosed';
 function autoReopened_() { try { return JSON.parse(propGet_(AUTO_REOPENED_KEY) || '{}') || {}; } catch (e) { return {}; } }
