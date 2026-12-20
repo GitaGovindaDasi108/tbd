@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b491';
+var SERVER_BUILD = 'b493';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -889,7 +889,7 @@ function bookCostOptions_() {
   var printings = order.map(function (k) { var x = ins[k]; return { id: x.id, d: x.d, t: x.t, at: x.at, note: x.note, books: bl(x.books) }; })
     .sort(function (a, b) { return b.t - a.t; }).slice(0, 300);
   var shipList = Object.keys(ships).map(function (k) {
-    var s = ships[k], from = s.fromRegion === OUTSIDE_ORIGIN ? (s.origin || 'Outside the system') : ((regionById_(s.fromRegion) || {}).name || '');
+    var s = ships[k], from = shipFromName_(s);
     return { id: s.shipId, d: day(s.createdAt), t: bcTime_(s.createdAt), from: from, to: locLabel_(shipLandsAtSrv_(s)),
       status: s.status, books: bl(s.manifest || {}) };
   }).sort(function (a, b) { return b.t - a.t; }).slice(0, 300);
@@ -2863,6 +2863,11 @@ function doSendShipment(p) {
      first time without anyone having to re-run initialize. */
   var toLoc = String(p.toLoc || '');
   if (toLoc && locsInRegion_(toRegion).indexOf(toLoc) < 0) toLoc = '';
+  /* b493 (Gita, 20 Dec): "Not Arrived Yet" - copies that an Add Stock entry put straight on the shelf but that are
+     really still travelling. The Add Stock entry and its costs stay as they are; these copies leave the shelf into a
+     batch heading back to the same shelf. No more than that entry added, less what was already marked. */
+  var fromAdd = String(p.fromAdd || '');
+  if (fromAdd) fromAddCheck_(fromAdd, local, fromRegion, toRegion, toLoc, items);
   dbAddCols_('_shipments', ['toLoc']);
   // b356 (Gita): who receives a shipping company's books, and the boxes they travel in.
   dbAddCols_('_shipments', ['receiver', 'receiverPhone', 'boxes']);
@@ -2889,6 +2894,7 @@ function doSendShipment(p) {
      sub-warehouse kept by their receiver (swb). Sub-warehouses this batch emptied and that were marked to go
      are deleted once it has all arrived (dropHd). */
   if (p.swb && cps.length) { dbAddCols_('_shipments', ['swb']); rowS.swb = true; }
+  if (fromAdd) { dbAddCols_('_shipments', ['fromAdd']); rowS.fromAdd = fromAdd; }
   var dropHd = (Array.isArray(p.dropHolders) ? p.dropHolders : []).map(function (h) { return String(h || ''); })
     .filter(function (h) { return /^hd_[A-Za-z0-9_\-]{2,20}$/.test(h) && srcLocs.indexOf(h) >= 0; }).slice(0, 20);
   if (dropHd.length) { dbAddCols_('_shipments', ['dropHd']); rowS.dropHd = JSON.stringify(dropHd); }
@@ -2914,6 +2920,37 @@ function doSendShipment(p) {
   if (srcLoc) markDirty_(srcLoc);
   markDirtyRegions_(fromOutside ? [toRegion] : [fromRegion, toRegion]);
   return shipId;
+}
+
+/* b493: the checks for "Not Arrived Yet" (see doSendShipment). */
+function fromAddCheck_(fromAdd, local, fromRegion, toRegion, toLoc, items) {
+  if (!/^M[A-Za-z0-9]{3,40}$/.test(fromAdd)) throw new Error('That Add Stock entry could not be found.');
+  if (!local || fromRegion !== toRegion || !toLoc) throw new Error('Books not arrived yet stay headed for the place they were added to.');
+  var added = {}, done = {};
+  objectsOf_('_stockmoves').forEach(function (m) {
+    if (String(m.kind) === 'ADJUST' && Number(m.qty) > 0 && String(m.toLoc) === toLoc && bcSrcHas_('m:' + fromAdd, m))
+      added[String(m.bookId)] = (added[String(m.bookId)] || 0) + Math.round(Number(m.qty));
+  });
+  if (!Object.keys(added).length) throw new Error('That Add Stock entry is no longer in the record.');
+  shipmentRows_().forEach(function (x) {
+    if (String(x.fromAdd || '') !== fromAdd) return;
+    var mf = parseManifest_(x.manifest);
+    Object.keys(mf).forEach(function (b) { done[b] = (done[b] || 0) + (Number(mf[b]) || 0); });
+  });
+  items.forEach(function (it) {
+    if (it.from !== toLoc) throw new Error('Books not arrived yet leave the shelf they were added to.');
+    var room = (added[it.bookId] || 0) - (done[it.bookId] || 0);
+    if (it.qty > room) throw new Error('That entry added ' + (added[it.bookId] || 0) + ' × ' + bookName_(it.bookId) +
+      ((done[it.bookId] || 0) ? ', and ' + done[it.bookId] + ' are already marked not arrived' : '') +
+      ', so at most ' + Math.max(0, room) + ' can be marked now. Nothing was changed.');
+  });
+}
+/* A batch's starting point in words: where it came from outside the tour, or (b493) the source of the stock
+   that turned out not to have arrived. */
+function shipFromName_(s) {
+  if (s.fromRegion === OUTSIDE_ORIGIN) return s.origin || 'Outside the system';
+  if (s.fromAdd && s.origin) return s.origin;
+  return (regionById_(s.fromRegion) || {}).name || '';
 }
 
 /* Correct what is actually in a shipment.
@@ -3248,7 +3285,7 @@ function receiverNotices_(email, name) {
     if (x.status === 'ARRIVED' || !(onShip[x.shipId] > 0) || !isShipReceiver_(x, email, name)) return;
     var to = regionById_(x.toRegion); if (!to) return;
     var loc = x.toLoc || to.whLoc, n = onShip[x.shipId];
-    var from = x.fromRegion === OUTSIDE_ORIGIN ? (x.origin || '') : ((regionById_(x.fromRegion) || {}).name || '');
+    var from = x.fromRegion === OUTSIDE_ORIGIN ? (x.origin || '') : shipFromName_(x);
     var t = x.createdAt ? new Date(x.createdAt).getTime() : 0;
     var items = left[x.shipId] || {};
     var lines = Object.keys(items).map(function (b) { return bookName_(b) + ' × ' + items[b]; });
@@ -3722,7 +3759,8 @@ function assertAllowed_(who, action, params) {
      Sending its stock to another region is the owner's call. */
   /* b470: a Regional Inventory Lead also ships between the regions of its own season. */
   if (action === 'sendShipment' &&
-      ((String(params.fromRegion) !== OUTSIDE_ORIGIN && !(who.invLead && whoHasRegion_(who, params.fromRegion))) || !whoHasRegion_(who, params.toRegion) ||
+      ((String(params.fromRegion) !== OUTSIDE_ORIGIN && !(who.invLead && whoHasRegion_(who, params.fromRegion)) &&
+        !(params.fromAdd && params.local && String(params.fromRegion) === String(params.toRegion))) || !whoHasRegion_(who, params.toRegion) ||
        (params.toLoc && !allowed[String(params.toLoc)]))) {
     throw new Error('This link can only bring books into its own region.');
   }
@@ -4631,7 +4669,8 @@ function shipmentsAll_() {
                receiverId: String(x.receiverId || '').toLowerCase(),          // b455: the receiver's sign-in, when picked from the app's people
                sentBy: String(x.sentBy || ''), sentById: String(x.sentById || '').toLowerCase(),
                boxes: bcList_(x.boxes),
-               swb: truthyCell_(x.swb), dropHd: bcList_(x.dropHd) };   // b462
+               swb: truthyCell_(x.swb), dropHd: bcList_(x.dropHd),   // b462
+               fromAdd: String(x.fromAdd || '') };                     // b493: Not Arrived Yet, from this Add Stock entry
     });
 }
 /** Shipments still on their way TO a region. */
@@ -10154,7 +10193,7 @@ function locLabel_(loc) {
       ? (sp.tracking ? 'courier ' + sp.tracking : 'courier')
       : (sp.carrier || 'a devotee');
     return 'In transit with ' + who +
-      (sp.fromRegion === OUTSIDE_ORIGIN ? ' from ' + (sp.origin || 'outside the system') : '');
+      (sp.fromRegion === OUTSIDE_ORIGIN ? ' from ' + (sp.origin || 'outside the system') : sp.fromAdd && sp.origin ? ' from ' + sp.origin : '');
   }
   /* A place in ANOTHER season — stock handed over from Europe Tour, say. The
      lookups above only know the current season, so these showed as raw ids
@@ -11694,6 +11733,8 @@ function describe_(action, p, result, moves, who) {
       var total = Object.keys(sent).reduce(function (t, k) { return t + sent[k]; }, 0);
       var how = String(p.mode) === 'shipping' ? ('by shipping company' + (p.tracking ? ' (tracking ' + p.tracking + ')' : ''))
                                                : ('with ' + (p.carrier || 'a devotee'));
+      if (p.fromAdd) { d = { text: 'Marked ' + plural_(total, 'book') + ' as not arrived yet (' + titlesText_(sent) + '): back in transit to ' +
+                  (p.toLoc ? locLabel_(p.toLoc) : reg(p.toRegion)) + ', ' + how + note, undo: { type: 'ship', shipId: String(result) } }; break; }
       d = { text: 'Put ' + plural_(total, 'book') + ' in transit (' + titlesText_(sent) + ') from ' +
                   (String(p.fromRegion) === OUTSIDE_ORIGIN ? 'outside the system' : reg(p.fromRegion)) + ' → ' +
                   (p.toLoc ? locLabel_(p.toLoc) : reg(p.toRegion)) + ', ' + how + note,

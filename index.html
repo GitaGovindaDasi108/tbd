@@ -3249,7 +3249,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b491</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b493</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -4787,7 +4787,7 @@ function shipLabel(x){
   // A batch from beyond the tour is named by where it actually came from.
   const from = x.fromRegion===OUTSIDE_ORIGIN
     ? (x.origin || 'Outside the system')
-    : anyRegionName(x.fromRegion);
+    : x.fromAdd && x.origin ? x.origin : anyRegionName(x.fromRegion);   // b493: Not Arrived Yet names the stock's source
   return from + ' → ' + to;
 }
 function shipWho(x){
@@ -4980,9 +4980,9 @@ function xfFirstPlace(){
 const mayXfer = () => !!STATE && !isSeller() && (isAdmin() || STATE.role==='coordinator' || invOnly());
 const INV_MENU_BASE = new Set(['stockreq','xfer','xferlog','stockreport','stockorder','reconcile','splitwh','whoami']);
 // b464: Logistics also adds and subtracts stock, and sees Books in Transit and the help pages.
-const INV_MENU = {has:k=>INV_MENU_BASE.has(k) || (isLogistics() && /^(addstock|substock|transit|intransit|shremain|support|helpreqs|appimprove|notifset|sigset|you|bell)$/.test(k))};
+const INV_MENU = {has:k=>INV_MENU_BASE.has(k) || (isLogistics() && /^(addstock|substock|notarrived|transit|intransit|shremain|support|helpreqs|appimprove|notifset|sigset|you|bell)$/.test(k))};
 const INV_STOP = new Set(['sell','preorder','bundle','multi','donation','uncat','salesupload','editsale','deletesale','delsale','editbundle',
-  'cash','costs','expenses','addstock','substock','paytypes','prices','eventprices']);
+  'cash','costs','expenses','addstock','substock','notarrived','paytypes','prices','eventprices']);
 
 /* Every write carries a one-off id, so if it has to be sent again the server
    recognizes it and does the work only once. */
@@ -8944,7 +8944,7 @@ const SN_ITEMS = {
   finleave:['🏠','Go to Sales Portal'], finoverview:['📈','Overview'], finexpenses:['🧾','Expenses'], finreimb:['💸','Reimbursements'], viewas:['👁','View as'], placedates:['📅','Dates & Repeats'], fincarry:['📥','Bring Wording & Settings from Practice'],
   salesupload:['📤','Upload Sales Spreadsheet'],
   whmove:['⇢', WHMOVE_REG_ON ? 'Transfer Sales' : 'Transfer Sales to an Event'],   // b422: "Transfer Sales" (practice)
-  substock:['−','Subtract Stock'], drivefolder:['📁','Spreadsheets'], specreport:['📊','Specialty Reports'], wareports:['💬','WhatsApp Reports'], sharelinks:['🔗','Sales Links'], people:['👥','App Access'],
+  substock:['−','Subtract Stock'], notarrived:['🚚','Not Arrived Yet'], drivefolder:['📁','Spreadsheets'], specreport:['📊','Specialty Reports'], wareports:['💬','WhatsApp Reports'], sharelinks:['🔗','Sales Links'], people:['👥','App Access'],
   editwording:['✏️','Edit Wording'], menuorder:['↕','Reorganize Menu'], practice:['🧪','Practice'], permissions:['🔐','Permissions'],
   /* b384 (Gita, 10 Dec): "Change 'my expenses' to 'Logged Expenses'". */
   whoami:['👤','Profile'], notifset:['🔔','Notifications'], sigset:['✍️','Digital Signature'], myexpenses:['🧾','Logged Expenses'], mytodoadd:['＋','Add a To Do'], finplaces:['📍','Edit Finance-Only Locations'], bccost:['📚','Cost per Book'],
@@ -8976,7 +8976,7 @@ const SN_SECTIONS = [
   {key:'finance',  icon:'📈', label:()=>'Finance',         acts:['finleave','finoverview','finexpenses','finreimb','reimbset','finplaces','bccost']},
   // The place's own actions (b292: arranged like the rest; anything new of its own still shows, after these).
   {key:'level',    icon:'📍', label:snLevelLabel,          fam:'location', acts:['editplace','splitwh','reconcile','subregions','salesupload','closeplace','deleteplace']},
-  {key:'advanced', icon:'🧰', label:()=>'Advanced',        acts:['substock','whmove','promcur','curshow','drivefolder','wareports','specreport','sharelinks','people','report']},
+  {key:'advanced', icon:'🧰', label:()=>'Advanced',        acts:['substock','notarrived','whmove','promcur','curshow','drivefolder','wareports','specreport','sharelinks','people','report']},
   {key:'dev',      icon:'🛠', label:()=>'App Development', acts:['editwording','menuorder','practice','permissions','viewas','placedates','fincarry']},
   {key:'settings', icon:'⚙️', label:()=>'Settings',        acts:MO_ALL_ON ? [] : ['whoami']}
 ].concat(MO_ALL_ON ? [
@@ -9221,6 +9221,8 @@ function renderSideNav(fams){
   if(PRACTICE && isUniv() && ME && !byKey.viewas) byKey.viewas = `<button class="btn" data-act="viewas">👁 View as</button>`;
   // Subtract Stock (b258; live since b275): wherever Add Stock is offered.
   if(byKey.addstock && !byKey.substock) byKey.substock = `<button class="btn" data-act="substock">− Subtract Stock</button>`;
+  // Not Arrived Yet (b493, practice): beside Subtract Stock, wherever Add Stock is offered.
+  if(NOTARR_ON && byKey.addstock && !byKey.notarrived) byKey.notarrived = `<button class="btn" data-act="notarrived">🚚 Not Arrived Yet</button>`;
   /* Reconcile (b359, practice; one screen under Event Admin since b360, Gita):
      the inventory team counts and forwards the books; the sales team sees the
      books and counts the money. */
@@ -14806,7 +14808,7 @@ function regionClosure(regionId){
   });
   return (owed||und||cnt) ? 'pending' : 'complete';
 }
-const CLOSED_STOP = new Set(['sell','preorder','bundle','multi','donation','uncat','salesupload','stock','addstock','substock',
+const CLOSED_STOP = new Set(['sell','preorder','bundle','multi','donation','uncat','salesupload','stock','addstock','substock','notarrived',
   'transfer','xfer','externaltransfer','editsale','deletesale','delsale','editbundle']);
 function closedSay(){
   const name = CUR_LEVEL==='event' ? locName(CUR_LOC) : ((currentRegion()||{}).name || 'This place');
@@ -27513,6 +27515,200 @@ function subtractStockModal(){
   if(picker.value) choose(picker.value); else draw();
 }
 
+/* Not Arrived Yet (b493, practice; Gita, 20 Dec): "My user put in 500 titles directly to the Delhi warehouse ...
+   we put that the books were already there, but they're not. ... he needs to go back into that and actually mark
+   that 50 of those books are in transit ... Because these 50 books are connected to a (now) split shipping cost, I
+   don't want to delete them." The Add Stock entry and its costs stay exactly as they are; the copies typed here
+   leave the shelf into a batch in transit to that same place, with its courier, until someone marks them arrived
+   in Books in Transit. Undo (↶) puts them back on the shelf. */
+const NOTARR_ON = PRACTICE_NEW;
+const addKeyOf = id => /^M[a-z0-9]+_/i.test(id) ? id.split('_')[0] : id;
+function notArrivedModal(){
+  if(isSeller() || !NOTARR_ON) return;
+  const places = stockPlaces();
+  const reg = currentRegion();
+  const startLoc = CUR_LEVEL==='event' ? CUR_LOC
+    : (CUR_LEVEL==='region' && reg) ? reg.whLoc : (isHQ() ? HQ_WH : '');
+  let ctx = null, loadToken = 0, addKey = '';
+  const typed = {};
+  openModal(`
+    ${mHead('Not Arrived Yet')}
+    <div class="m-body sp">
+      <div class="hint">For books entered in Add Stock as already there that have not actually arrived. The Add Stock
+        entry and its costs stay as they are. The copies you enter here leave the shelf and show as <b>in transit</b>
+        until someone marks them arrived in “Books in transit”.</div>
+      <div class="field"><label>Where</label>
+        <div class="hint">The <b>region</b> or <b>event</b> the books were added to.</div>
+        ${placePickerHTML('naPlace')}</div>
+      <div id="naBody" class="sp-group"></div>
+      <div class="err" id="modalErr"></div>
+    </div>
+    <div class="m-foot">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-plum" id="naSave" disabled>Mark in transit</button>
+    </div>`, true);
+  const picker = bindPlacePicker('naPlace', places, startLoc, p=>{ addKey = ''; choose(p); });
+  async function choose(p){
+    $('#modalErr').textContent = '';
+    const mine = ++loadToken;
+    ctx = null;
+    if(p.seasonId===STATE.activeSeason){ ctx = makeStockCtx(p, null); draw(); return; }
+    const cached = seasonCacheLoad(p.seasonId);
+    if(cached && cached.state){ ctx = makeStockCtx(p, cached.state); ctx.fresh = false; }
+    draw();
+    try{
+      const d = await post({action:'getState', season:p.seasonId});
+      if(mine!==loadToken) return;
+      if(!d || !d.state) throw new Error('Could not open that season.');
+      seasonCacheSave(p.seasonId, d.state, d.rev);
+      if(ctx) ctx.setOther(d.state); else ctx = makeStockCtx(p, d.state);
+      ctx.fresh = true; draw();
+    }catch(err){
+      if(mine!==loadToken) return;
+      if(ctx){ ctx.fresh = true; draw(); }
+      else $('#modalErr').textContent = err.message || 'Could not open that place.';
+    }
+  }
+  /* Every Add Stock entry that put copies straight on this shelf, newest first:
+     {key, ts, note, origin, books:{bookId: qty}, done:{bookId: already marked}}. */
+  function entries(){
+    const by = {};
+    (ctx.st.stockMoves||[]).forEach(m=>{
+      if(m.kind!=='ADJUST' || !(Number(m.qty)>0) || m.toLoc!==ctx.loc) return;
+      const k = addKeyOf(String(m.id));
+      const e = by[k] || (by[k] = {key:k, ts:m.ts, note:String(m.note||''), books:{}, done:{}});
+      e.books[m.bookId] = (e.books[m.bookId]||0) + Math.round(Number(m.qty));
+    });
+    (ctx.st.shipments||[]).forEach(x=>{ const e = x.fromAdd && by[x.fromAdd]; if(!e) return;
+      Object.keys(x.manifest||{}).forEach(b=>{ e.done[b] = (e.done[b]||0) + (Number(x.manifest[b])||0); }); });
+    return Object.values(by).map(e=>{
+      const m = e.note.match(/^From (.+?)(?: — |$)/);
+      e.origin = m ? m[1].trim() : '';
+      e.total = Object.values(e.books).reduce((t,n)=>t+n, 0);
+      return e;
+    }).sort((a,b)=>new Date(b.ts) - new Date(a.ts));
+  }
+  const entryLabel = e => fmtWhen(e.ts) + ' · ' + (e.note || 'Stock added') + ' · ' + e.total + ' ' + (e.total===1 ? 'copy' : 'copies');
+  const cur = () => entries().find(e=>e.key===addKey) || null;
+  const room = (e, id) => Math.max(0, Math.min((e.books[id]||0) - (e.done[id]||0), ctx.qty(ctx.loc, id)));
+  const titles = e => Object.keys(e.books).map(id=>bookById(id) || (ctx.books||[]).find(b=>b.id===id)).filter(Boolean);
+  function keep(){
+    document.querySelectorAll('#naBody [data-k]').forEach(i=>{ typed[i.dataset.k] = i.value; });
+  }
+  function draw(){
+    keep();
+    const save = $('#naSave');
+    if(!picker.value){ $('#naBody').innerHTML=''; save.disabled = true; return; }
+    if(!ctx){ $('#naBody').innerHTML = `<div class="hint sp-loading"><span class="spin-d"></span> Opening ${esc(placeLabel(picker.value))}…</div>`;
+              save.disabled = true; return; }
+    const list = entries();
+    if(!list.length){ $('#naBody').innerHTML = `<div class="hint">No stock was added straight to ${esc(placeLabel(ctx.place))} with Add Stock.</div>`;
+                      save.disabled = true; return; }
+    const e = cur();
+    $('#naBody').innerHTML = `<div class="field"><label>Which Add Stock entry?</label>
+        ${comboHTML('naEntry', e ? entryLabel(e) : '', 'Type to search the entries')}</div>`
+      + (!e ? '' : `<div class="sp-table"><div class="bulk-head"><span>Title and language</span><span>Added</span><span>Not arrived</span><span>On shelf</span></div>
+        <div class="bulk">${titles(e).map(b=>`<div class="bulk-row ${catOfBook(b)}">
+          <div class="bn">${bookTitleHTML(b)}</div>
+          <div class="num">${e.books[b.id]}</div>
+          <div><input class="ss-q" type="number" min="0" step="1" inputmode="numeric" placeholder="0" max="${room(e, b.id)}"
+                 data-book="${esc(b.id)}" data-k="n:${esc(b.id)}"></div>
+          <div class="num next" data-next="${esc(b.id)}">${ctx.qty(ctx.loc,b.id)}</div>
+        </div>`).join('')}</div></div>
+        ${titles(e).some(b=>e.done[b.id]) ? `<div class="hint">Already marked not arrived from this entry: ${titles(e).filter(b=>e.done[b.id]).map(b=>esc(b.name)+' '+e.done[b.id]).join(', ')}.</div>` : ''}
+        <div class="field"><label>Courier for Books</label>
+          <select id="naCourier" data-k="courier">
+            <option value="devotee">Devotee</option>
+            <option value="shipping">Shipping Company</option>
+          </select></div>
+        <div id="naDevotee" class="sp-group">
+          <div class="field"><label>Name of Devotee Courier</label>
+            <input type="text" data-k="carrier" data-ct="name" data-ctg="nc" data-pl="ctList" autocomplete="off" placeholder="Narada Muni"></div>
+          <div class="field"><label>WhatsApp Number</label>
+            <input type="tel" data-k="phone" data-ct="phone" data-ctg="nc" placeholder="+11081728108"></div>
+          <div class="field"><label>Expected Arrival (if known)</label>
+            <input type="date" data-k="etaD"></div>
+        </div>
+        ${RCV_ON ? rcvHTML('nr') : ''}
+        <div id="naShipping" class="sp-group" hidden>
+          ${RCV_ON ? '' : rcvHTML('nr')}
+          <div class="field"><label>Tracking Number</label><input type="text" data-k="tracking"></div>
+          <div class="field"><label>Tracking Website</label><input type="url" data-k="trackingUrl" placeholder="https://…"></div>
+          <div class="field"><label>Expected Arrival (Please fill when known)</label>
+            <input type="date" data-k="etaS"></div>
+        </div>
+        <div class="field"><label>Note (optional)</label>
+          <input type="text" data-k="note" placeholder="e.g. still with the publisher"></div>`);
+    comboBind('naEntry', list.map(x=>({v:x.key, l:entryLabel(x)})), addKey, v=>{ addKey = v; Object.keys(typed).filter(k=>k.startsWith('n:')).forEach(k=>delete typed[k]); draw(); });
+    document.querySelectorAll('#naBody [data-k]').forEach(i=>{ if(typed[i.dataset.k]!==undefined) i.value = typed[i.dataset.k]; });
+    syncCourier();
+    recalc();
+  }
+  function syncCourier(){
+    const c = $('#naCourier'); if(!c) return;
+    $('#naDevotee').hidden = c.value!=='devotee';
+    $('#naShipping').hidden = c.value!=='shipping';
+  }
+  const amount = id => { const i = document.querySelector(`#naBody input[data-book="${id}"]`);
+    return i ? Math.max(0, Math.round(Number(i.value)||0)) : 0; };
+  function recalc(){
+    const save = $('#naSave'), e = ctx && cur();
+    if(!e){ save.disabled = true; return; }
+    let any = false, over = '';
+    titles(e).forEach(b=>{
+      const now = ctx.qty(ctx.loc,b.id), n = amount(b.id);
+      if(n) any = true;
+      if(n > room(e, b.id) && !over) over = 'At most ' + room(e, b.id) + ' × ' + b.name + ' can be marked: what this entry added'
+        + (e.done[b.id] ? ', less what is already marked,' : '') + ' and no more than is on the shelf.';
+      const c = document.querySelector(`#naBody [data-next="${b.id}"]`);
+      if(c){ c.textContent = Math.max(0, now-n); c.classList.toggle('zero', now-n<=0); }
+    });
+    save.disabled = !any || !!over || !ctx.fresh;
+    $('#modalErr').textContent = over;
+  }
+  $('#naBody').addEventListener('input', e=>{ if(e.target.dataset && e.target.dataset.k) typed[e.target.dataset.k] = e.target.value; recalc(); });
+  $('#naBody').addEventListener('change', e=>{ if(e.target.id==='naCourier'){ typed.courier = e.target.value; syncCourier(); } });
+  $('#naSave').addEventListener('click', async ()=>{
+    const e = ctx && cur(); if(!e) return;
+    await contactCheck($('#modal .m-body'));
+    const err = m=>{ $('#modalErr').textContent = m; };
+    const items = titles(e).map(b=>({bookId:b.id, qty:amount(b.id)})).filter(it=>it.qty>0);
+    if(!items.length) return err('Enter how many of at least one title have not arrived.');
+    const bad = items.find(it=>it.qty > room(e, it.bookId));
+    if(bad) return err('That is more than can be marked for ' + ((bookById(bad.bookId)||{}).name || 'one title') + '.');
+    const v = k => ((document.querySelector(`#naBody [data-k="${k}"]`)||{}).value||'').trim();
+    const mode = v('courier')==='shipping' ? 'shipping' : 'devotee';
+    if(mode==='devotee' && !v('carrier')) return err('Who is bringing them? Enter the devotee’s name.');
+    err('');
+    const loc = ctx.loc, here = ctx.here, place = ctx.place, rg = ctx.regionId;
+    const shipId = 'sh_' + Math.random().toString(36).slice(2,10);
+    const typedNote = v('note');
+    const payload = {action:'sendShipment', local:true, mode, fromRegion:rg, toRegion:rg, fromLoc:loc, toLoc:loc, shipId,
+      season:ctx.seasonId, fromAdd:e.key,
+      carrier: mode==='devotee' ? v('carrier') : '', phone: mode==='devotee' ? v('phone') : '',
+      tracking: mode==='shipping' ? v('tracking') : '', trackingUrl: mode==='shipping' ? v('trackingUrl') : '',
+      receiver: mode==='shipping' || RCV_ON ? v('receiver') : '', receiverPhone: mode==='shipping' || RCV_ON ? v('receiverPhone') : '',
+      receiverId: rcvIdOf(v('receiver')),
+      eta: mode==='devotee' ? v('etaD') : v('etaS'), note:typedNote, origin:e.origin, items};
+    const before = {}; items.forEach(it=>{ before[it.bookId] = ctx.qty(loc, it.bookId); });
+    commit(payload, here ? st=>{
+      const manifest={}; items.forEach(it=>{ manifest[it.bookId]=it.qty; });
+      (st.shipments=st.shipments||[]).push({shipId, fromRegion:rg, toRegion:rg, toLoc:loc, mode, carrier:payload.carrier, phone:payload.phone,
+        tracking:payload.tracking, trackingUrl:payload.trackingUrl, receiver:payload.receiver, receiverPhone:payload.receiverPhone,
+        boxes:[], eta:payload.eta, note:typedNote, status:'IN_TRANSIT', createdAt:new Date().toISOString(), arrivedAt:'',
+        manifest, origin:e.origin, fromAdd:e.key});
+      items.forEach(it=>{
+        invAdd(st, loc, it.bookId, -it.qty); invAdd(st, shipId, it.bookId, it.qty);
+        (st.stockMoves=st.stockMoves||[]).push({id:'T'+shipId+'_'+it.bookId, ts:new Date().toISOString(), kind:'TRANSFER',
+          fromLoc:loc, toLoc:shipId, bookId:it.bookId, qty:it.qty, note:'Not arrived yet', fromBefore:before[it.bookId],
+          fromAfter:before[it.bookId]-it.qty, toBefore:0, toAfter:it.qty});
+      });
+    } : ()=>{}, 'In transit to ' + placeLabel(place) + ' (not arrived yet)');
+    closeModal();
+  });
+  if(picker.value) choose(picker.value); else draw();
+}
+
 /* Make sure every other open season has a copy on this device, so choosing a
    place there opens at once. Quiet, one at a time, and only what is missing. */
 function warmSeasons(){
@@ -33100,7 +33296,7 @@ document.addEventListener('click',e=>{
     else if(CLOSED_NOTES_ON && rec && closureOf(rec.location)){ saleNotesModal(rec, a==='editbundle' ? t.dataset.bundle : ''); return; }
   }
   if(!pendingEdit && isClosedHere() && CLOSED_STOP.has(a)){ closedSay(); return; }
-  if(invOnly() && INV_STOP.has(a) && !(isLogistics() && /^(addstock|substock)$/.test(a))){ toast((isLogistics()?'The Logistics role':'The Inventory role')+' looks after the books only.', true); return; }
+  if(invOnly() && INV_STOP.has(a) && !(isLogistics() && /^(addstock|substock|notarrived)$/.test(a))){ toast((isLogistics()?'The Logistics role':'The Inventory role')+' looks after the books only.', true); return; }
   if(a==='logfilter'){
     // One panel open at a time.
     const f=t.dataset.facet;
@@ -33603,6 +33799,7 @@ document.addEventListener('click',e=>{
   if(a==='salesupload'){ salesUploadModal(); return; }
   if(a==='stock' || a==='addstock'){ addStockModal(); return; }
   if(a==='substock'){ subtractStockModal(); return; }
+  if(a==='notarrived'){ notArrivedModal(); return; }
   if(a==='whmove'){ WHMOVE_REG_ON ? salesFromToModal() : whMoveModal(); return; }
   if(a==='promcur'){ promCurModal(); return; }
   if(a==='curshow'){ curShowModal(); return; }
