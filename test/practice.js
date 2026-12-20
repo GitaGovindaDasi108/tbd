@@ -91,7 +91,10 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   // Starting over: Universal only, back to a fresh copy.
   t.push(['a Regional Lead cannot start practice over', !(await ask(practice, { s: 'Prita', action: 'practiceReset' })).ok]);
   await L({ action: 'sell', season: SA, saleId: 'LIVE2', location: 'wh_it', bookId: 'sr_en', legs: [{ type: 'Card', cur: 'EUR', amt: 35 }] });
+  const bnw = await P({ action: 'buildNoteSave', isNew: true, id: 'bn_keep', text: 'Keep me through a start-over' });
   const rs = await P({ action: 'practiceReset' });
+  const bnl = (await P({ action: 'buildNotes' })).result || [];
+  t.push(['b511: starting practice over keeps the Build Notes', bnw.ok && bnl.some(n => n.id === 'bn_keep' && /Keep me/.test(n.text))]);
   st = (await P({ action: 'getState', season: SA })).state;
   t.push(['Universal starts it over: practice\'s own sale and region are gone, live\'s new sale is there',
     rs.ok && !st.sales.some(x => x.saleId === 'PRAC1') && !st.regions.some(r => r.regionId === 'rg_x') && st.sales.some(x => x.saleId === 'LIVE2')]);

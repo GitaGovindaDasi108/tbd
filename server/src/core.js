@@ -1485,7 +1485,12 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     if (!r || !r.ok) throw new Error('The live app would not share a copy: ' + ((r && r.error) || 'no answer'));
     const rev = Number(kv.getProp('rev') || 0);
     const vapid = kv.getProp('vapidJwk');                      // b430: this server's own phone-notification key stays
-    importAll(r.result.tables || {}, r.result.props || {});
+    /* b511 (Gita, 20 Dec: her practice Build Notes were erased by "Start practice over"): the notes live only
+       in practice and wait there to be built, so the copy from live keeps them. Their unchanged rows are not
+       rewritten (importAll writes only what differs), and their screenshots (notefile) were never touched. */
+    const tables = Object.assign({}, r.result.tables || {});
+    if (!tables._buildnotes && app.dbHas_('_buildnotes')) { const keep = exportAll()._buildnotes; if (keep) tables._buildnotes = keep; }
+    importAll(tables, r.result.props || {});
     if (vapid) kv.setProp('vapidJwk', vapid);
     auth.replacePeople(r.result.people || {});
     kv.setProp('liveOwners', (r.result.owners || []).join(','));
