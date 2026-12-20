@@ -3286,7 +3286,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b504</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b506</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -12921,12 +12921,15 @@ document.addEventListener('click', e=>{
    browsers answer the browser's own confirm() with "no" without showing it,
    so a delete there did nothing (Gita: Dollars received would not delete).
    It sits above any open window and closes only on its buttons. */
-function askSure(msg, yes){
+function askSure(msg, yes, no, hint){
   return new Promise(res=>{
     const ov = document.createElement('div'); ov.className = 'overlay show sure-ov';
     ov.innerHTML = `<div class="modal" role="dialog">${mHead('Please confirm')}<div class="m-body"></div>
       <div class="m-foot"><button class="btn btn-ghost" data-sure="0">Cancel</button><button class="btn btn-primary" data-sure="1"></button></div></div>`;
     ov.querySelector('.m-body').textContent = msg;
+    // b506: the other button can say what it does ("Keep what I typed"), and a hint line can follow.
+    if(no) ov.querySelector('[data-sure="0"]').textContent = no;
+    if(hint){ const h = document.createElement('div'); h.className = 'hint'; h.style.marginTop = '8px'; h.textContent = hint; ov.querySelector('.m-body').appendChild(h); }
     ov.querySelector('[data-sure="1"]').textContent = yes || 'Yes';
     const x = ov.querySelector('h3 .x'); if(x){ x.removeAttribute('onclick'); x.dataset.sure = '0'; }
     ov.addEventListener('click', e=>{ const b = e.target.closest('[data-sure]'); if(!b) return; ov.remove(); res(b.dataset.sure==='1'); });
@@ -26152,10 +26155,35 @@ function contactsAll(){
     return (k && dir.find(p=>pdirKey(p.name)===k)) || (ph.length >= 7 && dir.find(p=>phoneKey(p.phone)===ph)) || null; };
   const addT = (name, phone) => { const p = loginOf(name, phone);
     if(p) add(p.name, p.phone || phone, p.mail || ''); else add(name, phone); };
+  if(CT_ONE_ON) return contactsOne(S, loginOf);
   (S.holders||[]).forEach(h=>addT(h.name, h.phone));
   (S.shipments||[]).slice().reverse().forEach(x=>{ addT(x.carrier, x.phone); addT(x.receiver, x.receiverPhone); });
   // A name with a phone beats the same name without one.
   return out.filter(c=>c.phone || !out.some(o=>o!==c && o.phone && ctKey(o.name)===ctKey(c.name)));
+}
+/* b506 (Gita, 20 Dec, after Madhu Krishna's "Danvir Nitai Prabhu's number identified as anmol store": "Make sure
+   these kinds of errors don't happen. There is one name and one phone number."): a Not Arrived Yet batch was saved
+   with the receiver "Anmol Store" and Danvir's number, so that number had two names. Now each number belongs to one
+   name and each name has one number: the most recently saved pairing wins (a Profile always wins, b484). Nothing
+   stored is rewritten; only what is offered and filled in. */
+const CT_ONE_ON = PRACTICE_NEW;   // b506: practice first
+const ctTs = v => { const t = v && typeof v==='object' ? v.$d : v, n = t ? new Date(t).getTime() : NaN; return isNaN(n) ? Date.now() : n; };
+function contactsOne(S, loginOf){
+  const raw = [];
+  const add = (name, phone, ts) => { name = String(name||'').replace(/\s+/g,' ').trim(); phone = String(phone||'').trim(); if(!name) return;
+    const p = loginOf(name, phone);
+    if(p) raw.push({name:String(p.name||'').replace(/\s+/g,' ').trim() || name, phone:String(p.phone||'').trim() || phone, mail:p.mail||'', ts:Infinity});
+    else raw.push({name, phone, mail:'', ts}); };
+  (S.holders||[]).forEach(h=>add(h.name, h.phone, ctTs(h.createdAt)));
+  (S.shipments||[]).forEach(x=>{ const t = ctTs(x.createdAt); add(x.carrier, x.phone, t); add(x.receiver, x.receiverPhone, t); });
+  raw.sort((a,b)=>b.ts - a.ts);
+  const names = new Set(), phones = new Set(), out = [];
+  // Names with a number first (newest first): a name already given a number, or a number already given a name, is skipped.
+  raw.forEach(c=>{ if(!c.phone) return; const k = ctKey(c.name), d = ctDigits(c.phone), pk = d.length >= 7 ? d : '';
+    if(names.has(k) || (pk && phones.has(pk))) return; names.add(k); if(pk) phones.add(pk); out.push({name:c.name, phone:c.phone, mail:c.mail}); });
+  // Then names that never had a number.
+  raw.forEach(c=>{ const k = ctKey(c.name); if(c.phone || names.has(k)) return; names.add(k); out.push({name:c.name, phone:'', mail:c.mail}); });
+  return out;
 }
 function ctLev(a, b){
   if(Math.abs(a.length - b.length) > 2) return 9;
@@ -26170,7 +26198,7 @@ function ctLev(a, b){
    capitalized name without asking."): the app's own people are looked at too, not only saved couriers and
    receivers, and a name that differs only in capitals comes back marked caseOnly, to be put right without asking. */
 const CT_MEAN_ON = PRACTICE_NEW;   // b497: practice first
-function contactLike(name, phone){
+function contactLike(name, phone, skip){
   const n = ctKey(name), dg = ctDigits(phone), nm = String(name||'').replace(/\s+/g,' ').trim();
   if(!n && dg.length < 7) return null;
   const all = contactsAll().concat((CT_MEAN_ON ? PDIR||[] : []).map(p=>({name:String(p.name||'').replace(/\s+/g,' ').trim(), phone:p.phone||'', mail:p.mail||''})).filter(c=>c.name));
@@ -26178,15 +26206,23 @@ function contactLike(name, phone){
   if(all.some(c=>c.name===nm && fits(c))) return null;            // exactly one of them
   const lc = nm.toLowerCase(), cased = CT_MEAN_ON && nm && all.find(c=>c.name.toLowerCase()===lc && fits(c));
   if(cased) return Object.assign({caseOnly:true}, cased);
+  let other = null;
   for(const c of all){
+    if(skip && skip.has(c.name + '|' + c.phone)) continue;
     const cn = ctKey(c.name), cd = ctDigits(c.phone);
     const phoneHit = dg.length >= 7 && cd===dg;
     // The same name spelt a little differently (capitals, spaces, accents, a letter or two). Not a shared
     // first name: "Radha" is not taken to mean "Radha Chandra das".
     const nameHit = !!n && (cn===n || (n.length >= 4 && ctLev(n, cn) <= (n.length >= 8 ? 2 : 1)));
+    if(CT_ONE_ON && n){
+      // b506: the same name with another number, or this number under a clearly different name, is asked
+      // about in plain words; a name spelt a little differently is still "Did you mean".
+      if(cn===n && dg.length >= 7 && cd && cd!==dg) return Object.assign({ask:'phone'}, c);
+      if(phoneHit && !nameHit){ other = other || Object.assign({ask:'name'}, c); continue; }
+    }
     if(phoneHit || nameHit) return c;
   }
-  return null;
+  return other;
 }
 function contactDatalist(){
   let dl = document.getElementById('ctList');
@@ -26420,11 +26456,28 @@ async function contactCheck(scope){
     if(c && c.caseOnly){ ni.value = c.name; ni.dispatchEvent(new Event('input', {bubbles:true})); continue; }   // b497: capitals only, no question
     if(!c || asked.has(c.name + '|' + c.phone)) continue;
     asked.add(c.name + '|' + c.phone);
+    if(CT_ONE_ON && c.ask){ await contactAskOne(ni, ph, c, asked); continue; }
     if(await askSure('Did you mean ' + c.name + (c.phone ? ' and ' + c.phone : '') + '?', 'Yes, use that')){
       ni.value = c.name; ni.dispatchEvent(new Event('input', {bubbles:true}));
       if(ph && c.phone){ ph.value = c.phone; ph.dispatchEvent(new Event('input', {bubbles:true})); }
     }
   }
+}
+/* b506: one name, one number. Asked in plain words, with what each answer does. Keeping what was typed makes it
+   the pairing from now on (the newest wins), so the number is never shown under two names. When the name is
+   another number's owner AND the number is someone else's, both are asked, one after the other. */
+async function contactAskOne(ni, ph, c, asked){
+  const nm = String(ni.value||'').replace(/\s+/g,' ').trim(), pv = ph ? ph.value.trim() : '';
+  const setv = (el, v) => { if(el){ el.value = v; el.dispatchEvent(new Event('input', {bubbles:true})); } };
+  if(c.ask==='phone'){
+    if(await askSure(c.name + '’s saved number is ' + c.phone + '. Use that number?', 'Use ' + c.phone, 'Keep ' + pv,
+        'If you keep ' + pv + ', it becomes ' + c.name + '’s only number.')){ setv(ph, c.phone); return; }
+    const skip = new Set(asked), o = contactLike(nm, pv, skip);
+    if(!o || o.ask!=='name' || asked.has(o.name + '|' + o.phone)) return;
+    asked.add(o.name + '|' + o.phone); c = o;
+  }
+  if(await askSure(pv + ' is saved as ' + c.name + '’s number. Did you mean ' + c.name + '?', 'Use ' + c.name, 'Keep ' + nm,
+      'If you keep ' + nm + ', this number becomes ' + nm + '’s from now on.')) setv(ni, c.name);
 }
 const XF_TRAVEL_ALL = true;
 const XF2_ON = true;   // b462: two-step transfer (where/how many, then couriers and receivers); live since b473 (Gita, 19 Dec)
