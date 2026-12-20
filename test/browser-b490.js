@@ -70,6 +70,17 @@ const steps = async ({page, vp, t, over, SHOT, WH, R}) => {
   await page.screenshot({ path: SHOT + '/b490-people-' + vp.tag + '.png' });
   t.push([T+'People: nothing spills (' + (await over()).join(', ') + ')', !(await over()).length]);
   await page.evaluate(() => closeModal());
+  // 5. Phone notifications turn on with one press, even if the phone refuses the first subscribe
+  const push = await page.evaluate(async () => {
+    let calls = 0; const sub = { endpoint:'https://push.example/x', options:{}, toJSON(){ return {endpoint:this.endpoint, keys:{}}; }, unsubscribe: async()=>true };
+    const pm = { getSubscription: async()=>null, subscribe: async()=>{ calls++; if(calls===1) throw new Error('no active Service Worker'); return sub; } };
+    const reg = { pushManager: pm };
+    Object.defineProperty(navigator, 'serviceWorker', { configurable:true, value: { register: async()=>({ pushManager:{ getSubscription: async()=>null, subscribe: async()=>{ throw new Error('installing'); } } }), ready: Promise.resolve(reg), getRegistration: async()=>reg } });
+    Notification.requestPermission = async()=>'granted';
+    await pushSet('r');
+    return { here: PUSH.here, calls };
+  });
+  t.push([T+'push: one press turns it on (' + JSON.stringify(push) + ')', push.here === true && push.calls === 2]);
 };
 const SETNAME = [];
 (async () => {
@@ -91,6 +102,8 @@ const SETNAME = [];
           places: { seasons: [{id:'s1',name:'Europe Tour'}], regions: [{id:'r1',name:'Poland',seasonId:'s1'}], events: [{id:'e1',name:'Krakow Ratha-yatra',regionId:'r1'}] }, people: [] });
         if (p.action === 'peopleSetName') SETNAME.push({email: p.email, name: p.name});
         if (p.action === 'peopleList' || p.action === 'peopleSetName') return J({ nameEdit: !process.env.LIVE, me: { email: 'gita@example.com', name: 'Gita Govinda', prefs: {}, universal: true, grants: [], seesPeople: true }, people: [{ email: 'tara@example.com', name: 'Tara', grants: [{ id: 'gP_1', roleName: 'Seller', place: 'Krakow Ratha-yatra', practiceOnly: true }] }], requests: [], choices: [{ role: 'S', name: 'Seller', kind: 'event', places: [{ id: 'ev_k', label: 'Krakow Ratha-yatra' }] }], seesPeople: true });
+        if (p.action === 'pushKey') return J({ key: 'BElw' });
+        if (p.action === 'pushSub') return J(true);
         if (/^(notices|expOptions|expList|peopleDir|supportInfo|stockReqPeople|stockReqPlaces|pushKey|permGet)$/.test(p.action))
           return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: p.action==='notices' ? {items:[],mine:[]} : [] }) });
         return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(m.call(p)) });

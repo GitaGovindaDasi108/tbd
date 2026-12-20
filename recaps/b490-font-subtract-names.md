@@ -6,6 +6,7 @@ Gita, 20 Dec 2026 (message in the checklist thread).
 - [ ] **Title list font.** Books › Add Stock (and Transfer): the open "Choose a title…" list, and a long language list, now use the same low-profile font as the box above it (Inter, 13 px, semi-bold; section headings like "BIG BOOKS" Inter bold 12 px). Before, the list used the old Marcellus font.
 - [ ] **Add Stock only adds.** Books › Add Stock › "Already at the destination": the ＋ no longer flips to −, the "To subtract stock" step is gone, and the column heading reads "Add" (was "Add/Subtract"). The "Set" column is unchanged. Subtracting is done in Advanced › − Subtract Stock, which was never removed and is unchanged.
 
+
 ## Practice only
 - [ ] **Edit display names.** People (App Access): App Developers see ✎ beside each person's name. It opens "Display name" with the current name; Save changes the name everyone sees for that person. One row written; undo with ↶; shows in the Activity Log as "Changed a display name to …". The live server refuses it until Gita makes it live.
 
