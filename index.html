@@ -3291,7 +3291,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b504</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b507</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -3554,8 +3554,27 @@ const PRACTICE = /[?&]practice(=|&|$)/.test(location.search);
 /* b488 (Gita, 19 Dec 21:19 IST): "App developer still needs the practice space where they are testing features.
    Everyone else's practice space should be like the trainee space." The server marks everyone but the owner and
    App Developers as trainee in practice; every role may now open the practice space. */
-const TRAINEE = PRACTICE && (()=>{ try{ return !!(JSON.parse(localStorage.getItem('tbs_me') || 'null') || {}).trainee; }catch(e){ return false; } })();
+/* b505 (Gita, 20 Dec: "I need to be able to access the training space. The link to the training space needs to be
+   accessible from practice, and then when it goes live, from live. I should be able to toggle that at will."): an App
+   Developer in the 🧪 Practice space can switch to 🎓 Training and back. In Training they see exactly what trainees
+   see (only what is live); the server treats them as a trainee too (core.js "tr"). Kept on this device until switched
+   back. ?practice&training opens it straight away (the link from live, when TRAIN_LINK_LIVE is turned on). */
+const DEV_TRAINING = PRACTICE && (()=>{ try{
+  if(/[?&]training(=|&|$)/.test(location.search)) localStorage.setItem('practice:tbs_dev_training', '1');
+  return localStorage.getItem('practice:tbs_dev_training') === '1'; }catch(e){ return false; } })();
+const TRAIN_LINK_LIVE = false;   // b505: the 🎓 Training link in the live app's menu, for App Developers (practice first)
+const TRAINEE = PRACTICE && (DEV_TRAINING || (()=>{ try{ return !!(JSON.parse(localStorage.getItem('tbs_me') || 'null') || {}).trainee; }catch(e){ return false; } })());
 const PRACTICE_NEW = PRACTICE && !TRAINEE;
+/* b505: switch Practice ⇄ Training (App Developers). */
+function devTrainingSwitch(on){
+  if(!PRACTICE || on === DEV_TRAINING) return;
+  if(typeof outboxLoad==='function' && outboxLoad().length){ toast('Some saves are still being sent. Try again in a moment.', true); return; }
+  try{ on ? localStorage.setItem('tbs_dev_training', '1') : localStorage.removeItem('tbs_dev_training');
+    localStorage.removeItem(CACHE_KEY); sessionStorage.removeItem('tbs_trainee_reload'); }catch(e){}
+  const q = new URLSearchParams(location.search); q.delete('training');
+  const qs = q.toString().replace(/practice=1?(&|$)/, 'practice$1').replace(/&$/, '');
+  location.href = location.pathname + (qs ? '?' + qs : '') + location.hash;
+}
 /* b497 (Gita, 20 Dec: "Everyone has access to the training space. Only app development has access to the Practice
    space. You can change the language to make these things distinct in the app as well."): one copy of the app, two
    names. App Developers (and the owner) see the 🧪 Practice space, with the features still being tried; everyone
@@ -3648,7 +3667,9 @@ if(PRACTICE){
    your own copy, kept on this phone only (solo.js runs the server's own code here), so it writes nothing to Cloudflare
    and nobody else sees it. Practice first: PRACTICE_NEW, so the 🧪 Practice space has it and 🎓 Training gets it
    when it goes live (set to PRACTICE). */
-const SOLO_ON = PRACTICE_NEW;
+/* b505 (Gita, 20 Dec: "practice doesn't need a solo/group function - only training."): Solo is in 🎓 Training only.
+   For now only App Developers who switched to Training get it; live (every trainee) is SOLO_ON = TRAINEE. */
+const SOLO_ON = DEV_TRAINING;
 const SOLO_MODE = SOLO_ON && (()=>{ try{ return localStorage.getItem('tbs_solo') === '1'; }catch(e){ return false; } })();
 // What always goes to the practice server, even in Solo: signing in and out, and fetching the copy itself.
 const SOLO_NET = /^(signIn|signOut|soloCopy)$/;
@@ -3713,18 +3734,22 @@ function practiceBanner(){
     document.title = spaceIc() + ' ' + spaceName() + ' — Transcendental Book Sales';
   }
   const when = PRACTICE_INFO && PRACTICE_INFO.copiedAt ? new Date(PRACTICE_INFO.copiedAt).toLocaleString(LOCALE, {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}) : '';
+  // b505: App Developers switch 🧪 Practice ⇄ 🎓 Training here.
+  const devSeg = (DEV_TRAINING || (ME && ME.appDev && !TRAINEE)) ? `<span class="seg pb-seg" role="group" aria-label="Practice or Training">
+      <button type="button" class="${DEV_TRAINING ? '' : 'on'}" data-act="dev-practice" title="The space where new features are tried">🧪 Practice</button>
+      <button type="button" class="${DEV_TRAINING ? 'on' : ''}" data-act="dev-training" title="See the space exactly as trainees do">🎓 Training</button></span> ` : '';
   // b500: Group (the shared copy) or Solo (your own copy on this phone).
   const seg = SOLO_ON ? `<span class="seg pb-seg" role="group" aria-label="Group or Solo">
       <button type="button" class="${SOLO_MODE ? '' : 'on'}" data-act="solo-group" title="The shared copy everyone trains in">👥 Group</button>
       <button type="button" class="${SOLO_MODE ? 'on' : ''}" data-act="solo-solo" title="Your own copy, on this phone only">👤 Solo</button></span> ` : '';
   if(SOLO_MODE){
-    bar.innerHTML = `${seg}<b>${spaceIc()} ${spaceName()} space · Solo</b> — your own copy, kept on this phone only. Do whatever you like: nobody
+    bar.innerHTML = `${devSeg}${seg}<b>${spaceIc()} ${spaceName()} space · Solo</b> — your own copy, kept on this phone only. Do whatever you like: nobody
       else sees it, and nothing touches the real records or the spreadsheets. People's names, phones and emails are stand-ins.${when ? ` <span class="pb-when">Copied from the shared ${spaceName().toLowerCase()} space ${esc(when)}.</span>` : ''}
       <span class="pb-btns"><button class="btn btn-sm btn-ghost" data-act="solo-reset">Start my Solo copy over</button>
       <a class="btn btn-sm btn-ghost" href="${esc(practiceLink(false))}">Leave ${spaceName().toLowerCase()}</a></span>`;
     return;
   }
-  bar.innerHTML = `${seg}<b>${spaceIc()} ${spaceName()} space</b> — a copy of the real app to ${TRAINEE ? 'practise in' : 'try things in'}, together. Nothing done here touches the real
+  bar.innerHTML = `${devSeg}${seg}<b>${spaceIc()} ${spaceName()} space</b> — a copy of the real app to ${TRAINEE ? 'practise in' : 'try things in'}, together. Nothing done here touches the real
     records or the spreadsheets.${when ? ` <span class="pb-when">Copied from the live app ${esc(when)}.</span>` : ''}
     <span class="pb-btns">${isUniv() ? '<button class="btn btn-sm btn-ghost" data-act="practicereset">Start over from the live app</button>' : ''}
     <a class="btn btn-sm btn-ghost" href="${esc(practiceLink(false))}">Leave ${spaceName().toLowerCase()}</a></span>`;
@@ -5113,7 +5138,7 @@ async function post(payload, opts){
   else if(SHARE_KEY) payload = Object.assign({k:SHARE_KEY, by:whoAmI()}, payload);
   // The owner's app on the Cloudflare server: this device's sign-in goes with every request.
   else if(CONFIG.GOOGLE_CLIENT_ID && SESSION.get()) payload = Object.assign({s:SESSION.get()}, ACTING.get()?{g:ACTING.get()}:{},
-    VIEW_AS.get()?{va:VIEW_AS.get()}:{}, payload);
+    VIEW_AS.get()?{va:VIEW_AS.get()}:{}, DEV_TRAINING?{tr:1}:{}, payload);
   /* Say which season this device is looking at, so the server answers for
      it — not for whichever season another device last opened. (A share link
      is pinned to its own season by the server, so it sends nothing.)
@@ -9135,6 +9160,7 @@ function renderAdmin(){
   // A copy of the app to try things in (b231): the practice space, or back from it.
   if(PRACTICE || univ || (ME && ME.practiceOk)) cols[0].push(PRACTICE ? `<a class="btn" href="${esc(practiceLink(false))}">${spaceIc()} Leave ${spaceName()} Space</a>`
     : `<a class="btn" href="${esc(practiceLink(true))}" target="_blank" rel="noopener">${spaceIc()} ${spaceName()} Space</a>`);
+  if(TRAIN_LINK_LIVE && !PRACTICE && isDev()) cols[0].push(`<a class="btn" href="${esc(practiceLink(true) + '&training')}" target="_blank" rel="noopener">🎓 Training Space</a>`);
   if(isDev()) cols[0].push(`<button class="btn" data-act="editwording">✏️ ${EDIT_WORDING?'Done Editing Wording':'Edit Wording'}</button>`);
   if(CONFIG.GOOGLE_CLIENT_ID){
     if(univ || (ME && ME.seesPeople)) cols[0].push(`<button class="btn" data-act="people">👥 People${ADMIN_REQUESTS?` <span class="req-badge">${ADMIN_REQUESTS} waiting</span>`:''}</button>`);
@@ -34162,6 +34188,8 @@ document.addEventListener('click',e=>{
     try{ localStorage.setItem('tbs_hqtodo', JSON.stringify({off:HQTODO.off})); }catch(e){} const ev = STATE.everywhere; if(ev) withRollup(()=>renderHqTodo(ev)); return; }
   if(a==='hqtodoreport'){ hqTodoReport(); return; }
   if(a==='practicereset'){ practiceReset(); return; }
+  if(a==='dev-practice'){ devTrainingSwitch(false); return; }
+  if(a==='dev-training'){ devTrainingSwitch(true); return; }
   if(a==='solo-group'){ soloSwitch(false); return; }
   if(a==='solo-solo'){ soloSwitch(true); return; }
   if(a==='solo-reset'){ soloReset(); return; }

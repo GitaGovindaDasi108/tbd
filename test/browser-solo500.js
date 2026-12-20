@@ -65,10 +65,18 @@ const SHOT = process.env.SHOT || '/tmp';
     await page.goto('http://127.0.0.1:' + PORT + '/index.html?practice');
     await page.waitForFunction(() => typeof ME !== 'undefined' && ME && ME.email && document.getElementById('practiceBar'), null, { timeout: 30000 });
     await page.waitForTimeout(800);
+    // b505: Practice has Practice | Training for an App Developer, and no Group / Solo.
+    const seg0 = await page.$$eval('#practiceBar .pb-seg button', bs => bs.map(b => b.textContent.trim() + (b.classList.contains('on') ? '*' : '')));
+    t.push([T + 'b505: 🧪 Practice banner has Practice* | Training and no Solo (' + seg0.join(' | ') + ')', seg0.length === 2 && /Practice\*/.test(seg0[0]) && /Training/.test(seg0[1]) && !seg0.some(x => /Solo/.test(x))]);
+    await page.$eval('#practiceBar [data-act="dev-training"]', b => b.click());
+    await page.waitForFunction(() => typeof DEV_TRAINING !== 'undefined' && DEV_TRAINING && typeof ME !== 'undefined' && ME && ME.email && document.getElementById('practiceBar'), null, { timeout: 30000 });
+    await page.waitForTimeout(800);
+    const tr = await page.evaluate(() => ({ bar: document.getElementById('practiceBar').textContent.replace(/\s+/g, ' '), trainee: !!ME.trainee, pn: PRACTICE_NEW, reload: !!sessionStorage.getItem('practice:tbs_trainee_reload') }));
+    t.push([T + 'b505: switched to 🎓 Training: banner says Training, the server treats me as a trainee, practice-only features off (' + JSON.stringify({ trainee: tr.trainee, pn: tr.pn }) + ')', /🎓 Training space/.test(tr.bar) && tr.trainee && tr.pn === false]);
     const seg = await page.$$eval('#practiceBar .pb-seg button', bs => bs.map(b => b.textContent.trim() + (b.classList.contains('on') ? '*' : '')));
-    t.push([T + 'Group / Solo switch on the 🧪 Practice banner (' + seg.join(' | ') + ')', seg.length === 2 && /Group\*/.test(seg[0])]);
+    t.push([T + 'Group / Solo switch on the 🎓 Training banner (' + seg.join(' | ') + ')', seg.length === 4 && /Training\*/.test(seg[1]) && /Group\*/.test(seg[2])]);
     await page.screenshot({ path: SHOT + '/solo500-group-' + vp.tag + '.png' });
-    t.push([T + 'Group banner: nothing spills (' + (await over()).join(', ') + ')', !(await over()).length]);
+    t.push([T + 'Training banner: nothing spills (' + (await over()).join(', ') + ')', !(await over()).length]);
 
     // Into Solo: the copy is fetched once, then the page reloads on it.
     asked.length = 0;
@@ -114,6 +122,12 @@ const SHOT = process.env.SHOT || '/tmp';
     asked.length = 0;
     await page.evaluate(() => post({ action: 'getState' }));
     t.push([T + 'Group asks the shared server again', asked.includes('getState')]);
+    await page.$eval('#practiceBar [data-act="dev-practice"]', b => b.click());
+    await page.waitForFunction(() => typeof DEV_TRAINING !== 'undefined' && !DEV_TRAINING && typeof ME !== 'undefined' && ME && document.getElementById('practiceBar'), null, { timeout: 30000 });
+    await page.waitForTimeout(600);
+    const back = await page.evaluate(() => ({ bar: document.getElementById('practiceBar').textContent, trainee: !!ME.trainee, pn: PRACTICE_NEW }));
+    t.push([T + 'b505: back to 🧪 Practice at will (' + JSON.stringify({ trainee: back.trainee, pn: back.pn }) + ')', /🧪 Practice space/.test(back.bar) && !back.trainee && back.pn === true]);
+    await page.screenshot({ path: SHOT + '/solo500-practice-' + vp.tag + '.png' });
     t.push([T + 'no page errors (' + errs.slice(0, 2).join(' | ') + ')', !errs.length]);
     await ctx.close();
   }

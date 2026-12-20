@@ -341,7 +341,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
      the owner's app needs a signed-in admin's session. */
   const reply = o => JSON.stringify(o);
   async function request(e) {
-    VIEW = null; LAST_ACT = ''; LAST_TRAINEE = false;
+    VIEW = null; LAST_ACT = ''; LAST_TRAINEE = false; TRAIN = false;
     // b502: the one-time repair runs on the first request after this deploy, not an hour later.
     if (!REOPEN_FIXED) { REOPEN_FIXED = true; try { app.sheetMemoClear_(); app.setSeasonContext_(''); app.reopenParentsFix_(); } catch (err) { console.log('reopenParentsFix_: ' + err); } }
     try {
@@ -364,7 +364,9 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   let LAST_TRAINEE = false;
   /* b488 (Gita, 19 Dec 21:19 IST): "App developer still needs the practice space where they are testing features.
      Everyone else's practice space should be like the trainee space." So everyone but the owner and App Developers. */
-  const isTrainee = me => !!practice && !!me && !auth.isDev(me);
+  /* b505 (Gita, 20 Dec): an App Developer who switched the practice space to 🎓 Training ("tr") is a trainee there. */
+  let TRAIN = false;
+  const isTrainee = me => !!practice && !!me && (TRAIN || !auth.isDev(me));
   /* b470 (Gita 19 Dec): "Once an event has zero stock, all payments are reconciled, and all to-dos are gone, it can
      automatically close." Checked only for the events an action just touched, so nothing is read otherwise; a close
      is an ordinary Close (in the Activity Log, undoable), made by "The app". */
@@ -545,6 +547,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       return reply({ ok: true, result: SOLO_HIDE ? soloHide(copy, me) : copy });
     }
     // View as someone else (practice only, Universal only).
+    TRAIN = !!(practice && me && p.tr && realAuth.isDev(me));
     if (me && p.va && typeof p.va === 'object') me = viewAs(me, p.va);
     LAST_TRAINEE = isTrainee(me);
     // The people Universal may view the app as (practice only).
