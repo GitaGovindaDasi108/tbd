@@ -86,10 +86,10 @@ const state = () => m.call({ action: 'getState', season: SA }).state;
     t.push(['Sell is in its language\'s colour (Deliver\'s green with none)', !!card && card.sell === card.green]);
     await (await page.$('.book.out')).screenshot({ path: shot('1-soldout') });
 
-    // 4. Live: closing an event has its checklist again (b498, Gita 20 Dec: the no-checklist close is back to practice only).
+    // 4. Closing an event: no checklist, only the name typed back (b499, Gita 20 Dec: "Type this name in to close an event").
     await page.evaluate(() => goTo('event', 'ev_new')); await page.waitForTimeout(300);
     await page.evaluate(() => closeModalFor('event')); await page.waitForTimeout(300);
-    t.push(['live: closing an event shows its checklist again (b498)', !!(await page.$('#modal .cl-q'))]);
+    t.push(['closing an event: no checklist, the name to type (b499)', !(await page.$('#modal .cl-q')) && !!(await page.$('#modal #clName'))]);
     await page.screenshot({ path: shot('2-close') });
     await page.evaluate(() => closeModal());
 

@@ -3282,7 +3282,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b498</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b499</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -6136,7 +6136,8 @@ const NOTE_KINDS = {
   receive:['📥','Books for you to receive'], support:['🛟','Call for help'],        // b455
   inst:['📅','Installments to collect'], cashflag:['⚠️','Cash that does not match'], ready:['✅','Ready for the sales team'],                   // b460
   lowcrit:['🔴','Critical low stock'], lowrev:['🟠','Review stock'],                  // b459
-  permnew:['🔐','Permissions to set']                                                   // b475
+  permnew:['🔐','Permissions to set'],                                                  // b475
+  autoclosed:['🔒','Closed by itself']                                                 // b499 (practice)
 };
 const noteOn = () => NOTE_ON && !SHARE_KEY && !REIMB_KEY && signedInHere() && !!ME;
 const noteSeenKey = () => 'tbs_note_seen_' + ((ME && ME.email) || '') + (VIEW_AS.get() ? '_va' : '');
@@ -6256,6 +6257,18 @@ async function helpSolve(id){
   try{ await post({action:'supportSet', id:String(id).replace(/^sup:/,''), status:'solved', opId:newOpId()}); toast('Marked solved'); helpReqsAgain(); notesPull(true); }
   catch(e){ toast(e.message || String(e), true); }
 }
+/* b499 (Gita, 20 Dec 1:03 PM IST, practice): "When the notification comes through - leads at any level can approve
+   or re-open. If a lead re-opens, the location must be manually closed after that." */
+async function autoCloseAnswer(n, ans, btn){
+  const re = ans==='reopen';
+  if(re && !await askSure('Re-open ' + (n.place||'this place') + '? It opens fully again, and from then on it is closed only by hand.', 'Re-open')) return;
+  if(btn) btn.disabled = true;
+  try{
+    await post({action:'autoCloseAnswer', id:n.id, answer:re ? 'reopen' : 'ok', season:n.season||'', opId:newOpId()});
+    NOTES.items = (NOTES.items||[]).filter(x=>x.key!==n.key); if($('#ntBody')) bellBodyDraw();
+    toast(re ? 'Re-opened' : 'Approved'); notesPull(true); if(re){ try{ await pull(); }catch(e){} }
+  }catch(e){ toast(e.message || String(e), true); if(btn) btn.disabled = false; }
+}
 /* The To Do, one line per place and kind ("Rome Festival · 3 payments owed"), opening to the items. */
 function noteTodoHTML(list, fresh){
   const groups = new Map();
@@ -6269,6 +6282,7 @@ function noteTodoHTML(list, fresh){
         ${n0.kind==='receive' ? '' : `<button type="button" class="btn btn-ghost btn-xs nt-go" ${noteGoAttrs(n0)}>Go ›</button>`}</summary>
       <div class="nt-sub">${g.map(n=>`<div class="nt-li" data-nk="${esc(n.key)}">${fresh.has(n.key)?'<span class="nt-dot">New</span> ':''}${esc(n.text)}${n.at?' <span class="nt-meta">· '+esc(noteWhen(n.at))+'</span>':''}
         ${n.kind==='receive' ? `${(n.lines||[]).map(l=>`<div class="nt-meta">${esc(l)}</div>`).join('')}<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="ntrecv" data-key="${esc(n.key)}">Counted: Mark Received</button></div>` : ''}
+        ${n.kind==='autoclosed' ? `<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="ntacl" data-ans="ok" data-key="${esc(n.key)}">Approve</button> <button type="button" class="btn btn-ghost btn-xs" data-act="ntacl" data-ans="reopen" data-key="${esc(n.key)}">Re-open</button></div>` : ''}
         ${n.kind==='inst' || n.kind==='cashflag' ? `${(n.lines||[]).map(l=>`<div class="nt-meta">${esc(l)}</div>`).join('')}${n.phone ? `<div class="nt-acts"><a class="btn btn-ghost btn-xs" href="${esc(waUrl(n.phone))}" target="_blank" rel="noopener">💬 WhatsApp them</a></div>` : ''}` : ''}${n.group==='alert' ? ` <button type="button" class="btn btn-ghost btn-xs nt-lowoff" data-lowoff="${esc(n.id)}" data-lv="${esc(n.level||'')}" title="Stop alerts for this title (for you only)">Dismiss</button>` : ''}</div>`).join('')}</div>
     </details>`;
   }).join('');
@@ -15105,7 +15119,7 @@ const CLOSE_CHECKS = {
 };
 /* b468 (Gita, 18 Dec 21:59 IST): "let's remove the checklist to close a region or an event or season. This
    reconcile function is replacing that." Practice first. */
-const CLOSE_CHECKS_OFF = PRACTICE_NEW;   // b484 live; back to practice only in b498 (Gita, 20 Dec 12:22 PM IST: "Move the closed event function back to practice, take it out of live. It doesn't work.")
+const CLOSE_CHECKS_OFF = true;   // b499 (Gita, 20 Dec 12:50 PM IST: "I don't want closing checklists anymore."): none, live and practice
 function closeChecklist(kind){
   if(CLOSE_CHECKS_OFF) return '';
   const list = CLOSE_CHECKS[kind] || [];
@@ -16169,7 +16183,54 @@ function reconBar(){
     <button class="btn btn-sm ${todo?'btn-primary':'btn-ghost'}" data-act="reconcile">${todo ? 'Reconcile' : 'View'}</button>`;
 }
 
+/* b499 (Gita, 20 Dec 12:51 PM IST): "There should be just the manual "Close event" button in live, and it should be
+   clicked with the "Type this name in to close an event" protocol. Nothing else for now." No count, no checklist,
+   no Save progress: the name typed back, then Close. Turning this off brings the old counting window back. */
+const CLOSE_SIMPLE_ON = true;
+function closeSimpleModal(kind){
+  const isEvent = kind==='event';
+  const id = isEvent ? CUR_LOC : CUR_REGION;
+  const name = isEvent ? locName(CUR_LOC) : (currentRegion()||{}).name;
+  const word = isEvent ? 'event' : 'region';
+  let owed=0, und=0;
+  (isEvent ? [CUR_LOC] : locsInRegion(CUR_REGION)).forEach(l=>{ const o=(STATE.outstanding||{})[l]||{owed:0,undelivered:0}; owed+=o.owed; und+=o.undelivered; });
+  openModal(`
+    ${mHead('Close ' + esc(name))}
+    <div class="m-body">
+      ${(owed||und) ? `<div class="warn">This still has
+        ${owed?`<b>${owed}</b> payment${owed===1?'':'s'} outstanding`:''}${(owed&&und)?' and ':''}${und?`<b>${und}</b> pre-order${und===1?'':'s'} to deliver`:''}.
+        You can still close it. It will be marked <b>pending closure</b> until those are settled.</div>` : ''}
+      <div class="field"><label>Type <b>${esc(name)}</b> to close this ${word}</label>
+        <input id="clName" type="text" placeholder="${esc(name)}" autocomplete="off"></div>
+      <div class="err" id="modalErr"></div>
+    </div>
+    <div class="m-foot">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-danger" id="clGo">Close ${word}</button>
+    </div>`);
+  $('#clGo').addEventListener('click',()=>{
+    if($('#clName').value.trim().toLowerCase()!==String(name||'').trim().toLowerCase()){
+      $('#modalErr').textContent='Type the '+word+' name exactly to close it.'; return;
+    }
+    commit({action:'closeLocation',kind,id,counts:{},note:''},
+      st=>{
+        const when=new Date().toISOString();
+        if(st.closeDrafts) delete st.closeDrafts[kind+':'+id];
+        if(isEvent){
+          const e=(st.events||[]).find(v=>v.eventId===id); if(e) e.closedAt=when;
+          st.events = closedLast(st.events||[]);
+        }else{
+          const r=(st.regions||[]).find(v=>v.regionId===id); if(r) r.closedAt=when;
+          st.regions = closedLast(st.regions||[]);
+          (st.events||[]).forEach(v=>{ if(v.regionId===id && !v.closedAt) v.closedAt=when; });   // b291: everything under it closes too
+          st.events = closedLast(st.events||[]);
+        }
+      }, 'Closed');
+    closeModal();
+  });
+}
 function closeModalFor(kind){
+  if(CLOSE_SIMPLE_ON) return closeSimpleModal(kind);
   const isEvent = kind==='event';
   const id = isEvent ? CUR_LOC : CUR_REGION;
   const name = isEvent ? locName(CUR_LOC) : (currentRegion()||{}).name;
@@ -16328,6 +16389,13 @@ async function reopenHere(){
   /* Instant: clearing the closed mark is all it does, so show it now and
      save behind (the outbox retries if the network is slow). */
   const id = isEvent ? CUR_LOC : CUR_REGION;
+  /* b499 (Gita, 20 Dec: "the event needs to fully re-open. It needs to be available in searches again"): the
+     server reopens a closed region and season above it too; then everything is read again, so every list knows. */
+  const reg = isEvent ? (currentRegion()||{}) : null, sn = (STATE.seasons||[]).find(x=>x.seasonId===STATE.activeSeason);
+  if((reg && reg.closedAt) || (sn && sn.closedAt)){
+    if(await commitSync({action:'reopenLocation',kind:isEvent?'event':'region',id}, 'Reopened')){ try{ await pull(); }catch(e){} }
+    return;
+  }
   commit({action:'reopenLocation',kind:isEvent?'event':'region',id},
     st=>{
       // The region's events that closed with it open again with it (b291).
@@ -33910,6 +33978,7 @@ document.addEventListener('click',e=>{
   if(a==='instdel'){ const n = noteByKey(t.dataset.key); if(n) supportPass(n, p=>post({action:'instDelegate', id:n.id, contactId:p.email, opId:newOpId()})); return; }
   if(a==='ntpass'){ const n = noteByKey(t.dataset.key); if(n) supportPass(n); return; }
   if(a==='ntrecv'){ const n = noteByKey(t.dataset.key); if(n) receiveAsReceiver(n); return; }
+  if(a==='ntacl'){ const n = noteByKey(t.dataset.key); if(n) autoCloseAnswer(n, t.dataset.ans, t); return; }
   if(a==='supwd'){ supportWithdraw(t.dataset.id); return; }
   if(a==='helpsend'){ helpSend(t.dataset.id, t); return; }
   if(a==='supsolve'){ const n = t.dataset.key ? noteByKey(t.dataset.key) : null; helpSolve(n ? n.id : t.dataset.id); return; }
