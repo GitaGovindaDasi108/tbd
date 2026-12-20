@@ -1,4 +1,4 @@
-# b505 — Delegate a batch you sent, for someone else to watch (Gita, 20 Dec 2026, 2:02 PM IST)
+# b505 (ships in combined build b506) — Delegate a batch you sent, for someone else to watch (Gita, 20 Dec 2026, 2:02 PM IST)
 
 Gita: "for tasks I create by doing an operation in the app, I should be able to delegate that task to someone else if I
 want. For example, I sent 5 books to vishal, I should be able to give that to someone else for monitoring." Then: "For
