@@ -97,7 +97,8 @@ const SHOT = process.env.SHOT || '/tmp';
     await page.click('#xfStep2 [data-k="receiver"]'); await page.waitForTimeout(500);
     await page.fill('#xfStep2 [data-k="receiver"]', 'Isha Devi Dasi'); await page.waitForTimeout(200);
     t.push([vp.tag + ': a person in the app is recognised (' + await page.textContent('#xfStep2 [data-rcvst]') + ')', /In the app/.test(await page.textContent('#xfStep2 [data-rcvst]'))]);
-    const dl = await page.$$eval('#ppList option', os => os.map(o => o.value));
+    // b510: in practice the receiver box uses the both-registries list (ctList): the app's people and typed-in devotees.
+    const dl = await page.evaluate(() => { const i = document.querySelector('#xfStep2 [data-k="receiver"]'); return [...document.querySelectorAll('#' + i.dataset.pl + ' option')].map(o => o.value); });
     t.push([vp.tag + ': the receiver list offers the app’s people', dl.includes('Rasika') && dl.includes('Isha Devi Dasi')]);
     await page.click('#xfCpAdd'); await page.waitForTimeout(200);
     await page.fill('#xfCps .cp-nm', 'Gopal Krishna Prabhu from the Krakow temple');
