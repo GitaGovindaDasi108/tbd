@@ -7474,6 +7474,7 @@ function appImproveModal(){
       ov.remove(); toast('Thank you. Your App Improvement was sent.'); helpReqsAgain(); setTimeout(()=>notesPull(true), 1500);
     }catch(err){ b.disabled = false; ov.querySelector('[data-auerr]').textContent = err.message || String(err); }
   });
+  ['what', 'how', 'fix'].forEach(k=>nfDraftBack(f(k)));   // b515 (practice)
   try{ applyLabels(ov); }catch(e){}
   setTimeout(()=>{ try{ f('what').focus(); }catch(e){} }, 30);
 }
@@ -13399,6 +13400,7 @@ function nfUpgrade(root){
     });
     inp.addEventListener('input', ()=>nfDrawChips(inp));
     nfDrawChips(inp);
+    nfDraftBack(inp);   // b515 (practice)
   });
 }
 async function nfAdd(inp, file){
@@ -17308,6 +17310,7 @@ async function expensesModal(editId, presetPartner, preset){
       if(preset.location) EXP.form.location = preset.location;   // the place that made the sale, even another region's
     } else { EXP.form.forEmail = '*general'; EXP.form.forName = 'General'; } }
   EXP.batch = [];
+  if(!edit && !preset && !presetPartner) await expDraftBack();   // b515 (practice): kept when the phone closed the page
   if(EXP.form.bc.on && bcMine()) bcOpts();
   expDraw();
 }
@@ -17780,12 +17783,40 @@ function expBindFor(){
 }
 /* A photo is made smaller on the phone first (long side 1800px, JPEG): a
    receipt stays readable, and a 6 MB camera picture sends as about 400 KB. */
+/* b515 (Gita, 20 Dec, practice): "low memory" on the phone. The whole camera picture
+   (48 MP is about 190 MB once opened) was opened before being made smaller, and the
+   phone could close the browser for it. Now the browser is asked to open it already
+   at the smaller size, and the drawing space is let go of straight after. Any phone
+   that cannot do that makes it smaller the old way. */
+const LOWMEM_ON = PRACTICE_NEW;
+async function expShrinkLean(file, w, h){
+  if(typeof createImageBitmap!=='function') return null;
+  let bm = null;
+  try{ bm = await createImageBitmap(file, {resizeWidth:w, resizeHeight:h, resizeQuality:'high', imageOrientation:'from-image'}); }
+  catch(e){ try{ bm = await createImageBitmap(file, {resizeWidth:w, resizeHeight:h, resizeQuality:'high'}); }catch(e2){ return null; } }
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  try{ c.getContext('2d').drawImage(bm, 0, 0, w, h); return c.toDataURL('image/jpeg', 0.8); }
+  catch(e){ return null; }
+  finally{ try{ bm.close(); }catch(e){} c.width = c.height = 0; }
+}
 function expShrink(file){
   return new Promise(resolve=>{
     if(!/^image\//.test(file.type) || /gif|svg/.test(file.type)) return resolve(null);
     const url = URL.createObjectURL(file), img = new Image();
-    img.onload = ()=>{
+    img.onload = async ()=>{
       const k = Math.min(1, 1800 / Math.max(img.naturalWidth, img.naturalHeight));
+      if(LOWMEM_ON){
+        const w = Math.round(img.naturalWidth * k), h = Math.round(img.naturalHeight * k);
+        URL.revokeObjectURL(url);
+        const lean = await expShrinkLean(file, w, h);
+        if(lean) return resolve(lean);
+        const again = new Image(), u2 = URL.createObjectURL(file);
+        again.onload = ()=>{ const c = document.createElement('canvas'); c.width = w; c.height = h;
+          c.getContext('2d').drawImage(again, 0, 0, w, h); URL.revokeObjectURL(u2);
+          try{ resolve(c.toDataURL('image/jpeg', 0.8)); }catch(e){ resolve(null); } c.width = c.height = 0; };
+        again.onerror = ()=>{ URL.revokeObjectURL(u2); resolve(null); };
+        again.src = u2; return;
+      }
       const c = document.createElement('canvas');
       c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
@@ -17797,6 +17828,78 @@ function expShrink(file){
   });
 }
 const expReadFile = file => new Promise((res, rej)=>{ const r = new FileReader(); r.onload = ()=>res(r.result); r.onerror = ()=>rej(r.error); r.readAsDataURL(file); });
+/* b515 (Gita, 20 Dec, practice): when the camera or the file picker opens, the page goes to the
+   background, and a phone short of memory may close it; coming back, the page loads again and an
+   expense or note being typed was lost. So, the moment the page goes to the background, an open
+   expense (new, not one being changed), the notes being typed and an App Improvement are kept on this
+   phone. If the page comes back by itself, that copy is thrown away; if it had to load again, the
+   next time the same window opens it is filled back in. Only on this device: nothing is sent or stored
+   on the server. */
+let DRAFTS_KEPT = false;
+const draftWho = () => REIMB_KEY ? 'k:' + REIMB_KEY : 'e:' + ((ME && ME.email) || '');
+function nfDraftKey(el){
+  const m = el.closest('.modal'), h = m && m.querySelector('h3');
+  const fl = el.closest('.field'), lb = fl && fl.querySelector(':scope > label');
+  const t = el.dataset.au || (lb ? (lb.getAttribute('data-orig') || lb.textContent || '') : el.id || '').trim();
+  const title = h ? ([...h.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join('').trim() || h.textContent.trim()) : '';
+  return title + '|' + t;
+}
+function draftsKeep(){
+  if(!LOWMEM_ON) return;
+  try{
+    if(EXP.form && !EXP.form.editing && document.getElementById('xDrop')){
+      expRead();
+      const clean = f => Object.assign({}, f, { receipts: (f.receipts||[]).filter(r=>!r.sending && !r.failed).map(r=>({id:r.id, name:r.name, mime:r.mime})) });
+      localStorage.setItem('tbs_expdraft', JSON.stringify({ who: draftWho(), at: Date.now(), form: clean(EXP.form), batch: (EXP.batch||[]).map(clean),
+        pub: EXP.pub ? { name: EXP.pub.name, phone: EXP.pub.phone, email: EXP.pub.email } : null }));
+      DRAFTS_KEPT = true;
+    }
+  }catch(e){}
+  try{
+    const items = {};
+    document.querySelectorAll('[data-nf], .au-m [data-au]').forEach(el=>{
+      if(el.id==='xNotes' || !String(el.value||'').trim() || el.value===el.defaultValue) return;
+      items[nfDraftKey(el)] = el.value;
+    });
+    if(Object.keys(items).length){ localStorage.setItem('tbs_nfdraft', JSON.stringify({ who: draftWho(), at: Date.now(), items })); DRAFTS_KEPT = true; }
+  }catch(e){}
+}
+document.addEventListener('visibilitychange', ()=>{
+  if(document.hidden){ draftsKeep(); return; }
+  if(!DRAFTS_KEPT) return;
+  DRAFTS_KEPT = false;
+  try{ localStorage.removeItem('tbs_expdraft'); localStorage.removeItem('tbs_nfdraft'); }catch(e){}
+});
+/* A note brought back: into an empty box, or one that still holds only the start of what was typed. */
+function nfDraftBack(el){
+  if(!LOWMEM_ON) return;
+  try{
+    const d = JSON.parse(localStorage.getItem('tbs_nfdraft') || 'null');
+    if(!d || d.who!==draftWho() || Date.now() - d.at > 30 * 60000) return;
+    const k = nfDraftKey(el), v = d.items && d.items[k]; if(!v) return;
+    const cur = String(el.value||'').trim();
+    if(cur && !(v.startsWith(cur) && v.length > cur.length)) return;
+    el.value = v; delete d.items[k];
+    if(Object.keys(d.items).length) localStorage.setItem('tbs_nfdraft', JSON.stringify(d)); else localStorage.removeItem('tbs_nfdraft');
+    el.dispatchEvent(new Event('input', {bubbles:true}));
+    toast('Your unfinished note was brought back.');
+  }catch(e){}
+}
+/* An expense brought back into a new Expenses form (within 12 hours, same person). */
+async function expDraftBack(){
+  if(!LOWMEM_ON) return false;
+  try{
+    const d = JSON.parse(localStorage.getItem('tbs_expdraft') || 'null');
+    if(!d || !d.form || d.who!==draftWho() || Date.now() - d.at > 12 * 3600000) return false;
+    localStorage.removeItem('tbs_expdraft');
+    const was = EXP.form && EXP.form.location;
+    EXP.form = d.form; EXP.batch = d.batch || [];
+    if(d.pub && EXP.pub) Object.assign(EXP.pub, d.pub);
+    if(EXP.form.location && EXP.form.location!==was && !REIMB_KEY) await expReloadOptions();
+    toast('Your unfinished expense was brought back.');
+    return true;
+  }catch(e){ return false; }
+}
 async function expAddReceipt(file){
   const f = EXP.form;
   if(!/^image\//.test(file.type) && file.type!=='application/pdf'){ toast('Receipts can be photos or PDFs.', true); return; }
@@ -18109,6 +18212,7 @@ async function reimbPublicStart(){
     return;
   }
   reimbPublicNew();
+  if(await expDraftBack()) expDraw();   // b515 (practice)
 }
 /* A link that has been used or turned off (b272, Gita): it says so, and one
    button asks Finance to turn it back on. Finance sees a red dot on Links. */
