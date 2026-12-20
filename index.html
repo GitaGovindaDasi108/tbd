@@ -3397,7 +3397,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
     <div class="flow" id="summaryFlow">
     <!-- To Do Summary (b323, practice): what is waiting, every season, by place. -->
     <section class="panel hqtodo-panel" id="hqTodoPanel" data-fold="sumTodo" style="display:none">
-      <h2 class="sec-h2">To Do Summary <span class="hint">what is waiting, every season, by place</span> <button class="btn btn-gold btn-sm sec-rep" data-act="hqtodoreport" title="Copy just this section for WhatsApp">📋</button></h2>
+      <h2 class="sec-h2">To Do Summary <span class="hint">what is waiting, every season, by place</span> <button type="button" class="btn btn-ghost btn-sm sec-rep" data-act="mytodoadd" id="hqTodoAdd" hidden title="Add something you need to do">＋ To Do</button><button class="btn btn-gold btn-sm sec-rep" data-act="hqtodoreport" title="Copy just this section for WhatsApp">📋</button></h2>
       <div class="body" id="hqTodoBody"></div>
     </section>
     <div class="cols-2">
@@ -12384,6 +12384,7 @@ const MYTODO_OPEN = new Set();
 async function myTodoSet(list){
   ME.prefs = Object.assign({}, ME.prefs, {myTodo:list});
   try{ renderBottom(); }catch(e){ try{ renderAll(); }catch(e2){} }
+  try{ renderHqMine(); }catch(e){}
   try{ const r = await post({action:'setMyPref', key:'myTodo', value:list.length ? list : null}); if(r && r.result) ME = r.result; }
   catch(e){ toast('Could not keep your To Do: ' + e.message, true); }
 }
@@ -12563,17 +12564,34 @@ function hqTodoItemHTML(k, x){
   return `<div class="htd-it"><span class="htd-when">${esc(when)}</span>${who ? `<span class="htd-who">${esc(who)}</span>` : ''}
     <span class="htd-what">${what}</span><span class="htd-due">${esc(due)}</span></div>`;
 }
+/* b514 (Gita, 20 Dec, Build Notes: "\"+ To do\" needs to be at every level, including global. My personal to-do's should
+   show up here. anyone who has access, their personal to-do's should show up here as well."): Global Level's To Do
+   Summary has ＋ To Do, and your own To Dos (b387, kept with your login, so each person sees their own) come first,
+   as at every other level. Practice first. */
+const HQ_MYTODO_ON = PRACTICE_NEW;
+const hqMine = () => HQ_MYTODO_ON ? myTodos() : [];
+/* Your own To Dos alone, redrawn after adding, editing, opening or ticking one (the rest needs every season's records). */
+function renderHqMine(){
+  const add = $('#hqTodoAdd'); if(add) add.hidden = !(HQ_MYTODO_ON && mayMyTodo());
+  const box = $('#hqMine'), tab = document.querySelector('#hqTodoBody .todo-tab.tt-mine'), mine = hqMine();
+  if(!box) return;
+  if(tab){ tab.hidden = !mine.length; const n = tab.querySelector('.todo-n'); if(n) n.textContent = mine.length; }
+  box.innerHTML = mine.length && !HQTODO.off.mine ? `<div class="todo-h">My To Dos</div>${mine.map(myTodoItemHTML).join('')}` : '';
+  const none = document.querySelector('#hqTodoBody .htd-none'); if(none) none.hidden = !!mine.length;
+}
 function renderHqTodo(ev){
   const body = $('#hqTodoBody'); if(!body) return;
   HQTODO_EV = ev || {};
   const D = HQTODO_DATA = hqTodoGather(ev);
   const live = HQTODO_KINDS.filter(x=>D.out[x.key].length);
-  if(!live.length){ body.innerHTML = '<div class="htd-empty">Nothing waiting anywhere. 🙏</div>'; return; }
+  const mineTab = HQ_MYTODO_ON && mayMyTodo() ? `<button type="button" class="todo-tab tt-mine${HQTODO.off.mine?'':' on'}" aria-pressed="${!HQTODO.off.mine}" data-act="hqtodofilter" data-tab="mine"${hqMine().length ? '' : ' hidden'}>My To Dos <span class="todo-n">${hqMine().length}</span></button>` : '';
+  if(!live.length){ body.innerHTML = (mineTab ? `<div class="todo-tabs"><span class="todo-show">Show</span>${mineTab}</div><div class="htd-sec k-mine" id="hqMine"></div>` : '') + '<div class="htd-empty htd-none">Nothing waiting anywhere. 🙏</div>'; renderHqMine(); return; }
   const total = (k, list) => list.reduce((t,x)=>t+hqTodoCount(k,x),0);
-  let h = '<div class="todo-tabs"><span class="todo-show">Show</span>' + live.map(x=>`<button type="button" class="todo-tab tt-${x.key}${HQTODO.off[x.key]?'':' on'}"
+  let h = '<div class="todo-tabs"><span class="todo-show">Show</span>' + mineTab + live.map(x=>`<button type="button" class="todo-tab tt-${x.key}${HQTODO.off[x.key]?'':' on'}"
       aria-pressed="${!HQTODO.off[x.key]}" data-act="hqtodofilter" data-tab="${x.key}">${esc(x.label)} <span class="todo-n">${total(x.key, D.out[x.key])}</span></button>`).join('') + '</div>';
   const shown = live.filter(x=>!HQTODO.off[x.key]);
-  if(!shown.length) h += '<div class="htd-empty">Everything is hidden — tap a kind above to show it.</div>';
+  if(mineTab) h += '<div class="htd-sec k-mine" id="hqMine"></div>';
+  if(!shown.length && !(hqMine().length && !HQTODO.off.mine)) h += '<div class="htd-empty">Everything is hidden — tap a kind above to show it.</div>';
   shown.forEach(kind=>{
     const k = kind.key;
     h += `<div class="htd-sec k-${k}"><div class="todo-h">${esc(kind.label)}</div>`;
@@ -12591,10 +12609,13 @@ function renderHqTodo(ev){
     h += '</div>';
   });
   body.innerHTML = h;
+  renderHqMine();
 }
 function hqTodoReport(){
   const D = HQTODO_DATA; if(!D){ toast('Nothing waiting anywhere.'); return; }
   const out = ['*TO DO SUMMARY — GLOBAL LEVEL*'];
+  // b514: your own To Dos, first, as on screen.
+  if(hqMine().length && !HQTODO.off.mine) out.push('', '*MY TO DOS*', hqMine().map(x=>'• ' + x.subj + (x.desc ? '\n  ' + x.desc.trim().replace(/\n/g, '\n  ') : '')).join('\n'));
   HQTODO_KINDS.filter(x=>!HQTODO.off[x.key] && D.out[x.key].length).forEach(kind=>{
     out.push('', '*' + kind.title + '*');
     D.groups[kind.key].forEach(gr=>{
@@ -34566,7 +34587,7 @@ document.addEventListener('click',e=>{
   if(a==='mytodoadd'){ myTodoModal(); return; }
   if(a==='belltodoadd'){ if(bellTodoOn()) myTodoModal(null, bellModal); return; }
   if(a==='mytodoedit'){ myTodoModal(t.dataset.id); return; }
-  if(a==='mytodoopen'){ const id = t.dataset.id; MYTODO_OPEN.has(id) ? MYTODO_OPEN.delete(id) : MYTODO_OPEN.add(id); renderBottom(); return; }
+  if(a==='mytodoopen'){ const id = t.dataset.id; MYTODO_OPEN.has(id) ? MYTODO_OPEN.delete(id) : MYTODO_OPEN.add(id); renderBottom(); try{ renderHqMine(); }catch(e){} return; }
   if(a==='mytododone'){ const id = t.dataset.id, x = myTodos().find(y=>y.id===id);
     askSure('Mark “' + ((x||{}).subj||'this') + '” done and take it off your To Do?', 'Done').then(ok=>{ if(ok){ MYTODO_OPEN.delete(id); myTodoSet(myTodos().filter(y=>y.id!==id)); toast('Done'); } }); return; }
   if(a==='pexdrop'){ if(confirm('Take this off your To Do? No expense is recorded.')) pendExpSet(pendExps().filter(y=>y.id!==t.dataset.id)); return; }
