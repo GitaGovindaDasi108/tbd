@@ -21,13 +21,12 @@ const PRACTICE = process.env.LIVE ? '' : '?practice';
 const steps = async ({page, vp, t, over, SHOT, WH, R}) => {
   const T = vp.tag + (PRACTICE ? ' practice' : ' live') + ': ';
   const item = await page.evaluate(()=>!!document.querySelector('[data-act="notarrived"]'));
-  t.push([T+'Advanced › Not Arrived Yet ' + (PRACTICE ? 'shown' : 'not shown on live'), PRACTICE ? item : !item]);
+  t.push([T+'Advanced › Not Arrived Yet shown (live since b496)', item]);
   t.push([T+'Subtract Stock still there', await page.evaluate(()=>!!document.querySelector('[data-act="substock"]'))]);
   await page.evaluate(() => subtractStockModal()); await page.waitForTimeout(600);
   const subOver = await over();
   t.push([T+'(for comparison) Subtract Stock with a 7-digit count: ' + (subOver.length ? 'spills too: ' + subOver.join(', ') : 'fits'), true]);
   await page.evaluate(() => closeModal());
-  if(!PRACTICE) return;
   await page.evaluate(() => notArrivedModal()); await page.waitForTimeout(600);
   const pre = await page.evaluate(()=>({ title: document.querySelector('#modal h3')?.textContent || '', entry: !!document.querySelector('#naEntry') }));
   t.push([T+'window opens with the entry list (' + JSON.stringify(pre) + ')', /Not Arrived Yet/.test(pre.title) && pre.entry]);

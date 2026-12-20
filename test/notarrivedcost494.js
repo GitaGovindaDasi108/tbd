@@ -53,7 +53,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
     fromAdd: 'Mhcpub1', origin: 'Publisher - Harper Collins', items: [{ bookId: 'bk_seasons', qty: 50 }], season: SA };
   const lo = (await askLive({ action: 'signIn', idToken: await token('owner@example.com', 'The Owner') })).result.session;
   let r = await askLive(Object.assign({ s: lo, shipId: 'sh_naliv1' }, na));
-  t.push(['the live app refuses Not Arrived Yet for now (practice first)', !r.ok && /practice/.test(r.error || '')]);
+  t.push(['b496: the live app no longer refuses Not Arrived Yet as practice only (' + (r.error || 'ok') + ')', !/practice app/.test(r.error || '')]);
   r = await O(Object.assign({ shipId: 'sh_naprc1' }, na));
   t.push(['the practice app marks 50 not arrived yet', r.ok]);
   await wait();
