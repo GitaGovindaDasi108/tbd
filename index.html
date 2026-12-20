@@ -26195,7 +26195,7 @@ function contactsAll(){
    with the receiver "Anmol Store" and Danvir's number, so that number had two names. Now each number belongs to one
    name and each name has one number: the most recently saved pairing wins (a Profile always wins, b484). Nothing
    stored is rewritten; only what is offered and filled in. */
-const CT_ONE_ON = PRACTICE_NEW;   // b506: practice first
+const CT_ONE_ON = true;   // b506: LIVE (Gita, 20 Dec 2:19 PM IST: "Push live now")
 const ctTs = v => { const t = v && typeof v==='object' ? v.$d : v, n = t ? new Date(t).getTime() : NaN; return isNaN(n) ? Date.now() : n; };
 function contactsOne(S, loginOf){
   const raw = [];

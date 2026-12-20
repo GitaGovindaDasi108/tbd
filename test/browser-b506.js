@@ -11,6 +11,7 @@ global.Utilities.getUuid = () => Math.random().toString(36).slice(2, 10) + Math.
 const st = m.call({ action: 'getState' }).state, R = st.regions[0].regionId;
 const SHOT = process.env.SHOT || '/tmp';
 const PRACTICE = process.env.LIVE ? '' : '?practice';
+const ONE = true;   // b506: live too since Gita's "Push live now" (20 Dec 2:19 PM IST), so live expects the same
 // The real case, with made-up numbers: Anmol Store's own number at 9:30, then a batch saved as "Anmol Store"
 // with Danvir's number at 10:24, then Danvir's sub-warehouse with his number at 12:31.
 const ANMOL = '+91 90000 11168', DANVIR = '+91 92000 22233';
@@ -27,7 +28,7 @@ const steps = async ({page, vp, t, over}) => {
     const dan = contactLike('Danvir Nitai Prabhu', D), anm = contactLike('Anmol Store', D), anmOk = contactLike('Anmol Store', A), nw = contactLike('Rupa Manjari', D);
     return { all, dan: dan && (dan.ask||'') + ':' + dan.name, anm: anm && (anm.ask||'') + ':' + anm.name, anmOk: !!anmOk, nw: nw && (nw.ask||'') + ':' + nw.name };
   }, [ANMOL, DANVIR]);
-  if(PRACTICE){
+  if(ONE){
     t.push([T+'each number has one name and each name one number (' + r.all.join(' | ') + ')',
       r.all.length === 2 && r.all.includes('Danvir Nitai Prabhu=' + DANVIR) && r.all.includes('Anmol Store=' + ANMOL)]);
     t.push([T+'Danvir with his own number asks nothing (' + r.dan + ')', !r.dan]);
@@ -48,7 +49,7 @@ const steps = async ({page, vp, t, over}) => {
   // a) the new name with Danvir's number
   await fill('Rupa Manjari', DANVIR); await page.waitForTimeout(300);
   let d = await dlg();
-  if(PRACTICE){
+  if(ONE){
     t.push([T+'new name + taken number: "' + (d && d.msg) + '" [' + (d && d.no) + '] [' + (d && d.yes) + ']', !!d && /is saved as Danvir Nitai Prabhu’s number/.test(d.msg) && d.yes === 'Use Danvir Nitai Prabhu' && d.no === 'Keep Rupa Manjari']);
     await shot('name');
     t.push([T+'that question: nothing spills (' + (await over()).join(', ') + ')', !(await over()).length]);
