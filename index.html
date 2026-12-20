@@ -172,7 +172,18 @@ header.masthead{
 .hc-contact{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px}
 .hc-contact a{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:none}
 /* b492: Build Notes */
-.bn-addrow{display:flex;justify-content:flex-end;margin:-4px 0 12px}
+.bn-addrow{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin:-4px 0 12px}
+.bn-st{font-size:12px;color:var(--muted);margin-right:auto}.bn-st-err{color:#C0392B}
+.nt-acts .bn-st{margin:0 0 0 4px;align-self:center}
+.sure-ov.bn-ov .modal{max-width:620px}.sure-ov.bn-ov .m-body{white-space:normal}
+/* b514: Build Notes leave the window behind them clear and usable (no blur, no dimming; scroll and tap it as usual).
+   On a computer they sit at the right, so the window stays in view. */
+.overlay.bn-ov{background:none;backdrop-filter:none;pointer-events:none}
+.overlay.bn-ov > .modal{pointer-events:auto;box-shadow:0 10px 40px rgba(43,34,48,.35),0 0 0 1px rgba(43,34,48,.12)}
+@media (min-width:900px){ .overlay.bn-ov{justify-content:flex-end;align-items:flex-start}
+  .overlay.bn-ov > .modal{max-width:440px;margin:16px 16px 16px auto;max-height:calc(100vh - 32px);overflow:auto} }
+.modal h3 .bn-hlp{font-size:12px;border-color:transparent}
+.modal h3 .bn-hlp + .hlp{margin-left:0}
 .bn-item{border:1px solid #EADFCB;border-radius:10px;background:#FFFCF6;padding:8px 10px;margin:0 0 8px;min-width:0}
 .bn-tx{overflow-wrap:anywhere;margin-bottom:3px}
 .bn-item textarea{width:100%;box-sizing:border-box;resize:vertical}
@@ -3276,6 +3287,14 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
 .sb-table tfoot tr.sb-tc td{border-top:1px solid var(--line-d);font-weight:700}
 /* People and roles (b222) */
 .ppl-person{padding:9px 0;border-bottom:1px solid var(--line)}
+/* b514: App Access, one line a person (in Saved Contacts' look) */
+.ppl-line{display:flex;align-items:center;min-width:0}
+.ppl-line .cta-line{flex:1 1 auto}
+.ppl-rl{flex:none;font-size:11px;color:var(--muted);white-space:nowrap;max-width:45%;overflow:hidden;text-overflow:ellipsis}
+.ppl-pen{flex:none;margin-right:8px}
+.ppl-info{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12.5px;color:var(--ink);padding:2px 0 4px;min-width:0}
+.ppl-info > span{overflow-wrap:anywhere;min-width:0}
+.ppl-c .ppl-roles{margin-top:2px}
 .ppl-roles{display:flex;flex-direction:column;gap:4px;margin-top:5px}
 .ppl-role{font-size:13px;display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px}
 .ppl-role.off{opacity:.62}
@@ -3315,12 +3334,13 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b513</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b514</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
     <button class="btn-refresh bell-btn" data-act="bell" id="bellBtn" type="button" title="Notifications" aria-label="Notifications" style="display:none"><span aria-hidden="true">🔔</span><span class="bell-n" id="bellN" hidden></span></button>
     <button class="btn-refresh sup-btn" data-act="support" id="supBtn" type="button" title="Ask for help" aria-label="Ask for help" style="display:none"><span aria-hidden="true">🛟</span></button>
+    <button class="btn-refresh sup-btn" data-act="buildnotes" id="bnBtn" type="button" title="Build Notes" aria-label="Build Notes" style="display:none"><span aria-hidden="true">📝</span></button>
     <button class="btn-refresh" data-act="whoami" id="whoBtn" style="display:none"></button>
     <button class="btn-refresh" data-act="report" id="reportBtn" title="Copy a summary to send on WhatsApp">📋 Report</button>
     <button class="btn-refresh" data-act="viewmode" id="viewBtn" title="Show everything as cards or as a compact list">☰ List view</button>
@@ -3397,7 +3417,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
     <div class="flow" id="summaryFlow">
     <!-- To Do Summary (b323, practice): what is waiting, every season, by place. -->
     <section class="panel hqtodo-panel" id="hqTodoPanel" data-fold="sumTodo" style="display:none">
-      <h2 class="sec-h2">To Do Summary <span class="hint">what is waiting, every season, by place</span> <button class="btn btn-gold btn-sm sec-rep" data-act="hqtodoreport" title="Copy just this section for WhatsApp">📋</button></h2>
+      <h2 class="sec-h2">To Do Summary <span class="hint">what is waiting, every season, by place</span> <button type="button" class="btn btn-ghost btn-sm sec-rep" data-act="mytodoadd" id="hqTodoAdd" hidden title="Add something you need to do">＋ To Do</button><button class="btn btn-gold btn-sm sec-rep" data-act="hqtodoreport" title="Copy just this section for WhatsApp">📋</button></h2>
       <div class="body" id="hqTodoBody"></div>
     </section>
     <div class="cols-2">
@@ -5665,6 +5685,30 @@ function pplDetailsEdit(b){
     peopleDo({action:'peopleSetDetails', email:d.email, name, phone, mail}, 'Details saved');
   });
 }
+/* b514 (Gita, 20 Dec, Build Notes: "In the app permissions section, needs to be more compact - just name, role and edit
+   pencil on a single line is fine. Then, drop-down into all information - email address, phone, and then edit button,
+   assign another role button."): App Access lists each person on one line (▸ name, role, ✎), in the look of Saved
+   Contacts' one-line rows; tapping it opens their email, phone, each role (with its ✕ and Training only steps),
+   ✎ Edit and ＋ Assign another role. Practice first. */
+const PPL_COMPACT_ON = PRACTICE_NEW;
+const PPL_OPEN = new Set();
+function pplCompactHTML(p, L, gives, who){
+  const open = PPL_OPEN.has(p.email), edit = NAME_EDIT_ON && L.nameEdit;
+  const roles = [...new Set((p.grants||[]).map(g=>g.roleName).filter(Boolean))];
+  const role = p.owner && !roles.length ? 'App Developer' : roles.length ? roles[0] + (roles.length > 1 ? ' +' + (roles.length - 1) : '') : '';
+  const D = `data-email="${esc(p.email)}" data-name="${esc(p.name||'')}" data-phone="${esc(p.phone||'')}" data-mail="${esc(p.mail||'')}"`;
+  return `<div class="cta-item ppl-c${open ? ' open' : ''}"><div class="ppl-line">
+      <button type="button" class="cta-line" data-ppl="open" data-email="${esc(p.email)}" aria-expanded="${open}"><span class="cta-tw">${open ? '▾' : '▸'}</span><span class="cta-nm">${esc(p.name || p.email)}</span><span class="ppl-rl">${esc(role)}</span></button>
+      ${edit ? `<button type="button" class="cash-mini ppl-pen" data-ppl="rename" ${D} title="Edit this person’s name, WhatsApp number and email">✎</button>` : ''}</div>
+    <div class="cta-det"${open ? '' : ' hidden'}>
+      <div class="ppl-info"><span>${esc(p.mail || p.email)}</span><span>${p.phone ? esc(p.phone) : 'No WhatsApp number'}</span>${p.owner ? '<span class="ppl-tag">App Developer · permanent</span>' : ''}${p.email===ME.email ? '<span class="ppl-tag">you</span>' : ''}</div>
+      <div class="ppl-roles">${(p.grants||[]).map(g=>`<div class="ppl-role${g.active&&g.usable?'':' off'}">${grantLine(g)}
+          ${grantStatus(g)?`<span class="muted-note">— ${esc(grantStatus(g))}</span>`:''}
+          ${g.realable?`<button class="btn btn-ghost btn-xs ppl-real" data-ppl="real" data-id="${esc(g.id)}" data-what="${esc(g.roleName+' · '+g.place)}" data-email="${esc(p.name||p.email)}" title="Make this a real role: they can then use the real app">Let into the real app</button>`:''}
+          ${g.removable?`<button class="ppl-x" data-ppl="remove" data-id="${esc(g.id)}" data-what="${esc(g.roleName+' · '+g.place)}" data-email="${esc(p.email)}" title="Remove this role">✕</button>`:''}</div>`).join('')}</div>
+      ${edit || gives ? `<div class="nt-acts">${edit ? `<button type="button" class="btn btn-ghost btn-xs" data-ppl="rename" ${D}>✎ Edit</button>` : ''}${gives ? `<button type="button" class="btn btn-ghost btn-xs" data-ppl="give" data-email="${esc(p.email)}" data-name="${esc(p.name)}">＋ Assign another role</button>` : ''}</div>` : ''}
+    </div></div>`;
+}
 /* b490 (Gita, 20 Dec: "I need the ability as an app developer to edit people's display names in the App."):
    App Developers get ✎ beside each name in People. Practice first; the server says who may (nameEdit). */
 const NAME_EDIT_ON = PRACTICE_NEW;
@@ -5692,7 +5736,7 @@ function drawPeople(L, keepForm){
          that a batch has gone through the training, they are ready to be let into the real app." */
       return n ? `<div class="ppl-realall"><span class="hint">${n} 🎓 Training only role${n===1?'':'s'}. Once the training is done:</span>
         <button type="button" class="btn btn-primary btn-sm" data-ppl="realall">Let ${n===1?'it':'all '+n} into the real app</button></div>` : ''; })()}
-    ${(L.people||[]).length ? L.people.map(p=>`<div class="ppl-person">
+    ${(L.people||[]).length && PPL_COMPACT_ON ? L.people.map(p=>pplCompactHTML(p, L, gives, who)).join('') : (L.people||[]).length ? L.people.map(p=>`<div class="ppl-person">
         <div class="adm-who">${who(p.name, p.email)}${NAME_EDIT_ON && L.nameEdit?`<button type="button" class="cash-mini ppl-rename" data-ppl="rename" data-email="${esc(p.email)}" data-name="${esc(p.name||'')}" data-phone="${esc(p.phone||'')}" data-mail="${esc(p.mail||'')}" title="Edit this person’s name, WhatsApp number and email">✎</button>`:''}${p.owner?' <span class="ppl-tag">App Developer · permanent</span>':''}${p.email===ME.email?' <span class="ppl-tag">you</span>':''}</div>
         <div class="ppl-roles">${p.grants.map(g=>`<div class="ppl-role${g.active&&g.usable?'':' off'}">${grantLine(g)}
             ${grantStatus(g)?`<span class="muted-note">— ${esc(grantStatus(g))}</span>`:''}
@@ -5748,6 +5792,10 @@ function drawPeople(L, keepForm){
     }
     if(k==='decline') peopleDo({action:'peopleDecline', email:b.dataset.email}, 'Declined');
     if(k==='rename') pplDetailsEdit(b);
+    if(k==='open'){ const it = b.closest('.ppl-c'), det = it && it.querySelector('.cta-det'); if(!det) return;
+      const open = det.hidden; det.hidden = !open; it.classList.toggle('open', open); b.setAttribute('aria-expanded', String(open));
+      const tw = b.querySelector('.cta-tw'); if(tw) tw.textContent = open ? '▾' : '▸';
+      open ? PPL_OPEN.add(b.dataset.email) : PPL_OPEN.delete(b.dataset.email); }
     if(k==='real') askSure('Let ' + b.dataset.email + ' into the real app as “' + b.dataset.what + '”? The role stops being Training only.', 'Let in')
       .then(ok=>{ if(ok) peopleDo({action:'peopleMakeReal', id:b.dataset.id}, 'Now a real role'); });
     if(k==='realall') askSure('Let every Training only role listed here into the real app? Each becomes a real role, at the same place.', 'Let them in')
@@ -6323,6 +6371,7 @@ function noteMarkSeen(){ try{ localStorage.setItem(noteSeenKey(), JSON.stringify
 function noteNew(){ const s = noteSeen(); return NOTES.items.filter(n=>!s.has(n.key)); }
 function bellDraw(){
   const sb = $('#supBtn'); if(sb) sb.style.display = supportOn() ? '' : 'none';   // b455
+  try{ const bb = $('#bnBtn'); if(bb) bb.style.display = BN_EVERYWHERE_ON && bnoteOn() ? '' : 'none'; }catch(e){}   // b514 (try: may run before Build Notes are defined)
   const b = $('#bellBtn'); if(!b) return;
   b.style.display = noteOn() ? '' : 'none';
   if(!noteOn()) return;
@@ -6553,7 +6602,7 @@ function sentByMe(){
   const n = x => Object.values(x.manifest||{}).reduce((t,q)=>t+(Number(q)||0), 0);
   return (STATE.shipments||[]).filter(x=>x && (shipWatchers(x).includes(me) || String(x.sentById||'').toLowerCase()===me
       || (x.monitor && (x.monitor.passed||[]).includes(me)))).map(x=>{
-    const to = x.toLoc || (regionById(x.toRegion)||{}).whLoc || '', who = x.receiver || locName(to) || 'the receiver', k = n(x);
+    const to = x.toLoc || (regionById(x.toRegion)||{}).whLoc || '', who = ctShown(x.receiver, x.receiverPhone) || locName(to) || 'the receiver', k = n(x);
     const done = x.status==='ARRIVED', m = x.monitor || null, watching = shipWatchers(x).includes(me);
     const mineSent = String(x.sentById||'').toLowerCase()===me;
     const nm = e => (m && m.names && m.names[e]) || 'someone';
@@ -7438,29 +7487,101 @@ async function bnLoad(){
   catch(e){ BN.err = e.message || String(e); }
   bnDraw();
 }
+/* b514 (Gita, 20 Dec, Build Notes): "Build notes access... needs some way to be everywhere. Like the help question mark,
+   I should be able to be in a feature, click the access point, and not have the feature close so I can see it while
+   I'm making build notes." Build Notes open in their own layer over whatever is open, from 📝 beside the ? of every
+   window and beside 🛟 at the top of the page; closing them leaves the window behind as it was.
+   "Can we have build notes auto-save, instead of having to click submit?" What you write saves itself a moment after
+   you stop typing (and when you close), as one note; "＋ New note" starts the next. Editing a note saves the same way.
+   Each save is that one row (only when the words changed), and in the Activity Log like before. */
+const BN_EVERYWHERE_ON = BNOTE_ON;   // practice, with Build Notes
+const BN_AUTO_ON = BNOTE_ON;
+const BN_WAIT = 1500;
+const BNA = { id:'', timer:0, busy:false, again:false, state:'' };   // the note being written in the top box
 function buildNotesOpen(){
   if(!bnoteOn()) return;
+  if(BN_EVERYWHERE_ON && document.getElementById('bnOv')){ const i = document.querySelector('#bnNew'); if(i) i.focus(); return; }
   BN.edit = '';
-  openModal(`${mHead('Build Notes')}<div class="m-body bn-body">
+  const html = `${mHead('Build Notes')}<div class="m-body bn-body">
       <div class="hint">Only App Developers see these. When you are ready, tell Claude “build my notes”.</div>
       <div class="field bn-new"><label for="bnNew">What should be built or fixed?</label><textarea id="bnNew" data-bnin="new" rows="4" maxlength="5800"></textarea>
         <div class="nf-box"><span class="nf-chips"></span><label class="btn btn-ghost btn-xs nf-add">📎 Add screenshots<input type="file" accept="image/*" multiple hidden></label></div></div>
-      <div class="bn-addrow"><button type="button" class="btn btn-primary btn-sm" data-act="bnadd" disabled>＋ Add to Build Notes</button></div>
-      <div class="bn-list"><div class="hint sp-loading"><span class="spin-d"></span> Opening…</div></div></div>`, true);
+      <div class="bn-addrow">${BN_AUTO_ON ? '<span class="bn-st" data-bnst></span><button type="button" class="btn btn-ghost btn-sm" data-act="bnnext" hidden>＋ New note</button>' : '<button type="button" class="btn btn-primary btn-sm" data-act="bnadd" disabled>＋ Add to Build Notes</button>'}</div>
+      <div class="bn-list"><div class="hint sp-loading"><span class="spin-d"></span> Opening…</div></div></div>`;
+  if(BN_EVERYWHERE_ON){
+    const ov = document.createElement('div'); ov.className = 'overlay show sure-ov bn-ov'; ov.id = 'bnOv';
+    ov.innerHTML = `<div class="modal wide" role="dialog" aria-label="Build Notes">${html}</div>`;
+    const x = ov.querySelector('h3 .x'); if(x){ x.removeAttribute('onclick'); x.dataset.act = 'bnclose'; }
+    document.body.appendChild(ov);
+  } else openModal(html, true);
   const inp = document.querySelector('#bnNew'); if(inp){ inp.value = BN.draft; nfDrawChips(inp); bnSync(); }
   bnLoad();
+  setTimeout(()=>{ try{ if(inp && BN_EVERYWHERE_ON) inp.focus(); }catch(e){} }, 30);
+}
+async function bnClose(){
+  if(BN_AUTO_ON) await bnFlush();
+  const ov = document.getElementById('bnOv'); if(ov) ov.remove();
 }
 function bnSync(){
-  const inp = document.querySelector('#bnNew'), b = document.querySelector('[data-act="bnadd"]'); if(!inp || !b) return;
+  const inp = document.querySelector('#bnNew'); if(!inp) return;
   const busy = !!(inp.parentNode.querySelector('.nf-add.nf-busy'));
+  if(BN_AUTO_ON){
+    const st = document.querySelector('[data-bnst]'), nx = document.querySelector('[data-act="bnnext"]');
+    if(st) st.textContent = BNA.state==='saving' ? 'Saving…' : BNA.state==='saved' ? '✓ Saved' : BNA.state==='err' ? 'Not saved yet. It will try again.' : '';
+    if(st) st.classList.toggle('bn-st-err', BNA.state==='err');
+    if(nx) nx.hidden = !BNA.id;
+    return;
+  }
+  const b = document.querySelector('[data-act="bnadd"]'); if(!b) return;
   b.disabled = busy || !inp.value.trim();
+}
+/* The top box, saved a moment after typing stops: the first save adds the note, later ones change it. */
+function bnAutoLater(){ clearTimeout(BNA.timer); BNA.timer = setTimeout(bnAutoSave, BN_WAIT); }
+async function bnAutoSave(){
+  clearTimeout(BNA.timer); BNA.timer = 0;
+  const inp = document.querySelector('#bnNew'); if(!inp) return;
+  if(inp.parentNode.querySelector('.nf-add.nf-busy')){ bnAutoLater(); return; }   // a screenshot still on its way
+  const text = inp.value.trim();
+  if(!text || (BNA.id && text===BNA.last)) return;
+  if(BNA.busy){ BNA.again = true; return; }
+  BNA.busy = true; BNA.state = 'saving'; bnSync();
+  const isNew = !BNA.id, id = BNA.id || bnId();
+  try{
+    await post(Object.assign({action:'buildNoteSave', opId:newOpId(), id, text}, isNew ? {isNew:true} : {}));
+    BNA.id = id; BNA.last = text; BNA.state = 'saved'; BN.tab = 'open';
+    try{ BN.list = (await post({action:'buildNotes'})).result || BN.list; }catch(e){}
+    bnDraw();
+  }catch(e){ BNA.state = 'err'; if(isNew) BNA.id = ''; bnAutoLater(); }
+  BNA.busy = false; bnSync();
+  if(BNA.again){ BNA.again = false; bnAutoSave(); }
+}
+async function bnFlush(){
+  if(BNA.timer) await bnAutoSave();
+  for(let i = 0; i < 40 && BNA.busy; i++) await new Promise(r=>setTimeout(r, 100));
+  const ed = document.querySelector('.bn-list textarea[data-bnin]'); if(ed) await bnEditSave(ed.dataset.bnin, true);
+}
+function bnNext(){
+  const inp = document.querySelector('#bnNew'); if(!inp) return;
+  BNA.id = ''; BNA.last = ''; BNA.state = ''; BN.draft = ''; inp.value = ''; nfDrawChips(inp); bnSync(); inp.focus();
+}
+/* An edited note, saved the same way. */
+const BNE = { timer:0, last:{} };
+async function bnEditSave(id, quiet){
+  clearTimeout(BNE.timer); BNE.timer = 0;
+  const inp = document.querySelector(`textarea[data-bnin="${CSS.escape(id)}"]`); if(!inp) return;
+  if(inp.closest('.field').querySelector('.nf-add.nf-busy')){ if(!quiet) BNE.timer = setTimeout(()=>bnEditSave(id), BN_WAIT); return; }
+  const text = inp.value.trim(), was = (BN.list||[]).find(n=>n.id===id);
+  if(!text || (was && was.text===text) || BNE.last[id]===text) return;
+  const st = inp.closest('.bn-item').querySelector('[data-bnest]'); if(st) st.textContent = 'Saving…';
+  try{ await post({action:'buildNoteSave', opId:newOpId(), id, text}); BNE.last[id] = text; if(was) was.text = text; if(st) st.textContent = '✓ Saved'; }
+  catch(e){ if(st) st.textContent = 'Not saved yet. It will try again.'; if(!quiet) BNE.timer = setTimeout(()=>bnEditSave(id), BN_WAIT * 2); }
 }
 function bnItemHTML(n){
   const meta = [n.by || 'Someone', n.at ? noteWhen(n.at) : '', n.src ? 'from an App Improvement' + (n.srcBy ? ' by ' + n.srcBy : '') : '',
     n.editedAt ? 'edited ' + noteWhen(n.editedAt) : '', n.status==='built' && n.doneAt ? 'built ' + noteWhen(n.doneAt) : ''].filter(Boolean).join(' · ');
   if(BN.edit===n.id) return `<div class="bn-item" data-bn="${esc(n.id)}"><div class="field"><textarea data-bnin="${esc(n.id)}" rows="5" maxlength="5800">${esc(n.text)}</textarea>
       <div class="nf-box"><span class="nf-chips"></span><label class="btn btn-ghost btn-xs nf-add">📎 Add screenshots<input type="file" accept="image/*" multiple hidden></label></div></div>
-    <div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="bnsave" data-id="${esc(n.id)}">Save</button><button type="button" class="btn btn-ghost btn-xs" data-act="bnedit" data-id="">Cancel</button></div></div>`;
+    <div class="nt-acts">${BN_AUTO_ON ? `<button type="button" class="btn btn-primary btn-xs" data-act="bndone" data-id="${esc(n.id)}">Done</button><span class="bn-st" data-bnest></span>` : `<button type="button" class="btn btn-primary btn-xs" data-act="bnsave" data-id="${esc(n.id)}">Save</button><button type="button" class="btn btn-ghost btn-xs" data-act="bnedit" data-id="">Cancel</button>`}</div></div>`;
   const B = (act, label, st) => `<button type="button" class="btn btn-ghost btn-xs" data-act="${act}" data-id="${esc(n.id)}"${st?` data-st="${st}"`:''}>${label}</button>`;
   const acts = n.status==='open' ? B('bnedit','✎ Edit') + B('bnset','✓ Mark Built','built') + B('bnset','🗑 Delete','deleted')
     : n.status==='built' ? B('bnset','↺ Back to To Build','open') : B('bnset','↺ Put back','open');
@@ -7498,6 +7619,7 @@ document.addEventListener('input', e=>{
   const t = e.target; if(!t.matches || !t.matches('textarea[data-bnin]')) return;
   if(t.dataset.bnin==='new') BN.draft = t.value;
   nfDrawChips(t); bnSync();
+  if(BN_AUTO_ON){ if(t.dataset.bnin==='new') bnAutoLater(); else { const id = t.dataset.bnin; clearTimeout(BNE.timer); BNE.timer = setTimeout(()=>bnEditSave(id), BN_WAIT); } }
 });
 document.addEventListener('change', async e=>{
   const t = e.target; if(!t.matches || !t.matches('.bn-body .nf-add input[type="file"]')) return;
@@ -7505,6 +7627,7 @@ document.addEventListener('change', async e=>{
   const files = [...(t.files||[])]; t.value = '';
   for(const f of files){ await nfAdd(inp, f); }
   bnSync();
+  if(BN_AUTO_ON){ if(inp.dataset.bnin==='new') bnAutoLater(); else bnEditSave(inp.dataset.bnin); }
 });
 document.addEventListener('click', async e=>{
   const t = e.target.closest && e.target.closest('[data-act^="bn"],[data-act="tobnote"]'); if(!t) return;
@@ -7514,7 +7637,10 @@ document.addEventListener('click', async e=>{
     bnFromUpg(n, t); return;
   }
   if(a==='bntab'){ BN.tab = t.dataset.tab; BN.edit = ''; bnDraw(); return; }
-  if(a==='bnedit'){ BN.edit = t.dataset.id || ''; bnDraw(); return; }
+  if(a==='bnclose'){ bnClose(); return; }
+  if(a==='bnnext'){ await bnAutoSave(); bnNext(); return; }
+  if(a==='bndone'){ await bnEditSave(t.dataset.id, true); BN.edit = ''; bnDraw(); return; }
+  if(a==='bnedit'){ if(BN_AUTO_ON){ const ed = document.querySelector('.bn-list textarea[data-bnin]'); if(ed) await bnEditSave(ed.dataset.bnin, true); } BN.edit = t.dataset.id || ''; bnDraw(); return; }
   if(a==='bnadd'){
     const inp = document.querySelector('#bnNew'); if(!inp || !inp.value.trim()) return;
     t.disabled = true;
@@ -12289,13 +12415,15 @@ function renderBottom(){
   /* b464 (Gita, 18 Dec): "Books in transit should show up just after the sales log in the portal." Where there
      is a Sales Log (a region or an event), the panel sits right under it; elsewhere it stays in the row below. */
   try{ const tp = $('#transitPanel'), logSec = document.querySelector('#regionCols .log-col > section[data-fold="log"]'), sp = $('#salesPortal');
+    const atHQ = !!(HQ_TRANSIT_ON && sp && sp.classList.contains('hq-wh'));   // b514: placed by hqSummaryOrder, under the To Do Summary
     const underLog = !!(XF2_ON && tp && logSec && logSec.after && CUR_LEVEL!=='season' && !(sp && sp.classList.contains('hq-wh')));
+    if(tp && !atHQ && tp.parentElement && tp.parentElement.id==='summaryFlow'){ const hp = $('#handPanel'); if(hp && hp.before) hp.before(tp); }
     /* b469 (Gita, 18 Dec): "At the regional level, books in transit should be at the top, even above sales log." */
     const above = underLog && CUR_LEVEL==='region';
     if(above && tp.nextElementSibling!==logSec) logSec.before(tp);
     else if(underLog && !above && tp.previousElementSibling!==logSec) logSec.after(tp);
-    else if(tp && !underLog && tp.dataset && tp.dataset.under){ const hp = $('#handPanel'); if(hp && hp.before) hp.before(tp); }
-    if(tp && tp.dataset) tp.dataset.under = underLog ? '1' : '';
+    else if(tp && !underLog && !atHQ && tp.dataset && tp.dataset.under){ const hp = $('#handPanel'); if(hp && hp.before) hp.before(tp); }
+    if(tp && tp.dataset) tp.dataset.under = (underLog || atHQ) ? '1' : '';
     const lc = logSec && logSec.parentElement; if(lc && lc.classList) lc.classList.toggle('has-transit', underLog && road.length > 0); }catch(e){}
   $('#transitPanel').style.display = road.length?'':'none';
   $('#transitPanel [data-act="transitrep"]').hidden = !TRANSIT_REP_ON;
@@ -12382,6 +12510,7 @@ const MYTODO_OPEN = new Set();
 async function myTodoSet(list){
   ME.prefs = Object.assign({}, ME.prefs, {myTodo:list});
   try{ renderBottom(); }catch(e){ try{ renderAll(); }catch(e2){} }
+  try{ renderHqMine(); }catch(e){}
   try{ const r = await post({action:'setMyPref', key:'myTodo', value:list.length ? list : null}); if(r && r.result) ME = r.result; }
   catch(e){ toast('Could not keep your To Do: ' + e.message, true); }
 }
@@ -12430,6 +12559,7 @@ const WO_XFER_ON = true;     // b462: ⇄ Transfer Stock on Global Level's Wareh
 /* b396 (Gita, 13 Dec): Global Level's To Do Summary is live: everything still
    up in the air across the whole system. The Sales Portal stays as it is. */
 const HQ_TODO_ON = true;
+const HQ_TRANSIT_ON = true;   // b514: live (a fix: Global Level's Books in Transit was hidden)
 /* Gita (2 Nov): "Warehouse needs to be the first item in the portal, then
    distribution, then to-do"; at Global Level it reads "Warehouse Overview". The
    rest keep their order after them. */
@@ -12439,7 +12569,10 @@ function hqSummaryOrder(){
   const inv = document.querySelector('section.panel[data-fold="inventory"]');
   if(inv) inv.classList.add('hq-inv');
   const wp = $('#hqWhPanel'); if(wp) wp.style.display = 'none';      // b477: the warehouse once (Gita)
-  const want = [inv, $('#hqTodoPanel'), $('#hqTitlePanel'), sec('#hqCollBy'), sec('#hqPayBody'), sec('#hqSalesBy')].filter(Boolean);
+  /* b514 (Gita, 20 Dec, Build Notes: "There is an issue with seeing books in transit at the global level"): since b477
+     hid Global Level's Sales Portal, the Books in Transit cards went with it, so a batch coming to Global Level could not
+     be seen or received there (the To Do Summary's "Global Level · Go ›" led nowhere). They sit under the To Do Summary. */
+  const want = [inv, $('#hqTodoPanel'), HQ_TRANSIT_ON ? $('#transitPanel') : null, $('#hqTitlePanel'), sec('#hqCollBy'), sec('#hqPayBody'), sec('#hqSalesBy')].filter(Boolean);
   if(want.every((el,i)=>flow.children[i]===el)) return;
   want.slice().reverse().forEach(el=>flow.prepend(el));
   const h = $('#hqWhPanel > h2'); if(h && h.firstChild && h.firstChild.nodeType===3) h.firstChild.textContent = 'Warehouse Overview ';
@@ -12557,17 +12690,34 @@ function hqTodoItemHTML(k, x){
   return `<div class="htd-it"><span class="htd-when">${esc(when)}</span>${who ? `<span class="htd-who">${esc(who)}</span>` : ''}
     <span class="htd-what">${what}</span><span class="htd-due">${esc(due)}</span></div>`;
 }
+/* b514 (Gita, 20 Dec, Build Notes: "\"+ To do\" needs to be at every level, including global. My personal to-do's should
+   show up here. anyone who has access, their personal to-do's should show up here as well."): Global Level's To Do
+   Summary has ＋ To Do, and your own To Dos (b387, kept with your login, so each person sees their own) come first,
+   as at every other level. Practice first. */
+const HQ_MYTODO_ON = PRACTICE_NEW;
+const hqMine = () => HQ_MYTODO_ON ? myTodos() : [];
+/* Your own To Dos alone, redrawn after adding, editing, opening or ticking one (the rest needs every season's records). */
+function renderHqMine(){
+  const add = $('#hqTodoAdd'); if(add) add.hidden = !(HQ_MYTODO_ON && mayMyTodo());
+  const box = $('#hqMine'), tab = document.querySelector('#hqTodoBody .todo-tab.tt-mine'), mine = hqMine();
+  if(!box) return;
+  if(tab){ tab.hidden = !mine.length; const n = tab.querySelector('.todo-n'); if(n) n.textContent = mine.length; }
+  box.innerHTML = mine.length && !HQTODO.off.mine ? `<div class="todo-h">My To Dos</div>${mine.map(myTodoItemHTML).join('')}` : '';
+  const none = document.querySelector('#hqTodoBody .htd-none'); if(none) none.hidden = !!mine.length;
+}
 function renderHqTodo(ev){
   const body = $('#hqTodoBody'); if(!body) return;
   HQTODO_EV = ev || {};
   const D = HQTODO_DATA = hqTodoGather(ev);
   const live = HQTODO_KINDS.filter(x=>D.out[x.key].length);
-  if(!live.length){ body.innerHTML = '<div class="htd-empty">Nothing waiting anywhere. 🙏</div>'; return; }
+  const mineTab = HQ_MYTODO_ON && mayMyTodo() ? `<button type="button" class="todo-tab tt-mine${HQTODO.off.mine?'':' on'}" aria-pressed="${!HQTODO.off.mine}" data-act="hqtodofilter" data-tab="mine"${hqMine().length ? '' : ' hidden'}>My To Dos <span class="todo-n">${hqMine().length}</span></button>` : '';
+  if(!live.length){ body.innerHTML = (mineTab ? `<div class="todo-tabs"><span class="todo-show">Show</span>${mineTab}</div><div class="htd-sec k-mine" id="hqMine"></div>` : '') + '<div class="htd-empty htd-none">Nothing waiting anywhere. 🙏</div>'; renderHqMine(); return; }
   const total = (k, list) => list.reduce((t,x)=>t+hqTodoCount(k,x),0);
-  let h = '<div class="todo-tabs"><span class="todo-show">Show</span>' + live.map(x=>`<button type="button" class="todo-tab tt-${x.key}${HQTODO.off[x.key]?'':' on'}"
+  let h = '<div class="todo-tabs"><span class="todo-show">Show</span>' + mineTab + live.map(x=>`<button type="button" class="todo-tab tt-${x.key}${HQTODO.off[x.key]?'':' on'}"
       aria-pressed="${!HQTODO.off[x.key]}" data-act="hqtodofilter" data-tab="${x.key}">${esc(x.label)} <span class="todo-n">${total(x.key, D.out[x.key])}</span></button>`).join('') + '</div>';
   const shown = live.filter(x=>!HQTODO.off[x.key]);
-  if(!shown.length) h += '<div class="htd-empty">Everything is hidden — tap a kind above to show it.</div>';
+  if(mineTab) h += '<div class="htd-sec k-mine" id="hqMine"></div>';
+  if(!shown.length && !(hqMine().length && !HQTODO.off.mine)) h += '<div class="htd-empty">Everything is hidden — tap a kind above to show it.</div>';
   shown.forEach(kind=>{
     const k = kind.key;
     h += `<div class="htd-sec k-${k}"><div class="todo-h">${esc(kind.label)}</div>`;
@@ -12585,10 +12735,13 @@ function renderHqTodo(ev){
     h += '</div>';
   });
   body.innerHTML = h;
+  renderHqMine();
 }
 function hqTodoReport(){
   const D = HQTODO_DATA; if(!D){ toast('Nothing waiting anywhere.'); return; }
   const out = ['*TO DO SUMMARY — GLOBAL LEVEL*'];
+  // b514: your own To Dos, first, as on screen.
+  if(hqMine().length && !HQTODO.off.mine) out.push('', '*MY TO DOS*', hqMine().map(x=>'• ' + x.subj + (x.desc ? '\n  ' + x.desc.trim().replace(/\n/g, '\n  ') : '')).join('\n'));
   HQTODO_KINDS.filter(x=>!HQTODO.off[x.key] && D.out[x.key].length).forEach(kind=>{
     out.push('', '*' + kind.title + '*');
     D.groups[kind.key].forEach(gr=>{
@@ -13039,6 +13192,9 @@ function openModal(html,wide){
   // b455: "Create support request" from any window: a ? beside its ✕.
   if(supportOn()){ const x = m.querySelector('h3 .x');
     if(x && !m.querySelector('h3 .hlp')) x.insertAdjacentHTML('beforebegin', '<button class="hlp" type="button" data-act="support" title="Ask for help with this" aria-label="Ask for help with this">?</button>'); }
+  // b514: 📝 Build Notes from any window, over it (App Developers).
+  try{ if(BN_EVERYWHERE_ON && bnoteOn()){ const x = m.querySelector('h3 .hlp') || m.querySelector('h3 .x');
+    if(x && !m.querySelector('h3 .bn-hlp')) x.insertAdjacentHTML('beforebegin', '<button class="hlp bn-hlp" type="button" data-act="buildnotes" title="Build Notes" aria-label="Build Notes">📝</button>'); } }catch(e){}
   /* The ✕ is the way out (b299, Gita): a "Close" button at the bottom as well
      is one too many, so it goes, and an empty footer is hidden. Cancel stays. */
   if(m.querySelector('.x')) m.querySelectorAll('.m-foot').forEach(f=>{
@@ -26342,6 +26498,21 @@ function contactsOne(S, loginOf){
   raw.forEach(c=>{ const k = ctKey(c.name); if((c.phone && !CT_PICK_ON) || names.has(k)) return; names.add(k); out.push({name:c.name, phone:'', mail:c.mail}); });
   return out;
 }
+/* b514 (Gita, 20 Dec, Build Notes: "Anmol store is listed as receiver for delhi shipment. So is danvir prabhu. There is
+   only one, it's danvir."): the Harper Collins batch to Global Level was typed with the receiver "Anmol Store" and
+   Danvir Nitai Prabhu's number. A number belongs to one person (b506), so a batch's receiver is shown as whoever that
+   number belongs to, on its card, in its 📋 report and in Saved Contacts (where it was listed under both). Nothing stored
+   is rewritten (no Cloudflare rows); with no number, the typed name is shown as before. */
+const CT_SHOWN_ON = true;   // b514: live (a fix)
+let CT_SHOWN_MEMO = null;
+function ctShown(name, phone){
+  name = String(name||''); if(!CT_SHOWN_ON || !CT_ONE_ON || !CONTACTS_ON) return name;
+  const d = ctDigits(phone); if(d.length < 7) return name;
+  if(!CT_SHOWN_MEMO || CT_SHOWN_MEMO.s !== STATE || CT_SHOWN_MEMO.d !== PDIR){
+    const by = new Map(); try{ contactsAll().forEach(c=>{ const k = ctDigits(c.phone); if(k.length >= 7 && !by.has(k)) by.set(k, c.name); }); }catch(e){}
+    CT_SHOWN_MEMO = {s:STATE, d:PDIR, by}; }
+  return CT_SHOWN_MEMO.by.get(d) || name;
+}
 /* ---- Saved Contacts (b510, practice; Gita, 20 Dec: "Is there somewhere where app developer can see/edit/modify saved
    contacts?") ----
    App Development › 📇 Saved Contacts lists the devotees typed into the app (couriers, receivers, sub-warehouse
@@ -26373,7 +26544,8 @@ function ctaRegionGo(regionId){
 function ctAdminList(){
   const S = STATE || {}, dir = PDIR || [];
   const inApp = c => { const k = pdirKey(c.name), ph = phoneKey(c.phone); return dir.some(p=>pdirKey(p.name)===k || (ph.length >= 7 && phoneKey(p.phone)===ph)); };
-  const uses = c => { const k = ctKey(c.name), d = ctDigits(c.phone), hit = (n, ph) => n && (ctKey(n)===k || (d.length >= 7 && ctDigits(ph)===d));
+  // b514: a batch with a number counts for whoever that number belongs to, not also for the name typed beside it.
+  const uses = c => { const k = ctKey(c.name), d = ctDigits(c.phone), hit = (n, ph) => n && (CT_SHOWN_ON && ctDigits(ph).length >= 7 ? ctKey(ctShown(n, ph))===k : (ctKey(n)===k || (d.length >= 7 && ctDigits(ph)===d)));
     const out = [];
     (S.shipments||[]).slice().sort((a,b)=>ctTs(b.createdAt)-ctTs(a.createdAt)).forEach(x=>{
       const go = goToShipHTML(x).replace('btn-sm', 'btn-xs'), lbl = shipLabel(x) + (x.createdAt ? ' · ' + ctaWhen(x.createdAt) : '');
@@ -30870,7 +31042,7 @@ function shipCardHTML(x, incoming, readOnly, part){
         shipSentTotal(x)>shipTotal(x) ? ` <span class="sh-of">of ${shipSentTotal(x)}</span>` : ''}</span><span class="sh-car" aria-hidden="true">▸</span></summary>
     <div class="sh-route sh-in">${esc(shipLabel(x))}</div>
     ${x.mode==='shipping' && x.tracking ? `<div class="sh-who">${esc(shipWho(x))}</div>` : ''}
-    ${x.receiver || x.receiverPhone ? `<div class="sh-who">Receiving: ${esc(x.receiver||'')}${x.receiverPhone ? ` <span class="sh-ph">${waLink(x.receiverPhone)}</span>` : ''}</div>` : ''}
+    ${x.receiver || x.receiverPhone ? `<div class="sh-who">Receiving: ${esc(ctShown(x.receiver, x.receiverPhone))}${x.receiverPhone ? ` <span class="sh-ph">${waLink(x.receiverPhone)}</span>` : ''}</div>` : ''}
     ${shipBoxesHTML(x)}
     ${x.trackingUrl?`<div class="sh-who"><a href="${esc(x.trackingUrl)}" target="_blank" rel="noopener">Track it</a></div>`:''}
     <div class="sh-meta">${eta?`Expected ${esc(eta)}`:'No arrival date yet'}
@@ -30899,7 +31071,7 @@ function shipPartCardHTML(x, incoming, readOnly, p){
   if(readOnly) incoming = false;
   const key = x.shipId + ':' + p.id, n = shipPartN(p), i = shipPartList(x).indexOf(p) + 1, of = shipPartList(x).length;
   const eta = x.eta ? new Date(x.eta).toLocaleDateString(LOCALE,{day:'numeric',month:'short'}) : '';
-  const rcv = p.receiver || x.receiver, rcvPh = p.receiver ? p.receiverPhone : x.receiverPhone;
+  const rcvPh = p.receiver ? p.receiverPhone : x.receiverPhone, rcv = ctShown(p.receiver || x.receiver, rcvPh);
   return `<details class="sh-card sh-line sh-pcard" data-sh="${esc(key)}"${SH_OPEN.has(key)?' open':''}>
     <summary class="sh-sum"><span class="sh-nm">${esc(p.carrier)}</span>${p.phone?`<span class="sh-ph">${waLink(p.phone)}</span>`:''}
       <span class="sh-count">${n} book${n===1?'':'s'}</span><span class="sh-car" aria-hidden="true">▸</span></summary>
@@ -30969,7 +31141,7 @@ async function shipPartArrive(id, partId, box){
   const n = items.reduce((t,i)=>t+i.qty,0);
   const toLoc = shipLandsAt(x);
   // b462: batches into sub-warehouses: this courier's books go to their receiver's sub-warehouse (the server finds or makes it).
-  const swRcv = x.swb ? (p.receiver || x.receiver || '') : '';
+  const swRcv = x.swb ? ctShown(p.receiver || x.receiver || '', p.receiver ? p.receiverPhone : x.receiverPhone) : '';
   const there = swRcv ? 'a sub-warehouse kept by ' + swRcv : locName(toLoc);
   if(!await askSure(n ? `${p.carrier} arrived with ${n} book${n===1?'':'s'}? They will be added at ${there}.`
                       : `Mark ${p.carrier} as arrived? Their books have already been received.`, 'Yes, arrived')){
@@ -31333,7 +31505,7 @@ function transitReport(list, pick, part){
     L.push('', '*' + (x.carrier || (x.mode==='shipping' ? (courierName(x.trackingUrl) || 'Courier') : 'A devotee')) + '*', shipLabel(x).replace(' → ', ' to '));   // b505: the courier's name, as on screen
     if(x.phone) L.push(x.phone);
     if(x.mode==='shipping' && x.tracking) L.push('Tracking ' + x.tracking);
-    if(x.receiver || x.receiverPhone) L.push('Receiving: ' + [x.receiver, x.receiverPhone].filter(Boolean).join(' '));
+    if(x.receiver || x.receiverPhone) L.push('Receiving: ' + [ctShown(x.receiver, x.receiverPhone), x.receiverPhone].filter(Boolean).join(' '));
     shipBoxLines(x).forEach(b=>L.push(b));
     L.push(x.eta ? 'Expected ' + day(x.eta) : 'No arrival date yet');
     const arr = rows.filter(r=>r.arrived>0), left = rows.filter(r=>r.left>0);
@@ -34497,7 +34669,7 @@ document.addEventListener('click',e=>{
   if(a==='streqdel'){ const n = noteByKey(t.dataset.key); if(n) supportPass(n, p=>post({action:'stockRequestSet', id:n.id, status:'delegated', toPerson:p.email, by:myName()||meLabel(), opId:newOpId()})); return; }
   if(a==='shipdel'){   // b505: hand on watching a batch you sent
     const x = (STATE.shipments||[]).find(s=>s.shipId===t.dataset.id); if(!x) return;
-    const who = x.receiver || locName(x.toLoc || (regionById(x.toRegion)||{}).whLoc || '') || 'the receiver';
+    const who = ctShown(x.receiver, x.receiverPhone) || locName(x.toLoc || (regionById(x.toRegion)||{}).whLoc || '') || 'the receiver';
     supportPass({title:'Delegate these books', text:'Books on the way to ' + who + '. The person you choose watches them until they are received.'},
       async (p, note, keep)=>{ await post({action:'shipDelegate', shipId:x.shipId, toPerson:p.email, note, keep, opId:newOpId()}); await pull().catch(()=>{}); bellBodyDraw(); }, true);
     return; }
@@ -34544,7 +34716,7 @@ document.addEventListener('click',e=>{
   if(a==='mytodoadd'){ myTodoModal(); return; }
   if(a==='belltodoadd'){ if(bellTodoOn()) myTodoModal(null, bellModal); return; }
   if(a==='mytodoedit'){ myTodoModal(t.dataset.id); return; }
-  if(a==='mytodoopen'){ const id = t.dataset.id; MYTODO_OPEN.has(id) ? MYTODO_OPEN.delete(id) : MYTODO_OPEN.add(id); renderBottom(); return; }
+  if(a==='mytodoopen'){ const id = t.dataset.id; MYTODO_OPEN.has(id) ? MYTODO_OPEN.delete(id) : MYTODO_OPEN.add(id); renderBottom(); try{ renderHqMine(); }catch(e){} return; }
   if(a==='mytododone'){ const id = t.dataset.id, x = myTodos().find(y=>y.id===id);
     askSure('Mark “' + ((x||{}).subj||'this') + '” done and take it off your To Do?', 'Done').then(ok=>{ if(ok){ MYTODO_OPEN.delete(id); myTodoSet(myTodos().filter(y=>y.id!==id)); toast('Done'); } }); return; }
   if(a==='pexdrop'){ if(confirm('Take this off your To Do? No expense is recorded.')) pendExpSet(pendExps().filter(y=>y.id!==t.dataset.id)); return; }

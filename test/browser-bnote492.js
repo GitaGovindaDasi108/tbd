@@ -84,26 +84,29 @@ const NOTE = 'On the Rome Festival sales screen the total in ₹1,23,45,678.90 a
     t.push([vp.tag + ': To Build / Built / Deleted (' + tabs.join(' | ') + ')', /^To Build\s*1$/.test(tabs[0]) && tabs[1] === 'Built' && tabs[2] === 'Deleted']);
     t.push([vp.tag + ': an App Improvement already in shows whose it was', await page.evaluate(() => /from an App Improvement by Bhaktivinoda/.test(document.querySelector('[data-bn="bnA"] .nt-meta').textContent))]);
     t.push([vp.tag + ': …its screenshot as a chip', !!(await page.$('[data-bn="bnA"] .nf-chip'))]);
-    const addOff = () => page.$eval('[data-act="bnadd"]', b => b.disabled);
-    t.push([vp.tag + ': Add is off while the box is empty', await addOff()]);
+    // b514: no Add button: what is written saves itself.
+    t.push([vp.tag + ': b514: no Add button, nothing saved while the box is empty', !(await page.$('[data-act="bnadd"]')) && !posted.some(p => p.action === 'buildNoteSave' && p.isNew)]);
     await page.setInputFiles('.bn-new input[type="file"]', [{ name: 'screen1.png', mimeType: 'image/png', buffer: PNG }, { name: 'screen2.png', mimeType: 'image/png', buffer: PNG }]);
     await page.waitForTimeout(1200);
     t.push([vp.tag + ': two screenshots added, shown as chips', await page.$$eval('.bn-new .nf-chips .nf-chip', c => c.length) === 2]);
     await page.fill('#bnNew', (await page.$eval('#bnNew', x => x.value)) + ' ' + NOTE);
-    t.push([vp.tag + ': Add is on with words', !(await addOff())]);
     t.push([vp.tag + ': nothing overflows while writing (' + await over() + ')', !(await over()).length]);
     await page.screenshot({ path: SHOT + '/tbs-b492-write-' + vp.tag + '.png' });
-    await page.click('[data-act="bnadd"]'); await page.waitForTimeout(900);
+    await page.waitForTimeout(2400);
     const add = posted.find(p => p.action === 'buildNoteSave' && p.isNew) || {};
-    t.push([vp.tag + ': sent as a new note with the screenshots', /\[📎n_[a-z0-9]+\].*\[📎n_[a-z0-9]+\].*Please make it fit/.test(add.text || '')]);
-    t.push([vp.tag + ': the box empties and the note is at the top of To Build', await page.$eval('#bnNew', x => x.value) === '' && await page.evaluate(id => (document.querySelector('.bn-list .bn-item') || {}).dataset.bn === id, add.id)]);
+    t.push([vp.tag + ': b514: saved by itself as a new note with the screenshots', /\[📎n_[a-z0-9]+\].*\[📎n_[a-z0-9]+\].*Please make it fit/.test(add.text || '') && /Saved/.test(await page.$eval('[data-bnst]', e => e.textContent))]);
+    t.push([vp.tag + ': b514: the note is at the top of To Build', await page.evaluate(id => (document.querySelector('.bn-list .bn-item') || {}).dataset.bn === id, add.id)]);
+    await page.type('#bnNew', ' Thanks.'); await page.waitForTimeout(2400);
+    t.push([vp.tag + ': b514: more words change the same note, not a new one', posted.filter(p => p.action === 'buildNoteSave' && p.isNew).length === 1 && posted.some(p => p.id === add.id && !p.isNew && /Thanks\.$/.test(p.text || ''))]);
+    await page.click('[data-act="bnnext"]'); await page.waitForTimeout(300);
+    t.push([vp.tag + ': b514: ＋ New note empties the box', await page.$eval('#bnNew', x => x.value) === '']);
     t.push([vp.tag + ': nothing overflows in the list (' + await over() + ')', !(await over()).length]);
     await page.screenshot({ path: SHOT + '/tbs-b492-list-' + vp.tag + '.png' });
     // Edit, mark built, delete, put back.
     await page.click(`[data-bn="${add.id}"] [data-act="bnedit"]`); await page.waitForTimeout(200);
     await page.fill(`textarea[data-bnin="${add.id}"]`, 'Shorter: fit the Rome total');
     t.push([vp.tag + ': nothing overflows while editing (' + await over() + ')', !(await over()).length]);
-    await page.click(`[data-bn="${add.id}"] [data-act="bnsave"]`); await page.waitForTimeout(700);
+    await page.click(`[data-bn="${add.id}"] [data-act="bndone"]`); await page.waitForTimeout(900);
     t.push([vp.tag + ': edited', posted.some(p => p.id === add.id && p.text === 'Shorter: fit the Rome total') && /Shorter/.test(await page.$eval(`[data-bn="${add.id}"] .bn-tx`, e => e.textContent))]);
     await page.click(`[data-bn="${add.id}"] [data-act="bnset"][data-st="built"]`); await page.waitForTimeout(700);
     t.push([vp.tag + ': marked built: gone from To Build', posted.some(p => p.id === add.id && p.status === 'built') && !(await page.$(`[data-bn="${add.id}"]`))]);
@@ -113,6 +116,16 @@ const NOTE = 'On the Rome Festival sales screen the total in ₹1,23,45,678.90 a
     await page.click('[data-bn="bnA"] [data-act="bnset"][data-st="deleted"]'); await page.waitForTimeout(700);
     await page.click('[data-act="bntab"][data-tab="deleted"]'); await page.waitForTimeout(200);
     t.push([vp.tag + ': deleted is kept under Deleted, with Put back', !!(await page.$('[data-bn="bnA"] [data-st="open"]'))]);
+    await page.evaluate(() => bnClose()); await page.waitForTimeout(300);
+    // b514: 📝 beside ? in any window opens Build Notes over it, and the window stays.
+    await page.evaluate(() => peopleModal ? openModal(mHead('Some window') + '<div class="m-body">x</div>') : 0); await page.waitForTimeout(300);
+    const pen = await page.$('#modal h3 .bn-hlp');
+    t.push([vp.tag + ': b514: 📝 in a window\'s heading', !!pen]);
+    if (pen) { await pen.click(); await page.waitForTimeout(600); }
+    t.push([vp.tag + ': b514: Build Notes over it, the window still open', await page.evaluate(() => !!document.getElementById('bnOv') && /Some window/.test(document.querySelector('#modal h3').textContent) && document.getElementById('overlay').classList.contains('show'))]);
+    await page.evaluate(() => bnClose()); await page.waitForTimeout(300);
+    t.push([vp.tag + ': b514: closing Build Notes leaves the window', await page.evaluate(() => !document.getElementById('bnOv') && /Some window/.test(document.querySelector('#modal h3').textContent))]);
+    t.push([vp.tag + ': b514: 📝 at the top of the page too', await page.evaluate(() => { const b = document.getElementById('bnBtn'); return !!b && b.style.display !== 'none'; })]);
     await page.evaluate(() => closeModal());
     // 📝 To Build Notes from the 🔔 App Upgrades card.
     await page.evaluate(() => { NOTES.at = 0; bellModal(); }); await page.waitForTimeout(1500);
