@@ -1201,6 +1201,7 @@ function handle(e) {
         case 'stockRequest':     result = doStockRequest(params, who); break;
         case 'stockRequestSet':  result = doStockRequestSet(params, who); break;
         case 'instDelegate':     result = doInstDelegate(params, who); break;
+        case 'shipDelegate':     result = doShipDelegate(params, who); break;
         case 'supportRequest':   result = doSupportRequest(params, who); break;
         case 'supportSet':       result = doSupportSet(params, who); break;
         case 'supportMsg':       result = doSupportMsg(params, who); break;
@@ -3805,6 +3806,7 @@ function assertAllowed_(who, action, params) {
   // b455: anyone signed in may ask for support, and answer what was asked of them (checked inside).
   if ((action === 'supportRequest' || action === 'supportSet' || action === 'supportMsg') && _meEmail) return;
   if (action === 'instDelegate' && _meEmail) return;   // b468: the contact hands the plan on (checked inside)
+  if (action === 'shipDelegate' && _meEmail) return;   // b505: whoever watches a batch hands it on (checked inside)
   if (who.inventory && !INVENTORY_ACTIONS[action] && !(who.logistics && LOGISTICS_ACTIONS[action]))
     throw new Error(who.invLead ? 'The Regional Inventory Lead role looks after the books only.' : who.logistics ? 'The Logistics role looks after the books only.' : 'The Inventory role looks after the books only.');
   if (who.role === 'admin') {
@@ -4800,6 +4802,7 @@ function shipmentsAll_() {
                receiver: String(x.receiver || ''), receiverPhone: String(x.receiverPhone || ''),
                receiverId: String(x.receiverId || '').toLowerCase(),          // b455: the receiver's sign-in, when picked from the app's people
                sentBy: String(x.sentBy || ''), sentById: String(x.sentById || '').toLowerCase(),
+               monitor: shipMonitor_(x),                                     // b505: who watches it now, once delegated
                boxes: bcList_(x.boxes),
                swb: truthyCell_(x.swb), dropHd: bcList_(x.dropHd),   // b462
                fromAdd: String(x.fromAdd || '') };                     // b494: Not Arrived Yet, from this Add Stock entry
@@ -11919,6 +11922,14 @@ function describe_(action, p, result, moves, who) {
       if (dr.location) locs[String(dr.location)] = 1;
       break;
     }
+    case 'shipDelegate': {
+      var sx = shipmentById_(String(p.shipId || '')) || {}, sm = shipMonitor_(sx) || { notes: [] }, sn = sm.notes[sm.notes.length - 1] || {};
+      d = { text: 'Delegated watching the books sent to ' + (sx.receiver || locLabel_(sx.toLoc || '') || 'the receiver') + ' to ' + (p.toName || 'someone') +
+                  (sn.keep ? ' (still watching it too)' : '') + (sn.note ? ': “' + sn.note.slice(0, 120) + '”' : ''), undo: null };
+      if (sx.toLoc) locs[String(sx.toLoc)] = 1;
+      if (sx.toRegion) regions[String(sx.toRegion)] = 1;
+      break;
+    }
     case 'instSet': {
       var ir = instRows_(p.id)[0] || {};
       d = { text: (p.stopped ? 'Stopped the payment reminders for ' : 'Set the payment plan for ') + (ir.bookId ? bookName_(String(ir.bookId)) : 'a sale') + (ir.name ? ' for ' + ir.name : '') +
@@ -13206,6 +13217,43 @@ function doInstDelegate(p, who) {
   dbUpdate_('_instplans', firstOnly_({ id: pl.id }), { contactId: to, contact: String(p.contact || '').slice(0, 80), passedBy: pb.join(',').slice(0, 500) });
   markDirty_(pl.location);
   return pl.id;
+}
+/* b505 (Gita, 20 Dec 2:02 PM IST): "For tasks I create by doing an operation in the app, I should be able to
+   delegate that task to someone else ... I sent 5 books to Vishal, I should be able to give that to someone
+   else for monitoring." and "allow me to choose. Maybe it's active for both of us." The sender's "You sent
+   stock to …" item can be delegated to anyone who uses the app; the one who delegates chooses whether it
+   stays in their Active too. Kept in one cell of the batch's own row (one row written). Practice first. */
+function shipMonitor_(x) {
+  var m = x && x.monitor && typeof x.monitor === 'object' ? x.monitor : null;
+  if (!m) try { m = JSON.parse(String((x && x.monitor) || '')); } catch (e) { m = null; }
+  if (!m || !Array.isArray(m.ids)) return null;
+  return { ids: m.ids.map(function (e) { return String(e || '').toLowerCase(); }).filter(Boolean),
+           names: (m.names && typeof m.names === 'object') ? m.names : {},
+           passed: (Array.isArray(m.passed) ? m.passed : []).map(function (e) { return String(e || '').toLowerCase(); }).filter(Boolean),
+           notes: Array.isArray(m.notes) ? m.notes.slice(-10) : [] };
+}
+function doShipDelegate(p, who) {
+  var x = shipmentById_(String(p.shipId || p.id || ''));
+  if (!x) throw new Error('That batch is no longer in the app.');
+  if (x.status === 'ARRIVED') throw new Error('Those books have already been received.');
+  var me = String(_meEmail || '').toLowerCase();
+  var m = shipMonitor_(x) || { ids: [String(x.sentById || '').toLowerCase()].filter(Boolean), names: {}, passed: [], notes: [] };
+  if (!m.names[String(x.sentById || '').toLowerCase()] && x.sentBy) m.names[String(x.sentById).toLowerCase()] = String(x.sentBy);
+  if (!(who && who.role === 'admin') && m.ids.indexOf(me) < 0) throw new Error('Only someone watching this batch can delegate it.');
+  var to = String(p.toPerson || '').toLowerCase();
+  if (!to || !/^[^@\s]+@[^@\s]+$/.test(to)) throw new Error('Choose someone who uses the app.');
+  if (m.ids.indexOf(to) >= 0) throw new Error('They are already watching this batch.');
+  var keep = p.keep === true || p.keep === 'true';
+  if (!keep) m.ids = m.ids.filter(function (e) { return e !== me; });
+  m.ids.push(to);
+  m.names[to] = String(p.toName || '').slice(0, 80);
+  if (me && !m.names[me]) m.names[me] = String(_cashBy || '').slice(0, 80);
+  if (!keep && me && m.passed.indexOf(me) < 0) m.passed.push(me);
+  if (keep) m.passed = m.passed.filter(function (e) { return e !== me; });
+  m.notes.push({ by: String(_cashBy || '').slice(0, 60), to: m.names[to], toId: to, note: String(p.note || '').trim().slice(0, 300), at: Date.now(), keep: keep });
+  dbAddCols_('_shipments', ['monitor']);
+  dbUpdate_('_shipments', firstOnly_({ shipId: x.shipId }), { monitor: JSON.stringify(m) });
+  return x.shipId;
 }
 /* Which payment is due on a day: the latest date passed, and what should be left after it. */
 function instStep_(pl, owed, today) {
