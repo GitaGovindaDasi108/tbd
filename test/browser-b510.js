@@ -81,7 +81,7 @@ const SHOT = process.env.SHOT || '/tmp';
     const bar = await page.evaluate(() => ({ seg: !!document.querySelector('#practiceBar [data-act="dev-training"], #practiceBar [data-act="dev-practice"]'), text: ($('#practiceBar')||{}).textContent || '' }));
     t.push([T + 'practice banner has no Practice | Training toggle', !bar.seg && /Practice space/.test(bar.text)]);
     const menu = await page.evaluate(() => { const g = document.querySelector('#sideNav [data-sec="dev"]'); return g ? [...g.querySelectorAll('.sn-item')].map(b=>b.dataset.act + '=' + b.textContent.trim()) : []; });
-    t.push([T + 'App Development lists 🎓 Training and 📇 Saved Contacts (' + menu.join(', ') + ')', menu.includes('dev-training=🎓Training') && menu.includes('ctadmin=📇Saved Contacts') && menu.some(x=>/Leave Practice/.test(x))]);
+    t.push([T + 'App Development lists 🎓 Training and 📇 Saved Contacts (' + menu.join(', ') + ')', menu.includes('dev-training=🎓Training') && menu.includes('ctadmin=📇Saved Contacts') && menu.includes('spacehere=🧪Practice')]);
 
     // 3. Two registries
     await page.evaluate(() => peopleDirLoad()); await page.waitForTimeout(300);
@@ -152,16 +152,25 @@ const SHOT = process.env.SHOT || '/tmp';
       menu: [...document.querySelectorAll('#sideNav [data-sec="dev"] .sn-item')].map(b=>b.dataset.act + '=' + b.textContent.trim()),
       contacts: !!document.querySelector('#sideNav [data-act="ctadmin"]') }));
     t.push([T + 'Training: no toggle, banner says Training (' + tr.title + ')', tr.dev && !tr.bar && /Training/.test(tr.title)]);
-    t.push([T + 'Training: App Development has 🧪 Practice and Leave Training (' + tr.menu.join(', ') + ')', tr.menu.includes('dev-practice=🧪Practice') && tr.menu.some(x=>/Leave Training/.test(x))]);
-    t.push([T + 'Training shows only what is live: no Saved Contacts there', !tr.contacts]);
+    t.push([T + 'Training: App Development has 🧪 Practice and Leave Training (' + tr.menu.join(', ') + ')', tr.menu.includes('dev-practice=🧪Practice') && tr.menu.includes('spacehere=🎓Training')]);
+    t.push([T + 'b512: Saved Contacts is live, so Training has it too', tr.contacts]);
+    const trSeg = await page.evaluate(() => [...document.querySelectorAll('#practiceBar .pb-seg button')].map(b=>b.textContent.trim()));
+    t.push([T + 'b512: Training has Group | Solo (' + trSeg.join(' | ') + ')', trSeg.length === 2 && /Group/.test(trSeg[0]) && /Solo/.test(trSeg[1])]);
     await page.screenshot({ path: SHOT + '/b510-training-' + vp.tag + '.png' });
     t.push([T + 'Training: nothing spills (' + (await over()).join(', ') + ')', !(await over()).length]);
     await page.evaluate(() => { localStorage.removeItem('tbs_dev_training'); });
 
     // live: no Training item yet (practice first), registries as before
     await boot('');
-    const lv = await page.evaluate(() => ({ tr: !!document.querySelector('#sideNav [data-act="dev-training"], #sideNav a[href*="training"]'), ct: !!document.querySelector('#sideNav [data-act="ctadmin"]') }));
-    t.push([T + 'live: no Training item and no Saved Contacts yet (practice first)', !lv.tr && !lv.ct]);
+    const lv = await page.evaluate(() => ({ menu: [...document.querySelectorAll('#sideNav [data-sec="dev"] .sn-item')].map(b=>b.textContent.trim() + '=' + (b.getAttribute('href')||b.dataset.act)),
+      pp: (peopleDirLoad(), 0) }));
+    t.push([T + 'b512 live: App Development has 🧪 Practice, 🎓 Training and 📇 Saved Contacts (' + lv.menu.join(', ') + ')',
+      lv.menu.some(x=>/^🧪Practice=.*\?practice(?!.*training)/.test(x)) && lv.menu.some(x=>/^🎓Training=.*\?practice.*training/.test(x)) && lv.menu.includes('📇Saved Contacts=ctadmin')]);
+    await page.waitForTimeout(400);
+    const lreg = await page.evaluate(() => plSource('ppList'));
+    t.push([T + 'b512 live: delegating offers only people with app access (' + lreg.join(', ') + ')', lreg.join('|') === 'Rocco|Tara Devi']);
+    const lsolo = await page.evaluate(() => !!document.querySelector('.pb-seg'));
+    t.push([T + 'live: no Solo/Group', !lsolo]);
     t.push([T + 'no page errors (' + errors.join(' | ') + ')', !errors.length]);
     await page.close();
   }

@@ -3306,7 +3306,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b510</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b512</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -3574,19 +3574,24 @@ const PRACTICE = /[?&]practice(=|&|$)/.test(location.search);
    Developer in the 🧪 Practice space can switch to 🎓 Training and back. In Training they see exactly what trainees
    see (only what is live); the server treats them as a trainee too (core.js "tr"). Kept on this device until switched
    back. ?practice&training opens it straight away (the link from live, when TRAIN_LINK_LIVE is turned on). */
-const DEV_TRAINING = PRACTICE && (()=>{ try{
-  if(/[?&]training(=|&|$)/.test(location.search)) localStorage.setItem('practice:tbs_dev_training', '1');
-  return localStorage.getItem('practice:tbs_dev_training') === '1'; }catch(e){ return false; } })();
-const TRAIN_LINK_LIVE = false;   // b505: the 🎓 Training link in the live app's menu, for App Developers (practice first)
+/* b512 (Gita, 20 Dec 8:55 PM IST: "Practice = it's own space for app updates. Training = it's own space for users to get
+   familiar with the app without changing live data. ... They are distinct, so the way to get to them is distinct."):
+   Training is its own address (?practice&training), nothing remembered on the device, so 🧪 Practice and 🎓 Training
+   are two places, each with its own App Development item. Everyone else's space is Training (TRAINEE). */
+const DEV_TRAINING = PRACTICE && /[?&]training(=|&|$)/.test(location.search);
+try{ localStorage.removeItem('practice:tbs_dev_training'); }catch(e){}
+// b512: the two spaces keep separate saved screens, so neither flashes the other's (no shadows).
+try{ if(PRACTICE){ const sp = DEV_TRAINING ? 'training' : 'practice'; if(localStorage.getItem('practice:tbs_space') !== sp){
+  Object.keys(localStorage).filter(k=>/^practice:tbs_cache/.test(k)).forEach(k=>localStorage.removeItem(k)); localStorage.setItem('practice:tbs_space', sp); } } }catch(e){}
+const TRAIN_LINK_LIVE = true;   // b512: LIVE (Gita: App Development has 🧪 Practice and 🎓 Training, each its own item)
 const TRAINEE = PRACTICE && (DEV_TRAINING || (()=>{ try{ return !!(JSON.parse(localStorage.getItem('tbs_me') || 'null') || {}).trainee; }catch(e){ return false; } })());
 const PRACTICE_NEW = PRACTICE && !TRAINEE;
 /* b505: switch Practice ⇄ Training (App Developers). */
 function devTrainingSwitch(on){
   if(!PRACTICE || on === DEV_TRAINING) return;
   if(typeof outboxLoad==='function' && outboxLoad().length){ toast('Some saves are still being sent. Try again in a moment.', true); return; }
-  try{ on ? localStorage.setItem('tbs_dev_training', '1') : localStorage.removeItem('tbs_dev_training');
-    localStorage.removeItem(CACHE_KEY); sessionStorage.removeItem('tbs_trainee_reload'); }catch(e){}
-  const q = new URLSearchParams(location.search); q.delete('training');
+  try{ localStorage.removeItem(CACHE_KEY); sessionStorage.removeItem('tbs_trainee_reload'); }catch(e){}
+  const q = new URLSearchParams(location.search); q.delete('training'); if(on) q.set('training', '');
   const qs = q.toString().replace(/practice=1?(&|$)/, 'practice$1').replace(/&$/, '');
   location.href = location.pathname + (qs ? '?' + qs : '') + location.hash;
 }
@@ -3684,7 +3689,9 @@ if(PRACTICE){
    when it goes live (set to PRACTICE). */
 /* b505 (Gita, 20 Dec: "practice doesn't need a solo/group function - only training."): Solo is in 🎓 Training only.
    For now only App Developers who switched to Training get it; live (every trainee) is SOLO_ON = TRAINEE. */
-const SOLO_ON = DEV_TRAINING;
+/* b512 (Gita: "Training requires the solo/group toggle. Practice does not."): everyone in 🎓 Training has Group | Solo;
+   🧪 Practice never does. */
+const SOLO_ON = TRAINEE;
 const SOLO_MODE = SOLO_ON && (()=>{ try{ return localStorage.getItem('tbs_solo') === '1'; }catch(e){ return false; } })();
 // What always goes to the practice server, even in Solo: signing in and out, and fetching the copy itself.
 const SOLO_NET = /^(signIn|signOut|soloCopy)$/;
@@ -9557,7 +9564,8 @@ function snRow(html, key){
   // No numbers on menu items, ever (b258, Gita's rule), until there is a to-do section for them.
   const badge = '';
   // b497: the side menu says Training or Practice, as the space is for this person.
-  const named = key==='practice' ? [spaceIc(), (PRACTICE ? 'Leave ' : '') + spaceName()] : key==='training' && DEV_TRAINING ? ['🧪','Practice'] : SN_ITEMS[key];
+  // b512: an App Developer's App Development has 🧪 Practice and 🎓 Training, always named so.
+  const named = key==='practice' ? (isDev() ? ['🧪','Practice'] : [spaceIc(), (PRACTICE ? 'Leave ' : '') + spaceName()]) : key==='training' ? ['🎓','Training'] : SN_ITEMS[key];
   // b291 (Gita): the menu says how to stop while wording is being edited.
   const text = key==='editwording' && EDIT_WORDING ? 'Turn off Editing Wording' : named ? named[1] : inner.replace(/<[^>]+>/g,'').replace(/\s*\(\d+[^)]*\)\s*$/,'').replace(/^[^\w(]+/, '').trim();
   // A place's own actions get an icon from what they do.
@@ -9635,9 +9643,14 @@ function renderSideNav(fams){
   if(!PRACTICE && isUniv() && ME && !byKey.fincarry) byKey.fincarry = `<button class="btn" data-act="fincarry">📥 Bring Wording &amp; Settings from Practice</button>`;
   /* b510: 🎓 Training, its own item in App Development (no toggle): from 🧪 Practice it opens Training; from Training,
      🧪 Practice takes you back. From the live app only once TRAIN_LINK_LIVE is on (practice first). */
-  if(isDev() && ME && !byKey.training){
-    if(PRACTICE) byKey.training = DEV_TRAINING ? `<button class="btn" data-act="dev-practice">🧪 Practice</button>` : `<button class="btn" data-act="dev-training">🎓 Training</button>`;
-    else if(TRAIN_LINK_LIVE) byKey.training = `<a class="btn" href="${esc(practiceLink(true) + '&training')}" target="_blank" rel="noopener">🎓 Training</a>`;
+  /* b512: two distinct items. From the live app each opens its own space; inside one, the other's item goes there,
+     and your own says you are already in it. */
+  if(isDev() && ME){
+    const here = n => `<button class="btn" data-act="spacehere" data-sp="${n}">${n}</button>`;
+    byKey.practice = !PRACTICE ? `<a class="btn" href="${esc(practiceLink(true))}" target="_blank" rel="noopener">🧪 Practice</a>`
+      : DEV_TRAINING ? `<button class="btn" data-act="dev-practice">🧪 Practice</button>` : here('Practice');
+    if(PRACTICE || TRAIN_LINK_LIVE) byKey.training = !PRACTICE ? `<a class="btn" href="${esc(practiceLink(true) + '&training')}" target="_blank" rel="noopener">🎓 Training</a>`
+      : DEV_TRAINING ? here('Training') : `<button class="btn" data-act="dev-training">🎓 Training</button>`;
   }
   if(ctAdminOn() && !byKey.contacts) byKey.contacts = `<button class="btn" data-act="ctadmin">📇 Saved Contacts</button>`;   // b510
   // b492: Build Notes, App Developers only (practice first).
@@ -26298,7 +26311,7 @@ function contactsOne(S, loginOf){
    keepers), A–Z with a search box, and an App Developer can change a name or number, or remove one from the list.
    The batches and shipments are never rewritten: each correction is one row (ctFix) that wins over what was typed,
    for everyone. People who use the app are not listed: their Profile is always used. ↶ takes a change back. */
-const CT_FIX_ON = PRACTICE_NEW;
+const CT_FIX_ON = true;   // b512: LIVE (Gita, 20 Dec 8:55 PM IST: "Saved contacts did not appear in the app developer menu. Wherever it is, please put it there.")
 const ctAdminOn = () => CT_FIX_ON && CONTACTS_ON && !!ME && isDev();
 function ctFixOf(S, name, phone){
   if(!CT_FIX_ON) return null;
@@ -26476,7 +26489,9 @@ function pdirFind(name){ const k = pdirKey(name); return (k && (PDIR||[]).find(p
    app-registered people can both show up for transfers, couriers, things like this."): the people boxes for
    delegating and asking (ppList) offer only the app's people; the courier, receiver and sub-warehouse boxes (ctList)
    offer the app's people and the typed-in devotees. Practice first. */
-const REG2_ON = PRACTICE_NEW;
+/* b512 (Gita, 20 Dec 8:55 PM IST: "If they're not in the app, they can't be selected for things pertaining to the app."):
+   LIVE, so Delegate, support and local contact never offer a typed-in name such as a courier. */
+const REG2_ON = true;
 const RCV_PL = () => REG2_ON ? 'ctList' : RCV_ON ? 'ppList' : 'ctList';
 function ppDatalist(){
   let dl = document.getElementById('ppList');
@@ -34854,6 +34869,7 @@ document.addEventListener('click',e=>{
   if(a==='placedates'){ datesModal(); return; }
   if(a==='buildnotes'){ buildNotesOpen(); return; }
   if(a==='ctadmin'){ ctAdminOpen(); return; }   // b510
+  if(a==='spacehere'){ toast('You are in ' + t.dataset.sp + ' now. “Leave ' + t.dataset.sp.toLowerCase() + '” on the banner goes back to the live app.'); return; }   // b512
   if(a==='fincarry'){ finCarryModal(); return; }
   if(a==='viewstop'){ viewAsStart(null); return; }
   if(a==='concost'){ costsModal(null, t.dataset.id); return; }
