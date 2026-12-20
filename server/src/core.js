@@ -11,6 +11,7 @@ import * as people from './people.js';
 import { makeExpenses } from './expenses.js';
 import { makeNotify } from './notify.js';
 import { makeWebPush } from './webpush.js';
+import { soloHide } from './solohide.js';
 
 // Where the exchange rates come from (the first source Code.gs tries).
 export const RATES_URL = 'https://open.er-api.com/v6/latest/USD';
@@ -372,6 +373,9 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   /* b492 (Gita, 20 Dec): Build Notes, the App Developers' own list of what to build next. Practice first. */
   const BNOTE_ON = !!practice;
   const regSellOk = () => REGSELL_ON;
+  /* b500: a Solo copy leaves the server with customers' and team members' names, phones and emails swapped for
+     stand-ins (solohide.js), so a phone never holds anyone's contact details. */
+  const SOLO_HIDE = true;
   const AUTO_ACTS = /^(sell|sellMulti|editSale|editBundle|deleteSale|markPaid|markBundlePaid|deliver|deliverPreorder|fulfilRemote|transferMulti|transferBulk|adjustStockBulk|setStockBulk|closeCount|reconSave\w*|reconAnswer|reconFlag|mismatchAnswer|cashHandover\w*|handover\w*|stockRequestSet|receiveShipment|instPay|instSet|undoActivity|undoActivityPart)$/;
   function autoShut(kind, id, season) {
     app.setTrustedWho_({ role: 'admin', name: 'The app', email: '', grant: 'U' });
@@ -516,6 +520,16 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     // The practice space, for those given it (b332).
     if (practice && me && !(await mayPractice(me)))
       return reply({ ok: false, noPractice: true, error: NO_PRACTICE, me: auth.person(me) });
+    // b500: Solo training, a copy for the phone to keep (practice only; read only here, nothing is written).
+    if (action === 'soloCopy') {
+      if (!practice || !me) return reply({ ok: false, error: 'Solo training is in the training space, signed in.' });
+      app.sheetMemoClear_(); app.setSeasonContext_(''); app.flushStockMoves_();
+      const props = kv.allProps();
+      Object.keys(props).forEach(k => { if (/^(dirtyLocs|cfInFlight|shareDirty|CF_|lastRenderError|vapidJwk|liveAccess)/.test(k)) delete props[k]; });
+      const copy = { tables: exportAll(), props, people: auth.peopleRows(), owners: auth.ownerList(),
+        admins: exec('SELECT email, name, addedBy, addedAt FROM admin') };
+      return reply({ ok: true, result: SOLO_HIDE ? soloHide(copy, me) : copy });
+    }
     // View as someone else (practice only, Universal only).
     if (me && p.va && typeof p.va === 'object') me = viewAs(me, p.va);
     LAST_TRAINEE = isTrainee(me);
@@ -1572,5 +1586,24 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   /* The revision number: it changes on every save (Phase 4 sends it to the
      phones the moment it does). */
   function rev() { return Number(app.getRev_()) || 0; }
-  return { answer, request, bridge, relay, auth, warm, refreshFx, rateNow, fxOn, fetchWanted, housekeeping, rev, kv, store, forget, dump, build: CODE_BUILD, web, app };
+  /* b500 (Gita, 20 Dec: "in the training space - have two settings: Solo, Group. This way if someone is training solo
+     they can do whatever they want with data without affecting others."): Solo runs this same server on the phone
+     (solo.js), on its own copy, so it writes nothing to Cloudflare. soloSeed fills that copy once. */
+  function soloSeed(copy, email, token) {
+    importAll(copy.tables || {}, copy.props || {});
+    auth.replacePeople(copy.people || {});
+    kv.setProp('liveOwners', (copy.owners || []).join(','));
+    kv.setProp('practiceSeeded', String(Date.now()));
+    kv.setProp('rev', String(Number((copy.props || {}).rev || 0) + 1));
+    app.sheetMemoClear_(); app.setSeasonContext_(''); app.cacheClear_();
+    (copy.admins || []).forEach(r => exec('INSERT OR REPLACE INTO admin (email, name, addedBy, addedAt) VALUES (?, ?, ?, ?)',
+      String(r.email), String(r.name || ''), String(r.addedBy || ''), Number(r.addedAt) || 0));
+    if (token) soloSession(email, token);
+  }
+  /* The phone's own sign-in, so the page's requests are answered as the person signed in to the practice server. */
+  function soloSession(email, token) {
+    exec('DELETE FROM session WHERE token = ?', String(token));
+    exec('INSERT INTO session (token, email, exp, made) VALUES (?, ?, ?, ?)', String(token), String(email).toLowerCase(), Date.now() + 400 * 864e5, Date.now());
+  }
+  return { soloSeed, soloSession, answer, request, bridge, relay, auth, warm, refreshFx, rateNow, fxOn, fetchWanted, housekeeping, rev, kv, store, forget, dump, build: CODE_BUILD, web, app };
 }
