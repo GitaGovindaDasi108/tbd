@@ -1,4 +1,4 @@
-/* Optional, needs Playwright + Chromium: node test/browser-b505.js
+/* Optional, needs Playwright + Chromium: node test/browser-shipdel505.js
    b505: delegating the "You sent stock to …" item (keep it too, or not). Built on browser-b472's page set-up.
    b470 (Gita, 19 Dec): receipts on a computer have Print and Email (sent by the app), no HSN; Reconcile is only the
    place clicked, and a plain seller sees the money then Notes and finish. */
@@ -131,6 +131,6 @@ const SHOT = process.env.SHOT || '/tmp';
   await browser.close();
   let bad = 0;
   t.forEach(([n, ok]) => { if (!ok) bad++; console.log((ok ? '  ok  ' : '  FAIL ') + n); });
-  console.log(bad ? 'browser-b505: ' + bad + ' FAILED' : 'browser-b505: all ' + t.length + ' passed');
+  console.log(bad ? 'browser-shipdel505: ' + bad + ' FAILED' : 'browser-shipdel505: all ' + t.length + ' passed');
   process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

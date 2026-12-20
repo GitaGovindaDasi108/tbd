@@ -21,7 +21,7 @@ All PRACTICE only (not for trainees; the live server refuses it):
 My pick (easy to change): the window title "Delegate these books".
 Payment plans already had Delegate (since b468), so they were left alone.
 
-Checked: new test/b505.js (15 checks: delegate, keep or not, refusals, ↶, live refuses) and test/browser-b505.js
+Checked: new test/b505.js (15 checks: delegate, keep or not, refusals, ↶, live refuses) and test/browser-shipdel505.js
 (22 checks at 390 px and 1150 px: bell, window, Delegated tab, no overflow, no page errors). node test/run-all.js all clear.
 test/browser-b472.js has the same 8 "Transfer Stock" failures as on main.
 Not tested: on a real phone; no push or email goes to the new person (the "You sent stock" item never had one).
