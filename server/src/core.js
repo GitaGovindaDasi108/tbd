@@ -381,7 +381,18 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   // b472: once its events are closed, the region itself (Gita: "If the app auto-closes a region, there needs to be a way to re-open it").
   function autoShutRegions(rids, season) {
     app.sheetMemoClear_(); app.setSeasonContext_(String(season || ''));
-    (app.autoCloseRegions_([...new Set(rids)]) || []).slice(0, 5).forEach(id => autoShut('region', id, season));
+    const shut = (app.autoCloseRegions_([...new Set(rids)]) || []).slice(0, 5);
+    shut.forEach(id => autoShut('region', id, season));
+    if (shut.length && season) autoShutSeason(season);
+  }
+  /* b499 (Gita, 20 Dec 1:31 PM IST: "Seasons should auto close as well, in practice."): once its regions are closed. */
+  function autoShutSeason(season) {
+    app.sheetMemoClear_(); app.setSeasonContext_(String(season || ''));
+    (app.autoCloseSeasons_([String(season)]) || []).forEach(id => {
+      app.setTrustedWho_({ role: 'admin', name: 'The app', email: '', grant: 'U' });
+      answer({ postData: { contents: JSON.stringify({ action: 'closeSeason', seasonId: id, auto: true, season: id,
+        opId: 'ac' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) }) } });
+    });
   }
   function autoClose(e) {
     let p = {}; try { p = JSON.parse(e.postData.contents || '{}'); } catch (err) { return; }
@@ -401,6 +412,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
         const r = app.autoCloseSweep_() || { events: [], regions: [] };
         r.events.slice(0, 20).forEach(id => autoShut('event', id, x.id));
         autoShutRegions(r.regions, x.id);
+        autoShutSeason(x.id);   // b499: a season whose regions all closed earlier
       } catch (err) { console.log('auto close sweep: ' + err); }
     });
   }

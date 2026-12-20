@@ -2147,11 +2147,7 @@ function doCloseLocation(p) {
   setClosed_(kind, id, closedNow);
   /* b499 (Gita, 20 Dec 1:03 PM IST, practice): "a notification should be sent to the leads of that place when it
      auto-closes ... leads at any level can approve or re-open." Kept in one prop row until a lead answers. */
-  try {
-    var acl = autoClosedAll_();
-    if (p.auto) { acl[id] = { kind: kind, at: closedNow.getTime(), season: String(p.season || activeSeasonId_() || '') }; propSet_(AUTO_CLOSED_KEY, JSON.stringify(acl)); }
-    else if (acl[id]) { delete acl[id]; propSet_(AUTO_CLOSED_KEY, JSON.stringify(acl)); }
-  } catch (e) {}
+  autoClosedNote_(kind, id, !!p.auto, String(p.season || activeSeasonId_() || ''));
   // Closing a region closes everything under it (b291, Gita): its open events close with it, at the same moment.
   if (kind === 'region') regionEventsSet_(id, '', closedNow);
   // A region's dollars stop moving the day it closes.
@@ -2610,27 +2606,53 @@ function doReopenLocation(p) {
   /* b499: a place a person reopened is not closed again by the app's hourly look (practice) until something
      happens there; one prop row, written only here. b499 (Gita, 20 Dec 1:03 PM IST: "If a lead re-opens, the
      location must be manually closed after that."): never closed by the app again. */
-  try {
-    var ro = autoReopened_();
-    ro[id] = Date.now(); if (kind === 'event' && reg && reg.closedAt) ro[rid] = Date.now();
-    var ks = Object.keys(ro).sort(function (a, b) { return ro[b] - ro[a]; }); ks.slice(400).forEach(function (k) { delete ro[k]; });
-    propSet_(AUTO_REOPENED_KEY, JSON.stringify(ro));
-    var acl = autoClosedAll_(), had = false;
-    [id, rid].forEach(function (k) { if (k && acl[k]) { delete acl[k]; had = true; } });
-    if (had) propSet_(AUTO_CLOSED_KEY, JSON.stringify(acl));
-  } catch (e) {}
+  autoReopenedNote_([id].concat(kind === 'event' && reg && reg.closedAt ? [rid] : []).concat(seasonOpened ? [sid] : []));
   if (seasonOpened) { cacheClear_(); markDirtyAll_(); }
   else markDirtyRegions_([rid || (kind === 'event' ? regionOfLoc_(id) : id)]);
 }
 var AUTO_REOPENED_KEY = 'acReopened', AUTO_CLOSED_KEY = 'acClosed';
 function autoReopened_() { try { return JSON.parse(propGet_(AUTO_REOPENED_KEY) || '{}') || {}; } catch (e) { return {}; } }
 function autoClosedAll_() { try { return JSON.parse(propGet_(AUTO_CLOSED_KEY) || '{}') || {}; } catch (e) { return {}; } }
+/* An automatic close is noted for the leads (one prop row); a close by hand clears any note for that place. */
+function autoClosedNote_(kind, id, auto, season) {
+  try {
+    var acl = autoClosedAll_();
+    if (auto) { acl[id] = { kind: kind, at: Date.now(), season: String(season || (kind === 'season' ? id : '')) }; propSet_(AUTO_CLOSED_KEY, JSON.stringify(acl)); }
+    else if (acl[id]) { delete acl[id]; propSet_(AUTO_CLOSED_KEY, JSON.stringify(acl)); }
+  } catch (e) {}
+}
+/* Places a person reopened: never closed by the app again, and their notes go. One prop row (two if a note goes). */
+function autoReopenedNote_(ids) {
+  try {
+    var ro = autoReopened_(), acl = autoClosedAll_(), had = false;
+    ids.forEach(function (k) { if (!k) return; ro[k] = Date.now(); if (acl[k]) { delete acl[k]; had = true; } });
+    Object.keys(ro).sort(function (a, b) { return ro[b] - ro[a]; }).slice(400).forEach(function (k) { delete ro[k]; });
+    propSet_(AUTO_REOPENED_KEY, JSON.stringify(ro));
+    if (had) propSet_(AUTO_CLOSED_KEY, JSON.stringify(acl));
+  } catch (e) {}
+}
+/* b499 (Gita, 20 Dec 1:31 PM IST: "Seasons should auto close as well, in practice."): of the seasons given, the
+   open ones whose every region is closed and that hold no books (Close Season's own two rules), never Global
+   Level, never one a person reopened, and only one that has regions. */
+function autoCloseSeasons_(ids) {
+  var ro = autoReopened_(), out = [];
+  (ids || []).forEach(function (id) {
+    id = String(id || ''); if (!id || id === HQ_ID || ro[id] || out.indexOf(id) >= 0) return;
+    var sn = seasonById_(id); if (!sn || sn.closedAt) return;
+    var regs = allRegionsEverywhere_().filter(function (r) { return r.seasonId === id && String(r.regionId) !== HQ_REGION; });
+    if (!regs.length || regs.some(function (r) { return !r.closedAt; })) return;
+    if (seasonBooksLeft_(regs)) return;
+    out.push(id);
+  });
+  return out;
+}
 /* b499 (Gita, 20 Dec 1:03 PM IST): who hears of an automatic close, and may approve or re-open it.
    "Event auto-closes - event lead and higher. Region auto-closes - regional lead and higher." */
 function autoCloseMine_(who, id, a) {
   who = who || {}; if (!a) return false;
   if (who.role === 'admin') return true;
   if (who.inventory) return false;
+  if (a.kind === 'season') return who.role === 'coordinator' && !!who.seasonLead && String(who.seasonId || '') === String(id);
   if (a.kind === 'region') return who.role === 'coordinator' && whoHasRegion_(who, id);
   if (who.role === 'coordinator') return whoCovers_(who, id);
   return who.role === 'seller' && !!who.eventLead && (who.eventIds || [who.eventId]).indexOf(String(id)) >= 0;
@@ -2640,7 +2662,7 @@ function doAutoCloseAnswer(p, who) {
   var id = String(p.id || ''), acl = autoClosedAll_(), a = acl[id];
   if (!a) throw new Error('That automatic closing has already been answered.');
   if (!autoCloseMine_(who, id, a)) throw new Error('Only the leads of that place can answer this.');
-  if (String(p.answer) === 'reopen') { doReopenLocation({ kind: a.kind, id: id }); return 'reopened'; }
+  if (String(p.answer) === 'reopen') { if (a.kind === 'season') doReopenSeason({ seasonId: id }); else doReopenLocation({ kind: a.kind, id: id }); return 'reopened'; }
   delete acl[id]; propSet_(AUTO_CLOSED_KEY, JSON.stringify(acl));
   return 'approved';
 }
@@ -11984,12 +12006,12 @@ function describe_(action, p, result, moves, who) {
       d = { text: 'Switched on ' + (added.length ? added.map(bookName_).join(', ') : 'titles') + ' for ' + reg(p.regionId),
             undo: added.length ? { type: 'regionBooks', regionId: String(p.regionId), ids: added } : null }; break;
     case 'saveSeason':   d = { text: p.seasonId ? 'Renamed a season to “' + p.name + '”' : 'Created season “' + p.name + '”' }; break;
-    case 'closeSeason':  d = { text: 'Closed season ' + ((seasonById_(p.seasonId) || {}).name || '') + ' — its dollar figures are now fixed at that day’s exchange rates' }; break;
+    case 'closeSeason':  d = { text: 'Closed season ' + ((seasonById_(p.seasonId) || {}).name || '') + (p.auto ? ' automatically (every region closed, no books left)' : '') + ' — its dollar figures are now fixed at that day’s exchange rates' }; break;
     case 'reopenSeason': d = { text: 'Reopened season ' + ((seasonById_(p.seasonId) || {}).name || '') }; break;
     case 'deleteSeason': d = { text: 'Deleted a season' }; break;
     case 'closeLocation':  d = { text: 'Closed ' + (p.kind === 'region' ? reg(p.id) : locLabel_(p.id)) + (p.auto ? ' automatically (no books left, reconciled, nothing left to do)' : '') + (mv ? ' — ' + mv : '') }; break;
     case 'reopenLocation': d = { text: 'Reopened ' + (p.kind === 'region' ? reg(p.id) : locLabel_(p.id)) }; break;
-    case 'autoCloseAnswer': d = { text: (result === 'reopened' ? 'Reopened ' : 'Approved the automatic closing of ') + (regionById_(p.id) ? reg(p.id) : locLabel_(p.id)) }; break;
+    case 'autoCloseAnswer': d = { text: (result === 'reopened' ? 'Reopened ' : 'Approved the automatic closing of ') + (seasonById_(p.id) ? 'season ' + seasonById_(p.id).name : regionById_(p.id) ? reg(p.id) : locLabel_(p.id)) }; break;
     case 'reorder':      d = { text: 'Changed the order of ' + (p.kind === 'event' ? 'events' : p.kind === 'season' ? 'seasons' : 'regions') }; break;
     case 'reorderBooks': d = { text: 'Changed the order of the titles' + (p.regionIds ? ' for the season' : '') }; break;
     case 'setSeasonPrices': d = { text: 'Changed prices for the season' }; break;
@@ -13670,12 +13692,12 @@ function noticesFor_(who, grant, email) {
   /* b499 (practice): a place the app closed by itself, until a lead approves or re-opens it. */
   var acl = autoClosedAll_();
   Object.keys(acl).forEach(function (id) {
-    var a = acl[id] || {}, isR = a.kind === 'region';
-    if (isR ? !regs[id] : !evs[id]) return;
+    var a = acl[id] || {}, isR = a.kind === 'region', isS = a.kind === 'season', sn = isS ? seasonById_(id) : null;
+    if (isS ? !sn : isR ? !regs[id] : !evs[id]) return;
     if (!autoCloseMine_(who, id, a)) return;
-    var nm = isR ? String(regs[id].name || 'The region') : String(evs[id].name || 'The event');
-    add({ key: 'acl:' + id + ':' + (Number(a.at) || 0), group: 'todo', kind: 'autoclosed', loc: isR ? String(regs[id].whLoc || '') : id, at: Number(a.at) || 0,
-          id: id, placeKind: isR ? 'region' : 'event',
+    var nm = isS ? String(sn.name || 'The season') : isR ? String(regs[id].name || 'The region') : String(evs[id].name || 'The event');
+    add({ key: 'acl:' + id + ':' + (Number(a.at) || 0), group: 'todo', kind: 'autoclosed', loc: isS ? '' : isR ? String(regs[id].whLoc || '') : id, at: Number(a.at) || 0,
+          id: id, placeKind: a.kind || 'event', season: isS ? id : '', place: isS ? nm : '',
           text: nm + ' closed by itself: no books, payments, money to reconcile or pre-orders left. Approve or re-open?' });
   });
   // Cash handed to them, to confirm.
@@ -13764,16 +13786,8 @@ function doFulfilRemote(p, who) {
    Only once every region in it is closed and every book has been moved
    somewhere else. From then on its dollar figures use the exchange rates of the
    day it closed (see getRates_), so the tour's result stops moving. */
-function doCloseSeason(p) {
-  var id = String(p.seasonId || '');
-  var season = seasonById_(id);
-  if (!season) throw new Error('That season is no longer listed.');
-  if (season.closedAt) return 'already';
-  var regs = allRegionsEverywhere_().filter(function (r) { return r.seasonId === id; });
-  var open = regs.filter(function (r) { return !r.closedAt; });
-  if (open.length) {
-    throw new Error('Close every region first — still open: ' + open.map(function (r) { return r.name; }).join(', ') + '.');
-  }
+/* Books still on a season's shelves or on their way (Close Season's rule; b499 shares it with the auto close). */
+function seasonBooksLeft_(regs) {
   var map = loadInvMap_(), left = 0;
   regs.forEach(function (r) {
     locsInRegion_(r.regionId).forEach(function (l) { allBooks_().forEach(function (b) { left += getQty_(map, l, b.id); }); });
@@ -13784,6 +13798,19 @@ function doCloseSeason(p) {
       allBooks_().forEach(function (b) { left += getQty_(map, x.shipId, b.id); });
     }
   });
+  return left;
+}
+function doCloseSeason(p) {
+  var id = String(p.seasonId || '');
+  var season = seasonById_(id);
+  if (!season) throw new Error('That season is no longer listed.');
+  if (season.closedAt) return 'already';
+  var regs = allRegionsEverywhere_().filter(function (r) { return r.seasonId === id; });
+  var open = regs.filter(function (r) { return !r.closedAt; });
+  if (open.length) {
+    throw new Error('Close every region first — still open: ' + open.map(function (r) { return r.name; }).join(', ') + '.');
+  }
+  var left = seasonBooksLeft_(regs);
   if (left) throw new Error(plural_(left, 'book') + ' still belong to this season. Move them to another season or region first.');
   // Rates as they are today, frozen with it.
   var ctx = _seasonOverride;
@@ -13792,12 +13819,14 @@ function doCloseSeason(p) {
   try { _fxMemo = null; live = getRates_(); } finally { setSeasonContext_(ctx); }
   dbAddCols_('_seasons', ['seasonId','name','sort','createdAt','closedAt','frozenRates']);
   dbUpdate_('_seasons', { seasonId: id }, { closedAt: new Date(), frozenRates: JSON.stringify(live || {}) });
+  autoClosedNote_('season', id, !!p.auto);   // b499: the Season Lead and higher hear of an automatic close
   cacheClear_(); markDirtyAll_();
   return 'closed';
 }
 function doReopenSeason(p) {
   var id = String(p.seasonId || '');
   dbUpdate_('_seasons', { seasonId: id }, { closedAt: '', frozenRates: '' });
+  autoReopenedNote_([id]);   // b499: reopened by a person: closed by hand only from then on
   cacheClear_(); markDirtyAll_();
 }
 

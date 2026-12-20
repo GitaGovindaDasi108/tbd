@@ -1,4 +1,4 @@
-# b499 — Re-open fully, type-the-name Close, auto-close rules and notices (Gita, 20 Dec 2026, 12:50–1:03 PM IST)
+# b499 — Re-open fully, type-the-name Close, auto-close rules and notices (Gita, 20 Dec 2026, 12:50–1:31 PM IST)
 
 ## Live
 - [ ] **Re-open opens fully.** Re-opening an event also re-opens its region and its season if those are closed
@@ -18,13 +18,14 @@
       to reconcile, no pre-orders to deliver, no open stock requests or cash handovers, and (new) no change still owed back.
 - [ ] **A notice to the leads** when a place closes by itself: event → Event Lead and higher; region → Regional Lead and
       higher (Season Lead, Universal). 🔔 › On your To Do › 🔒 Closed by itself, with **Approve** and **Re-open**.
-- [ ] **Re-opened = closed by hand only from then on**: the app never closes that place by itself again.
+- [ ] **Seasons close by themselves too** (Gita, 1:31 PM IST): once every region in it is closed and no books are left
+      in it (Close Season's own two rules). Never Global Level. The Season Lead and higher get the notice.
+- [ ] **Re-opened = closed by hand only from then on**: the app never closes that place (event, region or season) by itself again.
 
 Checked: node test/run-all.js passes except test/appup483.js's write count, which also fails on main (it flips between 3 and 4).
-New test/reopen499.js (21 checks). Browser: Close windows (event, region) at 390 px and 1150 px, no overflow;
+New test/reopen499.js (28 checks). Browser: Close windows (event, region) at 390 px and 1150 px, no overflow;
 wrong name refused, right name closes; a reopened event in a closed region and season shows up in Transfer Stock
 afterwards; the bell's Closed by itself notice with Approve/Re-open at 390 px and 1150 px, no overflow; Approve clears it.
-Not done: seasons do not close by themselves (never did), so the season-lead notice has nothing to fire on yet.
 Not tested: a real email or phone push for the notice.
 
 Manual: merge the PR (the server redeploys by itself), then hard-refresh live and practice.
