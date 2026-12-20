@@ -114,6 +114,7 @@ header.masthead{
 .nt-jump a{color:#1F5F8B;text-decoration:underline;white-space:nowrap}
 .nt-body > .nt-sec{border:1px solid #E3D6BF;border-radius:12px;padding:10px 10px 6px;background:#FDFAF4}
 .nt-h{font-weight:700;font-size:13px;letter-spacing:.02em;text-transform:uppercase;color:#6B5A44;margin:0 0 6px}
+.nt-h .nt-todoadd{float:right;text-transform:none;letter-spacing:0;margin:-3px 0 0 8px}
 .nt-n{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:#8A7B66;color:#fff;font-size:11px;text-align:center;line-height:18px;margin-left:4px;box-sizing:border-box}
 /* b440 (Gita 17 Dec): a number in a circle says how many; the circle turns blue when some are new. */
 .bell-n.on,.nt-n.on{background:#1F5F8B}
@@ -6352,6 +6353,11 @@ function reqTabsHTML(reqs, fresh, mode){
         <span class="nt-meta">${esc(d.meta)}</span></span></div>`).join('') + passed.map(r=>helpReqItemHTML(r, false, true)).join('') || (loading ? looking : '<div class="cash-empty">You have not delegated anything.</div>');
   return `<div class="nt-tabs" role="tablist">${RQ_TABS.map(([k,l])=>`<button type="button" role="tab" class="nt-tab${tab===k?' on':''}" data-rqtab="${k}" data-rqm="${upg?'upg':help?'help':'req'}" aria-selected="${tab===k}">${esc(l)}${n[k] && k!=='resolved'?' <span class="nt-n">'+n[k]+'</span>':''}</button>`).join('')}</div>${list}`;
 }
+/* b492 (Gita, 20 Dec 9:36 AM IST): "I should be able to add a to-do directly in notifications".
+   A ＋ To Do button on the bell's "On your To Do" heading opens Add a To Do; Add or Cancel comes back
+   to the bell. Practice first (not for trainees). */
+const BELL_TODO_ON = PRACTICE_NEW;
+const bellTodoOn = () => BELL_TODO_ON && mayMyTodo();
 const STREQ_WORDS = {open:'Waiting', sent:'Sent', declined:'Declined', withdrawn:'Withdrawn', done:'Fulfilled', solved:'Solved'};
 function bellBodyDraw(){
   const body = $('#ntBody'); if(!body) return;
@@ -6363,7 +6369,7 @@ function bellBodyDraw(){
   // What was open stays open when the list is drawn again (b435: no twitch).
   const wasOpen = new Set([...body.querySelectorAll('details[open][data-key]')].map(d=>d.dataset.key));
   const y = body.scrollTop;
-  const sec = (title, n, html, empty, isNew) => `<div class="nt-sec"><div class="nt-h">${esc(title)}${n?` <span class="nt-n${isNew?' on':''}">${n}</span>`:''}</div>
+  const sec = (title, n, html, empty, isNew, tail) => `<div class="nt-sec"><div class="nt-h">${esc(title)}${n?` <span class="nt-n${isNew?' on':''}">${n}</span>`:''}${tail||''}</div>
     ${html || `<div class="cash-empty">${esc(empty)}</div>`}</div>`;
   const loading = !NOTES.at && !NOTES.err;
   body.innerHTML = (NOTES.err ? `<div class="err">${esc(NOTES.err)}</div>` : '') + (loading ? '<div class="hint sp-loading"><span class="spin-d"></span> Looking…</div>' :
@@ -6371,7 +6377,8 @@ function bellBodyDraw(){
     + sec('Requests for you', stockRq.length + sentByMe().filter(x=>!x.done).length, reqTabsHTML(stockRq, fresh, 'req'), '', stockRq.some(n=>fresh.has(n.key)))
     + (supportOn() || helpRq.length ? sec('Help', helpRq.length, reqTabsHTML(helpRq, fresh, 'help'), '', helpRq.some(n=>fresh.has(n.key))) : '')
     + ((appUpOn() && isUniv()) || upgRq.length ? sec('App Upgrades', upgRq.length, reqTabsHTML(upgRq, fresh, 'upg'), '', upgRq.some(n=>fresh.has(n.key))) : '')
-    + sec('On your To Do', todo.length, noteTodoHTML(todo, fresh), 'Your To Do is clear.', todo.some(n=>fresh.has(n.key)))
+    + sec('On your To Do', todo.length, noteTodoHTML(todo, fresh), 'Your To Do is clear.', todo.some(n=>fresh.has(n.key)),
+        bellTodoOn() ? '<button type="button" class="btn btn-ghost btn-xs nt-todoadd" data-act="belltodoadd" title="Add something you need to do">＋ To Do</button>' : '')
     + myReqsHTML(fresh))
     // b460 (Gita 17 Dec): "Move notification settings to profile."
     + `<div class="nt-sec nt-mail"><div class="hint">Push and email for requests, your To Do and calls for help: choose them in <button type="button" class="linkish" data-act="notifset">Notifications</button>.</div></div>`;
@@ -12064,7 +12071,7 @@ function myTodoItemHTML(x){
       <button type="button" class="btn btn-primary btn-xs" data-act="mytododone" data-id="${esc(x.id)}" title="Done: take it off your To Do">✓ Done</button></span></div>
     ${open && has ? `<div class="mt-desc">${esc(x.desc)}</div>` : ''}</div>`;
 }
-function myTodoModal(id){
+function myTodoModal(id, back){
   const x = id ? myTodos().find(y=>y.id===id) : null;
   if(id && !x) return;
   openModal(`${mHead(x ? 'Edit To Do' : 'Add a To Do')}
@@ -12073,7 +12080,8 @@ function myTodoModal(id){
       <div class="field"><label>Subject line</label><input id="mtSubj" type="text" maxlength="200" placeholder="e.g. Fix the Croatia prices"></div>
       <div class="field"><label>Description (optional)</label><textarea id="mtDesc" rows="6" maxlength="4000" placeholder="Anything you want to remember about it"></textarea></div>
       <div class="err" id="modalErr"></div></div>
-    <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" id="mtSave">${x ? 'Save changes' : 'Add'}</button></div>`);
+    <div class="m-foot"><button class="btn btn-ghost" id="mtCancel">Cancel</button><button class="btn btn-primary" id="mtSave">${x ? 'Save changes' : 'Add'}</button></div>`);
+  $('#mtCancel').addEventListener('click', ()=>{ closeModal(); if(back) back(); });
   $('#mtSubj').value = x ? x.subj : ''; $('#mtDesc').value = x ? (x.desc||'') : '';
   setTimeout(()=>{ try{ $('#mtSubj').focus(); }catch(e){} }, 50);
   $('#mtSave').addEventListener('click', ()=>{
@@ -12083,7 +12091,7 @@ function myTodoModal(id){
     else { const nid = 'td' + Date.now().toString(36) + Math.random().toString(36).slice(2,5);
       TODO.off.mine = false; todoSave();
       myTodoSet(myTodos().concat([{id:nid, subj, desc, ts:new Date().toISOString()}])); }
-    closeModal(); toast(x ? 'To Do saved' : 'Added to your To Do');
+    closeModal(); toast(x ? 'To Do saved' : 'Added to your To Do'); if(back) back();
   });
 }
 /* ---- Global Level's To Do Summary (b323, practice) ----
@@ -33300,6 +33308,7 @@ document.addEventListener('click',e=>{
   if(a==='pexadd'){ pendExpModal(t.dataset.id); return; }
   if(a==='pexedit'){ pendExpEditModal(t.dataset.id); return; }
   if(a==='mytodoadd'){ myTodoModal(); return; }
+  if(a==='belltodoadd'){ if(bellTodoOn()) myTodoModal(null, bellModal); return; }
   if(a==='mytodoedit'){ myTodoModal(t.dataset.id); return; }
   if(a==='mytodoopen'){ const id = t.dataset.id; MYTODO_OPEN.has(id) ? MYTODO_OPEN.delete(id) : MYTODO_OPEN.add(id); renderBottom(); return; }
   if(a==='mytododone'){ const id = t.dataset.id, x = myTodos().find(y=>y.id===id);
