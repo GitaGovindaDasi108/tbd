@@ -634,8 +634,9 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       if (!owner) return reply({ ok: false, error: 'The app\u2019s owner could not be found.' });
       p.toPerson = owner.email; p.catName = 'App Upgrades';
     }
-    // b494: Not Arrived Yet (an Add Stock entry's copies back in transit) is in the practice app for now.
-    if (action === 'sendShipment' && p.fromAdd && !practice)
+    // b494: Not Arrived Yet (an Add Stock entry's copies back in transit). Live since b496 (Gita, 20 Dec 10:08 AM IST: "Push live.").
+    const NOTARR_ON = true;
+    if (action === 'sendShipment' && p.fromAdd && !practice && !NOTARR_ON)
       return reply({ ok: false, error: 'Not Arrived Yet is in the practice app for now.' });
     // b485: re-opening a solved call for help is in the practice app for now.
     if (action === 'supportSet' && String(p.status || '') === 'open' && !practice)
