@@ -158,6 +158,9 @@ nothing else.
   HQ) as Universal sees it in the app. Leave `season` out for the active one.
 - `{"action":"readOnly","what":"export"}`: every table, the settings, and the
   people with their roles. Never sign-ins or receipt images.
+- `{"action":"readOnly","what":"buildnotes"}` (b492): the App Developers' Build Notes.
+- `{"action":"readOnly","what":"file","id":"n_…"}` (b492): a screenshot named in a Build Note, no other file.
+  For the practice space's notes, `tbs-practice` needs its own `READ_KEY`; then `TBS_URL=https://tbs-practice.gitagovinda.workers.dev/ server/read-live.sh buildnotes`.
 
 The key goes in the request as `"key"`, or as the header
 `Authorization: Bearer <key>`. A wrong or missing key gets "Not allowed."; a

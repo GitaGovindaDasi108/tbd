@@ -369,6 +369,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   /* b486 (Gita, 19 Dec 19:25 IST): the Regional Seller role. Built practice first, then live at once (Gita, 19 Dec
      19:36 IST: "push this role live"). Turning this to !!practice takes it back to practice only. */
   const REGSELL_ON = true;
+  /* b492 (Gita, 20 Dec): Build Notes, the App Developers' own list of what to build next. Practice first. */
+  const BNOTE_ON = !!practice;
   const regSellOk = () => REGSELL_ON;
   const AUTO_ACTS = /^(sell|sellMulti|editSale|editBundle|deleteSale|markPaid|markBundlePaid|deliver|deliverPreorder|fulfilRemote|transferMulti|transferBulk|adjustStockBulk|setStockBulk|closeCount|reconSave\w*|reconAnswer|reconFlag|mismatchAnswer|cashHandover\w*|handover\w*|stockRequestSet|receiveShipment|instPay|instSet|undoActivity|undoActivityPart)$/;
   function autoShut(kind, id, season) {
@@ -480,7 +482,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
         }
         // b472: Practice Only Access, signing in to the real app: sent to the practice space.
         if (r.practiceOnly) return reply({ ok: false, practiceOnly: true, email: r.email,
-          error: 'You have Practice Only Access, so you can use the practice space but not the real app.' });
+          error: 'You have Training Only Access, so you can use the training space but not the real app.' });
         if (r.pending) return reply({ ok: false, pending: true, email: r.email, name: r.name || '',
           error: 'Your request has been sent to the admins. You can come in once one of them approves it.' });
         if (r.declined) return reply({ ok: false, declined: true, email: r.email,
@@ -555,6 +557,13 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       try { const pr = auth.prefsOf(me) || {}, items = notify.forPerson(me);
         app.sheetMemoClear_(); app.setSeasonContext_('');
         return reply({ ok: true, result: { items, mail: pr.mail || '', push: pr.push || '', mine: app.stockReqsMine_(String(me).toLowerCase()).concat(app.supportMine_(String(me).toLowerCase())), lowOff: notify.lowDismissed(me), lowOffMap: (pr.lowOff && typeof pr.lowOff === 'object') ? pr.lowOff : {} } }); }
+      catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
+    }
+    /* b492: Build Notes, read when opened. App Developers only. */
+    if (action === 'buildNotes') {
+      if (!BNOTE_ON) return reply({ ok: false, error: 'Build Notes are in the practice app for now.' });
+      if (!me || !auth.isDev(me)) return reply({ ok: false, error: 'Build Notes are for App Developers only.' });
+      try { app.sheetMemoClear_(); app.setSeasonContext_(''); return reply({ ok: true, result: app.buildNotesAll_() }); }
       catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
     }
     /* b462: Support › Help Requests — every call for help made of me, and every one I made, open or closed. */
@@ -638,9 +647,12 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     const NOTARR_ON = true;
     if (action === 'sendShipment' && p.fromAdd && !practice && !NOTARR_ON)
       return reply({ ok: false, error: 'Not Arrived Yet is in the practice app for now.' });
-    // b485: re-opening a solved call for help is in the practice app for now.
-    if (action === 'supportSet' && String(p.status || '') === 'open' && !practice)
-      return reply({ ok: false, error: 'Re-opening a solved request is in the practice app for now.' });
+    // b492: Build Notes are changed by App Developers only, signed in (never a link).
+    if (action === 'buildNoteSave') {
+      if (!BNOTE_ON) return reply({ ok: false, error: 'Build Notes are in the practice app for now.' });
+      if (linkKey || !me || !auth.isDev(me)) return reply({ ok: false, error: 'Build Notes are for App Developers only.' });
+    }
+    // b485: re-opening a solved call for help; live since b497 (Gita, 20 Dec: "You can push re-open requests live").
     if ((action === 'supportRequest' || (action === 'supportSet' && p.status === 'passed')) && !linkKey) {
       const pick = directory().find(d => d.email === String(p.toPerson || '').toLowerCase());
       if (!pick) return reply({ ok: false, error: 'Choose someone who uses the app.' });
@@ -1410,7 +1422,14 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       if (p.season) q.season = String(p.season);
       return JSON.parse(answer({ postData: { contents: JSON.stringify(q) } }));
     }
-    return { ok: false, error: 'Ask for "export" or "state".' };
+    /* b492: the Build Notes alone, and a screenshot named in one of them, for building what Gita asked. */
+    if (p.what === 'buildnotes') return { ok: true, result: app.buildNotesAll_() };
+    if (p.what === 'file') {
+      const id = String(p.id || '');
+      if (!app.buildNotesAll_().some(n => n.text.indexOf('[\u{1F4CE}' + id + ']') >= 0)) return { ok: false, error: 'Only files in the Build Notes can be read here.' };
+      return { ok: true, result: noteFileGet({ id }) };
+    }
+    return { ok: false, error: 'Ask for "export", "state", "buildnotes" or "file".' };
   }
   async function practiceReset() {
     if (!practice || !liveUrl || !liveSecret) throw new Error('The practice space is not connected to the live app yet (LIVE_URL and LIVE_SECRET).');

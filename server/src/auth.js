@@ -292,7 +292,7 @@ export function makeAuth({ exec, clientId, adminEmails, fetchImpl, now, certsUrl
       if (!EMAIL.test(email)) throw new Error('Enter a full email address, like name@gmail.com.');
       practiceOnly = !!practiceOnly;   // b485: in the practice space too (Gita: "see the 'Practice Only access' in practice")
       if (grantsAll(email).some(g => g.role === role && g.placeId === String(placeId || '') && isPracticeOnly(g) === practiceOnly) || ((role === 'U' || role === 'AD') && isOwner(email)))
-        throw new Error(practiceOnly ? 'They already have that role there in practice.' : 'They already have that role there.');
+        throw new Error(practiceOnly ? 'They already have that role there in training.' : 'They already have that role there.');
       const req = exec('SELECT name FROM access_request WHERE email = ?', email)[0];
       ensurePerson(email, String(name || (req && req.name) || ''), me);
       const id = practiceOnly ? 'gP_' + newId() : role === 'U' ? 'gU_' + email : newId();
