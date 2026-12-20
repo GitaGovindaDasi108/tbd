@@ -341,6 +341,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   const reply = o => JSON.stringify(o);
   async function request(e) {
     VIEW = null; LAST_ACT = ''; LAST_TRAINEE = false;
+    // b502: the one-time repair runs on the first request after this deploy, not an hour later.
+    if (!REOPEN_FIXED) { REOPEN_FIXED = true; try { app.sheetMemoClear_(); app.setSeasonContext_(''); app.reopenParentsFix_(); } catch (err) { console.log('reopenParentsFix_: ' + err); } }
     try {
       const out = await request1(e);
       // b465: stock that went back up turns its dismissed low stock alert back on, at once.
@@ -354,7 +356,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       return out;
     } finally { VIEW = null; }
   }
-  let LAST_ACT = '';
+  let LAST_ACT = '', REOPEN_FIXED = false;
   /* b484 (Gita, 19 Dec 17:49 IST): "Practice-Only Permissions - currently needs to have only what is live in the
      app. It's a space to practice what already exists. I don't want to confuse people." Someone whose every role
      is Practice Only (a trainee) gets, in the practice space, only what the live app has. */
@@ -385,7 +387,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     shut.forEach(id => autoShut('region', id, season));
     if (shut.length && season) autoShutSeason(season);
   }
-  /* b500 (Gita, 20 Dec 1:31 PM IST: "Seasons should auto close as well, in practice."): once its regions are closed. */
+  /* b503 (Gita, 20 Dec 1:31 PM IST: "Seasons should auto close as well, in practice."): once its regions are closed. */
   function autoShutSeason(season) {
     app.sheetMemoClear_(); app.setSeasonContext_(String(season || ''));
     (app.autoCloseSeasons_([String(season)]) || []).forEach(id => {
@@ -1576,6 +1578,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     app.sheetMemoClear_(); app.setSeasonContext_('');
     try { app.purgeOrphans_(); } catch (e) { console.log('purgeOrphans_: ' + e); }
     try { app.backfillRegionRates_(); } catch (e) { console.log('backfillRegionRates_: ' + e); }
+    try { app.reopenParentsFix_(); } catch (e) { console.log('reopenParentsFix_: ' + e); }   // b502, once
     try { app.flushStockMoves_(); } catch (e) {}
     kv.sweepTemp();
     auth.sweep();
