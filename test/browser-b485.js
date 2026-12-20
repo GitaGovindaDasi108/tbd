@@ -81,20 +81,20 @@ const steps = async ({page, vp, t, over, SHOT, WH, R}) => {
   await page.screenshot({ path: SHOT + '/b485-people-' + vp.tag + '.png' });
   t.push([T+'People: nothing spills (' + (await over()).join(', ') + ')', !(await over()).length]);
   await page.evaluate(() => closeModal());
-  if (process.env.LIVE) { t.push([T+'live: no Re-open (stays in practice)', !(await page.evaluate(()=>SUP_REOPEN_ON))]); return; }   // b488: View as and Re-open stay in practice
+  if (process.env.LIVE) { t.push([T+'live: Re-open is live (b497)', await page.evaluate(()=>SUP_REOPEN_ON)]); return; }   // b497: Re-open live; View as stays in practice
   // 6. View as: ↕ Arrange the roles
   await page.evaluate(() => viewAsModal()); await page.waitForTimeout(700);
   await page.click('#vaArrOpen'); await page.waitForTimeout(200);
-  await page.click('.va-arr-row:nth-child(3) [data-vamv="-1"]'); await page.waitForTimeout(200);
-  await page.click('.va-arr-row:nth-child(2) [data-vamv="-1"]'); await page.waitForTimeout(1200);
-  const first = await page.evaluate(()=>document.querySelector('.va-arr-row').dataset.r);
+  // b497: roles move within their own section (the titles stay), so Event Lead goes to the top of Sales.
+  await page.click('.va-arr-row[data-r="EL"] [data-vamv="-1"]'); await page.waitForTimeout(1200);
+  const first = await page.evaluate(()=>document.querySelector('.va-arr-row[data-r="EL"]').closest('.va-arr-grp').querySelector('.va-arr-row').dataset.r);
   await page.screenshot({ path: SHOT + '/b485-viewas-' + vp.tag + '.png' });
   t.push([T+'View as: Arrange: nothing spills (' + (await over()).join(', ') + ')', !(await over()).length]);
   await page.click('#vaArrDone'); await page.waitForTimeout(300);
   await page.click('#vaRoleC .pp-in'); await page.waitForTimeout(300);
-  const shown = await page.evaluate(()=>[...document.querySelectorAll('#vaRoleC .pp-row')].map(r=>r.textContent.trim()).slice(0,3));
-  t.push([T+'View as: the moved role is first in the list (' + first + ' · ' + shown.join(' | ') + ')', first==='EL' && /Event Lead/.test(shown[0])]);
-  t.push([T+'View as: your order was saved once, as your own setting', SAVED.filter(x=>x.key==='vaOrder').length===1 && SAVED[0].value[0]==='EL']);
+  const shown = await page.evaluate(()=>[...document.querySelectorAll('#vaRoleC .pp-row')].map(r=>r.textContent.trim()));
+  t.push([T+'View as: the moved role is first in the list (' + first + ' · ' + shown.join(' | ') + ')', first==='EL' && shown[shown.indexOf('Sales')+1]==='Event Lead']);
+  t.push([T+'View as: your order was saved once, as your own setting', SAVED.filter(x=>x.key==='vaOrder').length===1 && SAVED[0].value.indexOf('EL') < SAVED[0].value.indexOf('RL')]);
   await page.evaluate(() => closeModal());
   // 7. Re-open a solved request
   await page.evaluate(() => helpReqsOpen()); await page.waitForTimeout(700);
