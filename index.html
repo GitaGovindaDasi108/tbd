@@ -810,6 +810,11 @@ svg.qb-chart{width:100%;height:auto;max-width:720px;display:block}
 .sh-top{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
 .sh-route{font-weight:800;font-size:13.5px;color:var(--plum)}
 .sh-count{font-weight:800;font-size:13px;color:#2F6FB5;white-space:nowrap}
+.sh-trk{flex:none;display:inline-flex;align-items:center;gap:5px;font:inherit;font-size:12.5px;font-weight:700;color:#2F6FB5;
+  background:#EEF4FB;border:1px solid #C9DBEF;border-radius:999px;padding:2px 9px;cursor:copy;white-space:nowrap}
+.sh-trk:hover{border-color:#2F6FB5}
+.sh-trk .sh-cp{flex:none;font-size:11px;opacity:.8}
+.sh-trk.copied{background:var(--green-l);border-color:#BFDCC6;color:var(--green)}
 .sh-who{font-size:12.5px;color:var(--ink);margin-top:2px}
 .sh-meta{font-size:11.5px;color:var(--muted);margin-top:2px}
 .sh-tag{background:#E7F0FA;border:1px solid #B9D2EC;color:#2F6FB5;border-radius:999px;
@@ -30440,6 +30445,32 @@ function shipCardsHTML(x, incoming, readOnly){
   if(!XF2_ON || all.length < 2 || !open.length || shipUnassigned(x).length) return shipCardHTML(x, incoming, readOnly);
   return open.map(p=>shipCardHTML(x, incoming, readOnly, p)).join('');
 }
+/* b505 (Gita, 20 Dec: "as the tracking number doesn't get transferred to the website, please have it visible. Instead
+   of saying courier on the one-line summary, it should show the courier name and tracking number. Also, the tracking
+   number should have one of those cool "copy" things immediately when you click it."): the courier is named from its
+   tracking website, and one tap on the number copies it. Live. */
+const COURIERS = [[/indiapost/i,'India Post'], [/dhl/i,'DHL'], [/fedex/i,'FedEx'], [/\bups\.com/i,'UPS'], [/usps/i,'USPS'],
+  [/bluedart/i,'Blue Dart'], [/dtdc/i,'DTDC'], [/delhivery/i,'Delhivery'], [/royalmail/i,'Royal Mail'], [/dpd/i,'DPD'],
+  [/gls-/i,'GLS'], [/inpost/i,'InPost'], [/pocztex|poczta-polska/i,'Poczta Polska'], [/poste\.it/i,'Poste Italiane'],
+  [/aramex/i,'Aramex'], [/ecourier|ekart/i,'Ekart'], [/xpressbees/i,'Xpressbees'], [/canadapost/i,'Canada Post'], [/auspost/i,'Australia Post']];
+function courierName(url){
+  url = String(url||'').trim(); if(!url) return '';
+  const hit = COURIERS.find(([re])=>re.test(url)); if(hit) return hit[1];
+  try{ return new URL(/^https?:/i.test(url) ? url : 'https://' + url).hostname.replace(/^www\./, ''); }catch(e){ return ''; }
+}
+const trkBtnHTML = t => `<button type="button" class="sh-trk no-edit" data-trk="${esc(t)}" title="Copy the tracking number">${esc(t)}<span class="sh-cp" aria-hidden="true">⧉</span></button>`;
+document.addEventListener('click', async e=>{
+  const b = e.target && e.target.closest && e.target.closest('.sh-trk'); if(!b) return;
+  e.preventDefault(); e.stopPropagation();      // the tap copies; it does not open the card
+  const t = b.dataset.trk || '';
+  let ok = false;
+  try{ if(navigator.clipboard){ await navigator.clipboard.writeText(t); ok = true; } }catch(err){}
+  if(!ok){ try{ const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); ok = document.execCommand('copy'); ta.remove(); }catch(err){} }
+  if(!ok){ toast(t); return; }
+  b.classList.add('copied'); const cp = b.querySelector('.sh-cp'); if(cp) cp.textContent = '✓';
+  clearTimeout(b._t); b._t = setTimeout(()=>{ b.classList.remove('copied'); if(cp) cp.textContent = '⧉'; }, 1600);
+  toast('Tracking number copied');
+}, true);
 function shipCardHTML(x, incoming, readOnly, part){
   if(part) return shipPartCardHTML(x, incoming, readOnly, part);
   const books = shipBooks(x);
@@ -30448,9 +30479,10 @@ function shipCardHTML(x, incoming, readOnly, part){
   if(readOnly) incoming = false;
   /* One line (b304, Gita): the name, the phone and how many books; the rest
      under the arrow. */
-  const nm = x.carrier || (x.mode==='shipping' ? 'Courier' : 'A devotee');
+  const nm = x.carrier || (x.mode==='shipping' ? (courierName(x.trackingUrl) || 'Courier') : 'A devotee');
+  const trk = x.mode==='shipping' && String(x.tracking||'').trim();
   return `<details class="sh-card sh-line ${x.status==='PARTIAL'?'part':''}" data-sh="${esc(x.shipId)}"${SH_OPEN.has(x.shipId)?' open':''}>
-    <summary class="sh-sum"><span class="sh-nm">${esc(nm)}</span>${x.phone?`<span class="sh-ph">${waLink(x.phone)}</span>`:''}
+    <summary class="sh-sum"><span class="sh-nm">${esc(nm)}</span>${trk ? trkBtnHTML(trk) : ''}${x.phone?`<span class="sh-ph">${waLink(x.phone)}</span>`:''}
       <span class="sh-count">${shipTotal(x)} book${shipTotal(x)===1?'':'s'}${
         shipSentTotal(x)>shipTotal(x) ? ` <span class="sh-of">of ${shipSentTotal(x)}</span>` : ''}</span><span class="sh-car" aria-hidden="true">▸</span></summary>
     <div class="sh-route sh-in">${esc(shipLabel(x))}</div>
@@ -30915,7 +30947,7 @@ function transitReport(list, pick, part){
   const day = d => new Date(d).toLocaleDateString(LOCALE,{day:'numeric',month:'short'});
   list.filter(x=>pick.has(x.shipId)).forEach(x=>{
     const rows = shipBooks(x), sent = rows.reduce((t,r)=>t+r.sent,0);
-    L.push('', '*' + (x.carrier || (x.mode==='shipping' ? 'Courier' : 'A devotee')) + '*', shipLabel(x).replace(' → ', ' to '));
+    L.push('', '*' + (x.carrier || (x.mode==='shipping' ? (courierName(x.trackingUrl) || 'Courier') : 'A devotee')) + '*', shipLabel(x).replace(' → ', ' to '));   // b505: the courier's name, as on screen
     if(x.phone) L.push(x.phone);
     if(x.mode==='shipping' && x.tracking) L.push('Tracking ' + x.tracking);
     if(x.receiver || x.receiverPhone) L.push('Receiving: ' + [x.receiver, x.receiverPhone].filter(Boolean).join(' '));
