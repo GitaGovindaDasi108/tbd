@@ -38,8 +38,8 @@ const steps = async ({page, vp, t, over}) => {
   } else {
     t.push([T+'live: unchanged until Gita says (' + r.all.join(' | ') + ')', r.all.length === 3]);
   }
-  // b507: in practice the Keep/Use questions became "Which is the correct pairing?" (test/browser-b507.js).
-  if(await page.evaluate(() => CT_PICK_ON)){ t.push([T+'questions on Save: replaced by b507 in practice (see browser-b507.js)', true]); return; }
+  // b508: in practice the Keep/Use questions became "Which is the correct pairing?" (test/browser-b508.js).
+  if(await page.evaluate(() => CT_PICK_ON)){ t.push([T+'questions on Save: replaced by b508 in practice (see browser-b508.js)', true]); return; }
   // In a real window: the receiver boxes of Not Arrived Yet's shape
   await page.evaluate(() => { openModal(`${mHead('Test')}<div class="m-body sp">${rcvHTML('nr')}</div><div class="m-foot"><button class="btn" id="tGo">Save</button></div>`, true); });
   await page.waitForTimeout(300);

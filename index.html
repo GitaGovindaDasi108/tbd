@@ -3291,7 +3291,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b507</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b508</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -15935,7 +15935,7 @@ function loadsModal(loc, counts){
   $('#ldAdd').onclick = () => { read(); const q = {}; shown.forEach(b=>{ const r = total[b.id] - sent(b.id); if(r > 0) q[b.id] = r; });
     loads.push({carrier:'', phone:'', dest:reg.whLoc || (dests[0]||{}).id || '', swName:'', swPhone:'', q}); draw(); };
   $('#ldGo').onclick = async () => {
-    if(await contactCheck($('#ldList'))===false) return;   // b507: Cancel on "Which is the correct pairing?" goes back
+    if(await contactCheck($('#ldList'))===false) return;   // b508: Cancel on "Which is the correct pairing?" goes back
     read();
     const real = loads.filter(L=>Object.values(L.q).some(n=>n>0));
     if(!real.length){ $('#modalErr').textContent = 'Put some books in a batch.'; return; }
@@ -26235,13 +26235,13 @@ function contactsAll(){
    name and each name has one number: the most recently saved pairing wins (a Profile always wins, b484). Nothing
    stored is rewritten; only what is offered and filled in. */
 const CT_ONE_ON = true;   // b506: LIVE (Gita, 20 Dec 2:19 PM IST: "Push live now")
-/* b507 (Gita, 20 Dec 2:21 PM IST): "if this happens again, and there are two numbers with two separate names, please
+/* b508 (Gita, 20 Dec 2:21 PM IST): "if this happens again, and there are two numbers with two separate names, please
    build something where you can choose what is correct. I.e. This phone number is already listed as being associated
    with NAME. Which is the correct pairing? Give options. the newest pairing should not always win. What does always
    win is whatever the user puts in as their phone number and name in they are in the app itself." On Save, a clash
    asks which pairing is right; the answer is saved for everyone (one row) and wins from then on. Someone's own Profile
    in the app always wins, without a question. Cancel goes back to the form. */
-const CT_PICK_ON = PRACTICE_NEW;   // b507: practice first
+const CT_PICK_ON = PRACTICE_NEW;   // b508: practice first
 const ctTs = v => { const t = v && typeof v==='object' ? v.$d : v, n = t ? new Date(t).getTime() : NaN; return isNaN(n) ? Date.now() : n; };
 function contactsOne(S, loginOf){
   const raw = [];
@@ -26251,14 +26251,14 @@ function contactsOne(S, loginOf){
     else raw.push({name, phone, mail:'', ts}); };
   (S.holders||[]).forEach(h=>add(h.name, h.phone, ctTs(h.createdAt)));
   (S.shipments||[]).forEach(x=>{ const t = ctTs(x.createdAt); add(x.carrier, x.phone, t); add(x.receiver, x.receiverPhone, t); });
-  // b507: a pairing someone chose as the right one beats every typed one (only a Profile beats it).
+  // b508: a pairing someone chose as the right one beats every typed one (only a Profile beats it).
   if(CT_PICK_ON) (S.ctPairs||[]).forEach(c=>add(c.n, c.p, 1e15 + (Date.parse(c.t)||0)));
   raw.sort((a,b)=>b.ts - a.ts);
   const names = new Set(), phones = new Set(), out = [];
   // Names with a number first (newest first): a name already given a number, or a number already given a name, is skipped.
   raw.forEach(c=>{ if(!c.phone) return; const k = ctKey(c.name), d = ctDigits(c.phone), pk = d.length >= 7 ? d : '';
     if(names.has(k) || (pk && phones.has(pk))) return; names.add(k); if(pk) phones.add(pk); out.push({name:c.name, phone:c.phone, mail:c.mail}); });
-  // Then names that never had a number (b507: or whose number was chosen as someone else's: listed with none).
+  // Then names that never had a number (b508: or whose number was chosen as someone else's: listed with none).
   raw.forEach(c=>{ const k = ctKey(c.name); if((c.phone && !CT_PICK_ON) || names.has(k)) return; names.add(k); out.push({name:c.name, phone:'', mail:c.mail}); });
   return out;
 }
@@ -26541,7 +26541,7 @@ async function contactCheck(scope){
     }
   }
 }
-/* b507: Save asks which pairing is right when a typed name and number clash with a saved one. Answers false when
+/* b508: Save asks which pairing is right when a typed name and number clash with a saved one. Answers false when
    the person presses Cancel, so the window stays open for them to change it. */
 async function contactCheckPick(scope){
   await peopleDirLoad();
@@ -27517,7 +27517,7 @@ function addStockMultiModal(o){
     } else if(M.page < pages() - 1){
       const d = M.dests[M.page-1];
       if(!d.where) return err('Are the books already at ' + placeLabel(d.place) + ', or not there yet?');
-      if(await contactCheck(body)===false) return;   // b507: Cancel on "Which is the correct pairing?" goes back
+      if(await contactCheck(body)===false) return;   // b508: Cancel on "Which is the correct pairing?" goes back
       if(d.where==='transit' && d.f.courier!=='shipping' && !String(d.f.carrier||'').trim()) return err('Who is bringing them? Enter the devotee’s name.');
     } else return submit();
     M.page++; render(true);
@@ -28163,7 +28163,7 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
 
   $('#spSave').addEventListener('click', async ()=>{
     if(!ctx || !where) return;
-    if(await contactCheck($('#modal .m-body'))===false) return;   // b507: Cancel on "Which is the correct pairing?" goes back
+    if(await contactCheck($('#modal .m-body'))===false) return;   // b508: Cancel on "Which is the correct pairing?" goes back
     const err = m=>{ $('#modalErr').textContent = m; };
     // The printing's cost (b320, practice, Finance): a General expense put on these copies.
     const pc = $('#spBc') && $('#spBc').checked ? {amt:Math.round((Number($('#spBcAmt').value)||0)*100)/100, cur:$('#spBcCur').value.trim().toUpperCase()} : null;
@@ -28577,7 +28577,7 @@ function notArrivedModal(){
   $('#naBody').addEventListener('change', e=>{ if(e.target.id==='naCourier'){ typed.courier = e.target.value; syncCourier(); } });
   $('#naSave').addEventListener('click', async ()=>{
     const e = ctx && cur(); if(!e) return;
-    if(await contactCheck($('#modal .m-body'))===false) return;   // b507: Cancel on "Which is the correct pairing?" goes back
+    if(await contactCheck($('#modal .m-body'))===false) return;   // b508: Cancel on "Which is the correct pairing?" goes back
     const err = m=>{ $('#modalErr').textContent = m; };
     const items = titles(e).map(b=>({bookId:b.id, qty:amount(b.id)})).filter(it=>it.qty>0);
     if(!items.length) return err('Enter how many of at least one title have not arrived.');
@@ -31628,7 +31628,7 @@ function holdersModal(){
 
   const addBtn = $('#hdAdd');
   if(addBtn) addBtn.addEventListener('click',async ()=>{
-    if(await contactCheck(addBtn.closest('.m-body'))===false) return;   // b507: Cancel on "Which is the correct pairing?" goes back
+    if(await contactCheck(addBtn.closest('.m-body'))===false) return;   // b508: Cancel on "Which is the correct pairing?" goes back
     const name=$('#hdName').value.trim();
     if(!name){ $('#modalErr').textContent='Enter a name.'; return; }
     if(await commitSync({action:'saveHolder', regionId:reg.regionId, name,
@@ -32912,7 +32912,7 @@ function transferStockModal(opts){
     if(!ins.length) return err('Enter a quantity for at least one title.');
     // b462: the first screen's Save and Continue opens the couriers and receivers.
     if(XF2_ON && step===1 && travel==='travel' && asksTravel(k)){ keepTyped(); step = 2; drawStep2(); return; }
-    if(await contactCheck($('#xfWrap'))===false) return;   // b507: Cancel on "Which is the correct pairing?" goes back
+    if(await contactCheck($('#xfWrap'))===false) return;   // b508: Cancel on "Which is the correct pairing?" goes back
     keepTyped();
     const v = key => ((document.querySelector(`#xfWrap [data-k="${key}"]`)||{}).value||'').trim();
     const note = v('note');

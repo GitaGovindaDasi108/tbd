@@ -1,5 +1,5 @@
-/* Optional, needs Playwright + Chromium: node test/browser-b507.js   (LIVE=1 for the live app)
-   b507 (Gita, 20 Dec 2026 2:21 PM IST): "This phone number is already listed as being associated with NAME. Which is
+/* Optional, needs Playwright + Chromium: node test/browser-b508.js   (LIVE=1 for the live app)
+   b508 (Gita, 20 Dec 2026 2:21 PM IST): "This phone number is already listed as being associated with NAME. Which is
    the correct pairing? Give options. the newest pairing should not always win. What does always win is whatever the
    user puts in as their phone number and name in they are in the app itself." */
 
@@ -18,7 +18,7 @@ const ONE = true;   // b506: live too since Gita's "Push live now" (20 Dec 2:19 
 const ANMOL = '+91 90000 11168', DANVIR = '+91 92000 22233';
 const steps = async ({page, vp, t, over}) => {
   const T = vp.tag + (PRACTICE ? ' practice' : ' live') + ': ';
-  const shot = n => page.screenshot({ path: SHOT + '/b507-' + n + '-' + vp.tag + '.png' });
+  const shot = n => page.screenshot({ path: SHOT + '/b508-' + n + '-' + vp.tag + '.png' });
   const SAVED = { get length(){ return this.a.length; }, a: [] };
   await page.evaluate(([A, D]) => {
     // the save itself is checked by test/ctpair507.js; here only what it sends, and STATE as it puts it
@@ -121,6 +121,6 @@ const steps = async ({page, vp, t, over}) => {
   await browser.close();
   let bad = 0;
   t.forEach(([n, ok]) => { if (!ok) bad++; console.log((ok ? '  ok  ' : '  FAIL ') + n); });
-  console.log(bad ? 'browser-b507: ' + bad + ' FAILED' : 'browser-b507: all ' + t.length + ' passed');
+  console.log(bad ? 'browser-b508: ' + bad + ' FAILED' : 'browser-b508: all ' + t.length + ' passed');
   process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

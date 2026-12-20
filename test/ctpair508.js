@@ -1,4 +1,4 @@
-/* b507 (Gita, 20 Dec 2:21 PM IST): choose the right contact pairing. One _meta row per choice, in getState for
+/* b508 (Gita, 20 Dec 2:21 PM IST): choose the right contact pairing. One _meta row per choice, in getState for
    everyone, undoable, logged; the same choice again writes nothing; any signed-in role; practice only for now. */
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
@@ -72,6 +72,6 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   console.log = quiet;
   let fails = 0;
   t.forEach(([name, ok]) => { if (!ok) fails++; console.log((ok ? '  ✓ ' : '  ✗ ') + name); });
-  console.log(fails ? fails + ' FAILED' : 'ctpair507: all ' + t.length + ' passed');
+  console.log(fails ? fails + ' FAILED' : 'ctpair508: all ' + t.length + ' passed');
   process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

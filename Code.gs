@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b507';
+var SERVER_BUILD = 'b508';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -3607,7 +3607,7 @@ var SELLER_ACTIONS = {
   stockRequest:1, stockRequestSet:1,
   // Installments and payment reminders on a sale still owed (b455, checked inside).
   instSet:1,
-  // b507: choosing the right contact pairing when a name and number clash (anyone who meets the question).
+  // b508: choosing the right contact pairing when a name and number clash (anyone who meets the question).
   ctPair:1
 };
 var COORD_EXTRA = {
@@ -5686,7 +5686,7 @@ function readState() {
     qrOrder: qrOrderAll_(),
     openStock: openStockAll_(),
     stockMarks: stockMarksAll_(),   // b413
-    ctPairs: ctPairsAll_(),   // b507
+    ctPairs: ctPairsAll_(),   // b508
     payTypes: tourPayTypes_(),
     closeDrafts: closeDrafts_(),
     rates: (function () { var r = getRates_();
@@ -9977,7 +9977,7 @@ function openStockAll_() {
   });
   return out;
 }
-/* Contact pairings (b507, practice; Gita, 20 Dec: "if this happens again, and there are two numbers with two
+/* Contact pairings (b508, practice; Gita, 20 Dec: "if this happens again, and there are two numbers with two
    separate names, please build something where you can choose what is correct. ... the newest pairing should not
    always win."). When a typed name and number clash with a saved contact, the person chooses which pairing is right;
    that choice is one _meta row, "ctPair:<last 8 digits>" = {n, p}, and from then on it beats every typed pairing for
