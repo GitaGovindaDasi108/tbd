@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b500';
+var SERVER_BUILD = 'b501';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1288,6 +1288,7 @@ function handle(e) {
         case 'receiveShipment':  result = doReceiveShipment(params); break;
         case 'returnShipment':   result = doReturnShipment(params); break;
         case 'reopenLocation':   doReopenLocation(params);   break;
+        case 'autoCloseAnswer':  result = doAutoCloseAnswer(params, who); break;   // b499
         case 'saveCloseDraft':   doSaveCloseDraft(params);   break;
         default: throw new Error('Unknown action: ' + action);
       }
@@ -2144,6 +2145,13 @@ function doCloseLocation(p) {
 
   var closedNow = new Date();
   setClosed_(kind, id, closedNow);
+  /* b499 (Gita, 20 Dec 1:03 PM IST, practice): "a notification should be sent to the leads of that place when it
+     auto-closes ... leads at any level can approve or re-open." Kept in one prop row until a lead answers. */
+  try {
+    var acl = autoClosedAll_();
+    if (p.auto) { acl[id] = { kind: kind, at: closedNow.getTime(), season: String(p.season || activeSeasonId_() || '') }; propSet_(AUTO_CLOSED_KEY, JSON.stringify(acl)); }
+    else if (acl[id]) { delete acl[id]; propSet_(AUTO_CLOSED_KEY, JSON.stringify(acl)); }
+  } catch (e) {}
   // Closing a region closes everything under it (b291, Gita): its open events close with it, at the same moment.
   if (kind === 'region') regionEventsSet_(id, '', closedNow);
   // A region's dollars stop moving the day it closes.
@@ -2582,7 +2590,59 @@ function doReopenLocation(p) {
   if (kind === 'region' && dbCols_('_regions').indexOf('frozenRates') >= 0) {
     dbUpdate_('_regions', { regionId: id }, { frozenRates: '' });
   }
-  markDirtyRegions_([kind === 'event' ? regionOfLoc_(id) : id]);
+  /* b499 (Gita, 20 Dec 12:50 PM IST: "when we click "re-open" the event needs to fully re-open. It needs to be
+     available in searches again, and all the interactivity needs to be restored. ... I re-opened two events, but
+     they did not reappear in transfer searches."): The Manor reopened inside the still-closed UK region and the
+     closed Europe Tour '26 season, which hide everything under them. So the places above open too: the region
+     (only its own row; its other events stay closed) and the season. Only rows that were closed are written. */
+  var rid = kind === 'event' ? String((eventById_(id) || {}).regionId || regionOfLoc_(id) || '') : id, seasonOpened = false;
+  var reg = rid ? regionById_(rid) : null;
+  if (kind === 'event' && reg && reg.closedAt) {
+    setClosed_('region', rid, '');
+    if (dbCols_('_regions').indexOf('frozenRates') >= 0) dbUpdate_('_regions', { regionId: rid }, { frozenRates: '' });
+  }
+  var sid = reg ? String(reg.seasonId || '') : '';
+  if (sid) objectsOf_('_seasons').forEach(function (x) {
+    if (String(x.seasonId) !== sid || !x.closedAt) return;
+    var ch = { closedAt: '' }; if (dbCols_('_seasons').indexOf('frozenRates') >= 0) ch.frozenRates = '';
+    dbUpdate_('_seasons', { seasonId: sid }, ch); seasonOpened = true;
+  });
+  /* b499: a place a person reopened is not closed again by the app's hourly look (practice) until something
+     happens there; one prop row, written only here. b499 (Gita, 20 Dec 1:03 PM IST: "If a lead re-opens, the
+     location must be manually closed after that."): never closed by the app again. */
+  try {
+    var ro = autoReopened_();
+    ro[id] = Date.now(); if (kind === 'event' && reg && reg.closedAt) ro[rid] = Date.now();
+    var ks = Object.keys(ro).sort(function (a, b) { return ro[b] - ro[a]; }); ks.slice(400).forEach(function (k) { delete ro[k]; });
+    propSet_(AUTO_REOPENED_KEY, JSON.stringify(ro));
+    var acl = autoClosedAll_(), had = false;
+    [id, rid].forEach(function (k) { if (k && acl[k]) { delete acl[k]; had = true; } });
+    if (had) propSet_(AUTO_CLOSED_KEY, JSON.stringify(acl));
+  } catch (e) {}
+  if (seasonOpened) { cacheClear_(); markDirtyAll_(); }
+  else markDirtyRegions_([rid || (kind === 'event' ? regionOfLoc_(id) : id)]);
+}
+var AUTO_REOPENED_KEY = 'acReopened', AUTO_CLOSED_KEY = 'acClosed';
+function autoReopened_() { try { return JSON.parse(propGet_(AUTO_REOPENED_KEY) || '{}') || {}; } catch (e) { return {}; } }
+function autoClosedAll_() { try { return JSON.parse(propGet_(AUTO_CLOSED_KEY) || '{}') || {}; } catch (e) { return {}; } }
+/* b499 (Gita, 20 Dec 1:03 PM IST): who hears of an automatic close, and may approve or re-open it.
+   "Event auto-closes - event lead and higher. Region auto-closes - regional lead and higher." */
+function autoCloseMine_(who, id, a) {
+  who = who || {}; if (!a) return false;
+  if (who.role === 'admin') return true;
+  if (who.inventory) return false;
+  if (a.kind === 'region') return who.role === 'coordinator' && whoHasRegion_(who, id);
+  if (who.role === 'coordinator') return whoCovers_(who, id);
+  return who.role === 'seller' && !!who.eventLead && (who.eventIds || [who.eventId]).indexOf(String(id)) >= 0;
+}
+/* Approve (the close stands, the notice goes) or Re-open (fully, and never closed by the app again). */
+function doAutoCloseAnswer(p, who) {
+  var id = String(p.id || ''), acl = autoClosedAll_(), a = acl[id];
+  if (!a) throw new Error('That automatic closing has already been answered.');
+  if (!autoCloseMine_(who, id, a)) throw new Error('Only the leads of that place can answer this.');
+  if (String(p.answer) === 'reopen') { doReopenLocation({ kind: a.kind, id: id }); return 'reopened'; }
+  delete acl[id]; propSet_(AUTO_CLOSED_KEY, JSON.stringify(acl));
+  return 'approved';
 }
 
 /* ---- Devotee storage ---- */
@@ -3461,6 +3521,8 @@ var SELLER_ACTIONS = {
   getState:1, ping:1, orgSave:1, giveChange:1,
   // Cash handed from a seller to their Event Lead; who may confirm is checked inside (b223).
   handoverCash:1, handoverAnswer:1,
+  // b499: approve or re-open an automatic closing (the leads of that place; checked inside).
+  autoCloseAnswer:1,
   // b457: a flagged handover marked sorted, and who reconciles a place (checked inside).
   handoverSort:1, reconOwner:1,
   sell:1, sellBundle:1, donate:1,
@@ -10272,15 +10334,21 @@ function eventsToFreeze_(todayIso) {
    waiting, and (if anything was sold there) its money reconciled. */
 function autoCloseFind_(ids) {
   var want = {}; (ids || []).forEach(function (id) { if (id) want[String(id)] = 1; });
-  var evs = objectsOf_('_events').filter(function (e) { return e && want[String(e.eventId)] && !e.closedAt; });
+  var ro0 = autoReopened_();   // b499: reopened by a lead: closed by hand only from then on
+  var evs = objectsOf_('_events').filter(function (e) { return e && want[String(e.eventId)] && !e.closedAt && !ro0[String(e.eventId)]; });
   if (!evs.length) return [];
   var map = loadInvMap_(), rec = reconAll_(), ships = shipmentsAll_(), reqs = stockReqsAll_(), hands = handoversAll_(), sales = tourSales_();
+  var chg = dbHas_('_change') ? objectsOf_('_change') : [];
   return evs.map(function (e) { return String(e.eventId); }).filter(function (id) {
     for (var k in map) if (k.indexOf(id + '||') === 0 && (Number(map[k]) || 0) > 0) return false;
     if (ships.some(function (x) { return x.status !== 'ARRIVED' && x.toLoc === id; })) return false;
     var o = outstandingAt_([id]); if (o.owed || o.undelivered || o.counts || o.recon) return false;
     if (reqs.some(function (r) { return r.status === 'open' && r.location === id; })) return false;
     if (hands.some(function (h) { return h.location === id && (h.status === 'waiting' || (h.flag === 'mismatch' && h.status !== 'declined')); })) return false;
+    /* b499 (Gita, 20 Dec: "only ... when there is NOTHING pending. No books, no payments pending, no money to be
+       reconciled, no pre-orders."): change still owed back from the event is pending too (the app lists it with
+       payments owed and pre-orders). */
+    if (chg.some(function (c) { return String(c.loc) === id && !String(c.returnedAt || ''); })) return false;
     /* b472 (Gita 19 Dec: "Under the new rules for closing events, Madurai should be closed"): payments
        reconciled = nothing owed and no money gap left (above), not a Reconcile count, which older events never had. */
     var sold = sales.some(function (x) { return String(x.location) === id; });
@@ -10296,9 +10364,11 @@ function autoCloseRegions_(regionIds) {
   if (!regs.length) return [];
   var evs = objectsOf_('_events'), map = loadInvMap_(), ships = shipmentsAll_(), reqs = stockReqsAll_(), hands = handoversAll_();
   var holders = dbHas_('_holders') ? objectsOf_('_holders') : [];
+  var ro = autoReopened_();
   return regs.filter(function (r) {
     var rid = String(r.regionId), mine = evs.filter(function (e) { return String(e.regionId) === rid; });
     if (!mine.length || mine.some(function (e) { return !e.closedAt; })) return false;
+    if (ro[rid]) return false;   // b499: reopened by a lead: closed by hand only from then on
     var locs = [String(r.whLoc)].concat(holders.filter(function (h) { return String(h.regionId) === rid; }).map(function (h) { return String(h.holderId); }));
     for (var k in map) if ((Number(map[k]) || 0) > 0 && locs.indexOf(k.split('||')[0]) >= 0) return false;
     if (ships.some(function (x) { return x.status !== 'ARRIVED' && (x.toRegion === rid || x.fromRegion === rid); })) return false;
@@ -10313,7 +10383,8 @@ function autoCloseRegions_(regionIds) {
 function autoCloseSweep_() {
   var sid = activeSeasonId_(), regs = objectsOf_('_regions').filter(function (r) { return r && String(r.seasonId) === String(sid) && !r.closedAt; });
   var rids = {}; regs.forEach(function (r) { rids[String(r.regionId)] = 1; });
-  var evIds = objectsOf_('_events').filter(function (e) { return e && rids[String(e.regionId)] && !e.closedAt; }).map(function (e) { return String(e.eventId); });
+  var ro = autoReopened_();   // b499: reopened by a person: not closed again by the hourly look
+  var evIds = objectsOf_('_events').filter(function (e) { return e && rids[String(e.regionId)] && !e.closedAt && !ro[String(e.eventId)]; }).map(function (e) { return String(e.eventId); });
   return { events: autoCloseFind_(evIds), regions: Object.keys(rids) };
 }
 /* The events an action touched (its places, its moves, the sale it named), to check for closing. */
@@ -11918,6 +11989,7 @@ function describe_(action, p, result, moves, who) {
     case 'deleteSeason': d = { text: 'Deleted a season' }; break;
     case 'closeLocation':  d = { text: 'Closed ' + (p.kind === 'region' ? reg(p.id) : locLabel_(p.id)) + (p.auto ? ' automatically (no books left, reconciled, nothing left to do)' : '') + (mv ? ' — ' + mv : '') }; break;
     case 'reopenLocation': d = { text: 'Reopened ' + (p.kind === 'region' ? reg(p.id) : locLabel_(p.id)) }; break;
+    case 'autoCloseAnswer': d = { text: (result === 'reopened' ? 'Reopened ' : 'Approved the automatic closing of ') + (regionById_(p.id) ? reg(p.id) : locLabel_(p.id)) }; break;
     case 'reorder':      d = { text: 'Changed the order of ' + (p.kind === 'event' ? 'events' : p.kind === 'season' ? 'seasons' : 'regions') }; break;
     case 'reorderBooks': d = { text: 'Changed the order of the titles' + (p.regionIds ? ' for the season' : '') }; break;
     case 'setSeasonPrices': d = { text: 'Changed prices for the season' }; break;
@@ -13594,6 +13666,17 @@ function noticesFor_(who, grant, email) {
     if (!mineR) return;
     add({ key: 'rdy:' + loc + ':' + t, group: 'todo', kind: 'ready', loc: loc, at: t,
           text: 'The books at ' + String(evs[loc].name || 'the event') + ' are ready for the sales team' + (r.by ? ' (' + r.by + ')' : '') + '.' });
+  });
+  /* b499 (practice): a place the app closed by itself, until a lead approves or re-opens it. */
+  var acl = autoClosedAll_();
+  Object.keys(acl).forEach(function (id) {
+    var a = acl[id] || {}, isR = a.kind === 'region';
+    if (isR ? !regs[id] : !evs[id]) return;
+    if (!autoCloseMine_(who, id, a)) return;
+    var nm = isR ? String(regs[id].name || 'The region') : String(evs[id].name || 'The event');
+    add({ key: 'acl:' + id + ':' + (Number(a.at) || 0), group: 'todo', kind: 'autoclosed', loc: isR ? String(regs[id].whLoc || '') : id, at: Number(a.at) || 0,
+          id: id, placeKind: isR ? 'region' : 'event',
+          text: nm + ' closed by itself: no books, payments, money to reconcile or pre-orders left. Approve or re-open?' });
   });
   // Cash handed to them, to confirm.
   if (money && email && dbHas_('_handovers')) objectsOf_('_handovers').forEach(function (h) {
