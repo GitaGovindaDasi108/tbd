@@ -75,6 +75,22 @@ t.push(['region closes by itself: the Regional Lead is told, not an Event Lead',
 const u2 = m.call({ action: 'autoCloseAnswer', season: SA, id: R, answer: 'ok', by: 'x' });
 t.push(['the Regional Lead may approve it', u2.ok]);
 
+// Seasons (practice): close by themselves once every region is closed; the Season Lead and higher hear.
+const SL = { role: 'coordinator', seasonLead: true, seasonId: SA, regionIds: st.regions.map(x => x.regionId) };
+c({ action: 'createRegion', regionId: 'rg_z', whLoc: 'wh_z', name: 'Zagreb', currencies: 'EUR' });
+t.push(['a season with a region still open does not close', m.ev('autoCloseSeasons_(' + JSON.stringify([SA]) + ')').length === 0]);
+m.run("objectsOf_('_inventory').forEach(function(i){ if (Number(i.qty)) dbUpdate_('_inventory', { location: i.location, bookId: i.bookId }, { qty: 0 }); }); cacheClear_();");
+m.run("objectsOf_('_regions').forEach(function(r){ if (String(r.seasonId)===" + JSON.stringify(SA) + " && !r.closedAt) dbUpdate_('_regions', { regionId: r.regionId }, { closedAt: new Date() }); }); cacheClear_();");
+const sc = m.ev('autoCloseSeasons_(' + JSON.stringify([SA]) + ')');
+t.push(['every region closed: the season is finished (' + sc + ')', sc.join() === SA]);
+r = m.call({ action: 'closeSeason', season: SA, seasonId: SA, auto: true });
+t.push(['it closes automatically (' + (r.error || 'ok') + ')', r.ok && !!row('_seasons', 'seasonId', SA).closedAt]);
+t.push(['the Season Lead and Universal are told; a Regional Lead is not', nt(SL).some(n => n.id === SA) && nt({ role: 'admin' }).some(n => n.id === SA) && !nt(RL).some(n => n.id === SA)]);
+r = m.call({ action: 'autoCloseAnswer', season: SA, id: SA, answer: 'reopen' });
+t.push(['Re-open opens the season (' + (r.error || 'ok') + ')', r.ok && !row('_seasons', 'seasonId', SA).closedAt]);
+t.push(['…and the app never closes it again', m.ev('autoCloseSeasons_(' + JSON.stringify([SA]) + ')').length === 0]);
+t.push(['Global Level never closes by itself', m.ev('autoCloseSeasons_(["HQ"])').length === 0]);
+
 let bad = 0;
 t.forEach(([n, ok, why]) => { if (!ok) bad++; console.log((ok ? '  ok  ' : '  FAIL ') + n + (ok || !why ? '' : ' — ' + why)); });
 console.log(bad ? 'reopen499: ' + bad + ' FAILED' : 'reopen499: all ' + t.length + ' passed');

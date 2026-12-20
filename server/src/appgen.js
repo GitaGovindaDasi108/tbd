@@ -5,7 +5,7 @@
 export const GOOGLE = ['Utilities', 'ContentService', 'LockService', 'Session', 'UrlFetchApp', 'SpreadsheetApp',
                 'DriveApp', 'ScriptApp', 'Logger', 'PropertiesService', 'CacheService'];
 // What the server calls in it.
-export const EXPORTS = ['handle', 'autoCloseCands_', 'autoCloseRegions_', 'autoCloseSweep_', 'eventsToFreeze_', 'freezeEventRates_', 'poFeedKey_', 'instNewInfo_', 'instDueOn_', 'instLatest_', 'instRegionOf_', 'doSaveLabel', 'purgeOrphans_', 'backfillRegionRates_', 'reopenParentsFix_', 'bumpRev_', 'cacheClear_', 'getRev_',
+export const EXPORTS = ['handle', 'autoCloseCands_', 'autoCloseRegions_', 'autoCloseSeasons_', 'autoCloseSweep_', 'eventsToFreeze_', 'freezeEventRates_', 'poFeedKey_', 'instNewInfo_', 'instDueOn_', 'instLatest_', 'instRegionOf_', 'doSaveLabel', 'purgeOrphans_', 'backfillRegionRates_', 'reopenParentsFix_', 'bumpRev_', 'cacheClear_', 'getRev_',
                  'sheetMemoClear_', 'setSeasonContext_', 'flushStockMoves_',
                  // (and for the tests, which start from the same sample tour as test/mini.js)
                  'ensureReady', 'markDirtyAll_', 'doCreateRegion', 'dbUpdate_', 'activeSeasonId_', 'objectsOf_',
