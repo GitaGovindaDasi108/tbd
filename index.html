@@ -3276,6 +3276,14 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
 .sb-table tfoot tr.sb-tc td{border-top:1px solid var(--line-d);font-weight:700}
 /* People and roles (b222) */
 .ppl-person{padding:9px 0;border-bottom:1px solid var(--line)}
+/* b514: App Access, one line a person (in Saved Contacts' look) */
+.ppl-line{display:flex;align-items:center;min-width:0}
+.ppl-line .cta-line{flex:1 1 auto}
+.ppl-rl{flex:none;font-size:11px;color:var(--muted);white-space:nowrap;max-width:45%;overflow:hidden;text-overflow:ellipsis}
+.ppl-pen{flex:none;margin-right:8px}
+.ppl-info{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12.5px;color:var(--ink);padding:2px 0 4px;min-width:0}
+.ppl-info > span{overflow-wrap:anywhere;min-width:0}
+.ppl-c .ppl-roles{margin-top:2px}
 .ppl-roles{display:flex;flex-direction:column;gap:4px;margin-top:5px}
 .ppl-role{font-size:13px;display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px}
 .ppl-role.off{opacity:.62}
@@ -5665,6 +5673,30 @@ function pplDetailsEdit(b){
     peopleDo({action:'peopleSetDetails', email:d.email, name, phone, mail}, 'Details saved');
   });
 }
+/* b514 (Gita, 20 Dec, Build Notes: "In the app permissions section, needs to be more compact - just name, role and edit
+   pencil on a single line is fine. Then, drop-down into all information - email address, phone, and then edit button,
+   assign another role button."): App Access lists each person on one line (▸ name, role, ✎), in the look of Saved
+   Contacts' one-line rows; tapping it opens their email, phone, each role (with its ✕ and Training only steps),
+   ✎ Edit and ＋ Assign another role. Practice first. */
+const PPL_COMPACT_ON = PRACTICE_NEW;
+const PPL_OPEN = new Set();
+function pplCompactHTML(p, L, gives, who){
+  const open = PPL_OPEN.has(p.email), edit = NAME_EDIT_ON && L.nameEdit;
+  const roles = [...new Set((p.grants||[]).map(g=>g.roleName).filter(Boolean))];
+  const role = p.owner && !roles.length ? 'App Developer' : roles.length ? roles[0] + (roles.length > 1 ? ' +' + (roles.length - 1) : '') : '';
+  const D = `data-email="${esc(p.email)}" data-name="${esc(p.name||'')}" data-phone="${esc(p.phone||'')}" data-mail="${esc(p.mail||'')}"`;
+  return `<div class="cta-item ppl-c${open ? ' open' : ''}"><div class="ppl-line">
+      <button type="button" class="cta-line" data-ppl="open" data-email="${esc(p.email)}" aria-expanded="${open}"><span class="cta-tw">${open ? '▾' : '▸'}</span><span class="cta-nm">${esc(p.name || p.email)}</span><span class="ppl-rl">${esc(role)}</span></button>
+      ${edit ? `<button type="button" class="cash-mini ppl-pen" data-ppl="rename" ${D} title="Edit this person’s name, WhatsApp number and email">✎</button>` : ''}</div>
+    <div class="cta-det"${open ? '' : ' hidden'}>
+      <div class="ppl-info"><span>${esc(p.mail || p.email)}</span><span>${p.phone ? esc(p.phone) : 'No WhatsApp number'}</span>${p.owner ? '<span class="ppl-tag">App Developer · permanent</span>' : ''}${p.email===ME.email ? '<span class="ppl-tag">you</span>' : ''}</div>
+      <div class="ppl-roles">${(p.grants||[]).map(g=>`<div class="ppl-role${g.active&&g.usable?'':' off'}">${grantLine(g)}
+          ${grantStatus(g)?`<span class="muted-note">— ${esc(grantStatus(g))}</span>`:''}
+          ${g.realable?`<button class="btn btn-ghost btn-xs ppl-real" data-ppl="real" data-id="${esc(g.id)}" data-what="${esc(g.roleName+' · '+g.place)}" data-email="${esc(p.name||p.email)}" title="Make this a real role: they can then use the real app">Let into the real app</button>`:''}
+          ${g.removable?`<button class="ppl-x" data-ppl="remove" data-id="${esc(g.id)}" data-what="${esc(g.roleName+' · '+g.place)}" data-email="${esc(p.email)}" title="Remove this role">✕</button>`:''}</div>`).join('')}</div>
+      ${edit || gives ? `<div class="nt-acts">${edit ? `<button type="button" class="btn btn-ghost btn-xs" data-ppl="rename" ${D}>✎ Edit</button>` : ''}${gives ? `<button type="button" class="btn btn-ghost btn-xs" data-ppl="give" data-email="${esc(p.email)}" data-name="${esc(p.name)}">＋ Assign another role</button>` : ''}</div>` : ''}
+    </div></div>`;
+}
 /* b490 (Gita, 20 Dec: "I need the ability as an app developer to edit people's display names in the App."):
    App Developers get ✎ beside each name in People. Practice first; the server says who may (nameEdit). */
 const NAME_EDIT_ON = PRACTICE_NEW;
@@ -5692,7 +5724,7 @@ function drawPeople(L, keepForm){
          that a batch has gone through the training, they are ready to be let into the real app." */
       return n ? `<div class="ppl-realall"><span class="hint">${n} 🎓 Training only role${n===1?'':'s'}. Once the training is done:</span>
         <button type="button" class="btn btn-primary btn-sm" data-ppl="realall">Let ${n===1?'it':'all '+n} into the real app</button></div>` : ''; })()}
-    ${(L.people||[]).length ? L.people.map(p=>`<div class="ppl-person">
+    ${(L.people||[]).length && PPL_COMPACT_ON ? L.people.map(p=>pplCompactHTML(p, L, gives, who)).join('') : (L.people||[]).length ? L.people.map(p=>`<div class="ppl-person">
         <div class="adm-who">${who(p.name, p.email)}${NAME_EDIT_ON && L.nameEdit?`<button type="button" class="cash-mini ppl-rename" data-ppl="rename" data-email="${esc(p.email)}" data-name="${esc(p.name||'')}" data-phone="${esc(p.phone||'')}" data-mail="${esc(p.mail||'')}" title="Edit this person’s name, WhatsApp number and email">✎</button>`:''}${p.owner?' <span class="ppl-tag">App Developer · permanent</span>':''}${p.email===ME.email?' <span class="ppl-tag">you</span>':''}</div>
         <div class="ppl-roles">${p.grants.map(g=>`<div class="ppl-role${g.active&&g.usable?'':' off'}">${grantLine(g)}
             ${grantStatus(g)?`<span class="muted-note">— ${esc(grantStatus(g))}</span>`:''}
@@ -5748,6 +5780,10 @@ function drawPeople(L, keepForm){
     }
     if(k==='decline') peopleDo({action:'peopleDecline', email:b.dataset.email}, 'Declined');
     if(k==='rename') pplDetailsEdit(b);
+    if(k==='open'){ const it = b.closest('.ppl-c'), det = it && it.querySelector('.cta-det'); if(!det) return;
+      const open = det.hidden; det.hidden = !open; it.classList.toggle('open', open); b.setAttribute('aria-expanded', String(open));
+      const tw = b.querySelector('.cta-tw'); if(tw) tw.textContent = open ? '▾' : '▸';
+      open ? PPL_OPEN.add(b.dataset.email) : PPL_OPEN.delete(b.dataset.email); }
     if(k==='real') askSure('Let ' + b.dataset.email + ' into the real app as “' + b.dataset.what + '”? The role stops being Training only.', 'Let in')
       .then(ok=>{ if(ok) peopleDo({action:'peopleMakeReal', id:b.dataset.id}, 'Now a real role'); });
     if(k==='realall') askSure('Let every Training only role listed here into the real app? Each becomes a real role, at the same place.', 'Let them in')
