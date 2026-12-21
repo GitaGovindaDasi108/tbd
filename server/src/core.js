@@ -110,13 +110,32 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     return 'Gave Universal' + (who ? ' to ' + who : '');
   }
   /* Runs one change, and keeps it for ↶ when anything changed. Never costs the change itself. */
+  /* b519 (Gita, 21 Dec: "If I go and change my name, it saves, and all the registry information attached to it
+     changes."): a new name is also written wherever the person is named in the records (Code.gs renamePerson_),
+     in the same ↶ as the name itself. */
+  const RENAMES = /^(setMyName|peopleSetName|peopleSetDetails)$/;
   function journaled(me, action, p, fn) {
     const onlyPrefs = action === 'setMyPref', other = action === 'peopleSetDetails' ? p.email : '';
     let b = null;
     try { b = jxSnap(me, onlyPrefs, other); } catch (e) { b = null; }
-    const r = fn();
+    const rn = RENAMES.test(action), whoE = String((action === 'setMyName' ? me : p.email) || '').toLowerCase();
+    const was = rn && whoE ? auth.nameOf(whoE) : '';
+    let r, tables = [];
+    if (rn) { app.sheetMemoClear_(); app.setSeasonContext_(''); app.jrnBegin_(); }
+    try {
+      r = fn();
+      if (rn && whoE) {
+        const now = auth.nameOf(whoE);
+        if (now !== was) {
+          app.sheetMemoClear_(); app.setSeasonContext_('');
+          try { app.renamePerson_(whoE, was, now); } catch (e) { console.log('rename: ' + e); }
+          app.cacheClear_(); app.bumpRev_();     // every open app fetches the batches with the new name
+          try { const d = app.jrnDiff_(); tables = d ? JSON.parse(d) : []; } catch (e) { tables = []; }
+        }
+      }
+    } finally { if (rn) try { app.jrnAbort_(); } catch (e) {} }
     if (b) try {
-      const ch = jxDiff(b, jxSnap(me, onlyPrefs, other));
+      const ch = jxDiff(b, jxSnap(me, onlyPrefs, other)).concat(tables);
       if (ch.length) app.jrnRecord_(auth.nameOf(me), p.season, action, ch, jxText(action, p));
     } catch (e) {}
     return r;

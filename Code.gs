@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b518';
+var SERVER_BUILD = 'b519';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -5726,6 +5726,7 @@ function readState() {
     stockMarks: stockMarksAll_(),   // b413
     ctPairs: ctPairsAll_(),   // b508
     ctFixes: ctFixesAll_(),   // b510
+    renames: renamesAll_().map(function (x) { return { f: x.f, t: x.t, at: x.at }; }),   // b519: names changed in the last 30 days, for the notifications
     payTypes: tourPayTypes_(),
     closeDrafts: closeDrafts_(),
     rates: (function () { var r = getRates_();
@@ -10064,6 +10065,118 @@ function doCtFix(p) {
   try { var o = JSON.parse(old || '{}'); if (o && o.fn === fn && o.fp === fp && o.n === (hide ? '' : name) && o.p === (hide ? '' : phone) && !!o.h === hide) return 'same'; } catch (e) {}
   setMeta_(key, JSON.stringify({ fn: fn, fp: fp, n: hide ? '' : name, p: hide ? '' : phone, h: hide, t: new Date().toISOString() }));
   markDirtyAll_();
+}
+/* A person's new name, everywhere it is attached (b519, Gita, 21 Dec: "If I go and change my name, it saves, and
+   all the registry information attached to it changes. If I am marked as being a courier or receiver, it also
+   changes this information on the card AND notifies anyone who has a notification currently active with my name
+   on."). Called by the server when someone saves a new name in Profile (or an App Developer changes it in App
+   Access), inside the same ↶ as the name itself. Rewritten: the name beside their sign-in wherever the app keeps
+   both (batches sent or received, delegations, sales, expenses, cash handovers, stock requests, calls for help),
+   and the old name where it was typed by hand as a courier, a receiver or a sub-warehouse keeper (Saved Contacts
+   read from those, and their pairings and corrections follow). Only the rows that change are written. The
+   Activity Log keeps the names as they were. One _meta row, "rn:<email>" = {f, t, at}, remembers the change for
+   30 days, so their active notifications can say so. */
+var RENAME_DAYS_ = 30;
+function renameKey_(t) {
+  var s = String(t || '');
+  try { s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (e) {}
+  return s.toLowerCase().replace(/[-\u2010\u2013\u2014_.,'\u2019]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+function renamesAll_() {
+  var out = [], since = Date.now() - RENAME_DAYS_ * 864e5;
+  objectsOf_('_meta').forEach(function (r) {
+    var k = String(r.key || ''); if (k.indexOf('rn:') !== 0) return;
+    var v; try { v = JSON.parse(String(r.value || '')); } catch (e) { return; }
+    if (v && v.f && v.t && (Number(v.at) || 0) >= since && renameKey_(v.f) !== renameKey_(v.t))
+      out.push({ e: k.slice(3), f: String(v.f), t: String(v.t), at: Number(v.at) || 0 });
+  });
+  return out;
+}
+function renamePerson_(email, from, to) {
+  email = String(email || '').toLowerCase();
+  from = String(from || '').replace(/\s+/g, ' ').trim(); to = String(to || '').replace(/\s+/g, ' ').trim();
+  var F = renameKey_(from);
+  if (!email || !F || !to || F === renameKey_(to)) return 0;
+  var was = function (x) { return renameKey_(x) === F; };
+  var mine = function (id) { return String(id || '').toLowerCase() === email; };
+  var json = function (v) { if (v && typeof v === 'object') return v; try { return JSON.parse(String(v || '')); } catch (e) { return null; } };
+  var n = 0;
+  var upd = function (t, fieldsOf) {
+    if (!dbHas_(t)) return;
+    var cols = dbCols_(t);
+    var want = function (o) { var f = fieldsOf(o) || {}, c = {}; Object.keys(f).forEach(function (k) { if (cols.indexOf(k) >= 0 && String(o[k] == null ? '' : o[k]) !== String(f[k])) c[k] = f[k]; }); return c; };
+    n += dbUpdate_(t, function (o) { return Object.keys(want(o)).length > 0; }, want);
+  };
+  // Batches: who sent it, who receives it (by sign-in, or by the name typed before they joined), the courier,
+  // each courier's part and its receiver, and the names of those watching it.
+  upd('_shipments', function (o) {
+    var f = {};
+    if (mine(o.sentById) || (!o.sentById && was(o.sentBy))) { if (o.sentBy) f.sentBy = to; }
+    if (mine(o.receiverId) || (!o.receiverId && was(o.receiver))) { if (o.receiver) f.receiver = to; }
+    if (was(o.carrier)) f.carrier = to;
+    var parts = json(o.parts);
+    if (Array.isArray(parts)) {
+      var ch = false;
+      parts.forEach(function (x) {
+        if (!x) return;
+        if (was(x.carrier)) { x.carrier = to; ch = true; }
+        if (x.receiver && (mine(x.receiverId) || (!x.receiverId && was(x.receiver)))) { x.receiver = to; ch = true; }
+      });
+      if (ch) f.parts = JSON.stringify(parts);
+    }
+    var m = json(o.monitor);
+    if (m && typeof m === 'object') {
+      var mc = false;
+      if (m.names && m.names[email] && m.names[email] !== to) { m.names[email] = to; mc = true; }
+      (Array.isArray(m.notes) ? m.notes : []).forEach(function (x) {
+        if (!x) return;
+        if (mine(x.toId) && x.to !== to) { x.to = to; mc = true; }
+        if (was(x.by)) { x.by = to; mc = true; }
+      });
+      if (mc) f.monitor = JSON.stringify(m);
+    }
+    return f;
+  });
+  // Sub-warehouses kept by them (named for the keeper).
+  upd('_holders', function (o) { return was(o.name) ? { name: to } : null; });
+  upd('_sales', function (o) { return mine(o.soldById) && o.soldBy ? { soldBy: to } : null; });
+  upd('_expenses', function (o) {
+    var f = {};
+    if (mine(o.byEmail) && o.byName) f.byName = to;
+    if (mine(o.forEmail) && o.forName) f.forName = to;
+    return f;
+  });
+  upd('_handovers', function (o) {
+    var f = {};
+    if (mine(o.fromId) && o.fromName) f.fromName = to;
+    if (mine(o.toId) && o.toName) f.toName = to;
+    return f;
+  });
+  upd('_stockreqs', function (o) {
+    var f = {};
+    if (mine(o.byId) && o.by) f.by = to;
+    if (mine(o.toPerson) && o.toName) f.toName = to;
+    return f;
+  });
+  upd('_support', function (o) {
+    var f = {};
+    if (mine(o.byId) && o.by) f.by = to;
+    if (mine(o.toPerson) && o.toName) f.toName = to;
+    return f;
+  });
+  // Saved Contacts: a pairing chosen for them, and a contact merged into their profile, follow the new name.
+  objectsOf_('_meta').forEach(function (r) {
+    var k = String(r.key || '');
+    if (k.indexOf('ctPair:') !== 0 && k.indexOf('ctFix:') !== 0) return;
+    var v = json(r.value); if (!v || !v.n || !was(v.n)) return;
+    v.n = to; setMeta_(k, JSON.stringify(v)); n++;
+  });
+  // Remembered for their notifications; renamed again within the 30 days, the oldest name is kept.
+  var key = 'rn:' + email, old = json(getMeta_(key, ''));
+  var keepOld = old && old.f && (Number(old.at) || 0) >= Date.now() - RENAME_DAYS_ * 864e5;
+  setMeta_(key, JSON.stringify({ f: keepOld ? String(old.f) : from, t: to, at: Date.now() }));
+  if (n) markDirtyAll_();
+  return n;
 }
 /* Stock Markers (b413, practice; Gita, 13 Dec: "Set opening stock should be 'Set Stock Marker'. I
    should be able to set multiple markers and name them. Opening stock for Delhi, Stock for Delhi
