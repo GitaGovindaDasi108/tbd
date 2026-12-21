@@ -106,6 +106,12 @@
       const e = eng; e.srv.fetchWanted().then(() => { if (e.changed) return save(e); }).catch(() => {});
       return out;
     },
+    /* b526: the setup an App Developer pushed from Training Group, into this copy. */
+    async apply(setup, o) {
+      if (!eng || eng.key !== 'solo:' + o.who.email) { starting = starting || start(o); try { eng = await starting; } finally { starting = null; } }
+      eng.srv.soloApply(setup); eng.info = Object.assign({}, eng.info, { setupAt: setup.at });
+      await save(eng);
+    },
     info() { return eng ? eng.info : null; },
     async has(email) { try { return !!(await idbGet('solo:' + email)); } catch (e) { return false; } },
     async keptInfo(email) { try { const k = await idbGet('solo:' + email); return k ? k.info : null; } catch (e) { return null; } },

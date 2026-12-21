@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b525';
+var SERVER_BUILD = 'b527';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -13763,7 +13763,9 @@ var BUILT_BY_CLAUDE_ = {
     'bnmxwuoagrfmj6', 'bnmxwum2mwaukk', 'bnmxwuk90ahdne'],
   b524: ['bnmxx0tz4t93ke', 'bnmxx0rqkawuxu', 'bnmxx0pidj9b8v', 'bnmxx0nssb3lzp', 'bnmxx0kpvtiuk6', 'bnmxx0hjas5pib', 'bnmxx0h674ryb8',
     'bnmxx0ea9a7qy8', 'bnmxx0cv1em8sy', 'bnmxx0arvbg4w0', 'bnmxx07fzji9fj', 'bnmxx017jbm8tf', 'bnmxwzuw94ma7i', 'bnmxwztfskc35h'],
-  b525: ['bnmxwzwsaabev9', 'bnmxwzw2iceo72']
+  b525: ['bnmxwzwsaabev9', 'bnmxwzw2iceo72'],
+  b526: ['bnmxx05cpdpcv6'],
+  b527: ['bnmxxdag6e3tzv','bnmxxd4681uyfe','bnmxxcy8dnt171','bnmxxcvplrwn88','bnmxxcut7cfozh','bnmxxct9m7g027','bnmxxcqr4xk7dp','bnmxxch56pv9ij']
 };
 /** The builds whose notes are not yet moved (done: the builds already moved); returns the builds now done. */
 function buildNotesMarkBuilt_(done) {

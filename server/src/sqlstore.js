@@ -229,6 +229,26 @@ export function makeSqlStore(exec) {
     return { tables: Object.keys(want).length, rows };
   }
 
-  return { store, kv, dump, forget, exportAll, importAll };
+  /* b526: some tables only, both ways (Training's "Push my settings" into the Solo copies). A table named in
+     importSome is replaced, written only where it differs; the others are left alone. */
+  function exportSome(names) {
+    const out = {};
+    (names || []).forEach(name => {
+      if (!exec('SELECT 1 AS x FROM tbl WHERE name = ?', name).length) return;
+      const tb = load(name);
+      out[name] = { cols: tb.cols.slice(), rows: tb.rows.map(r => JSON.parse(encRow(r))) };
+    });
+    return out;
+  }
+  function importSome(tables) {
+    mem.clear(); memSize = 0; forget();
+    Object.keys(tables || {}).forEach(name => {
+      const t = tables[name];
+      writeTable(name, t.cols, (t.rows || []).map(r => encRow(pad(r.map(dec), t.cols.length))));
+    });
+    forget();
+  }
+
+  return { store, kv, dump, forget, exportAll, importAll, exportSome, importSome };
 }
 

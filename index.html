@@ -2520,6 +2520,15 @@ body.mo-dragging, body.mo-dragging *{cursor:grabbing !important}
 .va-pick .va-role{flex:0 1 160px;min-width:130px}.va-pick .va-place{flex:1 1 200px;min-width:0}.va-pick .pp{width:100%}
 .va-pick .pp-in,#vaQ{padding:10px 11px;border:1.5px solid var(--line-d);border-radius:9px;background:#fff;color:var(--ink);font-size:14px;box-sizing:border-box;width:100%}
 .va-pick .pp-in:focus,#vaQ:focus{outline:none;border-color:var(--saffron)}
+/* b527: Role and Location, each with its title over it (practice, html.bn6) */
+.va-pick6{align-items:flex-end;margin-top:6px}
+.va-pick6 .field{margin:0}
+.va-pick6 .field > label{display:flex;align-items:center;gap:8px;min-height:22px}
+.va-pick6 .va-role{flex:0 1 170px}
+.va-pick6 .va-place{flex:1 1 150px}
+@media (max-width:560px){ .va-pick6 .va-role{flex:1 1 100%} }
+.va-pick6 .va-every{padding:10px 0}
+.va-pick6 #vaGo{margin-bottom:3px}
 .pp .pp-row.pp-off{cursor:default}.pp .pp-row.pp-off:hover{background:none}
 .va-list{display:flex;flex-direction:column;gap:6px;max-height:46vh;overflow-y:auto;margin-top:8px}
 .va-person{text-align:left;border:1px solid var(--line-d,#ddd);border-radius:10px;padding:8px 10px;background:var(--cream,#fff);cursor:pointer}
@@ -2611,7 +2620,7 @@ body.sn-open .sn-item.sn-helpreq{padding-left:22px}
 .sr-h{margin:12px 0 6px}.sr-sub{margin:12px 0 4px;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
 .xf-c1 .lg-title,.xf-cp .lg-title{margin-bottom:4px;font-size:11px;font-weight:700;color:var(--saffron-d);text-transform:uppercase;letter-spacing:.5px}.xf-same{margin:4px 0 2px}.xf-cprcv{margin-top:6px}.xf-cp .cp-top{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .xf-cp .cp-nm{flex:1 1 140px;min-width:0}.xf-cp .cp-ph{flex:1 1 110px;min-width:0}
-.xf-cp .sq-list{margin-top:6px}.xf-cprest .err-t{color:var(--red,#b3261e)}
+.xf-cp .sq-list{margin-top:6px}.xf-cprest .err-t{color:var(--clay)}
 .sup-other{margin-top:6px}.sup-other input{width:100%;box-sizing:border-box}
 .sc-row{display:flex;flex-direction:column;gap:6px}
 .modal .m-body{padding:16px 18px;display:flex;flex-direction:column;gap:12px;overflow:auto;flex:1 1 auto;min-height:0}
@@ -2835,6 +2844,20 @@ html.bn3 .field .pl-pp > .pp-in{min-height:0;padding:10px 11px;line-height:norma
 .md-dn{font-weight:600;margin:0 0 6px;overflow-wrap:anywhere}
 .md-sum{font-size:12.5px;color:var(--muted);margin:0 0 10px;overflow-wrap:anywhere}
 .md-how{font-size:12.5px;color:var(--ink);overflow-wrap:anywhere;margin:0 0 2px}
+/* b527: a number over its most, flagged where it was typed (practice, html.bn6). */
+html.bn6 input.num-over{border-color:var(--clay)!important;background:var(--clay-l);color:var(--clay)}
+html.bn6 input.num-flash{animation:numFlash .45s ease}
+@keyframes numFlash{0%,100%{transform:translateX(0)}20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(3px)}}
+.num-tip{position:fixed;z-index:10060;background:var(--clay);color:#fff;font:600 12px/1.3 'Inter',sans-serif;padding:5px 9px;border-radius:8px;
+  box-shadow:0 2px 8px rgba(0,0,0,.18);pointer-events:none;max-width:min(260px,90vw);white-space:normal}
+.num-tip::before{content:'';position:absolute;top:-5px;left:50%;margin-left:-5px;border:5px solid transparent;border-top:0;border-bottom-color:var(--clay)}
+/* b527 (Gita: "Make the language box smaller so that we can see the number of copies at a place", "we need this to just look
+   even", "Need space between book count and next title, maybe actually need a dividing line there"). */
+html.bn6 .sp.cmp.md .ln-pick > select.md-lang, html.bn6 .sp.cmp.md .ln-pick > .pp:has(+ select.md-lang){flex:0 0 108px}
+html.bn6 .sp.cmp.md .ln-pick > select.md-src, html.bn6 .sp.cmp.md .ln-pick > .pp:has(+ select.md-src){flex:1.6 1 0}
+html.bn6 .md-tot[data-tot]{padding-bottom:10px;border-bottom:1px solid var(--line);margin-bottom:12px}
+@media (max-width:560px){ html.bn6 .sp.cmp.md .ln-pick > select.md-lang, html.bn6 .sp.cmp.md .ln-pick > .pp:has(+ select.md-lang){flex:0 0 96px}
+  html.bn6 .sp.cmp.md .ln-pick > select.md-src, html.bn6 .sp.cmp.md .ln-pick > .pp:has(+ select.md-src){flex:1 1 100%} }
 .md-max{font-size:11.5px;color:var(--muted);white-space:nowrap;align-self:center}   /* b521: transfers, what is left on From's shelf */
 .ln-pick .md-src{flex:1 1 200px;max-width:100%}
 .sp.cmp .ln-pick > select.md-src{flex:1.4 1 0}
@@ -3313,6 +3336,19 @@ html.bn5 .list-view .inv-grid > .book .bk-more .sw-who:not([hidden]){flex-basis:
   html.bn5 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{display:inline;margin:0}
 }
 
+/* b527 (Gita, 21 Dec Build Note: "This is a mess. please clean it up. You can make it two lines since it's already doing that
+   for some. ... Maybe just put first part of the names?"): every warehouse line is two lines, the same on phone and computer:
+   the title and its stock on the first, Stored At on the second, each keeper by their first name (the full name on hover). */
+.sw-first{display:none}
+html.bn6 .list-view .inv-grid > .book .sw-full{display:none}
+html.bn6 .list-view .inv-grid > .book .sw-first{display:inline}
+html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book{flex-wrap:wrap;row-gap:3px}
+html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book > .top > .bk-q1{flex:1 1 0}
+html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-more{order:4;flex-basis:100%}
+html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .qtyrow{order:2;flex:0 1 auto;min-width:0}
+html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:baseline;column-gap:4px}
+html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowrap;display:inline;margin:0}
+
 @media (max-width:560px){
   .list-view .stat-grid:has(> .qcard), .list-view .stat-grid > .qcard,
   .list-view .inv-grid:has(> .book), .list-view .inv-grid > .book{column-gap:8px}
@@ -3435,7 +3471,7 @@ html.bn5 .list-view .inv-grid > .book .bk-more .sw-who:not([hidden]){flex-basis:
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b525</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b527</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -3731,6 +3767,39 @@ if(BN4_ON) document.documentElement.classList.add('bn4');
 /* b524 Build Notes round 5 (Gita, 21 Dec): practice first, html.bn5. */
 const BN5_ON = PRACTICE_NEW;
 if(BN5_ON && document.documentElement) document.documentElement.classList.add('bn5');
+/* b527 Build Notes round 6 (Gita, 21 Dec): practice first, html.bn6. */
+const BN6_ON = PRACTICE_NEW;
+if(BN6_ON && document.documentElement) document.documentElement.classList.add('bn6');
+/* b527 (Gita, 21 Dec Build Note: "For every place where we are entering numbers, flash an error immediately when I enter a
+   number that is too large, and please have the error show up at the site of the error, so it's obvious."): any number
+   box that knows its most (max) turns red and flashes the moment it goes over, with a small note right under it. The note
+   floats, so nothing on the screen moves. Practice first. */
+function numGuard(inp){
+  const tip = document.getElementById('numTip');
+  const mx = inp.getAttribute('max'), m = Number(mx), v = Number(inp.value);
+  const over = mx!==null && mx!=='' && inp.value!=='' && isFinite(m) && isFinite(v) && v > m;
+  const was = inp.classList.contains('num-over');
+  inp.classList.toggle('num-over', over);
+  if(over && !was){ inp.classList.remove('num-flash'); void inp.offsetWidth; inp.classList.add('num-flash'); }
+  if(!over){ if(tip && tip._for===inp) tip.hidden = true; return; }
+  let t = tip; if(!t){ t = document.createElement('div'); t.id = 'numTip'; t.className = 'num-tip'; t.setAttribute('role', 'alert'); document.body.appendChild(t); }
+  t.textContent = inp.dataset.maxmsg || ('No more than ' + m);
+  t._for = inp; t.hidden = false; numTipPlace();
+}
+function numTipPlace(){
+  const t = document.getElementById('numTip'); if(!t || t.hidden || !t._for) return;
+  if(!t._for.isConnected){ t.hidden = true; return; }
+  const r = t._for.getBoundingClientRect(), w = t.offsetWidth;
+  t.style.top = Math.round(r.bottom + 4) + 'px';
+  t.style.left = Math.round(Math.max(6, Math.min(innerWidth - w - 6, r.left + r.width/2 - w/2))) + 'px';
+}
+if(BN6_ON && typeof document.addEventListener==='function'){
+  document.addEventListener('input', e=>{ const t = e.target; if(t && t.tagName==='INPUT' && t.type==='number') numGuard(t); }, true);
+  document.addEventListener('focusin', e=>{ const t = e.target; if(t && t.tagName==='INPUT' && t.type==='number' && t.classList.contains('num-over')) numGuard(t); }, true);
+  document.addEventListener('focusout', e=>{ const t = document.getElementById('numTip'); if(t && t._for===e.target) t.hidden = true; }, true);
+  document.addEventListener('scroll', numTipPlace, true);
+  addEventListener('resize', numTipPlace);
+}
 /* b521 (Gita, 21 Dec Build Note, a standing rule: "For this and everything you build moving forward that has a "+" function.
    The screen should always stay in place, and the drop down should drop down. The screen should not shift when you open a
    drop-down."): after any ＋ button, the page and the window it is in stay exactly where they were scrolled. */
@@ -3920,7 +3989,7 @@ if(PRACTICE){
 const SOLO_ON = TRAINEE;
 const SOLO_MODE = SOLO_ON && (()=>{ try{ return localStorage.getItem('tbs_solo') === '1'; }catch(e){ return false; } })();
 // What always goes to the practice server, even in Solo: signing in and out, and fetching the copy itself.
-const SOLO_NET = /^(signIn|signOut|soloCopy)$/;
+const SOLO_NET = /^(signIn|signOut|soloCopy|soloSetup|soloPush)$/;
 const soloWho = () => { try{ return JSON.parse(localStorage.getItem('tbs_solo_who') || 'null') || {}; }catch(e){ return {}; } };
 const soloWhoSet = (email, s) => { try{ localStorage.setItem('tbs_solo_who', JSON.stringify({email: String(email||'').toLowerCase(), s})); }catch(e){} };
 function soloLoad(){
@@ -3944,6 +4013,31 @@ async function soloAsk(payload){
   return SOLO.ask(payload, { who: {email: w.email, s}, build: ($('#bld')||{}).textContent || '', fetchCopy: soloFetchCopy });
 }
 /* Group ⇄ Solo. Saves still waiting to be sent belong to the copy they were made in, so the switch waits for them. */
+/* b526 (Gita, 21 Dec Build Note: "Training for app developer - should be able to push settings to all the training
+   spaces. If I'm in "group" mode, of course." — she chose "Setup: wording, menu, sections, prices"): in Training Group an
+   App Developer has 📤 Push my settings; every Solo copy takes the setup (wording, menu order, sections, titles,
+   prices, permissions) the next time it opens, keeping its own sales and stock. */
+const SOLO_PUSH_ON = PRACTICE && DEV_TRAINING && !SOLO_MODE;
+async function soloPush(){
+  if(!confirm('Push your settings to every Solo copy? Wording, menu order, sections, titles, prices and permissions from this shared training space replace theirs the next time each one opens. Their own sales and stock stay.')) return;
+  try{ await post({action:'soloPush'}); toast('Pushed. Each Solo copy takes your settings when it next opens.'); }
+  catch(e){ toast(e.message || String(e), true); }
+}
+async function soloSetupCheck(){
+  if(!SOLO_MODE) return;
+  for(let i=0; i<40 && !(ME && ME.email); i++) await new Promise(r=>setTimeout(r, 250));   // signed in first
+  if(!ME || !ME.email) return;
+  try{
+    await soloLoad();
+    const w = soloWho(), info = (await SOLO.keptInfo(w.email)) || {};
+    const since = Number(info.setupAt || info.copiedAt || 0);
+    const res = await fetch(CONFIG.APPS_SCRIPT_URL, {method:'POST', body: JSON.stringify({action:'soloSetup', s: SESSION.get(), since})});
+    const d = JSON.parse(await res.text()); if(!d.ok || !d.result || !d.result.tables) return;
+    await SOLO.apply(d.result, { who: {email: w.email, s: SESSION.get()}, build: ($('#bld')||{}).textContent || '', fetchCopy: soloFetchCopy });
+    try{ localStorage.removeItem(CACHE_KEY); }catch(e){}
+    await pull(); toast('New settings from App Development are in your Solo copy');
+  }catch(e){}
+}
 async function soloSwitch(on){
   if(!SOLO_ON || on === SOLO_MODE) return;
   if(outboxLoad().length){ toast('Some saves are still being sent. Try again in a moment.', true); return; }
@@ -4000,7 +4094,7 @@ function practiceBanner(){
   }
   bar.innerHTML = `${devSeg}${seg}<b>${spaceIc()} ${spaceName()} space</b> — a copy of the real app to ${TRAINEE ? 'practise in' : 'try things in'}, together. Nothing done here touches the real
     records or the spreadsheets.${when ? ` <span class="pb-when">Copied from the live app ${esc(when)}.</span>` : ''}
-    <span class="pb-btns">${isUniv() ? '<button class="btn btn-sm btn-ghost" data-act="practicereset">Start over from the live app</button>' : ''}
+    <span class="pb-btns">${isUniv() ? '<button class="btn btn-sm btn-ghost" data-act="practicereset">Start over from the live app</button>' : ''}${SOLO_PUSH_ON && isDev() ? '<button class="btn btn-sm btn-ghost" data-act="solo-push" title="Wording, menu order, sections, titles, prices and permissions, into every Solo copy">📤 Push my settings</button>' : ''}
     <a class="btn btn-sm btn-ghost" href="${esc(practiceLink(false))}">Leave ${spaceName().toLowerCase()}</a></span>`;
 }
 let PRACTICE_INFO = null;
@@ -11067,7 +11161,7 @@ function renderInventory(){
               if(subs.length) lines.push(`<div class="sw-title">Stored At:</div><div class="sw-bubs no-edit">${subs.map(x=>
                 `<button type="button" class="sw-bub" data-act="swbub" data-holder="${esc(x.h.holderId)}"
                    style="background:${swTint(x.label)};border-color:${swEdge(x.label)}"
-                   title="${esc(x.h.name)}">${esc(swShown(x.label, x.h.name))} · ${x.n}</button>`).join('')}</div>
+                   title="${esc(x.h.name)}">${BN6_ON ? `<span class="sw-full">${esc(swShown(x.label, x.h.name))}</span><span class="sw-first">${esc(swShown(x.label, x.h.name, true))}</span>` : esc(swShown(x.label, x.h.name))} · ${x.n}</button>`).join('')}</div>
                 <div class="sw-who" hidden></div>`);
               if(atEvents) lines.push(`<div class="region">At events: ${atEvents}</div>`);
               if(atEvents) lines.push(`<div class="region total">Total stock: ${q+atEvents}</div>`);
@@ -22104,6 +22198,19 @@ async function viewAsModal(){
   try{ VA.D = (await post({action:'viewAsList', va:null})).result; }
   catch(e){ openModal(`${mHead('View as')}<div class="m-body"><div class="err">${esc(e.message)}</div></div>
     <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Close</button></div>`); return; }
+  /* b527 (Gita, 21 Dec Build Note: "When I am in View-As, it should automatically take me to the place where I am in the
+     app. The role should default to a role that exists there."): each time View as opens, the place is where you stand
+     and the role is the first one (in your own order) that works at that kind of place. Practice first. */
+  if(BN6_ON){
+    const season = (BASE && BASE.activeSeason) || (STATE && STATE.activeSeason) || '';
+    const want = season===HQ_ID ? 'all' : CUR_LEVEL==='event' ? 'event' : CUR_LEVEL==='region' ? 'region' : 'season';
+    const kindOf = id => (VA.D.roles.find(r=>r.role===id) || {}).kind;
+    if(kindOf(VA.role)!==want){
+      const first = vaRoleItems(VA.D.roles).find(x=>x.kind==='role' && x.v!=='AD' && kindOf(x.v)===want);
+      if(first) VA.role = first.v;
+    }
+    VA.placeId = '';
+  }
   vaDraw();
 }
 /* b417: the places as a searchable drop-down with the app's hierarchy
@@ -22195,13 +22302,17 @@ function vaDraw(){
     <div class="m-body">
       <div class="hint">See the practice app exactly as someone else would: their menu, their places, what they may change.
         Only this browser tab changes, and anything done while viewing is done as them, in practice only.</div>
-      <div class="cash-sub va-sub">A role, at a place${VA_ARRANGE_ON ? ' <button type="button" class="btn btn-ghost btn-xs" id="vaArrOpen">↕ Arrange</button>' : ''}</div>
-      ${VA_ARRANGE_ON ? '<div id="vaArr" class="va-arr" hidden></div>' : ''}
-      <div class="va-pick">
+      ${BN6_ON ? '' : `<div class="cash-sub va-sub">A role, at a place${VA_ARRANGE_ON ? ' <button type="button" class="btn btn-ghost btn-xs" id="vaArrOpen">↕ Arrange</button>' : ''}</div>`}
+      ${VA_ARRANGE_ON && !BN6_ON ? '<div id="vaArr" class="va-arr" hidden></div>' : ''}
+      ${BN6_ON ? `<div class="va-pick va-pick6">
+        <div class="field va-role"><label>Role${VA_ARRANGE_ON ? ' <button type="button" class="btn btn-ghost btn-xs" id="vaArrOpen">↕ Arrange</button>' : ''}</label>${comboHTML('vaRoleC', role.name, 'Search roles')}</div>
+        <div class="field va-place"><label>Location</label>${places.length ? comboHTML('vaPlaceC', curP ? curP.label : '', 'Search for a season, region or event') : '<div class="muted-note va-every">Everywhere</div>'}</div>
+        <button class="btn btn-primary btn-sm" id="vaGo">View</button>
+      </div>${VA_ARRANGE_ON ? '<div id="vaArr" class="va-arr" hidden></div>' : ''}` : `<div class="va-pick">
         <span class="va-role">${comboHTML('vaRoleC', role.name, 'Search roles')}</span>
         ${places.length ? `<span class="va-place">${comboHTML('vaPlaceC', curP ? curP.label : '', 'Search for a season, region or event')}</span>` : '<span class="muted-note">Everywhere</span>'}
         <button class="btn btn-primary btn-sm" id="vaGo">View</button>
-      </div>
+      </div>`}
       <div class="cash-sub">A person</div>
       <input type="search" id="vaQ" class="fin-q" placeholder="Search names, emails or roles" value="${esc(VA.q)}">
       <div class="va-list">${ppl.map(p=>`<button type="button" class="va-person" data-email="${esc(p.email)}" data-name="${esc(p.name)}">
@@ -28251,8 +28362,9 @@ function addStockMultiModal(o){
      already in the app (o.xf): From is a place, each destination's books come off its shelf, and Reconcile's counts arrive
      as Destination 1. Each destination is saved as one Transfer Stock would save it. */
   const XF = !!o.xf;
-  const M = {source:o.source || '', page:0, dests:[], pc:{on:false, amt:'', cur:defaultCur()}, from:null, fctx:null, ftok:0};
-  const newDest = () => ({key:Math.random().toString(36).slice(2,8), place:null, ctx:null, tok:0, err:'', lines:[], where:'', f:{courier:'devotee'}, cps:[], ship:{on:false, amt:'', cur:'', rb:false}});
+  const M = {source:o.source || '', page:0, dests:[], pc:{on:false, amt:'', cur:defaultCur()}, from:null, fctx:null, ftok:0,
+    sh:{on:null, mode:'', amt:'', cur:'', rb:false}};
+  const newDest = () => ({key:Math.random().toString(36).slice(2,8), place:null, ctx:null, tok:0, err:'', lines:[], where:'', f:{courier:'devotee'}, cps:[], ship:{on:!!(XF && BN6_ON && M.sh.on && M.sh.mode==='multi'), amt:'', cur:'', rb:false}});
   M.dests.push(newDest(), newDest());
   const pages = () => M.dests.length + 2;
   const carried = (ctx, b) => { if(b.partnerId) return true; const list = carriedIds(ctx.region, ctx.st); return !list || list.has(b.id) || ctx.qty(ctx.loc,b.id)>0; };
@@ -28319,10 +28431,17 @@ function addStockMultiModal(o){
     : srcLocs().slice().sort((a, b)=>qAt(b, l.b) - qAt(a, l.b))[0] || (M.from||{}).loc;
   const leftFor = (d, id, src) => { src = src || lineSrc((d.lines.find(l=>l.b===id) || {b:id}));
     return qAt(src, id) - M.dests.reduce((n, x)=>x===d ? n : n + x.lines.filter(l=>l.b===id && lineSrc(l)===src).reduce((a, l)=>a + Math.max(0, Math.round(Number(l.q)||0)), 0), 0); };
-  const xfTitles = () => !M.fctx ? [] : stockTitles(M.fctx).map(t=>Object.assign({}, t, {books:t.books.filter(b=>onShelf(b.id) > 0)})).filter(t=>t.books.length);
+  /* b527 (Gita, 21 Dec Build Note: "when we get to subsequent pages, if all the stock from that place was set as being
+     transferred in screens before it, that book should no longer show up."): on a destination's page, a title counts
+     only what the other destinations have left of it; one with nothing left drops out (unless it is on this page). */
+  const leftAll = (d, id) => srcLocs().reduce((n, x)=>n + Math.max(0, leftFor(d, id, x)), 0);
+  const xfTitles = d => !M.fctx ? [] : stockTitles(M.fctx).map(t=>Object.assign({}, t, {books:t.books.filter(b=>BN6_ON && d
+      ? leftAll(d, b.id) > 0 || d.lines.some(l=>l.b===b.id) : onShelf(b.id) > 0)})).filter(t=>t.books.length);
   const srcPick = (d, i, j, l) => {
-    const src = lineSrc(l), list = srcLocs().filter(x=>x===src || qAt(x, l.b) > 0);
-    if(list.length < 2) return `<span class="md-max" data-mdmax="${esc(l.b)}">${Math.max(0, leftFor(d, l.b))} on the shelf</span>`;
+    const src = lineSrc(l), list = srcLocs().filter(x=>x===src || (BN6_ON ? leftFor(d, l.b, x) > 0 : qAt(x, l.b) > 0));
+    /* b527 (Gita: "If there is no choice, automatically choose the subwarehouse it's in ... just have the dropdown without
+       other choices. This way it doesn't look so crazy."): every line has the same three boxes. */
+    if(list.length < 2 && !BN6_ON) return `<span class="md-max" data-mdmax="${esc(l.b)}">${Math.max(0, leftFor(d, l.b))} on the shelf</span>`;
     return `<select class="md-src" data-d="${i}" data-j="${j}" aria-label="Taken from">${list.map(x=>`<option value="${esc(x)}" ${x===src?'selected':''}>${esc(srcName(x))} · ${Math.max(0, leftFor(d, l.b, x))}</option>`).join('')}</select>`;
   };
   const titleOpts = (titles, cur) => `<option value="">Choose a title…</option>` + secPairs().map(([cat,label])=>{
@@ -28333,7 +28452,7 @@ function addStockMultiModal(o){
   function destBooksHTML(d, i){
     if(!d.place) return '';
     if(!d.ctx) return d.err ? `<div class="err">${esc(d.err)}</div>` : `<div class="hint sp-loading"><span class="spin-d"></span> Opening ${esc(placeLabel(d.place))}…</div>`;
-    const titles = XF ? xfTitles() : stockTitles(d.ctx), byKey = new Map(titles.map(x=>[x.key, x]));
+    const titles = XF ? xfTitles(d) : stockTitles(d.ctx), byKey = new Map(titles.map(x=>[x.key, x]));
     const used = new Set(d.lines.map(l=>l.b).filter(Boolean));
     /* b524 (Gita, 21 Dec Build Note: "When I have chosen all the versions of certain kind of book, it should no longer
        appear on the drop downs when I'm selecting books."): a title whose every language is on a line already drops
@@ -28347,7 +28466,7 @@ function addStockMultiModal(o){
       const last = j===d.lines.length;
       if(XF && l.b) pick += BN5_ON ? srcPick(d, i, j, l) : `<span class="md-max" data-mdmax="${esc(l.b)}">${Math.max(0, leftFor(d, l.b))} on the shelf</span>`;
       return `<div class="md-line" data-j="${j}"><div class="ln-pick">${pick}</div>
-        <input class="md-q" type="number" min="0" step="1" inputmode="numeric" placeholder="0" data-d="${i}" data-j="${j}" value="${esc(l.q===undefined?'':String(l.q))}"${l.b?'':' disabled'} aria-label="Copies">
+        <input class="md-q" type="number" min="0" step="1" inputmode="numeric" placeholder="0" data-d="${i}" data-j="${j}" value="${esc(l.q===undefined?'':String(l.q))}"${l.b?'':' disabled'}${XF && BN6_ON && l.b ? ` max="${Math.max(0, leftFor(d, l.b))}" data-maxmsg="Only ${Math.max(0, leftFor(d, l.b))} left there"` : ''} aria-label="Copies">
         ${last ? '<span></span>' : `<button type="button" class="sp-x" data-mdun="${i}:${j}" title="Take this line off">✕</button>`}</div>`;
     }).join('');
     return `${TITLE_FIND_ON && (!XF || BN5_ON) ? titleFindHTML('mdF' + d.key) : ''}
@@ -28378,7 +28497,8 @@ function addStockMultiModal(o){
         <div class="md-top"><b>Destination ${i+1}</b>${M.dests.length>1 ? `<button type="button" class="sp-x" data-mdrm="${i}" title="Take this destination off">✕</button>` : ''}</div>
         ${placePickerHTML('mdP' + d.key)}
         ${d.err ? `<div class="err">${esc(d.err)}</div>` : ''}</div>`).join('')}
-      <button type="button" class="btn btn-ghost btn-sm md-add" id="mdAdd">＋ Add destination</button>`;
+      <button type="button" class="btn btn-ghost btn-sm md-add" id="mdAdd">＋ Add destination</button>
+      ${BN6_ON ? shipAllHTML() : ''}`;
     return `${pageOfHTML(1, pages())}
       <div class="field"><label>Coming From</label>
         <div class="hint">Where are these books coming from? (For example: the printer, a temple, a devotee.)</div>
@@ -28409,7 +28529,7 @@ function addStockMultiModal(o){
           ${c.same===false ? `<div class="sr-sub">Receiving</div><div class="row2 xf-cprcv"><div class="field"><label>Devotee Receiving Courier ${i+2}’s Books</label><input type="text" data-cpf="receiver" data-cpi="${i}" data-ct="name" data-ctg="mdcr${d.key}${i}" data-pl="${RCV_PL()}" data-rcv="1" autocomplete="off" maxlength="80" placeholder="${rcvPh}" value="${esc(c.receiver||'')}"></div>
             <div class="field"><label>Receiving Devotee's Phone Number</label><input type="tel" data-cpf="receiverPhone" data-cpi="${i}" data-ct="phone" data-ctg="mdcr${d.key}${i}" placeholder="+11081728108" value="${esc(c.receiverPhone||'')}"></div></div>` : ''}` : ''}
         <div class="sq-list">${g.map(x=>`<div class="sq-row"><span class="sq-name">${esc(x.b.name)}</span>
-          <input type="number" class="sq-q" min="0" inputmode="numeric" data-cpb="${esc(x.b.id)}" data-cpi="${i}" value="${Number((c.items||{})[x.b.id])||''}" placeholder="0" aria-label="Copies Courier ${i+2} carries"></div>`).join('')}</div>
+          <input type="number" class="sq-q" min="0" inputmode="numeric" data-cpb="${esc(x.b.id)}" data-cpi="${i}" value="${Number((c.items||{})[x.b.id])||''}" placeholder="0"${BN6_ON ? ` max="${x.q}" data-maxmsg="Only ${x.q} going"` : ''} aria-label="Copies Courier ${i+2} carries"></div>`).join('')}</div>
       </div>`).join('') + (d.cps.length ? `<div class="hint md-c1" data-mdc1>${c1Line(d, rest)}</div>` : '');
   }
   function c1Line(d, rest){
@@ -28419,7 +28539,42 @@ function addStockMultiModal(o){
     const left = goods(d).filter(x=>rest[x.b.id] > 0).map(x=>`${esc(x.b.name)} × ${rest[x.b.id]}`);
     return 'Courier 1 carries the rest: ' + (left.length ? left.join(' · ') : 'nothing');
   }
+  /* b527 (Gita, 21 Dec Build Note: "On page 1 ... for transferring existing stock needs a 'Does this require shipping costs?'
+     If yes: Single cost for all shipments / Multiple shipping costs. If single, enter shipping costs on the first screen,
+     have the app do the math on how it splits it up, then remove the shipping cost question on subsequent screens. If it's
+     multiple, keep the shipping cost question on each screen. Still have the yes/no question there."). A single cost is
+     shared by copies; the last destination takes what rounding leaves. Practice first. */
+  const shAll = () => XF && BN6_ON;
+  const shCurs = () => [...new Set([defaultCur(), ...[].concat(...M.dests.map(d=>((d.ctx||{}).region||{}).currencies||[])), 'USD', 'EUR', 'INR'].filter(Boolean))];
+  function shipAllHTML(){
+    const s = M.sh, r = (k, v, on, label) => `<label class="ch-tick"><input type="radio" name="mdsh${k}" data-shall="${k}" value="${v}" ${on?'checked':''}> ${label}</label>`;
+    return `<div class="ship-ask md-shall"><div class="field"><label>Does this require shipping costs?</label>
+        <div class="ship-yn">${r('on', '', s.on===false, 'No')}${r('on', '1', s.on===true, 'Yes')}</div></div>
+      ${s.on ? `<div class="field"><label>How many shipping costs?</label>
+        <div class="ship-yn md-shmode">${r('mode', 'single', s.mode==='single', 'Single cost for all shipments')}${r('mode', 'multi', s.mode==='multi', 'Multiple shipping costs')}</div></div>
+        ${s.mode==='single' ? `<div class="ship-more">
+          <div class="row2"><div class="field"><label>Shipping cost</label><input type="number" min="0" step="0.01" inputmode="decimal" data-shall="amt" placeholder="0.00" value="${esc(s.amt)}"></div>
+            <div class="field"><label>Currency</label><select data-shall="cur">${shCurs().map(c=>`<option value="${esc(c)}" ${c===(s.cur||shCurs()[0])?'selected':''}>${esc(c)}</option>`).join('')}</select></div></div>
+          <div class="muted-note">The app splits it over the destinations by the number of copies each one gets.</div>
+          <div class="field"><label>Do you require reimbursement for these shipping costs?</label>
+            <div class="ship-yn">${r('rb', '', !s.rb, 'No')}${r('rb', '1', s.rb, 'Yes')}</div></div></div>` : ''}` : ''}</div>`;
+  }
+  // The single cost, shared by copies (or no cost at all), written onto each destination before Review and Submit.
+  function shipSplit(){
+    const s = M.sh; if(!shAll() || s.on===null || (s.on && s.mode==='multi')) return;
+    const tot = s.on ? Math.round((Number(s.amt)||0)*100)/100 : 0, cs = M.dests.map(d=>goods(d).reduce((a, x)=>a + x.q, 0)), all = cs.reduce((a, b)=>a + b, 0);
+    let left = tot;
+    M.dests.forEach((d, i)=>{
+      // A whole total splits into whole shares (₹100 → ₹60 + ₹40), so the shares shown always add up to it.
+      const u = Number.isInteger(tot) ? 1 : 100;
+      const share = !tot || !all ? 0 : i===M.dests.length - 1 ? Math.round(left*u)/u : Math.round(tot*cs[i]/all*u)/u;
+      left -= share;
+      d.ship = {on:share > 0, amt:String(share), cur:s.cur || shCurs()[0], rb:!!s.rb, set:true};
+    });
+  }
+  const shipAsk = () => !shAll() || (M.sh.on && M.sh.mode==='multi');
   function shipHTML(d){
+    if(!shipAsk()) return M.sh.on ? `<div class="hint md-shnote">Shipping: one cost for every destination, shared by copies. Each share shows on Review.</div>` : '';
     const s = d.ship, yn = (k, on) => `<div class="ship-yn"><label class="ch-tick"><input type="radio" name="md${k}${d.key}" data-sk="${k}" value="" ${on?'':'checked'}> No</label><label class="ch-tick"><input type="radio" name="md${k}${d.key}" data-sk="${k}" value="1" ${on?'checked':''}> Yes</label></div>`;
     return `<div class="ship-ask"><div class="field"><label>Did this require shipping costs?</label>${yn('on', s.on)}</div>
       ${s.on ? `<div class="ship-more">
@@ -28506,11 +28661,13 @@ function addStockMultiModal(o){
     return R.filter(r=>r[1]);
   }
   function reviewHTML(){
+    shipSplit();
     const all = sums([].concat(...M.dests.map(goods)));
     return `${pageOfHTML(pages(), pages())}
       <div class="md-dh">Review and submit</div>
       ${XF && M.from ? `<div class="md-sum">Transfer from: <b>${esc(placeLabel(M.from))}</b></div>` : ''}
       ${!XF && M.source ? `<div class="md-sum">Coming from: <b>${esc(M.source)}</b></div>` : ''}
+      ${shAll() && M.sh.on && M.sh.mode==='single' ? `<div class="md-sum">Shipping: <b>${esc(cashFmt(Math.round((Number(M.sh.amt)||0)*100)/100, M.sh.cur || shCurs()[0]))}</b>, one cost shared by copies${M.sh.rb ? ', reimbursement asked' : ''}</div>` : ''}
       ${M.pc.on ? `<div class="md-sum">New printing: <b>${esc(cashFmt(Number(M.pc.amt)||0, String(M.pc.cur||'').trim().toUpperCase()))}</b>, shared over the copies</div>` : ''}
       ${M.dests.map((d, i)=>{ const g = goods(d);
         return `<div class="md-card md-rv">
@@ -28545,7 +28702,7 @@ function addStockMultiModal(o){
     body.querySelectorAll('input[data-k]').forEach(inp=>{ const k = inp.dataset.k; if(d.f[k]!==undefined && inp.type!=='radio' && !inp.value) inp.value = d.f[k]; });
     if(TITLE_FIND_ON && (!XF || BN5_ON) && d.ctx) titleFindBind('mdF' + d.key, XF ? M.fctx : d.ctx, ()=>d.lines.map(l=>l.b).filter(Boolean), b=>{
       if(!d.lines.some(l=>l.b===b.id)) d.lines.push({t:stockTitleKey(b), b:b.id, q:''});
-      render(); focusQ(i, b.id); }, XF ? xfTitles() : null);
+      render(); focusQ(i, b.id); }, XF ? xfTitles(d) : null);
   }
   function focusQ(i, id){
     if(EXP_TOUCH) return;
@@ -28560,6 +28717,7 @@ function addStockMultiModal(o){
     if(t.id==='mdSource'){ M.source = t.value; return; }
     if(t.id==='mdBcAmt'){ M.pc.amt = t.value; return; }
     if(t.id==='mdBcCur'){ M.pc.cur = t.value; return; }
+    if(t.dataset.shall==='amt'){ M.sh.amt = t.value; err(''); return; }
     if(t.classList.contains('md-q')){
       const dd = M.dests[Number(t.dataset.d)], l = dd && dd.lines[Number(t.dataset.j)]; if(!l) return;
       l.q = t.value; const tot = body.querySelector(`[data-tot="${t.dataset.d}"]`); if(tot) tot.innerHTML = sumLine(sums(goods(dd)));
@@ -28576,12 +28734,20 @@ function addStockMultiModal(o){
   body.addEventListener('change', e=>{
     const t = e.target, d = cur();
     if(t.id==='mdBc'){ M.pc.on = t.checked; const b = $('#mdBcBox'); if(b) b.hidden = !t.checked; return; }
+    if(t.dataset.shall){ const k = t.dataset.shall; err('');
+      if(k==='on'){ M.sh.on = !!t.value; render(); }
+      else if(k==='mode'){ M.sh.mode = t.value;
+        // Multiple costs: each page starts on Yes, still with its No.
+        if(t.value==='multi') M.dests.forEach(d=>{ if(!d.ship.set) d.ship = {on:true, amt:'', cur:'', rb:false}; });
+        render(); }
+      else if(k==='rb') M.sh.rb = !!t.value; else if(k==='cur') M.sh.cur = t.value;
+      return; }
     if(t.classList.contains('md-title')){
       const dd = M.dests[Number(t.dataset.d)], j = Number(t.dataset.j); if(!dd) return;
       if(!t.value){ if(dd.lines[j]){ dd.lines[j].t = ''; dd.lines[j].b = ''; } render(); return; }
       const l = dd.lines[j] || (dd.lines[j] = {t:'', b:'', q:''});
       l.t = t.value; l.b = '';
-      const g = (XF ? xfTitles() : stockTitles(dd.ctx)).find(x=>x.key===l.t), used = new Set(dd.lines.map(z=>z.b));
+      const g = (XF ? xfTitles(dd) : stockTitles(dd.ctx)).find(x=>x.key===l.t), used = new Set(dd.lines.map(z=>z.b));
       const free = g ? g.books.filter(b=>!used.has(b.id)) : [];
       if(g && g.books.length===1 && free.length===1) l.b = free[0].id;
       else if(LANG_EN_ON && g){ const en = free.find(b=>/^english$/i.test(bookLang(b).lang)); if(en) l.b = en.id; }
@@ -28598,7 +28764,7 @@ function addStockMultiModal(o){
     if(!d) return;
     if(t.dataset.mdcpsame!==undefined){ const c = d.cps[Number(t.dataset.mdcpsame)]; if(c){ c.same = t.checked; render(); } return; }
     if(t.dataset.sk){ const k = t.dataset.sk;
-      if(k==='on'){ d.ship.on = !!t.value; render(); } else if(k==='rb') d.ship.rb = !!t.value; else if(k==='cur') d.ship.cur = t.value;
+      if(k==='on'){ d.ship.on = !!t.value; d.ship.set = true; render(); } else if(k==='rb') d.ship.rb = !!t.value; else if(k==='cur') d.ship.cur = t.value;
       err(''); return; }
     if(t.dataset.k){
       if(t.dataset.k==='where'){ d.where = t.value; render(); return; }
@@ -28634,6 +28800,11 @@ function addStockMultiModal(o){
       if(M.pc.on){ const a = Math.round((Number(M.pc.amt)||0)*100)/100;
         if(!(a > 0)) return err('Give the total printing cost, or untick the printing box.');
         if(!curExists(String(M.pc.cur||'').trim().toUpperCase())) return err('Give the printing cost\'s currency as its three-letter code, like INR or EUR.'); }
+      if(shAll()){
+        if(M.sh.on===null) return err('Does this require shipping costs? Choose Yes or No.');
+        if(M.sh.on && !M.sh.mode) return err('Is it a single shipping cost for all, or one for each destination?');
+        if(M.sh.on && M.sh.mode==='single' && !(Math.round((Number(M.sh.amt)||0)*100)/100 > 0)) return err('Enter the shipping cost, or choose No.');
+      }
       const w = M.dests.findIndex(d=>!d.ctx);
       if(w>=0) return err('Still opening ' + placeLabel(M.dests[w].place) + '. One moment, then press Next again.');
     } else if(M.page < pages() - 1){
@@ -28653,7 +28824,7 @@ function addStockMultiModal(o){
         const rest = cpRest(d), over = goods(d).find(x=>rest[x.b.id] < 0);
         if(over) return err('More ' + over.b.name + ' are given to couriers than are going.');
       }
-      if(d.ship.on && !(Math.round((Number(d.ship.amt)||0)*100)/100 > 0)) return err('Enter what the shipping cost, or choose No.');
+      if(shipAsk() && d.ship.on && !(Math.round((Number(d.ship.amt)||0)*100)/100 > 0)) return err('Enter what the shipping cost, or choose No.');
     } else return submit();
     M.page++; render(true);
   });
@@ -28745,6 +28916,7 @@ function addStockMultiModal(o){
      travelling = one batch in transit (couriers, receivers). Its shipping cost goes on those copies (xfShipCost's links). */
   function submitXf(){
     if(!confirm('Are you 108% sure you’ve counted everything correctly?')) return;
+    shipSplit();
     if(o.beforeSend){ try{ o.beforeSend(); }catch(e){} o.beforeSend = null; RD = null; }
     const f = M.from, fctx = M.fctx, season = f.seasonId, fromHere = fctx.here, n = M.dests.length, today = new Date().toISOString().slice(0,10);
     const reimb = [];
@@ -29620,7 +29792,7 @@ function subtractStockModal(){
           <div class="bn">${bookTitleHTML(b)}</div>
           <div class="num" data-now="${esc(b.id)}">${ctx.qty(ctx.loc,b.id)}</div>
           <div><input class="ss-q" type="number" min="0" step="1" inputmode="numeric" placeholder="0"
-                 data-book="${esc(b.id)}" data-k="${esc(b.id)}"></div>
+                 data-book="${esc(b.id)}" data-k="${esc(b.id)}"${BN6_ON ? ` max="${ctx.qty(ctx.loc,b.id)}" data-maxmsg="Only ${ctx.qty(ctx.loc,b.id)} here"` : ''}></div>
           <div class="num next" data-next="${esc(b.id)}">${ctx.qty(ctx.loc,b.id)}</div>
         </div>`).join('')}</div></div>
         ${PO_WARN_SUB_ON ? '<div id="ssPreWarn"></div>' : ''}
@@ -35603,6 +35775,7 @@ document.addEventListener('click',e=>{
   if(a==='solo-group'){ soloSwitch(false); return; }
   if(a==='solo-solo'){ soloSwitch(true); return; }
   if(a==='solo-reset'){ soloReset(); return; }
+  if(a==='solo-push'){ soloPush(); return; }
   if(a==='syncsheet'){ closeModal(); syncSheet(); return; }
   if(a==='newevent'){ eventModal(); return; }
   if(a==='renameevent'){ eventModal(CUR_LOC); return; }
@@ -36201,7 +36374,7 @@ document.addEventListener('click',e=>{
   loadMe();
   // The practice space says so, and when it was copied (b231).
   if(PRACTICE){
-    practiceBanner(); viewAsBanner(); try{ vaStarPanel(); }catch(e){}
+    practiceBanner(); viewAsBanner(); try{ vaStarPanel(); }catch(e){} try{ if(!soloSetupCheck.done){ soloSetupCheck.done = 1; soloSetupCheck(); } }catch(e){}
     post({action:'practiceInfo'}).then(d=>{ PRACTICE_INFO = (d && d.result) || null; practiceBanner(); }).catch(()=>{});
   }
   // Draw last session's data straight away so the page is usable on open.
