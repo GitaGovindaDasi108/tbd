@@ -11,4 +11,6 @@ Built from Gita's Build Notes of 21 Dec 2026 (7:32 PM to 7:55 PM IST).
 - [x] View as: every time it opens, Location is where you stand and Role is the first role (in your order, not App Developer) that works at that kind of place; "Role" and "Location" titles over the boxes (bnmxxch56pv9ij).
 
 Checked: harness on live and practice copies at 1400px and 390px (no overflow, no page errors); single split ₹100 → ₹60 + ₹40 saved as two Shipping expenses; multiple mode; run-all, browser-b493, b497, b510, viewas417, transit all pass.
-Not built yet: Override note (bnmxxcm6dbncan) waits on Gita's card about what a Regional Seller sees. Zones note (bnmxw1y98uueka) waits on her answers.
+- [x] Override note (bnmxxcm6dbncan): Override did save and does refresh the viewed screen (checked with a Regional Lead). A seller holds stock only at their open events, so Gita chose "Only their events, said plainly": a seller at a region with no open events sees "No open events in Delhi yet. Your books show here once an event in Delhi is open." instead of every book marked Out.
+
+Not built: zones note (bnmxw1y98uueka) waits on her answers.
