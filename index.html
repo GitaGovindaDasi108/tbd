@@ -2526,7 +2526,16 @@ body.mo-dragging, body.mo-dragging *{cursor:grabbing !important}
 .va-bar{position:fixed;top:0;left:0;right:0;z-index:10005;background:#3B2A55;color:#fff;padding:7px 12px;font-size:13.5px;
   display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
 body.has-va{padding-top:44px}
-html.rec #practiceBar, html.rec #viewAsBar{display:none !important}   /* b522: recording a training video */
+html.rec #practiceBar, html.rec #viewAsBar{display:none !important}
+/* b525: Developer Override, your own app in a panel beside their screen. */
+.va-star{position:fixed;right:0;bottom:0;top:0;width:min(440px,100vw);z-index:850;display:flex;flex-direction:column;
+  background:var(--cream,#FFFBF2);border-left:2px solid var(--plum);box-shadow:-6px 0 18px rgba(40,20,50,.18)}
+.va-star-h{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;padding:6px 10px;background:var(--plum);color:#fff;font-size:13px}
+.va-star-h .va-sub{opacity:.85;font-size:12px;flex:1 1 160px}
+.va-star-h .btn{margin-left:auto}
+.va-star-f{flex:1 1 auto;width:100%;border:0;background:#fff}
+@media (min-width:1100px){ body.has-star{padding-right:440px} }
+html.rec .va-star{display:none}   /* b522: recording a training video */
 html.rec body.has-va{padding-top:0 !important}
 .va-bar.va-ovr{background:#7A5A12}
 .va-bar .va-sub{font-size:12.5px;opacity:.92}
@@ -3426,7 +3435,7 @@ html.bn5 .list-view .inv-grid > .book .bk-more .sw-who:not([hidden]){flex-basis:
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b524</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b525</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -3701,6 +3710,14 @@ const PRACTICE = /[?&]practice(=|&|$)/.test(location.search);
    Training is its own address (?practice&training), nothing remembered on the device, so 🧪 Practice and 🎓 Training
    are two places, each with its own App Development item. Everyone else's space is Training (TRAINEE). */
 const DEV_TRAINING = PRACTICE && /[?&]training(=|&|$)/.test(location.search);
+/* b525 (Gita, 21 Dec Build Note: "Let's think about developer override like a video game ... The developer override is like
+   getting a treasure chest that keeps my view the same, but allows me to have the superpowers of a developer. I stay on
+   my screen, what I do affects my screen" — she chose "Their screen, my menu beside it"): 🛠 Developer Override keeps
+   their screen and opens your own app (your menu, your powers, the same place) in a panel beside it. Whatever you do
+   there is saved as you, and their screen is read again at once. The panel is this page at ?practice&ovr: it keeps
+   its own saved things (practice:ovr:…), so it is never viewing as anyone, and shares only your sign-in. */
+const OVR_FRAME = PRACTICE && /[?&]ovr(=|&|$)/.test(location.search) && window.parent !== window;
+if(OVR_FRAME && document.documentElement) document.documentElement.classList.add('ovr-frame');
 try{ localStorage.removeItem('practice:tbs_dev_training'); }catch(e){}
 // b512: the two spaces keep separate saved screens, so neither flashes the other's (no shadows).
 try{ if(PRACTICE){ const sp = DEV_TRAINING ? 'training' : 'practice'; if(localStorage.getItem('practice:tbs_space') !== sp){
@@ -3787,7 +3804,38 @@ function recording(on){
   // Stop recording goes back to the main screen (no #… page), drawn fresh.
   if(on) location.reload(); else location.href = location.pathname + location.search;
 }
+const VA_STAR = {
+  get(){ if(!BN5_ON || !VIEW_AS.get()) return false; try{ return sessionStorage.getItem('tbs_va_star') === '1'; }catch(e){ return false; } },
+  set(on){ try{ on ? sessionStorage.setItem('tbs_va_star', '1') : sessionStorage.removeItem('tbs_va_star'); }catch(e){} }
+};
+function vaStarPanel(){
+  let box = document.getElementById('vaStar');
+  if(!VA_STAR.get()){ if(box) box.remove(); document.body.classList.remove('has-star'); return; }
+  if(box) return;
+  // The panel opens where their screen is standing.
+  try{ const at = JSON.stringify({l:CUR_LEVEL, r:CUR_REGION, c:CUR_LOC, s:(BASE && BASE.activeSeason) || ''});
+    sessionStorage.setItem('ovr:' + POS_KEY, at); localStorage.setItem('ovr:' + POS_KEY, at); }catch(e){}
+  box = document.createElement('aside'); box.id = 'vaStar'; box.className = 'va-star no-edit';
+  box.innerHTML = `<div class="va-star-h"><span>🛠 <b>Developer Override</b></span><span class="va-sub">You, with your own powers. What you do shows on their screen.</span>
+      <button type="button" class="btn btn-sm" data-act="vaovroff" title="Close the panel">✕</button></div>
+    <iframe class="va-star-f" title="Your own app" src="${esc(location.pathname + '?practice&ovr')}"></iframe>`;
+  document.body.appendChild(box); document.body.classList.add('has-star');
+  const fit = () => { const bar = document.getElementById('viewAsBar'); box.style.top = (bar ? bar.offsetHeight : 0) + 'px'; };
+  fit(); addEventListener('resize', fit); setTimeout(fit, 300);
+}
+// The panel says when it saved something: their screen is read again, as them.
+if(typeof addEventListener==='function') addEventListener('message', e=>{
+  if(e.origin !== location.origin || !e.data || e.data.tbsOvr !== 'changed' || !VA_STAR.get()) return;
+  clearTimeout(vaStarPanel._t); vaStarPanel._t = setTimeout(()=>{ try{ pull(); }catch(err){} }, 400);
+});
+let OVR_REV = 0;
+function ovrTold(payload, d){
+  if(!OVR_FRAME || !d || !(Number(d.rev) > 0)) return;
+  const was = OVR_REV; OVR_REV = Math.max(OVR_REV, Number(d.rev));
+  if(was && Number(d.rev) > was && payload.action !== 'getState') try{ parent.postMessage({tbsOvr:'changed'}, location.origin); }catch(e){}
+}
 function vaOverride(on){
+  if(BN5_ON && VIEW_AS.get()){ VA_OVR.set(false); VA_STAR.set(on); vaStarPanel(); const b = $('#viewAsBar'); if(b){ b.remove(); viewAsBanner(); } return; }
   if(!VIEW_AS.get() || on === VA_OVR.get()) return;
   if(typeof outboxLoad==='function' && outboxLoad().length){ toast('Some saves are still being sent. Try again in a moment.', true); return; }
   VA_OVR.set(on);
@@ -3857,7 +3905,7 @@ if(PRACTICE){
   delete CONFIG.LIVE_URL;                     // live updates come from the practice server too
   ['getItem','setItem','removeItem'].forEach(fn=>{
     const orig = Storage.prototype[fn];
-    Storage.prototype[fn] = function(k, ...rest){ return orig.call(this, 'practice:' + k, ...rest); };
+    Storage.prototype[fn] = function(k, ...rest){ return orig.call(this, (OVR_FRAME && k!=='tbs_session' ? 'practice:ovr:' : 'practice:') + k, ...rest); };
   });
 }
 /* b500 (Gita, 20 Dec: "in the training space - have two settings: Solo, Group. This way if someone is training solo
@@ -5441,6 +5489,7 @@ async function post(payload, opts){
     throw err;
   }
   if(!d.ok){ const e = new Error(d.error||'That did not go through.'); e.reply = d; throw e; }
+  ovrTold(payload, d);   // b525: the Developer Override panel tells their screen it changed something
   return d;
 }
 
@@ -22192,7 +22241,7 @@ function vaDraw(){
     viewAsStart({email:b.dataset.email, label:b.dataset.name})));
 }
 function viewAsStart(v, here){
-  VA_OVR.set(false);   // b520: a new View as (or stopping) always starts as them
+  VA_OVR.set(false); VA_STAR.set(false);   // b520: a new View as (or stopping) always starts as them
   // Whoever is viewed starts where they would, not where the last one was.
   try{ sessionStorage.removeItem(POS_KEY + '_va'); localStorage.removeItem(POS_KEY + '_va'); }catch(e){}
   // b524: a role viewed at the place you are standing in opens right there.
@@ -22209,7 +22258,10 @@ function viewAsBanner(){
   bar.id = 'viewAsBar'; bar.className = 'va-bar no-edit';
   const who = esc(v.label || v.email || v.role);
   const colBtn = `<button class="btn btn-sm" data-act="recstart" title="Live colours, no practice or View as message; App Development › Stop recording ends it">🎬 Record Training Videos</button>`;   // b522
-  if(VA_OVR.get()){
+  if(VA_STAR.get()){
+    bar.innerHTML = `👁 Viewing the app as <b>${who}</b> <span class="va-sub">· 🛠 Developer Override is open beside it</span>
+      <button class="btn btn-sm" data-act="vaovroff">Close Developer Override</button> ${colBtn} <button class="btn btn-sm" data-act="viewstop">Stop viewing</button>`;
+  } else if(VA_OVR.get()){
     bar.classList.add('va-ovr');
     bar.innerHTML = `<span>🛠 <b>Developer Override</b></span><span class="va-sub">You, with your own powers, at ${who}’s place</span>
       <button class="btn btn-sm" data-act="vaovroff">Back to ${who}’s view</button> ${colBtn} <button class="btn btn-sm" data-act="viewstop">Stop viewing</button>`;
@@ -36149,7 +36201,7 @@ document.addEventListener('click',e=>{
   loadMe();
   // The practice space says so, and when it was copied (b231).
   if(PRACTICE){
-    practiceBanner(); viewAsBanner();
+    practiceBanner(); viewAsBanner(); try{ vaStarPanel(); }catch(e){}
     post({action:'practiceInfo'}).then(d=>{ PRACTICE_INFO = (d && d.result) || null; practiceBanner(); }).catch(()=>{});
   }
   // Draw last session's data straight away so the page is usable on open.
