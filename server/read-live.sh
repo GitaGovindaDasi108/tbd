@@ -3,6 +3,7 @@
 #   server/read-live.sh state [season id]   a season as Universal sees it
 #   server/read-live.sh export              every table, the settings, the people
 #   server/read-live.sh buildnotes          the App Developers' Build Notes (b492)
+#   server/read-live.sh buildnotes-take     the same, and moves every To Build note to Being Built (b533, practice)
 #   server/read-live.sh file n_xxxxxxxx     a screenshot named in a Build Note (b492)
 # Needs TBS_READ_KEY (set in the Claude cloud environment). See server/README.md.
 set -e
