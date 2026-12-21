@@ -501,7 +501,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     await notify.sendOn(mails);
     try { await notify.sendPush(); } catch (err) { console.log('push: ' + err); }
   }
-  const STOCK_UP = /^(adjustStockBulk|setStockBulk|regionAddBooks|addBook|receiveShipment|transferBulk|transferMulti|transferExternal|sendShipment|openStock|closeCount|deleteSale|editSale|editBundle|deleteHolder|fulfilRemote|undoActivity|undoActivityPart|undoStockMove|undoLast|redoLast)$/;
+  const STOCK_UP = /^(adjustStockBulk|setStockBulk|regionAddBooks|addBook|receiveShipment|transferBulk|transferMulti|transferExternal|sendShipment|reshipShipment|openStock|closeCount|deleteSale|editSale|editBundle|deleteHolder|fulfilRemote|undoActivity|undoActivityPart|undoStockMove|undoLast|redoLast)$/;
   async function request1(e) {
     let p = {};
     try { p = e.postData ? JSON.parse(e.postData.contents || '{}') : (e.parameter || {}); }

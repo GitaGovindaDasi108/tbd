@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b527';
+var SERVER_BUILD = 'b528';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1320,6 +1320,7 @@ function handle(e) {
         case 'editShipment':     doEditShipment(params);          break;
         case 'setShipParts':     doSetShipParts(params);          break;
         case 'deleteShipment':   result = doDeleteShipment(params); break;
+        case 'reshipShipment':   result = doReshipShipment(params); break;   // b528
         case 'deletePayout':     doDeletePayout(params);          break;
         case 'deleteHolder':     result = doDeleteHolder(params);  break;
         case 'adjustShipment':   result = doAdjustShipment(params); break;
@@ -3320,6 +3321,59 @@ function doDeleteShipment(p) {
   if (backTo) markDirty_(backTo);
   markDirtyRegions_([ship.fromRegion, ship.toRegion]);
   return { returned: returned };
+}
+
+/* b528 (Gita, 21 Dec 9:50 PM IST: "When I edit a shipment in transit, just take me back to the full transfer protocol
+   instead of giving me a limited scope of what to edit. Let me edit every aspect, have everything already filled in."):
+   the batch is sent again as Transfer Stock would send it, in one step. Its books go back to the shelves they left
+   (as Delete does) and the new transfer is made: a batch under the same id (so its shipping cost, who sent it and who
+   watches it stay with it), or books moved straight onto a shelf. Everything is checked first, so nothing changes
+   unless all of it can. One ↶ puts the old batch back. */
+function doReshipShipment(p) {
+  var id = String(p.shipId || '');
+  var ship = shipmentById_(id);
+  if (!ship) throw new Error('That batch is no longer listed.');
+  if (String(ship.status) !== 'IN_TRANSIT') throw new Error('Some of this batch has already arrived, so it can only be corrected (Correct Contents), not sent again.');
+  if (ship.fromRegion === OUTSIDE_ORIGIN || ship.fromAdd) throw new Error('This batch came from outside the system: use Edit Details.');
+  var send = p.send && typeof p.send === 'object' ? p.send : null, move = p.move && typeof p.move === 'object' ? p.move : null;
+  if (!send && !move) throw new Error('Nothing to send.');
+  // What each shelf will have once the batch's books are back on it.
+  var from = regionById_(ship.fromRegion), backTo = from ? from.whLoc : '';
+  var map = loadInvMap_(), back = {};
+  allBooks_().forEach(function (b) {
+    var q = getQty_(map, id, b.id); if (!q || !backTo) return;
+    shipReturnPlan_(id, ship.fromRegion, b.id, q, backTo).forEach(function (r) { var k = r.loc + '||' + b.id; back[k] = (back[k] || 0) + r.qty; });
+  });
+  var need = {};
+  if (send) {
+    var sFrom = regionById_(String(send.fromRegion || '')), srcLocs = sFrom ? locsInRegion_(sFrom.regionId) : [];
+    var srcLoc = String(send.fromLoc || (sFrom ? sFrom.whLoc : ''));
+    (send.items || []).forEach(function (it) {
+      var q = Math.max(0, Math.round(Number(it.qty) || 0)); if (!q) return;
+      var l = (it.fromLoc && srcLocs.indexOf(String(it.fromLoc)) >= 0) ? String(it.fromLoc) : srcLoc;
+      var k = l + '||' + String(it.bookId); need[k] = (need[k] || 0) + q;
+    });
+  } else {
+    (move.moves || []).forEach(function (m) {
+      var q = Math.max(0, Math.round(Number(m.qty) || 0)); if (!q) return;
+      var k = String(m.from) + '||' + String(m.bookId); need[k] = (need[k] || 0) + q;
+    });
+  }
+  Object.keys(need).forEach(function (k) {
+    var bits = k.split('||'), have = getQty_(map, bits[0], bits[1]) + (back[k] || 0);
+    if (have < need[k]) throw new Error('Only ' + have + ' × ' + ((bookById_(bits[1]) || {}).name || 'that title') + ' at ' + locLabel_(bits[0]) +
+      ' with this batch back on the shelf — you asked for ' + need[k] + '. Nothing was changed.');
+  });
+  var keep = { sentBy: ship.sentBy, sentById: ship.sentById, createdAt: ship.createdAt ? new Date(ship.createdAt) : '' };
+  var mon = dbHas_('_shipments') ? objectsOf_('_shipments').filter(function (r) { return String(r.shipId) === id; })[0] : null;
+  if (mon && mon.monitor) keep.monitor = mon.monitor;
+  doDeleteShipment({ shipId: id });
+  if (move) { doTransferMulti(move); return ''; }
+  send.shipId = id;
+  var r = doSendShipment(send);
+  var set = {}; Object.keys(keep).forEach(function (k) { if (keep[k] !== undefined && keep[k] !== null && keep[k] !== '') set[k] = keep[k]; });
+  if (Object.keys(set).length) dbUpdate_('_shipments', { shipId: id }, set);
+  return r;
 }
 
 /* Remove a hand-over recorded against a partner — a mistyped amount, say. */
@@ -12151,6 +12205,16 @@ function describe_(action, p, result, moves, who) {
     }
     case 'adjustShipment': d = { text: 'Corrected what a shipment holds: ' + (mv || 'no change') + note }; break;
     case 'deleteShipment': d = { text: 'Deleted a shipment' + (mv ? ': ' + mv : '') }; break;
+    case 'reshipShipment': {   // b528: ↶ through the journal
+      var rs = p.send || null, rt = {};
+      (rs ? rs.items || [] : ((p.move || {}).moves || [])).forEach(function (it) { rt[it.bookId] = (rt[it.bookId] || 0) + (Number(it.qty) || 0); });
+      var rn = Object.keys(rt).reduce(function (t, k) { return t + rt[k]; }, 0);
+      var rto = rs ? (rs.toLoc ? locLabel_(rs.toLoc) : reg(rs.toRegion)) : (((p.move || {}).moves || [])[0] ? locLabel_(p.move.moves[0].to) : 'its shelf');
+      var rhow = rs ? (String(rs.mode) === 'shipping' ? 'by shipping company' + (rs.tracking ? ' (tracking ' + rs.tracking + ')' : '') : 'with ' + (rs.carrier || 'a devotee')) : '';
+      d = { text: 'Changed a batch in transit: now ' + plural_(rn, 'book') + ' (' + titlesText_(rt) + ') ' +
+                  (rs ? 'in transit to ' + rto + ', ' + rhow : 'moved straight to ' + rto) +
+                  (rs && rs.note ? ' — “' + String(rs.note) + '”' : '') };
+      break; }
     case 'setFulfilBy': {
       var fs = saleRowById_(p.remoteSaleId), fo = fs ? fs.o : {};
       var what = bookName_(String(fo.bookId || '')) + (fo.name ? ' for ' + fo.name : '') + ', ordered at ' + placePath_(fo.location);

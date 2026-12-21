@@ -3472,7 +3472,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b527</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b528</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -32367,6 +32367,38 @@ function shipmentsModal(){
     <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Close</button></div>`, true);
 }
 
+/* b528 (Gita, 21 Dec 9:50 PM IST: "When I edit a shipment in transit, just take me back to the full transfer protocol
+   instead of giving me a limited scope of what to edit. Let me edit every aspect, have everything already filled in,
+   let me be able to go back and forth between the fields. Build this ASAP, send it to live."): Edit Details opens
+   Transfer Existing Stock with the batch filled in: where from, where to, every title and number (off the shelves they
+   left), how it travels, couriers, what each carries, receivers, expected arrival, note. Its books count as back on
+   their shelves. Transfer sends it again in one step (reshipShipment). Books from outside the system, or a batch
+   partly arrived, keep the short Edit Details. LIVE. */
+const RESHIP_ON = true;
+function reshipBack(x){
+  // Where its books came off: the moves into the batch, newest first, as the server puts them back.
+  const id = x.shipId, back = {}, from = regionById(x.fromRegion) || (STATE.regions||[]).find(r=>r.regionId===x.fromRegion);
+  const wh = from && from.whLoc;
+  const moves = (STATE.stockMoves||[]).filter(m=>m.kind==='TRANSFER' && m.toLoc===id && m.fromLoc).slice().sort((a,b)=>String(b.ts).localeCompare(String(a.ts)));
+  const ids = new Set(Object.keys(x.manifest||{}).concat(moves.map(m=>m.bookId)));
+  ids.forEach(b=>{
+    let left = invQty(id, b);
+    moves.filter(m=>m.bookId===b).forEach(m=>{ if(left<=0) return; const take = Math.min(left, Math.max(0, Math.round(Number(m.qty)||0)));
+      if(take){ (back[m.fromLoc] = back[m.fromLoc] || {})[b] = ((back[m.fromLoc]||{})[b]||0) + take; left -= take; } });
+    if(left > 0 && wh) (back[wh] = back[wh] || {})[b] = ((back[wh]||{})[b]||0) + left;
+  });
+  return {back, wh};
+}
+function reshipOpen(id){
+  const x = (STATE.shipments||[]).find(v=>v.shipId===id);
+  if(!RESHIP_ON || !x || x.status!=='IN_TRANSIT' || x.fromRegion===OUTSIDE_ORIGIN || x.fromAdd) return false;
+  const {back, wh} = reshipBack(x), locs = Object.keys(back);
+  if(!locs.length) return false;
+  // From: the event it left, or the warehouse (with its sub-warehouses) it left.
+  const fromLoc = locs.length===1 && !locs[0].startsWith('hd_') ? locs[0] : (wh || locs[0]);
+  transferStockModal({edit:x, back, fromLoc, toLoc:x.toLoc});
+  return true;
+}
 function shipEditModal(id){
   const x = (STATE.shipments||[]).find(v=>v.shipId===id);
   if(!x) return;
@@ -33574,11 +33606,12 @@ function transferStockModal(opts){
   const drop = {};                     // sub-warehouse emptied by this transfer → 'del' (gone once the books arrive) or 'keep'
 
   openModal(`
-    ${mHead(split ? 'Sub-Warehouses' : 'Transfer Existing Stock')}
+    ${mHead(split ? 'Sub-Warehouses' : opts.edit ? 'Edit Batch in Transit' : 'Transfer Existing Stock')}
     <div class="m-body sp${split ? ' xf-split' : ''}${STOCK_COMPACT_ON ? ' cmp' : ''}">
       ${split ? `<div class="hint">Split the stock on this warehouse's shelf into sub-warehouses, each kept by a devotee. Name each one and type how many of each book goes there. Once made, they can be chosen as a destination any time books move, and when books come back from events (Reconcile).</div>
         <div class="warn sw-first">There must be books in stock before you can transfer them into sub-warehouses. If you have books in transit, please wait until you accept the original inventory.</div>` : ''}
-      <div class="xf-return"><button type="button" class="btn btn-ghost btn-sm" id="xfIn">⬇ Transfer In</button>
+      ${opts.edit ? `<div class="hint xf-edit">Everything this batch was sent with is filled in, and its books count as back where they came from. Change anything, then press Transfer: it is sent again just as you leave it. Its shipping cost stays as it was recorded (change it in Expenses).</div>` : ''}
+      <div class="xf-return"${opts.edit ? ' style="display:none"' : ''}><button type="button" class="btn btn-ghost btn-sm" id="xfIn">⬇ Transfer In</button>
         <button type="button" class="btn btn-ghost btn-sm" id="xfOut">⬆ Transfer Out</button>
         <button type="button" class="btn btn-gold btn-sm" id="xfReturn">↩ Return all to warehouse</button>
         ${LOADS_ON && !XF2_ON && CUR_LEVEL==='event' && CUR_LOC ? '<button type="button" class="btn btn-ghost btn-sm" id="xfLoads">🚚 Several batches</button>' : ''}
@@ -33587,7 +33620,7 @@ function transferStockModal(opts){
       <div class="field"><label>Transfer To</label>${placePickerHTML('xfTo')}
         <div class="sp-addnew">Can’t find your destination?
           <button type="button" class="linkish" data-act="addnewplace" data-then="transfer">Click here to add it.</button></div>
-        ${MULTI_DEST_ON && BN4_ON && !split ? `<div class="sp-multi"><button type="button" class="btn btn-ghost btn-sm" id="xfMulti">＋ Multiple Destinations</button></div>` : ''}
+        ${MULTI_DEST_ON && BN4_ON && !split && !opts.edit ? `<div class="sp-multi"><button type="button" class="btn btn-ghost btn-sm" id="xfMulti">＋ Multiple Destinations</button></div>` : ''}
       </div>
       ${opts.fill ? '<div id="xfFillMsg"></div>' : ''}
       ${PAGE_OF_ON && !split ? '<div class="pg-of" id="xfPgOf" hidden></div>' : ''}
@@ -33642,7 +33675,10 @@ function transferStockModal(opts){
       if(opts.cap && p && p.loc===opts.fromLoc && !c.capped){ const q0 = c.qty, cap = opts.cap;
         c.qty = (loc, id) => { const n = q0.call(c, loc, id); return loc===opts.fromLoc && Object.prototype.hasOwnProperty.call(cap, id) ? Math.min(n, cap[id]) : n; };
         c.capped = true; }
-      if(first && opts.fill && !opts.filled){ opts.filled = true; fillItems(opts.fill); draw(true); }
+      if(opts.edit && !c.reship){ const q1 = c.qty, bk = opts.back || {};
+        c.qty = (loc, id) => q1.call(c, loc, id) + ((bk[loc]||{})[id]||0); c.reship = true; }
+      if(first && opts.edit && !opts.filled){ opts.filled = true; reshipFill(); draw(true); }
+      else if(first && opts.fill && !opts.filled){ opts.filled = true; fillItems(opts.fill); draw(true); }
       else if(first) draw(); else refresh();
     });
   }
@@ -33784,7 +33820,7 @@ function transferStockModal(opts){
       <div id="preWarn"></div>`;
     }
     // b328 (practice): "When transferring stock, there should also be a Shipping yes/no field."
-    if(!split) h += shipAskHTML('xf', allCurList(xfCurLead(fromPick.value, toPick.value)), {unknown: !!ME});
+    if(!split && !opts.edit) h += shipAskHTML('xf', allCurList(xfCurLead(fromPick.value, toPick.value)), {unknown: !!ME});
     if(XF2_ON) h += '<div id="xfDrop"></div>';
     if(k!=='store' || storage!=='multi')
       h += `<div class="field"><label>Note (optional)</label><input type="text" data-k="note"></div>`;
@@ -34004,6 +34040,27 @@ function transferStockModal(opts){
           <div id="xfBulkMsg">${bulk.msg}</div>
         </div>
       </div>`;
+  }
+  // b528: the batch as it was sent, in every box.
+  function reshipFill(){
+    const x = opts.edit, bk = opts.back || {};
+    Object.keys(bk).forEach(loc=>Object.keys(bk[loc]).forEach(id=>{ typed['m:'+loc+':'+id] = String(bk[loc][id]); }));
+    travel = 'travel';
+    const ship = x.mode==='shipping';
+    Object.assign(typed, {courier: ship ? 'shipping' : 'devotee', note: x.note || ''});
+    const eta = x.eta ? String(x.eta).slice(0, 10) : '';
+    if(ship) Object.assign(typed, {tracking: x.tracking || '', trackingUrl: x.trackingUrl || '', etaS: eta, receiverS: x.receiver || '', receiverPhoneS: x.receiverPhone || ''});
+    else Object.assign(typed, {carrier: x.carrier || '', phone: x.phone || '', etaD: eta, receiver: x.receiver || '', receiverPhone: x.receiverPhone || ''});
+    const parts = Array.isArray(x.parts) ? x.parts : [];
+    if(!ship && parts.length > 1){
+      const p0 = parts[0];
+      c1.items = Object.assign({}, p0.items || {}); c1.touched = true;
+      if(p0.carrier) typed.carrier = p0.carrier; if(p0.phone) typed.phone = p0.phone;
+      if(p0.receiver) typed.receiver = p0.receiver; if(p0.receiverPhone) typed.receiverPhone = p0.receiverPhone;
+      parts.slice(1).forEach(p=>cps.push({carrier:p.carrier || '', phone:p.phone || '', items:Object.assign({}, p.items || {}), bx:{},
+        same:String(p.receiver||'')===String(typed.receiver||'') && String(p.receiverPhone||'')===String(typed.receiverPhone||''),
+        receiver:p.receiver || '', receiverPhone:p.receiverPhone || '', touched:true}));
+    }
   }
   /* b438: a stock request's books and numbers, put in the table (as the paste box does). */
   function fillItems(items){
@@ -34384,6 +34441,7 @@ function transferStockModal(opts){
     }
     const ship = shipAskRead('xf');
     if(ship.err) return err(ship.err);
+    if(opts.edit && multiDst) return err('An edited batch goes to one place. Choose one destination.');
     // The count reminder already came with "Transfer everything"; this is the last check.
     const msg = (LEAVING_MSG[k] && !split ? LEAVING_MSG[k]+'\n\n' : '') + 'Are you 108% sure you’ve counted everything correctly?';
     if(!confirm(msg)) return;
@@ -34407,6 +34465,9 @@ function transferStockModal(opts){
         receiverId: rcvIdOf(v(XF2_ON && mode==='shipping' ? 'receiverS' : 'receiver')), parts,
         swb: XF2_ON && mode==='devotee' && cpsDiffer() && swb==='yes', dropHolders: XF2_ON ? dropList() : [],
         eta: mode==='devotee' ? v('etaD') : v('etaS')};
+      if(opts.edit){ payload.shipId = opts.edit.shipId; delete payload.action;
+        await commitSync({action:'reshipShipment', shipId:opts.edit.shipId, send:payload, season}, 'Batch updated: in transit to ' + placeLabel(t));
+        return; }
       commit(payload, fromHere ? st=>{
         items.forEach(it=>invAdd(st, it.fromLoc, it.bookId, -it.qty));
         if(toHere){
@@ -34443,6 +34504,9 @@ function transferStockModal(opts){
       moves = ins.map(i=>({from:i.dataset.src, to:t.loc, bookId:i.dataset.book, qty:val(i)}));
     }
     const movePrefix = 'M'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+    if(opts.edit){
+      await commitSync({action:'reshipShipment', shipId:opts.edit.shipId, move:{moves, note, movePrefix, season}, season}, done);
+      return; }
     commit({action:'transferMulti', moves, note, movePrefix, season}, fromHere ? st=>{
       moves.forEach((m,i)=>{
         const fB = invQty(m.from, m.bookId), tB = invQty(m.to, m.bookId);
@@ -35958,7 +36022,7 @@ document.addEventListener('click',e=>{
   if(a==='fulfilother'){ fulfilOtherModal(); return; }
   if(a==='askregion'){ askRegionModal(t.dataset.id); return; }
   if(a==='shipments'){ shipmentsModal(); return; }
-  if(a==='shedit'){ shipEditModal(t.dataset.id); return; }
+  if(a==='shedit'){ if(!reshipOpen(t.dataset.id)) shipEditModal(t.dataset.id); return; }
   if(a==='shparts'){ shipPartsModal(t.dataset.id); return; }
   if(a==='undolast' || a==='redolast'){ undoRedo(a==='undolast'); return; }
   if(a==='shpartgo'){ shipPartArrive(t.dataset.id, t.dataset.part, t); return; }
