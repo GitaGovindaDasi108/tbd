@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b528';
+var SERVER_BUILD = 'b529';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -3334,9 +3334,16 @@ function doReshipShipment(p) {
   var ship = shipmentById_(id);
   if (!ship) throw new Error('That batch is no longer listed.');
   if (String(ship.status) !== 'IN_TRANSIT') throw new Error('Some of this batch has already arrived, so it can only be corrected (Correct Contents), not sent again.');
-  if (ship.fromRegion === OUTSIDE_ORIGIN || ship.fromAdd) throw new Error('This batch came from outside the system: use Edit Details.');
+  /* b529 (Gita, 21 Dec 10:02 PM IST: "why would batches from outside the system be excluded? Include them"):
+     a batch from outside (Add Stock "Not there yet") or a Not Arrived Yet batch is sent again the same way, or
+     its books put straight on the shelf (adjust: Add Stock "Already at the destination"; arrive: Not Arrived Yet
+     books that are on their shelf after all). */
   var send = p.send && typeof p.send === 'object' ? p.send : null, move = p.move && typeof p.move === 'object' ? p.move : null;
-  if (!send && !move) throw new Error('Nothing to send.');
+  var adjust = p.adjust && typeof p.adjust === 'object' ? p.adjust : null, arrive = !!p.arrive && !!ship.fromAdd;
+  if (!send && !move && !adjust && !arrive) throw new Error('Nothing to send.');
+  if (send && String(send.fromRegion) === OUTSIDE_ORIGIN && ship.fromRegion !== OUTSIDE_ORIGIN) throw new Error('This batch left a shelf in the tour, so it cannot be sent from outside.');
+  if (adjust && ship.fromRegion !== OUTSIDE_ORIGIN) throw new Error('Only books from outside the system can be added straight to a shelf.');
+  if (ship.fromAdd && send && String(send.fromAdd || '') !== String(ship.fromAdd)) throw new Error('Books not arrived yet stay with the Add Stock entry they came from.');
   // What each shelf will have once the batch's books are back on it.
   var from = regionById_(ship.fromRegion), backTo = from ? from.whLoc : '';
   var map = loadInvMap_(), back = {};
@@ -3345,7 +3352,11 @@ function doReshipShipment(p) {
     shipReturnPlan_(id, ship.fromRegion, b.id, q, backTo).forEach(function (r) { var k = r.loc + '||' + b.id; back[k] = (back[k] || 0) + r.qty; });
   });
   var need = {};
-  if (send) {
+  if (send && String(send.fromRegion) === OUTSIDE_ORIGIN) {
+    // Nothing leaves a shelf: the books are on their way in from outside.
+  } else if (adjust || arrive) {
+    // Added straight to the shelf (outside), or simply back on it (not arrived yet).
+  } else if (send) {
     var sFrom = regionById_(String(send.fromRegion || '')), srcLocs = sFrom ? locsInRegion_(sFrom.regionId) : [];
     var srcLoc = String(send.fromLoc || (sFrom ? sFrom.whLoc : ''));
     (send.items || []).forEach(function (it) {
@@ -3368,6 +3379,8 @@ function doReshipShipment(p) {
   var mon = dbHas_('_shipments') ? objectsOf_('_shipments').filter(function (r) { return String(r.shipId) === id; })[0] : null;
   if (mon && mon.monitor) keep.monitor = mon.monitor;
   doDeleteShipment({ shipId: id });
+  if (arrive) return '';
+  if (adjust) { adjust.override = true; doAdjustStockBulk(adjust); return ''; }
   if (move) { doTransferMulti(move); return ''; }
   send.shipId = id;
   var r = doSendShipment(send);
@@ -12206,13 +12219,15 @@ function describe_(action, p, result, moves, who) {
     case 'adjustShipment': d = { text: 'Corrected what a shipment holds: ' + (mv || 'no change') + note }; break;
     case 'deleteShipment': d = { text: 'Deleted a shipment' + (mv ? ': ' + mv : '') }; break;
     case 'reshipShipment': {   // b528: ↶ through the journal
-      var rs = p.send || null, rt = {};
-      (rs ? rs.items || [] : ((p.move || {}).moves || [])).forEach(function (it) { rt[it.bookId] = (rt[it.bookId] || 0) + (Number(it.qty) || 0); });
+      var rs = p.send || null, rt = {}, ra = p.adjust || null;
+      (rs ? rs.items || [] : ra ? (ra.items || []).map(function (it) { return { bookId: it.bookId, qty: it.delta }; }) : ((p.move || {}).moves || []))
+        .forEach(function (it) { rt[it.bookId] = (rt[it.bookId] || 0) + (Number(it.qty) || 0); });
       var rn = Object.keys(rt).reduce(function (t, k) { return t + rt[k]; }, 0);
-      var rto = rs ? (rs.toLoc ? locLabel_(rs.toLoc) : reg(rs.toRegion)) : (((p.move || {}).moves || [])[0] ? locLabel_(p.move.moves[0].to) : 'its shelf');
+      if (p.arrive) { d = { text: 'Changed a batch not arrived yet: its books are on their shelf after all' }; break; }
+      var rto = rs ? (rs.toLoc ? locLabel_(rs.toLoc) : reg(rs.toRegion)) : ra ? locLabel_(ra.location) : (((p.move || {}).moves || [])[0] ? locLabel_(p.move.moves[0].to) : 'its shelf');
       var rhow = rs ? (String(rs.mode) === 'shipping' ? 'by shipping company' + (rs.tracking ? ' (tracking ' + rs.tracking + ')' : '') : 'with ' + (rs.carrier || 'a devotee')) : '';
       d = { text: 'Changed a batch in transit: now ' + plural_(rn, 'book') + ' (' + titlesText_(rt) + ') ' +
-                  (rs ? 'in transit to ' + rto + ', ' + rhow : 'moved straight to ' + rto) +
+                  (rs ? 'in transit to ' + rto + ', ' + rhow + (rs.origin && String(rs.fromRegion) === OUTSIDE_ORIGIN ? ', from ' + rs.origin : '') : (ra ? 'added straight to ' : 'moved straight to ') + rto) +
                   (rs && rs.note ? ' — “' + String(rs.note) + '”' : '') };
       break; }
     case 'setFulfilBy': {
