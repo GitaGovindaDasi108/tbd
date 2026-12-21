@@ -369,7 +369,7 @@ export const PERM_CAPS = [
   // b332 (Gita): who may come into the practice space. Decided by the live app's table, at once.
   { group: "Setup", key: "use_the_practice_space", label: "Use the practice space", def: "nnnnnnnnnyn", now: true, live: true },
   { group: "People", key: "give_logins", label: "Give logins", def: "nyyvyvnnnyn" },
-  // b520 (Gita, 21 Dec: "3. Yes"): the "Emergency sales links" row is gone; the links themselves went in b518.
+  // b521 (Gita, 21 Dec: "3. Yes"): the "Emergency sales links" row is gone; the links themselves went in b518.
   { group: "People", key: "remove_someones_access", label: "Remove someone’s access", def: "noyvyvnnnyn" },
   { group: "Records", key: "whatsapp_and_speciality_repo", label: "WhatsApp and Speciality Reports", def: "nyyyyyyyyyn" },
   { group: "Records", key: "see_the_activity_log", label: "See the Activity Log", def: "oyyvyvyvvyn" },

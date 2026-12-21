@@ -122,7 +122,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   r = await R({ action: 'peopleRemove', id: elId });
   t.push(['…nor her own role', !r.ok && /your own/.test(r.error)]);
   r = await R({ action: 'emergencyLink', eventId: 'ev_yoga' });
-  // b520 (Gita, 21 Dec): emergency sales links are no longer made, live included.
+  // b521 (Gita, 21 Dec): emergency sales links are no longer made, live included.
   t.push(['…no emergency link is made any more', !r.ok && /no longer made/.test(r.error)]);
   r = await R({ action: 'emergencyLink', eventId: 'ev_rome' });
   t.push(['…but not for another event', !r.ok]);

@@ -301,7 +301,7 @@ select{border-radius:10px}
    (the path's pills, compact table cells) still set their own. */
 select{padding:7px 30px 7px 11px;min-height:34px;line-height:1.3}
 .pp > .pp-in{padding:7px 12px;min-height:34px;line-height:1.3}
-/* b520 (Gita, 21 Dec Build Note: "there are some dropdowns that have a black styling, please remove these"): a searchable
+/* b521 (Gita, 21 Dec Build Note: "there are some dropdowns that have a black styling, please remove these"): a searchable
    box that no rule styles (e.g. the titles in Multiple Destinations) had the browser's black inset border. It now has
    the same edge as the drop-downs beside it; every particular rule still wins (lowest weight). */
 :where(html.bn4 .pp) > .pp-in{border:1.5px solid var(--line-d);background:#fff;color:var(--ink)}
@@ -1325,7 +1325,7 @@ body.has-na .overlay{z-index:10000}
 .cost-amt-row{display:flex;gap:8px}
 .cost-amt-row input{flex:1;min-width:0}
 .cost-amt-row select{flex:none;width:auto}
-/* b520 (Gita, 21 Dec: "Switch the width of amount and INR"): a searchable currency box no longer takes the line; the
+/* b521 (Gita, 21 Dec: "Switch the width of amount and INR"): a searchable currency box no longer takes the line; the
    amount gets the room (it showed only "12" of 12500 on a phone). */
 html.bn4 .cost-amt-row > .pp{flex:0 0 96px;width:96px;min-width:0}
 html.bn4 .cost-amt-row > .pp > .pp-in{width:100%;box-sizing:border-box}
@@ -2578,7 +2578,7 @@ body.sn-open .sn-item.sn-helpreq{padding-left:22px}
 .modal h3{font-family:'Marcellus',serif;font-weight:400;font-size:21px;color:var(--gold-l);
   padding:14px 18px;background:var(--plum);display:flex;justify-content:space-between;align-items:center;gap:10px}
 .modal h3 .pencil{margin-right:auto}
-.modal h3 .h3-pg{margin-right:auto;font-family:'Inter',sans-serif;font-size:11.5px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;opacity:.85;white-space:nowrap;align-self:center}   /* b520 */
+.modal h3 .h3-pg{margin-right:auto;font-family:'Inter',sans-serif;font-size:11.5px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;opacity:.85;white-space:nowrap;align-self:center}   /* b521 */
 .modal h3 .h3-t{min-width:0}
 .modal h3 .x{background:none;border:none;color:var(--gold-l);font-size:22px;line-height:1;padding:0 2px}
 /* b455: ? beside ✕ asks for help with this window. */
@@ -2818,8 +2818,8 @@ html.bn3 .field .pl-pp > .pp-in{min-height:0;padding:10px 11px;line-height:norma
 .md-dn{font-weight:600;margin:0 0 6px;overflow-wrap:anywhere}
 .md-sum{font-size:12.5px;color:var(--muted);margin:0 0 10px;overflow-wrap:anywhere}
 .md-how{font-size:12.5px;color:var(--ink);overflow-wrap:anywhere;margin:0 0 2px}
-.md-max{font-size:11.5px;color:var(--muted);white-space:nowrap;align-self:center}   /* b520: transfers, what is left on From's shelf */
-.md-kv{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:3px 12px;font-size:13px;margin:4px 0 6px;color:var(--ink)}   /* b520 */
+.md-max{font-size:11.5px;color:var(--muted);white-space:nowrap;align-self:center}   /* b521: transfers, what is left on From's shelf */
+.md-kv{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:3px 12px;font-size:13px;margin:4px 0 6px;color:var(--ink)}   /* b521 */
 .md-kv > span:nth-child(odd){color:var(--muted)}
 .md-kv > span:nth-child(even){overflow-wrap:anywhere}
 .md-rvl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;font-size:13px;margin:6px 0}
@@ -3206,7 +3206,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
 .list-view .stat-grid > .qcard{grid-column:1/-1;grid-row:auto;grid-template-rows:none;margin-bottom:0;padding:5px 10px;min-height:0;
   display:grid;grid-template-columns:minmax(0,1fr) repeat(5,auto);column-gap:14px;row-gap:3px;align-items:center}
 .list-view .stat-grid > .qcard > *{grid-row:1;padding-top:0;margin-top:0}
-/* b520 (Gita, 21 Dec Build Note: "When cards are switched to line view, they should be the same size as all the other single
+/* b521 (Gita, 21 Dec Build Note: "When cards are switched to line view, they should be the same size as all the other single
    line items, with the same amount of space in between the lines. (Example - distribution by title in Global.)"): each line
    is as tall as the To Do Summary's lines (38px), 5px apart. (The 20px gaps came from b518's two-row cards, now cards only.) */
 html.bn4 .list-view .stat-grid:has(> .qcard){row-gap:5px}
@@ -3345,7 +3345,7 @@ html.bn4 .list-view .stat-grid > .qcard{min-height:38px;padding-top:7px;padding-
 .ppl-rename{margin-left:6px;vertical-align:1px}
 .ppl-tag{display:inline-block;font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:9px;background:var(--paper2);border:1px solid var(--line-d);color:var(--muted);margin-left:4px}
 .ppl-tag.ppl-po{background:#FFF3C4;border-color:#E2C766;color:#7A5A12}
-.ppl-line .ppl-trn{flex:none;margin:0 6px 0 0;white-space:nowrap}   /* b520: Training only, on the one-line row */
+.ppl-line .ppl-trn{flex:none;margin:0 6px 0 0;white-space:nowrap}   /* b521: Training only, on the one-line row */
 .ppl-potick{margin:2px 0 10px}
 .ppl-x{border:0;background:none;color:var(--clay);cursor:pointer;font-size:13px;padding:0 4px}
 .ppl-more{align-self:flex-start;margin-top:2px}
@@ -3377,7 +3377,7 @@ html.bn4 .list-view .stat-grid > .qcard{min-height:38px;padding-top:7px;padding-
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b520</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b521</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -3659,10 +3659,10 @@ try{ if(PRACTICE){ const sp = DEV_TRAINING ? 'training' : 'practice'; if(localSt
 const TRAIN_LINK_LIVE = true;   // b512: LIVE (Gita: App Development has 🧪 Practice and 🎓 Training, each its own item)
 const TRAINEE = PRACTICE && (DEV_TRAINING || (()=>{ try{ return !!(JSON.parse(localStorage.getItem('tbs_me') || 'null') || {}).trainee; }catch(e){ return false; } })());
 const PRACTICE_NEW = PRACTICE && !TRAINEE;
-/* b520 (Gita, 21 Dec: Build Notes round 4): practice first. */
+/* b521 (Gita, 21 Dec: Build Notes round 4): practice first. */
 const BN4_ON = PRACTICE_NEW;
 if(BN4_ON) document.documentElement.classList.add('bn4');
-/* b520 (Gita, 21 Dec Build Note, a standing rule: "For this and everything you build moving forward that has a "+" function.
+/* b521 (Gita, 21 Dec Build Note, a standing rule: "For this and everything you build moving forward that has a "+" function.
    The screen should always stay in place, and the drop down should drop down. The screen should not shift when you open a
    drop-down."): after any ＋ button, the page and the window it is in stay exactly where they were scrolled. */
 document.addEventListener('click', e=>{
@@ -5911,7 +5911,7 @@ async function peopleDo(payload, done){
 }
 /* b518 (Gita, 20 Dec Build Note): "You can remove "Emergency sales link" from app access we will no longer need that
    functionality." Gone from App Access (practice first); the server makes no more of them. */
-const EMLINK_OFF = true;   // b520 (Gita, 21 Dec 11:39 AM IST: "1 4 5 6 7 8 9 10 11 12 13 live"): live.
+const EMLINK_OFF = true;   // b521 (Gita, 21 Dec 11:39 AM IST: "1 4 5 6 7 8 9 10 11 12 13 live"): live.
 async function emergencyLink(regenerate){
   const out = $('#pplLinkOut'), id = $('#pplLinkEv').value;
   if(regenerate && !confirm('Make a new link? The old link for this event stops working at once.')) return;
@@ -7597,7 +7597,7 @@ function appImproveModal(){
    waits under To Build until Gita says "build my notes" to Claude. App Improvements go in with one press
    (📝 To Build Notes). Each change is one row, in the Activity Log, undoable with ↶. Read when opened. */
 const BNOTE_ON = PRACTICE_NEW;
-/* b520 (Gita, 21 Dec: "Build notes got removed from practice. Put it back."): while viewing as someone (only App
+/* b521 (Gita, 21 Dec: "Build notes got removed from practice. Put it back."): while viewing as someone (only App
    Developers can), the page is theirs, so 📝 and App Development › Build Notes went with it. They stay now, and the
    notes are read and saved as you (va:null), never as the person you are viewing. */
 const bnoteOn = () => BNOTE_ON && !!ME && (isDev() || !!VIEW_AS.get());
@@ -7620,7 +7620,7 @@ const BN_EVERYWHERE_ON = BNOTE_ON;   // practice, with Build Notes
 const BN_AUTO_ON = BNOTE_ON;
 const BN_WAIT = 1500;
 const BNA = { id:'', timer:0, busy:false, again:false, state:'', gen:0 };
-const BN3_ON = true;   // b520 (Gita, 21 Dec 11:39 AM IST: "1 4 5 6 7 8 9 10 11 12 13 live"): live.   // b518: Build Notes round 3 (practice)
+const BN3_ON = true;   // b521 (Gita, 21 Dec 11:39 AM IST: "1 4 5 6 7 8 9 10 11 12 13 live"): live.   // b518: Build Notes round 3 (practice)
 if(BN3_ON && document.documentElement) document.documentElement.classList.add('bn3');   // the note being written in the top box
 function buildNotesOpen(){
   if(!bnoteOn()) return;
@@ -9251,7 +9251,7 @@ function foldRows(){
    shelf beside the sales log keep their pairing (the log reaching the shelf's foot, b504). The grid runs in 4 px rows;
    each box takes as many as it needs, and when a box grows or shrinks (a list opened, a To Do added) the page is laid
    out again. Practice first; phones are one box per line as before. */
-const MASONRY_ON = true;   // b520 (Gita, 21 Dec 11:39 AM IST: "1 4 5 6 7 8 9 10 11 12 13 live"): live.
+const MASONRY_ON = true;   // b521 (Gita, 21 Dec 11:39 AM IST: "1 4 5 6 7 8 9 10 11 12 13 live"): live.
 const MAS_ROW = 4, MAS_GAP = 16;
 const MAS_SEEN = new WeakMap();
 let MAS_RO = null, MAS_T = 0;
@@ -10072,7 +10072,7 @@ function renderSideNav(fams){
   const leave = '';
   delete byKey.finleave;
   /* b458 (Gita): App Development is the App Developer's. Universal keeps everything else. */
-  if(!isDev()){ DEV_ITEMS.forEach(k=>{ if(!(k==='buildnotes' && bnoteOn())) delete byKey[k]; });   // b520: Build Notes stay while viewing as
+  if(!isDev()){ DEV_ITEMS.forEach(k=>{ if(!(k==='buildnotes' && bnoteOn())) delete byKey[k]; });   // b521: Build Notes stay while viewing as
     if(EDIT_WORDING){ EDIT_WORDING = false; try{ localStorage.removeItem('tbs_edit_wording'); lblBodyClass(); }catch(e){} } }
   /* b458 (Gita: "a hide function on the menu, for those things that maybe we want for the future but
      aren't relevant now"): what Reorganize Menu hid is gone from everyone's menu until it is shown again. */
@@ -12920,7 +12920,7 @@ function hqTodoItemHTML(k, x){
    Summary has ＋ To Do, and your own To Dos (b387, kept with your login, so each person sees their own) come first,
    as at every other level. Practice first. */
 const HQ_MYTODO_ON = true;   // b515: live (Gita, 20 Dec 10:53 PM IST)
-const TOP_TODO_ON = true;   // b520 (Gita, 21 Dec 11:39 AM IST: "1 4 5 6 7 8 9 10 11 12 13 live"): live.   // b515: ＋ at the top of the page opens Add a To Do
+const TOP_TODO_ON = true;   // b521 (Gita, 21 Dec 11:39 AM IST: "1 4 5 6 7 8 9 10 11 12 13 live"): live.   // b515: ＋ at the top of the page opens Add a To Do
 const hqMine = () => HQ_MYTODO_ON ? myTodos() : [];
 /* Your own To Dos alone, redrawn after adding, editing, opening or ticking one (the rest needs every season's records). */
 function renderHqMine(){
@@ -13436,7 +13436,7 @@ function openModal(html,wide){
   // Dialogs clip too, so they get the same treatment once laid out.
   try{ addTooltipsToClipped(); }catch(e){}
 }
-/* b520 (Gita, 21 Dec Build Note: "When I moved build notes and scrolled down to see something, the screen underneath kept
+/* b521 (Gita, 21 Dec Build Note: "When I moved build notes and scrolled down to see something, the screen underneath kept
    shifting away from where I had scrolled. For build notes and for any movable pop-ups, please make sure that if a user
    scrolls to a spot on the screen underneath that the screen stays there."): typing in a window that floats over the page
    (Build Notes, a moved window) made the browser scroll the page to "show" the cursor. Only the person moves the page now. */
@@ -17997,7 +17997,7 @@ function expBindFor(){
    phone could close the browser for it. Now the browser is asked to open it already
    at the smaller size, and the drawing space is let go of straight after. Any phone
    that cannot do that makes it smaller the old way. */
-const LOWMEM_ON = true;   // b520 (Gita, 21 Dec 11:39 AM IST: "1 4 5 6 7 8 9 10 11 12 13 live"): live.
+const LOWMEM_ON = true;   // b521 (Gita, 21 Dec 11:39 AM IST: "1 4 5 6 7 8 9 10 11 12 13 live"): live.
 async function expShrinkLean(file, w, h){
   if(typeof createImageBitmap!=='function') return null;
   let bm = null;
@@ -26912,7 +26912,7 @@ function ctFixOf(S, name, phone){
    (▸ name, number), opening to where they are used, each with Go to ›, and ✎ Edit, 🔗 Merge with app profile,
    🗑 Remove. Merging is one correction row that points the typed name at the person's app Profile, so from then on
    they are only in the app list, with their Profile's name and number. */
-const CT_MERGE_PHONE_ON = true;   // b520 (Gita, 21 Dec 11:39 AM IST: "1 4 5 6 7 8 9 10 11 12 13 live"): live.   // b515: merging fills a missing profile number (practice)
+const CT_MERGE_PHONE_ON = true;   // b521 (Gita, 21 Dec 11:39 AM IST: "1 4 5 6 7 8 9 10 11 12 13 live"): live.   // b515: merging fills a missing profile number (practice)
 const CTA = { q:'', open:'', edit:'', merge:'' };
 const ctaWhen = v => { const t = ctTs(v); try{ return new Date(t).toLocaleDateString(LOCALE, {day:'numeric', month:'short'}); }catch(e){ return ''; } };
 function ctaRegionGo(regionId){
@@ -27027,7 +27027,7 @@ function ctLev(a, b){
    it's a capitalization issue on the name (and the name is entered correctly otherwise) just automatically use the
    capitalized name without asking."): the app's own people are looked at too, not only saved couriers and
    receivers, and a name that differs only in capitals comes back marked caseOnly, to be put right without asking. */
-const CT_MEAN_ON = true;   // b520 (Gita, 21 Dec 11:39 AM IST: "1 4 5 6 7 8 9 10 11 12 13 live"): live.   // b497: practice first
+const CT_MEAN_ON = true;   // b521 (Gita, 21 Dec 11:39 AM IST: "1 4 5 6 7 8 9 10 11 12 13 live"): live.   // b497: practice first
 function contactLike(name, phone, skip){
   const n = ctKey(name), dg = ctDigits(phone), nm = String(name||'').replace(/\s+/g,' ').trim();
   if(!n && dg.length < 7) return null;
@@ -27400,7 +27400,7 @@ async function newSwPlace(p, places){
 }
 function placeLabel(p){
   if(!p) return '';
-  /* b520 (Gita, 21 Dec Build Note: "when I chose a sub-warehouse in Delhi, it didn't show the name of the sub-warehouse
+  /* b521 (Gita, 21 Dec Build Note: "when I chose a sub-warehouse in Delhi, it didn't show the name of the sub-warehouse
      ... (Delhi Warehouse Global) remained."): a Global Level sub-warehouse goes by its own name. */
   if(BN4_ON && p.seasonId===HQ_ID && p.kind==='holder') return p.name + ' (sub-warehouse) — ' + HQ_WH_NAME;
   if(p.seasonId===HQ_ID) return p.kind==='season' ? 'Global Level' : HQ_WH_NAME;
@@ -28050,9 +28050,9 @@ const SUBTRACT_WARNING = 'Subtracting is only for correcting a data entry mistak
 const TITLE_FIND_ON = true;   // b515: live (Gita, 20 Dec 10:53 PM IST)
 const MULTI_DEST_ON = PRACTICE_NEW;
 const PAGE_OF_ON = PRACTICE_NEW;
-const XF_MENU_ON = true;   // b520 (Gita, 21 Dec 11:39 AM IST: "1 4 5 6 7 8 9 10 11 12 13 live"): live.
+const XF_MENU_ON = true;   // b521 (Gita, 21 Dec 11:39 AM IST: "1 4 5 6 7 8 9 10 11 12 13 live"): live.
 const pageOfHTML = (n, of) => BN4_ON ? '' : `<div class="pg-of">Page ${n} of ${of}</div>`;
-/* b520 (Gita, 21 Dec Build Note: "On the multiple destinations flow - can you put the pages in the blue title bar so that
+/* b521 (Gita, 21 Dec Build Note: "On the multiple destinations flow - can you put the pages in the blue title bar so that
    when you scroll down you'll always know which page you're on?"): "Page N of M" sits in the window's title bar. */
 function h3Page(n, of){
   const h = $('#modal .modal > h3') || $('#modal h3'); if(!h) return;
@@ -28091,7 +28091,7 @@ function addStockMultiModal(o){
   if(isSeller()) return;
   const places = stockPlaces();
   if(SW_ANY_ON) placesWithNewSw(places);
-  /* b520 (Gita, 21 Dec Build Note: "THe multiple destinations flow should also be added to transfer stock -- also transfer
+  /* b521 (Gita, 21 Dec Build Note: "THe multiple destinations flow should also be added to transfer stock -- also transfer
      stock is now just what [we] use, even when coming from reconciliation trigger."): the same pages move books that are
      already in the app (o.xf): From is a place, each destination's books come off its shelf, and Reconcile's counts arrive
      as Destination 1. Each destination is saved as one Transfer Stock would save it. */
@@ -28294,7 +28294,7 @@ function addStockMultiModal(o){
         .concat(d.cps.map((c, i)=>'Courier ' + (i+2) + ': ' + (c.carrier||'') + (c.phone ? ' ' + c.phone : '') + (RCV_ON && c.same===false && c.receiver ? ', ' + rcv(c.receiver, c.receiverPhone) : '')));
     return 'Not there yet. ' + bits.filter(Boolean).join(' · ') + (eta ? ' · expected ' + eta : '');
   }
-  /* b520 (Gita, 21 Dec Build Note: "Let's make the review and submit page more human. One item of information per line."):
+  /* b521 (Gita, 21 Dec Build Note: "Let's make the review and submit page more human. One item of information per line."):
      each destination reads as labelled lines: what, who, when, cost. */
   const fmtDay = v => { const d = new Date(String(v) + 'T12:00:00'); return isNaN(d) ? String(v) : d.toLocaleDateString('en-GB', {weekday:'short', day:'numeric', month:'short', year:'numeric'}); };
   function howRows(d){
@@ -33235,7 +33235,7 @@ function transferStockModal(opts){
       <button class="btn btn-primary" id="xfGo" disabled>Transfer</button>
     </div>`, true);
 
-  /* b520: "＋ Multiple Destinations" (Gita, 21 Dec Build Note), from Transfer Stock and from Reconcile alike: From, To as
+  /* b521: "＋ Multiple Destinations" (Gita, 21 Dec Build Note), from Transfer Stock and from Reconcile alike: From, To as
      Destination 1, and Reconcile's counted books come along. */
   const xm = $('#xfMulti'); if(xm) xm.onclick = () => {
     const fv = fromPick.value, tv = toPick.value;

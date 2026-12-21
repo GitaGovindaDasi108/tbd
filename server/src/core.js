@@ -1024,7 +1024,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
      sheet's own script called in (b462). Practice connects the known sheet by itself; live only
      once someone connects it. */
   const feedRowsKey = id => 'poFeed:' + String(id).replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 80);
-  /* b520 (Gita, 21 Dec: "I want pre-order sheets to be completely back-end, nothing on the front end, no menu items"):
+  /* b521 (Gita, 21 Dec: "I want pre-order sheets to be completely back-end, nothing on the front end, no menu items"):
      live connects the known sheet (PO_FEEDS_) by itself too, as practice already did. */
   function poFeedRun(sheetId, d) {
     let key = '';
@@ -1181,7 +1181,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
      usage, please remove it."): no more emergency links are made, and "who may make one" is no longer worked out for
      every event on each sign-in. Practice first (trainees still see the live app). Links already given keep working
      until their event closes, as before. */
-  const emLinkOff = () => true;   // b520 (Gita, 21 Dec): the Emergency sales link is gone on live too
+  const emLinkOff = () => true;   // b521 (Gita, 21 Dec): the Emergency sales link is gone on live too
   /* An emergency link (Seller permissions, one event): Event Leads and above. */
   function mayLink(P, me, eventId) {
     if (auth.isAdmin(me)) return !!P.events[eventId];

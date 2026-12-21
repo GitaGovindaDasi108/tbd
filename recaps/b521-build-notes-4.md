@@ -1,8 +1,8 @@
-# b520: Build Notes round 4, 11 features live, pre-order sheet back end only
+# b521: Build Notes round 4, 11 features live, pre-order sheet back end only
 
-Folds in PR 270 (b519 Developer Override in View as, practice).
+Folds in PR 270 (b520 Developer Override in View as, practice).
 
-## Live (b520)
+## Live (b521)
 - Pushed live (Gita, 21 Dec 11:39 AM IST, "1 4 5 6 7 8 9 10 11 12 13 live"): Contacts "Did you mean…?" and auto-capitals (CT_MEAN_ON), Transfer Stock in the Books menu (XF_MENU_ON), ＋ To Do in the header (TOP_TODO_ON), merging a contact fills a missing profile number (CT_MERGE_PHONE_ON), boxes fill the gaps (MASONRY_ON), unfinished work kept and lighter photos (LOWMEM_ON), b518 round 3 (BN3_ON: name/WhatsApp boxes, even gaps, shorter title cards, drag windows), Emergency sales link gone (EMLINK_OFF, server emLinkOff on live too).
 - Still practice: Multiple Destinations, Page N of M, View as, Arrange, Build Notes, Practice/Training spaces.
 - Pre-order sheets back end only: live connects the known sheet (PO_FEEDS_) by itself, as practice did (core.js poFeedRun). The menu item was already hidden.
