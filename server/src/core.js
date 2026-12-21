@@ -22,7 +22,7 @@ const IN_FLIGHT_MS = 15 * 60 * 1000;          // a spreadsheet run that never re
 
 export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, adminEmails, googleCertsUrl,
                              reportUrl, reportSecret, practice, liveUrl, liveSecret, practiceSecret, readKey, aiRun, lowOn }) {
-  const { store, kv, forget, dump, exportAll, importAll } = makeSqlStore(exec);
+  const { store, kv, forget, dump, exportAll, importAll, exportSome, importSome } = makeSqlStore(exec);
   /* On the practice server the owners are the live server's (copied with the
      records), unless ADMIN_EMAILS is set on it as well. */
   const owners = practice ? () => adminEmails || kv.getProp('liveOwners') || '' : adminEmails;
@@ -64,6 +64,10 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     }
   });
   const JX_PROPS = ['permTable', 'permPeople'];
+  // b526: what "Push my settings" carries from Training Group into the Solo copies.
+  const SOLO_SETUP_TABLES = ['_labels', '_prices', '_books', '_custombooks'];
+  const SOLO_SETUP_PROPS = ['permTable', 'permPeople', 'permKnown', 'sections', 'bookWeights', 'supportCats', 'lowStock'];
+  const SOLO_SETUP_META = /^(menuOrder$|bookOrder:)/;
   function jxSnap(me, onlyPrefs, other) {
     const out = {};
     const add = (t, rows) => { out[t] = {}; rows.forEach(r => { out[t][jxKey(t, r)] = jxRow(t, r); }); };
@@ -590,6 +594,24 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       const copy = { tables: exportAll(), props, people: auth.peopleRows(), owners: auth.ownerList(),
         admins: exec('SELECT email, name, addedBy, addedAt FROM admin') };
       return reply({ ok: true, result: SOLO_HIDE ? soloHide(copy, me) : copy });
+    }
+    /* b526 (Gita, 21 Dec Build Note: "Training for app developer - should be able to push settings to all the training
+       spaces. If I'm in "group" mode, of course." — she chose "Setup: wording, menu, sections, prices"): an App Developer
+       in Training Group stamps the setup (one setting written); each Solo copy, when it next opens, takes the shared
+       copy's wording, menu order, sections, titles, prices and permissions, and keeps its own sales and stock. */
+    if (action === 'soloPush') {
+      if (!practice || !me || !realAuth.isDev(me)) return reply({ ok: false, error: 'Only an App Developer can push settings, in the training space.' });
+      const at = Date.now(); kv.setProp('soloSetupAt', String(at));
+      return reply({ ok: true, result: { at } });
+    }
+    if (action === 'soloSetup') {
+      if (!practice || !me) return reply({ ok: false, error: 'Solo training is in the training space, signed in.' });
+      const at = Number(kv.getProp('soloSetupAt') || 0);
+      if (!(at > Number(p.since || 0))) return reply({ ok: true, result: { at } });
+      const props = {}; SOLO_SETUP_PROPS.forEach(k => { const v = kv.getProp(k); if (v !== null && v !== undefined && v !== '') props[k] = String(v); });
+      const meta = app.dbHas_('_meta') ? app.objectsOf_('_meta').filter(m => m && SOLO_SETUP_META.test(String(m.key || '')))
+        .map(m => ({ key: String(m.key), value: String(m.value || '') })) : [];
+      return reply({ ok: true, result: { at, tables: exportSome(SOLO_SETUP_TABLES), props, meta } });
     }
     // View as someone else (practice only, Universal only).
     TRAIN = !!(practice && me && p.tr && realAuth.isDev(me));
@@ -1723,6 +1745,14 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   /* b500 (Gita, 20 Dec: "in the training space - have two settings: Solo, Group. This way if someone is training solo
      they can do whatever they want with data without affecting others."): Solo runs this same server on the phone
      (solo.js), on its own copy, so it writes nothing to Cloudflare. soloSeed fills that copy once. */
+  /* b526: Training's pushed setup, into this Solo copy (its own sales, stock and moves stay). */
+  function soloApply(setup) {
+    importSome(setup.tables || {});
+    Object.keys(setup.props || {}).forEach(k => kv.setProp(k, String(setup.props[k])));
+    (setup.meta || []).forEach(m => app.setMeta_(m.key, m.value));
+    kv.setProp('rev', String(Number(kv.getProp('rev') || 0) + 1));
+    app.sheetMemoClear_(); app.setSeasonContext_(''); app.cacheClear_();
+  }
   function soloSeed(copy, email, token) {
     importAll(copy.tables || {}, copy.props || {});
     auth.replacePeople(copy.people || {});
@@ -1739,5 +1769,5 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     exec('DELETE FROM session WHERE token = ?', String(token));
     exec('INSERT INTO session (token, email, exp, made) VALUES (?, ?, ?, ?)', String(token), String(email).toLowerCase(), Date.now() + 400 * 864e5, Date.now());
   }
-  return { soloSeed, soloSession, answer, request, bridge, relay, auth, warm, refreshFx, rateNow, fxOn, fetchWanted, housekeeping, rev, kv, store, forget, dump, build: CODE_BUILD, web, app };
+  return { soloSeed, soloSession, soloApply, answer, request, bridge, relay, auth, warm, refreshFx, rateNow, fxOn, fetchWanted, housekeeping, rev, kv, store, forget, dump, build: CODE_BUILD, web, app };
 }

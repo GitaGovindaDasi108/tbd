@@ -3435,7 +3435,7 @@ html.bn5 .list-view .inv-grid > .book .bk-more .sw-who:not([hidden]){flex-basis:
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b525</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b526</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -3920,7 +3920,7 @@ if(PRACTICE){
 const SOLO_ON = TRAINEE;
 const SOLO_MODE = SOLO_ON && (()=>{ try{ return localStorage.getItem('tbs_solo') === '1'; }catch(e){ return false; } })();
 // What always goes to the practice server, even in Solo: signing in and out, and fetching the copy itself.
-const SOLO_NET = /^(signIn|signOut|soloCopy)$/;
+const SOLO_NET = /^(signIn|signOut|soloCopy|soloSetup|soloPush)$/;
 const soloWho = () => { try{ return JSON.parse(localStorage.getItem('tbs_solo_who') || 'null') || {}; }catch(e){ return {}; } };
 const soloWhoSet = (email, s) => { try{ localStorage.setItem('tbs_solo_who', JSON.stringify({email: String(email||'').toLowerCase(), s})); }catch(e){} };
 function soloLoad(){
@@ -3944,6 +3944,31 @@ async function soloAsk(payload){
   return SOLO.ask(payload, { who: {email: w.email, s}, build: ($('#bld')||{}).textContent || '', fetchCopy: soloFetchCopy });
 }
 /* Group ⇄ Solo. Saves still waiting to be sent belong to the copy they were made in, so the switch waits for them. */
+/* b526 (Gita, 21 Dec Build Note: "Training for app developer - should be able to push settings to all the training
+   spaces. If I'm in "group" mode, of course." — she chose "Setup: wording, menu, sections, prices"): in Training Group an
+   App Developer has 📤 Push my settings; every Solo copy takes the setup (wording, menu order, sections, titles,
+   prices, permissions) the next time it opens, keeping its own sales and stock. */
+const SOLO_PUSH_ON = PRACTICE && DEV_TRAINING && !SOLO_MODE;
+async function soloPush(){
+  if(!confirm('Push your settings to every Solo copy? Wording, menu order, sections, titles, prices and permissions from this shared training space replace theirs the next time each one opens. Their own sales and stock stay.')) return;
+  try{ await post({action:'soloPush'}); toast('Pushed. Each Solo copy takes your settings when it next opens.'); }
+  catch(e){ toast(e.message || String(e), true); }
+}
+async function soloSetupCheck(){
+  if(!SOLO_MODE) return;
+  for(let i=0; i<40 && !(ME && ME.email); i++) await new Promise(r=>setTimeout(r, 250));   // signed in first
+  if(!ME || !ME.email) return;
+  try{
+    await soloLoad();
+    const w = soloWho(), info = (await SOLO.keptInfo(w.email)) || {};
+    const since = Number(info.setupAt || info.copiedAt || 0);
+    const res = await fetch(CONFIG.APPS_SCRIPT_URL, {method:'POST', body: JSON.stringify({action:'soloSetup', s: SESSION.get(), since})});
+    const d = JSON.parse(await res.text()); if(!d.ok || !d.result || !d.result.tables) return;
+    await SOLO.apply(d.result, { who: {email: w.email, s: SESSION.get()}, build: ($('#bld')||{}).textContent || '', fetchCopy: soloFetchCopy });
+    try{ localStorage.removeItem(CACHE_KEY); }catch(e){}
+    await pull(); toast('New settings from App Development are in your Solo copy');
+  }catch(e){}
+}
 async function soloSwitch(on){
   if(!SOLO_ON || on === SOLO_MODE) return;
   if(outboxLoad().length){ toast('Some saves are still being sent. Try again in a moment.', true); return; }
@@ -4000,7 +4025,7 @@ function practiceBanner(){
   }
   bar.innerHTML = `${devSeg}${seg}<b>${spaceIc()} ${spaceName()} space</b> — a copy of the real app to ${TRAINEE ? 'practise in' : 'try things in'}, together. Nothing done here touches the real
     records or the spreadsheets.${when ? ` <span class="pb-when">Copied from the live app ${esc(when)}.</span>` : ''}
-    <span class="pb-btns">${isUniv() ? '<button class="btn btn-sm btn-ghost" data-act="practicereset">Start over from the live app</button>' : ''}
+    <span class="pb-btns">${isUniv() ? '<button class="btn btn-sm btn-ghost" data-act="practicereset">Start over from the live app</button>' : ''}${SOLO_PUSH_ON && isDev() ? '<button class="btn btn-sm btn-ghost" data-act="solo-push" title="Wording, menu order, sections, titles, prices and permissions, into every Solo copy">📤 Push my settings</button>' : ''}
     <a class="btn btn-sm btn-ghost" href="${esc(practiceLink(false))}">Leave ${spaceName().toLowerCase()}</a></span>`;
 }
 let PRACTICE_INFO = null;
@@ -35603,6 +35628,7 @@ document.addEventListener('click',e=>{
   if(a==='solo-group'){ soloSwitch(false); return; }
   if(a==='solo-solo'){ soloSwitch(true); return; }
   if(a==='solo-reset'){ soloReset(); return; }
+  if(a==='solo-push'){ soloPush(); return; }
   if(a==='syncsheet'){ closeModal(); syncSheet(); return; }
   if(a==='newevent'){ eventModal(); return; }
   if(a==='renameevent'){ eventModal(CUR_LOC); return; }
@@ -36201,7 +36227,7 @@ document.addEventListener('click',e=>{
   loadMe();
   // The practice space says so, and when it was copied (b231).
   if(PRACTICE){
-    practiceBanner(); viewAsBanner(); try{ vaStarPanel(); }catch(e){}
+    practiceBanner(); viewAsBanner(); try{ vaStarPanel(); }catch(e){} try{ if(!soloSetupCheck.done){ soloSetupCheck.done = 1; soloSetupCheck(); } }catch(e){}
     post({action:'practiceInfo'}).then(d=>{ PRACTICE_INFO = (d && d.result) || null; practiceBanner(); }).catch(()=>{});
   }
   // Draw last session's data straight away so the page is usable on open.
