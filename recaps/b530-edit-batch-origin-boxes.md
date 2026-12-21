@@ -12,3 +12,11 @@ editing a Global Level batch to Bangalore from the Book Tour '27 page).
 - Box totals take their books from the shelves the batch left first, so the origin stays the same.
 - Checked on today's live data (batch sh_3nd9qpzf, 56 boxes, from Book Tour '27 › Bangalore) at 1400px and 390px:
   origin, sub-warehouse counts, boxes, receiver and sender kept after saving. run-all and browser-transit pass.
+
+## Global Level from every season's page (Gita, 21 Dec 10:30 PM IST: "Global level should be attached to everywhere")
+- Names and place lists already showed Global Level everywhere. The season's own region lookup did not, which caused the bug above.
+- New anyRegion()/holdersAny(): a batch heading TO Global Level (its warehouse or a Global Level sub-warehouse such as
+  Danvir's), seen from a season's page, now lands where it was aimed and Receive lists Global Level's warehouse and
+  sub-warehouses. Before, the warehouse line was blank and a batch aimed at a Global Level sub-warehouse would have
+  landed on no named place. Also "You sent stock" and stock-request delivery lines name the Global Level warehouse.
+- Checked: a test batch from a Book Tour '27 region to Danvir's sub-warehouse, from that season's page.

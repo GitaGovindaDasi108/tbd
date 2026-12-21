@@ -1727,6 +1727,23 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     const done = String(kv.getProp('bnAutoBuilt') || '').split(',').filter(Boolean);
     const now = app.buildNotesMarkBuilt_(done);
     if (now.length) kv.setProp('bnAutoBuilt', done.concat(now).join(','));
+    bnFilesSweep();
+  }
+  /* b531 (Gita, 21 Dec Build Note: "these screenshots I'm sending through the app. Are they getting saved in app storage?
+     If they are, please delete them from storage after you have uploaded them"): once a note is Built (Claude has read
+     its screenshots), its screenshots leave the practice storage. Each note is done once (prop bnFilesGone), so nothing
+     is read again on the next opening. */
+  function bnFilesSweep() {
+    const gone = new Set(String(kv.getProp('bnFilesGone') || '').split(',').filter(Boolean));
+    const todo = app.buildNotesAll_().filter(n => n.status === 'built' && !gone.has(n.id));
+    if (!todo.length) return;
+    nfTable();
+    todo.forEach(n => {
+      const ids = [...String(n.text || '').matchAll(/\[\u{1F4CE}([A-Za-z0-9_-]{3,40})\]/gu)].map(m => m[1]);
+      ids.forEach(id => { try { exec('DELETE FROM notefile WHERE id = ?', id); } catch (e) {} });
+      gone.add(n.id);
+    });
+    kv.setProp('bnFilesGone', [...gone].join(','));
   }
   function housekeeping() {
     app.sheetMemoClear_(); app.setSeasonContext_('');
