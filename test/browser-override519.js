@@ -85,9 +85,39 @@ const SHOT = process.env.SHOT || '/tmp';
     await ready();
     const v3 = await page.evaluate(() => ({ me: ME.email, loc: CUR_LOC }));
     t.push([T + 'Back to the seller\'s exact view (' + v3.me + ', ' + v3.loc + ') with the new stock (' + (await shelf()) + ')', v3.me === 'sv@example.com' && v3.loc === 'ev_g' && (await shelf()) === s0 + 7]);
+    // b522: Recording Training Videos: live look, no practice banner, no View as bar; App Development › Stop recording.
+    await page.goto('http://127.0.0.1:' + PORT + '/index.html?practice#sales'); await ready();
+    const r0 = await page.evaluate(() => ({ cls: document.documentElement.classList.contains('practice'), bg: getComputedStyle(document.querySelector('header.masthead')).backgroundImage }));
+    await page.$eval('#viewAsBar [data-act="recstart"]', b => b.click());
+    await ready();
+    const vis = sel => { const e = document.querySelector(sel); return !!e && e.getClientRects().length > 0; };
+    const r1 = await page.evaluate(vis => { vis = eval(vis); return { me: ME.email, cls: document.documentElement.classList.contains('practice'),
+      bg: getComputedStyle(document.querySelector('header.masthead')).backgroundImage, pb: vis('#practiceBar'), va: vis('#viewAsBar'),
+      pad: getComputedStyle(document.body).paddingTop, title: document.title, stop: !!document.querySelector('#sideNav [data-act="recstop"]'),
+      stopTxt: (document.querySelector('#sideNav [data-act="recstop"]') || {}).textContent || '' }; }, vis.toString());
+    t.push([T + 'b522: recording: live colours, no practice banner, no View as bar (' + JSON.stringify(r1).slice(0, 160) + ')',
+      r0.cls && !r1.cls && r0.bg !== r1.bg && !r1.pb && !r1.va && r1.pad === '0px' && r1.title === 'Transcendental Book Sales' && r1.me === 'sv@example.com']);
+    t.push([T + 'b522: App Development › Stop recording is in the menu while viewing as the seller', r1.stop && /Stop recording/.test(r1.stopTxt)]);
+    await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(200);
+    await page.screenshot({ path: SHOT + '/override519-recording-' + vp.tag + '.png' });
+    await page.reload(); await ready();
+    t.push([T + 'b522: still recording after a reload (this tab)', await page.evaluate(() => !document.documentElement.classList.contains('practice') && !document.getElementById('practiceBar').getClientRects().length)]);
+    // Open the menu and tap Stop recording.
+    await page.evaluate(() => { const b = document.querySelector('#snFab'); if (b && b.getClientRects().length) b.click(); });
+    await page.waitForTimeout(300);
+    await page.evaluate(() => { const g = document.querySelector('#sideNav .sn-group[data-sec="dev"]'); if (g && g.classList.contains('shut')) g.querySelector('.sn-gh').click(); });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: SHOT + '/override519-stopmenu-' + vp.tag + '.png' });
+    await page.$eval('#sideNav [data-act="recstop"]', b => b.click());
+    await page.waitForLoadState('load'); await ready();
+    const r2 = await page.evaluate(() => ({ cls: document.documentElement.classList.contains('practice'), pb: !!document.getElementById('practiceBar') && document.getElementById('practiceBar').getClientRects().length > 0,
+      va: !!document.getElementById('viewAsBar') && document.getElementById('viewAsBar').getClientRects().length > 0, hash: location.hash, stop: !!document.querySelector('#sideNav [data-act="recstop"]') }));
+    t.push([T + 'b522: Stop recording: back to the main screen with the practice look and bars (' + JSON.stringify(r2) + ')', r2.cls && r2.pb && r2.va && r2.hash === '' && !r2.stop]);
+    t.push([T + 'b522: Stop recording is not offered in Reorganize Menu', await page.evaluate(() => { menuOrderModal(); const ok = !/Stop recording/.test(document.body.innerText.slice(-20000)); document.querySelectorAll('.overlay').forEach(o => o.remove()); return ok; })]);
     // Stopping clears the override.
     await page.$eval('#viewAsBar [data-act="viewstop"]', b => b.click());
     await ready();
+    t.push([T + 'b522: Stop viewing brings the practice colours back', await page.evaluate(() => document.documentElement.classList.contains('practice'))]);
     t.push([T + 'Stop viewing: myself, no bar, no override left', await page.evaluate(() => ME.email === 'gita@example.com' && !document.getElementById('viewAsBar') && !VA_OVR.get())]);
     t.push([T + 'no page errors (' + errs.slice(0, 2).join(' | ') + ')', !errs.length]);
     await ctx.close();

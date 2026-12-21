@@ -24,7 +24,13 @@
 <noscript><link rel="icon" type="image/x-icon" href="favicon.ico"></noscript>
 <script>
 /* …and its own page background (b352, Gita chose on a card), so practice and live never look alike. */
-if(/[?&]practice(=|&|$)/.test(location.search)) document.documentElement.classList.add('practice');
+/* b522 (Gita, 21 Dec: "can we have a "Recording Training Videos" option - so that it doesn't show the practice message, nor
+   does it show the view as message. It just gives me an option in the app developer menu to "stop recording" which takes
+   me back to the main screen."): while recording (this tab only), practice looks like the live app: live colours, no
+   practice banner, no View as bar. */
+if(/[?&]practice(=|&|$)/.test(location.search)){
+  if((()=>{ try{ return sessionStorage.getItem('practice:tbs_recording')==='1'; }catch(e){ return false; } })()) document.documentElement.classList.add('rec');
+  else document.documentElement.classList.add('practice'); }
 /* Refreshed in Finance (b300, Gita: still flashing the sales page on a computer):
    the browser can paint the page as it reads it, before the app decides it is
    Finance, so nothing shows until it has. */
@@ -2520,6 +2526,8 @@ body.mo-dragging, body.mo-dragging *{cursor:grabbing !important}
 .va-bar{position:fixed;top:0;left:0;right:0;z-index:10005;background:#3B2A55;color:#fff;padding:7px 12px;font-size:13.5px;
   display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
 body.has-va{padding-top:44px}
+html.rec #practiceBar, html.rec #viewAsBar{display:none !important}   /* b522: recording a training video */
+html.rec body.has-va{padding-top:0 !important}
 .va-bar.va-ovr{background:#7A5A12}
 .va-bar .va-sub{font-size:12.5px;opacity:.92}
 .practice-bar{background:repeating-linear-gradient(135deg,#E6F4EA 0 14px,#D6EEDD 14px 28px);border:1.5px solid #8CC9A0;
@@ -3377,7 +3385,7 @@ html.bn4 .list-view .stat-grid > .qcard{min-height:38px;padding-top:7px;padding-
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b521</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b522</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -3714,6 +3722,17 @@ const VA_OVR = {
   get(){ if(!PRACTICE || !VIEW_AS.get()) return false; try{ return sessionStorage.getItem('tbs_va_ovr') === '1'; }catch(e){ return false; } },
   set(on){ try{ on ? sessionStorage.setItem('tbs_va_ovr', '1') : sessionStorage.removeItem('tbs_va_ovr'); }catch(e){} }
 };
+/* b522: Recording Training Videos, practice only, this tab only (see the top of the page). */
+const RECORDING = {
+  get(){ if(!PRACTICE) return false; try{ return sessionStorage.getItem('tbs_recording') === '1'; }catch(e){ return false; } },
+  set(on){ try{ on ? sessionStorage.setItem('tbs_recording', '1') : sessionStorage.removeItem('tbs_recording'); }catch(e){} }
+};
+function recording(on){
+  if(!PRACTICE || on === RECORDING.get()) return;
+  RECORDING.set(on);
+  // Stop recording goes back to the main screen (no #… page), drawn fresh.
+  if(on) location.reload(); else location.href = location.pathname + location.search;
+}
 function vaOverride(on){
   if(!VIEW_AS.get() || on === VA_OVR.get()) return;
   if(typeof outboxLoad==='function' && outboxLoad().length){ toast('Some saves are still being sent. Try again in a moment.', true); return; }
@@ -3858,7 +3877,7 @@ function practiceBanner(){
   if(!bar){
     bar = document.createElement('div'); bar.id = 'practiceBar'; bar.className = 'practice-bar no-edit';
     const main = document.querySelector('main'); main.insertBefore(bar, main.firstChild);
-    document.title = spaceIc() + ' ' + spaceName() + ' — Transcendental Book Sales';
+    document.title = RECORDING.get() ? 'Transcendental Book Sales' : spaceIc() + ' ' + spaceName() + ' — Transcendental Book Sales';   // b522
   }
   const when = PRACTICE_INFO && PRACTICE_INFO.copiedAt ? new Date(PRACTICE_INFO.copiedAt).toLocaleString(LOCALE, {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}) : '';
   /* b510 (Gita, 20 Dec: "practice and training should be two distinct places with two access points in the menu. I
@@ -9729,6 +9748,7 @@ const SN_ITEMS = {
   substock:['−','Subtract Stock'], notarrived:['🚚','Not Arrived Yet'], drivefolder:['📁','Spreadsheets'], specreport:['📊','Specialty Reports'], wareports:['💬','WhatsApp Reports'], sharelinks:['🔗','Sales Links'], people:['👥','App Access'],
   editwording:['✏️','Edit Wording'], menuorder:['↕','Reorganize Menu'], practice:['🧪','Practice'], training:['🎓','Training'], permissions:['🔐','Permissions'],
   contacts:['📇','Saved Contacts'],   // b510
+  recstop:['⏹','Stop recording'],   // b522
   /* b384 (Gita, 10 Dec): "Change 'my expenses' to 'Logged Expenses'". */
   whoami:['👤','Profile'], notifset:['🔔','Notifications'], sigset:['✍️','Digital Signature'], myexpenses:['🧾','Logged Expenses'], mytodoadd:['＋','Add a To Do'], finplaces:['📍','Edit Finance-Only Locations'], bccost:['📚','Cost per Book'],
   closecount:['📦','Count at Close'], reconcile:['🧮','Reconcile'], activity:['🗒','Activity Log'],
@@ -9760,7 +9780,7 @@ const SN_SECTIONS = [
   // The place's own actions (b292: arranged like the rest; anything new of its own still shows, after these).
   {key:'level',    icon:'📍', label:snLevelLabel,          fam:'location', acts:['editplace','splitwh','reconcile','subregions','salesupload','closeplace','deleteplace']},
   {key:'advanced', icon:'🧰', label:()=>'Advanced',        acts:['substock','notarrived','whmove','promcur','curshow','drivefolder','wareports','specreport','sharelinks','people','report']},
-  {key:'dev',      icon:'🛠', label:()=>'App Development', acts:['buildnotes','editwording','menuorder','practice','training','contacts','permissions','viewas','placedates','fincarry']},
+  {key:'dev',      icon:'🛠', label:()=>'App Development', acts:['recstop','buildnotes','editwording','menuorder','practice','training','contacts','permissions','viewas','placedates','fincarry']},
   {key:'settings', icon:'⚙️', label:()=>'Settings',        acts:MO_ALL_ON ? [] : ['whoami']}
 ].concat(MO_ALL_ON ? [
   /* b443 (Gita, 17 Dec 12:45 IST: "Put anything on the menu in the Reorganize Menu function"): the rows
@@ -9806,7 +9826,7 @@ function menuOrderModal(){
   /* b303 (Gita): Specialty Reports and Report became WhatsApp Reports, and
      Go to Sales Portal became the top bar's portal button. Whenever a menu item
      is taken out of the app, it goes here too. */
-  const gone = a => a==='bookdisplay' || a==='posheet' || a==='reorderevent' || (a==='reimbset' && FIN_ON) || a==='fintodo' || a==='specreport' || a==='report' || a==='finleave' || (a==='costs' && FIN_ON) || (a==='viewas' && !PRACTICE)
+  const gone = a => a==='recstop' || a==='bookdisplay' || a==='posheet' || a==='reorderevent' || (a==='reimbset' && FIN_ON) || a==='fintodo' || a==='specreport' || a==='report' || a==='finleave' || (a==='costs' && FIN_ON) || (a==='viewas' && !PRACTICE)
     || (a==='fincarry' && PRACTICE) || (a==='training' && !PRACTICE && !TRAIN_LINK_LIVE) || (a==='contacts' && !CT_FIX_ON) || (a==='subregions' && !SUBR_ON) || (a==='mytodoadd' && !MYTODO_ON) || (a==='notifset' && !NOTE_ON) || (a==='sigset' && !RCPT_ON) || (a==='bookorder' && !BOOK_ORDER_ON) || a==='curshow' || a==='promcur' || ((a==='sections' || a==='bookorder') && TITLES_ON) || !(MO_NAMES[a] || SN_ITEMS[a])
     /* b360 (Gita): Count at Close is inside Reconcile, one screen under Event Admin. */
     || a==='closecount' || (a==='reconcile' && !RECON_ON) || (a==='stockreport' && !STOCK_REP_ON) || (a==='lowstock' && !LOW_ON) || (a==='posheet' && !POSHEET_ON)
@@ -10042,6 +10062,8 @@ function renderSideNav(fams){
   }
   if(ctAdminOn() && !byKey.contacts) byKey.contacts = `<button class="btn" data-act="ctadmin">📇 Saved Contacts</button>`;   // b510
   // b492: Build Notes, App Developers only (practice first).
+  // b522: while recording a training video, App Development › ⏹ Stop recording, whoever you are viewing as.
+  if(RECORDING.get()) byKey.recstop = `<button class="btn" data-act="recstop">⏹ Stop recording</button>`;
   if(bnoteOn() && !byKey.buildnotes) byKey.buildnotes = `<button class="btn" data-act="buildnotes">📝 Build Notes</button>`;
   // Reorganize Menu (b283): Universal, in App Development.
   if(SECTIONS_ON && isUniv() && !byKey.sections) byKey.sections = `<button class="btn" data-act="sections">🗂 Edit Sections</button>`;   // b331
@@ -10078,7 +10100,7 @@ function renderSideNav(fams){
      aren't relevant now"): what Reorganize Menu hid is gone from everyone's menu until it is shown again. */
   menuHidden().forEach(k=>{ if(k!=='menuorder') delete byKey[k]; });
   // The Inventory role (b360): its books and Reconcile, and the usual Profile / Support / Sign Out.
-  if(invOnly()) Object.keys(byKey).forEach(k=>{ if(!INV_MENU.has(k) && !/^(signout|org|whoami)$/.test(k)) delete byKey[k]; });
+  if(invOnly()) Object.keys(byKey).forEach(k=>{ if(!INV_MENU.has(k) && !/^(signout|org|whoami|recstop)$/.test(k)) delete byKey[k]; });
   /* b434 (Gita, 17 Dec 12:03 IST: "With the undo and redo buttons in the headline bar, you can move
      'activity log' to the side menu. Make it its own thing"): its own row in the side menu, not inside a
      group, and gone from the top bar. Practice first. */
@@ -22108,13 +22130,14 @@ function viewAsBanner(){
   const bar = document.createElement('div');
   bar.id = 'viewAsBar'; bar.className = 'va-bar no-edit';
   const who = esc(v.label || v.email || v.role);
+  const colBtn = `<button class="btn btn-sm" data-act="recstart" title="Live colours, no practice or View as message; App Development › Stop recording ends it">🎬 Record Training Videos</button>`;   // b522
   if(VA_OVR.get()){
     bar.classList.add('va-ovr');
     bar.innerHTML = `<span>🛠 <b>Developer Override</b></span><span class="va-sub">You, with your own powers, at ${who}’s place</span>
-      <button class="btn btn-sm" data-act="vaovroff">Back to ${who}’s view</button> <button class="btn btn-sm" data-act="viewstop">Stop viewing</button>`;
+      <button class="btn btn-sm" data-act="vaovroff">Back to ${who}’s view</button> ${colBtn} <button class="btn btn-sm" data-act="viewstop">Stop viewing</button>`;
   } else bar.innerHTML = `👁 Viewing the app as <b>${who}</b>
     <button class="btn btn-sm" data-act="vaovron" title="Your own menu and powers, here, to set things up for testing">🛠 Developer Override</button>
-    <button class="btn btn-sm" data-act="viewas">Someone else</button> <button class="btn btn-sm" data-act="viewstop">Stop viewing</button>`;
+    ${colBtn} <button class="btn btn-sm" data-act="viewas">Someone else</button> <button class="btn btn-sm" data-act="viewstop">Stop viewing</button>`;
   document.body.appendChild(bar); document.body.classList.add('has-va');
   /* b520: the page starts below the bar however many lines it takes (on a phone it wraps), so it never covers the header. */
   const fit = () => { if(bar.isConnected) document.body.style.paddingTop = bar.offsetHeight + 'px'; };
@@ -35808,6 +35831,8 @@ document.addEventListener('click',e=>{
   if(a==='fincarry'){ finCarryModal(); return; }
   if(a==='viewstop'){ viewAsStart(null); return; }
   if(a==='vaovron'){ vaOverride(true); return; }
+  if(a==='recstart'){ recording(true); return; }   // b522
+  if(a==='recstop'){ recording(false); return; }
   if(a==='vaovroff'){ vaOverride(false); return; }
   if(a==='concost'){ costsModal(null, t.dataset.id); return; }
   if(a==='costedit'){ costsModal(t.dataset.id); return; }
