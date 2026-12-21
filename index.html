@@ -3216,11 +3216,12 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
 .list-view .stat-grid > .qcard > *{grid-row:1;padding-top:0;margin-top:0}
 /* b521 (Gita, 21 Dec Build Note: "When cards are switched to line view, they should be the same size as all the other single
    line items, with the same amount of space in between the lines. (Example - distribution by title in Global.)"): each line
-   is as tall as the To Do Summary's lines (38px), 5px apart. (The 20px gaps came from b518's two-row cards, now cards only.) */
-html.bn4 .list-view .stat-grid:has(> .qcard){row-gap:5px}
-html.bn4 .list-view .stat-grid.lh-on:has(> .qcard){row-gap:5px !important}   /* a language's name sits above its first line only */
-html.bn4 .list-view .stat-grid.lh-on > .qcard[data-lh]:not(:first-child){margin-top:15px}
-html.bn4 .list-view .stat-grid > .qcard{min-height:38px;padding-top:7px;padding-bottom:7px;box-sizing:border-box}
+   is as tall as the To Do Summary's lines (38px), 5px apart. b523 (Gita, 21 Dec: "Make the book cards format the same as the books in
+   transit format, from a spatial perspective"): live. (The 20px gaps came from b518's two-row cards, now cards only.) */
+html .list-view .stat-grid:has(> .qcard){row-gap:5px}
+html .list-view .stat-grid.lh-on:has(> .qcard){row-gap:5px !important}   /* a language's name sits above its first line only */
+html .list-view .stat-grid.lh-on > .qcard[data-lh]:not(:first-child){margin-top:15px}
+html .list-view .stat-grid > .qcard{min-height:38px;padding-top:7px;padding-bottom:7px;box-sizing:border-box}
 .list-view .stat-grid > .qcard > .q-tl{grid-column:1;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;row-gap:1px;min-width:0}
 .list-view .stat-grid > .qcard > .q-tr{grid-column:2;display:flex;align-items:baseline;justify-content:flex-end;gap:4px;white-space:nowrap}
 .list-view .stat-grid > .qcard > .q-bl{grid-column:3;text-align:right}
@@ -3385,7 +3386,7 @@ html.bn4 .list-view .stat-grid > .qcard{min-height:38px;padding-top:7px;padding-
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b522</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b523</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -5609,6 +5610,9 @@ function showNoPractice(me){
   $('#naOut').addEventListener('click', async ()=>{ try{ await post({action:'signOut'}); }catch(e){} SESSION.clear(); ACTING.set(''); location.reload(); });
 }
 
+/* b523 (Gita, 21 Dec: "Remove the "Submit" buttons from profile. Just have there be a 'done" button."): the two Saves are
+   gone; Done saves everything changed (name, WhatsApp, email) and closes. Enter in the name still saves. Practice first. */
+const PF_DONE_ON = PRACTICE_NEW;
 /* "You": your name as others see it, the role you are working in, signing out. */
 function youModal(){
   if(!ME) return;
@@ -5618,14 +5622,14 @@ function youModal(){
     ${mHead(SIDE_NAV ? 'Profile' : 'You')}
     <div class="m-body">
       <div class="field"><label>Your name, as others see it</label>
-        <div class="rp-add"><input id="myName" type="text" maxlength="40" value="${esc(ME.name)}">
-          <button type="button" class="btn btn-primary btn-sm" id="myNameSave">Save</button></div>
+        ${PF_DONE_ON ? `<input id="myName" type="text" maxlength="40" value="${esc(ME.name)}">` : `<div class="rp-add"><input id="myName" type="text" maxlength="40" value="${esc(ME.name)}">
+          <button type="button" class="btn btn-primary btn-sm" id="myNameSave">Save</button></div>`}
         <div class="hint">Signed in as ${esc(ME.email)}. Your name goes on the sales, cash and changes you record.</div></div>
       <div class="row2">
         <div class="field"><label>WhatsApp Number</label><input id="myWa" type="tel" maxlength="40" autocomplete="tel" placeholder="+48 600 000 000" value="${esc(((ME.prefs||{}).contact||{}).whatsapp||'')}"></div>
         <div class="field"><label>Email</label><input id="myMail" type="email" maxlength="120" autocomplete="email" placeholder="you@example.com" value="${esc(((ME.prefs||{}).contact||{}).email||'')}"></div>
       </div>
-      <div class="cost-acts"><button type="button" class="btn btn-primary btn-sm" id="myContactSave">Save</button></div>
+      ${PF_DONE_ON ? '' : '<div class="cost-acts"><button type="button" class="btn btn-primary btn-sm" id="myContactSave">Save</button></div>'}
       <div class="hint">When a form is sent to you, or you fill one in, these are filled in for you.</div>
       ${noteOn() || RCPT_ON ? `<div class="hint">${noteOn() ? '<button type="button" class="linkish" data-act="notifset">🔔 Notifications</button>' : ''}${noteOn() && RCPT_ON ? ' · ' : ''}${RCPT_ON ? '<button type="button" class="linkish" data-act="sigset">✍️ Digital Signature</button>' : ''} have their own windows in the menu.</div>` : ''}
       ${usable.length > 1 ? `<div class="cash-sub">Working as</div>
@@ -5666,8 +5670,8 @@ function youModal(){
     }catch(e){ $('#modalErr').textContent = e.message; }
     finally{ mySaving = false; btns.forEach(b=>{ if(b.isConnected) b.disabled = false; }); }
   }
-  $('#myNameSave').addEventListener('click', ()=>mySave(false));
-  $('#myContactSave').addEventListener('click', ()=>mySave(false));
+  if($('#myNameSave')) $('#myNameSave').addEventListener('click', ()=>mySave(false));
+  if($('#myContactSave')) $('#myContactSave').addEventListener('click', ()=>mySave(false));
   $('#myDone').addEventListener('click', ()=>mySave(true));
   $('#myName').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); mySave(false); } });
   document.querySelectorAll('#modal input[name="actAs"]').forEach(r=>r.addEventListener('change', ()=>{
@@ -7615,7 +7619,8 @@ function appImproveModal(){
    App Development › 📝 Build Notes opens over whatever screen you are on. Write a note (with screenshots), and it
    waits under To Build until Gita says "build my notes" to Claude. App Improvements go in with one press
    (📝 To Build Notes). Each change is one row, in the Activity Log, undoable with ↶. Read when opened. */
-const BNOTE_ON = PRACTICE_NEW;
+/* b523 (Gita, 21 Dec: "Please put build notes in the training view."): App Developers have 📝 Build Notes in 🎓 Training too. */
+const BNOTE_ON = PRACTICE_NEW || (PRACTICE && DEV_TRAINING);
 /* b521 (Gita, 21 Dec: "Build notes got removed from practice. Put it back."): while viewing as someone (only App
    Developers can), the page is theirs, so 📝 and App Development › Build Notes went with it. They stay now, and the
    notes are read and saved as you (va:null), never as the person you are viewing. */
