@@ -3703,7 +3703,7 @@ const VIEW_AS = {
   get(){ if(!PRACTICE) return null; try{ return JSON.parse(sessionStorage.getItem('tbs_viewas')||'null'); }catch(e){ return null; } },
   set(v){ try{ v ? sessionStorage.setItem('tbs_viewas', JSON.stringify(v)) : sessionStorage.removeItem('tbs_viewas'); }catch(e){} }
 };
-/* b519 (Gita, 20 Dec: "When I view as ... I need the ability to change the circumstances in that view as to be different
+/* b520 (Gita, 20 Dec: "When I view as ... I need the ability to change the circumstances in that view as to be different
    than the live app ... Can you put a "Developer Override" within the "view as" feature. In developer override, I can use
    the app functionality as needed to create the proper circumstances for testing different permissions." She agreed the
    design 21 Dec: "Yes. and before everything else."): while viewing as someone, 🛠 Developer Override gives you back your
@@ -22095,7 +22095,7 @@ function vaDraw(){
     viewAsStart({email:b.dataset.email, label:b.dataset.name})));
 }
 function viewAsStart(v){
-  VA_OVR.set(false);   // b519: a new View as (or stopping) always starts as them
+  VA_OVR.set(false);   // b520: a new View as (or stopping) always starts as them
   // Whoever is viewed starts where they would, not where the last one was.
   try{ sessionStorage.removeItem(POS_KEY + '_va'); localStorage.removeItem(POS_KEY + '_va'); }catch(e){}
   VIEW_AS.set(v); ACTING.set('');
@@ -22116,7 +22116,7 @@ function viewAsBanner(){
     <button class="btn btn-sm" data-act="vaovron" title="Your own menu and powers, here, to set things up for testing">🛠 Developer Override</button>
     <button class="btn btn-sm" data-act="viewas">Someone else</button> <button class="btn btn-sm" data-act="viewstop">Stop viewing</button>`;
   document.body.appendChild(bar); document.body.classList.add('has-va');
-  /* b519: the page starts below the bar however many lines it takes (on a phone it wraps), so it never covers the header. */
+  /* b520: the page starts below the bar however many lines it takes (on a phone it wraps), so it never covers the header. */
   const fit = () => { if(bar.isConnected) document.body.style.paddingTop = bar.offsetHeight + 'px'; };
   fit(); addEventListener('resize', fit); if(document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
 }
