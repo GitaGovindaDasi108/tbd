@@ -3057,6 +3057,15 @@ table.srep thead th{white-space:normal;line-height:1.15;vertical-align:bottom}
   -moz-appearance:textfield;appearance:textfield}
 .xf-in::-webkit-outer-spin-button,.xf-in::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .xf-all{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:6px}
+/* b536 (Gita, 22 Dec Build Notes): stock tables' titles in the low-profile font, a line between every section; the
+   Add Stock and Transfer Stock windows in sections (Choose Books, Sending and Receiving, Shipping Costs) in the headline
+   font, with Sending and Receiving a little smaller in another colour, and a line between each. */
+html.bn12 .xf-tbl .bulk-row .bn{font-family:'Inter',sans-serif;font-size:13px;font-weight:600}
+html.bn12 .xf-tbl .lang-sub{border-top:1px solid var(--line);padding:7px 2px 3px}
+html.bn12 .xf-tbl .bulk-sec + .lang-sub{border-top:0}
+html.bn12 .sx-h{font-family:'Marcellus',serif;font-size:19px;color:var(--saffron-d);border-top:1px solid var(--line-d);padding-top:12px;margin:18px 0 8px}
+html.bn12 .sx-h.sx-sub, html.bn12 :is(#spP2, #xfStep2) .cash-sub.sr-h, html.bn12 #xfStep2 .sr-sub{font-family:'Marcellus',serif;font-size:16px;font-weight:400;text-transform:none;letter-spacing:0;color:var(--blue);border-top:1px solid var(--line);padding-top:10px;margin:16px 0 6px}
+html.bn12 #spP1 > .sx-h:first-child{margin-top:6px}
 /* b535: Add Stock's second page (couriers and receivers) shows only that page. */
 html.bn11 .sp.sp-s2 > :not(#spBody):not(.err){display:none}
 html.bn11 .sp .sp-axnb{margin:6px 0 2px}
@@ -3511,7 +3520,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b535</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b536</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -4329,6 +4338,9 @@ function langRuns(list, row, opt){
     if(o.r!==lastR || l!==lastL) h = head(l);
     lastR = o.r; lastL = l; return h + row(o.x); }).join('');
 }
+/* b536 (Gita, 22 Dec Build Note on the stock tables: "follow the grouping rule that is elsewhere on the app. Big Books /
+   English / [Then all the english big books]"): a table's lines under their language (practice); else as they were. */
+const LR = (list, row) => BN12_ON ? langRuns(list, row) : list.map(row).join('');
 const langKey = b => { const l = bookLang(b).lang.toLowerCase(); return !l || l==='english' ? '' : l; };
 /* b429 (Gita, 16 Dec: "Big Books has a title, and then underneath the title, the language has a
    subtitle, then under that subtitle, the books in that language"): one section's titles, by language,
@@ -9335,7 +9347,11 @@ function lhRows(root){
        cards starts level; further down, only the card under the name gets the room (b534). */
     if(BN10_ON){ kids.forEach((c, i)=>{ if(!c.dataset.lh || c === g.firstElementChild) return; c.classList.add('lh-row');
         const pv = c.previousElementSibling;
-        if(BN11_ON && pv && pv.classList.contains('sec-h') && at[i]!==null) kids.forEach((o, j)=>{ if(at[j]!==null && Math.abs(at[j] - at[i]) < 3) o.classList.add('lh-row'); }); });
+        /* b536 (Gita, 22 Dec Build Note: "More specific rule. When there is a title on the left side of the window, then have
+           the larger gap follow through. If the title is on the right side, then have the smaller gap be the rule."): a
+           language's name over a card in the left column gives its whole line the room; over a right-hand card, only it. */
+        const left = BN12_ON && at[i]!==null && c.offsetLeft <= Math.min(...kids.filter((o, j)=>at[j]!==null).map(o=>o.offsetLeft)) + 2;
+        if((left || (BN11_ON && pv && pv.classList.contains('sec-h'))) && at[i]!==null) kids.forEach((o, j)=>{ if(at[j]!==null && Math.abs(at[j] - at[i]) < 3) o.classList.add('lh-row'); }); });
       return; }
     if(tops.length) kids.forEach((c, i)=>{ if(at[i]!==null && tops.some(t=>Math.abs(at[i] - t) < 3)) c.classList.add('lh-row'); });
   });
@@ -28658,6 +28674,9 @@ if(BN10_ON && document.documentElement) document.documentElement.classList.add('
 /* b535 Build Notes round 11 (Gita, 22 Dec): practice first, html.bn11. */
 const BN11_ON = PRACTICE_NEW;
 if(BN11_ON && document.documentElement) document.documentElement.classList.add('bn11');
+/* b536 Build Notes round 12 (Gita, 22 Dec): practice first, html.bn12. */
+const BN12_ON = PRACTICE_NEW;
+if(BN12_ON && document.documentElement) document.documentElement.classList.add('bn12');
 const XF_MENU_ON = true;   // b521 (Gita, 21 Dec 11:39 AM IST: "1 4 5 6 7 8 9 10 11 12 13 live"): live.
 const pageOfHTML = (n, of) => BN4_ON ? '' : `<div class="pg-of">Page ${n} of ${of}</div>`;
 /* b521 (Gita, 21 Dec Build Note: "On the multiple destinations flow - can you put the pages in the blue title bar so that
@@ -28697,6 +28716,7 @@ const MD_REIMB = [];   // b518: shipping costs from Multiple Destinations waitin
 /* b533 (Gita, 22 Dec Build Note: "Have an 'I don't know how much the shipping is' button on the all shipments page and
    on each shipment page."): ticked, the cost waits on the person's To Do as a Pending Expense (as Add Stock's own
    "I don't know the cost yet"); with one cost for all, one Pending Expense for the whole of it. */
+const BC_UNK_TXT = 'I don\'t know the printing cost yet: put it on my To Do to add';   // b536
 const MD_UNK_TXT = 'I don\'t know how much the shipping is yet: put it on my To Do as a Pending Expense';
 function addStockMultiModal(o){
   o = o || {};
@@ -28710,7 +28730,7 @@ function addStockMultiModal(o){
   const XF = !!o.xf;
   const M = {source:o.source || '', page:0, dests:[], pc:{on:false, amt:'', cur:defaultCur()}, from:null, fctx:null, ftok:0,
     sh:{on:null, mode:'', amt:'', cur:'', rb:false}};
-  const newDest = () => ({key:Math.random().toString(36).slice(2,8), place:null, ctx:null, tok:0, err:'', lines:[], where:'', f:{courier:'devotee'}, cps:[], ship:{on:!!(XF && BN6_ON && M.sh.on && M.sh.mode==='multi'), amt:'', cur:'', rb:false}});
+  const newDest = () => ({key:Math.random().toString(36).slice(2,8), place:null, ctx:null, tok:0, err:'', lines:[], where:'', f:{courier:'devotee'}, cps:[], ship:{on:!!((XF || BN12_ON) && BN6_ON && M.sh.on && M.sh.mode==='multi'), amt:'', cur:'', rb:false}});
   M.dests.push(newDest(), newDest());
   const pages = () => M.dests.length + 2;
   const carried = (ctx, b) => { if(b.partnerId) return true; const list = carriedIds(ctx.region, ctx.st); return !list || list.has(b.id) || ctx.qty(ctx.loc,b.id)>0; };
@@ -28803,10 +28823,10 @@ function addStockMultiModal(o){
     const all = stockTitles(M.fctx).flatMap(t=>t.books);
     const secs = srcLocs().map(src=>{
       const mine = all.filter(b=>leftFor(d, b.id, src) > 0 || lineAt(d, b.id, src)); if(!mine.length) return '';
-      return `<div class="bulk-sec xf-shelf">${esc(srcName(src))}</div>` + mine.map(b=>{ const have = Math.max(0, leftFor(d, b.id, src)), l = lineAt(d, b.id, src), q = l ? l.q : '';
+      return `<div class="bulk-sec xf-shelf">${esc(srcName(src))}</div>` + LR(mine, b=>{ const have = Math.max(0, leftFor(d, b.id, src)), l = lineAt(d, b.id, src), q = l ? l.q : '';
         return `<div class="bulk-row ${catOfBook(b)}"><div class="bn">${bookTitleHTML(b)}</div><div class="num">${have}</div>
           <div><input class="xf-in md-tq" type="number" min="0" step="1" inputmode="numeric" placeholder="0" data-d="${i}" data-b="${esc(b.id)}" data-src="${esc(src)}" value="${esc(q===undefined ? '' : String(q))}" max="${have}" data-maxmsg="Only ${have} left there" aria-label="Copies of ${esc(b.name)}"></div>
-          <div class="num next" data-mdnext="${esc(src)}|${esc(b.id)}" data-have="${have}">${have - Math.max(0, Math.round(Number(q)||0))}</div></div>`; }).join(''); }).join('');
+          <div class="num next" data-mdnext="${esc(src)}|${esc(b.id)}" data-have="${have}">${have - Math.max(0, Math.round(Number(q)||0))}</div></div>`; }); }).join('');
     return `<div class="sp-table xf-tbl"><div class="bulk-head"><span>Title and language</span><span>Current</span><span>Transfer</span><span>Updated</span></div>
       <div class="bulk">${secs || '<div class="cash-empty">Nothing is left on the shelves for this destination.</div>'}</div></div>
       <div class="md-tot" data-tot="${i}">${sumLine(sums(goods(d)))}</div>`;
@@ -28816,10 +28836,10 @@ function addStockMultiModal(o){
   function addTableHTML(d, i){
     const all = stockTitles(d.ctx).flatMap(t=>t.books).filter(b=>!b.partnerId);
     const rows = CATS.map(k=>{ const mine = all.filter(b=>catOfBook(b)===k); if(!mine.length) return '';
-      return `<div class="bulk-sec">${CAT_LABEL[k]}</div>` + mine.map(b=>{ const have = d.ctx.qty(d.ctx.loc, b.id) || 0, l = d.lines.find(x=>x.b===b.id), q = l ? l.q : '';
+      return `<div class="bulk-sec">${CAT_LABEL[k]}</div>` + LR(mine, b=>{ const have = d.ctx.qty(d.ctx.loc, b.id) || 0, l = d.lines.find(x=>x.b===b.id), q = l ? l.q : '';
         return `<div class="bulk-row ${catOfBook(b)}"><div class="bn">${bookTitleHTML(b)}</div><div class="num">${have}</div>
           <div><input class="xf-in md-tq" type="number" min="0" step="1" inputmode="numeric" placeholder="0" data-d="${i}" data-b="${esc(b.id)}" data-src="" value="${esc(q===undefined ? '' : String(q))}" aria-label="Copies of ${esc(b.name)}"></div>
-          <div class="num next" data-mdnext="|${esc(b.id)}" data-have="${have}" data-add="1">${have + Math.max(0, Math.round(Number(q)||0))}</div></div>`; }).join(''); }).join('');
+          <div class="num next" data-mdnext="|${esc(b.id)}" data-have="${have}" data-add="1">${have + Math.max(0, Math.round(Number(q)||0))}</div></div>`; }); }).join('');
     return `<div class="sp-table xf-tbl"><div class="bulk-head"><span>Title and language</span><span>Current</span><span>Add</span><span>Updated</span></div>
       <div class="bulk">${rows || '<div class="cash-empty">No titles here yet.</div>'}</div></div>
       <div class="md-tot" data-tot="${i}">${sumLine(sums(goods(d)))}</div>`;
@@ -28880,7 +28900,7 @@ function addStockMultiModal(o){
       <div class="field"><label>Coming From</label>
         <div class="hint">Where are these books coming from? (For example: the printer, a temple, a devotee.)</div>
         <input id="mdSource" type="text" placeholder="Source" value="${esc(M.source)}"></div>
-      ${bcMine() ? `<div class="bc-box"><label class="exp-rb"><input type="checkbox" id="mdBc" ${pc.on?'checked':''}> These books are a new printing: add the printing cost</label>
+      ${bcMine() ? `<div class="bc-box"><label class="exp-rb"><input type="checkbox" id="mdBc" ${pc.on?'checked':''}> ${BN12_ON ? 'These books are a new printing' : 'These books are a new printing: add the printing cost'}</label>
         <div id="mdBcBox" ${pc.on?'':'hidden'}><div class="field cost-amt"><label>Total printing cost</label><div class="cost-amt-row">
           <input id="mdBcAmt" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" value="${esc(pc.amt)}">
           <input id="mdBcCur" type="text" maxlength="3" value="${esc(pc.cur)}" autocomplete="off" spellcheck="false"></div>
@@ -28890,7 +28910,8 @@ function addStockMultiModal(o){
         <div class="md-top"><b>Destination ${i+1}</b>${M.dests.length>1 ? `<button type="button" class="sp-x" data-mdrm="${i}" title="Take this destination off">✕</button>` : ''}</div>
         ${placePickerHTML('mdP' + d.key)}
         ${d.err ? `<div class="err">${esc(d.err)}</div>` : ''}</div>`).join('')}
-      <button type="button" class="btn btn-ghost btn-sm md-add" id="mdAdd">＋ Add destination</button>`;
+      <button type="button" class="btn btn-ghost btn-sm md-add" id="mdAdd">＋ Add destination</button>
+      ${BN12_ON && BN6_ON ? shipAllHTML() : ''}`;
   }
   // Each courier after the first: name, number, their own receiver if not the same, and the books they carry.
   // b532: the same title can come off two shelves for one destination; couriers count it once.
@@ -28923,11 +28944,15 @@ function addStockMultiModal(o){
      have the app do the math on how it splits it up, then remove the shipping cost question on subsequent screens. If it's
      multiple, keep the shipping cost question on each screen. Still have the yes/no question there."). A single cost is
      shared by copies; the last destination takes what rounding leaves. Practice first. */
-  const shAll = () => XF && BN6_ON;
+  /* b536 (Gita, 22 Dec Build Note: "For Add Stock, Multiple destinations I should get the 'does this require shipping'
+     question. Have there be a greyed out note. If this is a new printing, and shipping is included in the price, answer
+     'No'. If the person answers yes, then have it give me the single/multiple protocol."): Add Stock asks it too. */
+  const shAll = () => (XF || BN12_ON) && BN6_ON;
   const shCurs = () => [...new Set([defaultCur(), ...[].concat(...M.dests.map(d=>((d.ctx||{}).region||{}).currencies||[])), 'USD', 'EUR', 'INR'].filter(Boolean))];
   function shipAllHTML(){
     const s = M.sh, r = (k, v, on, label) => `<label class="ch-tick"><input type="radio" name="mdsh${k}" data-shall="${k}" value="${v}" ${on?'checked':''}> ${label}</label>`;
     return `<div class="ship-ask md-shall"><div class="field"><label>Does this require shipping costs?</label>
+        ${!XF ? '<div class="hint md-shgrey">If this is a new printing, and shipping is included in the price, answer “No”.</div>' : ''}
         <div class="ship-yn">${r('on', '', s.on===false, 'No')}${r('on', '1', s.on===true, 'Yes')}</div></div>
       ${s.on ? `<div class="field"><label>How many shipping costs?</label>
         <div class="ship-yn md-shmode">${r('mode', 'single', s.mode==='single', 'Single cost for all shipments')}${r('mode', 'multi', s.mode==='multi', 'Multiple shipping costs')}</div></div>
@@ -29197,7 +29222,15 @@ function addStockMultiModal(o){
     const un = e.target.closest('[data-mdun]');
     if(un){ const [i, j] = un.dataset.mdun.split(':').map(Number); M.dests[i].lines.splice(j, 1); render(); return; }
     const rm = e.target.closest('[data-mdrm]');
-    if(rm){ M.dests.splice(Number(rm.dataset.mdrm), 1); render(); return; }
+    if(rm){ M.dests.splice(Number(rm.dataset.mdrm), 1);
+      /* b536 (Gita, 22 Dec Build Note: "If I change my mind about it being multiple destinations, when I click 'x' on the
+         second destination, it should go back to the original stock protocol."): one destination left is the single window,
+         with where they come from and the place chosen carried over. */
+      if(BN12_ON && M.dests.length===1){ const d = M.dests[0], loc = d.place ? d.place.loc : '';
+        if(XF){ const from = M.from ? M.from.loc : ''; closeModal(); setTimeout(()=>transferStockModal(Object.assign({}, from ? {fromLoc:from} : {}, loc ? {toLoc:loc} : {})), 0); }
+        else { const src = (($('#mdSource')||{}).value || M.source || '').trim(); closeModal(); setTimeout(()=>addStockModal(Object.assign({source:src}, loc ? {loc} : {})), 0); }
+        return; }
+      render(); return; }
     if(e.target.closest('#mdAdd')){ M.dests.push(newDest()); render();
       const last = M.dests[M.dests.length-1], inp = document.querySelector(`#mdP${last.key} .pp-in`);
       if(inp && !EXP_TOUCH) inp.focus({preventScroll:true}); return; }
@@ -29462,6 +29495,11 @@ function addStockModal(opts){
      title picking or search box, Clear everything, the shipping question after the books, and books that travel get a
      second page for couriers and receivers ("Page 1 of 2" in the title bar, so it is clear that page comes). Practice first. */
   const AX = BN11_ON && !E;
+  /* b536 (Gita, 22 Dec Build Notes): "Our add stock/transfer protocols need more distinct sections": Choose Books, then
+     Sending and Receiving (where the books are), Sending, Receiving and Shipping Costs, each under its own heading with
+     a line between; and "Add stock does not need 'How are the books being shipped'". The books come first (AX2). */
+  const AX2 = AX && BN12_ON;
+  const SXH = (t, sub) => `<div class="sx-h${sub ? ' sx-sub' : ''}">${t}</div>`;
   let spPage = 1;
   if(AX) lines = [];
 
@@ -29473,10 +29511,11 @@ function addStockModal(opts){
       <div class="field"><label>Coming From</label>
         <div class="hint">Where are these books coming from? (For example: the printer, a temple, a devotee.)</div>
         <input id="spSource" type="text" placeholder="Source"></div>
-      ${bcMine() && !EA ? `<div class="bc-box"><label class="exp-rb"><input type="checkbox" id="spBc"> These books are a new printing: add the printing cost</label>
+      ${bcMine() && !EA ? `<div class="bc-box"><label class="exp-rb"><input type="checkbox" id="spBc"> ${BN12_ON ? 'These books are a new printing' : 'These books are a new printing: add the printing cost'}</label>
         <div id="spBcBox" hidden><div class="field cost-amt"><label>Total printing cost</label><div class="cost-amt-row">
           <input id="spBcAmt" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00">
           <input id="spBcCur" type="text" maxlength="3" value="${esc(defaultCur())}" autocomplete="off" spellcheck="false"></div>
+          ${BN12_ON ? `<label class="exp-rb"><input type="checkbox" id="spBcUnk"> ${BC_UNK_TXT}</label>` : ''}
           <div class="muted-note">Shared over the copies added here. Several titles share it by copies; change each title's share in Finance › Expenses.</div></div></div></div>` : ''}
       <div class="field"><label>Destination for Books</label>
         <div class="hint">Enter the <b>region</b> or <b>event</b> where you’d like to add inventory.</div>
@@ -29504,6 +29543,7 @@ function addStockModal(opts){
 
   const picker = bindPlacePicker('spPlace', places, startLoc, p=>choose(p));
   shipAskBind('sp');
+  if(opts.source && !E) $('#spSource').value = opts.source;   // b536: back from Multiple Destinations
   if(E){
     $('#spSource').value = E.origin || '';
     const c = opts.cost || {};
@@ -29516,10 +29556,11 @@ function addStockModal(opts){
   if($('#spMulti')) $('#spMulti').addEventListener('click', ()=>{
     keepTyped();
     const carry = ctx ? chosen().map(b=>({t:stockTitleKey(b), b:b.id,
-      q:Math.max(0, Math.round(Number(typed['q:'+b.id] || typed['d:'+b.id] || 0)) || 0)})).filter(l=>!AX || l.q > 0) : [];
+      q:Math.max(0, Math.round(Number(typed['a:'+b.id] || typed['q:'+b.id] || typed['d:'+b.id] || 0)) || 0)})).filter(l=>!AX || l.q > 0) : [];
     addStockMultiModal({source:(($('#spSource')||{}).value||'').trim(), place:picker.value, lines:carry});
   });
   const spBc = $('#spBc'); if(spBc) spBc.addEventListener('change', ()=>{ $('#spBcBox').hidden = !spBc.checked; });
+  const spBcUnk = $('#spBcUnk'); if(spBcUnk) spBcUnk.addEventListener('change', ()=>{ $('#spBcAmt').disabled = spBcUnk.checked; if(spBcUnk.checked) $('#spBcAmt').value = ''; });
   warmSeasons();
   if(!AX) $('#spWhere').addEventListener('change', ()=>{ where = $('#spWhere').value; draw(); });
   else {
@@ -29627,7 +29668,8 @@ function addStockModal(opts){
         lines.push({t:stockTitleKey(book), b:book.id});
         if(blank) lines.push(blank);
       }
-      if(where==='there'){ typed['d:'+book.id] = String(Math.abs(qty)); typed['sign:'+book.id] = (qty<0 && !ADD_ONLY_ON) ? '-1' : '1'; typed['s:'+book.id] = ''; }
+      if(AX2) typed['a:'+book.id] = String(Math.max(0, qty));
+      else if(where==='there'){ typed['d:'+book.id] = String(Math.abs(qty)); typed['sign:'+book.id] = (qty<0 && !ADD_ONLY_ON) ? '-1' : '1'; typed['s:'+book.id] = ''; }
       else typed['q:'+book.id] = String(Math.max(0, qty));
       // b482: a title already on a line keeps the number just read (the redraw reads the boxes on screen first).
       if(LIST_LOOSE_ON) ['d','s','q'].forEach(k=>{ const i = document.querySelector(`#spBody [data-k="${k}:${book.id}"]`); if(i && typed[k+':'+book.id]!==undefined) i.value = typed[k+':'+book.id]; });
@@ -29671,12 +29713,15 @@ function addStockModal(opts){
   function draw0(){
     keepTyped();
     const save = $('#spSave');
-    $('#spWhereWrap').hidden = !picker.value;
+    $('#spWhereWrap').hidden = !picker.value || (AX2 && !ctx);
     if(!picker.value){ $('#spBody').innerHTML=''; save.disabled=true; save.textContent='Save'; return; }
     if(!ctx){ $('#spBody').innerHTML = `<div class="hint sp-loading"><span class="spin-d"></span> Opening ${esc(placeLabel(picker.value))}…</div>`;
               save.disabled=true; return; }
     const sa = AX ? $('#spShip') : null;
     if(sa){ if($('#spBody').contains(sa)) $('#spBody').before(sa); sa.hidden = true; }
+    const ww = AX2 ? $('#spWhereWrap') : null;
+    if(ww && $('#spBody').contains(ww)) $('#spBody').before(ww);
+    if(AX2){ axDraw(sa); return; }
     if(!where){ $('#spBody').innerHTML=''; save.disabled=true; save.textContent='Save'; if(AX) spPageShow(); return; }
     if(AX){ axDraw(sa); return; }
     $('#spBody').innerHTML = (where==='there' ? thereHTML() : transitHTML())
@@ -29707,11 +29752,13 @@ function addStockModal(opts){
     const there = where==='there', list = axBooks();
     const kindOf = b => { const k = catOfBook(b); return k==='big' || k==='aotm' ? k : 'other'; };
     const rows = CATS.map(k=>{ const mine = list.filter(b=>kindOf(b)===k); if(!mine.length) return '';
-      return `<div class="bulk-sec">${CAT_LABEL[k]}</div>` + mine.map(b=>{ const id = esc(b.id), now = ctx.qty(ctx.loc, b.id);
+      // b536 (Gita, 22 Dec Build Note: "follow the grouping rule that is elsewhere on the app. Big Books / English / [Then all the english big books]"):
+      const rowF = b=>{ const id = esc(b.id), now = ctx.qty(ctx.loc, b.id);
         return `<div class="bulk-row ${catOfBook(b)}"><div class="bn">${bookTitleHTML(b)}${b.staged ? ' <span class="sp-new-tag">new title</span>' : ''}</div>
           <div class="num" data-now="${id}">${now}</div>
-          <div><input class="${there ? 'd-delta' : 'sp-q'} xf-in" type="number" min="0" step="1" inputmode="numeric" placeholder="0" data-book="${id}" data-k="${there ? 'd' : 'q'}:${id}" aria-label="How many ${esc(b.name)}"></div>
-          <div class="num next" data-next="${id}">${now}</div></div>`; }).join(''); }).join('');
+          <div><input class="${AX2 ? 'ax-q' : there ? 'd-delta' : 'sp-q'} xf-in" type="number" min="0" step="1" inputmode="numeric" placeholder="0" data-book="${id}" data-k="${AX2 ? 'a' : there ? 'd' : 'q'}:${id}" aria-label="How many ${esc(b.name)}"></div>
+          <div class="num next" data-next="${id}">${now}</div></div>`; };
+      return `<div class="bulk-sec">${CAT_LABEL[k]}</div>` + (BN12_ON ? langRuns(mine, rowF) : mine.map(rowF).join('')); }).join('');
     const nb = isAdmin() ? lines.map((l, i)=>l.mode==='newbook' ? `<div class="ln-pick sp-axnew"><div class="ln-new">
           <select class="ln-nbcat" data-i="${i}" aria-label="Kind of book">${secPairs(1).map(([v,t])=>`<option value="${v}"${(l.nbcat||'big')===v?' selected':''}>${esc(t)}</option>`).join('')}</select>
           ${(l.nbcat||'big')==='aotm' ? '' : '<input type="text" class="ln-nbname" placeholder="Title, e.g. Bhagavad Gita">'}
@@ -29725,6 +29772,7 @@ function addStockModal(opts){
       <div class="xf-all"><button type="button" class="btn btn-ghost btn-sm" data-axclear>Clear everything</button></div>`;
   }
   function axDraw(sa){
+    if(AX2) return axDraw2(sa);
     const there = where==='there', boxed = !there && BOX_ON && spPack==='boxes';
     const note = `<div class="field"><label>Note (optional)</label>
           <input type="text" data-k="note" placeholder="${there ? 'e.g. carton from Kraków, damaged copies removed' : 'e.g. two boxes, one bag'}"></div>`;
@@ -29737,6 +29785,25 @@ function addStockModal(opts){
     if(!there) syncCourier();
     const pk = $('#spPack'); if(pk) pk.addEventListener('change', e=>{ e.stopPropagation(); spPack = pk.value; draw(); });
     if(boxed) boxEditor($('#spBoxes'), spBoxRows, axBooks().filter(b=>!staged.includes(b)), t=>{ spBoxT = t; recalc(); }, null, {std:BN8_ON});
+    recalc();
+    spPageShow();
+  }
+  /* b536: Choose Books first, then Sending and Receiving (where the books are). Arriving now: Shipping Costs and the
+     note on the same page. Travelling: page 2 has Sending, Receiving, Shipping Costs and the note. */
+  function axDraw2(sa){
+    const there = where==='there', travel = where==='transit';
+    const note = `<div class="field"><label>Note (optional)</label>
+          <input type="text" data-k="note" placeholder="${there ? 'e.g. carton from Kraków, damaged copies removed' : 'e.g. two boxes, one bag'}"></div>`;
+    const p1 = SXH('Choose Books') + bulkHTML() + axTableHTML()
+      + SXH('Sending and Receiving') + '<div id="spWhereSlot"></div>'
+      + (there ? SXH('Shipping Costs') + '<div id="spShipSlot"></div>' + note : '')
+      + '<div id="spSubWarn"></div><div id="preWarn"></div>';
+    const p2 = travel ? `<div id="spP2" hidden><div class="xf-s2sum" id="spSum"></div>${courierHTML()}${SXH('Shipping Costs')}<div id="spShipSlot"></div>${note}</div>` : '';
+    $('#spBody').innerHTML = `<div id="spP1">${p1}</div>` + p2;
+    const ww = $('#spWhereWrap'), wslot = $('#spWhereSlot'); if(ww && wslot){ wslot.replaceWith(ww); ww.hidden = false; }
+    const slot = $('#spShipSlot'); if(sa && slot){ slot.replaceWith(sa); sa.hidden = false; }
+    restoreTyped();
+    if(travel) syncCourier();
     recalc();
     spPageShow();
   }
@@ -29895,7 +29962,7 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
     $('#spShipping').hidden = c.value!=='shipping';
   }
   function signedDelta(id){
-    const inp = document.querySelector(`#spBody input[data-book="${id}"].d-delta`);
+    const inp = document.querySelector(`#spBody input[data-book="${id}"].${AX2 ? 'ax-q' : 'd-delta'}`);
     if(!inp || inp.value==='') return null;
     const mag = Math.abs(Math.round(Number(inp.value)||0));
     if(!mag) return 0;
@@ -29913,11 +29980,11 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
     return now;
   }
   function comingFor(id){
-    const inp = document.querySelector(`#spBody input.sp-q[data-book="${id}"]`);
+    const inp = document.querySelector(`#spBody input.${AX2 ? 'ax-q' : 'sp-q'}[data-book="${id}"]`);
     return inp ? Math.max(0, Math.round(Number(inp.value)||0)) : 0;
   }
   function recalc(){
-    if(!ctx || !where) return;
+    if(!ctx || (!where && !AX2)) return;
     if(where==='transit' && BOX_ON && spPack==='boxes'){
       const by = {big:0, aotm:0, other:0};
       Object.keys(spBoxT).forEach(id=>{ by[catOfBook(bookById(id) || stockTitles(ctx).flatMap(g=>g.books).find(b=>b.id===id))] += spBoxT[id]; });
@@ -29974,7 +30041,7 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
     }
     if(e.target.closest('[data-axclear]')){
       document.querySelectorAll('#spBody .xf-in').forEach(i=>{ i.value = ''; });
-      Object.keys(typed).forEach(k=>{ if(/^(q|d|s):/.test(k)) delete typed[k]; });
+      Object.keys(typed).forEach(k=>{ if(/^(q|d|s|a):/.test(k)) delete typed[k]; });
       recalc(); return; }
     if(e.target.closest('[data-axnew]')){ keepTyped(); lines.push({t:'', b:'', mode:'newbook'}); draw();
       const f = document.querySelector('#spBody .sp-axnew .ln-nbname, #spBody .sp-axnew .ln-nblang'); if(f && !EXP_TOUCH) f.focus(); return; }
@@ -30134,8 +30201,8 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
     if(await contactCheck($('#modal .m-body'))===false) return;   // b508: Cancel on "Which is the correct pairing?" goes back
     const err = m=>{ $('#modalErr').textContent = m; };
     // The printing's cost (b320, practice, Finance): a General expense put on these copies.
-    const pc = $('#spBc') && $('#spBc').checked ? {amt:Math.round((Number($('#spBcAmt').value)||0)*100)/100, cur:$('#spBcCur').value.trim().toUpperCase()} : null;
-    if(pc && !(pc.amt > 0)) return err('Give the total printing cost, or untick the printing box.');
+    const pc = $('#spBc') && $('#spBc').checked ? {amt:Math.round((Number($('#spBcAmt').value)||0)*100)/100, cur:$('#spBcCur').value.trim().toUpperCase(), unk:!!($('#spBcUnk') && $('#spBcUnk').checked)} : null;
+    if(pc && !pc.unk && !(pc.amt > 0)) return err('Give the total printing cost, or untick the printing box.');
     if(pc && !curExists(pc.cur)) return err('Give the printing cost\'s currency as its three-letter code, like INR or EUR.');
     /* b329 (Gita, 3 Nov): "Did this require shipping costs?" asked before the
        books. Already there: the cost is shared over the copies added, as a
@@ -30156,6 +30223,11 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
     const pcSave = (src, list) => { if(!pc) return;
       const n = list.reduce((t,it)=>t+(Number(it.delta||it.qty)||0), 0);
       const names = list.map(it=>(bookById(it.bookId)||{}).name || 'a new title').join(', ');
+      /* b536 (Gita, 22 Dec Build Note: "When it asks to add the cost, have an 'I don't know, put on my to do to add'
+         message."): the printing cost not known yet becomes a Pending Expense on the To Do, as an unknown shipping does. */
+      if(pc.unk){ pendExpAdd({id:'pe' + Date.now().toString(36) + 'p', ts:new Date().toISOString(), at:[{loc:ctx.loc, seasonId:ctx.seasonId || STATE.activeSeason}],
+        cur:pc.cur, location:'rg_hq', category:'Printing and shipping', catOther:'Printing and shipping', bookLink:{k:'print', src, shares:{}},
+        desc:'Printing: ' + names + ' (' + n + ' copies)'}); return; }
       post({action:'expSave', id:expId('X'), kind:'record', location:'rg_hq', date:new Date().toISOString().slice(0,10),
         desc:'Printing: ' + names + ' (' + n + ' copies)', cur:pc.cur, amt:pc.amt, category:'Printing and shipping', catOther:'Printing and shipping',
         forEmail:'*general', bookLink:{k:'print', src, shares:{}}})
@@ -34580,7 +34652,10 @@ function transferStockModal(opts){
       if(!storage){ body.innerHTML = h; bindTop(); return; }
       if(storage==='multi'){ ensureSws(); h += swEditorHTML(); }
     }
+    // b536 (Gita, 22 Dec Build Note: "Can you do something similar with Transfer stock"): its sections under headings.
+    const SXT = t => BN12_ON && !split ? `<div class="sx-h">${t}</div>` : '';
     if(asksTravel(k) && XF2_ON){
+      h += SXT('Sending and Receiving');
       h += `<div class="field"><label>What kind of transfer is this?</label><div class="xf-ticks">
           <label class="nt-tick ch-tick"><input type="checkbox" data-xft="now"${travel==='now'?' checked':''}> Books Arrive Immediately</label>
           <label class="nt-tick ch-tick"><input type="checkbox" data-xft="travel"${travel==='travel'?' checked':''}> Books Need to Travel</label></div></div>`;
@@ -34596,6 +34671,7 @@ function transferStockModal(opts){
     }
     // b356 (practice): individual books or itemized boxes, for books that travel.
     const boxing = BOX_ON && travel==='travel' && asksTravel(k);
+    h += SXT('Choose Books');
     if(boxing) h += boxAskHTML('xfPack', pack);
     if(boxing && pack==='boxes'){
       h += `<div id="xfBoxes"></div><div class="xf-boxtable" hidden>${tableHTML()}</div><div id="preWarn"></div>`;
@@ -34608,6 +34684,7 @@ function transferStockModal(opts){
     // b328 (practice): "When transferring stock, there should also be a Shipping yes/no field."
     // b529: an edited batch shows its recorded shipping cost here, to change or take off.
     const shv = opts.edit ? (shipAskPeek('xf') || (opts.cost && !opts.costShown ? shipAskOf(opts.cost.ship) : null)) : null;
+    if(!split && SHIP_ON) h += SXT('Shipping Costs');
     if(!split) h += shipAskHTML('xf', allCurList(xfCurLead(fromPick.value, toPick.value).concat(shv && shv.cur ? [shv.cur] : [])), {unknown: !!ME});
     if(XF2_ON) h += '<div id="xfDrop"></div>';
     if(k!=='store' || storage!=='multi')
@@ -34993,14 +35070,14 @@ function transferStockModal(opts){
       if(!multiSrc){
         const s0 = srcs[0];
         const grouped1 = CATS.map(k=>{ const mine = list.filter(b=>catOfBook(b)===k); if(!mine.length) return '';
-          return `<div class="bulk-sec">${CAT_LABEL[k]}</div>` + mine.map(b=>{ const have = fromCtx.qty(s0.loc, b.id);
-            return line(b, s0, have, `<div class="num next" data-left="${esc(b.id)}" data-total="${have}">${have}</div>`); }).join(''); }).join('');
+          return `<div class="bulk-sec">${CAT_LABEL[k]}</div>` + LR(mine, b=>{ const have = fromCtx.qty(s0.loc, b.id);
+            return line(b, s0, have, `<div class="num next" data-left="${esc(b.id)}" data-total="${have}">${have}</div>`); }); }).join('');
         return `<div class="sp-table xf-tbl">${head}<div class="bulk">${grouped1}</div></div>` + foot;
       }
       const shelf = s => s.label==='WH' ? esc(placeLabel(fromPick.value)) : esc(swShown(s.label, s.name));
       const secs = srcs.map(s=>{ const mine = list.filter(b=>fromCtx.qty(s.loc, b.id) > 0); if(!mine.length) return '';
-        return `<div class="bulk-sec xf-shelf">${shelf(s)}</div>` + mine.map(b=>{ const have = fromCtx.qty(s.loc, b.id);
-          return line(b, s, have, `<div class="num next" data-sleft="${esc(s.loc)}" data-sb="${esc(b.id)}" data-have="${have}">${have}</div>`); }).join(''); }).join('');
+        return `<div class="bulk-sec xf-shelf">${shelf(s)}</div>` + LR(mine, b=>{ const have = fromCtx.qty(s.loc, b.id);
+          return line(b, s, have, `<div class="num next" data-sleft="${esc(s.loc)}" data-sb="${esc(b.id)}" data-have="${have}">${have}</div>`); }); }).join('');
       const totals = list.map(b=>`<span hidden data-left="${esc(b.id)}" data-total="${srcs.reduce((t,s)=>t+fromCtx.qty(s.loc,b.id),0)}"></span>`).join('');
       return `<div class="sp-table xf-tbl">${head}<div class="bulk">${secs}</div>${totals}</div>` + foot;
     }
