@@ -3507,7 +3507,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b533</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b534</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -9300,6 +9300,10 @@ function lhRows(root){
     if(!g.offsetParent) return;
     const at = kids.map(c=>c.offsetParent ? c.offsetTop : null);   // all read before any is moved
     const tops = kids.filter((c, i)=>c.dataset.lh && c !== g.firstElementChild && at[i]!==null).map(c=>at[kids.indexOf(c)]);
+    /* b534 (Gita, 22 Dec Build Note: "I like the idea of that one card that is a part of the other category being at 5px
+       gap, and then allowing the one next to it to have different gapping to accommodate the title. Let's try it."):
+       only the card under a language's name gets the room; the cards beside it stay 5px from the ones above. */
+    if(BN10_ON){ kids.forEach(c=>{ if(c.dataset.lh && c !== g.firstElementChild) c.classList.add('lh-row'); }); return; }
     if(tops.length) kids.forEach((c, i)=>{ if(at[i]!==null && tops.some(t=>Math.abs(at[i] - t) < 3)) c.classList.add('lh-row'); });
   });
 }
@@ -9690,6 +9694,32 @@ function flowMasonry(flow, items, h, box, half){
     const c2 = ((MAS_START.get(flow)) || [1, 1]).slice();
     items.forEach(k=>{ if(k.classList.contains('f-inv') || !half(k) || k.classList.contains('f-full')){ const m = Math.max(c2[0], c2[1]) + span(h.get(k)); c2[0] = c2[1] = m; return; }
       const c = c2[1] < c2[0] ? 1 : 0; MAS_COL.set(k, c); c2[c] += span(h.get(k)); });
+  }
+  /* b534 (Gita, 22 Dec Build Note: "on Global level ... sales by season could fit in all the white space ... How do we
+     honor the order while still having common sense about moving things when they can be moved?"): every way of sharing
+     a run of half-width boxes between the two columns is weighed (each column keeps the boxes' order). Her order wins
+     unless a box can come up into a hole: an arrangement is chosen when the hole it saves is bigger than a box
+     coming before one listed ahead of it costs (MAS_SWAP px each). Ties keep the order as listed. */
+  if(BN9_ON && BN10_ON){
+    const MAS_SWAP = 120, st0 = ((MAS_START.get(flow)) || [1, 1]).slice();
+    const runs = []; let run = [];
+    items.forEach(k=>{ if(k.classList.contains('f-inv') || !half(k) || k.classList.contains('f-full')){ if(run.length) runs.push(run); run = []; } else run.push(k); });
+    if(run.length) runs.push(run);
+    runs.forEach((seg, si)=>{
+      if(seg.length < 2 || seg.length > 12) return;
+      const n = seg.map(x=>span(h.get(x)));
+      const st = si===0 && items.indexOf(seg[0])===0 ? st0 : null;
+      const score = m => {
+        let a = st ? st[0] : 1, b = st ? st[1] : 1; const top = [];
+        for(let i = 0; i < seg.length; i++){ if(m & (1 << i)){ top.push(b); b += n[i]; } else { top.push(a); a += n[i]; } }
+        let inv = 0; for(let i = 0; i < seg.length; i++) for(let j = i + 1; j < seg.length; j++) if(top[j] < top[i]) inv++;
+        return Math.abs(a - b) * MAS_ROW + inv * MAS_SWAP;
+      };
+      const greedy = seg.reduce((m, x, i)=>MAS_COL.get(x) ? m | (1 << i) : m, 0);
+      let best = greedy, bestS = score(greedy);
+      for(let m = 0; m < (1 << seg.length); m++){ const sc = score(m); if(sc < bestS){ bestS = sc; best = m; } }
+      seg.forEach((x, i)=>MAS_COL.set(x, (best & (1 << i)) ? 1 : 0));
+    });
   }
   else if(BN3_ON){
     const isFull = k => k.classList.contains('f-inv') || !half(k) || k.classList.contains('f-full');
@@ -25919,7 +25949,7 @@ async function deliverPickModal(id, bundle){
       ${bundle?`<div class="hint">The whole ${n}-book pre-order is delivered together.</div>`:''}
       <div class="field"><label>Fulfilled from</label>${comboHTML('dvFrom', (items.find(i=>i.v===src)||{}).l || '', 'Search for a warehouse, event or person')}
         <div class="hint" id="dvHave"></div></div>
-      ${shipAskHTML('dv', shipCurs)}
+      ${shipAskHTML('dv', shipCurs, {unknown: BN10_ON && !!ME})}
       <div class="err" id="modalErr"></div>
       <div class="cash-sub">Or</div>
       <div class="opts">
@@ -25964,6 +25994,9 @@ async function deliverPickModal(id, bundle){
     const book = (bookById(x.bookId)||{}).name || 'a book';
     const exp = {amt:sh.amt, cur:sh.cur, location: saleExpPlace(x), category:'Shipping', bookLink:{k:'post', sale:x.saleId},
       desc:'Shipping: ' + (n > 1 ? n + ' books' : book) + (x.name ? ' for ' + x.name : '')};
+    // b534 (Gita, 22 Dec Build Note: "Anywhere where we have a 'Did this require shipping costs' we need an 'I don't know
+    // how much it is, add this to my to-do list.'"): it waits on their To Do as a Pending Expense.
+    if(sh.unknown){ delete exp.amt; send0(fromStock); pendExpAdd(Object.assign({id:'pe' + Date.now().toString(36), ts:new Date().toISOString(), at:[{loc:x.location, seasonId:STATE.activeSeason}]}, exp)); return; }
     if(sh.reimb){
       expensesModal(null, null, Object.assign({kind:'reimburse', mine:true, after:()=>send0(fromStock)}, exp));
       return;
@@ -28586,6 +28619,9 @@ const BN8_ON = PRACTICE_NEW;
 /* b533: Build Notes round 9 (Gita, 22 Dec 2026), practice first. */
 const BN9_ON = PRACTICE_NEW;
 if(BN9_ON && document.documentElement) document.documentElement.classList.add('bn9');
+/* b534 Build Notes round 10 (Gita, 22 Dec): practice first, html.bn10. */
+const BN10_ON = PRACTICE_NEW;
+if(BN10_ON && document.documentElement) document.documentElement.classList.add('bn10');
 const XF_MENU_ON = true;   // b521 (Gita, 21 Dec 11:39 AM IST: "1 4 5 6 7 8 9 10 11 12 13 live"): live.
 const pageOfHTML = (n, of) => BN4_ON ? '' : `<div class="pg-of">Page ${n} of ${of}</div>`;
 /* b521 (Gita, 21 Dec Build Note: "On the multiple destinations flow - can you put the pages in the blue title bar so that
@@ -28883,6 +28919,12 @@ function addStockMultiModal(o){
     });
   }
   const shipAsk = () => !shAll() || (M.sh.on && M.sh.mode==='multi');
+  /* b534 (Gita, 22 Dec Build Notes: "Transfer stock needs individual and by box option"): a destination whose books
+     travel asks "How are the books being shipped?" as the single window does. Itemized Boxes: the books typed above are
+     put into boxes (standard boxes, non-standard, mixed, or a suggested scheme), and the batch keeps its Box Labels. */
+  const MD_BOX = BOX_ON && BN10_ON;
+  const mdBoxGoing = d => { const o = {}; goods(d).forEach(x=>{ o[x.b.id] = (o[x.b.id]||0) + x.q; }); return o; };
+  const mdBoxes = d => MD_BOX && d.where==='transit' && d.pack==='boxes' ? boxNumbered(d.boxRows || []) : [];
   function mdUnk(d, exp, at){
     const base = {id:'pe' + Date.now().toString(36) + Math.random().toString(36).slice(2,5), ts:new Date().toISOString()};
     if(!d.ship.all){ pendExpAdd(Object.assign(base, exp, {at}, {amt:undefined})); return; }
@@ -28933,7 +28975,8 @@ function addStockMultiModal(o){
         <div class="field"><label>Tracking Website</label><input type="url" data-k="trackingUrl" placeholder="https://…" value="${v('trackingUrl')}"></div>
         <div class="field"><label>Expected Arrival (Please fill when known)</label><input type="date" data-k="etaS" value="${v('etaS')}"></div>
         <div class="cash-sub sr-h">Receiving</div>${rcvHTML('mr' + d.key)}`}
-      <div class="hint">Nothing is added to the shelf yet. The books show as <b>in transit</b> to ${esc(placeLabel(d.place))} until someone marks them arrived in “Books in transit”.</div>` : ''}
+      <div class="hint">Nothing is added to the shelf yet. The books show as <b>in transit</b> to ${esc(placeLabel(d.place))} until someone marks them arrived in “Books in transit”.</div>
+      ${MD_BOX ? `${boxAskHTML('mdPack', d.pack)}${d.pack==='boxes' ? '<div class="hint">The books above, as they are packed. Box Labels show which numbers go on which boxes.</div><div id="mdBoxes"></div>' : ''}` : ''}` : ''}
       ${d.where ? shipHTML(d) : ''}
       ${d.where ? `<div class="field"><label>Note (optional)</label><input type="text" data-k="note" value="${v('note')}" placeholder="${transit ? 'e.g. two boxes, one bag' : 'e.g. carton from Kraków, damaged copies removed'}"></div>` : ''}`;
   }
@@ -29019,6 +29062,11 @@ function addStockMultiModal(o){
     }
     if(M.page===pages() - 1) return;
     const i = M.page - 1, d = M.dests[i];
+    if(MD_BOX && d.where==='transit' && d.pack==='boxes' && $('#mdBoxes')){
+      const going = mdBoxGoing(d), bl = Object.keys(going).map(id=>bookById(id) || bookOf(d, id)).filter(Boolean);
+      d.boxRows = d.boxRows || [];
+      boxEditor($('#mdBoxes'), d.boxRows, bl, ()=>{}, id=>going[id]||0, {std:true, cur:'Going', left:'Not boxed'});
+    }
     // What was typed comes back after a redraw (the receiver boxes are drawn empty).
     body.querySelectorAll('input[data-k]').forEach(inp=>{ const k = inp.dataset.k; if(d.f[k]!==undefined && inp.type!=='radio' && !inp.value) inp.value = d.f[k]; });
     if(TITLE_FIND_ON && (!XF || BN5_ON) && d.ctx && !(XF && BN8_ON)) titleFindBind('mdF' + d.key, XF ? M.fctx : d.ctx, ()=>d.lines.map(l=>l.b).filter(Boolean), b=>{
@@ -29102,6 +29150,7 @@ function addStockMultiModal(o){
       if(k==='on'){ d.ship.on = !!t.value; d.ship.set = true; render(); } else if(k==='rb') d.ship.rb = !!t.value; else if(k==='cur') d.ship.cur = t.value;
       else if(k==='unk'){ d.ship.unk = t.checked; if(t.checked){ d.ship.amt = ''; d.ship.rb = false; } render(); }
       err(''); return; }
+    if(t.id==='mdPack'){ d.pack = t.value; render(); return; }
     if(t.dataset.k){
       if(t.dataset.k==='where'){ d.where = t.value; render(); return; }
       d.f[t.dataset.k] = t.value;
@@ -29161,6 +29210,12 @@ function addStockMultiModal(o){
         if(over) return err('More ' + over.b.name + ' are given to couriers than are going.');
       }
       if(shipAsk() && d.ship.on && !d.ship.unk && !(Math.round((Number(d.ship.amt)||0)*100)/100 > 0)) return err('Enter what the shipping cost, or choose No.');
+      if(MD_BOX && d.where==='transit' && d.pack==='boxes'){
+        const going = mdBoxGoing(d), inB = boxTotals(d.boxRows || []);
+        if(!mdBoxes(d).length) return err('Put the books into boxes, or choose Individual Books.');
+        const off = [...new Set(Object.keys(going).concat(Object.keys(inB)))].find(id=>(going[id]||0)!==(inB[id]||0));
+        if(off){ const b = bookById(off) || {name:'a title'}; return err('The boxes hold ' + (inB[off]||0) + ' ' + b.name + ', but ' + (going[off]||0) + ' are going.'); }
+      }
     } else return submit();
     M.page++; render(true);
   });
@@ -29231,12 +29286,12 @@ function addStockMultiModal(o){
         tracking: mode==='shipping' ? v('tracking') : '', trackingUrl: mode==='shipping' ? v('trackingUrl') : '',
         receiver: mode==='shipping' || RCV_ON ? rcv0.receiver : '', receiverPhone: mode==='shipping' || RCV_ON ? rcv0.receiverPhone : '',
         receiverId: rcv0.receiverId, parts,
-        eta: mode==='devotee' ? v('etaD') : v('etaS'), note:typedNote, origin:source, items, boxes:[]};
+        eta: mode==='devotee' ? v('etaD') : v('etaS'), note:typedNote, origin:source, items, boxes:mdBoxes(d)};
       commit(payload, here ? st=>{
         const manifest = {}; items.forEach(it=>{ manifest[it.bookId] = it.qty; });
         (st.shipments=st.shipments||[]).push({shipId, fromRegion:OUTSIDE_ORIGIN, toRegion:ctx.regionId, toLoc:loc, mode,
           carrier:payload.carrier, phone:payload.phone, tracking:payload.tracking, trackingUrl:payload.trackingUrl,
-          receiver:payload.receiver, receiverPhone:payload.receiverPhone, boxes:[], eta:payload.eta, note:typedNote, status:'IN_TRANSIT',
+          receiver:payload.receiver, receiverPhone:payload.receiverPhone, boxes:payload.boxes, eta:payload.eta, note:typedNote, status:'IN_TRANSIT',
           createdAt:new Date().toISOString(), arrivedAt:'', manifest, origin:source, parts:parts.map((p,i)=>Object.assign({id:'cpx'+i, at:'', by:''}, p))});
         items.forEach(it=>invAdd(st, shipId, it.bookId, it.qty));
       } : ()=>{}, null, {keepOpen:true});
@@ -29300,7 +29355,7 @@ function addStockMultiModal(o){
             RCV_ON ? (c.same===false ? {receiver:String(c.receiver||'').trim(), receiverPhone:String(c.receiverPhone||'').trim(), receiverId:rcvIdOf(c.receiver)} : rcv0) : {})))
         : [];
       const payload = {action:'sendShipment', local: f.regionId===t.regionId, mode, fromRegion:f.regionId, toRegion:t.regionId, toLoc:t.loc,
-        fromLoc:f.loc, shipId, season, note, items, boxes:[],
+        fromLoc:f.loc, shipId, season, note, items, boxes:mdBoxes(d),
         carrier: mode==='devotee' ? v('carrier') : '', phone: mode==='devotee' ? v('phone') : '',
         tracking: mode==='shipping' ? v('tracking') : '', trackingUrl: mode==='shipping' ? v('trackingUrl') : '',
         receiver: mode==='shipping' || RCV_ON ? rcv0.receiver : '', receiverPhone: mode==='shipping' || RCV_ON ? rcv0.receiverPhone : '',
@@ -29311,7 +29366,7 @@ function addStockMultiModal(o){
           const manifest = {}; items.forEach(x=>{ manifest[x.bookId] = (manifest[x.bookId]||0) + x.qty; });
           (st.shipments=st.shipments||[]).push({shipId, fromRegion:f.regionId, toRegion:t.regionId, toLoc:t.loc, swb:false,
             mode, carrier:payload.carrier, phone:payload.phone, tracking:payload.tracking, trackingUrl:payload.trackingUrl,
-            receiver:payload.receiver, receiverPhone:payload.receiverPhone, receiverId:payload.receiverId, boxes:[], eta:payload.eta, note, status:'IN_TRANSIT',
+            receiver:payload.receiver, receiverPhone:payload.receiverPhone, receiverId:payload.receiverId, boxes:payload.boxes, eta:payload.eta, note, status:'IN_TRANSIT',
             createdAt:new Date().toISOString(), arrivedAt:'', manifest, origin:'', parts:parts.map((p2,i)=>Object.assign({id:'cpx'+i, at:'', by:''}, p2))});
           items.forEach(x=>invAdd(st, shipId, x.bookId, x.qty));
         }
@@ -29392,7 +29447,7 @@ function addStockModal(opts){
           <option value="there" ${where==='there'?'selected':''}>Already at the destination</option>
           <option value="transit" ${where==='transit'?'selected':''}>Not there yet</option>
         </select></div>
-      ${shipAskHTML('sp', [...new Set([defaultCur(), ...((currentRegion()||{}).currencies||[]), 'USD', 'EUR', 'INR'].filter(Boolean))])}
+      ${shipAskHTML('sp', [...new Set([defaultCur(), ...((currentRegion()||{}).currencies||[]), 'USD', 'EUR', 'INR'].filter(Boolean))], {unknown: BN10_ON && !!ME})}
       <div id="spBody" class="sp-group"></div>
       <div class="err" id="modalErr"></div>
     </div>
@@ -29957,6 +30012,7 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
       const names = list.map(it=>(bookById(it.bookId)||{}).name || 'a new title').join(', ');
       const loc = (STATE.events||[]).some(e=>e.eventId===ctx.loc) ? ctx.loc : (ctx.regionId || 'rg_hq');
       const exp = {amt:sh.amt, cur:sh.cur, location:loc, category:'Shipping', bookLink:bl, desc:'Shipping: ' + names + ' (' + n + ' copies)'};
+      if(sh.unknown){ delete exp.amt; pendExpAdd(Object.assign({id:'pe' + Date.now().toString(36), ts:new Date().toISOString(), at:[{loc:ctx.loc, seasonId:ctx.seasonId || STATE.activeSeason}]}, exp)); return; }   // b534
       if(sh.reimb){ expensesModal(null, null, Object.assign({kind:'reimburse', mine:true}, exp)); return; }
       post({action:'expSave', id:expId('X'), kind:'record', date:new Date().toISOString().slice(0,10), receipts:[], payTo:{}, forEmail:'*general', by:whoAmI(), ...exp})
         .then(()=>{ toast('Shipping cost recorded'); BC.at = 0; try{ if(FINP.on) finQuietRefresh(); }catch(e){} })
@@ -33828,7 +33884,7 @@ function boxEditor(el, rows, books, onChange, stockOf, eo){
   function stdHTML(){
     const list = books.filter(b=>{ const k = catOfBook(b); return (k==='big' || k==='aotm') && (!stockOf || (stockOf(b.id)||0) > 0 || stdOf(b.id)); });
     if(!list.length) return '';
-    const head = stockOf ? '<span>Title and language</span><span>Current</span><span>Boxes</span><span>Updated</span>' : '<span>Title and language</span><span>Boxes</span><span>Books</span>';
+    const head = stockOf ? `<span>Title and language</span><span>${esc((eo && eo.cur) || 'Current')}</span><span>Boxes</span><span>${esc((eo && eo.left) || 'Updated')}</span>` : '<span>Title and language</span><span>Boxes</span><span>Books</span>';
     return `<div class="cash-sub bx-stdh">Standard boxes</div><div class="sp-table bx-stdt${stockOf ? '' : ' three'}"><div class="bulk-head${stockOf ? '' : ' three'}">${head}</div><div class="bulk">${['big','aotm'].map(k=>{
       const L = list.filter(b=>catOfBook(b)===k); if(!L.length) return '';
       return `<div class="bulk-sec">${BOX_KIND[k]}</div>` + L.map(b=>{ const r = stdOf(b.id), next = stdNext(b.id);
@@ -33838,7 +33894,27 @@ function boxEditor(el, rows, books, onChange, stockOf, eo){
           <div class="num next${stockOf && next < 0 ? ' zero' : ''}" data-bxnext="${esc(b.id)}">${next}</div></div>`; }).join(''); }).join('')}</div></div>
       <div class="cash-sub bx-stdh">Non-standard and mixed boxes</div>`;
   }
+  /* b534 (Gita, 22 Dec Build Note: "When you say, Please suggest a packing scheme, it doesn't need to switch to a new view.
+     You can still have it be the same as the standard view"): the same table, one line a title, where the number typed
+     is how many books are going; the app packs them (boxSuggest) and the Box Labels below show how. */
+  function sugStdHTML(){
+    const list = books.filter(b=>!stockOf || (stockOf(b.id)||0) > 0 || Number(want[b.id]) > 0);
+    if(!list.length) return '';
+    const head = stockOf ? `<span>Title and language</span><span>${esc((eo && eo.cur) || 'Current')}</span><span>Books</span><span>${esc((eo && eo.left) || 'Updated')}</span>` : '<span>Title and language</span><span>Books</span><span>Boxes</span>';
+    const kindOf = b => { const k = catOfBook(b); return k==='big' || k==='aotm' ? k : 'other'; };
+    return `<div class="cash-sub bx-stdh">Books going</div><div class="sp-table bx-stdt${stockOf ? '' : ' three'}"><div class="bulk-head${stockOf ? '' : ' three'}">${head}</div><div class="bulk">${['big','aotm','other'].map(k=>{
+      const L = list.filter(b=>kindOf(b)===k); if(!L.length) return '';
+      return `<div class="bulk-sec">${BOX_KIND[k]}</div>` + L.map(b=>{ const q = Math.round(Number(want[b.id])||0), have = stockOf ? (stockOf(b.id)||0) : 0;
+        return `<div class="bulk-row ${k}${stockOf ? '' : ' three'}"><div class="bn">${bookTitleHTML(b)}${k!=='other' ? `<div class="bx-pern">${boxStd(k, b.id)} a box</div>` : ''}</div>
+          ${stockOf ? `<div class="num">${have}</div>` : ''}
+          <div><input class="bx-sq" data-b="${esc(b.id)}" type="number" min="0" step="1" inputmode="numeric" placeholder="0" value="${esc(want[b.id]||'')}" aria-label="How many ${esc(nm(b))}"${stockOf ? ` max="${have}" data-maxmsg="Only ${have} here"` : ''}></div>
+          <div class="num next${stockOf && have - q < 0 ? ' zero' : ''}" data-sqnext="${esc(b.id)}">${stockOf ? have - q : q}</div></div>`; }).join(''); }).join('')}</div></div>`;
+  }
   function draw(){
+    if(STD && BN10_ON && rows.mode==='suggest'){
+      el.innerHTML = `<div class="bx">${modeHTML()}${sugStdHTML()}<div class="bx-out">${sumHTML()}</div></div>`;
+      onChange(boxTotals(rows)); return;
+    }
     if(STD && rows.mode!=='suggest'){
       el.innerHTML = `<div class="bx">${modeHTML()}${stdHTML()}${rows.map((r, i)=>r.std ? '' : rowHTML(r, i)).join('')}
       <div class="bx-adds"><button type="button" class="btn btn-ghost btn-sm bx-add" data-cat="single">＋ Non-standard box</button>
@@ -33867,7 +33943,11 @@ function boxEditor(el, rows, books, onChange, stockOf, eo){
     el.dataset.bx = '1';
     el.addEventListener('input', e=>{
       const t = e.target;
-      if(t.classList.contains('bx-sq')){ e.stopPropagation(); want[t.dataset.b] = t.value; suggestNow(); soft(); return; }
+      if(t.classList.contains('bx-sq')){ e.stopPropagation(); want[t.dataset.b] = t.value; suggestNow(); soft();
+        const nx = el.querySelector(`[data-sqnext="${CSS.escape(t.dataset.b)}"]`);
+        if(nx){ const q = Math.max(0, Math.round(Number(t.value)||0)), have = stockOf ? (stockOf(t.dataset.b)||0) : 0, v = stockOf ? have - q : q;
+          nx.textContent = v; nx.classList.toggle('zero', !!stockOf && v < 0); }
+        return; }
       if(t.classList.contains('bx-labin')){ e.stopPropagation(); const r = rows[Number(t.dataset.i)]; if(!r) return; r.lab = t.value;
         const x = boxNumbered(rows).find(y=>y.ri===Number(t.dataset.i)), sp = t.parentNode.querySelector('.bx-labt');
         if(x && sp) sp.textContent = boxLineText(x, boxNameOf); onChange(boxTotals(rows)); return; }
