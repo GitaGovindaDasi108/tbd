@@ -3057,6 +3057,10 @@ table.srep thead th{white-space:normal;line-height:1.15;vertical-align:bottom}
   -moz-appearance:textfield;appearance:textfield}
 .xf-in::-webkit-outer-spin-button,.xf-in::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .xf-all{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:6px}
+/* b535: Add Stock's second page (couriers and receivers) shows only that page. */
+html.bn11 .sp.sp-s2 > :not(#spBody):not(.err){display:none}
+html.bn11 .sp .sp-axnb{margin:6px 0 2px}
+html.bn11 .sp .sp-axnew .ln-new{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
 .xf-cards{display:flex;flex-direction:column;gap:8px}
 .xf-cards .bulk-sec{border-bottom:none;padding-bottom:0}
 .xf-card{border:1px solid var(--line-d);border-radius:10px;padding:8px 9px;display:flex;flex-direction:column;gap:5px;background:var(--paper)}
@@ -3507,7 +3511,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b534</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b535</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -7923,7 +7927,7 @@ function bnSync(){
     const st = document.querySelector('[data-bnst]'), nx = document.querySelector('[data-act="bnnext"]');
     if(st) st.textContent = BNA.state==='saving' ? 'Saving…' : BNA.state==='saved' ? '✓ Saved' : BNA.state==='err' ? 'Not saved yet. It will try again.' : '';
     if(st) st.classList.toggle('bn-st-err', BNA.state==='err');
-    if(nx) nx.hidden = !BNA.id;
+    if(nx) nx.hidden = BN11_ON ? false : !BNA.id;   // b535: always there, so a note can be sent on before its save lands
     return;
   }
   const b = document.querySelector('[data-act="bnadd"]'); if(!b) return;
@@ -7945,7 +7949,9 @@ async function bnAutoSave(){
   BNA.busy = true; BNA.state = 'saving'; bnSync();
   const isNew = !BNA.id, id = BNA.id || bnId(), gen = BNA.gen;
   try{
-    await post(Object.assign({va:null, action:'buildNoteSave', opId:newOpId(), id, text}, isNew ? {isNew:true} : {}));
+    BNA.fly = id;
+    BNA.p = post(Object.assign({va:null, action:'buildNoteSave', opId:newOpId(), id, text}, isNew ? {isNew:true} : {}));
+    try{ await BNA.p; } finally { BNA.fly = ''; }
     /* b518: "＋ New note" pressed while this was saving: the box now belongs to the next note, so this save must not
        take it back (it did, and the next note's words then replaced this one, which had already moved to Built). */
     if(BN3_ON && gen !== BNA.gen){ BNA.busy = false; try{ BN.list = (await post({va:null, action:'buildNotes'})).result || BN.list; }catch(e){} bnDraw(); bnSync(); if(BNA.again){ BNA.again = false; bnAutoSave(); } return; }
@@ -7963,6 +7969,27 @@ async function bnFlush(){
 }
 function bnNext(){
   const inp = document.querySelector('#bnNew'); if(!inp) return;
+  /* b535 (Gita, 22 Dec Build Note: "The + new note button on build notes should always be there so I can submit it before
+     the save goes through, as sometimes I am faster."): ＋ New note is always shown. Pressed before the words were saved,
+     it sends them as their own note in the background (after any save already on its way), and the box is free at once. */
+  if(BN11_ON){
+    if(inp.parentNode.querySelector('.nf-add.nf-busy')){ toast('A screenshot is still being added. One moment.', true); return; }
+    const text = inp.value.trim();
+    if(text && !(BNA.id && text===BNA.last && !BNA.timer)){
+      clearTimeout(BNA.timer); BNA.timer = 0;
+      const id = BNA.id || BNA.fly || bnId(), prev = BNA.p;
+      (async ()=>{
+        try{ if(prev) await prev; }catch(e){}
+        try{
+          await post({va:null, action:'buildNoteSave', opId:newOpId(), id, text, isNew:true});   // makes it, or finds it made
+          await post({va:null, action:'buildNoteSave', opId:newOpId(), id, text});               // and holds these words
+        }catch(e){ toast('That note was not saved: ' + (e && e.message || e) + '. Its words are back in the box.', true);
+          const i2 = document.querySelector('#bnNew'); if(i2 && !i2.value.trim()){ i2.value = text; nfDrawChips(i2); bnAutoLater(); } }
+        try{ BN.list = (await post({va:null, action:'buildNotes'})).result || BN.list; }catch(e){}
+        BN.tab = 'open'; bnDraw(); bnSync();
+      })();
+    }
+  }
   BNA.id = ''; BNA.last = ''; BNA.state = ''; BNA.gen = (BNA.gen||0) + 1; BN.draft = ''; inp.value = ''; nfDrawChips(inp); bnSync(); inp.focus();
 }
 /* An edited note, saved the same way. */
@@ -9303,7 +9330,13 @@ function lhRows(root){
     /* b534 (Gita, 22 Dec Build Note: "I like the idea of that one card that is a part of the other category being at 5px
        gap, and then allowing the one next to it to have different gapping to accommodate the title. Let's try it."):
        only the card under a language's name gets the room; the cards beside it stay 5px from the ones above. */
-    if(BN10_ON){ kids.forEach(c=>{ if(c.dataset.lh && c !== g.firstElementChild) c.classList.add('lh-row'); }); return; }
+    /* b535 (Gita, 22 Dec Build Note with a screenshot of Big Books: "Ok. Top line aligned."): when a language's name
+       starts a section (right under its heading), the cards beside that first card get the same room, so the first line of
+       cards starts level; further down, only the card under the name gets the room (b534). */
+    if(BN10_ON){ kids.forEach((c, i)=>{ if(!c.dataset.lh || c === g.firstElementChild) return; c.classList.add('lh-row');
+        const pv = c.previousElementSibling;
+        if(BN11_ON && pv && pv.classList.contains('sec-h') && at[i]!==null) kids.forEach((o, j)=>{ if(at[j]!==null && Math.abs(at[j] - at[i]) < 3) o.classList.add('lh-row'); }); });
+      return; }
     if(tops.length) kids.forEach((c, i)=>{ if(at[i]!==null && tops.some(t=>Math.abs(at[i] - t) < 3)) c.classList.add('lh-row'); });
   });
 }
@@ -28622,6 +28655,9 @@ if(BN9_ON && document.documentElement) document.documentElement.classList.add('b
 /* b534 Build Notes round 10 (Gita, 22 Dec): practice first, html.bn10. */
 const BN10_ON = PRACTICE_NEW;
 if(BN10_ON && document.documentElement) document.documentElement.classList.add('bn10');
+/* b535 Build Notes round 11 (Gita, 22 Dec): practice first, html.bn11. */
+const BN11_ON = PRACTICE_NEW;
+if(BN11_ON && document.documentElement) document.documentElement.classList.add('bn11');
 const XF_MENU_ON = true;   // b521 (Gita, 21 Dec 11:39 AM IST: "1 4 5 6 7 8 9 10 11 12 13 live"): live.
 const pageOfHTML = (n, of) => BN4_ON ? '' : `<div class="pg-of">Page ${n} of ${of}</div>`;
 /* b521 (Gita, 21 Dec Build Note: "On the multiple destinations flow - can you put the pages in the blue title bar so that
@@ -29420,6 +29456,14 @@ function addStockModal(opts){
   const bulk = {open:false, text:'', msg:''};   // several titles at once (b258, practice)
   let spPack = 'books', spBoxT = {};           // b356 (practice): individual books or itemized boxes
   const spBoxRows = [];
+  /* b535 (Gita, 22 Dec, on the page "Add Stock vs Transfer Stock": "Choices made. Please implement", every line
+     "Match Transfer Stock"; and her Build Note "Add stock should just have a list of all the books we offer that can be
+     filled in, just like transfer."): the two tick boxes, one line for every book with Current / Add / Updated and no
+     title picking or search box, Clear everything, the shipping question after the books, and books that travel get a
+     second page for couriers and receivers ("Page 1 of 2" in the title bar, so it is clear that page comes). Practice first. */
+  const AX = BN11_ON && !E;
+  let spPage = 1;
+  if(AX) lines = [];
 
   if(E) eaFill();
   openModal(`
@@ -29441,18 +29485,20 @@ function addStockModal(opts){
         ${EA ? '' : `<div class="sp-addnew">Can’t find your destination?
           <button type="button" class="linkish" data-act="addnewplace" data-then="stock">Click here to add it.</button></div>`}
       </div>
-      <div class="field" id="spWhereWrap" hidden><label>Where are the books right now?</label>
+      ${AX ? `<div class="field" id="spWhereWrap" hidden><label>What kind of stock addition is this?</label><div class="xf-ticks">
+          <label class="nt-tick ch-tick"><input type="checkbox" data-spw="there"${where==='there'?' checked':''}> Books Arrive Immediately</label>
+          <label class="nt-tick ch-tick"><input type="checkbox" data-spw="transit"${where==='transit'?' checked':''}> Books Need to Travel</label></div></div>` : `<div class="field" id="spWhereWrap" hidden><label>Where are the books right now?</label>
         <select id="spWhere">
           <option value="" disabled ${where?'':'selected'}>Choose one…</option>
           <option value="there" ${where==='there'?'selected':''}>Already at the destination</option>
           <option value="transit" ${where==='transit'?'selected':''}>Not there yet</option>
-        </select></div>
+        </select></div>`}
       ${shipAskHTML('sp', [...new Set([defaultCur(), ...((currentRegion()||{}).currencies||[]), 'USD', 'EUR', 'INR'].filter(Boolean))], {unknown: BN10_ON && !!ME})}
       <div id="spBody" class="sp-group"></div>
       <div class="err" id="modalErr"></div>
     </div>
     <div class="m-foot">
-      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      ${AX ? '<button class="btn btn-ghost" id="spBack" hidden>‹ Back</button>' : ''}<button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
       <button class="btn btn-plum" id="spSave" disabled>Save</button>
     </div>`, true);
 
@@ -29470,12 +29516,30 @@ function addStockModal(opts){
   if($('#spMulti')) $('#spMulti').addEventListener('click', ()=>{
     keepTyped();
     const carry = ctx ? chosen().map(b=>({t:stockTitleKey(b), b:b.id,
-      q:Math.max(0, Math.round(Number(typed['q:'+b.id] || typed['d:'+b.id] || 0)) || 0)})) : [];
+      q:Math.max(0, Math.round(Number(typed['q:'+b.id] || typed['d:'+b.id] || 0)) || 0)})).filter(l=>!AX || l.q > 0) : [];
     addStockMultiModal({source:(($('#spSource')||{}).value||'').trim(), place:picker.value, lines:carry});
   });
   const spBc = $('#spBc'); if(spBc) spBc.addEventListener('change', ()=>{ $('#spBcBox').hidden = !spBc.checked; });
   warmSeasons();
-  $('#spWhere').addEventListener('change', ()=>{ where = $('#spWhere').value; draw(); });
+  if(!AX) $('#spWhere').addEventListener('change', ()=>{ where = $('#spWhere').value; draw(); });
+  else {
+    document.querySelectorAll('#spWhereWrap [data-spw]').forEach(x=>x.addEventListener('change', ()=>{
+      document.querySelectorAll('#spWhereWrap [data-spw]').forEach(y=>{ if(y!==x) y.checked = false; });
+      where = x.checked ? x.dataset.spw : ''; spPage = 1; draw(); }));
+    $('#spBack').addEventListener('click', ()=>{ spPage = 1; spPageShow(); });
+  }
+  /* b535: page 2 (couriers and receivers) hides page 1's questions and table but keeps them, so Save reads them. */
+  function spPageShow(){
+    const mb = $('#modal .m-body'); if(!mb) return;
+    const two = AX && where==='transit';
+    if(!two) spPage = 1;
+    mb.classList.toggle('sp-s2', spPage===2);
+    const p1 = $('#spP1'), p2 = $('#spP2'); if(p1) p1.hidden = spPage===2; if(p2) p2.hidden = spPage!==2;
+    const bk = $('#spBack'); if(bk) bk.hidden = spPage!==2;
+    if(where) h3Page(spPage, two ? 2 : 1);
+    saveState();
+    if(spPage===2){ const ov = $('#overlay'); mb.scrollTop = 0; if(ov) ov.scrollTop = 0; }
+  }
 
   /* This season: straight from what is on screen. Another season: from the copy
      kept on this device, so the form appears at once, while the latest counts
@@ -29515,7 +29579,7 @@ function addStockModal(opts){
     // Only a count on the shelf depends on the latest figures; books on the way do not.
     if(!ctx.fresh && where==='there'){ save.disabled = true; save.innerHTML = '<span class="spin-d"></span> Checking counts…'; return; }
     save.disabled = false;
-    save.textContent = where==='there' ? 'Add to stock' : 'Mark in transit';
+    save.textContent = where==='there' ? 'Add to stock' : AX && spPage===1 ? 'Save and Continue' : 'Mark in transit';
   }
 
   function keepTyped(){
@@ -29611,7 +29675,10 @@ function addStockModal(opts){
     if(!picker.value){ $('#spBody').innerHTML=''; save.disabled=true; save.textContent='Save'; return; }
     if(!ctx){ $('#spBody').innerHTML = `<div class="hint sp-loading"><span class="spin-d"></span> Opening ${esc(placeLabel(picker.value))}…</div>`;
               save.disabled=true; return; }
-    if(!where){ $('#spBody').innerHTML=''; save.disabled=true; save.textContent='Save'; return; }
+    const sa = AX ? $('#spShip') : null;
+    if(sa){ if($('#spBody').contains(sa)) $('#spBody').before(sa); sa.hidden = true; }
+    if(!where){ $('#spBody').innerHTML=''; save.disabled=true; save.textContent='Save'; if(AX) spPageShow(); return; }
+    if(AX){ axDraw(sa); return; }
     $('#spBody').innerHTML = (where==='there' ? thereHTML() : transitHTML())
       + `<div class="field"><label>Note (optional)</label>
           <input type="text" data-k="note" placeholder="${where==='there'
@@ -29629,6 +29696,54 @@ function addStockModal(opts){
     if(where==='transit' && BOX_ON && spPack==='boxes')
       boxEditor($('#spBoxes'), spBoxRows, stockTitles(ctx).flatMap(g=>g.books).filter(b=>!staged.includes(b)), t=>{ spBoxT = t; recalc(); }, null, {std:BN8_ON});
     recalc();
+  }
+
+  /* b535: the Add Stock that matches Transfer Stock (AX). */
+  function axBooks(){
+    const all = stockTitles(ctx).flatMap(g=>g.books), seen = new Set(all.map(b=>b.id));
+    return all.concat(staged.filter(b=>!seen.has(b.id)));
+  }
+  function axTableHTML(){
+    const there = where==='there', list = axBooks();
+    const kindOf = b => { const k = catOfBook(b); return k==='big' || k==='aotm' ? k : 'other'; };
+    const rows = CATS.map(k=>{ const mine = list.filter(b=>kindOf(b)===k); if(!mine.length) return '';
+      return `<div class="bulk-sec">${CAT_LABEL[k]}</div>` + mine.map(b=>{ const id = esc(b.id), now = ctx.qty(ctx.loc, b.id);
+        return `<div class="bulk-row ${catOfBook(b)}"><div class="bn">${bookTitleHTML(b)}${b.staged ? ' <span class="sp-new-tag">new title</span>' : ''}</div>
+          <div class="num" data-now="${id}">${now}</div>
+          <div><input class="${there ? 'd-delta' : 'sp-q'} xf-in" type="number" min="0" step="1" inputmode="numeric" placeholder="0" data-book="${id}" data-k="${there ? 'd' : 'q'}:${id}" aria-label="How many ${esc(b.name)}"></div>
+          <div class="num next" data-next="${id}">${now}</div></div>`; }).join(''); }).join('');
+    const nb = isAdmin() ? lines.map((l, i)=>l.mode==='newbook' ? `<div class="ln-pick sp-axnew"><div class="ln-new">
+          <select class="ln-nbcat" data-i="${i}" aria-label="Kind of book">${secPairs(1).map(([v,t])=>`<option value="${v}"${(l.nbcat||'big')===v?' selected':''}>${esc(t)}</option>`).join('')}</select>
+          ${(l.nbcat||'big')==='aotm' ? '' : '<input type="text" class="ln-nbname" placeholder="Title, e.g. Bhagavad Gita">'}
+          <input type="text" class="ln-nblang" placeholder="Language, e.g. Spanish">
+          <button type="button" class="btn btn-ghost btn-sm ln-add" data-i="${i}" data-kind="book">Add this book</button>
+          <button type="button" class="sp-x" data-unline="${i}" title="Take this line off">✕</button></div></div>` : '').join('') : '';
+    return `<div class="sp-table xf-tbl"><div class="bulk-head"><span>Title and language</span><span>Current</span><span>Add</span><span>Updated</span></div>
+      <div class="bulk">${rows}</div></div>
+      ${nb}${isAdmin() && !lines.some(l=>l.mode==='newbook') ? '<div class="sp-axnb"><button type="button" class="btn btn-ghost btn-sm" data-axnew>＋ A new book…</button></div>' : ''}
+      ${totalsHTML()}
+      <div class="xf-all"><button type="button" class="btn btn-ghost btn-sm" data-axclear>Clear everything</button></div>`;
+  }
+  function axDraw(sa){
+    const there = where==='there', boxed = !there && BOX_ON && spPack==='boxes';
+    const note = `<div class="field"><label>Note (optional)</label>
+          <input type="text" data-k="note" placeholder="${there ? 'e.g. carton from Kraków, damaged copies removed' : 'e.g. two boxes, one bag'}"></div>`;
+    const p1 = (there ? '' : (BOX_ON ? boxAskHTML('spPack', spPack) : ''))
+      + (boxed ? `<div id="spBoxes"></div>${totalsHTML()}` : bulkHTML() + axTableHTML())
+      + '<div id="spShipSlot"></div>' + note + '<div id="spSubWarn"></div><div id="preWarn"></div>';
+    $('#spBody').innerHTML = `<div id="spP1">${p1}</div>` + (there ? '' : `<div id="spP2" hidden><div class="xf-s2sum" id="spSum"></div>${courierHTML()}</div>`);
+    const slot = $('#spShipSlot'); if(sa && slot){ slot.replaceWith(sa); sa.hidden = false; }
+    restoreTyped();
+    if(!there) syncCourier();
+    const pk = $('#spPack'); if(pk) pk.addEventListener('change', e=>{ e.stopPropagation(); spPack = pk.value; draw(); });
+    if(boxed) boxEditor($('#spBoxes'), spBoxRows, axBooks().filter(b=>!staged.includes(b)), t=>{ spBoxT = t; recalc(); }, null, {std:BN8_ON});
+    recalc();
+    spPageShow();
+  }
+  /* b535: what is about to travel, for page 2's line and for Save and Continue. */
+  function axItems(){
+    const boxed = BOX_ON && spPack==='boxes';
+    return (boxed ? Object.keys(spBoxT).map(id=>({bookId:id, qty:spBoxT[id]})) : chosen().map(b=>({bookId:b.id, qty:comingFor(b.id)}))).filter(x=>x.qty>0);
   }
 
   /* 3A — already there: the count as it stands, what to add, or the number on the shelf. */
@@ -29656,6 +29771,9 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
 
   /* 3B — not there yet: who is bringing them, and what is coming. */
   function transitHTML(){
+    return courierHTML() + transitRest();
+  }
+  function courierHTML(){
     return `<div class="cash-sub sr-h">Sending</div><div class="field"><label>${BN9_ON ? 'Choose Courier Type' : 'Courier for Books'}</label>
         <select id="spCourier" data-k="courier">
           <option value="devotee">Devotee</option>
@@ -29678,8 +29796,10 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
       </div>
       ${RCV_ON ? '<div class="cash-sub sr-h">Receiving</div>' + rcvHTML('xr') : ''}
       <div class="hint">Nothing is added to the shelf yet. The books show as <b>in transit</b> to
-        ${esc(placeLabel(ctx.place))} until someone marks them arrived in “Books in transit”.</div>
-      ${BOX_ON ? boxAskHTML('spPack', spPack) : ''}
+        ${esc(placeLabel(ctx.place))} until someone marks them arrived in “Books in transit”.</div>`;
+  }
+  function transitRest(){
+    return `${BOX_ON ? boxAskHTML('spPack', spPack) : ''}
       ${BOX_ON && spPack==='boxes' ? `<div id="spBoxes"></div>${totalsHTML()}` : `${bulkHTML()}
       ${TITLE_FIND_ON ? titleFindHTML('spFind') : ''}
       <div class="sp-table"><div class="bulk-head"><span>Title and language</span><span>Now</span><span>Coming</span><span>Expected</span></div>
@@ -29705,6 +29825,7 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
      not offer yet is switched on for it when saved ("new here"). Universal can
      also add a new book, or a new language of a title, from the same lists. */
   function chosen(){
+    if(AX) return ctx ? axBooks() : [];
     const all = ctx ? ctx.books : [];
     return lines.map(l=>all.find(b=>b.id===l.b)).filter(Boolean);
   }
@@ -29820,7 +29941,7 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
         shown = now + q; count = q;
       }
       const cell = document.querySelector(`#spBody [data-next="${b.id}"]`);
-      if(cell){ cell.textContent = shown; cell.classList.toggle('zero', where==='there' && shown===0); }
+      if(cell){ cell.textContent = shown; cell.classList.toggle('zero', where==='there' && shown===0 && !AX); }
       const c = catOfBook(b);
       if(c==='aotm') aotm+=count; else if(c==='big') big+=count; else other+=count;   // b331: a made section counts with Other here
     });
@@ -29851,6 +29972,12 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
       sb.title = minus ? 'Subtracting — tap to add instead' : 'Adding — tap to subtract instead';
       recalc(); return;
     }
+    if(e.target.closest('[data-axclear]')){
+      document.querySelectorAll('#spBody .xf-in').forEach(i=>{ i.value = ''; });
+      Object.keys(typed).forEach(k=>{ if(/^(q|d|s):/.test(k)) delete typed[k]; });
+      recalc(); return; }
+    if(e.target.closest('[data-axnew]')){ keepTyped(); lines.push({t:'', b:'', mode:'newbook'}); draw();
+      const f = document.querySelector('#spBody .sp-axnew .ln-nbname, #spBody .sp-axnew .ln-nblang'); if(f && !EXP_TOUCH) f.focus(); return; }
     const x = e.target.closest('[data-unline]');
     if(x){ lines.splice(Number(x.dataset.unline), 1); draw(); return; }
     if(e.target.closest('[data-bulkopen]')){ keepTyped(); bulk.open = !bulk.open; bulk.msg = ''; draw(); return; }
@@ -29995,6 +30122,15 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
 
   $('#spSave').addEventListener('click', async ()=>{
     if(!ctx || !where) return;
+    if(AX && where==='transit' && spPage===1){
+      const its = axItems(), boxed = BOX_ON && spPack==='boxes';
+      if(!its.length){ $('#modalErr').textContent = boxed ? 'Enter at least one box: its title and how many boxes.' : 'Enter how many of at least one title are coming.'; return; }
+      const sh0 = shipAskRead('sp'); if(sh0.err){ $('#modalErr').textContent = sh0.err; return; }
+      $('#modalErr').textContent = '';
+      const n = its.reduce((t,x)=>t+x.qty, 0), sum = $('#spSum');
+      if(sum) sum.innerHTML = `<b>${n} book${n===1?'':'s'}</b> coming to ${esc(placeLabel(ctx.place))}${(($('#spSource')||{}).value||'').trim() ? ' from ' + esc($('#spSource').value.trim()) : ''}`;
+      keepTyped(); spPage = 2; spPageShow(); return;
+    }
     if(await contactCheck($('#modal .m-body'))===false) return;   // b508: Cancel on "Which is the correct pairing?" goes back
     const err = m=>{ $('#modalErr').textContent = m; };
     // The printing's cost (b320, practice, Finance): a General expense put on these copies.
@@ -30026,7 +30162,8 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
         .then(()=>{ toast('Printing cost recorded'); BC.at = 0; try{ if(FINP.on) finQuietRefresh(); }catch(e){} })
         .catch(e=>toast('The printing cost was not saved: ' + e.message, true)); };
     const place = ctx.place, season = ctx.seasonId, here = ctx.here;
-    const books = chosen();
+    // b535: with every book listed, only those with a number are the ones being saved.
+    const books = AX ? chosen().filter(b=>where==='there' ? (signedDelta(b.id)||0) > 0 : comingFor(b.id) > 0 || (spBoxT[b.id]||0) > 0) : chosen();
     const typedNote = ((document.querySelector('#spBody input[data-k="note"]')||{}).value||'').trim();
     const source = (($('#spSource')||{}).value||'').trim();
     // Where they came from leads the note, so the log reads "From the printer — …".
@@ -33812,6 +33949,10 @@ function boxEditor(el, rows, books, onChange, stockOf, eo){
   const STD = !!(eo && eo.std);
   const newRow = cat => { const r = boxNewRow(cat); if(STD && cat==='single') r.ns = true; return r; };
   const stdify = () => {
+    /* b535 (Gita, 22 Dec Build Note: "In transfer existing stock, "Non-standard-box" field popped up without it being
+       chosen. It should only pop up if chosen by the user."): the empty line left by "Please suggest a packing scheme"
+       (when nothing was typed yet) is dropped on the way back, so a Non-standard box shows only after ＋ Non-standard box. */
+    if(BN11_ON) for(let i = rows.length - 1; i >= 0; i--){ const r = rows[i]; if(r.cat==='single' && !r.ns && !r.b && !r.std) rows.splice(i, 1); }
     const seen = {};
     rows.forEach(r=>{ if(r.cat==='single' && !r.ns && r.kind!=='other' && r.b){ r.std = true;
       if(seen[r.b]){ seen[r.b].n = String(boxN(seen[r.b]) + boxN(r)); r.n = ''; r.dup = true; } else seen[r.b] = r; } });
@@ -33929,7 +34070,7 @@ function boxEditor(el, rows, books, onChange, stockOf, eo){
       <div class="bx-out">${sumHTML()}</div></div>`;
     onChange(boxTotals(rows));
   }
-  const suggestNow = () => { const r = boxSuggest(want); rows.length = 0; r.forEach(x=>rows.push(x)); if(!rows.length) rows.push(boxNewRow('single')); };
+  const suggestNow = () => { const r = boxSuggest(want); rows.length = 0; r.forEach(x=>rows.push(x)); if(!rows.length && !(STD && BN11_ON)) rows.push(boxNewRow('single')); };
   // Typing updates the figures without redrawing the box being typed in.
   function soft(){
     el.querySelectorAll('.bx-row').forEach(div=>{ const r = rows[Number(div.dataset.i)], res = div.querySelector(':scope > .bx-res');
