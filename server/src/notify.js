@@ -117,7 +117,29 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     } catch (e) { console.log('notices claim changes: ' + e); }
     // b459: low stock at the main storehouse, for the people chosen for each level.
     try { take(lowNotices(email)); } catch (e) { console.log('notices low stock: ' + e); }
+    try { renameMark(out, email); } catch (e) { console.log('notices renames: ' + e); }
     return out.sort((a, b) => (b.at || 0) - (a.at || 0));
+  }
+
+  /* b519 (Gita, 21 Dec: "notifies anyone who has a notification currently active with my name on. I.e. You sent 4
+     books where Mouli S is the receiver - they have changed their name to Syamasundari."): an active request or To Do
+     item that names someone who changed their name (in the last 30 days, after the item began) says so, and counts
+     as new again, so the bell, email and phone tell them once, as for any new item. Read only. */
+  const rnFold = t => { let x = String(t || ''); try { x = x.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (e) {}
+    return ' ' + x.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() + ' '; };
+  function renameMark(out, email) {
+    const R = (app.renamesAll_() || []).filter(x => x.e !== email && rnFold(x.t).trim());
+    if (!R.length) return;
+    out.forEach(n => {
+      if ((n.group !== 'req' && n.group !== 'todo') || n.kind === 'signin') return;
+      const hay = rnFold([n.text, n.by].concat(Array.isArray(n.lines) ? n.lines : []).join(' | '));
+      const hit = R.filter(x => (n.at || 0) <= x.at && hay.indexOf(rnFold(x.t)) >= 0);
+      if (!hit.length) return;
+      const said = hit.map(x => x.f + ' has changed their name to ' + x.t + '.');
+      n.renamed = said;
+      n.text = String(n.text || '') + ' ' + said.join(' ');
+      n.key = n.key + ':rn' + Math.max(...hit.map(x => x.at));
+    });
   }
 
   /* ---- Low stock alerts (b459) ----
