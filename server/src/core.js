@@ -1078,7 +1078,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       seesPeople: people.seesPeople(mine, owner),
       givesLogins: people.givesAny(P, mine, owner),
       // Events they may hand an emergency link for.
-      linkEvents: P.raw.events.filter(ev => mayLink(P, me, ev.id)).map(ev => ({ id: ev.id, label: people.placeLabel(P, 'S', ev.id) }))
+      linkEvents: emLinkOff() ? [] : P.raw.events.filter(ev => mayLink(P, me, ev.id)).map(ev => ({ id: ev.id, label: people.placeLabel(P, 'S', ev.id) }))
     });
   }
   /* Net Sales on the sales side (b328, Gita): Universal and Finance, and anyone
@@ -1155,6 +1155,12 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     return { ok: true, result: { table: parse('permTable'), people: parse('permPeople'), owners: auth.ownerList(),
       grants: rows.grants.map(g => ({ id: g.id, email: g.email, role: g.role })), rows } };
   }
+  /* b518 (Gita, 20 Dec Build Note: "You can remove "Emergency sales link" from app access we will no longer need that
+     functionality. If there are any remnants of that functionality that would impact operations, speed, or cloudflare
+     usage, please remove it."): no more emergency links are made, and "who may make one" is no longer worked out for
+     every event on each sign-in. Practice first (trainees still see the live app). Links already given keep working
+     until their event closes, as before. */
+  const emLinkOff = () => !!practice && !LAST_TRAINEE;
   /* An emergency link (Seller permissions, one event): Event Leads and above. */
   function mayLink(P, me, eventId) {
     if (auth.isAdmin(me)) return !!P.events[eventId];
@@ -1174,6 +1180,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       if (p.key === 'push') notify.pushBaseline(me, (auth.prefsOf(me) || {}).push);   // b430: so do phone notifications
       return meInfo(me); }
     if (action === 'emergencyLink') {
+      if (emLinkOff()) throw new Error('Emergency sales links are no longer made.');
       const id = String(p.eventId || '');
       if (!mayLink(P, me, id)) throw new Error('You cannot make a link for that event.');
       let key = P.events[id].key;
