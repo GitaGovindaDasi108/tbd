@@ -1,4 +1,4 @@
-# b519 — 🛠 Developer Override in View as (Gita, 20–21 Dec 2026)
+# b520 — 🛠 Developer Override in View as (Gita, 20–21 Dec 2026)
 
 Gita: "When I view as ... I need the ability to change the circumstances in that view as to be different than the live app ... Can you put a 'Developer Override' within the 'view as' feature." Design agreed 21 Dec 11:49 AM IST: "Yes. and before everything else."
 
