@@ -50,7 +50,7 @@ const steps = async ({page, vp, t, over, SHOT, WH, R}) => {
   await page.fill(`#spBody input.d-delta[data-book="${B1.id}"]`, '7');
   // 2. Multiple Destinations: what was typed comes along as Destination 1
   await page.click('#spMulti'); await page.waitForTimeout(700);
-  const p1 = await page.evaluate(() => ({ pg: (document.querySelector('#mdBody .pg-of')||{}).textContent, cards: document.querySelectorAll('#mdBody .md-card').length,
+  const p1 = await page.evaluate(() => ({ pg: (document.querySelector('#modal h3 .h3-pg')||document.querySelector('#mdBody .pg-of')||{}).textContent, cards: document.querySelectorAll('#mdBody .md-card').length,
     q: [...document.querySelectorAll('#mdBody .md-q')].map(i => i.value) }));
   t.push([T+'page 1 says "Page 1 of 4" with 2 destinations (' + JSON.stringify(p1) + ')', p1.pg === 'Page 1 of 4' && p1.cards === 2]);
   // b518 (Gita): destinations first, all at once, no books yet
@@ -61,7 +61,7 @@ const steps = async ({page, vp, t, over, SHOT, WH, R}) => {
   await page.click(`#${p2key} .pp-row[data-loc="ev_k"]`); await page.waitForTimeout(500);
   // a third destination, then taken off again
   await page.click('#mdAdd'); await page.waitForTimeout(300);
-  const pg3 = await page.evaluate(() => document.querySelector('#mdBody .pg-of').textContent);
+  const pg3 = await page.evaluate(() => (document.querySelector('#modal h3 .h3-pg')||document.querySelector('#mdBody .pg-of')).textContent);
   t.push([T+'＋ Add destination makes it "Page 1 of 5" (' + pg3 + ')', pg3 === 'Page 1 of 5']);
   await shot('page1');
   t.push([T+'page 1: nothing spills (' + (await over()).join(', ') + ')', !(await over()).length]);
@@ -71,7 +71,7 @@ const steps = async ({page, vp, t, over, SHOT, WH, R}) => {
   await page.click('#mdBody [data-mdrm="2"]'); await page.waitForTimeout(300);
   // Page 2: Destination 1's books (carried over from Add Stock), already there
   await page.click('#mdNext'); await page.waitForTimeout(300);
-  t.push([T+'page 2 says "Page 2 of 4"', (await page.evaluate(() => document.querySelector('#mdBody .pg-of').textContent)) === 'Page 2 of 4']);
+  t.push([T+'page 2 says "Page 2 of 4"', (await page.evaluate(() => (document.querySelector('#modal h3 .h3-pg')||document.querySelector('#mdBody .pg-of')).textContent)) === 'Page 2 of 4']);
   t.push([T+'Destination 1 keeps the title and its 7 copies, on its own page', (await page.evaluate(() => [...document.querySelectorAll('#mdBody .md-q')].map(i => i.value)))[0] === '7']);
   await page.click('#mdNext'); await page.waitForTimeout(200);
   t.push([T+'Next without "where" asks', /already at/.test(await page.evaluate(() => document.querySelector('#modalErr').textContent))]);
@@ -81,7 +81,7 @@ const steps = async ({page, vp, t, over, SHOT, WH, R}) => {
   t.push([T+'page 2: nothing spills (' + (await over()).join(', ') + ')', !(await over()).length]);
   await page.click('#mdNext'); await page.waitForTimeout(300);
   // Page 3: its books, then not there yet, devotee courier
-  t.push([T+'page 3 says "Page 3 of 4"', (await page.evaluate(() => document.querySelector('#mdBody .pg-of').textContent)) === 'Page 3 of 4']);
+  t.push([T+'page 3 says "Page 3 of 4"', (await page.evaluate(() => (document.querySelector('#modal h3 .h3-pg')||document.querySelector('#mdBody .pg-of')).textContent)) === 'Page 3 of 4']);
   await page.click('#mdNext'); await page.waitForTimeout(200);
   t.push([T+'b518: a destination without books asks for them', /copies of at least one title/.test(await page.evaluate(() => document.querySelector('#modalErr').textContent))]);
   const f2 = await page.evaluate(() => document.querySelector('#mdBody .t-find .pp').id);
@@ -99,14 +99,14 @@ const steps = async ({page, vp, t, over, SHOT, WH, R}) => {
   await shot('page3');
   t.push([T+'page 3: nothing spills (' + (await over()).join(', ') + ')', !(await over()).length]);
   await page.click('#mdNext'); await page.waitForTimeout(400);
-  const rv = await page.evaluate(() => ({ pg: document.querySelector('#mdBody .pg-of').textContent, txt: document.querySelector('#mdBody').textContent, btn: document.querySelector('#mdNext').textContent }));
+  const rv = await page.evaluate(() => ({ pg: (document.querySelector('#modal h3 .h3-pg')||document.querySelector('#mdBody .pg-of')).textContent, txt: document.querySelector('#mdBody').textContent, btn: document.querySelector('#mdNext').textContent }));
   t.push([T+'last page: "Page 4 of 4", Review and submit, Submit button', rv.pg === 'Page 4 of 4' && /Review and submit/.test(rv.txt) && rv.btn === 'Submit']);
   t.push([T+'review lists both destinations, the courier and the copies', /Narada Muni/.test(rv.txt) && /Already there/.test(rv.txt) && /The printer/.test(rv.txt) && /All destinations/.test(rv.txt)]);
   await shot('review');
   t.push([T+'review: nothing spills (' + (await over()).join(', ') + ')', !(await over()).length]);
   // Change goes back to that page, and Next returns
   await page.click('#mdBody [data-mdgo="2"]'); await page.waitForTimeout(200);
-  t.push([T+'Change opens that destination’s page', (await page.evaluate(() => document.querySelector('#mdBody .pg-of').textContent)) === 'Page 3 of 4']);
+  t.push([T+'Change opens that destination’s page', (await page.evaluate(() => (document.querySelector('#modal h3 .h3-pg')||document.querySelector('#mdBody .pg-of')).textContent)) === 'Page 3 of 4']);
   await page.click('#mdNext'); await page.waitForTimeout(300);
   const whBefore = qty(WH, B1.id), shipsBefore = (m.call({ action: 'getState', season: SA }).state.shipments || []).length;
   await page.click('#mdNext'); await page.waitForTimeout(2500);

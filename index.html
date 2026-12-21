@@ -301,6 +301,11 @@ select{border-radius:10px}
    (the path's pills, compact table cells) still set their own. */
 select{padding:7px 30px 7px 11px;min-height:34px;line-height:1.3}
 .pp > .pp-in{padding:7px 12px;min-height:34px;line-height:1.3}
+/* b520 (Gita, 21 Dec Build Note: "there are some dropdowns that have a black styling, please remove these"): a searchable
+   box that no rule styles (e.g. the titles in Multiple Destinations) had the browser's black inset border. It now has
+   the same edge as the drop-downs beside it; every particular rule still wins (lowest weight). */
+:where(html.bn4 .pp) > .pp-in{border:1.5px solid var(--line-d);background:#fff;color:var(--ink)}
+:where(html.bn4 .modal) :where(input:not([type=checkbox],[type=radio],[type=file],[type=range],[type=color],[type=hidden]), select, textarea){border:1.5px solid var(--line-d);border-radius:8px;background:#fff;color:var(--ink)}   /* the same for any plain box in a window (e.g. a courier's copies) */
 .pp-list .pp-row{padding-top:8px;padding-bottom:8px}
 /* The browser's own ✕ in a search box (Gita: "something strange happens when you click it") is gone. */
 .pp-in::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;display:none}
@@ -591,7 +596,7 @@ html.nav-jump main{opacity:0;transition:none}
   .stat-grid:has(> .qcard){row-gap:0} .stat-grid > .qcard{margin-bottom:9px}
   /* b518 (Gita, 20 Dec Build Note: "distribution by title cards have a lot of dead space at the bottom, you can reduce
      it"): a card with nothing under its two lines (no Sell / Pre-order, not arranging) takes two rows, not four. */
-  html.bn3 .stat-grid > .qcard:not(:has(> .q-full:not(:empty))):not(:has(> .arr-grip)):not(:has(> .arr-hide)){grid-row:span 2}
+  html.bn3 .stat-grid > .qcard:not(.list-view .qcard):not(:has(> .q-full:not(:empty))):not(:has(> .arr-grip)):not(:has(> .arr-hide)){grid-row:span 2}
   .mini-grid:has(> .qcard){row-gap:0} .mini-grid > .qcard{margin-bottom:6px}
 }
 .qcard > .q-full:empty{display:none}
@@ -1320,6 +1325,11 @@ body.has-na .overlay{z-index:10000}
 .cost-amt-row{display:flex;gap:8px}
 .cost-amt-row input{flex:1;min-width:0}
 .cost-amt-row select{flex:none;width:auto}
+/* b520 (Gita, 21 Dec: "Switch the width of amount and INR"): a searchable currency box no longer takes the line; the
+   amount gets the room (it showed only "12" of 12500 on a phone). */
+html.bn4 .cost-amt-row > .pp{flex:0 0 96px;width:96px;min-width:0}
+html.bn4 .cost-amt-row > .pp > .pp-in{width:100%;box-sizing:border-box}
+html.bn4 .cost-amt-row > input{flex:1 1 auto;min-width:0}
 .cost-acts{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
 .cost-row{display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid var(--line)}
 .cost-main{flex:1;min-width:0;font-size:13.5px}
@@ -2568,6 +2578,8 @@ body.sn-open .sn-item.sn-helpreq{padding-left:22px}
 .modal h3{font-family:'Marcellus',serif;font-weight:400;font-size:21px;color:var(--gold-l);
   padding:14px 18px;background:var(--plum);display:flex;justify-content:space-between;align-items:center;gap:10px}
 .modal h3 .pencil{margin-right:auto}
+.modal h3 .h3-pg{margin-right:auto;font-family:'Inter',sans-serif;font-size:11.5px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;opacity:.85;white-space:nowrap;align-self:center}   /* b520 */
+.modal h3 .h3-t{min-width:0}
 .modal h3 .x{background:none;border:none;color:var(--gold-l);font-size:22px;line-height:1;padding:0 2px}
 /* b455: ? beside ✕ asks for help with this window. */
 .modal h3 .hlp{margin-left:auto;flex:0 0 auto;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--gold-l);background:none;
@@ -2806,6 +2818,10 @@ html.bn3 .field .pl-pp > .pp-in{min-height:0;padding:10px 11px;line-height:norma
 .md-dn{font-weight:600;margin:0 0 6px;overflow-wrap:anywhere}
 .md-sum{font-size:12.5px;color:var(--muted);margin:0 0 10px;overflow-wrap:anywhere}
 .md-how{font-size:12.5px;color:var(--ink);overflow-wrap:anywhere;margin:0 0 2px}
+.md-max{font-size:11.5px;color:var(--muted);white-space:nowrap;align-self:center}   /* b520: transfers, what is left on From's shelf */
+.md-kv{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:3px 12px;font-size:13px;margin:4px 0 6px;color:var(--ink)}   /* b520 */
+.md-kv > span:nth-child(odd){color:var(--muted)}
+.md-kv > span:nth-child(even){overflow-wrap:anywhere}
 .md-rvl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;font-size:13px;margin:6px 0}
 .md-rvl span{min-width:0;overflow-wrap:anywhere}
 .md-rvl span:nth-child(2n){text-align:right;font-weight:700}
@@ -3190,6 +3206,13 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
 .list-view .stat-grid > .qcard{grid-column:1/-1;grid-row:auto;grid-template-rows:none;margin-bottom:0;padding:5px 10px;min-height:0;
   display:grid;grid-template-columns:minmax(0,1fr) repeat(5,auto);column-gap:14px;row-gap:3px;align-items:center}
 .list-view .stat-grid > .qcard > *{grid-row:1;padding-top:0;margin-top:0}
+/* b520 (Gita, 21 Dec Build Note: "When cards are switched to line view, they should be the same size as all the other single
+   line items, with the same amount of space in between the lines. (Example - distribution by title in Global.)"): each line
+   is as tall as the To Do Summary's lines (38px), 5px apart. (The 20px gaps came from b518's two-row cards, now cards only.) */
+html.bn4 .list-view .stat-grid:has(> .qcard){row-gap:5px}
+html.bn4 .list-view .stat-grid.lh-on:has(> .qcard){row-gap:5px !important}   /* a language's name sits above its first line only */
+html.bn4 .list-view .stat-grid.lh-on > .qcard[data-lh]:not(:first-child){margin-top:15px}
+html.bn4 .list-view .stat-grid > .qcard{min-height:38px;padding-top:7px;padding-bottom:7px;box-sizing:border-box}
 .list-view .stat-grid > .qcard > .q-tl{grid-column:1;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;row-gap:1px;min-width:0}
 .list-view .stat-grid > .qcard > .q-tr{grid-column:2;display:flex;align-items:baseline;justify-content:flex-end;gap:4px;white-space:nowrap}
 .list-view .stat-grid > .qcard > .q-bl{grid-column:3;text-align:right}
@@ -3322,6 +3345,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
 .ppl-rename{margin-left:6px;vertical-align:1px}
 .ppl-tag{display:inline-block;font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:9px;background:var(--paper2);border:1px solid var(--line-d);color:var(--muted);margin-left:4px}
 .ppl-tag.ppl-po{background:#FFF3C4;border-color:#E2C766;color:#7A5A12}
+.ppl-line .ppl-trn{flex:none;margin:0 6px 0 0;white-space:nowrap}   /* b520: Training only, on the one-line row */
 .ppl-potick{margin:2px 0 10px}
 .ppl-x{border:0;background:none;color:var(--clay);cursor:pointer;font-size:13px;padding:0 4px}
 .ppl-more{align-self:flex-start;margin-top:2px}
@@ -3353,7 +3377,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b519</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b520</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -3635,6 +3659,19 @@ try{ if(PRACTICE){ const sp = DEV_TRAINING ? 'training' : 'practice'; if(localSt
 const TRAIN_LINK_LIVE = true;   // b512: LIVE (Gita: App Development has 🧪 Practice and 🎓 Training, each its own item)
 const TRAINEE = PRACTICE && (DEV_TRAINING || (()=>{ try{ return !!(JSON.parse(localStorage.getItem('tbs_me') || 'null') || {}).trainee; }catch(e){ return false; } })());
 const PRACTICE_NEW = PRACTICE && !TRAINEE;
+/* b520 (Gita, 21 Dec: Build Notes round 4): practice first. */
+const BN4_ON = PRACTICE_NEW;
+if(BN4_ON) document.documentElement.classList.add('bn4');
+/* b520 (Gita, 21 Dec Build Note, a standing rule: "For this and everything you build moving forward that has a "+" function.
+   The screen should always stay in place, and the drop down should drop down. The screen should not shift when you open a
+   drop-down."): after any ＋ button, the page and the window it is in stay exactly where they were scrolled. */
+document.addEventListener('click', e=>{
+  if(!BN4_ON) return;
+  const b = e.target.closest && e.target.closest('button'); if(!b || !/^\s*[＋+]/.test(b.textContent)) return;
+  const mb = b.closest('.m-body, .modal'), st = mb ? mb.scrollTop : 0, x = window.scrollX, y = window.scrollY;
+  const keep = () => { if(mb && mb.isConnected && mb.scrollTop !== st) mb.scrollTop = st; if(window.scrollY !== y) window.scrollTo(x, y); };
+  requestAnimationFrame(()=>{ keep(); setTimeout(keep, 80); });
+}, true);
 /* b505: switch Practice ⇄ Training (App Developers). */
 function devTrainingSwitch(on){
   if(!PRACTICE || on === DEV_TRAINING) return;
@@ -5758,7 +5795,7 @@ function pplCompactHTML(p, L, gives, who){
   const role = p.owner && !roles.length ? 'App Developer' : roles.length ? roles[0] + (roles.length > 1 ? ' +' + (roles.length - 1) : '') : '';
   const D = `data-email="${esc(p.email)}" data-name="${esc(p.name||'')}" data-phone="${esc(p.phone||'')}" data-mail="${esc(p.mail||'')}"`;
   return `<div class="cta-item ppl-c${open ? ' open' : ''}"><div class="ppl-line">
-      <button type="button" class="cta-line" data-ppl="open" data-email="${esc(p.email)}" aria-expanded="${open}"><span class="cta-tw">${open ? '▾' : '▸'}</span><span class="cta-nm">${esc(p.name || p.email)}</span><span class="ppl-rl">${esc(role)}</span></button>
+      <button type="button" class="cta-line" data-ppl="open" data-email="${esc(p.email)}" aria-expanded="${open}"><span class="cta-tw">${open ? '▾' : '▸'}</span><span class="cta-nm">${esc(p.name || p.email)}</span>${BN4_ON && (p.grants||[]).some(g=>g.practiceOnly) ? '<span class="ppl-tag ppl-po ppl-trn" title="Has a Training only role">🎓 Training</span>' : ''}<span class="ppl-rl">${esc(role)}</span></button>
       ${edit ? `<button type="button" class="cash-mini ppl-pen" data-ppl="rename" ${D} title="Edit this person’s name, WhatsApp number and email">✎</button>` : ''}</div>
     <div class="cta-det"${open ? '' : ' hidden'}>
       <div class="ppl-info"><span>${esc(p.mail || p.email)}</span><span>${p.phone ? esc(p.phone) : 'No WhatsApp number'}</span>${p.owner ? '<span class="ppl-tag">App Developer · permanent</span>' : ''}${p.email===ME.email ? '<span class="ppl-tag">you</span>' : ''}</div>
@@ -5874,7 +5911,7 @@ async function peopleDo(payload, done){
 }
 /* b518 (Gita, 20 Dec Build Note): "You can remove "Emergency sales link" from app access we will no longer need that
    functionality." Gone from App Access (practice first); the server makes no more of them. */
-const EMLINK_OFF = PRACTICE_NEW;
+const EMLINK_OFF = true;   // b520 (Gita, 21 Dec 11:39 AM IST: "1 4 5 6 7 8 9 10 11 12 13 live"): live.
 async function emergencyLink(regenerate){
   const out = $('#pplLinkOut'), id = $('#pplLinkEv').value;
   if(regenerate && !confirm('Make a new link? The old link for this event stops working at once.')) return;
@@ -7560,12 +7597,15 @@ function appImproveModal(){
    waits under To Build until Gita says "build my notes" to Claude. App Improvements go in with one press
    (📝 To Build Notes). Each change is one row, in the Activity Log, undoable with ↶. Read when opened. */
 const BNOTE_ON = PRACTICE_NEW;
-const bnoteOn = () => BNOTE_ON && !!ME && isDev();
+/* b520 (Gita, 21 Dec: "Build notes got removed from practice. Put it back."): while viewing as someone (only App
+   Developers can), the page is theirs, so 📝 and App Development › Build Notes went with it. They stay now, and the
+   notes are read and saved as you (va:null), never as the person you are viewing. */
+const bnoteOn = () => BNOTE_ON && !!ME && (isDev() || !!VIEW_AS.get());
 const BN = { tab:'open', list:null, err:'', edit:'', draft:'' };
 const BN_TABS = [['open','To Build'],['built','Built'],['deleted','Deleted']];
 const bnId = () => 'bn' + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
 async function bnLoad(){
-  try{ BN.list = (await post({action:'buildNotes'})).result || []; BN.err = ''; }
+  try{ BN.list = (await post({va:null, action:'buildNotes'})).result || []; BN.err = ''; }
   catch(e){ BN.err = e.message || String(e); }
   bnDraw();
 }
@@ -7580,8 +7620,8 @@ const BN_EVERYWHERE_ON = BNOTE_ON;   // practice, with Build Notes
 const BN_AUTO_ON = BNOTE_ON;
 const BN_WAIT = 1500;
 const BNA = { id:'', timer:0, busy:false, again:false, state:'', gen:0 };
-const BN3_ON = PRACTICE_NEW;   // b518: Build Notes round 3 (practice)
-if(BN3_ON) document.documentElement.classList.add('bn3');   // the note being written in the top box
+const BN3_ON = true;   // b520 (Gita, 21 Dec 11:39 AM IST: "1 4 5 6 7 8 9 10 11 12 13 live"): live.   // b518: Build Notes round 3 (practice)
+if(BN3_ON && document.documentElement) document.documentElement.classList.add('bn3');   // the note being written in the top box
 function buildNotesOpen(){
   if(!bnoteOn()) return;
   if(BN_EVERYWHERE_ON && document.getElementById('bnOv')){ const i = document.querySelector('#bnNew'); if(i) i.focus(); return; }
@@ -7635,12 +7675,12 @@ async function bnAutoSave(){
   BNA.busy = true; BNA.state = 'saving'; bnSync();
   const isNew = !BNA.id, id = BNA.id || bnId(), gen = BNA.gen;
   try{
-    await post(Object.assign({action:'buildNoteSave', opId:newOpId(), id, text}, isNew ? {isNew:true} : {}));
+    await post(Object.assign({va:null, action:'buildNoteSave', opId:newOpId(), id, text}, isNew ? {isNew:true} : {}));
     /* b518: "＋ New note" pressed while this was saving: the box now belongs to the next note, so this save must not
        take it back (it did, and the next note's words then replaced this one, which had already moved to Built). */
-    if(BN3_ON && gen !== BNA.gen){ BNA.busy = false; try{ BN.list = (await post({action:'buildNotes'})).result || BN.list; }catch(e){} bnDraw(); bnSync(); if(BNA.again){ BNA.again = false; bnAutoSave(); } return; }
+    if(BN3_ON && gen !== BNA.gen){ BNA.busy = false; try{ BN.list = (await post({va:null, action:'buildNotes'})).result || BN.list; }catch(e){} bnDraw(); bnSync(); if(BNA.again){ BNA.again = false; bnAutoSave(); } return; }
     BNA.id = id; BNA.last = text; BNA.state = 'saved'; BN.tab = 'open';
-    try{ BN.list = (await post({action:'buildNotes'})).result || BN.list; }catch(e){}
+    try{ BN.list = (await post({va:null, action:'buildNotes'})).result || BN.list; }catch(e){}
     bnDraw();
   }catch(e){ BNA.state = 'err'; if(isNew) BNA.id = ''; bnAutoLater(); }
   BNA.busy = false; bnSync();
@@ -7664,7 +7704,7 @@ async function bnEditSave(id, quiet){
   const text = inp.value.trim(), was = (BN.list||[]).find(n=>n.id===id);
   if(!text || (was && was.text===text) || BNE.last[id]===text) return;
   const st = inp.closest('.bn-item').querySelector('[data-bnest]'); if(st) st.textContent = 'Saving…';
-  try{ await post({action:'buildNoteSave', opId:newOpId(), id, text}); BNE.last[id] = text; if(was) was.text = text; if(st) st.textContent = '✓ Saved'; }
+  try{ await post({va:null, action:'buildNoteSave', opId:newOpId(), id, text}); BNE.last[id] = text; if(was) was.text = text; if(st) st.textContent = '✓ Saved'; }
   catch(e){ if(st) st.textContent = 'Not saved yet. It will try again.'; if(!quiet) BNE.timer = setTimeout(()=>bnEditSave(id), BN_WAIT * 2); }
 }
 function bnItemHTML(n){
@@ -7691,7 +7731,7 @@ function bnDraw(){
   const ed = box.querySelector('textarea[data-bnin]'); if(ed) nfDrawChips(ed);
 }
 async function bnSave(q, done){
-  try{ const r = await post(Object.assign({action:'buildNoteSave', opId:newOpId()}, q)); if(done) done(r.result); await bnLoad(); return r.result; }
+  try{ const r = await post(Object.assign({va:null, action:'buildNoteSave', opId:newOpId()}, q)); if(done) done(r.result); await bnLoad(); return r.result; }
   catch(e){ toast(e.message || String(e), true); return null; }
 }
 /* 📝 To Build Notes on an App Improvement: its three answers (and screenshots) as they are. */
@@ -7701,7 +7741,7 @@ async function bnFromUpg(r, btn){
   const id = bnId(), src = String(r.id || '').replace(/^sup:/,''), by = r.by || (r.chat && r.chat[0] && r.chat[0].by) || '';
   if(btn) btn.disabled = true;
   try{
-    const got = (await post({action:'buildNoteSave', isNew:true, id, text:'App Improvement from ' + (by || 'someone') + ':\n' + first, src, srcBy:by, opId:newOpId()})).result;
+    const got = (await post({va:null, action:'buildNoteSave', isNew:true, id, text:'App Improvement from ' + (by || 'someone') + ':\n' + first, src, srcBy:by, opId:newOpId()})).result;
     toast(got===id ? 'In your Build Notes' : 'Already in your Build Notes');
     if(btn) btn.textContent = '📝 In Build Notes';
   }catch(e){ if(btn) btn.disabled = false; toast(e.message || String(e), true); }
@@ -9211,7 +9251,7 @@ function foldRows(){
    shelf beside the sales log keep their pairing (the log reaching the shelf's foot, b504). The grid runs in 4 px rows;
    each box takes as many as it needs, and when a box grows or shrinks (a list opened, a To Do added) the page is laid
    out again. Practice first; phones are one box per line as before. */
-const MASONRY_ON = PRACTICE_NEW;
+const MASONRY_ON = true;   // b520 (Gita, 21 Dec 11:39 AM IST: "1 4 5 6 7 8 9 10 11 12 13 live"): live.
 const MAS_ROW = 4, MAS_GAP = 16;
 const MAS_SEEN = new WeakMap();
 let MAS_RO = null, MAS_T = 0;
@@ -10032,7 +10072,7 @@ function renderSideNav(fams){
   const leave = '';
   delete byKey.finleave;
   /* b458 (Gita): App Development is the App Developer's. Universal keeps everything else. */
-  if(!isDev()){ DEV_ITEMS.forEach(k=>{ delete byKey[k]; });
+  if(!isDev()){ DEV_ITEMS.forEach(k=>{ if(!(k==='buildnotes' && bnoteOn())) delete byKey[k]; });   // b520: Build Notes stay while viewing as
     if(EDIT_WORDING){ EDIT_WORDING = false; try{ localStorage.removeItem('tbs_edit_wording'); lblBodyClass(); }catch(e){} } }
   /* b458 (Gita: "a hide function on the menu, for those things that maybe we want for the future but
      aren't relevant now"): what Reorganize Menu hid is gone from everyone's menu until it is shown again. */
@@ -12880,7 +12920,7 @@ function hqTodoItemHTML(k, x){
    Summary has ＋ To Do, and your own To Dos (b387, kept with your login, so each person sees their own) come first,
    as at every other level. Practice first. */
 const HQ_MYTODO_ON = true;   // b515: live (Gita, 20 Dec 10:53 PM IST)
-const TOP_TODO_ON = PRACTICE_NEW;   // b515: ＋ at the top of the page opens Add a To Do
+const TOP_TODO_ON = true;   // b520 (Gita, 21 Dec 11:39 AM IST: "1 4 5 6 7 8 9 10 11 12 13 live"): live.   // b515: ＋ at the top of the page opens Add a To Do
 const hqMine = () => HQ_MYTODO_ON ? myTodos() : [];
 /* Your own To Dos alone, redrawn after adding, editing, opening or ticking one (the rest needs every season's records). */
 function renderHqMine(){
@@ -13396,6 +13436,20 @@ function openModal(html,wide){
   // Dialogs clip too, so they get the same treatment once laid out.
   try{ addTooltipsToClipped(); }catch(e){}
 }
+/* b520 (Gita, 21 Dec Build Note: "When I moved build notes and scrolled down to see something, the screen underneath kept
+   shifting away from where I had scrolled. For build notes and for any movable pop-ups, please make sure that if a user
+   scrolls to a spot on the screen underneath that the screen stays there."): typing in a window that floats over the page
+   (Build Notes, a moved window) made the browser scroll the page to "show" the cursor. Only the person moves the page now. */
+const FLOAT_KEEP = { y:null, x:0, t:0 };
+const floatFocus = () => { const a = document.activeElement; return !!(a && a.closest && a.closest('.ov-free > .modal, .bn-ov > .modal')); };
+['wheel','touchmove','pointerdown'].forEach(ev=>window.addEventListener(ev, e=>{
+  if(!(e.target && e.target.closest && e.target.closest('.ov-free > .modal, .bn-ov > .modal'))) FLOAT_KEEP.t = Date.now(); }, {capture:true, passive:true}));
+window.addEventListener('keydown', e=>{ const t = e.target; if(!(t && t.closest && t.closest('input,textarea,select,[contenteditable]'))) FLOAT_KEEP.t = Date.now(); }, true);
+window.addEventListener('scroll', ()=>{
+  if(BN4_ON && floatFocus() && FLOAT_KEEP.y!==null && Date.now() - FLOAT_KEEP.t > 600 && Math.abs(window.scrollY - FLOAT_KEEP.y) > 1){
+    window.scrollTo(FLOAT_KEEP.x, FLOAT_KEEP.y); return; }
+  FLOAT_KEEP.y = window.scrollY; FLOAT_KEEP.x = window.scrollX;
+}, {passive:true});
 /* b518: moving a window by its title bar (see .ov-free). */
 function modalUnfree(){
   const ov = $('#overlay'), m = $('#modal'); if(!ov || !m) return;
@@ -17943,7 +17997,7 @@ function expBindFor(){
    phone could close the browser for it. Now the browser is asked to open it already
    at the smaller size, and the drawing space is let go of straight after. Any phone
    that cannot do that makes it smaller the old way. */
-const LOWMEM_ON = PRACTICE_NEW;
+const LOWMEM_ON = true;   // b520 (Gita, 21 Dec 11:39 AM IST: "1 4 5 6 7 8 9 10 11 12 13 live"): live.
 async function expShrinkLean(file, w, h){
   if(typeof createImageBitmap!=='function') return null;
   let bm = null;
@@ -26858,7 +26912,7 @@ function ctFixOf(S, name, phone){
    (▸ name, number), opening to where they are used, each with Go to ›, and ✎ Edit, 🔗 Merge with app profile,
    🗑 Remove. Merging is one correction row that points the typed name at the person's app Profile, so from then on
    they are only in the app list, with their Profile's name and number. */
-const CT_MERGE_PHONE_ON = PRACTICE_NEW;   // b515: merging fills a missing profile number (practice)
+const CT_MERGE_PHONE_ON = true;   // b520 (Gita, 21 Dec 11:39 AM IST: "1 4 5 6 7 8 9 10 11 12 13 live"): live.   // b515: merging fills a missing profile number (practice)
 const CTA = { q:'', open:'', edit:'', merge:'' };
 const ctaWhen = v => { const t = ctTs(v); try{ return new Date(t).toLocaleDateString(LOCALE, {day:'numeric', month:'short'}); }catch(e){ return ''; } };
 function ctaRegionGo(regionId){
@@ -26973,7 +27027,7 @@ function ctLev(a, b){
    it's a capitalization issue on the name (and the name is entered correctly otherwise) just automatically use the
    capitalized name without asking."): the app's own people are looked at too, not only saved couriers and
    receivers, and a name that differs only in capitals comes back marked caseOnly, to be put right without asking. */
-const CT_MEAN_ON = PRACTICE_NEW;   // b497: practice first
+const CT_MEAN_ON = true;   // b520 (Gita, 21 Dec 11:39 AM IST: "1 4 5 6 7 8 9 10 11 12 13 live"): live.   // b497: practice first
 function contactLike(name, phone, skip){
   const n = ctKey(name), dg = ctDigits(phone), nm = String(name||'').replace(/\s+/g,' ').trim();
   if(!n && dg.length < 7) return null;
@@ -27346,6 +27400,9 @@ async function newSwPlace(p, places){
 }
 function placeLabel(p){
   if(!p) return '';
+  /* b520 (Gita, 21 Dec Build Note: "when I chose a sub-warehouse in Delhi, it didn't show the name of the sub-warehouse
+     ... (Delhi Warehouse Global) remained."): a Global Level sub-warehouse goes by its own name. */
+  if(BN4_ON && p.seasonId===HQ_ID && p.kind==='holder') return p.name + ' (sub-warehouse) — ' + HQ_WH_NAME;
   if(p.seasonId===HQ_ID) return p.kind==='season' ? 'Global Level' : HQ_WH_NAME;
   const season = (STATE.seasons||[]).length>1 && p.seasonName ? ' ('+p.seasonName+')' : '';
   return (p.kind==='event' ? p.name+' — '+p.regionName : p.kind==='holder' ? p.name+' (sub-warehouse) — '+p.regionName : p.name) + season;
@@ -27993,8 +28050,17 @@ const SUBTRACT_WARNING = 'Subtracting is only for correcting a data entry mistak
 const TITLE_FIND_ON = true;   // b515: live (Gita, 20 Dec 10:53 PM IST)
 const MULTI_DEST_ON = PRACTICE_NEW;
 const PAGE_OF_ON = PRACTICE_NEW;
-const XF_MENU_ON = PRACTICE_NEW;
-const pageOfHTML = (n, of) => `<div class="pg-of">Page ${n} of ${of}</div>`;
+const XF_MENU_ON = true;   // b520 (Gita, 21 Dec 11:39 AM IST: "1 4 5 6 7 8 9 10 11 12 13 live"): live.
+const pageOfHTML = (n, of) => BN4_ON ? '' : `<div class="pg-of">Page ${n} of ${of}</div>`;
+/* b520 (Gita, 21 Dec Build Note: "On the multiple destinations flow - can you put the pages in the blue title bar so that
+   when you scroll down you'll always know which page you're on?"): "Page N of M" sits in the window's title bar. */
+function h3Page(n, of){
+  const h = $('#modal .modal > h3') || $('#modal h3'); if(!h) return;
+  let s = h.querySelector('.h3-pg');
+  if(!s){ s = document.createElement('span'); s.className = 'h3-pg'; const t = h.firstChild;
+    if(t && t.nodeType===3){ const w = document.createElement('span'); w.className = 'h3-t'; w.textContent = t.textContent; h.replaceChild(w, t); w.after(s); } else h.prepend(s); }
+  s.textContent = 'Page ' + n + ' of ' + of; s.hidden = of < 2;
+}
 
 function titleFindHTML(id){
   return `<div class="field t-find"><label>Search titles</label>${comboHTML(id, '', 'Title or language, e.g. Gita Russian')}</div>`;
@@ -28025,7 +28091,12 @@ function addStockMultiModal(o){
   if(isSeller()) return;
   const places = stockPlaces();
   if(SW_ANY_ON) placesWithNewSw(places);
-  const M = {source:o.source || '', page:0, dests:[], pc:{on:false, amt:'', cur:defaultCur()}};
+  /* b520 (Gita, 21 Dec Build Note: "THe multiple destinations flow should also be added to transfer stock -- also transfer
+     stock is now just what [we] use, even when coming from reconciliation trigger."): the same pages move books that are
+     already in the app (o.xf): From is a place, each destination's books come off its shelf, and Reconcile's counts arrive
+     as Destination 1. Each destination is saved as one Transfer Stock would save it. */
+  const XF = !!o.xf;
+  const M = {source:o.source || '', page:0, dests:[], pc:{on:false, amt:'', cur:defaultCur()}, from:null, fctx:null, ftok:0};
   const newDest = () => ({key:Math.random().toString(36).slice(2,8), place:null, ctx:null, tok:0, err:'', lines:[], where:'', f:{courier:'devotee'}, cps:[], ship:{on:false, amt:'', cur:'', rb:false}});
   M.dests.push(newDest(), newDest());
   const pages = () => M.dests.length + 2;
@@ -28036,7 +28107,7 @@ function addStockMultiModal(o){
   const sumLine = s => `Big Books <b>${s.big}</b> · Other <b>${s.other}</b> · Adventures <b>${s.aotm}</b> · All <b>${s.all}</b>`;
 
   openModal(`
-    ${mHead('Add Stock')}
+    ${mHead(XF ? 'Transfer Existing Stock' : 'Add Stock')}
     <div class="m-body sp cmp md"><div id="mdBody"></div><div class="err" id="modalErr"></div></div>
     <div class="m-foot">
       <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
@@ -28060,6 +28131,25 @@ function addStockMultiModal(o){
     }catch(e){ if(mine!==d.tok) return; if(!d.ctx){ d.err = e.message || 'Could not open that place.'; render(); } }
   }
 
+  async function loadFrom(p){
+    M.from = p; M.fctx = null; const mine = ++M.ftok;
+    if(!p){ render(); return; }
+    if(p.seasonId===STATE.activeSeason){ M.fctx = makeStockCtx(p, null); render(); return; }
+    const cached = seasonCacheLoad(p.seasonId);
+    if(cached && cached.state) M.fctx = makeStockCtx(p, cached.state);
+    render();
+    try{
+      const r = await post({action:'getState', season:p.seasonId});
+      if(mine!==M.ftok) return;
+      if(!r || !r.state) throw new Error('Could not open that season.');
+      seasonCacheSave(p.seasonId, r.state, r.rev);
+      if(M.fctx) M.fctx.setOther(r.state); else { M.fctx = makeStockCtx(p, r.state); render(); }
+    }catch(e){ if(mine===M.ftok && !M.fctx){ err(e.message || 'Could not open that place.'); } }
+  }
+  // Transfers: what is on From's shelf, and what is left of it once the other destinations have theirs.
+  const onShelf = id => M.fctx ? M.fctx.qty(M.from.loc, id) : 0;
+  const leftFor = (d, id) => onShelf(id) - M.dests.reduce((n, x)=>x===d ? n : n + x.lines.filter(l=>l.b===id).reduce((a, l)=>a + Math.max(0, Math.round(Number(l.q)||0)), 0), 0);
+  const xfTitles = () => !M.fctx ? [] : stockTitles(M.fctx).map(t=>Object.assign({}, t, {books:t.books.filter(b=>onShelf(b.id) > 0)})).filter(t=>t.books.length);
   const titleOpts = (titles, cur) => `<option value="">Choose a title…</option>` + secPairs().map(([cat,label])=>{
       const mine = titles.filter(x=>!x.partnerId && x.cat===cat);
       return mine.length ? `<optgroup label="${label}">${mine.map(x=>`<option value="${esc(x.key)}" ${x.key===cur?'selected':''}>${esc(x.base)}</option>`).join('')}</optgroup>` : '';
@@ -28068,7 +28158,7 @@ function addStockMultiModal(o){
   function destBooksHTML(d, i){
     if(!d.place) return '';
     if(!d.ctx) return d.err ? `<div class="err">${esc(d.err)}</div>` : `<div class="hint sp-loading"><span class="spin-d"></span> Opening ${esc(placeLabel(d.place))}…</div>`;
-    const titles = stockTitles(d.ctx), byKey = new Map(titles.map(x=>[x.key, x]));
+    const titles = XF ? xfTitles() : stockTitles(d.ctx), byKey = new Map(titles.map(x=>[x.key, x]));
     const used = new Set(d.lines.map(l=>l.b).filter(Boolean));
     const rows = d.lines.concat([{t:'', b:'', q:''}]).map((l, j)=>{
       const g = byKey.get(l.t);
@@ -28076,11 +28166,12 @@ function addStockMultiModal(o){
       if(g) pick += `<select class="md-lang" data-d="${i}" data-j="${j}" aria-label="Language"><option value="">Choose the language…</option>${
         g.books.map(x=>`<option value="${esc(x.id)}" ${x.id===l.b?'selected':''} ${used.has(x.id)&&x.id!==l.b?'disabled':''}>${esc(bookLang(x).lang||'(no language given)')}${used.has(x.id)&&x.id!==l.b?' — already above':''}</option>`).join('')}</select>`;
       const last = j===d.lines.length;
+      if(XF && l.b) pick += `<span class="md-max" data-mdmax="${esc(l.b)}">${Math.max(0, leftFor(d, l.b))} on the shelf</span>`;
       return `<div class="md-line" data-j="${j}"><div class="ln-pick">${pick}</div>
         <input class="md-q" type="number" min="0" step="1" inputmode="numeric" placeholder="0" data-d="${i}" data-j="${j}" value="${esc(l.q===undefined?'':String(l.q))}"${l.b?'':' disabled'} aria-label="Copies">
         ${last ? '<span></span>' : `<button type="button" class="sp-x" data-mdun="${i}:${j}" title="Take this line off">✕</button>`}</div>`;
     }).join('');
-    return `${TITLE_FIND_ON ? titleFindHTML('mdF' + d.key) : ''}
+    return `${TITLE_FIND_ON && !XF ? titleFindHTML('mdF' + d.key) : ''}
       <div class="md-head"><span>Title and language</span><span>Copies</span><span></span></div>
       <div class="md-lines">${rows}</div>
       <div class="md-tot" data-tot="${i}">${sumLine(sums(goods(d)))}</div>`;
@@ -28097,6 +28188,18 @@ function addStockMultiModal(o){
   const shipCurs = d => [...new Set([defaultCur(), ...(((d.ctx||{}).region||{}).currencies||[]), 'USD', 'EUR', 'INR'].filter(Boolean))];
   function page1HTML(){
     const pc = M.pc;
+    if(XF) return `${pageOfHTML(1, pages())}
+      <div class="field"><label>Transfer From</label>
+        <div class="hint">The shelf the books come off: a warehouse, a sub-warehouse or an event.</div>
+        ${placePickerHTML('mdFrom')}</div>
+      ${M.from && !M.fctx ? `<div class="hint sp-loading"><span class="spin-d"></span> Opening ${esc(placeLabel(M.from))}…</div>` : ''}
+      ${M.fctx && !xfTitles().length ? `<div class="warn">Nothing is on this shelf. Books kept by a devotee are under their own sub-warehouse: choose it as Transfer From.</div>` : ''}
+      <div class="hint md-intro">Choose every destination first. The next pages ask, one destination at a time, for its books and who is bringing them.</div>
+      ${M.dests.map((d, i)=>`<div class="md-card" data-d="${i}">
+        <div class="md-top"><b>Destination ${i+1}</b>${M.dests.length>1 ? `<button type="button" class="sp-x" data-mdrm="${i}" title="Take this destination off">✕</button>` : ''}</div>
+        ${placePickerHTML('mdP' + d.key)}
+        ${d.err ? `<div class="err">${esc(d.err)}</div>` : ''}</div>`).join('')}
+      <button type="button" class="btn btn-ghost btn-sm md-add" id="mdAdd">＋ Add destination</button>`;
     return `${pageOfHTML(1, pages())}
       <div class="field"><label>Coming From</label>
         <div class="hint">Where are these books coming from? (For example: the printer, a temple, a devotee.)</div>
@@ -28152,11 +28255,11 @@ function addStockMultiModal(o){
       <div class="md-dh">Destination ${i+1} of ${M.dests.length}</div>
       <div class="md-dn">${esc(placeLabel(d.place))}</div>
       ${destBooksHTML(d, i)}
-      <div class="field"><label>Where are the books right now?</label>
+      <div class="field"><label>${XF ? 'How are the books going?' : 'Where are the books right now?'}</label>
         <select data-k="where">
           <option value="" disabled ${d.where?'':'selected'}>Choose one…</option>
-          <option value="there" ${d.where==='there'?'selected':''}>Already at the destination</option>
-          <option value="transit" ${transit?'selected':''}>Not there yet</option>
+          <option value="there" ${d.where==='there'?'selected':''}>${XF ? 'Immediately: they are already there' : 'Already at the destination'}</option>
+          <option value="transit" ${transit?'selected':''}>${XF ? 'They need to travel' : 'Not there yet'}</option>
         </select></div>
       ${transit ? `<div class="cash-sub sr-h">Sending</div><div class="field"><label>Courier for Books</label>
         <select data-k="courier">
@@ -28191,22 +28294,54 @@ function addStockMultiModal(o){
         .concat(d.cps.map((c, i)=>'Courier ' + (i+2) + ': ' + (c.carrier||'') + (c.phone ? ' ' + c.phone : '') + (RCV_ON && c.same===false && c.receiver ? ', ' + rcv(c.receiver, c.receiverPhone) : '')));
     return 'Not there yet. ' + bits.filter(Boolean).join(' · ') + (eta ? ' · expected ' + eta : '');
   }
+  /* b520 (Gita, 21 Dec Build Note: "Let's make the review and submit page more human. One item of information per line."):
+     each destination reads as labelled lines: what, who, when, cost. */
+  const fmtDay = v => { const d = new Date(String(v) + 'T12:00:00'); return isNaN(d) ? String(v) : d.toLocaleDateString('en-GB', {weekday:'short', day:'numeric', month:'short', year:'numeric'}); };
+  function howRows(d){
+    const f = d.f, R = [], who = (n, p) => n ? n + (p ? ', ' + p : '') : '';
+    if(d.where==='there') R.push(['Books', XF ? 'Moved now, straight onto the shelf' : 'Already there, added to the shelf now']);
+    else {
+      R.push(['Books', 'On their way, shown in transit until marked arrived']);
+      if(f.courier==='shipping'){
+        R.push(['Sent by', 'Shipping company']);
+        if(f.tracking) R.push(['Tracking number', f.tracking]);
+        if(f.trackingUrl) R.push(['Tracking website', f.trackingUrl]);
+        if(f.receiver) R.push(['Received by', who(f.receiver, f.receiverPhone)]);
+        if(f.etaS) R.push(['Expected', fmtDay(f.etaS)]);
+      } else {
+        const rest = cpRest(d), carry = items => goods(d).map(x=>{ const q = Math.max(0, Math.round(Number(items[x.b.id])||0)); return q ? x.b.name + ' ' + q : ''; }).filter(Boolean).join(', ');
+        R.push([d.cps.length ? 'Courier 1' : 'Devotee courier', who(f.carrier, f.phone)]);
+        if(d.cps.length) R.push(['Courier 1 brings', carry(rest) || 'nothing']);
+        if(RCV_ON && f.receiver) R.push(['Received by', who(f.receiver, f.receiverPhone)]);
+        d.cps.forEach((c, i)=>{
+          R.push(['Courier ' + (i+2), who(c.carrier, c.phone)]);
+          R.push(['Courier ' + (i+2) + ' brings', carry(c.items||{}) || 'nothing']);
+          if(RCV_ON && c.same===false && c.receiver) R.push(['Received by', who(c.receiver, c.receiverPhone)]);
+        });
+        if(f.etaD) R.push(['Expected', fmtDay(f.etaD)]);
+      }
+    }
+    R.push(['Shipping cost', d.ship.on ? cashFmt(Number(d.ship.amt)||0, d.ship.cur || shipCurs(d)[0]) + (d.ship.rb ? ', reimbursement asked' : '') : 'None']);
+    if(f.note) R.push(['Note', f.note]);
+    return R.filter(r=>r[1]);
+  }
   function reviewHTML(){
     const all = sums([].concat(...M.dests.map(goods)));
     return `${pageOfHTML(pages(), pages())}
       <div class="md-dh">Review and submit</div>
-      ${M.source ? `<div class="md-sum">Coming from: <b>${esc(M.source)}</b></div>` : ''}
+      ${XF && M.from ? `<div class="md-sum">Transfer from: <b>${esc(placeLabel(M.from))}</b></div>` : ''}
+      ${!XF && M.source ? `<div class="md-sum">Coming from: <b>${esc(M.source)}</b></div>` : ''}
       ${M.pc.on ? `<div class="md-sum">New printing: <b>${esc(cashFmt(Number(M.pc.amt)||0, String(M.pc.cur||'').trim().toUpperCase()))}</b>, shared over the copies</div>` : ''}
       ${M.dests.map((d, i)=>{ const g = goods(d);
         return `<div class="md-card md-rv">
           <div class="md-top"><b>${i+1}. ${esc(placeLabel(d.place))}</b><button type="button" class="linkish" data-mdgo="${i+1}">Change</button></div>
-          <div class="md-how">${esc(howLine(d))}</div>
+          ${BN4_ON ? `<div class="md-kv">${howRows(d).map(([k, v])=>`<span>${esc(k)}</span><span>${esc(v)}</span>`).join('')}</div>` : `<div class="md-how">${esc(howLine(d))}</div>
           <div class="md-how">${esc(shipLine(d))}</div>
-          ${d.f.note ? `<div class="md-how">Note: ${esc(d.f.note)}</div>` : ''}
+          ${d.f.note ? `<div class="md-how">Note: ${esc(d.f.note)}</div>` : ''}`}
           <div class="md-rvl">${g.map(x=>`<span>${esc(x.b.name)}</span><span>${x.q}</span>`).join('')}</div>
           <div class="md-tot">${sumLine(sums(g))}</div></div>`; }).join('')}
       <div class="md-all">All destinations: ${sumLine(all)}</div>
-      <div class="hint">Nothing is saved until you press Submit. Each destination is then saved as its own Add Stock, in the Activity Log.</div>`;
+      <div class="hint">Nothing is saved until you press Submit. Each destination is then saved as its own ${XF ? 'transfer' : 'Add Stock'}, in the Activity Log.</div>`;
   }
 
   function render(toTop){
@@ -28214,18 +28349,21 @@ function addStockMultiModal(o){
     const st = mb.scrollTop;
     body.innerHTML = M.page===0 ? page1HTML() : M.page===pages() - 1 ? reviewHTML() : destPageHTML(M.page - 1);
     mb.scrollTop = toTop ? 0 : st;
+    if(BN4_ON && PAGE_OF_ON) h3Page(M.page + 1, pages());
     $('#mdBack').hidden = M.page===0;
     $('#mdNext').textContent = M.page===pages() - 1 ? 'Submit' : 'Next ›';
     if(M.page===0){
+      if(XF) bindPlacePicker('mdFrom', places, M.from ? M.from.loc : '', p=>{ err(''); loadFrom(p); },
+        p=>M.dests.some(x=>x.place && x.place.loc===p.loc) ? 'Already chosen as a destination.' : '');
       M.dests.forEach((d, i)=>bindPlacePicker('mdP' + d.key, places, d.place ? d.place.loc : '', p=>{ err(''); loadCtx(d, p); },
-        p=>M.dests.some((x, k)=>k!==i && x.place && x.place.loc===p.loc) ? 'Already chosen as another destination.' : ''));
+        p=>XF && M.from && M.from.loc===p.loc ? 'The books come from here.' : M.dests.some((x, k)=>k!==i && x.place && x.place.loc===p.loc) ? 'Already chosen as another destination.' : ''));
       return;
     }
     if(M.page===pages() - 1) return;
     const i = M.page - 1, d = M.dests[i];
     // What was typed comes back after a redraw (the receiver boxes are drawn empty).
     body.querySelectorAll('input[data-k]').forEach(inp=>{ const k = inp.dataset.k; if(d.f[k]!==undefined && inp.type!=='radio' && !inp.value) inp.value = d.f[k]; });
-    if(TITLE_FIND_ON && d.ctx) titleFindBind('mdF' + d.key, d.ctx, ()=>d.lines.map(l=>l.b).filter(Boolean), b=>{
+    if(TITLE_FIND_ON && !XF && d.ctx) titleFindBind('mdF' + d.key, d.ctx, ()=>d.lines.map(l=>l.b).filter(Boolean), b=>{
       if(!d.lines.some(l=>l.b===b.id)) d.lines.push({t:stockTitleKey(b), b:b.id, q:''});
       render(); focusQ(i, b.id); });
   }
@@ -28245,6 +28383,7 @@ function addStockMultiModal(o){
     if(t.classList.contains('md-q')){
       const dd = M.dests[Number(t.dataset.d)], l = dd && dd.lines[Number(t.dataset.j)]; if(!l) return;
       l.q = t.value; const tot = body.querySelector(`[data-tot="${t.dataset.d}"]`); if(tot) tot.innerHTML = sumLine(sums(goods(dd)));
+      if(XF && l.b){ const mx = body.querySelector(`[data-mdmax="${CSS.escape(l.b)}"]`); if(mx) mx.textContent = Math.max(0, leftFor(dd, l.b)) + ' on the shelf'; }
       const c1 = body.querySelector('[data-mdc1]'); if(c1) c1.innerHTML = c1Line(dd);
       return;
     }
@@ -28262,7 +28401,7 @@ function addStockMultiModal(o){
       if(!t.value){ if(dd.lines[j]){ dd.lines[j].t = ''; dd.lines[j].b = ''; } render(); return; }
       const l = dd.lines[j] || (dd.lines[j] = {t:'', b:'', q:''});
       l.t = t.value; l.b = '';
-      const g = stockTitles(dd.ctx).find(x=>x.key===l.t), used = new Set(dd.lines.map(z=>z.b));
+      const g = (XF ? xfTitles() : stockTitles(dd.ctx)).find(x=>x.key===l.t), used = new Set(dd.lines.map(z=>z.b));
       const free = g ? g.books.filter(b=>!used.has(b.id)) : [];
       if(g && g.books.length===1 && free.length===1) l.b = free[0].id;
       else if(LANG_EN_ON && g){ const en = free.find(b=>/^english$/i.test(bookLang(b).lang)); if(en) l.b = en.id; }
@@ -28290,10 +28429,10 @@ function addStockMultiModal(o){
     if(rm){ M.dests.splice(Number(rm.dataset.mdrm), 1); render(); return; }
     if(e.target.closest('#mdAdd')){ M.dests.push(newDest()); render();
       const last = M.dests[M.dests.length-1], inp = document.querySelector(`#mdP${last.key} .pp-in`);
-      if(inp && !EXP_TOUCH) inp.focus(); return; }
+      if(inp && !EXP_TOUCH) inp.focus({preventScroll:true}); return; }
     const d = cur();
     if(d && e.target.closest('[data-mdcpadd]')){ d.cps.push({carrier:'', phone:'', same:true, items:{}}); render();
-      const nm = body.querySelector(`.cp-nm[data-cpi="${d.cps.length-1}"]`); if(nm && !EXP_TOUCH) nm.focus(); return; }
+      const nm = body.querySelector(`.cp-nm[data-cpi="${d.cps.length-1}"]`); if(nm && !EXP_TOUCH) nm.focus({preventScroll:true}); return; }
     const cd = e.target.closest('[data-mdcpdel]');
     if(d && cd){ d.cps.splice(Number(cd.dataset.mdcpdel), 1); render(); return; }
     const go = e.target.closest('[data-mdgo]');
@@ -28304,6 +28443,8 @@ function addStockMultiModal(o){
   $('#mdNext').addEventListener('click', async ()=>{
     err('');
     if(M.page===0){
+      if(XF && !M.from) return err('Where do the books come from? Choose the place under Transfer From.');
+      if(XF && !M.fctx) return err('Still opening ' + placeLabel(M.from) + '. One moment, then press Next again.');
       const i = M.dests.findIndex(d=>!d.place);
       if(i>=0) return err('Choose Destination ' + (i+1) + ', or take it off with ✕.');
       if(M.pc.on){ const a = Math.round((Number(M.pc.amt)||0)*100)/100;
@@ -28314,6 +28455,12 @@ function addStockMultiModal(o){
     } else if(M.page < pages() - 1){
       const d = M.dests[M.page-1];
       if(!goods(d).length) return err('Enter how many copies of at least one title go to ' + placeLabel(d.place) + '.');
+      if(XF){
+        const over = goods(d).find(x=>leftFor(d, x.b.id) < x.q);
+        if(over) return err('Only ' + Math.max(0, leftFor(d, over.b.id)) + ' ' + over.b.name + ' are left on the shelf at ' + placeLabel(M.from) + ' for this destination.');
+        const cap = o.cap, capOver = cap && goods(d).find(x=>cap[x.b.id]!==undefined && M.dests.reduce((n, y)=>n + goods(y).filter(z=>z.b.id===x.b.id).reduce((a, z)=>a + z.q, 0), 0) > cap[x.b.id]);
+        if(capOver) return err('Only ' + cap[capOver.b.id] + ' ' + capOver.b.name + ' were counted in Reconcile.');
+      }
       if(!d.where) return err('Are the books already at ' + placeLabel(d.place) + ', or not there yet?');
       if(await contactCheck(body)===false) return;   // b508: Cancel on "Which is the correct pairing?" goes back
       if(d.where==='transit' && d.f.courier!=='shipping'){
@@ -28329,6 +28476,7 @@ function addStockMultiModal(o){
 
   /* Each destination is saved as one Add Stock would save it, with its share of the printing and its own shipping. */
   function submit(){
+    if(XF) return submitXf();
     const source = M.source.trim();
     const n = M.dests.length, today = new Date().toISOString().slice(0,10);
     const pcAmt = M.pc.on ? Math.round((Number(M.pc.amt)||0)*100)/100 : 0, pcCur = String(M.pc.cur||'').trim().toUpperCase();
@@ -28409,8 +28557,89 @@ function addStockMultiModal(o){
     if(reimb.length){ MD_REIMB.push(...reimb.slice(1)); setTimeout(()=>expensesModal(null, null, reimb[0]), 350); }
   }
 
+  /* Transfers: each destination as Transfer Stock saves one, from the same shelf. Immediately = one transferMulti;
+     travelling = one batch in transit (couriers, receivers). Its shipping cost goes on those copies (xfShipCost's links). */
+  function submitXf(){
+    if(!confirm('Are you 108% sure you’ve counted everything correctly?')) return;
+    if(o.beforeSend){ try{ o.beforeSend(); }catch(e){} o.beforeSend = null; RD = null; }
+    const f = M.from, fctx = M.fctx, season = f.seasonId, fromHere = fctx.here, n = M.dests.length, today = new Date().toISOString().slice(0,10);
+    const reimb = [];
+    M.dests.forEach(d=>{
+      const t = d.place, ctx = d.ctx, toHere = ctx.here, g = goods(d), fd = d.f, v = k => String(fd[k]||'').trim();
+      const copies = g.reduce((a, x)=>a + x.q, 0), note = v('note');
+      const extras = g.filter(x=>!carried(ctx, x.b)).map(x=>x.b.id);
+      if(extras.length && asIdList(ctx.region.books).length)
+        commit({action:'regionAddBooks', regionId:ctx.regionId, bookIds:extras.join(','), season:ctx.seasonId},
+          toHere ? st=>{ const r = (st.regions||[]).find(x=>x.regionId===ctx.regionId);
+            if(r && asIdList(r.books).length) r.books = asIdList(r.books).concat(extras.filter(id=>!asIdList(r.books).includes(id))); } : ()=>{}, null, {keepOpen:true});
+      const shipExp = bl => { if(!d.ship.on) return;
+        const place = t.kind==='event' ? t.loc : (t.seasonId===HQ_ID ? HQ_REGION : t.regionId);
+        const exp = {location:place, category:'Shipping', desc:'Shipping: ' + copies + ' book' + (copies===1?'':'s') + ' from ' + placeLabel(f) + ' to ' + placeLabel(t),
+          cur:d.ship.cur || shipCurs(d)[0], amt:Math.round((Number(d.ship.amt)||0)*100)/100, bookLink:bl};
+        if(d.ship.rb){ reimb.push(Object.assign({kind:'reimburse', mine:true}, exp)); return; }
+        post({action:'expSave', id:expId('X'), kind:'record', date:today, receipts:[], payTo:{}, by:whoAmI(), ...exp})
+          .then(()=>toast('Shipping cost recorded')).catch(e=>toast('The books were sent, but the shipping cost was not saved: ' + e.message + '. Add it in Expenses.', true)); };
+      if(d.where==='there'){
+        const moves = g.map(x=>({from:f.loc, to:t.loc, bookId:x.b.id, qty:x.q}));
+        const movePrefix = 'M'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+        commit({action:'transferMulti', moves, note, movePrefix, season}, fromHere ? st=>{
+          moves.forEach((m, i)=>{
+            const fB = invQty(m.from, m.bookId), tB = invQty(m.to, m.bookId);
+            invAdd(st, m.from, m.bookId, -m.qty);
+            if(toHere) invAdd(st, m.to, m.bookId, m.qty);
+            (st.stockMoves=st.stockMoves||[]).push({id:movePrefix+'_'+i, ts:new Date().toISOString(),
+              kind:'TRANSFER', fromLoc:m.from, toLoc:m.to, bookId:m.bookId, qty:m.qty, note,
+              fromBefore:fB, fromAfter:fB-m.qty, toBefore:tB, toAfter:tB+m.qty});
+          });
+        } : ()=>{}, null, {keepOpen:true});
+        shipExp({k:'tx', src:'m:' + movePrefix});
+        return;
+      }
+      const items = g.map(x=>({bookId:x.b.id, qty:x.q, fromLoc:f.loc}));
+      const mode = fd.courier==='shipping' ? 'shipping' : 'devotee';
+      const shipId = 'sh_' + Math.random().toString(36).slice(2,10);
+      const rcv0 = {receiver:v('receiver'), receiverPhone:v('receiverPhone'), receiverId:rcvIdOf(v('receiver'))};
+      const it = o2 => { const r = {}; Object.keys(o2||{}).forEach(b=>{ const q = Math.max(0, Math.round(Number(o2[b])||0)); if(q>0) r[b] = q; }); return r; };
+      const parts = mode==='devotee' && d.cps.length
+        ? [Object.assign({carrier:v('carrier'), phone:v('phone'), items:it(cpRest(d))}, RCV_ON ? rcv0 : {})]
+          .concat(d.cps.map(c=>Object.assign({carrier:String(c.carrier||'').trim(), phone:String(c.phone||'').trim(), items:it(c.items)},
+            RCV_ON ? (c.same===false ? {receiver:String(c.receiver||'').trim(), receiverPhone:String(c.receiverPhone||'').trim(), receiverId:rcvIdOf(c.receiver)} : rcv0) : {})))
+        : [];
+      const payload = {action:'sendShipment', local: f.regionId===t.regionId, mode, fromRegion:f.regionId, toRegion:t.regionId, toLoc:t.loc,
+        fromLoc:f.loc, shipId, season, note, items, boxes:[],
+        carrier: mode==='devotee' ? v('carrier') : '', phone: mode==='devotee' ? v('phone') : '',
+        tracking: mode==='shipping' ? v('tracking') : '', trackingUrl: mode==='shipping' ? v('trackingUrl') : '',
+        receiver: mode==='shipping' || RCV_ON ? rcv0.receiver : '', receiverPhone: mode==='shipping' || RCV_ON ? rcv0.receiverPhone : '',
+        receiverId: rcv0.receiverId, parts, eta: mode==='devotee' ? v('etaD') : v('etaS')};
+      commit(payload, fromHere ? st=>{
+        items.forEach(x=>invAdd(st, x.fromLoc, x.bookId, -x.qty));
+        if(toHere){
+          const manifest = {}; items.forEach(x=>{ manifest[x.bookId] = (manifest[x.bookId]||0) + x.qty; });
+          (st.shipments=st.shipments||[]).push({shipId, fromRegion:f.regionId, toRegion:t.regionId, toLoc:t.loc, swb:false,
+            mode, carrier:payload.carrier, phone:payload.phone, tracking:payload.tracking, trackingUrl:payload.trackingUrl,
+            receiver:payload.receiver, receiverPhone:payload.receiverPhone, receiverId:payload.receiverId, boxes:[], eta:payload.eta, note, status:'IN_TRANSIT',
+            createdAt:new Date().toISOString(), arrivedAt:'', manifest, origin:'', parts:parts.map((p2,i)=>Object.assign({id:'cpx'+i, at:'', by:''}, p2))});
+          items.forEach(x=>invAdd(st, shipId, x.bookId, x.qty));
+        }
+      } : ()=>{}, null, {keepOpen:true});
+      shipExp({k:'ship', sh:shipId});
+    });
+    closeModal();
+    toast('Transferred to ' + n + ' destination' + (n===1 ? '' : 's'));
+    if(reimb.length){ MD_REIMB.push(...reimb.slice(1)); setTimeout(()=>expensesModal(null, null, reimb[0]), 350); }
+  }
+
   // From the single Add Stock: what was filled in there comes along as Destination 1.
-  if(o.place){ M.dests[0].lines = (o.lines||[]).filter(l=>l.b).map(l=>({t:l.t, b:l.b, q:l.q ? String(l.q) : ''})); loadCtx(M.dests[0], o.place); }
+  if(XF){
+    // From Transfer Stock: its From (and To, as Destination 1); from Reconcile, the counted books too.
+    const lines = Object.keys(o.fill||{}).map(id=>{ const b = bookById(id); return b ? {t:stockTitleKey(b), b:id, q:String(o.fill[id]||'')} : null; }).filter(Boolean)
+      .concat((o.lines||[]).filter(l=>l.b).map(l=>({t:l.t, b:l.b, q:l.q ? String(l.q) : ''})));
+    M.dests[0].lines = lines;
+    const fp = o.fromLoc && places.find(p=>p.loc===o.fromLoc), tp = o.toLoc && o.toLoc!==o.fromLoc && places.find(p=>p.loc===o.toLoc);
+    if(tp) loadCtx(M.dests[0], tp);
+    if(fp) loadFrom(fp); else render();
+  }
+  else if(o.place){ M.dests[0].lines = (o.lines||[]).filter(l=>l.b).map(l=>({t:l.t, b:l.b, q:l.q ? String(l.q) : ''})); loadCtx(M.dests[0], o.place); }
   else render();
 }
 
@@ -32993,6 +33222,7 @@ function transferStockModal(opts){
       <div class="field"><label>Transfer To</label>${placePickerHTML('xfTo')}
         <div class="sp-addnew">Can’t find your destination?
           <button type="button" class="linkish" data-act="addnewplace" data-then="transfer">Click here to add it.</button></div>
+        ${MULTI_DEST_ON && BN4_ON && !split ? `<div class="sp-multi"><button type="button" class="btn btn-ghost btn-sm" id="xfMulti">＋ Multiple Destinations</button></div>` : ''}
       </div>
       ${opts.fill ? '<div id="xfFillMsg"></div>' : ''}
       ${PAGE_OF_ON && !split ? '<div class="pg-of" id="xfPgOf" hidden></div>' : ''}
@@ -33005,6 +33235,12 @@ function transferStockModal(opts){
       <button class="btn btn-primary" id="xfGo" disabled>Transfer</button>
     </div>`, true);
 
+  /* b520: "＋ Multiple Destinations" (Gita, 21 Dec Build Note), from Transfer Stock and from Reconcile alike: From, To as
+     Destination 1, and Reconcile's counted books come along. */
+  const xm = $('#xfMulti'); if(xm) xm.onclick = () => {
+    const fv = fromPick.value, tv = toPick.value;
+    addStockMultiModal({xf:true, fromLoc:(fv && fv.loc) || opts.fromLoc || '', toLoc:(tv && tv.loc) || opts.toLoc || '', fill:opts.fill, cap:opts.cap, beforeSend:opts.beforeSend});
+  };
   // b415: several cars, each to its own place, from the event you are at.
   const xl = $('#xfLoads'); if(xl) xl.onclick = () => { const here = CUR_LOC; closeModal(); loadsModal(here); };
   /* b428 (Gita, 16 Dec): "if transferring out is selected and the warehouse for a region is selected, then

@@ -182,7 +182,8 @@ const API = 'http://api.test/';
     await lv.evaluate(() => expensesModal()); await lv.waitForTimeout(1200);
     if (await lv.$('#xDesc')) await lv.fill('#xDesc', 'Live typing');
     await lv.evaluate(() => __hide(true));
-    t.push(['live: nothing kept, photos made smaller the old way', lvOn === false && await lv.evaluate(() => localStorage.getItem('tbs_expdraft') === null && localStorage.getItem('tbs_nfdraft') === null)]);
+    // b520 (Gita, 21 Dec: "8 ... live"): live keeps unfinished work too.
+    t.push(['b520 live: unfinished work is kept on live too', lvOn === true && await lv.evaluate(() => localStorage.getItem('tbs_expdraft') !== null)]);
   } catch (e) { errors.push('STOPPED: ' + (e && e.stack || e)); }
   await browser.close();
   let fail = 0;
