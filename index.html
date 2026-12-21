@@ -3472,7 +3472,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b529</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b530</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -29801,6 +29801,7 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
     const id = E.shipId, ids = Object.keys(E.manifest||{}).filter(b=>invQty(id, b) > 0);
     lines = ids.map(b=>({t:stockTitleKey(bookById(b) || {id:b, name:''}), b}));
     ids.forEach(b=>{ typed['q:'+b] = String(invQty(id, b)); typed['d:'+b] = String(invQty(id, b)); });
+    if(BOX_ON && (E.boxes||[]).length){ spPack = 'boxes'; spBoxRows.push(...boxRowsOf(E.boxes)); }
     const ship = E.mode==='shipping', eta = E.eta ? String(E.eta).slice(0, 10) : '';
     Object.assign(typed, {courier: ship ? 'shipping' : 'devotee', note: E.note || '', receiver: E.receiver || '', receiverPhone: E.receiverPhone || ''});
     if(ship) Object.assign(typed, {tracking: E.tracking || '', trackingUrl: E.trackingUrl || '', etaS: eta});
@@ -32452,8 +32453,11 @@ function shipmentsModal(){
 const RESHIP_ON = true;
 function reshipBack(x){
   // Where its books came off: the moves into the batch, newest first, as the server puts them back.
-  const id = x.shipId, back = {}, from = regionById(x.fromRegion) || (STATE.regions||[]).find(r=>r.regionId===x.fromRegion);
-  const wh = from && from.whLoc;
+  // b530 (Gita, 21 Dec 10:24 PM IST: "The origin should remain the same"): a batch from Global Level (or another season)
+  // still names its warehouse when edited from a season's page, where that region is not in the season's own list.
+  const id = x.shipId, back = {}, from = regionById(x.fromRegion) || (STATE.regions||[]).find(r=>r.regionId===x.fromRegion)
+    || (STATE.allRegions||[]).find(r=>r.regionId===x.fromRegion);
+  const wh = (from && from.whLoc) || (x.fromRegion===HQ_REGION ? HQ_WH : '');
   const moves = (STATE.stockMoves||[]).filter(m=>m.kind==='TRANSFER' && m.toLoc===id && m.fromLoc).slice().sort((a,b)=>String(b.ts).localeCompare(String(a.ts)));
   const ids = new Set(Object.keys(x.manifest||{}).concat(moves.map(m=>m.bookId)));
   ids.forEach(b=>{
@@ -33318,6 +33322,15 @@ function boxTotals(rows){
 }
 /* Box numbers, neat and in order: single-type Big Books, then Adventures,
    then Other, then mixed boxes; each in the order typed. */
+/* b530: a batch's boxes (as saved) back into the box editor's lines, to edit them. */
+function boxRowsOf(boxes){
+  return (boxes||[]).map(x=>{
+    const n = String(Math.max(1, (Number(x.to)||0) - (Number(x.from)||0) + 1)), ids = Object.keys(x.items||{});
+    if(x.kind==='mixed' || ids.length!==1) return {cat:'mixed', n, items:ids.map(b=>({b, q:String(x.items[b])}))};
+    const b = ids[0], kind = catOfBook(bookById(b)), per = Number(x.items[b])||0;
+    return {cat:'single', kind, b, n, ns: kind!=='other' && per!==boxStd(kind, b), per:String(per)};
+  });
+}
 function boxNumbered(rows){
   const rank = r => r.cat==='mixed' ? 3 : ({big:0, aotm:1, other:2})[r.kind] || 0;
   const ready = rows.map((r,i)=>({r,i})).filter(x=>boxN(x.r) && Object.keys(boxContents(x.r)).length)
@@ -33998,9 +34011,16 @@ function transferStockModal(opts){
     document.querySelectorAll('#xfBody .xf-in[data-src]').forEach(i=>{ i.value = ''; });
     Object.keys(t).forEach(id=>{
       let left = t[id];
-      srcs.forEach((sr, n)=>{
+      // b530: an edited batch takes its books from the shelves they left first, so where it came from stays the same.
+      const bk = opts.back || {}, first = srcs.filter(sr=>(bk[sr.loc]||{})[id]), rest = srcs.filter(sr=>!(bk[sr.loc]||{})[id]);
+      first.forEach(sr=>{
         const i = document.querySelector(`#xfBody .xf-in[data-src="${sr.loc}"][data-book="${id}"]`); if(!i) return;
-        const take = n===srcs.length-1 ? left : Math.min(fromCtx.qty(sr.loc, id), left);
+        const take = Math.min(bk[sr.loc][id], left); i.value = take>0 ? String(take) : ''; left -= take;
+      });
+      if(first.length && left<=0) return;
+      rest.forEach((sr, n)=>{
+        const i = document.querySelector(`#xfBody .xf-in[data-src="${sr.loc}"][data-book="${id}"]`); if(!i) return;
+        const take = n===rest.length-1 ? left : Math.min(fromCtx.qty(sr.loc, id), left);
         i.value = take>0 ? String(take) : ''; left -= take;
       });
       if(left>0 && !srcs.length) return;
@@ -34200,6 +34220,7 @@ function transferStockModal(opts){
     const x = opts.edit, bk = opts.back || {};
     Object.keys(bk).forEach(loc=>Object.keys(bk[loc]).forEach(id=>{ typed['m:'+loc+':'+id] = String(bk[loc][id]); }));
     travel = 'travel';
+    if(BOX_ON && (x.boxes||[]).length && !boxRows.length){ pack = 'boxes'; boxRows.push(...boxRowsOf(x.boxes)); }
     const ship = x.mode==='shipping';
     Object.assign(typed, {courier: ship ? 'shipping' : 'devotee', note: x.note || ''});
     const eta = x.eta ? String(x.eta).slice(0, 10) : '';
