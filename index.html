@@ -5582,17 +5582,38 @@ function youModal(){
       <div class="err" id="modalErr"></div>
     </div>
     <div class="m-foot"><button class="btn btn-ghost" data-act="signout">🚪 Sign out</button>
-      <button class="btn btn-primary" onclick="closeModal()">Done</button></div>`);
-  $('#myNameSave').addEventListener('click', async ()=>{
-    try{ ME = (await post({action:'setMyName', name: $('#myName').value})).result; renderAll(); toast('Your name is now ' + ME.name); }
-    catch(e){ $('#modalErr').textContent = e.message; }
-  });
-  $('#myContactSave').addEventListener('click', async ()=>{
-    const v = {whatsapp: $('#myWa').value.trim(), email: $('#myMail').value.trim()};
-    try{ const r = await post({action:'setMyPref', key:'contact', value: v.whatsapp || v.email ? v : null}); if(r && r.result) ME = r.result;
-      $('#modalErr').textContent = ''; toast('Saved'); }
-    catch(e){ $('#modalErr').textContent = e.message; }
-  });
+      <button class="btn btn-primary" id="myDone">Done</button></div>`);
+  /* b519 (Gita, 21 Dec: "when I went into my profile to change my name in Live, after I clicked save ... it didn't
+     save."): the Save under the WhatsApp number and email saved only those, and said "Saved", so a new name typed
+     above was lost. Now every Save, and Done, saves whatever was changed here: the name and the contact details.
+     A new name is then written wherever the app names this person (the server does that, in the same ↶). */
+  const myNow = () => ({ name: $('#myName').value.replace(/\s+/g,' ').trim(), whatsapp: $('#myWa').value.trim(), email: $('#myMail').value.trim() });
+  const myWas = () => { const c = ((ME.prefs||{}).contact||{}); return { name: String(ME.name||''), whatsapp: String(c.whatsapp||''), email: String(c.email||'') }; };
+  let mySaving = false;
+  async function mySave(close){
+    if(mySaving) return;
+    const v = myNow(), w = myWas(), nameCh = v.name !== w.name, ctCh = v.whatsapp !== w.whatsapp || v.email !== w.email;
+    if(!v.name){ $('#modalErr').textContent = 'Type the name people know you by.'; $('#myName').focus(); return; }
+    if(!nameCh && !ctCh){ $('#modalErr').textContent = ''; if(close) closeModal(); else toast('Nothing to save'); return; }
+    mySaving = true;
+    const btns = [...document.querySelectorAll('#myNameSave, #myContactSave, #myDone')]; btns.forEach(b=>b.disabled = true);
+    try{
+      if(nameCh){ ME = (await post({action:'setMyName', name: v.name})).result; }
+      if(ctCh){ const r = await post({action:'setMyPref', key:'contact', value: v.whatsapp || v.email ? {whatsapp:v.whatsapp, email:v.email} : null}); if(r && r.result) ME = r.result; }
+      $('#modalErr').textContent = '';
+      if(nameCh){ $('#myName').value = ME.name; try{ PDIR_AT = 0; }catch(e){} }
+      renderAll();
+      toast(nameCh ? 'Saved. Your name is now ' + ME.name : 'Saved');
+      // The batches, contacts and notifications that named you are read again with your new name.
+      if(nameCh){ try{ pull(); }catch(e){} try{ notesPull(true); }catch(e){} }
+      if(close) closeModal();
+    }catch(e){ $('#modalErr').textContent = e.message; }
+    finally{ mySaving = false; btns.forEach(b=>{ if(b.isConnected) b.disabled = false; }); }
+  }
+  $('#myNameSave').addEventListener('click', ()=>mySave(false));
+  $('#myContactSave').addEventListener('click', ()=>mySave(false));
+  $('#myDone').addEventListener('click', ()=>mySave(true));
+  $('#myName').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); mySave(false); } });
   document.querySelectorAll('#modal input[name="actAs"]').forEach(r=>r.addEventListener('change', ()=>{
     ACTING.set(r.value);
     // Another role sees another part of the tour: start afresh from the server.
@@ -6409,8 +6430,9 @@ const NOTE_KINDS = {
 const noteOn = () => NOTE_ON && !SHARE_KEY && !REIMB_KEY && signedInHere() && !!ME;
 const noteSeenKey = () => 'tbs_note_seen_' + ((ME && ME.email) || '') + (VIEW_AS.get() ? '_va' : '');
 function noteSeen(){ try{ return new Set(JSON.parse(localStorage.getItem(noteSeenKey())||'[]')); }catch(e){ return new Set(); } }
-function noteMarkSeen(){ try{ localStorage.setItem(noteSeenKey(), JSON.stringify(NOTES.items.map(n=>n.key))); }catch(e){} }
-function noteNew(){ const s = noteSeen(); return NOTES.items.filter(n=>!s.has(n.key)); }
+function noteMarkSeen(){ try{ localStorage.setItem(noteSeenKey(), JSON.stringify(NOTES.items.map(n=>n.key).concat(sentRenameKeys()))); }catch(e){} }
+// b519: an active "You sent stock to …" whose receiver, courier or watcher changed their name is new too.
+function noteNew(){ const s = noteSeen(); return NOTES.items.filter(n=>!s.has(n.key)).concat(sentRenameKeys().filter(k=>!s.has(k)).map(k=>({key:k}))); }
 function bellDraw(){
   const sb = $('#supBtn'); if(sb) sb.style.display = supportOn() ? '' : 'none';   // b455
   /* b515 (Gita, 20 Dec 10:51 PM IST: "Add a + (and have it mean add to do) at the top next the lifesaver and my build
@@ -6641,6 +6663,16 @@ function reqsDelegated(){
    watches the batch can Delegate it to anyone who uses the app, and chooses whether it stays in their own Active.
    Who watches it is the batch's monitor (from the server); before any delegation, the sender. Practice first. */
 const SHIPDEL_ON = true;   // b515: live (Gita, 20 Dec 10:53 PM IST)
+/* b519 (Gita, 21 Dec: "notifies anyone who has a notification currently active with my name on. I.e. You sent 4 books
+   where Mouli S is the receiver - they have changed their name to Syamasundari."): the names changed in the last 30
+   days (STATE.renames) that an active "You sent stock to …" names, said under it and marked New until the bell is
+   opened. (The server marks its own requests and To Do items the same way.) */
+const rnFoldC = t => ' ' + fold(t).replace(/[^a-z0-9]+/g,' ').trim() + ' ';
+function renamesIn(texts, since){
+  const hay = rnFoldC(texts.filter(Boolean).join(' | ')), meN = String((ME && ME.name) || '');
+  return ((STATE && STATE.renames) || []).filter(r=>r && r.t && r.f && r.t !== meN && (since||0) <= (Number(r.at)||0) && hay.includes(rnFoldC(r.t)));
+}
+function sentRenameKeys(){ try{ return sentByMe().filter(x=>x.rnKey).map(x=>x.rnKey); }catch(e){ return []; } }
 const shipWatchers = x => x.monitor && Array.isArray(x.monitor.ids) ? x.monitor.ids : [String(x.sentById||'').toLowerCase()];
 function sentByMe(){
   const me = String((ME && ME.email) || '').toLowerCase(); if(!me || !STATE) return [];
@@ -6660,11 +6692,15 @@ function sentByMe(){
     const byMe = m ? (m.notes||[]).slice().reverse().find(t=>t && t.toId===me) : null;   // who handed it to me, and their note
     const base = { id:x.shipId, done, deleg, at: new Date((done && x.arrivedAt) || x.createdAt || 0).getTime() || 0 };
     if(!done && watching && SHIPDEL_ON){
+      const rn = renamesIn([who, x.carrier, mineSent ? '' : x.sentBy, byMe && byMe.by].concat(others.map(nm)), new Date(x.createdAt || 0).getTime() || 0);
+      const rnSaid = rn.map(r=>r.f + ' has changed their name to ' + r.t + '.');
+      if(rn.length) base.rnKey = 'shipmon:' + x.shipId + ':rn' + Math.max(...rn.map(r=>Number(r.at)||0));
+      const rnNew = !!base.rnKey && (NOTES.fresh ? NOTES.fresh.has(base.rnKey) : !noteSeen().has(base.rnKey));
       const lines = Object.keys(x.manifest||{}).filter(b=>Number(x.manifest[b])>0).map(b=>((bookById(b)||{}).name || 'a title') + ' × ' + x.manifest[b]);
       if(!mineSent && x.sentBy) lines.push('Sent by ' + x.sentBy);
       if(byMe && byMe.by) lines.push('Delegated by ' + byMe.by + (byMe.note ? ': “' + byMe.note + '”' : ''));
       if(others.length) lines.push('Also watching: ' + others.map(nm).join(', '));
-      base.html = `<details class="nt-grp nt-req nt-sent" data-key="shipmon:${esc(x.shipId)}"><summary><span class="nt-ic" aria-hidden="true">🚚</span><span class="nt-main"><span class="nt-text">${esc(sentence)}</span>
+      base.html = `<details class="nt-grp nt-req nt-sent${rnNew?' nt-new':''}" data-key="shipmon:${esc(x.shipId)}"><summary><span class="nt-ic" aria-hidden="true">🚚</span><span class="nt-main"><span class="nt-text">${rnNew?'<span class="nt-dot">New</span> ':''}${esc(sentence)}${rnSaid.length ? ' ' + esc(rnSaid.join(' ')) : ''}</span>
         <span class="nt-meta">${esc(meta)}</span></span></summary>
         <div class="nt-sub">${lines.map(l=>`<div class="nt-li">${esc(l)}</div>`).join('')}
           <div class="nt-acts"><button type="button" class="btn btn-ghost btn-xs" data-act="shipdel" data-id="${esc(x.shipId)}">Delegate</button></div></div></details>`;
@@ -6721,7 +6757,7 @@ function bellBodyDraw(){
   const loading = !NOTES.at && !NOTES.err;
   body.innerHTML = (NOTES.err ? `<div class="err">${esc(NOTES.err)}</div>` : '') + (loading ? '<div class="hint sp-loading"><span class="spin-d"></span> Looking…</div>' :
     (alerts.length || (NOTES.lowOff||[]).length ? sec('Stock alerts', alerts.length, lowTabsHTML(alerts, fresh), '', alerts.some(n=>fresh.has(n.key))) : '')
-    + sec('Requests for you', stockRq.length + sentByMe().filter(x=>!x.done && !x.deleg).length, reqTabsHTML(stockRq, fresh, 'req'), '', stockRq.some(n=>fresh.has(n.key)))
+    + sec('Requests for you', stockRq.length + sentByMe().filter(x=>!x.done && !x.deleg).length, reqTabsHTML(stockRq, fresh, 'req'), '', stockRq.some(n=>fresh.has(n.key)) || sentRenameKeys().some(k=>fresh.has(k)))
     + (supportOn() || helpRq.length ? sec('Help', helpRq.length, reqTabsHTML(helpRq, fresh, 'help'), '', helpRq.some(n=>fresh.has(n.key))) : '')
     + ((appUpOn() && isUniv()) || upgRq.length ? sec('App Upgrades', upgRq.length, reqTabsHTML(upgRq, fresh, 'upg'), '', upgRq.some(n=>fresh.has(n.key))) : '')
     + sec('On your To Do', todo.length, noteTodoHTML(todo, fresh), 'Your To Do is clear.', todo.some(n=>fresh.has(n.key)),
