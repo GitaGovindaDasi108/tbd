@@ -4558,6 +4558,9 @@ function crumbLink(label, attrs, sib, on){
 function crumbNext(attrs, opts){ return `<span class="crumb-pick"><select class="crumb-sel" ${attrs}>${opts}</select></span>`; }
 const CRUMB_SEP = `<span class="crumb-sep">›</span>`;
 function regionById(id){ return regionsList().find(r=>r.regionId===id)||null; }
+/* b530 (Gita, 21 Dec 10:30 PM IST: "Global level should be attached to everywhere"): a region of this season, or Global
+   Level (or another season's region) when a batch, a move or a person names it from a season's page. */
+function anyRegion(id){ return regionById(id) || (STATE.allRegions||[]).find(r=>r.regionId===id) || null; }
 function isWarehouseLoc(loc){ return regionsList().some(r=>r.whLoc===loc); }
 function regionOfLoc(loc){
   if(loc===SEASON) return '';
@@ -5240,6 +5243,8 @@ function invQty(loc,bookId){ idx(); const v=_invIdx[loc+'||'+bookId]; return v==
 function holdersOf(regionId){
   return (STATE.holders||[]).filter(h=>h.regionId===(regionId||CUR_REGION));
 }
+// b530: a region's devotee storage, Global Level's too when seen from a season's page.
+function holdersAny(regionId){ const own = holdersOf(regionId); return own.length || regionById(regionId) ? own : (STATE.allHolders||[]).filter(h=>h.regionId===regionId); }
 function holderById(id){ return (STATE.holders||[]).find(h=>h.holderId===id)||null; }
 function isHolderLoc(loc){ return !!holderById(loc); }
 /** Shipments still on their way to a region. */
@@ -6943,7 +6948,7 @@ function sentByMe(){
   // b524: and the batches outside this season (sent to Global Level, say), which the season's lists do not hold.
   return (STATE.shipments||[]).concat(BN5_ON ? (STATE.sentShips||[]) : []).filter(x=>x && (shipWatchers(x).includes(me) || String(x.sentById||'').toLowerCase()===me
       || (x.monitor && (x.monitor.passed||[]).includes(me)))).map(x=>{
-    const to = x.toLoc || (regionById(x.toRegion)||{}).whLoc || '', who = ctShown(x.receiver, x.receiverPhone) || locName(to) || 'the receiver', k = n(x);
+    const to = x.toLoc || (anyRegion(x.toRegion)||{}).whLoc || '', who = ctShown(x.receiver, x.receiverPhone) || locName(to) || 'the receiver', k = n(x);
     const done = x.status==='ARRIVED', m = x.monitor || null, watching = shipWatchers(x).includes(me);
     const mineSent = String(x.sentById||'').toLowerCase()===me;
     const nm = e => (m && m.names && m.names[e]) || 'someone';
@@ -16540,7 +16545,7 @@ function reconSentHTML(loc){
   const ships = {}; (STATE.shipments||[]).forEach(x=>{ ships[x.shipId] = x; });
   const by = {};
   moves.forEach(m=>{
-    const sh = ships[m.toLoc], to = sh ? (sh.toLoc || (regionById(sh.toRegion)||{}).whLoc || '') : m.toLoc;
+    const sh = ships[m.toLoc], to = sh ? (sh.toLoc || (anyRegion(sh.toRegion)||{}).whLoc || '') : m.toLoc;
     const k = to + '|' + (sh ? (sh.status==='ARRIVED' ? 'arrived' : 'transit') : 'arrived');
     const g = by[k] = by[k] || {to, state: k.split('|')[1], n:0, big:0, aotm:0, other:0, at:''};
     const q = Number(m.qty)||0; g.n += q; g[catOfBook(bookById(m.bookId)||{id:m.bookId})] += q;
@@ -32215,9 +32220,9 @@ function shipPartCardHTML(x, incoming, readOnly, p){
 /* Where a batch lands when all of it has come: the place it was aimed at, or
    the region's warehouse. */
 function shipLandsAt(x){
-  const reg = regionById(x.toRegion);
+  const reg = anyRegion(x.toRegion);
   const ok = x.toLoc && (x.toLoc===(reg||{}).whLoc || eventsOfRegion(x.toRegion).some(e=>e.eventId===x.toLoc && !e.closedAt)
-    || holdersOf(x.toRegion).some(h=>h.holderId===x.toLoc));   // b425: a Return Journey batch to a sub-warehouse
+    || holdersAny(x.toRegion).some(h=>h.holderId===x.toLoc));   // b425: a Return Journey batch to a sub-warehouse
   return ok ? x.toLoc : (reg||{}).whLoc;
 }
 /* Carriers of one shipment (b345, practice first; Gita, 3 Dec: 44 books to
@@ -32455,8 +32460,7 @@ function reshipBack(x){
   // Where its books came off: the moves into the batch, newest first, as the server puts them back.
   // b530 (Gita, 21 Dec 10:24 PM IST: "The origin should remain the same"): a batch from Global Level (or another season)
   // still names its warehouse when edited from a season's page, where that region is not in the season's own list.
-  const id = x.shipId, back = {}, from = regionById(x.fromRegion) || (STATE.regions||[]).find(r=>r.regionId===x.fromRegion)
-    || (STATE.allRegions||[]).find(r=>r.regionId===x.fromRegion);
+  const id = x.shipId, back = {}, from = anyRegion(x.fromRegion);
   const wh = (from && from.whLoc) || (x.fromRegion===HQ_REGION ? HQ_WH : '');
   const moves = (STATE.stockMoves||[]).filter(m=>m.kind==='TRANSFER' && m.toLoc===id && m.fromLoc).slice().sort((a,b)=>String(b.ts).localeCompare(String(a.ts)));
   const ids = new Set(Object.keys(x.manifest||{}).concat(moves.map(m=>m.bookId)));
@@ -33076,10 +33080,10 @@ function transitReportModal(){
 function shipReceiveModal(id, fromPanel){
   const x = (STATE.shipments||[]).find(v=>v.shipId===id);
   if(!x) return;
-  const reg = regionById(x.toRegion);
+  const reg = anyRegion(x.toRegion);
   const dests = [{id:(reg||{}).whLoc, name:(reg||{}).name+' — Warehouse'}]
     .concat(eventsOfRegion(x.toRegion).filter(e=>!e.closedAt).map(e=>({id:e.eventId, name:e.name})))
-    .concat(holdersOf(x.toRegion).map(h=>({id:h.holderId, name:h.name+' (devotee storage)'})));
+    .concat(holdersAny(x.toRegion).map(h=>({id:h.holderId, name:h.name+' (devotee storage)'})));
   // Where it was meant to land, if that was said when it was sent.
   const aim = dests.some(d=>d.id===x.toLoc) ? x.toLoc : (reg||{}).whLoc;
   const books = shipBooks(x);
@@ -35971,7 +35975,7 @@ document.addEventListener('click',e=>{
   if(a==='streqdel'){ const n = noteByKey(t.dataset.key); if(n) supportPass(n, p=>post({action:'stockRequestSet', id:n.id, status:'delegated', toPerson:p.email, by:myName()||meLabel(), opId:newOpId()})); return; }
   if(a==='shipdel'){   // b505: hand on watching a batch you sent
     const x = (STATE.shipments||[]).find(s=>s.shipId===t.dataset.id); if(!x) return;
-    const who = ctShown(x.receiver, x.receiverPhone) || locName(x.toLoc || (regionById(x.toRegion)||{}).whLoc || '') || 'the receiver';
+    const who = ctShown(x.receiver, x.receiverPhone) || locName(x.toLoc || (anyRegion(x.toRegion)||{}).whLoc || '') || 'the receiver';
     supportPass({title:'Delegate these books', text:'Books on the way to ' + who + '. The person you choose watches them until they are received.'},
       async (p, note, keep)=>{ await post({action:'shipDelegate', shipId:x.shipId, toPerson:p.email, note, keep, opId:newOpId()}); await pull().catch(()=>{}); bellBodyDraw(); }, true);
     return; }
