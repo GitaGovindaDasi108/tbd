@@ -690,6 +690,8 @@ button.sc-transit:hover{color:#1F4F86}
 /* The ordering arrows, kept quiet — another component also styles .pt-row. */
 .pt-row .pt-move{cursor:pointer;font-size:9px;color:var(--muted);font-weight:400;padding:0 1px;user-select:none}
 .pt-row .pt-move:hover{color:var(--plum)}
+.pt-row .pt-grip{min-width:30px;min-height:34px;margin:-7px -6px -7px -6px;font-size:16px}
+.pt-gblk.ro-lift,.pt-row.ro-lift{background:var(--paper)}
 .pt-row .pt-lbl{display:flex;align-items:center;gap:9px;flex:1;min-width:0;cursor:pointer}
 /* Digital Payments in the list of payment types (b284): its heading, and its types indented. */
 .pt-row.pt-head{font-weight:700;font-size:12px;letter-spacing:.3px;text-transform:uppercase;color:var(--plum);cursor:default}
@@ -1429,6 +1431,9 @@ html.bn4 .cost-amt-row > input{flex:1 1 auto;min-width:0}
 .sec-row{display:grid;grid-template-columns:auto minmax(0,1fr) 34px 30px;gap:6px;align-items:center;margin:5px 0}
 .sec-row input[type=text]{min-width:0;width:100%;box-sizing:border-box}
 .sec-mv{display:flex;gap:2px}
+.sec-row.sec-dr{grid-template-columns:auto auto minmax(0,1fr) 34px 30px}
+.sec-row.sec-dr .ro-grip{margin:-8px -6px -8px -10px}
+.ro-lift:not(.ro-row){position:relative;z-index:20;box-shadow:0 8px 20px rgba(0,0,0,.18);background:var(--paper);border-radius:9px;opacity:.97;pointer-events:none}
 .sec-sw{width:34px;height:30px;padding:0;border:1px solid var(--line);border-radius:6px;background:none}
 span.sec-sw{border:0}
 .sec-bk{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:4px 0}
@@ -2108,6 +2113,10 @@ span.sec-sw{border:0}
   display:inline-flex;align-items:center;justify-content:center;padding:0 5px}
 .todo-tab.on .todo-n{box-shadow:0 0 0 2px #fff}
 .todo-tab:not(.on){opacity:.7}
+/* b532: To Do's Show ▾ (a small filter button and its list of ticks, like the Sales Log's). */
+.td-show .td-pop{right:auto;left:0;min-width:220px}
+.td-row .todo-n{margin-left:auto}
+.td-row[hidden]{display:none}
 .todo-show{font-size:10.5px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--muted);align-self:center;margin-right:2px}
 .todo-h{font-size:11px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--tc);margin:10px 0 4px}
 .tt-pending{--tc:#C0392B} .tt-pre{--tc:#2F6FB5} .tt-change{--tc:#B7841C} .tt-counts{--tc:#7A4FA0}
@@ -2755,6 +2764,13 @@ input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-
 .sign-fix{display:inline-flex;align-items:center;justify-content:center;cursor:default}   /* b490: Add Stock only adds */
 .bulk-row .d-set{width:calc(50% - 3px);display:inline-block;border-style:dashed}
 .bulk-row input.dim{opacity:.35;background:var(--paper2)}
+/* b532: standard boxes, one line a title (box-based entry). */
+.bulk-head.three,.bulk-row.three{grid-template-columns:1fr 148px 58px}
+.bx-stdt{margin-bottom:6px}
+.xf-tbl .xf-in{max-width:none;padding:8px 4px}
+.xf-tbl .bulk-sec.xf-shelf{color:var(--plum);font-size:10.5px}
+.bx-pern{font-family:'Inter',system-ui,sans-serif;font-size:11px;color:var(--muted);font-weight:600;margin-top:2px}
+.bx-stdh{margin-top:10px}
 .bulk-sec{font-size:10px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);
   padding:10px 2px 4px;border-bottom:1px solid var(--line)}
 .bulk-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;
@@ -3162,6 +3178,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   .inv-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
   main{padding:12px 12px 60px}
   .bulk-head,.bulk-row{grid-template-columns:1fr 42px 104px 54px;gap:6px}
+  .bulk-head.three,.bulk-row.three{grid-template-columns:1fr 104px 54px}
   .bulk-head{font-size:9px;letter-spacing:.2px}
   /* b488 (Gita, 19 Dec: "Shrink it"): the four-column headings (Subtract Stock's "CURRENT") fit their columns. */
   .bulk-head:not(.five){font-size:8.5px;letter-spacing:0}
@@ -3477,7 +3494,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b531</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b532</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -9431,13 +9448,16 @@ function boxArrangeModal(){
     return (c.textContent || boxKey(k)).replace(/[▾▸⇅📋✎⇄＋+]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60) || boxKey(k); };
   const lists = flows.map(f=>({f, keys:boxOrdered(f, flowItems(f)).filter(k=>!k.classList.contains('log-col') || !flowItems(f).some(x=>boxKey(x)==='inventory')).map(k=>({key:boxKey(k), nm:name(k)})).filter(x=>x.key), log:flowItems(f).some(k=>k.classList.contains('log-col'))}));
   const draw = () => {
-    $('#baBody').innerHTML = lists.map((l, li)=>`${lists.length > 1 ? `<div class="cash-sub">Part ${li + 1}</div>` : ''}<div class="ba-list">${l.keys.map((x, i)=>`<div class="ba-row">
-        <span class="ba-n">${i + 1}</span><span class="ba-nm">${esc(x.nm)}${x.key==='inventory' && l.log ? ' <span class="muted-note">(with the Sales Log)</span>' : ''}</span>
+    $('#baBody').innerHTML = lists.map((l, li)=>`${lists.length > 1 ? `<div class="cash-sub">Part ${li + 1}</div>` : ''}<div class="ba-list" data-li="${li}">${l.keys.map((x, i)=>`<div class="ba-row" data-id="${i}">
+        ${BN8_ON ? '<span class="ro-grip" title="Drag to move">⠿</span>' : ''}<span class="ba-n">${i + 1}</span><span class="ba-nm">${esc(x.nm)}${x.key==='inventory' && l.log ? ' <span class="muted-note">(with the Sales Log)</span>' : ''}</span>
         <button type="button" class="btn btn-ghost btn-xs" data-ba="${li}:${i}:-1" ${i ? '' : 'disabled'} aria-label="Move up">↑</button>
         <button type="button" class="btn btn-ghost btn-xs" data-ba="${li}:${i}:1" ${i < l.keys.length - 1 ? '' : 'disabled'} aria-label="Move down">↓</button></div>`).join('')}</div>`).join('');
+    // b532 (Gita: "Anytime we add an arrange setting, it should be a drag and drop protocol"): drag a box by ⠿.
+    if(BN8_ON) document.querySelectorAll('#baBody .ba-list').forEach(el=>makeSortable(el, order=>{
+      const l = lists[+el.dataset.li], o = order.map(i=>l.keys[+i]).filter(Boolean); if(o.length===l.keys.length) l.keys = o; draw(); }, 'ba-row'));
   };
   openModal(`${mHead('Arrange Boxes')}<div class="m-body">
-      <div class="hint">The boxes on this page, top to bottom. Move one with ↑ ↓. Only your own screen changes, and it stays this way for this kind of page until you change it.</div>
+      <div class="hint">The boxes on this page, top to bottom. ${BN8_ON ? 'Drag one by ⠿, or use ↑ ↓.' : 'Move one with ↑ ↓.'} Only your own screen changes, and it stays this way for this kind of page until you change it.</div>
       <div id="baBody"></div><div class="err" id="modalErr"></div></div>
     <div class="m-foot"><button class="btn btn-ghost" id="baReset">Original order</button><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-plum" id="baSave">Save</button></div>`, true);
   draw();
@@ -9472,8 +9492,11 @@ function foldRows0(){
   const wide = innerWidth > 900;          // phones: one panel per line (CSS)
   document.querySelectorAll('.flow').forEach(flow=>{
     const items = boxOrdered(flow, flowItems(flow));
-    const alone = k => k.hasAttribute('data-full') || k.classList.contains('folded') ||
-      !!k.querySelector(':scope > .panel.folded');
+    /* b532 (Gita, 21 Dec Build Note: "The to do should never be full width"): the To Do keeps half the page, folded or
+       alone too; the boxes after it fill the other side. */
+    const isTodo = k => BN8_ON && BOX_TODO.includes(boxKey(k));
+    const alone = k => !isTodo(k) && (k.hasAttribute('data-full') || k.classList.contains('folded') ||
+      !!k.querySelector(':scope > .panel.folded'));
     const set = (k, cls) => { k.classList.remove('f-full','f-half','f-half2','f-inv','f-log'); k.classList.add(cls); };
     const place = (k, col, row) => { k.style.gridColumn = col; k.style.gridRow = row; };
     // What stretches: the panel itself, or the sales log's panel inside its column.
@@ -9492,7 +9515,7 @@ function foldRows0(){
         set(k, 'f-full');
       }else if(waiting && BN7_ON && k.dataset.fold==='inventory' && items[i+1] && items[i+1].classList.contains('log-col')){
         // b531: a box moved above the shelf goes across the page, so the shelf still has the log beside it.
-        set(waiting, 'f-full'); waiting = k;
+        set(waiting, isTodo(waiting) ? 'f-half' : 'f-full'); waiting = k;
       }else if(waiting){
         // The shelf keeps its wider share beside the sales log, as it always had.
         const shelfAndLog = waiting.dataset.fold==='inventory' && k.classList.contains('log-col');
@@ -9501,7 +9524,7 @@ function foldRows0(){
         waiting = null;
       }else waiting = k;
     });
-    if(waiting) set(waiting, 'f-full');
+    if(waiting) set(waiting, isTodo(waiting) ? 'f-half' : 'f-full');
     // Nothing showing in it (a season has no shelf): no gap left behind either.
     flow.classList.toggle('empty', !items.length);
     if(!items.length) return;
@@ -13039,12 +13062,15 @@ function renderTodo(lists){
     document.querySelectorAll('#todoPanel .todo-pane').forEach(p=>{ p.style.display = 'none'; });
     return 1;
   }
-  $('#todoTabs').innerHTML = '<span class="todo-show">Show</span>' + live.map(x=>`<button type="button" class="todo-tab tt-${x.key}${TODO.off[x.key]?'':' on'}"
+  if(BN8_ON) $('#todoTabs').innerHTML = todoShowHTML('todo', live.map(x=>({key:x.key, label:x.label, n:all[x.key].length})), TODO.off);
+  else $('#todoTabs').innerHTML = '<span class="todo-show">Show</span>' + live.map(x=>`<button type="button" class="todo-tab tt-${x.key}${TODO.off[x.key]?'':' on'}"
       aria-pressed="${!TODO.off[x.key]}" data-act="todofilter" data-tab="${x.key}">${esc(x.label)} <span class="todo-n">${all[x.key].length}</span></button>`).join('');
   $('#todoSort').innerHTML = '';
   $('#todoRep').innerHTML = `<button class="btn btn-gold btn-sm sec-rep" data-act="todoreport" title="Copy for WhatsApp">📋</button>`;
   const shown = live.filter(x=>!TODO.off[x.key]);
   const heads = shown.length > 1;
+  if(BN8_ON){ const sc = document.querySelector('#todoPanel .todo-scroll');
+    if(sc) tdAZ(TODO_TABS).forEach(x=>{ const p = sc.querySelector(`:scope > .todo-pane[data-tab="${x.key}"]`); if(p) sc.appendChild(p); }); }
   document.querySelectorAll('#todoPanel .todo-pane').forEach(p=>{
     const on = shown.some(x=>x.key===p.dataset.tab);
     p.style.display = on ? '' : 'none';
@@ -13060,7 +13086,8 @@ function renderTodo(lists){
   if(on('counts')) renderMismatches(newestFirst(counts));
   if(on('pexp')) $('#pexpList').innerHTML = newestFirst(all.pexp).map(pendExpItemHTML).join('');
   if(on('mine')) $('#mineList').innerHTML = all.mine.map(myTodoItemHTML).join('');
-  if(!shown.length) $('#todoSort').innerHTML = '<span class="muted-note">Everything is hidden — tap a kind above to show it.</span>';
+  if(!shown.length) $('#todoSort').innerHTML = BN8_ON ? '<span class="muted-note">Everything is hidden. Tick a kind under Show.</span>' : '<span class="muted-note">Everything is hidden — tap a kind above to show it.</span>';
+  if(BN8_ON) tdPopFit();
   return 1;
 }
 /* ---- My To Dos (b387, practice) ----
@@ -13151,6 +13178,26 @@ const HQTODO_KINDS = [
   {key:'transit', label:'Books in Transit', title:'BOOKS IN TRANSIT'},
   {key:'req',     label:'Stock Requests',   title:'STOCK REQUESTS WAITING'}
 ];
+/* b532 (Gita, 21 Dec Build Note: "To do needs a lower profile sort function. Just have it say, \"Show\" and then have a
+   dropdown with checkboxes. Put what you can see in alphabetical order."): one small Show ▾ button; its list ticks each
+   kind on or off, A to Z with its count, and the kinds below follow the same A to Z order. Practice first. */
+let TD_POP = '';   // which To Do's Show list is open: 'todo' or 'hq'
+const tdAZ = list => list.slice().sort((a, b)=>String(a.label).localeCompare(String(b.label)));
+function todoShowHTML(which, kinds, off){
+  const hid = kinds.filter(x=>off[x.key]).length;
+  return `<span class="log-filter-wrap td-show"><button type="button" class="flt-btn${hid ? ' on' : ''}" data-act="tdshow" data-w="${which}" aria-expanded="${TD_POP===which}">Show${hid ? ' (' + (kinds.length - hid) + ' of ' + kinds.length + ')' : ''} ▾</button>
+    <div class="log-filter td-pop" data-tdpop="${which}" ${TD_POP===which ? '' : 'hidden'}>${tdAZ(kinds).map(x=>`<label class="lf-row td-row tt-${esc(x.key)}"${x.hidden ? ' hidden' : ''}>
+      <input type="checkbox" data-tdk="${esc(x.key)}" data-tdw="${which}" ${off[x.key] ? '' : 'checked'}> <span>${esc(x.label)}</span> <b class="todo-n">${x.n}</b></label>`).join('')}</div></span>`;
+}
+function tdPopFit(){
+  document.querySelectorAll('.td-lf-open').forEach(x=>x.classList.remove('lf-open', 'td-lf-open'));
+  const p = document.querySelector('[data-tdpop]:not([hidden])'); if(!p) return;
+  const sec = p.closest('section, .panel'); if(sec) sec.classList.add('lf-open', 'td-lf-open');
+  const r = p.parentElement.getBoundingClientRect(), below = innerHeight - r.bottom - 18, above = r.top - 18;
+  const up = below < 200 && above > below;
+  p.classList.toggle('lf-up', up);
+  p.style.setProperty('--lf-room', Math.max(140, Math.floor(up ? above : below)) + 'px');
+}
 let HQTODO = { off:{} };
 try{ const v = JSON.parse(localStorage.getItem('tbs_hqtodo')||'{}'); if(v && v.off) HQTODO.off = v.off; }catch(e){}
 let HQTODO_DATA = null, HQTODO_EV = {};
@@ -13269,6 +13316,8 @@ function renderHqMine(){
   const box = $('#hqMine'), tab = document.querySelector('#hqTodoBody .todo-tab.tt-mine'), mine = hqMine();
   if(!box) return;
   if(tab){ tab.hidden = !mine.length; const n = tab.querySelector('.todo-n'); if(n) n.textContent = mine.length; }
+  const tr = document.querySelector('#hqTodoBody .td-row.tt-mine');   // b532: its line in Show ▾
+  if(tr){ tr.hidden = !mine.length; const n = tr.querySelector('.todo-n'); if(n) n.textContent = mine.length; }
   box.innerHTML = mine.length && !HQTODO.off.mine ? `<div class="todo-h">My To Dos</div>${mine.map(myTodoItemHTML).join('')}` : '';
   const none = document.querySelector('#hqTodoBody .htd-none'); if(none) none.hidden = !!mine.length;
 }
@@ -13278,15 +13327,19 @@ function renderHqTodo(ev){
   const D = HQTODO_DATA = hqTodoGather(ev);
   const live = HQTODO_KINDS.filter(x=>D.out[x.key].length);
   const mineTab = HQ_MYTODO_ON && mayMyTodo() ? `<button type="button" class="todo-tab tt-mine${HQTODO.off.mine?'':' on'}" aria-pressed="${!HQTODO.off.mine}" data-act="hqtodofilter" data-tab="mine"${hqMine().length ? '' : ' hidden'}>My To Dos <span class="todo-n">${hqMine().length}</span></button>` : '';
-  if(!live.length){ body.innerHTML = (mineTab ? `<div class="todo-tabs"><span class="todo-show">Show</span>${mineTab}</div><div class="htd-sec k-mine" id="hqMine"></div>` : '') + '<div class="htd-empty htd-none">Nothing waiting anywhere. 🙏</div>'; renderHqMine(); return; }
   const total = (k, list) => list.reduce((t,x)=>t+hqTodoCount(k,x),0);
-  let h = '<div class="todo-tabs"><span class="todo-show">Show</span>' + mineTab + live.map(x=>`<button type="button" class="todo-tab tt-${x.key}${HQTODO.off[x.key]?'':' on'}"
+  // b532: Show ▾ with ticks, A to Z (practice).
+  const mineK = mineTab ? [{key:'mine', label:'My To Dos', n:hqMine().length, hidden:!hqMine().length}] : [];
+  const showRow = () => `<div class="todo-tabs">${todoShowHTML('hq', mineK.concat(live.map(x=>({key:x.key, label:x.label, n:total(x.key, D.out[x.key])}))), HQTODO.off)}</div>`;
+  if(!live.length){ body.innerHTML = (mineTab ? (BN8_ON ? showRow() : `<div class="todo-tabs"><span class="todo-show">Show</span>${mineTab}</div>`) + `<div class="htd-sec k-mine" id="hqMine"></div>` : '') + '<div class="htd-empty htd-none">Nothing waiting anywhere. 🙏</div>'; renderHqMine(); if(BN8_ON) tdPopFit(); return; }
+  let h = BN8_ON ? showRow() : '<div class="todo-tabs"><span class="todo-show">Show</span>' + mineTab + live.map(x=>`<button type="button" class="todo-tab tt-${x.key}${HQTODO.off[x.key]?'':' on'}"
       aria-pressed="${!HQTODO.off[x.key]}" data-act="hqtodofilter" data-tab="${x.key}">${esc(x.label)} <span class="todo-n">${total(x.key, D.out[x.key])}</span></button>`).join('') + '</div>';
   const shown = live.filter(x=>!HQTODO.off[x.key]);
-  if(mineTab) h += '<div class="htd-sec k-mine" id="hqMine"></div>';
-  if(!shown.length && !(hqMine().length && !HQTODO.off.mine)) h += '<div class="htd-empty">Everything is hidden — tap a kind above to show it.</div>';
-  shown.forEach(kind=>{
+  if(mineTab && !BN8_ON) h += '<div class="htd-sec k-mine" id="hqMine"></div>';
+  if(!shown.length && !(hqMine().length && !HQTODO.off.mine)) h += BN8_ON ? '<div class="htd-empty">Everything is hidden. Tick a kind under Show.</div>' : '<div class="htd-empty">Everything is hidden — tap a kind above to show it.</div>';
+  (BN8_ON ? tdAZ(mineK.concat(shown)) : shown).forEach(kind=>{
     const k = kind.key;
+    if(k==='mine'){ h += '<div class="htd-sec k-mine" id="hqMine"></div>'; return; }
     h += `<div class="htd-sec k-${k}"><div class="todo-h">${esc(kind.label)}</div>`;
     D.groups[k].forEach(gr=>{
       const p = gr.p, n = total(k, gr.items);
@@ -13303,6 +13356,7 @@ function renderHqTodo(ev){
   });
   body.innerHTML = h;
   renderHqMine();
+  if(BN8_ON) tdPopFit();
 }
 function hqTodoReport(){
   const D = HQTODO_DATA; if(!D){ toast('Nothing waiting anywhere.'); return; }
@@ -24123,17 +24177,19 @@ function qrOrderModal(){
   const where = scope===SEASON ? 'the whole tour' : ((currentRegion()||{}).name || 'this region');
   function draw(){
     $('#qroList').innerHTML = list.map((q,i)=>`
-      <div class="qro-row">
+      <div class="qro-row" data-id="${i}">${BN8_ON ? '<span class="ro-grip" title="Drag to move">⠿</span>' : ''}
         <img class="qr-thumb" src="${esc(q.src)}" alt="">
         <div class="qro-name">${esc(q.label)}</div>
         <button type="button" class="btn btn-ghost btn-xs qro-mv" data-mv="-1" data-i="${i}" ${i===0?'disabled':''} aria-label="Move up">↑</button>
         <button type="button" class="btn btn-ghost btn-xs qro-mv" data-mv="1" data-i="${i}" ${i===list.length-1?'disabled':''} aria-label="Move down">↓</button>
       </div>`).join('');
+    // b532: drag a code by ⠿ too.
+    if(BN8_ON) makeSortable($('#qroList'), order=>{ const o = order.map(i=>list[+i]).filter(Boolean); if(o.length===list.length) list = o; draw(); }, 'qro-row');
   }
   openModal(`
     ${mHead('Change Order of QR Codes')}
     <div class="m-body">
-      <div class="hint">Move each code up or down. This is the order everyone sees on ${esc(where)}'s pages.</div>
+      <div class="hint">${BN8_ON ? 'Drag a code by ⠿, or use ↑ ↓.' : 'Move each code up or down.'} This is the order everyone sees on ${esc(where)}'s pages.</div>
       <div id="qroList"></div>
       <div class="err" id="modalErr"></div>
     </div>
@@ -27999,11 +28055,13 @@ function sectionsModal(){
     <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" id="secSave">Save</button></div>`, true);
   const read = () => document.querySelectorAll('#secList [data-sn]').forEach(i=>{ const x = list[Number(i.dataset.sn)]; if(x) x.name = i.value; });
   const draw = () => {
-    $('#secList').innerHTML = list.map((x,i)=>`<div class="sec-row">
+    $('#secList').innerHTML = list.map((x,i)=>`<div class="sec-row${BN8_ON ? ' sec-dr' : ''}" data-id="${i}">${BN8_ON ? '<span class="ro-grip" title="Drag to move">⠿</span>' : ''}
         <span class="sec-mv"><button type="button" class="btn btn-ghost btn-xs" data-sup="${i}" ${i?'':'disabled'} title="Move up">▲</button><button type="button" class="btn btn-ghost btn-xs" data-sdn="${i}" ${i<list.length-1?'':'disabled'} title="Move down">▼</button></span>
         <input type="text" maxlength="40" data-sn="${i}" value="${esc(x.name)}" aria-label="Section name">
         ${builtIn(x.id) ? '<span class="sec-sw"></span>' : `<input type="color" class="sec-sw" data-sc="${i}" value="${esc(x.color || SEC_PALETTE[0])}" title="Colour of its card">`}
         ${builtIn(x.id) ? '<span class="sec-x"></span>' : `<button type="button" class="btn btn-ghost btn-xs sec-x" data-sdel="${i}" title="Take this section away">✕</button>`}</div>`).join('');
+    // b532 (Gita: "Anytime we add an arrange setting, it should be a drag and drop protocol"): drag a section by ⠿.
+    if(BN8_ON) makeSortable($('#secList'), order=>{ read(); const o = order.map(i=>list[+i]).filter(Boolean); if(o.length===list.length) list.splice(0, list.length, ...o); draw(); }, 'sec-row');
     const opts = cur => list.map(x=>`<option value="${esc(x.id)}" ${x.id===cur?'selected':''}>${esc(x.name || '(no name)')}</option>`).join('');
     $('#secBooks').innerHTML = books.map(b=>{ const cur = moved[b.id] || catOfBook(b);
       return `<div class="sec-bk"><span class="sec-bt">${bookTitleHTML(b)}</span><select data-sb="${esc(b.id)}" aria-label="Section">${opts(list.some(x=>x.id===cur) ? cur : 'other')}</select></div>`; }).join('');
@@ -28093,11 +28151,12 @@ function titlesModal(){
   const readNames = () => document.querySelectorAll('#soList [data-tn]').forEach(i=>{ names[i.dataset.tn] = i.value; });
   function drawSecs(){
     if(!secOn) return;
-    $('#secList').innerHTML = secs.map((x,i)=>`<div class="sec-row">
+    $('#secList').innerHTML = secs.map((x,i)=>`<div class="sec-row${BN8_ON ? ' sec-dr' : ''}" data-id="${i}">${BN8_ON ? '<span class="ro-grip" title="Drag to move">⠿</span>' : ''}
         <span class="sec-mv"><button type="button" class="btn btn-ghost btn-xs" data-sup="${i}" ${i?'':'disabled'} title="Move up">▲</button><button type="button" class="btn btn-ghost btn-xs" data-sdn="${i}" ${i<secs.length-1?'':'disabled'} title="Move down">▼</button></span>
         <input type="text" maxlength="40" data-sn="${i}" value="${esc(x.name)}" aria-label="Section name">
         ${builtIn(x.id) ? '<span class="sec-sw"></span>' : `<input type="color" class="sec-sw" data-sc="${i}" value="${esc(x.color || SEC_PALETTE[0])}" title="Colour of its card">`}
         ${builtIn(x.id) ? '<span class="sec-x"></span>' : `<button type="button" class="btn btn-ghost btn-xs sec-x" data-sdel="${i}" title="Take this section away">✕</button>`}</div>`).join('');
+    if(BN8_ON) makeSortable($('#secList'), order=>{ readSecs(); readNames(); secTouched = true; const o = order.map(i=>secs[+i]).filter(Boolean); if(o.length===secs.length) secs.splice(0, secs.length, ...o); drawSecs(); draw(); }, 'sec-row');
   }
   function draw(){
     const q = fold(($('#tsFind')||{}).value || '').trim();
@@ -28429,6 +28488,8 @@ const MULTI_DEST_ON = PRACTICE_NEW;
 const PAGE_OF_ON = PRACTICE_NEW;
 /* b531: Build Notes round 7 (Gita, 21 Dec 2026), practice first. */
 const BN7_ON = PRACTICE_NEW;
+/* b532: Build Notes round 8 (Gita, 21 Dec 2026), practice first. */
+const BN8_ON = PRACTICE_NEW;
 const XF_MENU_ON = true;   // b521 (Gita, 21 Dec 11:39 AM IST: "1 4 5 6 7 8 9 10 11 12 13 live"): live.
 const pageOfHTML = (n, of) => BN4_ON ? '' : `<div class="pg-of">Page ${n} of ${of}</div>`;
 /* b521 (Gita, 21 Dec Build Note: "On the multiple destinations flow - can you put the pages in the blue title bar so that
@@ -28562,9 +28623,40 @@ function addStockMultiModal(o){
       return mine.length ? `<optgroup label="${label}">${mine.map(x=>`<option value="${esc(x.key)}" ${x.key===cur?'selected':''}>${esc(x.base)}</option>`).join('')}</optgroup>` : '';
     }).join('') + (()=>{ const con = titles.filter(x=>x.partnerId);
       return con.length ? `<optgroup label="Consignment">${con.map(x=>`<option value="${esc(x.key)}" ${x.key===cur?'selected':''}>${esc(x.base)} — ${esc((partnerById(x.partnerId)||{}).name||'consignment')}</option>`).join('')}</optgroup>` : ''; })();
+  /* b532 (Gita, 21 Dec Build Note: bring Subtract Stock's table back to the transfer protocols): on a transfer's
+     destination page, every title still on the shelves, one line each, under a heading for each shelf: Current (what the
+     other destinations have left of it), Transfer, Updated. Practice first. */
+  const lineAt = (d, b, src) => d.lines.find(l=>l.b===b && lineSrc(l)===src);
+  function destTableHTML(d, i){
+    const all = stockTitles(M.fctx).flatMap(t=>t.books);
+    const secs = srcLocs().map(src=>{
+      const mine = all.filter(b=>leftFor(d, b.id, src) > 0 || lineAt(d, b.id, src)); if(!mine.length) return '';
+      return `<div class="bulk-sec xf-shelf">${esc(srcName(src))}</div>` + mine.map(b=>{ const have = Math.max(0, leftFor(d, b.id, src)), l = lineAt(d, b.id, src), q = l ? l.q : '';
+        return `<div class="bulk-row ${catOfBook(b)}"><div class="bn">${bookTitleHTML(b)}</div><div class="num">${have}</div>
+          <div><input class="xf-in md-tq" type="number" min="0" step="1" inputmode="numeric" placeholder="0" data-d="${i}" data-b="${esc(b.id)}" data-src="${esc(src)}" value="${esc(q===undefined ? '' : String(q))}" max="${have}" data-maxmsg="Only ${have} left there" aria-label="Copies of ${esc(b.name)}"></div>
+          <div class="num next" data-mdnext="${esc(src)}|${esc(b.id)}" data-have="${have}">${have - Math.max(0, Math.round(Number(q)||0))}</div></div>`; }).join(''); }).join('');
+    return `<div class="sp-table xf-tbl"><div class="bulk-head"><span>Title and language</span><span>Current</span><span>Transfer</span><span>Updated</span></div>
+      <div class="bulk">${secs || '<div class="cash-empty">Nothing is left on the shelves for this destination.</div>'}</div></div>
+      <div class="md-tot" data-tot="${i}">${sumLine(sums(goods(d)))}</div>`;
+  }
+  /* b532 (Gita, 21 Dec: "It should come back to transfer and add stock"): Add Stock's destination pages the same way,
+     every title one line: Current (at that destination), Add, Updated. */
+  function addTableHTML(d, i){
+    const all = stockTitles(d.ctx).flatMap(t=>t.books).filter(b=>!b.partnerId);
+    const rows = CATS.map(k=>{ const mine = all.filter(b=>catOfBook(b)===k); if(!mine.length) return '';
+      return `<div class="bulk-sec">${CAT_LABEL[k]}</div>` + mine.map(b=>{ const have = d.ctx.qty(d.ctx.loc, b.id) || 0, l = d.lines.find(x=>x.b===b.id), q = l ? l.q : '';
+        return `<div class="bulk-row ${catOfBook(b)}"><div class="bn">${bookTitleHTML(b)}</div><div class="num">${have}</div>
+          <div><input class="xf-in md-tq" type="number" min="0" step="1" inputmode="numeric" placeholder="0" data-d="${i}" data-b="${esc(b.id)}" data-src="" value="${esc(q===undefined ? '' : String(q))}" aria-label="Copies of ${esc(b.name)}"></div>
+          <div class="num next" data-mdnext="|${esc(b.id)}" data-have="${have}" data-add="1">${have + Math.max(0, Math.round(Number(q)||0))}</div></div>`; }).join(''); }).join('');
+    return `<div class="sp-table xf-tbl"><div class="bulk-head"><span>Title and language</span><span>Current</span><span>Add</span><span>Updated</span></div>
+      <div class="bulk">${rows || '<div class="cash-empty">No titles here yet.</div>'}</div></div>
+      <div class="md-tot" data-tot="${i}">${sumLine(sums(goods(d)))}</div>`;
+  }
   function destBooksHTML(d, i){
     if(!d.place) return '';
     if(!d.ctx) return d.err ? `<div class="err">${esc(d.err)}</div>` : `<div class="hint sp-loading"><span class="spin-d"></span> Opening ${esc(placeLabel(d.place))}…</div>`;
+    if(XF && BN8_ON && M.fctx) return destTableHTML(d, i);
+    if(!XF && BN8_ON) return addTableHTML(d, i);
     const titles = XF ? xfTitles(d) : stockTitles(d.ctx), byKey = new Map(titles.map(x=>[x.key, x]));
     const used = new Set(d.lines.map(l=>l.b).filter(Boolean));
     /* b524 (Gita, 21 Dec Build Note: "When I have chosen all the versions of certain kind of book, it should no longer
@@ -28616,7 +28708,7 @@ function addStockMultiModal(o){
       <div class="field"><label>Coming From</label>
         <div class="hint">Where are these books coming from? (For example: the printer, a temple, a devotee.)</div>
         <input id="mdSource" type="text" placeholder="Source" value="${esc(M.source)}"></div>
-      ${bcMine() && !EA ? `<div class="bc-box"><label class="exp-rb"><input type="checkbox" id="mdBc" ${pc.on?'checked':''}> These books are a new printing: add the printing cost</label>
+      ${bcMine() ? `<div class="bc-box"><label class="exp-rb"><input type="checkbox" id="mdBc" ${pc.on?'checked':''}> These books are a new printing: add the printing cost</label>
         <div id="mdBcBox" ${pc.on?'':'hidden'}><div class="field cost-amt"><label>Total printing cost</label><div class="cost-amt-row">
           <input id="mdBcAmt" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" value="${esc(pc.amt)}">
           <input id="mdBcCur" type="text" maxlength="3" value="${esc(pc.cur)}" autocomplete="off" spellcheck="false"></div>
@@ -28629,9 +28721,11 @@ function addStockMultiModal(o){
       <button type="button" class="btn btn-ghost btn-sm md-add" id="mdAdd">＋ Add destination</button>`;
   }
   // Each courier after the first: name, number, their own receiver if not the same, and the books they carry.
-  const cpRest = d => { const r = {}; goods(d).forEach(x=>{ r[x.b.id] = x.q - d.cps.reduce((n,c)=>n + Math.max(0, Math.round(Number((c.items||{})[x.b.id])||0)), 0); }); return r; };
+  // b532: the same title can come off two shelves for one destination; couriers count it once.
+  const goodsB = d => { const m = new Map(); goods(d).forEach(x=>{ const y = m.get(x.b.id); if(y) y.q += x.q; else m.set(x.b.id, Object.assign({}, x)); }); return [...m.values()]; };
+  const cpRest = d => { const r = {}; goodsB(d).forEach(x=>{ r[x.b.id] = x.q - d.cps.reduce((n,c)=>n + Math.max(0, Math.round(Number((c.items||{})[x.b.id])||0)), 0); }); return r; };
   function cpsHTML(d){
-    const g = goods(d), rest = cpRest(d);
+    const g = goodsB(d), rest = cpRest(d);
     const rcvPh = REG2_ON ? 'Search the app’s people and saved contacts, or type a name' : 'Search the app’s people, or type a name';
     return d.cps.map((c, i)=>`<div class="cp-box xf-cp" data-cpi="${i}">
         <div class="lg-title">Courier ${i+2}</div>
@@ -28647,9 +28741,9 @@ function addStockMultiModal(o){
   }
   function c1Line(d, rest){
     rest = rest || cpRest(d);
-    const over = goods(d).filter(x=>rest[x.b.id] < 0);
+    const over = goodsB(d).filter(x=>rest[x.b.id] < 0);
     if(over.length) return `<span class="err-t">More ${esc(over.map(x=>x.b.name).join(', '))} given to couriers than are going.</span>`;
-    const left = goods(d).filter(x=>rest[x.b.id] > 0).map(x=>`${esc(x.b.name)} × ${rest[x.b.id]}`);
+    const left = goodsB(d).filter(x=>rest[x.b.id] > 0).map(x=>`${esc(x.b.name)} × ${rest[x.b.id]}`);
     return 'Courier 1 carries the rest: ' + (left.length ? left.join(' · ') : 'nothing');
   }
   /* b527 (Gita, 21 Dec Build Note: "On page 1 ... for transferring existing stock needs a 'Does this require shipping costs?'
@@ -28757,7 +28851,7 @@ function addStockMultiModal(o){
         if(f.receiver) R.push(['Received by', who(f.receiver, f.receiverPhone)]);
         if(f.etaS) R.push(['Expected', fmtDay(f.etaS)]);
       } else {
-        const rest = cpRest(d), carry = items => goods(d).map(x=>{ const q = Math.max(0, Math.round(Number(items[x.b.id])||0)); return q ? x.b.name + ' ' + q : ''; }).filter(Boolean).join(', ');
+        const rest = cpRest(d), carry = items => goodsB(d).map(x=>{ const q = Math.max(0, Math.round(Number(items[x.b.id])||0)); return q ? x.b.name + ' ' + q : ''; }).filter(Boolean).join(', ');
         R.push([d.cps.length ? 'Courier 1' : 'Devotee courier', who(f.carrier, f.phone)]);
         if(d.cps.length) R.push(['Courier 1 brings', carry(rest) || 'nothing']);
         if(RCV_ON && f.receiver) R.push(['Received by', who(f.receiver, f.receiverPhone)]);
@@ -28813,7 +28907,7 @@ function addStockMultiModal(o){
     const i = M.page - 1, d = M.dests[i];
     // What was typed comes back after a redraw (the receiver boxes are drawn empty).
     body.querySelectorAll('input[data-k]').forEach(inp=>{ const k = inp.dataset.k; if(d.f[k]!==undefined && inp.type!=='radio' && !inp.value) inp.value = d.f[k]; });
-    if(TITLE_FIND_ON && (!XF || BN5_ON) && d.ctx) titleFindBind('mdF' + d.key, XF ? M.fctx : d.ctx, ()=>d.lines.map(l=>l.b).filter(Boolean), b=>{
+    if(TITLE_FIND_ON && (!XF || BN5_ON) && d.ctx && !(XF && BN8_ON)) titleFindBind('mdF' + d.key, XF ? M.fctx : d.ctx, ()=>d.lines.map(l=>l.b).filter(Boolean), b=>{
       if(!d.lines.some(l=>l.b===b.id)) d.lines.push({t:stockTitleKey(b), b:b.id, q:''});
       render(); focusQ(i, b.id); }, XF ? xfTitles(d) : null);
   }
@@ -28831,6 +28925,19 @@ function addStockMultiModal(o){
     if(t.id==='mdBcAmt'){ M.pc.amt = t.value; return; }
     if(t.id==='mdBcCur'){ M.pc.cur = t.value; return; }
     if(t.dataset.shall==='amt'){ M.sh.amt = t.value; err(''); return; }
+    if(t.classList.contains('md-tq')){   // b532: a line of the destination's table
+      const dd = M.dests[Number(t.dataset.d)]; if(!dd) return;
+      const b = t.dataset.b, src = t.dataset.src, bk = bookOf(dd, b) || bookById(b);
+      let l = XF ? lineAt(dd, b, src) : dd.lines.find(x=>x.b===b);
+      if(!l){ l = XF ? {t:stockTitleKey(bk), b, q:'', src} : {t:stockTitleKey(bk), b, q:''}; dd.lines.push(l); }
+      l.q = t.value;
+      const nx = body.querySelector(`[data-mdnext="${CSS.escape(src + '|' + b)}"]`);
+      if(nx){ const n = Math.max(0, Math.round(Number(t.value)||0)), v = nx.dataset.add ? Number(nx.dataset.have) + n : Number(nx.dataset.have) - n;
+        nx.textContent = v; nx.classList.toggle('zero', v < 0); }
+      const tot = body.querySelector(`[data-tot="${t.dataset.d}"]`); if(tot) tot.innerHTML = sumLine(sums(goods(dd)));
+      const c1 = body.querySelector('[data-mdc1]'); if(c1) c1.innerHTML = c1Line(dd);
+      return;
+    }
     if(t.classList.contains('md-q')){
       const dd = M.dests[Number(t.dataset.d)], l = dd && dd.lines[Number(t.dataset.j)]; if(!l) return;
       l.q = t.value; const tot = body.querySelector(`[data-tot="${t.dataset.d}"]`); if(tot) tot.innerHTML = sumLine(sums(goods(dd)));
@@ -28924,8 +29031,8 @@ function addStockMultiModal(o){
       const d = M.dests[M.page-1];
       if(!goods(d).length) return err('Enter how many copies of at least one title go to ' + placeLabel(d.place) + '.');
       if(XF){
-        const over = goods(d).find(x=>leftFor(d, x.b.id) < x.q);
-        if(over) return err('Only ' + Math.max(0, leftFor(d, over.b.id)) + ' ' + over.b.name + ' are left ' + (BN5_ON && over.src && over.src!==M.from.loc ? 'with ' + srcName(over.src) : 'on the shelf at ' + placeLabel(M.from)) + ' for this destination.');
+        const over = goods(d).find(x=>leftFor(d, x.b.id, BN8_ON ? x.src : undefined) < x.q);
+        if(over) return err('Only ' + Math.max(0, leftFor(d, over.b.id, BN8_ON ? over.src : undefined)) + ' ' + over.b.name + ' are left ' + (BN5_ON && over.src && over.src!==M.from.loc ? 'with ' + srcName(over.src) : 'on the shelf at ' + placeLabel(M.from)) + ' for this destination.');
         const cap = o.cap, capOver = cap && goods(d).find(x=>cap[x.b.id]!==undefined && M.dests.reduce((n, y)=>n + goods(y).filter(z=>z.b.id===x.b.id).reduce((a, z)=>a + z.q, 0), 0) > cap[x.b.id]);
         if(capOver) return err('Only ' + cap[capOver.b.id] + ' ' + capOver.b.name + ' were counted in Reconcile.');
       }
@@ -29347,7 +29454,7 @@ function addStockModal(opts){
       focusLine(have || lines.find(l=>l.b===b.id));
     });
     if(where==='transit' && BOX_ON && spPack==='boxes')
-      boxEditor($('#spBoxes'), spBoxRows, stockTitles(ctx).flatMap(g=>g.books).filter(b=>!staged.includes(b)), t=>{ spBoxT = t; recalc(); });
+      boxEditor($('#spBoxes'), spBoxRows, stockTitles(ctx).flatMap(g=>g.books).filter(b=>!staged.includes(b)), t=>{ spBoxT = t; recalc(); }, null, {std:BN8_ON});
     recalc();
   }
 
@@ -30699,12 +30806,26 @@ function payTypesModal(){
   g0.forEach(x=>{ if(x.dig){ if(!grp){ grp = {group:[]}; units.push(grp); } grp.group.push(x.t); } else units.push({t:x.t}); });
   if(!grp){ grp = {group:[]}; units.splice(Math.min(1, units.length), 0, grp); }
   const mv = '<span class="pt-move" data-mv="up" title="Move up">▲</span><span class="pt-move" data-mv="down" title="Move down">▼</span>';
-  const rowHTML = (t, dig) => `<div class="pt-row${dig?' pt-sub':''}" data-t="${esc(t)}">${mv}
+  const grip = BN8_ON ? '<span class="ro-grip pt-grip" title="Drag to move">⠿</span>' : '';   // b532: drag by ⠿ too
+  const rowHTML = (t, dig) => `<div class="pt-row${dig?' pt-sub':' pt-u'}" data-t="${esc(t)}" data-id="${esc(t)}">${grip}${mv}
       <label class="pt-lbl"><input type="checkbox" class="pt-box" value="${esc(t)}" ${on[t]?'checked':''}><span>${esc(t)}</span></label>
       ${PT_RENAME_ON && isUniv() && !/^(mixed|gift)$/i.test(t) ? `<button type="button" class="pt-ren" data-ren="1" title="Change the name of ${esc(t)}">✎</button>` : ''}
       <button type="button" class="pt-ind" data-ind="${dig?'out':'in'}" title="${dig?'Stand on its own':'Put under Digital Payments'}">${dig?'⇤':'⇥'}</button>
       ${ptCurSelect(t)}</div>`;
   const drawPt = () => {
+    if(BN8_ON){
+      /* b532 (Gita: "Anytime we add an arrange setting, it should be a drag and drop protocol"): Digital Payments and the
+         types under it move as one block; the types under it move among themselves. */
+      $('#ptList').innerHTML = units.map(u=>u.group
+        ? `<div class="pt-u pt-gblk" data-id="__grp"><div class="pt-row pt-head" data-grp="1">${grip}${mv}<span class="pt-hl">${PAY_DIGITAL}</span></div><div class="pt-gin">` +
+          (u.group.length ? u.group.map(t=>rowHTML(t, true)).join('') : '<div class="pt-sub pt-none">Nothing here yet: ⇥ puts a type under it.</div>') + '</div></div>'
+        : rowHTML(u.t, false)).join('');
+      makeSortable($('#ptList'), order=>{ const o = order.map(id=>id==='__grp' ? grp : units.find(u=>u.t===id)).filter(Boolean);
+        if(o.length===units.length) units.splice(0, units.length, ...o); drawPt(); }, 'pt-u');
+      const gin = $('#ptList .pt-gin');
+      if(gin && grp.group.length > 1) makeSortable(gin, order=>{ if(order.length===grp.group.length) grp.group.splice(0, grp.group.length, ...order); drawPt(); }, 'pt-row');
+      return;
+    }
     $('#ptList').innerHTML = units.map(u=>u.group
       ? `<div class="pt-row pt-head" data-grp="1">${mv}<span class="pt-hl">${PAY_DIGITAL}</span></div>` +
         (u.group.length ? u.group.map(t=>rowHTML(t, true)).join('') : '<div class="pt-sub pt-none">Nothing here yet: ⇥ puts a type under it.</div>')
@@ -30898,8 +31019,9 @@ function seasonEditModal(id){
    once per list. It used to be bound again on every redraw, so after one arrow
    press or one drag the next drag ran two or three times over, leaving extra
    gaps and rows in the wrong place. */
-function makeSortable(container, onDrop){
+function makeSortable(container, onDrop, rowCls){
   if(!container) return;
+  const RC = rowCls || 'ro-row';          // b532: any list's own rows can be dragged (QR codes, sections, payment types)
   container._roDrop = onDrop;           // the list redraws itself after every move
   if(container._roBound) return;
   container._roBound = true;
@@ -30908,7 +31030,7 @@ function makeSortable(container, onDrop){
   let row=null, gap=null, scroller=null, pid=null, pending=null;
   let startY=0, startTop=0, startScroll=0, lastY=0, raf=0, moved=false, noClick=false;
 
-  const rowsNow = () => [...container.children].filter(c=>c.classList.contains('ro-row'));
+  const rowsNow = () => [...container.children].filter(c=>c.classList.contains(RC));
   const scrollTopOf = () => scroller===document.scrollingElement ? window.scrollY : scroller.scrollTop;
   function findScroller(el){
     for(let p=el.parentElement; p && p!==document.body; p=p.parentElement){
@@ -30923,8 +31045,8 @@ function makeSortable(container, onDrop){
   }
 
   function onDown(e){
-    if(row || (e.pointerType==='mouse' && e.button!==0)) return;
-    const r = e.target.closest('.ro-row');
+    if(row || e._roTaken || (e.pointerType==='mouse' && e.button!==0)) return;
+    const r = e.target.closest('.' + RC);
     if(!r || r.parentNode!==container) return;
     const onGrip = !!e.target.closest('.ro-grip');
     if(!onGrip){
@@ -30934,6 +31056,7 @@ function makeSortable(container, onDrop){
       if(e.pointerType!=='mouse' || e.target.closest('button,input,select,textarea,a,label,.pp,.ss-box')) return;
     }
     e.preventDefault();                 // no text selection, no page scroll
+    e._roTaken = true;                  // b532: a list inside a dragged list (payment types under Digital) moves on its own
     pid = e.pointerId; startY = lastY = e.clientY;
     try{ container.setPointerCapture(pid); }catch(_){}
     document.addEventListener('pointermove', onMove);
@@ -33500,14 +33623,28 @@ function boxSuggest(want){
 }
 /* The box editor. rows is kept by the caller across redraws; books are the
    titles that may go in a box; onChange(totals) after every change. */
-function boxEditor(el, rows, books, onChange, stockOf){
-  if(!rows.length) rows.push(boxNewRow('single'));
+function boxEditor(el, rows, books, onChange, stockOf, eo){
+  /* b532 (Gita, 21 Dec Build Note: "It is also being requested for the box-based entry. When someone enters a multiple
+     it's for the standard boxes, and then they can have non-standard box entry or mixed box entry in the way that it's
+     structured now."): a table of the titles, one line each, where the number typed is how many standard boxes (12 Big
+     Books, 40 Adventures, 10 Govardhana); under it, ＋ Non-standard box and ＋ Mixed box as before. A standard line is an
+     ordinary single-type line of the batch (std), so labels, couriers and saving are unchanged. Practice first. */
+  const STD = !!(eo && eo.std);
+  const newRow = cat => { const r = boxNewRow(cat); if(STD && cat==='single') r.ns = true; return r; };
+  const stdify = () => {
+    const seen = {};
+    rows.forEach(r=>{ if(r.cat==='single' && !r.ns && r.kind!=='other' && r.b){ r.std = true;
+      if(seen[r.b]){ seen[r.b].n = String(boxN(seen[r.b]) + boxN(r)); r.n = ''; r.dup = true; } else seen[r.b] = r; } });
+    for(let i = rows.length - 1; i >= 0; i--) if(rows[i].dup) rows.splice(i, 1);
+  };
+  if(STD) stdify();
+  else if(!rows.length) rows.push(boxNewRow('single'));
   const nm = b => (bookById(b.id) || b).name || b.name;
   const kinds = [...new Set(books.map(catOfBook))];
   const opt = (list, v) => `<option value="" ${v?'':'selected'} disabled>Choose a title…</option>` + list.map(b=>`<option value="${esc(b.id)}" ${b.id===v?'selected':''}>${esc(nm(b))}</option>`).join('');
   function rowHTML(r, i){
-    const head = `<div class="bx-top"><select class="bx-cat" data-i="${i}"><option value="single" ${r.cat==='single'?'selected':''}>Single-type box</option><option value="mixed" ${r.cat==='mixed'?'selected':''}>Mixed box</option></select>
-      ${rows.length>1 ? `<button type="button" class="sp-x bx-del" data-i="${i}" aria-label="Remove this line">✕</button>` : ''}</div>`;
+    const head = `<div class="bx-top"><select class="bx-cat" data-i="${i}"><option value="single" ${r.cat==='single'?'selected':''}>${STD ? 'Non-standard box' : 'Single-type box'}</option><option value="mixed" ${r.cat==='mixed'?'selected':''}>Mixed box</option></select>
+      ${rows.length>1 || STD ? `<button type="button" class="sp-x bx-del" data-i="${i}" aria-label="Remove this line">✕</button>` : ''}</div>`;
     if(r.cat==='single'){
       const list = books.filter(b=>catOfBook(b)===r.kind), fixed = !r.ns && r.kind!=='other';
       return `<div class="bx-row" data-i="${i}">${head}
@@ -33517,7 +33654,7 @@ function boxEditor(el, rows, books, onChange, stockOf){
           <div class="field"><label>Number of boxes</label><input class="bx-n" data-i="${i}" type="number" min="0" step="1" inputmode="numeric" placeholder="0" value="${esc(r.n)}"></div>
           <div class="field"><label>Books per box</label><input class="bx-per" data-i="${i}" type="number" min="0" step="1" inputmode="numeric" value="${fixed ? boxStd(r.kind, r.b) : esc(r.per)}" ${fixed?'disabled':''}></div>
         </div>
-        ${r.kind!=='other' ? `<label class="bx-ns"><input type="checkbox" class="bx-nsb" data-i="${i}" ${r.ns?'checked':''}> Non-standard box</label>` : ''}
+        ${r.kind!=='other' && !STD ? `<label class="bx-ns"><input type="checkbox" class="bx-nsb" data-i="${i}" ${r.ns?'checked':''}> Non-standard box</label>` : ''}
         <div class="bx-res">${boxN(r)} box${boxN(r)===1?'':'es'} · <b>${boxBooks(r)} book${boxBooks(r)===1?'':'s'}</b></div></div>`;
     }
     return `<div class="bx-row" data-i="${i}">${head}
@@ -33557,7 +33694,29 @@ function boxEditor(el, rows, books, onChange, stockOf){
         <span class="bx-sname">${esc(nm(b))}${stockOf ? ` <span class="muted-note">${stockOf(b.id)||0} here</span>` : ''}</span>
         <input class="bx-sq" data-b="${esc(b.id)}" type="number" min="0" step="1" inputmode="numeric" placeholder="0" value="${esc(want[b.id]||'')}" aria-label="How many ${esc(nm(b))}"></div>`).join('')}` : ''; }).join('')}</div>`;
   };
+  const stdOf = id => rows.find(r=>r.std && r.b===id);
+  const stdNext = id => { const have = stockOf ? (stockOf(id)||0) : 0, inBoxes = boxTotals(rows)[id]||0; return stockOf ? have - inBoxes : inBoxes; };
+  function stdHTML(){
+    const list = books.filter(b=>{ const k = catOfBook(b); return (k==='big' || k==='aotm') && (!stockOf || (stockOf(b.id)||0) > 0 || stdOf(b.id)); });
+    if(!list.length) return '';
+    const head = stockOf ? '<span>Title and language</span><span>Current</span><span>Boxes</span><span>Updated</span>' : '<span>Title and language</span><span>Boxes</span><span>Books</span>';
+    return `<div class="cash-sub bx-stdh">Standard boxes</div><div class="sp-table bx-stdt${stockOf ? '' : ' three'}"><div class="bulk-head${stockOf ? '' : ' three'}">${head}</div><div class="bulk">${['big','aotm'].map(k=>{
+      const L = list.filter(b=>catOfBook(b)===k); if(!L.length) return '';
+      return `<div class="bulk-sec">${BOX_KIND[k]}</div>` + L.map(b=>{ const r = stdOf(b.id), next = stdNext(b.id);
+        return `<div class="bulk-row ${k}${stockOf ? '' : ' three'}"><div class="bn">${bookTitleHTML(b)}<div class="bx-pern">${boxStd(k, b.id)} a box</div></div>
+          ${stockOf ? `<div class="num">${stockOf(b.id)||0}</div>` : ''}
+          <div><input class="bx-std" data-b="${esc(b.id)}" type="number" min="0" step="1" inputmode="numeric" placeholder="0" value="${esc(r ? r.n : '')}" aria-label="Standard boxes of ${esc(nm(b))}"${stockOf ? ` max="${Math.floor((stockOf(b.id)||0) / (boxStd(k, b.id)||1))}" data-maxmsg="Only ${stockOf(b.id)||0} here"` : ''}></div>
+          <div class="num next${stockOf && next < 0 ? ' zero' : ''}" data-bxnext="${esc(b.id)}">${next}</div></div>`; }).join(''); }).join('')}</div></div>
+      <div class="cash-sub bx-stdh">Non-standard and mixed boxes</div>`;
+  }
   function draw(){
+    if(STD && rows.mode!=='suggest'){
+      el.innerHTML = `<div class="bx">${modeHTML()}${stdHTML()}${rows.map((r, i)=>r.std ? '' : rowHTML(r, i)).join('')}
+      <div class="bx-adds"><button type="button" class="btn btn-ghost btn-sm bx-add" data-cat="single">＋ Non-standard box</button>
+        <button type="button" class="btn btn-ghost btn-sm bx-add" data-cat="mixed">＋ Mixed box</button></div>
+      <div class="bx-out">${sumHTML()}</div></div>`;
+      onChange(boxTotals(rows)); return;
+    }
     el.innerHTML = rows.mode==='suggest' ? `<div class="bx">${modeHTML()}${suggestHTML()}<div class="bx-out">${sumHTML()}</div></div>`
       : `<div class="bx">${modeHTML()}${rows.map(rowHTML).join('')}
       <div class="bx-adds"><button type="button" class="btn btn-ghost btn-sm bx-add" data-cat="single">＋ Single-type box</button>
@@ -33572,6 +33731,7 @@ function boxEditor(el, rows, books, onChange, stockOf){
       if(r && res) res.innerHTML = `${boxN(r)} box${boxN(r)===1?'':'es'} · <b>${boxBooks(r)} book${boxBooks(r)===1?'':'s'}</b>`; });
     const out = el.querySelector('.bx-out'); if(out) out.innerHTML = sumHTML();
     el.querySelectorAll('.bx-have').forEach(h=>{ h.innerHTML = haveHTML(h.dataset.b); });
+    el.querySelectorAll('[data-bxnext]').forEach(c=>{ const v = stdNext(c.dataset.bxnext); c.textContent = v; c.classList.toggle('zero', !!stockOf && v < 0); });
     onChange(boxTotals(rows));
   }
   if(!el.dataset.bx){
@@ -33579,6 +33739,10 @@ function boxEditor(el, rows, books, onChange, stockOf){
     el.addEventListener('input', e=>{
       const t = e.target;
       if(t.classList.contains('bx-sq')){ e.stopPropagation(); want[t.dataset.b] = t.value; suggestNow(); soft(); return; }
+      if(t.classList.contains('bx-std')){ e.stopPropagation();
+        let r = stdOf(t.dataset.b);
+        if(!r){ const b = books.find(x=>x.id===t.dataset.b) || bookById(t.dataset.b); r = {cat:'single', kind:catOfBook(b), b:t.dataset.b, n:'', ns:false, per:'', std:true}; rows.push(r); }
+        r.n = t.value; soft(); return; }
       const r = rows[Number(t.dataset.i)]; if(!r) return;
       e.stopPropagation();
       if(t.classList.contains('bx-n')) r.n = t.value;
@@ -33589,11 +33753,11 @@ function boxEditor(el, rows, books, onChange, stockOf){
     });
     el.addEventListener('change', e=>{
       const t = e.target;
-      if(t.name==='bxMode'){ e.stopPropagation(); rows.mode = t.value; if(t.value==='suggest') suggestNow(); draw(); return; }
-      if(t.classList.contains('bx-sq')){ e.stopPropagation(); return; }
+      if(t.name==='bxMode'){ e.stopPropagation(); rows.mode = t.value; if(t.value==='suggest') suggestNow(); else if(STD) stdify(); draw(); return; }
+      if(t.classList.contains('bx-sq') || t.classList.contains('bx-std')){ e.stopPropagation(); return; }
       const r = rows[Number(t.dataset.i)]; if(!r) return;
       e.stopPropagation();
-      if(t.classList.contains('bx-cat')){ if(t.value!==r.cat) rows[Number(t.dataset.i)] = boxNewRow(t.value); draw(); }
+      if(t.classList.contains('bx-cat')){ if(t.value!==r.cat) rows[Number(t.dataset.i)] = newRow(t.value); draw(); }
       else if(t.classList.contains('bx-kind')){ r.kind = t.value; r.b = ''; draw(); }
       else if(t.classList.contains('bx-book')){ r.b = t.value; const h = t.parentNode.querySelector('.bx-have'); if(h) h.dataset.b = r.b;
         const pe = t.closest('.bx-row') && t.closest('.bx-row').querySelector('.bx-per'); if(pe && pe.disabled) pe.value = boxStd(r.kind, r.b); soft(); }
@@ -33602,7 +33766,7 @@ function boxEditor(el, rows, books, onChange, stockOf){
     });
     el.addEventListener('click', e=>{
       const t = e.target.closest('button'); if(!t || !el.contains(t)) return;
-      if(t.classList.contains('bx-add')){ rows.push(boxNewRow(t.dataset.cat)); draw(); }
+      if(t.classList.contains('bx-add')){ rows.push(newRow(t.dataset.cat)); draw(); }
       else if(t.classList.contains('bx-del')){ rows.splice(Number(t.dataset.i), 1); draw(); }
       else if(t.classList.contains('bx-madd')){ rows[Number(t.dataset.i)].items.push({b:'', q:''}); draw(); }
       else if(t.classList.contains('bx-mdel')){ rows[Number(t.dataset.i)].items.splice(Number(t.dataset.j), 1); draw(); }
@@ -34102,7 +34266,7 @@ function transferStockModal(opts){
     if(shv){ shipAskSet('xf', shv); opts.costShown = true; }
     if(travel==='travel' && asksTravel(k) && !XF2_ON){ syncCourier(); cpsDraw(); }
     const pk = $('#xfPack'); if(pk) pk.addEventListener('change', ()=>{ pack = pk.value; draw(); });
-    if(boxing && pack==='boxes') { const srcs = sources(); boxEditor($('#xfBoxes'), boxRows, books(srcs), xfFromBoxes, id=>srcs.reduce((t,x)=>t + (fromCtx.qty(x.loc, id)||0), 0)); }
+    if(boxing && pack==='boxes') { const srcs = sources(); boxEditor($('#xfBoxes'), boxRows, books(srcs), xfFromBoxes, id=>srcs.reduce((t,x)=>t + (fromCtx.qty(x.loc, id)||0), 0), {std:BN8_ON}); }
     if(returnAll && (k==='store' || k==='season') && document.querySelector('#xfBody .xf-in[data-src]')){
       returnAll = false;
       document.querySelectorAll('#xfBody .xf-in[data-src]').forEach(i=>{ i.value = fromCtx.qty(i.dataset.src, i.dataset.book) || ''; });
@@ -34456,6 +34620,37 @@ function transferStockModal(opts){
     }
     const inp = (b, attrs, bg) => `<input class="xf-in" type="number" min="0" step="1" inputmode="numeric" placeholder="0"
        data-book="${esc(b.id)}" ${attrs}${bg?` style="background:${bg}"`:''}>`;
+    /* b532 (Gita, 21 Dec Build Note, with Subtract Stock's table: "It is being requested that we bring this back to the
+       transfer protocols. I thought it was too big, but people requesting it."): one line a title, Current / Transfer /
+       Updated, as Subtract Stock reads. With sub-warehouses, a heading for each shelf and its own titles under it.
+       Practice first. */
+    if(BN8_ON && !multiDst){
+      const foot = `<div class="bulk-foot totals3">
+        <div><span class="tl">Big Books</span><b id="footBig">0</b></div>
+        <div><span class="tl">Other</span><b id="footOther">0</b></div>
+        <div><span class="tl">Adventures</span><b id="footAotm">0</b></div>
+        <div class="all"><span class="tl">Moving</span><b id="footValue">0</b></div>
+      </div>`;
+      const line = (b, s, have, last) => `<div class="bulk-row ${catOfBook(b)}">
+          <div class="bn">${bookTitleHTML(b)}</div>
+          <div class="num">${have}</div>
+          <div>${inp(b, `data-src="${esc(s.loc)}" data-k="m:${esc(s.loc)}:${esc(b.id)}" max="${have}" data-maxmsg="Only ${have} there"`)}</div>
+          ${last}</div>`;
+      const head = '<div class="bulk-head"><span>Title and language</span><span>Current</span><span>Transfer</span><span>Updated</span></div>';
+      if(!multiSrc){
+        const s0 = srcs[0];
+        const grouped1 = CATS.map(k=>{ const mine = list.filter(b=>catOfBook(b)===k); if(!mine.length) return '';
+          return `<div class="bulk-sec">${CAT_LABEL[k]}</div>` + mine.map(b=>{ const have = fromCtx.qty(s0.loc, b.id);
+            return line(b, s0, have, `<div class="num next" data-left="${esc(b.id)}" data-total="${have}">${have}</div>`); }).join(''); }).join('');
+        return `<div class="sp-table xf-tbl">${head}<div class="bulk">${grouped1}</div></div>` + foot;
+      }
+      const shelf = s => s.label==='WH' ? esc(placeLabel(fromPick.value)) : esc(swShown(s.label, s.name));
+      const secs = srcs.map(s=>{ const mine = list.filter(b=>fromCtx.qty(s.loc, b.id) > 0); if(!mine.length) return '';
+        return `<div class="bulk-sec xf-shelf">${shelf(s)}</div>` + mine.map(b=>{ const have = fromCtx.qty(s.loc, b.id);
+          return line(b, s, have, `<div class="num next" data-sleft="${esc(s.loc)}" data-sb="${esc(b.id)}" data-have="${have}">${have}</div>`); }).join(''); }).join('');
+      const totals = list.map(b=>`<span hidden data-left="${esc(b.id)}" data-total="${srcs.reduce((t,s)=>t+fromCtx.qty(s.loc,b.id),0)}"></span>`).join('');
+      return `<div class="sp-table xf-tbl">${head}<div class="bulk">${secs}</div>${totals}</div>` + foot;
+    }
     /* On a phone, several shelves side by side do not fit: each title becomes a
        small card instead, one tinted line per shelf, so nothing runs off the edge. */
     /* b462 (Gita 18 Dec): "Have the subwarehouses be serial (one on top of the other)": with several
@@ -34529,6 +34724,9 @@ function transferStockModal(opts){
       $('#footValue').textContent = big+aotm+other;
       $('#footBig').textContent = big; $('#footAotm').textContent = aotm; $('#footOther').textContent = other;
     }
+    document.querySelectorAll('#xfBody [data-sleft]').forEach(c=>{   // b532: each shelf's own Updated
+      const i = document.querySelector(`#xfBody .xf-in[data-src="${c.dataset.sleft}"][data-book="${c.dataset.sb}"]`);
+      const v = Number(c.dataset.have) - (i ? val(i) : 0); c.textContent = v; c.classList.toggle('zero', v < 0); });
     $('#modalErr').textContent = over ? 'One or more titles are more than there is to move.' : '';
     // Taking stock off this region's warehouse shelf can strand its pre-orders.
     const pw = $('#preWarn');
@@ -35982,6 +36180,7 @@ document.addEventListener('focusin', e=>{
    ============================================================ */
 // Clicking anywhere outside the book filter closes it, like any dropdown.
 document.addEventListener('click',e=>{
+  if(TD_POP && !e.target.closest('.td-show')){ TD_POP = ''; document.querySelectorAll('[data-tdpop]').forEach(p=>{ p.hidden = true; }); tdPopFit(); }
   if(!e.target.closest('.log-filter-wrap')){
     document.querySelectorAll('.log-filter[data-panel]').forEach(p=>{ if(!p.hidden) p.hidden=true; });
     // Finance's expense filters close the same way.
@@ -35989,6 +36188,14 @@ document.addEventListener('click',e=>{
   }
 });
 
+// b532: a tick in a To Do's Show ▾ list shows or hides that kind; the list stays open.
+document.addEventListener('change', e=>{
+  const c = e.target.closest && e.target.closest('[data-tdk]'); if(!c) return;
+  const k = c.dataset.tdk, hq = c.dataset.tdw==='hq', off = hq ? HQTODO.off : TODO.off;
+  if(c.checked) delete off[k]; else off[k] = 1;
+  if(hq){ try{ localStorage.setItem('tbs_hqtodo', JSON.stringify({off:HQTODO.off})); }catch(err){} const ev = STATE.everywhere; if(ev) withRollup(()=>renderHqTodo(ev)); }
+  else { todoSave(); renderBottom(); }
+});
 /* A pencil is answered here, in the capture phase, before the click reaches
    whatever the pencil sits in. Inside a button, handling it on the way back up
    was too late: the button's own action had already run. */
@@ -36120,6 +36327,10 @@ document.addEventListener('click',e=>{
     return;
   }
   if(a==='permissions'){ permissionsModal(); return; }
+  if(a==='tdshow'){ const w = t.dataset.w; TD_POP = TD_POP===w ? '' : w;
+    document.querySelectorAll('[data-tdpop]').forEach(p=>{ p.hidden = p.dataset.tdpop!==TD_POP; });
+    document.querySelectorAll('[data-act="tdshow"]').forEach(b=>b.setAttribute('aria-expanded', String(b.dataset.w===TD_POP)));
+    tdPopFit(); return; }
   if(a==='todofilter'){ const k = t.dataset.tab; if(TODO.off[k]) delete TODO.off[k]; else TODO.off[k] = 1; todoSave(); renderBottom(); return; }
   if(a==='todoreport'){ todoReport(); return; }
   if(a==='pexadd'){ pendExpModal(t.dataset.id); return; }
