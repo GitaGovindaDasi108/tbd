@@ -35,7 +35,7 @@
 const DAY = 24 * 3600 * 1000;
 export const SESSION_DAYS = 90;
 // The settings a person may keep with their login (b243): their book order on a computer, and on a phone (b244).
-const PREF_KEYS = ['bookOrder', 'bookOrderPhone', 'finSaved', 'contact', 'stockOrder', 'pendExp', 'sheets', 'promCur', 'mail', 'myTodo', 'curShow', 'sig', 'finCur', 'curHide', 'push', 'help', 'lowOff', 'vaOrder'];   // vaOrder (b485): their own order of the roles in View as   // lowOff (b461): low stock titles they dismissed, { bookId: 'rev'|'crit' }   // help (b460): 'off' = no email or phone message for calls for help   // push (b430): phone notifications, 'req' or 'all'   // curHide (b428): currency codes they untick in Currency Options   // finCur (b404): the currency Finance shows its figures in   // sig (b403, b422): { on, name } the name they sign receipts with   // curShow (b391): how many currencies the book cards and Sell pop-up show, 1-3 or 0 = all   // myTodo (b387): their own To Dos, [{id, subj, desc, ts}]   // mail (b382): notifications forwarded by email, 'req' or 'all'   // promCur (b377): the totals bar's prominent currency   // sheets (b355): their answer about spreadsheet access   // pendExp (b328): Pending Expenses on their own To Do   // stockOrder (b312): the titles' order in Add Stock and Transfer   // contact (b304): { whatsapp, email } from their Profile
+const PREF_KEYS = ['bookOrder', 'bookOrderPhone', 'finSaved', 'contact', 'stockOrder', 'pendExp', 'sheets', 'promCur', 'mail', 'myTodo', 'curShow', 'sig', 'finCur', 'curHide', 'push', 'help', 'lowOff', 'vaOrder', 'boxOrder'];   // boxOrder (b531): their own order of the boxes on each page, { flowId: [box keys] }   // vaOrder (b485): their own order of the roles in View as   // lowOff (b461): low stock titles they dismissed, { bookId: 'rev'|'crit' }   // help (b460): 'off' = no email or phone message for calls for help   // push (b430): phone notifications, 'req' or 'all'   // curHide (b428): currency codes they untick in Currency Options   // finCur (b404): the currency Finance shows its figures in   // sig (b403, b422): { on, name } the name they sign receipts with   // curShow (b391): how many currencies the book cards and Sell pop-up show, 1-3 or 0 = all   // myTodo (b387): their own To Dos, [{id, subj, desc, ts}]   // mail (b382): notifications forwarded by email, 'req' or 'all'   // promCur (b377): the totals bar's prominent currency   // sheets (b355): their answer about spreadsheet access   // pendExp (b328): Pending Expenses on their own To Do   // stockOrder (b312): the titles' order in Add Stock and Transfer   // contact (b304): { whatsapp, email } from their Profile
 const GOOGLE_KEYS = 'https://www.googleapis.com/oauth2/v3/certs';
 const GOOGLE_ISSUERS = ['accounts.google.com', 'https://accounts.google.com'];
 
@@ -244,6 +244,12 @@ export function makeAuth({ exec, clientId, adminEmails, fetchImpl, now, certsUrl
       email = String(email || '').toLowerCase(); key = String(key || '');
       if (!email) throw new Error('Sign in to keep your own settings.');
       if (PREF_KEYS.indexOf(key) < 0) throw new Error('That setting cannot be kept.');
+      if (key === 'boxOrder' && value) {   // b531: a few short lists of box names
+        const o = {};
+        Object.keys(value).slice(0, 8).forEach(f => { if (/^[A-Za-z]{1,30}$/.test(f) && Array.isArray(value[f]))
+          o[f] = value[f].map(String).filter(x => /^[A-Za-z0-9_-]{1,40}$/.test(x)).slice(0, 30); });
+        value = Object.keys(o).length ? o : null;
+      }
       if (key === 'contact' && value) {   // b304: just the two, kept short
         const w = String(value.whatsapp || '').trim().slice(0, 40), m = String(value.email || '').trim().toLowerCase().slice(0, 120);
         if (m && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m)) throw new Error('That email address does not look right.');

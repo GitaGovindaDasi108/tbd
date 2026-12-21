@@ -1561,6 +1561,11 @@ span.sec-sw{border:0}
    second of a pair grows into what is left, so rounding never wraps it. */
 .flow{display:grid;grid-template-columns:repeat(40,minmax(0,1fr));gap:16px;align-items:stretch;margin-top:16px}
 .flow > .cols, .flow > .cols-2{display:contents}
+/* b531: ⇅ Arrange Boxes */
+.ba-list{display:flex;flex-direction:column;gap:5px;margin:8px 0 12px}
+.ba-row{display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--line, #e6dcc6);border-radius:10px;background:var(--card, #fffdf7);min-height:38px}
+.ba-n{width:20px;color:var(--muted, #8a7f6e);font-weight:600;font-size:13px}
+.ba-nm{flex:1;min-width:0;font-family:Inter, system-ui, sans-serif;font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .flow.empty{display:none}
 /* b236: a grid of 40 narrow columns, so a pair is 20 + 20 and the shelf
    beside the sales log 23 + 17 (the old 1.15 : 0.85). foldRows places each
@@ -3472,7 +3477,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b530</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b531</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -9394,10 +9399,78 @@ function flowItems(flow){
       stack) stretches so the two columns end level.
    The flow is a grid (see .flow); each panel gets its row and columns here. */
 const FLOW_FIT = 40;                      // px a stack may run past the tall panel and still count as fitting
+/* b531 (Gita, 21 Dec Build Note: "To-do list needs to always be at the top ... we need a by-user way to rearrange these
+   fields. On a sales day, have sales at the top will be more useful. On an admin day, having all the transit information
+   will be more useful. Build it into practice. Have it be under location admin."): the boxes of a page in the order the
+   person chose (Location Admin › ⇅ Arrange Boxes, kept with their login, pref boxOrder by page), else the To Do first.
+   The shelf keeps the sales log beside it. Practice first. */
+const boxKey = k => (k.dataset && k.dataset.fold) || ((k.querySelector && k.querySelector('[data-fold]')) || {dataset:{}}).dataset.fold || k.id || '';
+const BOX_TODO = ['todo', 'sumTodo'];
+function boxOrderOf(flowId){ const o = ME && ME.prefs && ME.prefs.boxOrder; return o && Array.isArray(o[flowId]) ? o[flowId] : null; }
+function boxOrdered(flow, items){
+  if(!BN7_ON){ return items; }
+  const saved = boxOrderOf(flow.id), pos = new Map(items.map((k, i)=>[k, i]));
+  const rank = k => { const key = boxKey(k);
+    if(saved){ const i = saved.indexOf(key); return i < 0 ? 1000 + pos.get(k) : i; }
+    return BOX_TODO.includes(key) ? -1 : pos.get(k); };
+  const out = items.slice().sort((a, b)=>rank(a) - rank(b) || pos.get(a) - pos.get(b));
+  // The sales log stays right after the shelf it stands beside.
+  const inv = out.find(k=>boxKey(k)==='inventory'), log = out.find(k=>k.classList.contains('log-col'));
+  if(inv && log && pos.get(log)===pos.get(inv) + 1){ out.splice(out.indexOf(log), 1); out.splice(out.indexOf(inv) + 1, 0, log); }
+  out.forEach((k, i)=>{ k.style.order = i; });
+  return out;
+}
+/* ⇅ Arrange Boxes: the boxes showing on this page, top to bottom; ↑ ↓ move one. Kept with your login, for this kind of
+   page (Global Level's summary, a season, or a region and its events). */
+function boxArrangeModal(){
+  const flows = [...document.querySelectorAll('.flow')].filter(f=>f.offsetParent && flowItems(f).length);
+  if(!flows.length){ toast('There are no boxes on this page to arrange.'); return; }
+  // A box's name: its heading's own words, without the hints and buttons in it.
+  const name = k => { const t = k.querySelector('h2, .ph-title, .panel-h, h3'); if(!t) return boxKey(k);
+    const c = t.cloneNode(true); c.querySelectorAll('button, select, input, a, .hint, .muted-note, small, .sortbar, .badge, .cnt').forEach(x=>x.remove());
+    return (c.textContent || boxKey(k)).replace(/[▾▸⇅📋✎⇄＋+]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60) || boxKey(k); };
+  const lists = flows.map(f=>({f, keys:boxOrdered(f, flowItems(f)).filter(k=>!k.classList.contains('log-col') || !flowItems(f).some(x=>boxKey(x)==='inventory')).map(k=>({key:boxKey(k), nm:name(k)})).filter(x=>x.key), log:flowItems(f).some(k=>k.classList.contains('log-col'))}));
+  const draw = () => {
+    $('#baBody').innerHTML = lists.map((l, li)=>`${lists.length > 1 ? `<div class="cash-sub">Part ${li + 1}</div>` : ''}<div class="ba-list">${l.keys.map((x, i)=>`<div class="ba-row">
+        <span class="ba-n">${i + 1}</span><span class="ba-nm">${esc(x.nm)}${x.key==='inventory' && l.log ? ' <span class="muted-note">(with the Sales Log)</span>' : ''}</span>
+        <button type="button" class="btn btn-ghost btn-xs" data-ba="${li}:${i}:-1" ${i ? '' : 'disabled'} aria-label="Move up">↑</button>
+        <button type="button" class="btn btn-ghost btn-xs" data-ba="${li}:${i}:1" ${i < l.keys.length - 1 ? '' : 'disabled'} aria-label="Move down">↓</button></div>`).join('')}</div>`).join('');
+  };
+  openModal(`${mHead('Arrange Boxes')}<div class="m-body">
+      <div class="hint">The boxes on this page, top to bottom. Move one with ↑ ↓. Only your own screen changes, and it stays this way for this kind of page until you change it.</div>
+      <div id="baBody"></div><div class="err" id="modalErr"></div></div>
+    <div class="m-foot"><button class="btn btn-ghost" id="baReset">Original order</button><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-plum" id="baSave">Save</button></div>`, true);
+  draw();
+  $('#baBody').addEventListener('click', e=>{ const b = e.target.closest('[data-ba]'); if(!b) return;
+    const [li, i, d] = b.dataset.ba.split(':').map(Number), a = lists[li].keys; const j = i + d; if(j < 0 || j >= a.length) return;
+    [a[i], a[j]] = [a[j], a[i]]; draw(); });
+  const keep = async v => {
+    ME.prefs = Object.assign({}, ME.prefs); if(v) ME.prefs.boxOrder = v; else delete ME.prefs.boxOrder;
+    closeModal(); foldRows();
+    try{ const r = await post({action:'setMyPref', key:'boxOrder', value:v, va:null}); if(r && r.result && !VIEW_AS.get()) ME = r.result; toast(v ? 'Your order is kept' : 'Back to the original order'); }
+    catch(err){ toast('Could not keep your order: ' + err.message, true); }
+  };
+  $('#baSave').addEventListener('click', ()=>{
+    const v = Object.assign({}, (ME.prefs && ME.prefs.boxOrder) || {});
+    lists.forEach(l=>{ v[l.f.id] = l.keys.map(x=>x.key); });
+    keep(v);
+  });
+  $('#baReset').addEventListener('click', ()=>{
+    const v = Object.assign({}, (ME.prefs && ME.prefs.boxOrder) || {}); lists.forEach(l=>{ delete v[l.f.id]; });
+    keep(Object.keys(v).length ? v : null);
+  });
+}
 function foldRows(){
+  /* b531 (Gita: "When I'm on global ... the screen jumps"): laying the boxes out again never moves where you are. While
+     they are measured the page can be shorter for a moment, and the browser pulled the view up with it. */
+  const sy = scrollX, syY = scrollY;
+  try{ foldRows0(); }
+  finally{ if(BN7_ON && Math.abs(scrollY - syY) > 1) window.scrollTo(sy, syY); }
+}
+function foldRows0(){
   const wide = innerWidth > 900;          // phones: one panel per line (CSS)
   document.querySelectorAll('.flow').forEach(flow=>{
-    const items = flowItems(flow);
+    const items = boxOrdered(flow, flowItems(flow));
     const alone = k => k.hasAttribute('data-full') || k.classList.contains('folded') ||
       !!k.querySelector(':scope > .panel.folded');
     const set = (k, cls) => { k.classList.remove('f-full','f-half','f-half2','f-inv','f-log'); k.classList.add(cls); };
@@ -9411,11 +9484,14 @@ function foldRows(){
     items.forEach(k=>{ const b = box(k); b.style.minHeight = b.style.maxHeight = ''; });
     // First the plain pairing, as before (b217): it gives every panel its width.
     let waiting = null;                   // an open panel still looking for a partner
-    items.forEach(k=>{
+    items.forEach((k, i)=>{
       if(alone(k)){
         if(waiting) set(waiting, 'f-full');
         waiting = null;
         set(k, 'f-full');
+      }else if(waiting && BN7_ON && k.dataset.fold==='inventory' && items[i+1] && items[i+1].classList.contains('log-col')){
+        // b531: a box moved above the shelf goes across the page, so the shelf still has the log beside it.
+        set(waiting, 'f-full'); waiting = k;
       }else if(waiting){
         // The shelf keeps its wider share beside the sales log, as it always had.
         const shelfAndLog = waiting.dataset.fold==='inventory' && k.classList.contains('log-col');
@@ -9489,8 +9565,20 @@ const MAS_ROW = 4, MAS_GAP = 16;
 const MAS_SEEN = new WeakMap();
 let MAS_RO = null, MAS_T = 0;
 const MAS_COL = new Map();   // b518: the column chosen for a half-width box by evening out
+/* b531 (Gita, 21 Dec Build Note: "when you expand something ... that change shouldn't rearrange all the boxes", and "When
+   I'm on global, there is a strange refresh happening where the screen jumps"): the order and columns chosen for a page
+   are kept while the same boxes are on it. A box that grows or shrinks, or a refresh, only moves what is below it in
+   its own column; a new page, a box shown or hidden, folded or opened, or a new arrangement lays it out afresh. */
+const MAS_KEEP = new WeakMap();
 function flowMasonry(flow, items, h, box, half){
   flow.classList.add('f-mas');
+  const fullOf = k => k.classList.contains('f-inv') || !half(k) || k.classList.contains('f-full');
+  const sig = [CUR_LEVEL, CUR_REGION, CUR_LOC, JSON.stringify(boxOrderOf(flow.id) || '')].join('|') + '|' + items.map(k=>boxKey(k) + (fullOf(k) ? 'F' : 'H')).join(',');
+  const kept = BN7_ON && MAS_KEEP.get(flow);
+  if(kept && kept.sig===sig && kept.order.length===items.length && kept.order.every(k=>items.includes(k))){
+    items = kept.order; kept.cols.forEach((c, k)=>MAS_COL.set(k, c));
+    return masPlace(flow, items, h, box, half);
+  }
   items.forEach(k=>MAS_COL.delete(k));
   const span = px => Math.max(1, Math.ceil((px + MAS_GAP) / MAS_ROW));
   let col = [1, 1];                       // the next free row in each column
@@ -9538,6 +9626,13 @@ function flowMasonry(flow, items, h, box, half){
     };
     items.forEach(k=>{ if(isFull(k) || paired.has(k)) flush(); else seg.push(k); }); flush();
   }
+  if(BN7_ON) MAS_KEEP.set(flow, {sig, order:items.slice(), cols:new Map(items.filter(k=>MAS_COL.has(k)).map(k=>[k, MAS_COL.get(k)]))});
+  return masPlace(flow, items, h, box, half);
+}
+function masPlace(flow, items, h, box, half){
+  const span = px => Math.max(1, Math.ceil((px + MAS_GAP) / MAS_ROW));
+  let col = [1, 1];
+  const at = (k, c, r0, n) => { k.style.gridColumn = c; k.style.gridRow = r0 + ' / span ' + n; };
   for(let i = 0; i < items.length; i++){
     const k = items[i];
     if(k.classList.contains('f-inv')){
@@ -9952,7 +10047,7 @@ try{ localStorage.removeItem('tbs_sidenav'); }catch(e){}
 function snLevelLabel(){ return 'Location Admin'; }
 /* What each action is called, and its icon, in the menu (the owner's names). */
 const SN_ITEMS = {
-  addstock:['＋','Add New Stock'], splitwh:['＋','Sub-Warehouse'], xfer:['⇄',BTN430_ON ? 'Transfer Stock' : 'Transfer Existing Stock'], xferlog:['⇄','Transfer Log'], stockreport:['📦','Stock Report'], stockorder:TITLES_ON ? ['🗂','Titles & Sections'] : ['⇅','Stock Title Order'], bookorder:['⇅','Book Order'], stockreq:['📥','Request More Stock'], curopts:['💱','Currency Options'], promcur:['💱','Prominent Currency'], curshow:['💱','Currencies Shown'], sections:['🗂','Edit Sections'], partners:['🤝','Consignment Books'],
+  addstock:['＋','Add New Stock'], splitwh:['＋','Sub-Warehouse'], arrboxes:['⇅','Arrange Boxes'], xfer:['⇄',BTN430_ON ? 'Transfer Stock' : 'Transfer Existing Stock'], xferlog:['⇄','Transfer Log'], stockreport:['📦','Stock Report'], stockorder:TITLES_ON ? ['🗂','Titles & Sections'] : ['⇅','Stock Title Order'], bookorder:['⇅','Book Order'], stockreq:['📥','Request More Stock'], curopts:['💱','Currency Options'], promcur:['💱','Prominent Currency'], curshow:['💱','Currencies Shown'], sections:['🗂','Edit Sections'], partners:['🤝','Consignment Books'],
   bookdisplay:['👁','Edit Book Display'], eventprices:['💲','Event Prices'], subregions:['🗺','Sub-regions'],
   cash:['💵','Track Cash'], costs:['🧾','Record Expenses'], paytypes:['💳','Edit Payment Types'], prices:['💲','Change Prices'],
   expenses:['🧾','Add an Expense'], fintodo:['💼','Finance To do'], reimbset:['⚙️','Reimbursement Settings'],
@@ -9992,7 +10087,7 @@ const SN_SECTIONS = [
   {key:'money',    icon:'💵', label:()=>FIN_ON ? 'Laksmi' : 'Money',           acts:['cash','costs','paytypes','prices','curopts','expenses']},
   {key:'finance',  icon:'📈', label:()=>'Finance',         acts:['finleave','finoverview','finexpenses','finreimb','reimbset','finplaces','bccost']},
   // The place's own actions (b292: arranged like the rest; anything new of its own still shows, after these).
-  {key:'level',    icon:'📍', label:snLevelLabel,          fam:'location', acts:['editplace','splitwh','reconcile','subregions','salesupload','closeplace','deleteplace']},
+  {key:'level',    icon:'📍', label:snLevelLabel,          fam:'location', acts:['editplace','splitwh','arrboxes','reconcile','subregions','salesupload','closeplace','deleteplace']},
   {key:'advanced', icon:'🧰', label:()=>'Advanced',        acts:['substock','notarrived','whmove','promcur','curshow','drivefolder','wareports','specreport','sharelinks','people','report']},
   {key:'dev',      icon:'🛠', label:()=>'App Development', acts:['recstop','buildnotes','editwording','menuorder','practice','training','contacts','permissions','viewas','placedates','fincarry']},
   {key:'settings', icon:'⚙️', label:()=>'Settings',        acts:MO_ALL_ON ? [] : ['whoami']}
@@ -10246,6 +10341,7 @@ function renderSideNav(fams){
      the inventory team counts and forwards the books; the sales team sees the
      books and counts the money. */
   /* b467 (Gita): "+ Sub-Warehouse" moves from the Inventory heading into Location Admin, at every level. */
+  if(BN7_ON && STATE && ME && !byKey.arrboxes) byKey.arrboxes = `<button class="btn" data-act="arrboxes">⇅ Arrange Boxes</button>`;   // b531
   if(SW_ANY_ON && STATE && mayXfer() && !byKey.splitwh) byKey.splitwh = `<button class="btn" data-act="splitwh">＋ Sub-Warehouse</button>`;
   if(RECON_ON && (CUR_LEVEL==='event' || (CUR_LEVEL==='region' && CUR_LOC)) && STATE && maySeeRecon(CUR_LOC) && !byKey.reconcile) byKey.reconcile = `<button class="btn" data-act="reconcile">🧮 Reconcile</button>`;
   // Transfer Sales to an Event (b324, practice): Universal, under Advanced, at every level.
@@ -28330,6 +28426,8 @@ const SUBTRACT_WARNING = 'Subtracting is only for correcting a data entry mistak
 const TITLE_FIND_ON = true;   // b515: live (Gita, 20 Dec 10:53 PM IST)
 const MULTI_DEST_ON = PRACTICE_NEW;
 const PAGE_OF_ON = PRACTICE_NEW;
+/* b531: Build Notes round 7 (Gita, 21 Dec 2026), practice first. */
+const BN7_ON = PRACTICE_NEW;
 const XF_MENU_ON = true;   // b521 (Gita, 21 Dec 11:39 AM IST: "1 4 5 6 7 8 9 10 11 12 13 live"): live.
 const pageOfHTML = (n, of) => BN4_ON ? '' : `<div class="pg-of">Page ${n} of ${of}</div>`;
 /* b521 (Gita, 21 Dec Build Note: "On the multiple destinations flow - can you put the pages in the blue title bar so that
@@ -28456,7 +28554,7 @@ function addStockMultiModal(o){
     /* b527 (Gita: "If there is no choice, automatically choose the subwarehouse it's in ... just have the dropdown without
        other choices. This way it doesn't look so crazy."): every line has the same three boxes. */
     if(list.length < 2 && !BN6_ON) return `<span class="md-max" data-mdmax="${esc(l.b)}">${Math.max(0, leftFor(d, l.b))} on the shelf</span>`;
-    return `<select class="md-src" data-d="${i}" data-j="${j}" aria-label="Taken from">${list.map(x=>`<option value="${esc(x)}" ${x===src?'selected':''}>${esc(srcName(x))} · ${Math.max(0, leftFor(d, l.b, x))}</option>`).join('')}</select>`;
+    return `<select class="md-src" data-d="${i}" data-j="${j}" aria-label="Taken from">${list.map(x=>`<option value="${esc(x)}" ${x===src?'selected':''}>${BN7_ON ? Math.max(0, leftFor(d, l.b, x)) + ' · ' + esc(srcName(x)) : esc(srcName(x)) + ' · ' + Math.max(0, leftFor(d, l.b, x))}</option>`).join('')}</select>`;
   };
   const titleOpts = (titles, cur) => `<option value="">Choose a title…</option>` + secPairs().map(([cat,label])=>{
       const mine = titles.filter(x=>!x.partnerId && x.cat===cat);
@@ -32186,8 +32284,10 @@ function shipCardHTML(x, incoming, readOnly, part){
       ${incoming?`<button class="btn btn-green btn-sm" data-act="sharriveall" data-id="${esc(x.shipId)}">Full Delivery Arrived</button>
       <button class="btn btn-primary btn-sm" data-act="shreceive" data-id="${esc(x.shipId)}">Partial Delivery Arrived</button>`:''}
       ${admin?`<button class="btn btn-ghost btn-sm" data-act="shedit" data-id="${esc(x.shipId)}">Edit Details</button>
-      ${SHIP_PARTS_ON ? `<button class="btn btn-ghost btn-sm" data-act="shparts" data-id="${esc(x.shipId)}">Carriers</button>` : ''}
-      <button class="btn btn-ghost btn-sm" data-act="shcount" data-id="${esc(x.shipId)}">Correct Contents</button>
+      ${/* b531 (Gita: "Now that we have the ability to edit from the protocol ... Carriers and correct contents can be
+          removed"): Edit Details covers both on a batch in transit; a batch partly arrived keeps them (its edit is the short one). */
+        BN7_ON && RESHIP_ON && x.status==='IN_TRANSIT' ? '' : `${SHIP_PARTS_ON ? `<button class="btn btn-ghost btn-sm" data-act="shparts" data-id="${esc(x.shipId)}">Carriers</button>` : ''}
+      <button class="btn btn-ghost btn-sm" data-act="shcount" data-id="${esc(x.shipId)}">Correct Contents</button>`}
       <button class="btn btn-danger btn-sm" data-act="shdel" data-id="${esc(x.shipId)}">Delete</button>`:''}
       ${admin && BC_ON ? `<button class="btn btn-ghost btn-sm" data-act="shreturn" data-id="${esc(x.shipId)}">Shipment Returned</button>` : ''}
       ${supportOn() ? `<button class="btn btn-ghost btn-sm" data-act="support" data-ship="${esc(x.shipId)}">Ask for Help</button>` : ''}
@@ -32212,7 +32312,7 @@ function shipPartCardHTML(x, incoming, readOnly, p){
     <div class="sh-acts">
       ${incoming?`<button class="btn btn-green btn-sm" data-act="shpartarrive" data-id="${esc(x.shipId)}" data-part="${esc(p.id)}">${esc(p.carrier)}’s Books Arrived</button>`:''}
       ${admin?`<button class="btn btn-ghost btn-sm" data-act="shedit" data-id="${esc(x.shipId)}">Edit Details</button>
-      <button class="btn btn-ghost btn-sm" data-act="shparts" data-id="${esc(x.shipId)}">Carriers</button>`:''}
+      ${BN7_ON && RESHIP_ON && x.status==='IN_TRANSIT' ? '' : `<button class="btn btn-ghost btn-sm" data-act="shparts" data-id="${esc(x.shipId)}">Carriers</button>`}`:''}
       ${supportOn() ? `<button class="btn btn-ghost btn-sm" data-act="support" data-ship="${esc(x.shipId)}">Ask for Help</button>` : ''}
     </div>
   </details>`;
@@ -34446,7 +34546,11 @@ function transferStockModal(opts){
     else go.textContent = split ? ([...document.querySelectorAll('#xfBody .xf-in')].some(i=>val(i)>0) ? 'Split the stock' : 'Add Sub-Warehouse') : XF2_ON && travel==='travel' && asksTravel(kind()) ? (step===1 ? 'Save and Continue' : 'Transfer')
       : (travel==='travel' && asksTravel(kind())) ? 'Send — in transit' : 'Transfer';
     // b493: two pages (books, then couriers and receivers) say which one this is.
-    const pg = $('#xfPgOf'); if(pg){ const two = XF2_ON && travel==='travel' && asksTravel(kind()); pg.hidden = !two; if(two) pg.textContent = 'Page ' + step + ' of 2'; }
+    const pg = $('#xfPgOf'); if(pg){ const two = XF2_ON && travel==='travel' && asksTravel(kind());
+      /* b531 (Gita, 21 Dec Build Note: "Page 1 of 2 should appear in the "transfer existing stock" section"): in the
+         title bar, beside "Transfer Existing Stock", as the Multiple Destinations pages show it. */
+      if(BN7_ON){ pg.hidden = true; h3Page(step, two ? 2 : 1); }
+      else { pg.hidden = !two; if(two) pg.textContent = 'Page ' + step + ' of 2'; } }
     if(XF2_ON) dropDraw();
   }
   /* Fresher counts arrived: update the numbers in place if the rows are the same. */
@@ -36194,6 +36298,7 @@ document.addEventListener('click',e=>{
   if(a==='shoutside'){ shipOutsideModal(); return; }
   if(a==='seasonxfer' || a==='xfer'){ transferStockModal(); return; }
   if(a==='splitwh'){ swAddAnywhere(); return; }
+  if(a==='arrboxes'){ boxArrangeModal(); return; }
   if(a==='stockorder'){ TITLES_ON ? titlesModal() : stockOrderModal(); return; }
   if(a==='bookorder'){ bookOrderModal(); return; }
   if(a==='activity'){ activityModal(); return; }

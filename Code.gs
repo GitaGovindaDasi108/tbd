@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b530';
+var SERVER_BUILD = 'b531';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -13844,7 +13844,8 @@ var BUILT_BY_CLAUDE_ = {
     'bnmxx0ea9a7qy8', 'bnmxx0cv1em8sy', 'bnmxx0arvbg4w0', 'bnmxx07fzji9fj', 'bnmxx017jbm8tf', 'bnmxwzuw94ma7i', 'bnmxwztfskc35h'],
   b525: ['bnmxwzwsaabev9', 'bnmxwzw2iceo72'],
   b526: ['bnmxx05cpdpcv6'],
-  b527: ['bnmxxdag6e3tzv','bnmxxd4681uyfe','bnmxxcy8dnt171','bnmxxcvplrwn88','bnmxxcut7cfozh','bnmxxct9m7g027','bnmxxcqr4xk7dp','bnmxxch56pv9ij','bnmxxcm6dbncan']
+  b527: ['bnmxxdag6e3tzv','bnmxxd4681uyfe','bnmxxcy8dnt171','bnmxxcvplrwn88','bnmxxcut7cfozh','bnmxxct9m7g027','bnmxxcqr4xk7dp','bnmxxch56pv9ij','bnmxxcm6dbncan'],
+  b531: ['bnmxxir7m8luf6','bnmxxidacloaav','bnmxxic8fn49sk','bnmxxi7dlhql9w','bnmxxhydm2hvcs','bnmxxh29kk5bgv','bnmxxgxaojxfk8','bnmxxgrkporh3o']
 };
 /** The builds whose notes are not yet moved (done: the builds already moved); returns the builds now done. */
 function buildNotesMarkBuilt_(done) {
