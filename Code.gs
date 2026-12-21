@@ -13765,7 +13765,7 @@ var BUILT_BY_CLAUDE_ = {
     'bnmxx0ea9a7qy8', 'bnmxx0cv1em8sy', 'bnmxx0arvbg4w0', 'bnmxx07fzji9fj', 'bnmxx017jbm8tf', 'bnmxwzuw94ma7i', 'bnmxwztfskc35h'],
   b525: ['bnmxwzwsaabev9', 'bnmxwzw2iceo72'],
   b526: ['bnmxx05cpdpcv6'],
-  b527: ['bnmxxdag6e3tzv','bnmxxd4681uyfe','bnmxxcy8dnt171','bnmxxcvplrwn88','bnmxxcut7cfozh','bnmxxct9m7g027','bnmxxcqr4xk7dp','bnmxxch56pv9ij']
+  b527: ['bnmxxdag6e3tzv','bnmxxd4681uyfe','bnmxxcy8dnt171','bnmxxcvplrwn88','bnmxxcut7cfozh','bnmxxct9m7g027','bnmxxcqr4xk7dp','bnmxxch56pv9ij','bnmxxcm6dbncan']
 };
 /** The builds whose notes are not yet moved (done: the builds already moved); returns the builds now done. */
 function buildNotesMarkBuilt_(done) {

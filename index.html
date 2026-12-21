@@ -1381,6 +1381,7 @@ html.bn4 .cost-amt-row > input{flex:1 1 auto;min-width:0}
 .qr-fields{flex:1;display:flex;flex-direction:column;gap:5px;min-width:0}
 .qr-fields input,.qr-fields textarea{border:1px solid var(--line-d);border-radius:7px;padding:6px 8px;font-size:12.5px;width:100%}
 .float-out{color:var(--clay);font-weight:800}
+.inv-noev{grid-column:1/-1}
 .cash-empty{padding:14px 11px;font-size:12.5px;color:var(--muted);text-align:center;border:1px dashed var(--line-d);border-radius:9px;flex:none}
 .cash-moveall{width:100%;margin-top:8px;font-size:12.5px}
 .cash-resetall{width:100%;margin-top:16px;background:transparent;border:1.5px solid var(--line-d);color:var(--clay);border-radius:9px;padding:9px;font-size:12.5px;font-weight:700;cursor:pointer}
@@ -11121,6 +11122,14 @@ function renderInventory(){
      transferring stock to an event. It notifies the regional lead and all the sellers." Practice first. */
   { const rd = $('#invHeading .tl-ready'); if(rd) rd.hidden = !(RDY_ON && STATE && STATE.invLead && CUR_LEVEL==='event' && !isClosedHere()); }
   { const rb = $('#invHeading .tl-recon'); if(rb) rb.hidden = !(RECON_ON && STATE && !isHQ() && (CUR_LEVEL==='event' || (CUR_LEVEL==='region' && CUR_LOC)) && maySeeRecon(CUR_LOC)); }
+  /* b527 (Gita, 21 Dec, chose "Only their events, said plainly"): a seller (a Regional Seller, say) only holds stock at
+     their open events. At a region with none, the shelf says so instead of showing every book as Out. Practice first. */
+  if(BN6_ON && STATE.role==='seller' && CUR_LEVEL!=='event' && !(STATE.sellerEvents||[]).length){
+    const rn = ((STATE.regions||[]).find(r=>r.regionId===CUR_REGION) || {}).name || 'this region';
+    const f = $('#invFilter'); if(f) f.hidden = true;
+    $('#invGrid').innerHTML = `<div class="cash-empty inv-noev">No open events in ${esc(rn)} yet. Your books show here once an event in ${esc(rn)} is open.</div>`;
+    return;
+  }
   const s=scopedSales();
   const allSales=STATE.sales||[];
   let h='';
