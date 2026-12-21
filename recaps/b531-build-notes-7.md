@@ -19,3 +19,9 @@ Gita, 21 Dec 2026 ~10:36 PM IST: "build my build notes."
 - Answers (no build): shipping split; "In transit (sent)" at the sender (b306, 24 Oct); Developer Override (card).
 - Tests: run-all clear, browser-transit/b510/mytodo387 pass; browser-b328 (1) and browser-sellers (2) fail the same
   on main without these changes.
+
+## Made LIVE (Gita, 21 Dec 11:03 PM IST: "Make it live"), flag STEADY_ON = true
+- Boxes keep their order and columns when one opens or grows, and on a refresh (MAS_KEEP).
+- The view never jumps when the boxes are laid out again (foldRows keeps the scroll position).
+- Still practice: To Do first, ⇅ Arrange Boxes, and the rest of round 7.
+- Checked on the live app with today's live data: Global Level kept its place through a refresh, columns unchanged after opening a box.

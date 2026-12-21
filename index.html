@@ -9460,12 +9460,13 @@ function boxArrangeModal(){
     keep(Object.keys(v).length ? v : null);
   });
 }
+const STEADY_ON = true;   // b531: steady boxes and no jump, live (Gita, 21 Dec 11:03 PM IST: "Make it live")
 function foldRows(){
   /* b531 (Gita: "When I'm on global ... the screen jumps"): laying the boxes out again never moves where you are. While
      they are measured the page can be shorter for a moment, and the browser pulled the view up with it. */
   const sy = scrollX, syY = scrollY;
   try{ foldRows0(); }
-  finally{ if(BN7_ON && Math.abs(scrollY - syY) > 1) window.scrollTo(sy, syY); }
+  finally{ if(STEADY_ON && Math.abs(scrollY - syY) > 1) window.scrollTo(sy, syY); }
 }
 function foldRows0(){
   const wide = innerWidth > 900;          // phones: one panel per line (CSS)
@@ -9574,7 +9575,7 @@ function flowMasonry(flow, items, h, box, half){
   flow.classList.add('f-mas');
   const fullOf = k => k.classList.contains('f-inv') || !half(k) || k.classList.contains('f-full');
   const sig = [CUR_LEVEL, CUR_REGION, CUR_LOC, JSON.stringify(boxOrderOf(flow.id) || '')].join('|') + '|' + items.map(k=>boxKey(k) + (fullOf(k) ? 'F' : 'H')).join(',');
-  const kept = BN7_ON && MAS_KEEP.get(flow);
+  const kept = STEADY_ON && MAS_KEEP.get(flow);
   if(kept && kept.sig===sig && kept.order.length===items.length && kept.order.every(k=>items.includes(k))){
     items = kept.order; kept.cols.forEach((c, k)=>MAS_COL.set(k, c));
     return masPlace(flow, items, h, box, half);
@@ -9626,7 +9627,7 @@ function flowMasonry(flow, items, h, box, half){
     };
     items.forEach(k=>{ if(isFull(k) || paired.has(k)) flush(); else seg.push(k); }); flush();
   }
-  if(BN7_ON) MAS_KEEP.set(flow, {sig, order:items.slice(), cols:new Map(items.filter(k=>MAS_COL.has(k)).map(k=>[k, MAS_COL.get(k)]))});
+  if(STEADY_ON) MAS_KEEP.set(flow, {sig, order:items.slice(), cols:new Map(items.filter(k=>MAS_COL.has(k)).map(k=>[k, MAS_COL.get(k)]))});
   return masPlace(flow, items, h, box, half);
 }
 function masPlace(flow, items, h, box, half){
