@@ -2510,6 +2510,8 @@ body.mo-dragging, body.mo-dragging *{cursor:grabbing !important}
 .va-bar{position:fixed;top:0;left:0;right:0;z-index:10005;background:#3B2A55;color:#fff;padding:7px 12px;font-size:13.5px;
   display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
 body.has-va{padding-top:44px}
+.va-bar.va-ovr{background:#7A5A12}
+.va-bar .va-sub{font-size:12.5px;opacity:.92}
 .practice-bar{background:repeating-linear-gradient(135deg,#E6F4EA 0 14px,#D6EEDD 14px 28px);border:1.5px solid #8CC9A0;
   color:#1F5E36;border-radius:12px;padding:10px 14px;margin:0 0 12px;font-size:13px;line-height:1.5}
 .practice-bar .pb-when{color:#3C7A52}
@@ -3351,7 +3353,7 @@ body.hdr2 #whoBtn, body.hdr2 #reportBtn, body.hdr2 .util-bar [data-act="refresh"
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b518</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b519</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -3664,6 +3666,25 @@ const VIEW_AS = {
   get(){ if(!PRACTICE) return null; try{ return JSON.parse(sessionStorage.getItem('tbs_viewas')||'null'); }catch(e){ return null; } },
   set(v){ try{ v ? sessionStorage.setItem('tbs_viewas', JSON.stringify(v)) : sessionStorage.removeItem('tbs_viewas'); }catch(e){} }
 };
+/* b519 (Gita, 20 Dec: "When I view as ... I need the ability to change the circumstances in that view as to be different
+   than the live app ... Can you put a "Developer Override" within the "view as" feature. In developer override, I can use
+   the app functionality as needed to create the proper circumstances for testing different permissions." She agreed the
+   design 21 Dec: "Yes. and before everything else."): while viewing as someone, 🛠 Developer Override gives you back your
+   own menu and powers, standing at the same place (the View as position is kept), so you can e.g. Add Stock to their
+   regional warehouse; switch it off and you are back in their exact view. The page then asks the server as you (no
+   "va"). Practice (and Solo) only, like View as itself; kept for this tab only. */
+const VA_OVR = {
+  get(){ if(!PRACTICE || !VIEW_AS.get()) return false; try{ return sessionStorage.getItem('tbs_va_ovr') === '1'; }catch(e){ return false; } },
+  set(on){ try{ on ? sessionStorage.setItem('tbs_va_ovr', '1') : sessionStorage.removeItem('tbs_va_ovr'); }catch(e){} }
+};
+function vaOverride(on){
+  if(!VIEW_AS.get() || on === VA_OVR.get()) return;
+  if(typeof outboxLoad==='function' && outboxLoad().length){ toast('Some saves are still being sent. Try again in a moment.', true); return; }
+  VA_OVR.set(on);
+  // Nothing drawn for one identity may linger under the other (Gita's no-shadows rule).
+  try{ localStorage.removeItem(CACHE_KEY); localStorage.removeItem('tbs_me'); }catch(e){}
+  location.reload();
+}
 /* The header's place name (b388, Gita, 11 Dec: "When the subtitle floods over
    to a second line in the header, can you make things two lines?
    Transcendental Book Sales: / Really long name of region/season"). On one
@@ -5212,7 +5233,7 @@ async function post(payload, opts){
   else if(SHARE_KEY) payload = Object.assign({k:SHARE_KEY, by:whoAmI()}, payload);
   // The owner's app on the Cloudflare server: this device's sign-in goes with every request.
   else if(CONFIG.GOOGLE_CLIENT_ID && SESSION.get()) payload = Object.assign({s:SESSION.get()}, ACTING.get()?{g:ACTING.get()}:{},
-    VIEW_AS.get()?{va:VIEW_AS.get()}:{}, DEV_TRAINING?{tr:1}:{}, payload);
+    VIEW_AS.get() && !VA_OVR.get()?{va:VIEW_AS.get()}:{}, DEV_TRAINING?{tr:1}:{}, payload);
   /* Say which season this device is looking at, so the server answers for
      it — not for whichever season another device last opened. (A share link
      is pinned to its own season by the server, so it sends nothing.)
@@ -21984,6 +22005,7 @@ function vaDraw(){
     viewAsStart({email:b.dataset.email, label:b.dataset.name})));
 }
 function viewAsStart(v){
+  VA_OVR.set(false);   // b519: a new View as (or stopping) always starts as them
   // Whoever is viewed starts where they would, not where the last one was.
   try{ sessionStorage.removeItem(POS_KEY + '_va'); localStorage.removeItem(POS_KEY + '_va'); }catch(e){}
   VIEW_AS.set(v); ACTING.set('');
@@ -21995,9 +22017,18 @@ function viewAsBanner(){
   if(!v || $('#viewAsBar')) return;
   const bar = document.createElement('div');
   bar.id = 'viewAsBar'; bar.className = 'va-bar no-edit';
-  bar.innerHTML = `👁 Viewing the app as <b>${esc(v.label || v.email || v.role)}</b>
+  const who = esc(v.label || v.email || v.role);
+  if(VA_OVR.get()){
+    bar.classList.add('va-ovr');
+    bar.innerHTML = `<span>🛠 <b>Developer Override</b></span><span class="va-sub">You, with your own powers, at ${who}’s place</span>
+      <button class="btn btn-sm" data-act="vaovroff">Back to ${who}’s view</button> <button class="btn btn-sm" data-act="viewstop">Stop viewing</button>`;
+  } else bar.innerHTML = `👁 Viewing the app as <b>${who}</b>
+    <button class="btn btn-sm" data-act="vaovron" title="Your own menu and powers, here, to set things up for testing">🛠 Developer Override</button>
     <button class="btn btn-sm" data-act="viewas">Someone else</button> <button class="btn btn-sm" data-act="viewstop">Stop viewing</button>`;
   document.body.appendChild(bar); document.body.classList.add('has-va');
+  /* b519: the page starts below the bar however many lines it takes (on a phone it wraps), so it never covers the header. */
+  const fit = () => { if(bar.isConnected) document.body.style.paddingTop = bar.offsetHeight + 'px'; };
+  fit(); addEventListener('resize', fit); if(document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
 }
 
 /* ---- Spreadsheet folder: a map of everything the app has filed ----
@@ -35504,6 +35535,8 @@ document.addEventListener('click',e=>{
   if(a==='spacehere'){ toast('You are in ' + t.dataset.sp + ' now. “Leave ' + t.dataset.sp.toLowerCase() + '” on the banner goes back to the live app.'); return; }   // b512
   if(a==='fincarry'){ finCarryModal(); return; }
   if(a==='viewstop'){ viewAsStart(null); return; }
+  if(a==='vaovron'){ vaOverride(true); return; }
+  if(a==='vaovroff'){ vaOverride(false); return; }
   if(a==='concost'){ costsModal(null, t.dataset.id); return; }
   if(a==='costedit'){ costsModal(t.dataset.id); return; }
   if(a==='costdel'){
