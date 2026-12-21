@@ -401,6 +401,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   const REGSELL_ON = true;
   /* b492 (Gita, 20 Dec): Build Notes, the App Developers' own list of what to build next. Practice first. */
   const BNOTE_ON = !!practice;
+  /* b533: Global Level's To Do sees every region (practice first). */
+  const GLOBAL_EYE_ON = !!practice;
   /* b505 (Gita, 20 Dec): delegate watching a batch you sent. Practice first. */
   const SHIPDEL_ON = true;   // b515: live (Gita, 20 Dec 10:53 PM IST)
   const regSellOk = () => REGSELL_ON;
@@ -664,7 +666,10 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
         let body = null;
         try { const o = JSON.parse(kv.getTemp('ntc:' + lc) || 'null'); if (o && o.h === stamp) body = o.b; } catch (err) {}
         if (!body) {
-          const items = notify.forPerson(me);
+          /* b533 (Gita, 22 Dec: "Global sees EVERYTHING, knows EVERYTHING, EVERYWHERE ... Everything happening should be
+             visible on that page."): Universal's own 🔔 To Do covers every region, not only Global Level's own place.
+             Practice first; only this list (the emails and pushes keep their own reach). */
+          const items = notify.forPerson(me, { eye: GLOBAL_EYE_ON && !isTrainee(me) });
           app.sheetMemoClear_(); app.setSeasonContext_('');
           body = { items, mine: app.stockReqsMine_(lc).concat(app.supportMine_(lc)), lowOff: notify.lowDismissed(me) };
           try { kv.putTemp('ntc:' + lc, JSON.stringify({ h: stamp, b: body }), 3600); } catch (err) {}
@@ -1580,12 +1585,20 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     }
     /* b492: the Build Notes alone, and a screenshot named in one of them, for building what Gita asked. */
     if (p.what === 'buildnotes') return { ok: true, result: app.buildNotesAll_() };
+    /* b533 (Gita, 22 Dec): Claude takes the notes to build: those still under To Build move to Being Built (practice,
+       where the notes live; one row a note). The only change this key can make, and only to Build Notes. */
+    if (p.what === 'buildnotes-take') {
+      if (!BNOTE_ON) return { ok: false, error: 'Build Notes are in the practice app.' };
+      const moved = app.buildNotesTake_();
+      if (moved.length) try { app.bumpRev_(); } catch (e) {}
+      return { ok: true, result: { moved, notes: app.buildNotesAll_() } };
+    }
     if (p.what === 'file') {
       const id = String(p.id || '');
       if (!app.buildNotesAll_().some(n => n.text.indexOf('[\u{1F4CE}' + id + ']') >= 0)) return { ok: false, error: 'Only files in the Build Notes can be read here.' };
       return { ok: true, result: noteFileGet({ id }) };
     }
-    return { ok: false, error: 'Ask for "export", "state", "buildnotes" or "file".' };
+    return { ok: false, error: 'Ask for "export", "state", "buildnotes", "buildnotes-take" or "file".' };
   }
   async function practiceReset() {
     if (!practice || !liveUrl || !liveSecret) throw new Error('The practice space is not connected to the live app yet (LIVE_URL and LIVE_SECRET).');

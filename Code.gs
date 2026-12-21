@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b532';
+var SERVER_BUILD = 'b533';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -3438,7 +3438,12 @@ function shipBoxesClean_(b) {
     var from = Math.max(1, Math.round(Number(x && x.from) || 0)), to = Math.max(from, Math.round(Number(x && x.to) || 0));
     var items = {};
     Object.keys((x && x.items) || {}).forEach(function (k) { var q = Math.round(Number(x.items[k]) || 0); if (q > 0 && bookById_(k)) items[k] = q; });
-    if (Object.keys(items).length) out.push({ from: from, to: to, kind: x.kind === 'mixed' ? 'mixed' : 'single', items: items });
+    if (!Object.keys(items).length) return;
+    var o = { from: from, to: to, kind: x.kind === 'mixed' ? 'mixed' : 'single', items: items };
+    // b533: the numbers the person put on these boxes themselves (own packing scheme), kept as typed.
+    var lab = String((x && x.lab) || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+    if (lab) o.lab = lab;
+    out.push(o);
   });
   return out.length ? JSON.stringify(out) : '';
 }
@@ -12292,7 +12297,7 @@ function describe_(action, p, result, moves, who) {
     /* b492: Build Notes are the App Developers' own; the log says what was done, never the note's words. */
     case 'buildNoteSave': {
       var bn = buildNotesAll_().filter(function (x) { return x.id === String(result || p.id || ''); })[0] || {};
-      var bverb = p.status === 'deleted' ? 'Deleted a build note' : p.status === 'built' ? 'Marked a build note built'
+      var bverb = p.status === 'deleted' ? 'Deleted a build note' : p.status === 'built' ? 'Marked a build note built' : p.status === 'building' ? 'Moved a build note to Being Built'
         : p.status === 'open' && !p.isNew && p.text === undefined ? 'Put a build note back on the list'
         : p.isNew ? (bn.src ? 'Put an App Improvement' + (bn.srcBy ? ' from ' + bn.srcBy : '') + ' in the build notes' : 'Added a build note') : 'Edited a build note';
       d = { text: _bnSame ? '' : bverb, undo: null };
@@ -13846,7 +13851,9 @@ var BUILT_BY_CLAUDE_ = {
   b526: ['bnmxx05cpdpcv6'],
   b527: ['bnmxxdag6e3tzv','bnmxxd4681uyfe','bnmxxcy8dnt171','bnmxxcvplrwn88','bnmxxcut7cfozh','bnmxxct9m7g027','bnmxxcqr4xk7dp','bnmxxch56pv9ij','bnmxxcm6dbncan'],
   b531: ['bnmxxir7m8luf6','bnmxxidacloaav','bnmxxic8fn49sk','bnmxxi7dlhql9w','bnmxxhydm2hvcs','bnmxxh29kk5bgv','bnmxxgxaojxfk8','bnmxxgrkporh3o'],
-  b532: ['bnmxxkmt2g6o26','bnmxxkgjubgsfp','bnmxxkfx26r6et','bnmxxk8496t336','bnmxxk3885his7','bnmxxigx733hm1']
+  b532: ['bnmxxkmt2g6o26','bnmxxkgjubgsfp','bnmxxkfx26r6et','bnmxxk8496t336','bnmxxk3885his7','bnmxxigx733hm1'],
+  b533: ['bnmxxm4zz4mgp9','bnmxxm6yvr3v5y','bnmxxlh3ae3s5v','bnmxxm9ualokg2','bnmxxlf0o5hexl','bnmxxmlxqak3gg','bnmxxmjmmdmgc5',
+    'bnmxxmi6orvi7s','bnmxxmgqeak3x1','bnmxxme5mgn8ya','bnmxxlick9kqkb']
 };
 /** The builds whose notes are not yet moved (done: the builds already moved); returns the builds now done. */
 function buildNotesMarkBuilt_(done) {
@@ -13857,10 +13864,23 @@ function buildNotesMarkBuilt_(done) {
   todo.forEach(function (b) {
     BUILT_BY_CLAUDE_[b].forEach(function (id) {
       var r = all.filter(function (x) { return x.id === id; })[0];
-      if (r && r.status === 'open') dbUpdate_('_buildnotes', firstOnly_({ id: id }), { status: 'built', doneAt: new Date(), doneBy: 'Claude (' + b + ')' });
+      if (r && (r.status === 'open' || r.status === 'building')) dbUpdate_('_buildnotes', firstOnly_({ id: id }), { status: 'built', doneAt: new Date(), doneBy: 'Claude (' + b + ')' });
     });
   });
   return todo;
+}
+/* b533 (Gita, 22 Dec Build Note: "To Build / Being Built / Built / Deleted. When I send build notes to Claude, Claude
+   should automatically move all notes being built to the 'Being Built' tab."): when Claude takes the notes to build
+   (read-live.sh buildnotes-take), every note still under To Build moves to Being Built. One row a note, only those. */
+function buildNotesTake_() {
+  if (!dbHas_('_buildnotes')) return [];
+  var moved = [];
+  buildNotesAll_().forEach(function (r) {
+    if (r.status !== 'open') return;
+    dbUpdate_('_buildnotes', firstOnly_({ id: r.id }), { status: 'building' });
+    moved.push(r.id);
+  });
+  return moved;
 }
 var _bnSame = false;
 function doBuildNoteSave(p, who) {
@@ -13887,11 +13907,11 @@ function doBuildNoteSave(p, who) {
   if (text !== null) { if (!text) throw new Error('A note cannot be empty. Delete it instead.'); if (text !== r.text) { f.text = text; f.editedAt = new Date(); } }
   if (p.status !== undefined) {
     var st = String(p.status);
-    if (['open', 'built', 'deleted'].indexOf(st) < 0) throw new Error('That is not a known state for a note.');
+    if (['open', 'building', 'built', 'deleted'].indexOf(st) < 0) throw new Error('That is not a known state for a note.');
     if (st !== r.status) {
       f.status = st;
       if (st === 'built') { f.doneAt = new Date(); f.doneBy = String(_cashBy || '').slice(0, 60); }
-      if (st === 'open' && r.status === 'built') { f.doneAt = ''; f.doneBy = ''; }
+      if (st !== 'built' && r.status === 'built') { f.doneAt = ''; f.doneBy = ''; }
     }
   }
   _bnSame = !Object.keys(f).length;                                        // nothing changed: nothing in the log either
@@ -14061,8 +14081,9 @@ function lowStockAt_(review, critical, skip) {
    email) can tell what is new. Universal, All Sales and Finance hold the whole
    tour, so their To Do is Global Level's own (a region's or event's To Do is its
    leads'); requests made of Global Level are theirs too. */
-function noticesFor_(who, grant, email) {
+function noticesFor_(who, grant, email, opts) {
   who = who || {}; email = String(email || '').toLowerCase();
+  var eye = !!(opts && opts.eye);   // b533: Universal sees every region's To Do (practice)
   var out = [], all = who.role === 'admin', money = !who.inventory;
   var regs = {}; allRegionsEverywhere_().forEach(function (r) { regs[r.regionId] = r; });
   var evs = {}; objectsOf_('_events').forEach(function (e) { if (e && e.eventId) evs[String(e.eventId)] = e; });
@@ -14076,7 +14097,7 @@ function noticesFor_(who, grant, email) {
   var path = function (loc) { return paths[loc] || (paths[loc] = placePath_(loc)); };
   var covers = function (loc) {
     var rid = regionOf(loc); if (!regs[rid]) return false;
-    return all ? rid === HQ_REGION : whoCovers_(who, loc);
+    return all ? (eye || rid === HQ_REGION) : whoCovers_(who, loc);
   };
   var seasonOf = function (loc) { return (regs[regionOf(loc)] || {}).seasonId || ''; };
   var at = function (v) { var t = v ? new Date(v).getTime() : 0; return isNaN(t) ? 0 : t; };

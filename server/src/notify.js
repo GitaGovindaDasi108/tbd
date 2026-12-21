@@ -36,7 +36,7 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
   const parse = (raw, d) => { try { return raw ? JSON.parse(raw) : d; } catch (e) { return d; } };
 
   /* Everything waiting on this person, in every role they hold. */
-  function forPerson(email) {
+  function forPerson(email, opts) {
     email = String(email || '').toLowerCase();
     if (!email) return [];
     const P = places(), grants = auth.grantsOf(email).filter(g => people.activeState(P, g).active);
@@ -46,7 +46,7 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     const run = (who, grant) => {
       try {
         app.sheetMemoClear_(); app.setSeasonContext_('');
-        take(app.noticesFor_(who, grant, email));
+        take(app.noticesFor_(who, grant, email, opts));
       } catch (e) { console.log('notices: ' + e); }
     };
     if (universal) run({ role: 'admin' }, 'U');

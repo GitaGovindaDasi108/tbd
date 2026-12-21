@@ -26,7 +26,7 @@ export const EXPORTS = ['handle', 'autoCloseCands_', 'autoCloseRegions_', 'autoC
                  // (and for undo / redo across Finance too, b347)
                  'jrnBegin_', 'jrnAbort_', 'jrnPropTouch_', 'jrnFinish_', 'jrnExtSet_', 'jrnRecord_',
                  // (and for notifications, b382: what waits on each person)
-                 'noticesFor_',
+                 'noticesFor_', 'buildNotesTake_',
                  // (and for receivers and support requests, b455)
                  'shipmentById_', 'receiverNotices_', 'supportNotices_', 'supportMine_', 'buildNotesAll_', 'buildNotesMarkBuilt_', 'supportForMe_', 'supportDelegatedBy_',
                  // (and for installment reminders and the payment page, b455)

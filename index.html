@@ -1116,6 +1116,8 @@ body.busy #busyBar{opacity:1}
 .bx-mline > select,.bx-mline > input{box-sizing:border-box;height:36px;min-height:0}   /* b467: lines up with the roomier drop-down beside it */
 .bx-labels{margin-top:8px}
 .bx-lab{font-size:13px;padding:4px 0;border-bottom:1px dashed var(--line);overflow-wrap:anywhere}
+.bx-labe{display:flex;align-items:center;gap:10px}.bx-labt{flex:1 1 auto;min-width:0}
+.bx-labin{flex:0 0 110px;min-width:0;font-size:13px;padding:4px 8px;min-height:30px;border:1.5px solid var(--line-d);border-radius:9px;background:#fff;color:var(--ink)}
 .sh-boxes{font-size:12px;color:var(--muted);margin:4px 0;overflow-wrap:anywhere}
 @media (min-width:700px){ .bx-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,.8fr) minmax(0,.8fr)} }
 .nf-box{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
@@ -2923,6 +2925,17 @@ html.bn5 .md-rvl span:nth-child(2n){padding-left:24px;min-width:36px}
    title and its language share one line. */
 .sp.cmp .field{margin-bottom:10px}
 .sp.cmp .pp > .pp-in,.sp.cmp select{min-height:30px;padding-top:4px;padding-bottom:4px}
+/* b533 (Gita, 22 Dec Build Note, rule): fields side by side are one height, the smallest of the group. In the compact
+   forms the drop-downs are low (30px), so a typed box beside one takes the same low profile. */
+html.bn9 .sp.cmp :is(.row2,.row3):has(select,.pp-in) .field input:not([type=checkbox]):not([type=radio]):not([type=file]){min-height:31px;padding-top:4px;padding-bottom:4px;line-height:1.3}
+html.bn9 :is(.row2,.row3) .field select{height:41px}
+html.bn9 .sp.cmp :is(.row2,.row3) .field select{height:31px}
+/* b533 (Gita, 22 Dec Build Note: "make the space between the cards ... look like the space between the cards in the
+   second screenshot. Everywhere."): title, warehouse and seller cards stand 5px apart, as in the warehouse list. */
+html.bn9 :is(.inv-grid,.stat-grid,.mini-grid){row-gap:5px}
+html.bn9 .lh-on{row-gap:5px !important}
+html.bn9 .lh-on > .lh-row{margin-top:15px !important}
+html.bn9 .lh-on > [data-lh]:not(.lh-row){margin-top:0 !important}
 .sp.cmp .ln-pick{flex-wrap:nowrap;gap:5px}
 .sp.cmp .ln-pick > .pp{flex:1 1 0;min-width:0}
 .sp.cmp .ln-pick > .pp > .pp-in{width:100%;box-sizing:border-box;font-family:'Inter',sans-serif;font-size:13px;font-weight:600;text-align:left;padding-left:9px;padding-right:9px}
@@ -3494,7 +3507,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b532</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b533</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -7857,7 +7870,9 @@ const BNOTE_ON = PRACTICE_NEW || (PRACTICE && DEV_TRAINING);
    notes are read and saved as you (va:null), never as the person you are viewing. */
 const bnoteOn = () => BNOTE_ON && !!ME && (isDev() || !!VIEW_AS.get());
 const BN = { tab:'open', list:null, err:'', edit:'', draft:'' };
-const BN_TABS = [['open','To Build'],['built','Built'],['deleted','Deleted']];
+/* b533 (Gita, 22 Dec Build Note): To Build / Being Built / Built / Deleted. A note moves to Being Built by itself when
+   Claude takes the notes to build. (PRACTICE_NEW is BN9_ON, which is set further down.) */
+const BN_TABS = PRACTICE_NEW ? [['open','To Build'],['building','Being Built'],['built','Built'],['deleted','Deleted']] : [['open','To Build'],['built','Built'],['deleted','Deleted']];
 const bnId = () => 'bn' + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
 async function bnLoad(){
   try{ BN.list = (await post({va:null, action:'buildNotes'})).result || []; BN.err = ''; }
@@ -7970,6 +7985,7 @@ function bnItemHTML(n){
     <div class="nt-acts">${BN_AUTO_ON ? `<button type="button" class="btn btn-primary btn-xs" data-act="bndone" data-id="${esc(n.id)}">Done</button><span class="bn-st" data-bnest></span>` : `<button type="button" class="btn btn-primary btn-xs" data-act="bnsave" data-id="${esc(n.id)}">Save</button><button type="button" class="btn btn-ghost btn-xs" data-act="bnedit" data-id="">Cancel</button>`}</div></div>`;
   const B = (act, label, st) => `<button type="button" class="btn btn-ghost btn-xs" data-act="${act}" data-id="${esc(n.id)}"${st?` data-st="${st}"`:''}>${label}</button>`;
   const acts = n.status==='open' ? B('bnedit','✎ Edit') + B('bnset','✓ Mark Built','built') + B('bnset','🗑 Delete','deleted')
+    : n.status==='building' ? B('bnedit','✎ Edit') + B('bnset','✓ Mark Built','built') + B('bnset','↺ Back to To Build','open')
     : n.status==='built' ? B('bnset','↺ Back to To Build','open') : B('bnset','↺ Put back','open');
   return `<div class="bn-item" data-bn="${esc(n.id)}"><div class="hc-tx bn-tx">${esc(n.text)}</div><div class="nt-meta">${esc(meta)}</div><div class="nt-acts">${acts}</div></div>`;
 }
@@ -7979,9 +7995,9 @@ function bnDraw(){
   if(!BN.list) return;
   const of = k => BN.list.filter(n=>n.status===k);
   const list = of(BN.tab);
-  const EMPTY = {open:'Nothing waiting to be built.', built:'Nothing marked built yet.', deleted:'Nothing deleted.'};
+  const EMPTY = {open:'Nothing waiting to be built.', building:'Nothing being built right now.', built:'Nothing marked built yet.', deleted:'Nothing deleted.'};
   box.innerHTML = `<div class="nt-tabs" role="tablist">${BN_TABS.map(([k,l])=>{ const c = of(k).length;
-      return `<button type="button" role="tab" class="nt-tab${BN.tab===k?' on':''}" data-act="bntab" data-tab="${k}" aria-selected="${BN.tab===k}">${esc(l)}${c && k==='open'?' <span class="nt-n">'+c+'</span>':''}</button>`; }).join('')}</div>
+      return `<button type="button" role="tab" class="nt-tab${BN.tab===k?' on':''}" data-act="bntab" data-tab="${k}" aria-selected="${BN.tab===k}">${esc(l)}${c && (k==='open' || k==='building')?' <span class="nt-n">'+c+'</span>':''}</button>`; }).join('')}</div>
     ${list.length ? list.map(bnItemHTML).join('') : `<div class="cash-empty">${esc(EMPTY[BN.tab])}</div>`}`;
   const ed = box.querySelector('textarea[data-bnin]'); if(ed) nfDrawChips(ed);
 }
@@ -8045,7 +8061,7 @@ document.addEventListener('click', async e=>{
   if(a==='bnset'){
     const st = t.dataset.st;
     t.disabled = true;
-    await bnSave({id:t.dataset.id, status:st}, ()=>toast(st==='built' ? 'Marked built' : st==='deleted' ? 'Deleted (it is under Deleted, and ↶ takes it back)' : 'Back on To Build'));
+    await bnSave({id:t.dataset.id, status:st}, ()=>toast(st==='built' ? 'Marked built' : st==='building' ? 'Moved to Being Built' : st==='deleted' ? 'Deleted (it is under Deleted, and ↶ takes it back)' : 'Back on To Build'));
     return;
   }
 });
@@ -9209,6 +9225,12 @@ function renderAll(){
      Overview moves in beside it, so on a computer the two share a line (b273). */
   { const wh = $('#whOverviewPanel'), home = season ? $('#salesFlow') : $('#seasonFlow');
     if(wh && home && home.prepend && wh.parentElement !== home){ if(season) home.prepend(wh); else home.append(wh); } }
+  /* b533 (Gita, 22 Dec: the order of the boxes at a season: To Do, Distribution by Title, Books in Transit, Total
+     Collections by Payment, Collections by Region, Sales by Region, Warehouse Overview): the season's boxes join the
+     flow the To Do is in, so they can be put in one order among them. Back home at any other level. */
+  if(BN9_ON){ const sf = $('#salesFlow'), home = $('#seasonFlow');
+    ['#seasonTotals', '#regionalTotals'].forEach(id=>{ const w = $(id), to = season ? sf : home;
+      if(w && to && w.parentElement !== to) to.appendChild(w); }); }
   if(season) $('#whRegionPanel').style.display = 'none';
   $('#regionCols').style.display      = season?'none':'';
   $('#regionBottom').style.display    = season?'none':'';
@@ -9265,6 +9287,20 @@ function fitCards(root){
     const need = Math.ceil(Math.max(...cards.map(c=>c.offsetWidth)));
     cards.forEach(c=>{ c.style.width = ''; });
     if(need > have) g.style.gridTemplateColumns = `repeat(auto-fill,minmax(min(100%,${need}px),1fr))`;
+  });
+  try{ lhRows(root); }catch(e){}
+}
+/* b533 (Gita, 22 Dec Build Note: the cards stand as close as in the warehouse list, everywhere): cards 5px apart. A
+   language's name sits just above the first card of its run, so only the row holding that card keeps room for it. */
+function lhRows(root){
+  if(!BN9_ON) return;
+  (root || document).querySelectorAll('.lh-on').forEach(g=>{
+    const kids = [...g.children].filter(c=>c.dataset && c.dataset.id);
+    kids.forEach(c=>c.classList.remove('lh-row'));
+    if(!g.offsetParent) return;
+    const at = kids.map(c=>c.offsetParent ? c.offsetTop : null);   // all read before any is moved
+    const tops = kids.filter((c, i)=>c.dataset.lh && c !== g.firstElementChild && at[i]!==null).map(c=>at[kids.indexOf(c)]);
+    if(tops.length) kids.forEach((c, i)=>{ if(at[i]!==null && tops.some(t=>Math.abs(at[i] - t) < 3)) c.classList.add('lh-row'); });
   });
 }
 let FIT_T = null;
@@ -9423,12 +9459,25 @@ const FLOW_FIT = 40;                      // px a stack may run past the tall pa
    The shelf keeps the sales log beside it. Practice first. */
 const boxKey = k => (k.dataset && k.dataset.fold) || ((k.querySelector && k.querySelector('[data-fold]')) || {dataset:{}}).dataset.fold || k.id || '';
 const BOX_TODO = ['todo', 'sumTodo'];
+/* b533 (Gita, 22 Dec: "Let's try this order for the dashboards at each level"): each level's boxes in her order, until
+   someone arranges their own (⇅ Arrange Boxes). The Sales Log stays with the shelf. */
+const BOX_DEFAULT = {
+  hq:     ['sumTodo', 'inventory', 'transit', 'sumTitles', 'sumCollBy', 'sumPayments', 'sumSalesBy'],
+  season: ['todo', 'titles', 'transit', 'payments', 'collBy', 'salesBy', 'warehouses'],
+  region: ['inventory', 'todo', 'transit', 'payments', 'titles', 'warehouses', 'sellers'],
+  event:  ['inventory', 'todo', 'payments', 'titles', 'sellers']
+};
+function boxDefault(){
+  if(typeof isHQ==='function' && isHQ() && CUR_LEVEL!=='event') return BOX_DEFAULT.hq;
+  return BOX_DEFAULT[CUR_LEVEL] || null;
+}
 function boxOrderOf(flowId){ const o = ME && ME.prefs && ME.prefs.boxOrder; return o && Array.isArray(o[flowId]) ? o[flowId] : null; }
 function boxOrdered(flow, items){
   if(!BN7_ON){ return items; }
   const saved = boxOrderOf(flow.id), pos = new Map(items.map((k, i)=>[k, i]));
   const rank = k => { const key = boxKey(k);
     if(saved){ const i = saved.indexOf(key); return i < 0 ? 1000 + pos.get(k) : i; }
+    if(BN9_ON){ const d = boxDefault(); if(d){ const i = d.indexOf(key); return i < 0 ? 500 + pos.get(k) : i; } }
     return BOX_TODO.includes(key) ? -1 : pos.get(k); };
   const out = items.slice().sort((a, b)=>rank(a) - rank(b) || pos.get(a) - pos.get(b));
   // The sales log stays right after the shelf it stands beside.
@@ -9488,14 +9537,35 @@ function foldRows(){
   try{ foldRows0(); }
   finally{ if(STEADY_ON && Math.abs(scrollY - syY) > 1) window.scrollTo(sy, syY); }
 }
+/* b533 (Gita, 22 Dec Build Notes: "nothing should ever be full screen. Half screen only on desktop", "Come up with a
+   universal solution where there is no gapping anywhere"): on a computer every box is half the page, the shelf and the
+   Sales Log too, and a page's groups of boxes are laid out as one: a group that follows straight under another starts
+   each column where that column of the group above ended, so the shorter column never leaves a hole. Practice first. */
+const MAS_END = new WeakMap();      // a group's column ends (rows of MAS_ROW px), for the group under it
+const MAS_START = new WeakMap();    // where a group's columns start (rows), carried from the group above
 function foldRows0(){
   const wide = innerWidth > 900;          // phones: one panel per line (CSS)
+  try{ lhRows(); }catch(e){}
+  let prevFlow = null;
   document.querySelectorAll('.flow').forEach(flow=>{
+    if(BN9_ON){
+      flow.style.marginTop = ''; MAS_START.delete(flow);
+      const pe = prevFlow && MAS_END.get(prevFlow);
+      if(wide && pe && flow.offsetParent && prevFlow.offsetParent){
+        const gap = flow.getBoundingClientRect().top - prevFlow.getBoundingClientRect().bottom;
+        if(gap >= 0 && gap <= 20){
+          const lo = Math.min(pe[0], pe[1]), hi = Math.max(pe[0], pe[1]), d = hi - lo;
+          flow.style.marginTop = (MAS_GAP - gap - d * MAS_ROW) + 'px';
+          MAS_START.set(flow, pe[0] < pe[1] ? [1, 1 + d] : [1 + d, 1]);
+        }
+      }
+    }
     const items = boxOrdered(flow, flowItems(flow));
+    if(items.length && flow.offsetParent) prevFlow = flow;
     /* b532 (Gita, 21 Dec Build Note: "The to do should never be full width"): the To Do keeps half the page, folded or
        alone too; the boxes after it fill the other side. */
     const isTodo = k => BN8_ON && BOX_TODO.includes(boxKey(k));
-    const alone = k => !isTodo(k) && (k.hasAttribute('data-full') || k.classList.contains('folded') ||
+    const alone = k => !BN9_ON && !isTodo(k) && (k.hasAttribute('data-full') || k.classList.contains('folded') ||
       !!k.querySelector(':scope > .panel.folded'));
     const set = (k, cls) => { k.classList.remove('f-full','f-half','f-half2','f-inv','f-log'); k.classList.add(cls); };
     const place = (k, col, row) => { k.style.gridColumn = col; k.style.gridRow = row; };
@@ -9513,18 +9583,18 @@ function foldRows0(){
         if(waiting) set(waiting, 'f-full');
         waiting = null;
         set(k, 'f-full');
-      }else if(waiting && BN7_ON && k.dataset.fold==='inventory' && items[i+1] && items[i+1].classList.contains('log-col')){
+      }else if(waiting && BN7_ON && !BN9_ON && k.dataset.fold==='inventory' && items[i+1] && items[i+1].classList.contains('log-col')){
         // b531: a box moved above the shelf goes across the page, so the shelf still has the log beside it.
         set(waiting, isTodo(waiting) ? 'f-half' : 'f-full'); waiting = k;
       }else if(waiting){
         // The shelf keeps its wider share beside the sales log, as it always had.
-        const shelfAndLog = waiting.dataset.fold==='inventory' && k.classList.contains('log-col');
+        const shelfAndLog = !BN9_ON && waiting.dataset.fold==='inventory' && k.classList.contains('log-col');
         set(waiting, shelfAndLog ? 'f-inv' : 'f-half');
         set(k, shelfAndLog ? 'f-log' : 'f-half2');
         waiting = null;
       }else waiting = k;
     });
-    if(waiting) set(waiting, isTodo(waiting) ? 'f-half' : 'f-full');
+    if(waiting) set(waiting, isTodo(waiting) || BN9_ON ? 'f-half' : 'f-full');
     // Nothing showing in it (a season has no shelf): no gap left behind either.
     flow.classList.toggle('empty', !items.length);
     if(!items.length) return;
@@ -9611,7 +9681,17 @@ function flowMasonry(flow, items, h, box, half){
      like this is very ugly. How can we fix so that there is never gapping like this?"): before a box that takes the
      whole width (which must start below both columns), the shorter column is filled first with half-width boxes from
      further down, as long as each one makes the hole smaller. */
-  if(BN3_ON){
+  /* b533 (Gita, 22 Dec: "Let's try this order for the dashboards at each level ... Make the gapping gone even though
+     this is a thing. Try to shrink the size of the boxes first, and then when that isn't an option to prevent gapping,
+     revert back to the rule of making boxes bigger to fit the boxes next to it."): her order is kept. Each box, at its
+     own (smallest) height, goes under whichever column is shorter, so the order reads left to right, top to bottom; then
+     the last box of the shorter column grows to meet the other column, so no hole is left (masPlace). */
+  if(BN9_ON){
+    const c2 = ((MAS_START.get(flow)) || [1, 1]).slice();
+    items.forEach(k=>{ if(k.classList.contains('f-inv') || !half(k) || k.classList.contains('f-full')){ const m = Math.max(c2[0], c2[1]) + span(h.get(k)); c2[0] = c2[1] = m; return; }
+      const c = c2[1] < c2[0] ? 1 : 0; MAS_COL.set(k, c); c2[c] += span(h.get(k)); });
+  }
+  else if(BN3_ON){
     const isFull = k => k.classList.contains('f-inv') || !half(k) || k.classList.contains('f-full');
     const paired = new Set(); items.forEach((k, i)=>{ if(k.classList.contains('f-inv') && items[i+1]) paired.add(items[i+1]); });
     const out = [], rest = items.slice(), c2 = [0, 0];
@@ -9640,8 +9720,9 @@ function flowMasonry(flow, items, h, box, half){
       if(seg.length > 1 && seg.length <= 14){
         const n = seg.map(x=>span(h.get(x))); let best = -1, bestCost = Infinity;
         for(let m = 0; m < (1 << seg.length); m++){
-          if(m & 1) continue;   // the first box stays on the left
-          let a = 0, b = 0; for(let i = 0; i < seg.length; i++){ if(m & (1 << i)) b += n[i]; else a += n[i]; }
+          if((m & 1) && !BN9_ON) continue;   // the first box stays on the left
+          const st = (BN9_ON && MAS_START.get(flow)) || [1, 1];
+          let a = st[0], b = st[1]; for(let i = 0; i < seg.length; i++){ if(m & (1 << i)) b += n[i]; else a += n[i]; }
           const cost = Math.abs(a - b); if(cost < bestCost){ bestCost = cost; best = m; }
         }
         seg.forEach((x, i)=>MAS_COL.set(x, (best & (1 << i)) ? 1 : 0));
@@ -9655,25 +9736,36 @@ function flowMasonry(flow, items, h, box, half){
 }
 function masPlace(flow, items, h, box, half){
   const span = px => Math.max(1, Math.ceil((px + MAS_GAP) / MAS_ROW));
-  let col = [1, 1];
+  let col = ((BN9_ON && MAS_START.get(flow)) || [1, 1]).slice();
   const at = (k, c, r0, n) => { k.style.gridColumn = c; k.style.gridRow = r0 + ' / span ' + n; };
+  let last = [null, null];               // b533: the last half-width box of each column
   for(let i = 0; i < items.length; i++){
     const k = items[i];
     if(k.classList.contains('f-inv')){
       const l = items[i+1], r0 = Math.max(col[0], col[1]), n = Math.max(span(h.get(k)), l ? span(h.get(l)) : 1);
       at(k, '1 / span 23', r0, n); if(l){ at(l, '24 / -1', r0, n); const b = box(l); const want = h.get(k) - (h.get(l) - b.getBoundingClientRect().height);
         if(b.getBoundingClientRect().height < want - 1) b.style.minHeight = want + 'px'; i++; }
-      col = [r0 + n, r0 + n]; continue;
+      col = [r0 + n, r0 + n]; last = [null, null]; continue;
     }
     if(!half(k) || k.classList.contains('f-full')){
       const r0 = Math.max(col[0], col[1]), n = span(h.get(k));
       k.classList.remove('f-half','f-half2'); k.classList.add('f-full');
-      at(k, '1 / -1', r0, n); col = [r0 + n, r0 + n]; continue;
+      at(k, '1 / -1', r0, n); col = [r0 + n, r0 + n]; last = [null, null]; continue;
     }
     const c = MAS_COL.has(k) ? MAS_COL.get(k) : col[1] < col[0] ? 1 : 0, n = span(h.get(k));
     k.classList.remove('f-full','f-half','f-half2'); k.classList.add(c ? 'f-half2' : 'f-half');
     at(k, c ? '21 / -1' : '1 / span 20', col[c], n); col[c] += n;
+    last[c] = {k, r0:col[c] - n};
   }
+  // b533: the shorter column's last box reaches the foot of the other, so the two columns end level.
+  if(BN9_ON && last[0] && last[1] && col[0] !== col[1]){
+    const s = col[0] < col[1] ? 0 : 1, L = last[s], n = Math.max(col[0], col[1]) - L.r0, b = box(L.k);
+    at(L.k, s ? '21 / -1' : '1 / span 20', L.r0, n);
+    const grow = (col[1 - s] - col[s]) * MAS_ROW;
+    b.style.minHeight = (b.getBoundingClientRect().height + grow) + 'px';
+    col[s] = col[1 - s];
+  }
+  MAS_END.set(flow, col.slice());   // b533: where the group under this one starts each column
   // Laid out again when a box changes height (its height as now laid out, the log's reach included).
   items.forEach(k=>MAS_SEEN.set(k, Math.round(k.getBoundingClientRect().height)));
   if(typeof ResizeObserver==='undefined') return;
@@ -13005,7 +13097,8 @@ function renderBottom(){
      is a Sales Log (a region or an event), the panel sits right under it; elsewhere it stays in the row below. */
   try{ const tp = $('#transitPanel'), logSec = document.querySelector('#regionCols .log-col > section[data-fold="log"]'), sp = $('#salesPortal');
     const atHQ = !!(HQ_TRANSIT_ON && sp && sp.classList.contains('hq-wh'));   // b514: placed by hqSummaryOrder, under the To Do Summary
-    const underLog = !!(XF2_ON && tp && logSec && logSec.after && CUR_LEVEL!=='season' && !(sp && sp.classList.contains('hq-wh')));
+    // b533 (Gita, 22 Dec order: shelf + Sales Log, To Do, Books in Transit): Books in Transit is its own box again.
+    const underLog = !BN9_ON && !!(XF2_ON && tp && logSec && logSec.after && CUR_LEVEL!=='season' && !(sp && sp.classList.contains('hq-wh')));
     if(tp && !atHQ && tp.parentElement && tp.parentElement.id==='summaryFlow'){ const hp = $('#handPanel'); if(hp && hp.before) hp.before(tp); }
     /* b469 (Gita, 18 Dec): "At the regional level, books in transit should be at the top, even above sales log." */
     const above = underLog && CUR_LEVEL==='region';
@@ -28490,6 +28583,9 @@ const PAGE_OF_ON = PRACTICE_NEW;
 const BN7_ON = PRACTICE_NEW;
 /* b532: Build Notes round 8 (Gita, 21 Dec 2026), practice first. */
 const BN8_ON = PRACTICE_NEW;
+/* b533: Build Notes round 9 (Gita, 22 Dec 2026), practice first. */
+const BN9_ON = PRACTICE_NEW;
+if(BN9_ON && document.documentElement) document.documentElement.classList.add('bn9');
 const XF_MENU_ON = true;   // b521 (Gita, 21 Dec 11:39 AM IST: "1 4 5 6 7 8 9 10 11 12 13 live"): live.
 const pageOfHTML = (n, of) => BN4_ON ? '' : `<div class="pg-of">Page ${n} of ${of}</div>`;
 /* b521 (Gita, 21 Dec Build Note: "On the multiple destinations flow - can you put the pages in the blue title bar so that
@@ -28526,6 +28622,10 @@ function titleFindBind(id, ctx, usedIds, onPick, only){
 /* Multiple Destinations: page 1 = where from, each destination and its books; then one page per destination
    for who is bringing them; then Review and submit. */
 const MD_REIMB = [];   // b518: shipping costs from Multiple Destinations waiting for their reimbursement form
+/* b533 (Gita, 22 Dec Build Note: "Have an 'I don't know how much the shipping is' button on the all shipments page and
+   on each shipment page."): ticked, the cost waits on the person's To Do as a Pending Expense (as Add Stock's own
+   "I don't know the cost yet"); with one cost for all, one Pending Expense for the whole of it. */
+const MD_UNK_TXT = 'I don\'t know how much the shipping is yet: put it on my To Do as a Pending Expense';
 function addStockMultiModal(o){
   o = o || {};
   if(isSeller()) return;
@@ -28760,15 +28860,18 @@ function addStockMultiModal(o){
       ${s.on ? `<div class="field"><label>How many shipping costs?</label>
         <div class="ship-yn md-shmode">${r('mode', 'single', s.mode==='single', 'Single cost for all shipments')}${r('mode', 'multi', s.mode==='multi', 'Multiple shipping costs')}</div></div>
         ${s.mode==='single' ? `<div class="ship-more">
-          <div class="row2"><div class="field"><label>Shipping cost</label><input type="number" min="0" step="0.01" inputmode="decimal" data-shall="amt" placeholder="0.00" value="${esc(s.amt)}"></div>
+          <div class="row2"><div class="field"><label>Shipping cost</label><input type="number" min="0" step="0.01" inputmode="decimal" data-shall="amt" placeholder="0.00" value="${esc(s.unk ? '' : s.amt)}" ${s.unk?'disabled':''}></div>
             <div class="field"><label>Currency</label><select data-shall="cur">${shCurs().map(c=>`<option value="${esc(c)}" ${c===(s.cur||shCurs()[0])?'selected':''}>${esc(c)}</option>`).join('')}</select></div></div>
-          <div class="muted-note">The app splits it over the destinations by the number of copies each one gets.</div>
+          ${BN9_ON ? `<label class="exp-rb"><input type="checkbox" data-shall="unk" ${s.unk?'checked':''}> ${MD_UNK_TXT}</label>` : ''}
+          ${s.unk ? '' : `<div class="muted-note">The app splits it over the destinations by the number of copies each one gets.</div>
           <div class="field"><label>Do you require reimbursement for these shipping costs?</label>
-            <div class="ship-yn">${r('rb', '', !s.rb, 'No')}${r('rb', '1', s.rb, 'Yes')}</div></div></div>` : ''}` : ''}</div>`;
+            <div class="ship-yn">${r('rb', '', !s.rb, 'No')}${r('rb', '1', s.rb, 'Yes')}</div></div>`}</div>` : ''}` : ''}</div>`;
   }
   // The single cost, shared by copies (or no cost at all), written onto each destination before Review and Submit.
   function shipSplit(){
     const s = M.sh; if(!shAll() || s.on===null || (s.on && s.mode==='multi')) return;
+    // b533: the one cost not known yet: every destination is marked so, and one Pending Expense is kept for all of it.
+    if(s.on && s.unk){ M.dests.forEach(d=>{ d.ship = {on:true, unk:true, all:true, amt:'', cur:s.cur || shCurs()[0], rb:false, set:true}; }); return; }
     const tot = s.on ? Math.round((Number(s.amt)||0)*100)/100 : 0, cs = M.dests.map(d=>goods(d).reduce((a, x)=>a + x.q, 0)), all = cs.reduce((a, b)=>a + b, 0);
     let left = tot;
     M.dests.forEach((d, i)=>{
@@ -28780,14 +28883,25 @@ function addStockMultiModal(o){
     });
   }
   const shipAsk = () => !shAll() || (M.sh.on && M.sh.mode==='multi');
+  function mdUnk(d, exp, at){
+    const base = {id:'pe' + Date.now().toString(36) + Math.random().toString(36).slice(2,5), ts:new Date().toISOString()};
+    if(!d.ship.all){ pendExpAdd(Object.assign(base, exp, {at}, {amt:undefined})); return; }
+    M.unkAt = (M.unkAt || []).concat(at.filter(p=>!(M.unkAt || []).some(q=>q.loc===p.loc)));
+    M.unkN = (M.unkN || 0) + 1;
+    if(M.unkN < M.dests.filter(y=>y.ship.all).length) return;   // one for all of it, once every destination is saved
+    const n = M.dests.reduce((t, y)=>t + goods(y).reduce((a, x)=>a + x.q, 0), 0);
+    pendExpAdd(Object.assign(base, {location:exp.location, category:'Shipping', cur:exp.cur, at:M.unkAt,
+      desc:'Shipping: ' + n + ' book' + (n===1?'':'s') + ' to ' + M.dests.map(y=>placeLabel(y.place)).join(', ')}));
+  }
   function shipHTML(d){
-    if(!shipAsk()) return M.sh.on ? `<div class="hint md-shnote">Shipping: one cost for every destination, shared by copies. Each share shows on Review.</div>` : '';
+    if(!shipAsk()) return M.sh.on ? `<div class="hint md-shnote">${M.sh.unk ? 'Shipping: not known yet. One Pending Expense goes on your To Do for all of it.' : 'Shipping: one cost for every destination, shared by copies. Each share shows on Review.'}</div>` : '';
     const s = d.ship, yn = (k, on) => `<div class="ship-yn"><label class="ch-tick"><input type="radio" name="md${k}${d.key}" data-sk="${k}" value="" ${on?'':'checked'}> No</label><label class="ch-tick"><input type="radio" name="md${k}${d.key}" data-sk="${k}" value="1" ${on?'checked':''}> Yes</label></div>`;
     return `<div class="ship-ask"><div class="field"><label>Did this require shipping costs?</label>${yn('on', s.on)}</div>
       ${s.on ? `<div class="ship-more">
-        <div class="row2"><div class="field"><label>Shipping cost</label><input type="number" min="0" step="0.01" inputmode="decimal" data-sk="amt" placeholder="0.00" value="${esc(s.amt)}"></div>
+        <div class="row2"><div class="field"><label>Shipping cost</label><input type="number" min="0" step="0.01" inputmode="decimal" data-sk="amt" placeholder="0.00" value="${esc(s.unk ? '' : s.amt)}" ${s.unk?'disabled':''}></div>
           <div class="field"><label>Currency</label><select data-sk="cur">${shipCurs(d).map(c=>`<option value="${esc(c)}" ${c===(s.cur||shipCurs(d)[0])?'selected':''}>${esc(c)}</option>`).join('')}</select></div></div>
-        <div class="field"><label>Do you require reimbursement for these shipping costs?</label>${yn('rb', s.rb)}</div></div>` : ''}</div>`;
+        ${BN9_ON ? `<label class="exp-rb"><input type="checkbox" data-sk="unk" ${s.unk?'checked':''}> ${MD_UNK_TXT}</label>` : ''}
+        ${s.unk ? '' : `<div class="field"><label>Do you require reimbursement for these shipping costs?</label>${yn('rb', s.rb)}</div>`}</div>` : ''}</div>`;
   }
   function destPageHTML(i){
     const d = M.dests[i], f = d.f, v = k => esc(f[k] || '');
@@ -28802,7 +28916,7 @@ function addStockMultiModal(o){
           <option value="there" ${d.where==='there'?'selected':''}>${XF ? 'Immediately: they are already there' : 'Already at the destination'}</option>
           <option value="transit" ${transit?'selected':''}>${XF ? 'They need to travel' : 'Not there yet'}</option>
         </select></div>
-      ${transit ? `<div class="cash-sub sr-h">Sending</div><div class="field"><label>Courier for Books</label>
+      ${transit ? `<div class="cash-sub sr-h">Sending</div><div class="field"><label>${BN9_ON ? 'Choose Courier Type' : 'Courier for Books'}</label>
         <select data-k="courier">
           <option value="devotee" ${f.courier!=='shipping'?'selected':''}>Devotee</option>
           <option value="shipping" ${f.courier==='shipping'?'selected':''}>Shipping Company</option>
@@ -28823,7 +28937,7 @@ function addStockMultiModal(o){
       ${d.where ? shipHTML(d) : ''}
       ${d.where ? `<div class="field"><label>Note (optional)</label><input type="text" data-k="note" value="${v('note')}" placeholder="${transit ? 'e.g. two boxes, one bag' : 'e.g. carton from Kraków, damaged copies removed'}"></div>` : ''}`;
   }
-  const shipLine = d => d.ship.on ? 'Shipping cost ' + cashFmt(Number(d.ship.amt)||0, d.ship.cur || shipCurs(d)[0]) + (d.ship.rb ? ' (reimbursement asked)' : '') : 'No shipping cost';
+  const shipLine = d => d.ship.on && d.ship.unk ? 'Shipping cost not known yet (goes on your To Do)' : d.ship.on ? 'Shipping cost ' + cashFmt(Number(d.ship.amt)||0, d.ship.cur || shipCurs(d)[0]) + (d.ship.rb ? ' (reimbursement asked)' : '') : 'No shipping cost';
   function howLine(d){
     const f = d.f;
     if(d.where==='there') return 'Already there: added to the shelf now.';
@@ -28863,7 +28977,7 @@ function addStockMultiModal(o){
         if(f.etaD) R.push(['Expected', fmtDay(f.etaD)]);
       }
     }
-    R.push(['Shipping cost', d.ship.on ? cashFmt(Number(d.ship.amt)||0, d.ship.cur || shipCurs(d)[0]) + (d.ship.rb ? ', reimbursement asked' : '') : 'None']);
+    R.push(['Shipping cost', d.ship.on && d.ship.unk ? 'Not known yet: on your To Do as a Pending Expense' : d.ship.on ? cashFmt(Number(d.ship.amt)||0, d.ship.cur || shipCurs(d)[0]) + (d.ship.rb ? ', reimbursement asked' : '') : 'None']);
     if(f.note) R.push(['Note', f.note]);
     return R.filter(r=>r[1]);
   }
@@ -28874,7 +28988,7 @@ function addStockMultiModal(o){
       <div class="md-dh">Review and submit</div>
       ${XF && M.from ? `<div class="md-sum">Transfer from: <b>${esc(placeLabel(M.from))}</b></div>` : ''}
       ${!XF && M.source ? `<div class="md-sum">Coming from: <b>${esc(M.source)}</b></div>` : ''}
-      ${shAll() && M.sh.on && M.sh.mode==='single' ? `<div class="md-sum">Shipping: <b>${esc(cashFmt(Math.round((Number(M.sh.amt)||0)*100)/100, M.sh.cur || shCurs()[0]))}</b>, one cost shared by copies${M.sh.rb ? ', reimbursement asked' : ''}</div>` : ''}
+      ${shAll() && M.sh.on && M.sh.mode==='single' && M.sh.unk ? `<div class="md-sum">Shipping: <b>not known yet</b>, one Pending Expense on your To Do for all of it</div>` : shAll() && M.sh.on && M.sh.mode==='single' ? `<div class="md-sum">Shipping: <b>${esc(cashFmt(Math.round((Number(M.sh.amt)||0)*100)/100, M.sh.cur || shCurs()[0]))}</b>, one cost shared by copies${M.sh.rb ? ', reimbursement asked' : ''}</div>` : ''}
       ${M.pc.on ? `<div class="md-sum">New printing: <b>${esc(cashFmt(Number(M.pc.amt)||0, String(M.pc.cur||'').trim().toUpperCase()))}</b>, shared over the copies</div>` : ''}
       ${M.dests.map((d, i)=>{ const g = goods(d);
         return `<div class="md-card md-rv">
@@ -28961,6 +29075,7 @@ function addStockMultiModal(o){
         if(t.value==='multi') M.dests.forEach(d=>{ if(!d.ship.set) d.ship = {on:true, amt:'', cur:'', rb:false}; });
         render(); }
       else if(k==='rb') M.sh.rb = !!t.value; else if(k==='cur') M.sh.cur = t.value;
+      else if(k==='unk'){ M.sh.unk = t.checked; if(t.checked){ M.sh.amt = ''; M.sh.rb = false; } render(); }
       return; }
     if(t.classList.contains('md-title')){
       const dd = M.dests[Number(t.dataset.d)], j = Number(t.dataset.j); if(!dd) return;
@@ -28985,6 +29100,7 @@ function addStockMultiModal(o){
     if(t.dataset.mdcpsame!==undefined){ const c = d.cps[Number(t.dataset.mdcpsame)]; if(c){ c.same = t.checked; render(); } return; }
     if(t.dataset.sk){ const k = t.dataset.sk;
       if(k==='on'){ d.ship.on = !!t.value; d.ship.set = true; render(); } else if(k==='rb') d.ship.rb = !!t.value; else if(k==='cur') d.ship.cur = t.value;
+      else if(k==='unk'){ d.ship.unk = t.checked; if(t.checked){ d.ship.amt = ''; d.ship.rb = false; } render(); }
       err(''); return; }
     if(t.dataset.k){
       if(t.dataset.k==='where'){ d.where = t.value; render(); return; }
@@ -29023,7 +29139,7 @@ function addStockMultiModal(o){
       if(shAll()){
         if(M.sh.on===null) return err('Does this require shipping costs? Choose Yes or No.');
         if(M.sh.on && !M.sh.mode) return err('Is it a single shipping cost for all, or one for each destination?');
-        if(M.sh.on && M.sh.mode==='single' && !(Math.round((Number(M.sh.amt)||0)*100)/100 > 0)) return err('Enter the shipping cost, or choose No.');
+        if(M.sh.on && M.sh.mode==='single' && !M.sh.unk && !(Math.round((Number(M.sh.amt)||0)*100)/100 > 0)) return err('Enter the shipping cost, or choose No.');
       }
       const w = M.dests.findIndex(d=>!d.ctx);
       if(w>=0) return err('Still opening ' + placeLabel(M.dests[w].place) + '. One moment, then press Next again.');
@@ -29044,7 +29160,7 @@ function addStockMultiModal(o){
         const rest = cpRest(d), over = goods(d).find(x=>rest[x.b.id] < 0);
         if(over) return err('More ' + over.b.name + ' are given to couriers than are going.');
       }
-      if(shipAsk() && d.ship.on && !(Math.round((Number(d.ship.amt)||0)*100)/100 > 0)) return err('Enter what the shipping cost, or choose No.');
+      if(shipAsk() && d.ship.on && !d.ship.unk && !(Math.round((Number(d.ship.amt)||0)*100)/100 > 0)) return err('Enter what the shipping cost, or choose No.');
     } else return submit();
     M.page++; render(true);
   });
@@ -29074,6 +29190,7 @@ function addStockMultiModal(o){
       const shSave = bl => { if(!d.ship.on) return;
         const exp = {amt:Math.round((Number(d.ship.amt)||0)*100)/100, cur:d.ship.cur || shipCurs(d)[0], location:expLoc, category:'Shipping', bookLink:bl,
           desc:'Shipping: ' + names(g) + ' (' + copies(g) + ' copies)'};
+        if(d.ship.unk){ mdUnk(d, exp, [{loc, seasonId:season}]); return; }
         if(d.ship.rb){ reimb.push(Object.assign({kind:'reimburse', mine:true}, exp)); return; }
         post({action:'expSave', id:expId('X'), kind:'record', date:today, receipts:[], payTo:{}, forEmail:'*general', by:whoAmI(), ...exp})
           .then(expDone('Shipping cost')).catch(e=>toast('The shipping cost was not saved: ' + e.message + '. Add it in Expenses.', true)); };
@@ -29152,6 +29269,7 @@ function addStockMultiModal(o){
         const place = t.kind==='event' ? t.loc : (t.seasonId===HQ_ID ? HQ_REGION : t.regionId);
         const exp = {location:place, category:'Shipping', desc:'Shipping: ' + copies + ' book' + (copies===1?'':'s') + ' from ' + placeLabel(f) + ' to ' + placeLabel(t),
           cur:d.ship.cur || shipCurs(d)[0], amt:Math.round((Number(d.ship.amt)||0)*100)/100, bookLink:bl};
+        if(d.ship.unk){ mdUnk(d, exp, [f, t].filter(Boolean).map(p=>({loc:p.loc, seasonId:p.seasonId}))); return; }
         if(d.ship.rb){ reimb.push(Object.assign({kind:'reimburse', mine:true}, exp)); return; }
         post({action:'expSave', id:expId('X'), kind:'record', date:today, receipts:[], payTo:{}, by:whoAmI(), ...exp})
           .then(()=>toast('Shipping cost recorded')).catch(e=>toast('The books were sent, but the shipping cost was not saved: ' + e.message + '. Add it in Expenses.', true)); };
@@ -29483,7 +29601,7 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
 
   /* 3B — not there yet: who is bringing them, and what is coming. */
   function transitHTML(){
-    return `<div class="cash-sub sr-h">Sending</div><div class="field"><label>Courier for Books</label>
+    return `<div class="cash-sub sr-h">Sending</div><div class="field"><label>${BN9_ON ? 'Choose Courier Type' : 'Courier for Books'}</label>
         <select id="spCourier" data-k="courier">
           <option value="devotee">Devotee</option>
           <option value="shipping">Shipping Company</option>
@@ -30241,7 +30359,7 @@ function notArrivedModal(){
           <div class="num next" data-next="${esc(b.id)}">${ctx.qty(ctx.loc,b.id)}</div>
         </div>`).join('')}</div></div>
         ${titles(e).some(b=>e.done[b.id]) ? `<div class="hint">Already marked not arrived from this entry: ${titles(e).filter(b=>e.done[b.id]).map(b=>esc(b.name)+' '+e.done[b.id]).join(', ')}.</div>` : ''}
-        <div class="cash-sub sr-h">Sending</div><div class="field"><label>Courier for Books</label>
+        <div class="cash-sub sr-h">Sending</div><div class="field"><label>${BN9_ON ? 'Choose Courier Type' : 'Courier for Books'}</label>
           <select id="naCourier" data-k="courier">
             <option value="devotee">Devotee</option>
             <option value="shipping">Shipping Company</option>
@@ -31260,6 +31378,7 @@ function secHeads(g){
           lastL = l; } } }
     g.appendChild(c);
   });
+  if(BN9_ON) try{ lhRows(g.parentElement || g); }catch(e){}   // b533: room only over a language's first row
 }
 function arrangeUI(){
   if(ARRANGE && !mayOrderBooks()) ARRANGE = '';   // b458: Universal only
@@ -33554,9 +33673,10 @@ function boxTotals(rows){
 function boxRowsOf(boxes){
   return (boxes||[]).map(x=>{
     const n = String(Math.max(1, (Number(x.to)||0) - (Number(x.from)||0) + 1)), ids = Object.keys(x.items||{});
-    if(x.kind==='mixed' || ids.length!==1) return {cat:'mixed', n, items:ids.map(b=>({b, q:String(x.items[b])}))};
+    const lab = x.lab ? {lab:x.lab} : {};   // b533: their own box numbers come back too
+    if(x.kind==='mixed' || ids.length!==1) return Object.assign({cat:'mixed', n, items:ids.map(b=>({b, q:String(x.items[b])}))}, lab);
     const b = ids[0], kind = catOfBook(bookById(b)), per = Number(x.items[b])||0;
-    return {cat:'single', kind, b, n, ns: kind!=='other' && per!==boxStd(kind, b), per:String(per)};
+    return Object.assign({cat:'single', kind, b, n, ns: kind!=='other' && per!==boxStd(kind, b), per:String(per)}, lab);
   });
 }
 function boxNumbered(rows){
@@ -33564,10 +33684,14 @@ function boxNumbered(rows){
   const ready = rows.map((r,i)=>({r,i})).filter(x=>boxN(x.r) && Object.keys(boxContents(x.r)).length)
     .sort((a,b)=>rank(a.r)-rank(b.r) || a.i-b.i);
   let at = 0;
-  return ready.map(({r})=>{ const from = at + 1; at += boxN(r); return {from, to:at, kind:r.cat, items:boxContents(r)}; });
+  return ready.map(({r, i})=>{ const from = at + 1; at += boxN(r); const x = {from, to:at, kind:r.cat, items:boxContents(r)};
+    // b533: the numbers the person put on these boxes themselves ("I have my own packing scheme").
+    if(BN9_ON && rows.mode!=='suggest' && String(r.lab||'').trim()) x.lab = String(r.lab).trim();
+    Object.defineProperty(x, 'ri', {value:i, enumerable:false});
+    return x; });
 }
 function boxLineText(x, nameOf){
-  const nums = x.from===x.to ? 'Box ' + x.from : 'Boxes ' + x.from + '–' + x.to;
+  const nums = x.lab ? (x.from===x.to ? 'Box ' : 'Boxes ') + x.lab : x.from===x.to ? 'Box ' + x.from : 'Boxes ' + x.from + '–' + x.to;
   const ids = Object.keys(x.items||{});
   if(x.kind!=='mixed' && ids.length===1) return nums + ': ' + nameOf(ids[0]) + ' · ' + x.items[ids[0]] + (x.from===x.to ? '' : ' each');
   return nums + ' (mixed' + (x.from===x.to ? '' : ', each') + '): ' + ids.map(b=>nameOf(b) + ' ' + x.items[b]).join(', ');
@@ -33673,7 +33797,12 @@ function boxEditor(el, rows, books, onChange, stockOf, eo){
     const all = by.big + by.aotm + by.other;
     return `<div class="bx-sum"><div><b>${boxes}</b> box${boxes===1?'':'es'} · <b>${all}</b> book${all===1?'':'s'} will arrive</div>
       <div class="muted-note">Big Books ${by.big} · Adventures ${by.aotm}${by.other ? ' · Other ' + by.other : ''}</div></div>
-      ${nums.length ? `<div class="bx-labels"><div class="cash-sub">Box Labels</div>${nums.map(x=>`<div class="bx-lab">${esc(boxLineText(x, boxNameOf))}</div>`).join('')}
+      ${nums.length && BN9_ON && rows.mode!=='suggest' ? `<div class="bx-labels"><div class="cash-sub">Box Labels</div>
+        <div class="hint">Which numbers are on which boxes? Type the numbers you put on them, or leave a line empty to use the number shown.</div>
+        ${nums.map(x=>{ const auto = x.from===x.to ? String(x.from) : x.from + '–' + x.to;
+          return `<div class="bx-lab bx-labe"><span class="bx-labt">${esc(boxLineText(x, boxNameOf))}</span>
+            <input class="bx-labin" data-i="${x.ri}" type="text" autocomplete="off" placeholder="${esc(auto)}" value="${esc(rows[x.ri].lab||'')}" aria-label="Numbers on these boxes"></div>`; }).join('')}</div>`
+      : nums.length ? `<div class="bx-labels"><div class="cash-sub">Box Labels</div>${nums.map(x=>`<div class="bx-lab">${esc(boxLineText(x, boxNameOf))}</div>`).join('')}
         <div class="hint">Please visibly label each box with the number shown.</div></div>` : ''}`;
   }
   /* b468 (Gita, 18 Dec 21:59 IST): "Instead of showing total stock for everything in the origin when shipping by
@@ -33739,6 +33868,9 @@ function boxEditor(el, rows, books, onChange, stockOf, eo){
     el.addEventListener('input', e=>{
       const t = e.target;
       if(t.classList.contains('bx-sq')){ e.stopPropagation(); want[t.dataset.b] = t.value; suggestNow(); soft(); return; }
+      if(t.classList.contains('bx-labin')){ e.stopPropagation(); const r = rows[Number(t.dataset.i)]; if(!r) return; r.lab = t.value;
+        const x = boxNumbered(rows).find(y=>y.ri===Number(t.dataset.i)), sp = t.parentNode.querySelector('.bx-labt');
+        if(x && sp) sp.textContent = boxLineText(x, boxNameOf); onChange(boxTotals(rows)); return; }
       if(t.classList.contains('bx-std')){ e.stopPropagation();
         let r = stdOf(t.dataset.b);
         if(!r){ const b = books.find(x=>x.id===t.dataset.b) || bookById(t.dataset.b); r = {cat:'single', kind:catOfBook(b), b:t.dataset.b, n:'', ns:false, per:'', std:true}; rows.push(r); }
@@ -34311,7 +34443,7 @@ function transferStockModal(opts){
   }
 
   function courierHTML(){
-    return `<div class="cash-sub sr-h">Sending</div><div class="field"><label>Courier for Books</label>
+    return `<div class="cash-sub sr-h">Sending</div><div class="field"><label>${BN9_ON ? 'Choose Courier Type' : 'Courier for Books'}</label>
         <select id="xfCourier" data-k="courier">
           <option value="devotee">Devotee</option>
           <option value="shipping">Shipping Company</option>
@@ -35031,7 +35163,7 @@ function transferStockModal(opts){
     $('#modalErr').textContent = ''; recalc();
   });
   function courier2HTML(){
-    return `<div class="cash-sub sr-h">Sending</div><div class="field"><label>Courier for Books</label>
+    return `<div class="cash-sub sr-h">Sending</div><div class="field"><label>${BN9_ON ? 'Choose Courier Type' : 'Courier for Books'}</label>
         <select id="xfCourier" data-k="courier">
           <option value="devotee">Devotee</option>
           <option value="shipping">Shipping Company</option>
