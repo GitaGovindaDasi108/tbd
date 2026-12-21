@@ -101,7 +101,7 @@ const steps = async ({page, vp, t, over, SHOT, WH, R}) => {
   await page.click('#mdNext'); await page.waitForTimeout(400);
   const rv = await page.evaluate(() => ({ pg: (document.querySelector('#modal h3 .h3-pg')||document.querySelector('#mdBody .pg-of')).textContent, txt: document.querySelector('#mdBody').textContent, btn: document.querySelector('#mdNext').textContent }));
   t.push([T+'last page: "Page 4 of 4", Review and submit, Submit button', rv.pg === 'Page 4 of 4' && /Review and submit/.test(rv.txt) && rv.btn === 'Submit']);
-  t.push([T+'review lists both destinations, the courier and the copies', /Narada Muni/.test(rv.txt) && /Already there/.test(rv.txt) && /The printer/.test(rv.txt) && /All destinations/.test(rv.txt)]);
+  t.push([T+'review lists both destinations, the courier and the copies', /Narada Muni/.test(rv.txt) && /Already [Tt]here|Already At The Destination/.test(rv.txt) && /The printer/.test(rv.txt) && /All destinations/.test(rv.txt)]);
   await shot('review');
   t.push([T+'review: nothing spills (' + (await over()).join(', ') + ')', !(await over()).length]);
   // Change goes back to that page, and Next returns

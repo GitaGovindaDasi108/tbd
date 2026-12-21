@@ -2827,12 +2827,20 @@ html.bn3 .field .pl-pp > .pp-in{min-height:0;padding:10px 11px;line-height:norma
 .md-sum{font-size:12.5px;color:var(--muted);margin:0 0 10px;overflow-wrap:anywhere}
 .md-how{font-size:12.5px;color:var(--ink);overflow-wrap:anywhere;margin:0 0 2px}
 .md-max{font-size:11.5px;color:var(--muted);white-space:nowrap;align-self:center}   /* b521: transfers, what is left on From's shelf */
+.ln-pick .md-src{flex:1 1 200px;max-width:100%}
+.sp.cmp .ln-pick > select.md-src{flex:1.4 1 0}
+@media (max-width:560px){ .sp.cmp .ln-pick:has(> .md-src){flex-wrap:wrap} .ln-pick .md-src, .sp.cmp .ln-pick > select.md-src{flex:1 1 100%} }   /* b524: which shelf (warehouse or sub-warehouse) a line's copies come off */
 .md-kv{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:3px 12px;font-size:13px;margin:4px 0 6px;color:var(--ink)}   /* b521 */
 .md-kv > span:nth-child(odd){color:var(--muted)}
 .md-kv > span:nth-child(even){overflow-wrap:anywhere}
 .md-rvl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;font-size:13px;margin:6px 0}
 .md-rvl span{min-width:0;overflow-wrap:anywhere}
 .md-rvl span:nth-child(2n){text-align:right;font-weight:700}
+/* b524 (Gita, 21 Dec Build Note: "ON desktop it's the distance between the books and the stock is too wide. Please make
+   the connection between them more intelligible."): each title's count sits just after it, on a dotted line. */
+html.bn5 .md-rvl{grid-template-columns:minmax(0,max-content) auto;justify-content:start;column-gap:0;row-gap:0}
+html.bn5 .md-rvl span{padding:2px 0;border-bottom:1px dotted var(--line-d)}
+html.bn5 .md-rvl span:nth-child(2n){padding-left:24px;min-width:36px}
 .md-all{font-size:13px;color:var(--plum);margin:4px 0 8px;overflow-wrap:anywhere}
 /* Add Stock: a title, then its language (b227). */
 .ln-pick{display:flex;flex-wrap:wrap;gap:5px;align-items:center;min-width:0}
@@ -3264,6 +3272,38 @@ html .list-view .stat-grid > .qcard{min-height:38px;padding-top:7px;padding-bott
 @supports (grid-template-columns:subgrid){
   .list-view .stat-grid > .qcard, .list-view .inv-grid > .book{grid-template-columns:subgrid}
 }
+/* b524 (Gita, 21 Dec Build Note: "In live view, when the cards are switched to line view, let's make the cards as close to
+   one-line as possible. Right now they look more like cards than line items."): a warehouse's lines keep the price beside
+   the name and the Stored At bubbles on the same line as the stock, 38px tall like the other lines. */
+html.bn5 .list-view .inv-grid.lh-on:has(> .book), html.bn5 .list-view .inv-grid:has(> .book){row-gap:5px !important}
+html.bn5 .list-view .inv-grid.lh-on > .book[data-lh]:not(:first-child){margin-top:15px}
+html.bn5 .list-view .inv-grid > .book{min-height:38px;padding-top:4px;padding-bottom:4px;box-sizing:border-box}
+/* a warehouse's lines (with Stored At): name · Stored At bubbles · stock, no prices (as on the title lines) */
+html.bn5 .list-view .inv-grid:has(.sw-bubs) > .book{display:flex;align-items:center;column-gap:10px}
+html.bn5 .list-view .inv-grid:has(.sw-bubs) > .book > .bk-btns:not(:has(*)){display:none}
+html.bn5 .list-view .inv-grid:has(.sw-bubs) > .book .price{display:none}
+html.bn5 .list-view .inv-grid:has(.sw-bubs) > .book > .top > .bk-q1{flex:0 0 150px;min-width:0;flex-wrap:nowrap;white-space:nowrap;overflow:hidden}
+html.bn5 .list-view .inv-grid:has(.sw-bubs) > .book .bname{overflow:hidden;text-overflow:ellipsis;min-width:0}
+html.bn5 .list-view .inv-grid:has(.sw-bubs) > .book .bk-more{order:2;flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;align-items:center;
+  column-gap:8px;row-gap:3px;grid-column:auto;grid-row:auto}
+html.bn5 .list-view .inv-grid:has(.sw-bubs) > .book .qtyrow{order:3;flex:none;margin-left:auto}
+html.bn5 .list-view .inv-grid:has(.sw-bubs) > .book > .bk-btns{order:4}
+html.bn5 .list-view .inv-grid:has(.sw-bubs) > .book > .arr-grip, html.bn5 .list-view .inv-grid:has(.sw-bubs) > .book > .arr-hide{order:5}
+html.bn5 .list-view .inv-grid > .book .bk-more .sw-title{display:none}
+html.bn5 .list-view .inv-grid > .book .bk-more .sw-bubs{margin:0}
+html.bn5 .list-view .inv-grid > .book .bk-more .sw-bub{font-size:11px;padding:0 6px;white-space:nowrap}
+html.bn5 .list-view .inv-grid > .book .bk-more .region{margin:0;white-space:nowrap}
+html.bn5 .list-view .inv-grid > .book .bk-more .sw-who:not([hidden]){flex-basis:100%}
+@media (max-width:560px){
+  html.bn5 .list-view .inv-grid:has(.sw-bubs) > .book{flex-wrap:wrap;row-gap:3px}
+  html.bn5 .list-view .inv-grid:has(.sw-bubs) > .book > .top > .bk-q1{flex:1 1 0}
+  html.bn5 .list-view .inv-grid:has(.sw-bubs) > .book .bk-more{order:4;flex-basis:100%}
+  html.bn5 .list-view .inv-grid:has(.sw-bubs) > .book .qtyrow{flex:0 1 auto;min-width:0}
+  html.bn5 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:baseline;column-gap:4px}
+  html.bn5 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowrap}
+  html.bn5 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{display:inline;margin:0}
+}
+
 @media (max-width:560px){
   .list-view .stat-grid:has(> .qcard), .list-view .stat-grid > .qcard,
   .list-view .inv-grid:has(> .book), .list-view .inv-grid > .book{column-gap:8px}
@@ -3386,7 +3426,7 @@ html .list-view .stat-grid > .qcard{min-height:38px;padding-top:7px;padding-bott
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b523</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b524</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -3671,6 +3711,9 @@ const PRACTICE_NEW = PRACTICE && !TRAINEE;
 /* b521 (Gita, 21 Dec: Build Notes round 4): practice first. */
 const BN4_ON = PRACTICE_NEW;
 if(BN4_ON) document.documentElement.classList.add('bn4');
+/* b524 Build Notes round 5 (Gita, 21 Dec): practice first, html.bn5. */
+const BN5_ON = PRACTICE_NEW;
+if(BN5_ON && document.documentElement) document.documentElement.classList.add('bn5');
 /* b521 (Gita, 21 Dec Build Note, a standing rule: "For this and everything you build moving forward that has a "+" function.
    The screen should always stay in place, and the drop down should drop down. The screen should not shift when you open a
    drop-down."): after any ＋ button, the page and the window it is in stay exactly where they were scrolled. */
@@ -3694,7 +3737,10 @@ function devTrainingSwitch(on){
    space. You can change the language to make these things distinct in the app as well."): one copy of the app, two
    names. App Developers (and the owner) see the 🧪 Practice space, with the features still being tried; everyone
    else sees the 🎓 Training space, which has only what is live. Practice Only roles are now Training only. */
-const SPACE_DEV = () => PRACTICE ? !TRAINEE : (typeof isDev==='function' && isDev());
+/* b524 (Gita, 21 Dec Build Notes: "EVERY SINGLE USER should have the "Training" option. NO USERS should have practice
+   EXCEPT app developers." and "You need to change all the menus for everyone to "Training" instead of practice."): an
+   App Developer viewing as someone else sees that person's menus, which say 🎓 Training. Practice first. */
+const SPACE_DEV = () => PRACTICE ? !TRAINEE && (!(typeof BN5_ON!=='undefined' && BN5_ON) || (typeof isDev==='function' && isDev())) : (typeof isDev==='function' && isDev());
 const spaceName = () => SPACE_DEV() ? 'Practice' : 'Training';
 const spaceIc = () => SPACE_DEV() ? '🧪' : '🎓';
 /* Transfer Sales to an Event (b324 practice; live since b327, Gita 3 Nov). */
@@ -3728,6 +3774,13 @@ const RECORDING = {
   get(){ if(!PRACTICE) return false; try{ return sessionStorage.getItem('tbs_recording') === '1'; }catch(e){ return false; } },
   set(on){ try{ on ? sessionStorage.setItem('tbs_recording', '1') : sessionStorage.removeItem('tbs_recording'); }catch(e){} }
 };
+/* b524 (Gita, 21 Dec Build Notes: "App developer/Build notes will stay when I'm viewing as someone. It's only when I'm
+   recording that they'll move to the secret hidden place." and "App development in the recording videos feature
+   shouldn't be there. Have stop recording and build notes hidden. When I click my profile, the options should be
+   there underneath the name/phone number etc. fields. Also remove build notes from the top title."): while recording,
+   no App Development in the menu and no 📝 in the header or the windows' title bars; ☰ › Profile has ⏹ Stop recording
+   and 📝 Build Notes under the name and contact fields. Practice first. */
+const REC_HIDE = () => BN5_ON && RECORDING.get();
 function recording(on){
   if(!PRACTICE || on === RECORDING.get()) return;
   RECORDING.set(on);
@@ -4966,6 +5019,7 @@ function locName(loc){
   if(r) return whLabel(r);
   // Another season's warehouse — checked before the original id below, which
   // the first region still uses — is named with its season.
+  if(BN5_ON && loc===HQ_WH) return HQ_WH_NAME;   // b524: never "Global Level — Warehouse (Global Level)"
   const arw=(STATE.allRegions||[]).find(x=>x.whLoc===loc);
   if(arw) return arw.name+' — Warehouse ('+(arw.seasonName||'another season')+')';
   if(loc===SEASON) return STATE.seasonName||'Season';
@@ -4999,6 +5053,10 @@ function locName(loc){
      where they went (Vrindavana, an event turned into its own region). */
   const gt=(STATE.goneTo||{})[loc];
   if(gt && gt!==loc) return locName(gt);
+  /* b524 (Gita, 21 Dec Build Note: "Sent from LOCATION NAME (No Longer in System)"): a sub-warehouse of another season
+     or of Global Level goes by its name; a place since deleted by the name it had. Practice first. */
+  const ln = BN5_ON && (STATE.locNames||{})[loc];
+  if(ln && ln.n) return ln.gone ? ln.n + ' (No Longer in System)' : ln.n;
   // Nothing left to match: a place that has since been removed. Never a code.
   return 'A place no longer listed';
 }
@@ -5631,6 +5689,7 @@ function youModal(){
       </div>
       ${PF_DONE_ON ? '' : '<div class="cost-acts"><button type="button" class="btn btn-primary btn-sm" id="myContactSave">Save</button></div>'}
       <div class="hint">When a form is sent to you, or you fill one in, these are filled in for you.</div>
+      ${REC_HIDE() ? `<div class="hint"><button type="button" class="linkish" data-act="recstop">⏹ Stop recording</button>${BNOTE_ON ? ' · <button type="button" class="linkish" data-act="buildnotes">📝 Build Notes</button>' : ''}</div>` : ''}
       ${noteOn() || RCPT_ON ? `<div class="hint">${noteOn() ? '<button type="button" class="linkish" data-act="notifset">🔔 Notifications</button>' : ''}${noteOn() && RCPT_ON ? ' · ' : ''}${RCPT_ON ? '<button type="button" class="linkish" data-act="sigset">✍️ Digital Signature</button>' : ''} have their own windows in the menu.</div>` : ''}
       ${usable.length > 1 ? `<div class="cash-sub">Working as</div>
         ${usable.map(g=>`<label class="ppl-pick"><input type="radio" name="actAs" value="${esc(g.id)}" ${cur && cur.id===g.id?'checked':''}>
@@ -6498,7 +6557,7 @@ function bellDraw(){
   /* b515 (Gita, 20 Dec 10:51 PM IST: "Add a + (and have it mean add to do) at the top next the lifesaver and my build
      notes."): ＋ at the top opens Add a To Do. Practice first. */
   try{ const tb = $('#todoTopBtn'); if(tb) tb.style.display = TOP_TODO_ON && mayMyTodo() ? '' : 'none'; }catch(e){}
-  try{ const bb = $('#bnBtn'); if(bb) bb.style.display = BN_EVERYWHERE_ON && bnoteOn() ? '' : 'none'; }catch(e){}   // b514 (try: may run before Build Notes are defined)
+  try{ const bb = $('#bnBtn'); if(bb) bb.style.display = BN_EVERYWHERE_ON && bnoteOn() && !REC_HIDE() ? '' : 'none'; }catch(e){}   // b514 (try: may run before Build Notes are defined)
   const b = $('#bellBtn'); if(!b) return;
   b.style.display = noteOn() ? '' : 'none';
   if(!noteOn()) return;
@@ -6737,7 +6796,8 @@ const shipWatchers = x => x.monitor && Array.isArray(x.monitor.ids) ? x.monitor.
 function sentByMe(){
   const me = String((ME && ME.email) || '').toLowerCase(); if(!me || !STATE) return [];
   const n = x => Object.values(x.manifest||{}).reduce((t,q)=>t+(Number(q)||0), 0);
-  return (STATE.shipments||[]).filter(x=>x && (shipWatchers(x).includes(me) || String(x.sentById||'').toLowerCase()===me
+  // b524: and the batches outside this season (sent to Global Level, say), which the season's lists do not hold.
+  return (STATE.shipments||[]).concat(BN5_ON ? (STATE.sentShips||[]) : []).filter(x=>x && (shipWatchers(x).includes(me) || String(x.sentById||'').toLowerCase()===me
       || (x.monitor && (x.monitor.passed||[]).includes(me)))).map(x=>{
     const to = x.toLoc || (regionById(x.toRegion)||{}).whLoc || '', who = ctShown(x.receiver, x.receiverPhone) || locName(to) || 'the receiver', k = n(x);
     const done = x.status==='ARRIVED', m = x.monitor || null, watching = shipWatchers(x).includes(me);
@@ -10068,8 +10128,8 @@ function renderSideNav(fams){
   if(ctAdminOn() && !byKey.contacts) byKey.contacts = `<button class="btn" data-act="ctadmin">📇 Saved Contacts</button>`;   // b510
   // b492: Build Notes, App Developers only (practice first).
   // b522: while recording a training video, App Development › ⏹ Stop recording, whoever you are viewing as.
-  if(RECORDING.get()) byKey.recstop = `<button class="btn" data-act="recstop">⏹ Stop recording</button>`;
-  if(bnoteOn() && !byKey.buildnotes) byKey.buildnotes = `<button class="btn" data-act="buildnotes">📝 Build Notes</button>`;
+  if(RECORDING.get() && !REC_HIDE()) byKey.recstop = `<button class="btn" data-act="recstop">⏹ Stop recording</button>`;
+  if(bnoteOn() && !REC_HIDE() && !byKey.buildnotes) byKey.buildnotes = `<button class="btn" data-act="buildnotes">📝 Build Notes</button>`;
   // Reorganize Menu (b283): Universal, in App Development.
   if(SECTIONS_ON && isUniv() && !byKey.sections) byKey.sections = `<button class="btn" data-act="sections">🗂 Edit Sections</button>`;   // b331
   if(isUniv() && !byKey.menuorder) byKey.menuorder = `<button class="btn" data-act="menuorder">↕ Reorganize Menu</button>`;
@@ -10099,7 +10159,7 @@ function renderSideNav(fams){
   const leave = '';
   delete byKey.finleave;
   /* b458 (Gita): App Development is the App Developer's. Universal keeps everything else. */
-  if(!isDev()){ DEV_ITEMS.forEach(k=>{ if(!(k==='buildnotes' && bnoteOn())) delete byKey[k]; });   // b521: Build Notes stay while viewing as
+  if(!isDev()){ DEV_ITEMS.forEach(k=>{ if(!(k==='buildnotes' && bnoteOn() && !REC_HIDE())) delete byKey[k]; });   // b521: Build Notes stay while viewing as
     if(EDIT_WORDING){ EDIT_WORDING = false; try{ localStorage.removeItem('tbs_edit_wording'); lblBodyClass(); }catch(e){} } }
   /* b458 (Gita: "a hide function on the menu, for those things that maybe we want for the future but
      aren't relevant now"): what Reorganize Menu hid is gone from everyone's menu until it is shown again. */
@@ -13447,7 +13507,7 @@ function openModal(html,wide){
   if(supportOn()){ const x = m.querySelector('h3 .x');
     if(x && !m.querySelector('h3 .hlp')) x.insertAdjacentHTML('beforebegin', '<button class="hlp" type="button" data-act="support" title="Ask for help with this" aria-label="Ask for help with this">?</button>'); }
   // b514: 📝 Build Notes from any window, over it (App Developers).
-  try{ if(BN_EVERYWHERE_ON && bnoteOn()){ const x = m.querySelector('h3 .hlp') || m.querySelector('h3 .x');
+  try{ if(BN_EVERYWHERE_ON && bnoteOn() && !REC_HIDE()){ const x = m.querySelector('h3 .hlp') || m.querySelector('h3 .x');
     if(x && !m.querySelector('h3 .bn-hlp')) x.insertAdjacentHTML('beforebegin', '<button class="hlp bn-hlp" type="button" data-act="buildnotes" title="Build Notes" aria-label="Build Notes">📝</button>'); } }catch(e){}
   /* The ✕ is the way out (b299, Gita): a "Close" button at the bottom as well
      is one too many, so it goes, and an empty footer is hidden. Cancel stays. */
@@ -22064,10 +22124,20 @@ function vaArrangeDraw(){
   const all = () => [...box.querySelectorAll('.va-arr-row')].map(r=>r.dataset.r);
   box.querySelectorAll('.va-arr-grp').forEach(g=>makeSortable(g, ()=>vaSetOrder(all())));
 }
+function vaHere(kind){
+  const season = (BASE && BASE.activeSeason) || (STATE && STATE.activeSeason) || '';
+  if(kind==='season') return season;
+  if(kind==='region') return CUR_REGION || '';
+  if(kind==='event') return CUR_LEVEL==='event' ? CUR_LOC : ((eventsOfRegion(CUR_REGION)||[])[0] || {}).eventId || '';
+  return '';
+}
 function vaDraw(){
   const D = VA.D, q = fold(VA.q.trim());
   const role = D.roles.find(r=>r.role===VA.role) || D.roles[0], items = vaPlaces(role.kind), places = items.filter(x=>!x.off);
-  if(places.length && !places.some(p=>p.v===VA.placeId)) VA.placeId = places[0].v;
+  /* b524 (Gita, 21 Dec Build Note: "When I come into "view as" the place should automatically correspond to where I am
+     in the app."): the place starts as where you are standing (its event, region or season, as the role needs).
+     Practice first. */
+  if(places.length && !places.some(p=>p.v===VA.placeId)){ const h = BN5_ON ? vaHere(role.kind) : ''; VA.placeId = places.some(p=>p.v===h) ? h : places[0].v; }
   const curP = places.find(p=>p.v===VA.placeId);
   const ppl = D.people.filter(p=>!q || (p.name + ' ' + p.email + ' ' + p.roles.map(r=>typeof r==='string' ? r : (r.roleName||'') + ' ' + (r.place||'')).join(' ')).toLowerCase().normalize('NFD').replace(FOLD_RE,'').includes(q));
   const opt = (v,l,sel) => `<option value="${esc(v)}" ${sel?'selected':''}>${esc(l)}</option>`;
@@ -22095,7 +22165,7 @@ function vaDraw(){
   if(places.length) comboBind('vaPlaceC', items, VA.placeId, v=>{ VA.placeId = v; });
   $('#vaGo').addEventListener('click', ()=>{
     const p = places.find(x=>x.v===VA.placeId);
-    viewAsStart({role:role.role, placeId: places.length ? VA.placeId : '', label: role.name + (p ? ' · ' + p.label : '')});
+    viewAsStart({role:role.role, placeId: places.length ? VA.placeId : '', label: role.name + (p ? ' · ' + p.label : '')}, BN5_ON && !!p && role.kind===CUR_LEVEL && p.v===vaHere(role.kind));
   });
   if(VA_ARRANGE_ON){
     const arr = $('#vaArr');
@@ -22121,10 +22191,13 @@ function vaDraw(){
   $('#modal').querySelectorAll('.va-person').forEach(b=>b.addEventListener('click', ()=>
     viewAsStart({email:b.dataset.email, label:b.dataset.name})));
 }
-function viewAsStart(v){
+function viewAsStart(v, here){
   VA_OVR.set(false);   // b520: a new View as (or stopping) always starts as them
   // Whoever is viewed starts where they would, not where the last one was.
   try{ sessionStorage.removeItem(POS_KEY + '_va'); localStorage.removeItem(POS_KEY + '_va'); }catch(e){}
+  // b524: a role viewed at the place you are standing in opens right there.
+  if(here && v){ try{ const at = JSON.stringify({l:CUR_LEVEL, r:CUR_REGION, c:CUR_LOC, s:(BASE && BASE.activeSeason) || ''});
+    sessionStorage.setItem(POS_KEY + '_va', at); localStorage.setItem(POS_KEY + '_va', at); }catch(e){} }
   VIEW_AS.set(v); ACTING.set('');
   try{ localStorage.removeItem(CACHE_KEY); }catch(e){}
   location.reload();
@@ -26823,8 +26896,10 @@ function stockPlaces(){
       /* b427 (Gita, 16 Dec: "I need to be able to add sub-warehouses when I bring the stock in" /
          "the ability to add a sub-warehouse at any time"): the region's sub-warehouses are places
          too, and a new one can be made from the list. Practice. */
-      if(SW_ANY_ON && here){   // b479 (Gita, 19 Dec 14:15 IST: "I need sub-warehouse at global level too"): Delhi's too
-        holdersOf(r.regionId).filter(h=>!h.archived).forEach(h=>out.push({kind:'holder', seasonId:s.seasonId, seasonName:s.name,
+      /* b524 (Gita, 21 Dec Build Note: "Sub ware-houses should be showing here."): another season's (Global Level's)
+         sub-warehouses too, from the server's list of every season's. Practice first. */
+      if(SW_ANY_ON && (here || BN5_ON)){   // b479 (Gita, 19 Dec 14:15 IST: "I need sub-warehouse at global level too"): Delhi's too
+        (here ? holdersOf(r.regionId) : (STATE.allHolders||[]).filter(h=>h.regionId===r.regionId)).filter(h=>!h.archived).forEach(h=>out.push({kind:'holder', seasonId:s.seasonId, seasonName:s.name,
           regionId:r.regionId, loc:h.holderId, name:h.name, regionName:r.name}));
         /* b428 (Gita, 16 Dec): no "＋ New sub-warehouse" rows here any more; they are made with
            "Add Multiple Warehouses" on the region's warehouse. */
@@ -28095,10 +28170,10 @@ function titleFindHTML(id){
 }
 /* Every title in every language this place can take, under its kind (Big Books, Adventures…). Picking one hands
    the book to onPick; a title already on a line is greyed out. */
-function titleFindBind(id, ctx, usedIds, onPick){
+function titleFindBind(id, ctx, usedIds, onPick, only){
   if(!document.getElementById(id) || !ctx) return;
   const used = new Set(usedIds());
-  const titles = stockTitles(ctx), items = [];
+  const titles = only || stockTitles(ctx), items = [];   // b524: a transfer offers only what is on From's shelves
   const group = (label, list) => {
     if(!list.length) return;
     const h = '@' + id + items.length; items.push({v:h, l:label, kind:'head'});
@@ -28130,7 +28205,7 @@ function addStockMultiModal(o){
   const pages = () => M.dests.length + 2;
   const carried = (ctx, b) => { if(b.partnerId) return true; const list = carriedIds(ctx.region, ctx.st); return !list || list.has(b.id) || ctx.qty(ctx.loc,b.id)>0; };
   const bookOf = (d, id) => (d.ctx && d.ctx.books.find(b=>b.id===id)) || bookById(id);
-  const goods = d => d.lines.filter(l=>l.b && Math.round(Number(l.q)||0) > 0).map(l=>({b:bookOf(d, l.b), q:Math.round(Number(l.q))})).filter(x=>x.b);
+  const goods = d => d.lines.filter(l=>l.b && Math.round(Number(l.q)||0) > 0).map(l=>({b:bookOf(d, l.b), q:Math.round(Number(l.q)), src:XF && BN5_ON ? lineSrc(l) : ''})).filter(x=>x.b);
   const sums = list => { const s = {big:0, aotm:0, other:0, all:0}; list.forEach(x=>{ const c = catOfBook(x.b); s[c==='aotm'||c==='big' ? c : 'other'] += x.q; s.all += x.q; }); return s; };
   const sumLine = s => `Big Books <b>${s.big}</b> · Other <b>${s.other}</b> · Adventures <b>${s.aotm}</b> · All <b>${s.all}</b>`;
 
@@ -28175,9 +28250,29 @@ function addStockMultiModal(o){
     }catch(e){ if(mine===M.ftok && !M.fctx){ err(e.message || 'Could not open that place.'); } }
   }
   // Transfers: what is on From's shelf, and what is left of it once the other destinations have theirs.
-  const onShelf = id => M.fctx ? M.fctx.qty(M.from.loc, id) : 0;
-  const leftFor = (d, id) => onShelf(id) - M.dests.reduce((n, x)=>x===d ? n : n + x.lines.filter(l=>l.b===id).reduce((a, l)=>a + Math.max(0, Math.round(Number(l.q)||0)), 0), 0);
+  /* b524 (Gita, 21 Dec Build Note: "Rather than this error message. Allow people to choose from the sub-warehouses when
+     they get to the stock selection part of the process."): a warehouse's books include what its sub-warehouses keep;
+     each line says which shelf its copies come off (the one with the most, unless changed). Practice first. */
+  const srcLocs = () => {
+    if(!M.from || !M.fctx) return [];
+    if(!BN5_ON || M.from.kind!=='region') return [M.from.loc];
+    const hs = (M.fctx.here ? holdersOf(M.from.regionId) : (M.fctx.st.holders||[]).filter(h=>h.regionId===M.from.regionId)).filter(h=>!h.archived);
+    return [M.from.loc].concat(hs.map(h=>h.holderId));
+  };
+  const srcName = loc => loc===(M.from||{}).loc ? placeLabel(M.from)
+    : ((M.fctx && (M.fctx.here ? STATE.holders : M.fctx.st.holders) || []).find(h=>h.holderId===loc) || {}).name || 'A sub-warehouse';
+  const qAt = (loc, id) => M.fctx ? M.fctx.qty(loc, id) : 0;
+  const onShelf = id => srcLocs().reduce((n, l)=>n + qAt(l, id), 0);
+  const lineSrc = l => l.src && srcLocs().includes(l.src) ? l.src
+    : srcLocs().slice().sort((a, b)=>qAt(b, l.b) - qAt(a, l.b))[0] || (M.from||{}).loc;
+  const leftFor = (d, id, src) => { src = src || lineSrc((d.lines.find(l=>l.b===id) || {b:id}));
+    return qAt(src, id) - M.dests.reduce((n, x)=>x===d ? n : n + x.lines.filter(l=>l.b===id && lineSrc(l)===src).reduce((a, l)=>a + Math.max(0, Math.round(Number(l.q)||0)), 0), 0); };
   const xfTitles = () => !M.fctx ? [] : stockTitles(M.fctx).map(t=>Object.assign({}, t, {books:t.books.filter(b=>onShelf(b.id) > 0)})).filter(t=>t.books.length);
+  const srcPick = (d, i, j, l) => {
+    const src = lineSrc(l), list = srcLocs().filter(x=>x===src || qAt(x, l.b) > 0);
+    if(list.length < 2) return `<span class="md-max" data-mdmax="${esc(l.b)}">${Math.max(0, leftFor(d, l.b))} on the shelf</span>`;
+    return `<select class="md-src" data-d="${i}" data-j="${j}" aria-label="Taken from">${list.map(x=>`<option value="${esc(x)}" ${x===src?'selected':''}>${esc(srcName(x))} · ${Math.max(0, leftFor(d, l.b, x))}</option>`).join('')}</select>`;
+  };
   const titleOpts = (titles, cur) => `<option value="">Choose a title…</option>` + secPairs().map(([cat,label])=>{
       const mine = titles.filter(x=>!x.partnerId && x.cat===cat);
       return mine.length ? `<optgroup label="${label}">${mine.map(x=>`<option value="${esc(x.key)}" ${x.key===cur?'selected':''}>${esc(x.base)}</option>`).join('')}</optgroup>` : '';
@@ -28188,18 +28283,22 @@ function addStockMultiModal(o){
     if(!d.ctx) return d.err ? `<div class="err">${esc(d.err)}</div>` : `<div class="hint sp-loading"><span class="spin-d"></span> Opening ${esc(placeLabel(d.place))}…</div>`;
     const titles = XF ? xfTitles() : stockTitles(d.ctx), byKey = new Map(titles.map(x=>[x.key, x]));
     const used = new Set(d.lines.map(l=>l.b).filter(Boolean));
+    /* b524 (Gita, 21 Dec Build Note: "When I have chosen all the versions of certain kind of book, it should no longer
+       appear on the drop downs when I'm selecting books."): a title whose every language is on a line already drops
+       out of the other lines' lists. Practice first. */
+    const full = x => BN5_ON && x.books.length && x.books.every(b=>used.has(b.id));
     const rows = d.lines.concat([{t:'', b:'', q:''}]).map((l, j)=>{
       const g = byKey.get(l.t);
-      let pick = `<select class="md-title" data-d="${i}" data-j="${j}" aria-label="Title">${titleOpts(titles, l.t)}</select>`;
+      let pick = `<select class="md-title" data-d="${i}" data-j="${j}" aria-label="Title">${titleOpts(titles.filter(x=>x.key===l.t || !full(x)), l.t)}</select>`;
       if(g) pick += `<select class="md-lang" data-d="${i}" data-j="${j}" aria-label="Language"><option value="">Choose the language…</option>${
         g.books.map(x=>`<option value="${esc(x.id)}" ${x.id===l.b?'selected':''} ${used.has(x.id)&&x.id!==l.b?'disabled':''}>${esc(bookLang(x).lang||'(no language given)')}${used.has(x.id)&&x.id!==l.b?' — already above':''}</option>`).join('')}</select>`;
       const last = j===d.lines.length;
-      if(XF && l.b) pick += `<span class="md-max" data-mdmax="${esc(l.b)}">${Math.max(0, leftFor(d, l.b))} on the shelf</span>`;
+      if(XF && l.b) pick += BN5_ON ? srcPick(d, i, j, l) : `<span class="md-max" data-mdmax="${esc(l.b)}">${Math.max(0, leftFor(d, l.b))} on the shelf</span>`;
       return `<div class="md-line" data-j="${j}"><div class="ln-pick">${pick}</div>
         <input class="md-q" type="number" min="0" step="1" inputmode="numeric" placeholder="0" data-d="${i}" data-j="${j}" value="${esc(l.q===undefined?'':String(l.q))}"${l.b?'':' disabled'} aria-label="Copies">
         ${last ? '<span></span>' : `<button type="button" class="sp-x" data-mdun="${i}:${j}" title="Take this line off">✕</button>`}</div>`;
     }).join('');
-    return `${TITLE_FIND_ON && !XF ? titleFindHTML('mdF' + d.key) : ''}
+    return `${TITLE_FIND_ON && (!XF || BN5_ON) ? titleFindHTML('mdF' + d.key) : ''}
       <div class="md-head"><span>Title and language</span><span>Copies</span><span></span></div>
       <div class="md-lines">${rows}</div>
       <div class="md-tot" data-tot="${i}">${sumLine(sums(goods(d)))}</div>`;
@@ -28221,7 +28320,7 @@ function addStockMultiModal(o){
         <div class="hint">The shelf the books come off: a warehouse, a sub-warehouse or an event.</div>
         ${placePickerHTML('mdFrom')}</div>
       ${M.from && !M.fctx ? `<div class="hint sp-loading"><span class="spin-d"></span> Opening ${esc(placeLabel(M.from))}…</div>` : ''}
-      ${M.fctx && !xfTitles().length ? `<div class="warn">Nothing is on this shelf. Books kept by a devotee are under their own sub-warehouse: choose it as Transfer From.</div>` : ''}
+      ${M.fctx && !xfTitles().length ? `<div class="warn">${BN5_ON ? 'Nothing is on this shelf' + (srcLocs().length > 1 ? ' or with its sub-warehouses' : '') + '.' : 'Nothing is on this shelf. Books kept by a devotee are under their own sub-warehouse: choose it as Transfer From.'}</div>` : ''}
       <div class="hint md-intro">Choose every destination first. The next pages ask, one destination at a time, for its books and who is bringing them.</div>
       ${M.dests.map((d, i)=>`<div class="md-card" data-d="${i}">
         <div class="md-top"><b>Destination ${i+1}</b>${M.dests.length>1 ? `<button type="button" class="sp-x" data-mdrm="${i}" title="Take this destination off">✕</button>` : ''}</div>
@@ -28327,9 +28426,10 @@ function addStockMultiModal(o){
   const fmtDay = v => { const d = new Date(String(v) + 'T12:00:00'); return isNaN(d) ? String(v) : d.toLocaleDateString('en-GB', {weekday:'short', day:'numeric', month:'short', year:'numeric'}); };
   function howRows(d){
     const f = d.f, R = [], who = (n, p) => n ? n + (p ? ', ' + p : '') : '';
-    if(d.where==='there') R.push(['Books', XF ? 'Moved now, straight onto the shelf' : 'Already there, added to the shelf now']);
+    /* b524 (Gita, 21 Dec Build Note: "Books should say, "In Transit" or "Already At The Destination""). Practice first. */
+    if(d.where==='there') R.push(['Books', BN5_ON ? 'Already At The Destination' : XF ? 'Moved now, straight onto the shelf' : 'Already there, added to the shelf now']);
     else {
-      R.push(['Books', 'On their way, shown in transit until marked arrived']);
+      R.push(['Books', BN5_ON ? 'In Transit' : 'On their way, shown in transit until marked arrived']);
       if(f.courier==='shipping'){
         R.push(['Sent by', 'Shipping company']);
         if(f.tracking) R.push(['Tracking number', f.tracking]);
@@ -28391,9 +28491,9 @@ function addStockMultiModal(o){
     const i = M.page - 1, d = M.dests[i];
     // What was typed comes back after a redraw (the receiver boxes are drawn empty).
     body.querySelectorAll('input[data-k]').forEach(inp=>{ const k = inp.dataset.k; if(d.f[k]!==undefined && inp.type!=='radio' && !inp.value) inp.value = d.f[k]; });
-    if(TITLE_FIND_ON && !XF && d.ctx) titleFindBind('mdF' + d.key, d.ctx, ()=>d.lines.map(l=>l.b).filter(Boolean), b=>{
+    if(TITLE_FIND_ON && (!XF || BN5_ON) && d.ctx) titleFindBind('mdF' + d.key, XF ? M.fctx : d.ctx, ()=>d.lines.map(l=>l.b).filter(Boolean), b=>{
       if(!d.lines.some(l=>l.b===b.id)) d.lines.push({t:stockTitleKey(b), b:b.id, q:''});
-      render(); focusQ(i, b.id); });
+      render(); focusQ(i, b.id); }, XF ? xfTitles() : null);
   }
   function focusQ(i, id){
     if(EXP_TOUCH) return;
@@ -28434,6 +28534,10 @@ function addStockMultiModal(o){
       if(g && g.books.length===1 && free.length===1) l.b = free[0].id;
       else if(LANG_EN_ON && g){ const en = free.find(b=>/^english$/i.test(bookLang(b).lang)); if(en) l.b = en.id; }
       render(); if(l.b) focusQ(Number(t.dataset.d), l.b); return;
+    }
+    if(t.classList.contains('md-src')){
+      const dd = M.dests[Number(t.dataset.d)], l = dd && dd.lines[Number(t.dataset.j)]; if(!l) return;
+      l.src = t.value; render(); return;
     }
     if(t.classList.contains('md-lang')){
       const dd = M.dests[Number(t.dataset.d)], l = dd && dd.lines[Number(t.dataset.j)]; if(!l) return;
@@ -28485,7 +28589,7 @@ function addStockMultiModal(o){
       if(!goods(d).length) return err('Enter how many copies of at least one title go to ' + placeLabel(d.place) + '.');
       if(XF){
         const over = goods(d).find(x=>leftFor(d, x.b.id) < x.q);
-        if(over) return err('Only ' + Math.max(0, leftFor(d, over.b.id)) + ' ' + over.b.name + ' are left on the shelf at ' + placeLabel(M.from) + ' for this destination.');
+        if(over) return err('Only ' + Math.max(0, leftFor(d, over.b.id)) + ' ' + over.b.name + ' are left ' + (BN5_ON && over.src && over.src!==M.from.loc ? 'with ' + srcName(over.src) : 'on the shelf at ' + placeLabel(M.from)) + ' for this destination.');
         const cap = o.cap, capOver = cap && goods(d).find(x=>cap[x.b.id]!==undefined && M.dests.reduce((n, y)=>n + goods(y).filter(z=>z.b.id===x.b.id).reduce((a, z)=>a + z.q, 0), 0) > cap[x.b.id]);
         if(capOver) return err('Only ' + cap[capOver.b.id] + ' ' + capOver.b.name + ' were counted in Reconcile.');
       }
@@ -28608,7 +28712,7 @@ function addStockMultiModal(o){
         post({action:'expSave', id:expId('X'), kind:'record', date:today, receipts:[], payTo:{}, by:whoAmI(), ...exp})
           .then(()=>toast('Shipping cost recorded')).catch(e=>toast('The books were sent, but the shipping cost was not saved: ' + e.message + '. Add it in Expenses.', true)); };
       if(d.where==='there'){
-        const moves = g.map(x=>({from:f.loc, to:t.loc, bookId:x.b.id, qty:x.q}));
+        const moves = g.map(x=>({from:x.src || f.loc, to:t.loc, bookId:x.b.id, qty:x.q}));
         const movePrefix = 'M'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
         commit({action:'transferMulti', moves, note, movePrefix, season}, fromHere ? st=>{
           moves.forEach((m, i)=>{
@@ -28623,7 +28727,7 @@ function addStockMultiModal(o){
         shipExp({k:'tx', src:'m:' + movePrefix});
         return;
       }
-      const items = g.map(x=>({bookId:x.b.id, qty:x.q, fromLoc:f.loc}));
+      const items = g.map(x=>({bookId:x.b.id, qty:x.q, fromLoc:x.src || f.loc}));
       const mode = fd.courier==='shipping' ? 'shipping' : 'devotee';
       const shipId = 'sh_' + Math.random().toString(36).slice(2,10);
       const rcv0 = {receiver:v('receiver'), receiverPhone:v('receiverPhone'), receiverId:rcvIdOf(v('receiver'))};

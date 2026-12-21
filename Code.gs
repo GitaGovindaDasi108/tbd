@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b523';
+var SERVER_BUILD = 'b524';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1559,8 +1559,23 @@ function scopeToSeason_(st) {
   });
 
   st.events     = (st.events     || []).filter(function (e) { return regionOk[String(e.regionId || '')]; });
+  var allHolders = (st.holders || []).slice();
   st.holders    = (st.holders    || []).filter(function (h) { return regionOk[String(h.regionId)]; });
   st.partners   = (st.partners   || []).filter(function (x) { return regionOk[String(x.regionId)]; });
+  /* b524 (Gita, 21 Dec Build Note: "I sent stock to Gita Govinda, but I also sent stock to another person as well. Why
+     isn't it showing up here?"): a batch whose ends are both outside this season (one sent to Global Level, say) still
+     belongs in its sender's and watchers' 🔔 "You sent stock to …". The state is shared by everyone in the season, so it
+     carries every such batch that is on the way or arrived in the last 30 days; the app keeps only the person's own. */
+  var shipCut = Date.now() - 30 * 864e5;
+  st.sentShips = (st.shipments || []).filter(function (x) {
+    if (regionOk[x.fromRegion] || regionOk[x.toRegion]) return false;
+    if (!x.sentById && !(x.monitor && x.monitor.ids && x.monitor.ids.length)) return false;
+    return x.status !== 'ARRIVED' || bcTime_(x.arrivedAt) >= shipCut;
+  }).map(function (x) {
+    return { shipId: x.shipId, toLoc: x.toLoc, toRegion: x.toRegion, receiver: x.receiver, receiverPhone: x.receiverPhone,
+             carrier: x.carrier, sentBy: x.sentBy, sentById: x.sentById, monitor: x.monitor, manifest: x.manifest,
+             status: x.status, createdAt: x.createdAt, arrivedAt: x.arrivedAt, sentShip: true };
+  });
   st.shipments  = (st.shipments  || []).filter(function (x) { return regionOk[x.fromRegion] || regionOk[x.toRegion]; });
   st.inventory  = (st.inventory  || []).filter(function (i) { return mine[String(i.location)]; });
   st.sales      = (st.sales      || []).filter(function (x) { return mine[String(x.location)]; });
@@ -1588,7 +1603,42 @@ function scopeToSeason_(st) {
   var payoutOk = {};
   st.partners.forEach(function (x) { payoutOk[x.partnerId] = 1; });
   st.payouts = (st.payouts || []).filter(function (x) { return payoutOk[String(x.partnerId)]; });
+  st.locNames = locNames_(st, allHolders);
+  /* b524 (Gita, 21 Dec Build Note: "Sub ware-houses should be showing here."): every season's sub-warehouses, so the
+     places lists can offer Global Level's (and another season's) under their warehouse. */
+  st.allHolders = allHolders.map(function (h) { return { holderId: h.holderId, regionId: h.regionId, name: h.name }; });
   return st;
+}
+/* b524 (Gita, 21 Dec Build Note: "This should show the location's former name. If this ever happens, then it should say
+   the locations former name. Sent from LOCATION NAME (No Longer in System)"): the names of the places in this season's
+   stock moves that the season's own lists do not hold. A sub-warehouse of another season or of Global Level keeps its
+   name; a place since deleted goes by the name it had (a _meta "gone:<id>" row written when it was deleted).
+   {id: {n: name, gone: true}} */
+function locNames_(st, allHolders) {
+  var known = {}, out = {}, need = {};
+  known[HQ_WH] = 1;
+  (st.regions || []).forEach(function (r) { known[String(r.whLoc)] = 1; });
+  (st.allRegions || []).forEach(function (r) { known[String(r.whLoc)] = 1; });
+  (st.events || []).concat(st.allEvents || []).forEach(function (e) { known[String(e.eventId)] = 1; });
+  (st.holders || []).forEach(function (h) { known[String(h.holderId)] = 1; });
+  (st.shipments || []).forEach(function (x) { known[String(x.shipId)] = 1; });
+  (st.stockMoves || []).forEach(function (m) {
+    [m.fromLoc, m.toLoc].forEach(function (l) {
+      l = String(l || '');
+      if (l && !known[l] && !/^(BANK|OUTSIDE|WAREHOUSE)/.test(l) && !(st.goneTo || {})[l]) need[l] = 1;
+    });
+  });
+  var ids = Object.keys(need); if (!ids.length) return out;
+  var hs = {};
+  (allHolders || []).forEach(function (h) { hs[String(h.holderId)] = h; });
+  ids.forEach(function (l) { if (hs[l]) out[l] = { n: String(hs[l].name || '') + ' (storing books)' }; });
+  if (ids.some(function (l) { return !out[l]; })) {
+    objectsOf_('_meta').forEach(function (m) {
+      var k = String((m && m.key) || '');
+      if (k.indexOf('gone:') === 0 && need[k.slice(5)] && !out[k.slice(5)] && m.value) out[k.slice(5)] = { n: String(m.value), gone: true };
+    });
+  }
+  return out;
 }
 
 /* The state and its revision number, read as ONE moment.
@@ -3306,6 +3356,7 @@ function doDeleteHolder(p) {
   });
   saveInvMap_(map);
   dbDelete_('_holders', { holderId: id });
+  setMeta_('gone:' + id, String(mine.name || '') + ' (storing books)');   // b524: its former name
   markDirtyRegions_([String(mine.regionId)]);
   return { returned: moved };
 }
@@ -8987,6 +9038,7 @@ function doDeleteEvent(p) {
   // Whole rows, untouched — rebuilding them field by field is what used to wipe
   // the share links stored alongside them.
   dbDelete_('_events', { eventId: eventId });
+  setMeta_('gone:' + eventId, String(ev.name || ''));   // b524: its former name, for the moves that named it
   // Its own prices go with it; a consignment group kept for it serves the region again (b225).
   dbDelete_('_prices', function (r) { return String(r.regionId) === eventId; });
   _priceMemo = null;
@@ -13708,7 +13760,9 @@ var BUILT_BY_CLAUDE_ = {
   b515: ['bnmxw3ta5yt5ym', 'bnmxw3nbl0o3fy', 'bnmxw3oqwtietw'],
   b518: ['bnmxw5rfdqzbz4', 'bnmxw5l5nsq10o', 'bnmxw5dre44inp', 'bnmxw570lqrnwh', 'bnmxw539o60xwf', 'bnmxw3ta5yt5ym'],
   b521: ['bnmxwv1pr3moji', 'bnmxwuzi1zj6ne', 'bnmxwuw7s35k6i', 'bnmxwuvee1n8ni', 'bnmxwutrj8xvyo', 'bnmxwurye73snl', 'bnmxwupowkth16',
-    'bnmxwuoagrfmj6', 'bnmxwum2mwaukk', 'bnmxwuk90ahdne']
+    'bnmxwuoagrfmj6', 'bnmxwum2mwaukk', 'bnmxwuk90ahdne'],
+  b524: ['bnmxx0tz4t93ke', 'bnmxx0rqkawuxu', 'bnmxx0pidj9b8v', 'bnmxx0nssb3lzp', 'bnmxx0kpvtiuk6', 'bnmxx0hjas5pib', 'bnmxx0h674ryb8',
+    'bnmxx0ea9a7qy8', 'bnmxx0cv1em8sy', 'bnmxx0arvbg4w0', 'bnmxx07fzji9fj', 'bnmxx017jbm8tf', 'bnmxwzuw94ma7i', 'bnmxwztfskc35h']
 };
 /** The builds whose notes are not yet moved (done: the builds already moved); returns the builds now done. */
 function buildNotesMarkBuilt_(done) {
