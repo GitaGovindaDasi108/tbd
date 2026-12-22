@@ -8785,7 +8785,7 @@ let SEND_CHAIN = Promise.resolve();
 const UNDO_ON = true;   // live since b348 (Gita, 3 Dec: "Push it live")
 let UNDO_BUSY = false;
 function undoBarShow(){
-  const on = UNDO_ON && !!(STATE && isAdmin());
+  const on = UNDO_ON && !!STATE;   // b539: every permission level (each reaches only their own changes, on the server)
   ['undoBtn','redoBtn'].forEach(id=>{ const b = document.getElementById(id); if(b) b.style.display = on ? '' : 'none'; });
 }
 async function undoRedo(back){

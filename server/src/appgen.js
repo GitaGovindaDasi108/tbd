@@ -12,7 +12,7 @@ export const EXPORTS = ['handle', 'autoCloseCands_', 'autoCloseRegions_', 'autoC
                  // (and for the spreadsheet bridge: what Google learned, written back)
                  'setMeta_', 'getMeta_', 'dbInsert_', 'dbHas_', 'activitySheet_',
                  // (and for people and roles, b222: who is asking, and every place)
-                 'setTrustedWho_', 'placesForAuth_',
+                 'setTrustedWho_', 'setUndoKey_', 'placesForAuth_',
                  // (and for the spreadsheets' sharing, b226: every file the app keeps)
                  'sheetFilesForAuth_',
                  // (and for expenses, b238: the tour's currencies, payment types and what is owed; who a link is)

@@ -286,7 +286,27 @@ function rememberOp_(opId, reply) {
    request, and it is used up by that request — so nothing a request carries
    can claim it, and it never outlives its request. On Google nobody sets it. */
 var _trustedWho = null;
-function setTrustedWho_(w) { _trustedWho = w || null; }
+function setTrustedWho_(w) {
+  _trustedWho = w || null;
+  // The app's own work (auto-close, the pre-order sheet) is nobody's to ↶ (b539).
+  if (w && !w.email && /^(The app|Pre-order sheet|Read only)$/.test(String(w.name || ''))) _undoKey = '';
+}
+/* b539 (Gita, 22 Dec: everyone, every permission level, has ↶ ↷, and they
+   ONLY undo/redo what that one person did, App Developers included): the
+   signed-in person's own address, set by the Cloudflare server before
+   "View as" changes who the request acts as. Each Activity Log line keeps
+   it (whoKey), and ↶ ↷ match on it, never on a display name. */
+var _undoKey = '';
+function setUndoKey_(k) { _undoKey = String(k || ''); }
+function undoMine_(r) {
+  if (!_undoKey || !r) return false;
+  var k = String(r.whoKey || '');
+  if (k) return k === _undoKey;
+  // Lines written before b539 carry only a name: a signed-in person's own name still matches.
+  var me = String(_cashBy || '');
+  return _undoKey.indexOf('e:') === 0 && !!me && String(r.who || '') === me &&
+    !/^(main app|coordinator link|seller link|The app|Pre-order sheet|Read only|Expenses|reimbursement link)$/.test(me);
+}
 
 /* Every place, for the server's people-and-roles rules (b222): which season a
    region is in, which region an event is in, and whether each is closed —
@@ -3747,6 +3767,8 @@ var OUTSIDE_ORIGIN = 'OUTSIDE';
 
 var SELLER_ACTIONS = {
   getState:1, ping:1, orgSave:1, giveChange:1,
+  // b539: ↶ ↷ for everyone; each person reaches only their own changes (undoMine_).
+  undoLast:1, redoLast:1,
   // Cash handed from a seller to their Event Lead; who may confirm is checked inside (b223).
   handoverCash:1, handoverAnswer:1,
   // b499: approve or re-open an automatic closing (the leads of that place; checked inside).
@@ -12029,7 +12051,7 @@ function logRows_(scoped, type) {
    is safe, carries what is needed to undo it. "Delete" in the log means undo. */
 
 var ACTIVITY_HEADERS = ['id','ts','season','who','action','text','locs','regions','moves','undo','undoneAt','undoneBy',
-                        'parts','undoneParts', 'jrn', 'quiet', 'redo'];
+                        'parts','undoneParts', 'jrn', 'quiet', 'redo', 'whoKey'];
 /* Sales have their own log; these are not repeated here. */
 var ACTIVITY_SKIP = {
   /* Edits to a sale and marking one paid are logged since b295 (Gita: an edited
@@ -12533,7 +12555,7 @@ function activityRecord_(action, p, result, who) {
       undo: d.undo ? JSON.stringify(d.undo) : '', undoneAt: '', undoneBy: '',
       // Several titles in one change: one line per title, so each can be undone on its own.
       parts: (d.undo && d.undo.type === 'moves') ? partsJson_(moves) : '',
-      undoneParts: '', jrn: jrn };
+      undoneParts: '', jrn: jrn, whoKey: _undoKey };
     // Anything else can be taken back too, exactly as it was (b347).
     if (!row.undo && jrn) row.undo = JSON.stringify({ type: 'jrn' });
     dbInsert_('_activity', row);
@@ -12631,7 +12653,7 @@ function jrnRecord_(who, season, action, changes, text) {
       season: String(season || activeSeasonId_()), who: _cashBy, action: String(action || ''),
       text: String(text || jrnQuietText_(action, {}, null)).slice(0, 900), locs: '', regions: '',
       moves: '', undo: JSON.stringify({ type: 'jrn' }), undoneAt: '', undoneBy: '', parts: '', undoneParts: '',
-      jrn: jrn, quiet: '1', redo: '' });
+      jrn: jrn, quiet: '1', redo: '', whoKey: _undoKey });
   } finally { _cashBy = was; }
   return jrn;
 }
@@ -12787,7 +12809,7 @@ function jrnApply_(J, dir) {
 function jrnRedoClear_() {
   if (!dbHas_('_activity')) return;
   var me = String(_cashBy || '');
-  dbUpdate_('_activity', function (o) { return String(o.redo) === '1' && String(o.who || '') === me; }, { redo: '' });
+  dbUpdate_('_activity', function (o) { return String(o.redo) === '1' && undoMine_(o); }, { redo: '' });
 }
 function jrnQuietText_(action, p, result) {
   var sn = null;
@@ -12826,7 +12848,7 @@ function jrnQuiet_(action, p, result, who, jrn) {
     season: String(p.season || activeSeasonId_()), who: _cashBy || '', action: action,
     text: jrnQuietText_(action, p, result).slice(0, 900), locs: Object.keys(locs).join(','), regions: Object.keys(regions).join(','),
     moves: '', undo: JSON.stringify({ type: 'jrn' }), undoneAt: '', undoneBy: '', parts: '', undoneParts: '',
-    jrn: jrn, quiet: '1', redo: '' });
+    jrn: jrn, quiet: '1', redo: '', whoKey: _undoKey });
 }
 function jrnTs_(v) { var n = new Date(v).getTime(); return isNaN(n) ? 0 : n; }
 function jrnLogLine_(e, pre) {
@@ -12841,7 +12863,7 @@ function doUndoLast(p, who) {
   dbAddCols_('_activity', ACTIVITY_HEADERS);
   var me = String(_cashBy || ''), best = null;
   objectsOf_('_activity').forEach(function (r) {
-    if (!r || !r.id || r.undoneAt || !String(r.jrn || '') || String(r.who || '') !== me) return;
+    if (!r || !r.id || r.undoneAt || !String(r.jrn || '') || !undoMine_(r)) return;
     if (!best || jrnTs_(r.ts) >= jrnTs_(best.ts)) best = r;
   });
   if (!best) return { text: '' };
@@ -12857,7 +12879,7 @@ function doRedoLast(p, who) {
   dbAddCols_('_activity', ACTIVITY_HEADERS);
   var me = String(_cashBy || ''), best = null;
   objectsOf_('_activity').forEach(function (r) {
-    if (!r || !r.id || String(r.redo) !== '1' || !r.undoneAt || !String(r.jrn || '') || String(r.who || '') !== me) return;
+    if (!r || !r.id || String(r.redo) !== '1' || !r.undoneAt || !String(r.jrn || '') || !undoMine_(r)) return;
     /* Two undone in the same millisecond: the one undone last is the older change
        (↶ goes newest first), so ↷ brings that one back first (b368). */
     var d = best ? jrnTs_(r.undoneAt) - jrnTs_(best.undoneAt) : 1;
