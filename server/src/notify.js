@@ -115,6 +115,16 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
         status: 'changed', lines: [...(c.desc ? ['For: ' + c.desc] : []), ...(c.from ? ['You asked for: ' + money(c.from.amt, c.from.cur)] : [])],
         text: c.by + ' has changed your reimbursement request to ' + money(c.amt, c.cur) + '.' }]));
     } catch (e) { console.log('notices claim changes: ' + e); }
+    /* b550 (Gita, 22 Dec Build Note #185: "I am not receiving notifications to enter in the pending amount for printing or
+       shipping, please make sure this is firing."): a cost not known yet (a Pending Expense, kept in their own settings)
+       is on their To Do in the 🔔 too, so it reaches their push and email like any To Do. Nothing is stored for it.
+       Practice first. */
+    try {
+      if (practice) (((auth.prefsOf(email) || {}).pendExp) || []).forEach(x => { if (!x || !x.id) return;
+        const at0 = Array.isArray(x.at) && x.at[0] ? x.at[0] : {};
+        take([{ key: 'pex:' + x.id, group: 'todo', kind: 'pexp', loc: String(at0.loc || ''), place: '', season: String(at0.seasonId || ''),
+          at: Date.parse(x.ts) || 0, id: String(x.id), text: 'Enter the cost: ' + String(x.desc || (x.category || 'Shipping')) }]); });
+    } catch (e) { console.log('notices pending expenses: ' + e); }
     // b459: low stock at the main storehouse, for the people chosen for each level.
     try { take(lowNotices(email)); } catch (e) { console.log('notices low stock: ' + e); }
     try { renameMark(out, email); } catch (e) { console.log('notices renames: ' + e); }
