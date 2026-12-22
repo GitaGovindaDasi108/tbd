@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b548';
+var SERVER_BUILD = 'b549';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -552,7 +552,7 @@ function setBookCostOn_(v) { BOOKCOST_ON_ = !!v; }
    edit any sales other than my own." Switched on by the practice server (core.js). */
 var SELLER_OWN_ON_ = true;   // b454: live too (Gita, 17 Dec)
 function setSellerOwnOn_(v) { SELLER_OWN_ON_ = !!v; }
-var SELLER_OWN_ = { editSale: 1, editBundle: 1, deleteSale: 1, editSaleNotes: 1 };
+var SELLER_OWN_ = { editSale: 1, editBundle: 1, deleteSale: 1, deleteBundle: 1, editSaleNotes: 1 };
 function assertSellerOwns_(who, p) {
   var id = String(p.saleId || ''), bundle = String(p.bundle || '');
   if (!id && !bundle) return;
@@ -3784,6 +3784,10 @@ var SELLER_ACTIONS = {
   handoverSort:1, reconOwner:1,
   sell:1, sellBundle:1, donate:1,
   editSale:1, editBundle:1, deleteSale:1,
+  /* b549 (Gita, 22 Dec 4:17 PM IST: deleting a sale with a donation said "Not saved (deleteBundle) — That action is not
+     available on this link."): a sale of several lines (a book with a donation, or several books) is deleted as one,
+     by whoever may delete a single sale; sellers only their own (SELLER_OWN_). */
+  deleteBundle:1,
   // The name, phone and notes on a sale, even at a closed place (b322).
   editSaleNotes:1,
   settle:1, deliver:1, markPaid:1, instPay:1,
