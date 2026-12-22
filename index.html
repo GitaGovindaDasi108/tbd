@@ -3564,7 +3564,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b545</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b546</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -28795,7 +28795,11 @@ const NO_SENT_ON = PRACTICE_NEW;
 /* b543: Build Notes round 17 (Gita, 22 Dec), practice first. */
 const BN17_ON = PRACTICE_NEW;
 /* b545: Build Notes round 18 (Gita, 22 Dec), practice first. */
-const BN18_ON = PRACTICE_NEW;   // also: Add Stock's Sending and Receiving two across, as compact as Transfer's (Gita, 22 Dec Build Note)
+const BN18_ON = PRACTICE_NEW;
+/* b546 (Gita chose "Yes, all three", 22 Dec 3:09 PM IST, under her Add Stock ⇄ Transfer rule): the "Press Next" shipping
+   hint and each courier's own date go into Add Stock › Multiple Destinations too, and Transfer's shipping expense reads
+   "Shipping N Books to PLACE". Practice first. */
+const BN19_ON = PRACTICE_NEW;   // also: Add Stock's Sending and Receiving two across, as compact as Transfer's (Gita, 22 Dec Build Note)
 /* b545 (Gita, 22 Dec Build Note: "This shipping recap should be just the destination and the number of books. Shipping #
    Books to LOCATION"): Add Stock's shipping expense says it so. */
 const shipRecap = (n, place) => 'Shipping ' + n + ' Book' + (n===1 ? '' : 's') + ' to ' + placeLabel(place);
@@ -29227,7 +29231,7 @@ function addStockMultiModal(o){
      the sections of Add New Stock. (each courier should have their own expected date) ... Add courier should come after
      the complete information."): Sending (with its date), Receiving, then each further courier with its own date, then
      ＋ Add another courier. */
-  const MD_SR = BN18_ON && XF;
+  const MD_SR = BN18_ON && (XF || BN19_ON);
   function cpsHTML(d){
     const g = goodsB(d), rest = cpRest(d);
     const rcvPh = REG2_ON ? 'Search the app’s people and saved contacts, or type a name' : 'Search the app’s people, or type a name';
@@ -29268,7 +29272,7 @@ function addStockMultiModal(o){
         <div class="ship-yn">${r('on', '', s.on===false, 'No')}${r('on', '1', s.on===true, 'Yes')}</div></div>
       ${s.on ? `<div class="field"><label>How many shipping costs?</label>
         <div class="ship-yn md-shmode">${r('mode', 'single', s.mode==='single', 'Single cost for all shipments')}${r('mode', 'multi', s.mode==='multi', 'Multiple shipping costs')}</div>
-        ${BN18_ON && XF && s.mode==='multi' ? '<div class="hint nt-hint">Press “Next.” Shipping information will be collected later.</div>' : ''}</div>
+        ${BN18_ON && (XF || BN19_ON) && s.mode==='multi' ? '<div class="hint nt-hint">Press “Next.” Shipping information will be collected later.</div>' : ''}</div>
         ${s.mode==='single' ? `<div class="ship-more">
           <div class="row2"><div class="field"><label>Shipping cost</label><input type="number" min="0" step="0.01" inputmode="decimal" data-shall="amt" placeholder="0.00" value="${esc(s.unk ? '' : s.amt)}" ${s.unk?'disabled':''}></div>
             <div class="field"><label>Currency</label><select data-shall="cur">${BN16_ON ? curPickOpts(curPick(shCurs()[0], shCurs()), s.cur) : shCurs().map(c=>`<option value="${esc(c)}" ${c===(s.cur||shCurs()[0])?'selected':''}>${esc(c)}</option>`).join('')}</select></div></div>
@@ -29314,7 +29318,7 @@ function addStockMultiModal(o){
         bookLink: d.where==='there' ? {k:'print', src:'m:' + d.pre.move, ship:1, shares:{}} : {k:'ship', sh:d.pre.ship}}; }
     return {amt:Math.round((Number(d.ship.amt)||0)*100)/100, cur:d.ship.cur || shipCurs(d)[0], category:'Shipping',
       location: t.kind==='event' ? t.loc : (t.seasonId===HQ_ID ? HQ_REGION : t.regionId),
-      desc:'Shipping: ' + copies + ' book' + (copies===1?'':'s') + ' from ' + placeLabel(M.from) + ' to ' + placeLabel(t),
+      desc:BN19_ON ? shipRecap(copies, t) : 'Shipping: ' + copies + ' book' + (copies===1?'':'s') + ' from ' + placeLabel(M.from) + ' to ' + placeLabel(t),
       bookLink: d.where==='there' ? {k:'tx', src:'m:' + d.pre.move} : {k:'ship', sh:d.pre.ship}};
   }
   /* One reimbursement page after another; then Review. list: the destinations still to ask, i: which one now. */
@@ -29345,7 +29349,7 @@ function addStockMultiModal(o){
     if(M.unkN < M.dests.filter(y=>y.ship.all).length) return;   // one for all of it, once every destination is saved
     const n = M.dests.reduce((t, y)=>t + goods(y).reduce((a, x)=>a + x.q, 0), 0);
     pendExpAdd(Object.assign(base, {location:exp.location, category:'Shipping', cur:exp.cur, at:M.unkAt,
-      desc:'Shipping: ' + n + ' book' + (n===1?'':'s') + ' to ' + M.dests.map(y=>placeLabel(y.place)).join(', ')}));
+      desc:(BN19_ON ? 'Shipping ' + n + ' Book' + (n===1?'':'s') : 'Shipping: ' + n + ' book' + (n===1?'':'s')) + ' to ' + M.dests.map(y=>placeLabel(y.place)).join(', ')}));
   }
   function shipHTML(d){
     // b543 (Gita: "If I choose Single Shipping Cost - this should disappear on subsequent pages").
@@ -29741,9 +29745,10 @@ function addStockMultiModal(o){
       const rcv0 = {receiver:v('receiver'), receiverPhone:v('receiverPhone'), receiverId:rcvIdOf(v('receiver'))};
       const it = o => { const r = {}; Object.keys(o||{}).forEach(b=>{ const q = Math.max(0, Math.round(Number(o[b])||0)); if(q>0) r[b] = q; }); return r; };
       const parts = mode==='devotee' && d.cps.length
-        ? [Object.assign({carrier:v('carrier'), phone:v('phone'), items:it(cpRest(d))}, RCV_ON ? rcv0 : {})]
+        ? [Object.assign({carrier:v('carrier'), phone:v('phone'), items:it(cpRest(d))}, RCV_ON ? rcv0 : {}, MD_SR && v('etaD') ? {eta:v('etaD')} : {})]
           .concat(d.cps.map(c=>Object.assign({carrier:String(c.carrier||'').trim(), phone:String(c.phone||'').trim(), items:it(c.items)},
-            RCV_ON ? (c.same===false ? {receiver:String(c.receiver||'').trim(), receiverPhone:String(c.receiverPhone||'').trim(), receiverId:rcvIdOf(c.receiver)} : rcv0) : {})))
+            RCV_ON ? (c.same===false ? {receiver:String(c.receiver||'').trim(), receiverPhone:String(c.receiverPhone||'').trim(), receiverId:rcvIdOf(c.receiver)} : rcv0) : {},
+            MD_SR && c.eta ? {eta:String(c.eta)} : {})))
         : [];
       const payload = {action:'sendShipment', mode, fromRegion:OUTSIDE_ORIGIN, toRegion:ctx.regionId, toLoc:loc, shipId, season,
         carrier: mode==='devotee' ? v('carrier') : '', phone: mode==='devotee' ? v('phone') : '',
@@ -29799,7 +29804,7 @@ function addStockMultiModal(o){
             if(r && asIdList(r.books).length) r.books = asIdList(r.books).concat(extras.filter(id=>!asIdList(r.books).includes(id))); } : ()=>{}, null, {keepOpen:true});
       const shipExp = bl => { if(!d.ship.on) return;
         const place = t.kind==='event' ? t.loc : (t.seasonId===HQ_ID ? HQ_REGION : t.regionId);
-        const exp = {location:place, category:'Shipping', desc:'Shipping: ' + copies + ' book' + (copies===1?'':'s') + ' from ' + placeLabel(f) + ' to ' + placeLabel(t),
+        const exp = {location:place, category:'Shipping', desc:BN19_ON ? shipRecap(copies, t) : 'Shipping: ' + copies + ' book' + (copies===1?'':'s') + ' from ' + placeLabel(f) + ' to ' + placeLabel(t),
           cur:d.ship.cur || shipCurs(d)[0], amt:Math.round((Number(d.ship.amt)||0)*100)/100, bookLink:bl};
         if(d.ship.unk){ mdUnk(d, exp, [f, t].filter(Boolean).map(p=>({loc:p.loc, seasonId:p.seasonId}))); return; }
         if(d.ship.rb){ if(!rbSent.some(r=>r.key===d.key)) reimb.push(Object.assign({kind:'reimburse', mine:true}, exp)); return; }
@@ -34902,7 +34907,7 @@ const xfCostPlace = t => t.kind==='event' ? t.loc : (t.seasonId===HQ_ID ? HQ_REG
 function xfShipCost(ship, f, t, n, shipId, movePrefix){
   if(!ship || !ship.on) return;
   const place = xfCostPlace(t);
-  const what = 'Shipping: ' + n + ' book' + (n===1?'':'s') + ' from ' + placeLabel(f) + ' to ' + placeLabel(t);
+  const what = BN19_ON ? shipRecap(n, t) : 'Shipping: ' + n + ' book' + (n===1?'':'s') + ' from ' + placeLabel(f) + ' to ' + placeLabel(t);
   const exp = {location:place, category:'Shipping', desc:what, cur:ship.cur};
   // The two places involved, so the Pending Expense shows only there (b340).
   const at = [f, t].filter(Boolean).map(p=>({loc:p.loc, seasonId:p.seasonId}));
@@ -35990,7 +35995,7 @@ function transferStockModal(opts){
       const base = XF2_ON && tv ? 2 : 1, of = base + 1;
       const byBook = {}; ins.forEach(i=>{ byBook[i.dataset.book] = (byBook[i.dataset.book]||0) + val(i); });
       flowReimbPage({amt:ship.amt, cur:ship.cur, location:xfCostPlace(t), category:'Shipping',
-          desc:'Shipping: ' + n + ' book' + (n===1?'':'s') + ' from ' + placeLabel(f) + ' to ' + placeLabel(t),
+          desc:BN19_ON ? shipRecap(n, t) : 'Shipping: ' + n + ' book' + (n===1?'':'s') + ' from ' + placeLabel(f) + ' to ' + placeLabel(t),
           bookLink: tv ? {k:'ship', sh:xfRb.ship} : {k:'tx', src:'m:' + xfRb.move}},
         {n:of, of, title:flowTitle()}, fx=>{ xfRb.done = true; xfRb.f = fx; $('#xfGo').click(); },
         {key:xfRb, base, sum:()=>({books:Object.keys(byBook).map(id=>[(bookById(id)||{}).name || id, byBook[id]]),
@@ -36024,8 +36029,8 @@ function transferStockModal(opts){
       if(opts.edit){ payload.shipId = opts.edit.shipId; delete payload.action;
         const n = items.reduce((a,it)=>a+it.qty, 0), sid = opts.edit.shipId;
         if(await commitSync({action:'reshipShipment', shipId:sid, send:payload, season}, 'Batch updated: in transit to ' + placeLabel(t)))
-          await batchCostApply((opts.cost||{}).ship, ship, {shipId:sid, location:xfCostPlace(t), make:w=>xfShipCost(w, f, t, n, sid), descIf:/^Shipping: \d+ books? from /,
-            desc:'Shipping: ' + n + ' book' + (n===1?'':'s') + ' from ' + placeLabel(f) + ' to ' + placeLabel(t)});
+          await batchCostApply((opts.cost||{}).ship, ship, {shipId:sid, location:xfCostPlace(t), make:w=>xfShipCost(w, f, t, n, sid), descIf:/^Shipping(: \d+ books? from | \d+ Books? to )/,
+            desc:BN19_ON ? shipRecap(n, t) : 'Shipping: ' + n + ' book' + (n===1?'':'s') + ' from ' + placeLabel(f) + ' to ' + placeLabel(t)});
         return; }
       commit(payload, fromHere ? st=>{
         items.forEach(it=>invAdd(st, it.fromLoc, it.bookId, -it.qty));
@@ -36069,8 +36074,8 @@ function transferStockModal(opts){
       // Books put straight on a shelf: the cost goes on the copies moved (as Transfer Stock does), not on a batch.
       if(await commitSync({action:'reshipShipment', shipId:opts.edit.shipId, move:{moves, note, movePrefix, season}, season}, done))
         await batchCostApply((opts.cost||{}).ship, ship, {shipId:opts.edit.shipId, link:{k:'tx', src:'m:' + movePrefix}, location:xfCostPlace(t),
-          make:w=>xfShipCost(w, f, t, n, '', movePrefix), descIf:/^Shipping: \d+ books? from /,
-          desc:'Shipping: ' + n + ' book' + (n===1?'':'s') + ' from ' + placeLabel(f) + ' to ' + placeLabel(t)});
+          make:w=>xfShipCost(w, f, t, n, '', movePrefix), descIf:/^Shipping(: \d+ books? from | \d+ Books? to )/,
+          desc:BN19_ON ? shipRecap(n, t) : 'Shipping: ' + n + ' book' + (n===1?'':'s') + ' from ' + placeLabel(f) + ' to ' + placeLabel(t)});
       return; }
     commit({action:'transferMulti', moves, note, movePrefix, season}, fromHere ? st=>{
       moves.forEach((m,i)=>{
