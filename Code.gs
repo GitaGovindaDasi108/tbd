@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b553';
+var SERVER_BUILD = 'b554';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -13888,6 +13888,7 @@ function buildNotesAll_() {
    notes it built. When that build reaches the practice server (on merge), those notes move to Built by themselves, once:
    one row each, and only a note still under To Build (one put back by hand stays put; a build is done only once). */
 var BUILT_BY_CLAUDE_ = {
+  b554: ['bnmxyz88pnifaq','bnmxyzbewlq7q4','bnmxyzgj3irn52'],
   b553: ['bnmxym396k1k15','bnmxyoyt3z9xpg','bnmxyyenrm00ir'],
   b550: ['bnmxylcjsh0fge','bnmxyl6rm5uzsw','bnmxyl4q2a413u'],
   b548: ['bnmxyjqmtllkq9','bnmxyjpletka62','bnmxyjl5rolhzk','bnmxyjhk7kr2iq','bnmxyje413h7j8','bnmxyjcjino3qi','bnmxyjae353t6h',
