@@ -10,3 +10,6 @@ Folded into the same PR as b542 (no "In transit (sent)" at the sending place).
 - [ ] Stock cards at a warehouse: "In transit: N" stays beside the stock number; "Expected: N" sits underneath "In stock" (list and card view, phone and desktop).
 
 Tests: buildtag, bnote492, boxstd474, transfer463, undoown539 pass. Browser tests fail only where main fails (transfer 4, addstock 1, bnote492 2). New: Add Stock multi flow end to end at 1100 and 390 (no overflow, no errors).
+
+## Fragment notes (Gita, 22 Dec 12:11 PM IST)
+- [ ] Notes that are only leftover fragments (saved after the text was deleted) are moved to Deleted by the build, once (new `DELETED_BY_CLAUDE_` list in Code.gs, beside `BUILT_BY_CLAUDE_`). This build: "I do need the". She can still bring one back from Deleted. Tested: one write per note, none on later reads.
