@@ -148,6 +148,10 @@ header.masthead{
 .nt-grp[open]>summary{border-bottom-left-radius:0;border-bottom-right-radius:0}
 .nt-new{border-color:#A9C6DD !important;background:#F2F7FB !important}
 .nt-grp.nt-new>summary{border-color:#A9C6DD;background:#F2F7FB}
+/* b556: your own To Dos in the bell, in their own warm colour. */
+.nt-grp.nt-mine>summary{border-color:#EBC48F;background:#FFF5E6}
+.nt-grp.nt-mine.nt-new>summary{border-color:#E0A85C;background:#FFEFD6}
+.nt-grp.nt-mine>.nt-sub{border-color:#EBC48F}
 .nt-ic{flex:0 0 auto;font-size:17px;line-height:1.3}
 .nt-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
 .nt-text{font-size:13.5px;line-height:1.35;overflow-wrap:anywhere}
@@ -3614,7 +3618,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b555</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b556</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -6879,6 +6883,21 @@ function noteNew(){ const s = noteSeen(); return NOTES.items.filter(n=>!s.has(n.
    box does, not only Label Boxes. */
 const labelBell = () => { try{ return BN24_ON ? myTodos() : []; }catch(e){ return []; } };
 const labelBellKeys = () => labelBell().map(x=>'lb:' + x.id);
+/* b556 (Gita, 23 Dec 12:21 AM IST: "It's really hard to see. Give it a container box like the rest of the to-dos in the
+   notifications bell, make it a different color. Everything coming to the bell or to the app should have these
+   elements."): your own To Dos in the bell are the bell's own boxes (icon, title, a line under it, opens to show the
+   rest), in their own warm colour; Edit and ✓ Done inside. */
+function bellMineHTML(list, fresh){
+  return list.map(x=>{ const k = 'lb:' + x.id, nw = fresh && fresh.has(k), lb = x.lb || x.subj==='Label Boxes';
+    const lines = String(x.desc||'').split('\n').map(t=>t.trim()).filter(Boolean);
+    return `<details class="nt-grp nt-mine${nw ? ' nt-new' : ''}" data-key="${esc(k)}"><summary>
+        <span class="nt-ic" aria-hidden="true">${lb ? '🏷️' : '📝'}</span>
+        <span class="nt-main"><span class="nt-text">${esc(x.subj)}${nw ? ' <span class="nt-dot">New</span>' : ''}</span>
+        <span class="nt-meta">My To Do${x.ts ? ' · ' + esc(noteWhen(new Date(x.ts).getTime())) : ''}</span></span></summary>
+      <div class="nt-sub">${lines.map(t=>`<div class="nt-li">${esc(t)}</div>`).join('')}
+        <div class="nt-acts"><button type="button" class="btn btn-ghost btn-xs" data-act="mytodoedit" data-id="${esc(x.id)}">Edit</button>
+          <button type="button" class="btn btn-primary btn-xs" data-act="mytododone" data-id="${esc(x.id)}" title="Done: take it off your To Do">✓ Done</button></div></div></details>`; }).join('');
+}
 function bellDraw(){
   const sb = $('#supBtn'); if(sb) sb.style.display = supportOn() ? '' : 'none';   // b455
   /* b515 (Gita, 20 Dec 10:51 PM IST: "Add a + (and have it mean add to do) at the top next the lifesaver and my build
@@ -7208,7 +7227,7 @@ function bellBodyDraw(){
     + sec('Requests for you', stockRq.length + sentByMe().filter(x=>!x.done && !x.deleg).length, reqTabsHTML(stockRq, fresh, 'req'), '', stockRq.some(n=>fresh.has(n.key)) || sentRenameKeys().some(k=>fresh.has(k)))
     + (supportOn() || helpRq.length ? sec('Help', helpRq.length, reqTabsHTML(helpRq, fresh, 'help'), '', helpRq.some(n=>fresh.has(n.key))) : '')
     + ((appUpOn() && isUniv()) || upgRq.length ? sec('App Upgrades', upgRq.length, reqTabsHTML(upgRq, fresh, 'upg'), '', upgRq.some(n=>fresh.has(n.key))) : '')
-    + sec('On your To Do', todo.length + labelBell().length, labelBell().map(myTodoItemHTML).join('') + noteTodoHTML(todo, fresh), 'Your To Do is clear.', todo.some(n=>fresh.has(n.key)) || labelBellKeys().some(k=>fresh.has(k)),
+    + sec('On your To Do', todo.length + labelBell().length, bellMineHTML(labelBell(), fresh) + noteTodoHTML(todo, fresh), 'Your To Do is clear.', todo.some(n=>fresh.has(n.key)) || labelBellKeys().some(k=>fresh.has(k)),
         bellTodoOn() ? '<button type="button" class="btn btn-ghost btn-xs nt-todoadd" data-act="belltodoadd" title="Add something you need to do">＋ To Do</button>' : '')
     + myReqsHTML(fresh))
     // b460 (Gita 17 Dec): "Move notification settings to profile."
