@@ -69,7 +69,13 @@ if (process.argv[2] === '--worker-replay') {
           reply = 'init';
         } else if ('__sync' in p) reply = 'sync';
         else if (p.__patch) reply = 'patch-skipped';
-        else reply = clean(srv.answer({ postData: { contents: JSON.stringify(p) } }));
+        else {
+          /* b547: who is asking for ↶ ↷, named as test/mini.js names it on Google's side (the Cloudflare server
+             names the signed-in person in request(), which answer() skips). Without it the two sides differed in
+             _activity.whoKey and every Cloudflare deploy since b539 stopped here. */
+          srv.app.setUndoKey_('e:' + String(p.by || 'main app').toLowerCase());
+          reply = clean(srv.answer({ postData: { contents: JSON.stringify(p) } }));
+        }
       } catch (e) { reply = 'THREW ' + e.message; }
       steps.push({ req: p, reply, data: srv.dump(norm) });
     }
