@@ -8265,7 +8265,7 @@ function doDeleteBundle(p) {
 
 function doMarkPaidBundle(p) {
   var members = bundleMembers_(p.bundle);
-  members.forEach(function (m) { doMarkPaid({ saleId: String(m.saleId), payType: p.payType }); });
+  members.forEach(function (m) { doMarkPaid({ saleId: String(m.saleId), payType: p.payType, setType: p.setType }); });
 }
 /* The stand-in type a pending sale carries until it is paid (b372). */
 var PENDING_TYPE_ = 'Pending';
@@ -9656,7 +9656,22 @@ function doMarkPaid(p) {
       if (more.length) set.pmore = JSON.stringify(more.map(function (l) { return { type: payType, cur: l.cur, amt: l.amt }; }));
     }
     var due = dueAmt_(o), dueCur = dueCur_(o);
-    if (!pendingFlag_(o) && due > 0) {
+    /* b550 (Gita, 22 Dec 5:06 PM IST: "When I click "settle" have it ask me the payment type for how the buyer is
+       settling. This way, if they originally paid in cash, but settled with another form of payment, we can record
+       this accurately."): the balance goes in as a payment of the type chosen (p.setType), in the currency owed. */
+    var setType = String(p.setType || '').trim();
+    if (!pendingFlag_(o) && due > 0 && setType && setType !== PENDING_TYPE_ && setType !== 'Gift') {
+      if (String(o.p1type) === setType && String(o.p1cur) === dueCur) set.p1amt = round2_((Number(o.p1amt) || 0) + due);
+      else if (String(o.p2type) === setType && String(o.p2cur) === dueCur) set.p2amt = round2_((Number(o.p2amt) || 0) + due);
+      else if (!String(o.p1type)) { set.p1type = setType; set.p1cur = dueCur; set.p1amt = due; }
+      else if (!String(o.p2type)) { set.p2type = setType; set.p2cur = dueCur; set.p2amt = due; }
+      else {
+        var mo = pmoreRead_(o.pmore).slice(), hit = null;
+        mo.forEach(function (l) { if (!hit && l && String(l.type) === setType && String(l.cur) === dueCur) hit = l; });
+        if (hit) hit.amt = round2_((Number(hit.amt) || 0) + due); else mo.push({ type: setType, cur: dueCur, amt: due });
+        set.pmore = JSON.stringify(mo);
+      }
+    } else if (!pendingFlag_(o) && due > 0) {
       if (String(o.p1cur) === dueCur) {
         set.p1amt = (Number(o.p1amt) || 0) + due;
       } else if (String(o.p2type) && String(o.p2cur) === dueCur) {
