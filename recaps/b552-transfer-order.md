@@ -12,4 +12,4 @@ the transfer", the same except for Printing Costs and no limit on how many.
 - Both ＋ Multiple Destinations: page 1 headed "Choose the Origin and Destination" and "Enter Shipping Costs"; each destination
   page: Choose Transfer Type, Choose the Packing Scheme (travel; now also in Add Stock), Choose Books, the boxes, Enter Shipping
   Costs, Choose the Courier and The Receiver, note.
-- Not done: Add Stock (one place) still takes one courier; Transfer's "＋ Add courier" (several couriers) is not in it yet.
+- Add Stock (one place) takes several couriers like Transfer: ＋ Add courier, each with name, WhatsApp, expected arrival, Same receiver (or its own), and how many of each title (or boxes) they carry; Courier 1 gets the rest. Saved as the batch's couriers (parts), as Multiple Destinations already does.

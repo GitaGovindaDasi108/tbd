@@ -30501,6 +30501,7 @@ function addStockModal(opts){
       if(!x.checked){ x.checked = true; return; } keepTyped(); spPack = x.dataset.sppk; draw(); }));
     if(boxed) boxEditor($('#spBoxes'), spBoxRows, axBooks().filter(b=>!staged.includes(b)), t=>{ spBoxT = t; recalc(); }, null, {std:BN8_ON, modeEl:$('#spBxMode'), labH:true});
     recalc();
+    if(travel) spCpsDraw();
     spPageShow();
   }
   /* b535: what is about to travel, for page 2's line and for Save and Continue. */
@@ -30552,7 +30553,8 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
           <div class="row2"><div class="field"><label>Tracking Number</label><input type="text" data-k="tracking"></div>
           <div class="field"><label>Tracking Website</label><input type="url" data-k="trackingUrl" placeholder="https://…"></div></div>
           <div class="field"><label>Expected Arrival (Please fill when known)</label><input type="date" data-k="etaS"></div></div>
-        <div class="sr-sub">Receiving</div><div class="row2">${rcvHTML('xr')}</div></div>
+        <div class="sr-sub">Receiving</div><div class="row2">${rcvHTML('xr')}</div><div id="spC1Q"></div></div>
+      <div id="spCpWrap"><div id="spCps"></div><div class="xf-cpadd"><button type="button" class="btn btn-ghost btn-sm" id="spCpAdd">＋ Add courier</button></div></div>
       <div class="hint">Nothing is added to the shelf yet. The books show as <b>in transit</b> to
         ${esc(placeLabel(ctx.place))} until someone marks them arrived in “Books in transit”.</div>`;
     return `<div class="cash-sub sr-h">Sending</div><div class="field"><label>${BN9_ON ? 'Choose Courier Type' : 'Courier for Books'}</label>
@@ -30579,6 +30581,91 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
       <div class="hint">Nothing is added to the shelf yet. The books show as <b>in transit</b> to
         ${esc(placeLabel(ctx.place))} until someone marks them arrived in “Books in transit”.</div>`;
   }
+  /* b552 (Gita, 22 Dec: Add Stock works exactly as Transfer, which takes several couriers): ＋ Add courier, each courier
+     with how many of each title (or boxes) they carry; the last courier nobody has typed into carries the rest. */
+  const spCps = [], spC1 = {items:{}, bx:{}, touched:false};
+  const spMoving = () => { const t = {}; axItems().forEach(x=>{ t[x.bookId] = (t[x.bookId]||0) + x.qty; }); return t; };
+  const spByBoxes = () => BOX_ON && spPack==='boxes' && boxNumbered(spBoxRows).length > 0;
+  const spName = id => ((bookById(id) || staged.find(b=>b.id===id) || {}).name || 'a title');
+  function spItemsOf(c){
+    if(!spByBoxes()) return c.items || {};
+    const out = {};
+    boxNumbered(spBoxRows).forEach((x,j)=>{ const n = Math.max(0, Math.round(Number((c.bx||{})[j])||0));
+      Object.keys(x.items).forEach(b=>{ out[b] = (out[b]||0) + x.items[b]*n; }); });
+    return out;
+  }
+  const spCpBooks = c => Object.values(spItemsOf(c)).reduce((a,b)=>a+b, 0);
+  const spBoxN = (c, j) => Math.max(0, Math.round(Number((c.bx||{})[j])||0));
+  function spBalance(){
+    if(!spCps.length) return null;
+    const all = [spC1, ...spCps]; let bal = null;
+    for(let i = all.length - 1; i >= 0; i--) if(!all[i].touched){ bal = all[i]; break; }
+    if(!bal) return null;
+    const others = all.filter(c=>c!==bal);
+    if(spByBoxes()){ bal.bx = {}; boxNumbered(spBoxRows).forEach((x,j)=>{ bal.bx[j] = Math.max(0, x.to - x.from + 1 - others.reduce((a,c)=>a + spBoxN(c, j), 0)); }); }
+    else { const mv = spMoving(); bal.items = {}; Object.keys(mv).forEach(id=>{ const r = mv[id] - others.reduce((n,c)=>n + (Number((c.items||{})[id])||0), 0); if(r>0) bal.items[id] = r; }); }
+    return bal;
+  }
+  function spSeed(){
+    if(spByBoxes()){ spC1.bx = {}; boxNumbered(spBoxRows).forEach((x,j)=>{ spC1.bx[j] = x.to - x.from + 1; }); }
+    else spC1.items = Object.assign({}, spMoving());
+  }
+  const spCpEl = c => c===spC1 ? $('#spC1Q') : document.querySelector(`#spCps .xf-cp[data-cpi="${spCps.indexOf(c)}"]`);
+  function spCpPaint(c){
+    const el = c && spCpEl(c); if(!el) return;
+    el.querySelectorAll('[data-cpb]').forEach(i=>{ if(i!==document.activeElement) i.value = Number((c.items||{})[i.dataset.cpb])||''; });
+    el.querySelectorAll('[data-cpx]').forEach(i=>{ if(i!==document.activeElement) i.value = Number((c.bx||{})[i.dataset.cpx])||''; });
+    const t = el.querySelector('.cp-bks b'); if(t) t.textContent = spCpBooks(c);
+  }
+  function spQtyHTML(c){
+    if(spByBoxes()){
+      const lines = boxNumbered(spBoxRows);
+      return `<div class="sq-list">${lines.map((x,j)=>`<div class="sq-row"><span class="sq-name">${esc(boxLineText(x, spName))}</span>
+          <input type="number" class="sq-q" min="0" inputmode="numeric" data-cpx="${j}" value="${Number((c.bx||{})[j])||''}" placeholder="0" aria-label="Boxes"></div>`).join('')}</div>
+        <div class="cp-bks">= <b>${spCpBooks(c)}</b> book${spCpBooks(c)===1?'':'s'}</div>`;
+    }
+    const ids = Object.keys(spMoving());
+    return ids.length ? `<div class="sq-list">${ids.map(id=>`<div class="sq-row"><span class="sq-name">${esc(spName(id))}</span>
+          <input type="number" class="sq-q" min="0" inputmode="numeric" data-cpb="${esc(id)}" value="${Number((c.items||{})[id])||''}" placeholder="0"></div>`).join('')}</div>`
+      : '<div class="hint">Type the numbers on page 1 first; then say here how many of each this courier carries.</div>';
+  }
+  function spCpsDraw(){
+    const box = $('#spCps'); if(!box) return;
+    spBalance();
+    box.innerHTML = spCps.map((c,i)=>`<div class="cp-box xf-cp" data-cpi="${i}">
+        <div class="sr-sub sr-snd">Sending</div><div class="lg-title">Courier ${i+2}</div>
+        <div class="cp-top"><input class="cp-nm" type="text" data-cpf="carrier" placeholder="Courier ${i+2}’s name" maxlength="80" data-pl="ctList" autocomplete="off" value="${esc(c.carrier)}">
+          <input class="cp-ph" type="tel" data-cpf="phone" placeholder="WhatsApp" value="${esc(c.phone)}">
+          <button class="btn btn-ghost btn-sm cp-del" type="button" data-cpdel="${i}" aria-label="Remove this courier">✕</button></div>
+        <div class="field cp-eta"><label>Courier ${i+2}’s Expected Arrival (if known)</label><input type="date" data-cpf="eta" value="${esc(c.eta||'')}"></div>
+        <label class="nt-tick ch-tick xf-same"><input type="checkbox" data-cpsame="${i}"${c.same!==false?' checked':''}> Same receiver</label>
+        ${c.same===false ? `<div class="sr-sub">Receiving</div><div class="row2 xf-cprcv"><div class="field"><label>Devotee Receiving Courier ${i+2}’s Books</label><input type="text" data-cpf="receiver" data-ct="name" data-ctg="spr${i}" data-pl="${RCV_PL()}" data-rcv="1" autocomplete="off" placeholder="Search the app’s people and saved contacts" value="${esc(c.receiver||'')}"></div>
+            <div class="field"><label>Receiving Devotee's Phone Number</label><input type="tel" data-cpf="receiverPhone" data-ct="phone" data-ctg="spr${i}" placeholder="+11081728108" value="${esc(c.receiverPhone||'')}"></div></div>` : ''}
+        ${spQtyHTML(c)}
+      </div>`).join('') + (spCps.length ? '<div class="hint xf-cprest" id="spCpRest"></div>' : '');
+    const el = $('#spC1Q');
+    if(el) el.innerHTML = spCps.length ? `<div class="cash-sub">${spByBoxes() ? 'Boxes Courier 1 carries' : 'Books Courier 1 carries'}</div>` + spQtyHTML(spC1) : '';
+    spRestDraw();
+  }
+  function spGap(){
+    if(spByBoxes()){
+      const lines = boxNumbered(spBoxRows), over = [], short = [];
+      lines.forEach((x,j)=>{ const have = x.to - x.from + 1, given = [spC1, ...spCps].reduce((a,c)=>a + spBoxN(c, j), 0);
+        if(given > have) over.push(boxLineText(x, spName)); else if(given < have) short.push(boxLineText(x, spName) + ': ' + (have - given) + (have - given === 1 ? ' box' : ' boxes')); });
+      return {boxes:true, over, short};
+    }
+    const mv = spMoving(), all = {};
+    [spC1, ...spCps].forEach(c=>Object.entries(spItemsOf(c)).forEach(([id,q])=>{ all[id] = (all[id]||0) + q; }));
+    return {over:Object.keys(all).filter(id=>all[id] > (mv[id]||0)), short:Object.keys(mv).filter(id=>(all[id]||0) < mv[id]), mv, all};
+  }
+  function spGapMsg(){
+    const g = spGap();
+    if(g.boxes) return g.over.length ? 'More boxes given to couriers than are being sent: ' + g.over.join(' · ') + '.'
+      : g.short.length ? 'Boxes not yet given to a courier: ' + g.short.join(' · ') + '.' : '';
+    return g.over.length ? 'More ' + g.over.map(spName).join(', ') + ' given to couriers than are being sent.'
+      : g.short.length ? 'Books not yet given to a courier: ' + g.short.map(id=>spName(id)+' × '+(g.mv[id]-(g.all[id]||0))).join(' · ') + '.' : '';
+  }
+  function spRestDraw(){ const el = $('#spCpRest'); if(!el) return; const m = spGapMsg(); el.innerHTML = m ? `<span class="err-t">${esc(m)}</span>` : ''; }
   function transitRest(){
     return `${BOX_ON ? boxAskHTML('spPack', spPack) : ''}
       ${BOX_ON && spPack==='boxes' ? `<div id="spBoxes"></div>${totalsHTML()}` : `${bulkHTML()}
@@ -30674,6 +30761,7 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
     const c = $('#spCourier'); if(!c) return;
     $('#spDevotee').hidden = c.value!=='devotee';
     $('#spShipping').hidden = c.value!=='shipping';
+    const w = $('#spCpWrap'), q = $('#spC1Q'); if(w) w.hidden = c.value!=='devotee'; if(q) q.hidden = c.value!=='devotee';
   }
   function signedDelta(id){
     const inp = document.querySelector(`#spBody input[data-book="${id}"].${AX2 ? 'ax-q' : 'd-delta'}`);
@@ -30771,6 +30859,31 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
     const add = e.target.closest('.ln-add');
     if(add) addTitle(Number(add.dataset.i), add.dataset.kind, add.closest('.ln-pick'));
   });
+  if(SP22){
+    body.addEventListener('input', e=>{
+      const num = () => Math.max(0, Math.round(Number(e.target.value)||0));
+      const cb = e.target.closest('.xf-cp');
+      if(cb){ const c = spCps[Number(cb.dataset.cpi)]; if(c){
+        if(e.target.dataset.cpb){ c.touched = true; c.items[e.target.dataset.cpb] = num(); }
+        else if(e.target.dataset.cpx!==undefined){ c.touched = true; (c.bx = c.bx || {})[e.target.dataset.cpx] = num(); const t = cb.querySelector('.cp-bks b'); if(t) t.textContent = spCpBooks(c); }
+        else if(e.target.dataset.cpf) c[e.target.dataset.cpf] = e.target.value; }
+        if(e.target.dataset.cpb || e.target.dataset.cpx!==undefined) spCpPaint(spBalance());
+        spRestDraw(); }
+      if(e.target.closest('#spC1Q')){ spC1.touched = true;
+        if(e.target.dataset.cpb) spC1.items[e.target.dataset.cpb] = num();
+        else if(e.target.dataset.cpx!==undefined){ spC1.bx[e.target.dataset.cpx] = num(); const t = document.querySelector('#spC1Q .cp-bks b'); if(t) t.textContent = spCpBooks(spC1); }
+        spCpPaint(spBalance()); spRestDraw(); }
+    });
+    body.addEventListener('click', e=>{
+      if(e.target.closest('#spCpAdd')){ if(!spCps.length && !spC1.touched) spSeed();
+        spCps.push({carrier:'', phone:'', items:{}, bx:{}, same:true, receiver:'', receiverPhone:'', touched:false}); spCpsDraw();
+        const n = document.querySelector(`#spCps .xf-cp[data-cpi="${spCps.length-1}"] .cp-nm`); if(n && !EXP_TOUCH) n.focus(); return; }
+      const d = e.target.closest('[data-cpdel]'); if(d){ spCps.splice(Number(d.dataset.cpdel), 1); if(!spCps.length) spC1.touched = false; spCpsDraw(); }
+    });
+    body.addEventListener('change', e=>{
+      if(e.target.dataset && e.target.dataset.cpsame!==undefined){ const c = spCps[Number(e.target.dataset.cpsame)]; if(c){ c.same = e.target.checked; spCpsDraw(); } }
+    });
+  }
   body.addEventListener('change', e=>{
     if(e.target.id==='spCourier'){ syncCourier(); return; }
     if(e.target.id==='spCsv'){
@@ -30914,7 +31027,7 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
       $('#modalErr').textContent = '';
       const n = its.reduce((t,x)=>t+x.qty, 0), sum = $('#spSum');
       if(sum) sum.innerHTML = `<b>${n} book${n===1?'':'s'}</b> coming to ${esc(placeLabel(ctx.place))}${(($('#spSource')||{}).value||'').trim() ? ' from ' + esc($('#spSource').value.trim()) : ''}`;
-      keepTyped(); spPage = 2; spPageShow(); return;
+      keepTyped(); spPage = 2; spPageShow(); if(SP22) spCpsDraw(); return;
     }
     if(await contactCheck($('#modal .m-body'))===false) return;   // b508: Cancel on "Which is the correct pairing?" goes back
     const err = m=>{ $('#modalErr').textContent = m; };
@@ -31090,12 +31203,25 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
     const v = k => ((document.querySelector(`#spBody [data-k="${k}"]`)||{}).value||'').trim();
     const mode = v('courier')==='shipping' ? 'shipping' : 'devotee';
     if(mode==='devotee' && !v('carrier')) return err('Who is bringing them? Enter the devotee’s name.');
+    // b552: several couriers, each with a name, and every book (or box) given to one of them.
+    let spParts = [];
+    if(SP22 && !E && mode==='devotee' && spCps.length){
+      if(spCps.some(c=>!String(c.carrier||'').trim())) return err('Give each courier a name.');
+      if(spCps.some(c=>c.same===false && !String(c.receiver||'').trim())) return err('Give each courier’s receiver a name, or tick Same receiver.');
+      const gm = spGapMsg(); if(gm) return err(gm + ' Say which courier carries them.');
+      const mv = spMoving(), it = o => { const x = {}; Object.keys(o).forEach(id=>{ if(o[id]>0 && mv[id]) x[id] = o[id]; }); return x; };
+      const rcv0 = {receiver:v('receiver'), receiverPhone:v('receiverPhone'), receiverId:rcvIdOf(v('receiver'))};
+      const rcvOf = c => c.same===false ? {receiver:String(c.receiver||'').trim(), receiverPhone:String(c.receiverPhone||'').trim(), receiverId:rcvIdOf(c.receiver)} : rcv0;
+      spParts = [Object.assign({carrier:v('carrier'), phone:v('phone'), items:it(spItemsOf(spC1))}, rcv0, v('etaD') ? {eta:v('etaD')} : {})]
+        .concat(spCps.map(c=>Object.assign({carrier:String(c.carrier).trim(), phone:String(c.phone||'').trim(), items:it(spItemsOf(c))}, rcvOf(c), c.eta ? {eta:String(c.eta)} : {})));
+    }
     err('');
     if(BN14_ON && !E){ spRb = spRb || {}; spRb.ship = spRb.ship || 'sh_' + Math.random().toString(36).slice(2,10);
       if(spRbGate(items, {k:'ship', sh:spRb.ship})) return; }
     const rid = await realise(items.map(it=>it.bookId));
     if(!rid) return;
-    if(rid!==true) items.forEach(it=>{ it.bookId = rid(it.bookId); });
+    if(rid!==true){ items.forEach(it=>{ it.bookId = rid(it.bookId); });
+      spParts.forEach(p=>{ const o = {}; Object.keys(p.items).forEach(id=>{ o[rid(id)] = p.items[id]; }); p.items = o; }); }
     if(E){
       const payload = {mode, fromRegion:OUTSIDE_ORIGIN, toRegion:ctx.regionId, toLoc:ctx.loc, shipId:E.shipId, season,
         carrier: mode==='devotee' ? v('carrier') : '', phone: mode==='devotee' ? v('phone') : '',
@@ -31119,14 +31245,14 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
       tracking: mode==='shipping' ? v('tracking') : '', trackingUrl: mode==='shipping' ? v('trackingUrl') : '',
       receiver: mode==='shipping' || RCV_ON ? v('receiver') : '', receiverPhone: mode==='shipping' || RCV_ON ? v('receiverPhone') : '',
       receiverId: rcvIdOf(v('receiver')),
-      eta: mode==='devotee' ? v('etaD') : v('etaS'), note:typedNote, origin:source, items, boxes};
+      eta: mode==='devotee' ? v('etaD') : v('etaS'), note:typedNote, origin:source, items, boxes, parts:spParts};
     if(switchOn()) commit(switchOn(), here?applyOn:()=>{}, null);
     commit(payload, here ? st=>{
       const manifest={}; items.forEach(it=>{ manifest[it.bookId]=it.qty; });
       (st.shipments=st.shipments||[]).push({shipId, fromRegion:OUTSIDE_ORIGIN, toRegion:ctx.regionId,
         toLoc:ctx.loc, mode, carrier:payload.carrier, phone:payload.phone, tracking:payload.tracking,
         trackingUrl:payload.trackingUrl, receiver:payload.receiver, receiverPhone:payload.receiverPhone, boxes:payload.boxes||[], eta:payload.eta, note:typedNote, status:'IN_TRANSIT',
-        createdAt:new Date().toISOString(), arrivedAt:'', manifest, origin:source});
+        createdAt:new Date().toISOString(), arrivedAt:'', manifest, origin:source, parts:spParts.map((p,i)=>Object.assign({id:'cpx'+i, at:'', by:''}, p))});
       items.forEach(it=>invAdd(st, shipId, it.bookId, it.qty));
     } : ()=>{}, 'In transit to '+placeLabel(place));
     shSave({k:'ship', sh:shipId}, items);
