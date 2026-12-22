@@ -3614,7 +3614,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b553</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b554</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -28967,6 +28967,11 @@ if(BN23_ON && document.documentElement) document.documentElement.classList.add('
 /* b553 (Gita, 22 Dec Build Note #194): the new packing scheme (Choose Books › Itemized Boxes or Loose Books, Pack Loose
    Books, Assign Labels to Boxes). Off = the "PRE-SHIFT" b552 version, kept whole. */
 const PACK_SHIFT = BN23_ON;
+const BN24_ON = PRACTICE_NEW;   // b554: Build Notes round 22
+/* b554 (Gita, 22 Dec Build Note #198: "When there are multiple screens, I should always get a confirmation screen, it
+   shouldn't just first stuff out."): Add Stock and Transfer that run to more than one page end on "Check and Confirm",
+   with or without a reimbursement. */
+const CONFIRM_ON = BN24_ON;
 if(BN21_ON && document.documentElement) document.documentElement.classList.add('bn21');
 if(BN22_ON && document.documentElement) document.documentElement.classList.add('bn22');
 /* b545 (Gita, 22 Dec Build Note: "This shipping recap should be just the destination and the number of books. Shipping #
@@ -29033,7 +29038,7 @@ function flowExp(){
   expensesModal(null, null, Object.assign({kind:'reimburse', mine:true, flow:pg, after}, o.exp));
 }
 function flowReview(){
-  const o = FLOW.o, f = o.f, s = o.sum(), of = o.base + 2;
+  const o = FLOW.o, f = o.f || {}, s = o.sum(), of = o.base + (o.noRb ? 1 : 2);
   const li = L => L.filter(Boolean).map(t=>`<div class="fr-li">${t}</div>`).join('');
   const sec = (h, body, key) => `<div class="fr-sec"><div class="fr-h"><span>${h}</span><button type="button" class="btn btn-ghost btn-xs" data-fredit="${key}">✎ Edit</button></div>${body}</div>`;
   const pay = f.method ? esc(f.method) + (f.reimbCur && String(f.reimbCur).toUpperCase()!==String(f.cur).toUpperCase() ? ' in ' + esc(f.reimbCur) : '') : '';
@@ -29044,23 +29049,24 @@ function flowReview(){
         + (BN16_ON ? li([`Total Book Count: <b>${s.books.reduce((t, x)=>t + (Number(x[1])||0), 0)}</b>`]) : '') + (s.boxes && s.boxes.length ? `<div class="fr-sub">Boxes</div>${li(s.boxes.map(esc))}` : ''), 'books')}
       ${s.send && s.send.length ? sec('Sending and Receiving', li(s.send.map(esc)), 'send') : ''}
       ${sec('Shipping Costs', li([s.ship ? esc(s.ship) : '']), 'ship')}
-      ${sec('Reimbursement', li([`<b>${esc(cashFmt(Number(f.amt)||0, f.cur))}</b> · ${esc(f.desc||'')}`, pay ? 'Pay back by ' + pay : '', f.date ? 'Date of expense: ' + esc(f.date) : '',
+      ${o.noRb ? '' : sec('Reimbursement', li([`<b>${esc(cashFmt(Number(f.amt)||0, f.cur))}</b> · ${esc(f.desc||'')}`, pay ? 'Pay back by ' + pay : '', f.date ? 'Date of expense: ' + esc(f.date) : '',
           (f.receipts||[]).length ? (f.receipts.length + ' receipt' + (f.receipts.length===1 ? '' : 's')) : '', f.notes ? 'Notes: ' + esc(f.notes) : '']), 'rb')}
       <div class="err" id="modalErr"></div>
     </div>
     <div class="m-foot"><button class="btn btn-ghost" id="frBack">‹ Back</button><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" id="frGo">Confirm</button></div>`, true);
   h3Page(of, of);
-  $('#frBack').addEventListener('click', flowExp);
+  $('#frBack').addEventListener('click', ()=>{ if(!o.noRb){ flowExp(); return; } FLOW.o = null; flowRestore(); });
   document.querySelectorAll('#modal [data-fredit]').forEach(b=>b.addEventListener('click', ()=>{
     const k = b.dataset.fredit;
     if(k==='rb'){ flowExp(); return; }
+    if(o.noRb) FLOW.o = null;
     flowRestore(); const fn = o.edit && o.edit[k]; if(fn) fn();
   }));
   $('#frGo').addEventListener('click', async ()=>{
     const go = $('#frGo'); go.disabled = true; go.textContent = 'Saving…';
     try{
-      if(expOtherCur(f) && f.payAmt===undefined) f.payAmt = await expPayAmt(f);
-      await expPost(f, false);
+      if(!o.noRb){ if(expOtherCur(f) && f.payAmt===undefined) f.payAmt = await expPayAmt(f);
+        await expPost(f, false); }
     }catch(e){ $('#modalErr').textContent = e.message; go.disabled = false; go.textContent = 'Confirm'; return; }
     const done = o.done; FLOW.o = null; EXP.flow = null;
     /* b545 (Gita, 22 Dec Build Note: "When I click confirm for add stock, the protocol flashes back to the previous screen.
@@ -29071,6 +29077,15 @@ function flowReview(){
     let r; try{ r = done(f); }catch(e){ m.style.visibility = ''; throw e; }
     Promise.resolve(r).catch(()=>{}).then(()=>{ m.style.visibility = ''; });
   });
+}
+/* b554: "Check and Confirm" with no reimbursement: the same page, its Confirm saves the books. */
+function flowConfirmPage(title, done, x){
+  const m = $('#modal'), fr = document.createDocumentFragment(), b = m.querySelector('.m-body');
+  FLOW.top = b ? b.scrollTop : 0; FLOW.cls = m.className;
+  while(m.firstChild) fr.appendChild(m.firstChild);
+  FLOW.kids = fr;
+  FLOW.o = Object.assign({title, done, f:null, noRb:true}, x);
+  flowReview();
 }
 function flowRestore(){
   if(!FLOW.kids) return false;
@@ -29104,6 +29119,16 @@ function flowSendLines(root){
 function flowTitle(){ const h = $('#modal h3'); if(!h) return ''; const t = h.querySelector('.h3-t'); if(t) return t.textContent.trim();
   const n = [...h.childNodes].find(x=>x.nodeType===3 && x.textContent.trim()); return n ? n.textContent.trim() : ''; }
 /* The shipping confirmation, with the reimbursement asked for in the same window. */
+/* b554 (Gita, 22 Dec Build Note #198: "When the labels get generated, they should be sent to my "to-do" as a task.
+   "Label Boxes""): a batch saved in boxes puts one To Do, "Label Boxes", on the sender's own To Do list, saying which
+   number goes on which box (one line a box), for each place the boxes go. Done takes it off. */
+function labelTodo(groups){
+  if(!BN24_ON || !mayMyTodo()) return;
+  const G = (groups||[]).filter(g=>g.boxes && g.boxes.length); if(!G.length) return;
+  const desc = G.map(g=>(G.length > 1 || g.name ? 'To ' + g.name + ':\n' : '') + g.boxes.slice().sort((a, b)=>(Number(String(a.lab||a.from).match(/\d+/))||0) - (Number(String(b.lab||b.from).match(/\d+/))||0)).map(x=>boxLineText(x, boxNameOf)).join('\n')).join('\n\n');
+  const nid = 'mt' + Date.now().toString(36) + Math.random().toString(36).slice(2,5);
+  myTodoSet(myTodos().concat([{id:nid, subj:'Label Boxes', desc, ts:new Date().toISOString()}]));
+}
 function flowDoneModal(what, rb, boxes, groups){
   boxes = boxes || [];
   /* b540: Multiple Destinations end the same way, with a line for each destination and each reimbursement (groups: the boxes per destination). */
@@ -30039,6 +30064,7 @@ function addStockMultiModal(o){
     });
     closeModal();
     toast('Stock added for ' + n + ' destination' + (n===1 ? '' : 's'));
+    labelTodo(M.dests.map(d=>({name:placeLabel(d.place), boxes:mdBoxes(d)})));
     if(MD_RB && (rbSent.length || M.dests.some(d=>mdBoxes(d).length))) flowDoneModal(M.dests.map(d=>(d.where==='there' ? 'Stock updated — ' : 'In transit to ') + placeLabel(d.place)), rbSent, [],
       M.dests.map(d=>({name:placeLabel(d.place), boxes:mdBoxes(d)})));
     // Shipping that asked for reimbursement: its form opens, one after another (each can be finished or cancelled).
@@ -30128,6 +30154,7 @@ function addStockMultiModal(o){
     });
     closeModal();
     toast('Transferred to ' + n + ' destination' + (n===1 ? '' : 's'));
+    labelTodo(M.dests.map(d=>({name:placeLabel(d.place), boxes:mdBoxes(d)})));
     if(MD_RB && (rbSent.length || M.dests.some(d=>mdBoxes(d).length))) flowDoneModal(M.dests.map(d=>(d.where==='there' ? 'Moved to ' : 'In transit to ') + placeLabel(d.place)), rbSent, [],
       M.dests.map(d=>({name:placeLabel(d.place), boxes:mdBoxes(d)})));
     if(reimb.length){ MD_REIMB.push(...reimb.slice(1)); setTimeout(()=>expensesModal(null, null, reimb[0]), 350); }
@@ -30188,6 +30215,7 @@ function addStockModal(opts){
   const SXH = (t, sub) => `<div class="sx-h${sub ? ' sx-sub' : ''}">${t}</div>`;
   const SP22 = BN22_ON && AX2 && BN13_ON;   // b552: Transfer's order and headings
   let spPage = 1;
+  let spCf = false;   // b554: "Check and Confirm" passed
   let spRb = null;   // b538: the reimbursement page (its ids made ahead, so the request names this batch)
   if(AX) lines = [];
 
@@ -30272,7 +30300,7 @@ function addStockModal(opts){
       const th = $('#spTravHint'); if(th) th.hidden = where!=='transit'; }));
     $('#spBack').addEventListener('click', ()=>{ spPage = 1; spPageShow(); });
   }
-  function spPgHead(){ if(where) h3Page(spPage, (AX && where==='transit' ? 2 : 1) + (!E && rbAsked('sp') ? flowPages() : 0)); }
+  function spPgHead(){ if(where) h3Page(spPage, (AX && where==='transit' ? 2 : 1) + (!E && rbAsked('sp') ? flowPages() : !E && CONFIRM_ON && AX && where==='transit' ? 1 : 0)); }
   /* b535: page 2 (couriers and receivers) hides page 1's questions and table but keeps them, so Save reads them. */
   function spPageShow(){
     const mb = $('#modal .m-body'); if(!mb) return;
@@ -31262,6 +31290,18 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
     err('');
     if(BN14_ON && !E){ spRb = spRb || {}; spRb.ship = spRb.ship || 'sh_' + Math.random().toString(36).slice(2,10);
       if(spRbGate(items, {k:'ship', sh:spRb.ship})) return; }
+    // b554 (Build Note #198): two pages, so "Check and Confirm" before anything is saved.
+    if(CONFIRM_ON && !E && AX && where==='transit' && !(spRb && spRb.done) && !spCf){
+      const boxed = BOX_ON && spPack==='boxes', sh1 = shipAskRead('sp');
+      flowConfirmPage(flowTitle(), ()=>{ spCf = true; $('#spSave').click(); }, {base:2,
+        sum:()=>({books:items.map(it=>[(bookById(it.bookId)||{}).name || 'A new title', Number(it.delta||it.qty)||0]),
+          boxes: boxed ? boxNumbered(spBoxRows).map(x=>boxLineText(x, boxNameOf)) : [],
+          send: flowSendLines(flowEl('#spBody')), ship: sh1.on ? (sh1.unknown ? 'Not known yet' : cashFmt(sh1.amt, sh1.cur)) : 'None',
+          route:(((flowEl('#spSource')||{}).value||'').trim() || 'Source not given') + ' → ' + placeLabel(ctx.place || ctx.loc)}),
+        edit:{books:()=>{ spPage = 1; spPageShow(); }, send:()=>{ spPage = 2; spPageShow(); },
+          ship:()=>{ const x = $('#spShip'); if(x && x.closest('#spP2')){ spPage = 2; spPageShow(); } else { spPage = 1; spPageShow(); } if(x) x.scrollIntoView({block:'center'}); }}});
+      return;
+    }
     const rid = await realise(items.map(it=>it.bookId));
     if(!rid) return;
     if(rid!==true){ items.forEach(it=>{ it.bookId = rid(it.bookId); });
@@ -31301,6 +31341,7 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
     } : ()=>{}, 'In transit to '+placeLabel(place));
     shSave({k:'ship', sh:shipId}, items);
     elsewhere();
+    labelTodo([{name:placeLabel(place), boxes}]);
     if(spRb && spRb.done){ if(!BN15_ON || boxes.length) flowDoneModal('In transit to ' + placeLabel(place), spRb.f, boxes); return; }
     if(boxes.length) boxLabelReminder(boxes);
   });
@@ -35239,6 +35280,12 @@ const PACK_CAP = 12;
 function pack23(el, rows, books, onChange, eo){
   eo = eo || {};
   const have = id => eo.have ? (eo.have(id)||0) : 0, ADD = !!eo.add;
+  /* b554 (Gita, 22 Dec Build Note #195: "When any warehouse is chosen that has subwarehouses ... we must be prompted to
+     specifically choose from sub warehouses"): with sub-warehouses, the table is shelf by shelf, as the Loose Books one is,
+     and each number is kept with its shelf (key "shelf|title"). */
+  const SH = eo.shelves && eo.shelves.length > 1 ? eo.shelves : null;
+  const K = (src, id) => SH ? src + '|' + id : id, idOf = k => String(k).split('|').pop(), srcOf = k => SH ? String(k).split('|')[0] : '';
+  const haveK = k => { if(!SH) return have(idOf(k)); const x = SH.find(z=>z.loc===srcOf(k)); return x ? (x.qty(idOf(k))||0) : 0; };
   const nm = id => boxNameOf(id), kindOf = id => { const k = catOfBook(bookById(id) || books.find(b=>b.id===id) || {}); return k==='big' || k==='aotm' ? k : 'other'; };
   const per = id => kindOf(id)==='other' ? 0 : (boxStd(kindOf(id), id) || 0);
   const N = v => Math.max(0, Math.round(Number(v)||0));
@@ -35247,14 +35294,22 @@ function pack23(el, rows, books, onChange, eo){
     p = rows.p23 = {std:{}, loose:{}, packs:[], custom:[], labs:{}, seq:1};
     // A batch being edited: its standard boxes go back to the table, the rest come back as boxes already packed.
     rows.forEach(r=>{ const c = boxContents(r), ids = Object.keys(c), n = boxN(r); if(!n || !ids.length) return;
-      if(r.cat==='single' && ids.length===1 && per(ids[0]) && c[ids[0]]===per(ids[0])){ p.std[ids[0]] = String(N(p.std[ids[0]]) + n); return; }
-      for(let k = 0; k < n; k++){ const id = p.seq++; p.packs.push({id, items:Object.assign({}, c)}); ids.forEach(b=>{ p.loose[b] = String(N(p.loose[b]) + c[b]); }); } });
+      const at = b => K(SH ? (SH.some(z=>z.loc===r.src) ? r.src : (SH.find(z=>(z.qty(b)||0) > 0) || SH[0]).loc) : '', b);
+      if(r.cat==='single' && ids.length===1 && per(ids[0]) && c[ids[0]]===per(ids[0])){ const k = at(ids[0]); p.std[k] = String(N(p.std[k]) + n); return; }
+      for(let k = 0; k < n; k++){ const id = p.seq++; p.packs.push({id, items:Object.assign({}, c)}); ids.forEach(b=>{ const kk = at(b); p.loose[kk] = String(N(p.loose[kk]) + c[b]); }); } });
     const labs = rows.map(r=>boxNumsOf(r.lab)).flat(); if(labs.length) p.labs0 = labs;
   }
-  const total = id => N(p.std[id]) * per(id) + N(p.loose[id]);
+  /* b554 (Gita, 22 Dec Build Note #196: "Why is western suggested here as being put into a box when it is not indicated
+     above?"): numbers typed for titles or shelves that are no longer in the list (another origin chosen, say) were kept
+     unseen and still packed. Now they go, and so do boxes holding them. */
+  const okKey = k => books.some(b=>b.id===idOf(k)) && (SH ? String(k).includes('|') && SH.some(z=>z.loc===srcOf(k)) : !String(k).includes('|'))
+    && (ADD || haveK(k) > 0);
+  ['std', 'loose'].forEach(t=>Object.keys(p[t]).forEach(k=>{ if(!okKey(k)) delete p[t][k]; }));
+  const total = k => N(p.std[k]) * per(idOf(k)) + N(p.loose[k]);
+  const looseOf = () => { const t = {}; Object.keys(p.loose).forEach(k=>{ const v = N(p.loose[k]); if(v) t[idOf(k)] = (t[idOf(k)]||0) + v; }); return t; };
   const inPacks = () => { const t = {}; p.packs.forEach(x=>Object.keys(x.items).forEach(b=>{ t[b] = (t[b]||0) + x.items[b]; }));
     p.custom.forEach(c=>c.lines.forEach(l=>{ if(l.b && N(l.q)) t[l.b] = (t[l.b]||0) + N(l.q); })); return t; };
-  const avail = () => { const used = inPacks(), a = {}; Object.keys(p.loose).forEach(b=>{ const v = N(p.loose[b]) - (used[b]||0); if(v > 0) a[b] = v; }); return a; };
+  const avail = () => { const used = inPacks(), L = looseOf(), a = {}; Object.keys(L).forEach(b=>{ const v = L[b] - (used[b]||0); if(v > 0) a[b] = v; }); return a; };
   // Suggestions from what is left: full boxes of 12 of one title first, then what is left of each title kept together.
   function suggest(){
     const a = avail(), out = [], order = books.map(b=>b.id).filter(id=>a[id]).concat(Object.keys(a).filter(id=>!books.some(b=>b.id===id)));
@@ -35270,7 +35325,9 @@ function pack23(el, rows, books, onChange, eo){
   // Every box, one by one, in the table's order: standard boxes, then packed, then custom.
   function allBoxes(){
     const out = [];
-    books.forEach(b=>{ const n = N(p.std[b.id]); for(let k = 0; k < n; k++) out.push({key:'s:' + b.id + ':' + k, items:{[b.id]:per(b.id)}}); });
+    const order = id => books.findIndex(b=>b.id===id);
+    Object.keys(p.std).filter(k=>N(p.std[k])).sort((x, y)=>order(idOf(x)) - order(idOf(y))).forEach(k=>{ const id = idOf(k);
+      for(let j = 0; j < N(p.std[k]); j++) out.push({key:'s:' + k + ':' + j, items:{[id]:per(id)}, src:srcOf(k)}); });
     p.packs.forEach(x=>out.push({key:'p:' + x.id, items:x.items}));
     p.custom.forEach(c=>{ const items = {}; c.lines.forEach(l=>{ if(l.b && N(l.q)) items[l.b] = (items[l.b]||0) + N(l.q); }); if(qOf(items)) out.push({key:'c:' + c.id, items}); });
     // A batch being edited keeps its box numbers, in order, until they are typed over.
@@ -35286,33 +35343,43 @@ function pack23(el, rows, books, onChange, eo){
         ? (per(ids[0]) && x.items[ids[0]]===per(ids[0]) ? {cat:'single', kind:kindOf(ids[0]), b:ids[0], n:'1', ns:false, per:'', std:true}
           : {cat:'single', kind:kindOf(ids[0]), b:ids[0], n:'1', ns:true, per:String(x.items[ids[0]])})
         : {cat:'mixed', n:'1', items:ids.map(b=>({b, q:String(x.items[b])}))};
-      r.lab = x.lab; rows.push(r); });
+      r.lab = x.lab; if(x.src) r.src = x.src; rows.push(r); });
+    // Where each title comes from, shelf by shelf (standard boxes and loose books as typed), for Transfer's numbers to move.
+    if(SH){ const src = {}; Object.keys(p.std).concat(Object.keys(p.loose)).forEach(k=>{ const s = srcOf(k), id = idOf(k); src[s] = src[s] || {}; src[s][id] = total(k); });
+      rows.p23src = src; } else rows.p23src = null;
     const a = avail(), left = Object.keys(a).reduce((t, b)=>t + a[b], 0);
     rows.p23err = left ? (left===1 ? '1 loose book is' : left + ' loose books are') + ' not in a box yet: ' + Object.keys(a).map(b=>nm(b) + ' ' + a[b]).join(', ') + '. Pack them under Pack Loose Books.' : '';
     onChange(boxTotals(rows));
     return list;
   }
-  const list = () => books.filter(b=>ADD || have(b.id) > 0 || N(p.std[b.id]) || N(p.loose[b.id]));
-  const maxStd = id => Math.floor(Math.max(0, have(id) - N(p.loose[id])) / (per(id)||1));
-  const maxLoose = id => Math.max(0, have(id) - N(p.std[id]) * per(id));
-  const upd = id => ADD ? have(id) + total(id) : have(id) - total(id);
+  const list = src => books.filter(b=>{ const k = K(src, b.id); return ADD || haveK(k) > 0 || N(p.std[k]) || N(p.loose[k]); });
+  const maxStd = k => Math.floor(Math.max(0, haveK(k) - N(p.loose[k])) / (per(idOf(k))||1));
+  const maxLoose = k => Math.max(0, haveK(k) - N(p.std[k]) * per(idOf(k)));
+  const upd = k => ADD ? haveK(k) + total(k) : haveK(k) - total(k);
+  const headHTML = () => `<span>Title and language</span><span>${esc(eo.cur || 'Current')}</span><span>Standard Boxes</span><span>Loose Books</span><span>Total Books</span><span>${esc(eo.left || 'Updated')}</span>`;
   function tableHTML(){
-    const L = list(); if(!L.length) return '<div class="hint">No titles here yet.</div>';
-    const head = `<span>Title and language</span><span>${esc(eo.cur || 'Current')}</span><span>Standard Boxes</span><span>Loose Books</span><span>Total Books</span><span>${esc(eo.left || 'Updated')}</span>`;
-    return `<div class="sp-table xf-tbl p23t"><div class="bulk-head">${head}</div><div class="bulk">${['big','aotm','other'].map(k=>{
+    if(!SH) return tableOf('');
+    const many = SH.filter(x=>x.label && x.label!=='WH').length > 1;
+    return `<div class="sp-table xf-tbl p23t"><div class="bulk-head">${headHTML()}</div><div class="bulk">` + SH.map(x=>{ const t = tableOf(x.loc, true);
+      return t ? shelfSec('p23:' + x.loc, x.label, esc(x.title), t, many, books.some(b=>total(K(x.loc, b.id)) > 0)) : ''; }).join('') + '</div></div>';
+  }
+  function tableOf(src, inner){
+    const L = list(src); if(!L.length) return inner ? '' : '<div class="hint">No titles here yet.</div>';
+    const body = ['big','aotm','other'].map(k=>{
       const S = L.filter(b=>kindOf(b.id)===k); if(!S.length) return '';
-      return `<div class="bulk-sec">${BOX_KIND[k]}</div>` + LR(S, b=>{ const id = esc(b.id), pb = per(b.id);
+      return `<div class="bulk-sec">${BOX_KIND[k]}</div>` + LR(S, b=>{ const key = K(src, b.id), id = esc(key), pb = per(b.id);
         return `<div class="bulk-row ${k}"><div class="bn">${bookTitleHTML(b)}${pb ? `<div class="bx-pern">${pb} per box</div>` : ''}</div>
-          <div class="num">${have(b.id)}</div>
-          <div>${pb ? `<input class="p23-std" data-b="${id}" type="number" min="0" step="1" inputmode="numeric" placeholder="0" value="${esc(p.std[b.id]||'')}" aria-label="Standard boxes of ${esc(b.name)}"${ADD ? '' : ` max="${maxStd(b.id)}" data-maxmsg="Only ${maxStd(b.id)} more ${maxStd(b.id)===1 ? 'box' : 'boxes'} here"`}>` : ''}</div>
-          <div><input class="p23-loose" data-b="${id}" type="number" min="0" step="1" inputmode="numeric" placeholder="0" value="${esc(p.loose[b.id]||'')}" aria-label="Loose ${esc(b.name)}"${ADD ? '' : ` max="${maxLoose(b.id)}" data-maxmsg="Only ${maxLoose(b.id)} here"`}></div>
-          <div class="num" data-p23tot="${id}">${total(b.id)}</div>
-          <div class="num next${!ADD && upd(b.id) < 0 ? ' zero' : ''}" data-p23upd="${id}">${upd(b.id)}</div></div>`; }); }).join('')}</div></div>`;
+          <div class="num">${haveK(key)}</div>
+          <div>${pb ? `<input class="p23-std" data-b="${id}" type="number" min="0" step="1" inputmode="numeric" placeholder="0" value="${esc(p.std[key]||'')}" aria-label="Standard boxes of ${esc(b.name)}"${ADD ? '' : ` max="${maxStd(key)}" data-maxmsg="Only ${maxStd(key)} more ${maxStd(key)===1 ? 'box' : 'boxes'} here"`}>` : ''}</div>
+          <div><input class="p23-loose" data-b="${id}" type="number" min="0" step="1" inputmode="numeric" placeholder="0" value="${esc(p.loose[key]||'')}" aria-label="Loose ${esc(b.name)}"${ADD ? '' : ` max="${maxLoose(key)}" data-maxmsg="Only ${maxLoose(key)} here"`}></div>
+          <div class="num" data-p23tot="${id}">${total(key)}</div>
+          <div class="num next${!ADD && upd(key) < 0 ? ' zero' : ''}" data-p23upd="${id}">${upd(key)}</div></div>`; }); }).join('');
+    return inner ? body : `<div class="sp-table xf-tbl p23t"><div class="bulk-head">${headHTML()}</div><div class="bulk">${body}</div></div>`;
   }
   function packHTML(){
-    const a = avail(), anyLoose = Object.keys(p.loose).some(b=>N(p.loose[b]));
+    const a = avail(), anyLoose = Object.keys(p.loose).some(k=>N(p.loose[k]));
     if(!anyLoose && !p.packs.length && !p.custom.length) return '';
-    const sug = suggest(), titles = b => books.filter(x=>N(p.loose[x.id]) > 0 || x.id===b);
+    const sug = suggest(), LO = looseOf(), titles = b => books.filter(x=>(LO[x.id]||0) > 0 || x.id===b);
     const acc = p.packs.map(x=>`<div class="p23-line p23-acc"><span class="p23-lt">✓ ${esc(boxName(x.items))}${Object.keys(x.items).length > 1 ? ' <span class="muted-note">(' + esc(mixText(x.items)) + ')</span>' : ''}</span>
         <button type="button" class="sp-x p23-unacc" data-id="${x.id}" aria-label="Take this box off">✕</button></div>`).join('');
     const sugs = sug.map((s, i)=>`<div class="p23-line"><span class="p23-lt">${s.n > 1 ? s.n + ' × ' : ''}${esc(boxName(s.items))}${Object.keys(s.items).length > 1 ? ' <span class="muted-note">(' + esc(mixText(s.items)) + ')</span>' : ''}</span>
@@ -35343,6 +35410,7 @@ function pack23(el, rows, books, onChange, eo){
   function drawLower(){ const bx = sync(); const pk = el.querySelector('.p23-pack'), lb = el.querySelector('.p23-lb');
     if(pk) pk.innerHTML = packHTML(); if(lb) lb.innerHTML = labHTML(bx); }
   function draw(){
+    { const ids = new Set(); p.packs.forEach(x=>Object.keys(x.items).forEach(b=>ids.add(b))); p.custom.forEach(c=>c.lines.forEach(l=>l.b && ids.add(l.b))); ids.forEach(trimPacks); }
     el.innerHTML = `<div class="bx p23"><div class="sx-h sx-sub">Enter Whole Boxes and Loose Books</div>${tableHTML()}<div class="p23-pack"></div><div class="p23-lb"></div></div>`;
     drawLower();
   }
@@ -35355,11 +35423,11 @@ function pack23(el, rows, books, onChange, eo){
   }
   // A loose number lowered below what is already packed: the packed boxes holding that title are unpacked again.
   function trimPacks(id){
-    while(N(p.loose[id]) < (inPacks()[id]||0)){
+    while((looseOf()[id]||0) < (inPacks()[id]||0)){
       const i = p.packs.map(x=>!!x.items[id]).lastIndexOf(true);
       if(i >= 0){ p.packs.splice(i, 1); continue; }
       const c = p.custom.slice().reverse().find(c=>c.lines.some(l=>l.b===id && N(l.q)));
-      if(!c) break; const l = c.lines.slice().reverse().find(l=>l.b===id && N(l.q)); l.q = String(Math.max(0, N(l.q) - ((inPacks()[id]||0) - N(p.loose[id]))));
+      if(!c) break; const l = c.lines.slice().reverse().find(l=>l.b===id && N(l.q)); l.q = String(Math.max(0, N(l.q) - ((inPacks()[id]||0) - (looseOf()[id]||0))));
     }
   }
   function labCheck(inp){
@@ -35379,7 +35447,7 @@ function pack23(el, rows, books, onChange, eo){
     input: e=>{
       const t = e.target, c = t.dataset.c !== undefined ? p.custom[Number(t.dataset.c)] : null;
       if(t.classList.contains('p23-std') || t.classList.contains('p23-loose')){ e.stopPropagation();
-        const id = t.dataset.b; (t.classList.contains('p23-std') ? p.std : p.loose)[id] = t.value; trimPacks(id); soft(id); drawLower(); return; }
+        const k = t.dataset.b; (t.classList.contains('p23-std') ? p.std : p.loose)[k] = t.value; trimPacks(idOf(k)); soft(k); drawLower(); return; }
       if(t.classList.contains('p23-cq') && c){ e.stopPropagation(); c.lines[Number(t.dataset.j)].q = t.value;
         const bx = sync(); const pk = el.querySelector('.p23-pack');
         // Only the suggestions and the count redraw, so the box being typed in stays as it is.
@@ -35687,7 +35755,7 @@ function transferStockModal(opts){
      Moving gets entered… If they clicked 'immediately' then they get a 'transfer' button… If they click
      'Travel' they get a 'save and continue' button… a new screen (with a back button…) takes them through
      adding devotee couriers and receivers." step 1 = where, how, how many; step 2 = who carries and receives. */
-  let step = 1, swb = '', xfRb = null, xfCounted = false;   // b538 xfRb: the reimbursement page
+  let step = 1, swb = '', xfRb = null, xfCounted = false, xfCf = false;   // b538 xfRb: the reimbursement page
   const drop = {};                     // sub-warehouse emptied by this transfer → 'del' (gone once the books arrive) or 'keep'
 
   openModal(`
@@ -35947,7 +36015,8 @@ function transferStockModal(opts){
       // b537: with sub-warehouses, standard boxes are typed shelf by shelf, as the books table is.
       const shelves = BN13_ON && BN8_ON && srcs.length > 1 ? srcs.map(x=>({loc:x.loc, label:x.label,
         title: x.label==='WH' ? placeLabel(fromPick.value) : swShown(x.label, x.name), qty:id=>fromCtx.qty(x.loc, id)})) : null;
-      if(PK21 && PACK_SHIFT) pack23($('#xfBoxes'), boxRows, books(srcs), xfFromBoxes, {have:id=>srcs.reduce((t,x)=>t + (fromCtx.qty(x.loc, id)||0), 0)});
+      if(PK21 && PACK_SHIFT) pack23($('#xfBoxes'), boxRows, books(srcs), xfFromBoxes, {have:id=>srcs.reduce((t,x)=>t + (fromCtx.qty(x.loc, id)||0), 0),
+        shelves:BN23_ON && srcs.length > 1 ? srcs.map(x=>({loc:x.loc, label:x.label, title: x.label==='WH' ? placeLabel(fromPick.value) : swShown(x.label, x.name), qty:id=>fromCtx.qty(x.loc, id)})) : null});
       else boxEditor($('#xfBoxes'), boxRows, books(srcs), xfFromBoxes, id=>srcs.reduce((t,x)=>t + (fromCtx.qty(x.loc, id)||0), 0), {std:BN8_ON, shelves, modeEl:PK21 ? $('#xfBxMode') : null, labH:PK21}); }
     if(returnAll && (k==='store' || k==='season') && document.querySelector('#xfBody .xf-in[data-src]')){
       returnAll = false;
@@ -35960,6 +36029,12 @@ function transferStockModal(opts){
   function xfFromBoxes(t){
     const srcs = sources();
     document.querySelectorAll('#xfBody .xf-in[data-src]').forEach(i=>{ i.value = ''; });
+    // b554 (Build Note #195): the new packing scheme says which sub-warehouse each title comes from.
+    if(PACK_SHIFT && boxRows.p23src){
+      Object.keys(boxRows.p23src).forEach(src=>Object.keys(boxRows.p23src[src]).forEach(id=>{
+        const i = document.querySelector(`#xfBody .xf-in[data-src="${src}"][data-book="${id}"]`), q = boxRows.p23src[src][id]; if(i) i.value = q > 0 ? String(q) : ''; }));
+      keepTyped(); recalc(); return;
+    }
     /* b537: standard boxes typed under a shelf come off that shelf; the rest (non-standard, mixed) as before, from what is
        left on the shelves in turn. */
     const fixed = {};
@@ -36455,7 +36530,7 @@ function transferStockModal(opts){
     const pg = $('#xfPgOf'); if(pg){ const two = XF2_ON && travel==='travel' && asksTravel(kind());
       /* b531 (Gita, 21 Dec Build Note: "Page 1 of 2 should appear in the "transfer existing stock" section"): in the
          title bar, beside "Transfer Existing Stock", as the Multiple Destinations pages show it. */
-      if(BN7_ON){ pg.hidden = true; h3Page(step, (two ? 2 : 1) + (!opts.edit && !split && rbAsked('xf') ? flowPages() : 0)); }
+      if(BN7_ON){ pg.hidden = true; h3Page(step, (two ? 2 : 1) + (!opts.edit && !split && rbAsked('xf') ? flowPages() : !opts.edit && !split && CONFIRM_ON && two ? 1 : 0)); }
       else { pg.hidden = !two; if(two) pg.textContent = 'Page ' + step + ' of 2'; } }
     if(XF2_ON) dropDraw();
   }
@@ -36664,6 +36739,18 @@ function transferStockModal(opts){
             ship:()=>{ if(step===2) $('#xfBack').click(); const x = $('#xfShip'); if(x) x.scrollIntoView({block:'center'}); }}});
       return;
     }
+    // b554 (Build Note #198): two pages, so "Check and Confirm" before anything is saved.
+    if(CONFIRM_ON && !opts.edit && !split && step===2 && !(xfRb && xfRb.done) && !xfCf){
+      const n = ins.reduce((a,i)=>a+val(i), 0), byBook = {}; ins.forEach(i=>{ byBook[i.dataset.book] = (byBook[i.dataset.book]||0) + val(i); });
+      flowConfirmPage(flowTitle(), ()=>{ xfCf = true; $('#xfGo').click(); }, {base:2,
+        sum:()=>({books:Object.keys(byBook).map(id=>[(bookById(id)||{}).name || id, byBook[id]]),
+          boxes: BOX_ON && pack==='boxes' ? boxNumbered(boxRows).map(x=>boxLineText(x, boxNameOf)) : [],
+          send: flowSendLines(flowEl('#xfWrap')), ship: ship.on ? (ship.unknown ? 'Not known yet' : cashFmt(ship.amt, ship.cur)) : 'None',
+          route:placeLabel(f) + ' → ' + placeLabel(t)}),
+        edit:{books:()=>{ if(step===2) $('#xfBack').click(); }, send:()=>{},
+          ship:()=>{ if(step===2) $('#xfBack').click(); const x = $('#xfShip'); if(x) x.scrollIntoView({block:'center'}); }}});
+      return;
+    }
     const rbDone = !!(xfRb && xfRb.done);
     // b469: Reconcile's count is saved only now, as the books go (backing out of the transfer saves nothing).
     if(opts.beforeSend){ try{ opts.beforeSend(); }catch(e){} opts.beforeSend = null; RD = null; }
@@ -36703,6 +36790,7 @@ function transferStockModal(opts){
       } : ()=>{}, 'In transit to '+placeLabel(t));
       if(!rbDone) xfShipCost(ship, f, t, items.reduce((n,it)=>n+it.qty, 0), shipId);
       xfReqSent();
+      labelTodo([{name:placeLabel(t), boxes}]);
       if(rbDone){ if(!BN15_ON || boxes.length) flowDoneModal('In transit to ' + placeLabel(t), xfRb.f, boxes); return; }
       if(boxes.length && !(ship && ship.on && ship.reimb)) boxLabelReminder(boxes);
       return;
