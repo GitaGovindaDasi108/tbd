@@ -1788,6 +1788,9 @@ span.sec-sw{border:0}
 .book .bk-btns{margin-top:auto}
 .book > .top{margin-bottom:8px}   /* Sell and Pre-order sit at the bottom, level across a row (b266) */
 .bk-q2 .region{text-align:right}
+.bx-labn{color:#9A9189;white-space:nowrap}
+html.bn18 .list-view .inv-grid > .book .bk-q2{flex-wrap:wrap;justify-content:flex-end}
+html.bn18 .list-view .inv-grid > .book .bk-q2 .bk-exp{display:block;flex-basis:100%;text-align:right}
 html.bn17 .list-view .inv-grid > .book .bk-q2{flex-wrap:wrap;justify-content:flex-end}
 html.bn17 .list-view .inv-grid > .book .bk-q2 .bk-exp{display:block;flex-basis:100%;text-align:right}
 .book .bk-btns>button{min-height:36px;padding:6px 4px;white-space:nowrap}
@@ -3561,7 +3564,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b543</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b545</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -11549,6 +11552,7 @@ function renderInventory(){
               const transit = inTransitQty(b.id), sent = NO_SENT_ON ? 0 : outTransitQty(b.id); if(!transit && !sent) return '';
               const atEvents = eventsOfRegion(CUR_REGION).reduce((t,e)=>t+invQty(e.eventId,b.id),0);
               /* b543 (Gita, 22 Dec Build Note: "Keep In transit next to in stock. Put 'expected' underneath In Stock"). */
+              if(BN18_ON) return '';   // b545: In transit now sits under In stock (bkExp)
               if(BN17_ON) return transit ? `<div class="region transit">In transit: ${transit}</div>` : '';
               return (transit ? `<div class="region transit">In transit: ${transit}</div>
                 <div class="region expected">Expected: ${q+atEvents+transit}</div>` : '')
@@ -11558,7 +11562,10 @@ function renderInventory(){
               if(!BN17_ON || !isWarehouseLoc(CUR_LOC)) return '';
               const transit = inTransitQty(b.id); if(!transit) return '';
               const atEvents = eventsOfRegion(CUR_REGION).reduce((t,e)=>t+invQty(e.eventId,b.id),0);
-              return `<div class="region expected bk-exp">Expected: ${q+atEvents+transit}</div>`;
+              /* b545 (Gita, 22 Dec Build Notes: "For card view, in transit should be under in stock, and above expected." and
+                 "on the line view for the warehouse ... Put in stock, then on a separate line in transit, then on a separate line
+                 expected."): both views stack In stock, In transit, Expected. */
+              return (BN18_ON ? `<div class="region transit bk-exp">In transit: ${transit}</div>` : '') + `<div class="region expected bk-exp">Expected: ${q+atEvents+transit}</div>`;
             })();
     h+=`<div class="book ${sellable?'sellable':''}${out?' out':''} ${b.partnerId?'consign':catOfBook(b)==='aotm'?'aotm-card':''}${lc.cls}"${lc.style} data-id="${esc(b.id)}">
       <div class="top" ${sellable?`data-act="sell" data-book="${b.id}"`:''}>
@@ -28787,6 +28794,12 @@ const BN16_ON = PRACTICE_NEW;
 const NO_SENT_ON = PRACTICE_NEW;
 /* b543: Build Notes round 17 (Gita, 22 Dec), practice first. */
 const BN17_ON = PRACTICE_NEW;
+/* b545: Build Notes round 18 (Gita, 22 Dec), practice first. */
+const BN18_ON = PRACTICE_NEW;   // also: Add Stock's Sending and Receiving two across, as compact as Transfer's (Gita, 22 Dec Build Note)
+/* b545 (Gita, 22 Dec Build Note: "This shipping recap should be just the destination and the number of books. Shipping #
+   Books to LOCATION"): Add Stock's shipping expense says it so. */
+const shipRecap = (n, place) => 'Shipping ' + n + ' Book' + (n===1 ? '' : 's') + ' to ' + placeLabel(place);
+if(BN18_ON && document.documentElement) document.documentElement.classList.add('bn18');
 if(BN17_ON && document.documentElement) document.documentElement.classList.add('bn17');
 if(BN16_ON && document.documentElement) document.documentElement.classList.add('bn16');
 /* b538 (Gita, 22 Dec Build Note: "Hitting the back button should never make you exit from any protocol where there is a
@@ -28877,7 +28890,13 @@ function flowReview(){
       await expPost(f, false);
     }catch(e){ $('#modalErr').textContent = e.message; go.disabled = false; go.textContent = 'Confirm'; return; }
     const done = o.done; FLOW.o = null; EXP.flow = null;
-    flowRestore(); done(f);
+    /* b545 (Gita, 22 Dec Build Note: "When I click confirm for add stock, the protocol flashes back to the previous screen.
+       It should just close."): the form comes back unseen while it saves (it shows again only if something stops it). */
+    if(!BN18_ON){ flowRestore(); done(f); return; }
+    const m = $('#modal'); m.style.visibility = 'hidden';
+    flowRestore();
+    let r; try{ r = done(f); }catch(e){ m.style.visibility = ''; throw e; }
+    Promise.resolve(r).catch(()=>{}).then(()=>{ m.style.visibility = ''; });
   });
 }
 function flowRestore(){
@@ -29106,8 +29125,9 @@ function addStockMultiModal(o){
       const lab = src===(M.from||{}).loc ? 'WH' : swLabel(src, sst);
       /* b538 (Gita, 22 Dec Build Note: "On the second page. We don't need current to have the books from the first
          destination page."): Current is what is on the shelf now; what the other destinations take only limits the most
-         that can be typed here. */
-      return shelfSec('md:' + d.key + ':' + src, lab, esc(srcName(src)), LR(mine, b=>{ const left = Math.max(0, leftFor(d, b.id, src)), have = BN14_ON ? Math.max(0, qAt(src, b.id)) : left, l = lineAt(d, b.id, src), q = l ? l.q : '';
+         that can be typed here. b545 (Gita, 22 Dec Build Note: "make sure that any stock taken from previous pages is
+         transferred to subsequent pages so that we know how much stock is left to transfer"): Current is what is left. */
+      return shelfSec('md:' + d.key + ':' + src, lab, esc(srcName(src)), LR(mine, b=>{ const left = Math.max(0, leftFor(d, b.id, src)), have = BN14_ON && !BN18_ON ? Math.max(0, qAt(src, b.id)) : left, l = lineAt(d, b.id, src), q = l ? l.q : '';
         return `<div class="bulk-row ${catOfBook(b)}"><div class="bn">${bookTitleHTML(b)}</div><div class="num">${have}</div>
           <div><input class="xf-in md-tq" type="number" min="0" step="1" inputmode="numeric" placeholder="0" data-d="${i}" data-b="${esc(b.id)}" data-src="${esc(src)}" value="${esc(q===undefined ? '' : String(q))}" max="${left}" data-maxmsg="Only ${left} left there" aria-label="Copies of ${esc(b.name)}"></div>
           <div class="num next" data-mdnext="${esc(src)}|${esc(b.id)}" data-have="${have}">${have - Math.max(0, Math.round(Number(q)||0))}</div></div>`; }), many, mine.some(b=>{ const l = lineAt(d, b.id, src); return l && Number(l.q) > 0; })); }).join('');
@@ -29202,6 +29222,12 @@ function addStockMultiModal(o){
   // b532: the same title can come off two shelves for one destination; couriers count it once.
   const goodsB = d => { const m = new Map(); goods(d).forEach(x=>{ const y = m.get(x.b.id); if(y) y.q += x.q; else m.set(x.b.id, Object.assign({}, x)); }); return [...m.values()]; };
   const cpRest = d => { const r = {}; goodsB(d).forEach(x=>{ r[x.b.id] = x.q - d.cps.reduce((n,c)=>n + Math.max(0, Math.round(Number((c.items||{})[x.b.id])||0)), 0); }); return r; };
+  /* b545 (Gita, 22 Dec Build Notes, Transfer › Multiple Destinations: "The date needs to be put under the 'Sending
+     Information'. Each subsequent courier needs their own date." and "Make the structure transfer existing stock look like
+     the sections of Add New Stock. (each courier should have their own expected date) ... Add courier should come after
+     the complete information."): Sending (with its date), Receiving, then each further courier with its own date, then
+     ＋ Add another courier. */
+  const MD_SR = BN18_ON && XF;
   function cpsHTML(d){
     const g = goodsB(d), rest = cpRest(d);
     const rcvPh = REG2_ON ? 'Search the app’s people and saved contacts, or type a name' : 'Search the app’s people, or type a name';
@@ -29210,6 +29236,7 @@ function addStockMultiModal(o){
         <div class="cp-top"><input class="cp-nm" type="text" data-cpf="carrier" data-cpi="${i}" placeholder="Courier ${i+2}’s name" maxlength="80" data-pl="ctList" autocomplete="off" value="${esc(c.carrier||'')}">
           <input class="cp-ph" type="tel" data-cpf="phone" data-cpi="${i}" placeholder="WhatsApp" value="${esc(c.phone||'')}">
           <button class="btn btn-ghost btn-sm cp-del" type="button" data-mdcpdel="${i}" aria-label="Remove this courier">✕</button></div>
+        ${MD_SR ? `<div class="field cp-eta"><label>Courier ${i+2}’s Expected Arrival (if known)</label><input type="date" data-cpf="eta" data-cpi="${i}" value="${esc(c.eta||'')}"></div>` : ''}
         ${RCV_ON ? `<label class="nt-tick ch-tick xf-same"><input type="checkbox" data-mdcpsame="${i}"${c.same!==false?' checked':''}> Same receiver</label>
           ${c.same===false ? `<div class="sr-sub">Receiving</div><div class="row2 xf-cprcv"><div class="field"><label>Devotee Receiving Courier ${i+2}’s Books</label><input type="text" data-cpf="receiver" data-cpi="${i}" data-ct="name" data-ctg="mdcr${d.key}${i}" data-pl="${RCV_PL()}" data-rcv="1" autocomplete="off" maxlength="80" placeholder="${rcvPh}" value="${esc(c.receiver||'')}"></div>
             <div class="field"><label>Receiving Devotee's Phone Number</label><input type="tel" data-cpf="receiverPhone" data-cpi="${i}" data-ct="phone" data-ctg="mdcr${d.key}${i}" placeholder="+11081728108" value="${esc(c.receiverPhone||'')}"></div></div>` : ''}` : ''}
@@ -29240,7 +29267,8 @@ function addStockMultiModal(o){
         ${!XF ? '<div class="hint md-shgrey">If this is a new printing, and shipping is included in the price, answer “No”.</div>' : ''}
         <div class="ship-yn">${r('on', '', s.on===false, 'No')}${r('on', '1', s.on===true, 'Yes')}</div></div>
       ${s.on ? `<div class="field"><label>How many shipping costs?</label>
-        <div class="ship-yn md-shmode">${r('mode', 'single', s.mode==='single', 'Single cost for all shipments')}${r('mode', 'multi', s.mode==='multi', 'Multiple shipping costs')}</div></div>
+        <div class="ship-yn md-shmode">${r('mode', 'single', s.mode==='single', 'Single cost for all shipments')}${r('mode', 'multi', s.mode==='multi', 'Multiple shipping costs')}</div>
+        ${BN18_ON && XF && s.mode==='multi' ? '<div class="hint nt-hint">Press “Next.” Shipping information will be collected later.</div>' : ''}</div>
         ${s.mode==='single' ? `<div class="ship-more">
           <div class="row2"><div class="field"><label>Shipping cost</label><input type="number" min="0" step="0.01" inputmode="decimal" data-shall="amt" placeholder="0.00" value="${esc(s.unk ? '' : s.amt)}" ${s.unk?'disabled':''}></div>
             <div class="field"><label>Currency</label><select data-shall="cur">${BN16_ON ? curPickOpts(curPick(shCurs()[0], shCurs()), s.cur) : shCurs().map(c=>`<option value="${esc(c)}" ${c===(s.cur||shCurs()[0])?'selected':''}>${esc(c)}</option>`).join('')}</select></div></div>
@@ -29252,6 +29280,7 @@ function addStockMultiModal(o){
   // The single cost, shared by copies (or no cost at all), written onto each destination before Review and Submit.
   function shipSplit(){
     const s = M.sh; if(!shAll() || s.on===null || (s.on && s.mode==='multi')) return;
+    if(BN18_ON && s.on && !s.mode) return;   // b545: nothing to share out until Single or Multiple is chosen
     // b533: the one cost not known yet: every destination is marked so, and one Pending Expense is kept for all of it.
     if(s.on && s.unk){ M.dests.forEach(d=>{ d.ship = {on:true, unk:true, all:true, amt:'', cur:s.cur || shCurs()[0], rb:false, set:true}; }); return; }
     const tot = s.on ? Math.round((Number(s.amt)||0)*100)/100 : 0, cs = M.dests.map(d=>goods(d).reduce((a, x)=>a + x.q, 0)), all = cs.reduce((a, b)=>a + b, 0);
@@ -29281,7 +29310,7 @@ function addStockMultiModal(o){
     if(!XF){ const ctx = d.ctx, loc = ctx.loc, g = goods(d);
       return {amt:Math.round((Number(d.ship.amt)||0)*100)/100, cur:d.ship.cur || shipCurs(d)[0], category:'Shipping',
         location:(STATE.events||[]).some(e=>e.eventId===loc) ? loc : (ctx.regionId || 'rg_hq'),
-        desc:'Shipping: ' + g.map(x=>x.b.name).join(', ') + ' (' + copies + ' copies)',
+        desc:BN18_ON ? shipRecap(copies, d.place) : 'Shipping: ' + g.map(x=>x.b.name).join(', ') + ' (' + copies + ' copies)',
         bookLink: d.where==='there' ? {k:'print', src:'m:' + d.pre.move, ship:1, shares:{}} : {k:'ship', sh:d.pre.ship}}; }
     return {amt:Math.round((Number(d.ship.amt)||0)*100)/100, cur:d.ship.cur || shipCurs(d)[0], category:'Shipping',
       location: t.kind==='event' ? t.loc : (t.seasonId===HQ_ID ? HQ_REGION : t.regionId),
@@ -29357,10 +29386,11 @@ function addStockMultiModal(o){
           <input type="text" data-k="carrier" data-ct="name" data-ctg="mc${d.key}" data-pl="ctList" autocomplete="off" placeholder="Narada Muni" value="${v('carrier')}"></div>
         <div class="field"><label>WhatsApp Number</label>
           <input type="tel" data-k="phone" data-ct="phone" data-ctg="mc${d.key}" placeholder="+11081728108" value="${v('phone')}"></div>
+        ${MD_SR ? `<div class="field"><label>Expected Arrival (if known)</label><input type="date" data-k="etaD" value="${v('etaD')}"></div>` : ''}
         ${RCV_ON ? '<div class="cash-sub sr-h">Receiving</div>' + rcvHTML('mr' + d.key) : ''}
         <div id="mdCps">${cpsHTML(d)}</div>
         <div class="xf-cpadd"><button type="button" class="btn btn-ghost btn-sm" data-mdcpadd>＋ Add another courier</button></div>
-        <div class="field"><label>Expected Arrival (if known)</label><input type="date" data-k="etaD" value="${v('etaD')}"></div>`
+        ${MD_SR ? '' : `<div class="field"><label>Expected Arrival (if known)</label><input type="date" data-k="etaD" value="${v('etaD')}"></div>`}`
       : `<div class="field"><label>Tracking Number</label><input type="text" data-k="tracking" value="${v('tracking')}"></div>
         <div class="field"><label>Tracking Website</label><input type="url" data-k="trackingUrl" placeholder="https://…" value="${v('trackingUrl')}"></div>
         <div class="field"><label>Expected Arrival (Please fill when known)</label><input type="date" data-k="etaS" value="${v('etaS')}"></div>
@@ -29406,9 +29436,10 @@ function addStockMultiModal(o){
         d.cps.forEach((c, i)=>{
           R.push(['Courier ' + (i+2), who(c.carrier, c.phone)]);
           R.push(['Courier ' + (i+2) + ' brings', carry(c.items||{}) || 'nothing']);
+          if(MD_SR && c.eta) R.push(['Courier ' + (i+2) + ' expected', fmtDay(c.eta)]);
           if(RCV_ON && c.same===false && c.receiver) R.push(['Received by', who(c.receiver, c.receiverPhone)]);
         });
-        if(f.etaD) R.push(['Expected', fmtDay(f.etaD)]);
+        if(f.etaD) R.push([MD_SR && d.cps.length ? 'Courier 1 expected' : 'Expected', fmtDay(f.etaD)]);
       }
     }
     R.push(['Shipping cost', d.ship.on && d.ship.unk ? 'Not known yet: on your To Do as a Pending Expense' : d.ship.on ? cashFmt(Number(d.ship.amt)||0, d.ship.cur || shipCurs(d)[0]) + (d.ship.rb ? ', reimbursement asked' : '') : 'None']);
@@ -29514,10 +29545,14 @@ function addStockMultiModal(o){
     if(t.id==='mdBcUnk'){ M.pc.unk = t.checked; const a = $('#mdBcAmt'); if(a){ a.disabled = t.checked; if(t.checked){ a.value = ''; M.pc.amt = ''; } } return; }   // b537
     if(t.id==='mdBc'){ M.pc.on = t.checked; const b = $('#mdBcBox'); if(b) b.hidden = !t.checked; return; }
     if(t.dataset.shall){ const k = t.dataset.shall; err('');
-      if(k==='on'){ M.sh.on = !!t.value; render(); }
+      /* b545 (Gita, 22 Dec Build Note: "If this is clicked on the Multiple Destination screen, then the shipping cost choice
+         should automatically show and 'yes' should be automatically clicked on subsequent pages. For add stock."): a page
+         whose shipping was only filled in by page 1 (set) starts on Yes again whenever Multiple is the choice. */
+      const multiYes = () => M.dests.forEach(d=>{ if(!d.ship.set || BN18_ON) { if(d.ship.set || !BN18_ON || !d.ship.on && !d.ship.amt) d.ship = {on:true, amt:'', cur:'', rb:false}; } });
+      if(k==='on'){ M.sh.on = !!t.value; if(BN18_ON && M.sh.on && M.sh.mode==='multi') multiYes(); render(); }
       else if(k==='mode'){ M.sh.mode = t.value;
         // Multiple costs: each page starts on Yes, still with its No.
-        if(t.value==='multi') M.dests.forEach(d=>{ if(!d.ship.set) d.ship = {on:true, amt:'', cur:'', rb:false}; });
+        if(t.value==='multi') multiYes();
         render(); }
       else if(k==='rb'){ M.sh.rb = !!t.value; if(MD_RB) render(); } else if(k==='cur') M.sh.cur = t.value;
       else if(k==='unk'){ M.sh.unk = t.checked; if(t.checked){ M.sh.amt = ''; M.sh.rb = false; } render(); }
@@ -29673,7 +29708,7 @@ function addStockMultiModal(o){
           forEmail:'*general', bookLink:{k:'print', src, shares:{}}}).then(expDone('Printing cost')).catch(e=>toast('The printing cost was not saved: ' + e.message, true)); };
       const shSave = bl => { if(!d.ship.on) return;
         const exp = {amt:Math.round((Number(d.ship.amt)||0)*100)/100, cur:d.ship.cur || shipCurs(d)[0], location:expLoc, category:'Shipping', bookLink:bl,
-          desc:'Shipping: ' + names(g) + ' (' + copies(g) + ' copies)'};
+          desc:BN18_ON ? shipRecap(copies(g), d.place) : 'Shipping: ' + names(g) + ' (' + copies(g) + ' copies)'};
         if(d.ship.unk){ mdUnk(d, exp, [{loc, seasonId:season}]); return; }
         if(d.ship.rb){ if(!rbSent.some(r=>r.key===d.key)) reimb.push(Object.assign({kind:'reimburse', mine:true}, exp)); return; }
         post({action:'expSave', id:expId('X'), kind:'record', date:today, receipts:[], payTo:{}, forEmail:'*general', by:whoAmI(), ...exp})
@@ -29792,9 +29827,10 @@ function addStockMultiModal(o){
       const rcv0 = {receiver:v('receiver'), receiverPhone:v('receiverPhone'), receiverId:rcvIdOf(v('receiver'))};
       const it = o2 => { const r = {}; Object.keys(o2||{}).forEach(b=>{ const q = Math.max(0, Math.round(Number(o2[b])||0)); if(q>0) r[b] = q; }); return r; };
       const parts = mode==='devotee' && d.cps.length
-        ? [Object.assign({carrier:v('carrier'), phone:v('phone'), items:it(cpRest(d))}, RCV_ON ? rcv0 : {})]
+        ? [Object.assign({carrier:v('carrier'), phone:v('phone'), items:it(cpRest(d))}, RCV_ON ? rcv0 : {}, MD_SR && v('etaD') ? {eta:v('etaD')} : {})]
           .concat(d.cps.map(c=>Object.assign({carrier:String(c.carrier||'').trim(), phone:String(c.phone||'').trim(), items:it(c.items)},
-            RCV_ON ? (c.same===false ? {receiver:String(c.receiver||'').trim(), receiverPhone:String(c.receiverPhone||'').trim(), receiverId:rcvIdOf(c.receiver)} : rcv0) : {})))
+            RCV_ON ? (c.same===false ? {receiver:String(c.receiver||'').trim(), receiverPhone:String(c.receiverPhone||'').trim(), receiverId:rcvIdOf(c.receiver)} : rcv0) : {},
+            MD_SR && c.eta ? {eta:String(c.eta)} : {})))
         : [];
       const payload = {action:'sendShipment', local: f.regionId===t.regionId, mode, fromRegion:f.regionId, toRegion:t.regionId, toLoc:t.loc,
         fromLoc:f.loc, shipId, season, note, items, boxes:mdBoxes(d),
@@ -30242,10 +30278,10 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
           <option value="shipping">Shipping Company</option>
         </select></div>
       <div id="spDevotee" class="sp-group">
-        <div class="field"><label>Name of Devotee Courier</label>
+        ${BN18_ON ? '<div class="row2">' : ''}<div class="field"><label>Name of Devotee Courier</label>
           <input type="text" data-k="carrier" data-ct="name" data-ctg="xc" data-pl="ctList" autocomplete="off" placeholder="Narada Muni"></div>
         <div class="field"><label>WhatsApp Number</label>
-          <input type="tel" data-k="phone" data-ct="phone" data-ctg="xc" placeholder="+11081728108"></div>
+          <input type="tel" data-k="phone" data-ct="phone" data-ctg="xc" placeholder="+11081728108"></div>${BN18_ON ? '</div>' : ''}
         <div class="field"><label>Expected Arrival (if known)</label>
           <input type="date" data-k="etaD"></div>
       </div>
@@ -30256,7 +30292,7 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
         <div class="field"><label>Expected Arrival (Please fill when known)</label>
           <input type="date" data-k="etaS"></div>
       </div>
-      ${RCV_ON ? '<div class="cash-sub sr-h">Receiving</div>' + rcvHTML('xr') : ''}
+      ${RCV_ON ? '<div class="cash-sub sr-h">Receiving</div>' + (BN18_ON ? '<div class="row2">' + rcvHTML('xr') + '</div>' : rcvHTML('xr')) : ''}
       <div class="hint">Nothing is added to the shelf yet. The books show as <b>in transit</b> to
         ${esc(placeLabel(ctx.place))} until someone marks them arrived in “Books in transit”.</div>`;
   }
@@ -30618,7 +30654,7 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
       const loc = (STATE.events||[]).some(e=>e.eventId===ctx.loc) ? ctx.loc : (ctx.regionId || 'rg_hq');
       const base = AX && where==='transit' ? 2 : 1, of = base + 1;
       const boxed = where==='transit' && BOX_ON && spPack==='boxes';
-      flowReimbPage({amt:sh.amt, cur:sh.cur, location:loc, category:'Shipping', bookLink:link, desc:'Shipping: ' + names + ' (' + n + ' copies)'},
+      flowReimbPage({amt:sh.amt, cur:sh.cur, location:loc, category:'Shipping', bookLink:link, desc:BN18_ON ? shipRecap(n, place) : 'Shipping: ' + names + ' (' + n + ' copies)'},
         {n:of, of, title:flowTitle()}, f=>{ spRb.done = true; spRb.f = f; $('#spSave').click(); },
         {key:spRb, base, sum:()=>({books:list.map(it=>[(bookById(it.bookId)||{}).name || 'A new title', Number(it.delta||it.qty)||0]),
             boxes: boxed ? boxNumbered(spBoxRows).map(x=>boxLineText(x, boxNameOf)) : [],
@@ -30633,7 +30669,7 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
       const n = list.reduce((t,it)=>t+(Number(it.delta||it.qty)||0), 0);
       const names = list.map(it=>(bookById(it.bookId)||{}).name || 'a new title').join(', ');
       const loc = (STATE.events||[]).some(e=>e.eventId===ctx.loc) ? ctx.loc : (ctx.regionId || 'rg_hq');
-      const exp = {amt:sh.amt, cur:sh.cur, location:loc, category:'Shipping', bookLink:bl, desc:'Shipping: ' + names + ' (' + n + ' copies)'};
+      const exp = {amt:sh.amt, cur:sh.cur, location:loc, category:'Shipping', bookLink:bl, desc:BN18_ON ? shipRecap(n, place) : 'Shipping: ' + names + ' (' + n + ' copies)'};
       if(sh.unknown){ delete exp.amt; pendExpAdd(Object.assign({id:'pe' + Date.now().toString(36), ts:new Date().toISOString(), at:[{loc:ctx.loc, seasonId:ctx.seasonId || STATE.activeSeason}]}, exp)); return; }   // b534
       if(sh.reimb){ expensesModal(null, null, Object.assign({kind:'reimburse', mine:true}, exp)); return; }
       post({action:'expSave', id:expId('X'), kind:'record', date:new Date().toISOString().slice(0,10), receipts:[], payTo:{}, forEmail:'*general', by:whoAmI(), ...exp})
@@ -30689,7 +30725,7 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
       const names = items.map(it=>(bookById(it.bookId)||{}).name || 'a new title').join(', ');
       const loc = (STATE.events||[]).some(e=>e.eventId===ctx.loc) ? ctx.loc : (ctx.regionId || 'rg_hq');
       await batchCostApply(c.ship, sh, {shipId:E.shipId, link, location:loc, make:()=>shSave(link || {k:'ship', sh:E.shipId}, items),
-        descIf:/^Shipping: .* \(\d+ copies\)$/, desc:'Shipping: ' + names + ' (' + n + ' copies)'});
+        descIf:/^Shipping(: .* \(\d+ copies\)| \d+ Books? to .*)$/, desc:BN18_ON ? shipRecap(n, ctx.place) : 'Shipping: ' + names + ' (' + n + ' copies)'});
       if(bcMine() && !EA) await batchCostApply(c.print, pc ? {on:true, amt:pc.amt, cur:pc.cur} : {on:false},
         {what:'printing cost', link:printLink, make:()=>pcSave(printLink ? printLink.src : 'sh:' + E.shipId, items),
           descIf:/^Printing: .* \(\d+ copies\)$/, desc:'Printing: ' + names + ' (' + n + ' copies)'});
@@ -34539,11 +34575,20 @@ function boxEditor(el, rows, books, onChange, stockOf, eo){
     if(!BN14_ON) return;
     const nums = boxNumbered(rows), c = boxLabCheck(nums, rows), tip = document.getElementById('numTip');
     el.querySelectorAll('.bx-labin').forEach(inp=>{
-      const bad = c.dupAt.has(Number(inp.dataset.i)), was = inp.classList.contains('num-over');
+      /* b545 (Gita, 22 Dec Build Note: "If I type in a range for boxes in the 'Box labels' section ... that has 4 boxes but
+         there are only three boxes, please give me the red shake. Also, as I type in numbers there should be an in
+         parentheses after 10 Boxes of Seasons (English) · 12 each (X of Y Labels)"). */
+      const row = nums.find(x=>x.ri===Number(inp.dataset.i)), have = row ? row.to - row.from + 1 : 0;
+      const typed = [...new Set(boxNumsOf(inp.value))].length, many = BN18_ON && typed > have;
+      if(BN18_ON){ const cnt = inp.parentNode.querySelector('.bx-labn'); if(cnt) cnt.textContent = '(' + typed + ' of ' + have + ' Labels)'; }
+      const bad = c.dupAt.has(Number(inp.dataset.i)) || many, was = inp.classList.contains('num-over');
       inp.classList.toggle('num-over', bad);
-      if(bad && inp===typedIn && !was && !BN15_ON){ inp.classList.remove('num-flash'); void inp.offsetWidth; inp.classList.add('num-flash'); }
+      if(bad && inp===typedIn && !was && (!BN15_ON || many)){ inp.classList.remove('num-flash'); void inp.offsetWidth; inp.classList.add('num-flash'); }
       if(inp===typedIn){
-        if(bad){ let t = tip; if(!t){ t = document.createElement('div'); t.id = 'numTip'; t.className = 'num-tip'; t.setAttribute('role', 'alert'); document.body.appendChild(t); }
+        if(many && !c.dupAt.has(Number(inp.dataset.i))){ let t = tip; if(!t){ t = document.createElement('div'); t.id = 'numTip'; t.className = 'num-tip'; t.setAttribute('role', 'alert'); document.body.appendChild(t); }
+          t.textContent = 'Only ' + have + (have===1 ? ' box' : ' boxes') + ' here'; t._for = inp; t.hidden = false; numTipPlace();
+          clearTimeout(t._hideT); t._hideT = setTimeout(()=>{ if(t._for===inp) t.hidden = true; }, 2500); }
+        else if(bad){ let t = tip; if(!t){ t = document.createElement('div'); t.id = 'numTip'; t.className = 'num-tip'; t.setAttribute('role', 'alert'); document.body.appendChild(t); }
           const mine = new Set(boxNumsOf(inp.value)), twice = [...c.dup].filter(n=>mine.has(n));
           t.textContent = twice.length===1 ? 'Box ' + twice[0] + ' is used twice' : twice.length ? 'Boxes ' + boxRangeText(twice) + ' are used twice' : 'A number here is used twice';
           t._for = inp; t.hidden = false; numTipPlace();
@@ -34565,7 +34610,8 @@ function boxEditor(el, rows, books, onChange, stockOf, eo){
         <div class="hint">${BN14_ON ? 'Please indicate the numbers you used to label the boxes. You can add numbers individually, separated by commas (i.e. 1,5,7,9), and you can add ranges (12-17).'
           : 'Which numbers are on which boxes? Type the numbers you put on them, or leave a line empty to use the number shown.'}</div>
         ${nums.map(x=>{ const auto = x.from===x.to ? String(x.from) : x.from + '–' + x.to, bad = BN14_ON && boxLabCheck(nums, rows).dupAt.has(x.ri);
-          return `<div class="bx-lab bx-labe"><span class="bx-labt">${esc(labText(x))}</span>
+          const nT = [...new Set(boxNumsOf(rows[x.ri].lab))].length, nH = x.to - x.from + 1;
+          return `<div class="bx-lab bx-labe"><span class="bx-labt">${esc(labText(x))}${BN18_ON ? ` <span class="bx-labn">(${nT} of ${nH} Labels)</span>` : ''}</span>
             <input class="bx-labin${bad ? ' num-over' : ''}" data-i="${x.ri}" type="text" autocomplete="off" placeholder="${esc(auto)}" value="${esc(rows[x.ri].lab||'')}" aria-label="Numbers on these boxes"></div>`; }).join('')}
         ${BN14_ON ? (()=>{ const m = boxLabCheck(nums, rows).missing; return `<div class="warn bx-miss"${m.length ? '' : ' hidden'}>${m.length ? missText(m) : ''}</div>`; })() : ''}</div>`
       : nums.length ? `<div class="bx-labels"><div class="cash-sub">Box Labels</div>${nums.map(x=>`<div class="bx-lab">${esc(boxLineText(x, boxNameOf))}</div>`).join('')}
@@ -34678,7 +34724,9 @@ function boxEditor(el, rows, books, onChange, stockOf, eo){
         return; }
       if(t.classList.contains('bx-labin')){ e.stopPropagation(); const r = rows[Number(t.dataset.i)]; if(!r) return; r.lab = t.value;
         const x = boxNumbered(rows).find(y=>y.ri===Number(t.dataset.i)), sp = t.parentNode.querySelector('.bx-labt');
-        if(x && sp) sp.textContent = labText(x);
+        if(x && sp){ sp.textContent = labText(x);
+          if(BN18_ON){ const c = document.createElement('span'); c.className = 'bx-labn';   // b545: (X of Y Labels), as typed
+            c.textContent = '(' + new Set(boxNumsOf(t.value)).size + ' of ' + (x.to - x.from + 1) + ' Labels)'; sp.append(' ', c); } }
         /* b539 (Gita, 22 Dec Build Note: "Don't have the boxes shake for box labels, just have them give a warning ... For the
            numbers 1, 2, 3, and 4, can you put in a small delay? People may be typing 11, 21, 31, and 41"). */
         clearTimeout(el._labT);
@@ -35412,6 +35460,7 @@ function transferStockModal(opts){
         <div class="cp-top"><input class="cp-nm" type="text" data-cpf="carrier" placeholder="Courier ${i+2}’s name" maxlength="80" data-pl="ctList" autocomplete="off" value="${esc(c.carrier)}">
           <input class="cp-ph" type="tel" data-cpf="phone" placeholder="WhatsApp" value="${esc(c.phone)}">
           <button class="btn btn-ghost btn-sm cp-del" type="button" data-cpdel="${i}" aria-label="Remove this courier">✕</button></div>
+        ${BN18_ON && XF2_ON ? `<div class="field cp-eta"><label>Courier ${i+2}’s Expected Arrival (if known)</label><input type="date" data-cpf="eta" value="${esc(c.eta||'')}"></div>` : ''}
         ${XF2_ON ? `<label class="nt-tick ch-tick xf-same"><input type="checkbox" data-cpsame="${i}"${c.same!==false?' checked':''}> Same receiver</label>
           ${c.same===false ? `<div class="sr-sub">Receiving</div><div class="row2 xf-cprcv"><div class="field"><label>Devotee Receiving Courier ${i+2}’s Books</label><input type="text" data-cpf="receiver" data-ct="name" data-ctg="cpr${i}" data-pl="${RCV_PL()}" data-rcv="1" autocomplete="off" maxlength="80" placeholder="${REG2_ON ? 'Search the app’s people and saved contacts, or type a name' : 'Search the app’s people, or type a name'}" value="${esc(c.receiver||'')}"></div>
             <div class="field"><label>Receiving Devotee's Phone Number</label><input type="tel" data-cpf="receiverPhone" data-ct="phone" data-ctg="cpr${i}" placeholder="+11081728108" value="${esc(c.receiverPhone||'')}"></div></div>` : ''}` : ''}
@@ -35921,8 +35970,9 @@ function transferStockModal(opts){
       // b462: each courier's receiver (the batch's own unless "Same receiver" is unticked).
       const rcv0 = {receiver:v('receiver'), receiverPhone:v('receiverPhone'), receiverId:rcvIdOf(v('receiver'))};
       const rcvOf = c => XF2_ON && c.same===false ? {receiver:String(c.receiver||'').trim(), receiverPhone:String(c.receiverPhone||'').trim(), receiverId:rcvIdOf(c.receiver)} : rcv0;
-      parts = [Object.assign({carrier:v('carrier'), phone:v('phone'), items:it(XF2_ON ? cpItemsOf(c1) : r)}, XF2_ON ? rcv0 : {})]
-        .concat(cps.map(c=>Object.assign({carrier:c.carrier.trim(), phone:c.phone.trim(), items:it(XF2_ON ? cpItemsOf(c) : c.items)}, XF2_ON ? rcvOf(c) : {})));
+      parts = [Object.assign({carrier:v('carrier'), phone:v('phone'), items:it(XF2_ON ? cpItemsOf(c1) : r)}, XF2_ON ? rcv0 : {}, BN18_ON && XF2_ON && v('etaD') ? {eta:v('etaD')} : {})]
+        .concat(cps.map(c=>Object.assign({carrier:c.carrier.trim(), phone:c.phone.trim(), items:it(XF2_ON ? cpItemsOf(c) : c.items)}, XF2_ON ? rcvOf(c) : {},
+          BN18_ON && XF2_ON && c.eta ? {eta:String(c.eta)} : {})));
     }
     const ship = shipAskRead('xf');
     if(ship.err) return err(ship.err);
@@ -36070,11 +36120,12 @@ function transferStockModal(opts){
         <div class="cp-box xf-c1"><div class="lg-title">Courier 1</div>
           <div class="row2"><div class="field"><label>Name of Devotee Courier</label><input type="text" data-k="carrier" data-ct="name" data-ctg="xc" data-pl="ctList" autocomplete="off" placeholder="Narada Muni"></div>
           <div class="field"><label>WhatsApp Number</label><input type="tel" data-k="phone" data-ct="phone" data-ctg="xc" placeholder="+11081728108"></div></div>
+          ${BN18_ON ? '<div class="field"><label>Expected Arrival (if known)</label><input type="date" data-k="etaD"></div>' : ''}
           <div class="sr-sub">Receiving</div><div class="row2">${rcvHTML('xr')}</div><div id="xfC1Q"></div></div>
         <div id="xfCps"></div>
         <div class="xf-cpadd"><button type="button" class="btn btn-ghost btn-sm" id="xfCpAdd">＋ Add courier</button></div>
         <div id="xfSwb"></div>
-        <div class="field"><label>Expected Arrival (if known)</label><input type="date" data-k="etaD"></div>
+        ${BN18_ON ? '' : '<div class="field"><label>Expected Arrival (if known)</label><input type="date" data-k="etaD"></div>'}
       </div>
       <div id="xfShipping" class="sp-group" hidden>
         <div class="field"><label>Tracking Number</label><input type="text" data-k="tracking"></div>

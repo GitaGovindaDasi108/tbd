@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b543';
+var SERVER_BUILD = 'b545';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -3530,8 +3530,11 @@ function doSetShipParts(p) {
       b = String(b).slice(0, 60);
       if (q > 0) { items[b] = q; sum[b] = (sum[b] || 0) + q; }
     });
-    return { id: pid, carrier: String((x && x.carrier) || o.carrier || '').trim().slice(0, 80), phone: String((x && x.phone) || '').trim().slice(0, 40),
+    var r = { id: pid, carrier: String((x && x.carrier) || o.carrier || '').trim().slice(0, 80), phone: String((x && x.phone) || '').trim().slice(0, 40),
              items: items, at: o.at || '', by: o.by || '' };
+    var eta = String((x && x.eta !== undefined ? x.eta : o.eta) || '').trim();   // b545: each courier's own date stays
+    if (/^\d{4}-\d{2}-\d{2}$/.test(eta)) r.eta = eta;
+    return r;
   }).filter(function (x) { return x.at || x.carrier || Object.keys(x.items).length; });
   parts.forEach(function (x) { if (!x.carrier) throw new Error('Give each carrier a name.'); });
   Object.keys(sum).forEach(function (b) {
@@ -3556,6 +3559,9 @@ function shipPartsClean_(list, manifest) {
     });
     var o = { id: 'cp' + i + '_' + Utilities.getUuid().slice(0, 6), carrier: String((x && x.carrier) || '').trim().slice(0, 80),
              phone: String((x && x.phone) || '').trim().slice(0, 40), items: items, at: '', by: '' };
+    /* b545 (Gita, 22 Dec Build Note: "Each subsequent courier needs their own date."): each courier's expected arrival. */
+    var eta = String((x && x.eta) || '').trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(eta)) o.eta = eta;
     /* b462 (Gita 18 Dec): each courier's receiver, when it is not the batch's own. */
     var rv = String((x && x.receiver) || '').trim().slice(0, 80);
     if (rv) {
@@ -13881,19 +13887,34 @@ var BUILT_BY_CLAUDE_ = {
   b536: ['bnmxxrto714acr','bnmxxricjwxcqm','bnmxxrg4fibz3q','bnmxxreknvlplc','bnmxxqxe9j2bax','bnmxxqv3b866sc','bnmxxqsa1oedn7'],
   b537: ['bnmxxuxbyfxtys','bnmxxuu7f55i0k','bnmxxurx2tah37','bnmxxunqg3o29q','bnmxxulzochlsu','bnmxxugqzsmgj8','bnmxxud84viudn',
     'bnmxxubydy1plh','bnmxxub3qfd2pl','bnmxxu9lc73ctb','bnmxxu7abn86bi'],
+  b545: ['bnmxyd0nh7fxqv','bnmxycym1v17lu','bnmxycxhx9vjdg','bnmxycs3s0cm3s','bnmxycnbtfs45l','bnmxyck2hy16zc','bnmxycf19whqbo','bnmxycc8ydntx7','bnmxyca2g0yqwk','bnmxyc8gdht3sk'],
   b543: ['bnmxybrym1g3ux','bnmxybpqem3g0t','bnmxybmfzdqrs5','bnmxybiv5vf1co','bnmxybgzunbozd','bnmxybco8ffh9d'],
   b540: ['bnmxy42yqvm8fr','bnmxy41cehc72n','bnmxy3w9ninmjl','bnmxy3u26ym5xi','bnmxy3rfa4ywjm','bnmxy3pi14k3cn','bnmxy3ogl3wes8','bnmxy3j6hqzyfd','bnmxy3gkr2z981'],
   b539: ['bnmxy1e37c51yp','bnmxy1bc7xrly9','bnmxy176pzqjv4','bnmxy13z03e38x','bnmxy10twjyukq','bnmxy0zv4zsidj','bnmxy0yk4yf5nr','bnmxy0wf1lzsap','bnmxy0ugw5gprr','bnmxy0t7f1f8yj','bnmxy0qnkws6p6','bnmxy0q2o4kh2n','bnmxy0mr7ies4o'],
   b538: ['bnmxxz56qg5l11','bnmxxyz1dgiix2','bnmxxyfybwjomw','bnmxxyc8jd8ya9','bnmxxya9ue1xju','bnmxxy8pz8xnyq','bnmxxy82249fj0',
     'bnmxxy6fkc76oj','bnmxxy1bmi8ace','bnmxxxzlsxalbe','bnmxxxx7a9mv04','bnmxxxwejfcacf']
 };
+/* b543 (Gita, 22 Dec: "If there are strange sentence fragments in build notes, it's likely because the note saved even
+   though I deleted the text. You can ignore sentence fragments like this in the future, and just delete those notes."):
+   the fragments a build drops move to Deleted (she can still bring one back from there), once per build. */
+var DELETED_BY_CLAUDE_ = {
+  b543: ['bnmxy3vzeg64io']
+};
 /** The builds whose notes are not yet moved (done: the builds already moved); returns the builds now done. */
 function buildNotesMarkBuilt_(done) {
   done = done || [];
   var todo = Object.keys(BUILT_BY_CLAUDE_).filter(function (b) { return done.indexOf(b) < 0; });
-  if (!todo.length || !dbHas_('_buildnotes')) return [];                   // no notes yet: nothing to move, nothing written
+  var drop = Object.keys(DELETED_BY_CLAUDE_).filter(function (b) { return done.indexOf('del:' + b) < 0; });
+  if ((!todo.length && !drop.length) || !dbHas_('_buildnotes')) return [];  // no notes yet: nothing to move, nothing written
   var all = buildNotesAll_();
-  todo.forEach(function (b) {
+  drop.forEach(function (b) {
+    DELETED_BY_CLAUDE_[b].forEach(function (id) {
+      var r = all.filter(function (x) { return x.id === id; })[0];
+      if (r && (r.status === 'open' || r.status === 'building')) dbUpdate_('_buildnotes', firstOnly_({ id: id }), { status: 'deleted' });
+    });
+  });
+  todo = todo.concat(drop.map(function (b) { return 'del:' + b; }));
+  todo.filter(function (b) { return b.indexOf('del:') !== 0; }).forEach(function (b) {
     BUILT_BY_CLAUDE_[b].forEach(function (id) {
       var r = all.filter(function (x) { return x.id === id; })[0];
       if (r && (r.status === 'open' || r.status === 'building')) dbUpdate_('_buildnotes', firstOnly_({ id: id }), { status: 'built', doneAt: new Date(), doneBy: 'Claude (' + b + ')' });
