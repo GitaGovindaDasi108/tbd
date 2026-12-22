@@ -3080,6 +3080,20 @@ html.bn14 .bx-grid{align-items:end}
 html.bn14 .bx-grid:has(.bx-have) .field{position:relative;padding-bottom:18px}
 html.bn14 .bx-grid .bx-have{position:absolute;left:0;right:0;bottom:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 html.bn14 .bx-grid :is(select, input){height:42px;min-height:42px;box-sizing:border-box}
+/* b539 round 15 (practice) */
+html.bn15 .bulk-head .ax-tsa{white-space:nowrap;overflow:visible}
+html.bn15 .sp .sp-axnew .ln-new{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+html.bn15 .sp .sp-axnew .ln-new > :is(input, select, .dd, div){flex:1 1 120px;min-width:0;height:40px;min-height:40px;max-height:40px;box-sizing:border-box;margin:0}
+html.bn15 .sp .sp-axnew .ln-new > button{flex:0 0 auto}
+html.bn15 .ax-tbl .bulk-head,html.bn15 .ax-tbl .bulk-row{grid-template-columns:1fr 116px 148px 58px}
+@media (max-width:600px){ html.bn15 .ax-tbl .bulk-head,html.bn15 .ax-tbl .bulk-row{grid-template-columns:1fr 100px 80px 50px;gap:6px} }
+html.bn15 .ct-ticks{margin-bottom:4px}
+.fr-sec{border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:0 0 10px;background:#fff}
+.fr-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.fr-h > span{font-family:'Marcellus',serif;font-size:16px;color:var(--blue)}
+.fr-li{font-size:13.5px;padding:3px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.fr-h + .fr-li{border-top:0}
+.fr-sub{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-top:6px}
 .fd-ok{font-size:15px;color:#2E7D4F;margin:4px 0 10px}
 .fd-ok b{color:var(--ink)}
 /* b536 (Gita, 22 Dec Build Notes): stock tables' titles in the low-profile font, a line between every section; the
@@ -3545,7 +3559,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b538</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b539</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -8771,7 +8785,7 @@ let SEND_CHAIN = Promise.resolve();
 const UNDO_ON = true;   // live since b348 (Gita, 3 Dec: "Push it live")
 let UNDO_BUSY = false;
 function undoBarShow(){
-  const on = UNDO_ON && !!(STATE && isAdmin());
+  const on = UNDO_ON && !!STATE;   // b539: every permission level (each reaches only their own changes, on the server)
   ['undoBtn','redoBtn'].forEach(id=>{ const b = document.getElementById(id); if(b) b.style.display = on ? '' : 'none'; });
 }
 async function undoRedo(back){
@@ -11546,7 +11560,7 @@ function renderInventory(){
         </div>
         <div class="qtyrow">
           <div class="bk-q2">${BN14_ON ? bkTr : ''}<span class="qty-chip ${cls}">${q}</span><div class="qty-label">in stock</div>
-            <div class="qty-label bk-sold">sold ${sold}</div>${BN14_ON ? '' : bkTr}</div>
+            ${BN15_ON && isWarehouseLoc(CUR_LOC) ? '' : `<div class="qty-label bk-sold">sold ${sold}</div>`}${BN14_ON ? '' : bkTr}</div>
         </div>
         ${(held || extra) ? `<div class="bk-more">${held?`<div class="resv">${held} pre-ordered${avail ? ` · ${avail} free` : ''}</div>`:''}${extra}</div>` : ''}
       </div>
@@ -14025,12 +14039,16 @@ function openModal(html,wide){
   const m=$('#modal'), ov=$('#overlay');
   /* The same window drawn again (a choice changed, a list filled in) keeps its
      place and scroll and doesn't pop in again (b278). */
-  const head = el => { const h = el.querySelector('h3'); return h ? (h.getAttribute('data-orig') || h.textContent).replace(/[×✕]/g,'').trim() : ''; };
+  const head = el => { const h = el.querySelector('h3'); if(!h) return '';
+    // b539 (Gita, 22 Dec Build Note: "If I have moved the protocol pop-up, and click 'next' then the next screen should show up
+    // where I have moved the screen."): the page number in the title bar doesn't make it another window.
+    const t = BN15_ON && !h.getAttribute('data-orig') ? [...h.childNodes].filter(n=>!(n.classList && n.classList.contains('h3-pg'))).map(n=>n.textContent).join('') : (h.getAttribute('data-orig') || h.textContent);
+    return t.replace(/[×✕]/g,'').trim(); };
   const again = ov.classList.contains('show') ? head(m) : null;
   const ovTop = ov.scrollTop, bodyTop = (m.querySelector('.m-body')||{}).scrollTop || 0;
   m.className='modal'+(wide?' wide':''); m.innerHTML=html;
   try{ if(BN14_ON && m.querySelector(PROTO_BACKS.join(','))) protoGuardArm(); }catch(e){}
-  if(!(again!==null && again && head(m)===again)) modalUnfree();   // b518: a new window opens in the middle again
+  if(!(again!==null && again && head(m)===again) && !(BN15_ON && (FLOW.kids || FLOW.o))) modalUnfree();   // b518: a new window opens in the middle again
   if(again!==null && again && head(m)===again){
     m.classList.add('still'); ov.scrollTop = ovTop; const b = m.querySelector('.m-body'); if(b) b.scrollTop = bodyTop;
   }
@@ -14366,7 +14384,7 @@ function closeModal(){
   if((()=>{ try{ return REIMB_KEY; }catch(e){ return ''; } })()) return;   // a reimbursement link's page is its form (b254)
   $('#overlay').classList.remove('show'); BACKTO.page = null;
   modalUnfree();
-  try{ PROTO_GUARD.want = false; protoGuardDrop(); FLOW.kids = null; EXP.flow = null; }catch(e){}
+  try{ PROTO_GUARD.want = false; protoGuardDrop(); FLOW.kids = null; FLOW.o = null; EXP.flow = null; }catch(e){}
   if(MD_REIMB.length) setTimeout(()=>{ if(MD_REIMB.length && !$('#overlay').classList.contains('show')) expensesModal(null, null, MD_REIMB.shift()); }, 350);
   // A change that arrived live while the form was open (Phase 4): fetch it now.
   if(typeof LIVE !== 'undefined' && LIVE.due) setTimeout(()=>{ if(LIVE.due && !$('#overlay').classList.contains('show')) liveRev(NaN); }, 0);
@@ -18429,7 +18447,7 @@ function expDraw(){
         <div class="cost-acts">
           ${edit?`<button class="btn btn-ghost btn-sm" data-act="expnew">Cancel edit</button>`:''}
           ${!edit && FIN_ON && !EXP.flow ? `<button type="button" class="btn btn-ghost btn-sm" id="xMore">＋ Add another expense</button>` : ''}
-          ${EXP.flow ? '<button type="button" class="btn btn-ghost btn-sm" id="xFlowBack">‹ Back</button>' : ''}<button class="btn btn-primary btn-sm" id="xSave">${expSaveLabel(f, edit)}</button>
+          ${EXP.flow ? '<button type="button" class="btn btn-ghost btn-sm" id="xFlowBack">‹ Back</button>' : ''}<button class="btn btn-primary btn-sm" id="xSave">${BN15_ON && EXP.flow ? 'Save and Continue' : expSaveLabel(f, edit)}</button>
         </div>
       </div>
       ${''/* b329 (Gita, 3 Nov): your own expenses live in the menu, under your name › My Expenses (myExpensesModal). */}
@@ -18849,6 +18867,8 @@ async function expSave(){
   }
   const e = expCheck(f) || expPubCheck();
   if(e){ err.textContent = e; return; }
+  // b539: a page of Add Stock or Transfer: checked with the books on "Check and Confirm", and saved from there.
+  if(BN15_ON && EXP.flow && EXP.after){ const a = EXP.after; EXP.after = null; a([f]); return; }
   // Even one is shown to check first (Gita, 2026-10-20), in case of a mistake.
   if(FIN_ON && !f.editing){ expReview([f]); return; }
   const btn = $('#xSave'); btn.disabled = true; btn.textContent = 'Saving…';
@@ -25971,7 +25991,8 @@ function shipAskHTML(p, curs, opts){
       <div class="row2"><div class="field"><label>Shipping cost</label><input type="number" min="0" step="0.01" inputmode="decimal" id="${p}ShipAmt" placeholder="0.00"></div>
         <div class="field"><label>Currency</label><select id="${p}ShipCur">${curs.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select></div></div>
       ${opts.unknown ? `<label class="exp-rb"><input type="checkbox" id="${p}ShipUnk"> I don't know the cost yet: put it on my To Do as a Pending Expense</label>` : ''}
-      <div class="field" id="${p}ShipRbF"><label>Do you require reimbursement for these shipping costs?</label>${yn('ShipRb')}</div>
+      <div class="field" id="${p}ShipRbF"><label>Do you require reimbursement for these shipping costs?</label>${yn('ShipRb')}
+        ${BN15_ON && (p==='sp' || p==='xf') ? `<div class="hint nt-hint" id="${p}RbHint" hidden>Click “Save and Continue” to enter reimbursement information.</div>` : ''}</div>
     </div></div>`;
 }
 function shipAskBind(p){
@@ -25981,6 +26002,8 @@ function shipAskBind(p){
     $('#' + p + 'ShipMore').hidden = !on;
     const u = !!(unk && unk.checked);
     $('#' + p + 'ShipAmt').disabled = u; $('#' + p + 'ShipRbF').hidden = u;
+    // b539 (Gita, 22 Dec Build Note: "When I select Yes ... for need reimbursement, have a note added").
+    const rh = $('#' + p + 'RbHint'); if(rh) rh.hidden = !(on && !u && !!(box.querySelector(`input[name="${p}ShipRb"]:checked`)||{}).value);
   };
   box.addEventListener('change', e=>{
     // b467 (Gita, 18 Dec): ticking "I don't know the cost" after typing one erases it.
@@ -28745,10 +28768,13 @@ const THERE_NOW = () => BN13_ON ? 'Books Are There Now' : 'Books Arrive Immediat
 /* b538 Build Notes round 14 (Gita, 22 Dec): practice first, html.bn14. */
 const BN14_ON = PRACTICE_NEW;
 if(BN14_ON && document.documentElement) document.documentElement.classList.add('bn14');
+/* b539 Build Notes round 15 (Gita, 22 Dec): practice first, html.bn15. */
+const BN15_ON = PRACTICE_NEW;
+if(BN15_ON && document.documentElement) document.documentElement.classList.add('bn15');
 /* b538 (Gita, 22 Dec Build Note: "Hitting the back button should never make you exit from any protocol where there is a
    back button. If you hit a back button on the first screen, you just stay at the first screen."): while a window with
    pages is open, the phone's or browser's Back goes back one page (as ‹ Back does), and on the first page stays there. */
-const PROTO_BACKS = ['#xFlowBack', '#xrBack', '#spBack', '#xfBack', '#mdBack', '#rcBack'];
+const PROTO_BACKS = ['#frBack', '#xFlowBack', '#xrBack', '#spBack', '#xfBack', '#mdBack', '#rcBack'];
 var PROTO_GUARD = {on:false, skip:0};
 function protoGuardArm(){
   if(!BN14_ON || PROTO_GUARD.on) return;
@@ -28776,12 +28802,64 @@ function rbAsked(p){
   const on = !!(box.querySelector(`input[name="${p}ShipQ"]:checked`)||{}).value, unk = $('#' + p + 'ShipUnk');
   return on && !(unk && unk.checked) && !!(box.querySelector(`input[name="${p}ShipRb"]:checked`)||{}).value;
 }
-function flowReimbPage(exp, pg, done){
+/* b539 (Gita, 22 Dec Build Notes: "Elegantly add pages to the flow as questions are answered. Enter all information, then
+   on the final page, confirmation for the books and for the reimbursements. If I need to edit, allow me to click a
+   localized edit button on the aspect of the transaction I need to edit." and "The confirmation screen should show both my
+   reimbursement/expense information and the itemized stock information"): after the reimbursement page comes "Check and
+   Confirm": the books (itemized), Sending and Receiving, Shipping Costs and the reimbursement, each with ✎ Edit that goes
+   straight to its page. Nothing is saved until Confirm: then the request, then the books. x: {key, base, sum(), edit:{}}. */
+const flowPages = () => BN15_ON ? 2 : 1;
+function flowReimbPage(exp, pg, done, x){
   const m = $('#modal'), fr = document.createDocumentFragment(), b = m.querySelector('.m-body');
   FLOW.top = b ? b.scrollTop : 0; FLOW.cls = m.className;
   while(m.firstChild) fr.appendChild(m.firstChild);
   FLOW.kids = fr;
-  expensesModal(null, null, Object.assign({kind:'reimburse', mine:true, flow:pg, after:fs=>{ flowRestore(); done((fs||[])[0] || null); }}, exp));
+  if(!(BN15_ON && x)){ expensesModal(null, null, Object.assign({kind:'reimburse', mine:true, flow:pg, after:fs=>{ flowRestore(); done((fs||[])[0] || null); }}, exp)); return; }
+  const keep = FLOW.o && FLOW.o.key===x.key ? FLOW.o.f : null;
+  FLOW.o = Object.assign({exp, title:pg.title, done, f:keep}, x);
+  flowExp();
+}
+function flowExp(){
+  const o = FLOW.o, of = o.base + 2, pg = {n:o.base + 1, of, title:o.title};
+  const after = fs=>{ o.f = (fs||[])[0] || null; flowReview(); };
+  if(o.f && EXP.opt){
+    Object.assign(o.f, {amt:o.exp.amt, cur:o.exp.cur, desc:o.exp.desc});
+    EXP.form = o.f; EXP.flow = pg; EXP.after = after; EXP.batch = []; expDraw(); return;
+  }
+  expensesModal(null, null, Object.assign({kind:'reimburse', mine:true, flow:pg, after}, o.exp));
+}
+function flowReview(){
+  const o = FLOW.o, f = o.f, s = o.sum(), of = o.base + 2;
+  const li = L => L.filter(Boolean).map(t=>`<div class="fr-li">${t}</div>`).join('');
+  const sec = (h, body, key) => `<div class="fr-sec"><div class="fr-h"><span>${h}</span><button type="button" class="btn btn-ghost btn-xs" data-fredit="${key}">✎ Edit</button></div>${body}</div>`;
+  const pay = f.method ? esc(f.method) + (f.reimbCur && String(f.reimbCur).toUpperCase()!==String(f.cur).toUpperCase() ? ' in ' + esc(f.reimbCur) : '') : '';
+  openModal(`${mHead(o.title)}
+    <div class="m-body">
+      <div class="sx-h">Check and Confirm</div>
+      ${sec('Books', li(s.books.map(([n, q])=>`${esc(n)} <b>× ${q}</b>`)) + (s.boxes && s.boxes.length ? `<div class="fr-sub">Boxes</div>${li(s.boxes.map(esc))}` : ''), 'books')}
+      ${s.send && s.send.length ? sec('Sending and Receiving', li(s.send.map(esc)), 'send') : ''}
+      ${sec('Shipping Costs', li([s.ship ? esc(s.ship) : '']), 'ship')}
+      ${sec('Reimbursement', li([`<b>${esc(cashFmt(Number(f.amt)||0, f.cur))}</b> · ${esc(f.desc||'')}`, pay ? 'Pay back by ' + pay : '', f.date ? 'Date of expense: ' + esc(f.date) : '',
+          (f.receipts||[]).length ? (f.receipts.length + ' receipt' + (f.receipts.length===1 ? '' : 's')) : '', f.notes ? 'Notes: ' + esc(f.notes) : '']), 'rb')}
+      <div class="err" id="modalErr"></div>
+    </div>
+    <div class="m-foot"><button class="btn btn-ghost" id="frBack">‹ Back</button><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" id="frGo">Confirm</button></div>`, true);
+  h3Page(of, of);
+  $('#frBack').addEventListener('click', flowExp);
+  document.querySelectorAll('#modal [data-fredit]').forEach(b=>b.addEventListener('click', ()=>{
+    const k = b.dataset.fredit;
+    if(k==='rb'){ flowExp(); return; }
+    flowRestore(); const fn = o.edit && o.edit[k]; if(fn) fn();
+  }));
+  $('#frGo').addEventListener('click', async ()=>{
+    const go = $('#frGo'); go.disabled = true; go.textContent = 'Saving…';
+    try{
+      if(expOtherCur(f) && f.payAmt===undefined) f.payAmt = await expPayAmt(f);
+      await expPost(f, false);
+    }catch(e){ $('#modalErr').textContent = e.message; go.disabled = false; go.textContent = 'Confirm'; return; }
+    const done = o.done; FLOW.o = null; EXP.flow = null;
+    flowRestore(); done(f);
+  });
 }
 function flowRestore(){
   if(!FLOW.kids) return false;
@@ -28790,7 +28868,20 @@ function flowRestore(){
   const b = m.querySelector('.m-body'); if(b) b.scrollTop = FLOW.top;
   return true;
 }
-function flowBack(){ EXP.after = null; EXP.flow = null; flowRestore(); }
+function flowBack(){ if(BN15_ON && FLOW.o){ try{ expRead(); FLOW.o.f = EXP.form; }catch(e){} } EXP.after = null; EXP.flow = null; flowRestore(); }
+/* b539: what Sending and Receiving says, for "Check and Confirm" (names only). */
+const flowEl = sel => document.querySelector(sel) || (FLOW.kids && FLOW.kids.querySelector(sel)) || null;   // the page set aside, too
+function flowSendLines(root){
+  if(!root) return [];
+  const v = k => ((root.querySelector(`[data-k="${k}"]`)||{}).value||'').trim(), L = [];
+  if(!root.querySelector('[data-k="courier"]')) return L;
+  const ship = v('courier')==='shipping';
+  L.push(ship ? 'By a shipping company' + (v('tracking') ? ' · tracking ' + v('tracking') : '') : 'By a devotee' + (v('carrier') ? ': ' + v('carrier') : ''));
+  root.querySelectorAll('.cp-box').forEach((b, i)=>{ if(i===0) return; const n = ((b.querySelector('input[data-k*="carrier"], input[data-ct="name"]')||{}).value||'').trim(); if(n) L.push('Courier ' + (i+1) + ': ' + n); });
+  const rc = v(ship && root.querySelector('[data-k="receiverS"]') ? 'receiverS' : 'receiver'); if(rc) L.push('Received by ' + rc);
+  const eta = v(ship ? 'etaS' : 'etaD'); if(eta) L.push('Expected ' + eta);
+  return L;
+}
 function flowTitle(){ const h = $('#modal h3'); if(!h) return ''; const t = h.querySelector('.h3-t'); if(t) return t.textContent.trim();
   const n = [...h.childNodes].find(x=>x.nodeType===3 && x.textContent.trim()); return n ? n.textContent.trim() : ''; }
 /* The shipping confirmation, with the reimbursement asked for in the same window. */
@@ -28806,6 +28897,30 @@ function flowDoneModal(what, rb, boxes){
     </div>
     <div class="m-foot"><button class="btn btn-primary" onclick="closeModal()">Done</button></div>`), 50);
 }
+/* b539 (Gita, 22 Dec Build Note: "Choose courier type - make it blue check boxes instead of dropdown for clarity. 'Devotee'
+   or 'Shipping Company'. Make those changes in Add Stock and in Transfer"): the drop-down stays underneath (hidden), so
+   everything that reads or sets it works as before; the two tick boxes set it, and follow it. */
+function courierTicks(){
+  if(!BN15_ON) return;
+  document.querySelectorAll('#modal select[data-k="courier"]').forEach(sel=>{
+    let w = sel.previousElementSibling;
+    if(!(w && w.classList.contains('ct-ticks'))){
+      w = document.createElement('div'); w.className = 'xf-ticks ct-ticks';
+      w.innerHTML = [...sel.options].map(o=>`<label class="nt-tick ch-tick"><input type="checkbox" data-ctv="${esc(o.value)}"> ${esc(o.textContent.trim())}</label>`).join('');
+      sel.before(w); sel.hidden = true; sel.classList.add('ct-sel');
+      w.addEventListener('change', e=>{ const x = e.target.closest('[data-ctv]'); if(!x) return;
+        if(!x.checked){ x.checked = true; return; }
+        w.querySelectorAll('[data-ctv]').forEach(y=>{ if(y!==x) y.checked = false; });
+        if(sel.value!==x.dataset.ctv){ sel.value = x.dataset.ctv; sel.dispatchEvent(new Event('change', {bubbles:true})); } });
+    }
+    w.querySelectorAll('[data-ctv]').forEach(y=>{ y.checked = y.dataset.ctv===sel.value; });
+  });
+}
+if(BN15_ON && typeof MutationObserver!=='undefined'){ const ctStart = ()=>{
+  const m = document.getElementById('modal'); if(!m) return;
+  let q = 0; new MutationObserver(()=>{ if(q) return; q = setTimeout(()=>{ q = 0; courierTicks(); }, 0); }).observe(m, {childList:true, subtree:true});
+  document.addEventListener('change', e=>{ if(e.target && e.target.matches && e.target.matches('#modal select[data-k="courier"]')) courierTicks(); }, true); };
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', ctStart); else ctStart(); }
 function protoGuardDrop(){
   if(!PROTO_GUARD.on) return;
   PROTO_GUARD.skip = 1;
@@ -29155,10 +29270,10 @@ function addStockMultiModal(o){
       <div class="md-dn">${esc(placeLabel(d.place))}</div>
       ${BN13_ON ? '<div class="sx-h">Choose Books</div>' : ''}
       ${destBooksHTML(d, i)}
-      ${BN13_ON ? `<div class="sx-line"></div><div class="field"><label>${XF ? 'How are the books going?' : 'Where are the books right now?'}</label><div class="xf-ticks">
+      ${BN13_ON ? `<div class="sx-line"></div><div class="field"><label>${XF ? 'How are the books going?' : BN15_ON ? 'Where are the books, currently?' : 'Where are the books right now?'}</label><div class="xf-ticks">
           <label class="nt-tick ch-tick"><input type="checkbox" data-mdw="there"${d.where==='there'?' checked':''}> ${XF ? 'Books Are There Now' : 'At The Destination'}</label>
           <label class="nt-tick ch-tick"><input type="checkbox" data-mdw="transit"${transit?' checked':''}> ${XF ? 'Books Need to Travel' : 'Need to Travel'}</label></div></div>`
-      : `<div class="field"><label>${XF ? 'How are the books going?' : 'Where are the books right now?'}</label>
+      : `<div class="field"><label>${XF ? 'How are the books going?' : BN15_ON ? 'Where are the books, currently?' : 'Where are the books right now?'}</label>
         <select data-k="where">
           <option value="" disabled ${d.where?'':'selected'}>Choose one…</option>
           <option value="there" ${d.where==='there'?'selected':''}>${XF ? 'Immediately: they are already there' : 'Already at the destination'}</option>
@@ -29680,8 +29795,8 @@ function addStockModal(opts){
         ${EA ? '' : `<div class="sp-addnew">Can’t find your destination?
           <button type="button" class="linkish" data-act="addnewplace" data-then="stock">Click here to add it.</button></div>`}
       </div>
-      ${AX ? `<div class="field" id="spWhereWrap" hidden><label>What kind of stock addition is this?</label><div class="xf-ticks">
-          <label class="nt-tick ch-tick"><input type="checkbox" data-spw="there"${where==='there'?' checked':''}> ${THERE_NOW()}</label>
+      ${AX ? `<div class="field" id="spWhereWrap" hidden><label>${BN15_ON ? 'Where are the books, currently?' : 'What kind of stock addition is this?'}</label><div class="xf-ticks">
+          <label class="nt-tick ch-tick"><input type="checkbox" data-spw="there"${where==='there'?' checked':''}> ${BN15_ON ? 'At The Destination' : THERE_NOW()}</label>
           <label class="nt-tick ch-tick"><input type="checkbox" data-spw="transit"${where==='transit'?' checked':''}> Books Need to Travel</label></div>
           ${BN14_ON ? `<div class="hint nt-hint" id="spTravHint"${where==='transit'?'':' hidden'}>Click “Save and Continue” to add shipping and receiving information.</div>` : ''}</div>` : `<div class="field" id="spWhereWrap" hidden><label>Where are the books right now?</label>
         <select id="spWhere">
@@ -29728,7 +29843,7 @@ function addStockModal(opts){
       const th = $('#spTravHint'); if(th) th.hidden = where!=='transit'; }));
     $('#spBack').addEventListener('click', ()=>{ spPage = 1; spPageShow(); });
   }
-  function spPgHead(){ if(where) h3Page(spPage, (AX && where==='transit' ? 2 : 1) + (!E && rbAsked('sp') ? 1 : 0)); }
+  function spPgHead(){ if(where) h3Page(spPage, (AX && where==='transit' ? 2 : 1) + (!E && rbAsked('sp') ? flowPages() : 0)); }
   /* b535: page 2 (couriers and receivers) hides page 1's questions and table but keeps them, so Save reads them. */
   function spPageShow(){
     const mb = $('#modal .m-body'); if(!mb) return;
@@ -29911,7 +30026,9 @@ function addStockModal(opts){
   }
   function axTableHTML(){
     const there = where==='there', list = axBooks();
-    const kindOf = b => { const k = catOfBook(b); return k==='big' || k==='aotm' ? k : 'other'; };
+    /* b539 (Gita, 22 Dec Build Note: "The 'Diaries' classification is not showing up here ... Logistics = always the same
+       everywhere."): each title under its own section (Titles & Sections, the same for the whole app), Diaries included. */
+    const kindOf = b => { const k = catOfBook(b); return BN15_ON || k==='big' || k==='aotm' ? k : 'other'; };
     const rows = CATS.map(k=>{ const mine = list.filter(b=>kindOf(b)===k); if(!mine.length) return '';
       // b536 (Gita, 22 Dec Build Note: "follow the grouping rule that is elsewhere on the app. Big Books / English / [Then all the english big books]"):
       const rowF = b=>{ const id = esc(b.id), now = ctx.qty(ctx.loc, b.id);
@@ -29926,7 +30043,7 @@ function addStockModal(opts){
           <input type="text" class="ln-nblang" placeholder="Language, e.g. Spanish">
           <button type="button" class="btn btn-ghost btn-sm ln-add" data-i="${i}" data-kind="book">Add this book</button>
           <button type="button" class="sp-x" data-unline="${i}" title="Take this line off">✕</button></div></div>` : '').join('') : '';
-    return `<div class="sp-table xf-tbl"><div class="bulk-head"><span>Title and language</span><span>${BN14_ON ? 'Total Stock Added' : 'Current'}</span><span>Add</span><span>Updated</span></div>
+    return `<div class="sp-table xf-tbl${BN15_ON ? ' ax-tbl' : ''}"><div class="bulk-head"><span>Title and language</span><span class="ax-tsa">${BN14_ON ? 'Total Stock Added' : 'Current'}</span><span>Add</span><span>Updated</span></div>
       <div class="bulk">${rows}</div></div>
       ${nb}${isAdmin() && !lines.some(l=>l.mode==='newbook') ? '<div class="sp-axnb"><button type="button" class="btn btn-ghost btn-sm" data-axnew>＋ A new book…</button></div>' : ''}
       ${totalsHTML()}
@@ -30355,6 +30472,10 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
       const its = axItems(), boxed = BOX_ON && spPack==='boxes';
       if(!its.length){ $('#modalErr').textContent = boxed ? 'Enter at least one box: its title and how many boxes.' : 'Enter how many of at least one title are coming.'; return; }
       const sh0 = shipAskRead('sp'); if(sh0.err){ $('#modalErr').textContent = sh0.err; return; }
+      /* b539 (Gita, 22 Dec Build Note: "If I click the printing box and don't put in a figure or don't click the 'I don't know
+         the cost yet', it should stop me before moving to the next page."). */
+      if(BN15_ON && $('#spBc') && $('#spBc').checked && !($('#spBcUnk') && $('#spBcUnk').checked) && !(Number($('#spBcAmt').value) > 0)){
+        $('#modalErr').textContent = 'Give the total printing cost, or tick that you don\'t know it yet.'; $('#spBcAmt').focus(); return; }
       $('#modalErr').textContent = '';
       const n = its.reduce((t,x)=>t+x.qty, 0), sum = $('#spSum');
       if(sum) sum.innerHTML = `<b>${n} book${n===1?'':'s'}</b> coming to ${esc(placeLabel(ctx.place))}${(($('#spSource')||{}).value||'').trim() ? ' from ' + esc($('#spSource').value.trim()) : ''}`;
@@ -30379,9 +30500,15 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
       const n = list.reduce((t,it)=>t+(Number(it.delta||it.qty)||0), 0);
       const names = list.map(it=>(bookById(it.bookId)||{}).name || 'a new title').join(', ');
       const loc = (STATE.events||[]).some(e=>e.eventId===ctx.loc) ? ctx.loc : (ctx.regionId || 'rg_hq');
-      const of = (AX && where==='transit' ? 2 : 1) + 1;
+      const base = AX && where==='transit' ? 2 : 1, of = base + 1;
+      const boxed = where==='transit' && BOX_ON && spPack==='boxes';
       flowReimbPage({amt:sh.amt, cur:sh.cur, location:loc, category:'Shipping', bookLink:link, desc:'Shipping: ' + names + ' (' + n + ' copies)'},
-        {n:of, of, title:flowTitle()}, f=>{ spRb.done = true; spRb.f = f; $('#spSave').click(); });
+        {n:of, of, title:flowTitle()}, f=>{ spRb.done = true; spRb.f = f; $('#spSave').click(); },
+        {key:spRb, base, sum:()=>({books:list.map(it=>[(bookById(it.bookId)||{}).name || 'A new title', Number(it.delta||it.qty)||0]),
+            boxes: boxed ? boxNumbered(spBoxRows).map(x=>boxLineText(x, boxNameOf)) : [],
+            send: where==='transit' ? flowSendLines(flowEl('#spBody')) : [], ship:cashFmt(sh.amt, sh.cur)}),
+          edit:{books:()=>{ spPage = 1; spPageShow(); }, send:()=>{ spPage = 2; spPageShow(); },
+            ship:()=>{ const x = $('#spShip'); if(x && x.closest('#spP2')){ spPage = 2; spPageShow(); } if(x) x.scrollIntoView({block:'center'}); }}});
       return true;
     };
     const shSave = (bl, list) => { if(!sh.on || !ctx) return;
@@ -30515,7 +30642,7 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
           'Stock updated — '+placeLabel(place));
       }
       elsewhere();
-      if(spRb && spRb.done) flowDoneModal('Stock updated — ' + placeLabel(place), spRb.f);
+      if(spRb && spRb.done && !BN15_ON) flowDoneModal('Stock updated — ' + placeLabel(place), spRb.f);
       return;
     }
 
@@ -30568,7 +30695,7 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
     } : ()=>{}, 'In transit to '+placeLabel(place));
     shSave({k:'ship', sh:shipId}, items);
     elsewhere();
-    if(spRb && spRb.done){ flowDoneModal('In transit to ' + placeLabel(place), spRb.f, boxes); return; }
+    if(spRb && spRb.done){ if(!BN15_ON || boxes.length) flowDoneModal('In transit to ' + placeLabel(place), spRb.f, boxes); return; }
     if(boxes.length) boxLabelReminder(boxes);
   });
 
@@ -34139,7 +34266,9 @@ function boxNumbered(rows){
     return x; });
 }
 function boxLineText(x, nameOf){
-  const nums = x.lab ? (x.from===x.to ? 'Box ' : 'Boxes ') + x.lab : x.from===x.to ? 'Box ' + x.from : 'Boxes ' + x.from + '–' + x.to;
+  let nums = x.lab ? (x.from===x.to ? 'Box ' : 'Boxes ') + x.lab : x.from===x.to ? 'Box ' + x.from : 'Boxes ' + x.from + '–' + x.to;
+  // b539 (Gita, 22 Dec Build Note: "This should have the box count"): how many boxes the line is.
+  if(BN15_ON && x.to > x.from) nums += ' (' + (x.to - x.from + 1) + ' boxes)';
   const ids = Object.keys(x.items||{});
   if(x.kind!=='mixed' && ids.length===1) return nums + ': ' + nameOf(ids[0]) + ' · ' + x.items[ids[0]] + (x.from===x.to ? '' : ' each');
   return nums + ' (mixed' + (x.from===x.to ? '' : ', each') + '): ' + ids.map(b=>nameOf(b) + ' ' + x.items[b]).join(', ');
@@ -34295,7 +34424,7 @@ function boxEditor(el, rows, books, onChange, stockOf, eo){
     el.querySelectorAll('.bx-labin').forEach(inp=>{
       const bad = c.dupAt.has(Number(inp.dataset.i)), was = inp.classList.contains('num-over');
       inp.classList.toggle('num-over', bad);
-      if(bad && inp===typedIn && !was){ inp.classList.remove('num-flash'); void inp.offsetWidth; inp.classList.add('num-flash'); }
+      if(bad && inp===typedIn && !was && !BN15_ON){ inp.classList.remove('num-flash'); void inp.offsetWidth; inp.classList.add('num-flash'); }
       if(inp===typedIn){
         if(bad){ let t = tip; if(!t){ t = document.createElement('div'); t.id = 'numTip'; t.className = 'num-tip'; t.setAttribute('role', 'alert'); document.body.appendChild(t); }
           const mine = new Set(boxNumsOf(inp.value)), twice = [...c.dup].filter(n=>mine.has(n));
@@ -34430,7 +34559,12 @@ function boxEditor(el, rows, books, onChange, stockOf, eo){
         return; }
       if(t.classList.contains('bx-labin')){ e.stopPropagation(); const r = rows[Number(t.dataset.i)]; if(!r) return; r.lab = t.value;
         const x = boxNumbered(rows).find(y=>y.ri===Number(t.dataset.i)), sp = t.parentNode.querySelector('.bx-labt');
-        if(x && sp) sp.textContent = labText(x); labCheck(t); onChange(boxTotals(rows)); return; }
+        if(x && sp) sp.textContent = labText(x);
+        /* b539 (Gita, 22 Dec Build Note: "Don't have the boxes shake for box labels, just have them give a warning ... For the
+           numbers 1, 2, 3, and 4, can you put in a small delay? People may be typing 11, 21, 31, and 41"). */
+        clearTimeout(el._labT);
+        if(BN15_ON && /(^|[,;\s-–—])[1-4]$/.test(t.value.trim())) el._labT = setTimeout(()=>labCheck(t), 1200); else labCheck(t);
+        onChange(boxTotals(rows)); return; }
       if(t.classList.contains('bx-std')){ e.stopPropagation();
         let r = stdOf(t.dataset.b, t.dataset.src);
         if(!r){ const b = books.find(x=>x.id===t.dataset.b) || bookById(t.dataset.b); r = {cat:'single', kind:catOfBook(b), b:t.dataset.b, n:'', ns:false, per:'', std:true}; if(SH) r.src = t.dataset.src || ''; rows.push(r); }
@@ -35475,7 +35609,7 @@ function transferStockModal(opts){
     const pg = $('#xfPgOf'); if(pg){ const two = XF2_ON && travel==='travel' && asksTravel(kind());
       /* b531 (Gita, 21 Dec Build Note: "Page 1 of 2 should appear in the "transfer existing stock" section"): in the
          title bar, beside "Transfer Existing Stock", as the Multiple Destinations pages show it. */
-      if(BN7_ON){ pg.hidden = true; h3Page(step, (two ? 2 : 1) + (!opts.edit && !split && rbAsked('xf') ? 1 : 0)); }
+      if(BN7_ON){ pg.hidden = true; h3Page(step, (two ? 2 : 1) + (!opts.edit && !split && rbAsked('xf') ? flowPages() : 0)); }
       else { pg.hidden = !two; if(two) pg.textContent = 'Page ' + step + ' of 2'; } }
     if(XF2_ON) dropDraw();
   }
@@ -35661,11 +35795,17 @@ function transferStockModal(opts){
       xfRb = xfRb || {}; xfRb.ship = xfRb.ship || 'sh_' + Math.random().toString(36).slice(2,10);
       xfRb.move = xfRb.move || 'M'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
       const n = ins.reduce((a,i)=>a+val(i), 0), tv = travel==='travel' && asksTravel(k);
-      const of = (XF2_ON && tv ? 2 : 1) + 1;
+      const base = XF2_ON && tv ? 2 : 1, of = base + 1;
+      const byBook = {}; ins.forEach(i=>{ byBook[i.dataset.book] = (byBook[i.dataset.book]||0) + val(i); });
       flowReimbPage({amt:ship.amt, cur:ship.cur, location:xfCostPlace(t), category:'Shipping',
           desc:'Shipping: ' + n + ' book' + (n===1?'':'s') + ' from ' + placeLabel(f) + ' to ' + placeLabel(t),
           bookLink: tv ? {k:'ship', sh:xfRb.ship} : {k:'tx', src:'m:' + xfRb.move}},
-        {n:of, of, title:flowTitle()}, fx=>{ xfRb.done = true; xfRb.f = fx; $('#xfGo').click(); });
+        {n:of, of, title:flowTitle()}, fx=>{ xfRb.done = true; xfRb.f = fx; $('#xfGo').click(); },
+        {key:xfRb, base, sum:()=>({books:Object.keys(byBook).map(id=>[(bookById(id)||{}).name || id, byBook[id]]),
+            boxes: tv && BOX_ON && pack==='boxes' ? boxNumbered(boxRows).map(x=>boxLineText(x, boxNameOf)) : [],
+            send: tv ? [placeLabel(f) + ' → ' + placeLabel(t)].concat(flowSendLines(flowEl('#xfWrap'))) : [placeLabel(f) + ' → ' + placeLabel(t)], ship:cashFmt(ship.amt, ship.cur)}),
+          edit:{books:()=>{ if(step===2) $('#xfBack').click(); }, send:()=>{},
+            ship:()=>{ if(step===2) $('#xfBack').click(); const x = $('#xfShip'); if(x) x.scrollIntoView({block:'center'}); }}});
       return;
     }
     const rbDone = !!(xfRb && xfRb.done);
@@ -35707,7 +35847,7 @@ function transferStockModal(opts){
       } : ()=>{}, 'In transit to '+placeLabel(t));
       if(!rbDone) xfShipCost(ship, f, t, items.reduce((n,it)=>n+it.qty, 0), shipId);
       xfReqSent();
-      if(rbDone){ flowDoneModal('In transit to ' + placeLabel(t), xfRb.f, boxes); return; }
+      if(rbDone){ if(!BN15_ON || boxes.length) flowDoneModal('In transit to ' + placeLabel(t), xfRb.f, boxes); return; }
       if(boxes.length && !(ship && ship.on && ship.reimb)) boxLabelReminder(boxes);
       return;
     }
@@ -35750,7 +35890,7 @@ function transferStockModal(opts){
       });
     } : ()=>{}, done);
     if(!rbDone) xfShipCost(ship, f, t, moves.reduce((n,m)=>n+m.qty, 0), '', movePrefix);
-    else flowDoneModal(done, xfRb.f);
+    else if(!BN15_ON) flowDoneModal(done, xfRb.f);
     // b462: a sub-warehouse emptied by this transfer and marked Delete goes now (the books have arrived).
     if(XF2_ON) dropList().forEach(hid=>commit({action:'deleteHolder', holderId:hid, season},
       fromHere ? st=>{ st.holders = (st.holders||[]).filter(h=>h.holderId!==hid); } : ()=>{}, null));

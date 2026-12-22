@@ -182,6 +182,8 @@ function call(params){
   if(__rec) __fs.appendFileSync(__rec, JSON.stringify(params) + '\n');
   if(__mem && __mem.forget && process.env.TBS_SQL_COLD) __mem.forget();
   const e = { postData:{ contents: JSON.stringify(params) } };
+  // b539: the Cloudflare server names who is asking for ↶ ↷; here, the name sent stands in.
+  if(typeof setUndoKey_ === 'function') setUndoKey_('e:' + String((params && params.by) || 'main app').toLowerCase());
   const out = handle(e);
   try { return JSON.parse(out.getContent()); }
   catch(err){ return { ok:false, error:'unparseable', raw:out }; }

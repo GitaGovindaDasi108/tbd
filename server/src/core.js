@@ -367,6 +367,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   const reply = o => JSON.stringify(o);
   async function request(e) {
     VIEW = null; LAST_ACT = ''; LAST_TRAINEE = false; TRAIN = false;
+    try { app.setUndoKey_(''); } catch (err) {}   // b539: nobody's ↶ ↷ until we know who is asking
     // b502: the one-time repair runs on the first request after this deploy, not an hour later.
     if (!REOPEN_FIXED) { REOPEN_FIXED = true; try { app.sheetMemoClear_(); app.setSeasonContext_(''); app.reopenParentsFix_(); } catch (err) { console.log('reopenParentsFix_: ' + err); } }
     try {
@@ -617,6 +618,10 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     }
     // View as someone else (practice only, Universal only).
     TRAIN = !!(practice && me && p.tr && realAuth.isDev(me));
+    /* b539: ↶ ↷ belong to the person really signed in, even while they view the
+       app as someone else; a link holder is told apart by link and name. */
+    try { app.setUndoKey_(me ? 'e:' + String(me).toLowerCase()
+      : (linkKey && String(p.by || '').trim() ? 'k:' + linkKey + ':' + String(p.by).trim().toLowerCase().slice(0, 40) : '')); } catch (err) {}
     if (me && p.va && typeof p.va === 'object') me = viewAs(me, p.va);
     LAST_TRAINEE = isTrainee(me);
     // The people Universal may view the app as (practice only).
