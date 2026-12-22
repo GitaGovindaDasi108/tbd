@@ -620,7 +620,19 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     TRAIN = !!(practice && me && p.tr && realAuth.isDev(me));
     /* b539: ↶ ↷ belong to the person really signed in, even while they view the
        app as someone else; a link holder is told apart by link and name. */
-    try { app.setUndoKey_(me ? 'e:' + String(me).toLowerCase()
+    /* b547 (Gita, 22 Dec 3:20 PM IST: "The undo/redo buttons need to work EVERYWHERE and IN EVERY SITUATION. They need
+       to only undo what's going on for that particular context. In training, they only undo/redo training things. In
+       practice, they only undo/redo practice things. Live app, live app things. View as, view as things."): live and
+       practice are separate servers already; on the practice server, Training and each View as get their own key,
+       so ↶ there reaches only what was done there. */
+    let ctx = '';
+    if (me && TRAIN) ctx += '|tr';
+    const vaCtx = p.va && typeof p.va === 'object' ? p.va : p.vo && typeof p.vo === 'object' ? p.vo : null;   // vo: Developer Override
+    if (me && vaCtx) {
+      const v = vaCtx;
+      ctx += '|va:' + (v.email ? String(v.email).toLowerCase() : String(v.role || '') + '@' + String(v.placeId || '')).slice(0, 120);
+    }
+    try { app.setUndoKey_(me ? 'e:' + String(me).toLowerCase() + ctx
       : (linkKey && String(p.by || '').trim() ? 'k:' + linkKey + ':' + String(p.by).trim().toLowerCase().slice(0, 40) : '')); } catch (err) {}
     if (me && p.va && typeof p.va === 'object') me = viewAs(me, p.va);
     LAST_TRAINEE = isTrainee(me);

@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b546';
+var SERVER_BUILD = 'b547';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -304,7 +304,8 @@ function undoMine_(r) {
   if (k) return k === _undoKey;
   // Lines written before b539 carry only a name: a signed-in person's own name still matches.
   var me = String(_cashBy || '');
-  return _undoKey.indexOf('e:') === 0 && !!me && String(r.who || '') === me &&
+  // (b547: only in the plain app; Training and View as start with nothing before b547 to reach.)
+  return _undoKey.indexOf('e:') === 0 && _undoKey.indexOf('|') < 0 && !!me && String(r.who || '') === me &&
     !/^(main app|coordinator link|seller link|The app|Pre-order sheet|Read only|Expenses|reimbursement link)$/.test(me);
 }
 
