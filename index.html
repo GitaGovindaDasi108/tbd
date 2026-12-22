@@ -3127,6 +3127,7 @@ html.bn20 .md .md-nhint + .sx-line{margin-top:12px}
 html.bn20 .md .fr-sec .fr-h > span{font-weight:700}
 html.bn21 .md .fr-sec .fr-h > .btn{white-space:nowrap;flex:none}
 html.bn12 .sx-h.xf-top{border-top:0;padding-top:0;margin-top:4px}
+html.bn22 .xf-s2 > .xf-top{display:none}
 html.bn20 .bulk-head .ax-tsa{white-space:nowrap}
 /* b535: Add Stock's second page (couriers and receivers) shows only that page. */
 html.bn11 .sp.sp-s2 > :not(#spBody):not(.err){display:none}
@@ -3594,7 +3595,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b551</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b552</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -28933,7 +28934,16 @@ const MBT_ON = PRACTICE_NEW;
 /* b550 (Gita, 22 Dec 5:06 PM IST: "When I click "settle" have it ask me the payment type for how the buyer is settling."):
    Settle asks how the balance is paid, and the balance is recorded as a payment of that type (practice). */
 const SETTLE_TYPE_ON = PRACTICE_NEW;
+/* b552 (Gita, 22 Dec 5:48 PM IST: "The most superior version of all of these in terms of formatting is transfer existing
+   stock to one location ... "Sending and Receiving" title should now say, "Choose the Courier and The Receiver" ... Choose
+   the "Origin and Destination" should be eliminated once we're on the sending and receiving page. This formatting and order
+   of operations should be transferred to all three other protocols. Keep the "Printing Costs" button on Add stock ... Add
+   Stock is the transfer protocol without the transfer ... minus the two major differences: Printing cost, and there is no
+   limit to how many items one can add."): Add Stock, Transfer and both Multiple Destinations take Transfer's order. */
+const BN22_ON = PRACTICE_NEW;
+const CCR = 'Choose the Courier and The Receiver';
 if(BN21_ON && document.documentElement) document.documentElement.classList.add('bn21');
+if(BN22_ON && document.documentElement) document.documentElement.classList.add('bn22');
 /* b545 (Gita, 22 Dec Build Note: "This shipping recap should be just the destination and the number of books. Shipping #
    Books to LOCATION"): Add Stock's shipping expense says it so. */
 const shipRecap = (n, place) => 'Shipping ' + n + ' Book' + (n===1 ? '' : 's') + ' to ' + placeLabel(place);
@@ -29327,7 +29337,8 @@ function addStockMultiModal(o){
   const shipCurs = d => [...new Set([defaultCur(), ...(((d.ctx||{}).region||{}).currencies||[]), 'USD', 'EUR', 'INR'].filter(Boolean))];
   function page1HTML(){
     const pc = M.pc;
-    if(XF) return `${pageOfHTML(1, pages())}
+    const OD = PK22 ? '<div class="sx-h xf-top">Choose the Origin and Destination</div>' : '', SH = PK22 ? '<div class="sx-h">Enter Shipping Costs</div>' : '';
+    if(XF) return `${pageOfHTML(1, pages())}${OD}
       <div class="field"><label>Transfer From</label>
         <div class="hint">The shelf the books come off: a warehouse, a sub-warehouse or an event.</div>
         ${placePickerHTML('mdFrom')}</div>
@@ -29339,8 +29350,8 @@ function addStockMultiModal(o){
         ${placePickerHTML('mdP' + d.key)}
         ${d.err ? `<div class="err">${esc(d.err)}</div>` : ''}</div>`).join('')}
       <button type="button" class="btn btn-ghost btn-sm md-add" id="mdAdd">＋ Add destination</button>
-      ${BN6_ON ? shipAllHTML() : ''}`;
-    return `${pageOfHTML(1, pages())}
+      ${BN6_ON ? SH + shipAllHTML() : ''}`;
+    return `${pageOfHTML(1, pages())}${OD}
       <div class="field"><label>Coming From</label>
         <div class="hint">Where are these books coming from? (For example: the printer, a temple, a devotee.)</div>
         <input id="mdSource" type="text" placeholder="Source" value="${esc(M.source)}"></div>
@@ -29356,7 +29367,7 @@ function addStockMultiModal(o){
         ${placePickerHTML('mdP' + d.key)}
         ${d.err ? `<div class="err">${esc(d.err)}</div>` : ''}</div>`).join('')}
       <button type="button" class="btn btn-ghost btn-sm md-add" id="mdAdd">＋ Add destination</button>
-      ${BN12_ON && BN6_ON ? shipAllHTML() : ''}`;
+      ${BN12_ON && BN6_ON ? SH + shipAllHTML() : ''}`;
   }
   // Each courier after the first: name, number, their own receiver if not the same, and the books they carry.
   // b532: the same title can come off two shelves for one destination; couriers count it once.
@@ -29528,9 +29539,51 @@ function addStockMultiModal(o){
   /* b550 (Gita, 22 Dec Build Note #186: "The first page of transfer existing stock when only one destination is chosen
      should be the way that all the subsequent pages operate."): a transfer's destination pages take the same headings. */
   const PK21 = BN21_ON && XF;
+  const PK22 = BN22_ON && BN13_ON;
+  /* b552: a destination's page in Transfer's order: Choose Transfer Type, Choose the Packing Scheme (books that travel),
+     Choose Books, Enter Shipping Costs, then Choose the Courier and The Receiver. Add Stock too ("Add Stock is the transfer
+     protocol without the transfer"). */
+  function destPage22(d, i){
+    const f = d.f, v = k => esc(f[k] || ''), transit = d.where==='transit', boxes = transit && MD_BOX && d.pack==='boxes';
+    const sr = transit ? `${C20 ? '' : '<div class="cash-sub sr-h">Sending</div>'}<div class="field"><label>${BN9_ON ? 'Choose Courier Type' : 'Courier for Books'}</label>
+        <select data-k="courier">
+          <option value="devotee" ${f.courier!=='shipping'?'selected':''}>Devotee</option>
+          <option value="shipping" ${f.courier==='shipping'?'selected':''}>Shipping Company</option>
+        </select></div>
+      ${C20 ? sendC20(d) : f.courier!=='shipping' ? `${d.cps.length ? '<div class="lg-title">Courier 1</div>' : ''}<div class="field"><label>Name of Devotee Courier</label>
+          <input type="text" data-k="carrier" data-ct="name" data-ctg="mc${d.key}" data-pl="ctList" autocomplete="off" placeholder="Narada Muni" value="${v('carrier')}"></div>
+        <div class="field"><label>WhatsApp Number</label>
+          <input type="tel" data-k="phone" data-ct="phone" data-ctg="mc${d.key}" placeholder="+11081728108" value="${v('phone')}"></div>
+        ${MD_SR ? `<div class="field"><label>Expected Arrival (if known)</label><input type="date" data-k="etaD" value="${v('etaD')}"></div>` : ''}
+        ${RCV_ON ? '<div class="cash-sub sr-h">Receiving</div>' + rcvHTML('mr' + d.key) : ''}
+        <div id="mdCps">${cpsHTML(d)}</div>
+        <div class="xf-cpadd"><button type="button" class="btn btn-ghost btn-sm" data-mdcpadd>＋ Add another courier</button></div>
+        ${MD_SR ? '' : `<div class="field"><label>Expected Arrival (if known)</label><input type="date" data-k="etaD" value="${v('etaD')}"></div>`}`
+      : `<div class="field"><label>Tracking Number</label><input type="text" data-k="tracking" value="${v('tracking')}"></div>
+        <div class="field"><label>Tracking Website</label><input type="url" data-k="trackingUrl" placeholder="https://…" value="${v('trackingUrl')}"></div>
+        <div class="field"><label>Expected Arrival (Please fill when known)</label><input type="date" data-k="etaS" value="${v('etaS')}"></div>
+        <div class="cash-sub sr-h">Receiving</div>${rcvHTML('mr' + d.key)}`}
+      <div class="hint${C20 ? ' md-nhint' : ''}">Nothing is added to the shelf yet. The books show as <b>in transit</b> to ${esc(placeLabel(d.place))} until someone marks them arrived in “Books in transit”.</div>` : '';
+    return `${pageOfHTML(i + 2, pages())}
+      <div class="md-dh">Destination ${i+1} of ${M.dests.length}</div>
+      <div class="md-dn">${esc(placeLabel(d.place))}</div>
+      <div class="sx-h">Choose Transfer Type</div><div class="field"><label>What kind of transfer is this?</label><div class="xf-ticks">
+          <label class="nt-tick ch-tick"><input type="checkbox" data-mdw="there"${d.where==='there'?' checked':''}> ${THERE_NOW()}</label>
+          <label class="nt-tick ch-tick"><input type="checkbox" data-mdw="transit"${transit?' checked':''}> Books Need to Travel</label></div></div>
+      ${transit && MD_BOX ? `<div class="sx-h">Choose the Packing Scheme</div><div class="field"><label>How are the books being shipped?</label><div class="xf-ticks">
+          <label class="nt-tick ch-tick"><input type="checkbox" data-mdpk="boxes"${d.pack==='boxes'?' checked':''}> Itemized Boxes</label>
+          <label class="nt-tick ch-tick"><input type="checkbox" data-mdpk="books"${d.pack!=='boxes'?' checked':''}> Individual Books</label></div></div>${boxes ? '<div id="mdBxMode"></div>' : ''}` : ''}
+      <div class="sx-h">Choose Books</div>
+      ${destBooksHTML(d, i)}
+      ${boxes ? '<div id="mdBoxes"></div>' : ''}
+      ${d.where && shipHTML(d) ? `<div class="sx-h">Enter Shipping Costs</div>${shipHTML(d)}` : ''}
+      ${transit ? `<div class="sx-h">${CCR}</div>${sr}` : ''}
+      ${d.where ? `${transit ? '' : '<div class="sx-line"></div>'}<div class="field"><label>Note (optional)</label><input type="text" data-k="note" value="${v('note')}" placeholder="${transit ? 'e.g. two boxes, one bag' : 'e.g. carton from Kraków, damaged copies removed'}"></div>` : ''}`;
+  }
   function destPageHTML(i){
     const d = M.dests[i], f = d.f, v = k => esc(f[k] || '');
     const transit = d.where==='transit';
+    if(PK22) return destPage22(d, i);
     return `${pageOfHTML(i + 2, pages())}
       <div class="md-dh">Destination ${i+1} of ${M.dests.length}</div>
       <div class="md-dn">${esc(placeLabel(d.place))}</div>
@@ -29674,7 +29727,7 @@ function addStockMultiModal(o){
     if(MD_BOX && d.where==='transit' && d.pack==='boxes' && $('#mdBoxes')){
       const going = mdBoxGoing(d), bl = Object.keys(going).map(id=>bookById(id) || bookOf(d, id)).filter(Boolean);
       d.boxRows = d.boxRows || [];
-      boxEditor($('#mdBoxes'), d.boxRows, bl, ()=>{}, id=>going[id]||0, {std:true, cur:'Going', left:'Not boxed', modeEl:PK21 ? $('#mdBxMode') : null, labH:PK21});
+      boxEditor($('#mdBoxes'), d.boxRows, bl, ()=>{}, id=>going[id]||0, {std:true, cur:'Going', left:'Not boxed', modeEl:PK21 || PK22 ? $('#mdBxMode') : null, labH:PK21 || PK22});
     }
     // What was typed comes back after a redraw (the receiver boxes are drawn empty).
     body.querySelectorAll('input[data-k]').forEach(inp=>{ const k = inp.dataset.k; if(d.f[k]!==undefined && inp.type!=='radio' && !inp.value) inp.value = d.f[k]; });
@@ -30095,6 +30148,7 @@ function addStockModal(opts){
      a line between; and "Add stock does not need 'How are the books being shipped'". The books come first (AX2). */
   const AX2 = AX && BN12_ON;
   const SXH = (t, sub) => `<div class="sx-h${sub ? ' sx-sub' : ''}">${t}</div>`;
+  const SP22 = BN22_ON && AX2 && BN13_ON;   // b552: Transfer's order and headings
   let spPage = 1;
   let spRb = null;   // b538: the reimbursement page (its ids made ahead, so the request names this batch)
   if(AX) lines = [];
@@ -30104,6 +30158,7 @@ function addStockModal(opts){
     ${mHead(E ? 'Edit Batch in Transit' : 'Add Stock')}
     <div class="m-body sp${STOCK_COMPACT_ON ? ' cmp' : ''}">
       ${E ? `<div class="hint xf-edit">Everything this batch was sent with is filled in${EA ? '' : ', its costs too'}. Change anything, then save: it is kept just as you leave it${EA ? '. It stays headed for the shelf it was added to' : ''}.</div>` : ''}
+      ${SP22 ? '<div class="sx-h xf-top">Choose the Origin and Destination</div>' : ''}
       <div class="field"><label>Coming From</label>
         <div class="hint">Where are these books coming from? (For example: the printer, a temple, a devotee.)</div>
         <input id="spSource" type="text" placeholder="Source"></div>
@@ -30120,8 +30175,8 @@ function addStockModal(opts){
         ${EA ? '' : `<div class="sp-addnew">Can’t find your destination?
           <button type="button" class="linkish" data-act="addnewplace" data-then="stock">Click here to add it.</button></div>`}
       </div>
-      ${AX ? `<div class="field" id="spWhereWrap" hidden><label>${BN15_ON ? 'Where are the books, currently?' : 'What kind of stock addition is this?'}</label><div class="xf-ticks">
-          <label class="nt-tick ch-tick"><input type="checkbox" data-spw="there"${where==='there'?' checked':''}> ${BN15_ON ? 'At The Destination' : THERE_NOW()}</label>
+      ${AX ? `<div class="field" id="spWhereWrap" hidden><label>${SP22 ? 'What kind of transfer is this?' : BN15_ON ? 'Where are the books, currently?' : 'What kind of stock addition is this?'}</label><div class="xf-ticks">
+          <label class="nt-tick ch-tick"><input type="checkbox" data-spw="there"${where==='there'?' checked':''}> ${BN15_ON && !SP22 ? 'At The Destination' : THERE_NOW()}</label>
           <label class="nt-tick ch-tick"><input type="checkbox" data-spw="transit"${where==='transit'?' checked':''}> Books Need to Travel</label></div>
           ${BN14_ON ? `<div class="hint nt-hint" id="spTravHint"${where==='transit'?'':' hidden'}>Click “Save and Continue” to add shipping and receiving information.</div>` : ''}</div>` : `<div class="field" id="spWhereWrap" hidden><label>Where are the books right now?</label>
         <select id="spWhere">
@@ -30405,6 +30460,7 @@ function addStockModal(opts){
   /* b536: Choose Books first, then Sending and Receiving (where the books are). Arriving now: Shipping Costs and the
      note on the same page. Travelling: page 2 has Sending, Receiving, Shipping Costs and the note. */
   function axDraw2(sa){
+    if(SP22) return axDraw22(sa);
     const there = where==='there', travel = where==='transit';
     const note = `<div class="field"><label>Note (optional)</label>
           <input type="text" data-k="note" placeholder="${there ? 'e.g. carton from Kraków, damaged copies removed' : 'e.g. two boxes, one bag'}"></div>`;
@@ -30419,6 +30475,31 @@ function addStockModal(opts){
     const slot = $('#spShipSlot'); if(sa && slot){ slot.replaceWith(sa); sa.hidden = false; }
     restoreTyped();
     if(travel) syncCourier();
+    recalc();
+    spPageShow();
+  }
+  /* b552: Transfer's order: Choose Transfer Type, Choose the Packing Scheme (books that travel), Choose Books (or the
+     boxes), Enter Shipping Costs and the note; books that travel get page 2, Choose the Courier and The Receiver. */
+  function axDraw22(sa){
+    const there = where==='there', travel = where==='transit', boxed = travel && BOX_ON && spPack==='boxes';
+    const note = `<div class="field"><label>Note (optional)</label>
+          <input type="text" data-k="note" placeholder="${there ? 'e.g. carton from Kraków, damaged copies removed' : 'e.g. two boxes, one bag'}"></div>`;
+    const p1 = SXH('Choose Transfer Type') + '<div id="spWhereSlot"></div>'
+      + (travel && BOX_ON ? SXH('Choose the Packing Scheme') + `<div class="field"><label>How are the books being shipped?</label><div class="xf-ticks">
+          <label class="nt-tick ch-tick"><input type="checkbox" data-sppk="boxes"${boxed?' checked':''}> Itemized Boxes</label>
+          <label class="nt-tick ch-tick"><input type="checkbox" data-sppk="books"${boxed?'':' checked'}> Individual Books</label></div></div>` + (boxed ? '<div id="spBxMode"></div>' : '') : '')
+      + SXH('Choose Books') + (boxed ? `<div id="spBoxes"></div>${totalsHTML()}` : bulkHTML() + axTableHTML())
+      + (where ? SXH('Enter Shipping Costs') + '<div id="spShipSlot"></div>' + note : '')
+      + '<div id="spSubWarn"></div><div id="preWarn"></div>';
+    const p2 = travel ? `<div id="spP2" hidden>${SXH(CCR)}<div class="xf-s2sum" id="spSum"></div>${courierHTML()}</div>` : '';
+    $('#spBody').innerHTML = `<div id="spP1">${p1}</div>` + p2;
+    const ww = $('#spWhereWrap'), wslot = $('#spWhereSlot'); if(ww && wslot){ wslot.replaceWith(ww); ww.hidden = false; }
+    const slot = $('#spShipSlot'); if(sa && slot){ slot.replaceWith(sa); sa.hidden = false; }
+    restoreTyped();
+    if(travel) syncCourier();
+    document.querySelectorAll('#spBody [data-sppk]').forEach(x=>x.addEventListener('change', e=>{ e.stopPropagation();
+      if(!x.checked){ x.checked = true; return; } keepTyped(); spPack = x.dataset.sppk; draw(); }));
+    if(boxed) boxEditor($('#spBoxes'), spBoxRows, axBooks().filter(b=>!staged.includes(b)), t=>{ spBoxT = t; recalc(); }, null, {std:BN8_ON, modeEl:$('#spBxMode'), labH:true});
     recalc();
     spPageShow();
   }
@@ -30456,6 +30537,24 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
     return courierHTML() + transitRest();
   }
   function courierHTML(){
+    /* b552: laid out as Transfer's second page: the courier type, then one box with Sending (Courier 1) and Receiving. */
+    if(SP22) return `<div class="field"><label>Choose Courier Type</label>
+        <select id="spCourier" data-k="courier">
+          <option value="devotee">Devotee</option>
+          <option value="shipping">Shipping Company</option>
+        </select></div>
+      <div class="cp-box xf-c1">
+        <div id="spDevotee" class="sp-group"><div class="sr-sub sr-snd">Sending</div><div class="lg-title">Courier 1</div>
+          <div class="row2"><div class="field"><label>Name of Devotee Courier</label><input type="text" data-k="carrier" data-ct="name" data-ctg="xc" data-pl="ctList" autocomplete="off" placeholder="Narada Muni"></div>
+          <div class="field"><label>WhatsApp Number</label><input type="tel" data-k="phone" data-ct="phone" data-ctg="xc" placeholder="+11081728108"></div></div>
+          <div class="field"><label>Expected Arrival (if known)</label><input type="date" data-k="etaD"></div></div>
+        <div id="spShipping" class="sp-group" hidden><div class="sr-sub sr-snd">Sending</div>
+          <div class="row2"><div class="field"><label>Tracking Number</label><input type="text" data-k="tracking"></div>
+          <div class="field"><label>Tracking Website</label><input type="url" data-k="trackingUrl" placeholder="https://…"></div></div>
+          <div class="field"><label>Expected Arrival (Please fill when known)</label><input type="date" data-k="etaS"></div></div>
+        <div class="sr-sub">Receiving</div><div class="row2">${rcvHTML('xr')}</div></div>
+      <div class="hint">Nothing is added to the shelf yet. The books show as <b>in transit</b> to
+        ${esc(placeLabel(ctx.place))} until someone marks them arrived in “Books in transit”.</div>`;
     return `<div class="cash-sub sr-h">Sending</div><div class="field"><label>${BN9_ON ? 'Choose Courier Type' : 'Courier for Books'}</label>
         <select id="spCourier" data-k="courier">
           <option value="devotee">Devotee</option>
@@ -36300,7 +36399,7 @@ function transferStockModal(opts){
     const n = [...document.querySelectorAll('#xfBody .xf-in')].reduce((a,i)=>a+val(i),0);
     mb.classList.add('xf-s2'); s2.hidden = false; $('#xfBack').hidden = false;
     /* b548 (Gita, 22 Dec Build Note: "Switch sending and receiving and the book count. Line, Sending and receiving, book count"). */
-    const sum = `<div class="xf-s2sum"><b>${n} book${n===1?'':'s'}</b> from ${esc(placeLabel(f))} to ${esc(placeLabel(t))}</div>`, srh = BN13_ON ? '<div class="sx-h">Sending and Receiving</div>' : '';
+    const sum = `<div class="xf-s2sum"><b>${n} book${n===1?'':'s'}</b> from ${esc(placeLabel(f))} to ${esc(placeLabel(t))}</div>`, srh = BN13_ON ? `<div class="sx-h">${BN22_ON ? CCR : 'Sending and Receiving'}</div>` : '';
     s2.innerHTML = (BN20_ON ? srh + sum : sum + srh) + courier2HTML();
     restoreTyped(); syncCourier(); cpsDraw(); recalc();
     mb.scrollTop = 0;
