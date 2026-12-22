@@ -13887,13 +13887,27 @@ var BUILT_BY_CLAUDE_ = {
   b538: ['bnmxxz56qg5l11','bnmxxyz1dgiix2','bnmxxyfybwjomw','bnmxxyc8jd8ya9','bnmxxya9ue1xju','bnmxxy8pz8xnyq','bnmxxy82249fj0',
     'bnmxxy6fkc76oj','bnmxxy1bmi8ace','bnmxxxzlsxalbe','bnmxxxx7a9mv04','bnmxxxwejfcacf']
 };
+/* b543 (Gita, 22 Dec: "If there are strange sentence fragments in build notes, it's likely because the note saved even
+   though I deleted the text. You can ignore sentence fragments like this in the future, and just delete those notes."):
+   the fragments a build drops move to Deleted (she can still bring one back from there), once per build. */
+var DELETED_BY_CLAUDE_ = {
+  b543: ['bnmxy3vzeg64io']
+};
 /** The builds whose notes are not yet moved (done: the builds already moved); returns the builds now done. */
 function buildNotesMarkBuilt_(done) {
   done = done || [];
   var todo = Object.keys(BUILT_BY_CLAUDE_).filter(function (b) { return done.indexOf(b) < 0; });
-  if (!todo.length || !dbHas_('_buildnotes')) return [];                   // no notes yet: nothing to move, nothing written
+  var drop = Object.keys(DELETED_BY_CLAUDE_).filter(function (b) { return done.indexOf('del:' + b) < 0; });
+  if ((!todo.length && !drop.length) || !dbHas_('_buildnotes')) return [];  // no notes yet: nothing to move, nothing written
   var all = buildNotesAll_();
-  todo.forEach(function (b) {
+  drop.forEach(function (b) {
+    DELETED_BY_CLAUDE_[b].forEach(function (id) {
+      var r = all.filter(function (x) { return x.id === id; })[0];
+      if (r && (r.status === 'open' || r.status === 'building')) dbUpdate_('_buildnotes', firstOnly_({ id: id }), { status: 'deleted' });
+    });
+  });
+  todo = todo.concat(drop.map(function (b) { return 'del:' + b; }));
+  todo.filter(function (b) { return b.indexOf('del:') !== 0; }).forEach(function (b) {
     BUILT_BY_CLAUDE_[b].forEach(function (id) {
       var r = all.filter(function (x) { return x.id === id; })[0];
       if (r && (r.status === 'open' || r.status === 'building')) dbUpdate_('_buildnotes', firstOnly_({ id: id }), { status: 'built', doneAt: new Date(), doneBy: 'Claude (' + b + ')' });
