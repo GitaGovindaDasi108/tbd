@@ -1881,6 +1881,11 @@ html.bn17 .list-view .inv-grid > .book .bk-q2 .bk-exp{display:block;flex-basis:1
 .mb-row.chosen{background:#FBF3E4}
 .mb-row.chosen .mb-name{color:var(--saffron-d)}
 .mb-count{font-size:12px;font-weight:700;color:var(--saffron-d);margin:2px 0 10px}
+/* b550: Multiple Book Sale table (practice). */
+.mbt-top{display:flex;gap:8px;margin:2px 0 8px}
+.mbt .bulk-head,.mbt .bulk-row{grid-template-columns:1fr 56px 64px 64px;gap:8px}
+.mbt .bulk-row.chosen{background:#FBF3E4}
+.mbt{margin-bottom:6px}
 .log-item.bundle .li-book{color:var(--saffron-d)}
 .badge.bundle-b{background:#F3E8D0;color:var(--saffron-d)}
 
@@ -3120,6 +3125,8 @@ html.bn20 :is(#spP2, #xfStep2, .md) .dt-wrap .dt-txt{padding-right:30px}
 html.bn20 :is(#spP2, #xfStep2, .md) :is(.row2 .field input:not([type=checkbox]):not([type=radio]):not([type=file]), .dt-txt, .cp-top input){min-height:31px;height:31px;padding-top:4px;padding-bottom:4px;line-height:1.3;box-sizing:border-box}
 html.bn20 .md .md-nhint + .sx-line{margin-top:12px}
 html.bn20 .md .fr-sec .fr-h > span{font-weight:700}
+html.bn21 .md .fr-sec .fr-h > .btn{white-space:nowrap;flex:none}
+html.bn12 .sx-h.xf-top{border-top:0;padding-top:0;margin-top:4px}
 html.bn20 .bulk-head .ax-tsa{white-space:nowrap}
 /* b535: Add Stock's second page (couriers and receivers) shows only that page. */
 html.bn11 .sp.sp-s2 > :not(#spBody):not(.err){display:none}
@@ -3587,7 +3594,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b549</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b550</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -6828,6 +6835,7 @@ function outboxDone(opId){ outboxSave(outboxLoad().filter(x=>x.opId!==opId)); }
 const NOTE_ON = true;   // b484 (Gita, 19 Dec): bell and Request Stock live
 let NOTES = { items:[], mail:'', push:'', at:0, busy:false, err:'' };
 const NOTE_KINDS = {
+  pexp:['🧾','Costs to enter'],   // b550: Pending Expenses (printing or shipping costs not known yet)
   instmon:['💳','Payment plan to monitor'],   // b468
   stock:['📦','Stock requested'], fulfil:['🤝','Pre-order to fulfill'], claim:['💸','Reimbursement claim'], signin:['🙋','Sign-in request'],
   pay:['💰','Payments owed'], pre:['📘','Pre-orders to deliver'], change:['🪙','Change we owe'], count:['🔢','Counts to look into'],
@@ -6983,9 +6991,10 @@ function noteTodoHTML(list, fresh){
         <span class="nt-ic" aria-hidden="true">${k[0]}</span>
         <span class="nt-main"><span class="nt-text">${esc(k[1])} <span class="nt-n${nNew?' on':''}">${g.length}</span></span>
         <span class="nt-meta">${esc(n0.place||'')}</span></span>
-        ${n0.kind==='receive' ? '' : `<button type="button" class="btn btn-ghost btn-xs nt-go" ${noteGoAttrs(n0)}>Go ›</button>`}</summary>
+        ${n0.kind==='receive' || n0.kind==='pexp' ? '' : `<button type="button" class="btn btn-ghost btn-xs nt-go" ${noteGoAttrs(n0)}>Go ›</button>`}</summary>
       <div class="nt-sub">${g.map(n=>`<div class="nt-li" data-nk="${esc(n.key)}">${fresh.has(n.key)?'<span class="nt-dot">New</span> ':''}${esc(n.text)}${n.at?' <span class="nt-meta">· '+esc(noteWhen(n.at))+'</span>':''}
         ${n.kind==='receive' ? `${(n.lines||[]).map(l=>`<div class="nt-meta">${esc(l)}</div>`).join('')}<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="ntrecv" data-key="${esc(n.key)}">Counted: Mark Received</button></div>` : ''}
+        ${n.kind==='pexp' && pendExps().some(y=>y.id===n.id) ? `<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="pexadd" data-id="${esc(n.id)}">Add cost</button></div>` : ''}
         ${n.kind==='autoclosed' ? `<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="ntacl" data-ans="ok" data-key="${esc(n.key)}">Approve</button> <button type="button" class="btn btn-ghost btn-xs" data-act="ntacl" data-ans="reopen" data-key="${esc(n.key)}">Re-open</button></div>` : ''}
         ${n.kind==='inst' || n.kind==='cashflag' ? `${(n.lines||[]).map(l=>`<div class="nt-meta">${esc(l)}</div>`).join('')}${n.phone ? `<div class="nt-acts"><a class="btn btn-ghost btn-xs" href="${esc(waUrl(n.phone))}" target="_blank" rel="noopener">💬 WhatsApp them</a></div>` : ''}` : ''}${n.group==='alert' ? ` <button type="button" class="btn btn-ghost btn-xs nt-lowoff" data-lowoff="${esc(n.id)}" data-lv="${esc(n.level||'')}" title="Stop alerts for this title (for you only)">Dismiss</button>` : ''}</div>`).join('')}</div>
     </details>`;
@@ -15617,8 +15626,24 @@ function bundleModal(edit){
   const bSpecOpen = !!edit;          // an edit shows everything the transaction holds
   /* Book by book, like Add Stock (b304 practice, live b305; Gita): type the
      title, then the language, then how many; "Add another book" for the next. */
-  const MB_LINES = true;
+  const MB_TBL = MBT_ON;
+  const MB_LINES = !MB_TBL;
   const MB_FULL = '__fullset';
+  // b550: Full Set = one each of these five Big Books (pressed again, one more each).
+  const MBT_SET = [/^seasons$/i, /^govardhana$/i, /^western$/i, /^eastern$/i, /^(sri )?radha$/i];
+  const mbtHTML = () => { const list = bundleBooks();
+    const rowF = b=>{ const id = esc(b.id), n = stockAt(b.id);
+      return `<div class="bulk-row ${catOfBook(b)}" data-mbrow="${id}"><div class="bn">${bookTitleHTML(b)}</div>
+        <div class="num${n<=0?' zero':''}" data-mbst="${id}">${n}</div>
+        <div><input class="xf-in mbt-q" type="number" min="0" step="1" inputmode="numeric" placeholder="0" data-book="${id}" data-kind="buy" aria-label="Buy ${esc(b.name)}"></div>
+        <div><input class="xf-in mbt-q" type="number" min="0" step="1" inputmode="numeric" placeholder="0" data-book="${id}" data-kind="pre" aria-label="Pre-order ${esc(b.name)}"></div></div>`; };
+    const kindOf = b => { const k = catOfBook(b); return CATS.includes(k) ? k : CATS[CATS.length-1]; };
+    const secs = CATS.map(k=>{ const mine = list.filter(b=>kindOf(b)===k); if(!mine.length) return '';
+      return `<div class="bulk-sec">${esc(CAT_LABEL[k]||k)}</div>` + (BN12_ON ? (BN14_ON ? LR(mine, rowF) : langRuns(mine, rowF)) : mine.map(rowF).join('')); }).join('');
+    return `<div class="mbt-top"><button type="button" class="btn btn-ghost btn-sm" id="mbFull">Full Set</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="mbClear">Clear</button></div>
+      <div class="sp-table xf-tbl mbt"><div class="bulk-head"><span>Title and language</span><span>In Stock</span><span>Buy</span><span>Pre-order</span></div>
+      <div class="bulk">${secs}</div></div>`; };
   const rows = MB_LINES ? '' : bundleBooks().map(b=>{
     const stock = stockAt(b.id);
     return `<div class="mb-row" data-book="${b.id}"
@@ -15652,7 +15677,7 @@ function bundleModal(edit){
         <select id="mbFrom"><option value="${esc(CUR_LOC)}">Warehouse</option>
           ${swChoices.map(x=>`<option value="${esc(x.id)}">${SW_NAMES_ON ? esc(x.name) : esc(x.label) + ' — ' + esc(x.name)}</option>`).join('')}</select></div>` : ''}
       ${MB_LINES ? `<div class="mbl" id="mbLines"></div>
-        <button type="button" class="btn btn-ghost btn-sm mbl-add" id="mbAddLine">＋ Add another book</button>` : `<div class="mb-list">${rows}</div>`}
+        <button type="button" class="btn btn-ghost btn-sm mbl-add" id="mbAddLine">＋ Add another book</button>` : MB_TBL ? mbtHTML() : `<div class="mb-list">${rows}</div>`}
       <div id="mbWarn" class="warn" hidden></div>
       <div id="preWarn"></div>
       <div class="mb-count" id="mbCount">Nothing selected yet.</div>
@@ -15771,6 +15796,8 @@ function bundleModal(edit){
     });
     const row=document.querySelector(`.mb-row[data-book="${bookId}"]`);
     if(row) row.classList.toggle('chosen', (counts[bookId].buy+counts[bookId].pre)>0);
+    if(MB_TBL) ['buy','pre'].forEach(kind=>{ const q = document.querySelector(`#modal .mbt-q[data-kind="${kind}"][data-book="${bookId}"]`);
+      if(q && document.activeElement!==q) q.value = counts[bookId][kind] || ''; });
   }
   function fillTotal(){
     if(payMode==='none') return;
@@ -15854,6 +15881,7 @@ function bundleModal(edit){
     bundleBooks().forEach(b=>{
       const el = document.querySelector(`#modal [data-stockfor="${b.id}"]`), n = stockAt(b.id);
       if(el){ el.textContent = n+' in stock'; el.classList.toggle('none', n<=0); }
+      const st = document.querySelector(`#modal [data-mbst="${b.id}"]`); if(st){ st.textContent = n; st.classList.toggle('zero', n<=0); }
     });
     // Anything already chosen that is not at the new place is flagged at once.
     const short = bundleBooks().filter(b=>counts[b.id].buy > stockAt(b.id));
@@ -15873,6 +15901,38 @@ function bundleModal(edit){
     [...$('#paySeg').children].forEach(x=>x.classList.toggle('on',x===b));
     applyPayMode();
   });
+  if(MB_TBL){
+    const tb = $('#modal .mbt');
+    tb.addEventListener('input', e=>{
+      const q = e.target.closest('.mbt-q'); if(!q) return;
+      const id = q.dataset.book, kind = q.dataset.kind; if(!counts[id]) return;
+      let n = Math.max(0, Math.floor(Number(q.value) || 0)); const w = $('#mbWarn');
+      // Buying takes copies off this shelf, so it cannot go past what is here.
+      if(kind==='buy' && n > stockAt(id)){ const have = Math.max(0, stockAt(id));
+        w.innerHTML = `${have > 0 ? 'Only <b>'+have+'</b>' : '<b>No</b>'} × ${esc((bookById(id)||{}).name||'')} at ${esc(locName(loc))}.
+          ${swChoices.length ? 'Choose where it is being sold from above, or pre-order it.' : 'Pre-order the rest instead.'}`;
+        w.hidden = false; n = have; q.value = n || ''; } else w.hidden = true;
+      counts[id][kind] = n;
+      const r = tb.querySelector(`[data-mbrow="${id}"]`); if(r) r.classList.toggle('chosen', counts[id].buy + counts[id].pre > 0);
+      pamt.dataset.touched = ''; fillTotal(); updateCount();
+    });
+    const mark = () => bundleBooks().forEach(b=>{ refreshRow(b.id); const r = tb.querySelector(`[data-mbrow="${b.id}"]`); if(r) r.classList.toggle('chosen', counts[b.id].buy + counts[b.id].pre > 0); });
+    $('#mbFull').addEventListener('click', ()=>{
+      const list = bundleBooks().filter(b=>catOfBook(b)==='big');
+      const langN = {}; list.forEach(b=>{ if(MBT_SET.some(re=>re.test(bookLang(b).base))){ const k = bookLang(b).lang || ''; langN[k] = (langN[k]||0) + 1; } });
+      MBT_SET.forEach(re=>{ const mine = list.filter(b=>re.test(bookLang(b).base)); if(!mine.length) return;
+        // A title in several languages: the language most of the set shares (English first on a tie).
+        const b = mine.slice().sort((a,c)=>((langN[bookLang(c).lang||'']||0) - (langN[bookLang(a).lang||'']||0)) || ((bookLang(c).lang==='English') - (bookLang(a).lang==='English')))[0];
+        const c = counts[b.id]; if(!c) return;
+        if(stockAt(b.id) - c.buy > 0) c.buy++; else c.pre++; });
+      $('#mbWarn').hidden = true; mark(); pamt.dataset.touched = ''; fillTotal(); updateCount();
+    });
+    $('#mbClear').addEventListener('click', ()=>{
+      Object.keys(counts).forEach(id=>{ counts[id].buy = 0; counts[id].pre = 0; });
+      tb.querySelectorAll('.mbt-q').forEach(q=>{ q.value = ''; });
+      $('#mbWarn').hidden = true; mark(); pamt.dataset.touched = ''; fillTotal(); updateCount();
+    });
+  }
   if(MB_LINES){
     const mbl = [];
     bundleBooks().forEach(b=>{ const c = counts[b.id]; if(c && c.buy + c.pre) mbl.push({t:bookLang(b).base, b:b.id, buy:c.buy, pre:c.pre}); });
@@ -28830,6 +28890,13 @@ const BN19_ON = PRACTICE_NEW;   // also: Add Stock's Sending and Receiving two a
 /* b548: Build Notes round 19 (Gita, 22 Dec), practice first. */
 const BN20_ON = PRACTICE_NEW;   // also (Gita: "This should just say, "total stock" make it one line instead of three"): Add Stock's column
 if(BN20_ON && document.documentElement) document.documentElement.classList.add('bn20');
+/* b550: Build Notes round 20 (Gita, 22 Dec), practice first. */
+const BN21_ON = PRACTICE_NEW;
+/* b550 (Gita, 22 Dec 4:54 PM IST: "Make multiple book sales go back to the old-school table ... just have it show the books
+   for sale, and allow people to enter values. Have a button at the top for "Full Set" ... Have a clear function. Push to
+   practice first."): Multiple Book Sale as a table of the shelf's titles with Buy and Pre-order boxes. */
+const MBT_ON = PRACTICE_NEW;
+if(BN21_ON && document.documentElement) document.documentElement.classList.add('bn21');
 /* b545 (Gita, 22 Dec Build Note: "This shipping recap should be just the destination and the number of books. Shipping #
    Books to LOCATION"): Add Stock's shipping expense says it so. */
 const shipRecap = (n, place) => 'Shipping ' + n + ' Book' + (n===1 ? '' : 's') + ' to ' + placeLabel(place);
@@ -29421,6 +29488,9 @@ function addStockMultiModal(o){
       <div id="mdCps">${cpsHTML(d)}</div>
       <div class="xf-cpadd"><button type="button" class="btn btn-ghost btn-sm" data-mdcpadd>＋ Add another courier</button></div>`;
   }
+  /* b550 (Gita, 22 Dec Build Note #186: "The first page of transfer existing stock when only one destination is chosen
+     should be the way that all the subsequent pages operate."): a transfer's destination pages take the same headings. */
+  const PK21 = BN21_ON && XF;
   function destPageHTML(i){
     const d = M.dests[i], f = d.f, v = k => esc(f[k] || '');
     const transit = d.where==='transit';
@@ -29429,7 +29499,7 @@ function addStockMultiModal(o){
       <div class="md-dn">${esc(placeLabel(d.place))}</div>
       ${BN13_ON ? '<div class="sx-h">Choose Books</div>' : ''}
       ${destBooksHTML(d, i)}
-      ${BN13_ON ? `<div class="sx-line"></div><div class="field"><label>${XF && BN16_ON ? 'What kind of transfer is this?' : XF ? 'How are the books going?' : BN15_ON ? 'Where are the books, currently?' : 'Where are the books right now?'}</label><div class="xf-ticks">
+      ${BN13_ON ? `${PK21 ? '<div class="sx-h">Choose Transfer Type</div>' : '<div class="sx-line"></div>'}<div class="field"><label>${XF && BN16_ON ? 'What kind of transfer is this?' : XF ? 'How are the books going?' : BN15_ON ? 'Where are the books, currently?' : 'Where are the books right now?'}</label><div class="xf-ticks">
           <label class="nt-tick ch-tick"><input type="checkbox" data-mdw="there"${d.where==='there'?' checked':''}> ${XF ? 'Books Are There Now' : 'At The Destination'}</label>
           <label class="nt-tick ch-tick"><input type="checkbox" data-mdw="transit"${transit?' checked':''}> ${XF ? 'Books Need to Travel' : 'Need to Travel'}</label></div></div>`
       : `<div class="field"><label>${XF ? 'How are the books going?' : BN15_ON ? 'Where are the books, currently?' : 'Where are the books right now?'}</label>
@@ -29458,8 +29528,11 @@ function addStockMultiModal(o){
         <div class="field"><label>Expected Arrival (Please fill when known)</label><input type="date" data-k="etaS" value="${v('etaS')}"></div>
         <div class="cash-sub sr-h">Receiving</div>${rcvHTML('mr' + d.key)}`}
       <div class="hint${C20 ? ' md-nhint' : ''}">Nothing is added to the shelf yet. The books show as <b>in transit</b> to ${esc(placeLabel(d.place))} until someone marks them arrived in “Books in transit”.</div>
-      ${MD_BOX && (XF || !BN13_ON) ? `${boxAskHTML('mdPack', d.pack)}${d.pack==='boxes' ? '<div class="hint">The books above, as they are packed. Box Labels show which numbers go on which boxes.</div><div id="mdBoxes"></div>' : ''}` : ''}` : ''}
-      ${d.where && BN13_ON && shipHTML(d) ? '<div class="sx-h">Shipping Costs</div>' : ''}
+      ${MD_BOX && (XF || !BN13_ON) ? (PK21 ? `<div class="sx-h">Choose the Packing Scheme</div><div class="field"><label>How are the books being shipped?</label><div class="xf-ticks">
+          <label class="nt-tick ch-tick"><input type="checkbox" data-mdpk="boxes"${d.pack==='boxes'?' checked':''}> Itemized Boxes</label>
+          <label class="nt-tick ch-tick"><input type="checkbox" data-mdpk="books"${d.pack!=='boxes'?' checked':''}> Individual Books</label></div></div>${d.pack==='boxes' ? '<div id="mdBxMode"></div><div id="mdBoxes"></div>' : ''}`
+        : `${boxAskHTML('mdPack', d.pack)}${d.pack==='boxes' ? '<div class="hint">The books above, as they are packed. Box Labels show which numbers go on which boxes.</div><div id="mdBoxes"></div>' : ''}`) : ''}` : ''}
+      ${d.where && BN13_ON && shipHTML(d) ? `<div class="sx-h">${PK21 ? 'Enter Shipping Costs' : 'Shipping Costs'}</div>` : ''}
       ${d.where ? shipHTML(d) : ''}
       ${d.where && BN20_ON ? '<div class="sx-line"></div>' : ''}
       ${d.where ? `<div class="field"><label>Note (optional)</label><input type="text" data-k="note" value="${v('note')}" placeholder="${transit ? 'e.g. two boxes, one bag' : 'e.g. carton from Kraków, damaged copies removed'}"></div>` : ''}`;
@@ -29534,8 +29607,11 @@ function addStockMultiModal(o){
       <div class="md-all">All destinations: ${sumLine(all)}</div>
       ${R20 && rbs.length ? `<div class="sx-h sx-sub">Reimbursements</div>` : ''}
       ${MD_RB ? rbNeed().map(d=>{ const f = (M.rb[d.key]||{}).f; if(!f) return '';
+        /* b550 (Gita, 22 Dec Build Note #184: "this title just needs to be bold. I also think the numbered count from above in
+           the shipped books is good. 1. Reimbursement x 2. Reimbursement y"). */
+        const rn = BN21_ON ? (rbs.indexOf(d) + 1) + '. ' : '';
         const pay = f.method ? esc(f.method) + (f.reimbCur && String(f.reimbCur).toUpperCase()!==String(f.cur).toUpperCase() ? ' in ' + esc(f.reimbCur) : '') : '';
-        return `<div class="fr-sec"><div class="fr-h"><span>Reimbursement · ${esc(placeLabel(d.place))}</span><button type="button" class="btn btn-ghost btn-xs" data-mdrb="${esc(d.key)}">✎ Edit</button></div>
+        return `<div class="fr-sec"><div class="fr-h"><span>${rn}Reimbursement · ${esc(placeLabel(d.place))}</span><button type="button" class="btn btn-ghost btn-xs" data-mdrb="${esc(d.key)}">✎ Edit</button></div>
           ${[`<b>${esc(cashFmt(Number(f.amt)||0, f.cur))}</b> · ${esc(f.desc||'')}`, pay ? 'Pay back by ' + pay : '', f.date ? 'Date of expense: ' + esc(f.date) : '',
             (f.receipts||[]).length ? (f.receipts.length + ' receipt' + (f.receipts.length===1 ? '' : 's')) : '', f.notes ? 'Notes: ' + esc(f.notes) : ''].filter(Boolean).map(t=>`<div class="fr-li">${t}</div>`).join('')}</div>`; }).join('') : ''}
       ${R20 ? '' : `<div class="hint">Nothing is saved until you press Submit. Each destination is then saved as its own ${XF ? 'transfer' : 'Add Stock'}, in the Activity Log.</div>`}`;
@@ -29561,7 +29637,7 @@ function addStockMultiModal(o){
     if(MD_BOX && d.where==='transit' && d.pack==='boxes' && $('#mdBoxes')){
       const going = mdBoxGoing(d), bl = Object.keys(going).map(id=>bookById(id) || bookOf(d, id)).filter(Boolean);
       d.boxRows = d.boxRows || [];
-      boxEditor($('#mdBoxes'), d.boxRows, bl, ()=>{}, id=>going[id]||0, {std:true, cur:'Going', left:'Not boxed'});
+      boxEditor($('#mdBoxes'), d.boxRows, bl, ()=>{}, id=>going[id]||0, {std:true, cur:'Going', left:'Not boxed', modeEl:PK21 ? $('#mdBxMode') : null, labH:PK21});
     }
     // What was typed comes back after a redraw (the receiver boxes are drawn empty).
     body.querySelectorAll('input[data-k]').forEach(inp=>{ const k = inp.dataset.k; if(d.f[k]!==undefined && inp.type!=='radio' && !inp.value) inp.value = d.f[k]; });
@@ -29652,6 +29728,7 @@ function addStockMultiModal(o){
       else if(k==='unk'){ d.ship.unk = t.checked; if(t.checked){ d.ship.amt = ''; d.ship.rb = false; } render(); }
       err(''); return; }
     if(t.id==='mdPack'){ d.pack = t.value; render(); return; }
+    if(t.dataset.mdpk){ if(!t.checked){ t.checked = true; return; } d.pack = t.dataset.mdpk; render(); return; }   // b550
     if(t.dataset.mdw){ d.where = t.checked ? t.dataset.mdw : ''; render(); return; }   // b537: blue tick boxes
     if(t.dataset.k){
       if(t.dataset.k==='where'){ d.where = t.value; render(); return; }
@@ -34590,6 +34667,9 @@ function boxEditor(el, rows, books, onChange, stockOf, eo){
      Books, 40 Adventures, 10 Govardhana); under it, ＋ Non-standard box and ＋ Mixed box as before. A standard line is an
      ordinary single-type line of the batch (std), so labels, couriers and saving are unchanged. Practice first. */
   const STD = !!(eo && eo.std);
+  /* b550 (Gita, 22 Dec Build Note #186): Transfer can show "I have my own packing scheme / Please suggest a packing scheme"
+     under its own heading (eo.modeEl), and the labels under "Enter Your Box Labels" or "Suggested Box Labels" (eo.labH). */
+  const MEL = eo && eo.modeEl, LABH = !!(eo && eo.labH);
   /* b537 (Gita, 22 Dec Build Note: "When we switched to Itemized boxes, we lost the sub-warehouses. We should still have
      them. The 'Itemized boxes' menu should look the same as the 'Individual books' menu ... The only difference is the
      display of standard boxes"): standard boxes are typed shelf by shelf (each line keeps its shelf, r.src), under the
@@ -34676,7 +34756,7 @@ function boxEditor(el, rows, books, onChange, stockOf, eo){
     const all = by.big + by.aotm + by.other;
     return `<div class="bx-sum"><div><b>${boxes}</b> box${boxes===1?'':'es'} · <b>${all}</b> book${all===1?'':'s'} will arrive</div>
       <div class="muted-note">Big Books ${by.big} · Adventures ${by.aotm}${by.other ? ' · Other ' + by.other : ''}</div></div>
-      ${nums.length && BN9_ON && rows.mode!=='suggest' ? `<div class="bx-labels"><div class="cash-sub">Box Labels</div>
+      ${nums.length && BN9_ON && rows.mode!=='suggest' ? `<div class="bx-labels">${LABH ? '<div class="sx-h">Enter Your Box Labels</div>' : '<div class="cash-sub">Box Labels</div>'}
         <div class="hint">${BN14_ON ? 'Please indicate the numbers you used to label the boxes. You can add numbers individually, separated by commas (i.e. 1,5,7,9), and you can add ranges (12-17).'
           : 'Which numbers are on which boxes? Type the numbers you put on them, or leave a line empty to use the number shown.'}</div>
         ${nums.map(x=>{ const auto = x.from===x.to ? String(x.from) : x.from + '–' + x.to, bad = BN14_ON && boxLabCheck(nums, rows).dupAt.has(x.ri);
@@ -34684,7 +34764,7 @@ function boxEditor(el, rows, books, onChange, stockOf, eo){
           return `<div class="bx-lab bx-labe"><span class="bx-labt">${esc(labText(x))}${BN18_ON ? ` <span class="bx-labn">(${nT} of ${nH} Labels)</span>` : ''}</span>
             <input class="bx-labin${bad ? ' num-over' : ''}" data-i="${x.ri}" type="text" autocomplete="off" placeholder="${esc(auto)}" value="${esc(rows[x.ri].lab||'')}" aria-label="Numbers on these boxes"></div>`; }).join('')}
         ${BN14_ON ? (()=>{ const m = boxLabCheck(nums, rows).missing; return `<div class="warn bx-miss"${m.length ? '' : ' hidden'}>${m.length ? missText(m) : ''}</div>`; })() : ''}</div>`
-      : nums.length ? `<div class="bx-labels"><div class="cash-sub">Box Labels</div>${nums.map(x=>`<div class="bx-lab">${esc(boxLineText(x, boxNameOf))}</div>`).join('')}
+      : nums.length ? `<div class="bx-labels">${LABH ? `<div class="sx-h">${rows.mode==='suggest' ? 'Suggested Box Labels' : 'Box Labels'}</div>` : '<div class="cash-sub">Box Labels</div>'}${nums.map(x=>`<div class="bx-lab">${esc(boxLineText(x, boxNameOf))}</div>`).join('')}
         <div class="hint">Please visibly label each box with the number shown.</div></div>` : ''}`;
   }
   /* b468 (Gita, 18 Dec 21:59 IST): "Instead of showing total stock for everything in the origin when shipping by
@@ -34754,20 +34834,21 @@ function boxEditor(el, rows, books, onChange, stockOf, eo){
           <div><input class="bx-sq" data-b="${esc(b.id)}" type="number" min="0" step="1" inputmode="numeric" placeholder="0" value="${esc(want[b.id]||'')}" aria-label="How many ${esc(nm(b))}"${stockOf ? ` max="${have}" data-maxmsg="Only ${have} here"` : ''}></div>
           <div class="num next${stockOf && have - q < 0 ? ' zero' : ''}" data-sqnext="${esc(b.id)}">${stockOf ? have - q : q}</div></div>`; }); }).join('')}</div></div>`;
   }
+  const modeOut = () => { if(!MEL) return modeHTML(); MEL.innerHTML = modeHTML(); return ''; };
   function draw(){
     if(STD && BN10_ON && rows.mode==='suggest'){
-      el.innerHTML = `<div class="bx">${modeHTML()}${sugStdHTML()}<div class="bx-out">${sumHTML()}</div></div>`;
+      el.innerHTML = `<div class="bx">${modeOut()}${sugStdHTML()}<div class="bx-out">${sumHTML()}</div></div>`;
       onChange(boxTotals(rows)); return;
     }
     if(STD && rows.mode!=='suggest'){
-      el.innerHTML = `<div class="bx">${modeHTML()}${stdHTML()}${rows.map((r, i)=>r.std ? '' : rowHTML(r, i)).join('')}
+      el.innerHTML = `<div class="bx">${modeOut()}${stdHTML()}${rows.map((r, i)=>r.std ? '' : rowHTML(r, i)).join('')}
       <div class="bx-adds"><button type="button" class="btn btn-ghost btn-sm bx-add" data-cat="single">＋ Non-standard box</button>
         <button type="button" class="btn btn-ghost btn-sm bx-add" data-cat="mixed">＋ Mixed box</button></div>
       <div class="bx-out">${sumHTML()}</div></div>`;
       onChange(boxTotals(rows)); return;
     }
-    el.innerHTML = rows.mode==='suggest' ? `<div class="bx">${modeHTML()}${suggestHTML()}<div class="bx-out">${sumHTML()}</div></div>`
-      : `<div class="bx">${modeHTML()}${rows.map(rowHTML).join('')}
+    el.innerHTML = rows.mode==='suggest' ? `<div class="bx">${modeOut()}${suggestHTML()}<div class="bx-out">${sumHTML()}</div></div>`
+      : `<div class="bx">${modeOut()}${rows.map(rowHTML).join('')}
       <div class="bx-adds"><button type="button" class="btn btn-ghost btn-sm bx-add" data-cat="single">＋ Single-type box</button>
         <button type="button" class="btn btn-ghost btn-sm bx-add" data-cat="mixed">＋ Mixed box</button></div>
       <div class="bx-out">${sumHTML()}</div></div>`;
@@ -34783,6 +34864,9 @@ function boxEditor(el, rows, books, onChange, stockOf, eo){
     el.querySelectorAll('[data-bxnext]').forEach(c=>{ const v = stdNext(c.dataset.bxnext, c.dataset.bxsrc); c.textContent = v; c.classList.toggle('zero', !!(stockOf || SH) && v < 0); });
     onChange(boxTotals(rows));
   }
+  if(MEL && !MEL.dataset.bx){ MEL.dataset.bx = '1';
+      MEL.addEventListener('change', e=>{ const t = e.target; if(t.name!=='bxMode') return; e.stopPropagation();
+        rows.mode = t.value; if(t.value==='suggest') suggestNow(); else if(STD) stdify(); draw(); }); }
   if(!el.dataset.bx){
     el.dataset.bx = '1';
     el.addEventListener('input', e=>{
@@ -34993,6 +35077,7 @@ async function pendExpSet(list){
   ME.prefs = Object.assign({}, ME.prefs, {pendExp:list});
   try{ const r = await post({action:'setMyPref', key:'pendExp', value:list.length ? list : null}); if(r && r.result) ME = r.result; }
   catch(e){ toast('Could not keep that on your To Do: ' + e.message, true); }
+  if(BN21_ON) try{ notesPull(true); }catch(e){}   // b550: the 🔔 shows the change at once
   try{ renderBottom(); }catch(e){ try{ renderAll(); }catch(e2){} }
 }
 /* Where a Pending Expense shows (b340, Gita: "The pending cost for shipping
@@ -35123,6 +35208,7 @@ function transferStockModal(opts){
       ${split ? `<div class="hint">Split the stock on this warehouse's shelf into sub-warehouses, each kept by a devotee. Name each one and type how many of each book goes there. Once made, they can be chosen as a destination any time books move, and when books come back from events (Reconcile).</div>
         <div class="warn sw-first">There must be books in stock before you can transfer them into sub-warehouses. If you have books in transit, please wait until you accept the original inventory.</div>` : ''}
       ${opts.edit ? `<div class="hint xf-edit">Everything this batch was sent with is filled in, and its books count as back where they came from. Change anything, then press Transfer: it is sent again just as you leave it, shipping cost included.</div>` : ''}
+      ${BN21_ON && !split ? '<div class="sx-h xf-top">Choose the Origin and Destination</div>' : ''}
       <div class="xf-return"${opts.edit ? ' style="display:none"' : ''}><button type="button" class="btn btn-ghost btn-sm" id="xfIn">⬇ Transfer In</button>
         <button type="button" class="btn btn-ghost btn-sm" id="xfOut">⬆ Transfer Out</button>
         ${BN14_ON ? '' : '<button type="button" class="btn btn-gold btn-sm" id="xfReturn">↩ Return all to warehouse</button>'}
@@ -35312,7 +35398,11 @@ function transferStockModal(opts){
     // b536 (Gita, 22 Dec Build Note: "Can you do something similar with Transfer stock"): its sections under headings.
     const SXT = t => BN12_ON && !split ? `<div class="sx-h">${t}</div>` : '';
     if(asksTravel(k) && XF2_ON){
-      h += BN13_ON ? (BN12_ON && !split ? '<div class="sx-line"></div>' : '') : SXT('Sending and Receiving');
+      /* b550 (Gita, 22 Dec Build Note #186: "Let's put in more headings for clarity. Choose the Origin and Destination ...
+         Then Line. Choose Transfer Type ... "Enter Shipping Costs" ... Choose the Packing Scheme ... How are the books
+         being shipped? Give two blue checkboxes. Itemized boxes, individual books ... "Enter Your Box Labels" ...
+         "Suggested Box Labels""). */
+      h += BN21_ON ? SXT('Choose Transfer Type') : BN13_ON ? (BN12_ON && !split ? '<div class="sx-line"></div>' : '') : SXT('Sending and Receiving');
       h += `<div class="field"><label>What kind of transfer is this?</label><div class="xf-ticks">
           <label class="nt-tick ch-tick"><input type="checkbox" data-xft="now"${travel==='now'?' checked':''}> ${THERE_NOW()}</label>
           <label class="nt-tick ch-tick"><input type="checkbox" data-xft="travel"${travel==='travel'?' checked':''}> Books Need to Travel</label></div>
@@ -35329,8 +35419,13 @@ function transferStockModal(opts){
     }
     // b356 (practice): individual books or itemized boxes, for books that travel.
     const boxing = BOX_ON && travel==='travel' && asksTravel(k);
+    const PK21 = BN21_ON && boxing && !split;
+    if(PK21) h += SXT('Choose the Packing Scheme') + `<div class="field"><label>How are the books being shipped?</label><div class="xf-ticks">
+          <label class="nt-tick ch-tick"><input type="checkbox" data-xfpk="boxes"${pack==='boxes'?' checked':''}> Itemized Boxes</label>
+          <label class="nt-tick ch-tick"><input type="checkbox" data-xfpk="books"${pack!=='boxes'?' checked':''}> Individual Books</label></div></div>`
+      + (pack==='boxes' ? '<div id="xfBxMode"></div>' : '');
     h += SXT('Choose Books');
-    if(boxing) h += boxAskHTML('xfPack', pack);
+    if(boxing && !PK21) h += boxAskHTML('xfPack', pack);
     if(boxing && pack==='boxes'){
       h += `<div id="xfBoxes"></div><div class="xf-boxtable" hidden>${tableHTML()}</div><div id="preWarn"></div>`;
     }else{
@@ -35342,7 +35437,7 @@ function transferStockModal(opts){
     // b328 (practice): "When transferring stock, there should also be a Shipping yes/no field."
     // b529: an edited batch shows its recorded shipping cost here, to change or take off.
     const shv = opts.edit ? (shipAskPeek('xf') || (opts.cost && !opts.costShown ? shipAskOf(opts.cost.ship) : null)) : null;
-    if(!split && SHIP_ON) h += SXT('Shipping Costs');
+    if(!split && SHIP_ON) h += SXT(BN21_ON ? 'Enter Shipping Costs' : 'Shipping Costs');
     if(!split) h += shipAskHTML('xf', allCurList(xfCurLead(fromPick.value, toPick.value).concat(shv && shv.cur ? [shv.cur] : [])), {unknown: !!ME});
     if(XF2_ON) h += '<div id="xfDrop"></div>';
     if(k!=='store' || storage!=='multi')
@@ -35359,7 +35454,7 @@ function transferStockModal(opts){
       // b537: with sub-warehouses, standard boxes are typed shelf by shelf, as the books table is.
       const shelves = BN13_ON && BN8_ON && srcs.length > 1 ? srcs.map(x=>({loc:x.loc, label:x.label,
         title: x.label==='WH' ? placeLabel(fromPick.value) : swShown(x.label, x.name), qty:id=>fromCtx.qty(x.loc, id)})) : null;
-      boxEditor($('#xfBoxes'), boxRows, books(srcs), xfFromBoxes, id=>srcs.reduce((t,x)=>t + (fromCtx.qty(x.loc, id)||0), 0), {std:BN8_ON, shelves}); }
+      boxEditor($('#xfBoxes'), boxRows, books(srcs), xfFromBoxes, id=>srcs.reduce((t,x)=>t + (fromCtx.qty(x.loc, id)||0), 0), {std:BN8_ON, shelves, modeEl:PK21 ? $('#xfBxMode') : null, labH:PK21}); }
     if(returnAll && (k==='store' || k==='season') && document.querySelector('#xfBody .xf-in[data-src]')){
       returnAll = false;
       document.querySelectorAll('#xfBody .xf-in[data-src]').forEach(i=>{ i.value = fromCtx.qty(i.dataset.src, i.dataset.book) || ''; });
@@ -35413,6 +35508,9 @@ function transferStockModal(opts){
     document.querySelectorAll('#xfBody input[data-k^="swn:"]').forEach(i=>{ i.addEventListener('input', ()=>swNameLive(i)); i.addEventListener('change', ()=>swNameLive(i)); });
     const s = $('#xfStorage'); if(s) s.addEventListener('change', ()=>{ storage = s.value; draw(); });
     const t = $('#xfTravel');  if(t) t.addEventListener('change', ()=>{ travel = t.value; draw(); });
+    // b550: Itemized Boxes or Individual Books, one at a time (one always ticked).
+    document.querySelectorAll('#xfBody [data-xfpk]').forEach(x=>x.addEventListener('change', e=>{ e.stopPropagation();
+      if(!x.checked){ x.checked = true; return; } pack = x.dataset.xfpk; draw(); }));
     // b462: two tick boxes, one at a time; choosing one changes only the button at the bottom.
     document.querySelectorAll('#xfBody [data-xft]').forEach(x=>x.addEventListener('change', ()=>{
       travel = x.checked ? x.dataset.xft : '';
