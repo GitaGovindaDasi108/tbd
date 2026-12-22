@@ -19,3 +19,7 @@ Note numbers are the new Build Notes numbers (#).
 
 Tests: workergolden, auth, bridge, readkey, buildtag, undoctx547, transfer463, bnote492, boxstd474: 0 FAIL. browser-transfer (4), browser-addstock (1), browser-bnote492 (2) fail the same as on main.
 Checked 1100 and 390 wide: nothing overflows.
+
+## b549 — deleting a sale with a donation (Gita, 22 Dec 4:17 PM IST, folded into this PR)
+
+- [x] "Not saved (deleteBundle) — That action is not available on this link": the server let only the owner-level role delete a sale of several lines (a book with a donation, or several books). Now anyone who may delete a single sale may delete it; a seller only their own (Code.gs SELLER_ACTIONS + SELLER_OWN_). Server-wide fix (live, practice and Training). ↶ brings it back. test/delbundle549.js (9 checks; 5 failed before the fix).
