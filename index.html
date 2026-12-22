@@ -1788,6 +1788,8 @@ span.sec-sw{border:0}
 .book .bk-btns{margin-top:auto}
 .book > .top{margin-bottom:8px}   /* Sell and Pre-order sit at the bottom, level across a row (b266) */
 .bk-q2 .region{text-align:right}
+html.bn17 .list-view .inv-grid > .book .bk-q2{flex-wrap:wrap;justify-content:flex-end}
+html.bn17 .list-view .inv-grid > .book .bk-q2 .bk-exp{display:block;flex-basis:100%;text-align:right}
 .book .bk-btns>button{min-height:36px;padding:6px 4px;white-space:nowrap}
 @media (max-width:560px){ .book .bk-btns>button{font-size:12.5px} }
 /* A mouse needs less room than a finger (b270): touch screens keep 36px, computers get 26px. */
@@ -3559,7 +3561,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b542</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b543</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -11546,9 +11548,17 @@ function renderInventory(){
                  arrives (b306, Gita). Not part of Expected, which is coming in. */
               const transit = inTransitQty(b.id), sent = NO_SENT_ON ? 0 : outTransitQty(b.id); if(!transit && !sent) return '';
               const atEvents = eventsOfRegion(CUR_REGION).reduce((t,e)=>t+invQty(e.eventId,b.id),0);
+              /* b543 (Gita, 22 Dec Build Note: "Keep In transit next to in stock. Put 'expected' underneath In Stock"). */
+              if(BN17_ON) return transit ? `<div class="region transit">In transit: ${transit}</div>` : '';
               return (transit ? `<div class="region transit">In transit: ${transit}</div>
                 <div class="region expected">Expected: ${q+atEvents+transit}</div>` : '')
                 + (sent ? `<div class="region transit">In transit (sent): ${sent}</div>` : '');
+            })();
+    const bkExp = (function(){
+              if(!BN17_ON || !isWarehouseLoc(CUR_LOC)) return '';
+              const transit = inTransitQty(b.id); if(!transit) return '';
+              const atEvents = eventsOfRegion(CUR_REGION).reduce((t,e)=>t+invQty(e.eventId,b.id),0);
+              return `<div class="region expected bk-exp">Expected: ${q+atEvents+transit}</div>`;
             })();
     h+=`<div class="book ${sellable?'sellable':''}${out?' out':''} ${b.partnerId?'consign':catOfBook(b)==='aotm'?'aotm-card':''}${lc.cls}"${lc.style} data-id="${esc(b.id)}">
       <div class="top" ${sellable?`data-act="sell" data-book="${b.id}"`:''}>
@@ -11559,7 +11569,7 @@ function renderInventory(){
           ${note}
         </div>
         <div class="qtyrow">
-          <div class="bk-q2">${BN14_ON ? bkTr : ''}<span class="qty-chip ${cls}">${q}</span><div class="qty-label">in stock</div>
+          <div class="bk-q2">${BN14_ON ? bkTr : ''}<span class="qty-chip ${cls}">${q}</span><div class="qty-label">in stock</div>${bkExp}
             ${BN15_ON && isWarehouseLoc(CUR_LOC) ? '' : `<div class="qty-label bk-sold">sold ${sold}</div>`}${BN14_ON ? '' : bkTr}</div>
         </div>
         ${(held || extra) ? `<div class="bk-more">${held?`<div class="resv">${held} pre-ordered${avail ? ` · ${avail} free` : ''}</div>`:''}${extra}</div>` : ''}
@@ -28775,6 +28785,9 @@ if(BN15_ON && document.documentElement) document.documentElement.classList.add('
 const BN16_ON = PRACTICE_NEW;
 /* b542 (Gita, 22 Dec 11:50 AM IST, chose "Remove it"): the sending warehouse no longer shows "In transit (sent)". Practice first. */
 const NO_SENT_ON = PRACTICE_NEW;
+/* b543: Build Notes round 17 (Gita, 22 Dec), practice first. */
+const BN17_ON = PRACTICE_NEW;
+if(BN17_ON && document.documentElement) document.documentElement.classList.add('bn17');
 if(BN16_ON && document.documentElement) document.documentElement.classList.add('bn16');
 /* b538 (Gita, 22 Dec Build Note: "Hitting the back button should never make you exit from any protocol where there is a
    back button. If you hit a back button on the first screen, you just stay at the first screen."): while a window with
@@ -28993,7 +29006,7 @@ function addStockMultiModal(o){
      already in the app (o.xf): From is a place, each destination's books come off its shelf, and Reconcile's counts arrive
      as Destination 1. Each destination is saved as one Transfer Stock would save it. */
   const XF = !!o.xf;
-  const M = {source:o.source || '', page:0, dests:[], pc:{on:false, amt:'', cur:defaultCur()}, from:null, fctx:null, ftok:0,
+  const M = {source:o.source || '', page:0, dests:[], pc:o.pc ? Object.assign({on:false, amt:'', cur:defaultCur()}, o.pc) : {on:false, amt:'', cur:defaultCur()}, from:null, fctx:null, ftok:0,
     sh:{on:null, mode:'', amt:'', cur:'', rb:false}};
   const newDest = () => ({key:Math.random().toString(36).slice(2,8), place:null, ctx:null, tok:0, err:'', lines:[], where:'', f:{courier:'devotee'}, cps:[], ship:{on:!!((XF || BN12_ON) && BN6_ON && M.sh.on && M.sh.mode==='multi'), amt:'', cur:'', rb:false}});
   M.dests.push(newDest(), newDest());
@@ -29234,7 +29247,7 @@ function addStockMultiModal(o){
           ${BN9_ON ? `<label class="exp-rb"><input type="checkbox" data-shall="unk" ${s.unk?'checked':''}> ${MD_UNK_TXT}</label>` : ''}
           ${s.unk ? '' : `<div class="muted-note">The app splits it over the destinations by the number of copies each one gets.</div>
           <div class="field"><label>Do you require reimbursement for these shipping costs?</label>
-            <div class="ship-yn">${r('rb', '', !s.rb, 'No')}${r('rb', '1', s.rb, 'Yes')}</div>${BN16_ON && XF && s.rb ? '<div class="hint nt-hint">Click “Next.” Reimbursement information will be collected later in the process.</div>' : ''}</div>`}</div>` : ''}` : ''}</div>`;
+            <div class="ship-yn">${r('rb', '', !s.rb, 'No')}${r('rb', '1', s.rb, 'Yes')}</div>${s.rb && MD_RB ? `<div class="hint nt-hint">${XF ? 'Click “Next.” Reimbursement information will be collected later in the process.' : 'Click “Next.” Reimbursement information will be collected after shipment information is entered.'}</div>` : ''}</div>`}</div>` : ''}` : ''}</div>`;
   }
   // The single cost, shared by copies (or no cost at all), written onto each destination before Review and Submit.
   function shipSplit(){
@@ -29256,13 +29269,20 @@ function addStockMultiModal(o){
      stock. Please make the end of the process (including the end screen) just like add stock."): Multiple Destinations
      transfers ask each reimbursement as its own page after the last destination, Review shows them with ✎ Edit, and
      Submit sends them with the books; the end screen says both. Nothing is saved before Submit. */
-  const MD_RB = BN16_ON && XF;
+  /* b543 (Gita, 22 Dec Build Note: "Add Stock. After I enter the stock, I should be taken DIRECTLY to the reimbursements
+     form ... THEN AFTER I finish adding reimbursements, I should get the review screen."): Multiple Destinations Add Stock too. */
+  const MD_RB = (BN16_ON && XF) || (BN17_ON && !XF);
   M.rb = {};
   const rbNeed = () => { if(!MD_RB) return []; shipSplit(); return M.dests.filter(d=>d.ship && d.ship.on && d.ship.rb && !d.ship.unk && Math.round((Number(d.ship.amt)||0)*100)/100 > 0 && goods(d).length); };
   const pgTot = () => pages() + (MD_RB ? rbNeed().length : 0);
   function rbExp(d){
     d.pre = d.pre || {ship:'sh_' + Math.random().toString(36).slice(2,10), move:'M'+Date.now().toString(36)+Math.random().toString(36).slice(2,5)};
     const t = d.place, copies = goods(d).reduce((a, x)=>a + x.q, 0);
+    if(!XF){ const ctx = d.ctx, loc = ctx.loc, g = goods(d);
+      return {amt:Math.round((Number(d.ship.amt)||0)*100)/100, cur:d.ship.cur || shipCurs(d)[0], category:'Shipping',
+        location:(STATE.events||[]).some(e=>e.eventId===loc) ? loc : (ctx.regionId || 'rg_hq'),
+        desc:'Shipping: ' + g.map(x=>x.b.name).join(', ') + ' (' + copies + ' copies)',
+        bookLink: d.where==='there' ? {k:'print', src:'m:' + d.pre.move, ship:1, shares:{}} : {k:'ship', sh:d.pre.ship}}; }
     return {amt:Math.round((Number(d.ship.amt)||0)*100)/100, cur:d.ship.cur || shipCurs(d)[0], category:'Shipping',
       location: t.kind==='event' ? t.loc : (t.seasonId===HQ_ID ? HQ_REGION : t.regionId),
       desc:'Shipping: ' + copies + ' book' + (copies===1?'':'s') + ' from ' + placeLabel(M.from) + ' to ' + placeLabel(t),
@@ -29299,6 +29319,8 @@ function addStockMultiModal(o){
       desc:'Shipping: ' + n + ' book' + (n===1?'':'s') + ' to ' + M.dests.map(y=>placeLabel(y.place)).join(', ')}));
   }
   function shipHTML(d){
+    // b543 (Gita: "If I choose Single Shipping Cost - this should disappear on subsequent pages").
+    if(!shipAsk() && BN17_ON) return '';
     if(!shipAsk()) return M.sh.on ? `<div class="hint md-shnote">${M.sh.unk ? 'Shipping: not known yet. One Pending Expense goes on your To Do for all of it.' : 'Shipping: one cost for every destination, shared by copies. Each share shows on Review.'}</div>` : '';
     const s = d.ship, yn = (k, on) => `<div class="ship-yn"><label class="ch-tick"><input type="radio" name="md${k}${d.key}" data-sk="${k}" value="" ${on?'':'checked'}> No</label><label class="ch-tick"><input type="radio" name="md${k}${d.key}" data-sk="${k}" value="1" ${on?'checked':''}> Yes</label></div>`;
     return `<div class="ship-ask"><div class="field"><label>Did this require shipping costs?</label>${yn('on', s.on)}</div>
@@ -29306,7 +29328,7 @@ function addStockMultiModal(o){
         <div class="row2"><div class="field"><label>Shipping cost</label><input type="number" min="0" step="0.01" inputmode="decimal" data-sk="amt" placeholder="0.00" value="${esc(s.unk ? '' : s.amt)}" ${s.unk?'disabled':''}></div>
           <div class="field"><label>Currency</label><select data-sk="cur">${BN16_ON ? curPickOpts(curPick((((d.ctx||{}).region||{}).currencies||[])[0] || shipCurs(d)[0], shipCurs(d)), s.cur) : shipCurs(d).map(c=>`<option value="${esc(c)}" ${c===(s.cur||shipCurs(d)[0])?'selected':''}>${esc(c)}</option>`).join('')}</select></div></div>
         ${BN9_ON ? `<label class="exp-rb"><input type="checkbox" data-sk="unk" ${s.unk?'checked':''}> ${MD_UNK_TXT}</label>` : ''}
-        ${s.unk ? '' : `<div class="field"><label>Do you require reimbursement for these shipping costs?</label>${yn('rb', s.rb)}${BN16_ON && XF && s.rb ? '<div class="hint nt-hint">Click “Next.” Reimbursement information will be collected later in the process.</div>' : ''}</div>`}</div>` : ''}</div>`;
+        ${s.unk ? '' : `<div class="field"><label>Do you require reimbursement for these shipping costs?</label>${yn('rb', s.rb)}${s.rb && MD_RB ? `<div class="hint nt-hint">${XF ? 'Click “Next.” Reimbursement information will be collected later in the process.' : 'Click “Next.” Reimbursement information will be collected after shipment information is entered.'}</div>` : ''}</div>`}</div>` : ''}</div>`;
   }
   function destPageHTML(i){
     const d = M.dests[i], f = d.f, v = k => esc(f[k] || '');
@@ -29497,7 +29519,7 @@ function addStockMultiModal(o){
         // Multiple costs: each page starts on Yes, still with its No.
         if(t.value==='multi') M.dests.forEach(d=>{ if(!d.ship.set) d.ship = {on:true, amt:'', cur:'', rb:false}; });
         render(); }
-      else if(k==='rb'){ M.sh.rb = !!t.value; if(BN16_ON && XF) render(); } else if(k==='cur') M.sh.cur = t.value;
+      else if(k==='rb'){ M.sh.rb = !!t.value; if(MD_RB) render(); } else if(k==='cur') M.sh.cur = t.value;
       else if(k==='unk'){ M.sh.unk = t.checked; if(t.checked){ M.sh.amt = ''; M.sh.rb = false; } render(); }
       return; }
     if(t.classList.contains('md-title')){
@@ -29522,7 +29544,7 @@ function addStockMultiModal(o){
     if(!d) return;
     if(t.dataset.mdcpsame!==undefined){ const c = d.cps[Number(t.dataset.mdcpsame)]; if(c){ c.same = t.checked; render(); } return; }
     if(t.dataset.sk){ const k = t.dataset.sk;
-      if(k==='on'){ d.ship.on = !!t.value; d.ship.set = true; render(); } else if(k==='rb'){ d.ship.rb = !!t.value; if(BN16_ON && XF) render(); } else if(k==='cur') d.ship.cur = t.value;
+      if(k==='on'){ d.ship.on = !!t.value; d.ship.set = true; render(); } else if(k==='rb'){ d.ship.rb = !!t.value; if(MD_RB) render(); } else if(k==='cur') d.ship.cur = t.value;
       else if(k==='unk'){ d.ship.unk = t.checked; if(t.checked){ d.ship.amt = ''; d.ship.rb = false; } render(); }
       err(''); return; }
     if(t.id==='mdPack'){ d.pack = t.value; render(); return; }
@@ -29611,8 +29633,19 @@ function addStockMultiModal(o){
   });
 
   /* Each destination is saved as one Add Stock would save it, with its share of the printing and its own shipping. */
-  function submit(){
+  async function submit(){
     if(XF) return submitXf();
+    if(MD_RB){ const miss = rbNeed().filter(d=>!(M.rb[d.key]||{}).f); if(miss.length){ rbRun(miss, 0); return; } }
+    shipSplit();
+    const rbSent = [];
+    if(MD_RB){
+      const go = $('#mdNext'); go.disabled = true; go.textContent = 'Saving…';
+      try{
+        for(const d of rbNeed()){ const f = M.rb[d.key].f; Object.assign(f, rbExp(d));
+          if(expOtherCur(f) && f.payAmt===undefined) f.payAmt = await expPayAmt(f);
+          await expPost(f, false); rbSent.push({key:d.key, amt:f.amt, cur:f.cur}); }
+      }catch(e){ go.disabled = false; go.textContent = 'Submit'; return err('The reimbursement was not sent: ' + e.message + (rbSent.length ? ' (' + rbSent.length + ' already sent).' : '')); }
+    }
     const source = M.source.trim();
     const n = M.dests.length, today = new Date().toISOString().slice(0,10);
     const pcAmt = M.pc.on && !M.pc.unk ? Math.round((Number(M.pc.amt)||0)*100)/100 : 0, pcCur = String(M.pc.cur||'').trim().toUpperCase();
@@ -29642,7 +29675,7 @@ function addStockMultiModal(o){
         const exp = {amt:Math.round((Number(d.ship.amt)||0)*100)/100, cur:d.ship.cur || shipCurs(d)[0], location:expLoc, category:'Shipping', bookLink:bl,
           desc:'Shipping: ' + names(g) + ' (' + copies(g) + ' copies)'};
         if(d.ship.unk){ mdUnk(d, exp, [{loc, seasonId:season}]); return; }
-        if(d.ship.rb){ reimb.push(Object.assign({kind:'reimburse', mine:true}, exp)); return; }
+        if(d.ship.rb){ if(!rbSent.some(r=>r.key===d.key)) reimb.push(Object.assign({kind:'reimburse', mine:true}, exp)); return; }
         post({action:'expSave', id:expId('X'), kind:'record', date:today, receipts:[], payTo:{}, forEmail:'*general', by:whoAmI(), ...exp})
           .then(expDone('Shipping cost')).catch(e=>toast('The shipping cost was not saved: ' + e.message + '. Add it in Expenses.', true)); };
       const extras = g.filter(x=>!carried(ctx, x.b)).map(x=>x.b.id);
@@ -29655,7 +29688,7 @@ function addStockMultiModal(o){
         const note = source ? ('From ' + source + (typedNote ? ' — ' + typedNote : '')) : typedNote;
         const items = g.map(x=>({bookId:x.b.id, delta:x.q}));
         const before = {}; items.forEach(it=>{ before[it.bookId] = ctx.qty(loc, it.bookId); });
-        const movePrefix = 'M'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+        const movePrefix = (MD_RB && d.pre && d.pre.move) || 'M'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
         commit({action:'adjustStockBulk', location:loc, items, note, override:true, movePrefix, season},
           here ? st=>items.forEach(it=>{
             invAdd(st, loc, it.bookId, it.delta);
@@ -29669,7 +29702,7 @@ function addStockMultiModal(o){
       }
       const items = g.map(x=>({bookId:x.b.id, qty:x.q}));
       const mode = f.courier==='shipping' ? 'shipping' : 'devotee', v = k => String(f[k]||'').trim();
-      const shipId = 'sh_' + Math.random().toString(36).slice(2,10);
+      const shipId = (MD_RB && d.pre && d.pre.ship) || 'sh_' + Math.random().toString(36).slice(2,10);
       const rcv0 = {receiver:v('receiver'), receiverPhone:v('receiverPhone'), receiverId:rcvIdOf(v('receiver'))};
       const it = o => { const r = {}; Object.keys(o||{}).forEach(b=>{ const q = Math.max(0, Math.round(Number(o[b])||0)); if(q>0) r[b] = q; }); return r; };
       const parts = mode==='devotee' && d.cps.length
@@ -29696,6 +29729,8 @@ function addStockMultiModal(o){
     });
     closeModal();
     toast('Stock added for ' + n + ' destination' + (n===1 ? '' : 's'));
+    if(MD_RB && (rbSent.length || M.dests.some(d=>mdBoxes(d).length))) flowDoneModal(M.dests.map(d=>(d.where==='there' ? 'Stock updated — ' : 'In transit to ') + placeLabel(d.place)), rbSent, [],
+      M.dests.map(d=>({name:placeLabel(d.place), boxes:mdBoxes(d)})));
     // Shipping that asked for reimbursement: its form opens, one after another (each can be finished or cancelled).
     if(reimb.length){ MD_REIMB.push(...reimb.slice(1)); setTimeout(()=>expensesModal(null, null, reimb[0]), 350); }
   }
@@ -29900,7 +29935,10 @@ function addStockModal(opts){
     keepTyped();
     const carry = ctx ? chosen().map(b=>({t:stockTitleKey(b), b:b.id,
       q:Math.max(0, Math.round(Number(typed['a:'+b.id] || typed['q:'+b.id] || typed['d:'+b.id] || 0)) || 0)})).filter(l=>!AX || l.q > 0) : [];
-    addStockMultiModal({source:(($('#spSource')||{}).value||'').trim(), place:picker.value, lines:carry});
+    /* b543 (Gita, 22 Dec Build Note): "These books are a new printing" and "I don't know the printing cost yet" carry over. */
+    const bc = $('#spBc'), pc = BN17_ON && bc && bc.checked ? {on:true, amt:($('#spBcAmt')||{}).value || '', cur:(($('#spBcCur')||{}).value || defaultCur()).trim().toUpperCase(),
+      unk:!!($('#spBcUnk') && $('#spBcUnk').checked)} : null;
+    addStockMultiModal({source:(($('#spSource')||{}).value||'').trim(), place:picker.value, lines:carry, pc});
   });
   const spBc = $('#spBc'); if(spBc) spBc.addEventListener('change', ()=>{ $('#spBcBox').hidden = !spBc.checked; });
   const spBcUnk = $('#spBcUnk'); if(spBcUnk) spBcUnk.addEventListener('change', ()=>{ $('#spBcAmt').disabled = spBcUnk.checked; if(spBcUnk.checked) $('#spBcAmt').value = ''; });
@@ -36011,11 +36049,15 @@ function transferStockModal(opts){
     mb.scrollTop = 0;
   }
   // b469: opened from Reconcile, the first screen's Back returns there, with everything typed.
-  if(opts.back) $('#xfBack').hidden = false;
+  /* b543: Edit Batch in Transit passes opts.back as the books going back (an object, not a way back), which showed a
+     ‹ Back on the first page that did nothing (live fix). Gita, 22 Dec Build Note: "When I get the first page of any
+     form, there should be no back button. Only cancel." (practice: also not back to Reconcile). */
+  const backFn = typeof opts.back==='function' && !BN17_ON ? opts.back : null;
+  if(backFn) $('#xfBack').hidden = false;
   $('#xfBack').addEventListener('click', ()=>{
-    if(step!==2 && opts.back){ opts.back(); return; }
+    if(step!==2 && backFn){ backFn(); return; }
     keepTyped(); step = 1; xfCounted = false;
-    $('#modal .m-body').classList.remove('xf-s2'); $('#xfStep2').hidden = true; $('#xfStep2').innerHTML = ''; $('#xfBack').hidden = !opts.back;
+    $('#modal .m-body').classList.remove('xf-s2'); $('#xfStep2').hidden = true; $('#xfStep2').innerHTML = ''; $('#xfBack').hidden = !backFn;
     $('#modalErr').textContent = ''; recalc();
   });
   function courier2HTML(){
