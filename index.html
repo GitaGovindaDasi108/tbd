@@ -3614,7 +3614,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b554</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b555</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -6869,9 +6869,16 @@ const NOTE_KINDS = {
 const noteOn = () => NOTE_ON && !SHARE_KEY && !REIMB_KEY && signedInHere() && !!ME;
 const noteSeenKey = () => 'tbs_note_seen_' + ((ME && ME.email) || '') + (VIEW_AS.get() ? '_va' : '');
 function noteSeen(){ try{ return new Set(JSON.parse(localStorage.getItem(noteSeenKey())||'[]')); }catch(e){ return new Set(); } }
-function noteMarkSeen(){ try{ localStorage.setItem(noteSeenKey(), JSON.stringify(NOTES.items.map(n=>n.key).concat(sentRenameKeys()))); }catch(e){} }
+function noteMarkSeen(){ try{ localStorage.setItem(noteSeenKey(), JSON.stringify(NOTES.items.map(n=>n.key).concat(sentRenameKeys(), labelBellKeys()))); }catch(e){} }
 // b519: an active "You sent stock to …" whose receiver, courier or watcher changed their name is new too.
-function noteNew(){ const s = noteSeen(); return NOTES.items.filter(n=>!s.has(n.key)).concat(sentRenameKeys().filter(k=>!s.has(k)).map(k=>({key:k}))); }
+function noteNew(){ const s = noteSeen(); return NOTES.items.filter(n=>!s.has(n.key)).concat(sentRenameKeys().concat(labelBellKeys()).filter(k=>!s.has(k)).map(k=>({key:k}))); }
+/* b555 (Gita, 22 Dec, chose "Yes, in the 🔔 bell too": "I didn't get the notification for my label list"): the "Label Boxes"
+   To Do (and every To Do of your own) shows in the bell's "On your To Do", new until the bell is opened. Done in either place
+   takes it off (they are the same To Do). Kept on the phone's own To Do list: no extra rows on the server. */
+/* Gita (22 Dec 11:56 PM IST): "bell and to do box are linked": so the bell shows all of your own To Dos, as the To Do
+   box does, not only Label Boxes. */
+const labelBell = () => { try{ return BN24_ON ? myTodos() : []; }catch(e){ return []; } };
+const labelBellKeys = () => labelBell().map(x=>'lb:' + x.id);
 function bellDraw(){
   const sb = $('#supBtn'); if(sb) sb.style.display = supportOn() ? '' : 'none';   // b455
   /* b515 (Gita, 20 Dec 10:51 PM IST: "Add a + (and have it mean add to do) at the top next the lifesaver and my build
@@ -6881,7 +6888,7 @@ function bellDraw(){
   const b = $('#bellBtn'); if(!b) return;
   b.style.display = noteOn() ? '' : 'none';
   if(!noteOn()) return;
-  const n = noteNew().length, all = NOTES.items.length, c = $('#bellN');
+  const n = noteNew().length, all = NOTES.items.length + labelBell().length, c = $('#bellN');   // b555: your own To Dos count too
   c.hidden = !all; c.textContent = all > 99 ? '99+' : String(all); c.classList.toggle('on', !!n);
   b.title = n ? n + ' new notification' + (n===1?'':'s') : all ? all + ' notification' + (all===1?'':'s') : 'Notifications';
   b.setAttribute('aria-label', b.title);
@@ -7201,7 +7208,7 @@ function bellBodyDraw(){
     + sec('Requests for you', stockRq.length + sentByMe().filter(x=>!x.done && !x.deleg).length, reqTabsHTML(stockRq, fresh, 'req'), '', stockRq.some(n=>fresh.has(n.key)) || sentRenameKeys().some(k=>fresh.has(k)))
     + (supportOn() || helpRq.length ? sec('Help', helpRq.length, reqTabsHTML(helpRq, fresh, 'help'), '', helpRq.some(n=>fresh.has(n.key))) : '')
     + ((appUpOn() && isUniv()) || upgRq.length ? sec('App Upgrades', upgRq.length, reqTabsHTML(upgRq, fresh, 'upg'), '', upgRq.some(n=>fresh.has(n.key))) : '')
-    + sec('On your To Do', todo.length, noteTodoHTML(todo, fresh), 'Your To Do is clear.', todo.some(n=>fresh.has(n.key)),
+    + sec('On your To Do', todo.length + labelBell().length, labelBell().map(myTodoItemHTML).join('') + noteTodoHTML(todo, fresh), 'Your To Do is clear.', todo.some(n=>fresh.has(n.key)) || labelBellKeys().some(k=>fresh.has(k)),
         bellTodoOn() ? '<button type="button" class="btn btn-ghost btn-xs nt-todoadd" data-act="belltodoadd" title="Add something you need to do">＋ To Do</button>' : '')
     + myReqsHTML(fresh))
     // b460 (Gita 17 Dec): "Move notification settings to profile."
@@ -13416,6 +13423,7 @@ async function myTodoSet(list){
   ME.prefs = Object.assign({}, ME.prefs, {myTodo:list});
   try{ renderBottom(); }catch(e){ try{ renderAll(); }catch(e2){} }
   try{ renderHqMine(); }catch(e){}
+  try{ bellDraw(); if($('#ntBody')) bellBodyDraw(); }catch(e){}   // b555: Label Boxes is in the bell too
   try{ const r = await post({action:'setMyPref', key:'myTodo', value:list.length ? list : null}); if(r && r.result) ME = r.result; }
   catch(e){ toast('Could not keep your To Do: ' + e.message, true); }
 }
@@ -29127,7 +29135,7 @@ function labelTodo(groups){
   const G = (groups||[]).filter(g=>g.boxes && g.boxes.length); if(!G.length) return;
   const desc = G.map(g=>(G.length > 1 || g.name ? 'To ' + g.name + ':\n' : '') + g.boxes.slice().sort((a, b)=>(Number(String(a.lab||a.from).match(/\d+/))||0) - (Number(String(b.lab||b.from).match(/\d+/))||0)).map(x=>boxLineText(x, boxNameOf)).join('\n')).join('\n\n');
   const nid = 'mt' + Date.now().toString(36) + Math.random().toString(36).slice(2,5);
-  myTodoSet(myTodos().concat([{id:nid, subj:'Label Boxes', desc, ts:new Date().toISOString()}]));
+  myTodoSet(myTodos().concat([{id:nid, subj:'Label Boxes', desc, ts:new Date().toISOString(), lb:1}]));
 }
 function flowDoneModal(what, rb, boxes, groups){
   boxes = boxes || [];
@@ -38175,7 +38183,7 @@ document.addEventListener('click',e=>{
   if(a==='mytodoadd'){ myTodoModal(); return; }
   if(a==='belltodoadd'){ if(bellTodoOn()) myTodoModal(null, bellModal); return; }
   if(a==='mytodoedit'){ myTodoModal(t.dataset.id); return; }
-  if(a==='mytodoopen'){ const id = t.dataset.id; MYTODO_OPEN.has(id) ? MYTODO_OPEN.delete(id) : MYTODO_OPEN.add(id); renderBottom(); try{ renderHqMine(); }catch(e){} return; }
+  if(a==='mytodoopen'){ const id = t.dataset.id; MYTODO_OPEN.has(id) ? MYTODO_OPEN.delete(id) : MYTODO_OPEN.add(id); renderBottom(); try{ renderHqMine(); }catch(e){} try{ if($('#ntBody')) bellBodyDraw(); }catch(e){} return; }
   if(a==='mytododone'){ const id = t.dataset.id, x = myTodos().find(y=>y.id===id);
     askSure('Mark “' + ((x||{}).subj||'this') + '” done and take it off your To Do?', 'Done').then(ok=>{ if(ok){ MYTODO_OPEN.delete(id); myTodoSet(myTodos().filter(y=>y.id!==id)); toast('Done'); } }); return; }
   if(a==='pexdrop'){ if(confirm('Take this off your To Do? No expense is recorded.')) pendExpSet(pendExps().filter(y=>y.id!==t.dataset.id)); return; }
