@@ -3110,6 +3110,17 @@ html.bn12 .xf-tbl .bulk-sec + .lang-sub{border-top:0}
 html.bn12 .sx-h{font-family:'Marcellus',serif;font-size:19px;color:var(--saffron-d);border-top:1px solid var(--line-d);padding-top:12px;margin:18px 0 8px}
 html.bn12 .sx-h.sx-sub, html.bn12 :is(#spP2, #xfStep2) .cash-sub.sr-h, html.bn12 #xfStep2 .sr-sub{font-family:'Marcellus',serif;font-size:16px;font-weight:400;text-transform:none;letter-spacing:0;color:var(--blue);border-top:1px solid var(--line);padding-top:10px;margin:16px 0 6px}
 html.bn12 #spP1 > .sx-h:first-child{margin-top:6px}
+/* b548 (Gita, 22 Dec Build Notes): Sending is a title inside each courier's box, above Courier 1, 2…, like Receiving below it;
+   on Multiple Destinations the box titles read as on Transfer's page 2. The date box is as tall as the boxes above it, and its
+   📅 sits inside it, so it ends where WhatsApp Number ends. Tracking number and website: the same height. */
+html.bn20 :is(#xfStep2, .md) .cp-box > .sr-snd:first-child{border-top:0;padding-top:0;margin-top:0}
+html.bn20 .md .sr-sub{font-family:'Marcellus',serif;font-size:17.5px;font-weight:400;text-transform:none;letter-spacing:0;color:var(--blue);border-top:1px solid var(--line);padding-top:10px;margin:16px 0 6px}
+html.bn20 :is(#spP2, #xfStep2, .md) .dt-wrap .dt-cal{position:absolute;right:6px;top:50%;transform:translateY(-50%)}
+html.bn20 :is(#spP2, #xfStep2, .md) .dt-wrap .dt-txt{padding-right:30px}
+html.bn20 :is(#spP2, #xfStep2, .md) :is(.row2 .field input:not([type=checkbox]):not([type=radio]):not([type=file]), .dt-txt, .cp-top input){min-height:31px;height:31px;padding-top:4px;padding-bottom:4px;line-height:1.3;box-sizing:border-box}
+html.bn20 .md .md-nhint + .sx-line{margin-top:12px}
+html.bn20 .md .fr-sec .fr-h > span{font-weight:700}
+html.bn20 .bulk-head .ax-tsa{white-space:nowrap}
 /* b535: Add Stock's second page (couriers and receivers) shows only that page. */
 html.bn11 .sp.sp-s2 > :not(#spBody):not(.err){display:none}
 html.bn11 .sp .sp-axnb{margin:6px 0 2px}
@@ -3441,6 +3452,18 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-more{order:4;flex-basis:
 html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .qtyrow{order:2;flex:0 1 auto;min-width:0}
 html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:baseline;column-gap:4px}
 html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowrap;display:inline;margin:0}
+/* b548 (Gita, 22 Dec Build Note: "I feel like you can fit this all in less space. Earlier Seasons and the subwarehouses were on
+   two lines ... they will then align with the three lines on the other side"): a warehouse line puts the title and its
+   Stored At bubbles one above the other on the left, beside In stock, In transit and Expected on the right. Line view only. */
+@media (min-width:561px){   /* on a phone the line keeps its full width for the name, bubbles below */
+  html.bn20 .list-view .inv-grid:has(.sw-bubs) > .book{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;grid-auto-rows:auto;column-gap:10px;row-gap:3px;align-items:center}
+  html.bn20 .list-view .inv-grid:has(.sw-bubs) > .book > .top > .bk-q1{grid-column:1;grid-row:1;align-self:end}
+  html.bn20 .list-view .inv-grid:has(.sw-bubs) > .book:not(:has(.bk-more)) > .top > .bk-q1{grid-row:1 / span 2;align-self:center}
+  html.bn20 .list-view .inv-grid:has(.sw-bubs) > .book .bk-more{grid-column:1;grid-row:2;align-self:start;flex-basis:auto;order:0}
+  html.bn20 .list-view .inv-grid:has(.sw-bubs) > .book .qtyrow{grid-column:2;grid-row:1 / span 2;order:0;margin-left:0}
+  html.bn20 .list-view .inv-grid:has(.sw-bubs) > .book > .bk-btns{grid-column:3;grid-row:1 / span 2}
+  html.bn20 .list-view .inv-grid:has(.sw-bubs) > .book > :is(.arr-grip, .arr-hide){grid-column:4;grid-row:1 / span 2}
+}
 
 @media (max-width:560px){
   .list-view .stat-grid:has(> .qcard), .list-view .stat-grid > .qcard,
@@ -3564,7 +3587,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b547</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b548</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -8086,7 +8109,7 @@ async function bnEditSave(id, quiet){
   catch(e){ if(st) st.textContent = 'Not saved yet. It will try again.'; if(!quiet) BNE.timer = setTimeout(()=>bnEditSave(id), BN_WAIT * 2); }
 }
 function bnItemHTML(n){
-  const meta = [n.by || 'Someone', n.at ? noteWhen(n.at) : '', n.src ? 'from an App Improvement' + (n.srcBy ? ' by ' + n.srcBy : '') : '',
+  const meta = [BN20_ON && BN.num && BN.num[n.id] ? '#' + BN.num[n.id] : '', n.by || 'Someone', n.at ? noteWhen(n.at) : '', n.src ? 'from an App Improvement' + (n.srcBy ? ' by ' + n.srcBy : '') : '',
     n.editedAt ? 'edited ' + noteWhen(n.editedAt) : '', n.status==='built' && n.doneAt ? 'built ' + noteWhen(n.doneAt) : ''].filter(Boolean).join(' · ');
   if(BN.edit===n.id) return `<div class="bn-item" data-bn="${esc(n.id)}"><div class="field"><textarea data-bnin="${esc(n.id)}" rows="5" maxlength="5800">${esc(n.text)}</textarea>
       <div class="nf-box"><span class="nf-chips"></span><label class="btn btn-ghost btn-xs nf-add">📎 Add screenshots<input type="file" accept="image/*" multiple hidden></label></div></div>
@@ -8101,6 +8124,10 @@ function bnDraw(){
   const box = document.querySelector('.bn-list'); if(!box) return;
   if(BN.err && !BN.list){ box.innerHTML = `<div class="err">${esc(BN.err)}</div>`; return; }
   if(!BN.list) return;
+  /* b548 (Gita, 22 Dec Build Note: "Can we automatically put numbers on the build notes so that I can refer to them?"):
+     each note's number is its place in the order they were written (the first note ever is #1), in every tab, so a
+     number never changes as notes move between tabs. Nothing is stored for it. */
+  if(BN20_ON){ BN.num = {}; BN.list.slice().sort((a, b)=>(a.at - b.at) || String(a.id).localeCompare(String(b.id))).forEach((n, i)=>{ BN.num[n.id] = i + 1; }); }
   const of = k => BN.list.filter(n=>n.status===k);
   const list = of(BN.tab);
   const EMPTY = {open:'Nothing waiting to be built.', building:'Nothing being built right now.', built:'Nothing marked built yet.', deleted:'Nothing deleted.'};
@@ -28800,6 +28827,9 @@ const BN18_ON = PRACTICE_NEW;
    hint and each courier's own date go into Add Stock › Multiple Destinations too, and Transfer's shipping expense reads
    "Shipping N Books to PLACE". Practice first. */
 const BN19_ON = PRACTICE_NEW;   // also: Add Stock's Sending and Receiving two across, as compact as Transfer's (Gita, 22 Dec Build Note)
+/* b548: Build Notes round 19 (Gita, 22 Dec), practice first. */
+const BN20_ON = PRACTICE_NEW;   // also (Gita: "This should just say, "total stock" make it one line instead of three"): Add Stock's column
+if(BN20_ON && document.documentElement) document.documentElement.classList.add('bn20');
 /* b545 (Gita, 22 Dec Build Note: "This shipping recap should be just the destination and the number of books. Shipping #
    Books to LOCATION"): Add Stock's shipping expense says it so. */
 const shipRecap = (n, place) => 'Shipping ' + n + ' Book' + (n===1 ? '' : 's') + ' to ' + placeLabel(place);
@@ -28912,7 +28942,8 @@ function flowRestore(){
 }
 function flowBack(){ if(BN15_ON && FLOW.o){ try{ expRead(); FLOW.o.f = EXP.form; }catch(e){} }
   if(FLOW.onBack){ try{ expRead(); FLOW.onBack(EXP.form); }catch(e){} FLOW.onBack = null; }
-  EXP.after = null; EXP.flow = null; flowRestore(); }
+  EXP.after = null; EXP.flow = null; flowRestore();
+  const tb = FLOW.thenBack; FLOW.thenBack = null; if(tb) tb(); }
 /* b539: what Sending and Receiving says, for "Check and Confirm" (names only). */
 const flowEl = sel => document.querySelector(sel) || (FLOW.kids && FLOW.kids.querySelector(sel)) || null;   // the page set aside, too
 function flowSendLines(root){
@@ -28922,7 +28953,8 @@ function flowSendLines(root){
   const ship = v('courier')==='shipping';
   // b540 (Gita: "Sending And Receiving -- Add Phone numbers").
   const ph = x => BN16_ON && x ? ' · ' + x : '';
-  L.push(ship ? 'By a shipping company' + (v('tracking') ? ' · tracking ' + v('tracking') : '') : 'By a devotee' + (v('carrier') ? ': ' + v('carrier') + ph(v('phone')) : ''));
+  // b548 (Gita, 22 Dec Build Note: "Show the website entered here instead of "By a shipping company"").
+  L.push(ship ? (BN20_ON && v('trackingUrl') ? v('trackingUrl') : 'By a shipping company') + (v('tracking') ? ' · tracking ' + v('tracking') : '') : 'By a devotee' + (v('carrier') ? ': ' + v('carrier') + ph(v('phone')) : ''));
   root.querySelectorAll('.cp-box').forEach((b, i)=>{ if(i===0) return; const n = ((b.querySelector('input[data-k*="carrier"], input[data-ct="name"]')||{}).value||'').trim();
     const pn = ((b.querySelector('input[data-ct="phone"], input[type="tel"]')||{}).value||'').trim(); if(n) L.push('Courier ' + (i+1) + ': ' + n + ph(pn)); });
   const S = ship && root.querySelector('[data-k="receiverS"]');
@@ -29148,7 +29180,7 @@ function addStockMultiModal(o){
         return `<div class="bulk-row ${catOfBook(b)}"><div class="bn">${bookTitleHTML(b)}</div><div class="num">${have}</div>
           <div><input class="xf-in md-tq" type="number" min="0" step="1" inputmode="numeric" placeholder="0" data-d="${i}" data-b="${esc(b.id)}" data-src="" value="${esc(q===undefined ? '' : String(q))}" aria-label="Copies of ${esc(b.name)}"></div>
           <div class="num next" data-mdnext="|${esc(b.id)}" data-have="${have}" data-add="1">${have + Math.max(0, Math.round(Number(q)||0))}</div></div>`; }); }).join('');
-    return `<div class="sp-table xf-tbl"><div class="bulk-head"><span>Title and language</span><span>${BN14_ON ? 'Total Stock Added' : 'Current'}</span><span>Add</span><span>Updated</span></div>
+    return `<div class="sp-table xf-tbl"><div class="bulk-head"><span>Title and language</span><span class="ax-tsa">${BN20_ON ? 'Total Stock' : BN14_ON ? 'Total Stock Added' : 'Current'}</span><span>Add</span><span>Updated</span></div>
       <div class="bulk">${rows || '<div class="cash-empty">No titles here yet.</div>'}</div></div>
       <div class="md-tot" data-tot="${i}">${sumLine(sums(goods(d)))}</div>`;
   }
@@ -29236,7 +29268,7 @@ function addStockMultiModal(o){
     const g = goodsB(d), rest = cpRest(d);
     const rcvPh = REG2_ON ? 'Search the app’s people and saved contacts, or type a name' : 'Search the app’s people, or type a name';
     return d.cps.map((c, i)=>`<div class="cp-box xf-cp" data-cpi="${i}">
-        <div class="lg-title">Courier ${i+2}</div>
+        ${BN20_ON ? '<div class="sr-sub sr-snd">Sending</div>' : ''}<div class="lg-title">Courier ${i+2}</div>
         <div class="cp-top"><input class="cp-nm" type="text" data-cpf="carrier" data-cpi="${i}" placeholder="Courier ${i+2}’s name" maxlength="80" data-pl="ctList" autocomplete="off" value="${esc(c.carrier||'')}">
           <input class="cp-ph" type="tel" data-cpf="phone" data-cpi="${i}" placeholder="WhatsApp" value="${esc(c.phone||'')}">
           <button class="btn btn-ghost btn-sm cp-del" type="button" data-mdcpdel="${i}" aria-label="Remove this courier">✕</button></div>
@@ -29328,7 +29360,12 @@ function addStockMultiModal(o){
     const pg = {n: pages() + Math.max(0, all.indexOf(d)), of: pages() + all.length, title: flowTitle() || 'Transfer Existing Stock'};
     if(!FLOW.kids){ const m = $('#modal'), fr = document.createDocumentFragment(), b = m.querySelector('.m-body');
       FLOW.top = b ? b.scrollTop : 0; FLOW.cls = m.className; while(m.firstChild) fr.appendChild(m.firstChild); FLOW.kids = fr; }
-    FLOW.onBack = f=>{ if(f) M.rb[d.key] = {f}; };
+    /* b548 (Gita, 22 Dec Build Note: "When I press back in the new flow, it needs to take me back through the pages.
+       Currently, when I get to the reimbursement screen, pressing back takes me to the final screen. Back only goes back
+       pages. Next only goes forward pages. When I edit, I just need to press next until I make it back to final screen."):
+       ‹ Back from a reimbursement page is the reimbursement page before it, or the last destination's page. */
+    FLOW.onBack = f=>{ if(f) M.rb[d.key] = {f};
+      if(BN20_ON) FLOW.thenBack = () => { const k = rbNeed().indexOf(d); if(k > 0) rbRun(rbNeed(), k - 1); else { M.page = pages() - 2; render(true); } }; };
     const after = fs=>{ FLOW.onBack = null; M.rb[d.key] = {f:(fs||[])[0] || null}; rbRun(list, i + 1); };
     const was = M.rb[d.key] && M.rb[d.key].f;
     if(was && EXP.opt){ Object.assign(was, {amt:exp.amt, cur:exp.cur, desc:exp.desc, bookLink:exp.bookLink, location:exp.location});
@@ -29363,6 +29400,27 @@ function addStockMultiModal(o){
         ${BN9_ON ? `<label class="exp-rb"><input type="checkbox" data-sk="unk" ${s.unk?'checked':''}> ${MD_UNK_TXT}</label>` : ''}
         ${s.unk ? '' : `<div class="field"><label>Do you require reimbursement for these shipping costs?</label>${yn('rb', s.rb)}${s.rb && MD_RB ? `<div class="hint nt-hint">${XF ? 'Click “Next.” Reimbursement information will be collected later in the process.' : 'Click “Next.” Reimbursement information will be collected after shipment information is entered.'}</div>` : ''}</div>`}</div>` : ''}</div>`;
   }
+  /* b548 (Gita, 22 Dec Build Notes: "What's in the screenshot and shipping company on Add Stock, multiple destinations
+     pages, needs to be the new compact layout." and "Put sending as a title above with Courier 1 in the box ... When you add
+     couriers, "Sending" title should show up above courier 2."): a destination's couriers look like Transfer's page 2:
+     Courier 1 in its box (Sending, name and WhatsApp side by side, its date, Receiving), each further courier in its own
+     box, then ＋ Add another courier. A shipping company: tracking number and website side by side. Practice first. */
+  const C20 = BN20_ON && MD_SR;
+  function sendC20(d){
+    const f = d.f, v = k => esc(f[k] || '');
+    if(f.courier==='shipping') return `<div class="cash-sub sr-h">Sending</div>
+        <div class="row2"><div class="field"><label>Tracking Number</label><input type="text" data-k="tracking" value="${v('tracking')}"></div>
+          <div class="field"><label>Tracking Website</label><input type="url" data-k="trackingUrl" placeholder="https://…" value="${v('trackingUrl')}"></div></div>
+        <div class="field"><label>Expected Arrival (Please fill when known)</label><input type="date" data-k="etaS" value="${v('etaS')}"></div>
+        <div class="cash-sub sr-h">Receiving</div><div class="row2">${rcvHTML('mr' + d.key)}</div>`;
+    return `<div class="cp-box xf-c1"><div class="sr-sub sr-snd">Sending</div><div class="lg-title">Courier 1</div>
+        <div class="row2"><div class="field"><label>Name of Devotee Courier</label><input type="text" data-k="carrier" data-ct="name" data-ctg="mc${d.key}" data-pl="ctList" autocomplete="off" placeholder="Narada Muni" value="${v('carrier')}"></div>
+          <div class="field"><label>WhatsApp Number</label><input type="tel" data-k="phone" data-ct="phone" data-ctg="mc${d.key}" placeholder="+11081728108" value="${v('phone')}"></div></div>
+        <div class="field"><label>Expected Arrival (if known)</label><input type="date" data-k="etaD" value="${v('etaD')}"></div>
+        ${RCV_ON ? '<div class="sr-sub">Receiving</div><div class="row2">' + rcvHTML('mr' + d.key) + '</div>' : ''}</div>
+      <div id="mdCps">${cpsHTML(d)}</div>
+      <div class="xf-cpadd"><button type="button" class="btn btn-ghost btn-sm" data-mdcpadd>＋ Add another courier</button></div>`;
+  }
   function destPageHTML(i){
     const d = M.dests[i], f = d.f, v = k => esc(f[k] || '');
     const transit = d.where==='transit';
@@ -29381,12 +29439,12 @@ function addStockMultiModal(o){
           <option value="transit" ${transit?'selected':''}>${XF ? 'They need to travel' : 'Not there yet'}</option>
         </select></div>`}
       ${transit && BN13_ON ? '<div class="sx-h">Sending and Receiving</div>' : ''}
-      ${transit ? `<div class="cash-sub sr-h">Sending</div><div class="field"><label>${BN9_ON ? 'Choose Courier Type' : 'Courier for Books'}</label>
+      ${transit ? `${C20 ? '' : '<div class="cash-sub sr-h">Sending</div>'}<div class="field"><label>${BN9_ON ? 'Choose Courier Type' : 'Courier for Books'}</label>
         <select data-k="courier">
           <option value="devotee" ${f.courier!=='shipping'?'selected':''}>Devotee</option>
           <option value="shipping" ${f.courier==='shipping'?'selected':''}>Shipping Company</option>
         </select></div>
-      ${f.courier!=='shipping' ? `${d.cps.length ? '<div class="lg-title">Courier 1</div>' : ''}<div class="field"><label>Name of Devotee Courier</label>
+      ${C20 ? sendC20(d) : f.courier!=='shipping' ? `${d.cps.length ? '<div class="lg-title">Courier 1</div>' : ''}<div class="field"><label>Name of Devotee Courier</label>
           <input type="text" data-k="carrier" data-ct="name" data-ctg="mc${d.key}" data-pl="ctList" autocomplete="off" placeholder="Narada Muni" value="${v('carrier')}"></div>
         <div class="field"><label>WhatsApp Number</label>
           <input type="tel" data-k="phone" data-ct="phone" data-ctg="mc${d.key}" placeholder="+11081728108" value="${v('phone')}"></div>
@@ -29399,10 +29457,11 @@ function addStockMultiModal(o){
         <div class="field"><label>Tracking Website</label><input type="url" data-k="trackingUrl" placeholder="https://…" value="${v('trackingUrl')}"></div>
         <div class="field"><label>Expected Arrival (Please fill when known)</label><input type="date" data-k="etaS" value="${v('etaS')}"></div>
         <div class="cash-sub sr-h">Receiving</div>${rcvHTML('mr' + d.key)}`}
-      <div class="hint">Nothing is added to the shelf yet. The books show as <b>in transit</b> to ${esc(placeLabel(d.place))} until someone marks them arrived in “Books in transit”.</div>
+      <div class="hint${C20 ? ' md-nhint' : ''}">Nothing is added to the shelf yet. The books show as <b>in transit</b> to ${esc(placeLabel(d.place))} until someone marks them arrived in “Books in transit”.</div>
       ${MD_BOX && (XF || !BN13_ON) ? `${boxAskHTML('mdPack', d.pack)}${d.pack==='boxes' ? '<div class="hint">The books above, as they are packed. Box Labels show which numbers go on which boxes.</div><div id="mdBoxes"></div>' : ''}` : ''}` : ''}
       ${d.where && BN13_ON && shipHTML(d) ? '<div class="sx-h">Shipping Costs</div>' : ''}
       ${d.where ? shipHTML(d) : ''}
+      ${d.where && BN20_ON ? '<div class="sx-line"></div>' : ''}
       ${d.where ? `<div class="field"><label>Note (optional)</label><input type="text" data-k="note" value="${v('note')}" placeholder="${transit ? 'e.g. two boxes, one bag' : 'e.g. carton from Kraków, damaged copies removed'}"></div>` : ''}`;
   }
   const shipLine = d => d.ship.on && d.ship.unk ? 'Shipping cost not known yet (goes on your To Do)' : d.ship.on ? 'Shipping cost ' + cashFmt(Number(d.ship.amt)||0, d.ship.cur || shipCurs(d)[0]) + (d.ship.rb ? ' (reimbursement asked)' : '') : 'No shipping cost';
@@ -29427,9 +29486,9 @@ function addStockMultiModal(o){
     else {
       R.push(['Books', BN5_ON ? 'In Transit' : 'On their way, shown in transit until marked arrived']);
       if(f.courier==='shipping'){
-        R.push(['Sent by', 'Shipping company']);
+        R.push(['Sent by', BN20_ON && f.trackingUrl ? f.trackingUrl : 'Shipping company']);
         if(f.tracking) R.push(['Tracking number', f.tracking]);
-        if(f.trackingUrl) R.push(['Tracking website', f.trackingUrl]);
+        if(f.trackingUrl && !BN20_ON) R.push(['Tracking website', f.trackingUrl]);
         if(f.receiver) R.push(['Received by', who(f.receiver, f.receiverPhone)]);
         if(f.etaS) R.push(['Expected', fmtDay(f.etaS)]);
       } else {
@@ -29453,12 +29512,17 @@ function addStockMultiModal(o){
   function reviewHTML(){
     shipSplit();
     const all = sums([].concat(...M.dests.map(goods)));
+    /* b548 (Gita, 22 Dec Build Note: "Review and Submit (Orange headline color) - same as "reimbursement" on the previous
+       page. Then line. Then Stock Added (Blue headline as shipping receiving) (don't show any of the grey hints/summaries).
+       Then the boxes with shipments, keep styling as is. Totals stay as is. Then Line. Reimbursements (blue Title).
+       Reimbursement boxes - the blue titling there to bold"). */
+    const R20 = BN20_ON, rbs = MD_RB ? rbNeed().filter(d=>(M.rb[d.key]||{}).f) : [];
     return `${pageOfHTML(pages(), pages())}
-      <div class="md-dh">Review and submit</div>
-      ${XF && M.from ? `<div class="md-sum">Transfer from: <b>${esc(placeLabel(M.from))}</b></div>` : ''}
+      ${R20 ? `<div class="sx-h">Review and Submit</div><div class="sx-h sx-sub">${XF ? 'Stock Transferred' : 'Stock Added'}</div>` : '<div class="md-dh">Review and submit</div>'}
+      ${R20 ? '' : `${XF && M.from ? `<div class="md-sum">Transfer from: <b>${esc(placeLabel(M.from))}</b></div>` : ''}
       ${!XF && M.source ? `<div class="md-sum">Coming from: <b>${esc(M.source)}</b></div>` : ''}
       ${shAll() && M.sh.on && M.sh.mode==='single' && M.sh.unk ? `<div class="md-sum">Shipping: <b>not known yet</b>, one Pending Expense on your To Do for all of it</div>` : shAll() && M.sh.on && M.sh.mode==='single' ? `<div class="md-sum">Shipping: <b>${esc(cashFmt(Math.round((Number(M.sh.amt)||0)*100)/100, M.sh.cur || shCurs()[0]))}</b>, one cost shared by copies${M.sh.rb ? ', reimbursement asked' : ''}</div>` : ''}
-      ${M.pc.on && M.pc.unk ? '<div class="md-sum">New printing: cost <b>not known yet</b>, on your To Do as a Pending Expense for each destination</div>' : M.pc.on ? `<div class="md-sum">New printing: <b>${esc(cashFmt(Number(M.pc.amt)||0, String(M.pc.cur||'').trim().toUpperCase()))}</b>, shared over the copies</div>` : ''}
+      ${M.pc.on && M.pc.unk ? '<div class="md-sum">New printing: cost <b>not known yet</b>, on your To Do as a Pending Expense for each destination</div>' : M.pc.on ? `<div class="md-sum">New printing: <b>${esc(cashFmt(Number(M.pc.amt)||0, String(M.pc.cur||'').trim().toUpperCase()))}</b>, shared over the copies</div>` : ''}`}
       ${M.dests.map((d, i)=>{ const g = goods(d);
         return `<div class="md-card md-rv">
           <div class="md-top"><b>${i+1}. ${esc(placeLabel(d.place))}</b><button type="button" class="linkish" data-mdgo="${i+1}">Change</button></div>
@@ -29468,12 +29532,13 @@ function addStockMultiModal(o){
           <div class="md-rvl">${g.map(x=>`<span>${esc(x.b.name)}</span><span>${x.q}</span>`).join('')}</div>
           <div class="md-tot">${sumLine(sums(g))}</div></div>`; }).join('')}
       <div class="md-all">All destinations: ${sumLine(all)}</div>
+      ${R20 && rbs.length ? `<div class="sx-h sx-sub">Reimbursements</div>` : ''}
       ${MD_RB ? rbNeed().map(d=>{ const f = (M.rb[d.key]||{}).f; if(!f) return '';
         const pay = f.method ? esc(f.method) + (f.reimbCur && String(f.reimbCur).toUpperCase()!==String(f.cur).toUpperCase() ? ' in ' + esc(f.reimbCur) : '') : '';
         return `<div class="fr-sec"><div class="fr-h"><span>Reimbursement · ${esc(placeLabel(d.place))}</span><button type="button" class="btn btn-ghost btn-xs" data-mdrb="${esc(d.key)}">✎ Edit</button></div>
           ${[`<b>${esc(cashFmt(Number(f.amt)||0, f.cur))}</b> · ${esc(f.desc||'')}`, pay ? 'Pay back by ' + pay : '', f.date ? 'Date of expense: ' + esc(f.date) : '',
             (f.receipts||[]).length ? (f.receipts.length + ' receipt' + (f.receipts.length===1 ? '' : 's')) : '', f.notes ? 'Notes: ' + esc(f.notes) : ''].filter(Boolean).map(t=>`<div class="fr-li">${t}</div>`).join('')}</div>`; }).join('') : ''}
-      <div class="hint">Nothing is saved until you press Submit. Each destination is then saved as its own ${XF ? 'transfer' : 'Add Stock'}, in the Activity Log.</div>`;
+      ${R20 ? '' : `<div class="hint">Nothing is saved until you press Submit. Each destination is then saved as its own ${XF ? 'transfer' : 'Add Stock'}, in the Activity Log.</div>`}`;
   }
 
   function render(toTop){
@@ -29618,7 +29683,7 @@ function addStockMultiModal(o){
     const go = e.target.closest('[data-mdgo]');
     if(go){ err(''); M.page = Number(go.dataset.mdgo); render(true); }
     const rbe = e.target.closest('[data-mdrb]');
-    if(rbe){ const d0 = M.dests.find(x=>x.key===rbe.dataset.mdrb); if(d0){ err(''); rbRun([d0], 0); } }
+    if(rbe){ const d0 = M.dests.find(x=>x.key===rbe.dataset.mdrb); if(d0){ err(''); if(BN20_ON){ const all = rbNeed(); rbRun(all, Math.max(0, all.indexOf(d0))); } else rbRun([d0], 0); } }   // b548: Next from there goes on through the pages
   });
 
   $('#mdBack').addEventListener('click', ()=>{ err('');
@@ -30200,7 +30265,7 @@ function addStockModal(opts){
           <input type="text" class="ln-nblang" placeholder="Language, e.g. Spanish">
           <button type="button" class="btn btn-ghost btn-sm ln-add" data-i="${i}" data-kind="book">Add this book</button>
           <button type="button" class="sp-x" data-unline="${i}" title="Take this line off">✕</button></div></div>` : '').join('') : '';
-    return `<div class="sp-table xf-tbl${BN15_ON ? ' ax-tbl' : ''}"><div class="bulk-head"><span>Title and language</span><span class="ax-tsa">${BN14_ON ? 'Total Stock Added' : 'Current'}</span><span>Add</span><span>Updated</span></div>
+    return `<div class="sp-table xf-tbl${BN15_ON ? ' ax-tbl' : ''}"><div class="bulk-head"><span>Title and language</span><span class="ax-tsa">${BN20_ON ? 'Total Stock' : BN14_ON ? 'Total Stock Added' : 'Current'}</span><span>Add</span><span>Updated</span></div>
       <div class="bulk">${rows}</div></div>
       ${nb}${isAdmin() && !lines.some(l=>l.mode==='newbook') ? '<div class="sp-axnb"><button type="button" class="btn btn-ghost btn-sm" data-axnew>＋ A new book…</button></div>' : ''}
       ${totalsHTML()}
@@ -30234,7 +30299,7 @@ function addStockModal(opts){
       + (there ? SXH('Shipping Costs') + '<div id="spShipSlot"></div>' + note : '')
       + '<div id="spSubWarn"></div><div id="preWarn"></div>';
     /* b537 (Gita, 22 Dec Build Note: "Sending and Receiving should be on page 2."). */
-    const p2 = travel ? `<div id="spP2" hidden><div class="xf-s2sum" id="spSum"></div>${BN13_ON ? SXH('Sending and Receiving') : ''}${courierHTML()}${SXH('Shipping Costs')}<div id="spShipSlot"></div>${note}</div>` : '';
+    const p2 = travel ? `<div id="spP2" hidden>${BN20_ON ? (BN13_ON ? SXH('Sending and Receiving') : '') + '<div class="xf-s2sum" id="spSum"></div>' : '<div class="xf-s2sum" id="spSum"></div>' + (BN13_ON ? SXH('Sending and Receiving') : '')}${courierHTML()}${SXH('Shipping Costs')}<div id="spShipSlot"></div>${note}</div>` : '';
     $('#spBody').innerHTML = `<div id="spP1">${p1}</div>` + p2;
     const ww = $('#spWhereWrap'), wslot = $('#spWhereSlot'); if(ww && wslot){ wslot.replaceWith(ww); ww.hidden = false; }
     const slot = $('#spShipSlot'); if(sa && slot){ slot.replaceWith(sa); sa.hidden = false; }
@@ -30292,8 +30357,8 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
       </div>
       <div id="spShipping" class="sp-group" hidden>
         ${RCV_ON ? '' : rcvHTML('xr')}
-        <div class="field"><label>Tracking Number</label><input type="text" data-k="tracking"></div>
-        <div class="field"><label>Tracking Website</label><input type="url" data-k="trackingUrl" placeholder="https://…"></div>
+        ${BN20_ON ? '<div class="row2">' : ''}<div class="field"><label>Tracking Number</label><input type="text" data-k="tracking"></div>
+        <div class="field"><label>Tracking Website</label><input type="url" data-k="trackingUrl" placeholder="https://…"></div>${BN20_ON ? '</div>' : ''}
         <div class="field"><label>Expected Arrival (Please fill when known)</label>
           <input type="date" data-k="etaS"></div>
       </div>
@@ -35461,7 +35526,7 @@ function transferStockModal(opts){
     const mv = cpMoving(), ids = Object.keys(mv);
     cpBalance();
     box.innerHTML = cps.map((c,i)=>`<div class="cp-box xf-cp" data-cpi="${i}">
-        ${XF2_ON ? `<div class="lg-title">Courier ${i+2}</div>` : ''}
+        ${BN20_ON ? '<div class="sr-sub sr-snd">Sending</div>' : ''}${XF2_ON ? `<div class="lg-title">Courier ${i+2}</div>` : ''}
         <div class="cp-top"><input class="cp-nm" type="text" data-cpf="carrier" placeholder="Courier ${i+2}’s name" maxlength="80" data-pl="ctList" autocomplete="off" value="${esc(c.carrier)}">
           <input class="cp-ph" type="tel" data-cpf="phone" placeholder="WhatsApp" value="${esc(c.phone)}">
           <button class="btn btn-ghost btn-sm cp-del" type="button" data-cpdel="${i}" aria-label="Remove this courier">✕</button></div>
@@ -36099,7 +36164,9 @@ function transferStockModal(opts){
     const s2 = $('#xfStep2'), mb = $('#modal .m-body'), f = fromPick.value, t = toPick.value;
     const n = [...document.querySelectorAll('#xfBody .xf-in')].reduce((a,i)=>a+val(i),0);
     mb.classList.add('xf-s2'); s2.hidden = false; $('#xfBack').hidden = false;
-    s2.innerHTML = `<div class="xf-s2sum"><b>${n} book${n===1?'':'s'}</b> from ${esc(placeLabel(f))} to ${esc(placeLabel(t))}</div>` + (BN13_ON ? '<div class="sx-h">Sending and Receiving</div>' : '') + courier2HTML();
+    /* b548 (Gita, 22 Dec Build Note: "Switch sending and receiving and the book count. Line, Sending and receiving, book count"). */
+    const sum = `<div class="xf-s2sum"><b>${n} book${n===1?'':'s'}</b> from ${esc(placeLabel(f))} to ${esc(placeLabel(t))}</div>`, srh = BN13_ON ? '<div class="sx-h">Sending and Receiving</div>' : '';
+    s2.innerHTML = (BN20_ON ? srh + sum : sum + srh) + courier2HTML();
     restoreTyped(); syncCourier(); cpsDraw(); recalc();
     mb.scrollTop = 0;
   }
@@ -36115,14 +36182,17 @@ function transferStockModal(opts){
     $('#modal .m-body').classList.remove('xf-s2'); $('#xfStep2').hidden = true; $('#xfStep2').innerHTML = ''; $('#xfBack').hidden = !backFn;
     $('#modalErr').textContent = ''; recalc();
   });
+  /* b548 (Gita, 22 Dec Build Notes: "Put sending as a title above with Courier 1 in the box. Choose courier can stay where
+     it is outside the box. When you add couriers, "Sending" title should show up above courier 2." and "Tracking number and
+     tracking website side by side. Same heights as the compact heights currently showing for devotee courier and receiver"). */
   function courier2HTML(){
-    return `<div class="cash-sub sr-h">Sending</div><div class="field"><label>${BN9_ON ? 'Choose Courier Type' : 'Courier for Books'}</label>
+    return `${BN20_ON ? '' : '<div class="cash-sub sr-h">Sending</div>'}<div class="field"><label>${BN9_ON ? 'Choose Courier Type' : 'Courier for Books'}</label>
         <select id="xfCourier" data-k="courier">
           <option value="devotee">Devotee</option>
           <option value="shipping">Shipping Company</option>
         </select></div>
       <div id="xfDevotee" class="sp-group">
-        <div class="cp-box xf-c1"><div class="lg-title">Courier 1</div>
+        <div class="cp-box xf-c1">${BN20_ON ? '<div class="sr-sub sr-snd">Sending</div>' : ''}<div class="lg-title">Courier 1</div>
           <div class="row2"><div class="field"><label>Name of Devotee Courier</label><input type="text" data-k="carrier" data-ct="name" data-ctg="xc" data-pl="ctList" autocomplete="off" placeholder="Narada Muni"></div>
           <div class="field"><label>WhatsApp Number</label><input type="tel" data-k="phone" data-ct="phone" data-ctg="xc" placeholder="+11081728108"></div></div>
           ${BN18_ON ? '<div class="field"><label>Expected Arrival (if known)</label><input type="date" data-k="etaD"></div>' : ''}
@@ -36133,8 +36203,8 @@ function transferStockModal(opts){
         ${BN18_ON ? '' : '<div class="field"><label>Expected Arrival (if known)</label><input type="date" data-k="etaD"></div>'}
       </div>
       <div id="xfShipping" class="sp-group" hidden>
-        <div class="field"><label>Tracking Number</label><input type="text" data-k="tracking"></div>
-        <div class="field"><label>Tracking Website</label><input type="url" data-k="trackingUrl" placeholder="https://…"></div>
+        ${BN20_ON ? '<div class="cash-sub sr-h">Sending</div><div class="row2">' : ''}<div class="field"><label>Tracking Number</label><input type="text" data-k="tracking"></div>
+        <div class="field"><label>Tracking Website</label><input type="url" data-k="trackingUrl" placeholder="https://…"></div>${BN20_ON ? '</div>' : ''}
         <div class="field"><label>Expected Arrival (Please fill when known)</label><input type="date" data-k="etaS"></div>
         <div class="cash-sub sr-h">Receiving</div><div class="row2">${rcvHTML('xs').replace('data-k="receiver"', 'data-k="receiverS"').replace('data-k="receiverPhone"', 'data-k="receiverPhoneS"')}</div>
       </div>
