@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b547';
+var SERVER_BUILD = 'b548';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -13869,6 +13869,8 @@ function buildNotesAll_() {
    notes it built. When that build reaches the practice server (on merge), those notes move to Built by themselves, once:
    one row each, and only a note still under To Build (one put back by hand stays put; a build is done only once). */
 var BUILT_BY_CLAUDE_ = {
+  b548: ['bnmxyjqmtllkq9','bnmxyjpletka62','bnmxyjl5rolhzk','bnmxyjhk7kr2iq','bnmxyje413h7j8','bnmxyjcjino3qi','bnmxyjae353t6h',
+    'bnmxyj771ljwlv','bnmxyj5ef4l1ab','bnmxyj3v9j1twx','bnmxyj17m1y7q7','bnmxyiqxmn94x7','bnmxyil8a9bvtg'],
   b514: ['bnmxw1jq2jhdpa', 'bnmxw20ow7f01w', 'bnmxw254on0i37', 'bnmxw2cdifqg4p', 'bnmxw2dhwi1qf9'],
   b515: ['bnmxw3ta5yt5ym', 'bnmxw3nbl0o3fy', 'bnmxw3oqwtietw'],
   b518: ['bnmxw5rfdqzbz4', 'bnmxw5l5nsq10o', 'bnmxw5dre44inp', 'bnmxw570lqrnwh', 'bnmxw539o60xwf', 'bnmxw3ta5yt5ym'],
@@ -13899,7 +13901,8 @@ var BUILT_BY_CLAUDE_ = {
    though I deleted the text. You can ignore sentence fragments like this in the future, and just delete those notes."):
    the fragments a build drops move to Deleted (she can still bring one back from there), once per build. */
 var DELETED_BY_CLAUDE_ = {
-  b543: ['bnmxy3vzeg64io']
+  b543: ['bnmxy3vzeg64io'],
+  b548: ['bnmxyjh87m4ymq']
 };
 /** The builds whose notes are not yet moved (done: the builds already moved); returns the builds now done. */
 function buildNotesMarkBuilt_(done) {
