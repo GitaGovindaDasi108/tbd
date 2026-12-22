@@ -3559,7 +3559,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b539</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b540</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -18391,7 +18391,7 @@ function expDraw(){
           <div class="field"><label>Date</label><input id="xDate" type="date" value="${esc(f.date)}"></div>
           <div class="field cost-amt"><label>Amount</label><div class="cost-amt-row">
             <input id="xAmt" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(f.amt)}" placeholder="0.00">
-            <select id="xCur">${o.spendCurs.map(c=>opt(c,c,c===f.cur)).join('')}</select></div></div>
+            <select id="xCur">${BN16_ON ? curPickOpts(curPick(o.defaultCur || o.spendCurs[0], null, o.spendCurs), f.cur) : o.spendCurs.map(c=>opt(c,c,c===f.cur)).join('')}</select></div></div>
         </div>
         ${/* Not on the reimbursement link (Gita, 2026-10-21): there the exact amount
              is asked on the check page, and only when paid back in another currency. */
@@ -25989,7 +25989,7 @@ function shipAskHTML(p, curs, opts){
     <div class="field"><label>Did this require shipping costs?</label>${yn('ShipQ')}</div>
     <div class="ship-more" id="${p}ShipMore" hidden>
       <div class="row2"><div class="field"><label>Shipping cost</label><input type="number" min="0" step="0.01" inputmode="decimal" id="${p}ShipAmt" placeholder="0.00"></div>
-        <div class="field"><label>Currency</label><select id="${p}ShipCur">${curs.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select></div></div>
+        <div class="field"><label>Currency</label><select id="${p}ShipCur">${BN16_ON ? curPickOpts(curPick(curs[0], curs)) : curs.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select></div></div>
       ${opts.unknown ? `<label class="exp-rb"><input type="checkbox" id="${p}ShipUnk"> I don't know the cost yet: put it on my To Do as a Pending Expense</label>` : ''}
       <div class="field" id="${p}ShipRbF"><label>Do you require reimbursement for these shipping costs?</label>${yn('ShipRb')}
         ${BN15_ON && (p==='sp' || p==='xf') ? `<div class="hint nt-hint" id="${p}RbHint" hidden>Click “Save and Continue” to enter reimbursement information.</div>` : ''}</div>
@@ -28771,6 +28771,9 @@ if(BN14_ON && document.documentElement) document.documentElement.classList.add('
 /* b539 Build Notes round 15 (Gita, 22 Dec): practice first, html.bn15. */
 const BN15_ON = PRACTICE_NEW;
 if(BN15_ON && document.documentElement) document.documentElement.classList.add('bn15');
+/* b540: Build Notes round 16 (Gita, 22 Dec), practice first. */
+const BN16_ON = PRACTICE_NEW;
+if(BN16_ON && document.documentElement) document.documentElement.classList.add('bn16');
 /* b538 (Gita, 22 Dec Build Note: "Hitting the back button should never make you exit from any protocol where there is a
    back button. If you hit a back button on the first screen, you just stay at the first screen."): while a window with
    pages is open, the phone's or browser's Back goes back one page (as ‹ Back does), and on the first page stays there. */
@@ -28836,7 +28839,8 @@ function flowReview(){
   openModal(`${mHead(o.title)}
     <div class="m-body">
       <div class="sx-h">Check and Confirm</div>
-      ${sec('Books', li(s.books.map(([n, q])=>`${esc(n)} <b>× ${q}</b>`)) + (s.boxes && s.boxes.length ? `<div class="fr-sub">Boxes</div>${li(s.boxes.map(esc))}` : ''), 'books')}
+      ${sec('Books', (BN16_ON && s.route ? li([`<b>${esc(s.route)}</b>`]) : '') + li(s.books.map(([n, q])=>`${esc(n)} <b>× ${q}</b>`))
+        + (BN16_ON ? li([`Total Book Count: <b>${s.books.reduce((t, x)=>t + (Number(x[1])||0), 0)}</b>`]) : '') + (s.boxes && s.boxes.length ? `<div class="fr-sub">Boxes</div>${li(s.boxes.map(esc))}` : ''), 'books')}
       ${s.send && s.send.length ? sec('Sending and Receiving', li(s.send.map(esc)), 'send') : ''}
       ${sec('Shipping Costs', li([s.ship ? esc(s.ship) : '']), 'ship')}
       ${sec('Reimbursement', li([`<b>${esc(cashFmt(Number(f.amt)||0, f.cur))}</b> · ${esc(f.desc||'')}`, pay ? 'Pay back by ' + pay : '', f.date ? 'Date of expense: ' + esc(f.date) : '',
@@ -28868,7 +28872,9 @@ function flowRestore(){
   const b = m.querySelector('.m-body'); if(b) b.scrollTop = FLOW.top;
   return true;
 }
-function flowBack(){ if(BN15_ON && FLOW.o){ try{ expRead(); FLOW.o.f = EXP.form; }catch(e){} } EXP.after = null; EXP.flow = null; flowRestore(); }
+function flowBack(){ if(BN15_ON && FLOW.o){ try{ expRead(); FLOW.o.f = EXP.form; }catch(e){} }
+  if(FLOW.onBack){ try{ expRead(); FLOW.onBack(EXP.form); }catch(e){} FLOW.onBack = null; }
+  EXP.after = null; EXP.flow = null; flowRestore(); }
 /* b539: what Sending and Receiving says, for "Check and Confirm" (names only). */
 const flowEl = sel => document.querySelector(sel) || (FLOW.kids && FLOW.kids.querySelector(sel)) || null;   // the page set aside, too
 function flowSendLines(root){
@@ -28876,30 +28882,44 @@ function flowSendLines(root){
   const v = k => ((root.querySelector(`[data-k="${k}"]`)||{}).value||'').trim(), L = [];
   if(!root.querySelector('[data-k="courier"]')) return L;
   const ship = v('courier')==='shipping';
-  L.push(ship ? 'By a shipping company' + (v('tracking') ? ' · tracking ' + v('tracking') : '') : 'By a devotee' + (v('carrier') ? ': ' + v('carrier') : ''));
-  root.querySelectorAll('.cp-box').forEach((b, i)=>{ if(i===0) return; const n = ((b.querySelector('input[data-k*="carrier"], input[data-ct="name"]')||{}).value||'').trim(); if(n) L.push('Courier ' + (i+1) + ': ' + n); });
-  const rc = v(ship && root.querySelector('[data-k="receiverS"]') ? 'receiverS' : 'receiver'); if(rc) L.push('Received by ' + rc);
+  // b540 (Gita: "Sending And Receiving -- Add Phone numbers").
+  const ph = x => BN16_ON && x ? ' · ' + x : '';
+  L.push(ship ? 'By a shipping company' + (v('tracking') ? ' · tracking ' + v('tracking') : '') : 'By a devotee' + (v('carrier') ? ': ' + v('carrier') + ph(v('phone')) : ''));
+  root.querySelectorAll('.cp-box').forEach((b, i)=>{ if(i===0) return; const n = ((b.querySelector('input[data-k*="carrier"], input[data-ct="name"]')||{}).value||'').trim();
+    const pn = ((b.querySelector('input[data-ct="phone"], input[type="tel"]')||{}).value||'').trim(); if(n) L.push('Courier ' + (i+1) + ': ' + n + ph(pn)); });
+  const S = ship && root.querySelector('[data-k="receiverS"]');
+  const rc = v(S ? 'receiverS' : 'receiver'); if(rc) L.push('Received by ' + rc + ph(v(S ? 'receiverPhoneS' : 'receiverPhone')));
   const eta = v(ship ? 'etaS' : 'etaD'); if(eta) L.push('Expected ' + eta);
   return L;
 }
 function flowTitle(){ const h = $('#modal h3'); if(!h) return ''; const t = h.querySelector('.h3-t'); if(t) return t.textContent.trim();
   const n = [...h.childNodes].find(x=>x.nodeType===3 && x.textContent.trim()); return n ? n.textContent.trim() : ''; }
 /* The shipping confirmation, with the reimbursement asked for in the same window. */
-function flowDoneModal(what, rb, boxes){
+function flowDoneModal(what, rb, boxes, groups){
   boxes = boxes || [];
+  /* b540: Multiple Destinations end the same way, with a line for each destination and each reimbursement (groups: the boxes per destination). */
+  groups = (groups || []).filter(g=>g.boxes && g.boxes.length);
+  const anyBox = boxes.length || groups.length;
   setTimeout(()=>openModal(`
-    ${mHead(boxes.length ? 'Label Your Boxes' : 'Saved')}
+    ${mHead(anyBox ? 'Label Your Boxes' : 'Saved')}
     <div class="m-body">
-      ${what ? `<div class="fd-ok">✓ ${esc(what)}</div>` : ''}
-      ${rb ? `<div class="fd-ok">✓ Reimbursement asked for: <b>${esc(cashFmt(rb.amt, rb.cur))}</b>. Finance will pay you back.</div>` : ''}
-      ${boxes.length ? `<div class="hint"><b>Please visibly label each box with the number indicated.</b></div>
-        <div class="bx-labels">${boxes.map(x=>`<div class="bx-lab">${esc(boxLineText(x, boxNameOf))}</div>`).join('')}</div>` : ''}
+      ${[].concat(what || []).map(w=>`<div class="fd-ok">✓ ${esc(w)}</div>`).join('')}
+      ${[].concat(rb || []).filter(Boolean).map(r=>`<div class="fd-ok">✓ Reimbursement asked for: <b>${esc(cashFmt(r.amt, r.cur))}</b>. Finance will pay you back.</div>`).join('')}
+      ${anyBox ? `<div class="hint"><b>Please visibly label each box with the number indicated.</b></div>` : ''}
+      ${boxes.length ? `<div class="bx-labels">${boxes.map(x=>`<div class="bx-lab">${esc(boxLineText(x, boxNameOf))}</div>`).join('')}</div>` : ''}
+      ${groups.map(g=>`<div class="fr-sub">${esc(g.name)}</div><div class="bx-labels">${g.boxes.map(x=>`<div class="bx-lab">${esc(boxLineText(x, boxNameOf))}</div>`).join('')}</div>`).join('')}
     </div>
     <div class="m-foot"><button class="btn btn-primary" onclick="closeModal()">Done</button></div>`), 50);
 }
 /* b539 (Gita, 22 Dec Build Note: "Choose courier type - make it blue check boxes instead of dropdown for clarity. 'Devotee'
    or 'Shipping Company'. Make those changes in Add Stock and in Transfer"): the drop-down stays underneath (hidden), so
    everything that reads or sets it works as before; the two tick boxes set it, and follow it. */
+/* b540 (Gita, 22 Dec Build Note: "Anytime I am updating Add Stock, please ask if I'd like to be transferred to Transfer, and vice versa."). */
+document.addEventListener('click', e=>{
+  const b = e.target.closest && e.target.closest('#modal [data-swap]'); if(!b || !BN16_ON) return;
+  const to = b.dataset.swap; closeModal();
+  setTimeout(()=>{ if(to==='xf') transferStockModal(); else addStockModal(); }, 0);
+});
 function courierTicks(){
   if(!BN15_ON) return;
   document.querySelectorAll('#modal select[data-k="courier"]').forEach(sel=>{
@@ -29214,11 +29234,11 @@ function addStockMultiModal(o){
         <div class="ship-yn md-shmode">${r('mode', 'single', s.mode==='single', 'Single cost for all shipments')}${r('mode', 'multi', s.mode==='multi', 'Multiple shipping costs')}</div></div>
         ${s.mode==='single' ? `<div class="ship-more">
           <div class="row2"><div class="field"><label>Shipping cost</label><input type="number" min="0" step="0.01" inputmode="decimal" data-shall="amt" placeholder="0.00" value="${esc(s.unk ? '' : s.amt)}" ${s.unk?'disabled':''}></div>
-            <div class="field"><label>Currency</label><select data-shall="cur">${shCurs().map(c=>`<option value="${esc(c)}" ${c===(s.cur||shCurs()[0])?'selected':''}>${esc(c)}</option>`).join('')}</select></div></div>
+            <div class="field"><label>Currency</label><select data-shall="cur">${BN16_ON ? curPickOpts(curPick(shCurs()[0], shCurs()), s.cur) : shCurs().map(c=>`<option value="${esc(c)}" ${c===(s.cur||shCurs()[0])?'selected':''}>${esc(c)}</option>`).join('')}</select></div></div>
           ${BN9_ON ? `<label class="exp-rb"><input type="checkbox" data-shall="unk" ${s.unk?'checked':''}> ${MD_UNK_TXT}</label>` : ''}
           ${s.unk ? '' : `<div class="muted-note">The app splits it over the destinations by the number of copies each one gets.</div>
           <div class="field"><label>Do you require reimbursement for these shipping costs?</label>
-            <div class="ship-yn">${r('rb', '', !s.rb, 'No')}${r('rb', '1', s.rb, 'Yes')}</div></div>`}</div>` : ''}` : ''}</div>`;
+            <div class="ship-yn">${r('rb', '', !s.rb, 'No')}${r('rb', '1', s.rb, 'Yes')}</div>${BN16_ON && XF && s.rb ? '<div class="hint nt-hint">Click “Next.” Reimbursement information will be collected later in the process.</div>' : ''}</div>`}</div>` : ''}` : ''}</div>`;
   }
   // The single cost, shared by copies (or no cost at all), written onto each destination before Review and Submit.
   function shipSplit(){
@@ -29236,6 +29256,36 @@ function addStockMultiModal(o){
     });
   }
   const shipAsk = () => !shAll() || (M.sh.on && M.sh.mode==='multi');
+  /* b540 (Gita, 22 Dec Build Notes: "Transfer stock is not getting reimbursements added to the end of the process like add
+     stock. Please make the end of the process (including the end screen) just like add stock."): Multiple Destinations
+     transfers ask each reimbursement as its own page after the last destination, Review shows them with ✎ Edit, and
+     Submit sends them with the books; the end screen says both. Nothing is saved before Submit. */
+  const MD_RB = BN16_ON && XF;
+  M.rb = {};
+  const rbNeed = () => { if(!MD_RB) return []; shipSplit(); return M.dests.filter(d=>d.ship && d.ship.on && d.ship.rb && !d.ship.unk && Math.round((Number(d.ship.amt)||0)*100)/100 > 0 && goods(d).length); };
+  const pgTot = () => pages() + (MD_RB ? rbNeed().length : 0);
+  function rbExp(d){
+    d.pre = d.pre || {ship:'sh_' + Math.random().toString(36).slice(2,10), move:'M'+Date.now().toString(36)+Math.random().toString(36).slice(2,5)};
+    const t = d.place, copies = goods(d).reduce((a, x)=>a + x.q, 0);
+    return {amt:Math.round((Number(d.ship.amt)||0)*100)/100, cur:d.ship.cur || shipCurs(d)[0], category:'Shipping',
+      location: t.kind==='event' ? t.loc : (t.seasonId===HQ_ID ? HQ_REGION : t.regionId),
+      desc:'Shipping: ' + copies + ' book' + (copies===1?'':'s') + ' from ' + placeLabel(M.from) + ' to ' + placeLabel(t),
+      bookLink: d.where==='there' ? {k:'tx', src:'m:' + d.pre.move} : {k:'ship', sh:d.pre.ship}};
+  }
+  /* One reimbursement page after another; then Review. list: the destinations still to ask, i: which one now. */
+  function rbRun(list, i){
+    if(i >= list.length){ flowRestore(); M.page = pages() - 1; render(true); return; }
+    const d = list[i], exp = rbExp(d), all = rbNeed();
+    const pg = {n: pages() + Math.max(0, all.indexOf(d)), of: pages() + all.length, title: flowTitle() || 'Transfer Existing Stock'};
+    if(!FLOW.kids){ const m = $('#modal'), fr = document.createDocumentFragment(), b = m.querySelector('.m-body');
+      FLOW.top = b ? b.scrollTop : 0; FLOW.cls = m.className; while(m.firstChild) fr.appendChild(m.firstChild); FLOW.kids = fr; }
+    FLOW.onBack = f=>{ if(f) M.rb[d.key] = {f}; };
+    const after = fs=>{ FLOW.onBack = null; M.rb[d.key] = {f:(fs||[])[0] || null}; rbRun(list, i + 1); };
+    const was = M.rb[d.key] && M.rb[d.key].f;
+    if(was && EXP.opt){ Object.assign(was, {amt:exp.amt, cur:exp.cur, desc:exp.desc, bookLink:exp.bookLink, location:exp.location});
+      EXP.form = was; EXP.flow = pg; EXP.after = after; EXP.batch = []; expDraw(); return; }
+    expensesModal(null, null, Object.assign({kind:'reimburse', mine:true, flow:pg, after}, exp));
+  }
   /* b534 (Gita, 22 Dec Build Notes: "Transfer stock needs individual and by box option"): a destination whose books
      travel asks "How are the books being shipped?" as the single window does. Itemized Boxes: the books typed above are
      put into boxes (standard boxes, non-standard, mixed, or a suggested scheme), and the batch keeps its Box Labels. */
@@ -29258,9 +29308,9 @@ function addStockMultiModal(o){
     return `<div class="ship-ask"><div class="field"><label>Did this require shipping costs?</label>${yn('on', s.on)}</div>
       ${s.on ? `<div class="ship-more">
         <div class="row2"><div class="field"><label>Shipping cost</label><input type="number" min="0" step="0.01" inputmode="decimal" data-sk="amt" placeholder="0.00" value="${esc(s.unk ? '' : s.amt)}" ${s.unk?'disabled':''}></div>
-          <div class="field"><label>Currency</label><select data-sk="cur">${shipCurs(d).map(c=>`<option value="${esc(c)}" ${c===(s.cur||shipCurs(d)[0])?'selected':''}>${esc(c)}</option>`).join('')}</select></div></div>
+          <div class="field"><label>Currency</label><select data-sk="cur">${BN16_ON ? curPickOpts(curPick((((d.ctx||{}).region||{}).currencies||[])[0] || shipCurs(d)[0], shipCurs(d)), s.cur) : shipCurs(d).map(c=>`<option value="${esc(c)}" ${c===(s.cur||shipCurs(d)[0])?'selected':''}>${esc(c)}</option>`).join('')}</select></div></div>
         ${BN9_ON ? `<label class="exp-rb"><input type="checkbox" data-sk="unk" ${s.unk?'checked':''}> ${MD_UNK_TXT}</label>` : ''}
-        ${s.unk ? '' : `<div class="field"><label>Do you require reimbursement for these shipping costs?</label>${yn('rb', s.rb)}</div>`}</div>` : ''}</div>`;
+        ${s.unk ? '' : `<div class="field"><label>Do you require reimbursement for these shipping costs?</label>${yn('rb', s.rb)}${BN16_ON && XF && s.rb ? '<div class="hint nt-hint">Click “Next.” Reimbursement information will be collected later in the process.</div>' : ''}</div>`}</div>` : ''}</div>`;
   }
   function destPageHTML(i){
     const d = M.dests[i], f = d.f, v = k => esc(f[k] || '');
@@ -29270,7 +29320,7 @@ function addStockMultiModal(o){
       <div class="md-dn">${esc(placeLabel(d.place))}</div>
       ${BN13_ON ? '<div class="sx-h">Choose Books</div>' : ''}
       ${destBooksHTML(d, i)}
-      ${BN13_ON ? `<div class="sx-line"></div><div class="field"><label>${XF ? 'How are the books going?' : BN15_ON ? 'Where are the books, currently?' : 'Where are the books right now?'}</label><div class="xf-ticks">
+      ${BN13_ON ? `<div class="sx-line"></div><div class="field"><label>${XF && BN16_ON ? 'What kind of transfer is this?' : XF ? 'How are the books going?' : BN15_ON ? 'Where are the books, currently?' : 'Where are the books right now?'}</label><div class="xf-ticks">
           <label class="nt-tick ch-tick"><input type="checkbox" data-mdw="there"${d.where==='there'?' checked':''}> ${XF ? 'Books Are There Now' : 'At The Destination'}</label>
           <label class="nt-tick ch-tick"><input type="checkbox" data-mdw="transit"${transit?' checked':''}> ${XF ? 'Books Need to Travel' : 'Need to Travel'}</label></div></div>`
       : `<div class="field"><label>${XF ? 'How are the books going?' : BN15_ON ? 'Where are the books, currently?' : 'Where are the books right now?'}</label>
@@ -29365,6 +29415,11 @@ function addStockMultiModal(o){
           <div class="md-rvl">${g.map(x=>`<span>${esc(x.b.name)}</span><span>${x.q}</span>`).join('')}</div>
           <div class="md-tot">${sumLine(sums(g))}</div></div>`; }).join('')}
       <div class="md-all">All destinations: ${sumLine(all)}</div>
+      ${MD_RB ? rbNeed().map(d=>{ const f = (M.rb[d.key]||{}).f; if(!f) return '';
+        const pay = f.method ? esc(f.method) + (f.reimbCur && String(f.reimbCur).toUpperCase()!==String(f.cur).toUpperCase() ? ' in ' + esc(f.reimbCur) : '') : '';
+        return `<div class="fr-sec"><div class="fr-h"><span>Reimbursement · ${esc(placeLabel(d.place))}</span><button type="button" class="btn btn-ghost btn-xs" data-mdrb="${esc(d.key)}">✎ Edit</button></div>
+          ${[`<b>${esc(cashFmt(Number(f.amt)||0, f.cur))}</b> · ${esc(f.desc||'')}`, pay ? 'Pay back by ' + pay : '', f.date ? 'Date of expense: ' + esc(f.date) : '',
+            (f.receipts||[]).length ? (f.receipts.length + ' receipt' + (f.receipts.length===1 ? '' : 's')) : '', f.notes ? 'Notes: ' + esc(f.notes) : ''].filter(Boolean).map(t=>`<div class="fr-li">${t}</div>`).join('')}</div>`; }).join('') : ''}
       <div class="hint">Nothing is saved until you press Submit. Each destination is then saved as its own ${XF ? 'transfer' : 'Add Stock'}, in the Activity Log.</div>`;
   }
 
@@ -29373,7 +29428,7 @@ function addStockMultiModal(o){
     const st = mb.scrollTop;
     body.innerHTML = M.page===0 ? page1HTML() : M.page===pages() - 1 ? reviewHTML() : destPageHTML(M.page - 1);
     mb.scrollTop = toTop ? 0 : st;
-    if(BN4_ON && PAGE_OF_ON) h3Page(M.page + 1, pages());
+    if(BN4_ON && PAGE_OF_ON) h3Page(M.page===pages() - 1 ? pgTot() : M.page + 1, pgTot());
     $('#mdBack').hidden = M.page===0;
     $('#mdNext').textContent = M.page===pages() - 1 ? 'Submit' : 'Next ›';
     if(M.page===0){
@@ -29446,7 +29501,7 @@ function addStockMultiModal(o){
         // Multiple costs: each page starts on Yes, still with its No.
         if(t.value==='multi') M.dests.forEach(d=>{ if(!d.ship.set) d.ship = {on:true, amt:'', cur:'', rb:false}; });
         render(); }
-      else if(k==='rb') M.sh.rb = !!t.value; else if(k==='cur') M.sh.cur = t.value;
+      else if(k==='rb'){ M.sh.rb = !!t.value; if(BN16_ON && XF) render(); } else if(k==='cur') M.sh.cur = t.value;
       else if(k==='unk'){ M.sh.unk = t.checked; if(t.checked){ M.sh.amt = ''; M.sh.rb = false; } render(); }
       return; }
     if(t.classList.contains('md-title')){
@@ -29471,7 +29526,7 @@ function addStockMultiModal(o){
     if(!d) return;
     if(t.dataset.mdcpsame!==undefined){ const c = d.cps[Number(t.dataset.mdcpsame)]; if(c){ c.same = t.checked; render(); } return; }
     if(t.dataset.sk){ const k = t.dataset.sk;
-      if(k==='on'){ d.ship.on = !!t.value; d.ship.set = true; render(); } else if(k==='rb') d.ship.rb = !!t.value; else if(k==='cur') d.ship.cur = t.value;
+      if(k==='on'){ d.ship.on = !!t.value; d.ship.set = true; render(); } else if(k==='rb'){ d.ship.rb = !!t.value; if(BN16_ON && XF) render(); } else if(k==='cur') d.ship.cur = t.value;
       else if(k==='unk'){ d.ship.unk = t.checked; if(t.checked){ d.ship.amt = ''; d.ship.rb = false; } render(); }
       err(''); return; }
     if(t.id==='mdPack'){ d.pack = t.value; render(); return; }
@@ -29505,9 +29560,14 @@ function addStockMultiModal(o){
     if(d && cd){ d.cps.splice(Number(cd.dataset.mdcpdel), 1); render(); return; }
     const go = e.target.closest('[data-mdgo]');
     if(go){ err(''); M.page = Number(go.dataset.mdgo); render(true); }
+    const rbe = e.target.closest('[data-mdrb]');
+    if(rbe){ const d0 = M.dests.find(x=>x.key===rbe.dataset.mdrb); if(d0){ err(''); rbRun([d0], 0); } }
   });
 
-  $('#mdBack').addEventListener('click', ()=>{ err(''); M.page = Math.max(0, M.page - 1); render(true); });
+  $('#mdBack').addEventListener('click', ()=>{ err('');
+    // b540: from Review, ‹ Back is the last reimbursement page first.
+    if(MD_RB && M.page===pages() - 1){ const need = rbNeed(); if(need.length){ rbRun(need, need.length - 1); return; } }
+    M.page = Math.max(0, M.page - 1); render(true); });
   $('#mdNext').addEventListener('click', async ()=>{
     err('');
     if(M.page===0){
@@ -29550,6 +29610,7 @@ function addStockMultiModal(o){
         if(off){ const b = bookById(off) || {name:'a title'}; return err('The boxes hold ' + (inB[off]||0) + ' ' + b.name + ', but ' + (going[off]||0) + ' are going.'); }
       }
     } else return submit();
+    if(MD_RB && M.page===pages() - 2){ const need = rbNeed(); if(need.length){ rbRun(need, 0); return; } }
     M.page++; render(true);
   });
 
@@ -29645,9 +29706,20 @@ function addStockMultiModal(o){
 
   /* Transfers: each destination as Transfer Stock saves one, from the same shelf. Immediately = one transferMulti;
      travelling = one batch in transit (couriers, receivers). Its shipping cost goes on those copies (xfShipCost's links). */
-  function submitXf(){
+  async function submitXf(){
+    if(MD_RB){ const miss = rbNeed().filter(d=>!(M.rb[d.key]||{}).f); if(miss.length){ rbRun(miss, 0); return; } }
     if(!confirm('Are you 108% sure you’ve counted everything correctly?')) return;
     shipSplit();
+    /* b540: the reimbursements go first, as in Add Stock (their ids name the batches made below); if one fails, nothing is sent. */
+    const rbSent = [];
+    if(MD_RB){
+      const go = $('#mdNext'); go.disabled = true; go.textContent = 'Saving…';
+      try{
+        for(const d of rbNeed()){ const f = M.rb[d.key].f; Object.assign(f, rbExp(d));
+          if(expOtherCur(f) && f.payAmt===undefined) f.payAmt = await expPayAmt(f);
+          await expPost(f, false); rbSent.push({key:d.key, amt:f.amt, cur:f.cur}); }
+      }catch(e){ go.disabled = false; go.textContent = 'Submit'; return err('The reimbursement was not sent: ' + e.message + (rbSent.length ? ' (' + rbSent.length + ' already sent).' : '')); }
+    }
     if(o.beforeSend){ try{ o.beforeSend(); }catch(e){} o.beforeSend = null; RD = null; }
     const f = M.from, fctx = M.fctx, season = f.seasonId, fromHere = fctx.here, n = M.dests.length, today = new Date().toISOString().slice(0,10);
     const reimb = [];
@@ -29664,12 +29736,12 @@ function addStockMultiModal(o){
         const exp = {location:place, category:'Shipping', desc:'Shipping: ' + copies + ' book' + (copies===1?'':'s') + ' from ' + placeLabel(f) + ' to ' + placeLabel(t),
           cur:d.ship.cur || shipCurs(d)[0], amt:Math.round((Number(d.ship.amt)||0)*100)/100, bookLink:bl};
         if(d.ship.unk){ mdUnk(d, exp, [f, t].filter(Boolean).map(p=>({loc:p.loc, seasonId:p.seasonId}))); return; }
-        if(d.ship.rb){ reimb.push(Object.assign({kind:'reimburse', mine:true}, exp)); return; }
+        if(d.ship.rb){ if(!rbSent.some(r=>r.key===d.key)) reimb.push(Object.assign({kind:'reimburse', mine:true}, exp)); return; }
         post({action:'expSave', id:expId('X'), kind:'record', date:today, receipts:[], payTo:{}, by:whoAmI(), ...exp})
           .then(()=>toast('Shipping cost recorded')).catch(e=>toast('The books were sent, but the shipping cost was not saved: ' + e.message + '. Add it in Expenses.', true)); };
       if(d.where==='there'){
         const moves = g.map(x=>({from:x.src || f.loc, to:t.loc, bookId:x.b.id, qty:x.q}));
-        const movePrefix = 'M'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+        const movePrefix = (MD_RB && d.pre && d.pre.move) || 'M'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
         commit({action:'transferMulti', moves, note, movePrefix, season}, fromHere ? st=>{
           moves.forEach((m, i)=>{
             const fB = invQty(m.from, m.bookId), tB = invQty(m.to, m.bookId);
@@ -29685,7 +29757,7 @@ function addStockMultiModal(o){
       }
       const items = g.map(x=>({bookId:x.b.id, qty:x.q, fromLoc:x.src || f.loc}));
       const mode = fd.courier==='shipping' ? 'shipping' : 'devotee';
-      const shipId = 'sh_' + Math.random().toString(36).slice(2,10);
+      const shipId = (MD_RB && d.pre && d.pre.ship) || 'sh_' + Math.random().toString(36).slice(2,10);
       const rcv0 = {receiver:v('receiver'), receiverPhone:v('receiverPhone'), receiverId:rcvIdOf(v('receiver'))};
       const it = o2 => { const r = {}; Object.keys(o2||{}).forEach(b=>{ const q = Math.max(0, Math.round(Number(o2[b])||0)); if(q>0) r[b] = q; }); return r; };
       const parts = mode==='devotee' && d.cps.length
@@ -29714,6 +29786,8 @@ function addStockMultiModal(o){
     });
     closeModal();
     toast('Transferred to ' + n + ' destination' + (n===1 ? '' : 's'));
+    if(MD_RB && (rbSent.length || M.dests.some(d=>mdBoxes(d).length))) flowDoneModal(M.dests.map(d=>(d.where==='there' ? 'Moved to ' : 'In transit to ') + placeLabel(d.place)), rbSent, [],
+      M.dests.map(d=>({name:placeLabel(d.place), boxes:mdBoxes(d)})));
     if(reimb.length){ MD_REIMB.push(...reimb.slice(1)); setTimeout(()=>expensesModal(null, null, reimb[0]), 350); }
   }
 
@@ -29778,6 +29852,7 @@ function addStockModal(opts){
   openModal(`
     ${mHead(E ? 'Edit Batch in Transit' : 'Add Stock')}
     <div class="m-body sp${STOCK_COMPACT_ON ? ' cmp' : ''}">
+      ${BN16_ON && !E ? `<div class="hint sw-swap">Are these books already in the app? <button type="button" class="linkish" data-swap="xf">Go to Transfer Existing Stock ›</button></div>` : ''}
       ${E ? `<div class="hint xf-edit">Everything this batch was sent with is filled in${EA ? '' : ', its costs too'}. Change anything, then save: it is kept just as you leave it${EA ? '. It stays headed for the shelf it was added to' : ''}.</div>` : ''}
       <div class="field"><label>Coming From</label>
         <div class="hint">Where are these books coming from? (For example: the printer, a temple, a devotee.)</div>
@@ -29839,7 +29914,15 @@ function addStockModal(opts){
   else {
     document.querySelectorAll('#spWhereWrap [data-spw]').forEach(x=>x.addEventListener('change', ()=>{
       document.querySelectorAll('#spWhereWrap [data-spw]').forEach(y=>{ if(y!==x) y.checked = false; });
-      where = x.checked ? x.dataset.spw : ''; spPage = 1; draw();
+      const was = where;
+      where = x.checked ? x.dataset.spw : ''; spPage = 1;
+      /* b540 (Gita: going from "At The Destination" with shipping and reimbursement to "Books Need to Travel" treats the
+         shipping entries as if they didn't happen): the shipping questions start over, and so does the reimbursement page. */
+      if(BN16_ON && was && was!==where){
+        const c0 = $('#spShipCur'); shipAskSet('sp', {on:false, rb:false, amt:'', unk:false, cur:c0 && c0.options[0] ? c0.options[0].value : ''});
+        spRb = null; if(FLOW.o) FLOW.o = null;
+      }
+      draw();
       const th = $('#spTravHint'); if(th) th.hidden = where!=='transit'; }));
     $('#spBack').addEventListener('click', ()=>{ spPage = 1; spPageShow(); });
   }
@@ -30506,7 +30589,8 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
         {n:of, of, title:flowTitle()}, f=>{ spRb.done = true; spRb.f = f; $('#spSave').click(); },
         {key:spRb, base, sum:()=>({books:list.map(it=>[(bookById(it.bookId)||{}).name || 'A new title', Number(it.delta||it.qty)||0]),
             boxes: boxed ? boxNumbered(spBoxRows).map(x=>boxLineText(x, boxNameOf)) : [],
-            send: where==='transit' ? flowSendLines(flowEl('#spBody')) : [], ship:cashFmt(sh.amt, sh.cur)}),
+            send: where==='transit' ? flowSendLines(flowEl('#spBody')) : [], ship:cashFmt(sh.amt, sh.cur),
+            route:(((flowEl('#spSource')||{}).value||'').trim() || 'Source not given') + ' → ' + placeLabel(ctx.place || ctx.loc)}),
           edit:{books:()=>{ spPage = 1; spPageShow(); }, send:()=>{ spPage = 2; spPageShow(); },
             ship:()=>{ const x = $('#spShip'); if(x && x.closest('#spP2')){ spPage = 2; spPageShow(); } if(x) x.scrollIntoView({block:'center'}); }}});
       return true;
@@ -34429,7 +34513,9 @@ function boxEditor(el, rows, books, onChange, stockOf, eo){
         if(bad){ let t = tip; if(!t){ t = document.createElement('div'); t.id = 'numTip'; t.className = 'num-tip'; t.setAttribute('role', 'alert'); document.body.appendChild(t); }
           const mine = new Set(boxNumsOf(inp.value)), twice = [...c.dup].filter(n=>mine.has(n));
           t.textContent = twice.length===1 ? 'Box ' + twice[0] + ' is used twice' : twice.length ? 'Boxes ' + boxRangeText(twice) + ' are used twice' : 'A number here is used twice';
-          t._for = inp; t.hidden = false; numTipPlace(); }
+          t._for = inp; t.hidden = false; numTipPlace();
+          /* b540 (Gita: "After the error is announced, this should get out of the way."): the tip leaves after a moment; the red border stays. */
+          if(BN16_ON){ clearTimeout(t._hideT); t._hideT = setTimeout(()=>{ if(t._for===inp) t.hidden = true; }, 2500); } }
         else if(tip && tip._for===inp) tip.hidden = true;
       }
     });
@@ -34711,6 +34797,22 @@ function allCurList(first){
   return lead.concat(app, [...new Set(earth)]);
 }
 /* The first currency of the place a transfer starts from, then of where it goes (b469). */
+/* b540 (Gita, 22 Dec Build Note: "Local currency first, always. Currencies used in the app underneath, divided by a
+   line. Anywhere there are currency choices."): for costs (shipping, reimbursements). '—' marks the line. Sale payments
+   keep the place's own currencies only. Only must be a list of allowed codes (the expense form's own). */
+function curPick(local, extra, only){
+  const U = c => String(c||'').toUpperCase().trim();
+  const used = new Set(); (STATE.regions||[]).forEach(r=>(r.currencies||[]).forEach(c=>used.add(U(c))));
+  (STATE.currencies||[]).forEach(c=>used.add(U(c))); (extra||[]).forEach(c=>used.add(U(c)));
+  let pool = [...used].filter(Boolean);
+  if(only) pool = only.map(U).filter(Boolean);
+  const lead = U(local) || pool[0] || 'USD';
+  const rest = [...new Set(pool)].filter(c=>c!==lead).sort();
+  return rest.length ? [lead, '—'].concat(rest) : [lead];
+}
+const curPickOpts = (list, sel, label) => { const s0 = sel || list[0];
+  return list.map(c=>c==='—' ? '<option disabled class="cur-line">──────────</option>'
+    : `<option value="${esc(c)}"${c===s0?' selected':''}>${esc(label ? label(c) : c)}</option>`).join(''); };
 function xfCurLead(from, to){
   const first = p => { if(!p) return ''; const r = regionById(p.regionId) || (p.seasonId===HQ_ID ? regionById(HQ_REGION) : null); return ((r||{}).currencies||[])[0] || ''; };
   return [first(from), first(to)];
@@ -34861,12 +34963,13 @@ function transferStockModal(opts){
      Moving gets entered… If they clicked 'immediately' then they get a 'transfer' button… If they click
      'Travel' they get a 'save and continue' button… a new screen (with a back button…) takes them through
      adding devotee couriers and receivers." step 1 = where, how, how many; step 2 = who carries and receives. */
-  let step = 1, swb = '', xfRb = null;   // b538 xfRb: the reimbursement page
+  let step = 1, swb = '', xfRb = null, xfCounted = false;   // b538 xfRb: the reimbursement page
   const drop = {};                     // sub-warehouse emptied by this transfer → 'del' (gone once the books arrive) or 'keep'
 
   openModal(`
     ${mHead(split ? 'Sub-Warehouses' : opts.edit ? 'Edit Batch in Transit' : 'Transfer Existing Stock')}
     <div class="m-body sp${split ? ' xf-split' : ''}${STOCK_COMPACT_ON ? ' cmp' : ''}">
+      ${BN16_ON && !split && !opts.edit && !opts.back ? `<div class="hint sw-swap">Are these books new to the app? <button type="button" class="linkish" data-swap="sp">Go to Add Stock ›</button></div>` : ''}
       ${split ? `<div class="hint">Split the stock on this warehouse's shelf into sub-warehouses, each kept by a devotee. Name each one and type how many of each book goes there. Once made, they can be chosen as a destination any time books move, and when books come back from events (Reconcile).</div>
         <div class="warn sw-first">There must be books in stock before you can transfer them into sub-warehouses. If you have books in transit, please wait until you accept the original inventory.</div>` : ''}
       ${opts.edit ? `<div class="hint xf-edit">Everything this batch was sent with is filled in, and its books count as back where they came from. Change anything, then press Transfer: it is sent again just as you leave it, shipping cost included.</div>` : ''}
@@ -35749,7 +35852,14 @@ function transferStockModal(opts){
     }
     if(!ins.length) return err('Enter a quantity for at least one title.');
     // b462: the first screen's Save and Continue opens the couriers and receivers.
-    if(XF2_ON && step===1 && travel==='travel' && asksTravel(k)){ keepTyped(); step = 2; drawStep2(); return; }
+    if(XF2_ON && step===1 && travel==='travel' && asksTravel(k)){
+      /* b540 (Gita: "did you count everything" comes after the stock entry page, not after the courier page). */
+      if(BN16_ON && !opts.edit && !split){
+        const cm = (LEAVING_MSG[k] ? LEAVING_MSG[k]+'\n\n' : '') + 'Are you 108% sure you’ve counted everything correctly?';
+        if(!confirm(cm)) return;
+        xfCounted = true;
+      }
+      keepTyped(); step = 2; drawStep2(); return; }
     if(await contactCheck($('#xfWrap'))===false) return;   // b508: Cancel on "Which is the correct pairing?" goes back
     keepTyped();
     const v = key => ((document.querySelector(`#xfWrap [data-k="${key}"]`)||{}).value||'').trim();
@@ -35787,7 +35897,7 @@ function transferStockModal(opts){
     if(opts.edit && multiDst) return err('An edited batch goes to one place. Choose one destination.');
     // The count reminder already came with "Transfer everything"; this is the last check.
     const msg = (LEAVING_MSG[k] && !split ? LEAVING_MSG[k]+'\n\n' : '') + 'Are you 108% sure you’ve counted everything correctly?';
-    if(!(xfRb && xfRb.done) && !confirm(msg)) return;
+    if(!(xfRb && xfRb.done) && !(BN16_ON && xfCounted && step===2) && !confirm(msg)) return;
     err('');
     /* b538: with "Do you require reimbursement?" Yes, the reimbursement form is the last page; the books go once it is
        sent (its ids made here, so the request names this batch), and the confirmation says both. */
@@ -35803,7 +35913,8 @@ function transferStockModal(opts){
         {n:of, of, title:flowTitle()}, fx=>{ xfRb.done = true; xfRb.f = fx; $('#xfGo').click(); },
         {key:xfRb, base, sum:()=>({books:Object.keys(byBook).map(id=>[(bookById(id)||{}).name || id, byBook[id]]),
             boxes: tv && BOX_ON && pack==='boxes' ? boxNumbered(boxRows).map(x=>boxLineText(x, boxNameOf)) : [],
-            send: tv ? [placeLabel(f) + ' → ' + placeLabel(t)].concat(flowSendLines(flowEl('#xfWrap'))) : [placeLabel(f) + ' → ' + placeLabel(t)], ship:cashFmt(ship.amt, ship.cur)}),
+            send: (BN16_ON ? [] : [placeLabel(f) + ' → ' + placeLabel(t)]).concat(tv ? flowSendLines(flowEl('#xfWrap')) : []), ship:cashFmt(ship.amt, ship.cur),
+            route:placeLabel(f) + ' → ' + placeLabel(t)}),
           edit:{books:()=>{ if(step===2) $('#xfBack').click(); }, send:()=>{},
             ship:()=>{ if(step===2) $('#xfBack').click(); const x = $('#xfShip'); if(x) x.scrollIntoView({block:'center'}); }}});
       return;
@@ -35909,7 +36020,7 @@ function transferStockModal(opts){
   if(opts.back) $('#xfBack').hidden = false;
   $('#xfBack').addEventListener('click', ()=>{
     if(step!==2 && opts.back){ opts.back(); return; }
-    keepTyped(); step = 1;
+    keepTyped(); step = 1; xfCounted = false;
     $('#modal .m-body').classList.remove('xf-s2'); $('#xfStep2').hidden = true; $('#xfStep2').innerHTML = ''; $('#xfBack').hidden = !opts.back;
     $('#modalErr').textContent = ''; recalc();
   });

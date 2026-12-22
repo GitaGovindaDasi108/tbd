@@ -9,7 +9,8 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
 (async () => {
   const quiet = console.log; console.log = () => {};
   const { DatabaseSync } = require('node:sqlite');
-  const mkExec = db => (sql, ...p) => { const st = db.prepare(sql); return /^\s*select/i.test(sql) ? st.all(...p) : (st.run(...p), []); };
+  let READ = 0, WROTE = 0;
+  const mkExec = db => (sql, ...p) => { const st = db.prepare(sql); if (/^\s*select/i.test(sql)) { const r = st.all(...p); READ += r.length; return r; } const x = st.run(...p); WROTE += Number(x.changes) || 0; return []; };
   const { makeServer } = await import(path.join(ROOT, 'server', 'src', 'core.js'));
   const pair = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048,
     publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
@@ -42,6 +43,10 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   await O({ action: 'peopleAdd', email: 'sam@example.com', name: 'Sam', role: 'S', placeId: 'ev_g' });
   await O({ action: 'peopleAdd', email: 'sam2@example.com', name: 'Sam', role: 'S', placeId: 'ev_g' });
   await O({ action: 'peopleAdd', email: 'dev@example.com', name: 'Devi', role: 'AD', placeId: '' });
+  // Everyone who just got the buttons: an Event Lead, a Regional Seller, a Regional Lead.
+  await O({ action: 'peopleAdd', email: 'el@example.com', name: 'Ela', role: 'EL', placeId: 'ev_g' });
+  await O({ action: 'peopleAdd', email: 'rs@example.com', name: 'Rasa', role: 'RS', placeId: 'rg_d' });
+  await O({ action: 'peopleAdd', email: 'rl@example.com', name: 'Rocco', role: 'RL', placeId: 'rg_d' });
   const st = (await O({ action: 'getState', season: SA })).state;
   const book = st.books.find(b => !b.partnerId).id;
   await O({ action: 'adjustStockBulk', location: 'ev_g', items: [{ bookId: book, delta: 20 }], override: true, season: SA });
@@ -79,6 +84,26 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   t.push(['the App Developer\'s ↶ takes back what they did', r.ok && (await sales()) === '']);
   r = await DV({ action: 'undoLast' });
   t.push(['…and nothing else (not the owner\'s stock)', r.ok && !r.result.text && (await qty()) === 20]);
+  // Cloudflare cost of one ↶ and one ↷ (a warm server).
+  await O({ action: 'adjustStockBulk', location: 'ev_g', items: [{ bookId: book, delta: 60 }], override: true, season: SA });
+  for (let i = 0; i < 40; i++) await sell(S2, 'z' + i);
+  let r0 = READ, w0 = WROTE; r = await S2({ action: 'undoLast' }); const ur = READ - r0, uw = WROTE - w0;
+  r0 = READ; w0 = WROTE; r = await S2({ action: 'redoLast' }); const rr = READ - r0, rw = WROTE - w0;
+  console.log('    ' + JSON.stringify(r.result) + ' ↶ read ' + ur + ' rows, wrote ' + uw + ' · ↷ read ' + rr + ', wrote ' + rw);
+  t.push(['one ↶ or ↷ reads and writes only a handful of rows', ur + rr < 400 && uw + rw < 40]);
+  const more = {};
+  for (const [k, e, n] of [['EL', 'el@example.com', 'Ela'], ['RS', 'rs@example.com', 'Rasa'], ['RL', 'rl@example.com', 'Rocco']]) {
+    const ss = await sessionOf(e, n); more[k] = p => ask(Object.assign({ s: ss, season: SA }, p));
+  }
+  const has = async id => ((await O({ action: 'getState', season: SA })).state.sales || []).some(x => x.saleId === id);
+  for (const k of ['EL', 'RS', 'RL']) { r = await sell(more[k], 'm' + k); t.push([k + ' sells (' + (r.error || 'ok') + ')', r.ok]); }
+  for (const k of ['EL', 'RS', 'RL']) {
+    r = await more[k]({ action: 'undoLast' });
+    const mine = !(await has('m' + k)), others = ['EL', 'RS', 'RL'].filter(o => o !== k && !(o < k && false));
+    t.push([k + '\'s ↶ takes back their own sale (' + (r.error || (r.result || {}).text) + ')', r.ok && mine]);
+    r = await more[k]({ action: 'redoLast' });
+    t.push([k + '\'s ↷ brings it back, nobody else\'s touched', r.ok && (await has('m' + k)) && (await has('mEL')) && (await has('mRS')) && (await has('mRL'))]);
+  }
   let bad = 0;
   t.forEach(([w, p]) => { if (!p) bad++; console.log((p ? '  ✓ ' : '  ✗ ') + w); });
   console.log('undoown539: ' + (bad ? bad + ' FAILED' : 'all ' + t.length + ' passed'));
