@@ -11,6 +11,6 @@ Flags: `BN21_ON = PRACTICE_NEW` (html.bn21), `MBT_ON = PRACTICE_NEW`. Server: no
 - #184 (bnmxyl4q2a413u) Multiple Destinations Review: "1. Reimbursement · place", "2. …", bold; ✎ Edit stays on one line.
 - Gita, 22 Dec 4:54 PM IST: Multiple Book Sale is a table of the shelf's titles (In Stock, Buy, Pre-order boxes), with
   Full Set (+1 each of Seasons, Govardhana, Western, Eastern, Sri Radha; bought if in stock, else pre-ordered) and Clear.
-- Gita, 22 Dec 5:06 PM IST: Settle (part-paid sale) asks "How is the balance being paid?" and records the balance as a payment
+- b551 (own PR, after PR 297 merged). Gita, 22 Dec 5:06 PM IST: Settle (part-paid sale) asks "How is the balance being paid?" and records the balance as a payment
   of that type (e.g. Cash 1,000 + Zelle 1,500), in single and multi-book sales. `SETTLE_TYPE_ON = PRACTICE_NEW`; server
   markPaid/markPaidBundle take `setType` (test/settle550.js, 7 checks). Without it, settling works as before.
