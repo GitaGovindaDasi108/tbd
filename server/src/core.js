@@ -1116,8 +1116,10 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   function meInfo(me) {
     const P = places(), mine = auth.grantsOf(me), owner = auth.isOwner(me);
     const all = auth.allGrants();
+    const together = people.groupsOf(P, mine), whole = auth.isAdmin(me);   // b568: roles that share a place work together
     const grants = mine.map(g => {
       const d = people.describe(P, g);
+      if (d.usable) d.group = whole ? 'all:' : together[g.id];
       // At an event: its Event Leads by name, so a Seller can "Hand your cash to Gita" (b223).
       if ((people.ROLES[g.role] || {}).kind === 'event') d.leads = all.filter(x => x.role === 'EL' && x.placeId === g.placeId && x.email !== me)
         .map(x => ({ email: x.email, name: x.name || x.googleName || x.email.split('@')[0] }));
@@ -1127,7 +1129,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       return d;
     });
     if (owner) grants.unshift({ id: '', role: 'AD', roleName: 'App Developer', placeId: '', place: 'Everywhere',   // b460: Gita's own access, named as it is
-      active: true, why: '', usable: true, owner: true });
+      group: 'all:', active: true, why: '', usable: true, owner: true });
     return Object.assign(auth.person(me), {
       universal: auth.isAdmin(me), grants,
       // b458: App Developer (the owner, or the role): the App Development menu.

@@ -3652,7 +3652,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b566</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b568</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -5676,6 +5676,42 @@ const DEV_ITEMS = new Set(['editwording','menuorder','permissions','viewas','pla
    user". Everyone else sees the shared order, and their own saved orders are no longer used. */
 const mayOrderBooks = () => isUniv();
 function isSeller(){ return STATE && STATE.role==='seller'; }
+/* ---- Several roles at one place (b568) ----
+   Gita, 23 Dec: "If I give someone two roles at a place, it needs to give them effortless and seamless access to all
+   the permissions in the combined roles." The server sends everything any of the roles sees, and what each covers
+   (combo). The page then works, at each place, as all the roles that cover it together: a Seller at Rome who is also
+   Italy's Inventory sells and moves books at Rome, and has the books alone at Italy's warehouse. Nothing to switch.
+   STATE.books: '' or, for a seller who also looks after the books here, 'region' (Inventory) or 'all' (Logistics). */
+function comboLens(st){
+  if(!st || !Array.isArray(st.combo) || !st.combo.length) return st;
+  const at = c => c.role==='admin' ? true
+    : c.role==='seller' ? CUR_LEVEL==='event' && c.events.includes(CUR_LOC)
+    : CUR_LEVEL==='season' ? c.seasonLead && st.activeSeason===c.season : c.regions.includes(CUR_REGION);
+  const here = st.combo.filter(at), sell = here.find(c=>!c.inventory), bks = here.filter(c=>c.inventory);
+  // The path at the top always follows the widest role, wherever they stand.
+  st._nav = st._nav || {role:st.role, seasonLead:st.seasonLead, invLead:st.invLead, sellerEvents:st.sellerEvents, inventoryOnly:st.inventoryOnly, logistics:st.logistics};
+  st._lens = CUR_LEVEL + '|' + CUR_REGION + '|' + CUR_LOC;
+  if(!here.length) return st;
+  const c = sell || bks[0];
+  st.lensRole = c.as;
+  st.role = c.role;
+  st.seasonLead = c.seasonLead; st.eventLead = c.eventLead;
+  st.sellerEvents = c.role==='seller' ? c.events : [];
+  st.invLead = bks.some(b=>b.invLead);
+  st.logistics = bks.some(b=>b.logistics);
+  st.inventoryOnly = !sell;
+  st.hideMoney = !sell || c.role==='seller';
+  st.hideBank = !sell || (c.role==='seller' && !c.eventLead);
+  st.books = sell && sell.role==='seller' && bks.length ? (bks.some(b=>b.role==='admin') ? 'all' : 'region') : '';
+  // Adding stock: only the Regional Inventory Lead may not, so any other role here that adds it is enough.
+  st.addOk = here.some(x=>(x.inventory ? x.role==='admin' : x.role==='coordinator'));
+  if(st._sold===undefined) st._sold = st.soldCounts || null;
+  if(sell || !st._sold) delete st.soldCounts; else st.soldCounts = st._sold;   // where they sell, the sales themselves are here
+  return st;
+}
+const booksToo = () => !!(STATE && STATE.books);                     // a seller who also looks after the books here
+const sellerOnly = () => isSeller() && !booksToo();
+const booksAdmin = () => isAdmin() || !!(STATE && STATE.books==='all');   // places everywhere, as Logistics has them
 /* b427 (Gita, 16 Dec, practice): someone with seller permissions only (not an Event Lead) edits and
    deletes only the sales they made. The server checks too. */
 const SELLER_OWN_ON = true;   // b454: live (Gita, 17 Dec)
@@ -5712,7 +5748,7 @@ function xfFirstPlace(){
     h.insertBefore(document.createTextNode(' '), btn); }
   btn.hidden = false;
 }
-const mayXfer = () => !!STATE && !isSeller() && (isAdmin() || STATE.role==='coordinator' || invOnly());
+const mayXfer = () => !!STATE && !sellerOnly() && (isAdmin() || STATE.role==='coordinator' || invOnly() || booksToo());
 const INV_MENU_BASE = new Set(['stockreq','xfer','xferlog','stockreport','stockorder','reconcile','splitwh','whoami']);
 // b464: Logistics also adds and subtracts stock, and sees Books in Transit and the help pages.
 const INV_MENU = {has:k=>INV_MENU_BASE.has(k) || (isLogistics() && /^(addstock|substock|notarrived|transit|intransit|shremain|support|helpreqs|appimprove|notifset|sigset|you|bell)$/.test(k))};
@@ -5999,6 +6035,10 @@ function actingGrant(){
   const usable = (ME.grants||[]).filter(g=>g.usable);
   return usable.find(g=>g.id===ACTING.get()) || usable[0] || null;
 }
+/* b568: roles whose places overlap work together (the server says which, group), so there is something to choose
+   only between roles at places apart. Each group is listed as one, by the role this device would act in. */
+const grantGroups = () => { const by = new Map(); ((ME && ME.grants)||[]).filter(g=>g.usable).forEach(g=>{ const k = g.group || g.id; by.set(k, (by.get(k)||[]).concat(g)); }); return [...by.values()]; };
+const myGroup = () => { const cur = actingGrant(); return grantGroups().find(l=>l.includes(cur)) || []; };
 function grantStatus(g){
   if(!g.active) return g.why || 'not in force';
   if(!g.usable) return 'starts with the next update';
@@ -6062,7 +6102,7 @@ const PF_DONE_ON = true;   // b559: live (Gita, 23 Dec: Stock, Sales, Screens li
 /* "You": your name as others see it, the role you are working in, signing out. */
 function youModal(){
   if(!ME) return;
-  const usable = (ME.grants||[]).filter(g=>g.usable), cur = actingGrant();
+  const usable = (ME.grants||[]).filter(g=>g.usable), cur = actingGrant(), groups = grantGroups();
   const others = (ME.grants||[]).filter(g=>!g.usable);
   openModal(`
     ${mHead(SIDE_NAV ? 'Profile' : 'You')}
@@ -6079,10 +6119,12 @@ function youModal(){
       <div class="hint">When a form is sent to you, or you fill one in, these are filled in for you.</div>
       ${REC_HIDE() ? `<div class="hint"><button type="button" class="linkish" data-act="recstop">⏹ Stop recording</button>${BNOTE_ON ? ' · <button type="button" class="linkish" data-act="buildnotes">📝 Build Notes</button>' : ''}</div>` : ''}
       ${noteOn() || RCPT_ON ? `<div class="hint">${noteOn() ? '<button type="button" class="linkish" data-act="notifset">🔔 Notifications</button>' : ''}${noteOn() && RCPT_ON ? ' · ' : ''}${RCPT_ON ? '<button type="button" class="linkish" data-act="sigset">✍️ Digital Signature</button>' : ''} have their own windows in the menu.</div>` : ''}
-      ${usable.length > 1 ? `<div class="cash-sub">Working as</div>
-        ${usable.map(g=>`<label class="ppl-pick"><input type="radio" name="actAs" value="${esc(g.id)}" ${cur && cur.id===g.id?'checked':''}>
-          <span>${grantLine(g)}</span></label>`).join('')}
-        <div class="hint">Choosing another role opens the app as that role.</div>`
+      ${groups.length > 1 ? `<div class="cash-sub">Working as</div>
+        ${groups.map(l=>`<label class="ppl-pick"><input type="radio" name="actAs" value="${esc((l.includes(cur) ? cur : l[0]).id)}" ${l.includes(cur)?'checked':''}>
+          <span>${l.map(grantLine).join('<br>')}</span></label>`).join('')}
+        <div class="hint">Choosing another role opens the app as that role.${groups.some(l=>l.length>1) ? ' Roles listed together work together.' : ''}</div>`
+      : usable.length > 1 ? `<div class="cash-sub">Your roles</div>${usable.map(g=>`<div class="ppl-role">${grantLine(g)}</div>`).join('')}
+        <div class="hint">These work together. There is nothing to switch.</div>`
       : usable.length ? `<div class="cash-sub">Your role</div><div class="ppl-role">${grantLine(usable[0])}</div>` : ''}
       ${others.length ? `<div class="cash-sub">Not in use right now</div>
         ${others.map(g=>`<div class="ppl-role off">${grantLine(g)} <span class="muted-note">— ${esc(grantStatus(g))}</span></div>`).join('')}` : ''}
@@ -6453,7 +6495,7 @@ function derive(){
     }
   });
   if(OPS.some(o=>o.broken)) st._deriveWarning = true;
-  return st;
+  return comboLens(st);
 }
 
 /* The instant-open cache is per link, not per browser.
@@ -7023,7 +7065,7 @@ function noteItemHTML(n, fresh){
      have Fulfill, Deny, Modify and that's it." Modify only where there is something to change. */
   const B = (cls, act, label) => `<button type="button" class="btn ${cls} btn-xs" data-act="${act}" data-key="${esc(n.key)}">${label}</button>`;
   // b468 (Gita, 18 Dec 22:06 IST): "a delegate button on all items within requests that have a 'Delegate' tab".
-  const acts = n.kind==='stock' ? (n.items && !isSeller() ? B('btn-primary','streqfill','Fulfill') : '') + B('btn-ghost','ntdeny','Deny') + (n.items ? B('btn-ghost','streqmod','Modify') : '') + B('btn-ghost','streqdel','Delegate')
+  const acts = n.kind==='stock' ? (n.items && !sellerOnly() ? B('btn-primary','streqfill','Fulfill') : '') + B('btn-ghost','ntdeny','Deny') + (n.items ? B('btn-ghost','streqmod','Modify') : '') + B('btn-ghost','streqdel','Delegate')
     : n.kind==='claim' ? B('btn-primary','ntfill','Fulfill') + B('btn-ghost','ntdeny','Deny') + B('btn-ghost','ntmod','Modify')
     : n.kind==='fulfil' || n.kind==='signin' ? B('btn-primary','ntfill','Fulfill') + B('btn-ghost','ntdeny','Deny')
     : n.kind==='support' ? B('btn-primary','supsolve','Mark Solved') + B('btn-ghost','ntpass','Delegate') + (n.upg && bnoteOn() ? B('btn-ghost','tobnote','📝 To Build Notes') : '')   // b460: a conversation, not Fulfill/Deny; b492: an App Improvement straight to Build Notes
@@ -7168,7 +7210,7 @@ async function reqHelpLoad(){
 }
 function reqsAskedDone(){
   const me = String((ME && ME.email) || '').toLowerCase();
-  const mine = new Set(isAdmin() ? [HQ_REGION] : (STATE && STATE.role==='coordinator') ? regionsList().map(r=>r.regionId) : []);
+  const mine = new Set(booksAdmin() ? [HQ_REGION] : (STATE && STATE.role==='coordinator') || booksToo() ? regionsList().map(r=>r.regionId) : []);
   const del = r => !!me && String(r.passedBy||'').toLowerCase().split(',').includes(me);   // b468: one you delegated, now answered
   return (STATE && STATE.stockReqs || []).filter(r=>r && r.status!=='open' && (del(r) || (r.toPerson ? String(r.toPerson).toLowerCase()===me : mine.has(r.toRegion))))
     .map(r=>({ id:r.id, status:r.status, at: new Date(r.answeredAt || r.ts || 0).getTime() || 0, by: r.by || locName(r.location),
@@ -9397,6 +9439,8 @@ function setViewMode(mode){
 try{ if(localStorage.getItem('tbs_view')==='list') setTimeout(()=>setViewMode('list'), 0); }catch(e){}
 
 function renderAll(){
+  // b568: with several roles, the page works as the ones that cover where you now stand.
+  if(STATE && STATE._nav && STATE._lens !== CUR_LEVEL + '|' + CUR_REGION + '|' + CUR_LOC) comboLens(STATE);
   // Not while a book card is held: everything is redrawn when it is dropped.
   if(dragging()){ SHELF_DRAG.redraw = true; return; }
   // One sub-region chosen (b280): the same page, over just its part of the region.
@@ -9435,7 +9479,7 @@ function renderAll(){
   // On a share link, show whose name is going on the sales — and let them fix it.
   $('#reportBtn').style.display = isAdmin() ? '' : 'none';
   // Search: admins, and regional links within what they may do. Not sales links.
-  $('#gSearch').hidden = !(isAdmin() || STATE.role==='coordinator');
+  $('#gSearch').hidden = !(isAdmin() || STATE.role==='coordinator' || booksToo());
   const who = whoAmI();
   const wb = $('#whoBtn');
   const lsi = $('#linkSignIn');
@@ -9443,8 +9487,8 @@ function renderAll(){
   if(SHARE_KEY && who){ wb.style.display=''; wb.textContent = '👤 ' + who; }
   else if(ME){
     // Signed in: your name, and which role you are working in when you have several.
-    const g = actingGrant(), several = (ME.grants||[]).filter(x=>x.usable).length > 1;
-    wb.style.display=''; wb.textContent = '👤 ' + ME.name + (g && several ? ' · ' + g.roleName : '');
+    const g = actingGrant(), several = grantGroups().length > 1;
+    wb.style.display=''; wb.textContent = '👤 ' + ME.name + (g && several ? ' · ' + [...new Set(myGroup().map(x=>x.roleName))].join(' + ') : '');
   }
   else wb.style.display='none';
   // The tab is how the app is recognized among a dozen others — it keeps its
@@ -9534,7 +9578,7 @@ function renderAll(){
   }
   // A seller works from the sales log alone; the pending and pre-order panels
   // repeat what is already in front of them.
-  $('#bottomRow').style.display = isSeller() ? 'none' : '';
+  $('#bottomRow').style.display = sellerOnly() ? 'none' : '';
   renderBottom();
   if(!ARRANGE) try{ bookGrids().forEach(g=>{ if(!g.querySelector(':scope > .sec-h, :scope > [data-lh]')) secHeads(g); }); }catch(e){}   // b469: headings with the cards
   try{ applyFolds(); }catch(e){}
@@ -10126,6 +10170,8 @@ document.addEventListener('keydown', e=>{
 /* The region picker's first choice: the season's own overview (b215). */
 const SEASONAL_HQ = '__seasonhq';
 function renderTabs(){
+  // b568: with several roles here, the path is the widest one's at every place.
+  if(STATE && STATE._nav && !STATE._navOn) return inState(Object.assign({}, STATE, STATE._nav, {_navOn:true}), renderTabs);
   const regions = regionsList();
   const reg = currentRegion();
   const lvlWord = isHQ() ? 'Global Level'
@@ -10326,6 +10372,7 @@ function renderAdmin(){
     $('#adminPanel').style.display='';
     /* A regional link may add stock within its own region; a sales link may not. */
     const coord = STATE && STATE.role==='coordinator';
+    const bk = booksToo(), adds = coord || (bk && isLogistics());   // b568: a seller who also looks after the books here
     drawAdmin([
       {key:'admin', items:[
         coord ? `<button class="btn" data-act="activity">🗒 Activity Log</button>` : '',
@@ -10341,11 +10388,11 @@ function renderAdmin(){
       {key:'money', items: (coord || (STATE && STATE.eventLead) ? [`<button class="btn" data-act="cash">💵 Track Cash</button>`] : [])
         .concat(FIN_ON ? [`<button class="btn" data-act="expenses">🧾 Add an Expense</button>`].concat(FIN_BTNS(financeMe())) : [])},
       // b368: the Transfer log is in the menu for everyone who sees the shelf; Transfer Existing Stock is on the shelf's heading.
-      {key:'books', items: [`<button class="btn" data-act="xferlog">⇄ Transfer Log</button>`].concat(coord && STOCK_REP_ON ? [STOCK_REP_BTN] : []).concat(coord ? [
-        rilNoAdd() ? '' : `<button class="btn" data-act="addstock">＋ Add New Stock</button>`,
+      {key:'books', items: [`<button class="btn" data-act="xferlog">⇄ Transfer Log</button>`].concat((coord || bk) && STOCK_REP_ON ? [STOCK_REP_BTN] : []).concat(coord || bk ? [
+        rilNoAdd() || !adds ? '' : `<button class="btn" data-act="addstock">＋ Add New Stock</button>`,
         xferInMenu() || (XF_MENU_ON && mayXfer() && !isClosedHere()) ? `<button class="btn" data-act="xfer">⇄ ${BTN430_ON ? 'Transfer Stock' : 'Transfer Existing Stock'}</button>` : '',
         mayOrderBooks() ? `<button class="btn" data-act="stockorder">⇅ Stock Title Order</button>` : '',
-        CUR_LEVEL==='event' ? eventPricesBtn() : ''] : [])}
+        CUR_LEVEL==='event' && coord ? eventPricesBtn() : ''] : [])}
     ]);
     return;
   }
@@ -13870,6 +13917,7 @@ function todoReport(){
    cash they are holding, and hands it to their Event Lead; leads see each
    seller's sales and confirm the cash handed to them. */
 function actingRole(){
+  if(STATE && STATE.lensRole) return STATE.lensRole;   // b568: the role that sells or leads at this place
   if(ME){ const g = actingGrant(); return g ? g.role : (ME.universal ? 'U' : ''); }
   if(SHARE_KEY) return isSeller() ? 'S' : 'RL';
   return 'U';
@@ -13878,7 +13926,9 @@ function actingRole(){
 const plainSeller = () => isSeller() && (actingRole()==='S' || actingRole()==='RS');
 /* The Event Leads a seller hands cash to: a Regional Seller's are those of the event it is at (b486). */
 function myLeads(){
-  const all = ((actingGrant()||{}).leads)||[];
+  // b568: with several roles, those of whichever role sells at this place.
+  const all = STATE && STATE.combo ? myGroup().filter(g=>g.placeId===CUR_LOC || g.role==='RS').flatMap(g=>g.leads||[]).filter((l,i,a)=>a.findIndex(x=>x.email===l.email && (x.eventId||CUR_LOC)===(l.eventId||CUR_LOC))===i)
+    : ((actingGrant()||{}).leads)||[];
   return all.some(l=>l.eventId) ? all.filter(l=>!l.eventId || l.eventId===CUR_LOC) : all;
 }
 function myName(){ return ME ? ME.name : whoAmI(); }
@@ -14056,7 +14106,7 @@ function mayAnswer(h){
   if(h.status!=='waiting' || handoverIsMine(h)) return false;
   if(isAdmin()) return true;
   if(ME && h.toId) return h.toId===ME.email;
-  return actingRole()==='EL';
+  return actingRole()==='EL' || ((STATE && STATE.elEvents)||[]).includes(h.location);   // b568: also an Event Lead there under a wider role
 }
 function answerHandover(id, accept){
   const h = (STATE.handovers||[]).find(x=>x.id===id); if(!h) return;
@@ -16931,14 +16981,14 @@ async function salesReadyGo(loc){
 }
 function maySeeRecon(loc){
   if(!STATE) return false;
-  if(isAdmin() || STATE.role==='coordinator' || STATE.eventLead || STATE.inventoryOnly || !isSeller()) return true;
+  if(isAdmin() || STATE.role==='coordinator' || STATE.eventLead || STATE.inventoryOnly || !sellerOnly()) return true;
   return reconIsOwner(loc);
 }
 function mayCloseCount(){
   // b373 (Gita: "I'd like to be able to reconcile regions too"): at a region, its warehouse.
   if(!RECON_ON || !(CUR_LEVEL==='event' || CUR_LEVEL==='region') || !STATE || !CUR_LOC) return false;
   if(isClosedHere()) return false;
-  return isAdmin() || STATE.role==='coordinator' || !!STATE.eventLead;
+  return isAdmin() || STATE.role==='coordinator' || !!STATE.eventLead || booksToo();
 }
 function mayAcceptRecon(){ return isAdmin() || (STATE && STATE.role==='coordinator'); }
 const reconMoney = (n,cur) => { const v = Math.round((Number(n)||0)*100)/100, sym = CUR_SYM[cur]||cur;
@@ -17139,10 +17189,13 @@ function upiBoxHTML(loc, t, c){
    b360 (Gita): one Reconcile screen under Event Admin. The books are counted
    and forwarded here, and the inventory team sees only this part, never the
    money. */
-function reconSeesMoney(){ return !(STATE && STATE.inventoryOnly); }
+/* b568: a Seller who is also Inventory here counts the books, as Inventory does; the money too only when they are the
+   one in charge of reconciling (as for any Seller). An Event Lead has both anyway. */
+const reconBooksOnly = () => invOnly() || (booksToo() && !STATE.eventLead && !reconIsOwner(CUR_LOC));
+function reconSeesMoney(){ return !reconBooksOnly(); }
 // b470: a plain seller sees the money only, unless they are the one in charge of reconciling here.
 function reconSeesBooks(loc){
-  if(!STATE || !isSeller() || STATE.eventLead) return true;
+  if(!STATE || !sellerOnly() || STATE.eventLead) return true;
   const o = reconOwner(loc);
   return !!(o && ME && String(o.email||'').toLowerCase()===String(ME.email||'').toLowerCase());
 }
@@ -17291,7 +17344,7 @@ function reconSaveAll(loc, counts, keep){
       st.recon = st.recon || []; const r = st.recon.find(x=>x.location===loc && x.kind==='note');
       if(r){ r.note = text; r.by = by; r.ts = when; } else st.recon.push({id, ts:when, location:loc, kind:'note', status:'done', note:text, by, counted:0, expected:0});
     }, null, {keepOpen:true, onDone:()=>{}}); }
-  if(!invOnly() && !!d.flag !== wasFlag){ const id = reconNewId(), on = !!d.flag;
+  if(!reconBooksOnly() && !!d.flag !== wasFlag){ const id = reconNewId(), on = !!d.flag;
     commit({action:'reconNote', location:loc, flag:on, id}, st=>{
       st.recon = st.recon || []; let r = st.recon.find(x=>x.location===loc && x.kind==='note');
       if(!r){ r = {id, ts:when, location:loc, kind:'note', status:'done', note:'', counted:0, expected:0}; st.recon.push(r); }
@@ -17579,7 +17632,7 @@ function reconModal(loc, mode){
   // b360 (Gita): the inventory team sees the books only; the sales team, the books and the money.
   /* b472 (Gita, 19 Dec 03:48 IST): the person in charge of reconciling sees what inventory entered for the books,
      read only, and enters the payment totals. Leads above them and the inventory team still count. */
-  const ownerOnly = reconIsOwner(loc) && !isAdmin() && STATE.role!=='coordinator' && !STATE.inventoryOnly;
+  const ownerOnly = reconIsOwner(loc) && !isAdmin() && STATE.role!=='coordinator' && !STATE.inventoryOnly && !booksToo();
   const seesMoney = reconSeesMoney(), canCount = loc===CUR_LOC && mayCloseCount() && !ownerOnly;
   const open = reconOpen(loc).filter(r=>seesMoney || r.kind==='book');
   const statusTxt = r => r.status==='done' ? `<span class="rc-ok">✓ ${esc(r.answer||'Done')}</span>`
@@ -17644,7 +17697,7 @@ function reconModal(loc, mode){
       <div class="field"><textarea id="rcNote" rows="3" placeholder="Anything about this event's count, for everyone reconciling">${esc((reconRows(loc).find(r=>r.kind==='note')||{}).note||'')}</textarea></div>
       ${(()=>{ const f = reconFlagRow(loc);
         // b566 (Gita, 23 Dec 3:45 PM IST: "Inventory manager - shouldn't have the flag option. in reconciliation"): they see a flag, never set or remove one.
-        if(invOnly()) return f ? `<div class="rc-flag on"><span class="hint">🚩 <b>Flagged</b>${f.answeredBy?' by '+esc(f.answeredBy):''}</span></div>` : '';
+        if(reconBooksOnly()) return f ? `<div class="rc-flag on"><span class="hint">🚩 <b>Flagged</b>${f.answeredBy?' by '+esc(f.answeredBy):''}</span></div>` : '';
         return `<div class="rc-flag${f?' on':''}">
         <span class="hint" id="rcFlagTxt">${f ? `🚩 <b>Flagged</b>${f.answeredBy?' by '+esc(f.answeredBy):''}` : 'Something here can\u2019t be resolved? Flag it.'}</span>
         <button class="btn btn-sm ${f?'btn-ghost':'btn-primary'}" id="rcFlag" data-on="${f?'1':''}">${f ? 'Remove flag' : '🚩 Flag'}</button></div>`; })()}
@@ -27856,8 +27909,8 @@ function bulkRows(cols){
    Closed places are left out. A regional link sees only its own region. */
 function stockPlaces(){
   const out = [];
-  if(!STATE || isSeller()) return out;
-  const coord = !isAdmin();
+  if(!STATE || sellerOnly()) return out;
+  const coord = !booksAdmin();
   /* Where you are comes first: this season at the top, and within it the region
      you are standing in (or whose event you are at), then everything else. */
   const seasons = coord
@@ -29459,7 +29512,7 @@ const MD_UNK_TXT = 'I don\'t know how much the shipping is yet: put it on my To 
 function addStockMultiModal(o){
   if(!(o && o.xf) && rilNoAdd()){ toast('The Regional Inventory Lead role moves books with Transfer, but does not add new stock.', true); return; }
   o = o || {};
-  if(isSeller()) return;
+  if(sellerOnly()) return;
   const places = stockPlaces();
   if(SW_ANY_ON) placesWithNewSw(places);
   /* b521 (Gita, 21 Dec Build Note: "THe multiple destinations flow should also be added to transfer stock -- also transfer
@@ -30419,11 +30472,11 @@ function addStockMultiModal(o){
 /* b565 (Gita, 23 Dec: "Regional inventory should not be able to add new stock."): a Regional Inventory Lead moves the
    books there are (Transfer), but adds none. Practice first. */
 const RIL_NOADD_ON = PRACTICE_NEW;
-const rilNoAdd = () => RIL_NOADD_ON && !!(STATE && STATE.invLead);
+const rilNoAdd = () => RIL_NOADD_ON && !!(STATE && STATE.invLead && !STATE.addOk);   // b568: unless another role of theirs here adds stock
 function addStockModal(opts){
   if(rilNoAdd()){ toast('The Regional Inventory Lead role moves books with Transfer, but does not add new stock.', true); return; }
   opts = opts || {};
-  if(isSeller()) return;
+  if(sellerOnly()) return;
   /* b529: editing a batch from outside the system (or Not Arrived Yet): the same form, filled in. It stays in its
      season (the batch is kept there); a Not Arrived Yet batch stays headed for the shelf its Add Stock entry filled. */
   const E = opts.edit || null, EA = !!(E && E.fromAdd);
@@ -30741,7 +30794,7 @@ function addStockModal(opts){
           <div><input class="${AX2 ? 'ax-q' : there ? 'd-delta' : 'sp-q'} xf-in" type="number" min="0" step="1" inputmode="numeric" placeholder="0" data-book="${id}" data-k="${AX2 ? 'a' : there ? 'd' : 'q'}:${id}" aria-label="How many ${esc(b.name)}"></div>
           <div class="num next" data-next="${id}">${now}</div></div>`; };
       return `<div class="bulk-sec">${CAT_LABEL[k]}</div>` + (BN12_ON ? (BN14_ON ? LR(mine, rowF) : langRuns(mine, rowF)) : mine.map(rowF).join('')); }).join('');   // b538: language names in their colour here too
-    const nb = isAdmin() ? lines.map((l, i)=>l.mode==='newbook' ? `<div class="ln-pick sp-axnew"><div class="ln-new">
+    const nb = booksAdmin() ? lines.map((l, i)=>l.mode==='newbook' ? `<div class="ln-pick sp-axnew"><div class="ln-new">
           <select class="ln-nbcat" data-i="${i}" aria-label="Kind of book">${secPairs(1).map(([v,t])=>`<option value="${v}"${(l.nbcat||'big')===v?' selected':''}>${esc(t)}</option>`).join('')}</select>
           ${(l.nbcat||'big')==='aotm' ? '' : '<input type="text" class="ln-nbname" placeholder="Title, e.g. Bhagavad Gita">'}
           <input type="text" class="ln-nblang" placeholder="Language, e.g. Spanish">
@@ -30749,7 +30802,7 @@ function addStockModal(opts){
           <button type="button" class="sp-x" data-unline="${i}" title="Take this line off">✕</button></div></div>` : '').join('') : '';
     return `<div class="sp-table xf-tbl${BN15_ON ? ' ax-tbl' : ''}"><div class="bulk-head"><span>Title and language</span><span class="ax-tsa">${BN20_ON ? 'Total Stock' : BN14_ON ? 'Total Stock Added' : 'Current'}</span><span>Add</span><span>Updated</span></div>
       <div class="bulk">${rows}</div></div>
-      ${nb}${isAdmin() && !lines.some(l=>l.mode==='newbook') ? '<div class="sp-axnb"><button type="button" class="btn btn-ghost btn-sm" data-axnew>＋ A new book…</button></div>' : ''}
+      ${nb}${booksAdmin() && !lines.some(l=>l.mode==='newbook') ? '<div class="sp-axnb"><button type="button" class="btn btn-ghost btn-sm" data-axnew>＋ A new book…</button></div>' : ''}
       ${totalsHTML()}
       <div class="xf-all"><button type="button" class="btn btn-ghost btn-sm" data-axclear>Clear everything</button></div>`;
   }
@@ -31028,7 +31081,7 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
     tidyLines();
     const titles = stockTitles(ctx), byKey = new Map(titles.map(x=>[x.key, x]));
     const used = new Set(lines.map(l=>l.b).filter(Boolean));
-    const admin = isAdmin();
+    const admin = booksAdmin();
     const groupsOf = secPairs();
     const titleOpts = cur => `<option value="">Choose a title…</option>` + groupsOf.map(([cat,label])=>{
         const mine = titles.filter(x=>!x.partnerId && x.cat===cat);
@@ -31616,7 +31669,7 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
    entry mistake can be put right without hunting for the title. Add Stock
    keeps its own "−" for the same thing. */
 function subtractStockModal(){
-  if(isSeller()) return;
+  if(sellerOnly()) return;
   const places = stockPlaces();
   const reg = currentRegion();
   const startLoc = CUR_LEVEL==='event' ? CUR_LOC
@@ -31736,7 +31789,7 @@ function subtractStockModal(){
 const NOTARR_ON = true;   // b496: live (Gita, 20 Dec 10:08 AM IST: "Push live.")
 const addKeyOf = id => /^M[a-z0-9]+_/i.test(id) ? id.split('_')[0] : id;
 function notArrivedModal(){
-  if(isSeller() || !NOTARR_ON) return;
+  if(sellerOnly() || !NOTARR_ON) return;
   const places = stockPlaces();
   const reg = currentRegion();
   const startLoc = CUR_LEVEL==='event' ? CUR_LOC
@@ -35978,7 +36031,7 @@ function transferKind(from, to){
 
 function transferStockModal(opts){
   opts = opts || {};
-  if(isSeller()) return;
+  if(sellerOnly()) return;
   const places = stockPlaces();
   const reg = currentRegion();
   /* From and To start blank (b304, Gita): ⬇ Transfer In and ⬆ Transfer Out
@@ -38082,8 +38135,8 @@ function gsScore(q, it){
 /* Everything that can be found from this page, for whoever is using it. */
 function gsItems(){
   const out = [];
-  if(!STATE || isSeller()) return out;
-  const admin = isAdmin();
+  if(!STATE || sellerOnly()) return out;
+  const admin = booksAdmin();
   const cur = STATE.activeSeason;
   const seasons = STATE.seasons || [];
   const sName = sid => sid===HQ_ID ? 'Global Level' : ((seasons.find(x=>x.seasonId===sid)||{}).name || '');

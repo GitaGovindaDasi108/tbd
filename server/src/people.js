@@ -207,12 +207,57 @@ export function worksAs(P, g) {
     g.role === 'EL' ? { eventLead: true } : {});
 }
 
-/* Pick the role a request acts in: the one asked for (by id) if it is theirs
-   and usable, else their first usable one. */
+/* ---- Several roles at one place (b568) ----
+   Gita, 23 Dec 2026: "If I give someone two roles at a place, it needs to give them effortless and seamless access
+   to all the permissions in the combined roles." Places sit inside one another (everywhere > season > region >
+   event), so two roles share a place only when one's reach holds the other's. Those work together, with nothing to
+   switch: each still counts only within its own reach. Roles at places apart (Seller in Italy, Lead in France) are
+   chosen between in Profile, as before. */
+/* A role's reach. A Regional Inventory Lead moves books in every region of its season, so that is its reach. */
+function reach(P, g) {
+  const kind = (ROLES[g.role] || {}).kind;
+  if (g.role === 'RI') return { kind: 'season', id: (P.regions[g.placeId] || {}).seasonId || '' };
+  return { kind, id: kind === 'all' ? '' : g.placeId };
+}
+const holds = (P, a, b) => { const r = reach(P, a), k = reach(P, b);
+  return r.kind === 'all' || (k.kind !== 'all' && within(P, { role: { season: 'SL', region: 'RL', event: 'EL' }[r.kind], placeId: r.id }, k.kind, k.id)); };
+const usableOf = (P, grants) => grants.filter(g => activeState(P, g).active && worksAs(P, g));
+/* Which roles work together: every usable grant's id -> the widest reach it sits in. */
+export function groupsOf(P, grants) {
+  const usable = usableOf(P, grants), out = {};
+  const size = { all: 3, season: 2, region: 1, event: 0 };
+  usable.forEach(g => {
+    let top = g;
+    usable.forEach(x => { if (holds(P, x, g) && size[reach(P, x).kind] > size[reach(P, top).kind]) top = x; });
+    const r = reach(P, top);
+    out[g.id] = r.kind + ':' + r.id;
+  });
+  return out;
+}
+/* A role that already allows everything another does within its reach makes the other one add nothing. */
+const COVERS = { AS: ['AS', 'LL', 'SL', 'RL', 'RI', 'IN', 'EL', 'RS', 'S'], SL: ['SL', 'RL', 'IN', 'EL', 'RS', 'S'], RL: ['RL', 'IN', 'EL', 'RS', 'S'],
+  LL: ['LL', 'IN'], RI: ['IN'], IN: ['IN'], EL: ['EL', 'S'], RS: ['RS', 'S'], S: ['S'] };
+/* Selling and money first, the highest first; then the books. The first role that allows an action does it. */
+const TRY = ['U', 'AD', 'AS', 'SL', 'RL', 'EL', 'RS', 'S', 'LL', 'RI', 'IN'];
+
+/* Pick the roles a request acts in: the one asked for (by id) if it is theirs and usable, else their first usable
+   one, together with every other role that shares its place. `who` is what Code.gs is told; with roles that add to
+   each other it carries them all in `combo`, and its own fields are the widest one's. */
 export function acting(P, grants, wantedId) {
-  const usable = grants.filter(g => activeState(P, g).active && worksAs(P, g));
+  const usable = usableOf(P, grants);
   const g = usable.find(x => x.id === wantedId) || usable[0] || null;
-  return g ? { grant: g, who: worksAs(P, g) } : { grant: null, who: null };
+  if (!g) return { grant: null, who: null };
+  const by = groupsOf(P, usable), mine = usable.filter(x => by[x.id] === by[g.id]);
+  if (mine.length === 1) return { grant: g, who: worksAs(P, g) };
+  const parts = mine.filter((x, i) => !mine.some((y, j) => i !== j && (COVERS[y.role] || []).indexOf(x.role) >= 0 && holds(P, y, x) &&
+    // Two that cover each other (the same role given twice): the first stays.
+    !((COVERS[x.role] || []).indexOf(y.role) >= 0 && holds(P, x, y) && i < j)));
+  const elEvents = mine.filter(x => x.role === 'EL').map(x => x.placeId);
+  const extra = elEvents.length ? { elEvents } : {};
+  if (parts.length === 1) return { grant: g, who: Object.assign(worksAs(P, parts[0]), extra) };
+  parts.sort((a, b) => TRY.indexOf(a.role) - TRY.indexOf(b.role));
+  const top = parts.find(x => by[x.id] === reach(P, x).kind + ':' + reach(P, x).id);
+  return { grant: g, who: Object.assign(worksAs(P, top), extra, { combo: parts.map(x => Object.assign(worksAs(P, x), { as: x.role })) }) };
 }
 
 /* A grant as the app shows it. */
