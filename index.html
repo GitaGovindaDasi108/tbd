@@ -3652,7 +3652,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b565</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b566</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -8544,6 +8544,27 @@ function poItemHTML(x){
       <span class="po-btns">${owed>0 ? `<button class="btn btn-ghost btn-sm" data-act="popaid" data-id="${esc(x.id)}">Mark paid</button>` : ''}${toGive>0 ? `<button class="btn btn-primary btn-sm" data-act="pohand" data-id="${esc(x.id)}">Hand over</button>` : ''}</span>
     </div></div>`;
 }
+/* b566 (Gita, 23 Dec 3:36 PM IST: "Sales people in book tour need to be able to see the spreadsheet pre-orders so that
+   they can deliver them"): the sheet's pre-orders belong to their city's warehouse, and a seller is sent only their own
+   events' sales, so since b469 took the separate list away sellers saw none of them. Every event of the season now
+   lists the open ones in its ordinary To Do, with their city. Someone who is sent the sale itself (the leads) gets that
+   sale; for everyone else a row (_sheet) is made from the season's list, and its buttons go to poMarkPaid / poHandOver. */
+const PO_EVENT_ON = true;
+const sheetPoRow = id => (STATE.sales||[]).some(s=>s.saleId===id) ? null : poItems().find(x=>x.ids.includes(id)) || null;
+function sheetPosHere(){
+  if(!PO_EVENT_ON || !STATE || CUR_LEVEL!=='event' || invOnly() || isWarehouseLoc(CUR_LOC) || closureOf(CUR_LOC)) return [];
+  const real = {}; (STATE.sales||[]).forEach(s=>{ if(isSheetPo(s)) real[s.saleId] = s; });
+  const out = [];
+  poItems().filter(poOpen).forEach(x=>x.ids.forEach((id, i)=>{
+    if(real[id]){ if(real[id].location!==CUR_LOC) out.push(real[id]); return; }
+    const given = i < x.handed, paid = i < x.paid;
+    out.push({_sheet:true, _poCity:x.city, saleId:id, bundle:x.bundle, ts:x.ts, location:x.loc, bookId:x.bookId, qty:1,
+      type: given ? 'SALE' : 'PREORDER', delivered:given, pending:!paid, paid,
+      p1type: paid ? 'Unknown' : PENDING_TYPE, p1cur:x.cur, p1amt: x.qty ? x.amt / x.qty : 0,
+      name:x.name, phone:x.phone==='Unknown' ? '' : x.phone, comments:x.comments, soldBy:'Pre-order sheet'});
+  }));
+  return out;
+}
 /** Draws the list; returns how many pre-orders there are (0 hides the section). */
 function renderPoSheet(){
   const panel = $('#poSheetPanel'); if(!panel) return 0;
@@ -8918,6 +8939,8 @@ function stockReqModal(opts){
   });
 }
 function poReqStock(id, bundle){
+  const sp = sheetPoRow(id);   // b566: asked for by the event that will hand it over
+  if(sp){ stockReqModal({loc:CUR_LOC, items:{[sp.bookId]: sp.qty - sp.handed}, toLL:true, note:'For a pre-order' + (sp.name ? ' (' + sp.name + ')' : '')}); return; }
   const ms = bundle ? (STATE.sales||[]).filter(s=>s.bundle===bundle && s.type==='PREORDER' && !s.delivered)
                     : [(STATE.sales||[]).find(s=>s.saleId===id)].filter(Boolean);
   if(!ms.length) return;
@@ -12497,7 +12520,7 @@ function logItemHTML(x, opts){
   const ctx = opts.context || 'log';
   const bits=[];
   // b469 (Gita, 18 Dec): a spreadsheet pre-order shows its city (its region) as a bubble on the first line.
-  const poCity = PO_PLAIN_ON && isSheetPo(x) ? (anyRegionName(regionOfLoc(x.location)) || locName(x.location)) : '';
+  const poCity = PO_PLAIN_ON && isSheetPo(x) ? (x._poCity || anyRegionName(regionOfLoc(x.location)) || locName(x.location)) : '';
   if(poCity) bits.push(`<span class="badge po-loc">${esc(poCity)}</span>`);
   if(ctx==='pre'){
     if(!poCity && ((CUR_LEVEL==='season') || (isWarehouseLoc(CUR_LOC) && x.location!==CUR_LOC))) bits.push(esc(locNameFull(x.location)));
@@ -12527,7 +12550,7 @@ function logItemHTML(x, opts){
      multi-book transaction, as for one book. */
   const digital = x._bundle ? (x._members||[]).some(digitalSale) : digitalSale(x);
   // Sales and donations alike: a transfer lands as dollars, minus fees, either way.
-  const usdBtn = (digital && !hideMoney() && !pendingFlag(x))
+  const usdBtn = (digital && !x._sheet && !hideMoney() && !pendingFlag(x))
     ? `<button class="btn btn-ghost btn-xs usd-btn" data-act="usdactual" ${x._bundle
         ? `data-bundle="${esc(x.bundle||(x._members[0]||{}).bundle||'')}"` : `data-id="${esc(x.saleId)}"`}
         title="Enter the dollars that actually arrived">$ Received</button>` : '';
@@ -12560,19 +12583,19 @@ function logItemHTML(x, opts){
     if(x.name) det.push(['Name', esc(x.name)]);
     if(x.phone) det.push(['Phone', waLink(x.phone)]);
   }
-  if(!isDon && !partial) det.push(['Paid with', esc(payLabel(x))]);
+  if(!isDon && !partial && !x._sheet) det.push(['Paid with', esc(payLabel(x))]);
   /* Money that arrives already converted — a transfer, a card settlement — lands
      as dollars, minus fees. Entering what actually arrived keeps the tour's
      dollar figure honest while the sale itself still counts in the currency it
      was made in. */
-  if(!x._bundle && !(STATE && STATE.drOff) && (digitalSale(x) || hasUsdActual(x))){
+  if(!x._bundle && !x._sheet && !(STATE && STATE.drOff) && (digitalSale(x) || hasUsdActual(x))){
     det.push(['Dollars received',
       hasUsdActual(x)
         ? `$${usd2(Number(x.usdActual))} <button class="btn btn-ghost btn-sm" data-act="usdactual" data-id="${esc(x.saleId)}">Change</button>`
         : `<button class="btn btn-ghost btn-sm" data-act="usdactual" data-id="${esc(x.saleId)}">Enter what arrived</button>`]);
   }
   // A multi-book transaction: one figure for the whole of it, as for one book.
-  if(x._bundle && !(STATE && STATE.drOff) && (x._members||[]).some(m=>digitalSale(m) || hasUsdActual(m))){
+  if(x._bundle && !x._sheet && !(STATE && STATE.drOff) && (x._members||[]).some(m=>digitalSale(m) || hasUsdActual(m))){
     const had = x._members.filter(hasUsdActual);
     det.push(['Dollars received',
       had.length
@@ -12584,7 +12607,8 @@ function logItemHTML(x, opts){
     det.push([showOwed?'Sale total':'Still to collect',
       showOwed ? esc(totalLabel(x)) : `<span class="li-owed">${owedLabel}</span>`]);
   }
-  if(awaiting){
+  if(awaiting && x._sheet) det.push(['Copies in ' + esc(locName(CUR_LOC)), String(invQty(CUR_LOC, x.bookId))]);
+  else if(awaiting){
     // Its own region's warehouse — not whichever region used to be the default.
     const wh=homeWarehouse(x.location);
     if(wh){
@@ -12594,7 +12618,7 @@ function logItemHTML(x, opts){
     }
   }
   if(x.comments) det.push(['Notes', esc(x.comments)]);
-  det.push(['Sold at', esc(locNameFull(x.location))]);
+  det.push(['Sold at', esc(x._sheet ? x._poCity : locNameFull(x.location))]);
   if(conOwner) det.push(['Belongs to', esc(conOwner.name) + ' (consignment)']);
   if(x.soldBy) det.push(['Recorded by', esc(x.soldBy)]);
   // Someone else changed it (b258): a note only, the sale stays the seller's.
@@ -12614,7 +12638,7 @@ function logItemHTML(x, opts){
   // What the book cost and what it made (b320, practice, Finance only).
   bcDetail(x, isDon).forEach(d=>det.push(d));
   // A receipt for this sale (b393, practice).
-  if(RCPT_ON && (x._bundle ? (x._members||[]).some(rcptSale) : rcptSale(x)))
+  if(RCPT_ON && !x._sheet && (x._bundle ? (x._members||[]).some(rcptSale) : rcptSale(x)))
     det.push(['Receipt', `<button class="btn btn-ghost btn-sm" data-act="receipt" ${x._bundle ? `data-bundle="${esc(x.bundle||(x._members[0]||{}).bundle||'')}"` : `data-id="${esc(x.saleId)}"`}>🧾 Issue Receipt</button>`]);
 
   const bAttr = x._bundle ? ` data-bundle="${x.bundle}"` : '';
@@ -12636,10 +12660,10 @@ function logItemHTML(x, opts){
         ${awaiting?`<button class="btn btn-green btn-xs" data-act="deliver" ${idAttr}>Deliver</button>`:''}
         ${awaiting && STOCKREQ_PO_ON ?`<button class="btn btn-ghost btn-xs" data-act="poreqstock" ${idAttr}>Request Stock</button>`:''}
         ${usdBtn}
-        ${!saleIsMine(x) ? '' : x._bundle
+        ${!saleIsMine(x) || x._sheet ? '' : x._bundle
           ? `<button class="btn btn-ghost btn-xs" data-act="editbundle" data-bundle="${x.bundle}">Edit</button>`
           : `<button class="btn btn-ghost btn-xs" data-act="editsale" data-id="${x.saleId}">Edit</button>`}
-        ${saleIsMine(x) ? `<button class="btn btn-danger btn-xs" data-act="delsale" ${idAttr}>Delete</button>` : ''}
+        ${saleIsMine(x) && !x._sheet ? `<button class="btn btn-danger btn-xs" data-act="delsale" ${idAttr}>Delete</button>` : ''}
       </span>
     </div>
     ${needsRow2?`<div class="li-row2">${r2.join('')}</div>`:''}
@@ -13396,7 +13420,7 @@ function renderLog(){
 }
 
 function renderBottom(){
-  const s=scopedSales();
+  const s=scopedSales().concat(sheetPosHere());
   const g=groupBundles(s);
   // A mixed bundle is a SALE with copies still to deliver, so include it here too.
   const owed=g.filter(x=>(x.type==='PREORDER'&&!x.delivered)||(x._bundle&&x._preCount>0)).sort((a,b)=>new Date(b.ts)-new Date(a.ts));
@@ -13830,7 +13854,7 @@ function todoReport(){
         ? newestFirst(all.counts).map(m=>`${locName(m.location)} · ${(bookById(m.bookId)||{}).name||m.bookId}: expected ${m.expected}, counted ${m.counted} (${m.counted>m.expected?'+':''}${m.counted-m.expected})`).join('\n')
         : k==='mine' ? all.mine.map(x=>'• ' + x.subj + (x.desc ? '\n  ' + x.desc.trim().replace(/\n/g, '\n  ') : '')).join('\n')
         : k==='pexp' ? newestFirst(all.pexp).map(x=>`${String(x.ts||'').slice(0,10)} · ${x.desc}: cost not known yet${x.notes ? ' — ' + x.notes : ''}`).join('\n')
-        : buildReport(k);
+        : buildReport(k, {sheetPo:true});
       if(body) out.push('*' + TITLE[k] + '*', body, '');
     });
     if(!out.length) return '';
@@ -17184,7 +17208,7 @@ function reconSnap(loc){
   m.querySelectorAll('.rc-pin').forEach(i=>{ if(i.value!=='' && i.value!==(i.dataset.fill||'\u0000')) pay[i.dataset.t+'|'+i.dataset.c] = i.value; });
   const fl = $('#rcFlag');
   RD = {loc, step: Number(m.querySelector('.rc-steps').dataset.step)||0, bk, pay,
-    ccNote: ($('#ccNote')||{}).value || '', note: ($('#rcNote')||{}).value, flag: fl ? fl.dataset.on==='1' : false};
+    ccNote: ($('#ccNote')||{}).value || '', note: ($('#rcNote')||{}).value, flag: fl ? fl.dataset.on==='1' : !!reconFlagRow(loc)};   // b566: with no Flag button, the flag stays as it is
   return RD;
 }
 function reconRestore(loc){
@@ -17267,7 +17291,7 @@ function reconSaveAll(loc, counts, keep){
       st.recon = st.recon || []; const r = st.recon.find(x=>x.location===loc && x.kind==='note');
       if(r){ r.note = text; r.by = by; r.ts = when; } else st.recon.push({id, ts:when, location:loc, kind:'note', status:'done', note:text, by, counted:0, expected:0});
     }, null, {keepOpen:true, onDone:()=>{}}); }
-  if(!!d.flag !== wasFlag){ const id = reconNewId(), on = !!d.flag;
+  if(!invOnly() && !!d.flag !== wasFlag){ const id = reconNewId(), on = !!d.flag;
     commit({action:'reconNote', location:loc, flag:on, id}, st=>{
       st.recon = st.recon || []; let r = st.recon.find(x=>x.location===loc && x.kind==='note');
       if(!r){ r = {id, ts:when, location:loc, kind:'note', status:'done', note:'', counted:0, expected:0}; st.recon.push(r); }
@@ -17618,7 +17642,10 @@ function reconModal(loc, mode){
       <div class="rc-step" data-s="finish" hidden>
       <div class="cash-sub">Notes</div>
       <div class="field"><textarea id="rcNote" rows="3" placeholder="Anything about this event's count, for everyone reconciling">${esc((reconRows(loc).find(r=>r.kind==='note')||{}).note||'')}</textarea></div>
-      ${(()=>{ const f = reconFlagRow(loc); return `<div class="rc-flag${f?' on':''}">
+      ${(()=>{ const f = reconFlagRow(loc);
+        // b566 (Gita, 23 Dec 3:45 PM IST: "Inventory manager - shouldn't have the flag option. in reconciliation"): they see a flag, never set or remove one.
+        if(invOnly()) return f ? `<div class="rc-flag on"><span class="hint">🚩 <b>Flagged</b>${f.answeredBy?' by '+esc(f.answeredBy):''}</span></div>` : '';
+        return `<div class="rc-flag${f?' on':''}">
         <span class="hint" id="rcFlagTxt">${f ? `🚩 <b>Flagged</b>${f.answeredBy?' by '+esc(f.answeredBy):''}` : 'Something here can\u2019t be resolved? Flag it.'}</span>
         <button class="btn btn-sm ${f?'btn-ghost':'btn-primary'}" id="rcFlag" data-on="${f?'1':''}">${f ? 'Remove flag' : '🚩 Flag'}</button></div>`; })()}
       ${(()=>{ const wh = isWarehouseLoc(loc), cc = canCount && !!ccFormHTML(loc);
@@ -24103,7 +24130,7 @@ function buildReport(part, opts){
       if(body.length) chunks[key] = ['*' + TITLE[key] + '*'].concat(body, ['']);
     }else if(L.length>at) L.push('');
   };
-  const s = combo ? (STATE.sales||[]).filter(x=>opts.saleOk ? opts.saleOk(x) : combo.has(x.location)) : scopedSales();
+  const s = combo ? (STATE.sales||[]).filter(x=>opts.saleOk ? opts.saleOk(x) : combo.has(x.location)) : scopedSales().concat(opts && opts.sheetPo ? sheetPosHere() : []);
   const money = !hideMoney();
   const nf = n => fmt(n);
   const line = (label, value) => L.push(label + ' - ' + value);
@@ -24260,13 +24287,13 @@ function buildReport(part, opts){
     due.forEach(x=>{
       const key = x.bundle ? 'b:' + x.bundle : 's:' + x.saleId;
       let p = byKey[key];
-      if(!p){ p = byKey[key] = { name: x.name, phone: x.phone, books: [], notes: [] }; people.push(p); }
+      if(!p){ p = byKey[key] = { city: opts && opts.sheetPo && CUR_LEVEL==='event' && isSheetPo(x) ? (x._poCity || anyRegionName(regionOfLoc(x.location))) : '', name: x.name, phone: x.phone, books: [], notes: [] }; people.push(p); }
       p.books.push(bookById(x.bookId).name);
       const c = String(x.comments||'').trim();
       if(c && !p.notes.includes(c)) p.notes.push(c);
     });
     people.forEach((p, i)=>{
-      L.push((i+1) + '. ' + (String(p.name||'').trim() || '(no name)'));
+      L.push((i+1) + '. ' + (String(p.name||'').trim() || '(no name)') + (p.city ? ' (' + p.city + ')' : ''));
       L.push('   📞 ' + (String(p.phone||'').trim() || 'no number'));
       // The same title twice shows as "×2".
       const count = {}; p.books.forEach(b=>{ count[b]=(count[b]||0)+1; });
@@ -38870,6 +38897,7 @@ document.addEventListener('click',e=>{
 
   if(a==='instgo'){ closeModal(); location.hash = '#inst=' + encodeURIComponent(t.dataset.id) + '@' + encodeURIComponent(t.dataset.loc||''); return; }
   if(a==='instnext'){ instNextModal(t.dataset.id, t.dataset.bundle || ''); return; }
+  if(a==='markpaid' && sheetPoRow(t.dataset.id)){ poMarkPaid(sheetPoRow(t.dataset.id).id); return; }   // b566
   if(a==='markpaid'){
     const id=t.dataset.id;
     const bundle=t.dataset.bundle;
@@ -38943,6 +38971,7 @@ document.addEventListener('click',e=>{
       'Change given');
     return;
   }
+  if(a==='deliver' && sheetPoRow(t.dataset.id)){ poHandOver(sheetPoRow(t.dataset.id).id); return; }   // b566
   if(a==='deliver'){ deliverModal(t.dataset.id, t.dataset.bundle); return; }
   if(a==='poreqstock'){ poReqStock(t.dataset.id, t.dataset.bundle); return; }
   if(a==='delsale'){
