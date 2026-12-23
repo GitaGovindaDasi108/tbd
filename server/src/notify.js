@@ -39,6 +39,8 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
   function forPerson(email, opts) {
     email = String(email || '').toLowerCase();
     if (!email) return [];
+    // b565: a Regional Inventory Lead hears only of the batches they sent or receive (practice first).
+    opts = Object.assign({ rilOwn: !!practice, myName: (() => { try { return String(auth.nameOf ? auth.nameOf(email) : '') || ''; } catch (e) { return ''; } })() }, opts || {});
     const P = places(), grants = auth.grantsOf(email).filter(g => people.activeState(P, g).active);
     const universal = auth.isAdmin(email);
     const seen = {}, out = [];

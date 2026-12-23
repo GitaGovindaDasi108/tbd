@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b564';
+var SERVER_BUILD = 'b565';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -14241,6 +14241,14 @@ function noticesFor_(who, grant, email, opts) {
     if (x.status === 'ARRIVED' || !(onShip[x.shipId] > 0) || !regs[x.toRegion]) return;
     var loc = x.toLoc || regs[x.toRegion].whLoc;
     if (!covers(loc) && !(who.role === 'coordinator' && whoHasRegion_(who, x.toRegion))) return;
+    /* b565 (Gita, 23 Dec: "Regional Inventory does not need notifications for books in transit unless they have been
+       tagged as a recipient or they have transfered the books themselves."): a Regional Inventory Lead is told only of
+       the batches they sent (or watch) or were named to receive. Practice first (opts.rilOwn). */
+    if (who.invLead && opts && opts.rilOwn) {
+      var mon = (shipMonitor_(x) || {}).ids || [];
+      var sentMe = !!email && (String(x.sentById || '').toLowerCase() === email || mon.indexOf(email) >= 0);
+      if (!sentMe && !isShipReceiver_(x, email, opts.myName || '')) return;
+    }
     add({ key: 'shp:' + x.shipId, group: 'todo', kind: 'transit', loc: loc, at: at(x.createdAt),
           text: onShip[x.shipId] + ' books on the way' + (x.fromRegion && regs[x.fromRegion] ? ' from ' + regs[x.fromRegion].name : '') + ', to receive' });
   });
