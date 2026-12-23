@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b567';
+var SERVER_BUILD = 'b568';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1063,6 +1063,7 @@ function handle(e) {
     _cashBy = '';                        // nor who was asking
     _meEmail = trustedWho ? String(trustedWho.email || '') : '';
     _meGrant = trustedWho ? String(trustedWho.grant || '') : '';
+    _meElEvents = (trustedWho && trustedWho.elEvents) || [];
 
     // ---- Cheapest possible call: one property read, no sheet access. ----
     if (action === 'ping') {
@@ -1203,7 +1204,9 @@ function handle(e) {
 
     // Everything below writes. Refuse anything this link isn't entitled to,
     // and anything aimed at a place that has been closed off.
-    assertAllowed_(who, action, params);
+    var whoAll = who;                    // b568: several roles at one place; the one that allows this does it
+    if (who.combo) who = comboPick_(who, action, params);
+    else assertAllowed_(who, action, params);
     assertNotClosed_(action, params);
 
     // ---- Writes: serialized so 7 devices can't corrupt the data. ----
@@ -1370,7 +1373,7 @@ function handle(e) {
       var rev = bumpRev_();
       var body = '';
       if (params.wantState) {
-        body = ',"state":' + whoStateJson_(who);
+        body = ',"state":' + whoStateJson_(whoAll);
       }
       var reply = '{"ok":true,"rev":' + rev +
                   (result === undefined ? '' : ',"result":' + JSON.stringify(result)) +
@@ -1681,10 +1684,132 @@ function locNames_(st, allHolders) {
 /* The data a request's answer carries. All Sales (b354) gets Universal's copy,
    marked, so the page leaves out what is Universal's alone. */
 function whoStateJson_(who) {
+  if (who.combo) return comboStateJson_(who);
+  // b568: someone who is also an Event Lead under a wider role still confirms cash handed to "the Event Lead".
+  if (who.elEvents && !who.eventLead) {
+    var one = Object.assign({}, who); delete one.elEvents;
+    return '{"elEvents":' + JSON.stringify(who.elEvents) + ',' + whoStateJson_(one).replace(/^\s*\{/, '');
+  }
   if (who.role !== 'admin') return JSON.stringify(scopedState_(who));
   if (who.inventory) return logisticsStateJson_();
   var s = stateJson_();
   return who.allSales ? '{"allSales":true,' + s.replace(/^\s*\{/, '') : s;
+}
+
+/* ---- Several roles at one place (b568) ----
+   Gita, 23 Dec 2026: "If I give someone two roles at a place, it needs to give them effortless and seamless access
+   to all the permissions in the combined roles." The server (people.js acting) hands over every role that adds
+   something, in who.combo, selling and money first. Each is still held to its own rules and its own places:
+   what they may do is what any one of them allows, and what they see is what any one of them sees. */
+function comboPick_(who, action, params) {
+  var seen = activeSeasonId_(), first = null, plain = /not available on this link|looks after the books only/;
+  var there = function (w) { return w.role === 'admin' || whoSeason_(w) === seen; };
+  // A role in another season than the one on screen is asked last (Logistics moves between seasons).
+  var parts = who.combo.filter(there).concat(who.combo.filter(function (w) { return !there(w); }));
+  for (var i = 0; i < parts.length; i++) {
+    var p = JSON.parse(JSON.stringify(params));
+    setSeasonContext_(parts[i].role === 'admin' ? seen : whoSeason_(parts[i]));
+    try {
+      assertAllowed_(parts[i], action, p);
+      // A new event goes to the region it was asked for, never quietly to this role's own.
+      if (action === 'createEvent' && params.regionId && p.regionId !== params.regionId) throw new Error('That region is outside what this role covers.');
+      comboCheck_(parts[i], action, p);
+    } catch (e) {
+      // The reason that says most: a role that does this kind of thing but not here, before one that never does.
+      if (!first || (plain.test(String(first.message)) && !plain.test(String(e.message)))) first = e;
+      continue;
+    }
+    Object.keys(p).forEach(function (k) { params[k] = p[k]; });
+    return parts[i];
+  }
+  setSeasonContext_(seen);
+  throw first;
+}
+/* What some actions check only once they are under way: asked here first, so the next role gets its turn. */
+function comboCheck_(w, action, p) {
+  if (w.role === 'admin' && !w.inventory) return;
+  var no = function () { throw new Error('That is outside what this role covers.'); };
+  var find = function (list, id) { return list.filter(function (x) { return x.id === String(id || ''); })[0]; };
+  var hit, regs;
+  if (action === 'stockRequestSet') {
+    hit = find(stockReqsAll_(), p.id);
+    if (!hit) return;
+    var st = String(p.status || ''), asked = stockReqAnswerer_(w, hit.toRegion, hit.toPerson), from = whoCovers_(w, hit.location);
+    if (!(st === 'withdrawn' ? from : st === 'open' ? from || asked : asked)) no();
+  } else if (action === 'handoverSort') {
+    hit = find(handoversAll_(), p.id);
+    if (!hit) return;
+    var o = reconOwnerOf_(hit.location);
+    if (w.inventory || !(mayLeadRecon_(w, hit.location) || (o && _meEmail && o.email === _meEmail))) no();
+  } else if (action === 'reconOwner') {
+    if (w.inventory || !mayLeadRecon_(w, String(p.location || ''))) no();
+  } else if (action === 'handoverCash') {
+    if (p.self && !(w.role === 'coordinator' || w.eventLead)) no();
+  } else if (action === 'mismatchAnswer') {
+    hit = find(mismatchesAll_(), p.id);
+    if (hit && !(whoCovers_(w, hit.location) && (hit.kind === 'event' || w.seasonLead))) no();
+  } else if (action === 'autoCloseAnswer') {
+    hit = autoClosedAll_()[String(p.id || '')];
+    if (hit && !autoCloseMine_(w, String(p.id || ''), hit)) no();
+  } else if (action === 'setFulfilBy') {
+    hit = saleRowById_(p.remoteSaleId);
+    if (hit && !(whoHasRegion_(w, regionOfAnyLoc_(hit.o.location)) || (!String(p.fulfilBy || '') && whoHasRegion_(w, hit.o.fulfilBy)))) no();
+  } else if (action === 'setEventPrices') {
+    hit = eventById_(String(p.eventId || ''));
+    if (hit && !whoHasRegion_(w, hit.regionId)) no();
+  } else if (action === 'reconFix' && w.role === 'seller') {
+    if (String((p.fix || {}).type || '') === 'accept') no();
+  } else if ((action === 'undoActivity' || action === 'undoActivityPart') && w.role !== 'admin') {
+    hit = dbHas_('_activity') ? objectsOf_('_activity').filter(function (r) { return String(r.id) === String(p.id || ''); })[0] : null;
+    regs = String((hit && hit.regions) || '').split(',').filter(Boolean);
+    if (hit && (!regs.length || regs.some(function (r) { return !whoHasRegion_(w, r); }))) no();
+  }
+  // A sale of several lines: one of this role's own places (the pre-order sheet's are anyone's to hand over, b462).
+  if (p.bundle && w.role !== 'admin' && !(PO_SHEET_ACTS_[action] && poSheetSaleInSeason_(p, whoSeason_(w)))) {
+    objectsOf_('_sales').forEach(function (r) {
+      if (String(r.bundle || '') === String(p.bundle) && !whoCovers_(w, r.location)) throw new Error('That sale belongs to another location.');
+    });
+  }
+}
+/* What someone with several roles at one place is sent: every record any of the roles sees, once, in the usual
+   order. `combo` tells the app what each role covers, so each place shows what the roles there allow. */
+function comboStateJson_(who) {
+  if (who.role !== 'admin') setSeasonContext_(whoSeason_(who));
+  var sid = activeSeasonId_();
+  var parts = who.combo.filter(function (w) { return w.role === 'admin' || whoSeason_(w) === sid; });
+  var tag = getRev_() + '_' + sid + '_' + SERVER_BUILD + '_cb_' + JSON.stringify([who.elEvents || [], who.combo.map(function (w) {
+    return [w.as, whoSeason_(w), w.regionId || '', w.role === 'seller' ? w.eventIds : 0]; })]);
+  var hit = cacheGet_(tag);
+  if (hit) return hit;
+  var src = JSON.parse(stateJson_());
+  var each = parts.map(function (w) {
+    setSeasonContext_(sid);
+    return w.role === 'admin' ? JSON.parse(logisticsStateJson_()) : scopedStateBuild_(w);
+  });
+  setSeasonContext_(sid);
+  var ti = 0;
+  parts.forEach(function (w, i) { if (w.role === who.role && whoRegions_(w).join() === whoRegions_(who).join() && !!w.inventory === !!who.inventory) ti = i; });
+  var out = each[ti];
+  each.forEach(function (st, i) {
+    if (i === ti) return;
+    ['eventPrices', 'closeDrafts'].forEach(function (k) { if (st[k]) out[k] = Object.assign({}, st[k], out[k]); });
+    if (st.soldCounts) out.soldCounts = Object.assign({}, st.soldCounts, out.soldCounts);
+  });
+  Object.keys(src).forEach(function (k) {
+    if (!Array.isArray(src[k]) || each.every(function (st) { return Array.isArray(st[k]) && st[k].length === src[k].length; })) return;
+    var have = {};
+    each.forEach(function (st) { (Array.isArray(st[k]) ? st[k] : []).forEach(function (r) { have[JSON.stringify(r)] = 1; }); });
+    out[k] = src[k].filter(function (r) { return have[JSON.stringify(r)]; });
+  });
+  out.elEvents = who.elEvents || [];
+  out.combo = parts.map(function (w) {
+    return { as: w.as, role: w.role, regions: w.role === 'coordinator' ? whoRegions_(w) : [], events: w.role === 'seller' ? (w.eventIds || []) : [],
+      season: w.seasonLead ? String(w.seasonId) : '', regionId: String(w.regionId || ''), eventLead: !!w.eventLead, seasonLead: !!w.seasonLead,
+      inventory: !!w.inventory, logistics: !!w.logistics, invLead: !!w.invLead };
+  });
+  var s = JSON.stringify(out);
+  try { cachePut_(s, tag); } catch (e) {}
+  return s;
 }
 
 /* b470 (Gita 19 Dec: "I think everyone should be able to see number of books sold though. This is a commonly
@@ -6854,6 +6979,7 @@ var _cashBy = '';
    person (see setTrustedWho_), empty on a link and on Google. */
 var _meEmail = '';
 var _meGrant = '';
+var _meElEvents = [];   // b568: the events this person is Event Lead of, whichever of their roles is at work
 
 /* What has been deliberately deleted, and must never come back.
 
@@ -9558,7 +9684,8 @@ function doHandoverAnswer(p, who) {
   if (!h) throw new Error('That handover is no longer listed.');
   if (h.status !== 'waiting') return h.status;                     // already answered (a resend)
   var mine = _meEmail && h.toId === _meEmail;
-  var anyLead = !h.toId && _meGrant === 'EL' && whoCovers_(who, h.location);
+  // b568: an Event Lead there, also when a wider role is the one at work.
+  var anyLead = !h.toId && ((_meGrant === 'EL' && whoCovers_(who, h.location)) || _meElEvents.indexOf(h.location) >= 0);
   if (!(who.role === 'admin' || mine || anyLead)) throw new Error('Only the person it was handed to can confirm it.');
   if (_meEmail && h.fromId === _meEmail && who.role !== 'admin') throw new Error('You cannot confirm your own handover.');
   var status = p.accept === false || String(p.accept) === 'false' ? 'declined' : 'received';
