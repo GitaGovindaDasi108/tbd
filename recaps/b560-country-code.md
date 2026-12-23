@@ -1,0 +1,11 @@
+# b560: a country code box before every phone number (live)
+
+Gita, 23 Dec 10:05 AM IST: "For profile - please have a country code box added to the whats app number. two fields. If there is someone who has a phone number already entered, send them a to-do to add their country code prefix. In the future, don't allow someone to click save without entering country code. Just have it be a type-in field. On the backend, the app can combine the country code and number in all places where phone numbers auto-populate. Push ti live." Then: "have the plus already there in the field." and "add this to all places where there is a phone number form. (You can change the hint in the phone number box to be just the numbers)".
+
+- Every phone number box in the app (Profile, Record Sale, Ask for Help, App Access › App details, couriers and receivers in Add Stock / Transfer / Multiple Destinations, sub-warehouse keepers, contacts, and the rest) has a type-in country code box before it, with the + already there. The hint in the number box is now just the numbers. (The box for several WhatsApp numbers at once, on forwarding, is left as it is.)
+- A number with no country code can't be saved: the button is held, the + box turns red and says "Type the country code in the + box." A phone box left empty is still fine where the number is optional.
+- The two are kept together as one number ("+91 98765 43210"), so everything that fills in a number by itself (contacts, couriers, receivers, your own number on Ask for Help) fills both boxes. A whole number typed or pasted into the number box moves its code into the + box.
+- Anyone whose Profile WhatsApp number has no country code gets "Add your country code to your WhatsApp number" on their own To Do, with Open Profile ›. It goes away by itself once the number is saved with its code.
+- On a phone, a phone number no longer shares its line with another box, so the number has room beside the + box.
+
+Checked: Profile (held, then saved, To Do gone), Transfer page 2 (held, then sent), Record Sale, Ask for Help, App Access at 390 and 1400; iPhone/Android button tests (test/browser-buttons558.js, test/browser-xfandroid557.js) pass on live; 16 browser tests with phone boxes fail in the same places as on main; deploy gate 0 FAIL. Not tried on a real phone.
