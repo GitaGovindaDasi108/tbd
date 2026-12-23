@@ -2617,6 +2617,17 @@ html.rec body.has-va{padding-top:0 !important}
    keypad over the page instead of shrinking it, so while it is up a window takes only what shows above it (kbFit). */
 html.kb-up .overlay{padding-top:calc(10px + var(--kb-t,0px));padding-bottom:calc(10px + var(--kb-b,0px))}
 .overlay.show{display:flex}
+/* b560 (Gita, 23 Dec: "please have a country code box added to the whats app number. two fields."): every phone box
+   has a country code box before it, with the + already there. */
+.cc-pair{display:flex;gap:6px;align-items:stretch;width:100%;min-width:0;box-sizing:border-box}
+.cc-pair > input.cc-code{flex:0 0 64px;width:64px !important;min-width:0;text-align:center;box-sizing:border-box}
+.cc-pair > input.cc-num{flex:1 1 auto;width:auto !important;min-width:0;box-sizing:border-box}
+.cc-pair.cc-need > input.cc-code{border-color:#C0392B !important;box-shadow:0 0 0 2px rgba(192,57,43,.18)}
+.cc-msg{color:#C0392B;font-size:12.5px;font-weight:600;margin-top:4px}
+.xf-cp .cc-pair.cc-cp{flex:1 1 150px;min-width:0;width:auto}
+@media (max-width:640px){ .cp-top .cc-pair.cc-cp{grid-column:1 / -1;grid-row:2} }
+/* On a phone, a phone number shares no line with another box, so the number has room beside its + box. */
+@media (max-width:480px){ .row2:has(.cc-pair){grid-template-columns:1fr} }
 /* b518 (Gita, 20 Dec Build Note: "I should be able to move the build notes window. I Should also be able to move any
    pop-up window and still scroll through what's underneath if I need to."): a window is moved by its title bar; once
    moved it floats on its own, and the page behind is no longer dimmed and can be scrolled and read. Practice first. */
@@ -3625,7 +3636,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b559</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b560</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -6049,6 +6060,7 @@ function youModal(){
     if(mySaving) return;
     const v = myNow(), w = myWas(), nameCh = v.name !== w.name, ctCh = v.whatsapp !== w.whatsapp || v.email !== w.email;
     if(!v.name){ $('#modalErr').textContent = 'Type the name people know you by.'; $('#myName').focus(); return; }
+    if(CC_ON && ccMissing($('#myWa'))){ ccMark($('#myWa'), true); $('#myWa')._cc.focus(); return; }
     if(!nameCh && !ctCh){ $('#modalErr').textContent = ''; if(close) closeModal(); else toast('Nothing to save'); return; }
     mySaving = true;
     const btns = [...document.querySelectorAll('#myNameSave, #myContactSave, #myDone')]; btns.forEach(b=>b.disabled = true);
@@ -6058,6 +6070,7 @@ function youModal(){
       $('#modalErr').textContent = '';
       if(nameCh){ $('#myName').value = ME.name; try{ PDIR_AT = 0; }catch(e){} }
       renderAll();
+      try{ ccTodo(); }catch(e){}
       toast(nameCh ? 'Saved. Your name is now ' + ME.name : 'Saved');
       // The batches, contacts and notifications that named you are read again with your new name.
       if(nameCh){ try{ pull(); }catch(e){} try{ notesPull(true); }catch(e){} }
@@ -9325,6 +9338,7 @@ function renderAll(){
   // One sub-region chosen (b280): the same page, over just its part of the region.
   if(STATE && !SUB_IN && curSub()) return withSub(renderAll);
   practiceBanner();
+  try{ if(CC_ON && ME && !(typeof VIEW_AS !== 'undefined' && VIEW_AS.get())) ccTodo(); }catch(e){}   // b560
   // b465 (Gita, 18 Dec: Logistics "can see all the events and all the seasons and all the regions and all
   // the locations. They just can't see the finances, the money, or sell anything"): money and sales panels go.
   try{ document.documentElement.classList.toggle('logi', isLogistics()); }catch(e){}
@@ -13459,8 +13473,28 @@ async function myTodoSet(list){
   try{ const r = await post({action:'setMyPref', key:'myTodo', value:list.length ? list : null}); if(r && r.result) ME = r.result; }
   catch(e){ toast('Could not keep your To Do: ' + e.message, true); }
 }
+/* b560 (Gita, 23 Dec: "If there is someone who has a phone number already entered, send them a to-do to add their country
+   code prefix."): a WhatsApp number in your Profile without a country code puts this on your own To Do, once; it goes
+   away by itself when the number is saved with its code. */
+const CC_TODO_SUBJ = 'Add your country code to your WhatsApp number';
+let CC_TODO_BUSY = false;
+const ccIs = x => /^ccode/.test(String((x && x.id) || ''));   // the server keeps only id, subject, description, time
+function ccTodo(){
+  if(!CC_ON || !mayMyTodo() || CC_TODO_BUSY || !ME.prefs) return;
+  const wa = String(((ME.prefs||{}).contact||{}).whatsapp || '').trim(), need = !!wa && !/^(\+|00)\d/.test(wa);
+  const has = myTodos().some(ccIs);
+  if(need === has) return;
+  CC_TODO_BUSY = true;
+  const list = need ? myTodos().concat([{ id: 'ccode' + Date.now().toString(36), subj: CC_TODO_SUBJ, desc: 'Your WhatsApp number ' + wa + ' has no country code. Open your Profile and type the code in the + box before the number.', ts: new Date().toISOString() }])
+    : myTodos().filter(x=>!ccIs(x));
+  Promise.resolve(myTodoSet(list)).finally(()=>{ CC_TODO_BUSY = false; });
+}
 function myTodoItemHTML(x){
   const open = MYTODO_OPEN.has(x.id), has = !!String(x.desc||'').trim();
+  if(ccIs(x)) return `<div class="log-item mt-item"><div class="li-row">
+      <button type="button" class="mt-subj" data-act="mytodoopen" data-id="${esc(x.id)}" aria-expanded="${open}">${has ? `<span class="tw">${open ? '▾' : '▸'}</span> ` : ''}${esc(x.subj)}</button>
+      <span class="pe-btns"><button type="button" class="btn btn-primary btn-xs" data-act="ccprofile">Open Profile ›</button></span></div>
+    ${open && has ? `<div class="mt-desc">${esc(x.desc)}</div>` : ''}</div>`;
   return `<div class="log-item mt-item"><div class="li-row">
       <button type="button" class="mt-subj" data-act="mytodoopen" data-id="${esc(x.id)}" aria-expanded="${open}">${has ? `<span class="tw">${open ? '▾' : '▸'}</span> ` : ''}${esc(x.subj)}</button>
       <span class="pe-btns"><button type="button" class="btn btn-ghost btn-xs" data-act="mytodoedit" data-id="${esc(x.id)}">Edit</button>
@@ -14835,6 +14869,81 @@ function kbFit(){
   if(q.bottom > b.bottom - 8) mb.scrollTop += q.bottom - b.bottom + 8; else if(q.top < b.top + 8) mb.scrollTop -= b.top + 8 - q.top;
 }
 if(typeof window !== 'undefined' && window.visualViewport){ visualViewport.addEventListener('resize', kbFit); visualViewport.addEventListener('scroll', kbFit); }
+/* b560 (Gita, 23 Dec: "For profile - please have a country code box added to the whats app number. two fields ... In the
+   future, don't allow someone to click save without entering country code. Just have it be a type-in field. On the
+   backend, the app can combine the country code and number in all places where phone numbers auto-populate. ... have
+   the plus already there in the field. ... add this to all places where there is a phone number form. (You can change
+   the hint in the phone number box to be just the numbers)").
+   Every phone box gets a country code box before it. The phone box itself keeps being the one the rest of the app reads
+   and fills: its value is the two put together ("+91 98765 43210"), and a number put into it is split into the two.
+   So everything saved and filled in by itself stays one whole number, as before. */
+const CC_ON = true;
+// Country calling codes: 1 and 7 are one digit, these two-digit ones are the rest of the short ones; all others are three.
+const CC_TWO = new Set('20 27 30 31 32 33 34 36 39 40 41 43 44 45 46 47 48 49 51 52 53 54 55 56 57 58 60 61 62 63 64 65 66 81 82 84 86 90 91 92 93 94 95 98'.split(' '));
+function ccSplit(v){
+  v = String(v || '').trim();
+  const m = /^(?:\+|00)\s*(\d[\d\s\-().]*)$/.exec(v);
+  if(!m) return { code: '', num: v };
+  const d = m[1].replace(/\D/g, ''), n = d[0] === '1' || d[0] === '7' ? 1 : CC_TWO.has(d.slice(0, 2)) ? 2 : 3;
+  // The number keeps the spacing it was typed with, less the code.
+  let rest = m[1], k = n; while(k > 0 && rest){ if(/\d/.test(rest[0])) k--; rest = rest.slice(1); }
+  return { code: '+' + d.slice(0, n), num: rest.replace(/^[\s\-().]+/, '').trim() };
+}
+const CC_VAL = typeof HTMLInputElement !== 'undefined' ? Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value') : null;
+const ccSkip = el => el.id === 'fsTo' || el.dataset.nocc !== undefined || el.closest('.cc-pair');
+function ccWrap(el){
+  if(el._cc || ccSkip(el)) return;
+  const pair = document.createElement('span'); pair.className = 'cc-pair' + (el.classList.contains('cp-ph') ? ' cc-cp' : '');
+  const code = document.createElement('input'); code.type = 'tel'; code.inputMode = 'tel'; code.maxLength = 5; code.className = 'cc-code' + (el.className ? ' ' + el.className.replace(/\bcp-ph\b/, '').trim() : '');
+  code.setAttribute('aria-label', 'Country code'); code.title = 'Country code'; code.autocomplete = 'off';
+  el.parentNode.insertBefore(pair, el); pair.appendChild(code); pair.appendChild(el); el.classList.add('cc-num'); el._cc = code; code._ccNum = el;
+  const ph = el.getAttribute('placeholder') || '';
+  if(/^\s*\+/.test(ph)) el.setAttribute('placeholder', ccSplit(ph.replace(/\(include the \+\)/i, '')).num);
+  const sp = ccSplit(CC_VAL.get.call(el));
+  CC_VAL.set.call(code, sp.code || '+'); CC_VAL.set.call(el, sp.num);
+  Object.defineProperty(el, 'value', { configurable: true,
+    get(){ const n = CC_VAL.get.call(el).trim(), c = CC_VAL.get.call(code).trim(); return !n ? CC_VAL.get.call(el) : c.length > 1 ? c + ' ' + n : n; },
+    set(v){ const p = ccSplit(v); if(p.code || !String(v||'').trim()) CC_VAL.set.call(code, p.code || '+'); CC_VAL.set.call(el, p.num); ccMark(el, false); } });
+  code.addEventListener('input', ()=>{ const d = CC_VAL.get.call(code).replace(/\D/g, '').slice(0, 4); CC_VAL.set.call(code, '+' + d); ccMark(el, false);
+    el.dispatchEvent(new Event('input', { bubbles: true })); });
+  code.addEventListener('change', ()=>el.dispatchEvent(new Event('change', { bubbles: true })));
+  code.addEventListener('focus', ()=>{ try{ const L = CC_VAL.get.call(code).length; code.setSelectionRange(L, L); }catch(e){} });
+  // A whole number typed or pasted into the phone box ("+91 98765 43210") goes into the two boxes.
+  el.addEventListener('input', ()=>{ const v = CC_VAL.get.call(el); if(/^\s*(\+|00)/.test(v)){ const p = ccSplit(v); if(p.code){ CC_VAL.set.call(code, p.code); CC_VAL.set.call(el, p.num); } } ccMark(el, false); }, true);
+}
+const ccMissing = el => !!(el && el._cc && CC_VAL.get.call(el).trim() && CC_VAL.get.call(el._cc).trim().length < 2);
+function ccMark(el, on){
+  const pair = el && el.closest('.cc-pair'); if(!pair) return;
+  pair.classList.toggle('cc-need', !!on);
+  const f = pair.parentNode, m = f && f.querySelector(':scope > .cc-msg');
+  if(on && !m){ const d = document.createElement('div'); d.className = 'cc-msg'; d.textContent = 'Type the country code in the + box.'; pair.insertAdjacentElement('afterend', d); }
+  if(!on && m) m.remove();
+}
+// Nothing with a phone number but no country code is saved: the button is held and the + box turns red.
+function ccHold(scope){
+  const bad = [...(scope || document).querySelectorAll('input.cc-num')].filter(x=>x.offsetParent && ccMissing(x));
+  bad.forEach(x=>ccMark(x, true));
+  if(bad.length){ try{ bad[0]._cc.focus(); bad[0]._cc.scrollIntoView({ block: 'nearest' }); }catch(e){} }
+  return bad.length > 0;
+}
+if(CC_ON && typeof document !== 'undefined' && typeof MutationObserver !== 'undefined'){
+  const scan = root => { if(root && root.querySelectorAll) root.querySelectorAll('input[type="tel"]').forEach(ccWrap); };
+  new MutationObserver(ms=>{ for(const m of ms) for(const n of m.addedNodes){ if(n.nodeType !== 1) continue; if(n.matches && n.matches('input[type="tel"]')) ccWrap(n); else scan(n); } })
+    .observe(document.documentElement, { childList: true, subtree: true });
+  document.addEventListener('DOMContentLoaded', ()=>scan(document.body));
+  const GO = /^(?:✓\s*)?(save|done|add|record|next|continue|transfer|mark|confirm|send|submit|ask|create|keep|update|deliver|ship|request|apply|ok)\b/i;
+  document.addEventListener('click', e=>{
+    const b = e.target && e.target.closest && e.target.closest('button'); if(!b || b.classList.contains('btn-ghost')) return;
+    if(!GO.test(b.textContent.trim()) && !b.classList.contains('btn-primary')) return;
+    const scope = b.closest('.overlay, .modal, form, section, .panel') || document;
+    if(ccHold(scope)){ e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+  document.addEventListener('keydown', e=>{
+    if(e.key !== 'Enter' || !e.target || !e.target.closest) return;
+    const pair = e.target.closest('.cc-pair'); if(!pair) return;
+    const num = pair.querySelector('input.cc-num'); if(ccMissing(num)){ ccMark(num, true); e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+}
 function ppfOpen(pp){
   if(pp.classList.contains('pp-full')) return;
   ppfFit();
@@ -38234,6 +38343,7 @@ document.addEventListener('click',e=>{
   if(a==='belltodoadd'){ if(bellTodoOn()) myTodoModal(null, bellModal); return; }
   if(a==='mytodoedit'){ myTodoModal(t.dataset.id); return; }
   if(a==='mytodoopen'){ const id = t.dataset.id; MYTODO_OPEN.has(id) ? MYTODO_OPEN.delete(id) : MYTODO_OPEN.add(id); renderBottom(); try{ renderHqMine(); }catch(e){} try{ if($('#ntBody')) bellBodyDraw(); }catch(e){} return; }
+  if(a==='ccprofile'){ youModal(); setTimeout(()=>{ const w = $('#myWa'); if(w && w._cc){ ccMark(w, true); w._cc.focus(); } }, 120); return; }
   if(a==='mytododone'){ const id = t.dataset.id, x = myTodos().find(y=>y.id===id);
     askSure('Mark “' + ((x||{}).subj||'this') + '” done and take it off your To Do?', 'Done').then(ok=>{ if(ok){ MYTODO_OPEN.delete(id); myTodoSet(myTodos().filter(y=>y.id!==id)); toast('Done'); } }); return; }
   if(a==='pexdrop'){ if(confirm('Take this off your To Do? No expense is recorded.')) pendExpSet(pendExps().filter(y=>y.id!==t.dataset.id)); return; }
