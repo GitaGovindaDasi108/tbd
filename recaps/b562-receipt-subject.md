@@ -7,3 +7,7 @@ Gita, 23 Dec 11:41 AM IST: "Receipts need to send distinct emails, rather than g
 - Nothing else about the receipt or its PDF changed.
 
 Checked: receipt email browser tests (b470, b475) pass; b472's receipt checks pass (its 4 fails are about the Transfer Stock menu item, not receipts); deploy gate 0 FAIL.
+
+## Also in this PR: b563, the recording view fills the screen (practice)
+
+Gita, 23 Dec 11:59 AM IST: "My Regional inventory lead video recording view is off." While recording a training video with Developer Override on, the override panel is hidden but the page still kept 440px free for it on the right, so the app stopped short with a blank strip. Now that room goes while recording (html.rec body.has-star), and the app fills the screen as people see it. Outside recording, Override keeps its panel and room as before. Checked at 1600 wide: recording 0px kept, not recording 440px.
