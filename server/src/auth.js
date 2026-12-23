@@ -317,6 +317,19 @@ export function makeAuth({ exec, clientId, adminEmails, fetchImpl, now, certsUrl
       exec('UPDATE grant_ SET id = ? WHERE id = ?', g.role === 'U' ? 'gU_' + g.email : newId(), g.id);
       return true;
     },
+    /* b567 (Gita, 23 Dec: "I need to be able to edit the roles/locations I've given"): the same grant with another role,
+       place or Training only mark, one row. Its id stays, so whoever holds it simply goes on in the new role, unless
+       the id itself says what it is (gP_ Training only, gU_ Universal). The caller checks the rules and doubles. */
+    editGrant(id, role, placeId, practiceOnly) {
+      const g = exec('SELECT id, email FROM grant_ WHERE id = ?', String(id || ''))[0];
+      if (!g) throw new Error('That role has already been removed.');
+      const kindOf = x => /^gP_/.test(x) ? 'P' : /^gU_/.test(x) ? 'U' : '';
+      const want = practiceOnly ? 'P' : role === 'U' ? 'U' : '';
+      const nid = kindOf(g.id) === want ? g.id : want === 'P' ? 'gP_' + newId() : want === 'U' ? 'gU_' + g.email : newId();
+      exec('UPDATE grant_ SET id = ?, role = ?, placeId = ? WHERE id = ?', nid, role, String(placeId || ''), g.id);
+      if (!mayEnter(g.email)) exec('DELETE FROM session WHERE email = ?', g.email);   // only Training only roles left: signed out of the real app
+      return nid;
+    },
     grantById(id) { return exec('SELECT id, email, role, placeId, addedBy, addedAt FROM grant_ WHERE id = ?', String(id || ''))[0] || null; },
     removeGrant(id) {
       const g = exec('SELECT email FROM grant_ WHERE id = ?', String(id || ''))[0];

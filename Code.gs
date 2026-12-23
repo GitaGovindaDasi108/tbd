@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b565';
+var SERVER_BUILD = 'b567';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -4006,6 +4006,8 @@ function assertAllowed_(who, action, params) {
   if (action === 'shipDelegate' && _meEmail) return;   // b505: whoever watches a batch hands it on (checked inside)
   if (who.inventory && !INVENTORY_ACTIONS[action] && !(who.logistics && LOGISTICS_ACTIONS[action]))
     throw new Error(who.invLead ? 'The Regional Inventory Lead role looks after the books only.' : who.logistics ? 'The Logistics role looks after the books only.' : 'The Inventory role looks after the books only.');
+  // b566 (Gita, 23 Dec): the inventory roles count and write notes in Reconcile, but do not flag it.
+  if (who.inventory && action === 'reconNote' && params.flag !== undefined) throw new Error('The inventory roles do not flag a reconciliation.');
   if (who.role === 'admin') {
     // All Sales (b354): every sales level, but not Universal's own setup.
     if (who.allSales && ALL_SALES_NOT[action]) throw new Error('That is for Universal only.');

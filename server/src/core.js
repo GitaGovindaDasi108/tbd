@@ -107,6 +107,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     if (action === 'peopleRemove') return 'Removed a role';
     if (action === 'peopleSetName') return 'Changed a display name to ' + who;
     if (action === 'peopleSetDetails') return 'Changed the app details of ' + who;
+    if (action === 'peopleEdit') return 'Changed the details or roles of ' + String(p.name || (p.email ? auth.nameOf(p.email) : '') || who || 'someone').slice(0, 60);
     if (action === 'peopleMakeReal') return p.all ? 'Let every Practice only role into the real app' : 'Let a Practice only role into the real app';
     if (action === 'peopleDecline' || action === 'adminsDecline') return 'Declined a sign-in request';
     if (action === 'permSet') return 'Changed Permissions';
@@ -117,9 +118,9 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   /* b519 (Gita, 21 Dec: "If I go and change my name, it saves, and all the registry information attached to it
      changes."): a new name is also written wherever the person is named in the records (Code.gs renamePerson_),
      in the same ↶ as the name itself. */
-  const RENAMES = /^(setMyName|peopleSetName|peopleSetDetails)$/;
+  const RENAMES = /^(setMyName|peopleSetName|peopleSetDetails|peopleEdit)$/;
   function journaled(me, action, p, fn) {
-    const onlyPrefs = action === 'setMyPref', other = action === 'peopleSetDetails' ? p.email : '';
+    const onlyPrefs = action === 'setMyPref', other = action === 'peopleSetDetails' || action === 'peopleEdit' ? p.email : '';
     let b = null;
     try { b = jxSnap(me, onlyPrefs, other); } catch (e) { b = null; }
     const rn = RENAMES.test(action), whoE = String((action === 'setMyName' ? me : p.email) || '').toLowerCase();
@@ -969,7 +970,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       catch (err) { if (writes) { try { app.jrnAbort_(); } catch (e) {} } return reply({ ok: false, error: String(err && err.message || err) }); }
     }
     // Who I am, my roles, and the People panel (b222).
-    if (!linkKey && /^(me|setMyName|setMyPref|people(List|Add|Remove|Decline|MakeReal|SetName|SetDetails)|emergencyLink)$/.test(action)) {
+    if (!linkKey && /^(me|setMyName|setMyPref|people(List|Add|Remove|Decline|MakeReal|SetName|SetDetails|Edit)|emergencyLink)$/.test(action)) {
       try { return reply({ ok: true, result: /^(me|peopleList|emergencyLink)$/.test(action) ? peopleAction(me, action, p)
         : journaled(me, action, p, () => peopleAction(me, action, p)) }); }
       catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
@@ -1233,6 +1234,15 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     return auth.grantsOf(me).some(g => ['EL', 'RL', 'SL'].indexOf(g.role) >= 0 &&
       people.activeState(P, g).active && people.mayGive(P, [g], false, 'S', eventId));
   }
+  /* A person's name, WhatsApp number and contact email, as their own Profile holds them; only what changed is written.
+     b515: a field not sent stays as it is (merging a saved contact sends only the missing WhatsApp number). */
+  function setDetails(email, p) {
+    const nm = String(p.name || '').replace(/\s+/g, ' ').trim();
+    const was = auth.contactOf(email), w = p.phone === undefined ? was.whatsapp : String(p.phone || '').trim(), m = p.mail === undefined ? was.email : String(p.mail || '').trim().toLowerCase();
+    // The contact first: it is the one that can be refused.
+    if (w !== was.whatsapp || m !== was.email) auth.setPref(email, 'contact', (w || m) ? { whatsapp: w, email: m } : null);
+    if (nm && nm !== auth.nameOf(email)) auth.setName(email, nm);
+  }
   function peopleAction(me, action, p) {
     const P = places(), mine = auth.grantsOf(me), owner = auth.isOwner(me) || mine.some(g => g.role === 'U' || g.role === 'AD');
     const dev = auth.isDev(me);   // b458: only an App Developer gives or takes App Developer
@@ -1303,11 +1313,47 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       if (!dev) throw new Error('Only App Developers can edit people\u2019s details.');
       const email = String(p.email || '').toLowerCase();
       if (!email || !(auth.allGrantsAny().some(g => g.email === email) || auth.isOwner(email))) throw new Error('That person is no longer listed.');
-      const nm = String(p.name || '').replace(/\s+/g, ' ').trim();
-      if (nm && nm !== auth.nameOf(email)) auth.setName(email, nm);
-      /* b515: a field not sent stays as it is (merging a saved contact sends only the missing WhatsApp number). */
-      const was = auth.contactOf(email), w = p.phone === undefined ? was.whatsapp : String(p.phone || '').trim(), m = p.mail === undefined ? was.email : String(p.mail || '').trim().toLowerCase();
-      if (w !== was.whatsapp || m !== was.email) auth.setPref(email, 'contact', (w || m) ? { whatsapp: w, email: m } : null);
+      setDetails(email, p);
+    }
+    /* b567 (Gita, 23 Dec 8:36 PM IST: "I need to be able delete roles for people in app access. I need to be able to edit
+       the roles/locations I've given. New Rule: When I ask for an edit function, it means I need to be able to edit
+       everything."): App Access › ✎ saves a person's details and roles together, as one change and one ↶. roles: the
+       ones changed ({id, role, placeId, practiceOnly}) and new ones (no id); removed: the ids deleted. A role is
+       changed by whoever may remove it and may give the new one. Everything is checked before anything is written. */
+    if (action === 'peopleEdit') {
+      const email = String(p.email || '').toLowerCase(), had = auth.allGrantsAny().filter(g => g.email === email);
+      if (!email || !(had.length || auth.isOwner(email))) throw new Error('That person is no longer listed.');
+      const details = ['name', 'phone', 'mail'].some(k => p[k] !== undefined);
+      if (details && !dev) throw new Error('Only App Developers can edit people\u2019s details.');
+      const mine1 = id => {
+        const g = had.find(x => x.id === String(id));
+        if (!g) throw new Error('One of those roles has changed since. Close this and open it again.');
+        if (g.role === 'AD' && !dev) throw new Error('Only an App Developer can change App Developer.');
+        if (!people.mayRemove(P, mine, owner, me, g)) throw new Error(email === me ? 'You cannot change your own role. Ask someone above you.' : 'You cannot change that role.');
+        return g;
+      };
+      const gone = (Array.isArray(p.removed) ? p.removed : []).slice(0, 50).map(mine1).map(g => g.id);
+      const sets = (Array.isArray(p.roles) ? p.roles : []).slice(0, 50).map(x => {
+        const g = x.id ? mine1(x.id) : null, role = String(x.role || ''), kind = (people.ROLES[role] || {}).kind;
+        const placeId = kind === 'all' ? '' : String(x.placeId || '');
+        if (kind && kind !== 'all' && !placeId) throw new Error('Choose where for each role.');
+        if (!(g && g.role === role && g.placeId === placeId)) {      // only the Training only mark changed: its place may since have closed
+          if (!people.mayGive(P, mine, owner, role, placeId)) throw new Error('You cannot give that role there.');
+          if (role === 'AD' && !dev) throw new Error('Only an App Developer can give App Developer.');
+          if (role === 'RS' && !regSellOk(me)) throw new Error('The Regional Seller role is in the practice app for now.');
+          if (kind !== 'all' && !people.activeState(P, { role, placeId }).active) throw new Error('That place is closed, so a role there would do nothing.');
+        }
+        if ((role === 'U' || role === 'AD') && auth.isOwner(email)) throw new Error('They already have that role there.');
+        return { id: g ? g.id : '', role, placeId, practiceOnly: !!x.practiceOnly };
+      });
+      const after = had.filter(g => gone.indexOf(g.id) < 0 && !sets.some(x => x.id === g.id)).concat(sets), seen = {};
+      after.forEach(g => { const k = [g.role, g.placeId, !!g.practiceOnly].join('|'); if (seen[k]) throw new Error('They would have the same role in the same place twice.'); seen[k] = 1; });
+      if (details) setDetails(email, p);
+      // Deleted ones last, so a person is signed out only when nothing usable is left.
+      sets.filter(x => !x.id).forEach(x => auth.addGrant(me, email, '', x.role, x.placeId, x.practiceOnly));
+      sets.filter(x => x.id).forEach(x => auth.editGrant(x.id, x.role, x.placeId, x.practiceOnly));
+      gone.forEach(id => auth.removeGrant(id));
+      if (sets.length || gone.length) kv.setProp('shareDirty', '1');
     }
     if (action === 'peopleDecline') {
       if (!people.givesAny(P, mine, owner)) throw new Error('You cannot answer sign-in requests.');
@@ -1332,8 +1378,9 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       const row = list.find(x => x.email === o);
       row.owner = true;
     });
-    // b513: App Developers in practice see each person's contact details, to edit them.
-    if (practice && dev) list.forEach(x => { const c = auth.contactOf(x.email); x.phone = c.whatsapp; x.mail = c.email; });
+    /* b513: App Developers see each person's contact details, to edit them. b567: on live too. ✎ has been live since
+       b515 but this was not, so it opened with those boxes empty, and saving emptied what the person had. */
+    if (dev) list.forEach(x => { const c = auth.contactOf(x.email); x.phone = c.whatsapp; x.mail = c.email; });
     return { me: meInfo(me), people: list, nameEdit: dev,
       requests: people.givesAny(P, mine, owner) ? auth.requests() : [],
       choices: people.giveChoices(P, mine, owner).filter(c => (c.role !== 'AD' || dev) && (c.role !== 'RS' || regSellOk(me))) };

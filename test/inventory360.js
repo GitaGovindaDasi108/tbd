@@ -57,6 +57,8 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   const gift = await I({ action: 'reconFix', season: SA, location: 'ev_mb', id: 'Rpay0000001', fix: { type: 'note', text: 'x' } });
   t.push(['…but cannot answer a money gap', !gift.ok]);
   const note = await I({ action: 'reconNote', season: SA, location: 'ev_mb', text: 'box 3 was wet' });
+  const flg = await I({ action: 'reconNote', season: SA, location: 'ev_mb', flag: true });
+  t.push(['b566: Inventory may not flag a reconciliation (' + flg.error + ')', !flg.ok && /do not flag/.test(flg.error || '')]);
   const st3 = (await I({ action: 'getState', season: SA })).state || {};
   t.push(['b363: writes in the Reconcile notes, and sees them', note.ok && (st3.recon || []).some(r => r.kind === 'note' && r.note === 'box 3 was wet')]);
   const xf = await I({ action: 'transferMulti', season: SA, moves: [{ from: 'wh_md', to: 'wh_ch', bookId: 'sr_en', qty: 1 }] });

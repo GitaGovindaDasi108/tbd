@@ -3624,6 +3624,14 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
 .ppl-potick{margin:2px 0 10px}
 .ppl-x{border:0;background:none;color:var(--clay);cursor:pointer;font-size:13px;padding:0 4px}
 .ppl-more{align-self:flex-start;margin-top:2px}
+.ppl-acts{display:inline-flex;gap:6px;margin-left:auto}   /* b567 */
+.ppl-ed{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:0 0 8px;background:#fff}
+.ppl-ed .field{margin-bottom:6px}
+.ppl-ed.gone{opacity:.75}
+.ppl-ed .row2{grid-template-columns:minmax(0,1fr);flex-direction:column;gap:0}   /* whole role and place names */
+.ppl-loc{font-size:12.5px;font-weight:700;color:var(--plum);margin:12px 0 5px;overflow-wrap:anywhere}
+.cash-sub + .ppl-loc{margin-top:2px}
+.ppl-edb{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .ppl-form{display:flex;flex-direction:column;gap:6px}
 .ppl-pick{display:flex;gap:8px;align-items:center;padding:6px 0;font-size:13.5px;cursor:pointer}
 .ppl-link{display:flex;gap:6px;margin-top:8px}
@@ -3652,7 +3660,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b565</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b567</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -6229,29 +6237,86 @@ let PEOPLE = null;
    practice."): People › ✎ beside a name opens their app details: the name everyone sees, their WhatsApp number and
    their email for messages (what their own Profile holds). App Developers, practice. One person's changes only;
    ↶ takes them back. */
+/* b567 (Gita, 23 Dec 8:36 PM IST: "I need to be able delete roles for people in app access. I need to be able to edit the
+   roles/locations I've given. New Rule: When I ask for an edit function, it means I need to be able to edit
+   everything."): the same window holds every role too: change its role, place or Training only mark, delete it, or add
+   one. Nothing is saved until Save, which sends one change (one ↶). Roles you may not change are shown, not editable. */
+const pplCanEdit = p => (p.grants||[]).some(g=>g.removable);
 function pplDetailsEdit(b){
-  const d = b.dataset, ov = document.createElement('div'); ov.className = 'overlay show sure-ov';
+  const p = ((PEOPLE||{}).people||[]).find(x=>x.email===b.dataset.email); if(!p) return;
+  const L = PEOPLE, dev = NAME_EDIT_ON && L.nameEdit, choices = L.choices||[], gives = choices.length > 0;
+  const d = {name:p.name||'', phone:p.phone||'', mail:p.mail||''};
+  const rows = (p.grants||[]).slice().sort(pplRoleSort).map(g=>({g, id:g.id, role:g.role, placeId:g.placeId||'', po:!!g.practiceOnly, gone:false}));
+  const ov = document.createElement('div'); ov.className = 'overlay show sure-ov';
   ov.innerHTML = `<div class="modal" role="dialog">${mHead('App details')}<div class="m-body">
-      <div class="hint">${esc(d.email)} · what everyone sees for this person in the app, and where messages reach them.</div>
-      <div class="field"><label>Name</label><input type="text" data-pde="name" maxlength="40" value="${esc(d.name||'')}"></div>
-      <div class="row2"><div class="field"><label>WhatsApp Number</label><input type="tel" data-pde="phone" maxlength="40" placeholder="+91 98765 43210" value="${esc(d.phone||'')}"></div>
-        <div class="field"><label>Email for Messages</label><input type="email" data-pde="mail" maxlength="120" placeholder="${esc(d.email)}" value="${esc(d.mail||'')}"></div></div>
+      <div class="hint">${esc(p.email)}${dev ? ' · what everyone sees for this person in the app, and where messages reach them.' : ''}</div>
+      ${dev ? `<div class="field"><label>Name</label><input type="text" data-pde="name" maxlength="40" value="${esc(d.name)}"></div>
+      <div class="row2"><div class="field"><label>WhatsApp Number</label><input type="tel" data-pde="phone" maxlength="40" placeholder="+91 98765 43210" value="${esc(d.phone)}"></div>
+        <div class="field"><label>Email for Messages</label><input type="email" data-pde="mail" maxlength="120" placeholder="${esc(p.email)}" value="${esc(d.mail)}"></div></div>` : `<div class="cta-nm">${esc(p.name||p.email)}</div>`}
+      <div class="cash-sub">Roles</div><div data-pdroles></div>
+      ${gives ? '<button type="button" class="btn btn-ghost btn-sm" data-pdgo="add">＋ Add a role</button>' : ''}
       <div class="err" data-pdeerr></div></div>
-    <div class="m-foot"><button class="btn btn-ghost" data-pdego="0">Cancel</button><button class="btn btn-primary" data-pdego="1">Save</button></div></div>`;
-  const x = ov.querySelector('h3 .x'); if(x){ x.removeAttribute('onclick'); x.dataset.pdego = '0'; }
+    <div class="m-foot"><button class="btn btn-ghost" data-pdgo="0">Cancel</button><button class="btn btn-primary" data-pdgo="1">Save</button></div></div>`;
+  const x = ov.querySelector('h3 .x'); if(x){ x.removeAttribute('onclick'); x.dataset.pdgo = '0'; }
   document.body.appendChild(ov);
-  ov.addEventListener('click', e=>{
-    const g = e.target.closest('[data-pdego]'); if(!g) return;
-    if(g.dataset.pdego!=='1'){ ov.remove(); return; }
-    const v = k => ov.querySelector(`[data-pde="${k}"]`).value.replace(/\s+/g,' ').trim();
-    const name = v('name'), phone = v('phone'), mail = v('mail').toLowerCase();
-    const err = m => { ov.querySelector('[data-pdeerr]').textContent = m; };
-    if(!name) return err('Give them a name.');
-    if(phone && phone.replace(/\D/g,'').length < 7) return err('That WhatsApp number looks too short. Include the country code, e.g. +91.');
-    if(mail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) return err('That email address does not look right.');
-    if(name===(d.name||'') && phone===(d.phone||'') && mail===(d.mail||'')){ ov.remove(); return; }
-    ov.remove(); PDIR_AT = 0;
-    peopleDo({action:'peopleSetDetails', email:d.email, name, phone, mail}, 'Details saved');
+  const err = m => { ov.querySelector('[data-pdeerr]').textContent = m; if(m) ov.querySelector('[data-pdeerr]').scrollIntoView({block:'nearest'}); };
+  // The roles you may give, and this one's own when it is not among them; its own place too, when that has closed.
+  const rolesOf = r => choices.some(c=>c.role===r.g?.role) || !r.g ? choices : choices.concat([{role:r.g.role, name:r.g.roleName, places:[]}]);
+  const placesOf = r => { const c = choices.find(c=>c.role===r.role), list = c ? c.places.slice() : [];
+    if(r.g && r.role===r.g.role && !list.some(q=>q.id===(r.g.placeId||''))) list.unshift({id:r.g.placeId||'', label:r.g.place});
+    return list; };
+  const draw = () => {
+    ov.querySelector('[data-pdroles]').innerHTML = rows.length ? rows.map((r, i)=>{
+      if(r.g && !r.g.removable) return `<div class="ppl-ed"><div class="ppl-role">${grantLine(r.g)}</div><div class="hint">${p.email===ME.email ? 'You cannot change your own role.' : 'You cannot change this role.'}</div></div>`;
+      if(r.gone) return `<div class="ppl-ed gone"><div class="ppl-role"><s>${esc(r.g.roleName)} · ${esc(r.g.place)}</s></div><div class="ppl-edb"><span class="hint">Deleted when you save.</span><button type="button" class="btn btn-ghost btn-xs" data-pdgo="keep" data-i="${i}">Keep it</button></div></div>`;
+      return `<div class="ppl-ed"><div class="row2"><div class="field"><label>Role</label>${comboHTML('pdR'+i, '', 'Search roles')}</div>
+          <div class="field"><label>Where</label>${comboHTML('pdW'+i, '', 'Search places')}</div></div>
+        <div class="ppl-edb">${PRACTICE && !PO_TICK_PRACTICE_ON ? '<span></span>' : `<label class="ch-tick"><input type="checkbox" data-pdpo="${i}"${r.po ? ' checked' : ''}> <span>Training only</span></label>`}
+          <button type="button" class="btn btn-danger btn-xs" data-pdgo="del" data-i="${i}">Delete</button></div></div>`; }).join('')
+      : '<div class="cash-empty">No roles.</div>';
+    rows.forEach((r, i)=>{
+      if(!ov.querySelector('#pdR'+i)) return;
+      const where = () => {
+        const old = ov.querySelector('#pdW'+i), f = old.parentElement; old.remove(); f.insertAdjacentHTML('beforeend', comboHTML('pdW'+i, '', 'Search places'));
+        const list = placesOf(r);
+        if(!list.some(q=>q.id===r.placeId)) r.placeId = list.length===1 ? list[0].id : null;
+        comboBind('pdW'+i, list.map(q=>({v:q.id, l:q.label})), r.placeId, v=>{ r.placeId = v; err(''); });
+        const w = ov.querySelector('#pdW'+i); w._set(r.placeId); w.querySelector('.pp-in').disabled = list.length===1 && !list[0].id;
+      };
+      comboBind('pdR'+i, roleItems(rolesOf(r)), r.role, v=>{ if(v===r.role) return; r.role = v; err(''); where(); });
+      ov.querySelector('#pdR'+i)._set(r.role);
+      where();
+    });
+  };
+  draw();
+  ov.addEventListener('change', e=>{ const t = e.target.closest('[data-pdpo]'); if(t) rows[+t.dataset.pdpo].po = t.checked; });
+  ov.addEventListener('click', async e=>{
+    const g = e.target.closest('[data-pdgo]'); if(!g) return;
+    const k = g.dataset.pdgo, i = +g.dataset.i;
+    if(k==='0'){ ov.remove(); return; }
+    if(k==='add'){ rows.push({g:null, role:choices[choices.length-1].role, placeId:null, po:false}); draw(); ov.querySelector('[data-pdroles]').lastElementChild.scrollIntoView({block:'nearest'}); return; }
+    if(k==='del'){ if(rows[i].g) rows[i].gone = true; else rows.splice(i, 1); err(''); draw(); return; }
+    if(k==='keep'){ rows[i].gone = false; draw(); return; }
+    const out = {action:'peopleEdit', email:p.email};
+    if(dev){
+      const v = q => ov.querySelector(`[data-pde="${q}"]`).value.replace(/\s+/g,' ').trim();
+      const name = v('name'), phone = v('phone'), mail = v('mail').toLowerCase();
+      if(!name) return err('Give them a name.');
+      if(phone && phone.replace(/\D/g,'').length < 7) return err('That WhatsApp number looks too short. Include the country code, e.g. +91.');
+      if(mail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) return err('That email address does not look right.');
+      if(name!==d.name) out.name = name; if(phone!==d.phone) out.phone = phone; if(mail!==d.mail) out.mail = mail;
+    }
+    const live = rows.filter(r=>!r.gone);
+    if(live.some(r=>r.placeId===null)) return err('Choose where for each role.');
+    if(new Set(live.map(r=>[r.role, r.placeId, r.po].join('|'))).size < live.length) return err('They would have the same role in the same place twice.');
+    const removed = rows.filter(r=>r.gone).map(r=>r.id);
+    const roles = live.filter(r=>!r.g || r.role!==r.g.role || r.placeId!==(r.g.placeId||'') || r.po!==!!r.g.practiceOnly).map(r=>({id:r.id||'', role:r.role, placeId:r.placeId, practiceOnly:r.po}));
+    if(removed.length) out.removed = removed; if(roles.length) out.roles = roles;
+    if(Object.keys(out).length===2){ ov.remove(); return; }
+    if(!live.length && removed.length && !p.owner && !(await askSure('Delete every role of ' + (p.name||p.email) + '? They are signed out at once and leave this list.', 'Delete'))) return;
+    const go = ov.querySelector('[data-pdgo="1"]'); go.disabled = true;
+    try{ const r = await post(out); ov.remove(); PDIR_AT = 0; drawPeople(r.result, false); toast('Saved'); }
+    catch(ex){ go.disabled = false; err(ex.message); }
   });
 }
 /* b514 (Gita, 20 Dec, Build Notes: "In the app permissions section, needs to be more compact - just name, role and edit
@@ -6261,20 +6326,46 @@ function pplDetailsEdit(b){
    ✎ Edit and ＋ Assign another role. Practice first. */
 const PPL_COMPACT_ON = true;   // b515: live (Gita, 20 Dec 10:53 PM IST)
 const PPL_OPEN = new Set();
-function pplCompactHTML(p, L, gives, who){
-  const open = PPL_OPEN.has(p.email), edit = NAME_EDIT_ON && L.nameEdit;
-  const roles = [...new Set((p.grants||[]).map(g=>g.roleName).filter(Boolean))];
-  const role = p.owner && !roles.length ? 'App Developer' : roles.length ? roles[0] + (roles.length > 1 ? ' +' + (roles.length - 1) : '') : '';
+/* b567 (Gita, 23 Dec 8:40 PM IST: "please organize roles by location, then by role"): a heading for each location
+   (everywhere first, then season › region › event), its people under it by role, highest first, then by name. Someone
+   with roles in two places is under both; opening either shows everything they have. */
+const pplPath = g => g && g.place && g.place!=='Everywhere' ? String(g.place).split(' · ').reverse() : [];
+function pplRoleSort(a, b){
+  const A = pplPath(a), B = pplPath(b);
+  for(let i = 0; i < Math.max(A.length, B.length); i++){
+    if(A[i]===undefined) return -1; if(B[i]===undefined) return 1;
+    const c = A[i].localeCompare(B[i], undefined, {numeric:true}); if(c) return c;
+  }
+  return String(a.placeId||'').localeCompare(String(b.placeId||'')) || roleRank(a.role) - roleRank(b.role);
+}
+function pplByPlace(people, draw){
+  const rows = [];
+  people.forEach(p=>{
+    const gs = (p.grants||[]);
+    if(p.owner && !gs.some(g=>!pplPath(g).length)) rows.push({p, g:{id:'own', role:'AD', roleName:'App Developer', place:'Everywhere', placeId:''}});
+    gs.forEach(g=>rows.push({p, g}));
+    if(!p.owner && !gs.length) rows.push({p, g:{id:'none', role:'', roleName:'', place:'Everywhere', placeId:''}});
+  });
+  rows.sort((a, b)=>pplRoleSort(a.g, b.g) || String(a.p.name||a.p.email).localeCompare(String(b.p.name||b.p.email)));
+  let at = null;
+  return rows.map(({p, g})=>{
+    const k = (g.place||'') + '|' + (g.placeId||''), head = k===at ? '' : `<div class="ppl-loc">${esc(pplPath(g).join(' › ') || 'Everywhere')}</div>`;
+    at = k; return head + draw(p, g);
+  }).join('');
+}
+function pplCompactHTML(p, L, gives, who, at){
+  const key = p.email + '|' + at.id, open = PPL_OPEN.has(key), edit = (NAME_EDIT_ON && L.nameEdit) || pplCanEdit(p);
+  const role = at.roleName || '';
   const D = `data-email="${esc(p.email)}" data-name="${esc(p.name||'')}" data-phone="${esc(p.phone||'')}" data-mail="${esc(p.mail||'')}"`;
   return `<div class="cta-item ppl-c${open ? ' open' : ''}"><div class="ppl-line">
-      <button type="button" class="cta-line" data-ppl="open" data-email="${esc(p.email)}" aria-expanded="${open}"><span class="cta-tw">${open ? '▾' : '▸'}</span><span class="cta-nm">${esc(p.name || p.email)}</span>${BN4_ON && (p.grants||[]).some(g=>g.practiceOnly) ? '<span class="ppl-tag ppl-po ppl-trn" title="Has a Training only role">🎓 Training</span>' : ''}<span class="ppl-rl">${esc(role)}</span></button>
-      ${edit ? `<button type="button" class="cash-mini ppl-pen" data-ppl="rename" ${D} title="Edit this person’s name, WhatsApp number and email">✎</button>` : ''}</div>
+      <button type="button" class="cta-line" data-ppl="open" data-email="${esc(p.email)}" data-key="${esc(key)}" aria-expanded="${open}"><span class="cta-tw">${open ? '▾' : '▸'}</span><span class="cta-nm">${esc(p.name || p.email)}</span>${BN4_ON && at.practiceOnly ? '<span class="ppl-tag ppl-po ppl-trn" title="Has a Training only role">🎓 Training</span>' : ''}<span class="ppl-rl">${esc(role)}</span></button>
+      ${edit ? `<button type="button" class="cash-mini ppl-pen" data-ppl="rename" ${D} title="Edit this person’s details and roles">✎</button>` : ''}</div>
     <div class="cta-det"${open ? '' : ' hidden'}>
       <div class="ppl-info"><span>${esc(p.mail || p.email)}</span><span>${p.phone ? esc(p.phone) : 'No WhatsApp number'}</span>${p.owner ? '<span class="ppl-tag">App Developer · permanent</span>' : ''}${p.email===ME.email ? '<span class="ppl-tag">you</span>' : ''}</div>
-      <div class="ppl-roles">${(p.grants||[]).map(g=>`<div class="ppl-role${g.active&&g.usable?'':' off'}">${grantLine(g)}
+      <div class="ppl-roles">${(p.grants||[]).slice().sort(pplRoleSort).map(g=>`<div class="ppl-role${g.active&&g.usable?'':' off'}">${grantLine(g)}
           ${grantStatus(g)?`<span class="muted-note">— ${esc(grantStatus(g))}</span>`:''}
           ${g.realable?`<button class="btn btn-ghost btn-xs ppl-real" data-ppl="real" data-id="${esc(g.id)}" data-what="${esc(g.roleName+' · '+g.place)}" data-email="${esc(p.name||p.email)}" title="Make this a real role: they can then use the real app">Let into the real app</button>`:''}
-          ${g.removable?`<button class="ppl-x" data-ppl="remove" data-id="${esc(g.id)}" data-what="${esc(g.roleName+' · '+g.place)}" data-email="${esc(p.email)}" title="Remove this role">✕</button>`:''}</div>`).join('')}</div>
+          ${g.removable?`<span class="ppl-acts"><button type="button" class="btn btn-ghost btn-xs" data-ppl="rename" ${D}>Edit</button><button type="button" class="btn btn-danger btn-xs" data-ppl="remove" data-id="${esc(g.id)}" data-what="${esc(g.roleName+' · '+g.place)}" data-email="${esc(p.name||p.email)}">Delete</button></span>`:''}</div>`).join('')}</div>
       ${edit || gives ? `<div class="nt-acts">${edit ? `<button type="button" class="btn btn-ghost btn-xs" data-ppl="rename" ${D}>✎ Edit</button>` : ''}${gives ? `<button type="button" class="btn btn-ghost btn-xs" data-ppl="give" data-email="${esc(p.email)}" data-name="${esc(p.name)}">＋ Assign another role</button>` : ''}</div>` : ''}
     </div></div>`;
 }
@@ -6305,7 +6396,7 @@ function drawPeople(L, keepForm){
          that a batch has gone through the training, they are ready to be let into the real app." */
       return n ? `<div class="ppl-realall"><span class="hint">${n} 🎓 Training only role${n===1?'':'s'}. Once the training is done:</span>
         <button type="button" class="btn btn-primary btn-sm" data-ppl="realall">Let ${n===1?'it':'all '+n} into the real app</button></div>` : ''; })()}
-    ${(L.people||[]).length && PPL_COMPACT_ON ? L.people.map(p=>pplCompactHTML(p, L, gives, who)).join('') : (L.people||[]).length ? L.people.map(p=>`<div class="ppl-person">
+    ${(L.people||[]).length && PPL_COMPACT_ON ? pplByPlace(L.people, (p, g)=>pplCompactHTML(p, L, gives, who, g)) : (L.people||[]).length ? L.people.map(p=>`<div class="ppl-person">
         <div class="adm-who">${who(p.name, p.email)}${NAME_EDIT_ON && L.nameEdit?`<button type="button" class="cash-mini ppl-rename" data-ppl="rename" data-email="${esc(p.email)}" data-name="${esc(p.name||'')}" data-phone="${esc(p.phone||'')}" data-mail="${esc(p.mail||'')}" title="Edit this person’s name, WhatsApp number and email">✎</button>`:''}${p.owner?' <span class="ppl-tag">App Developer · permanent</span>':''}${p.email===ME.email?' <span class="ppl-tag">you</span>':''}</div>
         <div class="ppl-roles">${p.grants.map(g=>`<div class="ppl-role${g.active&&g.usable?'':' off'}">${grantLine(g)}
             ${grantStatus(g)?`<span class="muted-note">— ${esc(grantStatus(g))}</span>`:''}
@@ -6364,13 +6455,13 @@ function drawPeople(L, keepForm){
     if(k==='open'){ const it = b.closest('.ppl-c'), det = it && it.querySelector('.cta-det'); if(!det) return;
       const open = det.hidden; det.hidden = !open; it.classList.toggle('open', open); b.setAttribute('aria-expanded', String(open));
       const tw = b.querySelector('.cta-tw'); if(tw) tw.textContent = open ? '▾' : '▸';
-      open ? PPL_OPEN.add(b.dataset.email) : PPL_OPEN.delete(b.dataset.email); }
+      open ? PPL_OPEN.add(b.dataset.key) : PPL_OPEN.delete(b.dataset.key); }
     if(k==='real') askSure('Let ' + b.dataset.email + ' into the real app as “' + b.dataset.what + '”? The role stops being Training only.', 'Let in')
       .then(ok=>{ if(ok) peopleDo({action:'peopleMakeReal', id:b.dataset.id}, 'Now a real role'); });
     if(k==='realall') askSure('Let every Training only role listed here into the real app? Each becomes a real role, at the same place.', 'Let them in')
       .then(ok=>{ if(ok) peopleDo({action:'peopleMakeReal', all:true}, 'Let into the real app'); });
-    if(k==='remove' && confirm('Remove “' + b.dataset.what + '” from ' + b.dataset.email + '?\n\nIf it is their last role, they are signed out at once.'))
-      peopleDo({action:'peopleRemove', id:b.dataset.id}, 'Role removed');
+    if(k==='remove') askSure('Delete “' + b.dataset.what + '” from ' + b.dataset.email + '?', 'Delete', '', 'If it is their last role, they are signed out at once.')
+      .then(ok=>{ if(ok) peopleDo({action:'peopleRemove', id:b.dataset.id}, 'Role deleted'); });
   }));
   const lg = $('#pplLinkGo');
   if(lg) lg.addEventListener('click', ()=>emergencyLink(false));
@@ -8544,6 +8635,27 @@ function poItemHTML(x){
       <span class="po-btns">${owed>0 ? `<button class="btn btn-ghost btn-sm" data-act="popaid" data-id="${esc(x.id)}">Mark paid</button>` : ''}${toGive>0 ? `<button class="btn btn-primary btn-sm" data-act="pohand" data-id="${esc(x.id)}">Hand over</button>` : ''}</span>
     </div></div>`;
 }
+/* b566 (Gita, 23 Dec 3:36 PM IST: "Sales people in book tour need to be able to see the spreadsheet pre-orders so that
+   they can deliver them"): the sheet's pre-orders belong to their city's warehouse, and a seller is sent only their own
+   events' sales, so since b469 took the separate list away sellers saw none of them. Every event of the season now
+   lists the open ones in its ordinary To Do, with their city. Someone who is sent the sale itself (the leads) gets that
+   sale; for everyone else a row (_sheet) is made from the season's list, and its buttons go to poMarkPaid / poHandOver. */
+const PO_EVENT_ON = true;
+const sheetPoRow = id => (STATE.sales||[]).some(s=>s.saleId===id) ? null : poItems().find(x=>x.ids.includes(id)) || null;
+function sheetPosHere(){
+  if(!PO_EVENT_ON || !STATE || CUR_LEVEL!=='event' || invOnly() || isWarehouseLoc(CUR_LOC) || closureOf(CUR_LOC)) return [];
+  const real = {}; (STATE.sales||[]).forEach(s=>{ if(isSheetPo(s)) real[s.saleId] = s; });
+  const out = [];
+  poItems().filter(poOpen).forEach(x=>x.ids.forEach((id, i)=>{
+    if(real[id]){ if(real[id].location!==CUR_LOC) out.push(real[id]); return; }
+    const given = i < x.handed, paid = i < x.paid;
+    out.push({_sheet:true, _poCity:x.city, saleId:id, bundle:x.bundle, ts:x.ts, location:x.loc, bookId:x.bookId, qty:1,
+      type: given ? 'SALE' : 'PREORDER', delivered:given, pending:!paid, paid,
+      p1type: paid ? 'Unknown' : PENDING_TYPE, p1cur:x.cur, p1amt: x.qty ? x.amt / x.qty : 0,
+      name:x.name, phone:x.phone==='Unknown' ? '' : x.phone, comments:x.comments, soldBy:'Pre-order sheet'});
+  }));
+  return out;
+}
 /** Draws the list; returns how many pre-orders there are (0 hides the section). */
 function renderPoSheet(){
   const panel = $('#poSheetPanel'); if(!panel) return 0;
@@ -8918,6 +9030,8 @@ function stockReqModal(opts){
   });
 }
 function poReqStock(id, bundle){
+  const sp = sheetPoRow(id);   // b566: asked for by the event that will hand it over
+  if(sp){ stockReqModal({loc:CUR_LOC, items:{[sp.bookId]: sp.qty - sp.handed}, toLL:true, note:'For a pre-order' + (sp.name ? ' (' + sp.name + ')' : '')}); return; }
   const ms = bundle ? (STATE.sales||[]).filter(s=>s.bundle===bundle && s.type==='PREORDER' && !s.delivered)
                     : [(STATE.sales||[]).find(s=>s.saleId===id)].filter(Boolean);
   if(!ms.length) return;
@@ -12497,7 +12611,7 @@ function logItemHTML(x, opts){
   const ctx = opts.context || 'log';
   const bits=[];
   // b469 (Gita, 18 Dec): a spreadsheet pre-order shows its city (its region) as a bubble on the first line.
-  const poCity = PO_PLAIN_ON && isSheetPo(x) ? (anyRegionName(regionOfLoc(x.location)) || locName(x.location)) : '';
+  const poCity = PO_PLAIN_ON && isSheetPo(x) ? (x._poCity || anyRegionName(regionOfLoc(x.location)) || locName(x.location)) : '';
   if(poCity) bits.push(`<span class="badge po-loc">${esc(poCity)}</span>`);
   if(ctx==='pre'){
     if(!poCity && ((CUR_LEVEL==='season') || (isWarehouseLoc(CUR_LOC) && x.location!==CUR_LOC))) bits.push(esc(locNameFull(x.location)));
@@ -12527,7 +12641,7 @@ function logItemHTML(x, opts){
      multi-book transaction, as for one book. */
   const digital = x._bundle ? (x._members||[]).some(digitalSale) : digitalSale(x);
   // Sales and donations alike: a transfer lands as dollars, minus fees, either way.
-  const usdBtn = (digital && !hideMoney() && !pendingFlag(x))
+  const usdBtn = (digital && !x._sheet && !hideMoney() && !pendingFlag(x))
     ? `<button class="btn btn-ghost btn-xs usd-btn" data-act="usdactual" ${x._bundle
         ? `data-bundle="${esc(x.bundle||(x._members[0]||{}).bundle||'')}"` : `data-id="${esc(x.saleId)}"`}
         title="Enter the dollars that actually arrived">$ Received</button>` : '';
@@ -12560,19 +12674,19 @@ function logItemHTML(x, opts){
     if(x.name) det.push(['Name', esc(x.name)]);
     if(x.phone) det.push(['Phone', waLink(x.phone)]);
   }
-  if(!isDon && !partial) det.push(['Paid with', esc(payLabel(x))]);
+  if(!isDon && !partial && !x._sheet) det.push(['Paid with', esc(payLabel(x))]);
   /* Money that arrives already converted — a transfer, a card settlement — lands
      as dollars, minus fees. Entering what actually arrived keeps the tour's
      dollar figure honest while the sale itself still counts in the currency it
      was made in. */
-  if(!x._bundle && !(STATE && STATE.drOff) && (digitalSale(x) || hasUsdActual(x))){
+  if(!x._bundle && !x._sheet && !(STATE && STATE.drOff) && (digitalSale(x) || hasUsdActual(x))){
     det.push(['Dollars received',
       hasUsdActual(x)
         ? `$${usd2(Number(x.usdActual))} <button class="btn btn-ghost btn-sm" data-act="usdactual" data-id="${esc(x.saleId)}">Change</button>`
         : `<button class="btn btn-ghost btn-sm" data-act="usdactual" data-id="${esc(x.saleId)}">Enter what arrived</button>`]);
   }
   // A multi-book transaction: one figure for the whole of it, as for one book.
-  if(x._bundle && !(STATE && STATE.drOff) && (x._members||[]).some(m=>digitalSale(m) || hasUsdActual(m))){
+  if(x._bundle && !x._sheet && !(STATE && STATE.drOff) && (x._members||[]).some(m=>digitalSale(m) || hasUsdActual(m))){
     const had = x._members.filter(hasUsdActual);
     det.push(['Dollars received',
       had.length
@@ -12584,7 +12698,8 @@ function logItemHTML(x, opts){
     det.push([showOwed?'Sale total':'Still to collect',
       showOwed ? esc(totalLabel(x)) : `<span class="li-owed">${owedLabel}</span>`]);
   }
-  if(awaiting){
+  if(awaiting && x._sheet) det.push(['Copies in ' + esc(locName(CUR_LOC)), String(invQty(CUR_LOC, x.bookId))]);
+  else if(awaiting){
     // Its own region's warehouse — not whichever region used to be the default.
     const wh=homeWarehouse(x.location);
     if(wh){
@@ -12594,7 +12709,7 @@ function logItemHTML(x, opts){
     }
   }
   if(x.comments) det.push(['Notes', esc(x.comments)]);
-  det.push(['Sold at', esc(locNameFull(x.location))]);
+  det.push(['Sold at', esc(x._sheet ? x._poCity : locNameFull(x.location))]);
   if(conOwner) det.push(['Belongs to', esc(conOwner.name) + ' (consignment)']);
   if(x.soldBy) det.push(['Recorded by', esc(x.soldBy)]);
   // Someone else changed it (b258): a note only, the sale stays the seller's.
@@ -12614,7 +12729,7 @@ function logItemHTML(x, opts){
   // What the book cost and what it made (b320, practice, Finance only).
   bcDetail(x, isDon).forEach(d=>det.push(d));
   // A receipt for this sale (b393, practice).
-  if(RCPT_ON && (x._bundle ? (x._members||[]).some(rcptSale) : rcptSale(x)))
+  if(RCPT_ON && !x._sheet && (x._bundle ? (x._members||[]).some(rcptSale) : rcptSale(x)))
     det.push(['Receipt', `<button class="btn btn-ghost btn-sm" data-act="receipt" ${x._bundle ? `data-bundle="${esc(x.bundle||(x._members[0]||{}).bundle||'')}"` : `data-id="${esc(x.saleId)}"`}>🧾 Issue Receipt</button>`]);
 
   const bAttr = x._bundle ? ` data-bundle="${x.bundle}"` : '';
@@ -12636,10 +12751,10 @@ function logItemHTML(x, opts){
         ${awaiting?`<button class="btn btn-green btn-xs" data-act="deliver" ${idAttr}>Deliver</button>`:''}
         ${awaiting && STOCKREQ_PO_ON ?`<button class="btn btn-ghost btn-xs" data-act="poreqstock" ${idAttr}>Request Stock</button>`:''}
         ${usdBtn}
-        ${!saleIsMine(x) ? '' : x._bundle
+        ${!saleIsMine(x) || x._sheet ? '' : x._bundle
           ? `<button class="btn btn-ghost btn-xs" data-act="editbundle" data-bundle="${x.bundle}">Edit</button>`
           : `<button class="btn btn-ghost btn-xs" data-act="editsale" data-id="${x.saleId}">Edit</button>`}
-        ${saleIsMine(x) ? `<button class="btn btn-danger btn-xs" data-act="delsale" ${idAttr}>Delete</button>` : ''}
+        ${saleIsMine(x) && !x._sheet ? `<button class="btn btn-danger btn-xs" data-act="delsale" ${idAttr}>Delete</button>` : ''}
       </span>
     </div>
     ${needsRow2?`<div class="li-row2">${r2.join('')}</div>`:''}
@@ -13396,7 +13511,7 @@ function renderLog(){
 }
 
 function renderBottom(){
-  const s=scopedSales();
+  const s=scopedSales().concat(sheetPosHere());
   const g=groupBundles(s);
   // A mixed bundle is a SALE with copies still to deliver, so include it here too.
   const owed=g.filter(x=>(x.type==='PREORDER'&&!x.delivered)||(x._bundle&&x._preCount>0)).sort((a,b)=>new Date(b.ts)-new Date(a.ts));
@@ -13830,7 +13945,7 @@ function todoReport(){
         ? newestFirst(all.counts).map(m=>`${locName(m.location)} · ${(bookById(m.bookId)||{}).name||m.bookId}: expected ${m.expected}, counted ${m.counted} (${m.counted>m.expected?'+':''}${m.counted-m.expected})`).join('\n')
         : k==='mine' ? all.mine.map(x=>'• ' + x.subj + (x.desc ? '\n  ' + x.desc.trim().replace(/\n/g, '\n  ') : '')).join('\n')
         : k==='pexp' ? newestFirst(all.pexp).map(x=>`${String(x.ts||'').slice(0,10)} · ${x.desc}: cost not known yet${x.notes ? ' — ' + x.notes : ''}`).join('\n')
-        : buildReport(k);
+        : buildReport(k, {sheetPo:true});
       if(body) out.push('*' + TITLE[k] + '*', body, '');
     });
     if(!out.length) return '';
@@ -17184,7 +17299,7 @@ function reconSnap(loc){
   m.querySelectorAll('.rc-pin').forEach(i=>{ if(i.value!=='' && i.value!==(i.dataset.fill||'\u0000')) pay[i.dataset.t+'|'+i.dataset.c] = i.value; });
   const fl = $('#rcFlag');
   RD = {loc, step: Number(m.querySelector('.rc-steps').dataset.step)||0, bk, pay,
-    ccNote: ($('#ccNote')||{}).value || '', note: ($('#rcNote')||{}).value, flag: fl ? fl.dataset.on==='1' : false};
+    ccNote: ($('#ccNote')||{}).value || '', note: ($('#rcNote')||{}).value, flag: fl ? fl.dataset.on==='1' : !!reconFlagRow(loc)};   // b566: with no Flag button, the flag stays as it is
   return RD;
 }
 function reconRestore(loc){
@@ -17267,7 +17382,7 @@ function reconSaveAll(loc, counts, keep){
       st.recon = st.recon || []; const r = st.recon.find(x=>x.location===loc && x.kind==='note');
       if(r){ r.note = text; r.by = by; r.ts = when; } else st.recon.push({id, ts:when, location:loc, kind:'note', status:'done', note:text, by, counted:0, expected:0});
     }, null, {keepOpen:true, onDone:()=>{}}); }
-  if(!!d.flag !== wasFlag){ const id = reconNewId(), on = !!d.flag;
+  if(!invOnly() && !!d.flag !== wasFlag){ const id = reconNewId(), on = !!d.flag;
     commit({action:'reconNote', location:loc, flag:on, id}, st=>{
       st.recon = st.recon || []; let r = st.recon.find(x=>x.location===loc && x.kind==='note');
       if(!r){ r = {id, ts:when, location:loc, kind:'note', status:'done', note:'', counted:0, expected:0}; st.recon.push(r); }
@@ -17618,7 +17733,10 @@ function reconModal(loc, mode){
       <div class="rc-step" data-s="finish" hidden>
       <div class="cash-sub">Notes</div>
       <div class="field"><textarea id="rcNote" rows="3" placeholder="Anything about this event's count, for everyone reconciling">${esc((reconRows(loc).find(r=>r.kind==='note')||{}).note||'')}</textarea></div>
-      ${(()=>{ const f = reconFlagRow(loc); return `<div class="rc-flag${f?' on':''}">
+      ${(()=>{ const f = reconFlagRow(loc);
+        // b566 (Gita, 23 Dec 3:45 PM IST: "Inventory manager - shouldn't have the flag option. in reconciliation"): they see a flag, never set or remove one.
+        if(invOnly()) return f ? `<div class="rc-flag on"><span class="hint">🚩 <b>Flagged</b>${f.answeredBy?' by '+esc(f.answeredBy):''}</span></div>` : '';
+        return `<div class="rc-flag${f?' on':''}">
         <span class="hint" id="rcFlagTxt">${f ? `🚩 <b>Flagged</b>${f.answeredBy?' by '+esc(f.answeredBy):''}` : 'Something here can\u2019t be resolved? Flag it.'}</span>
         <button class="btn btn-sm ${f?'btn-ghost':'btn-primary'}" id="rcFlag" data-on="${f?'1':''}">${f ? 'Remove flag' : '🚩 Flag'}</button></div>`; })()}
       ${(()=>{ const wh = isWarehouseLoc(loc), cc = canCount && !!ccFormHTML(loc);
@@ -24103,7 +24221,7 @@ function buildReport(part, opts){
       if(body.length) chunks[key] = ['*' + TITLE[key] + '*'].concat(body, ['']);
     }else if(L.length>at) L.push('');
   };
-  const s = combo ? (STATE.sales||[]).filter(x=>opts.saleOk ? opts.saleOk(x) : combo.has(x.location)) : scopedSales();
+  const s = combo ? (STATE.sales||[]).filter(x=>opts.saleOk ? opts.saleOk(x) : combo.has(x.location)) : scopedSales().concat(opts && opts.sheetPo ? sheetPosHere() : []);
   const money = !hideMoney();
   const nf = n => fmt(n);
   const line = (label, value) => L.push(label + ' - ' + value);
@@ -24260,13 +24378,13 @@ function buildReport(part, opts){
     due.forEach(x=>{
       const key = x.bundle ? 'b:' + x.bundle : 's:' + x.saleId;
       let p = byKey[key];
-      if(!p){ p = byKey[key] = { name: x.name, phone: x.phone, books: [], notes: [] }; people.push(p); }
+      if(!p){ p = byKey[key] = { city: opts && opts.sheetPo && CUR_LEVEL==='event' && isSheetPo(x) ? (x._poCity || anyRegionName(regionOfLoc(x.location))) : '', name: x.name, phone: x.phone, books: [], notes: [] }; people.push(p); }
       p.books.push(bookById(x.bookId).name);
       const c = String(x.comments||'').trim();
       if(c && !p.notes.includes(c)) p.notes.push(c);
     });
     people.forEach((p, i)=>{
-      L.push((i+1) + '. ' + (String(p.name||'').trim() || '(no name)'));
+      L.push((i+1) + '. ' + (String(p.name||'').trim() || '(no name)') + (p.city ? ' (' + p.city + ')' : ''));
       L.push('   📞 ' + (String(p.phone||'').trim() || 'no number'));
       // The same title twice shows as "×2".
       const count = {}; p.books.forEach(b=>{ count[b]=(count[b]||0)+1; });
@@ -38870,6 +38988,7 @@ document.addEventListener('click',e=>{
 
   if(a==='instgo'){ closeModal(); location.hash = '#inst=' + encodeURIComponent(t.dataset.id) + '@' + encodeURIComponent(t.dataset.loc||''); return; }
   if(a==='instnext'){ instNextModal(t.dataset.id, t.dataset.bundle || ''); return; }
+  if(a==='markpaid' && sheetPoRow(t.dataset.id)){ poMarkPaid(sheetPoRow(t.dataset.id).id); return; }   // b566
   if(a==='markpaid'){
     const id=t.dataset.id;
     const bundle=t.dataset.bundle;
@@ -38943,6 +39062,7 @@ document.addEventListener('click',e=>{
       'Change given');
     return;
   }
+  if(a==='deliver' && sheetPoRow(t.dataset.id)){ poHandOver(sheetPoRow(t.dataset.id).id); return; }   // b566
   if(a==='deliver'){ deliverModal(t.dataset.id, t.dataset.bundle); return; }
   if(a==='poreqstock'){ poReqStock(t.dataset.id, t.dataset.bundle); return; }
   if(a==='delsale'){
