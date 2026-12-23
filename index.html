@@ -2620,14 +2620,22 @@ html.kb-up .overlay{padding-top:calc(10px + var(--kb-t,0px));padding-bottom:calc
 /* b560 (Gita, 23 Dec: "please have a country code box added to the whats app number. two fields."): every phone box
    has a country code box before it, with the + already there. */
 .cc-pair{display:flex;gap:6px;align-items:stretch;width:100%;min-width:0;box-sizing:border-box}
-.cc-pair > input.cc-code{flex:0 0 64px;width:64px !important;min-width:0;text-align:center;box-sizing:border-box}
-.cc-pair > input.cc-num{flex:1 1 auto;width:auto !important;min-width:0;box-sizing:border-box}
-.cc-pair.cc-need > input.cc-code{border-color:#C0392B !important;box-shadow:0 0 0 2px rgba(192,57,43,.18)}
+.cc-col{display:flex;flex-direction:column;gap:3px;min-width:0}
+.cc-col-c{flex:0 0 96px;width:96px}.cc-col-n{flex:1 1 0}
+/* b561 (Gita, 23 Dec: "anywhere that those two fields exist, please have field description of "Country Code" and "Phone Number""). */
+.cc-cap{font-size:10.5px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;line-height:1.2;white-space:nowrap}
+.cc-pair input.cc-code{width:100% !important;min-width:0;text-align:center;box-sizing:border-box}
+.cc-pair input.cc-num{width:100% !important;min-width:0;box-sizing:border-box}
+.cc-pair.cc-need input.cc-code{border-color:#C0392B !important;box-shadow:0 0 0 2px rgba(192,57,43,.18)}
 .cc-msg{color:#C0392B;font-size:12.5px;font-weight:600;margin-top:4px}
-.xf-cp .cc-pair.cc-cp{flex:1 1 150px;min-width:0;width:auto}
+.xf-cp .cc-pair.cc-cp{flex:1 1 230px;min-width:0;width:auto}
+.cc-pair .cc-col > input{flex:0 0 auto}
+.xf-cp .cp-top:has(.cc-pair){align-items:flex-end}
+.cp-top:has(.cc-pair){align-items:end}
 @media (max-width:640px){ .cp-top .cc-pair.cc-cp{grid-column:1 / -1;grid-row:2} }
-/* On a phone, a phone number shares no line with another box, so the number has room beside its + box. */
-@media (max-width:480px){ .row2:has(.cc-pair){grid-template-columns:1fr} }
+/* A phone number shares no line with another box, so the number has room beside its + box (b561: on a computer too,
+   now that each box has its own description above it). */
+.row2:has(.cc-pair){grid-template-columns:1fr}
 /* b518 (Gita, 20 Dec Build Note: "I should be able to move the build notes window. I Should also be able to move any
    pop-up window and still scroll through what's underneath if I need to."): a window is moved by its title bar; once
    moved it floats on its own, and the page behind is no longer dimmed and can be scrolled and read. Practice first. */
@@ -3636,7 +3644,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b560</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b561</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -14896,7 +14904,9 @@ function ccWrap(el){
   const pair = document.createElement('span'); pair.className = 'cc-pair' + (el.classList.contains('cp-ph') ? ' cc-cp' : '');
   const code = document.createElement('input'); code.type = 'tel'; code.inputMode = 'tel'; code.maxLength = 5; code.className = 'cc-code' + (el.className ? ' ' + el.className.replace(/\bcp-ph\b/, '').trim() : '');
   code.setAttribute('aria-label', 'Country code'); code.title = 'Country code'; code.autocomplete = 'off';
-  el.parentNode.insertBefore(pair, el); pair.appendChild(code); pair.appendChild(el); el.classList.add('cc-num'); el._cc = code; code._ccNum = el;
+  const col = (k, cap) => { const c = document.createElement('span'); c.className = 'cc-col cc-col-' + k; const t = document.createElement('span'); t.className = 'cc-cap'; t.textContent = cap; c.appendChild(t); pair.appendChild(c); return c; };
+  el.parentNode.insertBefore(pair, el); col('c', 'Country Code').appendChild(code); col('n', 'Phone Number').appendChild(el);
+  el.classList.add('cc-num'); el._cc = code; code._ccNum = el;
   const ph = el.getAttribute('placeholder') || '';
   if(/^\s*\+/.test(ph)) el.setAttribute('placeholder', ccSplit(ph.replace(/\(include the \+\)/i, '')).num);
   const sp = ccSplit(CC_VAL.get.call(el));
