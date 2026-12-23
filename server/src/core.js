@@ -1049,7 +1049,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       } catch (err) { return text; }
     }
     // Who is asking, told to Code.gs directly: the role acted in, their name, their address (b223).
-    if (universal || finAdd) app.setTrustedWho_({ role: 'admin', name: auth.nameOf(me), email: me, grant: universal ? 'U' : 'F',
+    if (universal || finAdd) app.setTrustedWho_({ role: 'admin', name: auth.nameOf(me), email: me, owner: auth.isOwner(me), grant: universal ? 'U' : 'F',
       appDev: !!(universal && auth.isDev(me)) });   // b458: Code.gs keeps App Development's actions for App Developers
     if (acting) {
       app.setTrustedWho_(Object.assign({ name: auth.nameOf(me), email: me, grant: acting.grant.role }, acting.who));

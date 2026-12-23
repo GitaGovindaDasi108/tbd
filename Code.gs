@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b568';
+var SERVER_BUILD = 'b569';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1063,6 +1063,7 @@ function handle(e) {
     _cashBy = '';                        // nor who was asking
     _meEmail = trustedWho ? String(trustedWho.email || '') : '';
     _meGrant = trustedWho ? String(trustedWho.grant || '') : '';
+    _meNotes = trustedWho ? !!trustedWho.owner : !params.k;
     _meElEvents = (trustedWho && trustedWho.elEvents) || [];
 
     // ---- Cheapest possible call: one property read, no sheet access. ----
@@ -1373,7 +1374,7 @@ function handle(e) {
       var rev = bumpRev_();
       var body = '';
       if (params.wantState) {
-        body = ',"state":' + whoStateJson_(whoAll);
+        body = ',"state":' + reconForMe_(whoStateJson_(whoAll));
       }
       var reply = '{"ok":true,"rev":' + rev +
                   (result === undefined ? '' : ',"result":' + JSON.stringify(result)) +
@@ -1847,7 +1848,7 @@ function consistentStateReply_(who) {
   try { lock.waitLock(20000); held = true; } catch (e) { /* fall through, safely */ }
   try {
     var rev = getRev_();
-    var body = whoStateJson_(who);
+    var body = reconForMe_(whoStateJson_(who));
     // The running version, stamped on the reply itself — never read from a saved copy.
     return '{"ok":true,"rev":' + rev + ',"build":"' + SERVER_BUILD + '","state":' + body + '}';
   } finally {
@@ -1918,7 +1919,7 @@ function stateJson_() {
   }
   if (dbHas_('_handovers')) st.handovers = handoversAll_();
   if (dbHas_('_mismatches')) st.mismatches = mismatchesAll_();
-  if (dbHas_('_recon')) st.recon = reconAll_();
+  if (dbHas_('_recon')) { st.recon = reconAll_(); if (st.recon.some(function (r) { return r.note; })) st.reconNotes = true; }
   // Events' own prices (b225), only once any is set.
   var evp = eventPricesForState_();
   if (evp) st.eventPrices = evp;
@@ -2478,6 +2479,16 @@ function reconAll_() {
              files: String(r.files || '') };
   });
 }
+/* b569 (Gita, 23 Dec 10:52 PM IST: "right now, no one needs to see the reconcile notes other than me. This may
+   change."): the notes leave the server for the app's owner only. Everyone else's copy has the same rows without
+   the words. The copy is opened only when there is a note in it. To let more people see them, widen _meNotes. */
+function reconForMe_(json) {
+  if (_meNotes || json.indexOf('"reconNotes":true') < 0) return json;
+  var st = JSON.parse(json);
+  delete st.reconNotes;
+  (st.recon || []).forEach(function (r) { r.note = ''; });
+  return JSON.stringify(st);
+}
 function reconEnsure_() {
   if (!dbHas_('_recon')) dbCreate_('_recon', RECON_HEADERS);
   dbAddCols_('_recon', RECON_HEADERS);
@@ -2604,6 +2615,7 @@ function doReconNote(p) {
      system) be sent to someone specific"): kept on this same row, so a flag
      is one write. p.flag true / false; p.text when the notes change. */
   var hasText = p.text !== undefined, hasFlag = p.flag !== undefined;
+  if (hasText && !_meNotes) throw new Error('The Reconcile notes are only for the app’s owner right now.');
   var text = String(p.text || '').slice(0, 4000);
   var flag = hasFlag ? { answer: p.flag ? 'flagged' : '', answeredBy: p.flag ? _cashBy : '', answeredAt: p.flag ? new Date() : '' } : {};
   reconEnsure_();
@@ -6978,6 +6990,7 @@ var _cashBy = '';
 /* Who is asking, by sign-in (b223): set by the Cloudflare server for a signed-in
    person (see setTrustedWho_), empty on a link and on Google. */
 var _meEmail = '';
+var _meNotes = false;   // b569: may this request see the Reconcile notes (reconForMe_)
 var _meGrant = '';
 var _meElEvents = [];   // b568: the events this person is Event Lead of, whichever of their roles is at work
 
@@ -12660,7 +12673,7 @@ function describe_(action, p, result, moves, who) {
     case 'handoverSort': d = { text: (p.sorted === false ? 'Reopened' : 'Marked sorted') + ' a cash handover that did not match' }; break;
     case 'reconFileDel': d = { text: 'Deleted a screenshot from the money count at ' + locLabel_(p.location) }; break;
     case 'reconNote': d = { text: p.flag !== undefined ? (p.flag ? 'Flagged the reconciliation at ' : 'Removed the reconciliation flag at ') + locLabel_(p.location)
-                  : 'Reconcile notes at ' + locLabel_(p.location) + ': “' + String(p.text || '').slice(0, 120) + '”' }; break;
+                  : 'Changed the Reconcile notes at ' + locLabel_(p.location) }; break;
     case 'reconFix': d = { text: 'Reconciled a gap at ' + locLabel_(p.location) + ': ' + String((p.fix || {}).type || '') +
                   ((p.fix || {}).text ? ' — “' + String(p.fix.text) + '”' : '') }; break;
     case 'mismatchAnswer':

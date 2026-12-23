@@ -3660,7 +3660,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b568</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b569</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -10143,7 +10143,11 @@ function flowMasonry(flow, items, h, box, half){
       };
       const greedy = seg.reduce((m, x, i)=>MAS_COL.get(x) ? m | (1 << i) : m, 0);
       let best = greedy, bestS = score(greedy);
-      for(let m = 0; m < (1 << seg.length); m++){ const sc = score(m); if(sc < bestS){ bestS = sc; best = m; } }
+      /* b569 (Gita, 23 Dec 10:51 PM IST: "Yes inventory always top left."): at a region or an event the page's first box
+         (the inventory, unless someone arranged their own order) stays on the left. A split and its mirror image leave
+         the same hole, so the lowest score used to put it on either side as the boxes grew and shrank. */
+      const pin = si===0 && seg[0]===items[0] && (CUR_LEVEL==='event' || (CUR_LEVEL==='region' && !isHQ())) && (!st || st[0]===st[1]);
+      for(let m = 0; m < (1 << seg.length); m++){ if(pin && (m & 1)) continue; const sc = score(m); if(sc < bestS){ bestS = sc; best = m; } }
       seg.forEach((x, i)=>MAS_COL.set(x, (best & (1 << i)) ? 1 : 0));
     });
   }
@@ -16979,6 +16983,9 @@ const reconBusy = p => !!(p && p.kind==='event' && STATE && reconRows(p.loc).som
 function reconCountRow(loc){ return reconRows(loc).filter(r=>r.kind==='count').sort((a,b)=>new Date(b.ts)-new Date(a.ts))[0] || null; }
 function reconOpen(loc){ return reconRows(loc).filter(r=>(r.kind==='book' || r.kind==='pay') && r.status!=='done' && Math.abs(reconGapNow(r)) >= 0.5); }
 // The event's one Flag (b367, Gita: "When something can't be resolved, there should be a flag button"), kept on its Notes row.
+/* b569 (Gita, 23 Dec 10:52 PM IST: "right now, no one needs to see the reconcile notes other than me. This may
+   change."): the Notes box is for the app's owner only; the server sends the words to nobody else (reconForMe_). */
+const reconNotesMine = () => ME ? !!ME.owner : isAdmin();
 function reconFlagRow(loc){ const r = reconRows(loc).find(x=>x.kind==='note'); return r && r.answer==='flagged' ? r : null; }
 function reconPayRows(loc){ return reconRows(loc).filter(r=>r.kind==='pay'); }
 /* ---- Cash handed over, in Reconcile (b457, Gita 17 Dec, practice) ----
@@ -17748,7 +17755,7 @@ function reconModal(loc, mode){
      reconciliation, they can see both." */
   const regionWide = false;
   const seesBooks = reconSeesBooks(loc);
-  const stepNames = (seesBooks ? ['Books'] : []).concat(seesMoney ? ['Money'] : [], ['Notes and finish']);
+  const stepNames = (seesBooks ? ['Books'] : []).concat(seesMoney ? ['Money'] : [], [reconNotesMine() ? 'Notes and finish' : 'Finish']);
   openModal(`
     ${mHead('Reconcile ' + here)}
     <div class="m-body">
@@ -17784,8 +17791,8 @@ function reconModal(loc, mode){
       ${counted ? (()=>{ const g = pays.filter(r=>r.status!=='done' || r.answer!=='Matched');
         return g.length ? `<div class="rc-sub">To reconcile</div>${g.map(gapRow).join('')}` : '<div class="cl-ok">The money matches.</div>'; })() : ''}</div>` : ''}
       <div class="rc-step" data-s="finish" hidden>
-      <div class="cash-sub">Notes</div>
-      <div class="field"><textarea id="rcNote" rows="3" placeholder="Anything about this event's count, for everyone reconciling">${esc((reconRows(loc).find(r=>r.kind==='note')||{}).note||'')}</textarea></div>
+      ${reconNotesMine() ? `<div class="cash-sub">Notes</div>
+      <div class="field"><textarea id="rcNote" rows="3" placeholder="Anything about this count. Only you see this.">${esc((reconRows(loc).find(r=>r.kind==='note')||{}).note||'')}</textarea></div>` : ''}
       ${(()=>{ const f = reconFlagRow(loc);
         // b566 (Gita, 23 Dec 3:45 PM IST: "Inventory manager - shouldn't have the flag option. in reconciliation"): they see a flag, never set or remove one.
         if(reconBooksOnly()) return f ? `<div class="rc-flag on"><span class="hint">🚩 <b>Flagged</b>${f.answeredBy?' by '+esc(f.answeredBy):''}</span></div>` : '';

@@ -152,7 +152,7 @@ const SHOT = process.env.SHOT || '/tmp';
     if (pin) { await pin.fill('55'); }
     await page.click('#rcNext'); await page.waitForTimeout(300);
     t.push([vp.tag + ': Next: Notes and finish, with the two transfer buttons (' + await vis() + ')', await vis() === 'finish' && await page.evaluate(() => !!$('#ccGo').offsetParent && !!$('#ccRet').offsetParent && $('#rcNext').hidden)]);
-    await page.fill('#rcNote', 'Counted with Tulasi');
+    if (await page.$('#rcNote')) await page.fill('#rcNote', 'Counted with Tulasi');   // b569: the owner only
     await page.screenshot({ path: SHOT + '/tbs-b469-recon3-' + vp.tag + '.png' });
     await page.click('#rcBack'); await page.waitForTimeout(300);
     t.push([vp.tag + ': Back: Money again, the cash still typed', await vis() === 'money' && (!pin || await page.evaluate(() => document.querySelector('#modal .rc-pin').value === '55'))]);

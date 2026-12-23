@@ -60,7 +60,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   const flg = await I({ action: 'reconNote', season: SA, location: 'ev_mb', flag: true });
   t.push(['b566: Inventory may not flag a reconciliation (' + flg.error + ')', !flg.ok && /do not flag/.test(flg.error || '')]);
   const st3 = (await I({ action: 'getState', season: SA })).state || {};
-  t.push(['b363: writes in the Reconcile notes, and sees them', note.ok && (st3.recon || []).some(r => r.kind === 'note' && r.note === 'box 3 was wet')]);
+  t.push(['b569: the Reconcile notes are only for the owner: not written, not seen (' + note.error + ')', !note.ok && /only for the app/.test(note.error || '') && !(st3.recon || []).some(r => r.note)]);
   const xf = await I({ action: 'transferMulti', season: SA, moves: [{ from: 'wh_md', to: 'wh_ch', bookId: 'sr_en', qty: 1 }] });
   t.push(['cannot move books to another region', !xf.ok]);
   const fin = await I({ action: 'finData' });
