@@ -26,6 +26,17 @@ A person holds **one or more roles**, each tied to its own place — for
 example *Seller at Yoga Studio* and *Regional Assistant for Italy*. They may do
 whatever any of their roles allows, each only within that role's reach.
 
+**Two or more roles at one place (b568, Gita, 23 Dec 2026: "If I give someone
+two roles at a place, it needs to give them effortless and seamless access to
+all the permissions in the combined roles").** Roles whose places overlap, one
+place being inside the other or the same, work together with nothing to choose:
+a Seller at Rome who is also Italy's Inventory sells at Rome and moves its
+books, and has the books alone everywhere else in Italy. Each role still
+reaches only its own place, and the server checks every change against each of
+them. Roles at places apart (Seller in Paris, Inventory in Italy) are chosen
+under Profile › Working as. A role that already includes the other (a Regional
+Lead who is also a Seller there) gives the higher role's page. Live.
+
 | Role | Short | Reach |
 |---|---|---|
 | Seller | S | one event |

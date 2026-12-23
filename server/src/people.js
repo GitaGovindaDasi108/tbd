@@ -256,7 +256,8 @@ export function acting(P, grants, wantedId) {
   const extra = elEvents.length ? { elEvents } : {};
   if (parts.length === 1) return { grant: g, who: Object.assign(worksAs(P, parts[0]), extra) };
   parts.sort((a, b) => TRY.indexOf(a.role) - TRY.indexOf(b.role));
-  const top = parts.find(x => by[x.id] === reach(P, x).kind + ':' + reach(P, x).id);
+  // A Regional Seller opens the region's events only, so another role with the same reach goes first: it opens the region.
+  const wide = parts.filter(x => by[x.id] === reach(P, x).kind + ':' + reach(P, x).id), top = wide.find(x => x.role !== 'RS') || wide[0];
   return { grant: g, who: Object.assign(worksAs(P, top), extra, { combo: parts.map(x => Object.assign(worksAs(P, x), { as: x.role })) }) };
 }
 

@@ -62,13 +62,17 @@ const SIZES = [{ tag: 'iPhone', w: 390, h: 844, touch: true }, { tag: 'Android',
     const out = new Set();
     document.querySelectorAll('#sideNav .sn-item[data-act]').forEach(b => out.add('menu ' + b.textContent.trim()));
     document.querySelectorAll('main section.panel').forEach(p => { if (p.offsetParent) out.add('box ' + (p.id || p.dataset.fold)); });
-    document.querySelectorAll('main [data-act]').forEach(b => { if (b.offsetParent && !b.hidden) out.add('button ' + b.dataset.act + (b.closest('.sale-row,.tx,.log') ? ' in the log' : '')); });
+    document.querySelectorAll('main [data-act]').forEach(b => { if ((b.offsetParent || b.tagName === 'SELECT') && !b.hidden) out.add('button ' + b.dataset.act + (b.closest('.sale-row,.tx,.log') ? ' in the log' : '')); });
     out.add('money ' + (hideMoney() ? 'hidden' : 'seen'));
     return [...out];
   }, place);
   const alone = {};
   for (const r of Object.keys(ROLES)) { const pg = await open(await give([r]), SIZES[2]); alone[r] = {};
     for (const pl of PLACES) alone[r][pl[1]] = await offer(pg, pl); await pg.context().close(); }
+  /* The Inventory page shows the selling boxes and buttons too, but Sell answers "looks after the books only" and the
+     log is empty: not something the role has. */
+  const DEAD = /^(box (log|titlePanel)|button (qr|sell|preorder|donation|multi|hiddenpre|sortlog|logfilter))$/;
+  for (const pl of PLACES) if (alone.IN[pl[1]]) alone.IN[pl[1]] = alone.IN[pl[1]].filter(x => !DEAD.test(x));
   const toks = {};
   for (const pair of PAIRS) { const tok = toks[pair.join('+')] = await give(pair), pg = await open(tok, SIZES[2]);
     for (const pl of PLACES) {
@@ -84,6 +88,7 @@ const SIZES = [{ tag: 'iPhone', w: 390, h: 844, touch: true }, { tag: 'Android',
     const pg = await open(toks[pair], z), n = `${z.tag}, ${pair}: `;
     const wide = () => pg.evaluate(() => [...document.querySelectorAll('#modal .m-body, #modal .m-foot, .tcard, #locTabs')].filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map(e => e.id || e.className)
       .concat(document.documentElement.scrollWidth > innerWidth + 1 ? ['page'] : []).join());
+    await pg.mouse.move(z.w - 5, 500); // off the menu, which opens under the mouse
     await pg.evaluate(() => goTo('event', 'ev_m')); await pg.evaluate(() => goTo('event', 'ev_r')); await pg.waitForTimeout(400);
     ok(n + 'Rome fits', !(await wide()), await wide());
     await pg.screenshot({ path: path.join(SHOT, `b568-${pair}-${z.tag}.png`) });

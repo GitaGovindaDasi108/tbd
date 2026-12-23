@@ -5689,7 +5689,7 @@ function isSeller(){ return STATE && STATE.role==='seller'; }
    the permissions in the combined roles." The server sends everything any of the roles sees, and what each covers
    (combo). The page then works, at each place, as all the roles that cover it together: a Seller at Rome who is also
    Italy's Inventory sells and moves books at Rome, and has the books alone at Italy's warehouse. Nothing to switch.
-   STATE.books: '' or, for a seller who also looks after the books here, 'region' (Inventory) or 'all' (Logistics). */
+   STATE.booksHere: '' or, for a seller who also looks after the books here, 'region' (Inventory) or 'all' (Logistics). */
 function comboLens(st){
   if(!st || !Array.isArray(st.combo) || !st.combo.length) return st;
   const at = c => c.role==='admin' ? true
@@ -5710,16 +5710,16 @@ function comboLens(st){
   st.inventoryOnly = !sell;
   st.hideMoney = !sell || c.role==='seller';
   st.hideBank = !sell || (c.role==='seller' && !c.eventLead);
-  st.books = sell && sell.role==='seller' && bks.length ? (bks.some(b=>b.role==='admin') ? 'all' : 'region') : '';
+  st.booksHere = sell && sell.role==='seller' && bks.length ? (bks.some(b=>b.role==='admin') ? 'all' : 'region') : '';
   // Adding stock: only the Regional Inventory Lead may not, so any other role here that adds it is enough.
   st.addOk = here.some(x=>(x.inventory ? x.role==='admin' : x.role==='coordinator'));
   if(st._sold===undefined) st._sold = st.soldCounts || null;
   if(sell || !st._sold) delete st.soldCounts; else st.soldCounts = st._sold;   // where they sell, the sales themselves are here
   return st;
 }
-const booksToo = () => !!(STATE && STATE.books);                     // a seller who also looks after the books here
+const booksToo = () => !!(STATE && STATE.booksHere);                     // a seller who also looks after the books here
 const sellerOnly = () => isSeller() && !booksToo();
-const booksAdmin = () => isAdmin() || !!(STATE && STATE.books==='all');   // places everywhere, as Logistics has them
+const booksAdmin = () => isAdmin() || !!(STATE && STATE.booksHere==='all');   // places everywhere, as Logistics has them
 /* b427 (Gita, 16 Dec, practice): someone with seller permissions only (not an Event Lead) edits and
    deletes only the sales they made. The server checks too. */
 const SELLER_OWN_ON = true;   // b454: live (Gita, 17 Dec)
@@ -9540,7 +9540,7 @@ function renderAll(){
   try{ if(CC_ON && ME && !(typeof VIEW_AS !== 'undefined' && VIEW_AS.get())) ccTodo(); }catch(e){}   // b560
   // b465 (Gita, 18 Dec: Logistics "can see all the events and all the seasons and all the regions and all
   // the locations. They just can't see the finances, the money, or sell anything"): money and sales panels go.
-  try{ document.documentElement.classList.toggle('logi', isLogistics()); }catch(e){}
+  try{ document.documentElement.classList.toggle('logi', isLogistics() && invOnly()); }catch(e){}   // b568: not where another role of theirs sells or sees the money
   undoBarShow();
   try{ bellDraw(); notesPull(); }catch(e){}
   if(RECON_ON){ try{ reconBar(); }catch(e){} /* b468 (Gita): Reconcile opens only when chosen; no pop-up by itself. */ }
