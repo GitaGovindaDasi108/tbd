@@ -29,6 +29,11 @@
    me back to the main screen."): while recording (this tab only), practice looks like the live app: live colours, no
    practice banner, no View as bar. */
 if(/[?&]practice(=|&|$)/.test(location.search)){
+  /* b564 (Gita, 23 Dec: "When I open a video recording screen, it needs to open in a new window, leaving the
+     practice/developer override on another tab so that I can manipulate variables."): 🎬 opens this page in its own
+     window with &rec; that window records, the one it came from stays as it was. */
+  if(/[?&]rec(=|&|$)/.test(location.search)) try{ sessionStorage.setItem('practice:tbs_recording', '1'); sessionStorage.setItem('practice:tbs_recwin', '1'); sessionStorage.removeItem('practice:tbs_va_star');
+    history.replaceState(null, '', location.pathname + location.search.replace(/[?&]rec(=[^&]*)?/, m=>m[0]==='?' ? '?' : '').replace('?&', '?') + location.hash); }catch(e){}
   if((()=>{ try{ return sessionStorage.getItem('practice:tbs_recording')==='1'; }catch(e){ return false; } })()) document.documentElement.classList.add('rec');
   else document.documentElement.classList.add('practice'); }
 /* Refreshed in Finance (b300, Gita: still flashing the sales page on a computer):
@@ -3647,7 +3652,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b563</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b565</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -4024,7 +4029,8 @@ const FIN_ON = true;
    for this tab only. The server answers as them (core.js viewAs). */
 const VIEW_AS = {
   get(){ if(!PRACTICE) return null; try{ return JSON.parse(sessionStorage.getItem('tbs_viewas')||'null'); }catch(e){ return null; } },
-  set(v){ try{ v ? sessionStorage.setItem('tbs_viewas', JSON.stringify(v)) : sessionStorage.removeItem('tbs_viewas'); }catch(e){} }
+  set(v){ try{ v ? sessionStorage.setItem('tbs_viewas', JSON.stringify(v)) : sessionStorage.removeItem('tbs_viewas'); }catch(e){}
+    try{ if(typeof REC_BC !== 'undefined' && REC_BC && !RECORDING.get() && !(typeof OVR_FRAME !== 'undefined' && OVR_FRAME)) REC_BC.postMessage({t:'viewas', v: v || null}); }catch(e){} }
 };
 /* b520 (Gita, 20 Dec: "When I view as ... I need the ability to change the circumstances in that view as to be different
    than the live app ... Can you put a "Developer Override" within the "view as" feature. In developer override, I can use
@@ -4050,6 +4056,15 @@ const RECORDING = {
    and 📝 Build Notes under the name and contact fields. Practice first. */
 const REC_HIDE = () => VA5_ON && RECORDING.get();
 function recording(on){
+  /* b564: started from View as, recording opens in a window of its own (the same View as, Override, place and page);
+     this tab stays as it is, to change things in while the other records. */
+  if(on && VA5_ON && !RECORDING.get()){
+    const url = location.pathname + (location.search.indexOf('practice') >= 0 ? location.search : '?practice') + '&rec' + location.hash;
+    const w = window.open(url, 'tbsRecording', 'popup,width=' + (screen.availWidth || 1280) + ',height=' + (screen.availHeight || 800) + ',left=0,top=0');
+    if(w){ try{ w.focus(); }catch(e){} toast('Recording opened in a window of its own. Change things here; it follows.'); return; }
+  }
+  // b564: Stop recording in its own window closes that window.
+  if(!on && RECORDING.get()) try{ if(sessionStorage.getItem('tbs_recwin') === '1' && window.opener){ RECORDING.set(false); window.close(); return; } }catch(e){}
   if(!PRACTICE || on === RECORDING.get()) return;
   RECORDING.set(on);
   // Stop recording goes back to the main screen (no #… page), drawn fresh.
@@ -4079,6 +4094,20 @@ if(typeof addEventListener==='function') addEventListener('message', e=>{
   if(e.origin !== location.origin || !e.data || e.data.tbsOvr !== 'changed' || !VA_STAR.get()) return;
   clearTimeout(vaStarPanel._t); vaStarPanel._t = setTimeout(()=>{ try{ pull(); }catch(err){} }, 400);
 });
+/* b564: the tab you work in tells the recording window when it saved something (it reads again) and when the View as
+   changes (it takes the same View as). */
+const REC_BC = (typeof BroadcastChannel !== 'undefined' && typeof PRACTICE !== 'undefined' && PRACTICE) ? new BroadcastChannel('tbs-rec') : null;
+let REC_REV = 0;
+function recTold(payload, d){
+  if(!REC_BC || RECORDING.get() || !d || !(Number(d.rev) > 0)) return;
+  const was = REC_REV; REC_REV = Math.max(REC_REV, Number(d.rev));
+  if(was && Number(d.rev) > was && payload.action !== 'getState') try{ REC_BC.postMessage({t:'changed'}); }catch(e){}
+}
+if(REC_BC) REC_BC.onmessage = e=>{
+  if(!RECORDING.get() || !e.data) return;
+  if(e.data.t === 'changed'){ clearTimeout(recTold._t); recTold._t = setTimeout(()=>{ try{ pull(); }catch(err){} }, 400); }
+  if(e.data.t === 'viewas' && JSON.stringify(e.data.v || null) !== JSON.stringify(VIEW_AS.get())){ VIEW_AS.set(e.data.v || null); location.reload(); }
+};
 let OVR_REV = 0;
 function ovrTold(payload, d){
   if(!OVR_FRAME || !d || !(Number(d.rev) > 0)) return;
@@ -5799,6 +5828,7 @@ async function post(payload, opts){
   }
   if(!d.ok){ const e = new Error(d.error||'That did not go through.'); e.reply = d; throw e; }
   ovrTold(payload, d);   // b525: the Developer Override panel tells their screen it changed something
+  try{ recTold(payload, d); }catch(e){}   // b564: and the recording window
   return d;
 }
 
@@ -10289,7 +10319,7 @@ function renderAdmin(){
         .concat(FIN_ON ? [`<button class="btn" data-act="expenses">🧾 Add an Expense</button>`].concat(FIN_BTNS(financeMe())) : [])},
       // b368: the Transfer log is in the menu for everyone who sees the shelf; Transfer Existing Stock is on the shelf's heading.
       {key:'books', items: [`<button class="btn" data-act="xferlog">⇄ Transfer Log</button>`].concat(coord && STOCK_REP_ON ? [STOCK_REP_BTN] : []).concat(coord ? [
-        `<button class="btn" data-act="addstock">＋ Add New Stock</button>`,
+        rilNoAdd() ? '' : `<button class="btn" data-act="addstock">＋ Add New Stock</button>`,
         xferInMenu() || (XF_MENU_ON && mayXfer() && !isClosedHere()) ? `<button class="btn" data-act="xfer">⇄ ${BTN430_ON ? 'Transfer Stock' : 'Transfer Existing Stock'}</button>` : '',
         mayOrderBooks() ? `<button class="btn" data-act="stockorder">⇅ Stock Title Order</button>` : '',
         CUR_LEVEL==='event' ? eventPricesBtn() : ''] : [])}
@@ -10340,7 +10370,7 @@ function renderAdmin(){
   }
 
   // Books
-  cols[2].push(`<button class="btn" data-act="addstock">＋ Add New Stock</button>`);
+  if(!rilNoAdd()) cols[2].push(`<button class="btn" data-act="addstock">＋ Add New Stock</button>`);
   cols[2].push(`<button class="btn" data-act="xferlog">⇄ Transfer Log</button>`);   // b368: Transfer Existing Stock is on the shelf's heading
   if(STOCK_REP_ON) cols[2].push(STOCK_REP_BTN);   // b376, practice
   // b493 (Gita, 20 Dec: "Put 'Transfer Stock' back into the books menu. Also keep it where it is."): practice first.
@@ -10520,7 +10550,7 @@ function menuOrderModal(){
      Go to Sales Portal became the top bar's portal button. Whenever a menu item
      is taken out of the app, it goes here too. */
   const gone = a => a==='recstop' || a==='bookdisplay' || a==='posheet' || a==='reorderevent' || (a==='reimbset' && FIN_ON) || a==='fintodo' || a==='specreport' || a==='report' || a==='finleave' || (a==='costs' && FIN_ON) || (a==='viewas' && !PRACTICE)
-    || (a==='fincarry' && PRACTICE) || (a==='training' && !PRACTICE && !TRAIN_LINK_LIVE) || (a==='contacts' && !CT_FIX_ON) || (a==='subregions' && !SUBR_ON) || (a==='mytodoadd' && !MYTODO_ON) || (a==='notifset' && !NOTE_ON) || (a==='sigset' && !RCPT_ON) || (a==='bookorder' && !BOOK_ORDER_ON) || a==='curshow' || a==='promcur' || ((a==='sections' || a==='bookorder') && TITLES_ON) || !(MO_NAMES[a] || SN_ITEMS[a])
+    || (a==='fincarry' && PRACTICE) || (a==='addstock' && rilNoAdd()) || (a==='training' && !PRACTICE && !TRAIN_LINK_LIVE) || (a==='contacts' && !CT_FIX_ON) || (a==='subregions' && !SUBR_ON) || (a==='mytodoadd' && !MYTODO_ON) || (a==='notifset' && !NOTE_ON) || (a==='sigset' && !RCPT_ON) || (a==='bookorder' && !BOOK_ORDER_ON) || a==='curshow' || a==='promcur' || ((a==='sections' || a==='bookorder') && TITLES_ON) || !(MO_NAMES[a] || SN_ITEMS[a])
     /* b360 (Gita): Count at Close is inside Reconcile, one screen under Event Admin. */
     || a==='closecount' || (a==='reconcile' && !RECON_ON) || (a==='stockreport' && !STOCK_REP_ON) || (a==='lowstock' && !LOW_ON) || (a==='posheet' && !POSHEET_ON)
     // The Inventory role (b360): its books, and Reconcile.
@@ -29400,6 +29430,7 @@ const MD_REIMB = [];   // b518: shipping costs from Multiple Destinations waitin
 const BC_UNK_TXT = 'I don\'t know the printing cost yet: put it on my To Do to add';   // b536
 const MD_UNK_TXT = 'I don\'t know how much the shipping is yet: put it on my To Do as a Pending Expense';
 function addStockMultiModal(o){
+  if(!(o && o.xf) && rilNoAdd()){ toast('The Regional Inventory Lead role moves books with Transfer, but does not add new stock.', true); return; }
   o = o || {};
   if(isSeller()) return;
   const places = stockPlaces();
@@ -30358,7 +30389,12 @@ function addStockMultiModal(o){
   else render();
 }
 
+/* b565 (Gita, 23 Dec: "Regional inventory should not be able to add new stock."): a Regional Inventory Lead moves the
+   books there are (Transfer), but adds none. Practice first. */
+const RIL_NOADD_ON = PRACTICE_NEW;
+const rilNoAdd = () => RIL_NOADD_ON && !!(STATE && STATE.invLead);
 function addStockModal(opts){
+  if(rilNoAdd()){ toast('The Regional Inventory Lead role moves books with Transfer, but does not add new stock.', true); return; }
   opts = opts || {};
   if(isSeller()) return;
   /* b529: editing a batch from outside the system (or Not Arrived Yet): the same form, filled in. It stays in its
