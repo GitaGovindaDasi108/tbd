@@ -56,7 +56,7 @@ const SIZES = [{ tag: 'iPhone', w: 390, h: 844, touch: true }, { tag: 'Android',
   const PLACES = [['event', 'ev_r'], ['event', 'ev_m'], ['region', 'rg_it'], ['region', 'rg_fr'], ['event', 'ev_p']];
   /* What a place offers: the menu's rows and the page's own buttons (one of each kind), or null where they cannot go. */
   const offer = (page, place) => page.evaluate(async ([lvl, id]) => {
-    const can = lvl === 'event' ? (STATE.events || []).some(e => e.eventId === id) : (STATE.regions || []).some(r => r.regionId === id) && !(STATE._nav || STATE).sellerEvents.length;
+    const can = lvl === 'event' ? (STATE.events || []).some(e => e.eventId === id) : (STATE.regions || []).some(r => r.regionId === id) && !((STATE._nav || STATE).sellerEvents || []).length;
     if (!can) return null;
     goTo(lvl, id); await new Promise(r => setTimeout(r, 60));
     const out = new Set();
