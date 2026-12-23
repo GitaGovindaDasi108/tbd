@@ -401,9 +401,9 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
      19:36 IST: "push this role live"). Turning this to !!practice takes it back to practice only. */
   const REGSELL_ON = true;
   /* b492 (Gita, 20 Dec): Build Notes, the App Developers' own list of what to build next. Practice first. */
-  const BNOTE_ON = !!practice;
+  const BNOTE_ON = true;   // b559 (Gita, 23 Dec: "I would like to have build notes in live and in practice"): live too, App Developers only
   /* b533: Global Level's To Do sees every region (practice first). */
-  const GLOBAL_EYE_ON = !!practice;
+  const GLOBAL_EYE_ON = !!practice;   // b559: stays in practice with the To Do group (Gita, 23 Dec: "Hold on the to-do")
   /* b505 (Gita, 20 Dec): delegate watching a batch you sent. Practice first. */
   const SHIPDEL_ON = true;   // b515: live (Gita, 20 Dec 10:53 PM IST)
   const regSellOk = () => REGSELL_ON;
@@ -1603,9 +1603,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     /* b492: the Build Notes alone, and a screenshot named in one of them, for building what Gita asked. */
     if (p.what === 'buildnotes') return { ok: true, result: app.buildNotesAll_() };
     /* b533 (Gita, 22 Dec): Claude takes the notes to build: those still under To Build move to Being Built (practice,
-       where the notes live; one row a note). The only change this key can make, and only to Build Notes. */
+       and, since b559, live too; one row a note). The only change this key can make, and only to Build Notes. */
     if (p.what === 'buildnotes-take') {
-      if (!BNOTE_ON) return { ok: false, error: 'Build Notes are in the practice app.' };
       const moved = app.buildNotesTake_();
       if (moved.length) try { app.bumpRev_(); } catch (e) {}
       return { ok: true, result: { moved, notes: app.buildNotesAll_() } };
@@ -1631,7 +1630,10 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
        in practice and wait there to be built, so the copy from live keeps them. Their unchanged rows are not
        rewritten (importAll writes only what differs), and their screenshots (notefile) were never touched. */
     const tables = Object.assign({}, r.result.tables || {});
-    if (!tables._buildnotes && app.dbHas_('_buildnotes')) { const keep = exportAll()._buildnotes; if (keep) tables._buildnotes = keep; }
+    /* b557: live has Build Notes of its own now (Gita, 23 Dec: "build notes in live and in practice"); practice keeps
+       its own and never takes live's. */
+    delete tables._buildnotes;
+    if (app.dbHas_('_buildnotes')) { const keep = exportAll()._buildnotes; if (keep) tables._buildnotes = keep; }
     importAll(tables, r.result.props || {});
     if (vapid) kv.setProp('vapidJwk', vapid);
     auth.replacePeople(r.result.people || {});

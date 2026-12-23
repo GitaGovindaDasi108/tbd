@@ -3625,7 +3625,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b558</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b559</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -3916,13 +3916,19 @@ const TRAIN_LINK_LIVE = true;   // b512: LIVE (Gita: App Development has 🧪 Pr
 const TRAINEE = PRACTICE && (DEV_TRAINING || (()=>{ try{ return !!(JSON.parse(localStorage.getItem('tbs_me') || 'null') || {}).trainee; }catch(e){ return false; } })());
 const PRACTICE_NEW = PRACTICE && !TRAINEE;
 /* b521 (Gita, 21 Dec: Build Notes round 4): practice first. */
-const BN4_ON = PRACTICE_NEW;
+const BN4_ON = true;   // b559: live (Gita, 23 Dec: Stock, Sales, Screens live)
 if(BN4_ON) document.documentElement.classList.add('bn4');
 /* b524 Build Notes round 5 (Gita, 21 Dec): practice first, html.bn5. */
-const BN5_ON = PRACTICE_NEW;
+const BN5_ON = true;   // b559: live (Gita, 23 Dec: Stock, Sales, Screens live)
 if(BN5_ON && document.documentElement) document.documentElement.classList.add('bn5');
 /* b527 Build Notes round 6 (Gita, 21 Dec): practice first, html.bn6. */
-const BN6_ON = PRACTICE_NEW;
+/* b557: View as, Developer Override, Record Training Videos and Push my settings stay in practice (Gita, 23 Dec). The
+   parts of rounds 5 and 6 that belong to them use VA5_ON. */
+const VA5_ON = PRACTICE_NEW;
+/* b559 (Gita, 23 Dec: "Hold on the to-do"): the To Do and 🔔 changes stay in practice: the To Do "Show ▾"
+   list, your own To Dos in the 🔔, and the "Label Boxes" To Do. */
+const TD_ON = PRACTICE_NEW;
+const BN6_ON = true;   // b559: live (Gita, 23 Dec: Stock, Sales, Screens live)
 if(BN6_ON && document.documentElement) document.documentElement.classList.add('bn6');
 /* b527 (Gita, 21 Dec Build Note: "For every place where we are entering numbers, flash an error immediately when I enter a
    number that is too large, and please have the error show up at the site of the error, so it's obvious."): any number
@@ -4020,7 +4026,7 @@ const RECORDING = {
    there underneath the name/phone number etc. fields. Also remove build notes from the top title."): while recording,
    no App Development in the menu and no 📝 in the header or the windows' title bars; ☰ › Profile has ⏹ Stop recording
    and 📝 Build Notes under the name and contact fields. Practice first. */
-const REC_HIDE = () => BN5_ON && RECORDING.get();
+const REC_HIDE = () => VA5_ON && RECORDING.get();
 function recording(on){
   if(!PRACTICE || on === RECORDING.get()) return;
   RECORDING.set(on);
@@ -4028,7 +4034,7 @@ function recording(on){
   if(on) location.reload(); else location.href = location.pathname + location.search;
 }
 const VA_STAR = {
-  get(){ if(!BN5_ON || !VIEW_AS.get()) return false; try{ return sessionStorage.getItem('tbs_va_star') === '1'; }catch(e){ return false; } },
+  get(){ if(!VA5_ON || !VIEW_AS.get()) return false; try{ return sessionStorage.getItem('tbs_va_star') === '1'; }catch(e){ return false; } },
   set(on){ try{ on ? sessionStorage.setItem('tbs_va_star', '1') : sessionStorage.removeItem('tbs_va_star'); }catch(e){} }
 };
 function vaStarPanel(){
@@ -4058,7 +4064,7 @@ function ovrTold(payload, d){
   if(was && Number(d.rev) > was && payload.action !== 'getState') try{ parent.postMessage({tbsOvr:'changed'}, location.origin); }catch(e){}
 }
 function vaOverride(on){
-  if(BN5_ON && VIEW_AS.get()){ VA_OVR.set(false); VA_STAR.set(on); vaStarPanel(); const b = $('#viewAsBar'); if(b){ b.remove(); viewAsBanner(); } return; }
+  if(VA5_ON && VIEW_AS.get()){ VA_OVR.set(false); VA_STAR.set(on); vaStarPanel(); const b = $('#viewAsBar'); if(b){ b.remove(); viewAsBanner(); } return; }
   if(!VIEW_AS.get() || on === VA_OVR.get()) return;
   if(typeof outboxLoad==='function' && outboxLoad().length){ toast('Some saves are still being sent. Try again in a moment.', true); return; }
   VA_OVR.set(on);
@@ -6000,7 +6006,7 @@ function showNoPractice(me){
 
 /* b523 (Gita, 21 Dec: "Remove the "Submit" buttons from profile. Just have there be a 'done" button."): the two Saves are
    gone; Done saves everything changed (name, WhatsApp, email) and closes. Enter in the name still saves. Practice first. */
-const PF_DONE_ON = PRACTICE_NEW;
+const PF_DONE_ON = true;   // b559: live (Gita, 23 Dec: Stock, Sales, Screens live)
 /* "You": your name as others see it, the role you are working in, signing out. */
 function youModal(){
   if(!ME) return;
@@ -6888,7 +6894,7 @@ function noteNew(){ const s = noteSeen(); return NOTES.items.filter(n=>!s.has(n.
    takes it off (they are the same To Do). Kept on the phone's own To Do list: no extra rows on the server. */
 /* Gita (22 Dec 11:56 PM IST): "bell and to do box are linked": so the bell shows all of your own To Dos, as the To Do
    box does, not only Label Boxes. */
-const labelBell = () => { try{ return BN24_ON ? myTodos() : []; }catch(e){ return []; } };
+const labelBell = () => { try{ return TD_ON ? myTodos() : []; }catch(e){ return []; } };
 const labelBellKeys = () => labelBell().map(x=>'lb:' + x.id);
 /* b556 (Gita, 23 Dec 12:21 AM IST: "It's really hard to see. Give it a container box like the rest of the to-dos in the
    notifications bell, make it a different color. Everything coming to the bell or to the app should have these
@@ -8034,7 +8040,7 @@ function appImproveModal(){
    waits under To Build until Gita says "build my notes" to Claude. App Improvements go in with one press
    (📝 To Build Notes). Each change is one row, in the Activity Log, undoable with ↶. Read when opened. */
 /* b523 (Gita, 21 Dec: "Please put build notes in the training view."): App Developers have 📝 Build Notes in 🎓 Training too. */
-const BNOTE_ON = PRACTICE_NEW || (PRACTICE && DEV_TRAINING);
+const BNOTE_ON = true;   // b557 (Gita, 23 Dec: "I would like to have build notes in live and in practice"): live too, App Developers only (bnoteOn)
 /* b521 (Gita, 21 Dec: "Build notes got removed from practice. Put it back."): while viewing as someone (only App
    Developers can), the page is theirs, so 📝 and App Development › Build Notes went with it. They stay now, and the
    notes are read and saved as you (va:null), never as the person you are viewing. */
@@ -8042,7 +8048,7 @@ const bnoteOn = () => BNOTE_ON && !!ME && (isDev() || !!VIEW_AS.get());
 const BN = { tab:'open', list:null, err:'', edit:'', draft:'' };
 /* b533 (Gita, 22 Dec Build Note): To Build / Being Built / Built / Deleted. A note moves to Being Built by itself when
    Claude takes the notes to build. (PRACTICE_NEW is BN9_ON, which is set further down.) */
-const BN_TABS = PRACTICE_NEW ? [['open','To Build'],['building','Being Built'],['built','Built'],['deleted','Deleted']] : [['open','To Build'],['built','Built'],['deleted','Deleted']];
+const BN_TABS = true ? [['open','To Build'],['building','Being Built'],['built','Built'],['deleted','Deleted']] : [['open','To Build'],['built','Built'],['deleted','Deleted']];
 const bnId = () => 'bn' + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
 async function bnLoad(){
   try{ BN.list = (await post({va:null, action:'buildNotes'})).result || []; BN.err = ''; }
@@ -13407,14 +13413,14 @@ function renderTodo(lists){
     document.querySelectorAll('#todoPanel .todo-pane').forEach(p=>{ p.style.display = 'none'; });
     return 1;
   }
-  if(BN8_ON) $('#todoTabs').innerHTML = todoShowHTML('todo', live.map(x=>({key:x.key, label:x.label, n:all[x.key].length})), TODO.off);
+  if(TD_ON) $('#todoTabs').innerHTML = todoShowHTML('todo', live.map(x=>({key:x.key, label:x.label, n:all[x.key].length})), TODO.off);
   else $('#todoTabs').innerHTML = '<span class="todo-show">Show</span>' + live.map(x=>`<button type="button" class="todo-tab tt-${x.key}${TODO.off[x.key]?'':' on'}"
       aria-pressed="${!TODO.off[x.key]}" data-act="todofilter" data-tab="${x.key}">${esc(x.label)} <span class="todo-n">${all[x.key].length}</span></button>`).join('');
   $('#todoSort').innerHTML = '';
   $('#todoRep').innerHTML = `<button class="btn btn-gold btn-sm sec-rep" data-act="todoreport" title="Copy for WhatsApp">📋</button>`;
   const shown = live.filter(x=>!TODO.off[x.key]);
   const heads = shown.length > 1;
-  if(BN8_ON){ const sc = document.querySelector('#todoPanel .todo-scroll');
+  if(TD_ON){ const sc = document.querySelector('#todoPanel .todo-scroll');
     if(sc) tdAZ(TODO_TABS).forEach(x=>{ const p = sc.querySelector(`:scope > .todo-pane[data-tab="${x.key}"]`); if(p) sc.appendChild(p); }); }
   document.querySelectorAll('#todoPanel .todo-pane').forEach(p=>{
     const on = shown.some(x=>x.key===p.dataset.tab);
@@ -13431,8 +13437,8 @@ function renderTodo(lists){
   if(on('counts')) renderMismatches(newestFirst(counts));
   if(on('pexp')) $('#pexpList').innerHTML = newestFirst(all.pexp).map(pendExpItemHTML).join('');
   if(on('mine')) $('#mineList').innerHTML = all.mine.map(myTodoItemHTML).join('');
-  if(!shown.length) $('#todoSort').innerHTML = BN8_ON ? '<span class="muted-note">Everything is hidden. Tick a kind under Show.</span>' : '<span class="muted-note">Everything is hidden — tap a kind above to show it.</span>';
-  if(BN8_ON) tdPopFit();
+  if(!shown.length) $('#todoSort').innerHTML = TD_ON ? '<span class="muted-note">Everything is hidden. Tick a kind under Show.</span>' : '<span class="muted-note">Everything is hidden — tap a kind above to show it.</span>';
+  if(TD_ON) tdPopFit();
   return 1;
 }
 /* ---- My To Dos (b387, practice) ----
@@ -13677,13 +13683,13 @@ function renderHqTodo(ev){
   // b532: Show ▾ with ticks, A to Z (practice).
   const mineK = mineTab ? [{key:'mine', label:'My To Dos', n:hqMine().length, hidden:!hqMine().length}] : [];
   const showRow = () => `<div class="todo-tabs">${todoShowHTML('hq', mineK.concat(live.map(x=>({key:x.key, label:x.label, n:total(x.key, D.out[x.key])}))), HQTODO.off)}</div>`;
-  if(!live.length){ body.innerHTML = (mineTab ? (BN8_ON ? showRow() : `<div class="todo-tabs"><span class="todo-show">Show</span>${mineTab}</div>`) + `<div class="htd-sec k-mine" id="hqMine"></div>` : '') + '<div class="htd-empty htd-none">Nothing waiting anywhere. 🙏</div>'; renderHqMine(); if(BN8_ON) tdPopFit(); return; }
-  let h = BN8_ON ? showRow() : '<div class="todo-tabs"><span class="todo-show">Show</span>' + mineTab + live.map(x=>`<button type="button" class="todo-tab tt-${x.key}${HQTODO.off[x.key]?'':' on'}"
+  if(!live.length){ body.innerHTML = (mineTab ? (TD_ON ? showRow() : `<div class="todo-tabs"><span class="todo-show">Show</span>${mineTab}</div>`) + `<div class="htd-sec k-mine" id="hqMine"></div>` : '') + '<div class="htd-empty htd-none">Nothing waiting anywhere. 🙏</div>'; renderHqMine(); if(BN8_ON) tdPopFit(); return; }
+  let h = TD_ON ? showRow() : '<div class="todo-tabs"><span class="todo-show">Show</span>' + mineTab + live.map(x=>`<button type="button" class="todo-tab tt-${x.key}${HQTODO.off[x.key]?'':' on'}"
       aria-pressed="${!HQTODO.off[x.key]}" data-act="hqtodofilter" data-tab="${x.key}">${esc(x.label)} <span class="todo-n">${total(x.key, D.out[x.key])}</span></button>`).join('') + '</div>';
   const shown = live.filter(x=>!HQTODO.off[x.key]);
-  if(mineTab && !BN8_ON) h += '<div class="htd-sec k-mine" id="hqMine"></div>';
-  if(!shown.length && !(hqMine().length && !HQTODO.off.mine)) h += BN8_ON ? '<div class="htd-empty">Everything is hidden. Tick a kind under Show.</div>' : '<div class="htd-empty">Everything is hidden — tap a kind above to show it.</div>';
-  (BN8_ON ? tdAZ(mineK.concat(shown)) : shown).forEach(kind=>{
+  if(mineTab && !TD_ON) h += '<div class="htd-sec k-mine" id="hqMine"></div>';
+  if(!shown.length && !(hqMine().length && !HQTODO.off.mine)) h += TD_ON ? '<div class="htd-empty">Everything is hidden. Tick a kind under Show.</div>' : '<div class="htd-empty">Everything is hidden — tap a kind above to show it.</div>';
+  (TD_ON ? tdAZ(mineK.concat(shown)) : shown).forEach(kind=>{
     const k = kind.key;
     if(k==='mine'){ h += '<div class="htd-sec k-mine" id="hqMine"></div>'; return; }
     h += `<div class="htd-sec k-${k}"><div class="todo-h">${esc(kind.label)}</div>`;
@@ -13702,7 +13708,7 @@ function renderHqTodo(ev){
   });
   body.innerHTML = h;
   renderHqMine();
-  if(BN8_ON) tdPopFit();
+  if(TD_ON) tdPopFit();
 }
 function hqTodoReport(){
   const D = HQTODO_DATA; if(!D){ toast('Nothing waiting anywhere.'); return; }
@@ -22921,7 +22927,7 @@ function vaDraw(){
   /* b524 (Gita, 21 Dec Build Note: "When I come into "view as" the place should automatically correspond to where I am
      in the app."): the place starts as where you are standing (its event, region or season, as the role needs).
      Practice first. */
-  if(places.length && !places.some(p=>p.v===VA.placeId)){ const h = BN5_ON ? vaHere(role.kind) : ''; VA.placeId = places.some(p=>p.v===h) ? h : places[0].v; }
+  if(places.length && !places.some(p=>p.v===VA.placeId)){ const h = VA5_ON ? vaHere(role.kind) : ''; VA.placeId = places.some(p=>p.v===h) ? h : places[0].v; }
   const curP = places.find(p=>p.v===VA.placeId);
   const ppl = D.people.filter(p=>!q || (p.name + ' ' + p.email + ' ' + p.roles.map(r=>typeof r==='string' ? r : (r.roleName||'') + ' ' + (r.place||'')).join(' ')).toLowerCase().normalize('NFD').replace(FOLD_RE,'').includes(q));
   const opt = (v,l,sel) => `<option value="${esc(v)}" ${sel?'selected':''}>${esc(l)}</option>`;
@@ -22930,9 +22936,9 @@ function vaDraw(){
     <div class="m-body">
       <div class="hint">See the practice app exactly as someone else would: their menu, their places, what they may change.
         Only this browser tab changes, and anything done while viewing is done as them, in practice only.</div>
-      ${BN6_ON ? '' : `<div class="cash-sub va-sub">A role, at a place${VA_ARRANGE_ON ? ' <button type="button" class="btn btn-ghost btn-xs" id="vaArrOpen">↕ Arrange</button>' : ''}</div>`}
-      ${VA_ARRANGE_ON && !BN6_ON ? '<div id="vaArr" class="va-arr" hidden></div>' : ''}
-      ${BN6_ON ? `<div class="va-pick va-pick6">
+      ${VA5_ON ? '' : `<div class="cash-sub va-sub">A role, at a place${VA_ARRANGE_ON ? ' <button type="button" class="btn btn-ghost btn-xs" id="vaArrOpen">↕ Arrange</button>' : ''}</div>`}
+      ${VA_ARRANGE_ON && !VA5_ON ? '<div id="vaArr" class="va-arr" hidden></div>' : ''}
+      ${VA5_ON ? `<div class="va-pick va-pick6">
         <div class="field va-role"><label>Role${VA_ARRANGE_ON ? ' <button type="button" class="btn btn-ghost btn-xs" id="vaArrOpen">↕ Arrange</button>' : ''}</label>${comboHTML('vaRoleC', role.name, 'Search roles')}</div>
         <div class="field va-place"><label>Location</label>${places.length ? comboHTML('vaPlaceC', curP ? curP.label : '', 'Search for a season, region or event') : '<div class="muted-note va-every">Everywhere</div>'}</div>
         <button class="btn btn-primary btn-sm" id="vaGo">View</button>
@@ -22953,7 +22959,7 @@ function vaDraw(){
   if(places.length) comboBind('vaPlaceC', items, VA.placeId, v=>{ VA.placeId = v; });
   $('#vaGo').addEventListener('click', ()=>{
     const p = places.find(x=>x.v===VA.placeId);
-    viewAsStart({role:role.role, placeId: places.length ? VA.placeId : '', label: role.name + (p ? ' · ' + p.label : '')}, BN5_ON && !!p && role.kind===CUR_LEVEL && p.v===vaHere(role.kind));
+    viewAsStart({role:role.role, placeId: places.length ? VA.placeId : '', label: role.name + (p ? ' · ' + p.label : '')}, VA5_ON && !!p && role.kind===CUR_LEVEL && p.v===vaHere(role.kind));
   });
   if(VA_ARRANGE_ON){
     const arr = $('#vaArr');
@@ -28953,73 +28959,73 @@ const SUBTRACT_WARNING = 'Subtracting is only for correcting a data entry mistak
    All practice first. Each destination saves exactly what a single Add Stock saves (one adjustStockBulk or one
    sendShipment, plus regionAddBooks only when a title is new there), so no extra Cloudflare rows. */
 const TITLE_FIND_ON = true;   // b515: live (Gita, 20 Dec 10:53 PM IST)
-const MULTI_DEST_ON = PRACTICE_NEW;
-const PAGE_OF_ON = PRACTICE_NEW;
+const MULTI_DEST_ON = true;   // b559: live (Gita, 23 Dec: Stock, Sales, Screens live)
+const PAGE_OF_ON = true;   // b559: live (Gita, 23 Dec: Stock, Sales, Screens live)
 /* b531: Build Notes round 7 (Gita, 21 Dec 2026), practice first. */
-const BN7_ON = PRACTICE_NEW;
+const BN7_ON = true;   // b559: live (Gita, 23 Dec: Stock, Sales, Screens live)
 /* b532: Build Notes round 8 (Gita, 21 Dec 2026), practice first. */
-const BN8_ON = PRACTICE_NEW;
+const BN8_ON = true;   // b559: live (Gita, 23 Dec: Stock, Sales, Screens live)
 /* b533: Build Notes round 9 (Gita, 22 Dec 2026), practice first. */
-const BN9_ON = PRACTICE_NEW;
+const BN9_ON = true;   // b559: live (Gita, 23 Dec: Stock, Sales, Screens live)
 if(BN9_ON && document.documentElement) document.documentElement.classList.add('bn9');
 /* b534 Build Notes round 10 (Gita, 22 Dec): practice first, html.bn10. */
-const BN10_ON = PRACTICE_NEW;
+const BN10_ON = true;   // b559: live (Gita, 23 Dec: Stock, Sales, Screens live)
 if(BN10_ON && document.documentElement) document.documentElement.classList.add('bn10');
 /* b535 Build Notes round 11 (Gita, 22 Dec): practice first, html.bn11. */
-const BN11_ON = PRACTICE_NEW;
+const BN11_ON = true;   // b559: live (Gita, 23 Dec: Stock, Sales, Screens live)
 if(BN11_ON && document.documentElement) document.documentElement.classList.add('bn11');
 /* b536 Build Notes round 12 (Gita, 22 Dec): practice first, html.bn12. */
-const BN12_ON = PRACTICE_NEW;
+const BN12_ON = true;   // b559: live (Gita, 23 Dec: Stock, Sales, Screens live)
 if(BN12_ON && document.documentElement) document.documentElement.classList.add('bn12');
 /* b537 Build Notes round 13 (Gita, 22 Dec): practice first, html.bn13. */
-const BN13_ON = PRACTICE_NEW;
+const BN13_ON = true;   // b559: live (Gita, 23 Dec: Stock, Sales, Screens live)
 if(BN13_ON && document.documentElement) document.documentElement.classList.add('bn13');
 /* b537 (Gita, 22 Dec Build Note: "Books Are There Now instead of 'Books Arrive Immediately'"). */
 const THERE_NOW = () => BN13_ON ? 'Books Are There Now' : 'Books Arrive Immediately';
 /* b538 Build Notes round 14 (Gita, 22 Dec): practice first, html.bn14. */
-const BN14_ON = PRACTICE_NEW;
+const BN14_ON = true;   // b559: live (Gita, 23 Dec: Stock, Sales, Screens live)
 if(BN14_ON && document.documentElement) document.documentElement.classList.add('bn14');
 /* b539 Build Notes round 15 (Gita, 22 Dec): practice first, html.bn15. */
-const BN15_ON = PRACTICE_NEW;
+const BN15_ON = true;   // b559: live (Gita, 23 Dec: Stock, Sales, Screens live)
 if(BN15_ON && document.documentElement) document.documentElement.classList.add('bn15');
 /* b540: Build Notes round 16 (Gita, 22 Dec), practice first. */
-const BN16_ON = PRACTICE_NEW;
+const BN16_ON = true;   // b559: live (Gita, 23 Dec: Stock, Sales, Screens live)
 /* b542 (Gita, 22 Dec 11:50 AM IST, chose "Remove it"): the sending warehouse no longer shows "In transit (sent)". Practice first. */
-const NO_SENT_ON = PRACTICE_NEW;
+const NO_SENT_ON = true;   // b559: live (Gita, 23 Dec: Stock, Sales, Screens live)
 /* b543: Build Notes round 17 (Gita, 22 Dec), practice first. */
-const BN17_ON = PRACTICE_NEW;
+const BN17_ON = true;   // b559: live (Gita, 23 Dec: Stock, Sales, Screens live)
 /* b545: Build Notes round 18 (Gita, 22 Dec), practice first. */
-const BN18_ON = PRACTICE_NEW;
+const BN18_ON = true;   // b559: live (Gita, 23 Dec: Stock, Sales, Screens live)
 /* b546 (Gita chose "Yes, all three", 22 Dec 3:09 PM IST, under her Add Stock ⇄ Transfer rule): the "Press Next" shipping
    hint and each courier's own date go into Add Stock › Multiple Destinations too, and Transfer's shipping expense reads
    "Shipping N Books to PLACE". Practice first. */
-const BN19_ON = PRACTICE_NEW;   // also: Add Stock's Sending and Receiving two across, as compact as Transfer's (Gita, 22 Dec Build Note)
+const BN19_ON = true;   // b559: live (Gita, 23 Dec: Stock, Sales, Screens live)   // also: Add Stock's Sending and Receiving two across, as compact as Transfer's (Gita, 22 Dec Build Note)
 /* b548: Build Notes round 19 (Gita, 22 Dec), practice first. */
-const BN20_ON = PRACTICE_NEW;   // also (Gita: "This should just say, "total stock" make it one line instead of three"): Add Stock's column
+const BN20_ON = true;   // b559: live (Gita, 23 Dec: Stock, Sales, Screens live)   // also (Gita: "This should just say, "total stock" make it one line instead of three"): Add Stock's column
 if(BN20_ON && document.documentElement) document.documentElement.classList.add('bn20');
 /* b550: Build Notes round 20 (Gita, 22 Dec), practice first. */
-const BN21_ON = PRACTICE_NEW;
+const BN21_ON = true;   // b559: live (Gita, 23 Dec: Stock, Sales, Screens live)
 /* b550 (Gita, 22 Dec 4:54 PM IST: "Make multiple book sales go back to the old-school table ... just have it show the books
    for sale, and allow people to enter values. Have a button at the top for "Full Set" ... Have a clear function. Push to
    practice first."): Multiple Book Sale as a table of the shelf's titles with Buy and Pre-order boxes. */
-const MBT_ON = PRACTICE_NEW;
+const MBT_ON = true;   // b559: live (Gita, 23 Dec: Stock, Sales, Screens live)
 /* b550 (Gita, 22 Dec 5:06 PM IST: "When I click "settle" have it ask me the payment type for how the buyer is settling."):
    Settle asks how the balance is paid, and the balance is recorded as a payment of that type (practice). */
-const SETTLE_TYPE_ON = PRACTICE_NEW;
+const SETTLE_TYPE_ON = true;   // b559: live (Gita, 23 Dec: Stock, Sales, Screens live)
 /* b552 (Gita, 22 Dec 5:48 PM IST: "The most superior version of all of these in terms of formatting is transfer existing
    stock to one location ... "Sending and Receiving" title should now say, "Choose the Courier and The Receiver" ... Choose
    the "Origin and Destination" should be eliminated once we're on the sending and receiving page. This formatting and order
    of operations should be transferred to all three other protocols. Keep the "Printing Costs" button on Add stock ... Add
    Stock is the transfer protocol without the transfer ... minus the two major differences: Printing cost, and there is no
    limit to how many items one can add."): Add Stock, Transfer and both Multiple Destinations take Transfer's order. */
-const BN22_ON = PRACTICE_NEW;
+const BN22_ON = true;   // b559: live (Gita, 23 Dec: Stock, Sales, Screens live)
 const CCR = 'Choose the Courier and The Receiver';
-const BN23_ON = PRACTICE_NEW;   // b553: Build Notes round 21
+const BN23_ON = true;   // b559: live (Gita, 23 Dec: Stock, Sales, Screens live)   // b553: Build Notes round 21
 if(BN23_ON && document.documentElement) document.documentElement.classList.add('bn23');
 /* b553 (Gita, 22 Dec Build Note #194): the new packing scheme (Choose Books › Itemized Boxes or Loose Books, Pack Loose
    Books, Assign Labels to Boxes). Off = the "PRE-SHIFT" b552 version, kept whole. */
 const PACK_SHIFT = BN23_ON;
-const BN24_ON = PRACTICE_NEW;   // b554: Build Notes round 22
+const BN24_ON = true;   // b559: live (Gita, 23 Dec: Stock, Sales, Screens live)   // b554: Build Notes round 22
 /* b554 (Gita, 22 Dec Build Note #198: "When there are multiple screens, I should always get a confirmation screen, it
    shouldn't just first stuff out."): Add Stock and Transfer that run to more than one page end on "Check and Confirm",
    with or without a reimbursement. */
@@ -29175,7 +29181,7 @@ function flowTitle(){ const h = $('#modal h3'); if(!h) return ''; const t = h.qu
    "Label Boxes""): a batch saved in boxes puts one To Do, "Label Boxes", on the sender's own To Do list, saying which
    number goes on which box (one line a box), for each place the boxes go. Done takes it off. */
 function labelTodo(groups){
-  if(!BN24_ON || !mayMyTodo()) return;
+  if(!TD_ON || !mayMyTodo()) return;
   const G = (groups||[]).filter(g=>g.boxes && g.boxes.length); if(!G.length) return;
   const desc = G.map(g=>(G.length > 1 || g.name ? 'To ' + g.name + ':\n' : '') + g.boxes.slice().sort((a, b)=>(Number(String(a.lab||a.from).match(/\d+/))||0) - (Number(String(b.lab||b.from).match(/\d+/))||0)).map(x=>boxLineText(x, boxNameOf)).join('\n')).join('\n\n');
   const nid = 'mt' + Date.now().toString(36) + Math.random().toString(36).slice(2,5);
@@ -37649,7 +37655,7 @@ function bookDisplayModal(){
         ${season ? '' : `<li>Select which books should be displayed ${CUR_LEVEL==='region'?'in the warehouse in this region':'at this event'}.</li>`}
         <li>Drag and drop to change the order in which books are displayed${season?' across the whole season':''}.</li>
         ${isAdmin() ? '<li>A title added by mistake can be deleted with 🗑.</li>' : ''}
-        ${PRACTICE_NEW ? '<li>This is everyone\'s order. Anyone can also put the books in their own order, on the shelf, with ↕ Arrange.</li>' : ''}
+        ${BN9_ON ? '<li>This is everyone\'s order. Anyone can also put the books in their own order, on the shelf, with ↕ Arrange.</li>' : ''}
       </ol>
       ${season ? '' : '<div class="bd-oos"><button type="button" class="btn btn-ghost btn-sm" id="bdOos" hidden></button></div>'}
       <div id="bdList"></div>
