@@ -2172,7 +2172,7 @@ html.bn17 .list-view .inv-grid > .book .bk-q2 .bk-exp{display:block;flex-basis:1
 /* Global Level's To Do Summary (b323, practice): one line per place, opens to the items. */
 .tt-transit{--tc:#2B8A9A}
 .htd-sec{--tc:var(--plum);margin-top:10px}
-.htd-sec.k-pending{--tc:#C0392B} .htd-sec.k-pre{--tc:#2F6FB5} .htd-sec.k-change{--tc:#B7841C} .htd-sec.k-transit{--tc:#2B8A9A}
+.htd-sec.k-pexp{--tc:#8A5A2B} .htd-sec.k-pending{--tc:#C0392B} .htd-sec.k-pre{--tc:#2F6FB5} .htd-sec.k-change{--tc:#B7841C} .htd-sec.k-transit{--tc:#2B8A9A}
 .htd-grp{border:1px solid var(--line);border-left:4px solid var(--tc);border-radius:8px;background:#fff;margin:5px 0}
 .htd-grp > summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:7px 10px;flex-wrap:wrap}
 .htd-grp > summary::-webkit-details-marker{display:none}
@@ -3671,7 +3671,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b571</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b572</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -4360,7 +4360,11 @@ async function practiceReset(){
     const d = await post({action:'practiceReset'});
     PRACTICE_INFO = Object.assign({}, PRACTICE_INFO, d.result || {});
     try{ outboxSave([]); }catch(e){}          // unsent practice saves belong to the old copy
+    /* b572: your own To Dos, Pending Expenses and the bell come from the new copy too, at once. */
+    try{ const m = (await post({action:'me'})).result; if(m){ ME = m; ME_CACHE.set(ME); } }catch(e){}
     await pull();
+    renderAll();
+    try{ await notesPull(true); }catch(e){}
     toast('Practice space started over from the live app');
   }catch(err){ toast(err.message, true); setStatus('bad', 'Error'); }
 }
@@ -13949,16 +13953,27 @@ function hqTodoItemHTML(k, x){
 const HQ_MYTODO_ON = true;   // b515: live (Gita, 20 Dec 10:53 PM IST)
 const TOP_TODO_ON = true;   // b521 (Gita, 21 Dec 11:39 AM IST: "1 4 5 6 7 8 9 10 11 12 13 live"): live.   // b515: ＋ at the top of the page opens Add a To Do
 const hqMine = () => HQ_MYTODO_ON ? myTodos() : [];
+/* b572 (Gita, 24 Dec: "pending expenses isn't showing up in the to-do in the dashboard. It should show up here."): your
+   Pending Expenses at Global Level too, the same lines and buttons as on every other page's To Do. */
+const hqPexp = () => SHIP_ON ? newestFirst(pendExps()) : [];
 /* Your own To Dos alone, redrawn after adding, editing, opening or ticking one (the rest needs every season's records). */
 function renderHqMine(){
   const add = $('#hqTodoAdd'); if(add) add.hidden = !(HQ_MYTODO_ON && mayMyTodo());
+  renderHqPexp();
   const box = $('#hqMine'), tab = document.querySelector('#hqTodoBody .todo-tab.tt-mine'), mine = hqMine();
   if(!box) return;
   if(tab){ tab.hidden = !mine.length; const n = tab.querySelector('.todo-n'); if(n) n.textContent = mine.length; }
   const tr = document.querySelector('#hqTodoBody .td-row.tt-mine');   // b532: its line in Show ▾
   if(tr){ tr.hidden = !mine.length; const n = tr.querySelector('.todo-n'); if(n) n.textContent = mine.length; }
   box.innerHTML = mine.length && !HQTODO.off.mine ? `<div class="todo-h">My To Dos</div>${mine.map(myTodoItemHTML).join('')}` : '';
-  const none = document.querySelector('#hqTodoBody .htd-none'); if(none) none.hidden = !!mine.length;
+  const none = document.querySelector('#hqTodoBody .htd-none'); if(none) none.hidden = !!(mine.length || hqPexp().length);
+}
+// b572: the Pending Expenses alone, redrawn after a cost is added, edited or taken off.
+function renderHqPexp(){
+  const box = $('#hqPexp'), list = hqPexp(); if(!box) return;
+  document.querySelectorAll('#hqTodoBody .todo-tab.tt-pexp, #hqTodoBody .td-row.tt-pexp').forEach(x=>{ x.hidden = !list.length; const n = x.querySelector('.todo-n'); if(n) n.textContent = list.length; });
+  box.innerHTML = list.length && !HQTODO.off.pexp ? `<div class="todo-h">Pending Expenses</div>${list.map(pendExpItemHTML).join('')}` : '';
+  const none = document.querySelector('#hqTodoBody .htd-none'); if(none) none.hidden = !!(hqMine().length || list.length);
 }
 function renderHqTodo(ev){
   const body = $('#hqTodoBody'); if(!body) return;
@@ -13966,19 +13981,23 @@ function renderHqTodo(ev){
   const D = HQTODO_DATA = hqTodoGather(ev);
   const live = HQTODO_KINDS.filter(x=>D.out[x.key].length);
   const mineTab = HQ_MYTODO_ON && mayMyTodo() ? `<button type="button" class="todo-tab tt-mine${HQTODO.off.mine?'':' on'}" aria-pressed="${!HQTODO.off.mine}" data-act="hqtodofilter" data-tab="mine"${hqMine().length ? '' : ' hidden'}>My To Dos <span class="todo-n">${hqMine().length}</span></button>` : '';
+  const pexpTab = `<button type="button" class="todo-tab tt-pexp${HQTODO.off.pexp?'':' on'}" aria-pressed="${!HQTODO.off.pexp}" data-act="hqtodofilter" data-tab="pexp"${hqPexp().length ? '' : ' hidden'}>Pending Expenses <span class="todo-n">${hqPexp().length}</span></button>`;   // b572
+  const pexpSec = '<div class="htd-sec k-pexp" id="hqPexp"></div>';
   const total = (k, list) => list.reduce((t,x)=>t+hqTodoCount(k,x),0);
   // b532: Show ▾ with ticks, A to Z (practice).
   const mineK = mineTab ? [{key:'mine', label:'My To Dos', n:hqMine().length, hidden:!hqMine().length}] : [];
-  const showRow = () => `<div class="todo-tabs">${todoShowHTML('hq', mineK.concat(live.map(x=>({key:x.key, label:x.label, n:total(x.key, D.out[x.key])}))), HQTODO.off)}</div>`;
-  if(!live.length){ body.innerHTML = (mineTab ? (TD_ON ? showRow() : `<div class="todo-tabs"><span class="todo-show">Show</span>${mineTab}</div>`) + `<div class="htd-sec k-mine" id="hqMine"></div>` : '') + '<div class="htd-empty htd-none">Nothing waiting anywhere. 🙏</div>'; renderHqMine(); if(BN8_ON) tdPopFit(); return; }
+  const pexpK = [{key:'pexp', label:'Pending Expenses', n:hqPexp().length, hidden:!hqPexp().length}];
+  const showRow = () => `<div class="todo-tabs">${todoShowHTML('hq', mineK.concat(pexpK, live.map(x=>({key:x.key, label:x.label, n:total(x.key, D.out[x.key])}))), HQTODO.off)}</div>`;
+  if(!live.length){ body.innerHTML = (mineTab ? (TD_ON ? showRow() : `<div class="todo-tabs"><span class="todo-show">Show</span>${mineTab}${pexpTab}</div>`) + `<div class="htd-sec k-mine" id="hqMine"></div>` + pexpSec : '') + '<div class="htd-empty htd-none">Nothing waiting anywhere. 🙏</div>'; renderHqMine(); if(BN8_ON) tdPopFit(); return; }
   let h = TD_ON ? showRow() : '<div class="todo-tabs"><span class="todo-show">Show</span>' + mineTab + live.map(x=>`<button type="button" class="todo-tab tt-${x.key}${HQTODO.off[x.key]?'':' on'}"
-      aria-pressed="${!HQTODO.off[x.key]}" data-act="hqtodofilter" data-tab="${x.key}">${esc(x.label)} <span class="todo-n">${total(x.key, D.out[x.key])}</span></button>`).join('') + '</div>';
+      aria-pressed="${!HQTODO.off[x.key]}" data-act="hqtodofilter" data-tab="${x.key}">${esc(x.label)} <span class="todo-n">${total(x.key, D.out[x.key])}</span></button>`).join('') + pexpTab + '</div>';
   const shown = live.filter(x=>!HQTODO.off[x.key]);
   if(mineTab && !TD_ON) h += '<div class="htd-sec k-mine" id="hqMine"></div>';
-  if(!shown.length && !(hqMine().length && !HQTODO.off.mine)) h += TD_ON ? '<div class="htd-empty">Everything is hidden. Tick a kind under Show.</div>' : '<div class="htd-empty">Everything is hidden — tap a kind above to show it.</div>';
-  (TD_ON ? tdAZ(mineK.concat(shown)) : shown).forEach(kind=>{
+  if(!shown.length && !(hqMine().length && !HQTODO.off.mine) && !(hqPexp().length && !HQTODO.off.pexp)) h += TD_ON ? '<div class="htd-empty">Everything is hidden. Tick a kind under Show.</div>' : '<div class="htd-empty">Everything is hidden — tap a kind above to show it.</div>';
+  (TD_ON ? tdAZ(mineK.concat(pexpK, shown)) : shown).forEach(kind=>{
     const k = kind.key;
     if(k==='mine'){ h += '<div class="htd-sec k-mine" id="hqMine"></div>'; return; }
+    if(k==='pexp'){ h += pexpSec; return; }
     h += `<div class="htd-sec k-${k}"><div class="todo-h">${esc(kind.label)}</div>`;
     D.groups[k].forEach(gr=>{
       const p = gr.p, n = total(k, gr.items);
@@ -13993,6 +14012,7 @@ function renderHqTodo(ev){
     });
     h += '</div>';
   });
+  if(!TD_ON) h += pexpSec;
   body.innerHTML = h;
   renderHqMine();
   if(TD_ON) tdPopFit();
@@ -14009,6 +14029,8 @@ function hqTodoReport(){
       out.push('• ' + gr.p.up.concat([gr.p.name]).join(' › ') + ': ' + n + (money ? ' · ' + money : ''));
     });
   });
+  // b572: Pending Expenses, as on screen, worded as in the other pages' To Do report.
+  if(hqPexp().length && !HQTODO.off.pexp) out.push('', '*PENDING EXPENSES*', hqPexp().map(x=>`${String(x.ts||'').slice(0,10)} · ${x.desc}: cost not known yet${x.notes ? ' — ' + x.notes : ''}`).join('\n'));
   if(out.length===1){ toast('Nothing waiting anywhere.'); return; }
   reportDialog({ title:'To Do Summary', make: () => out.join('\n') });
 }
@@ -36115,6 +36137,7 @@ async function pendExpSet(list){
   catch(e){ toast('Could not keep that on your To Do: ' + e.message, true); }
   if(BN21_ON) try{ notesPull(true); }catch(e){}   // b550: the 🔔 shows the change at once
   try{ renderBottom(); }catch(e){ try{ renderAll(); }catch(e2){} }
+  try{ renderHqPexp(); }catch(e){}   // b572: Global Level's To Do Summary
 }
 /* Where a Pending Expense shows (b340, Gita: "The pending cost for shipping
    books is on every to-do list. It should only be on universal apps or the

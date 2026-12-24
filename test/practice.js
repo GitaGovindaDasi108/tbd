@@ -16,10 +16,10 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   const LIVE = 'https://tbs-server.example.workers.dev/', PHRASE = 'read-only-copy-phrase';
   const live = makeServer({ exec: sqlOf(liveDb), timeZone: 'UTC', fetchImpl: async () => { throw new Error('offline'); },
     googleClientId: 'c', adminEmails: 'owner@example.com', practiceSecret: PHRASE });
-  let liveCalls = 0;
+  let liveCalls = 0; const liveActs = [];
   const toLive = async (url, init) => {
     if (url !== LIVE) throw new Error('offline');
-    liveCalls++;
+    liveCalls++; liveActs.push(JSON.parse(init.body).action);
     const text = await live.request({ postData: { contents: init.body } });
     return { status: 200, text: async () => text };
   };
@@ -92,7 +92,30 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   t.push(['a Regional Lead cannot start practice over', !(await ask(practice, { s: 'Prita', action: 'practiceReset' })).ok]);
   await L({ action: 'sell', season: SA, saleId: 'LIVE2', location: 'wh_it', bookId: 'sr_en', legs: [{ type: 'Card', cur: 'EUR', amt: 35 }] });
   const bnw = await P({ action: 'buildNoteSave', isNew: true, id: 'bn_keep', text: 'Keep me through a start-over' });
+  // b572 (Gita, 24 Dec): the To Do and the bell start over from live too.
+  const pref = (f, key, value) => f({ action: 'setMyPref', key, value });
+  await pref(L, 'myTodo', [{ id: 'lt', subj: 'Live to do', desc: '', ts: '' }]);
+  await pref(L, 'pendExp', [{ id: 'lp', desc: 'Shipping: live batch', ts: '2026-12-20T00:00:00Z' }]);
+  await pref(P, 'myTodo', [{ id: 'pt', subj: 'Practice to do', desc: '', ts: '' }]);
+  await pref(P, 'pendExp', [{ id: 'pp', desc: 'Printing: practice only', ts: '2026-12-22T00:00:00Z' }]);
+  await pref(P, 'lowOff', { sr_en: 'rev' });
+  await pref(P, 'curShow', 2);
+  await pref(P, 'mail', 'all');
   const rs = await P({ action: 'practiceReset' });
+  const pp = (await P({ action: 'me' })).result.prefs, pn = (await P({ action: 'notices' })).result.items;
+  t.push(['b572: after a start-over the own To Dos are live\'s', pp.myTodo.length === 1 && pp.myTodo[0].id === 'lt']);
+  t.push(['b572: …the Pending Expenses too, in the bell as well', pp.pendExp.length === 1 && pp.pendExp[0].id === 'lp'
+    && pn.filter(n => n.kind === 'pexp').map(n => n.id).join() === 'lp']);
+  t.push(['b572: …a low stock alert dismissed only in practice is back', !pp.lowOff]);
+  t.push(['b572: …other settings of theirs in practice stay', pp.curShow === 2 && pp.mail === 'all']);
+  t.push(['b572: …and no one\'s "already told" list is brought from live', !sqlOf(prDb)("SELECT k FROM prop WHERE k LIKE 'mailSeen:%' OR k LIKE 'pushSeen:%'").length]);
+  liveActs.length = 0; await P({ action: 'ping' });
+  t.push(['b572: …so the start-over itself emails nothing', liveActs.indexOf('practiceMail') < 0]);
+  const at0 = sqlOf(prDb)("SELECT at FROM pref WHERE key = 'pendExp'")[0].at; await new Promise(r => setTimeout(r, 5));
+  await P({ action: 'practiceReset' });
+  t.push(['b572: …starting over again writes none of them (nothing changed)', sqlOf(prDb)("SELECT at FROM pref WHERE key = 'pendExp'")[0].at === at0]);
+  const solo = await P({ action: 'soloCopy' });
+  t.push(['b572: …and the list of everyone\'s To Dos is not put in a Solo copy', solo.ok && !('todoPrefs' in solo.result) && !('todoPrefs' in solo.result.people)]);
   const bnl = (await P({ action: 'buildNotes' })).result || [];
   t.push(['b510: starting practice over keeps the Build Notes', bnw.ok && bnl.some(n => n.id === 'bn_keep' && /Keep me/.test(n.text))]);
   st = (await P({ action: 'getState', season: SA })).state;
