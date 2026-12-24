@@ -3233,6 +3233,14 @@ html.bn11 .sp .sp-axnew .ln-new{display:flex;flex-wrap:wrap;gap:6px;align-items:
 .al-main{min-width:0}
 .al-text{font-size:13.5px;color:var(--ink);line-height:1.4;overflow-wrap:anywhere}
 .al-meta{font-size:11.5px;color:var(--muted);margin-top:2px}
+/* b570: a name that opens what that person did; the Transfer Log's name under its line. */
+.who-b{background:none;border:none;box-shadow:none;padding:0;margin:0;font:inherit;color:inherit;cursor:pointer;text-align:left;
+  text-decoration:underline;text-decoration-style:dotted;text-underline-offset:2px;overflow-wrap:anywhere;position:relative;-webkit-tap-highlight-color:transparent}
+.who-b::after{content:'';position:absolute;inset:-4px 0}
+.who-no{font-style:italic}
+.tl-row.has-who summary{display:block}
+.tl-l{display:flex;align-items:center;gap:10px;min-width:0}
+.tl-by{display:block;font-size:11.5px;color:var(--muted);margin-top:3px;overflow-wrap:anywhere}
 .al-row.undone .al-text{text-decoration:line-through;color:var(--muted)}
 .al-undone{color:var(--clay);font-weight:700}
 .al-act .btn{white-space:nowrap}
@@ -3661,7 +3669,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b569</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b570</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -12767,10 +12775,12 @@ function logItemHTML(x, opts){
   if(x.comments) det.push(['Notes', esc(x.comments)]);
   det.push(['Sold at', esc(x._sheet ? x._poCity : locNameFull(x.location))]);
   if(conOwner) det.push(['Belongs to', esc(conOwner.name) + ' (consignment)']);
-  if(x.soldBy) det.push(['Recorded by', esc(x.soldBy)]);
+  if(WHO_ON ? !x._sheet || x.soldBy : x.soldBy) det.push(['Recorded by', byHTML(x._bundle ? ((x._members||[])[0]||x).soldBy : x.soldBy, x._bundle ? ((x._members||[])[0]||x).soldById : x.soldById)]);
   // Someone else changed it (b258): a note only, the sale stays the seller's.
   const edBy = x._bundle ? ((x._members||[]).find(m=>m.editedBy)||{}).editedBy : x.editedBy;
-  if(edBy) det.push(['Edited by', esc(edBy)]);
+  if(edBy) det.push(['Edited by', byHTML(edBy)]);
+  if(WHO_ON){ const dl = [...new Set((x._bundle ? x._members||[] : [x]).map(m=>m.deliveredBy).filter(Boolean))];
+    if(dl.length) det.push(['Delivered by', dl.map(n=>whoHTML(n)).join(', ')]); }
   if(x.type==='PREORDER' && x.fulfilBy){
     det.push(['Delivery', 'Requested from '+esc(anyRegionName(x.fulfilBy))
       + ` <button class="btn btn-ghost btn-sm" data-act="rqwithdraw" data-id="${esc(x.saleId)}">Withdraw request</button>`]);
@@ -14326,8 +14336,8 @@ function renderMismatches(sortedOpen){
   $('#countList').innerHTML = shown.map(m=>`<div class="ho-row ${m.status==='open'?'waiting':'received'}">
       <div><b>${esc(locName(m.location))}</b> · ${bk(m.bookId)}: expected <b>${m.expected}</b>, counted <b>${m.counted}</b>
         <span class="cnt-diff">(${m.counted>m.expected?'+':''}${m.counted-m.expected})</span>
-        <div class="muted-note">${m.by?'Counted by '+esc(m.by)+', ':''}${esc(fmtWhen(m.ts))}${m.note?' — “'+esc(m.note)+'”':''}${m.status!=='open'
-          ? `<br>${m.status==='accepted'?'Count accepted':'Settled'} by ${esc(m.answeredBy||'')} — “${esc(m.answer)}”` : ''}</div></div>
+        <div class="muted-note">${m.by||WHO_ON?'Counted by '+byHTML(m.by||'')+', ':''}${esc(fmtWhen(m.ts))}${m.note?' — “'+esc(m.note)+'”':''}${m.status!=='open'
+          ? `<br>${m.status==='accepted'?'Count accepted':'Settled'} by ${byHTML(m.answeredBy||'')} — “${esc(m.answer)}”` : ''}</div></div>
       ${mayAnswerCount(m) ? `<span class="adm-btns"><button class="btn btn-primary btn-sm" data-act="cntanswer" data-id="${esc(m.id)}">Look into…</button></span>`
         : (m.status==='open' ? `<span class="muted-note">with ${esc(nextUp(m))}</span>` : '')}
     </div>`).join('');
@@ -16660,8 +16670,8 @@ function transferLogModal(){
   const added = m => m.kind==='ADJUST' && mine.has(m.toLoc) && !/^(Closing count|Shipment)/.test(String(m.note||''));
   (STATE.stockMoves||[]).filter(m=>m && m.bookId && Number(m.qty) > 0 && (added(m) || m.kind==='TRANSFER' && (mine.has(m.fromLoc)!==mine.has(m.toLoc) || sub(m)))).forEach(m=>{
     const isSub = m.kind==='TRANSFER' && sub(m), out = !isSub && m.kind==='TRANSFER' && mine.has(m.fromLoc), other = m.kind==='ADJUST' ? '+' + m.toLoc : isSub ? m.fromLoc + '>' + m.toLoc : out ? m.toLoc : m.fromLoc;
-    const t = new Date(m.ts || 0), key = (isSub ? 's|' : out ? 'o|' : 'i|') + other + '|' + Math.floor(t.getTime() / 60000);
-    if(!groups.has(key)) groups.set(key, {out, sub:isSub, add:m.kind==='ADJUST', from:m.fromLoc, to:m.toLoc, other, ts:t, items:{}, notes:new Set()});
+    const t = new Date(m.ts || 0), key = (isSub ? 's|' : out ? 'o|' : 'i|') + other + '|' + Math.floor(t.getTime() / 60000) + (WHO_ON ? '|' + (m.byId || m.by || '') : '');
+    if(!groups.has(key)) groups.set(key, {out, sub:isSub, add:m.kind==='ADJUST', from:m.fromLoc, to:m.toLoc, other, by:m.by, byId:m.byId, ts:t, items:{}, notes:new Set()});
     const g = groups.get(key); g.items[m.bookId] = (g.items[m.bookId]||0) + Number(m.qty);
     if(m.note) g.notes.add(m.note);
   });
@@ -16684,8 +16694,8 @@ function transferLogModal(){
   openModal(`${mHead('Transfer log — ' + esc(xlWh(locName(CUR_LOC))))}
     <div class="m-body">
       <div class="tl-key"><span class="tl-in">⬇ In</span><span class="tl-out">⬆ Out</span>${mine.size > 1 ? '<span class="tl-sub">⇄ Sub-warehouse</span>' : ''}</div>
-      ${list.length ? list.map(g=>`<details class="tl-row ${g.sub ? 'sub' : g.out ? 'out' : 'in'}">
-        <summary><span class="tl-d">${esc(day(g.ts))}</span><span class="tl-w">${g.sub ? '⇄' : g.out ? '⬆' : '⬇'} ${esc(where(g))}</span><span class="tl-n">${n(g)} book${n(g)===1?'':'s'}</span><span class="tl-car" aria-hidden="true">▸</span></summary>
+      ${list.length ? list.map(g=>`<details class="tl-row ${g.sub ? 'sub' : g.out ? 'out' : 'in'}${WHO_ON ? ' has-who' : ''}">
+        <summary>${WHO_ON ? '<span class="tl-l">' : ''}<span class="tl-d">${esc(day(g.ts))}</span><span class="tl-w">${g.sub ? '⇄' : g.out ? '⬆' : '⬇'} ${esc(where(g))}</span><span class="tl-n">${n(g)} book${n(g)===1?'':'s'}</span><span class="tl-car" aria-hidden="true">▸</span>${WHO_ON ? `</span><span class="tl-by">${whoHTML(g.by, g.byId)}</span>` : ''}</summary>
         <div class="tl-det">${Object.keys(g.items).map(id=>`<div class="tl-it"><span>${esc((bookById(id)||{}).name || id)}</span><b>${g.items[id]}</b></div>`).join('')}
           <div class="muted-note">${esc(time(g.ts))}${g.notes.size ? ' · ' + esc([...g.notes].join(' · ')) : ''}</div></div>
       </details>`).join('') : '<div class="cash-empty">No transfers in or out yet.</div>'}
@@ -16807,7 +16817,7 @@ function transfersModal(){
           <span class="cash-logamt ${cls}">${amtStr}</span>
         </div>
         <div class="cash-logbot">
-          <span class="cash-logwhen">${esc(when)}${m.note?' · '+esc(m.note):''}</span>
+          <span class="cash-logwhen">${esc(when)}${WHO_ON ? ' · ' + whoHTML(m.by, m.byId) : ''}${m.note?' · '+esc(m.note):''}</span>
           <span class="cash-logacts">${counts}${canUndo?`
             <button class="cash-mini danger" data-act="undomove" data-id="${esc(m.id)}"
               title="Undo this movement">↺</button>`:''}</span>
@@ -18483,7 +18493,7 @@ function costsModal(editId, presetPartner){
         <div class="cost-row">
           <div class="cost-main"><b>${esc(c.category)}</b>${c.payType?` · ${esc(c.payType)}`:''}${
             c.partnerId?` <span class="con-tag">${esc((partnerById(c.partnerId)||{}).name||'consignment')}</span>`:''}
-            <span class="cost-where">${esc(locName(c.location))}${c.note?' · '+esc(c.note):''}</span></div>
+            <span class="cost-where">${esc(locName(c.location))}${c.note?' · '+esc(c.note):''}${WHO_ON && !c.bc ? ' · ' + whoHTML(c.by, c.byId) : ''}</span></div>
           <div class="cost-amt-v">−${esc(cashFmt(c.amt,c.cur))}</div>
           <span class="cost-btns">
             <button class="btn btn-ghost btn-xs" data-act="costedit" data-id="${esc(c.id)}">Edit</button>
@@ -18623,7 +18633,7 @@ async function myExpensesModal(){
 }
 /* One expense as a card. `fin`: Finance's view, with who it is for and the buttons to pay it back. */
 function expCardHTML(x, fin){
-  const who = x.forName ? esc(x.forName) + (fin ? ` <span class="muted-note">(entered by ${esc(x.byName)})</span>` : ' (entered by Finance)') : esc(x.byName||'');
+  const who = x.forName ? esc(x.forName) + (fin ? ` <span class="muted-note">(entered by ${byHTML(x.byName)})</span>` : ' (entered by Finance)') : byHTML(x.byName||'');
   const paidBack = x.kind==='reimburse' ? expPayBackHTML(x, fin ? x.id : '') : '';
   const done = (x.status==='paid'||x.status==='declined') && x.doneAt
     ? `<div class="muted-note">${esc(EXP_STATUS[x.status])} by ${esc(x.doneBy)}, ${esc(x.status==='paid' && x.paidOn ? x.paidOn : String(x.doneAt).slice(0,10))}${x.doneNote?' · '+esc(x.doneNote):''}</div>` : '';
@@ -25554,7 +25564,7 @@ function seasonCashModal(){
     return `<div class="cash-logrow">
       <div class="cash-logtop"><span class="cash-logdesc">${desc}</span>
         <span class="cash-logamt ${chg?'with-change':''}">${amtText}</span></div>
-      <div class="cash-logbot"><span class="cash-logwhen">${esc(when)}${c.by?' · '+esc(c.by):''}${c.note?' · '+esc(c.note):''}</span>
+      <div class="cash-logbot"><span class="cash-logwhen">${esc(when)}${WHO_ON ? ' · '+whoHTML(c.by) : c.by?' · '+esc(c.by):''}${c.note?' · '+esc(c.note):''}</span>
         <span class="cash-logacts">${c.id?`<button class="cash-mini danger" data-delentry="${esc(c.id)}" title="Remove this movement">✕</button>`:''}</span></div>
     </div>`;
   }).join('') || '<div class="cash-empty">No movements yet.</div>';
@@ -25588,7 +25598,7 @@ function seasonCashModal(){
         return `<div class="cash-sub">Withdrawn Change</div>` + out.map(c=>`
           <div class="chg-row">
             <div class="chg-main"><b>${esc(cashFmt(c.amt,c.cur))}</b> from ${esc(changeSourceName(c))}
-              <span class="chg-where">now at ${esc(cashAcctName(c.loc))}</span></div>
+              <span class="chg-where">now at ${esc(cashAcctName(c.loc))}${WHO_ON ? ' · ' + whoHTML(c.by) : ''}</span></div>
             <span class="chg-acts">
               <button class="btn btn-ghost btn-xs" data-act="chgback" data-id="${esc(c.id)}">Return Change</button>
               <button class="cash-mini danger" data-act="chgdel" data-id="${esc(c.id)}" title="Remove this entry">✕</button>
@@ -25854,7 +25864,7 @@ function cashModal(){
           <span class="cash-logamt ${chg?'with-change':''}">${sign}${amtStr}</span>
         </div>
         <div class="cash-logbot">
-          <span class="cash-logwhen">${esc(when)}${c.by?' · '+esc(c.by):''}${c.note?' · '+esc(c.note):''}</span>
+          <span class="cash-logwhen">${esc(when)}${WHO_ON ? ' · '+whoHTML(c.by) : c.by?' · '+esc(c.by):''}${c.note?' · '+esc(c.note):''}</span>
           <span class="cash-logacts">
             ${id?`<button class="cash-mini danger" data-delentry="${esc(id)}" title="Remove this movement">✕</button>`:''}
           </span>
@@ -25911,7 +25921,7 @@ function cashModal(){
           return `<div class="chg-row">
             <div class="chg-main"><b>${esc(cashFmt(c.amt,c.cur))}</b> from ${esc(changeSourceName(c))}
               <span class="chg-where">now at ${esc(cashAcctName(c.loc))}${
-                orphan?' · no matching movement':''}</span></div>
+                orphan?' · no matching movement':''}${WHO_ON ? ' · ' + whoHTML(c.by) : ''}</span></div>
             <span class="chg-acts">
               ${orphan?'':`<button class="btn btn-ghost btn-xs" data-act="chgback" data-id="${esc(c.id)}">Return Change</button>`}
               <button class="cash-mini danger" data-act="chgdel" data-id="${esc(c.id)}" title="Remove this entry">✕</button>
@@ -33836,7 +33846,7 @@ function partnersModal(){
         if(!paid.length) return '';
         return `<div class="sh-meta" style="margin-top:6px">Handed over so far</div>` +
           paid.map(x=>`<div class="sh-top" style="font-size:12px">
-            <span>${cashFmt(x.amt,x.cur)} · ${esc(x.method||'Cash')}${x.note?' · '+esc(x.note):''}</span>
+            <span>${cashFmt(x.amt,x.cur)} · ${esc(x.method||'Cash')}${x.note?' · '+esc(x.note):''}${WHO_ON ? ' · ' + whoHTML(x.by, x.byId) : ''}</span>
             <button class="cash-mini" data-act="condelpay" data-id="${esc(x.id)}"
               title="Remove this record">✕</button></div>`).join('');
       })()}
@@ -33862,7 +33872,7 @@ function partnersModal(){
         if(!mine.length) return '';
         return `<div class="sh-meta" style="margin-top:6px">Expenses taken off what is owed</div>` +
           mine.map(c=>`<div class="sh-top" style="font-size:12px">
-            <span>−${cashFmt(c.amt,c.cur)} · ${esc(c.category)}${c.payType?' · '+esc(c.payType):''}${c.note?' · '+esc(c.note):''}</span>
+            <span>−${cashFmt(c.amt,c.cur)} · ${esc(c.category)}${c.payType?' · '+esc(c.payType):''}${c.note?' · '+esc(c.note):''}${WHO_ON ? ' · ' + whoHTML(c.by, c.byId) : ''}</span>
             <button class="cash-mini" data-act="costedit" data-id="${esc(c.id)}" title="Edit this cost">✎</button></div>`).join('');
       })()}
     </div>`;
@@ -34185,7 +34195,7 @@ function shipCardHTML(x, incoming, readOnly, part){
     ${x.trackingUrl?`<div class="sh-who"><a href="${esc(x.trackingUrl)}" target="_blank" rel="noopener">Track it</a></div>`:''}
     <div class="sh-meta">${eta?`Expected ${esc(eta)}`:'No arrival date yet'}
       ${x.status==='PARTIAL'?'<span class="sh-tag">partly delivered</span>':''}
-      ${x.note?' · '+esc(x.note):''}</div>
+      ${x.note?' · '+esc(x.note):''}</div>${shipByHTML(x)}
     <div class="sh-books">${books.map(r=>
       `<span class="sh-chip ${r.left?'':'done'}">${esc(r.b.name)}:
         ${r.arrived?`<b>${r.arrived} of ${r.sent}</b> arrived${r.left?` · ${r.left}`:''}`
@@ -34206,6 +34216,7 @@ function shipCardHTML(x, incoming, readOnly, part){
   </details>`;
 }
 
+const shipByHTML = x => WHO_ON ? `<div class="sh-meta">Sent by ${whoHTML(x.sentBy, x.sentById)}</div>` : '';
 function shipPartCardHTML(x, incoming, readOnly, p){
   const admin = isAdmin() && !readOnly;
   if(readOnly) incoming = false;
@@ -34218,7 +34229,7 @@ function shipPartCardHTML(x, incoming, readOnly, p){
     ${BN23_ON ? '' : `<div class="sh-route sh-in">${esc(shipLabel(x))}</div>`}
     <div class="sh-who">Courier ${i} of ${of}${x.carrier && x.carrier!==p.carrier ? ' · batch sent with ' + esc(x.carrier) : ''}</div>
     ${rcv || rcvPh ? `<div class="sh-who">Receiving: ${esc(rcv||'')}${rcvPh ? ` <span class="sh-ph">${waLink(rcvPh)}</span>` : ''}</div>` : ''}
-    <div class="sh-meta">${eta?`Expected ${esc(eta)}`:'No arrival date yet'}${x.note?' · '+esc(x.note):''}</div>
+    <div class="sh-meta">${eta?`Expected ${esc(eta)}`:'No arrival date yet'}${x.note?' · '+esc(x.note):''}</div>${shipByHTML(x)}
     <div class="sh-books">${Object.keys(p.items||{}).filter(b=>p.items[b]>0).map(b=>`<span class="sh-chip">${esc((bookById(b)||{}).name||'A title')}: <b>${p.items[b]}</b></span>`).join('')}</div>
     <div class="sh-acts">
       ${incoming?`<button class="btn btn-green btn-sm" data-act="shpartarrive" data-id="${esc(x.shipId)}" data-part="${esc(p.id)}">${esc(p.carrier)}’s Books Arrived</button>`:''}
@@ -34267,7 +34278,7 @@ function shipPartsHTML(x, incoming){
       return `<label class="sh-pt ${p.at?'done':''}">
         <input type="checkbox" data-act="shpartgo" data-id="${esc(x.shipId)}" data-part="${esc(p.id)}" ${p.at?'checked disabled':''} ${!p.at && !incoming?'disabled':''}>
         <span class="sh-ptx"><span class="sh-ptn">${esc(p.carrier)}</span>${p.phone?` <span class="sh-ph">${waLink(p.phone)}</span>`:''}
-          · ${n} book${n===1?'':'s'}${p.at?' · arrived':''}
+          · ${n} book${n===1?'':'s'}${p.at?' · arrived':''}${WHO_ON && p.at && p.by ? ', marked by ' + esc(p.by) : ''}
           ${n?`<span class="sh-ptb">${esc(shipPartBooks(p))}</span>`:''}</span></label>`;
     }).join('')}
     ${unN && shipTotal(x) ? `<div class="sh-pt-un">Not given to a carrier yet: ${esc(un.map(r=>`${r.b.name} ${r.n}`).join(' · '))}</div>` : ''}
@@ -37426,7 +37437,7 @@ function looseMoveEntries(list){
       const text = m.kind==='ADJUST'
         ? (q>0?'Added ':'Removed ') + Math.abs(q) + ' × ' + b + ' at ' + locName(m.toLoc)
         : 'Moved ' + q + ' × ' + b + ' from ' + locName(m.fromLoc) + ' → ' + locName(m.toLoc);
-      return {id:'MV:'+m.id, moveId:m.id, ts:m.ts, who:'', text: text + (m.note ? ' — “'+m.note+'”' : ''),
+      return {id:'MV:'+m.id, moveId:m.id, ts:m.ts, who: WHO_ON ? (m.by===undefined && STATE.byOn ? meLabel() : m.by||'') : '', whoId:m.byId||'', text: text + (m.note ? ' — “'+m.note+'”' : ''),
         locs:[m.fromLoc, m.toLoc].filter(Boolean), regions:[], canUndo:true, loose:true};
     });
 }
@@ -37595,6 +37606,66 @@ function actSeasonTag(e){
   return s ? (s.name||'') : '';
 }
 
+/* ---- Who did it (b570, practice first; Gita, 24 Dec: "Ever action that is deisplayed in the app needs to be connected
+   ot the person who did it. Transfer log, activity log, everything, We also need to be able to track the action back to
+   the person."). Every line names the person; a tap on the name opens everything they did. Nothing is guessed: a line from
+   before people signed in says so. */
+const WHO_ON = PRACTICE_NEW;
+const WHO_NONE = /^(main app|coordinator link|seller link|reimbursement link)?$/;
+const WHO_APP = /^(The app|Pre-order sheet|Expenses|Read only)$/;
+const whoTap = () => !!ME && !SHARE_KEY && !isSeller();
+/* undefined = made on this device a moment ago and not back from the server yet: this person's own. */
+function whoHTML(name, id){
+  if(name===undefined && STATE && STATE.byOn){ name = meLabel(); id = (ME && ME.email) || ''; }
+  name = String(name||'').trim();
+  if(WHO_NONE.test(name)) return '<span class="who-no">Name not recorded</span>';
+  if(WHO_APP.test(name) || !whoTap()) return esc(name);
+  return `<button type="button" class="who-b" data-act="who" data-n="${esc(name)}" data-i="${esc(id||'')}" title="Everything ${esc(name)} did">${esc(name)}</button>`;
+}
+/* The same, for a line that showed a name only when there was one. */
+const byHTML = (name, id) => WHO_ON ? whoHTML(name, id) : esc(name||'');
+let WHO_BACK = null;             // the log a name was tapped in, to go back to
+function personLogModal(name, id){
+  if(!whoTap()) return;
+  const back = WHO_BACK; WHO_BACK = null;
+  openModal(`
+    ${mHead('Everything ' + esc(name) + ' Did')}
+    <div class="m-body">
+      <input id="plSearch" class="al-search" type="search" placeholder="Search — a title, a place">
+      <div id="plState" class="hint sp-loading"><span class="spin-d"></span></div>
+      <div id="plList" class="al-list"></div>
+      <div class="err" id="modalErr"></div>
+    </div>
+    <div class="m-foot">${back ? '<button class="btn btn-ghost" id="plBack">‹ Back</button>' : ''}<button class="btn btn-ghost" onclick="closeModal()">Close</button></div>`, true);
+  if(back) $('#plBack').addEventListener('click', back);
+  const box = $('#plList'), day = d => d.toLocaleDateString(LOCALE, {weekday:'long', day:'numeric', month:'long', year:'numeric'});
+  const time = d => d.toLocaleTimeString(LOCALE, {hour:'2-digit', minute:'2-digit'});
+  let list = null, showN = AL_PAGE;
+  function draw(){
+    if(!box.isConnected || !list) return;
+    const q = fold(($('#plSearch').value||'').trim());
+    const all = list.filter(e=>!q || (e.text+' '+(e.parts||[]).map(x=>x.text).join(' ')).toLowerCase().normalize('NFD').replace(FOLD_RE,'').includes(q));
+    const shown = all.slice(0, showN), more = all.length - shown.length;
+    let last = '', h = '';
+    shown.forEach(e=>{
+      const d = new Date(e.ts), dk = isNaN(d) ? '' : day(d), undone = !!e.undoneAt, tag = actSeasonTag(e), parts = e.parts || [];
+      if(dk!==last){ h += `<div class="al-day">${esc(dk)}</div>`; last = dk; }
+      h += `<div class="al-row${undone?' undone':''}"><div class="al-time">${isNaN(d)?'':esc(time(d))}</div>
+        <div class="al-main"><div class="al-text">${esc(e.text)}</div>
+          <div class="al-meta">${esc(tag)}${undone ? `${tag?' · ':''}<span class="al-undone">Undone${e.undoneBy?' by '+esc(e.undoneBy):''}</span>` : ''}</div>
+          ${parts.length ? `<div class="al-parts">${parts.map(x=>`<div class="al-part${(x.undone||undone)?' undone':''}"><span class="al-part-t">${esc(x.text)}</span></div>`).join('')}</div>` : ''}</div></div>`;
+    });
+    if(more > 0) h += `<button type="button" class="btn btn-ghost btn-sm al-more" data-plmore="1">Show ${Math.min(more, AL_PAGE)} older (${more} more)</button>`;
+    box.innerHTML = h || `<div class="cash-empty">${q ? 'Nothing matches that search.' : 'Nothing recorded here yet.'}</div>`;
+  }
+  $('#plSearch').addEventListener('input', ()=>{ showN = AL_PAGE; draw(); });
+  box.addEventListener('click', e=>{ if(e.target.closest('[data-plmore]')){ showN += AL_PAGE; draw(); } });
+  post({action:'activity', person:{name, id:id||''}}).then(d=>{
+    if(!box.isConnected) return;
+    list = (d && d.result) || []; $('#plState').hidden = true; draw();
+  }).catch(err=>{ if(!box.isConnected) return; $('#plState').hidden = true; $('#modalErr').textContent = err.message; });
+}
+
 function activityModal(){
   if(isSeller()) return;
   const sid = ACT_ALL;
@@ -37637,9 +37708,9 @@ function activityModal(){
       h += `<div class="al-row${undone?' undone':''}">
         <div class="al-time">${isNaN(d)?'':esc(time(d))}</div>
         <div class="al-main"><div class="al-text">${esc(e.text)}</div>
-          <div class="al-meta">${esc([e.who||'', actSeasonTag(e)].filter(Boolean).join(' · '))}${undone
-            ? `${(e.who||actSeasonTag(e))?' · ':''}<span class="al-undone">Undone${e.undoneBy?' by '+esc(e.undoneBy):''}</span>`
-            : (someGone ? `${(e.who||actSeasonTag(e))?' · ':''}<span class="al-undone">Partly undone</span>` : '')}</div>
+          <div class="al-meta">${WHO_ON ? [whoHTML(e.who||'', e.whoId), esc(actSeasonTag(e))].filter(Boolean).join(' · ') : esc([e.who||'', actSeasonTag(e)].filter(Boolean).join(' · '))}${undone
+            ? `${(WHO_ON||e.who||actSeasonTag(e))?' · ':''}<span class="al-undone">Undone${e.undoneBy?' by '+byHTML(e.undoneBy):''}</span>`
+            : (someGone ? `${(WHO_ON||e.who||actSeasonTag(e))?' · ':''}<span class="al-undone">Partly undone</span>` : '')}</div>
           ${parts.length ? `<button type="button" class="al-tog" data-altog="${esc(e.id)}">${open?'▾':'▸'} ${parts.length===1?'1 title':parts.length+' titles'}</button>
             <div class="al-parts" ${open?'':'hidden'}>${parts.map(x=>`<div class="al-part${(x.undone||undone)?' undone':''}">
               <span class="al-part-t">${esc(x.text)}</span>
@@ -38800,6 +38871,9 @@ document.addEventListener('click',e=>{
   if(a==='stockorder'){ TITLES_ON ? titlesModal() : stockOrderModal(); return; }
   if(a==='bookorder'){ bookOrderModal(); return; }
   if(a==='activity'){ activityModal(); return; }
+  if(a==='who'){ const h = t.closest('#modal') && $('#modal h3'), ti = h ? (h.getAttribute('data-orig') || h.textContent) : '';
+    WHO_BACK = /^Activity Log/.test(ti) ? activityModal : /^Transfer log/.test(ti) ? transferLogModal : /^Stock movements/.test(ti) ? transfersModal : /^Cash Tracking/.test(ti) ? cashModal : null;
+    personLogModal(t.dataset.n, t.dataset.i); return; }
   if(a==='viewmode'){ setViewMode(document.body.classList.contains('list-view') ? 'cards' : 'list'); return; }
   if(a==='rqfulfil'){ remoteFulfilModal((STATE.remote||[]).find(x=>x.saleId===t.dataset.id)); return; }
   if(a==='rqdecline'){ remoteDecline((STATE.remote||[]).find(x=>x.saleId===t.dataset.id)); return; }

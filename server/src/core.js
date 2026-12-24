@@ -370,7 +370,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     VIEW = null; LAST_ACT = ''; LAST_TRAINEE = false; TRAIN = false;
     try { app.setUndoKey_(''); } catch (err) {}   // b539: nobody's ↶ ↷ until we know who is asking
     // b502: the one-time repair runs on the first request after this deploy, not an hour later.
-    if (!REOPEN_FIXED) { REOPEN_FIXED = true; try { app.sheetMemoClear_(); app.setSeasonContext_(''); app.reopenParentsFix_(); } catch (err) { console.log('reopenParentsFix_: ' + err); } }
+    if (!REOPEN_FIXED) { REOPEN_FIXED = true; try { app.sheetMemoClear_(); app.setSeasonContext_(''); app.reopenParentsFix_(); } catch (err) { console.log('reopenParentsFix_: ' + err); }
+      try { app.sheetMemoClear_(); app.setSeasonContext_(''); app.whoFill_(); } catch (err) { console.log('whoFill_: ' + err); } }   // b570, once
     try {
       const out = await request1(e);
       // b465: stock that went back up turns its dismissed low stock alert back on, at once.

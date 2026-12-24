@@ -213,7 +213,9 @@ var SALES_HEADERS = ['saleId','ts','location','type','bookId','qty',
      or an unexplained gap. Empty = none. */
   'disc',
   /* The buyer's email (b462), from a pre-order spreadsheet. */
-  'email'];
+  'email',
+  /* Who handed a pre-order's copy over (b570). */
+  'deliveredBy'];
 
 // Sheet theme — mirrors the colors used in index.html.
 var TH = {
@@ -252,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b569';
+var SERVER_BUILD = 'b570';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1147,6 +1149,7 @@ function handle(e) {
          were filed under whichever season the device was on, so most of them
          never showed). The app sorts out what belongs where you are standing. */
       var sid = (who.role === 'admin') ? '' : (whoSeason_(who) || activeSeasonId_());
+      if (params.person) return raw(JSON.stringify({ ok: true, result: personLog_(who, sid, params.person) }));   // b570
       return raw(JSON.stringify({ ok: true, result: activityList_(who, sid) }));
     }
 
@@ -4434,6 +4437,8 @@ function doSaveCost(p) {
     dbUpdate_('_costs', firstOnly_({ id: id }), obj);    // an edit
   } else {
     if (!obj.id) obj.id = 'C' + Utilities.getUuid().slice(0, 8);
+    dbAddCols_('_costs', ['by', 'byId']);
+    obj.by = String(_cashBy || ''); obj.byId = String(_meEmail || '').toLowerCase();   // who recorded it (b570); an edit keeps it
     dbInsert_('_costs', obj);                           // new (or a resend of a new one)
   }
   markDirtyRegions_([regionOfLoc_(loc)]);
@@ -6087,6 +6092,7 @@ function readState() {
       dsource: String(s.dsource || ''),
       soldBy: String(s.soldBy || ''),
       editedBy: String(s.editedBy || ''),
+      deliveredBy: String(s.deliveredBy || ''),
       changeamt: Number(s.changeamt) || 0,
       changecur: String(s.changecur || ''),
       disc: Number(s.disc) || 0,
@@ -6198,12 +6204,13 @@ function readState() {
         return { id: String(x.id), ts: x.ts, location: String(x.location || ''),
                  category: String(x.category || 'Other'), payType: String(x.payType || ''),
                  cur: String(x.cur || ''), amt: Number(x.amt) || 0, note: String(x.note || ''),
-                 partnerId: String(x.partnerId || '') };
+                 partnerId: String(x.partnerId || ''), by: String(x.by || ''), byId: String(x.byId || '') };
       }),
     payouts: objectsOf_('_payouts').filter(function (x) { return x && x.id; })
       .map(function (x) {
         return { id: String(x.id), partnerId: String(x.partnerId), ts: x.ts,
-                 cur: String(x.cur), amt: Number(x.amt) || 0, note: String(x.note || '') };
+                 cur: String(x.cur), amt: Number(x.amt) || 0, note: String(x.note || ''),
+                 by: String(x.by || ''), byId: String(x.byId || '') };
       }),
     outstanding: (function () {
       // Sales still owed or still to deliver, bucketed by location — so the app
@@ -6311,8 +6318,10 @@ function readState() {
                  fromLoc: String(m.fromLoc || ''), toLoc: String(m.toLoc || ''),
                  bookId: String(m.bookId), qty: Number(m.qty) || 0, note: String(m.note || ''),
                  fromBefore: m.fromBefore, fromAfter: m.fromAfter,
-                 toBefore: m.toBefore, toAfter: m.toAfter };
+                 toBefore: m.toBefore, toAfter: m.toAfter,
+                 by: String(m.by || ''), byId: String(m.byId || '') };
       }),
+    byOn: true,                 // b570: movements, costs and hand-overs say who did them
     serverTime: new Date().toISOString()
   };
 }
@@ -7343,12 +7352,13 @@ function stockMoveAppend_(o) {
     String(o.note || ''),
     // Counts either side of the move, so the log can show 2 → 1 / 6 → 7 and you
     // can see at a glance that it really happened.
-    blank(o.fromBefore), blank(o.fromAfter), blank(o.toBefore), blank(o.toAfter)
+    blank(o.fromBefore), blank(o.fromAfter), blank(o.toBefore), blank(o.toAfter),
+    String(_cashBy || ''), String(_meEmail || '').toLowerCase()      // who did it (b570)
   ]);
 }
 
 /* The buffer holds each movement as a list in this order. */
-var MOVE_FIELDS_ = ['id','ts','kind','fromLoc','toLoc','bookId','qty','note','fromBefore','fromAfter','toBefore','toAfter'];
+var MOVE_FIELDS_ = ['id','ts','kind','fromLoc','toLoc','bookId','qty','note','fromBefore','fromAfter','toBefore','toAfter','by','byId'];
 
 /** Write everything buffered so far. Safe to call at any time. */
 function flushStockMoves_() {
@@ -7357,6 +7367,7 @@ function flushStockMoves_() {
   _moveBuffer = [];                       // cleared first, so a failure can't double-write
   if (_jrnSnap) _jrnMoves = _jrnMoves.concat(rows);   // the undo journal keeps them (b347)
   if (!dbHas_('_stockmoves')) return;
+  dbAddCols_('_stockmoves', ['by', 'byId']);
   dbInsert_('_stockmoves', rows.map(function (r) {
     var o = {}; MOVE_FIELDS_.forEach(function (h, i) { o[h] = r[i]; }); return o;
   }));
@@ -9824,7 +9835,7 @@ function doMarkDelivered(p) {
     dbAddCols_('_sales', SALES_HEADERS);
     dbUpdate_('_sales', firstOnly_({ saleId: saleId }),
       { type: 'SALE', delivered: true, dsource: fromStock ? DSRC_WAREHOUSE : DSRC_OUTSIDE,
-        dfrom: fromStock ? src : '' });
+        dfrom: fromStock ? src : '', deliveredBy: String(_cashBy || '') });
     markDirty_(loc);
     if (fromStock && src && src !== loc) markDirty_(src);
     return;
@@ -10257,7 +10268,8 @@ function doPartnerPayout(p) {
       var seen = objectsOf_('_payouts').some(function (x) { return String(x.id) === rowId; });
       if (seen) return;                      // already recorded — a resend
     }
-    dbInsert_('_payouts', { id: rowId, partnerId: partnerId, ts: new Date(), cur: it.cur, amt: it.amt,
+    dbAddCols_('_payouts', ['by', 'byId']);
+    dbInsert_('_payouts', { by: String(_cashBy || ''), byId: String(_meEmail || '').toLowerCase(), id: rowId, partnerId: partnerId, ts: new Date(), cur: it.cur, amt: it.amt,
                             note: String(p.note || '').trim(), method: String(p.method || 'Cash') });
     /* Cash handed over physically leaves the box, so the tracker has to see it
        go. A digital hand-over never touched the box, so it doesn't. */
@@ -10680,6 +10692,7 @@ function renamePerson_(email, from, to) {
   // Sub-warehouses kept by them (named for the keeper).
   upd('_holders', function (o) { return was(o.name) ? { name: to } : null; });
   upd('_sales', function (o) { return mine(o.soldById) && o.soldBy ? { soldBy: to } : null; });
+  // (b570: stock movements, costs and hand-overs keep the name as it was, like the Activity Log; tapping it finds them all the same.)
   upd('_expenses', function (o) {
     var f = {};
     if (mine(o.byEmail) && o.byName) f.byName = to;
@@ -12915,6 +12928,8 @@ function describe_(action, p, result, moves, who) {
   return d;
 }
 function cashText_(action, p) {
+  // b570: the cash window names its accounts fromAcct and toAcct; these lines read "from undefined → undefined".
+  p = Object.assign({}, p, { from: p.from || p.fromAcct, to: p.to || p.toAcct, acct: p.acct || p.toAcct });
   var amt = (p.amt !== undefined ? p.amt : '') + (p.cur ? ' ' + p.cur : '');
   if (action === 'cashMove') return 'Moved ' + amt + ' cash from ' + locLabel_(p.from) + ' → ' + locLabel_(p.to);
   if (action === 'cashMoveAll') return 'Moved all cash from ' + locLabel_(p.from) + ' → ' + locLabel_(p.to);
@@ -13093,6 +13108,14 @@ function jrnNorm_(o) {
   Object.keys(p).sort().forEach(function (k) { out[k] = String(p[k]); });
   return JSON.stringify(out);
 }
+/* b570: who did it is filled in on older rows from the Activity Log (whoFill_), after their changes were noted
+   for ↶ ↷. That alone never counts as "changed again afterwards". */
+var JRN_WHO_ = { _stockmoves: ['by', 'byId'], _costs: ['by', 'byId'], _payouts: ['by', 'byId'], _shipments: ['sentBy'], _cash: ['by'] };
+function jrnNoWho_(t, o) {
+  if (!o || !JRN_WHO_[t]) return o;
+  var c = {}; Object.keys(o).forEach(function (k) { if (JRN_WHO_[t].indexOf(k) < 0) c[k] = o[k]; });
+  return c;
+}
 function jrnDiff_() {
   if (!_jrnSnap) return '';
   var out = [];
@@ -13172,7 +13195,7 @@ function jrnApply_(J, dir) {
         c._qty = to;
         return;
       }
-      if (jrnNorm_(i === undefined ? null : rows[i]) !== jrnNorm_(c[have])) {
+      if (jrnNorm_(i === undefined ? null : jrnNoWho_(c.t, rows[i])) !== jrnNorm_(jrnNoWho_(c.t, c[have]))) {
         throw new Error(dir === 'undo'
           ? 'This was changed again afterwards, so it can’t be undone on its own. Undo the newer change first.'
           : 'Something has changed since, so this can’t be redone.');
@@ -13188,6 +13211,8 @@ function jrnApply_(J, dir) {
         var bits = c.k.split('\u0002')[0].split('\u0001');
         tgt = { location: bits[0], bookId: bits[1], qty: c._qty };
       }
+      // A name filled in since (b570) stays on the row it was filled in on.
+      if (tgt && i !== undefined && JRN_WHO_[pl.t]) JRN_WHO_[pl.t].forEach(function (f) { if (!tgt[f] && rows[i][f]) tgt[f] = rows[i][f]; });
       if (tgt) Object.keys(tgt).forEach(function (h) { if (cols.indexOf(h) < 0) cols.push(h); });
       if (!tgt) { if (i !== undefined) drop[i] = 1; }
       else if (i !== undefined) rows[i] = tgt;
@@ -13292,19 +13317,20 @@ function doRedoLast(p, who) {
 
 /* The log, for one season (and, on a regional link, one region), or with no
    season the whole of it. Newest first. */
-function activityList_(who, seasonId) {
+function activityList_(who, seasonId, only) {
   if (!dbHas_('_activity')) return [];
   var seasonRegions = {};
   allRegionsEverywhere_().forEach(function (r) { if (r.seasonId === seasonId) seasonRegions[r.regionId] = 1; });
   var out = [];
   objectsOf_('_activity').forEach(function (r) {
     if (!r || !r.id) return;
+    if (only && !only(whoKeyMail_(r.whoKey), r.who)) return;   // b570: one person's
     if (String(r.quiet) === '1') return;          // a sale and the like: kept for ↶ only (b347)
     var regions = String(r.regions || '').split(',').filter(Boolean);
     var mine = !seasonId || String(r.season) === seasonId || regions.some(function (x) { return seasonRegions[x]; });
     if (!mine) return;
     if (who.role !== 'admin' && !regions.some(function (x) { return whoHasRegion_(who, x); })) return;
-    out.push({ id: String(r.id), ts: r.ts, who: String(r.who || ''), action: String(r.action || ''), season: String(r.season || ''),
+    out.push({ id: String(r.id), ts: r.ts, who: String(r.who || ''), whoId: whoKeyMail_(r.whoKey), action: String(r.action || ''), season: String(r.season || ''),
       text: hqWhText_(stockEntryText_(r)), locs: String(r.locs || '').split(',').filter(Boolean), regions: regions,
       moves: String(r.moves || '').split(',').filter(Boolean),
       canUndo: (String(r.action) === 'addBook' ? !!addedBookId_(r) : !!String(r.undo || '')) && !r.undoneAt, undoneAt: r.undoneAt || '', undoneBy: String(r.undoneBy || ''),
@@ -13336,6 +13362,118 @@ function activityList_(who, seasonId) {
       undoBook: addedBookId_(r) });
   });
   return out.reverse().slice(0, 1500);
+}
+
+/* ============================ WHO DID IT (b570) ============================
+   Gita, 24 Dec 1:38 PM IST: "Ever action that is deisplayed in the app needs to be connected ot the person who did it.
+   Transfer log, activity log, everything, We also need to be able to track the action back to the person."
+
+   Each stock movement, cost, consignment hand-over and pre-order delivery now keeps the name and sign-in of whoever
+   did it, on the row it writes anyway (no row more). A name is never guessed: what was done before people signed in
+   (9 October 2026) has none. */
+var WHO_NONE_ = /^(main app|coordinator link|seller link|reimbursement link)?$/;   // a link or the old shared app, not a person
+function whoKeyMail_(k) {
+  k = String(k || '');
+  return k.indexOf('e:') === 0 && k.indexOf('|va:') < 0 ? k.slice(2).split('|')[0] : '';   // View as: the name shown is not the person signed in
+}
+
+/* Once: older movements, costs, batches and cash get the name their own Activity Log line holds. Only rows without a
+   name are written, and one setting so it never runs again. */
+var WHO_FILL_KEY = 'whoFill570';
+function whoFill_() {
+  if (propGet_(WHO_FILL_KEY) || !dbHas_('_activity')) return 0;
+  propSet_(WHO_FILL_KEY, new Date().toISOString());
+  var mv = {}, co = {}, sh = {}, ca = {}, n = 0;
+  objectsOf_('_activity').forEach(function (a) {
+    var nm = String(a.who || '').trim();
+    if (!a.id || WHO_NONE_.test(nm) || String(a.action) === 'undoActivity') return;
+    var w = { by: nm, byId: whoKeyMail_(a.whoKey) }, u = null;
+    String(a.moves || '').split(',').forEach(function (i) { if (i && !mv[i]) mv[i] = w; });
+    try { (JSON.parse(String(a.jrn || '[]')) || []).forEach(function (c) {
+      if (c && c.t === '_stockmoves' && !c.b && c.a && !mv[String(c.a.id)]) mv[String(c.a.id)] = w; }); } catch (e) {}
+    try { u = JSON.parse(String(a.undo || '')); } catch (e) {}
+    if (!u) return;
+    if (u.type === 'cost' && u.id && !co[u.id]) co[u.id] = w;
+    if (u.type === 'ship' && u.shipId && String(a.action) === 'sendShipment') sh[u.shipId] = { sentBy: nm };
+    if (u.type === 'cash') (u.ids || []).forEach(function (i) { ca[i] = { by: nm }; });
+  });
+  var fill = function (t, id, by, map, cols) {
+    if (!dbHas_(t) || !Object.keys(map).length) return;
+    dbAddCols_(t, cols);
+    n += dbUpdate_(t, function (o) { return !String(o[by] || '') && !!map[String(o[id])]; }, function (o) { return map[String(o[id])]; });
+  };
+  fill('_stockmoves', 'id', 'by', mv, ['by', 'byId']);
+  fill('_costs', 'id', 'by', co, ['by', 'byId']);
+  fill('_shipments', 'shipId', 'sentBy', sh, ['sentBy']);
+  fill('_cash', 'id', 'by', ca, ['by']);
+  if (n) { bumpRev_(); cacheClear_(); }
+  return n;
+}
+
+/* Everything one person did, newest first, within what the asker may see: their Activity Log lines, and what keeps a
+   log of its own (sales, donations, cash handed over) without amounts or buyers. A person is their sign-in, whatever
+   name they had then; a line with only a name counts when that name is theirs alone. Read when a name is tapped. */
+function personLog_(who, seasonId, person) {
+  var id = String((person && person.id) || '').toLowerCase(), nk = renameKey_(person && person.name);
+  if (!id && !nk) return [];
+  var acts = dbHas_('_activity') ? objectsOf_('_activity') : [], sales = objectsOf_('_sales');
+  var mails = {};                                  // name, folded -> the sign-ins that used it
+  var note = function (mail, name) { var k = renameKey_(name); mail = String(mail || '').toLowerCase();
+    if (mail && k) (mails[k] = mails[k] || {})[mail] = 1; };
+  acts.forEach(function (a) { note(whoKeyMail_(a.whoKey), a.who); });
+  sales.forEach(function (s) { note(s.soldById, s.soldBy); });
+  renamesAll_().forEach(function (x) { note(x.e, x.f); note(x.e, x.t); });
+  if (!id && mails[nk] && Object.keys(mails[nk]).length === 1) id = Object.keys(mails[nk])[0];
+  var only = function (mail, name) {
+    mail = String(mail || '').toLowerCase(); var k = renameKey_(name);
+    if (!id) return k === nk;
+    if (mail) return mail === id;
+    var m = mails[k] || {};
+    return !!k && (!!m[id] ? Object.keys(m).length === 1 : (k === nk && !Object.keys(m).length));
+  };
+  var regOf = {}, regs = {}, may = {};
+  allRegionsEverywhere_().forEach(function (r) { regs[r.regionId] = r; });
+  var place = function (loc) {
+    loc = String(loc || '');
+    if (regOf[loc] === undefined) regOf[loc] = regionOfAnyLoc_(loc);
+    var r = regOf[loc];
+    if (may[r] === undefined) may[r] = (!seasonId || String((regs[r] || {}).seasonId || '') === seasonId) && (who.role === 'admin' || whoHasRegion_(who, r));
+    return may[r] ? { season: String((regs[r] || {}).seasonId || ''), regions: r ? [r] : [] } : null;
+  };
+  var out = activityList_(who, seasonId, only);
+  var add = function (key, ts, loc, name, mail, text) {
+    var pl = place(loc); if (!pl) return;
+    out.push({ id: key, ts: ts, who: String(name || ''), whoId: String(mail || ''), action: '', season: pl.season, text: text,
+      locs: [String(loc || '')], regions: pl.regions, moves: [], canUndo: false, undoneAt: '', undoneBy: '', parts: [], own: true });
+  };
+  var at = function (loc) { return loc ? ' at ' + locLabel_(String(loc)) : ''; };
+  var groups = {}, order = [];
+  // The inventory roles look after books only: no sales, no cash.
+  if (!who.inventory) sales.forEach(function (s) {
+    if (!only(s.soldById, s.soldBy)) return;
+    var k = String(s.bundle || s.saleId); if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(s);
+  });
+  order.forEach(function (k) {
+    var g = groups[k], s = g[0], by = {}, books = g.filter(function (x) { return String(x.bookId || ''); });
+    books.forEach(function (x) { by[String(x.bookId)] = (by[String(x.bookId)] || 0) + (Number(x.qty) || 1); });
+    var pre = books.length && books.every(function (x) { return String(x.type) === 'PREORDER' || !!String(x.dsource || ''); });
+    var what = books.length ? (pre ? 'Took a pre-order: ' : String(s.p1type) === 'Gift' ? 'Gave ' : 'Sold ') + titlesText_(by)
+      : String(s.type) === 'DONATION' ? 'Recorded a donation' : 'Recorded uncategorized sales';
+    add('SL:' + k, s.ts, s.location, s.soldBy, s.soldById, what + at(s.location));
+  });
+  if (!who.inventory && dbHas_('_handovers')) objectsOf_('_handovers').forEach(function (h) {
+    if (only(h.fromId, h.fromName)) add('HO:' + h.id, h.ts, h.location, h.fromName, h.fromId, 'Handed over cash' + at(h.location) + (h.toName ? ' to ' + h.toName : ''));
+    else if (h.answeredAt && only('', h.answeredBy)) add('HO:' + h.id, h.answeredAt, h.location, h.answeredBy, '', 'Marked cash from ' + (h.fromName || 'a seller') + ' as ' + (String(h.status) === 'received' ? 'received' : 'not received') + at(h.location));
+  });
+  // A movement with no Activity Log line of its own.
+  var known = {};
+  acts.forEach(function (a) { String(a.moves || '').split(',').forEach(function (i) { if (i) known[i] = 1; }); });
+  objectsOf_('_stockmoves').forEach(function (m) {
+    if (known[String(m.id)] || !String(m.by || '') || !only(m.byId, m.by)) return;
+    var loc = place(m.toLoc) ? m.toLoc : m.fromLoc;
+    add('MV:' + m.id, m.ts, loc, m.by, m.byId, moveLine_({ kind: String(m.kind), from: String(m.fromLoc || ''), to: String(m.toLoc || ''), bookId: String(m.bookId), qty: Number(m.qty) || 0 }));
+  });
+  return out.sort(function (a, b) { return jrnTs_(b.ts) - jrnTs_(a.ts); }).slice(0, 1500);
 }
 
 /* A stock entry's headline in today's words, however long ago it was written:
@@ -14734,7 +14872,7 @@ function doFulfilRemote(p, who) {
     note: FULFIL_NOTE_ + placePath_(hit.o.location) + (hit.o.name ? ' (' + hit.o.name + ')' : ''),
     toBefore: have, toAfter: have - 1 });
   setSaleFields_(hit, { type: 'SALE', delivered: true, dsource: DSRC_REMOTE,
-    fulfilBy: region, fulfilLoc: from, fulfilAt: new Date() });
+    fulfilBy: region, fulfilLoc: from, fulfilAt: new Date(), deliveredBy: String(_cashBy || '') });
   markDirty_(from); markDirty_(hit.o.location);
   markDirtyRegions_([region, regionOfAnyLoc_(hit.o.location)]);
   return String(hit.o.saleId);
@@ -15102,7 +15240,7 @@ function poUndeliver_(s) {
   if (!isDelivered_(s) || String(s.type) !== 'SALE') return;
   var src = String(s.dsource) === DSRC_WAREHOUSE ? deliveredFrom_(s) : '';
   if (src) { var map = loadInvMap_(); addQty_(map, src, String(s.bookId), 1); saveInvMap_(map); markDirty_(src); }
-  dbUpdate_('_sales', firstOnly_({ saleId: String(s.saleId) }), { type: 'PREORDER', delivered: false, dsource: '', dfrom: '' });
+  dbUpdate_('_sales', firstOnly_({ saleId: String(s.saleId) }), { type: 'PREORDER', delivered: false, dsource: '', dfrom: '', deliveredBy: '' });
 }
 function poLegs_(base) {
   return objectsOf_('_sales').filter(function (s) { return poBaseOf_(s.saleId) === base; })
