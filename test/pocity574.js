@@ -41,6 +41,11 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
     const got = await sees(P[name]); ok(`${roles.map(r => r[0]).join(' + ')} sees ${want}`, got === want, got);
   }
   ok('the owner sees every one', await sees(O) === ALL);
+  // Regional Sellers of two regions with no events: each their own region's (they shared one kept copy).
+  for (const [r, n] of [['su', 'Surat'], ['pu', 'Pune']]) await must({ action: 'createRegion', regionId: 'rg_' + r, whLoc: 'wh_' + r, name: n, currencies: 'INR' });
+  const rs1 = await give('rssurat', ['RS', 'rg_su']), rs2 = await give('rspune', ['RS', 'rg_pu']);
+  const regOf = async w => (await w({ action: 'getState', season: SA })).state.regions.map(x => x.name).join();
+  ok('Regional Sellers of two regions with no events are kept apart', await regOf(rs1) === 'Surat' && await regOf(rs2) === 'Pune' && await sees(rs1) === '' && await sees(rs2) === '');
   const items = (await O({ action: 'getState', season: SA })).state.poSheet.items, id = n => items.find(x => x.name === n).ids[0];
   let r = await P.seller({ action: 'markPaid', season: SA, saleId: id('Mira'), payType: 'Cash' }); ok('a Delhi seller cannot mark Mumbai’s paid', !r.ok);
   r = await P.seller({ action: 'markPaid', season: SA, saleId: id('Suraj'), payType: 'Cash' }); ok('…nor one of no region', !r.ok);

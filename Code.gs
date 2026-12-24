@@ -1472,7 +1472,8 @@ function scopedStateFor_(who) {
   // made selling from a link feel sluggish.
   var rev = getRev_();
   // An Event Lead sees its event's cash and a Seller does not, so they keep apart (b319).
-  var tag = 'sc_' + (who.inventory ? 'in_' : '') + (who.role === 'seller' ? (who.eventLead ? 'el_' : '') + (who.eventIds || [who.eventId]).join('.') : (who.seasonLead ? 'sl_' + who.seasonId : who.invLead ? 'ri_' + who.seasonId + '_' + who.regionId : who.regionId));
+  // Its region too (b574): Regional Sellers of two regions with no events yet were given the same copy.
+  var tag = 'sc_' + (who.inventory ? 'in_' : '') + (who.role === 'seller' ? (who.eventLead ? 'el_' : '') + String(who.regionId || '') + '_' + (who.eventIds || [who.eventId]).join('.') : (who.seasonLead ? 'sl_' + who.seasonId : who.invLead ? 'ri_' + who.seasonId + '_' + who.regionId : who.regionId));
   var hit = cacheGet_(rev + '_' + tag);
   if (hit) { try { return JSON.parse(hit); } catch (e) { /* rebuild */ } }
   var out = scopedStateBuild_(who);
