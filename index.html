@@ -2609,6 +2609,7 @@ html.rec body.has-star{padding-right:0 !important}
 .va-bar .va-sub{font-size:12.5px;opacity:.92}
 .practice-bar{background:repeating-linear-gradient(135deg,#E6F4EA 0 14px,#D6EEDD 14px 28px);border:1.5px solid #8CC9A0;
   color:#1F5E36;border-radius:12px;padding:10px 14px;margin:0 0 12px;font-size:13px;line-height:1.5}
+.practice-bar > b{white-space:nowrap}
 .practice-bar .pb-when{color:#3C7A52}
 .practice-bar .pb-btns{display:inline-flex;gap:6px;margin-left:6px;flex-wrap:wrap;vertical-align:middle}
 .practice-bar .pb-seg{display:inline-flex;vertical-align:middle;margin:0 8px 4px 0;background:#fff}
@@ -3240,6 +3241,7 @@ html.bn11 .sp .sp-axnew .ln-new{display:flex;flex-wrap:wrap;gap:6px;align-items:
 .who-no{font-style:italic}
 .tl-row.has-who summary{display:block}
 .tl-l{display:flex;align-items:center;gap:10px;min-width:0}
+.gt-by{flex:1 0 100%;min-width:0;font-size:11.5px;color:var(--muted);margin-top:3px;overflow-wrap:anywhere}
 .tl-by{display:block;font-size:11.5px;color:var(--muted);margin-top:3px;overflow-wrap:anywhere}
 .al-row.undone .al-text{text-decoration:line-through;color:var(--muted)}
 .al-undone{color:var(--clay);font-weight:700}
@@ -3669,7 +3671,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b570</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b571</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -4240,6 +4242,30 @@ async function soloAsk(payload){
   if(!w.email) throw Object.assign(new Error('Please sign in.'), {network:true});
   return SOLO.ask(payload, { who: {email: w.email, s}, build: ($('#bld')||{}).textContent || '', fetchCopy: soloFetchCopy });
 }
+/* b571 (Gita, 24 Dec 1:53 PM IST: "I need to be able to have a "Group Training" setting. I train groups of people to use
+   the app, and I need to be able to see if they're using it correctly ... I'd like for everything to show on the summary
+   lines who has done what. For example, if someone makes a sale, I don't want to have to drill into the sale" and "This
+   should ONLY be for training mode, never in the live app"): an App Developer in 🎓 Training, Group, turns it on in the
+   Training banner, for their own screen only, kept on this device. Nothing is written to the server. */
+const GT_SPACE = TRAINEE && !SOLO_MODE;
+const gtMay = () => GT_SPACE && isDev();
+function gtOn(){ if(!gtMay()) return false; try{ return localStorage.getItem('tbs_grouptrain') === '1'; }catch(e){ return false; } }
+function gtSwitch(){
+  if(!gtMay()) return;
+  const on = !gtOn();
+  try{ on ? localStorage.setItem('tbs_grouptrain', '1') : localStorage.removeItem('tbs_grouptrain'); }catch(e){}
+  renderAll();
+  toast(on ? 'Group Training is on: every line shows who did it' : 'Group Training is off');
+}
+/* The line under a summary line: who recorded it, changed it, handed it over. */
+const gtLine = parts => gtOn() ? `<div class="gt-by">${parts.join(' · ')}</div>` : '';
+function gtSale(x){
+  if(!gtOn() || x._sheet) return '';
+  const ms = x._bundle ? (x._members||[]) : [x], m0 = ms[0] || x, uniq = k => [...new Set(ms.map(m=>m[k]).filter(Boolean))];
+  return gtLine(['Recorded by ' + whoHTML(m0.soldBy, m0.soldById)]
+    .concat(uniq('editedBy').map(n=>'Edited by ' + whoHTML(n)), uniq('deliveredBy').map(n=>'Delivered by ' + whoHTML(n))));
+}
+const gtShip = x => gtLine(['Sent by ' + whoHTML(x.sentBy, x.sentById)]);
 /* Group ⇄ Solo. Saves still waiting to be sent belong to the copy they were made in, so the switch waits for them. */
 /* b526 (Gita, 21 Dec Build Note: "Training for app developer - should be able to push settings to all the training
    spaces. If I'm in "group" mode, of course." — she chose "Setup: wording, menu, sections, prices"): in Training Group an
@@ -4313,6 +4339,7 @@ function practiceBanner(){
   const seg = SOLO_ON ? `<span class="seg pb-seg" role="group" aria-label="Group or Solo">
       <button type="button" class="${SOLO_MODE ? '' : 'on'}" data-act="solo-group" title="The shared copy everyone trains in">👥 Group</button>
       <button type="button" class="${SOLO_MODE ? 'on' : ''}" data-act="solo-solo" title="Your own copy, on this phone only">👤 Solo</button></span> ` : '';
+  const gt = gtMay() ? `<span class="seg pb-seg"><button type="button" class="${gtOn() ? 'on' : ''}" data-act="grouptrain" aria-pressed="${gtOn()}" title="Show who did it on every line, on your screen only">Group Training: ${gtOn() ? 'On' : 'Off'}</button></span> ` : '';
   if(SOLO_MODE){
     bar.innerHTML = `${devSeg}${seg}<b>${spaceIc()} ${spaceName()} space · Solo</b> — your own copy, kept on this phone only. Do whatever you like: nobody
       else sees it, and nothing touches the real records or the spreadsheets.${when ? ` <span class="pb-when">Copied from the shared ${spaceName().toLowerCase()} space ${esc(when)}.</span>` : ''}
@@ -4320,7 +4347,7 @@ function practiceBanner(){
       <a class="btn btn-sm btn-ghost" href="${esc(practiceLink(false))}">Leave ${spaceName().toLowerCase()}</a></span>`;
     return;
   }
-  bar.innerHTML = `${devSeg}${seg}<b>${spaceIc()} ${spaceName()} space</b> — a copy of the real app to ${TRAINEE ? 'practise in' : 'try things in'}, together. Nothing done here touches the real
+  bar.innerHTML = `${devSeg}${seg}${gt}<b>${spaceIc()} ${spaceName()} space</b> — a copy of the real app to ${TRAINEE ? 'practise in' : 'try things in'}, together. Nothing done here touches the real
     records or the spreadsheets.${when ? ` <span class="pb-when">Copied from the live app ${esc(when)}.</span>` : ''}
     <span class="pb-btns">${isUniv() ? '<button class="btn btn-sm btn-ghost" data-act="practicereset">Start over from the live app</button>' : ''}${SOLO_PUSH_ON && isDev() ? '<button class="btn btn-sm btn-ghost" data-act="solo-push" title="Wording, menu order, sections, titles, prices and permissions, into every Solo copy">📤 Push my settings</button>' : ''}
     <a class="btn btn-sm btn-ghost" href="${esc(practiceLink(false))}">Leave ${spaceName().toLowerCase()}</a></span>`;
@@ -12775,11 +12802,11 @@ function logItemHTML(x, opts){
   if(x.comments) det.push(['Notes', esc(x.comments)]);
   det.push(['Sold at', esc(x._sheet ? x._poCity : locNameFull(x.location))]);
   if(conOwner) det.push(['Belongs to', esc(conOwner.name) + ' (consignment)']);
-  if(WHO_ON ? !x._sheet || x.soldBy : x.soldBy) det.push(['Recorded by', byHTML(x._bundle ? ((x._members||[])[0]||x).soldBy : x.soldBy, x._bundle ? ((x._members||[])[0]||x).soldById : x.soldById)]);
+  if(whoOn() ? !x._sheet || x.soldBy : x.soldBy) det.push(['Recorded by', byHTML(x._bundle ? ((x._members||[])[0]||x).soldBy : x.soldBy, x._bundle ? ((x._members||[])[0]||x).soldById : x.soldById)]);
   // Someone else changed it (b258): a note only, the sale stays the seller's.
   const edBy = x._bundle ? ((x._members||[]).find(m=>m.editedBy)||{}).editedBy : x.editedBy;
   if(edBy) det.push(['Edited by', byHTML(edBy)]);
-  if(WHO_ON){ const dl = [...new Set((x._bundle ? x._members||[] : [x]).map(m=>m.deliveredBy).filter(Boolean))];
+  if(whoOn()){ const dl = [...new Set((x._bundle ? x._members||[] : [x]).map(m=>m.deliveredBy).filter(Boolean))];
     if(dl.length) det.push(['Delivered by', dl.map(n=>whoHTML(n)).join(', ')]); }
   if(x.type==='PREORDER' && x.fulfilBy){
     det.push(['Delivery', 'Requested from '+esc(anyRegionName(x.fulfilBy))
@@ -12823,7 +12850,7 @@ function logItemHTML(x, opts){
         ${saleIsMine(x) && !x._sheet ? `<button class="btn btn-danger btn-xs" data-act="delsale" ${idAttr}>Delete</button>` : ''}
       </span>
     </div>
-    ${needsRow2?`<div class="li-row2">${r2.join('')}</div>`:''}
+    ${needsRow2?`<div class="li-row2">${r2.join('')}</div>`:''}${gtSale(x)}
     <div class="li-det">
       ${det.map(d=>`<div><span class="k">${d[0]}</span> <span class="v">${d[1]}</span></div>`).join('')}
     </div>
@@ -13900,7 +13927,7 @@ function hqTodoItemHTML(k, x){
     const titles = shipBooks(x).filter(r=>r.left>0).map(r=>`${esc(r.b.name)} — ${r.left}`).join(' · ');
     const when = x.eta ? 'Expected ' + new Date(x.eta).toLocaleDateString(LOCALE, {month:'short', day:'numeric'}) : '';
     return `<div class="htd-it">${when ? `<span class="htd-when">${esc(when)}</span>` : ''}<span class="htd-who">From ${esc(from)}</span>
-      <span class="htd-what">${titles}</span><span class="htd-due">${esc(shipWho(x))}</span></div>`;
+      <span class="htd-what">${titles}</span><span class="htd-due">${esc(shipWho(x))}</span>${gtShip(x)}</div>`;
   }
   const when = x.ts ? new Date(x.ts).toLocaleDateString(LOCALE, {month:'short', day:'numeric'}) : '';
   let what;
@@ -13913,7 +13940,7 @@ function hqTodoItemHTML(k, x){
     : k==='change' ? cashFmt(changeOwed(x), changeCur(x)) : (hqTodoCount(k,x) + (hqTodoCount(k,x)===1 ? ' copy' : ' copies'));
   const who = [x.name, x.phone].filter(Boolean).join(' · ');
   return `<div class="htd-it"><span class="htd-when">${esc(when)}</span>${who ? `<span class="htd-who">${esc(who)}</span>` : ''}
-    <span class="htd-what">${what}</span><span class="htd-due">${esc(due)}</span></div>`;
+    <span class="htd-what">${what}</span><span class="htd-due">${esc(due)}</span>${gtSale(x)}</div>`;
 }
 /* b514 (Gita, 20 Dec, Build Notes: "\"+ To do\" needs to be at every level, including global. My personal to-do's should
    show up here. anyone who has access, their personal to-do's should show up here as well."): Global Level's To Do
@@ -14336,7 +14363,7 @@ function renderMismatches(sortedOpen){
   $('#countList').innerHTML = shown.map(m=>`<div class="ho-row ${m.status==='open'?'waiting':'received'}">
       <div><b>${esc(locName(m.location))}</b> · ${bk(m.bookId)}: expected <b>${m.expected}</b>, counted <b>${m.counted}</b>
         <span class="cnt-diff">(${m.counted>m.expected?'+':''}${m.counted-m.expected})</span>
-        <div class="muted-note">${m.by||WHO_ON?'Counted by '+byHTML(m.by||'')+', ':''}${esc(fmtWhen(m.ts))}${m.note?' — “'+esc(m.note)+'”':''}${m.status!=='open'
+        <div class="muted-note">${m.by||whoOn()?'Counted by '+byHTML(m.by||'')+', ':''}${esc(fmtWhen(m.ts))}${m.note?' — “'+esc(m.note)+'”':''}${m.status!=='open'
           ? `<br>${m.status==='accepted'?'Count accepted':'Settled'} by ${byHTML(m.answeredBy||'')} — “${esc(m.answer)}”` : ''}</div></div>
       ${mayAnswerCount(m) ? `<span class="adm-btns"><button class="btn btn-primary btn-sm" data-act="cntanswer" data-id="${esc(m.id)}">Look into…</button></span>`
         : (m.status==='open' ? `<span class="muted-note">with ${esc(nextUp(m))}</span>` : '')}
@@ -16670,7 +16697,7 @@ function transferLogModal(){
   const added = m => m.kind==='ADJUST' && mine.has(m.toLoc) && !/^(Closing count|Shipment)/.test(String(m.note||''));
   (STATE.stockMoves||[]).filter(m=>m && m.bookId && Number(m.qty) > 0 && (added(m) || m.kind==='TRANSFER' && (mine.has(m.fromLoc)!==mine.has(m.toLoc) || sub(m)))).forEach(m=>{
     const isSub = m.kind==='TRANSFER' && sub(m), out = !isSub && m.kind==='TRANSFER' && mine.has(m.fromLoc), other = m.kind==='ADJUST' ? '+' + m.toLoc : isSub ? m.fromLoc + '>' + m.toLoc : out ? m.toLoc : m.fromLoc;
-    const t = new Date(m.ts || 0), key = (isSub ? 's|' : out ? 'o|' : 'i|') + other + '|' + Math.floor(t.getTime() / 60000) + (WHO_ON ? '|' + (m.byId || m.by || '') : '');
+    const t = new Date(m.ts || 0), key = (isSub ? 's|' : out ? 'o|' : 'i|') + other + '|' + Math.floor(t.getTime() / 60000) + (whoOn() ? '|' + (m.byId || m.by || '') : '');
     if(!groups.has(key)) groups.set(key, {out, sub:isSub, add:m.kind==='ADJUST', from:m.fromLoc, to:m.toLoc, other, by:m.by, byId:m.byId, ts:t, items:{}, notes:new Set()});
     const g = groups.get(key); g.items[m.bookId] = (g.items[m.bookId]||0) + Number(m.qty);
     if(m.note) g.notes.add(m.note);
@@ -16694,8 +16721,8 @@ function transferLogModal(){
   openModal(`${mHead('Transfer log — ' + esc(xlWh(locName(CUR_LOC))))}
     <div class="m-body">
       <div class="tl-key"><span class="tl-in">⬇ In</span><span class="tl-out">⬆ Out</span>${mine.size > 1 ? '<span class="tl-sub">⇄ Sub-warehouse</span>' : ''}</div>
-      ${list.length ? list.map(g=>`<details class="tl-row ${g.sub ? 'sub' : g.out ? 'out' : 'in'}${WHO_ON ? ' has-who' : ''}">
-        <summary>${WHO_ON ? '<span class="tl-l">' : ''}<span class="tl-d">${esc(day(g.ts))}</span><span class="tl-w">${g.sub ? '⇄' : g.out ? '⬆' : '⬇'} ${esc(where(g))}</span><span class="tl-n">${n(g)} book${n(g)===1?'':'s'}</span><span class="tl-car" aria-hidden="true">▸</span>${WHO_ON ? `</span><span class="tl-by">${whoHTML(g.by, g.byId)}</span>` : ''}</summary>
+      ${list.length ? list.map(g=>`<details class="tl-row ${g.sub ? 'sub' : g.out ? 'out' : 'in'}${whoOn() ? ' has-who' : ''}">
+        <summary>${whoOn() ? '<span class="tl-l">' : ''}<span class="tl-d">${esc(day(g.ts))}</span><span class="tl-w">${g.sub ? '⇄' : g.out ? '⬆' : '⬇'} ${esc(where(g))}</span><span class="tl-n">${n(g)} book${n(g)===1?'':'s'}</span><span class="tl-car" aria-hidden="true">▸</span>${whoOn() ? `</span><span class="tl-by">${whoHTML(g.by, g.byId)}</span>` : ''}</summary>
         <div class="tl-det">${Object.keys(g.items).map(id=>`<div class="tl-it"><span>${esc((bookById(id)||{}).name || id)}</span><b>${g.items[id]}</b></div>`).join('')}
           <div class="muted-note">${esc(time(g.ts))}${g.notes.size ? ' · ' + esc([...g.notes].join(' · ')) : ''}</div></div>
       </details>`).join('') : '<div class="cash-empty">No transfers in or out yet.</div>'}
@@ -16817,7 +16844,7 @@ function transfersModal(){
           <span class="cash-logamt ${cls}">${amtStr}</span>
         </div>
         <div class="cash-logbot">
-          <span class="cash-logwhen">${esc(when)}${WHO_ON ? ' · ' + whoHTML(m.by, m.byId) : ''}${m.note?' · '+esc(m.note):''}</span>
+          <span class="cash-logwhen">${esc(when)}${whoOn() ? ' · ' + whoHTML(m.by, m.byId) : ''}${m.note?' · '+esc(m.note):''}</span>
           <span class="cash-logacts">${counts}${canUndo?`
             <button class="cash-mini danger" data-act="undomove" data-id="${esc(m.id)}"
               title="Undo this movement">↺</button>`:''}</span>
@@ -18493,7 +18520,7 @@ function costsModal(editId, presetPartner){
         <div class="cost-row">
           <div class="cost-main"><b>${esc(c.category)}</b>${c.payType?` · ${esc(c.payType)}`:''}${
             c.partnerId?` <span class="con-tag">${esc((partnerById(c.partnerId)||{}).name||'consignment')}</span>`:''}
-            <span class="cost-where">${esc(locName(c.location))}${c.note?' · '+esc(c.note):''}${WHO_ON && !c.bc ? ' · ' + whoHTML(c.by, c.byId) : ''}</span></div>
+            <span class="cost-where">${esc(locName(c.location))}${c.note?' · '+esc(c.note):''}${whoOn() && !c.bc ? ' · ' + whoHTML(c.by, c.byId) : ''}</span></div>
           <div class="cost-amt-v">−${esc(cashFmt(c.amt,c.cur))}</div>
           <span class="cost-btns">
             <button class="btn btn-ghost btn-xs" data-act="costedit" data-id="${esc(c.id)}">Edit</button>
@@ -25564,7 +25591,7 @@ function seasonCashModal(){
     return `<div class="cash-logrow">
       <div class="cash-logtop"><span class="cash-logdesc">${desc}</span>
         <span class="cash-logamt ${chg?'with-change':''}">${amtText}</span></div>
-      <div class="cash-logbot"><span class="cash-logwhen">${esc(when)}${WHO_ON ? ' · '+whoHTML(c.by) : c.by?' · '+esc(c.by):''}${c.note?' · '+esc(c.note):''}</span>
+      <div class="cash-logbot"><span class="cash-logwhen">${esc(when)}${whoOn() ? ' · '+whoHTML(c.by) : c.by?' · '+esc(c.by):''}${c.note?' · '+esc(c.note):''}</span>
         <span class="cash-logacts">${c.id?`<button class="cash-mini danger" data-delentry="${esc(c.id)}" title="Remove this movement">✕</button>`:''}</span></div>
     </div>`;
   }).join('') || '<div class="cash-empty">No movements yet.</div>';
@@ -25598,7 +25625,7 @@ function seasonCashModal(){
         return `<div class="cash-sub">Withdrawn Change</div>` + out.map(c=>`
           <div class="chg-row">
             <div class="chg-main"><b>${esc(cashFmt(c.amt,c.cur))}</b> from ${esc(changeSourceName(c))}
-              <span class="chg-where">now at ${esc(cashAcctName(c.loc))}${WHO_ON ? ' · ' + whoHTML(c.by) : ''}</span></div>
+              <span class="chg-where">now at ${esc(cashAcctName(c.loc))}${whoOn() ? ' · ' + whoHTML(c.by) : ''}</span></div>
             <span class="chg-acts">
               <button class="btn btn-ghost btn-xs" data-act="chgback" data-id="${esc(c.id)}">Return Change</button>
               <button class="cash-mini danger" data-act="chgdel" data-id="${esc(c.id)}" title="Remove this entry">✕</button>
@@ -25864,7 +25891,7 @@ function cashModal(){
           <span class="cash-logamt ${chg?'with-change':''}">${sign}${amtStr}</span>
         </div>
         <div class="cash-logbot">
-          <span class="cash-logwhen">${esc(when)}${WHO_ON ? ' · '+whoHTML(c.by) : c.by?' · '+esc(c.by):''}${c.note?' · '+esc(c.note):''}</span>
+          <span class="cash-logwhen">${esc(when)}${whoOn() ? ' · '+whoHTML(c.by) : c.by?' · '+esc(c.by):''}${c.note?' · '+esc(c.note):''}</span>
           <span class="cash-logacts">
             ${id?`<button class="cash-mini danger" data-delentry="${esc(id)}" title="Remove this movement">✕</button>`:''}
           </span>
@@ -25921,7 +25948,7 @@ function cashModal(){
           return `<div class="chg-row">
             <div class="chg-main"><b>${esc(cashFmt(c.amt,c.cur))}</b> from ${esc(changeSourceName(c))}
               <span class="chg-where">now at ${esc(cashAcctName(c.loc))}${
-                orphan?' · no matching movement':''}${WHO_ON ? ' · ' + whoHTML(c.by) : ''}</span></div>
+                orphan?' · no matching movement':''}${whoOn() ? ' · ' + whoHTML(c.by) : ''}</span></div>
             <span class="chg-acts">
               ${orphan?'':`<button class="btn btn-ghost btn-xs" data-act="chgback" data-id="${esc(c.id)}">Return Change</button>`}
               <button class="cash-mini danger" data-act="chgdel" data-id="${esc(c.id)}" title="Remove this entry">✕</button>
@@ -33846,7 +33873,7 @@ function partnersModal(){
         if(!paid.length) return '';
         return `<div class="sh-meta" style="margin-top:6px">Handed over so far</div>` +
           paid.map(x=>`<div class="sh-top" style="font-size:12px">
-            <span>${cashFmt(x.amt,x.cur)} · ${esc(x.method||'Cash')}${x.note?' · '+esc(x.note):''}${WHO_ON ? ' · ' + whoHTML(x.by, x.byId) : ''}</span>
+            <span>${cashFmt(x.amt,x.cur)} · ${esc(x.method||'Cash')}${x.note?' · '+esc(x.note):''}${whoOn() ? ' · ' + whoHTML(x.by, x.byId) : ''}</span>
             <button class="cash-mini" data-act="condelpay" data-id="${esc(x.id)}"
               title="Remove this record">✕</button></div>`).join('');
       })()}
@@ -33872,7 +33899,7 @@ function partnersModal(){
         if(!mine.length) return '';
         return `<div class="sh-meta" style="margin-top:6px">Expenses taken off what is owed</div>` +
           mine.map(c=>`<div class="sh-top" style="font-size:12px">
-            <span>−${cashFmt(c.amt,c.cur)} · ${esc(c.category)}${c.payType?' · '+esc(c.payType):''}${c.note?' · '+esc(c.note):''}${WHO_ON ? ' · ' + whoHTML(c.by, c.byId) : ''}</span>
+            <span>−${cashFmt(c.amt,c.cur)} · ${esc(c.category)}${c.payType?' · '+esc(c.payType):''}${c.note?' · '+esc(c.note):''}${whoOn() ? ' · ' + whoHTML(c.by, c.byId) : ''}</span>
             <button class="cash-mini" data-act="costedit" data-id="${esc(c.id)}" title="Edit this cost">✎</button></div>`).join('');
       })()}
     </div>`;
@@ -34187,7 +34214,7 @@ function shipCardHTML(x, incoming, readOnly, part){
   return `<details class="sh-card sh-line ${x.status==='PARTIAL'?'part':''}" data-sh="${esc(x.shipId)}"${SH_OPEN.has(x.shipId)?' open':''}>
     <summary class="sh-sum"><span class="sh-nm">${esc(nm)}</span>${trk ? trkBtnHTML(trk) : ''}${x.phone?`<span class="sh-ph">${waLink(x.phone)}</span>`:''}
       <span class="sh-count">${shipTotal(x)} book${shipTotal(x)===1?'':'s'}${
-        shipSentTotal(x)>shipTotal(x) ? ` <span class="sh-of">of ${shipSentTotal(x)}</span>` : ''}</span><span class="sh-car" aria-hidden="true">▸</span>${BN23_ON ? `<span class="sh-rt">${esc(shipLabel(x))}</span>` : ''}</summary>
+        shipSentTotal(x)>shipTotal(x) ? ` <span class="sh-of">of ${shipSentTotal(x)}</span>` : ''}</span><span class="sh-car" aria-hidden="true">▸</span>${BN23_ON ? `<span class="sh-rt">${esc(shipLabel(x))}</span>` : ''}${gtShip(x)}</summary>
     ${BN23_ON ? '' : `<div class="sh-route sh-in">${esc(shipLabel(x))}</div>`}
     ${x.mode==='shipping' && x.tracking ? `<div class="sh-who">${esc(shipWho(x))}</div>` : ''}
     ${x.receiver || x.receiverPhone ? `<div class="sh-who">Receiving: ${esc(ctShown(x.receiver, x.receiverPhone))}${x.receiverPhone ? ` <span class="sh-ph">${waLink(x.receiverPhone)}</span>` : ''}</div>` : ''}
@@ -34216,7 +34243,7 @@ function shipCardHTML(x, incoming, readOnly, part){
   </details>`;
 }
 
-const shipByHTML = x => WHO_ON ? `<div class="sh-meta">Sent by ${whoHTML(x.sentBy, x.sentById)}</div>` : '';
+const shipByHTML = x => whoOn() && !gtOn() ? `<div class="sh-meta">Sent by ${whoHTML(x.sentBy, x.sentById)}</div>` : '';
 function shipPartCardHTML(x, incoming, readOnly, p){
   const admin = isAdmin() && !readOnly;
   if(readOnly) incoming = false;
@@ -34225,7 +34252,7 @@ function shipPartCardHTML(x, incoming, readOnly, p){
   const rcvPh = p.receiver ? p.receiverPhone : x.receiverPhone, rcv = ctShown(p.receiver || x.receiver, rcvPh);
   return `<details class="sh-card sh-line sh-pcard" data-sh="${esc(key)}"${SH_OPEN.has(key)?' open':''}>
     <summary class="sh-sum"><span class="sh-nm">${esc(p.carrier)}</span>${p.phone?`<span class="sh-ph">${waLink(p.phone)}</span>`:''}
-      <span class="sh-count">${n} book${n===1?'':'s'}</span><span class="sh-car" aria-hidden="true">▸</span>${BN23_ON ? `<span class="sh-rt">${esc(shipLabel(x))}</span>` : ''}</summary>
+      <span class="sh-count">${n} book${n===1?'':'s'}</span><span class="sh-car" aria-hidden="true">▸</span>${BN23_ON ? `<span class="sh-rt">${esc(shipLabel(x))}</span>` : ''}${gtShip(x)}</summary>
     ${BN23_ON ? '' : `<div class="sh-route sh-in">${esc(shipLabel(x))}</div>`}
     <div class="sh-who">Courier ${i} of ${of}${x.carrier && x.carrier!==p.carrier ? ' · batch sent with ' + esc(x.carrier) : ''}</div>
     ${rcv || rcvPh ? `<div class="sh-who">Receiving: ${esc(rcv||'')}${rcvPh ? ` <span class="sh-ph">${waLink(rcvPh)}</span>` : ''}</div>` : ''}
@@ -34278,7 +34305,7 @@ function shipPartsHTML(x, incoming){
       return `<label class="sh-pt ${p.at?'done':''}">
         <input type="checkbox" data-act="shpartgo" data-id="${esc(x.shipId)}" data-part="${esc(p.id)}" ${p.at?'checked disabled':''} ${!p.at && !incoming?'disabled':''}>
         <span class="sh-ptx"><span class="sh-ptn">${esc(p.carrier)}</span>${p.phone?` <span class="sh-ph">${waLink(p.phone)}</span>`:''}
-          · ${n} book${n===1?'':'s'}${p.at?' · arrived':''}${WHO_ON && p.at && p.by ? ', marked by ' + esc(p.by) : ''}
+          · ${n} book${n===1?'':'s'}${p.at?' · arrived':''}${whoOn() && p.at && p.by ? ', marked by ' + esc(p.by) : ''}
           ${n?`<span class="sh-ptb">${esc(shipPartBooks(p))}</span>`:''}</span></label>`;
     }).join('')}
     ${unN && shipTotal(x) ? `<div class="sh-pt-un">Not given to a carrier yet: ${esc(un.map(r=>`${r.b.name} ${r.n}`).join(' · '))}</div>` : ''}
@@ -34759,6 +34786,7 @@ function transitReport(list, pick, part){
     const rows = shipBooks(x), sent = rows.reduce((t,r)=>t+r.sent,0);
     L.push('', '*' + (x.carrier || (x.mode==='shipping' ? (courierName(x.trackingUrl) || 'Courier') : 'A devotee')) + '*', shipLabel(x).replace(' → ', ' to '));   // b505: the courier's name, as on screen
     if(x.phone) L.push(x.phone);
+    if(gtOn()) L.push('Sent by ' + (x.sentBy || 'Name not recorded'));   // b571: as on screen
     if(x.mode==='shipping' && x.tracking) L.push('Tracking ' + x.tracking);
     if(x.receiver || x.receiverPhone) L.push('Receiving: ' + [ctShown(x.receiver, x.receiverPhone), x.receiverPhone].filter(Boolean).join(' '));
     shipBoxLines(x).forEach(b=>L.push(b));
@@ -37437,7 +37465,7 @@ function looseMoveEntries(list){
       const text = m.kind==='ADJUST'
         ? (q>0?'Added ':'Removed ') + Math.abs(q) + ' × ' + b + ' at ' + locName(m.toLoc)
         : 'Moved ' + q + ' × ' + b + ' from ' + locName(m.fromLoc) + ' → ' + locName(m.toLoc);
-      return {id:'MV:'+m.id, moveId:m.id, ts:m.ts, who: WHO_ON ? (m.by===undefined && STATE.byOn ? meLabel() : m.by||'') : '', whoId:m.byId||'', text: text + (m.note ? ' — “'+m.note+'”' : ''),
+      return {id:'MV:'+m.id, moveId:m.id, ts:m.ts, who: whoOn() ? (m.by===undefined && STATE.byOn ? meLabel() : m.by||'') : '', whoId:m.byId||'', text: text + (m.note ? ' — “'+m.note+'”' : ''),
         locs:[m.fromLoc, m.toLoc].filter(Boolean), regions:[], canUndo:true, loose:true};
     });
 }
@@ -37611,6 +37639,7 @@ function actSeasonTag(e){
    the person."). Every line names the person; a tap on the name opens everything they did. Nothing is guessed: a line from
    before people signed in says so. */
 const WHO_ON = PRACTICE_NEW;
+const whoOn = () => WHO_ON || gtOn();   // b571: and in Training while Group Training is on
 const WHO_NONE = /^(main app|coordinator link|seller link|reimbursement link)?$/;
 const WHO_APP = /^(The app|Pre-order sheet|Expenses|Read only)$/;
 const whoTap = () => !!ME && !SHARE_KEY && !isSeller();
@@ -37623,7 +37652,7 @@ function whoHTML(name, id){
   return `<button type="button" class="who-b" data-act="who" data-n="${esc(name)}" data-i="${esc(id||'')}" title="Everything ${esc(name)} did">${esc(name)}</button>`;
 }
 /* The same, for a line that showed a name only when there was one. */
-const byHTML = (name, id) => WHO_ON ? whoHTML(name, id) : esc(name||'');
+const byHTML = (name, id) => whoOn() ? whoHTML(name, id) : esc(name||'');
 let WHO_BACK = null;             // the log a name was tapped in, to go back to
 function personLogModal(name, id){
   if(!whoTap()) return;
@@ -37708,9 +37737,9 @@ function activityModal(){
       h += `<div class="al-row${undone?' undone':''}">
         <div class="al-time">${isNaN(d)?'':esc(time(d))}</div>
         <div class="al-main"><div class="al-text">${esc(e.text)}</div>
-          <div class="al-meta">${WHO_ON ? [whoHTML(e.who||'', e.whoId), esc(actSeasonTag(e))].filter(Boolean).join(' · ') : esc([e.who||'', actSeasonTag(e)].filter(Boolean).join(' · '))}${undone
-            ? `${(WHO_ON||e.who||actSeasonTag(e))?' · ':''}<span class="al-undone">Undone${e.undoneBy?' by '+byHTML(e.undoneBy):''}</span>`
-            : (someGone ? `${(WHO_ON||e.who||actSeasonTag(e))?' · ':''}<span class="al-undone">Partly undone</span>` : '')}</div>
+          <div class="al-meta">${whoOn() ? [whoHTML(e.who||'', e.whoId), esc(actSeasonTag(e))].filter(Boolean).join(' · ') : esc([e.who||'', actSeasonTag(e)].filter(Boolean).join(' · '))}${undone
+            ? `${(whoOn()||e.who||actSeasonTag(e))?' · ':''}<span class="al-undone">Undone${e.undoneBy?' by '+byHTML(e.undoneBy):''}</span>`
+            : (someGone ? `${(whoOn()||e.who||actSeasonTag(e))?' · ':''}<span class="al-undone">Partly undone</span>` : '')}</div>
           ${parts.length ? `<button type="button" class="al-tog" data-altog="${esc(e.id)}">${open?'▾':'▸'} ${parts.length===1?'1 title':parts.length+' titles'}</button>
             <div class="al-parts" ${open?'':'hidden'}>${parts.map(x=>`<div class="al-part${(x.undone||undone)?' undone':''}">
               <span class="al-part-t">${esc(x.text)}</span>
@@ -37881,7 +37910,7 @@ function remoteNoteHTML(x){
   return `<div class="log-item rq-log">
     <div class="rq-log-t">📦 Fulfilled a pre-order for another region: <b>${esc(b.name)}</b>${x.name?' for '+esc(x.name):''}</div>
     <div class="rq-log-m">Ordered at ${esc(x.origin||'another region')} · from ${esc(x.fulfilLabel||locName(x.fulfilLoc))}${when?' · '+esc(when):''}
-      · not counted in this region’s sales or cash</div>
+      · not counted in this region’s sales or cash</div>${gtLine(['Recorded by ' + whoHTML(x.soldBy, x.soldById)].concat(x.deliveredBy ? ['Delivered by ' + whoHTML(x.deliveredBy)] : []))}
   </div>`;
 }
 
@@ -37956,7 +37985,7 @@ function fulfilOtherModal(){
     $('#foList').innerHTML = rows.length ? rows.map(x=>`<div class="sh-card rq-card">
         <div class="sh-top"><span class="sh-route">${esc(x.bookName)}</span><span class="sh-count">${x.name?'for '+esc(x.name):''}</span></div>
         <div class="sh-meta">Ordered at ${esc(x.origin)}${x.ts?' · '+esc(new Date(x.ts).toLocaleDateString(LOCALE,{day:'numeric',month:'short'})):''}${
-          x.fulfilBy?' · <b>already asked of '+esc(anyRegionName(x.fulfilBy))+'</b>':''}</div>
+          x.fulfilBy?' · <b>already asked of '+esc(anyRegionName(x.fulfilBy))+'</b>':''}</div>${gtLine(['Recorded by ' + whoHTML(x.soldBy, x.soldById)])}
         ${x.comments?`<div class="rq-note">“${esc(x.comments)}”</div>`:''}
         <div class="sh-acts"><button class="btn btn-green btn-sm" data-fo="${esc(x.saleId)}">Fulfill from ${esc(reg.name)}</button></div>
       </div>`).join('')
@@ -38705,6 +38734,7 @@ document.addEventListener('click',e=>{
   if(a==='practicereset'){ practiceReset(); return; }
   if(a==='dev-practice'){ devTrainingSwitch(false); return; }
   if(a==='dev-training'){ devTrainingSwitch(true); return; }
+  if(a==='grouptrain'){ gtSwitch(); return; }
   if(a==='solo-group'){ soloSwitch(false); return; }
   if(a==='solo-solo'){ soloSwitch(true); return; }
   if(a==='solo-reset'){ soloReset(); return; }
