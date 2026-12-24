@@ -381,7 +381,7 @@ export const PERM_ROLES = ['S', 'RS', 'EL', 'IN', 'RL', 'RA', 'RI', 'SL', 'SA', 
 export const PERM_CAPS = [
   { group: "Selling", key: "sell_books_take_pre_orders_r", label: "Sell books, take pre-orders, record donations", def: "yyyvyvyvvyn" },
   { group: "Selling", key: "edit_or_delete_a_sale", label: "Edit or delete a sale", def: "oyynynynnyn" },
-  { group: "Selling", key: "deliver_a_pre_order", label: "Deliver a pre-order", def: "nyynynynnyn" },
+  { group: "Selling", key: "deliver_a_pre_order", label: "Deliver a pre-order", def: "oyynynynnyn" },
   { group: "Selling", key: "mark_a_pending_payment_as_pa", label: "Mark a pending payment as paid", def: "oyynynynnyn" },
   { group: "Selling", key: "hand_over_change_owed_to_a_c", label: "Hand over change owed to a customer", def: "oyynynynnyn" },
   { group: "Selling", key: "accept_or_decline_another_re", label: "Accept or decline another region’s pre-order request", def: "nnynynynnyn" },

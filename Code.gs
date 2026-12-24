@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b575';
+var SERVER_BUILD = 'b576';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1139,7 +1139,10 @@ function handle(e) {
        shows a book of that kind"). */
     if (action === 'stockWhere') {
       if (who.role === 'seller') throw new Error('That action is not available on this link.');
-      return raw(JSON.stringify({ ok: true, result: stockWhere_(params.bookIds) }));
+      // b576: a lead is offered their own places, the only ones they may deliver from.
+      var swAll = stockWhere_(params.bookIds), swBy = (who.combo || [who]).filter(function (w) { return !w.inventory; });
+      if (who.role !== 'admin') swAll = swAll.filter(function (x) { return swBy.some(function (w) { return whoCovers_(w, x.loc); }); });
+      return raw(JSON.stringify({ ok: true, result: swAll }));
     }
     // The activity log, fetched when it is opened rather than with every refresh.
     if (action === 'activity') {
@@ -1236,7 +1239,7 @@ function handle(e) {
         case 'sellBundle':       doSellBundle(params);       break;
         case 'deleteBundle':     doDeleteBundle(params);     break;
         case 'markPaidBundle':   doMarkPaidBundle(params);   break;
-        case 'markDeliveredBundle': doMarkDeliveredBundle(params); break;
+        case 'markDeliveredBundle': doMarkDeliveredBundle(params); payOnDeliver_(params); break;
         case 'editBundle':       doEditBundle(params);       break;
         case 'donate':           doDonate(params);           break;
         case 'uncatSale':        doUncatSale(params);        break;
@@ -1293,7 +1296,7 @@ function handle(e) {
         case 'reconFileDel':     doReconFileDel(params);     break;
         case 'reconFix':         result = doReconFix(params, who); break;
         case 'reconExtraDel':    result = doReconExtraDel(params, who); break;   // b569
-        case 'markDelivered':    doMarkDelivered(params);    break;
+        case 'markDelivered':    doMarkDelivered(params); payOnDeliver_(params); break;
         case 'setWarehouseName': doSetWarehouseName(params); break;
         case 'cashMove':         doCashMove(params);         break;
         case 'cashFloat':        doFloat(params);            break;
@@ -4028,6 +4031,9 @@ var SELLER_ACTIONS = {
      available on this link."): a sale of several lines (a book with a donation, or several books) is deleted as one,
      by whoever may delete a single sale; sellers only their own (SELLER_OWN_). */
   deleteBundle:1,
+  /* b576 (Gita, 24 Dec 2026, "Yes, at their own places"): a pre-order delivered by the sellers of its event and the leads
+     of its region, off their own shelves (checked in assertAllowed_). The Deliver button was there, but was refused. */
+  markDelivered:1, markDeliveredBundle:1,
   // The name, phone and notes on a sale, even at a closed place (b322).
   editSaleNotes:1,
   settle:1, deliver:1, markPaid:1, instPay:1,
@@ -4375,8 +4381,14 @@ function assertAllowed_(who, action, params) {
       : (whoHasRegion_(who, sc) || allowed[sc]);
     if (!mayEdit) throw new Error('This link can only change its own contacts.');
   }
-  // A multi-book transaction's notes (b322): only one of this link's own.
-  if (action === 'editSaleNotes' && params.bundle) {
+  // b576: with no shelf named, the copy would come off the region's warehouse: only for those who hold it.
+  if ((action === 'markDelivered' || action === 'markDeliveredBundle') && params.fromStock !== false && !params.fromLoc) {
+    var dFor = objectsOf_('_sales').filter(function (r) { return params.bundle ? String(r.bundle || '') === String(params.bundle) : String(r.saleId) === String(params.saleId); })[0];
+    var dWh = dFor ? homeWarehouse_(String(dFor.location)) : '';
+    if (dWh && !allowed[dWh]) throw new Error('This link does not cover ' + locLabel_(dWh) + '.');
+  }
+  // A multi-book transaction's notes (b322) or delivery (b576): only one of this link's own.
+  if ((action === 'editSaleNotes' || action === 'markDeliveredBundle') && params.bundle) {
     objectsOf_('_sales').forEach(function (r) {
       if (String(r.bundle) === String(params.bundle) && !allowed[String(r.location)]) {
         throw new Error('That sale belongs to another location.');
@@ -8654,6 +8666,16 @@ function doMarkDeliveredBundle(p) {
   });
 }
 
+/* b576 (Gita, 24 Dec 2026: "When I click "deliver" on an unpaid pre-order, it should automatically ask me for payment
+   type, instead of me having to click twice."): the type chosen on Deliver marks it paid in the same save, so it is one
+   line in the Activity Log and one ↶. No type (not paid yet) leaves it pending. */
+function payOnDeliver_(p) {
+  var t = String(p.payType || '').trim();
+  if (!t) return;
+  (p.bundle ? bundleMembers_(p.bundle) : objectsOf_('_sales').filter(function (s) { return String(s.saleId) === String(p.saleId); }))
+    .forEach(function (s) { if (pendingFlag_(s)) doMarkPaid({ saleId: String(s.saleId), payType: t }); });
+}
+
 function doDonate(p) {
   if (p.saleId && (saleIdTaken_(String(p.saleId)) ||
       (!_rebuilding && isDeleted_(String(p.saleId))))) return;   // already recorded
@@ -12760,7 +12782,8 @@ function describe_(action, p, result, moves, who) {
                                    : 'a pre-order: ' + bookName_(String(d0.bookId || ''));
       d = { text: 'Delivered ' + dWhat + (d0.name ? ' for ' + d0.name : '') + ' at ' + locLabel_(String(d0.location)) +
                   (p.fromStock === false || p.fromStock === 'false' ? ', from outside the system'
-                    : ', from ' + locLabel_(String(d0.dfrom || p.fromLoc || homeWarehouse_(String(d0.location))))) };
+                    : ', from ' + locLabel_(String(d0.dfrom || p.fromLoc || homeWarehouse_(String(d0.location))))) +
+                  (String(p.payType || '').trim() ? ' — marked paid: ' + String(p.payType).trim() : '') };
       locs[String(d0.location)] = 1;
       if (d0.dfrom) locs[String(d0.dfrom)] = 1;
       break;

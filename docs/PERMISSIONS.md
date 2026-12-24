@@ -115,7 +115,7 @@ practice space set to no.
 | **Selling** | | | | | | | | | |
 | Sell books, take pre-orders, record donations | ✓ | ✓ | ✓ | view | ✓ | view | view | view | ✓ |
 | Edit or delete a sale | own | ✓ | ✓ | – | ✓ | – | – | – | ✓ |
-| Deliver a pre-order | – | ✓ | ✓ | – | ✓ | – | – | – | ✓ |
+| Deliver a pre-order | own | ✓ | ✓ | – | ✓ | – | – | – | ✓ |
 | Mark a pending payment as paid | own | ✓ | ✓ | – | ✓ | – | – | – | ✓ |
 | Hand over change owed to a customer | own | ✓ | ✓ | – | ✓ | – | – | – | ✓ |
 | Accept or decline another region’s pre-order request | – | – | ✓ | – | ✓ | – | – | – | ✓ |
@@ -171,8 +171,8 @@ Notes on the table:
   "Not quite yet". Not yet rows in the 🔐 Permissions window. For now they and
   the Finance section work **only in the practice space**; the live server
   refuses them.
-- **Deliver a pre-order** is for leads, not Sellers: a pre-order means there was
-  no copy to give, so handing it over happens higher up.
+- **Deliver a pre-order**: Sellers at their own events, leads at their own places,
+  off their own shelves or from outside the system (Gita, 24 Dec 2026).
 - **Set a count outright** is Universal only. A **closing count that does not
   match** is not written over the records: it is flagged (see 5.4).
 - **Deliver cash** is only between a Seller and their Event Lead, two taps (the
