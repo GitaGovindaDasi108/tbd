@@ -1139,7 +1139,10 @@ function handle(e) {
        shows a book of that kind"). */
     if (action === 'stockWhere') {
       if (who.role === 'seller') throw new Error('That action is not available on this link.');
-      return raw(JSON.stringify({ ok: true, result: stockWhere_(params.bookIds) }));
+      // b576: a lead is offered their own places, the only ones they may deliver from.
+      var swAll = stockWhere_(params.bookIds), swBy = (who.combo || [who]).filter(function (w) { return !w.inventory; });
+      if (who.role !== 'admin') swAll = swAll.filter(function (x) { return swBy.some(function (w) { return whoCovers_(w, x.loc); }); });
+      return raw(JSON.stringify({ ok: true, result: swAll }));
     }
     // The activity log, fetched when it is opened rather than with every refresh.
     if (action === 'activity') {
@@ -4028,6 +4031,9 @@ var SELLER_ACTIONS = {
      available on this link."): a sale of several lines (a book with a donation, or several books) is deleted as one,
      by whoever may delete a single sale; sellers only their own (SELLER_OWN_). */
   deleteBundle:1,
+  /* b576 (Gita, 24 Dec 2026, "Yes, at their own places"): a pre-order delivered by the sellers of its event and the leads
+     of its region, off their own shelves (checked in assertAllowed_). The Deliver button was there, but was refused. */
+  markDelivered:1, markDeliveredBundle:1,
   // The name, phone and notes on a sale, even at a closed place (b322).
   editSaleNotes:1,
   settle:1, deliver:1, markPaid:1, instPay:1,
@@ -4375,8 +4381,14 @@ function assertAllowed_(who, action, params) {
       : (whoHasRegion_(who, sc) || allowed[sc]);
     if (!mayEdit) throw new Error('This link can only change its own contacts.');
   }
-  // A multi-book transaction's notes (b322): only one of this link's own.
-  if (action === 'editSaleNotes' && params.bundle) {
+  // b576: with no shelf named, the copy would come off the region's warehouse: only for those who hold it.
+  if ((action === 'markDelivered' || action === 'markDeliveredBundle') && params.fromStock !== false && !params.fromLoc) {
+    var dFor = objectsOf_('_sales').filter(function (r) { return params.bundle ? String(r.bundle || '') === String(params.bundle) : String(r.saleId) === String(params.saleId); })[0];
+    var dWh = dFor ? homeWarehouse_(String(dFor.location)) : '';
+    if (dWh && !allowed[dWh]) throw new Error('This link does not cover ' + locLabel_(dWh) + '.');
+  }
+  // A multi-book transaction's notes (b322) or delivery (b576): only one of this link's own.
+  if ((action === 'editSaleNotes' || action === 'markDeliveredBundle') && params.bundle) {
     objectsOf_('_sales').forEach(function (r) {
       if (String(r.bundle) === String(params.bundle) && !allowed[String(r.location)]) {
         throw new Error('That sale belongs to another location.');

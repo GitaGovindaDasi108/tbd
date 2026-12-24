@@ -9,8 +9,15 @@ Wherever a pre-order has Deliver (To Do › Pre-Orders, Sales Log), ordinary and
 - [ ] Not enough there: after the payment type, the usual window asks where the books come from.
 - [ ] A pre-order on a payment plan is not asked; it keeps Next payment. A part-paid one is delivered; Settle still asks for the balance.
 
+Gita, 24 Dec 9:30 PM IST, on the card "Let sellers and leads deliver ordinary pre-orders too?": "Yes, at their own places".
+
+- [ ] Sellers and Regional Sellers at their own events, Event Leads, Regional Leads and Season Leads: Deliver works on ordinary pre-orders too (it was shown, but refused). Only off their own shelves, or from outside the system.
+- [ ] "Fulfilled from" offers a lead only their own places. Global Level still sees every place.
+- [ ] Inventory roles still cannot.
+- [ ] Permissions table, "Deliver a pre-order": Seller and Regional Seller start as "own".
+
 Goes with it: delivered straight from the event, the shipping cost question is not asked. It still is when the books come from elsewhere.
 
 Manual step: merge, wait a minute or two for the server, hard-refresh. Fewer Cloudflare rows are written than with two saves.
 
-Tests: test/browser-deliver576.js, test/deliverpay576.js, test/browser-posell566.js. Not tried on a real phone.
+Tests: test/browser-deliver576.js, test/deliverpay576.js, test/deliverwho576.js, test/browser-posell566.js. Not tried on a real phone.
