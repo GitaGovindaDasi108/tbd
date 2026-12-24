@@ -14,19 +14,3 @@ Read as: other people neither see nor write these notes. The small "Note (option
 Manual step: merge, then hard-refresh the live app.
 
 Tests: test/browser-invleft569.js, test/browser-reconnotes569.js (iPhone, Android and computer sizes). Not tried on a real phone.
-
-## Added 24 Dec: extra books in Reconcile
-
-Gita, 24 Dec 8:25 AM IST: chose "Add missing titles only" and wrote "Add the extra title, send a note to the person in charge of reconcilation that someone logged an extra sale that needs to be deleted."
-
-- [ ] Reconcile › Books has "＋ Add a title that is here but not listed", also where the app has no books at all. ✕ takes an added title off.
-- [ ] Books counted above the records go straight onto the shelf, with no question asked, and travel with a transfer from Reconcile.
-- [ ] The person in charge of reconciling gets a 🔔 To Do (push and email as they chose): "Someone logged an extra sale of … that needs to be deleted." With nobody chosen: the Event Lead and the Regional Lead.
-- [ ] Deleting that sale does not put its copy on the shelf a second time, and settles the note. ↶ brings both back.
-- [ ] No sale to delete: Reconcile › To reconcile › Mark sorted takes the note away and the books stay.
-- [ ] Counting again keeps the note and does not double the extras. A place with an extra sale to delete does not close by itself.
-- [ ] Fixed: at an event, "Save without moving books" was refused by the server, so the book count was not kept.
-
-Rows written: only the count itself, as before. The note is worked out from it.
-
-Tests: test/reconextra569.js, test/browser-reconextra569.js.

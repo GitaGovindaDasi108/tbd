@@ -473,7 +473,7 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
      (Stock, Help, etc.)"): what it is, and in brackets which kind. The tap still opens that exact item. */
   const PUSH_KIND = { stock: 'Request (Stock)', fulfil: 'Request (Pre-order)', support: 'Request (Help)', answer: 'Request (Reply)',
     instmon: 'Request (Payment Plan)', signin: 'Request (Sign-in)', claim: 'Request (Claim)',
-    pay: 'To Do (Payment)', pre: 'To Do (Pre-order)', count: 'To Do (Count)', cash: 'To Do (Cash)', cashflag: 'To Do (Cash)', extrasale: 'To Do (Extra Sale)',
+    pay: 'To Do (Payment)', pre: 'To Do (Pre-order)', count: 'To Do (Count)', cash: 'To Do (Cash)', cashflag: 'To Do (Cash)',
     change: 'To Do (Change)', receive: 'To Do (Receive Books)', transit: 'To Do (Receive Books)', inst: 'To Do (Payment Reminder)', ready: 'To Do (Ready for Sales)',
     permnew: 'To Do (Permissions)' };
   function pushLine(n) {
