@@ -1,9 +1,12 @@
 /* node test/nevermore569.js [rounds] [seed]   (real server code)
    b569 (Gita, 24 Dec 2026): "when stock is added with a publishing price - the total count of books should NEVER go above
    what was entered ... ensure that nothing within it can ever create this outcome again."
+   1:06 PM: only for books with a printing cost ("For books without attached printing costs, we don't need these
+   protections, as sometimes things aren't yet within the system"): the second title is refused none of it, until a
+   printing cost is attached to it too.
    First each gap that was found, one by one; then thousands of changes made at random (moves, batches, sales, edits,
    deliveries, counts, undo and redo), counting every copy after each: the printed title never above what was entered, no
-   title ever raised by anything but Add Stock, and a refused change leaving nothing behind. */
+   printed title ever raised by anything but Add Stock, and a refused change leaving nothing behind. */
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
 require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server', 'build.cjs')], { stdio: 'ignore' });
@@ -47,16 +50,20 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   ck('the app knows which title was printed', JSON.stringify((await st()).printed) === '["bk_seasons"]');
   // ---- Each gap ----
   await must({ action: 'transferMulti', moves: [{ from: 'wh_a', to: 'ev_a', bookId: P, qty: 5 }, { from: 'wh_a', to: 'ev_a', bookId: N, qty: 5 }] });
+  const edit = (id, l) => ({ action: 'editSale', saleId: id, location: l, legs: [{ type: 'Cash', cur: 'USD', amt: 10 }] });
   for (const b of [P, N]) {
     const w = b === P ? 'printed' : 'other';
-    await sell('s_' + b, 'ev_a', b); await refused(w + ': a sale edited to a place that has none', { action: 'editSale', saleId: 's_' + b, location: 'ev_c', legs: [{ type: 'Cash', cur: 'USD', amt: 10 }] });
+    await sell('s_' + b, 'ev_a', b);
+    if (b === P) await refused(w + ': a sale edited to a place that has none', edit('s_' + b, 'ev_c'));
+    else { const e = await O(edit('s_' + b, 'ev_c')), S = await st(); ck(w + ': a sale edited to a place that has none goes through ' + (e.error || ''), e.ok && S.sales.find(x => x.saleId === 's_' + b).location === 'ev_c' && q(S, 'ev_c', b) === 0 && q(S, 'ev_a', b) === 5); await must({ action: 'undoLast' }); }
     await sell('p_' + b, 'wh_a', b, { isPreorder: true }); await must({ action: 'markDelivered', saleId: 'p_' + b, fromStock: true, fromLoc: 'wh_a' });
     const S0 = await st(); await must({ action: 'editSale', saleId: 'p_' + b, name: 'Bala', legs: [{ type: 'Cash', cur: 'USD', amt: 10 }] }); const S1 = await st();
     ck(w + ': editing a delivered pre-order moves no copy', JSON.stringify(S0.inventory) === JSON.stringify(S1.inventory));
     // Fulfilled from another region, then only the movement undone.
     await sell('f_' + b, 'wh_b', b, { isPreorder: true }); await must({ action: 'fulfilRemote', remoteSaleId: 'f_' + b, fromLoc: 'wh_a' });
-    const mv = (await st()).stockMoves.find(m => m.bookId === b && /^Fulfilled a pre-order/.test(m.note || ''));
-    await refused(w + ': undoing only the movement of a handed-over book', { action: 'undoStockMove', id: mv.id });
+    const mv = (await st()).stockMoves.find(m => m.bookId === b && /^Fulfilled a pre-order/.test(m.note || '')), un = { action: 'undoStockMove', id: mv.id };
+    if (b === P) await refused(w + ': undoing only the movement of a handed-over book', un);
+    else { const e = await O(un); ck(w + ': undoing only the movement of a handed-over book goes through ' + (e.error || ''), e.ok); await must({ action: 'adjustStockBulk', location: 'wh_a', items: [{ bookId: b, delta: -1 }], override: true }); }
     ck(w + ': 60 in all', (await T(b)).all === 60);
   }
   await sell('o_p', 'wh_a', P, { isPreorder: true }); await sell('o_n', 'wh_a', N, { isPreorder: true });
@@ -64,6 +71,13 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   const on = await O({ action: 'markDelivered', saleId: 'o_n', fromStock: false }); ck('another title may still come from outside ' + (on.error || ''), on.ok);
   await refused('more received from another warehouse than it has', { action: 'transferExternal', direction: 'in', fromLoc: 'wh_a', toRegionId: 'rg_b', items: [{ bookId: P, qty: 3 }] });
   await refused('printed: stock written in from outside by name', { action: 'transferExternal', direction: 'in', fromLoc: 'wh_a', label: 'Somewhere', items: [{ bookId: P, qty: 3 }] });
+  // A batch in transit holds more than the shelf it left has.
+  await must({ action: 'sendShipment', shipId: 'sh_more', fromRegion: 'rg_a', toRegion: 'rg_b', mode: 'devotee', carrier: 'M', fromLoc: 'ev_a', items: [{ bookId: P, qty: 1 }, { bookId: N, qty: 1 }] });
+  await refused('printed: more in a batch than its shelf has', { action: 'adjustShipment', shipId: 'sh_more', counts: { [P]: 20 } });
+  const am = await O({ action: 'adjustShipment', shipId: 'sh_more', counts: { [N]: 20 } }); ck('other: more in a batch than its shelf has goes through ' + (am.error || ''), am.ok && q(await st(), 'sh_more', N) === 20 && q(await st(), 'ev_a', N) === 0);
+  ck('other: received from a warehouse with none goes through', (await O({ action: 'transferExternal', direction: 'in', fromLoc: 'wh_a', toRegionId: 'rg_b', items: [{ bookId: N, qty: 3 }] })).ok);
+  for (let i = 0; i < 2; i++) await must({ action: 'undoLast' });
+  await must({ action: 'deleteShipment', shipId: 'sh_more' });
   // Reconcile: one more counted than recorded waits outside the total until its extra sale goes.
   const have = q(await st(), 'ev_a', P); await must({ action: 'closeCount', location: 'ev_a', dest: 'ev_a', ids: {}, counts: { [P]: have + 1 }, keep: true });
   let row = (await st()).recon.find(r => r.kind === 'book' && r.bookId === P && r.status !== 'done'), c = await T(P); ck('an extra counted waits outside the total ' + JSON.stringify(c), c.wait === 1 && c.all === 60);
@@ -90,7 +104,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   // ---- At random ----
   const rounds = Number(process.argv[2]) || 1500, seed0 = Number(process.argv[3]) || 569; let seed = seed0; const rnd = n => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return Math.floor(seed / 65536) % n; }, any = a => a[rnd(a.length)];
   await must({ action: 'saveHolder', holderId: '', regionId: 'rg_a', name: 'Tulasi' });
-  const did = {}, no = {}, bad = []; let n = 0, cap = { [P]: 74, [N]: (await T(N)).own }, S = await st(), prev = { [P]: count(S, P), [N]: count(S, N) };
+  const did = {}, no = {}, bad = []; let n = 0, cap = { [P]: 74 }, S = await st(), prev = { [P]: count(S, P), [N]: count(S, N) };
   const L = () => ['wh_a', 'wh_b', 'ev_a', 'ev_b', 'ev_c'].concat((S.holders || S.allHolders || []).map(h => h.holderId)), B = () => any([P, P, N]), leg = () => [{ type: 'Cash', cur: 'USD', amt: 10 }];
   const sale = f => { const a = (S.sales || []).filter(f || (() => true)); return a.length ? any(a) : { saleId: 'none' }; }, ship = () => any((S.shipments || []).filter(x => x.status !== 'ARRIVED').concat({ shipId: 'none', items: {} }));
   const acts = {
@@ -121,12 +135,18 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
     const a = any(names), x0 = await acts[a](); if (!x0) continue; const p = Object.assign({ action: a }, x0), before = photo(), r = await O(p);
     if (r.ok) S = await st(); const now = { [P]: count(S, P), [N]: count(S, N) }, undo = /^(undo|redo)/.test(a);
     if (r.ok) { did[a] = (did[a] || 0) + 1; depth += a === 'undoLast' ? -1 : a === 'undoActivity' ? 0 : 1; } else { no[a] = (no[a] || 0) + 1; if (photo() !== before) bad.push('left something behind: ' + JSON.stringify(p) + ' ' + r.error); }
-    if (a === 'reconFix' || (a === 'reconExtraDel' && !p.saleId)) cap[N] = Math.max(cap[N], now[N].own);   // a count accepted, allowed for a title without a printing cost
     if (now[P].all > cap[P]) bad.push('ABOVE WHAT WAS ENTERED: ' + JSON.stringify(p) + JSON.stringify([prev[P], now[P]]));
-    if (now[N].own > cap[N]) bad.push('other title raised: ' + JSON.stringify(p) + JSON.stringify([prev[N], now[N]]));
     if ((S.inventory || []).some(i => i.qty < 0)) bad.push('a shelf below 0');
     prev = now;
   }
+  // The second title gets its printing cost: protected from then on.
+  await must({ action: 'adjustStockBulk', location: 'wh_a', items: [{ bookId: N, delta: 2 }], override: true, movePrefix: 'Mprint2', note: 'Printed later' });
+  await must({ action: 'sell', saleId: 'late1', location: 'wh_a', bookId: N, name: 'Late', isPreorder: true, legs: [{ type: 'Cash', cur: 'USD', amt: 10 }], override: true });
+  const lateX = { action: 'markDelivered', saleId: 'late1', fromStock: false };
+  await must({ action: 'expSave', id: 'Xprint02', kind: 'record', location: 'rg_a', date: '2026-12-24', desc: 'Printing', cur: 'USD', amt: 50, forEmail: '*general', bookLink: { k: 'print', src: 'm:Mprint2' } });
+  const pr = (await st()).printed || []; ck('a printing cost attached later: that title is protected too', pr.includes(N) && pr.includes(P));
+  await refused('and its delivery from outside', lateX);
+  await must({ action: 'expDelete', id: 'Xprint02' }); ck('the cost deleted: not protected any more', !((await st()).printed || []).includes(N) && (await O(lateX)).ok);
   console.log = quiet;
   ck(`${n - 1} changes at random (seed ${seed0}): never above what was entered, nothing half saved` + (bad.length ? '\n   ' + bad.join('\n   ') : ''), !bad.length);
   ck('every kind of change went through at least once' + (names.filter(x => !did[x]).length ? ': not ' + names.filter(x => !did[x]).join(', ') : ''), names.every(x => did[x]));

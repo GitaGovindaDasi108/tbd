@@ -14,6 +14,7 @@ const EV = 'Krakow Ratha-yatra Festival in the Main Market Square';
 c({ action: 'createEvent', eventId: 'ev_k', name: EV, regionId: R });
 c({ action: 'createRegion', regionId: 'rg_md', whLoc: 'wh_md', name: 'Madurai', currencies: 'INR,USD' });
 c({ action: 'adjustStockBulk', location: 'ev_k', items: [{ bookId: B, delta: 300 }], override: true });
+m.patch('printedBooks_', () => ({ [B]: 1 }));   // this title has a printing cost
 const qty = l => { const i = m.call({ action: 'getState', season: SA }).state.inventory.find(x => x.location === l && x.bookId === B); return i ? i.qty : 0; };
 (async () => {
   const browser = await chromium.launch(), t = []; let n = 0;

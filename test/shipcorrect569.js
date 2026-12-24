@@ -32,8 +32,12 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   const t = [];
   let r;
 
+  exec('INSERT INTO session (token, email, exp, made) VALUES (?, ?, ?, ?)', 'own', 'owner@example.com', Date.now() + 864e5, Date.now());
+  const pc = JSON.parse(await srv.request({ postData: { contents: JSON.stringify({ s: 'own', season: SA, action: 'expSave', id: 'Xprint01', kind: 'record', location: 'rg_in', date: '2026-10-29', desc: 'Printing', cur: 'USD', amt: 900, forEmail: '*general', bookLink: { k: 'print', src: 'm:Mprint1' } }) } })); if (!pc.ok) throw new Error(pc.error);   // Seasons has a printing cost
+
   // ---- 3 Dec: a batch sent from the event, 2 Seasons added to it while the warehouse has none, then the batch undone ----
-  must({ action: 'adjustStockBulk', location: 'ev_vr', items: [{ bookId: S, delta: 96 }, { bookId: R, delta: 20 }], override: true });
+  must({ action: 'adjustStockBulk', location: 'ev_vr', items: [{ bookId: S, delta: 96 }], override: true, movePrefix: 'Mprint1' });
+  must({ action: 'adjustStockBulk', location: 'ev_vr', items: [{ bookId: R, delta: 20 }], override: true });
   send('sh_aaaa', [{ bookId: R, qty: 8 }], 'ev_vr');
   r = fix('sh_aaaa', { [R]: 6, [S]: 2 });
   t.push(['3 Dec: 2 Seasons added to a batch leave the event it was sent from (event ' + q('ev_vr') + ', warehouse ' + q('wh_in') + ', batch ' + q('sh_aaaa') + ')', r.ok && q('ev_vr') === 94 && q('wh_in') === 0 && q('sh_aaaa') === 2]);
@@ -60,6 +64,13 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   t.push(['exactly what the shelf has is allowed (event ' + q('ev_vr') + ')', r.ok && q('ev_vr') === 0 && total() === 98]);
   A({ action: 'deleteShipment', shipId: 'sh_bbbb' });
   t.push(['deleting it: 96 back at the event less the 2 that arrived (event ' + q('ev_vr') + ', Madurai ' + q('wh_md') + ')', q('ev_vr') === 94 && q('wh_md') === 2 && q('wh_in') === 2 && total() === 98]);
+
+  // ---- A title with no printing cost (Gita, 24 Dec 1:06 PM: "sometimes things aren't yet within the system"): never refused ----
+  send('sh_free', [{ bookId: R, qty: 4 }], 'ev_vr'); r = fix('sh_free', { [R]: 30 });
+  t.push(['no printing cost: more than its shelf has goes through (' + (r.error || 'batch ' + q('sh_free', R) + ', event ' + q('ev_vr', R)) + ')', r.ok && q('sh_free', R) === 30 && q('ev_vr', R) === 0]);
+  r = undoLast('adjustShipment');
+  t.push(['↶ puts it back as it was (' + (r.error || 'ok') + ')', r.ok && q('sh_free', R) === 4 && q('ev_vr', R) === 16]);
+  A({ action: 'deleteShipment', shipId: 'sh_free' });
 
   // ---- Sent from two shelves: each copy goes back to its own ----
   must({ action: 'adjustStockBulk', location: 'ev_mt', items: [{ bookId: S, delta: 5 }], override: true });

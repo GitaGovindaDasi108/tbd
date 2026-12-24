@@ -3428,7 +3428,7 @@ function shipSent_(shipId, fromRegion) {
   return out;
 }
 /* b569 (Gita, 24 Dec: "This can't happen again. Seasons has to be very precisely transferred."): copies added to a
-   batch leave the shelf the batch was sent from (this title's own shelf first), never one that has none. It used to
+   batch leave the shelf the batch was sent from (this title's own shelf first), and a printed title's must be there. It used to
    be the region's warehouse whatever it held, which made 2 Seasons that never existed. */
 function shipTakePlan_(shipId, fromRegion, bookId, qty, fallback, map) {
   var sent = shipSent_(shipId, fromRegion), locs = [];
@@ -3439,6 +3439,12 @@ function shipTakePlan_(shipId, fromRegion, bookId, qty, fallback, map) {
     var take = Math.min(left, getQty_(map, l, bookId));
     if (take > 0) { plan.push({ loc: l, qty: take }); left -= take; }
   });
+  // Without a printing cost the rest may not have been in the app yet: it joins the batch all the same.
+  if (left > 0 && !printedBooks_()[String(bookId)]) {
+    var first = plan.filter(function (x) { return x.loc === locs[0]; })[0];
+    if (first) first.qty += left; else plan.push({ loc: locs[0], qty: left });
+    left = 0;
+  }
   if (left > 0) throw new Error('Only ' + (qty - left) + ' × ' + bookName_(bookId) + ' at ' + locs.map(locLabel_).join(' and ') +
     ', where this batch was sent from — you asked to add ' + qty + '. Nothing was changed.');
   return plan;
@@ -3498,7 +3504,7 @@ function doAdjustShipment(p) {
         addQty_(map, r.loc, bookId, -r.qty);
         stockMoveAppend_({ kind: 'TRANSFER', fromLoc: r.loc, toLoc: id, bookId: bookId, qty: r.qty,
           note: SHIP_FIX_NOTE_ + (p.note ? ' — ' + p.note : ''),
-          fromBefore: fB, fromAfter: fB - r.qty, toBefore: inB, toAfter: inB + r.qty });
+          fromBefore: fB, fromAfter: Math.max(0, fB - r.qty), toBefore: inB, toAfter: inB + r.qty });
         inB += r.qty;
         markDirty_(r.loc);
       });
@@ -7156,9 +7162,10 @@ function cashAppend_(o) {
    One check behind every change, whatever the change is. A title's total = every copy on a shelf or travelling, plus
    every copy sold or given. Moving, selling, editing, undoing never raise it; only entering stock does (CAP_ENTRY_).
    When anything else raises it, the change is refused and everything it had written is put back.
-     A title with a printing cost: also refused for a count accepted above the records, and for a copy "from outside
-       the system", unless its total stays within what was entered.
-     Any other title: those two are still allowed (its copies may never have been entered); a mistake never is.
+   ONLY titles with a printing cost (Gita, 24 Dec 1:06 PM IST: "For books without attached printing costs, we don't need
+   these protections, as sometimes things aren't yet within the sysem."): printedBooks_. A title is protected from the
+   moment a printing cost is attached to its stock, with nothing to switch on. A count accepted above the records is
+   also refused for it, and a copy "from outside the system", unless its total stays within what was entered.
    Extra books counted in Reconcile wait outside the total until their extra sale is deleted (doReconExtraDel). */
 var CAP_ENTRY_ = { adjustStockBulk: 1, setStockBulk: 1, saveConsignBook: 1 };
 var CAP_UNDO_ = { undoLast: 1, redoLast: 1, undoActivity: 1, undoActivityPart: 1, undoStockMove: 1 };   // back to what was
@@ -7216,21 +7223,22 @@ function capCheck_(action, p) {
   if (CAP_UNDO_[action]) return;
   var tabs = ['_inventory', '_sales', '_recon'];
   if (!tabs.some(function (t) { return STORE_.before(t); })) return;          // no count was touched
+  var printed = Object.keys(printedBooks_());
+  if (!printed.length) return;
   var now = capTotals_(objectsOf_);
   var was = capTotals_(function (t) {
     var b = STORE_.before(t);
     return b ? b.rows.map(function (a) { var o = {}; b.cols.forEach(function (h, i) { o[h] = a[i]; }); return o; }) : objectsOf_(t);
   });
   var outside = shipFromOutside_(action, p);
-  Object.keys(now).forEach(function (b) {
+  printed.forEach(function (b) {
+    if (!now[b]) return;
     var o = was[b] || { n: 0, outside: 0 }, up = now[b].n - o.n, all = up + now[b].outside - o.outside;
     if (up <= 0 && all <= 0) return;
     if (outside === true || (outside && outside[b])) return;                   // stock entering, on its way from a printer
-    var strict = !!printedBooks_()[b];
-    if (!strict && (up <= 0 || CAP_COUNT_[action])) return;
-    if (strict && CAP_COUNT_[action] && now[b].n + now[b].outside <= capEntered_(b)) return;   // a lost copy found again
+    if (CAP_COUNT_[action] && now[b].n + now[b].outside <= capEntered_(b)) return;   // a lost copy found again
     throw new Error('This would make more copies of ' + bookName_(b) + ' than were ever entered, so nothing was changed.' +
-      (strict && CAP_COUNT_[action] ? ' One of its sales here must be the extra one.' : ''));
+      (CAP_COUNT_[action] ? ' One of its sales here must be the extra one.' : ''));
   });
 }
 /* A batch from outside the app is stock entering; so is a brand new title found in a batch. */
@@ -7277,7 +7285,7 @@ function doUndoStockMove(p) {
   if (!target) throw new Error('That movement is no longer in the log.');
 
   var kind = String(target.kind || '');
-  if (String(target.note || '').indexOf(FULFIL_NOTE_) === 0) throw new Error(FULFIL_UNDO_);   // b569
+  if (String(target.note || '').indexOf(FULFIL_NOTE_) === 0 && printedBooks_()[String(target.bookId)]) throw new Error(FULFIL_UNDO_);   // b569
   var bookId = String(target.bookId);
   var qty = Math.round(Number(target.qty) || 0);
   var map = loadInvMap_();
@@ -9608,9 +9616,9 @@ function doTransferExternal(p) {
     if (!b) return;
     var qty = Math.max(0, Math.round(Number(it.qty) || 0));
     if (!qty) return;
-    if (dir === 'out' || target) {   // b569: books received from another region's warehouse must be there too
+    if (dir === 'out' || target) {   // b569: a printed title received from another region's warehouse must be there too
       var src = dir === 'out' ? hereWh : target.whLoc, have = getQty_(map, src, b.id);
-      if (have < qty) {
+      if (have < qty && (dir === 'out' || printedBooks_()[b.id])) {
         throw new Error('Only ' + have + ' × ' + b.name + ' at ' + locLabel_(src) +
           ' — you asked to send ' + qty + '. Nothing was sent.');
       }
@@ -9690,12 +9698,12 @@ function doEditSale(p) {
   if (oldWasPhysical || newIsPhysical) {
     var map = loadInvMap_();
     /* b569: the copy goes back to the shelf it came off (none, for one from outside), and the new one must be there:
-       a shelf with none used to stay at 0, which made a copy that never existed. */
+       a shelf with none used to stay at 0, which made a copy that never existed. (Refused for printed titles only.) */
     var oldShelf = oldWasPhysical ? restoreLocOf_(old) : '';
     var newShelf = !newIsPhysical ? '' : oldWasPhysical && isDelivery_(old) ? oldShelf : newLoc;
     if (oldShelf) { addQty_(map, oldShelf, String(old.bookId), 1); markDirty_(oldShelf); }
     if (newShelf) {
-      if (getQty_(map, newShelf, newBook) < 1) throw new Error('No copies of ' + bookName_(newBook) + ' left at ' + locLabel_(newShelf) + '. Nothing was changed.');
+      if (getQty_(map, newShelf, newBook) < 1 && printedBooks_()[newBook]) throw new Error('No copies of ' + bookName_(newBook) + ' left at ' + locLabel_(newShelf) + '. Nothing was changed.');
       addQty_(map, newShelf, newBook, -1); markDirty_(newShelf);
     }
     saveInvMap_(map);
@@ -13379,7 +13387,7 @@ function undoMoves_(ids, cascade) {
   var rows = objectsOf_('_stockmoves');
   var hit = rows.filter(function (m) { return want[String(m.id)]; });
   if (!hit.length) throw new Error('Those movements are no longer in the record — nothing to undo.');
-  if (hit.some(function (m) { return String(m.note || '').indexOf(FULFIL_NOTE_) === 0; })) throw new Error(FULFIL_UNDO_);   // b569
+  if (hit.some(function (m) { return String(m.note || '').indexOf(FULFIL_NOTE_) === 0 && printedBooks_()[String(m.bookId)]; })) throw new Error(FULFIL_UNDO_);   // b569
   /* b429 (Gita, 16 Dec, practice): "if something is deleted back to the level of a transfer (even if the
      book was sold), everything following that transfer should be deleted." What has since been sold or
      moved on from where these books went is taken back first, newest first, as much as is needed. */
