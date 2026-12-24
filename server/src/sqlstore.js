@@ -53,18 +53,55 @@ export function makeSqlStore(exec) {
     return (cache[t] = { cols: JSON.parse(meta.cols), seqs: rs.map(r => Number(r.seq)), rows: rs.map(r => decRow(r.v)) });
   }
   const copy = row => row.map(v => (v instanceof Date ? new Date(v.getTime()) : v));
+  /* ---- A change that is refused leaves nothing behind (b569) ----
+     mark() starts keeping each table and setting as it was before its first write; rewind() puts them back, touching only
+     the rows that differ and reading none; settle() forgets them. before(t) is a table as it was, or null if untouched. */
+  let kept = null;
+  function touch(t) {
+    if (!kept || t in kept.tables) return;
+    const tb = load(t);
+    kept.tables[t] = tb ? { cols: tb.cols.slice(), seqs: tb.seqs.slice(), rows: tb.rows.slice() } : { none: true, cols: [], seqs: [], rows: [] };
+  }
+  function touchProp(k) {
+    if (!kept || k in kept.props) return;
+    const r = exec('SELECT v FROM prop WHERE k = ?', k)[0]; kept.props[k] = r ? r.v : null;
+  }
+  function rewind() {
+    const was = kept; kept = null;
+    if (!was) return;
+    Object.keys(was.tables).forEach(t => {
+      const o = was.tables[t], n = load(t);
+      if (!n) return;
+      if (o.none) { exec('DELETE FROM row WHERE t = ?', t); exec('DELETE FROM tbl WHERE name = ?', t); delete cache[t]; return; }
+      const at = new Map(n.seqs.map((s, i) => [s, n.rows[i]]));
+      o.seqs.forEach((s, i) => {
+        const v = encRow(o.rows[i]);
+        if (!at.has(s)) exec('INSERT INTO row (t, seq, v) VALUES (?, ?, ?)', t, s, v);
+        else if (at.get(s) !== o.rows[i] && encRow(at.get(s)) !== v) exec('UPDATE row SET v = ? WHERE t = ? AND seq = ?', v, t, s);
+        at.delete(s);
+      });
+      at.forEach((r, s) => exec('DELETE FROM row WHERE t = ? AND seq = ?', t, s));
+      if (n.cols.length !== o.cols.length) exec('UPDATE tbl SET cols = ? WHERE name = ?', JSON.stringify(o.cols), t);
+      cache[t] = o;
+    });
+    Object.keys(was.props).forEach(k => { if (was.props[k] === null) exec('DELETE FROM prop WHERE k = ?', k); else kv.setProp(k, was.props[k]); });
+  }
   function nextSeq(tb) { return tb.seqs.length ? tb.seqs[tb.seqs.length - 1] + 1 : 1; }
 
   const store = {
+    mark: () => { kept = { tables: {}, props: {} }; }, settle: () => { kept = null; }, rewind,
+    before: t => (kept && kept.tables[t]) || null,
     // b517: asking whether a table exists reads its one line in tbl, not the whole table (each server wake-up asked about _meta).
     has: t => !!(cache[t] || exec('SELECT 1 AS x FROM tbl WHERE name = ?', t).length),
     read: t => { const tb = load(t); return { cols: tb.cols.slice(), rows: tb.rows.map(copy) }; },
     create: (t, cols) => {
+      touch(t);
       exec('INSERT OR REPLACE INTO tbl (name, cols) VALUES (?, ?)', t, JSON.stringify(cols));
       exec('DELETE FROM row WHERE t = ?', t);
       cache[t] = { cols: cols.slice(), seqs: [], rows: [] };
     },
     addCols: (t, cols) => {
+      touch(t);
       const tb = load(t);
       tb.cols = tb.cols.concat(cols);
       exec('UPDATE tbl SET cols = ? WHERE name = ?', JSON.stringify(tb.cols), t);
@@ -72,6 +109,7 @@ export function makeSqlStore(exec) {
       tb.rows = tb.rows.map(r => pad(r, tb.cols.length));
     },
     append: (t, arrays) => {
+      touch(t);
       const tb = load(t);
       arrays.forEach(a => {
         const v = encRow(pad(a, tb.cols.length)), s = nextSeq(tb);
@@ -81,6 +119,7 @@ export function makeSqlStore(exec) {
     },
     // edits: [{ i: row index, cells: { colIndex: value } }]
     setCells: (t, edits) => {
+      touch(t);
       const tb = load(t);
       edits.forEach(e => {
         const r = pad(tb.rows[e.i], tb.cols.length);
@@ -91,6 +130,7 @@ export function makeSqlStore(exec) {
       });
     },
     removeRows: (t, indexes) => {
+      touch(t);
       const tb = load(t);
       indexes.slice().sort((a, b) => b - a).forEach(i => {
         exec('DELETE FROM row WHERE t = ? AND seq = ?', t, tb.seqs[i]);
@@ -103,7 +143,7 @@ export function makeSqlStore(exec) {
        Before, every row was deleted and written again, and each of those
        counts against Cloudflare's free 100,000 rows written a day: one ↶ of a
        sale rewrote all 1,300 sales (about 5,000 writes). */
-    rewrite: (t, cols, arrays) => { writeTable(t, cols, arrays.map(a => encRow(pad(a, cols.length)))); },
+    rewrite: (t, cols, arrays) => { touch(t); writeTable(t, cols, arrays.map(a => encRow(pad(a, cols.length)))); },
     // Everything written row by row is cheap here, so callers need never rewrite whole tables to save time.
     rowWise: true
   };
@@ -157,8 +197,8 @@ export function makeSqlStore(exec) {
   const kv = {
     getProp: k => { const r = exec('SELECT v FROM prop WHERE k = ?', k)[0]; return r ? r.v : null; },
     // Written only when it changes: reading is cheap, every write counts (b364).
-    setProp: (k, v) => { if (kv.getProp(k) !== String(v)) exec('INSERT OR REPLACE INTO prop (k, v) VALUES (?, ?)', k, String(v)); },
-    delProp: k => { exec('DELETE FROM prop WHERE k = ?', k); },
+    setProp: (k, v) => { if (kv.getProp(k) === String(v)) return; touchProp(k); exec('INSERT OR REPLACE INTO prop (k, v) VALUES (?, ?)', k, String(v)); },
+    delProp: k => { touchProp(k); exec('DELETE FROM prop WHERE k = ?', k); },
     allProps: () => { const o = {}; exec('SELECT k, v FROM prop').forEach(r => { o[r.k] = r.v; }); return o; },
     getTemp: k => {
       if (MEM_RE.test(k)) { const e = mem.get(k); return e && e.exp > now() ? e.v : null; }

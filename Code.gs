@@ -1198,7 +1198,7 @@ function handle(e) {
       var poc = poSheetByKey_(params.key);
       if (!poc) throw new Error('This spreadsheet is not connected to the app (or its key was changed).');
       var pplan = poSheetPlan_(poc, params);
-      if (!pplan.ops.length) return raw(JSON.stringify({ ok: true, result: { back: pplan.back, warn: pplan.warn, changed: 0 } }));
+      if (!pplan.ops.length && pplan.warn === String(poc.warn || '')) return raw(JSON.stringify({ ok: true, result: { back: pplan.back, warn: pplan.warn, changed: 0 } }));
       who = { role: 'admin' };
       _cashBy = 'Pre-order sheet';
     }
@@ -1221,6 +1221,7 @@ function handle(e) {
       if (!MIRROR_ && !tempGet_('orphan_sweep')) { tempPut_('orphan_sweep', '1', 3600); try { purgeOrphans_(); } catch (e) {} }
       unaliasBooks_(params);
       activityBefore_(action, params);
+      if (STORE_.mark) STORE_.mark();   // b569: a refused change leaves nothing behind
       switch (action) {
         case 'undoActivity':     result = doUndoActivity(params, who); break;
         case 'undoLast':         result = doUndoLast(params, who); break;
@@ -1359,6 +1360,7 @@ function handle(e) {
       }
       if (params.subRegion !== undefined && SALE_SUB_KEY_[action]) tagSaleSub_(action, params);
       cacheClear_();                       // data changed; drop the stale copy
+      capCheck_(action, params);           // b569: never more copies than were entered
       activityRecord_(action, params, result, who);   // before the movements are flushed
       // Deliberately NOT returning the state. The page already applied this
       // change locally the moment the button was pressed; rebuilding and
@@ -1384,7 +1386,11 @@ function handle(e) {
       // than doing the work twice.
       rememberOp_(params.opId, reply);
       return raw(reply);
+    } catch (failed) {
+      undoHalf_();
+      throw failed;
     } finally {
+      if (STORE_.settle) STORE_.settle();
       lock.releaseLock();
     }
   } catch (err) {
@@ -1920,6 +1926,8 @@ function stateJson_() {
   }
   if (dbHas_('_handovers')) st.handovers = handoversAll_();
   if (dbHas_('_mismatches')) st.mismatches = mismatchesAll_();
+  var printed = Object.keys(printedBooks_());   // b569: titles whose every copy was entered with a printing cost
+  if (printed.length) st.printed = printed;
   if (dbHas_('_recon')) { st.recon = reconAll_(); if (st.recon.some(function (r) { return r.note; })) st.reconNotes = true; }
   // Events' own prices (b225), only once any is set.
   var evp = eventPricesForState_();
@@ -7140,6 +7148,116 @@ function cashAppend_(o) {
   dbInsert_('_cash', row);
 }
 
+/* ============================ NEVER MORE COPIES THAN WERE ENTERED (b569) ============================
+   Gita, 24 Dec 12:09 PM IST: "when stock is added with a publishing price - the total count of books should NEVER go
+   above what was entered. Please go through all of our functionality and ensure that nothing within it can ever create
+   this outcome again."
+
+   One check behind every change, whatever the change is. A title's total = every copy on a shelf or travelling, plus
+   every copy sold or given. Moving, selling, editing, undoing never raise it; only entering stock does (CAP_ENTRY_).
+   When anything else raises it, the change is refused and everything it had written is put back.
+     A title with a printing cost: also refused for a count accepted above the records, and for a copy "from outside
+       the system", unless its total stays within what was entered.
+     Any other title: those two are still allowed (its copies may never have been entered); a mistake never is.
+   Extra books counted in Reconcile wait outside the total until their extra sale is deleted (doReconExtraDel). */
+var CAP_ENTRY_ = { adjustStockBulk: 1, setStockBulk: 1, saveConsignBook: 1 };
+var CAP_UNDO_ = { undoLast: 1, redoLast: 1, undoActivity: 1, undoActivityPart: 1, undoStockMove: 1 };   // back to what was
+var CAP_COUNT_ = { mismatchAnswer: 1, reconExtraDel: 1, reconFix: 1, closeCount: 1, transferExternal: 1 };
+var CAP_COUNT_NOTE_ = /^(Count at Close|Closing count accepted|Fulfilled a pre-order for)/;
+var FULFIL_NOTE_ = 'Fulfilled a pre-order for ';
+var FULFIL_UNDO_ = 'This copy was handed over for a pre-order. Delete that sale to put the book back on its shelf.';
+
+/* The titles entered with a printing cost: {bookId: 1}. Kept as one setting, so a refresh reads one line, not every
+   expense; worked out again after an expense changes. */
+var _printed = null;
+function printedForget_() { _printed = null; KV_.delProp('printedBooks'); }
+function printedBooks_() {
+  if (_printed) return _printed;
+  var kept = bcJson_(KV_.getProp('printedBooks'));
+  if (kept) return (_printed = kept);
+  var src = [], out = {};
+  if (dbHas_('_expenses')) objectsOf_('_expenses').forEach(function (x) {
+    var L = x && x.id && x.bookLink && String(x.status || '') !== 'declined' ? bcJson_(x.bookLink) : null;
+    if (L && L.k === 'print' && L.src && Number(x.amt) > 0) src.push(L.src);
+  });
+  if (src.length && dbHas_('_stockmoves')) objectsOf_('_stockmoves').forEach(function (m) {
+    if (String(m.kind) === 'ADJUST' && Number(m.qty) > 0 && src.some(function (s) { return bcSrcHas_(s, m); })) out[String(m.bookId)] = 1;
+  });
+  KV_.setProp('printedBooks', JSON.stringify(out));
+  return (_printed = out);
+}
+
+/* A title's copies: on shelves and travelling, plus sold; `outside` counts the sold ones no shelf gave. */
+function capTotals_(rowsOf) {
+  var T = {}, at = function (b) { return T[b] || (T[b] = { n: 0, outside: 0 }); };
+  rowsOf('_inventory').forEach(function (r) { if (r.bookId) at(String(r.bookId)).n += Number(r.qty) || 0; });
+  rowsOf('_sales').forEach(function (s) {
+    if (String(s.type) !== 'SALE' || !s.bookId) return;
+    var q = Math.max(1, Math.round(Number(s.qty) || 0)), v = String(s.dsource || '');
+    if (v === DSRC_OUTSIDE || v === 'Other warehouse') at(String(s.bookId)).outside += q; else at(String(s.bookId)).n += q;
+  });
+  rowsOf('_recon').forEach(function (r) {
+    var x = Number(r.counted) - Number(r.expected);
+    if (String(r.kind) === 'book' && String(r.status) !== 'done' && x > 0) at(String(r.bookId)).n -= x;
+  });
+  return T;
+}
+/* What was entered of a title: every entry and correction of its stock, without counts and deliveries. */
+function capEntered_(bookId) {
+  var n = 0;
+  if (dbHas_('_stockmoves')) objectsOf_('_stockmoves').forEach(function (m) {
+    if (String(m.bookId) === bookId && String(m.kind) === 'ADJUST' && !CAP_COUNT_NOTE_.test(String(m.note || ''))) n += Math.round(Number(m.qty) || 0);
+  });
+  return n;
+}
+function capCheck_(action, p) {
+  if (!STORE_.before) return;
+  if (CAP_ENTRY_[action] || (action === 'sendShipment' && shipFromOutside_(action, p))) return printedForget_();   // its printing cost may have been saved first
+  if (CAP_UNDO_[action]) return;
+  var tabs = ['_inventory', '_sales', '_recon'];
+  if (!tabs.some(function (t) { return STORE_.before(t); })) return;          // no count was touched
+  var now = capTotals_(objectsOf_);
+  var was = capTotals_(function (t) {
+    var b = STORE_.before(t);
+    return b ? b.rows.map(function (a) { var o = {}; b.cols.forEach(function (h, i) { o[h] = a[i]; }); return o; }) : objectsOf_(t);
+  });
+  var outside = shipFromOutside_(action, p);
+  Object.keys(now).forEach(function (b) {
+    var o = was[b] || { n: 0, outside: 0 }, up = now[b].n - o.n, all = up + now[b].outside - o.outside;
+    if (up <= 0 && all <= 0) return;
+    if (outside === true || (outside && outside[b])) return;                   // stock entering, on its way from a printer
+    var strict = !!printedBooks_()[b];
+    if (!strict && (up <= 0 || CAP_COUNT_[action])) return;
+    if (strict && CAP_COUNT_[action] && now[b].n + now[b].outside <= capEntered_(b)) return;   // a lost copy found again
+    throw new Error('This would make more copies of ' + bookName_(b) + ' than were ever entered, so nothing was changed.' +
+      (strict && CAP_COUNT_[action] ? ' One of its sales here must be the extra one.' : ''));
+  });
+}
+/* A batch from outside the app is stock entering; so is a brand new title found in a batch. */
+function shipFromOutside_(action, p) {
+  if (action === 'sendShipment') return String(p.fromRegion || '') === OUTSIDE_ORIGIN;
+  if (action === 'reshipShipment' || action === 'adjustShipment') {
+    var id = String(p.shipId || ''), k = STORE_.before('_shipments'), at = k ? k.cols.indexOf('shipId') : -1;   // as it was: sending again replaces it
+    var s = (k && k.rows.filter(function (a) { return String(a[at]) === id; }).map(function (a) { return { fromRegion: a[k.cols.indexOf('fromRegion')] }; })[0]) || shipmentById_(id);
+    if (s && String(s.fromRegion) === OUTSIDE_ORIGIN) return true;
+    var f = {}; (p.fresh || []).forEach(function (b) { if (!printedBooks_()[String(b)]) f[String(b)] = 1; });
+    return f;
+  }
+  return false;
+}
+/* The copy of a printed title always comes off a shelf. */
+function mustHaveShelf_(bookId) {
+  if (printedBooks_()[String(bookId)]) throw new Error('Every copy of ' + bookName_(bookId) +
+    ' was entered in the app, so this one came off a shelf. Choose which one. Nothing was changed.');
+}
+/* A change that failed part way: nothing of it stays. */
+function undoHalf_() {
+  if (!STORE_.rewind) return;
+  STORE_.rewind();
+  _moveBuffer = []; _movesById = null; _printed = null;
+  sheetMemoClear_();
+}
+
 /* ============================ STOCK MOVEMENTS ============================
    A running record of where physical books came from and went — mirrors the
    cash ledger's shape. Two kinds:
@@ -7159,6 +7277,7 @@ function doUndoStockMove(p) {
   if (!target) throw new Error('That movement is no longer in the log.');
 
   var kind = String(target.kind || '');
+  if (String(target.note || '').indexOf(FULFIL_NOTE_) === 0) throw new Error(FULFIL_UNDO_);   // b569
   var bookId = String(target.bookId);
   var qty = Math.round(Number(target.qty) || 0);
   var map = loadInvMap_();
@@ -8052,6 +8171,13 @@ function doSetStockBulk(p) {
 
 /** Relative counts: "add 12 to what's already there" (negative to remove). */
 function doAdjustStockBulk(p) {
+  /* Already entered? A save can be sent twice, even hours later (a phone that
+     was offline), and the same copies must never be added twice (b569). */
+  if (p.movePrefix) {
+    var sent = {};
+    (p.items || []).forEach(function (it) { sent[p.movePrefix + '_' + String(it.bookId)] = 1; });
+    if (objectsOf_('_stockmoves').some(function (m) { return sent[String(m.id)]; })) return;
+  }
   var loc = placeOf_(p.location);
   var items = p.items || [];
   var map = loadInvMap_();
@@ -9563,8 +9689,15 @@ function doEditSale(p) {
   var newIsPhysical = newType === 'SALE' && newBook;
   if (oldWasPhysical || newIsPhysical) {
     var map = loadInvMap_();
-    if (oldWasPhysical) addQty_(map, String(old.location), String(old.bookId), 1);
-    if (newIsPhysical)  addQty_(map, newLoc, newBook, -1);
+    /* b569: the copy goes back to the shelf it came off (none, for one from outside), and the new one must be there:
+       a shelf with none used to stay at 0, which made a copy that never existed. */
+    var oldShelf = oldWasPhysical ? restoreLocOf_(old) : '';
+    var newShelf = !newIsPhysical ? '' : oldWasPhysical && isDelivery_(old) ? oldShelf : newLoc;
+    if (oldShelf) { addQty_(map, oldShelf, String(old.bookId), 1); markDirty_(oldShelf); }
+    if (newShelf) {
+      if (getQty_(map, newShelf, newBook) < 1) throw new Error('No copies of ' + bookName_(newBook) + ' left at ' + locLabel_(newShelf) + '. Nothing was changed.');
+      addQty_(map, newShelf, newBook, -1); markDirty_(newShelf);
+    }
     saveInvMap_(map);
   }
 
@@ -9677,7 +9810,7 @@ function doMarkDelivered(p) {
       }
       addQty_(map, src, bookId, -1);
       saveInvMap_(map);
-    }
+    } else mustHaveShelf_(bookId);
 
     // The shelf is recorded, so a later delete puts the copy back on it.
     dbAddCols_('_sales', SALES_HEADERS);
@@ -12913,6 +13046,7 @@ function jrnRecord_(who, season, action, changes, text) {
   return jrn;
 }
 function jrnTouch_(t) {
+  if (t === '_expenses') printedForget_();   // b569
   if (!_jrnSnap || _jrnSnap[t] || JRN_SKIP_[t] || !TABLE_KEYS_[t]) return;
   _jrnSnap[t] = STORE_.has(t) ? storeRead_(t).rows.map(jrnPlain_) : [];
 }
@@ -13245,6 +13379,7 @@ function undoMoves_(ids, cascade) {
   var rows = objectsOf_('_stockmoves');
   var hit = rows.filter(function (m) { return want[String(m.id)]; });
   if (!hit.length) throw new Error('Those movements are no longer in the record — nothing to undo.');
+  if (hit.some(function (m) { return String(m.note || '').indexOf(FULFIL_NOTE_) === 0; })) throw new Error(FULFIL_UNDO_);   // b569
   /* b429 (Gita, 16 Dec, practice): "if something is deleted back to the level of a transfer (even if the
      book was sold), everything following that transfer should be deleted." What has since been sold or
      moved on from where these books went is taken back first, newest first, as much as is needed. */
@@ -14588,7 +14723,7 @@ function doFulfilRemote(p, who) {
   addQty_(map, from, bookId, -1);
   saveInvMap_(map);
   stockMoveAppend_({ kind: 'ADJUST', toLoc: from, bookId: bookId, qty: -1,
-    note: 'Fulfilled a pre-order for ' + placePath_(hit.o.location) + (hit.o.name ? ' (' + hit.o.name + ')' : ''),
+    note: FULFIL_NOTE_ + placePath_(hit.o.location) + (hit.o.name ? ' (' + hit.o.name + ')' : ''),
     toBefore: have, toAfter: have - 1 });
   setSaleFields_(hit, { type: 'SALE', delivered: true, dsource: DSRC_REMOTE,
     fulfilBy: region, fulfilLoc: from, fulfilAt: new Date() });
@@ -14869,7 +15004,7 @@ function poSheetPlan_(cfg, p) {
   var parsed = poParse_(p);
   if (parsed.cols.legal === undefined && parsed.cols.email === undefined && parsed.cols.phone === undefined)
     throw new Error('The sheet has no name, email or phone column the app can read.');
-  var groups = poGroups_(cfg.id), seen = poSeen_(cfg.id), ops = [], back = [], warn = '';
+  var groups = poGroups_(cfg.id), seen = poSeen_(cfg.id), ops = [], back = [], warn = '', waiting = 0;
   var present = {};
   parsed.rows.forEach(function (r) {
     var base = 'po' + cfg.id + '_' + r.hash;
@@ -14892,14 +15027,16 @@ function poSheetPlan_(cfg, p) {
     var appPaid = legs.every(function (x) { return !pendingFlag_(x); });
     var appHanded = legs.every(isDelivered_);
     if (changed('y') && r.y !== appPaid) d.push(r.y ? 'paid' : 'unpaid');
-    if (changed('h') && r.h !== appHanded) d.push(r.h ? 'deliver' : 'undeliver');
+    var waits = changed('h') && r.h && !appHanded && poWaits_(legs);   // b569
+    if (waits) { waiting++; v.h = false; }
+    else if (changed('h') && r.h !== appHanded) d.push(r.h ? 'deliver' : 'undeliver');
     /* b484: how it was paid, from the sheet. Its first visit since the column came only fills in "Unknown";
        after that, a change in the sheet changes the pre-order. */
     if (changed('t') && r.t && poTypeLegs_(legs, r.t, !was || was.t === undefined).length) d.push('paytype');
     if (d.length) ops.push({ op: 'update', base: base, r: r, what: d });
     else if (!was || JSON.stringify(was) !== JSON.stringify(v)) ops.push({ op: 'seen', base: base, r: r });
     // The app is ahead of the sheet (marked paid or delivered there): write it back.
-    var wantY = changed('y') ? r.y : appPaid, wantH = changed('h') ? r.h : appHanded;
+    var wantY = changed('y') ? r.y : appPaid, wantH = waits || changed('h') ? r.h : appHanded;
     if ((wantY !== r.y && parsed.cols.pay !== undefined) || (wantH !== r.h && parsed.cols.handed !== undefined))
       back.push({ row: r.row, ts: r.ts, pay: wantY ? 'yes' : 'No', handed: wantH ? 'yes' : 'No',
                   payCol: parsed.cols.pay, handedCol: parsed.cols.handed });
@@ -14912,6 +15049,8 @@ function poSheetPlan_(cfg, p) {
     warn = gone.length + ' pre-orders are missing from the sheet all at once, so none were deleted. Delete them in the app if that was meant.';
     gone = [];
   }
+  if (waiting && !warn) warn = plural_(waiting, 'pre-order') + ' marked delivered in the sheet ' + (waiting === 1 ? 'is' : 'are') +
+    ' waiting: there are not enough copies at the warehouse. Use Deliver on the pre-order to choose the shelf the book came from.';
   gone.forEach(function (b) { ops.push({ op: 'delete', base: b }); });
   Object.keys(seen).forEach(function (h) {
     if (!present['po' + cfg.id + '_' + h] && !groups['po' + cfg.id + '_' + h]) ops.push({ op: 'forget', hash: h });
@@ -14932,6 +15071,19 @@ function poNextId_(base, taken) {
     if (!taken[id] && !isDeleted_(id)) { taken[id] = 1; return id; }
   }
   throw new Error('Too many books on one pre-order row.');
+}
+/* b569: a printed title marked delivered in the sheet, with too few copies at that warehouse, waits as a pre-order: it is
+   handed over by itself once they are there, or from another shelf with Deliver. It used to count as sold from nowhere. */
+function poWaits_(legs) {
+  var open = legs.filter(function (s) { return !isDelivered_(s); });
+  if (!open.length || !printedBooks_()[String(open[0].bookId)]) return false;
+  var wh = homeWarehouse_(String(open[0].location));
+  return !wh || getQty_(loadInvMap_(), wh, String(open[0].bookId)) < open.length;
+}
+function poSeenVals_(r, base) {
+  var v = poVals_(r);
+  if (v.h && !poLegs_(base).every(isDelivered_)) v.h = false;
+  return v;
 }
 function poDeliver_(s) {
   var wh = homeWarehouse_(String(s.location));
@@ -14978,8 +15130,8 @@ function doPoSheetSync(p) {
     }
     if (op.op === 'create') {
       poAddLegs_(cfg, op.base, r, r.q, r.q > 1 ? op.base : '');
-      if (r.h) poLegs_(op.base).forEach(poDeliver_);
-      seen[r.hash] = poVals_(r); n.add++; return;
+      if (r.h && !poWaits_(poLegs_(op.base))) poLegs_(op.base).forEach(poDeliver_);
+      seen[r.hash] = poSeenVals_(r, op.base); n.add++; return;
     }
     // update
     var w = {}; op.what.forEach(function (k) { w[k] = 1; });
@@ -15016,7 +15168,7 @@ function doPoSheetSync(p) {
       { pending: true, paid: false, p1type: PENDING_TYPE_, dueamt: 0, duecur: '' });
     if (w.deliver) poLegs_(op.base).forEach(function (s) { if (!isDelivered_(s)) poDeliver_(s); });
     if (w.undeliver) poLegs_(op.base).forEach(poUndeliver_);
-    seen[r.hash] = poVals_(r); n.chg++;
+    seen[r.hash] = poSeenVals_(r, op.base); n.chg++;
   });
   if (JSON.stringify(seen) !== seenWas) propSet_('poSeen:' + cfg.id, JSON.stringify(seen));
   var parts = [];

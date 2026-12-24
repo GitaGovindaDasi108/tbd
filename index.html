@@ -8742,6 +8742,9 @@ function poMarkPaid(id){
 }
 /* Handing the book over at the table: the copy comes off this page's own shelf
    (the event, or the region's warehouse), or from outside the system. */
+/* b569 (Gita, 24 Dec): a title entered with a printing cost: each of its copies came off a shelf, so "from outside the
+   system" is not offered for it (the server refuses it too). */
+const isPrinted = id => !!(STATE && (STATE.printed||[]).includes(id));
 function poHandOver(id){
   const x = poItem(id); if(!x) return;
   const n = x.qty - x.handed;
@@ -8755,8 +8758,8 @@ function poHandOver(id){
       <div class="opts">
         ${src ? `<button class="opt" data-src="${esc(src)}"${have >= n ? '' : ' disabled'}><b>From ${esc(locName(src))}</b>
           <span>${have >= n ? 'Takes ' + (n>1 ? n + ' copies' : 'one copy') + ' off this shelf (' + have + ' here).' : 'Not enough copies here (' + have + ').'}</span></button>` : ''}
-        <button class="opt" data-src="outside"><b>Delivered from outside the system</b>
-          <span>Nothing comes off a shelf. It still counts as sold.</span></button>
+        ${isPrinted(x.bookId) ? '' : `<button class="opt" data-src="outside"><b>Delivered from outside the system</b>
+          <span>Nothing comes off a shelf. It still counts as sold.</span></button>`}
       </div>
       ${x.qty - x.paid > 0 ? `<div class="hint">Still to be paid: use Mark paid once the money is in.</div>` : ''}
       <div class="err" id="modalErr"></div>
@@ -26678,18 +26681,17 @@ async function deliverPickModal(id, bundle){
         <div class="hint" id="dvHave"></div></div>
       ${shipAskHTML('dv', shipCurs, {unknown: BN10_ON && !!ME})}
       <div class="err" id="modalErr"></div>
-      <div class="cash-sub">Or</div>
+      ${members.some(m=>isPrinted(m.bookId)) ? '' : `<div class="cash-sub">Or</div>
       <div class="opts">
-        <!-- b293 (Gita): another region is just another place in "Fulfilled from" above. -->
         <button class="opt" data-out="1"><b>Delivered from outside the system</b>
           <span>Sourced from beyond this system entirely. Nothing comes off a shelf, and the ${n>1?'sales':'sale'} still count${n>1?'':'s'}.</span></button>
-      </div>
+      </div>`}
     </div>
     <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
       <button class="btn btn-primary" id="dvGo">Deliver</button></div>`);
   const show = () => {
     const ok = !!src && covers(src);
-    $('#dvHave').textContent = !items.length ? 'No place has enough copies. Use "Delivered from outside the system" below.' : !src ? '' : ok ? (n>1 ? 'Has all ' + n + ' copies.' : invQty(src, x.bookId) + ' in stock here.') : 'Not enough copies here. Choose another place, or one of the ways below.';
+    $('#dvHave').textContent = !items.length ? 'No place has enough copies.' + (members.some(m=>isPrinted(m.bookId)) ? '' : ' Use "Delivered from outside the system" below.') : !src ? '' : ok ? (n>1 ? 'Has all ' + n + ' copies.' : invQty(src, x.bookId) + ' in stock here.') : 'Not enough copies here. Choose another place, or one of the ways below.';
     $('#dvGo').disabled = !ok;
   };
   comboBind('dvFrom', items, src, v=>{ src = v; $('#modalErr').textContent = ''; show(); });
@@ -26733,7 +26735,7 @@ async function deliverPickModal(id, bundle){
       .then(()=>toast('Delivered, with its shipping cost')).catch(e=>alert('Delivered, but the shipping cost was not saved: ' + e.message + '\nAdd it in Expenses.'));
   };
   $('#dvGo').addEventListener('click', ()=>send(true));
-  $('#modal').querySelector('[data-out]').addEventListener('click', ()=>send(false));
+  $('#modal').querySelector('[data-out]')?.addEventListener('click', ()=>send(false));
 }
 /* Every place holding these titles, anywhere: { loc: {name, kind, region,
    season, seasonId, regionId, qty:{bookId:n}} }, or null when the server
@@ -26788,13 +26790,13 @@ function deliverModal(id, bundle){
           <span>Sends them a request with the name, number and comments. They deliver it from their own stock;
             the sale stays here.</span>
         </button>`}
-        <button class="opt" data-src="outside">
+        ${members.some(m=>isPrinted(m.bookId)) ? '' : `<button class="opt" data-src="outside">
           <b>From outside the system</b>
           <span>Sourced from beyond this system entirely. Nothing comes off a shelf, and the
             ${members.length>1?'sales':'sale'} still count${members.length>1?'':'s'}.</span>
-        </button>
+        </button>`}
       </div>
-      ${usable.length?'':`<div class="hint">No shelf has enough to cover this yet — add stock, or record it as coming from outside.</div>`}
+      ${usable.length?'':`<div class="hint">No shelf has enough to cover this yet — add stock${members.some(m=>isPrinted(m.bookId)) ? '' : ', or record it as coming from outside'}.</div>`}
       <div class="err" id="modalErr"></div>
     </div>
     <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button></div>
