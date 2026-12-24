@@ -3252,6 +3252,8 @@ html.bn11 .sp .sp-axnew .ln-new{display:flex;flex-wrap:wrap;gap:6px;align-items:
 .al-part{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--ink)}
 .al-part.undone .al-part-t{text-decoration:line-through;color:var(--muted)}
 .al-part-t{min-width:0;overflow-wrap:anywhere}
+.al-text[data-altog]{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.al-tog{min-height:28px;text-align:left}
 
 /* toast */
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);
@@ -3671,7 +3673,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b572</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b573</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -37636,6 +37638,191 @@ function undoMovesFit(ids){
   return true;
 }
 
+/* ---- One plain sentence per entry (b573; Gita, 24 Dec: "I need for the activity log to be much more intelligible. Same
+   thing one line summary - XX books in transit from Publisher to Mumbai marked arrived - then you can click dropdown for
+   more information."). The record itself stays as it was written; this only words it: {line, more}, where more is what
+   the drop-down holds besides the titles, as [what, value]. Whatever it does not know reads as it was written. */
+const actPlace = s => String(s||'').replace(/ \((?:Warehouse|storing books)(?:, [^()]*(?:\([^()]*\)[^()]*)?)?\)/g, '').replace(/^Publisher\b.*$/, 'Publisher')
+  .replace(/^outside the tour$/, 'outside the system').trim();
+/* A payment of many equal parts: "4 × 2500 INR Cash", not the same words four times. */
+function actPay(s){
+  const n = new Map(); String(s||'').split(' + ').forEach(x=>n.set(x, (n.get(x)||0) + 1));
+  return [...n].map(([x, k])=>k>1 ? k + ' × ' + x : x).join(' + ');
+}
+const actCap = s => s.charAt(0).toUpperCase() + s.slice(1);
+const actCut = (s, n) => { s = String(s); return s.length > n ? s.slice(0, n - 1).trim() + '…' : s; };
+const actTitles = s => (String(s||'').match(/[^,].*?×\d+(?=, |$)/g) || []).map(x=>x.trim());
+/* "49 Books Transferred from X to Y", "12 Books Added to X; 3 Books Subtracted from X" and the older ways of saying it. */
+function actMoves(t, more){
+  const two = (n, from, to, verb) => {
+    let a = actPlace(from), b = actPlace(to);
+    if(a===b){ a = from; b = to; }
+    if(a!==from) more.push(['From', from]);
+    if(b!==to) more.push(['To', to]);
+    return `${n} ${verb} from ${actCut(a, 70)} to ${actCut(b, 70)}`;
+  };
+  const one = x => {
+    let m = /^(\d+ Books?) Transferred from (.+?) to (.+)$/i.exec(x) || /^Moved (\d+ books?) from (.+?) (?:→|to) (.+)$/i.exec(x) || /^(\d+ books?) transferred from (.+?) → (.+)$/i.exec(x);
+    if(m) return two(m[1].toLowerCase(), m[2], m[3], 'transferred');
+    m = /^(\d+ Books?) (Added to|Subtracted from) (.+)$/i.exec(x);
+    if(!m) return '';
+    const p = actPlace(m[3]); if(p!==m[3]) more.push(['Place', m[3]]);
+    return `${m[1].toLowerCase()} ${m[2].toLowerCase()} ${p}`;
+  };
+  const out = String(t||'').split('; ').map(one);
+  return out.every(Boolean) ? out.join('; ') : '';
+}
+function actHow(h, more){
+  h = String(h||'').replace(/^, /, '').trim(); if(!h) return;
+  const tr = /\(?tracking ([^)]*)\)?/.exec(h);
+  if(/^by shipping company/.test(h)){ more.push(['Sent', 'by shipping company']); if(tr) more.push(['Tracking', tr[1]]);
+    const o = /, from (.+)$/.exec(h); if(o) more.push(['From', o[1]]); }
+  else { const w = /^with (.+?)(?:, from (.+))?$/.exec(h); more.push(['Carried by', w ? w[1] : h]); if(w && w[2]) more.push(['From', w[2]]); }
+}
+function actView(e){
+  const f = e.facts || {}, more = [];
+  let t = String(e.text||'').replace(/\b(?:ev|wh|hd|rg)_[a-z0-9]{5,}\b/g, 'a place since deleted').replace(' “” ', ' '), titles = (f.titles || []).slice(), m;
+  const done = (line, first) => ({line, more: (first||[]).concat(more), titles: (e.parts||[]).length ? [] : titles});
+  if((m = /^(Undid one line|Undid|Redid): ([\s\S]+)$/.exec(t))){
+    let rest = m[2]; const tail = /\. (?:(Also taken back): (.+?)(?=\. Its shipping|$))?(?:(?:\. )?(Its shipping costs? (?:was|were) deleted too))?$/.exec(rest);
+    if(tail && (tail[1] || tail[3])) rest = rest.slice(0, tail.index); 
+    const v = actView({text: rest, facts: {}});
+    if(tail && tail[1]) v.more.push(['Also taken back', tail[2]]);
+    if(tail && tail[3]) v.more.push(['Also', tail[3]]);
+    v.line = m[1] + ': ' + v.line; return v;
+  }
+  /* What came with it: the note typed, and the titles written into the sentence. */
+  if((m = / — “([\s\S]*)”$/.exec(t)) && !/^(Settled|Accepted) a closing/.test(t)){ if(m[1].trim()) more.push(['Note', m[1]]); t = t.slice(0, m.index); }
+  if((m = / \(([^×→]+ ×\d+(?:, [^×→]+ ×\d+)*)\)/.exec(t)) && actTitles(m[1]).length){ if(!titles.length) titles = actTitles(m[1]); t = t.replace(m[0], ''); }
+
+  // Batches on the road
+  if((m = /^Put (\d+ books?) in transit from (.+?) → (.+?)((?:, (?:by shipping company|with )[\s\S]*)?)$/.exec(t))){
+    const first = [], a = actPlace(m[2]), b = actPlace(m[3]);
+    if(a!==m[2]) first.push(['From', m[2]]); if(b!==m[3]) first.push(['To', m[3]]);
+    actHow(m[4], first);
+    return done(`${m[1]} put in transit from ${a} to ${b}`, first);
+  }
+  if((m = /^Marked (\d+ books?) as not arrived yet: back in transit to (.+?)((?:, (?:by shipping company|with )[\s\S]*)?)$/.exec(t))){
+    const first = [], b = actPlace(m[2]); if(b!==m[2]) first.push(['To', m[2]]); actHow(m[3], first);
+    return done(`${m[1]} marked not arrived yet, back in transit to ${b}`, first);
+  }
+  if((m = /^(?:Books arrived|Shipment returned): (?:Moved )?(\d+ books?) (?:Transferred )?(?:from In transit with (.+?) )?(?:to|→) (.+?)((?:, (?:no refund|refund .+))?)$/i.exec(t))){
+    const back = /^Shipment/.test(t), first = [], who = m[2]||'', o = /^(.*?)(?:^| )from (.+)$/.exec(who), from = f.from || (o ? o[2] : '');
+    const n = m[1].toLowerCase(), a = actPlace(from), b = actPlace(m[3]), by = o ? o[1].trim() : who;
+    if(from && a!==from) first.push(['From', from]); if(b!==m[3]) first.push(['To', m[3]]);
+    if(/^courier\b/.test(by)){ first.push(['Sent', 'by shipping company']); if(by.slice(8)) first.push(['Tracking', by.slice(8)]); } else if(by) first.push(['Carried by', by]);
+    if(back){ first.push(['Refund', /^, no/.test(m[4]) ? 'none' : m[4].replace(/^, refund /, '')]); return done(`${n} in transit returned to ${b}`, first); }
+    return done(`${n} in transit ${from ? 'from ' + a + ' ' : ''}to ${b} marked arrived`, first);
+  }
+  if((m = /^Corrected what a shipment holds: ([\s\S]+)$/.exec(t)) && (/ and |; /.test(m[1]) || !/^\d+ books? /i.test(m[1])))
+    return done('Corrected what a batch in transit holds', [['What moved', m[1].replace(/Books? (Transferred|Added|Subtracted)/g, x=>x.toLowerCase())]]);
+  if((m = /^Corrected what a shipment holds: (\d+ books?) (?:Transferred|Subtracted|Added) (from|to) ((?:(?! to In transit| from In transit).)+?)(?: (?:to|from) (.+))?$/i.exec(t))){
+    const n = m[1].toLowerCase(), first = [], road = x => /^In transit with /.test(x||''), who = x => x.replace(/^In transit with /, '').replace(/ from .*$/, '');
+    if(road(m[3])){ if(m[4] && actPlace(m[4])!==m[4]) first.push(['To', m[4]]);
+      return done(m[2].toLowerCase()==='from' ? `${n} taken out of the batch in transit with ${who(m[3])}${m[4] ? ', to ' + actPlace(m[4]) : ''}` : `${n} added to the batch in transit with ${who(m[3])}`, first); }
+    if(road(m[4])){ if(actPlace(m[3])!==m[3]) first.push(['From', m[3]]);
+      return done(`${n} from ${actPlace(m[3])} added to the batch in transit with ${who(m[4])}`, first); }
+  }
+  if((m = /^Deleted a shipment: (\d+ books?) (Subtracted|Transferred) from \S+(?: to (.+))?$/i.exec(t)))
+    return done(`Deleted a batch in transit: ${m[1].toLowerCase()} ${m[3] ? 'put back in ' + actPlace(m[3]) : 'taken out'}`, m[3] && actPlace(m[3])!==m[3] ? [['To', m[3]]] : []);
+  if((m = /^Changed a batch in transit: now (\d+ books?) (in transit to|added straight to|moved straight to) (.+?)((?:, (?:by shipping company|with )[\s\S]*)?)$/.exec(t))){
+    const first = [], b = actPlace(m[3]); if(b!==m[3]) first.push(['To', m[3]]); actHow(m[4], first);
+    return done(m[2]==='in transit to' ? `Changed the batch in transit to ${b}: now ${m[1]}` : `Changed a batch in transit: ${m[1]} ${m[2]} ${b}`, first);
+  }
+  if((m = /^Said who carries the books of a shipment: ([\s\S]+)$/.exec(t))){
+    const c = m[1].split(/(?<=\)), /); return done(`Set who carries a batch in transit: ${c.length===1 ? c[0] : c.length + ' people'}`, c.length===1 ? [] : c.map(x=>{ const y = /^(.*) \((.*)\)$/.exec(x); return y ? [y[1], y[2]] : ['Carried by', x]; }));
+  }
+  // Stock
+  { const mv = [], line = actMoves(t, mv); if(line) return done(line, mv); }
+
+  // Sales
+  if((m = /^(Edited a sale|Marked as paid): ([\s\S]+?) — (?:payment ([\s\S]+?) → )?([\s\S]+)$/.exec(t))){
+    const first = m[3] ? [['Payment before', actPay(m[3])], ['Payment now', actPay(m[4])]] : [['Payment', actPay(m[4])]];
+    const at = / at (?!.* at )(.+)$/.exec(m[2]), what = at ? m[2].slice(0, at.index) + ' at ' + actPlace(at[1]) : m[2];
+    if(at && actPlace(at[1])!==at[1]) first.unshift(['Place', at[1]]);
+    return done(m[1]==='Marked as paid' ? `${actCap(what)} marked paid` : `Edited a sale: ${what}`, first);
+  }
+  if((m = /^(Delivered [\s\S]+?) at (.+?), from (.+)$/.exec(t)))
+    return done(`${m[1].replace('a pre-order: ', 'a pre-order, ')} at ${actPlace(m[2])}`, [['Books from', m[3]]]);
+  if((m = /^((?:Asked|Withdrew|Declined)[\s\S]*? to ful[\s\S]*? a pre-order): ([\s\S]+?), ordered at ([\s\S]+)$/.exec(t))){
+    const l = m[1].replace(/^Asked (.+?) to/, (x, p)=>'Asked ' + p.split(' › ').pop() + ' to'), first = [['Pre-order', m[2]], ['Ordered at', m[3]]];
+    if(l!==m[1]) first.push(['Asked', m[1].slice(6).replace(/ to ful.*$/, '')]);
+    return done(l, first);
+  }
+  if((m = /^Fulfilled a pre-order for (.+?): ([\s\S]+?), from (.+?) \((not counted.*)\)$/.exec(t)))
+    return done(`Fulfilled a pre-order for ${m[1].split(' › ').pop()}`, [['Pre-order', m[2]], ['For', m[1]], ['Books from', m[3]], ['Sales and cash', m[4]]]);
+  if((m = /^Installment paid: (.+?) \((.*?)\) for ([\s\S]+?) at (.+?) — (.+)$/.exec(t)))
+    return done(`Installment of ${m[1]} paid for ${m[3]}`, [['Paid by', m[2]], ['Place', m[4]], ['Now', m[5]]]);
+  if((m = /^Uploaded ([\s\S]+?) from a spreadsheet(?: \((.+)\))? into (.+)$/.exec(t)))
+    return done(`Uploaded ${m[1]} into ${actPlace(m[3])}`, [['Spreadsheet', m[2]||'']].filter(x=>x[1]));
+
+  // Money
+  if((m = /^(Expense (?:added|changed|deleted)): ([\s\S]+), (-?[\d.]+ [A-Z]{3})(?: at (.+?))?(?: \((to pay back to .+)\))?$/.exec(t))){
+    const what = m[2], short = what.length > 34 && /^.{2,30}?: /.test(what) ? what.slice(0, what.indexOf(': ')) : actCut(what, 48), first = [];
+    if(short!==what) first.push(['For', what]); if(m[5]) first.push(['Reimbursement', m[5]]);
+    return done(`${m[1]}: ${short}, ${m[3]}${m[4] ? ' at ' + actPlace(m[4]) : ''}`, first);
+  }
+  if((m = /^Recorded a cost: (.+?) \((.+?)\) at (.+)$/.exec(t)))
+    return done(`Recorded a ${m[2]==='Other' ? '' : m[2].toLowerCase() + ' '}cost of ${m[1]} at ${actPlace(m[3])}`, actPlace(m[3])!==m[3] ? [['Place', m[3]]] : []);
+  if((m = /^Moved (.+?) cash from (.+?) → (.+)$/.exec(t))){
+    const from = f.from || (m[2]==='undefined' ? '' : m[2]), to = f.to || (m[3]==='undefined' ? '' : m[3]);
+    if(!from || !to) return done(`Moved ${m[1]} cash`, [['From and to', 'not recorded']]);
+    let a = actPlace(from), b = actPlace(to); if(a===b){ a = from; b = to; }
+    return done(`Moved ${m[1]} cash from ${a} to ${b}`, [['From', from], ['To', to]].filter((x, i)=>x[1]!==[a, b][i]));
+  }
+  if((m = /^Dollars received: ([\s\S]+?) from (.+?) fetched (.+)$/.exec(t))){
+    const p = m[2].split(' · '); return done(`Dollars received: ${m[3]} from ${p[0]}`, [['Exchanged', m[1]]].concat(p[1] ? [['Season', p[1]]] : []));
+  }
+  if((m = /^((?:Merged|Renamed) the payment type [\s\S]+”) \((.+)\)$/.exec(t))) return done(m[1], [['Changed', m[2]]]);
+
+  // Names, settings, wording
+  if((m = /^Changed wording: “([\s\S]*?)” → “([\s\S]*)”$/.exec(t))){
+    const a = m[1].trim(), b = m[2].trim(), cut = a.length > 40 || b.length > 40 || m[1]!==a || m[2]!==b;
+    if(b==='\u0000hide') return done(`Hid the wording “${actCut(a, 60)}”`, a.length > 60 ? [['Wording', a]] : []);
+    if(b==='(original)') return done(`Put back the original wording of “${actCut(a, 40)}”`, a.length > 40 ? [['Wording', a]] : []);
+    return done(`Changed wording: “${actCut(a, 40)}” to “${actCut(b, 40)}”`, cut ? [['Before', a], ['Now', b]] : []);
+  }
+  if((m = /^Renamed an? (event|title|season) to “([\s\S]*)”$/.exec(t))){
+    if(f.was && f.was!==f.now) return done(`Renamed the ${m[1]} “${f.was}” to “${m[2]}”`);
+    if(f.was) return done(`Changed the ${m[1]} “${m[2]}”`);
+  }
+  if((m = /^Deleted an? (event|region|season|title)(?:: ([\s\S]+))?$/.exec(t))){
+    const first = m[2] ? [['Books', m[2]]] : [];
+    return done(f.was ? `Deleted the ${m[1]} “${f.was}”` : `Deleted ${m[1]==='event' ? 'an' : 'a'} ${m[1]}`, f.was ? first : first.concat([['Which one', 'its name was not recorded']]));
+  }
+  if(/^Changed a shipment/.test(t)){
+    const to = f.batch ? actPlace(f.batch) : '', w = f.fields || [], words = w.length < 2 ? w[0] : w.slice(0, -1).join(', ') + ' and ' + w[w.length-1];
+    return done(w.length ? `Changed the ${words} of the batch${to ? ' to ' + to : ' in transit'}` : `Changed the details of the batch${to ? ' to ' + to : ' in transit'}`, (to && to!==f.batch ? [['To', f.batch]] : []).concat(f.lines||[]));
+  }
+  if((m = /^Deleted a c(ost|ash entry)$/.exec(t))) return done(f.was ? `${t} of ${f.was}` : t, f.was ? [] : [['Which one', 'not recorded']]);
+  if(f.fields && f.fields.length){
+    const p = f.places || [], where = p.length===1 ? p[0] : p.length ? p.length + ' places' : (/^Changed (?:the settings of|what is shown for) (.+?)(?: \(name, .*\))?$/.exec(t)||[])[1] || '';
+    const w = f.fields, words = w.length < 2 ? w[0] : w.slice(0, -1).join(', ') + ' and ' + w[w.length-1];
+    return done(`Changed the ${words}${where ? (w.length===1 && w[0]==='name' ? ' of ' : ' for ') + where : ''}`, (f.lines||[]).concat(p.length > 1 ? [['Places', p.join(', ')]] : []));
+  }
+  if((m = /^Changed the settings of (.+) \((name, .*)\)$/.exec(t))) return done(`Changed the settings of ${m[1]}`, [['One or more of', m[2]]]);
+  if((m = /^Switched on ([\s\S]+) for (.+)$/.exec(t)) && m[1].includes('), ')){
+    const l = m[1].split(/(?<=\)), /); return done(`Switched on ${l.length} titles for ${m[2]}`, [['Titles', l.join(', ')]]);
+  }
+  if((m = /^((?:Closed .+ automatically|Reopened .+?|Moved \d+ sales?\b.+?)) \(([^()]+)\)(, with .+)?$/.exec(t)) && !/^Warehouse/.test(m[2])) return done(m[1], [[/^Moved/.test(m[1]) ? 'Books' : 'Why', m[2]]].concat(m[3] ? [['Also moved', m[3].slice(7)]] : []));
+  if((m = /^(Closed (?:season )?[\s\S]+?) — ([\s\S]+)$/.exec(t))) return done(m[1], [['What followed', m[2]]]);
+  /* Anything longer, or new since: cut where it says "what: which", the whole of it below. */
+  t = t.replace(/ → /g, ' to ');
+  if(t.length > 110) return done(actCut(t, 100), [['In full', t]]);
+  return done(t);
+}
+/* What a search looks through: the sentence, what it was written from, and all the drop-down holds. */
+const actWords = (e, v) => [v.line, e.text, e.who||'', v.more.map(x=>x.join(' ')).join(' '), v.titles.join(' '), (e.parts||[]).map(x=>x.text).join(' ')].join(' ');
+/* The drop-down: its button under the sentence, and what it holds. del = the Delete beside a title, where there is one. */
+function actDrop(e, v, open, del){
+  const parts = e.parts || [], n = parts.length || v.titles.length, undone = !!e.undoneAt;
+  if(!n && !v.more.length) return '';
+  const row = (h, x) => `<div class="al-part${x?' undone':''}"><span class="al-part-t">${h}</span>`;
+  return `<button type="button" class="al-tog" data-altog="${esc(e.id)}" aria-expanded="${!!open}">${open?'▾':'▸'} ${n ? (n===1?'1 title':n+' titles') + (v.more.length ? ' and details' : '') : 'Details'}</button>
+    <div class="al-parts" ${open?'':'hidden'}>${v.more.map(([k, x])=>row(esc(k) + ': ' + esc(x)) + '</div>').join('')}${
+      parts.map(x=>row(esc(x.text), x.undone||undone) + (del ? del(x, parts) : '') + '</div>').join('')}${v.titles.map(x=>row(esc(x), undone) + '</div>').join('')}</div>`;
+}
+
 const AL_PAGE = 50;
 /* The whole log is kept on the device under one name, and fetched quietly
    soon after the app opens, so the log opens at once, already complete. */
@@ -37693,25 +37880,30 @@ function personLogModal(name, id){
   const box = $('#plList'), day = d => d.toLocaleDateString(LOCALE, {weekday:'long', day:'numeric', month:'long', year:'numeric'});
   const time = d => d.toLocaleTimeString(LOCALE, {hour:'2-digit', minute:'2-digit'});
   let list = null, showN = AL_PAGE;
+  const opened = new Set();
   function draw(){
     if(!box.isConnected || !list) return;
     const q = fold(($('#plSearch').value||'').trim());
-    const all = list.filter(e=>!q || (e.text+' '+(e.parts||[]).map(x=>x.text).join(' ')).toLowerCase().normalize('NFD').replace(FOLD_RE,'').includes(q));
+    const all = list.filter(e=>!q || fold(actWords(e, actView(e))).includes(q));
     const shown = all.slice(0, showN), more = all.length - shown.length;
     let last = '', h = '';
     shown.forEach(e=>{
-      const d = new Date(e.ts), dk = isNaN(d) ? '' : day(d), undone = !!e.undoneAt, tag = actSeasonTag(e), parts = e.parts || [];
+      const d = new Date(e.ts), dk = isNaN(d) ? '' : day(d), undone = !!e.undoneAt, tag = actSeasonTag(e), v = actView(e), dd = actDrop(e, v, opened.has(e.id));
       if(dk!==last){ h += `<div class="al-day">${esc(dk)}</div>`; last = dk; }
       h += `<div class="al-row${undone?' undone':''}"><div class="al-time">${isNaN(d)?'':esc(time(d))}</div>
-        <div class="al-main"><div class="al-text">${esc(e.text)}</div>
+        <div class="al-main"><div class="al-text"${dd ? ` data-altog="${esc(e.id)}"` : ''}>${esc(v.line)}</div>
           <div class="al-meta">${esc(tag)}${undone ? `${tag?' · ':''}<span class="al-undone">Undone${e.undoneBy?' by '+esc(e.undoneBy):''}</span>` : ''}</div>
-          ${parts.length ? `<div class="al-parts">${parts.map(x=>`<div class="al-part${(x.undone||undone)?' undone':''}"><span class="al-part-t">${esc(x.text)}</span></div>`).join('')}</div>` : ''}</div></div>`;
+          ${dd}</div></div>`;
     });
     if(more > 0) h += `<button type="button" class="btn btn-ghost btn-sm al-more" data-plmore="1">Show ${Math.min(more, AL_PAGE)} older (${more} more)</button>`;
     box.innerHTML = h || `<div class="cash-empty">${q ? 'Nothing matches that search.' : 'Nothing recorded here yet.'}</div>`;
   }
   $('#plSearch').addEventListener('input', ()=>{ showN = AL_PAGE; draw(); });
-  box.addEventListener('click', e=>{ if(e.target.closest('[data-plmore]')){ showN += AL_PAGE; draw(); } });
+  box.addEventListener('click', e=>{
+    if(e.target.closest('[data-plmore]')){ showN += AL_PAGE; draw(); return; }
+    const tog = e.target.closest('[data-altog]'); if(!tog) return;
+    const id = tog.dataset.altog; opened.has(id) ? opened.delete(id) : opened.add(id); draw();
+  });
   post({action:'activity', person:{name, id:id||''}}).then(d=>{
     if(!box.isConnected) return;
     list = (d && d.result) || []; $('#plState').hidden = true; draw();
@@ -37741,7 +37933,7 @@ function activityModal(){
     if(!$('#alList')) return;
     const q = fold(($('#alSearch').value||'').trim());
     const all = activityHere(list.concat(looseMoveEntries(list)))
-      .filter(e=>!q || (e.text+' '+(e.who||'')).toLowerCase().normalize('NFD').replace(FOLD_RE,'').includes(q))
+      .filter(e=>!q || fold(actWords(e, actView(e))).includes(q))
       .sort((a,b)=>new Date(b.ts)-new Date(a.ts));
     /* The most recent first, a page at a time (Gita, 2026-10-20: the list
        scrolled on for ever). A search looks through everything. */
@@ -37756,19 +37948,15 @@ function activityModal(){
          it, and each line can be undone on its own. */
       const parts = e.parts || [];
       const someGone = parts.some(x=>x.undone);
-      const open = OPEN_ACT.has(e.id);
+      const v = actView(e), dd = actDrop(e, v, OPEN_ACT.has(e.id), (x, all)=>(x.undone || undone) ? '<span class="al-undone">Undone</span>'
+        : (e.canUndo && all.length>1 ? `<button type="button" class="btn btn-danger btn-xs" data-alpart="${esc(x.id)}" data-entry="${esc(e.id)}">Delete</button>` : ''));
       h += `<div class="al-row${undone?' undone':''}">
         <div class="al-time">${isNaN(d)?'':esc(time(d))}</div>
-        <div class="al-main"><div class="al-text">${esc(e.text)}</div>
+        <div class="al-main"><div class="al-text"${dd ? ` data-altog="${esc(e.id)}"` : ''}>${esc(v.line)}</div>
           <div class="al-meta">${whoOn() ? [whoHTML(e.who||'', e.whoId), esc(actSeasonTag(e))].filter(Boolean).join(' · ') : esc([e.who||'', actSeasonTag(e)].filter(Boolean).join(' · '))}${undone
             ? `${(whoOn()||e.who||actSeasonTag(e))?' · ':''}<span class="al-undone">Undone${e.undoneBy?' by '+byHTML(e.undoneBy):''}</span>`
             : (someGone ? `${(whoOn()||e.who||actSeasonTag(e))?' · ':''}<span class="al-undone">Partly undone</span>` : '')}</div>
-          ${parts.length ? `<button type="button" class="al-tog" data-altog="${esc(e.id)}">${open?'▾':'▸'} ${parts.length===1?'1 title':parts.length+' titles'}</button>
-            <div class="al-parts" ${open?'':'hidden'}>${parts.map(x=>`<div class="al-part${(x.undone||undone)?' undone':''}">
-              <span class="al-part-t">${esc(x.text)}</span>
-              ${(x.undone || undone) ? '<span class="al-undone">Undone</span>'
-                : (e.canUndo && !undone && parts.length>1 ? `<button type="button" class="btn btn-danger btn-xs" data-alpart="${esc(x.id)}" data-entry="${esc(e.id)}">Delete</button>` : '')}
-            </div>`).join('')}</div>` : ''}</div>
+          ${dd}</div>
         <div class="al-act">${(e.canUndo && !undone)
           ? `<button type="button" class="btn btn-danger btn-sm" data-alundo="${esc(e.id)}">${parts.length>1?'Delete all':'Delete'}</button>` : ''}</div>
       </div>`;
@@ -37812,7 +38000,7 @@ function activityModal(){
     const entry = list.concat(looseMoveEntries(list)).find(x=>x.id===b.dataset.alundo); if(!entry) return;
     // A Finance entry (b260): undone by Finance's own records, then the log is read again.
     if(entry.undoType==='exp'){
-      if(!await askSure('Delete this entry? This undoes it:\n\n' + entry.text, 'Delete')) return;
+      if(!await askSure('Delete this entry? This undoes it:\n\n' + actView(entry).line, 'Delete')) return;
       // Finance's own figures are read again too (b299, Gita: a Dollars received deleted here stayed in its window).
       try{ await post({action:'expUndo', id:entry.id}); FIN.D = null; finCacheDrop(); EXP.all = null; toast('Undone'); await refetch();
         if(FINP.on) finGo(FINP.sec, FINP.scope, {reload:true}); }catch(err){ toast(err.message, true); }
@@ -37820,14 +38008,14 @@ function activityModal(){
     }
     // Anything else (b347): taken back exactly as it was, then everything is read again.
     if(entry.undoType==='jrn'){
-      if(!await askSure('Delete this entry? This undoes it:\n\n' + entry.text, 'Delete')) return;
+      if(!await askSure('Delete this entry? This undoes it:\n\n' + actView(entry).line, 'Delete')) return;
       try{ const d = await sendInOrder({action:'undoActivity', id:entry.id, wantState:true, opId:newOpId()});
         if(d && d.state){ BASE=d.state; REV=d.rev; STATE=derive(); renderAll(); } else await pull();
         toast('Undone'); await refetch(); }catch(err){ toast(err.message, true); }
       return;
     }
     const book = entry.undoType==='book' ? entry.undoBook : '';
-    if(!confirm('Delete this entry? This undoes it:\n\n' + entry.text
+    if(!confirm('Delete this entry? This undoes it:\n\n' + actView(entry).line
       + (book ? '\n\nThe title is taken out of the catalogue in every season, with any copies entered for it. It cannot be undone if anything has been sold.' : ''))) return;
     if(book){
       const sold = (STATE.sales||[]).filter(v=>v.bookId===book).length;

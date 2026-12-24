@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b572';
+var SERVER_BUILD = 'b573';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1060,7 +1060,7 @@ function handle(e) {
     sheetMemoClear_();                   // never serve rows read before this request
     _moveBuffer = [];                    // nothing carried over from a previous call
     _cashIds = [];                       // nor cash rows
-    _movesById = null;
+    _movesById = null; _actSent = null;
     setSeasonContext_('');               // no season carried over from a previous call
     _cashBy = '';                        // nor who was asking
     _meEmail = trustedWho ? String(trustedWho.email || '') : '';
@@ -13333,6 +13333,7 @@ function activityList_(who, seasonId, only) {
     out.push({ id: String(r.id), ts: r.ts, who: String(r.who || ''), whoId: whoKeyMail_(r.whoKey), action: String(r.action || ''), season: String(r.season || ''),
       text: hqWhText_(stockEntryText_(r)), locs: String(r.locs || '').split(',').filter(Boolean), regions: regions,
       moves: String(r.moves || '').split(',').filter(Boolean),
+      facts: actFacts_(r, who),
       canUndo: (String(r.action) === 'addBook' ? !!addedBookId_(r) : !!String(r.undo || '')) && !r.undoneAt, undoneAt: r.undoneAt || '', undoneBy: String(r.undoneBy || ''),
       parts: (function () {
         var gone = String(r.undoneParts || '').split(',').filter(Boolean);
@@ -13362,6 +13363,97 @@ function activityList_(who, seasonId, only) {
       undoBook: addedBookId_(r) });
   });
   return out.reverse().slice(0, 1500);
+}
+
+/* What an entry's sentence leaves out, read from what the change itself kept (b573; Gita, 24 Dec: "I need for the activity
+   log to be much more intelligible"): where a batch came from, the name of what was deleted or renamed, which settings
+   changed, which cash accounts. Worked out when the log is read, so older entries have it too; nothing is written. */
+var ACT_FACTS_ = { deleteEvent: '_events', deleteRegion: '_regions', deleteSeason: '_seasons', deleteBook: '_custombooks', renameEvent: '_events',
+  renameBook: '_custombooks', saveSeason: '_seasons', editRegion: '_regions', setPayTypes: '_regions', setRegionHidden: '_regions', cashMove: '_cash', cashMoveAll: '_cash',
+  editShipment: '_shipments', deleteCost: '_costs', cashDelete: '_cash' };
+var ACT_SHIP_FIELDS_ = { receiver: 'receiver', receiverPhone: 'receiver’s phone', carrier: 'carrier', phone: 'carrier’s phone', tracking: 'tracking', eta: 'expected date', note: 'note', boxes: 'boxes', toLoc: 'destination', origin: 'origin' };
+var ACT_FIELDS_ = { name: 'name', currencies: 'currencies', books: 'titles', payTypes: 'payment types', bookOrder: 'order of titles', hidden: 'titles shown' };
+var _actSent = null;          // shipment -> where its "in transit" line says it went from; per request
+function actSentFrom_(shipId) {
+  if (!_actSent) {
+    _actSent = {};
+    objectsOf_('_activity').forEach(function (a) {
+      if (String(a.action) !== 'sendShipment') return;
+      var u = null; try { u = JSON.parse(String(a.undo || '')); } catch (e) { return; }
+      var m = String(a.text || '').match(/ from (.+?) → /);
+      if (u && u.shipId && m) _actSent[String(u.shipId)] = m[1];
+    });
+  }
+  var sp = shipmentById_(shipId);
+  if (sp && sp.origin) return sp.origin;
+  if (_actSent[shipId]) return hqWhText_('book from ' + _actSent[shipId]).slice(10);
+  if (!sp || sp.fromRegion === OUTSIDE_ORIGIN) return '';
+  return sp.fromRegion === HQ_REGION ? HQ_WH_NAME : (regionById_(sp.fromRegion) || {}).name || '';
+}
+function actFacts_(r, who) {
+  try {
+    var a = String(r.action || ''), f = {};
+    if (a === 'receiveShipment' || a === 'returnShipment') {
+      var u = JSON.parse(String(r.undo || '{}')) || {}, rec = movesById_();
+      var from = u.shipId ? actSentFrom_(String(u.shipId)) : '';
+      if (from) f.from = from;
+      var ms = String(r.moves || '').split(',').map(function (i) { return rec[i]; });
+      if (ms.length && ms.every(Boolean)) f.titles = JSON.parse(partsJson_(ms) || '[]').map(function (x) { return x.text; });
+      return f.from || f.titles ? f : undefined;
+    }
+    if (!ACT_FACTS_[a] || !String(r.jrn || '')) return undefined;
+    var J = (jrnOf_(r) || []), rows = J.filter(function (c) { return c.t === ACT_FACTS_[a]; });
+    if (ACT_FACTS_[a] === '_regions' && who.role !== 'admin') rows = rows.filter(function (c) { return whoHasRegion_(who, String((c.a || c.b || {}).regionId || '')); });
+    if (!rows.length && a !== 'editRegion') return undefined;
+    var b0 = (rows[0] || {}).b || {}, a0 = (rows[0] || {}).a || {};
+    if (a === 'cashMove' || a === 'cashMoveAll') {
+      if (!a0.fromAcct || !a0.toAcct) return undefined;
+      return { from: locLabel_(String(a0.fromAcct)), to: locLabel_(String(a0.toAcct)) };
+    }
+    if (a === 'editShipment') {
+      f.fields = Object.keys(ACT_SHIP_FIELDS_).filter(function (k) { return String(b0[k] || '') !== String(a0[k] || ''); });
+      f.lines = f.fields.filter(function (k) { return /^(receiver|carrier|tracking|origin|toLoc)$/.test(k); }).map(function (k) {
+        var say = function (v) { return !v ? 'none' : k === 'toLoc' ? locLabel_(String(v)) : String(v); };
+        return [ACT_SHIP_FIELDS_[k].charAt(0).toUpperCase() + ACT_SHIP_FIELDS_[k].slice(1), say(b0[k]) + ' → ' + say(a0[k])]; });
+      f.fields = f.fields.map(function (k) { return ACT_SHIP_FIELDS_[k]; });
+      var dest = String(a0.toLoc || (regionById_(a0.toRegion) || {}).whLoc || '');
+      if (dest) f.batch = locLabel_(dest);
+      return f.fields.length || f.batch ? f : undefined;
+    }
+    if (a === 'deleteCost' || a === 'cashDelete') {
+      var x0 = rows.filter(function (c) { return c.b && !c.a && c.b.amt !== undefined; })[0];
+      return x0 ? { was: fmtMoney_(Number(x0.b.amt) || 0, String(x0.b.cur || '')) + (x0.b.category ? ' (' + x0.b.category + ')' : '') } : undefined;
+    }
+    if (/^delete/.test(a)) {
+      var gone = rows.filter(function (c) { return c.b && !c.a && c.b.name; });
+      return gone.length ? { was: String(gone[0].b.name) } : undefined;
+    }
+    if (/^rename|^saveSeason/.test(a)) return b0.name && a0.name ? { was: String(b0.name), now: String(a0.name) } : undefined;
+    // Settings of a place: which of them, and what came and went.
+    var fields = {}, lines = [], list = function (v) { return String(v || '').split(',').filter(Boolean); };
+    rows.forEach(function (c) {
+      if (!c.a || !c.b) return;
+      Object.keys(ACT_FIELDS_).forEach(function (k) {
+        var x = String(c.b[k] || ''), y = String(c.a[k] || '');
+        if (x === y) return;
+        fields[ACT_FIELDS_[k]] = 1;
+        if (k === 'name') { lines.push(['Name', x + ' → ' + y]); return; }
+        if (k === 'bookOrder') return;
+        var nm = (k === 'books' || k === 'hidden') ? bookName_ : String, X = list(x), Y = list(y);
+        var plus = Y.filter(function (i) { return X.indexOf(i) < 0; }).map(nm), less = X.filter(function (i) { return Y.indexOf(i) < 0; }).map(nm);
+        if (k === 'hidden') { var t = plus; plus = less; less = t; }
+        var at = rows.length > 1 ? ' at ' + String(c.a.name || '') : '';
+        if (plus.length) lines.push([({ hidden: 'Shown', books: 'Titles added', payTypes: 'Payment types added', currencies: 'Currencies added' })[k] + at, plus.join(', ')]);
+        if (less.length) lines.push([({ hidden: 'Hidden', books: 'Titles taken off', payTypes: 'Payment types taken off', currencies: 'Currencies taken off' })[k] + at, less.join(', ')]);
+      });
+    });
+    var pr = {}; J.forEach(function (c) { if (c.t === '_prices') pr[String((c.a || c.b || {}).bookId || '')] = 1; });
+    pr = Object.keys(pr).filter(Boolean);
+    if (a === 'editRegion' && pr.length) { fields.prices = 1; lines.push(['Prices', pr.map(bookName_).join(', ')]); }
+    f.fields = Object.keys(fields); f.lines = lines.slice(0, 24);
+    f.places = rows.map(function (c) { return String((c.a || c.b || {}).name || ''); }).filter(Boolean);
+    return f.fields.length ? f : undefined;
+  } catch (e) { return undefined; }     // the log reads on without it
 }
 
 /* ============================ WHO DID IT (b570) ============================
