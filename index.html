@@ -3673,7 +3673,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b574</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b575</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -8742,6 +8742,26 @@ function sheetPosHere(){
   }));
   return out;
 }
+/* b575 (Gita, 24 Dec 2026: "Delivered pre-orders should show up in the sales log ... from the pre-order sheet,
+   specifically"): a sheet pre-order belongs to its city's warehouse, so it was in the region's Sales Log only, and gone
+   from the event that handed it over. An event's Sales Log now lists the ones delivered from its own books. The sale and
+   its money stay the region's: nothing here is added to the event's own totals. Someone sent the sale itself (the leads)
+   gets that sale; for everyone else a row (_sheet) is made from the season's list. */
+function sheetSoldHere(){
+  if(!STATE || CUR_LEVEL!=='event') return [];
+  const real = {}, own = new Set(scopedSales().map(x=>x.saleId)), out = [];
+  (STATE.sales||[]).forEach(s=>{ if(isSheetPo(s)) real[s.saleId] = s; });
+  poItems().forEach(x=>(x.given||[]).forEach(g=>{
+    if(g.from!==CUR_LOC || own.has(g.id)) return;
+    if(real[g.id]){ out.push(real[g.id]); return; }
+    out.push({_sheet:true, _poCity:x.city, saleId:g.id, bundle:x.bundle, ts:x.ts, location:x.loc, bookId:x.bookId, qty:1,
+      type:'SALE', delivered:true, dsource:DSRC_WAREHOUSE, dfrom:g.from, deliveredBy:g.by, pending:!g.type, paid:!!g.type,
+      p1type:g.type || PENDING_TYPE, p1cur:x.cur, p1amt: x.qty ? x.amt / x.qty : 0,
+      name:x.name, phone:x.phone==='Unknown' ? '' : x.phone, comments:x.comments, soldBy:'Pre-order sheet'});
+  }));
+  return out;
+}
+const logSales = () => scopedSales().concat(sheetSoldHere());
 /** Draws the list; returns how many pre-orders there are (0 hides the section). */
 function renderPoSheet(){
   const panel = $('#poSheetPanel'); if(!panel) return 0;
@@ -13470,7 +13490,7 @@ window.addEventListener('resize', ()=>fitLogFilter());
 function logFilterCount(){ return LOG_FILTERS.book.size + LOG_FILTERS.status.size + LOG_FILTERS.pay.size; }
 
 function renderLogFilter(){
-  const log = groupBundles(scopedSales());
+  const log = groupBundles(logSales());
   document.querySelectorAll('.flt-btn[data-facet]').forEach(btn=>{
     const f = btn.dataset.facet, n = LOG_FILTERS[f].size;
     btn.textContent = FACET_LABEL[f] + (n ? ` (${n})` : '') + ' ▾';
@@ -13577,7 +13597,7 @@ function groupBundles(list){
 }
 
 function renderLog(){
-  const all=sortedSales(groupBundles(scopedSales()));
+  const all=sortedSales(groupBundles(logSales()));
   let s=all.filter(passesLogFilter);
   /* Pre-orders fulfilled here for another region: a note in the log, never a
      sale, so nothing is counted. Shown when no filter is narrowing the list. */
@@ -24569,7 +24589,7 @@ function buildReport(part, opts){
        something to read on a phone. What is useful is how much each title
        brought in, so that is what this reports. */
     const byBook = {};
-    s.forEach(x=>{
+    (combo ? s : s.concat(sheetSoldHere())).forEach(x=>{   // b575: as the Sales Log on screen
       if(!received(x)) return;
       const n = x.bookId ? bookById(x.bookId).name : 'Donation';
       legs(x).forEach(l=>{
