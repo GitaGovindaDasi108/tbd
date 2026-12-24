@@ -235,6 +235,21 @@ export function makeAuth({ exec, clientId, adminEmails, fetchImpl, now, certsUrl
       });
       return out;
     },
+    /* b572 (Gita, 24 Dec: "Notifications/to-dos are not updated when practice resets to the live app"): the settings
+       that are someone's To Do and bell (their own To Dos, Pending Expenses, dismissed low stock alerts), as rows for
+       practice's copy. Their other settings stay in each app. Kept apart from peopleRows, which goes to phones (Solo). */
+    todoPrefRows() {
+      return exec("SELECT email, key, value FROM pref WHERE key IN ('myTodo', 'pendExp', 'lowOff')");
+    },
+    /* Practice takes them as live has them: what live no longer has goes; only rows that differ are written. */
+    replaceTodoPrefs(rows) {
+      const id = r => String(r.email) + '\n' + String(r.key), want = {}, have = {};
+      (rows || []).forEach(r => { if (r && r.email && ['myTodo', 'pendExp', 'lowOff'].indexOf(r.key) >= 0) want[id(r)] = r; });
+      this.todoPrefRows().forEach(r => { have[id(r)] = r;
+        if (!want[id(r)]) exec('DELETE FROM pref WHERE email = ? AND key = ?', r.email, r.key); });
+      Object.keys(want).forEach(k => { const r = want[k];
+        if (!have[k] || have[k].value !== String(r.value)) exec('INSERT OR REPLACE INTO pref (email, key, value, at) VALUES (?, ?, ?, ?)', String(r.email), r.key, String(r.value), now()); });
+    },
     /* When this person was first given a role (0 if never). */
     firstGrantAt(email) {
       const r = exec('SELECT MIN(addedAt) AS t FROM grant_ WHERE email = ?', String(email || '').toLowerCase())[0];

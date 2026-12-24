@@ -66,7 +66,7 @@ const SHOT = process.env.SHOT || '/tmp';
     await page.waitForFunction(() => typeof ME !== 'undefined' && ME && ME.email && document.getElementById('practiceBar'), null, { timeout: 30000 });
     await page.waitForTimeout(800);
     // b505: Practice has Practice | Training for an App Developer, and no Group / Solo.
-    const seg0 = await page.$$eval('#practiceBar .pb-seg button', bs => bs.map(b => b.textContent.trim() + (b.classList.contains('on') ? '*' : '')));
+    const seg0 = await page.$$eval('#practiceBar .pb-seg[role=group] button', bs => bs.map(b => b.textContent.trim() + (b.classList.contains('on') ? '*' : '')));
     // b510 (Gita): no Practice | Training toggle; 🎓 Training is its own item in App Development.
     t.push([T + 'b510: 🧪 Practice banner has no toggle and no Solo (' + seg0.join(' | ') + ')', seg0.length === 0]);
     await page.$eval('#sideNav [data-act="dev-training"]', b => b.click());
@@ -74,7 +74,7 @@ const SHOT = process.env.SHOT || '/tmp';
     await page.waitForTimeout(800);
     const tr = await page.evaluate(() => ({ bar: document.getElementById('practiceBar').textContent.replace(/\s+/g, ' '), trainee: !!ME.trainee, pn: PRACTICE_NEW, reload: !!sessionStorage.getItem('practice:tbs_trainee_reload') }));
     t.push([T + 'b505: switched to 🎓 Training: banner says Training, the server treats me as a trainee, practice-only features off (' + JSON.stringify({ trainee: tr.trainee, pn: tr.pn }) + ')', /🎓 Training space/.test(tr.bar) && tr.trainee && tr.pn === false]);
-    const seg = await page.$$eval('#practiceBar .pb-seg button', bs => bs.map(b => b.textContent.trim() + (b.classList.contains('on') ? '*' : '')));
+    const seg = await page.$$eval('#practiceBar .pb-seg[role=group] button', bs => bs.map(b => b.textContent.trim() + (b.classList.contains('on') ? '*' : '')));
     t.push([T + 'Group / Solo switch on the 🎓 Training banner (' + seg.join(' | ') + ')', seg.length === 2 && /Group\*/.test(seg[0]) && /Solo/.test(seg[1])]);
     await page.screenshot({ path: SHOT + '/solo500-group-' + vp.tag + '.png' });
     t.push([T + 'Training banner: nothing spills (' + (await over()).join(', ') + ')', !(await over()).length]);

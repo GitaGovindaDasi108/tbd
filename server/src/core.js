@@ -370,7 +370,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     VIEW = null; LAST_ACT = ''; LAST_TRAINEE = false; TRAIN = false;
     try { app.setUndoKey_(''); } catch (err) {}   // b539: nobody's ↶ ↷ until we know who is asking
     // b502: the one-time repair runs on the first request after this deploy, not an hour later.
-    if (!REOPEN_FIXED) { REOPEN_FIXED = true; try { app.sheetMemoClear_(); app.setSeasonContext_(''); app.reopenParentsFix_(); } catch (err) { console.log('reopenParentsFix_: ' + err); } }
+    if (!REOPEN_FIXED) { REOPEN_FIXED = true; try { app.sheetMemoClear_(); app.setSeasonContext_(''); app.reopenParentsFix_(); } catch (err) { console.log('reopenParentsFix_: ' + err); }
+      try { app.sheetMemoClear_(); app.setSeasonContext_(''); app.whoFill_(); } catch (err) { console.log('whoFill_: ' + err); } }   // b570, once
     try {
       const out = await request1(e);
       // b465: stock that went back up turns its dismissed low stock alert back on, at once.
@@ -1625,7 +1626,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     app.sheetMemoClear_(); app.setSeasonContext_(''); app.flushStockMoves_();
     const props = kv.allProps();
     Object.keys(props).forEach(k => { if (/^(dirtyLocs|cfInFlight|shareDirty|CF_|lastRenderError|vapidJwk)/.test(k)) delete props[k]; });
-    return { ok: true, result: { tables: exportAll(), props, people: auth.peopleRows(), owners: auth.ownerList() } };
+    return { ok: true, result: { tables: exportAll(), props, people: auth.peopleRows(), owners: auth.ownerList(),
+      todoPrefs: auth.todoPrefRows() } };   // b572: their To Dos, Pending Expenses and dismissed alerts
   }
   /* ---- The read-only key (b253) ----
      Lets Claude, working on the app, read the live records to check its work
@@ -1683,9 +1685,14 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
        its own and never takes live's. */
     delete tables._buildnotes;
     if (app.dbHas_('_buildnotes')) { const keep = exportAll()._buildnotes; if (keep) tables._buildnotes = keep; }
-    importAll(tables, r.result.props || {});
+    /* b572: what each person was already told about is worked out afresh from the new copy (notify.js check and
+       checkPush), so a start-over never emails or pushes the live items it brings in. */
+    const props = Object.assign({}, r.result.props || {});
+    Object.keys(props).forEach(k => { if (/^(mailSeen|pushSeen):/.test(k)) delete props[k]; });
+    importAll(tables, props);
     if (vapid) kv.setProp('vapidJwk', vapid);
     auth.replacePeople(r.result.people || {});
+    if (Array.isArray(r.result.todoPrefs)) auth.replaceTodoPrefs(r.result.todoPrefs);
     kv.setProp('liveOwners', (r.result.owners || []).join(','));
     kv.setProp('practiceSeeded', String(Date.now()));
     // On past both copies' revisions, so every phone in practice fetches afresh.
