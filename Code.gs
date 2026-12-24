@@ -252,7 +252,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b568';
+var SERVER_BUILD = 'b569';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1063,6 +1063,7 @@ function handle(e) {
     _cashBy = '';                        // nor who was asking
     _meEmail = trustedWho ? String(trustedWho.email || '') : '';
     _meGrant = trustedWho ? String(trustedWho.grant || '') : '';
+    _meNotes = trustedWho ? !!trustedWho.owner : !params.k;
     _meElEvents = (trustedWho && trustedWho.elEvents) || [];
 
     // ---- Cheapest possible call: one property read, no sheet access. ----
@@ -1197,7 +1198,7 @@ function handle(e) {
       var poc = poSheetByKey_(params.key);
       if (!poc) throw new Error('This spreadsheet is not connected to the app (or its key was changed).');
       var pplan = poSheetPlan_(poc, params);
-      if (!pplan.ops.length) return raw(JSON.stringify({ ok: true, result: { back: pplan.back, warn: pplan.warn, changed: 0 } }));
+      if (!pplan.ops.length && pplan.warn === String(poc.warn || '')) return raw(JSON.stringify({ ok: true, result: { back: pplan.back, warn: pplan.warn, changed: 0 } }));
       who = { role: 'admin' };
       _cashBy = 'Pre-order sheet';
     }
@@ -1220,6 +1221,7 @@ function handle(e) {
       if (!MIRROR_ && !tempGet_('orphan_sweep')) { tempPut_('orphan_sweep', '1', 3600); try { purgeOrphans_(); } catch (e) {} }
       unaliasBooks_(params);
       activityBefore_(action, params);
+      if (STORE_.mark) STORE_.mark();   // b569: a refused change leaves nothing behind
       switch (action) {
         case 'undoActivity':     result = doUndoActivity(params, who); break;
         case 'undoLast':         result = doUndoLast(params, who); break;
@@ -1287,6 +1289,7 @@ function handle(e) {
         case 'reconNote':        doReconNote(params);        break;
         case 'reconFileDel':     doReconFileDel(params);     break;
         case 'reconFix':         result = doReconFix(params, who); break;
+        case 'reconExtraDel':    result = doReconExtraDel(params, who); break;   // b569
         case 'markDelivered':    doMarkDelivered(params);    break;
         case 'setWarehouseName': doSetWarehouseName(params); break;
         case 'cashMove':         doCashMove(params);         break;
@@ -1357,6 +1360,7 @@ function handle(e) {
       }
       if (params.subRegion !== undefined && SALE_SUB_KEY_[action]) tagSaleSub_(action, params);
       cacheClear_();                       // data changed; drop the stale copy
+      capCheck_(action, params);           // b569: never more copies than were entered
       activityRecord_(action, params, result, who);   // before the movements are flushed
       // Deliberately NOT returning the state. The page already applied this
       // change locally the moment the button was pressed; rebuilding and
@@ -1373,7 +1377,7 @@ function handle(e) {
       var rev = bumpRev_();
       var body = '';
       if (params.wantState) {
-        body = ',"state":' + whoStateJson_(whoAll);
+        body = ',"state":' + reconForMe_(whoStateJson_(whoAll));
       }
       var reply = '{"ok":true,"rev":' + rev +
                   (result === undefined ? '' : ',"result":' + JSON.stringify(result)) +
@@ -1382,7 +1386,11 @@ function handle(e) {
       // than doing the work twice.
       rememberOp_(params.opId, reply);
       return raw(reply);
+    } catch (failed) {
+      undoHalf_();
+      throw failed;
     } finally {
+      if (STORE_.settle) STORE_.settle();
       lock.releaseLock();
     }
   } catch (err) {
@@ -1847,7 +1855,7 @@ function consistentStateReply_(who) {
   try { lock.waitLock(20000); held = true; } catch (e) { /* fall through, safely */ }
   try {
     var rev = getRev_();
-    var body = whoStateJson_(who);
+    var body = reconForMe_(whoStateJson_(who));
     // The running version, stamped on the reply itself — never read from a saved copy.
     return '{"ok":true,"rev":' + rev + ',"build":"' + SERVER_BUILD + '","state":' + body + '}';
   } finally {
@@ -1918,7 +1926,9 @@ function stateJson_() {
   }
   if (dbHas_('_handovers')) st.handovers = handoversAll_();
   if (dbHas_('_mismatches')) st.mismatches = mismatchesAll_();
-  if (dbHas_('_recon')) st.recon = reconAll_();
+  var printed = Object.keys(printedBooks_());   // b569: titles whose every copy was entered with a printing cost
+  if (printed.length) st.printed = printed;
+  if (dbHas_('_recon')) { st.recon = reconAll_(); if (st.recon.some(function (r) { return r.note; })) st.reconNotes = true; }
   // Events' own prices (b225), only once any is set.
   var evp = eventPricesForState_();
   if (evp) st.eventPrices = evp;
@@ -2229,7 +2239,7 @@ var MUTATING_ACTIONS = {
 var SETTLING_ACTIONS = {
   markPaid:1, giveChange:1, markDelivered:1, markDeliveredBundle:1, settle:1, deliver:1, instPay:1,
   // Reconciling a Count at Close (b359): explaining what is already there.
-  reconPay:1, reconFix:1, reconNote:1, reconFileDel:1, handoverSort:1, reconOwner:1
+  reconPay:1, reconFix:1, reconNote:1, reconFileDel:1, handoverSort:1, reconOwner:1, reconExtraDel:1
 };
 
 /* Still open business on one sale (b338, Gita: "The event is closed, but
@@ -2478,6 +2488,16 @@ function reconAll_() {
              files: String(r.files || '') };
   });
 }
+/* b569 (Gita, 23 Dec 10:52 PM IST: "right now, no one needs to see the reconcile notes other than me. This may
+   change."): the notes leave the server for the app's owner only. Everyone else's copy has the same rows without
+   the words. The copy is opened only when there is a note in it. To let more people see them, widen _meNotes. */
+function reconForMe_(json) {
+  if (_meNotes || json.indexOf('"reconNotes":true') < 0) return json;
+  var st = JSON.parse(json);
+  delete st.reconNotes;
+  (st.recon || []).forEach(function (r) { r.note = ''; });
+  return JSON.stringify(st);
+}
 function reconEnsure_() {
   if (!dbHas_('_recon')) dbCreate_('_recon', RECON_HEADERS);
   dbAddCols_('_recon', RECON_HEADERS);
@@ -2513,13 +2533,20 @@ function doCloseCount(p, who) {
   var counts = p.counts || {};
   var map = loadInvMap_();
   var moves = [], gaps = [], extra = [];
+  /* b569: extras of an earlier count are on the shelf already, their extra sale not yet deleted. A new count is
+     weighed against the records without them, so counting again neither loses the note nor doubles it. */
+  var was = {}, seen = {};
+  if (dbHas_('_recon')) reconAll_().forEach(function (r) {
+    if (r.location === loc && r.kind === 'book' && r.status !== 'done' && r.counted > r.expected) was[r.bookId] = (was[r.bookId] || 0) + r.counted - r.expected; });
   Object.keys(counts).forEach(function (bookId) {
     if (!bookById_(bookId)) return;
     var counted = Math.max(0, Math.round(Number(counts[bookId])));
     if (isNaN(counted)) return;
-    var expected = getQty_(map, loc, bookId);
-    if (counted !== expected) gaps.push({ bookId: bookId, expected: expected, counted: counted });
-    if (counted > expected) extra.push({ bookId: bookId, qty: counted - expected, before: expected });
+    seen[bookId] = 1;
+    var here = getQty_(map, loc, bookId), base = here - (was[bookId] || 0);
+    if (counted !== base) gaps.push({ bookId: bookId, expected: Math.max(0, base), counted: counted + Math.max(0, -base) });
+    var put = counted > base ? counted - here : Math.max(0, base) - here;   // short: the records stay, as before
+    if (put) extra.push({ bookId: bookId, qty: put, before: here });
     if (counted > 0) moves.push({ from: loc, to: to, bookId: bookId, qty: counted });
   });
   /* More counted than recorded: the extra copies are really here, so they are
@@ -2529,7 +2556,7 @@ function doCloseCount(p, who) {
     extra.forEach(function (x) {
       addQty_(map, loc, x.bookId, x.qty);
       stockMoveAppend_({ kind: 'ADJUST', toLoc: loc, bookId: x.bookId, qty: x.qty,
-        note: 'Count at Close: ' + x.qty + ' more than the records (to reconcile)', toBefore: x.before, toAfter: x.before + x.qty });
+        note: 'Count at Close: ' + Math.abs(x.qty) + (x.qty > 0 ? ' more than the records (to reconcile)' : ' fewer than counted before'), toBefore: x.before, toAfter: x.before + x.qty });
     });
     saveInvMap_(map);
   }
@@ -2537,7 +2564,8 @@ function doCloseCount(p, who) {
   reconEnsure_();
   // A recount replaces the open book gaps of an earlier count here.
   objectsOf_('_recon').forEach(function (r) {
-    if (String(r.location) === loc && String(r.kind) === 'book' && String(r.status) !== 'done') dbDelete_('_recon', { id: String(r.id) });
+    if (String(r.location) === loc && String(r.kind) === 'book' && String(r.status) !== 'done' &&
+        (seen[String(r.bookId)] || !(Number(r.counted) > Number(r.expected)))) dbDelete_('_recon', { id: String(r.id) });
   });
   // The count itself is kept (a match leaves no gap, but it was done).
   dbInsert_('_recon', [{ id: reconId_(), ts: new Date(), location: loc, kind: 'count', bookId: '', ptype: '', cur: '',
@@ -2552,6 +2580,42 @@ function doCloseCount(p, who) {
   }
   markDirtyRegions_([regionOfLoc_(loc)]);
   return { gaps: gaps.length };
+}
+
+/* b569 (Gita, 24 Dec 9:36 AM IST): "When, in the reconcilation function, I have 1 more book than the count, then this
+   goes to person in charge of reconciling to say, "Someone logged an extra sale for Sri Radha that needs to be
+   deleted." When this particular deletion of Sri Radha occurs, it DOESN'T put books back on the shelf. So someone who
+   has reconciliation permissions needs a special delete function." The count has put the book on the shelf already.
+   p.id = the extra (a _recon row), p.saleId = the extra sale; none = no sale there is wrong, the note just goes. */
+function reconExtraMay_(who, loc) {
+  if (!who || who.inventory) return false;
+  var o = reconOwnerOf_(loc);
+  if (o && _meEmail && o.email === _meEmail) return true;
+  return who.role === 'admin' || (whoCovers_(who, loc) && (who.role === 'coordinator' || (!!who.eventLead && !o)));
+}
+function doReconExtraDel(p, who) {
+  var row = reconAll_().filter(function (r) { return r.id === String(p.id || '') && r.kind === 'book'; })[0];
+  if (!row || row.location !== String(p.location || '')) throw new Error('That extra is no longer listed.');
+  if (!reconExtraMay_(who, row.location)) throw new Error('Only the person in charge of reconciling here, or a lead above, can delete an extra sale.');
+  if (row.status === 'done') return 'done';                       // already settled (a resend)
+  if (!(row.counted > row.expected)) throw new Error('That title has no extra books.');
+  var id = String(p.saleId || ''), set = { status: 'done', answer: id ? 'Extra sale deleted' : 'No extra sale found', answeredBy: _cashBy, answeredAt: new Date() };
+  if (id) {
+    var all = objectsOf_('_sales'), s = all.filter(function (x) { return String(x.saleId) === id; })[0];
+    if (!s) throw new Error('That sale is no longer in the log.');
+    if (restoreLocOf_(s) !== row.location || String(s.bookId) !== row.bookId) throw new Error('That sale is not of this title here.');
+    // What a multi-book sale still owes, or is owed, sits on its first line: it passes to the next one.
+    if (String(s.bundle || '') && ((Number(s.dueamt) || 0) > 0 || (Number(s.changeamt) || 0) > 0)) {
+      var next = all.filter(function (x) { return String(x.bundle || '') === String(s.bundle) && String(x.saleId) !== id && String(x.type) !== 'DONATION'; })[0];
+      if (next) dbUpdate_('_sales', { saleId: String(next.saleId) }, { dueamt: s.dueamt, duecur: s.duecur, changeamt: s.changeamt, changecur: s.changecur });
+    }
+    doDeleteSale({ saleId: id }, true);
+    if (row.counted - row.expected > 1) set = {};
+    set.expected = row.expected + 1;
+  }
+  dbUpdate_('_recon', { id: row.id }, set);
+  markDirtyRegions_([regionOfLoc_(row.location)]);
+  return set.status ? 'done' : 'more';
 }
 
 /* The sales team's count of the money: [{ ptype, cur, expected, counted }].
@@ -2604,6 +2668,7 @@ function doReconNote(p) {
      system) be sent to someone specific"): kept on this same row, so a flag
      is one write. p.flag true / false; p.text when the notes change. */
   var hasText = p.text !== undefined, hasFlag = p.flag !== undefined;
+  if (hasText && !_meNotes) throw new Error('The Reconcile notes are only for the app’s owner right now.');
   var text = String(p.text || '').slice(0, 4000);
   var flag = hasFlag ? { answer: p.flag ? 'flagged' : '', answeredBy: p.flag ? _cashBy : '', answeredAt: p.flag ? new Date() : '' } : {};
   reconEnsure_();
@@ -3329,17 +3394,12 @@ function shipFromName_(s) {
    unwound first; anything not traceable, or whose shelf is gone, goes to
    `fallback`. Returns [{loc, qty}]. */
 function shipReturnPlan_(shipId, fromRegion, bookId, qty, fallback) {
-  var live = {};
-  if (fromRegion) locsInRegion_(fromRegion).forEach(function (l) { live[l] = 1; });
-  var sent = objectsOf_('_stockmoves').filter(function (m) {
-    return String(m.toLoc) === String(shipId) && String(m.bookId) === String(bookId) &&
-           String(m.kind) === 'TRANSFER' && m.fromLoc && live[String(m.fromLoc)];
-  });
+  var sent = shipSent_(shipId, fromRegion).filter(function (m) { return m.bookId === String(bookId); });
   var plan = [], left = qty;
-  for (var i = sent.length - 1; i >= 0 && left > 0; i--) {
-    var take = Math.min(left, Math.max(0, Math.round(Number(sent[i].qty) || 0)));
+  for (var i = 0; i < sent.length && left > 0; i++) {
+    var take = Math.min(left, sent[i].qty);
     if (!take) continue;
-    var loc = String(sent[i].fromLoc);
+    var loc = sent[i].loc;
     var hit = plan.filter(function (x) { return x.loc === loc; })[0];
     if (hit) hit.qty += take; else plan.push({ loc: loc, qty: take });
     left -= take;
@@ -3348,6 +3408,45 @@ function shipReturnPlan_(shipId, fromRegion, bookId, qty, fallback) {
     var fb = plan.filter(function (x) { return x.loc === fallback; })[0];
     if (fb) fb.qty += left; else plan.push({ loc: fallback, qty: left });
   }
+  return plan;
+}
+/* b569: what each shelf sent into a batch, newest first, less what a correction has already put back there. */
+var SHIP_FIX_NOTE_ = 'Shipment contents corrected';
+function shipSent_(shipId, fromRegion) {
+  var live = {}, back = {}, out = [];
+  if (fromRegion) locsInRegion_(fromRegion).forEach(function (l) { live[l] = 1; });
+  objectsOf_('_stockmoves').forEach(function (m) {
+    if (String(m.kind) !== 'TRANSFER') return;
+    var q = Math.max(0, Math.round(Number(m.qty) || 0)), b = String(m.bookId);
+    if (String(m.toLoc) === String(shipId) && m.fromLoc && live[String(m.fromLoc)]) out.unshift({ loc: String(m.fromLoc), bookId: b, qty: q });
+    else if (String(m.fromLoc) === String(shipId) && String(m.note || '').indexOf(SHIP_FIX_NOTE_) === 0) back[m.toLoc + '||' + b] = (back[m.toLoc + '||' + b] || 0) + q;
+  });
+  out.forEach(function (x) {
+    var k = x.loc + '||' + x.bookId, less = Math.min(x.qty, back[k] || 0);
+    if (less) { x.qty -= less; back[k] -= less; }
+  });
+  return out;
+}
+/* b569 (Gita, 24 Dec: "This can't happen again. Seasons has to be very precisely transferred."): copies added to a
+   batch leave the shelf the batch was sent from (this title's own shelf first), and a printed title's must be there. It used to
+   be the region's warehouse whatever it held, which made 2 Seasons that never existed. */
+function shipTakePlan_(shipId, fromRegion, bookId, qty, fallback, map) {
+  var sent = shipSent_(shipId, fromRegion), locs = [];
+  sent.filter(function (m) { return m.bookId === String(bookId); }).concat(sent).forEach(function (m) { if (locs.indexOf(m.loc) < 0) locs.push(m.loc); });
+  if (!locs.length) locs.push(fallback);
+  var plan = [], left = qty;
+  locs.forEach(function (l) {
+    var take = Math.min(left, getQty_(map, l, bookId));
+    if (take > 0) { plan.push({ loc: l, qty: take }); left -= take; }
+  });
+  // Without a printing cost the rest may not have been in the app yet: it joins the batch all the same.
+  if (left > 0 && !printedBooks_()[String(bookId)]) {
+    var first = plan.filter(function (x) { return x.loc === locs[0]; })[0];
+    if (first) first.qty += left; else plan.push({ loc: locs[0], qty: left });
+    left = 0;
+  }
+  if (left > 0) throw new Error('Only ' + (qty - left) + ' × ' + bookName_(bookId) + ' at ' + locs.map(locLabel_).join(' and ') +
+    ', where this batch was sent from — you asked to add ' + qty + '. Nothing was changed.');
   return plan;
 }
 
@@ -3366,6 +3465,12 @@ function doAdjustShipment(p) {
   // the batch, so nothing is taken from the sender for them.
   var fresh = (p.fresh || []).map(String);
   var changes = [];
+  // b569: every title is checked before any is changed.
+  var takes = {};
+  Object.keys(counts).forEach(function (bookId) {
+    var more = Math.round(Number(counts[bookId])) - getQty_(map, id, bookId);
+    if (backTo && bookById_(bookId) && more > 0 && fresh.indexOf(bookId) < 0) takes[bookId] = shipTakePlan_(id, ship.fromRegion, bookId, more, backTo, map);
+  });
   Object.keys(counts).forEach(function (bookId) {
     if (!bookById_(bookId)) return;
     var want = Math.max(0, Math.round(Number(counts[bookId])));
@@ -3388,17 +3493,21 @@ function doAdjustShipment(p) {
         var rB = getQty_(map, r.loc, bookId);
         addQty_(map, r.loc, bookId, r.qty);
         stockMoveAppend_({ kind: 'TRANSFER', fromLoc: id, toLoc: r.loc, bookId: bookId, qty: r.qty,
-          note: 'Shipment contents corrected' + (p.note ? ' — ' + p.note : ''),
+          note: SHIP_FIX_NOTE_ + (p.note ? ' — ' + p.note : ''),
           toBefore: rB, toAfter: rB + r.qty });
         markDirty_(r.loc);
       });
     } else if (backTo) {
-      var bB = getQty_(map, backTo, bookId);
-      addQty_(map, backTo, bookId, -delta);
-      stockMoveAppend_({ kind: 'TRANSFER', fromLoc: backTo, toLoc: id,
-        bookId: bookId, qty: Math.abs(delta),
-        note: 'Shipment contents corrected' + (p.note ? ' — ' + p.note : ''),
-        toBefore: have, toAfter: want });
+      var inB = have;
+      takes[bookId].forEach(function (r) {
+        var fB = getQty_(map, r.loc, bookId);
+        addQty_(map, r.loc, bookId, -r.qty);
+        stockMoveAppend_({ kind: 'TRANSFER', fromLoc: r.loc, toLoc: id, bookId: bookId, qty: r.qty,
+          note: SHIP_FIX_NOTE_ + (p.note ? ' — ' + p.note : ''),
+          fromBefore: fB, fromAfter: Math.max(0, fB - r.qty), toBefore: inB, toAfter: inB + r.qty });
+        inB += r.qty;
+        markDirty_(r.loc);
+      });
     } else {
       stockMoveAppend_({ kind: 'ADJUST', toLoc: id, bookId: bookId, qty: delta,
         note: 'Shipment contents corrected' + (p.note ? ' — ' + p.note : ''),
@@ -3918,6 +4027,8 @@ var SELLER_ACTIONS = {
   settle:1, deliver:1, markPaid:1, instPay:1,
   // The sales team counts the money and answers the gaps (b359, checked inside).
   reconPay:1, reconFix:1, reconFileDel:1,
+  // b569: an extra sale deleted, for the person in charge of reconciling (checked inside).
+  reconExtraDel:1,
   // b472: the notes and finish, for the person in charge of reconciling (checked in assertAllowed_).
   reconNote:1,
   // Requests for more stock, up the hierarchy only (b382, checked inside).
@@ -6978,6 +7089,7 @@ var _cashBy = '';
 /* Who is asking, by sign-in (b223): set by the Cloudflare server for a signed-in
    person (see setTrustedWho_), empty on a link and on Google. */
 var _meEmail = '';
+var _meNotes = false;   // b569: may this request see the Reconcile notes (reconForMe_)
 var _meGrant = '';
 var _meElEvents = [];   // b568: the events this person is Event Lead of, whichever of their roles is at work
 
@@ -7042,6 +7154,118 @@ function cashAppend_(o) {
   dbInsert_('_cash', row);
 }
 
+/* ============================ NEVER MORE COPIES THAN WERE ENTERED (b569) ============================
+   Gita, 24 Dec 12:09 PM IST: "when stock is added with a publishing price - the total count of books should NEVER go
+   above what was entered. Please go through all of our functionality and ensure that nothing within it can ever create
+   this outcome again."
+
+   One check behind every change, whatever the change is. A title's total = every copy on a shelf or travelling, plus
+   every copy sold or given. Moving, selling, editing, undoing never raise it; only entering stock does (CAP_ENTRY_).
+   When anything else raises it, the change is refused and everything it had written is put back.
+   ONLY titles with a printing cost (Gita, 24 Dec 1:06 PM IST: "For books without attached printing costs, we don't need
+   these protections, as sometimes things aren't yet within the sysem."): printedBooks_. A title is protected from the
+   moment a printing cost is attached to its stock, with nothing to switch on. A count accepted above the records is
+   also refused for it, and a copy "from outside the system", unless its total stays within what was entered.
+   Extra books counted in Reconcile wait outside the total until their extra sale is deleted (doReconExtraDel). */
+var CAP_ENTRY_ = { adjustStockBulk: 1, setStockBulk: 1, saveConsignBook: 1 };
+var CAP_UNDO_ = { undoLast: 1, redoLast: 1, undoActivity: 1, undoActivityPart: 1, undoStockMove: 1 };   // back to what was
+var CAP_COUNT_ = { mismatchAnswer: 1, reconExtraDel: 1, reconFix: 1, closeCount: 1, transferExternal: 1 };
+var CAP_COUNT_NOTE_ = /^(Count at Close|Closing count accepted|Fulfilled a pre-order for)/;
+var FULFIL_NOTE_ = 'Fulfilled a pre-order for ';
+var FULFIL_UNDO_ = 'This copy was handed over for a pre-order. Delete that sale to put the book back on its shelf.';
+
+/* The titles entered with a printing cost: {bookId: 1}. Kept as one setting, so a refresh reads one line, not every
+   expense; worked out again after an expense changes. */
+var _printed = null;
+function printedForget_() { _printed = null; KV_.delProp('printedBooks'); }
+function printedBooks_() {
+  if (_printed) return _printed;
+  var kept = bcJson_(KV_.getProp('printedBooks'));
+  if (kept) return (_printed = kept);
+  var src = [], out = {};
+  if (dbHas_('_expenses')) objectsOf_('_expenses').forEach(function (x) {
+    var L = x && x.id && x.bookLink && String(x.status || '') !== 'declined' ? bcJson_(x.bookLink) : null;
+    if (L && L.k === 'print' && L.src && Number(x.amt) > 0) src.push(L.src);
+  });
+  if (src.length && dbHas_('_stockmoves')) objectsOf_('_stockmoves').forEach(function (m) {
+    if (String(m.kind) === 'ADJUST' && Number(m.qty) > 0 && src.some(function (s) { return bcSrcHas_(s, m); })) out[String(m.bookId)] = 1;
+  });
+  KV_.setProp('printedBooks', JSON.stringify(out));
+  return (_printed = out);
+}
+
+/* A title's copies: on shelves and travelling, plus sold; `outside` counts the sold ones no shelf gave. */
+function capTotals_(rowsOf) {
+  var T = {}, at = function (b) { return T[b] || (T[b] = { n: 0, outside: 0 }); };
+  rowsOf('_inventory').forEach(function (r) { if (r.bookId) at(String(r.bookId)).n += Number(r.qty) || 0; });
+  rowsOf('_sales').forEach(function (s) {
+    if (String(s.type) !== 'SALE' || !s.bookId) return;
+    var q = Math.max(1, Math.round(Number(s.qty) || 0)), v = String(s.dsource || '');
+    if (v === DSRC_OUTSIDE || v === 'Other warehouse') at(String(s.bookId)).outside += q; else at(String(s.bookId)).n += q;
+  });
+  rowsOf('_recon').forEach(function (r) {
+    var x = Number(r.counted) - Number(r.expected);
+    if (String(r.kind) === 'book' && String(r.status) !== 'done' && x > 0) at(String(r.bookId)).n -= x;
+  });
+  return T;
+}
+/* What was entered of a title: every entry and correction of its stock, without counts and deliveries. */
+function capEntered_(bookId) {
+  var n = 0;
+  if (dbHas_('_stockmoves')) objectsOf_('_stockmoves').forEach(function (m) {
+    if (String(m.bookId) === bookId && String(m.kind) === 'ADJUST' && !CAP_COUNT_NOTE_.test(String(m.note || ''))) n += Math.round(Number(m.qty) || 0);
+  });
+  return n;
+}
+function capCheck_(action, p) {
+  if (!STORE_.before) return;
+  if (CAP_ENTRY_[action] || (action === 'sendShipment' && shipFromOutside_(action, p))) return printedForget_();   // its printing cost may have been saved first
+  if (CAP_UNDO_[action]) return;
+  var tabs = ['_inventory', '_sales', '_recon'];
+  if (!tabs.some(function (t) { return STORE_.before(t); })) return;          // no count was touched
+  var printed = Object.keys(printedBooks_());
+  if (!printed.length) return;
+  var now = capTotals_(objectsOf_);
+  var was = capTotals_(function (t) {
+    var b = STORE_.before(t);
+    return b ? b.rows.map(function (a) { var o = {}; b.cols.forEach(function (h, i) { o[h] = a[i]; }); return o; }) : objectsOf_(t);
+  });
+  var outside = shipFromOutside_(action, p);
+  printed.forEach(function (b) {
+    if (!now[b]) return;
+    var o = was[b] || { n: 0, outside: 0 }, up = now[b].n - o.n, all = up + now[b].outside - o.outside;
+    if (up <= 0 && all <= 0) return;
+    if (outside === true || (outside && outside[b])) return;                   // stock entering, on its way from a printer
+    if (CAP_COUNT_[action] && now[b].n + now[b].outside <= capEntered_(b)) return;   // a lost copy found again
+    throw new Error('This would make more copies of ' + bookName_(b) + ' than were ever entered, so nothing was changed.' +
+      (CAP_COUNT_[action] ? ' One of its sales here must be the extra one.' : ''));
+  });
+}
+/* A batch from outside the app is stock entering; so is a brand new title found in a batch. */
+function shipFromOutside_(action, p) {
+  if (action === 'sendShipment') return String(p.fromRegion || '') === OUTSIDE_ORIGIN;
+  if (action === 'reshipShipment' || action === 'adjustShipment') {
+    var id = String(p.shipId || ''), k = STORE_.before('_shipments'), at = k ? k.cols.indexOf('shipId') : -1;   // as it was: sending again replaces it
+    var s = (k && k.rows.filter(function (a) { return String(a[at]) === id; }).map(function (a) { return { fromRegion: a[k.cols.indexOf('fromRegion')] }; })[0]) || shipmentById_(id);
+    if (s && String(s.fromRegion) === OUTSIDE_ORIGIN) return true;
+    var f = {}; (p.fresh || []).forEach(function (b) { if (!printedBooks_()[String(b)]) f[String(b)] = 1; });
+    return f;
+  }
+  return false;
+}
+/* The copy of a printed title always comes off a shelf. */
+function mustHaveShelf_(bookId) {
+  if (printedBooks_()[String(bookId)]) throw new Error('Every copy of ' + bookName_(bookId) +
+    ' was entered in the app, so this one came off a shelf. Choose which one. Nothing was changed.');
+}
+/* A change that failed part way: nothing of it stays. */
+function undoHalf_() {
+  if (!STORE_.rewind) return;
+  STORE_.rewind();
+  _moveBuffer = []; _movesById = null; _printed = null;
+  sheetMemoClear_();
+}
+
 /* ============================ STOCK MOVEMENTS ============================
    A running record of where physical books came from and went — mirrors the
    cash ledger's shape. Two kinds:
@@ -7061,6 +7285,7 @@ function doUndoStockMove(p) {
   if (!target) throw new Error('That movement is no longer in the log.');
 
   var kind = String(target.kind || '');
+  if (String(target.note || '').indexOf(FULFIL_NOTE_) === 0 && printedBooks_()[String(target.bookId)]) throw new Error(FULFIL_UNDO_);   // b569
   var bookId = String(target.bookId);
   var qty = Math.round(Number(target.qty) || 0);
   var map = loadInvMap_();
@@ -7954,6 +8179,13 @@ function doSetStockBulk(p) {
 
 /** Relative counts: "add 12 to what's already there" (negative to remove). */
 function doAdjustStockBulk(p) {
+  /* Already entered? A save can be sent twice, even hours later (a phone that
+     was offline), and the same copies must never be added twice (b569). */
+  if (p.movePrefix) {
+    var sent = {};
+    (p.items || []).forEach(function (it) { sent[p.movePrefix + '_' + String(it.bookId)] = 1; });
+    if (objectsOf_('_stockmoves').some(function (m) { return sent[String(m.id)]; })) return;
+  }
   var loc = placeOf_(p.location);
   var items = p.items || [];
   var map = loadInvMap_();
@@ -9384,10 +9616,10 @@ function doTransferExternal(p) {
     if (!b) return;
     var qty = Math.max(0, Math.round(Number(it.qty) || 0));
     if (!qty) return;
-    if (dir === 'out') {
-      var have = getQty_(map, hereWh, b.id);
-      if (have < qty) {
-        throw new Error('Only ' + have + ' × ' + b.name + ' at ' + locLabel_(hereWh) +
+    if (dir === 'out' || target) {   // b569: a printed title received from another region's warehouse must be there too
+      var src = dir === 'out' ? hereWh : target.whLoc, have = getQty_(map, src, b.id);
+      if (have < qty && (dir === 'out' || printedBooks_()[b.id])) {
+        throw new Error('Only ' + have + ' × ' + b.name + ' at ' + locLabel_(src) +
           ' — you asked to send ' + qty + '. Nothing was sent.');
       }
     }
@@ -9418,7 +9650,7 @@ function doTransferExternal(p) {
   if (target) markDirty_(target.whLoc);
 }
 
-function doDeleteSale(p) {
+function doDeleteSale(p, noShelf) {   // noShelf (b569): an extra sale, its book was never gone
   var saleId = String(p.saleId);
   var target = null;
   objectsOf_('_sales').forEach(function (s) { if (String(s.saleId) === saleId) target = s; });
@@ -9436,7 +9668,7 @@ function doDeleteSale(p) {
        • a delivered pre-order → the shelf it was taken off (was: always the
          original region's warehouse, whichever region it belonged to)
        • an ordinary sale → its own location's table */
-  var restoreLoc = restoreLocOf_(target);
+  var restoreLoc = noShelf ? '' : restoreLocOf_(target);
   if (restoreLoc) {
     var map = loadInvMap_();
     addQty_(map, restoreLoc, String(target.bookId), 1);
@@ -9465,8 +9697,15 @@ function doEditSale(p) {
   var newIsPhysical = newType === 'SALE' && newBook;
   if (oldWasPhysical || newIsPhysical) {
     var map = loadInvMap_();
-    if (oldWasPhysical) addQty_(map, String(old.location), String(old.bookId), 1);
-    if (newIsPhysical)  addQty_(map, newLoc, newBook, -1);
+    /* b569: the copy goes back to the shelf it came off (none, for one from outside), and the new one must be there:
+       a shelf with none used to stay at 0, which made a copy that never existed. (Refused for printed titles only.) */
+    var oldShelf = oldWasPhysical ? restoreLocOf_(old) : '';
+    var newShelf = !newIsPhysical ? '' : oldWasPhysical && isDelivery_(old) ? oldShelf : newLoc;
+    if (oldShelf) { addQty_(map, oldShelf, String(old.bookId), 1); markDirty_(oldShelf); }
+    if (newShelf) {
+      if (getQty_(map, newShelf, newBook) < 1 && printedBooks_()[newBook]) throw new Error('No copies of ' + bookName_(newBook) + ' left at ' + locLabel_(newShelf) + '. Nothing was changed.');
+      addQty_(map, newShelf, newBook, -1); markDirty_(newShelf);
+    }
     saveInvMap_(map);
   }
 
@@ -9579,7 +9818,7 @@ function doMarkDelivered(p) {
       }
       addQty_(map, src, bookId, -1);
       saveInvMap_(map);
-    }
+    } else mustHaveShelf_(bookId);
 
     // The shelf is recorded, so a later delete puts the copy back on it.
     dbAddCols_('_sales', SALES_HEADERS);
@@ -12660,7 +12899,9 @@ function describe_(action, p, result, moves, who) {
     case 'handoverSort': d = { text: (p.sorted === false ? 'Reopened' : 'Marked sorted') + ' a cash handover that did not match' }; break;
     case 'reconFileDel': d = { text: 'Deleted a screenshot from the money count at ' + locLabel_(p.location) }; break;
     case 'reconNote': d = { text: p.flag !== undefined ? (p.flag ? 'Flagged the reconciliation at ' : 'Removed the reconciliation flag at ') + locLabel_(p.location)
-                  : 'Reconcile notes at ' + locLabel_(p.location) + ': “' + String(p.text || '').slice(0, 120) + '”' }; break;
+                  : 'Changed the Reconcile notes at ' + locLabel_(p.location) }; break;
+    case 'reconExtraDel': if (result === 'done' && !p.saleId) { d = { text: 'No extra sale found at ' + locLabel_(p.location) + ', the counted books stay' }; break; }
+      d = { text: 'Deleted an extra sale at ' + locLabel_(p.location) + ' (no book put back on the shelf)' }; break;
     case 'reconFix': d = { text: 'Reconciled a gap at ' + locLabel_(p.location) + ': ' + String((p.fix || {}).type || '') +
                   ((p.fix || {}).text ? ' — “' + String(p.fix.text) + '”' : '') }; break;
     case 'mismatchAnswer':
@@ -12813,6 +13054,7 @@ function jrnRecord_(who, season, action, changes, text) {
   return jrn;
 }
 function jrnTouch_(t) {
+  if (t === '_expenses') printedForget_();   // b569
   if (!_jrnSnap || _jrnSnap[t] || JRN_SKIP_[t] || !TABLE_KEYS_[t]) return;
   _jrnSnap[t] = STORE_.has(t) ? storeRead_(t).rows.map(jrnPlain_) : [];
 }
@@ -13145,6 +13387,7 @@ function undoMoves_(ids, cascade) {
   var rows = objectsOf_('_stockmoves');
   var hit = rows.filter(function (m) { return want[String(m.id)]; });
   if (!hit.length) throw new Error('Those movements are no longer in the record — nothing to undo.');
+  if (hit.some(function (m) { return String(m.note || '').indexOf(FULFIL_NOTE_) === 0 && printedBooks_()[String(m.bookId)]; })) throw new Error(FULFIL_UNDO_);   // b569
   /* b429 (Gita, 16 Dec, practice): "if something is deleted back to the level of a transfer (even if the
      book was sold), everything following that transfer should be deleted." What has since been sold or
      moved on from where these books went is taken back first, newest first, as much as is needed. */
@@ -14428,6 +14671,18 @@ function noticesFor_(who, grant, email, opts) {
             lines: ['Handed over: ' + line(h.amounts), 'Records: ' + line(h.expected), 'At: ' + path(h.location)] });
     });
   }
+  // b569: an extra sale to delete: to the person in charge of reconciling there; nobody chosen, its Event and Regional Leads.
+  if (email && dbHas_('_recon')) {
+    var inCharge = {};
+    reconAll_().forEach(function (r) {
+      if (r.kind !== 'book' || r.status === 'done' || !(r.counted > r.expected) || !regs[regionOf(r.location)]) return;
+      if (!(r.location in inCharge)) inCharge[r.location] = reconOwnerOf_(r.location);
+      var o = inCharge[r.location], n = r.counted - r.expected;
+      if (o ? o.email !== email : !(!who.inventory && !who.seasonLead && (who.role === 'coordinator' || who.eventLead) && whoCovers_(who, r.location))) return;
+      add({ key: 'xsl:' + r.id, group: 'todo', kind: 'extrasale', loc: r.location, at: at(r.ts), id: r.id,
+            text: 'Possible logging error for ' + bookName_(r.bookId) + '. Please investigate if ' + (n === 1 ? 'one entry needs' : n + ' entries need') + ' to be deleted.' });   // her words, 24 Dec 10:25 AM IST
+    });
+  }
   return out;
 }
 
@@ -14476,7 +14731,7 @@ function doFulfilRemote(p, who) {
   addQty_(map, from, bookId, -1);
   saveInvMap_(map);
   stockMoveAppend_({ kind: 'ADJUST', toLoc: from, bookId: bookId, qty: -1,
-    note: 'Fulfilled a pre-order for ' + placePath_(hit.o.location) + (hit.o.name ? ' (' + hit.o.name + ')' : ''),
+    note: FULFIL_NOTE_ + placePath_(hit.o.location) + (hit.o.name ? ' (' + hit.o.name + ')' : ''),
     toBefore: have, toAfter: have - 1 });
   setSaleFields_(hit, { type: 'SALE', delivered: true, dsource: DSRC_REMOTE,
     fulfilBy: region, fulfilLoc: from, fulfilAt: new Date() });
@@ -14757,7 +15012,7 @@ function poSheetPlan_(cfg, p) {
   var parsed = poParse_(p);
   if (parsed.cols.legal === undefined && parsed.cols.email === undefined && parsed.cols.phone === undefined)
     throw new Error('The sheet has no name, email or phone column the app can read.');
-  var groups = poGroups_(cfg.id), seen = poSeen_(cfg.id), ops = [], back = [], warn = '';
+  var groups = poGroups_(cfg.id), seen = poSeen_(cfg.id), ops = [], back = [], warn = '', waiting = 0;
   var present = {};
   parsed.rows.forEach(function (r) {
     var base = 'po' + cfg.id + '_' + r.hash;
@@ -14780,14 +15035,16 @@ function poSheetPlan_(cfg, p) {
     var appPaid = legs.every(function (x) { return !pendingFlag_(x); });
     var appHanded = legs.every(isDelivered_);
     if (changed('y') && r.y !== appPaid) d.push(r.y ? 'paid' : 'unpaid');
-    if (changed('h') && r.h !== appHanded) d.push(r.h ? 'deliver' : 'undeliver');
+    var waits = changed('h') && r.h && !appHanded && poWaits_(legs);   // b569
+    if (waits) { waiting++; v.h = false; }
+    else if (changed('h') && r.h !== appHanded) d.push(r.h ? 'deliver' : 'undeliver');
     /* b484: how it was paid, from the sheet. Its first visit since the column came only fills in "Unknown";
        after that, a change in the sheet changes the pre-order. */
     if (changed('t') && r.t && poTypeLegs_(legs, r.t, !was || was.t === undefined).length) d.push('paytype');
     if (d.length) ops.push({ op: 'update', base: base, r: r, what: d });
     else if (!was || JSON.stringify(was) !== JSON.stringify(v)) ops.push({ op: 'seen', base: base, r: r });
     // The app is ahead of the sheet (marked paid or delivered there): write it back.
-    var wantY = changed('y') ? r.y : appPaid, wantH = changed('h') ? r.h : appHanded;
+    var wantY = changed('y') ? r.y : appPaid, wantH = waits || changed('h') ? r.h : appHanded;
     if ((wantY !== r.y && parsed.cols.pay !== undefined) || (wantH !== r.h && parsed.cols.handed !== undefined))
       back.push({ row: r.row, ts: r.ts, pay: wantY ? 'yes' : 'No', handed: wantH ? 'yes' : 'No',
                   payCol: parsed.cols.pay, handedCol: parsed.cols.handed });
@@ -14800,6 +15057,8 @@ function poSheetPlan_(cfg, p) {
     warn = gone.length + ' pre-orders are missing from the sheet all at once, so none were deleted. Delete them in the app if that was meant.';
     gone = [];
   }
+  if (waiting && !warn) warn = plural_(waiting, 'pre-order') + ' marked delivered in the sheet ' + (waiting === 1 ? 'is' : 'are') +
+    ' waiting: there are not enough copies at the warehouse. Use Deliver on the pre-order to choose the shelf the book came from.';
   gone.forEach(function (b) { ops.push({ op: 'delete', base: b }); });
   Object.keys(seen).forEach(function (h) {
     if (!present['po' + cfg.id + '_' + h] && !groups['po' + cfg.id + '_' + h]) ops.push({ op: 'forget', hash: h });
@@ -14820,6 +15079,19 @@ function poNextId_(base, taken) {
     if (!taken[id] && !isDeleted_(id)) { taken[id] = 1; return id; }
   }
   throw new Error('Too many books on one pre-order row.');
+}
+/* b569: a printed title marked delivered in the sheet, with too few copies at that warehouse, waits as a pre-order: it is
+   handed over by itself once they are there, or from another shelf with Deliver. It used to count as sold from nowhere. */
+function poWaits_(legs) {
+  var open = legs.filter(function (s) { return !isDelivered_(s); });
+  if (!open.length || !printedBooks_()[String(open[0].bookId)]) return false;
+  var wh = homeWarehouse_(String(open[0].location));
+  return !wh || getQty_(loadInvMap_(), wh, String(open[0].bookId)) < open.length;
+}
+function poSeenVals_(r, base) {
+  var v = poVals_(r);
+  if (v.h && !poLegs_(base).every(isDelivered_)) v.h = false;
+  return v;
 }
 function poDeliver_(s) {
   var wh = homeWarehouse_(String(s.location));
@@ -14866,8 +15138,8 @@ function doPoSheetSync(p) {
     }
     if (op.op === 'create') {
       poAddLegs_(cfg, op.base, r, r.q, r.q > 1 ? op.base : '');
-      if (r.h) poLegs_(op.base).forEach(poDeliver_);
-      seen[r.hash] = poVals_(r); n.add++; return;
+      if (r.h && !poWaits_(poLegs_(op.base))) poLegs_(op.base).forEach(poDeliver_);
+      seen[r.hash] = poSeenVals_(r, op.base); n.add++; return;
     }
     // update
     var w = {}; op.what.forEach(function (k) { w[k] = 1; });
@@ -14904,7 +15176,7 @@ function doPoSheetSync(p) {
       { pending: true, paid: false, p1type: PENDING_TYPE_, dueamt: 0, duecur: '' });
     if (w.deliver) poLegs_(op.base).forEach(function (s) { if (!isDelivered_(s)) poDeliver_(s); });
     if (w.undeliver) poLegs_(op.base).forEach(poUndeliver_);
-    seen[r.hash] = poVals_(r); n.chg++;
+    seen[r.hash] = poSeenVals_(r, op.base); n.chg++;
   });
   if (JSON.stringify(seen) !== seenWas) propSet_('poSeen:' + cfg.id, JSON.stringify(seen));
   var parts = [];

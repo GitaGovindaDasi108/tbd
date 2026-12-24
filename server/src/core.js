@@ -414,7 +414,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
      operate exactly like the app, it should just only affect that person's data without messing with the group field
      of data"): the Solo copy is the shared training copy as it is, real names and numbers. solohide.js stays, off. */
   const SOLO_HIDE = false;
-  const AUTO_ACTS = /^(sell|sellMulti|editSale|editBundle|deleteSale|markPaid|markBundlePaid|deliver|deliverPreorder|fulfilRemote|transferMulti|transferBulk|adjustStockBulk|setStockBulk|closeCount|reconSave\w*|reconAnswer|reconFlag|mismatchAnswer|cashHandover\w*|handover\w*|stockRequestSet|receiveShipment|instPay|instSet|undoActivity|undoActivityPart)$/;
+  const AUTO_ACTS = /^(sell|sellMulti|editSale|editBundle|deleteSale|reconExtraDel|markPaid|markBundlePaid|deliver|deliverPreorder|fulfilRemote|transferMulti|transferBulk|adjustStockBulk|setStockBulk|closeCount|reconSave\w*|reconAnswer|reconFlag|mismatchAnswer|cashHandover\w*|handover\w*|stockRequestSet|receiveShipment|instPay|instSet|undoActivity|undoActivityPart)$/;
   function autoShut(kind, id, season) {
     app.setTrustedWho_({ role: 'admin', name: 'The app', email: '', grant: 'U' });
     answer({ postData: { contents: JSON.stringify({ action: 'closeLocation', kind, id, auto: true, counts: {}, season: season || '',
@@ -1049,7 +1049,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       } catch (err) { return text; }
     }
     // Who is asking, told to Code.gs directly: the role acted in, their name, their address (b223).
-    if (universal || finAdd) app.setTrustedWho_({ role: 'admin', name: auth.nameOf(me), email: me, grant: universal ? 'U' : 'F',
+    if (universal || finAdd) app.setTrustedWho_({ role: 'admin', name: auth.nameOf(me), email: me, owner: auth.isOwner(me), grant: universal ? 'U' : 'F',
       appDev: !!(universal && auth.isDev(me)) });   // b458: Code.gs keeps App Development's actions for App Developers
     if (acting) {
       app.setTrustedWho_(Object.assign({ name: auth.nameOf(me), email: me, grant: acting.grant.role }, acting.who));

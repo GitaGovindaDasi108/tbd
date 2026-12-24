@@ -27,7 +27,7 @@ A({ action: 'adjustStockBulk', location: 'ev_k', items: [{ bookId: B, delta: 5 }
     await page.evaluate(() => { goTo('event', 'ev_k'); reconModal('ev_k'); document.querySelectorAll('#modal .rc-in').forEach(i => { i.value = '5'; i.dispatchEvent(new Event('input', { bubbles: true })); }); });
     await page.waitForTimeout(200);
     for (let i = 0; i < 5 && await page.locator('#rcNext').isVisible(); i++) { await page.click('#rcNext'); await page.waitForTimeout(120); }
-    const v = await page.evaluate(() => ({ inv: invOnly(), last: !!document.querySelector('#rcNote').offsetParent, btn: !!document.querySelector('#rcFlag'), says: /Flagged/.test(document.querySelector('#modal').innerText),
+    const v = await page.evaluate(() => ({ inv: invOnly(), last: !!document.querySelector('#rcSave').offsetParent, btn: !!document.querySelector('#rcFlag'), says: /Flagged/.test(document.querySelector('#modal').innerText),
       out: [...document.querySelectorAll('#modal *')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.right > innerWidth + 1; }).length }));
     t.push([n + 'last page, ' + (inv ? 'no Flag button' : 'Flag button there') + (flagged ? ', still says Flagged' : '') + ' ' + JSON.stringify(v), v.last && v.inv === inv && v.btn === !inv && v.says === flagged && !v.out]);
     const save = await page.locator('#rcSave').isVisible(); await page.click('#rcSave'); await page.waitForTimeout(900);

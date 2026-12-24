@@ -423,6 +423,7 @@ tr.cbr-sub td{color:var(--muted)}
 .upi-addh input{width:100px;border:1px solid var(--line-d);border-radius:6px;padding:4px 6px;font-size:12.5px}
 .rc-files{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 .rc-sub{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:12px 0 2px}
+.xf-more{font-size:11px;font-weight:600;color:var(--clay);margin-top:2px}
 .rc-back{display:block;margin:0 0 6px;font-size:13px}
 .rc-places{display:flex;flex-direction:column;gap:2px;margin:4px 0 8px}
 .rc-place{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;font-size:13px}
@@ -3660,7 +3661,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b568</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b569</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -7065,7 +7066,7 @@ const NOTE_KINDS = {
   pay:['💰','Payments owed'], pre:['📘','Pre-orders to deliver'], change:['🪙','Change we owe'], count:['🔢','Counts to look into'],
   transit:['🚚','Books in transit'], cash:['💵','Cash handed to you'],
   receive:['📥','Books for you to receive'], support:['🛟','Call for help'],        // b455
-  inst:['📅','Installments to collect'], cashflag:['⚠️','Cash that does not match'], ready:['✅','Ready for the sales team'],                   // b460
+  inst:['📅','Installments to collect'], cashflag:['⚠️','Cash that does not match'], extrasale:['🧮','Possible logging errors'], ready:['✅','Ready for the sales team'],                   // b460
   lowcrit:['🔴','Critical low stock'], lowrev:['🟠','Review stock'],                  // b459
   permnew:['🔐','Permissions to set'],                                                  // b475
   autoclosed:['🔒','Closed by itself']                                                 // b499 (practice)
@@ -7242,6 +7243,7 @@ function noteTodoHTML(list, fresh){
         ${n.kind==='receive' ? `${(n.lines||[]).map(l=>`<div class="nt-meta">${esc(l)}</div>`).join('')}<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="ntrecv" data-key="${esc(n.key)}">Counted: Mark Received</button></div>` : ''}
         ${n.kind==='pexp' && pendExps().some(y=>y.id===n.id) ? `<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="pexadd" data-id="${esc(n.id)}">Add cost</button></div>` : ''}
         ${n.kind==='autoclosed' ? `<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="ntacl" data-ans="ok" data-key="${esc(n.key)}">Approve</button> <button type="button" class="btn btn-ghost btn-xs" data-act="ntacl" data-ans="reopen" data-key="${esc(n.key)}">Re-open</button></div>` : ''}
+        ${n.kind==='extrasale' && reconExtraHere(n.id) ? `<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="rcextra" data-id="${esc(n.id)}">Delete extra sale</button></div>` : ''}
         ${n.kind==='inst' || n.kind==='cashflag' ? `${(n.lines||[]).map(l=>`<div class="nt-meta">${esc(l)}</div>`).join('')}${n.phone ? `<div class="nt-acts"><a class="btn btn-ghost btn-xs" href="${esc(waUrl(n.phone))}" target="_blank" rel="noopener">💬 WhatsApp them</a></div>` : ''}` : ''}${n.group==='alert' ? ` <button type="button" class="btn btn-ghost btn-xs nt-lowoff" data-lowoff="${esc(n.id)}" data-lv="${esc(n.level||'')}" title="Stop alerts for this title (for you only)">Dismiss</button>` : ''}</div>`).join('')}</div>
     </details>`;
   }).join('');
@@ -8740,6 +8742,9 @@ function poMarkPaid(id){
 }
 /* Handing the book over at the table: the copy comes off this page's own shelf
    (the event, or the region's warehouse), or from outside the system. */
+/* b569 (Gita, 24 Dec): a title entered with a printing cost: each of its copies came off a shelf, so "from outside the
+   system" is not offered for it (the server refuses it too). */
+const isPrinted = id => !!(STATE && (STATE.printed||[]).includes(id));
 function poHandOver(id){
   const x = poItem(id); if(!x) return;
   const n = x.qty - x.handed;
@@ -8753,8 +8758,8 @@ function poHandOver(id){
       <div class="opts">
         ${src ? `<button class="opt" data-src="${esc(src)}"${have >= n ? '' : ' disabled'}><b>From ${esc(locName(src))}</b>
           <span>${have >= n ? 'Takes ' + (n>1 ? n + ' copies' : 'one copy') + ' off this shelf (' + have + ' here).' : 'Not enough copies here (' + have + ').'}</span></button>` : ''}
-        <button class="opt" data-src="outside"><b>Delivered from outside the system</b>
-          <span>Nothing comes off a shelf. It still counts as sold.</span></button>
+        ${isPrinted(x.bookId) ? '' : `<button class="opt" data-src="outside"><b>Delivered from outside the system</b>
+          <span>Nothing comes off a shelf. It still counts as sold.</span></button>`}
       </div>
       ${x.qty - x.paid > 0 ? `<div class="hint">Still to be paid: use Mark paid once the money is in.</div>` : ''}
       <div class="err" id="modalErr"></div>
@@ -10143,7 +10148,11 @@ function flowMasonry(flow, items, h, box, half){
       };
       const greedy = seg.reduce((m, x, i)=>MAS_COL.get(x) ? m | (1 << i) : m, 0);
       let best = greedy, bestS = score(greedy);
-      for(let m = 0; m < (1 << seg.length); m++){ const sc = score(m); if(sc < bestS){ bestS = sc; best = m; } }
+      /* b569 (Gita, 23 Dec 10:51 PM IST: "Yes inventory always top left."): at a region or an event the page's first box
+         (the inventory, unless someone arranged their own order) stays on the left. A split and its mirror image leave
+         the same hole, so the lowest score used to put it on either side as the boxes grew and shrank. */
+      const pin = si===0 && seg[0]===items[0] && (CUR_LEVEL==='event' || (CUR_LEVEL==='region' && !isHQ())) && (!st || st[0]===st[1]);
+      for(let m = 0; m < (1 << seg.length); m++){ if(pin && (m & 1)) continue; const sc = score(m); if(sc < bestS){ bestS = sc; best = m; } }
       seg.forEach((x, i)=>MAS_COL.set(x, (best & (1 << i)) ? 1 : 0));
     });
   }
@@ -16979,6 +16988,9 @@ const reconBusy = p => !!(p && p.kind==='event' && STATE && reconRows(p.loc).som
 function reconCountRow(loc){ return reconRows(loc).filter(r=>r.kind==='count').sort((a,b)=>new Date(b.ts)-new Date(a.ts))[0] || null; }
 function reconOpen(loc){ return reconRows(loc).filter(r=>(r.kind==='book' || r.kind==='pay') && r.status!=='done' && Math.abs(reconGapNow(r)) >= 0.5); }
 // The event's one Flag (b367, Gita: "When something can't be resolved, there should be a flag button"), kept on its Notes row.
+/* b569 (Gita, 23 Dec 10:52 PM IST: "right now, no one needs to see the reconcile notes other than me. This may
+   change."): the Notes box is for the app's owner only; the server sends the words to nobody else (reconForMe_). */
+const reconNotesMine = () => ME ? !!ME.owner : isAdmin();
 function reconFlagRow(loc){ const r = reconRows(loc).find(x=>x.kind==='note'); return r && r.answer==='flagged' ? r : null; }
 function reconPayRows(loc){ return reconRows(loc).filter(r=>r.kind==='pay'); }
 /* ---- Cash handed over, in Reconcile (b457, Gita 17 Dec, practice) ----
@@ -17409,11 +17421,13 @@ function reconSaveAll(loc, counts, keep){
     const ids = {}; Object.keys(counts).forEach(b=>{ ids[b] = reconNewId(); });
     const dest = loc, note = String(d.ccNote||'').trim();
     commit(Object.assign({action:'closeCount', location:loc, dest, counts, ids, note}, keep ? {keep:true} : {}), st=>{
-      st.recon = (st.recon||[]).filter(r=>!(r.location===loc && r.kind==='book' && r.status!=='done'));
+      // b569: the server's own sums (doCloseCount): extras of an earlier count are on the shelf already.
+      const was = {}; (st.recon||[]).forEach(r=>{ if(r.location===loc && r.kind==='book' && r.status!=='done' && r.counted > r.expected) was[r.bookId] = (was[r.bookId]||0) + r.counted - r.expected; });
+      st.recon = (st.recon||[]).filter(r=>!(r.location===loc && r.kind==='book' && r.status!=='done' && (counts[r.bookId]!==undefined || !(r.counted > r.expected))));
       st.recon.push({id:'tmpRc'+Date.now(), ts:when, location:loc, kind:'count', status:'done', by, dest, counted:0, expected:0});
-      Object.keys(counts).forEach(bk=>{ const exp = invQty(loc, bk), got = counts[bk];
-        if(got!==exp) st.recon.push({id:ids[bk], ts:when, location:loc, kind:'book', bookId:bk, expected:exp, counted:got, status:'open', by, dest});
-        if(got > exp) invSet(st, loc, bk, got); });
+      Object.keys(counts).forEach(bk=>{ const at = ((st.inventory||[]).find(x=>x.location===loc && x.bookId===bk)||{}).qty||0, exp = at - (was[bk]||0), got = counts[bk];
+        if(got!==exp) st.recon.push({id:ids[bk], ts:when, location:loc, kind:'book', bookId:bk, expected:Math.max(0, exp), counted:got + Math.max(0, -exp), status:'open', by, dest});
+        const put = got > exp ? got : Math.max(0, exp); if(put!==at) invSet(st, loc, bk, put); });
     }, null, {keepOpen:true, onDone:()=>{}});
   }
   const pk = Object.keys(d.pay||{});
@@ -17461,7 +17475,7 @@ function reconFinishWire(loc){
   if(ret) ret.addEventListener('click', ()=>toTransfer((currentRegion()||{}).whLoc || ''));
   if(sv) sv.addEventListener('click', ()=>{
     const counts = reconCounts(); if(counts===null) return;
-    reconSnap(loc); reconSaveAll(loc, counts, false); RD = null;
+    reconSnap(loc); reconSaveAll(loc, counts, true); RD = null;   // b569: the books stay here (without this the server refused an event's count)
     closeModal(); toast('Reconcile saved');
   });
 }
@@ -17740,6 +17754,8 @@ function reconModal(loc, mode){
       ${r.files ? `<div class="rc-files">${String(r.files).split(/\s+/).filter(Boolean).map(id=>{ nfMeta(id);
         return r.kind==='pay' && seesMoney ? fileDelChip(id, `data-rcfdel="${esc(r.id)}" data-file="${esc(id)}"`) : nfChip(id, false); }).join('')}</div>` : ''}
       ${statusTxt(r)}
+      ${r.kind==='book' && r.status!=='done' && g > 0 ? `<div class="rc-hsub">${esc(reconExtraText(r))}
+        ${mayExtraDel(loc) ? `<button type="button" class="btn btn-xs btn-ghost" data-act="rcextra" data-id="${esc(r.id)}">Delete extra sale</button>` : ''}</div>` : ''}
     </div>`;
   };
   /* b470 (Gita 19 Dec): "Reconcile should only fire for the exact place where it's clicked" — at a region,
@@ -17748,7 +17764,7 @@ function reconModal(loc, mode){
      reconciliation, they can see both." */
   const regionWide = false;
   const seesBooks = reconSeesBooks(loc);
-  const stepNames = (seesBooks ? ['Books'] : []).concat(seesMoney ? ['Money'] : [], ['Notes and finish']);
+  const stepNames = (seesBooks ? ['Books'] : []).concat(seesMoney ? ['Money'] : [], [reconNotesMine() ? 'Notes and finish' : 'Finish']);
   openModal(`
     ${mHead('Reconcile ' + here)}
     <div class="m-body">
@@ -17784,8 +17800,8 @@ function reconModal(loc, mode){
       ${counted ? (()=>{ const g = pays.filter(r=>r.status!=='done' || r.answer!=='Matched');
         return g.length ? `<div class="rc-sub">To reconcile</div>${g.map(gapRow).join('')}` : '<div class="cl-ok">The money matches.</div>'; })() : ''}</div>` : ''}
       <div class="rc-step" data-s="finish" hidden>
-      <div class="cash-sub">Notes</div>
-      <div class="field"><textarea id="rcNote" rows="3" placeholder="Anything about this event's count, for everyone reconciling">${esc((reconRows(loc).find(r=>r.kind==='note')||{}).note||'')}</textarea></div>
+      ${reconNotesMine() ? `<div class="cash-sub">Notes</div>
+      <div class="field"><textarea id="rcNote" rows="3" placeholder="Anything about this count. Only you see this.">${esc((reconRows(loc).find(r=>r.kind==='note')||{}).note||'')}</textarea></div>` : ''}
       ${(()=>{ const f = reconFlagRow(loc);
         // b566 (Gita, 23 Dec 3:45 PM IST: "Inventory manager - shouldn't have the flag option. in reconciliation"): they see a flag, never set or remove one.
         if(reconBooksOnly()) return f ? `<div class="rc-flag on"><span class="hint">🚩 <b>Flagged</b>${f.answeredBy?' by '+esc(f.answeredBy):''}</span></div>` : '';
@@ -17889,6 +17905,44 @@ function reconModal(loc, mode){
     const k = box.dataset.upi.split('|').slice(1).join('|'); redraw(totalInto(k));
   });
   }
+}
+/* ---- An extra sale (b569, Gita, 24 Dec 9:36 AM IST) ----
+   More books counted than the records hold means a sale was logged that never happened. The person in charge of
+   reconciling (or a lead above) picks it here: it goes, with its payment, and no book is put on the shelf, because
+   the count has put it there already. The ordinary Delete in the Sales Log is as it was. */
+const reconExtraHere = id => STATE && (STATE.recon||[]).find(r=>r.id===id && r.kind==='book' && r.status!=='done' && r.counted > r.expected) || null;
+function reconExtraText(r){ const n = r.counted - r.expected;
+  return `Possible logging error for ${(bookById(r.bookId)||{name:'this title'}).name}. Please investigate if ${n===1 ? 'one entry needs' : n + ' entries need'} to be deleted.`; }
+function mayExtraDel(loc){
+  if(!STATE || reconBooksOnly()) return false;
+  return reconIsOwner(loc) || isAdmin() || STATE.role==='coordinator' || (!!STATE.eventLead && !reconOwner(loc));
+}
+async function reconExtraDel(id){
+  const r = reconExtraHere(id); if(!r){ toast('That extra sale is already settled.'); return; }
+  const loc = r.location, nm = (bookById(r.bookId)||{name:'this title'}).name;
+  const plain = h => { const d = document.createElement('div'); d.innerHTML = h; return d.textContent.replace(/\s+/g, ' ').trim(); };
+  const list = (STATE.sales||[]).filter(s=>s.bookId===r.bookId && restoreLocOf(s)===loc).sort((a, b)=>new Date(b.ts) - new Date(a.ts));
+  const label = s => [new Date(s.ts).toLocaleString(LOCALE, {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}), s.name || 'No name', s.soldBy ? 'sold by ' + s.soldBy : '',
+    s.pending ? 'Pending' : plain(amountLabel(s)), s.bundle ? 'part of a multi-book sale' : ''].filter(Boolean).join(' · ');
+  const pick = await askPick('Delete Extra Sale', list.map(s=>({value:s.saleId, label:label(s)})).concat([{value:'none', label:'None of these', add:true}]),
+    'Which sale of ' + nm + ' at ' + locName(loc) + ' did not happen?');
+  if(!pick) return;
+  const sale = pick==='none' ? null : list.find(s=>s.saleId===pick);
+  if(!await askSure(sale ? 'Delete this sale of ' + nm + ' and its payment? No book goes back on the shelf.\n' + label(sale)
+    : 'No sale of ' + nm + ' is wrong? The note goes, and the counted books stay.', sale ? 'Delete' : 'Yes')) return;
+  const inRc = !!document.querySelector('#modal .rc-steps'), when = new Date().toISOString(), by = myName() || meLabel();
+  commit({action:'reconExtraDel', location:loc, id, saleId: sale ? sale.saleId : ''}, st=>{
+    const x = (st.recon||[]).find(y=>y.id===id); if(!x || x.status==='done') return;
+    if(sale){ const i = (st.sales||[]).findIndex(y=>y.saleId===sale.saleId), v = st.sales[i];
+      if(v && v.bundle && (Number(v.dueamt) > 0 || Number(v.changeamt) > 0)){ const nx = st.sales.find(y=>y.bundle===v.bundle && y.saleId!==v.saleId && y.type!=='DONATION');
+        if(nx) Object.assign(nx, {dueamt:v.dueamt, duecur:v.duecur, changeamt:v.changeamt, changecur:v.changecur}); }
+      if(i >= 0) st.sales.splice(i, 1); x.expected += 1; }
+    if(!sale || x.expected >= x.counted) Object.assign(x, {status:'done', answer: sale ? 'Extra sale deleted' : 'No extra sale found', answeredBy:by, answeredAt:when});
+  }, sale ? 'Extra sale deleted' : 'Settled', {keepOpen:true, onDone:()=>{}});
+  if(!reconExtraHere(id)) NOTES.items = NOTES.items.filter(n=>n.key!=='xsl:' + id);
+  bellDraw(); if($('#ntBody')) bellBodyDraw();
+  if(inRc){ const y = (document.querySelector('#modal .m-body')||{}).scrollTop || 0; reconSnap(loc); reconModal(loc, 'keep');
+    const b = document.querySelector('#modal .m-body'); if(b) b.scrollTop = y; }
 }
 /* A Diff figure that does not fit its column moves onto its own line, spelled out (b457, Gita chose). */
 function rcDiffFit(cell){
@@ -26627,18 +26681,17 @@ async function deliverPickModal(id, bundle){
         <div class="hint" id="dvHave"></div></div>
       ${shipAskHTML('dv', shipCurs, {unknown: BN10_ON && !!ME})}
       <div class="err" id="modalErr"></div>
-      <div class="cash-sub">Or</div>
+      ${members.some(m=>isPrinted(m.bookId)) ? '' : `<div class="cash-sub">Or</div>
       <div class="opts">
-        <!-- b293 (Gita): another region is just another place in "Fulfilled from" above. -->
         <button class="opt" data-out="1"><b>Delivered from outside the system</b>
           <span>Sourced from beyond this system entirely. Nothing comes off a shelf, and the ${n>1?'sales':'sale'} still count${n>1?'':'s'}.</span></button>
-      </div>
+      </div>`}
     </div>
     <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
       <button class="btn btn-primary" id="dvGo">Deliver</button></div>`);
   const show = () => {
     const ok = !!src && covers(src);
-    $('#dvHave').textContent = !items.length ? 'No place has enough copies. Use "Delivered from outside the system" below.' : !src ? '' : ok ? (n>1 ? 'Has all ' + n + ' copies.' : invQty(src, x.bookId) + ' in stock here.') : 'Not enough copies here. Choose another place, or one of the ways below.';
+    $('#dvHave').textContent = !items.length ? 'No place has enough copies.' + (members.some(m=>isPrinted(m.bookId)) ? '' : ' Use "Delivered from outside the system" below.') : !src ? '' : ok ? (n>1 ? 'Has all ' + n + ' copies.' : invQty(src, x.bookId) + ' in stock here.') : 'Not enough copies here. Choose another place, or one of the ways below.';
     $('#dvGo').disabled = !ok;
   };
   comboBind('dvFrom', items, src, v=>{ src = v; $('#modalErr').textContent = ''; show(); });
@@ -26682,7 +26735,7 @@ async function deliverPickModal(id, bundle){
       .then(()=>toast('Delivered, with its shipping cost')).catch(e=>alert('Delivered, but the shipping cost was not saved: ' + e.message + '\nAdd it in Expenses.'));
   };
   $('#dvGo').addEventListener('click', ()=>send(true));
-  $('#modal').querySelector('[data-out]').addEventListener('click', ()=>send(false));
+  $('#modal').querySelector('[data-out]')?.addEventListener('click', ()=>send(false));
 }
 /* Every place holding these titles, anywhere: { loc: {name, kind, region,
    season, seasonId, regionId, qty:{bookId:n}} }, or null when the server
@@ -26737,13 +26790,13 @@ function deliverModal(id, bundle){
           <span>Sends them a request with the name, number and comments. They deliver it from their own stock;
             the sale stays here.</span>
         </button>`}
-        <button class="opt" data-src="outside">
+        ${members.some(m=>isPrinted(m.bookId)) ? '' : `<button class="opt" data-src="outside">
           <b>From outside the system</b>
           <span>Sourced from beyond this system entirely. Nothing comes off a shelf, and the
             ${members.length>1?'sales':'sale'} still count${members.length>1?'':'s'}.</span>
-        </button>
+        </button>`}
       </div>
-      ${usable.length?'':`<div class="hint">No shelf has enough to cover this yet — add stock, or record it as coming from outside.</div>`}
+      ${usable.length?'':`<div class="hint">No shelf has enough to cover this yet — add stock${members.some(m=>isPrinted(m.bookId)) ? '' : ', or record it as coming from outside'}.</div>`}
       <div class="err" id="modalErr"></div>
     </div>
     <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button></div>
@@ -29675,7 +29728,8 @@ function addStockMultiModal(o){
   };
   const srcName = loc => loc===(M.from||{}).loc ? placeLabel(M.from)
     : ((M.fctx && (M.fctx.here ? STATE.holders : M.fctx.st.holders) || []).find(h=>h.holderId===loc) || {}).name || 'A sub-warehouse';
-  const qAt = (loc, id) => M.fctx ? M.fctx.qty(loc, id) : 0;
+  // b569: from Reconcile, what can go is what was counted, extras too (the count is saved just before the books go).
+  const qAt = (loc, id) => o.cap && loc===o.fromLoc && Object.prototype.hasOwnProperty.call(o.cap, id) ? o.cap[id] : M.fctx ? M.fctx.qty(loc, id) : 0;
   const onShelf = id => srcLocs().reduce((n, l)=>n + qAt(l, id), 0);
   const lineSrc = l => l.src && srcLocs().includes(l.src) ? l.src
     : srcLocs().slice().sort((a, b)=>qAt(b, l.b) - qAt(a, l.b))[0] || (M.from||{}).loc;
@@ -30283,7 +30337,8 @@ function addStockMultiModal(o){
          second destination, it should go back to the original stock protocol."): one destination left is the single window,
          with where they come from and the place chosen carried over. */
       if(BN12_ON && M.dests.length===1){ const d = M.dests[0], loc = d.place ? d.place.loc : '';
-        if(XF){ const from = M.from ? M.from.loc : ''; closeModal(); setTimeout(()=>transferStockModal(Object.assign({}, from ? {fromLoc:from} : {}, loc ? {toLoc:loc} : {})), 0); }
+        if(XF){ const from = M.from ? M.from.loc : ''; closeModal(); setTimeout(()=>transferStockModal(Object.assign({}, from ? {fromLoc:from} : {}, loc ? {toLoc:loc} : {},
+          o.cap && from===o.fromLoc ? {fill:o.fill, cap:o.cap, fillWhy:o.fillWhy, back:o.back, beforeSend:o.beforeSend} : {})), 0); }   // b569: from Reconcile, still the count
         else { const src = (($('#mdSource')||{}).value || M.source || '').trim(); closeModal(); setTimeout(()=>addStockModal(Object.assign({source:src}, loc ? {loc} : {})), 0); }
         return; }
       render(); return; }
@@ -34412,6 +34467,13 @@ function shipmentsModal(){
    their shelves. Transfer sends it again in one step (reshipShipment). A batch partly arrived keeps the short Edit
    Details. LIVE. */
 const RESHIP_ON = true;
+/* b569: copies of a title that corrections have already put back, by shelf. */
+function shipPutBack(id, bid){
+  const o = {};
+  (STATE.stockMoves||[]).forEach(m=>{ if(m.kind==='TRANSFER' && m.fromLoc===id && m.bookId===bid && String(m.note||'').startsWith('Shipment contents corrected'))
+    o[m.toLoc] = (o[m.toLoc]||0) + (Number(m.qty)||0); });
+  return o;
+}
 function reshipBack(x){
   // Where its books came off: the moves into the batch, newest first, as the server puts them back.
   // b530 (Gita, 21 Dec 10:24 PM IST: "The origin should remain the same"): a batch from Global Level (or another season)
@@ -34422,7 +34484,10 @@ function reshipBack(x){
   const ids = new Set(Object.keys(x.manifest||{}).concat(moves.map(m=>m.bookId)));
   ids.forEach(b=>{
     let left = invQty(id, b);
-    moves.filter(m=>m.bookId===b).forEach(m=>{ if(left<=0) return; const take = Math.min(left, Math.max(0, Math.round(Number(m.qty)||0)));
+    const put = shipPutBack(id, b);   // b569: less what a correction already returned to that shelf
+    moves.filter(m=>m.bookId===b).forEach(m=>{ if(left<=0) return;
+      let q = Math.max(0, Math.round(Number(m.qty)||0)); const less = Math.min(q, put[m.fromLoc]||0); q -= less; put[m.fromLoc] -= less;
+      const take = Math.min(left, q);
       if(take){ (back[m.fromLoc] = back[m.fromLoc] || {})[b] = ((back[m.fromLoc]||{})[b]||0) + take; left -= take; } });
     if(left > 0 && wh) (back[wh] = back[wh] || {})[b] = ((back[wh]||{})[b]||0) + left;
   });
@@ -34594,19 +34659,23 @@ function shipCountModal(id){
       <button class="btn btn-primary" id="scGo">Save contents</button>
     </div>`, true);
 
+  // b569: the shelves this batch was sent from, by name.
+  const sentLocs = [...new Set((STATE.stockMoves||[]).filter(m=>m.kind==='TRANSFER' && m.toLoc===id && m.fromLoc).map(m=>m.fromLoc))].filter(l=>locName(l)!==l);
+  const sentFrom = x.fromRegion===OUTSIDE_ORIGIN ? (x.origin || 'the sender') : sentLocs.length ? sentLocs.map(locName).join(' and ') : ((from||{}).name || 'the sender');
   function recount(){
-    let moved=0;
+    let moved=0, more=0, less=0;
     [...document.querySelectorAll('#modal .sc-q')].forEach(i=>{
       const was=Number(i.dataset.was)||0;
       const now=i.value===''?was:Math.max(0,Math.round(Number(i.value)||0));
       const d=now-was;
+      if(d>0) more++; else if(d<0) less++;
       const cell=document.querySelector(`#modal .cl-diff[data-for="${i.dataset.book}"]`);
       if(cell){ cell.textContent = d===0?'✓':(d>0?'+'+d:String(d));
                 cell.className='cl-diff'+(d===0?' ok':' bad'); }
       if(d!==0) moved++;
     });
     $('#scSummary').innerHTML = moved
-      ? `<span class="cl-bad">${moved} title${moved===1?'':'s'} changed.</span> The difference returns to ${esc((from||{}).name||'the sender')}.`
+      ? `<span class="cl-bad">${moved} title${moved===1?'':'s'} changed.</span> ${more ? `Added copies leave ${esc(sentFrom)}. ` : ''}${less ? `Copies taken out return to ${esc(sentFrom)}.` : ''}`
       : `<span class="cl-ok">Nothing changed.</span>`;
   }
   onModal('input','count',e=>{ if(e.target.closest('.sc-q')) recount(); });
@@ -34648,13 +34717,12 @@ function shipCountModal(id){
     row.querySelector('.sc-q').focus(); recount();
   });
 
-  $('#scGo').addEventListener('click',()=>{
+  $('#scGo').addEventListener('click',async ()=>{
     const counts={};
     [...document.querySelectorAll('#modal .sc-q')].forEach(i=>{
       counts[i.dataset.book] = i.value===''?Number(i.dataset.was)||0
         : Math.max(0,Math.round(Number(i.value)||0));
     });
-    const backTo=(from||{}).whLoc;
     // New titles go into the catalogue first, saved in order just ahead of the contents.
     const newIds = fresh.filter(nb=>counts[nb.id] > 0).map(nb=>{
       const row = {id:nb.id, name:nb.name, cat:nb.cat, usd:0, pln:0, eur:0, partnerId:''};
@@ -34662,28 +34730,10 @@ function shipCountModal(id){
         st=>{ if(!(st.books||[]).some(b=>b.id===nb.id)) (st.books=st.books||[]).push(Object.assign({}, row)); }, null, {keepOpen:true, anySeason:true});
       return nb.id; });
     fresh.forEach(nb=>{ if(!(counts[nb.id] > 0)) delete counts[nb.id]; });
-    commit({action:'adjustShipment', shipId:id, counts, fresh:newIds, note:$('#scNote').value.trim()},
-      st=>{
-        Object.keys(counts).forEach(bid=>{
-          const cur=(st.inventory||[]).find(i=>i.location===id && i.bookId===bid);
-          const have=cur?cur.qty:0, want=counts[bid];
-          if(want===have) return;
-          invSet(st, id, bid, want);
-          if(newIds.includes(bid)){ const ship=(st.shipments||[]).find(v=>v.shipId===id);
-            if(ship){ ship.manifest = ship.manifest || {}; ship.manifest[bid] = want; } return; }
-          if(backTo && want<have){
-            // Back to the shelves they left, most recent first — as the server does.
-            let left = have-want;
-            const live = new Set(locsInRegion(x.fromRegion));
-            (st.stockMoves||[]).filter(m=>m.toLoc===id && m.bookId===bid && m.kind==='TRANSFER' && live.has(m.fromLoc))
-              .reverse().forEach(m=>{ const q=Math.min(left, Number(m.qty)||0); if(q>0){ invAdd(st, m.fromLoc, bid, q); left-=q; } });
-            if(left>0) invAdd(st, backTo, bid, left);
-          } else if(backTo) invAdd(st, backTo, bid, have-want);
-          const ship=(st.shipments||[]).find(v=>v.shipId===id);
-          if(ship && ship.manifest) ship.manifest[bid]=Math.max(0,(Number(ship.manifest[bid])||0)+(want-have));
-        });
-      }, 'Contents corrected');
-    setTimeout(shipmentsModal, 0);
+    /* b569: saved only once the server has it, so a shelf that has too few is said here and nothing moves. */
+    $('#modalErr').textContent = '';
+    if(await commitSync({action:'adjustShipment', shipId:id, counts, fresh:newIds, note:$('#scNote').value.trim()}, 'Contents corrected',
+      ()=>Object.keys(counts).every(b=>invQty(id,b)===counts[b]))) shipmentsModal();
   });
 }
 
@@ -36182,7 +36232,7 @@ function transferStockModal(opts){
      Destination 1, and Reconcile's counted books come along. */
   const xm = $('#xfMulti'); if(xm) xm.onclick = () => {
     const fv = fromPick.value, tv = toPick.value;
-    addStockMultiModal({xf:true, fromLoc:(fv && fv.loc) || opts.fromLoc || '', toLoc:(tv && tv.loc) || opts.toLoc || '', fill:opts.fill, cap:opts.cap, beforeSend:opts.beforeSend});
+    addStockMultiModal({xf:true, fromLoc:(fv && fv.loc) || opts.fromLoc || '', toLoc:(tv && tv.loc) || opts.toLoc || '', fill:opts.fill, cap:opts.cap, beforeSend:opts.beforeSend, fillWhy:opts.fillWhy, back:opts.back});
   };
   // b415: several cars, each to its own place, from the event you are at.
   const xl = $('#xfLoads'); if(xl) xl.onclick = () => { const here = CUR_LOC; closeModal(); loadsModal(here); };
@@ -36218,7 +36268,10 @@ function transferStockModal(opts){
       /* b468 (Gita, 18 Dec 21:59 IST): from Reconcile, the books not counted (left behind or missing) are as if they
          do not exist for this transfer: what is there to move is what was counted. */
       if(opts.cap && p && p.loc===opts.fromLoc && !c.capped){ const q0 = c.qty, cap = opts.cap;
-        c.qty = (loc, id) => { const n = q0.call(c, loc, id); return loc===opts.fromLoc && Object.prototype.hasOwnProperty.call(cap, id) ? Math.min(n, cap[id]) : n; };
+        c.qty = (loc, id) => { const n = q0.call(c, loc, id); return loc===opts.fromLoc && Object.prototype.hasOwnProperty.call(cap, id) ? cap[id] : n; };
+        /* b569 (Gita, 24 Dec: "If the events says there are 2 Sri Radhas, but my physical inventory count says there are three, I
+           should be able to transfer 3 even though "current" only says 2."): how many of the counted are above the records. */
+        c.over = (loc, id) => loc===opts.fromLoc && Object.prototype.hasOwnProperty.call(cap, id) ? Math.max(0, cap[id] - q0.call(c, loc, id)) : 0;
         c.capped = true; }
       if(opts.edit && !c.reship){ const q1 = c.qty, bk = opts.back || {};
         c.qty = (loc, id) => q1.call(c, loc, id) + ((bk[loc]||{})[id]||0); c.reship = true; }
@@ -36800,10 +36853,11 @@ function transferStockModal(opts){
         <div><span class="tl">Adventures</span><b id="footAotm">0</b></div>
         <div class="all"><span class="tl">Moving</span><b id="footValue">0</b></div>
       </div>`;
+      const xtra = (loc, id) => fromCtx.over ? fromCtx.over(loc, id) : 0;   // b569
       const line = (b, s, have, last) => `<div class="bulk-row ${catOfBook(b)}">
-          <div class="bn">${bookTitleHTML(b)}</div>
-          <div class="num">${have}</div>
-          <div>${inp(b, `data-src="${esc(s.loc)}" data-k="m:${esc(s.loc)}:${esc(b.id)}" max="${have}" data-maxmsg="Only ${have} there"`)}</div>
+          <div class="bn">${bookTitleHTML(b)}${xtra(s.loc, b.id) ? `<div class="xf-more" data-more="${esc(b.id)}" hidden></div>` : ''}</div>
+          <div class="num">${have - xtra(s.loc, b.id)}</div>
+          <div>${inp(b, `data-src="${esc(s.loc)}" data-k="m:${esc(s.loc)}:${esc(b.id)}" max="${have}" data-maxmsg="${xtra(s.loc, b.id) ? 'Only ' + have + ' counted' : 'Only ' + have + ' there'}"`)}</div>
           ${last}</div>`;
       const head = '<div class="bulk-head"><span>Title and language</span><span>Current</span><span>Transfer</span><span>Updated</span></div>';
       if(!multiSrc){
@@ -36883,7 +36937,10 @@ function transferStockModal(opts){
       const id = cell.dataset.left;
       const moved = [...document.querySelectorAll(`#xfBody .xf-in[data-book="${id}"]`)].reduce((t,i)=>t+val(i),0);
       const left = Number(cell.dataset.total) - moved;
-      cell.textContent = left; cell.classList.toggle('zero', left<0);
+      // b569: counted above the records: Updated goes from Current, never below 0, and one line says how many more.
+      const more = fromCtx.over && fromPick.value ? fromCtx.over(fromPick.value.loc, id) : 0, m = document.querySelector(`#xfBody [data-more="${CSS.escape(id)}"]`);
+      cell.textContent = more && left >= 0 ? Math.max(0, left - more) : left; cell.classList.toggle('zero', left<0);
+      if(m){ const n = Math.min(more, moved - (Number(cell.dataset.total) - more)); m.hidden = !(n > 0); m.textContent = n > 0 ? n + ' more than the app has' : ''; }
       if(left<0) over = true;
       // A single shelf can be over-drawn too, when several shelves feed one row.
       document.querySelectorAll(`#xfBody .xf-in[data-book="${id}"][data-src]`).forEach(i=>{
@@ -36934,7 +36991,7 @@ function transferStockModal(opts){
     document.querySelectorAll('#xfBody [data-left]').forEach(c=>{
       const t = fromCtx.qty(src.loc, c.dataset.left);
       c.dataset.total = t;
-      const n = c.parentNode.querySelector('.num'); if(n) n.textContent = t;
+      const n = c.parentNode.querySelector('.num'); if(n) n.textContent = t - (fromCtx.over ? fromCtx.over(src.loc, c.dataset.left) : 0);
     });
     recalc();
   }
@@ -39014,6 +39071,7 @@ document.addEventListener('click',e=>{
   if(a==='closecount'){ reconModal(CUR_LOC); return; }
   if(a==='reconcile'){ reconModal(CUR_LOC); return; }
   if(a==='salesready'){ salesReadyGo(CUR_LOC); return; }
+  if(a==='rcextra'){ reconExtraDel(t.dataset.id); return; }   // b569
   if(a==='addnewplace'){ addNewPlaceModal(t.dataset.then); return; }
   if(a==='transfer' || a==='externaltransfer'){ transferStockModal(); return; }
   // A closed place is read-only: refuse before anything is attempted, so the
