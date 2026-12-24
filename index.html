@@ -34465,6 +34465,13 @@ function shipmentsModal(){
    their shelves. Transfer sends it again in one step (reshipShipment). A batch partly arrived keeps the short Edit
    Details. LIVE. */
 const RESHIP_ON = true;
+/* b569: copies of a title that corrections have already put back, by shelf. */
+function shipPutBack(id, bid){
+  const o = {};
+  (STATE.stockMoves||[]).forEach(m=>{ if(m.kind==='TRANSFER' && m.fromLoc===id && m.bookId===bid && String(m.note||'').startsWith('Shipment contents corrected'))
+    o[m.toLoc] = (o[m.toLoc]||0) + (Number(m.qty)||0); });
+  return o;
+}
 function reshipBack(x){
   // Where its books came off: the moves into the batch, newest first, as the server puts them back.
   // b530 (Gita, 21 Dec 10:24 PM IST: "The origin should remain the same"): a batch from Global Level (or another season)
@@ -34475,7 +34482,10 @@ function reshipBack(x){
   const ids = new Set(Object.keys(x.manifest||{}).concat(moves.map(m=>m.bookId)));
   ids.forEach(b=>{
     let left = invQty(id, b);
-    moves.filter(m=>m.bookId===b).forEach(m=>{ if(left<=0) return; const take = Math.min(left, Math.max(0, Math.round(Number(m.qty)||0)));
+    const put = shipPutBack(id, b);   // b569: less what a correction already returned to that shelf
+    moves.filter(m=>m.bookId===b).forEach(m=>{ if(left<=0) return;
+      let q = Math.max(0, Math.round(Number(m.qty)||0)); const less = Math.min(q, put[m.fromLoc]||0); q -= less; put[m.fromLoc] -= less;
+      const take = Math.min(left, q);
       if(take){ (back[m.fromLoc] = back[m.fromLoc] || {})[b] = ((back[m.fromLoc]||{})[b]||0) + take; left -= take; } });
     if(left > 0 && wh) (back[wh] = back[wh] || {})[b] = ((back[wh]||{})[b]||0) + left;
   });
@@ -34647,19 +34657,23 @@ function shipCountModal(id){
       <button class="btn btn-primary" id="scGo">Save contents</button>
     </div>`, true);
 
+  // b569: the shelves this batch was sent from, by name.
+  const sentLocs = [...new Set((STATE.stockMoves||[]).filter(m=>m.kind==='TRANSFER' && m.toLoc===id && m.fromLoc).map(m=>m.fromLoc))].filter(l=>locName(l)!==l);
+  const sentFrom = x.fromRegion===OUTSIDE_ORIGIN ? (x.origin || 'the sender') : sentLocs.length ? sentLocs.map(locName).join(' and ') : ((from||{}).name || 'the sender');
   function recount(){
-    let moved=0;
+    let moved=0, more=0, less=0;
     [...document.querySelectorAll('#modal .sc-q')].forEach(i=>{
       const was=Number(i.dataset.was)||0;
       const now=i.value===''?was:Math.max(0,Math.round(Number(i.value)||0));
       const d=now-was;
+      if(d>0) more++; else if(d<0) less++;
       const cell=document.querySelector(`#modal .cl-diff[data-for="${i.dataset.book}"]`);
       if(cell){ cell.textContent = d===0?'✓':(d>0?'+'+d:String(d));
                 cell.className='cl-diff'+(d===0?' ok':' bad'); }
       if(d!==0) moved++;
     });
     $('#scSummary').innerHTML = moved
-      ? `<span class="cl-bad">${moved} title${moved===1?'':'s'} changed.</span> The difference returns to ${esc((from||{}).name||'the sender')}.`
+      ? `<span class="cl-bad">${moved} title${moved===1?'':'s'} changed.</span> ${more ? `Added copies leave ${esc(sentFrom)}. ` : ''}${less ? `Copies taken out return to ${esc(sentFrom)}.` : ''}`
       : `<span class="cl-ok">Nothing changed.</span>`;
   }
   onModal('input','count',e=>{ if(e.target.closest('.sc-q')) recount(); });
@@ -34701,13 +34715,12 @@ function shipCountModal(id){
     row.querySelector('.sc-q').focus(); recount();
   });
 
-  $('#scGo').addEventListener('click',()=>{
+  $('#scGo').addEventListener('click',async ()=>{
     const counts={};
     [...document.querySelectorAll('#modal .sc-q')].forEach(i=>{
       counts[i.dataset.book] = i.value===''?Number(i.dataset.was)||0
         : Math.max(0,Math.round(Number(i.value)||0));
     });
-    const backTo=(from||{}).whLoc;
     // New titles go into the catalogue first, saved in order just ahead of the contents.
     const newIds = fresh.filter(nb=>counts[nb.id] > 0).map(nb=>{
       const row = {id:nb.id, name:nb.name, cat:nb.cat, usd:0, pln:0, eur:0, partnerId:''};
@@ -34715,28 +34728,10 @@ function shipCountModal(id){
         st=>{ if(!(st.books||[]).some(b=>b.id===nb.id)) (st.books=st.books||[]).push(Object.assign({}, row)); }, null, {keepOpen:true, anySeason:true});
       return nb.id; });
     fresh.forEach(nb=>{ if(!(counts[nb.id] > 0)) delete counts[nb.id]; });
-    commit({action:'adjustShipment', shipId:id, counts, fresh:newIds, note:$('#scNote').value.trim()},
-      st=>{
-        Object.keys(counts).forEach(bid=>{
-          const cur=(st.inventory||[]).find(i=>i.location===id && i.bookId===bid);
-          const have=cur?cur.qty:0, want=counts[bid];
-          if(want===have) return;
-          invSet(st, id, bid, want);
-          if(newIds.includes(bid)){ const ship=(st.shipments||[]).find(v=>v.shipId===id);
-            if(ship){ ship.manifest = ship.manifest || {}; ship.manifest[bid] = want; } return; }
-          if(backTo && want<have){
-            // Back to the shelves they left, most recent first — as the server does.
-            let left = have-want;
-            const live = new Set(locsInRegion(x.fromRegion));
-            (st.stockMoves||[]).filter(m=>m.toLoc===id && m.bookId===bid && m.kind==='TRANSFER' && live.has(m.fromLoc))
-              .reverse().forEach(m=>{ const q=Math.min(left, Number(m.qty)||0); if(q>0){ invAdd(st, m.fromLoc, bid, q); left-=q; } });
-            if(left>0) invAdd(st, backTo, bid, left);
-          } else if(backTo) invAdd(st, backTo, bid, have-want);
-          const ship=(st.shipments||[]).find(v=>v.shipId===id);
-          if(ship && ship.manifest) ship.manifest[bid]=Math.max(0,(Number(ship.manifest[bid])||0)+(want-have));
-        });
-      }, 'Contents corrected');
-    setTimeout(shipmentsModal, 0);
+    /* b569: saved only once the server has it, so a shelf that has too few is said here and nothing moves. */
+    $('#modalErr').textContent = '';
+    if(await commitSync({action:'adjustShipment', shipId:id, counts, fresh:newIds, note:$('#scNote').value.trim()}, 'Contents corrected',
+      ()=>Object.keys(counts).every(b=>invQty(id,b)===counts[b]))) shipmentsModal();
   });
 }
 

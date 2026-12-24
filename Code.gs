@@ -3386,17 +3386,12 @@ function shipFromName_(s) {
    unwound first; anything not traceable, or whose shelf is gone, goes to
    `fallback`. Returns [{loc, qty}]. */
 function shipReturnPlan_(shipId, fromRegion, bookId, qty, fallback) {
-  var live = {};
-  if (fromRegion) locsInRegion_(fromRegion).forEach(function (l) { live[l] = 1; });
-  var sent = objectsOf_('_stockmoves').filter(function (m) {
-    return String(m.toLoc) === String(shipId) && String(m.bookId) === String(bookId) &&
-           String(m.kind) === 'TRANSFER' && m.fromLoc && live[String(m.fromLoc)];
-  });
+  var sent = shipSent_(shipId, fromRegion).filter(function (m) { return m.bookId === String(bookId); });
   var plan = [], left = qty;
-  for (var i = sent.length - 1; i >= 0 && left > 0; i--) {
-    var take = Math.min(left, Math.max(0, Math.round(Number(sent[i].qty) || 0)));
+  for (var i = 0; i < sent.length && left > 0; i++) {
+    var take = Math.min(left, sent[i].qty);
     if (!take) continue;
-    var loc = String(sent[i].fromLoc);
+    var loc = sent[i].loc;
     var hit = plan.filter(function (x) { return x.loc === loc; })[0];
     if (hit) hit.qty += take; else plan.push({ loc: loc, qty: take });
     left -= take;
@@ -3405,6 +3400,39 @@ function shipReturnPlan_(shipId, fromRegion, bookId, qty, fallback) {
     var fb = plan.filter(function (x) { return x.loc === fallback; })[0];
     if (fb) fb.qty += left; else plan.push({ loc: fallback, qty: left });
   }
+  return plan;
+}
+/* b569: what each shelf sent into a batch, newest first, less what a correction has already put back there. */
+var SHIP_FIX_NOTE_ = 'Shipment contents corrected';
+function shipSent_(shipId, fromRegion) {
+  var live = {}, back = {}, out = [];
+  if (fromRegion) locsInRegion_(fromRegion).forEach(function (l) { live[l] = 1; });
+  objectsOf_('_stockmoves').forEach(function (m) {
+    if (String(m.kind) !== 'TRANSFER') return;
+    var q = Math.max(0, Math.round(Number(m.qty) || 0)), b = String(m.bookId);
+    if (String(m.toLoc) === String(shipId) && m.fromLoc && live[String(m.fromLoc)]) out.unshift({ loc: String(m.fromLoc), bookId: b, qty: q });
+    else if (String(m.fromLoc) === String(shipId) && String(m.note || '').indexOf(SHIP_FIX_NOTE_) === 0) back[m.toLoc + '||' + b] = (back[m.toLoc + '||' + b] || 0) + q;
+  });
+  out.forEach(function (x) {
+    var k = x.loc + '||' + x.bookId, less = Math.min(x.qty, back[k] || 0);
+    if (less) { x.qty -= less; back[k] -= less; }
+  });
+  return out;
+}
+/* b569 (Gita, 24 Dec: "This can't happen again. Seasons has to be very precisely transferred."): copies added to a
+   batch leave the shelf the batch was sent from (this title's own shelf first), never one that has none. It used to
+   be the region's warehouse whatever it held, which made 2 Seasons that never existed. */
+function shipTakePlan_(shipId, fromRegion, bookId, qty, fallback, map) {
+  var sent = shipSent_(shipId, fromRegion), locs = [];
+  sent.filter(function (m) { return m.bookId === String(bookId); }).concat(sent).forEach(function (m) { if (locs.indexOf(m.loc) < 0) locs.push(m.loc); });
+  if (!locs.length) locs.push(fallback);
+  var plan = [], left = qty;
+  locs.forEach(function (l) {
+    var take = Math.min(left, getQty_(map, l, bookId));
+    if (take > 0) { plan.push({ loc: l, qty: take }); left -= take; }
+  });
+  if (left > 0) throw new Error('Only ' + (qty - left) + ' × ' + bookName_(bookId) + ' at ' + locs.map(locLabel_).join(' and ') +
+    ', where this batch was sent from — you asked to add ' + qty + '. Nothing was changed.');
   return plan;
 }
 
@@ -3423,6 +3451,12 @@ function doAdjustShipment(p) {
   // the batch, so nothing is taken from the sender for them.
   var fresh = (p.fresh || []).map(String);
   var changes = [];
+  // b569: every title is checked before any is changed.
+  var takes = {};
+  Object.keys(counts).forEach(function (bookId) {
+    var more = Math.round(Number(counts[bookId])) - getQty_(map, id, bookId);
+    if (backTo && bookById_(bookId) && more > 0 && fresh.indexOf(bookId) < 0) takes[bookId] = shipTakePlan_(id, ship.fromRegion, bookId, more, backTo, map);
+  });
   Object.keys(counts).forEach(function (bookId) {
     if (!bookById_(bookId)) return;
     var want = Math.max(0, Math.round(Number(counts[bookId])));
@@ -3445,17 +3479,21 @@ function doAdjustShipment(p) {
         var rB = getQty_(map, r.loc, bookId);
         addQty_(map, r.loc, bookId, r.qty);
         stockMoveAppend_({ kind: 'TRANSFER', fromLoc: id, toLoc: r.loc, bookId: bookId, qty: r.qty,
-          note: 'Shipment contents corrected' + (p.note ? ' — ' + p.note : ''),
+          note: SHIP_FIX_NOTE_ + (p.note ? ' — ' + p.note : ''),
           toBefore: rB, toAfter: rB + r.qty });
         markDirty_(r.loc);
       });
     } else if (backTo) {
-      var bB = getQty_(map, backTo, bookId);
-      addQty_(map, backTo, bookId, -delta);
-      stockMoveAppend_({ kind: 'TRANSFER', fromLoc: backTo, toLoc: id,
-        bookId: bookId, qty: Math.abs(delta),
-        note: 'Shipment contents corrected' + (p.note ? ' — ' + p.note : ''),
-        toBefore: have, toAfter: want });
+      var inB = have;
+      takes[bookId].forEach(function (r) {
+        var fB = getQty_(map, r.loc, bookId);
+        addQty_(map, r.loc, bookId, -r.qty);
+        stockMoveAppend_({ kind: 'TRANSFER', fromLoc: r.loc, toLoc: id, bookId: bookId, qty: r.qty,
+          note: SHIP_FIX_NOTE_ + (p.note ? ' — ' + p.note : ''),
+          fromBefore: fB, fromAfter: fB - r.qty, toBefore: inB, toAfter: inB + r.qty });
+        inB += r.qty;
+        markDirty_(r.loc);
+      });
     } else {
       stockMoveAppend_({ kind: 'ADJUST', toLoc: id, bookId: bookId, qty: delta,
         note: 'Shipment contents corrected' + (p.note ? ' — ' + p.note : ''),
@@ -9444,10 +9482,10 @@ function doTransferExternal(p) {
     if (!b) return;
     var qty = Math.max(0, Math.round(Number(it.qty) || 0));
     if (!qty) return;
-    if (dir === 'out') {
-      var have = getQty_(map, hereWh, b.id);
+    if (dir === 'out' || target) {   // b569: books received from another region's warehouse must be there too
+      var src = dir === 'out' ? hereWh : target.whLoc, have = getQty_(map, src, b.id);
       if (have < qty) {
-        throw new Error('Only ' + have + ' × ' + b.name + ' at ' + locLabel_(hereWh) +
+        throw new Error('Only ' + have + ' × ' + b.name + ' at ' + locLabel_(src) +
           ' — you asked to send ' + qty + '. Nothing was sent.');
       }
     }
