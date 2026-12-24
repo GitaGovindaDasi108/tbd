@@ -423,6 +423,7 @@ tr.cbr-sub td{color:var(--muted)}
 .upi-addh input{width:100px;border:1px solid var(--line-d);border-radius:6px;padding:4px 6px;font-size:12.5px}
 .rc-files{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 .rc-sub{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:12px 0 2px}
+.xf-more{font-size:11px;font-weight:600;color:var(--clay);margin-top:2px}
 .rc-back{display:block;margin:0 0 6px;font-size:13px}
 .rc-places{display:flex;flex-direction:column;gap:2px;margin:4px 0 8px}
 .rc-place{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;font-size:13px}
@@ -7065,7 +7066,7 @@ const NOTE_KINDS = {
   pay:['💰','Payments owed'], pre:['📘','Pre-orders to deliver'], change:['🪙','Change we owe'], count:['🔢','Counts to look into'],
   transit:['🚚','Books in transit'], cash:['💵','Cash handed to you'],
   receive:['📥','Books for you to receive'], support:['🛟','Call for help'],        // b455
-  inst:['📅','Installments to collect'], cashflag:['⚠️','Cash that does not match'], ready:['✅','Ready for the sales team'],                   // b460
+  inst:['📅','Installments to collect'], cashflag:['⚠️','Cash that does not match'], extrasale:['🧮','Possible logging errors'], ready:['✅','Ready for the sales team'],                   // b460
   lowcrit:['🔴','Critical low stock'], lowrev:['🟠','Review stock'],                  // b459
   permnew:['🔐','Permissions to set'],                                                  // b475
   autoclosed:['🔒','Closed by itself']                                                 // b499 (practice)
@@ -7242,6 +7243,7 @@ function noteTodoHTML(list, fresh){
         ${n.kind==='receive' ? `${(n.lines||[]).map(l=>`<div class="nt-meta">${esc(l)}</div>`).join('')}<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="ntrecv" data-key="${esc(n.key)}">Counted: Mark Received</button></div>` : ''}
         ${n.kind==='pexp' && pendExps().some(y=>y.id===n.id) ? `<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="pexadd" data-id="${esc(n.id)}">Add cost</button></div>` : ''}
         ${n.kind==='autoclosed' ? `<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="ntacl" data-ans="ok" data-key="${esc(n.key)}">Approve</button> <button type="button" class="btn btn-ghost btn-xs" data-act="ntacl" data-ans="reopen" data-key="${esc(n.key)}">Re-open</button></div>` : ''}
+        ${n.kind==='extrasale' && reconExtraHere(n.id) ? `<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="rcextra" data-id="${esc(n.id)}">Delete extra sale</button></div>` : ''}
         ${n.kind==='inst' || n.kind==='cashflag' ? `${(n.lines||[]).map(l=>`<div class="nt-meta">${esc(l)}</div>`).join('')}${n.phone ? `<div class="nt-acts"><a class="btn btn-ghost btn-xs" href="${esc(waUrl(n.phone))}" target="_blank" rel="noopener">💬 WhatsApp them</a></div>` : ''}` : ''}${n.group==='alert' ? ` <button type="button" class="btn btn-ghost btn-xs nt-lowoff" data-lowoff="${esc(n.id)}" data-lv="${esc(n.level||'')}" title="Stop alerts for this title (for you only)">Dismiss</button>` : ''}</div>`).join('')}</div>
     </details>`;
   }).join('');
@@ -17416,11 +17418,13 @@ function reconSaveAll(loc, counts, keep){
     const ids = {}; Object.keys(counts).forEach(b=>{ ids[b] = reconNewId(); });
     const dest = loc, note = String(d.ccNote||'').trim();
     commit(Object.assign({action:'closeCount', location:loc, dest, counts, ids, note}, keep ? {keep:true} : {}), st=>{
-      st.recon = (st.recon||[]).filter(r=>!(r.location===loc && r.kind==='book' && r.status!=='done'));
+      // b569: the server's own sums (doCloseCount): extras of an earlier count are on the shelf already.
+      const was = {}; (st.recon||[]).forEach(r=>{ if(r.location===loc && r.kind==='book' && r.status!=='done' && r.counted > r.expected) was[r.bookId] = (was[r.bookId]||0) + r.counted - r.expected; });
+      st.recon = (st.recon||[]).filter(r=>!(r.location===loc && r.kind==='book' && r.status!=='done' && (counts[r.bookId]!==undefined || !(r.counted > r.expected))));
       st.recon.push({id:'tmpRc'+Date.now(), ts:when, location:loc, kind:'count', status:'done', by, dest, counted:0, expected:0});
-      Object.keys(counts).forEach(bk=>{ const exp = invQty(loc, bk), got = counts[bk];
-        if(got!==exp) st.recon.push({id:ids[bk], ts:when, location:loc, kind:'book', bookId:bk, expected:exp, counted:got, status:'open', by, dest});
-        if(got > exp) invSet(st, loc, bk, got); });
+      Object.keys(counts).forEach(bk=>{ const at = ((st.inventory||[]).find(x=>x.location===loc && x.bookId===bk)||{}).qty||0, exp = at - (was[bk]||0), got = counts[bk];
+        if(got!==exp) st.recon.push({id:ids[bk], ts:when, location:loc, kind:'book', bookId:bk, expected:Math.max(0, exp), counted:got + Math.max(0, -exp), status:'open', by, dest});
+        const put = got > exp ? got : Math.max(0, exp); if(put!==at) invSet(st, loc, bk, put); });
     }, null, {keepOpen:true, onDone:()=>{}});
   }
   const pk = Object.keys(d.pay||{});
@@ -17468,7 +17472,7 @@ function reconFinishWire(loc){
   if(ret) ret.addEventListener('click', ()=>toTransfer((currentRegion()||{}).whLoc || ''));
   if(sv) sv.addEventListener('click', ()=>{
     const counts = reconCounts(); if(counts===null) return;
-    reconSnap(loc); reconSaveAll(loc, counts, false); RD = null;
+    reconSnap(loc); reconSaveAll(loc, counts, true); RD = null;   // b569: the books stay here (without this the server refused an event's count)
     closeModal(); toast('Reconcile saved');
   });
 }
@@ -17747,6 +17751,8 @@ function reconModal(loc, mode){
       ${r.files ? `<div class="rc-files">${String(r.files).split(/\s+/).filter(Boolean).map(id=>{ nfMeta(id);
         return r.kind==='pay' && seesMoney ? fileDelChip(id, `data-rcfdel="${esc(r.id)}" data-file="${esc(id)}"`) : nfChip(id, false); }).join('')}</div>` : ''}
       ${statusTxt(r)}
+      ${r.kind==='book' && r.status!=='done' && g > 0 ? `<div class="rc-hsub">${esc(reconExtraText(r))}
+        ${mayExtraDel(loc) ? `<button type="button" class="btn btn-xs btn-ghost" data-act="rcextra" data-id="${esc(r.id)}">Delete extra sale</button>` : ''}</div>` : ''}
     </div>`;
   };
   /* b470 (Gita 19 Dec): "Reconcile should only fire for the exact place where it's clicked" — at a region,
@@ -17896,6 +17902,44 @@ function reconModal(loc, mode){
     const k = box.dataset.upi.split('|').slice(1).join('|'); redraw(totalInto(k));
   });
   }
+}
+/* ---- An extra sale (b569, Gita, 24 Dec 9:36 AM IST) ----
+   More books counted than the records hold means a sale was logged that never happened. The person in charge of
+   reconciling (or a lead above) picks it here: it goes, with its payment, and no book is put on the shelf, because
+   the count has put it there already. The ordinary Delete in the Sales Log is as it was. */
+const reconExtraHere = id => STATE && (STATE.recon||[]).find(r=>r.id===id && r.kind==='book' && r.status!=='done' && r.counted > r.expected) || null;
+function reconExtraText(r){ const n = r.counted - r.expected;
+  return `Possible logging error for ${(bookById(r.bookId)||{name:'this title'}).name}. Please investigate if ${n===1 ? 'one entry needs' : n + ' entries need'} to be deleted.`; }
+function mayExtraDel(loc){
+  if(!STATE || reconBooksOnly()) return false;
+  return reconIsOwner(loc) || isAdmin() || STATE.role==='coordinator' || (!!STATE.eventLead && !reconOwner(loc));
+}
+async function reconExtraDel(id){
+  const r = reconExtraHere(id); if(!r){ toast('That extra sale is already settled.'); return; }
+  const loc = r.location, nm = (bookById(r.bookId)||{name:'this title'}).name;
+  const plain = h => { const d = document.createElement('div'); d.innerHTML = h; return d.textContent.replace(/\s+/g, ' ').trim(); };
+  const list = (STATE.sales||[]).filter(s=>s.bookId===r.bookId && restoreLocOf(s)===loc).sort((a, b)=>new Date(b.ts) - new Date(a.ts));
+  const label = s => [new Date(s.ts).toLocaleString(LOCALE, {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}), s.name || 'No name', s.soldBy ? 'sold by ' + s.soldBy : '',
+    s.pending ? 'Pending' : plain(amountLabel(s)), s.bundle ? 'part of a multi-book sale' : ''].filter(Boolean).join(' · ');
+  const pick = await askPick('Delete Extra Sale', list.map(s=>({value:s.saleId, label:label(s)})).concat([{value:'none', label:'None of these', add:true}]),
+    'Which sale of ' + nm + ' at ' + locName(loc) + ' did not happen?');
+  if(!pick) return;
+  const sale = pick==='none' ? null : list.find(s=>s.saleId===pick);
+  if(!await askSure(sale ? 'Delete this sale of ' + nm + ' and its payment? No book goes back on the shelf.\n' + label(sale)
+    : 'No sale of ' + nm + ' is wrong? The note goes, and the counted books stay.', sale ? 'Delete' : 'Yes')) return;
+  const inRc = !!document.querySelector('#modal .rc-steps'), when = new Date().toISOString(), by = myName() || meLabel();
+  commit({action:'reconExtraDel', location:loc, id, saleId: sale ? sale.saleId : ''}, st=>{
+    const x = (st.recon||[]).find(y=>y.id===id); if(!x || x.status==='done') return;
+    if(sale){ const i = (st.sales||[]).findIndex(y=>y.saleId===sale.saleId), v = st.sales[i];
+      if(v && v.bundle && (Number(v.dueamt) > 0 || Number(v.changeamt) > 0)){ const nx = st.sales.find(y=>y.bundle===v.bundle && y.saleId!==v.saleId && y.type!=='DONATION');
+        if(nx) Object.assign(nx, {dueamt:v.dueamt, duecur:v.duecur, changeamt:v.changeamt, changecur:v.changecur}); }
+      if(i >= 0) st.sales.splice(i, 1); x.expected += 1; }
+    if(!sale || x.expected >= x.counted) Object.assign(x, {status:'done', answer: sale ? 'Extra sale deleted' : 'No extra sale found', answeredBy:by, answeredAt:when});
+  }, sale ? 'Extra sale deleted' : 'Settled', {keepOpen:true, onDone:()=>{}});
+  if(!reconExtraHere(id)) NOTES.items = NOTES.items.filter(n=>n.key!=='xsl:' + id);
+  bellDraw(); if($('#ntBody')) bellBodyDraw();
+  if(inRc){ const y = (document.querySelector('#modal .m-body')||{}).scrollTop || 0; reconSnap(loc); reconModal(loc, 'keep');
+    const b = document.querySelector('#modal .m-body'); if(b) b.scrollTop = y; }
 }
 /* A Diff figure that does not fit its column moves onto its own line, spelled out (b457, Gita chose). */
 function rcDiffFit(cell){
@@ -29682,7 +29726,8 @@ function addStockMultiModal(o){
   };
   const srcName = loc => loc===(M.from||{}).loc ? placeLabel(M.from)
     : ((M.fctx && (M.fctx.here ? STATE.holders : M.fctx.st.holders) || []).find(h=>h.holderId===loc) || {}).name || 'A sub-warehouse';
-  const qAt = (loc, id) => M.fctx ? M.fctx.qty(loc, id) : 0;
+  // b569: from Reconcile, what can go is what was counted, extras too (the count is saved just before the books go).
+  const qAt = (loc, id) => o.cap && loc===o.fromLoc && Object.prototype.hasOwnProperty.call(o.cap, id) ? o.cap[id] : M.fctx ? M.fctx.qty(loc, id) : 0;
   const onShelf = id => srcLocs().reduce((n, l)=>n + qAt(l, id), 0);
   const lineSrc = l => l.src && srcLocs().includes(l.src) ? l.src
     : srcLocs().slice().sort((a, b)=>qAt(b, l.b) - qAt(a, l.b))[0] || (M.from||{}).loc;
@@ -30290,7 +30335,8 @@ function addStockMultiModal(o){
          second destination, it should go back to the original stock protocol."): one destination left is the single window,
          with where they come from and the place chosen carried over. */
       if(BN12_ON && M.dests.length===1){ const d = M.dests[0], loc = d.place ? d.place.loc : '';
-        if(XF){ const from = M.from ? M.from.loc : ''; closeModal(); setTimeout(()=>transferStockModal(Object.assign({}, from ? {fromLoc:from} : {}, loc ? {toLoc:loc} : {})), 0); }
+        if(XF){ const from = M.from ? M.from.loc : ''; closeModal(); setTimeout(()=>transferStockModal(Object.assign({}, from ? {fromLoc:from} : {}, loc ? {toLoc:loc} : {},
+          o.cap && from===o.fromLoc ? {fill:o.fill, cap:o.cap, fillWhy:o.fillWhy, back:o.back, beforeSend:o.beforeSend} : {})), 0); }   // b569: from Reconcile, still the count
         else { const src = (($('#mdSource')||{}).value || M.source || '').trim(); closeModal(); setTimeout(()=>addStockModal(Object.assign({source:src}, loc ? {loc} : {})), 0); }
         return; }
       render(); return; }
@@ -36189,7 +36235,7 @@ function transferStockModal(opts){
      Destination 1, and Reconcile's counted books come along. */
   const xm = $('#xfMulti'); if(xm) xm.onclick = () => {
     const fv = fromPick.value, tv = toPick.value;
-    addStockMultiModal({xf:true, fromLoc:(fv && fv.loc) || opts.fromLoc || '', toLoc:(tv && tv.loc) || opts.toLoc || '', fill:opts.fill, cap:opts.cap, beforeSend:opts.beforeSend});
+    addStockMultiModal({xf:true, fromLoc:(fv && fv.loc) || opts.fromLoc || '', toLoc:(tv && tv.loc) || opts.toLoc || '', fill:opts.fill, cap:opts.cap, beforeSend:opts.beforeSend, fillWhy:opts.fillWhy, back:opts.back});
   };
   // b415: several cars, each to its own place, from the event you are at.
   const xl = $('#xfLoads'); if(xl) xl.onclick = () => { const here = CUR_LOC; closeModal(); loadsModal(here); };
@@ -36225,7 +36271,10 @@ function transferStockModal(opts){
       /* b468 (Gita, 18 Dec 21:59 IST): from Reconcile, the books not counted (left behind or missing) are as if they
          do not exist for this transfer: what is there to move is what was counted. */
       if(opts.cap && p && p.loc===opts.fromLoc && !c.capped){ const q0 = c.qty, cap = opts.cap;
-        c.qty = (loc, id) => { const n = q0.call(c, loc, id); return loc===opts.fromLoc && Object.prototype.hasOwnProperty.call(cap, id) ? Math.min(n, cap[id]) : n; };
+        c.qty = (loc, id) => { const n = q0.call(c, loc, id); return loc===opts.fromLoc && Object.prototype.hasOwnProperty.call(cap, id) ? cap[id] : n; };
+        /* b569 (Gita, 24 Dec: "If the events says there are 2 Sri Radhas, but my physical inventory count says there are three, I
+           should be able to transfer 3 even though "current" only says 2."): how many of the counted are above the records. */
+        c.over = (loc, id) => loc===opts.fromLoc && Object.prototype.hasOwnProperty.call(cap, id) ? Math.max(0, cap[id] - q0.call(c, loc, id)) : 0;
         c.capped = true; }
       if(opts.edit && !c.reship){ const q1 = c.qty, bk = opts.back || {};
         c.qty = (loc, id) => q1.call(c, loc, id) + ((bk[loc]||{})[id]||0); c.reship = true; }
@@ -36807,10 +36856,11 @@ function transferStockModal(opts){
         <div><span class="tl">Adventures</span><b id="footAotm">0</b></div>
         <div class="all"><span class="tl">Moving</span><b id="footValue">0</b></div>
       </div>`;
+      const xtra = (loc, id) => fromCtx.over ? fromCtx.over(loc, id) : 0;   // b569
       const line = (b, s, have, last) => `<div class="bulk-row ${catOfBook(b)}">
-          <div class="bn">${bookTitleHTML(b)}</div>
-          <div class="num">${have}</div>
-          <div>${inp(b, `data-src="${esc(s.loc)}" data-k="m:${esc(s.loc)}:${esc(b.id)}" max="${have}" data-maxmsg="Only ${have} there"`)}</div>
+          <div class="bn">${bookTitleHTML(b)}${xtra(s.loc, b.id) ? `<div class="xf-more" data-more="${esc(b.id)}" hidden></div>` : ''}</div>
+          <div class="num">${have - xtra(s.loc, b.id)}</div>
+          <div>${inp(b, `data-src="${esc(s.loc)}" data-k="m:${esc(s.loc)}:${esc(b.id)}" max="${have}" data-maxmsg="${xtra(s.loc, b.id) ? 'Only ' + have + ' counted' : 'Only ' + have + ' there'}"`)}</div>
           ${last}</div>`;
       const head = '<div class="bulk-head"><span>Title and language</span><span>Current</span><span>Transfer</span><span>Updated</span></div>';
       if(!multiSrc){
@@ -36890,7 +36940,10 @@ function transferStockModal(opts){
       const id = cell.dataset.left;
       const moved = [...document.querySelectorAll(`#xfBody .xf-in[data-book="${id}"]`)].reduce((t,i)=>t+val(i),0);
       const left = Number(cell.dataset.total) - moved;
-      cell.textContent = left; cell.classList.toggle('zero', left<0);
+      // b569: counted above the records: Updated goes from Current, never below 0, and one line says how many more.
+      const more = fromCtx.over && fromPick.value ? fromCtx.over(fromPick.value.loc, id) : 0, m = document.querySelector(`#xfBody [data-more="${CSS.escape(id)}"]`);
+      cell.textContent = more && left >= 0 ? Math.max(0, left - more) : left; cell.classList.toggle('zero', left<0);
+      if(m){ const n = Math.min(more, moved - (Number(cell.dataset.total) - more)); m.hidden = !(n > 0); m.textContent = n > 0 ? n + ' more than the app has' : ''; }
       if(left<0) over = true;
       // A single shelf can be over-drawn too, when several shelves feed one row.
       document.querySelectorAll(`#xfBody .xf-in[data-book="${id}"][data-src]`).forEach(i=>{
@@ -36941,7 +36994,7 @@ function transferStockModal(opts){
     document.querySelectorAll('#xfBody [data-left]').forEach(c=>{
       const t = fromCtx.qty(src.loc, c.dataset.left);
       c.dataset.total = t;
-      const n = c.parentNode.querySelector('.num'); if(n) n.textContent = t;
+      const n = c.parentNode.querySelector('.num'); if(n) n.textContent = t - (fromCtx.over ? fromCtx.over(src.loc, c.dataset.left) : 0);
     });
     recalc();
   }
@@ -39021,6 +39074,7 @@ document.addEventListener('click',e=>{
   if(a==='closecount'){ reconModal(CUR_LOC); return; }
   if(a==='reconcile'){ reconModal(CUR_LOC); return; }
   if(a==='salesready'){ salesReadyGo(CUR_LOC); return; }
+  if(a==='rcextra'){ reconExtraDel(t.dataset.id); return; }   // b569
   if(a==='addnewplace'){ addNewPlaceModal(t.dataset.then); return; }
   if(a==='transfer' || a==='externaltransfer'){ transferStockModal(); return; }
   // A closed place is read-only: refuse before anything is attempted, so the

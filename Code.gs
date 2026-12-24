@@ -1288,6 +1288,7 @@ function handle(e) {
         case 'reconNote':        doReconNote(params);        break;
         case 'reconFileDel':     doReconFileDel(params);     break;
         case 'reconFix':         result = doReconFix(params, who); break;
+        case 'reconExtraDel':    result = doReconExtraDel(params, who); break;   // b569
         case 'markDelivered':    doMarkDelivered(params);    break;
         case 'setWarehouseName': doSetWarehouseName(params); break;
         case 'cashMove':         doCashMove(params);         break;
@@ -2230,7 +2231,7 @@ var MUTATING_ACTIONS = {
 var SETTLING_ACTIONS = {
   markPaid:1, giveChange:1, markDelivered:1, markDeliveredBundle:1, settle:1, deliver:1, instPay:1,
   // Reconciling a Count at Close (b359): explaining what is already there.
-  reconPay:1, reconFix:1, reconNote:1, reconFileDel:1, handoverSort:1, reconOwner:1
+  reconPay:1, reconFix:1, reconNote:1, reconFileDel:1, handoverSort:1, reconOwner:1, reconExtraDel:1
 };
 
 /* Still open business on one sale (b338, Gita: "The event is closed, but
@@ -2524,13 +2525,20 @@ function doCloseCount(p, who) {
   var counts = p.counts || {};
   var map = loadInvMap_();
   var moves = [], gaps = [], extra = [];
+  /* b569: extras of an earlier count are on the shelf already, their extra sale not yet deleted. A new count is
+     weighed against the records without them, so counting again neither loses the note nor doubles it. */
+  var was = {}, seen = {};
+  if (dbHas_('_recon')) reconAll_().forEach(function (r) {
+    if (r.location === loc && r.kind === 'book' && r.status !== 'done' && r.counted > r.expected) was[r.bookId] = (was[r.bookId] || 0) + r.counted - r.expected; });
   Object.keys(counts).forEach(function (bookId) {
     if (!bookById_(bookId)) return;
     var counted = Math.max(0, Math.round(Number(counts[bookId])));
     if (isNaN(counted)) return;
-    var expected = getQty_(map, loc, bookId);
-    if (counted !== expected) gaps.push({ bookId: bookId, expected: expected, counted: counted });
-    if (counted > expected) extra.push({ bookId: bookId, qty: counted - expected, before: expected });
+    seen[bookId] = 1;
+    var here = getQty_(map, loc, bookId), base = here - (was[bookId] || 0);
+    if (counted !== base) gaps.push({ bookId: bookId, expected: Math.max(0, base), counted: counted + Math.max(0, -base) });
+    var put = counted > base ? counted - here : Math.max(0, base) - here;   // short: the records stay, as before
+    if (put) extra.push({ bookId: bookId, qty: put, before: here });
     if (counted > 0) moves.push({ from: loc, to: to, bookId: bookId, qty: counted });
   });
   /* More counted than recorded: the extra copies are really here, so they are
@@ -2540,7 +2548,7 @@ function doCloseCount(p, who) {
     extra.forEach(function (x) {
       addQty_(map, loc, x.bookId, x.qty);
       stockMoveAppend_({ kind: 'ADJUST', toLoc: loc, bookId: x.bookId, qty: x.qty,
-        note: 'Count at Close: ' + x.qty + ' more than the records (to reconcile)', toBefore: x.before, toAfter: x.before + x.qty });
+        note: 'Count at Close: ' + Math.abs(x.qty) + (x.qty > 0 ? ' more than the records (to reconcile)' : ' fewer than counted before'), toBefore: x.before, toAfter: x.before + x.qty });
     });
     saveInvMap_(map);
   }
@@ -2548,7 +2556,8 @@ function doCloseCount(p, who) {
   reconEnsure_();
   // A recount replaces the open book gaps of an earlier count here.
   objectsOf_('_recon').forEach(function (r) {
-    if (String(r.location) === loc && String(r.kind) === 'book' && String(r.status) !== 'done') dbDelete_('_recon', { id: String(r.id) });
+    if (String(r.location) === loc && String(r.kind) === 'book' && String(r.status) !== 'done' &&
+        (seen[String(r.bookId)] || !(Number(r.counted) > Number(r.expected)))) dbDelete_('_recon', { id: String(r.id) });
   });
   // The count itself is kept (a match leaves no gap, but it was done).
   dbInsert_('_recon', [{ id: reconId_(), ts: new Date(), location: loc, kind: 'count', bookId: '', ptype: '', cur: '',
@@ -2563,6 +2572,42 @@ function doCloseCount(p, who) {
   }
   markDirtyRegions_([regionOfLoc_(loc)]);
   return { gaps: gaps.length };
+}
+
+/* b569 (Gita, 24 Dec 9:36 AM IST): "When, in the reconcilation function, I have 1 more book than the count, then this
+   goes to person in charge of reconciling to say, "Someone logged an extra sale for Sri Radha that needs to be
+   deleted." When this particular deletion of Sri Radha occurs, it DOESN'T put books back on the shelf. So someone who
+   has reconciliation permissions needs a special delete function." The count has put the book on the shelf already.
+   p.id = the extra (a _recon row), p.saleId = the extra sale; none = no sale there is wrong, the note just goes. */
+function reconExtraMay_(who, loc) {
+  if (!who || who.inventory) return false;
+  var o = reconOwnerOf_(loc);
+  if (o && _meEmail && o.email === _meEmail) return true;
+  return who.role === 'admin' || (whoCovers_(who, loc) && (who.role === 'coordinator' || (!!who.eventLead && !o)));
+}
+function doReconExtraDel(p, who) {
+  var row = reconAll_().filter(function (r) { return r.id === String(p.id || '') && r.kind === 'book'; })[0];
+  if (!row || row.location !== String(p.location || '')) throw new Error('That extra is no longer listed.');
+  if (!reconExtraMay_(who, row.location)) throw new Error('Only the person in charge of reconciling here, or a lead above, can delete an extra sale.');
+  if (row.status === 'done') return 'done';                       // already settled (a resend)
+  if (!(row.counted > row.expected)) throw new Error('That title has no extra books.');
+  var id = String(p.saleId || ''), set = { status: 'done', answer: id ? 'Extra sale deleted' : 'No extra sale found', answeredBy: _cashBy, answeredAt: new Date() };
+  if (id) {
+    var all = objectsOf_('_sales'), s = all.filter(function (x) { return String(x.saleId) === id; })[0];
+    if (!s) throw new Error('That sale is no longer in the log.');
+    if (restoreLocOf_(s) !== row.location || String(s.bookId) !== row.bookId) throw new Error('That sale is not of this title here.');
+    // What a multi-book sale still owes, or is owed, sits on its first line: it passes to the next one.
+    if (String(s.bundle || '') && ((Number(s.dueamt) || 0) > 0 || (Number(s.changeamt) || 0) > 0)) {
+      var next = all.filter(function (x) { return String(x.bundle || '') === String(s.bundle) && String(x.saleId) !== id && String(x.type) !== 'DONATION'; })[0];
+      if (next) dbUpdate_('_sales', { saleId: String(next.saleId) }, { dueamt: s.dueamt, duecur: s.duecur, changeamt: s.changeamt, changecur: s.changecur });
+    }
+    doDeleteSale({ saleId: id }, true);
+    if (row.counted - row.expected > 1) set = {};
+    set.expected = row.expected + 1;
+  }
+  dbUpdate_('_recon', { id: row.id }, set);
+  markDirtyRegions_([regionOfLoc_(row.location)]);
+  return set.status ? 'done' : 'more';
 }
 
 /* The sales team's count of the money: [{ ptype, cur, expected, counted }].
@@ -3930,6 +3975,8 @@ var SELLER_ACTIONS = {
   settle:1, deliver:1, markPaid:1, instPay:1,
   // The sales team counts the money and answers the gaps (b359, checked inside).
   reconPay:1, reconFix:1, reconFileDel:1,
+  // b569: an extra sale deleted, for the person in charge of reconciling (checked inside).
+  reconExtraDel:1,
   // b472: the notes and finish, for the person in charge of reconciling (checked in assertAllowed_).
   reconNote:1,
   // Requests for more stock, up the hierarchy only (b382, checked inside).
@@ -9431,7 +9478,7 @@ function doTransferExternal(p) {
   if (target) markDirty_(target.whLoc);
 }
 
-function doDeleteSale(p) {
+function doDeleteSale(p, noShelf) {   // noShelf (b569): an extra sale, its book was never gone
   var saleId = String(p.saleId);
   var target = null;
   objectsOf_('_sales').forEach(function (s) { if (String(s.saleId) === saleId) target = s; });
@@ -9449,7 +9496,7 @@ function doDeleteSale(p) {
        • a delivered pre-order → the shelf it was taken off (was: always the
          original region's warehouse, whichever region it belonged to)
        • an ordinary sale → its own location's table */
-  var restoreLoc = restoreLocOf_(target);
+  var restoreLoc = noShelf ? '' : restoreLocOf_(target);
   if (restoreLoc) {
     var map = loadInvMap_();
     addQty_(map, restoreLoc, String(target.bookId), 1);
@@ -12674,6 +12721,8 @@ function describe_(action, p, result, moves, who) {
     case 'reconFileDel': d = { text: 'Deleted a screenshot from the money count at ' + locLabel_(p.location) }; break;
     case 'reconNote': d = { text: p.flag !== undefined ? (p.flag ? 'Flagged the reconciliation at ' : 'Removed the reconciliation flag at ') + locLabel_(p.location)
                   : 'Changed the Reconcile notes at ' + locLabel_(p.location) }; break;
+    case 'reconExtraDel': if (result === 'done' && !p.saleId) { d = { text: 'No extra sale found at ' + locLabel_(p.location) + ', the counted books stay' }; break; }
+      d = { text: 'Deleted an extra sale at ' + locLabel_(p.location) + ' (no book put back on the shelf)' }; break;
     case 'reconFix': d = { text: 'Reconciled a gap at ' + locLabel_(p.location) + ': ' + String((p.fix || {}).type || '') +
                   ((p.fix || {}).text ? ' — “' + String(p.fix.text) + '”' : '') }; break;
     case 'mismatchAnswer':
@@ -14439,6 +14488,18 @@ function noticesFor_(who, grant, email, opts) {
       add({ key: 'chf:' + h.id, group: 'todo', kind: 'cashflag', loc: h.location, at: at(h.ts),
             text: 'Cash does not match: ' + (h.fromName || 'A seller') + ' handed over ' + line(h.amounts) + ', the records say ' + line(h.expected),
             lines: ['Handed over: ' + line(h.amounts), 'Records: ' + line(h.expected), 'At: ' + path(h.location)] });
+    });
+  }
+  // b569: an extra sale to delete: to the person in charge of reconciling there; nobody chosen, its Event and Regional Leads.
+  if (email && dbHas_('_recon')) {
+    var inCharge = {};
+    reconAll_().forEach(function (r) {
+      if (r.kind !== 'book' || r.status === 'done' || !(r.counted > r.expected) || !regs[regionOf(r.location)]) return;
+      if (!(r.location in inCharge)) inCharge[r.location] = reconOwnerOf_(r.location);
+      var o = inCharge[r.location], n = r.counted - r.expected;
+      if (o ? o.email !== email : !(!who.inventory && !who.seasonLead && (who.role === 'coordinator' || who.eventLead) && whoCovers_(who, r.location))) return;
+      add({ key: 'xsl:' + r.id, group: 'todo', kind: 'extrasale', loc: r.location, at: at(r.ts), id: r.id,
+            text: 'Possible logging error for ' + bookName_(r.bookId) + '. Please investigate if ' + (n === 1 ? 'one entry needs' : n + ' entries need') + ' to be deleted.' });   // her words, 24 Dec 10:25 AM IST
     });
   }
   return out;
