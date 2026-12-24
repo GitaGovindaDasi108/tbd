@@ -41,6 +41,7 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     if (!email) return [];
     // b565: a Regional Inventory Lead hears only of the batches they sent or receive (practice first).
     opts = Object.assign({ rilOwn: !!practice, myName: (() => { try { return String(auth.nameOf ? auth.nameOf(email) : '') || ''; } catch (e) { return ''; } })() }, opts || {});
+    opts.owner = !!auth.isOwner(email);   // b574: pre-order cities that match no region, for the owner only
     const P = places(), grants = auth.grantsOf(email).filter(g => people.activeState(P, g).active);
     const universal = auth.isAdmin(email);
     const seen = {}, out = [];
@@ -366,7 +367,7 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
      owed" To Do and the plan's due-day To Do are not emailed or pushed either; the plan has its one email. */
   const ownMail = n => n.kind === 'instmon' || n.kind === 'inst' || n.instPlan || /^instpre:/.test(String(n.key || ''));
   const wanted = (list, mode, email) => { const s = modeSet(mode, email);
-    return list.filter(n => n.group !== 'alert' && !ownMail(n) && s[kindOf(n)]); };
+    return list.filter(n => n.group !== 'alert' && !ownMail(n) && (n.kind === 'pocity' ? s.r || s.t || s.h : s[kindOf(n)])); };   // b574: pocity, by whichever they turned on
   /* Straight to that request in the app (b435, Gita: "take someone directly to the request"). */
   const linkTo = n => APP_URL + (practice ? '?practice' : '') + (n ? '#req=' + encodeURIComponent(n.key) : '#bell');
   /* Turning email on starts from what is already waiting: only what arrives
@@ -475,7 +476,7 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     instmon: 'Request (Payment Plan)', signin: 'Request (Sign-in)', claim: 'Request (Claim)',
     pay: 'To Do (Payment)', pre: 'To Do (Pre-order)', count: 'To Do (Count)', cash: 'To Do (Cash)', cashflag: 'To Do (Cash)', extrasale: 'To Do (Possible Logging Error)',
     change: 'To Do (Change)', receive: 'To Do (Receive Books)', transit: 'To Do (Receive Books)', inst: 'To Do (Payment Reminder)', ready: 'To Do (Ready for Sales)',
-    permnew: 'To Do (Permissions)' };
+    permnew: 'To Do (Permissions)', pocity: 'To Do (Pre-order City)' };
   function pushLine(n) {
     if (n.kind === 'lowcrit' || n.kind === 'lowrev') return 'Stock Alert (' + String(n.text || '').split(': ')[0] + ')';
     return PUSH_KIND[n.kind] || (isAsk(n) ? 'Request' : 'To Do');

@@ -1,6 +1,6 @@
 /* Optional, needs Playwright + Chromium: node test/browser-posell566.js
    b566 (Gita, 23 Dec 2026: "Sales people in book tour need to be able to see the spreadsheet pre-orders so that they can
-   deliver them"): a seller at an event of the sheet's season sees every open spreadsheet pre-order in To Do, with its
+   deliver them"; b574, 24 Dec: only their own region's): a seller at an event sees every open spreadsheet pre-order of its region in To Do, with its
    city, and marks it Paid and Delivers it from their own event's books, on iPhone, Android and desktop sizes, live. */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){ return require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'); } })();
 const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
@@ -20,8 +20,9 @@ const SIZES = [{ tag: 'iPhone SE', w: 320, h: 568 }, { tag: 'Android', w: 360, h
 const rows = [];
 SIZES.forEach((z, i) => rows.push(
   [`12/3/2026 0${i}:01:35`, 'Tara' + i, 'Tarangini Vrindavaneshvari Devi Dasi', 't@x.com', '+91 8377849423', '1', 'Delhi', 'No', 'No', 'Will pay cash at the Noida programme'],
-  [`12/4/2026 0${i}:01:35`, 'Hari' + i, '', 'h@x.com', '+91 7303072641', '3', 'Hyderabad', 'No', 'No', ''],
+  [`12/4/2026 0${i}:01:35`, 'Hari' + i, '', 'h@x.com', '+91 7303072641', '3', 'Delhi', 'No', 'No', ''],
   [`12/5/2026 0${i}:01:35`, 'Prepaid' + i, '', 'p@x.com', '+91 7303072642', '1', 'Delhi', 'yes', 'No', '']));
+rows.push(['12/7/2026 1:00:00', 'Elsewhere', '', 'e@x.com', '1', '1', 'Hyderabad', 'No', 'No', ''], ['12/8/2026 1:00:00', 'Nowhere', '', 'n@x.com', '1', '1', 'Assam', 'No', 'No', '']);
 rows.push(['12/6/2026 1:00:00', 'Finished', '', 'f@x.com', '1', '1', 'Delhi', 'yes', 'No', '']);
 const sy = m.call({ action: 'poSheetSync', key: KEY, header: H, rows }); if (!sy.ok) throw new Error(sy.error);
 const items = () => A({ action: 'getState' }).state.poSheet.items, item = n => items().find(x => x.name.indexOf(n) === 0);
@@ -51,9 +52,10 @@ const SHOT = process.env.SHOT || '';
     const ck = (n, ok) => t.push([z.tag + ': ' + n, !!ok]);
     const list = q => page.evaluate(q => [...document.querySelectorAll(q + ' .log-item')].filter(x => x.offsetParent).map(x => x.innerText.replace(/\s+/g, ' ')), q);
     const spill = q => page.evaluate(q => { const vw = document.documentElement.clientWidth; return [...document.querySelectorAll(q)].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.right > vw + 1 || r.left < -1); }).map(e => e.className || e.tagName).slice(0, 5); }, q);
-    const open = items().filter(x => x.handed < x.qty).length, pre = await list('#preList');
-    ck(`a seller is at Noida, and sees every open pre-order on the sheet (${pre.length} of ${open})`, pre.length === open && await page.evaluate(() => isSeller() && CUR_LOC === 'ev_noi'));
-    ck('each with its city, name and number', pre.some(x => /Hyderabad/i.test(x) && /Hari/.test(x) && /7303072641/.test(x)) && pre.some(x => /Delhi/i.test(x) && /Tara/.test(x)));
+    const open = items().filter(x => x.handed < x.qty && x.city === 'Delhi').length, pre = await list('#preList');
+    ck(`a seller is at Noida, and sees every open pre-order of Delhi's on the sheet (${pre.length} of ${open})`, pre.length === open && await page.evaluate(() => isSeller() && CUR_LOC === 'ev_noi'));
+    ck('each with its city, name and number', pre.some(x => /Delhi/i.test(x) && /Hari/.test(x) && /7303072641/.test(x)) && pre.some(x => /Delhi/i.test(x) && /Tara/.test(x)));
+    ck('none of another region\'s, nor of a city with no region (b574)', !pre.some(x => /Elsewhere|Nowhere|Hyderabad|Assam/.test(x)) && !/Elsewhere|Nowhere/.test(await page.evaluate(() => JSON.stringify(STATE))));
     ck('a pre-order already paid and handed over is not listed', !pre.some(x => /Finished/.test(x)));
     ck('no Edit or Delete on them', await page.evaluate(() => !document.querySelector('#preList [data-act="editsale"], #preList [data-act="editbundle"], #preList [data-act="delsale"]')));
     ck('they are not counted as this event\'s sales', await page.evaluate(() => !scopedSales().some(isSheetPo) && !document.querySelector('#log').innerText.includes('Tara')));

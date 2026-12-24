@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b573';
+var SERVER_BUILD = 'b574';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1526,6 +1526,7 @@ function scopedStateBuild_(who) {
     if (!isSeller && (mine[id] || myRegs[id])) drafts[k] = full.closeDrafts[k];
   });
   full.closeDrafts = drafts;
+  full.poSheet = poSheetForRoles_(full.poSheet, [who]);   // b574
   full.costs     = isSeller ? [] : (full.costs || []).filter(function (c) { return mine[c.location]; });
   full.change    = (isSeller && !who.eventLead) ? [] : (full.change || []).filter(function (c) {
     // A link sees change at its own places or with its own coordinator.
@@ -1776,7 +1777,7 @@ function comboCheck_(w, action, p) {
     if (hit && (!regs.length || regs.some(function (r) { return !whoHasRegion_(w, r); }))) no();
   }
   // A sale of several lines: one of this role's own places (the pre-order sheet's are anyone's to hand over, b462).
-  if (p.bundle && w.role !== 'admin' && !(PO_SHEET_ACTS_[action] && poSheetSaleInSeason_(p, whoSeason_(w)))) {
+  if (p.bundle && w.role !== 'admin' && !(PO_SHEET_ACTS_[action] && poSheetSaleFor_(p, w))) {
     objectsOf_('_sales').forEach(function (r) {
       if (String(r.bundle || '') === String(p.bundle) && !whoCovers_(w, r.location)) throw new Error('That sale belongs to another location.');
     });
@@ -1812,6 +1813,7 @@ function comboStateJson_(who) {
     each.forEach(function (st) { (Array.isArray(st[k]) ? st[k] : []).forEach(function (r) { have[JSON.stringify(r)] = 1; }); });
     out[k] = src[k].filter(function (r) { return have[JSON.stringify(r)]; });
   });
+  out.poSheet = poSheetForRoles_(src.poSheet, parts);   // b574: what any of the roles may see
   out.elEvents = who.elEvents || [];
   out.combo = parts.map(function (w) {
     return { as: w.as, role: w.role, regions: w.role === 'coordinator' ? whoRegions_(w) : [], events: w.role === 'seller' ? (w.eventIds || []) : [],
@@ -4261,7 +4263,7 @@ function assertAllowed_(who, action, params) {
      and delivered"): a pre-order from the season's spreadsheet may be marked
      paid or delivered by anyone selling in that season, wherever it was
      ordered. Its copy still comes off one of their own shelves. */
-  if (PO_SHEET_ACTS_[action] && poSheetSaleInSeason_(params, whoSeason_(who))) {
+  if (PO_SHEET_ACTS_[action] && poSheetSaleFor_(params, who)) {   // b574: of their own region only
     if (params.fromLoc && params.fromStock !== false) {
       var poAllowed = {};
       if (who.role === 'seller') (who.eventIds || [who.eventId]).forEach(function (id) { if (id) poAllowed[id] = 1; });
@@ -14828,6 +14830,13 @@ function noticesFor_(who, grant, email, opts) {
       add({ key: 'chg:' + s.saleId, group: 'todo', kind: 'change', loc: loc, at: at(s.ts),
             text: 'Change we owe: ' + r2Text_(s.changeamt) + ' ' + String(s.changecur || '') + who2 });
   });
+  /* b574 (Gita, 24 Dec: "if this happens again (a city that is not one of the 6 book tour regions, send me a
+     notification. Just me.)"): opts.owner is the owner's own login, nobody else's. */
+  if (all && !who.inventory && opts && opts.owner) poCityUnmatched_(sales).forEach(function (x) {
+    add({ key: 'poc:' + x.base + ':' + x.city.toLowerCase(), group: 'todo', kind: 'pocity', loc: x.loc, at: at(x.ts), id: x.base,
+          text: (x.city ? '“' + x.city + '” is not a book tour region' : 'No city was given') + ': ' + x.name + '’s pre-order (' +
+            bookName_(x.bookId) + ' × ' + x.qty + ') is at ' + HQ_WH_NAME });
+  });
   // Counts to look into: the next person up answers (a Regional Lead an event's, a Season Lead or Universal a region's).
   mismatchesAll_().forEach(function (m) {
     if (m.status !== 'open' || !regs[regionOf(m.location)]) return;
@@ -15109,6 +15118,56 @@ function poSheetSaleInSeason_(params, sid) {
   if (!base || !sid) return false;
   var cfg = poCfgOfBase_(base);
   return !!cfg && String(cfg.seasonId) === String(sid);
+}
+
+/* b574 (Gita, 24 Dec: "everyone with regional access and below should only see pre-orders from this engine from their
+   region"): the regions whose spreadsheet pre-orders these roles see; null = every region's (Season Lead and above).
+   A Regional Inventory Lead moves books in its whole season, so its own region is asked for by itself. */
+function poRegionsOf_(whos) {
+  var regs = {}, all = false;
+  whos.forEach(function (w) {
+    if (!w) return;
+    if (w.role === 'admin') { if (!w.inventory || whos.length === 1) all = true; return; }
+    if (w.seasonLead) { all = true; return; }
+    (w.invLead ? [String(w.regionId || '')] : whoRegions_(w)).forEach(function (r) { if (r) regs[r] = 1; });
+  });
+  return all ? null : regs;
+}
+function poSheetForRoles_(sheet, whos) {
+  var regs = sheet ? poRegionsOf_(whos) : null;
+  if (!regs) return sheet;
+  return Object.assign({}, sheet, { items: (sheet.items || []).filter(function (x) { return regs[regionOfAnyLoc_(x.loc)]; }) });
+}
+/** May this role mark the sheet's sale (or bundle) paid or delivered: its season's, and one it is shown. */
+function poSheetSaleFor_(params, who) {
+  if (!poSheetSaleInSeason_(params, whoSeason_(who))) return false;
+  var regs = poRegionsOf_([who]);
+  if (!regs) return true;
+  var base = String(params.bundle || '') || poBaseOf_(params.saleId);
+  var legs = poLegs_(base);
+  return !!legs.length && legs.every(function (s) { return regs[regionOfAnyLoc_(String(s.location))]; });
+}
+/* b574: open pre-orders the sheet put at Global Level because their city names no region of the season. Gone once the
+   city is put right in the sheet, the pre-order is moved, or every copy is handed over. PO_CITY_KNOWN_: the one she
+   asked about on 24 Dec, already known to her. Read only. */
+var PO_CITY_KNOWN_ = { poca5f_qxl2q1k2capn: 'assam' };
+function poCityUnmatched_(sales) {
+  var g = {}, seen = {}, out = [];
+  sales.forEach(function (s) {
+    var b = poBaseOf_(s.saleId);
+    if (b && regionOfAnyLoc_(String(s.location)) === HQ_REGION) (g[b] = g[b] || []).push(s);
+  });
+  Object.keys(g).forEach(function (b) {
+    var cfg = poCfgOfBase_(b), left = g[b].filter(function (s) { return !isDelivered_(s); });
+    if (!cfg || !left.length) return;
+    var was = (seen[cfg.id] = seen[cfg.id] || poSeen_(cfg.id))[b.split('_')[1]];
+    if (!was) return;
+    var city = String(was.c || '').trim().slice(0, 60);
+    if (poRegionFor_(cfg.seasonId, city) || PO_CITY_KNOWN_[b] === city.toLowerCase()) return;
+    out.push({ base: b, city: city, name: String(left[0].name || PO_UNKNOWN), bookId: String(left[0].bookId), qty: left.length,
+      loc: String(left[0].location), ts: left[0].ts });
+  });
+  return out;
 }
 
 /* A short, steady name for a row: its timestamp and email (a form response's

@@ -67,14 +67,17 @@ rows[0][8] = 'yes';
 sync();
 const inv = (loc) => ((S().inventory || []).find(i => i.location === loc && i.bookId === B1) || {}).qty;
 t.push(['handed over yes: delivered from the Delhi warehouse (5 -> 4)', item('Ritika').handed === 1 && inv('wh_delhi') === 4]);
-// A seller at a Mumbai event sees the whole list and marks one paid and delivered.
+// b574: a seller at a Mumbai event sees Mumbai's only, and marks one paid and delivered.
+rows[2][6] = 'Mumbai'; sync();
 const key = A({ action: 'setKey', kind: 'event', id: 'ev_mt' }).result;
 const L = p => m.call(Object.assign({ k: key, by: 'Seller' }, p));
 const ls = L({ action: 'getState' }).state;
-t.push(['a Mumbai seller sees every pre-order on the sheet', ls && ls.poSheet && ls.poSheet.items.length === 5]);
+t.push(['a Mumbai seller sees only Mumbai’s pre-orders on the sheet', ls && ls.poSheet && ls.poSheet.items.length === 1 && ls.poSheet.items[0].city === 'Mumbai']);
+r = L({ action: 'markPaid', saleId: item('Deeksha').ids[0], payType: 'Cash' });
+t.push(['…and may not mark a Delhi one paid', !r.ok]);
 const mj2 = item('Madhav');
 r = L({ action: 'markPaid', saleId: mj2.ids[0], payType: 'Cash' });
-t.push(['…and may mark a Delhi one paid (' + (r.error || 'ok') + ')', r.ok && item('Madhav').paid === 1]);
+t.push(['…and may mark a Mumbai one paid (' + (r.error || 'ok') + ')', r.ok && item('Madhav').paid === 1]);
 r = L({ action: 'markDelivered', saleId: mj2.ids[0], fromStock: true, fromLoc: 'ev_mt' });
 t.push(['…and delivered from their own event’s books (' + (r.error || 'ok') + ')', r.ok && item('Madhav').handed === 1 && inv('ev_mt') === 4]);
 r = L({ action: 'markDelivered', saleId: item('Deeksha').ids[0], fromStock: true, fromLoc: 'wh_delhi' });
