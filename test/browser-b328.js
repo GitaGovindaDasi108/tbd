@@ -168,7 +168,7 @@ const API = 'http://api.test/';
     const pg = await open('owner@example.com', 'The Owner', 390, { q: '?practice' });
     await pg.evaluate(() => switchSeason(STATE.seasons.find(s => s.name === 'Kartika').seasonId)); await pg.waitForTimeout(2000);
     await pg.evaluate(() => goTo('event', 'ev_k')); await pg.waitForTimeout(600);
-    await pg.evaluate(() => deliverModal('P1')); await pg.waitForTimeout(1500);
+    await pg.evaluate(() => deliverPickModal('P1')); await pg.waitForTimeout(1500);
     t.push(['Deliver asks "Did this require shipping costs?"', await pg.evaluate(() => /Did this require shipping costs/.test(document.querySelector('#modal').textContent))]);
     await pg.evaluate(() => document.querySelector('#modal input[name="dvShipQ"][value="1"]').click());
     await pg.fill('#dvShipAmt', '200'); await pg.selectOption('#dvShipCur', 'INR');

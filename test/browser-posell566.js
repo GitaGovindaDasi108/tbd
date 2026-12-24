@@ -70,11 +70,13 @@ const SHOT = process.env.SHOT || '';
     await page.selectOption('#mpType', 'Cash').catch(async () => page.evaluate(() => { const s = document.querySelector('#mpType'); s.value = [...s.options].find(o => /cash/i.test(o.value)).value; }));
     await page.click('#mpSave'); await page.waitForTimeout(500);
     ck('Paid works, and leaves it to deliver ' + JSON.stringify(s1), !s1.length && item('Tara' + i).paid === 1 && (await list('#preList')).some(x => x.includes('Tara' + i)));
-    // Deliver, one and three copies
+    // Deliver, one (paid) and three copies (not paid yet): straight off Noida's shelf (b576)
     for (const [n, k] of [['Tara', 1], ['Hari', 3]]) {
       const was = qty(); await btn(n, 'deliver').click(); await page.waitForTimeout(250);
-      const s2 = await spill('#modal *'); if (SHOT) await page.screenshot({ path: `${SHOT}/deliver-${n}-${z.w}.png` });
-      await page.locator('#modal .opt[data-src="ev_noi"]').click(); await page.waitForTimeout(500);
+      const s2 = await spill('#modal *');
+      if (n === 'Tara') ck('a paid one opens no window', !(await page.evaluate(() => document.querySelector('#overlay, .overlay.show') && document.querySelector('#modal').offsetParent && document.querySelector('#modal .m-body'))));
+      if (SHOT) await page.screenshot({ path: `${SHOT}/deliver-${n}-${z.w}.png` });
+      if (n === 'Hari') await page.click('#mpLater'); await page.waitForTimeout(600);
       ck(`Deliver takes ${k} off Noida's own shelf ` + JSON.stringify(s2), !s2.length && item(n + i).handed === k && qty() === was - k && !(await list('#preList')).some(x => x.includes(n + i)));
     }
     ck('handed over but not paid stays in Pending Payments', (await list('#pendingList')).some(x => x.includes('Hari' + i)));

@@ -3673,7 +3673,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b575</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b576</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -8807,7 +8807,33 @@ function poMarkPaid(id){
 /* b569 (Gita, 24 Dec): a title entered with a printing cost: each of its copies came off a shelf, so "from outside the
    system" is not offered for it (the server refuses it too). */
 const isPrinted = id => !!(STATE && (STATE.printed||[]).includes(id));
+/* b576 (Gita, 24 Dec 2026): "When I click "deliver" on an unpaid pre-order, it should automatically ask me for payment type,
+   instead of me having to click twice. Also, if there is stock at an event for a pre-order, when I click deliver, it should
+   just deliver from that stock." Deliver asks the payment type first when nothing is paid yet (never for a payment plan),
+   then takes the books off the event's own shelf; only with too few there does it ask where they come from. */
+function deliverEvent(need, loc){
+  const at = CUR_LEVEL==='event' ? CUR_LOC : loc;
+  return (STATE.events||[]).some(e=>e.eventId===at) && !closureOf(at) && Object.keys(need).every(b=>invQty(at, b) >= need[b]) ? at : '';
+}
+function deliverPay(sale, direct, go){
+  if(!sale) return go('');
+  askPayType(sale, go, {go: direct ? 'Deliver' : 'Next', later: ()=>go('')});
+}
+const PO_GIVING = new Set();   // a second tap while the first is still saving does nothing
+function poGive(x, from, payType, okMsg){
+  if(PO_GIVING.has(x.id)) return;
+  PO_GIVING.add(x.id);
+  const how = Object.assign({fromStock:!!from, fromLoc:from}, payType ? {payType} : {});
+  commitSync(Object.assign(x.ids.length > 1 && x.bundle ? {action:'markDeliveredBundle', bundle:x.bundle}
+    : {action:'markDelivered', saleId:x.ids[0]}, how), okMsg).finally(()=>PO_GIVING.delete(x.id));
+}
 function poHandOver(id){
+  const x = poItem(id); if(!x || PO_GIVING.has(id)) return;
+  const n = x.qty - x.handed, owed = x.qty - x.paid, at = deliverEvent({[x.bookId]:n}, x.loc);
+  deliverPay(owed > 0 ? {name:x.name, p1type:PENDING_TYPE, p1cur:x.cur, p1amt:(x.qty ? x.amt / x.qty : 0) * owed, pending:true} : null, !!at,
+    t=>at ? poGive(x, at, t, 'Delivered from ' + locName(at)) : poHandPick(id, t));
+}
+function poHandPick(id, payType){
   const x = poItem(id); if(!x) return;
   const n = x.qty - x.handed;
   const src = CUR_LEVEL==='event' ? CUR_LOC : CUR_LEVEL==='region' ? ((regionById(CUR_REGION)||{}).whLoc || '') : '';
@@ -8816,22 +8842,21 @@ function poHandOver(id){
   openModal(`
     ${mHead('Hand Over — ' + x.name)}
     <div class="m-body">
-      <div class="note">${esc(n + ' × ' + book)}${x.qty - x.paid > 0 ? ' · not paid yet' : ''}</div>
+      <div class="note">${esc(n + ' × ' + book)}${payType ? ' · paid: ' + esc(payType) : x.qty - x.paid > 0 ? ' · not paid yet' : ''}</div>
       <div class="opts">
         ${src ? `<button class="opt" data-src="${esc(src)}"${have >= n ? '' : ' disabled'}><b>From ${esc(locName(src))}</b>
           <span>${have >= n ? 'Takes ' + (n>1 ? n + ' copies' : 'one copy') + ' off this shelf (' + have + ' here).' : 'Not enough copies here (' + have + ').'}</span></button>` : ''}
         ${isPrinted(x.bookId) ? '' : `<button class="opt" data-src="outside"><b>Delivered from outside the system</b>
           <span>Nothing comes off a shelf. It still counts as sold.</span></button>`}
       </div>
-      ${x.qty - x.paid > 0 ? `<div class="hint">Still to be paid: use Mark paid once the money is in.</div>` : ''}
+      ${!payType && x.qty - x.paid > 0 ? `<div class="hint">Still to be paid: use Mark paid once the money is in.</div>` : ''}
       <div class="err" id="modalErr"></div>
     </div>
     <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button></div>`);
   $('#modal').querySelectorAll('.opt[data-src]').forEach(b=>b.addEventListener('click', ()=>{
     if(b.disabled) return;
     const fromStock = b.dataset.src !== 'outside', from = fromStock ? b.dataset.src : '';
-    commitSync(x.ids.length > 1 && x.bundle ? {action:'markDeliveredBundle', bundle:x.bundle, fromStock, fromLoc:from}
-      : {action:'markDelivered', saleId:x.ids.find(i=>true), fromStock, fromLoc:from}, 'Handed over');
+    poGive(x, from, payType, 'Handed over');
   }));
 }
 /* The script pasted into the spreadsheet (Extensions › Apps Script). It sends
@@ -15381,7 +15406,8 @@ function pendTypeBlank(ptype){
 }
 function pendTypeLegs(L){ return L.some(l=>l.type===PENDING_TYPE); }
 /* "Mark paid" on a pending sale asks how it was paid. */
-function askPayType(sale, onPick){
+/* o (b576, from Deliver): o.go words the main button, o.later adds "Not paid yet". */
+function askPayType(sale, onPick, o){
   const was = legs(sale).map(l=>l.type).find(t=>t && t!==PENDING_TYPE && t!=='Gift') || '';
   const owed = legs(sale).filter(l=>l.amt>0).map(l=>fmt(l.amt, l.cur)+' '+(CUR_SYM[l.cur]||l.cur)).join(' + ');
   openModal(`
@@ -15394,8 +15420,10 @@ function askPayType(sale, onPick){
     </div>
     <div class="m-foot">
       <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
-      <button class="btn btn-primary" id="mpSave">Mark paid</button>
+      ${o && o.later ? '<button class="btn btn-ghost" id="mpLater">Not paid yet</button>' : ''}
+      <button class="btn btn-primary" id="mpSave">${esc((o && o.go) || 'Mark paid')}</button>
     </div>`);
+  if(o && o.later) $('#mpLater').addEventListener('click', ()=>{ closeModal(); o.later(); });
   if(was) setSel($('#mpType'), was);
   $('#mpSave').addEventListener('click', ()=>{
     const t = $('#mpType').value;
@@ -26707,7 +26735,32 @@ function saleExpPlace(x){
   const loc = String(x.location||'');
   return (STATE.events||[]).some(e=>e.eventId===loc) ? loc : regionOfLoc(loc) || loc;
 }
-async function deliverPickModal(id, bundle){
+/* A delivered pre-order on the page at once, the same as the server saves it; payType also marks the whole sale paid (b576). */
+function deliverApply(st, members, bundle, from, payType){
+  members.forEach(mm=>{
+    const t=(st.sales||[]).find(v=>v.saleId===mm.saleId);
+    if(t){ t.type='SALE'; t.delivered=true; t.dsource=from?DSRC_WAREHOUSE:DSRC_OUTSIDE; t.dfrom=from; }
+    // Only a shelf in this season is in the page's own records (another season's or HQ's is the server's).
+    if(from && (holderById(from) || regionsList().some(r=>r.whLoc===from || r.regionId===regionOfLoc(from)))) invAdd(st, from, mm.bookId, -1);
+  });
+  if(payType) (st.sales||[]).filter(v=>bundle ? v.bundle===bundle : v.saleId===members[0].saleId).filter(pendingFlag)
+    .forEach(v=>{ applyPayType(v, payType); v.pending=false; v.paid=true; });
+}
+const deliverSend = (id, bundle, from, payType) => Object.assign(bundle ? {action:'markDeliveredBundle', bundle} : {action:'markDelivered', saleId:id},
+  {fromStock:!!from, fromLoc:from}, payType ? {payType} : {});
+function deliverStart(id, bundle){
+  const all = (STATE.sales||[]).filter(s=>bundle ? s.bundle===bundle : s.saleId===id);
+  const members = all.filter(s=>s.type==='PREORDER' && !s.delivered);
+  if(!members.length) return;
+  const need = {}; members.forEach(m=>need[m.bookId]=(need[m.bookId]||0)+1);
+  const at = deliverEvent(need, members[0].location), pend = all.filter(pendingFlag);
+  const plan = INST_ON && all.some(s=>instPlanFor(s));
+  deliverPay(pend.length && !plan ? Object.assign({}, pend[0], legFields(pend.reduce((a,m)=>a.concat(legs(m)),[]))) : null, !!at, t=>{
+    if(!at) return deliverPickModal(id, bundle, t);
+    commit(deliverSend(id, bundle, at, t), st=>deliverApply(st, members, bundle, at, t), 'Delivered from ' + locName(at));
+  });
+}
+async function deliverPickModal(id, bundle, payType){
   const members = bundle
     ? (STATE.sales||[]).filter(s=>s.bundle===bundle && s.type==='PREORDER' && !s.delivered)
     : [(STATE.sales||[]).find(s=>s.saleId===id)].filter(Boolean);
@@ -26782,14 +26835,7 @@ async function deliverPickModal(id, bundle){
   const send0 = fromStock => {
     if(fromStock && !covers(src)){ $('#modalErr').textContent = 'Stock has changed — not enough there any more. Choose another place.'; return; }
     const from = fromStock ? src : '';
-    commit(bundle ? {action:'markDeliveredBundle', bundle, fromStock, fromLoc:from} : {action:'markDelivered', saleId:id, fromStock, fromLoc:from}, st=>{
-      members.forEach(mm=>{
-        const t=(st.sales||[]).find(v=>v.saleId===mm.saleId);
-        if(t){ t.type='SALE'; t.delivered=true; t.dsource=fromStock?DSRC_WAREHOUSE:DSRC_OUTSIDE; t.dfrom=from; }
-        // Only a shelf in this season is in the page's own records (another season's or HQ's is the server's).
-        if(fromStock && (holderById(from) || regionsList().some(r=>r.whLoc===from || r.regionId===regionOfLoc(from)))) invAdd(st, from, mm.bookId, -1);
-      });
-    }, 'Delivered');
+    commit(deliverSend(id, bundle, from, payType), st=>deliverApply(st, members, bundle, from, payType), 'Delivered');
   };
   /* b328 (Gita): "Did this require shipping costs?" Yes puts the cost on this
      book (a postage cost, Code.gs bookCostCalc_), or, with no cost known for
@@ -26829,7 +26875,7 @@ async function stockWhereMap(bookIds){
   }catch(e){ return null; }
 }
 function deliverModal(id, bundle){
-  return deliverPickModal(id, bundle);   // live since b299 (Gita: "bring pre-orders to the live")
+  return deliverStart(id, bundle);   // b576; deliverPickModal live since b299 (Gita: "bring pre-orders to the live")
   const members = bundle
     ? (STATE.sales||[]).filter(s=>s.bundle===bundle && s.type==='PREORDER' && !s.delivered)
     : [(STATE.sales||[]).find(s=>s.saleId===id)].filter(Boolean);
@@ -37763,8 +37809,8 @@ function actView(e){
     if(at && actPlace(at[1])!==at[1]) first.unshift(['Place', at[1]]);
     return done(m[1]==='Marked as paid' ? `${actCap(what)} marked paid` : `Edited a sale: ${what}`, first);
   }
-  if((m = /^(Delivered [\s\S]+?) at (.+?), from (.+)$/.exec(t)))
-    return done(`${m[1].replace('a pre-order: ', 'a pre-order, ')} at ${actPlace(m[2])}`, [['Books from', m[3]]]);
+  if((m = /^(Delivered [\s\S]+?) at (.+?), from (.+?)(?: — marked paid: (.+))?$/.exec(t)))
+    return done(`${m[1].replace('a pre-order: ', 'a pre-order, ')} at ${actPlace(m[2])}`, [['Books from', m[3]]].concat(m[4] ? [['Marked paid', m[4]]] : []));
   if((m = /^((?:Asked|Withdrew|Declined)[\s\S]*? to ful[\s\S]*? a pre-order): ([\s\S]+?), ordered at ([\s\S]+)$/.exec(t))){
     const l = m[1].replace(/^Asked (.+?) to/, (x, p)=>'Asked ' + p.split(' › ').pop() + ' to'), first = [['Pre-order', m[2]], ['Ordered at', m[3]]];
     if(l!==m[1]) first.push(['Asked', m[1].slice(6).replace(/ to ful.*$/, '')]);
