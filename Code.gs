@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b574';
+var SERVER_BUILD = 'b575';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -15533,6 +15533,9 @@ function poSheetList_(seasonId) {
         bookId: String(o.bookId || ''), qty: legs.length,
         paid: legs.filter(function (s) { return !pendingFlag_(s); }).length,
         handed: legs.filter(isDelivered_).length,
+        // b575: each copy handed over off a shelf, for the Sales Log of the event it came from ('' type: not paid yet).
+        given: legs.filter(function (s) { return isDelivered_(s) && s.dfrom; }).map(function (s) {
+          return { id: String(s.saleId), from: String(s.dfrom), by: String(s.deliveredBy || ''), type: pendingFlag_(s) ? '' : String(s.p1type || PO_PAID_TYPE) }; }),
         amt: Math.round(amt * 100) / 100, cur: cur, ts: o.ts });
     });
   });
