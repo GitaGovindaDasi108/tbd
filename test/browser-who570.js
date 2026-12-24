@@ -85,7 +85,7 @@ const LONG = 'Bhakta-vatsala Narasimhadeva Dasanudasa Prabhu';
     await page.evaluate(async s => { await switchSeason(s); }, SA).catch(e => errors.push('back ' + e.message)); await page.waitForTimeout(500);
     await page.evaluate(() => { goTo('event', 'ev_r'); transferLogModal(); }); await page.waitForTimeout(200);
     await press(page, z, page.locator('.tl-by .who-b', { hasText: 'Bhakta-vatsala' }).first()); await page.waitForFunction(() => document.querySelector('#plState') && document.querySelector('#plState').hidden, null, { timeout: 8000 });
-    let x = await text(page); ok(T + 'a tap on the name opens what they did, and only that', /Everything Bhakta-vatsala/.test(x) && /60 Books? Transferred/.test(x) && !/1000|7 Books/.test(x), x.slice(0, 300));
+    let x = await text(page); ok(T + 'a tap on the name opens what they did, and only that', /Everything Bhakta-vatsala/.test(x) && /60 Books? Transferred/i.test(x) && !/1000|7 Books/i.test(x), x.slice(0, 300));
     let b = await bleed(page); ok(T + 'their page: nothing bleeds', !b.length, b); await page.screenshot({ path: SHOT + '/who-person-' + z.tag + '.png' });
     await press(page, z, page.locator('#plBack')); await page.waitForTimeout(200); ok(T + '\u2039 Back returns to the Transfer Log', /^Transfer log/.test(await text(page)));
     await press(page, z, page.locator('.tl-row summary .tl-w').first()); await page.waitForTimeout(150); ok(T + 'a tap on the line still opens its titles', await page.evaluate(() => document.querySelectorAll('.tl-row[open]').length === 1));

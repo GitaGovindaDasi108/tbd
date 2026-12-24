@@ -3131,3 +3131,10 @@ and leave the old Madrid/Barcelona data as it is (she will bring Madrid in herse
 - Tests: browser-subregions 58 (+11: the question, refusing without an answer, the server tag,
   page/report/Collections/Finance counting it, preselect, donation, events don't ask, live on).
 
+
+## Done in b573 — the Activity Log in plain sentences (live)
+- `actView(e)` in index.html words an entry as {line, more, titles} from its stored text; `actDrop` draws the drop-down.
+  The stored text (`describe_`) is unchanged: a new action whose text matches no pattern reads as written, cut at 100
+  characters with "In full" below. Undo notes, loose movements and personLogModal use the same function.
+- `actFacts_` in Code.gs adds `facts` to each entry when the log is read, from the entry's own journal and the
+  `sendShipment` entry of the same batch: where from, titles, deleted and old names, changed settings. No rows written.
