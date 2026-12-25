@@ -1106,7 +1106,12 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     const res = await fetchImpl(liveUrl, { method: 'POST', body: JSON.stringify({ action: 'poFeedGet', secret: liveSecret, since: 0 }) });
     const r = JSON.parse(await res.text());
     if (!r || !r.ok || !r.result) return;
+    /* b577 (Gita, 24 Dec: "please make practice a lighter load, as I have it open quite often"): the same sheet, and
+       nothing saved here since the last look: there is nothing to bring up to date. Looking read about 1,700 rows. */
+    const stamp = () => hashStr(JSON.stringify([CODE_BUILD, rev(), r.result]));
+    if (JOBS_AT.poDone === stamp()) return;
     Object.keys(r.result).forEach(id => poFeedRun(id, r.result[id]));
+    JOBS_AT.poDone = stamp(); kv.setProp('jobsAt', JSON.stringify(JOBS_AT));   // after the work, which may move the revision on
   }
 
   /* ---- People and roles (b222; the rules are in people.js) ---- */

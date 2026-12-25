@@ -5743,6 +5743,7 @@ function comboLens(st){
   // The path at the top always follows the widest role, wherever they stand.
   st._nav = st._nav || {role:st.role, seasonLead:st.seasonLead, invLead:st.invLead, sellerEvents:st.sellerEvents, inventoryOnly:st.inventoryOnly, logistics:st.logistics};
   st._lens = CUR_LEVEL + '|' + CUR_REGION + '|' + CUR_LOC;
+  st.sellAs = here.filter(c=>!c.inventory).map(c=>c.as);   // every role that sells or leads here (poDeliverOnly)
   if(!here.length) return st;
   const c = sell || bks[0];
   st.lensRole = c.as;
@@ -8764,6 +8765,11 @@ function sheetSoldHere(){
   return out;
 }
 const logSales = () => scopedSales().concat(sheetSoldHere());
+/* b578 (Gita, 25 Dec 2026: "remove "Payment Pending" view from the to-do list for regional sellers for the pre-order
+   spreadsheet", "remove the "paid" button, and only have the deliver button for regional sellers"): a Regional Seller
+   only delivers the sheet's pre-orders. They are not among its Pending Payments and have no Paid button anywhere;
+   Deliver still asks the payment type. Someone who also sells or leads there in another role keeps both (b568). */
+const poDeliverOnly = x => isSheetPo(x) && isSeller() && actingRole()==='RS' && !(STATE.combo && (STATE.sellAs||[]).some(r=>r!=='RS'));
 /** Draws the list; returns how many pre-orders there are (0 hides the section). */
 function renderPoSheet(){
   const panel = $('#poSheetPanel'); if(!panel) return 0;
@@ -8851,7 +8857,7 @@ function poHandPick(id, payType){
         ${isPrinted(x.bookId) ? '' : `<button class="opt" data-src="outside"><b>Delivered from outside the system</b>
           <span>Nothing comes off a shelf. It still counts as sold.</span></button>`}
       </div>
-      ${!payType && x.qty - x.paid > 0 ? `<div class="hint">Still to be paid: use Mark paid once the money is in.</div>` : ''}
+      ${!payType && x.qty - x.paid > 0 && !poDeliverOnly({saleId:x.ids[0]}) ? `<div class="hint">Still to be paid: use Mark paid once the money is in.</div>` : ''}
       <div class="err" id="modalErr"></div>
     </div>
     <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button></div>`);
@@ -12893,7 +12899,7 @@ function logItemHTML(x, opts){
         ? owedLabel+' <span class="li-amt-sub">owed</span>'
         : (needsRow2?totalLabel(x):amountLabel(x))}</span>
       <span class="li-btns">
-        ${pending ? (instPl ? `<button class="btn btn-inst btn-xs" data-act="instnext" ${idAttr}>Next payment</button>` : `<button class="btn btn-primary btn-xs" data-act="markpaid" ${idAttr}>${partial?'Settle':'Paid'}</button>`) : ''}
+        ${pending ? (instPl ? `<button class="btn btn-inst btn-xs" data-act="instnext" ${idAttr}>Next payment</button>` : poDeliverOnly(x) ? '' : `<button class="btn btn-primary btn-xs" data-act="markpaid" ${idAttr}>${partial?'Settle':'Paid'}</button>`) : ''}
         ${owedBack>0?`<button class="btn btn-gold btn-xs" data-act="gavechange" data-id="${esc(x.saleId)}">Gave change</button>`:''}
         ${awaiting?`<button class="btn btn-green btn-xs" data-act="deliver" ${idAttr}>Deliver</button>`:''}
         ${awaiting && STOCKREQ_PO_ON ?`<button class="btn btn-ghost btn-xs" data-act="poreqstock" ${idAttr}>Request Stock</button>`:''}
@@ -13662,7 +13668,7 @@ function renderBottom(){
   const g=groupBundles(s);
   // A mixed bundle is a SALE with copies still to deliver, so include it here too.
   const owed=g.filter(x=>(x.type==='PREORDER'&&!x.delivered)||(x._bundle&&x._preCount>0)).sort((a,b)=>new Date(b.ts)-new Date(a.ts));
-  const unpaid=g.filter(x=>!isPaid(x)).sort((a,b)=>new Date(b.ts)-new Date(a.ts));
+  const unpaid=g.filter(x=>!isPaid(x) && !poDeliverOnly(x)).sort((a,b)=>new Date(b.ts)-new Date(a.ts));
   // The reverse of a pending payment: they overpaid and we could not break it.
   const change=g.filter(x=>changeOwed(x)>0).sort((a,b)=>new Date(b.ts)-new Date(a.ts));
   const row=$('#bottomRow');
@@ -24570,7 +24576,7 @@ function buildReport(part, opts){
 
   section('pending', ()=>{
     // The title and what is owed on it — no customer name, no date.
-    const owed = s.filter(x=>pendingFlag(x) || dueParts(x).length);
+    const owed = s.filter(x=>(pendingFlag(x) || dueParts(x).length) && !poDeliverOnly(x));   // b578: as the To Do on screen
     owed.forEach(x=>{
       const what = x.bookId ? bookById(x.bookId).name : 'Donation';
       const amt = dueParts(x).map(d=>cashFmt(d.amt,d.cur)).join(' + ')
@@ -25114,7 +25120,10 @@ function qrShown(scope){
   const all = (STATE.qr||[]).filter(q=>q.scope===SEASON || q.scope===scope);
   const ord = ((STATE.qrOrder||{})[scope]||[]);
   const at = id => { const i = ord.indexOf(id); return i<0 ? 1e6 : i; };
-  return all.map((q,i)=>({q,i})).sort((a,b)=>(at(a.q.id)-at(b.q.id)) || (a.i-b.i)).map(x=>x.q);
+  // b579: a region's code also put on the whole season is the same picture twice here, so it shows once.
+  const seen = {};
+  return all.map((q,i)=>({q,i})).sort((a,b)=>(at(a.q.id)-at(b.q.id)) || (a.i-b.i)).map(x=>x.q)
+    .filter(q=>(seen[q.src] = seen[q.src] || q.scope)===q.scope);
 }
 /* Event Leads and up may change the order, at any time, closed places too (b355, Gita). */
 function qrMayOrder(){
@@ -25220,8 +25229,20 @@ function qrEditDraw(t, all){
   const scope = t.scope, sid = t.season;
   const sName = sid===HQ_ID ? 'Global Level' : ((STATE.seasons||[]).find(x=>x.seasonId===sid)||{}).name || 'this season';
   const rName = scope===SEASON ? '' : (((STATE.allRegions||[]).concat(STATE.regions||[])).find(r=>r.regionId===scope)||{}).name || 'this region';
-  let work = all.filter(q=>q.scope===scope).map(q=>({id:q.id,label:q.label,caption:q.caption,src:q.src}));
-  const shared = all.filter(q=>q.scope===SEASON && scope!==SEASON);
+  let work = all.filter(q=>q.scope===scope).map(q=>({id:/^tmp/.test(q.id) ? '' : q.id,label:q.label,caption:q.caption,src:q.src}));
+  /* b579 (Gita, 25 Dec 2026): "When I saved the codes, I only did so for Delhi, but now they are not available when I try
+     to save them for the whole season." Every code saved anywhere in this season can be reused, not only the season's own. */
+  const regName = id => (((STATE.allRegions||[]).concat(STATE.regions||[])).find(r=>r.regionId===id)||{}).name || '';
+  const shared = all.filter(q=>q.scope!==scope && q.src).sort((a,b)=>(b.scope===SEASON)-(a.scope===SEASON));
+  const reuse = [];
+  function reuseFill(){
+    const seen = new Set(work.map(q=>q.src));
+    reuse.length = 0;
+    shared.forEach(q=>{ if(seen.has(q.src)) return; seen.add(q.src);
+      const from = q.scope===SEASON ? 'Whole season' : regName(q.scope);
+      reuse.push({v:q.id, l:q.label + (from ? ' · ' + from : '')}); });
+    const f = $('#qrPickF'); if(f) f.hidden = !reuse.length;
+  }
   const places = qrPlaces(), cur = sid + '|' + scope, curP = places.find(x=>x.v===cur);
 
   function render(){
@@ -25237,6 +25258,7 @@ function qrEditDraw(t, all){
     $('#qrList').innerHTML = rows;
     [...document.querySelectorAll('#modal .qr-label')].forEach(el=>el.oninput=()=>{work[+el.dataset.i].label=el.value;});
     [...document.querySelectorAll('#modal .qr-cap')].forEach(el=>el.oninput=()=>{work[+el.dataset.i].caption=el.value;});
+    reuseFill();
     [...document.querySelectorAll('#modal [data-qrdel]')].forEach(b=>b.onclick=()=>{work.splice(+b.dataset.qrdel,1);render();});
   }
 
@@ -25248,10 +25270,7 @@ function qrEditDraw(t, all){
         Change a label or caption, or remove a code with ✕.</div>
       <div id="qrList"></div>
       <div class="cash-sub">Add a code</div>
-      ${shared.length?`<div class="field"><label>Reuse one already on the tour</label>
-        <select id="qrPick"><option value="">Choose…</option>
-          ${shared.map(q=>`<option value="${esc(q.id)}">${esc(q.label)}</option>`).join('')}
-        </select></div>`:''}
+      <div class="field" id="qrPickF" hidden><label>Reuse one already on the tour</label>${comboHTML('qrPick', '', 'Choose a code')}</div>
       <div class="field"><label>Or upload an image</label>
         <input id="qrFile" type="file" accept="image/*"></div>
       <div class="err" id="modalErr"></div>
@@ -25263,12 +25282,10 @@ function qrEditDraw(t, all){
   render();
   comboBind('qrPlaceC', places, cur, v=>{ const [s2, sc2] = v.split('|'); if(s2 && sc2 && v!==cur) qrEditModal({season:s2, scope:sc2}); });
 
-  const pick=$('#qrPick');
-  if(pick) pick.addEventListener('change',()=>{
-    const q=shared.find(x=>x.id===pick.value);
-    if(!q) return;
+  comboBind('qrPick', reuse, '', v=>{
+    const q = shared.find(x=>x.id===v); if(!q) return;
     work.push({label:q.label,caption:q.caption,src:q.src});
-    pick.value=''; render();
+    render(); $('#qrPick')._set('');
   });
 
   $('#qrFile').addEventListener('change',e=>{
