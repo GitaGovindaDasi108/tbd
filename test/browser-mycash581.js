@@ -61,8 +61,8 @@ const SITA = 'Sita Vrindavaneshvari Devi Dasi', TUL = 'Tulasi Manjari Devi Dasi'
     // Drop-downs are searchable ones: type, then tap the match.
     const pick = async (sel, text) => { const box = page.locator('.ss-box:has(' + sel + '), :has(> ' + sel + ') > .ss-box').first(), i = box.locator('.pp-in'); await i.scrollIntoViewIfNeeded(); await i.click(); await i.fill(text); await page.waitForTimeout(250);
       await page.locator('.pp-row:visible', { hasText: text }).first().click(); await page.waitForTimeout(350); };
-    await pick('#pmWho', { sita: SITA, gita: 'Gita Event Lead' }[who]); await pick('.pm-pv[data-cap="my_cash_window"]', { y: 'Can', n: 'No' }[v]);
-    ck(z.tag + ': chosen on the page', await page.evaluate(() => document.querySelector('.pm-pv[data-cap="my_cash_window"]').value) === v);
+    await pick('#pmWho', { sita: SITA, gita: 'Gita Event Lead' }[who]); const row = page.locator('.pm-pv[data-cap="my_cash_window"]'); await row.scrollIntoViewIfNeeded(); await row.click();   // b582: a tick
+    ck(z.tag + ': chosen on the page', await page.evaluate(() => document.querySelector('.pm-pv[data-cap="my_cash_window"]').checked) === (v === 'y'));
     ck(z.tag + ': the Permissions row and Save fit', !(await spill(page, '#modal')).length && await page.locator('#pmSave').isVisible(), JSON.stringify(await spill(page, '#modal')));
     await shot(page, 'perm-' + who, z, 'td:has(> .pm-pv[data-cap="my_cash_window"]), td:has(.pm-pv[data-cap="my_cash_window"])');
     await page.click('#pmSave'); await page.waitForTimeout(700); ck(z.tag + ': saved for ' + who, !(await page.locator('#pmSave').isVisible()) && !page.errs.length, page.errs.join('|')); await page.close(); };

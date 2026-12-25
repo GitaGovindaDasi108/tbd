@@ -2193,7 +2193,13 @@ html.bn17 .list-view .inv-grid > .book .bk-q2 .bk-exp{display:block;flex-basis:1
 .htd-empty{color:var(--muted);font-style:italic;font-size:13px;padding:6px 2px}
 a.btn{text-decoration:none;display:inline-flex;align-items:center}
 /* Permissions (b234) */
-.pm-wrap{overflow-x:auto;margin:8px 0}
+.pm-wrap{overflow-x:auto;margin:8px 0;flex:none}   /* b582: the window scrolls, not the table: it was squeezed and cut off half way */
+/* b582: on/off ticks. The table fits a phone, with nothing to scroll sideways. */
+.pm-wrap.pm-tk{overflow:visible} .pm-tk .pm-table{min-width:0} .pm-tk .pm-table th{z-index:1} .pm-tk .pm-table th::before{content:'';position:absolute;left:0;right:0;bottom:100%;height:18px;background:var(--paper)} .pm-tk .pm-cap{min-width:0;overflow-wrap:anywhere}
+.pm-tk .pm-person td:nth-child(2),.pm-tk .pm-person th:nth-child(2){width:62px} .pm-tk .pm-person td:last-child,.pm-tk .pm-person th:last-child{width:92px}
+.pm-tick{display:flex;align-items:center;gap:7px;min-height:36px;padding:0 6px;border-radius:8px;cursor:pointer;color:var(--muted);font-size:11.5px;line-height:1.2}
+.pm-tick input{width:20px;height:20px;margin:0;flex:none;accent-color:#1F6B43;cursor:pointer}
+.pm-changed .pm-tick{background:#FFF1C9} .pm-tick:has(input:disabled),.pm-tick input:disabled{cursor:default;opacity:.6}
 .pm-note{background:#FFF6DF;border:1px solid #EBCB7A;color:#7A5A12;border-radius:10px;padding:8px 11px;font-size:12.5px;margin-bottom:10px}
 .pm-table{border-collapse:collapse;font-size:12.5px;width:100%;min-width:640px}
 .pm-table th{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;padding:4px 3px;position:sticky;top:0;background:var(--paper)}
@@ -3675,7 +3681,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b581</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b582</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -6231,6 +6237,10 @@ function youModal(){
    every Seller, every Regional Lead… — or for one person, which wins over
    their roles. Saved now; the app follows it once Stage 2 enforces every rule. */
 const PERM_WORD = {y:'Can', o:'Own only', v:'View', n:'No'};
+/* b582 (Gita, 25 Dec 2026: "Let's make it on/off check boxes instead of drop downs, for ease."): ticked = they have
+   it. On gives what the standard table (for a role) or their roles (for a person) give, or "Can" where that is "No";
+   "Own only" and "View" are said beside the tick. Nothing is sent until Save, as before. Practice first. */
+const PM_TICK_ON = PRACTICE_NEW;
 async function permissionsModal(){
   openModal(`${mHead('Permissions')}<div class="m-body"><div class="df-loading">Loading…</div></div>
     <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Close</button></div>`, true);
@@ -6249,6 +6259,11 @@ async function permissionsModal(){
     (withRole ? `<option value="" ${!cur?'selected':''}>As their roles</option>` : '') +
     ['y','o','v','n'].map(v=>`<option value="${v}" ${cur===v?'selected':''}>${PERM_WORD[v]}</option>`).join('')}</select>`;
   const groups = [...new Set(d.caps.map(c=>c.group))];
+  const pmWord = v => v==='o' || v==='v' ? PERM_WORD[v] : '';
+  const tick = (cls, v, attrs) => `<label class="pm-tick"><input type="checkbox" class="${cls}" ${attrs}${v!=='n'?' checked':''}><span>${pmWord(v)}</span></label>`;
+  // The row alone is redrawn, so the list stays exactly where it is.
+  const tickRow = (x, v, changed) => { x.checked = v!=='n'; x.nextElementSibling.textContent = pmWord(v); x.closest('td').classList.toggle('pm-changed', changed); };
+  const wrapCls = PM_TICK_ON ? 'pm-wrap pm-tk' : 'pm-wrap';
   /* Rows the app already follows say so (b332); in practice, the practice
      space's own row is the live app's to set, so it is shown, not changed. */
   const liveOnly = c => d.practice && c.live;
@@ -6261,19 +6276,20 @@ async function permissionsModal(){
     const roleList = d.roles.map(r=>({role:r, name:d.names[r]})).sort((x,y)=>roleRank(x.role)-roleRank(y.role));
     if(!d.roles.includes(pmRole)) pmRole = roleList[0].role;
     const levelHTML = `<div class="field pm-rolepick"><label>Role to edit</label>${comboHTML('pmRoleC', d.names[pmRole], 'Search roles')}</div>
-      <div class="pm-wrap"><table class="pm-table pm-one"><thead><tr><th></th><th>${esc(d.names[pmRole])}</th></tr></thead>
+      <div class="${wrapCls}"><table class="pm-table pm-one"><thead><tr><th></th><th>${esc(d.names[pmRole])}</th></tr></thead>
       <tbody>${groups.map(g=>`<tr class="pm-grp"><td colspan="2">${esc(g)}</td></tr>` + d.caps.filter(c=>c.group===g).map(c=>{ const r = pmRole, v = val(c.key, r), changed = v !== d.defaults[c.key][r];
-          return `<tr><td class="pm-cap">${capLabel(c)}</td><td class="${changed?'pm-changed':''}">${sel('pm-lv', v, `data-cap="${c.key}" data-role="${r}" title="${esc(d.names[r])}: ${esc(c.label)}"${liveOnly(c)?' disabled':''}`)}</td></tr>`; }).join('')).join('')}</tbody></table></div>
+          return `<tr><td class="pm-cap">${capLabel(c)}</td><td class="${changed?'pm-changed':''}">${(PM_TICK_ON ? tick : sel)('pm-lv', v, `data-cap="${c.key}" data-role="${r}" title="${esc(d.names[r])}: ${esc(c.label)}"${liveOnly(c)?' disabled':''}`)}</td></tr>`; }).join('')).join('')}</tbody></table></div>
       <div class="hint">A highlighted box differs from the standard table.</div>`;
     const person = d.persons.find(x=>x.email===who);
     const mine = ppl[who] || {};
     const personHTML = d.persons.length ? `<div class="field"><label>Person</label><select id="pmWho">${d.persons.map(x=>
         `<option value="${esc(x.email)}" ${x.email===who?'selected':''}>${esc(x.name)} — ${esc(x.roles.map(r=>d.names[r]).join(', '))}</option>`).join('')}</select></div>
-      <div class="pm-wrap"><table class="pm-table pm-person"><thead><tr><th></th><th>From their roles</th><th>For ${esc(person ? person.name : '')}</th></tr></thead>
+      <div class="${wrapCls}"><table class="pm-table pm-person"><thead><tr><th></th><th>From their roles</th><th>For ${esc(person ? person.name : '')}</th></tr></thead>
       <tbody>${groups.map(g=>`<tr class="pm-grp"><td colspan="3">${esc(g)}</td></tr>` + d.caps.filter(c=>c.group===g).map(c=>{
         const base = person ? fromRoles(c.key, person.roles) : 'n';
         return `<tr><td class="pm-cap">${capLabel(c)}</td><td class="pm-base">${PERM_WORD[base]}</td>
-          <td class="${mine[c.key]?'pm-changed':''}">${sel('pm-pv', mine[c.key]||'', `data-cap="${c.key}"${liveOnly(c)?' disabled':''}`, true)}</td></tr>`; }).join('')).join('')}</tbody></table></div>`
+          <td class="${mine[c.key]?'pm-changed':''}">${PM_TICK_ON ? tick('pm-pv', mine[c.key]||base, `data-cap="${c.key}" aria-label="${esc(c.label)}"${liveOnly(c)?' disabled':''}`) : sel('pm-pv', mine[c.key]||'', `data-cap="${c.key}"${liveOnly(c)?' disabled':''}`, true)}</td></tr>`; }).join('')).join('')}</tbody></table></div>`
+        + (PM_TICK_ON ? '<div class="hint">Ticked: they have it. A highlighted box differs from their roles.</div>' : '')
       : '<div class="cash-empty">No one has a role yet. Give roles in App Access first.</div>';
     body.innerHTML = `
       <div class="pm-note">Saved now. Rows marked “in use now” work at once. The app starts following the rest when the full rules (Stage 2) are switched on — until then each role works as it does today.</div>
@@ -6286,15 +6302,18 @@ async function permissionsModal(){
     const w = $('#pmWho'); if(w) w.onchange = ()=>{ who = w.value; draw(); };
     body.querySelectorAll('.pm-lv').forEach(x=>x.onchange=()=>{
       const k = x.dataset.cap, r = x.dataset.role;
-      if(x.value === d.defaults[k][r]){ if(table[k]){ delete table[k][r]; if(!Object.keys(table[k]).length) delete table[k]; } }
-      else (table[k] = table[k] || {})[r] = x.value;
-      draw();
+      const std = d.defaults[k][r], v = !PM_TICK_ON ? x.value : !x.checked ? 'n' : std!=='n' ? std : 'y';
+      if(v === std){ if(table[k]){ delete table[k][r]; if(!Object.keys(table[k]).length) delete table[k]; } }
+      else (table[k] = table[k] || {})[r] = v;
+      if(PM_TICK_ON) tickRow(x, v, v!==std); else draw();
     });
     body.querySelectorAll('.pm-pv').forEach(x=>x.onchange=()=>{
       const k = x.dataset.cap;
-      if(!x.value){ if(ppl[who]){ delete ppl[who][k]; if(!Object.keys(ppl[who]).length) delete ppl[who]; } }
-      else (ppl[who] = ppl[who] || {})[k] = x.value;
-      draw();
+      const base = person ? fromRoles(k, person.roles) : 'n';
+      const v = !PM_TICK_ON ? x.value : x.checked === (base!=='n') ? '' : x.checked ? 'y' : 'n';   // '' = as their roles
+      if(!v){ if(ppl[who]){ delete ppl[who][k]; if(!Object.keys(ppl[who]).length) delete ppl[who]; } }
+      else (ppl[who] = ppl[who] || {})[k] = v;
+      if(PM_TICK_ON) tickRow(x, v||base, !!v); else draw();
     });
   }
   $('#modal .m-foot').innerHTML = `<button class="btn btn-ghost" id="pmStd">Back to the standard table</button>
