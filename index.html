@@ -3681,7 +3681,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b585</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b586</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -8747,14 +8747,20 @@ function poItemHTML(x){
    they can deliver them"): the sheet's pre-orders belong to their city's warehouse, and a seller is sent only their own
    events' sales, so since b469 took the separate list away sellers saw none of them. Every event of the season now
    lists the open ones in its ordinary To Do, with their city. Someone who is sent the sale itself (the leads) gets that
-   sale; for everyone else a row (_sheet) is made from the season's list, and its buttons go to poMarkPaid / poHandOver. */
+   sale; for everyone else a row (_sheet) is made from the season's list, and its buttons go to poMarkPaid / poHandOver.
+   b586 (Gita, 25 Dec 2026: "When I am anywhere in Delhi, I should only see Delhi Pre-Orders from the pre-order
+   spreadsheet"): the place decides, whoever is looking: an event lists its own region's only, Global Level and Season
+   Leads included. The season page and Global Level still have every region's. */
 const PO_EVENT_ON = true;
+const anyRegionOfLoc = loc => regionOfLoc(loc) || ((STATE.allRegions||[]).find(r=>r.whLoc===loc)||{}).regionId || '';
+/** Is a sheet pre-order kept at loc another region's than the page's (one whose place this person isn't told is not) */
+function sheetPoElsewhere(loc){ const r = anyRegionOfLoc(loc); return !!r && r !== regionOfLoc(CUR_LOC); }
 const sheetPoRow = id => (STATE.sales||[]).some(s=>s.saleId===id) ? null : poItems().find(x=>x.ids.includes(id)) || null;
 function sheetPosHere(){
   if(!PO_EVENT_ON || !STATE || CUR_LEVEL!=='event' || invOnly() || isWarehouseLoc(CUR_LOC) || closureOf(CUR_LOC)) return [];
   const real = {}; (STATE.sales||[]).forEach(s=>{ if(isSheetPo(s)) real[s.saleId] = s; });
   const out = [];
-  poItems().filter(poOpen).forEach(x=>x.ids.forEach((id, i)=>{
+  poItems().filter(x=>poOpen(x) && !sheetPoElsewhere(x.loc)).forEach(x=>x.ids.forEach((id, i)=>{
     if(real[id]){ if(real[id].location!==CUR_LOC) out.push(real[id]); return; }
     const given = i < x.handed, paid = i < x.paid;
     out.push({_sheet:true, _poCity:x.city, saleId:id, bundle:x.bundle, ts:x.ts, location:x.loc, bookId:x.bookId, qty:1,
