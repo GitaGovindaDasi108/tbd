@@ -1,7 +1,7 @@
 /* Optional, needs Playwright + Chromium: node test/browser-permtick582.js
    b582 (Gita, 25 Dec 2026: "Let's make it on/off check boxes instead of drop downs, for ease. ... if this update will in
-   any compromise the read/write limits for cloudflare, please don't do it."): Permissions with ticks (practice), the
-   table no longer cut off (live too), on iPhone, Android and desktop sizes; and what it costs the server. */
+   any compromise the read/write limits for cloudflare, please don't do it."): Permissions with ticks (practice, and
+   live since b585), the table no longer cut off, on iPhone, Android and desktop sizes; and what it costs the server. */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){ return require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'); } })();
 const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..'), SHOT = process.env.SHOT || '';
 require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server', 'build.cjs')], { stdio: 'ignore' });
@@ -26,7 +26,7 @@ const SITA = 'Sita Vrindavaneshvari Devi Dasi', TUL = 'Tulasi Manjari Devi Dasi'
     await sell('sita', 's1', 'ev_y', 12500000); await sell('tulasi', 't1', 'ev_y', 98750000); await sell('rasa', 'r1', 'ev_z', 4500000); await sell('gita', 'g1', 'ev_y', 33250000); await sell('rita', 'l1', 'ev_y', 1000000); await sell('rita', 'l2', 'ev_z', 2500000); await sell('owner', 'o1', 'ev_z', 700000);
     return { srv, as, O, SA, N };
   };
-  const L = await mk(false), PS = await Promise.all(SIZES.map(() => mk(true))); console.log = quiet;
+  const RUNS = [true, false].flatMap(practice => SIZES.map(z => ({ z, practice }))), PS = await Promise.all(RUNS.map(r => mk(r.practice))); console.log = quiet;
   const browser = await chromium.launch(), t = [], ck = (n, ok, why) => t.push([n, !!ok, why]);
   const open = async (X, z, who, q, va) => {
     const page = await browser.newPage({ viewport: { width: z.w, height: z.h }, hasTouch: z.w < 700, deviceScaleFactor: 2 }); page.errs = [];
@@ -51,8 +51,8 @@ const SITA = 'Sita Vrindavaneshvari Devi Dasi', TUL = 'Tulasi Manjari Devi Dasi'
   const row = (page, cls, k) => page.locator(`.${cls}[data-cap="${k}"]`);
   const is = (page, cls, k) => page.evaluate(([c, k]) => { const x = document.querySelector(`.${c}[data-cap="${k}"]`); return [x.checked, x.nextElementSibling.textContent, x.closest('td').classList.contains('pm-changed')].join(); }, [cls, k]);
   const costs = [];
-  await Promise.all(SIZES.map(async (z, zi) => { const P = PS[zi], T = (n, ok, why) => ck(z.tag + ': ' + n, ok, why);
-    let page = await open(P, z, 'owner', '?practice'); await page.evaluate(() => permissionsModal()); await page.waitForSelector('.pm-lv');
+  await Promise.all(RUNS.map(async ({ z, practice }, zi) => { const P = PS[zi], T = (n, ok, why) => ck((practice ? 'practice ' : 'live ') + z.tag + ': ' + n, ok, why);
+    let page = await open(P, z, 'owner', practice ? '?practice' : ''); await page.evaluate(() => permissionsModal()); await page.waitForSelector('.pm-lv');
     let f = await fit(page); T('By level: the whole table, nothing cut off, nothing sideways', f.whole && f.scrolls && !f.side && !f.out.length, JSON.stringify(f));
     await page.click('[data-pmtab="person"]'); await page.waitForTimeout(300);
     const sel = page.locator('.ss-box').first(); await sel.locator('.pp-in').click(); await sel.locator('.pp-in').fill('Gita'); await page.waitForTimeout(250); await page.locator('.pp-row:visible', { hasText: 'Gita Event Lead' }).first().click(); await page.waitForTimeout(350);
@@ -63,7 +63,7 @@ const SITA = 'Sita Vrindavaneshvari Devi Dasi', TUL = 'Tulasi Manjari Devi Dasi'
     const c = row(page, 'pm-pv', k); await c.scrollIntoViewIfNeeded(); const y = await top(page);
     T('to begin with off for an Event Lead', await is(page, 'pm-pv', k) === 'false,,false', await is(page, 'pm-pv', k));
     await c.click(); T('one tap: on, marked', await is(page, 'pm-pv', k) === 'true,,true'); T('the list does not jump', Math.abs(await top(page) - y) < 2);
-    if (SHOT) await page.screenshot({ path: `${SHOT}/tick-${z.w}.png` });
+    if (SHOT) await page.screenshot({ path: `${SHOT}/tick-${practice ? 'practice' : 'live'}-${z.w}.png` });
     await c.click(); T('again: off, as their roles', await is(page, 'pm-pv', k) === 'false,,false'); await c.click();
     const own = row(page, 'pm-pv', 'prices_and_currencies'); T('"Own only" is said beside its tick', await is(page, 'pm-pv', 'prices_and_currencies') === 'true,Own only,false');
     await own.click(); T('…off', await is(page, 'pm-pv', 'prices_and_currencies') === 'false,,true'); await own.click(); T('…and on again it is Own only, not more', await is(page, 'pm-pv', 'prices_and_currencies') === 'true,Own only,false');
@@ -74,9 +74,6 @@ const SITA = 'Sita Vrindavaneshvari Devi Dasi', TUL = 'Tulasi Manjari Devi Dasi'
     const g = (await P.O({ action: 'permGet' })).result; T('Save keeps just those', JSON.stringify(g.people) === JSON.stringify({ 'gita@example.com': { my_cash_window: 'y', record_a_cost: 'n' } }) && Object.keys(g.table).join() === k, JSON.stringify([g.people, g.table]));
     await page.evaluate(() => permissionsModal()); await page.waitForSelector('.pm-lv'); T('opened again: as saved', (await page.evaluate(() => document.querySelectorAll('.pm-changed').length)) === 1);
     T('no errors', !page.errs.length, page.errs.join('|')); await page.close();
-    page = await open(L, z, 'owner', ''); await page.evaluate(() => permissionsModal()); await page.waitForSelector('.pm-lv', { state: 'attached' }); await page.waitForTimeout(300);
-    f = await fit(page); T('live: still drop-downs, and the table is no longer cut off', f.scrolls && await page.evaluate(() => { const w = document.querySelector('.pm-wrap'); return !!w.querySelector('select') && w.scrollHeight <= w.clientHeight + 2; }), JSON.stringify(f));
-    await page.close();
   }));
   console.log('rows [written, read] by each Save and the refresh after it: ' + JSON.stringify(costs));
   await browser.close();
