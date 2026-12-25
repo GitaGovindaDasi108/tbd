@@ -19,7 +19,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   const SA = (await ask(P, { action: 'getState' })).state.activeSeason;
   const perm = async x => (((await ask(x, { action: 'notices', season: SA })).result || {}).items || []).filter(n => n.kind === 'permnew');
   const a = await perm(P);
-  t.push(['practice: the App Developer has a To Do to set permissions (' + (a[0] || {}).text + ')', a.length === 1 && a[0].group === 'todo' && /Request Stock from a pre-order/.test(a[0].text)]);
+  t.push(['practice: the App Developer has a To Do to set permissions (' + (a[0] || {}).text + ')', a.length === 1 && a[0].group === 'todo' && a[0].lines.some(l => /Request Stock from a pre-order/.test(l)) && a[0].lines.some(l => /cash each seller/.test(l))]);
   t.push(['live: not yet (practice first)', (await perm(L)).length === 0]);
   const g = await ask(P, { action: 'permGet' });
   const s = await ask(P, { action: 'permSet', table: (g.result || {}).table || {}, people: (g.result || {}).people || {} });

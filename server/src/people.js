@@ -425,6 +425,9 @@ export const PERM_CAPS = [
      (me!) to set permissions for that feature"): every new feature gets a row here with added: the day it came.
      The App Developer is told (a To Do) until Permissions is saved once after it arrived. */
   { group: "Stock", key: "request_stock_from_a_pre_ord", label: "Request Stock from a pre-order (asks the Logistics Lead)", def: "nyynynynnyn", added: "2026-12-19" },
+  /* b580 (Gita, 25 Dec 2026: "Is there a way to have the individual cash totals collected be a permission that I can
+     activate on a person-by-person basis?"): starts as things were, the leads see everyone's and a Seller their own. */
+  { group: "Money", key: "see_cash_each_seller", label: "See the cash each seller has collected", def: "oyyvyvyyvyn", added: "2026-12-25", now: true },
 ];
 
 export const PERM_VALUES = ['y', 'o', 'v', 'n'];

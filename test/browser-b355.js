@@ -50,7 +50,7 @@ const API = 'http://api.test/';
   await O({ action: 'createEvent', eventId: 'ev_k', name: 'Kirtan Mela', regionId: 'rg_in', season: SA });
   const img = 'data:image/svg+xml;base64,' + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#000"/></svg>').toString('base64');
   await O({ action: 'qrSave', season: SA, scope: 'SEASON', rows: [{ label: 'Wise', caption: 'wise@example.com', src: img }, { label: 'Zelle', caption: '', src: img }] });
-  await O({ action: 'qrSave', season: SA, scope: 'rg_in', rows: [{ label: 'UPI with a rather long name for the phone', caption: '', src: img }] });
+  await O({ action: 'qrSave', season: SA, scope: 'rg_in', rows: [{ label: 'UPI with a rather long name for the phone', caption: '', src: img + '#region' }] });
   await O({ action: 'peopleAdd', email: 'elle@example.com', name: 'Elle', role: 'EL', placeId: 'ev_k' });
   await O({ action: 'peopleAdd', email: 'sam@example.com', name: 'Sam', role: 'S', placeId: 'ev_k' });
   // From here on, people given access are asked about the spreadsheets.
