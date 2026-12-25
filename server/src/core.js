@@ -367,7 +367,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
      the owner's app needs a signed-in admin's session. */
   const reply = o => JSON.stringify(o);
   async function request(e) {
-    VIEW = null; LAST_ACT = ''; LAST_TRAINEE = false; ASKER_TRAINEE = false; TRAIN = false;
+    VIEW = null; LAST_ACT = ''; LAST_TRAINEE = false; TRAIN = false;
     try { app.setUndoKey_(''); } catch (err) {}   // b539: nobody's ↶ ↷ until we know who is asking
     // b502: the one-time repair runs on the first request after this deploy, not an hour later.
     if (!REOPEN_FIXED) { REOPEN_FIXED = true; try { app.sheetMemoClear_(); app.setSeasonContext_(''); app.reopenParentsFix_(); } catch (err) { console.log('reopenParentsFix_: ' + err); }
@@ -390,7 +390,6 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
      app. It's a space to practice what already exists. I don't want to confuse people." Someone whose every role
      is Practice Only (a trainee) gets, in the practice space, only what the live app has. */
   let LAST_TRAINEE = false;
-  let ASKER_TRAINEE = false;   // b580: the person really asking, so an App Developer's View as still shows what is in test
   /* b488 (Gita, 19 Dec 21:19 IST): "App developer still needs the practice space where they are testing features.
      Everyone else's practice space should be like the trainee space." So everyone but the owner and App Developers. */
   /* b505 (Gita, 20 Dec): an App Developer who switched the practice space to 🎓 Training ("tr") is a trainee there. */
@@ -409,8 +408,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   const GLOBAL_EYE_ON = !!practice;   // b559: stays in practice with the To Do group (Gita, 23 Dec: "Hold on the to-do")
   /* b505 (Gita, 20 Dec): delegate watching a batch you sent. Practice first. */
   const SHIPDEL_ON = true;   // b515: live (Gita, 20 Dec 10:53 PM IST)
-  /* b581 (Gita, 25 Dec): the “My cash” window is a row of the Permissions table. Practice first. */
-  const MYCASH_ON = !!practice;
+  /* b581 (Gita, 25 Dec): the “My cash” window is a row of the Permissions table. Live since b583 (Gita, 25 Dec, 5:25 PM IST: "Push this permission live."). */
+  const MYCASH_ON = true;
   const regSellOk = () => REGSELL_ON;
   /* b500: a Solo copy leaves the server with customers' and team members' names, phones and emails swapped for
      stand-ins (solohide.js), so a phone never holds anyone's contact details. */
@@ -639,7 +638,6 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     }
     try { app.setUndoKey_(me ? 'e:' + String(me).toLowerCase() + ctx
       : (linkKey && String(p.by || '').trim() ? 'k:' + linkKey + ':' + String(p.by).trim().toLowerCase().slice(0, 40) : '')); } catch (err) {}
-    ASKER_TRAINEE = isTrainee(me);
     if (me && p.va && typeof p.va === 'object') me = viewAs(me, p.va);
     LAST_TRAINEE = isTrainee(me);
     // The people Universal may view the app as (practice only).
@@ -1174,7 +1172,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
      the row is not in use: the page then shows it to Sellers, as before. */
   const MYCASH_KEY = 'my_cash_window';
   function myCashWin(me, mine) {
-    if (!MYCASH_ON || !me || ASKER_TRAINEE) return undefined;
+    if (!MYCASH_ON || !me) return undefined;
     const row = propJSON('permTable')[MYCASH_KEY] || {}, defs = people.permDefaults()[MYCASH_KEY], roles = {};
     (mine || []).map(g => g.role).concat(auth.isAdmin(me) ? ['U', 'AD'] : []).forEach(r => { const k = r === 'AD' ? 'U' : r; roles[r] = row[k] || defs[k] || 'n'; });
     return { own: (propJSON('permPeople')[String(me).toLowerCase()] || {})[MYCASH_KEY] || '', roles };
