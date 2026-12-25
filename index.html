@@ -3272,6 +3272,9 @@ html.bn11 .sp .sp-axnew .ln-new{display:flex;flex-wrap:wrap;gap:6px;align-items:
 .al-row.undone .al-text{text-decoration:line-through;color:var(--muted)}
 .al-undone{color:var(--clay);font-weight:700}
 .al-act .btn{white-space:nowrap}
+.al-act{display:flex;flex-direction:column;align-items:stretch;gap:6px}   /* b590: ✏️ Edit above Delete */
+.al-place{margin:8px 0 0}
+.rc-grp-pick{margin:8px 0}.rc-grp-pick .nt-tick{display:flex;margin:4px 0}.rc-grp-acts{margin-top:6px}   /* b590 */
 .al-tog{background:none;border:none;padding:4px 0 0;color:var(--saffron-d);font-weight:700;font-size:12px;cursor:pointer;box-shadow:none}
 .al-parts{margin-top:5px;border-left:2px solid var(--line-d);padding-left:9px;display:flex;flex-direction:column;gap:4px}
 .al-parts[hidden]{display:none}
@@ -3699,7 +3702,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b589</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b590</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -13834,6 +13837,10 @@ function fitLogFilter(){
   p.style.setProperty('--lf-room', Math.max(140, Math.floor(up ? above : below)) + 'px');
 }
 window.addEventListener('resize', ()=>fitLogFilter());
+/* b590 (Gita, live Build Note, 26 Dec: "The sorting functions in the dashboard, you shouldn't have to click done. You
+   should just click or unclick the check boxes and the sort should happen."): each tick already sorts at once, so the
+   filter lists lose their Done button; Clear stays, and a tap anywhere else closes the list. Live. */
+const SORT_NODONE_ON = true;
 function logFilterCount(){ return LOG_FILTERS.book.size + LOG_FILTERS.status.size + LOG_FILTERS.pay.size; }
 
 function renderLogFilter(){
@@ -13848,8 +13855,8 @@ function renderLogFilter(){
     `<label class="lf-row ${cls||''}"><input type="checkbox" data-facet="${facet}" data-lf="${esc(token)}"
       ${LOG_FILTERS[facet].has(token)?'checked':''}> <span>${esc(label)}</span></label>`;
   const foot = f => `<div class="lf-foot">
-      <button class="btn btn-ghost btn-sm" data-act="lfclear" data-facet="${f}" ${LOG_FILTERS[f].size?'':'disabled'}>Clear</button>
-      <button class="btn btn-primary btn-sm" data-act="lfdone">Done</button></div>`;
+      <button class="btn btn-ghost btn-sm" data-act="lfclear" data-facet="${f}" ${LOG_FILTERS[f].size?'':'disabled'}>Clear</button>${SORT_NODONE_ON ? '' : `
+      <button class="btn btn-primary btn-sm" data-act="lfdone">Done</button>`}</div>`;
 
   // Only offer what actually appears in this log, so each list stays short.
   const panels = {
@@ -17699,6 +17706,27 @@ function upiOverlap(A, B, max){
 }
 let RECON_SHOTS = {};               // per event and method: the screenshots read and their amounts
 function upiKey(loc, t, c){ return loc + '|' + t + '|' + c; }
+/* b590 (Gita, live Build Note, 26 Dec: "Laksmhi devi, kubera and ganesha are three QRs that funnel to the same bank
+   account ... on the reconciliation screen, I'd like to be able to reconcile them all as a whole ... upload screen shots
+   that cover all three at once"): in Reconcile's Money, 🔗 Reconcile together joins payment types of one currency into
+   one line: their records added up, one Counted box, one 📷 for the statement that covers them all. Each type keeps
+   its own name and money everywhere else. The group is remembered for the region on this device. Practice first. */
+const RC_GRP_ON = PRACTICE_NEW;
+const RC_GK = '⊕';   // the joined line's stand-in name
+function rcRegionOf(loc){ const e = (STATE.events||[]).find(x=>x.eventId===loc); if(e) return e.regionId || '';
+  const r = (STATE.regions||[]).find(x=>x.whLoc===loc); return r ? r.regionId : loc; }
+function rcGroupAll(){ try{ return JSON.parse(localStorage.getItem('tbs_rcgrp') || '{}') || {}; }catch(e){ return {}; } }
+function rcGroupKeys(loc){ if(!RC_GRP_ON) return []; const g = rcGroupAll()[rcRegionOf(loc)]; return Array.isArray(g) ? g : []; }
+function rcGroupSet(loc, keys){ const a = rcGroupAll(); if(keys && keys.length > 1) a[rcRegionOf(loc)] = keys; else delete a[rcRegionOf(loc)];
+  try{ localStorage.setItem('tbs_rcgrp', JSON.stringify(a)); }catch(e){} }
+/* The group as it applies to this count: only its types that are here, two or more, in one currency. */
+function rcGroupHere(loc, methods){
+  const keys = rcGroupKeys(loc), here = methods.filter(m=>m.ptype!=='Cash' && keys.includes(m.ptype+'|'+m.cur));
+  if(here.length < 2 || new Set(here.map(m=>m.cur)).size > 1) return null;
+  return { cur: here[0].cur, members: here, expected: Math.round(here.reduce((t,m)=>t+m.expected, 0)*100)/100,
+    name: here.map(m=>m.ptype).join(' + ') };
+}
+function rcTypesOf(loc, t, c){ return t===RC_GK ? rcGroupKeys(loc).filter(k=>k.split('|')[1]===c).map(k=>k.split('|')[0]) : [t]; }
 function upiTotal(st){ return Math.round(st.amts.filter(a=>a.on).reduce((t,a)=>t+a.amt, 0)*100)/100; }
 async function upiAddShots(loc, t, c, files, done){
   const k = upiKey(loc, t, c), st = RECON_SHOTS[k] = RECON_SHOTS[k] || { files: [], amts: [], busy: 0 };
@@ -17745,7 +17773,8 @@ function upiAppTx(loc, t, c){
   const by = {};
   (STATE.sales||[]).forEach(s=>{
     if(!s || s.location!==loc || pendingFlag(s)) return;
-    const amt = legs(s).filter(l=>l.type===t && String(l.cur||'').toUpperCase()===c).reduce((x,l)=>x+l.amt, 0);
+    const ts = rcTypesOf(loc, t, c);   // b590: a joined line matches every type in it
+    const amt = legs(s).filter(l=>ts.includes(l.type) && String(l.cur||'').toUpperCase()===c).reduce((x,l)=>x+l.amt, 0);
     if(!(amt > 0)) return;
     const k = s.bundle ? 'B'+s.bundle : 'S'+s.saleId;
     by[k] = (by[k] || 0) + amt;
@@ -17766,7 +17795,7 @@ function upiWinnowHTML(loc, t, c, st){
   const flags = r.off.map(x=>{ const d = Math.abs(x.app - x.shot), m = esc(reconMoney(x.amt, c));
     return `<div class="upi-flag">⚠ <b>${m}:</b> ${x.app} in the app, ${x.shot} in the screenshots ·
       ${x.shot < x.app ? `${d} fewer in the screenshots` : `${d} missing in the app`}</div>`; });
-  return `<div class="upi-check">${flags.length ? flags.join('') : `<div class="upi-ok">✓ Every ${esc(t)} payment in the app matches one in the screenshots.</div>`}
+  return `<div class="upi-check">${flags.length ? flags.join('') : `<div class="upi-ok">✓ Every ${esc(t===RC_GK ? rcTypesOf(loc, t, c).join(' + ') : t)} payment in the app matches one in the screenshots.</div>`}
     <div class="upi-sub">${r.matched} payment${r.matched===1?'':'s'} matched amount for amount</div></div>`;
 }
 function upiBoxHTML(loc, t, c){
@@ -17930,8 +17959,15 @@ function reconSaveAll(loc, counts, keep){
   const pk = Object.keys(d.pay||{});
   if(pk.length){
     const exp = {}; reconMethods(loc, RECON_EXTRA[loc]).forEach(m=>{ exp[m.ptype+'|'+m.cur] = m.expected; });
-    const items = pk.map(k=>{ const [t, c] = k.split('|'); const st = RECON_SHOTS[upiKey(loc, t, c)];
-      return {id:reconNewId(), ptype:t, cur:c, expected:Number(exp[k])||0, counted:Number(d.pay[k]), files: st ? st.files.map(f=>f.id).join(' ') : ''}; });
+    const items = [].concat(...pk.map(k=>{ const [t, c] = k.split('|'); const st = RECON_SHOTS[upiKey(loc, t, c)];
+      const files = st ? st.files.map(f=>f.id).join(' ') : '';
+      /* b590: a joined line is saved as each of its types, every one matched to its records, and any difference on the
+         first, with the statement on all of them. */
+      if(t===RC_GK){ const G = rcGroupHere(loc, reconMethods(loc, RECON_EXTRA[loc])); if(!G || G.cur!==c) return [];
+        const gap = Math.round((Number(d.pay[k]) - G.expected)*100)/100;
+        return G.members.map((m, i)=>({id:reconNewId(), ptype:m.ptype, cur:c, expected:m.expected, counted:Math.round((m.expected + (i===0 ? gap : 0))*100)/100, files})); }
+      if(pk.includes(RC_GK+'|'+c) && rcGroupKeys(loc).includes(k)) return [];   // counted in its joined line
+      return [{id:reconNewId(), ptype:t, cur:c, expected:Number(exp[k])||0, counted:Number(d.pay[k]), files}]; }));
     commit({action:'reconPay', location:loc, items}, st=>{
       st.recon = (st.recon||[]).filter(r=>!(r.location===loc && r.kind==='pay' && r.status!=='done'));
       items.forEach(it=>{ const same = Math.abs(it.counted-it.expected)<0.005;
@@ -18281,7 +18317,15 @@ function reconModal(loc, mode){
       <div class="hint">Count the cash in the box (leave out any change float) and check each statement: GPay and every other method.</div>
       ${reconHandHTML(loc)}
       <div class="rc-row rc-head"><div>Method</div><div class="rc-n">Records</div><div class="rc-n">Counted</div><div class="rc-n">Diff</div></div>
-      <div id="rcPay">${methods.map(m=>{ const prev = pays.find(r=>r.ptype===m.ptype && r.cur===m.cur);
+      <div id="rcPay">${(()=>{ const G = rcGroupHere(loc, methods); if(!G) return '';
+        const prevs = G.members.map(m=>pays.find(r=>r.ptype===m.ptype && r.cur===m.cur));
+        const prevSum = prevs.every(Boolean) ? Math.round(prevs.reduce((t,r)=>t+Number(r.counted||0), 0)*100)/100 : '';
+        return `<div class="rc-row rc-grp"><div class="rc-m">🔗 ${esc(G.name)} <span class="rc-cur">${esc(G.cur)}</span>
+            <label class="upi-btn" title="Add statement screenshots that cover all of them">📷<input type="file" accept="image/*" multiple hidden data-upifile="${esc(RC_GK+'|'+G.cur)}"></label></div>
+          <div class="rc-n">${esc(reconMoney(G.expected, G.cur))}</div>
+          <input class="cl-in rc-pin" type="number" step="any" inputmode="decimal" data-t="${esc(RC_GK)}" data-c="${esc(G.cur)}" data-exp="${G.expected}" value="${prevSum}">
+          <div class="cl-diff" data-pd="${esc(RC_GK+'|'+G.cur)}"></div></div>
+          <div class="rc-hsub">Reconciled together, with one statement. <button type="button" class="btn btn-ghost btn-xs" data-rcgrpoff="1">Separate them</button></div>${upiBoxHTML(loc, RC_GK, G.cur)}`; })()}${methods.filter(m=>{ const G = rcGroupHere(loc, methods); return !(G && G.members.includes(m)); }).map(m=>{ const prev = pays.find(r=>r.ptype===m.ptype && r.cur===m.cur);
         const shots = m.ptype!=='Cash';
         return `<div class="rc-row"><div class="rc-m">${esc(m.ptype)} <span class="rc-cur">${esc(m.cur)}</span>
             ${shots ? `<label class="upi-btn" title="Add statement screenshots">📷<input type="file" accept="image/*" multiple hidden data-upifile="${esc(m.ptype+'|'+m.cur)}"></label>` : ''}</div>
@@ -18291,6 +18335,10 @@ function reconModal(loc, mode){
           prev && prev.status==='done' && prev.files ? `<div class="rc-files">${String(prev.files).split(/\s+/).filter(Boolean).map(id=>{ nfMeta(id);
             return fileDelChip(id, `data-rcfdel="${esc(prev.id)}" data-file="${esc(id)}"`); }).join('')}</div>` : ''}${shots ? upiBoxHTML(loc, m.ptype, m.cur) : ''}`; }).join('')}</div>
       ${methods.some(m=>m.ptype!=='Cash') ? '<div class="hint">📷 beside a method: add screenshots of its statement (GPay, PhonePe, Paytm…) and the app adds up the amounts for you.</div>' : ''}
+      ${RC_GRP_ON && !rcGroupHere(loc, methods) && methods.filter(m=>m.ptype!=='Cash').length > 1 ? `<div class="rc-grp-pick"><button type="button" class="btn btn-sm btn-ghost" id="rcGrpOpen">🔗 Reconcile several together</button>
+        <div id="rcGrpBox" hidden><div class="hint">Tick the payment types that go into the same bank account. They are counted as one line, with one statement.</div>
+          ${methods.filter(m=>m.ptype!=='Cash').map(m=>`<label class="nt-tick ch-tick"><input type="checkbox" data-rcgk="${esc(m.ptype+'|'+m.cur)}"> ${esc(m.ptype)} <span class="rc-cur">${esc(m.cur)}</span></label>`).join('')}
+          <div class="rc-grp-acts"><button type="button" class="btn btn-sm btn-primary" id="rcGrpGo">Reconcile together</button></div></div></div>` : ''}
       <div class="rc-add"><select id="rcAddT">${curPayTypes().filter(t=>!/^(gift|mixed)$/i.test(t)).map(t=>`<option>${esc(t)}</option>`).join('')}</select>
         <select id="rcAddC">${curCurrencies().map(c=>`<option>${esc(c)}</option>`).join('')}</select>
         <button class="btn btn-sm btn-ghost" id="rcAdd">＋ Add a method</button></div>
@@ -18366,6 +18414,15 @@ function reconModal(loc, mode){
     (RECON_EXTRA[loc] = RECON_EXTRA[loc] || []).push($('#rcAddT').value+'|'+$('#rcAddC').value);
     redraw();
   });
+  // b590: joining payment types into one line, and separating them again.
+  const gOpen = $('#rcGrpOpen'); if(gOpen) gOpen.addEventListener('click', ()=>{ const b = $('#rcGrpBox'); b.hidden = !b.hidden; });
+  const gGo = $('#rcGrpGo'); if(gGo) gGo.addEventListener('click', ()=>{
+    const keys = [...document.querySelectorAll('#modal [data-rcgk]:checked')].map(x=>x.dataset.rcgk);
+    if(keys.length < 2){ $('#modalErr').textContent = 'Tick two or more payment types to reconcile together.'; return; }
+    if(new Set(keys.map(k=>k.split('|')[1])).size > 1){ $('#modalErr').textContent = 'Only payment types in the same currency can be reconciled together.'; return; }
+    $('#modalErr').textContent = ''; rcGroupSet(loc, keys); redraw(); });
+  $('#modal').addEventListener('click', e=>{ if(!e.target.closest('[data-rcgrpoff]')) return;
+    rcGroupSet(loc, []); if(RD) Object.keys(RD.pay||{}).forEach(k=>{ if(k.split('|')[0]===RC_GK) delete RD.pay[k]; }); redraw(); });
   // Screenshots: read, listed with ticks, and the ticked total put in Counted.
   const totalInto = k => { const st = RECON_SHOTS[upiKey(loc, ...k.split('|'))]; return st && st.amts.length ? {[k]: String(upiTotal(st))} : {}; };
   $('#rcPay').addEventListener('change', e=>{
@@ -22643,8 +22700,8 @@ function finExpSecHTML(){
   const may = EXP.opt && EXP.opt.mayPay;
   const facet = (k, label, set, opts) => `<span class="log-filter-wrap"><button type="button" class="flt-btn${set.size?' on':''}" data-act="finexflt" data-f="${k}">${esc(label)}${set.size ? ' (' + set.size + ')' : ''} ▾</button>
       <div class="log-filter" data-xpanel="${k}" ${E.open===k?'':'hidden'}>${opts.length ? opts.map(([v, l, n])=>`<label class="lf-row"><input type="checkbox" data-xf="${k}" value="${esc(v)}" ${set.has(v)?'checked':''}> <span class="no-edit">${esc(l)}</span> <span class="fin-n">${n}</span></label>`).join('') : '<div class="lf-empty">Nothing yet.</div>'}
-        <div class="lf-foot"><button type="button" class="btn btn-ghost btn-sm" data-act="finexclr" data-f="${k}" ${set.size?'':'disabled'}>Clear</button>
-          <button type="button" class="btn btn-primary btn-sm" data-act="finexflt" data-f="">Done</button></div></div></span>`;
+        <div class="lf-foot"><button type="button" class="btn btn-ghost btn-sm" data-act="finexclr" data-f="${k}" ${set.size?'':'disabled'}>Clear</button>${SORT_NODONE_ON ? '' : `
+          <button type="button" class="btn btn-primary btn-sm" data-act="finexflt" data-f="">Done</button>`}</div></div></span>`;
   const head = (k, l, cls) => `<button type="button" class="fx-h ${cls}" data-act="finexsort" data-k="${k}">${esc(l)}${E.sort===k ? (E.dir>0?' ▲':' ▼') : ''}</button>`;
   /* A row each, like the sales log (Gita, 2026-10-20): the date, what it was
      for and what it cost; tapping it opens the rest. */
@@ -22738,8 +22795,8 @@ function finDrSecHTML(){
   const list = finDrShown();
   const facet = `<span class="log-filter-wrap"><button type="button" class="flt-btn${R.curs.size?' on':''}" data-act="drflt">Currency${R.curs.size ? ' (' + R.curs.size + ')' : ''} ▾</button>
       <div class="log-filter" ${R.open ? '' : 'hidden'}>${curs.length ? curs.map(c=>`<label class="lf-row"><input type="checkbox" data-drc="${esc(c)}" value="${esc(c)}" ${R.curs.has(c)?'checked':''}> <span>${esc(c)}</span> <span class="fin-n">${all.filter(x=>curOf(x).includes(c)).length}</span></label>`).join('') : '<div class="muted-note">None yet.</div>'}
-        <div class="lf-foot"><button type="button" class="btn btn-ghost btn-sm" data-act="drclr" ${R.curs.size?'':'disabled'}>Clear</button>
-          <button type="button" class="btn btn-primary btn-sm" data-act="drflt">Done</button></div></div></span>`;
+        <div class="lf-foot"><button type="button" class="btn btn-ghost btn-sm" data-act="drclr" ${R.curs.size?'':'disabled'}>Clear</button>${SORT_NODONE_ON ? '' : `
+          <button type="button" class="btn btn-primary btn-sm" data-act="drflt">Done</button>`}</div></div></span>`;
   const row = c => { const open = FIN.drOpen.has(c.id), where = finDrPlace(c.place) || c.label || '';
     return `<div class="log-item fx-item dr-item${open?' open':''}" data-drid="${esc(c.id)}">
       <div class="dr-row" data-act="dropen" data-id="${esc(c.id)}"><span class="fx-d dr-d"><span class="fx-dl">${esc(c.date||'')}</span><span class="fx-ds">${esc(finShortDate(c.date||''))}</span></span>
@@ -36778,11 +36835,12 @@ function transferStockModal(opts){
   const drop = {};                     // sub-warehouse emptied by this transfer → 'del' (gone once the books arrive) or 'keep'
 
   openModal(`
-    ${mHead(split ? 'Sub-Warehouses' : opts.edit ? 'Edit Batch in Transit' : 'Transfer Existing Stock')}
+    ${mHead(opts.redo ? 'Edit Transfer' : split ? 'Sub-Warehouses' : opts.edit ? 'Edit Batch in Transit' : 'Transfer Existing Stock')}
     <div class="m-body sp${split ? ' xf-split' : ''}${STOCK_COMPACT_ON ? ' cmp' : ''}">
       ${split ? `<div class="hint">Split the stock on this warehouse's shelf into sub-warehouses, each kept by a devotee. Name each one and type how many of each book goes there. Once made, they can be chosen as a destination any time books move, and when books come back from events (Reconcile).</div>
         <div class="warn sw-first">There must be books in stock before you can transfer them into sub-warehouses. If you have books in transit, please wait until you accept the original inventory.</div>` : ''}
       ${opts.edit ? `<div class="hint xf-edit">Everything this batch was sent with is filled in, and its books count as back where they came from. Change anything, then press Transfer: it is sent again just as you leave it, shipping cost included.</div>` : ''}
+      ${opts.redo ? `<div class="hint xf-edit">Everything this transfer did is filled in, and its books count as back where they came from. Change anything, then press Transfer: it replaces the old entry in the Activity Log, which stays there marked as undone.</div>` : ''}
       ${BN21_ON && !split ? '<div class="sx-h xf-top">Choose the Origin and Destination</div>' : ''}
       <div class="xf-return"${opts.edit ? ' style="display:none"' : ''}><button type="button" class="btn btn-ghost btn-sm" id="xfIn">⬇ Transfer In</button>
         <button type="button" class="btn btn-ghost btn-sm" id="xfOut">⬆ Transfer Out</button>
@@ -36853,7 +36911,11 @@ function transferStockModal(opts){
         c.capped = true; }
       if(opts.edit && !c.reship){ const q1 = c.qty, bk = opts.back || {};
         c.qty = (loc, id) => q1.call(c, loc, id) + ((bk[loc]||{})[id]||0); c.reship = true; }
+      // b590: editing a transfer from the Activity Log: its books count as back on the shelf they left.
+      if(opts.redo && !c.redone){ const q2 = c.qty, bk = opts.redo.back || {};
+        c.qty = (loc, id) => q2.call(c, loc, id) + ((bk[loc]||{})[id]||0); c.redone = true; }
       if(first && opts.edit && !opts.filled){ opts.filled = true; reshipFill(); draw(true); }
+      else if(first && opts.redo && !opts.filled){ opts.filled = true; redoFill(); draw(true); }
       else if(first && opts.fill && !opts.filled){ opts.filled = true; fillItems(opts.fill); draw(true); }
       else if(first) draw(); else refresh();
     });
@@ -37305,6 +37367,13 @@ function transferStockModal(opts){
         same:String(p.receiver||'')===String(typed.receiver||'') && String(p.receiverPhone||'')===String(typed.receiverPhone||''),
         receiver:p.receiver || '', receiverPhone:p.receiverPhone || '', touched:true}));
     }
+  }
+  /* b590: a transfer being edited from the Activity Log, filled in as it was sent. */
+  function redoFill(){
+    const R = opts.redo;
+    travel = 'now'; typed.note = R.note || '';
+    if(R.dst){ ensureSws(); Object.keys(R.dst).forEach(h=>Object.keys(R.dst[h]).forEach(id=>{ typed['d:'+h+':'+id] = String(R.dst[h][id]); })); }
+    else Object.keys(opts.fill||{}).forEach(id=>{ typed['m:'+opts.fromLoc+':'+id] = String(opts.fill[id]); });
   }
   /* b438: a stock request's books and numbers, put in the table (as the paste box does). */
   function fillItems(items){
@@ -37857,7 +37926,8 @@ function transferStockModal(opts){
           make:w=>xfShipCost(w, f, t, n, '', movePrefix), descIf:/^Shipping(: \d+ books? from | \d+ Books? to )/,
           desc:BN19_ON ? shipRecap(n, t) : 'Shipping: ' + n + ' book' + (n===1?'':'s') + ' from ' + placeLabel(f) + ' to ' + placeLabel(t)});
       return; }
-    commit({action:'transferMulti', moves, note, movePrefix, season}, fromHere ? st=>{
+    commit(Object.assign({action:'transferMulti', moves, note, movePrefix, season}, opts.redo ? {replaces:opts.redo.id} : {}), fromHere ? st=>{
+      if(opts.redo) undoMovesLocal(st, opts.redo.ids || []);   // b590: the old entry's books go back first
       moves.forEach((m,i)=>{
         const fB = invQty(m.from, m.bookId), tB = invQty(m.to, m.bookId);
         invAdd(st, m.from, m.bookId, -m.qty);
@@ -38432,6 +38502,58 @@ function personLogModal(name, id){
   }).catch(err=>{ if(!box.isConnected) return; $('#plState').hidden = true; $('#modalErr').textContent = err.message; });
 }
 
+/* b590 (Madhu Krishna's App Improvement, live Build Note, 26 Dec: "a separate activity log for each warehouse ... when
+   viewing the activity log for the Delhi warehouse, we should be able to see all the stock movements, including what
+   came in and what went out" and "the option to edit previously logged activities"; Gita: "have the edit button take
+   the user to the protocol, don't just edit it in the activity log"): a Place drop-down above the list (Everywhere,
+   or one warehouse, sub-warehouse or event), and ✏️ Edit on a transfer, which opens Transfer Stock filled in.
+   Practice first. */
+const AL_PLACE_ON = PRACTICE_NEW, AL_EDIT_ON = PRACTICE_NEW;
+let AL_PLACE = '';
+function alPlaceItems(){
+  const regs = (CUR_LEVEL==='season' || !CUR_REGION) ? (STATE.regions||[]) : [currentRegion()].filter(Boolean);
+  const out = [{v:'', l:'Everywhere'}];
+  regs.forEach(r=>{
+    out.push({v:'hd:' + r.regionId, l:r.name, kind:'head'});
+    if(r.whLoc) out.push({v:r.whLoc, l:r.name + ' (warehouse)', up:[r.name]});
+    (typeof swListOf==='function' ? swListOf(STATE, r.regionId) : []).forEach(h=>out.push({v:h.holderId, l:h.name + ' (sub-warehouse)', up:[r.name]}));
+    (STATE.events||[]).filter(e=>e.regionId===r.regionId).forEach(e=>out.push({v:e.eventId, l:e.name, up:[r.name]}));
+  });
+  return out;
+}
+function alAtPlace(e){
+  if(!AL_PLACE_ON || !AL_PLACE) return true;
+  return (e.locs||[]).some(l=>{ if(l===AL_PLACE) return true;
+    if(!/^sh_/.test(l)) return false;
+    const sh = (STATE.shipments||[]).find(x=>x.shipId===l);
+    return !!sh && [sh.toLoc, sh.origin, sh.fromLoc].includes(AL_PLACE); });
+}
+/* A transfer that can be opened again in Transfer Stock: every movement still on record, all from one shelf, to one
+   place or to several sub-warehouses. */
+function alEditPlan(e){
+  if(!AL_EDIT_ON || !e || e.action!=='transferMulti' || !e.canUndo || e.undoneAt || (e.parts||[]).some(x=>x.undone)) return null;
+  const ms = (e.moves||[]).map(id=>(STATE.stockMoves||[]).find(m=>String(m.id)===String(id)));
+  if(!ms.length || ms.some(m=>!m || m.kind!=='TRANSFER' || /^sh_/.test(m.fromLoc||'') || /^sh_/.test(m.toLoc||''))) return null;
+  const from = ms[0].fromLoc; if(ms.some(m=>m.fromLoc!==from)) return null;
+  const tos = [...new Set(ms.map(m=>m.toLoc))];
+  const fill = {}, back = {[from]:{}}, dst = {};
+  ms.forEach(m=>{ const q = Number(m.qty)||0; fill[m.bookId] = (fill[m.bookId]||0) + q; back[from][m.bookId] = (back[from][m.bookId]||0) + q;
+    (dst[m.toLoc] = dst[m.toLoc] || {})[m.bookId] = ((dst[m.toLoc]||{})[m.bookId]||0) + q; });
+  if(tos.length > 1){
+    const reg = (STATE.regions||[]).find(r=>r.whLoc===from);
+    const hs = new Set(reg ? swListOf(STATE, reg.regionId).map(h=>h.holderId) : []);
+    if(!reg || tos.some(t=>!hs.has(t))) return null;
+    return {from, split:true, dst, back, fill, ids:ms.map(m=>m.id), note:ms[0].note||''};
+  }
+  return {from, to:tos[0], back, fill, ids:ms.map(m=>m.id), note:ms[0].note||''};
+}
+function alEditOpen(e){
+  const P = alEditPlan(e); if(!P) return;
+  const redo = {id:e.id, ids:P.ids, back:P.back, note:P.note, dst:P.split ? P.dst : null};
+  closeModal();
+  setTimeout(()=>P.split ? transferStockModal({split:true, fromLoc:P.from, redo})
+    : transferStockModal({fromLoc:P.from, toLoc:P.to, fill:P.fill, redo}), 0);
+}
 function activityModal(){
   if(isSeller()) return;
   const sid = ACT_ALL;
@@ -38443,6 +38565,7 @@ function activityModal(){
     <div class="m-body">
       <div class="hint">All activity from the app is logged here.<br>Delete with care.</div>
       <input id="alSearch" class="al-search" type="search" placeholder="Search — a title, a place, a name">
+      ${AL_PLACE_ON ? `<div class="field al-place"><label>Place</label>${comboHTML('alPlaceC', (alPlaceItems().find(x=>x.v===AL_PLACE)||{l:'Everywhere'}).l, 'Search places')}</div>` : ''}
       <div id="alState" class="hint sp-loading"><span class="spin-d"></span></div>
       <div id="alList" class="al-list"></div>
       <div class="err" id="modalErr"></div>
@@ -38456,6 +38579,7 @@ function activityModal(){
     const q = fold(($('#alSearch').value||'').trim());
     const all = activityHere(list.concat(looseMoveEntries(list)))
       .filter(e=>!q || fold(actWords(e, actView(e))).includes(q))
+      .filter(alAtPlace)
       .sort((a,b)=>new Date(b.ts)-new Date(a.ts));
     /* The most recent first, a page at a time (Gita, 2026-10-20: the list
        scrolled on for ever). A search looks through everything. */
@@ -38479,7 +38603,7 @@ function activityModal(){
             ? `${(whoOn()||e.who||actSeasonTag(e))?' · ':''}<span class="al-undone">Undone${e.undoneBy?' by '+byHTML(e.undoneBy):''}</span>`
             : (someGone ? `${(whoOn()||e.who||actSeasonTag(e))?' · ':''}<span class="al-undone">Partly undone</span>` : '')}</div>
           ${dd}</div>
-        <div class="al-act">${(e.canUndo && !undone)
+        <div class="al-act">${alEditPlan(e) ? `<button type="button" class="btn btn-ghost btn-sm" data-aledit="${esc(e.id)}">✏️ Edit</button>` : ''}${(e.canUndo && !undone)
           ? `<button type="button" class="btn btn-danger btn-sm" data-alundo="${esc(e.id)}">${parts.length>1?'Delete all':'Delete'}</button>` : ''}</div>
       </div>`;
     });
@@ -38489,8 +38613,11 @@ function activityModal(){
   }
   let showN = AL_PAGE;
   $('#alSearch').addEventListener('input', ()=>{ showN = AL_PAGE; draw(); });
+  if(AL_PLACE_ON) comboBind('alPlaceC', alPlaceItems(), AL_PLACE, v=>{ AL_PLACE = v; showN = AL_PAGE; draw(); });
   $('#alList').addEventListener('click', async e=>{
     if(e.target.closest('[data-almore]')){ showN += AL_PAGE; draw(); return; }
+    const ed = e.target.closest('[data-aledit]');
+    if(ed){ const en = list.find(x=>x.id===ed.dataset.aledit); if(en) alEditOpen(en); return; }
     const tog = e.target.closest('[data-altog]');
     if(tog){ const id = tog.dataset.altog; OPEN_ACT.has(id) ? OPEN_ACT.delete(id) : OPEN_ACT.add(id); draw(); return; }
     /* Delete is instant: the entry is marked undone here, the books go back on
@@ -39303,6 +39430,8 @@ document.addEventListener('click',e=>{
     document.querySelectorAll('.log-filter[data-panel]').forEach(p=>{ if(!p.hidden) p.hidden=true; });
     // Finance's expense filters close the same way.
     document.querySelectorAll('.log-filter[data-xpanel]').forEach(p=>{ if(!p.hidden){ p.hidden = true; if(typeof FIN!=='undefined') FIN.ex.open = ''; } });
+    // b590: and so does Dollars Received's, now that it has no Done.
+    if(typeof FIN!=='undefined' && FIN.dr && FIN.dr.open){ FIN.dr.open = ''; try{ finDrRender(); }catch(err){} }
   }
 });
 
