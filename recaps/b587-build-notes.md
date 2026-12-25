@@ -14,3 +14,15 @@
 | live #9 | A half sentence that #10 says in full: deleted. | | |
 
 Tests: test/b587.js (18), deploy gate (workergolden, auth, bridge, readkey, buildtag), support455/460, recon359, reconextra569, practice; browser: buttons558 (+ Exhibition Books, View as; Android and iPhone sizes, keypad up), xfandroid557, mycash581, golive584, combo568, reconextra569. recon360/recon373 fail the same 2 checks on main. Not tried on a real phone.
+
+## b588: live #10, in-house payment accounts (practice first)
+- [ ] Practice › a region › Payment Types › 🏦 Payment Accounts: each payment type is set to In-house, Someone in the app, or Someone without the app.
+- [ ] Reconcile bar: money counted in an account that is not in-house shows under "Not in an in-house account:" with "Ask to transfer".
+- [ ] The account owner gets it in the bell, adds a screenshot and taps Transferred; the receiver taps Mark Received.
+
+## b589: nothing flashes when a page loads (live and practice)
+- [ ] A tab in View as no longer shows your own admin screen for a moment before the person's view (each copy kept on the device now says whose view it was made for, so one tab never draws another tab's).
+- [ ] The page waits to know who you are before it shows, so To Do and the other screens never appear first without your own buttons.
+- [ ] The page shows once the server has answered, so last visit's numbers never show and then change. With no internet it still opens from the copy on the device.
+- [ ] Expenses and Net Sales stay blank until the books' cost has arrived, instead of showing a figure without it and then jumping.
+- Checked by filming reloads frame by frame: 7 roles through View as, live and practice, with and without a saved copy, two tabs, Finance, and offline.

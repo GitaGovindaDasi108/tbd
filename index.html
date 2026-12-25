@@ -567,6 +567,7 @@ html.nav-jump main{opacity:0;transition:none}
 /* "sold" set small beside the big number in the totals bar. */
 .tcard .sub-cost{color:var(--clay);font-weight:700}
 .tcard .sub-don{color:var(--donate);font-weight:700}
+.tc-coll.bc-wait .tc-q2,.tc-coll.bc-wait .tc-net,.tc-coll.bc-wait .tc-eq{visibility:hidden}
 .tc-coll{display:grid;grid-template-columns:minmax(min-content,1fr) minmax(min-content,max-content);grid-template-areas:"q1 q2" "q3 q4";column-gap:10px;row-gap:2px;align-items:start}
 .tc-q1{grid-area:q1;min-width:0} .tc-q2{grid-area:q2;text-align:right;margin-top:0} .tc-q3{grid-area:q3;min-width:0} .tc-q4{grid-area:q4;text-align:right;align-self:end}
 .tc-q2 > div, .tc-coll .label{white-space:nowrap}
@@ -3698,7 +3699,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b588</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b589</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -6096,13 +6097,16 @@ const ACTING = {
    once instead of the signed-out one first. */
 const ME_CACHE = {
   KEY: 'tbs_me',
-  get(){ try{ return JSON.parse(localStorage.getItem(this.KEY) || 'null'); }catch(e){ return null; } },
-  set(v){ try{ v ? localStorage.setItem(this.KEY, JSON.stringify(v)) : localStorage.removeItem(this.KEY); }catch(e){} }
+  // b589: only the copy made for this tab's View as and role is drawn from (see cacheWho).
+  get(){ try{ const v = JSON.parse(localStorage.getItem(this.KEY) || 'null'); return v && v._who === cacheWho() ? v : null; }catch(e){ return null; } },
+  set(v){ try{ v ? localStorage.setItem(this.KEY, JSON.stringify(Object.assign({}, v, {_who:cacheWho()}))) : localStorage.removeItem(this.KEY); }catch(e){} }
 };
 const signedInHere = () => !SHARE_KEY && !!CONFIG.GOOGLE_CLIENT_ID && !!SESSION.get();
+const BOOT_SHOW = { fn:null, meDone:false };
 async function loadMe(){
   if(!signedInHere()) return;
   try{ ME = (await post({action:'me'})).result; ME_CACHE.set(ME); renderAll(); }catch(e){}
+  if(!BOOT_SHOW.meDone){ BOOT_SHOW.meDone = true; try{ BOOT_SHOW.fn && BOOT_SHOW.fn(); }catch(e){} }
   // b484: a trainee's practice space shows only what is live; the switches are read once, as the page loads.
   if(PRACTICE && ME && !!ME.trainee !== TRAINEE){
     const k = 'tbs_trainee_reload', want = ME.trainee ? '1' : '0';
@@ -6694,13 +6698,20 @@ const CACHE_KEY = 'tbs_cache' + (SHARE_KEY ? '_' + SHARE_KEY : '');
    has answered for that season in this visit. */
 const FRESH_SEASONS = new Set();
 const freshHere = () => !!(STATE && FRESH_SEASONS.has(STATE.activeSeason || ''));
+/* b589 (Gita, 25 Dec: "screens outside of permissions that flash when pages first load ... When a page loads, it should
+   load only to where it's supposed to load"): the copies kept on the device are shared by every tab, but View as and the
+   role chosen belong to one tab. Each copy now says whose eyes it was drawn for, and a tab only ever draws a copy made for
+   the same person, role and space; otherwise it waits for the server. */
+function cacheWho(){
+  try{ return JSON.stringify([VIEW_AS.get() && !VA_OVR.get() ? VIEW_AS.get() : null, ACTING.get() || '', DEV_TRAINING ? 1 : 0]); }catch(e){ return ''; }
+}
 function cacheSave(){
-  try{ localStorage.setItem(CACHE_KEY, JSON.stringify({rev:REV,state:BASE})); }catch(e){}
+  try{ localStorage.setItem(CACHE_KEY, JSON.stringify({rev:REV,state:BASE,who:cacheWho()})); }catch(e){}
 }
 function cacheLoad(){
   try{
     const c=JSON.parse(localStorage.getItem(CACHE_KEY)||'null');
-    if(c&&c.state&&c.state.books){
+    if(c&&c.state&&c.state.books&&c.who===cacheWho()){
       // Refuse a cache that belongs to a different kind of view, in case an old
       // one is still sitting there from before this change.
       const cachedRole = c.state.role || 'admin';
@@ -12011,13 +12022,16 @@ function renderTotals(){
          cost is part of Expenses, for those who see Net Sales. */
       const cuS = cu + (net0 ? bk : 0), eXS = eX || (net0 && bk > 0.004);
       const bkLine = '';
-      if(isHQ() && net0) return `<div class="tcard usd tc-coll tc-hq">
+      /* b589 (Gita, 25 Dec: nothing may flash on load): the books' cost comes in its own reply a moment after the page
+         draws, so until it has come once this visit Expenses and Net Sales stay blank instead of showing a figure without it. */
+      const bcW = net0 && bcMine() && !BC.done ? ' bc-wait' : '';
+      if(isHQ() && net0) return `<div class="tcard usd tc-coll tc-hq${bcW}">
       <div class="tc-q1"><div class="label">Net Sales</div><div class="value tc-net">${D(net, eN, W.net)}</div>${EQ(net, eN, 'net')}</div>
       <div class="tc-q2 sub">${cuS > 0.004 ? `<div class="sub-cost"><span class="tc-w">Expenses </span>${D(-cuS, eXS, W.cu)}${EQ(-cuS, eXS, 'cu')}</div>` : ''}${bkLine}${
         du ? `<div class="sub-don"><span class="tc-w">Donations </span>${D(du, s.some(x=>x.type==='DONATION' && received(x) && !usdExact(x)), W.du)}</div>` : ''}</div>
       <div class="tc-q3"><div class="label">Total Collections</div><div class="tc-sm">${D(totUsd, eC, W.tot)}</div></div>
       <div class="tc-q4"><div class="label">Collections by Currency</div><div class="sub tc-bal">${(inPC ? swapLine(got, D0(totUsd, eC)) : moneyBal(got))||'nothing collected yet'}</div></div></div>`;
-      return `<div class="tcard usd tc-coll">
+      return `<div class="tcard usd tc-coll${bcW}">
       <div class="tc-q1"><div class="label">Total Collections</div><div class="value">${D(totUsd, eC, W.tot)}</div></div>
       <div class="tc-q2 sub">${cuS > 0.004 ? `<div class="sub-cost"><span class="tc-w">Expenses </span>${D(-cuS, eXS, W.cu)}${EQ(-cuS, eXS, 'cu')}</div>` : ''}${net0 ? bkLine : ''}${
         du ? `<div class="sub-don"><span class="tc-w">Donations </span>${D(du, s.some(x=>x.type==='DONATION' && received(x) && !usdExact(x)), W.du)}</div>` : ''}</div>
@@ -13602,13 +13616,13 @@ function toastReceipt(msg, id, bundle){
    shipment it travelled on, plus postage) and what it made. Worked out by the
    server (Code.gs bookCostCalc_); a book with no printing cost shows nothing. */
 const BC_ON = true;      // live since b335 (Gita, 24 Nov: "I need the per-book expenses to go live")
-const BC = { sales:{}, ex:new Set(), at:0, busy:false };
+const BC = { sales:{}, ex:new Set(), at:0, busy:false, done:false };
 const bcMine = () => BC_ON && !!financeMe();
 function bcRefresh(force){
   if(!bcMine() || BC.busy || (!force && Date.now() - BC.at < 60000)) return;
   BC.busy = true;
-  post({action:'bookCostSales'}).then(d=>{ BC.sales = (d.result && d.result.sales) || {}; BC.ex = new Set((d.result && d.result.ex) || []); BC.at = Date.now();
-    try{ renderAll(); }catch(e){} }).catch(()=>{}).then(()=>{ BC.busy = false; });
+  post({action:'bookCostSales'}).then(d=>{ BC.sales = (d.result && d.result.sales) || {}; BC.ex = new Set((d.result && d.result.ex) || []); BC.at = Date.now(); BC.done = true;
+    try{ renderAll(); }catch(e){} }).catch(()=>{}).then(()=>{ BC.busy = false; if(!BC.done){ BC.done = true; try{ renderAll(); }catch(e){} } });
 }
 /* Who sees Net Sales on the sales side (b328, Gita: "Net sales is only
    important for people at the universal level and the finance level. No one
@@ -32869,12 +32883,12 @@ function runPicked(act){
    to wait for the network. */
 const SEASON_CACHE = 'tbs_season_' + (SHARE_KEY ? SHARE_KEY + '_' : '');
 function seasonCacheSave(id, state, rev){
-  try{ localStorage.setItem(SEASON_CACHE+id, JSON.stringify({rev, state})); }catch(e){}
+  try{ localStorage.setItem(SEASON_CACHE+id, JSON.stringify({rev, state, who:cacheWho()})); }catch(e){}
 }
 function seasonCacheLoad(id){
   try{
     const c = JSON.parse(localStorage.getItem(SEASON_CACHE+id) || 'null');
-    return (c && c.state && c.state.books) ? c : null;
+    return (c && c.state && c.state.books && c.who === cacheWho()) ? c : null;
   }catch(e){ return null; }
 }
 
@@ -40087,10 +40101,15 @@ document.addEventListener('click',e=>{
   }
   // Draw last session's data straight away so the page is usable on open.
   // After the touches renderAll leaves for a moment later (section switches, Arrange, wording).
-  const shown = () => setTimeout(()=>document.documentElement.classList.remove('app-boot'), 0);
+  /* b589 (Gita, 25 Dec: nothing may flash on load): when signed in, the page also waits to know who you are, so the
+     signed-out or someone-else's layout is never what shows first. (The 4-second safety at the top still applies.) */
+  const shown = BOOT_SHOW.fn = () => { if(!BASE || (signedInHere() && !ME && !BOOT_SHOW.meDone)) return;
+    setTimeout(()=>document.documentElement.classList.remove('app-boot'), 0); };
   if(cacheLoad()) setStatus('load','Checking for changes…');
   applyLevelTheme();
-  if(BASE) shown();
+  /* b589: the copy kept on the device is drawn underneath, but the page shows once the server has answered, so last
+     visit's figures never show and then change. With no internet the copy shows when the server fails to answer (or
+     after the 4-second safety). */
   pull().catch(err=>{ setStatus('bad','Offline — '+err.message.slice(0,40)); if(!BASE) toast(err.message,true); }).finally(shown);
 
   /* The regular check. While the live line is open (Phase 4) it is only a
