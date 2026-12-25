@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b580';
+var SERVER_BUILD = 'b581';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1943,6 +1943,8 @@ function stateJson_() {
   if (evp) st.eventPrices = evp;
   // At HQ, every season's records ride along, taken before HQ's own trim.
   if (isHQ_()) st.everywhere = everywhere_(st.sales, st.inventory);
+  // Each person's own cash over every season (b581): already read above, trimmed to the season below.
+  if (st.everywhere) { st.everywhere.cash = st.cash || []; st.everywhere.handovers = st.handovers || []; st.everywhere.change = st.change || []; }
   // b462: the season's pre-order spreadsheet list, for every seller at every event (Gita's exception).
   var pol = poSheetList_(activeSeasonId_());
   if (pol) st.poSheet = pol;
