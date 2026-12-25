@@ -409,8 +409,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   const GLOBAL_EYE_ON = !!practice;   // b559: stays in practice with the To Do group (Gita, 23 Dec: "Hold on the to-do")
   /* b505 (Gita, 20 Dec): delegate watching a batch you sent. Practice first. */
   const SHIPDEL_ON = true;   // b515: live (Gita, 20 Dec 10:53 PM IST)
-  /* b580 (Gita, 25 Dec): each seller's cash is a row of the Permissions table. Practice first. */
-  const EACHCASH_ON = !!practice;
+  /* b581 (Gita, 25 Dec): the “My cash” window is a row of the Permissions table. Practice first. */
+  const MYCASH_ON = !!practice;
   const regSellOk = () => REGSELL_ON;
   /* b500: a Solo copy leaves the server with customers' and team members' names, phones and emails swapped for
      stand-ins (solohide.js), so a phone never holds anyone's contact details. */
@@ -913,7 +913,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
         Object.keys(live.people || {}).forEach(m => { const v = (live.people[m] || {})[PRACTICE_KEY]; if (v) (ppl[m] = ppl[m] || {})[PRACTICE_KEY] = v; });
       }
       const permRoles = people.PERM_ROLES.filter(r => r !== 'RS' || REGSELL_ON);   // b486: Regional Seller (live since Gita's word, 19 Dec 19:36 IST)
-      return reply({ ok: true, result: { caps: people.PERM_CAPS.filter(c => EACHCASH_ON || c.key !== EACHCASH_KEY), roles: permRoles, names: Object.fromEntries(permRoles.map(r => [r, people.ROLES[r].name])),
+      return reply({ ok: true, result: { caps: people.PERM_CAPS.filter(c => MYCASH_ON || c.key !== MYCASH_KEY), roles: permRoles, names: Object.fromEntries(permRoles.map(r => [r, people.ROLES[r].name])),
         defaults: people.permDefaults(), table, people: ppl, persons: Object.values(persons), practice: !!practice } });
     }
     /* Photos and files on notes (b356, Gita: "Anywhere there is a note, allow
@@ -1147,7 +1147,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       appDev: !!me && auth.isDev(me),
       trainee: isTrainee(me),   // b484: Practice Only Access sees only what is live
       netSales: seesNet(me, mine),
-      eachCash: eachCash(me, mine),   // b580
+      myCashWin: myCashWin(me, mine),   // b581
       // b488 (Gita, 19 Dec 21:17 IST): "All permissions should have access to the practice space."
       practiceOk: !practice && !!me && (auth.isAdmin(me) || mine.length > 0),
       prefs: me ? auth.prefsOf(me) : {},
@@ -1169,15 +1169,15 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     const parse = (k) => { try { return JSON.parse(kv.getProp(k) || '') || {}; } catch (e) { return {}; } };
     return permAllows(me, (mine || []).map(g => g.role), 'see_cost_totals_and_money_af', parse('permTable'), parse('permPeople'));
   }
-  /* Whose cash they see in Sales by Seller and Track Cash (b580): their own setting, which wins everywhere, and what
-     each of their roles gives, since a role only counts at its own places. Nothing for Universal (sees everything),
-     nor while the row is not in use: the page then works as it did before. */
-  const EACHCASH_KEY = 'see_cash_each_seller';
-  function eachCash(me, mine) {
-    if (!EACHCASH_ON || !me || auth.isAdmin(me) || ASKER_TRAINEE) return undefined;
-    const row = propJSON('permTable')[EACHCASH_KEY] || {}, defs = people.permDefaults()[EACHCASH_KEY], roles = {};
-    (mine || []).forEach(g => { roles[g.role] = row[g.role] || defs[g.role] || 'n'; });
-    return { own: (propJSON('permPeople')[String(me).toLowerCase()] || {})[EACHCASH_KEY] || '', roles };
+  /* The "My cash" window in the totals bar (b581): their own setting, which wins everywhere, and what each of their
+     roles gives, since a role only counts at its own places (App Developers follow Universal's column). Nothing while
+     the row is not in use: the page then shows it to Sellers, as before. */
+  const MYCASH_KEY = 'my_cash_window';
+  function myCashWin(me, mine) {
+    if (!MYCASH_ON || !me || ASKER_TRAINEE) return undefined;
+    const row = propJSON('permTable')[MYCASH_KEY] || {}, defs = people.permDefaults()[MYCASH_KEY], roles = {};
+    (mine || []).map(g => g.role).concat(auth.isAdmin(me) ? ['U', 'AD'] : []).forEach(r => { const k = r === 'AD' ? 'U' : r; roles[r] = row[k] || defs[k] || 'n'; });
+    return { own: (propJSON('permPeople')[String(me).toLowerCase()] || {})[MYCASH_KEY] || '', roles };
   }
   /* One row of the Permissions table for one person: their own setting wins,
      else the most any of their roles gives (anything but "no" allows). */

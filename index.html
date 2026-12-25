@@ -3675,7 +3675,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b580</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b581</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -9902,6 +9902,7 @@ function rollupState(){
     ? hqOrder : (STATE.seasonBookOrder || []);
   return Object.assign({}, STATE, {regions, events, holders, partners, sales, inventory,
     shipments: ev.shipments||[], costs: ev.costs||[], currencies: all, prices:{},
+    allCash: ev.cash ? {cash:ev.cash, handovers:ev.handovers||[], change:ev.change||[]} : null,   // b581: for My cash
     remote:[], change:[], everywhere:null, locFx, seasonBookOrder,
     /* What is hidden at Global Level is hidden in its summaries too (b306, Gita:
        Macedonian Adventures, hidden at HQ, still showed in them). */
@@ -11726,7 +11727,7 @@ function renderTotals(){
       <div class="tc-q3 sub tc-bal">${(inPC ? swapLine(got, D0(totUsd, eC)) : moneyBal(got))||'nothing collected yet'}</div>
       ${net0 ? `<div class="tc-q4"><div class="label">Net Sales</div><div class="tc-net">${D(net, eN || bk > 0.004, W.net)}</div>${EQ(net, eN || bk > 0.004, 'net')}</div>` : ''}</div>`;
     })()}
-`}`;
+`}${hasMyCash() ? myCashTileHTML() : ''}`;
   try{ layoutTotals(); }catch(e){}
 }
 
@@ -11745,7 +11746,8 @@ function layoutTotals(){
   const W = box.clientWidth; if(!W || cards.length < 2) return;
   const gap = parseFloat(getComputedStyle(box).columnGap) || 0;
   const books = cards.filter(c=>!c.classList.contains('usd') && !c.classList.contains('pend'));
-  const coll = cards.find(c=>c.classList.contains('usd')), pend = cards.find(c=>c.classList.contains('pend'));
+  const mine = cards.find(c=>c.classList.contains('tc-mine'));   // b581
+  const coll = cards.find(c=>c.classList.contains('usd') && c !== mine), pend = cards.find(c=>c.classList.contains('pend'));
   const width = w => { cards.forEach(c=>{ c.style.flex = '0 0 auto'; c.style.width = w; }); return cards.map(c=>Math.min(W, Math.ceil(c.getBoundingClientRect().width) + 1)); };
   // What each card needs with its small print wrapped; no word is ever broken.
   const measure = () => {
@@ -11800,10 +11802,10 @@ function layoutTotals(){
   const empty = books.length % per ? per - books.length % per : 0, room = empty*bw + (empty-1)*gap;
   if(pend && empty && need[at(pend)] <= room + 0.5){
     pend.style.flex = '0 0 auto'; pend.style.width = room + 'px';
-    if(coll){ coll.style.order = '1'; coll.style.flex = '1 1 100%'; }
+    [coll, mine].filter(Boolean).forEach(c=>{ c.style.order = '1'; c.style.flex = '1 1 100%'; });
     return;
   }
-  [coll, pend].filter(Boolean).forEach(c=>{ c.style.minWidth = need[at(c)] + 'px'; c.style.flex = c === coll ? '100 1 0' : '1 1 0'; });
+  [coll, pend, mine].filter(Boolean).forEach(c=>{ c.style.minWidth = need[at(c)] + 'px'; c.style.flex = c === coll ? '100 1 0' : '1 1 0'; });
 }
 let TOT_T = 0;
 /* Long lines of figures (b305, Gita: "create balance anywhere there are long
@@ -14233,23 +14235,47 @@ function cashPlacesHere(){
 }
 /* My cash here: taken, less what I handed over, less my part of what Track Cash shows has gone on. */
 function myCash(){
+  /* b581: a whole season, or every season at Global Level (whose cash moves come beside its sales): wherever I sold. */
+  if(CUR_LEVEL==='season'){
+    const keep = STATE; if(STATE.allCash) STATE = Object.assign({}, STATE, STATE.allCash);
+    try{ return myCashAt([...new Set((STATE.sales||[]).filter(isMine).map(x=>x.location).concat((STATE.handovers||[]).filter(handoverIsMine).map(h=>h.location)))],
+      (STATE.handovers||[])); } finally{ STATE = keep; }
+  }
+  return myCashAt(cashPlacesHere(), handoversHere());
+}
+function myCashAt(places, hands){
   const taken={}, done={}, withMe={}, waiting=[];
   const add = (into, o) => Object.keys(o).forEach(c=>{ into[c] = Math.round(((into[c]||0) + o[c])*100)/100; });
-  cashPlacesHere().forEach(loc=>{
+  places.forEach(loc=>{
     Object.values(cashPeopleAt(loc).people).filter(p=>p.mine).forEach(p=>{
       add(taken, p.taken); add(done, p.received); add(withMe, p.withThem);
     });
   });
-  handoversHere().filter(h=>handoverIsMine(h) && h.status==='waiting').forEach(h=>waiting.push(h));
+  hands.filter(h=>handoverIsMine(h) && h.status==='waiting').forEach(h=>waiting.push(h));
   return { taken, done, waiting, withMe };
+}
+/* Who has the "My cash" window in the totals bar (b581, Gita, 25 Dec: "I want there to be the window in the totals bar
+   that shows the cash total (like in the seller or regional seller function)", "each person's cash collected"):
+   Permissions › “My cash” window (ME.myCashWin, sent only where the row is in use), for a role or for one person. */
+function hasMyCash(){
+  if(STATE && STATE.inventoryOnly) return false;   // never sells
+  const e = ME && ME.myCashWin;
+  return e ? (e.own || e.roles[actingRole()] || 'n') !== 'n' : plainSeller();
+}
+/* The window itself; only a Seller hands the cash over from it (a lead uses Track Cash). */
+function myCashTileHTML(){
+  const cash = myCash(), leads = plainSeller() ? myLeads() : [];
+  const to = leads.length===1 ? leads[0].name : 'your Event Lead';
+  const withMe = moneyLine(cash.withMe);
+  return `<div class="tcard usd tc-mine"><div class="label">My cash</div>
+      <div class="value my-cash">${withMe ? esc(Object.keys(cash.withMe).filter(c=>Math.abs(cash.withMe[c]) > 0.004).sort().map(c=>cashTrim(cash.withMe[c],c)).join(' · ') || withMe) : '—'}</div>
+      <div class="sub">${cash.waiting.length ? cash.waiting.map(h=>`${esc(moneyLine(h.amounts))} waiting for ${esc(h.toName||'the Event Lead')} to confirm`).join('<br>') : 'cash you collected and still hold'}
+        ${withMe && plainSeller() ? `<br><button class="btn btn-sm btn-primary hand-btn" data-act="handover">Hand your cash to ${esc(to)}</button>` : ''}</div></div>`;
 }
 /* The top tiles for a Seller: their own books and their own cash (b427, practice: and the whole event's books sold). */
 function sellerTilesHTML(){
   const mine = scopedSales().filter(isMine);
   const c = bookCounts(mine.filter(x=>x.bookId));
-  const cash = myCash(), leads = myLeads();
-  const to = leads.length===1 ? leads[0].name : 'your Event Lead';
-  const withMe = moneyLine(cash.withMe);
   return `
     <div class="tcard"><div class="label">My sales</div>
       <div class="value">${c.sold}<span class="value-lbl">sold</span>${c.pre?`<span class="value-pre">${preNote(c)}</span>`:''}</div>
@@ -14259,10 +14285,7 @@ function sellerTilesHTML(){
       return `<div class="tcard"><div class="label">${CUR_LEVEL==='event' ? 'Whole event' : 'Everyone here'}</div>
       <div class="value">${all.sold}<span class="value-lbl">sold</span>${all.pre?`<span class="value-pre">${preNote(all)}</span>`:''}</div>
       <div class="sub">by everyone selling${CUR_LEVEL==='event' ? ' at this event' : ' here'}</div></div>`; })() : ''}
-    <div class="tcard usd"><div class="label">My cash</div>
-      <div class="value my-cash">${withMe ? esc(Object.keys(cash.withMe).filter(c=>Math.abs(cash.withMe[c]) > 0.004).sort().map(c=>cashTrim(cash.withMe[c],c)).join(' · ') || withMe) : '—'}</div>
-      <div class="sub">${cash.waiting.length ? cash.waiting.map(h=>`${esc(moneyLine(h.amounts))} waiting for ${esc(h.toName||'the Event Lead')} to confirm`).join('<br>') : 'cash you collected and still hold'}
-        ${withMe ? `<br><button class="btn btn-sm btn-primary hand-btn" data-act="handover">Hand your cash to ${esc(to)}</button>` : ''}</div></div>`;
+    ${hasMyCash() ? myCashTileHTML() : ''}`;
 }
 /* b457 (Gita 17 Dec, practice: "If I'm a sales person, I type in the amount I
    have to hand over, if it matches, then all good. If it doesn't match, it goes
@@ -14356,16 +14379,6 @@ function renderHandovers(){
    in step with Track Cash (cashPeopleAt): what was moved on there counts as
    submitted, whoever recorded it. */
 const SB_OPEN = new Set();
-/* Whose cash this person sees here (b580, Gita, 25 Dec: "Is there a way to have the individual cash totals collected
-   be a permission that I can activate on a person-by-person basis?"): 'all', 'own' or 'none', from Permissions › “See
-   the cash each seller has collected” (ME.eachCash, sent only where the row is in use). */
-function eachCash(){
-  const e = ME && ME.eachCash;
-  if(!e) return plainSeller() ? 'own' : 'all';
-  const v = e.own || e.roles[actingRole()] || 'n';
-  return v==='y' || v==='v' ? 'all' : v==='o' ? 'own' : 'none';
-}
-const seesCashOf = mine => { const w = eachCash(); return w==='all' || (w==='own' && !!mine); };
 function collectedAll(list){
   const m = {};
   list.forEach(x=>{ if(!received(x)) return; legs(x).forEach(l=>{ if(l.amt && l.type!=='Gift') m[l.cur] = (m[l.cur]||0) + Number(l.amt); }); });
@@ -14373,11 +14386,10 @@ function collectedAll(list){
 }
 function renderSellers(){
   const panel = $('#sellerPanel'); if(!panel) return;
-  const show = (!plainSeller() || eachCash()==='all') && (CUR_LEVEL==='region' || CUR_LEVEL==='event') && !isHQ();
+  const show = !plainSeller() && (CUR_LEVEL==='region' || CUR_LEVEL==='event') && !isHQ();
   const s = show ? scopedSales() : [];
   panel.style.display = s.length ? '' : 'none';
   if(!s.length) return;
-  const hint = panel.querySelector('.sec-h2 .hint'); if(hint) hint.hidden = plainSeller() || eachCash()!=='all';   // b580
   const add = (into, o) => Object.keys(o||{}).forEach(c=>{ into[c] = Math.round(((into[c]||0) + o[c])*100)/100; });
   const sellers = {};
   cashPlacesHere().forEach(loc=>Object.values(cashPeopleAt(loc).people).forEach(p=>{
@@ -14399,23 +14411,21 @@ function renderSellers(){
   const keys = Object.keys(sellers).filter(k=>sellers[k].list.length || moneyLine(sellers[k].received) || moneyLine(sellers[k].waiting))
     .sort((a,b)=>sellers[b].list.length-sellers[a].list.length);
   $('#sellerList').innerHTML = keys.map(k=>{
-    const g = sellers[k];
+    const g = sellers[k], open = SB_OPEN.has(k);
     const mineAsks = asks.filter(h=>handKey(h)===k);
-    // b580: without their cash to see, only a handover waiting for an answer is behind the arrow.
-    const cash = seesCashOf(g.at.some(x=>x.p.mine)), more = cash || mineAsks.length>0, open = more && SB_OPEN.has(k);
     const places = CUR_LEVEL==='region' && g.at.filter(x=>x.p.list.length || moneyLine(x.p.received)).length>1;
     return `<div class="sb-seller${open?' open':''}">
-      <button type="button" class="sb-line" data-act="sbtoggle" data-k="${esc(k)}" aria-expanded="${open}"${more?'':' disabled'}>
-        <span class="tw">${!more?'':open?'▾':'▸'}</span>
+      <button type="button" class="sb-line" data-act="sbtoggle" data-k="${esc(k)}" aria-expanded="${open}">
+        <span class="tw">${open?'▾':'▸'}</span>
         <span class="sb-who">${esc(g.name || '(no name given)')}${mineAsks.length
           ? `<span class="sb-badge" title="${mineAsks.length} cash handover${mineAsks.length===1?'':'s'} waiting">${mineAsks.length}</span>` : ''}</span>
         <span class="sb-fig"><b>${sold(g.list,'big')}</b> Big Books</span>
         <span class="sb-fig"><b>${sold(g.list,'aotm')}</b> Adventures</span>
-        ${cash ? `<span class="sb-fig sb-money"><b>${cell(collectedAll(g.list))}</b></span>` : ''}
+        <span class="sb-fig sb-money"><b>${cell(collectedAll(g.list))}</b></span>
       </button>
       <div class="sb-cash"${open?'':' hidden'}>
-        ${cash ? `<table class="sb-table"><thead><tr>${places?'<th></th>':''}<th>Received</th><th>Pending submission</th><th>Submitted</th></tr></thead>
-          <tbody>${places ? g.at.filter(x=>x.p.list.length || moneyLine(x.p.received)).map(x=>cashRow(locName(x.loc), x.p)).join('') : cashRow(null, g)}</tbody></table>` : ''}
+        <table class="sb-table"><thead><tr>${places?'<th></th>':''}<th>Received</th><th>Pending submission</th><th>Submitted</th></tr></thead>
+          <tbody>${places ? g.at.filter(x=>x.p.list.length || moneyLine(x.p.received)).map(x=>cashRow(locName(x.loc), x.p)).join('') : cashRow(null, g)}</tbody></table>
         ${mineAsks.map(h=>`<div class="ho-row waiting">
             <div><b>${esc(moneyLine(h.amounts))}</b> handed to ${esc(h.toName||'the Event Lead')}
               <div class="muted-note">${esc(locName(h.location))} · ${esc(fmtWhen(h.ts))}</div></div>
@@ -25932,9 +25942,9 @@ function cashModal(){
        so the two always say the same thing. */
     if(!isBank && !isRegionBank(a.id)){
       const at = cashPeopleAt(a.id), parts = [];
-      Object.values(at.people).forEach(p=>{ const m = seesCashOf(p.mine) && moneyLine(p.withThem); if(m) parts.push(`${esc(p.name||'a seller')} ${esc(m)}`); });
+      Object.values(at.people).forEach(p=>{ const m = moneyLine(p.withThem); if(m) parts.push(`${esc(p.name||'a seller')} ${esc(m)}`); });
       const lead = {}; [at.lead.holds, at.lead.waitingLeft].forEach(o=>Object.keys(o).forEach(c=>{ lead[c]=(lead[c]||0)+o[c]; }));
-      if(moneyLine(lead) && eachCash()==='all') parts.push(`Event Lead ${esc(moneyLine(lead))}`);
+      if(moneyLine(lead)) parts.push(`Event Lead ${esc(moneyLine(lead))}`);
       if(parts.length) balRows += `<tr class="cash-who"><td colspan="${1+cashCurs().length}">held by ${parts.join(' · ')}</td></tr>`;
     }
   });
