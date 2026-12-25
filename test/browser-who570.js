@@ -1,7 +1,7 @@
 /* Optional, needs Playwright + Chromium: node test/browser-who570.js
    b570 (Gita, 24 Dec 2026): every line in the logs names who did it, at Global Level, season, region and event; a tap on
    the name opens everything that person did, and ‹ Back returns to the log; nothing bleeds (iPhone, Android, computer);
-   the live app looks as before. */
+   and in the live app too (b584). */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){ return require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'); } })();
 const fs = require('fs'), path = require('path'), os = require('os'), ROOT = path.join(__dirname, '..');
 require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server', 'build.cjs')], { stdio: 'ignore' });
@@ -100,9 +100,9 @@ const LONG = 'Bhakta-vatsala Narasimhadeva Dasanudasa Prabhu';
     x = await text(page); ok(T + 'from a sale to its seller', /Everything Seller Dasi Did/.test(x) && /Sold Sri Radha/.test(x), x.slice(0, 200));
     await page.context().close();
   }));
-  // The live app: nothing shown differently yet.
+  // The live app names them too (b584).
   const lv = await open(own, SIZES[0], ''); await lv.evaluate(() => { goTo('event', 'ev_r'); transferLogModal(); }); await lv.waitForTimeout(200);
-  ok('the live Transfer Log looks as before', await lv.evaluate(() => !document.querySelector('.tl-by, .who-b') && document.querySelectorAll('.tl-row').length > 0)); await lv.context().close();
+  ok('the live Transfer Log names who did it', await lv.evaluate(() => { const l = [...document.querySelectorAll('.tl-row')]; return l.length > 0 && l.every(r => r.querySelector('.tl-by')) && !!document.querySelector('.who-b'); })); await lv.context().close();
   // Track Cash's balance table is wide with long VND figures in the live app too: the names must add nothing to that.
   for (const z of SIZES) { const p = await open(own, z, ''); await p.evaluate(() => { goTo('region', 'rg_it'); cashModal(); }); await p.waitForTimeout(200); const was = await bleed(p);
     ok(z.tag + ': Track Cash is no wider than before', JSON.stringify(cash[z.tag]) === JSON.stringify(was), [was, cash[z.tag]]); await p.context().close(); }

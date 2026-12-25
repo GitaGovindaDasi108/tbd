@@ -39,8 +39,8 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
   function forPerson(email, opts) {
     email = String(email || '').toLowerCase();
     if (!email) return [];
-    // b565: a Regional Inventory Lead hears only of the batches they sent or receive (practice first).
-    opts = Object.assign({ rilOwn: !!practice, myName: (() => { try { return String(auth.nameOf ? auth.nameOf(email) : '') || ''; } catch (e) { return ''; } })() }, opts || {});
+    // b565: a Regional Inventory Lead hears only of the batches they sent or receive (live since b584; Gita, 25 Dec).
+    opts = Object.assign({ rilOwn: true, myName: (() => { try { return String(auth.nameOf ? auth.nameOf(email) : '') || ''; } catch (e) { return ''; } })() }, opts || {});
     opts.owner = !!auth.isOwner(email);   // b574: pre-order cities that match no region, for the owner only
     const P = places(), grants = auth.grantsOf(email).filter(g => people.activeState(P, g).active);
     const universal = auth.isAdmin(email);
@@ -121,9 +121,9 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     /* b550 (Gita, 22 Dec Build Note #185: "I am not receiving notifications to enter in the pending amount for printing or
        shipping, please make sure this is firing."): a cost not known yet (a Pending Expense, kept in their own settings)
        is on their To Do in the 🔔 too, so it reaches their push and email like any To Do. Nothing is stored for it.
-       Practice first. */
+       Live since b584 (Gita, 25 Dec). */
     try {
-      if (practice) (((auth.prefsOf(email) || {}).pendExp) || []).forEach(x => { if (!x || !x.id) return;
+      (((auth.prefsOf(email) || {}).pendExp) || []).forEach(x => { if (!x || !x.id) return;
         const at0 = Array.isArray(x.at) && x.at[0] ? x.at[0] : {};
         take([{ key: 'pex:' + x.id, group: 'todo', kind: 'pexp', loc: String(at0.loc || ''), place: '', season: String(at0.seasonId || ''),
           at: Date.parse(x.ts) || 0, id: String(x.id), text: 'Enter the cost: ' + String(x.desc || (x.category || 'Shipping')) }]); });

@@ -122,7 +122,7 @@ practice space set to no.
 | “My sales” tile on the top bar | ✓ | – | – | – | – | – | – | – | – |
 | **Money** | | | | | | | | | |
 | See money totals | own | ✓ | ✓ | view | ✓ | view | ✓ | ✓ | ✓ |
-| “My cash” window in the totals bar: the cash they collected themselves (b581; practice first) | ✓ | – | – | – | – | – | – | – | – |
+| “My cash” window in the totals bar: the cash they collected themselves (b581; live) | ✓ | – | – | – | – | – | – | – | – |
 | Deliver cash to the Event Lead (two taps) | ✓ | ✓ | – | – | – | – | – | – | – |
 | Cash Tracker | – | ✓ | ✓ | view | ✓ | view | ✓ | view | ✓ |
 | Change owed and Pending Payments lists | own | ✓ | ✓ | view | ✓ | view | view | view | ✓ |

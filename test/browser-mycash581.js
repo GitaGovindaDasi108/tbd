@@ -2,7 +2,7 @@
    b581 (Gita, 25 Dec 2026: "I want there to be the window in the totals bar that shows the cash total (like in the
    seller or regional seller function)", "each person's cash collected"): Permissions › By person › “My cash” window,
    set on the page itself, then looked at with View as, at every level, on iPhone, Android and desktop sizes, against the
-   real server code. Practice first: the live app has neither the row nor any change. */
+   real server code. Live since b583: the live app is set and looked at too. */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){ return require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'); } })();
 const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..'), SHOT = process.env.SHOT || '';
 require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server', 'build.cjs')], { stdio: 'ignore' });
@@ -27,7 +27,7 @@ const SITA = 'Sita Vrindavaneshvari Devi Dasi', TUL = 'Tulasi Manjari Devi Dasi'
     await sell('sita', 's1', 'ev_y', 12500000); await sell('tulasi', 't1', 'ev_y', 98750000); await sell('rasa', 'r1', 'ev_z', 4500000); await sell('gita', 'g1', 'ev_y', 33250000); await sell('rita', 'l1', 'ev_y', 1000000); await sell('rita', 'l2', 'ev_z', 2500000); await sell('owner', 'o1', 'ev_z', 700000);
     return { srv, as, O, SA };
   };
-  const L = await mk(false), PS = await Promise.all(SIZES.map(() => mk(true))); console.log = quiet;
+  const LS = await Promise.all(SIZES.map(() => mk(false))), PS = await Promise.all(SIZES.map(() => mk(true))); console.log = quiet;
   const browser = await chromium.launch(), t = [], ck = (n, ok, why) => t.push([n, !!ok, why]);
   const open = async (X, z, who, q, va) => {
     const page = await browser.newPage({ viewport: { width: z.w, height: z.h }, hasTouch: z.w < 700, deviceScaleFactor: 2 }); page.errs = [];
@@ -83,16 +83,22 @@ const SITA = 'Sita Vrindavaneshvari Devi Dasi', TUL = 'Tulasi Manjari Devi Dasi'
     o = await look(z, 'sita', [EV], 'off'); ck(N('turned off for a Seller: it goes, My sales stays'), !o[0] && /my sales/i.test(await o.page.innerText('#totals')), o[0]); await o.page.close();
     o = await look(z, 'tulasi', [EV], 'before'); ck(N('…and the other Seller keeps theirs'), /98,750,000/.test(o[0]), o[0]); await o.page.close();
         o = await look(z, 'owner', [EV, ['event', 'ev_z'], RG, SN, ['hq', 'Global Level']], 'on'); ck(N('Universal: event, region, season and Global Level'), /—/.test(o[0]) && [1, 2, 3, 4].every(i => /700,000/.test(o[i])), JSON.stringify([...o])); await o.page.close();
-    // Live: as it was.
-    p = await open(L, z, 'sita', ''); await go(p, 'event', 'ev_y'); ck(N('live: a Seller as before'), /12,500,000/.test(await tile(p)) && !(await p.evaluate(() => ME.myCashWin))); await p.close();
-    p = await open(L, z, 'gita', ''); await go(p, 'event', 'ev_y'); ck(N('live: an Event Lead as before'), !(await tile(p))); await p.close();
+    // Live (b583): the same, set on the live page itself, each person signed in as themselves.
+    const LV = LS[zi]; p = await open(LV, z, 'owner', ''); ck(N('live: the page is not a practice one'), !(await p.evaluate(() => PRACTICE))); await p.close();
+    const lv = async (who, k, i) => { const q = await open(LV, z, who, ''); await go(q, k, i); const w = await tile(q), o = await bar(q); ck(N(`live: ${who}: the totals bar is clean, no errors`), !o.length && !q.errs.length, JSON.stringify(o) + q.errs.join('|')); await shot(q, 'live-' + who, z, '#totals'); await q.close(); return w; };
+    ck(N('live, nothing set: a Seller as before'), /12,500,000/.test(await lv('sita', 'event', 'ev_y'))); ck(N('live, nothing set: an Event Lead as before'), !(await lv('gita', 'event', 'ev_y')));
+    p = await open(LV, z, 'owner', ''); await p.evaluate(() => permissionsModal()); await p.waitForSelector('[data-pmtab="person"]'); await p.click('[data-pmtab="person"]'); await p.waitForTimeout(300);
+    const pick = async (box, text) => { const i = box.locator('.pp-in'); await i.scrollIntoViewIfNeeded(); await i.click(); await i.fill(text); await p.waitForTimeout(250); await p.locator('.pp-row:visible', { hasText: text }).first().click(); await p.waitForTimeout(350); };
+    await pick(p.locator('.ss-box').first(), 'Gita Event Lead'); await pick(p.locator('td:has(.pm-pv[data-cap="my_cash_window"]) .ss-box'), 'Can'); await shot(p, 'live-perm', z);
+    await p.click('#pmSave'); await p.waitForTimeout(700); ck(N('live: set to Can for the Event Lead on the page, and saved'), !(await p.locator('#pmSave').isVisible()) && !p.errs.length, p.errs.join('|')); await p.close();
+    const lw = await lv('gita', 'event', 'ev_y'); ck(N('live: now they have it, their own cash only'), /33,250,000/.test(lw) && !/Hand your/.test(lw), lw);
+    ck(N('live: …and the Regional Lead does not'), !(await lv('rita', 'region', 'rg_v')));
   }));
   const P = PS[2];
   await P.O({ action: 'cashMove', cashId: 'cm1', fromAcct: 'ev_z', toAcct: 'BANK', cur: 'VND', amt: 7700000, season: P.SA });
   const p1 = await open(P, SIZES[2], 'owner', '?practice'); await go(p1, 'season', ''); const s1 = await tile(p1); await go(p1, 'hq', ''); const s2 = await tile(p1);
   ck('once Track Cash shows it all moved on, nothing is with them, at the season and at Global Level', /—/.test(s1) && /—/.test(s2), s1 + ' | ' + s2); await p1.close();
-  ck('live: Permissions does not have the row yet', !(await L.O({ action: 'permGet' })).result.caps.some(c => c.key === 'my_cash_window'));
-  ck('someone signed in to Training themselves works as live does', (await P.as('sita', { action: 'me' })).result.myCashWin === undefined);
+  ck('Training (a Seller in the practice copy): the same as live', (await P.as('sita', { action: 'me' })).result.myCashWin.roles.S === 'y');
   await browser.close();
   t.forEach(([n, ok, why]) => console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok || !why ? '' : ' — ' + why)));
   const bad = t.filter(x => !x[1]).length; console.log(bad ? bad + ' failed' : 'all ' + t.length + ' passed'); process.exitCode = bad ? 1 : 0;
