@@ -3681,7 +3681,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b584</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b585</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -6239,8 +6239,8 @@ function youModal(){
 const PERM_WORD = {y:'Can', o:'Own only', v:'View', n:'No'};
 /* b582 (Gita, 25 Dec 2026: "Let's make it on/off check boxes instead of drop downs, for ease."): ticked = they have
    it. On gives what the standard table (for a role) or their roles (for a person) give, or "Can" where that is "No";
-   "Own only" and "View" are said beside the tick. Nothing is sent until Save, as before. Practice first. */
-const PM_TICK_ON = PRACTICE_NEW;
+   "Own only" and "View" are said beside the tick. Nothing is sent until Save, as before. */
+const PM_TICK_ON = true;   // b585: live (Gita, 25 Dec: "The table for this didn't get pushed live. Push it live.")
 async function permissionsModal(){
   openModal(`${mHead('Permissions')}<div class="m-body"><div class="df-loading">Loading…</div></div>
     <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Close</button></div>`, true);

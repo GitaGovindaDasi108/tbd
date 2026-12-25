@@ -89,7 +89,8 @@ const SITA = 'Sita Vrindavaneshvari Devi Dasi', TUL = 'Tulasi Manjari Devi Dasi'
     ck(N('live, nothing set: a Seller as before'), /12,500,000/.test(await lv('sita', 'event', 'ev_y'))); ck(N('live, nothing set: an Event Lead as before'), !(await lv('gita', 'event', 'ev_y')));
     p = await open(LV, z, 'owner', ''); await p.evaluate(() => permissionsModal()); await p.waitForSelector('[data-pmtab="person"]'); await p.click('[data-pmtab="person"]'); await p.waitForTimeout(300);
     const pick = async (box, text) => { const i = box.locator('.pp-in'); await i.scrollIntoViewIfNeeded(); await i.click(); await i.fill(text); await p.waitForTimeout(250); await p.locator('.pp-row:visible', { hasText: text }).first().click(); await p.waitForTimeout(350); };
-    await pick(p.locator('.ss-box').first(), 'Gita Event Lead'); await pick(p.locator('td:has(.pm-pv[data-cap="my_cash_window"]) .ss-box'), 'Can'); await shot(p, 'live-perm', z);
+    await pick(p.locator('.ss-box').first(), 'Gita Event Lead'); { const x = p.locator('.pm-pv[data-cap="my_cash_window"]'); await x.scrollIntoViewIfNeeded(); await x.click(); }   // b585: ticks in live too
+     await shot(p, 'live-perm', z);
     await p.click('#pmSave'); await p.waitForTimeout(700); ck(N('live: set to Can for the Event Lead on the page, and saved'), !(await p.locator('#pmSave').isVisible()) && !p.errs.length, p.errs.join('|')); await p.close();
     const lw = await lv('gita', 'event', 'ev_y'); ck(N('live: now they have it, their own cash only'), /33,250,000/.test(lw) && !/Hand your/.test(lw), lw);
     ck(N('live: …and the Regional Lead does not'), !(await lv('rita', 'region', 'rg_v')));
