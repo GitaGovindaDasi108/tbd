@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b576';
+var SERVER_BUILD = 'b579';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -14406,6 +14406,8 @@ function payInfo_(token, today) {
   var step = instStep_(pl, owed, today);
   var qr = objectsOf_('_qr').filter(function (q) { return q && q.src && (String(q.scope) === rid || String(q.scope) === SEASON); })
     .sort(function (a, b) { return (Number(a.sort) || 0) - (Number(b.sort) || 0); })
+    // b579: a region's code also put on the whole season shows once.
+    .filter(function (q, i, all) { return all.every(function (x, j) { return j >= i || x.src !== q.src || x.scope === q.scope; }); })
     .map(function (q) { return { label: String(q.label || ''), caption: String(q.caption || ''), src: String(q.src || '') }; });
   return { name: String(rows[0].name || ''), what: instWhat_(rows), place: placePath_(loc), owed: owed, cur: pl.cur,
     due: step ? step.due : 0, k: step ? step.k : 0, n: pl.dates.length, dates: pl.dates, amt: pl.amt,

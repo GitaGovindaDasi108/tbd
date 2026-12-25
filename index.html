@@ -3673,7 +3673,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b576</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b579</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -25099,7 +25099,10 @@ function qrShown(scope){
   const all = (STATE.qr||[]).filter(q=>q.scope===SEASON || q.scope===scope);
   const ord = ((STATE.qrOrder||{})[scope]||[]);
   const at = id => { const i = ord.indexOf(id); return i<0 ? 1e6 : i; };
-  return all.map((q,i)=>({q,i})).sort((a,b)=>(at(a.q.id)-at(b.q.id)) || (a.i-b.i)).map(x=>x.q);
+  // b579: a region's code also put on the whole season is the same picture twice here, so it shows once.
+  const seen = {};
+  return all.map((q,i)=>({q,i})).sort((a,b)=>(at(a.q.id)-at(b.q.id)) || (a.i-b.i)).map(x=>x.q)
+    .filter(q=>(seen[q.src] = seen[q.src] || q.scope)===q.scope);
 }
 /* Event Leads and up may change the order, at any time, closed places too (b355, Gita). */
 function qrMayOrder(){
@@ -25205,8 +25208,20 @@ function qrEditDraw(t, all){
   const scope = t.scope, sid = t.season;
   const sName = sid===HQ_ID ? 'Global Level' : ((STATE.seasons||[]).find(x=>x.seasonId===sid)||{}).name || 'this season';
   const rName = scope===SEASON ? '' : (((STATE.allRegions||[]).concat(STATE.regions||[])).find(r=>r.regionId===scope)||{}).name || 'this region';
-  let work = all.filter(q=>q.scope===scope).map(q=>({id:q.id,label:q.label,caption:q.caption,src:q.src}));
-  const shared = all.filter(q=>q.scope===SEASON && scope!==SEASON);
+  let work = all.filter(q=>q.scope===scope).map(q=>({id:/^tmp/.test(q.id) ? '' : q.id,label:q.label,caption:q.caption,src:q.src}));
+  /* b579 (Gita, 25 Dec 2026): "When I saved the codes, I only did so for Delhi, but now they are not available when I try
+     to save them for the whole season." Every code saved anywhere in this season can be reused, not only the season's own. */
+  const regName = id => (((STATE.allRegions||[]).concat(STATE.regions||[])).find(r=>r.regionId===id)||{}).name || '';
+  const shared = all.filter(q=>q.scope!==scope && q.src).sort((a,b)=>(b.scope===SEASON)-(a.scope===SEASON));
+  const reuse = [];
+  function reuseFill(){
+    const seen = new Set(work.map(q=>q.src));
+    reuse.length = 0;
+    shared.forEach(q=>{ if(seen.has(q.src)) return; seen.add(q.src);
+      const from = q.scope===SEASON ? 'Whole season' : regName(q.scope);
+      reuse.push({v:q.id, l:q.label + (from ? ' · ' + from : '')}); });
+    const f = $('#qrPickF'); if(f) f.hidden = !reuse.length;
+  }
   const places = qrPlaces(), cur = sid + '|' + scope, curP = places.find(x=>x.v===cur);
 
   function render(){
@@ -25222,6 +25237,7 @@ function qrEditDraw(t, all){
     $('#qrList').innerHTML = rows;
     [...document.querySelectorAll('#modal .qr-label')].forEach(el=>el.oninput=()=>{work[+el.dataset.i].label=el.value;});
     [...document.querySelectorAll('#modal .qr-cap')].forEach(el=>el.oninput=()=>{work[+el.dataset.i].caption=el.value;});
+    reuseFill();
     [...document.querySelectorAll('#modal [data-qrdel]')].forEach(b=>b.onclick=()=>{work.splice(+b.dataset.qrdel,1);render();});
   }
 
@@ -25233,10 +25249,7 @@ function qrEditDraw(t, all){
         Change a label or caption, or remove a code with ✕.</div>
       <div id="qrList"></div>
       <div class="cash-sub">Add a code</div>
-      ${shared.length?`<div class="field"><label>Reuse one already on the tour</label>
-        <select id="qrPick"><option value="">Choose…</option>
-          ${shared.map(q=>`<option value="${esc(q.id)}">${esc(q.label)}</option>`).join('')}
-        </select></div>`:''}
+      <div class="field" id="qrPickF" hidden><label>Reuse one already on the tour</label>${comboHTML('qrPick', '', 'Choose a code')}</div>
       <div class="field"><label>Or upload an image</label>
         <input id="qrFile" type="file" accept="image/*"></div>
       <div class="err" id="modalErr"></div>
@@ -25248,12 +25261,10 @@ function qrEditDraw(t, all){
   render();
   comboBind('qrPlaceC', places, cur, v=>{ const [s2, sc2] = v.split('|'); if(s2 && sc2 && v!==cur) qrEditModal({season:s2, scope:sc2}); });
 
-  const pick=$('#qrPick');
-  if(pick) pick.addEventListener('change',()=>{
-    const q=shared.find(x=>x.id===pick.value);
-    if(!q) return;
+  comboBind('qrPick', reuse, '', v=>{
+    const q = shared.find(x=>x.id===v); if(!q) return;
     work.push({label:q.label,caption:q.caption,src:q.src});
-    pick.value=''; render();
+    render(); $('#qrPick')._set('');
   });
 
   $('#qrFile').addEventListener('change',e=>{
