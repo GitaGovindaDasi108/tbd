@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b587';
+var SERVER_BUILD = 'b588';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1275,6 +1275,10 @@ function handle(e) {
         case 'supportSeen':      result = doSupportSeen(params, who); break;
         case 'exhibitAdd':       result = doExhibitAdd(params, who); break;
         case 'exhibitReturn':    result = doExhibitReturn(params, who); break;
+        case 'setPayAcct':       result = doSetPayAcct(params, who); break;
+        case 'payTxAsk':         result = doPayTxAsk(params, who); break;
+        case 'payTxSent':        result = doPayTxSent(params, who); break;
+        case 'payTxRecv':        result = doPayTxRecv(params, who); break;
         case 'buildNoteSave':    result = doBuildNoteSave(params, who); break;
         case 'ctPair':           result = doCtPair(params); break;
         case 'ctFix':            result = doCtFix(params); break;
@@ -1524,6 +1528,7 @@ function scopedStateBuild_(who) {
   full.sales     = (full.sales     || []).filter(function (x) { return mine[x.location]; });
   if (full.handovers) full.handovers = full.handovers.filter(function (h) { return mine[String(h.location)]; });
   if (full.exhibits) full.exhibits = full.exhibits.filter(function (x) { return mine[String(x.location)]; });   // b587
+  if (full.payTx) full.payTx = full.payTx.filter(function (x) { return mine[String(x.location)] || (_meEmail && x.ownerId === String(_meEmail).toLowerCase()); });   // b588
   if (full.mismatches) full.mismatches = full.mismatches.filter(function (m) { return mine[String(m.location)]; });
   if (full.stockReqs) full.stockReqs = full.stockReqs.filter(function (r) { return mine[String(r.location)] || (!isSeller && !!myRegs[r.toRegion]); });
   if (full.instPlans) full.instPlans = full.instPlans.filter(function (r) { return mine[String(r.location)]; });
@@ -1634,6 +1639,7 @@ function scopeToSeason_(st) {
   st.costs = (st.costs || []).filter(function (c) { return mine[String(c.location)]; });
   if (st.handovers) st.handovers = st.handovers.filter(function (h) { return mine[String(h.location)]; });
   if (st.exhibits) st.exhibits = st.exhibits.filter(function (x) { return mine[String(x.location)]; });   // b587
+  if (st.payTx) st.payTx = st.payTx.filter(function (x) { return mine[String(x.location)] || (_meEmail && x.ownerId === String(_meEmail).toLowerCase()); });   // b588
   if (st.mismatches) st.mismatches = st.mismatches.filter(function (m) { return mine[String(m.location)]; });
   if (st.stockReqs) st.stockReqs = st.stockReqs.filter(function (r) { return mine[String(r.location)] || regionOk[r.toRegion]; });
   if (st.instPlans) st.instPlans = st.instPlans.filter(function (r) { return mine[String(r.location)]; });
@@ -1931,6 +1937,8 @@ function stateJson_() {
   st.sections = sections_();   // b331
   if (propGet_('sections')) st.sectionsSet = true;   // once Edit Sections has been saved
   st.payTop = payTop_();
+  st.payAcct = payAcct_();                                  // b588: which payment accounts are in-house, and whose the others are
+  if (dbHas_('_paytx')) st.payTx = payTxAll_();
   /* Who made each sale, by sign-in, and the cash handed to Event Leads (b223) —
      sent only once there are any, so nothing changes for a tour without them. */
   if (dbCols_('_sales').indexOf('soldById') >= 0) {
@@ -4035,6 +4043,7 @@ var SELLER_ACTIONS = {
   handoverSort:1, reconOwner:1,
   sell:1, sellBundle:1, donate:1,
   exhibitAdd:1, exhibitReturn:1,   // b587: exhibition copies, at their own places (checked inside)
+  setPayAcct:1, payTxAsk:1, payTxSent:1, payTxRecv:1,   // b588: in-house payment accounts (checked inside)
   editSale:1, editBundle:1, deleteSale:1,
   /* b549 (Gita, 22 Dec 4:17 PM IST: deleting a sale with a donation said "Not saved (deleteBundle) — That action is not
      available on this link."): a sale of several lines (a book with a donation, or several books) is deleted as one,
@@ -5329,7 +5338,7 @@ var TABLE_KEYS_ = {
   _holders: ['holderId'], _shipments: ['shipId'], _regions: ['regionId'],
   _seasons: ['seasonId'], _prices: ['regionId', 'bookId', 'cur'], _events: ['eventId'],
   _inventory: ['location', 'bookId'], _sales: ['saleId'], _cash: ['id'], _org: ['id'],
-  _stockmoves: ['id'], _activity: ['id'], _handovers: ['id'], _mismatches: ['id'], _recon: ['id'], _stockreqs: ['id'], _support: ['id'], _supmsg: ['id'], _supseen: ['id'], _exhibit: ['id'], _instplans: ['id'], _buildnotes: ['id'],
+  _stockmoves: ['id'], _activity: ['id'], _handovers: ['id'], _mismatches: ['id'], _recon: ['id'], _stockreqs: ['id'], _support: ['id'], _supmsg: ['id'], _supseen: ['id'], _exhibit: ['id'], _paytx: ['id'], _instplans: ['id'], _buildnotes: ['id'],
   _expenses: ['id']          // b238: kept by the server (server/src/expenses.js), never written here
 };
 
@@ -12512,7 +12521,8 @@ var ACTIVITY_SKIP = {
   settle:1, deliver:1, undoActivity:1, undoActivityPart:1, saveCloseDraft:1, undoLast:1, redoLast:1,
   handoverCash:1, handoverAnswer:1,   // a record of its own, like a sale
   supportMsg:1,                       // b460: a message in a call for help
-  supportSeen:1                       // b587: having read one
+  supportSeen:1,                      // b587: having read one
+  payTxSent:1, payTxRecv:1            // b588: the steps of a transfer (the request itself is logged)
 };
 var _cashIds = [];            // cash rows written by the current request
 var _activityBefore = null;   // what a change replaced, noted just before it runs
@@ -14471,6 +14481,91 @@ function supportSeen_() {
   });
   return by;
 }
+/* ============================ IN-HOUSE PAYMENT ACCOUNTS (b588) ============================
+   Live Build Note #10 (Gita, 25 Dec, practice first): some GPay accounts are in-house (Kubera, Ganesha, Lakshmi Devi in
+   Delhi), some are not (Anshu, Nishtha). An app user's payment type is linked to their account. Once the payments are
+   reconciled, the person reconciling asks them to transfer the money to an in-house account they choose; they send a
+   screenshot and press Transferred; we mark it Received. A payment type of someone without the app falls to the Regional
+   Lead, who sees that the money is transferred.
+   payAcct (one meta value): { 'type name in lower case': { inhouse: 1 } | { owner: email, ownerName } }.
+   _paytx: one row a request, changed in place as it goes asked → sent → received. */
+function payAcct_() {
+  try { var o = JSON.parse(String(getMeta_('payAcct', '') || '{}')); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; }
+}
+function doSetPayAcct(p, who) {
+  who = who || { role: 'admin' };
+  if (!(who.role === 'admin' || who.role === 'coordinator')) throw new Error('Only leads can say whose payment accounts are whose.');
+  var type = String(p.type || '').replace(/\s+/g, ' ').trim().slice(0, 40), k = type.toLowerCase();
+  if (!type) throw new Error('Choose a payment type.');
+  var map = payAcct_(), before = JSON.stringify(map[k] || null);
+  if (p.inhouse) map[k] = { inhouse: 1 };
+  else if (p.owner) map[k] = { owner: String(p.owner).toLowerCase().slice(0, 200), ownerName: String(p.ownerName || '').slice(0, 80) };
+  else if (p.outside) map[k] = { outside: 1 };
+  else delete map[k];
+  if (JSON.stringify(map[k] || null) === before) return type;           // nothing changed: nothing written
+  setMeta_('payAcct', JSON.stringify(map));
+  return type;
+}
+var PAYTX_HEADERS = ['id','ts','location','regionId','fromType','cur','amt','toType','ownerId','ownerName','askedBy','askedById','status','shot','sentAt','sentBy','recvAt','recvBy'];
+function payTxAll_() {
+  if (!dbHas_('_paytx')) return [];
+  var t = function (v) { var n = v ? new Date(v).getTime() : 0; return isNaN(n) ? 0 : n; };
+  return objectsOf_('_paytx').filter(function (r) { return r && r.id; }).map(function (r) {
+    return { id: String(r.id), at: t(r.ts), location: String(r.location || ''), regionId: String(r.regionId || ''), fromType: String(r.fromType || ''),
+      cur: String(r.cur || ''), amt: Number(r.amt) || 0, toType: String(r.toType || ''), ownerId: String(r.ownerId || '').toLowerCase(),
+      ownerName: String(r.ownerName || ''), askedBy: String(r.askedBy || ''), askedById: String(r.askedById || '').toLowerCase(),
+      status: String(r.status || 'asked'), shot: String(r.shot || ''), sentAt: t(r.sentAt), sentBy: String(r.sentBy || ''),
+      recvAt: t(r.recvAt), recvBy: String(r.recvBy || '') };
+  });
+}
+function payTxMayAsk_(who, loc) {
+  if (!who || who.role === 'admin') return true;
+  var owner = reconOwnerOf_(loc);
+  if (owner && _meEmail && owner.email === String(_meEmail).toLowerCase()) return true;
+  return who.role === 'coordinator' && whoCovers_(who, loc);
+}
+function doPayTxAsk(p, who) {
+  var id = String(p.id || '').replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 40);
+  if (!id) throw new Error('That request has no name; try again.');
+  if (payTxAll_().some(function (r) { return r.id === id; })) return id;    // a resend
+  var loc = placeOf_(p.location);
+  if (!payTxMayAsk_(who, loc)) throw new Error('Only the person reconciling here, or a lead, can ask for this.');
+  var from = String(p.fromType || '').trim(), to = String(p.toType || '').trim(), cur = String(p.cur || '').trim();
+  var amt = Math.round((Number(p.amt) || 0) * 100) / 100;
+  var acct = payAcct_(), fa = acct[from.toLowerCase()] || {}, ta = acct[to.toLowerCase()] || {};
+  if (!from || fa.inhouse) throw new Error('Choose a payment account that is not in-house.');
+  if (!to || !ta.inhouse) throw new Error('Choose the in-house account to send it to.');
+  if (amt <= 0) throw new Error('Enter an amount greater than zero.');
+  if (!dbHas_('_paytx')) dbCreate_('_paytx', PAYTX_HEADERS);
+  dbInsert_('_paytx', { id: id, ts: new Date(), location: loc, regionId: regionOfLoc_(loc), fromType: from, cur: cur, amt: amt, toType: to,
+    ownerId: fa.owner || '', ownerName: fa.ownerName || '', askedBy: String(_cashBy || '').slice(0, 60), askedById: String(_meEmail || '').toLowerCase(),
+    status: 'asked', shot: '', sentAt: '', sentBy: '', recvAt: '', recvBy: '' });
+  markDirty_(loc);
+  return id;
+}
+function payTxGet_(id) { return payTxAll_().filter(function (r) { return r.id === String(id || ''); })[0]; }
+function doPayTxSent(p, who) {
+  var r = payTxGet_(p.id); if (!r) throw new Error('That request is no longer listed.');
+  var me = String(_meEmail || '').toLowerCase();
+  var ok = (who && who.role === 'admin') || (r.ownerId ? me === r.ownerId : (who && who.role === 'coordinator' && whoHasRegion_(who, r.regionId)));
+  if (!ok) throw new Error(r.ownerId ? 'Only ' + (r.ownerName || 'the account holder') + ' can mark this transferred.' : 'Only the Regional Lead can mark this transferred.');
+  if (r.status === 'received') return r.id;
+  var shot = String(p.shot || '').replace(/[^A-Za-z0-9_ ]/g, '').trim().slice(0, 200);
+  if (!shot) throw new Error('Add a screenshot of the transfer first.');
+  dbUpdate_('_paytx', firstOnly_({ id: r.id }), { status: 'sent', shot: shot, sentAt: new Date(), sentBy: String(_cashBy || '').slice(0, 60) });
+  markDirty_(r.location);
+  return r.id;
+}
+function doPayTxRecv(p, who) {
+  var r = payTxGet_(p.id); if (!r) throw new Error('That request is no longer listed.');
+  var me = String(_meEmail || '').toLowerCase();
+  if (!((who && who.role === 'admin') || me === r.askedById || payTxMayAsk_(who, r.location))) throw new Error('Only the person who asked, or a lead, can mark this received.');
+  if (r.status !== 'sent') throw new Error('It has not been marked transferred yet.');
+  dbUpdate_('_paytx', firstOnly_({ id: r.id }), { status: 'received', recvAt: new Date(), recvBy: String(_cashBy || '').slice(0, 60) });
+  markDirty_(r.location);
+  return r.id;
+}
+
 /* ============================ EXHIBITION COPIES (b587) ============================
    Live Build Note #2 (Gita, 25 Dec): "We need a function to track the exhibition books. When books get deployed to
    Srila Gurudeva to exhibit, they need to be marked as 'Being Exibited'. I'd like to be able to sell directly from this
@@ -14627,6 +14722,7 @@ function buildNotesAll_() {
    notes it built. When that build reaches the practice server (on merge), those notes move to Built by themselves, once:
    one row each, and only a note still under To Build (one put back by hand stays put; a build is done only once). */
 var BUILT_BY_CLAUDE_ = {
+  b588: ['bnmy37m8lsup75'],   // live #10, in-house payment accounts
   // b587 (25 Dec): live #1 to #8 and practice #201.
   b587: ['bnmy2t1usw8xay','bnmy32kao0p941','bnmy33eoqd0l85','bnmy33j5e0im3e','bnmy363q4ygfx3','bnmy3683sh3dss','bnmy36vxz18vvp','bnmy372fqruuat','bnmy1s33smvpmb'],
   b554: ['bnmxyz88pnifaq','bnmxyzbewlq7q4','bnmxyzgj3irn52'],
@@ -14929,6 +15025,19 @@ function noticesFor_(who, grant, email, opts) {
     out.push(o);
   };
 
+  /* b588: transfers to an in-house account: asked of the account holder (or, with no app login, the Regional Lead);
+     once transferred, to the person who asked, to mark received. */
+  payTxAll_().forEach(function (r) {
+    var money = function () { return fmtMoney_(r.amt, r.cur); };
+    if (r.status === 'asked' && (r.ownerId ? r.ownerId === email : (who.role === 'coordinator' && whoHasRegion_(who, r.regionId)) || (all && !r.ownerId && covers(r.location))))
+      add({ key: 'ptx:' + r.id, group: 'req', kind: 'paytx', loc: r.location, at: at(r.ts), id: r.id, step: 'send',
+        text: (r.askedBy || 'The person reconciling') + ' has asked ' + (r.ownerId ? 'you' : 'for ' + r.fromType) + ' to transfer ' + money() + ' to ' + r.toType + '.',
+        lines: ['From: ' + r.fromType + (r.ownerId ? '' : ' (not an app user: please see that the account holder transfers it)'), 'To: ' + r.toType, 'Amount: ' + money(), 'For: ' + path(r.location)] });
+    if (r.status === 'sent' && (r.askedById === email || (all && covers(r.location))))
+      add({ key: 'ptx:' + r.id + ':s', group: 'req', kind: 'paytx', loc: r.location, at: at(r.sentAt), id: r.id, step: 'recv', shot: r.shot,
+        text: (r.sentBy || r.ownerName || 'They') + ' has transferred ' + money() + ' from ' + r.fromType + ' to ' + r.toType + '.',
+        lines: ['Screenshot: ' + r.shot.split(' ').map(function (x) { return '[\uD83D\uDCCE' + x + ']'; }).join(' '), 'For: ' + path(r.location)] });
+  });
   // Asked of them: stock (to their region, or to Global Level for the whole-tour roles).
   stockReqsAll_().forEach(function (r) {
     if (r.status !== 'open' || !regs[r.toRegion]) return;

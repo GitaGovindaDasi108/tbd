@@ -183,6 +183,12 @@ header.masthead{
 .hc-by{font-size:11px;color:#6B5A44;margin-bottom:2px}
 .hc-tx{font-size:14px;white-space:pre-wrap}
 .hc-reply{display:flex;gap:6px;align-items:flex-end;margin:0 0 6px}
+.pa-open{margin:4px 0 8px}
+.pa-list{display:flex;flex-direction:column;gap:6px}
+.pa-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;align-items:center;padding:7px 10px;border:1px solid #E8DFCF;border-radius:10px;background:#FFFDF8}
+.pa-row .pa-name{min-width:0;overflow-wrap:anywhere}
+.pa-row .pa-who{grid-column:1 / -1}
+.rb-ptx{margin-top:6px}
 .ex-list{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
 .ex-row{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:7px 10px;border:1px solid #E8DFCF;border-radius:10px;background:#FFFDF8}
 .ex-main{min-width:0;overflow-wrap:anywhere}
@@ -3692,7 +3698,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b587</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b588</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -7145,6 +7151,7 @@ function outboxDone(opId){ outboxSave(outboxLoad().filter(x=>x.opId!==opId)); }
 const NOTE_ON = true;   // b484 (Gita, 19 Dec): bell and Request Stock live
 let NOTES = { items:[], mail:'', push:'', at:0, busy:false, err:'' };
 const NOTE_KINDS = {
+  paytx:['🏦','Transfer to an in-house account'],   // b588
   pexp:['🧾','Costs to enter'],   // b550: Pending Expenses (printing or shipping costs not known yet)
   instmon:['💳','Payment plan to monitor'],   // b468
   stock:['📦','Stock requested'], fulfil:['🤝','Pre-order to fulfill'], claim:['💸','Reimbursement claim'], signin:['🙋','Sign-in request'],
@@ -7246,6 +7253,7 @@ function noteItemHTML(n, fresh){
   const acts = n.kind==='stock' ? (n.items && !sellerOnly() ? B('btn-primary','streqfill','Fulfill') : '') + B('btn-ghost','ntdeny','Deny') + (n.items ? B('btn-ghost','streqmod','Modify') : '') + B('btn-ghost','streqdel','Delegate')
     : n.kind==='claim' ? B('btn-primary','ntfill','Fulfill') + B('btn-ghost','ntdeny','Deny') + B('btn-ghost','ntmod','Modify')
     : n.kind==='fulfil' || n.kind==='signin' ? B('btn-primary','ntfill','Fulfill') + B('btn-ghost','ntdeny','Deny')
+    : n.kind==='paytx' ? (n.step==='send' ? `<label class="btn btn-ghost btn-xs ptx-shot">📎 Add screenshot<input type="file" accept="image/*" hidden data-ptxshot="${esc(n.id)}"></label><span class="ptx-chips" data-ptxchips="${esc(n.id)}"></span>` + B('btn-primary','ptxsent','Transferred') : B('btn-primary','ptxrecv','Mark Received'))   // b588
     : n.kind==='support' ? B('btn-primary','supsolve','Mark Solved') + B('btn-ghost','ntpass','Delegate') + (n.upg && bnoteOn() ? B('btn-ghost','tobnote','📝 To Build Notes') : '')   // b460: a conversation, not Fulfill/Deny; b492: an App Improvement straight to Build Notes
     : n.kind==='instmon' ? `<button type="button" class="btn btn-ghost btn-xs" data-act="instgo" data-id="${esc(n.id)}" data-loc="${esc(n.loc||'')}">Open the sale ›</button>` + B('btn-ghost','instdel','Delegate')
     : `<button type="button" class="btn btn-ghost btn-xs" ${noteGoAttrs(n)}>Go ›</button>`;
@@ -10636,6 +10644,121 @@ function renderContextActions(){
   document.documentElement.classList.toggle('sale-simple', saleSimple());
   renderAdmin();
 }
+/* ============================ IN-HOUSE PAYMENT ACCOUNTS (b588, live Build Note #10) ============================
+   Gita, 25 Dec (practice first): "There are some Gpay Accounts that are in-house. There are some that are not ... For app
+   users, there needs to be a way to link their payment type to their account. Then, the reconciliation person, when the
+   payments are reconciled, needs to be able to send an alert asking them to transfer the money to our in-house accounts.
+   The reconciliation person should be able to choose which Payment type the person should send to. Then, when the
+   transfer is complete, they can submit a screen shot and click 'Transfered.' On our end, there should be a way to mark
+   as Received. For non-app users, this responsibility should fall on the regional lead."
+   Payment types › 🏦 Payment Accounts says which accounts are in-house and whose the others are. Once a place's money is
+   counted, its Reconcile bar lists what sits in accounts that are not in-house, each with Ask to transfer. The request
+   goes to the account holder's 🔔 (or the Regional Lead's), with 📎 Add screenshot and Transferred; then to the person
+   who asked, with Mark Received. */
+const PAYACCT_ON = PRACTICE_NEW;
+const payAcctOf = t => ((STATE && STATE.payAcct) || {})[String(t||'').toLowerCase()] || null;
+const PAY_PLAIN = /^(cash|card|gift|other|zelle|paypal|wise)$/i;
+function payAcctModal(){
+  const reg = currentRegion();
+  // The region's own payment types, its events' own, and any taken in its sales.
+  const locs = reg ? new Set(locsInRegion(reg.regionId)) : new Set();
+  const types = [...new Set([].concat(((reg && reg.payTypes && reg.payTypes.length) ? reg.payTypes : curPayTypes()),
+    ...(STATE.events||[]).filter(e=>reg && e.regionId===reg.regionId).map(e=>e.payTypes||[]),
+    ...(STATE.sales||[]).filter(x=>locs.has(x.location)).map(x=>legs(x).map(l=>l.type))))].filter(t=>t && !PAY_PLAIN.test(t) && !/pending/i.test(t));
+  const pp = (PDIR||[]).filter(p=>p.email);
+  const kindOf = t => { const a = payAcctOf(t); return !a ? '' : a.inhouse ? 'in' : a.owner ? 'app' : 'out'; };
+  openModal(`${mHead('Payment Accounts')}
+    <div class="m-body">
+      <div class="hint">Say which accounts are in-house. For an account that belongs to someone in the app, choose them: they are asked to transfer what comes into it. An account of someone without the app falls to the Regional Lead.</div>
+      ${types.length ? `<div class="pa-list">${types.map((t,i)=>{ const a = payAcctOf(t) || {}, k = kindOf(t);
+        return `<div class="pa-row" data-t="${esc(t)}"><div class="pa-name"><b>${esc(t)}</b></div>
+          <select class="pa-kind" data-i="${i}">
+            <option value="" ${k===''?'selected':''}>Not set</option>
+            <option value="in" ${k==='in'?'selected':''}>In-house</option>
+            <option value="app" ${k==='app'?'selected':''}>Someone in the app</option>
+            <option value="out" ${k==='out'?'selected':''}>Someone without the app</option></select>
+          <div class="pa-who" ${k==='app' ? '' : 'hidden'}>${comboHTML('paWho' + i, a.ownerName || '', 'Search the app\u2019s people')}</div></div>`; }).join('')}</div>`
+        : '<div class="cash-empty">No digital payment types here yet.</div>'}
+      <div class="err" id="modalErr"></div>
+    </div>
+    <div class="m-foot"><button class="btn btn-primary" onclick="closeModal()">Done</button></div>`);
+  const save = (t, o, msg) => commit(Object.assign({action:'setPayAcct', type:t}, o),
+    st=>{ st.payAcct = Object.assign({}, st.payAcct||{}); const k = t.toLowerCase();
+      if(o.inhouse) st.payAcct[k] = {inhouse:1}; else if(o.owner) st.payAcct[k] = {owner:o.owner, ownerName:o.ownerName}; else if(o.outside) st.payAcct[k] = {outside:1}; else delete st.payAcct[k]; },
+    msg, {keepOpen:true});
+  types.forEach((t,i)=>{ const a = payAcctOf(t) || {};
+    comboBind('paWho' + i, pp.map(p=>({v:p.email, l:p.name})), a.owner || '', v=>{ const p = pp.find(x=>x.email===v); if(p) save(t, {owner:p.email, ownerName:p.name}, t + ' belongs to ' + p.name); }); });
+  document.querySelectorAll('#modal .pa-kind').forEach(sel=>sel.addEventListener('change', ()=>{
+    const row = sel.closest('.pa-row'), t = row.dataset.t, who = row.querySelector('.pa-who');
+    who.hidden = sel.value!=='app';
+    if(sel.value==='in') save(t, {inhouse:1}, t + ' is in-house');
+    else if(sel.value==='out') save(t, {outside:1}, t + ' belongs to someone without the app');
+    else if(sel.value==='') save(t, {}, t + ' is not set');
+  }));
+}
+/* What sits at a place in accounts that are not in-house, once counted, less what was already asked for. */
+function payTxDue(loc){
+  if(!PAYACCT_ON || !STATE) return [];
+  const last = reconLatestPays(loc), out = [];
+  Object.keys(last).forEach(k=>{ const r = last[k], a = payAcctOf(r.ptype); if(!a || a.inhouse) return;
+    const asked = (STATE.payTx||[]).filter(x=>x.location===loc && x.fromType.toLowerCase()===String(r.ptype).toLowerCase() && x.cur===r.cur).reduce((t,x)=>t+(Number(x.amt)||0),0);
+    const left = Math.round(((Number(r.counted)||0) - asked)*100)/100;
+    if(left > 0.004) out.push({loc, type:r.ptype, cur:r.cur, amt:left, owner:a.owner ? (a.ownerName || 'the account holder') : ''}); });
+  return out;
+}
+function payTxAsk(loc, type, cur, amt){
+  const ins = Object.keys((STATE && STATE.payAcct) || {}).filter(k=>STATE.payAcct[k].inhouse);
+  const names = [...new Set(allPayTypes().concat(curPayTypes()))].filter(t=>ins.includes(t.toLowerCase()));
+  if(!names.length){ toast('No account is marked in-house yet. Mark them in Payment Types › 🏦 Payment Accounts.', true); return; }
+  const a = payAcctOf(type) || {};
+  openModal(`${mHead('Ask to transfer')}
+    <div class="m-body">
+      <div class="hint">${a.owner ? esc(a.ownerName || 'The account holder') + ' is asked' : 'The Regional Lead is asked to see'} that the money in <b>${esc(type)}</b> is transferred to an in-house account.</div>
+      <div class="row2"><div class="field"><label>Send to</label><select id="ptxTo">${names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select></div>
+        <div class="field"><label>Amount (${esc(cur)})</label><input id="ptxAmt" type="number" min="0" step="0.01" inputmode="decimal" value="${amt}"></div></div>
+      <div class="err" id="modalErr"></div>
+    </div>
+    <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" id="ptxGo">Ask to transfer</button></div>`);
+  $('#ptxGo').addEventListener('click', ()=>{
+    const to = $('#ptxTo').value, n = Math.round((Number($('#ptxAmt').value)||0)*100)/100;
+    if(n <= 0){ $('#modalErr').textContent = 'Enter an amount greater than zero.'; return; }
+    const id = 'ptx' + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+    const rec = {id, at:Date.now(), location:loc, fromType:type, cur, amt:n, toType:to, ownerId:a.owner||'', ownerName:a.ownerName||'', askedBy:myName()||'', askedById:ME ? String(ME.email||'').toLowerCase() : '', status:'asked'};
+    commit({action:'payTxAsk', id, location:loc, fromType:type, cur, amt:n, toType:to}, st=>{ st.payTx = (st.payTx||[]).concat([rec]); },
+      (a.owner ? (a.ownerName || 'They') + ' has' : 'The Regional Lead has') + ' been asked to transfer ' + cashFmt(n, cur) + ' to ' + to);
+    closeModal();
+  });
+}
+const PTX_SHOTS = {};
+document.addEventListener('change', async e=>{
+  const t = e.target; if(!t.matches || !t.matches('input[data-ptxshot]')) return;
+  const id = t.dataset.ptxshot, f = t.files && t.files[0]; t.value = ''; if(!f) return;
+  const lab = t.closest('label'); if(lab) lab.classList.add('nf-busy');
+  try{
+    const nid = 'n_' + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
+    let data = await expShrink(f), name = f.name || 'screenshot.jpg', mime = f.type || 'image/jpeg';
+    if(data){ mime = 'image/jpeg'; name = name.replace(/\.(heic|heif|png|webp)$/i, '.jpg'); } else data = await expReadFile(f);
+    await post({action:'noteFilePut', id:nid, name, mime, data}); NF_META[nid] = {name, mime};
+    (PTX_SHOTS[id] = PTX_SHOTS[id] || []).push(nid);
+    document.querySelectorAll(`[data-ptxchips="${CSS.escape(id)}"]`).forEach(b=>{ b.innerHTML = PTX_SHOTS[id].map(x=>nfChip(x, false)).join(''); });
+  }catch(err){ toast(err.message || 'The screenshot could not be added.', true); }
+  if(lab) lab.classList.remove('nf-busy');
+});
+async function payTxStep(a, n, btn){
+  if(a==='ptxsent'){
+    const shots = PTX_SHOTS[n.id] || [];
+    if(!shots.length){ toast('Add a screenshot of the transfer first.', true); return; }
+    btn.disabled = true;
+    try{ await post({action:'payTxSent', id:n.id, shot:shots.join(' '), opId:newOpId()}); delete PTX_SHOTS[n.id]; toast('Marked transferred'); await notesPull(true); }
+    catch(e){ toast(e.message || String(e), true); }
+    btn.disabled = false; return;
+  }
+  btn.disabled = true;
+  try{ await post({action:'payTxRecv', id:n.id, opId:newOpId()}); toast('Marked received'); await notesPull(true); }
+  catch(e){ toast(e.message || String(e), true); }
+  btn.disabled = false;
+}
+
 /* ============================ EXHIBITION BOOKS (b587, live Build Note #2) ============================
    Gita, 25 Dec: "When books get deployed to Srila Gurudeva to exhibit, they need to be marked as 'Being Exibited'. I'd
    like to be able to sell directly from this functionality. Three buttons 'sell' - takes to sale protocol, 'gift' marks
@@ -18430,10 +18553,13 @@ function reconBar(){
     return (L.books ? [at + 'books'] : []).concat(seesMoney && reconPayRows(l).length ? L.methods.map(m=>at + m) : []); }));
   const todo = nIss || (!counted && seesMoney) || flag || left.length;
   bar.className = 'recon-bar' + (todo ? ' todo' : ' done');
+  // b588: money counted into accounts that are not in-house, each with Ask to transfer.
+  const ptx = PAYACCT_ON && seesMoney && !plainSeller() ? [].concat(...locs.map(l=>payTxDue(l))) : [];
   bar.innerHTML = `<div class="rb-main">${flag ? '<div>🚩 <b>Flagged</b>'+(flag.answeredBy?' by '+esc(flag.answeredBy):'')+'</div>' : ''}${nIss ? `<b>To reconcile (${nIss})</b><ul class="rb-list">${hflags.map(hIssue).join('')}${open.map(issue).join('')}</ul>` : ''}
       ${!counted && seesMoney ? (CUR_LEVEL==='region' ? '<div>The warehouse\'s money still needs counting.</div>' : `<div>${open.length ? '' : '<b>Books counted at close.</b> '}The money still needs counting.</div>`)
         : left.length ? `<div><b>Not counted yet:</b> ${left.map(esc).join(', ')}.</div>`
-        : !nIss ? '<b>Reconciled.</b> Books and money match or are explained.' : ''}</div>
+        : !nIss ? '<b>Reconciled.</b> Books and money match or are explained.' : ''}${ptx.length ? `<div class="rb-ptx"><b>Not in an in-house account:</b><ul class="rb-list">${ptx.map(x=>`<li>${locs.length > 1 ? esc(locName(x.loc)) + ' · ' : ''}<b>${esc(x.type)}</b> ${esc(cashFmt(x.amt, x.cur))}${x.owner ? ' · ' + esc(x.owner) : ''}
+          <button type="button" class="btn btn-ghost btn-xs" data-act="ptxask" data-loc="${esc(x.loc)}" data-t="${esc(x.type)}" data-cur="${esc(x.cur)}" data-amt="${x.amt}">Ask to transfer</button></li>`).join('')}</ul></div>` : ''}</div>
     <button class="btn btn-sm ${todo?'btn-primary':'btn-ghost'}" data-act="reconcile">${todo ? 'Reconcile' : 'View'}</button>`;
 }
 
@@ -32985,6 +33111,7 @@ function payTypesModal(){
         ? 'Please select the payment types accepted in this region.'
         : 'select the forms of payment accepted in this region'}</div>
 
+      ${PAYACCT_ON && !isSeason && !isEvent ? '<div class="pa-open"><button type="button" class="btn btn-ghost btn-sm" id="paOpen">🏦 Payment Accounts</button></div>' : ''}
       <div class="hint">The order here is the order they appear when recording a sale. ⇤ brings a type out from under
         Digital Payments to stand on its own; ⇥ puts it back under.</div>
       <div id="ptList"></div>
@@ -33006,6 +33133,7 @@ function payTypesModal(){
       <button class="btn btn-primary" id="ptSave">Save</button>
     </div>`, true);
 
+  if($('#paOpen')) $('#paOpen').addEventListener('click', async ()=>{ await peopleDirLoad(); payAcctModal(); });   // b588
   // A payment type's currency is tour-wide, and saved as soon as it is chosen.
   $('#ptList').addEventListener('change', e=>{
     const sel = e.target.closest('.pt-cur'); if(!sel) return;
@@ -39273,6 +39401,8 @@ document.addEventListener('click',e=>{
   if(a==='ntacl'){ const n = noteByKey(t.dataset.key); if(n) autoCloseAnswer(n, t.dataset.ans, t); return; }
   if(a==='supwd'){ supportWithdraw(t.dataset.id); return; }
   if(a==='helpsend'){ helpSend(t.dataset.id, t); return; }
+  if(a==='ptxask'){ payTxAsk(t.dataset.loc, t.dataset.t, t.dataset.cur, Number(t.dataset.amt)||0); return; }   // b588
+  if(a==='ptxsent' || a==='ptxrecv'){ const n = noteByKey(t.dataset.key); if(n) payTxStep(a, n, t); return; }   // b588
   if(a==='supsolve'){ const n = t.dataset.key ? noteByKey(t.dataset.key) : null; helpSolve(n ? n.id : t.dataset.id); return; }
   if(a==='support'){ supportModal(supportCtx(t)); return; }
   if(a==='helpreqs'){ helpReqsOpen(); return; }
