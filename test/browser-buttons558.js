@@ -18,7 +18,8 @@ const OPEN = { 'Transfer': `transferStockModal({fromLoc:'${WH}',toLoc:'ev_k'})`,
   'Request Stock': 'stockReqModal()', 'Expenses': 'expensesModal()', 'Money': 'cashModal()', 'Change': 'changeModal()', 'Donation': 'donationModal()', 'Uncategorised': 'uncatModal()',
   'Bundle': 'bundleModal()', 'Event': 'eventModal()', 'Region': 'regionModal()', 'Season': 'newSeasonModal()', 'Prices': 'pricesModal()', 'Titles': 'titlesModal()',
   'Payment Types': 'payTypesModal()', 'Sub-Warehouses': 'holdersModal()', 'Books in Transit': 'shipmentsModal()', 'To Do': 'myTodoModal()', 'Handover': 'handoverModal()',
-  'Costs': 'costsModal()', 'Profile': 'youModal()', 'Bell': 'bellModal()', 'Move Sales': 'whMoveAnyModal()', 'Close Event': `closeSimpleModal('event')` };
+  'Costs': 'costsModal()', 'Profile': 'youModal()', 'Bell': 'bellModal()', 'Move Sales': 'whMoveAnyModal()', 'Close Event': `closeSimpleModal('event')`,
+  'Exhibition Books': "(goTo('event','ev_k'), exhibitModal())", 'View as': 'viewAsModal()' };
 const PHONES = [{ tag: 'Android 360', width: 360, h: 612, bars: 104, kb: 250 }, { tag: 'iPhone 390', ios: 1, width: 390, h: 664, bars: 82, kb: 300 }, { tag: 'iPhone SE', ios: 1, width: 320, h: 454, bars: 82, kb: 190 }];
 const run = async (browser, p) => {
   const t = [], page = await browser.newPage({ viewport: { width: p.width, height: p.h }, hasTouch: true });
