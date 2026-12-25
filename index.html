@@ -183,7 +183,14 @@ header.masthead{
 .hc-by{font-size:11px;color:#6B5A44;margin-bottom:2px}
 .hc-tx{font-size:14px;white-space:pre-wrap}
 .hc-reply{display:flex;gap:6px;align-items:flex-end;margin:0 0 6px}
+.ex-list{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
+.ex-row{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:7px 10px;border:1px solid #E8DFCF;border-radius:10px;background:#FFFDF8}
+.ex-main{min-width:0;overflow-wrap:anywhere}
+.ex-acts{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;flex:0 0 auto}
+.hc-seen{font-size:11px;color:#6B5A44;margin-top:2px;text-align:right}
 .hc-reply textarea{flex:1;min-width:0;font-size:14px;resize:vertical}
+.hc-reply .hc-col{flex:1;min-width:0;display:flex;flex-direction:column}
+.hc-reply .hc-col .nf-box{margin-top:4px}
 .hc-contact{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px}
 .hc-contact a{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:none}
 /* b492: Build Notes */
@@ -837,6 +844,10 @@ svg.qb-chart{width:100%;height:auto;max-width:720px;display:block}
 .fin-dt-only{display:flex;align-items:center;gap:8px;margin:10px 0;font-size:14px}
 .fin-dt-only input{width:auto;margin:0}
 .actions{display:flex;gap:8px;flex-wrap:wrap}
+/* b587: the Sales Screen — the event as a Regional Seller sees it. */
+html.sale-simple main section.panel[data-fold]:not([data-fold="inventory"]):not([data-fold="log"]):not([data-fold="todo"]):not([data-fold="titles"]){display:none !important}
+html.sale-simple #invHeading .tl-btn, html.sale-simple #invHeading .tl-recon, html.sale-simple #gSearch{display:none !important}
+.toolbar .actions:empty{display:none}
 .btn{border:none;border-radius:10px;padding:9px 14px;font-weight:600;font-size:14px;box-shadow:var(--shadow)}
 .btn:active{transform:translateY(1px)}
 .btn[disabled]{opacity:.55;pointer-events:none}
@@ -3681,7 +3692,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b586</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b587</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -5930,13 +5941,21 @@ async function post(payload, opts){
 /* ---- Signing in (the Cloudflare server, Phase 2) ----
    Google says who you are once on this device; the server keeps you signed in
    for 90 days, renewed as you use it. Links never see any of this. */
+/* b587 (live Build Note #1, a sign-in loop): a browser that does not keep what the app saves (a private window,
+   an app's own built-in browser, storage full or blocked) lost the sign-in at once, so the sign-in box came
+   back, Google signed them in again by itself, and round it went. The sign-in is now also kept for as long as
+   the page is open, Google signs in by itself only once a page, and the person is told why it won't stay. */
+let SESSION_MEM = '';
 const SESSION = {
   KEY: 'tbs_session',
-  get(){ try{ return localStorage.getItem(this.KEY) || ''; }catch(e){ return ''; } },
-  set(v){ try{ localStorage.setItem(this.KEY, v); }catch(e){} },
-  clear(){ try{ localStorage.removeItem(this.KEY); localStorage.removeItem('tbs_me'); }catch(e){} }
+  kept: true,
+  get(){ let v = ''; try{ v = localStorage.getItem(this.KEY) || ''; }catch(e){} return v || SESSION_MEM; },
+  set(v){ SESSION_MEM = v || ''; let ok = false;
+    try{ localStorage.setItem(this.KEY, v); ok = localStorage.getItem(this.KEY) === v; }catch(e){}
+    this.kept = ok; },
+  clear(){ SESSION_MEM = ''; try{ localStorage.removeItem(this.KEY); localStorage.removeItem('tbs_me'); }catch(e){} }
 };
-let SIGNIN_SHOWN = false;
+let SIGNIN_SHOWN = false, SIGNIN_AUTO = true;
 function showSignIn(){
   if(SIGNIN_SHOWN || SHARE_KEY || !CONFIG.GOOGLE_CLIENT_ID || document.getElementById('signIn')) return;
   SIGNIN_SHOWN = true;
@@ -5952,7 +5971,8 @@ function showSignIn(){
     </div>`;
   document.body.appendChild(box);
   const start = ()=>{
-    google.accounts.id.initialize({ client_id: CONFIG.GOOGLE_CLIENT_ID, callback: signedIn, auto_select: true });
+    google.accounts.id.initialize({ client_id: CONFIG.GOOGLE_CLIENT_ID, callback: signedIn, auto_select: SIGNIN_AUTO });
+    SIGNIN_AUTO = false;   // b587: by itself once a page; after that, only when they press the button
     google.accounts.id.renderButton($('#gsiBtn'), { theme:'outline', size:'large', text:'signin_with' });
     google.accounts.id.prompt();
   };
@@ -5974,7 +5994,9 @@ async function signedIn(resp){
     const box = $('#signIn'); if(box) box.remove();
     loadMe();
     SIGNIN_SHOWN = false;
-    toast('Signed in as ' + d.result.email);
+    toast(SESSION.kept ? 'Signed in as ' + d.result.email
+      : 'Signed in. This browser does not keep sign-ins, so you will sign in again next time. To stay signed in, open the app in Chrome or Safari, not in a private window.');
+    if(!SESSION.kept){ clearTimeout(toast._t); toast._t = setTimeout(()=>{ $('#toast').className=''; }, 9000); }
     await pull();
     flushPending();                    // anything saved while signed out goes now
   }catch(e){
@@ -7228,7 +7250,7 @@ function noteItemHTML(n, fresh){
     : n.kind==='instmon' ? `<button type="button" class="btn btn-ghost btn-xs" data-act="instgo" data-id="${esc(n.id)}" data-loc="${esc(n.loc||'')}">Open the sale ›</button>` + B('btn-ghost','instdel','Delegate')
     : `<button type="button" class="btn btn-ghost btn-xs" ${noteGoAttrs(n)}>Go ›</button>`;
   const lines = n.kind==='support' && n.chat ? [] : Array.isArray(n.lines) ? n.lines : [];
-  const chat = n.kind==='support' && n.chat ? helpContactHTML(n) + helpChatHTML(n.chat) + helpReplyHTML(n.id) + (n.lines||[]).filter(l=>!/^“/.test(l)).map(l=>`<div class="nt-li nt-meta">${esc(l)}</div>`).join('') : '';
+  const chat = n.kind==='support' && n.chat ? helpContactHTML(n) + helpChatHTML(n.chat, n.id) + helpReplyHTML(n.id) + (n.lines||[]).filter(l=>!/^“/.test(l)).map(l=>`<div class="nt-li nt-meta">${esc(l)}</div>`).join('') : '';
   return `<details class="nt-grp nt-req${fresh.has(n.key)?' nt-new':''}" data-key="${esc(n.key)}"><summary>
       <span class="nt-ic" aria-hidden="true">${k[0]}</span>
       <span class="nt-main"><span class="nt-text">${fresh.has(n.key)?'<span class="nt-dot">New</span> ':''}${esc(n.text)}</span>
@@ -7241,11 +7263,34 @@ function noteItemHTML(n, fresh){
    "This is a different functionality than a request. This is a call for help, and I need to be able
    to communicate with the person about it." The messages, oldest first, a box to write back, and the
    asker's WhatsApp and email (from their Profile) to reach them outside the app. */
-function helpChatHTML(chat){
-  return `<div class="hc-list">${(chat||[]).map(m=>`<div class="hc-msg${m.mine?' me':''}"><div class="hc-by">${esc(m.mine ? 'You' : m.by)}${m.at?' · '+esc(noteWhen(m.at)):''}</div><div class="hc-tx">${esc(m.text)}</div></div>`).join('')}</div>`;
+function helpChatHTML(chat, id){
+  /* b587 (live Build Note #4): "✓ Seen" under my newest message the other side has read; opening the conversation tells
+     the other side I have read theirs. */
+  const list = chat||[], lastSeen = HC_SEEN_ON ? list.reduce((k, m, i)=>m.mine && m.seenAt ? i : k, -1) : -1;
+  const newest = list.reduce((t, m)=>!m.mine && m.at > t ? m.at : t, 0);
+  return `<div class="hc-list"${HC_SEEN_ON && id && newest ? ` data-hcseen="${esc(String(id).replace(/^sup:/,''))}" data-hcnew="${newest}"` : ''}>${list.map((m, i)=>`<div class="hc-msg${m.mine?' me':''}"><div class="hc-by">${esc(m.mine ? 'You' : m.by)}${m.at?' · '+esc(noteWhen(m.at)):''}</div><div class="hc-tx">${esc(m.text)}</div>${
+    i===lastSeen ? `<div class="hc-seen">✓ Seen ${esc(noteWhen(m.seenAt))}</div>` : ''}</div>`).join('')}</div>`;
 }
+const HC_SEEN_ON = PRACTICE_NEW;
+function helpSeenCheck(root){
+  if(!HC_SEEN_ON || !root || !root.querySelectorAll) return;
+  root.querySelectorAll('.hc-list[data-hcseen]').forEach(el=>{
+    if(el.closest('details:not([open])')) return;
+    const id = el.dataset.hcseen, at = Number(el.dataset.hcnew)||0, k = 'tbs_hcseen:' + id;
+    let had = 0; try{ had = Number(localStorage.getItem(k))||0; }catch(e){}
+    if(at <= had) return;
+    try{ localStorage.setItem(k, String(at)); }catch(e){}
+    post({action:'supportSeen', id, opId:newOpId()}).catch(()=>{ try{ localStorage.removeItem(k); }catch(e){} });
+  });
+}
+document.addEventListener('toggle', e=>{ const d = e.target; if(d && d.open && d.querySelector) helpSeenCheck(d); }, true);
+/* b587 (live Build Note #8, Gita 25 Dec: "Please allow us to add screenshots to conversations in notifications."):
+   a 📎 Add screenshots under the Write back box, like App Improvement's. The screenshot is kept like any note's
+   file and named in the message as [📎n_…], so it shows as a chip that opens it. Practice first. */
+const HC_SHOT_ON = PRACTICE_NEW;
 function helpReplyHTML(id){
-  return `<div class="hc-reply"><textarea rows="2" maxlength="2000" data-hcin="${esc(id)}" placeholder="Write back…"></textarea>
+  const ta = `<textarea rows="2" maxlength="${HC_SHOT_ON ? 2200 : 2000}" data-hcin="${esc(id)}" placeholder="Write back…"></textarea>`;
+  return `<div class="hc-reply">${HC_SHOT_ON ? `<div class="hc-col">${ta}<div class="nf-box"><span class="nf-chips"></span><label class="btn btn-ghost btn-xs nf-add">📎 Add screenshots<input type="file" accept="image/*" multiple hidden></label></div></div>` : ta}
     <button type="button" class="btn btn-primary btn-xs" data-act="helpsend" data-id="${esc(id)}">Send</button></div>`;
 }
 const waUrl = ph => 'https://wa.me/' + String(ph||'').replace(/[^\d]/g,'');
@@ -7257,10 +7302,11 @@ function helpContactHTML(n){
 async function helpSend(id, btn){
   const box = document.querySelector(`[data-hcin="${CSS.escape(id)}"]`), text = box ? box.value.trim() : '';
   if(!text){ if(box) box.focus(); return; }
+  if(box && box.parentNode.querySelector('.nf-add.nf-busy')){ toast('A screenshot is still being added. One moment.', true); return; }
   btn.disabled = true;
   try{
     await post({action:'supportMsg', id:String(id).replace(/^sup:/,''), text, mid:'m' + Date.now().toString(36) + Math.random().toString(36).slice(2,6), opId:newOpId()});
-    box.value = ''; toast('Sent'); helpReqsAgain(); await notesPull(true);
+    box.value = ''; if(HC_SHOT_ON) nfDrawChips(box); toast('Sent'); helpReqsAgain(); await notesPull(true);
   }catch(e){ toast(e.message || String(e), true); }
   finally{ btn.disabled = false; }
 }
@@ -7326,7 +7372,7 @@ function myReqHTML(r, fresh){
       <span class="nt-ic" aria-hidden="true">${r.sup ? '🛟' : '📦'}</span>
       <span class="nt-main"><span class="nt-text">${isNew?'<span class="nt-dot">New</span> ':''}${esc(ans ? ans.text : r.text)}</span>
       <span class="nt-meta"><b class="st-${esc(r.status)}">${esc(STREQ_WORDS[r.status]||r.status)}</b>${r.answeredBy && r.status!=='open'?' by '+esc(r.answeredBy):''}${when?' · '+esc(noteWhen(when)):''}</span></span></summary>
-    <div class="nt-sub">${r.sup && r.chat ? helpChatHTML(r.chat) + (r.status==='open' ? helpReplyHTML(r.id) : '') + (r.lines||[]).map(l=>`<div class="nt-li nt-meta">${esc(l)}</div>`).join('')
+    <div class="nt-sub">${r.sup && r.chat ? helpChatHTML(r.chat, r.id) + (r.status==='open' ? helpReplyHTML(r.id) : '') + (r.lines||[]).map(l=>`<div class="nt-li nt-meta">${esc(l)}</div>`).join('')
         : (ans ? [r.text] : []).concat(r.lines||[]).map(l=>`<div class="nt-li">${esc(l)}</div>`).join('')}
       ${r.status==='open'?`<div class="nt-acts">${r.sup ? `<button type="button" class="btn btn-primary btn-xs" data-act="supsolve" data-id="${esc(r.id)}">Mark Solved</button>` : ''}<button type="button" class="btn btn-ghost btn-xs" data-act="${r.sup ? 'supwd' : 'streqans'}" data-id="${esc(r.id)}" data-st="withdrawn">Withdraw</button></div>`:''}${SUP_REOPEN_ON && r.sup && r.status==='solved' ? `<div class="nt-acts"><button type="button" class="btn btn-ghost btn-xs" data-act="hrreopen" data-id="${esc(r.id)}">Re-open</button></div>` : ''}</div>
   </details>`;
@@ -8481,6 +8527,16 @@ document.addEventListener('input', e=>{
   nfDrawChips(t); bnSync();
   if(BN_AUTO_ON){ if(t.dataset.bnin==='new') bnAutoLater(); else { const id = t.dataset.bnin; clearTimeout(BNE.timer); BNE.timer = setTimeout(()=>bnEditSave(id), BN_WAIT); } }
 });
+/* b587: screenshots in a help conversation's Write back box. */
+document.addEventListener('change', async e=>{
+  const t = e.target; if(!t.matches || !t.matches('.hc-reply .nf-add input[type="file"]')) return;
+  const inp = t.closest('.hc-col').querySelector('textarea[data-hcin]'); if(!inp) return;
+  const files = [...(t.files||[])]; t.value = '';
+  for(const f of files){ await nfAdd(inp, f); }
+});
+document.addEventListener('input', e=>{
+  const t = e.target; if(t && t.matches && t.matches('.hc-col > textarea[data-hcin]')) nfDrawChips(t);
+});
 document.addEventListener('change', async e=>{
   const t = e.target; if(!t.matches || !t.matches('.bn-body .nf-add input[type="file"]')) return;
   const inp = t.closest('.field').querySelector('textarea[data-bnin]'); if(!inp) return;
@@ -8555,7 +8611,7 @@ function helpReqItemHTML(r, mine, passed){
       <span class="nt-ic" aria-hidden="true">${r.upg ? '💡' : '🛟'}</span>
       <span class="nt-main"><span class="nt-text">${esc(subj)}</span>
       <span class="nt-meta">${esc(who)}${r.at?' · '+esc(noteWhen(r.at)):''} · <span class="st-${esc(r.status)}">${esc(HR_ST[r.status]||r.status)}</span></span></span></summary>
-    <div class="nt-sub">${mine ? '' : helpContactHTML(r)}${helpChatHTML(r.chat)}${open ? helpReplyHTML(id) : ''}
+    <div class="nt-sub">${mine ? '' : helpContactHTML(r)}${helpChatHTML(r.chat, id)}${open ? helpReplyHTML(id) : ''}
       ${(r.lines||[]).map(l=>`<div class="nt-li nt-meta">${esc(l)}</div>`).join('')}
       ${acts || reopen || tobn ? `<div class="nt-acts">${acts}${reopen}${tobn}</div>` : ''}</div>
   </details>`;
@@ -10576,8 +10632,99 @@ function wireCrumbs(){
 /* The working surface stays clean: selling and reading live at the top, while
    everything administrative collapses into one section at the foot of the page. */
 function renderContextActions(){
-  $('#ctxActions').innerHTML = '';      // nothing sits beside the tabs any more
+  $('#ctxActions').innerHTML = saleScreenBtnHTML();      // b587: only the Sales Screen switch sits beside the tabs
+  document.documentElement.classList.toggle('sale-simple', saleSimple());
   renderAdmin();
+}
+/* ============================ EXHIBITION BOOKS (b587, live Build Note #2) ============================
+   Gita, 25 Dec: "When books get deployed to Srila Gurudeva to exhibit, they need to be marked as 'Being Exibited'. I'd
+   like to be able to sell directly from this functionality. Three buttons 'sell' - takes to sale protocol, 'gift' marks
+   as a gift sale, 'return' - returns it to stock for sale. When it's recorded as a sale before returning to the stock, it
+   should be put in the notes as 'sold (or) gifted as exhibition copy'."
+   Books › 🖼 Exhibition Books, at an event or a warehouse: the copies being exhibited there, each with Sell, Gift and
+   Return, and ＋ Exhibit books. A copy being exhibited is still the place's own, but is not on the shelf to sell: the
+   title's card counts it apart ("1 being exhibited"). Practice first. */
+const EXHIBIT_ON = PRACTICE_NEW;
+const exhibitOk = () => EXHIBIT_ON && !!STATE && !!CUR_LOC && CUR_LOC!==SEASON && (CUR_LEVEL==='event' || isWarehouseLoc(CUR_LOC)) && !invOnly() && !(STATE.inventoryOnly);
+function exhibitsAt(loc, bookId){
+  if(!EXHIBIT_ON || !STATE || !STATE.exhibits) return [];
+  const sold = new Set((STATE.sales||[]).map(x=>x.saleId));
+  return STATE.exhibits.filter(x=>x.location===loc && (!bookId || x.bookId===bookId) && x.status!=='returned' && !(x.saleId && sold.has(x.saleId)));
+}
+function exhibitModal(){
+  const loc = CUR_LOC, here = exhibitsAt(loc).sort((a,b)=>a.at-b.at);
+  const titles = shelfBooks().filter(b=>invQty(loc, b.id) - exhibitsAt(loc, b.id).length > 0);
+  openModal(`${mHead('Exhibition Books')}
+    <div class="m-body">
+      <div class="cash-sub">Being Exhibited</div>
+      ${here.length ? `<div class="ex-list">${here.map(x=>{ const b = bookById(x.bookId) || {name:x.bookId};
+        return `<div class="ex-row"><div class="ex-main"><b>${bookTitleHTML(b)}</b><div class="muted-note">Since ${esc(noteWhen(x.at))}${x.by ? ' · ' + esc(x.by) : ''}</div></div>
+          <span class="ex-acts"><button type="button" class="btn btn-primary btn-xs" data-act="exsell" data-id="${esc(x.id)}">Sell</button>
+          <button type="button" class="btn btn-ghost btn-xs" data-act="exgift" data-id="${esc(x.id)}">Gift</button>
+          <button type="button" class="btn btn-ghost btn-xs" data-act="exret" data-id="${esc(x.id)}">Return</button></span></div>`; }).join('')}</div>`
+        : `<div class="cash-empty">No books are being exhibited at ${esc(locName(loc))}.</div>`}
+      <div class="cash-sub">＋ Exhibit books</div>
+      ${titles.length ? `<div class="row2"><div class="field"><label>Title</label>${comboHTML('exBookC', '', 'Search titles')}</div>
+        <div class="field"><label>How many</label><input id="exQty" type="number" min="1" step="1" inputmode="numeric" value="1"></div></div>
+        <button type="button" class="btn btn-primary" id="exGo">Mark as Being Exhibited</button>`
+        : `<div class="cash-empty">No copies here to exhibit.</div>`}
+      <div class="err" id="modalErr"></div>
+    </div>
+    <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Close</button></div>`);
+  let pick = '';
+  if(titles.length){
+    comboBind('exBookC', titles.map(b=>({v:b.id, l:b.name})), '', v=>{ pick = v;
+      const q = $('#exQty'); if(q) q.max = String(invQty(loc, v) - exhibitsAt(loc, v).length); });
+    $('#exGo').addEventListener('click', ()=>{
+      const b = bookById(pick); if(!b){ $('#modalErr').textContent = 'Choose a title.'; return; }
+      const free = invQty(loc, b.id) - exhibitsAt(loc, b.id).length, n = Math.round(Number($('#exQty').value)||0);
+      if(n < 1){ $('#modalErr').textContent = 'Enter how many.'; return; }
+      if(n > free){ $('#modalErr').textContent = 'Only ' + free + ' ' + b.name + ' here ' + (free===1 ? 'is' : 'are') + ' not already being exhibited.'; return; }
+      const ids = Array.from({length:n}, ()=>'ex' + Math.random().toString(36).slice(2,10) + Date.now().toString(36).slice(-4)), at = Date.now(), by = myName() || '';
+      commit({action:'exhibitAdd', location:loc, bookId:b.id, qty:n, ids:ids.join(',')},
+        st=>{ st.exhibits = (st.exhibits||[]).concat(ids.map(id=>({id, at, location:loc, bookId:b.id, by, status:'out', saleId:''}))); },
+        (n===1 ? '1 ' + b.name + ' is' : n + ' ' + b.name + ' are') + ' being exhibited');
+      setTimeout(exhibitModal, 30);
+    });
+  }
+}
+function exhibitAct(a, id){
+  const x = (STATE.exhibits||[]).find(e=>e.id===id); if(!x) return;
+  const b = bookById(x.bookId) || {name:x.bookId};
+  if(a==='exret'){
+    commit({action:'exhibitReturn', id}, st=>{ const r = (st.exhibits||[]).find(e=>e.id===id); if(r) r.status = 'returned'; },
+      b.name + ' is back in stock for sale');
+    setTimeout(exhibitModal, 30); return;
+  }
+  if(a==='exsell'){ closeModal(); saleModal({bookId:x.bookId, isPreorder:false, loc:x.location, exhibitId:id}); return; }
+  // Gift: a gift sale, at once.
+  if(!confirm('Give this ' + b.name + ' as a gift?')) return;
+  const sid = newSaleId(), cur = (curCurrencies()[0] || defaultCur()), comments = 'Gifted as exhibition copy';
+  const L = [{type:'Gift', cur, amt:0}];
+  commit({action:'sell', saleId:sid, location:x.location, bookId:x.bookId, isPreorder:false, legs:L, pending:false, dueamt:0, duecur:'', name:'', phone:'',
+      comments, override:true, exhibitId:id},
+    st=>{ st.sales.push(Object.assign({saleId:sid, ts:new Date().toISOString(), location:x.location, type:'SALE', bookId:x.bookId, qty:1,
+        pending:false, paid:true, dueamt:0, duecur:'', delivered:true, name:'', phone:'', comments}, legFields(L)));
+      invAdd(st, x.location, x.bookId, -1);
+      const r = (st.exhibits||[]).find(e=>e.id===id); if(r){ r.status = 'gifted'; r.saleId = sid; } },
+    b.name + ' recorded as a gift');
+  setTimeout(exhibitModal, 30);
+}
+/* b587 (live Build Note #6, Gita 25 Dec: "I need a simplified sales screen for people with higher level permissions for
+   active sales moments." and "it should look like the 'regional seller' screen. However, there should be a quickfire way
+   to navigate back and forth between the two screens."): at an event, anyone who sells there but is more than a Seller
+   has a 🛒 Sales Screen button beside the place names. It shows the event as a Regional Seller sees it (My sales, Whole
+   event, My cash; the shelf, the Sales Log and To Do), and ↩ Full Screen goes straight back. Remembered on this device.
+   Only this device's view changes; nothing is saved. Practice first. */
+const SALE_SCREEN_ON = PRACTICE_NEW;
+const SALE_SCREEN = { get(){ try{ return localStorage.getItem('tbs_salescreen')==='1'; }catch(e){ return false; } },
+  set(v){ try{ v ? localStorage.setItem('tbs_salescreen', '1') : localStorage.removeItem('tbs_salescreen'); }catch(e){} } };
+const saleScreenOk = () => SALE_SCREEN_ON && !!STATE && CUR_LEVEL==='event' && !plainSeller() && !(STATE.inventoryOnly) && !invOnly() && !isClosedHere();
+const saleSimple = () => saleScreenOk() && SALE_SCREEN.get();
+function saleScreenBtnHTML(){
+  if(!saleScreenOk()) return '';
+  return saleSimple() ? '<button type="button" class="btn btn-ghost btn-sm ss-btn" data-act="salescreen">↩ Full Screen</button>'
+    : '<button type="button" class="btn btn-ghost btn-sm ss-btn" data-act="salescreen">🛒 Sales Screen</button>';
 }
 
 function renderAdmin(){
@@ -10767,6 +10914,7 @@ const SN_ITEMS = {
   whoami:['👤','Profile'], notifset:['🔔','Notifications'], sigset:['✍️','Digital Signature'], myexpenses:['🧾','Logged Expenses'], mytodoadd:['＋','Add a To Do'], finplaces:['📍','Edit Finance-Only Locations'], bccost:['📚','Cost per Book'],
   closecount:['📦','Count at Close'], reconcile:['🧮','Reconcile'], activity:['🗒','Activity Log'],
   lowstock:['🔔','Low Stock Alerts'],   // b459
+  exhibit:['🖼','Exhibition Books'],   // b587
   posheet:['📥','Pre-Order Spreadsheet']   // b462
 };
 /* How Reorganize Menu names the items that read differently at each level (b292). */
@@ -10787,7 +10935,7 @@ function snTopActivity(show){
   if(b) b.style.display = show ? '' : 'none';
 }
 const SN_SECTIONS = [
-  {key:'books',    icon:'📚', label:()=>'Books',           acts:['addstock','stockreq','xferlog','stockreport','xfer','stockorder','bookorder','sections','partners','bookdisplay','eventprices','lowstock','posheet']},
+  {key:'books',    icon:'📚', label:()=>'Books',           acts:['addstock','stockreq','xferlog','stockreport','xfer','stockorder','bookorder','sections','partners','bookdisplay','eventprices','lowstock','posheet','exhibit']},
   // "Laksmi" (Gita, 2026-10-21).
   {key:'money',    icon:'💵', label:()=>FIN_ON ? 'Laksmi' : 'Money',           acts:['cash','costs','paytypes','prices','curopts','expenses']},
   {key:'finance',  icon:'📈', label:()=>'Finance',         acts:['finleave','finoverview','finexpenses','finreimb','reimbset','finplaces','bccost']},
@@ -11079,6 +11227,7 @@ function renderSideNav(fams){
   // b492: Build Notes, App Developers only (practice first).
   // b522: while recording a training video, App Development › ⏹ Stop recording, whoever you are viewing as.
   if(RECORDING.get() && !REC_HIDE()) byKey.recstop = `<button class="btn" data-act="recstop">⏹ Stop recording</button>`;
+  if(exhibitOk()) byKey.exhibit = `<button class="btn" data-act="exhibit">🖼 Exhibition Books</button>`;   // b587
   if(bnoteOn() && !REC_HIDE() && !byKey.buildnotes) byKey.buildnotes = `<button class="btn" data-act="buildnotes">📝 Build Notes</button>`;
   // Reorganize Menu (b283): Universal, in App Development.
   if(SECTIONS_ON && isUniv() && !byKey.sections) byKey.sections = `<button class="btn" data-act="sections">🗂 Edit Sections</button>`;   // b331
@@ -11658,7 +11807,7 @@ function renderTotals(){
     return n ? `<span class="tc-cur">${esc(usd)}</span>` + (n > 1 ? '<br>' + moneyBal(o) : '') : ''; };
 
   // A Seller sees their own sales and cash, never the event's totals (b223).
-  if(plainSeller()){ $('#totals').innerHTML = sellerTilesHTML(); return; }
+  if(plainSeller() || saleSimple()){ $('#totals').innerHTML = sellerTilesHTML(); return; }
   $('#totals').innerHTML=`
     ${(function(){
       // Delivered pre-orders are already inside the sold count, so the headline
@@ -11952,7 +12101,8 @@ function renderInventory(){
     /* A warehouse's stock includes what its sub-warehouses (devotees' homes)
        hold for it: counted in, and shown as SW bubbles beneath the number. */
     const subs = isWarehouseLoc(CUR_LOC) ? swHoldingsHere(b.id) : [];
-    const q=shownQty(b.id)+subs.reduce((t,x)=>t+x.n,0), held=reservedQty(CUR_LOC,b.id), avail=Math.max(0,q-held);
+    const exN = exhibitsAt(CUR_LOC, b.id).length;   // b587: copies being exhibited are not on the shelf
+    const q=shownQty(b.id)+subs.reduce((t,x)=>t+x.n,0)-exN, held=reservedQty(CUR_LOC,b.id), avail=Math.max(0,q-held);
     const mine=b.partnerId?allSales:s;
     /* b504 (Gita, 20 Dec: "I just think that "0 available" needs to go away."): with nothing free, the card says only
        "N pre-ordered", never "· 0 free". */
@@ -12021,7 +12171,7 @@ function renderInventory(){
           <div class="bk-q2">${BN14_ON ? bkTr : ''}<span class="qty-chip ${cls}">${q}</span><div class="qty-label">in stock</div>${bkExp}
             ${BN15_ON && isWarehouseLoc(CUR_LOC) ? '' : `<div class="qty-label bk-sold">sold ${sold}</div>`}${BN14_ON ? '' : bkTr}</div>
         </div>
-        ${(held || extra) ? `<div class="bk-more">${held?`<div class="resv">${held} pre-ordered${avail ? ` · ${avail} free` : ''}</div>`:''}${extra}</div>` : ''}
+        ${(held || extra || exN) ? `<div class="bk-more">${held?`<div class="resv">${held} pre-ordered${avail ? ` · ${avail} free` : ''}</div>`:''}${exN ? `<div class="resv">${exN} being exhibited</div>` : ''}${extra}</div>` : ''}
       </div>
       <div class="bk-btns">
         <button class="sell-btn" data-act="sell" data-book="${b.id}" ${sellable?'':'disabled'}>Sell</button>
@@ -14239,16 +14389,27 @@ function cashPeopleAt(loc){
     let left = Math.max(0, r2(cashCollected(loc, c) - bal));        // what has gone on from here
     if(left) movedOn[c] = left;
     const list = Object.values(people);
-    const R = list.reduce((t,p)=>t+(p.received[c]||0),0), W = list.reduce((t,p)=>t+(p.waiting[c]||0),0);
-    const fromR = Math.min(left, R); left = r2(left - fromR);
+    /* b587: a move of "the cash in my possession" (ofId) comes out of that person's own first: what they still hold
+       of their sales, then what was handed to them. */
+    const tagged = {}; let RT = 0;
+    (STATE.cash||[]).forEach(m=>{ if(m && m.ofId && m.kind==='MOVE' && m.fromAcct===loc && m.cur===c) tagged[m.ofId] = (tagged[m.ofId]||0) + (Number(m.amt)||0); });
+    Object.keys(tagged).forEach(k=>{
+      let t = Math.min(left, r2(tagged[k])); if(t <= 0.004) return;
+      const p = people[k];
+      if(p){ const owe = Math.max(0, r2((p.taken[c]||0) - (p.received[c]||0) - (p.waiting[c]||0) - (p.ownOut ? p.ownOut[c]||0 : 0)));
+        const own = Math.min(t, owe); if(own > 0.004){ (p.ownOut = p.ownOut || {})[c] = r2(((p.ownOut||{})[c]||0) + own); p.movedOn[c] = r2((p.movedOn[c]||0) + own); t = r2(t - own); left = r2(left - own); } }
+      if(t > 0.004){ RT = r2(RT + t); left = r2(left - t); }
+    });
+    const R = list.reduce((t,p)=>t+(p.received[c]||0),0) - RT, W = list.reduce((t,p)=>t+(p.waiting[c]||0),0);
+    const fromR = Math.min(left, Math.max(0, R)); left = r2(left - fromR);
     const fromW = Math.min(left, W); left = r2(left - fromW);
     if(R - fromR > 0.004) lead.holds[c] = r2(R - fromR);
     if(W - fromW > 0.004) lead.waitingLeft[c] = r2(W - fromW);
-    const owes = list.map(p=>Math.max(0, r2((p.taken[c]||0) - (p.received[c]||0) - (p.waiting[c]||0))));
+    const owes = list.map(p=>Math.max(0, r2((p.taken[c]||0) - (p.received[c]||0) - (p.waiting[c]||0) - ((p.ownOut||{})[c]||0))));
     const O = owes.reduce((t,v)=>t+v,0), fromS = Math.min(left, O);
     list.forEach((p,i)=>{
       const share = O ? r2(owes[i] * fromS / O) : 0;
-      if(share > 0.004) p.movedOn[c] = share;
+      if(share > 0.004) p.movedOn[c] = r2((p.movedOn[c]||0) + share);
       if(owes[i] - share > 0.004) p.withThem[c] = r2(owes[i] - share);
     });
   });
@@ -14278,6 +14439,22 @@ function myCashAt(places, hands){
   });
   hands.filter(h=>handoverIsMine(h) && h.status==='waiting').forEach(h=>waiting.push(h));
   return { taken, done, waiting, withMe };
+}
+/* b587: the cash in my possession at a place: what I still hold of my own sales, and my part of what was handed to me. */
+const CASH_MINE_ON = PRACTICE_NEW;
+function myPossession(loc){
+  const P = cashPeopleAt(loc), out = {}, me = ME ? String(ME.email||'').toLowerCase() : '';
+  const add = (c, v) => { if(v > 0.004) out[c] = Math.round(((out[c]||0) + v)*100)/100; };
+  Object.values(P.people).filter(p=>p.mine).forEach(p=>Object.keys(p.withThem).forEach(c=>add(c, p.withThem[c])));
+  if(me){
+    const hs = (STATE.handovers||[]).filter(h=>h.location===loc && h.status==='received');
+    Object.keys(P.lead.holds).forEach(c=>{
+      const all = hs.reduce((t,h)=>t+(Number((h.amounts||{})[c])||0),0), mine = hs.filter(h=>String(h.toId||'').toLowerCase()===me).reduce((t,h)=>t+(Number((h.amounts||{})[c])||0),0);
+      if(all > 0) add(c, P.lead.holds[c] * mine / all);
+    });
+  }
+  Object.keys(out).forEach(c=>{ out[c] = Math.min(out[c], Math.max(0, cashBalance(loc, c))); if(out[c] <= 0.004) delete out[c]; });
+  return out;
 }
 /* Who has the "My cash" window in the totals bar (b581, Gita, 25 Dec: "I want there to be the window in the totals bar
    that shows the cash total (like in the seller or regional seller function)", "each person's cash collected"):
@@ -15816,7 +15993,7 @@ function saleModal(opts){
   const edit=opts.edit||null;
   const onHand=invQty(loc,opts.bookId), held=reservedQty(loc,opts.bookId), avail=Math.max(0,onHand-held);
   const lastCopy = !isPre && !edit && avail===1;
-  const title = edit?'Edit sale':(isPre?'Pre-order':'Record sale');
+  const title = edit?'Edit sale':(isPre?'Pre-order':opts.exhibitId?'Record sale · exhibition copy':'Record sale');
   // A pre-order hands over nothing today, so "book given now" would be wrong.
   const noneHint = isPre ? 'payment not yet delivered' : 'book given now, paid later';
   /* A plain sale — they pay, we hand over the book — needs only how and how
@@ -16061,7 +16238,9 @@ function saleModal(opts){
     const pending = payMode==='none';
     const dueamt = payMode==='part' ? Math.max(0, Number($('#dueamt').value)||0) : 0;
     const duecur = payMode==='part' ? $('#duecur').value : '';
-    const name=$('#cname').value.trim(), phone=cleanPhone($('#cphone').value), comments=$('#ccomments').value.trim();
+    const name=$('#cname').value.trim(), phone=cleanPhone($('#cphone').value), typedNote=$('#ccomments').value.trim();
+    // b587: a copy that was being exhibited says so in its notes.
+    const comments = opts.exhibitId && !edit ? 'Sold as exhibition copy' + (typedNote ? ' · ' + typedNote : '') : typedNote;
     // The reverse of a part payment: they handed over more than the price and we
     // could not break it, so we owe them the difference.
     const changeamt = !isFull() ? 0 : Math.max(0, Number(($('#chgamt')||{}).value)||0);
@@ -16097,6 +16276,10 @@ function saleModal(opts){
       instSave(edit.saleId, newLoc, instV);
     }else{
       // The shelf may have emptied while the dialog was open (another device's sale).
+      if(!isPre && !opts.exhibitId && EXHIBIT_ON && invQty(loc, opts.bookId) > 0 && invQty(loc, opts.bookId) - exhibitsAt(loc, opts.bookId).length <= 0){
+        $('#modalErr').textContent = 'Every '+book.name+' here is being exhibited. Sell it from Books › Exhibition Books.';
+        return;
+      }
       if(!isPre && invQty(loc, opts.bookId)<=0){
         $('#modalErr').textContent='There are no copies of '+book.name+' left at '+locName(loc)+' — it may have just been sold. Pre-order it instead.';
         return;
@@ -16115,6 +16298,7 @@ function saleModal(opts){
         return;
       }
       const extraDon = xd.value();
+      if(extraDon > 0 && opts.exhibitId){ $('#modalErr').textContent = 'An exhibition copy is recorded on its own. Record the extra as a donation after this sale.'; return; }
       if(extraDon > 0){
         const paidTot = L.reduce((t,l)=>t+(Number(l.amt)||0),0);
         if(extraDon >= paidTot){ $('#modalErr').textContent='The donation must be less than what was paid.'; return; }
@@ -16134,10 +16318,11 @@ function saleModal(opts){
         toastReceipt('Sale recorded, with '+fmt(extraDon, L[0].cur)+' '+(CUR_SYM[L[0].cur]||L[0].cur)+' as a donation', '', bundleId);
         return;
       }
-      commit({action:'sell',saleId:id,location:loc,bookId:opts.bookId,isPreorder:isPre,legs:L,
-              pending,dueamt,duecur,name,phone,comments,ts:tsVal,changeamt,changecur,override:true,fulfilBy,subRegion:sv,disc},
+      commit(Object.assign({action:'sell',saleId:id,location:loc,bookId:opts.bookId,isPreorder:isPre,legs:L,
+              pending,dueamt,duecur,name,phone,comments,ts:tsVal,changeamt,changecur,override:true,fulfilBy,subRegion:sv,disc}, opts.exhibitId && !isPre ? {exhibitId:opts.exhibitId} : {}),
         st=>{
           subAskApply(st, id, sv);
+          if(opts.exhibitId && !isPre){ const r = (st.exhibits||[]).find(e=>e.id===opts.exhibitId); if(r){ r.status = 'sold'; r.saleId = id; } }
           st.sales.push(Object.assign({saleId:id,ts:tsVal||new Date().toISOString(),location:loc,
             type:isPre?'PREORDER':'SALE',bookId:opts.bookId,qty:1,disc,
             pending,paid:!pending&&dueamt<=0,dueamt,duecur,changeamt,changecur,
@@ -17159,6 +17344,15 @@ function reconOpen(loc){ return reconRows(loc).filter(r=>(r.kind==='book' || r.k
 const reconNotesMine = () => ME ? !!ME.owner : isAdmin();
 function reconFlagRow(loc){ const r = reconRows(loc).find(x=>x.kind==='note'); return r && r.answer==='flagged' ? r : null; }
 function reconPayRows(loc){ return reconRows(loc).filter(r=>r.kind==='pay'); }
+/* b587 (live Build Note #5, Gita 25 Dec: "The app is showing me reconciled before all the data has been entered…
+   Cash is currently reconciled, but everything else isn't."): a place is Reconciled only once its books are
+   counted and every way it was paid (each with money in the records) is counted, not as soon as one is. */
+function reconLeft(loc){
+  const paid = new Set(reconPayRows(loc).map(r=>r.ptype+'|'+r.cur)), exp = reconExpected(loc);
+  const methods = Object.keys(exp).filter(k=>Math.abs(exp[k]) >= 0.005 && !paid.has(k)).map(k=>{ const [t, c] = k.split('|'); return t + ' (' + c + ')'; });
+  const hasBooks = (STATE.inventory||[]).some(x=>x.location===loc && Number(x.qty) > 0) || Object.keys(exp).length > 0;
+  return {books: !reconCountRow(loc) && hasBooks, methods};
+}
 /* ---- Cash handed over, in Reconcile (b457, Gita 17 Dec, practice) ----
    "With multiple sales people collecting cash, when they hand over, the cash
    gets automatically added to the reconciliation function. If the sales lead
@@ -17858,10 +18052,10 @@ function reconRegionSum(regionId){
     keys.forEach(k=>{ const e = Math.round((exp[k]||0)*100)/100; if(!e && !last[k]) return;
       const x = money[k] = money[k] || {records:0, counted:0};
       x.records += e; x.counted += last[k] ? Number(last[k].counted)||0 : e; });
-    const counted = !!reconCountRow(l), paid = Object.keys(last).length > 0, sold = Object.keys(exp).some(k=>Math.abs(exp[k])>=0.005);
+    const counted = !!reconCountRow(l), paid = Object.keys(last).length > 0 && !reconLeft(l).methods.length, sold = Object.keys(exp).some(k=>Math.abs(exp[k])>=0.005);
     const open = reconOpen(l).length, flag = !!reconFlagRow(l);
     places.push({loc:l, wh: l===wh, counted, paid, sold, open, flag,
-      state: flag ? 'flag' : open ? 'open' : (counted && (paid || !sold)) ? 'done' : (counted || paid) ? 'part' : 'none'});
+      state: flag ? 'flag' : open ? 'open' : (counted && (paid || !sold)) ? 'done' : (counted || Object.keys(last).length) ? 'part' : 'none'});
   });
   return {books, money, places};
 }
@@ -18231,10 +18425,14 @@ function reconBar(){
   const hIssue = h => { const off = minusAmounts(h.amounts||{}, h.expected||{}), at = h.location!==CUR_LOC ? esc(locName(h.location)) + ' · ' : '';
     return `<li><button type="button" class="rb-issue" data-act="reconcile">${at}<b>Cash from ${esc(h.fromName||'a seller')}</b>: ${esc(Object.keys(off).map(c=>reconMoney(Math.abs(off[c]), c)+(off[c]<0?' short':' over')).join(' · '))}</button></li>`; };
   const nIss = open.length + hflags.length;
-  const todo = nIss || (!counted && seesMoney) || flag;
+  // b587: what has not been counted yet, at each place here (books; each way it was paid).
+  const left = [].concat(...locs.filter(l=>reconCountRow(l) || reconPayRows(l).length).map(l=>{ const L = reconLeft(l), at = locs.length > 1 ? locName(l) + ': ' : '';
+    return (L.books ? [at + 'books'] : []).concat(seesMoney && reconPayRows(l).length ? L.methods.map(m=>at + m) : []); }));
+  const todo = nIss || (!counted && seesMoney) || flag || left.length;
   bar.className = 'recon-bar' + (todo ? ' todo' : ' done');
   bar.innerHTML = `<div class="rb-main">${flag ? '<div>🚩 <b>Flagged</b>'+(flag.answeredBy?' by '+esc(flag.answeredBy):'')+'</div>' : ''}${nIss ? `<b>To reconcile (${nIss})</b><ul class="rb-list">${hflags.map(hIssue).join('')}${open.map(issue).join('')}</ul>` : ''}
       ${!counted && seesMoney ? (CUR_LEVEL==='region' ? '<div>The warehouse\'s money still needs counting.</div>' : `<div>${open.length ? '' : '<b>Books counted at close.</b> '}The money still needs counting.</div>`)
+        : left.length ? `<div><b>Not counted yet:</b> ${left.map(esc).join(', ')}.</div>`
         : !nIss ? '<b>Reconciled.</b> Books and money match or are explained.' : ''}</div>
     <button class="btn btn-sm ${todo?'btn-primary':'btn-ghost'}" data-act="reconcile">${todo ? 'Reconcile' : 'View'}</button>`;
 }
@@ -23461,6 +23659,16 @@ function vaArrangeDraw(){
   const all = () => [...box.querySelectorAll('.va-arr-row')].map(r=>r.dataset.r);
   box.querySelectorAll('.va-arr-grp').forEach(g=>makeSortable(g, ()=>vaSetOrder(all())));
 }
+/* b587 (practice Build Note #201, Gita: "The people in View As need to be organized the same way as in App
+   permissions."): a heading for each location (everywhere first, then season › region › event), its people under it
+   by role, highest first, then by name, as App Access lists them (pplByPlace). Someone with roles in two places is
+   under both. Practice, like View as. */
+const VA_PPL_ON = PRACTICE_NEW;
+function vaPeopleByPlace(ppl){
+  return pplByPlace(ppl.map(p=>Object.assign({}, p, {grants:(p.roles||[]).filter(r=>r && typeof r==='object')})), (p, g)=>
+    `<button type="button" class="va-person" data-email="${esc(p.email)}" data-name="${esc(p.name)}">
+      <b>${esc(p.name)}</b> <span class="muted-note">${esc(p.email)}</span>${p.practiceOnly ? ' <span class="ppl-tag ppl-po">🎓 Training only</span>' : ''}<div class="muted-note">${esc(g.roleName || g.role || 'No role yet')}</div></button>`);
+}
 function vaHere(kind){
   const season = (BASE && BASE.activeSeason) || (STATE && STATE.activeSeason) || '';
   if(kind==='season') return season;
@@ -23496,8 +23704,8 @@ function vaDraw(){
       </div>`}
       <div class="cash-sub">A person</div>
       <input type="search" id="vaQ" class="fin-q" placeholder="Search names, emails or roles" value="${esc(VA.q)}">
-      <div class="va-list">${ppl.map(p=>`<button type="button" class="va-person" data-email="${esc(p.email)}" data-name="${esc(p.name)}">
-          <b>${esc(p.name)}</b> <span class="muted-note">${esc(p.email)}</span>${p.practiceOnly ? ' <span class="ppl-tag ppl-po">🎓 Training only</span>' : ''}<div class="muted-note">${p.roles.map(r=>esc(typeof r==='string' ? r : (r.roleName || r.role || '') + (r.place ? ' at ' + r.place : ''))).join(' · ')}</div></button>`).join('')
+      <div class="va-list">${(VA_PPL_ON ? vaPeopleByPlace(ppl) : ppl.map(p=>`<button type="button" class="va-person" data-email="${esc(p.email)}" data-name="${esc(p.name)}">
+          <b>${esc(p.name)}</b> <span class="muted-note">${esc(p.email)}</span>${p.practiceOnly ? ' <span class="ppl-tag ppl-po">🎓 Training only</span>' : ''}<div class="muted-note">${p.roles.map(r=>esc(typeof r==='string' ? r : (r.roleName || r.role || '') + (r.place ? ' at ' + r.place : ''))).join(' · ')}</div></button>`).join(''))
         || '<div class="cash-empty">No one matches.</div>'}</div>
     </div>
     <div class="m-foot">${VIEW_AS.get() ? '<button class="btn btn-ghost" data-act="viewstop">Stop viewing</button>' : ''}
@@ -26069,6 +26277,7 @@ function cashModal(){
       </div>
       <div class="field"><label>Note (optional)</label><input id="cmNote" type="text" placeholder="e.g. change float, deposit"></div>
       <button class="btn btn-plum cash-moveall" id="cmGoAll">↦ Move ALL cash (every currency) From → To</button>
+      ${CASH_MINE_ON && ME ? `<button class="btn btn-plum cash-moveall" id="cmGoMine">↦ Move all the cash in my possession From → To</button>` : ''}
       <button class="btn btn-primary" id="cmGo">Record move</button>
 
       <div class="cash-sub">Change</div>
@@ -26160,6 +26369,23 @@ function cashModal(){
     if(!confirm(`Move ALL cash from ${cashAcctName(from)} to ${cashAcctName(to)}?\n\n${moves.map(m=>cashFmt(m.amt,m.cur)).join(' · ')}`)) return;
     err('');
     doMoveAll(from, to, note, moves, [], {}, false);
+  });
+
+  /* b587 (live Build Note #7): only the cash this person holds at From, each currency one move, marked as theirs. */
+  const mineBtn = $('#cmGoMine');
+  if(mineBtn) mineBtn.addEventListener('click', ()=>{
+    const from=$('#cmFrom').value, to=$('#cmTo').value, note=$('#cmNote').value.trim();
+    if(from===to){ err('Pick two different accounts.'); return; }
+    const have = myPossession(from), curs = Object.keys(have).sort();
+    if(!curs.length){ err(`You hold no cash at ${cashAcctName(from)}.`); return; }
+    if(!confirm(`Move all the cash in your possession from ${cashAcctName(from)} to ${cashAcctName(to)}?\n\n${curs.map(c=>cashFmt(have[c],c)).join(' · ')}`)) return;
+    err('');
+    const prefix = 'CM'+Date.now().toString(36)+Math.random().toString(36).slice(2,5), mail = String(ME.email||'').toLowerCase();
+    curs.forEach(cur=>commit({action:'cashMove',cashId:prefix+'_'+cur,fromAcct:from,toAcct:to,cur,amt:have[cur],note:note||'Moved the cash in my possession',mine:true},
+      st=>{ (st.cash=st.cash||[]).push({id:prefix+'_'+cur,ts:new Date().toISOString(),kind:'MOVE',fromAcct:from,toAcct:to,cur,amt:have[cur],
+              note:note||'Moved the cash in my possession',ofId:mail,by:myName()}); }, null));
+    toast('The cash in your possession was moved');
+    cashReopen();
   });
 
   /* Carrying out the move, once it is clear what should happen to any change. */
@@ -28900,10 +29126,22 @@ function placePickerHTML(id){
     <div class="pp-list" hidden></div>
   </div>`;
 }
+/* b587 (live Build Note #3, Gita 25 Dec: "When there are sub-warehouses in a region, there is no more 'main'
+   warehouse. All stock should be rerouted to one of the sub-warehouses."): once a region has a sub-warehouse, books
+   brought in (Add Stock, Transfer, Multiple Destinations) go to one of them, never onto the warehouse's own shelf.
+   Practice first. */
+const NOMAIN_ON = PRACTICE_NEW;
+function swActive(regionId){ return holdersAny(regionId).filter(h=>!h.archived); }
+function noMainWhy(p){
+  return NOMAIN_ON && p && p.kind==='region' && swActive(p.regionId).length
+    ? (p.regionName || p.name || 'This region') + ' keeps its books in sub-warehouses, so there is no main warehouse to send to. Choose one of its sub-warehouses.' : '';
+}
+const withNoMain = refuse => p => noMainWhy(p) || (refuse ? refuse(p) : '');
 function bindPlacePicker(id, places, value, onPick, refuse){
   const box = document.getElementById(id);
   const inp = box.querySelector('.pp-in'), list = box.querySelector('.pp-list');
   let cur = places.find(p=>p.kind!=='season' && p.loc===value) || null;
+  if(cur && refuse && refuse(cur)) cur = null;   // b587: a place that may not be chosen is not started on either
   inp.value = placeLabel(cur);
 
   function shown(q){
@@ -30414,7 +30652,7 @@ function addStockMultiModal(o){
       if(XF) bindPlacePicker('mdFrom', places, M.from ? M.from.loc : '', p=>{ err(''); loadFrom(p); },
         p=>M.dests.some(x=>x.place && x.place.loc===p.loc) ? 'Already chosen as a destination.' : '');
       M.dests.forEach((d, i)=>bindPlacePicker('mdP' + d.key, places, d.place ? d.place.loc : '', p=>{ err(''); loadCtx(d, p); },
-        p=>XF && M.from && M.from.loc===p.loc ? 'The books come from here.' : M.dests.some((x, k)=>k!==i && x.place && x.place.loc===p.loc) ? 'Already chosen as another destination.' : ''));
+        withNoMain(p=>XF && M.from && M.from.loc===p.loc ? 'The books come from here.' : M.dests.some((x, k)=>k!==i && x.place && x.place.loc===p.loc) ? 'Already chosen as another destination.' : '')));
       return;
     }
     if(M.page===pages() - 1) return;
@@ -30900,7 +31138,7 @@ function addStockModal(opts){
       <button class="btn btn-plum" id="spSave" disabled>Save</button>
     </div>`, true);
 
-  const picker = bindPlacePicker('spPlace', places, startLoc, p=>choose(p));
+  const picker = bindPlacePicker('spPlace', places, startLoc, p=>choose(p), withNoMain());
   shipAskBind('sp');
   if(BN14_ON && $('#spShip')) $('#spShip').addEventListener('change', ()=>{ spPgHead(); saveState(); });
   if(opts.source && !E) $('#spSource').value = opts.source;   // b536: back from Multiple Destinations
@@ -36453,7 +36691,7 @@ function transferStockModal(opts){
   const toPick   = bindPlacePicker('xfTo', toPlaces, opts.toLoc || '', p=>{
       // b482: a sub-warehouse just made here stays in the list when it is reordered.
       if(p && p.kind==='holder' && !toBase.includes(p)){ const n = toBase.findIndex(x=>x.kind==='newsw' && x.regionId===p.regionId); toBase.splice(n < 0 ? toBase.length : n, 0, p); }
-      sws = null; draw(); if(fillAll){ fillAll = false; fillAllNow(); } }, p=>reconBusy(p) ? RECON_BUSY_MSG : '');
+      sws = null; draw(); if(fillAll){ fillAll = false; fillAllNow(); } }, p=>(split ? '' : noMainWhy(p)) || (reconBusy(p) ? RECON_BUSY_MSG : ''));
   let fillAll = false;
   toOrder(fromPick.value);
   warmSeasons();
@@ -37316,6 +37554,14 @@ function transferStockModal(opts){
     }
     if(PACK_SHIFT && BOX_ON && pack==='boxes' && boxRows.p23err) return err(boxRows.p23err);   // b553: every loose book in a box
     if(!ins.length) return err('Enter a quantity for at least one title.');
+    /* b587 (live Build Note #3, Gita 25 Dec: "When you build the first sub-warehouse, all the books need to go into one of
+       the sub-warehouses being built."): the first split leaves nothing on the warehouse's own shelf. */
+    if(NOMAIN_ON && split && f && f.kind==='region' && !swActive(f.regionId).length){
+      const put = {}; ins.forEach(i=>{ put[i.dataset.book] = (put[i.dataset.book]||0) + val(i); });
+      const left = shelfBooks().map(b=>({b, n:invQty(f.loc, b.id) - (put[b.id]||0)})).filter(x=>x.n > 0);
+      if(left.length) return err('This is the first sub-warehouse here, so every book on the warehouse shelf goes into a sub-warehouse. Still to place: '
+        + left.slice(0, 6).map(x=>(x.b.name || x.b.id) + ' × ' + x.n).join(', ') + (left.length > 6 ? ' and ' + (left.length - 6) + ' more' : '') + '.');
+    }
     // b462: the first screen's Save and Continue opens the couriers and receivers.
     if(XF2_ON && step===1 && travel==='travel' && asksTravel(k)){
       /* b540 (Gita: "did you count everything" comes after the stock entry page, not after the courier page). */
@@ -39241,6 +39487,9 @@ document.addEventListener('click',e=>{
   }
   if(a==='shoutside'){ shipOutsideModal(); return; }
   if(a==='seasonxfer' || a==='xfer'){ transferStockModal(); return; }
+  if(a==='exhibit'){ exhibitModal(); return; }   // b587
+  if(a==='exsell' || a==='exgift' || a==='exret'){ exhibitAct(a, t.dataset.id); return; }
+  if(a==='salescreen'){ SALE_SCREEN.set(!saleSimple()); renderAll(); window.scrollTo(0, 0); return; }   // b587
   if(a==='splitwh'){ swAddAnywhere(); return; }
   if(a==='arrboxes'){ boxArrangeModal(); return; }
   if(a==='stockorder'){ TITLES_ON ? titlesModal() : stockOrderModal(); return; }
