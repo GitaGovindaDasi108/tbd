@@ -122,6 +122,7 @@ practice space set to no.
 | “My sales” tile on the top bar | ✓ | – | – | – | – | – | – | – | – |
 | **Money** | | | | | | | | | |
 | See money totals | own | ✓ | ✓ | view | ✓ | view | ✓ | ✓ | ✓ |
+| See the cash each seller has collected (b580; practice first) | own | ✓ | ✓ | view | ✓ | view | ✓ | view | ✓ |
 | Deliver cash to the Event Lead (two taps) | ✓ | ✓ | – | – | – | – | – | – | – |
 | Cash Tracker | – | ✓ | ✓ | view | ✓ | view | ✓ | view | ✓ |
 | Change owed and Pending Payments lists | own | ✓ | ✓ | view | ✓ | view | view | view | ✓ |
@@ -173,6 +174,11 @@ Notes on the table:
   refuses them.
 - **Deliver a pre-order**: Sellers at their own events, leads at their own places,
   off their own shelves or from outside the system (Gita, 24 Dec 2026).
+- **See the cash each seller has collected** (b580, Gita, 25 Dec 2026) is followed
+  by the app: each seller's money in Sales by Seller, and "held by" in Track Cash.
+  Set for a level or for one person; a person's own setting wins at all their
+  places. A Seller given it gets Sales by Seller at their events. A handover
+  waiting for an answer always shows to the lead it was handed to.
 - **Set a count outright** is Universal only. A **closing count that does not
   match** is not written over the records: it is flagged (see 5.4).
 - **Deliver cash** is only between a Seller and their Event Lead, two taps (the

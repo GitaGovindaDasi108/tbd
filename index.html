@@ -2679,6 +2679,8 @@ body.sn-open .sn-item.sn-helpreq{padding-left:22px}
 .ppf-head{display:none}
 .pp.pp-full{position:fixed;left:0;right:0;top:var(--ppf-t,0);height:var(--ppf-h,100vh);z-index:20000;margin:0;background:var(--paper,#fff);
   padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px;box-sizing:border-box}
+/* b580: a side-scrolling table fades at its edge with a mask, which kept the full-screen list inside it, unseen (Permissions › By person). */
+html.ppf-on :is(.ptg-scroll,.pm-wrap,.fin-scroll,.fin-ovw,.xf-scroll,.sb-wrap){-webkit-mask-image:none !important;mask-image:none !important}
 .pp.pp-full .ppf-head{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:700;font-size:13px;letter-spacing:.3px;text-transform:uppercase;color:var(--plum)}
 .pp.pp-full .ppf-x{border:none;background:none;font-size:22px;line-height:1;color:var(--muted);padding:2px 4px;cursor:pointer}
 .pp.pp-full > .pp-in{width:100%;box-sizing:border-box;font-size:16px;padding:10px 12px;flex:0 0 auto}
@@ -3673,7 +3675,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b576</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b580</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -14348,6 +14350,16 @@ function renderHandovers(){
    in step with Track Cash (cashPeopleAt): what was moved on there counts as
    submitted, whoever recorded it. */
 const SB_OPEN = new Set();
+/* Whose cash this person sees here (b580, Gita, 25 Dec: "Is there a way to have the individual cash totals collected
+   be a permission that I can activate on a person-by-person basis?"): 'all', 'own' or 'none', from Permissions › “See
+   the cash each seller has collected” (ME.eachCash, sent only where the row is in use). */
+function eachCash(){
+  const e = ME && ME.eachCash;
+  if(!e) return plainSeller() ? 'own' : 'all';
+  const v = e.own || e.roles[actingRole()] || 'n';
+  return v==='y' || v==='v' ? 'all' : v==='o' ? 'own' : 'none';
+}
+const seesCashOf = mine => { const w = eachCash(); return w==='all' || (w==='own' && !!mine); };
 function collectedAll(list){
   const m = {};
   list.forEach(x=>{ if(!received(x)) return; legs(x).forEach(l=>{ if(l.amt && l.type!=='Gift') m[l.cur] = (m[l.cur]||0) + Number(l.amt); }); });
@@ -14355,10 +14367,11 @@ function collectedAll(list){
 }
 function renderSellers(){
   const panel = $('#sellerPanel'); if(!panel) return;
-  const show = !plainSeller() && (CUR_LEVEL==='region' || CUR_LEVEL==='event') && !isHQ();
+  const show = (!plainSeller() || eachCash()==='all') && (CUR_LEVEL==='region' || CUR_LEVEL==='event') && !isHQ();
   const s = show ? scopedSales() : [];
   panel.style.display = s.length ? '' : 'none';
   if(!s.length) return;
+  const hint = panel.querySelector('.sec-h2 .hint'); if(hint) hint.hidden = plainSeller() || eachCash()!=='all';   // b580
   const add = (into, o) => Object.keys(o||{}).forEach(c=>{ into[c] = Math.round(((into[c]||0) + o[c])*100)/100; });
   const sellers = {};
   cashPlacesHere().forEach(loc=>Object.values(cashPeopleAt(loc).people).forEach(p=>{
@@ -14380,21 +14393,23 @@ function renderSellers(){
   const keys = Object.keys(sellers).filter(k=>sellers[k].list.length || moneyLine(sellers[k].received) || moneyLine(sellers[k].waiting))
     .sort((a,b)=>sellers[b].list.length-sellers[a].list.length);
   $('#sellerList').innerHTML = keys.map(k=>{
-    const g = sellers[k], open = SB_OPEN.has(k);
+    const g = sellers[k];
     const mineAsks = asks.filter(h=>handKey(h)===k);
+    // b580: without their cash to see, only a handover waiting for an answer is behind the arrow.
+    const cash = seesCashOf(g.at.some(x=>x.p.mine)), more = cash || mineAsks.length>0, open = more && SB_OPEN.has(k);
     const places = CUR_LEVEL==='region' && g.at.filter(x=>x.p.list.length || moneyLine(x.p.received)).length>1;
     return `<div class="sb-seller${open?' open':''}">
-      <button type="button" class="sb-line" data-act="sbtoggle" data-k="${esc(k)}" aria-expanded="${open}">
-        <span class="tw">${open?'▾':'▸'}</span>
+      <button type="button" class="sb-line" data-act="sbtoggle" data-k="${esc(k)}" aria-expanded="${open}"${more?'':' disabled'}>
+        <span class="tw">${!more?'':open?'▾':'▸'}</span>
         <span class="sb-who">${esc(g.name || '(no name given)')}${mineAsks.length
           ? `<span class="sb-badge" title="${mineAsks.length} cash handover${mineAsks.length===1?'':'s'} waiting">${mineAsks.length}</span>` : ''}</span>
         <span class="sb-fig"><b>${sold(g.list,'big')}</b> Big Books</span>
         <span class="sb-fig"><b>${sold(g.list,'aotm')}</b> Adventures</span>
-        <span class="sb-fig sb-money"><b>${cell(collectedAll(g.list))}</b></span>
+        ${cash ? `<span class="sb-fig sb-money"><b>${cell(collectedAll(g.list))}</b></span>` : ''}
       </button>
       <div class="sb-cash"${open?'':' hidden'}>
-        <table class="sb-table"><thead><tr>${places?'<th></th>':''}<th>Received</th><th>Pending submission</th><th>Submitted</th></tr></thead>
-          <tbody>${places ? g.at.filter(x=>x.p.list.length || moneyLine(x.p.received)).map(x=>cashRow(locName(x.loc), x.p)).join('') : cashRow(null, g)}</tbody></table>
+        ${cash ? `<table class="sb-table"><thead><tr>${places?'<th></th>':''}<th>Received</th><th>Pending submission</th><th>Submitted</th></tr></thead>
+          <tbody>${places ? g.at.filter(x=>x.p.list.length || moneyLine(x.p.received)).map(x=>cashRow(locName(x.loc), x.p)).join('') : cashRow(null, g)}</tbody></table>` : ''}
         ${mineAsks.map(h=>`<div class="ho-row waiting">
             <div><b>${esc(moneyLine(h.amounts))}</b> handed to ${esc(h.toName||'the Event Lead')}
               <div class="muted-note">${esc(locName(h.location))} · ${esc(fmtWhen(h.ts))}</div></div>
@@ -25900,9 +25915,9 @@ function cashModal(){
        so the two always say the same thing. */
     if(!isBank && !isRegionBank(a.id)){
       const at = cashPeopleAt(a.id), parts = [];
-      Object.values(at.people).forEach(p=>{ const m = moneyLine(p.withThem); if(m) parts.push(`${esc(p.name||'a seller')} ${esc(m)}`); });
+      Object.values(at.people).forEach(p=>{ const m = seesCashOf(p.mine) && moneyLine(p.withThem); if(m) parts.push(`${esc(p.name||'a seller')} ${esc(m)}`); });
       const lead = {}; [at.lead.holds, at.lead.waitingLeft].forEach(o=>Object.keys(o).forEach(c=>{ lead[c]=(lead[c]||0)+o[c]; }));
-      if(moneyLine(lead)) parts.push(`Event Lead ${esc(moneyLine(lead))}`);
+      if(moneyLine(lead) && eachCash()==='all') parts.push(`Event Lead ${esc(moneyLine(lead))}`);
       if(parts.length) balRows += `<tr class="cash-who"><td colspan="${1+cashCurs().length}">held by ${parts.join(' · ')}</td></tr>`;
     }
   });
