@@ -117,8 +117,8 @@ const API = 'http://api.test/';
     await pl.evaluate(() => closeModal());
     const rep = await pl.evaluate(() => { let x = ''; const o = reportDialog; reportDialog = y => { x = y.make(); }; hqTodoReport(); reportDialog = o; return x; });
     t.push([w + 'px live: its WhatsApp report lists them', /\*PENDING EXPENSES\*\n2026-12-22 · Printing.*\n2026-12-21 · Shipping/.test(rep)]);
-    await step(pl, '#hqTodoBody .todo-tab.tt-pexp'); v = await panel(pl);
-    t.push([w + 'px live: its Show button hides them, and shows them again', v.lines.length === 0 && (await step(pl, '#hqTodoBody .todo-tab.tt-pexp'), (await panel(pl)).lines.length === 2)]);
+    await step(pl, '#hqTodoBody [data-act="tdshow"]'); await step(pl, '#hqTodoBody input[data-tdk="pexp"]'); v = await panel(pl);   // b584: the Show list is live
+    t.push([w + 'px live: its Show button hides them, and shows them again', v.lines.length === 0 && (await step(pl, '#hqTodoBody input[data-tdk="pexp"]'), (await panel(pl)).lines.length === 2)]);
     await pl.context().close();
   }));
   // Practice, one width at a time (each starts the shared practice copy over).

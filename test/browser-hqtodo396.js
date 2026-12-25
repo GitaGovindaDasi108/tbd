@@ -100,7 +100,7 @@ const API = 'http://api.test/';
     const pg = await open('owner@example.com', 'The Owner', w, '');
     await pg.evaluate(() => switchSeason(HQ_ID)); await pg.waitForTimeout(2500);
     const v = await pg.evaluate(() => ({ on: getComputedStyle(document.querySelector('#hqTodoPanel')).display !== 'none',
-      tabs: [...document.querySelectorAll('#hqTodoBody .todo-tab')].map(b => b.textContent.replace(/\s+/g, ' ').trim()),
+      tabs: [...document.querySelectorAll('#hqTodoBody .todo-tab, #hqTodoBody .td-row:not([hidden])')].map(b => b.textContent.replace(/\s+/g, ' ').trim()),
       sales: getComputedStyle(document.querySelector('#salesPortal')).display !== 'none',
       body: document.querySelector('#hqTodoBody').innerText,
       fit: document.documentElement.scrollWidth <= innerWidth + 1 && [...document.querySelectorAll('#hqTodoPanel, #hqTodoPanel summary')].every(e => e.scrollWidth <= e.clientWidth + 1) }));

@@ -3681,7 +3681,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b583</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b584</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -3981,9 +3981,9 @@ if(BN5_ON && document.documentElement) document.documentElement.classList.add('b
 /* b557: View as, Developer Override, Record Training Videos and Push my settings stay in practice (Gita, 23 Dec). The
    parts of rounds 5 and 6 that belong to them use VA5_ON. */
 const VA5_ON = PRACTICE_NEW;
-/* b559 (Gita, 23 Dec: "Hold on the to-do"): the To Do and 🔔 changes stay in practice: the To Do "Show ▾"
+/* b559 (Gita, 23 Dec: "Hold on the to-do"): the To Do and 🔔 changes waited in practice until b584: the To Do "Show ▾"
    list, your own To Dos in the 🔔, and the "Label Boxes" To Do. */
-const TD_ON = PRACTICE_NEW;
+const TD_ON = true;   // b584: live (Gita, 25 Dec: "Push all this live")
 const BN6_ON = true;   // b559: live (Gita, 23 Dec: Stock, Sales, Screens live)
 if(BN6_ON && document.documentElement) document.documentElement.classList.add('bn6');
 /* b527 (Gita, 21 Dec Build Note: "For every place where we are entering numbers, flash an error immediately when I enter a
@@ -30805,8 +30805,8 @@ function addStockMultiModal(o){
 }
 
 /* b565 (Gita, 23 Dec: "Regional inventory should not be able to add new stock."): a Regional Inventory Lead moves the
-   books there are (Transfer), but adds none. Practice first. */
-const RIL_NOADD_ON = PRACTICE_NEW;
+   books there are (Transfer), but adds none. */
+const RIL_NOADD_ON = true;   // b584: live (Gita, 25 Dec)
 const rilNoAdd = () => RIL_NOADD_ON && !!(STATE && STATE.invLead && !STATE.addOk);   // b568: unless another role of theirs here adds stock
 function addStockModal(opts){
   if(rilNoAdd()){ toast('The Regional Inventory Lead role moves books with Transfer, but does not add new stock.', true); return; }
@@ -37972,11 +37972,11 @@ function actSeasonTag(e){
   return s ? (s.name||'') : '';
 }
 
-/* ---- Who did it (b570, practice first; Gita, 24 Dec: "Ever action that is deisplayed in the app needs to be connected
+/* ---- Who did it (b570; Gita, 24 Dec: "Ever action that is deisplayed in the app needs to be connected
    ot the person who did it. Transfer log, activity log, everything, We also need to be able to track the action back to
    the person."). Every line names the person; a tap on the name opens everything they did. Nothing is guessed: a line from
    before people signed in says so. */
-const WHO_ON = PRACTICE_NEW;
+const WHO_ON = true;   // b584: live (Gita, 25 Dec)
 const whoOn = () => WHO_ON || gtOn();   // b571: and in Training while Group Training is on
 const WHO_NONE = /^(main app|coordinator link|seller link|reimbursement link)?$/;
 const WHO_APP = /^(The app|Pre-order sheet|Expenses|Read only)$/;

@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b583';
+var SERVER_BUILD = 'b584';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -14882,7 +14882,7 @@ function noticesFor_(who, grant, email, opts) {
     if (!covers(loc) && !(who.role === 'coordinator' && whoHasRegion_(who, x.toRegion))) return;
     /* b565 (Gita, 23 Dec: "Regional Inventory does not need notifications for books in transit unless they have been
        tagged as a recipient or they have transfered the books themselves."): a Regional Inventory Lead is told only of
-       the batches they sent (or watch) or were named to receive. Practice first (opts.rilOwn). */
+       the batches they sent (or watch) or were named to receive (opts.rilOwn; live since b584, Gita, 25 Dec). */
     if (who.invLead && opts && opts.rilOwn) {
       var mon = (shipMonitor_(x) || {}).ids || [];
       var sentMe = !!email && (String(x.sentById || '').toLowerCase() === email || mon.indexOf(email) >= 0);
