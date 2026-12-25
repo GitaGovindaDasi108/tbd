@@ -3673,7 +3673,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b576</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b578</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -5741,6 +5741,7 @@ function comboLens(st){
   // The path at the top always follows the widest role, wherever they stand.
   st._nav = st._nav || {role:st.role, seasonLead:st.seasonLead, invLead:st.invLead, sellerEvents:st.sellerEvents, inventoryOnly:st.inventoryOnly, logistics:st.logistics};
   st._lens = CUR_LEVEL + '|' + CUR_REGION + '|' + CUR_LOC;
+  st.sellAs = here.filter(c=>!c.inventory).map(c=>c.as);   // every role that sells or leads here (poDeliverOnly)
   if(!here.length) return st;
   const c = sell || bks[0];
   st.lensRole = c.as;
@@ -8762,6 +8763,11 @@ function sheetSoldHere(){
   return out;
 }
 const logSales = () => scopedSales().concat(sheetSoldHere());
+/* b578 (Gita, 25 Dec 2026: "remove "Payment Pending" view from the to-do list for regional sellers for the pre-order
+   spreadsheet", "remove the "paid" button, and only have the deliver button for regional sellers"): a Regional Seller
+   only delivers the sheet's pre-orders. They are not among its Pending Payments and have no Paid button anywhere;
+   Deliver still asks the payment type. Someone who also sells or leads there in another role keeps both (b568). */
+const poDeliverOnly = x => isSheetPo(x) && isSeller() && actingRole()==='RS' && !(STATE.combo && (STATE.sellAs||[]).some(r=>r!=='RS'));
 /** Draws the list; returns how many pre-orders there are (0 hides the section). */
 function renderPoSheet(){
   const panel = $('#poSheetPanel'); if(!panel) return 0;
@@ -8849,7 +8855,7 @@ function poHandPick(id, payType){
         ${isPrinted(x.bookId) ? '' : `<button class="opt" data-src="outside"><b>Delivered from outside the system</b>
           <span>Nothing comes off a shelf. It still counts as sold.</span></button>`}
       </div>
-      ${!payType && x.qty - x.paid > 0 ? `<div class="hint">Still to be paid: use Mark paid once the money is in.</div>` : ''}
+      ${!payType && x.qty - x.paid > 0 && !poDeliverOnly({saleId:x.ids[0]}) ? `<div class="hint">Still to be paid: use Mark paid once the money is in.</div>` : ''}
       <div class="err" id="modalErr"></div>
     </div>
     <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button></div>`);
@@ -12891,7 +12897,7 @@ function logItemHTML(x, opts){
         ? owedLabel+' <span class="li-amt-sub">owed</span>'
         : (needsRow2?totalLabel(x):amountLabel(x))}</span>
       <span class="li-btns">
-        ${pending ? (instPl ? `<button class="btn btn-inst btn-xs" data-act="instnext" ${idAttr}>Next payment</button>` : `<button class="btn btn-primary btn-xs" data-act="markpaid" ${idAttr}>${partial?'Settle':'Paid'}</button>`) : ''}
+        ${pending ? (instPl ? `<button class="btn btn-inst btn-xs" data-act="instnext" ${idAttr}>Next payment</button>` : poDeliverOnly(x) ? '' : `<button class="btn btn-primary btn-xs" data-act="markpaid" ${idAttr}>${partial?'Settle':'Paid'}</button>`) : ''}
         ${owedBack>0?`<button class="btn btn-gold btn-xs" data-act="gavechange" data-id="${esc(x.saleId)}">Gave change</button>`:''}
         ${awaiting?`<button class="btn btn-green btn-xs" data-act="deliver" ${idAttr}>Deliver</button>`:''}
         ${awaiting && STOCKREQ_PO_ON ?`<button class="btn btn-ghost btn-xs" data-act="poreqstock" ${idAttr}>Request Stock</button>`:''}
@@ -13660,7 +13666,7 @@ function renderBottom(){
   const g=groupBundles(s);
   // A mixed bundle is a SALE with copies still to deliver, so include it here too.
   const owed=g.filter(x=>(x.type==='PREORDER'&&!x.delivered)||(x._bundle&&x._preCount>0)).sort((a,b)=>new Date(b.ts)-new Date(a.ts));
-  const unpaid=g.filter(x=>!isPaid(x)).sort((a,b)=>new Date(b.ts)-new Date(a.ts));
+  const unpaid=g.filter(x=>!isPaid(x) && !poDeliverOnly(x)).sort((a,b)=>new Date(b.ts)-new Date(a.ts));
   // The reverse of a pending payment: they overpaid and we could not break it.
   const change=g.filter(x=>changeOwed(x)>0).sort((a,b)=>new Date(b.ts)-new Date(a.ts));
   const row=$('#bottomRow');
@@ -24555,7 +24561,7 @@ function buildReport(part, opts){
 
   section('pending', ()=>{
     // The title and what is owed on it — no customer name, no date.
-    const owed = s.filter(x=>pendingFlag(x) || dueParts(x).length);
+    const owed = s.filter(x=>(pendingFlag(x) || dueParts(x).length) && !poDeliverOnly(x));   // b578: as the To Do on screen
     owed.forEach(x=>{
       const what = x.bookId ? bookById(x.bookId).name : 'Donation';
       const amt = dueParts(x).map(d=>cashFmt(d.amt,d.cur)).join(' + ')
