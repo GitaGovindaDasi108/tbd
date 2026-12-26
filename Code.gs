@@ -8760,6 +8760,8 @@ function doSellBundle(p) {
   var noteBase = n + ' book sale';   // one label for the whole transaction
   var usdParts = splitUsdActual_(usdActualIn_(p.usdActual), donLegs.length ? perItem.concat([donLegs]) : perItem);
 
+  // A discount on the whole sale (b613), shared over its books by price, so each book's price less its share is what it brought in.
+  var discs = splitDisc_(p.disc, weights);
   items.forEach(function (it, i) {
     appendSale_({
       // Members are named from their transaction, so the app knows each one's
@@ -8773,6 +8775,7 @@ function doSellBundle(p) {
       // rides on the first line and the bundle reports it once.
       changeamt: i === 0 ? p.changeamt : 0,
       changecur: i === 0 ? p.changecur : '',
+      disc: discs[i],
       location: loc,
       type: it.pre ? 'PREORDER' : 'SALE',
       bookId: it.bookId,
@@ -8804,6 +8807,12 @@ function doSellBundle(p) {
     });
   }
   markDirty_(loc);
+}
+/* A multiple-book sale's discount over its copies, by weight; the parts always add up to it (b613). */
+function splitDisc_(disc, weights) {
+  disc = Number(discIn_(disc)) || 0;
+  var sum = weights.reduce(function (a, c) { return a + c; }, 0) || 1, cum = 0, had = 0;
+  return weights.map(function (w) { cum += w; var upTo = round2_(disc * cum / sum), part = round2_(upTo - had); had = upTo; return part; });
 }
 /* The extra paid over the books' price, kept as a donation (b371). */
 function extraDon_(p) {
@@ -8880,6 +8889,9 @@ function doEditBundle(p) {
     var had = members.filter(function (m) { return usdActualIn_(m.usdActual) !== ''; });
     p.usdActual = had.length ? had.reduce(function (t, m) { return t + (Number(m.usdActual) || 0); }, 0) : '';
   }
+
+  // So does a discount (b613).
+  if (p.disc === undefined) p.disc = members.reduce(function (t, m) { return t + (Number(m.disc) || 0); }, 0);
 
   _rebuilding = true;                         // these deletions are part of the edit
   try {

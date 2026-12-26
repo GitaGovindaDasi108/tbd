@@ -1,0 +1,30 @@
+/* b613 (Gita, 26 Dec): a Multiple Book Sale can be marked as a discount, shared over its books by price. */
+const m = require(__dirname + '/mini.js');
+m.init();
+const t = [];
+global.Utilities.getUuid = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10) + "-0000-0000";
+const st0 = m.call({ action: 'getState' }).state, SA = st0.activeSeason, WH = st0.regions[0].whLoc;
+const A = p => { const r = m.call(Object.assign({ season: SA, by: 'Gita', location: WH, override: true }, p)); m.clear(); return r; };
+A({ action: 'adjustStockBulk', items: [{ bookId: 'sr_en', delta: 9 }, { bookId: 'adv_en', delta: 9 }] });
+const rows = b => (m.call({ action: 'getState', season: SA }).state.sales || []).filter(s => s.bundle === b);
+const sum = (b, k) => Math.round(rows(b).reduce((a, s) => a + s[k], 0) * 100) / 100;
+const items = ['sr_en', 'sr_en', 'adv_en'].map(id => ({ bookId: id, pre: false }));
+const legs = n => [{ type: 'Cash', cur: 'PLN', amt: n }];
+let r = A({ action: 'sellBundle', keepBundleId: 'BD1', items, legs: legs(300), disc: 50.01 });
+t.push(['the discount is kept and adds up exactly (' + (r.ok ? rows('BD1').map(s => s.disc) : r.error) + ')', r.ok && sum('BD1', 'disc') === 50.01 && sum('BD1', 'p1amt') === 300]);
+{ const by = id => rows('BD1').find(s => s.bookId === id); t.push(['the dearer book carries more of it', by('sr_en').disc > by('adv_en').disc]); }
+A({ action: 'sellBundle', keepBundleId: 'BD2', items, legs: legs(350) });
+t.push(['a sale without one has none', rows('BD2').length === 3 && sum('BD2', 'disc') === 0]);
+r = A({ action: 'editBundle', bundle: 'BD1', items, legs: legs(300), name: 'X' });
+t.push(['an edit that does not mention it (an older page) keeps it', r.ok && sum('BD1', 'disc') === 50.01]);
+r = A({ action: 'editBundle', bundle: 'BD1', items: items.slice(1), legs: legs(180), disc: 20 });
+t.push(['an edit can change it', r.ok && rows('BD1').length === 2 && sum('BD1', 'disc') === 20]);
+r = A({ action: 'editBundle', bundle: 'BD1', items, legs: legs(350), disc: 0 });
+t.push(['…and take it off', r.ok && sum('BD1', 'disc') === 0]);
+A({ action: 'editBundle', bundle: 'BD1', items, legs: legs(330), disc: 20 });
+r = A({ action: 'undoLast' }); t.push(['↶ takes the discount back off (' + (r.error || 'ok') + ')', r.ok && sum('BD1', 'disc') === 0 && sum('BD1', 'p1amt') === 350]);
+r = A({ action: 'redoLast' }); t.push(['↷ puts it back', r.ok && sum('BD1', 'disc') === 20 && sum('BD1', 'p1amt') === 330]);
+A({ action: 'sellBundle', keepBundleId: 'BD3', items, legs: legs(350), disc: 0.02 });
+t.push(['a tiny one still adds up', sum('BD3', 'disc') === 0.02]);
+let bad = 0; t.forEach(([n, ok]) => { if (!ok) bad++; console.log((ok ? '  ok  ' : '  FAIL ') + n); });
+console.log('multidisc613: ' + (bad ? bad + ' failed' : 'all ' + t.length + ' passed')); process.exit(bad ? 1 : 0);
