@@ -3751,7 +3751,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b612</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b613</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -14073,6 +14073,7 @@ function groupBundles(list){
       _buyCount: members.filter(m=>m.type==='SALE').length,
       type: (allPre && undelivered.length) ? 'PREORDER' : 'SALE',
       delivered: undelivered.length===0,
+      disc: Math.round(members.reduce((t,m)=>t+(Number(m.disc)||0),0)*100)/100,   // b613: shared over its books
       dueamt: anyPending?0:dueamt,
       duecur: anyPending?'':duecur,
       pending: anyPending, paid: !anyPending && dueamt<=0
@@ -16004,11 +16005,13 @@ function discHTML(){
 }
 /* paid(): the legs; total(cur): the price; ok(): a full payment that is not a gift;
    isDisc(): the Discount tab is on; drop(): leave it, once nothing is under the price;
-   preset: an edit's discount. */
-function discBind(paid, total, ok, isDisc, drop, preset){
+   preset: an edit's discount.
+   follow (b613, Multiple Book Sale): the books can change under it, so a discount typed in, or an
+   edit's own, gives way to the new difference once the price or the payment changes. */
+function discBind(paid, total, ok, isDisc, drop, preset, follow){
   const box = $('#dcBox'), tab = $('#payDisc'); if(!box || !tab) return {value:()=>0, refresh(){}};
   const amt = $('#dcAmt'), r2 = n => Math.round(n*100)/100;
-  let typed = false, last = null;
+  let typed = false, last = null, was = null;
   if(preset > 0){ amt.value = preset; typed = true; }
   function calc(){
     const L = (paid()||[]).filter(l=>l.type!=='Gift');
@@ -16023,6 +16026,7 @@ function discBind(paid, total, ok, isDisc, drop, preset){
     if(!avail && isDisc()) drop();
     const show = avail && isDisc();
     box.hidden = !show; last = show ? c : null; if(!show) return;
+    if(follow){ const now = c.cur+'|'+c.price+'|'+c.got; if(was!==null && was!==now) typed = false; was = now; }
     if(!typed) amt.value = c.under;
     $('#dcCur').textContent = CUR_SYM[c.cur]||c.cur;
     const d = Number(amt.value)||0, money = n => fmt(r2(n), c.cur)+' '+(CUR_SYM[c.cur]||c.cur);
@@ -16032,7 +16036,13 @@ function discBind(paid, total, ok, isDisc, drop, preset){
   const body = $('#modal .m-body');
   ['input','change','click'].forEach(ev=>body.addEventListener(ev, e=>{ if(!box.contains(e.target)) setTimeout(refresh, 0); }));
   refresh();
-  return { refresh, value: ()=>{ refresh(); return last ? r2(Math.max(0, Number(amt.value)||0)) : 0; } };
+  return { refresh, set: n=>{ amt.value = n; typed = true; was = null; refresh(); },
+    value: ()=>{ refresh(); return last ? r2(Math.max(0, Number(amt.value)||0)) : 0; } };
+}
+/* b613: a Multiple Book Sale's discount shared over its books by price, as its payment is (the server's splitDisc_). */
+function splitDisc(disc, weights){
+  const r2 = n => Math.round(n*100)/100, sum = weights.reduce((a,c)=>a+c,0) || 1; let cum = 0, had = 0;
+  return weights.map(w=>{ cum += w; const upTo = r2(disc*cum/sum), part = r2(upTo-had); had = upTo; return part; });
 }
 function extraDonHTML(){
   if(!EXTRA_DON_ON) return '';
@@ -16767,7 +16777,7 @@ function bundleModal(edit){
 
       <details class="spec" id="specBox" ${bSpecOpen?'open':''}>
         <summary><span class="spec-t">Specialized Sales</span>
-          <span class="spec-h">Part or pending payment, name and phone, change owed, comments, date</span></summary>
+          <span class="spec-h">Part or pending payment${DISC_ON ? ', discount' : ''}, name and phone, change owed, comments, date</span></summary>
         <div class="spec-body">
       <div class="field">
         <label>Payment status</label>
@@ -16775,8 +16785,10 @@ function bundleModal(edit){
           <button type="button" data-pay="full" class="on">Paid in Full</button>
           <button type="button" data-pay="part">Partial Payment</button>
           <button type="button" data-pay="none">Payment Pending</button>
+          ${DISC_ON ? '<button type="button" data-pay="disc" id="payDisc" hidden>Discount</button>' : ''}
         </div>
         <div class="hint" id="payHint"></div>
+        ${discHTML()}
       </div>
       <div id="dueBox" style="display:none">
         <div class="leg-box">
@@ -16814,6 +16826,7 @@ function bundleModal(edit){
 
   const ptype=$('#ptype'), pcur=$('#pcur'), pamt=$('#pamt');
   let payMode='full';
+  const isFull = () => payMode==='full' || payMode==='disc';   // b613 (Gita, 26 Dec): a discount is paid in full, as in a single sale
   // b455: what is still owed, for the installments (the outstanding amount, or all of it while pending).
   const inst = instBind(()=>{ try{ return payMode==='part' ? {amt:Number(($('#dueamt')||{}).value)||0, cur:($('#duecur')||{}).value||''}
     : ptype.value==='Mixed' ? (L=>({amt:L.reduce((t,l)=>t+(l.cur===(L[0]||{}).cur ? Number(l.amt)||0 : 0),0), cur:(L[0]||{}).cur||''}))(mix.legs())
@@ -16888,7 +16901,7 @@ function bundleModal(edit){
     // a pre-order (or any non-full payment) needs a name
     // The name box is always visible now — just flag when it's genuinely
     // needed (a pre-order or an unpaid balance) versus a nice-to-have.
-    const needName = np>0 || payMode!=='full';
+    const needName = np>0 || !isFull();
     // A pre-order needs a name, which lives under "Specialized Sales": show it.
     if(np>0 && $('#specBox') && !$('#specBox').open) $('#specBox').open = true;
     const nl=$('#nameLbl'), pl=$('#phoneLbl');
@@ -16902,11 +16915,12 @@ function bundleModal(edit){
   function applyPayMode(){
     $('#dueBox').style.display = payMode==='part' ? 'block' : 'none';
     inst.show(payMode==='part' || payMode==='none');   // b455
-    const cf = $('#chgField'); if(cf) cf.style.display = payMode==='full' ? '' : 'none';   // b405 (Gita): only for Paid in Full   // b358
+    const cf = $('#chgField'); if(cf) cf.style.display = isFull() ? '' : 'none';   // b405 (Gita): only for Paid in Full   // b358
     if(pendTypeView(payMode==='none', ptype, togglePay) && payMode==='none' && !pamt.dataset.touched) pamt.value = listTotal(pcur.value) || '';
     $('#amtLabel').textContent = payMode==='none' ? 'Amount expected' : 'Amount received';
     $('#payHint').textContent =
       payMode==='full' ? 'The whole amount has been collected.'
+      : payMode==='disc' ? 'Paid in full, at a lower price.'
       : payMode==='part' ? 'Some has been collected; the rest is still owed.'
       : 'Nothing collected yet — paid later.' + (PEND_TYPE_ON ? ' The payment type is asked when it is marked paid.' : '');
     fillTotal(); updateCount();
@@ -16943,7 +16957,11 @@ function bundleModal(edit){
   const mix = bindMixedPay(c=>payMode==='part' ? 0 : listTotal(c), ()=>updateCount());
   // Extra paid as a donation (b371).
   const xd = extraDonBind(()=>ptype.value==='Mixed' ? mix.legs() : [{type:ptype.value, cur:pcur.value, amt:Number(pamt.value)||0}],
-    c=>listTotal(c), ()=>payMode==='full' && ptype.value!=='Gift' && totalCount()>0);
+    c=>listTotal(c), ()=>isFull() && ptype.value!=='Gift' && totalCount()>0);
+  // b613 (Gita, 26 Dec: "We need discount function in multiple book sale"): the single sale's Discount, on the whole sale.
+  const dc = discBind(()=>ptype.value==='Mixed' ? mix.legs() : [{type:ptype.value, cur:pcur.value, amt:Number(pamt.value)||0}],
+    c=>listTotal(c), ()=>isFull() && ptype.value!=='Gift' && totalCount()>0, ()=>payMode==='disc',
+    ()=>{ payMode = 'full'; [...$('#paySeg').children].forEach(x=>x.classList.toggle('on', x.dataset.pay==='full')); applyPayMode(); }, 0, true);
 
   if($('#mbFrom')) $('#mbFrom').addEventListener('change', ()=>{
     loc = $('#mbFrom').value;
@@ -17119,7 +17137,8 @@ function bundleModal(edit){
     // Payment status: pending / partial / full, from the members.
     const anyPending=edit.members.some(m=>m.pending && !m.paid);
     const dueMember=edit.members.find(m=>(Number(m.dueamt)||0)>0);
-    payMode = anyPending ? 'none' : (dueMember ? 'part' : 'full');
+    const wasDisc = DISC_ON ? Math.round(edit.members.reduce((t,m)=>t+(Number(m.disc)||0),0)*100)/100 : 0;   // b613
+    payMode = anyPending ? 'none' : (dueMember ? 'part' : (wasDisc>0 ? 'disc' : 'full'));
     [...$('#paySeg').children].forEach(x=>x.classList.toggle('on', x.dataset.pay===payMode));
     if(dueMember){ setSel($('#duecur'), dueMember.duecur||defaultCur()); $('#dueamt').value=dueMember.dueamt; }
     $('#cname').value=edit.members[0].name||'';
@@ -17136,6 +17155,7 @@ function bundleModal(edit){
     applyPayMode(); updateCount(); refreshAll();
     { const d = edit.allMembers.filter(m=>m.type==='DONATION').reduce((t,m)=>t+legs(m).reduce((a,l)=>a+(Number(l.amt)||0),0),0);
       if(d>0) xd.set(d); }
+    if(wasDisc>0) dc.set(wasDisc); else dc.refresh();
   }
 
   $('#saveBundle').addEventListener('click',()=>{
@@ -17164,10 +17184,10 @@ function bundleModal(edit){
     const duecur = payMode==='part' ? $('#duecur').value : '';
     const name=$('#cname').value.trim(), phone=cleanPhone($('#cphone').value), comments=$('#ccomments').value.trim();
     // What we could not break, owed back to them.
-    const changeamt = payMode!=='full' ? 0 : Math.max(0, Number(($('#chgamt')||{}).value)||0);
+    const changeamt = !isFull() ? 0 : Math.max(0, Number(($('#chgamt')||{}).value)||0);
     const changecur = changeamt ? (($('#chgcur')||{}).value || defaultCur()) : '';
     if(payMode==='part' && dueamt<=0){ $('#modalErr').textContent='Enter how much is still owed, or choose "Paid in Full".'; return; }
-    if((pre.length>0 || payMode!=='full') && !name){ $('#modalErr').textContent='Add a name so the pre-order or balance can be traced.'; return; }
+    if((pre.length>0 || !isFull()) && !name){ $('#modalErr').textContent='Add a name so the pre-order or balance can be traced.'; return; }
     { const ie = inst.err(); if(ie){ $('#modalErr').textContent = ie; return; } }
     const instV = inst.value();   // b455
 
@@ -17198,6 +17218,7 @@ function bundleModal(edit){
     const wCur = (L[0] && L[0].cur) || curCurrencies()[0];
     const weights=items.map(it=>Number(priceFor(bookById(it.bookId), wCur))||1);
     const wSum=weights.reduce((a,c)=>a+c,0)||items.length;
+    const disc = dc.value(), discs = splitDisc(disc, weights);   // b613
     const perItem=items.map(()=>[]);
     xsp.books.forEach(leg=>{
       let running=0;
@@ -17217,9 +17238,9 @@ function bundleModal(edit){
     const hadUsd = edit ? edit.allMembers.filter(hasUsdActual) : [];
     const usdParts = splitUsdActual(hadUsd.length ? Math.round(hadUsd.reduce((t,m)=>t+Number(m.usdActual),0)*100)/100 : '', xsp.don.length ? perItem.concat([xsp.don]) : perItem);
     const payload = edit
-      ? {action:'editBundle',bundle:edit.bundle,location:loc,items,legs:L,extraDon,pending,dueamt,duecur,name,phone,comments,override:true,
+      ? {action:'editBundle',bundle:edit.bundle,location:loc,items,legs:L,extraDon,disc,pending,dueamt,duecur,name,phone,comments,override:true,
          ts:tsVal,subRegion:sv}
-      : {action:'sellBundle',keepBundleId:bundleId,location:loc,items,legs:L,extraDon,pending,dueamt,duecur,name,phone,comments,
+      : {action:'sellBundle',keepBundleId:bundleId,location:loc,items,legs:L,extraDon,disc,pending,dueamt,duecur,name,phone,comments,
          ts:tsVal,changeamt,changecur,override:true,subRegion:sv};
 
     commit(payload,
@@ -17240,7 +17261,7 @@ function bundleModal(edit){
           st.sales.push(Object.assign({saleId:bundleId+'_'+i,ts:(tsVal||new Date().toISOString()),location:loc,
             type:it.pre?'PREORDER':'SALE',bookId:it.bookId,qty:1,
             pending,paid:!pending&&(i>0||dueamt<=0),dueamt:i===0?dueamt:0,duecur:i===0?duecur:'',
-            delivered:!it.pre,name,phone,comments:note,bundle:bundleId,usdActual:usdParts[i]}, seller, legFields(perItem[i])));
+            delivered:!it.pre,name,phone,comments:note,bundle:bundleId,disc:discs[i],usdActual:usdParts[i]}, seller, legFields(perItem[i])));
           if(!it.pre) invAdd(st,loc,it.bookId,-1);
         });
         if(xsp.don.length) st.sales.push(Object.assign({saleId:bundleId+'_d',ts:(tsVal||new Date().toISOString()),location:loc,
