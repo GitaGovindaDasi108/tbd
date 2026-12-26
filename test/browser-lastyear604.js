@@ -1,0 +1,80 @@
+/* Optional, needs Playwright + Chromium: node test/browser-lastyear604.js
+   b604 (Gita, 26 Dec 2026: "have the app show how many books were sold at that location the previous year"; practice first):
+   last year's Big Books are typed in Edit event, shown on the event's Big Books card and in its WhatsApp report, undone with
+   ↶, and nowhere in the live app. The real server code, at iPhone, Android and desktop sizes. */
+const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){ return require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'); } })();
+const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..'), API = 'https://script.google.com/x/exec', SHOT = process.env.SHOT || '';
+require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server', 'build.cjs')], { stdio: 'ignore' });
+const t = [], ck = (n, ok, x) => t.push([n + (ok ? '' : ' ' + JSON.stringify(x === undefined ? '' : x)), !!ok]);
+async function setup(practice) {
+  const { DatabaseSync } = require('node:sqlite'), db = new DatabaseSync(':memory:'), S = { writes: [] };
+  const sql = (s, ...p) => { const st = db.prepare(s); if (/^\s*select/i.test(s)) return st.all(...p); const n = Number(st.run(...p).changes) || 0; if (n) S.writes.push(s.slice(0, 40) + ' ' + p[0]); return []; };
+  const { makeServer } = await import(path.join(ROOT, 'server', 'src', 'core.js'));
+  const srv = makeServer({ exec: sql, timeZone: 'UTC', practice, googleClientId: 'c', adminEmails: 'owner@example.com', fetchImpl: async u => {
+    if (/open\.er-api/.test(u)) return { ok: true, status: 200, text: async () => JSON.stringify({ rates: { USD: 1, INR: 92.946475, EUR: 0.9 }, time_last_update_utc: 'today' }) }; throw new Error('offline'); } });
+  await srv.warm();
+  sql('INSERT INTO session (token, email, exp, made) VALUES (?, ?, ?, ?)', 'owner', 'owner@example.com', Date.now() + 864e5, Date.now());
+  S.as = p => srv.request({ postData: { contents: JSON.stringify(Object.assign({}, p, { s: 'owner' })) } });
+  const O = S.O = async p => { const r = JSON.parse(await S.as(p)); if (!r.ok) throw new Error(p.action + ': ' + r.error); return r; };
+  const SA = S.SA = (await O({ action: 'getState' })).state.activeSeason;
+  await O({ action: 'addBook', season: SA, id: 'bk_seasons', name: 'Seasons (English)', cat: 'big' });
+  await O({ action: 'createRegion', season: SA, regionId: 'rg_d', whLoc: 'wh_d', name: 'Delhi', currencies: 'INR,USD' });
+  for (const [id, name] of [['ev_k', 'Riverside'], ['ev_p', 'Hilltop']]) await O({ action: 'createEvent', season: SA, eventId: id, name, regionId: 'rg_d' });
+  await O({ action: 'adjustStockBulk', season: SA, location: 'ev_k', items: [{ bookId: 'bk_seasons', delta: 100 }], override: true });
+  for (let i = 0; i < 22; i++) await O({ action: 'sell', season: SA, saleId: 'g' + i, location: 'ev_k', bookId: 'bk_seasons', qty: 1, legs: [{ type: 'Cash', cur: 'INR', amt: 2500 }], soldBy: 'O' });
+  return S;
+}
+(async () => {
+  const browser = await chromium.launch();
+  const open = async (S, z, q) => {
+    const page = await browser.newPage({ viewport: { width: z.w, height: z.h }, deviceScaleFactor: 2, isMobile: z.w < 600, hasTouch: z.w < 600 }); page.errs = []; page.on('pageerror', e => page.errs.push(e.message));
+    await page.addInitScript(() => { localStorage.setItem('tbs_session', 'owner'); localStorage.setItem('practice:tbs_session', 'owner'); });
+    await page.route('**/*', async route => { const url = route.request().url();
+      if (url.startsWith(API)) { let p = {}; try { p = JSON.parse(route.request().postData() || '{}'); } catch (e) {} return route.fulfill({ status: 200, contentType: 'application/json', body: await S.as(p) }); }
+      if (url.startsWith('http://app.test/')) { const rel = new URL(url).pathname.replace(/^\/+/, '') || 'index.html', f = path.join(ROOT, rel);
+        if (rel === 'config.js') return route.fulfill({ status: 200, contentType: 'text/javascript', body: `window.TBS_CONFIG = { APPS_SCRIPT_URL: '${API}', PRACTICE_URL: '${API}', GOOGLE_CLIENT_ID: 'c', POLL_SECONDS: 3600, LIVE_URL: '' };` });
+        if (fs.existsSync(f) && fs.statSync(f).isFile()) return route.fulfill({ status: 200, body: fs.readFileSync(f), contentType: f.endsWith('.html') ? 'text/html' : f.endsWith('.js') ? 'text/javascript' : undefined }); }
+      return route.fulfill({ status: 204, body: '' }); });
+    await page.goto('http://app.test/index.html' + q); await page.waitForFunction(() => typeof STATE !== 'undefined' && STATE && STATE.events && ME, null, { timeout: 15000 });
+    page.at = async (l, i) => { await page.evaluate(([a, b]) => { closeModal(); goTo(a, b); }, [l, i]); await page.waitForTimeout(500); return page.see(); };
+    page.see = () => page.evaluate(() => { const box = document.querySelector('#totals'), c = box.querySelector('.tc-book');
+      const out = [...box.querySelectorAll('.tcard')].some(k => { const r = k.getBoundingClientRect(); return r.right > innerWidth + 1 || [...k.querySelectorAll('*')].some(e => { const q = e.getBoundingClientRect(); return q.width && (q.right > r.right + 1 || q.left < r.left - 1); }); });
+      return { card: c.innerText.replace(/\s+/g, ' '), rep: String(buildReport('books')), out, spill: document.documentElement.scrollWidth > innerWidth + 1 }; });
+    page.set = async (id, v) => { await page.evaluate(i => eventModal(i), id); await page.waitForTimeout(300); await page.fill('#evLast', v); };
+    return page;
+  };
+  for (const z of [{ tag: 'iPhone', w: 390, h: 844 }, { tag: 'Android', w: 360, h: 740 }, { tag: 'desktop', w: 1280, h: 900 }]) {
+    const S = await setup(true), p = await open(S, z, '?practice'), n = z.tag + ': ';
+    let k = await p.at('event', 'ev_k'); ck(n + 'nothing typed yet: the card is as it was', !/Last year/.test(k.card + k.rep), k.card);
+    await p.set('ev_k', '3x'); await p.click('#saveEv'); ck(n + 'only whole numbers', /whole number/.test(await p.textContent('#modalErr')));
+    await p.fill('#evLast', '41');
+    if (SHOT) await p.screenshot({ path: `${SHOT}/lastyear-edit-${z.tag}.png` });
+    // The number keypad up: a phone that shrinks the page (Android) still shows Save.
+    if (z.w < 600) await p.setViewportSize({ width: z.w, height: z.h - 300 });
+    const b = await p.evaluate(() => { const r = document.querySelector('#saveEv').getBoundingClientRect(), f = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2), m = document.querySelector('#modal'); return { hit: f && f.id === 'saveEv', w: m.scrollWidth <= m.clientWidth + 1 }; });
+    ck(n + 'Save shows and nothing spills in Edit event, keypad up', b.hit && b.w, b);
+    S.writes.length = 0; await p.click('#saveEv'); await p.waitForFunction(() => !document.querySelector('#overlay.show'), null, { timeout: 8000 }); await p.setViewportSize({ width: z.w, height: z.h }); await p.waitForTimeout(400);
+    ck(n + 'few rows written ' + S.writes.length, S.writes.length <= 8, S.writes);
+    k = await p.see(); ck(n + 'the card says it at once', /22 ?sold.*Last year: 41/i.test(k.card), k.card);
+    ck(n + 'the WhatsApp report says the same', /Last year - 41 Big Books Sold/.test(k.rep), k.rep);
+    ck(n + 'nothing spills', !k.out && !k.spill);
+    if (SHOT) await p.screenshot({ path: `${SHOT}/lastyear-event-${z.tag}.png` });
+    await p.set('ev_p', '57'); await p.click('#saveEv'); await p.waitForFunction(() => !document.querySelector('#overlay.show'), null, { timeout: 8000 }); k = await p.at('event', 'ev_p');
+    ck(n + 'an event with no sales yet shows it too', /0 ?sold.*Last year: 57/i.test(k.card) && /Last year - 57/.test(k.rep) && !k.out && !k.spill, k.card);
+    k = await p.at('event', 'ev_k'); ck(n + 'each event keeps its own', /Last year: 41/.test(k.card), k.card);
+    for (const [l, i] of [['region', 'rg_d'], ['season', '']]) { k = await p.at(l, i); ck(n + l + ': not shown, nothing spills', !/Last year/.test(k.card + k.rep) && !k.out && !k.spill, k.card); }
+    await p.at('event', 'ev_k'); await p.set('ev_k', '999999'); await p.click('#saveEv'); await p.waitForFunction(() => !document.querySelector('#overlay.show'), null, { timeout: 8000 }); k = await p.see();
+    ck(n + 'the longest number fits', /999999/.test(k.card) && !k.out && !k.spill, k.card);
+    const ev = async () => (await S.O({ action: 'getState', season: S.SA })).state.events.find(e => e.eventId === 'ev_k').lastYear;
+    await S.O({ action: 'undoLast', season: S.SA }); const u = await ev(); ck(n + '↶ takes it back', u === 41, u);
+    await S.O({ action: 'redoLast', season: S.SA }).catch(e => ck(n + 'redo ' + e.message, false)); const r = await ev(); ck(n + '↷ puts it back', r === 999999, r);
+    await p.set('ev_k', ''); await p.click('#saveEv'); await p.waitForFunction(() => !document.querySelector('#overlay.show'), null, { timeout: 8000 }); k = await p.see();
+    ck(n + 'emptied: gone from the card', !/Last year/.test(k.card), k.card);
+    ck(n + 'no page errors', !p.errs.length, p.errs); await p.close();
+  }
+  const L = await setup(false), p = await open(L, { w: 390, h: 844 }, '');
+  await L.O({ action: 'placeMetaSet', kind: 'events', id: 'ev_k', lastYear: 41 }); await p.evaluate(() => pull()); const k = await p.at('event', 'ev_k'); await p.evaluate(() => eventModal('ev_k'));
+  ck('live: no box, no line, nothing kept', !/Last year/.test(k.card + k.rep) && !(await p.$('#evLast')) && (await L.O({ action: 'getState', season: L.SA })).state.events.every(e => e.lastYear === undefined));
+  await browser.close(); t.forEach(([n, ok]) => console.log((ok ? 'PASS ' : 'FAIL ') + n));
+  const f = t.filter(x => !x[1]).length; console.log(f ? f + ' failed' : 'all ' + t.length + ' passed'); process.exitCode = f ? 1 : 0;
+})().catch(e => { console.error('STOPPED', e); process.exit(1); });

@@ -34,6 +34,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   app.setBookCostOn_(true);
   // b427: sellers change only their own sales, in practice first (Gita, 16 Dec).
   if (practice) app.setSellerOwnOn_(true);
+  if (practice) app.setLastYearOn_(true);   // b604: Big Books sold at an event last year, practice first
   if (practice) app.setReconSince_(true);   // b599: sales after a reconcile, practice first
   if (practice) app.setCascadeOn_(true);   // b429: undoing a transfer takes back what followed it
 

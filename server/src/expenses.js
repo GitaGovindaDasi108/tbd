@@ -712,6 +712,17 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
       if (v) cur[k][id] = v; else delete cur[k][id];
       setP('finSeries', JSON.stringify(cur));
     }
+    /* b604 (practice first): the Big Books sold at this event last year; empty takes it away. */
+    if (practice && k === 'events' && p.lastYear !== undefined) {
+      const v = String(p.lastYear === null ? '' : p.lastYear).trim();
+      if (v && !/^\d{1,6}$/.test(v)) throw new Error('Big Books sold last year: type a whole number.');
+      const all = app.lastYearAll_(), was = all[id];
+      if (v ? was !== Number(v) : was !== undefined) {
+        if (v) all[id] = Number(v); else delete all[id];
+        setP('lastYear', JSON.stringify(all));
+        actLog(w, {}, 'placeMetaSet', v ? 'Set last year’s Big Books at ' + pl.name + ' to ' + Number(v) : 'Took away last year’s Big Books at ' + pl.name, null);
+      }
+    }
     return placeMetaGet(w);
   }
 

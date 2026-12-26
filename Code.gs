@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b603';
+var SERVER_BUILD = 'b604';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -6247,7 +6247,14 @@ function getSeasonName_() {
    left-to-right in the order they were created and a rename or a deletion can
    never shuffle them. Row order is the tie-break, for events created in the
    same second or predating the createdAt column. */
+/* b604 (Gita, 26 Dec 2026: "It would be cool to have the app show how many books were sold at that location the previous
+   year"; practice first): the Big Books sold at an event the year before, typed in Edit event (expenses.js placeMetaSet)
+   and kept in one setting, `lastYear` ({ event id: number }). */
+var LASTYEAR_ON_ = false;
+function setLastYearOn_(on) { LASTYEAR_ON_ = !!on; }
+function lastYearAll_() { try { return JSON.parse(propGet_('lastYear') || '{}') || {}; } catch (e) { return {}; } }
 function eventsOrdered_() {
+  var ly = LASTYEAR_ON_ ? lastYearAll_() : {};
   return closedLast_(objectsOf_('_events').map(function (e, i) {
     var t = e.createdAt instanceof Date ? e.createdAt.getTime() : Number(new Date(e.createdAt));
     return { eventId: String(e.eventId), name: String(e.name), createdAt: e.createdAt,
@@ -6270,9 +6277,11 @@ function eventsOrdered_() {
   }).map(function (e) {
     // Every field must be named here or the app never sees it — payTypes, and
     // hidden, which says which titles this event is not offering.
-    return { eventId: e.eventId, name: e.name, createdAt: e.createdAt,
-             payTypes: e.payTypes || [], hidden: e.hidden || '',
-             regionId: e.regionId, closedAt: e.closedAt, sort: e.sort, rates: e.rates || null };
+    var o = { eventId: e.eventId, name: e.name, createdAt: e.createdAt,
+              payTypes: e.payTypes || [], hidden: e.hidden || '',
+              regionId: e.regionId, closedAt: e.closedAt, sort: e.sort, rates: e.rates || null };
+    if (ly[e.eventId] !== undefined) o.lastYear = Number(ly[e.eventId]) || 0;   // b604
+    return o;
   }));
 }
 /* Once a place has closed it drops below the open ones and takes its place in
