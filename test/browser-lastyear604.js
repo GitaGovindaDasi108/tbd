@@ -1,5 +1,5 @@
 /* Optional, needs Playwright + Chromium: node test/browser-lastyear604.js
-   b604 (Gita, 26 Dec 2026: "have the app show how many books were sold at that location the previous year"; live since b608):
+   b604 (Gita, 26 Dec 2026: "have the app show how many books were sold at that location the previous year"; live since b610):
    last year's Big Books are typed in New event or Edit Location, shown on the event's Big Books card and in its WhatsApp report, undone with
    ↶, and seen by every role. The real server code, at iPhone, Android and desktop sizes. */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){ return require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'); } })();
@@ -80,7 +80,7 @@ async function setup(practice) {
     k = await p.see(); ck(n + 'typed while making a new event', /Last year: 12/.test(k.card), k.card);
     ck(n + 'no page errors', !p.errs.length, p.errs); await p.close();
   }
-  /* Live (b608, Gita: "All sellers at all levels should be able to see this", "Make this live"): every role, its own page. */
+  /* Live (b610, Gita: "All sellers at all levels should be able to see this", "Make this live"): every role, its own page. */
   const L = await setup(false);
   await L.O({ action: 'placeMetaSet', kind: 'events', id: 'ev_k', lastYear: 41 });
   const roles = [['owner'], ['S', 'ev_k'], ['RS', 'rg_d'], ['EL', 'ev_k'], ['RL', 'rg_d'], ['SL', L.SA], ['IN', 'rg_d']];

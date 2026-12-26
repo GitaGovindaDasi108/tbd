@@ -712,7 +712,7 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
       if (v) cur[k][id] = v; else delete cur[k][id];
       setP('finSeries', JSON.stringify(cur));
     }
-    /* b604 (live since b608): the Big Books sold at this event last year; empty takes it away. */
+    /* b604 (live since b610): the Big Books sold at this event last year; empty takes it away. */
     if (k === 'events' && p.lastYear !== undefined) {
       const v = String(p.lastYear === null ? '' : p.lastYear).trim();
       if (v && !/^\d{1,6}$/.test(v)) throw new Error('Big Books sold last year: type a whole number.');

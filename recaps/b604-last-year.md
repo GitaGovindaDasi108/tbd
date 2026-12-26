@@ -24,7 +24,7 @@ Gita: "I want you to fill it out. I don't want to enter things by hand."
 - Going live also needs `lastyear-list` allowed on live (core.js) and the list sent there.
 - Test: test/lastyearlist605.js.
 
-## b608: live, and for every seller (26 Dec 2026)
+## b610: live, and for every seller (26 Dec 2026)
 
 Gita: "All sellers at all levels should be able to see this." "Make this live". This replaces the "practice only" lines above.
 

@@ -1723,7 +1723,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       return { ok: true, result: { moved, notes: app.buildNotesAll_() } };
     }
     /* b605 (Gita, 26 Dec 2026: "I want you to fill it out"): the Big Books sold at last winter's events, which Claude sends
-       from her sheets, since the code is public. It changes that one setting and nothing else. Live too since b608 (Gita: "Make this live"). */
+       from her sheets, since the code is public. It changes that one setting and nothing else. Live too since b610 (Gita: "Make this live"). */
     if (p.what === 'lastyear-list') {
       try {
         const r = app.lastYearListSet_(String(p.season || ''), p.list);

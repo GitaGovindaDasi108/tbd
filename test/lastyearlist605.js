@@ -1,4 +1,4 @@
-/* b605 (Gita, 26 Dec 2026: "I want you to fill it out. I don't want to enter things by hand."; live since b608): the list of
+/* b605 (Gita, 26 Dec 2026: "I want you to fill it out. I don't want to enter things by hand."; live since b610): the list of
    last year's Big Books, sent with the read-only key. Made-up places and numbers: this repository is public. */
 const path = require('path'), ROOT = path.join(__dirname, '..');
 require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server', 'build.cjs')], { stdio: 'ignore' });
