@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b589';
+var SERVER_BUILD = 'b590';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1263,7 +1263,7 @@ function handle(e) {
         case 'renameEvent':      doRenameEvent(params);      break;
         case 'deleteEvent':      doDeleteEvent(params);      break;
         case 'transferBulk':     doTransferBulk(params);     break;
-        case 'transferMulti':    doTransferMulti(params);    break;
+        case 'transferMulti':    doTransferMulti(params, who); break;
         case 'setFulfilBy':      result = doSetFulfilBy(params, who); break;
         case 'stockRequest':     result = doStockRequest(params, who); break;
         case 'stockRequestSet':  result = doStockRequestSet(params, who); break;
@@ -3060,7 +3060,18 @@ function doReorder(p) {
    between devotees' homes), or simply one place to another — in this season or
    into another. Everything is checked before anything moves, so a transfer
    either happens whole or not at all. */
-function doTransferMulti(p) {
+function doTransferMulti(p, who) {
+  /* b590 (Madhu Krishna's App Improvement, live Build Note, 26 Dec; Gita: "have the edit button take the user to the
+     protocol, don't just edit it in the activity log"): Edit on a transfer in the Activity Log opens Transfer Stock
+     filled in; what is sent then replaces that entry in one step. The old entry is undone first (it stays in the log,
+     marked undone), and if the new transfer is refused, nothing at all changes. */
+  if (p.replaces) {
+    var was = objectsOf_('_activity').filter(function (r) { return String(r.id) === String(p.replaces); })[0];
+    if (!was) throw new Error('That entry is no longer in the log, so it cannot be edited.');
+    if (was.undoneAt) throw new Error('That entry was already deleted, so it cannot be edited.');
+    if (String(was.action) !== 'transferMulti') throw new Error('Only a transfer can be edited this way.');
+    doUndoActivity({ id: String(p.replaces) }, who || { role: 'admin' });
+  }
   var moves = (p.moves || []).map(function (m) {
     return { from: String(m.from || ''), to: String(m.to || ''), bookId: String(m.bookId || ''),
              qty: Math.max(0, Math.round(Number(m.qty) || 0)) };
@@ -12674,6 +12685,8 @@ function describe_(action, p, result, moves, who) {
   ['regionId', 'fromRegion', 'toRegion'].forEach(function (f) {
     if (p[f] && p[f] !== OUTSIDE_ORIGIN) regions[String(p[f])] = 1; });
   var note = p.note ? ' — “' + String(p.note) + '”' : '';
+  // b590: an edited transfer says so, inside its note, so the log keeps it when it words the entry again.
+  if (action === 'transferMulti' && p.replaces) note = ' — “' + (p.note ? String(p.note) + ' · ' : '') + 'Edited: replaces an earlier entry”';
   var movesUndo = ids.length ? { type: 'moves', ids: ids } : null;
   var reg = function (id) { if (String(id || '') === HQ_REGION) return HQ_WH_NAME; var r = regionById_(String(id || '')); return r ? r.name : 'a region'; };   // b475: Delhi's warehouse by its name
   var d = { text: '', undo: null };
@@ -14722,6 +14735,7 @@ function buildNotesAll_() {
    notes it built. When that build reaches the practice server (on merge), those notes move to Built by themselves, once:
    one row each, and only a note still under To Build (one put back by hand stays put; a build is done only once). */
 var BUILT_BY_CLAUDE_ = {
+  b590: ['bnmy38d9v1g6z5', 'bnmy3c1haxkurk', 'bnmy3c819o996v'],   // live: sort with no Done; reconcile QRs together; Activity Log by place + Edit
   b588: ['bnmy37m8lsup75'],   // live #10, in-house payment accounts
   // b587 (25 Dec): live #1 to #8 and practice #201.
   b587: ['bnmy2t1usw8xay','bnmy32kao0p941','bnmy33eoqd0l85','bnmy33j5e0im3e','bnmy363q4ygfx3','bnmy3683sh3dss','bnmy36vxz18vvp','bnmy372fqruuat','bnmy1s33smvpmb'],
