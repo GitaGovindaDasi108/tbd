@@ -3693,11 +3693,12 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
 .req-badge{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:10px;background:#c0392b;color:#fff;font-size:.78em;font-weight:600}
 .signin-note{margin-top:14px;color:#2d5a3a;background:#eef6ef;border-radius:8px;padding:10px 12px;text-align:left}
 .pt-row .pt-cur{margin-left:auto;font-size:12.5px;padding:2px 4px;border:1px solid var(--line-d);border-radius:6px;background:var(--paper)}
-/* ---- b608 (Gita, 26 Dec 2026: "go through all phones and make sure you can see things") ----
+/* ---- b611 (Gita, 26 Dec 2026: "go through all phones and make sure you can see things") ----
    Names that stay in view beside a scrolling table: capped by sxCap, long ones wrap. */
 .sx-cap{--ptg-n:fit-content(var(--sx-cap))}
-.sx-cap .ptg > div.ptg-first{white-space:normal;overflow-wrap:break-word;line-height:1.25}
+.sx-cap .ptg > div.ptg-first{white-space:normal;padding-right:4px;overflow-wrap:break-word;line-height:1.25}
 .sx-cap .ptg-first .tw{flex:none}
+.ptg > .con-rows{align-items:stretch}
 .sx-cap .ptg-first .ptg-label{white-space:normal;overflow-wrap:break-word}
 .sx-cap .ptg > div.ptg-s.ptg-first{padding-left:18px}
 .sx-cap > table tr > th:first-child{box-sizing:border-box;width:var(--sx-cap);max-width:var(--sx-cap);white-space:normal;overflow-wrap:break-word;line-height:1.25}
@@ -3748,7 +3749,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b610</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b611</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -12278,7 +12279,7 @@ function sxCue(el){
   if(stick) el.style.setProperty('--sx-st', stick + 'px'); else el.style.removeProperty('--sx-st');   // b436
 }
 let SX_T = 0;
-/* b608 (Gita, 26 Dec: "when you scroll you can't actually see anything because the titles are so wide"): where the names
+/* b611 (Gita, 26 Dec: "when you scroll you can't actually see anything because the titles are so wide"): where the names
    stay in view and the table scrolls, they take at most 40% of it and long ones wrap, so the figures always have room.
    A table that fits as it is stays as it is. */
 const SX_NAME = 0.4;
