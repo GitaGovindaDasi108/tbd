@@ -3693,6 +3693,42 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
 .req-badge{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:10px;background:#c0392b;color:#fff;font-size:.78em;font-weight:600}
 .signin-note{margin-top:14px;color:#2d5a3a;background:#eef6ef;border-radius:8px;padding:10px 12px;text-align:left}
 .pt-row .pt-cur{margin-left:auto;font-size:12.5px;padding:2px 4px;border:1px solid var(--line-d);border-radius:6px;background:var(--paper)}
+/* ---- b608 (Gita, 26 Dec 2026: "go through all phones and make sure you can see things") ----
+   Names that stay in view beside a scrolling table: capped by sxCap, long ones wrap. */
+.sx-cap{--ptg-n:fit-content(var(--sx-cap))}
+.sx-cap .ptg > div.ptg-first{white-space:normal;overflow-wrap:break-word;line-height:1.25}
+.sx-cap .ptg-first .tw{flex:none}
+.sx-cap .ptg-first .ptg-label{white-space:normal;overflow-wrap:break-word}
+.sx-cap .ptg > div.ptg-s.ptg-first{padding-left:18px}
+.sx-cap > table tr > th:first-child{box-sizing:border-box;width:var(--sx-cap);max-width:var(--sx-cap);white-space:normal;overflow-wrap:break-word;line-height:1.25}
+/* Payment Accounts, Payments taken, Titles & Sections: the drop-down no longer squeezes the name. */
+.pa-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media (max-width:700px){
+  .pt-row:not(.pt-head){flex-wrap:wrap;row-gap:4px}
+  .pt-row > .pt-lbl{flex:1 1 60px}
+  .pt-row:not(.pt-head)::before{content:'';order:1;flex:0 0 100%;height:0}
+  .pt-row > .pt-ren,.pt-row > .pt-ind,.pt-row > .pt-cur,.pt-row > .ss-box{order:2}
+  .pt-row > .pt-ren,.pt-row > .pt-ind:not(.pt-ren ~ .pt-ind){margin-left:auto}
+  .pt-row > .ss-box{flex:0 0 120px}
+  .ts-row{flex-wrap:wrap;row-gap:6px}
+  .ts-row .ts-name{flex:1 1 60%}
+  .ts-row .ro-btns{flex:1 1 100%}
+  .ts-row .ro-btns > .ss-box{flex:1 1 auto;min-width:0}
+}
+/* Sales by Seller: many currencies go on to a second line, not off the edge. */
+.sb-fig.sb-money{white-space:normal;min-width:0}
+/* Names that were cut off with … on a phone show whole. */
+@media (max-width:560px){
+  .cost-where,.ba-nm,.ppl-rl,.li-row .li-who,.fx-row .fx-w{white-space:normal;overflow:visible;overflow-wrap:anywhere}
+  .ppl-rl{flex:0 1 auto;text-align:right} .ppl-line .cta-nm{min-width:84px;overflow-wrap:break-word}
+  .tl-row summary,.tl-l{flex-wrap:wrap;row-gap:3px}
+  .tl-row .tl-w{order:1;flex:1 1 100%;white-space:normal;overflow-wrap:anywhere}
+  .tl-row .tl-n{margin-left:auto}
+  .fin-dates th:first-child{position:sticky;left:0;z-index:1;background:var(--paper);white-space:normal;width:124px;min-width:124px;max-width:124px;box-sizing:border-box}
+  .row2:has(#cmFrom),.row2:has(#pplPlace){grid-template-columns:1fr}
+  .fin-dates td:last-child{min-width:210px}
+  .fin-dates .fin-dt-k{display:block} .fin-dt-1 th{padding-left:12px} .fin-dt-2 th{padding-left:20px}
+}
 </style>
 </head>
 <body>
@@ -12241,7 +12277,19 @@ function sxCue(el){
   if(stick) el.style.setProperty('--sx-st', stick + 'px'); else el.style.removeProperty('--sx-st');   // b436
 }
 let SX_T = 0;
-function sxAll(){ if(SX_T) return; SX_T = requestAnimationFrame(()=>{ SX_T = 0; document.querySelectorAll(SX_SEL).forEach(el=>{ try{ sxCue(el); }catch(e){} }); }); }
+/* b608 (Gita, 26 Dec: "when you scroll you can't actually see anything because the titles are so wide"): where the names
+   stay in view and the table scrolls, they take at most 40% of it and long ones wrap, so the figures always have room.
+   A table that fits as it is stays as it is. */
+const SX_NAME = 0.4;
+function sxCap(el){
+  if(!el.offsetParent) return;
+  const st = el.querySelector(':scope > .ptg > .ptg-h.ptg-first, :scope > table thead tr:first-child th:first-child');
+  if(!st || getComputedStyle(st).position!=='sticky') return;
+  el.classList.remove('sx-cap');
+  const cap = Math.round(el.clientWidth * SX_NAME);
+  if(el.scrollWidth > el.clientWidth + 2 && st.offsetWidth > cap){ el.style.setProperty('--sx-cap', cap + 'px'); el.classList.add('sx-cap'); }
+}
+function sxAll(){ if(SX_T) return; SX_T = requestAnimationFrame(()=>{ SX_T = 0; document.querySelectorAll(SX_SEL).forEach(el=>{ try{ sxCap(el); sxCue(el); }catch(e){} }); }); }
 try{
   new MutationObserver(ms=>{ if(ms.some(m=>![...m.addedNodes, ...m.removedNodes].every(n=>n.classList && n.classList.contains('sx-bar')))) sxAll(); })
     .observe(document.body, {childList:true, subtree:true});
@@ -12954,7 +13002,7 @@ function renderPayments(target){
   /* Every column is at least as wide as its widest figure (b295, Gita: "always
      check to make sure all data can be clearly displayed"); when that is wider
      than the panel, the table scrolls sideways instead of overlapping. */
-  const template = `minmax(max-content,auto) repeat(${curs.length}, minmax(max-content,auto)) minmax(max-content,auto)`;
+  const template = `var(--ptg-n,minmax(max-content,auto)) repeat(${curs.length}, minmax(max-content,auto)) minmax(max-content,auto)`;
 
   $(target||'#payBody').innerHTML = `
     <div class="ptg-scroll">
