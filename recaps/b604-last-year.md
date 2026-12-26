@@ -23,3 +23,15 @@ Gita: "I want you to fill it out. I don't want to enter things by hand."
 - Sent by Claude after the merge with the read-only key: `server/read-live.sh lastyear <season id> <list.json>`. The key can now change this one setting, in practice only. Live refuses it. The list stays out of this public repository.
 - Going live also needs `lastyear-list` allowed on live (core.js) and the list sent there.
 - Test: test/lastyearlist605.js.
+
+## b610: live, and for every seller (26 Dec 2026)
+
+Gita: "All sellers at all levels should be able to see this." "Make this live". This replaces the "practice only" lines above.
+
+- [ ] Live app: "Last year: N" on the event's Big Books card, for everyone who sees that card.
+- [ ] Sellers, Regional Sellers and the Sales Screen: "Last year: N Big Books" on the "Whole event" card.
+- [ ] Live: the box in Edit Location (Event) and New event, and the line in the event's book sales WhatsApp report.
+- [ ] Live: the tabs at the top of Edit Location no longer squash on phones.
+- The read-only key can now also replace this one list on live (`server/read-live.sh lastyear`). It can change nothing else new.
+- "Start over from the live app" brings live's numbers.
+- After the merge: Claude sends the list to live. Until then live shows no numbers.

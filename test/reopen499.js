@@ -47,7 +47,9 @@ c({ action: 'adjustStockBulk', location: WH, items: [{ bookId: B, delta: 5 }], o
 c({ action: 'transferMulti', moves: [{ from: WH, to: 'ev_f', bookId: B, qty: 1 }], movePrefix: 'Mt499' });
 t.push(['books on the shelf: not finished', m.ev('autoCloseFind_(["ev_f"])').length === 0]);
 c({ action: 'sell', saleId: 's_f1', location: 'ev_f', bookId: B, legs: [{ type: 'Cash', cur: st.regions[0].currencies ? String(st.regions[0].currencies[0] || 'USD') : 'USD', amt: 10 }] });
-t.push(['sold out, paid, nothing owed: finished', m.ev('autoCloseFind_(["ev_f"])').join() === 'ev_f']);
+t.push(['sold out and paid, but its cash not yet given to Rasika: not finished (b605)', m.ev('autoCloseFind_(["ev_f"])').length === 0]);
+c({ action: 'cashMoveAll', fromAcct: 'ev_f', toAcct: 'BANK' });
+t.push(['…once given to Rasika, with nothing owed: finished', m.ev('autoCloseFind_(["ev_f"])').join() === 'ev_f']);
 // Change still out at the event stops it.
 m.run("changeRows_(); dbInsert_('_change', [{ id: 'chg1', ts: new Date(), amt: 5, cur: 'USD', source: 'BANK', sourceName: '', loc: 'ev_f', returnedAt: '', by: '' }]);");
 t.push(['change still out at the event: not finished', m.ev('autoCloseFind_(["ev_f"])').length === 0]);

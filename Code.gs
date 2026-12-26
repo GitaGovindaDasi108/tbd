@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b609';
+var SERVER_BUILD = 'b612';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1110,6 +1110,11 @@ function handle(e) {
       (who.role === 'admin' ? 'main app' : (who.role === 'coordinator' ? 'coordinator link' : 'seller link'));
     // A signed-in person's own display name, set by the server (b222), outranks what the page sent.
     if (trustedWho && trustedWho.name) _cashBy = String(trustedWho.name).slice(0, 40);
+    /* b612: what a person in charge passes was counted by someone else: both names go on it. */
+    if (params.rcHold && action !== 'rcHold' && action !== 'rcHoldSet') {
+      var rch = rcHoldAll_().filter(function (r) { return r.id === String(params.rcHold); })[0];
+      if (rch && rch.status === 'held' && rch.by && rch.by !== _cashBy) _cashBy = (rch.by + ', passed by ' + _cashBy).slice(0, 90);
+    }
 
     if (who.role === 'admin' && params.season && seasonById_(String(params.season))) {
       setSeasonContext_(String(params.season));
@@ -1288,6 +1293,8 @@ function handle(e) {
         case 'exhibitReturn':    result = doExhibitReturn(params, who); break;
         case 'setPayAcct':       result = doSetPayAcct(params, who); break;
         case 'payTxAsk':         result = doPayTxAsk(params, who); break;
+        case 'rcHold':           result = doRcHold(params, who); break;
+        case 'rcHoldSet':        result = doRcHoldSet(params, who); break;
         case 'payTxSent':        result = doPayTxSent(params, who); break;
         case 'payTxRecv':        result = doPayTxRecv(params, who); break;
         case 'buildNoteSave':    result = doBuildNoteSave(params, who); break;
@@ -1551,6 +1558,7 @@ function scopedStateBuild_(who) {
   if (full.handovers) full.handovers = full.handovers.filter(function (h) { return mine[String(h.location)]; });
   if (full.exhibits) full.exhibits = full.exhibits.filter(function (x) { return mine[String(x.location)]; });   // b587
   if (full.payTx) full.payTx = full.payTx.filter(function (x) { return mine[String(x.location)] || (_meEmail && x.ownerId === String(_meEmail).toLowerCase()); });   // b588
+  if (full.rcHolds) full.rcHolds = full.rcHolds.filter(function (x) { return mine[String(x.location)] || (_meEmail && x.ownerId === String(_meEmail).toLowerCase()); });   // b612
   if (full.mismatches) full.mismatches = full.mismatches.filter(function (m) { return mine[String(m.location)]; });
   if (full.stockReqs) full.stockReqs = full.stockReqs.filter(function (r) { return mine[String(r.location)] || (!isSeller && !!myRegs[r.toRegion]); });
   if (full.instPlans) full.instPlans = full.instPlans.filter(function (r) { return mine[String(r.location)]; });
@@ -1606,6 +1614,7 @@ function scopedStateBuild_(who) {
     full.soldCounts = soldCounts_(full.sales);
     full.sales = []; full.cash = []; full.change = []; full.costs = []; full.handovers = [];
     if (full.recon) full.recon = full.recon.filter(function (r) { return r.kind !== 'pay' && r.kind !== 'got'; });
+    if (full.rcHolds) full.rcHolds = full.rcHolds.map(rcHoldNoMoney_);   // b612
   }
   return full;
 }
@@ -1662,6 +1671,7 @@ function scopeToSeason_(st) {
   if (st.handovers) st.handovers = st.handovers.filter(function (h) { return mine[String(h.location)]; });
   if (st.exhibits) st.exhibits = st.exhibits.filter(function (x) { return mine[String(x.location)]; });   // b587
   if (st.payTx) st.payTx = st.payTx.filter(function (x) { return mine[String(x.location)] || (_meEmail && x.ownerId === String(_meEmail).toLowerCase()); });   // b588
+  if (st.rcHolds) st.rcHolds = st.rcHolds.filter(function (x) { return mine[String(x.location)] || (_meEmail && x.ownerId === String(_meEmail).toLowerCase()); });   // b612
   if (st.mismatches) st.mismatches = st.mismatches.filter(function (m) { return mine[String(m.location)]; });
   if (st.stockReqs) st.stockReqs = st.stockReqs.filter(function (r) { return mine[String(r.location)] || regionOk[r.toRegion]; });
   if (st.instPlans) st.instPlans = st.instPlans.filter(function (r) { return mine[String(r.location)]; });
@@ -1885,6 +1895,7 @@ function logisticsStateJson_() {
   full.soldCounts = soldCounts_(full.sales);
   full.sales = []; full.cash = []; full.change = []; full.costs = []; full.handovers = []; full.instPlans = [];
   if (full.recon) full.recon = full.recon.filter(function (r) { return r.kind !== 'pay' && r.kind !== 'got'; });
+  if (full.rcHolds) full.rcHolds = full.rcHolds.map(rcHoldNoMoney_);   // b612
   if (full.everywhere) { full.everywhere.sales = []; full.everywhere.costs = []; }
   var out = JSON.stringify(full);
   try { cachePut_(out, rev + '_logistics'); } catch (e) {}
@@ -1961,6 +1972,7 @@ function stateJson_() {
   st.payTop = payTop_();
   st.payAcct = payAcct_();                                  // b588: which payment accounts are in-house, and whose the others are
   if (dbHas_('_paytx')) st.payTx = payTxAll_();
+  if (dbHas_('_rchold')) st.rcHolds = rcHoldAll_().filter(function (r) { return r.status === 'held' || r.status === 'back'; });   // b612
   /* Who made each sale, by sign-in, and the cash handed to Event Leads (b223) —
      sent only once there are any, so nothing changes for a tour without them. */
   if (dbCols_('_sales').indexOf('soldById') >= 0) {
@@ -2286,7 +2298,7 @@ var MUTATING_ACTIONS = {
 var SETTLING_ACTIONS = {
   markPaid:1, giveChange:1, markDelivered:1, markDeliveredBundle:1, settle:1, deliver:1, instPay:1,
   // Reconciling a Count at Close (b359): explaining what is already there.
-  reconPay:1, reconFix:1, reconNote:1, reconFileDel:1, handoverSort:1, reconOwner:1, reconExtraDel:1
+  reconPay:1, reconFix:1, reconNote:1, reconFileDel:1, handoverSort:1, reconOwner:1, reconExtraDel:1, rcHold:1, rcHoldSet:1
 };
 
 /* Still open business on one sale (b338, Gita: "The event is closed, but
@@ -4275,6 +4287,7 @@ var SELLER_ACTIONS = {
   sell:1, sellBundle:1, donate:1,
   exhibitAdd:1, exhibitReturn:1,   // b587: exhibition copies, at their own places (checked inside)
   setPayAcct:1, payTxAsk:1, payTxSent:1, payTxRecv:1,   // b588: in-house payment accounts (checked inside)
+  rcHold:1, rcHoldSet:1,   // b612: a reconciliation held for the person in charge (checked inside)
   editSale:1, editBundle:1, deleteSale:1,
   /* b549 (Gita, 22 Dec 4:17 PM IST: deleting a sale with a donation said "Not saved (deleteBundle) — That action is not
      available on this link."): a sale of several lines (a book with a donation, or several books) is deleted as one,
@@ -4472,7 +4485,7 @@ var APP_DEV_ONLY = { saveLabel: 1, setMenuOrder: 1,
    transferred back to the warehouse. In fact, they won't be able to see the
    money"): its region's books only. No selling, no money. */
 var INVENTORY_ACTIONS = { getState:1, ping:1, transferBulk:1, transferMulti:1, receiveShipment:1, saveHolder:1, ctPair:1,
-  closeCount:1, reconFix:1, reconNote:1,
+  closeCount:1, reconFix:1, reconNote:1, rcHold:1, rcHoldSet:1,   // b612
   // Set Opening Stock (b376): the numbers on the Stock Report, never the shelf.
   openStock:1,
   // Requests for more stock (b382): books only.
@@ -5569,7 +5582,7 @@ var TABLE_KEYS_ = {
   _holders: ['holderId'], _shipments: ['shipId'], _regions: ['regionId'],
   _seasons: ['seasonId'], _prices: ['regionId', 'bookId', 'cur'], _events: ['eventId'],
   _inventory: ['location', 'bookId'], _sales: ['saleId'], _cash: ['id'], _org: ['id'],
-  _stockmoves: ['id'], _activity: ['id'], _handovers: ['id'], _mismatches: ['id'], _recon: ['id'], _stockreqs: ['id'], _support: ['id'], _supmsg: ['id'], _supseen: ['id'], _exhibit: ['id'], _paytx: ['id'], _instplans: ['id'], _buildnotes: ['id'],
+  _stockmoves: ['id'], _activity: ['id'], _handovers: ['id'], _mismatches: ['id'], _recon: ['id'], _stockreqs: ['id'], _support: ['id'], _supmsg: ['id'], _supseen: ['id'], _exhibit: ['id'], _paytx: ['id'], _rchold: ['id'], _instplans: ['id'], _buildnotes: ['id'],
   _expenses: ['id']          // b238: kept by the server (server/src/expenses.js), never written here
 };
 
@@ -6298,7 +6311,7 @@ function getSeasonName_() {
 /* b604 (Gita, 26 Dec 2026: "It would be cool to have the app show how many books were sold at that location the previous
    year"; practice first): the Big Books sold at an event the year before, typed in Edit event (expenses.js placeMetaSet)
    and kept in one setting, `lastYear` ({ event id: number }). */
-var LASTYEAR_ON_ = false;
+var LASTYEAR_ON_ = true;   // live since b610 (Gita, 26 Dec)
 function setLastYearOn_(on) { LASTYEAR_ON_ = !!on; }
 function lastYearAll_() { try { return JSON.parse(propGet_('lastYear') || '{}') || {}; } catch (e) { return {}; } }
 /* b605 (Gita, 26 Dec 2026: "I want you to fill it out. I don't want to enter things by hand."; practice first): the list from
@@ -13291,6 +13304,8 @@ function describe_(action, p, result, moves, who) {
       d = { text: 'Count at Close at ' + locLabel_(p.location) + (p.dest === p.location ? ': books counted, kept there' : ': books forwarded to ' + locLabel_(p.dest)) +
                   (result && result.gaps ? ' (' + plural_(result.gaps, 'title') + ' to reconcile)' : ' (everything matched)') }; break;
     case 'reconPay': d = { text: 'Counted the money at ' + locLabel_(p.location) }; break;
+    case 'rcHold': d = { text: 'Sent the reconciliation of ' + locLabel_(p.location) + ' for review' + (p.ownerName ? ' to ' + String(p.ownerName).slice(0, 60) : '') }; break;
+    case 'rcHoldSet': d = { text: (p.status === 'passed' ? 'Passed' : p.status === 'back' ? 'Sent back to recount' : 'Closed') + ' the reconciliation of ' + locLabel_(p.location || (result || '')) }; break;
     case 'salesReady': d = { text: 'Told the sales team the books at ' + locLabel_(p.location) + ' are ready' }; break;
     case 'reconOwner': d = { text: (p.email ? 'Put ' + String(p.name || p.email) + ' in charge of reconciling ' : 'Cleared who reconciles ') + locLabel_(p.location) }; break;
     case 'handoverSort': d = { text: (p.sorted === false ? 'Reopened' : 'Marked sorted') + ' a cash handover that did not match' }; break;
@@ -14873,6 +14888,70 @@ function doSetPayAcct(p, who) {
   setMeta_('payAcct', JSON.stringify(map));
   return type;
 }
+/* ============================ RECONCILIATION REVIEW (b612) ============================
+   Gita, 26 Dec 2026 6:22 PM IST: "The inventory people need to be able to enter their numbers as they are. The cash
+   people need to be able to enter their numbers as they are. And be able to enter the transfer data as well. Then one
+   brain needs to look at it all and pass it through." Asked how, she chose "Everything waits for Pass": nothing moves,
+   not even the books, until the person in charge of reconciling presses Pass.
+   _rchold: one row a submission. acts = the changes the submitter made, in order, kept (not done); sum = what the review
+   screen shows. status held → passed | back (sent back to recount) | done (a later submission replaced it). */
+var RCHOLD_HEADERS = ['id','ts','location','regionId','by','byId','ownerId','ownerName','status','acts','sum','answeredBy','answeredAt','note'];
+function rcHoldAll_() {
+  if (!dbHas_('_rchold')) return [];
+  var t = function (v) { return v ? new Date(v).toISOString() : ''; };
+  return objectsOf_('_rchold').filter(function (r) { return r && r.id; }).map(function (r) {
+    var j = function (v, d) { try { return JSON.parse(String(v || '')) || d; } catch (e) { return d; } };
+    return { id: String(r.id), at: t(r.ts), location: String(r.location || ''), regionId: String(r.regionId || ''), by: String(r.by || ''),
+      byId: String(r.byId || '').toLowerCase(), ownerId: String(r.ownerId || '').toLowerCase(), ownerName: String(r.ownerName || ''),
+      status: String(r.status || 'held'), acts: j(r.acts, []), sum: j(r.sum, {}), answeredBy: String(r.answeredBy || ''), answeredAt: t(r.answeredAt),
+      note: String(r.note || '') };
+  });
+}
+function rcHoldNoMoney_(r) {   // the books only, for those who never see the money
+  var sum = Object.assign({}, r.sum || {}); delete sum.money; delete sum.ship;
+  return Object.assign({}, r, { sum: sum, acts: (r.acts || []).filter(function (a) { return a && a.action !== 'reconPay' && a.action !== 'expSave'; }) });
+}
+function rcHoldMayPass_(who, loc) {
+  if (!who) return false;
+  var o = reconOwnerOf_(loc);
+  if (o) return who.role === 'admin' || !!(_meEmail && o.email === String(_meEmail).toLowerCase());
+  return !who.inventory && mayLeadRecon_(who, loc);   // nobody in charge: the leads of that place
+}
+function doRcHold(p, who) {
+  var id = String(p.id || '').replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 40), loc = String(p.location || '');
+  if (!id) throw new Error('That reconciliation has no name; try again.');
+  if (!reconPlaceOk_(loc)) throw new Error('Reconciling is for an event or a region.');
+  if (!(who.role === 'admin' || whoCovers_(who, loc))) throw new Error('This link does not cover ' + locLabel_(loc) + '.');
+  var all = rcHoldAll_();
+  if (all.some(function (r) { return r.id === id; })) return id;    // a resend
+  var acts = Array.isArray(p.acts) ? p.acts : [];
+  if (!acts.length) throw new Error('Nothing was counted to send for review.');
+  var o = reconOwnerOf_(loc);
+  if (!dbHas_('_rchold')) dbCreate_('_rchold', RCHOLD_HEADERS);
+  // An earlier one sent back (or still waiting) at this place is replaced by this one.
+  all.forEach(function (r) { if (r.location === loc && (r.status === 'held' || r.status === 'back'))
+    dbUpdate_('_rchold', firstOnly_({ id: r.id }), { status: 'done', answeredAt: new Date() }); });
+  dbInsert_('_rchold', { id: id, ts: new Date(), location: loc, regionId: regionOfLoc_(loc), by: String(_cashBy || '').slice(0, 60),
+    byId: String(_meEmail || '').toLowerCase(), ownerId: o ? o.email : '', ownerName: o ? String(o.name || '') : '', status: 'held',
+    acts: JSON.stringify(acts).slice(0, 200000), sum: JSON.stringify(p.sum || {}).slice(0, 20000), answeredBy: '', answeredAt: '', note: '' });
+  markDirtyRegions_([regionOfLoc_(loc)]);
+  return id;
+}
+function doRcHoldSet(p, who) {
+  var r = rcHoldAll_().filter(function (x) { return x.id === String(p.id || ''); })[0];
+  if (!r) throw new Error('That reconciliation is no longer waiting.');
+  var st = String(p.status || '');
+  if (['passed', 'back', 'done'].indexOf(st) < 0) throw new Error('Pass it or send it back.');
+  if (r.status === st) return r.location;                       // a resend
+  var mine = _meEmail && r.byId === String(_meEmail).toLowerCase();
+  if (st === 'done' ? !(mine || rcHoldMayPass_(who, r.location)) : !rcHoldMayPass_(who, r.location))
+    throw new Error('Only the person in charge of reconciling ' + locLabel_(r.location) + ' can pass it or send it back.');
+  if (st !== 'done' && r.status !== 'held') throw new Error('That reconciliation was already ' + (r.status === 'passed' ? 'passed.' : 'sent back.'));
+  dbUpdate_('_rchold', firstOnly_({ id: r.id }), { status: st, answeredBy: String(_cashBy || '').slice(0, 60), answeredAt: new Date(),
+    note: String(p.note || '').slice(0, 1000) });
+  markDirtyRegions_([regionOfLoc_(r.location)]);
+  return r.location;
+}
 var PAYTX_HEADERS = ['id','ts','location','regionId','fromType','cur','amt','toType','ownerId','ownerName','askedBy','askedById','status','shot','sentAt','sentBy','recvAt','recvBy'];
 function payTxAll_() {
   if (!dbHas_('_paytx')) return [];
@@ -15542,6 +15621,17 @@ function noticesFor_(who, grant, email, opts) {
             text: 'Possible logging error for ' + bookName_(r.bookId) + '. Please investigate if ' + (n === 1 ? 'one entry needs' : n + ' entries need') + ' to be deleted.' });   // her words, 24 Dec 10:25 AM IST
     });
   }
+  /* b612: a reconciliation waiting for the person in charge to pass it, and one sent back to whoever counted it. */
+  if (email && dbHas_('_rchold')) rcHoldAll_().forEach(function (r) {
+    if (!regs[regionOf(r.location)]) return;
+    var o = reconOwnerOf_(r.location), nm = locLabel_(r.location);
+    if (r.status === 'held' && (o ? o.email === email : (!who.inventory && mayLeadRecon_(who, r.location) && who.role !== 'admin')))
+      add({ key: 'rch:' + r.id, group: 'todo', kind: 'rchold', loc: r.location, at: at(r.at), id: r.id,
+            text: (r.by || 'Someone') + ' sent the reconciliation of ' + nm + ' for your review. Pass it or send it back.' });
+    else if (r.status === 'back' && r.byId === email)
+      add({ key: 'rcb:' + r.id, group: 'todo', kind: 'rcback', loc: r.location, at: at(r.answeredAt), id: r.id,
+            text: (r.answeredBy || 'The person in charge') + ' sent the reconciliation of ' + nm + ' back to you. Count again and send it.' + (r.note ? ' “' + r.note + '”' : '') });
+  });
   return out;
 }
 
