@@ -3702,7 +3702,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b591</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b592</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -38636,6 +38636,63 @@ async function alEditOpen(e){
   setTimeout(()=>P.split ? transferStockModal({split:true, fromLoc:P.from, redo, cost})
     : transferStockModal({fromLoc:P.from, toLoc:P.to, fill:P.fill, redo, cost}), 0);
 }
+/* b592 (Gita, 26 Dec: "Edit should be for everythign in acitivy log"): ✏️ Edit on every entry whose record is still
+   there. It goes to that record's place and opens the screen where it is edited (Gita: "take the user to the protocol"):
+   a sale or bundle its Edit, a batch its Edit (or its details once it has arrived), an expense or cost Finance's form,
+   an event, region, sub-warehouse or season its Edit, titles, cash, people, help requests, Build Notes, a label, a
+   count its Reconcile. Transfers and Add Stock open their forms filled in (b590, b591). An entry from another season
+   switches to that season first. Practice first. */
+const alStockAct = e => e.action==='transferMulti' || e.action==='adjustStockBulk';
+function alGo(loc){
+  if(!loc) return;
+  if((STATE.events||[]).some(v=>v.eventId===loc)){ if(!(CUR_LEVEL==='event' && CUR_LOC===loc)) goTo('event', loc); return; }
+  const r = (STATE.regions||[]).find(v=>v.whLoc===loc || v.regionId===loc);
+  if(r && !(CUR_LEVEL==='region' && CUR_REGION===r.regionId)) goTo('region', r.regionId);
+}
+function alAct(data){   // the same button the screen itself has, pressed, so every check it makes still applies
+  const b = document.createElement('button'); b.type = 'button'; b.hidden = true; b.dataset.act = data.act;
+  if(data.id) b.dataset.id = data.id; if(data.bundle) b.dataset.bundle = data.bundle;
+  document.body.appendChild(b); b.click(); b.remove();
+}
+function alOpener(e){
+  const T = e.tgt || {}, k = String(T.k || '');
+  switch(T.t){
+    case '_sales': { const x = (STATE.sales||[]).find(v=>v.saleId===k); if(!x) return null;
+      return ()=>{ alGo(x.location); alAct(x.bundle ? {act:'editbundle', bundle:x.bundle} : {act:'editsale', id:x.saleId}); }; }
+    case '_shipments': { const x = (STATE.shipments||[]).find(v=>v.shipId===k); if(!x) return null;
+      return ()=>{ if(!reshipOpen(x.shipId)) shipEditModal(x.shipId); }; }
+    case '_expenses': return ()=>expensesModal(k);
+    case '_holders': { const h = holderById(k); if(!h) return null; return ()=>{ alGo(h.regionId); holderEditModal(k); }; }
+    case '_events': return (STATE.events||[]).some(v=>v.eventId===k) ? ()=>{ alGo(k); eventModal(k); } : null;
+    case '_regions': case '_prices': return (STATE.regions||[]).some(v=>v.regionId===k) ? ()=>{ alGo(k); regionModal(currentRegion()); } : null;
+    case '_custombooks': return ()=>titlesModal();
+    case '_seasons': return (STATE.seasons||[]).some(v=>v.seasonId===k) ? ()=>seasonEditModal(k) : null;
+    case '_cash': case '_handovers': return ()=>{ alGo((e.locs||[])[0]); cashModal(); };
+    case '_support': return ()=>supportModal();
+    case '_buildnotes': return bnoteOn() ? ()=>buildNotesOpen() : null;
+    case '_labels': return ()=>editLabelModal(k);
+    case '_recon': { const loc = (e.locs||[]).find(l=>(STATE.events||[]).some(v=>v.eventId===l)) || (e.locs||[])[0];
+      return loc ? ()=>{ alGo(loc); reconModal(loc); } : null; }
+    case '@people': return ()=>peopleModal();
+    case '@bookorder': return ()=>bookDisplayModal();
+  }
+  return null;
+}
+const alOtherSeason = e => !!(e.season && STATE && e.season!==STATE.activeSeason
+  && ((STATE.seasons||[]).some(x=>x.seasonId===e.season) || (e.season===HQ_ID && !!document.querySelector('[data-act="gohq"]'))));   // Global Level too, for those who can go there
+function alCanEdit(e){
+  if(!AL_EDIT_ON || !e || e.undoneAt || e.action==='undoActivity') return false;
+  if(alOtherSeason(e)) return !!((alStockAct(e) && e.canUndo) || (e.tgt && e.tgt.t));
+  return !!(alEditPlan(e) || alOpener(e));
+}
+async function alEditAny(e){
+  if(alOtherSeason(e)){ closeModal(); setStatus('load', 'Opening…'); await switchSeason(e.season); }
+  if(alEditPlan(e)) return alEditOpen(e);
+  const op = alOpener(e);
+  closeModal();
+  if(!op){ toast('This can no longer be opened for editing: what it changed is not there any more.', true); return; }
+  setTimeout(op, 0);
+}
 function activityModal(){
   if(isSeller()) return;
   const sid = ACT_ALL;
@@ -38685,7 +38742,7 @@ function activityModal(){
             ? `${(whoOn()||e.who||actSeasonTag(e))?' · ':''}<span class="al-undone">Undone${e.undoneBy?' by '+byHTML(e.undoneBy):''}</span>`
             : (someGone ? `${(whoOn()||e.who||actSeasonTag(e))?' · ':''}<span class="al-undone">Partly undone</span>` : '')}</div>
           ${dd}</div>
-        <div class="al-act">${alEditPlan(e) ? `<button type="button" class="btn btn-ghost btn-sm" data-aledit="${esc(e.id)}">✏️ Edit</button>` : ''}${(e.canUndo && !undone)
+        <div class="al-act">${alCanEdit(e) ? `<button type="button" class="btn btn-ghost btn-sm" data-aledit="${esc(e.id)}">✏️ Edit</button>` : ''}${(e.canUndo && !undone)
           ? `<button type="button" class="btn btn-danger btn-sm" data-alundo="${esc(e.id)}">${parts.length>1?'Delete all':'Delete'}</button>` : ''}</div>
       </div>`;
     });
@@ -38699,7 +38756,7 @@ function activityModal(){
   $('#alList').addEventListener('click', async e=>{
     if(e.target.closest('[data-almore]')){ showN += AL_PAGE; draw(); return; }
     const ed = e.target.closest('[data-aledit]');
-    if(ed){ const en = list.find(x=>x.id===ed.dataset.aledit); if(en) alEditOpen(en); return; }
+    if(ed){ const en = list.find(x=>x.id===ed.dataset.aledit); if(en) alEditAny(en); return; }
     const tog = e.target.closest('[data-altog]');
     if(tog){ const id = tog.dataset.altog; OPEN_ACT.has(id) ? OPEN_ACT.delete(id) : OPEN_ACT.add(id); draw(); return; }
     /* Delete is instant: the entry is marked undone here, the books go back on
