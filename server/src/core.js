@@ -1126,7 +1126,15 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       const k = feedRowsKey(sheetId), was = parse(kv.getProp(k), null), body = JSON.stringify(d);
       if (!was || JSON.stringify({ header: was.header, rows: was.rows, iso: was.iso, rowNums: was.rowNums }) !== body)
         kv.setProp(k, JSON.stringify(Object.assign({ at: Date.now() }, d)));
-      return { ok: true, result: poFeedRun(sheetId, d) };
+      /* b606 (Gita, 26 Dec: "Yes to both"): live too goes through the pre-orders only when the sheet, or anything saved
+         in the app, changed since the last look (b577 did this for practice). Google hands the sheet in every 5 minutes,
+         and each look read about 1,800 rows. A look that had something to write in the sheet is always done again. */
+      const mark = 'fed:' + sheetId, stamp = () => hashStr(JSON.stringify([CODE_BUILD, rev(), body]));
+      jobDue('', 0);   // reads jobsAt once
+      if (JOBS_AT[mark] === stamp()) return { ok: true, result: { back: [], changed: 0, connected: true, summary: 'brought up to date' } };
+      const out = poFeedRun(sheetId, d);
+      if (out.connected && !(out.back || []).length) { JOBS_AT[mark] = stamp(); kv.setProp('jobsAt', JSON.stringify(JOBS_AT)); }
+      return { ok: true, result: out };
     } catch (err) { return { ok: false, error: String(err && err.message || err) }; }
   }
   function poFeedsAll(since) {

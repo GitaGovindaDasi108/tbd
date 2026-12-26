@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b605';
+var SERVER_BUILD = 'b606';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1065,6 +1065,7 @@ function handle(e) {
     _cashBy = '';                        // nor who was asking
     _meEmail = trustedWho ? String(trustedWho.email || '') : '';
     _meGrant = trustedWho ? String(trustedWho.grant || '') : '';
+    _qrShort = !!params.qp;              // b606: the page knows the QR pictures by their short names
     _meNotes = trustedWho ? !!trustedWho.owner : !params.k;
     _meElEvents = (trustedWho && trustedWho.elEvents) || [];
 
@@ -1128,6 +1129,16 @@ function handle(e) {
       if (who.role !== 'admin') throw new Error('Managing payment codes is for Universal.');
       return raw(JSON.stringify({ ok: true, result: objectsOf_('_qr').filter(function (q) { return q && q.id && q.src; }).map(function (q) {
         return { id: String(q.id), scope: String(q.scope || ''), label: String(q.label || ''), caption: String(q.caption || ''), src: String(q.src || ''), sort: Number(q.sort) || 0 }; }) }));
+    }
+    /* b606: the QR pictures named in this person's own copy of the page, asked for once and then kept on the phone. */
+    if (action === 'qrPics') {
+      var qrMine = {}, qrAsk = (params.refs || []).map(String), qrOut = {};
+      (JSON.parse(whoStateJson_(who)).qr || []).forEach(function (q) { qrMine[q.src] = 1; });
+      objectsOf_('_qr').forEach(function (q) {
+        var ref = q && q.src ? qrRef_(q.src) : '';
+        if (qrMine[ref] && qrAsk.indexOf(ref) >= 0) qrOut[ref] = String(q.src);
+      });
+      return raw(JSON.stringify({ ok: true, result: qrOut }));
     }
     // Every pre-order still waiting, in any season — to take one on for another region.
     if (action === 'openPreorders') {
@@ -1392,7 +1403,7 @@ function handle(e) {
       var rev = bumpRev_();
       var body = '';
       if (params.wantState) {
-        body = ',"state":' + reconForMe_(whoStateJson_(whoAll));
+        body = ',"state":' + qrFull_(reconForMe_(whoStateJson_(whoAll)));
       }
       var reply = '{"ok":true,"rev":' + rev +
                   (result === undefined ? '' : ',"result":' + JSON.stringify(result)) +
@@ -1886,7 +1897,7 @@ function consistentStateReply_(who) {
   try { lock.waitLock(20000); held = true; } catch (e) { /* fall through, safely */ }
   try {
     var rev = getRev_();
-    var body = reconForMe_(whoStateJson_(who));
+    var body = qrFull_(reconForMe_(whoStateJson_(who)));
     // The running version, stamped on the reply itself — never read from a saved copy.
     return '{"ok":true,"rev":' + rev + ',"build":"' + SERVER_BUILD + '","state":' + body + '}';
   } finally {
@@ -6419,7 +6430,7 @@ function readState() {
     qr: objectsOf_('_qr').filter(function (q) { return q && q.id && q.src; })
       .map(function (q) {
         return { id: String(q.id), scope: String(q.scope || ''), label: String(q.label || ''),
-                 caption: String(q.caption || ''), src: String(q.src || ''), sort: Number(q.sort) || 0 };
+                 caption: String(q.caption || ''), src: qrRef_(q.src), sort: Number(q.sort) || 0 };   // b606
       }).sort(function (a, b) { return a.sort - b.sort; }),
     qrOrder: qrOrderAll_(),
     openStock: openStockAll_(),
@@ -10840,8 +10851,43 @@ function bookIndex_() {
 /* Payment QR codes. Scope 'SEASON' means every region can show it; a regionId
    scopes it to that region alone. Images are stored as data URLs so there is no
    second place for files to live (and nothing to break when a link rots). */
+/* b606 (Gita, 26 Dec 2026, "Yes to both"): the pictures no longer travel with every refresh (4.4 MB each time anyone
+   saved). The page is sent a short name for each, made from the picture itself, and asks for a picture only when it does
+   not have it yet (qrPics). The same picture always has the same name; a changed one has a new name. index.html's
+   qrRefOf makes the same names. */
+var QR_REF_MIN = 2000;                    // a tiny picture is sent as it is
+var _qrRefMemo = new Map(), _qrShort = false;
+function qrRef_(src) {
+  src = String(src || '');
+  if (src.length <= QR_REF_MIN || src.slice(0, 5) !== 'data:') return src;
+  if (_qrRefMemo.has(src)) return _qrRefMemo.get(src);
+  var a = 2166136261, b = 5381;
+  for (var i = 0; i < src.length; i++) { var c = src.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b, 33) + c | 0; }
+  if (_qrRefMemo.size >= 20) _qrRefMemo.clear();     // they are big: only a few are kept in memory
+  var ref = 'qr:' + (a >>> 0).toString(36) + '.' + (b >>> 0).toString(36) + '.' + src.length;
+  _qrRefMemo.set(src, ref);
+  return ref;
+}
+/* A page from before b606 does not know the short names: it is sent the pictures themselves, as before. */
+function qrFull_(json) {
+  if (_qrShort || json.indexOf('"src":"qr:') < 0) return json;
+  var by = {};
+  objectsOf_('_qr').forEach(function (q) { if (q && q.src) by[qrRef_(q.src)] = String(q.src); });
+  return json.replace(/"src":"(qr:[a-z0-9.]+)"/g, function (m, ref) { return by[ref] ? '"src":' + JSON.stringify(by[ref]) : m; });
+}
 function doQrSave(p) {
   var scope = String(p.scope || SEASON);
+  // b606: a picture that has not changed comes back by its short name.
+  var full = {};
+  objectsOf_('_qr').forEach(function (q) { if (q && q.src) full[qrRef_(q.src)] = String(q.src); });
+  p.rows = (p.rows || []).map(function (r) {
+    var src = String(r.src || '');
+    if (src.slice(0, 3) === 'qr:') {
+      if (!full[src]) throw new Error('The picture of "' + String(r.label || 'a code') + '" is no longer saved. Remove it and add it again.');
+      src = full[src];
+    }
+    return { id: r.id, label: r.label, caption: r.caption, src: src };
+  });
   var kept = objectsOf_('_qr')
     .filter(function (q) { return q && q.id && String(q.scope || '') !== scope; })
     .map(function (q) {
@@ -13232,7 +13278,7 @@ function describe_(action, p, result, moves, who) {
         : p.type + ' is no longer a digital account' }; break;
     case 'setWarehouseName': d = { text: 'Renamed the warehouse to “' + p.name + '”' }; break;
     case 'orgSave':      d = { text: 'Changed the org chart' }; break;
-    case 'qrSave':       d = { text: 'Changed a payment QR' }; break;
+    case 'qrSave':       d = { text: p.small ? 'Made a payment QR picture smaller' : 'Changed a payment QR' }; break;
     case 'qrOrder':      d = { text: 'Changed the order of the payment QRs' }; break;
     case 'ctFix':        if (result === 'same') return null; d = { text: p.merge ? 'Merged the saved contact ' + String(p.fromName || '').trim().slice(0, 80) + ' with the app profile of ' + String(p.name || '').trim().slice(0, 80) : p.hide ? 'Removed the saved contact ' + String(p.fromName || '').trim().slice(0, 80)
                            : 'Changed the saved contact ' + String(p.fromName || '').trim().slice(0, 80) + ' to ' + String(p.name || '').replace(/\s+/g, ' ').trim().slice(0, 80) + (String(p.phone || '').trim() ? ' with ' + String(p.phone || '').trim().slice(0, 30) : '') }; break;
