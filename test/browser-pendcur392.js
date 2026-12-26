@@ -96,12 +96,12 @@ const API = 'http://api.test/';
       const own = await open('owner@example.com', 'The Owner', w);
       await own.evaluate(() => finGo('overview', '')); await own.waitForTimeout(1500);
       const tile = await own.evaluate(() => { const el = [...document.querySelectorAll('.fin-tile')].find(x => /^Pending Payments/.test(x.querySelector('.fin-tl').textContent)); return el ? el.innerText.replace(/\s+/g, ' ') : ''; });
-      tt.push([w + 'px: the Pending Payments tile shows each currency, rupees whole and rounded up (' + tile + ')', /₹\s?1,201/.test(tile) && /\$10/.test(tile.split('₹')[1] || '')]);
+      tt.push([w + 'px: the Pending Payments tile shows each currency, rupees with their paise (b602) (' + tile + ')', /₹\s?1,200\.40/.test(tile) && /\$10/.test(tile.split('₹')[1] || '')]);
       const over = await own.evaluate(() => [...document.querySelectorAll('.fin-tile, .fin-tiles')].filter(e => e.scrollWidth > e.clientWidth + 1).length);
       tt.push([w + 'px: nothing spills out of the tiles', over === 0]);
       if (w === 1150) {
         const wa = await own.evaluate(() => finReportText('figures'));
-        tt.push(['the WhatsApp report says the same under Pending Payments', /Pending Payments - [^\n]+\n\s+₹\s?1,201 · \$10/.test(wa)]);
+        tt.push(['the WhatsApp report says the same under Pending Payments', /Pending Payments - [^\n]+\n\s+₹\s?1,200\.40 · \$10/.test(wa)]);
       }
       await own.context().close();
     }
