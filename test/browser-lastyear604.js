@@ -1,7 +1,7 @@
 /* Optional, needs Playwright + Chromium: node test/browser-lastyear604.js
-   b604 (Gita, 26 Dec 2026: "have the app show how many books were sold at that location the previous year"; practice first):
+   b604 (Gita, 26 Dec 2026: "have the app show how many books were sold at that location the previous year"; live since b608):
    last year's Big Books are typed in New event or Edit Location, shown on the event's Big Books card and in its WhatsApp report, undone with
-   ↶, and nowhere in the live app. The real server code, at iPhone, Android and desktop sizes. */
+   ↶, and seen by every role. The real server code, at iPhone, Android and desktop sizes. */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){ return require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'); } })();
 const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..'), API = 'https://script.google.com/x/exec', SHOT = process.env.SHOT || '';
 require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server', 'build.cjs')], { stdio: 'ignore' });
@@ -14,7 +14,7 @@ async function setup(practice) {
     if (/open\.er-api/.test(u)) return { ok: true, status: 200, text: async () => JSON.stringify({ rates: { USD: 1, INR: 92.946475, EUR: 0.9 }, time_last_update_utc: 'today' }) }; throw new Error('offline'); } });
   await srv.warm();
   sql('INSERT INTO session (token, email, exp, made) VALUES (?, ?, ?, ?)', 'owner', 'owner@example.com', Date.now() + 864e5, Date.now());
-  S.as = p => srv.request({ postData: { contents: JSON.stringify(Object.assign({}, p, { s: 'owner' })) } });
+  S.sql = sql; S.who = 'owner'; S.as = p => srv.request({ postData: { contents: JSON.stringify(Object.assign({}, p, { s: S.who })) } });
   const O = S.O = async p => { const r = JSON.parse(await S.as(p)); if (!r.ok) throw new Error(p.action + ': ' + r.error); return r; };
   const SA = S.SA = (await O({ action: 'getState' })).state.activeSeason;
   await O({ action: 'addBook', season: SA, id: 'bk_seasons', name: 'Seasons (English)', cat: 'big' });
@@ -80,9 +80,22 @@ async function setup(practice) {
     k = await p.see(); ck(n + 'typed while making a new event', /Last year: 12/.test(k.card), k.card);
     ck(n + 'no page errors', !p.errs.length, p.errs); await p.close();
   }
-  const L = await setup(false), p = await open(L, { w: 390, h: 844 }, '');
-  await L.O({ action: 'placeMetaSet', kind: 'events', id: 'ev_k', lastYear: 41 }); await p.evaluate(() => pull()); const k = await p.at('event', 'ev_k'); await p.evaluate(() => document.querySelector('[data-act="placeedit"]').click()); await p.waitForSelector('#ppName');
-  ck('live: no box, no line, nothing kept', !/Last year/.test(k.card + k.rep) && !(await p.$('#evLast')) && (await L.O({ action: 'getState', season: L.SA })).state.events.every(e => e.lastYear === undefined));
+  /* Live (b608, Gita: "All sellers at all levels should be able to see this", "Make this live"): every role, its own page. */
+  const L = await setup(false);
+  await L.O({ action: 'placeMetaSet', kind: 'events', id: 'ev_k', lastYear: 41 });
+  const roles = [['owner'], ['S', 'ev_k'], ['RS', 'rg_d'], ['EL', 'ev_k'], ['RL', 'rg_d'], ['SL', L.SA], ['IN', 'rg_d']];
+  for (const [r, at] of roles) if (at) { await L.O({ action: 'peopleAdd', email: r + '@example.com', name: r, role: r, placeId: at }); L.sql('INSERT INTO session (token, email, exp, made) VALUES (?, ?, ?, ?)', r, r + '@example.com', Date.now() + 864e5, Date.now()); }
+  for (const [r] of roles) for (const z of [{ tag: 'iPhone', w: 390, h: 844 }, { tag: 'Android', w: 360, h: 740 }, { tag: 'desktop', w: 1280, h: 900 }]) {
+    L.who = r; const p = await open(L, z, ''), n = 'live, ' + r + ', ' + z.tag + ': ';
+    const see = async () => p.evaluate(() => { const box = document.querySelector('#totals'), cut = [...box.querySelectorAll('.tcard')].some(k => { const q = k.getBoundingClientRect(); return q.right > innerWidth + 1 || [...k.querySelectorAll('*')].some(e => { const x = e.getBoundingClientRect(); return x.width && (x.right > q.right + 1 || x.left < q.left - 1); }); });
+      return { txt: box.innerText.replace(/\s+/g, ' '), clean: !cut && document.documentElement.scrollWidth <= innerWidth + 1, sw: !!document.querySelector('[data-act="salescreen"]') }; });
+    await p.evaluate(() => { closeModal(); goTo('event', 'ev_k'); }); await p.waitForTimeout(400);
+    let k = await see(); ck(n + 'sees last year', /Last year: 41/.test(k.txt) && k.clean, k);
+    if (SHOT) await p.screenshot({ path: `${SHOT}/live-${r}-${z.tag}.png` });
+    if (k.sw) { await p.evaluate(() => document.querySelector('[data-act="salescreen"]').click()); await p.waitForTimeout(400); k = await see(); ck(n + 'on the Sales Screen too', /Whole event.*Last year: 41 Big Books/i.test(k.txt) && k.clean, k);
+      if (SHOT) await p.screenshot({ path: `${SHOT}/live-${r}-sales-${z.tag}.png` }); }
+    ck(n + 'no page errors', !p.errs.length, p.errs); await p.close();
+  }
   await browser.close(); t.forEach(([n, ok]) => console.log((ok ? 'PASS ' : 'FAIL ') + n));
   const f = t.filter(x => !x[1]).length; console.log(f ? f + ' failed' : 'all ' + t.length + ' passed'); process.exitCode = f ? 1 : 0;
 })().catch(e => { console.error('STOPPED', e); process.exit(1); });

@@ -6298,7 +6298,7 @@ function getSeasonName_() {
 /* b604 (Gita, 26 Dec 2026: "It would be cool to have the app show how many books were sold at that location the previous
    year"; practice first): the Big Books sold at an event the year before, typed in Edit event (expenses.js placeMetaSet)
    and kept in one setting, `lastYear` ({ event id: number }). */
-var LASTYEAR_ON_ = false;
+var LASTYEAR_ON_ = true;   // live since b608 (Gita, 26 Dec)
 function setLastYearOn_(on) { LASTYEAR_ON_ = !!on; }
 function lastYearAll_() { try { return JSON.parse(propGet_('lastYear') || '{}') || {}; } catch (e) { return {}; } }
 /* b605 (Gita, 26 Dec 2026: "I want you to fill it out. I don't want to enter things by hand."; practice first): the list from

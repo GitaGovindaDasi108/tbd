@@ -11940,7 +11940,8 @@ function promCurModal(){
 }
 /* b604 (Gita, 26 Dec 2026, practice first): "have the app show how many books were sold at that location the previous
    year". Typed in New event or Edit Location; shown at the event only, on its Big Books card and in the WhatsApp report. */
-const LASTYEAR_ON = PRACTICE_NEW;
+/* b608 (Gita, 26 Dec, 6:18 PM IST): "All sellers at all levels should be able to see this", "Make this live". */
+const LASTYEAR_ON = true;
 function lastYearHere(){
   if(!LASTYEAR_ON || CUR_LEVEL!=='event') return undefined;
   const e = (STATE.events||[]).find(x=>x.eventId===CUR_LOC);
@@ -14705,7 +14706,8 @@ function sellerTilesHTML(){
     ${WHOLE_EVENT_ON ? (()=>{ /* b427 (Gita, 16 Dec, practice; live b454): the books sold here by everyone selling, beside their own. */
       const all = bookCounts(scopedSales().filter(x=>x.bookId && !isPartnerSale(x)));
       return `<div class="tcard"><div class="label">${CUR_LEVEL==='event' ? 'Whole event' : 'Everyone here'}</div>
-      <div class="value">${all.sold}<span class="value-lbl">sold</span>${all.pre?`<span class="value-pre">${preNote(all)}</span>`:''}</div>
+      <div class="value">${all.sold}<span class="value-lbl">sold</span>${all.pre?`<span class="value-pre">${preNote(all)}</span>`:''}${
+        lastYearHere()!==undefined ? `<span class="value-pre">Last year: ${lastYearHere()} Big Books</span>` : ''}</div>
       <div class="sub">by everyone selling${CUR_LEVEL==='event' ? ' at this event' : ' here'}</div></div>`; })() : ''}
     ${hasMyCash() || saleSimple() ? myCashTileHTML() : ''}`;   // b591: the Sales Screen always has My cash
 }
@@ -34571,7 +34573,7 @@ function placePickModal({title, kinds, drawBody, save, saveLabel, dropdowns, sea
   }
   openModal(`${mHead(title)}
     <div class="m-body">
-      <div class="seg ro-tabs" id="ppTabs"${LASTYEAR_ON ? ' style="flex-shrink:0"' : ''}></div>
+      <div class="seg ro-tabs" id="ppTabs" style="flex-shrink:0"></div>
       <div id="ppPick" class="pp-pick"></div>
       <div id="ppBody"></div>
       <div class="err" id="modalErr"></div>
