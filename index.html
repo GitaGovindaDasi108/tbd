@@ -3751,7 +3751,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b612</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b614</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -18279,6 +18279,11 @@ function reconFinishWire(loc){
     if(RCX && RCX.loc===loc && document.querySelector('#modal .rc-steps[data-rcf]')){ reconSnap(loc); const x = RCX; x.go(); return; }
     const counts = reconCounts(); if(counts===null) return;
     reconSnap(loc);
+    if(document.querySelector('#modal .rc-steps[data-rce]')){ RCX = null;   // b614: no books: the money, then the thank-you
+      if(rcHoldFits(loc)){ rcHoldStart(loc, {}, {}); reconSaveAll(loc, {}, true); RD = null;
+        if(RCHOLD && !RCHOLD.length){ RCHOLD = null; $('#modalErr').textContent = 'Nothing was counted to send.'; return; }
+        rcDoneModal(loc, []); return; }
+      reconSaveAll(loc, {}, true); RD = null; rcDoneModal(loc, []); return; }
     if(rcHoldFits(loc)){ rcHoldStart(loc, counts, {}); reconSaveAll(loc, counts, true); RD = null;   // b612: kept for the person in charge
       if(RCHOLD && !RCHOLD.length){ RCHOLD = null; closeModal(); toast('Nothing was counted to send.'); return; }
       const msg = RCHOLD ? rcHoldSend(loc) : ''; closeModal(); toast(msg || 'Reconcile saved'); return; }
@@ -18582,6 +18587,15 @@ function rcFlowFits(loc){
   const ownerOnly = reconIsOwner(loc) && !isAdmin() && STATE.role!=='coordinator' && !STATE.inventoryOnly && !booksToo();
   return !ownerOnly && !reconCountRow(loc) && !!ccFormHTML(loc);
 }
+/* b614 (Gita, 26 Dec 9:06 PM IST: "It's showing me the old protocol for reconciling in live." … "It happened when I added
+   the new event"): a new event has no books, so there was nothing for the transfer pages and the old screen opened. With
+   no books to count or send, Reconcile now opens on the same new Money and Confirm pages (someone who counts only books
+   has nothing to do there and keeps the old screen, which says so). */
+function rcEmptyFits(loc){
+  if(!RCFLOW_ON || !STATE || CUR_LEVEL!=='event' || loc!==CUR_LOC || isWarehouseLoc(loc) || !mayCloseCount() || !reconSeesBooks(loc) || !reconSeesMoney()) return false;
+  const ownerOnly = reconIsOwner(loc) && !isAdmin() && STATE.role!=='coordinator' && !STATE.inventoryOnly && !booksToo();
+  return !ownerOnly && !reconCountRow(loc) && !ccFormHTML(loc);
+}
 function rcDoneModal(loc, what, rb, boxes){
   const o = reconOwner(loc), mine = reconIsOwner(loc);
   if(RCHOLD){ what = [rcHoldSend(loc)]; }   // b612: held for the person in charge; nothing has moved
@@ -18659,7 +18673,8 @@ function rcReviewModal(id){
 function reconModal(loc, mode){
   loc = loc || CUR_LOC;
   if(mode!=='keep' && mode!=='rcflow'){ RCX = null;
-    if(rcFlowFits(loc)){ RD = null; transferStockModal({rc:loc, rcMoney:reconSeesMoney()}); return; } }
+    if(rcFlowFits(loc)){ RD = null; transferStockModal({rc:loc, rcMoney:reconSeesMoney()}); return; }
+    if(rcEmptyFits(loc)){ RCX = {loc, empty:true}; mode = 'rcflow'; } }   // b614: no books here: straight to Money and Confirm
   const rcf = !!(RCX && RCX.loc===loc && (mode==='rcflow' || mode==='keep'));   // b605: Reconcile's Money and Confirm, after its transfer
   // b469: a fresh Reconcile starts from scratch; 'keep' is the same one drawn again.
   if(mode!=='keep'){ RD = null; delete RECON_EXTRA[loc]; Object.keys(RECON_SHOTS).forEach(k=>{ if(k.indexOf(loc + '|')===0) delete RECON_SHOTS[k]; }); }
@@ -18701,9 +18716,9 @@ function reconModal(loc, mode){
   openModal(`
     ${mHead('Reconcile ' + here)}
     <div class="m-body">
-      <div class="rc-dots">${stepNames.map((l,i)=>`<span class="rc-dot${i===0?' on':''}">${i+(rcf ? 3 : 1)}. ${l}</span>`).join('')}</div>
+      <div class="rc-dots">${stepNames.map((l,i)=>`<span class="rc-dot${i===0?' on':''}">${i+(rcf && !RCX.empty ? 3 : 1)}. ${l}</span>`).join('')}</div>
       ${PAGE_OF_ON ? '<div class="pg-of" id="rcPgOf"></div>' : ''}
-      <div class="rc-steps" data-step="0"${rcf ? ' data-rcf="1"' : ''}>${seesBooks ? '' : reconOwnerHTML(loc)}<div class="rc-step" data-s="books"${seesBooks ? '' : ' hidden data-off="1"'}>
+      <div class="rc-steps" data-step="0"${rcf && !RCX.empty ? ' data-rcf="1"' : ''}${rcf && RCX.empty ? ' data-rce="1"' : ''}>${seesBooks ? '' : reconOwnerHTML(loc)}<div class="rc-step" data-s="books"${seesBooks ? '' : ' hidden data-off="1"'}>
       ${seesBooks ? reconOwnerHTML(loc) : ''}
       <div class="cash-sub">Books</div>
       ${(()=>{ const c = reconCountRow(loc); return c ? `<div class="hint">Books counted${isWarehouseLoc(loc)?'':' at close'}${c.by?' by '+esc(c.by):''}${c.dest===loc ? ', kept here' : ' and sent to '+esc(locName(c.dest))}.</div>${RC_EDIT_ON && loc===CUR_LOC && mayCloseCount() && !ownerOnly ? `<div class="cc-acts"><button type="button" class="btn btn-sm btn-ghost" id="rcEdit">✏️ Edit reconciliation</button></div>` : ''}` : ''; })()}
@@ -18753,7 +18768,11 @@ function reconModal(loc, mode){
         return `<div class="rc-flag${f?' on':''}">
         <span class="hint" id="rcFlagTxt">${f ? `🚩 <b>Flagged</b>${f.answeredBy?' by '+esc(f.answeredBy):''}` : 'Something here can\u2019t be resolved? Flag it.'}</span>
         <button class="btn btn-sm ${f?'btn-ghost':'btn-primary'}" id="rcFlag" data-on="${f?'1':''}">${f ? 'Remove flag' : '🚩 Flag'}</button></div>`; })()}
-      ${rcf ? (()=>{ const S = RCX.sum, li = L => L.filter(Boolean).map(t=>`<div class="fr-li">${t}</div>`).join('');
+      ${rcf && RCX.empty ? `<div class="sx-h">Check and Confirm</div>
+          <div class="fr-sec"><div class="fr-h"><span>Books</span></div><div class="fr-li">No books are recorded at ${esc(here)}, so there are none to count or send.</div></div>
+          <div class="cc-acts rc-finish"><button class="btn btn-sm btn-primary" id="rcSave">${rcHoldFits(loc) ? 'Submit for Review' : 'Submit'}</button></div>
+          <div class="hint">Nothing is saved until you press ${rcHoldFits(loc) ? 'Submit for Review' : 'Submit'}.</div>`
+      : rcf ? (()=>{ const S = RCX.sum, li = L => L.filter(Boolean).map(t=>`<div class="fr-li">${t}</div>`).join('');
         /* b605: the Confirm page, as Check and Confirm reads: the books counted and where they go, then Submit. */
         return `<div class="sx-h">Check and Confirm</div>
           <div class="fr-sec"><div class="fr-h"><span>Books</span></div>${li([`<b>${esc(S.route)}</b>`].concat(S.books.map(([n, q])=>`${esc(n)} <b>× ${q}</b>`),
@@ -18782,7 +18801,7 @@ function reconModal(loc, mode){
   $('#rcCancel').addEventListener('click', ()=>{ RD = null; RCX = null; delete RECON_EXTRA[loc];
     Object.keys(RECON_SHOTS).forEach(k=>{ if(k.indexOf(loc + '|')===0) delete RECON_SHOTS[k]; }); closeModal(); });
   $('#rcBack').addEventListener('click', ()=>{ const n = Number(document.querySelector('#modal .rc-steps').dataset.step);
-    if(rcf && n===0){ reconSnap(loc); const x = RCX; RCX = null; x.back(); return; }   // b605: back to the couriers page
+    if(rcf && !RCX.empty && n===0){ reconSnap(loc); const x = RCX; RCX = null; x.back(); return; }   // b605: back to the couriers page
     reconGoStep(n - 1); });
   $('#rcNext').addEventListener('click', ()=>{
     const n = Number(document.querySelector('#modal .rc-steps').dataset.step);
