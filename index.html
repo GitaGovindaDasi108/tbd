@@ -3712,7 +3712,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b603</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b604</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -11933,6 +11933,25 @@ function promCurModal(){
     </div>`);
   $('#pcSave').addEventListener('click', ()=>{ const v = $('#pcSel').value; closeModal(); setPromCur(v); toast(v ? 'Totals now in '+(CUR_LABEL[v]||v)+' on your screen' : 'Totals back to the first currency'); });
 }
+/* b604 (Gita, 26 Dec 2026, practice first): "have the app show how many books were sold at that location the previous
+   year". Typed in New event or Edit Location; shown at the event only, on its Big Books card and in the WhatsApp report. */
+const LASTYEAR_ON = PRACTICE_NEW;
+function lastYearHere(){
+  if(!LASTYEAR_ON || CUR_LEVEL!=='event') return undefined;
+  const e = (STATE.events||[]).find(x=>x.eventId===CUR_LOC);
+  return e && e.lastYear!==undefined ? e.lastYear : undefined;
+}
+/* The box to type it, the same in New event, Edit event and Edit Location. */
+const lastYearWas = ev => ev && ev.lastYear!==undefined ? String(ev.lastYear) : '';
+const lastYearHTML = ev => LASTYEAR_ON ? `<div class="field"><label>Big Books sold last year</label><input id="evLast" type="text" inputmode="numeric" maxlength="6" value="${esc(lastYearWas(ev))}"></div>` : '';
+/* Puts what was typed into meta, only if it changed; false when it is not a whole number. */
+function lastYearRead(ev, meta){
+  const box = $('#evLast'); if(!box) return true;
+  const v = box.value.trim();
+  if(v && !/^\d+$/.test(v)){ $('#modalErr').textContent = 'Big Books sold last year: type a whole number.'; return false; }
+  if(v!==lastYearWas(ev)) meta.lastYear = v;
+  return true;
+}
 function renderTotals(){
   const s=tourSales();          // our tiles never include consignment
   // A gift is still a book that left the shelf, so it counts toward the total —
@@ -11997,9 +12016,11 @@ function renderTotals(){
       ${c.est ? `<div class="tc-est">Estimated: ${c.est}<br>Known: ${c.sold - c.est}</div>` : ''}
       <div class="value">${c.sold}<span class="value-lbl">sold</span>${
         c.pre?`<span class="value-pre">${preNote(c)}</span>`:''}${
+        c.ly!==undefined?`<span class="value-pre">Last year: ${c.ly}</span>`:''}${
         c.est?`<span class="value-est">(${c.est} Estimated)<br>(${c.sold - c.est} Known)</span>`:''}</div>
       <div class="sub">${giftNote(c, true) || '&nbsp;'}</div></div>`;
       const big=cnt('big'), aotm=cnt('aotm'), oth=cnt('other');
+      big.ly = lastYearHere();   // b604
       // Uncategorized sales' books are Big Books sold (b293).
       const unc = s.filter(isUncat), uncN = uncatBooks(unc);
       big.sold += uncN; aotm.sold += uncatBooks(unc, 'aotm');
@@ -25142,6 +25163,8 @@ function buildReport(part, opts){
       shelf().filter(b=>catOfBook(b)===kind && !isPartnerBook(b.id)).map(counted).filter(shown)
         .concat(uncN ? [{b:{name:'Uncategorized sales' + (uncEst ? ' (estimate)' : '')}, c:{sold:uncN, pre:0, gift:0}}] : []),
       CAT_SHORT[kind]); });
+    const ly = combo ? undefined : lastYearHere();   // b604
+    if(ly!==undefined){ line('Last year', ly + ' Big Books Sold'); gap(); }
     // Then consignment, on its own.
     const con = shelf().filter(b=>isPartnerBook(b.id)).map(counted).filter(shown);
     if(con.length){
@@ -27890,7 +27913,7 @@ function placeMetaBind(kind, nameSel, selfId, parent){
 function placeMetaSave(kind, id, meta){
   if(!FIN_ON || !id || !meta) return;
   const p = {action:'placeMetaSet', kind, id};
-  ['from','to','series'].forEach(k=>{ if(meta[k]!==undefined) p[k] = meta[k]; });
+  ['from','to','series','lastYear'].forEach(k=>{ if(meta[k]!==undefined) p[k] = meta[k]; });
   if(Object.keys(p).length <= 3) return;
   return post(p).then(d=>{ PMETA = d.result; PMETA_AT = Date.now(); })
     .catch(e=>toast('The dates were not saved: ' + e.message, true));
@@ -28793,11 +28816,13 @@ function regionSeasonModal(regionId, st){
   };
 }
 function eventModal(edit, after){
+  const lyEv = edit ? (STATE.events||[]).find(x=>x.eventId===edit) : null;   // b604
   openModal(`
     ${mHead(edit?(FIN_ON?'Edit event':'Rename event'):'New event')}
     <div class="m-body">
       <div class="field"><label>Event name</label><input id="evname" type="text" placeholder="e.g. Gurudeva's Welcome" value="${edit?esc(locName(edit)):''}"></div>
       ${placeMetaHTML('events')}
+      ${lastYearHTML(lyEv)}
       ${subRegionsOf(CUR_REGION).length ? `<div class="field"><label>Sub-region</label><select id="evsub">
         <option value="">${esc((currentRegion()||{}).name||'The region')}, general</option>
         ${subRegionsOf(CUR_REGION).map(x=>`<option value="${esc(x.id)}" ${(edit ? subOfEvent(edit) : curSub())===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}
@@ -28817,15 +28842,16 @@ function eventModal(edit, after){
     if(!name){$('#modalErr').textContent='Enter a name.';return;}
     const meta = pm.read();
     if(meta.err){ $('#modalErr').textContent = meta.err; return; }
+    if(!lastYearRead(lyEv, meta)) return;   // b604
     // Which sub-region it is in (b280), saved beside the event.
     const subSel = $('#evsub'), sub = subSel ? subSel.value : null, subReg = CUR_REGION;
     const saveSub = id => { if(sub===null || sub===subOfEvent(id)) return;
       commit({action:'setSubRegions', regionId:subReg, events:{[id]:sub}}, st=>subApply(st, subReg, null, {[id]:sub}), null); };
     if(edit){
       saveSub(edit);
-      if(FIN_ON && locName(edit)===name){ await placeMetaSave('events', edit, meta); closeModal(); toast('Event saved'); return; }
+      if(FIN_ON && locName(edit)===name){ await placeMetaSave('events', edit, meta); if(meta.lastYear!==undefined) await pull(); closeModal(); toast('Event saved'); return; }
       const ok = await commitSync({action:'renameEvent',eventId:edit,name},'Event renamed', ()=>locName(edit)===name);
-      if(ok!==false) placeMetaSave('events', edit, meta);
+      if(ok!==false){ await placeMetaSave('events', edit, meta); if(meta.lastYear!==undefined) pull(); }
       return; }
     // Named here: it appears straight away and saves in the background.
     if(eventsOfRegion(CUR_REGION).some(e=>String(e.name).toLowerCase()===name.toLowerCase())){
@@ -28839,7 +28865,7 @@ function eventModal(edit, after){
     commit({action:'createEvent',eventId,name,regionId:CUR_REGION},
       st=>{ (st.events=st.events||[]).push({eventId,name,regionId:CUR_REGION,closedAt:'',
               createdAt:new Date().toISOString()}); },
-      'Event created', {onDone:()=>placeMetaSave('events', eventId, meta)});
+      'Event created', {onDone:async ()=>{ await placeMetaSave('events', eventId, meta); if(meta.lastYear!==undefined) pull(); }});
     saveSub(eventId);
     goTo('event', eventId);                 // straight to the new event
     if(after) setTimeout(()=>after(eventId), 0);
@@ -34353,7 +34379,7 @@ function placePickModal({title, kinds, drawBody, save, saveLabel, dropdowns, sea
   }
   openModal(`${mHead(title)}
     <div class="m-body">
-      <div class="seg ro-tabs" id="ppTabs"></div>
+      <div class="seg ro-tabs" id="ppTabs"${LASTYEAR_ON ? ' style="flex-shrink:0"' : ''}></div>
       <div id="ppPick" class="pp-pick"></div>
       <div id="ppBody"></div>
       <div class="err" id="modalErr"></div>
@@ -34438,7 +34464,7 @@ function placeEditModal(){
          this is where, if neded, we can re-open things."): a closed place says so here, with Reopen. */
       const shut = kind!=='hq' && !!p.closedAt, NMK = {season:'Season', region:'Region', event:'Event'};
       const reopenRow = shut ? `<div class="warn">${esc(p.name||'')} is closed.${isAdmin() ? ` <button type="button" class="btn btn-ghost btn-sm" id="ppReopen">↺ Reopen ${NMK[kind]}</button>` : ''}</div>` : '';
-      $('#ppBody').innerHTML = reopenRow + `<div class="field"><label>Name</label><input id="ppName" type="text" value="${esc(p.name||'')}"></div>${kind==='hq' ? '' : placeMetaHTML(K[kind])}${ord ? placeOrderHTML(kind, p, st) : ''}${titles ? regTitlesHTML(p, st) : ''}`;
+      $('#ppBody').innerHTML = reopenRow + `<div class="field"><label>Name</label><input id="ppName" type="text" value="${esc(p.name||'')}"></div>${kind==='hq' ? '' : placeMetaHTML(K[kind])}${kind==='event' ? lastYearHTML(p) : ''}${ord ? placeOrderHTML(kind, p, st) : ''}${titles ? regTitlesHTML(p, st) : ''}`;
       drawOrd();
       const ro = $('#ppReopen'); if(ro) ro.onclick = async ()=>{
         if(!await askSure('Reopen ' + (p.name||'') + '? It opens fully again, with the region and season above it.', 'Reopen')) return;
@@ -34456,6 +34482,7 @@ function placeEditModal(){
       if(!name){ $('#modalErr').textContent = 'Give it a name.'; return; }
       const meta = pm ? pm.read() : {};
       if(meta.err){ $('#modalErr').textContent = meta.err; return; }
+      if(kind==='event' && !lastYearRead(p, meta)) return;   // b604
       const here = sn===STATE.activeSeason;
       if(name!==p.name){
         if(kind==='season') commit({action:'saveSeason', seasonId:id, name},
@@ -34472,7 +34499,7 @@ function placeEditModal(){
         commit({action:'editRegion', regionId:id, name, currencies:(p.currencies||['USD']).join(','), books:rtNow, season:sn},
           s2=>{ if(!here && kind!=='hq') return; const r=(s2.regions||[]).find(x=>x.regionId===id); if(r) r.books = rtNow.split(','); }, null);
       }
-      if(FIN_ON && K[kind]) placeMetaSave(K[kind], id, meta);
+      if(FIN_ON && K[kind]){ const saved = placeMetaSave(K[kind], id, meta); if(meta.lastYear!==undefined && saved) saved.then(()=>pull()); }   // saved or refused, the page then takes the server's own
       const ids = ord ? ord.map(x=>x.id) : null;
       if(ids && ordKind===kind && ids.join(',')!==ordWas){
         const k = kind, sortIn = s2=>{
@@ -34485,6 +34512,12 @@ function placeEditModal(){
         else commit({action:'reorder', kind:k, ids, season:sn}, s2=>{ if(here) sortIn(s2); }, null);
       }
       closeModal(); toast('Saved');
+      // The new number shows at once, never the old one for a moment (b604).
+      if(meta.lastYear!==undefined){
+        [BASE, STATE, st].forEach(s2=>{ const e = s2 && (s2.events||[]).find(x=>x.eventId===id); if(!e) return;
+          if(meta.lastYear==='') delete e.lastYear; else e.lastYear = Number(meta.lastYear); });
+        renderTotals();
+      }
     }});
 }
 
