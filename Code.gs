@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b598';
+var SERVER_BUILD = 'b599';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1374,6 +1374,7 @@ function handle(e) {
       if (params.subRegion !== undefined && SALE_SUB_KEY_[action]) tagSaleSub_(action, params);
       cacheClear_();                       // data changed; drop the stale copy
       reconSettle_(action);                // b595: a corrected sale settles its extra
+      reconSince_(action);                 // b599: paid or handed over after the count
       capCheck_(action, params);           // b569: never more copies than were entered
       activityRecord_(action, params, result, who);   // before the movements are flushed
       // Deliberately NOT returning the state. The page already applied this
@@ -1593,7 +1594,7 @@ function scopedStateBuild_(who) {
     if (who.logistics) full.logistics = true;   // b470: a Regional Inventory Lead, Logistics' view in its season
     full.soldCounts = soldCounts_(full.sales);
     full.sales = []; full.cash = []; full.change = []; full.costs = []; full.handovers = [];
-    if (full.recon) full.recon = full.recon.filter(function (r) { return r.kind !== 'pay'; });
+    if (full.recon) full.recon = full.recon.filter(function (r) { return r.kind !== 'pay' && r.kind !== 'got'; });
   }
   return full;
 }
@@ -1872,7 +1873,7 @@ function logisticsStateJson_() {
   full.inventoryOnly = true; full.logistics = true; full.hideMoney = true; full.hideBank = true;
   full.soldCounts = soldCounts_(full.sales);
   full.sales = []; full.cash = []; full.change = []; full.costs = []; full.handovers = []; full.instPlans = [];
-  if (full.recon) full.recon = full.recon.filter(function (r) { return r.kind !== 'pay'; });
+  if (full.recon) full.recon = full.recon.filter(function (r) { return r.kind !== 'pay' && r.kind !== 'got'; });
   if (full.everywhere) { full.everywhere.sales = []; full.everywhere.costs = []; }
   var out = JSON.stringify(full);
   try { cachePut_(out, rev + '_logistics'); } catch (e) {}
@@ -1961,7 +1962,7 @@ function stateJson_() {
   if (dbHas_('_mismatches')) st.mismatches = mismatchesAll_();
   var printed = Object.keys(printedBooks_());   // b569: titles whose every copy was entered with a printing cost
   if (printed.length) st.printed = printed;
-  if (dbHas_('_recon')) { st.recon = reconAll_(); if (st.recon.some(function (r) { return r.note; })) st.reconNotes = true; }
+  if (dbHas_('_recon')) { st.recon = reconAll_(); var gone = reconGone_(st.recon); st.recon.forEach(function (r) { if (gone[r.id]) r.gone = gone[r.id]; }); if (st.recon.some(function (r) { return r.note; })) st.reconNotes = true; }
   // Events' own prices (b225), only once any is set.
   var evp = eventPricesForState_();
   if (evp) st.eventPrices = evp;
@@ -2656,7 +2657,9 @@ function reconSettle_(action) {
   rows.reverse().forEach(function (r) {   // the newest count of a title first, and only that one
     var k = invKey_(r.location, r.bookId); if (seen[k]) return; seen[k] = 1;
     var at = function (list) { return list.reduce(function (n, i) { return String(i.location) === r.location && String(i.bookId) === r.bookId ? n + (Number(i.qty) || 0) : n; }, 0); };
-    var out = function (list) { return list.filter(function (s) { return String(s.bookId) === r.bookId && restoreLocOf_(s) === r.location; }).length; };
+    // b599: a sale made after the count cannot be the extra one the count found, so taking it back settles nothing.
+    var at0 = RSINCE_ON_ ? bcTime_(r.ts) : 0, pre = at0 ? reconBefore_(r.location) : null;
+    var out = function (list) { return list.filter(function (s) { return String(s.bookId) === r.bookId && restoreLocOf_(s) === r.location && !(at0 && bcTime_(s.ts) > at0 && !pre[String(s.saleId)]); }).length; };
     var q0 = at(invWas), up = at(invNow) - q0, back = soldWas ? out(soldWas) - out(soldNow) : 0, n = 0;
     if (back > 0) n = Math.min(back, up);
     else if (back < 0) n = again ? Math.max(back, up, Number(r.cur) - r.expected) : 0;   // ↷: the sale is there again
@@ -2667,6 +2670,91 @@ function reconSettle_(action) {
     dbUpdate_('_recon', { id: r.id }, { expected: r.expected + n, status: done ? 'done' : 'open', answer: done ? 'Corrected' : '',
       answeredBy: done ? _cashBy : '', answeredAt: done ? new Date() : '' });
   });
+}
+/* ---- Sales after a reconcile (b599, practice first) ----
+   Gita, 26 Dec 2026, 10:07 AM IST: "We need to make sales done after reconcilkiation a seamless experience." and, of the
+   plan, "I like it, build it and put it in practice". A count is a snapshot: what it found stays as it was, and what came
+   after it is kept apart (worked out from each sale's own time, so an ordinary sale writes nothing more). Only what a
+   sale's time cannot tell gets a small _recon row:
+     before  sales logged after the count that were made before it (answer = their ids), ticked by whoever reconciles
+     after   sales the person counting had not seen yet when they saved (answer = ids, ts = that count's)
+     got     money received after the count on a sale from before it (ptype, cur, counted, answer = the sale)
+     out     a pre-order from before the count handed over after it (bookId, answer = the sale) */
+var RSINCE_ON_ = false;
+function setReconSince_(v) { RSINCE_ON_ = !!v; }
+function reconIds_(r) { return String(r.answer || '').split(',').filter(Boolean); }
+function reconBefore_(loc) {
+  var out = {};
+  reconAll_().forEach(function (r) { if (r.kind === 'before' && r.location === loc) reconIds_(r).forEach(function (id) { out[id] = 1; }); });
+  return out;
+}
+function reconExtraRow_(o) {
+  return Object.assign({ id: reconId_(), ts: new Date(), location: '', kind: '', bookId: '', ptype: '', cur: '', expected: 0, counted: 0, status: 'done',
+    by: _cashBy, byId: _meEmail, answer: '', answeredBy: '', answeredAt: '', note: '', dest: '', files: '' }, o);
+}
+/* Copies gone from the shelf since a count that came up short: {row id: {sold, moved}}. */
+function reconGone_(rows) {
+  var open = rows.filter(function (r) { return r.kind === 'book' && r.status !== 'done' && r.counted < r.expected && r.dest === r.location; }), out = {};
+  if (!RSINCE_ON_ || !open.length) return out;
+  var sales = objectsOf_('_sales'), moves = dbHas_('_stockmoves') ? objectsOf_('_stockmoves') : [], when = {};
+  sales.forEach(function (s) { when[String(s.saleId)] = bcTime_(s.ts); });
+  open.forEach(function (r) {
+    var t = bcTime_(r.ts), pre = {}, sold = 0, moved = 0;
+    rows.forEach(function (x) {
+      if (x.location !== r.location) return;
+      if (x.kind === 'before') reconIds_(x).forEach(function (id) { pre[id] = 1; });
+      if (x.kind === 'out' && x.bookId === r.bookId && bcTime_(x.ts) > t && when[x.answer] && when[x.answer] <= t) moved++;
+    });
+    sales.forEach(function (s) { if (String(s.bookId) === r.bookId && when[String(s.saleId)] > t && !pre[String(s.saleId)] && restoreLocOf_(s) === r.location) sold++; });
+    moves.forEach(function (m) {
+      if (String(m.bookId) !== r.bookId || !String(m.fromLoc || '') || !(bcTime_(m.ts) > t)) return;
+      if (String(m.fromLoc) === r.location) moved += Number(m.qty) || 0;
+      else if (String(m.toLoc) === r.location) moved -= Number(m.qty) || 0;
+    });
+    out[r.id] = { sold: sold, moved: moved };
+  });
+  return out;
+}
+/* A payment collected, or a pre-order handed over, where a count was already made. */
+function reconSince_(action) {
+  if (!RSINCE_ON_ || !/^(markPaid|markBundlePaid|instPay|settle|deliver|markDelivered|fulfilRemote)/.test(action)) return;
+  var b = STORE_.before && STORE_.before('_sales');
+  if (!b || !dbHas_('_recon')) return;
+  var paidAt = {}, short = {};
+  reconAll_().forEach(function (r) {
+    if (r.kind === 'pay') paidAt[r.location] = 1;
+    if (r.kind === 'book' && r.status !== 'done' && r.counted < r.expected && r.dest === r.location) short[invKey_(r.location, r.bookId)] = 1;
+  });
+  var was = {}, add = [];
+  b.rows.forEach(function (a) { var o = {}; b.cols.forEach(function (h, i) { o[h] = a[i]; }); was[String(o.saleId)] = o; });
+  var got = function (s) { var m = {}; if (!pendingFlag_(s)) eachLeg_(s, function (l) { if (l.type !== 'Gift') { var k = l.type + '|' + l.cur.toUpperCase(); m[k] = (m[k] || 0) + l.amt; } }); return m; };
+  objectsOf_('_sales').forEach(function (s) {
+    var o = was[String(s.saleId)]; if (!o) return;
+    if (paidAt[String(s.location)]) {
+      var g0 = got(o), g1 = got(s);
+      Object.keys(g1).forEach(function (k) { var d = round2_(g1[k] - (g0[k] || 0)); if (!(d > 0.004)) return;
+        add.push(reconExtraRow_({ location: String(s.location), kind: 'got', ptype: k.split('|')[0], cur: k.split('|')[1], counted: d, answer: String(s.saleId) })); });
+    }
+    var shelf = restoreLocOf_(s);
+    if (shelf && !restoreLocOf_(o) && short[invKey_(shelf, String(s.bookId))])
+      add.push(reconExtraRow_({ location: shelf, kind: 'out', bookId: String(s.bookId), counted: 1, answer: String(s.saleId) }));
+  });
+  if (add.length) { reconEnsure_(); dbInsert_('_recon', add); }
+}
+/* p.before = sale ids, p.on = made before the count (or not after all). One row per place, dropped when empty. */
+function doReconBefore_(p, loc) {
+  var here = {}; objectsOf_('_sales').forEach(function (s) { here[String(s.saleId)] = String(s.location) === loc || restoreLocOf_(s) === loc; });
+  var ids = (p.before || []).map(String).filter(function (id) { return here[id]; });
+  if (!ids.length) throw new Error('That sale is no longer in the log here.');
+  reconEnsure_();
+  var row = reconAll_().filter(function (r) { return r.kind === 'before' && r.location === loc; })[0], set = {};
+  (row ? reconIds_(row) : []).forEach(function (id) { if (here[id]) set[id] = 1; });
+  ids.forEach(function (id) { if (p.on === false) delete set[id]; else set[id] = 1; });
+  var list = Object.keys(set).join(',');
+  if (!list) { if (row) dbDelete_('_recon', { id: row.id }); }
+  else if (row) { if (list !== row.answer) dbUpdate_('_recon', { id: row.id }, { answer: list }); }
+  else dbInsert_('_recon', [reconExtraRow_({ location: loc, kind: 'before', answer: list })]);
+  markDirtyRegions_([regionOfLoc_(loc)]);
 }
 function reconExtraMay_(who, loc) {
   if (!who || who.inventory) return false;
@@ -2713,12 +2801,20 @@ function doReconPay(p) {
   }).filter(function (it) { return it.ptype && it.cur; });
   if (!items.length) throw new Error('Enter at least one amount.');
   reconEnsure_();
+  // b599: p.part = only these methods are counted again; the other open ones stay as they are.
+  var mine = {}, now = new Date(); if (p.part) items.forEach(function (it) { mine[it.ptype + '|' + it.cur] = 1; });
   objectsOf_('_recon').forEach(function (r) {
-    if (String(r.location) === loc && String(r.kind) === 'pay' && String(r.status) !== 'done') dbDelete_('_recon', { id: String(r.id) });
+    if (String(r.location) === loc && String(r.kind) === 'pay' && String(r.status) !== 'done' && (!p.part || mine[r.ptype + '|' + r.cur])) dbDelete_('_recon', { id: String(r.id) });
   });
+  /* b599: sales another person made here that this count had not seen yet (p.known = those it had, since p.since). */
+  if (p.known && bcTime_(p.since)) {
+    var known = {}; p.known.forEach(function (id) { known[String(id)] = 1; });
+    var unseen = objectsOf_('_sales').filter(function (s) { return String(s.location) === loc && bcTime_(s.ts) > bcTime_(p.since) && !known[String(s.saleId)]; });
+    if (unseen.length) dbInsert_('_recon', [reconExtraRow_({ ts: now, location: loc, kind: 'after', answer: unseen.map(function (s) { return String(s.saleId); }).join(',') })]);
+  }
   dbInsert_('_recon', items.map(function (it) {
     var same = Math.abs(it.counted - it.expected) < 0.005;
-    return { id: reconId_(it.id), ts: new Date(), location: loc, kind: 'pay', bookId: '', ptype: it.ptype, cur: it.cur,
+    return { id: reconId_(it.id), ts: now, location: loc, kind: 'pay', bookId: '', ptype: it.ptype, cur: it.cur,
              expected: it.expected, counted: it.counted, status: same ? 'done' : 'open', by: _cashBy, byId: _meEmail,
              answer: same ? 'Matched' : '', answeredBy: same ? _cashBy : '', answeredAt: same ? new Date() : '', note: '', dest: '', files: it.files };
   }));
@@ -2745,6 +2841,7 @@ function doReconFileDel(p) {
 function doReconNote(p) {
   var loc = String(p.location || '');
   if (!reconPlaceOk_(loc)) throw new Error('Reconcile notes are for an event or a region.');
+  if (p.before) return doReconBefore_(p, loc);   // b599
   /* The event's one Flag (b367, Gita: "When something can't be resolved, there
      should be a flag button, and that flag will (when we create the comms
      system) be sent to someone specific"): kept on this same row, so a flag
@@ -6348,11 +6445,12 @@ function readState() {
       });
       /* Reconcile is informational (b367): only books still short at the event
          (their phantom stock) and a raised Flag keep a place open. */
-      var rInv = null;
-      reconAll_().forEach(function (r) {
+      var rInv = null, rAll = reconAll_(), rGone = reconGone_(rAll);   // b599: less what was sold or sent since
+      rAll.forEach(function (r) {
+        var g = rGone[r.id];
         var keep = (r.kind === 'note' && r.answer === 'flagged') ||
           (r.kind === 'book' && r.status !== 'done' && r.counted < r.expected &&
-           getQty_(rInv || (rInv = loadInvMap_()), r.location, r.bookId) > (r.dest === r.location ? Number(r.counted) || 0 : 0));
+           getQty_(rInv || (rInv = loadInvMap_()), r.location, r.bookId) > (r.dest === r.location ? (Number(r.counted) || 0) - (g ? g.sold + g.moved : 0) : 0));
         if (!keep) return;
         var o = out[r.location] || (out[r.location] = { owed: 0, undelivered: 0 });
         o.recon = (o.recon || 0) + 1;
@@ -13060,7 +13158,7 @@ function describe_(action, p, result, moves, who) {
     case 'reconOwner': d = { text: (p.email ? 'Put ' + String(p.name || p.email) + ' in charge of reconciling ' : 'Cleared who reconciles ') + locLabel_(p.location) }; break;
     case 'handoverSort': d = { text: (p.sorted === false ? 'Reopened' : 'Marked sorted') + ' a cash handover that did not match' }; break;
     case 'reconFileDel': d = { text: 'Deleted a screenshot from the money count at ' + locLabel_(p.location) }; break;
-    case 'reconNote': d = { text: p.flag !== undefined ? (p.flag ? 'Flagged the reconciliation at ' : 'Removed the reconciliation flag at ') + locLabel_(p.location)
+    case 'reconNote': d = { text: p.before ? (p.on === false ? 'Marked a sale as made after the count at ' : 'Marked a sale as made before the count at ') + locLabel_(p.location) : p.flag !== undefined ? (p.flag ? 'Flagged the reconciliation at ' : 'Removed the reconciliation flag at ') + locLabel_(p.location)
                   : 'Changed the Reconcile notes at ' + locLabel_(p.location) }; break;
     case 'reconExtraDel': if (result === 'done' && !p.saleId) { d = { text: 'No extra sale found at ' + locLabel_(p.location) + ', the counted books stay' }; break; }
       d = { text: 'Deleted an extra sale at ' + locLabel_(p.location) + ' (no book put back on the shelf)' }; break;
