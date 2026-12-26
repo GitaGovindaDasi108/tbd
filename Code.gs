@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b591';
+var SERVER_BUILD = 'b592';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -13449,9 +13449,40 @@ function activityList_(who, seasonId, only) {
         (addedBookId_(r) ? 'book' : ''),
       // b431: the shipment it undoes, so the app can drop that shipment's pending cost too.
       undoShip: (function () { try { var u = JSON.parse(String(r.undo || '')) || {}; return u.type === 'ship' ? String(u.shipId || '') : ''; } catch (e) { return ''; } })(),
-      undoBook: addedBookId_(r) });
+      undoBook: addedBookId_(r),
+      tgt: actTarget_(r) });
   });
   return out.reverse().slice(0, 1500);
+}
+/* b592 (Gita, 26 Dec: "Edit should be for everythign in acitivy log"): the record an entry changed, so ✏️ Edit can open
+   the screen where that record is edited. Read from what the change itself kept (its undo, then its journal); a record
+   the change deleted is not offered (Delete puts it back). Nothing is written. */
+var ACT_TGT_T_ = ['_sales', '_shipments', '_expenses', '_holders', '_events', '_regions', '_custombooks', '_seasons', '_cash',
+  '_handovers', '_support', '_buildnotes', '_labels', '_recon', '_prices'];
+function actTarget_(r) {
+  var u = null; try { u = JSON.parse(String(r.undo || '')); } catch (e) { u = null; }
+  if (u) {
+    if (u.type === 'exp' && u.id && u.op !== 'delete' && u.op !== 'convSet') return { t: '_expenses', k: String(u.id) };
+    if (u.type === 'cost' && u.id) return { t: '_expenses', k: String(u.id) };
+    if (u.type === 'ship' && u.shipId) return { t: '_shipments', k: String(u.shipId) };
+    if (u.type === 'holder' && u.holderId) return { t: '_holders', k: String(u.holderId) };
+    if (u.type === 'event' && u.eventId) return { t: '_events', k: String(u.eventId) };
+    if (u.type === 'regionBooks' && u.regionId) return { t: '_regions', k: String(u.regionId) };
+    if (u.type === 'cash') return { t: '_cash', k: String((u.ids || [])[0] || '') };
+    if (u.type === 'label' && u.key) return { t: '_labels', k: String(u.key) };
+  }
+  if (addedBookId_(r)) return { t: '_custombooks', k: String(addedBookId_(r)) };
+  var J = jrnOf_(r) || [];
+  for (var i = 0; i < ACT_TGT_T_.length; i++) {
+    var t = ACT_TGT_T_[i];
+    for (var j = 0; j < J.length; j++) {
+      var c = J[j];
+      if (c && c.t === t && c.a) return { t: t, k: String(c.k || '').split('\u0001')[0].split('\u0002')[0] };
+    }
+  }
+  if (J.some(function (c) { return c && (/^@(person|grant|request)$/.test(String(c.t)) || (c.t === '_props' && String(c.k) === 'permPeople')); })) return { t: '@people', k: '' };
+  if (J.some(function (c) { return c && c.t === '_meta' && /^bookOrder:/.test(String(c.k)); })) return { t: '@bookorder', k: '' };
+  return null;
 }
 
 /* What an entry's sentence leaves out, read from what the change itself kept (b573; Gita, 24 Dec: "I need for the activity
@@ -14757,6 +14788,7 @@ function buildNotesAll_() {
    notes it built. When that build reaches the practice server (on merge), those notes move to Built by themselves, once:
    one row each, and only a note still under To Build (one put back by hand stays put; a build is done only once). */
 var BUILT_BY_CLAUDE_ = {
+  b592: [],   // Gita in thread, 26 Dec: "Edit should be for everythign in acitivy log"
   b591: ['bnmy3cds75q84j'],   // live: Sales Screen has My cash and only your own sales
   b590: ['bnmy38d9v1g6z5', 'bnmy3c1haxkurk', 'bnmy3c819o996v'],   // live: sort with no Done; reconcile QRs together; Activity Log by place + Edit
   b588: ['bnmy37m8lsup75'],   // live #10, in-house payment accounts
