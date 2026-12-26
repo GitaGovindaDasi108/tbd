@@ -717,8 +717,11 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
       const v = String(p.lastYear === null ? '' : p.lastYear).trim();
       if (v && !/^\d{1,6}$/.test(v)) throw new Error('Big Books sold last year: type a whole number.');
       const all = app.lastYearAll_(), was = all[id];
-      if (v ? was !== Number(v) : was !== undefined) {
-        if (v) all[id] = Number(v); else delete all[id];
+      // Emptied where the list from the sheets has a number: kept as '', so it stays empty (b605).
+      const listed = app.lastYearListed_(app.lastYearList_(), app.objectsOf_('_regions'), app.objectsOf_('_events').find(e => String(e.eventId) === id) || {});
+      const next = v ? Number(v) : listed !== undefined ? '' : undefined;
+      if (was !== next) {
+        if (next === undefined) delete all[id]; else all[id] = next;
         setP('lastYear', JSON.stringify(all));
         actLog(w, {}, 'placeMetaSet', v ? 'Set last year’s Big Books at ' + pl.name + ' to ' + Number(v) : 'Took away last year’s Big Books at ' + pl.name, null);
       }
@@ -1018,7 +1021,13 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
   function list(w, p) {
     fresh();
     const all = p.scope === 'all' && isFin(w);
-    return shipWords(rows().filter(r => all || ownList(w, r)).map(shown)).sort((a, b) => String(b.ts).localeCompare(String(a.ts)));
+    /* b607 (Gita, 26 Dec: Activity Log ✏ Edit "is very slow"): Edit asks only for the costs tied to what it opens
+       (link: {src} and/or {sh}), not the whole list worked through and sent. */
+    const lk = p.link && typeof p.link === 'object' ? p.link : null;
+    const tied = r => { const L = r.bookLink || {}; return (lk.src && String(L.src || '') === String(lk.src)) || (lk.sh && String(L.sh || '') === String(lk.sh)); };
+    let out = rows().filter(r => all || ownList(w, r)).map(shown);
+    if (lk) out = out.filter(tied);
+    return shipWords(out).sort((a, b) => String(b.ts).localeCompare(String(a.ts)));
   }
   /* b442 (Gita, 17 Dec 12:49 IST: "Finance should also update its descriptions to match new region names
      when they are updated (when the app creates the description)"): a transfer's shipping cost, which the

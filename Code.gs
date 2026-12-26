@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b604';
+var SERVER_BUILD = 'b606';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1065,6 +1065,7 @@ function handle(e) {
     _cashBy = '';                        // nor who was asking
     _meEmail = trustedWho ? String(trustedWho.email || '') : '';
     _meGrant = trustedWho ? String(trustedWho.grant || '') : '';
+    _qrShort = !!params.qp;              // b606: the page knows the QR pictures by their short names
     _meNotes = trustedWho ? !!trustedWho.owner : !params.k;
     _meElEvents = (trustedWho && trustedWho.elEvents) || [];
 
@@ -1128,6 +1129,16 @@ function handle(e) {
       if (who.role !== 'admin') throw new Error('Managing payment codes is for Universal.');
       return raw(JSON.stringify({ ok: true, result: objectsOf_('_qr').filter(function (q) { return q && q.id && q.src; }).map(function (q) {
         return { id: String(q.id), scope: String(q.scope || ''), label: String(q.label || ''), caption: String(q.caption || ''), src: String(q.src || ''), sort: Number(q.sort) || 0 }; }) }));
+    }
+    /* b606: the QR pictures named in this person's own copy of the page, asked for once and then kept on the phone. */
+    if (action === 'qrPics') {
+      var qrMine = {}, qrAsk = (params.refs || []).map(String), qrOut = {};
+      (JSON.parse(whoStateJson_(who)).qr || []).forEach(function (q) { qrMine[q.src] = 1; });
+      objectsOf_('_qr').forEach(function (q) {
+        var ref = q && q.src ? qrRef_(q.src) : '';
+        if (qrMine[ref] && qrAsk.indexOf(ref) >= 0) qrOut[ref] = String(q.src);
+      });
+      return raw(JSON.stringify({ ok: true, result: qrOut }));
     }
     // Every pre-order still waiting, in any season — to take one on for another region.
     if (action === 'openPreorders') {
@@ -1392,7 +1403,7 @@ function handle(e) {
       var rev = bumpRev_();
       var body = '';
       if (params.wantState) {
-        body = ',"state":' + reconForMe_(whoStateJson_(whoAll));
+        body = ',"state":' + qrFull_(reconForMe_(whoStateJson_(whoAll)));
       }
       var reply = '{"ok":true,"rev":' + rev +
                   (result === undefined ? '' : ',"result":' + JSON.stringify(result)) +
@@ -1886,7 +1897,7 @@ function consistentStateReply_(who) {
   try { lock.waitLock(20000); held = true; } catch (e) { /* fall through, safely */ }
   try {
     var rev = getRev_();
-    var body = reconForMe_(whoStateJson_(who));
+    var body = qrFull_(reconForMe_(whoStateJson_(who)));
     // The running version, stamped on the reply itself — never read from a saved copy.
     return '{"ok":true,"rev":' + rev + ',"build":"' + SERVER_BUILD + '","state":' + body + '}';
   } finally {
@@ -2388,12 +2399,49 @@ function closeDrafts_() {
   return out;
 }
 
+/* b605 (Gita, live Build Note, 26 Dec: "An event shouldn't be considered closed until the persons handling cash marks it
+   as Given to the global coordinator."): an event's cash counts as given once none is left at the event, and whatever
+   left it went to Rasika (the BANK account), or was passed on in full by the place it went to first (one step: an event
+   that sent its cash to the regional warehouse closes once the warehouse has nothing left in that currency).
+   Returns the cash not yet given, per currency ({} when all of it is). Reads only the cash and sales already loaded. */
+function eventCashNotGiven_(id) {
+  id = String(id || ''); var cash = objectsOf_('_cash'), via = {}, bal = {};
+  cash.forEach(function (c) {
+    if (c && String(c.kind) === 'MOVE' && String(c.fromAcct) === id && String(c.toAcct) !== 'BANK' && String(c.toAcct) !== id) via[String(c.toAcct)] = 1;
+  });
+  var mine = function (a) { return a === id || via[a]; };
+  var add = function (a, cur, n) { if (!mine(a) || !cur) return; (bal[a] = bal[a] || {})[cur] = (bal[a][cur] || 0) + n; };
+  // One pass each over sales and cash: the same sums as cashBalance_, for the event and where its cash went.
+  objectsOf_('_sales').forEach(function (x) {
+    var a = String(x.location || '');
+    if (a === 'BANK' || !mine(a) || !received_(x)) return;
+    eachLeg_(x, function (leg) { if (leg.type === 'Cash') add(a, leg.cur, Number(leg.amt) || 0); });
+  });
+  cash.forEach(function (c) {
+    if (!c) return; var amt = Number(c.amt) || 0, cur = String(c.cur || '');
+    if (String(c.kind) === 'MOVE') { add(String(c.fromAcct), cur, -amt); add(String(c.toAcct), cur, amt); }
+    else add(String(c.toAcct), cur, amt);
+  });
+  var out = {};
+  Object.keys(bal).forEach(function (a) {
+    Object.keys(bal[a]).forEach(function (cur) { var b = round2_(bal[a][cur]); if (b > 0.005) out[cur] = round2_((out[cur] || 0) + b); });
+  });
+  return out;
+}
+function eventCashNotGivenText_(id) {
+  var o = eventCashNotGiven_(id), ks = Object.keys(o);
+  return ks.length ? ks.map(function (c) { return c + ' ' + o[c]; }).join(', ') : '';
+}
 function doCloseLocation(p) {
   var kind = String(p.kind || 'event');
   var id = String(p.id || '');
   if (kind === 'region' && id === HQ_REGION) throw new Error('Global Level is never closed.');
   var locs = (kind === 'event') ? [id] : locsInRegion_(id);
   if (!locs.length) throw new Error('Nothing to close.');
+  if (kind === 'event') {   // b605: not closed until its cash is given to Rasika
+    var ng = eventCashNotGivenText_(id);
+    if (ng) throw new Error('This event\'s cash has not been given to Rasika yet (' + ng + '). In Track Cash, move it to Rasika first.');
+  }
   propDel_(CLOSE_DRAFT_PREFIX + kind + ':' + id);   // done with it
 
   var counts = p.counts || {};
@@ -6253,8 +6301,46 @@ function getSeasonName_() {
 var LASTYEAR_ON_ = false;
 function setLastYearOn_(on) { LASTYEAR_ON_ = !!on; }
 function lastYearAll_() { try { return JSON.parse(propGet_('lastYear') || '{}') || {}; } catch (e) { return {}; } }
+/* b605 (Gita, 26 Dec 2026: "I want you to fill it out. I don't want to enter things by hand."; practice first): the list from
+   last winter's sheets, kept in one setting, `lastYearList` ({ season: id, at: { 'region|event': number } }), and sent by
+   Claude with the read-only key (core.js), because this repository is public and the numbers are not. An event of that
+   season takes its number by its region's and its own name, so one made later has it at once and nothing is written.
+   What a person typed wins; an emptied box is kept as '' so the list does not fill it again. */
+function lastYearKey_(region, name) {
+  var n = function (x) { return String(x || '').toLowerCase().replace(/[^a-z0-9\u00c0-\uffff]+/g, ''); };
+  return n(region) + '|' + n(name);
+}
+function lastYearList_() { try { return JSON.parse(propGet_('lastYearList') || '{}') || {}; } catch (e) { return {}; } }
+function lastYearListed_(L, regions, e) {
+  if (!L.at) return undefined;
+  var r = regions.filter(function (x) { return String(x.regionId) === String(e.regionId) && String(x.seasonId) === L.season; })[0];
+  return r ? L.at[lastYearKey_(r.name, e.name)] : undefined;
+}
+/* The number an event shows: typed, else listed; undefined when neither. */
+function lastYearOf_(ly, L, regions, e) {
+  var own = ly[e.eventId];
+  if (own !== undefined) return own === '' ? undefined : Number(own) || 0;
+  return lastYearListed_(L, regions, e);
+}
+/* list: [{ region, event, sold }]. Replaces the whole list; an empty one takes it away. Only when it differs is it written. */
+function lastYearListSet_(season, list) {
+  if (!objectsOf_('_seasons').some(function (s) { return String(s.seasonId) === String(season); })) throw new Error('No such season.');
+  if (!Array.isArray(list) || list.length > 500) throw new Error('A list of up to 500 events, please.');
+  var at = {};
+  list.forEach(function (x) {
+    var k = lastYearKey_(x && x.region, x && x.event);
+    if (/^\||\|$/.test(k) || !/^\d{1,6}$/.test(String(x.sold))) throw new Error('Each needs a region, an event and a whole number.');
+    if (at[k] !== undefined) throw new Error('Listed twice: ' + String(x.region) + ', ' + String(x.event));
+    at[k] = Number(x.sold);
+  });
+  var n = Object.keys(at).length, v = n ? JSON.stringify({ season: String(season), at: at }) : '{}', changed = v !== (propGet_('lastYearList') || '{}');
+  if (changed) propSet_('lastYearList', v);
+  var ly = lastYearAll_(), L = lastYearList_(), regions = objectsOf_('_regions');
+  return { listed: n, changed: changed, shown: objectsOf_('_events').filter(function (e) { return lastYearOf_(ly, L, regions, e) !== undefined; })
+    .map(function (e) { return { eventId: String(e.eventId), name: String(e.name), lastYear: lastYearOf_(ly, L, regions, e) }; }) };
+}
 function eventsOrdered_() {
-  var ly = LASTYEAR_ON_ ? lastYearAll_() : {};
+  var ly = LASTYEAR_ON_ ? lastYearAll_() : {}, L = LASTYEAR_ON_ ? lastYearList_() : {}, lyRegs = L.at ? objectsOf_('_regions') : [];
   return closedLast_(objectsOf_('_events').map(function (e, i) {
     var t = e.createdAt instanceof Date ? e.createdAt.getTime() : Number(new Date(e.createdAt));
     return { eventId: String(e.eventId), name: String(e.name), createdAt: e.createdAt,
@@ -6280,7 +6366,7 @@ function eventsOrdered_() {
     var o = { eventId: e.eventId, name: e.name, createdAt: e.createdAt,
               payTypes: e.payTypes || [], hidden: e.hidden || '',
               regionId: e.regionId, closedAt: e.closedAt, sort: e.sort, rates: e.rates || null };
-    if (ly[e.eventId] !== undefined) o.lastYear = Number(ly[e.eventId]) || 0;   // b604
+    var n = lastYearOf_(ly, L, lyRegs, e); if (n !== undefined) o.lastYear = n;   // b604
     return o;
   }));
 }
@@ -6344,7 +6430,7 @@ function readState() {
     qr: objectsOf_('_qr').filter(function (q) { return q && q.id && q.src; })
       .map(function (q) {
         return { id: String(q.id), scope: String(q.scope || ''), label: String(q.label || ''),
-                 caption: String(q.caption || ''), src: String(q.src || ''), sort: Number(q.sort) || 0 };
+                 caption: String(q.caption || ''), src: qrRef_(q.src), sort: Number(q.sort) || 0 };   // b606
       }).sort(function (a, b) { return a.sort - b.sort; }),
     qrOrder: qrOrderAll_(),
     openStock: openStockAll_(),
@@ -7290,7 +7376,7 @@ function isRegionBank_(acct) { return String(acct).indexOf('BANK_') === 0; }
 function regionOfBank_(acct) { return String(acct).slice(5); }
 
 function bankLabel_(acct) {
-  if (String(acct) === 'BANK') return 'Global bank';
+  if (String(acct) === 'BANK') return 'Rasika';   // b605 (Gita: "change Global Coordinator in the app to Rasika")
   if (isRegionBank_(acct)) {
     var r = regionById_(regionOfBank_(acct));
     var nm = r ? String(r.bankName || '').trim() : '';
@@ -10765,8 +10851,43 @@ function bookIndex_() {
 /* Payment QR codes. Scope 'SEASON' means every region can show it; a regionId
    scopes it to that region alone. Images are stored as data URLs so there is no
    second place for files to live (and nothing to break when a link rots). */
+/* b606 (Gita, 26 Dec 2026, "Yes to both"): the pictures no longer travel with every refresh (4.4 MB each time anyone
+   saved). The page is sent a short name for each, made from the picture itself, and asks for a picture only when it does
+   not have it yet (qrPics). The same picture always has the same name; a changed one has a new name. index.html's
+   qrRefOf makes the same names. */
+var QR_REF_MIN = 2000;                    // a tiny picture is sent as it is
+var _qrRefMemo = new Map(), _qrShort = false;
+function qrRef_(src) {
+  src = String(src || '');
+  if (src.length <= QR_REF_MIN || src.slice(0, 5) !== 'data:') return src;
+  if (_qrRefMemo.has(src)) return _qrRefMemo.get(src);
+  var a = 2166136261, b = 5381;
+  for (var i = 0; i < src.length; i++) { var c = src.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b, 33) + c | 0; }
+  if (_qrRefMemo.size >= 20) _qrRefMemo.clear();     // they are big: only a few are kept in memory
+  var ref = 'qr:' + (a >>> 0).toString(36) + '.' + (b >>> 0).toString(36) + '.' + src.length;
+  _qrRefMemo.set(src, ref);
+  return ref;
+}
+/* A page from before b606 does not know the short names: it is sent the pictures themselves, as before. */
+function qrFull_(json) {
+  if (_qrShort || json.indexOf('"src":"qr:') < 0) return json;
+  var by = {};
+  objectsOf_('_qr').forEach(function (q) { if (q && q.src) by[qrRef_(q.src)] = String(q.src); });
+  return json.replace(/"src":"(qr:[a-z0-9.]+)"/g, function (m, ref) { return by[ref] ? '"src":' + JSON.stringify(by[ref]) : m; });
+}
 function doQrSave(p) {
   var scope = String(p.scope || SEASON);
+  // b606: a picture that has not changed comes back by its short name.
+  var full = {};
+  objectsOf_('_qr').forEach(function (q) { if (q && q.src) full[qrRef_(q.src)] = String(q.src); });
+  p.rows = (p.rows || []).map(function (r) {
+    var src = String(r.src || '');
+    if (src.slice(0, 3) === 'qr:') {
+      if (!full[src]) throw new Error('The picture of "' + String(r.label || 'a code') + '" is no longer saved. Remove it and add it again.');
+      src = full[src];
+    }
+    return { id: r.id, label: r.label, caption: r.caption, src: src };
+  });
   var kept = objectsOf_('_qr')
     .filter(function (q) { return q && q.id && String(q.scope || '') !== scope; })
     .map(function (q) {
@@ -11430,6 +11551,7 @@ function autoCloseFind_(ids) {
        reconciled, no pre-orders."): change still owed back from the event is pending too (the app lists it with
        payments owed and pre-orders). */
     if (chg.some(function (c) { return String(c.loc) === id && !String(c.returnedAt || ''); })) return false;
+    if (eventCashNotGivenText_(id)) return false;   // b605: its cash not yet given to Rasika
     /* b472 (Gita 19 Dec: "Under the new rules for closing events, Madurai should be closed"): payments
        reconciled = nothing owed and no money gap left (above), not a Reconcile count, which older events never had. */
     var sold = sales.some(function (x) { return String(x.location) === id; });
@@ -11477,6 +11599,12 @@ function autoCloseCands_(p) {
   var sid = String(p.saleId || p.id || ''), bun = String(p.bundle || '');
   if (sid || bun) tourSales_().forEach(function (x) { if ((sid && String(x.saleId) === sid) || (bun && String(x.bundle) === bun)) ids[String(x.location)] = 1; });
   if (p.shipId) { var sh = shipmentById_(String(p.shipId)); if (sh && sh.toLoc) ids[String(sh.toLoc)] = 1; }
+  /* b605: cash given on to Rasika may let an event close: the accounts it moved between, and the events whose cash
+     went to them first (an event's cash passed to the regional warehouse, which now gives it to Rasika). */
+  if (p.action === 'cashMove' || p.action === 'cashMoveAll') {
+    var accts = {}; [p.fromAcct, p.toAcct].forEach(function (a) { if (a && String(a) !== 'BANK') accts[String(a)] = ids[String(a)] = 1; });
+    objectsOf_('_cash').forEach(function (c) { if (c && String(c.kind) === 'MOVE' && accts[String(c.toAcct)]) ids[String(c.fromAcct)] = 1; });
+  }
   return autoCloseFind_(Object.keys(ids));
 }
 function stockEverAt_(loc) {
@@ -12376,7 +12504,7 @@ function renderView_(loc, regionId, ssOverride) {
     evIds.forEach(function (id) { cashAccts.push({ id: id, name: evName[id] }); });
     // Not the bank's balance — what this region has sent there.
     cashAccts.push({ id: regionBankId_(region.regionId), name: bankLabel_(regionBankId_(region.regionId)) });
-    cashAccts.push({ id: 'BANK', name: 'Global bank', bankOf: region.regionId });
+    cashAccts.push({ id: 'BANK', name: 'Rasika', bankOf: region.regionId });
     // A column for every currency in the season — London's pounds were missing
     // when this was fixed at PLN/EUR/USD.
     var cashCurs = allCurrencies_();
@@ -13150,7 +13278,7 @@ function describe_(action, p, result, moves, who) {
         : p.type + ' is no longer a digital account' }; break;
     case 'setWarehouseName': d = { text: 'Renamed the warehouse to “' + p.name + '”' }; break;
     case 'orgSave':      d = { text: 'Changed the org chart' }; break;
-    case 'qrSave':       d = { text: 'Changed a payment QR' }; break;
+    case 'qrSave':       d = { text: p.small ? 'Made a payment QR picture smaller' : 'Changed a payment QR' }; break;
     case 'qrOrder':      d = { text: 'Changed the order of the payment QRs' }; break;
     case 'ctFix':        if (result === 'same') return null; d = { text: p.merge ? 'Merged the saved contact ' + String(p.fromName || '').trim().slice(0, 80) + ' with the app profile of ' + String(p.name || '').trim().slice(0, 80) : p.hide ? 'Removed the saved contact ' + String(p.fromName || '').trim().slice(0, 80)
                            : 'Changed the saved contact ' + String(p.fromName || '').trim().slice(0, 80) + ' to ' + String(p.name || '').replace(/\s+/g, ' ').trim().slice(0, 80) + (String(p.phone || '').trim() ? ' with ' + String(p.phone || '').trim().slice(0, 30) : '') }; break;
@@ -14961,6 +15089,7 @@ function buildNotesAll_() {
    notes it built. When that build reaches the practice server (on merge), those notes move to Built by themselves, once:
    one row each, and only a note still under To Build (one put back by hand stays put; a build is done only once). */
 var BUILT_BY_CLAUDE_ = {
+  b605: ['bnmy4bo4myg9xk', 'bnmy46gc8wekof', 'bnmy46fewd7unu', 'bnmy46933cge4x', 'bnmy49uco1n8jd'],   // live: Reconcile as Transfer for the inventory team, Rasika, cash given before closing, admins set Event Leads; practice: Edit reconciliation (instead of the Redo button asked first)
   b601: ['bnmy42ea0kjii6', 'bnmy3zbjus7p3c'],   // live: cash the handovers cover counts as counted; phone shows only new notifications
   b592: [],   // Gita in thread, 26 Dec: "Edit should be for everythign in acitivy log"
   b591: ['bnmy3cds75q84j'],   // live: Sales Screen has My cash and only your own sales

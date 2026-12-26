@@ -33,7 +33,7 @@ async function setup(practice) {
         if (fs.existsSync(f) && fs.statSync(f).isFile()) return route.fulfill({ status: 200, body: fs.readFileSync(f), contentType: f.endsWith('.html') ? 'text/html' : f.endsWith('.js') ? 'text/javascript' : undefined });
         return route.fulfill({ status: 404, body: '' }); }
       return route.fulfill({ status: 204, body: '' }); });
-    page.at = async id => { await page.goto('http://app.test/index.html' + q); await page.waitForFunction(() => typeof STATE !== 'undefined' && STATE && STATE.events && ME, null, { timeout: 15000 });
+    page.at = async id => { await page.goto('http://app.test/index.html' + q); await page.waitForFunction(() => typeof STATE !== 'undefined' && STATE && STATE.events && ME, null, { timeout: 15000 }); await page.evaluate(() => { RCFLOW_ON = false; });   // b605: this tests the older Reconcile screens
       await page.evaluate(e => { closeModal(); goTo('event', e); }, id); await page.waitForTimeout(500); return page.bar(); };
     page.bar = () => page.evaluate(() => { const b = document.getElementById('reconBar'); return b ? b.innerText.replace(/\s+/g, ' ') : ''; });
     page.fits = () => page.evaluate(() => { const m = document.querySelector('#overlay.show #modal'), box = m || document.getElementById('reconBar');

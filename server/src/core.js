@@ -421,7 +421,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
      operate exactly like the app, it should just only affect that person's data without messing with the group field
      of data"): the Solo copy is the shared training copy as it is, real names and numbers. solohide.js stays, off. */
   const SOLO_HIDE = false;
-  const AUTO_ACTS = /^(sell|sellMulti|editSale|editBundle|deleteSale|reconExtraDel|markPaid|markBundlePaid|deliver|deliverPreorder|fulfilRemote|transferMulti|transferBulk|adjustStockBulk|setStockBulk|closeCount|reconSave\w*|reconAnswer|reconFlag|mismatchAnswer|cashHandover\w*|handover\w*|stockRequestSet|receiveShipment|instPay|instSet|undoActivity|undoActivityPart)$/;
+  /* b605: cashMove and cashMoveAll too: an event closes once its cash is given to Rasika. */
+  const AUTO_ACTS = /^(sell|sellMulti|editSale|editBundle|deleteSale|reconExtraDel|markPaid|markBundlePaid|deliver|deliverPreorder|fulfilRemote|transferMulti|transferBulk|adjustStockBulk|setStockBulk|closeCount|reconSave\w*|reconAnswer|reconFlag|mismatchAnswer|cashHandover\w*|cashMove|cashMoveAll|handover\w*|stockRequestSet|receiveShipment|instPay|instSet|undoActivity|undoActivityPart)$/;
   function autoShut(kind, id, season) {
     app.setTrustedWho_({ role: 'admin', name: 'The app', email: '', grant: 'U' });
     answer({ postData: { contents: JSON.stringify({ action: 'closeLocation', kind, id, auto: true, counts: {}, season: season || '',
@@ -1125,7 +1126,15 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       const k = feedRowsKey(sheetId), was = parse(kv.getProp(k), null), body = JSON.stringify(d);
       if (!was || JSON.stringify({ header: was.header, rows: was.rows, iso: was.iso, rowNums: was.rowNums }) !== body)
         kv.setProp(k, JSON.stringify(Object.assign({ at: Date.now() }, d)));
-      return { ok: true, result: poFeedRun(sheetId, d) };
+      /* b606 (Gita, 26 Dec: "Yes to both"): live too goes through the pre-orders only when the sheet, or anything saved
+         in the app, changed since the last look (b577 did this for practice). Google hands the sheet in every 5 minutes,
+         and each look read about 1,800 rows. A look that had something to write in the sheet is always done again. */
+      const mark = 'fed:' + sheetId, stamp = () => hashStr(JSON.stringify([CODE_BUILD, rev(), body]));
+      jobDue('', 0);   // reads jobsAt once
+      if (JOBS_AT[mark] === stamp()) return { ok: true, result: { back: [], changed: 0, connected: true, summary: 'brought up to date' } };
+      const out = poFeedRun(sheetId, d);
+      if (out.connected && !(out.back || []).length) { JOBS_AT[mark] = stamp(); kv.setProp('jobsAt', JSON.stringify(JOBS_AT)); }
+      return { ok: true, result: out };
     } catch (err) { return { ok: false, error: String(err && err.message || err) }; }
   }
   function poFeedsAll(since) {
@@ -1687,8 +1696,9 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
      against them: READ_KEY on the server, sent as "key" (or as the
      Authorization header). It can only read: "export" gives every table, the
      settings and the people with their roles (never sign-ins or receipts);
-     "state" gives a season as Universal sees it in the app. Nothing else is
-     answered, so nothing can be saved, changed or deleted with it. */
+     "state" gives a season as Universal sees it in the app. The only things it
+     can change are named below: Build Notes taken to build (b533) and, in
+     practice, the list of last year's Big Books (b605). */
   function readOnly(p) {
     const key = String(p.key || '');
     if (!readKey || readKey.length < 24 || key !== readKey) return { ok: false, error: 'Not allowed.' };
@@ -1707,11 +1717,20 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     /* b492: the Build Notes alone, and a screenshot named in one of them, for building what Gita asked. */
     if (p.what === 'buildnotes') return { ok: true, result: app.buildNotesAll_() };
     /* b533 (Gita, 22 Dec): Claude takes the notes to build: those still under To Build move to Being Built (practice,
-       and, since b559, live too; one row a note). The only change this key can make, and only to Build Notes. */
+       and, since b559, live too; one row a note). With lastyear-list below (practice), the only changes this key can make. */
     if (p.what === 'buildnotes-take') {
       const moved = app.buildNotesTake_();
       if (moved.length) try { app.bumpRev_(); } catch (e) {}
       return { ok: true, result: { moved, notes: app.buildNotesAll_() } };
+    }
+    /* b605 (Gita, 26 Dec 2026: "I want you to fill it out"): the Big Books sold at last winter's events, which Claude sends
+       from her sheets, since the code is public. Practice only; it changes that one setting and nothing else. */
+    if (practice && p.what === 'lastyear-list') {
+      try {
+        const r = app.lastYearListSet_(String(p.season || ''), p.list);
+        if (r.changed) try { app.bumpRev_(); } catch (e) {}
+        return { ok: true, result: r };
+      } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
     }
     if (p.what === 'file') {
       const id = String(p.id || '');
@@ -1742,6 +1761,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
        checkPush), so a start-over never emails or pushes the live items it brings in. */
     const props = Object.assign({}, r.result.props || {});
     Object.keys(props).forEach(k => { if (/^(mailSeen|pushSeen):/.test(k)) delete props[k]; });
+    // b605: last year's Big Books live only in practice for now, so the copy from live keeps them.
+    ['lastYear', 'lastYearList'].forEach(k => { const v = kv.getProp(k); if (v && props[k] === undefined) props[k] = v; });
     importAll(tables, props);
     if (vapid) kv.setProp('vapidJwk', vapid);
     auth.replacePeople(r.result.people || {});

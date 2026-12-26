@@ -36,7 +36,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
     const shot = async n => { if (SHOT) await page.screenshot({ path: `${SHOT}/extra-${n}-${z.w}.png` }); };
     const fill2 = async n => { await page.fill(`#modal .xf-in[data-book="${B}"]`, String(n)); await W(150); };
     const fill = (id, n) => page.fill(`#modal .rc-in[data-book="${id}"]`, String(n));
-    await page.goto('http://app.test/index.html'); await W(1500);
+    await page.goto('http://app.test/index.html'); await W(1500); await page.evaluate(() => { RCFLOW_ON = false; });   // b605: the older Reconcile screens
     const press = sel => page.locator(sel).last().click(), fin = async () => { for (let i = 0; i < 4 && await page.locator('#rcNext').isVisible(); i++) { await page.click('#rcNext'); await W(120); } };
     const cell = b => page.evaluate(b => { const i = document.querySelector(`#modal .xf-in[data-book="${b}"]`), r = i.closest('.bulk-row'); const m = r.querySelector('.xf-more');
       return { cur: r.querySelector('.num').textContent, val: i.value, upd: r.querySelector('.num.next').textContent, more: m && !m.hidden ? m.textContent : '', go: !document.querySelector('#xfGo').disabled }; }, b);

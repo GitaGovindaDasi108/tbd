@@ -50,6 +50,6 @@ ok('server: a batch that arrived says where it came from', lines.includes('6 boo
 ok('server: …and which titles', (find('receiveShipment').facts || {}).titles.length === 1);
 ok('server: a renamed event gives both names', lines.includes('Renamed the event “Rome” to “Roma”'));
 ok('server: a deleted event is named', lines.includes('Deleted the event “Roma”'));
-ok('server: cash says from where to where', lines.some(x => /^Moved 20 EUR cash from Italy to .*bank/i.test(x)));
+ok('server: cash says from where to where', lines.some(x => /^Moved 20 EUR cash from Italy to Rasika/.test(x)));
 ok('the record itself is as it was written', /^Books arrived: 6 Books Transferred/.test(find('receiveShipment').text));
 t.forEach(([n, v]) => console.log(v ? 'PASS' : 'FAIL', n));

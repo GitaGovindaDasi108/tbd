@@ -77,10 +77,12 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   r = await G({ action: 'sell', location: 'ev_krak', bookId: B, legs: [{ type: 'Cash', cur: 'PLN', amt: 10 }] });
   t.push(['…cannot sell in Poland', !r.ok && /does not cover/.test(r.error)]);
   r = await G({ action: 'peopleAdd', email: 'radha@example.com', role: 'EL', placeId: 'ev_yoga' });
-  t.push(['…gives an Event Lead at an Italian event', r.ok]);
+  t.push(['b605: …cannot give an Event Lead (only admins set Event Leads)', !r.ok && /cannot give/.test(r.error)]);
+  r = await O({ action: 'peopleAdd', email: 'radha@example.com', role: 'EL', placeId: 'ev_yoga' });
+  t.push(['b605: …the owner gives the Event Lead at an Italian event', r.ok]);
   r = await G({ action: 'peopleAdd', email: 'radha@example.com', role: 'RA', placeId: 'rg_it' });
   t.push(['…and a Regional Assistant for Italy (several roles, one person)', r.ok && r.result.people.find(x => x.email === 'radha@example.com').grants.length === 2]);
-  r = await G({ action: 'peopleAdd', email: 'x@example.com', role: 'EL', placeId: 'ev_krak' });
+  r = await G({ action: 'peopleAdd', email: 'x@example.com', role: 'S', placeId: 'ev_krak' });
   t.push(['…cannot give a role in Poland', !r.ok && /cannot give/.test(r.error)]);
   r = await G({ action: 'peopleAdd', email: 'x@example.com', role: 'RL', placeId: 'rg_it' });
   t.push(['…cannot give her own role', !r.ok]);
@@ -88,7 +90,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   t.push(['…nor Universal', !r.ok]);
   r = await G({ action: 'peopleList' });
   t.push(['…sees only people with roles in Italy', r.ok && !r.result.people.some(x => x.email === 'oldadmin@example.com') &&
-    r.result.choices.every(c => ['RA', 'IN', 'EL', 'RS', 'S'].includes(c.role))]);   // b486: a Regional Lead gives Regional Seller too
+    r.result.choices.every(c => ['RA', 'IN', 'RS', 'S'].includes(c.role))]);   // b486: a Regional Lead gives Regional Seller too; b605: no Event Lead
 
   // ---- The Event Lead (also a Regional Assistant) ----
   const radha = await session('radha@example.com', 'R. Smith');
@@ -158,7 +160,10 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   t.push(['…and decline one', r.ok && !r.result.requests.some(x => x.email === 'nosy@example.com')]);
 
   // ---- Roles end when their place closes ----
-  await O({ action: 'closeLocation', kind: 'event', id: 'ev_yoga', counts: {}, season: SA });
+  // b605: an event closes once its cash is given to the central holder (Rasika).
+  await O({ action: 'cashMoveAll', fromAcct: 'ev_yoga', toAcct: 'BANK', season: SA });
+  r = await O({ action: 'closeLocation', kind: 'event', id: 'ev_yoga', counts: {}, season: SA });
+  t.push(['b605: Yoga Studio closes once its cash is given on (' + (r.error || 'ok') + ')', r.ok]);
   r = await R({ action: 'getState' });
   t.push(['when Yoga Studio closes, its Event Lead has nothing usable left', !r.ok && r.noAccess === true]);
   me = (await R({ action: 'me' })).result;

@@ -7,6 +7,8 @@
 #   server/read-live.sh file n_xxxxxxxx     a screenshot named in a Build Note (b492)
 #   server/read-live.sh buildnotes-both     buildnotes-take on live AND on practice, one after the other (b559, Gita 23 Dec:
 #                                           "When I say to build build notes, it should take from and build both")
+#   server/read-live.sh lastyear <season id> <list.json>   practice only: replaces last year's Big Books per event with the
+#                                           list in the file, [{"region","event","sold"}] (b605; never commit that file)
 # Needs TBS_READ_KEY (set in the Claude cloud environment). See server/README.md.
 set -e
 URL="${TBS_URL:-https://tbs-server.gitagovinda.workers.dev/}"
@@ -17,7 +19,10 @@ if [ "$WHAT" = buildnotes-both ]; then
   echo "== practice =="; TBS_URL=https://tbs-practice.gitagovinda.workers.dev/ sh "$0" buildnotes-take; echo
   exit 0
 fi
-if [ "$WHAT" = file ]; then BODY="{\"action\":\"readOnly\",\"what\":\"file\",\"id\":\"$2\"}"
+if [ "$WHAT" = lastyear ]; then
+  URL="https://tbs-practice.gitagovinda.workers.dev/"
+  BODY="{\"action\":\"readOnly\",\"what\":\"lastyear-list\",\"season\":\"$2\",\"list\":$(cat "$3")}"
+elif [ "$WHAT" = file ]; then BODY="{\"action\":\"readOnly\",\"what\":\"file\",\"id\":\"$2\"}"
 elif [ -n "$2" ]; then BODY="{\"action\":\"readOnly\",\"what\":\"$WHAT\",\"season\":\"$2\"}"
 else BODY="{\"action\":\"readOnly\",\"what\":\"$WHAT\"}"; fi
 curl -sS --fail-with-body -X POST "$URL" -H "Authorization: Bearer $TBS_READ_KEY" -H 'Content-Type: application/json' -d "$BODY"

@@ -48,7 +48,8 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   r = await E('lead', { roles: [{ id: it, role: 'S', placeId: 'ev_k' }] }); t.push(['…nor move one to Poland', !r.ok && await say() === was]);
   r = await E('lead', { roles: [{ id: it, role: 'U', placeId: '' }] }); t.push(['…nor make anyone Universal', !r.ok && await say() === was]);
   r = await E('lead', { name: 'X' }); t.push(['…nor change the name', !r.ok && (await T()).name === 'Tara Devi']);
-  r = await E('lead', { roles: [{ id: it, role: 'EL', placeId: 'ev_r' }] }); t.push(['…but may change one in Italy (' + (r.error || await say()) + ')', r.ok && await say() === 'EL:ev_k EL:ev_r']);
+  r = await E('lead', { roles: [{ id: it, role: 'EL', placeId: 'ev_r' }] }); t.push(['b605: …nor make anyone an Event Lead (only admins)', !r.ok && await say() === was]);
+  r = await E('lead', { roles: [{ id: it, role: 'RS', placeId: 'rg_it' }] }); t.push(['…but may change one in Italy (' + (r.error || await say()) + ')', r.ok && await say() === 'EL:ev_k RS:rg_it']);
   r = await ask('lead', { action: 'peopleEdit', email: 'lead@example.com', roles: [{ id: (await O({ action: 'peopleList' })).result.people.find(x => x.email === 'lead@example.com').grants[0].id, role: 'RL', placeId: 'rg_pl' }] });
   t.push(['nobody changes their own role', !r.ok]);
   r = await E('own', { removed: [it] }); t.push(['a role deleted, the other stays, still signed in', r.ok && await say() === 'EL:ev_k' && (await ask('tara', { action: 'me' })).ok]);
