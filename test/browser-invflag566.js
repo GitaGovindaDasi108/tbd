@@ -23,7 +23,7 @@ A({ action: 'adjustStockBulk', location: 'ev_k', items: [{ bookId: B, delta: 5 }
         return route.fulfill({ status: 404, body: '' }); }
       return route.fulfill({ status: 204, body: '' }); });
     const n = `${z.tag}, ${inv ? 'inventory' : 'others'}, ${flagged ? 'flagged' : 'not flagged'}: `;
-    await page.goto('http://app.test/index.html'); await page.waitForTimeout(1500);
+    await page.goto('http://app.test/index.html'); await page.waitForTimeout(1500); await page.evaluate(() => { RCFLOW_ON = false; });   // b605: the older Reconcile screens
     await page.evaluate(() => { goTo('event', 'ev_k'); reconModal('ev_k'); document.querySelectorAll('#modal .rc-in').forEach(i => { i.value = '5'; i.dispatchEvent(new Event('input', { bubbles: true })); }); });
     await page.waitForTimeout(200);
     for (let i = 0; i < 5 && await page.locator('#rcNext').isVisible(); i++) { await page.click('#rcNext'); await page.waitForTimeout(120); }

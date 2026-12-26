@@ -106,7 +106,7 @@ const API = 'http://api.test/';
       }
       return route.fulfill({ status: 204, body: '' });
     });
-    await page.goto('http://app.test/index.html' + (q || '')); await page.waitForTimeout(1500);
+    await page.goto('http://app.test/index.html' + (q || '')); await page.waitForTimeout(1500); await page.evaluate(() => { RCFLOW_ON = false; });   // b605: the older Reconcile screens
     await page.click('#fakeGsi'); await page.waitForTimeout(2500);
     return page;
   }
