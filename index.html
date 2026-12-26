@@ -35617,7 +35617,7 @@ function reshipOpen(id){
    for books from outside, its printing. Read once when the batch is opened for editing. */
 async function batchCosts(id){
   let list = [];
-  try{ list = (await post({action:'expList', scope:'all'})).result || []; }catch(e){ return {ship:null, print:null, err:e.message}; }
+  try{ list = (await post({action:'expList', scope:'all', link:{sh:id, src:'sh:' + id}})).result || []; }catch(e){ return {ship:null, print:null, err:e.message}; }   // b607: only its own costs
   const L = x => x.bookLink || {};
   return {ship: list.find(x=>L(x).k==='ship' && L(x).sh===id) || list.find(x=>L(x).k==='print' && L(x).ship && L(x).src==='sh:'+id) || null,
     print: list.find(x=>L(x).k==='print' && !L(x).ship && L(x).src==='sh:'+id) || null};
@@ -39097,7 +39097,7 @@ function alAddPlan(e){
 /* The costs tied to these movements: Add Stock's printing and shipping (bookLink print), a transfer's shipping (tx). */
 async function alEditCosts(pre){
   let list = [];
-  try{ list = (await post({action:'expList', scope:'all'})).result || []; }catch(err){ return {}; }
+  try{ list = (await post({action:'expList', scope:'all', link:{src:'m:' + pre}})).result || []; }catch(err){ return {}; }   // b607: only its own costs
   const L = x => x.bookLink || {}, src = 'm:' + pre;
   return {print: list.find(x=>L(x).k==='print' && !L(x).ship && L(x).src===src) || null,
     ship: list.find(x=>L(x).k==='print' && L(x).ship && L(x).src===src) || list.find(x=>L(x).k==='tx' && L(x).src===src) || null};

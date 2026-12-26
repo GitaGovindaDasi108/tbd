@@ -1021,7 +1021,13 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
   function list(w, p) {
     fresh();
     const all = p.scope === 'all' && isFin(w);
-    return shipWords(rows().filter(r => all || ownList(w, r)).map(shown)).sort((a, b) => String(b.ts).localeCompare(String(a.ts)));
+    /* b607 (Gita, 26 Dec: Activity Log ✏ Edit "is very slow"): Edit asks only for the costs tied to what it opens
+       (link: {src} and/or {sh}), not the whole list worked through and sent. */
+    const lk = p.link && typeof p.link === 'object' ? p.link : null;
+    const tied = r => { const L = r.bookLink || {}; return (lk.src && String(L.src || '') === String(lk.src)) || (lk.sh && String(L.sh || '') === String(lk.sh)); };
+    let out = rows().filter(r => all || ownList(w, r)).map(shown);
+    if (lk) out = out.filter(tied);
+    return shipWords(out).sort((a, b) => String(b.ts).localeCompare(String(a.ts)));
   }
   /* b442 (Gita, 17 Dec 12:49 IST: "Finance should also update its descriptions to match new region names
      when they are updated (when the app creates the description)"): a transfer's shipping cost, which the
