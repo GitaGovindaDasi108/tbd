@@ -2443,7 +2443,7 @@ tr.fin-dim td,.exp-card.fin-dim{opacity:.55}
 .fin-key{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:7px;vertical-align:-1px}
 .exp-locked{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;font-size:13.5px}
 .fin-ex{display:flex;flex-direction:column;gap:5px;margin-top:6px}
-.fx-row{display:grid;grid-template-columns:86px minmax(0,1fr) 110px 84px 14px;gap:10px;align-items:center;cursor:pointer;font-size:13.5px}
+.fx-row{display:grid;grid-template-columns:86px minmax(0,1fr) 110px 108px 14px;gap:10px;align-items:center;cursor:pointer;font-size:13.5px}
 .fx-o{text-align:right;color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .fx-o .fx-now{display:block;font-weight:600}   /* b448: what is left of the bill here, under its Original */
 /* The pending bar is 4px; the rest keep a matching 4px edge so every column lines up. */
@@ -2451,7 +2451,7 @@ tr.fin-dim td,.exp-card.fin-dim{opacity:.55}
 .rb-item .li-orig{flex:0 0 104px;text-align:right;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .rb-item .li-amt{flex:0 0 78px;text-align:right;font-variant-numeric:tabular-nums}
 .rb-item .li-row > .badge{flex:0 0 126px;text-align:center;box-sizing:border-box}
-@media (max-width:560px){ .rb-item .li-orig{flex-basis:74px;font-size:11px} .rb-item .li-amt{flex-basis:64px} .rb-item .li-row > .badge{flex-basis:112px} }
+@media (max-width:560px){ .rb-item .li-orig{flex-basis:74px;font-size:11px} .rb-item .li-amt{flex-basis:84px} .rb-item .li-row > .badge{flex-basis:112px} }
 body:not(.fin-mode) .sn-item[data-act="finleave"], body:not(.fin-mode) .sn-leave{display:none}
 .mo-list{display:flex;flex-direction:column;gap:8px}
 .mo-sec{border:1px solid var(--line);border-radius:9px;padding:6px 10px;background:var(--paper2)}
@@ -3712,7 +3712,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b601</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b602</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -4473,15 +4473,11 @@ function fromLocalInput(str){
   return isNaN(d) ? null : d.toISOString();
 }
 
-/* Rupees are whole numbers everywhere (b383, Gita: "round up to the closest
-   rupee when there is a decimal"): up to the next whole rupee, on screen and in the
-   WhatsApp reports. The records keep what was entered. */
-const CUR_WHOLE = {INR:1};
-/* Gita, 10 Dec: "Always round up." Any part of a rupee goes up to the next
-   rupee (₹1,122.01 → ₹1,123); a minus keeps its sign (−₹1,122.44 → −₹1,123). */
-const curRnd = (n, cur) => { const v = Number(n)||0; if(!CUR_WHOLE[String(cur||'').toUpperCase()]) return v;
-  const a = Math.ceil(Math.abs(v) - 1e-9); return v < 0 ? -a : a; };
-const fmt = (n, cur) => (Math.round(curRnd(n, cur)*100)/100).toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:2});
+/* b602 (Gita, 26 Dec: "undo that rule, and have everything show exactly as it is calculated, to the second
+   decimal point"): rupees are no longer rounded up to a whole rupee (b383). They show their paise like every
+   other currency's cents: whole as 2,150, a part always in two places, 2,150.50. */
+const fmt = n => { const v = Math.round((Number(n)||0)*100)/100;
+  return v.toLocaleString('en-US', Number.isInteger(v) ? {maximumFractionDigits:0} : {minimumFractionDigits:2, maximumFractionDigits:2}); };
 // Money always shows its cents, .00 included (b299, Gita).
 const usd2 = n => (Math.round((Number(n)||0)*100)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 /* The totals cards: no .00, but real cents stay, $11,099 and $6,283.99 (b301, Gita). */
@@ -26260,19 +26256,19 @@ function cashPhysical(acct,cur){
 /* A book's price, as before: "35 €", "$12.50" (b299: the .00 is for amounts of money, not price tags). */
 function priceFmt(n,cur){
   cur = String(cur||'').toUpperCase();
-  const v = Math.round(curRnd(n, cur)*100)/100, num = Number.isInteger(v) ? String(v) : v.toFixed(2);
+  const v = Math.round((Number(n)||0)*100)/100, num = Number.isInteger(v) ? String(v) : v.toFixed(2);
   const sym = CUR_SYM[cur] || cur;
   return CUR_PRE[cur] ? sym+num : num+' '+sym;
 }
 function cashTrim(n,cur){
   cur = String(cur||'').toUpperCase();
-  const num = usdT(curRnd(n, cur)), sym = CUR_SYM[cur] || cur;
+  const num = usdT(n), sym = CUR_SYM[cur] || cur;
   return CUR_PRE[cur] ? sym+num : num+'\u00a0'+sym;   // never split from its symbol
 }
 function cashFmt(n,cur){
   cur = String(cur||'').toUpperCase();
-  const v = Math.round(curRnd(n, cur)*100)/100;
-  const num = CUR_WHOLE[cur] ? String(Math.round(v)) : v.toFixed(2);   // .00 shown too (b299, Gita); rupees whole (b383)
+  const v = Math.round((Number(n)||0)*100)/100;
+  const num = v.toFixed(2);   // .00 shown too (b299, Gita)
   const sym = CUR_SYM[cur] || cur;             // unknown currency: show its code
   return CUR_PRE[cur] ? sym+num : num+' '+sym;
 }
