@@ -44,11 +44,13 @@ export const ROLE_ORDER = ['AD', 'U', 'LL', 'F', 'FA', 'AS', 'SL', 'SA', 'RL', '
 
 /* Which roles each role may give (section 3): any role below its own, and a
    lead its own level's assistant. Assistants and Finance give none. */
+/* b605 (Gita, live Build Note, 26 Dec: "Only admins should be able to set event leads. Regional people should not be
+   able to do this."): only App Developers and Universal give the Event Lead role; Season and Regional Leads no longer. */
 const GIVES = {
   AD: ROLE_ORDER.slice(),
   U:  ROLE_ORDER.filter(r => r !== 'AD'),
-  SL: ['SA', 'RL', 'RA', 'RI', 'IN', 'EL', 'RS', 'S'],
-  RL: ['RA', 'IN', 'EL', 'RS', 'S'],
+  SL: ['SA', 'RL', 'RA', 'RI', 'IN', 'RS', 'S'],
+  RL: ['RA', 'IN', 'RS', 'S'],
   EL: ['S'],
 };
 /* Who may see the people with roles in their reach (assistants see, not change). */

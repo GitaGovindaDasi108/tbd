@@ -421,7 +421,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
      operate exactly like the app, it should just only affect that person's data without messing with the group field
      of data"): the Solo copy is the shared training copy as it is, real names and numbers. solohide.js stays, off. */
   const SOLO_HIDE = false;
-  const AUTO_ACTS = /^(sell|sellMulti|editSale|editBundle|deleteSale|reconExtraDel|markPaid|markBundlePaid|deliver|deliverPreorder|fulfilRemote|transferMulti|transferBulk|adjustStockBulk|setStockBulk|closeCount|reconSave\w*|reconAnswer|reconFlag|mismatchAnswer|cashHandover\w*|handover\w*|stockRequestSet|receiveShipment|instPay|instSet|undoActivity|undoActivityPart)$/;
+  /* b605: cashMove and cashMoveAll too: an event closes once its cash is given to Rasika. */
+  const AUTO_ACTS = /^(sell|sellMulti|editSale|editBundle|deleteSale|reconExtraDel|markPaid|markBundlePaid|deliver|deliverPreorder|fulfilRemote|transferMulti|transferBulk|adjustStockBulk|setStockBulk|closeCount|reconSave\w*|reconAnswer|reconFlag|mismatchAnswer|cashHandover\w*|cashMove|cashMoveAll|handover\w*|stockRequestSet|receiveShipment|instPay|instSet|undoActivity|undoActivityPart)$/;
   function autoShut(kind, id, season) {
     app.setTrustedWho_({ role: 'admin', name: 'The app', email: '', grant: 'U' });
     answer({ postData: { contents: JSON.stringify({ action: 'closeLocation', kind, id, auto: true, counts: {}, season: season || '',

@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b604';
+var SERVER_BUILD = 'b605';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -2388,12 +2388,49 @@ function closeDrafts_() {
   return out;
 }
 
+/* b605 (Gita, live Build Note, 26 Dec: "An event shouldn't be considered closed until the persons handling cash marks it
+   as Given to the global coordinator."): an event's cash counts as given once none is left at the event, and whatever
+   left it went to Rasika (the BANK account), or was passed on in full by the place it went to first (one step: an event
+   that sent its cash to the regional warehouse closes once the warehouse has nothing left in that currency).
+   Returns the cash not yet given, per currency ({} when all of it is). Reads only the cash and sales already loaded. */
+function eventCashNotGiven_(id) {
+  id = String(id || ''); var cash = objectsOf_('_cash'), via = {}, bal = {};
+  cash.forEach(function (c) {
+    if (c && String(c.kind) === 'MOVE' && String(c.fromAcct) === id && String(c.toAcct) !== 'BANK' && String(c.toAcct) !== id) via[String(c.toAcct)] = 1;
+  });
+  var mine = function (a) { return a === id || via[a]; };
+  var add = function (a, cur, n) { if (!mine(a) || !cur) return; (bal[a] = bal[a] || {})[cur] = (bal[a][cur] || 0) + n; };
+  // One pass each over sales and cash: the same sums as cashBalance_, for the event and where its cash went.
+  objectsOf_('_sales').forEach(function (x) {
+    var a = String(x.location || '');
+    if (a === 'BANK' || !mine(a) || !received_(x)) return;
+    eachLeg_(x, function (leg) { if (leg.type === 'Cash') add(a, leg.cur, Number(leg.amt) || 0); });
+  });
+  cash.forEach(function (c) {
+    if (!c) return; var amt = Number(c.amt) || 0, cur = String(c.cur || '');
+    if (String(c.kind) === 'MOVE') { add(String(c.fromAcct), cur, -amt); add(String(c.toAcct), cur, amt); }
+    else add(String(c.toAcct), cur, amt);
+  });
+  var out = {};
+  Object.keys(bal).forEach(function (a) {
+    Object.keys(bal[a]).forEach(function (cur) { var b = round2_(bal[a][cur]); if (b > 0.005) out[cur] = round2_((out[cur] || 0) + b); });
+  });
+  return out;
+}
+function eventCashNotGivenText_(id) {
+  var o = eventCashNotGiven_(id), ks = Object.keys(o);
+  return ks.length ? ks.map(function (c) { return c + ' ' + o[c]; }).join(', ') : '';
+}
 function doCloseLocation(p) {
   var kind = String(p.kind || 'event');
   var id = String(p.id || '');
   if (kind === 'region' && id === HQ_REGION) throw new Error('Global Level is never closed.');
   var locs = (kind === 'event') ? [id] : locsInRegion_(id);
   if (!locs.length) throw new Error('Nothing to close.');
+  if (kind === 'event') {   // b605: not closed until its cash is given to Rasika
+    var ng = eventCashNotGivenText_(id);
+    if (ng) throw new Error('This event\'s cash has not been given to Rasika yet (' + ng + '). In Track Cash, move it to Rasika first.');
+  }
   propDel_(CLOSE_DRAFT_PREFIX + kind + ':' + id);   // done with it
 
   var counts = p.counts || {};
@@ -7328,7 +7365,7 @@ function isRegionBank_(acct) { return String(acct).indexOf('BANK_') === 0; }
 function regionOfBank_(acct) { return String(acct).slice(5); }
 
 function bankLabel_(acct) {
-  if (String(acct) === 'BANK') return 'Global bank';
+  if (String(acct) === 'BANK') return 'Rasika';   // b605 (Gita: "change Global Coordinator in the app to Rasika")
   if (isRegionBank_(acct)) {
     var r = regionById_(regionOfBank_(acct));
     var nm = r ? String(r.bankName || '').trim() : '';
@@ -11468,6 +11505,7 @@ function autoCloseFind_(ids) {
        reconciled, no pre-orders."): change still owed back from the event is pending too (the app lists it with
        payments owed and pre-orders). */
     if (chg.some(function (c) { return String(c.loc) === id && !String(c.returnedAt || ''); })) return false;
+    if (eventCashNotGivenText_(id)) return false;   // b605: its cash not yet given to Rasika
     /* b472 (Gita 19 Dec: "Under the new rules for closing events, Madurai should be closed"): payments
        reconciled = nothing owed and no money gap left (above), not a Reconcile count, which older events never had. */
     var sold = sales.some(function (x) { return String(x.location) === id; });
@@ -11515,6 +11553,12 @@ function autoCloseCands_(p) {
   var sid = String(p.saleId || p.id || ''), bun = String(p.bundle || '');
   if (sid || bun) tourSales_().forEach(function (x) { if ((sid && String(x.saleId) === sid) || (bun && String(x.bundle) === bun)) ids[String(x.location)] = 1; });
   if (p.shipId) { var sh = shipmentById_(String(p.shipId)); if (sh && sh.toLoc) ids[String(sh.toLoc)] = 1; }
+  /* b605: cash given on to Rasika may let an event close: the accounts it moved between, and the events whose cash
+     went to them first (an event's cash passed to the regional warehouse, which now gives it to Rasika). */
+  if (p.action === 'cashMove' || p.action === 'cashMoveAll') {
+    var accts = {}; [p.fromAcct, p.toAcct].forEach(function (a) { if (a && String(a) !== 'BANK') accts[String(a)] = ids[String(a)] = 1; });
+    objectsOf_('_cash').forEach(function (c) { if (c && String(c.kind) === 'MOVE' && accts[String(c.toAcct)]) ids[String(c.fromAcct)] = 1; });
+  }
   return autoCloseFind_(Object.keys(ids));
 }
 function stockEverAt_(loc) {
@@ -12414,7 +12458,7 @@ function renderView_(loc, regionId, ssOverride) {
     evIds.forEach(function (id) { cashAccts.push({ id: id, name: evName[id] }); });
     // Not the bank's balance — what this region has sent there.
     cashAccts.push({ id: regionBankId_(region.regionId), name: bankLabel_(regionBankId_(region.regionId)) });
-    cashAccts.push({ id: 'BANK', name: 'Global bank', bankOf: region.regionId });
+    cashAccts.push({ id: 'BANK', name: 'Rasika', bankOf: region.regionId });
     // A column for every currency in the season — London's pounds were missing
     // when this was fixed at PLN/EUR/USD.
     var cashCurs = allCurrencies_();
@@ -14999,6 +15043,7 @@ function buildNotesAll_() {
    notes it built. When that build reaches the practice server (on merge), those notes move to Built by themselves, once:
    one row each, and only a note still under To Build (one put back by hand stays put; a build is done only once). */
 var BUILT_BY_CLAUDE_ = {
+  b605: ['bnmy4bo4myg9xk', 'bnmy46gc8wekof', 'bnmy46fewd7unu', 'bnmy46933cge4x', 'bnmy49uco1n8jd'],   // live: Reconcile as Transfer for the inventory team, Rasika, cash given before closing, admins set Event Leads; practice: Edit reconciliation (instead of the Redo button asked first)
   b601: ['bnmy42ea0kjii6', 'bnmy3zbjus7p3c'],   // live: cash the handovers cover counts as counted; phone shows only new notifications
   b592: [],   // Gita in thread, 26 Dec: "Edit should be for everythign in acitivy log"
   b591: ['bnmy3cds75q84j'],   // live: Sales Screen has My cash and only your own sales
