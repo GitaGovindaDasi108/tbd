@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b593';
+var SERVER_BUILD = 'b595';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1373,6 +1373,7 @@ function handle(e) {
       }
       if (params.subRegion !== undefined && SALE_SUB_KEY_[action]) tagSaleSub_(action, params);
       cacheClear_();                       // data changed; drop the stale copy
+      reconSettle_(action);                // b595: a corrected sale settles its extra
       capCheck_(action, params);           // b569: never more copies than were entered
       activityRecord_(action, params, result, who);   // before the movements are flushed
       // Deliberately NOT returning the state. The page already applied this
@@ -2561,8 +2562,14 @@ function doCloseCount(p, who) {
   /* b569: extras of an earlier count are on the shelf already, their extra sale not yet deleted. A new count is
      weighed against the records without them, so counting again neither loses the note nor doubles it. */
   var was = {}, seen = {};
+  /* b595 (Gita, 26 Dec 8:15 AM IST: "when there is an extra book logged in the system, it needs to appear as a negative
+     number in the stock (so that when we fix the transaction we don't have to do anything extra"): the extras are not
+     put on the shelf (p.minus, sent by the page). The shelf keeps what the records say and goes below zero once more
+     leaves than that; deleting the wrong sale brings it back up (reconSettle_). Such a row says MINUS_ in ptype, and in
+     cur what the records said at the count. */
+  var minus = !!p.minus && stay;
   if (dbHas_('_recon')) reconAll_().forEach(function (r) {
-    if (r.location === loc && r.kind === 'book' && r.status !== 'done' && r.counted > r.expected) was[r.bookId] = (was[r.bookId] || 0) + r.counted - r.expected; });
+    if (r.location === loc && r.kind === 'book' && r.status !== 'done' && r.counted > r.expected && r.ptype !== MINUS_) was[r.bookId] = (was[r.bookId] || 0) + r.counted - r.expected; });
   Object.keys(counts).forEach(function (bookId) {
     if (!bookById_(bookId)) return;
     var counted = Math.max(0, Math.round(Number(counts[bookId])));
@@ -2570,7 +2577,7 @@ function doCloseCount(p, who) {
     seen[bookId] = 1;
     var here = getQty_(map, loc, bookId), base = here - (was[bookId] || 0);
     if (counted !== base) gaps.push({ bookId: bookId, expected: Math.max(0, base), counted: counted + Math.max(0, -base) });
-    var put = counted > base ? counted - here : Math.max(0, base) - here;   // short: the records stay, as before
+    var put = minus ? base - here : counted > base ? counted - here : Math.max(0, base) - here;   // short: the records stay, as before
     if (put) extra.push({ bookId: bookId, qty: put, before: here });
     if (counted > 0) moves.push({ from: loc, to: to, bookId: bookId, qty: counted });
   });
@@ -2579,7 +2586,7 @@ function doCloseCount(p, who) {
      gap is still listed, to be explained. */
   if (extra.length) {
     extra.forEach(function (x) {
-      addQty_(map, loc, x.bookId, x.qty);
+      if (minus) map[invKey_(loc, x.bookId)] = x.before + x.qty; else addQty_(map, loc, x.bookId, x.qty);
       stockMoveAppend_({ kind: 'ADJUST', toLoc: loc, bookId: x.bookId, qty: x.qty,
         note: 'Count at Close: ' + Math.abs(x.qty) + (x.qty > 0 ? ' more than the records (to reconcile)' : ' fewer than counted before'), toBefore: x.before, toAfter: x.before + x.qty });
     });
@@ -2598,7 +2605,8 @@ function doCloseCount(p, who) {
     answer: '', answeredBy: '', answeredAt: '', note: String(p.note || '').slice(0, 300), dest: to }]);
   if (gaps.length) {
     dbInsert_('_recon', gaps.map(function (g) {
-      return { id: reconId_((p.ids || {})[g.bookId]), ts: new Date(), location: loc, kind: 'book', bookId: g.bookId, ptype: '', cur: '',
+      var m = minus && g.counted > g.expected;
+      return { id: reconId_((p.ids || {})[g.bookId]), ts: new Date(), location: loc, kind: 'book', bookId: g.bookId, ptype: m ? MINUS_ : '', cur: m ? String(g.expected) : '',
                expected: g.expected, counted: g.counted, status: 'open', by: _cashBy, byId: _meEmail,
                answer: '', answeredBy: '', answeredAt: '', note: String(p.note || '').slice(0, 300), dest: to };
     }));
@@ -2612,6 +2620,45 @@ function doCloseCount(p, who) {
    deleted." When this particular deletion of Sri Radha occurs, it DOESN'T put books back on the shelf. So someone who
    has reconciliation permissions needs a special delete function." The count has put the book on the shelf already.
    p.id = the extra (a _recon row), p.saleId = the extra sale; none = no sale there is wrong, the note just goes. */
+/* ---- Extra books as negative stock (b595) ----
+   While an extra is open, what is really at the place = its stock + the extra, so its stock may go that far below 0. */
+var MINUS_ = 'minus';
+function reconMinus_(loc, book) {
+  if (!dbHas_('_recon')) return [];
+  return reconAll_().filter(function (r) { return r.kind === 'book' && r.ptype === MINUS_ && r.location === String(loc) && r.bookId === String(book); });
+}
+function reconSpare_(loc, book) {
+  return reconMinus_(loc, book).reduce(function (n, r) { return n + (r.status === 'done' ? 0 : Math.max(0, r.counted - r.expected)); }, 0);
+}
+/* After any change: a sale of the title that is gone from there (deleted, moved, given another title, undone) settles
+   that much of its extra, and so does stock put in at an event that is over. One row is written, and only then. A
+   change that wrote _recon itself (an undo of one of these) has put it right already. */
+function reconSettle_(action) {
+  if (!STORE_.before || !STORE_.before('_inventory') || STORE_.before('_recon')) return;
+  if (/^(sell|donate|transfer|sendShipment|receive|season)/.test(action) || !dbHas_('_recon')) return;
+  var again = /^(undo|redo)/.test(action), byAdd = action === 'adjustStockBulk' || action === 'setStockBulk';
+  var rows = reconAll_().filter(function (r) { return r.kind === 'book' && r.ptype === MINUS_ && (r.status !== 'done' || again); });
+  if (!rows.length) return;
+  var was = function (t) {
+    var b = STORE_.before(t); if (!b) return null;
+    return b.rows.map(function (a) { var o = {}; b.cols.forEach(function (h, i) { o[h] = a[i]; }); return o; });
+  };
+  var invWas = was('_inventory'), invNow = objectsOf_('_inventory'), soldWas = was('_sales'), soldNow = soldWas ? objectsOf_('_sales') : null, seen = {};
+  rows.reverse().forEach(function (r) {   // the newest count of a title first, and only that one
+    var k = invKey_(r.location, r.bookId); if (seen[k]) return; seen[k] = 1;
+    var at = function (list) { return list.reduce(function (n, i) { return String(i.location) === r.location && String(i.bookId) === r.bookId ? n + (Number(i.qty) || 0) : n; }, 0); };
+    var out = function (list) { return list.filter(function (s) { return String(s.bookId) === r.bookId && restoreLocOf_(s) === r.location; }).length; };
+    var q0 = at(invWas), up = at(invNow) - q0, back = soldWas ? out(soldWas) - out(soldNow) : 0, n = 0;
+    if (back > 0) n = Math.min(back, up);
+    else if (back < 0) n = again ? Math.max(back, up, Number(r.cur) - r.expected) : 0;   // ↷: the sale is there again
+    else if (byAdd) n = eventById_(r.location) ? up : Math.min(up, Math.max(0, -q0));
+    n = Math.min(n, r.counted - r.expected);
+    if (!n || (n < 0 && !(up < 0)) || (byAdd && n < 0)) return;
+    var done = r.expected + n >= r.counted;
+    dbUpdate_('_recon', { id: r.id }, { expected: r.expected + n, status: done ? 'done' : 'open', answer: done ? 'Corrected' : '',
+      answeredBy: done ? _cashBy : '', answeredAt: done ? new Date() : '' });
+  });
+}
 function reconExtraMay_(who, loc) {
   if (!who || who.inventory) return false;
   var o = reconOwnerOf_(loc);
@@ -2624,6 +2671,7 @@ function doReconExtraDel(p, who) {
   if (!reconExtraMay_(who, row.location)) throw new Error('Only the person in charge of reconciling here, or a lead above, can delete an extra sale.');
   if (row.status === 'done') return 'done';                       // already settled (a resend)
   if (!(row.counted > row.expected)) throw new Error('That title has no extra books.');
+  if (row.ptype === MINUS_) throw new Error('Delete the wrong sale in the Sales Log. The stock then comes right by itself.');   // b595
   var id = String(p.saleId || ''), set = { status: 'done', answer: id ? 'Extra sale deleted' : 'No extra sale found', answeredBy: _cashBy, answeredAt: new Date() };
   if (id) {
     var all = objectsOf_('_sales'), s = all.filter(function (x) { return String(x.saleId) === id; })[0];
@@ -3114,7 +3162,7 @@ function doTransferMulti(p, who) {
   moves.forEach(function (m) { var k = m.from + '||' + m.bookId; need[k] = (need[k] || 0) + m.qty; });
   Object.keys(need).forEach(function (k) {
     var bits = k.split('||'), have = getQty_(map, bits[0], bits[1]);
-    if (have < need[k]) {
+    if (have < need[k] && have + reconSpare_(bits[0], bits[1]) < need[k]) {   // b595: extras counted in Reconcile can go too
       throw new Error('Only ' + have + ' × ' + bookById_(bits[1]).name + ' at ' + locLabel_(bits[0]) +
         ' — you asked to move ' + need[k] + '. Nothing was moved.');
     }
@@ -3293,7 +3341,7 @@ function doSendShipment(p) {
     items.forEach(function (it) { var k = it.from + '||' + it.bookId; needS[k] = (needS[k] || 0) + it.qty; });
     Object.keys(needS).forEach(function (k) {
       var bits = k.split('||'), have = getQty_(map, bits[0], bits[1]);
-      if (have < needS[k]) {
+      if (have < needS[k] && have + reconSpare_(bits[0], bits[1]) < needS[k]) {   // b595
         throw new Error('Only ' + have + ' × ' + bookById_(bits[1]).name + ' at ' +
           locLabel_(bits[0]) + ' — you asked to send ' + needS[k] + '. Nothing was sent.');
       }
@@ -3681,7 +3729,7 @@ function doReshipShipment(p) {
   }
   Object.keys(need).forEach(function (k) {
     var bits = k.split('||'), have = getQty_(map, bits[0], bits[1]) + (back[k] || 0);
-    if (have < need[k]) throw new Error('Only ' + have + ' × ' + ((bookById_(bits[1]) || {}).name || 'that title') + ' at ' + locLabel_(bits[0]) +
+    if (have < need[k] && have + reconSpare_(bits[0], bits[1]) < need[k]) throw new Error('Only ' + have + ' × ' + ((bookById_(bits[1]) || {}).name || 'that title') + ' at ' + locLabel_(bits[0]) +
       ' with this batch back on the shelf — you asked for ' + need[k] + '. Nothing was changed.');
   });
   var keep = { sentBy: ship.sentBy, sentById: ship.sentById, createdAt: ship.createdAt ? new Date(ship.createdAt) : '' };
@@ -6512,7 +6560,12 @@ function breaksPreorders_(bookId, after, rmap, wh) {
 
 function getQty_(map, loc, book) { var v = map[invKey_(loc, book)]; return v === undefined ? 0 : v; }
 function setQty_(map, loc, book, qty) { map[invKey_(loc, book)] = Math.max(0, Math.round(qty)); }
-function addQty_(map, loc, book, delta) { setQty_(map, loc, book, getQty_(map, loc, book) + delta); }
+/* b595: a shelf goes below 0 only by the extra books counted there in Reconcile, and comes back up one by one. */
+function addQty_(map, loc, book, delta) {
+  var was = getQty_(map, loc, book), to = Math.round(was + delta);
+  if (to < 0 && delta < 0) to = Math.max(to, Math.min(0, was, -reconSpare_(loc, book)));
+  map[invKey_(loc, book)] = to;
+}
 
 /* ============================ DIRTY TRACKING ============================ */
 /* Writes are fast because they only flag which readable tabs need rebuilding. */
@@ -7277,7 +7330,8 @@ function capTotals_(rowsOf) {
   });
   rowsOf('_recon').forEach(function (r) {
     var x = Number(r.counted) - Number(r.expected);
-    if (String(r.kind) === 'book' && String(r.status) !== 'done' && x > 0) at(String(r.bookId)).n -= x;
+    if (String(r.kind) === 'book' && String(r.ptype) !== MINUS_ &&   // b595: those were never added
+         String(r.status) !== 'done' && x > 0) at(String(r.bookId)).n -= x;
   });
   return T;
 }
@@ -8417,7 +8471,7 @@ function doSellBundle(p) {
   Object.keys(need).forEach(function (id) {
     var b = bookById_(id);
     var onHand = getQty_(map, loc, id);
-    if (onHand < need[id]) {
+    if (onHand < need[id] && !(p.isEdit && onHand + reconSpare_(loc, id) >= need[id])) {   // b595: an edit where the stock is below 0
       throw new Error('Only ' + onHand + ' \u00d7 ' + b.name + ' at ' + locLabel_(loc) +
         ', but the sale needs ' + need[id] + '. Nothing was recorded.');
     }
@@ -8669,7 +8723,7 @@ function validateBundle_(p, releases) {
   var freed = releases || {};
   Object.keys(need).forEach(function (id) {
     var have = getQty_(map, loc, id) + (freed[id] || 0);
-    if (need[id] > have) {
+    if (need[id] > have && need[id] > have + reconSpare_(loc, id)) {
       var b = bookById_(id);
       throw new Error('Only ' + have + ' × ' + (b ? b.name : id) + ' available at ' +
         locLabel_(loc) + ', but the transaction needs ' + need[id] + '.');
@@ -9795,7 +9849,7 @@ function doEditSale(p) {
     var newShelf = !newIsPhysical ? '' : oldWasPhysical && isDelivery_(old) ? oldShelf : newLoc;
     if (oldShelf) { addQty_(map, oldShelf, String(old.bookId), 1); markDirty_(oldShelf); }
     if (newShelf) {
-      if (getQty_(map, newShelf, newBook) < 1 && printedBooks_()[newBook]) throw new Error('No copies of ' + bookName_(newBook) + ' left at ' + locLabel_(newShelf) + '. Nothing was changed.');
+      if (getQty_(map, newShelf, newBook) < 1 && !(newShelf === oldShelf && newBook === String(old.bookId)) && printedBooks_()[newBook]) throw new Error('No copies of ' + bookName_(newBook) + ' left at ' + locLabel_(newShelf) + '. Nothing was changed.');
       addQty_(map, newShelf, newBook, -1); markDirty_(newShelf);
     }
     saveInvMap_(map);
@@ -13276,8 +13330,11 @@ function jrnApply_(J, dir) {
       if (t === '_inventory') {
         var now = i === undefined ? 0 : Math.round(Number(rows[i].qty) || 0);
         var to = now + Math.round(Number((c[want] || {}).qty) || 0) - Math.round(Number((c[have] || {}).qty) || 0);
-        if (to < 0) {
-          var bits = c.k.split('\u0002')[0].split('\u0001');
+        var bits = c.k.split('\u0002')[0].split('\u0001');
+        // b595: back to the negative number it was; ↷ also as far as the extras counted there went.
+        var low = Math.min(0, Math.round(Number((c[want] || {}).qty) || 0));
+        if (to < low && dir === 'redo') reconMinus_(bits[0], bits[1]).forEach(function (r) { low = Math.min(low, Number(r.cur) - r.counted); });
+        if (to < low) {
           throw new Error('Only ' + now + ' × ' + bookName_(bits[1]) + ' left at ' + locLabel_(bits[0]) +
             ' — not enough to ' + (dir === 'undo' ? 'undo' : 'redo') + ' this. Nothing was changed.');
         }

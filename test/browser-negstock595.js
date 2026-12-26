@@ -1,6 +1,6 @@
-/* Optional, needs Playwright + Chromium: node test/browser-reconextra569.js
+/* Optional, needs Playwright + Chromium: node test/browser-negstock595.js
    b569 (Gita, 24 Dec 2026): from Reconcile, more books than "Current" can go; the person in charge is told of the extra
-   sale; "Delete extra sale" puts no book back. Pressed through at iPhone, Android and desktop sizes, on the real server code. */
+   sale. b595 (26 Dec): the extras show as negative stock, and the ordinary Delete of the wrong sale puts it right. Pressed through at iPhone, Android and desktop sizes, on the real server code. */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){ return require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'); } })();
 const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..'), SHOT = process.env.SHOT || '';
 require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server', 'build.cjs')], { stdio: 'ignore' });
@@ -45,44 +45,49 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
     ck('Reconcile’s count looks as before', !await page.locator('#ccAdd').count() && await page.locator('#modal .rc-in').count() === 1);
     await fill(B, 7); await W(400); await fin(); await page.click('#ccRet'); await W(700);
     await page.locator('#modal label:has-text("Books Are There Now")').first().click(); await W(200);
-    let x = await cell(B); ck('Current 5, Transfer 7, Updated 0, “2 more than the app has” ' + JSON.stringify(x), x.cur === '5' && x.val === '7' && x.upd === '0' && x.more === '2 more than the app has' && x.go);
+    let x = await cell(B); ck('Current 5, Transfer 7, Updated -2, “2 more than the app has” ' + JSON.stringify(x), x.cur === '5' && x.val === '7' && x.upd === '-2' && x.more === '2 more than the app has' && x.go);
     await page.locator(`#modal .xf-in[data-book="${B}"]`).scrollIntoViewIfNeeded(); ck('nothing runs off the screen', !await spill()); await shot('transfer');
     await fill2(5); x = await cell(B); ck('5 of them: no line, Updated 0 ' + JSON.stringify(x), !x.more && x.upd === '0' && x.go);
     await fill2(8); x = await cell(B); ck('more than was counted is still stopped ' + JSON.stringify(x), !x.go); await fill2(7);
     const send = async () => { for (let i = 0; i < 4 && await page.locator('#xfGo').count() && await page.locator('#xfGo').isVisible(); i++) { const no = page.locator('#modal label:visible:text-is("No"), #modal button:visible:text-is("No")').first(); if (await no.count()) await no.click(); await W(100); if (await page.locator('#xfGo').isEnabled()) await page.click('#xfGo'); await W(700); } };
-    await send(); let s = await S(); ck('sent: 7 at the warehouse, none left at the event ' + failed.join(' | '), qty(s, 'wh_it', B) === 7 && !qty(s, 'ev_r', B) && !failed.length);
+    await send(); let s = await S(); ck('sent: 7 at the warehouse, -2 at the event, on the page at once ' + failed.join(' | '), qty(s, 'wh_it', B) === 7 && qty(s, 'ev_r', B) === -2 && await here('ev_r', B) === -2 && !failed.length);
     // The note, and the special delete from the bell.
     await page.evaluate(async () => { closeModal(); await pull(); const r = await post({ action: 'notices' }); NOTES.items = r.result.items; NOTES.at = Date.now(); bellModal(); bellBodyDraw(); document.querySelectorAll('.nt-grp').forEach(d => { d.open = true; }); }); await W(400);
     ck('the 🔔 says it, in her words', (await page.innerText('#ntBody')).includes(`Possible logging error for ${nm(B)}. Please investigate if 2 entries need to be deleted.`)); const btn = page.locator('#ntBody [data-act="rcextra"]');
-    ck('with one button, nothing off the screen', await btn.count() === 1 && await btn.isVisible() && !await spill()); await btn.scrollIntoViewIfNeeded(); await shot('bell');
-    const pick = async txt => { await W(250); await shot('pick'); const o = page.locator('.sure-ov .ask-pick', { hasText: txt }); const n = await page.locator('.sure-ov .ask-pick').count(), off = await page.evaluate(() => [...document.querySelectorAll('.sure-ov *')].some(e => { const r = e.getBoundingClientRect(); return r.width && r.right > innerWidth + 1; })); await o.first().click(); await W(200); const q = await page.innerText('.sure-ov'); await shot('sure'); return { n, off, q }; };
-    await btn.click(); let p = await pick('Asha'); ck('it lists this title’s sales and asks once: ' + p.q.replace(/\s+/g, ' ').slice(0, 150), p.n === 4 && !p.off && /No book goes back on the shelf/.test(p.q));
-    await press('.sure-ov button:has-text("Delete")'); await W(900); s = await S();
-    ck('that sale is gone, no book anywhere else, 1 extra left', !s.sales.some(v => v.saleId === 'ev_rb') && qty(s, 'wh_it', B) === 7 && !qty(s, 'ev_r', B) && !await here('ev_r', B) && s.recon.some(r => r.location === 'ev_r' && r.kind === 'book' && r.status !== 'done' && r.counted - r.expected === 1) && !failed.length);
-    // The last one from Reconcile.
-    await page.evaluate(() => { closeModal(); goTo('event', 'ev_r'); }); await W(400); await page.evaluate(() => reconModal('ev_r')); await W(300);
-    const rb = page.locator('#modal [data-act="rcextra"]'); ck('Reconcile has the same line and button', (await page.innerText('#modal')).includes(`Possible logging error for ${nm(B)}. Please investigate if one entry needs to be deleted.`) && await rb.count() === 1 && !await spill()); await rb.scrollIntoViewIfNeeded(); await shot('gap');
-    await rb.click(); await pick('Bala'); await press('.sure-ov button:has-text("Delete")'); await W(900); s = await S();
-    ck('the last one: settled, no book back, the button is gone', !s.sales.some(v => v.saleId === 'ev_rb2') && !qty(s, 'ev_r', B) && !await here('ev_r', B) && !s.recon.some(r => r.kind === 'book' && r.status !== 'done') && !await rb.count() && !failed.length);
-    // Milan: Save without moving books keeps the count; None of these.
+    ck('no special button any more, nothing off the screen', !await btn.count() && !await spill()); await shot('bell');
+    // The event's shelf, as cards and as a list; its report; the region's.
+    const card = () => page.evaluate(b => { const c = document.querySelector(`#invGrid .book[data-id="${b}"]`); if (!c) return null; const q = c.querySelector('.qty-chip'), r = q.getBoundingClientRect(), k = c.getBoundingClientRect();
+      return { q: q.textContent, red: q.classList.contains('zero'), sell: !c.querySelector('.sell-btn').disabled, fits: r.left >= k.left && r.right <= k.right + 1 && k.right <= innerWidth + 1 && q.scrollWidth <= q.clientWidth + 1 }; }, B);
+    await page.evaluate(() => { closeModal(); goTo('event', 'ev_r'); }); await W(500); let c = await card(); ck('the event shows -2 in stock ' + JSON.stringify(c), c && c.q === '-2' && c.red && !c.sell && c.fits);
+    await page.locator(`#invGrid .book[data-id="${B}"]`).scrollIntoViewIfNeeded(); await shot('shelf');
+    await page.evaluate(() => document.body.classList.toggle('list-view')); await W(200); c = await card(); ck('the list view too ' + JSON.stringify(c), c && c.q === '-2' && c.fits); await shot('shelflist'); await page.evaluate(() => document.body.classList.toggle('list-view'));
+    ck('Reconcile has the line, without the button', await page.evaluate(() => { reconModal('ev_r'); const m = document.querySelector('#modal'); return /2 extra/.test(m.innerText) && /2 entries need to be deleted/.test(m.innerText) && !m.querySelector('[data-act="rcextra"]'); }) && !await spill()); await shot('gap');
+    await page.evaluate(() => { closeModal(); goTo('region', 'rg_it'); }); await W(500); ck('the region: 7 in its warehouse, 3 at events (Rome -2, Milan 5)', await page.evaluate(b => { const t = document.querySelector(`#invGrid .book[data-id="${b}"]`).innerText; return /At events: 3/.test(t); }, B)); await shot('region');
+    // The ordinary Delete, pressed in the Sales Log.
+    await page.evaluate(() => { goTo('event', 'ev_r'); }); await W(500);
+    const del = async id => { await page.evaluate(id => { let b = document.querySelector(`[data-act="delsale"][data-id="${id}"]`); if (!b) { b = document.createElement('button'); b.dataset.act = 'delsale'; b.dataset.id = id; b.className = 'made'; document.querySelector('main').appendChild(b); } b.click(); }, id); const made = await page.locator('.made').count(); await W(60);
+      const now = await page.evaluate(b => [invQty('ev_r', b), NOTES.items.filter(n => n.kind === 'extrasale').map(n => n.text).join()], B); await W(900); return { made, now }; };
+    let d = await del('ev_rb'); s = await S(); ck('ordinary Delete: -1 at once, the note says one ' + JSON.stringify(d), !d.made && d.now[0] === -1 && /one entry needs/.test(d.now[1]) && qty(s, 'ev_r', B) === -1 && qty(s, 'wh_it', B) === 7 && !failed.length); c = await card(); ck('the shelf shows -1', c.q === '-1');
+    d = await del('ev_rb2'); s = await S(); ck('the second: 0, the note gone at once, settled ' + JSON.stringify(d), d.now[0] === 0 && !d.now[1] && qty(s, 'ev_r', B) === 0 && !s.recon.some(r => r.kind === 'book' && r.status !== 'done') && !failed.length); c = await card(); ck('the shelf shows 0', c.q === '0');
+    // Milan: Save without moving books keeps the count; nothing is added.
     await page.evaluate(() => { closeModal(); goTo('event', 'ev_m'); }); await W(400); await page.evaluate(() => reconModal('ev_m')); await W(200); await fill(B, 6); await W(400); await fin(); await page.click('#rcSave'); await W(900); s = await S();
-    ck('Save without moving books is kept: 6 here ' + failed.join(' | '), qty(s, 'ev_m', B) === 6 && s.recon.some(r => r.location === 'ev_m' && r.kind === 'count') && !failed.length);
-    await page.evaluate(() => reconModal('ev_m')); await W(300); await rb.click(); await pick('None of these'); await press('.sure-ov button:has-text("Yes")'); await W(800); s = await S();
-    ck('None of these: settled, 6 stay, the sale stays', qty(s, 'ev_m', B) === 6 && s.sales.some(v => v.saleId === 'ev_mb') && !s.recon.some(r => r.kind === 'book' && r.status !== 'done') && !failed.length);
+    ck('Save without moving books is kept: still 5, 1 extra ' + failed.join(' | '), qty(s, 'ev_m', B) === 5 && await here('ev_m', B) === 5 && s.recon.some(r => r.location === 'ev_m' && r.kind === 'book' && r.counted - r.expected === 1) && s.recon.some(r => r.location === 'ev_m' && r.kind === 'count') && !failed.length);
     // The same through ＋ Multiple Destinations, and an ordinary transfer, which still stops at Current.
     await page.evaluate(() => closeModal()); await page.evaluate(() => reconModal('ev_m')); await W(200); await fill(B, 8); await W(400); await fin(); await page.click('#ccRet'); await W(600); await page.click('#xfMulti'); await W(600);
     await page.click('#modal [data-mdrm="1"]'); await W(500); await page.locator('#modal label:has-text("Books Are There Now")').first().click(); await W(200);
-    x = await cell(B); ck('✕ on Destination 2 goes back to one, the count still filled in ' + JSON.stringify(x), x.cur === '6' && x.val === '8' && x.upd === '0' && x.more === '2 more than the app has' && x.go);
+    x = await cell(B); ck('✕ on Destination 2 goes back to one, the count still filled in ' + JSON.stringify(x), x.cur === '5' && x.val === '8' && x.upd === '-3' && x.more === '3 more than the app has' && x.go);
     await page.click('#xfMulti'); await W(500); await page.locator('#modal .md-card .pp-in').nth(1).click(); await W(250); await page.locator('#modal .md-card .pp').nth(1).locator('.pp-row[data-loc="ev_e"]').click(); await W(500);
     const why = [], no = async () => { for (const n of await page.locator('#modal label:visible').filter({ hasText: /^\s*No\s*$/ }).all()) await n.click(); };
     for (const n of [5, 3, 0]) { await no(); await page.click('#mdNext'); await W(500); why.push(await page.evaluate(() => (document.querySelector('#modalErr') || {}).textContent)); if (!n) break;
       const now = page.locator('#modal label:visible:has-text("Books Are There Now")').first(); if (await now.count()) { await now.click(); await W(100); }
       const q = page.locator('#modal .md-tq:visible').first(); why.push(await q.getAttribute('max')); await q.fill(String(n)); await W(150); if (n === 5) { ck('＋ Multiple Destinations: nothing off the screen', !await spill()); await shot('multi'); } }
     await shot('multiend'); await page.click('#mdNext'); await W(1500);
-    s = await S(); ck('＋ Multiple Destinations from Reconcile: all 8 go, 5 and 3, 0 left ' + JSON.stringify(why) + failed.join(' | '), qty(s, 'wh_it', B) === 12 && qty(s, 'ev_e', B) === 3 && !qty(s, 'ev_m', B) && !failed.length);
-    await O({ action: 'adjustStockBulk', season: SA, location: 'ev_m', items: [{ bookId: B, delta: 6 }], override: true }); await page.evaluate(async () => { closeModal(); await pull(); });
+    s = await S(); ck('＋ Multiple Destinations from Reconcile: all 8 go, 5 and 3, -3 left ' + JSON.stringify(why) + failed.join(' | '), qty(s, 'wh_it', B) === 12 && qty(s, 'ev_e', B) === 3 && qty(s, 'ev_m', B) === -3 && await here('ev_m', B) === -3 && !failed.length);
+    await O({ action: 'adjustStockBulk', season: SA, location: 'ev_m', items: [{ bookId: B, delta: 9 }], override: true }); await page.evaluate(async () => { closeModal(); await pull(); });
     await page.evaluate(() => { closeModal(); RD = null; transferStockModal({ fromLoc: 'ev_m', toLoc: 'wh_it' }); }); await W(600); await page.locator('#modal label:has-text("Books Are There Now")').first().click(); await fill2(7); x = await cell(B);
     ck('an ordinary transfer still stops at Current ' + JSON.stringify(x), x.cur === '6' && !x.go && !x.more);
+    await O({ action: 'closeCount', season: SA, location: 'ev_e', dest: 'ev_e', keep: true, counts: { [B]: 4 }, ids: {} }); await page.evaluate(async () => { closeModal(); await pull(); goTo('event', 'ev_e'); reconModal('ev_e'); }); await W(300);
+    ck('an extra counted before b595 still has its button', await page.locator('#modal [data-act="rcextra"]').count() === 1);
     ck('no errors ' + errors.join(' | '), !errors.length); await page.close();
   }));
   await browser.close(); t.forEach(([n, ok]) => console.log((ok ? 'PASS ' : 'FAIL ') + n));

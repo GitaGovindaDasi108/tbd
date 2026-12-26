@@ -3708,7 +3708,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b593</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b595</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -5071,7 +5071,7 @@ function regionBooks(regionId){
   /* A title pre-ordered here is carried here (b218): the server adds it to the
      region's list with the pre-order; this shows it the moment it is made. */
   const pre = preorderedIn(r.regionId);
-  return all.filter(b=>chosen.has(b.id) || pre.has(b.id) || here.some(l=>invQty(l,b.id)>0));
+  return all.filter(b=>chosen.has(b.id) || pre.has(b.id) || here.some(l=>invQty(l,b.id)!==0));
 }
 /* The titles pre-ordered in each region, worked out once per state — the
    shelf is drawn several times a redraw, and a long log made this add up. */
@@ -5175,9 +5175,9 @@ function baseShelfBooks(){
       if(!pt) return;
       if(CUR_LEVEL==='season' || String(pt.regionId)!==String(CUR_REGION)) return;
       // ...and one kept for another event stays there, unless copies are on this very table (b225).
-      if(CUR_LEVEL==='event' && pt.eventId && pt.eventId!==CUR_LOC && !(invQty(CUR_LOC,b.id)>0)) return;
+      if(CUR_LEVEL==='event' && pt.eventId && pt.eventId!==CUR_LOC && invQty(CUR_LOC,b.id)===0) return;
     }
-    if(here.some(l=>invQty(l,b.id)>0)) list.push(b);
+    if(here.some(l=>invQty(l,b.id)!==0)) list.push(b);
   });
   return inRegionOrder(list);
 }
@@ -5197,7 +5197,7 @@ const manualHiddenHere = () => new Set(hiddenRawHere().filter(x=>x[0]!=='+'));
 const forcedShownHere  = () => new Set(hiddenRawHere().filter(x=>x[0]==='+').map(x=>x.slice(1)));
 /* Has this title ever been at this event — copies brought in, or sold here? */
 function everAtEvent(loc, bookId){
-  if(invQty(loc, bookId) > 0) return true;
+  if(invQty(loc, bookId) !== 0) return true;
   if((STATE.sales||[]).some(x=>x.location===loc && x.bookId===bookId)) return true;
   if((STATE.stockMoves||[]).some(m=>m.toLoc===loc && m.bookId===bookId && Number(m.qty)>0)) return true;
   return (STATE.shipments||[]).some(sh=>sh.toLoc===loc && sh.manifest && Number(sh.manifest[bookId])>0);
@@ -5217,6 +5217,7 @@ function autoHiddenHere(){
 function hiddenHere(){
   const off = manualHiddenHere();
   autoHiddenHere().forEach(id=>off.add(id));
+  if(CUR_LEVEL==='region' || CUR_LEVEL==='event') off.forEach(id=>{ if(invQty(CUR_LOC, id) < 0) off.delete(id); });   // b595: a negative count always shows
   return off;
 }
 /** Every title, hidden ones included — for pre-orders and for the hide dialog. */
@@ -7381,7 +7382,7 @@ function noteTodoHTML(list, fresh){
         ${n.kind==='receive' ? `${(n.lines||[]).map(l=>`<div class="nt-meta">${esc(l)}</div>`).join('')}<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="ntrecv" data-key="${esc(n.key)}">Counted: Mark Received</button></div>` : ''}
         ${n.kind==='pexp' && pendExps().some(y=>y.id===n.id) ? `<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="pexadd" data-id="${esc(n.id)}">Add cost</button></div>` : ''}
         ${n.kind==='autoclosed' ? `<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="ntacl" data-ans="ok" data-key="${esc(n.key)}">Approve</button> <button type="button" class="btn btn-ghost btn-xs" data-act="ntacl" data-ans="reopen" data-key="${esc(n.key)}">Re-open</button></div>` : ''}
-        ${n.kind==='extrasale' && reconExtraHere(n.id) ? `<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="rcextra" data-id="${esc(n.id)}">Delete extra sale</button></div>` : ''}
+        ${n.kind==='extrasale' && (reconExtraHere(n.id)||{}).ptype==='' ? `<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="rcextra" data-id="${esc(n.id)}">Delete extra sale</button></div>` : ''}
         ${n.kind==='inst' || n.kind==='cashflag' ? `${(n.lines||[]).map(l=>`<div class="nt-meta">${esc(l)}</div>`).join('')}${n.phone ? `<div class="nt-acts"><a class="btn btn-ghost btn-xs" href="${esc(waUrl(n.phone))}" target="_blank" rel="noopener">💬 WhatsApp them</a></div>` : ''}` : ''}${n.group==='alert' ? ` <button type="button" class="btn btn-ghost btn-xs nt-lowoff" data-lowoff="${esc(n.id)}" data-lv="${esc(n.level||'')}" title="Stop alerts for this title (for you only)">Dismiss</button>` : ''}</div>`).join('')}</div>
     </details>`;
   }).join('');
@@ -9609,7 +9610,31 @@ async function syncSheet(){
 function invAdd(st,loc,bookId,delta){
   let r=st.inventory.find(i=>i.location===loc&&i.bookId===bookId);
   if(!r){r={location:loc,bookId,qty:0};st.inventory.push(r);}
-  r.qty=Math.max(0,r.qty+delta);
+  // b595: as the server's addQty_: below 0 only by the extra books counted there in Reconcile, and up again one by one.
+  const to=r.qty+delta;
+  r.qty = to<0 && delta<0 ? Math.max(to, Math.min(0, r.qty, -reconSpare(st,loc,bookId))) : to;
+}
+/* ---- Extra books as negative stock (b595) ----
+   Gita, 26 Dec 8:15 AM IST: "when there is an extra book logged in the system, it needs to appear as a negative number
+   in the stock (so that when we fix the transaction we don't have to do anything extra using extra functionality.)"
+   More books counted in Reconcile than recorded are no longer put on the shelf: once they leave, the stock is below 0,
+   and deleting the wrong sale the ordinary way brings it back up and settles the note. The same sums as the server's. */
+const reconMinusRows = (st, loc, bookId) => (st.recon||[]).filter(r=>r && r.kind==='book' && r.ptype==='minus' && r.location===loc && r.bookId===bookId && r.status!=='done' && r.counted > r.expected);
+const reconSpare = (st, loc, bookId) => reconMinusRows(st, loc, bookId).reduce((n, r)=>n + r.counted - r.expected, 0);
+/* A sale of the title has gone from there: that much of its extra is settled. */
+function reconBack(st, loc, bookId, n){
+  const r = reconMinusRows(st, loc, bookId).slice(-1)[0]; if(!r) return;
+  r.expected += Math.min(n||1, r.counted - r.expected);
+  if(r.expected >= r.counted) Object.assign(r, {status:'done', answer:'Corrected', answeredBy:myName() || meLabel(), answeredAt:new Date().toISOString()});
+}
+/* The bell follows at once: a settled note goes, one with fewer extras left says how many. */
+function reconBell(){
+  if(!STATE || !(NOTES.items||[]).some(n=>n.kind==='extrasale')) return;
+  NOTES.items = NOTES.items.filter(n=>{ if(n.kind!=='extrasale') return true;
+    const r = (STATE.recon||[]).find(x=>x.id===n.id); if(!r) return true;
+    if(r.status==='done' || r.counted <= r.expected) return false;
+    n.text = reconExtraText(r); return true; });
+  bellDraw(); if($('#ntBody')) bellBodyDraw();
 }
 function invSet(st,loc,bookId,qty){
   let r=st.inventory.find(i=>i.location===loc&&i.bookId===bookId);
@@ -11652,7 +11677,7 @@ function renderWarehouseOverview(el){
   // Leaving out what is hidden where you are: the season's page, or Global Level (b252).
   const off = hiddenHere(), arrHere = arrOn(el);
   const cards = inRegionOrder((STATE.books||[]).filter(b=>!b.partnerId && !off.has(b.id))).map(b=>{
-    const per = units.map(u=>({u, n:stockAt(u, b.id)})).filter(x=>x.n>0);
+    const per = units.map(u=>({u, n:stockAt(u, b.id)})).filter(x=>x.n!==0);   // b595: below 0 too
     const total = per.reduce((t,x)=>t+x.n,0);
     /* Copies on the road belong to no region yet, so summing the regions alone
        quietly lost them — a batch of 20 in transit simply vanished from the
@@ -16433,7 +16458,7 @@ function saleModal(opts){
               /* If the sale moved, the copy moves with it: back onto the shelf
                  it was wrongly taken from, and off the one it really left. */
               if(moved && edit.type==='SALE' && edit.bookId){
-                invAdd(st, edit.location, edit.bookId, 1);
+                invAdd(st, edit.location, edit.bookId, 1); reconBack(st, edit.location, edit.bookId);
                 invAdd(st, newLoc, edit.bookId, -1);
               }
               Object.assign(s, legFields(L),
@@ -16581,7 +16606,7 @@ function bundleModal(edit){
   // Each book has a Buy count and a Pre-order count. A single transaction can
   // mix the two — buy the ones in stock, pre-order the ones that aren't.
   // At a warehouse, copies with its sub-warehouses are stock too (see the save step).
-  const stockAt = id => invQty(loc,id) + (backIn[id]||0);
+  const stockAt = id => invQty(loc,id) + (backIn[id]||0) + (backIn[id] ? reconSpare(STATE, loc, id) : 0);   // b595: an edit where the stock is below 0
   // As for one book: the rest waits under "Specialized Sales" unless this sale already uses it.
   const bSpecOpen = !!edit;          // an edit shows everything the transaction holds
   /* Book by book, like Add Stock (b304 practice, live b305; Gita): type the
@@ -17862,7 +17887,7 @@ function ccDests(loc){
 function ccFormHTML(loc){
   // A title already short in the count is the gap being reconciled, not books to count again.
   const short = new Set(reconOpen(loc).filter(r=>r.kind==='book' && r.counted < r.expected).map(r=>r.bookId));
-  const titles = byKindLang(shelfBooks()).filter(b=>invQty(loc, b.id) > 0 && !short.has(b.id));
+  const titles = byKindLang(shelfBooks()).filter(b=>invQty(loc, b.id) + reconSpare(STATE, loc, b.id) > 0 && !short.has(b.id));   // b595: extras still here are counted too
   if(!titles.length) return '';
   const dests = ccDests(loc), last = reconCountRow(loc);
   const wh = isWarehouseLoc(loc);
@@ -17969,14 +17994,14 @@ function reconSaveAll(loc, counts, keep){
   if(counts && Object.keys(counts).length){
     const ids = {}; Object.keys(counts).forEach(b=>{ ids[b] = reconNewId(); });
     const dest = loc, note = String(d.ccNote||'').trim();
-    commit(Object.assign({action:'closeCount', location:loc, dest, counts, ids, note}, keep ? {keep:true} : {}), st=>{
-      // b569: the server's own sums (doCloseCount): extras of an earlier count are on the shelf already.
-      const was = {}; (st.recon||[]).forEach(r=>{ if(r.location===loc && r.kind==='book' && r.status!=='done' && r.counted > r.expected) was[r.bookId] = (was[r.bookId]||0) + r.counted - r.expected; });
+    commit(Object.assign({action:'closeCount', location:loc, dest, counts, ids, note, minus:true}, keep ? {keep:true} : {}), st=>{
+      // b569, b595: the server's own sums (doCloseCount): extras of a count from before b595 come off the shelf again.
+      const was = {}; (st.recon||[]).forEach(r=>{ if(r.location===loc && r.kind==='book' && r.status!=='done' && r.counted > r.expected && r.ptype!=='minus') was[r.bookId] = (was[r.bookId]||0) + r.counted - r.expected; });
       st.recon = (st.recon||[]).filter(r=>!(r.location===loc && r.kind==='book' && r.status!=='done' && (counts[r.bookId]!==undefined || !(r.counted > r.expected))));
       st.recon.push({id:'tmpRc'+Date.now(), ts:when, location:loc, kind:'count', status:'done', by, dest, counted:0, expected:0});
       Object.keys(counts).forEach(bk=>{ const at = ((st.inventory||[]).find(x=>x.location===loc && x.bookId===bk)||{}).qty||0, exp = at - (was[bk]||0), got = counts[bk];
-        if(got!==exp) st.recon.push({id:ids[bk], ts:when, location:loc, kind:'book', bookId:bk, expected:Math.max(0, exp), counted:got + Math.max(0, -exp), status:'open', by, dest});
-        const put = got > exp ? got : Math.max(0, exp); if(put!==at) invSet(st, loc, bk, put); });
+        if(got!==exp) st.recon.push({id:ids[bk], ts:when, location:loc, kind:'book', bookId:bk, expected:Math.max(0, exp), counted:got + Math.max(0, -exp), status:'open', by, dest, ptype: got > exp ? 'minus' : '', cur: got > exp ? String(Math.max(0, exp)) : ''});
+        if(exp!==at){ invAdd(st, loc, bk, 0); st.inventory.find(x=>x.location===loc && x.bookId===bk).qty = exp; } });
     }, null, {keepOpen:true, onDone:()=>{}});
   }
   const pk = Object.keys(d.pay||{});
@@ -18311,7 +18336,7 @@ function reconModal(loc, mode){
         return r.kind==='pay' && seesMoney ? fileDelChip(id, `data-rcfdel="${esc(r.id)}" data-file="${esc(id)}"`) : nfChip(id, false); }).join('')}</div>` : ''}
       ${statusTxt(r)}
       ${r.kind==='book' && r.status!=='done' && g > 0 ? `<div class="rc-hsub">${esc(reconExtraText(r))}
-        ${mayExtraDel(loc) ? `<button type="button" class="btn btn-xs btn-ghost" data-act="rcextra" data-id="${esc(r.id)}">Delete extra sale</button>` : ''}</div>` : ''}
+        ${mayExtraDel(loc) && r.ptype!=='minus' ? `<button type="button" class="btn btn-xs btn-ghost" data-act="rcextra" data-id="${esc(r.id)}">Delete extra sale</button>` : ''}</div>` : ''}
     </div>`;
   };
   /* b470 (Gita 19 Dec): "Reconcile should only fire for the exact place where it's clicked" — at a region,
@@ -18495,7 +18520,7 @@ function mayExtraDel(loc){
   return reconIsOwner(loc) || isAdmin() || STATE.role==='coordinator' || (!!STATE.eventLead && !reconOwner(loc));
 }
 async function reconExtraDel(id){
-  const r = reconExtraHere(id); if(!r){ toast('That extra sale is already settled.'); return; }
+  const r = reconExtraHere(id); if(!r || r.ptype==='minus'){ toast('That extra sale is already settled.'); return; }
   const loc = r.location, nm = (bookById(r.bookId)||{name:'this title'}).name;
   const plain = h => { const d = document.createElement('div'); d.innerHTML = h; return d.textContent.replace(/\s+/g, ' ').trim(); };
   const list = (STATE.sales||[]).filter(s=>s.bookId===r.bookId && restoreLocOf(s)===loc).sort((a, b)=>new Date(b.ts) - new Date(a.ts));
@@ -24905,7 +24930,7 @@ function buildReport(part, opts){
   if(combo) TITLE.stock = 'STOCK LEFT';
   const comboBooks = combo ? inRegionOrder((STATE.books||[]).filter(b=>
     (STATE.sales||[]).some(x=>x.bookId===b.id && combo.has(x.location)) ||
-    [...combo].some(l=>invQty(l,b.id)>0))) : null;
+    [...combo].some(l=>invQty(l,b.id)!==0))) : null;
   const shelf = () => combo ? comboBooks : shelfBooks();
   /* Run one section; in the full report, put its heading above whatever it
      wrote. A section with nothing to say gets no heading either. */
@@ -25593,9 +25618,9 @@ function qrMayOrder(){
   if(isAdmin()) return true;
   return !!STATE && (STATE.role==='coordinator' || !!STATE.eventLead);
 }
-/* b593 (Gita, 26 Dec 2026, practice first): "QR's need to be clickable so that only one displays at a time." The codes are
+/* b593 (Gita, 26 Dec 2026): "QR's need to be clickable so that only one displays at a time." The codes are
    listed by name; a tap opens one and closes any other. A single code is simply shown. */
-const QR_ONE_ON = PRACTICE_NEW;
+const QR_ONE_ON = true;   // live 26 Dec (Gita: "You can push this one live.")
 function qrModal(){
   // Codes shared across the tour, plus any this region added of its own.
   const scope = CUR_REGION || SEASON;
@@ -36986,10 +37011,10 @@ function transferStockModal(opts){
         c.over = (loc, id) => loc===opts.fromLoc && Object.prototype.hasOwnProperty.call(cap, id) ? Math.max(0, cap[id] - q0.call(c, loc, id)) : 0;
         c.capped = true; }
       if(opts.edit && !c.reship){ const q1 = c.qty, bk = opts.back || {};
-        c.qty = (loc, id) => q1.call(c, loc, id) + ((bk[loc]||{})[id]||0); c.reship = true; }
+        c.qty = (loc, id) => q1.call(c, loc, id) + ((bk[loc]||{})[id]||0) + (c.here ? reconSpare(STATE, loc, id) : 0); c.reship = true; }   // b595: with its extra books
       // b590: editing a transfer from the Activity Log: its books count as back on the shelf they left.
       if(opts.redo && !c.redone){ const q2 = c.qty, bk = opts.redo.back || {};
-        c.qty = (loc, id) => q2.call(c, loc, id) + ((bk[loc]||{})[id]||0); c.redone = true; }
+        c.qty = (loc, id) => q2.call(c, loc, id) + ((bk[loc]||{})[id]||0) + (c.here ? reconSpare(STATE, loc, id) : 0); c.redone = true; }
       if(first && opts.edit && !opts.filled){ opts.filled = true; reshipFill(); draw(true); }
       else if(first && opts.redo && !opts.filled){ opts.filled = true; redoFill(); draw(true); }
       else if(first && opts.fill && !opts.filled){ opts.filled = true; fillItems(opts.fill); draw(true); }
@@ -37660,9 +37685,10 @@ function transferStockModal(opts){
       const id = cell.dataset.left;
       const moved = [...document.querySelectorAll(`#xfBody .xf-in[data-book="${id}"]`)].reduce((t,i)=>t+val(i),0);
       const left = Number(cell.dataset.total) - moved;
-      // b569: counted above the records: Updated goes from Current, never below 0, and one line says how many more.
+      // b569: counted above the records: Updated goes from Current, and one line says how many more.
       const more = fromCtx.over && fromPick.value ? fromCtx.over(fromPick.value.loc, id) : 0, m = document.querySelector(`#xfBody [data-more="${CSS.escape(id)}"]`);
-      cell.textContent = more && left >= 0 ? Math.max(0, left - more) : left; cell.classList.toggle('zero', left<0);
+      cell.textContent = more && left >= 0 ? left - more : left;   // b595: below 0, as the stock will read
+       cell.classList.toggle('zero', left<0);
       if(m){ const n = Math.min(more, moved - (Number(cell.dataset.total) - more)); m.hidden = !(n > 0); m.textContent = n > 0 ? n + ' more than the app has' : ''; }
       if(left<0) over = true;
       // A single shelf can be over-drawn too, when several shelves feed one row.
@@ -38271,8 +38297,8 @@ function soldByHand(ids){
       if(!await askSure('Delete this sale of ' + (bookById(s.bookId).name||'this title') + (s.name ? ' to ' + s.name : '') + '? One copy goes back on the shelf, and its payment is deleted with it.', 'Delete')) return;
       commit({action:'deleteSale', saleId:id},
         st=>{ const i = st.sales.findIndex(x=>x.saleId===id); if(i<0) return;
-              const v = st.sales[i], back = restoreLocOf(v); if(back) invAdd(st, back, v.bookId, 1); st.sales.splice(i, 1); },
-        'Sale deleted', {keepOpen:true});
+              const v = st.sales[i], back = restoreLocOf(v); if(back){ invAdd(st, back, v.bookId, 1); reconBack(st, back, v.bookId); } st.sales.splice(i, 1); },
+        'Sale deleted', {keepOpen:true}); reconBell();
       draw();
     });
     draw(); document.body.appendChild(ov);
@@ -40320,8 +40346,8 @@ document.addEventListener('click',e=>{
         +(members.some(m=>m.type==='SALE')?'The copies will be returned to stock.':''))) return;
       commit({action:'deleteBundle',bundle},
         st=>{ st.sales.filter(x=>x.bundle===bundle).forEach(m=>{
-                const back=restoreLocOf(m); if(back) invAdd(st,back,m.bookId,1); });
-              st.sales=st.sales.filter(x=>x.bundle!==bundle); }, 'Transaction deleted');
+                const back=restoreLocOf(m); if(back){ invAdd(st,back,m.bookId,1); reconBack(st,back,m.bookId); } });
+              st.sales=st.sales.filter(x=>x.bundle!==bundle); }, 'Transaction deleted'); reconBell();
       return;
     }
     const s=(STATE.sales||[]).find(x=>x.saleId===id);
@@ -40329,8 +40355,8 @@ document.addEventListener('click',e=>{
     if(!confirm('Delete '+label+'? '+(s&&s.type==='SALE'?'One copy will be returned to stock.':''))) return;
     commit({action:'deleteSale',saleId:id},
       st=>{const i=st.sales.findIndex(x=>x.saleId===id); if(i<0)return;
-           const x=st.sales[i]; const back=restoreLocOf(x); if(back) invAdd(st,back,x.bookId,1);
-           st.sales.splice(i,1);}, 'Deleted');
+           const x=st.sales[i]; const back=restoreLocOf(x); if(back){ invAdd(st,back,x.bookId,1); reconBack(st,back,x.bookId); }
+           st.sales.splice(i,1);}, 'Deleted'); reconBell();
     return;
   }
   if(a==='editbundle'){
