@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b590';
+var SERVER_BUILD = 'b591';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1234,7 +1234,7 @@ function handle(e) {
         case 'redoLast':         result = doRedoLast(params, who); break;
         case 'undoActivityPart': result = doUndoActivityPart(params, who); break;
         case 'setStockBulk':     doSetStockBulk(params);     break;
-        case 'adjustStockBulk':  doAdjustStockBulk(params);  break;
+        case 'adjustStockBulk':  doAdjustStockBulk(params, who);  break;
         case 'sell':             doSell(params, who);           break;
         case 'sellBundle':       doSellBundle(params);       break;
         case 'deleteBundle':     doDeleteBundle(params);     break;
@@ -3060,18 +3060,36 @@ function doReorder(p) {
    between devotees' homes), or simply one place to another — in this season or
    into another. Everything is checked before anything moves, so a transfer
    either happens whole or not at all. */
+/* b590/b591: Edit in the Activity Log (a transfer, or Add Stock) opens its form filled in; what is sent then replaces
+   that entry in one step. The old entry is undone first (it stays in the log, marked undone), and if the new one is
+   refused, nothing at all changes. Its costs are kept: they move over to the new movements (Gita, 26 Dec: "Please make
+   this for add stock as well"; the form shows them, so they are changed there). */
+var _keepCosts_ = false;
+function replaceEntry_(p, who, action, what) {
+  if (!p || !p.replaces) return;
+  var was = objectsOf_('_activity').filter(function (r) { return String(r.id) === String(p.replaces); })[0];
+  if (!was) throw new Error('That entry is no longer in the log, so it cannot be edited.');
+  if (was.undoneAt) throw new Error('That entry was already deleted, so it cannot be edited.');
+  if (String(was.action) !== action) throw new Error('Only ' + what + ' can be edited this way.');
+  var u = null; try { u = JSON.parse(String(was.undo || '')); } catch (x) { u = null; }
+  var pre = u && u.ids && u.ids.length ? String(u.ids[0]).split('_')[0] : '';
+  _keepCosts_ = true;
+  try { doUndoActivity({ id: String(p.replaces) }, who || { role: 'admin' }); } finally { _keepCosts_ = false; }
+  if (!pre || !p.movePrefix || String(p.movePrefix) === pre || !dbHas_('_expenses')) return;
+  dbUpdate_('_expenses', function (x) {
+    var L = bcJson_(x.bookLink);
+    return !!L && (L.k === 'tx' || L.k === 'print') && String(L.src || '') === 'm:' + pre;
+  }, function (x) {
+    var L = bcJson_(x.bookLink); L.src = 'm:' + String(p.movePrefix);
+    return { bookLink: JSON.stringify(L) };
+  });
+}
 function doTransferMulti(p, who) {
   /* b590 (Madhu Krishna's App Improvement, live Build Note, 26 Dec; Gita: "have the edit button take the user to the
      protocol, don't just edit it in the activity log"): Edit on a transfer in the Activity Log opens Transfer Stock
      filled in; what is sent then replaces that entry in one step. The old entry is undone first (it stays in the log,
      marked undone), and if the new transfer is refused, nothing at all changes. */
-  if (p.replaces) {
-    var was = objectsOf_('_activity').filter(function (r) { return String(r.id) === String(p.replaces); })[0];
-    if (!was) throw new Error('That entry is no longer in the log, so it cannot be edited.');
-    if (was.undoneAt) throw new Error('That entry was already deleted, so it cannot be edited.');
-    if (String(was.action) !== 'transferMulti') throw new Error('Only a transfer can be edited this way.');
-    doUndoActivity({ id: String(p.replaces) }, who || { role: 'admin' });
-  }
+  replaceEntry_(p, who, 'transferMulti', 'a transfer');
   var moves = (p.moves || []).map(function (m) {
     return { from: String(m.from || ''), to: String(m.to || ''), bookId: String(m.bookId || ''),
              qty: Math.max(0, Math.round(Number(m.qty) || 0)) };
@@ -8236,7 +8254,7 @@ function doSetStockBulk(p) {
 }
 
 /** Relative counts: "add 12 to what's already there" (negative to remove). */
-function doAdjustStockBulk(p) {
+function doAdjustStockBulk(p, who) {
   /* Already entered? A save can be sent twice, even hours later (a phone that
      was offline), and the same copies must never be added twice (b569). */
   if (p.movePrefix) {
@@ -8244,6 +8262,7 @@ function doAdjustStockBulk(p) {
     (p.items || []).forEach(function (it) { sent[p.movePrefix + '_' + String(it.bookId)] = 1; });
     if (objectsOf_('_stockmoves').some(function (m) { return sent[String(m.id)]; })) return;
   }
+  replaceEntry_(p, who, 'adjustStockBulk', 'an Add Stock entry');   // b591: Edit from the Activity Log (after the resend check)
   var loc = placeOf_(p.location);
   var items = p.items || [];
   var map = loadInvMap_();
@@ -12686,7 +12705,7 @@ function describe_(action, p, result, moves, who) {
     if (p[f] && p[f] !== OUTSIDE_ORIGIN) regions[String(p[f])] = 1; });
   var note = p.note ? ' — “' + String(p.note) + '”' : '';
   // b590: an edited transfer says so, inside its note, so the log keeps it when it words the entry again.
-  if (action === 'transferMulti' && p.replaces) note = ' — “' + (p.note ? String(p.note) + ' · ' : '') + 'Edited: replaces an earlier entry”';
+  if ((action === 'transferMulti' || action === 'adjustStockBulk') && p.replaces) note = ' — “' + (p.note ? String(p.note) + ' · ' : '') + 'Edited: replaces an earlier entry”';
   var movesUndo = ids.length ? { type: 'moves', ids: ids } : null;
   var reg = function (id) { if (String(id || '') === HQ_REGION) return HQ_WH_NAME; var r = regionById_(String(id || '')); return r ? r.name : 'a region'; };   // b475: Delhi's warehouse by its name
   var d = { text: '', undo: null };
@@ -13016,7 +13035,10 @@ function activityRecord_(action, p, result, who) {
     return;
   }
   try {
-    var moves = _moveBuffer.map(function (r) {
+    /* b591: movements already written during this change count too. Something that reads the movement log mid-change
+       (a printing cost tied to movements, when the cap check runs) writes the buffer out early, and the entry then lost
+       its movements ("Stock changed", no Delete). */
+    var moves = (_jrnOuter ? [] : _jrnMoves).concat(_moveBuffer).map(function (r) {
       return { id: String(r[0]), kind: String(r[2]), from: String(r[3] || ''), to: String(r[4] || ''),
                bookId: String(r[5]), qty: Number(r[6]) || 0 };
     });
@@ -13781,7 +13803,7 @@ function markMovesUndone_(ids) {
    shipment (bookLink ship) go with them. */
 var _shipCostsGone = 0;
 function dropShipCosts_(moveIds, shipId) {
-  if (!dbHas_('_expenses')) return;
+  if (_keepCosts_ || !dbHas_('_expenses')) return;   // b591: an edit keeps its costs
   var gone = objectsOf_('_expenses').filter(function (x) {
     var L = null; try { L = typeof x.bookLink === 'string' ? JSON.parse(x.bookLink || 'null') : x.bookLink; } catch (e) { L = null; }
     if (!L) return false;
@@ -14735,6 +14757,7 @@ function buildNotesAll_() {
    notes it built. When that build reaches the practice server (on merge), those notes move to Built by themselves, once:
    one row each, and only a note still under To Build (one put back by hand stays put; a build is done only once). */
 var BUILT_BY_CLAUDE_ = {
+  b591: ['bnmy3cds75q84j'],   // live: Sales Screen has My cash and only your own sales
   b590: ['bnmy38d9v1g6z5', 'bnmy3c1haxkurk', 'bnmy3c819o996v'],   // live: sort with no Done; reconcile QRs together; Activity Log by place + Edit
   b588: ['bnmy37m8lsup75'],   // live #10, in-house payment accounts
   // b587 (25 Dec): live #1 to #8 and practice #201.
@@ -14774,6 +14797,7 @@ var BUILT_BY_CLAUDE_ = {
    though I deleted the text. You can ignore sentence fragments like this in the future, and just delete those notes."):
    the fragments a build drops move to Deleted (she can still bring one back from there), once per build. */
 var DELETED_BY_CLAUDE_ = {
+  b591: ['bnmy3cb3jekf5d'],   // practice, "Sometimes when I save thing": a leftover fragment
   b587: ['bnmy37kojgqayu'],   // live #9, a half sentence that live #10 says in full
   b553: ['bnmxyob4oe80l9'],
   b543: ['bnmxy3vzeg64io'],
