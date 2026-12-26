@@ -1,6 +1,6 @@
 /* Optional, needs Playwright + Chromium: node test/browser-lastyear604.js
    b604 (Gita, 26 Dec 2026: "have the app show how many books were sold at that location the previous year"; practice first):
-   last year's Big Books are typed in Edit event, shown on the event's Big Books card and in its WhatsApp report, undone with
+   last year's Big Books are typed in New event or Edit Location, shown on the event's Big Books card and in its WhatsApp report, undone with
    ↶, and nowhere in the live app. The real server code, at iPhone, Android and desktop sizes. */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){ return require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'); } })();
 const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..'), API = 'https://script.google.com/x/exec', SHOT = process.env.SHOT || '';
@@ -40,40 +40,48 @@ async function setup(practice) {
     page.see = () => page.evaluate(() => { const box = document.querySelector('#totals'), c = box.querySelector('.tc-book');
       const out = [...box.querySelectorAll('.tcard')].some(k => { const r = k.getBoundingClientRect(); return r.right > innerWidth + 1 || [...k.querySelectorAll('*')].some(e => { const q = e.getBoundingClientRect(); return q.width && (q.right > r.right + 1 || q.left < r.left - 1); }); });
       return { card: c.innerText.replace(/\s+/g, ' '), rep: String(buildReport('books')), out, spill: document.documentElement.scrollWidth > innerWidth + 1 }; });
-    page.set = async (id, v) => { await page.evaluate(i => eventModal(i), id); await page.waitForTimeout(300); await page.fill('#evLast', v); };
+    // Through the menu, as she does it: Location Admin, Edit Location, at the event itself.
+    page.set = async (id, v) => { await page.at('event', id); await page.evaluate(() => document.querySelector('[data-act="placeedit"]').click()); await page.waitForSelector('#evLast'); await page.waitForTimeout(300); await page.fill('#evLast', v); };
     return page;
   };
   for (const z of [{ tag: 'iPhone', w: 390, h: 844 }, { tag: 'Android', w: 360, h: 740 }, { tag: 'desktop', w: 1280, h: 900 }]) {
     const S = await setup(true), p = await open(S, z, '?practice'), n = z.tag + ': ';
     let k = await p.at('event', 'ev_k'); ck(n + 'nothing typed yet: the card is as it was', !/Last year/.test(k.card + k.rep), k.card);
-    await p.set('ev_k', '3x'); await p.click('#saveEv'); ck(n + 'only whole numbers', /whole number/.test(await p.textContent('#modalErr')));
+    await p.set('ev_k', '3x'); await p.click('#ppSave'); ck(n + 'only whole numbers', /whole number/.test(await p.textContent('#modalErr')));
     await p.fill('#evLast', '41');
     if (SHOT) await p.screenshot({ path: `${SHOT}/lastyear-edit-${z.tag}.png` });
     // The number keypad up: a phone that shrinks the page (Android) still shows Save.
     if (z.w < 600) await p.setViewportSize({ width: z.w, height: z.h - 300 });
-    const b = await p.evaluate(() => { const r = document.querySelector('#saveEv').getBoundingClientRect(), f = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2), m = document.querySelector('#modal'); return { hit: f && f.id === 'saveEv', w: m.scrollWidth <= m.clientWidth + 1 }; });
-    ck(n + 'Save shows and nothing spills in Edit event, keypad up', b.hit && b.w, b);
-    S.writes.length = 0; await p.click('#saveEv'); await p.waitForFunction(() => !document.querySelector('#overlay.show'), null, { timeout: 8000 }); await p.setViewportSize({ width: z.w, height: z.h }); await p.waitForTimeout(400);
+    const b = await p.evaluate(() => { const r = document.querySelector('#ppSave').getBoundingClientRect(), f = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2), m = document.querySelector('#modal'); const g = document.querySelector('#ppTabs'); return { tabs: g.clientHeight > 20 && g.scrollHeight <= g.clientHeight + 1, hit: f && f.id === 'ppSave', w: m.scrollWidth <= m.clientWidth + 1 }; });
+    ck(n + 'Save shows and nothing spills in Edit Location, keypad up', b.hit && b.w && b.tabs, b);
+    S.writes.length = 0; await p.click('#ppSave'); await p.waitForFunction(() => !document.querySelector('#overlay.show'), null, { timeout: 8000 }); await p.setViewportSize({ width: z.w, height: z.h }); await p.waitForTimeout(400);
     ck(n + 'few rows written ' + S.writes.length, S.writes.length <= 8, S.writes);
     k = await p.see(); ck(n + 'the card says it at once', /22 ?sold.*Last year: 41/i.test(k.card), k.card);
     ck(n + 'the WhatsApp report says the same', /Last year - 41 Big Books Sold/.test(k.rep), k.rep);
     ck(n + 'nothing spills', !k.out && !k.spill);
     if (SHOT) await p.screenshot({ path: `${SHOT}/lastyear-event-${z.tag}.png` });
-    await p.set('ev_p', '57'); await p.click('#saveEv'); await p.waitForFunction(() => !document.querySelector('#overlay.show'), null, { timeout: 8000 }); k = await p.at('event', 'ev_p');
+    await p.set('ev_p', '57'); await p.click('#ppSave'); await p.waitForFunction(() => !document.querySelector('#overlay.show'), null, { timeout: 8000 }); k = await p.at('event', 'ev_p');
     ck(n + 'an event with no sales yet shows it too', /0 ?sold.*Last year: 57/i.test(k.card) && /Last year - 57/.test(k.rep) && !k.out && !k.spill, k.card);
     k = await p.at('event', 'ev_k'); ck(n + 'each event keeps its own', /Last year: 41/.test(k.card), k.card);
     for (const [l, i] of [['region', 'rg_d'], ['season', '']]) { k = await p.at(l, i); ck(n + l + ': not shown, nothing spills', !/Last year/.test(k.card + k.rep) && !k.out && !k.spill, k.card); }
-    await p.at('event', 'ev_k'); await p.set('ev_k', '999999'); await p.click('#saveEv'); await p.waitForFunction(() => !document.querySelector('#overlay.show'), null, { timeout: 8000 }); k = await p.see();
+    await p.at('event', 'ev_k'); await p.set('ev_k', '999999'); await p.click('#ppSave'); await p.waitForFunction(() => !document.querySelector('#overlay.show'), null, { timeout: 8000 }); k = await p.see();
     ck(n + 'the longest number fits', /999999/.test(k.card) && !k.out && !k.spill, k.card);
     const ev = async () => (await S.O({ action: 'getState', season: S.SA })).state.events.find(e => e.eventId === 'ev_k').lastYear;
     await S.O({ action: 'undoLast', season: S.SA }); const u = await ev(); ck(n + '↶ takes it back', u === 41, u);
     await S.O({ action: 'redoLast', season: S.SA }).catch(e => ck(n + 'redo ' + e.message, false)); const r = await ev(); ck(n + '↷ puts it back', r === 999999, r);
-    await p.set('ev_k', ''); await p.click('#saveEv'); await p.waitForFunction(() => !document.querySelector('#overlay.show'), null, { timeout: 8000 }); k = await p.see();
+    await p.set('ev_k', ''); await p.click('#ppSave'); await p.waitForFunction(() => !document.querySelector('#overlay.show'), null, { timeout: 8000 }); k = await p.see();
     ck(n + 'emptied: gone from the card', !/Last year/.test(k.card), k.card);
+    // An event already closed, and one just being made.
+    await S.O({ action: 'closeLocation', season: S.SA, kind: 'event', id: 'ev_p', override: true }); await p.evaluate(() => pull());
+    await p.set('ev_p', '63'); await p.click('#ppSave'); await p.waitForFunction(() => /Last year: 63/.test(document.querySelector('#totals').innerText), null, { timeout: 8000 }).catch(() => {});
+    k = await p.see(); ck(n + 'a closed event takes it too', /Last year: 63/.test(k.card), k.card);
+    await p.at('region', 'rg_d'); await p.evaluate(() => eventModal()); await p.fill('#evname', 'Lakeside'); await p.fill('#evLast', '12'); await p.click('#saveEv');
+    await p.waitForFunction(() => /Last year: 12/.test(document.querySelector('#totals').innerText), null, { timeout: 8000 }).catch(() => {});
+    k = await p.see(); ck(n + 'typed while making a new event', /Last year: 12/.test(k.card), k.card);
     ck(n + 'no page errors', !p.errs.length, p.errs); await p.close();
   }
   const L = await setup(false), p = await open(L, { w: 390, h: 844 }, '');
-  await L.O({ action: 'placeMetaSet', kind: 'events', id: 'ev_k', lastYear: 41 }); await p.evaluate(() => pull()); const k = await p.at('event', 'ev_k'); await p.evaluate(() => eventModal('ev_k'));
+  await L.O({ action: 'placeMetaSet', kind: 'events', id: 'ev_k', lastYear: 41 }); await p.evaluate(() => pull()); const k = await p.at('event', 'ev_k'); await p.evaluate(() => document.querySelector('[data-act="placeedit"]').click()); await p.waitForSelector('#ppName');
   ck('live: no box, no line, nothing kept', !/Last year/.test(k.card + k.rep) && !(await p.$('#evLast')) && (await L.O({ action: 'getState', season: L.SA })).state.events.every(e => e.lastYear === undefined));
   await browser.close(); t.forEach(([n, ok]) => console.log((ok ? 'PASS ' : 'FAIL ') + n));
   const f = t.filter(x => !x[1]).length; console.log(f ? f + ' failed' : 'all ' + t.length + ' passed'); process.exitCode = f ? 1 : 0;

@@ -11934,12 +11934,23 @@ function promCurModal(){
   $('#pcSave').addEventListener('click', ()=>{ const v = $('#pcSel').value; closeModal(); setPromCur(v); toast(v ? 'Totals now in '+(CUR_LABEL[v]||v)+' on your screen' : 'Totals back to the first currency'); });
 }
 /* b604 (Gita, 26 Dec 2026, practice first): "have the app show how many books were sold at that location the previous
-   year". Typed in Edit event; shown at the event only, on its Big Books card and in the WhatsApp report. */
+   year". Typed in New event or Edit Location; shown at the event only, on its Big Books card and in the WhatsApp report. */
 const LASTYEAR_ON = PRACTICE_NEW;
 function lastYearHere(){
   if(!LASTYEAR_ON || CUR_LEVEL!=='event') return undefined;
   const e = (STATE.events||[]).find(x=>x.eventId===CUR_LOC);
   return e && e.lastYear!==undefined ? e.lastYear : undefined;
+}
+/* The box to type it, the same in New event, Edit event and Edit Location. */
+const lastYearWas = ev => ev && ev.lastYear!==undefined ? String(ev.lastYear) : '';
+const lastYearHTML = ev => LASTYEAR_ON ? `<div class="field"><label>Big Books sold last year</label><input id="evLast" type="text" inputmode="numeric" maxlength="6" value="${esc(lastYearWas(ev))}"></div>` : '';
+/* Puts what was typed into meta, only if it changed; false when it is not a whole number. */
+function lastYearRead(ev, meta){
+  const box = $('#evLast'); if(!box) return true;
+  const v = box.value.trim();
+  if(v && !/^\d+$/.test(v)){ $('#modalErr').textContent = 'Big Books sold last year: type a whole number.'; return false; }
+  if(v!==lastYearWas(ev)) meta.lastYear = v;
+  return true;
 }
 function renderTotals(){
   const s=tourSales();          // our tiles never include consignment
@@ -28805,13 +28816,13 @@ function regionSeasonModal(regionId, st){
   };
 }
 function eventModal(edit, after){
-  const lyEv = edit ? (STATE.events||[]).find(x=>x.eventId===edit) : null, lyWas = lyEv && lyEv.lastYear!==undefined ? String(lyEv.lastYear) : '';   // b604
+  const lyEv = edit ? (STATE.events||[]).find(x=>x.eventId===edit) : null;   // b604
   openModal(`
     ${mHead(edit?(FIN_ON?'Edit event':'Rename event'):'New event')}
     <div class="m-body">
       <div class="field"><label>Event name</label><input id="evname" type="text" placeholder="e.g. Gurudeva's Welcome" value="${edit?esc(locName(edit)):''}"></div>
       ${placeMetaHTML('events')}
-      ${LASTYEAR_ON ? `<div class="field"><label>Big Books sold last year</label><input id="evLast" type="text" inputmode="numeric" maxlength="6" value="${esc(lyWas)}"></div>` : ''}
+      ${lastYearHTML(lyEv)}
       ${subRegionsOf(CUR_REGION).length ? `<div class="field"><label>Sub-region</label><select id="evsub">
         <option value="">${esc((currentRegion()||{}).name||'The region')}, general</option>
         ${subRegionsOf(CUR_REGION).map(x=>`<option value="${esc(x.id)}" ${(edit ? subOfEvent(edit) : curSub())===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}
@@ -28831,9 +28842,7 @@ function eventModal(edit, after){
     if(!name){$('#modalErr').textContent='Enter a name.';return;}
     const meta = pm.read();
     if(meta.err){ $('#modalErr').textContent = meta.err; return; }
-    if($('#evLast')){ const v = $('#evLast').value.trim();   // b604
-      if(v && !/^\d+$/.test(v)){ $('#modalErr').textContent = 'Big Books sold last year: type a whole number.'; return; }
-      if(v!==lyWas) meta.lastYear = v; }
+    if(!lastYearRead(lyEv, meta)) return;   // b604
     // Which sub-region it is in (b280), saved beside the event.
     const subSel = $('#evsub'), sub = subSel ? subSel.value : null, subReg = CUR_REGION;
     const saveSub = id => { if(sub===null || sub===subOfEvent(id)) return;
@@ -34370,7 +34379,7 @@ function placePickModal({title, kinds, drawBody, save, saveLabel, dropdowns, sea
   }
   openModal(`${mHead(title)}
     <div class="m-body">
-      <div class="seg ro-tabs" id="ppTabs"></div>
+      <div class="seg ro-tabs" id="ppTabs"${LASTYEAR_ON ? ' style="flex-shrink:0"' : ''}></div>
       <div id="ppPick" class="pp-pick"></div>
       <div id="ppBody"></div>
       <div class="err" id="modalErr"></div>
@@ -34455,7 +34464,7 @@ function placeEditModal(){
          this is where, if neded, we can re-open things."): a closed place says so here, with Reopen. */
       const shut = kind!=='hq' && !!p.closedAt, NMK = {season:'Season', region:'Region', event:'Event'};
       const reopenRow = shut ? `<div class="warn">${esc(p.name||'')} is closed.${isAdmin() ? ` <button type="button" class="btn btn-ghost btn-sm" id="ppReopen">↺ Reopen ${NMK[kind]}</button>` : ''}</div>` : '';
-      $('#ppBody').innerHTML = reopenRow + `<div class="field"><label>Name</label><input id="ppName" type="text" value="${esc(p.name||'')}"></div>${kind==='hq' ? '' : placeMetaHTML(K[kind])}${ord ? placeOrderHTML(kind, p, st) : ''}${titles ? regTitlesHTML(p, st) : ''}`;
+      $('#ppBody').innerHTML = reopenRow + `<div class="field"><label>Name</label><input id="ppName" type="text" value="${esc(p.name||'')}"></div>${kind==='hq' ? '' : placeMetaHTML(K[kind])}${kind==='event' ? lastYearHTML(p) : ''}${ord ? placeOrderHTML(kind, p, st) : ''}${titles ? regTitlesHTML(p, st) : ''}`;
       drawOrd();
       const ro = $('#ppReopen'); if(ro) ro.onclick = async ()=>{
         if(!await askSure('Reopen ' + (p.name||'') + '? It opens fully again, with the region and season above it.', 'Reopen')) return;
@@ -34473,6 +34482,7 @@ function placeEditModal(){
       if(!name){ $('#modalErr').textContent = 'Give it a name.'; return; }
       const meta = pm ? pm.read() : {};
       if(meta.err){ $('#modalErr').textContent = meta.err; return; }
+      if(kind==='event' && !lastYearRead(p, meta)) return;   // b604
       const here = sn===STATE.activeSeason;
       if(name!==p.name){
         if(kind==='season') commit({action:'saveSeason', seasonId:id, name},
@@ -34489,7 +34499,7 @@ function placeEditModal(){
         commit({action:'editRegion', regionId:id, name, currencies:(p.currencies||['USD']).join(','), books:rtNow, season:sn},
           s2=>{ if(!here && kind!=='hq') return; const r=(s2.regions||[]).find(x=>x.regionId===id); if(r) r.books = rtNow.split(','); }, null);
       }
-      if(FIN_ON && K[kind]) placeMetaSave(K[kind], id, meta);
+      if(FIN_ON && K[kind]){ const saved = placeMetaSave(K[kind], id, meta); if(meta.lastYear!==undefined && saved) saved.then(()=>pull()); }   // saved or refused, the page then takes the server's own
       const ids = ord ? ord.map(x=>x.id) : null;
       if(ids && ordKind===kind && ids.join(',')!==ordWas){
         const k = kind, sortIn = s2=>{
@@ -34502,6 +34512,12 @@ function placeEditModal(){
         else commit({action:'reorder', kind:k, ids, season:sn}, s2=>{ if(here) sortIn(s2); }, null);
       }
       closeModal(); toast('Saved');
+      // The new number shows at once, never the old one for a moment (b604).
+      if(meta.lastYear!==undefined){
+        [BASE, STATE, st].forEach(s2=>{ const e = s2 && (s2.events||[]).find(x=>x.eventId===id); if(!e) return;
+          if(meta.lastYear==='') delete e.lastYear; else e.lastYear = Number(meta.lastYear); });
+        renderTotals();
+      }
     }});
 }
 
