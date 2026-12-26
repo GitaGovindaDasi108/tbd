@@ -6253,8 +6253,46 @@ function getSeasonName_() {
 var LASTYEAR_ON_ = false;
 function setLastYearOn_(on) { LASTYEAR_ON_ = !!on; }
 function lastYearAll_() { try { return JSON.parse(propGet_('lastYear') || '{}') || {}; } catch (e) { return {}; } }
+/* b605 (Gita, 26 Dec 2026: "I want you to fill it out. I don't want to enter things by hand."; practice first): the list from
+   last winter's sheets, kept in one setting, `lastYearList` ({ season: id, at: { 'region|event': number } }), and sent by
+   Claude with the read-only key (core.js), because this repository is public and the numbers are not. An event of that
+   season takes its number by its region's and its own name, so one made later has it at once and nothing is written.
+   What a person typed wins; an emptied box is kept as '' so the list does not fill it again. */
+function lastYearKey_(region, name) {
+  var n = function (x) { return String(x || '').toLowerCase().replace(/[^a-z0-9\u00c0-\uffff]+/g, ''); };
+  return n(region) + '|' + n(name);
+}
+function lastYearList_() { try { return JSON.parse(propGet_('lastYearList') || '{}') || {}; } catch (e) { return {}; } }
+function lastYearListed_(L, regions, e) {
+  if (!L.at) return undefined;
+  var r = regions.filter(function (x) { return String(x.regionId) === String(e.regionId) && String(x.seasonId) === L.season; })[0];
+  return r ? L.at[lastYearKey_(r.name, e.name)] : undefined;
+}
+/* The number an event shows: typed, else listed; undefined when neither. */
+function lastYearOf_(ly, L, regions, e) {
+  var own = ly[e.eventId];
+  if (own !== undefined) return own === '' ? undefined : Number(own) || 0;
+  return lastYearListed_(L, regions, e);
+}
+/* list: [{ region, event, sold }]. Replaces the whole list; an empty one takes it away. Only when it differs is it written. */
+function lastYearListSet_(season, list) {
+  if (!objectsOf_('_seasons').some(function (s) { return String(s.seasonId) === String(season); })) throw new Error('No such season.');
+  if (!Array.isArray(list) || list.length > 500) throw new Error('A list of up to 500 events, please.');
+  var at = {};
+  list.forEach(function (x) {
+    var k = lastYearKey_(x && x.region, x && x.event);
+    if (/^\||\|$/.test(k) || !/^\d{1,6}$/.test(String(x.sold))) throw new Error('Each needs a region, an event and a whole number.');
+    if (at[k] !== undefined) throw new Error('Listed twice: ' + String(x.region) + ', ' + String(x.event));
+    at[k] = Number(x.sold);
+  });
+  var n = Object.keys(at).length, v = n ? JSON.stringify({ season: String(season), at: at }) : '{}', changed = v !== (propGet_('lastYearList') || '{}');
+  if (changed) propSet_('lastYearList', v);
+  var ly = lastYearAll_(), L = lastYearList_(), regions = objectsOf_('_regions');
+  return { listed: n, changed: changed, shown: objectsOf_('_events').filter(function (e) { return lastYearOf_(ly, L, regions, e) !== undefined; })
+    .map(function (e) { return { eventId: String(e.eventId), name: String(e.name), lastYear: lastYearOf_(ly, L, regions, e) }; }) };
+}
 function eventsOrdered_() {
-  var ly = LASTYEAR_ON_ ? lastYearAll_() : {};
+  var ly = LASTYEAR_ON_ ? lastYearAll_() : {}, L = LASTYEAR_ON_ ? lastYearList_() : {}, lyRegs = L.at ? objectsOf_('_regions') : [];
   return closedLast_(objectsOf_('_events').map(function (e, i) {
     var t = e.createdAt instanceof Date ? e.createdAt.getTime() : Number(new Date(e.createdAt));
     return { eventId: String(e.eventId), name: String(e.name), createdAt: e.createdAt,
@@ -6280,7 +6318,7 @@ function eventsOrdered_() {
     var o = { eventId: e.eventId, name: e.name, createdAt: e.createdAt,
               payTypes: e.payTypes || [], hidden: e.hidden || '',
               regionId: e.regionId, closedAt: e.closedAt, sort: e.sort, rates: e.rates || null };
-    if (ly[e.eventId] !== undefined) o.lastYear = Number(ly[e.eventId]) || 0;   // b604
+    var n = lastYearOf_(ly, L, lyRegs, e); if (n !== undefined) o.lastYear = n;   // b604
     return o;
   }));
 }

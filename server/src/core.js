@@ -1687,8 +1687,9 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
      against them: READ_KEY on the server, sent as "key" (or as the
      Authorization header). It can only read: "export" gives every table, the
      settings and the people with their roles (never sign-ins or receipts);
-     "state" gives a season as Universal sees it in the app. Nothing else is
-     answered, so nothing can be saved, changed or deleted with it. */
+     "state" gives a season as Universal sees it in the app. The only things it
+     can change are named below: Build Notes taken to build (b533) and, in
+     practice, the list of last year's Big Books (b605). */
   function readOnly(p) {
     const key = String(p.key || '');
     if (!readKey || readKey.length < 24 || key !== readKey) return { ok: false, error: 'Not allowed.' };
@@ -1707,11 +1708,20 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     /* b492: the Build Notes alone, and a screenshot named in one of them, for building what Gita asked. */
     if (p.what === 'buildnotes') return { ok: true, result: app.buildNotesAll_() };
     /* b533 (Gita, 22 Dec): Claude takes the notes to build: those still under To Build move to Being Built (practice,
-       and, since b559, live too; one row a note). The only change this key can make, and only to Build Notes. */
+       and, since b559, live too; one row a note). With lastyear-list below (practice), the only changes this key can make. */
     if (p.what === 'buildnotes-take') {
       const moved = app.buildNotesTake_();
       if (moved.length) try { app.bumpRev_(); } catch (e) {}
       return { ok: true, result: { moved, notes: app.buildNotesAll_() } };
+    }
+    /* b605 (Gita, 26 Dec 2026: "I want you to fill it out"): the Big Books sold at last winter's events, which Claude sends
+       from her sheets, since the code is public. Practice only; it changes that one setting and nothing else. */
+    if (practice && p.what === 'lastyear-list') {
+      try {
+        const r = app.lastYearListSet_(String(p.season || ''), p.list);
+        if (r.changed) try { app.bumpRev_(); } catch (e) {}
+        return { ok: true, result: r };
+      } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
     }
     if (p.what === 'file') {
       const id = String(p.id || '');
@@ -1742,6 +1752,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
        checkPush), so a start-over never emails or pushes the live items it brings in. */
     const props = Object.assign({}, r.result.props || {});
     Object.keys(props).forEach(k => { if (/^(mailSeen|pushSeen):/.test(k)) delete props[k]; });
+    // b605: last year's Big Books live only in practice for now, so the copy from live keeps them.
+    ['lastYear', 'lastYearList'].forEach(k => { const v = kv.getProp(k); if (v && props[k] === undefined) props[k] = v; });
     importAll(tables, props);
     if (vapid) kv.setProp('vapidJwk', vapid);
     auth.replacePeople(r.result.people || {});

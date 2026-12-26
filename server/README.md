@@ -150,9 +150,9 @@ reach the live records.
 ## The read-only key, for Claude (b253)
 
 Lets Claude, working on the app in its own cloud space, **read** the live
-records to check its work against real numbers. It can never save, change or
-delete anything: the server answers the key with exactly two things, and
-nothing else.
+records to check its work against real numbers. The server answers the key with
+the things listed here and nothing else. It changes nothing except the last
+two: Build Notes taken to build, and practice's list of last year's Big Books.
 
 - `{"action":"readOnly","what":"state","season":"<id>"}`: a season (or Earthly
   HQ) as Universal sees it in the app. Leave `season` out for the active one.
@@ -161,6 +161,10 @@ nothing else.
 - `{"action":"readOnly","what":"buildnotes"}` (b492): the App Developers' Build Notes.
 - `{"action":"readOnly","what":"file","id":"n_…"}` (b492): a screenshot named in a Build Note, no other file.
   For the practice space's notes, `tbs-practice` needs its own `READ_KEY`; then `TBS_URL=https://tbs-practice.gitagovinda.workers.dev/ server/read-live.sh buildnotes`.
+- `{"action":"readOnly","what":"buildnotes-take"}` (b533): moves the notes under To Build to Being Built.
+- `{"action":"readOnly","what":"lastyear-list","season":"<id>","list":[{"region":"…","event":"…","sold":0}]}` (b605,
+  practice only): replaces the list of Big Books sold at last winter's events. It changes that one setting. An empty list
+  takes it away. The numbers stay out of this public repository.
 
 The key goes in the request as `"key"`, or as the header
 `Authorization: Bearer <key>`. A wrong or missing key gets "Not allowed."; a

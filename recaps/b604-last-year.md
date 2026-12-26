@@ -9,7 +9,17 @@ Practice only (App Developers in 🧪 Practice space). The live app is unchanged
 - Edit Location, practice: the Global / Season / Region / Event tabs at the top keep their height. On a small Android screen they were squashed out of sight; live still has this.
 - Shown at the event only. Region, season and Global Level totals do not add last year up yet.
 - Kept in one setting (`lastYear`). A save wrote 4 rows in the test. No last-year figures are in the code, because the repository is public.
-- "Start over from the live app" clears what was typed in practice.
+- "Start over from the live app" keeps the numbers (b605).
 - Manual step: merge, then hard-refresh practice.
 - To go live: LASTYEAR_ON = true (index.html) and app.setLastYearOn_(true) and the `practice &&` in placeMetaSet (server/src/core.js, expenses.js), all together.
 - Tests: test/browser-lastyear604.js (iPhone, Android and desktop sizes, keypad up, live unchanged). Not tried on a real phone.
+
+## b605: the numbers filled in by Claude, not typed (26 Dec 2026)
+
+Gita: "I want you to fill it out. I don't want to enter things by hand."
+
+- [ ] Every event of Book Tour '27 with the same name and region as last winter's shows its number by itself, events made later included.
+- [ ] A number typed by hand wins; emptied by hand, it stays empty; ↶ and ↷ work.
+- Sent by Claude after the merge with the read-only key: `server/read-live.sh lastyear <season id> <list.json>`. The key can now change this one setting, in practice only. Live refuses it. The list stays out of this public repository.
+- Going live also needs `lastyear-list` allowed on live (core.js) and the list sent there.
+- Test: test/lastyearlist605.js.
