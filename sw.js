@@ -79,6 +79,13 @@ async function fresh(req, own) {
 /* Phone notifications (b430). The server sends a short message through the
    phone maker's own free push service; here it is shown, and a tap opens the
    app at the bell. A red count goes on the app's icon where the phone allows. */
+/* b601 (Gita, live Build Note, 26 Dec: "They should only show when something is new and only show the number of new
+   notifications. Right now it shows the total number of notifications."): the icon's number counts the messages that
+   came since the bell was last opened, kept here; opening the bell sets it back to nothing and clears the old messages
+   from the phone. (Before, it counted every message still sitting on the phone.) */
+const BADGE = 'tbs-badge';
+const badgeGet = () => caches.open(BADGE).then(c => c.match('n')).then(r => r ? r.text() : '0').then(t => Number(t) || 0).catch(() => 0);
+const badgeSet = n => caches.open(BADGE).then(c => c.put('n', new Response(String(n)))).catch(() => {});
 self.addEventListener('push', e => {
   let m = {};
   try { m = e.data ? e.data.json() : {}; } catch (err) { m = { body: e.data ? e.data.text() : '' }; }
@@ -86,8 +93,15 @@ self.addEventListener('push', e => {
   e.waitUntil(Promise.all([
     self.registration.showNotification(title, { body: m.body || '', tag: m.tag || 'tbs', renotify: true,
       icon: 'home-icon-192.png', badge: 'favicon-192.png', data: { url: m.url || './' } }),
-    (self.navigator && self.navigator.setAppBadge) ? self.registration.getNotifications()
-      .then(list => self.navigator.setAppBadge(Math.max(1, list.length))).catch(() => {}) : Promise.resolve()
+    badgeGet().then(n => badgeSet(n + 1).then(() => (self.navigator && self.navigator.setAppBadge) ? self.navigator.setAppBadge(n + 1) : null)).catch(() => {})
+  ]));
+});
+self.addEventListener('message', e => {
+  if (!e.data || e.data.type !== 'tbs-seen') return;
+  e.waitUntil(Promise.all([
+    badgeSet(0),
+    (self.navigator && self.navigator.clearAppBadge) ? self.navigator.clearAppBadge().catch(() => {}) : null,
+    self.registration.getNotifications().then(list => list.forEach(n => n.close())).catch(() => {})
   ]));
 });
 
