@@ -1,6 +1,6 @@
 /* Optional, needs Playwright + Chromium: node test/browser-margin597.js
    b597 (Gita, 26 Dec 2026: "Sellers should not see profit margins for books that have a per-book cost"): each role signs in to
-   the real server code at an event that sold a book with a printing cost, and opens every sale. In practice, the owner's
+   the real server code at an event that sold a book with a printing cost, and opens every sale. The owner's (practice; live since b598)
    🛒 Sales Screen (the event as a Regional Seller sees it) shows none of it either. */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){ return require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'); } })();
 const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..'), API = 'https://script.google.com/x/exec', SHOT = process.env.SHOT || '';
