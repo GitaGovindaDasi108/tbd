@@ -3712,7 +3712,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b604</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b606</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -5853,6 +5853,7 @@ function newOpId(){
 
 async function post(payload, opts){
   if(!CONFIG.APPS_SCRIPT_URL) throw new Error('No Apps Script address set in config.js.');
+  payload = Object.assign({qp:1}, payload);   // b606: this page knows the QR pictures by their short names
   if(REIMB_KEY) payload = Object.assign({k:REIMB_KEY}, payload);
   else if(SHARE_KEY) payload = Object.assign({k:SHARE_KEY, by:whoAmI()}, payload);
   // The owner's app on the Cloudflare server: this device's sign-in goes with every request.
@@ -6775,6 +6776,7 @@ async function pull(){
   // What the server says it is running, from this reply — not from a saved copy.
   LIVE_BUILD = d.build || (d.state && d.state.serverBuild) || LIVE_BUILD;
   if(!ACT_PREFETCHED) setTimeout(activityPrefetch, 3000);   // the log, ready before it is opened
+  setTimeout(qrPull, 1200);                                   // b606: QR pictures this phone does not have yet
   setTimeout(mergeOnceAsk, 1500);                             // b350: the one-time Gpay → GPay merge
   // Only retire ops that existed when this read began; anything committed while
   // it was in flight is not represented in what came back.
@@ -25767,6 +25769,89 @@ function specialityReportModal(){
   });
 }
 
+/* ---- The QR pictures (b606; Gita, 26 Dec 2026, "Yes to both") ----
+   Every refresh used to bring all the pictures again, 4.4 MB each time anyone saved. The page now gets a short name
+   for each (qrRef_ in Code.gs) and asks for a picture only once; it is then kept on this phone, so it also shows
+   with no signal. */
+const QRP = { mem:{}, busy:false, again:false, bad:{} };
+const QR_REFS = new Map();
+function qrRefOf(src){
+  src = String(src||'');
+  if(src.length<=2000 || src.slice(0,5)!=='data:') return src;
+  if(QR_REFS.has(src)) return QR_REFS.get(src);
+  let a = 2166136261, b = 5381;
+  for(let i=0;i<src.length;i++){ const c = src.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b, 33) + c | 0; }
+  const ref = 'qr:' + (a>>>0).toString(36) + '.' + (b>>>0).toString(36) + '.' + src.length;
+  if(QR_REFS.size>=40) QR_REFS.clear();
+  QR_REFS.set(src, ref);
+  return ref;
+}
+function qrStore(mode, fn){
+  return new Promise((ok, bad)=>{
+    const r = indexedDB.open('tbs-qr', 1);
+    r.onupgradeneeded = ()=>r.result.createObjectStore('pics');
+    r.onerror = ()=>bad(r.error);
+    r.onsuccess = ()=>{ const db = r.result;
+      try{ const tx = db.transaction('pics', mode), q = fn(tx.objectStore('pics'));
+        tx.oncomplete = ()=>{ db.close(); ok(q && q.result); };
+        tx.onerror = tx.onabort = ()=>{ db.close(); bad(tx.error); }; }
+      catch(e){ db.close(); bad(e); } };
+  });
+}
+/* A picture has come: kept, and put wherever it is waited for. */
+function qrHave(ref, src, keep){
+  QRP.mem[ref] = src; delete QRP.bad[ref];
+  if(keep) qrStore('readwrite', st=>st.put(src, ref)).catch(()=>{});
+  document.querySelectorAll('img[data-qrp]').forEach(im=>{ if(im.dataset.qrp!==ref) return;
+    im.src = src; im.removeAttribute('style'); im.removeAttribute('data-qrp');
+    const w = im.nextElementSibling; if(w && w.classList.contains('qr-wait')) w.remove(); });
+}
+function qrImg(src, cls, alt){
+  const pic = /^qr:/.test(src||'') ? QRP.mem[src] : src;
+  if(pic) return `<img class="${cls}" src="${esc(pic)}" alt="${esc(alt||'')}">`;
+  return `<img class="${cls}" data-qrp="${esc(src)}" alt="${esc(alt||'')}" style="${cls==='qr-img' ? 'display:none' : 'visibility:hidden'}">` + (cls==='qr-img'
+    ? `<div class="hint qr-wait">${QRP.bad[src] ? 'The picture could not be loaded. Check your signal.' : '<span class="spin-d"></span> Loading…'}</div>` : '');
+}
+/* The pictures this page names and does not have: from this phone first, then from the server, one at a time. */
+async function qrPull(){
+  if(QRP.busy){ QRP.again = true; return; }
+  const want = ()=>[...new Set(((STATE&&STATE.qr)||[]).map(q=>q.src).filter(x=>/^qr:/.test(x||'') && !QRP.mem[x]))];
+  if(!want().length) return;
+  QRP.busy = true;
+  try{
+    for(const ref of want()){
+      let pic = '';
+      try{ pic = await qrStore('readonly', st=>st.get(ref)); }catch(e){}
+      if(pic){ qrHave(ref, pic); continue; }
+      try{ pic = ((await post({action:'qrPics', refs:[ref]}, {timeoutMs:60000})).result||{})[ref] || ''; }catch(e){}
+      if(pic) qrHave(ref, pic, true);
+      else { QRP.bad[ref] = 1;
+        document.querySelectorAll('img[data-qrp]').forEach(im=>{ const w = im.nextElementSibling;
+          if(im.dataset.qrp===ref && w && w.classList.contains('qr-wait')) w.textContent = 'The picture could not be loaded. Check your signal.'; }); }
+    }
+  }finally{ QRP.busy = false; }
+  if(QRP.again){ QRP.again = false; qrPull(); }
+}
+/* A big picture made smaller before it is saved: at most 1,350 dots on its longer side, as a photo. One already
+   that small, or that would not get smaller, is left exactly as it is. */
+function qrSmaller(src){
+  return new Promise(ok=>{
+    if(!/^data:image\/(png|jpe?g|webp|bmp)/.test(src||'') || src.length<=200000) return ok(src);
+    const im = new Image();
+    im.onerror = ()=>ok(src);
+    im.onload = ()=>{ try{
+      const big = Math.max(im.naturalWidth, im.naturalHeight);
+      if(!big || (/^data:image\/jpe?g/.test(src) && big<=1350)) return ok(src);
+      const k = Math.min(1, 1350/big), c = document.createElement('canvas');
+      c.width = Math.round(im.naturalWidth*k); c.height = Math.round(im.naturalHeight*k);
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0,0,c.width,c.height); x.drawImage(im,0,0,c.width,c.height);
+      const out = c.toDataURL('image/jpeg', 0.85); c.width = c.height = 0;
+      ok(/^data:image\/jpeg/.test(out) && out.length<src.length*0.8 ? out : src);
+    }catch(e){ ok(src); } };
+    im.src = src;
+  });
+}
+
 /* The codes in the order this page shows them (b355): the page's own order
    list first (qrOrder, kept per region or SEASON), then any code not in it. */
 function qrShown(scope){
@@ -25776,7 +25861,7 @@ function qrShown(scope){
   // b579: a region's code also put on the whole season is the same picture twice here, so it shows once.
   const seen = {};
   return all.map((q,i)=>({q,i})).sort((a,b)=>(at(a.q.id)-at(b.q.id)) || (a.i-b.i)).map(x=>x.q)
-    .filter(q=>(seen[q.src] = seen[q.src] || q.scope)===q.scope);
+    .filter(q=>{ const k = qrRefOf(q.src); return (seen[k] = seen[k] || q.scope)===q.scope; });
 }
 /* Event Leads and up may change the order, at any time, closed places too (b355, Gita). */
 function qrMayOrder(){
@@ -25790,7 +25875,8 @@ function qrModal(){
   // Codes shared across the tour, plus any this region added of its own.
   const scope = CUR_REGION || SEASON;
   const mine = qrShown(scope);
-  const inside = q => `<img class="qr-img" src="${esc(q.src)}" alt="${esc(q.label)} QR code">
+  QRP.bad = {};
+  const inside = q => `${qrImg(q.src, 'qr-img', q.label + ' QR code')}
           ${q.caption ? q.caption.split('\n').map(l=>`<div class="qr-line">${esc(l)}</div>`).join('') : ''}`;
   const one = QR_ONE_ON && mine.length>1;
   const cards = one ? mine.map(q=>`
@@ -25814,6 +25900,7 @@ function qrModal(){
       </div>
     </div>
     <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Close</button></div>`);
+  qrPull();
   if(one){
     const rows = [...document.querySelectorAll('#modal .qr-one')];
     rows.forEach(d=>d.querySelector('summary').addEventListener('click', e=>{
@@ -25833,7 +25920,7 @@ function qrOrderModal(){
   function draw(){
     $('#qroList').innerHTML = list.map((q,i)=>`
       <div class="qro-row" data-id="${i}">${BN8_ON ? '<span class="ro-grip" title="Drag to move">⠿</span>' : ''}
-        <img class="qr-thumb" src="${esc(q.src)}" alt="">
+        ${qrImg(q.src, 'qr-thumb')}
         <div class="qro-name">${esc(q.label)}</div>
         <button type="button" class="btn btn-ghost btn-xs qro-mv" data-mv="-1" data-i="${i}" ${i===0?'disabled':''} aria-label="Move up">↑</button>
         <button type="button" class="btn btn-ghost btn-xs qro-mv" data-mv="1" data-i="${i}" ${i===list.length-1?'disabled':''} aria-label="Move down">↓</button>
@@ -25852,7 +25939,7 @@ function qrOrderModal(){
       <button class="btn btn-ghost" data-act="qr">Cancel</button>
       <button class="btn btn-primary" id="qroSave">Save</button>
     </div>`);
-  draw();
+  draw(); qrPull();
   $('#qroList').addEventListener('click', e=>{
     const b = e.target.closest('.qro-mv'); if(!b || b.disabled) return;
     const i = Number(b.dataset.i), j = i + Number(b.dataset.mv);
@@ -25882,6 +25969,7 @@ async function qrEditModal(which){
     catch(e){ openModal(`${mHead('Manage payment codes')}<div class="m-body"><div class="err">${esc(e.message)}</div></div><div class="m-foot"><button class="btn btn-ghost" data-act="qr">Back</button></div>`); return; }
   }
   qrEditDraw(t, all);
+  qrPull();
 }
 function qrPlaces(){
   const seasons = (STATE.seasons||[]).slice(), regs = (STATE.allRegions||[]).concat(STATE.regions||[]);
@@ -25907,9 +25995,9 @@ function qrEditDraw(t, all){
   const shared = all.filter(q=>q.scope!==scope && q.src).sort((a,b)=>(b.scope===SEASON)-(a.scope===SEASON));
   const reuse = [];
   function reuseFill(){
-    const seen = new Set(work.map(q=>q.src));
+    const seen = new Set(work.map(q=>qrRefOf(q.src)));
     reuse.length = 0;
-    shared.forEach(q=>{ if(seen.has(q.src)) return; seen.add(q.src);
+    shared.forEach(q=>{ const k = qrRefOf(q.src); if(seen.has(k)) return; seen.add(k);
       const from = q.scope===SEASON ? 'Whole season' : regName(q.scope);
       reuse.push({v:q.id, l:q.label + (from ? ' · ' + from : '')}); });
     const f = $('#qrPickF'); if(f) f.hidden = !reuse.length;
@@ -25919,7 +26007,7 @@ function qrEditDraw(t, all){
   function render(){
     const rows = work.map((q,i)=>`
       <div class="qr-edit">
-        <img class="qr-thumb" src="${esc(q.src)}" alt="">
+        ${qrImg(q.src, 'qr-thumb')}
         <div class="qr-fields">
           <input class="qr-label" data-i="${i}" value="${esc(q.label)}" placeholder="e.g. Wise">
           <textarea class="qr-cap" data-i="${i}" rows="2" placeholder="Caption — name, email, link">${esc(q.caption)}</textarea>
@@ -25971,15 +26059,38 @@ function qrEditDraw(t, all){
   $('#qrSave').addEventListener('click', async ()=>{
     const bad=work.find(q=>!q.label.trim());
     if(bad){ $('#modalErr').textContent='Give every code a label.'; return; }
+    /* b606: big pictures are made smaller as they are saved, wherever the same picture is used in this season, so a
+       code on both still shows once. One save a picture: each fits in the log, so ↶ can bring each one back. */
+    const btn = $('#qrSave'); btn.disabled = true;
+    const here = sid===STATE.activeSeason, less = {};
+    for(const q of work){
+      const src = /^qr:/.test(q.src) ? QRP.mem[q.src] : q.src; if(!src) continue;
+      const small = await qrSmaller(src), ref = qrRefOf(small);
+      if(small!==src) less[qrRefOf(src)] = small;
+      if(/^qr:/.test(ref)) qrHave(ref, small, true);
+      q.src = small;
+    }
+    if(!btn.isConnected) return;                 // closed meanwhile: not saved
+    const kept = all.slice().sort((a,b)=>(a.sort||0)-(b.sort||0)).map(q=>({id:/^tmp/.test(q.id) ? '' : q.id, scope:q.scope, label:q.label, caption:q.caption, src:qrRefOf(q.src)}));
+    const rowsOf = (sc, list)=>list.filter(q=>q.scope===sc).map(q=>({id:q.id,label:q.label,caption:q.caption,src:q.src}));
+    const shown = (sc, rows)=>st=>{ st.qr=(st.qr||[]).filter(q=>q.scope!==sc)
+                .concat(rows.map((q,i)=>({id:q.id||('tmp'+i),scope:sc,label:q.label,caption:q.caption,src:qrRefOf(q.src),sort:i}))); };
+    try{
+      for(const q of kept){
+        const small = less[q.src]; if(!small) continue;
+        q.src = small;
+        const rows = rowsOf(q.scope, kept), body = {action:'qrSave', scope:q.scope, rows, small:1};
+        if(here) commit(body, shown(q.scope, rows)); else await post(Object.assign({season:sid}, body));
+        q.src = qrRefOf(small);
+      }
+    }catch(e){ btn.disabled = false; $('#modalErr').textContent = e.message; return; }
+    const saved = new Set(kept.map(q=>q.src));
+    work.forEach(q=>{ const k = qrRefOf(q.src); if(saved.has(k)) q.src = k; });
     if(sid===STATE.activeSeason){
-      commit({action:'qrSave',scope,rows:work},
-        st=>{ st.qr=(st.qr||[]).filter(q=>q.scope!==scope)
-                .concat(work.map((q,i)=>({id:q.id||('tmp'+i),scope,label:q.label,caption:q.caption,src:q.src,sort:i}))); },
-        'Payment codes saved');
+      commit({action:'qrSave',scope,rows:work}, shown(scope, work), 'Payment codes saved');
       setTimeout(qrModal,0);
       return;
     }
-    const btn = $('#qrSave'); btn.disabled = true;
     try{ await post({action:'qrSave', season:sid, scope, rows:work}); toast('Payment codes saved for ' + (scope===SEASON ? sName : rName + ' · ' + sName)); closeModal(); }
     catch(e){ btn.disabled = false; $('#modalErr').textContent = e.message; }
   });
