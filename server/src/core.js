@@ -12,6 +12,7 @@ import { makeExpenses } from './expenses.js';
 import { makeNotify } from './notify.js';
 import { makeWebPush } from './webpush.js';
 import { soloHide } from './solohide.js';
+import { DATES603 } from './dates603.js';
 
 // Where the exchange rates come from (the first source Code.gs tries).
 export const RATES_URL = 'https://open.er-api.com/v6/latest/USD';
@@ -372,7 +373,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     try { app.setUndoKey_(''); } catch (err) {}   // b539: nobody's ↶ ↷ until we know who is asking
     // b502: the one-time repair runs on the first request after this deploy, not an hour later.
     if (!REOPEN_FIXED) { REOPEN_FIXED = true; try { app.sheetMemoClear_(); app.setSeasonContext_(''); app.reopenParentsFix_(); } catch (err) { console.log('reopenParentsFix_: ' + err); }
-      try { app.sheetMemoClear_(); app.setSeasonContext_(''); app.whoFill_(); } catch (err) { console.log('whoFill_: ' + err); } }   // b570, once
+      try { app.sheetMemoClear_(); app.setSeasonContext_(''); app.whoFill_(); } catch (err) { console.log('whoFill_: ' + err); } 
+      try { app.sheetMemoClear_(); app.setSeasonContext_(''); datesFill(); } catch (err) { console.log('datesFill: ' + err); } }   // b570 and b603, once
     try {
       const out = await request1(e);
       // b465: stock that went back up turns its dismissed low stock alert back on, at once.
@@ -481,6 +483,37 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
         autoShutSeason(x.id);   // b499: a season whose regions all closed earlier
       } catch (err) { console.log('auto close sweep: ' + err); }
     });
+  }
+  /* b603 (Gita, 26 Dec 2026: "Is there a way I can batch edit and then send back to you to have it update?"): the dates
+     she filled in on her sheet go into the live app, once. A place whose dates were changed in the app after the sheet
+     was made keeps them. Three rows are written: the dates, that it is done, and one Activity Log line in her name,
+     which ↶ takes back whole. */
+  const DATES_KEY = 'datesFill603';
+  function datesFill() {
+    if (practice || kv.getProp(DATES_KEY)) return;
+    let d = {}; try { d = JSON.parse(kv.getProp('placeDates') || '{}') || {}; } catch (err) { d = {}; }
+    const has = { seasons: ['_seasons', 'seasonId'], regions: ['_regions', 'regionId'], events: ['_events', 'eventId'] }, ids = {};
+    Object.keys(has).forEach(k => { ids[k] = new Set(app.objectsOf_(has[k][0]).map(o => String(o[has[k][1]]))); });
+    const here = DATES603.filter(x => ids[x[0]].has(x[1]));
+    if (!here.length) return;                       // not Gita's records (a test, a new tour)
+    let n = 0;
+    here.forEach(([k, id, from0, to0, from, to]) => {
+      const cur = (d[k] = d[k] || {})[id] || {};
+      if ((cur.from || '') !== from0 || (cur.to || '') !== to0) return;
+      d[k][id] = { from, to }; n++;
+    });
+    kv.setProp(DATES_KEY, new Date().toISOString());   // before the journal opens, so ↶ never makes it run again
+    if (!n) return;
+    app.jrnBegin_();
+    let jrn = '';
+    try { app.jrnPropTouch_('placeDates'); kv.setProp('placeDates', JSON.stringify(d)); jrn = app.jrnDiff_(); }
+    finally { app.jrnAbort_(); }
+    const own = auth.ownerList()[0] || '';
+    app.activitySheet_();
+    app.dbInsert_('_activity', { id: 'Adates603', ts: new Date(), season: app.activeSeasonId_(), who: own ? auth.nameOf(own) : 'The app',
+      action: 'datesFill', text: 'Filled in the dates of ' + n + ' seasons, regions and events, from the dates sheet', locs: '', regions: '', moves: '',
+      undo: JSON.stringify({ type: 'jrn' }), undoneAt: '', undoneBy: '', parts: '', undoneParts: '', jrn, redo: '', whoKey: own ? 'e:' + own : '' });
+    app.cacheClear_();
   }
   /* b470: an event whose last day (Finance's dates) has passed counts its dollars at that day's rates. Looked at
      on the regular check at most once an hour; one row is written per event, once. */
