@@ -1,4 +1,4 @@
-/* b605 (Gita, 26 Dec 2026: "I want you to fill it out. I don't want to enter things by hand."; practice only): the list of
+/* b605 (Gita, 26 Dec 2026: "I want you to fill it out. I don't want to enter things by hand."; live since b610): the list of
    last year's Big Books, sent with the read-only key. Made-up places and numbers: this repository is public. */
 const path = require('path'), ROOT = path.join(__dirname, '..');
 require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server', 'build.cjs')], { stdio: 'ignore' });
@@ -24,7 +24,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   await P({ action: 'getState', season: SA });
   const list = [{ region: 'northtown', event: 'Riverside', sold: 41 }, { region: 'Northtown', event: 'Lake End', sold: 12 }];
   t.push(['a wrong key changes nothing', !(await K(prac, { key: 'x'.repeat(30), season: SA, list })).ok && await ly('ev_r') === undefined]);
-  t.push(['the live app refuses the list', !(await K(live, { season: SA, list })).ok]);
+  t.push(['live: a wrong key changes nothing', !(await K(live, { key: 'x'.repeat(30), season: SA, list })).ok && await ly('ev_r', L) === undefined]);
   for (const [n, x] of [['a season that is not there', { season: 'sn_no', list }], ['a number that is not whole', { season: SA, list: [{ region: 'a', event: 'b', sold: '3x' }] }], ['no event name', { season: SA, list: [{ region: 'a', event: ' ', sold: 3 }] }], ['the same event twice', { season: SA, list: list.concat(list[0]) }], ['no list', { season: SA }]])
     t.push(['refused: ' + n, !(await K(prac, x)).ok]);
   Pd.n = 0; Pd.log = []; const r = await K(prac, { season: SA, list });
@@ -41,8 +41,12 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   await P({ action: 'undoLast', season: SA }); t.push(['…and ↶ brings it back', await ly('ev_r') === 41]);
   await set('ev_o', '7');
   const rs = await P({ action: 'practiceReset' });
-  t.push(['"Start over from the live app" keeps the numbers', rs.ok && await ly('ev_r') === 41 && await ly('ev_o') === 7, rs]);
-  t.push(['live shows none', await ly('ev_r', L) === undefined]);
+  t.push(['"Start over from the live app": practice has what live has, none yet', rs.ok && await ly('ev_r') === undefined && await ly('ev_o') === undefined, rs]);
+  const before = JSON.stringify((await ask(live, { action: 'readOnly', key: KEY, what: 'export' })).result.tables);
+  const lv = await K(live, { season: SA, list }); t.push(['live takes the list and shows it', lv.ok && await ly('ev_r', L) === 41, lv]);
+  t.push(['…and nothing else on live changed', JSON.stringify((await ask(live, { action: 'readOnly', key: KEY, what: 'export' })).result.tables) === before]);
+  await P({ action: 'practiceReset' }); t.push(['…and a start-over brings it to practice', await ly('ev_r') === 41]);
+  await set('ev_o', '7');
   const no = await K(prac, { season: SA, list: [] }); t.push(['an empty list takes it away; what was typed stays', no.ok && await ly('ev_r') === undefined && await ly('ev_o') === 7]);
   let bad = 0; t.forEach(([n, ok, x]) => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x))); });
   console.log(bad ? bad + ' failed' : 'all ' + t.length + ' passed'); process.exitCode = bad ? 1 : 0;

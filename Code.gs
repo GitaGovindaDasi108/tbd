@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b609';
+var SERVER_BUILD = 'b610';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -6298,7 +6298,7 @@ function getSeasonName_() {
 /* b604 (Gita, 26 Dec 2026: "It would be cool to have the app show how many books were sold at that location the previous
    year"; practice first): the Big Books sold at an event the year before, typed in Edit event (expenses.js placeMetaSet)
    and kept in one setting, `lastYear` ({ event id: number }). */
-var LASTYEAR_ON_ = false;
+var LASTYEAR_ON_ = true;   // live since b610 (Gita, 26 Dec)
 function setLastYearOn_(on) { LASTYEAR_ON_ = !!on; }
 function lastYearAll_() { try { return JSON.parse(propGet_('lastYear') || '{}') || {}; } catch (e) { return {}; } }
 /* b605 (Gita, 26 Dec 2026: "I want you to fill it out. I don't want to enter things by hand."; practice first): the list from
