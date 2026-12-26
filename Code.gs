@@ -1110,7 +1110,7 @@ function handle(e) {
       (who.role === 'admin' ? 'main app' : (who.role === 'coordinator' ? 'coordinator link' : 'seller link'));
     // A signed-in person's own display name, set by the server (b222), outranks what the page sent.
     if (trustedWho && trustedWho.name) _cashBy = String(trustedWho.name).slice(0, 40);
-    /* b611: what a person in charge passes was counted by someone else: both names go on it. */
+    /* b612: what a person in charge passes was counted by someone else: both names go on it. */
     if (params.rcHold && action !== 'rcHold' && action !== 'rcHoldSet') {
       var rch = rcHoldAll_().filter(function (r) { return r.id === String(params.rcHold); })[0];
       if (rch && rch.status === 'held' && rch.by && rch.by !== _cashBy) _cashBy = (rch.by + ', passed by ' + _cashBy).slice(0, 90);
@@ -1558,7 +1558,7 @@ function scopedStateBuild_(who) {
   if (full.handovers) full.handovers = full.handovers.filter(function (h) { return mine[String(h.location)]; });
   if (full.exhibits) full.exhibits = full.exhibits.filter(function (x) { return mine[String(x.location)]; });   // b587
   if (full.payTx) full.payTx = full.payTx.filter(function (x) { return mine[String(x.location)] || (_meEmail && x.ownerId === String(_meEmail).toLowerCase()); });   // b588
-  if (full.rcHolds) full.rcHolds = full.rcHolds.filter(function (x) { return mine[String(x.location)] || (_meEmail && x.ownerId === String(_meEmail).toLowerCase()); });   // b611
+  if (full.rcHolds) full.rcHolds = full.rcHolds.filter(function (x) { return mine[String(x.location)] || (_meEmail && x.ownerId === String(_meEmail).toLowerCase()); });   // b612
   if (full.mismatches) full.mismatches = full.mismatches.filter(function (m) { return mine[String(m.location)]; });
   if (full.stockReqs) full.stockReqs = full.stockReqs.filter(function (r) { return mine[String(r.location)] || (!isSeller && !!myRegs[r.toRegion]); });
   if (full.instPlans) full.instPlans = full.instPlans.filter(function (r) { return mine[String(r.location)]; });
@@ -1614,7 +1614,7 @@ function scopedStateBuild_(who) {
     full.soldCounts = soldCounts_(full.sales);
     full.sales = []; full.cash = []; full.change = []; full.costs = []; full.handovers = [];
     if (full.recon) full.recon = full.recon.filter(function (r) { return r.kind !== 'pay' && r.kind !== 'got'; });
-    if (full.rcHolds) full.rcHolds = full.rcHolds.map(rcHoldNoMoney_);   // b611
+    if (full.rcHolds) full.rcHolds = full.rcHolds.map(rcHoldNoMoney_);   // b612
   }
   return full;
 }
@@ -1671,7 +1671,7 @@ function scopeToSeason_(st) {
   if (st.handovers) st.handovers = st.handovers.filter(function (h) { return mine[String(h.location)]; });
   if (st.exhibits) st.exhibits = st.exhibits.filter(function (x) { return mine[String(x.location)]; });   // b587
   if (st.payTx) st.payTx = st.payTx.filter(function (x) { return mine[String(x.location)] || (_meEmail && x.ownerId === String(_meEmail).toLowerCase()); });   // b588
-  if (st.rcHolds) st.rcHolds = st.rcHolds.filter(function (x) { return mine[String(x.location)] || (_meEmail && x.ownerId === String(_meEmail).toLowerCase()); });   // b611
+  if (st.rcHolds) st.rcHolds = st.rcHolds.filter(function (x) { return mine[String(x.location)] || (_meEmail && x.ownerId === String(_meEmail).toLowerCase()); });   // b612
   if (st.mismatches) st.mismatches = st.mismatches.filter(function (m) { return mine[String(m.location)]; });
   if (st.stockReqs) st.stockReqs = st.stockReqs.filter(function (r) { return mine[String(r.location)] || regionOk[r.toRegion]; });
   if (st.instPlans) st.instPlans = st.instPlans.filter(function (r) { return mine[String(r.location)]; });
@@ -1895,7 +1895,7 @@ function logisticsStateJson_() {
   full.soldCounts = soldCounts_(full.sales);
   full.sales = []; full.cash = []; full.change = []; full.costs = []; full.handovers = []; full.instPlans = [];
   if (full.recon) full.recon = full.recon.filter(function (r) { return r.kind !== 'pay' && r.kind !== 'got'; });
-  if (full.rcHolds) full.rcHolds = full.rcHolds.map(rcHoldNoMoney_);   // b611
+  if (full.rcHolds) full.rcHolds = full.rcHolds.map(rcHoldNoMoney_);   // b612
   if (full.everywhere) { full.everywhere.sales = []; full.everywhere.costs = []; }
   var out = JSON.stringify(full);
   try { cachePut_(out, rev + '_logistics'); } catch (e) {}
@@ -1972,7 +1972,7 @@ function stateJson_() {
   st.payTop = payTop_();
   st.payAcct = payAcct_();                                  // b588: which payment accounts are in-house, and whose the others are
   if (dbHas_('_paytx')) st.payTx = payTxAll_();
-  if (dbHas_('_rchold')) st.rcHolds = rcHoldAll_().filter(function (r) { return r.status === 'held' || r.status === 'back'; });   // b611
+  if (dbHas_('_rchold')) st.rcHolds = rcHoldAll_().filter(function (r) { return r.status === 'held' || r.status === 'back'; });   // b612
   /* Who made each sale, by sign-in, and the cash handed to Event Leads (b223) —
      sent only once there are any, so nothing changes for a tour without them. */
   if (dbCols_('_sales').indexOf('soldById') >= 0) {
@@ -4287,7 +4287,7 @@ var SELLER_ACTIONS = {
   sell:1, sellBundle:1, donate:1,
   exhibitAdd:1, exhibitReturn:1,   // b587: exhibition copies, at their own places (checked inside)
   setPayAcct:1, payTxAsk:1, payTxSent:1, payTxRecv:1,   // b588: in-house payment accounts (checked inside)
-  rcHold:1, rcHoldSet:1,   // b611: a reconciliation held for the person in charge (checked inside)
+  rcHold:1, rcHoldSet:1,   // b612: a reconciliation held for the person in charge (checked inside)
   editSale:1, editBundle:1, deleteSale:1,
   /* b549 (Gita, 22 Dec 4:17 PM IST: deleting a sale with a donation said "Not saved (deleteBundle) — That action is not
      available on this link."): a sale of several lines (a book with a donation, or several books) is deleted as one,
@@ -4485,7 +4485,7 @@ var APP_DEV_ONLY = { saveLabel: 1, setMenuOrder: 1,
    transferred back to the warehouse. In fact, they won't be able to see the
    money"): its region's books only. No selling, no money. */
 var INVENTORY_ACTIONS = { getState:1, ping:1, transferBulk:1, transferMulti:1, receiveShipment:1, saveHolder:1, ctPair:1,
-  closeCount:1, reconFix:1, reconNote:1, rcHold:1, rcHoldSet:1,   // b611
+  closeCount:1, reconFix:1, reconNote:1, rcHold:1, rcHoldSet:1,   // b612
   // Set Opening Stock (b376): the numbers on the Stock Report, never the shelf.
   openStock:1,
   // Requests for more stock (b382): books only.
@@ -6311,7 +6311,7 @@ function getSeasonName_() {
 /* b604 (Gita, 26 Dec 2026: "It would be cool to have the app show how many books were sold at that location the previous
    year"; practice first): the Big Books sold at an event the year before, typed in Edit event (expenses.js placeMetaSet)
    and kept in one setting, `lastYear` ({ event id: number }). */
-var LASTYEAR_ON_ = false;
+var LASTYEAR_ON_ = true;   // live since b610 (Gita, 26 Dec)
 function setLastYearOn_(on) { LASTYEAR_ON_ = !!on; }
 function lastYearAll_() { try { return JSON.parse(propGet_('lastYear') || '{}') || {}; } catch (e) { return {}; } }
 /* b605 (Gita, 26 Dec 2026: "I want you to fill it out. I don't want to enter things by hand."; practice first): the list from
@@ -14888,7 +14888,7 @@ function doSetPayAcct(p, who) {
   setMeta_('payAcct', JSON.stringify(map));
   return type;
 }
-/* ============================ RECONCILIATION REVIEW (b611) ============================
+/* ============================ RECONCILIATION REVIEW (b612) ============================
    Gita, 26 Dec 2026 6:22 PM IST: "The inventory people need to be able to enter their numbers as they are. The cash
    people need to be able to enter their numbers as they are. And be able to enter the transfer data as well. Then one
    brain needs to look at it all and pass it through." Asked how, she chose "Everything waits for Pass": nothing moves,
@@ -15621,7 +15621,7 @@ function noticesFor_(who, grant, email, opts) {
             text: 'Possible logging error for ' + bookName_(r.bookId) + '. Please investigate if ' + (n === 1 ? 'one entry needs' : n + ' entries need') + ' to be deleted.' });   // her words, 24 Dec 10:25 AM IST
     });
   }
-  /* b611: a reconciliation waiting for the person in charge to pass it, and one sent back to whoever counted it. */
+  /* b612: a reconciliation waiting for the person in charge to pass it, and one sent back to whoever counted it. */
   if (email && dbHas_('_rchold')) rcHoldAll_().forEach(function (r) {
     if (!regs[regionOf(r.location)]) return;
     var o = reconOwnerOf_(r.location), nm = locLabel_(r.location);

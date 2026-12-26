@@ -3695,6 +3695,43 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
 .req-badge{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:10px;background:#c0392b;color:#fff;font-size:.78em;font-weight:600}
 .signin-note{margin-top:14px;color:#2d5a3a;background:#eef6ef;border-radius:8px;padding:10px 12px;text-align:left}
 .pt-row .pt-cur{margin-left:auto;font-size:12.5px;padding:2px 4px;border:1px solid var(--line-d);border-radius:6px;background:var(--paper)}
+/* ---- b611 (Gita, 26 Dec 2026: "go through all phones and make sure you can see things") ----
+   Names that stay in view beside a scrolling table: capped by sxCap, long ones wrap. */
+.sx-cap{--ptg-n:fit-content(var(--sx-cap))}
+.sx-cap .ptg > div.ptg-first{white-space:normal;padding-right:4px;overflow-wrap:break-word;line-height:1.25}
+.sx-cap .ptg-first .tw{flex:none}
+.ptg > .con-rows{align-items:stretch}
+.sx-cap .ptg-first .ptg-label{white-space:normal;overflow-wrap:break-word}
+.sx-cap .ptg > div.ptg-s.ptg-first{padding-left:18px}
+.sx-cap > table tr > th:first-child{box-sizing:border-box;width:var(--sx-cap);max-width:var(--sx-cap);white-space:normal;overflow-wrap:break-word;line-height:1.25}
+/* Payment Accounts, Payments taken, Titles & Sections: the drop-down no longer squeezes the name. */
+.pa-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media (max-width:700px){
+  .pt-row:not(.pt-head){flex-wrap:wrap;row-gap:4px}
+  .pt-row > .pt-lbl{flex:1 1 60px}
+  .pt-row:not(.pt-head)::before{content:'';order:1;flex:0 0 100%;height:0}
+  .pt-row > .pt-ren,.pt-row > .pt-ind,.pt-row > .pt-cur,.pt-row > .ss-box{order:2}
+  .pt-row > .pt-ren,.pt-row > .pt-ind:not(.pt-ren ~ .pt-ind){margin-left:auto}
+  .pt-row > .ss-box{flex:0 0 120px}
+  .ts-row{flex-wrap:wrap;row-gap:6px}
+  .ts-row .ts-name{flex:1 1 60%}
+  .ts-row .ro-btns{flex:1 1 100%}
+  .ts-row .ro-btns > .ss-box{flex:1 1 auto;min-width:0}
+}
+/* Sales by Seller: many currencies go on to a second line, not off the edge. */
+.sb-fig.sb-money{white-space:normal;min-width:0}
+/* Names that were cut off with … on a phone show whole. */
+@media (max-width:560px){
+  .cost-where,.ba-nm,.ppl-rl,.li-row .li-who,.fx-row .fx-w{white-space:normal;overflow:visible;overflow-wrap:anywhere}
+  .ppl-rl{flex:0 1 auto;text-align:right} .ppl-line .cta-nm{min-width:84px;overflow-wrap:break-word}
+  .tl-row summary,.tl-l{flex-wrap:wrap;row-gap:3px}
+  .tl-row .tl-w{order:1;flex:1 1 100%;white-space:normal;overflow-wrap:anywhere}
+  .tl-row .tl-n{margin-left:auto}
+  .fin-dates th:first-child{position:sticky;left:0;z-index:1;background:var(--paper);white-space:normal;width:124px;min-width:124px;max-width:124px;box-sizing:border-box}
+  .row2:has(#cmFrom),.row2:has(#pplPlace){grid-template-columns:1fr}
+  .fin-dates td:last-child{min-width:210px}
+  .fin-dates .fin-dt-k{display:block} .fin-dt-1 th{padding-left:12px} .fin-dt-2 th{padding-left:20px}
+}
 </style>
 </head>
 <body>
@@ -7191,7 +7228,7 @@ const NOTE_KINDS = {
   pocity:['📍','Unmatched cities'],                                       // b574 (the owner only)
   permnew:['🔐','Permissions to set'],                                                  // b475
   autoclosed:['🔒','Closed by itself'],                                                // b499 (practice)
-  rchold:['🧮','Reconciliations to review'], rcback:['↩️','Reconciliations sent back']    // b611 (practice)
+  rchold:['🧮','Reconciliations to review'], rcback:['↩️','Reconciliations sent back']    // b612 (practice)
 };
 const noteOn = () => NOTE_ON && !SHARE_KEY && !REIMB_KEY && signedInHere() && !!ME;
 const noteSeenKey = () => 'tbs_note_seen_' + ((ME && ME.email) || '') + (VIEW_AS.get() ? '_va' : '');
@@ -9393,7 +9430,7 @@ function commit(payload, apply, okMsg, opts){
   // The season it was made in travels with it — a resend from another season
   // must still land where it was made.
   if(!SHARE_KEY && !payload.season && BASE && BASE.activeSeason) payload.season = BASE.activeSeason;
-  if(RCHOLD && !payload.rcHold && payload.action!=='rcHold'){ RCHOLD.push(JSON.parse(JSON.stringify(payload))); return; }   // b611: kept for review
+  if(RCHOLD && !payload.rcHold && payload.action!=='rcHold'){ RCHOLD.push(JSON.parse(JSON.stringify(payload))); return; }   // b612: kept for review
   outboxAdd(payload);                          // on the device before it is sent
   /* Belongs to the season it was made in, and to its own save — the opId lets
      it be retired once that save finally lands, however late. */
@@ -11945,7 +11982,8 @@ function promCurModal(){
 }
 /* b604 (Gita, 26 Dec 2026, practice first): "have the app show how many books were sold at that location the previous
    year". Typed in New event or Edit Location; shown at the event only, on its Big Books card and in the WhatsApp report. */
-const LASTYEAR_ON = PRACTICE_NEW;
+/* b610 (Gita, 26 Dec, 6:18 PM IST): "All sellers at all levels should be able to see this", "Make this live". */
+const LASTYEAR_ON = true;
 function lastYearHere(){
   if(!LASTYEAR_ON || CUR_LEVEL!=='event') return undefined;
   const e = (STATE.events||[]).find(x=>x.eventId===CUR_LOC);
@@ -12246,7 +12284,19 @@ function sxCue(el){
   if(stick) el.style.setProperty('--sx-st', stick + 'px'); else el.style.removeProperty('--sx-st');   // b436
 }
 let SX_T = 0;
-function sxAll(){ if(SX_T) return; SX_T = requestAnimationFrame(()=>{ SX_T = 0; document.querySelectorAll(SX_SEL).forEach(el=>{ try{ sxCue(el); }catch(e){} }); }); }
+/* b611 (Gita, 26 Dec: "when you scroll you can't actually see anything because the titles are so wide"): where the names
+   stay in view and the table scrolls, they take at most 40% of it and long ones wrap, so the figures always have room.
+   A table that fits as it is stays as it is. */
+const SX_NAME = 0.4;
+function sxCap(el){
+  if(!el.offsetParent) return;
+  const st = el.querySelector(':scope > .ptg > .ptg-h.ptg-first, :scope > table thead tr:first-child th:first-child');
+  if(!st || getComputedStyle(st).position!=='sticky') return;
+  el.classList.remove('sx-cap');
+  const cap = Math.round(el.clientWidth * SX_NAME);
+  if(el.scrollWidth > el.clientWidth + 2 && st.offsetWidth > cap){ el.style.setProperty('--sx-cap', cap + 'px'); el.classList.add('sx-cap'); }
+}
+function sxAll(){ if(SX_T) return; SX_T = requestAnimationFrame(()=>{ SX_T = 0; document.querySelectorAll(SX_SEL).forEach(el=>{ try{ sxCap(el); sxCue(el); }catch(e){} }); }); }
 try{
   new MutationObserver(ms=>{ if(ms.some(m=>![...m.addedNodes, ...m.removedNodes].every(n=>n.classList && n.classList.contains('sx-bar')))) sxAll(); })
     .observe(document.body, {childList:true, subtree:true});
@@ -12959,7 +13009,7 @@ function renderPayments(target){
   /* Every column is at least as wide as its widest figure (b295, Gita: "always
      check to make sure all data can be clearly displayed"); when that is wider
      than the panel, the table scrolls sideways instead of overlapping. */
-  const template = `minmax(max-content,auto) repeat(${curs.length}, minmax(max-content,auto)) minmax(max-content,auto)`;
+  const template = `var(--ptg-n,minmax(max-content,auto)) repeat(${curs.length}, minmax(max-content,auto)) minmax(max-content,auto)`;
 
   $(target||'#payBody').innerHTML = `
     <div class="ptg-scroll">
@@ -14710,7 +14760,8 @@ function sellerTilesHTML(){
     ${WHOLE_EVENT_ON ? (()=>{ /* b427 (Gita, 16 Dec, practice; live b454): the books sold here by everyone selling, beside their own. */
       const all = bookCounts(scopedSales().filter(x=>x.bookId && !isPartnerSale(x)));
       return `<div class="tcard"><div class="label">${CUR_LEVEL==='event' ? 'Whole event' : 'Everyone here'}</div>
-      <div class="value">${all.sold}<span class="value-lbl">sold</span>${all.pre?`<span class="value-pre">${preNote(all)}</span>`:''}</div>
+      <div class="value">${all.sold}<span class="value-lbl">sold</span>${all.pre?`<span class="value-pre">${preNote(all)}</span>`:''}${
+        lastYearHere()!==undefined ? `<span class="value-pre">Last year: ${lastYearHere()} Big Books</span>` : ''}</div>
       <div class="sub">by everyone selling${CUR_LEVEL==='event' ? ' at this event' : ' here'}</div></div>`; })() : ''}
     ${hasMyCash() || saleSimple() ? myCashTileHTML() : ''}`;   // b591: the Sales Screen always has My cash
 }
@@ -18228,7 +18279,7 @@ function reconFinishWire(loc){
     if(RCX && RCX.loc===loc && document.querySelector('#modal .rc-steps[data-rcf]')){ reconSnap(loc); const x = RCX; x.go(); return; }
     const counts = reconCounts(); if(counts===null) return;
     reconSnap(loc);
-    if(rcHoldFits(loc)){ rcHoldStart(loc, counts, {}); reconSaveAll(loc, counts, true); RD = null;   // b611: kept for the person in charge
+    if(rcHoldFits(loc)){ rcHoldStart(loc, counts, {}); reconSaveAll(loc, counts, true); RD = null;   // b612: kept for the person in charge
       if(RCHOLD && !RCHOLD.length){ RCHOLD = null; closeModal(); toast('Nothing was counted to send.'); return; }
       const msg = RCHOLD ? rcHoldSend(loc) : ''; closeModal(); toast(msg || 'Reconcile saved'); return; }
     reconSaveAll(loc, counts, true); RD = null;   // b569: the books stay here (without this the server refused an event's count)
@@ -18533,11 +18584,11 @@ function rcFlowFits(loc){
 }
 function rcDoneModal(loc, what, rb, boxes){
   const o = reconOwner(loc), mine = reconIsOwner(loc);
-  if(RCHOLD){ what = [rcHoldSend(loc)]; }   // b611: held for the person in charge; nothing has moved
+  if(RCHOLD){ what = [rcHoldSend(loc)]; }   // b612: held for the person in charge; nothing has moved
   const line = mine ? 'Your reconciliation data is saved. Thank you!' : (o && o.name ? '“' + o.name + '”' : 'The person in charge of reconciling') + ' has received your reconciliation data. Thank you!';
   flowDoneModal([].concat(what || [], line), rb, boxes || []);
 }
-/* b611 (Gita, 26 Dec 6:22 PM IST: "Then one brain needs to look at it all and pass it through." Asked how, she chose
+/* b612 (Gita, 26 Dec 6:22 PM IST: "Then one brain needs to look at it all and pass it through." Asked how, she chose
    "Everything waits for Pass"): practice. Reconcile's Submit for Review, by anyone but the person in charge, saves
    nothing: what it would have saved (the count, the money, the transfer, its shipping cost) is kept, in order, with
    what the review shows. The person in charge gets it on their To Do and on the place's Reconcile bar, and presses
@@ -18958,7 +19009,7 @@ function reconBar(){
   // At a region (b375): the issues of every place in it, each named.
   const locs = CUR_LEVEL==='region' && CUR_REGION ? locsInRegion(CUR_REGION) : [CUR_LOC];
   // b596 (Gita, 26 Dec 8:31 AM IST: "Regional sellers and below should not see reconciliation information.")
-  const holds = RC_HOLD_ON && STATE ? [].concat(...locs.map(l=>rcHolds(l))).filter(r=>r.status==='held' || (r.status==='back' && ME && r.byId===String(ME.email||'').toLowerCase())) : [];   // b611
+  const holds = RC_HOLD_ON && STATE ? [].concat(...locs.map(l=>rcHolds(l))).filter(r=>r.status==='held' || (r.status==='back' && ME && r.byId===String(ME.email||'').toLowerCase())) : [];   // b612
   const show = RECON_ON && STATE && maySeeRecon(CUR_LOC) && !saleSimple() && (CUR_LEVEL==='event' || CUR_LEVEL==='region') && CUR_LOC && (holds.length || locs.some(l=>reconCountRow(l) || reconPayRows(l).length || reconFlagRow(l)
     || (reconSeesMoney() && !plainSeller() && reconHandFlags(l).length)));
   if(!show){ if(bar) bar.remove(); return; }
@@ -27855,7 +27906,7 @@ async function deliverPickModal(id, bundle, payType){
       return;
     }
     send0(fromStock);
-    if(RCHOLD){ RCHOLD.push({action:'expSave', id:expId('X'), kind:'record', date:new Date().toISOString().slice(0,10), receipts:[], payTo:{}, by:whoAmI(), ...exp}); return; }   // b611
+    if(RCHOLD){ RCHOLD.push({action:'expSave', id:expId('X'), kind:'record', date:new Date().toISOString().slice(0,10), receipts:[], payTo:{}, by:whoAmI(), ...exp}); return; }   // b612
   post({action:'expSave', id:expId('X'), kind:'record', date:new Date().toISOString().slice(0,10), receipts:[], payTo:{}, by:whoAmI(), ...exp})
       .then(()=>toast('Delivered, with its shipping cost')).catch(e=>alert('Delivered, but the shipping cost was not saved: ' + e.message + '\nAdd it in Expenses.'));
   };
@@ -34655,7 +34706,7 @@ function placePickModal({title, kinds, drawBody, save, saveLabel, dropdowns, sea
   }
   openModal(`${mHead(title)}
     <div class="m-body">
-      <div class="seg ro-tabs" id="ppTabs"${LASTYEAR_ON ? ' style="flex-shrink:0"' : ''}></div>
+      <div class="seg ro-tabs" id="ppTabs" style="flex-shrink:0"></div>
       <div id="ppPick" class="pp-pick"></div>
       <div id="ppBody"></div>
       <div class="err" id="modalErr"></div>
@@ -38469,7 +38520,7 @@ function transferStockModal(opts){
     if(RC && !opts.rcSaved){ opts.rcSaved = true; const counts = {};
       document.querySelectorAll('#xfBody .xf-in[data-rc]').forEach(i=>{ counts[i.dataset.book] = val(i); });
       if(rcHoldFits(RC)) rcHoldStart(RC, counts, {to:t.loc, route:placeLabel(f) + ' → ' + placeLabel(t),
-        send: travel==='travel' && asksTravel(k) ? flowSendLines(flowEl('#xfWrap')) : [], ship: ship.on ? (ship.unknown ? 'Not known yet' : cashFmt(ship.amt, ship.cur)) : ''});   // b611
+        send: travel==='travel' && asksTravel(k) ? flowSendLines(flowEl('#xfWrap')) : [], ship: ship.on ? (ship.unknown ? 'Not known yet' : cashFmt(ship.amt, ship.cur)) : ''});   // b612
       try{ reconSaveAll(RC, counts, true); }catch(e){} RD = null; RCX = null; }
     const season = f.seasonId, fromHere = f.seasonId===STATE.activeSeason, toHere = toCtxHere();
     const done = 'Transferred to '+placeLabel(t);
@@ -40764,7 +40815,7 @@ document.addEventListener('click',e=>{
   if(a==='recsince'){ if(maySeeRecon(CUR_LOC)) reconSinceModal(t.dataset.loc); return; }   // b599
   if(a==='salesready'){ salesReadyGo(CUR_LOC); return; }
   if(a==='rcextra'){ reconExtraDel(t.dataset.id); return; }   // b569
-  if(a==='rcreview'){ rcReviewModal(t.dataset.id); return; }   // b611
+  if(a==='rcreview'){ rcReviewModal(t.dataset.id); return; }   // b612
   if(a==='addnewplace'){ addNewPlaceModal(t.dataset.then); return; }
   if(a==='transfer' || a==='externaltransfer'){ transferStockModal(); return; }
   // A closed place is read-only: refuse before anything is attempted, so the
