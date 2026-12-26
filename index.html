@@ -3196,6 +3196,8 @@ html.bn15 .ct-ticks{margin-bottom:4px}
 .fr-sec{border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:0 0 10px;background:#fff}
 .fr-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
 .fr-h > span{font-family:'Marcellus',serif;font-size:16px;color:var(--blue)}
+.rh-tbl td:first-child,.rh-tbl th:first-child{text-align:left}.rh-tbl .rh-off td{color:var(--red,#C0392B);font-weight:600}
+.rb-hold .btn{margin-left:6px}
 .fr-li{font-size:13.5px;padding:3px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
 .fr-h + .fr-li{border-top:0}
 .fr-sub{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-top:6px}
@@ -3712,7 +3714,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b609</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b612</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -7188,7 +7190,8 @@ const NOTE_KINDS = {
   lowcrit:['🔴','Critical low stock'], lowrev:['🟠','Review stock'],                  // b459
   pocity:['📍','Unmatched cities'],                                       // b574 (the owner only)
   permnew:['🔐','Permissions to set'],                                                  // b475
-  autoclosed:['🔒','Closed by itself']                                                 // b499 (practice)
+  autoclosed:['🔒','Closed by itself'],                                                // b499 (practice)
+  rchold:['🧮','Reconciliations to review'], rcback:['↩️','Reconciliations sent back']    // b611 (practice)
 };
 const noteOn = () => NOTE_ON && !SHARE_KEY && !REIMB_KEY && signedInHere() && !!ME;
 const noteSeenKey = () => 'tbs_note_seen_' + ((ME && ME.email) || '') + (VIEW_AS.get() ? '_va' : '');
@@ -7387,6 +7390,7 @@ function noteTodoHTML(list, fresh){
         ${n.kind==='receive' ? `${(n.lines||[]).map(l=>`<div class="nt-meta">${esc(l)}</div>`).join('')}<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="ntrecv" data-key="${esc(n.key)}">Counted: Mark Received</button></div>` : ''}
         ${n.kind==='pexp' && pendExps().some(y=>y.id===n.id) ? `<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="pexadd" data-id="${esc(n.id)}">Add cost</button></div>` : ''}
         ${n.kind==='autoclosed' ? `<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="ntacl" data-ans="ok" data-key="${esc(n.key)}">Approve</button> <button type="button" class="btn btn-ghost btn-xs" data-act="ntacl" data-ans="reopen" data-key="${esc(n.key)}">Re-open</button></div>` : ''}
+        ${n.kind==='rchold' && rcHolds().some(r=>r.id===n.id && r.status==='held') ? `<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="rcreview" data-id="${esc(n.id)}">Review</button></div>` : ''}
         ${n.kind==='extrasale' && (reconExtraHere(n.id)||{}).ptype==='' ? `<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="rcextra" data-id="${esc(n.id)}">Delete extra sale</button></div>` : ''}
         ${n.kind==='inst' || n.kind==='cashflag' ? `${(n.lines||[]).map(l=>`<div class="nt-meta">${esc(l)}</div>`).join('')}${n.phone ? `<div class="nt-acts"><a class="btn btn-ghost btn-xs" href="${esc(waUrl(n.phone))}" target="_blank" rel="noopener">💬 WhatsApp them</a></div>` : ''}` : ''}${n.group==='alert' ? ` <button type="button" class="btn btn-ghost btn-xs nt-lowoff" data-lowoff="${esc(n.id)}" data-lv="${esc(n.level||'')}" title="Stop alerts for this title (for you only)">Dismiss</button>` : ''}</div>`).join('')}</div>
     </details>`;
@@ -9389,6 +9393,7 @@ function commit(payload, apply, okMsg, opts){
   // The season it was made in travels with it — a resend from another season
   // must still land where it was made.
   if(!SHARE_KEY && !payload.season && BASE && BASE.activeSeason) payload.season = BASE.activeSeason;
+  if(RCHOLD && !payload.rcHold && payload.action!=='rcHold'){ RCHOLD.push(JSON.parse(JSON.stringify(payload))); return; }   // b611: kept for review
   outboxAdd(payload);                          // on the device before it is sent
   /* Belongs to the season it was made in, and to its own save — the opId lets
      it be retired once that save finally lands, however late. */
@@ -18222,7 +18227,11 @@ function reconFinishWire(loc){
     // b605: Reconcile's Confirm: what was typed is kept, and its transfer sends the books and saves it all.
     if(RCX && RCX.loc===loc && document.querySelector('#modal .rc-steps[data-rcf]')){ reconSnap(loc); const x = RCX; x.go(); return; }
     const counts = reconCounts(); if(counts===null) return;
-    reconSnap(loc); reconSaveAll(loc, counts, true); RD = null;   // b569: the books stay here (without this the server refused an event's count)
+    reconSnap(loc);
+    if(rcHoldFits(loc)){ rcHoldStart(loc, counts, {}); reconSaveAll(loc, counts, true); RD = null;   // b611: kept for the person in charge
+      if(RCHOLD && !RCHOLD.length){ RCHOLD = null; closeModal(); toast('Nothing was counted to send.'); return; }
+      const msg = RCHOLD ? rcHoldSend(loc) : ''; closeModal(); toast(msg || 'Reconcile saved'); return; }
+    reconSaveAll(loc, counts, true); RD = null;   // b569: the books stay here (without this the server refused an event's count)
     closeModal(); toast('Reconcile saved');
   });
 }
@@ -18524,8 +18533,77 @@ function rcFlowFits(loc){
 }
 function rcDoneModal(loc, what, rb, boxes){
   const o = reconOwner(loc), mine = reconIsOwner(loc);
+  if(RCHOLD){ what = [rcHoldSend(loc)]; }   // b611: held for the person in charge; nothing has moved
   const line = mine ? 'Your reconciliation data is saved. Thank you!' : (o && o.name ? '“' + o.name + '”' : 'The person in charge of reconciling') + ' has received your reconciliation data. Thank you!';
   flowDoneModal([].concat(what || [], line), rb, boxes || []);
+}
+/* b611 (Gita, 26 Dec 6:22 PM IST: "Then one brain needs to look at it all and pass it through." Asked how, she chose
+   "Everything waits for Pass"): practice. Reconcile's Submit for Review, by anyone but the person in charge, saves
+   nothing: what it would have saved (the count, the money, the transfer, its shipping cost) is kept, in order, with
+   what the review shows. The person in charge gets it on their To Do and on the place's Reconcile bar, and presses
+   Pass (all of it is saved then, named as counted by the sender and passed by them) or Send back (to count again).
+   The person in charge, or a lead where nobody is, saves at once as before. */
+const RC_HOLD_ON = PRACTICE_NEW;
+let RCHOLD = null, RCHOLD_SUM = null;   // the changes kept while a Submit for Review runs, and what the review shows
+const rcHolds = loc => ((STATE && STATE.rcHolds) || []).filter(r=>!loc || r.location===loc);
+const rcLeadHere = () => !STATE.inventoryOnly && (isAdmin() || STATE.role==='coordinator' || !!STATE.eventLead);
+function rcMayPass(loc){ return reconIsOwner(loc) || isAdmin() || (!reconOwner(loc) && rcLeadHere()); }
+function rcHoldFits(loc){ return RC_HOLD_ON && !reconIsOwner(loc) && !(!reconOwner(loc) && rcLeadHere()); }
+function rcHoldStart(loc, counts, x){
+  const d = RD && RD.loc===loc ? RD : null, books = Object.keys(counts||{}).map(b=>[(bookById(b)||{}).name || b, invQty(loc, b), counts[b]]);
+  let money = [];
+  if(d && reconSeesMoney()){ const pay = Object.assign({}, d.fill||{}, d.pay||{});
+    reconMethods(loc, RECON_EXTRA[loc]).forEach(m=>{ const k = m.ptype + '|' + m.cur; if(pay[k]===undefined) return;
+      money.push([m.ptype, m.cur, Number(m.expected)||0, Number(pay[k])||0]); }); }
+  RCHOLD_SUM = Object.assign({books, money}, x || {});
+  const mine = RCHOLD = [];
+  setTimeout(()=>{ if(RCHOLD===mine){ RCHOLD = null; RCHOLD_SUM = null; } }, 0);   // only this one Submit's changes
+}
+function rcHoldSend(loc){
+  const acts = RCHOLD, sum = RCHOLD_SUM || {}, o = reconOwner(loc); RCHOLD = null; RCHOLD_SUM = null;
+  const id = 'rh' + Date.now().toString(36) + Math.random().toString(36).slice(2,6), by = myName() || meLabel();
+  commit({action:'rcHold', id, location:loc, acts, sum, ownerName:(o && o.name) || ''}, st=>{
+    st.rcHolds = (st.rcHolds||[]).filter(r=>r.location!==loc).concat([{id, at:new Date().toISOString(), location:loc, by, byId:String((ME&&ME.email)||'').toLowerCase(),
+      ownerId:String((o&&o.email)||'').toLowerCase(), ownerName:(o&&o.name)||'', status:'held', acts, sum}]); }, null, {keepOpen:true});
+  return 'Sent for review. Nothing moves' + (sum.to ? ', and the books stay here,' : '') + ' until ' + ((o && o.name) || 'the person in charge') + ' passes it.';
+}
+const rcDiff = (a, b) => { const d = Math.round((b - a)*100)/100; return d===0 ? '0' : (d > 0 ? '+' : '−') + Math.abs(d); };
+function rcReviewModal(id){
+  const r = rcHolds().find(x=>x.id===id && x.status==='held');
+  if(!r){ toast('That reconciliation is no longer waiting.'); return; }
+  const s = r.sum || {}, li = L => L.filter(Boolean).map(t=>`<div class="fr-li">${t}</div>`).join('');
+  const sec = (h, body) => `<div class="fr-sec"><div class="fr-h"><span>${h}</span></div>${body}</div>`;
+  const tbl = (head, rows) => `<div class="ptg-scroll"><table class="cash-tbl rh-tbl"><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+  const books = (s.books||[]).map(([n, a, b])=>`<tr${a!==b?' class="rh-off"':''}><td>${esc(n)}</td><td>${a}</td><td>${b}</td><td>${rcDiff(a, b)}</td></tr>`);
+  const money = (s.money||[]).map(([t, c, a, b])=>`<tr${Math.abs(a-b)>=0.005?' class="rh-off"':''}><td>${esc(t)} <span class="rc-cur">${esc(c)}</span></td><td>${esc(reconMoney(a, c))}</td><td>${esc(reconMoney(b, c))}</td><td>${esc(Math.abs(a-b)<0.005 ? '0' : (b > a ? '+' : '−') + reconMoney(Math.abs(b-a), c))}</td></tr>`);
+  const mayPass = rcMayPass(r.location);
+  openModal(`${mHead('Review: Reconcile ' + esc(locName(r.location)))}
+    <div class="m-body">
+      <div class="hint">Sent by <b>${esc(r.by||'someone')}</b>${r.at ? ' · ' + esc(fmtWhen(r.at)) : ''}. Nothing has been saved or moved yet.${mayPass ? ' <b>Pass</b> saves it all and sends the books; <b>Send back</b> asks them to count again.' : ''}</div>
+      ${books.length ? sec('Books', tbl(['Title', 'Records', 'Counted', 'Diff'], books)) : ''}
+      ${money.length ? sec('Money', tbl(['Payment', 'Records', 'Counted', 'Diff'], money)) : ''}
+      ${s.to ? sec('Transfer', li([`<b>${esc(s.route||'')}</b>`].concat((s.send||[]).map(esc), s.ship ? ['Shipping costs: ' + esc(s.ship)] : []))) : ''}
+      ${mayPass ? `<div class="field"><label>Note for Send back (optional)</label><textarea id="rhNote" rows="2" placeholder="What to count again"></textarea></div>` : ''}
+      <div class="err" id="modalErr"></div>
+    </div>
+    <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">${mayPass ? 'Cancel' : 'Close'}</button>${mayPass ? `<button class="btn btn-ghost" id="rhBack">Send back</button><button class="btn btn-primary" id="rhPass">Pass</button>` : ''}</div>`, true);
+  if(!mayPass) return;
+  $('#rhBack').addEventListener('click', ()=>commitSync({action:'rcHoldSet', id, status:'back', location:r.location, note:($('#rhNote').value||'').trim()}, 'Sent back to ' + (r.by || 'them')));
+  $('#rhPass').addEventListener('click', async ()=>{
+    const go = $('#rhPass'), bk = $('#rhBack'); go.disabled = true; bk.disabled = true; go.textContent = 'Passing…';
+    let n = 0;
+    try{
+      for(const a of (r.acts||[])){
+        const p = Object.assign({}, a, {opId:newOpId(), rcHold:id});
+        if(p.action==='expSave'){ delete p.opId; await post(p); } else await sendInOrder(p);
+        n++;
+      }
+    }catch(e){
+      $('#modalErr').textContent = (n ? 'Part of it was saved (' + n + ' of ' + r.acts.length + ' steps). ' : '') + 'Not passed: ' + e.message;
+      go.disabled = false; bk.disabled = false; go.textContent = 'Pass'; await pull(); return;
+    }
+    await commitSync({action:'rcHoldSet', id, status:'passed', location:r.location}, 'Reconciliation passed');
+  });
 }
 function reconModal(loc, mode){
   loc = loc || CUR_LOC;
@@ -18880,8 +18958,9 @@ function reconBar(){
   // At a region (b375): the issues of every place in it, each named.
   const locs = CUR_LEVEL==='region' && CUR_REGION ? locsInRegion(CUR_REGION) : [CUR_LOC];
   // b596 (Gita, 26 Dec 8:31 AM IST: "Regional sellers and below should not see reconciliation information.")
-  const show = RECON_ON && STATE && maySeeRecon(CUR_LOC) && !saleSimple() && (CUR_LEVEL==='event' || CUR_LEVEL==='region') && CUR_LOC && locs.some(l=>reconCountRow(l) || reconPayRows(l).length || reconFlagRow(l)
-    || (reconSeesMoney() && !plainSeller() && reconHandFlags(l).length));
+  const holds = RC_HOLD_ON && STATE ? [].concat(...locs.map(l=>rcHolds(l))).filter(r=>r.status==='held' || (r.status==='back' && ME && r.byId===String(ME.email||'').toLowerCase())) : [];   // b611
+  const show = RECON_ON && STATE && maySeeRecon(CUR_LOC) && !saleSimple() && (CUR_LEVEL==='event' || CUR_LEVEL==='region') && CUR_LOC && (holds.length || locs.some(l=>reconCountRow(l) || reconPayRows(l).length || reconFlagRow(l)
+    || (reconSeesMoney() && !plainSeller() && reconHandFlags(l).length)));
   if(!show){ if(bar) bar.remove(); return; }
   if(!bar){ bar = document.createElement('div'); bar.id = 'reconBar'; bar.className = 'recon-bar';
     const main = document.querySelector('main'), pb = document.getElementById('practiceBar');
@@ -18914,12 +18993,16 @@ function reconBar(){
     return (L.books ? [at + 'books'] : []).concat(seesMoney && reconPayRows(l).length ? L.methods.map(m=>at + m) : []); }));
   // b599: what came after the count, on its own line.
   const clean = !nIss && !left.length && !flag, since = RSINCE_ON && seesMoney ? reconSinceBar(locs, clean) : '';
-  const todo = nIss || (!counted && seesMoney) || flag || left.length;
+  const todo = nIss || (!counted && seesMoney) || flag || left.length || holds.length;
   bar.className = 'recon-bar' + (todo ? ' todo' : ' done');
   // b588: money counted into accounts that are not in-house, each with Ask to transfer.
   const ptx = PAYACCT_ON && seesMoney && !plainSeller() ? [].concat(...locs.map(l=>payTxDue(l))) : [];
-  bar.innerHTML = `<div class="rb-main">${flag ? '<div>🚩 <b>Flagged</b>'+(flag.answeredBy?' by '+esc(flag.answeredBy):'')+'</div>' : ''}${nIss ? `<b>To reconcile (${nIss})</b><ul class="rb-list">${hflags.map(hIssue).join('')}${open.map(issue).join('')}</ul>` : ''}
-      ${!counted && seesMoney ? (CUR_LEVEL==='region' ? '<div>The warehouse\'s money still needs counting.</div>' : `<div>${open.length ? '' : '<b>Books counted at close.</b> '}The money still needs counting.</div>`)
+  const hLine = r => { const at = r.location!==CUR_LOC ? esc(locName(r.location)) + ' · ' : '';
+    return r.status==='back' ? `<div>↩️ ${at}<b>Sent back</b> by ${esc(r.answeredBy||'the person in charge')}: count again and send it.${r.note ? ' “' + esc(r.note) + '”' : ''}</div>`
+      : `<div class="rb-hold">⏳ ${at}<b>Waiting for review</b>: sent by ${esc(r.by||'someone')}${r.ownerName ? ' to ' + esc(r.ownerName) : ''}. Nothing has moved yet.
+        <button type="button" class="btn btn-${rcMayPass(r.location) ? 'primary' : 'ghost'} btn-xs" data-act="rcreview" data-id="${esc(r.id)}">${rcMayPass(r.location) ? 'Review' : 'View'}</button></div>`; };
+  bar.innerHTML = `<div class="rb-main">${holds.map(hLine).join('')}${flag ? '<div>🚩 <b>Flagged</b>'+(flag.answeredBy?' by '+esc(flag.answeredBy):'')+'</div>' : ''}${nIss ? `<b>To reconcile (${nIss})</b><ul class="rb-list">${hflags.map(hIssue).join('')}${open.map(issue).join('')}</ul>` : ''}
+      ${holds.length && !reconCountRow(CUR_LOC) && !reconPayRows(CUR_LOC).length ? '' : !counted && seesMoney ? (CUR_LEVEL==='region' ? '<div>The warehouse\'s money still needs counting.</div>' : `<div>${open.length ? '' : '<b>Books counted at close.</b> '}The money still needs counting.</div>`)
         : left.length ? `<div><b>Not counted yet:</b> ${left.map(esc).join(', ')}.</div>`
         : !nIss && !(since && locs.length===1) ? '<b>Reconciled.</b> Books and money match or are explained.' : ''}${since}${ptx.length ? `<div class="rb-ptx"><b>Not in an in-house account:</b><ul class="rb-list">${ptx.map(x=>`<li>${locs.length > 1 ? esc(locName(x.loc)) + ' · ' : ''}<b>${esc(x.type)}</b> ${esc(cashFmt(x.amt, x.cur))}${x.owner ? ' · ' + esc(x.owner) : ''}
           <button type="button" class="btn btn-ghost btn-xs" data-act="ptxask" data-loc="${esc(x.loc)}" data-t="${esc(x.type)}" data-cur="${esc(x.cur)}" data-amt="${x.amt}">Ask to transfer</button></li>`).join('')}</ul></div>` : ''}</div>
@@ -27772,7 +27855,8 @@ async function deliverPickModal(id, bundle, payType){
       return;
     }
     send0(fromStock);
-    post({action:'expSave', id:expId('X'), kind:'record', date:new Date().toISOString().slice(0,10), receipts:[], payTo:{}, by:whoAmI(), ...exp})
+    if(RCHOLD){ RCHOLD.push({action:'expSave', id:expId('X'), kind:'record', date:new Date().toISOString().slice(0,10), receipts:[], payTo:{}, by:whoAmI(), ...exp}); return; }   // b611
+  post({action:'expSave', id:expId('X'), kind:'record', date:new Date().toISOString().slice(0,10), receipts:[], payTo:{}, by:whoAmI(), ...exp})
       .then(()=>toast('Delivered, with its shipping cost')).catch(e=>alert('Delivered, but the shipping cost was not saved: ' + e.message + '\nAdd it in Expenses.'));
   };
   $('#dvGo').addEventListener('click', ()=>send(true));
@@ -38384,6 +38468,8 @@ function transferStockModal(opts){
     /* b605: Reconcile's count (and, counting the money too, what was typed on its Money page) is saved as the books go. */
     if(RC && !opts.rcSaved){ opts.rcSaved = true; const counts = {};
       document.querySelectorAll('#xfBody .xf-in[data-rc]').forEach(i=>{ counts[i.dataset.book] = val(i); });
+      if(rcHoldFits(RC)) rcHoldStart(RC, counts, {to:t.loc, route:placeLabel(f) + ' → ' + placeLabel(t),
+        send: travel==='travel' && asksTravel(k) ? flowSendLines(flowEl('#xfWrap')) : [], ship: ship.on ? (ship.unknown ? 'Not known yet' : cashFmt(ship.amt, ship.cur)) : ''});   // b611
       try{ reconSaveAll(RC, counts, true); }catch(e){} RD = null; RCX = null; }
     const season = f.seasonId, fromHere = f.seasonId===STATE.activeSeason, toHere = toCtxHere();
     const done = 'Transferred to '+placeLabel(t);
@@ -40678,6 +40764,7 @@ document.addEventListener('click',e=>{
   if(a==='recsince'){ if(maySeeRecon(CUR_LOC)) reconSinceModal(t.dataset.loc); return; }   // b599
   if(a==='salesready'){ salesReadyGo(CUR_LOC); return; }
   if(a==='rcextra'){ reconExtraDel(t.dataset.id); return; }   // b569
+  if(a==='rcreview'){ rcReviewModal(t.dataset.id); return; }   // b611
   if(a==='addnewplace'){ addNewPlaceModal(t.dataset.then); return; }
   if(a==='transfer' || a==='externaltransfer'){ transferStockModal(); return; }
   // A closed place is read-only: refuse before anything is attempted, so the

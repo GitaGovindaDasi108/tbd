@@ -27,6 +27,8 @@ t.push(['delivering from outside the system is logged as such', r2.ok && /Delive
 const r3 = A({ action: 'markDeliveredBundle', bundle: 'bn_d', fromStock: false });
 t.push(['a multi-book delivery is logged as one line', r3.ok && /Delivered 2 pre-orders \([^"]*\) for Govinda/.test(acts())]);
 
+// b605: an event closes only once its cash is given to Rasika (BANK).
+A({ action: 'cashMoveAll', fromAcct: 'ev_d', toAcct: 'BANK' });
 const cl = A({ action: 'closeLocation', kind: 'event', id: 'ev_d', counts: {} });
 t.push(['the event closed', cl.ok]);
 const sale = id => A({ action: 'getState' }).state.sales.find(s => s.saleId === id) || {};

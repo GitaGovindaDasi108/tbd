@@ -14,6 +14,8 @@ A({ action: 'sell', saleId: 'sl_pre', location: 'ev_cn', bookId: B, isPreorder: 
 A({ action: 'sellBundle', location: 'ev_cn', keepBundleId: 'bn_cn', items: [{ bookId: B, pre: true }, { bookId: B, pre: true }],
     legs: [{ type: 'Cash', cur: 'PLN', amt: 200 }], name: 'Govinda', override: 'true' });
 A({ action: 'donate', saleId: 'sl_don', location: 'ev_cn', legs: [{ type: 'Cash', cur: 'PLN', amt: 20 }], name: 'Dev' });
+// b605: an event closes only once its cash is given to Rasika (BANK).
+A({ action: 'cashMoveAll', fromAcct: 'ev_cn', toAcct: 'BANK' });
 A({ action: 'closeLocation', kind: 'event', id: 'ev_cn', counts: {} });
 const sale = id => A({ action: 'getState' }).state.sales.find(s => s.saleId === id) || {};
 const before = sale('sl_pre');

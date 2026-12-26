@@ -20,6 +20,8 @@ A({ action: 'donate', saleId: 'p_pend', location: 'ev_pc', legs: cash(40), pendi
 A({ action: 'donate', saleId: 'p_done', location: 'ev_pc', legs: cash(10), name: 'Dev' });
 A({ action: 'sellBundle', location: 'ev_pc', keepBundleId: 'bn_pc', items: [{ bookId: B, pre: true }, { bookId: B, pre: true }],
     legs: cash(200), name: 'Govinda', override: 'true' });
+// b605: an event closes only once its cash is given to Rasika (BANK).
+A({ action: 'cashMoveAll', fromAcct: 'ev_pc', toAcct: 'BANK' });
 const cl = A({ action: 'closeLocation', kind: 'event', id: 'ev_pc', counts: {} });
 A({ action: 'closeLocation', kind: 'event', id: 'ev_x2', counts: {} });
 t.push(['the event closed', cl.ok]);

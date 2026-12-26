@@ -105,6 +105,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   s = await i.state({ g: gi.id }); ok('…choosing Inventory opens Italy', ids(s.regions, 'regionId') === 'rg_it' && s.inventoryOnly && !s.combo);
   s = await i.state({ g: gs.id }); ok('…choosing Seller opens Paris', s.role === 'seller' && ids(s.events, 'eventId') === 'ev_p');
   // One of the two ends with its place; the other goes on alone.
+  await O({ action: 'cashMoveAll', fromAcct: 'ev_r', toAcct: 'BANK', season: SA }).catch(() => {});   // b605: cash given to Rasika first
   await O({ action: 'closeLocation', kind: 'event', id: 'ev_r', season: SA, counts: {} });
   s = await a.state(); ok('Rome closes: Anna’s Seller role ends, Inventory goes on', s.inventoryOnly === true && !s.combo);
 
