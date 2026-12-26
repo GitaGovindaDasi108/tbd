@@ -25618,9 +25618,9 @@ function qrMayOrder(){
   if(isAdmin()) return true;
   return !!STATE && (STATE.role==='coordinator' || !!STATE.eventLead);
 }
-/* b593 (Gita, 26 Dec 2026, practice first): "QR's need to be clickable so that only one displays at a time." The codes are
+/* b593 (Gita, 26 Dec 2026): "QR's need to be clickable so that only one displays at a time." The codes are
    listed by name; a tap opens one and closes any other. A single code is simply shown. */
-const QR_ONE_ON = PRACTICE_NEW;
+const QR_ONE_ON = true;   // live 26 Dec (Gita: "You can push this one live.")
 function qrModal(){
   // Codes shared across the tour, plus any this region added of its own.
   const scope = CUR_REGION || SEASON;

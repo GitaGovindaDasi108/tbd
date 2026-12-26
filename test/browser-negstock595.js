@@ -86,6 +86,8 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
     await O({ action: 'adjustStockBulk', season: SA, location: 'ev_m', items: [{ bookId: B, delta: 9 }], override: true }); await page.evaluate(async () => { closeModal(); await pull(); });
     await page.evaluate(() => { closeModal(); RD = null; transferStockModal({ fromLoc: 'ev_m', toLoc: 'wh_it' }); }); await W(600); await page.locator('#modal label:has-text("Books Are There Now")').first().click(); await fill2(7); x = await cell(B);
     ck('an ordinary transfer still stops at Current ' + JSON.stringify(x), x.cur === '6' && !x.go && !x.more);
+    await O({ action: 'closeCount', season: SA, location: 'ev_e', dest: 'ev_e', keep: true, counts: { [B]: 4 }, ids: {} }); await page.evaluate(async () => { closeModal(); await pull(); goTo('event', 'ev_e'); reconModal('ev_e'); }); await W(300);
+    ck('an extra counted before b595 still has its button', await page.locator('#modal [data-act="rcextra"]').count() === 1);
     ck('no errors ' + errors.join(' | '), !errors.length); await page.close();
   }));
   await browser.close(); t.forEach(([n, ok]) => console.log((ok ? 'PASS ' : 'FAIL ') + n));

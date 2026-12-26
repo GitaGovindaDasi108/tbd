@@ -1,5 +1,5 @@
 /* Optional, needs Playwright + Chromium: node test/browser-qrone593.js
-   b593 (Gita, 26 Dec, practice): in Payment QRs the codes are listed by name, and only one shows at a time. */
+   b593 (Gita, 26 Dec, live): in Payment QRs the codes are listed by name, and only one shows at a time. */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){
   return require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'); } })();
 const fs = require('fs'), path = require('path'), os = require('os');
@@ -103,16 +103,15 @@ const API = 'http://api.test/';
         await go(pg, 'region', 'rg_in', 'wh_in');
         await pg.click('#invHeading .qr-btn'); await pg.waitForTimeout(300);
         const seen = () => pg.evaluate(() => [...document.querySelectorAll('#modal .qr-img')].filter(e => e.offsetHeight > 0 && (!e.checkVisibility || e.checkVisibility())).map(e => e.alt.replace(' QR code', '')));
-        if (!q) { t.push([tag + 'unchanged, all three show', (await seen()).length === 3 && !(await pg.locator('#modal .qr-one').count())]); await pg.context().close(); continue; }
         const names = await pg.evaluate(() => [...document.querySelectorAll('#modal .qr-one > summary')].map(e => e.textContent));
         t.push([tag + 'the three names are listed, no code showing (' + names.join(' | ') + ')', names.length === 3 && (await seen()).length === 0]);
-        await pg.screenshot({ path: shot('closed-' + w) });
+        await pg.screenshot({ path: shot('closed-' + (q ? 'p' : 'live') + w) });
         for (const i of [0, 2, 1]) {
           await pg.locator('#modal .qr-one > summary').nth(i).click(); await pg.waitForTimeout(150);
           const now = await seen();
           t.push([tag + 'tapping ' + names[i] + ' shows only that code, in view, and fits', now.length === 1 && now[0] === names[i] && await fits(pg)
             && await pg.evaluate(() => { const b = document.querySelector('#modal .m-body').getBoundingClientRect(), i = document.querySelector('#modal .qr-one[open] .qr-img').getBoundingClientRect(); return i.top >= b.top - 1 && i.bottom <= b.bottom + 1; })]);
-          if (i === 0) await pg.screenshot({ path: shot('open-' + w) });
+          if (i === 0) await pg.screenshot({ path: shot('open-' + (q ? 'p' : 'live') + w) });
         }
         t.push([tag + '✕, Change Order and Manage codes can be reached and pressed', await pg.evaluate(() => [...document.querySelectorAll('#modal .x, #modal .qr-acts .btn')].every(b => { b.scrollIntoView({ block: 'nearest' }); const r = b.getBoundingClientRect(), e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !!e && b.contains(e); }))]);
         await pg.locator('#modal .qr-one > summary').nth(1).click(); await pg.waitForTimeout(150);
