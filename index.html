@@ -3712,7 +3712,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b600</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b601</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -7873,6 +7873,7 @@ try{ if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('
 function bellModal(){
   if(!NOTES.goKey) NOTES.here = '';
   try{ if(navigator.clearAppBadge) navigator.clearAppBadge().catch(()=>{}); }catch(e){}
+  try{ navigator.serviceWorker.ready.then(r=>{ if(r.active) r.active.postMessage({type:'tbs-seen'}); }).catch(()=>{}); }catch(e){}   // b601: the phone's count starts again
   pushCheck();
   NOTES.fresh = new Set(noteNew().map(n=>n.key));
   openModal(`${mHead('Notifications')}<div class="m-body nt-body" id="ntBody"></div>`, true);
@@ -17547,7 +17548,9 @@ function reconPayRows(loc){ return reconRows(loc).filter(r=>r.kind==='pay'); }
 function reconLeft(loc){
   const paid = new Set(reconPayRows(loc).map(r=>r.ptype+'|'+r.cur)), exp = reconExpected(loc);
   const late = RSINCE_ON ? reconSplit(loc).late : {};   // b599: only money from after the count: it has its own line
-  const methods = Object.keys(exp).filter(k=>Math.abs(exp[k]) >= 0.005 && !paid.has(k) && !late[k]).map(k=>{ const [t, c] = k.split('|'); return t + ' (' + c + ')'; });
+  // b601: cash the handovers cover exactly (shown ✓ in Reconcile) counts as counted, for counts saved before b601 too.
+  const handed = k => { const [t, c] = k.split('|'); return t==='Cash' && Math.abs((Number(reconHandFill(loc, {ptype:t, cur:c}))||0) - exp[k]) < 0.005; };
+  const methods = Object.keys(exp).filter(k=>Math.abs(exp[k]) >= 0.005 && !paid.has(k) && !late[k] && !(reconCountRow(loc) && handed(k))).map(k=>{ const [t, c] = k.split('|'); return t + ' (' + c + ')'; });
   const hasBooks = (STATE.inventory||[]).some(x=>x.location===loc && Number(x.qty) > 0) || Object.keys(exp).length > 0;
   return {books: !reconCountRow(loc) && hasBooks, methods};
 }
@@ -18065,11 +18068,12 @@ function ccWire(loc){
 let RD = null;                    // what has been typed, kept while moving between Reconcile and its transfer
 function reconSnap(loc){
   const m = document.querySelector('#modal'); if(!m || !m.querySelector('.rc-steps')) return RD;
-  const bk = {}, pay = {};
+  const bk = {}, pay = {}, fill = {};
   m.querySelectorAll('.rc-in').forEach(i=>{ if(i.value!=='') bk[i.dataset.book] = i.value; });
-  m.querySelectorAll('.rc-pin').forEach(i=>{ if(i.value!=='' && i.value!==(i.dataset.fill||'\u0000')) pay[i.dataset.t+'|'+i.dataset.c] = i.value; });
+  m.querySelectorAll('.rc-pin').forEach(i=>{ if(i.value!=='' && i.value!==(i.dataset.fill||'\u0000')) pay[i.dataset.t+'|'+i.dataset.c] = i.value;
+    else if(i.value!=='' && i.value===i.dataset.fill) fill[i.dataset.t+'|'+i.dataset.c] = i.value; });   // b601: left as the handovers filled it
   const fl = $('#rcFlag');
-  RD = {loc, step: Number(m.querySelector('.rc-steps').dataset.step)||0, bk, pay,
+  RD = {loc, step: Number(m.querySelector('.rc-steps').dataset.step)||0, bk, pay, fill,
     ccNote: ($('#ccNote')||{}).value || '', note: ($('#rcNote')||{}).value, flag: fl ? fl.dataset.on==='1' : !!reconFlagRow(loc)};   // b566: with no Flag button, the flag stays as it is
   return RD;
 }
@@ -18136,7 +18140,11 @@ function reconSaveAll(loc, counts, keep){
         if(exp!==at){ invAdd(st, loc, bk, 0); st.inventory.find(x=>x.location===loc && x.bookId===bk).qty = exp; } });
     }, null, {keepOpen:true, onDone:()=>{}});
   }
-  const pk = Object.keys(d.pay||{});
+  /* b601 (Gita, live Build Note, 26 Dec: "I'm getting an error for reconcilation when it's actually reconciled."): cash
+     left just as the handovers filled it in (✓, "The money matches") was never saved, so the page kept saying
+     "Not counted yet: Cash". It is saved now, as if typed. */
+  const pay = Object.assign({}, d.fill||{}, d.pay||{});
+  const pk = Object.keys(pay);
   if(pk.length){
     const exp = {}; reconMethods(loc, RECON_EXTRA[loc]).forEach(m=>{ exp[m.ptype+'|'+m.cur] = m.expected; });
     const items = [].concat(...pk.map(k=>{ const [t, c] = k.split('|'); const st = RECON_SHOTS[upiKey(loc, t, c)];
@@ -18144,10 +18152,10 @@ function reconSaveAll(loc, counts, keep){
       /* b590: a joined line is saved as each of its types, every one matched to its records, and any difference on the
          first, with the statement on all of them. */
       if(t===RC_GK){ const G = rcGroupHere(loc, reconMethods(loc, RECON_EXTRA[loc])); if(!G || G.cur!==c) return [];
-        const gap = Math.round((Number(d.pay[k]) - G.expected)*100)/100;
+        const gap = Math.round((Number(pay[k]) - G.expected)*100)/100;
         return G.members.map((m, i)=>({id:reconNewId(), ptype:m.ptype, cur:c, expected:m.expected, counted:Math.round((m.expected + (i===0 ? gap : 0))*100)/100, files})); }
       if(pk.includes(RC_GK+'|'+c) && rcGroupKeys(loc).includes(k)) return [];   // counted in its joined line
-      return [{id:reconNewId(), ptype:t, cur:c, expected:Number(exp[k])||0, counted:Number(d.pay[k]), files}]; }));
+      return [{id:reconNewId(), ptype:t, cur:c, expected:Number(exp[k])||0, counted:Number(pay[k]), files}]; }));
     const part = RSINCE_ON ? new Set(items.map(i=>i.ptype+'|'+i.cur)) : null;   // b599: a method left empty keeps its count
     commit(Object.assign({action:'reconPay', location:loc, items}, part ? Object.assign({part:true}, reconKnown(loc)) : {}), st=>{
       st.recon = (st.recon||[]).filter(r=>!(r.location===loc && r.kind==='pay' && r.status!=='done' && (!part || part.has(r.ptype+'|'+r.cur))));
@@ -25325,7 +25333,9 @@ function buildReport(part, opts){
        says what the section shows): "=" where they are hard figures, "≈" where
        they come from an exchange rate, like the ~ in the app. */
     const ourSales = s.filter(x=>received(x) && !isPartnerSale(x));
-    const eq = (e, v) => (e ? ' ≈ ' : ' = ') + (v < 0 ? '−' : '') + '$' + usd2(Math.abs(v));
+    /* b601 (Gita, 26 Dec: "please format cash by collections like this in the whats app reports": "Total Collections -
+       ₹59500 (≈ $640.15)", "Expenses - −₹5960 (= −$64.29)"): the dollars go in brackets. */
+    const eq = (e, v) => (e ? ' (≈ ' : ' (= ') + (v < 0 ? '−' : '') + '$' + usd2(Math.abs(v)) + ')';
     const totUsd = ourSales.reduce((t,x)=>t+saleUsd(x), 0), eTot = ourSales.some(x=>!usdExact(x));
     if(curs(ourGrand).length) line('Total Collections', text(ourGrand) + eq(eTot, totUsd));
 
@@ -25353,7 +25363,7 @@ function buildReport(part, opts){
       if(byRegion.length){
         L.push('');
         L.push(combo ? '— BY PLACE (after expenses) —' : CUR_LEVEL==='region' ? '— BY SUB-REGION (after expenses) —' : '— BY ' + UNIT.Word.toUpperCase() + ' (after expenses) —');
-        byRegion.forEach(x=>line(x.name, text(x.got) + ' ≈ $' + usd2(usd(x.got) + x.adj)));
+        byRegion.forEach(x=>line(x.name, text(x.got) + ' (≈ $' + usd2(usd(x.got) + x.adj) + ')'));
       }
     }
 
@@ -25385,7 +25395,7 @@ function buildReport(part, opts){
       L.push('');
       L.push('— CONSIGNMENT —');
       types(theirs).forEach(t=>{ if(curs(theirs[t]).length) line(t, text(theirs[t])); });
-      line('Consignment Total', text(conGrand) + ' ≈ $' + usd2(usd(conGrand) + usdActualAdj(s.filter(x=>isPartnerSale(x)))));
+      line('Consignment Total', text(conGrand) + ' (≈ $' + usd2(usd(conGrand) + usdActualAdj(s.filter(x=>isPartnerSale(x)))) + ')');
       const conCosts = (combo ? (STATE.costs||[]).filter(c=>c && combo.has(c.location)) : scopedAllCosts()).filter(c=>c.partnerId);
       if(conCosts.length){
         const cc={}; conCosts.forEach(c=>{ cc[c.cur]=(cc[c.cur]||0)+(Number(c.amt)||0); });
