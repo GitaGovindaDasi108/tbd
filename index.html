@@ -1135,6 +1135,12 @@ body.busy #busyBar{opacity:1}
 .qr-card{border:1px solid var(--line-d);border-radius:12px;padding:12px;margin-bottom:12px;text-align:center;background:var(--paper)}
 .qr-name{font-weight:800;font-size:14px;color:var(--lvl,var(--plum));margin-bottom:8px;
   text-transform:uppercase;letter-spacing:.5px}
+.qr-one{padding:0 12px;margin-bottom:0}
+.qr-one>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:12px 0;margin:0;text-align:left;overflow-wrap:anywhere;min-width:0}
+.qr-one>summary::-webkit-details-marker{display:none}
+.qr-one>summary::before{content:'▸';color:var(--muted);font-size:11px;flex:none}
+.qr-one[open]>summary::before{content:'▾'}
+.qr-one[open]{padding-bottom:12px}
 .qr-img{width:100%;max-width:230px;height:auto;border-radius:8px;display:block;margin:0 auto 8px}
 .qr-line{font-size:12px;color:var(--muted);word-break:break-all;line-height:1.5}
 .bx-row{border:1px solid var(--line-d);border-radius:10px;padding:8px 10px;margin-bottom:10px;background:var(--paper)}
@@ -3702,7 +3708,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b592</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b593</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -25587,15 +25593,24 @@ function qrMayOrder(){
   if(isAdmin()) return true;
   return !!STATE && (STATE.role==='coordinator' || !!STATE.eventLead);
 }
+/* b593 (Gita, 26 Dec 2026, practice first): "QR's need to be clickable so that only one displays at a time." The codes are
+   listed by name; a tap opens one and closes any other. A single code is simply shown. */
+const QR_ONE_ON = PRACTICE_NEW;
 function qrModal(){
   // Codes shared across the tour, plus any this region added of its own.
   const scope = CUR_REGION || SEASON;
   const mine = qrShown(scope);
-  const cards = mine.length ? mine.map(q=>`
+  const inside = q => `<img class="qr-img" src="${esc(q.src)}" alt="${esc(q.label)} QR code">
+          ${q.caption ? q.caption.split('\n').map(l=>`<div class="qr-line">${esc(l)}</div>`).join('') : ''}`;
+  const one = QR_ONE_ON && mine.length>1;
+  const cards = one ? mine.map(q=>`
+        <details class="qr-card qr-one"><summary class="qr-name">${esc(q.label)}</summary>
+          ${inside(q)}
+        </details>`).join('')
+    : mine.length ? mine.map(q=>`
         <div class="qr-card">
           <div class="qr-name">${esc(q.label)}</div>
-          <img class="qr-img" src="${esc(q.src)}" alt="${esc(q.label)} QR code">
-          ${q.caption ? q.caption.split('\n').map(l=>`<div class="qr-line">${esc(l)}</div>`).join('') : ''}
+          ${inside(q)}
         </div>`).join('')
     : `<div class="cash-empty">No payment codes yet. Add one below.</div>`;
 
@@ -25609,6 +25624,15 @@ function qrModal(){
       </div>
     </div>
     <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Close</button></div>`);
+  if(one){
+    const rows = [...document.querySelectorAll('#modal .qr-one')];
+    rows.forEach(d=>d.querySelector('summary').addEventListener('click', e=>{
+      e.preventDefault();
+      const open = !d.open;
+      rows.forEach(x=>{ x.open = x===d && open; });
+      if(open) d.scrollIntoView({block:'nearest'});
+    }));
+  }
 }
 
 /* Put the codes in the order this page shows them: ↑ and ↓ beside each one. */
