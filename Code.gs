@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b595';
+var SERVER_BUILD = 'b596';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1473,10 +1473,19 @@ function cacheClear_() {
 function scopedState_(who) {
   /* Pin to the link's own season before anything is read. */
   setSeasonContext_(whoSeason_(who));
-  try { return scopedStateFor_(who); }
+  try { return reconForSeller_(who, scopedStateFor_(who)); }
   finally { setSeasonContext_(''); }
 }
 
+/* b596 (Gita, 26 Dec 8:31 AM IST: "Regional sellers and below should not see reconciliation information."): the counts,
+   gaps and flags never leave the server for a Seller or Regional Seller. (Only leads can be put in charge of
+   reconciling.) Who is in charge is kept, as handing over cash names them. */
+function reconForSeller_(who, st) {
+  if (who.role !== 'seller' || who.eventLead) return st;
+  st.mismatches = [];
+  if (st.recon) st.recon = st.recon.filter(function (r) { return r.kind === 'owner'; });
+  return st;
+}
 function scopedStateFor_(who) {
   // Cached against the revision and the link, exactly like the admin copy —
   // otherwise every poll on a share link rebuilt the whole thing, which is what
