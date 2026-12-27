@@ -269,7 +269,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   /* Who may be put in charge of reconciling a place (b457): its Event Leads,
      the region's Regional Leads and Assistants, the season's leads, and
      Universal. Nearest first. */
-  function reconPeople(location) {
+  function reconPeople(location, part) {
     app.sheetMemoClear_(); app.setSeasonContext_('');
     const w = app.stockReqPlace_(String(location || ''));
     if (!w.regionId) return [];
@@ -286,6 +286,12 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     ['SL', 'SA'].forEach(r => grants.filter(g => g.role === r && g.placeId === w.seasonId).forEach(g => add(g.email, nm(g), ROLES[r].name)));
     (auth.ownerList() || []).forEach(o => add(o, auth.nameOf(o), ROLES.U.name));
     grants.filter(g => g.role === 'U').forEach(g => add(g.email, nm(g), ROLES.U.name));
+    /* b617 (Gita, 27 Dec 8:07 AM IST: "I need to give anyone this permission, even if they aren't on an admin level"):
+       the Cash and Digital payments parts can go to anyone working at the place or above it, sellers included. */
+    if (part === 'cash' || part === 'digital') {
+      const at = [w.isWh ? '' : w.loc, w.regionId, w.seasonId].filter(Boolean);
+      grants.filter(g => at.indexOf(g.placeId) >= 0).forEach(g => add(g.email, nm(g), (ROLES[g.role] || {}).name || g.role));
+    }
     return out;
   }
 
@@ -857,11 +863,11 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
     }
     if (action === 'reconPeople') {
-      try { return reply({ ok: true, result: reconPeople(p.location) }); }
+      try { return reply({ ok: true, result: reconPeople(p.location, String(p.part || '')) }); }
       catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
     }
     if (action === 'reconOwner' && p.email) {
-      const pick = reconPeople(p.location).find(x => x.email === String(p.email).toLowerCase());
+      const pick = reconPeople(p.location, String(p.part || '')).find(x => x.email === String(p.email).toLowerCase());
       if (!pick) return reply({ ok: false, error: 'Choose someone who leads this place or the levels above it.' });
       p.email = pick.email; p.name = pick.name;
       e = { postData: { contents: JSON.stringify(p) } };

@@ -3751,7 +3751,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b616</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b617</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -17753,7 +17753,12 @@ async function salesReadyGo(loc){
 }
 function maySeeRecon(loc){
   if(!STATE) return false;
-  return !!(isAdmin() || STATE.role==='coordinator' || STATE.eventLead || STATE.inventoryOnly || !sellerOnly());   // b596: a seller never, only leads and the inventory team
+  return !!(isAdmin() || STATE.role==='coordinator' || STATE.eventLead || STATE.inventoryOnly || !sellerOnly() || rcPartMine(loc || CUR_LOC));   // b596: a seller never, only leads and the inventory team; b617: unless named for Cash or Digital
+}
+function rcPartMine(loc){   // b617: named for the Cash or Digital part here
+  if(!RC_SPLIT_ON || !STATE || !loc || !ME) return false;
+  const me = String(ME.email||'').toLowerCase();
+  return ['cash', 'digital'].some(p=>{ const o = reconOwner(loc, p); return !!(o && String(o.email||'').toLowerCase()===me); });
 }
 function mayCloseCount(){
   // b373 (Gita: "I'd like to be able to reconcile regions too"): at a region, its warehouse.
@@ -19107,7 +19112,7 @@ function reconHandWire(loc){
     const part = ch.dataset.rcown || '', what = part==='cash' ? 'the cash' : part==='digital' ? 'the digital payments' : '';   // b615
     const box = document.querySelector('#modal [data-rcownbox="' + part + '"]'); box.hidden = false; box.innerHTML = '<span class="hint">Loading…</span>'; ch.hidden = true;
     let ppl = [];
-    try{ ppl = (await post({action:'reconPeople', location:loc})).result || []; }catch(e){ box.innerHTML = `<span class="err">${esc(e.message||'Could not load the list.')}</span>`; return; }
+    try{ ppl = (await post(Object.assign({action:'reconPeople', location:loc}, part ? {part} : {}))).result || []; }catch(e){ box.innerHTML = `<span class="err">${esc(e.message||'Could not load the list.')}</span>`; return; }
     if(!ppl.length){ box.innerHTML = '<span class="hint">Nobody leads this place yet. Give someone a role in People first.</span>'; return; }
     const o = reconOwner(loc, part), own = reconOwnOf(loc, part), isEv = !!reconRegionLoc(loc);
     box.innerHTML = comboHTML('rcOwnerC' + part, o ? o.name : '', 'Search people') +
