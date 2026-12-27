@@ -14026,7 +14026,7 @@ function passesLogFilter(x){
     const types = salePayTypes(x);
     if(![...F.pay].some(t=>types.has(t))) return false;
   }
-  if(F.seller.size && sellerSortOk() && !F.seller.has(saleSeller(x))) return false;
+  if(F.seller && F.seller.size && sellerSortOk() && !F.seller.has(saleSeller(x))) return false;
   return true;
 }
 /* The filters only last while you stay on the page you set them on (b212).
