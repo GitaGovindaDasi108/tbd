@@ -36,6 +36,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   if (practice) app.setSellerOwnOn_(true);
   if (practice) app.setReconSince_(true);   // b599: sales after a reconcile, practice first
   const CASH_PEOPLE_ON = !!practice; app.setCashPeople_(CASH_PEOPLE_ON);   // b619: the Cash Tracker by person, practice first
+  if (practice) app.setGpayClose_(true);   // b623: an event closes only once its out-of-house GPays are transferred, practice first
   if (practice) app.setCascadeOn_(true);   // b429: undoing a transfer takes back what followed it
 
   /* ---- Undo / redo for people, roles and each person's own settings (b361) ----
@@ -431,7 +432,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
      of data"): the Solo copy is the shared training copy as it is, real names and numbers. solohide.js stays, off. */
   const SOLO_HIDE = false;
   /* b605: cashMove and cashMoveAll too: an event closes once its cash is given to Rasika. */
-  const AUTO_ACTS = /^(sell|sellMulti|editSale|editBundle|deleteSale|reconExtraDel|markPaid|markBundlePaid|deliver|deliverPreorder|fulfilRemote|transferMulti|transferBulk|adjustStockBulk|setStockBulk|closeCount|reconSave\w*|reconAnswer|reconFlag|mismatchAnswer|cashHandover\w*|cashMove|cashMoveAll|cashPass|handover\w*|stockRequestSet|receiveShipment|instPay|instSet|undoActivity|undoActivityPart)$/;
+  const AUTO_ACTS = /^(sell|sellMulti|editSale|editBundle|deleteSale|reconExtraDel|markPaid|markBundlePaid|deliver|deliverPreorder|fulfilRemote|transferMulti|transferBulk|adjustStockBulk|setStockBulk|closeCount|reconSave\w*|reconAnswer|reconFlag|mismatchAnswer|cashHandover\w*|cashMove|cashMoveAll|cashPass|handover\w*|stockRequestSet|receiveShipment|instPay|instSet|undoActivity|undoActivityPart|payTxAsk|payTxRecv)$/;   // b623: a GPay transfer can be what lets an event close
   function autoShut(kind, id, season) {
     app.setTrustedWho_({ role: 'admin', name: 'The app', email: '', grant: 'U' });
     answer({ postData: { contents: JSON.stringify({ action: 'closeLocation', kind, id, auto: true, counts: {}, season: season || '',
