@@ -35,8 +35,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   // b427: sellers change only their own sales, in practice first (Gita, 16 Dec).
   if (practice) app.setSellerOwnOn_(true);
   if (practice) app.setReconSince_(true);   // b599: sales after a reconcile, practice first
-  const CASH_PEOPLE_ON = !!practice; app.setCashPeople_(CASH_PEOPLE_ON);   // b619: the Cash Tracker by person, practice first
-  if (practice) app.setGpayClose_(true);   // b623: an event closes only once its out-of-house GPays are transferred, practice first
+  const CASH_PEOPLE_ON = true; app.setCashPeople_(CASH_PEOPLE_ON);   // b619: the Cash Tracker by person; live since b626 (Gita, 27 Dec)
+  app.setGpayClose_(true);   // b623: an event closes only once its out-of-house GPays are transferred; live since b626 (Gita, 27 Dec)
   if (practice) app.setCascadeOn_(true);   // b429: undoing a transfer takes back what followed it
 
   /* ---- Undo / redo for people, roles and each person's own settings (b361) ----
@@ -419,7 +419,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   /* b492 (Gita, 20 Dec): Build Notes, the App Developers' own list of what to build next. Practice first. */
   const BNOTE_ON = true;   // b559 (Gita, 23 Dec: "I would like to have build notes in live and in practice"): live too, App Developers only
   /* b533: Global Level's To Do sees every region (practice first). */
-  const GLOBAL_EYE_ON = !!practice;   // b559: stays in practice with the To Do group (Gita, 23 Dec: "Hold on the to-do")
+  const GLOBAL_EYE_ON = true;   // b626: live (Gita, 27 Dec)
   /* b505 (Gita, 20 Dec): delegate watching a batch you sent. Practice first. */
   const SHIPDEL_ON = true;   // b515: live (Gita, 20 Dec 10:53 PM IST)
   /* b581 (Gita, 25 Dec): the “My cash” window is a row of the Permissions table. Live since b583 (Gita, 25 Dec, 5:25 PM IST: "Push this permission live."). */
@@ -736,7 +736,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
           /* b533 (Gita, 22 Dec: "Global sees EVERYTHING, knows EVERYTHING, EVERYWHERE ... Everything happening should be
              visible on that page."): Universal's own 🔔 To Do covers every region, not only Global Level's own place.
              Practice first; only this list (the emails and pushes keep their own reach). */
-          const items = notify.forPerson(me, { eye: GLOBAL_EYE_ON && !isTrainee(me) });
+          const items = notify.forPerson(me, { eye: GLOBAL_EYE_ON });
           app.sheetMemoClear_(); app.setSeasonContext_('');
           body = { items, mine: app.stockReqsMine_(lc).concat(app.supportMine_(lc)), lowOff: notify.lowDismissed(me) };
           try { kv.putTemp('ntc:' + lc, JSON.stringify({ h: stamp, b: body }), 3600); } catch (err) {}

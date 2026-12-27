@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b625';
+var SERVER_BUILD = 'b626';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -14451,7 +14451,8 @@ function doUndoActivity(p, who) {
   if (who.role !== 'admin') {
     var regs = String(e.regions || '').split(',').filter(Boolean);
     if (!regs.length || regs.some(function (r) { return !whoHasRegion_(who, r); }) ||
-        ['moves', 'ship', 'receive', 'holder', 'event', 'regionBooks', 'fulfill'].indexOf(u.type) < 0) {
+        (['moves', 'ship', 'receive', 'holder', 'event', 'regionBooks', 'fulfill'].indexOf(u.type) < 0 &&
+         !(u.type === 'jrn' && String(e.action) === 'closeCount'))) {   // b626: a lead's ✏️ Edit reconciliation takes back their region's count
       throw new Error('This link can only undo stock changes in its own region.');
     }
   }

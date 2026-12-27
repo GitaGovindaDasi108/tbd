@@ -47,7 +47,7 @@ const LONG = 'Bhakta-vatsala Narasimhadeva Dasanudasa Prabhu';
   ok('server: ... and is told of the one they are named to receive', k.some(x => /sh_named/.test(x.key)), k.map(x => x.key));
   k = await kinds('RL'); ok('server: a Regional Lead still hears of both', ['sh_other', 'sh_named'].every(i => k.some(x => x.key === 'shp:' + i)), k.map(x => x.key));
   k = await kinds('IN'); ok('server: Inventory still hears of both', ['sh_other', 'sh_named'].every(i => k.some(x => x.key === 'shp:' + i)), k.map(x => x.key));
-  k = await kinds('U'); ok('server: Global Level is still not told of every region (stays in practice)', !k.some(x => x.key === 'shp:sh_other'), k.map(x => x.key));
+  k = await kinds('U'); ok('server: Global Level is told of every region (live since b626)', k.some(x => x.key === 'shp:sh_other'), k.map(x => x.key));
   const browser = await chromium.launch();
   async function open(s, z) {
     const ctx = await browser.newContext({ viewport: { width: z.w, height: z.h }, hasTouch: !!z.touch, isMobile: !!z.touch, deviceScaleFactor: SHOT ? 2 : 1 });
