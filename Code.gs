@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b628';
+var SERVER_BUILD = 'b629';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -4598,8 +4598,10 @@ function assertAllowed_(who, action, params) {
   if (!ok) throw new Error('That action is not available on this link.');
   if (SELLER_OWN_ON_ && who.role === 'seller' && !who.eventLead && SELLER_OWN_[action]) assertSellerOwns_(who, params);
   if (action === 'reconNote' && who.role === 'seller' && !who.eventLead) {
-    var rnOwner = reconOwnerOf_(String(params.location || ''));
-    if (!(rnOwner && _meEmail && rnOwner.email === _meEmail)) throw new Error('Only the person in charge of reconciling here can finish it.');
+    var rnLoc = String(params.location || ''), rnOwner = reconOwnerOf_(rnLoc);
+    // b629: whoever does the Cash or Digital part may flag it (only the flag), so it reaches the person in charge.
+    var rnPart = params.flag !== undefined && params.text === undefined && !params.before && ['cash', 'digital'].some(function (pt) { var o = reconOwnerOf_(rnLoc, pt); return !!(o && _meEmail && o.email === _meEmail); });
+    if (!rnPart && !(rnOwner && _meEmail && rnOwner.email === _meEmail)) throw new Error('Only the person in charge of reconciling here can finish it.');
   }
   /* Set Opening Stock (b376): a region of their own, one of their events, or
      a Season Lead's own season. Never the whole tour or Global Level. */
@@ -7924,9 +7926,13 @@ function assertCashPass_(who, params) {
     // A sub-warehouse's cash goes with its region's.
     var a = String((it || {}).fromAcct || ''), h = holderById_(a), at = h ? String((regionById_(String(h.regionId)) || {}).whLoc || '') : a;
     if (cashPersonIs_(at, _meEmail)) return;
+    if (passedTo_(a, _meEmail)) return;   // b629: cash passed to them by name, from the Cash Tracker
     if (who.inventory || (who.role === 'seller' && !who.eventLead)) throw new Error('Only the person who reconciles the cash there, a lead or Finance can transfer it.');
     if (who.role !== 'admin') assertCashAllowed_(who, 'cashMove', { fromAcct: a, toAcct: it.toAcct }, allowed);
   });
+}
+function passedTo_(acct, email) {
+  return !!email && dbHas_('_handovers') && handoversAll_().some(function (h) { return h.flag === 'pass' && h.status === 'received' && h.location === String(acct) && String(h.toId || '').toLowerCase() === email; });
 }
 function doCashPass(p) {
   var need = {}, seen = {}, regs = {}, whOf = {};   // every season's places: Finance and Global Level transfer from any of them
@@ -7965,7 +7971,7 @@ function cashStateFor_(email) {
   var events = st.allEvents || [], holders = ev.holders || [], mine = null, isCash = function (t) { return t === 'Cash'; };
   if (email) {
     mine = {};
-    events.forEach(function (e) { if (cashPersonIs_(e.eventId, email)) mine[e.eventId] = 1; });
+    events.forEach(function (e) { if (cashPersonIs_(e.eventId, email) || passedTo_(e.eventId, email)) mine[e.eventId] = 1; });
     regions.forEach(function (r) { if (r.whLoc && cashPersonIs_(r.whLoc, email)) { mine[r.whLoc] = mine['BANK_' + r.regionId] = 1; holders.forEach(function (h) { if (h.regionId === r.regionId) mine[h.holderId] = 1; }); } });
     events = events.filter(function (e) { return mine[e.eventId]; }); holders = holders.filter(function (h) { return mine[h.holderId]; });
   }
@@ -10454,10 +10460,17 @@ function doHandoverCash(p, who) {
   if (!Object.keys(amounts).length) throw new Error('Enter how much cash you are handing over.');
   var expected = p.expected && typeof p.expected === 'object' ? cleanAmounts_(p.expected) : null;
   var flag = handoverDiffers_(amounts, expected) ? 'mismatch' : '';
+  /* b629 (Gita, live Build Note 27 Dec 3:28 PM IST: "Cash needs to be able to be transferred between people in the cash
+     tracker"): cash already counted, passed to a person from the Cash Tracker. It goes to someone by name, and only moves who
+     holds it there. */
+  var pass = !!p.pass;
+  if (pass) { flag = 'pass'; expected = null; if (!String(p.toId || '')) throw new Error('Choose who you are giving it to.'); if (String(p.toId).toLowerCase() === _meEmail) throw new Error('Choose someone other than yourself.'); }
   /* b457 (Gita: "If the sales lead collected any cash, they can add this in
      manually"): a lead's own cash goes into Reconcile as already received. */
   var self = !!p.self;
-  if (self && !(who.role === 'admin' || who.role === 'coordinator' || who.eventLead)) throw new Error('Only a lead adds their own cash here.');
+  // b629: also the person in charge of the cash there, confirming their own (Reconcile's ✓ Confirm my cash).
+  var cashMe = function () { var o = reconOwnerOf_(loc, 'cash'); return !!(o && _meEmail && o.email === _meEmail); };
+  if (self && !(who.role === 'admin' || who.role === 'coordinator' || who.eventLead || cashMe())) throw new Error('Only a lead adds their own cash here.');
   /* b628 (Gita, 27 Dec: "No more titles, just people."): cash handed to nobody by name goes to whoever is in charge of the
      cash there, else of reconciling it, so it never waits on "the Event Lead". */
   var toId = self ? _meEmail : String(p.toId || '').toLowerCase().slice(0, 120), toName = self ? _cashBy : String(p.toName || '').slice(0, 40);
@@ -10501,6 +10514,8 @@ function doHandoverAnswer(p, who) {
    inventory, and then I take care of accepting it"): practice. Owner rows carry a part in ptype: '' the person in charge
    (who accepts), 'cash', 'digital'. Each part filters down from the region like the person in charge. */
 var RC_PARTS_ = { '': 1, cash: 1, digital: 1 };
+var RCFLAG_ON_ = false;   // b629: practice (core.js); a flag goes onto the To Do of the person in charge
+function setRcFlag_(v) { RCFLAG_ON_ = !!v; }
 function reconOwnerOf_(loc, part) {
   var all = reconAll_(); part = String(part || '');
   var own = function (l) { var r = all.filter(function (x) { return x.location === String(l) && x.kind === 'owner' && String(x.ptype || '') === part; })[0];
@@ -15485,6 +15500,7 @@ function buildNotesAll_() {
    notes it built. When that build reaches the practice server (on merge), those notes move to Built by themselves, once:
    one row each, and only a note still under To Build (one put back by hand stays put; a build is done only once). */
 var BUILT_BY_CLAUDE_ = {
+  b629: ['bnmy5oe3o23v37', 'bnmy5nzhm24eht', 'bnmy5nfsys2nhz'],   // live: Transfer cash to a person in the Cash Tracker; screenshots paired with their sales; practice: one-page Cash / Digital, Flag to the To Do, Confirm my cash
   b628: ['bnmy5g7h47doph', 'bnmy5g6f4ld5d9'],   // live: Leave training goes back to Practice; cash is handed to a person, never "the Event Lead"
   b625: ['bnmy4htr8ctw55'],   // practice: roles at places apart work together, no Working as
   b621: ['bnmy58kjqsjwhy', 'bnmy4dlmv0gjbd', 'bnmy5ah22a6mrl', 'bnmy5ae2rdcmrn', 'bnmy4ie2lob0fk', 'bnmy4i656480y6', 'bnmy4i05qssatm', 'bnmy4e5qd3bmhs', 'bnmy4dzr9ig8cn'],   // live: Delhi's Reconciled line, Leave training back where you were; practice: Hand Cash Over in My cash, Reconcile Settings, exhibition books (already b587), delivered pre-orders mine, Seller filter, indented drop-downs, QRs for in-house accounts. Roles at places apart (bnmy4htr8ctw55) is its own PR next.
@@ -15941,6 +15957,17 @@ function noticesFor_(who, grant, email, opts) {
             text: 'Possible logging error for ' + bookName_(r.bookId) + '. Please investigate if ' + (n === 1 ? 'one entry needs' : n + ' entries need') + ' to be deleted.' });   // her words, 24 Dec 10:25 AM IST
     });
   }
+  /* b629 (Gita, practice Build Note 27 Dec 3:01 PM IST: "the "Flag it" button needs to be connected to something"): a flagged
+     reconciliation goes onto the To Do of the person in charge of reconciling there (nobody chosen: the leads above it),
+     never the one who flagged it, until the flag is taken off. */
+  if (RCFLAG_ON_ && email && dbHas_('_recon')) reconAll_().forEach(function (r) {
+    if (r.kind !== 'note' || r.answer !== 'flagged' || !regs[regionOf(r.location)]) return;
+    var o = reconOwnerOf_(r.location);
+    var myNm = String((opts && opts.myName) || ''); if (myNm && String(r.answeredBy || '') === myNm) return;
+    if (o ? o.email !== email : !(!who.inventory && mayLeadRecon_(who, r.location) && who.role !== 'admin')) return;
+    add({ key: 'rcf:' + r.id + ':' + (Number(new Date(r.answeredAt)) || 0), group: 'todo', kind: 'rcflag', loc: r.location, at: at(r.answeredAt),
+          text: (r.answeredBy || 'Someone') + ' flagged the reconciliation of ' + locLabel_(r.location) + ': something there can\u2019t be resolved. Open Reconcile to look into it.' });
+  });
   /* b612: a reconciliation waiting for the person in charge to pass it, and one sent back to whoever counted it. */
   if (email && dbHas_('_rchold')) rcHoldAll_().forEach(function (r) {
     if (!regs[regionOf(r.location)]) return;

@@ -35,6 +35,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   // b427: sellers change only their own sales, in practice first (Gita, 16 Dec).
   if (practice) app.setSellerOwnOn_(true);
   if (practice) app.setReconSince_(true);   // b599: sales after a reconcile, practice first
+  if (practice) app.setRcFlag_(true);   // b629: a Reconcile flag goes onto the To Do of the person in charge, practice first
   const CASH_PEOPLE_ON = true; app.setCashPeople_(CASH_PEOPLE_ON);   // b619: the Cash Tracker by person; live since b626 (Gita, 27 Dec)
   app.setGpayClose_(true);   // b623: an event closes only once its out-of-house GPays are transferred; live since b626 (Gita, 27 Dec)
   if (practice) app.setCascadeOn_(true);   // b429: undoing a transfer takes back what followed it
