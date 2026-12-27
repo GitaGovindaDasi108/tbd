@@ -44,12 +44,12 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
     await O({ action: 'reconOwner', location: 'ev_p', part: 'cash', email: 'sel@example.com', name: 'Sel' });
     r = await A('sel', { action: 'handoverCash', id: 'HS1', location: 'ev_p', amounts: { INR: 50 }, self: true });
     ck(P + 'the Cash person can (' + (r.error || 'ok') + ')', r.ok && ((await hs()).find(x => x.id === 'HS1') || {}).status === 'received');
-    // Flag → To Do of the person in charge (practice only).
+    // Flag → To Do of the person in charge (live since b632).
     await O({ action: 'reconOwner', location: 'ev_p', email: 'rl@example.com', name: 'RegL' });
     r = await A('sel', { action: 'reconNote', location: 'ev_p', flag: true });
     const todo = async w => JSON.stringify((await A(w, { action: 'notices' })).result || '');
     const has = /rcf:/.test(await todo('rl'));
-    ck(P + (practice ? 'the flag is on the To Do of the person in charge' : 'no flag To Do in live yet') + ' (' + (r.error || 'ok') + ')', r.ok && has === practice);
+    ck(P + 'the flag is on the To Do of the person in charge (' + (r.error || 'ok') + ')', r.ok && has);
     ck(P + 'never on the To Do of the one who flagged it', !/rcf:/.test(await todo('sel')));
     await A('sel', { action: 'reconNote', location: 'ev_p', flag: false });
     ck(P + 'taking the flag off clears it', !/rcf:/.test(await todo('rl')));

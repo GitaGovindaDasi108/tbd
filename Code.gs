@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b633';
+var SERVER_BUILD = 'b635';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -10528,7 +10528,7 @@ function doHandoverAnswer(p, who) {
    inventory, and then I take care of accepting it"): practice. Owner rows carry a part in ptype: '' the person in charge
    (who accepts), 'cash', 'digital'. Each part filters down from the region like the person in charge. */
 var RC_PARTS_ = { '': 1, cash: 1, digital: 1 };
-var RCFLAG_ON_ = false;   // b629: practice (core.js); a flag goes onto the To Do of the person in charge
+var RCFLAG_ON_ = false;   // b629: switched on by core.js; a flag goes onto the To Do of the person in charge
 function setRcFlag_(v) { RCFLAG_ON_ = !!v; }
 function reconOwnerOf_(loc, part) {
   var all = reconAll_(); part = String(part || '');

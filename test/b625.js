@@ -1,6 +1,6 @@
 /* node test/b625.js   (real server code)
    b625 (Gita, practice Build Note 27 Dec 2026: "People's roles should always just be seamless. Whatever permissions they have
-   should just automatically generate. No switching should be needed."): roles at places apart work together, in practice. */
+   should just automatically generate. No switching should be needed."): roles at places apart work together, in practice and, since b632, in live. */
 const path = require('path'), ROOT = path.join(__dirname, '..');
 require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server', 'build.cjs')], { stdio: 'ignore' });
 (async () => {
@@ -29,16 +29,12 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
     let move = await T({ action: 'transferMulti', moves: [{ from: 'wh_fr', to: 'ev_p', bookId: 'sr_en', qty: 2 }], note: '', movePrefix: 'Mx' });
     let sellP = await T({ action: 'sell', saleId: 'S2', location: 'ev_p', bookId: 'sr_en', legs: [{ type: 'Cash', cur: 'EUR', amt: 10 }] });
     let moveI = await T({ action: 'transferMulti', moves: [{ from: 'wh_it', to: 'ev_r', bookId: 'sr_en', qty: 2 }], note: '', movePrefix: 'My' });
-    if (practice) {
-      ck(P + ': Seller in Rome + Inventory in France are one group, nothing to switch (' + groups.join(' / ') + ')', groups.length === 1);
-      ck(P + ': one sign-in sees both places (' + evs + ' | ' + invLocs + ')', /ev_r/.test(invLocs) && /wh_fr/.test(invLocs));
-      ck(P + ': sells in Rome (' + (sell.error || 'ok') + ')', sell.ok);
-      ck(P + ': moves books in France without switching (' + (move.error || 'ok') + ')', move.ok);
-      ck(P + ': each role keeps to its own rules: no selling in Paris (' + (sellP.error || 'sold!') + ')', !sellP.ok);
-      ck(P + ': …and no moving books in Italy (' + (moveI.error || 'moved!') + ')', !moveI.ok);
-    } else {
-      ck(P + ': unchanged: two groups to switch between (' + groups.length + ')', groups.length === 2);
-    }
+    ck(P + ': Seller in Rome + Inventory in France are one group, nothing to switch (' + groups.join(' / ') + ')', groups.length === 1);
+    ck(P + ': one sign-in sees both places (' + evs + ' | ' + invLocs + ')', /ev_r/.test(invLocs) && /wh_fr/.test(invLocs));
+    ck(P + ': sells in Rome (' + (sell.error || 'ok') + ')', sell.ok);
+    ck(P + ': moves books in France without switching (' + (move.error || 'ok') + ')', move.ok);
+    ck(P + ': each role keeps to its own rules: no selling in Paris (' + (sellP.error || 'sold!') + ')', !sellP.ok);
+    ck(P + ': …and no moving books in Italy (' + (moveI.error || 'moved!') + ')', !moveI.ok);
   }
   let bad = 0; t.forEach(([n, ok]) => { console.log((ok ? 'PASS ' : 'FAIL ') + n); if (!ok) bad++; });
   console.log(bad ? bad + ' FAILED' : 'b625: all ' + t.length + ' passed'); process.exit(bad ? 1 : 0);

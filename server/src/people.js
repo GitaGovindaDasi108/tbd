@@ -235,7 +235,7 @@ export function groupsOf(P, grants, apart) {
     out[g.id] = r.kind + ':' + r.id;
   });
   /* b625 (Gita, practice Build Note 27 Dec: "People's roles should always just be seamless. Whatever permissions they have
-     should just automatically generate. No switching should be needed."): practice. Roles at places apart work together
+     should just automatically generate. No switching should be needed."): roles at places apart work together
      too: one group, named by the widest of them; each role still keeps to its own places and its own rules. */
   if (apart && usable.length > 1) {
     let top = usable[0];

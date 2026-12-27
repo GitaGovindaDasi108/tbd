@@ -1,6 +1,6 @@
 /* b568 (Gita, 23 Dec 2026): "If I give someone two roles at a place, it needs to give them effortless and seamless
    access to all the permissions in the combined roles." Two roles whose places overlap work together, each within its
-   own reach; roles at places apart are still chosen between. */
+   own reach. Since b632 (b625 in practice before) roles at places apart work together too, with nothing to choose. */
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
 require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server', 'build.cjs')], { stdio: 'ignore' });
@@ -97,13 +97,15 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   const h = await give('hari', ['AS'], ['IN', 'rg_it']);
   s = await h.state(); ok('All Sales + Inventory: All Sales’ page', s.allSales === true && !s.combo);
 
-  // Places apart: still chosen between, never mixed.
+  // Places apart (b625, live since b632): together too, each still within its own reach.
   const i = await give('ira', ['S', 'ev_p'], ['IN', 'rg_it']);
   me = await i.me(); const gs = me.grants.find(x => x.role === 'S'), gi = me.grants.find(x => x.role === 'IN');
-  ok('Seller in Paris + Inventory in Italy (places apart): two groups', gs.group !== gi.group);
-  r = await move(i, 'wh_it', 'ev_r'); ok('…each only when chosen', !r.ok);
-  s = await i.state({ g: gi.id }); ok('…choosing Inventory opens Italy', ids(s.regions, 'regionId') === 'rg_it' && s.inventoryOnly && !s.combo);
-  s = await i.state({ g: gs.id }); ok('…choosing Seller opens Paris', s.role === 'seller' && ids(s.events, 'eventId') === 'ev_p');
+  ok('Seller in Paris + Inventory in Italy (places apart): one group', gs.group === gi.group);
+  r = await move(i, 'wh_it', 'ev_r'); ok('…moves books in Italy without choosing', r.ok, r.error);
+  r = await sale(i, 'ev_p'); ok('…sells at Paris without choosing', r.ok, r.error);
+  r = await sale(i, 'ev_r'); ok('…does not sell at Rome', !r.ok);
+  r = await move(i, 'wh_fr', 'ev_p'); ok('…does not move books in France', !r.ok);
+  for (const g of [gi, gs]) { s = await i.state({ g: g.id }); ok('…a device that had chosen ' + g.role + ' gets both', !!s.combo && s.combo.length === 2 && ids(s.regions, 'regionId').includes('rg_it') && ids(s.events, 'eventId').includes('ev_p'), ids(s.events, 'eventId')); }
   // One of the two ends with its place; the other goes on alone.
   await O({ action: 'cashMoveAll', fromAcct: 'ev_r', toAcct: 'BANK', season: SA }).catch(() => {});   // b605: cash given to Rasika first
   await O({ action: 'closeLocation', kind: 'event', id: 'ev_r', season: SA, counts: {} });
