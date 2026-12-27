@@ -1,4 +1,4 @@
-# b632: five practice features live
+# b634: five practice features live
 
 Gita, 27 Dec 2026, 4:08 PM IST: "Make 3, 4, 5, 6, 8 live".
 
@@ -11,7 +11,7 @@ Gita, 27 Dec 2026, 4:08 PM IST: "Make 3, 4, 5, 6, 8 live".
 - [ ] 6. "Your cash here" with ✓ Confirm my cash, on the cash page of Reconcile.
 - [ ] 8. A person's roles at places apart work together, with nothing to switch in Profile. Each role keeps to its own places.
 
-Still practice only: Recount, sales made after a count, Exhibition Books, sell to shipment (b633, in the same pull request),
+Still practice only: Recount, sales made after a count, Exhibition Books, sell to shipment (b633),
 and "Move all the cash in my possession" in the cash window (CASH_MINE_ON, not on the list Gita chose from).
 
 Manual step: merge, then hard-refresh live. The server deploys by itself.
