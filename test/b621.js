@@ -1,0 +1,40 @@
+/* node test/b621.js   (real server code)
+   b621 (Gita, 27 Dec 2026): "Already transferred" for money in an account that is not in-house, and an in-house account's QR. */
+const path = require('path'), ROOT = path.join(__dirname, '..');
+require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server', 'build.cjs')], { stdio: 'ignore' });
+(async () => {
+  const { DatabaseSync } = require('node:sqlite'), db = new DatabaseSync(':memory:');
+  const sql = (s, ...p) => { const st = db.prepare(s); return /^\s*select/i.test(s) ? st.all(...p) : (st.run(...p), []); };
+  const { makeServer } = await import(path.join(ROOT, 'server', 'src', 'core.js'));
+  const srv = makeServer({ exec: sql, timeZone: 'UTC', fetchImpl: async () => { throw new Error('offline'); }, googleClientId: 'c', adminEmails: 'owner@example.com', practice: true });
+  for (const w of ['owner', 'sel']) sql('INSERT INTO session (token, email, exp, made) VALUES (?, ?, ?, ?)', w, w + '@example.com', Date.now() + 864e5, Date.now());
+  const J = async (w, p) => JSON.parse(await srv.request({ postData: { contents: JSON.stringify(Object.assign({}, p, { s: w })) } }));
+  const t = [], ck = (n, ok) => t.push([n, !!ok]);
+  const st0 = (await J('owner', { action: 'getState' })).state, SA = st0.activeSeason;
+  const A = async (w, p) => J(w, Object.assign({ season: SA }, p));
+  const O = async p => { const r = await A('owner', p); if (!r.ok) throw new Error(p.action + ': ' + r.error); return r; };
+  await O({ action: 'createRegion', regionId: 'rg_d', whLoc: 'wh_d', name: 'Delhi', currencies: 'INR' });
+  await O({ action: 'createEvent', eventId: 'ev_n', name: 'Noida', regionId: 'rg_d' });
+  await O({ action: 'peopleAdd', email: 'sel@example.com', name: 'Sel', role: 'S', placeId: 'ev_n' });
+  await O({ action: 'setPayAcct', type: 'Main GPay', inhouse: 1, qr: 'Qabc' });
+  await O({ action: 'setPayAcct', type: 'Kubera GPay', owner: 'sel@example.com', ownerName: 'Sel' });
+  let s = (await O({ action: 'getState' })).state;
+  ck('an in-house account keeps the QR chosen for it (' + JSON.stringify((s.payAcct || {})['main gpay']) + ')', ((s.payAcct || {})['main gpay'] || {}).qr === 'Qabc');
+  let r = await A('owner', { action: 'payTxAsk', id: 'ptxa', location: 'ev_n', fromType: 'Kubera GPay', cur: 'INR', amt: 500, toType: '' });
+  ck('an ordinary ask still needs the in-house account', !r.ok);
+  r = await A('owner', { action: 'payTxAsk', id: 'ptxd', location: 'ev_n', fromType: 'Kubera GPay', cur: 'INR', amt: 500, toType: '', done: true });
+  s = (await O({ action: 'getState' })).state;
+  const x = (s.payTx || []).find(y => y.id === 'ptxd') || {};
+  ck('Already transferred saves it as done, with who marked it (' + (r.error || x.status + ' by ' + x.recvBy) + ')', r.ok && x.status === 'received' && /owner/i.test(x.recvBy || ''));
+  const todo = JSON.stringify((await A('sel', { action: 'notices' })).result || '');
+  ck('…so the account holder gets no To Do to transfer it', !/ptx:ptxd/.test(todo));
+  const act = (await A('owner', { action: 'activity' })).result; const L = Array.isArray(act) ? act : (act || {}).list || [];
+  ck('…and the Activity Log says so (' + ((L[0] || {}).text || '') + ')', /already transferred/.test((L[0] || {}).text || ''));
+  r = await A('owner', { action: 'undoLast' });
+  s = (await O({ action: 'getState' })).state;
+  ck('↶ takes it back (' + (r.error || 'ok') + ')', r.ok && !(s.payTx || []).some(y => y.id === 'ptxd'));
+  r = await A('sel', { action: 'payTxAsk', id: 'ptxs', location: 'ev_n', fromType: 'Kubera GPay', cur: 'INR', amt: 500, toType: '', done: true });
+  ck('a Seller cannot mark it', !r.ok);
+  let bad = 0; t.forEach(([n, ok]) => { console.log((ok ? 'PASS ' : 'FAIL ') + n); if (!ok) bad++; });
+  console.log(bad ? bad + ' FAILED' : 'b621: all ' + t.length + ' passed'); process.exit(bad ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });
