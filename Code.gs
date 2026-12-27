@@ -1325,6 +1325,7 @@ function handle(e) {
         case 'markDelivered':    doMarkDelivered(params); payOnDeliver_(params); break;
         case 'setWarehouseName': doSetWarehouseName(params); break;
         case 'cashMove':         doCashMove(params);         break;
+        case 'cashPass':         doCashPass(params);         break;   // b619
         case 'cashFloat':        doFloat(params);            break;
         case 'cashAdjust':       doCashAdjust(params);       break;
         case 'cashSet':          doCashSet(params);          break;
@@ -1610,7 +1611,9 @@ function scopedStateBuild_(who) {
   full.sheetLinks = { season: '', regions: {} };
   if (isSeller) full.hideMoney = true;   // sellers record payments but see no totals
   // Reconcile (b359): only this link's own places.
-  if (full.recon) full.recon = full.recon.filter(function (r) { return mine[String(r.location)]; });
+  /* b619: who reconciles the cash for the whole region is set at its warehouse; a seller's events take it from there. */
+  var ownWh = {}; if (CASH_PEOPLE_ON_ && isSeller) full.regions.forEach(function (r) { ownWh[String(r.whLoc)] = 1; });
+  if (full.recon) full.recon = full.recon.filter(function (r) { return mine[String(r.location)] || (r.kind === 'owner' && ownWh[String(r.location)]); });
   /* The Inventory role (b360) sees the books, never the money: no sales,
      cash, change, costs or money counts. */
   if (who.inventory) {
@@ -4518,6 +4521,7 @@ function assertAllowed_(who, action, params) {
   // b455: anyone signed in may ask for support, and answer what was asked of them (checked inside).
   if ((action === 'supportRequest' || action === 'supportSet' || action === 'supportMsg' || action === 'supportSeen') && _meEmail) return;
   if (action === 'instDelegate' && _meEmail) return;   // b468: the contact hands the plan on (checked inside)
+  if (action === 'cashPass') return assertCashPass_(who, params);   // b619: the Cash person, whatever their role
   if (action === 'shipDelegate' && _meEmail) return;   // b505: whoever watches a batch hands it on (checked inside)
   if (who.inventory && !INVENTORY_ACTIONS[action] && !(who.logistics && LOGISTICS_ACTIONS[action]))
     throw new Error(who.invLead ? 'The Regional Inventory Lead role looks after the books only.' : who.logistics ? 'The Logistics role looks after the books only.' : 'The Inventory role looks after the books only.');
@@ -7858,6 +7862,95 @@ function doCashMove(p) {
   cashAppend_({ id: p.cashId, kind: 'MOVE', fromAcct: from, toAcct: to, cur: cur, amt: amt,
                 note: p.note, ts: p.ts, ofId: p.mine && _meEmail ? _meEmail : '' });
   markDirtyAll_();
+}
+
+/* ============================ WHO HOLDS THE CASH (b619, practice first) ============================
+   Gita, 27 Dec 2026: "Cash tracker needs to be more personal." The Cash Tracker shows the cash by the person who holds
+   it. Nothing new is stored: an event's cash is with the person who reconciles its cash once its count is in (worked out
+   from the counts), a region's coordinator account (BANK_…) is what the region's Cash person holds, and BANK is Rasika.
+   cashPass is their Transfer: one request, one Undo, one row for each place and currency the money came from, so an
+   event still closes by itself once all of its own cash is with Rasika. */
+var CASH_PEOPLE_ON_ = false;
+function setCashPeople_(v) { CASH_PEOPLE_ON_ = !!v; }
+function cashPersonLoc_(acct) {
+  acct = String(acct || '');
+  return isRegionBank_(acct) ? String((regionById_(regionOfBank_(acct)) || {}).whLoc || '') : acct;
+}
+function cashPersonOf_(loc) { return loc ? reconOwnerOf_(loc, 'cash') || reconOwnerOf_(loc) : null; }
+function cashPersonIs_(acct, email) {
+  var o = email ? cashPersonOf_(cashPersonLoc_(acct)) : null;
+  return !!(o && o.email === String(email).toLowerCase());
+}
+function assertCashPass_(who, params) {
+  if (!CASH_PEOPLE_ON_) throw new Error('This transfer is in the practice app for now.');
+  var allowed = {};
+  if (who.role === 'seller') (who.eventIds || [who.eventId]).forEach(function (id) { if (id) allowed[id] = 1; });
+  else if (who.role !== 'admin') whoLocs_(who).forEach(function (l) { allowed[l] = 1; });
+  (params.items || []).forEach(function (it) {
+    // A sub-warehouse's cash goes with its region's.
+    var a = String((it || {}).fromAcct || ''), h = holderById_(a), at = h ? String((regionById_(String(h.regionId)) || {}).whLoc || '') : a;
+    if (cashPersonIs_(at, _meEmail)) return;
+    if (who.inventory || (who.role === 'seller' && !who.eventLead)) throw new Error('Only the person who reconciles the cash there, a lead or Finance can transfer it.');
+    if (who.role !== 'admin') assertCashAllowed_(who, 'cashMove', { fromAcct: a, toAcct: it.toAcct }, allowed);
+  });
+}
+function doCashPass(p) {
+  var need = {}, seen = {}, regs = {}, whOf = {};   // every season's places: Finance and Global Level transfer from any of them
+  objectsOf_('_regions').forEach(function (r) { regs[String(r.regionId)] = 1; if (r.whLoc) whOf[String(r.whLoc)] = String(r.regionId); });
+  var items = (p.items || []).map(function (it) {
+    return { id: String((it || {}).id || ''), from: String((it || {}).fromAcct || ''), to: String((it || {}).toAcct || ''), cur: String((it || {}).cur || ''), amt: round2_((it || {}).amt) };
+  }).filter(function (it) { return it.amt !== 0; });
+  if (!items.length) throw new Error('Enter an amount greater than zero.');
+  if (items.length > 400) throw new Error('That is too many parts for one transfer.');
+  var dup = {}; cashRows_().forEach(function (c) { dup[String(c.id)] = 1; });
+  items = items.filter(function (it) { return !(it.id && dup[it.id]); });   // a resend
+  // Everything is checked before anything is written.
+  items.forEach(function (it) {
+    var h = holderById_(it.from), reg = whOf[it.from] || (h ? h.regionId : ''), bank = isRegionBank_(it.from) && regs[regionOfBank_(it.from)];
+    if (!reg && !bank && !eventById_(it.from)) throw new Error('Choose whose cash to transfer.');
+    // On to Rasika, or from a region's own warehouse to the person who holds that region's cash.
+    if (it.to !== 'BANK' && !(reg && isRegionBank_(it.to) && regionOfBank_(it.to) === reg)) throw new Error('Cash goes to the person who reconciles it, and from them to Rasika.');
+    if (it.amt < 0) throw new Error('Enter an amount greater than zero.');
+    var k = it.from + '|' + it.cur; need[k] = round2_((need[k] || 0) + it.amt);
+    if (seen[k] === undefined) seen[k] = cashBalance_(it.from, it.cur);
+    if (need[k] > seen[k] + 0.005) throw new Error(locLabel_(it.from) + ' only has ' + fmtMoney_(seen[k], it.cur) + '. Nothing was transferred.');
+  });
+  items.forEach(function (it) { cashAppend_({ id: it.id, kind: 'MOVE', fromAcct: it.from, toAcct: it.to, cur: it.cur, amt: it.amt, note: p.note, ts: p.ts }); });
+  markDirtyAll_();
+}
+/* The Cash Tracker's figures for those whose app does not hold them: Global Level and Finance (every season), and a Cash
+   person who is a seller (only the places whose cash is theirs). Read when the Cash Tracker is opened; nothing written.
+   email '' = everything. Only cash: no other payment, and no buyer's name. */
+function cashStateFor_(email) {
+  setSeasonContext_(HQ_ID);
+  var st, ev;
+  try { st = JSON.parse(stateJson_()); } finally { setSeasonContext_(''); }
+  ev = st.everywhere || {};
+  var bank = {}; objectsOf_('_regions').forEach(function (r) { bank[String(r.regionId)] = String(r.bankName || ''); });
+  var regions = (ev.regions || []).map(function (r) { return { regionId: r.regionId, name: r.name, whLoc: r.whLoc, seasonId: r.seasonId, currencies: r.currencies, closedAt: r.closedAt, bankName: bank[r.regionId] || '' }; });
+  var events = st.allEvents || [], holders = ev.holders || [], mine = null, isCash = function (t) { return t === 'Cash'; };
+  if (email) {
+    mine = {};
+    events.forEach(function (e) { if (cashPersonIs_(e.eventId, email)) mine[e.eventId] = 1; });
+    regions.forEach(function (r) { if (r.whLoc && cashPersonIs_(r.whLoc, email)) { mine[r.whLoc] = mine['BANK_' + r.regionId] = 1; holders.forEach(function (h) { if (h.regionId === r.regionId) mine[h.holderId] = 1; }); } });
+    events = events.filter(function (e) { return mine[e.eventId]; }); holders = holders.filter(function (h) { return mine[h.holderId]; });
+  }
+  var at = function (l) { return !mine || !!mine[String(l)]; }, wh = {}, useReg = {};
+  events.forEach(function (e) { useReg[e.regionId] = 1; });
+  regions = regions.filter(function (r) { return !mine || useReg[r.regionId] || mine[r.whLoc]; });
+  regions.forEach(function (r) { wh[r.whLoc] = 1; });
+  return {
+    seasons: (ev.seasons || []).map(function (s) { return { seasonId: s.seasonId, name: s.name }; }), regions: regions, events: events, holders: holders, currencies: ev.currencies || [],
+    sales: (ev.sales || []).filter(function (x) { return at(x.location) && (isCash(x.p1type) || isCash(x.p2type) || (x.pmore || []).some(function (l) { return l && isCash(l.type); })); }).map(function (x) {
+      return { saleId: x.saleId, ts: x.ts, location: x.location, type: x.type, bundle: x.bundle, pending: x.pending, paid: x.paid, soldBy: x.soldBy, soldById: x.soldById, con: isPartnerSale_(x) || undefined,
+               p1type: x.p1type, p1cur: x.p1cur, p1amt: x.p1amt, p2type: x.p2type, p2cur: x.p2cur, p2amt: x.p2amt, pmore: x.pmore }; }),
+    cash: (ev.cash || []).filter(function (c) { return at(c.fromAcct) || at(c.toAcct); }), change: (ev.change || []).filter(function (c) { return at(c.loc) || at(c.source); }),
+    handovers: (ev.handovers || []).filter(function (h) { return at(h.location); }),
+    recon: (st.recon || []).filter(function (r) { return (at(r.location) && (/^(before|after|count|owner)$/.test(r.kind) || (/^(pay|got)$/.test(r.kind) && isCash(r.ptype)))) || (r.kind === 'owner' && wh[r.location]); })
+      .map(function (r) { return Object.assign({}, r, { note: '', files: '' }); }),
+    rcHolds: (dbHas_('_rchold') ? rcHoldAll_() : []).filter(function (r) { return r.status === 'held' && at(r.location); }).map(function (r) {
+      return { id: r.id, at: r.at, location: r.location, by: r.by, status: r.status, sum: { money: (((r.sum || {}).money) || []).filter(function (m) { return isCash(m[0]); }) } }; })
+  };
 }
 
 function fmtMoney_(n, cur) { return (Math.round(n * 100) / 100) + ' ' + cur; }
@@ -11641,6 +11734,10 @@ function autoCloseCands_(p) {
     var accts = {}; [p.fromAcct, p.toAcct].forEach(function (a) { if (a && String(a) !== 'BANK') accts[String(a)] = ids[String(a)] = 1; });
     objectsOf_('_cash').forEach(function (c) { if (c && String(c.kind) === 'MOVE' && accts[String(c.toAcct)]) ids[String(c.fromAcct)] = 1; });
   }
+  if (p.action === 'cashPass') {   // b619: the same, for each part of the transfer
+    var pf = {}; (Array.isArray(p.items) ? p.items : []).forEach(function (it) { if (it && it.fromAcct) pf[String(it.fromAcct)] = ids[String(it.fromAcct)] = 1; });
+    objectsOf_('_cash').forEach(function (c) { if (c && String(c.kind) === 'MOVE' && pf[String(c.toAcct)]) ids[String(c.fromAcct)] = 1; });
+  }
   return autoCloseFind_(Object.keys(ids));
 }
 function stockEverAt_(loc) {
@@ -13289,6 +13386,12 @@ function describe_(action, p, result, moves, who) {
     case 'cashMove': case 'cashFloat': case 'cashAdjust': case 'cashSet': case 'cashMoveAll':
       d = { text: cashText_(action, p) + note, undo: _cashIds.length ? { type: 'cash', ids: _cashIds.slice() } : null };
       [p.from, p.to, p.acct, p.loc].forEach(function (l) { if (l) locs[String(l)] = 1; }); break;
+    case 'cashPass':   // b619
+      var cpT = {}, cpF = {}, cpTo = '';
+      (p.items || []).forEach(function (it) { var c = String(it.cur), a = String(it.fromAcct); cpT[c] = round2_((cpT[c] || 0) + (Number(it.amt) || 0)); cpF[locLabel_(a)] = 1; cpTo = String(it.toAcct);
+        locs[isRegionBank_(a) ? String((regionById_(regionOfBank_(a)) || {}).whLoc || '') : a] = 1; });
+      d = { text: 'Transferred ' + Object.keys(cpT).map(function (c) { return cpT[c] + ' ' + c; }).join(' and ') + ' cash to ' + (cpTo === 'BANK' ? 'Rasika' : (cashPersonOf_(cashPersonLoc_(cpTo)) || {}).name || locLabel_(cpTo)) + ' (from ' + Object.keys(cpF).join(', ') + ')' + note,
+            undo: _cashIds.length ? { type: 'cash', ids: _cashIds.slice() } : null }; break;
     case 'cashDelete':   d = { text: 'Deleted a cash entry' }; break;
     case 'cashEdit':     d = { text: 'Changed a cash entry' }; break;
     case 'cashResetBank': case 'cashResetAcct': case 'cashResetAll': d = { text: 'Reset cash records' }; break;

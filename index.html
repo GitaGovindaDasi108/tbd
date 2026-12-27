@@ -1068,6 +1068,27 @@ body.busy #busyBar{opacity:1}
 .cash-reg-name:hover{text-decoration:underline}
 .cash-reg-tot{font-weight:800;text-align:right}
 .cash-reg .cash-tbl{margin:0 0 8px}
+.ct-tbl{table-layout:fixed}
+.ct-tbl thead th:first-child{width:36%}
+.ct-tbl td .cur-line{white-space:normal}
+.ct-tbl tbody > tr:not(.ct-more) > td{font-size:var(--ctf,13px)}
+@media (max-width:640px){ .ct-tbl th,.ct-tbl td{padding-left:4px;padding-right:4px} }
+.ct-tbl th,.ct-tbl td{vertical-align:top}
+.ct-tbl tbody th{white-space:normal;overflow-wrap:anywhere}
+.ct-tbl th small,.ct-li small{display:block;font-weight:400;font-size:11.5px;color:var(--muted)}
+.ct-tbl .ct-h th{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);padding-top:14px}
+.ct-tbl .ct-go{display:block;margin-top:6px}
+.ct-tbl .ct-none{text-align:left}
+.ct-tot{display:flex;justify-content:flex-end;align-items:flex-start;gap:4px;width:100%;margin:-7px 0;padding:7px 0;background:none;border:0;font:inherit;color:inherit;text-align:right;cursor:pointer}
+.ct-tot > span:first-child{min-width:0;flex:1}
+.ct-tot .tw{color:var(--muted);flex:none}
+.ct-tbl .ct-more td{padding:2px 8px 8px 16px;white-space:normal;text-align:left}
+.ct-li{display:flex;justify-content:space-between;gap:12px;padding:5px 0;font-size:12.5px;border-top:1px dashed var(--line)}
+.ct-li:first-child{border-top:0}
+.ct-li span:first-child{overflow-wrap:anywhere;min-width:0}
+.ct-li b{flex:none;text-align:right;font-weight:600}
+.ct-foot{flex-wrap:wrap}
+.ct-coll .cash-coll-row > span:last-child span{color:inherit;font-weight:inherit}
 .cash-coll-row.cash-global{color:var(--green);font-weight:800}
 .cash-tbl td.neg{color:var(--clay);font-weight:700}
 .cash-cell{cursor:pointer;border-radius:4px}
@@ -11040,7 +11061,7 @@ function renderAdmin(){
         ME ? `<button class="btn" data-act="signout">🚪 Sign Out</button>` : '']},
       // Expenses, for every link and role (b238); Finance's To do for a Finance person working in another role.
       // Track Cash for every lead: season, region, event (b319, Gita).
-      {key:'money', items: (coord || (STATE && STATE.eventLead) ? [`<button class="btn" data-act="cash">💵 Track Cash</button>`] : [])
+      {key:'money', items: (coord || (STATE && STATE.eventLead) || ctMineAny() ? [`<button class="btn" data-act="cash">💵 Track Cash</button>`] : [])
         .concat(FIN_ON ? [`<button class="btn" data-act="expenses">🧾 Add an Expense</button>`].concat(FIN_BTNS(financeMe())) : [])},
       // b368: the Transfer log is in the menu for everyone who sees the shelf; Transfer Existing Stock is on the shelf's heading.
       {key:'books', items: [`<button class="btn" data-act="xferlog">⇄ Transfer Log</button>`].concat((coord || bk) && STOCK_REP_ON ? [STOCK_REP_BTN] : []).concat(coord || bk ? [
@@ -14756,7 +14777,7 @@ function cashPeopleAt(loc){
       const p = people[k];
       if(p){ const owe = Math.max(0, r2((p.taken[c]||0) - (p.received[c]||0) - (p.waiting[c]||0) - (p.ownOut ? p.ownOut[c]||0 : 0)));
         const own = Math.min(t, owe); if(own > 0.004){ (p.ownOut = p.ownOut || {})[c] = r2(((p.ownOut||{})[c]||0) + own); p.movedOn[c] = r2((p.movedOn[c]||0) + own); t = r2(t - own); left = r2(left - own); } }
-      if(t > 0.004){ RT = r2(RT + t); left = r2(left - t); }
+      if(t > 0.004){ RT = r2(RT + t); left = r2(left - t); const o = (lead.out = lead.out || {})[k] = (lead.out||{})[k] || {}; o[c] = r2((o[c]||0) + t); }   // b619: whose hands it left
     });
     const R = list.reduce((t,p)=>t+(p.received[c]||0),0) - RT, W = list.reduce((t,p)=>t+(p.waiting[c]||0),0);
     const fromR = Math.min(left, Math.max(0, R)); left = r2(left - fromR);
@@ -22872,7 +22893,7 @@ function finNav(){
       k==='todo' && T ? ` <span class="fin-n">${T.reimb.length + T.pending.length}</span>` : k==='reimb' && T && T.reimb.length ? ` <span class="fin-n">${T.reimb.length}</span>` : ''}${
       k==='reimb' && EXP.todo && EXP.todo.asks ? ' <span class="fin-dot" title="Someone asked for a link to be reactivated"></span>' : ''}</button>`).join('') +
     `<span class="fp-gap"></span>
-     <span class="fp-acts">${STATE ? '' : `<button type="button" class="btn btn-ghost btn-sm" data-act="finleave">← Leave Finance</button>`}<button type="button" class="btn btn-ghost btn-sm" data-act="finsendlink">📨 Reimbursement Links</button><button type="button" class="btn btn-primary btn-sm" data-act="expenses">🧾 Add an Expense</button></span>`;
+     <span class="fp-acts">${STATE ? '' : `<button type="button" class="btn btn-ghost btn-sm" data-act="finleave">← Leave Finance</button>`}${CT_ON ? '<button type="button" class="btn btn-ghost btn-sm" data-act="cash">💵 Track Cash</button>' : ''}<button type="button" class="btn btn-ghost btn-sm" data-act="finsendlink">📨 Reimbursement Links</button><button type="button" class="btn btn-primary btn-sm" data-act="expenses">🧾 Add an Expense</button></span>`;
   if(FIN.secsH !== secs){ FIN.secsH = secs; $('#fpSecs').innerHTML = secs; }
   $('#fpSecs').classList.add('fp-seg');   // approved for live (b299, Gita: "looks better")
   $('#fpSecs').classList.toggle('fp-four', FIN_SECS.length===4);   // b437: four tabs, two by two on a phone
@@ -24430,8 +24451,8 @@ function finShareReport(part){
    the To do; only Finance (and Universal) set how people are paid back. */
 function FIN_BTNS(fin){
   if(!fin) return [];
-  const b = [`<button class="btn" data-act="finoverview">📈 Finance</button>`,
-    `<button class="btn" data-act="finexpenses">🧾 Expenses</button>`, `<button class="btn" data-act="finreimb">💸 Reimbursements</button>`];
+  const b = (CT_ON && fin!=='U' && !(STATE && (isAdmin() || STATE.role==='coordinator' || STATE.eventLead || ctMineAny())) ? [`<button class="btn" data-act="cash">💵 Track Cash</button>`] : []).concat([`<button class="btn" data-act="finoverview">📈 Finance</button>`,
+    `<button class="btn" data-act="finexpenses">🧾 Expenses</button>`, `<button class="btn" data-act="finreimb">💸 Reimbursements</button>`]);
   // Reimbursement Settings is the ⚙️ Settings tab of Reimbursements; its own menu line is gone on live (b315, Gita chose on a card).
   if((fin==='F' || fin==='U') && !FIN_ON) b.push(`<button class="btn" data-act="reimbset">⚙️ Reimbursement Settings</button>`);
   // b288 (Gita): practice first.
@@ -27155,7 +27176,316 @@ function changeModal(){
   });
 }
 
+/* ============================ CASH TRACKER BY PERSON (b619, practice first) ============================
+   Gita, 27 Dec 2026, 8:45 AM IST: "Cash tracker needs to be more personal. Columns need to indicate the person who holds the
+   cash … There should be two columns only. My cash. Cash with others." Rows: Locations and Events (cash not counted in
+   Reconcile yet), then People: whoever reconciles the cash, and Rasika. Nothing new is stored: once an event's cash is
+   counted (or sent for review) the counted part is with the person who reconciles it, until they transfer it to Rasika.
+   A region's coordinator account (BANK_…) is what that person holds from its warehouse. See cashPass in Code.gs. */
+const CT_ON = PRACTICE_NEW;
+const CT_RASIKA = 'Rasika Siromani';
+const CT = {D:null, open:new Set(), busy:false};
+const ctMail = () => String((ME && ME.email) || '').toLowerCase();
+const ctR2 = v => Math.round((Number(v)||0)*100)/100;
+const ctAdd = (m, c, v) => { const n = ctR2((m[c]||0) + v); if(Math.abs(n) < 0.005) delete m[c]; else m[c] = n; };
+const ctSum = list => { const m = {}; list.forEach(x=>ctAdd(m, x.cur, x.amt)); return m; };
+const ctHas = m => Object.keys(m).length > 0;
+/* Who reconciles the cash at a place: the Cash person, else the person in charge (an event takes its region's). */
+const ctPerson = loc => reconOwner(loc, 'cash') || reconOwner(loc);
+/* Is any place's cash mine to reconcile? Such a person has the Cash Tracker whatever their role. */
+function ctMineAny(){
+  if(!CT_ON || !STATE || !ME) return false;
+  const me = ctMail(), locs = (STATE.events||[]).map(e=>e.eventId).concat((STATE.regions||[]).map(r=>r.whLoc));
+  return locs.some(l=>{ const o = l && ctPerson(l); return !!(o && String(o.email||'').toLowerCase()===me); });
+}
+/* Whose own page holds the figures: Season, Regional and Event Leads and Universal inside a season. For anyone else (Global
+   Level, Finance, a Cash person who is a seller) they are read when the window opens. */
+const ctAsks = () => !STATE || isHQ() || !!STATE.inventoryOnly || !(isAdmin() || STATE.role==='coordinator' || STATE.eventLead);
+async function ctModal(){
+  if(!ctAsks()){ CT.D = null; ctDraw(); return; }
+  if(!CT.D) openModal(`${mHead('Cash Tracker')}<div class="m-body"><div class="hint">Loading…</div></div>
+    <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Close</button></div>`, true);
+  try{ CT.D = (await post({action:'cashState'})).result; }
+  catch(e){ CT.D = null; openModal(`${mHead('Cash Tracker')}<div class="m-body"><div class="err">${esc(e.message)}</div></div>
+    <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Close</button></div>`, true); return; }
+  if($('#overlay').classList.contains('show') && /^(Cash Tracker|Transfer Cash)/.test(($('#modal h3')||{}).textContent||'')) ctDraw();
+}
+/* Work something out over the figures that were read, or over the page's own. */
+function ctWith(fn){
+  const keep = STATE;
+  if(CT.D) STATE = Object.assign({}, STATE||{}, CT.D, {everywhere:null});
+  try{ return fn(); } finally{ STATE = keep; }
+}
+/* The places on view: every season's (Global Level, Finance), a season's, a region's, or an Event Lead's own events. */
+function ctScope(){
+  const one = !CT.D && CUR_LEVEL!=='season' && CUR_REGION, el = !CT.D && STATE.eventLead && STATE.role==='seller';
+  const regs = (STATE.regions||[]).filter(r=>!one || r.regionId===CUR_REGION), ids = new Set(regs.map(r=>r.regionId));
+  const sn = {}; (STATE.seasons||[]).forEach(s=>{ sn[s.seasonId||s.id] = s.name; });
+  const many = !!CT.D && new Set(regs.filter(r=>r.regionId!==HQ_REGION).map(r=>r.seasonId)).size > 1;
+  const sub = r => many && r && r.regionId!==HQ_REGION ? sn[r.seasonId] || '' : '';
+  const places = [];
+  regs.forEach(r=>{
+    (STATE.events||[]).filter(e=>e.regionId===r.regionId && (!el || (STATE.sellerEvents||[]).includes(e.eventId)))
+      .forEach(e=>places.push({loc:e.eventId, name:e.name, kind:'event', reg:r, closed:!!e.closedAt, sub:sub(r)}));
+    if(!el){
+      if(r.whLoc) places.push({loc:r.whLoc, name:r.regionId===HQ_REGION ? HQ_WH_NAME : whLabel(r), kind:'wh', reg:r, closed:!!r.closedAt, sub:sub(r)});
+      (STATE.holders||[]).filter(h=>h.regionId===r.regionId).forEach(h=>places.push({loc:h.holderId, name:h.name + ' (storing books)', kind:'hd', reg:r, sub:sub(r)}));
+    }
+  });
+  places.sort((a, b)=>(a.kind==='event' ? 0 : 1) - (b.kind==='event' ? 0 : 1));   // events first, then the warehouses; else the app's own order
+  return {places, regs, ids, el, all:!!CT.D, one};
+}
+/* Every account's cash, kept as where it came from: {account: {currency: Map(place -> amount)}}. What leaves an account
+   leaves oldest first. Change taken out as a float is nobody's takings and stays out, as in cashBalance. */
+function ctLots(S){
+  const L = {}, isPl = {}, mine = {};
+  S.places.forEach(p=>{ isPl[p.loc] = mine[p.loc] = 1; }); S.regs.forEach(r=>{ mine[regionBankId(r.regionId)] = 1; });
+  const at = (a, c) => { const m = L[a] = L[a] || {}; return m[c] = m[c] || new Map(); };
+  const put = (a, c, o, n) => { const m = at(a, c), v = ctR2((m.get(o)||0) + n); if(Math.abs(v) < 0.005) m.delete(o); else m.set(o, v); };
+  const take = (a, c, n, first) => { const m = at(a, c), out = [], keys = [...m.keys()].filter(k=>m.get(k) > 0);
+    if(m.get(first) > 0){ keys.splice(keys.indexOf(first), 1); keys.unshift(first); }
+    for(const k of keys){ if(n < 0.005) break; const x = Math.min(n, m.get(k)); put(a, c, k, -x); out.push([k, x]); n = ctR2(n - x); }
+    if(n >= 0.005){ put(a, c, a, -n); out.push([a, n]); }
+    return out; };
+  (STATE.sales||[]).forEach(s=>{ if(s && isPl[s.location] && !pendingFlag(s)) legs(s).forEach(l=>{ if(l.type==='Cash' && l.amt) put(s.location, l.cur, s.location, l.amt); }); });
+  const moved = {};   // what has left each place, less what came back
+  (STATE.cash||[]).filter(c=>c && c.purpose!=='FLOAT' && c.purpose!=='FLOAT_BACK' && (S.all || mine[c.fromAcct] || mine[c.toAcct]))
+    .slice().sort((a, b)=>reconT(a.ts) - reconT(b.ts)).forEach(c=>{
+      const n = ctR2((Number(c.amt)||0) - (Number(c.changeAmt)||0)); if(!n) return;
+      if(c.kind!=='MOVE'){ if(c.toAcct) put(c.toAcct, c.cur, c.toAcct, n); return; }
+      (moved[c.fromAcct] = moved[c.fromAcct] || {})[c.cur] = ctR2((moved[c.fromAcct][c.cur]||0) + n);
+      (moved[c.toAcct] = moved[c.toAcct] || {})[c.cur] = ctR2((moved[c.toAcct][c.cur]||0) - n);
+      take(c.fromAcct, c.cur, n, c.toAcct).forEach(([o, x])=>put(c.toAcct, c.cur, o, x)); });
+  // Lent out as change: gone from the lender until it is given back.
+  (STATE.change||[]).forEach(c=>{ if(c && !c.returnedAt && c.source && c.source!=='OTHER' && (S.all || mine[c.loc] || mine[c.source])) put(c.source, c.cur, '~change', -(Number(c.amt)||0)); });
+  return {L, moved};
+}
+/* The cash counted at a place, by currency: {amt, ts}. Sent for review counts too: they have it in hand by then. */
+function ctCounted(loc, recs){
+  const out = {}, last = reconLatestPays(loc), sp = reconSplit(loc), c0 = reconCountRow(loc);
+  Object.keys(last).forEach(k=>{ const [t, c] = k.split('|'); if(t!=='Cash') return; const r = last[k];
+    // A difference that was settled is settled: the records' amount goes on with them.
+    out[c] = {amt: r.status==='done' ? ctR2(sp.before[k]||0) : Number(r.counted)||0, ts:reconT(r.ts)}; });
+  rcHolds(loc).filter(h=>h.status==='held').forEach(h=>(((h.sum||{}).money)||[]).forEach(([t, c, e, n])=>{
+    if(t==='Cash' && !(out[c] && out[c].ts > reconT(h.at))) out[c] = {amt:Number(n)||0, ts:reconT(h.at)}; }));
+  // Counts from before b601: cash the handovers covered exactly was never saved as a count of its own.
+  if(c0) Object.keys(recs).forEach(c=>{ if(!out[c] && Math.abs((Number(reconHandFill(loc, {ptype:'Cash', cur:c}))||0) - recs[c]) < 0.005) out[c] = {amt:recs[c], ts:reconT(c0.ts)}; });
+  return out;
+}
+/* Who has the cash still at a place, name by name. bal = what is there; done = what was counted (its currencies hold only
+   the cash of later sales, and any part the count did not find). */
+/* An old sale kept only the seller's name, no account: it is mine when that is my name here or on my Google account. */
+const ctPlain = v => String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const ctMyName = n => !!ctPlain(n) && !!ME && [ME.name, ME.googleName].some(m=>ctPlain(m)===ctPlain(n));
+function ctHolders(loc, bal, done){
+  const me = ctMail(), by = {}, curs = Object.keys(bal); if(!curs.length) return [];
+  const add = (key, name, mine, cur, amt, note) => { if(Math.abs(amt) < 0.005) return; const k = key + '|' + (note||'');
+    const h = by[k] || (by[k] = {name:name || 'No name recorded', mine:!!mine, note:note||'', m:{}}); if(!h.mine && (mine || (!note && !/@/.test(key) && ctMyName(name)))) h.mine = true; ctAdd(h.m, cur, amt); };
+  const hands = (STATE.handovers||[]).filter(h=>h && h.location===loc && (h.status==='received' || h.status==='waiting'));
+  const to = (h, c, amt) => h.status==='waiting' ? add('w:' + (h.fromId||h.fromName) + '>' + (h.toId||h.toName), (h.fromName||'A seller') + ' → ' + (h.toName||'the Event Lead'), false, c, amt, 'waiting to be confirmed')
+    : add(h.toId || 'n:' + (h.toName||'Event Lead'), h.toName || 'Event Lead', h.toId && String(h.toId).toLowerCase()===me, c, amt);
+  const P = curs.some(c=>!done[c]) ? cashPeopleAt(loc) : null, later = reconLater(loc);
+  curs.forEach(c=>{
+    let left = bal[c];
+    if(left > 0 && !done[c]){
+      Object.values(P.people).forEach(p=>{ const v = p.withThem[c]; if(v){ add(p.key, p.name, p.mine, c, v); left = ctR2(left - v); } });
+      [['received', P.lead.holds[c]], ['waiting', P.lead.waitingLeft[c]]].forEach(([st, v])=>{ if(!v) return;
+        // What each was handed, less what they already moved on themselves.
+        const parts = {}; hands.filter(h=>h.status===st).forEach(h=>{ const a = Number((h.amounts||{})[c])||0, k = st==='waiting' ? h.id : (h.toId || h.toName || ''); if(a) (parts[k] = parts[k] || {h, a:0}).a += a; });
+        if(st==='received') Object.keys(parts).forEach(k=>{ parts[k].a = Math.max(0, parts[k].a - (((P.lead.out||{})[k]||{})[c]||0)); });
+        const all = Object.values(parts).filter(x=>x.a > 0), T = all.reduce((t, x)=>t + x.a, 0); let rest = Math.min(v, left);
+        all.forEach((x, i)=>{ const n = i===all.length-1 ? rest : ctR2(v * x.a / T); to(x.h, c, n); rest = ctR2(rest - n); left = ctR2(left - n); }); });
+    } else if(left > 0){
+      const W = {}, t = done[c].ts;
+      (STATE.sales||[]).forEach(s=>{ if(!s || s.location!==loc || pendingFlag(s) || !later(s, t)) return;
+        legs(s).forEach(l=>{ if(l.type==='Cash' && l.cur===c && l.amt){ const k = sellerKey(s); (W[k] = W[k] || {name:s.soldBy, mine:isMine(s), a:0, hs:[]}).a += l.amt; } }); });
+      hands.filter(h=>reconT(h.ts) > t).forEach(h=>{ const w = W[handKey(h)], a = Math.min(w ? w.a : 0, Number((h.amounts||{})[c])||0); if(a > 0){ w.a -= a; w.hs.push([h, a]); } });
+      Object.keys(W).forEach(k=>{ const w = W[k]; [[null, w.a]].concat(w.hs).forEach(([h, a])=>{ const n = ctR2(Math.min(a, left)); if(n < 0.005) return;
+        if(h) to(h, c, n); else add(k, w.name, w.mine, c, n); left = ctR2(left - n); }); });
+      if(left >= 0.005){ add('~gap', 'Not found when it was counted', false, c, left); left = 0; }
+    }
+    if(Math.abs(left) >= 0.005) add('~', '', false, c, left);
+  });
+  return Object.values(by).filter(h=>ctHas(h.m)).sort((a, b)=>a.name.localeCompare(b.name));
+}
+/* Everything the window shows: {places:[{…, mine, others, list}], people:[{name, mine, src, total}]}. */
+function ctBuild(){
+  const S = ctScope(), {L, moved} = ctLots(S), name = {}, people = [], byP = {}, me = ctMail();
+  S.places.forEach(p=>{ name[p.loc] = p; });
+  const person = (o, r) => { const bn = !o && r && String(r.bankName||'').trim(), k = o ? String(o.email||o.name).toLowerCase() : bn ? 'b:' + bn : '';
+    if(!byP[k]) people.push(byP[k] = {key:k, name:o ? o.name : bn || 'Person who reconciles the cash (not chosen yet)', none:!o && !bn, mine:!!(o && me && String(o.email||'').toLowerCase()===me), src:[]});
+    return byP[k]; };
+  const label = o => o==='~change' ? 'Lent out as change' : name[o] ? name[o].name : o==='BANK' ? 'Adjustments' : cashAcctName(o);
+  const balOf = a => { const m = {}; Object.keys(L[a]||{}).forEach(c=>L[a][c].forEach(v=>ctAdd(m, c, v))); return m; };
+  S.places.forEach(p=>{
+    const bal = balOf(p.loc), out = moved[p.loc]||{}; let done = {};
+    const recs = {}; Object.keys(bal).concat(Object.keys(out)).forEach(c=>{ recs[c] = ctR2((bal[c]||0) + (out[c]||0)); });
+    if(p.kind!=='hd' && (ctHas(bal) || ctHas(out))) done = ctCounted(p.loc, recs);
+    const who = p.kind==='event' ? ctPerson(p.loc) : null;
+    Object.keys(done).forEach(c=>{ const v = ctR2(Math.max(0, Math.min(bal[c]||0, done[c].amt - (out[c]||0)))); if(v < 0.005) return;
+      person(p.kind==='event' ? who : ctPerson(p.reg.whLoc), p.reg).src.push({acct:p.loc, reg:p.reg, from:p.loc, cur:c, amt:v}); ctAdd(bal, c, -v); });
+    p.list = ctHolders(p.loc, bal, done);
+    p.mine = ctSum([].concat(...p.list.filter(h=>h.mine).map(h=>Object.keys(h.m).map(c=>({cur:c, amt:h.m[c]})))));
+    p.others = ctSum([].concat(...p.list.filter(h=>!h.mine).map(h=>Object.keys(h.m).map(c=>({cur:c, amt:h.m[c]})))));
+    if(who && !p.closed) person(who);
+  });
+  S.regs.forEach(r=>{ const a = regionBankId(r.regionId), o = r.whLoc ? ctPerson(r.whLoc) : null;
+    if(o && !r.closedAt) person(o);
+    Object.keys(L[a]||{}).forEach(c=>L[a][c].forEach((v, k)=>person(o, r).src.push({acct:a, reg:r, from:k, cur:c, amt:v}))); });
+  if(!people.length) person(null);
+  const real = people.filter(p=>p.src.length || !p.none || people.length===1).sort((a, b)=>(b.mine?1:0) - (a.mine?1:0) || a.name.localeCompare(b.name));
+  const ra = {key:'~rasika', name:CT_RASIKA, rasika:true, mine:!!(ME && /^rasika\b/i.test(ME.name||'')), src:[]};
+  Object.keys(L.BANK||{}).forEach(c=>L.BANK[c].forEach((v, k)=>ra.src.push({acct:'BANK', from:k, cur:c, amt:v})));
+  real.concat(ra).forEach(p=>{ p.total = ctSum(p.src); const g = {};
+    p.src.forEach(x=>{ const l = label(x.from), k = name[x.from] ? x.from : l; (g[k] = g[k] || {name:l, sub:(name[x.from]||{}).sub||'', m:{}}); ctAdd(g[k].m, x.cur, x.amt); });
+    p.list = Object.values(g).filter(x=>ctHas(x.m)); });
+  /* An event on view until it closes. One closed before its cash went to Rasika stays while it still has some, so it can't be lost sight of. */
+  S.rows = S.places.filter(p=>ctHas(p.mine) || ctHas(p.others) || (p.kind!=='hd' && !p.closed && !(S.all && p.kind==='wh')));
+  return {S, people:real.concat(ra)};
+}
+/* May I transfer cash out of this account? (The server checks the same.) */
+function ctMay(acct, reg){
+  const o = String(acct).indexOf('BANK_')===0 || !(STATE.events||[]).some(e=>e.eventId===acct) ? ctPerson(reg.whLoc) : ctPerson(acct);
+  if(o && ME && String(o.email||'').toLowerCase()===ctMail()) return true;
+  const f = financeMe(); if(f==='U' || f==='F') return true;
+  if(STATE.inventoryOnly) return false;
+  if(STATE.role==='coordinator' || (STATE.role && isAdmin())) return true;
+  return !!STATE.eventLead && (STATE.sellerEvents||[]).includes(acct);
+}
+function ctDraw(){
+  const B = ctWith(ctBuild), S = B.S;
+  B.people.forEach(p=>{ p.may = p.rasika ? [] : ctWith(()=>p.src.filter(x=>ctMay(x.acct, x.reg))); });
+  const money = m => Object.keys(m).sort().map(c=>`<span class="cur-line">${esc(cashFmt(m[c], c))}</span>`).join('');
+  const cell = (m, k) => !ctHas(m) ? '<td class="zero">—</td>' : !k ? `<td>${money(m)}</td>`
+    : `<td><button type="button" class="ct-tot" data-ctopen="${esc(k)}" aria-expanded="${CT.open.has(k)}"><span>${money(m)}</span><span class="tw">${CT.open.has(k) ? '▾' : '▸'}</span></button></td>`;
+  const more = (k, list) => !list.length ? '' : `<tr class="ct-more" data-ctmore="${esc(k)}"${CT.open.has(k) ? '' : ' hidden'}><td colspan="3">${list.map(x=>
+    `<div class="ct-li"><span>${esc(x.name)}${x.sub || x.note ? `<small>${esc(x.sub || x.note)}</small>` : ''}</span><b>${money(x.m)}</b></div>`).join('')}</td></tr>`;
+  const go = (k, on) => on ? `<button type="button" class="btn btn-primary btn-xs ct-go" data-ctgo="${esc(k)}">Transfer</button>` : '';
+  const rows = S.rows.map(p=>{ const k = 'l:' + p.loc, left = [p.mine, p.others].some(m=>Object.values(m).some(v=>v > 0));
+    p.may = left && p.kind!=='event' && ctWith(()=>ctMay(p.loc, p.reg));
+    return `<tr><th>${esc(p.name)}${p.sub ? `<small>${esc(p.sub)}</small>` : ''}${go(k, p.may)}</th>${cell(p.mine)}${cell(p.others, k)}</tr>` + more(k, p.list.filter(h=>!h.mine)); }).join('');
+  const ppl = B.people.map(p=>{ const k = 'p:' + p.key;
+    return `<tr><th>${esc(p.name)}${go(k, p.may.some(x=>x.amt > 0))}</th>${p.mine ? cell(p.total, k) + cell({}) : cell({}) + cell(p.total, k)}</tr>` + (ctHas(p.total) ? more(k, p.list) : ''); }).join('');
+  openModal(`${mHead('Cash Tracker')}
+    <div class="m-body">
+      <table class="cash-tbl ct-tbl">
+        <thead><tr><th></th><th>My cash</th><th>Cash with others</th></tr></thead>
+        <tbody><tr class="ct-h"><th colspan="3">Locations and Events</th></tr>
+          ${rows || '<tr><td colspan="3" class="zero ct-none">No open events.</td></tr>'}
+          <tr class="ct-h"><th colspan="3">People</th></tr>
+          ${ppl}</tbody>
+      </table>
+      ${ctWith(()=>ctChangeHTML(S))}
+      <div class="cash-sub">Collection Record</div>
+      <div class="cash-coll ct-coll">${ctWith(()=>ctCollHTML(S))}</div>
+      <div class="cash-sub">Movement log</div>
+      <div class="cash-log">${ctWith(()=>ctLogHTML(S))}</div>
+      <div class="err" id="modalErr"></div>
+    </div>
+    <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Close</button></div>`, true);
+  ctFit();
+  const M = $('#modal');
+  M.querySelectorAll('[data-ctopen]').forEach(b=>b.addEventListener('click', ()=>{
+    const k = b.dataset.ctopen, on = !CT.open.has(k); if(on) CT.open.add(k); else CT.open.delete(k);
+    b.setAttribute('aria-expanded', on); b.querySelector('.tw').textContent = on ? '▾' : '▸';
+    M.querySelectorAll('[data-ctmore]').forEach(r=>{ if(r.dataset.ctmore===k) r.hidden = !on; }); }));
+  M.querySelectorAll('[data-ctgo]').forEach(b=>b.addEventListener('click', ()=>{
+    const k = b.dataset.ctgo, p = B.people.find(x=>'p:' + x.key===k), w = S.rows.find(x=>'l:' + x.loc===k);
+    if(p) ctGive({from:p.mine ? 'your cash' : p.name, name:p.mine ? 'You' : p.name, to:CT_RASIKA, src:p.may.map(x=>({acct:x.acct, to:'BANK', cur:x.cur, amt:x.amt}))});
+    else if(w){ const o = ctWith(()=>ctPerson(w.reg.whLoc)), m = ctSum([w.mine, w.others].flatMap(q=>Object.keys(q).map(c=>({cur:c, amt:q[c]}))));
+      ctGive({from:w.name, name:w.name, to:o ? o.name : 'the person who reconciles the cash', src:Object.keys(m).map(c=>({acct:w.loc, to:regionBankId(w.reg.regionId), cur:c, amt:m[c]}))}); } }));
+  M.querySelectorAll('[data-ctdel]').forEach(b=>b.addEventListener('click', async ()=>{
+    if(!(await askSure('Remove this movement? The cash goes back where it was.', 'Remove'))) return;
+    try{ await post({action:'cashDelete', id:b.dataset.ctdel, opId:newOpId()}); toast('Movement removed'); if(STATE) scheduleSync(); }catch(e){ toast('Not removed: ' + e.message, true); }
+    ctModal(); }));
+  if(!CT.D) bindCashLog();
+}
+/* Long amounts (dong, two columns of them, on a small phone): every amount in the table a little smaller together, never over its column. */
+function ctFit(){
+  const T = document.querySelector('#modal .ct-tbl'); if(!T) return;
+  const L = [...T.querySelectorAll('tbody > tr:not(.ct-more) > td .cur-line')], over = () => L.some(e=>e.offsetParent && e.scrollWidth > e.clientWidth + 1);
+  for(let z = 13; z >= 9; z -= 0.5){ T.style.setProperty('--ctf', z + 'px'); if(!over()) break; }
+}
+window.addEventListener('resize', ()=>{ if(CT_ON) ctFit(); });
+/* Transfer: all of it, or an amount typed in. What it came from goes oldest place first, so each event is cleared in turn. */
+function ctGive(g){
+  const src = {}; g.src.forEach(x=>{ const k = x.acct + '|' + x.to + '|' + x.cur; (src[k] = src[k] || Object.assign({}, x, {amt:0})).amt = ctR2(src[k].amt + x.amt); });
+  const list = Object.values(src).filter(x=>x.amt > 0.004), have = ctSum(list), curs = Object.keys(have).sort();
+  openModal(`${mHead('Transfer Cash')}
+    <div class="m-body">
+      <div class="hint">From <b>${esc(g.from)}</b> to <b>${esc(g.to)}</b>.</div>
+      ${curs.map(c=>`<div class="field"><label>${esc(c)} <span class="muted-note">${esc(cashFmt(have[c], c))} to transfer</span></label>
+        <input class="ct-amt" data-cur="${esc(c)}" type="number" step="0.01" min="0" max="${have[c]}" data-maxmsg="No more than ${esc(cashFmt(have[c], c))}" inputmode="decimal" placeholder="0.00"></div>`).join('')}
+      <div class="field"><label>Note (optional)</label><input id="ctNote" type="text" autocomplete="off"></div>
+      <div class="err" id="modalErr"></div>
+    </div>
+    <div class="m-foot ct-foot"><button class="btn btn-ghost" id="ctBack">Cancel</button>
+      <button class="btn btn-plum" id="ctAll">Transfer All</button><button class="btn btn-primary" id="ctSome">Transfer Amount</button></div>`);
+  const err = m => { $('#modalErr').textContent = m; };
+  $('#ctBack').addEventListener('click', ()=>ctDraw());
+  const send = async want => {
+    if(CT.busy) return;
+    const stamp = 'CM' + Date.now().toString(36) + Math.random().toString(36).slice(2,5), items = [], note = $('#ctNote').value.trim();
+    Object.keys(want).forEach(c=>{ let n = want[c]; list.filter(x=>x.cur===c).forEach(x=>{ const a = ctR2(Math.min(n, x.amt)); if(a < 0.005) return;
+      items.push({id:stamp + '_' + items.length, fromAcct:x.acct, toAcct:x.to, cur:c, amt:a}); n = ctR2(n - a); }); });
+    if(!items.length) return;
+    const said = moneyLine(want) + ' transferred to ' + g.to;
+    if(CT.D){
+      CT.busy = true; ['#ctAll', '#ctSome'].forEach(q=>{ $(q).disabled = true; });
+      try{ await post({action:'cashPass', items, note, opId:newOpId()}); toast(said); if(STATE) scheduleSync(); ctModal(); }
+      catch(e){ if($('#ctAll')){ err(e.message); ['#ctAll', '#ctSome'].forEach(q=>{ $(q).disabled = false; }); } else toast('Not transferred: ' + e.message, true); }
+      finally{ CT.busy = false; }
+      return;
+    }
+    commit({action:'cashPass', items, note}, st=>{ st.cash = st.cash || []; items.forEach(it=>{ if(!st.cash.some(c=>c && c.id===it.id))
+      st.cash.push({id:it.id, ts:new Date().toISOString(), kind:'MOVE', fromAcct:it.fromAcct, toAcct:it.toAcct, cur:it.cur, amt:it.amt, note, by:myName()}); }); }, said, {keepOpen:true});
+    ctModal();
+  };
+  $('#ctAll').addEventListener('click', async ()=>{ if(await askSure('Transfer ' + moneyLine(have) + ' to ' + g.to + '?', 'Transfer')) send(have); });
+  $('#ctSome').addEventListener('click', ()=>{
+    const want = {}; let bad = '';
+    document.querySelectorAll('#modal .ct-amt').forEach(i=>{ const v = ctR2(i.value), c = i.dataset.cur; if(v < 0) bad = 'Enter an amount greater than zero.'; if(v > have[c] + 0.004) bad = 'No more than ' + cashFmt(have[c], c) + '.'; if(v > 0) want[c] = v; });
+    if(bad || !ctHas(want)){ err(bad || 'Type how much to transfer, or press Transfer All.'); return; }
+    send(want); });
+}
+const ctTouches = (S, c) => S.all || S.places.some(p=>p.loc===c.fromAcct || p.loc===c.toAcct) || S.regs.some(r=>{ const a = regionBankId(r.regionId); return a===c.fromAcct || a===c.toAcct; });
+function ctChangeHTML(S){
+  const may = !CT.D && (isAdmin() || STATE.role==='coordinator' || STATE.eventLead), locs = new Set(S.places.map(p=>p.loc).concat(S.regs.map(r=>regionBankId(r.regionId)), S.one ? [] : ['BANK']));
+  const out = (STATE.change||[]).filter(c=>c && !c.returnedAt && (S.all || locs.has(c.loc)));
+  if(!out.length && !(may && S.one)) return '';
+  return `<div class="cash-sub">Change</div>${may && S.one ? '<button class="btn btn-ghost cash-moveall chg-btn" data-act="chgnew">↤ Withdraw change</button>' : ''}` + out.map(c=>{
+    const orphan = !(STATE.cash||[]).some(x=>x && (x.changeRef===c.id || (x.purpose==='FLOAT' && x.toAcct===c.loc && x.cur===c.cur && Number(x.amt)===Number(c.amt))));
+    return `<div class="chg-row"><div class="chg-main"><b>${esc(cashFmt(c.amt, c.cur))}</b> from ${esc(changeSourceName(c))}
+        <span class="chg-where">now at ${esc(cashAcctName(c.loc))}${orphan ? ' · no matching movement' : ''}${whoOn() ? ' · ' + whoHTML(c.by) : ''}</span></div>
+      ${may ? `<span class="chg-acts">${orphan ? '' : `<button class="btn btn-ghost btn-xs" data-act="chgback" data-id="${esc(c.id)}">Return Change</button>`}
+        <button class="cash-mini danger" data-act="chgdel" data-id="${esc(c.id)}" title="Remove this entry">✕</button></span>` : ''}</div>`; }).join('');
+}
+function ctCollHTML(S){
+  const con = {}, by = {}, tot = {}, at = new Set(S.places.map(p=>p.loc));
+  (STATE.sales||[]).forEach(x=>{ if(!x || !at.has(x.location) || pendingFlag(x)) return;
+    legs(x).forEach(l=>{ if(l.type!=='Cash' || !l.amt) return; const c = x.con || (!CT.D && isPartnerSale(x));
+      ctAdd(by[x.location] = by[x.location] || {}, l.cur, l.amt); ctAdd(c ? con : tot, l.cur, l.amt); }); });
+  const row = (n, m, cls) => `<div class="cash-coll-row${cls||''}"><span>${esc(n)}</span><span>${esc(moneyLine(m)) || '—'}</span></div>`;
+  if(!S.one && !S.el) return row('Cash for Sales', tot) + row('Consignment Cash', con, ' con-line');
+  const L = S.places.filter(p=>by[p.loc] && ctHas(by[p.loc])).map(p=>row(p.name, by[p.loc]));
+  return (L.join('') || row('No cash collected yet', {})) + (ctHas(con) ? row('Consignment (held for the groups)', con, ' con-line') : '');
+}
+function ctLogHTML(S){
+  const may = isAdmin() && financeMe()==='U' || (!CT.D && (isAdmin() || STATE.role==='coordinator' || STATE.eventLead));
+  const pn = {}; S.regs.forEach(r=>{ const o = r.whLoc && ctPerson(r.whLoc); if(o) pn[regionBankId(r.regionId)] = o.name; });
+  const nm = a => a==='BANK' ? CT_RASIKA : pn[a] || cashAcctName(a);
+  return (STATE.cash||[]).filter(c=>c && ctTouches(S, c)).sort((a, b)=>reconT(b.ts) - reconT(a.ts)).map(c=>{
+    const mv = c.kind ? c.kind==='MOVE' : !!c.fromAcct, amt = Number(c.amt)||0, chg = Number(c.changeAmt)||0;
+    const t = chg ? cashFmt(Math.abs(amt)-chg, c.cur) + ' + ' + cashFmt(chg, c.cur) + ' change' : (!mv && amt < 0 ? '−' : '') + cashFmt(Math.abs(amt), c.cur);
+    return `<div class="cash-logrow"><div class="cash-logtop"><span class="cash-logdesc">${mv ? esc(nm(c.fromAcct)) + ' → ' + esc(nm(c.toAcct)) : esc(nm(c.toAcct)) + ' · adjustment'}</span>
+        <span class="cash-logamt ${chg ? 'with-change' : ''}">${esc(t)}</span></div>
+      <div class="cash-logbot"><span class="cash-logwhen">${esc(fmtWhen(c.ts))}${whoOn() ? ' · ' + whoHTML(c.by) : c.by ? ' · ' + esc(c.by) : ''}${c.note ? ' · ' + esc(c.note) : ''}</span>
+        <span class="cash-logacts">${may && c.id ? `<button class="cash-mini danger" ${CT.D ? 'data-ctdel' : 'data-delentry'}="${esc(c.id)}" title="Remove this movement">✕</button>` : ''}</span></div></div>`; }).join('')
+    || '<div class="cash-empty">No movements yet.</div>';
+}
+
 function cashModal(){
+  if(CT_ON){ CT.D = null; ctModal(); return; }   // b619
   // At season level the bank is universal and the money physically lives in the
   // regions, so this is a read-only picture rather than somewhere to move cash.
   if(CUR_LEVEL==='season'){ seasonCashModal(); return; }
@@ -40807,7 +41137,7 @@ document.addEventListener('click',e=>{
   if(a==='bookorder'){ bookOrderModal(); return; }
   if(a==='activity'){ activityModal(); return; }
   if(a==='who'){ const h = t.closest('#modal') && $('#modal h3'), ti = h ? (h.getAttribute('data-orig') || h.textContent) : '';
-    WHO_BACK = /^Activity Log/.test(ti) ? activityModal : /^Transfer log/.test(ti) ? transferLogModal : /^Stock movements/.test(ti) ? transfersModal : /^Cash Tracking/.test(ti) ? cashModal : null;
+    WHO_BACK = /^Activity Log/.test(ti) ? activityModal : /^Transfer log/.test(ti) ? transferLogModal : /^Stock movements/.test(ti) ? transfersModal : /^Cash Track/.test(ti) ? cashModal : null;
     personLogModal(t.dataset.n, t.dataset.i); return; }
   if(a==='viewmode'){ setViewMode(document.body.classList.contains('list-view') ? 'cards' : 'list'); return; }
   if(a==='rqfulfil'){ remoteFulfilModal((STATE.remote||[]).find(x=>x.saleId===t.dataset.id)); return; }
