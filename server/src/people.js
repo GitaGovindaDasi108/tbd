@@ -225,7 +225,7 @@ const holds = (P, a, b) => { const r = reach(P, a), k = reach(P, b);
   return r.kind === 'all' || (k.kind !== 'all' && within(P, { role: { season: 'SL', region: 'RL', event: 'EL' }[r.kind], placeId: r.id }, k.kind, k.id)); };
 const usableOf = (P, grants) => grants.filter(g => activeState(P, g).active && worksAs(P, g));
 /* Which roles work together: every usable grant's id -> the widest reach it sits in. */
-export function groupsOf(P, grants) {
+export function groupsOf(P, grants, apart) {
   const usable = usableOf(P, grants), out = {};
   const size = { all: 3, season: 2, region: 1, event: 0 };
   usable.forEach(g => {
@@ -234,6 +234,15 @@ export function groupsOf(P, grants) {
     const r = reach(P, top);
     out[g.id] = r.kind + ':' + r.id;
   });
+  /* b625 (Gita, practice Build Note 27 Dec: "People's roles should always just be seamless. Whatever permissions they have
+     should just automatically generate. No switching should be needed."): practice. Roles at places apart work together
+     too: one group, named by the widest of them; each role still keeps to its own places and its own rules. */
+  if (apart && usable.length > 1) {
+    let top = usable[0];
+    usable.forEach(x => { if (size[reach(P, x).kind] > size[reach(P, top).kind]) top = x; });
+    const k = out[top.id];
+    usable.forEach(g => { out[g.id] = k; });
+  }
   return out;
 }
 /* A role that already allows everything another does within its reach makes the other one add nothing. */
@@ -245,11 +254,11 @@ const TRY = ['U', 'AD', 'AS', 'SL', 'RL', 'EL', 'RS', 'S', 'LL', 'RI', 'IN'];
 /* Pick the roles a request acts in: the one asked for (by id) if it is theirs and usable, else their first usable
    one, together with every other role that shares its place. `who` is what Code.gs is told; with roles that add to
    each other it carries them all in `combo`, and its own fields are the widest one's. */
-export function acting(P, grants, wantedId) {
+export function acting(P, grants, wantedId, apart) {
   const usable = usableOf(P, grants);
   const g = usable.find(x => x.id === wantedId) || usable[0] || null;
   if (!g) return { grant: null, who: null };
-  const by = groupsOf(P, usable), mine = usable.filter(x => by[x.id] === by[g.id]);
+  const by = groupsOf(P, usable, apart), mine = usable.filter(x => by[x.id] === by[g.id]);
   if (mine.length === 1) return { grant: g, who: worksAs(P, g) };
   const parts = mine.filter((x, i) => !mine.some((y, j) => i !== j && (COVERS[y.role] || []).indexOf(x.role) >= 0 && holds(P, y, x) &&
     // Two that cover each other (the same role given twice): the first stays.
@@ -259,7 +268,7 @@ export function acting(P, grants, wantedId) {
   if (parts.length === 1) return { grant: g, who: Object.assign(worksAs(P, parts[0]), extra) };
   parts.sort((a, b) => TRY.indexOf(a.role) - TRY.indexOf(b.role));
   // A Regional Seller opens the region's events only, so another role with the same reach goes first: it opens the region.
-  const wide = parts.filter(x => by[x.id] === reach(P, x).kind + ':' + reach(P, x).id), top = wide.find(x => x.role !== 'RS') || wide[0];
+  const wide = parts.filter(x => by[x.id] === reach(P, x).kind + ':' + reach(P, x).id).concat(apart ? parts : []), top = wide.find(x => x.role !== 'RS') || wide[0];
   return { grant: g, who: Object.assign(worksAs(P, top), extra, { combo: parts.map(x => Object.assign(worksAs(P, x), { as: x.role })) }) };
 }
 
