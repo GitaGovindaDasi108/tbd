@@ -186,6 +186,8 @@ Notes on the table:
   the cash at a place (Reconcile) has it for the places whose cash they count, whatever their role, and can transfer
   what they hold from there. The leads who can move cash today, and Finance, can transfer too. A Finance Assistant
   looks only.
+- **Already with Rasika** (b620, Gita, 27 Dec 2026, practice first): on a cash sale or donation, for the leads and
+  above. A Seller does not have it; they hand their cash to the Event Lead as before.
 - **Deliver cash** is only between a Seller and their Event Lead, two taps (the
   Seller hands over, the Event Lead confirms). Everything beyond that is the
   Cash Tracker.

@@ -16152,6 +16152,38 @@ function splitDisc(disc, weights){
   const r2 = n => Math.round(n*100)/100, sum = weights.reduce((a,c)=>a+c,0) || 1; let cum = 0, had = 0;
   return weights.map(w=>{ cum += w; const upTo = r2(disc*cum/sum), part = r2(upTo-had); had = upTo; return part; });
 }
+/* ---- Cash already with Rasika (b620, practice first) ----
+   Gita, 27 Dec 2026: "there needs to be an option in specialized sales when cash is selected that says, "Already with
+   Rasika"" and "It should only fire when cash is selected. It should be toward the bottom". The sale's cash goes
+   straight to Rasika in the Cash Tracker (Code.gs, rasikaSync_). For the leads; a Seller hands cash to the Event Lead. */
+const RK_ON = PRACTICE_NEW;
+const rkMay = () => RK_ON && !!STATE && (isAdmin() || STATE.role==='coordinator' || !!STATE.eventLead);
+const rkIs = c => !!c && c.purpose==='RASIKA' && c.kind==='MOVE';
+const rkKey = s => s.bundle || s.saleId;
+const rkHTML = () => rkMay() ? `<div class="field" id="rkBox" hidden><label class="xd-chk"><input type="checkbox" id="rkOn"> <span>Already with Rasika</span></label></div>` : '';
+/* getLegs: the payments as typed; off: nothing received yet; edit: the sale being changed. */
+function rkBind(getLegs, off, edit){
+  const box = $('#rkBox'); if(!box) return {value:()=>undefined};
+  const on = $('#rkOn'); if(edit) on.checked = (STATE.cash||[]).some(c=>rkIs(c) && c.changeRef===rkKey(edit));
+  const cash = () => !off() && getLegs().some(l=>l.type==='Cash');
+  const show = () => { box.hidden = !cash(); };
+  ['input', 'change', 'click'].forEach(k=>$('#modal .m-body').addEventListener(k, ()=>setTimeout(show, 0)));
+  show();
+  return {value:()=>cash() && on.checked};
+}
+/* The same on screen at once: the sale's cash movements, one a currency. */
+function rkApply(st, key, loc, L, on, soldById){
+  if(on===undefined) return;
+  st.cash = (st.cash||[]).filter(c=>!(rkIs(c) && c.changeRef===key)); if(!on) return;
+  const m = {}; L.forEach(l=>{ if(l.type==='Cash' && Number(l.amt) > 0) m[l.cur] = Math.round(((m[l.cur]||0) + Number(l.amt))*100)/100; });
+  Object.keys(m).forEach(c=>st.cash.push({id:'tmpRK' + key + c, ts:new Date().toISOString(), kind:'MOVE', fromAcct:loc, toAcct:'BANK', cur:c, amt:m[c], note:'Already with Rasika',
+    purpose:'RASIKA', changeRef:key, ofId:String(soldById!==undefined ? soldById : (ME && ME.email)||'').toLowerCase(), by:myName()}));
+}
+/* How much of each sale's cash here is with Rasika: call with a sale and a currency, and it hands out that sale's part. */
+function rkParts(loc){
+  const m = {}; (STATE.cash||[]).forEach(c=>{ if(rkIs(c) && c.fromAcct===loc){ const k = c.changeRef + '|' + c.cur; m[k] = (m[k]||0) + (Number(c.amt)||0); } });
+  return (s, cur, amt) => { const k = rkKey(s) + '|' + cur, n = Math.min(m[k]||0, Number(amt)||0); if(n > 0) m[k] -= n; return Math.max(0, n); };
+}
 function extraDonHTML(){
   if(!EXTRA_DON_ON) return '';
   return `<div class="xd-box" id="xdBox" hidden>
@@ -16461,6 +16493,7 @@ function saleModal(opts){
           <input id="chgamt" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0">
           <select id="chgcur">${curOptions()}</select>
         </div></div>
+      ${rkHTML()}
       <div class="field"><label>Comments (optional)</label><textarea id="ccomments"></textarea></div>
       ${(isPre && !edit && mayAskRegion()) ? `<div class="field"><label>Who will deliver this book?</label>
         <select id="fulSel">
@@ -16615,6 +16648,7 @@ function saleModal(opts){
     applyPayMode();
   }
 
+  const rk = rkBind(()=>ptype.value==='Mixed' ? mix.legs() : [{type:ptype.value, cur:pcur.value, amt:Number(pamt.value)||0}], ()=>payMode==='none', edit);   // b620
   $('#saveSale').addEventListener('click',()=>{
     let L=[];
     if(PEND_TYPE_ON && payMode==='none'){
@@ -16629,7 +16663,7 @@ function saleModal(opts){
     }else{
       L=[{type:ptype.value,cur:pcur.value,amt:Number(pamt.value)||0}];
     }
-    const pending = payMode==='none';
+    const pending = payMode==='none', rkV = rk.value();
     const dueamt = payMode==='part' ? Math.max(0, Number($('#dueamt').value)||0) : 0;
     const duecur = payMode==='part' ? $('#duecur').value : '';
     const name=$('#cname').value.trim(), phone=cleanPhone($('#cphone').value), typedNote=$('#ccomments').value.trim();
@@ -16655,8 +16689,8 @@ function saleModal(opts){
       const sv = subAskVal(newLoc); if(sv===null){ $('#modalErr').textContent=SUB_ASK_ERR; return; }
       commit({action:'editSale',saleId:edit.saleId,type:edit.type,
               location:newLoc,bookId:edit.bookId,
-              legs:L,pending,dueamt,duecur,name,phone,comments,ts:tsVal,changeamt,changecur,subRegion:sv,...(DISC_ON ? {disc} : {})},
-        st=>{ subAskApply(st, edit.saleId, sv); const s=findSale(st,edit.saleId); if(!s)return; if(DISC_ON) s.disc = disc;
+              legs:L,pending,dueamt,duecur,name,phone,comments,ts:tsVal,changeamt,changecur,subRegion:sv,withRasika:rkV,...(DISC_ON ? {disc} : {})},
+        st=>{ rkApply(st, rkKey(edit), newLoc, L, rkV, edit.soldById); subAskApply(st, edit.saleId, sv); const s=findSale(st,edit.saleId); if(!s)return; if(DISC_ON) s.disc = disc;
               /* If the sale moved, the copy moves with it: back onto the shelf
                  it was wrongly taken from, and off the one it really left. */
               if(moved && edit.type==='SALE' && edit.bookId){
@@ -16687,7 +16721,7 @@ function saleModal(opts){
          is refused here, with the dialog still open — never after it closed. */
       if(fulfilBy){
         commitSync({action:'sell',saleId:id,location:loc,bookId:opts.bookId,isPreorder:true,legs:L,
-          pending,dueamt,duecur,name,phone,comments,ts:tsVal,changeamt,changecur,override:true,fulfilBy,subRegion:sv},
+          pending,dueamt,duecur,name,phone,comments,ts:tsVal,changeamt,changecur,override:true,fulfilBy,subRegion:sv,withRasika:rkV},
           'Pre-order recorded — request sent to '+fulPick.value.name);
         return;
       }
@@ -16698,8 +16732,9 @@ function saleModal(opts){
         if(extraDon >= paidTot){ $('#modalErr').textContent='The donation must be less than what was paid.'; return; }
         const bundleId = newBundleId(), sp = extraDonSplit(L, extraDon);
         commit({action:'sellBundle',keepBundleId:bundleId,location:loc,items:[{bookId:opts.bookId,pre:false}],legs:L,extraDon,
-                pending:false,dueamt:0,duecur:'',name,phone,comments,ts:tsVal,changeamt,changecur,override:true,subRegion:sv},
+                pending:false,dueamt:0,duecur:'',name,phone,comments,ts:tsVal,changeamt,changecur,override:true,subRegion:sv,withRasika:rkV},
           st=>{
+            rkApply(st, bundleId, loc, L, rkV);
             subAskApply(st, bundleId, sv);
             const base = {ts:tsVal||new Date().toISOString(),location:loc,pending:false,paid:true,dueamt:0,duecur:'',name,phone,bundle:bundleId};
             st.sales.push(Object.assign({}, base, {saleId:bundleId+'_0',type:'SALE',bookId:opts.bookId,qty:1,delivered:true,
@@ -16713,9 +16748,9 @@ function saleModal(opts){
         return;
       }
       commit(Object.assign({action:'sell',saleId:id,location:loc,bookId:opts.bookId,isPreorder:isPre,legs:L,
-              pending,dueamt,duecur,name,phone,comments,ts:tsVal,changeamt,changecur,override:true,fulfilBy,subRegion:sv,disc}, opts.exhibitId && !isPre ? {exhibitId:opts.exhibitId} : {}),
+              pending,dueamt,duecur,name,phone,comments,ts:tsVal,changeamt,changecur,override:true,fulfilBy,subRegion:sv,disc,withRasika:rkV}, opts.exhibitId && !isPre ? {exhibitId:opts.exhibitId} : {}),
         st=>{
-          subAskApply(st, id, sv);
+          rkApply(st, id, loc, L, rkV); subAskApply(st, id, sv);
           if(opts.exhibitId && !isPre){ const r = (st.exhibits||[]).find(e=>e.id===opts.exhibitId); if(r){ r.status = 'sold'; r.saleId = id; } }
           st.sales.push(Object.assign({saleId:id,ts:tsVal||new Date().toISOString(),location:loc,
             type:isPre?'PREORDER':'SALE',bookId:opts.bookId,qty:1,disc,
@@ -16919,6 +16954,7 @@ function bundleModal(edit){
           <input id="chgamt" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0">
           <select id="chgcur">${curOptions()}</select>
         </div></div>
+      ${rkHTML()}
       <div class="field"><label>Comments (optional)</label><textarea id="ccomments"></textarea></div>
       <div class="field"><label>Date &amp; Time</label>
         <input id="csTs" type="datetime-local" value="${esc(toLocalInput(edit?edit.members[0].ts:new Date()))}"></div>
@@ -17266,6 +17302,7 @@ function bundleModal(edit){
     if(wasDisc>0) dc.set(wasDisc); else dc.refresh();
   }
 
+  const rk = rkBind(()=>ptype.value==='Mixed' ? mix.legs() : [{type:ptype.value, cur:pcur.value, amt:Number(pamt.value)||0}], ()=>payMode==='none', edit ? edit.members[0] : null);   // b620
   $('#saveBundle').addEventListener('click',()=>{
     const buy=buyIds(), pre=preIds();
     const extraDon = xd.value();
@@ -17287,7 +17324,7 @@ function bundleModal(edit){
       L=[{type:ptype.value,cur:pcur.value,amt:Number(pamt.value)||0}];
     }
 
-    const pending = payMode==='none';
+    const pending = payMode==='none', rkV = rk.value();
     const dueamt = payMode==='part' ? Math.max(0, Number($('#dueamt').value)||0) : 0;
     const duecur = payMode==='part' ? $('#duecur').value : '';
     const name=$('#cname').value.trim(), phone=cleanPhone($('#cphone').value), comments=$('#ccomments').value.trim();
@@ -17347,9 +17384,9 @@ function bundleModal(edit){
     const usdParts = splitUsdActual(hadUsd.length ? Math.round(hadUsd.reduce((t,m)=>t+Number(m.usdActual),0)*100)/100 : '', xsp.don.length ? perItem.concat([xsp.don]) : perItem);
     const payload = edit
       ? {action:'editBundle',bundle:edit.bundle,location:loc,items,legs:L,extraDon,disc,pending,dueamt,duecur,name,phone,comments,override:true,
-         ts:tsVal,subRegion:sv}
+         ts:tsVal,subRegion:sv,withRasika:rkV}
       : {action:'sellBundle',keepBundleId:bundleId,location:loc,items,legs:L,extraDon,disc,pending,dueamt,duecur,name,phone,comments,
-         ts:tsVal,changeamt,changecur,override:true,subRegion:sv};
+         ts:tsVal,changeamt,changecur,override:true,subRegion:sv,withRasika:rkV};
 
     commit(payload,
       st=>{
@@ -17358,7 +17395,7 @@ function bundleModal(edit){
         // An edit keeps whoever made the sale (b258), as the server does.
         const was = edit ? (st.sales.filter(x=>x.bundle===edit.bundle).find(m=>m.soldBy||m.soldById) || {}) : null;
         const seller = was ? {soldBy:was.soldBy||'', soldById:was.soldById||''} : {};
-        subAskApply(st, bundleId, sv);
+        rkApply(st, bundleId, loc, L, rkV, was ? was.soldById||'' : undefined); subAskApply(st, bundleId, sv);
         if(edit){
           st.sales.filter(x=>x.bundle===edit.bundle).forEach(m=>{
             if(m.type==='SALE' && m.bookId) invAdd(st,m.location,m.bookId,1);
@@ -17890,6 +17927,8 @@ function reconExpected(loc){
   (STATE.sales||[]).forEach(s=>{ if(!s || s.location!==loc || pendingFlag(s)) return;
     legs(s).forEach(l=>{ if(l.type!=='Gift' && l.type) add(l.type, String(l.cur||'').toUpperCase(), l.amt); }); });
   (STATE.cash||[]).forEach(c=>{ if(c && c.toAcct===loc && c.kind==='ADJUST' && c.purpose==='RECON') add('Cash', c.cur, Number(c.amt)||0); });
+  // b620: cash already with Rasika was never here to count.
+  (STATE.cash||[]).forEach(c=>{ if(rkIs(c) && c.fromAcct===loc){ const k = 'Cash|'+c.cur; add('Cash', c.cur, -(Number(c.amt)||0)); if(Math.abs(m[k]) < 0.005) delete m[k]; } });
   return m;
 }
 /* The methods to count: cash in each of the region's currencies, and every
@@ -17933,12 +17972,13 @@ function reconLater(loc){
 /* The money the records hold here, by method: what each count covers, and what came in after it. */
 function reconSplit(loc){
   const last = reconLatestPays(loc), T = Math.max(0, ...Object.values(last).map(r=>reconT(r.ts))), later = reconLater(loc);
-  const before = {}, late = {}, sales = [], paid = new Set(), add = (m, k, a)=>{ m[k] = Math.round(((m[k]||0) + a)*100)/100; };
+  const rkp = rkParts(loc), before = {}, late = {}, sales = [], paid = new Set(), add = (m, k, a)=>{ m[k] = Math.round(((m[k]||0) + a)*100)/100; };
   const got = {}; reconRows(loc).forEach(r=>{ if(r.kind==='got') (got[r.answer] = got[r.answer] || []).push(r); });
   (STATE.sales||[]).forEach(s=>{ if(!s || s.location!==loc) return;
     if(T && later(s, T)) sales.push(s);
     if(pendingFlag(s)) return;
     const m = {}; legs(s).forEach(l=>{ if(l.type && l.type!=='Gift') add(m, l.type+'|'+String(l.cur||'').toUpperCase(), l.amt); });
+    Object.keys(m).forEach(k=>{ if(k.startsWith('Cash|')){ const n = rkp(s, k.slice(5), m[k]); if(n){ m[k] = Math.round((m[k]-n)*100)/100; if(!m[k]) delete m[k]; } } });   // b620
     Object.keys(m).forEach(k=>{ const t = last[k] ? reconT(last[k].ts) : T;
       if(T && later(s, t)){ add(late, k, m[k]); return; }
       const g = T ? Math.min(m[k], (got[s.saleId]||[]).filter(x=>x.ptype+'|'+x.cur===k && reconT(x.ts) > t).reduce((n, x)=>n + x.counted, 0)) : 0;
@@ -27254,7 +27294,7 @@ function ctLots(S){
     .slice().sort((a, b)=>reconT(a.ts) - reconT(b.ts)).forEach(c=>{
       const n = ctR2((Number(c.amt)||0) - (Number(c.changeAmt)||0)); if(!n) return;
       if(c.kind!=='MOVE'){ if(c.toAcct) put(c.toAcct, c.cur, c.toAcct, n); return; }
-      (moved[c.fromAcct] = moved[c.fromAcct] || {})[c.cur] = ctR2((moved[c.fromAcct][c.cur]||0) + n);
+      if(!rkIs(c)) (moved[c.fromAcct] = moved[c.fromAcct] || {})[c.cur] = ctR2((moved[c.fromAcct][c.cur]||0) + n);
       (moved[c.toAcct] = moved[c.toAcct] || {})[c.cur] = ctR2((moved[c.toAcct][c.cur]||0) - n);
       take(c.fromAcct, c.cur, n, c.toAcct).forEach(([o, x])=>put(c.toAcct, c.cur, o, x)); });
   // Lent out as change: gone from the lender until it is given back.
@@ -27297,9 +27337,9 @@ function ctHolders(loc, bal, done){
         const all = Object.values(parts).filter(x=>x.a > 0), T = all.reduce((t, x)=>t + x.a, 0); let rest = Math.min(v, left);
         all.forEach((x, i)=>{ const n = i===all.length-1 ? rest : ctR2(v * x.a / T); to(x.h, c, n); rest = ctR2(rest - n); left = ctR2(left - n); }); });
     } else if(left > 0){
-      const W = {}, t = done[c].ts;
+      const W = {}, t = done[c].ts, rkp = rkParts(loc);
       (STATE.sales||[]).forEach(s=>{ if(!s || s.location!==loc || pendingFlag(s) || !later(s, t)) return;
-        legs(s).forEach(l=>{ if(l.type==='Cash' && l.cur===c && l.amt){ const k = sellerKey(s); (W[k] = W[k] || {name:s.soldBy, mine:isMine(s), a:0, hs:[]}).a += l.amt; } }); });
+        legs(s).forEach(l=>{ if(l.type==='Cash' && l.cur===c && l.amt){ const k = sellerKey(s); (W[k] = W[k] || {name:s.soldBy, mine:isMine(s), a:0, hs:[]}).a += l.amt - rkp(s, c, l.amt); } }); });
       hands.filter(h=>reconT(h.ts) > t).forEach(h=>{ const w = W[handKey(h)], a = Math.min(w ? w.a : 0, Number((h.amounts||{})[c])||0); if(a > 0){ w.a -= a; w.hs.push([h, a]); } });
       Object.keys(W).forEach(k=>{ const w = W[k]; [[null, w.a]].concat(w.hs).forEach(([h, a])=>{ const n = ctR2(Math.min(a, left)); if(n < 0.005) return;
         if(h) to(h, c, n); else add(k, w.name, w.mine, c, n); left = ctR2(left - n); }); });
@@ -27842,6 +27882,7 @@ function donationModal(edit){
           <input id="chgamt" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0">
           <select id="chgcur">${curOptions()}</select>
         </div></div>` : ''}<!-- b410 (Gita): "Donation button does not need a change owed field"; an older donation that has some keeps it, so it can be cleared. -->
+      ${rkHTML()}
       <div class="field"><label>Comments (optional)</label><textarea id="ccomments"></textarea></div>
       <div class="field"><label>Date &amp; Time</label>
         <input id="csTs" type="datetime-local" value="${esc(toLocalInput(edit?edit.ts:new Date()))}"></div>
@@ -27873,6 +27914,7 @@ function donationModal(edit){
     }
   }
 
+  const rk = rkBind(()=>ptype.value==='Mixed' ? mix.legs() : [{type:ptype.value}], ()=>false, edit);   // b620
   $('#saveDon').addEventListener('click',()=>{
     let L=[];
     if(ptype.value==='Mixed'){
@@ -27885,19 +27927,19 @@ function donationModal(edit){
     // What we could not break, owed back to them.
     const changeamt = Math.max(0, Number(($('#chgamt')||{}).value)||0);
     const changecur = changeamt ? (($('#chgcur')||{}).value || defaultCur()) : '';
-    const tsVal = fromLocalInput($('#csTs').value);
+    const rkV = rk.value(), tsVal = fromLocalInput($('#csTs').value);
     const sv = subAskVal(edit ? edit.location : CUR_LOC); if(sv===null){ $('#modalErr').textContent=SUB_ASK_ERR; return; }
     if(edit){
       commit({action:'editSale',saleId:edit.saleId,type:'DONATION',location:edit.location,bookId:'',
-              legs:L,pending:false,dueamt:0,duecur:'',name,phone,comments,ts:tsVal,changeamt,changecur,subRegion:sv},
-        st=>{ subAskApply(st, edit.saleId, sv); const d=findSale(st,edit.saleId); if(!d)return;
+              legs:L,pending:false,dueamt:0,duecur:'',name,phone,comments,ts:tsVal,changeamt,changecur,subRegion:sv,withRasika:rkV},
+        st=>{ rkApply(st, rkKey(edit), edit.location, L, rkV, edit.soldById); subAskApply(st, edit.saleId, sv); const d=findSale(st,edit.saleId); if(!d)return;
               // The change owed is saved too (b338: it was shown but never sent).
               Object.assign(d, legFields(L), {pending:false,paid:true,dueamt:0,duecur:'',name,phone,comments,changeamt,changecur,ts:tsVal||d.ts}); },
         'Donation updated');
     }else{
       const id=newSaleId(), loc=CUR_LOC;
-      commit({action:'donate',saleId:id,location:loc,legs:L,name,phone,comments,ts:tsVal,changeamt,changecur,subRegion:sv},
-        st=>{ subAskApply(st, id, sv); st.sales.push(Object.assign({saleId:id,ts:tsVal||new Date().toISOString(),location:loc,type:'DONATION',
+      commit({action:'donate',saleId:id,location:loc,legs:L,name,phone,comments,ts:tsVal,changeamt,changecur,subRegion:sv,withRasika:rkV},
+        st=>{ rkApply(st, id, loc, L, rkV); subAskApply(st, id, sv); st.sales.push(Object.assign({saleId:id,ts:tsVal||new Date().toISOString(),location:loc,type:'DONATION',
                 bookId:'',qty:0,pending:false,paid:true,delivered:true,name,phone,comments}, legFields(L))); },
         'Donation recorded');
     }
