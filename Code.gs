@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b614';
+var SERVER_BUILD = 'b615';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -10310,9 +10310,13 @@ function doHandoverAnswer(p, who) {
    notifications go to the right person"): one _recon row of kind 'owner'
    (byId = their email, by = their name). Nobody named = the lead the cash was
    handed to. */
-function reconOwnerOf_(loc) {
-  var all = reconAll_();
-  var own = function (l) { var r = all.filter(function (x) { return x.location === String(l) && x.kind === 'owner'; })[0];
+/* b615 (Gita, 27 Dec 7:33 AM IST: "one person takes care of logging the cash, one digital sales, inventory takes care of the
+   inventory, and then I take care of accepting it"): practice. Owner rows carry a part in ptype: '' the person in charge
+   (who accepts), 'cash', 'digital'. Each part filters down from the region like the person in charge. */
+var RC_PARTS_ = { '': 1, cash: 1, digital: 1 };
+function reconOwnerOf_(loc, part) {
+  var all = reconAll_(); part = String(part || '');
+  var own = function (l) { var r = all.filter(function (x) { return x.location === String(l) && x.kind === 'owner' && String(x.ptype || '') === part; })[0];
     return r && r.answer ? { email: String(r.answer).toLowerCase(), name: r.answeredBy } : null; };
   var o = own(loc);
   if (o) return o;
@@ -10351,11 +10355,13 @@ function doReconOwner(p, who) {
   var email = String(p.email || '').toLowerCase().slice(0, 120), name = String(p.name || '').slice(0, 60);
   if (email && !/^[^@\s]+@[^@\s]+$/.test(email)) throw new Error('Choose a person from the list.');
   reconEnsure_();
-  var row = reconAll_().filter(function (r) { return r.location === loc && r.kind === 'owner'; })[0];
+  var part = String(p.part || '');
+  if (!RC_PARTS_.hasOwnProperty(part)) throw new Error('Choose what they reconcile.');
+  var row = reconAll_().filter(function (r) { return r.location === loc && r.kind === 'owner' && String(r.ptype || '') === part; })[0];
   var set = { answer: email, answeredBy: email ? name : '', answeredAt: new Date(), by: _cashBy, byId: _meEmail };
   if (row) dbUpdate_('_recon', { id: row.id }, set);
   else dbInsert_('_recon', [Object.assign({ id: reconId_(p.id), ts: new Date(), location: loc, kind: 'owner', bookId: '', ptype: '', cur: '',
-    expected: 0, counted: 0, status: 'done', note: '', dest: '', files: '' }, set)]);
+    expected: 0, counted: 0, status: 'done', note: '', dest: '', files: '' }, set, { ptype: part })]);
   markDirtyRegions_([regionOfLoc_(loc)]);
 }
 /* A flagged handover looked into (b457): off the To Do, still listed in Reconcile. */
@@ -13319,7 +13325,8 @@ function describe_(action, p, result, moves, who) {
     case 'rcHold': d = { text: 'Sent the reconciliation of ' + locLabel_(p.location) + ' for review' + (p.ownerName ? ' to ' + String(p.ownerName).slice(0, 60) : '') }; break;
     case 'rcHoldSet': d = { text: (p.status === 'passed' ? 'Passed' : p.status === 'back' ? 'Sent back to recount' : 'Closed') + ' the reconciliation of ' + locLabel_(p.location || (result || '')) }; break;
     case 'salesReady': d = { text: 'Told the sales team the books at ' + locLabel_(p.location) + ' are ready' }; break;
-    case 'reconOwner': d = { text: (p.email ? 'Put ' + String(p.name || p.email) + ' in charge of reconciling ' : 'Cleared who reconciles ') + locLabel_(p.location) }; break;
+    case 'reconOwner': var rcPart = p.part === 'cash' ? 'the cash' : p.part === 'digital' ? 'the digital payments' : '';   // b615
+      d = { text: (p.email ? 'Put ' + String(p.name || p.email) + ' in charge of ' + (rcPart ? 'reconciling ' + rcPart + ' at ' : 'reconciling ') : 'Cleared who reconciles ' + (rcPart ? rcPart + ' at ' : '')) + locLabel_(p.location) }; break;
     case 'handoverSort': d = { text: (p.sorted === false ? 'Reopened' : 'Marked sorted') + ' a cash handover that did not match' }; break;
     case 'reconFileDel': d = { text: 'Deleted a screenshot from the money count at ' + locLabel_(p.location) }; break;
     case 'reconNote': d = { text: p.before ? (p.on === false ? 'Marked a sale as made after the count at ' : 'Marked a sale as made before the count at ') + locLabel_(p.location) : p.flag !== undefined ? (p.flag ? 'Flagged the reconciliation at ' : 'Removed the reconciliation flag at ') + locLabel_(p.location)
@@ -14941,7 +14948,9 @@ function doRcHold(p, who) {
   var o = reconOwnerOf_(loc);
   if (!dbHas_('_rchold')) dbCreate_('_rchold', RCHOLD_HEADERS);
   // An earlier one sent back (or still waiting) at this place is replaced by this one.
-  all.forEach(function (r) { if (r.location === loc && (r.status === 'held' || r.status === 'back'))
+  // b615: one waiting per part (books, cash, digital); 'all' (or none given) is every part at once.
+  var part = String((p.sum && p.sum.part) || 'all'), same = function (r) { var q = String((r.sum && r.sum.part) || 'all'); return part === 'all' || q === 'all' || q === part; };
+  all.forEach(function (r) { if (r.location === loc && same(r) && (r.status === 'held' || r.status === 'back'))
     dbUpdate_('_rchold', firstOnly_({ id: r.id }), { status: 'done', answeredAt: new Date() }); });
   dbInsert_('_rchold', { id: id, ts: new Date(), location: loc, regionId: regionOfLoc_(loc), by: String(_cashBy || '').slice(0, 60),
     byId: String(_meEmail || '').toLowerCase(), ownerId: o ? o.email : '', ownerName: o ? String(o.name || '') : '', status: 'held',

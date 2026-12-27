@@ -3196,7 +3196,7 @@ html.bn15 .ct-ticks{margin-bottom:4px}
 .fr-sec{border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:0 0 10px;background:#fff}
 .fr-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
 .fr-h > span{font-family:'Marcellus',serif;font-size:16px;color:var(--blue)}
-.rh-tbl td:first-child,.rh-tbl th:first-child{text-align:left}.rh-tbl .rh-off td{color:var(--red,#C0392B);font-weight:600}
+.rh-tbl td:first-child,.rh-tbl th:first-child{text-align:left}.rh-tbl .rh-in{width:68px;padding:6px 8px}.rh-tbl th,.rh-tbl td{padding:7px 5px}.rh-tbl .rh-off td{color:var(--red,#C0392B);font-weight:600}
 .rb-hold .btn{margin-left:6px}
 .fr-li{font-size:13.5px;padding:3px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
 .fr-h + .fr-li{border-top:0}
@@ -3751,7 +3751,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b614</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b615</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -17661,17 +17661,17 @@ function reconLeft(loc){
    of reconciling the event ("We also need a way to designate who is in charge
    of reconciliation for each event so that the notifications go to the right
    person"). Nobody chosen = the lead each handover went to. */
-function reconOwnerRow(loc){ return reconRows(loc).find(r=>r.kind==='owner') || null; }
-function reconOwnOf(loc){ const r = reconOwnerRow(loc); return r && r.answer ? {email:r.answer, name:r.answeredBy || r.answer} : null; }
+function reconOwnerRow(loc, part){ part = part || ''; return reconRows(loc).find(r=>r.kind==='owner' && String(r.ptype||'')===part) || null; }   // b615: a part in ptype
+function reconOwnOf(loc, part){ const r = reconOwnerRow(loc, part); return r && r.answer ? {email:r.answer, name:r.answeredBy || r.answer} : null; }
 /* b460 (Gita 17 Dec): "For setting reconciliation lead - it should filter down from the region into the
    events. It can be changed at the event level, and it won't change the region." */
 function reconRegionLoc(loc){
   if(!(STATE.events||[]).some(e=>e.eventId===loc)) return '';
   const r = regionById(regionOfLoc(loc)); return r && r.whLoc && r.whLoc!==loc ? r.whLoc : '';
 }
-function reconOwner(loc){
-  const o = reconOwnOf(loc); if(o) return o;
-  const rl = reconRegionLoc(loc), ro = rl ? reconOwnOf(rl) : null;
+function reconOwner(loc, part){
+  const o = reconOwnOf(loc, part); if(o) return o;
+  const rl = reconRegionLoc(loc), ro = rl ? reconOwnOf(rl, part) : null;
   return ro ? Object.assign({fromRegion:true}, ro) : null;
 }
 function reconHands(loc){ return (STATE.handovers||[]).filter(h=>h && h.location===loc && h.status!=='declined'); }
@@ -17724,10 +17724,14 @@ function reconOwnerHTML(loc){
   /* b475 (Gita, 19 Dec 12:46 IST): "Inventory managers shouldn't see anything about cash in the reconcile function,
      and certainly shouldn't be able to change who is in charge of that." */
   if(STATE && STATE.inventoryOnly) return '';
-  const o = reconOwner(loc), can = mayLeadRecon(loc) && (isAdmin() || STATE.role==='coordinator' || !!STATE.eventLead);
-  return `<div class="rc-owner"><span>In charge of reconciling: <b>${esc(o ? o.name : 'the lead the cash is handed to')}</b>${o && o.fromRegion ? ' <span class="muted-note">(set for the whole region)</span>' : ''}</span>
-    ${can ? `<button class="btn btn-xs btn-ghost" id="rcOwnerChange">Change</button>` : ''}
-    <div id="rcOwnerPick" hidden></div></div>`;
+  const can = mayLeadRecon(loc) && (isAdmin() || STATE.role==='coordinator' || !!STATE.eventLead);
+  const line = (part, label, none) => { const o = reconOwner(loc, part);
+    return `<div class="rc-owner${part ? ' rc-owner-part' : ''}"><span>${label}: <b>${esc(o ? o.name : none)}</b>${o && o.fromRegion ? ' <span class="muted-note">(set for the whole region)</span>' : ''}</span>
+    ${can ? `<button class="btn btn-xs btn-ghost" data-rcown="${part}"${part ? '' : ' id="rcOwnerChange"'}>Change</button>` : ''}
+    <div data-rcownbox="${part}"${part ? '' : ' id="rcOwnerPick"'} hidden></div></div>`; };
+  /* b615 (practice): who reconciles the cash, and who the digital payments; nobody named, the person in charge does it. */
+  return line('', 'In charge of reconciling', 'the lead the cash is handed to')
+    + (RC_SPLIT_ON && (can || reconOwner(loc, 'cash') || reconOwner(loc, 'digital')) ? line('cash', 'Cash', 'the person in charge') + line('digital', 'Digital payments', 'the person in charge') : '');
 }
 /* b472 (Gita, 19 Dec 03:48 IST): "Sellers should not see the reconcile button. Only the person designated as the
    reconciliation human and people further up in the hierarchy should see this button." */
@@ -18604,7 +18608,7 @@ async function reconEditGo(loc){
 const RC_RECOUNT_MSG = 'If your counts do not match the app, take this as a possibility that your counts are wrong. COUNT AGAIN. Be 108% sure your counts are right when you click “Next.”';
 let RCX = null;           // the Reconcile transfer set aside while its Money and Confirm pages show: {loc, sum, back, go}
 function rcFlowFits(loc){
-  if(!RCFLOW_ON || !STATE || CUR_LEVEL!=='event' || loc!==CUR_LOC || isWarehouseLoc(loc) || !mayCloseCount() || !reconSeesBooks(loc)) return false;
+  if(!RCFLOW_ON || !STATE || CUR_LEVEL!=='event' || loc!==CUR_LOC || isWarehouseLoc(loc) || !mayCloseCount() || !reconSeesBooks(loc) || !rcDoes(loc, 'books')) return false;
   const ownerOnly = reconIsOwner(loc) && !isAdmin() && STATE.role!=='coordinator' && !STATE.inventoryOnly && !booksToo();
   return !ownerOnly && !reconCountRow(loc) && !!ccFormHTML(loc);
 }
@@ -18613,7 +18617,7 @@ function rcFlowFits(loc){
    no books to count or send, Reconcile now opens on the same new Money and Confirm pages (someone who counts only books
    has nothing to do there and keeps the old screen, which says so). */
 function rcEmptyFits(loc){
-  if(!RCFLOW_ON || !STATE || CUR_LEVEL!=='event' || loc!==CUR_LOC || isWarehouseLoc(loc) || !mayCloseCount() || !reconSeesBooks(loc) || !reconSeesMoney()) return false;
+  if(!RCFLOW_ON || !STATE || CUR_LEVEL!=='event' || loc!==CUR_LOC || isWarehouseLoc(loc) || !mayCloseCount() || !reconSeesBooks(loc) || !rcDoesMoney(loc)) return false;
   const ownerOnly = reconIsOwner(loc) && !isAdmin() && STATE.role!=='coordinator' && !STATE.inventoryOnly && !booksToo();
   return !ownerOnly && !reconCountRow(loc) && !ccFormHTML(loc);
 }
@@ -18630,6 +18634,24 @@ function rcDoneModal(loc, what, rb, boxes){
    Pass (all of it is saved then, named as counted by the sender and passed by them) or Send back (to count again).
    The person in charge, or a lead where nobody is, saves at once as before. */
 const RC_HOLD_ON = PRACTICE_NEW;
+/* b615 (Gita, 27 Dec 7:33 AM IST): "Cash person sees only cash reconcilition, Digitial payments sees only digital payment
+   reconciluation, inventory sees only inventory. When those people click submit, the data comes into the reconcilation
+   manager's purview." practice. Someone named for Cash or Digital payments does only that; anyone else does the books
+   (if they count books) and the money nobody is named for. The person in charge (who passes it) does everything. */
+const RC_SPLIT_ON = PRACTICE_NEW;
+function rcMyParts(loc){   // null = every part, as before
+  if(!RC_SPLIT_ON || !STATE || rcMayPass(loc)) return null;
+  const me = String((ME && ME.email) || '').toLowerCase(), is = part => { const o = reconOwner(loc, part); return !!(o && String(o.email||'').toLowerCase()===me); };
+  const named = ['cash', 'digital'].filter(is);
+  if(named.length) return new Set(named);
+  const P = new Set(); if(reconSeesBooks(loc)) P.add('books');
+  if(reconSeesMoney()){ if(!reconOwner(loc, 'cash')) P.add('cash'); if(!reconOwner(loc, 'digital')) P.add('digital'); }
+  return P;
+}
+const rcDoes = (loc, part) => { const P = rcMyParts(loc); return !P || P.has(part); };
+const rcDoesMoney = loc => reconSeesMoney() && (rcDoes(loc, 'cash') || rcDoes(loc, 'digital'));
+const rcPartOf = m => m.ptype==='Cash' ? 'cash' : 'digital';
+const rcPartMethods = (loc, list) => { const P = rcMyParts(loc); return P ? list.filter(m=>P.has(rcPartOf(m))) : list; };
 let RCHOLD = null, RCHOLD_SUM = null;   // the changes kept while a Submit for Review runs, and what the review shows
 const rcHolds = loc => ((STATE && STATE.rcHolds) || []).filter(r=>!loc || r.location===loc);
 const rcLeadHere = () => !STATE.inventoryOnly && (isAdmin() || STATE.role==='coordinator' || !!STATE.eventLead);
@@ -18641,7 +18663,8 @@ function rcHoldStart(loc, counts, x){
   if(d && reconSeesMoney()){ const pay = Object.assign({}, d.fill||{}, d.pay||{});
     reconMethods(loc, RECON_EXTRA[loc]).forEach(m=>{ const k = m.ptype + '|' + m.cur; if(pay[k]===undefined) return;
       money.push([m.ptype, m.cur, Number(m.expected)||0, Number(pay[k])||0]); }); }
-  RCHOLD_SUM = Object.assign({books, money}, x || {});
+  const P = rcMyParts(loc);
+  RCHOLD_SUM = Object.assign({books, money, part: P ? [...P].sort().join('+') : 'all'}, x || {});   // b615: which parts this one is
   const mine = RCHOLD = [];
   setTimeout(()=>{ if(RCHOLD===mine){ RCHOLD = null; RCHOLD_SUM = null; } }, 0);   // only this one Submit's changes
 }
@@ -18654,47 +18677,88 @@ function rcHoldSend(loc){
   return 'Sent for review. Nothing moves' + (sum.to ? ', and the books stay here,' : '') + ' until ' + ((o && o.name) || 'the person in charge') + ' passes it.';
 }
 const rcDiff = (a, b) => { const d = Math.round((b - a)*100)/100; return d===0 ? '0' : (d > 0 ? '+' : '−') + Math.abs(d); };
+const RC_PART_NAMES = {books:'Books', cash:'Cash', digital:'Digital payments', all:'Everything'};
+const rcPartLabel = p => String(p || 'all').split('+').map(x=>RC_PART_NAMES[x] || x).join(' and ');
+/* b615: the person in charge sees every part sent in at this place together, can change any counted number, and passes
+   them all at once (or sends one part back). A changed book count changes the books sent with it by the same amount. */
 function rcReviewModal(id){
-  const r = rcHolds().find(x=>x.id===id && x.status==='held');
-  if(!r){ toast('That reconciliation is no longer waiting.'); return; }
-  const s = r.sum || {}, li = L => L.filter(Boolean).map(t=>`<div class="fr-li">${t}</div>`).join('');
-  const sec = (h, body) => `<div class="fr-sec"><div class="fr-h"><span>${h}</span></div>${body}</div>`;
+  const r0 = rcHolds().find(x=>x.id===id && x.status==='held');
+  if(!r0){ toast('That reconciliation is no longer waiting.'); return; }
+  const loc = r0.location, H = rcHolds(loc).filter(x=>x.status==='held'), mayPass = rcMayPass(loc);
+  const li = L => L.filter(Boolean).map(t=>`<div class="fr-li">${t}</div>`).join('');
   const tbl = (head, rows) => `<div class="ptg-scroll"><table class="cash-tbl rh-tbl"><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
-  const books = (s.books||[]).map(([n, a, b])=>`<tr${a!==b?' class="rh-off"':''}><td>${esc(n)}</td><td>${a}</td><td>${b}</td><td>${rcDiff(a, b)}</td></tr>`);
-  const money = (s.money||[]).map(([t, c, a, b])=>`<tr${Math.abs(a-b)>=0.005?' class="rh-off"':''}><td>${esc(t)} <span class="rc-cur">${esc(c)}</span></td><td>${esc(reconMoney(a, c))}</td><td>${esc(reconMoney(b, c))}</td><td>${esc(Math.abs(a-b)<0.005 ? '0' : (b > a ? '+' : '−') + reconMoney(Math.abs(b-a), c))}</td></tr>`);
-  const mayPass = rcMayPass(r.location);
-  openModal(`${mHead('Review: Reconcile ' + esc(locName(r.location)))}
+  const cell = (hid, k, v, step) => mayPass ? `<input class="cl-in rh-in" type="number" ${step ? 'step="any" inputmode="decimal"' : 'min="0" inputmode="numeric"'} data-h="${esc(hid)}" data-k="${esc(k)}" value="${v}">` : String(v);
+  const sec = r => { const s = r.sum || {};
+    const books = (s.books||[]).map(([n, a, b], i)=>`<tr${a!==b?' class="rh-off"':''}><td>${esc(n)}</td><td>${a}</td><td>${cell(r.id, 'b' + i, b)}</td><td>${rcDiff(a, b)}</td></tr>`);
+    const money = (s.money||[]).map(([t, c, a, b], i)=>`<tr${Math.abs(a-b)>=0.005?' class="rh-off"':''}><td>${esc(t===RC_GK ? 'Joined line' : t)} <span class="rc-cur">${esc(c)}</span></td><td>${esc(reconMoney(a, c))}</td><td>${t===RC_GK ? esc(reconMoney(b, c)) : cell(r.id, 'm' + i, b, true)}</td><td>${esc(Math.abs(a-b)<0.005 ? '0' : (b > a ? '+' : '−') + reconMoney(Math.abs(b-a), c))}</td></tr>`);
+    return `<div class="fr-sec"><div class="fr-h"><span>${esc(rcPartLabel(s.part))} · sent by ${esc(r.by||'someone')}${r.at ? ' · ' + esc(fmtWhen(r.at)) : ''}</span>
+        ${mayPass && H.length > 1 ? `<button type="button" class="btn btn-ghost btn-xs" data-rhback="${esc(r.id)}">Send back</button>` : ''}</div>
+      ${books.length ? tbl(['Title', 'Records', 'Counted', 'Diff'], books) : ''}
+      ${money.length ? tbl(['Payment', 'Records', 'Counted', 'Diff'], money) : ''}
+      ${s.to ? li([`<b>${esc(s.route||'')}</b>`].concat((s.send||[]).map(esc), s.ship ? ['Shipping costs: ' + esc(s.ship)] : [])) : ''}
+      ${!books.length && !money.length && !s.to ? li(['Nothing was counted.']) : ''}</div>`; };
+  // Parts someone is named for and has not sent yet.
+  const got = new Set([].concat(...H.map(r=>String((r.sum||{}).part || 'all').split('+'))));
+  const waiting = got.has('all') ? [] : ['cash', 'digital'].filter(p=>reconOwner(loc, p) && !got.has(p)).map(p=>RC_PART_NAMES[p] + ' (' + reconOwner(loc, p).name + ')');
+  openModal(`${mHead('Review: Reconcile ' + esc(locName(loc)))}
     <div class="m-body">
-      <div class="hint">Sent by <b>${esc(r.by||'someone')}</b>${r.at ? ' · ' + esc(fmtWhen(r.at)) : ''}. Nothing has been saved or moved yet.${mayPass ? ' <b>Pass</b> saves it all and sends the books; <b>Send back</b> asks them to count again.' : ''}</div>
-      ${books.length ? sec('Books', tbl(['Title', 'Records', 'Counted', 'Diff'], books)) : ''}
-      ${money.length ? sec('Money', tbl(['Payment', 'Records', 'Counted', 'Diff'], money)) : ''}
-      ${s.to ? sec('Transfer', li([`<b>${esc(s.route||'')}</b>`].concat((s.send||[]).map(esc), s.ship ? ['Shipping costs: ' + esc(s.ship)] : []))) : ''}
+      <div class="hint">Nothing has been saved or moved yet.${mayPass ? ' Change any counted number if needed. <b>Pass</b> saves it all and sends the books; <b>Send back</b> asks them to count again.' : ''}</div>
+      ${waiting.length ? `<div class="warn">Not sent yet: ${esc(waiting.join(', '))}.</div>` : ''}
+      ${H.map(sec).join('')}
       ${mayPass ? `<div class="field"><label>Note for Send back (optional)</label><textarea id="rhNote" rows="2" placeholder="What to count again"></textarea></div>` : ''}
       <div class="err" id="modalErr"></div>
     </div>
-    <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">${mayPass ? 'Cancel' : 'Close'}</button>${mayPass ? `<button class="btn btn-ghost" id="rhBack">Send back</button><button class="btn btn-primary" id="rhPass">Pass</button>` : ''}</div>`, true);
+    <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">${mayPass ? 'Cancel' : 'Close'}</button>${mayPass ? `<button class="btn btn-ghost" id="rhBack">Send back${H.length > 1 ? ' all' : ''}</button><button class="btn btn-primary" id="rhPass">Pass${H.length > 1 ? ' all' : ''}</button>` : ''}</div>`, true);
   if(!mayPass) return;
-  $('#rhBack').addEventListener('click', ()=>commitSync({action:'rcHoldSet', id, status:'back', location:r.location, note:($('#rhNote').value||'').trim()}, 'Sent back to ' + (r.by || 'them')));
+  const note = () => ($('#rhNote').value||'').trim();
+  const back = list => (async ()=>{ for(const r of list) await commitSync({action:'rcHoldSet', id:r.id, status:'back', location:loc, note:note()}, null, null, {keepOpen:true});
+    closeModal(); toast('Sent back to ' + [...new Set(list.map(r=>r.by || 'them'))].join(', ')); })();
+  document.querySelectorAll('#modal [data-rhback]').forEach(b=>b.addEventListener('click', ()=>back(H.filter(r=>r.id===b.dataset.rhback))));
+  $('#rhBack').addEventListener('click', ()=>back(H));
   $('#rhPass').addEventListener('click', async ()=>{
     const go = $('#rhPass'), bk = $('#rhBack'); go.disabled = true; bk.disabled = true; go.textContent = 'Passing…';
-    let n = 0;
+    // What the person in charge changed, into each kept change.
+    const edits = {}; document.querySelectorAll('#modal .rh-in').forEach(i=>{ (edits[i.dataset.h] = edits[i.dataset.h] || {})[i.dataset.k] = Number(i.value)||0; });
+    const plan = H.map(r=>({r, acts:rcHoldEdited(r, edits[r.id] || {})}));
+    let n = 0, all = plan.reduce((t, x)=>t + x.acts.length, 0);
     try{
-      for(const a of (r.acts||[])){
-        const p = Object.assign({}, a, {opId:newOpId(), rcHold:id});
-        if(p.action==='expSave'){ delete p.opId; await post(p); } else await sendInOrder(p);
-        n++;
+      for(const {r, acts} of plan){
+        for(const a of acts){
+          const p = Object.assign({}, a, {opId:newOpId(), rcHold:r.id});
+          if(p.action==='expSave'){ delete p.opId; await post(p); } else await sendInOrder(p);
+          n++;
+        }
+        await sendInOrder({action:'rcHoldSet', id:r.id, status:'passed', location:loc, opId:newOpId()});
       }
     }catch(e){
-      $('#modalErr').textContent = (n ? 'Part of it was saved (' + n + ' of ' + r.acts.length + ' steps). ' : '') + 'Not passed: ' + e.message;
+      $('#modalErr').textContent = (n ? 'Part of it was saved (' + n + ' of ' + all + ' steps). ' : '') + 'Not passed: ' + e.message;
       go.disabled = false; bk.disabled = false; go.textContent = 'Pass'; await pull(); return;
     }
-    await commitSync({action:'rcHoldSet', id, status:'passed', location:r.location}, 'Reconciliation passed');
+    await pull(); closeModal(); toast('Reconciliation passed');
   });
+}
+/* b615: a kept reconciliation with the person in charge's changes: book counts (and the books sent with them), money counts. */
+function rcHoldEdited(r, ed){
+  const acts = JSON.parse(JSON.stringify(r.acts || [])), s = r.sum || {};
+  (s.books||[]).forEach(([n, a, b], i)=>{ const v = ed['b' + i]; if(v===undefined || v===b) return;
+    const cc = acts.find(x=>x.action==='closeCount'); if(!cc) return;
+    const id = Object.keys(cc.counts||{}).find(k=>((bookById(k)||{}).name || k)===n); if(!id) return;
+    const d = v - Number(cc.counts[id]); cc.counts[id] = v;
+    acts.forEach(x=>{
+      if(x.action==='sendShipment') (x.items||[]).forEach(it=>{ if(it.bookId===id){ it.qty = Math.max(0, it.qty + d); } });
+      if(x.action==='transferMulti') (x.moves||[]).forEach(m=>{ if(m.bookId===id){ m.qty = Math.max(0, m.qty + d); } });
+    });
+    acts.forEach(x=>{ if(x.items) x.items = x.items.filter(it=>it.qty > 0); if(x.moves) x.moves = x.moves.filter(m=>m.qty > 0); });
+  });
+  (s.money||[]).forEach(([t, c, a, b], i)=>{ const v = ed['m' + i]; if(v===undefined || v===b) return;
+    acts.forEach(x=>{ if(x.action==='reconPay') (x.items||[]).forEach(it=>{ if(it.ptype===t && it.cur===c) it.counted = Math.round(v*100)/100; }); });
+  });
+  return acts.filter(x=>!((x.action==='sendShipment' && !(x.items||[]).length) || (x.action==='transferMulti' && !(x.moves||[]).length)));
 }
 function reconModal(loc, mode){
   loc = loc || CUR_LOC;
   if(mode!=='keep' && mode!=='rcflow'){ RCX = null;
-    if(rcFlowFits(loc)){ RD = null; transferStockModal({rc:loc, rcMoney:reconSeesMoney()}); return; }
+    if(rcFlowFits(loc)){ RD = null; transferStockModal({rc:loc, rcMoney:rcDoesMoney(loc)}); return; }
     if(rcEmptyFits(loc)){ RCX = {loc, empty:true}; mode = 'rcflow'; } }   // b614: no books here: straight to Money and Confirm
   const rcf = !!(RCX && RCX.loc===loc && (mode==='rcflow' || mode==='keep'));   // b605: Reconcile's Money and Confirm, after its transfer
   // b469: a fresh Reconcile starts from scratch; 'keep' is the same one drawn again.
@@ -18702,13 +18766,13 @@ function reconModal(loc, mode){
   const here = locName(loc), rows = reconRows(loc);
   const pays = rows.filter(r=>r.kind==='pay'), books = rows.filter(r=>r.kind==='book');
   const counted = pays.length > 0;
-  const methods = reconMethods(loc, RECON_EXTRA[loc]), split = RSINCE_ON ? reconSplit(loc) : null;   // b599
+  const methods = rcPartMethods(loc, reconMethods(loc, RECON_EXTRA[loc])), split = RSINCE_ON ? reconSplit(loc) : null;   // b599; b615: their part only
   // b360 (Gita): the inventory team sees the books only; the sales team, the books and the money.
   /* b472 (Gita, 19 Dec 03:48 IST): the person in charge of reconciling sees what inventory entered for the books,
      read only, and enters the payment totals. Leads above them and the inventory team still count. */
   const ownerOnly = reconIsOwner(loc) && !isAdmin() && STATE.role!=='coordinator' && !STATE.inventoryOnly && !booksToo();
-  const seesMoney = reconSeesMoney(), canCount = loc===CUR_LOC && mayCloseCount() && !ownerOnly && !rcf;
-  const open = reconOpen(loc).filter(r=>seesMoney || r.kind==='book');
+  const seesMoney = rcDoesMoney(loc), canCount = loc===CUR_LOC && mayCloseCount() && !ownerOnly && !rcf && rcDoes(loc, 'books');
+  const open = reconOpen(loc).filter(r=>r.kind==='book' ? rcDoes(loc, 'books') : seesMoney && rcDoes(loc, rcPartOf(r)));
   const statusTxt = r => r.status==='done' ? `<span class="rc-ok">✓ ${esc(r.answer||'Done')}</span>`
     : r.status==='lead' ? `<span class="rc-lead">With the Regional Lead${r.answer && r.answer!=='Not known' ? ': “'+esc(r.answer)+'”' : ''}</span>` : '';
   const gapRow = r => {
@@ -18732,7 +18796,7 @@ function reconModal(loc, mode){
      Inventory people will only need to see the book screen. If it's a lead or the person in charge of
      reconciliation, they can see both." */
   const regionWide = false;
-  const seesBooks = reconSeesBooks(loc) && !rcf;
+  const seesBooks = reconSeesBooks(loc) && !rcf && rcDoes(loc, 'books');
   const stepNames = rcf ? ['Money', 'Confirm'] : (seesBooks ? ['Books'] : []).concat(seesMoney ? ['Money'] : [], [reconNotesMine() ? 'Notes and finish' : 'Finish']);
   openModal(`
     ${mHead('Reconcile ' + here)}
@@ -18750,8 +18814,8 @@ function reconModal(loc, mode){
         : reconCountRow(loc) ? '<div class="cl-ok">Every title matched.</div>' : (canCount && ccFormHTML(loc)) ? '' : '<div class="cash-empty">The books have not been counted yet.</div>'}
       </div>
       ${seesMoney ? `<div class="rc-step" data-s="money" hidden><div class="cash-sub">${regionWide ? 'Warehouse money' : 'Money'}</div>
-      <div class="hint">Count the cash in the box (leave out any change float) and check each statement: GPay and every other method.</div>
-      ${reconHandHTML(loc)}
+      <div class="hint">${!rcDoes(loc, 'digital') ? 'Count the cash in the box (leave out any change float).' : !rcDoes(loc, 'cash') ? 'Check each statement: GPay and every other method.' : 'Count the cash in the box (leave out any change float) and check each statement: GPay and every other method.'}</div>
+      ${rcDoes(loc, 'cash') ? reconHandHTML(loc) : ''}
       <div class="rc-row rc-head"><div>Method</div><div class="rc-n">Records</div><div class="rc-n">Counted</div><div class="rc-n">Diff</div></div>
       <div id="rcPay">${(()=>{ const G = rcGroupHere(loc, methods); if(!G) return '';
         const lastPay = reconLatestPays(loc), prevs = G.members.map(m=>lastPay[m.ptype+'|'+m.cur]);   // b600: the latest count of each
@@ -18986,30 +19050,30 @@ function reconHandWire(loc){
       'Marked sorted', {keepOpen:true, onDone:()=>{}});
     reconSnap(loc); setTimeout(()=>reconModal(loc, 'keep'), 0);
   }));
-  const ch = $('#rcOwnerChange');
-  if(ch) ch.addEventListener('click', async ()=>{
-    const box = $('#rcOwnerPick'); box.hidden = false; box.innerHTML = '<span class="hint">Loading…</span>'; ch.hidden = true;
+  document.querySelectorAll('#modal [data-rcown]').forEach(ch=>ch.addEventListener('click', async ()=>{
+    const part = ch.dataset.rcown || '', what = part==='cash' ? 'the cash' : part==='digital' ? 'the digital payments' : '';   // b615
+    const box = document.querySelector('#modal [data-rcownbox="' + part + '"]'); box.hidden = false; box.innerHTML = '<span class="hint">Loading…</span>'; ch.hidden = true;
     let ppl = [];
     try{ ppl = (await post({action:'reconPeople', location:loc})).result || []; }catch(e){ box.innerHTML = `<span class="err">${esc(e.message||'Could not load the list.')}</span>`; return; }
     if(!ppl.length){ box.innerHTML = '<span class="hint">Nobody leads this place yet. Give someone a role in People first.</span>'; return; }
-    const o = reconOwner(loc), own = reconOwnOf(loc), isEv = !!reconRegionLoc(loc);
-    box.innerHTML = comboHTML('rcOwnerC', o ? o.name : '', 'Search people') +
-      (own ? `<button class="btn btn-xs btn-ghost" id="rcOwnerClear">${isEv ? 'Back to the region’s choice' : 'Back to the lead the cash is handed to'}</button>` : '')
+    const o = reconOwner(loc, part), own = reconOwnOf(loc, part), isEv = !!reconRegionLoc(loc);
+    box.innerHTML = comboHTML('rcOwnerC' + part, o ? o.name : '', 'Search people') +
+      (own ? `<button class="btn btn-xs btn-ghost" id="rcOwnerClear">${isEv ? 'Back to the region’s choice' : part ? 'Back to the person in charge' : 'Back to the lead the cash is handed to'}</button>` : '')
       + (isEv ? '<div class="hint">Changing it here changes this event only, not the region.</div>' : CUR_LEVEL==='region' ? '<div class="hint">Every event in this region takes this person, unless an event chooses its own.</div>' : '');
     const save = (email, name) => {
       const rid = reconNewId(), by = myName() || meLabel();
-      commit({action:'reconOwner', location:loc, email, name, id:rid}, st=>{
+      commit(Object.assign({action:'reconOwner', location:loc, email, name, id:rid}, part ? {part} : {}), st=>{
         st.recon = st.recon || [];
-        let r = st.recon.find(x=>x.location===loc && x.kind==='owner');
-        if(!r){ r = {id:rid, ts:new Date().toISOString(), location:loc, kind:'owner', status:'done', note:'', counted:0, expected:0}; st.recon.push(r); }
+        let r = st.recon.find(x=>x.location===loc && x.kind==='owner' && String(x.ptype||'')===part);
+        if(!r){ r = {id:rid, ts:new Date().toISOString(), location:loc, kind:'owner', ptype:part, status:'done', note:'', counted:0, expected:0}; st.recon.push(r); }
         r.answer = email; r.answeredBy = email ? name : ''; r.by = by;
-      }, email ? name + ' is in charge of reconciling' : 'Back to the lead the cash is handed to', {keepOpen:true, onDone:()=>{}});
+      }, email ? name + ' is in charge of reconciling' + (what ? ' ' + what : '') : part ? 'Back to the person in charge' : 'Back to the lead the cash is handed to', {keepOpen:true, onDone:()=>{}});
       reconSnap(loc); setTimeout(()=>reconModal(loc, 'keep'), 0);
     };
-    comboBind('rcOwnerC', ppl.map(x=>({v:x.email, l:x.name})), o ? o.email : '', v=>{ /* b460: names only */ const x = ppl.find(y=>y.email===v); if(x) save(x.email, x.name); });
-    const cl = $('#rcOwnerClear'); if(cl) cl.addEventListener('click', ()=>save('', ''));
+    comboBind('rcOwnerC' + part, ppl.map(x=>({v:x.email, l:x.name})), o ? o.email : '', v=>{ /* b460: names only */ const x = ppl.find(y=>y.email===v); if(x) save(x.email, x.name); });
+    const cl = box.querySelector('#rcOwnerClear'); if(cl) cl.addEventListener('click', ()=>save('', ''));
     const inp = box.querySelector('.pp-in'); if(inp) inp.focus();
-  });
+  }));
 }
 /* The reminder: each time the app is opened, anyone who sold at an event with
    gaps still open is asked to reconcile it (they can skip it). */
