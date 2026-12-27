@@ -291,6 +291,9 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     if (part === 'cash' || part === 'digital') {
       const at = [w.isWh ? '' : w.loc, w.regionId, w.seasonId].filter(Boolean);
       grants.filter(g => at.indexOf(g.placeId) >= 0).forEach(g => add(g.email, nm(g), (ROLES[g.role] || {}).name || g.role));
+      // b618 (Gita, 27 Dec 8:49 AM IST): "people with 'All' sorts of permissions. 'All sales' is an example": the whole-app roles too.
+      // Logistics never sees money, and Finance works only in the Finance portal, so neither could count it here.
+      grants.filter(g => (ROLES[g.role] || {}).kind === 'all' && g.role !== 'LL').forEach(g => add(g.email, nm(g), ROLES[g.role].name));
     }
     return out;
   }

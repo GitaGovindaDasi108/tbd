@@ -9,13 +9,14 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   const sql = (s, ...p) => { const st = db.prepare(s); return /^\s*select/i.test(s) ? st.all(...p) : (st.run(...p), []); };
   const { makeServer } = await import(path.join(ROOT, 'server', 'src', 'core.js'));
   const srv = makeServer({ exec: sql, timeZone: 'UTC', fetchImpl: async () => { throw new Error('offline'); }, googleClientId: 'c', adminEmails: 'owner@example.com', practice: true });
-  for (const w of ['owner', 'cash', 'sel']) sql('INSERT INTO session (token, email, exp, made) VALUES (?, ?, ?, ?)', w, w + '@example.com', Date.now() + 864e5, Date.now());
+  for (const w of ['owner', 'cash', 'sel', 'as']) sql('INSERT INTO session (token, email, exp, made) VALUES (?, ?, ?, ?)', w, w + '@example.com', Date.now() + 864e5, Date.now());
   const as = async (w, p) => srv.request({ postData: { contents: JSON.stringify(Object.assign({}, p, { s: w })) } }), t = [], ck = (n, ok) => t.push([n, !!ok]);
   const O = async p => { const r = JSON.parse(await as('owner', p)); if (!r.ok) throw new Error(p.action + ': ' + r.error); return r; };
   const st = (await O({ action: 'getState' })).state, SA = st.activeSeason, B = st.books[0].id;
   await O({ action: 'createRegion', season: SA, regionId: 'rg_d', whLoc: 'wh_d', name: 'Delhi', currencies: 'INR' });
   await O({ action: 'createEvent', season: SA, eventId: 'ev_r', name: 'Noida', regionId: 'rg_d' });
   for (const w of ['cash', 'sel']) await O({ action: 'peopleAdd', email: w + '@example.com', name: w === 'cash' ? 'Cash Dasi' : 'Other Dasi', role: 'S', placeId: 'ev_r' });
+  await O({ action: 'peopleAdd', email: 'as@example.com', name: 'All Sales Dasi', role: 'AS', placeId: '' });
   await O({ action: 'adjustStockBulk', season: SA, location: 'ev_r', items: [{ bookId: B, delta: 6 }], override: true });
   await O({ action: 'sell', season: SA, saleId: 's1', location: 'ev_r', bookId: B, legs: [{ type: 'Cash', cur: 'INR', amt: 250 }], override: true });
   await O({ action: 'sell', season: SA, saleId: 's2', location: 'ev_r', bookId: B, legs: [{ type: 'GPay', cur: 'INR', amt: 250 }], override: true });
@@ -23,8 +24,9 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   const ppl = JSON.parse(await as('owner', { action: 'reconPeople', season: SA, location: 'ev_r', part: 'cash' })).result.map(x => x.name);
   ck('the Cash list has the Sellers (' + ppl.join(', ') + ')', ppl.indexOf('Cash Dasi') >= 0 && ppl.indexOf('Other Dasi') >= 0);
   await O({ action: 'reconOwner', season: SA, location: 'ev_r', part: 'cash', email: 'cash@example.com', name: 'Cash Dasi' });
+  await O({ action: 'reconOwner', season: SA, location: 'ev_r', part: 'digital', email: 'as@example.com', name: 'All Sales Dasi' });
   const browser = await chromium.launch();
-  for (const z of [{ tag: 'iPhone', w: 390, h: 844, touch: 1 }, { tag: 'Android', w: 360, h: 740, touch: 1 }, { tag: 'desktop', w: 1400, h: 900 }]) for (const w of ['cash', 'sel']) {
+  for (const z of [{ tag: 'iPhone', w: 390, h: 844, touch: 1 }, { tag: 'Android', w: 360, h: 740, touch: 1 }, { tag: 'desktop', w: 1400, h: 900 }]) for (const w of ['cash', 'sel', 'as']) {
     const ctx = await browser.newContext({ viewport: { width: z.w, height: z.h }, hasTouch: !!z.touch, isMobile: !!z.touch }), page = await ctx.newPage(), errors = [];
     page.on('pageerror', e => errors.push(e.message)); page.on('dialog', d => d.accept());
     await page.addInitScript(k => { localStorage.setItem('practice:tbs_session', k); localStorage.setItem('tbs_session', k);
@@ -60,7 +62,8 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
         const holds = (JSON.parse(await as('owner', { action: 'getState', season: SA })).state.rcHolds || []).map(x => x.status + ':' + (x.sum || {}).part);
         ck('desktop, Cash Seller sends the cash for review (' + sent + ' → ' + holds.join(',') + ')', holds.indexOf('held:cash') >= 0);
       }
-    } else ck(`${z.tag}, another Seller: sees nothing about reconciling ${JSON.stringify({ btn: r.btn })}`, !r.btn && !errors.length);
+    } else if (w === 'as') ck(`${z.tag}, All Sales as the Digital person: only GPay ${JSON.stringify({ btn: r.btn, cash: r.cash, gpay: r.gpay, spill: r.spill })}`, r.btn && r.gpay && !/Cash INR/.test(r.text) && !r.spill && !errors.length);
+    else ck(`${z.tag}, another Seller: sees nothing about reconciling ${JSON.stringify({ btn: r.btn })}`, !r.btn && !errors.length);
     await ctx.close();
   }
   await browser.close(); t.forEach(([n, ok]) => console.log((ok ? 'PASS ' : 'FAIL ') + n));
