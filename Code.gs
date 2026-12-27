@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b644';
+var SERVER_BUILD = 'b646';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -15707,6 +15707,7 @@ function buildNotesAll_() {
    notes it built. When that build reaches the practice server (on merge), those notes move to Built by themselves, once:
    one row each, and only a note still under To Build (one put back by hand stays put; a build is done only once). */
 var BUILT_BY_CLAUDE_ = {
+  b646: ['bnmy5w90oihpia', 'bnmy5wx330vq1q'],   // live: payment types reconciled together are one line at the top, against today's records; practice: a shipped sale's row is tinted in its step's colour
   b642: ['bnmy5q6ahsghai', 'bnmy5pvtgb2avv', 'bnmy5pu3hsj9dr', 'bnmy5proh5732x', 'bnmy5p9ohh5s17', 'bnmy5qh1zjbfap'],   // live: the whole Movement log for leads and Finance, notifications open where they are dealt with, the bell counts what is new; practice: search finds closed events, Reconcile screenshots kept 2 months after the season closes, Ship to buyer (shipping paid by buyer, delivery confirmation person, name and phone above the address)
   b629: ['bnmy5oe3o23v37', 'bnmy5nzhm24eht', 'bnmy5nfsys2nhz'],   // live: Transfer cash to a person in the Cash Tracker; screenshots paired with their sales; practice: one-page Cash / Digital, Flag to the To Do, Confirm my cash
   b628: ['bnmy5g7h47doph', 'bnmy5g6f4ld5d9'],   // live: Leave training goes back to Practice; cash is handed to a person, never "the Event Lead"
@@ -15755,6 +15756,7 @@ var BUILT_BY_CLAUDE_ = {
    though I deleted the text. You can ignore sentence fragments like this in the future, and just delete those notes."):
    the fragments a build drops move to Deleted (she can still bring one back from there), once per build. */
 var DELETED_BY_CLAUDE_ = {
+  b646: ['bnmy5u5n4fptr1'],   // practice, "When someone clicks ship to the buyer, then Name nad phone number should": a leftover fragment (built in b642)
   b591: ['bnmy3cb3jekf5d'],   // practice, "Sometimes when I save thing": a leftover fragment
   b587: ['bnmy37kojgqayu'],   // live #9, a half sentence that live #10 says in full
   b553: ['bnmxyob4oe80l9'],
