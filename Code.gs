@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b642';
+var SERVER_BUILD = 'b643';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -606,6 +606,11 @@ function bcSrcHas_(src, m) {
   if (src.indexOf('m:') === 0) { var id = String(m.id), k = src.slice(2); return !!k && (id === k || id.indexOf(k + '_') === 0); }
   return false;
 }
+/* Copies put back on the shelf they left, by a batch being edited, corrected or deleted (b643): not an arrival. */
+function bcPutBack_(m) {
+  var n = String(m.note || '');
+  return /^sh_/.test(String(m.fromLoc)) && (n.indexOf(SHIP_BACK_NOTE_) === 0 || n.indexOf(SHIP_FIX_NOTE_) === 0);
+}
 function bookCostCalc_() {
   var out = { sale: {}, cap: {}, ref: {}, al: {}, on: false };
   if (!BOOKCOST_ON_ || !dbHas_('_expenses')) return out;
@@ -826,7 +831,9 @@ function bookCostCalc_() {
         mv(id, pf, pt, p.n, p.c[id] * p.n, (p.a[id] || 0) * p.n, isRet ? 'ret' : 'move', e.t, moveKey(m));
       });
     });
-    var load = isRet ? null : (shipLoad[fromL] || {})[b2];
+    /* b643 (Gita, 27 Dec: "Yes please fix this"): editing a batch puts its books back on their shelf and sends them again.
+       Those copies never travelled, so they carry none of its shipping; only the ones that arrive do. */
+    var load = isRet || bcPutBack_(m) ? null : (shipLoad[fromL] || {})[b2];
     if (load) pieces.forEach(function (p) {
       if (!p.known) return;
       load.forEach(function (l) {
@@ -3731,6 +3738,7 @@ function shipReturnPlan_(shipId, fromRegion, bookId, qty, fallback) {
 }
 /* b569: what each shelf sent into a batch, newest first, less what a correction has already put back there. */
 var SHIP_FIX_NOTE_ = 'Shipment contents corrected';
+var SHIP_BACK_NOTE_ = 'Shipment deleted — books returned';   // b643: how an edited or deleted batch puts its books back
 function shipSent_(shipId, fromRegion) {
   var live = {}, back = {}, out = [];
   if (fromRegion) locsInRegion_(fromRegion).forEach(function (l) { live[l] = 1; });
@@ -3879,7 +3887,7 @@ function doDeleteShipment(p) {
         var tB = getQty_(map, r.loc, b.id);
         addQty_(map, r.loc, b.id, r.qty);
         stockMoveAppend_({ kind: 'TRANSFER', fromLoc: id, toLoc: r.loc, bookId: b.id, qty: r.qty,
-          note: 'Shipment deleted — books returned', fromBefore: was, fromAfter: was - r.qty,
+          note: SHIP_BACK_NOTE_, fromBefore: was, fromAfter: was - r.qty,
           toBefore: tB, toAfter: tB + r.qty });
         was -= r.qty;
         markDirty_(r.loc);
