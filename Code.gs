@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b643';
+var SERVER_BUILD = 'b644';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -15051,7 +15051,7 @@ function saleShipPut_(id, v, who) {
   var put = function (k, val) { if (String(had[k] === undefined || had[k] === null ? '' : had[k]) !== String(val)) set[k] = val; };
   var val = function (k) { return String(set[k] !== undefined ? set[k] : (had[k] === undefined || had[k] === null ? '' : had[k])); };
   var stamp = function (k, on) { set[k + 'At'] = on ? now : ''; set[k + 'By'] = on ? me : ''; set[k + 'ById'] = on ? myId : ''; };
-  if (v.payer !== undefined && !books) put('payer', v.payer === 'us' || v.payer === 'buyer' ? v.payer : '');
+  if (v.payer !== undefined && !books) put('payer', v.payer === 'us' || v.payer === 'buyer' || v.payer === 'none' ? v.payer : '');   // b644: none = no shipping cost
   if (v.mode !== undefined) put('mode', v.mode === 'shipping' || v.mode === 'devotee' ? v.mode : '');
   Object.keys(SALESHIP_TEXT_).forEach(function (k) { if (v[k] !== undefined) put(k, String(v[k] === null ? '' : v[k]).trim().slice(0, SALESHIP_TEXT_[k])); });
   // b642: someone in the app (their address) or a name typed in; whoever chose them is kept, for their Delegated list.
