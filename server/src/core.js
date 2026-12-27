@@ -24,6 +24,7 @@ const IN_FLIGHT_MS = 15 * 60 * 1000;          // a spreadsheet run that never re
 export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, adminEmails, googleCertsUrl,
                              reportUrl, reportSecret, practice, liveUrl, liveSecret, practiceSecret, readKey, aiRun, lowOn }) {
   const { store, kv, forget, dump, exportAll, importAll, exportSome, importSome } = makeSqlStore(exec);
+  const ROLES_APART = true;   // b625: roles at places apart work together; live since b632 (Gita, 27 Dec)
   /* On the practice server the owners are the live server's (copied with the
      records), unless ADMIN_EMAILS is set on it as well. */
   const owners = practice ? () => adminEmails || kv.getProp('liveOwners') || '' : adminEmails;
@@ -35,7 +36,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   // b427: sellers change only their own sales, in practice first (Gita, 16 Dec).
   if (practice) app.setSellerOwnOn_(true);
   if (practice) app.setReconSince_(true);   // b599: sales after a reconcile, practice first
-  if (practice) app.setRcFlag_(true);   // b629: a Reconcile flag goes onto the To Do of the person in charge, practice first
+  app.setRcFlag_(true);   // b629: a Reconcile flag goes onto the To Do of the person in charge; live since b632 (Gita, 27 Dec)
   const CASH_PEOPLE_ON = true; app.setCashPeople_(CASH_PEOPLE_ON);   // b619: the Cash Tracker by person; live since b626 (Gita, 27 Dec)
   app.setGpayClose_(true);   // b623: an event closes only once its out-of-house GPays are transferred; live since b626 (Gita, 27 Dec)
   if (practice) app.setCascadeOn_(true);   // b429: undoing a transfer takes back what followed it
@@ -1044,7 +1045,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     /* b619: and transfer cash in the Cash Tracker ("Finance needs access to cash tracker"). A Finance Assistant looks only. */
     const finAdd = !linkKey && !universal && (action === 'addPayType' || (CASH_PEOPLE_ON && action === 'cashPass')) && auth.grantsOf(me).some(g => g.role === 'F');
     if (!linkKey && !universal && !finAdd) {
-      acting = people.acting(places(), auth.grantsOf(me), String(p.g || ''), !!practice);   // b625: roles at places apart together, practice first
+      acting = people.acting(places(), auth.grantsOf(me), String(p.g || ''), ROLES_APART);   // b625
       if (!acting.who) {
         return reply({ ok: false, noAccess: true, me: meInfo(me),
           error: 'You are signed in, but none of your roles can be used in the app yet. ' +
@@ -1190,7 +1191,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   function meInfo(me) {
     const P = places(), mine = auth.grantsOf(me), owner = auth.isOwner(me);
     const all = auth.allGrants();
-    const together = people.groupsOf(P, mine, !!practice), whole = auth.isAdmin(me);   // b568: roles that share a place work together
+    const together = people.groupsOf(P, mine, ROLES_APART), whole = auth.isAdmin(me);   // b568: roles that share a place work together
     const grants = mine.map(g => {
       const d = people.describe(P, g);
       if (d.usable) d.group = whole ? 'all:' : together[g.id];

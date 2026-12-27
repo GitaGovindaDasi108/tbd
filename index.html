@@ -3791,7 +3791,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b631</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b632</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -5862,7 +5862,7 @@ function isSeller(){ return STATE && STATE.role==='seller'; }
    (combo). The page then works, at each place, as all the roles that cover it together: a Seller at Rome who is also
    Italy's Inventory sells and moves books at Rome, and has the books alone at Italy's warehouse. Nothing to switch.
    STATE.booksHere: '' or, for a seller who also looks after the books here, 'region' (Inventory) or 'all' (Logistics). */
-const ROLES_APART_ON = PRACTICE_NEW;   // b625: roles at places apart work together (the server joins them in practice)
+const ROLES_APART_ON = true;   // b625: roles at places apart work together (the server joins them); live since b632 (Gita, 27 Dec)
 function comboLens(st){
   if(!st || !Array.isArray(st.combo) || !st.combo.length) return st;
   const at = c => c.role==='admin' ? true
@@ -5874,7 +5874,7 @@ function comboLens(st){
   st._lens = CUR_LEVEL + '|' + CUR_REGION + '|' + CUR_LOC;
   st.sellAs = here.filter(c=>!c.inventory).map(c=>c.as);   // every role that sells or leads here (poDeliverOnly)
   if(!here.length){
-    /* b625 (practice): with roles at places apart, a place none of them covers (Italy's warehouse for a Seller at Rome who
+    /* b625: with roles at places apart, a place none of them covers (Italy's warehouse for a Seller at Rome who
        is France's Inventory) offers nothing of the others: looked at, as a Seller would, with no selling or books work. */
     if(ROLES_APART_ON && (CUR_LEVEL==='event' || CUR_LEVEL==='region') && st.combo.length > 1 && !st.combo.some(c=>c.role==='admin')){
       st.lensRole = 'S'; st.role = 'seller'; st.seasonLead = false; st.eventLead = false; st.sellerEvents = [];
@@ -9500,7 +9500,10 @@ function commit(payload, apply, okMsg, opts){
   // The season it was made in travels with it — a resend from another season
   // must still land where it was made.
   if(!SHARE_KEY && !payload.season && BASE && BASE.activeSeason) payload.season = BASE.activeSeason;
-  if(RCHOLD && !payload.rcHold && payload.action!=='rcHold'){ RCHOLD.push(JSON.parse(JSON.stringify(payload))); return; }   // b612: kept for review
+  /* b632: a flag is not kept back with what waits for review: it goes at once, so it is on the To Do of the person in
+     charge as the page says. */
+  if(RCHOLD && payload.action==='reconNote' && payload.flag!==undefined) RCHOLD_FLAG = true;
+  else if(RCHOLD && !payload.rcHold && payload.action!=='rcHold'){ RCHOLD.push(JSON.parse(JSON.stringify(payload))); return; }   // b612: kept for review
   outboxAdd(payload);                          // on the device before it is sent
   /* Belongs to the season it was made in, and to its own save — the opId lets
      it be retired once that save finally lands, however late. */
@@ -17910,7 +17913,7 @@ function reconHandHTML(loc){
         <button class="btn btn-sm btn-primary" id="rcMineOk">✓ Confirm my cash</button></div>` : ''}
       <button class="btn btn-sm btn-ghost" id="rcOwnOpen">＋ ${hasMine ? 'A different amount? Type what you have' : 'Add cash I collected myself'}</button>` : ''}`;
 }
-/* b629: where a flag goes (practice): the To Do of the person in charge of reconciling, else the leads. */
+/* b629: where a flag goes: the To Do of the person in charge of reconciling, else the leads. */
 function rcFlagTo(loc){
   if(!RC_ONE_ON) return '';
   const o = reconOwner(loc), me = String((ME && ME.email) || '').toLowerCase();
@@ -18553,11 +18556,11 @@ function reconFinishWire(loc){
     reconSnap(loc);
     if(document.querySelector('#modal .rc-steps[data-rce]')){ RCX = null;   // b614: no books: the money, then the thank-you
       if(rcHoldFits(loc)){ rcHoldStart(loc, {}, {}); reconSaveAll(loc, {}, true); RD = null;
-        if(RCHOLD && !RCHOLD.length){ RCHOLD = null; $('#modalErr').textContent = 'Nothing was counted to send.'; return; }
+        if(RCHOLD && !RCHOLD.length){ RCHOLD = null; if(RCHOLD_FLAG){ closeModal(); toast('Reconcile saved'); return; } $('#modalErr').textContent = 'Nothing was counted to send.'; return; }
         rcDoneModal(loc, []); return; }
       reconSaveAll(loc, {}, true); RD = null; rcDoneModal(loc, []); return; }
     if(rcHoldFits(loc)){ rcHoldStart(loc, counts, {}); reconSaveAll(loc, counts, true); RD = null;   // b612: kept for the person in charge
-      if(RCHOLD && !RCHOLD.length){ RCHOLD = null; closeModal(); toast('Nothing was counted to send.'); return; }
+      if(RCHOLD && !RCHOLD.length){ RCHOLD = null; closeModal(); toast(RCHOLD_FLAG ? 'Reconcile saved' : 'Nothing was counted to send.'); return; }
       const msg = RCHOLD ? rcHoldSend(loc) : ''; closeModal(); toast(msg || 'Reconcile saved'); return; }
     reconSaveAll(loc, counts, true); RD = null;   // b569: the books stay here (without this the server refused an event's count)
     closeModal(); toast('Reconcile saved');
@@ -18950,7 +18953,7 @@ function rcHandTo(loc){   // b616: the person who reconciles the cash here, when
 }
 const rcPartOf = m => m.ptype==='Cash' ? 'cash' : 'digital';
 const rcPartMethods = (loc, list) => { const P = rcMyParts(loc); return P ? list.filter(m=>P.has(rcPartOf(m))) : list; };
-let RCHOLD = null, RCHOLD_SUM = null;   // the changes kept while a Submit for Review runs, and what the review shows
+let RCHOLD = null, RCHOLD_SUM = null, RCHOLD_FLAG = false;   // the changes kept while a Submit for Review runs, and what the review shows
 const rcHolds = loc => ((STATE && STATE.rcHolds) || []).filter(r=>!loc || r.location===loc);
 const rcLeadHere = () => !STATE.inventoryOnly && (isAdmin() || STATE.role==='coordinator' || !!STATE.eventLead);
 function rcMayPass(loc){ return reconIsOwner(loc) || isAdmin() || (!reconOwner(loc) && rcLeadHere()); }
@@ -18963,7 +18966,7 @@ function rcHoldStart(loc, counts, x){
       money.push([m.ptype, m.cur, Number(m.expected)||0, Number(pay[k])||0]); }); }
   const P = rcMyParts(loc);
   RCHOLD_SUM = Object.assign({books, money, part: P ? [...P].sort().join('+') : 'all'}, x || {});   // b615: which parts this one is
-  const mine = RCHOLD = [];
+  const mine = RCHOLD = []; RCHOLD_FLAG = false;
   setTimeout(()=>{ if(RCHOLD===mine){ RCHOLD = null; RCHOLD_SUM = null; } }, 0);   // only this one Submit's changes
 }
 function rcHoldSend(loc){
@@ -19055,17 +19058,17 @@ function rcHoldEdited(r, ed){
   return acts.filter(x=>!((x.action==='sendShipment' && !(x.items||[]).length) || (x.action==='transferMulti' && !(x.moves||[]).length)));
 }
 /* b627 (Gita, 27 Dec 2026 11:50 AM IST: "We need a save option for reconcilation from a lead/admin screen (where we get all
-   three options of inventory, cash and GPAY.) Save and exit option."): practice. Whoever does the books, the cash and the
+   three options of inventory, cash and GPAY.) Save and exit option."): whoever does the books, the cash and the
    digital payments of a place has Save and Exit on every page of Reconcile. What was typed is kept for them (server
    rcDraft); Reconcile opens it again on the page it was left. Nothing moves or is submitted until Submit. */
-const RC_DRAFT_ON = PRACTICE_NEW;
+const RC_DRAFT_ON = true;   // live since b632 (Gita, 27 Dec)
 /* b629 (Gita, practice Build Note 27 Dec 3:01 PM IST: "Cash reconciliation flow should just be one page. Digital payments
    flow just one page as well. Put in and submit. Also the "Flag it" button needs to be connected to something. In the cash
    reconciliation, there should be a place where the collector's cash is also there ... a "confirm my cash" button"):
-   practice. Someone whose part is only the money (Cash, Digital payments, or both, never the books) gets one page with its
+   someone whose part is only the money (Cash, Digital payments, or both, never the books) gets one page with its
    own Submit; a flag goes onto the To Do of the person in charge (server RCFLAG_ON_); the cash page shows the collector's
    own cash with ✓ Confirm my cash. */
-const RC_ONE_ON = PRACTICE_NEW;
+const RC_ONE_ON = true;   // live since b632 (Gita, 27 Dec)
 function rcOnePage(loc){
   if(!RC_ONE_ON) return false;
   const P = rcMyParts(loc); return !!P && !P.has('books') && (P.has('cash') || P.has('digital'));

@@ -2,13 +2,13 @@
    b625 (Gita, 27 Dec 2026 8:07 AM IST: "I need to give anyone this permission, even if they aren't on an admin level"):
    a Seller named as the Cash person sees Reconcile with only the cash, sends it for review; another Seller sees nothing. */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){ return require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'); } })();
-const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..'), SHOT = process.env.SHOT || '';
+const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..'), SHOT = process.env.SHOT || '', PRACTICE = !!process.env.PRACTICE;   // live since b632; PRACTICE=1 tries the practice space
 require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server', 'build.cjs')], { stdio: 'ignore' });
 (async () => {
   const { DatabaseSync } = require('node:sqlite'), db = new DatabaseSync(':memory:');
   const sql = (s, ...p) => { const st = db.prepare(s); return /^\s*select/i.test(s) ? st.all(...p) : (st.run(...p), []); };
   const { makeServer } = await import(path.join(ROOT, 'server', 'src', 'core.js'));
-  const srv = makeServer({ exec: sql, timeZone: 'UTC', fetchImpl: async () => { throw new Error('offline'); }, googleClientId: 'c', adminEmails: 'owner@example.com', practice: true });
+  const srv = makeServer({ exec: sql, timeZone: 'UTC', fetchImpl: async () => { throw new Error('offline'); }, googleClientId: 'c', adminEmails: 'owner@example.com', practice: PRACTICE });
   for (const w of ['owner', 'two']) sql('INSERT INTO session (token, email, exp, made) VALUES (?, ?, ?, ?)', w, w + '@example.com', Date.now() + 864e5, Date.now());
   const as = async (w, p) => srv.request({ postData: { contents: JSON.stringify(Object.assign({}, p, { s: w })) } }), t = [], ck = (n, ok) => t.push([n, !!ok]);
   const O = async p => { const r = JSON.parse(await as('owner', p)); if (!r.ok) throw new Error(p.action + ': ' + r.error); return r; };
@@ -35,7 +35,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
         if (fs.existsSync(f) && fs.statSync(f).isFile()) return route.fulfill({ status: 200, body: fs.readFileSync(f), contentType: f.endsWith('.html') ? 'text/html' : f.endsWith('.js') ? 'text/javascript' : undefined });
         return route.fulfill({ status: 404, body: '' }); }
       return route.fulfill({ status: 204, body: '' }); });
-    await page.goto('http://app.test/index.html?practice'); try { await page.waitForFunction(() => typeof STATE !== 'undefined' && STATE && STATE.events && typeof ME !== 'undefined' && ME, null, { timeout: 20000 }); } catch (e) { console.log('BOOT', JSON.stringify(errors), await page.evaluate(() => [typeof STATE, typeof ME, document.body.innerText.slice(0, 300)].join(' | '))); throw e; } await page.waitForTimeout(800);
+    await page.goto('http://app.test/index.html' + (PRACTICE ? '?practice' : '')); try { await page.waitForFunction(() => typeof STATE !== 'undefined' && STATE && STATE.events && typeof ME !== 'undefined' && ME, null, { timeout: 20000 }); } catch (e) { console.log('BOOT', JSON.stringify(errors), await page.evaluate(() => [typeof STATE, typeof ME, document.body.innerText.slice(0, 300)].join(' | '))); throw e; } await page.waitForTimeout(800);
     const prof = await page.evaluate(() => grantGroups().length);
     ck(`${z.tag}: one group of roles, nothing to switch (${prof})`, prof === 1);
     await page.evaluate(() => goTo('event', 'ev_r')); await page.waitForTimeout(700);
