@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b627';
+var SERVER_BUILD = 'b628';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -10458,13 +10458,23 @@ function doHandoverCash(p, who) {
      manually"): a lead's own cash goes into Reconcile as already received. */
   var self = !!p.self;
   if (self && !(who.role === 'admin' || who.role === 'coordinator' || who.eventLead)) throw new Error('Only a lead adds their own cash here.');
+  /* b628 (Gita, 27 Dec: "No more titles, just people."): cash handed to nobody by name goes to whoever is in charge of the
+     cash there, else of reconciling it, so it never waits on "the Event Lead". */
+  var toId = self ? _meEmail : String(p.toId || '').toLowerCase().slice(0, 120), toName = self ? _cashBy : String(p.toName || '').slice(0, 40);
+  if (!toId) { var hw = handWho_(loc); if (hw) { toId = hw.email.slice(0, 120); toName = String(hw.name || '').slice(0, 40); } }
   // Allowed after the event closes, like settling a debt: the cash still has to change hands.
   dbInsert_('_handovers', { id: id, ts: new Date(), location: loc, fromId: _meEmail, fromName: _cashBy,
-    toId: self ? _meEmail : String(p.toId || '').toLowerCase().slice(0, 120), toName: self ? _cashBy : String(p.toName || '').slice(0, 40),
+    toId: toId, toName: toName,
     amounts: JSON.stringify(amounts), status: self ? 'received' : 'waiting', answeredAt: self ? new Date() : '', answeredBy: self ? _cashBy : '',
     expected: expected ? JSON.stringify(expected) : '', flag: flag, sortedBy: '', sortedAt: '' });
   markDirty_(loc);
   return id;
+}
+/* b628: whoever is in charge of the cash at a place, else of reconciling it; never the one handing it over. */
+function handWho_(loc) {
+  var parts = ['cash', ''];
+  for (var i = 0; i < parts.length; i++) { var o = reconOwnerOf_(loc, parts[i]); if (o && o.email && o.email !== _meEmail) return o; }
+  return null;
 }
 function doHandoverAnswer(p, who) {
   var id = String(p.id || '');
@@ -10473,7 +10483,8 @@ function doHandoverAnswer(p, who) {
   if (h.status !== 'waiting') return h.status;                     // already answered (a resend)
   var mine = _meEmail && h.toId === _meEmail;
   // b568: an Event Lead there, also when a wider role is the one at work.
-  var anyLead = !h.toId && ((_meGrant === 'EL' && whoCovers_(who, h.location)) || _meElEvents.indexOf(h.location) >= 0);
+  var anyLead = !h.toId && ((_meGrant === 'EL' && whoCovers_(who, h.location)) || _meElEvents.indexOf(h.location) >= 0
+    || ['cash', ''].some(function (pt) { var o = reconOwnerOf_(h.location, pt); return !!(o && _meEmail && o.email === _meEmail); }));   // b628
   if (!(who.role === 'admin' || mine || anyLead)) throw new Error('Only the person it was handed to can confirm it.');
   if (_meEmail && h.fromId === _meEmail && who.role !== 'admin') throw new Error('You cannot confirm your own handover.');
   var status = p.accept === false || String(p.accept) === 'false' ? 'declined' : 'received';
@@ -15474,6 +15485,7 @@ function buildNotesAll_() {
    notes it built. When that build reaches the practice server (on merge), those notes move to Built by themselves, once:
    one row each, and only a note still under To Build (one put back by hand stays put; a build is done only once). */
 var BUILT_BY_CLAUDE_ = {
+  b628: ['bnmy5g7h47doph', 'bnmy5g6f4ld5d9'],   // live: Leave training goes back to Practice; cash is handed to a person, never "the Event Lead"
   b625: ['bnmy4htr8ctw55'],   // practice: roles at places apart work together, no Working as
   b621: ['bnmy58kjqsjwhy', 'bnmy4dlmv0gjbd', 'bnmy5ah22a6mrl', 'bnmy5ae2rdcmrn', 'bnmy4ie2lob0fk', 'bnmy4i656480y6', 'bnmy4i05qssatm', 'bnmy4e5qd3bmhs', 'bnmy4dzr9ig8cn'],   // live: Delhi's Reconciled line, Leave training back where you were; practice: Hand Cash Over in My cash, Reconcile Settings, exhibition books (already b587), delivered pre-orders mine, Seller filter, indented drop-downs, QRs for in-house accounts. Roles at places apart (bnmy4htr8ctw55) is its own PR next.
   b605: ['bnmy4bo4myg9xk', 'bnmy46gc8wekof', 'bnmy46fewd7unu', 'bnmy46933cge4x', 'bnmy49uco1n8jd'],   // live: Reconcile as Transfer for the inventory team, Rasika, cash given before closing, admins set Event Leads; practice: Edit reconciliation (instead of the Redo button asked first)
