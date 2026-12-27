@@ -404,6 +404,8 @@ tr.cbr-sub td{color:var(--muted)}
 .cl-checks{display:flex;flex-direction:column;gap:7px;margin:4px 0 8px}
 .cl-check{display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.45;cursor:pointer}
 .cl-check input{margin-top:2px;flex:none}
+/* b624 (Gita, 27 Dec: "Fix those two things"): Change we owe on one line on a phone, as on a computer; it stuck out at 320. */
+@media (max-width:600px){ .chgrow{display:flex;gap:8px;align-items:center} .chgrow input{flex:1 1 auto;min-width:0;width:auto} .chgrow select{flex:0 0 auto;width:auto} }
 .cl-checkleft{font-size:12px;font-weight:700;color:var(--clay);margin-bottom:6px}
 .cl-checkleft.ok{color:var(--green)}
 .cl-sum{margin:10px 0 4px;font-size:12.5px;color:var(--muted)}
@@ -3781,7 +3783,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b621</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b624</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -4780,7 +4782,7 @@ function fromUSD(usd,cur){
   usd=Number(usd)||0; if(!usd) return 0;
   cur=String(cur||'').toUpperCase();
   if(cur==='USD') return usd;
-  const r=STATE.rates||{};
+  const r=(STATE||{}).rates||{};
   const per=(r.perUsd&&Number(r.perUsd[cur])) ||
             (cur==='PLN'?Number(r.plnPerUsd):cur==='EUR'?Number(r.eurPerUsd):0);
   return per>0 ? usd*per : 0;
@@ -4887,7 +4889,7 @@ function toUSD(amt,cur){
   amt=Number(amt)||0; if(!amt) return 0;
   cur=String(cur||'').toUpperCase();
   if(cur==='USD') return amt;
-  const r=STATE.rates||{};
+  const r=(STATE||{}).rates||{};
   const per=(r.perUsd&&Number(r.perUsd[cur])) ||
             (cur==='PLN'?Number(r.plnPerUsd):cur==='EUR'?Number(r.eurPerUsd):0);
   return per>0 ? amt/per : 0;
@@ -6258,7 +6260,8 @@ function showNoAccess(me){
     </div>`;
   document.body.appendChild(box);
   // Finance people have Finance as their app meanwhile (b239): they start there.
-  if(FIN_ON && financeMe(me) && !FINP.on){ const fh = finParseHash(); setTimeout(()=>finGo(fh ? fh.sec : 'overview', fh ? fh.scope : '', {fromHistory:!!fh}), 0); }
+  if(FIN_ON && financeMe(me) && !FINP.on){ const fh = finParseHash(); // b624: their page shows once Finance is drawn; it stayed blank for the full 4-second safety.
+    setTimeout(()=>Promise.resolve(finGo(fh ? fh.sec : 'overview', fh ? fh.scope : '', {fromHistory:!!fh})).catch(()=>{}).finally(()=>document.documentElement.classList.remove('app-boot')), 0); }
   $('#naOut').addEventListener('click', async ()=>{ try{ await post({action:'signOut'}); }catch(e){} SESSION.clear(); ACTING.set(''); location.reload(); });
 }
 
@@ -11716,7 +11719,7 @@ function snFabPlace(){
 
 // A small footnote showing which USD conversion rates are in effect.
 function rateNote(){
-  const r=STATE.rates||{};
+  const r=(STATE||{}).rates||{};
   const pln=r.plnPerUsd?Number(r.plnPerUsd).toFixed(2):'—';
   const eur=r.eurPerUsd?Number(r.eurPerUsd).toFixed(2):'—';
   if(r.frozen) return `Rates fixed when the season closed · $1 = ${pln} zł / ${eur} €`;
@@ -12071,7 +12074,7 @@ function promCurModal(){
   $('#pcSave').addEventListener('click', ()=>{ const v = $('#pcSel').value; closeModal(); setPromCur(v); toast(v ? 'Totals now in '+(CUR_LABEL[v]||v)+' on your screen' : 'Totals back to the first currency'); });
 }
 /* b604 (Gita, 26 Dec 2026, practice first): "have the app show how many books were sold at that location the previous
-   year". Typed in New event or Edit Location; shown at the event only, on its Big Books card and in the WhatsApp report. */
+   year". Filled in by Claude, corrected in Edit Location; shown at the event only, on its Big Books card, and by a tick box in Advanced › WhatsApp Reports (b622). */
 /* b610 (Gita, 26 Dec, 6:18 PM IST): "All sellers at all levels should be able to see this", "Make this live". */
 const LASTYEAR_ON = true;
 function lastYearHere(){
@@ -12079,7 +12082,8 @@ function lastYearHere(){
   const e = (STATE.events||[]).find(x=>x.eventId===CUR_LOC);
   return e && e.lastYear!==undefined ? e.lastYear : undefined;
 }
-/* The box to type it, the same in New event, Edit event and Edit Location. */
+/* The box to correct it, in Edit event and Edit Location. Not in New event (b622, Gita, 27 Dec: "Because last year's numbers
+   are filled in by claude, we don't need the field that says, 'Last year' when we make a new event"). */
 const lastYearWas = ev => ev && ev.lastYear!==undefined ? String(ev.lastYear) : '';
 const lastYearHTML = ev => LASTYEAR_ON ? `<div class="field"><label>Big Books sold last year</label><input id="evLast" type="text" inputmode="numeric" maxlength="6" value="${esc(lastYearWas(ev))}"></div>` : '';
 /* Puts what was typed into meta, only if it changed; false when it is not a whole number. */
@@ -14022,7 +14026,7 @@ function passesLogFilter(x){
     const types = salePayTypes(x);
     if(![...F.pay].some(t=>types.has(t))) return false;
   }
-  if(F.seller.size && sellerSortOk() && !F.seller.has(saleSeller(x))) return false;
+  if(F.seller && F.seller.size && sellerSortOk() && !F.seller.has(saleSeller(x))) return false;
   return true;
 }
 /* The filters only last while you stay on the page you set them on (b212).
@@ -16489,7 +16493,7 @@ function saleModal(opts){
         </div>
       </div>
       <div class="field" id="chgField"><label>CHANGE <b>WE</b> OWE <span class="muted-note">(optional)</span></label>
-        <div class="mixrow">
+        <div class="mixrow chgrow">
           <input id="chgamt" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0">
           <select id="chgcur">${curOptions()}</select>
         </div></div>
@@ -16950,7 +16954,7 @@ function bundleModal(edit){
         </div>
       </div>
       <div class="field" id="chgField"><label>CHANGE <b>WE</b> OWE <span class="muted-note">(optional)</span></label>
-        <div class="mixrow">
+        <div class="mixrow chgrow">
           <input id="chgamt" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0">
           <select id="chgcur">${curOptions()}</select>
         </div></div>
@@ -25620,6 +25624,9 @@ function subParts(rid){
   return subs.map(x=>({name:x.name, locs:eventsOfSub(rid, x.id).map(e=>e.eventId), sale:y=>inReg.has(y.location) && saleSub(y)===x.id}))
     .concat([{name:(r.name||'Region') + ', general', locs:generalLocsOf(rid), general:true, sale:y=>inReg.has(y.location) && !known.has(saleSub(y))}]);
 }
+/* b622 (Gita, 27 Dec: "make this a checkbox option in th advance dreports, rather than having it be automatically added"): a box
+   in Advanced › WhatsApp Reports only, never in a report by itself. Each event chosen, or inside a place chosen, that has a number. */
+const LY_SECTION = ['lastyear', 'BIG BOOKS SOLD LAST YEAR'];
 function buildReport(part, opts){
   // One sub-region chosen (b280): the report is that sub-region's, like the page.
   if(!SUB_IN && !(opts && opts.locs) && curSub()) return withSub(()=>buildReport(part, opts));
@@ -25708,8 +25715,6 @@ function buildReport(part, opts){
       shelf().filter(b=>catOfBook(b)===kind && !isPartnerBook(b.id)).map(counted).filter(shown)
         .concat(uncN ? [{b:{name:'Uncategorized sales' + (uncEst ? ' (estimate)' : '')}, c:{sold:uncN, pre:0, gift:0}}] : []),
       CAT_SHORT[kind]); });
-    const ly = combo ? undefined : lastYearHere();   // b604
-    if(ly!==undefined){ line('Last year', ly + ' Big Books Sold'); gap(); }
     // Then consignment, on its own.
     const con = shelf().filter(b=>isPartnerBook(b.id)).map(counted).filter(shown);
     if(con.length){
@@ -25734,6 +25739,12 @@ function buildReport(part, opts){
       });
     }
   });
+
+  if(full && combo && chosen && chosen.has(LY_SECTION[0]) && LASTYEAR_ON){
+    const evs = (STATE.events||[]).filter(e=>combo.has(e.eventId) && e.lastYear!==undefined);
+    if(evs.length) chunks[LY_SECTION[0]] = ['*' + LY_SECTION[1] + '*'].concat(evs.map(e=>e.name + ' - ' + e.lastYear),
+      evs.length > 1 ? ['Total - ' + evs.reduce((t,e)=>t + e.lastYear, 0)] : [], ['']);
+  }
 
   section('inventory', ()=>{
     // Same split as the sales report: a count per kind, then the whole shelf.
@@ -25971,7 +25982,7 @@ function buildReport(part, opts){
 
   if(full){
     L.length = 0;
-    REPORT_SECTIONS.forEach(([k])=>{ if(chunks[k]) L.push(...chunks[k]); });
+    REPORT_SECTIONS.flatMap(([k])=>k==='books' ? [k, LY_SECTION[0]] : [k]).forEach(k=>{ if(chunks[k]) L.push(...chunks[k]); });
   }
   if(full && L.length){
     // Just the place and "Totals" — e.g. "London Totals".
@@ -26144,6 +26155,7 @@ async function waReportsModal(){
   if(!document.querySelector('#overlay.show')) return;     // closed while it opened
   const items = waPlaces(states), byV = v => items.find(x=>x.v===v);
   const offered = REPORT_SECTIONS.filter(([k])=>!(k==='cash' && hideMoney()));
+  if(LASTYEAR_ON) offered.splice(1, 0, LY_SECTION);   // b622: under Sales by title
   // Where you are in the app.
   const S = STATE.activeSeason + '|';
   const here = S + (isHQ() ? 'season' : CUR_LEVEL==='event' ? 'e:'+CUR_LOC : CUR_REGION ? (curSub() ? 's:'+CUR_REGION+':'+curSub() : 'r:'+CUR_REGION) : 'season');
@@ -27878,7 +27890,7 @@ function donationModal(edit){
         <div class="field"><label>Phone (optional)</label><input id="cphone" type="tel" autocomplete="off" placeholder="+48 123 456 789 (include the +)"></div>
       </div>
       ${edit && Number(edit.changeamt)>0 ? `<div class="field"><label>CHANGE <b>WE</b> OWE <span class="muted-note">(optional)</span></label>
-        <div class="mixrow">
+        <div class="mixrow chgrow">
           <input id="chgamt" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0">
           <select id="chgcur">${curOptions()}</select>
         </div></div>` : ''}<!-- b410 (Gita): "Donation button does not need a change owed field"; an older donation that has some keeps it, so it can be cleared. -->
@@ -29788,7 +29800,7 @@ function eventModal(edit, after){
     <div class="m-body">
       <div class="field"><label>Event name</label><input id="evname" type="text" placeholder="e.g. Gurudeva's Welcome" value="${edit?esc(locName(edit)):''}"></div>
       ${placeMetaHTML('events')}
-      ${edit ? lastYearHTML(lyEv) : ''}${'' /* b621 (Gita, 27 Dec 9:19 AM IST: "Because last year's numbers are filled in by claude, we don't need the field that says, 'Last year' when we make a new event."): New event has no box; Edit keeps it, and the list still fills it in by name. */}
+      ${edit ? lastYearHTML(lyEv) : ''}
       ${subRegionsOf(CUR_REGION).length ? `<div class="field"><label>Sub-region</label><select id="evsub">
         <option value="">${esc((currentRegion()||{}).name||'The region')}, general</option>
         ${subRegionsOf(CUR_REGION).map(x=>`<option value="${esc(x.id)}" ${(edit ? subOfEvent(edit) : curSub())===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}
@@ -29831,7 +29843,7 @@ function eventModal(edit, after){
     commit({action:'createEvent',eventId,name,regionId:CUR_REGION},
       st=>{ (st.events=st.events||[]).push({eventId,name,regionId:CUR_REGION,closedAt:'',
               createdAt:new Date().toISOString()}); },
-      'Event created', {onDone:async ()=>{ await placeMetaSave('events', eventId, meta); if(meta.lastYear!==undefined) pull(); }});
+      'Event created', {onDone:()=>placeMetaSave('events', eventId, meta)});
     saveSub(eventId);
     goTo('event', eventId);                 // straight to the new event
     if(after) setTimeout(()=>after(eventId), 0);
@@ -41653,7 +41665,7 @@ document.addEventListener('click',e=>{
   /* b589: the copy kept on the device is drawn underneath, but the page shows once the server has answered, so last
      visit's figures never show and then change. With no internet the copy shows when the server fails to answer (or
      after the 4-second safety). */
-  pull().catch(err=>{ setStatus('bad','Offline — '+err.message.slice(0,40)); if(!BASE) toast(err.message,true); }).finally(shown);
+  pull().catch(err=>{ setStatus('bad','Offline — '+err.message.slice(0,40)); if(!BASE && !/none of your roles can be used/.test(err.message)) toast(err.message,true); }).finally(shown);   // b624: that one has a page of its own (showNoAccess), and Finance opens
 
   /* The regular check. While the live line is open (Phase 4) it is only a
      once-a-minute safety net; changes arrive the moment they are saved. */

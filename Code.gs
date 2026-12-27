@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b621';
+var SERVER_BUILD = 'b624';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -2451,8 +2451,33 @@ function eventCashNotGiven_(id) {
 }
 function eventCashNotGivenText_(id) {
   var o = eventCashNotGiven_(id), ks = Object.keys(o);
-  return ks.length ? ks.map(function (c) { return c + ' ' + o[c]; }).join(', ') : '';
+  var t = ks.length ? ks.map(function (c) { return c + ' ' + o[c]; }).join(', ') : '';
+  var g = GPAY_CLOSE_ON_ ? eventGpayNotGivenText_(id) : '';
+  return t && g ? t + '; ' + g : t || g;
 }
+/* b623 (Gita, 27 Dec 9:23 AM IST: "Also event shouldn't close until out-of-house GPAys are transferred to Rasika"): practice.
+   Money counted in Reconcile into an account that is not in-house (🏦 Payment Accounts) must have been transferred: marked
+   Received, or Already transferred. Accounts not set either way are left out. */
+var GPAY_CLOSE_ON_ = false;
+function setGpayClose_(v) { GPAY_CLOSE_ON_ = !!v; }
+function eventGpayNotGiven_(id) {
+  id = String(id || ''); var acct = payAcct_(), last = {}, out = [];
+  reconAll_().forEach(function (r) {
+    if (r.location !== id || r.kind !== 'pay' || String(r.ptype) === 'Cash') return;
+    var a = acct[String(r.ptype || '').toLowerCase()]; if (!a || a.inhouse) return;
+    var k = String(r.ptype) + '|' + String(r.cur || ''), t = new Date(r.ts).getTime() || 0;
+    if (!last[k] || t >= last[k].t) last[k] = { t: t, r: r };
+  });
+  var tx = dbHas_('_paytx') ? payTxAll_() : [];
+  Object.keys(last).forEach(function (k) {
+    var r = last[k].r, done = tx.filter(function (x) { return x.location === id && x.status === 'received' && String(x.fromType).toLowerCase() === String(r.ptype).toLowerCase() && String(x.cur) === String(r.cur); })
+      .reduce(function (s2, x) { return s2 + (Number(x.amt) || 0); }, 0);
+    var left = round2_((Number(r.counted) || 0) - done);
+    if (left > 0.005) out.push(String(r.ptype) + ' ' + String(r.cur || '') + ' ' + left);
+  });
+  return out;
+}
+function eventGpayNotGivenText_(id) { var o = eventGpayNotGiven_(id); return o.length ? 'not yet transferred in-house: ' + o.join(', ') : ''; }
 function doCloseLocation(p) {
   var kind = String(p.kind || 'event');
   var id = String(p.id || '');
@@ -2461,7 +2486,13 @@ function doCloseLocation(p) {
   if (!locs.length) throw new Error('Nothing to close.');
   if (kind === 'event') {   // b605: not closed until its cash is given to Rasika
     var ng = eventCashNotGivenText_(id);
-    if (ng) throw new Error('This event\'s cash has not been given to Rasika yet (' + ng + '). In Track Cash, move it to Rasika first.');
+    if (ng) {
+      var ngo = eventCashNotGiven_(id), ngc = Object.keys(ngo), ngg = GPAY_CLOSE_ON_ ? eventGpayNotGiven_(id) : [];
+      var why = [];
+      if (ngc.length) why.push('its cash has not been given to Rasika yet (' + ngc.map(function (c) { return c + ' ' + ngo[c]; }).join(', ') + '). In Track Cash, move it to Rasika');
+      if (ngg.length) why.push('money in accounts that are not in-house has not been transferred yet (' + ngg.join(', ') + '). In Reconcile, use Ask to transfer, or Already transferred');
+      throw new Error('This event can\'t close yet: ' + why.join('; and ') + '.');
+    }
   }
   propDel_(CLOSE_DRAFT_PREFIX + kind + ':' + id);   // done with it
 
