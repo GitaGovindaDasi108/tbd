@@ -613,7 +613,7 @@ html.nav-jump main{opacity:0;transition:none}
 /* on a phone: title, number sold, then the pre-orders on a line of their own (b291, Gita) */
 .tcard .value-lbl{font-family:'Inter',sans-serif;font-size:12px;font-weight:700;
   letter-spacing:.4px;text-transform:uppercase;color:var(--muted);margin-left:7px}
-.tcard .tm-kind{display:block} .tcard .tm-kind + .tm-kind{margin-top:3px}   /* b635 */
+.tcard .value.tm-kinds{display:flex;flex-wrap:wrap;align-items:flex-start;gap:3px 22px} .tcard .tm-kind{display:block}   /* b635; b637 (Gita): side by side when there is space */
 .sc-none{font-size:10.5px;color:var(--muted)}
 .stat-card .wo-chips{margin-top:6px}
 /* Every book card in four parts (b264): name | number, small print | bottom two | full width. */
@@ -3801,7 +3801,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b636</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b637</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -14946,14 +14946,15 @@ function myCashTileHTML(){
 }
 /* b635 (Gita, 27 Dec: "Team sales - should show different books as different counts (i.e. 50 adventures, 10 big books, etc.).
    In the order that they always are."): everyone's books by section, in section order. As on a lead's cards, Big Books and
-   Adventures always show, any other section only when it has sales. */
+   Adventures always show, any other section only when it has sales. b637 (Gita: "This is confusing, have it say, 'Big Books
+   Last Year'"). */
 function teamKindsHTML(list){
   const ly = lastYearHere();
   return CATS.map(k=>({k, c:bookCounts(list.filter(x=>catOf(x.bookId)===k))}))
     .filter(o=>o.k==='big' || o.k==='aotm' || o.c.sold)
     .map(o=>`<span class="tm-kind">${o.c.sold}<span class="value-lbl">${esc((secPairs(o.c.sold===1).find(p=>p[0]===o.k)||[])[1]||'')}</span>${
       o.c.pre ? `<span class="value-pre">${preNote(o.c)}</span>` : ''}${
-      o.k==='big' && ly!==undefined ? `<span class="value-pre">Last year: ${ly}</span>` : ''}</span>`).join('');
+      o.k==='big' && ly!==undefined ? `<span class="value-pre">${esc(CAT_SHORT.big)} Last Year: ${ly}</span>` : ''}</span>`).join('');
 }
 /* The top tiles for a Seller: their own books and their own cash (b427, practice: and the whole event's books sold). */
 function sellerTilesHTML(){
@@ -14966,7 +14967,7 @@ function sellerTilesHTML(){
     ${WHOLE_EVENT_ON ? (()=>{ /* b427 (Gita, 16 Dec, practice; live b454): the books sold here by everyone selling, beside their own. */
       const books = scopedSales().filter(x=>x.bookId && !isPartnerSale(x)), all = bookCounts(books);
       if(TEAM_KINDS_ON) return `<div class="tcard"><div class="label">${CUR_LEVEL==='event' ? 'Whole event' : 'Everyone here'}</div>
-      <div class="value">${teamKindsHTML(books)}</div>
+      <div class="value tm-kinds">${teamKindsHTML(books)}</div>
       <div class="sub">sold by everyone selling${CUR_LEVEL==='event' ? ' at this event' : ' here'}</div></div>`;
       return `<div class="tcard"><div class="label">${CUR_LEVEL==='event' ? 'Whole event' : 'Everyone here'}</div>
       <div class="value">${all.sold}<span class="value-lbl">sold</span>${all.pre?`<span class="value-pre">${preNote(all)}</span>`:''}${
