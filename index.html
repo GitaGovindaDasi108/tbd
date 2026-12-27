@@ -3783,7 +3783,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b624</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b625</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -5851,6 +5851,7 @@ function isSeller(){ return STATE && STATE.role==='seller'; }
    (combo). The page then works, at each place, as all the roles that cover it together: a Seller at Rome who is also
    Italy's Inventory sells and moves books at Rome, and has the books alone at Italy's warehouse. Nothing to switch.
    STATE.booksHere: '' or, for a seller who also looks after the books here, 'region' (Inventory) or 'all' (Logistics). */
+const ROLES_APART_ON = PRACTICE_NEW;   // b625: roles at places apart work together (the server joins them in practice)
 function comboLens(st){
   if(!st || !Array.isArray(st.combo) || !st.combo.length) return st;
   const at = c => c.role==='admin' ? true
@@ -5861,7 +5862,15 @@ function comboLens(st){
   st._nav = st._nav || {role:st.role, seasonLead:st.seasonLead, invLead:st.invLead, sellerEvents:st.sellerEvents, inventoryOnly:st.inventoryOnly, logistics:st.logistics};
   st._lens = CUR_LEVEL + '|' + CUR_REGION + '|' + CUR_LOC;
   st.sellAs = here.filter(c=>!c.inventory).map(c=>c.as);   // every role that sells or leads here (poDeliverOnly)
-  if(!here.length) return st;
+  if(!here.length){
+    /* b625 (practice): with roles at places apart, a place none of them covers (Italy's warehouse for a Seller at Rome who
+       is France's Inventory) offers nothing of the others: looked at, as a Seller would, with no selling or books work. */
+    if(ROLES_APART_ON && (CUR_LEVEL==='event' || CUR_LEVEL==='region') && st.combo.length > 1 && !st.combo.some(c=>c.role==='admin')){
+      st.lensRole = 'S'; st.role = 'seller'; st.seasonLead = false; st.eventLead = false; st.sellerEvents = [];
+      st.invLead = false; st.logistics = false; st.inventoryOnly = false; st.hideMoney = true; st.hideBank = true; st.booksHere = ''; st.addOk = false;
+    }
+    return st;
+  }
   const c = sell || bks[0];
   st.lensRole = c.as;
   st.role = c.role;

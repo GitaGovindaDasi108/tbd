@@ -1043,7 +1043,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     /* b619: and transfer cash in the Cash Tracker ("Finance needs access to cash tracker"). A Finance Assistant looks only. */
     const finAdd = !linkKey && !universal && (action === 'addPayType' || (CASH_PEOPLE_ON && action === 'cashPass')) && auth.grantsOf(me).some(g => g.role === 'F');
     if (!linkKey && !universal && !finAdd) {
-      acting = people.acting(places(), auth.grantsOf(me), String(p.g || ''));
+      acting = people.acting(places(), auth.grantsOf(me), String(p.g || ''), !!practice);   // b625: roles at places apart together, practice first
       if (!acting.who) {
         return reply({ ok: false, noAccess: true, me: meInfo(me),
           error: 'You are signed in, but none of your roles can be used in the app yet. ' +
@@ -1189,7 +1189,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   function meInfo(me) {
     const P = places(), mine = auth.grantsOf(me), owner = auth.isOwner(me);
     const all = auth.allGrants();
-    const together = people.groupsOf(P, mine), whole = auth.isAdmin(me);   // b568: roles that share a place work together
+    const together = people.groupsOf(P, mine, !!practice), whole = auth.isAdmin(me);   // b568: roles that share a place work together
     const grants = mine.map(g => {
       const d = people.describe(P, g);
       if (d.usable) d.group = whole ? 'all:' : together[g.id];
