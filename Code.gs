@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b646';
+var SERVER_BUILD = 'b647';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -4603,6 +4603,8 @@ function assertAllowed_(who, action, params) {
       else whoLocs_(who).forEach(function (l) { poAllowed[l] = 1; });
       if (!poAllowed[String(params.fromLoc)]) throw new Error('This link does not cover ' + locLabel_(String(params.fromLoc)) + '.');
     }
+    // b647: nor may it count the sale at an event that is not theirs.
+    if (params.soldAt && !whoCovers_(who, String(params.soldAt))) throw new Error('This link does not cover ' + locLabel_(String(params.soldAt)) + '.');
     return;
   }
   var ok = SELLER_ACTIONS[action] ||
@@ -6484,6 +6486,7 @@ function readState() {
       soldBy: String(s.soldBy || ''),
       editedBy: String(s.editedBy || ''),
       deliveredBy: String(s.deliveredBy || ''),
+      dfrom: String(s.dfrom || ''),   // b647: the shelf a delivered copy came off, so the page names it (it said the warehouse)
       changeamt: Number(s.changeamt) || 0,
       changecur: String(s.changecur || ''),
       disc: Number(s.disc) || 0,
@@ -9211,7 +9214,7 @@ function doMarkDeliveredBundle(p) {
   // Deliver each undelivered pre-order in the bundle from the chosen source.
   members.forEach(function (m) {
     if (String(m.type) === 'PREORDER' && !isDelivered_(m)) {
-      doMarkDelivered({ saleId: String(m.saleId), fromStock: !!p.fromStock, fromLoc: p.fromLoc });
+      doMarkDelivered({ saleId: String(m.saleId), fromStock: !!p.fromStock, fromLoc: p.fromLoc, soldAt: p.soldAt });
     }
   });
 }
@@ -10451,10 +10454,12 @@ function doMarkDelivered(p) {
 
     // The shelf is recorded, so a later delete puts the copy back on it.
     dbAddCols_('_sales', SALES_HEADERS);
+    var sold = poSoldHere_(o, String(p.soldAt || ''), fromStock ? src : '', { by: String(_cashBy || ''), id: String(_meEmail || ''), at: new Date() });
     dbUpdate_('_sales', firstOnly_({ saleId: saleId }),
-      { type: 'SALE', delivered: true, dsource: fromStock ? DSRC_WAREHOUSE : DSRC_OUTSIDE,
-        dfrom: fromStock ? src : '', deliveredBy: String(_cashBy || '') });
+      Object.assign({ type: 'SALE', delivered: true, dsource: fromStock ? DSRC_WAREHOUSE : DSRC_OUTSIDE,
+        dfrom: fromStock ? src : '', deliveredBy: String(_cashBy || '') }, sold));
     markDirty_(loc);
+    if (sold.location && sold.location !== loc) markDirty_(sold.location);
     if (fromStock && src && src !== loc) markDirty_(src);
     return;
   }
@@ -16397,6 +16402,54 @@ function poBaseOf_(saleId) {
   var m = /^(po[a-z0-9]{4}_[a-z0-9]+)_\d+$/.exec(String(saleId || ''));
   return m ? m[1] : '';
 }
+/* b647 (Gita, 27 Dec 2026, 9:14 PM IST: "The sale should be counted at the location where it was sold."): a spreadsheet
+   pre-order waits at its city's warehouse, but once someone delivers it at an event, the sale and its money are that
+   event's (soldAt: the event they are at; else the event whose shelf the book came off), dated when it was delivered and
+   the deliverer's own sale (My sales, My cash). It was the city's, under "Pre-order sheet", dated when it was ordered.
+   Marked handed over in the spreadsheet itself, nobody is known: it stays as it was. what: { by, id, at }. */
+function poSoldHere_(s, at, from, what) {
+  var base = poBaseOf_(s.saleId), cfg = base ? poCfgOfBase_(base) : null;
+  if (!cfg || !what.by || what.by === PO_SHEET_BY) return {};
+  var set = { ts: what.at, soldBy: what.by, soldById: String(what.id || '').toLowerCase() };
+  var place = [at, from].filter(function (l) { return poEventOpen_(l, cfg.seasonId); })[0];
+  if (place) set.location = place;
+  return set;
+}
+var PO_SHEET_BY = 'Pre-order sheet';
+function poEventOpen_(loc, seasonId) {
+  if (!loc || !objectsOf_('_events').some(function (e) { return String(e.eventId) === loc; }) || isClosedLoc_(loc)) return false;
+  return String((regionById_(regionOfAnyLoc_(loc)) || {}).seasonId || '') === String(seasonId);
+}
+/** Has a delivered copy been counted at an event (so a new city in the sheet no longer moves it)? */
+function poAtEvent_(s) { return isDelivered_(s) && !isRegionWarehouse_(String(s.location)); }
+
+/* Once (b647, Gita: "Please change this for Rohini and moving forward"): the one delivered at Rohini just before this
+   build is counted there too, dated when it was delivered. One line in the Activity Log, and ↶ takes it back. */
+var PO_ROHINI_KEY = 'poRohini647', PO_ROHINI_SALE = 'poca5f_9z1t9211uzyd_1';
+function poRohiniFix_() {
+  if (propGet_(PO_ROHINI_KEY)) return 0;
+  propSet_(PO_ROHINI_KEY, new Date().toISOString());
+  var mine = function () { return objectsOf_('_sales').filter(function (s) { return String(s.saleId) === PO_ROHINI_SALE; })[0]; };
+  var s = mine();
+  if (!s || !isDelivered_(s) || !s.dfrom || String(s.soldBy) !== PO_SHEET_BY || !dbHas_('_activity')) return 0;
+  var act = objectsOf_('_activity').filter(function (a) {
+    return String(a.action) === 'markDelivered' && !a.undoneAt && String(a.jrn || '').indexOf(PO_ROHINI_SALE) >= 0; }).pop();
+  if (!act) return 0;
+  var before = jrnPlain_(s), was = String(s.location);
+  var set = poSoldHere_(s, '', String(s.dfrom), { by: String(s.deliveredBy || act.who || ''), id: whoKeyMail_(act.whoKey), at: new Date(act.ts) });
+  if (!set.location) return 0;
+  dbUpdate_('_sales', firstOnly_({ saleId: PO_ROHINI_SALE }), set);
+  sheetMemoClear_();
+  dbInsert_('_activity', { id: 'A' + PO_ROHINI_KEY, ts: new Date(), season: String(act.season || ''), who: set.soldBy, action: 'markDelivered',
+    text: 'Counted a delivered pre-order at ' + locLabel_(set.location) + ', where it was sold, instead of ' + locLabel_(was) + ': ' +
+      bookName_(String(s.bookId)) + (s.name ? ' for ' + s.name : ''),
+    locs: set.location + ',' + was, regions: String(act.regions || ''), moves: '', undo: JSON.stringify({ type: 'jrn' }), undoneAt: '', undoneBy: '',
+    parts: '', undoneParts: '', jrn: JSON.stringify([{ t: '_sales', k: PO_ROHINI_SALE, b: before, a: jrnPlain_(mine()) }]),
+    quiet: '', redo: '', whoKey: String(act.whoKey || '') });
+  markDirty_(set.location); markDirty_(was);
+  bumpRev_(); cacheClear_();
+  return 1;
+}
 function poCfgOfBase_(base) {
   var m = /^po([a-z0-9]{4})_/.exec(String(base || ''));
   return m ? poSheetById_(m[1]) : null;
@@ -16608,7 +16661,7 @@ function poSheetPlan_(cfg, p) {
     var place = poPlaceFor_(cfg, r.c);
     if ((changed('n') && String(o.name) !== r.n) || (changed('p') && String(o.phone) !== r.p) ||
         (changed('e') && String(o.email || '') !== r.e) || (changed('r') && String(o.comments || '') !== r.r)) d.push('fields');
-    if (changed('c') && legs.some(function (x) { return String(x.location) !== place.loc; })) d.push('move');
+    if (changed('c') && legs.some(function (x) { return String(x.location) !== place.loc && !poAtEvent_(x); })) d.push('move');
     if (changed('q') && legs.length !== r.q) d.push('qty');
     var appPaid = legs.every(function (x) { return !pendingFlag_(x); });
     var appHanded = legs.every(isDelivered_);
@@ -16676,11 +16729,15 @@ function poDeliver_(s) {
   var has = wh && getQty_(loadInvMap_(), wh, String(s.bookId)) > 0;
   doMarkDelivered({ saleId: String(s.saleId), fromStock: !!has, fromLoc: has ? wh : '' });
 }
-function poUndeliver_(s) {
+function poUndeliver_(s, cfg, r) {
   if (!isDelivered_(s) || String(s.type) !== 'SALE') return;
   var src = String(s.dsource) === DSRC_WAREHOUSE ? deliveredFrom_(s) : '';
   if (src) { var map = loadInvMap_(); addQty_(map, src, String(s.bookId), 1); saveInvMap_(map); markDirty_(src); }
-  dbUpdate_('_sales', firstOnly_({ saleId: String(s.saleId) }), { type: 'PREORDER', delivered: false, dsource: '', dfrom: '', deliveredBy: '' });
+  // b647: waiting again, so back at its city, dated when it was ordered.
+  var home = { location: poPlaceFor_(cfg, r.c).loc, soldBy: PO_SHEET_BY, soldById: '' };
+  if (r.ts && !isNaN(new Date(r.ts))) home.ts = new Date(r.ts);
+  markDirty_(String(s.location)); markDirty_(home.location);
+  dbUpdate_('_sales', firstOnly_({ saleId: String(s.saleId) }), Object.assign({ type: 'PREORDER', delivered: false, dsource: '', dfrom: '', deliveredBy: '' }, home));
 }
 function poLegs_(base) {
   return objectsOf_('_sales').filter(function (s) { return poBaseOf_(s.saleId) === base; })
@@ -16691,7 +16748,7 @@ function poAddLegs_(cfg, base, r, n, bundle) {
   var taken = {}; objectsOf_('_sales').forEach(function (s) { taken[String(s.saleId)] = 1; });
   offerTitleInRegion_(place.loc, cfg.bookId);
   for (var i = 0; i < n; i++) {
-    appendSale_({ saleId: poNextId_(base, taken), soldBy: 'Pre-order sheet', location: place.loc, type: 'PREORDER',
+    appendSale_({ saleId: poNextId_(base, taken), soldBy: PO_SHEET_BY, location: place.loc, type: 'PREORDER',
       bookId: cfg.bookId, qty: 1, legs: [{ type: r.y ? (r.t || PO_PAID_TYPE) : PENDING_TYPE_, cur: price.cur, amt: price.amt }],
       pending: !r.y, name: r.n, phone: r.p, email: r.e, comments: r.r, ts: r.ts && !isNaN(new Date(r.ts)) ? r.ts : '',
       bundle: bundle });
@@ -16739,7 +16796,7 @@ function doPoSheetSync(p) {
     if (w.move) {
       var place = poPlaceFor_(cfg, r.c);
       legs.forEach(function (s) { markDirty_(String(s.location)); });
-      dbUpdate_('_sales', function (o) { return poBaseOf_(o.saleId) === op.base; }, { location: place.loc });
+      dbUpdate_('_sales', function (o) { return poBaseOf_(o.saleId) === op.base && !poAtEvent_(o); }, { location: place.loc });
       offerTitleInRegion_(place.loc, cfg.bookId);
       markDirty_(place.loc);
     }
@@ -16753,7 +16810,7 @@ function doPoSheetSync(p) {
     if (w.unpaid) dbUpdate_('_sales', function (o) { return poBaseOf_(o.saleId) === op.base; },
       { pending: true, paid: false, p1type: PENDING_TYPE_, dueamt: 0, duecur: '' });
     if (w.deliver) poLegs_(op.base).forEach(function (s) { if (!isDelivered_(s)) poDeliver_(s); });
-    if (w.undeliver) poLegs_(op.base).forEach(poUndeliver_);
+    if (w.undeliver) poLegs_(op.base).forEach(function (s) { poUndeliver_(s, cfg, r); });
     seen[r.hash] = poSeenVals_(r, op.base); n.chg++;
   });
   if (JSON.stringify(seen) !== seenWas) propSet_('poSeen:' + cfg.id, JSON.stringify(seen));
@@ -16813,11 +16870,14 @@ function poSheetList_(seasonId) {
   cfgs.forEach(function (cfg) {
     var g = poGroups_(cfg.id);
     Object.keys(g).forEach(function (base) {
-      var legs = g[base], o = legs[0], amt = 0, cur = '';
+      // b647: a copy counted at the event that sold it leaves the others at their city; `at` says where it is.
+      var legs = g[base], o = legs.filter(function (s) { return !poAtEvent_(s); })[0] || legs[0], amt = 0, cur = '', at = {};
+      legs.forEach(function (s) { if (poAtEvent_(s)) at[String(s.saleId)] = String(s.location); });
+      var wh = homeWarehouse_(String(o.location)) || String(o.location);
       legs.forEach(function (s) { eachLeg_(s, function (l) { amt += Number(l.amt) || 0; cur = cur || String(l.cur || ''); }); });
       items.push({ id: base, sheet: cfg.id, ids: legs.map(function (s) { return String(s.saleId); }),
         bundle: String(o.bundle || ''), name: String(o.name || ''), phone: phoneRead_(o.phone), email: String(o.email || ''),
-        comments: String(o.comments || ''), loc: String(o.location), city: names[String(o.location)] || PO_UNKNOWN,
+        comments: String(o.comments || ''), loc: wh, city: names[wh] || PO_UNKNOWN, at: at,
         bookId: String(o.bookId || ''), qty: legs.length,
         paid: legs.filter(function (s) { return !pendingFlag_(s); }).length,
         handed: legs.filter(isDelivered_).length,
