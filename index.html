@@ -3783,7 +3783,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b627</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b628</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -4136,7 +4136,7 @@ function devTrainingSwitch(on){
   if(typeof outboxLoad==='function' && outboxLoad().length){ toast('Some saves are still being sent. Try again in a moment.', true); return; }
   try{ localStorage.removeItem(CACHE_KEY); sessionStorage.removeItem('tbs_trainee_reload'); }catch(e){}
   try{ if(on) sessionStorage.setItem('tbs_train_from', 'practice'); else sessionStorage.removeItem('tbs_train_from'); }catch(e){}   // b621
-  const q = new URLSearchParams(location.search); q.delete('training'); if(on) q.set('training', '');
+  const q = new URLSearchParams(location.search); q.delete('training'); q.delete('from'); if(on) q.set('training', '');
   const qs = q.toString().replace(/practice=1?(&|$)/, 'practice$1').replace(/&$/, '');
   location.href = location.pathname + (qs ? '?' + qs : '') + location.hash;
 }
@@ -4434,9 +4434,12 @@ function practiceLink(on){
   const q = new URLSearchParams(location.search);
   /* b621 (Gita, live Build Note: "Leave training should take App developer back to wherever they were before training. (If in
      practice, then back to practice. If in live, then back to live.)"): Training opened from Practice leaves to Practice. */
-  if(!on && DEV_TRAINING){ let from = ''; try{ from = sessionStorage.getItem('tbs_train_from') || ''; }catch(e){}
-    q.delete('training');
-    if(from==='practice'){ const qs = q.toString().replace(/practice=1?(&|$)/, 'practice$1').replace(/&$/, '');
+  /* b628 (Gita, live Build Note 27 Dec 11:39 AM IST: "When I leave training it doesn't take me back to where I was before.
+     SHould usually take me back to practice..."): the tab can lose what it remembered (a phone closing the app, a new tab),
+     so Practice is where Training leaves to, unless its address says it was opened from the live app (from=live). */
+  if(!on && DEV_TRAINING){ const from = q.get('from') || '';
+    q.delete('training'); q.delete('from');
+    if(from!=='live'){ const qs = q.toString().replace(/practice=1?(&|$)/, 'practice$1').replace(/&$/, '');
       return location.pathname + (qs ? '?' + qs : '') + location.hash; } }
   if(on) q.set('practice', '1'); else q.delete('practice');
   const qs = q.toString().replace(/practice=1/, 'practice');
@@ -11543,7 +11546,7 @@ function renderSideNav(fams){
     const here = n => `<button class="btn" data-act="spacehere" data-sp="${n}">${n}</button>`;
     byKey.practice = !PRACTICE ? `<a class="btn" href="${esc(practiceLink(true))}" target="_blank" rel="noopener">🧪 Practice</a>`
       : DEV_TRAINING ? `<button class="btn" data-act="dev-practice">🧪 Practice</button>` : here('Practice');
-    if(PRACTICE || TRAIN_LINK_LIVE) byKey.training = !PRACTICE ? `<a class="btn" href="${esc(practiceLink(true) + '&training')}" target="_blank" rel="noopener">🎓 Training</a>`
+    if(PRACTICE || TRAIN_LINK_LIVE) byKey.training = !PRACTICE ? `<a class="btn" href="${esc(practiceLink(true) + '&training&from=live')}" target="_blank" rel="noopener">🎓 Training</a>`
       : DEV_TRAINING ? here('Training') : `<button class="btn" data-act="dev-training">🎓 Training</button>`;
   }
   if(ctAdminOn() && !byKey.contacts) byKey.contacts = `<button class="btn" data-act="ctadmin">📇 Saved Contacts</button>`;   // b510
@@ -14714,7 +14717,24 @@ function myLeads(){
   // b568: with several roles, those of whichever role sells at this place.
   const all = STATE && STATE.combo ? myGroup().filter(g=>g.placeId===CUR_LOC || g.role==='RS').flatMap(g=>g.leads||[]).filter((l,i,a)=>a.findIndex(x=>x.email===l.email && (x.eventId||CUR_LOC)===(l.eventId||CUR_LOC))===i)
     : ((actingGrant()||{}).leads)||[];
-  return all.some(l=>l.eventId) ? all.filter(l=>!l.eventId || l.eventId===CUR_LOC) : all;
+  const out = all.some(l=>l.eventId) ? all.filter(l=>!l.eventId || l.eventId===CUR_LOC) : all;
+  if(out.length) return out;
+  const w = handWho(CUR_LOC); return w ? [{email:w.email, name:w.name}] : [];   // b628: a person, never "the Event Lead"
+}
+/* b628 (Gita, live Build Note 27 Dec 11:39 AM IST: "Why does nistha still say "to event lead" all permissions at all levels
+   should show the personal feature. No more titles, just people."): cash handed to nobody by name goes to whoever is in
+   charge of the cash there (Menu › Reconcile Settings), else whoever is in charge of reconciling it. Never to me. */
+function handWho(loc){
+  const me = String((ME && ME.email) || '').toLowerCase();
+  for(const part of ['cash', '']){ const o = loc && typeof reconOwner==='function' ? reconOwner(loc, part) : null;
+    if(o && o.name && String(o.email||'').toLowerCase()!==me) return o; }
+  return null;
+}
+/* The person a handover is waiting on or went to: its own name, else (an old one that named nobody) who has it now. */
+function handToName(h){
+  if(h.toName) return h.toName;
+  for(const part of ['cash', '']){ const o = typeof reconOwner==='function' ? reconOwner(h.location, part) : null; if(o && o.name) return o.name; }
+  return 'no one named yet';
 }
 function myName(){ return ME ? ME.name : whoAmI(); }
 /* A sale is mine: by sign-in where it was signed in, else by the name on a link. */
@@ -14868,7 +14888,7 @@ function myCashTileHTML(){
   const withMe = moneyLine(cash.withMe);
   return `<div class="tcard usd tc-mine"><div class="label">My cash</div>
       <div class="value my-cash">${withMe ? esc(Object.keys(cash.withMe).filter(c=>Math.abs(cash.withMe[c]) > 0.004).sort().map(c=>cashTrim(cash.withMe[c],c)).join(' · ') || withMe) : '—'}</div>
-      <div class="sub">${cash.waiting.length ? cash.waiting.map(h=>`${esc(moneyLine(h.amounts))} waiting for ${esc(h.toName||'the Event Lead')} to confirm`).join('<br>') : 'cash you collected and still hold'}
+      <div class="sub">${cash.waiting.length ? cash.waiting.map(h=>`${esc(moneyLine(h.amounts))} waiting for ${esc(handToName(h))} to confirm`).join('<br>') : 'cash you collected and still hold'}
         ${withMe && (plainSeller() || rh) ? `<br><button class="btn btn-sm btn-primary hand-btn" data-act="handover">Hand your cash to ${esc(to)}</button>` : ''}</div></div>`;
 }
 /* The top tiles for a Seller: their own books and their own cash (b427, practice: and the whole event's books sold). */
@@ -14905,15 +14925,17 @@ function handoverModal(){
     ${mHead('Hand over your cash')}
     <div class="m-body">
       ${leads.length>1 ? `<div class="field"><label>To</label>${comboHTML('hoToC', leads[0].name, 'Search leads')}</div>`
-        : `<div class="hint">To <b>${esc(leads.length ? leads[0].name : 'the Event Lead')}</b>, at ${esc(locName(loc))}.</div>`}
-      ${HAND_TYPE_ON ? `<div class="hint">Count your cash and type how much you are handing over.</div>` : ''}
+        : leads.length ? `<div class="hint">To <b>${esc(leads[0].name)}</b>, at ${esc(locName(loc))}.</div>`
+        : `<div class="hint">Nobody is named yet to take the cash at ${esc(locName(loc))}. An admin can choose them in Menu › Reconcile Settings.</div>`}
+      ${!leads.length ? '' : `${HAND_TYPE_ON ? `<div class="hint">Count your cash and type how much you are handing over.</div>` : ''}
       ${curs.map(c=>`<div class="field"><label>${esc(c)}${HAND_TYPE_ON ? '' : ' — you hold ' + esc(cashFmt(cash.withMe[c], c))}</label>
         <input class="ho-amt" data-cur="${esc(c)}" type="number" step="0.01" min="0" inputmode="decimal" value="${HAND_TYPE_ON ? '' : cash.withMe[c]}"></div>`).join('')}
-      <div class="hint">They tap to confirm they received it. Until then it shows as waiting.</div>
+      <div class="hint">They tap to confirm they received it. Until then it shows as waiting.</div>`}
       <div class="err" id="modalErr"></div>
     </div>
     <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
-      <button class="btn btn-primary" id="hoGo">Hand it over</button></div>`);
+      ${leads.length ? '<button class="btn btn-primary" id="hoGo">Hand it over</button>' : ''}</div>`);
+  if(!leads.length) return;   // b628: cash is handed to a person, never to a title
   let toEmail = leads.length ? leads[0].email : '';
   if(leads.length>1) comboBind('hoToC', leads.map(l=>({v:l.email, l:l.name})), toEmail, v=>{ toEmail = v; });
   $('#hoGo').addEventListener('click', ()=>{
@@ -14927,7 +14949,7 @@ function handoverModal(){
     const rec = { id, ts:new Date().toISOString(), location:loc, fromId: ME ? ME.email : '', fromName: myName(),
       toId: lead ? lead.email : '', toName: lead ? lead.name : '', amounts, status:'waiting', answeredAt:'', answeredBy:'',
       expected: HAND_TYPE_ON ? expected : null, flag: differs ? 'mismatch' : '' };
-    const to = rec.toName || 'the Event Lead';
+    const to = handToName(rec);
     commit(Object.assign({action:'handoverCash', id, location:loc, toId:rec.toId, toName:rec.toName, amounts}, HAND_TYPE_ON ? {expected} : {}),
       st=>{ (st.handovers = st.handovers || []).push(rec); },
       differs ? 'Handed over. It does not match the records, so it has gone to ' + ((reconOwner(loc) || {}).name || to) + ' to sort out'
@@ -14944,6 +14966,7 @@ function mayAnswer(h){
   if(h.status!=='waiting' || handoverIsMine(h)) return false;
   if(isAdmin()) return true;
   if(ME && h.toId) return h.toId===ME.email;
+  if(ME && ['cash', ''].some(p=>{ const o = reconOwner(h.location, p); return o && String(o.email||'').toLowerCase()===String(ME.email).toLowerCase(); })) return true;   // b628
   return actingRole()==='EL' || ((STATE && STATE.elEvents)||[]).includes(h.location);   // b568: also an Event Lead there under a wider role
 }
 function answerHandover(id, accept){
@@ -14962,7 +14985,7 @@ function renderHandovers(){
   panel.style.display = hs.length ? '' : 'none';
   if(!hs.length) return 0;
   $('#handList').innerHTML = hs.slice(0, 30).map(h=>`<div class="ho-row ${h.status}">
-      <div><b>${esc(h.fromName||'A seller')}</b> → ${esc(h.toName||'the Event Lead')} · ${esc(moneyLine(h.amounts))}
+      <div><b>${esc(h.fromName||'A seller')}</b> → ${esc(handToName(h))} · ${esc(moneyLine(h.amounts))}
         <div class="muted-note">${esc(locName(h.location))} · ${esc(fmtWhen(h.ts))}${h.status!=='waiting'
           ? ' · ' + (h.status==='received' ? 'received' : 'not received') + (h.answeredBy ? ' — ' + esc(h.answeredBy) : '') : ''}</div></div>
       ${mayAnswer(h) ? `<span class="adm-btns"><button class="btn btn-primary btn-sm" data-act="hoyes" data-id="${esc(h.id)}">Received</button>
@@ -15027,7 +15050,7 @@ function renderSellers(){
         <table class="sb-table"><thead><tr>${places?'<th></th>':''}<th>Received</th><th>Pending submission</th><th>Submitted</th></tr></thead>
           <tbody>${places ? g.at.filter(x=>x.p.list.length || moneyLine(x.p.received)).map(x=>cashRow(locName(x.loc), x.p)).join('') : cashRow(null, g)}</tbody></table>
         ${mineAsks.map(h=>`<div class="ho-row waiting">
-            <div><b>${esc(moneyLine(h.amounts))}</b> handed to ${esc(h.toName||'the Event Lead')}
+            <div><b>${esc(moneyLine(h.amounts))}</b> handed to ${esc(handToName(h))}
               <div class="muted-note">${esc(locName(h.location))} · ${esc(fmtWhen(h.ts))}</div></div>
             ${mayAnswer(h) ? `<span class="adm-btns"><button class="btn btn-primary btn-sm" data-act="hoyes" data-id="${esc(h.id)}">Received</button>
               <button class="btn btn-ghost btn-sm" data-act="hono" data-id="${esc(h.id)}">Not received</button></span>`
@@ -27407,8 +27430,8 @@ function ctHolders(loc, bal, done){
   const add = (key, name, mine, cur, amt, note) => { if(Math.abs(amt) < 0.005) return; const k = key + '|' + (note||'');
     const h = by[k] || (by[k] = {name:name || 'No name recorded', mine:!!mine, note:note||'', m:{}}); if(!h.mine && (mine || (!note && !/@/.test(key) && ctMyName(name)))) h.mine = true; ctAdd(h.m, cur, amt); };
   const hands = (STATE.handovers||[]).filter(h=>h && h.location===loc && (h.status==='received' || h.status==='waiting'));
-  const to = (h, c, amt) => h.status==='waiting' ? add('w:' + (h.fromId||h.fromName) + '>' + (h.toId||h.toName), (h.fromName||'A seller') + ' → ' + (h.toName||'the Event Lead'), false, c, amt, 'waiting to be confirmed')
-    : add(h.toId || 'n:' + (h.toName||'Event Lead'), h.toName || 'Event Lead', h.toId && String(h.toId).toLowerCase()===me, c, amt);
+  const to = (h, c, amt) => h.status==='waiting' ? add('w:' + (h.fromId||h.fromName) + '>' + (h.toId||h.toName), (h.fromName||'A seller') + ' → ' + handToName(h), false, c, amt, 'waiting to be confirmed')
+    : add(h.toId || 'n:' + handToName(h), handToName(h), h.toId && String(h.toId).toLowerCase()===me, c, amt);
   const P = curs.some(c=>!done[c]) ? cashPeopleAt(loc) : null, later = reconLater(loc);
   curs.forEach(c=>{
     let left = bal[c];
