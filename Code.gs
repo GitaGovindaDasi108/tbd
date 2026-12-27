@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b616';
+var SERVER_BUILD = 'b617';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1503,7 +1503,11 @@ function scopedState_(who) {
 function reconForSeller_(who, st) {
   if (who.role !== 'seller' || who.eventLead) return st;
   st.mismatches = [];
-  if (st.recon) st.recon = st.recon.filter(function (r) { return r.kind === 'owner'; });
+  // b617: a seller named for the Cash or Digital part still gets that place's money counts, to do their part.
+  var mine = {};
+  if (_meEmail) (who.eventIds || [who.eventId]).concat([who.regionId]).forEach(function (l) {
+    if (l && ['cash', 'digital'].some(function (pt) { var o = reconOwnerOf_(l, pt); return o && o.email === String(_meEmail).toLowerCase(); })) mine[l] = 1; });
+  if (st.recon) st.recon = st.recon.filter(function (r) { return r.kind === 'owner' || (mine[r.location] && r.kind === 'pay'); });
   return st;
 }
 function scopedStateFor_(who) {
