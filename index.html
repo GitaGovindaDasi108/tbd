@@ -2227,6 +2227,15 @@ html.bn17 .list-view .inv-grid > .book .bk-q2 .bk-exp{display:block;flex-basis:1
 .todo-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding-right:6px;scrollbar-width:thin;scrollbar-color:var(--line-d) transparent}
 .todo-scroll .log{overflow:visible;flex:none;padding-right:0;max-height:none}
 .tp-pending{--tc:#C0392B} .tp-pre{--tc:#2F6FB5} .tp-change{--tc:#B7841C} .tp-counts{--tc:#7A4FA0}
+.tt-ship,.tp-ship,.htd-sec.k-ship{--tc:#1F7A5C} .tt-inv,.tp-inv,.htd-sec.k-inv{--tc:#4B2E8F}
+/* b633: a sale shipped to its buyer. */
+.badge.ship{background:#E7F0FA;color:#2F6FB5;border:1px solid #B9D2EC}
+.ss-steps{display:flex;flex-direction:column;gap:3px;font-size:12.5px}
+.ss-step{display:flex;gap:6px;color:var(--muted)} .ss-step > span{min-width:0;overflow-wrap:anywhere}
+.ss-step.on{color:var(--ink)} .ss-step.on > b{color:var(--green)}
+.ss-form{display:flex;flex-direction:column;gap:12px} .ss-form > .field{margin:0} .ss-form [hidden]{display:none}
+.ss-form > .exp-rb{margin:0} .ss-ask .leg-box{margin-top:8px}
+.ss-card .sh-who{overflow-wrap:anywhere} .ss-card .sh-tag{display:inline-block;white-space:nowrap}
 .tp-counts .ho-row{border-left:4px solid var(--tc);padding-left:8px}
 /* Global Level's To Do Summary (b323, practice): one line per place, opens to the items. */
 .tt-transit{--tc:#2B8A9A}
@@ -3791,7 +3800,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b632</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b633</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -3962,6 +3971,8 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
         <div class="todo-pane tp-pre" id="prePanel" data-tab="pre"><div class="log" id="preList"></div></div>
         <div class="todo-pane tp-change" id="changePanel" data-tab="change"><div class="log" id="changeList"></div></div>
         <div class="todo-pane tp-counts" id="countPanel" data-tab="counts"><div class="log" id="countList"></div></div>
+        <div class="todo-pane tp-ship" id="shipPanel" data-tab="ship"><div class="log" id="shipList"></div></div>
+        <div class="todo-pane tp-inv" id="invPanel" data-tab="inv"><div class="log" id="invList"></div></div>
         <div class="todo-pane tp-pexp" id="pexpPanel" data-tab="pexp"><div class="log" id="pexpList"></div></div>
         </div>
       </div>
@@ -7287,6 +7298,7 @@ const NOTE_KINDS = {
   receive:['📥','Books for you to receive'], support:['🛟','Call for help'],        // b455
   inst:['📅','Installments to collect'], cashflag:['⚠️','Cash that does not match'], extrasale:['🧮','Possible logging errors'], ready:['✅','Ready for the sales team'],                   // b460
   lowcrit:['🔴','Critical low stock'], lowrev:['🟠','Review stock'],                  // b459
+  ordship:['📮','Sales to ship'],                                         // b633 (practice)
   pocity:['📍','Unmatched cities'],                                       // b574 (the owner only)
   permnew:['🔐','Permissions to set'],                                                  // b475
   autoclosed:['🔒','Closed by itself'],                                                // b499 (practice)
@@ -10161,7 +10173,7 @@ function rollupState(){
   const seasonBookOrder = (Array.isArray(hqOrder) ? hqOrder.length : String(hqOrder||'').trim())
     ? hqOrder : (STATE.seasonBookOrder || []);
   return Object.assign({}, STATE, {regions, events, holders, partners, sales, inventory,
-    shipments: ev.shipments||[], costs: ev.costs||[], currencies: all, prices:{},
+    shipments: ev.shipments||[], saleShips: ev.saleShips || STATE.saleShips || [], costs: ev.costs||[], currencies: all, prices:{},
     allCash: ev.cash ? {cash:ev.cash, handovers:ev.handovers||[], change:ev.change||[]} : null,   // b581: for My cash
     remote:[], change:[], everywhere:null, locFx, seasonBookOrder,
     /* What is hidden at Global Level is hidden in its summaries too (b306, Gita:
@@ -13298,6 +13310,8 @@ function logItemHTML(x, opts){
     ? (instPl ? '<span class="badge inst">Installments</span>' : partial?'<span class="badge part">Part paid</span>':'<span class="badge pend">Pending</span>')
     : '';
   const when=x.ts?new Date(x.ts).toLocaleString(LOCALE, {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+  // b633: shipped to its buyer. Its step says "Pending Payment" and the rest, so the plain "Pending" is not said twice.
+  const shp = ssOf(x), shpB = shp ? `<span class="badge ship">${esc(ssStage(shp).t)}</span>` : '';
 
   // Anything still owed, or a book not yet handed over, needs a second line for
   // the person's name and number. A settled sale says it all on one.
@@ -13431,6 +13445,7 @@ function logItemHTML(x, opts){
                         : esc(locName(restoreLocOf(x)||homeWarehouse(x.location))||'own stock'))]);
   }
 
+  ssDet(x).forEach(d=>det.push(d));   // b633
   // What the book cost and what it made (b320, practice, Finance only).
   bcDetail(x, isDon).forEach(d=>det.push(d));
   // A receipt for this sale (b393, practice).
@@ -13445,7 +13460,7 @@ function logItemHTML(x, opts){
     <div class="li-row">
       <span class="li-chev">▶</span>
       <span class="li-book">${(!x._bundle && !isDon && x.bookId) ? bookTitleHTML(bookById(x.bookId)) : esc(book)}</span>
-      ${badge}${cat}${pend}
+      ${badge}${cat}${shp && pending && !instPl && !partial ? '' : pend}${shpB}
       ${bits.length?`<span class="li-who">${bits.join(' · ')}</span>`:''}
       <span class="li-amt ${showOwed?'owed':''}">${showOwed
         ? owedLabel+' <span class="li-amt-sub">owed</span>'
@@ -13454,6 +13469,7 @@ function logItemHTML(x, opts){
         ${pending ? (instPl ? `<button class="btn btn-inst btn-xs" data-act="instnext" ${idAttr}>Next payment</button>` : poDeliverOnly(x) ? '' : `<button class="btn btn-primary btn-xs" data-act="markpaid" ${idAttr}>${partial?'Settle':'Paid'}</button>`) : ''}
         ${owedBack>0?`<button class="btn btn-gold btn-xs" data-act="gavechange" data-id="${esc(x.saleId)}">Gave change</button>`:''}
         ${awaiting?`<button class="btn btn-green btn-xs" data-act="deliver" ${idAttr}>Deliver</button>`:''}
+        ${shp ? ssBtn(shp, 'btn-xs') : ''}
         ${awaiting && STOCKREQ_PO_ON ?`<button class="btn btn-ghost btn-xs" data-act="poreqstock" ${idAttr}>Request Stock</button>`:''}
         ${usdBtn}
         ${!saleIsMine(x) || x._sheet ? '' : x._bundle
@@ -14254,7 +14270,7 @@ function renderBottom(){
   const change=g.filter(x=>changeOwed(x)>0).sort((a,b)=>new Date(b.ts)-new Date(a.ts));
   const row=$('#bottomRow');
   // Books on the road: shown in full, to be received from right here.
-  const road = transitHere();
+  const parcels = ssRoadHere(), road = transitHere().concat(parcels.map(r=>({ss:r})));   // b633: and the sales on their way to a buyer
   // Requests from other regions to deliver their pre-orders from here.
   const asks = remoteHere();
   $('#remotePanel').style.display = asks.length?'':'none';
@@ -14275,9 +14291,12 @@ function renderBottom(){
     const lc = logSec && logSec.parentElement; if(lc && lc.classList) lc.classList.toggle('has-transit', underLog && road.length > 0); }catch(e){}
   $('#transitPanel').style.display = road.length?'':'none';
   $('#transitPanel [data-act="transitrep"]').hidden = !TRANSIT_REP_ON;
-  if(road.length) $('#transitList').innerHTML = road.map(r=>shipCardsHTML(r.x, r.incoming)).join('');
+  if(road.length) $('#transitList').innerHTML = road.map(r=>r.ss ? ssCardHTML(r.ss) : shipCardsHTML(r.x, r.incoming)).join('');
   const hand = renderHandovers();
-  const todo = renderTodo({pending:unpaid, pre:owed, change});
+  // b633: sold and still to be shipped to the buyer, and delivered with the invoice still to send.
+  const ssAt = k => g.filter(x=>{ const r = ssOf(x); return r && ssStage(r).k===k; });
+  const todo = renderTodo({pending:unpaid, pre:owed, change, inv:SALESHIP_ON ? ssAt('del') : [],
+    ship: !SALESHIP_ON ? [] : invOnly() ? ssHere().filter(r=>!r.sentAt).map(r=>({_ss:r, ts:r.at})) : ssAt('order')});
   const poN = renderPoSheet();   // b462
   const showing = [todo, road.length && !(($('#transitPanel')||{}).dataset||{}).under, asks.length, hand, poN].filter(Boolean).length;
   row.style.display = showing?'':'none';
@@ -14298,6 +14317,8 @@ const TODO_TABS = [
   {key:'pre',     label:'Pre-Orders',          title:'PRE-ORDERS PENDING'},
   {key:'change',  label:'Change We Owe',       title:'CHANGE WE OWE'},
   {key:'counts',  label:'Counts to Look Into', title:'COUNTS TO LOOK INTO'},
+  {key:'ship',    label:'Orders to Ship',      title:'ORDERS TO SHIP'},          // b633
+  {key:'inv',     label:'Invoices to Send',    title:'INVOICES TO SEND'},        // b633
   {key:'pexp',    label:'Pending Expenses',    title:'PENDING EXPENSES'}
 ];
 let TODO = { off:{}, rep:null };
@@ -14308,7 +14329,7 @@ let TODO_LISTS = null;
 function renderTodo(lists){
   const panel = $('#todoPanel'); if(!panel) return 0;
   const counts = plainSeller() ? [] : mismatchesHere().filter(m=>m.status==='open');
-  const all = TODO_LISTS = {mine: myTodos(), pending:lists.pending, pre:lists.pre, change:lists.change, counts, pexp: SHIP_ON ? pendExps().filter(pendExpHere) : []};
+  const all = TODO_LISTS = {mine: myTodos(), pending:lists.pending, pre:lists.pre, change:lists.change, counts, ship:lists.ship||[], inv:lists.inv||[], pexp: SHIP_ON ? pendExps().filter(pendExpHere) : []};
   const live = TODO_TABS.filter(x=>all[x.key].length);
   /* Your own To Dos (b387): the panel is there for anyone who may add one, so
      the first can be added from it. */
@@ -14343,6 +14364,8 @@ function renderTodo(lists){
   if(on('pre')) $('#preList').innerHTML = newestFirst(lists.pre).map(x=>logItemHTML(x,{context:'pre'})).join('');
   if(on('change')) $('#changeList').innerHTML = newestFirst(lists.change).map(x=>logItemHTML(x,{context:'change'})).join('');
   if(on('counts')) renderMismatches(newestFirst(counts));
+  if(on('ship')) $('#shipList').innerHTML = newestFirst(all.ship).map(x=>x._ss ? ssCardHTML(x._ss) : logItemHTML(x,{context:'pending'})).join('');
+  if(on('inv')) $('#invList').innerHTML = newestFirst(all.inv).map(x=>logItemHTML(x,{showOwed:true,context:'pending'})).join('');
   if(on('pexp')) $('#pexpList').innerHTML = newestFirst(all.pexp).map(pendExpItemHTML).join('');
   if(on('mine')) $('#mineList').innerHTML = all.mine.map(myTodoItemHTML).join('');
   if(!shown.length) $('#todoSort').innerHTML = TD_ON ? '<span class="muted-note">Everything is hidden. Tick a kind under Show.</span>' : '<span class="muted-note">Everything is hidden — tap a kind above to show it.</span>';
@@ -14456,7 +14479,9 @@ const HQTODO_KINDS = [
   {key:'pre',     label:'Pre-Orders',       title:'PRE-ORDERS PENDING'},
   {key:'change',  label:'Change We Owe',    title:'CHANGE WE OWE'},
   {key:'transit', label:'Books in Transit', title:'BOOKS IN TRANSIT'},
-  {key:'req',     label:'Stock Requests',   title:'STOCK REQUESTS WAITING'}
+  {key:'req',     label:'Stock Requests',   title:'STOCK REQUESTS WAITING'},
+  {key:'ship',    label:'Orders to Ship',   title:'ORDERS TO SHIP'},          // b633
+  {key:'inv',     label:'Invoices to Send', title:'INVOICES TO SEND'}         // b633
 ];
 /* b532 (Gita, 21 Dec Build Note: "To do needs a lower profile sort function. Just have it say, \"Show\" and then have a
    dropdown with checkboxes. Put what you can see in alphabetical order."): one small Show ▾ button; its list ticks each
@@ -14506,12 +14531,15 @@ function hqTodoPlaces(ev){
 function hqTodoGather(ev){
   const P = hqTodoPlaces(ev);
   const g = groupBundles(STATE.sales||[]);
-  const out = {pending:[], pre:[], change:[], transit:[], req:[]};
+  const out = {pending:[], pre:[], change:[], transit:[], req:[], ship:[], inv:[]};
   g.forEach(x=>{
     if(x.type!=='DONATION' && !isPaid(x)) out.pending.push(x);
     if((x.type==='PREORDER' && !x.delivered) || (x._bundle && x._preCount>0)) out.pre.push(x);
     if(changeOwed(x)>0) out.change.push(x);
+    const sr = ssOf(x), sk = sr ? ssStage(sr).k : ''; if(sk==='order') out.ship.push(x); else if(sk==='del') out.inv.push(x);   // b633
   });
+  if(invOnly()) ssList().filter(r=>!r.sentAt).forEach(r=>out.ship.push({ss:r, location:r.location, ts:r.at}));
+  ssList().filter(r=>r.sentAt && !r.delAt).forEach(r=>out.transit.push({ss:r, location:r.location, ts:r.sentAt}));
   (STATE.shipments||[]).filter(x=>x.status!=='ARRIVED').forEach(x=>{ if(shipTotal(x)>0) out.transit.push(x); });
   // b396: stock requests not yet answered, under the place that was asked.
   (STATE.stockReqs||[]).filter(x=>x.status==='open').forEach(x=>out.req.push(x));
@@ -14522,7 +14550,7 @@ function hqTodoGather(ev){
       if(r) return P.at[r.whLoc] || {key:r.regionId, season:r.seasonId, region:r.regionId, event:'', up:[P.sName(r.seasonId)], name:r.name, order:[P.sIdx(r.seasonId),0,0]};
       return {key:'?', season:'', region:'', event:'', up:[], name:'Unknown place', order:[99999,0,0]};
     }
-    if(k==='transit'){
+    if(k==='transit' && !x.ss){
       const p = P.at[x.toLoc];
       if(p) return p;
       const r = P.reg(x.toRegion);
@@ -14546,13 +14574,14 @@ function hqTodoGather(ev){
 // How many: copies for pre-orders and books in transit, entries for the rest.
 function hqTodoCount(k, x){
   if(k==='pre') return x._bundle ? (x._preCount||0) : (Number(x.qty)||1);
+  if(x.ss) return k==='transit' ? ssN(x.ss) : 1;
   if(k==='transit') return shipTotal(x);
   return 1;
 }
 function hqTodoMoney(k, items){
   const by = {};
   items.forEach(x=>{
-    const parts = k==='pending' ? dueParts(x) : k==='change' ? [{amt:changeOwed(x), cur:changeCur(x)}] : [];
+    const parts = k==='pending' || k==='inv' ? dueParts(x) : k==='change' ? [{amt:changeOwed(x), cur:changeCur(x)}] : [];
     parts.forEach(d=>{ if(d.amt) by[d.cur] = (by[d.cur]||0) + d.amt; });
   });
   return Object.keys(by).map(c=>`${fmt(by[c], c)} ${CUR_SYM[c]||c}`).join(' + ');
@@ -14562,6 +14591,10 @@ function hqTodoItemHTML(k, x){
     const when = x.ts ? new Date(x.ts).toLocaleDateString(LOCALE, {month:'short', day:'numeric'}) : '';
     return `<div class="htd-it">${when ? `<span class="htd-when">${esc(when)}</span>` : ''}<span class="htd-who">From ${esc(locNameFull(x.location) || x.location || '')}${x.by ? ' (' + esc(x.by) + ')' : ''}</span>
       <span class="htd-what">${stockReqLine(x)}</span></div>`;
+  }
+  if(x.ss){ const r = x.ss;   // b633: a sale on its way to its buyer
+    return `<div class="htd-it">${r.eta ? `<span class="htd-when">Expected ${esc(ssDay(r.eta))}</span>` : ''}<span class="htd-who">To ${esc(r.name || 'the buyer')} (buyer)</span>
+      <span class="htd-what">${ssBooks(r).map(b=>esc(b[0]) + ' — ' + b[1]).join(' · ')}</span>${k==='transit' ? `<span class="htd-due">${esc(ssCourier(r) + (r.tracking ? ' · ' + r.tracking : ''))}</span>${gtShip(r)}` : ''}</div>`;
   }
   if(k==='transit'){
     const from = x.fromRegion==='OUTSIDE' ? (x.origin || 'outside the system') : ((HQTODO_EV.regions||[]).find(r=>r.regionId===x.fromRegion)||{}).name || 'another place';
@@ -14577,7 +14610,7 @@ function hqTodoItemHTML(k, x){
       what = Object.keys(c).map(n=>esc(n)+' — '+c[n]).join(' · ') || (x._count+' Books'); }
     else what = bundleTitle(x);
   } else what = x.type==='DONATION' ? 'Donation' : isUncat(x) ? 'Uncategorized sales' : esc(bookById(x.bookId).name);
-  const due = k==='pending' ? dueParts(x).map(d=>`${fmt(d.amt, d.cur)} ${CUR_SYM[d.cur]||d.cur}`).join(' + ')
+  const due = k==='ship' ? ssStage(ssOf(x)).t : k==='pending' || k==='inv' ? dueParts(x).map(d=>`${fmt(d.amt, d.cur)} ${CUR_SYM[d.cur]||d.cur}`).join(' + ')
     : k==='change' ? cashFmt(changeOwed(x), changeCur(x)) : (hqTodoCount(k,x) + (hqTodoCount(k,x)===1 ? ' copy' : ' copies'));
   const who = [x.name, x.phone].filter(Boolean).join(' · ');
   return `<div class="htd-it"><span class="htd-when">${esc(when)}</span>${who ? `<span class="htd-who">${esc(who)}</span>` : ''}
@@ -14638,7 +14671,7 @@ function renderHqTodo(ev){
     h += `<div class="htd-sec k-${k}"><div class="todo-h">${esc(kind.label)}</div>`;
     D.groups[k].forEach(gr=>{
       const p = gr.p, n = total(k, gr.items);
-      const unit = k==='pre' || k==='transit' ? (n===1 ? 'book' : 'books') : k==='pending' ? (n===1 ? 'payment' : 'payments') : k==='req' ? (n===1 ? 'request' : 'requests') : (n===1 ? 'sale' : 'sales');
+      const unit = k==='pre' || k==='transit' ? (n===1 ? 'book' : 'books') : k==='pending' ? (n===1 ? 'payment' : 'payments') : k==='req' ? (n===1 ? 'request' : 'requests') : k==='ship' ? (n===1 ? 'order' : 'orders') : k==='inv' ? (n===1 ? 'invoice' : 'invoices') : (n===1 ? 'sale' : 'sales');
       const money = hqTodoMoney(k, gr.items);
       const go = p.hq ? 'data-hq="1"' : p.season ? `data-season="${esc(p.season)}" data-region="${esc(p.region)}" data-event="${esc(p.event||'')}"` : '';
       h += `<details class="htd-grp"><summary>
@@ -14682,6 +14715,8 @@ function todoReport(){
   if(has('pre')){ offered.push(['preorders','Pre-orders — counts']); offered.push(['prepeople','Pre-orders — who is waiting']); }
   if(has('change')) offered.push(['change','Change we owe']);
   if(has('counts')) offered.push(['counts','Counts to look into']);
+  if(has('ship')) offered.push(['ship','Orders to ship']);
+  if(has('inv')) offered.push(['inv','Invoices to send']);
   if(has('pexp')) offered.push(['pexp','Pending expenses']);
   if(!offered.length){ toast('Nothing waiting here.'); return; }
   const keys = offered.map(x=>x[0]);
@@ -14689,12 +14724,13 @@ function todoReport(){
   const shownNow = k => !TODO.off[k==='preorders'||k==='prepeople' ? 'pre' : k];
   const picks = new Set((TODO.rep && TODO.rep.some(k=>keys.includes(k))) ? TODO.rep.filter(k=>keys.includes(k)) : keys.filter(shownNow));
   const TITLE = {pending:'PAYMENTS PENDING', preorders:'PRE-ORDERS PENDING', prepeople:'PRE-ORDERS — WHO IS WAITING',
-    change:'CHANGE WE OWE', counts:'COUNTS TO LOOK INTO', pexp:'PENDING EXPENSES', mine:'MY TO DOS'};
+    change:'CHANGE WE OWE', counts:'COUNTS TO LOOK INTO', ship:'ORDERS TO SHIP', inv:'INVOICES TO SEND', pexp:'PENDING EXPENSES', mine:'MY TO DOS'};
   const make = () => {
     const out = [];
     keys.filter(k=>picks.has(k)).forEach(k=>{
       const body = k==='counts'
         ? newestFirst(all.counts).map(m=>`${locName(m.location)} · ${(bookById(m.bookId)||{}).name||m.bookId}: expected ${m.expected}, counted ${m.counted} (${m.counted>m.expected?'+':''}${m.counted-m.expected})`).join('\n')
+        : k==='ship' || k==='inv' ? newestFirst(all[k]).map(x=>{ const r = x._ss || ssOf(x); return `${fmtWhen(x.ts)} · ${ssBooks(r).map(b=>b[0] + ' - ' + b[1]).join(', ')}${r.name ? ' for ' + r.name : ''}, ${ssPlace(r)} · ${k==='ship' ? ssStage(r).t : dueParts(x).map(d=>`${fmt(d.amt, d.cur)} ${CUR_SYM[d.cur]||d.cur}`).join(' + ')}`; }).join('\n')
         : k==='mine' ? all.mine.map(x=>'• ' + x.subj + (x.desc ? '\n  ' + x.desc.trim().replace(/\n/g, '\n  ') : '')).join('\n')
         : k==='pexp' ? newestFirst(all.pexp).map(x=>`${String(x.ts||'').slice(0,10)} · ${x.desc}: cost not known yet${x.notes ? ' — ' + x.notes : ''}`).join('\n')
         : buildReport(k, {sheetPo:true});
@@ -16506,6 +16542,7 @@ function saleModal(opts){
 
       ${mixedPayHTML()}
       ${extraDonHTML()}
+      ${isPre || (edit && edit.type!=='SALE') ? '' : ssAskHTML(edit)}
 
       <details class="spec" id="specBox" ${specOpen?'open':''}>
         <summary><span class="spec-t">Specialized Sales</span>
@@ -16625,7 +16662,7 @@ function saleModal(opts){
      pre-order, a partial or pending payment, or change we owe. */
   function nameLblSet(){
     const nl = $('#nameLbl'); if(!nl) return;
-    const need = isPre || !isFull() || (Number(($('#chgamt')||{}).value)||0) > 0;
+    const need = isPre || !isFull() || !!($('#ssOn')||{}).checked || (Number(($('#chgamt')||{}).value)||0) > 0;
     /* b426 (Gita, 16 Dec, live): a red asterisk when the name is required. */
     nl.innerHTML = need ? 'Buyer Name <span class="req-star" title="Required" aria-label="required">*</span>' : 'Buyer Name (optional)';
   }
@@ -16700,7 +16737,10 @@ function saleModal(opts){
   }
 
   const rk = rkBind(()=>ptype.value==='Mixed' ? mix.legs() : [{type:ptype.value, cur:pcur.value, amt:Number(pamt.value)||0}], ()=>payMode==='none', edit);   // b620
-  $('#saveSale').addEventListener('click',()=>{
+  // b633: shipped to the buyer. A name is needed, which lives under "Specialized Sales": show it.
+  const ss = ssBind(edit ? ssOf(edit) : null, on=>{ if(on && $('#specBox')) $('#specBox').open = true; nameLblSet(); });
+  nameLblSet();
+  $('#saveSale').addEventListener('click',async ()=>{
     let L=[];
     if(PEND_TYPE_ON && payMode==='none'){
       L=[{type:PENDING_TYPE,cur:pcur.value,amt:Number(pamt.value)||0}];
@@ -16732,6 +16772,11 @@ function saleModal(opts){
     const instV = inst.value();   // b455
 
     const disc = dc.value();   // b416
+    if(ss.on()){   // b633
+      const se = !name ? 'Add a name so the shipment can be matched to its buyer.' : ss.err(); if(se){ $('#modalErr').textContent = se; return; }
+      const sb = $('#saveSale'); sb.disabled = true; const okC = await ss.check(); sb.disabled = false; if(!okC) return;
+    }
+    const shipV = ss.value(), shipCost = ss.cost();
     const tsVal = fromLocalInput($('#csTs').value);
     if(edit){
       if(!checkMoveStock()) return;
@@ -16740,8 +16785,8 @@ function saleModal(opts){
       const sv = subAskVal(newLoc); if(sv===null){ $('#modalErr').textContent=SUB_ASK_ERR; return; }
       commit({action:'editSale',saleId:edit.saleId,type:edit.type,
               location:newLoc,bookId:edit.bookId,
-              legs:L,pending,dueamt,duecur,name,phone,comments,ts:tsVal,changeamt,changecur,subRegion:sv,withRasika:rkV,...(DISC_ON ? {disc} : {})},
-        st=>{ rkApply(st, rkKey(edit), newLoc, L, rkV, edit.soldById); subAskApply(st, edit.saleId, sv); const s=findSale(st,edit.saleId); if(!s)return; if(DISC_ON) s.disc = disc;
+              legs:L,pending,dueamt,duecur,name,phone,comments,ts:tsVal,changeamt,changecur,subRegion:sv,withRasika:rkV,...(DISC_ON ? {disc} : {}),...(shipV===undefined ? {} : {ship:shipV})},
+        st=>{ ssApply(st, edit.saleId, shipV); rkApply(st, rkKey(edit), newLoc, L, rkV, edit.soldById); subAskApply(st, edit.saleId, sv); const s=findSale(st,edit.saleId); if(!s)return; if(DISC_ON) s.disc = disc;
               /* If the sale moved, the copy moves with it: back onto the shelf
                  it was wrongly taken from, and off the one it really left. */
               if(moved && edit.type==='SALE' && edit.bookId){
@@ -16752,7 +16797,7 @@ function saleModal(opts){
                 {location:newLoc,pending,paid:!pending&&dueamt<=0,dueamt,duecur,name,phone,comments,
                  changeamt,changecur,ts:tsVal||s.ts}); },
         moved ? 'Moved to '+locName(newLoc) : 'Sale updated');
-      instSave(edit.saleId, newLoc, instV);
+      instSave(edit.saleId, newLoc, instV); shipCost({loc:newLoc, sale:edit.saleId, what:book.name, name});
     }else{
       // The shelf may have emptied while the dialog was open (another device's sale).
       if(!isPre && !opts.exhibitId && EXHIBIT_ON && invQty(loc, opts.bookId) > 0 && invQty(loc, opts.bookId) - exhibitsAt(loc, opts.bookId).length <= 0){
@@ -16783,9 +16828,9 @@ function saleModal(opts){
         if(extraDon >= paidTot){ $('#modalErr').textContent='The donation must be less than what was paid.'; return; }
         const bundleId = newBundleId(), sp = extraDonSplit(L, extraDon);
         commit({action:'sellBundle',keepBundleId:bundleId,location:loc,items:[{bookId:opts.bookId,pre:false}],legs:L,extraDon,
-                pending:false,dueamt:0,duecur:'',name,phone,comments,ts:tsVal,changeamt,changecur,override:true,subRegion:sv,withRasika:rkV},
+                pending:false,dueamt:0,duecur:'',name,phone,comments,ts:tsVal,changeamt,changecur,override:true,subRegion:sv,withRasika:rkV,...(shipV===undefined ? {} : {ship:shipV})},
           st=>{
-            rkApply(st, bundleId, loc, L, rkV);
+            ssApply(st, bundleId, shipV); rkApply(st, bundleId, loc, L, rkV);
             subAskApply(st, bundleId, sv);
             const base = {ts:tsVal||new Date().toISOString(),location:loc,pending:false,paid:true,dueamt:0,duecur:'',name,phone,bundle:bundleId};
             st.sales.push(Object.assign({}, base, {saleId:bundleId+'_0',type:'SALE',bookId:opts.bookId,qty:1,delivered:true,
@@ -16796,12 +16841,13 @@ function saleModal(opts){
           },
           null);
         toastReceipt('Sale recorded, with '+fmt(extraDon, L[0].cur)+' '+(CUR_SYM[L[0].cur]||L[0].cur)+' as a donation', '', bundleId);
+        shipCost({loc, sale:bundleId+'_0', what:book.name, name});
         return;
       }
       commit(Object.assign({action:'sell',saleId:id,location:loc,bookId:opts.bookId,isPreorder:isPre,legs:L,
-              pending,dueamt,duecur,name,phone,comments,ts:tsVal,changeamt,changecur,override:true,fulfilBy,subRegion:sv,disc,withRasika:rkV}, opts.exhibitId && !isPre ? {exhibitId:opts.exhibitId} : {}),
+              pending,dueamt,duecur,name,phone,comments,ts:tsVal,changeamt,changecur,override:true,fulfilBy,subRegion:sv,disc,withRasika:rkV}, shipV===undefined ? {} : {ship:shipV}, opts.exhibitId && !isPre ? {exhibitId:opts.exhibitId} : {}),
         st=>{
-          rkApply(st, id, loc, L, rkV); subAskApply(st, id, sv);
+          ssApply(st, id, shipV); rkApply(st, id, loc, L, rkV); subAskApply(st, id, sv);
           if(opts.exhibitId && !isPre){ const r = (st.exhibits||[]).find(e=>e.id===opts.exhibitId); if(r){ r.status = 'sold'; r.saleId = id; } }
           st.sales.push(Object.assign({saleId:id,ts:tsVal||new Date().toISOString(),location:loc,
             type:isPre?'PREORDER':'SALE',bookId:opts.bookId,qty:1,disc,
@@ -16812,6 +16858,7 @@ function saleModal(opts){
         null);
       instSave(id, loc, instV);
       toastReceipt(isPre?'Pre-order recorded':'Sale recorded', id, '');
+      shipCost({loc, sale:id, what:book.name, name});
     }
   });
 }
@@ -16968,6 +17015,7 @@ function bundleModal(edit){
       </div>
       ${mixedPayHTML()}
       ${extraDonHTML()}
+      ${ssAskHTML(edit ? edit.members[0] : null)}
 
       <details class="spec" id="specBox" ${bSpecOpen?'open':''}>
         <summary><span class="spec-t">Specialized Sales</span>
@@ -17096,7 +17144,7 @@ function bundleModal(edit){
     // a pre-order (or any non-full payment) needs a name
     // The name box is always visible now — just flag when it's genuinely
     // needed (a pre-order or an unpaid balance) versus a nice-to-have.
-    const needName = np>0 || !isFull();
+    const needName = np>0 || !isFull() || !!($('#ssOn')||{}).checked;
     // A pre-order needs a name, which lives under "Specialized Sales": show it.
     if(np>0 && $('#specBox') && !$('#specBox').open) $('#specBox').open = true;
     const nl=$('#nameLbl'), pl=$('#phoneLbl');
@@ -17354,7 +17402,9 @@ function bundleModal(edit){
   }
 
   const rk = rkBind(()=>ptype.value==='Mixed' ? mix.legs() : [{type:ptype.value, cur:pcur.value, amt:Number(pamt.value)||0}], ()=>payMode==='none', edit ? edit.members[0] : null);   // b620
-  $('#saveBundle').addEventListener('click',()=>{
+  // b633: shipped to the buyer. A name is needed, which lives under "Specialized Sales": show it.
+  const ss = ssBind(edit ? ssOf(edit.members[0]) : null, on=>{ if(on && $('#specBox')) $('#specBox').open = true; updateCount(); });
+  $('#saveBundle').addEventListener('click',async ()=>{
     const buy=buyIds(), pre=preIds();
     const extraDon = xd.value();
     if(buy.length+pre.length < (extraDon>0 ? 1 : 2)){
@@ -17392,6 +17442,11 @@ function bundleModal(edit){
       const short = Object.keys(need).filter(id=>need[id] > stockAt(id));
       if(short.length){ $('#modalErr').textContent = 'Not enough at '+locName(loc)+': '+
         short.map(id=>(bookById(id)||{}).name+' ('+stockAt(id)+' here, '+need[id]+' chosen)').join(', ')+'.'; return; } }
+    if(ss.on()){   // b633
+      const se = !name ? 'Add a name so the shipment can be matched to its buyer.' : pre.length ? 'Pre-ordered books are shipped once they are here. Record them on their own, press Deliver when they come, then Ship to Buyer.' : ss.err(); if(se){ $('#modalErr').textContent = se; return; }
+      const sb = $('#saveBundle'); sb.disabled = true; const okC = await ss.check(); sb.disabled = false; if(!okC) return;
+    }
+    const shipV = ss.value(), shipCost = ss.cost();
 
     // Server takes a per-copy list: {bookId, pre} entries.
     const items = buy.map(id=>({bookId:id,pre:false})).concat(pre.map(id=>({bookId:id,pre:true})));
@@ -17438,6 +17493,7 @@ function bundleModal(edit){
          ts:tsVal,subRegion:sv,withRasika:rkV}
       : {action:'sellBundle',keepBundleId:bundleId,location:loc,items,legs:L,extraDon,disc,pending,dueamt,duecur,name,phone,comments,
          ts:tsVal,changeamt,changecur,override:true,subRegion:sv,withRasika:rkV};
+    if(shipV!==undefined) payload.ship = shipV;   // b633
 
     commit(payload,
       st=>{
@@ -17446,7 +17502,7 @@ function bundleModal(edit){
         // An edit keeps whoever made the sale (b258), as the server does.
         const was = edit ? (st.sales.filter(x=>x.bundle===edit.bundle).find(m=>m.soldBy||m.soldById) || {}) : null;
         const seller = was ? {soldBy:was.soldBy||'', soldById:was.soldById||''} : {};
-        rkApply(st, bundleId, loc, L, rkV, was ? was.soldById||'' : undefined); subAskApply(st, bundleId, sv);
+        ssApply(st, bundleId, shipV); rkApply(st, bundleId, loc, L, rkV, was ? was.soldById||'' : undefined); subAskApply(st, bundleId, sv);
         if(edit){
           st.sales.filter(x=>x.bundle===edit.bundle).forEach(m=>{
             if(m.type==='SALE' && m.bookId) invAdd(st,m.location,m.bookId,1);
@@ -17466,6 +17522,7 @@ function bundleModal(edit){
       },
       null);
     instSave(bundleId, loc, instV);
+    shipCost({loc, sale:bundleId+'_0', what:n===1 ? (bookById(items[0].bookId)||{}).name : n+' books', name});
     { const msg = (edit? (n+' books updated') : (n+' books recorded')) + (extraDon>0 ? ', with '+fmt(extraDon, L[0].cur)+' '+(CUR_SYM[L[0].cur]||L[0].cur)+' as a donation' : '');
       if(edit) toast(msg); else toastReceipt(msg, '', bundleId); }
   });
@@ -36235,6 +36292,268 @@ function partnerEditModal(id){
 
 
 
+/* ---- Sell to shipment (b633, practice first) ----
+   Gita, 27 Dec 2026, 3:46 PM IST: "We have the need for a sell to shipment function. We make a sale, and from that sale, we
+   need to ship the book. We need to mark if the buyer paid for shipping or if we are paying for shipping ... put shipping
+   information like we do when we transfer ... Or if it's a devotee, the devotee's information ... the Book in Transit
+   feature should show the book at the warehouse itself ... confirm the buyer has received the book ... we also need a
+   pending payment flow for invoiced orders. Order comes in. (Pending Payment) Courier is assigned. (Pending Delivery)
+   Courier delivers (Delivery Complete) Invoice is sent. (Payment Incoming) Invoice is paid (Sale Complete)".
+   The sale itself is as it always was: its books are off the shelf and its money is counted. The shipping is one record
+   beside it (Code.gs _saleships), named by the sale, or by the whole Multiple Book Sale. */
+const SALESHIP_ON = PRACTICE_NEW;
+const ssKey = x => String((x && (x.bundle || ((x._members||[])[0]||{}).bundle || x.saleId)) || '');
+let SS_MEMO = {};
+/* Every shipped sale this page knows of (all of them at Global Level), with its buyer, books and payment as the sale has them now. */
+function ssList(){
+  if(!SALESHIP_ON || !STATE) return [];
+  const all = (STATE.everywhere && STATE.everywhere.saleShips) || STATE.saleShips || [];
+  if(SS_MEMO.st===STATE && SS_MEMO.sales===STATE.sales && SS_MEMO.all===all) return SS_MEMO.list;
+  const want = {}, rows = {}; all.forEach(r=>{ want[r.id] = 1; });
+  if(all.length) [STATE.sales||[], (STATE.everywhere||{}).sales||[]].forEach((L, i)=>L.forEach(x=>{ const k = x.bundle || x.saleId;
+    if(!want[k]) return; const at = rows[k] = rows[k] || {i, ms:[]}; if(at.i===i) at.ms.push(x); }));
+  const list = all.map(r=>{
+    if(invOnly()) return r;                          // the books-only roles are sent no sales
+    const ms = (rows[r.id]||{}).ms; if(!ms) return null;
+    const items = {}; ms.forEach(m=>{ if(m.bookId) items[m.bookId] = (items[m.bookId]||0) + (Number(m.qty)||1); });
+    return Object.assign({}, r, {location:ms[0].location, name:ms[0].name||'', buyerPhone:ms[0].phone||'', items, ts:ms[0].ts, paid:ms.every(isPaid), multi:!!ms[0].bundle});
+  }).filter(Boolean);
+  SS_MEMO = {st:STATE, sales:STATE.sales, all, list, by:Object.fromEntries(list.map(r=>[r.id, r]))};
+  return list;
+}
+const ssById = id => { ssList(); return (SS_MEMO.by||{})[id] || null; };
+const ssOf = x => SALESHIP_ON && !(x && x._sheet) ? (ssList().length ? ssById(ssKey(x)) : null) : null;
+const ssN = r => Object.values(r.items||{}).reduce((t,n)=>t+n, 0);
+const ssBooks = r => Object.keys(r.items||{}).map(b=>[(bookById(b)||{}).name || 'A title', r.items[b]]);
+const ssWhat = r => ssN(r)===1 ? (ssBooks(r)[0]||['A book'])[0] : ssN(r) + ' books';
+const ssCourier = r => r.carrier || (r.mode==='shipping' ? (courierName(r.trackingUrl) || 'Courier') : 'A devotee');
+/* Where it stands, in Gita's words. */
+function ssStage(r){
+  if(!r.sentAt) return invOnly() || r.paid ? {k:'order', t:'To Ship'} : {k:'order', t:'Pending Payment'};
+  if(!r.delAt) return {k:'road', t:'Pending Delivery'};
+  if(invOnly()) return {k:'done', t:'Delivery Complete'};
+  if(r.paid) return {k:'done', t:'Sale Complete'};
+  return r.invAt ? {k:'inv', t:'Payment Incoming'} : {k:'del', t:'Delivery Complete'};
+}
+/* May this sale be shipped to its buyer: a book on it, and every pre-order on it handed over first. */
+const ssCan = x => SALESHIP_ON && !!x && !x._sheet && !x._remoteNote && x.type==='SALE' && !isUncat(x) && !(x._bundle && x._preCount>0) && saleIsMine(x);
+const ssBtn = (r, cls) => { const s = ssStage(r).k, at = `data-key="${esc(r.id)}"`;
+  return s==='order' ? `<button class="btn btn-primary ${cls}" data-act="ssopen" ${at}>Assign Courier</button>`
+    : s==='road' ? `<button class="btn btn-green ${cls}" data-act="ssstep" data-step="delivered" ${at}>Buyer Received</button>`
+    : s==='del' ? `<button class="btn btn-primary ${cls}" data-act="ssstep" data-step="invoiced" ${at}>Invoice Sent</button>` : ''; };
+/* The steps of one order, each with when and who. */
+function ssStepsHTML(r){
+  const by = (at, n, id) => at ? ` <span class="muted-note">${esc(fmtWhen(at))} · ${whoHTML(n, id)}</span>` : '';
+  const pay = !invOnly() && (!r.paid || r.invAt);        // paid at once: there is no invoice to follow
+  const S = [[true, 'Order in', pay ? 'Pending Payment' : '', by(r.at, r.by, r.byId)],
+    [!!r.sentAt, 'Courier assigned', 'Pending Delivery', by(r.sentAt, r.sentBy, r.sentById)],
+    [!!r.delAt, 'Buyer received', pay ? 'Delivery Complete' : invOnly() ? 'Delivery Complete' : 'Sale Complete', by(r.delAt, r.delBy, r.delById)]];
+  if(pay) S.push([!!r.invAt, 'Invoice sent', 'Payment Incoming', by(r.invAt, r.invBy, r.invById)], [!!r.paid, 'Invoice paid', 'Sale Complete', '']);
+  return `<span class="ss-steps">${S.map(s=>`<span class="ss-step${s[0]?' on':''}"><b aria-hidden="true">${s[0]?'✓':'○'}</b> <span>${s[1]}${s[2] ? ` (${s[2]})` : ''}${s[3]}</span></span>`).join('')}</span>`;
+}
+/* The shipping's own lines in the drop-down of a sale. */
+function ssDet(x){
+  const r = ssOf(x);
+  if(!r) return ssCan(x) ? [['Shipping', `<button class="btn btn-ghost btn-sm" data-act="ssopen" data-key="${esc(ssKey(x))}">Ship to Buyer</button>`]] : [];
+  const out = [['Shipping', ssStepsHTML(r)]];
+  if(!invOnly()) out.push(['Shipping paid by', r.payer==='us' ? 'Us' : 'The buyer']);
+  if(r.sentAt) out.push(['Courier', esc(ssCourier(r)) + (r.phone ? ' ' + waLink(r.phone) : '') + (r.tracking ? ' ' + trkBtnHTML(r.tracking) : '')
+    + (ssUrl(r) ? ` <a href="${esc(ssUrl(r))}" target="_blank" rel="noopener">Track it</a>` : '')]);
+  if(r.eta) out.push(['Expected', esc(ssDay(r.eta))]);
+  if(r.address) out.push(['Address', esc(r.address)]);
+  if(r.note) out.push(['Shipping note', esc(r.note)]);
+  if(saleIsMine(x)) out.push(['', `<button class="btn btn-ghost btn-sm" data-act="ssopen" data-key="${esc(r.id)}">Edit Shipping</button>`]);
+  return out;
+}
+const ssDay = d => { const t = new Date(d); return isNaN(t) ? String(d) : t.toLocaleDateString(LOCALE, {day:'numeric', month:'short'}); };
+const ssUrl = r => /^https?:\/\//i.test(r.trackingUrl||'') ? r.trackingUrl : '';
+
+/* Books in Transit: a parcel on its way to its buyer is shown at the place it was sold from. */
+function ssHere(){
+  const live = ssList();
+  if(CUR_LEVEL==='region' && isHQ()) return live;
+  if(CUR_LEVEL==='event') return live.filter(r=>r.location===CUR_LOC);
+  if(CUR_LEVEL==='season'){ const mine = new Set(regionsList().map(r=>r.regionId)); return live.filter(r=>mine.has(regionOfLoc(r.location))); }
+  return live.filter(r=>regionOfLoc(r.location)===CUR_REGION);
+}
+const ssRoadHere = () => ssHere().filter(r=>r.sentAt && !r.delAt);
+const ssPlace = r => locNameFull(r.location);
+const ssRoute = r => ssPlace(r) + ' → ' + (r.name || 'Buyer') + ' (buyer)';
+function ssCardHTML(r){
+  const n = ssN(r), k = 'ss:' + r.id, road = !!r.sentAt;
+  return `<details class="sh-card sh-line ss-card" data-sh="${esc(k)}"${SH_OPEN.has(k)?' open':''}>
+    <summary class="sh-sum"><span class="sh-nm">${esc(road ? ssCourier(r) : 'No courier yet')}</span>${r.tracking ? trkBtnHTML(r.tracking) : ''}${r.phone?`<span class="sh-ph">${waLink(r.phone)}</span>`:''}
+      <span class="sh-count">${n} book${n===1?'':'s'}</span><span class="sh-car" aria-hidden="true">▸</span><span class="sh-rt">${esc(ssRoute(r))}</span>${road ? gtShip(r) : ''}</summary>
+    <div class="sh-who">Sold to: ${esc(r.name || 'no name given')}${r.buyerPhone ? ` <span class="sh-ph">${waLink(r.buyerPhone)}</span>` : ''}<span class="sh-tag">${esc(ssStage(r).t)}</span></div>
+    ${r.address ? `<div class="sh-who">Address: ${esc(r.address)}</div>` : ''}
+    ${ssUrl(r) ? `<div class="sh-who"><a href="${esc(ssUrl(r))}" target="_blank" rel="noopener">Track it</a></div>` : ''}
+    <div class="sh-meta">${r.eta ? 'Expected ' + esc(ssDay(r.eta)) : 'No arrival date yet'}${r.note ? ' · ' + esc(r.note) : ''}</div>
+    ${invOnly() ? '' : `<div class="sh-meta">Shipping paid by ${r.payer==='us' ? 'us' : 'the buyer'}</div>`}
+    ${road && whoOn() && !gtOn() ? `<div class="sh-meta">Sent by ${whoHTML(r.sentBy, r.sentById)}</div>` : ''}
+    <div class="sh-books">${ssBooks(r).map(b=>`<span class="sh-chip">${esc(b[0])}: <b>${b[1]}</b></span>`).join('')}</div>
+    <div class="sh-acts">${ssBtn(r, 'btn-sm')}<button class="btn btn-ghost btn-sm" data-act="ssopen" data-key="${esc(r.id)}">Edit Details</button></div>
+  </details>`;
+}
+/* One parcel in the Books in Transit report, as its card reads. */
+function ssReportLines(r){
+  const L = ['', '*' + ssCourier(r) + '*', ssPlace(r) + ' to ' + (r.name || 'Buyer') + ' (buyer)'];
+  if(r.phone) L.push(r.phone);
+  if(gtOn()) L.push('Sent by ' + (r.sentBy || 'Name not recorded'));
+  if(r.tracking) L.push('Tracking ' + r.tracking);
+  if(r.address) L.push('Address: ' + r.address);
+  L.push(r.eta ? 'Expected ' + ssDay(r.eta) : 'No arrival date yet', '');
+  ssBooks(r).forEach(b=>L.push(b[0] + ' - ' + b[1]));
+  L.push('Total - ' + ssN(r) + ' book' + (ssN(r)===1?'':'s'));
+  return L;
+}
+
+/* ---- The questions: who pays, and who takes it ---- */
+function ssFormHTML(r, curs){
+  r = r || {};
+  const books = invOnly(), eta = r.eta ? String(r.eta).slice(0,10) : '', m = r.mode || '';
+  return `<div class="ss-form" id="ssForm">
+    ${books ? '' : `<div class="field"><label>Who pays for the shipping?</label>
+      <div class="seg" id="ssPay"><button type="button" data-ssp="buyer"${r.payer==='buyer'?' class="on"':''}>Buyer Pays</button><button type="button" data-ssp="us"${r.payer==='us'?' class="on"':''}>We Pay</button></div></div>
+    <div id="ssCost"${r.payer==='us'?'':' hidden'}>${shipAskHTML('sy', curs, {unknown: BN10_ON && !!ME})}</div>`}
+    <div class="field"><label>Buyer's Address (optional)</label><textarea id="ssAddr" rows="2" maxlength="400">${esc(r.address||'')}</textarea></div>
+    <div class="field"><label>Choose Courier Type</label>
+      <select id="ssCourier" data-k="courier">${[['','Not Assigned Yet'],['devotee','Devotee'],['shipping','Shipping Company']].map(o=>`<option value="${o[0]}"${o[0]===m?' selected':''}>${o[1]}</option>`).join('')}</select></div>
+    <div id="ssDev" class="sp-group"${m==='devotee'?'':' hidden'}>
+      <div class="field"><label>Name of Devotee Courier</label><input type="text" id="ssName" data-ct="name" data-ctg="ss" data-pl="ctList" autocomplete="off" placeholder="Narada Muni" value="${esc(m==='devotee' ? r.carrier||'' : '')}"></div>
+      <div class="field"><label>WhatsApp Number</label><input type="tel" id="ssPhone" data-ct="phone" data-ctg="ss" placeholder="+11081728108" value="${esc(m==='devotee' ? r.phone||'' : '')}"></div>
+    </div>
+    <div id="ssShip" class="sp-group"${m==='shipping'?'':' hidden'}>
+      <div class="field"><label>Tracking Number</label><input type="text" id="ssTrk" autocomplete="off" value="${esc(r.tracking||'')}"></div>
+      <div class="field"><label>Tracking Website</label><input type="url" id="ssUrl" placeholder="https://…" value="${esc(r.trackingUrl||'')}"></div>
+    </div>
+    <div class="field" id="ssEtaF"${m?'':' hidden'}><label>Expected Arrival (if known)</label><input type="date" id="ssEta" value="${esc(eta)}"></div>
+    <div class="field"><label>Shipping Note (optional)</label><input type="text" id="ssNote" maxlength="500" value="${esc(r.note||'')}"></div>
+    ${r.sentAt ? `<label class="exp-rb" id="ssDelL"><input type="checkbox" id="ssDel"${r.delAt?' checked':''}> The buyer has received the books</label>` : ''}
+    ${!books && r.delAt && (!r.paid || r.invAt) ? `<label class="exp-rb"><input type="checkbox" id="ssInv"${r.invAt?' checked':''}> The invoice has been sent</label>` : ''}
+  </div>`;
+}
+/* In the sale windows: one tick opens the questions. */
+function ssAskHTML(x){
+  if(!SALESHIP_ON) return '';
+  const r = x ? ssOf(x) : null, loc = x ? x.location : CUR_LOC;
+  return `<div class="field ss-ask"><label class="ch-tick"><input type="checkbox" id="ssOn"${r?' checked':''}> Ship to the buyer</label>
+    <div class="leg-box" id="ssBox"${r?'':' hidden'}>${ssFormHTML(r, ssCurs(loc))}</div></div>`;
+}
+const ssCurs = loc => [...new Set([...((regionById(regionOfLoc(loc))||{}).currencies||[]), ...((currentRegion()||{}).currencies||[]), 'USD', 'EUR'])];
+/* The recorded postage of a sale (any of its books), read once when its shipping is opened. */
+async function ssCostOf(r){
+  const ids = r.multi ? (STATE.sales||[]).concat((STATE.everywhere||{}).sales||[]).filter(s=>s.bundle===r.id && s.bookId).map(s=>s.saleId) : [r.id];
+  const list = (await post({action:'expList', scope:'all', link:{sale:[...new Set(ids)]}})).result || [];
+  return list.find(x=>x.bookLink && x.bookLink.k==='post') || null;
+}
+/* old: the shipping already on the sale (or null). onTick: the sale window asks for the buyer's name. */
+function ssBind(old, onTick){
+  const none = {on:()=>false, value:()=>undefined, err:()=>'', check:async()=>true, cost:()=>()=>{}};
+  if(!$('#ssForm')) return none;
+  let was = null, read = !(old && old.payer==='us');      // read: the recorded cost is on screen (or there is none to read)
+  const tick = $('#ssOn'), on = () => tick ? tick.checked : true, v = id => String(($(id)||{}).value||'').trim();
+  const payer = () => (($('#ssPay .on')||{}).dataset||{}).ssp || (invOnly() && old ? old.payer : '');
+  const sync = () => {
+    if(tick) $('#ssBox').hidden = !tick.checked;
+    const c = v('#ssCourier'); $('#ssDev').hidden = c!=='devotee'; $('#ssShip').hidden = c!=='shipping'; $('#ssEtaF').hidden = !c;
+    if($('#ssDelL')) $('#ssDelL').hidden = !c;
+    if($('#ssCost')) $('#ssCost').hidden = payer()!=='us';
+  };
+  if($('#ssCost')) shipAskBind('sy');
+  if(tick) tick.addEventListener('change', ()=>{ sync(); if(onTick) onTick(tick.checked); });
+  $('#ssCourier').addEventListener('change', ()=>{ $('#modalErr').textContent = ''; sync(); });
+  if($('#ssPay')) $('#ssPay').addEventListener('click', e=>{ const b = e.target.closest('[data-ssp]'); if(!b) return;
+    [...$('#ssPay').children].forEach(x=>x.classList.toggle('on', x===b)); 
+    // We pay: the cost is asked at once ("I don't know the cost yet" puts it on your To Do).
+    if(b.dataset.ssp==='us' && !was && read){ const y = document.querySelector('#modal input[name="syShipQ"][value="1"]'); if(y && !y.checked){ y.checked = true; y.dispatchEvent(new Event('change', {bubbles:true})); } }
+    sync(); });
+  sync();
+  if(!read && $('#ssCost')){
+    const box = $('#ssCost'), hint = document.createElement('div'); hint.className = 'hint'; hint.textContent = 'Reading the shipping cost…'; box.prepend(hint);
+    ssCostOf(old).then(x=>{ was = x; read = true; if(!hint.isConnected) return; hint.remove(); if(x) shipAskSet('sy', shipAskOf(x)); })
+      .catch(()=>{ if(hint.isConnected) hint.textContent = 'The shipping cost could not be read. It stays as it was; change it in Expenses.'; });
+  }
+  return { on,
+    err(){ if(!on()) return '';
+      if(!payer() && !invOnly()) return 'Choose who pays for the shipping.';
+      if(v('#ssCourier')==='devotee' && !v('#ssName')) return 'Who is taking it to the buyer? Enter the devotee’s name.';
+      if(payer()==='us' && read && !$('#ssCost').hidden) return shipAskRead('sy').err || '';
+      return ''; },
+    // The name and number of a devotee are checked against the app's people, as in Transfer.
+    check: async () => !(on() && v('#ssCourier')==='devotee' && await contactCheck($('#ssDev'))===false),
+    value(){ if(!on()) return old ? null : undefined;
+      const c = v('#ssCourier'), out = {payer:payer() || undefined, address:v('#ssAddr'), mode:c, note:v('#ssNote'), eta:c ? v('#ssEta') : '',
+        carrier: c==='devotee' ? v('#ssName') : '', phone: c==='devotee' ? cleanPhone(v('#ssPhone')) : '',
+        tracking: c==='shipping' ? v('#ssTrk') : '', trackingUrl: c==='shipping' ? v('#ssUrl') : ''};
+      if($('#ssDel')) out.delivered = !!c && $('#ssDel').checked;
+      if($('#ssInv')) out.invoiced = !!out.delivered && $('#ssInv').checked;
+      return out; },
+    /* Our own cost, once the sale is saved: recorded as the postage of its book, changed, or taken off. */
+    // Read before the window closes; what comes back is called once the sale is on its way.
+    cost(){ if(!on() || invOnly() || !$('#ssCost') || !read) return ()=>{};
+      const want = payer()==='us' ? shipAskRead('sy') : {on:false}, had = was;
+      if(!had && !want.on) return ()=>{};
+      return info => {
+      const exp = {cur:want.cur, amt:want.amt, location:saleExpPlace({location:info.loc}), category:'Shipping', bookLink:{k:'post', sale:info.sale},
+        desc:'Shipping: ' + info.what + (info.name ? ' for ' + info.name : '')};
+      const make = () => {
+        if(want.unknown){ delete exp.amt; pendExpAdd(Object.assign({id:'pe' + Date.now().toString(36), ts:new Date().toISOString(), at:[{loc:info.loc, seasonId:STATE.activeSeason}]}, exp)); return; }
+        if(want.reimb){ setTimeout(()=>expensesModal(null, null, Object.assign({kind:'reimburse', mine:true}, exp)), 0); return; }
+        const p = {action:'expSave', id:expId('X'), kind:'record', date:new Date().toISOString().slice(0,10), receipts:[], payTo:{}, by:whoAmI(), ...exp};
+        if(RCHOLD){ RCHOLD.push(p); return; }
+        // After the sale itself has gone, as its cost belongs to it.
+        sendInOrder(p).then(()=>toast('The shipping cost was saved')).catch(e=>alert('Saved, but the shipping cost was not: ' + e.message + '\nAdd it in Expenses.'));
+      };
+      if(had) batchCostApply(had, want, {make}); else make();
+      };
+    } };
+}
+/* The same change on this page at once, as the server makes it (saleShipPut_). */
+function ssApply(st, key, v){
+  if(!SALESHIP_ON || v===undefined) return;
+  const lists = [st.saleShips = st.saleShips || []]; if(st.everywhere) lists.push(st.everywhere.saleShips = st.everywhere.saleShips || []);
+  const now = new Date().toISOString(), me = myName() || whoAmI() || '', id = (ME && ME.email) || '';
+  lists.forEach(L=>{
+    const i = L.findIndex(r=>r.id===key);
+    if(v===null){ if(i>=0) L.splice(i, 1); return; }
+    const r = i>=0 ? L[i] : {id:key, at:now, by:me, byId:id, sentAt:'', delAt:'', invAt:'', items:{}};
+    ['payer','mode','carrier','phone','tracking','trackingUrl','eta','address','note'].forEach(k=>{ if(v[k]!==undefined) r[k] = v[k]; });
+    if(r.trackingUrl && !/^https?:\/\//i.test(r.trackingUrl)) r.trackingUrl = 'https://' + r.trackingUrl;
+    const stamp = (k, on) => { if(on===!!r[k+'At']) return; r[k+'At'] = on ? now : ''; r[k+'By'] = on ? me : ''; r[k+'ById'] = on ? id : ''; };
+    const sent = r.mode==='shipping' || (r.mode==='devotee' && !!r.carrier);
+    stamp('sent', sent); stamp('del', sent && (v.delivered===undefined ? !!r.delAt : !!v.delivered));
+    stamp('inv', !!r.delAt && (v.invoiced===undefined ? !!r.invAt : !!v.invoiced));
+    if(i<0) L.push(r);
+  });
+}
+const ssRowsOf = key => { const f = L => (L||[]).filter(s=>s.bundle===key || s.saleId===key); const a = f(STATE.sales); return a.length ? a : f((STATE.everywhere||{}).sales); };
+/* The shipping of a sale already made: assign the courier, or change anything about it. */
+function saleShipModal(key){
+  const r = ssById(key), ms = ssRowsOf(key), books = ms.filter(m=>m.bookId);
+  if(!r && !books.length){ toast('That sale is no longer in the log.', true); return; }
+  const x = r || {id:key, location:books[0].location, name:books[0].name||'', items:books.reduce((o,m)=>{ o[m.bookId] = (o[m.bookId]||0)+1; return o; }, {}), paid:ms.every(isPaid)};
+  openModal(`${mHead('Ship to Buyer')}
+    <div class="m-body">
+      <div class="note"><b>${esc(ssWhat(x))}</b>${x.name ? ' for ' + esc(x.name) : ''}, sold at ${esc(locNameFull(x.location))}.${x.name ? '' : ' No buyer’s name is on this sale. Add it with Edit on the sale.'}</div>
+      ${r ? ssStepsHTML(r) : ''}
+      ${ssFormHTML(r || {paid:x.paid}, ssCurs(x.location))}
+      <div class="err" id="modalErr"></div>
+    </div>
+    <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      ${r && !invOnly() ? '<button class="btn btn-danger" id="ssOff">Not Shipped</button>' : ''}
+      <button class="btn btn-primary" id="ssSave">Save</button></div>`);
+  const ss = ssBind(r), info = {loc:x.location, sale:(books[0]||{}).saleId || key, what:ssWhat(x), name:x.name};
+  const send = (v, msg) => commit({action:'saleShipSet', id:key, location:x.location, ship:v}, st=>ssApply(st, key, v), msg);
+  $('#ssSave').addEventListener('click', async ()=>{
+    const b = $('#ssSave'), e = ss.err(); if(e){ $('#modalErr').textContent = e; return; }
+    b.disabled = true; if(!(await ss.check())){ b.disabled = false; return; }
+    const v = ss.value(), cost = ss.cost(); send(v, v.mode ? 'Shipping saved' : 'Saved. Assign the courier when you know it.'); cost(info);
+  });
+  if($('#ssOff')) $('#ssOff').addEventListener('click', async ()=>{
+    if(!(await askSure('Take the shipping off this sale? The sale itself stays as it is.' + (r.payer==='us' ? ' A shipping cost already recorded stays in Expenses.' : ''), 'Not Shipped'))) return;
+    send(null, 'No longer shipped to the buyer'); closeModal(); });
+}
+
 /* One batch on the road, as a card. Used in the Books in transit dialog and in
    the Books in Transit section on the main screen, so both read the same.
    Where it is heading, the two arrival buttons: all of it came, or only some. */
@@ -36567,6 +36886,7 @@ function shipmentsModal(){
       <div class="cash-sub">${season?'Books Currently Between Locations':'Coming to '+esc(reg.name)}</div>
       ${inb.length ? inb.map(x=>card(x,true)).join('')
         : `<div class="cash-empty">${season?'Nothing at this time.':'Nothing on its way here.'}</div>`}
+      ${ssRoadHere().length ? `<div class="cash-sub">On Their Way to Buyers</div>${ssRoadHere().map(ssCardHTML).join('')}` : ''}
     </div>
     <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Close</button></div>`, true);
 }
@@ -36857,6 +37177,7 @@ function transitReport(list, pick, part){
   const L = ['— BOOKS IN TRANSIT —', locName(CUR_LOC)];
   const day = d => new Date(d).toLocaleDateString(LOCALE,{day:'numeric',month:'short'});
   list.filter(x=>pick.has(x.shipId)).forEach(x=>{
+    if(x.ss){ L.push(...ssReportLines(x.ss)); return; }   // b633
     const rows = shipBooks(x), sent = rows.reduce((t,r)=>t+r.sent,0);
     L.push('', '*' + (x.carrier || (x.mode==='shipping' ? (courierName(x.trackingUrl) || 'Courier') : 'A devotee')) + '*', shipLabel(x).replace(' → ', ' to '));   // b505: the courier's name, as on screen
     if(x.phone) L.push(x.phone);
@@ -37154,7 +37475,7 @@ function openStockModal(markId){
 }
 
 function transitReportModal(){
-  const list = transitHere().map(r=>r.x);
+  const list = transitHere().map(r=>r.x).concat(ssRoadHere().map(r=>({ss:r, shipId:'ss:' + r.id})));   // b633
   if(!list.length){ toast('No books in transit here.'); return; }
   const pick = new Set(list.map(x=>x.shipId)), part = {};
   list.forEach(x=>{ if(x.status==='PARTIAL') part[x.shipId] = {arr:true, left:true}; });
@@ -37165,7 +37486,7 @@ function transitReportModal(){
       <div class="hint">Choose which to report on.</div>
       <div class="tr-picks">${list.map(x=>`<div class="tr-pick">
           <label class="rep-pick"><input type="checkbox" data-trs="${esc(x.shipId)}" checked>
-            <span><b>${esc(nm(x))}</b> <span class="muted-note">${esc(shipLabel(x).replace(' → ', ' to '))} · ${shipTotal(x)} book${shipTotal(x)===1?'':'s'}${x.status==='PARTIAL' ? ' still to come' : ''}</span></span></label>
+            <span><b>${esc(x.ss ? ssCourier(x.ss) : nm(x))}</b> <span class="muted-note">${esc((x.ss ? ssRoute(x.ss) : shipLabel(x)).replace(' → ', ' to '))} · ${x.ss ? ssN(x.ss) : shipTotal(x)} book${(x.ss ? ssN(x.ss) : shipTotal(x))===1?'':'s'}${x.status==='PARTIAL' ? ' still to come' : ''}</span></span></label>
           ${x.status==='PARTIAL' ? `<div class="tr-sub">
             <label class="rep-pick"><input type="checkbox" data-trp="${esc(x.shipId)}" data-k="arr" checked><span>Books That Arrived</span></label>
             <label class="rep-pick"><input type="checkbox" data-trp="${esc(x.shipId)}" data-k="left" checked><span>Books Still in Transit</span></label></div>` : ''}
@@ -41459,6 +41780,9 @@ document.addEventListener('click',e=>{
   if(a==='shipments'){ shipmentsModal(); return; }
   if(a==='shedit'){ if(!reshipOpen(t.dataset.id)) shipEditModal(t.dataset.id); return; }
   if(a==='shparts'){ shipPartsModal(t.dataset.id); return; }
+  if(a==='ssopen'){ saleShipModal(t.dataset.key); return; }   // b633
+  if(a==='ssstep'){ const r = ssById(t.dataset.key); if(!r) return; const v = {[t.dataset.step]:true};
+    commit({action:'saleShipSet', id:r.id, location:r.location, ship:v}, st=>ssApply(st, r.id, v), t.dataset.step==='delivered' ? 'The buyer has the book' + (ssN(r)===1 ? '' : 's') : 'Invoice marked as sent'); return; }
   if(a==='undolast' || a==='redolast'){ undoRedo(a==='undolast'); return; }
   if(a==='shpartgo'){ shipPartArrive(t.dataset.id, t.dataset.part, t); return; }
   if(a==='shpartarrive'){ shipPartArrive(t.dataset.id, t.dataset.part, null); return; }   // b466: a courier's own card

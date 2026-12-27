@@ -42,6 +42,7 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     // b565: a Regional Inventory Lead hears only of the batches they sent or receive (live since b584; Gita, 25 Dec).
     opts = Object.assign({ rilOwn: true, myName: (() => { try { return String(auth.nameOf ? auth.nameOf(email) : '') || ''; } catch (e) { return ''; } })() }, opts || {});
     opts.owner = !!auth.isOwner(email);   // b574: pre-order cities that match no region, for the owner only
+    opts.trainee = !!practice && !opts.owner && !auth.isDev(email);   // b633: only App Developers see what is still in practice
     const P = places(), grants = auth.grantsOf(email).filter(g => people.activeState(P, g).active);
     const universal = auth.isAdmin(email);
     const seen = {}, out = [];
@@ -475,7 +476,7 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
   const PUSH_KIND = { stock: 'Request (Stock)', fulfil: 'Request (Pre-order)', support: 'Request (Help)', answer: 'Request (Reply)',
     instmon: 'Request (Payment Plan)', signin: 'Request (Sign-in)', claim: 'Request (Claim)',
     pay: 'To Do (Payment)', pre: 'To Do (Pre-order)', count: 'To Do (Count)', cash: 'To Do (Cash)', cashflag: 'To Do (Cash)', extrasale: 'To Do (Possible Logging Error)',
-    change: 'To Do (Change)', receive: 'To Do (Receive Books)', transit: 'To Do (Receive Books)', inst: 'To Do (Payment Reminder)', ready: 'To Do (Ready for Sales)',
+    change: 'To Do (Change)', receive: 'To Do (Receive Books)', transit: 'To Do (Receive Books)', inst: 'To Do (Payment Reminder)', ready: 'To Do (Ready for Sales)', ordship: 'To Do (Order to Ship)',
     permnew: 'To Do (Permissions)', pocity: 'To Do (Pre-order City)' };
   function pushLine(n) {
     if (n.kind === 'lowcrit' || n.kind === 'lowrev') return 'Stock Alert (' + String(n.text || '').split(': ')[0] + ')';

@@ -35,6 +35,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   app.setBookCostOn_(true);
   // b427: sellers change only their own sales, in practice first (Gita, 16 Dec).
   if (practice) app.setSellerOwnOn_(true);
+  if (practice) app.setSaleShipOn_(true);   // b633: sales shipped to their buyer, practice first
   if (practice) app.setReconSince_(true);   // b599: sales after a reconcile, practice first
   app.setRcFlag_(true);   // b629: a Reconcile flag goes onto the To Do of the person in charge; live since b632 (Gita, 27 Dec)
   const CASH_PEOPLE_ON = true; app.setCashPeople_(CASH_PEOPLE_ON);   // b619: the Cash Tracker by person; live since b626 (Gita, 27 Dec)
@@ -434,7 +435,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
      of data"): the Solo copy is the shared training copy as it is, real names and numbers. solohide.js stays, off. */
   const SOLO_HIDE = false;
   /* b605: cashMove and cashMoveAll too: an event closes once its cash is given to Rasika. */
-  const AUTO_ACTS = /^(sell|sellMulti|editSale|editBundle|deleteSale|reconExtraDel|markPaid|markBundlePaid|deliver|deliverPreorder|fulfilRemote|transferMulti|transferBulk|adjustStockBulk|setStockBulk|closeCount|reconSave\w*|reconAnswer|reconFlag|mismatchAnswer|cashHandover\w*|cashMove|cashMoveAll|cashPass|handover\w*|stockRequestSet|receiveShipment|instPay|instSet|undoActivity|undoActivityPart|payTxAsk|payTxRecv)$/;   // b623: a GPay transfer can be what lets an event close
+  const AUTO_ACTS = /^(sell|sellMulti|editSale|editBundle|deleteSale|reconExtraDel|markPaid|markBundlePaid|deliver|deliverPreorder|fulfilRemote|transferMulti|transferBulk|adjustStockBulk|setStockBulk|closeCount|reconSave\w*|reconAnswer|reconFlag|mismatchAnswer|cashHandover\w*|cashMove|cashMoveAll|cashPass|handover\w*|stockRequestSet|receiveShipment|instPay|instSet|saleShipSet|undoActivity|undoActivityPart|payTxAsk|payTxRecv)$/;   // b623: a GPay transfer can be what lets an event close
   function autoShut(kind, id, season) {
     app.setTrustedWho_({ role: 'admin', name: 'The app', email: '', grant: 'U' });
     answer({ postData: { contents: JSON.stringify({ action: 'closeLocation', kind, id, auto: true, counts: {}, season: season || '',
