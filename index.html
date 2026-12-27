@@ -2244,6 +2244,13 @@ html.practice .badge.rq{background:#F7E4F0;color:#8E2A6B;border:1px solid #E2B6D
 .badge.ship.ss-del,.ss-card .sh-tag.ss-del{background:#FFF4D6;color:#8A6A00;border-color:#EBD58F}
 .badge.ship.ss-inv,.ss-card .sh-tag.ss-inv{background:#F8E6DD;color:#8A4A2A;border-color:#E5BFAA}
 .badge.ship.ss-done,.ss-card .sh-tag.ss-done{background:var(--green-l);color:var(--green);border-color:#B7D9C2}
+/* b646 (Gita, practice Build Note 27 Dec 7:27 PM IST: "This color didn't change. The background color should be it's own."):
+   a sale shipped to its buyer is tinted in its step's colour, over the pending tint. */
+.log-item.ss-row-order,.log-item.pending.ss-row-order{background:#F3F4FD;border-color:#BFC3EE;border-left:4px solid #3F3FA0}
+.log-item.ss-row-road,.log-item.pending.ss-row-road{background:#EEF9FB;border-color:#A3D7E6;border-left:4px solid #0F6C8C}
+.log-item.ss-row-del,.log-item.pending.ss-row-del{background:#FFF9EA;border-color:#EBD58F;border-left:4px solid #8A6A00}
+.log-item.ss-row-inv,.log-item.pending.ss-row-inv{background:#FCF2EC;border-color:#E5BFAA;border-left:4px solid #8A4A2A}
+.log-item.ss-row-done,.log-item.pending.ss-row-done{background:#F1F8F3;border-color:#B7D9C2;border-left:4px solid var(--green)}
 .ss-steps{display:flex;flex-direction:column;gap:3px;font-size:12.5px}
 .ss-step{display:flex;gap:6px;color:var(--muted)} .ss-step > span{min-width:0;overflow-wrap:anywhere}
 .ss-step.on{color:var(--ink)} .ss-step.on > b{color:var(--green)}
@@ -3814,7 +3821,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b645</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b646</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -13507,7 +13514,7 @@ function logItemHTML(x, opts){
 
   const bAttr = x._bundle ? ` data-bundle="${x.bundle}"` : '';
   const idAttr = `data-id="${x.saleId}"${bAttr}`;
-  return `<div class="log-item ${rowKind?'kind-'+rowKind:''} ${pending?'pending':''} ${awaiting&&!pending?'awaiting':''} ${open?'open':''} ${needsRow2?'two':''} ${x._bundle?'bundle':''}"
+  return `<div class="log-item ${rowKind?'kind-'+rowKind:''} ${shp ? 'ss-row ss-row-'+ssStage(shp).k : ''} ${pending?'pending':''} ${awaiting&&!pending?'awaiting':''} ${open?'open':''} ${needsRow2?'two':''} ${x._bundle?'bundle':''}"
     ${conOwner?`title="${esc(conOwner.name)}"`:''}
        data-act="expand" ${idAttr}>
     <div class="li-row">
@@ -18396,6 +18403,24 @@ function rcGroupHere(loc, methods){
   return { cur: here[0].cur, members: here, expected: Math.round(here.reduce((t,m)=>t+m.expected, 0)*100)/100,
     name: here.map(m=>m.ptype).join(' + ') };
 }
+/* b646 (Gita, live Build Note 27 Dec 7:15 PM IST: "The differential is now only 3300, but it still says 5800, this should
+   change as the circumstances change."): payment types reconciled together are one line at the top too. Their gap is
+   what was counted for all of them less what the records hold for all of them now, so a sale added or edited on any one
+   of them (one that had matched) moves it. Before, only the type that took the remainder was shown, against its own records. */
+function rcGroupOpen(open, locs){
+  if(!RC_GRP_ON) return open;
+  let out = open;
+  locs.forEach(loc=>{
+    const keys = rcGroupKeys(loc); if(keys.length < 2) return;
+    const last = {}; reconPayRows(loc).forEach(r=>{ const k = r.ptype + '|' + r.cur; if(keys.includes(k) && (!last[k] || reconT(r.ts) >= reconT(last[k].ts))) last[k] = r; });
+    const rows = Object.values(last); if(rows.length < 2 || new Set(rows.map(r=>r.cur)).size > 1) return;
+    const e = RSINCE_ON ? reconSplit(loc).before : reconExpected(loc);
+    const gap = Math.round(rows.reduce((t,r)=>t + (Number(r.counted)||0) - (e[r.ptype + '|' + r.cur]||0), 0)*100)/100;
+    out = out.filter(r=>!(r.kind==='pay' && r.location===loc && last[r.ptype + '|' + r.cur]===r));
+    if(Math.abs(gap) >= 0.5) out.push({kind:'grp', location:loc, cur:rows[0].cur, gap, name:rows.map(r=>r.ptype).join(' + ')});
+  });
+  return out;
+}
 function rcTypesOf(loc, t, c){ return t===RC_GK ? rcGroupKeys(loc).filter(k=>k.split('|')[1]===c).map(k=>k.split('|')[0]) : [t]; }
 function upiTotal(st){ return Math.round(st.amts.filter(a=>a.on).reduce((t,a)=>t+a.amt, 0)*100)/100; }
 async function upiAddShots(loc, t, c, files, done){
@@ -19731,9 +19756,11 @@ function reconBar(){
   /* b605 (Gita, 26 Dec 4:54 PM IST: "how do I get rid of this message, as this does not need to be reconciled?"): at a region,
      its events' counts showed the bar, which then said the warehouse's own money still needed counting. It says so only
      once the warehouse itself has been counted. */
-  const open = [].concat(...locs.map(l=>reconOpen(l))).filter(r=>seesMoney || r.kind==='book'),
+  const open = rcGroupOpen([].concat(...locs.map(l=>reconOpen(l))).filter(r=>seesMoney || r.kind==='book'), locs),
     counted = reconPayRows(CUR_LOC).length > 0 || (CUR_LEVEL==='region' && !reconCountRow(CUR_LOC));
   const issue = r => {
+    if(r.kind==='grp'){ const at = r.location!==CUR_LOC ? esc(locName(r.location)) + ' · ' : '';   // b646
+      return `<li><button type="button" class="rb-issue" data-act="reconcile">${at}<b>${esc(r.name)}</b> <span class="rc-cur">${esc(r.cur)}</span>: ${esc(reconMoney(Math.abs(r.gap), r.cur)+(r.gap<0?' short':' over'))}</button></li>`; }
     const g = reconGapNow(r);
     const what = r.kind==='book' ? esc((bookById(r.bookId)||{name:r.bookId}).name) : esc(r.ptype)+' <span class="rc-cur">'+esc(r.cur)+'</span>';
     const gap = r.kind==='book' ? (g<0 ? Math.abs(g)+' missing' : g>0 ? g+' extra' : 'explained, to confirm')
