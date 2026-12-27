@@ -4288,7 +4288,7 @@ function vaOverride(on){
 const HDR_LVL_ON = true;
 const CLOSED_NOTES_ON = true;   // b454: names, phones and notes editable at closed places, live (Gita, 17 Dec)
 const WHOLE_EVENT_ON = true;   // b454: the Whole event / Everyone here card, live
-const TEAM_KINDS_ON = PRACTICE_NEW;   // b635: that card counts each type of book on its own (practice first)
+const TEAM_KINDS_ON = true;   // b635: that card counts each type of book on its own; live since b639 (Gita, 27 Dec: "push this live")
 const H1_APP = 'Transcendental Book Sales';
 function h1Text(t){
   const wt = $('#whTitle'), h1 = wt && wt.parentNode; if(!h1) return;
@@ -14968,7 +14968,7 @@ function sellerTilesHTML(){
       const books = scopedSales().filter(x=>x.bookId && !isPartnerSale(x)), all = bookCounts(books);
       if(TEAM_KINDS_ON) return `<div class="tcard"><div class="label">${CUR_LEVEL==='event' ? 'Whole event' : 'Everyone here'}</div>
       <div class="value tm-kinds">${teamKindsHTML(books)}</div>
-      <div class="sub">sold by everyone selling${CUR_LEVEL==='event' ? ' at this event' : ' here'}</div></div>`;
+      <div class="sub">by everyone selling${CUR_LEVEL==='event' ? ' at this event' : ' here'}</div></div>`;
       return `<div class="tcard"><div class="label">${CUR_LEVEL==='event' ? 'Whole event' : 'Everyone here'}</div>
       <div class="value">${all.sold}<span class="value-lbl">sold</span>${all.pre?`<span class="value-pre">${preNote(all)}</span>`:''}${
         lastYearHere()!==undefined ? `<span class="value-pre">Last year: ${lastYearHere()} Big Books</span>` : ''}</div>
