@@ -3781,7 +3781,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b620</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b621</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -4133,7 +4133,7 @@ function devTrainingSwitch(on){
   if(!PRACTICE || on === DEV_TRAINING) return;
   if(typeof outboxLoad==='function' && outboxLoad().length){ toast('Some saves are still being sent. Try again in a moment.', true); return; }
   try{ localStorage.removeItem(CACHE_KEY); sessionStorage.removeItem('tbs_trainee_reload'); }catch(e){}
-  try{ if(on) sessionStorage.setItem('tbs_train_from', 'practice'); else sessionStorage.removeItem('tbs_train_from'); }catch(e){}   // b620
+  try{ if(on) sessionStorage.setItem('tbs_train_from', 'practice'); else sessionStorage.removeItem('tbs_train_from'); }catch(e){}   // b621
   const q = new URLSearchParams(location.search); q.delete('training'); if(on) q.set('training', '');
   const qs = q.toString().replace(/practice=1?(&|$)/, 'practice$1').replace(/&$/, '');
   location.href = location.pathname + (qs ? '?' + qs : '') + location.hash;
@@ -4430,10 +4430,11 @@ async function soloReset(){
 /** The other side: the practice space from the live app, or the live app from practice. */
 function practiceLink(on){
   const q = new URLSearchParams(location.search);
-  /* b620 (Gita, live Build Note: "Leave training should take App developer back to wherever they were before training. (If in
+  /* b621 (Gita, live Build Note: "Leave training should take App developer back to wherever they were before training. (If in
      practice, then back to practice. If in live, then back to live.)"): Training opened from Practice leaves to Practice. */
   if(!on && DEV_TRAINING){ let from = ''; try{ from = sessionStorage.getItem('tbs_train_from') || ''; }catch(e){}
-    if(from==='practice'){ q.delete('training'); const qs = q.toString().replace(/practice=1?(&|$)/, 'practice$1').replace(/&$/, '');
+    q.delete('training');
+    if(from==='practice'){ const qs = q.toString().replace(/practice=1?(&|$)/, 'practice$1').replace(/&$/, '');
       return location.pathname + (qs ? '?' + qs : '') + location.hash; } }
   if(on) q.set('practice', '1'); else q.delete('practice');
   const qs = q.toString().replace(/practice=1/, 'practice');
@@ -8965,7 +8966,7 @@ function sheetSoldHere(){
    everyone's again. Practice first, with the Sales Screen. */
 const logSales = () => { const all = scopedSales().concat(sheetSoldHere());
   return typeof saleSimple==='function' && saleSimple() ? all.filter(x=>isMine(x) || (PODLV_MINE_ON && iDelivered(x))) : all; };
-/* b620 (Gita, practice Build Note 27 Dec: "When i sorted to the simple sales screen, the pre-orders from the spreadsheet I
+/* b621 (Gita, practice Build Note 27 Dec: "When i sorted to the simple sales screen, the pre-orders from the spreadsheet I
    delivered disappeared. They should show up as 'my sales' because I delivered them."). */
 const PODLV_MINE_ON = PRACTICE_NEW;
 function iDelivered(x){
@@ -10802,7 +10803,7 @@ function renderContextActions(){
 const PAYACCT_ON = PRACTICE_NEW;
 const payAcctOf = t => ((STATE && STATE.payAcct) || {})[String(t||'').toLowerCase()] || null;
 const PAY_PLAIN = /^(cash|card|gift|other|zelle|paypal|wise)$/i;
-/* b620 (Gita, practice Build Note 27 Dec: "Can we link payment types with the payment QRs in the system? It would be useful
+/* b621 (Gita, practice Build Note 27 Dec: "Can we link payment types with the payment QRs in the system? It would be useful
    if when someone is requested to transfer rupees that they are also given the QR with which to pay that."): an in-house
    account takes the region's QR of the same name, or the one chosen for it in 🏦 Payment Accounts. Ask to transfer then
    shows the person the in-house QRs to pay into. */
@@ -10855,7 +10856,7 @@ function payAcctModal(){
     st=>{ st.payAcct = Object.assign({}, st.payAcct||{}); const k = t.toLowerCase();
       if(o.inhouse) st.payAcct[k] = {inhouse:1}; else if(o.owner) st.payAcct[k] = {owner:o.owner, ownerName:o.ownerName}; else if(o.outside) st.payAcct[k] = {outside:1}; else delete st.payAcct[k]; },
     msg, {keepOpen:true});
-  document.querySelectorAll('#modal .pa-qrsel').forEach(q=>q.addEventListener('change', ()=>{   // b620
+  document.querySelectorAll('#modal .pa-qrsel').forEach(q=>q.addEventListener('change', ()=>{   // b621
     const t = q.closest('.pa-row').dataset.t, id = q.value;
     commit({action:'setPayAcct', type:t, inhouse:1, qr:id}, st=>{ st.payAcct = Object.assign({}, st.payAcct||{}); st.payAcct[t.toLowerCase()] = id ? {inhouse:1, qr:id} : {inhouse:1}; },
       id ? t + ' is paid into with ' + (((STATE.qr||[]).find(x=>x.id===id)||{}).label || 'that QR') : t + ' takes the QR of the same name', {keepOpen:true});
@@ -10881,7 +10882,7 @@ function payTxDue(loc){
     if(left > 0.004) out.push({loc, type:r.ptype, cur:r.cur, amt:left, owner:a.owner ? (a.ownerName || 'the account holder') : ''}); });
   return out;
 }
-/* b620 (Gita, 27 Dec 9:10 AM IST: "For this feature when it auto-triggers, there needs to be a way to mark as 'already
+/* b621 (Gita, 27 Dec 9:10 AM IST: "For this feature when it auto-triggers, there needs to be a way to mark as 'already
    transferred'"): practice. Saved as done at once, with who marked it; ↶ takes it back. */
 const PTXDONE_ON = PRACTICE_NEW;
 function payTxDone(loc, type, cur, amt){
@@ -11443,7 +11444,7 @@ function snRow(html, key){
   const badge = '';
   // b497: the side menu says Training or Practice, as the space is for this person.
   // b512: an App Developer's App Development has 🧪 Practice and 🎓 Training, always named so.
-  const named = key==='practice' ? (isDev() ? ['🧪','Practice'] : [spaceIc(), (PRACTICE ? 'Leave ' : '') + spaceName()]) : key==='training' ? ['🎓','Training'] : SN_ITEMS[key];
+  const named = key==='practice' ? (isDev() ? ['🧪','Practice'] : [spaceIc(), (PRACTICE ? 'Leave ' : '') + spaceName()]) : key==='training' ? ['🎓','Training'] : key==='reconcile' && RCSET_ON ? ['🧮','Reconcile Settings'] : SN_ITEMS[key];
   // b291 (Gita): the menu says how to stop while wording is being edited.
   const text = key==='editwording' && EDIT_WORDING ? 'Turn off Editing Wording' : named ? named[1] : inner.replace(/<[^>]+>/g,'').replace(/\s*\(\d+[^)]*\)\s*$/,'').replace(/^[^\w(]+/, '').trim();
   // A place's own actions get an icon from what they do.
@@ -13973,7 +13974,7 @@ function sortedSales(list){
    nothing. */
 const LOG_FILTERS = { book:new Set(), status:new Set(), pay:new Set(), seller:new Set() };
 const FACET_LABEL = { book:'Books', status:'Status', pay:'Payment', seller:'Seller' };
-/* b620 (Gita, practice Build Note 27 Dec: "I'd like a sellers sort in the sales log for those who can see all the sales at
+/* b621 (Gita, practice Build Note 27 Dec: "I'd like a sellers sort in the sales log for those who can see all the sales at
    once. (Not needed in Seller Permissions)"). */
 const SELLER_SORT_ON = PRACTICE_NEW;
 const sellerSortOk = () => SELLER_SORT_ON && !!STATE && !plainSeller() && !(typeof saleSimple==='function' && saleSimple());
@@ -14840,7 +14841,7 @@ function myPossession(loc){
    Permissions › “My cash” window (ME.myCashWin, sent only where the row is in use), for a role or for one person. */
 function hasMyCash(){
   if(STATE && STATE.inventoryOnly) return false;   // never sells
-  /* b620 (Gita, practice Build Note 27 Dec: "put the cash handover button where it always is, in the title screen. I should
+  /* b621 (Gita, practice Build Note 27 Dec: "put the cash handover button where it always is, in the title screen. I should
      also get this 'My cash collected' in the totals bar on my regular screen"): with a Cash person named here, everyone
      else has My cash, with its Hand Cash Over button, on the regular screen too. */
   if(rcHandTo(CUR_LOC)) return true;
@@ -17842,7 +17843,7 @@ function reconOwnerHTML(loc){
 }
 /* b472 (Gita, 19 Dec 03:48 IST): "Sellers should not see the reconcile button. Only the person designated as the
    reconciliation human and people further up in the hierarchy should see this button." */
-/* b620 (Gita, practice Build Note 27 Dec: "In the menu, reconcile should just be 'Reconcile Settings' and should just allow
+/* b621 (Gita, practice Build Note 27 Dec: "In the menu, reconcile should just be 'Reconcile Settings' and should just allow
    you to set the leads. When you click the reconcile button on the dashboard, this takes you through the protocol."). */
 const RCSET_ON = PRACTICE_NEW;
 function rcSetMay(loc){ return !!STATE && !STATE.inventoryOnly && mayLeadRecon(loc) && (isAdmin() || STATE.role==='coordinator' || !!STATE.eventLead); }
@@ -19239,7 +19240,7 @@ function reconHandWire(loc){
         if(!r){ r = {id:rid, ts:new Date().toISOString(), location:loc, kind:'owner', ptype:part, status:'done', note:'', counted:0, expected:0}; st.recon.push(r); }
         r.answer = email; r.answeredBy = email ? name : ''; r.by = by;
       }, email ? name + ' is in charge of reconciling' + (what ? ' ' + what : '') : part ? 'Back to the person in charge' : 'Back to the lead the cash is handed to', {keepOpen:true, onDone:()=>{}});
-      if($('#modal .rc-set')){ setTimeout(()=>reconSetModal(loc), 0); return; }   // b620: Reconcile Settings stays open
+      if($('#modal .rc-set')){ setTimeout(()=>reconSetModal(loc), 0); return; }   // b621: Reconcile Settings stays open
       reconSnap(loc); setTimeout(()=>reconModal(loc, 'keep'), 0);
     };
     comboBind('rcOwnerC' + part, ppl.map(x=>({v:x.email, l:x.name})), o ? o.email : '', v=>{ /* b460: names only */ const x = ppl.find(y=>y.email===v); if(x) save(x.email, x.name); });
@@ -19321,7 +19322,7 @@ function reconBar(){
   // b599: what came after the count, on its own line.
   const clean = !nIss && !left.length && !flag, since = RSINCE_ON && seesMoney ? reconSinceBar(locs, clean) : '';
   const todo = nIss || (!counted && seesMoney) || flag || left.length || holds.length;
-  /* b620 (Gita, live Build Note 27 Dec: "This reconcile was triggered accidentally and needs to be removed", her picture of
+  /* b621 (Gita, live Build Note 27 Dec: "This reconcile was triggered accidentally and needs to be removed", her picture of
      Delhi showing "Reconciled."): a region's warehouse was never reconciled; its events' counts drew the green line there.
      A region now shows the bar only for something still to do, or once its warehouse itself has been counted. */
   if(CUR_LEVEL==='region' && !todo && !since && !reconCountRow(CUR_LOC) && !reconPayRows(CUR_LOC).length){ bar.remove(); return; }
@@ -19935,7 +19936,7 @@ function comboHTML(id, shown, ph){
     placeholder="${esc(ph || 'Type to search')}" value="${esc(shown || '')}"><div class="pp-list" hidden></div></div>`;
 }
 /* add (optional): offered as "＋ Add …" for words that match nothing exactly. */
-/* b620 (Gita, practice Build Note 27 Dec: "All searchable dropdowns should have indentations to demonstrate the hierarchy,
+/* b621 (Gita, practice Build Note 27 Dec: "All searchable dropdowns should have indentations to demonstrate the hierarchy,
    including this one." with a picture of warehouses and sub-warehouses under region headings). */
 const PP_IND_ON = PRACTICE_NEW;
 function comboBind(id, items, cur, onPick, add){
@@ -19951,7 +19952,7 @@ function comboBind(id, items, cur, onPick, add){
     const rows = items.filter(x=>keep.has(x));
     const typed = inp.value.trim(), addRow = add && q && !items.some(x=>String(x.l).toLowerCase()===q)
       ? `<div class="pp-row pp-add" data-add="1">＋ Add “${esc(typed)}”</div>` : '';
-    let underHead = false;   // b620: rows under a heading, and sub-warehouses under their warehouse, sit indented
+    let underHead = false;   // b621: rows under a heading, and sub-warehouses under their warehouse, sit indented
     const ind = x => { if(!PP_IND_ON || x.kind) return ''; const sub = /\(sub-warehouse\)/i.test(String(x.l||''));
       return underHead ? (sub ? ' pp-ind2' : ' pp-ind1') : sub ? ' pp-ind1' : ''; };
     list.innerHTML = rows.length || addRow ? rows.map(x=>x.kind==='head' ? (underHead = true, `<div class="pp-row pp-head">${esc(x.l)}</div>`) : `<div class="pp-row${x.kind?' pp-'+x.kind:''}${ind(x)}${x.off?' pp-off':''}${x.v===cur?' on':''}" data-v="${esc(x.v)}">${x.html || esc(x.l)}${
@@ -29745,7 +29746,7 @@ function eventModal(edit, after){
     <div class="m-body">
       <div class="field"><label>Event name</label><input id="evname" type="text" placeholder="e.g. Gurudeva's Welcome" value="${edit?esc(locName(edit)):''}"></div>
       ${placeMetaHTML('events')}
-      ${lastYearHTML(lyEv)}
+      ${edit ? lastYearHTML(lyEv) : ''}${'' /* b621 (Gita, 27 Dec 9:19 AM IST: "Because last year's numbers are filled in by claude, we don't need the field that says, 'Last year' when we make a new event."): New event has no box; Edit keeps it, and the list still fills it in by name. */}
       ${subRegionsOf(CUR_REGION).length ? `<div class="field"><label>Sub-region</label><select id="evsub">
         <option value="">${esc((currentRegion()||{}).name||'The region')}, general</option>
         ${subRegionsOf(CUR_REGION).map(x=>`<option value="${esc(x.id)}" ${(edit ? subOfEvent(edit) : curSub())===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}
@@ -40911,7 +40912,7 @@ document.addEventListener('click',e=>{
   if(a==='ntacl'){ const n = noteByKey(t.dataset.key); if(n) autoCloseAnswer(n, t.dataset.ans, t); return; }
   if(a==='supwd'){ supportWithdraw(t.dataset.id); return; }
   if(a==='helpsend'){ helpSend(t.dataset.id, t); return; }
-  if(a==='ptxdone'){ payTxDone(t.dataset.loc, t.dataset.t, t.dataset.cur, Number(t.dataset.amt)||0); return; }   // b620
+  if(a==='ptxdone'){ payTxDone(t.dataset.loc, t.dataset.t, t.dataset.cur, Number(t.dataset.amt)||0); return; }   // b621
   if(a==='ptxask'){ payTxAsk(t.dataset.loc, t.dataset.t, t.dataset.cur, Number(t.dataset.amt)||0); return; }   // b588
   if(a==='ptxsent' || a==='ptxrecv'){ const n = noteByKey(t.dataset.key); if(n) payTxStep(a, n, t); return; }   // b588
   if(a==='supsolve'){ const n = t.dataset.key ? noteByKey(t.dataset.key) : null; helpSolve(n ? n.id : t.dataset.id); return; }
@@ -41409,7 +41410,7 @@ document.addEventListener('click',e=>{
   if(a==='curopts'){ curOptsModal(); return; }
   if(a==='closecount'){ reconModal(CUR_LOC); return; }
   if(a==='reconcile'){ if(maySeeRecon(CUR_LOC)) reconModal(CUR_LOC); return; }
-  if(a==='reconset'){ if(rcSetMay(CUR_LOC)) reconSetModal(CUR_LOC); return; }   // b620
+  if(a==='reconset'){ if(rcSetMay(CUR_LOC)) reconSetModal(CUR_LOC); return; }   // b621
   if(a==='recsince'){ if(maySeeRecon(CUR_LOC)) reconSinceModal(t.dataset.loc); return; }   // b599
   if(a==='salesready'){ salesReadyGo(CUR_LOC); return; }
   if(a==='rcextra'){ reconExtraDel(t.dataset.id); return; }   // b569

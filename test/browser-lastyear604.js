@@ -1,16 +1,16 @@
 /* Optional, needs Playwright + Chromium: node test/browser-lastyear604.js
    b604 (Gita, 26 Dec 2026: "have the app show how many books were sold at that location the previous year"; live since b610):
-   last year's Big Books are typed in New event or Edit Location, shown on the event's Big Books card and in its WhatsApp report, undone with
+   last year's Big Books are typed in Edit Location, shown on the event's Big Books card and in its WhatsApp report, undone with
    ↶, and seen by every role. The real server code, at iPhone, Android and desktop sizes. */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){ return require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'); } })();
 const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..'), API = 'https://script.google.com/x/exec', SHOT = process.env.SHOT || '';
 require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server', 'build.cjs')], { stdio: 'ignore' });
-const t = [], ck = (n, ok, x) => t.push([n + (ok ? '' : ' ' + JSON.stringify(x === undefined ? '' : x)), !!ok]);
+const KEY = 'a-long-read-only-key-0123456789', t = [], ck = (n, ok, x) => t.push([n + (ok ? '' : ' ' + JSON.stringify(x === undefined ? '' : x)), !!ok]);
 async function setup(practice) {
   const { DatabaseSync } = require('node:sqlite'), db = new DatabaseSync(':memory:'), S = { writes: [] };
   const sql = (s, ...p) => { const st = db.prepare(s); if (/^\s*select/i.test(s)) return st.all(...p); const n = Number(st.run(...p).changes) || 0; if (n) S.writes.push(s.slice(0, 40) + ' ' + p[0]); return []; };
   const { makeServer } = await import(path.join(ROOT, 'server', 'src', 'core.js'));
-  const srv = makeServer({ exec: sql, timeZone: 'UTC', practice, googleClientId: 'c', adminEmails: 'owner@example.com', fetchImpl: async u => {
+  const srv = makeServer({ exec: sql, timeZone: 'UTC', practice, readKey: KEY, googleClientId: 'c', adminEmails: 'owner@example.com', fetchImpl: async u => {
     if (/open\.er-api/.test(u)) return { ok: true, status: 200, text: async () => JSON.stringify({ rates: { USD: 1, INR: 92.946475, EUR: 0.9 }, time_last_update_utc: 'today' }) }; throw new Error('offline'); } });
   await srv.warm();
   sql('INSERT INTO session (token, email, exp, made) VALUES (?, ?, ?, ?)', 'owner', 'owner@example.com', Date.now() + 864e5, Date.now());
@@ -75,9 +75,15 @@ async function setup(practice) {
     await S.O({ action: 'closeLocation', season: S.SA, kind: 'event', id: 'ev_p', override: true }); await p.evaluate(() => pull());
     await p.set('ev_p', '63'); await p.click('#ppSave'); await p.waitForFunction(() => /Last year: 63/.test(document.querySelector('#totals').innerText), null, { timeout: 8000 }).catch(() => {});
     k = await p.see(); ck(n + 'a closed event takes it too', /Last year: 63/.test(k.card), k.card);
-    await p.at('region', 'rg_d'); await p.evaluate(() => eventModal()); await p.fill('#evname', 'Lakeside'); await p.fill('#evLast', '12'); await p.click('#saveEv');
+    // b620 (Gita, 27 Dec): New event has no box; the number comes from the list Claude sends.
+    const sent = JSON.parse(await S.as({ action: 'readOnly', key: KEY, what: 'lastyear-list', season: S.SA, list: [{ region: 'Delhi', event: 'Lakeside', sold: 12 }] }));
+    await p.at('region', 'rg_d'); await p.evaluate(() => eventModal()); await p.waitForTimeout(300);
+    if (SHOT) await p.screenshot({ path: `${SHOT}/lastyear-new-${z.tag}.png` });
+    const nw = await p.evaluate(() => { const r = document.querySelector('#saveEv').getBoundingClientRect(), f = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2), m = document.querySelector('#modal'); return { box: !!document.querySelector('#evLast') || /last year/i.test(m.innerText), hit: f && f.id === 'saveEv', w: m.scrollWidth <= m.clientWidth + 1 }; });
+    ck(n + 'New event has no last-year box; Create event shows', !nw.box && nw.hit && nw.w, nw);
+    await p.fill('#evname', 'Lakeside'); await p.click('#saveEv');
     await p.waitForFunction(() => /Last year: 12/.test(document.querySelector('#totals').innerText), null, { timeout: 8000 }).catch(() => {});
-    k = await p.see(); ck(n + 'typed while making a new event', /Last year: 12/.test(k.card), k.card);
+    k = await p.see(); ck(n + 'the new event shows its number by itself', sent.ok && /Last year: 12/.test(k.card), [sent, k.card]);
     ck(n + 'no page errors', !p.errs.length, p.errs); await p.close();
   }
   /* Live (b610, Gita: "All sellers at all levels should be able to see this", "Make this live"): every role, its own page. */
