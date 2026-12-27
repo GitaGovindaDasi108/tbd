@@ -3791,7 +3791,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b629</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b631</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -17891,7 +17891,7 @@ function reconHandHTML(loc){
     const gap = Object.keys(off).map(c=>`${reconMoney(Math.abs(off[c]), c)} ${off[c]<0?'short':'over'}`).join(' · ');
     return `<div class="rc-hand${h.flag==='mismatch'?' bad':''}">
       <div class="rc-gt"><b>${esc(h.fromName||'A seller')}</b>${self ? ' <span class="rc-cur">own cash</span>' : ''}
-        <span class="rc-nums">${esc(moneyLine(h.amounts))}${h.status==='waiting' ? ' · waiting for ' + esc(h.toName||'the lead') : ''}</span>
+        <span class="rc-nums">${esc(moneyLine(h.amounts))}${h.status==='waiting' ? ' · waiting for ' + esc(handToName(h)) : ''}</span>
         ${h.flag==='mismatch' ? `<b class="rc-bad">⚠ ${esc(gap)}</b>` : h.flag==='sorted' ? `<span class="rc-ok">✓ sorted${h.sortedBy ? ' by ' + esc(h.sortedBy) : ''}</span>`
           : h.expected ? '<span class="rc-ok">✓ matched</span>' : ''}</div>
       ${h.flag==='mismatch' ? `<div class="rc-hsub">The records say ${esc(moneyLine(h.expected) || 'nothing')}.
@@ -18296,7 +18296,7 @@ function upiAppTx(loc, t, c, full){
 /* b629 (Gita, live Build Note 27 Dec 3:17 PM IST: "We need a way to know which transactions are connected to which
    screenshots in the reconciliation function."): each payment read from a screenshot is paired with one sale of the same
    amount (oldest first), so each line says which sale it is, and each sale which screenshot it was found in. */
-const UPI_PAIR_ON = true;
+const UPI_PAIR_ON = false;   // b631 (Gita, 27 Dec 3:56 PM IST: "I just want to know which screenshot it came from, not which sale it matched."): off; each amount keeps its screenshot number
 function upiPairs(loc, t, c, st){
   const app = upiAppTx(loc, t, c, true), byAmt = {}, shot = {}, sale = new Map(), key = a => (Math.round(a*100)/100).toFixed(2);
   app.forEach(x=>{ (byAmt[key(x.amt)] = byAmt[key(x.amt)] || []).push(x); });
@@ -18451,6 +18451,7 @@ function reconGoStep(n){
   n = Math.max(0, Math.min(steps.length - 1, n));
   box.dataset.step = n;
   steps.forEach((el, i)=>{ el.hidden = i!==n; });
+  if(steps[n]) steps[n].querySelectorAll('.rc-row .cl-diff').forEach(rcDiffFit);   // b631: fitted once it can be measured
   document.querySelectorAll('#modal .rc-dot').forEach((d, i)=>{ d.classList.toggle('on', i===n); d.classList.toggle('done', i<n); });
   const b = $('#rcBack'), nx = $('#rcNext');
   if(b) b.hidden = n===0 && !box.dataset.rcf;   // b605: Reconcile's Money goes back to its transfer
@@ -19388,8 +19389,14 @@ async function reconExtraDel(id){
 function rcDiffFit(cell){
   if(!cell) return;
   if(cell.dataset.short !== undefined){ cell.textContent = cell.dataset.short; delete cell.dataset.short; }
-  cell.classList.remove('rc-dline');
-  if(!cell.dataset.long || cell.scrollWidth <= cell.clientWidth + 1) return;
+  cell.classList.remove('rc-dline'); cell.style.fontSize = '';
+  /* b631 (Gita saw "+5,800" cut off on a phone, 27 Dec): a hidden page has no widths, so this runs again when the page shows
+     (reconGoStep); a number too long for its column is made a little smaller first, then, if it still won't fit, wraps. */
+  if(!cell.clientWidth || cell.scrollWidth <= cell.clientWidth + 1) return;
+  for(let z = 11.5; z >= 9 && cell.scrollWidth > cell.clientWidth + 1; z -= 0.5) cell.style.fontSize = z + 'px';
+  if(cell.scrollWidth <= cell.clientWidth + 1) return;
+  cell.style.fontSize = '';
+  if(!cell.dataset.long) return;
   cell.dataset.short = cell.textContent; cell.textContent = cell.dataset.long; cell.classList.add('rc-dline');
 }
 function reconHandWire(loc){
