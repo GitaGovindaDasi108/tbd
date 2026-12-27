@@ -13475,6 +13475,8 @@ function describe_(action, p, result, moves, who) {
       d = { text: 'Count at Close at ' + locLabel_(p.location) + (p.dest === p.location ? ': books counted, kept there' : ': books forwarded to ' + locLabel_(p.dest)) +
                   (result && result.gaps ? ' (' + plural_(result.gaps, 'title') + ' to reconcile)' : ' (everything matched)') }; break;
     case 'reconPay': d = { text: 'Counted the money at ' + locLabel_(p.location) }; break;
+    case 'payTxAsk': d = { text: p.done ? 'Marked ' + String(p.fromType || '') + ' ' + String(p.amt || '') + ' ' + String(p.cur || '') + ' at ' + locLabel_(p.location) + ' as already transferred to an in-house account'
+      : 'Asked for ' + String(p.fromType || '') + ' ' + String(p.amt || '') + ' ' + String(p.cur || '') + ' at ' + locLabel_(p.location) + ' to be transferred to ' + String(p.toType || '') }; break;
     case 'reconRecount': d = { text: 'Recounted at ' + locLabel_(p.location) + ': ' + Object.keys(p.counts || {}).filter(function (b) { return Number(p.counts[b]) !== Number((p.from || {})[b]); })
       .map(function (b) { return bookName_(b) + ' ' + Number((p.from || {})[b]) + ' → ' + Number(p.counts[b]); }).join(', ') }; break;   // b616
     case 'rcHold': d = { text: 'Sent the reconciliation of ' + locLabel_(p.location) + ' for review' + (p.ownerName ? ' to ' + String(p.ownerName).slice(0, 60) : '') }; break;
@@ -15055,7 +15057,7 @@ function doSetPayAcct(p, who) {
   var type = String(p.type || '').replace(/\s+/g, ' ').trim().slice(0, 40), k = type.toLowerCase();
   if (!type) throw new Error('Choose a payment type.');
   var map = payAcct_(), before = JSON.stringify(map[k] || null);
-  if (p.inhouse) map[k] = { inhouse: 1 };
+  if (p.inhouse) map[k] = p.qr ? { inhouse: 1, qr: String(p.qr).slice(0, 40) } : { inhouse: 1 };   // b621: the QR to pay into it
   else if (p.owner) map[k] = { owner: String(p.owner).toLowerCase().slice(0, 200), ownerName: String(p.ownerName || '').slice(0, 80) };
   else if (p.outside) map[k] = { outside: 1 };
   else delete map[k];
@@ -15218,12 +15220,16 @@ function doPayTxAsk(p, who) {
   var amt = Math.round((Number(p.amt) || 0) * 100) / 100;
   var acct = payAcct_(), fa = acct[from.toLowerCase()] || {}, ta = acct[to.toLowerCase()] || {};
   if (!from || fa.inhouse) throw new Error('Choose a payment account that is not in-house.');
-  if (!to || !ta.inhouse) throw new Error('Choose the in-house account to send it to.');
+  /* b621 (Gita, 27 Dec 9:10 AM IST: "when it auto-triggers, there needs to be a way to mark as 'already transferred'"): practice.
+     Marked done at once, by whoever may ask; no in-house account needs naming. */
+  var done = !!p.done;
+  if (!done && (!to || !ta.inhouse)) throw new Error('Choose the in-house account to send it to.');
   if (amt <= 0) throw new Error('Enter an amount greater than zero.');
   if (!dbHas_('_paytx')) dbCreate_('_paytx', PAYTX_HEADERS);
   dbInsert_('_paytx', { id: id, ts: new Date(), location: loc, regionId: regionOfLoc_(loc), fromType: from, cur: cur, amt: amt, toType: to,
     ownerId: fa.owner || '', ownerName: fa.ownerName || '', askedBy: String(_cashBy || '').slice(0, 60), askedById: String(_meEmail || '').toLowerCase(),
-    status: 'asked', shot: '', sentAt: '', sentBy: '', recvAt: '', recvBy: '' });
+    status: done ? 'received' : 'asked', shot: '', sentAt: done ? new Date() : '', sentBy: done ? String(_cashBy || '').slice(0, 60) : '',
+    recvAt: done ? new Date() : '', recvBy: done ? String(_cashBy || '').slice(0, 60) : '' });
   markDirty_(loc);
   return id;
 }
@@ -15406,6 +15412,7 @@ function buildNotesAll_() {
    notes it built. When that build reaches the practice server (on merge), those notes move to Built by themselves, once:
    one row each, and only a note still under To Build (one put back by hand stays put; a build is done only once). */
 var BUILT_BY_CLAUDE_ = {
+  b621: ['bnmy58kjqsjwhy', 'bnmy4dlmv0gjbd', 'bnmy5ah22a6mrl', 'bnmy5ae2rdcmrn', 'bnmy4ie2lob0fk', 'bnmy4i656480y6', 'bnmy4i05qssatm', 'bnmy4e5qd3bmhs', 'bnmy4dzr9ig8cn'],   // live: Delhi's Reconciled line, Leave training back where you were; practice: Hand Cash Over in My cash, Reconcile Settings, exhibition books (already b587), delivered pre-orders mine, Seller filter, indented drop-downs, QRs for in-house accounts. Roles at places apart (bnmy4htr8ctw55) is its own PR next.
   b605: ['bnmy4bo4myg9xk', 'bnmy46gc8wekof', 'bnmy46fewd7unu', 'bnmy46933cge4x', 'bnmy49uco1n8jd'],   // live: Reconcile as Transfer for the inventory team, Rasika, cash given before closing, admins set Event Leads; practice: Edit reconciliation (instead of the Redo button asked first)
   b601: ['bnmy42ea0kjii6', 'bnmy3zbjus7p3c'],   // live: cash the handovers cover counts as counted; phone shows only new notifications
   b592: [],   // Gita in thread, 26 Dec: "Edit should be for everythign in acitivy log"
