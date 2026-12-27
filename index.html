@@ -2201,6 +2201,11 @@ html.bn17 .list-view .inv-grid > .book .bk-q2 .bk-exp{display:block;flex-basis:1
 .cl-check{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;padding:8px 2px}
 .cl-check input{width:18px;height:18px;flex:none;margin-top:2px}
 .badge.rq{background:#F1EBF8;color:#5B3F86;border:1px solid #D5C6EA;margin-left:4px}
+/* b644 (practice): each specialized sale its own colour */
+html.practice .badge.chg{background:#DDF2F0;color:#1F6F6A;border:1px solid #A9D8D3}
+html.practice .badge.filled{background:#E6E9EE;color:#4A5568;border:1px solid #C9D0DA}
+html.practice .badge.declined{background:#F3E0E0;color:#8B1E1E;border:1px solid #E0AFAF}
+html.practice .badge.rq{background:#F7E4F0;color:#8E2A6B;border:1px solid #E2B6D3}
 .log-item.rq-log{display:block;background:#F7F3FB;border:1px dashed #C9B8E0;border-radius:10px;padding:8px 11px}
 .rq-log-t{font-size:13px;color:#4A3470}
 .rq-log-m{font-size:11.5px;color:var(--muted);margin-top:2px}
@@ -2229,9 +2234,16 @@ html.bn17 .list-view .inv-grid > .book .bk-q2 .bk-exp{display:block;flex-basis:1
 .todo-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding-right:6px;scrollbar-width:thin;scrollbar-color:var(--line-d) transparent}
 .todo-scroll .log{overflow:visible;flex:none;padding-right:0;max-height:none}
 .tp-pending{--tc:#C0392B} .tp-pre{--tc:#2F6FB5} .tp-change{--tc:#B7841C} .tp-counts{--tc:#7A4FA0}
-.tt-ship,.tp-ship,.htd-sec.k-ship{--tc:#1F7A5C} .tt-inv,.tp-inv,.htd-sec.k-inv{--tc:#4B2E8F}
+.tt-ship,.tp-ship,.htd-sec.k-ship{--tc:#1F7A5C} .tt-deliv,.tp-deliv,.htd-sec.k-deliv{--tc:#0F6C8C} .tt-inv,.tp-inv,.htd-sec.k-inv{--tc:#4B2E8F}
 /* b633: a sale shipped to its buyer. */
 .badge.ship{background:#E7F0FA;color:#2F6FB5;border:1px solid #B9D2EC}
+/* b644 (Gita, 27 Dec 6:25 PM IST: "Each specialized sale should have it's own color, including our newest pending delivery"): each step of
+   a sale shipped to its buyer has its own colour, none the same as Pre-order's blue or another badge's. */
+.badge.ship.ss-order,.ss-card .sh-tag.ss-order{background:#E6E8FA;color:#3F3FA0;border-color:#BFC3EE}
+.badge.ship.ss-road,.ss-card .sh-tag.ss-road{background:#DDF3F8;color:#0F6C8C;border-color:#A3D7E6}
+.badge.ship.ss-del,.ss-card .sh-tag.ss-del{background:#FFF4D6;color:#8A6A00;border-color:#EBD58F}
+.badge.ship.ss-inv,.ss-card .sh-tag.ss-inv{background:#F8E6DD;color:#8A4A2A;border-color:#E5BFAA}
+.badge.ship.ss-done,.ss-card .sh-tag.ss-done{background:var(--green-l);color:var(--green);border-color:#B7D9C2}
 .ss-steps{display:flex;flex-direction:column;gap:3px;font-size:12.5px}
 .ss-step{display:flex;gap:6px;color:var(--muted)} .ss-step > span{min-width:0;overflow-wrap:anywhere}
 .ss-step.on{color:var(--ink)} .ss-step.on > b{color:var(--green)}
@@ -3802,7 +3814,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b643</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b644</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -3974,6 +3986,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
         <div class="todo-pane tp-change" id="changePanel" data-tab="change"><div class="log" id="changeList"></div></div>
         <div class="todo-pane tp-counts" id="countPanel" data-tab="counts"><div class="log" id="countList"></div></div>
         <div class="todo-pane tp-ship" id="shipPanel" data-tab="ship"><div class="log" id="shipList"></div></div>
+        <div class="todo-pane tp-deliv" id="delivPanel" data-tab="deliv"><div class="log" id="delivList"></div></div>
         <div class="todo-pane tp-inv" id="invPanel" data-tab="inv"><div class="log" id="invList"></div></div>
         <div class="todo-pane tp-pexp" id="pexpPanel" data-tab="pexp"><div class="log" id="pexpList"></div></div>
         </div>
@@ -13351,7 +13364,7 @@ function logItemHTML(x, opts){
     : '';
   const when=x.ts?new Date(x.ts).toLocaleString(LOCALE, {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
   // b633: shipped to its buyer. Its step says "Pending Payment" and the rest, so the plain "Pending" is not said twice.
-  const shp = ssOf(x), shpB = shp ? `<span class="badge ship">${esc(ssStage(shp).t)}</span>` : '';
+  const shp = ssOf(x), shpB = shp ? `<span class="badge ship ss-${ssStage(shp).k}">${esc(ssStage(shp).t)}</span>` : '';
 
   // Anything still owed, or a book not yet handed over, needs a second line for
   // the person's name and number. A settled sale says it all on one.
@@ -14342,7 +14355,9 @@ function renderBottom(){
   // b633: sold and still to be shipped to the buyer, and delivered with the invoice still to send.
   const ssAt = k => g.filter(x=>{ const r = ssOf(x); return r && ssStage(r).k===k; });
   const todo = renderTodo({pending:unpaid, pre:owed, change, inv:SALESHIP_ON ? ssAt('del') : [],
-    ship: !SALESHIP_ON ? [] : invOnly() ? ssHere().filter(r=>!r.sentAt).map(r=>({_ss:r, ts:r.at})) : ssAt('order')});
+    ship: !SALESHIP_ON ? [] : invOnly() ? ssHere().filter(r=>!r.sentAt).map(r=>({_ss:r, ts:r.at})) : ssAt('order'),
+    /* b644 (Gita, 27 Dec 6:25 PM IST: "pending delivery should go in the to-dos"): courier assigned, the buyer not yet confirmed. */
+    deliv: !SALESHIP_ON ? [] : invOnly() ? ssHere().filter(r=>r.sentAt && !r.delAt).map(r=>({_ss:r, ts:r.sentAt})) : ssAt('road')});
   const poN = renderPoSheet();   // b462
   const showing = [todo, road.length && !(($('#transitPanel')||{}).dataset||{}).under, asks.length, hand, poN].filter(Boolean).length;
   row.style.display = showing?'':'none';
@@ -14364,6 +14379,7 @@ const TODO_TABS = [
   {key:'change',  label:'Change We Owe',       title:'CHANGE WE OWE'},
   {key:'counts',  label:'Counts to Look Into', title:'COUNTS TO LOOK INTO'},
   {key:'ship',    label:'Orders to Ship',      title:'ORDERS TO SHIP'},          // b633
+  {key:'deliv',   label:'Pending Delivery',    title:'PENDING DELIVERY'},        // b644: on its way to the buyer, to confirm
   {key:'inv',     label:'Invoices to Send',    title:'INVOICES TO SEND'},        // b633
   {key:'pexp',    label:'Pending Expenses',    title:'PENDING EXPENSES'}
 ];
@@ -14375,7 +14391,7 @@ let TODO_LISTS = null;
 function renderTodo(lists){
   const panel = $('#todoPanel'); if(!panel) return 0;
   const counts = plainSeller() ? [] : mismatchesHere().filter(m=>m.status==='open');
-  const all = TODO_LISTS = {mine: myTodos(), pending:lists.pending, pre:lists.pre, change:lists.change, counts, ship:lists.ship||[], inv:lists.inv||[], pexp: SHIP_ON ? pendExps().filter(pendExpHere) : []};
+  const all = TODO_LISTS = {mine: myTodos(), pending:lists.pending, pre:lists.pre, change:lists.change, counts, ship:lists.ship||[], deliv:lists.deliv||[], inv:lists.inv||[], pexp: SHIP_ON ? pendExps().filter(pendExpHere) : []};
   const live = TODO_TABS.filter(x=>all[x.key].length);
   /* Your own To Dos (b387): the panel is there for anyone who may add one, so
      the first can be added from it. */
@@ -14411,6 +14427,7 @@ function renderTodo(lists){
   if(on('change')) $('#changeList').innerHTML = newestFirst(lists.change).map(x=>logItemHTML(x,{context:'change'})).join('');
   if(on('counts')) renderMismatches(newestFirst(counts));
   if(on('ship')) $('#shipList').innerHTML = newestFirst(all.ship).map(x=>x._ss ? ssCardHTML(x._ss) : logItemHTML(x,{context:'pending'})).join('');
+  if(on('deliv')) $('#delivList').innerHTML = newestFirst(all.deliv).map(x=>x._ss ? ssCardHTML(x._ss) : logItemHTML(x,{context:'pending'})).join('');   // b644
   if(on('inv')) $('#invList').innerHTML = newestFirst(all.inv).map(x=>logItemHTML(x,{showOwed:true,context:'pending'})).join('');
   if(on('pexp')) $('#pexpList').innerHTML = newestFirst(all.pexp).map(pendExpItemHTML).join('');
   if(on('mine')) $('#mineList').innerHTML = all.mine.map(myTodoItemHTML).join('');
@@ -14762,6 +14779,7 @@ function todoReport(){
   if(has('change')) offered.push(['change','Change we owe']);
   if(has('counts')) offered.push(['counts','Counts to look into']);
   if(has('ship')) offered.push(['ship','Orders to ship']);
+  if(has('deliv')) offered.push(['deliv','Pending delivery']);   // b644
   if(has('inv')) offered.push(['inv','Invoices to send']);
   if(has('pexp')) offered.push(['pexp','Pending expenses']);
   if(!offered.length){ toast('Nothing waiting here.'); return; }
@@ -14770,13 +14788,13 @@ function todoReport(){
   const shownNow = k => !TODO.off[k==='preorders'||k==='prepeople' ? 'pre' : k];
   const picks = new Set((TODO.rep && TODO.rep.some(k=>keys.includes(k))) ? TODO.rep.filter(k=>keys.includes(k)) : keys.filter(shownNow));
   const TITLE = {pending:'PAYMENTS PENDING', preorders:'PRE-ORDERS PENDING', prepeople:'PRE-ORDERS — WHO IS WAITING',
-    change:'CHANGE WE OWE', counts:'COUNTS TO LOOK INTO', ship:'ORDERS TO SHIP', inv:'INVOICES TO SEND', pexp:'PENDING EXPENSES', mine:'MY TO DOS'};
+    change:'CHANGE WE OWE', counts:'COUNTS TO LOOK INTO', ship:'ORDERS TO SHIP', deliv:'PENDING DELIVERY', inv:'INVOICES TO SEND', pexp:'PENDING EXPENSES', mine:'MY TO DOS'};
   const make = () => {
     const out = [];
     keys.filter(k=>picks.has(k)).forEach(k=>{
       const body = k==='counts'
         ? newestFirst(all.counts).map(m=>`${locName(m.location)} · ${(bookById(m.bookId)||{}).name||m.bookId}: expected ${m.expected}, counted ${m.counted} (${m.counted>m.expected?'+':''}${m.counted-m.expected})`).join('\n')
-        : k==='ship' || k==='inv' ? newestFirst(all[k]).map(x=>{ const r = x._ss || ssOf(x); return `${fmtWhen(x.ts)} · ${ssBooks(r).map(b=>b[0] + ' - ' + b[1]).join(', ')}${r.name ? ' for ' + r.name : ''}, ${ssPlace(r)} · ${k==='ship' ? ssStage(r).t : dueParts(x).map(d=>`${fmt(d.amt, d.cur)} ${CUR_SYM[d.cur]||d.cur}`).join(' + ')}`; }).join('\n')
+        : k==='ship' || k==='deliv' || k==='inv' ? newestFirst(all[k]).map(x=>{ const r = x._ss || ssOf(x); return `${fmtWhen(x.ts)} · ${ssBooks(r).map(b=>b[0] + ' - ' + b[1]).join(', ')}${r.name ? ' for ' + r.name : ''}, ${ssPlace(r)} · ${k==='ship' || k==='deliv' ? ssStage(r).t : dueParts(x).map(d=>`${fmt(d.amt, d.cur)} ${CUR_SYM[d.cur]||d.cur}`).join(' + ')}`; }).join('\n')
         : k==='mine' ? all.mine.map(x=>'• ' + x.subj + (x.desc ? '\n  ' + x.desc.trim().replace(/\n/g, '\n  ') : '')).join('\n')
         : k==='pexp' ? newestFirst(all.pexp).map(x=>`${String(x.ts||'').slice(0,10)} · ${x.desc}: cost not known yet${x.notes ? ' — ' + x.notes : ''}`).join('\n')
         : buildReport(k, {sheetPo:true});
@@ -36517,7 +36535,7 @@ function ssDet(x){
   const r = ssOf(x);
   if(!r) return ssCan(x) ? [['Shipping', `<button class="btn btn-ghost btn-sm" data-act="ssopen" data-key="${esc(ssKey(x))}">Ship to Buyer</button>`]] : [];
   const out = [['Shipping', ssStepsHTML(r)]];
-  if(!invOnly()) out.push(['Shipping paid by', r.payer==='us' ? 'Us' : 'The buyer']);
+  if(!invOnly()) out.push(r.payer==='none' ? ['Shipping cost', 'No shipping cost'] : ['Shipping paid by', r.payer==='us' ? 'Us' : 'The buyer']);   // b644
   if(r.sentAt) out.push(['Courier', esc(ssCourier(r)) + (r.phone ? ' ' + waLink(r.phone) : '') + (r.tracking ? ' ' + trkBtnHTML(r.tracking) : '')
     + (ssUrl(r) ? ` <a href="${esc(ssUrl(r))}" target="_blank" rel="noopener">Track it</a>` : '')]);
   if(r.eta) out.push(['Expected', esc(ssDay(r.eta))]);
@@ -36546,12 +36564,12 @@ function ssCardHTML(r){
   return `<details class="sh-card sh-line ss-card" data-sh="${esc(k)}"${SH_OPEN.has(k)?' open':''}>
     <summary class="sh-sum"><span class="sh-nm">${esc(road ? ssCourier(r) : 'No courier yet')}</span>${r.tracking ? trkBtnHTML(r.tracking) : ''}${r.phone?`<span class="sh-ph">${waLink(r.phone)}</span>`:''}
       <span class="sh-count">${n} book${n===1?'':'s'}</span><span class="sh-car" aria-hidden="true">▸</span><span class="sh-rt">${esc(ssRoute(r))}</span>${road ? gtShip(r) : ''}</summary>
-    <div class="sh-who">Sold to: ${esc(r.name || 'no name given')}${r.buyerPhone ? ` <span class="sh-ph">${waLink(r.buyerPhone)}</span>` : ''}<span class="sh-tag">${esc(ssStage(r).t)}</span></div>
+    <div class="sh-who">Sold to: ${esc(r.name || 'no name given')}${r.buyerPhone ? ` <span class="sh-ph">${waLink(r.buyerPhone)}</span>` : ''}<span class="sh-tag ss-${ssStage(r).k}">${esc(ssStage(r).t)}</span></div>
     ${r.address ? `<div class="sh-who">Address: ${esc(r.address)}</div>` : ''}
     ${r.confName ? `<div class="sh-who">Delivery confirmation: ${esc(r.confName)}</div>` : ''}
     ${ssUrl(r) ? `<div class="sh-who"><a href="${esc(ssUrl(r))}" target="_blank" rel="noopener">Track it</a></div>` : ''}
     <div class="sh-meta">${r.eta ? 'Expected ' + esc(ssDay(r.eta)) : 'No arrival date yet'}${r.note ? ' · ' + esc(r.note) : ''}</div>
-    ${invOnly() ? '' : `<div class="sh-meta">Shipping paid by ${r.payer==='us' ? 'us' : 'the buyer'}</div>`}
+    ${invOnly() ? '' : `<div class="sh-meta">${r.payer==='none' ? 'No shipping cost' : 'Shipping paid by ' + (r.payer==='us' ? 'us' : 'the buyer')}</div>`}
     ${road && whoOn() && !gtOn() ? `<div class="sh-meta">Sent by ${whoHTML(r.sentBy, r.sentById)}</div>` : ''}
     <div class="sh-books">${ssBooks(r).map(b=>`<span class="sh-chip">${esc(b[0])}: <b>${b[1]}</b></span>`).join('')}</div>
     <div class="sh-acts">${ssBtn(r, 'btn-sm')}<button class="btn btn-ghost btn-sm" data-act="ssopen" data-key="${esc(r.id)}">Edit Details</button></div>
@@ -36576,7 +36594,7 @@ function ssFormHTML(r, curs){
   const books = invOnly(), eta = r.eta ? String(r.eta).slice(0,10) : '', m = r.mode || '';
   return `<div class="ss-form" id="ssForm">
     ${books ? '' : `<div class="field"><label>Who pays for the shipping?</label>
-      <div class="seg" id="ssPay"><button type="button" data-ssp="buyer"${r.payer==='buyer'?' class="on"':''}>Buyer Pays</button><button type="button" data-ssp="us"${r.payer==='us'?' class="on"':''}>We Pay</button></div></div>
+      <div class="seg" id="ssPay"><button type="button" data-ssp="buyer"${r.payer==='buyer'?' class="on"':''}>Buyer Pays</button><button type="button" data-ssp="us"${r.payer==='us'?' class="on"':''}>We Pay</button><button type="button" data-ssp="none"${r.payer==='none'?' class="on"':''}>No Shipping Cost</button></div></div>
     <div id="ssCost"${r.payer==='us'?'':' hidden'}>${shipAskHTML('sy', curs, {unknown: BN10_ON && !!ME})}</div>`}
     ${SS_MOVE_ON ? '<div id="ssWho"></div>' : ''}
     <div class="field"><label>Buyer's Address (optional)</label><textarea id="ssAddr" rows="2" maxlength="400">${esc(r.address||'')}</textarea></div>
@@ -36642,19 +36660,19 @@ function ssBind(old, onTick){
   const moveTo = (id, slot, on) => { const el = $(id), to = $(slot); if(!el || !to) return;
     if(!homes[id]){ homes[id] = document.createElement('span'); homes[id].hidden = true; el.parentNode.insertBefore(homes[id], el); }
     if(on && el.parentNode!==to) to.appendChild(el); else if(!on && el.parentNode===to) homes[id].parentNode.insertBefore(el, homes[id]); };
-  const moves = () => { if(!SS_MOVE_ON) return; const t = on();
-    moveTo('#nameBox', '#ssWho', t); moveTo('#xdBox', '#ssXd', t);
+  const moves = () => { if(!SS_MOVE_ON) return; const n = on(), t = n && payer()!=='none';   // b644: with No Shipping Cost the extra is a donation again
+    moveTo('#nameBox', '#ssWho', n); moveTo('#xdBox', '#ssXd', t);
     const xl = document.querySelector('#xdBox .xd-chk span'); if(xl) xl.textContent = t ? 'Count the extra as what the buyer paid for shipping' : 'Count the extra as a donation';
     if($('#xdBox')){ $('#xdBox').classList.toggle('xd-ship', t); const mb = $('#modal .m-body'); if(mb) mb.dispatchEvent(new Event('input')); }
     const sh = document.querySelector('#specBox .spec-h'); if(sh){ if(sh.dataset.was===undefined) sh.dataset.was = sh.textContent;
-      sh.textContent = t ? sh.dataset.was.replace(/,? ?name and phone/, '') : sh.dataset.was; } };
+      sh.textContent = n ? sh.dataset.was.replace(/,? ?name and phone/, '') : sh.dataset.was; } };
   if(tick) tick.addEventListener('change', ()=>{ sync(); moves(); if(onTick) onTick(tick.checked); });
   $('#ssCourier').addEventListener('change', ()=>{ $('#modalErr').textContent = ''; sync(); });
   if($('#ssPay')) $('#ssPay').addEventListener('click', e=>{ const b = e.target.closest('[data-ssp]'); if(!b) return;
     [...$('#ssPay').children].forEach(x=>x.classList.toggle('on', x===b)); 
     // We pay: the cost is asked at once ("I don't know the cost yet" puts it on your To Do).
     if(b.dataset.ssp==='us' && !was && read){ const y = document.querySelector('#modal input[name="syShipQ"][value="1"]'); if(y && !y.checked){ y.checked = true; y.dispatchEvent(new Event('change', {bubbles:true})); } }
-    sync(); });
+    sync(); moves(); });
   sync();
   if(!read && $('#ssCost')){
     const box = $('#ssCost'), hint = document.createElement('div'); hint.className = 'hint'; hint.textContent = 'Reading the shipping cost…'; box.prepend(hint);
