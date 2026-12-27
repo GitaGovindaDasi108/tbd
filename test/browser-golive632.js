@@ -65,9 +65,14 @@ const P = { lead: 'Rita Lead', cash: 'Cash Lila Manjari Dasi', dig: 'Digital Vri
         return { next: on('#rcNext'), dots: on('.rc-dots'), save: on('#rcSave'), pin: on('.rc-pin'), flag: on('#rcFlag'), exit: on('#rcSaveExit'), label: (document.querySelector('#rcSave') || {}).innerText }; });
       ck(T + P[w] + ' has one page: the amounts, the flag and ' + sub, !v.next && !v.dots && v.save && v.pin && v.flag && !v.exit && v.label === sub, v); };
 
+    // b636: a Records amount shows in full on every size, in every currency.
+    const whole = async (n, want) => { const L = await page.evaluate(() => [...document.querySelectorAll('#modal .rc-row:not(.rc-head) > .rc-n:not(.cl-diff)')].filter(e => e.offsetParent).map(e => [e.textContent, e.scrollWidth <= e.clientWidth, parseFloat(getComputedStyle(e).fontSize)]));
+      ck(T + 'Records shows whole: ' + n, L.length && L.every(x => x[1] && x[2] >= 9) && L.some(x => x[0] === want), L); };
     // 4 and 6: the Cash person: one page, Your cash here, Confirm my cash
     await open('cash'); await go('event', 'ev_n'); await tap('#invHeading .tl-recon'); await onePage('cash', 'Submit for Review');
-    let m = await text('#modal .m-body'); ck(T + '6: Your cash here, with what they hold', /Your cash here/.test(m) && /10250000\.75|10,250,000\.75/.test(m), m); ck(T + '4: cash only', !/Kubera/.test(m), m); await fits('Cash one page');
+    let m = await text('#modal .m-body'); ck(T + '6: Your cash here, with what they hold', /Your cash here/.test(m) && /10250000\.75|10,250,000\.75/.test(m), m); ck(T + '4: cash only', !/Kubera/.test(m), m); await fits('Cash one page'); await whole('cash', '₹22,750,001.25');
+    const cur = await page.evaluate(() => { const e = document.querySelector('#modal .rc-row:not(.rc-head) > .rc-n:not(.cl-diff)'), was = e.textContent; const r = ['₹5,800', '₹122,750.50', '₹1,250,000.75', '₫1,250,000,000', '€98,750.25', '$1,234,567.89', '₹22,750,001.25'].map(v => { e.textContent = v; rcNumFit(e); return [v, e.textContent === v && e.scrollWidth <= e.clientWidth, e.style.fontSize || 'as before', e.innerHTML.includes('<wbr>') ? 'two lines' : '']; }); e.textContent = was; rcNumFit(e); return r; });
+    ck(T + 'Records fits in every currency', cur.every(x => x[1]) && cur[0][2] === 'as before', cur); if (process.env.SEE) console.log(z.w, JSON.stringify(cur));
     await tap('#rcMineOk'); await page.waitForTimeout(800); let hs = ((await state()).handovers || []).filter(h => h.location === 'ev_n');
     ck(T + '6: Confirm my cash records it as counted here, by them', hs.length === 1 && hs[0].fromId === 'cash@example.com' && hs[0].toId === 'cash@example.com' && hs[0].status === 'received' && hs[0].amounts.INR === 10250000.75 && hs[0].flag !== 'mismatch', hs);
     ck(T + '6: and the button is gone, the cash listed', !await page.locator('#rcMineOk').count() && /own cash/.test(await text('#modal .m-body')), await text('#modal .m-body')); await onePage('cash', 'Submit for Review'); await fits('Cash confirmed');
@@ -78,7 +83,7 @@ const P = { lead: 'Rita Lead', cash: 'Cash Lila Manjari Dasi', dig: 'Digital Vri
     ck(T + '5: the flag went at once, not kept back with the review', S.recon.some(r => r.kind === 'note' && r.answer === 'flagged') && !JSON.stringify(S.rcHolds).includes('reconNote'), S.recon);
     // 4: Digital payments
     await open('dig'); await go('event', 'ev_n'); await tap('#invHeading .tl-recon'); await onePage('dig', 'Submit for Review'); m = await text('#modal .m-body');
-    ck(T + '4: digital only, no cash', /Kubera/.test(m) && !/Your cash here|Cash handed over/.test(m), m); await fits('Digital one page');
+    ck(T + '4: digital only, no cash', /Kubera/.test(m) && !/Your cash here|Cash handed over/.test(m), m); await fits('Digital one page'); await whole('digital', '₹98,750,000');
     await page.locator('#modal .rc-pin[data-t="Kubera GPay"]').fill('98750000'); await tap('#rcSave'); await sure(); await page.waitForTimeout(1000);
     S = await state(); ck(T + '4: Submit sends the digital payments for review', (S.rcHolds || []).some(x => x.status === 'held' && x.sum.part === 'digital'), [S.rcHolds, await text('#modalErr')]); await done(P.dig);
     // 5: on the To Do of the person in charge, nobody else's
