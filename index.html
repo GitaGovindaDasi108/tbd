@@ -3783,7 +3783,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b625</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b626</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -7396,7 +7396,7 @@ function helpChatHTML(chat, id){
   return `<div class="hc-list"${HC_SEEN_ON && id && newest ? ` data-hcseen="${esc(String(id).replace(/^sup:/,''))}" data-hcnew="${newest}"` : ''}>${list.map((m, i)=>`<div class="hc-msg${m.mine?' me':''}"><div class="hc-by">${esc(m.mine ? 'You' : m.by)}${m.at?' · '+esc(noteWhen(m.at)):''}</div><div class="hc-tx">${esc(m.text)}</div>${
     i===lastSeen ? `<div class="hc-seen">✓ Seen ${esc(noteWhen(m.seenAt))}</div>` : ''}</div>`).join('')}</div>`;
 }
-const HC_SEEN_ON = PRACTICE_NEW;
+const HC_SEEN_ON = true;   // b626: live (Gita, 27 Dec 2026, 9:41 AM IST: "all live")
 function helpSeenCheck(root){
   if(!HC_SEEN_ON || !root || !root.querySelectorAll) return;
   root.querySelectorAll('.hc-list[data-hcseen]').forEach(el=>{
@@ -7412,7 +7412,7 @@ document.addEventListener('toggle', e=>{ const d = e.target; if(d && d.open && d
 /* b587 (live Build Note #8, Gita 25 Dec: "Please allow us to add screenshots to conversations in notifications."):
    a 📎 Add screenshots under the Write back box, like App Improvement's. The screenshot is kept like any note's
    file and named in the message as [📎n_…], so it shows as a chip that opens it. Practice first. */
-const HC_SHOT_ON = PRACTICE_NEW;
+const HC_SHOT_ON = true;   // b626: live (Gita, 27 Dec 2026, 9:41 AM IST: "all live")
 function helpReplyHTML(id){
   const ta = `<textarea rows="2" maxlength="${HC_SHOT_ON ? 2200 : 2000}" data-hcin="${esc(id)}" placeholder="Write back…"></textarea>`;
   return `<div class="hc-reply">${HC_SHOT_ON ? `<div class="hc-col">${ta}<div class="nf-box"><span class="nf-chips"></span><label class="btn btn-ghost btn-xs nf-add">📎 Add screenshots<input type="file" accept="image/*" multiple hidden></label></div></div>` : ta}
@@ -8980,7 +8980,7 @@ const logSales = () => { const all = scopedSales().concat(sheetSoldHere());
   return typeof saleSimple==='function' && saleSimple() ? all.filter(x=>isMine(x) || (PODLV_MINE_ON && iDelivered(x))) : all; };
 /* b621 (Gita, practice Build Note 27 Dec: "When i sorted to the simple sales screen, the pre-orders from the spreadsheet I
    delivered disappeared. They should show up as 'my sales' because I delivered them."). */
-const PODLV_MINE_ON = PRACTICE_NEW;
+const PODLV_MINE_ON = true;   // b626: live (Gita, 27 Dec 2026, 9:41 AM IST: "all live")
 function iDelivered(x){
   const d = String((x && x.deliveredBy) || ''); if(!x || !x.delivered || !d) return false;
   const nm = String(myName() || (ME && ME.name) || whoAmI() || ''); if(!nm) return false;
@@ -10812,14 +10812,14 @@ function renderContextActions(){
    counted, its Reconcile bar lists what sits in accounts that are not in-house, each with Ask to transfer. The request
    goes to the account holder's 🔔 (or the Regional Lead's), with 📎 Add screenshot and Transferred; then to the person
    who asked, with Mark Received. */
-const PAYACCT_ON = PRACTICE_NEW;
+const PAYACCT_ON = true;   // b626: live (Gita, 27 Dec 2026, 9:41 AM IST: "all live")
 const payAcctOf = t => ((STATE && STATE.payAcct) || {})[String(t||'').toLowerCase()] || null;
 const PAY_PLAIN = /^(cash|card|gift|other|zelle|paypal|wise)$/i;
 /* b621 (Gita, practice Build Note 27 Dec: "Can we link payment types with the payment QRs in the system? It would be useful
    if when someone is requested to transfer rupees that they are also given the QR with which to pay that."): an in-house
    account takes the region's QR of the same name, or the one chosen for it in 🏦 Payment Accounts. Ask to transfer then
    shows the person the in-house QRs to pay into. */
-const PAYQR_ON = PRACTICE_NEW;
+const PAYQR_ON = true;   // b626: live (Gita, 27 Dec 2026, 9:41 AM IST: "all live")
 function payQrOf(type, rid){
   const a = payAcctOf(type) || {}, list = rid ? qrShown(rid) : (STATE.qr||[]);
   if(a.qr) return (STATE.qr||[]).find(q=>q.id===a.qr) || null;
@@ -10896,7 +10896,7 @@ function payTxDue(loc){
 }
 /* b621 (Gita, 27 Dec 9:10 AM IST: "For this feature when it auto-triggers, there needs to be a way to mark as 'already
    transferred'"): practice. Saved as done at once, with who marked it; ↶ takes it back. */
-const PTXDONE_ON = PRACTICE_NEW;
+const PTXDONE_ON = true;   // b626: live (Gita, 27 Dec 2026, 9:41 AM IST: "all live")
 function payTxDone(loc, type, cur, amt){
   if(!(amt > 0)) return;
   const id = 'ptx' + Date.now().toString(36) + Math.random().toString(36).slice(2,6), by = myName() || '', a = payAcctOf(type) || {}, now = Date.now();
@@ -13989,7 +13989,7 @@ const LOG_FILTERS = { book:new Set(), status:new Set(), pay:new Set(), seller:ne
 const FACET_LABEL = { book:'Books', status:'Status', pay:'Payment', seller:'Seller' };
 /* b621 (Gita, practice Build Note 27 Dec: "I'd like a sellers sort in the sales log for those who can see all the sales at
    once. (Not needed in Seller Permissions)"). */
-const SELLER_SORT_ON = PRACTICE_NEW;
+const SELLER_SORT_ON = true;   // b626: live (Gita, 27 Dec 2026, 9:41 AM IST: "all live")
 const sellerSortOk = () => SELLER_SORT_ON && !!STATE && !plainSeller() && !(typeof saleSimple==='function' && saleSimple());
 const saleSeller = x => String(x.soldBy || (x._members && x._members[0] && x._members[0].soldBy) || 'Unknown');
 const STATUS_OPTS = [
@@ -16169,7 +16169,7 @@ function splitDisc(disc, weights){
    Gita, 27 Dec 2026: "there needs to be an option in specialized sales when cash is selected that says, "Already with
    Rasika"" and "It should only fire when cash is selected. It should be toward the bottom". The sale's cash goes
    straight to Rasika in the Cash Tracker (Code.gs, rasikaSync_). For the leads; a Seller hands cash to the Event Lead. */
-const RK_ON = PRACTICE_NEW;
+const RK_ON = true;   // b626: live (Gita, 27 Dec 2026, 9:41 AM IST: "all live")
 const rkMay = () => RK_ON && !!STATE && (isAdmin() || STATE.role==='coordinator' || !!STATE.eventLead);
 const rkIs = c => !!c && c.purpose==='RASIKA' && c.kind==='MOVE';
 const rkKey = s => s.bundle || s.saleId;
@@ -17895,7 +17895,7 @@ function reconOwnerHTML(loc){
    reconciliation human and people further up in the hierarchy should see this button." */
 /* b621 (Gita, practice Build Note 27 Dec: "In the menu, reconcile should just be 'Reconcile Settings' and should just allow
    you to set the leads. When you click the reconcile button on the dashboard, this takes you through the protocol."). */
-const RCSET_ON = PRACTICE_NEW;
+const RCSET_ON = true;   // b626: live (Gita, 27 Dec 2026, 9:41 AM IST: "all live")
 function rcSetMay(loc){ return !!STATE && !STATE.inventoryOnly && mayLeadRecon(loc) && (isAdmin() || STATE.role==='coordinator' || !!STATE.eventLead); }
 function reconSetModal(loc){
   openModal(`${mHead('Reconcile Settings · ' + esc(locName(loc)))}
@@ -18751,7 +18751,7 @@ let RCFLOW_ON = true;   // live (Gita's live note); a let so tests of the older 
    practice. A counted place's Reconcile has ✏️ Edit reconciliation: the book count (and the books sent with it) is taken
    back as the Activity Log's Delete would, and Reconcile opens again with the counts filled in, to change and send again.
    The money counts are filled in as they were (Reconcile always starts from the last ones). */
-const RC_EDIT_ON = PRACTICE_NEW;
+const RC_EDIT_ON = true;   // b626: live (Gita, 27 Dec 2026, 9:41 AM IST: "all live")
 const RC_EDIT_FILL = {};   // place → the counts to type in again
 async function reconEditGo(loc){
   const c = reconCountRow(loc); if(!c) return;
@@ -18851,12 +18851,12 @@ function rcDoneModal(loc, what, rb, boxes){
    what the review shows. The person in charge gets it on their To Do and on the place's Reconcile bar, and presses
    Pass (all of it is saved then, named as counted by the sender and passed by them) or Send back (to count again).
    The person in charge, or a lead where nobody is, saves at once as before. */
-const RC_HOLD_ON = PRACTICE_NEW;
+const RC_HOLD_ON = true;   // b626: live (Gita, 27 Dec 2026, 9:41 AM IST: "all live")
 /* b615 (Gita, 27 Dec 7:33 AM IST): "Cash person sees only cash reconcilition, Digitial payments sees only digital payment
    reconciluation, inventory sees only inventory. When those people click submit, the data comes into the reconcilation
    manager's purview." practice. Someone named for Cash or Digital payments does only that; anyone else does the books
    (if they count books) and the money nobody is named for. The person in charge (who passes it) does everything. */
-const RC_SPLIT_ON = PRACTICE_NEW;
+const RC_SPLIT_ON = true;   // b626: live (Gita, 27 Dec 2026, 9:41 AM IST: "all live")
 function rcMyParts(loc){   // null = every part, as before
   if(!RC_SPLIT_ON || !STATE || reconIsOwner(loc)) return null;
   const me = String((ME && ME.email) || '').toLowerCase(), is = part => { const o = reconOwner(loc, part); return !!(o && String(o.email||'').toLowerCase()===me); };
@@ -19991,7 +19991,7 @@ function comboHTML(id, shown, ph){
 /* add (optional): offered as "＋ Add …" for words that match nothing exactly. */
 /* b621 (Gita, practice Build Note 27 Dec: "All searchable dropdowns should have indentations to demonstrate the hierarchy,
    including this one." with a picture of warehouses and sub-warehouses under region headings). */
-const PP_IND_ON = PRACTICE_NEW;
+const PP_IND_ON = true;   // b626: live (Gita, 27 Dec 2026, 9:41 AM IST: "all live")
 function comboBind(id, items, cur, onPick, add){
   const box = document.getElementById(id); if(!box) return;
   const inp = box.querySelector('.pp-in'), list = box.querySelector('.pp-list');
@@ -27244,7 +27244,7 @@ function changeModal(){
    Reconcile yet), then People: whoever reconciles the cash, and Rasika. Nothing new is stored: once an event's cash is
    counted (or sent for review) the counted part is with the person who reconciles it, until they transfer it to Rasika.
    A region's coordinator account (BANK_…) is what that person holds from its warehouse. See cashPass in Code.gs. */
-const CT_ON = PRACTICE_NEW;
+const CT_ON = true;   // b626: live (Gita, 27 Dec 2026, 9:41 AM IST: "all live")
 const CT_RASIKA = 'Rasika Siromani';
 const CT = {D:null, open:new Set(), busy:false};
 const ctMail = () => String((ME && ME.email) || '').toLowerCase();
@@ -30548,13 +30548,19 @@ function placePickerHTML(id){
    warehouse. All stock should be rerouted to one of the sub-warehouses."): once a region has a sub-warehouse, books
    brought in (Add Stock, Transfer, Multiple Destinations) go to one of them, never onto the warehouse's own shelf.
    Practice first. */
-const NOMAIN_ON = PRACTICE_NEW;
+const NOMAIN_ON = true;   // b626: live (Gita, 27 Dec 2026, 9:41 AM IST: "all live")
 function swActive(regionId){ return holdersAny(regionId).filter(h=>!h.archived); }
 function noMainWhy(p){
   return NOMAIN_ON && p && p.kind==='region' && swActive(p.regionId).length
     ? (p.regionName || p.name || 'This region') + ' keeps its books in sub-warehouses, so there is no main warehouse to send to. Choose one of its sub-warehouses.' : '';
 }
 const withNoMain = refuse => p => noMainWhy(p) || (refuse ? refuse(p) : '');
+/* b626: a transfer or batch made before the sub-warehouses, opened again to edit: its warehouse can no longer be chosen,
+   so the box is empty. It says why, in the words picking it would. */
+function noMainSay(id, places, loc){
+  const box = document.getElementById(id), why = noMainWhy(places.find(p=>p.kind!=='season' && p.loc===loc)); if(!box || !why) return;
+  const er = document.createElement('div'); er.className = 'err pp-err'; er.textContent = why; box.after(er);
+}
 function bindPlacePicker(id, places, value, onPick, refuse){
   const box = document.getElementById(id);
   const inp = box.querySelector('.pp-in'), list = box.querySelector('.pp-list');
@@ -32572,6 +32578,7 @@ function addStockModal(opts){
     </div>`, true);
 
   const picker = bindPlacePicker('spPlace', places, startLoc, p=>choose(p), withNoMain());
+  if((E || R) && startLoc && !picker.value) noMainSay('spPlace', places, startLoc);
   shipAskBind('sp');
   if(BN14_ON && $('#spShip')) $('#spShip').addEventListener('change', ()=>{ spPgHead(); saveState(); });
   if(opts.source && !E) $('#spSource').value = opts.source;   // b536: back from Multiple Destinations
@@ -38166,6 +38173,7 @@ function transferStockModal(opts){
       if(p && p.kind==='holder' && !toBase.includes(p)){ const n = toBase.findIndex(x=>x.kind==='newsw' && x.regionId===p.regionId); toBase.splice(n < 0 ? toBase.length : n, 0, p); }
       sws = null; draw(); if(fillAll){ fillAll = false; fillAllNow(); } }, p=>(split ? '' : noMainWhy(p)) || (reconBusy(p) ? RECON_BUSY_MSG : ''));
   let fillAll = false;
+  if((opts.edit || opts.redo) && opts.toLoc && !toPick.value) noMainSay('xfTo', toPlaces, opts.toLoc);
   toOrder(fromPick.value);
   warmSeasons();
 
@@ -39840,7 +39848,7 @@ function personLogModal(name, id){
    the user to the protocol, don't just edit it in the activity log"): a Place drop-down above the list (Everywhere,
    or one warehouse, sub-warehouse or event), and ✏️ Edit on a transfer, which opens Transfer Stock filled in.
    Practice first. */
-const AL_PLACE_ON = PRACTICE_NEW, AL_EDIT_ON = PRACTICE_NEW;
+const AL_PLACE_ON = true, AL_EDIT_ON = true;   // b626: live (Gita, 27 Dec 2026, 9:41 AM IST: "all live")
 let AL_PLACE = '';
 function alPlaceItems(){
   const regs = (CUR_LEVEL==='season' || !CUR_REGION) ? (STATE.regions||[]) : [currentRegion()].filter(Boolean);
