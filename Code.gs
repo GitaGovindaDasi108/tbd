@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b631';
+var SERVER_BUILD = 'b633';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1304,6 +1304,7 @@ function handle(e) {
         case 'ctPair':           result = doCtPair(params); break;
         case 'ctFix':            result = doCtFix(params); break;
         case 'instSet':          result = doInstSet(params, who); break;
+        case 'saleShipSet':      result = doSaleShipSet(params, who); break;   // b633
         case 'fulfilRemote':     result = doFulfilRemote(params, who); break;
         case 'transferExternal':  doTransferExternal(params);  break;
         case 'editSale':         doEditSale(params);         break;
@@ -1394,6 +1395,7 @@ function handle(e) {
         default: throw new Error('Unknown action: ' + action);
       }
       if (params.subRegion !== undefined && SALE_SUB_KEY_[action]) tagSaleSub_(action, params);
+      if (params.ship !== undefined && SALE_SHIP_KEY_[action]) saleShipWith_(action, params, who);   // b633: part of the sale, so one ↶
       cacheClear_();                       // data changed; drop the stale copy
       reconSettle_(action);                // b595: a corrected sale settles its extra
       reconSince_(action);                 // b599: paid or handed over after the count
@@ -1570,6 +1572,7 @@ function scopedStateBuild_(who) {
   if (full.mismatches) full.mismatches = full.mismatches.filter(function (m) { return mine[String(m.location)]; });
   if (full.stockReqs) full.stockReqs = full.stockReqs.filter(function (r) { return mine[String(r.location)] || (!isSeller && !!myRegs[r.toRegion]); });
   if (full.instPlans) full.instPlans = full.instPlans.filter(function (r) { return mine[String(r.location)]; });
+  if (full.saleShips) full.saleShips = full.saleShips.filter(function (r) { return mine[r.location]; });   // b633
   if (full.eventPrices) Object.keys(full.eventPrices).forEach(function (e) { if (!mine[e]) delete full.eventPrices[e]; });
   var drafts = {};
   Object.keys(full.closeDrafts || {}).forEach(function (k) {
@@ -1622,6 +1625,7 @@ function scopedStateBuild_(who) {
     full.inventoryOnly = true; full.hideMoney = true; full.hideBank = true;
     if (who.logistics) full.logistics = true;   // b470: a Regional Inventory Lead, Logistics' view in its season
     full.soldCounts = soldCounts_(full.sales);
+    if (full.saleShips) full.saleShips = full.saleShips.map(saleShipNoMoney_);   // b633
     full.sales = []; full.cash = []; full.change = []; full.costs = []; full.handovers = [];
     if (full.recon) full.recon = full.recon.filter(function (r) { return r.kind !== 'pay' && r.kind !== 'got'; });
     if (full.rcHolds) full.rcHolds = full.rcHolds.map(rcHoldNoMoney_);   // b612
@@ -1685,6 +1689,7 @@ function scopeToSeason_(st) {
   if (st.mismatches) st.mismatches = st.mismatches.filter(function (m) { return mine[String(m.location)]; });
   if (st.stockReqs) st.stockReqs = st.stockReqs.filter(function (r) { return mine[String(r.location)] || regionOk[r.toRegion]; });
   if (st.instPlans) st.instPlans = st.instPlans.filter(function (r) { return mine[String(r.location)]; });
+  if (st.saleShips) st.saleShips = st.saleShips.filter(function (r) { return mine[r.location]; });   // b633
   // Requests this season's regions were asked to fulfill, wherever they came from.
   st.remote = (st.remote || []).filter(function (x) { return regionOk[String(x.fulfilBy)]; });
   /* Change follows the money, so it can be sitting with a coordinator rather
@@ -1907,6 +1912,8 @@ function logisticsStateJson_() {
   if (full.recon) full.recon = full.recon.filter(function (r) { return r.kind !== 'pay' && r.kind !== 'got'; });
   if (full.rcHolds) full.rcHolds = full.rcHolds.map(rcHoldNoMoney_);   // b612
   if (full.everywhere) { full.everywhere.sales = []; full.everywhere.costs = []; }
+  if (full.saleShips) full.saleShips = full.saleShips.map(saleShipNoMoney_);   // b633
+  if (full.everywhere && full.everywhere.saleShips) full.everywhere.saleShips = full.everywhere.saleShips.map(saleShipNoMoney_);
   var out = JSON.stringify(full);
   try { cachePut_(out, rev + '_logistics'); } catch (e) {}
   return out;
@@ -1982,6 +1989,7 @@ function stateJson_() {
   st.payTop = payTop_();
   st.payAcct = payAcct_();                                  // b588: which payment accounts are in-house, and whose the others are
   if (dbHas_('_paytx')) st.payTx = payTxAll_();
+  if (SALESHIP_ON_ && dbHas_('_saleships')) st.saleShips = saleShipsAll_();   // b633: sales shipped to their buyer
   if (dbHas_('_rchold')) st.rcHolds = rcHoldAll_().filter(function (r) { return r.status === 'held' || r.status === 'back'; });   // b612
   /* Who made each sale, by sign-in, and the cash handed to Event Leads (b223) —
      sent only once there are any, so nothing changes for a tour without them. */
@@ -2001,6 +2009,7 @@ function stateJson_() {
   if (evp) st.eventPrices = evp;
   // At HQ, every season's records ride along, taken before HQ's own trim.
   if (isHQ_()) st.everywhere = everywhere_(st.sales, st.inventory);
+  if (st.everywhere && st.saleShips) st.everywhere.saleShips = st.saleShips;   // b633
   // Each person's own cash over every season (b581): already read above, trimmed to the season below.
   if (st.everywhere) { st.everywhere.cash = st.cash || []; st.everywhere.handovers = st.handovers || []; st.everywhere.change = st.change || []; }
   // b462: the season's pre-order spreadsheet list, for every seller at every event (Gita's exception).
@@ -4351,6 +4360,8 @@ var SELLER_ACTIONS = {
   stockRequest:1, stockRequestSet:1,
   // Installments and payment reminders on a sale still owed (b455, checked inside).
   instSet:1,
+  // b633: shipping a sale to its buyer, at their own places (checked inside).
+  saleShipSet:1,
   // b508: choosing the right contact pairing when a name and number clash (anyone who meets the question).
   ctPair:1
 };
@@ -4532,6 +4543,8 @@ var INVENTORY_ACTIONS = { getState:1, ping:1, transferBulk:1, transferMulti:1, r
   openStock:1,
   // Requests for more stock (b382): books only.
   stockRequest:1, stockRequestSet:1,
+  // b633: the courier of a sale shipped to its buyer, and that it arrived (never the invoice; checked inside).
+  saleShipSet:1,
   // b472: "Ready for Sales Team" after stocking an event.
   salesReady:1 };
 
@@ -5627,7 +5640,7 @@ var TABLE_KEYS_ = {
   _holders: ['holderId'], _shipments: ['shipId'], _regions: ['regionId'],
   _seasons: ['seasonId'], _prices: ['regionId', 'bookId', 'cur'], _events: ['eventId'],
   _inventory: ['location', 'bookId'], _sales: ['saleId'], _cash: ['id'], _org: ['id'],
-  _stockmoves: ['id'], _activity: ['id'], _handovers: ['id'], _mismatches: ['id'], _recon: ['id'], _stockreqs: ['id'], _support: ['id'], _supmsg: ['id'], _supseen: ['id'], _exhibit: ['id'], _paytx: ['id'], _rchold: ['id'], _instplans: ['id'], _buildnotes: ['id'],
+  _stockmoves: ['id'], _activity: ['id'], _handovers: ['id'], _mismatches: ['id'], _recon: ['id'], _stockreqs: ['id'], _support: ['id'], _supmsg: ['id'], _supseen: ['id'], _exhibit: ['id'], _paytx: ['id'], _saleships: ['id'], _rchold: ['id'], _instplans: ['id'], _buildnotes: ['id'],
   _expenses: ['id']          // b238: kept by the server (server/src/expenses.js), never written here
 };
 
@@ -10232,6 +10245,7 @@ function doDeleteSale(p, noShelf) {   // noShelf (b569): an extra sale, its book
   dbDelete_('_sales', { saleId: saleId });
   markDirty_(String(target.location));
   if (!_rebuilding) rasikaSync_(String(target.bundle || '') || saleId);   // b620: its cash goes with it
+  if (!_rebuilding) saleShipDrop_(String(target.bundle || '') || saleId);   // b633: and its shipping
 }
 
 function doEditSale(p) {
@@ -11778,6 +11792,7 @@ function autoCloseFind_(ids) {
     for (var k in map) if (k.indexOf(id + '||') === 0 && (Number(map[k]) || 0) > 0) return false;
     if (ships.some(function (x) { return x.status !== 'ARRIVED' && x.toLoc === id; })) return false;
     var o = outstandingAt_([id]); if (o.owed || o.undelivered || o.counts || o.recon) return false;
+    if (saleShipOpenAt_([id])) return false;   // b633: a sale not with its buyer yet
     if (reqs.some(function (r) { return r.status === 'open' && r.location === id; })) return false;
     if (hands.some(function (h) { return h.location === id && (h.status === 'waiting' || (h.flag === 'mismatch' && h.status !== 'declined')); })) return false;
     /* b499 (Gita, 20 Dec: "only ... when there is NOTHING pending. No books, no payments pending, no money to be
@@ -11810,6 +11825,7 @@ function autoCloseRegions_(regionIds) {
     if (ships.some(function (x) { return x.status !== 'ARRIVED' && (x.toRegion === rid || x.fromRegion === rid); })) return false;
     var o = outstandingAt_(locs.concat(mine.map(function (e) { return String(e.eventId); })));
     if (o.owed || o.undelivered || o.counts || o.recon) return false;
+    if (saleShipOpenAt_(locs.concat(mine.map(function (e) { return String(e.eventId); })))) return false;   // b633: a sale not with its buyer yet
     if (reqs.some(function (q) { return q.status === 'open' && (locs.indexOf(q.location) >= 0 || q.toRegion === rid); })) return false;
     if (hands.some(function (h) { return locs.indexOf(h.location) >= 0 && (h.status === 'waiting' || (h.flag === 'mismatch' && h.status !== 'declined')); })) return false;
     return true;
@@ -13177,7 +13193,7 @@ function moveLine_(m) {
 
 /* Noted just before a change runs, for the few things whose undo needs it. */
 function activityBefore_(action, p) {
-  _activityBefore = null;
+  _activityBefore = null; _saleShipDid = '';
   if (!_jrnOuter) {
     _jrnSnap = JRN_OFF_[action] ? null : {};
     _jrnMoves = [];
@@ -13327,6 +13343,14 @@ function describe_(action, p, result, moves, who) {
       d = { text: (p.stopped ? 'Stopped the payment reminders for ' : 'Set the payment plan for ') + (ir.bookId ? bookName_(String(ir.bookId)) : 'a sale') + (ir.name ? ' for ' + ir.name : '') +
                   (!p.stopped && (p.dates || []).length > 1 ? ': ' + p.dates.length + ' installments of ' + r2Text_(p.amt) + ' ' + p.cur : ''), undo: null };
       if (ir.location) locs[String(ir.location)] = 1;
+      break;
+    }
+    case 'saleShipSet': {   // b633
+      var ssr = instRows_(p.id), ss0 = ssr[0] || {}, ssn = ssr.filter(function (x) { return x.bookId; });
+      if (!_saleShipDid) return null;
+      d = { text: _saleShipDid + ': ' + (ssn.length > 1 ? plural_(ssn.length, 'book') : bookName_(String((ssn[0] || ss0).bookId || ''))) +
+                  (ss0.name ? ' for ' + ss0.name : '') + ', sold at ' + locLabel_(String(ss0.location || '')), undo: null };
+      if (ss0.location) locs[String(ss0.location)] = 1;
       break;
     }
     case 'supportRequest': {
@@ -13594,6 +13618,7 @@ function activityRecord_(action, p, result, who) {
     // Nothing to say in the log: ↶ can still take it back (b361).
     if (!d || !d.text) { if (jrn) jrnQuiet_(action, p, result, who, jrn); return; }
     if (p.withRasika && /^(sell|sellBundle|donate|editSale|editBundle)$/.test(action)) d.text += ', cash already with Rasika';   // b620
+    if (_saleShipDid && (action === 'editSale' || action === 'editBundle')) d.text += '. ' + _saleShipDid;   // b633
     activitySheet_();
     dbAddCols_('_activity', ACTIVITY_HEADERS);
     jrnRedoClear_();
@@ -14871,6 +14896,115 @@ function doInstSet(p) {
   }
   return id;
 }
+/* ---- Sell to shipment (b633, practice first) -------------------------------
+   Gita, 27 Dec 2026, 3:46 PM IST: "We make a sale, and from that sale, we need to ship the book. We need to mark if the
+   buyer paid for shipping or if we are paying for shipping ... shipping information like we do when we transfer ... Or if
+   it's a devotee, the devotee's information ... the Book in Transit feature should show the book at the warehouse itself
+   ... confirm the buyer has received the book." And for an order paid later: Order in (Pending Payment), Courier assigned
+   (Pending Delivery), Delivered (Delivery Complete), Invoice sent (Payment Incoming), Invoice paid (Sale Complete).
+
+   _saleships: one row a shipped sale, named by the sale (or the whole multi-book sale), changed in place. The sale has
+   already taken its books off the shelf, so nothing here touches stock or money. Where it was sold, what it holds, the
+   buyer and whether it is paid are always read from the sale itself. Each step keeps when, and who did it. */
+var SALESHIP_ON_ = false;
+function setSaleShipOn_(v) { SALESHIP_ON_ = !!v; }
+var SALESHIP_HEADERS = ['id','payer','mode','carrier','phone','tracking','trackingUrl','eta','address','note','at','by','byId',
+                        'sentAt','sentBy','sentById','delAt','delBy','delById','invAt','invBy','invById'];
+var SALESHIP_TEXT_ = { carrier: 120, phone: 60, tracking: 120, trackingUrl: 500, eta: 10, address: 400, note: 500 };
+var SALE_SHIP_KEY_ = { sell: 'saleId', editSale: 'saleId', sellBundle: 'keepBundleId', editBundle: 'bundle' };
+var _saleShipDid = '';   // what the current request changed, for the Activity Log
+function saleShipRow_(id) {
+  if (!id || !dbHas_('_saleships')) return null;
+  return objectsOf_('_saleships').filter(function (r) { return String(r.id) === String(id); })[0] || null;
+}
+function saleShipsAll_() {
+  if (!dbHas_('_saleships')) return [];
+  var rows = objectsOf_('_saleships').filter(function (r) { return r && r.id; });
+  if (!rows.length) return [];
+  var want = {}, by = {};
+  rows.forEach(function (r) { want[String(r.id)] = 1; });
+  objectsOf_('_sales').forEach(function (x) { var k = String(x.bundle || '') || String(x.saleId); if (want[k]) (by[k] = by[k] || []).push(x); });
+  return rows.filter(function (r) { return by[String(r.id)]; }).map(function (r) {
+    var sale = by[String(r.id)], items = {}, s0 = sale[0], o = { id: String(r.id), location: String(s0.location || ''), ts: dateText_(s0.ts || ''),
+      name: String(s0.name || ''), buyerPhone: String(s0.phone || ''), multi: !!String(s0.bundle || '') };
+    sale.forEach(function (x) { if (x.bookId) items[String(x.bookId)] = (items[String(x.bookId)] || 0) + (Number(x.qty) || 1); });
+    o.items = items;
+    o.paid = !sale.some(function (x) { return pendingFlag_(x) || dueAmt_(x) > 0; });
+    SALESHIP_HEADERS.forEach(function (h) { if (h !== 'id') o[h] = /At$|^at$/.test(h) ? (r[h] ? dateText_(r[h]) : '') : String(r[h] || ''); });
+    return o;
+  });
+}
+/* For the roles that look after the books only: nothing about the payment. */
+function saleShipNoMoney_(r) {
+  var o = Object.assign({}, r); ['paid', 'invAt', 'invBy', 'invById', 'payer'].forEach(function (k) { delete o[k]; });
+  return o;
+}
+function saleShipOpenAt_(locs) {
+  if (!SALESHIP_ON_ || !dbHas_('_saleships')) return false;
+  var here = {}; locs.forEach(function (l) { here[String(l)] = 1; });
+  return saleShipsAll_().some(function (r) { return here[r.location] && !r.delAt; });
+}
+function saleShipDrop_(id) {
+  if (!saleShipRow_(id) || instRows_(id).length) return;
+  dbDelete_('_saleships', { id: String(id) });
+}
+/* Sent with a sale or its edit. ship: the shipping, or null for none any more. */
+function saleShipWith_(action, p, who) {
+  var id = String(p[SALE_SHIP_KEY_[action]] || '');
+  if (action === 'editSale') { var one = saleRowById_(id); if (one && String(one.o.bundle || '')) id = String(one.o.bundle); }
+  saleShipPut_(id, p.ship, who);
+}
+function doSaleShipSet(p, who) {
+  var id = String(p.id || ''), rows = instRows_(id);
+  if (!rows.length) throw new Error('That sale is no longer in the log.');
+  if (rows.some(function (r) { return !whoCovers_(who, String(r.location)); })) throw new Error('That sale belongs to another location.');
+  saleShipPut_(id, p.ship, who);
+  return id;
+}
+/* Only what v names changes; one row, and only its changed cells, is written. */
+function saleShipPut_(id, v, who) {
+  if (!SALESHIP_ON_) throw new Error('Shipping a sale to its buyer is not switched on here yet.');
+  var old = saleShipRow_(id), rows = instRows_(id);
+  if (!rows.length) return;
+  var books = !!(who && who.inventory);
+  if (v === null) {
+    if (books) throw new Error('The inventory roles cannot take the shipping off a sale.');
+    if (old) { dbDelete_('_saleships', { id: String(id) }); _saleShipDid = 'No longer shipped to the buyer'; markDirty_(String(rows[0].location)); }
+    return;
+  }
+  v = v || {};
+  if (!rows.some(function (x) { return x.bookId; })) throw new Error('There is no book on this sale to ship.');
+  if (rows.some(function (x) { return String(x.type) === 'PREORDER' && !isDelivered_(x); }))
+    throw new Error('A pre-order is shipped once its book is here: press Deliver on it first, then Ship to Buyer.');
+  if (books && (v.invoiced !== undefined || !old)) throw new Error('The inventory roles look after the books only.');
+  var now = new Date(), me = String(_cashBy || '').slice(0, 60), myId = String(_meEmail || '').toLowerCase().slice(0, 200);
+  var had = old || {}, set = {}, did = [];
+  var put = function (k, val) { if (String(had[k] === undefined || had[k] === null ? '' : had[k]) !== String(val)) set[k] = val; };
+  var val = function (k) { return String(set[k] !== undefined ? set[k] : (had[k] === undefined || had[k] === null ? '' : had[k])); };
+  var stamp = function (k, on) { set[k + 'At'] = on ? now : ''; set[k + 'By'] = on ? me : ''; set[k + 'ById'] = on ? myId : ''; };
+  if (v.payer !== undefined && !books) put('payer', v.payer === 'us' || v.payer === 'buyer' ? v.payer : '');
+  if (v.mode !== undefined) put('mode', v.mode === 'shipping' || v.mode === 'devotee' ? v.mode : '');
+  Object.keys(SALESHIP_TEXT_).forEach(function (k) { if (v[k] !== undefined) put(k, String(v[k] === null ? '' : v[k]).trim().slice(0, SALESHIP_TEXT_[k])); });
+  if (!val('payer')) throw new Error('Choose who pays for the shipping.');
+  if (val('trackingUrl') && !/^https?:\/\//i.test(val('trackingUrl'))) set.trackingUrl = 'https://' + val('trackingUrl');
+  if (val('eta') && !/^\d{4}-\d{2}-\d{2}$/.test(val('eta'))) throw new Error('That arrival date does not look right.');
+  if (v.mode === 'devotee' && !val('carrier')) throw new Error('Enter the name of the devotee taking it to the buyer.');
+  var sent = val('mode') === 'shipping' || (val('mode') === 'devotee' && !!val('carrier'));
+  var wasSent = !!had.sentAt, del = v.delivered === undefined ? !!had.delAt : !!v.delivered, inv = v.invoiced === undefined ? !!had.invAt : !!v.invoiced;
+  if (v.delivered && !sent) throw new Error('Say who takes it to the buyer first.');
+  if (!sent) del = false;
+  if (v.invoiced && !del) throw new Error('The invoice is sent once the buyer has received the books.');
+  if (!del) inv = false;
+  if (Object.keys(set).length) did.push(old ? 'Changed the shipping to the buyer' : 'To be shipped to the buyer');
+  if (sent !== wasSent) { stamp('sent', sent); did = [sent ? 'Courier assigned (' + (val('carrier') || val('tracking') || 'shipping company') + (val('carrier') && val('tracking') ? ', tracking ' + val('tracking') : '') + ')' : 'Courier taken off']; }
+  if (del !== !!had.delAt) { stamp('del', del); did.push(del ? 'Buyer received the books' : 'Marked as not received yet'); }
+  if (inv !== !!had.invAt) { stamp('inv', inv); did.push(inv ? 'Invoice sent' : 'Marked the invoice as not sent'); }
+  if (!Object.keys(set).length && old) return;
+  if (!dbHas_('_saleships')) dbCreate_('_saleships', SALESHIP_HEADERS);
+  if (old) dbUpdate_('_saleships', firstOnly_({ id: String(id) }), set);
+  else dbInsert_('_saleships', Object.assign({ id: String(id), at: now, by: me, byId: myId }, set));
+  _saleShipDid = did.join(', ').replace(/, ([A-Z])/g, function (m, c) { return ', ' + c.toLowerCase(); });
+}
 /* b468 (Gita, 18 Dec 22:06 IST): "a delegate button on all items within requests". The contact watching a
    payment plan hands it to someone else in the app; who delegated it is kept. One row updated. */
 function doInstDelegate(p, who) {
@@ -15864,6 +15998,16 @@ function noticesFor_(who, grant, email, opts) {
     if ((Number(s.changeamt) || 0) > 0)
       add({ key: 'chg:' + s.saleId, group: 'todo', kind: 'change', loc: loc, at: at(s.ts),
             text: 'Change we owe: ' + r2Text_(s.changeamt) + ' ' + String(s.changecur || '') + who2 });
+  });
+  /* b633: sales to be shipped to their buyer: the next step of each, until the buyer has the books and, when the
+     payment is still to come, the invoice is out. */
+  if (SALESHIP_ON_ && dbHas_('_saleships') && !(opts && opts.trainee)) saleShipsAll_().forEach(function (r) {
+    var step = !r.sentAt ? 'send' : !r.delAt ? 'road' : (!r.paid && !r.invAt && money) ? 'inv' : '';
+    if (!step || !covers(r.location)) return;
+    var nb = Object.keys(r.items).reduce(function (t, b) { return t + r.items[b]; }, 0), one = Object.keys(r.items)[0];
+    var what = (nb > 1 ? plural_(nb, 'book') : bookName_(one || '')) + (r.name ? ' \u2014 ' + r.name : '');
+    add({ key: 'osh:' + r.id + ':' + step, group: 'todo', kind: 'ordship', loc: r.location, at: at(step === 'send' ? r.at : step === 'road' ? r.sentAt : r.delAt), id: r.id,
+          text: (step === 'send' ? 'Order to ship: ' : step === 'road' ? 'On its way to the buyer, to confirm: ' : 'Invoice to send: ') + what });
   });
   /* b574 (Gita, 24 Dec: "if this happens again (a city that is not one of the 6 book tour regions, send me a
      notification. Just me.)"): opts.owner is the owner's own login, nobody else's. */

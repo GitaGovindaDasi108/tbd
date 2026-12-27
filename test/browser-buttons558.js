@@ -16,7 +16,7 @@ const PRACTICE = process.env.LIVE ? '' : '?practice', SHOT = process.env.SHOT ||
 const OPEN = { 'Transfer': `transferStockModal({fromLoc:'${WH}',toLoc:'ev_k'})`, 'Add Stock': 'addStockModal()', 'Subtract Stock': 'subtractStockModal()',
   'Multiple Destinations': 'addStockMultiModal({})', 'Reconcile': `reconModal('ev_k')`, 'Not Arrived Yet': 'notArrivedModal()', 'Stock Report': 'stockReportModal()',
   'Request Stock': 'stockReqModal()', 'Expenses': 'expensesModal()', 'Money': 'cashModal()', 'Change': 'changeModal()', 'Donation': 'donationModal()', 'Uncategorised': 'uncatModal()',
-  'Bundle': 'bundleModal()', 'Event': 'eventModal()', 'Region': 'regionModal()', 'Season': 'newSeasonModal()', 'Prices': 'pricesModal()', 'Titles': 'titlesModal()',
+  'Bundle': 'bundleModal()', 'Ship to Buyer': `saleShipModal((STATE.sales.find(x=>x.type==='SALE' && x.bookId && !x.bundle) || STATE.sales.find(x=>x.type==='SALE') || {}).saleId)`, 'Event': 'eventModal()', 'Region': 'regionModal()', 'Season': 'newSeasonModal()', 'Prices': 'pricesModal()', 'Titles': 'titlesModal()',
   'Payment Types': 'payTypesModal()', 'Sub-Warehouses': 'holdersModal()', 'Books in Transit': 'shipmentsModal()', 'To Do': 'myTodoModal()', 'Handover': 'handoverModal()',
   'Costs': 'costsModal()', 'Profile': 'youModal()', 'Bell': 'bellModal()', 'Move Sales': 'whMoveAnyModal()', 'Close Event': `closeSimpleModal('event')`,
   'Exhibition Books': "(goTo('event','ev_k'), exhibitModal())", 'View as': 'viewAsModal()' };
