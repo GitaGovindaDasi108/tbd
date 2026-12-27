@@ -12258,7 +12258,8 @@ function renderTotals(){
          Sales bottom right; on a phone total, currencies, costs and donations
          with their words (b302, Gita), then Net Sales. */
       const cs0 = scopedCosts(), cs = cs0.filter(c=>!c.bc), cu = cs.reduce((t,c)=>t+toUSDAt(Number(c.amt)||0, c.cur, c.location), 0);
-      const du = s.filter(x=>x.type==='DONATION' && received(x)).reduce((t,x)=>t+saleUsd(x), 0);
+      const du = s.filter(x=>realDon(x) && received(x)).reduce((t,x)=>t+saleUsd(x), 0);
+      const su = s.filter(x=>shipFee(x) && received(x)).reduce((t,x)=>t+saleUsd(x), 0);   // b642: its own line
       const bk = cs0.filter(c=>c.bc).reduce((t,c)=>t+(Number(c.amt)||0), 0), net0 = seesNet();
       /* At Global Level only (b298, Gita): Net Sales alone top left, Expenses
          and Donations top right, Total Collections bottom left and the
@@ -12269,7 +12270,8 @@ function renderTotals(){
       const eC = s.some(x=>received(x) && !usdExact(x)), eX = cs.some(c=>!usdCostExact(c)), eN = eC || eX;
       const D0 = (v, e) => (Math.round(v*100) < 0 ? '−' : '') + (e ? '≈' : '') + '$' + usdT(Math.abs(v));
       const cost = {}; cs.forEach(c=>{ if(Number(c.amt)) cost[c.cur]=(cost[c.cur]||0)+(Number(c.amt)||0); });
-      const dons = {}; s.filter(x=>x.type==='DONATION' && received(x)).forEach(x=>legs(x).forEach(l=>{ if(l.amt) dons[l.cur]=(dons[l.cur]||0)+l.amt; }));
+      const dons = {}; s.filter(x=>realDon(x) && received(x)).forEach(x=>legs(x).forEach(l=>{ if(l.amt) dons[l.cur]=(dons[l.cur]||0)+l.amt; }));
+      const ships = {}; s.filter(x=>shipFee(x) && received(x)).forEach(x=>legs(x).forEach(l=>{ if(l.amt) ships[l.cur]=(ships[l.cur]||0)+l.amt; }));
       /* The books' cost in the currency their bills were paid in (b380, Gita:
          "Printing and shipping of seasons was not done in dollars it was done
          in rupees"): exact in rupees when the bills were in rupees. */
@@ -12281,7 +12283,7 @@ function renderTotals(){
       const Wof = K => { const sm = o => Object.keys(o).reduce((t,c)=>t+convCur(o[c], c, K), 0), es = o => Object.keys(o).some(c=>c!==K && Math.abs(o[c])>0.004);
         const g = sm(got), c = sm(cost), d = sm(dons), b = sm(bkO), bE = es(bkO);
         return { tot:{v:g, e:es(got)}, cu:{v:-(c + (net0 ? b : 0)), e:es(cost) || (net0 && bE)},
-          du:{v:d, e:es(dons)}, net:{v:g - c - d - b, e:es(got) || es(cost) || es(dons) || bE} }; };
+          du:{v:d, e:es(dons)}, su:{v:sm(ships), e:es(ships)}, net:{v:g - c - d - b, e:es(got) || es(cost) || es(dons) || bE} }; };
       const W = Wof(PC);
       // b379 (Gita): the big figure and the grey line swap places; no italic dollars.
       const D = (v, e, w) => !inPC ? D0(v, e) : P(w.v, w.e);
@@ -12302,13 +12304,15 @@ function renderTotals(){
       if(isHQ() && net0) return `<div class="tcard usd tc-coll tc-hq${bcW}">
       <div class="tc-q1"><div class="label">Net Sales</div><div class="value tc-net">${D(net, eN, W.net)}</div>${EQ(net, eN, 'net')}</div>
       <div class="tc-q2 sub">${cuS > 0.004 ? `<div class="sub-cost"><span class="tc-w">Expenses </span>${D(-cuS, eXS, W.cu)}${EQ(-cuS, eXS, 'cu')}</div>` : ''}${bkLine}${
-        du ? `<div class="sub-don"><span class="tc-w">Donations </span>${D(du, s.some(x=>x.type==='DONATION' && received(x) && !usdExact(x)), W.du)}</div>` : ''}</div>
+        du ? `<div class="sub-don"><span class="tc-w">Donations </span>${D(du, s.some(x=>realDon(x) && received(x) && !usdExact(x)), W.du)}</div>` : ''}${
+        su ? `<div class="sub-don sub-ship"><span class="tc-w">Shipping paid by buyers </span>${D(su, s.some(x=>shipFee(x) && received(x) && !usdExact(x)), W.su)}</div>` : ''}</div>
       <div class="tc-q3"><div class="label">Total Collections</div><div class="tc-sm">${D(totUsd, eC, W.tot)}</div></div>
       <div class="tc-q4"><div class="label">Collections by Currency</div><div class="sub tc-bal">${(inPC ? swapLine(got, D0(totUsd, eC)) : moneyBal(got))||'nothing collected yet'}</div></div></div>`;
       return `<div class="tcard usd tc-coll${bcW}">
       <div class="tc-q1"><div class="label">Total Collections</div><div class="value">${D(totUsd, eC, W.tot)}</div></div>
       <div class="tc-q2 sub">${cuS > 0.004 ? `<div class="sub-cost"><span class="tc-w">Expenses </span>${D(-cuS, eXS, W.cu)}${EQ(-cuS, eXS, 'cu')}</div>` : ''}${net0 ? bkLine : ''}${
-        du ? `<div class="sub-don"><span class="tc-w">Donations </span>${D(du, s.some(x=>x.type==='DONATION' && received(x) && !usdExact(x)), W.du)}</div>` : ''}</div>
+        du ? `<div class="sub-don"><span class="tc-w">Donations </span>${D(du, s.some(x=>realDon(x) && received(x) && !usdExact(x)), W.du)}</div>` : ''}${
+        su ? `<div class="sub-don sub-ship"><span class="tc-w">Shipping paid by buyers </span>${D(su, s.some(x=>shipFee(x) && received(x) && !usdExact(x)), W.su)}</div>` : ''}</div>
       <div class="tc-q3 sub tc-bal">${(inPC ? swapLine(got, D0(totUsd, eC)) : moneyBal(got))||'nothing collected yet'}</div>
       ${net0 ? `<div class="tc-q4"><div class="label">Net Sales</div><div class="tc-net">${D(net, eN || bk > 0.004, W.net)}</div>${EQ(net, eN || bk > 0.004, 'net')}</div>` : ''}</div>`;
     })()}
@@ -12957,7 +12961,7 @@ function renderPayments(target){
   sales.forEach(x=>{
     if(!received(x)) return;
     const g = groups.find(gr=>gr.locs.includes(x.location));
-    const isDonation = (x.type === 'DONATION');
+    const isDonation = realDon(x);   // b642: the buyer's shipping is in its payment type, not a donation
     const isCon = isPartnerSale(x);
     if(isCon){
       legs(x).forEach(l=>{
@@ -13313,7 +13317,7 @@ function logItemHTML(x, opts){
   }
   const book = x._bundle
     ? ((opts.context==='pre') ? bundlePreTitle() : bundleTitle(x))
-    : isDon ? 'Donation'
+    : isDon ? (shipFee(x) ? 'Shipping paid by buyer' : 'Donation')
     : isUncat(x) ? 'Uncategorized sales · ' + uncatWords(x) + (uncatAnyEst(x) ? ' (estimate)' : '')
     : bookById(x.bookId).name;
   // A delivered pre-order becomes an ordinary SALE, so without this it would be
@@ -13596,7 +13600,7 @@ function rcptHTML(members){
   const one = members.length > 1 ? groupBundles(members).find(x=>x._bundle) || members[0] : members[0];
   const lines = [], at = {};
   members.forEach(m=>{
-    if(m.type==='DONATION'){ lines.push({name:'Donation', hsn:'', n:0, legs:legs(m), each:[]}); return; }
+    if(m.type==='DONATION'){ lines.push({name:shipFee(m) ? 'Shipping' : 'Donation', hsn:'', n:0, legs:legs(m), each:[]}); return; }
     const pre = m.type==='PREORDER' && !m.delivered;
     const k = m.bookId + (pre ? '|pre' : '');
     if(!at[k]){ at[k] = {name:bookById(m.bookId).name + (pre ? ' (pre-order)' : ''), hsn:RCPT_HSN, n:0, legs:[], each:[]}; lines.push(at[k]); }
@@ -14211,10 +14215,15 @@ function renderLogFilter(){
 
 /* "6 Books", or the book's name for one; "+ Donation" when the extra paid was
    kept as a donation (b371). */
+/* b642 (Gita chose 27 Dec 6:04 PM IST: "Its own line: Shipping paid by buyer"): the extra a buyer pays over the books' price on a
+   sale shipped to them. Split off like a donation (a DONATION row, so the money is counted in its payment type), named _s
+   instead of _d: counted in Collections, but never as book sales or a donation. */
+function shipFee(x){ return !!x && x.type==='DONATION' && /_s$/.test(String(x.saleId||'')); }
+function realDon(x){ return !!x && x.type==='DONATION' && !shipFee(x); }
 function bundleTitle(x){
   const books = x._members ? x._members.filter(m=>m.type!=='DONATION') : [];
   const t = x._count===1 && books[0] ? bookById(books[0].bookId).name : (x._count+' Books');
-  return x._don>0 ? t+' + Donation' : t;
+  return t + (x._don>0 ? ' + Donation' : '') + (x._ship>0 ? ' + Shipping' : '');
 }
 function groupBundles(list){
   const byId={}, order=[], singles=[];
@@ -14247,8 +14256,9 @@ function groupBundles(list){
     return Object.assign({}, head, legFields(merged), {
       _bundle:true, _members:members, _count:members.filter(m=>m.type!=='DONATION').length,
       // The extra paid, kept as a donation inside the transaction (b371).
-      _don: members.filter(m=>m.type==='DONATION').reduce((t,m)=>t+legs(m).reduce((a,l)=>a+(Number(l.amt)||0),0),0),
-      _donCur: ((members.find(m=>m.type==='DONATION')||{}).p1cur) || '',
+      _don: members.filter(realDon).reduce((t,m)=>t+legs(m).reduce((a,l)=>a+(Number(l.amt)||0),0),0),
+      _donCur: ((members.find(realDon)||{}).p1cur) || '',
+      _ship: members.filter(shipFee).reduce((t,m)=>t+legs(m).reduce((a,l)=>a+(Number(l.amt)||0),0),0),   // b642
       _preCount: undelivered.length,
       _buyCount: members.filter(m=>m.type==='SALE').length,
       type: (allPre && undelivered.length) ? 'PREORDER' : 'SALE',
@@ -14645,7 +14655,7 @@ function hqTodoItemHTML(k, x){
     if(k==='pre'){ const c = {}; x._members.forEach(m=>{ if(m.type==='PREORDER' && !m.delivered){ const nm = bookById(m.bookId).name; c[nm] = (c[nm]||0)+1; } });
       what = Object.keys(c).map(n=>esc(n)+' — '+c[n]).join(' · ') || (x._count+' Books'); }
     else what = bundleTitle(x);
-  } else what = x.type==='DONATION' ? 'Donation' : isUncat(x) ? 'Uncategorized sales' : esc(bookById(x.bookId).name);
+  } else what = x.type==='DONATION' ? (shipFee(x) ? 'Shipping paid by buyer' : 'Donation') : isUncat(x) ? 'Uncategorized sales' : esc(bookById(x.bookId).name);
   const due = k==='ship' ? ssStage(ssOf(x)).t : k==='pending' || k==='inv' ? dueParts(x).map(d=>`${fmt(d.amt, d.cur)} ${CUR_SYM[d.cur]||d.cur}`).join(' + ')
     : k==='change' ? cashFmt(changeOwed(x), changeCur(x)) : (hqTodoCount(k,x) + (hqTodoCount(k,x)===1 ? ' copy' : ' copies'));
   const who = [x.name, x.phone].filter(Boolean).join(' · ');
@@ -16331,6 +16341,8 @@ function extraDonHTML(){
 }
 /* The extra comes off each payment in proportion, the remainder on the last —
    exactly as the server's doSellBundle does. */
+/* b642: the extra is the buyer's shipping while Ship to the buyer is ticked (the box sits under it then). */
+const xdShip = () => SS_MOVE_ON && !!($('#ssOn')||{}).checked && !!($('#xdBox')||{}).classList && $('#xdBox').classList.contains('xd-ship');
 function extraDonSplit(L, extra){
   const r2 = n => Math.round(n*100)/100;
   const tot = L.reduce((t,l)=>t+(Number(l.amt)||0),0); let left = extra; const don = [];
@@ -16872,13 +16884,13 @@ function saleModal(opts){
           'Pre-order recorded — request sent to '+fulPick.value.name);
         return;
       }
-      const extraDon = xd.value();
+      const extraDon = xd.value(), xShip = xdShip(), xW = xShip ? 'shipping' : 'donation';   // b642
       if(extraDon > 0 && opts.exhibitId){ $('#modalErr').textContent = 'An exhibition copy is recorded on its own. Record the extra as a donation after this sale.'; return; }
       if(extraDon > 0){
         const paidTot = L.reduce((t,l)=>t+(Number(l.amt)||0),0);
-        if(extraDon >= paidTot){ $('#modalErr').textContent='The donation must be less than what was paid.'; return; }
+        if(extraDon >= paidTot){ $('#modalErr').textContent='The '+xW+' must be less than what was paid.'; return; }
         const bundleId = newBundleId(), sp = extraDonSplit(L, extraDon);
-        commit({action:'sellBundle',keepBundleId:bundleId,location:loc,items:[{bookId:opts.bookId,pre:false}],legs:L,extraDon,
+        commit({action:'sellBundle',keepBundleId:bundleId,location:loc,items:[{bookId:opts.bookId,pre:false}],legs:L,extraDon,...(xShip ? {extraShip:true} : {}),
                 pending:false,dueamt:0,duecur:'',name,phone,comments,ts:tsVal,changeamt,changecur,override:true,subRegion:sv,withRasika:rkV,...(shipV===undefined ? {} : {ship:shipV})},
           st=>{
             ssApply(st, bundleId, shipV); rkApply(st, bundleId, loc, L, rkV);
@@ -16886,12 +16898,12 @@ function saleModal(opts){
             const base = {ts:tsVal||new Date().toISOString(),location:loc,pending:false,paid:true,dueamt:0,duecur:'',name,phone,bundle:bundleId};
             st.sales.push(Object.assign({}, base, {saleId:bundleId+'_0',type:'SALE',bookId:opts.bookId,qty:1,delivered:true,
               changeamt,changecur,comments:comments?('1 book sale · '+comments):'1 book sale'}, legFields(sp.books)));
-            st.sales.push(Object.assign({}, base, {saleId:bundleId+'_d',type:'DONATION',bookId:'',qty:0,
-              comments:'Extra paid on a 1 book sale, counted as a donation'}, legFields(sp.don)));
+            st.sales.push(Object.assign({}, base, {saleId:bundleId+(xShip ? '_s' : '_d'),type:'DONATION',bookId:'',qty:0,
+              comments:'Extra paid on a 1 book sale, ' + (xShip ? 'paid by the buyer for shipping' : 'counted as a donation')}, legFields(sp.don)));
             invAdd(st,loc,opts.bookId,-1);
           },
           null);
-        toastReceipt('Sale recorded, with '+fmt(extraDon, L[0].cur)+' '+(CUR_SYM[L[0].cur]||L[0].cur)+' as a donation', '', bundleId);
+        toastReceipt('Sale recorded, with '+fmt(extraDon, L[0].cur)+' '+(CUR_SYM[L[0].cur]||L[0].cur)+(xShip ? ' paid for shipping' : ' as a donation'), '', bundleId);
         shipCost({loc, sale:bundleId+'_0', what:book.name, name});
         return;
       }
@@ -17457,7 +17469,7 @@ function bundleModal(edit){
   const ss = ssBind(edit ? ssOf(edit.members[0]) : null, on=>{ if(on && $('#specBox')) $('#specBox').open = true; updateCount(); });
   $('#saveBundle').addEventListener('click',async ()=>{
     const buy=buyIds(), pre=preIds();
-    const extraDon = xd.value();
+    const extraDon = xd.value(), xShip = xdShip();   // b642
     if(buy.length+pre.length < (extraDon>0 ? 1 : 2)){
       $('#modalErr').textContent='Pick at least two books — use a single book’s own button for one.'; return;
     }
@@ -17515,7 +17527,7 @@ function bundleModal(edit){
        Weighting by the USD figure gave each title the wrong share whenever the
        local prices were not in the same proportion — the transaction total came
        out right, but the money attributed to each title did not. */
-    if(extraDon>0 && extraDon >= L.reduce((t,l)=>t+(Number(l.amt)||0),0)){ $('#modalErr').textContent='The donation must be less than what was paid.'; return; }
+    if(extraDon>0 && extraDon >= L.reduce((t,l)=>t+(Number(l.amt)||0),0)){ $('#modalErr').textContent='The '+(xShip ? 'shipping' : 'donation')+' must be less than what was paid.'; return; }
     const xsp = extraDon>0 ? extraDonSplit(L, extraDon) : {books:L, don:[]};
     const wCur = (L[0] && L[0].cur) || curCurrencies()[0];
     const weights=items.map(it=>Number(priceFor(bookById(it.bookId), wCur))||1);
@@ -17540,9 +17552,9 @@ function bundleModal(edit){
     const hadUsd = edit ? edit.allMembers.filter(hasUsdActual) : [];
     const usdParts = splitUsdActual(hadUsd.length ? Math.round(hadUsd.reduce((t,m)=>t+Number(m.usdActual),0)*100)/100 : '', xsp.don.length ? perItem.concat([xsp.don]) : perItem);
     const payload = edit
-      ? {action:'editBundle',bundle:edit.bundle,location:loc,items,legs:L,extraDon,disc,pending,dueamt,duecur,name,phone,comments,override:true,
+      ? {action:'editBundle',bundle:edit.bundle,location:loc,items,legs:L,extraDon,...(xShip ? {extraShip:true} : {}),disc,pending,dueamt,duecur,name,phone,comments,override:true,
          ts:tsVal,subRegion:sv,withRasika:rkV}
-      : {action:'sellBundle',keepBundleId:bundleId,location:loc,items,legs:L,extraDon,disc,pending,dueamt,duecur,name,phone,comments,
+      : {action:'sellBundle',keepBundleId:bundleId,location:loc,items,legs:L,extraDon,...(xShip ? {extraShip:true} : {}),disc,pending,dueamt,duecur,name,phone,comments,
          ts:tsVal,changeamt,changecur,override:true,subRegion:sv,withRasika:rkV};
     if(shipV!==undefined) payload.ship = shipV;   // b633
 
@@ -17567,14 +17579,14 @@ function bundleModal(edit){
             delivered:!it.pre,name,phone,comments:note,bundle:bundleId,disc:discs[i],usdActual:usdParts[i]}, seller, legFields(perItem[i])));
           if(!it.pre) invAdd(st,loc,it.bookId,-1);
         });
-        if(xsp.don.length) st.sales.push(Object.assign({saleId:bundleId+'_d',ts:(tsVal||new Date().toISOString()),location:loc,
+        if(xsp.don.length) st.sales.push(Object.assign({saleId:bundleId+(xShip ? '_s' : '_d'),ts:(tsVal||new Date().toISOString()),location:loc,
           type:'DONATION',bookId:'',qty:0,pending:false,paid:true,dueamt:0,duecur:'',name,phone,
-          comments:'Extra paid on a '+n+' book sale, counted as a donation',bundle:bundleId,usdActual:usdParts[items.length]}, seller, legFields(xsp.don)));
+          comments:'Extra paid on a '+n+' book sale, '+(xShip ? 'paid by the buyer for shipping' : 'counted as a donation'),bundle:bundleId,usdActual:usdParts[items.length]}, seller, legFields(xsp.don)));
       },
       null);
     instSave(bundleId, loc, instV);
     shipCost({loc, sale:bundleId+'_0', what:n===1 ? (bookById(items[0].bookId)||{}).name : n+' books', name});
-    { const msg = (edit? (n+' books updated') : (n+' books recorded')) + (extraDon>0 ? ', with '+fmt(extraDon, L[0].cur)+' '+(CUR_SYM[L[0].cur]||L[0].cur)+' as a donation' : '');
+    { const msg = (edit? (n+' books updated') : (n+' books recorded')) + (extraDon>0 ? ', with '+fmt(extraDon, L[0].cur)+' '+(CUR_SYM[L[0].cur]||L[0].cur)+(xShip ? ' paid for shipping' : ' as a donation') : '');
       if(edit) toast(msg); else toastReceipt(msg, '', bundleId); }
   });
 }
@@ -21633,10 +21645,10 @@ function finAgg(sales, exps){
   const xs = new Set(secExtra()); xs.forEach(k=>{ a[k] = 0; a[k+'g'] = 0; a[k+'u'] = 0; });
   const addCur = (o, c, v) => { if(c && v) o[c] = (o[c]||0) + v; };
   sales.forEach(x=>{
-    if(!x.con) Object.keys(x.cur||{}).forEach(c=>{ addCur(a.cur.coll, c, x.cur[c]); if(x.k==='DONATION') addCur(a.cur.don, c, x.cur[c]); });
+    if(!x.con) Object.keys(x.cur||{}).forEach(c=>{ addCur(a.cur.coll, c, x.cur[c]); if(x.k==='DONATION') addCur(a.cur.don, c, x.cur[c]); });   // (b642: the buyer's shipping is k SHIP)
     // Which figures hold dollars worked out from a rate (~).
     if(x.ue && !x.con){ if(x.gu > 0.004){ a.eColl = 1; if(x.k==='DONATION') a.eDon = 1; else if(x.b){ if(x.c==='aotm') a.eAv = 1; else if(xs.has(x.c)) a[finEK(x.c)] = 1; else if(x.c==='other') a.eOt = 1; else a.eBb = 1; } } if(x.pu > 0.004) a.ePend = 1; }
-    if(x.k!=='DONATION') a.sales++;
+    if(x.k!=='DONATION' && x.k!=='SHIP') a.sales++;
     const n = x.k==='UNCAT' ? (x.q||0) : (x.q || (x.b ? 1 : 0)), qa = x.qa || 0;
     if(x.g) a.gifts += n + qa; else a.books += n + qa;
     if(x.con){ a.con += x.gu; return; }          // the groups' money, never ours
@@ -22031,7 +22043,7 @@ function finOverviewRows(){
   let what = '';
   if(f.e){
     what = 'By Title';
-    const by = {}; sales.forEach(x=>{ const k = x.t || (x.k==='DONATION' ? 'Donations' : '(no title)'); (by[k] = by[k] || []).push(x); });
+    const by = {}; sales.forEach(x=>{ const k = x.t || (x.k==='DONATION' ? 'Donations' : x.k==='SHIP' ? 'Shipping paid by buyers' : '(no title)'); (by[k] = by[k] || []).push(x); });
     // In the catalogue's order, as everywhere else: Big Books, then Adventures.
     const rank = k => { const x = by[k][0]; return x.k==='DONATION' ? 3 : !x.t ? 4 : x.c==='aotm' ? 1 : 0; };
     Object.keys(by).sort((a,b)=>rank(a)-rank(b) || a.localeCompare(b)).forEach(k=>add(k, '', by[k], []));
@@ -22738,7 +22750,7 @@ function finDimVal(k, x, isExp){
     case 'week': { const d = new Date((x.d||'') + 'T00:00:00Z'); if(isNaN(d)) return '(no date)';
       d.setUTCDate(d.getUTCDate() - ((d.getUTCDay()+6)%7)); return 'Week of ' + d.toISOString().slice(0,10); }
     case 'group': return x.con || 'Ours';
-    case 'title': return isExp ? null : (x.t || (x.k==='DONATION' ? '(donation)' : '(no title)'));
+    case 'title': return isExp ? null : (x.t || (x.k==='DONATION' ? '(donation)' : x.k==='SHIP' ? '(shipping paid by buyer)' : '(no title)'));
     case 'language': return isExp ? null : ((x.t||'').match(/\(([^)]+)\)\s*$/)||[])[1] || (x.t ? '(no language)' : '(no title)');
     case 'kind': return isExp ? null : (x.c==='aotm' ? 'Adventures' : x.b ? 'Big Books' : '(no title)');
     case 'seller': return isExp ? null : (x.by || '(not recorded)');
@@ -26233,13 +26245,16 @@ function buildReport(part, opts){
        Net Sales = Total Collections − Expenses − Donations. */
     const cost = {}, dons = {};
     costs.forEach(c=>costAddCurs(cost, c));
-    const donSales = ourSales.filter(x=>x.type==='DONATION');
+    const donSales = ourSales.filter(realDon);   // b642
     donSales.forEach(x=>legs(x).forEach(l=>{ if(l.type && l.type!=='Gift' && l.amt) dons[l.cur]=(dons[l.cur]||0)+l.amt; }));
     const costUsd = costs.reduce((t,c)=>t+toUSDAt(Number(c.amt)||0, c.cur, c.location), 0), eCost = costs.some(c=>!usdCostExact(c));
     const donUsd = donSales.reduce((t,x)=>t+saleUsd(x), 0), eDon = donSales.some(x=>!usdExact(x));
     const minus = o => curs(o).map(c=>'−'+cashFmt(o[c],c)).join(' + ');
     if(costs.length) line('Expenses', minus(cost) + eq(eCost, -costUsd));
     if(donSales.length) line('Donations', text(dons) + eq(eDon, donUsd));
+    { const sh = ourSales.filter(shipFee), so = {};   // b642: as on the totals card, its own line (still in Net Sales)
+      sh.forEach(x=>legs(x).forEach(l=>{ if(l.type && l.type!=='Gift' && l.amt) so[l.cur]=(so[l.cur]||0)+l.amt; }));
+      if(sh.length) line('Shipping paid by buyers', text(so) + eq(sh.some(x=>!usdExact(x)), sh.reduce((t,x)=>t+saleUsd(x), 0))); }
     if(curs(ourGrand).length || costs.length){
       const net = {};
       new Set([...Object.keys(ourGrand),...Object.keys(cost),...Object.keys(dons)]).forEach(c=>{
@@ -29805,7 +29820,7 @@ function whMoveModal(){
       const what = ()=>{
         const mine = all.filter(x=>!pickWho || sellerKey(x)===pickWho);
         const books = mine.filter(x=>x.type==='SALE').reduce((t,x)=>t+(Number(x.qty)||0), 0);
-        const pre = mine.filter(x=>x.type==='PREORDER').length, don = mine.filter(x=>x.type==='DONATION').length,
+        const pre = mine.filter(x=>x.type==='PREORDER').length, don = mine.filter(realDon).length,
               unc = mine.filter(x=>x.type==='UNCAT').length;
         const parts = [books ? `${books} book${books===1?'':'s'} sold or gifted` : '', pre ? `${pre} pre-order${pre===1?'':'s'}` : '',
           don ? `${don} donation${don===1?'':'s'}` : '', unc ? `${unc} uncategorized sale${unc===1?'':'s'}` : ''].filter(Boolean);
@@ -29915,7 +29930,7 @@ function whMoveAnyModal(){
       const what = ()=>{
         const mine = all.filter(x=>(!pickWho || sellerKey(x)===pickWho) && x.location!==pickTo);
         const books = mine.filter(x=>x.type==='SALE').reduce((t,x)=>t+(Number(x.qty)||0), 0);
-        const pre = mine.filter(x=>x.type==='PREORDER').length, don = mine.filter(x=>x.type==='DONATION').length,
+        const pre = mine.filter(x=>x.type==='PREORDER').length, don = mine.filter(realDon).length,
               unc = mine.filter(x=>x.type==='UNCAT').length;
         const parts = [books ? `${books} book${books===1?'':'s'} sold or gifted` : '', pre ? `${pre} pre-order${pre===1?'':'s'}` : '',
           don ? `${don} donation${don===1?'':'s'}` : '', unc ? `${unc} uncategorized sale${unc===1?'':'s'}` : ''].filter(Boolean);
@@ -30060,7 +30075,7 @@ function salesFromToModal(){
       if(!all){ el.textContent = 'Opening that season…'; $('#ppSave').disabled = true; return; }
       const to = toName(), mine = all.filter(x=>(!S.who || sellerKey(x)===S.who) && x.location!==toLoc());
       const books = mine.filter(x=>x.type==='SALE').reduce((s,x)=>s+(Number(x.qty)||0), 0),
-            pre = mine.filter(x=>x.type==='PREORDER').length, don = mine.filter(x=>x.type==='DONATION').length, unc = mine.filter(x=>x.type==='UNCAT').length;
+            pre = mine.filter(x=>x.type==='PREORDER').length, don = mine.filter(realDon).length, unc = mine.filter(x=>x.type==='UNCAT').length;
       const parts = [books ? `${books} book${books===1?'':'s'} sold or gifted` : '', pre ? `${pre} pre-order${pre===1?'':'s'}` : '',
         don ? `${don} donation${don===1?'':'s'}` : '', unc ? `${unc} uncategorized sale${unc===1?'':'s'}` : ''].filter(Boolean);
       el.innerHTML = mine.length ? `<b>${parts.join(', ')}</b> go from ${esc(srcName())} to ${esc(to)}, with every payment, name and note. The Activity Log can undo this.`

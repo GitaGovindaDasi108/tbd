@@ -440,7 +440,7 @@ function financeData_() {
       if (got) { cur[l.cur] = r2((cur[l.cur] || 0) + l.amt); cu[l.cur] = (cu[l.cur] || 0) + u; }
     });
     var pend = dueUsd_(s);
-    sales.push({ id: String(s.saleId), d: day(s.ts), s: w.s, r: w.r, e: w.e, k: type,
+    sales.push({ id: String(s.saleId), d: day(s.ts), s: w.s, r: w.r, e: w.e, k: isShipFee_(s) ? 'SHIP' : type,
       b: b ? String(b.id) : '', t: b ? String(b.name || '') : '', c: b ? String(b.cat || '') : '',
       q: type === 'UNCAT' ? (Number(s.qty) || 0) : (type === 'SALE' || type === 'PREORDER') && s.bookId ? (Number(s.qty) || 1) : 0,
       g: legN > 0 && giftN === legN ? 1 : 0,          // a gift: every leg of it is Gift (as the app's isGift)
@@ -8917,7 +8917,7 @@ function doSellBundle(p) {
   var donLegs = [];
   if (extraDon > 0) {
     var paidTot = legs.reduce(function (t, l) { return t + (Number(l.amt) || 0); }, 0);
-    if (!(paidTot > extraDon)) throw new Error('The extra counted as a donation must be less than what was paid.');
+    if (!(paidTot > extraDon)) throw new Error(p.extraShip ? 'The extra paid for shipping must be less than what was paid.' : 'The extra counted as a donation must be less than what was paid.');
     var curSeen = {}; legs.forEach(function (l) { if (Number(l.amt) > 0) curSeen[l.cur] = 1; });
     if (Object.keys(curSeen).length > 1) throw new Error('An extra donation can only be split from payments in one currency.');
     var left = extraDon;
@@ -8994,14 +8994,14 @@ function doSellBundle(p) {
   // The extra paid, as a donation in the same transaction (b371).
   if (donLegs.length) {
     appendSale_({
-      saleId: bundleId + '_d',
+      saleId: bundleId + (p.extraShip ? '_s' : '_d'),   // b642: _s = what the buyer paid for shipping
       soldBy: p._keepSeller ? p._keepSeller.by : p.by,
       soldById: p._keepSeller ? p._keepSeller.id : _meEmail,
       editedBy: p._keepSeller ? editedByNote_(p.by, p._keepSeller, p._editedBy) : '',
       location: loc, type: 'DONATION', bookId: '', qty: 0, ts: p.ts,
       legs: donLegs, pending: !!p.pending,
       name: p.name, phone: p.phone,
-      comments: 'Extra paid on a ' + noteBase + ', counted as a donation',
+      comments: 'Extra paid on a ' + noteBase + (p.extraShip ? ', paid by the buyer for shipping' : ', counted as a donation'),
       bundle: bundleId,
       usdActual: usdParts[items.length]
     });
@@ -9015,6 +9015,9 @@ function splitDisc_(disc, weights) {
   var sum = weights.reduce(function (a, c) { return a + c; }, 0) || 1, cum = 0, had = 0;
   return weights.map(function (w) { cum += w; var upTo = round2_(disc * cum / sum), part = round2_(upTo - had); had = upTo; return part; });
 }
+/* b642 (Gita chose 27 Dec 2026, 6:04 PM IST: "Its own line: Shipping paid by buyer"): the extra over the books' price on a
+   sale shipped to its buyer. A DONATION row named _s: its money is counted, but not as books or a donation. */
+function isShipFee_(s) { return !!s && String(s.type) === 'DONATION' && /_s$/.test(String(s.saleId || '')); }
 /* The extra paid over the books' price, kept as a donation (b371). */
 function extraDon_(p) {
   var n = Math.round((Number(p && p.extraDon) || 0) * 100) / 100;
@@ -12351,7 +12354,7 @@ function renderSeasonSheet_() {
   allSales.forEach(function (s) {
     if (received_(s)) {
       totUsd += legsUSD_(s);
-      if (String(s.type) === 'DONATION') donUsd += legsUSD_(s);
+      if (String(s.type) === 'DONATION' && !isShipFee_(s)) donUsd += legsUSD_(s);
     }
     pendUsd += dueUSD_(s);
   });
@@ -12512,7 +12515,7 @@ function renderHQSheet_() {
   /* ---- Headline ---- */
   var totUsd = 0, donUsd = 0, pendUsd = 0, costUsd = 0;
   sales.forEach(function (x) {
-    if (received_(x)) { var u = legsUsd_(x); totUsd += u; if (String(x.type) === 'DONATION') donUsd += u; }
+    if (received_(x)) { var u = legsUsd_(x); totUsd += u; if (String(x.type) === 'DONATION' && !isShipFee_(x)) donUsd += u; }
     pendUsd += dueUsd_(x);
   });
   costs.forEach(function (c) { costUsd += costUsd_(c); });
@@ -12727,7 +12730,7 @@ function renderView_(loc, regionId, ssOverride) {
     if (received_(s)) {
       var usd = legsUsd_(s);
       totalUsd += usd;
-      if (s.type === 'DONATION') donationUsd += usd;
+      if (s.type === 'DONATION' && !isShipFee_(s)) donationUsd += usd;
     }
     pendingUsd += dueUsd_(s);
   });
@@ -12842,7 +12845,7 @@ function renderView_(loc, regionId, ssOverride) {
       if (!received_(s)) return;
       eachLeg_(s, function (leg) {
         if (leg.cur !== cur) return;
-        if (s.type === 'DONATION') donAmt += leg.amt; else bookAmt += leg.amt;
+        if (isShipFee_(s)) { /* b642: in Total collected only */ } else if (s.type === 'DONATION') donAmt += leg.amt; else bookAmt += leg.amt;
         usdAmt += legTruthUsd_(s, leg);
       });
     });
@@ -12889,7 +12892,7 @@ function renderView_(loc, regionId, ssOverride) {
   var donByCur = {}, donUsdEq = 0;
   curList.forEach(function (c) { donByCur[c] = 0; });
   scoped.forEach(function (s) {
-    if (!received_(s) || s.type !== 'DONATION') return;
+    if (!received_(s) || s.type !== 'DONATION' || isShipFee_(s)) return;
     eachLeg_(s, function (leg) {
       if (donByCur[leg.cur] === undefined) return;
       donByCur[leg.cur] += leg.amt; totalsByCur[leg.cur] += leg.amt;
@@ -13032,7 +13035,7 @@ function renderView_(loc, regionId, ssOverride) {
 
   band.push(put(['SALES LOG — DONATIONS']));
   head.push(put(['Payment type', 'Amount', 'Currency', 'USD equivalent', 'Name', 'Phone', 'Comments', 'When', 'Recorded by']));
-  scoped.filter(function (s) { return s.type === 'DONATION'; }).forEach(function (s) {
+  scoped.filter(function (s) { return s.type === 'DONATION' && !isShipFee_(s); }).forEach(function (s) {
     put([payTypes_(s), payAmounts_(s), payCurs_(s), round2_(legsUsd_(s)), s.name, phoneCell_(s.phone),
          s.comments, s.ts, s.soldBy || '']);
   });
@@ -15695,7 +15698,7 @@ function buildNotesAll_() {
    notes it built. When that build reaches the practice server (on merge), those notes move to Built by themselves, once:
    one row each, and only a note still under To Build (one put back by hand stays put; a build is done only once). */
 var BUILT_BY_CLAUDE_ = {
-  b642: ['bnmy5q6ahsghai', 'bnmy5pvtgb2avv', 'bnmy5pu3hsj9dr', 'bnmy5proh5732x', 'bnmy5p9ohh5s17'],   // live: the whole Movement log for leads and Finance, notifications open where they are dealt with, the bell counts what is new; practice: search finds closed events, Reconcile screenshots kept 2 months after the season closes
+  b642: ['bnmy5q6ahsghai', 'bnmy5pvtgb2avv', 'bnmy5pu3hsj9dr', 'bnmy5proh5732x', 'bnmy5p9ohh5s17', 'bnmy5qh1zjbfap'],   // live: the whole Movement log for leads and Finance, notifications open where they are dealt with, the bell counts what is new; practice: search finds closed events, Reconcile screenshots kept 2 months after the season closes, Ship to buyer (shipping paid by buyer, delivery confirmation person, name and phone above the address)
   b629: ['bnmy5oe3o23v37', 'bnmy5nzhm24eht', 'bnmy5nfsys2nhz'],   // live: Transfer cash to a person in the Cash Tracker; screenshots paired with their sales; practice: one-page Cash / Digital, Flag to the To Do, Confirm my cash
   b628: ['bnmy5g7h47doph', 'bnmy5g6f4ld5d9'],   // live: Leave training goes back to Practice; cash is handed to a person, never "the Event Lead"
   b625: ['bnmy4htr8ctw55'],   // practice: roles at places apart work together, no Working as

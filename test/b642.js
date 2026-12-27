@@ -64,6 +64,18 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   r = await A('sel', { action: 'saleShipSet', id: 's3', location: 'ev_g', ship: { confId: '', confName: '' } }); x = await ship('owner', 's3');
   ck('taken off again', r.ok && !x.confName && !x.confById, x);
 
+  /* 2b. The buyer's shipping, its own line (Gita chose it, 27 Dec 6:04 PM IST). */
+  r = await A('sel', { action: 'sellBundle', keepBundleId: 'BSHIP1', location: 'ev_g', items: [{ bookId: B[0], pre: false }], legs: inr(2550), extraDon: 50, extraShip: true, name: 'Gopal', ship: { payer: 'buyer' } });
+  let rows = ((await S()).sales || []).filter(x => x.bundle === 'BSHIP1');
+  const sf = rows.find(x => /_s$/.test(x.saleId)), bk = rows.find(x => x.type === 'SALE');
+  ck('the extra is its own line, named _s, with the books at their price', r.ok && sf && sf.type === 'DONATION' && Number(sf.p1amt) === 50 && /paid by the buyer for shipping/.test(sf.comments) && Number(bk.p1amt) === 2500 && !rows.some(x => /_d$/.test(x.saleId)), [r, rows]);
+  srv.app.sheetMemoClear_(); srv.app.setSeasonContext_('');
+  const fd = srv.app.financeData_(), fr = (fd.sales || []).find(x => x.id === sf.saleId);
+  ck('Finance counts it as shipping, not a donation', fr && fr.k === 'SHIP' && fr.cur.INR === 50, fr);
+  r = await A('sel', { action: 'sellBundle', keepBundleId: 'BDON1', location: 'ev_g', items: [{ bookId: B[0], pre: false }], legs: inr(2550), extraDon: 50, name: 'Gopal' });
+  rows = ((await S()).sales || []).filter(x => x.bundle === 'BDON1');
+  ck('without shipping it is still a donation', r.ok && rows.some(x => /_d$/.test(x.saleId)) && !rows.some(x => /_s$/.test(x.saleId)), rows);
+
   /* 3. Reconcile screenshots, two months after their season closed (practice). */
   r = await A('owner', { action: 'reconPay', location: 'ev_g', items: [{ id: 'p1', ptype: 'UPI', cur: 'INR', expected: 500, counted: 500, files: 'n_aaa111 n_bbb222' }] });
   ck('a money count with two screenshots', r.ok, r);
