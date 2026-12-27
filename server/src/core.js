@@ -420,6 +420,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
      19:36 IST: "push this role live"). Turning this to !!practice takes it back to practice only. */
   const REGSELL_ON = true;
   /* b492 (Gita, 20 Dec): Build Notes, the App Developers' own list of what to build next. Practice first. */
+  const RCSHOT_SWEEP_ON = !!practice;   // b642: Reconcile screenshots deleted two months after their season closed (practice first)
   const BNOTE_ON = true;   // b559 (Gita, 23 Dec: "I would like to have build notes in live and in practice"): live too, App Developers only
   /* b533: Global Level's To Do sees every region (practice first). */
   const GLOBAL_EYE_ON = true;   // b626: live (Gita, 27 Dec)
@@ -761,6 +762,17 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       try { app.sheetMemoClear_();
         const all = auth.isAdmin(me) || auth.grantsOf(me).some(g => ['F', 'FA', 'AS'].indexOf(g.role) >= 0);
         return reply({ ok: true, result: app.cashStateFor_(all ? '' : String(me).toLowerCase()) }); }
+      catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
+    }
+    /* b642: the Cash Tracker's Movement log, all of it: Universal, Finance and All Sales everywhere; a Season Lead or
+       Regional Lead, everything in the seasons or regions they lead. Anyone else gets nothing extra. */
+    if (action === 'cashLog') {
+      if (!me) return reply({ ok: false, error: 'Sign in to see the Cash Tracker.' });
+      try { app.sheetMemoClear_();
+        const gs = auth.grantsOf(me), all = auth.isAdmin(me) || gs.some(g => ['F', 'FA', 'AS'].indexOf(g.role) >= 0);
+        const sl = gs.filter(g => g.role === 'SL').map(g => g.placeId), rl = gs.filter(g => g.role === 'RL').map(g => g.placeId);
+        if (!all && !sl.length && !rl.length) return reply({ ok: true, result: null });
+        return reply({ ok: true, result: app.cashLogFor_(all, sl, rl) }); }
       catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
     }
     /* b462: Support › Help Requests — every call for help made of me, and every one I made, open or closed. */
@@ -1928,10 +1940,23 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     });
     kv.setProp('bnFilesGone', [...gone].join(','));
   }
+  /* b642: Reconcile's money screenshots are kept until a season has been closed two months, then deleted (practice first).
+     Once a day: the counts are read once, and only the screenshots that go are written. */
+  function rcShotsSweep() {
+    if (!RCSHOT_SWEEP_ON) return;
+    const at = Number(kv.getProp('rcShotsAt')) || 0, t = Date.now();
+    if (t - at < 864e5) return;
+    kv.setProp('rcShotsAt', String(t));
+    const ids = app.reconShotsExpired_(t);
+    if (!ids.length) return;
+    nfTable();
+    ids.forEach(id => { try { exec('DELETE FROM notefile WHERE id = ?', id); } catch (e) {} });
+  }
   function housekeeping() {
     app.sheetMemoClear_(); app.setSeasonContext_('');
     try { bnAutoBuilt(); } catch (e) { console.log('bnAutoBuilt: ' + e); }
     try { app.purgeOrphans_(); } catch (e) { console.log('purgeOrphans_: ' + e); }
+    try { rcShotsSweep(); } catch (e) { console.log('rcShotsSweep: ' + e); }   // b642
     try { app.backfillRegionRates_(); } catch (e) { console.log('backfillRegionRates_: ' + e); }
     try { app.reopenParentsFix_(); } catch (e) { console.log('reopenParentsFix_: ' + e); }   // b502, once
     try { app.flushStockMoves_(); } catch (e) {}

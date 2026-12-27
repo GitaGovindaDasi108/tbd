@@ -251,6 +251,7 @@ header.masthead{
 .nt-lowli{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .nt-tab.on{background:var(--paper);color:#1F5F8B;font-weight:700;border-color:#DCCDB2;border-bottom:1px solid var(--paper)}
 .nt-grp.nt-here>summary{box-shadow:0 0 0 2px #1F5F8B inset}
+.nt-flash{box-shadow:0 0 0 2px #1F5F8B;border-radius:10px;transition:box-shadow .3s}   /* b642: where Go › brought you */
 .st-open{color:#B26A00}.st-sent{color:#2E8065}.st-declined,.st-withdrawn{color:#8A7B66}
 .sq-list{max-height:min(46vh,380px);overflow:auto;border:1px solid #EADFCB;border-radius:10px;margin-top:6px}
 /* b468 (Gita): the search sits in the same box as the books. */
@@ -3801,7 +3802,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b636</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b642</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -7290,6 +7291,8 @@ function outboxDone(opId){ outboxSave(outboxLoad().filter(x=>x.opId!==opId)); }
    What was seen is kept on this device, so looking costs the server nothing. */
 const NOTE_ON = true;   // b484 (Gita, 19 Dec): bell and Request Stock live
 let NOTES = { items:[], mail:'', push:'', at:0, busy:false, err:'' };
+const NOTE_LINK_ON = true;   // b642: Go › opens the part of the place that deals with it (live)
+const BELL_NEW_ON = true;    // b642: the bell's bubble counts what is new (live)
 const NOTE_KINDS = {
   paytx:['🏦','Transfer to an in-house account'],   // b588
   pexp:['🧾','Costs to enter'],   // b550: Pending Expenses (printing or shipping costs not known yet)
@@ -7301,6 +7304,7 @@ const NOTE_KINDS = {
   inst:['📅','Installments to collect'], cashflag:['⚠️','Cash that does not match'], extrasale:['🧮','Possible logging errors'], ready:['✅','Ready for the sales team'],                   // b460
   lowcrit:['🔴','Critical low stock'], lowrev:['🟠','Review stock'],                  // b459
   ordship:['📮','Sales to ship'],                                         // b633 (practice)
+  ssconf:['📬','Deliveries to confirm'],                                  // b642 (practice)
   pocity:['📍','Unmatched cities'],                                       // b574 (the owner only)
   permnew:['🔐','Permissions to set'],                                                  // b475
   autoclosed:['🔒','Closed by itself'],                                                // b499 (practice)
@@ -7344,7 +7348,10 @@ function bellDraw(){
   b.style.display = noteOn() ? '' : 'none';
   if(!noteOn()) return;
   const n = noteNew().length, all = NOTES.items.length + labelBell().length, c = $('#bellN');   // b555: your own To Dos count too
-  c.hidden = !all; c.textContent = all > 99 ? '99+' : String(all); c.classList.toggle('on', !!n);
+  /* b642 (Gita's live note, 27 Dec 4:08 PM IST): with something new, the bubble shows how many things are new; once they
+     have been looked at, it goes back to the grey bubble with how many need attention. */
+  const show = BELL_NEW_ON && n ? n : all;
+  c.hidden = !all && !n; c.textContent = show > 99 ? '99+' : String(show); c.classList.toggle('on', !!n);
   b.title = n ? n + ' new notification' + (n===1?'':'s') : all ? all + ' notification' + (all===1?'':'s') : 'Notifications';
   b.setAttribute('aria-label', b.title);
 }
@@ -7380,8 +7387,31 @@ function noteGoAttrs(n){
   if(n.kind==='claim') return 'data-act="finreimb"';
   if(n.kind==='signin') return 'data-act="people"';
   if(n.kind==='permnew') return 'data-act="permissions"';                                 // b475
-  if(n.region===HQ_REGION) return 'data-act="ntgo" data-hq="1"';
-  return `data-act="ntgo" data-season="${esc(n.season||'')}" data-region="${esc(n.region||'')}" data-event="${esc(n.event||'')}"`;
+  const k = NOTE_LINK_ON ? ` data-kind="${esc(n.kind||'')}"` : '';   // b642: and then the part of that place that deals with it
+  if(n.region===HQ_REGION) return 'data-act="ntgo" data-hq="1"' + k;
+  return `data-act="ntgo" data-season="${esc(n.season||'')}" data-region="${esc(n.region||'')}" data-event="${esc(n.event||'')}"` + k;
+}
+/* b642 (Gita's live note, 27 Dec 4:10 PM IST: "All things in my notifications should have links that take me to the part of
+   the app where I can manage that notification."): Go › goes to the place, as before, and then opens the part of it that
+   deals with that kind: the To Do list's own section (scrolled to and shown even if it was hidden), Reconcile, the cash
+   handed over in Sales by Seller, Shipments, Low stock or the pre-order sheet. Kinds already answered inside the bell
+   (Fulfill, Review, Mark Received…) keep their buttons. */
+const NOTE_GO_TAB = {pay:'pending', inst:'pending', pre:'pre', change:'change', count:'counts', ordship:'ship', pexp:'pexp'};
+async function noteGoOpen(kind){
+  for(let i = 0; i < 40 && !STATE; i++) await new Promise(r=>setTimeout(r, 150));
+  await new Promise(r=>setTimeout(r, 250));
+  const flash = el => { if(!el) return; el.scrollIntoView({behavior:'smooth', block:'start'}); el.classList.add('nt-flash'); setTimeout(()=>el.classList.remove('nt-flash'), 2200); };
+  const tab = NOTE_GO_TAB[kind];
+  if(tab){ if(TODO.off[tab]){ delete TODO.off[tab]; todoSave(); } try{ renderBottom(); }catch(e){}
+    flash(document.querySelector(`#todoPanel .todo-pane[data-tab="${tab}"]`) || $('#todoPanel')); return; }
+  if(/^(rchold|rcback|rcflag|extrasale)$/.test(kind)){ if(CUR_LEVEL==='event' && maySeeRecon(CUR_LOC)) reconModal(CUR_LOC); return; }
+  if(kind==='cash' || kind==='cashflag'){
+    (STATE.handovers||[]).filter(h=>h.status==='waiting' && mayAnswer(h)).forEach(h=>SB_OPEN.add(handKey(h)));
+    try{ renderSellers(); }catch(e){}
+    flash(document.querySelector('#sellerList .ho-row.waiting') || $('#sellerList')); return; }
+  if(kind==='transit'){ shipmentsModal(); return; }
+  if(kind==='lowcrit' || kind==='lowrev'){ lowStockModal(); return; }
+  if(kind==='pocity'){ poSheetModal(); return; }
 }
 /* A request (b432, Gita 17 Dec): one line ("Elena has requested 16 Books from you."),
    opening to its details, each book on its own line, and what can be done about it. */
@@ -7503,6 +7533,7 @@ function noteTodoHTML(list, fresh){
         ${n.kind==='receive' ? `${(n.lines||[]).map(l=>`<div class="nt-meta">${esc(l)}</div>`).join('')}<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="ntrecv" data-key="${esc(n.key)}">Counted: Mark Received</button></div>` : ''}
         ${n.kind==='pexp' && pendExps().some(y=>y.id===n.id) ? `<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="pexadd" data-id="${esc(n.id)}">Add cost</button></div>` : ''}
         ${n.kind==='autoclosed' ? `<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="ntacl" data-ans="ok" data-key="${esc(n.key)}">Approve</button> <button type="button" class="btn btn-ghost btn-xs" data-act="ntacl" data-ans="reopen" data-key="${esc(n.key)}">Re-open</button></div>` : ''}
+        ${n.kind==='ssconf' ? `${(n.lines||[]).map(l=>`<div class="nt-meta">${esc(l)}</div>`).join('')}<div class="nt-acts"><button type="button" class="btn btn-green btn-xs" data-act="ssconfok" data-key="${esc(n.key)}">Buyer Received</button></div>` : ''}
         ${n.kind==='rchold' && rcHolds().some(r=>r.id===n.id && r.status==='held') ? `<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="rcreview" data-id="${esc(n.id)}">Review</button></div>` : ''}
         ${n.kind==='extrasale' && (reconExtraHere(n.id)||{}).ptype==='' ? `<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="rcextra" data-id="${esc(n.id)}">Delete extra sale</button></div>` : ''}
         ${n.kind==='inst' || n.kind==='cashflag' ? `${(n.lines||[]).map(l=>`<div class="nt-meta">${esc(l)}</div>`).join('')}${n.phone ? `<div class="nt-acts"><a class="btn btn-ghost btn-xs" href="${esc(waUrl(n.phone))}" target="_blank" rel="noopener">💬 WhatsApp them</a></div>` : ''}` : ''}${n.group==='alert' ? ` <button type="button" class="btn btn-ghost btn-xs nt-lowoff" data-lowoff="${esc(n.id)}" data-lv="${esc(n.level||'')}" title="Stop alerts for this title (for you only)">Dismiss</button>` : ''}</div>`).join('')}</div>
@@ -7579,6 +7610,9 @@ function reqsDelegated(){
   (STATE && STATE.stockReqs || []).filter(r=>r && r.status==='open' && mine(r)).forEach(r=>{
     const n = Object.keys(r.items||{}).reduce((t,b)=>t+(Number(r.items[b])||0), 0);
     out.push({icon:'📦', text:(r.by || locName(r.location)) + ' requested ' + (n ? n + (n===1?' Book':' Books') : 'more books'), meta:'Delegated to ' + (r.toName || 'someone')}); });
+  /* b642: a delivery confirmation you gave someone else, until the buyer has it. */
+  if(SALESHIP_ON) ssList().filter(r=>!r.delAt && String(r.confById||'').toLowerCase()===me && (r.confName || r.confId) && String(r.confId||'').toLowerCase()!==me).forEach(r=>{
+    out.push({icon:'📬', text:'Delivery confirmation: ' + ssWhat(r) + (r.name ? ' for ' + r.name : ''), meta:'Delegated to ' + (r.confName || 'someone')}); });
   (STATE && STATE.instPlans || []).filter(p=>p && !p.stopped && mine(p)).forEach(p=>{
     const s = (STATE.sales||[]).find(x=>x.saleId===p.id || x.bundle===p.id) || {};
     out.push({icon:'💳', text:'Payment plan for ' + (s.name || 'a buyer'), meta:'Delegated to ' + (p.contact || 'someone')}); });
@@ -16328,9 +16362,10 @@ function extraDonBind(paid, total, ok){
     $('#xdCur').textContent = CUR_SYM[c.cur]||c.cur;
     amt.disabled = !on.checked; box.classList.toggle('off', !on.checked);
     const d = Number(amt.value)||0, money = n => fmt(r2(n), c.cur)+' '+(CUR_SYM[c.cur]||c.cur);
+    const w = box.classList.contains('xd-ship') ? 'shipping' : 'donation';   // b642: under Ship to the buyer, it is the buyer's shipping
     $('#xdHint').innerHTML = !on.checked ? `Paid ${money(c.got)}; the books come to ${money(c.price)}.`
-      : d >= c.got ? '<span class="xd-bad">The donation must be less than what was paid.</span>'
-      : `Books <b>${money(c.got-d)}</b> + donation <b>${money(d)}</b> = paid <b>${money(c.got)}</b>.`;
+      : d >= c.got ? `<span class="xd-bad">The ${w} must be less than what was paid.</span>`
+      : `Books <b>${money(c.got-d)}</b> + ${w} <b>${money(d)}</b> = paid <b>${money(c.got)}</b>.`;
   }
   amt.addEventListener('input', ()=>{ typed = amt.value!==''; refresh(); });
   on.addEventListener('change', refresh);
@@ -27506,6 +27541,7 @@ function ctMineAny(){
    Level, Finance, a Cash person who is a seller) they are read when the window opens. */
 const ctAsks = () => !STATE || isHQ() || !!STATE.inventoryOnly || !(isAdmin() || STATE.role==='coordinator' || STATE.eventLead);
 async function ctModal(){
+  if(!$('#overlay').classList.contains('show') || !/^(Cash Tracker|Transfer Cash)/.test(($('#modal h3')||{}).textContent||'')) CT.L = null;   // b642: read afresh each time it opens
   if(!ctAsks()){ CT.D = null; ctDraw(); return; }
   if(!CT.D) openModal(`${mHead('Cash Tracker')}<div class="m-body"><div class="hint">Loading…</div></div>
     <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Close</button></div>`, true);
@@ -27737,6 +27773,24 @@ function ctDraw(){
     try{ await post({action:'cashDelete', id:b.dataset.ctdel, opId:newOpId()}); toast('Movement removed'); if(STATE) scheduleSync(); }catch(e){ toast('Not removed: ' + e.message, true); }
     ctModal(); }));
   if(!CT.D) bindCashLog();
+  if(!CT.D && ctLogWide()) ctLogFill(S);
+}
+/* b642 (Gita's live note, 27 Dec 4:18 PM IST): Universal, Finance, All Sales, Season Leads and Regional Leads see all the money
+   moving in the Movement log, not only this region's: everywhere, or every season and region they lead. Read from the server
+   once each time the Cash Tracker opens (nothing written); the page's own lines show until it comes. */
+const ctLogWide = () => !!ME && (!!financeMe() || isAdmin() || (ME.grants||[]).some(g=>g.active!==false && ['AS','SL','RL'].includes(g.role)));
+async function ctLogFill(S){
+  const draw = () => { const box = document.querySelector('#modal .cash-log'); if(!box || !CT.L) return;
+    const L = CT.L, keep = STATE, ids = new Set((STATE.cash||[]).filter(c=>c && c.id).map(c=>c.id));
+    const add = (a, b, k) => (a||[]).concat((b||[]).filter(x=>!(a||[]).some(y=>y[k]===x[k])));
+    STATE = Object.assign({}, STATE, {cash:L.cash, regions:add(STATE.regions, L.regions, 'regionId'), events:add(STATE.events, L.events, 'eventId'), holders:add(STATE.holders, L.holders, 'holderId')});
+    try{ box.innerHTML = ctLogHTML(Object.assign({}, S, {all:true}), ids); } finally{ STATE = keep; }
+    bindCashLog(); };
+  if(CT.L){ draw(); return; }
+  if(CT.Lbusy) return; CT.Lbusy = true;
+  try{ const r = (await post({action:'cashLog'})).result; if(r){ CT.L = r; draw(); } }
+  catch(e){ /* the page's own lines stay */ }
+  finally{ CT.Lbusy = false; }
 }
 /* Long amounts (dong, two columns of them, on a small phone): every amount in the table a little smaller together, never over its column. */
 function ctFit(){
@@ -27827,8 +27881,14 @@ function ctCollHTML(S){
   const L = S.places.filter(p=>by[p.loc] && ctHas(by[p.loc])).map(p=>row(p.name, by[p.loc]));
   return (L.join('') || row('No cash collected yet', {})) + (ctHas(con) ? row('Consignment (held for the groups)', con, ' con-line') : '');
 }
-function ctLogHTML(S){
+function ctLogHTML(S, W){
   const may = isAdmin() && financeMe()==='U' || (!CT.D && (isAdmin() || STATE.role==='coordinator' || STATE.eventLead));
+  /* b642: the whole Movement log (ctLogWide). A line from another region says which region; only a line from the page's own
+     figures can be removed here (the others are removed where they happened). */
+  const regOf = {}; if(W){ (STATE.regions||[]).forEach(r=>{ regOf[r.whLoc] = regOf[regionBankId(r.regionId)] = r; });
+    (STATE.events||[]).forEach(e=>{ regOf[e.eventId] = (STATE.regions||[]).find(r=>r.regionId===e.regionId); });
+    (STATE.holders||[]).forEach(h=>{ regOf[h.holderId] = (STATE.regions||[]).find(r=>r.regionId===h.regionId); }); }
+  const where = c => { if(!W) return ''; const r = regOf[c.fromAcct] || regOf[c.toAcct]; return r && r.regionId!==CUR_REGION ? ' · ' + esc(r.name) : ''; };
   const pn = {}; S.regs.forEach(r=>{ const o = r.whLoc && ctPerson(r.whLoc); if(o) pn[regionBankId(r.regionId)] = o.name; });
   const nm = a => a==='BANK' ? CT_RASIKA : pn[a] || cashAcctName(a);
   return (STATE.cash||[]).filter(c=>c && ctTouches(S, c)).sort((a, b)=>reconT(b.ts) - reconT(a.ts)).map(c=>{
@@ -27836,8 +27896,8 @@ function ctLogHTML(S){
     const t = chg ? cashFmt(Math.abs(amt)-chg, c.cur) + ' + ' + cashFmt(chg, c.cur) + ' change' : (!mv && amt < 0 ? '−' : '') + cashFmt(Math.abs(amt), c.cur);
     return `<div class="cash-logrow"><div class="cash-logtop"><span class="cash-logdesc">${mv ? esc(nm(c.fromAcct)) + ' → ' + esc(nm(c.toAcct)) : esc(nm(c.toAcct)) + ' · adjustment'}</span>
         <span class="cash-logamt ${chg ? 'with-change' : ''}">${esc(t)}</span></div>
-      <div class="cash-logbot"><span class="cash-logwhen">${esc(fmtWhen(c.ts))}${whoOn() ? ' · ' + whoHTML(c.by) : c.by ? ' · ' + esc(c.by) : ''}${c.note ? ' · ' + esc(c.note) : ''}</span>
-        <span class="cash-logacts">${may && c.id ? `<button class="cash-mini danger" ${CT.D ? 'data-ctdel' : 'data-delentry'}="${esc(c.id)}" title="Remove this movement">✕</button>` : ''}</span></div></div>`; }).join('')
+      <div class="cash-logbot"><span class="cash-logwhen">${esc(fmtWhen(c.ts))}${where(c)}${whoOn() ? ' · ' + whoHTML(c.by) : c.by ? ' · ' + esc(c.by) : ''}${c.note ? ' · ' + esc(c.note) : ''}</span>
+        <span class="cash-logacts">${may && c.id && (!W || W.has(c.id)) ? `<button class="cash-mini danger" ${CT.D ? 'data-ctdel' : 'data-delentry'}="${esc(c.id)}" title="Remove this movement">✕</button>` : ''}</span></div></div>`; }).join('')
     || '<div class="cash-empty">No movements yet.</div>';
 }
 
@@ -28153,6 +28213,7 @@ function bindCashLog(){
         ? `${cashAcctName(r0.fromAcct)} → ${cashAcctName(r0.toAcct)}, ${cashFmt(Math.abs(Number(r0.amt)||0), r0.cur||'')}`
         : 'this movement';
       if(!confirm('Remove '+what+'?')) return;
+      if(CT.L) CT.L.cash = (CT.L.cash||[]).filter(c=>c && c.id!==id);   // b642: off the whole log too
       /* Undo everything the movement did, here and now — the change it carried,
          the withdrawal it made, the return it recorded. Applying only the
          movement left the change behind on screen until the next refresh. */
@@ -36329,6 +36390,11 @@ function partnerEditModal(id){
    The sale itself is as it always was: its books are off the shelf and its money is counted. The shipping is one record
    beside it (Code.gs _saleships), named by the sale, or by the whole Multiple Book Sale. */
 const SALESHIP_ON = PRACTICE_NEW;
+/* b642 (Gita's practice note, 27 Dec 4:26 PM IST): with Ship to the buyer ticked, the extra paid box sits under the tick and
+   counts the extra as what the buyer paid for shipping; the buyer's name and phone move up above the address (and are gone
+   from Specialized Sales while it is ticked); and a devotee in charge of delivery confirmation, someone in the app (it goes
+   on their To Do, and on the Delegated list of whoever chose them) or a name typed in. */
+const SS_MOVE_ON = SALESHIP_ON, SS_CONF_ON = SALESHIP_ON;
 const ssKey = x => String((x && (x.bundle || ((x._members||[])[0]||{}).bundle || x.saleId)) || '');
 let SS_MEMO = {};
 /* Every shipped sale this page knows of (all of them at Global Level), with its buyer, books and payment as the sale has them now. */
@@ -36387,6 +36453,7 @@ function ssDet(x){
   if(r.sentAt) out.push(['Courier', esc(ssCourier(r)) + (r.phone ? ' ' + waLink(r.phone) : '') + (r.tracking ? ' ' + trkBtnHTML(r.tracking) : '')
     + (ssUrl(r) ? ` <a href="${esc(ssUrl(r))}" target="_blank" rel="noopener">Track it</a>` : '')]);
   if(r.eta) out.push(['Expected', esc(ssDay(r.eta))]);
+  if(r.confName) out.push(['Delivery confirmation', esc(r.confName)]);   // b642
   if(r.address) out.push(['Address', esc(r.address)]);
   if(r.note) out.push(['Shipping note', esc(r.note)]);
   if(saleIsMine(x)) out.push(['', `<button class="btn btn-ghost btn-sm" data-act="ssopen" data-key="${esc(r.id)}">Edit Shipping</button>`]);
@@ -36413,6 +36480,7 @@ function ssCardHTML(r){
       <span class="sh-count">${n} book${n===1?'':'s'}</span><span class="sh-car" aria-hidden="true">▸</span><span class="sh-rt">${esc(ssRoute(r))}</span>${road ? gtShip(r) : ''}</summary>
     <div class="sh-who">Sold to: ${esc(r.name || 'no name given')}${r.buyerPhone ? ` <span class="sh-ph">${waLink(r.buyerPhone)}</span>` : ''}<span class="sh-tag">${esc(ssStage(r).t)}</span></div>
     ${r.address ? `<div class="sh-who">Address: ${esc(r.address)}</div>` : ''}
+    ${r.confName ? `<div class="sh-who">Delivery confirmation: ${esc(r.confName)}</div>` : ''}
     ${ssUrl(r) ? `<div class="sh-who"><a href="${esc(ssUrl(r))}" target="_blank" rel="noopener">Track it</a></div>` : ''}
     <div class="sh-meta">${r.eta ? 'Expected ' + esc(ssDay(r.eta)) : 'No arrival date yet'}${r.note ? ' · ' + esc(r.note) : ''}</div>
     ${invOnly() ? '' : `<div class="sh-meta">Shipping paid by ${r.payer==='us' ? 'us' : 'the buyer'}</div>`}
@@ -36442,6 +36510,7 @@ function ssFormHTML(r, curs){
     ${books ? '' : `<div class="field"><label>Who pays for the shipping?</label>
       <div class="seg" id="ssPay"><button type="button" data-ssp="buyer"${r.payer==='buyer'?' class="on"':''}>Buyer Pays</button><button type="button" data-ssp="us"${r.payer==='us'?' class="on"':''}>We Pay</button></div></div>
     <div id="ssCost"${r.payer==='us'?'':' hidden'}>${shipAskHTML('sy', curs, {unknown: BN10_ON && !!ME})}</div>`}
+    ${SS_MOVE_ON ? '<div id="ssWho"></div>' : ''}
     <div class="field"><label>Buyer's Address (optional)</label><textarea id="ssAddr" rows="2" maxlength="400">${esc(r.address||'')}</textarea></div>
     <div class="field"><label>Choose Courier Type</label>
       <select id="ssCourier" data-k="courier">${[['','Not Assigned Yet'],['devotee','Devotee'],['shipping','Shipping Company']].map(o=>`<option value="${o[0]}"${o[0]===m?' selected':''}>${o[1]}</option>`).join('')}</select></div>
@@ -36454,6 +36523,7 @@ function ssFormHTML(r, curs){
       <div class="field"><label>Tracking Website</label><input type="url" id="ssUrl" placeholder="https://…" value="${esc(r.trackingUrl||'')}"></div>
     </div>
     <div class="field" id="ssEtaF"${m?'':' hidden'}><label>Expected Arrival (if known)</label><input type="date" id="ssEta" value="${esc(eta)}"></div>
+    ${SS_CONF_ON ? `<div class="field"><label>Devotee in Charge of Delivery Confirmation (optional)</label>${comboHTML('ssConfC', r.confName||'', 'Search the app’s people, or type a name')}</div>` : ''}
     <div class="field"><label>Shipping Note (optional)</label><input type="text" id="ssNote" maxlength="500" value="${esc(r.note||'')}"></div>
     ${r.sentAt ? `<label class="exp-rb" id="ssDelL"><input type="checkbox" id="ssDel"${r.delAt?' checked':''}> The buyer has received the books</label>` : ''}
     ${!books && r.delAt && (!r.paid || r.invAt) ? `<label class="exp-rb"><input type="checkbox" id="ssInv"${r.invAt?' checked':''}> The invoice has been sent</label>` : ''}
@@ -36464,7 +36534,7 @@ function ssAskHTML(x){
   if(!SALESHIP_ON) return '';
   const r = x ? ssOf(x) : null, loc = x ? x.location : CUR_LOC;
   return `<div class="field ss-ask"><label class="ch-tick"><input type="checkbox" id="ssOn"${r?' checked':''}> Ship to the buyer</label>
-    <div class="leg-box" id="ssBox"${r?'':' hidden'}>${ssFormHTML(r, ssCurs(loc))}</div></div>`;
+    ${SS_MOVE_ON ? '<div id="ssXd"></div>' : ''}<div class="leg-box" id="ssBox"${r?'':' hidden'}>${ssFormHTML(r, ssCurs(loc))}</div></div>`;
 }
 const ssCurs = loc => [...new Set([...((regionById(regionOfLoc(loc))||{}).currencies||[]), ...((currentRegion()||{}).currencies||[]), 'USD', 'EUR'])];
 /* The recorded postage of a sale (any of its books), read once when its shipping is opened. */
@@ -36486,8 +36556,31 @@ function ssBind(old, onTick){
     if($('#ssDelL')) $('#ssDelL').hidden = !c;
     if($('#ssCost')) $('#ssCost').hidden = payer()!=='us';
   };
+  setTimeout(()=>{ try{ moves(); }catch(e){} }, 0);
   if($('#ssCost')) shipAskBind('sy');
-  if(tick) tick.addEventListener('change', ()=>{ sync(); if(onTick) onTick(tick.checked); });
+  /* b642: the devotee in charge of delivery confirmation: the app's people, or a name typed in ("＋ Add"). */
+  let conf = {id:String((old && old.confId) || ''), name:String((old && old.confName) || '')};
+  if(SS_CONF_ON && $('#ssConfC')) peopleDirLoad().then(dir=>{ if(!$('#ssConfC')) return;
+    const items = [{v:'-', l:'No one yet'}].concat((dir||[]).filter(p=>p.email && p.name).map(p=>({v:String(p.email).toLowerCase(), l:p.name})));
+    if(conf.name && !items.some(x=>x.v===conf.id)) items.push({v:conf.id || 'n:' + conf.name, l:conf.name});
+    const at = conf.id || (conf.name ? 'n:' + conf.name : '-');
+    comboBind('ssConfC', items, items.some(x=>x.v===at) ? at : '-', v=>{ const it = items.find(x=>x.v===v) || {};
+        conf = v==='-' ? {id:'', name:''} : {id:/^n:/.test(v) ? '' : v, name:it.l || ''}; },
+      t=>{ const v = 'n:' + t; if(!items.some(x=>x.v===v)) items.push({v, l:t}); conf = {id:'', name:t}; return v; });
+    if(!conf.name) $('#ssConfC .pp-in').value = ''; });
+  /* b642: what moves while Ship to the buyer is ticked: the buyer's name and phone (up above the address), and the extra paid
+     box (under the tick, as what the buyer paid for shipping). Put back where they were when it is unticked. */
+  const homes = {};
+  const moveTo = (id, slot, on) => { const el = $(id), to = $(slot); if(!el || !to) return;
+    if(!homes[id]){ homes[id] = document.createElement('span'); homes[id].hidden = true; el.parentNode.insertBefore(homes[id], el); }
+    if(on && el.parentNode!==to) to.appendChild(el); else if(!on && el.parentNode===to) homes[id].parentNode.insertBefore(el, homes[id]); };
+  const moves = () => { if(!SS_MOVE_ON) return; const t = on();
+    moveTo('#nameBox', '#ssWho', t); moveTo('#xdBox', '#ssXd', t);
+    const xl = document.querySelector('#xdBox .xd-chk span'); if(xl) xl.textContent = t ? 'Count the extra as what the buyer paid for shipping' : 'Count the extra as a donation';
+    if($('#xdBox')){ $('#xdBox').classList.toggle('xd-ship', t); const mb = $('#modal .m-body'); if(mb) mb.dispatchEvent(new Event('input')); }
+    const sh = document.querySelector('#specBox .spec-h'); if(sh){ if(sh.dataset.was===undefined) sh.dataset.was = sh.textContent;
+      sh.textContent = t ? sh.dataset.was.replace(/,? ?name and phone/, '') : sh.dataset.was; } };
+  if(tick) tick.addEventListener('change', ()=>{ sync(); moves(); if(onTick) onTick(tick.checked); });
   $('#ssCourier').addEventListener('change', ()=>{ $('#modalErr').textContent = ''; sync(); });
   if($('#ssPay')) $('#ssPay').addEventListener('click', e=>{ const b = e.target.closest('[data-ssp]'); if(!b) return;
     [...$('#ssPay').children].forEach(x=>x.classList.toggle('on', x===b)); 
@@ -36512,6 +36605,7 @@ function ssBind(old, onTick){
       const c = v('#ssCourier'), out = {payer:payer() || undefined, address:v('#ssAddr'), mode:c, note:v('#ssNote'), eta:c ? v('#ssEta') : '',
         carrier: c==='devotee' ? v('#ssName') : '', phone: c==='devotee' ? cleanPhone(v('#ssPhone')) : '',
         tracking: c==='shipping' ? v('#ssTrk') : '', trackingUrl: c==='shipping' ? v('#ssUrl') : ''};
+      if(SS_CONF_ON && $('#ssConfC')){ out.confId = conf.id; out.confName = conf.name; }   // b642
       if($('#ssDel')) out.delivered = !!c && $('#ssDel').checked;
       if($('#ssInv')) out.invoiced = !!out.delivered && $('#ssInv').checked;
       return out; },
@@ -36545,6 +36639,9 @@ function ssApply(st, key, v){
     if(v===null){ if(i>=0) L.splice(i, 1); return; }
     const r = i>=0 ? L[i] : {id:key, at:now, by:me, byId:id, sentAt:'', delAt:'', invAt:'', items:{}};
     ['payer','mode','carrier','phone','tracking','trackingUrl','eta','address','note'].forEach(k=>{ if(v[k]!==undefined) r[k] = v[k]; });
+    if(v.confId!==undefined || v.confName!==undefined){ const was = (r.confId||'') + '|' + (r.confName||'');   // b642
+      if(v.confId!==undefined) r.confId = v.confId; if(v.confName!==undefined) r.confName = v.confName;
+      if(was !== (r.confId||'') + '|' + (r.confName||'')) r.confById = (r.confId || r.confName) ? id : ''; }
     if(r.trackingUrl && !/^https?:\/\//i.test(r.trackingUrl)) r.trackingUrl = 'https://' + r.trackingUrl;
     const stamp = (k, on) => { if(on===!!r[k+'At']) return; r[k+'At'] = on ? now : ''; r[k+'By'] = on ? me : ''; r[k+'ById'] = on ? id : ''; };
     const sent = r.mode==='shipping' || (r.mode==='devotee' && !!r.carrier);
@@ -41292,7 +41389,10 @@ function gsItems(){
     place({name:r.name, ctx:'region warehouse '+sn, tag:'Region'+(admin && sn?' · '+sn:''),
       go:{season:sid, region:r.regionId}, here, closed:!!r.closedAt});
     /* b470 (Gita 19 Dec): "Closed events should stop showing up in inventory searches." */
-    evs.filter(e=>!e.closedAt).forEach(e=>place({name:e.name, ctx:'event '+r.name+' '+sn, tag:r.name+(admin && sn?' · '+sn:''),
+    /* b642 (Gita's practice note, 27 Dec 4:07 PM IST: "The search box should give ALL results, even closed events. The only
+       place where closed events shouldn't show up in the search is in our stock transfer functionality and add stock
+       functionality."): closed events are found again (marked closed); Transfer and Add Stock have their own lists. */
+    evs.filter(e=>GS_CLOSED_ON || !e.closedAt).forEach(e=>place({name:e.name, ctx:'event '+r.name+' '+sn, tag:r.name+(admin && sn?' · '+sn:''),
       go:{season:sid, region:r.regionId, event:e.eventId}, here, closed:!!e.closedAt}));
   });
   /* b468 (Gita, 18 Dec 21:59 IST): "I should be able to search for sub-warehouses in the search function." This
@@ -41321,6 +41421,7 @@ function gsItems(){
   });
   return out;
 }
+const GS_CLOSED_ON = PRACTICE_NEW;   // b642 (practice)
 function gsResults(text){
   const q = gsWords(text).filter(w=>!GS_SKIP.has(w));
   if(!q.length) return {places:[], actions:[]};
@@ -41562,6 +41663,10 @@ document.addEventListener('click',e=>{
   if(a==='instdel'){ const n = noteByKey(t.dataset.key); if(n) supportPass(n, p=>post({action:'instDelegate', id:n.id, contactId:p.email, opId:newOpId()})); return; }
   if(a==='ntpass'){ const n = noteByKey(t.dataset.key); if(n) supportPass(n); return; }
   if(a==='ntrecv'){ const n = noteByKey(t.dataset.key); if(n) receiveAsReceiver(n); return; }
+  if(a==='ssconfok'){ const n = noteByKey(t.dataset.key); if(!n) return; t.disabled = true;   // b642: the devotee in charge of delivery confirmation
+    post({action:'saleShipSet', id:n.id, location:n.loc, ship:{delivered:true}, opId:newOpId()})
+      .then(()=>{ toast('The buyer has it'); noteGone(n.key); if(STATE) scheduleSync(); })
+      .catch(e=>{ t.disabled = false; toast(e.message || String(e), true); }); return; }
   if(a==='ntacl'){ const n = noteByKey(t.dataset.key); if(n) autoCloseAnswer(n, t.dataset.ans, t); return; }
   if(a==='supwd'){ supportWithdraw(t.dataset.id); return; }
   if(a==='helpsend'){ helpSend(t.dataset.id, t); return; }
@@ -41643,7 +41748,8 @@ document.addEventListener('click',e=>{
   }
   if(a==='wotransit'){ transitOfBookModal(t.dataset.book, t.dataset.all==='1', t.dataset.sent ? CUR_REGION : ''); return; }
   if(a==='bell'){ bellModal(); return; }
-  if(a==='ntgo'){ closeModal(); gsGoPlace(t.dataset.hq ? {hq:true} : {season:t.dataset.season, region:t.dataset.region, event:t.dataset.event||''}); return; }
+  if(a==='ntgo'){ closeModal(); const k = t.dataset.kind;
+    Promise.resolve(gsGoPlace(t.dataset.hq ? {hq:true} : {season:t.dataset.season, region:t.dataset.region, event:t.dataset.event||''})).then(()=>{ if(k) noteGoOpen(k); }); return; }
   if(a==='streqans'){ stockReqAnswer(t.dataset.id, t.dataset.st); return; }
   if(a==='stockreq'){ stockReqModal(); return; }
   if(a==='lowstock'){ lowStockModal(); return; }

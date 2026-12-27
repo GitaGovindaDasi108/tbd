@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b636';
+var SERVER_BUILD = 'b642';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -4641,9 +4641,10 @@ function assertAllowed_(who, action, params) {
     params.seasonId = who.seasonId;
   }
 
+  var ssConf = action === 'saleShipSet' && saleShipConfOnly_(params);   // b642: the devotee in charge of delivery confirmation
   ['location', 'from', 'to', 'fromLoc'].forEach(function (f) {
     var v = params[f];
-    if (v && !allowed[String(v)]) {
+    if (v && !allowed[String(v)] && !ssConf) {
       throw new Error('This link does not cover ' + locLabel_(String(v)) + '.');
     }
   });
@@ -8006,6 +8007,29 @@ function cashStateFor_(email) {
   };
 }
 
+/* b642 (Gita's live note, 27 Dec 4:18 PM IST: "universal roles and finance and Seasonal lead and regional lead - should be
+   able to see all the money moving, not just theirs"): the Cash Tracker's Movement log for those people, read when it is
+   opened, nothing written. seasons/regions = the places a Season Lead or Regional Lead leads; all = everything. Only the
+   names needed to read each line. */
+function cashLogFor_(all, seasons, regions) {
+  setSeasonContext_(HQ_ID);
+  var st, ev;
+  try { st = JSON.parse(stateJson_()); } finally { setSeasonContext_(''); }
+  ev = st.everywhere || {};
+  var sIn = {}, rIn = {}; (seasons || []).forEach(function (x) { sIn[x] = 1; }); (regions || []).forEach(function (x) { rIn[x] = 1; });
+  var regs = (ev.regions || []).filter(function (r) { return all || sIn[r.seasonId] || rIn[r.regionId]; }), useR = {};
+  regs.forEach(function (r) { useR[r.regionId] = 1; });
+  var events = (st.allEvents || []).filter(function (e) { return useR[e.regionId]; }), holders = (ev.holders || []).filter(function (h) { return useR[h.regionId]; }), acct = {};
+  regs.forEach(function (r) { acct[r.whLoc] = acct['BANK_' + r.regionId] = r.regionId; });
+  events.forEach(function (e) { acct[e.eventId] = e.regionId; }); holders.forEach(function (h) { acct[h.holderId] = h.regionId; });
+  return {
+    regions: regs.map(function (r) { return { regionId: r.regionId, name: r.name, whLoc: r.whLoc, seasonId: r.seasonId }; }),
+    events: events.map(function (e) { return { eventId: e.eventId, name: e.name, regionId: e.regionId }; }),
+    holders: holders.map(function (h) { return { holderId: h.holderId, name: h.name, regionId: h.regionId }; }),
+    cash: (ev.cash || []).filter(function (c) { return all || acct[c.fromAcct] || acct[c.toAcct]; })
+  };
+}
+
 function fmtMoney_(n, cur) { return (Math.round(n * 100) / 100) + ' ' + cur; }
 
 /** Move ALL cash — every currency with a positive balance — from one account to
@@ -8449,6 +8473,30 @@ function purgeRegions_(regionIds) {
 
 /* Records that still point at a region that no longer exists — left behind by
    deletions before purgeRegions_ — are removed. Cheap when there are none. */
+/* b642 (Gita's practice note, 27 Dec 3:53 PM IST: "Keep the reconcilation gpay screenshots until 2 months after the season is
+   closed."): once a season has been closed for 60 days, its Reconcile money screenshots come off the counts (only the rows
+   that hold one change) and their ids go back, for the files themselves to be deleted. A season re-opened is a season open:
+   nothing goes. Run from the hourly housekeeping, at most once a day; practice only until Gita says (RCSHOT_SWEEP_ON in core.js). */
+var RCSHOT_KEEP_DAYS = 60;
+function reconShotsExpired_(now) {
+  if (!dbHas_('_recon')) return [];
+  now = Number(now) || Date.now();
+  var old = {}, sea = {};
+  objectsOf_('_seasons').forEach(function (s) { var t = s.closedAt ? new Date(s.closedAt).getTime() : NaN; if (!isNaN(t) && now - t > RCSHOT_KEEP_DAYS * 864e5) sea[String(s.seasonId)] = 1; });
+  if (!Object.keys(sea).length) return [];
+  var regs = {};
+  objectsOf_('_regions').forEach(function (r) { if (sea[String(r.seasonId)]) { regs[String(r.regionId)] = 1; if (r.whLoc) old[String(r.whLoc)] = 1; } });
+  objectsOf_('_events').forEach(function (e) { if (regs[String(e.regionId)]) old[String(e.eventId)] = 1; });
+  var ids = [];
+  reconAll_().forEach(function (r) {
+    if (r.kind !== 'pay' || !r.files || !old[r.location]) return;
+    String(r.files).split(/\s+/).forEach(function (f) { if (f) ids.push(f); });
+    dbUpdate_('_recon', { id: r.id }, { files: '' });
+  });
+  if (ids.length) { cacheClear_(); bumpRev_(); }
+  return ids;
+}
+
 function purgeOrphans_() {
   var live = {};
   objectsOf_('_regions').forEach(function (r) { live[String(r.regionId)] = 1; });
@@ -14909,8 +14957,9 @@ function doInstSet(p) {
 var SALESHIP_ON_ = false;
 function setSaleShipOn_(v) { SALESHIP_ON_ = !!v; }
 var SALESHIP_HEADERS = ['id','payer','mode','carrier','phone','tracking','trackingUrl','eta','address','note','at','by','byId',
-                        'sentAt','sentBy','sentById','delAt','delBy','delById','invAt','invBy','invById'];
-var SALESHIP_TEXT_ = { carrier: 120, phone: 60, tracking: 120, trackingUrl: 500, eta: 10, address: 400, note: 500 };
+                        'sentAt','sentBy','sentById','delAt','delBy','delById','invAt','invBy','invById',
+                        'confId','confName','confById'];   // b642: the devotee in charge of delivery confirmation, and who chose them
+var SALESHIP_TEXT_ = { carrier: 120, phone: 60, tracking: 120, trackingUrl: 500, eta: 10, address: 400, note: 500, confName: 120 };
 var SALE_SHIP_KEY_ = { sell: 'saleId', editSale: 'saleId', sellBundle: 'keepBundleId', editBundle: 'bundle' };
 var _saleShipDid = '';   // what the current request changed, for the Activity Log
 function saleShipRow_(id) {
@@ -14957,9 +15006,17 @@ function saleShipWith_(action, p, who) {
 function doSaleShipSet(p, who) {
   var id = String(p.id || ''), rows = instRows_(id);
   if (!rows.length) throw new Error('That sale is no longer in the log.');
-  if (rows.some(function (r) { return !whoCovers_(who, String(r.location)); })) throw new Error('That sale belongs to another location.');
+  /* b642: the devotee in charge of delivery confirmation may say the buyer has it, wherever the sale was made. Only that. */
+  var mine = saleShipConfOnly_(p);
+  if (!mine && rows.some(function (r) { return !whoCovers_(who, String(r.location)); })) throw new Error('That sale belongs to another location.');
   saleShipPut_(id, p.ship, who);
   return id;
+}
+/* b642: "the buyer has it", sent by the devotee in charge of delivery confirmation of that sale, and nothing else. */
+function saleShipConfOnly_(p) {
+  if (!SALESHIP_ON_ || !p || !p.ship) return false;
+  var cf = saleShipRow_(String(p.id || '')), me = String(_meEmail || '').toLowerCase(), ks = Object.keys(p.ship);
+  return !!cf && !!me && String(cf.confId || '').toLowerCase() === me && ks.length === 1 && ks[0] === 'delivered' && p.ship.delivered === true;
 }
 /* Only what v names changes; one row, and only its changed cells, is written. */
 function saleShipPut_(id, v, who) {
@@ -14985,6 +15042,9 @@ function saleShipPut_(id, v, who) {
   if (v.payer !== undefined && !books) put('payer', v.payer === 'us' || v.payer === 'buyer' ? v.payer : '');
   if (v.mode !== undefined) put('mode', v.mode === 'shipping' || v.mode === 'devotee' ? v.mode : '');
   Object.keys(SALESHIP_TEXT_).forEach(function (k) { if (v[k] !== undefined) put(k, String(v[k] === null ? '' : v[k]).trim().slice(0, SALESHIP_TEXT_[k])); });
+  // b642: someone in the app (their address) or a name typed in; whoever chose them is kept, for their Delegated list.
+  if (v.confId !== undefined) { var cid = String(v.confId || '').trim().toLowerCase().slice(0, 200); if (cid && !/^[^@\s]+@[^@\s]+$/.test(cid)) cid = ''; put('confId', cid); }
+  if (set.confId !== undefined || set.confName !== undefined) set.confById = (val('confId') || val('confName')) ? myId : '';
   if (!val('payer')) throw new Error('Choose who pays for the shipping.');
   if (val('trackingUrl') && !/^https?:\/\//i.test(val('trackingUrl'))) set.trackingUrl = 'https://' + val('trackingUrl');
   if (val('eta') && !/^\d{4}-\d{2}-\d{2}$/.test(val('eta'))) throw new Error('That arrival date does not look right.');
@@ -15001,6 +15061,7 @@ function saleShipPut_(id, v, who) {
   if (inv !== !!had.invAt) { stamp('inv', inv); did.push(inv ? 'Invoice sent' : 'Marked the invoice as not sent'); }
   if (!Object.keys(set).length && old) return;
   if (!dbHas_('_saleships')) dbCreate_('_saleships', SALESHIP_HEADERS);
+  else if (set.confId !== undefined || set.confName !== undefined) dbAddCols_('_saleships', SALESHIP_HEADERS);   // b642: older tables
   if (old) dbUpdate_('_saleships', firstOnly_({ id: String(id) }), set);
   else dbInsert_('_saleships', Object.assign({ id: String(id), at: now, by: me, byId: myId }, set));
   _saleShipDid = did.join(', ').replace(/, ([A-Z])/g, function (m, c) { return ', ' + c.toLowerCase(); });
@@ -15634,6 +15695,7 @@ function buildNotesAll_() {
    notes it built. When that build reaches the practice server (on merge), those notes move to Built by themselves, once:
    one row each, and only a note still under To Build (one put back by hand stays put; a build is done only once). */
 var BUILT_BY_CLAUDE_ = {
+  b642: ['bnmy5q6ahsghai', 'bnmy5pvtgb2avv', 'bnmy5pu3hsj9dr', 'bnmy5proh5732x', 'bnmy5p9ohh5s17'],   // live: the whole Movement log for leads and Finance, notifications open where they are dealt with, the bell counts what is new; practice: search finds closed events, Reconcile screenshots kept 2 months after the season closes
   b629: ['bnmy5oe3o23v37', 'bnmy5nzhm24eht', 'bnmy5nfsys2nhz'],   // live: Transfer cash to a person in the Cash Tracker; screenshots paired with their sales; practice: one-page Cash / Digital, Flag to the To Do, Confirm my cash
   b628: ['bnmy5g7h47doph', 'bnmy5g6f4ld5d9'],   // live: Leave training goes back to Practice; cash is handed to a person, never "the Event Lead"
   b625: ['bnmy4htr8ctw55'],   // practice: roles at places apart work together, no Working as
@@ -16008,6 +16070,18 @@ function noticesFor_(who, grant, email, opts) {
     var what = (nb > 1 ? plural_(nb, 'book') : bookName_(one || '')) + (r.name ? ' \u2014 ' + r.name : '');
     add({ key: 'osh:' + r.id + ':' + step, group: 'todo', kind: 'ordship', loc: r.location, at: at(step === 'send' ? r.at : step === 'road' ? r.sentAt : r.delAt), id: r.id,
           text: (step === 'send' ? 'Order to ship: ' : step === 'road' ? 'On its way to the buyer, to confirm: ' : 'Invoice to send: ') + what });
+  });
+  /* b642 (Gita's practice note, 27 Dec 4:26 PM IST: "a devotee in charge of delivery confirmation ... If in-app. This person
+     will be assigned a to-do ... If the person chooses themselves, it will register as their own to-do."): on the To Do of
+     the person named, wherever the sale was made, until the buyer has it. */
+  var meE = String(email || '').toLowerCase();
+  if (SALESHIP_ON_ && meE && dbHas_('_saleships') && !(opts && opts.trainee)) saleShipsAll_().forEach(function (r) {
+    if (r.delAt || String(r.confId || '').toLowerCase() !== meE) return;
+    var nb = Object.keys(r.items).reduce(function (t, b) { return t + r.items[b]; }, 0), one = Object.keys(r.items)[0];
+    add({ key: 'ssc:' + r.id, group: 'todo', kind: 'ssconf', loc: r.location, at: at(r.at), id: r.id,
+          text: 'Confirm the buyer received: ' + (nb > 1 ? plural_(nb, 'book') : bookName_(one || '')) + (r.name ? ' \u2014 ' + r.name : ''),
+          lines: [r.sentAt ? 'With ' + (r.carrier || r.tracking || 'the courier') : 'No courier yet'].concat(function () { var c = String(r.confById || '').toLowerCase(), n = c === meE ? '' : c === String(r.byId || '').toLowerCase() ? r.by : c === String(r.sentById || '').toLowerCase() ? r.sentBy : '';
+            return n ? ['Asked by ' + n] : []; }()) });
   });
   /* b574 (Gita, 24 Dec: "if this happens again (a city that is not one of the 6 book tour regions, send me a
      notification. Just me.)"): opts.owner is the owner's own login, nobody else's. */
