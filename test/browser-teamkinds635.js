@@ -47,7 +47,7 @@ async function setup(practice) {
     page.see = () => page.evaluate(() => { const box = document.querySelector('#totals'), W = e => e.innerText.replace(/\s+/g, ' ').trim();
       const card = [...box.querySelectorAll('.tcard')].find(c => /^(whole event|everyone here)/i.test(c.innerText));
       const cut = [...box.querySelectorAll('.tcard')].some(k => { const r = k.getBoundingClientRect(); return r.right > innerWidth + 1 || [...k.querySelectorAll('*')].some(e => { const q = e.getBoundingClientRect(); return q.width && (q.right > r.right + 1 || q.left < r.left - 1 || q.bottom > r.bottom + 1); }); });
-      return { all: W(box), card: card ? W(card) : '', kinds: card ? [...card.querySelectorAll('.tm-kind')].map(W) : [], clean: !cut && document.documentElement.scrollWidth <= innerWidth + 1 }; });
+      return { all: W(box), card: card ? W(card) : '', rows: card ? new Set([...card.querySelectorAll('.tm-kind')].map(e => Math.round(e.getBoundingClientRect().top))).size : 0, kinds: card ? [...card.querySelectorAll('.tm-kind')].map(W) : [], clean: !cut && document.documentElement.scrollWidth <= innerWidth + 1 }; });
     return page;
   };
   const WANT = ['10BIG BOOKS', '50ADVENTURES', '3DIARIES'], up = a => a.map(x => x.toUpperCase());
@@ -59,7 +59,7 @@ async function setup(practice) {
       // The owner's Sales Screen is at events only; a Regional Seller has the card at every level.
       const places = who !== 'rasa' ? [['event', 'ev']] : [['event', 'ev'], ['region', 'rg'], ['season', '']];
       await p.at('event', 'ev'); if (who === 'owner') { await p.click('[data-act="salescreen"]'); await p.waitForTimeout(400); }
-      for (const [k, i] of places) { await p.at(k, i); const s = await p.see(); ck(n + k + ' counts each type, in order', same(s, WANT), s);
+      for (const [k, i] of places) { await p.at(k, i); const s = await p.see(); ck(n + k + ' counts each type, in order', same(s, WANT) && (z.w < 390 || s.rows < 3), s); if (z.w > 600 && k === 'event') ck(n + 'side by side', s.rows === 1, s);
         if (SHOT && k === 'event') await p.screenshot({ path: `${SHOT}/team-${who}-${z.w}.png` }); }
       if (who !== 'sam') { await p.at('event', 'ev0'); const s = await p.see(); ck(n + 'no sales yet: Big Books and Adventures at 0', same(s, ['0BIG BOOKS', '0ADVENTURES']), s); }
       if (who === 'owner') { await p.at('event', 'ev'); await p.click('[data-act="salescreen"]'); await p.waitForTimeout(400); const s = await p.see(); ck(n + 'Full Screen is as it was', !s.card && s.clean, s); }
@@ -72,7 +72,8 @@ async function setup(practice) {
   await P.O({ action: 'placeMetaSet', kind: 'events', id: 'ev', lastYear: 41 });
   await P.O({ action: 'sell', saleId: 'pre1', location: 'ev', bookId: 'bk_testa1', type: 'PREORDER', qty: 1, legs: [{ type: 'Cash', cur: 'INR', amt: 100 }], soldBy: 'owner' });
   for (const z of SIZES) { const p = await open(P, z, 'sam', '?practice'); await p.at('event', 'ev'); const s = await p.see();
-    ck(`${z.tag}: last year under Big Books`, /41/.test(s.kinds[0] || '') && !/41/.test(s.kinds.slice(1).join()) && s.clean, s);
+    if (SHOT) await p.screenshot({ path: `${SHOT}/lastyear-${z.w}.png` });
+    ck(`${z.tag}: last year under Big Books`, /Big Books Last Year: 41/.test(s.kinds[0] || '') && !/41/.test(s.kinds.slice(1).join()) && s.clean, s);
     const long = await p.evaluate(() => { document.querySelectorAll('.tm-kind').forEach(e => { e.firstChild.textContent = '123456'; }); return 1; }) && await p.see(); ck(`${z.tag}: long counts fit`, long.clean, long);
     await p.close(); }
   await browser.close(); t.forEach(([n, ok]) => console.log((ok ? 'PASS ' : 'FAIL ') + n));
