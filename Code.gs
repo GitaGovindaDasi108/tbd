@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b626';
+var SERVER_BUILD = 'b627';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1294,7 +1294,8 @@ function handle(e) {
         case 'exhibitReturn':    result = doExhibitReturn(params, who); break;
         case 'setPayAcct':       result = doSetPayAcct(params, who); break;
         case 'payTxAsk':         result = doPayTxAsk(params, who); break;
-        case 'rcHold':           result = doRcHold(params, who); break;
+        case 'rcHold':           result = doRcHold(params, who); rcDraftDone_(params); break;
+        case 'rcDraft':          result = doRcDraft(params, who); break;   // b627
         case 'reconRecount':     result = doReconRecount(params, who); break;
         case 'rcHoldSet':        result = doRcHoldSet(params, who); break;
         case 'payTxSent':        result = doPayTxSent(params, who); break;
@@ -1317,8 +1318,8 @@ function handle(e) {
         case 'reconOwner':       doReconOwner(params, who); break;
         case 'salesReady':       result = doSalesReady(params, who); break;
         case 'mismatchAnswer':   result = doMismatchAnswer(params, who); break;
-        case 'closeCount':       result = doCloseCount(params, who); break;
-        case 'reconPay':         doReconPay(params);         break;
+        case 'closeCount':       result = doCloseCount(params, who); rcDraftDone_(params); break;
+        case 'reconPay':         doReconPay(params); rcDraftDone_(params); break;
         case 'reconNote':        doReconNote(params);        break;
         case 'reconFileDel':     doReconFileDel(params);     break;
         case 'reconFix':         result = doReconFix(params, who); break;
@@ -2307,7 +2308,7 @@ var MUTATING_ACTIONS = {
 var SETTLING_ACTIONS = {
   markPaid:1, giveChange:1, markDelivered:1, markDeliveredBundle:1, settle:1, deliver:1, instPay:1,
   // Reconciling a Count at Close (b359): explaining what is already there.
-  reconPay:1, reconFix:1, reconNote:1, reconFileDel:1, handoverSort:1, reconOwner:1, reconExtraDel:1, rcHold:1, rcHoldSet:1
+  reconPay:1, reconFix:1, reconNote:1, reconFileDel:1, handoverSort:1, reconOwner:1, reconExtraDel:1, rcHold:1, rcHoldSet:1, rcDraft:1
 };
 
 /* Still open business on one sale (b338, Gita: "The event is closed, but
@@ -2628,6 +2629,7 @@ function reconAll_() {
    change."): the notes leave the server for the app's owner only. Everyone else's copy has the same rows without
    the words. The copy is opened only when there is a note in it. To let more people see them, widen _meNotes. */
 function reconForMe_(json) {
+  json = rcDraftsIn_(json);   // b627
   if (_meNotes || json.indexOf('"reconNotes":true') < 0) return json;
   var st = JSON.parse(json);
   delete st.reconNotes;
@@ -4327,7 +4329,7 @@ var SELLER_ACTIONS = {
   sell:1, sellBundle:1, donate:1,
   exhibitAdd:1, exhibitReturn:1,   // b587: exhibition copies, at their own places (checked inside)
   setPayAcct:1, payTxAsk:1, payTxSent:1, payTxRecv:1,   // b588: in-house payment accounts (checked inside)
-  rcHold:1, rcHoldSet:1, reconRecount:1,   // b612; b616 recount (checked inside): a reconciliation held for the person in charge (checked inside)
+  rcHold:1, rcHoldSet:1, rcDraft:1, reconRecount:1,   // b612; b616 recount (checked inside): a reconciliation held for the person in charge (checked inside)
   editSale:1, editBundle:1, deleteSale:1,
   /* b549 (Gita, 22 Dec 4:17 PM IST: deleting a sale with a donation said "Not saved (deleteBundle) — That action is not
      available on this link."): a sale of several lines (a book with a donation, or several books) is deleted as one,
@@ -5850,7 +5852,7 @@ function propSet_(k, v) { jrnPropAuto_(k); KV_.setProp(k, String(v)); }
 function propDel_(k) { jrnPropAuto_(k); KV_.delProp(k); }
 /* A setting the person changed (e.g. the book sections) is part of the change,
    so ↶ can take it back (b361). The server's own bookkeeping never is. */
-var JRN_PROP_SKIP_ = /^(rev|lastWriteAt|dirtyLocs|lastRenderError|CF_LIVE|deletedIds|cldraft:|shareDirty|cfInFlight|fxHist|liveAccess|liveOwners|practiceSeeded|labelsBase|sheetsAskFrom)/;
+var JRN_PROP_SKIP_ = /^(rev|lastWriteAt|dirtyLocs|lastRenderError|CF_LIVE|deletedIds|cldraft:|rcdraft:|shareDirty|cfInFlight|fxHist|liveAccess|liveOwners|practiceSeeded|labelsBase|sheetsAskFrom)/;
 function jrnPropAuto_(k) { if (_jrnSnap && !JRN_PROP_SKIP_.test(String(k))) { if (!_jrnProps) _jrnProps = {}; jrnPropTouch_(k); } }
 function propAll_() { return KV_.allProps(); }
 function tempGet_(k) { try { return KV_.getTemp(k); } catch (e) { return null; } }
@@ -13055,7 +13057,7 @@ var ACTIVITY_SKIP = {
      need to be in the activity log"). */
   sell:1, sellBundle:1, deleteBundle:1,
   donate:1, uncatSale:1, deleteSale:1, giveChange:1, setUsdActual:1,
-  settle:1, deliver:1, undoActivity:1, undoActivityPart:1, saveCloseDraft:1, undoLast:1, redoLast:1,
+  settle:1, deliver:1, undoActivity:1, undoActivityPart:1, saveCloseDraft:1, rcDraft:1, undoLast:1, redoLast:1,
   handoverCash:1, handoverAnswer:1,   // a record of its own, like a sale
   supportMsg:1,                       // b460: a message in a call for help
   supportSeen:1,                      // b587: having read one
@@ -13616,7 +13618,7 @@ var _jrnMoves = [];           // movement rows already written by this change
 var _jrnProps = null;         // Finance settings (stored as properties) before this change
 var _jrnActs = [];            // Activity Log lines this change wrote
 var JRN_OFF_ = { undoActivity: 1, undoActivityPart: 1, undoLast: 1, redoLast: 1, undoStockMove: 1,
-                 saveCloseDraft: 1, ping: 1, getState: 1, poSheetSync: 1 };
+                 saveCloseDraft: 1, rcDraft: 1, ping: 1, getState: 1, poSheetSync: 1 };
 var JRN_SKIP_ = { _activity: 1, _stockmoves: 1, _supmsg: 1, _supseen: 1 };   // b587: nor is having read it   // b460: help messages are a conversation, not a change
 var JRN_MAX_ = 1500000;
 // The server's own bookkeeping (spreadsheet and folder ids): never part of a change.
@@ -15223,6 +15225,34 @@ function doRcHoldSet(p, who) {
     note: String(p.note || '').slice(0, 1000) });
   markDirtyRegions_([regionOfLoc_(r.location)]);
   return r.location;
+}
+/* b627 (Gita, 27 Dec 2026 11:50 AM IST: "We need a save option for reconcilation from a lead/admin screen ... Save and exit
+   option."): what someone who does the whole reconciliation has typed so far, kept as one setting for each person and place
+   and picked up again on any of their devices. Nothing is counted, moved or submitted by it, and only that person gets it back. It is
+   gone once they submit, or start over. */
+var RC_DRAFT_PREFIX = 'rcdraft:';
+function rcDraftKey_(loc) { return RC_DRAFT_PREFIX + String(loc || '') + ':' + String(_meEmail || '').toLowerCase(); }
+function doRcDraft(p, who) {
+  var loc = String(p.location || '');
+  if (!_meEmail) throw new Error('Sign in to save this reconciliation and come back to it.');
+  if (!reconPlaceOk_(loc)) throw new Error('Reconciling is for an event or a region.');
+  if (!(who.role === 'admin' || whoCovers_(who, loc))) throw new Error('This link does not cover ' + locLabel_(loc) + '.');
+  if (p.clear) { propDel_(rcDraftKey_(loc)); return loc; }
+  var s = JSON.stringify({ location: loc, at: new Date().toISOString(), draft: p.draft || {} });
+  if (s.length > 60000) throw new Error('This reconciliation is too long to save part-way. Submit it instead.');
+  propSet_(rcDraftKey_(loc), s);
+  return loc;
+}
+/* Submitted: the saved one is finished with (not when passing what someone else sent in). */
+function rcDraftDone_(p) {
+  if (!_meEmail || p.rcHold) return;
+  var k = rcDraftKey_(p.location); if (propGet_(k)) propDel_(k);
+}
+function rcDraftsIn_(json) {
+  if (!_meEmail) return json;
+  var all = propAll_(), end = ':' + String(_meEmail).toLowerCase(), out = [];
+  Object.keys(all).forEach(function (k) { if (k.indexOf(RC_DRAFT_PREFIX) === 0 && k.slice(-end.length) === end) out.push(String(all[k])); });
+  return out.length ? json.replace(/\}\s*$/, function () { return ',"rcDrafts":[' + out.join(',') + ']}'; }) : json;
 }
 var PAYTX_HEADERS = ['id','ts','location','regionId','fromType','cur','amt','toType','ownerId','ownerName','askedBy','askedById','status','shot','sentAt','sentBy','recvAt','recvBy'];
 function payTxAll_() {

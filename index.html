@@ -3055,7 +3055,7 @@ html.bn5 .md-rvl span:nth-child(2n){padding-left:24px;min-width:36px}
 .lr-main .pp-in,.lr-main select{width:100%;box-sizing:border-box;font-size:13.5px}
 .lr-typed{font-size:11.5px;color:var(--muted);margin-top:3px;overflow-wrap:anywhere}
 .lr-qty{width:100%;box-sizing:border-box;text-align:center;padding:7px 4px;border:1.5px solid var(--line-d);border-radius:8px;font-size:14px}
-.lr-ov .m-foot{flex-wrap:wrap}
+.lr-ov .m-foot,.modal .m-foot.rc-foot{flex-wrap:wrap}
 .ask-picks{display:flex;flex-direction:column;gap:8px;margin-top:8px}
 .ask-pick{width:100%;text-align:left;overflow-wrap:anywhere;white-space:normal}
 /* b482 (Gita): "for adding/transferring, let's try to actually conserve space": tighter boxes, and in Add Stock a
@@ -3783,7 +3783,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b626</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b627</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -18412,6 +18412,7 @@ function reconSaveAll(loc, counts, keep){
     const ids = {}; Object.keys(counts).forEach(b=>{ ids[b] = reconNewId(); });
     const dest = loc, note = String(d.ccNote||'').trim();
     commit(Object.assign({action:'closeCount', location:loc, dest, counts, ids, note, minus:true}, keep ? {keep:true} : {}), st=>{
+      if(st.rcDrafts) st.rcDrafts = st.rcDrafts.filter(x=>x.location!==loc);   // b627
       // b569, b595: the server's own sums (doCloseCount): extras of a count from before b595 come off the shelf again.
       const was = {}; (st.recon||[]).forEach(r=>{ if(r.location===loc && r.kind==='book' && r.status!=='done' && r.counted > r.expected && r.ptype!=='minus') was[r.bookId] = (was[r.bookId]||0) + r.counted - r.expected; });
       st.recon = (st.recon||[]).filter(r=>!(r.location===loc && r.kind==='book' && r.status!=='done' && (counts[r.bookId]!==undefined || !(r.counted > r.expected))));
@@ -18439,6 +18440,7 @@ function reconSaveAll(loc, counts, keep){
       return [{id:reconNewId(), ptype:t, cur:c, expected:Number(exp[k])||0, counted:Number(pay[k]), files}]; }));
     const part = RSINCE_ON ? new Set(items.map(i=>i.ptype+'|'+i.cur)) : null;   // b599: a method left empty keeps its count
     commit(Object.assign({action:'reconPay', location:loc, items}, part ? Object.assign({part:true}, reconKnown(loc)) : {}), st=>{
+      if(st.rcDrafts) st.rcDrafts = st.rcDrafts.filter(x=>x.location!==loc);   // b627
       st.recon = (st.recon||[]).filter(r=>!(r.location===loc && r.kind==='pay' && r.status!=='done' && (!part || part.has(r.ptype+'|'+r.cur))));
       items.forEach(it=>{ const same = Math.abs(it.counted-it.expected)<0.005;
         st.recon.push({id:it.id, ts:when, location:loc, kind:'pay', ptype:it.ptype, cur:it.cur, expected:it.expected, counted:it.counted,
@@ -18460,6 +18462,8 @@ function reconSaveAll(loc, counts, keep){
     }, null, {keepOpen:true, onDone:()=>{}}); }
   Object.keys(RECON_SHOTS).forEach(k=>{ if(k.indexOf(loc + '|')===0) delete RECON_SHOTS[k]; });
   delete RECON_EXTRA[loc];
+  if(!(counts && Object.keys(counts).length) && !pk.length && !RCHOLD && rcDraftOf(loc))   // b627: the server clears a saved one with the count or the money
+    commit({action:'rcDraft', location:loc, clear:true}, st=>{ st.rcDrafts = (st.rcDrafts||[]).filter(x=>x.location!==loc); }, null, {keepOpen:true});
 }
 function reconFinishWire(loc){
   const go = $('#ccGo'), ret = $('#ccRet'), sv = $('#rcSave');
@@ -18900,6 +18904,7 @@ function rcHoldSend(loc){
   const acts = RCHOLD, sum = RCHOLD_SUM || {}, o = reconOwner(loc); RCHOLD = null; RCHOLD_SUM = null;
   const id = 'rh' + Date.now().toString(36) + Math.random().toString(36).slice(2,6), by = myName() || meLabel();
   commit({action:'rcHold', id, location:loc, acts, sum, ownerName:(o && o.name) || ''}, st=>{
+    if(st.rcDrafts) st.rcDrafts = st.rcDrafts.filter(x=>x.location!==loc);   // b627
     st.rcHolds = (st.rcHolds||[]).filter(r=>r.location!==loc).concat([{id, at:new Date().toISOString(), location:loc, by, byId:String((ME&&ME.email)||'').toLowerCase(),
       ownerId:String((o&&o.email)||'').toLowerCase(), ownerName:(o&&o.name)||'', status:'held', acts, sum}]); }, null, {keepOpen:true});
   return 'Sent for review. Nothing moves' + (sum.to ? ', and the books stay here,' : '') + ' until ' + ((o && o.name) || 'the person in charge') + ' passes it.';
@@ -18983,8 +18988,59 @@ function rcHoldEdited(r, ed){
   });
   return acts.filter(x=>!((x.action==='sendShipment' && !(x.items||[]).length) || (x.action==='transferMulti' && !(x.moves||[]).length)));
 }
+/* b627 (Gita, 27 Dec 2026 11:50 AM IST: "We need a save option for reconcilation from a lead/admin screen (where we get all
+   three options of inventory, cash and GPAY.) Save and exit option."): practice. Whoever does the books, the cash and the
+   digital payments of a place has Save and Exit on every page of Reconcile. What was typed is kept for them (server
+   rcDraft); Reconcile opens it again on the page it was left. Nothing moves or is submitted until Submit. */
+const RC_DRAFT_ON = PRACTICE_NEW;
+function rcDraftFits(loc){
+  return RC_DRAFT_ON && !!ME && !!STATE && loc===CUR_LOC && mayCloseCount() && reconSeesBooks(loc) && reconSeesMoney() && ['books', 'cash', 'digital'].every(p=>rcDoes(loc, p));
+}
+function rcDraftOf(loc){   // a count made since it was saved is the newer word
+  const d = RC_DRAFT_ON && STATE ? (STATE.rcDrafts||[]).find(x=>x && x.location===loc) : null, c = d && reconCountRow(loc);
+  return d && d.draft && !(c && reconT(c.ts) > reconT(d.at)) ? d : null;
+}
+const rcDraftBtn = (loc, id) => rcDraftFits(loc) ? `<button type="button" class="btn btn-ghost" id="${id}">Save and Exit</button>` : '';
+function rcDraftHint(loc){
+  const d = rcDraftFits(loc) && rcDraftOf(loc); if(!d) return '';
+  const n = new Set((STATE.sales||[]).filter(x=>x.location===loc && reconT(x.ts) > reconT(d.at)).map(x=>x.bundle || x.saleId)).size;
+  return `<div class="hint rc-saved">Saved ${esc(fmtWhen(d.at))}. Nothing has been submitted yet. <button type="button" class="btn btn-ghost btn-xs" data-rcover="${esc(loc)}">Start over</button></div>
+    ${n ? `<div class="warn">${n} sale${n===1 ? ' was' : 's were'} made here since you saved. Check your counts again.</div>` : ''}`;
+}
+function rcDraftReset(loc){ RD = null; RCX = null; delete RECON_EXTRA[loc]; Object.keys(RECON_SHOTS).forEach(k=>{ if(k.indexOf(loc + '|')===0) delete RECON_SHOTS[k]; }); }
+function rcDraftSave(loc, page, xf){
+  const err = m=>{ $('#modalErr').textContent = m; }, shots = {};
+  for(const k of Object.keys(RECON_SHOTS)){ if(k.indexOf(loc + '|')!==0) continue;
+    if(RECON_SHOTS[k].busy) return err('A screenshot is still being read. Try again in a moment.');
+    shots[k] = {files:RECON_SHOTS[k].files, amts:RECON_SHOTS[k].amts}; }
+  const rd = RD && RD.loc===loc ? RD : null;
+  if(!rd && !(xf && xf.to)) return err('Nothing has been entered yet.');
+  const draft = JSON.parse(JSON.stringify({page, xf:xf || null, rd, extra:RECON_EXTRA[loc] || [], shots}));
+  rcDraftReset(loc);
+  commit({action:'rcDraft', location:loc, draft}, st=>{ st.rcDrafts = (st.rcDrafts||[]).filter(x=>x.location!==loc).concat([{location:loc, at:new Date().toISOString(), draft}]); },
+    'Saved. Open Reconcile to finish it.');
+}
+function rcDraftOpen(loc, d){
+  const x = d.draft; rcDraftReset(loc);
+  if((x.extra||[]).length) RECON_EXTRA[loc] = x.extra.slice();
+  Object.keys(x.shots||{}).forEach(k=>{ RECON_SHOTS[k] = {files:(x.shots[k].files||[]).slice(), amts:(x.shots[k].amts||[]).map(a=>Object.assign({}, a)), busy:0}; });
+  if(x.rd) RD = JSON.parse(JSON.stringify(x.rd));
+  if(rcFlowFits(loc)){ transferStockModal({rc:loc, rcMoney:rcDoesMoney(loc), rcDraft:x, toLoc:(x.xf||{}).to || ''}); return; }
+  if(!RD) RD = {loc, step:0, bk:{}, pay:{}, fill:{}, flag:!!reconFlagRow(loc)};
+  if(rcEmptyFits(loc)) RCX = {loc, empty:true};
+  reconModal(loc, 'keep');
+}
+document.addEventListener('click', async e=>{
+  const b = e.target.closest && e.target.closest('[data-rcover]'); if(!b) return;
+  const loc = b.dataset.rcover;
+  if(!await askSure('Start this reconciliation over? What you saved is cleared.', 'Start over')) return;
+  rcDraftReset(loc);
+  commit({action:'rcDraft', location:loc, clear:true}, st=>{ st.rcDrafts = (st.rcDrafts||[]).filter(x=>x.location!==loc); }, null, {keepOpen:true});
+  reconModal(loc);
+});
 function reconModal(loc, mode){
   loc = loc || CUR_LOC;
+  if(!mode && rcDraftFits(loc)){ const d = rcDraftOf(loc); if(d){ rcDraftOpen(loc, d); return; } }   // b627
   if(mode!=='keep' && mode!=='rcflow'){ RCX = null;
     if(rcFlowFits(loc)){ RD = null; transferStockModal({rc:loc, rcMoney:rcDoesMoney(loc)}); return; }
     if(rcEmptyFits(loc)){ RCX = {loc, empty:true}; mode = 'rcflow'; } }   // b614: no books here: straight to Money and Confirm
@@ -19029,6 +19085,7 @@ function reconModal(loc, mode){
   openModal(`
     ${mHead('Reconcile ' + here)}
     <div class="m-body">
+      ${rcDraftHint(loc)}
       <div class="rc-dots">${stepNames.map((l,i)=>`<span class="rc-dot${i===0?' on':''}">${i+(rcf && !RCX.empty ? 3 : 1)}. ${l}</span>`).join('')}</div>
       ${PAGE_OF_ON ? '<div class="pg-of" id="rcPgOf"></div>' : ''}
       <div class="rc-steps" data-step="0"${rcf && !RCX.empty ? ' data-rcf="1"' : ''}${rcf && RCX.empty ? ' data-rce="1"' : ''}><div class="rc-step" data-s="books"${seesBooks ? '' : ' hidden data-off="1"'}>
@@ -19101,8 +19158,9 @@ function reconModal(loc, mode){
       </div></div>
       <div class="err" id="modalErr"></div>
     </div>
-    <div class="m-foot"><button class="btn btn-ghost" id="rcCancel">Cancel</button>
+    <div class="m-foot${rcDraftFits(loc) ? ' rc-foot' : ''}"><button class="btn btn-ghost" id="rcCancel">Cancel</button>
       <button class="btn btn-ghost" id="rcBack" hidden>‹ Back</button>
+      ${rcDraftBtn(loc, 'rcSaveExit')}
       <button class="btn btn-primary" id="rcNext">Next ›</button></div>`, true);
   ccWire(loc);
   reconHandWire(loc);
@@ -19111,6 +19169,7 @@ function reconModal(loc, mode){
   if($('#rcRecount')) $('#rcRecount').addEventListener('click', ()=>rcRecountModal(loc));   // b616
   if(mode==='edit' && RC_EDIT_FILL[loc]){ const F = RC_EDIT_FILL[loc]; delete RC_EDIT_FILL[loc];   // b605: the count taken back, typed in again
     document.querySelectorAll('#modal .rc-in').forEach(i=>{ if(F[i.dataset.book]!==undefined){ i.value = F[i.dataset.book]; i.dispatchEvent(new Event('input', {bubbles:true})); } }); }
+  if($('#rcSaveExit')) $('#rcSaveExit').addEventListener('click', ()=>{ reconSnap(loc); rcDraftSave(loc, 'money', RCX && RCX.xf); });   // b627
   $('#rcCancel').addEventListener('click', ()=>{ RD = null; RCX = null; delete RECON_EXTRA[loc];
     Object.keys(RECON_SHOTS).forEach(k=>{ if(k.indexOf(loc + '|')===0) delete RECON_SHOTS[k]; }); closeModal(); });
   $('#rcBack').addEventListener('click', ()=>{ const n = Number(document.querySelector('#modal .rc-steps').dataset.step);
@@ -19343,7 +19402,8 @@ function reconBar(){
   const locs = CUR_LEVEL==='region' && CUR_REGION ? locsInRegion(CUR_REGION) : [CUR_LOC];
   // b596 (Gita, 26 Dec 8:31 AM IST: "Regional sellers and below should not see reconciliation information.")
   const holds = RC_HOLD_ON && STATE ? [].concat(...locs.map(l=>rcHolds(l))).filter(r=>r.status==='held' || (r.status==='back' && ME && r.byId===String(ME.email||'').toLowerCase())) : [];   // b612
-  const show = RECON_ON && STATE && maySeeRecon(CUR_LOC) && !saleSimple() && (CUR_LEVEL==='event' || CUR_LEVEL==='region') && CUR_LOC && (holds.length || locs.some(l=>reconCountRow(l) || reconPayRows(l).length || reconFlagRow(l)
+  const saved = RC_DRAFT_ON && CUR_LOC && rcDraftFits(CUR_LOC) ? rcDraftOf(CUR_LOC) : null;   // b627
+  const show = RECON_ON && STATE && maySeeRecon(CUR_LOC) && !saleSimple() && (CUR_LEVEL==='event' || CUR_LEVEL==='region') && CUR_LOC && (holds.length || saved || locs.some(l=>reconCountRow(l) || reconPayRows(l).length || reconFlagRow(l)
     || (reconSeesMoney() && !plainSeller() && reconHandFlags(l).length)));
   if(!show){ if(bar) bar.remove(); return; }
   if(!bar){ bar = document.createElement('div'); bar.id = 'reconBar'; bar.className = 'recon-bar';
@@ -19377,7 +19437,7 @@ function reconBar(){
     return (L.books ? [at + 'books'] : []).concat(seesMoney && reconPayRows(l).length ? L.methods.map(m=>at + m) : []); }));
   // b599: what came after the count, on its own line.
   const clean = !nIss && !left.length && !flag, since = RSINCE_ON && seesMoney ? reconSinceBar(locs, clean) : '';
-  const todo = nIss || (!counted && seesMoney) || flag || left.length || holds.length;
+  const todo = nIss || (!counted && seesMoney) || flag || left.length || holds.length || saved;
   /* b621 (Gita, live Build Note 27 Dec: "This reconcile was triggered accidentally and needs to be removed", her picture of
      Delhi showing "Reconciled."): a region's warehouse was never reconciled; its events' counts drew the green line there.
      A region now shows the bar only for something still to do, or once its warehouse itself has been counted. */
@@ -19389,8 +19449,8 @@ function reconBar(){
     return r.status==='back' ? `<div>↩️ ${at}<b>Sent back</b> by ${esc(r.answeredBy||'the person in charge')}: count again and send it.${r.note ? ' “' + esc(r.note) + '”' : ''}</div>`
       : `<div class="rb-hold">⏳ ${at}<b>Waiting for review</b>: sent by ${esc(r.by||'someone')}${r.ownerName ? ' to ' + esc(r.ownerName) : ''}. Nothing has moved yet.
         <button type="button" class="btn btn-${rcMayPass(r.location) ? 'primary' : 'ghost'} btn-xs" data-act="rcreview" data-id="${esc(r.id)}">${rcMayPass(r.location) ? 'Review' : 'View'}</button></div>`; };
-  bar.innerHTML = `<div class="rb-main">${holds.map(hLine).join('')}${flag ? '<div>🚩 <b>Flagged</b>'+(flag.answeredBy?' by '+esc(flag.answeredBy):'')+'</div>' : ''}${nIss ? `<b>To reconcile (${nIss})</b><ul class="rb-list">${hflags.map(hIssue).join('')}${open.map(issue).join('')}</ul>` : ''}
-      ${holds.length && !reconCountRow(CUR_LOC) && !reconPayRows(CUR_LOC).length ? '' : !counted && seesMoney ? (CUR_LEVEL==='region' ? '<div>The warehouse\'s money still needs counting.</div>' : `<div>${open.length ? '' : '<b>Books counted at close.</b> '}The money still needs counting.</div>`)
+  bar.innerHTML = `<div class="rb-main">${saved ? `<div><b>Reconcile saved, not finished</b> · ${esc(fmtWhen(saved.at))}. Nothing has been submitted yet.</div>` : ''}${holds.map(hLine).join('')}${flag ? '<div>🚩 <b>Flagged</b>'+(flag.answeredBy?' by '+esc(flag.answeredBy):'')+'</div>' : ''}${nIss ? `<b>To reconcile (${nIss})</b><ul class="rb-list">${hflags.map(hIssue).join('')}${open.map(issue).join('')}</ul>` : ''}
+      ${(holds.length || saved) && !reconCountRow(CUR_LOC) && !reconPayRows(CUR_LOC).length ? '' : !counted && seesMoney ? (CUR_LEVEL==='region' ? '<div>The warehouse\'s money still needs counting.</div>' : `<div>${open.length ? '' : '<b>Books counted at close.</b> '}The money still needs counting.</div>`)
         : left.length ? `<div><b>Not counted yet:</b> ${left.map(esc).join(', ')}.</div>`
         : !nIss && !(since && locs.length===1) ? '<b>Reconciled.</b> Books and money match or are explained.' : ''}${since}${ptx.length ? `<div class="rb-ptx"><b>Not in an in-house account:</b><ul class="rb-list">${ptx.map(x=>`<li>${locs.length > 1 ? esc(locName(x.loc)) + ' · ' : ''}<b>${esc(x.type)}</b> ${esc(cashFmt(x.amt, x.cur))}${x.owner ? ' · ' + esc(x.owner) : ''}
           <button type="button" class="btn btn-ghost btn-xs" data-act="ptxask" data-loc="${esc(x.loc)}" data-t="${esc(x.type)}" data-cur="${esc(x.cur)}" data-amt="${x.amt}">Ask to transfer</button>${PTXDONE_ON ? `
@@ -38122,6 +38182,7 @@ function transferStockModal(opts){
         <div class="warn sw-first">There must be books in stock before you can transfer them into sub-warehouses. If you have books in transit, please wait until you accept the original inventory.</div>` : ''}
       ${opts.edit ? `<div class="hint xf-edit">Everything this batch was sent with is filled in, and its books count as back where they came from. Change anything, then press Transfer: it is sent again just as you leave it, shipping cost included.</div>` : ''}
       ${opts.redo ? `<div class="hint xf-edit">Everything this transfer did is filled in, and its books count as back where they came from. Change anything, then press Transfer: it replaces the old entry in the Activity Log, which stays there marked as undone.</div>` : ''}
+      ${RC ? rcDraftHint(RC) : ''}
       ${BN21_ON && !split ? '<div class="sx-h xf-top">Choose the Origin and Destination</div>' : ''}
       ${RC ? `<div class="xf-return xf-rc"><button type="button" class="btn btn-primary btn-sm" id="xfRcNext">➡ Transfer to Next Event</button>
         <button type="button" class="btn btn-gold btn-sm" id="xfRcWh">🚚 Return to Warehouse</button></div>` : ''}
@@ -38131,7 +38192,7 @@ function transferStockModal(opts){
         ${LOADS_ON && !XF2_ON && CUR_LEVEL==='event' && CUR_LOC ? '<button type="button" class="btn btn-ghost btn-sm" id="xfLoads">🚚 Several batches</button>' : ''}
         ${BN14_ON ? '' : '<span class="muted-note">Everything at an event back to its region’s warehouse, or at a region back to Global Level.</span>'}</div>
       <div class="field"><label>Transfer From</label>${placePickerHTML('xfFrom')}</div>
-      <div class="field" id="xfToF"${RC ? ' style="display:none"' : ''}><label>Transfer To</label>${placePickerHTML('xfTo')}
+      <div class="field" id="xfToF"${RC && !opts.toLoc ? ' style="display:none"' : ''}><label>Transfer To</label>${placePickerHTML('xfTo')}
         <div class="sp-addnew"${RC ? ' style="display:none"' : ''}>Can’t find your destination?
           <button type="button" class="linkish" data-act="addnewplace" data-then="transfer">Click here to add it.</button></div>
         ${MULTI_DEST_ON && BN4_ON && !split && !opts.edit && !RC ? `<div class="sp-multi"><button type="button" class="btn btn-ghost btn-sm" id="xfMulti">＋ Multiple Destinations</button></div>` : ''}
@@ -38141,9 +38202,10 @@ function transferStockModal(opts){
       <div id="xfWrap"><div id="xfBody" class="sp-group"></div><div id="xfStep2" class="sp-group" hidden></div></div>
       <div class="err" id="modalErr"></div>
     </div>
-    <div class="m-foot">
+    <div class="m-foot${RC && rcDraftFits(RC) ? ' rc-foot' : ''}">
       <button class="btn btn-ghost" id="xfBack" hidden>‹ Back</button>
       <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      ${RC ? rcDraftBtn(RC, 'xfSaveExit') : ''}
       <button class="btn btn-primary" id="xfGo" disabled>Transfer</button>
     </div>`, true);
 
@@ -38199,6 +38261,7 @@ function transferStockModal(opts){
       if(opts.redo && !c.redone){ const q2 = c.qty, bk = opts.redo.back || {};
         c.qty = (loc, id) => q2.call(c, loc, id) + ((bk[loc]||{})[id]||0) + (c.here ? reconSpare(STATE, loc, id) : 0); c.redone = true; }
       if(first && opts.edit && !opts.filled){ opts.filled = true; reshipFill(); draw(true); }
+      else if(first && opts.rcDraft && !opts.filled){ opts.filled = true; rcDraftFill(); draw(true); rcDraftOn(); }
       else if(first && opts.redo && !opts.filled){ opts.filled = true; redoFill(); draw(true); }
       else if(first && opts.fill && !opts.filled){ opts.filled = true; fillItems(opts.fill); draw(true); }
       else if(first) draw(); else refresh();
@@ -38379,7 +38442,8 @@ function transferStockModal(opts){
     }
     // b328 (practice): "When transferring stock, there should also be a Shipping yes/no field."
     // b529: an edited batch shows its recorded shipping cost here, to change or take off.
-    const shv = opts.edit || opts.redo ? (shipAskPeek('xf') || (opts.cost && !opts.costShown ? shipAskOf(opts.cost.ship) : null)) : null;
+    const shv = opts.edit || opts.redo ? (shipAskPeek('xf') || (opts.cost && !opts.costShown ? shipAskOf(opts.cost.ship) : null))
+      : opts.rcDraft ? (shipAskPeek('xf') || (opts.costShown ? null : (opts.rcDraft.xf||{}).ship)) : null;   // b627
     if(!split && SHIP_ON) h += SXT(BN21_ON ? 'Enter Shipping Costs' : 'Shipping Costs');
     if(!split) h += shipAskHTML('xf', allCurList(xfCurLead(fromPick.value, toPick.value).concat(shv && shv.cur ? [shv.cur] : [])), {unknown: !!ME});
     if(XF2_ON) h += '<div id="xfDrop"></div>';
@@ -38667,6 +38731,24 @@ function transferStockModal(opts){
         receiver:p.receiver || '', receiverPhone:p.receiverPhone || '', touched:true}));
     }
   }
+  /* b627: Reconcile's Save and Exit: everything typed on these pages, and put back. */
+  function rcDraftXf(){
+    keepTyped();
+    return {to:(toPick.value||{}).loc || '', step, travel, pack, typed:Object.assign({}, typed), boxes:boxRows.slice(), p23:boxRows.p23 || null,
+      c1:{items:c1.items, bx:c1.bx, touched:c1.touched}, cps:cps.slice(), swb, drop:Object.assign({}, drop), ship:shipAskPeek('xf')};
+  }
+  function rcDraftFill(){
+    const x = JSON.parse(JSON.stringify(opts.rcDraft.xf || {}));
+    Object.assign(typed, x.typed || {}); travel = x.travel || travel; pack = x.pack || pack; swb = x.swb || '';
+    boxRows.push(...(x.boxes || [])); if(x.p23) boxRows.p23 = x.p23;
+    Object.assign(c1, x.c1 || {}); cps.push(...(x.cps || [])); Object.assign(drop, x.drop || {});
+  }
+  function rcDraftOn(){   // on to the page it was left on; a title that came in since stops it here, to be counted
+    const d = opts.rcDraft, money = d.page==='money'; if(!toPick.value || !(money || (d.xf||{}).step===2)) return;
+    opts.rcResume = money;
+    $('#xfGo').click(); if(money && step===2) $('#xfGo').click();
+  }
+  if($('#xfSaveExit')) $('#xfSaveExit').addEventListener('click', ()=>rcDraftSave(RC, 'books', rcDraftXf()));
   /* b590: a transfer being edited from the Activity Log, filled in as it was sent. */
   function redoFill(){
     const R = opts.redo;
@@ -39165,11 +39247,12 @@ function transferStockModal(opts){
       const byBook = {}; ins.forEach(i=>{ byBook[i.dataset.book] = (byBook[i.dataset.book]||0) + val(i); });
       const sum = {books:Object.keys(byBook).map(id=>[(bookById(id)||{}).name || id, byBook[id]]), route:placeLabel(f) + ' → ' + placeLabel(t),
         send: travel==='travel' && asksTravel(k) ? flowSendLines(flowEl('#xfWrap')) : [], ship: ship.on ? (ship.unknown ? 'Not known yet' : cashFmt(ship.amt, ship.cur)) : 'None'};
+      const xf = rcDraftFits(RC) ? rcDraftXf() : null;   // b627
       const m = $('#modal'), kids = document.createDocumentFragment(), cls = m.className;
       while(m.firstChild) kids.appendChild(m.firstChild);
       const back = ()=>{ m.innerHTML = ''; m.appendChild(kids); m.className = cls; $('#overlay').classList.add('show'); };
-      RCX = {loc:RC, sum, back, go:()=>{ back(); xfCf = true; $('#xfGo').click(); }};
-      if(RD && RD.loc===RC){ RD.step = 0; reconModal(RC, 'keep'); } else reconModal(RC, 'rcflow');
+      RCX = {loc:RC, sum, back, xf, go:()=>{ back(); xfCf = true; $('#xfGo').click(); }};
+      if(RD && RD.loc===RC){ if(!opts.rcResume) RD.step = 0; opts.rcResume = false; reconModal(RC, 'keep'); } else reconModal(RC, 'rcflow');
       return;
     }
     // b554 (Build Note #198): two pages, so "Check and Confirm" before anything is saved.
