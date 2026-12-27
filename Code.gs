@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b614';
+var SERVER_BUILD = 'b616';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1294,6 +1294,7 @@ function handle(e) {
         case 'setPayAcct':       result = doSetPayAcct(params, who); break;
         case 'payTxAsk':         result = doPayTxAsk(params, who); break;
         case 'rcHold':           result = doRcHold(params, who); break;
+        case 'reconRecount':     result = doReconRecount(params, who); break;
         case 'rcHoldSet':        result = doRcHoldSet(params, who); break;
         case 'payTxSent':        result = doPayTxSent(params, who); break;
         case 'payTxRecv':        result = doPayTxRecv(params, who); break;
@@ -4287,7 +4288,7 @@ var SELLER_ACTIONS = {
   sell:1, sellBundle:1, donate:1,
   exhibitAdd:1, exhibitReturn:1,   // b587: exhibition copies, at their own places (checked inside)
   setPayAcct:1, payTxAsk:1, payTxSent:1, payTxRecv:1,   // b588: in-house payment accounts (checked inside)
-  rcHold:1, rcHoldSet:1,   // b612: a reconciliation held for the person in charge (checked inside)
+  rcHold:1, rcHoldSet:1, reconRecount:1,   // b612; b616 recount (checked inside): a reconciliation held for the person in charge (checked inside)
   editSale:1, editBundle:1, deleteSale:1,
   /* b549 (Gita, 22 Dec 4:17 PM IST: deleting a sale with a donation said "Not saved (deleteBundle) — That action is not
      available on this link."): a sale of several lines (a book with a donation, or several books) is deleted as one,
@@ -4485,7 +4486,7 @@ var APP_DEV_ONLY = { saveLabel: 1, setMenuOrder: 1,
    transferred back to the warehouse. In fact, they won't be able to see the
    money"): its region's books only. No selling, no money. */
 var INVENTORY_ACTIONS = { getState:1, ping:1, transferBulk:1, transferMulti:1, receiveShipment:1, saveHolder:1, ctPair:1,
-  closeCount:1, reconFix:1, reconNote:1, rcHold:1, rcHoldSet:1,   // b612
+  closeCount:1, reconFix:1, reconNote:1, rcHold:1, rcHoldSet:1, reconRecount:1,   // b612, b616
   // Set Opening Stock (b376): the numbers on the Stock Report, never the shelf.
   openStock:1,
   // Requests for more stock (b382): books only.
@@ -10310,9 +10311,13 @@ function doHandoverAnswer(p, who) {
    notifications go to the right person"): one _recon row of kind 'owner'
    (byId = their email, by = their name). Nobody named = the lead the cash was
    handed to. */
-function reconOwnerOf_(loc) {
-  var all = reconAll_();
-  var own = function (l) { var r = all.filter(function (x) { return x.location === String(l) && x.kind === 'owner'; })[0];
+/* b615 (Gita, 27 Dec 7:33 AM IST: "one person takes care of logging the cash, one digital sales, inventory takes care of the
+   inventory, and then I take care of accepting it"): practice. Owner rows carry a part in ptype: '' the person in charge
+   (who accepts), 'cash', 'digital'. Each part filters down from the region like the person in charge. */
+var RC_PARTS_ = { '': 1, cash: 1, digital: 1 };
+function reconOwnerOf_(loc, part) {
+  var all = reconAll_(); part = String(part || '');
+  var own = function (l) { var r = all.filter(function (x) { return x.location === String(l) && x.kind === 'owner' && String(x.ptype || '') === part; })[0];
     return r && r.answer ? { email: String(r.answer).toLowerCase(), name: r.answeredBy } : null; };
   var o = own(loc);
   if (o) return o;
@@ -10351,11 +10356,13 @@ function doReconOwner(p, who) {
   var email = String(p.email || '').toLowerCase().slice(0, 120), name = String(p.name || '').slice(0, 60);
   if (email && !/^[^@\s]+@[^@\s]+$/.test(email)) throw new Error('Choose a person from the list.');
   reconEnsure_();
-  var row = reconAll_().filter(function (r) { return r.location === loc && r.kind === 'owner'; })[0];
+  var part = String(p.part || '');
+  if (!RC_PARTS_.hasOwnProperty(part)) throw new Error('Choose what they reconcile.');
+  var row = reconAll_().filter(function (r) { return r.location === loc && r.kind === 'owner' && String(r.ptype || '') === part; })[0];
   var set = { answer: email, answeredBy: email ? name : '', answeredAt: new Date(), by: _cashBy, byId: _meEmail };
   if (row) dbUpdate_('_recon', { id: row.id }, set);
   else dbInsert_('_recon', [Object.assign({ id: reconId_(p.id), ts: new Date(), location: loc, kind: 'owner', bookId: '', ptype: '', cur: '',
-    expected: 0, counted: 0, status: 'done', note: '', dest: '', files: '' }, set)]);
+    expected: 0, counted: 0, status: 'done', note: '', dest: '', files: '' }, set, { ptype: part })]);
   markDirtyRegions_([regionOfLoc_(loc)]);
 }
 /* A flagged handover looked into (b457): off the To Do, still listed in Reconcile. */
@@ -13316,10 +13323,13 @@ function describe_(action, p, result, moves, who) {
       d = { text: 'Count at Close at ' + locLabel_(p.location) + (p.dest === p.location ? ': books counted, kept there' : ': books forwarded to ' + locLabel_(p.dest)) +
                   (result && result.gaps ? ' (' + plural_(result.gaps, 'title') + ' to reconcile)' : ' (everything matched)') }; break;
     case 'reconPay': d = { text: 'Counted the money at ' + locLabel_(p.location) }; break;
+    case 'reconRecount': d = { text: 'Recounted at ' + locLabel_(p.location) + ': ' + Object.keys(p.counts || {}).filter(function (b) { return Number(p.counts[b]) !== Number((p.from || {})[b]); })
+      .map(function (b) { return bookName_(b) + ' ' + Number((p.from || {})[b]) + ' → ' + Number(p.counts[b]); }).join(', ') }; break;   // b616
     case 'rcHold': d = { text: 'Sent the reconciliation of ' + locLabel_(p.location) + ' for review' + (p.ownerName ? ' to ' + String(p.ownerName).slice(0, 60) : '') }; break;
     case 'rcHoldSet': d = { text: (p.status === 'passed' ? 'Passed' : p.status === 'back' ? 'Sent back to recount' : 'Closed') + ' the reconciliation of ' + locLabel_(p.location || (result || '')) }; break;
     case 'salesReady': d = { text: 'Told the sales team the books at ' + locLabel_(p.location) + ' are ready' }; break;
-    case 'reconOwner': d = { text: (p.email ? 'Put ' + String(p.name || p.email) + ' in charge of reconciling ' : 'Cleared who reconciles ') + locLabel_(p.location) }; break;
+    case 'reconOwner': var rcPart = p.part === 'cash' ? 'the cash' : p.part === 'digital' ? 'the digital payments' : '';   // b615
+      d = { text: (p.email ? 'Put ' + String(p.name || p.email) + ' in charge of ' + (rcPart ? 'reconciling ' + rcPart + ' at ' : 'reconciling ') : 'Cleared who reconciles ' + (rcPart ? rcPart + ' at ' : '')) + locLabel_(p.location) }; break;
     case 'handoverSort': d = { text: (p.sorted === false ? 'Reopened' : 'Marked sorted') + ' a cash handover that did not match' }; break;
     case 'reconFileDel': d = { text: 'Deleted a screenshot from the money count at ' + locLabel_(p.location) }; break;
     case 'reconNote': d = { text: p.before ? (p.on === false ? 'Marked a sale as made after the count at ' : 'Marked a sale as made before the count at ') + locLabel_(p.location) : p.flag !== undefined ? (p.flag ? 'Flagged the reconciliation at ' : 'Removed the reconciliation flag at ') + locLabel_(p.location)
@@ -14900,6 +14910,67 @@ function doSetPayAcct(p, who) {
   setMeta_('payAcct', JSON.stringify(map));
   return type;
 }
+/* b616 (Gita, 27 Dec 7:33 AM IST: "The inventory team posts a number of books that they believe to be correct. Upon recount
+   the next morning, it's not correct. I don't want to hold the books up for sale until the counts are correct, but I also
+   don't want the solution for the miscount to be complicated." 7:47 AM: "a blend, auto-fill what was counted, allow for
+   there to be changes"): practice. p.from = what the count said, p.counts = the recount. Only the difference is applied:
+   the place's gap for that title, and the books themselves where they went with the count (still on the road: the batch,
+   its copies taken from or given back to this place). Kept here: the gap alone. Sales never stop. */
+function doReconRecount(p, who) {
+  var loc = String(p.location || '');
+  if (!reconPlaceOk_(loc)) throw new Error('Recount is for an event or a region.');
+  var o = reconOwnerOf_(loc), mine = o && _meEmail && o.email === String(_meEmail).toLowerCase();
+  if (!(who.role === 'admin' || mine || ((who.role === 'coordinator' || who.eventLead || who.inventory) && whoCovers_(who, loc))))
+    throw new Error('Only the inventory team, the person in charge of reconciling or a lead here can recount.');
+  var all = reconAll_(), count = all.filter(function (r) { return r.location === loc && r.kind === 'count'; }).sort(function (a, b) { return String(b.ts).localeCompare(String(a.ts)); })[0];
+  if (!count) throw new Error('Nothing has been counted here yet.');
+  var t0 = new Date(count.ts).getTime() - 5000, counts = p.counts || {}, from = p.from || {};
+  // Where each title went after the count: the latest place it was sent to from here.
+  var to = {};
+  objectsOf_('_stockmoves').forEach(function (m) {
+    if (String(m.kind) !== 'TRANSFER' || String(m.fromLoc) !== loc || new Date(m.ts).getTime() < t0) return;
+    to[String(m.bookId)] = String(m.toLoc);
+  });
+  var map = loadInvMap_(), batches = {}, changed = 0;
+  reconEnsure_();
+  Object.keys(counts).forEach(function (bookId) {
+    if (!bookById_(bookId)) return;
+    var now = Math.max(0, Math.round(Number(counts[bookId]))), was = Math.max(0, Math.round(Number(from[bookId])));
+    if (isNaN(now) || isNaN(was) || now === was) return;
+    var d = now - was; changed++;
+    // The gap the count left for this title.
+    var gap = all.filter(function (r) { return r.location === loc && r.kind === 'book' && r.bookId === bookId && r.status !== 'done'; }).pop();
+    if (gap) {
+      var c = gap.counted + d, m = c > gap.expected;
+      dbUpdate_('_recon', { id: gap.id }, c === gap.expected ? { counted: c, status: 'done', answer: 'Matched on recount', answeredBy: _cashBy, answeredAt: new Date(), ptype: '', cur: '' }
+        : { counted: c, ptype: m ? MINUS_ : '', cur: m ? String(gap.expected) : '' });
+    } else {
+      dbInsert_('_recon', [{ id: reconId_(), ts: new Date(), location: loc, kind: 'book', bookId: bookId, ptype: now > was ? MINUS_ : '', cur: now > was ? String(was) : '',
+        expected: was, counted: now, status: 'open', by: _cashBy, byId: _meEmail, answer: '', answeredBy: '', answeredAt: '', note: 'Recount', dest: count.dest }]);
+    }
+    // The books: where they went with the count.
+    var dest = to[bookId];
+    if (!dest) return;                                   // kept here: the gap is the whole story
+    var ship = shipmentById_(dest);
+    if (ship && String(ship.status) !== 'ARRIVED') { (batches[dest] = batches[dest] || {})[bookId] = (batches[dest][bookId] || 0) + d; return; }
+    var target = ship ? String(ship.toLoc || (regionById_(ship.toRegion) || {}).whLoc || '') : dest;
+    if (!target) return;
+    var fB = getQty_(map, loc, bookId), tB = getQty_(map, target, bookId);
+    map[invKey_(loc, bookId)] = fB - d; map[invKey_(target, bookId)] = tB + d;   // b595: may go below 0, never clamped
+    stockMoveAppend_({ kind: 'TRANSFER', fromLoc: d > 0 ? loc : target, toLoc: d > 0 ? target : loc, bookId: bookId, qty: Math.abs(d), note: 'Recount',
+      fromBefore: d > 0 ? fB : tB, fromAfter: d > 0 ? fB - d : tB + d, toBefore: d > 0 ? tB : fB, toAfter: d > 0 ? tB + d : fB - d });
+    markDirty_(target);
+  });
+  if (!changed) return 0;
+  saveInvMap_(map);
+  Object.keys(batches).forEach(function (id) {
+    var cur = loadInvMap_(), c = {};
+    Object.keys(batches[id]).forEach(function (b) { c[b] = Math.max(0, getQty_(cur, id, b) + batches[id][b]); });
+    doAdjustShipment({ shipId: id, counts: c, backTo: loc, note: 'Recount' });
+  });
+  markDirty_(loc); markDirtyRegions_([regionOfLoc_(loc)]);
+  return changed;
+}
 /* ============================ RECONCILIATION REVIEW (b612) ============================
    Gita, 26 Dec 2026 6:22 PM IST: "The inventory people need to be able to enter their numbers as they are. The cash
    people need to be able to enter their numbers as they are. And be able to enter the transfer data as well. Then one
@@ -14941,7 +15012,9 @@ function doRcHold(p, who) {
   var o = reconOwnerOf_(loc);
   if (!dbHas_('_rchold')) dbCreate_('_rchold', RCHOLD_HEADERS);
   // An earlier one sent back (or still waiting) at this place is replaced by this one.
-  all.forEach(function (r) { if (r.location === loc && (r.status === 'held' || r.status === 'back'))
+  // b615: one waiting per part (books, cash, digital); 'all' (or none given) is every part at once.
+  var part = String((p.sum && p.sum.part) || 'all'), same = function (r) { var q = String((r.sum && r.sum.part) || 'all'); return part === 'all' || q === 'all' || q === part; };
+  all.forEach(function (r) { if (r.location === loc && same(r) && (r.status === 'held' || r.status === 'back'))
     dbUpdate_('_rchold', firstOnly_({ id: r.id }), { status: 'done', answeredAt: new Date() }); });
   dbInsert_('_rchold', { id: id, ts: new Date(), location: loc, regionId: regionOfLoc_(loc), by: String(_cashBy || '').slice(0, 60),
     byId: String(_meEmail || '').toLowerCase(), ownerId: o ? o.email : '', ownerName: o ? String(o.name || '') : '', status: 'held',
