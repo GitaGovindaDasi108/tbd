@@ -35,6 +35,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   // b427: sellers change only their own sales, in practice first (Gita, 16 Dec).
   if (practice) app.setSellerOwnOn_(true);
   if (practice) app.setReconSince_(true);   // b599: sales after a reconcile, practice first
+  const CASH_PEOPLE_ON = !!practice; app.setCashPeople_(CASH_PEOPLE_ON);   // b619: the Cash Tracker by person, practice first
   if (practice) app.setCascadeOn_(true);   // b429: undoing a transfer takes back what followed it
 
   /* ---- Undo / redo for people, roles and each person's own settings (b361) ----
@@ -430,7 +431,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
      of data"): the Solo copy is the shared training copy as it is, real names and numbers. solohide.js stays, off. */
   const SOLO_HIDE = false;
   /* b605: cashMove and cashMoveAll too: an event closes once its cash is given to Rasika. */
-  const AUTO_ACTS = /^(sell|sellMulti|editSale|editBundle|deleteSale|reconExtraDel|markPaid|markBundlePaid|deliver|deliverPreorder|fulfilRemote|transferMulti|transferBulk|adjustStockBulk|setStockBulk|closeCount|reconSave\w*|reconAnswer|reconFlag|mismatchAnswer|cashHandover\w*|cashMove|cashMoveAll|handover\w*|stockRequestSet|receiveShipment|instPay|instSet|undoActivity|undoActivityPart)$/;
+  const AUTO_ACTS = /^(sell|sellMulti|editSale|editBundle|deleteSale|reconExtraDel|markPaid|markBundlePaid|deliver|deliverPreorder|fulfilRemote|transferMulti|transferBulk|adjustStockBulk|setStockBulk|closeCount|reconSave\w*|reconAnswer|reconFlag|mismatchAnswer|cashHandover\w*|cashMove|cashMoveAll|cashPass|handover\w*|stockRequestSet|receiveShipment|instPay|instSet|undoActivity|undoActivityPart)$/;
   function autoShut(kind, id, season) {
     app.setTrustedWho_({ role: 'admin', name: 'The app', email: '', grant: 'U' });
     answer({ postData: { contents: JSON.stringify({ action: 'closeLocation', kind, id, auto: true, counts: {}, season: season || '',
@@ -749,6 +750,15 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       try { app.sheetMemoClear_(); app.setSeasonContext_(''); bnAutoBuilt(); return reply({ ok: true, result: app.buildNotesAll_() }); }
       catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
     }
+    /* b619: the Cash Tracker's figures. Every season for Universal, All Sales and Finance; anyone else, only the cash they reconcile. */
+    if (action === 'cashState') {
+      if (!CASH_PEOPLE_ON) return reply({ ok: false, error: 'This is in the practice app for now.' });
+      if (!me) return reply({ ok: false, error: 'Sign in to see the Cash Tracker.' });
+      try { app.sheetMemoClear_();
+        const all = auth.isAdmin(me) || auth.grantsOf(me).some(g => ['F', 'FA', 'AS'].indexOf(g.role) >= 0);
+        return reply({ ok: true, result: app.cashStateFor_(all ? '' : String(me).toLowerCase()) }); }
+      catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
+    }
     /* b462: Support › Help Requests — every call for help made of me, and every one I made, open or closed. */
     if (action === 'supportList') {
       if (!me) return reply({ ok: false, error: 'Sign in to see your calls for help.' });
@@ -1029,7 +1039,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     let acting = null;
     /* Finance may add a payment type from the sale form (b283, Gita), though it
        has no selling role of its own: that one action, as the owner would. */
-    const finAdd = !linkKey && !universal && action === 'addPayType' && auth.grantsOf(me).some(g => g.role === 'F');
+    /* b619: and transfer cash in the Cash Tracker ("Finance needs access to cash tracker"). A Finance Assistant looks only. */
+    const finAdd = !linkKey && !universal && (action === 'addPayType' || (CASH_PEOPLE_ON && action === 'cashPass')) && auth.grantsOf(me).some(g => g.role === 'F');
     if (!linkKey && !universal && !finAdd) {
       acting = people.acting(places(), auth.grantsOf(me), String(p.g || ''));
       if (!acting.who) {
