@@ -3772,7 +3772,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b619</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b620</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -12003,7 +12003,7 @@ function promCurModal(){
   $('#pcSave').addEventListener('click', ()=>{ const v = $('#pcSel').value; closeModal(); setPromCur(v); toast(v ? 'Totals now in '+(CUR_LABEL[v]||v)+' on your screen' : 'Totals back to the first currency'); });
 }
 /* b604 (Gita, 26 Dec 2026, practice first): "have the app show how many books were sold at that location the previous
-   year". Typed in New event or Edit Location; shown at the event only, on its Big Books card and in the WhatsApp report. */
+   year". Filled in by Claude, corrected in Edit Location; shown at the event only, on its Big Books card and in the WhatsApp report. */
 /* b610 (Gita, 26 Dec, 6:18 PM IST): "All sellers at all levels should be able to see this", "Make this live". */
 const LASTYEAR_ON = true;
 function lastYearHere(){
@@ -12011,7 +12011,8 @@ function lastYearHere(){
   const e = (STATE.events||[]).find(x=>x.eventId===CUR_LOC);
   return e && e.lastYear!==undefined ? e.lastYear : undefined;
 }
-/* The box to type it, the same in New event, Edit event and Edit Location. */
+/* The box to correct it, in Edit event and Edit Location. Not in New event (b620, Gita, 27 Dec: "Because last year's numbers
+   are filled in by claude, we don't need the field that says, 'Last year' when we make a new event"). */
 const lastYearWas = ev => ev && ev.lastYear!==undefined ? String(ev.lastYear) : '';
 const lastYearHTML = ev => LASTYEAR_ON ? `<div class="field"><label>Big Books sold last year</label><input id="evLast" type="text" inputmode="numeric" maxlength="6" value="${esc(lastYearWas(ev))}"></div>` : '';
 /* Puts what was typed into meta, only if it changed; false when it is not a whole number. */
@@ -29642,7 +29643,7 @@ function eventModal(edit, after){
     <div class="m-body">
       <div class="field"><label>Event name</label><input id="evname" type="text" placeholder="e.g. Gurudeva's Welcome" value="${edit?esc(locName(edit)):''}"></div>
       ${placeMetaHTML('events')}
-      ${lastYearHTML(lyEv)}
+      ${edit ? lastYearHTML(lyEv) : ''}
       ${subRegionsOf(CUR_REGION).length ? `<div class="field"><label>Sub-region</label><select id="evsub">
         <option value="">${esc((currentRegion()||{}).name||'The region')}, general</option>
         ${subRegionsOf(CUR_REGION).map(x=>`<option value="${esc(x.id)}" ${(edit ? subOfEvent(edit) : curSub())===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}
@@ -29685,7 +29686,7 @@ function eventModal(edit, after){
     commit({action:'createEvent',eventId,name,regionId:CUR_REGION},
       st=>{ (st.events=st.events||[]).push({eventId,name,regionId:CUR_REGION,closedAt:'',
               createdAt:new Date().toISOString()}); },
-      'Event created', {onDone:async ()=>{ await placeMetaSave('events', eventId, meta); if(meta.lastYear!==undefined) pull(); }});
+      'Event created', {onDone:()=>placeMetaSave('events', eventId, meta)});
     saveSub(eventId);
     goTo('event', eventId);                 // straight to the new event
     if(after) setTimeout(()=>after(eventId), 0);

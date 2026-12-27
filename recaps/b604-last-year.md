@@ -35,3 +35,10 @@ Gita: "All sellers at all levels should be able to see this." "Make this live". 
 - The read-only key can now also replace this one list on live (`server/read-live.sh lastyear`). It can change nothing else new.
 - "Start over from the live app" brings live's numbers.
 - After the merge: Claude sends the list to live. Until then live shows no numbers.
+
+## b620: no box in New event (27 Dec 2026)
+
+Gita: "Because last year's numbers are filled in by claude, we don't need the field that says, "Last year" when we make a new event."
+
+- [ ] Live and practice: New event no longer has the box "Big Books sold last year". A new event with last year's name still shows its number by itself.
+- Edit Location (Event) keeps the box, to correct a number.
