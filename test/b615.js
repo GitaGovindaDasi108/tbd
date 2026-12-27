@@ -41,6 +41,22 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   ck('the Cash person cannot pass', !r.ok);
   r = await A('owner', { action: 'rcHoldSet', id: 'hd', status: 'passed', location: 'ev_n' });
   ck('the person in charge passes', r.ok);
+
+  // ---- b616: Recount applies only the difference ----
+  const bk = st0.books[0].id;
+  await O({ action: 'adjustStockBulk', location: 'ev_n', items: [{ bookId: bk, delta: 5 }], note: 'start', override: true, movePrefix: 'Ms' });
+  await O({ action: 'closeCount', location: 'ev_n', dest: 'ev_n', counts: { [bk]: 3 }, ids: { [bk]: 'rcq1' }, note: '', minus: true, keep: true });
+  await O({ action: 'transferMulti', moves: [{ from: 'ev_n', to: 'wh_d', bookId: bk, qty: 3 }], note: '', movePrefix: 'Mq' });
+  const q = async () => { const s = (await O({ action: 'getState' })).state; const at = l => ((s.inventory || []).find(x => x.location === l && x.bookId === bk) || {}).qty || 0;
+    return { ev: at('ev_n'), wh: at('wh_d'), gap: ((s.recon || []).find(x => x.location === 'ev_n' && x.kind === 'book' && x.bookId === bk) || {}) }; };
+  let a = await q();
+  ck('the count: 3 of 5 sent, 2 left as missing (' + a.ev + '/' + a.wh + ')', a.ev === 2 && a.wh === 3 && a.gap.counted === 3);
+  r = await A('owner', { action: 'reconRecount', location: 'ev_n', counts: { [bk]: 4 }, from: { [bk]: 3 } });
+  a = await q();
+  ck('recount 3 → 4: one more went to the warehouse, the gap is 1 (' + a.ev + '/' + a.wh + '/' + a.gap.counted + ')', r.ok && a.ev === 1 && a.wh === 4 && a.gap.counted === 4 && a.gap.status === 'open');
+  r = await A('owner', { action: 'reconRecount', location: 'ev_n', counts: { [bk]: 5 }, from: { [bk]: 4 } });
+  a = await q();
+  ck('recount 4 → 5: matched, nothing missing (' + a.ev + '/' + a.wh + '/' + a.gap.status + ')', r.ok && a.ev === 0 && a.wh === 5 && a.gap.status === 'done');
   let bad = 0; t.forEach(([n, ok]) => { console.log((ok ? 'PASS ' : 'FAIL ') + n); if (!ok) bad++; });
-  console.log(bad ? bad + ' FAILED' : 'b615: all ' + t.length + ' passed'); process.exit(bad ? 1 : 0);
+  console.log(bad ? bad + ' FAILED' : 'b615/b616: all ' + t.length + ' passed'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

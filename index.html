@@ -3751,7 +3751,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b615</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b616</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -3875,6 +3875,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
         <button class="btn btn-ghost btn-xs tl-btn tl-split no-edit" data-act="splitwh" hidden title="Split this warehouse's stock into sub-warehouses, each kept by a devotee">+ Sub-Warehouse</button>
         <button class="btn btn-gold btn-sm qr-btn" data-act="qr">📱 Digital Payment QRs</button>
         <button class="btn btn-ghost btn-xs tl-btn tl-recon no-edit" data-act="reconcile" hidden title="Count the books and money here">🧮 Reconcile</button>
+        <button class="btn btn-ghost btn-xs tl-hand no-edit" data-act="handover" hidden title="Hand the cash you hold to the person who reconciles the cash">💵 Hand Cash Over</button>
         <button class="btn btn-ghost btn-xs tl-btn tl-ready no-edit" data-act="salesready" hidden title="Tell the Regional Lead and the sellers the books here are ready">✅ Ready for Sales Team</button>
         <button class="btn btn-gold btn-sm sec-rep" data-act="report" data-part="inventory"
           title="Copy the shelf for WhatsApp">📋</button></h2>
@@ -12336,6 +12337,7 @@ function renderInventory(){
      transferring stock to an event. It notifies the regional lead and all the sellers." Practice first. */
   { const rd = $('#invHeading .tl-ready'); if(rd) rd.hidden = !(RDY_ON && STATE && STATE.invLead && CUR_LEVEL==='event' && !isClosedHere()); }
   { const rb = $('#invHeading .tl-recon'); if(rb) rb.hidden = !(RECON_ON && STATE && !isHQ() && (CUR_LEVEL==='event' || (CUR_LEVEL==='region' && CUR_LOC)) && maySeeRecon(CUR_LOC)); }
+  { const hb = $('#invHeading .tl-hand'); if(hb){ const o = rcHandTo(CUR_LOC); hb.hidden = !o; if(o) hb.title = 'Hand the cash you hold to ' + o.name; } }   // b616
   /* b527 (Gita, 21 Dec, chose "Only their events, said plainly"): a seller (a Regional Seller, say) only holds stock at
      their open events. At a region with none, the shelf says so instead of showing every book as Out. Practice first. */
   if(BN6_ON && STATE.role==='seller' && CUR_LEVEL!=='event' && !(STATE.sellerEvents||[]).length){
@@ -14594,6 +14596,9 @@ function actingRole(){
 const plainSeller = () => isSeller() && (actingRole()==='S' || actingRole()==='RS');
 /* The Event Leads a seller hands cash to: a Regional Seller's are those of the event it is at (b486). */
 function myLeads(){
+  /* b616 (Gita, 27 Dec 7:47 AM IST: "when there is someone in charge of cash, then anyone who isn't in charge of it (even
+     admins) should have a "hand cash over" button"): practice. Cash goes to that person. */
+  { const o = rcHandTo(CUR_LOC); if(o) return [{email:o.email, name:o.name}]; }
   // b568: with several roles, those of whichever role sells at this place.
   const all = STATE && STATE.combo ? myGroup().filter(g=>g.placeId===CUR_LOC || g.role==='RS').flatMap(g=>g.leads||[]).filter((l,i,a)=>a.findIndex(x=>x.email===l.email && (x.eventId||CUR_LOC)===(l.eventId||CUR_LOC))===i)
     : ((actingGrant()||{}).leads)||[];
@@ -18605,6 +18610,48 @@ async function reconEditGo(loc){
   if(rcFlowFits(loc)) transferStockModal({rc:loc, rcMoney:reconSeesMoney(), rcFill:fill});
   else reconModal(loc, 'edit');
 }
+/* b616 (Gita, 27 Dec 7:33 AM IST, a miscount found the next morning; 7:47 AM: "a blend, auto-fill what was counted, allow
+   for there to be changes"): practice. 🔁 Recount opens with what was counted filled in; change only what was wrong. The
+   server applies only the difference (the gap, and the books where they went), so sales never stop. */
+const RC_RECOUNT_ON = PRACTICE_NEW;
+function rcRecountMay(loc){
+  return RC_RECOUNT_ON && !!STATE && loc===CUR_LOC && !!reconCountRow(loc) && rcDoes(loc, 'books') && (mayCloseCount() || reconIsOwner(loc) || !!STATE.inventoryOnly);
+}
+function rcRecountFrom(loc){   // what the count said for each title (and any recount since)
+  const c = reconCountRow(loc); if(!c) return {};
+  const t0 = new Date(c.ts).getTime() - 5000, out = {}, sent = {};
+  (STATE.stockMoves||[]).forEach(m=>{ if(m.kind!=='TRANSFER' || new Date(m.ts).getTime() < t0) return;
+    if(m.fromLoc===loc) sent[m.bookId] = (sent[m.bookId]||0) + Number(m.qty||0);
+    else if(m.toLoc===loc && m.note==='Recount') sent[m.bookId] = (sent[m.bookId]||0) - Number(m.qty||0); });
+  Object.keys(sent).forEach(b=>{ out[b] = Math.max(0, sent[b]); });
+  reconRows(loc).filter(r=>r.kind==='book' && new Date(r.ts).getTime() >= t0).forEach(r=>{ out[r.bookId] = Number(r.counted)||0; });
+  if(!Object.keys(sent).length) (STATE.inventory||[]).forEach(x=>{ if(x.location===loc && Number(x.qty) > 0 && out[x.bookId]===undefined) out[x.bookId] = Number(x.qty); });   // kept here
+  return out;
+}
+function rcRecountModal(loc){
+  const from = rcRecountFrom(loc), ids = Object.keys(from);
+  if(!ids.length){ toast('Nothing was counted here to recount.'); return; }
+  const titles = byKindLang(ids.map(id=>bookById(id) || {id, name:id}));
+  openModal(`${mHead('Recount ' + esc(locName(loc)))}
+    <div class="m-body">
+      <div class="hint">What was counted is filled in. Change only what was wrong. Just the difference is put right, wherever the books are now, and sales go on as normal.</div>
+      <div class="rc-row rc-head"><div>Title</div><div class="rc-n">Counted</div><div class="rc-n">Recount</div><div class="rc-n">Diff</div></div>
+      ${langRuns(titles, b=>`<div class="rc-row"><div class="cl-name ${catOfBook(b)}">${esc(b.name)}</div><div class="rc-n">${from[b.id]}</div>
+        <input class="cl-in rc-in rcr-in" type="number" min="0" inputmode="numeric" data-book="${esc(b.id)}" data-was="${from[b.id]}" value="${from[b.id]}">
+        <div class="cl-diff" data-rcrd="${esc(b.id)}"></div></div>`)}
+      <div class="err" id="modalErr"></div>
+    </div>
+    <div class="m-foot"><button class="btn btn-ghost" onclick="reconModal('${esc(loc)}')">‹ Back</button><button class="btn btn-primary" id="rcrGo">Save recount</button></div>`, true);
+  const diff = () => document.querySelectorAll('#modal .rcr-in').forEach(i=>{ const d = (Number(i.value)||0) - Number(i.dataset.was), el = document.querySelector('#modal [data-rcrd="' + i.dataset.book + '"]');
+    if(el){ el.textContent = d ? (d > 0 ? '+' : '−') + Math.abs(d) : ''; el.className = 'cl-diff' + (d ? ' bad' : ''); } });
+  document.querySelectorAll('#modal .rcr-in').forEach(i=>i.addEventListener('input', diff));
+  $('#rcrGo').addEventListener('click', async ()=>{
+    const counts = {}, was = {};
+    document.querySelectorAll('#modal .rcr-in').forEach(i=>{ const v = Math.max(0, Math.round(Number(i.value)||0)); if(v!==Number(i.dataset.was)){ counts[i.dataset.book] = v; was[i.dataset.book] = Number(i.dataset.was); } });
+    if(!Object.keys(counts).length){ $('#modalErr').textContent = 'Nothing was changed.'; return; }
+    await commitSync({action:'reconRecount', location:loc, counts, from:was}, 'Recount saved: ' + Object.keys(counts).map(b=>((bookById(b)||{}).name || b) + ' ' + was[b] + ' → ' + counts[b]).join(', '));
+  });
+}
 const RC_RECOUNT_MSG = 'If your counts do not match the app, take this as a possibility that your counts are wrong. COUNT AGAIN. Be 108% sure your counts are right when you click “Next.”';
 let RCX = null;           // the Reconcile transfer set aside while its Money and Confirm pages show: {loc, sum, back, go}
 function rcFlowFits(loc){
@@ -18650,6 +18697,11 @@ function rcMyParts(loc){   // null = every part, as before
 }
 const rcDoes = (loc, part) => { const P = rcMyParts(loc); return !P || P.has(part); };
 const rcDoesMoney = loc => reconSeesMoney() && (rcDoes(loc, 'cash') || rcDoes(loc, 'digital'));
+function rcHandTo(loc){   // b616: the person who reconciles the cash here, when that isn't me
+  if(!RC_SPLIT_ON || !STATE || !loc || CUR_LEVEL!=='event' || isHQ() || STATE.inventoryOnly) return null;
+  const o = reconOwner(loc, 'cash'); if(!o) return null;
+  return String(o.email||'').toLowerCase()===String((ME && ME.email) || '').toLowerCase() ? null : o;
+}
 const rcPartOf = m => m.ptype==='Cash' ? 'cash' : 'digital';
 const rcPartMethods = (loc, list) => { const P = rcMyParts(loc); return P ? list.filter(m=>P.has(rcPartOf(m))) : list; };
 let RCHOLD = null, RCHOLD_SUM = null;   // the changes kept while a Submit for Review runs, and what the review shows
@@ -18806,7 +18858,7 @@ function reconModal(loc, mode){
       <div class="rc-steps" data-step="0"${rcf && !RCX.empty ? ' data-rcf="1"' : ''}${rcf && RCX.empty ? ' data-rce="1"' : ''}>${seesBooks ? '' : reconOwnerHTML(loc)}<div class="rc-step" data-s="books"${seesBooks ? '' : ' hidden data-off="1"'}>
       ${seesBooks ? reconOwnerHTML(loc) : ''}
       <div class="cash-sub">Books</div>
-      ${(()=>{ const c = reconCountRow(loc); return c ? `<div class="hint">Books counted${isWarehouseLoc(loc)?'':' at close'}${c.by?' by '+esc(c.by):''}${c.dest===loc ? ', kept here' : ' and sent to '+esc(locName(c.dest))}.</div>${RC_EDIT_ON && loc===CUR_LOC && mayCloseCount() && !ownerOnly ? `<div class="cc-acts"><button type="button" class="btn btn-sm btn-ghost" id="rcEdit">✏️ Edit reconciliation</button></div>` : ''}` : ''; })()}
+      ${(()=>{ const c = reconCountRow(loc); return c ? `<div class="hint">Books counted${isWarehouseLoc(loc)?'':' at close'}${c.by?' by '+esc(c.by):''}${c.dest===loc ? ', kept here' : ' and sent to '+esc(locName(c.dest))}.</div>${(RC_EDIT_ON && loc===CUR_LOC && mayCloseCount() && !ownerOnly) || rcRecountMay(loc) ? `<div class="cc-acts">${RC_EDIT_ON && loc===CUR_LOC && mayCloseCount() && !ownerOnly ? `<button type="button" class="btn btn-sm btn-ghost" id="rcEdit">✏️ Edit reconciliation</button>` : ''}${rcRecountMay(loc) ? ` <button type="button" class="btn btn-sm btn-ghost" id="rcRecount">🔁 Recount</button>` : ''}</div>` : ''}` : ''; })()}
       ${canCount ? ccFormHTML(loc) : ''}
       ${ownerOnly ? '<div class="hint rc-ro">What the inventory team entered. You can see it here; the books are theirs to count.</div>' : ''}
       ${reconSentHTML(loc)}
@@ -18881,6 +18933,7 @@ function reconModal(loc, mode){
   reconHandWire(loc);
   reconFinishWire(loc);
   if($('#rcEdit')) $('#rcEdit').addEventListener('click', ()=>reconEditGo(loc));
+  if($('#rcRecount')) $('#rcRecount').addEventListener('click', ()=>rcRecountModal(loc));   // b616
   if(mode==='edit' && RC_EDIT_FILL[loc]){ const F = RC_EDIT_FILL[loc]; delete RC_EDIT_FILL[loc];   // b605: the count taken back, typed in again
     document.querySelectorAll('#modal .rc-in').forEach(i=>{ if(F[i.dataset.book]!==undefined){ i.value = F[i.dataset.book]; i.dispatchEvent(new Event('input', {bubbles:true})); } }); }
   $('#rcCancel').addEventListener('click', ()=>{ RD = null; RCX = null; delete RECON_EXTRA[loc];

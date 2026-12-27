@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b615';
+var SERVER_BUILD = 'b616';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1294,6 +1294,7 @@ function handle(e) {
         case 'setPayAcct':       result = doSetPayAcct(params, who); break;
         case 'payTxAsk':         result = doPayTxAsk(params, who); break;
         case 'rcHold':           result = doRcHold(params, who); break;
+        case 'reconRecount':     result = doReconRecount(params, who); break;
         case 'rcHoldSet':        result = doRcHoldSet(params, who); break;
         case 'payTxSent':        result = doPayTxSent(params, who); break;
         case 'payTxRecv':        result = doPayTxRecv(params, who); break;
@@ -4287,7 +4288,7 @@ var SELLER_ACTIONS = {
   sell:1, sellBundle:1, donate:1,
   exhibitAdd:1, exhibitReturn:1,   // b587: exhibition copies, at their own places (checked inside)
   setPayAcct:1, payTxAsk:1, payTxSent:1, payTxRecv:1,   // b588: in-house payment accounts (checked inside)
-  rcHold:1, rcHoldSet:1,   // b612: a reconciliation held for the person in charge (checked inside)
+  rcHold:1, rcHoldSet:1, reconRecount:1,   // b612; b616 recount (checked inside): a reconciliation held for the person in charge (checked inside)
   editSale:1, editBundle:1, deleteSale:1,
   /* b549 (Gita, 22 Dec 4:17 PM IST: deleting a sale with a donation said "Not saved (deleteBundle) — That action is not
      available on this link."): a sale of several lines (a book with a donation, or several books) is deleted as one,
@@ -4485,7 +4486,7 @@ var APP_DEV_ONLY = { saveLabel: 1, setMenuOrder: 1,
    transferred back to the warehouse. In fact, they won't be able to see the
    money"): its region's books only. No selling, no money. */
 var INVENTORY_ACTIONS = { getState:1, ping:1, transferBulk:1, transferMulti:1, receiveShipment:1, saveHolder:1, ctPair:1,
-  closeCount:1, reconFix:1, reconNote:1, rcHold:1, rcHoldSet:1,   // b612
+  closeCount:1, reconFix:1, reconNote:1, rcHold:1, rcHoldSet:1, reconRecount:1,   // b612, b616
   // Set Opening Stock (b376): the numbers on the Stock Report, never the shelf.
   openStock:1,
   // Requests for more stock (b382): books only.
@@ -13322,6 +13323,8 @@ function describe_(action, p, result, moves, who) {
       d = { text: 'Count at Close at ' + locLabel_(p.location) + (p.dest === p.location ? ': books counted, kept there' : ': books forwarded to ' + locLabel_(p.dest)) +
                   (result && result.gaps ? ' (' + plural_(result.gaps, 'title') + ' to reconcile)' : ' (everything matched)') }; break;
     case 'reconPay': d = { text: 'Counted the money at ' + locLabel_(p.location) }; break;
+    case 'reconRecount': d = { text: 'Recounted at ' + locLabel_(p.location) + ': ' + Object.keys(p.counts || {}).filter(function (b) { return Number(p.counts[b]) !== Number((p.from || {})[b]); })
+      .map(function (b) { return bookName_(b) + ' ' + Number((p.from || {})[b]) + ' → ' + Number(p.counts[b]); }).join(', ') }; break;   // b616
     case 'rcHold': d = { text: 'Sent the reconciliation of ' + locLabel_(p.location) + ' for review' + (p.ownerName ? ' to ' + String(p.ownerName).slice(0, 60) : '') }; break;
     case 'rcHoldSet': d = { text: (p.status === 'passed' ? 'Passed' : p.status === 'back' ? 'Sent back to recount' : 'Closed') + ' the reconciliation of ' + locLabel_(p.location || (result || '')) }; break;
     case 'salesReady': d = { text: 'Told the sales team the books at ' + locLabel_(p.location) + ' are ready' }; break;
@@ -14906,6 +14909,67 @@ function doSetPayAcct(p, who) {
   if (JSON.stringify(map[k] || null) === before) return type;           // nothing changed: nothing written
   setMeta_('payAcct', JSON.stringify(map));
   return type;
+}
+/* b616 (Gita, 27 Dec 7:33 AM IST: "The inventory team posts a number of books that they believe to be correct. Upon recount
+   the next morning, it's not correct. I don't want to hold the books up for sale until the counts are correct, but I also
+   don't want the solution for the miscount to be complicated." 7:47 AM: "a blend, auto-fill what was counted, allow for
+   there to be changes"): practice. p.from = what the count said, p.counts = the recount. Only the difference is applied:
+   the place's gap for that title, and the books themselves where they went with the count (still on the road: the batch,
+   its copies taken from or given back to this place). Kept here: the gap alone. Sales never stop. */
+function doReconRecount(p, who) {
+  var loc = String(p.location || '');
+  if (!reconPlaceOk_(loc)) throw new Error('Recount is for an event or a region.');
+  var o = reconOwnerOf_(loc), mine = o && _meEmail && o.email === String(_meEmail).toLowerCase();
+  if (!(who.role === 'admin' || mine || ((who.role === 'coordinator' || who.eventLead || who.inventory) && whoCovers_(who, loc))))
+    throw new Error('Only the inventory team, the person in charge of reconciling or a lead here can recount.');
+  var all = reconAll_(), count = all.filter(function (r) { return r.location === loc && r.kind === 'count'; }).sort(function (a, b) { return String(b.ts).localeCompare(String(a.ts)); })[0];
+  if (!count) throw new Error('Nothing has been counted here yet.');
+  var t0 = new Date(count.ts).getTime() - 5000, counts = p.counts || {}, from = p.from || {};
+  // Where each title went after the count: the latest place it was sent to from here.
+  var to = {};
+  objectsOf_('_stockmoves').forEach(function (m) {
+    if (String(m.kind) !== 'TRANSFER' || String(m.fromLoc) !== loc || new Date(m.ts).getTime() < t0) return;
+    to[String(m.bookId)] = String(m.toLoc);
+  });
+  var map = loadInvMap_(), batches = {}, changed = 0;
+  reconEnsure_();
+  Object.keys(counts).forEach(function (bookId) {
+    if (!bookById_(bookId)) return;
+    var now = Math.max(0, Math.round(Number(counts[bookId]))), was = Math.max(0, Math.round(Number(from[bookId])));
+    if (isNaN(now) || isNaN(was) || now === was) return;
+    var d = now - was; changed++;
+    // The gap the count left for this title.
+    var gap = all.filter(function (r) { return r.location === loc && r.kind === 'book' && r.bookId === bookId && r.status !== 'done'; }).pop();
+    if (gap) {
+      var c = gap.counted + d, m = c > gap.expected;
+      dbUpdate_('_recon', { id: gap.id }, c === gap.expected ? { counted: c, status: 'done', answer: 'Matched on recount', answeredBy: _cashBy, answeredAt: new Date(), ptype: '', cur: '' }
+        : { counted: c, ptype: m ? MINUS_ : '', cur: m ? String(gap.expected) : '' });
+    } else {
+      dbInsert_('_recon', [{ id: reconId_(), ts: new Date(), location: loc, kind: 'book', bookId: bookId, ptype: now > was ? MINUS_ : '', cur: now > was ? String(was) : '',
+        expected: was, counted: now, status: 'open', by: _cashBy, byId: _meEmail, answer: '', answeredBy: '', answeredAt: '', note: 'Recount', dest: count.dest }]);
+    }
+    // The books: where they went with the count.
+    var dest = to[bookId];
+    if (!dest) return;                                   // kept here: the gap is the whole story
+    var ship = shipmentById_(dest);
+    if (ship && String(ship.status) !== 'ARRIVED') { (batches[dest] = batches[dest] || {})[bookId] = (batches[dest][bookId] || 0) + d; return; }
+    var target = ship ? String(ship.toLoc || (regionById_(ship.toRegion) || {}).whLoc || '') : dest;
+    if (!target) return;
+    var fB = getQty_(map, loc, bookId), tB = getQty_(map, target, bookId);
+    map[invKey_(loc, bookId)] = fB - d; map[invKey_(target, bookId)] = tB + d;   // b595: may go below 0, never clamped
+    stockMoveAppend_({ kind: 'TRANSFER', fromLoc: d > 0 ? loc : target, toLoc: d > 0 ? target : loc, bookId: bookId, qty: Math.abs(d), note: 'Recount',
+      fromBefore: d > 0 ? fB : tB, fromAfter: d > 0 ? fB - d : tB + d, toBefore: d > 0 ? tB : fB, toAfter: d > 0 ? tB + d : fB - d });
+    markDirty_(target);
+  });
+  if (!changed) return 0;
+  saveInvMap_(map);
+  Object.keys(batches).forEach(function (id) {
+    var cur = loadInvMap_(), c = {};
+    Object.keys(batches[id]).forEach(function (b) { c[b] = Math.max(0, getQty_(cur, id, b) + batches[id][b]); });
+    doAdjustShipment({ shipId: id, counts: c, backTo: loc, note: 'Recount' });
+  });
+  markDirty_(loc); markDirtyRegions_([regionOfLoc_(loc)]);
+  return changed;
 }
 /* ============================ RECONCILIATION REVIEW (b612) ============================
    Gita, 26 Dec 2026 6:22 PM IST: "The inventory people need to be able to enter their numbers as they are. The cash
