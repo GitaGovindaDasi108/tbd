@@ -17877,7 +17877,8 @@ function reconMine(loc){
   Object.values(cashPeopleAt(loc).people).filter(p=>p.mine).forEach(p=>Object.keys(p.withThem).forEach(c=>{ out[c] = Math.round(((out[c]||0) + p.withThem[c])*100)/100; }));
   return out;
 }
-/* Who is in charge of reconciling, with a searchable list to change it. */
+/* Who is in charge of reconciling, with a searchable list to change it. Only in Menu › Reconcile Settings since b626 (Gita,
+   27 Dec 9:52 AM IST: "take this off the reconcile function. You can keep it only in the admin settings in the menu"). */
 function reconOwnerHTML(loc){
   /* b475 (Gita, 19 Dec 12:46 IST): "Inventory managers shouldn't see anything about cash in the reconcile function,
      and certainly shouldn't be able to change who is in charge of that." */
@@ -18752,6 +18753,9 @@ let RCFLOW_ON = true;   // live (Gita's live note); a let so tests of the older 
    back as the Activity Log's Delete would, and Reconcile opens again with the counts filled in, to change and send again.
    The money counts are filled in as they were (Reconcile always starts from the last ones). */
 const RC_EDIT_ON = true;   // b626: live (Gita, 27 Dec 2026, 9:41 AM IST: "all live")
+/* b626: for those the server lets take a count back: Regional and Season Leads in their own regions, All Sales, Universal.
+   (Event Leads and the inventory team have no undo there, so the button would only have said no.) */
+const rcEditMay = loc => RC_EDIT_ON && loc===CUR_LOC && mayCloseCount() && (isAdmin() || (STATE.role==='coordinator' && !STATE.inventoryOnly));
 const RC_EDIT_FILL = {};   // place → the counts to type in again
 async function reconEditGo(loc){
   const c = reconCountRow(loc); if(!c) return;
@@ -19027,10 +19031,9 @@ function reconModal(loc, mode){
     <div class="m-body">
       <div class="rc-dots">${stepNames.map((l,i)=>`<span class="rc-dot${i===0?' on':''}">${i+(rcf && !RCX.empty ? 3 : 1)}. ${l}</span>`).join('')}</div>
       ${PAGE_OF_ON ? '<div class="pg-of" id="rcPgOf"></div>' : ''}
-      <div class="rc-steps" data-step="0"${rcf && !RCX.empty ? ' data-rcf="1"' : ''}${rcf && RCX.empty ? ' data-rce="1"' : ''}>${seesBooks ? '' : reconOwnerHTML(loc)}<div class="rc-step" data-s="books"${seesBooks ? '' : ' hidden data-off="1"'}>
-      ${seesBooks ? reconOwnerHTML(loc) : ''}
+      <div class="rc-steps" data-step="0"${rcf && !RCX.empty ? ' data-rcf="1"' : ''}${rcf && RCX.empty ? ' data-rce="1"' : ''}><div class="rc-step" data-s="books"${seesBooks ? '' : ' hidden data-off="1"'}>
       <div class="cash-sub">Books</div>
-      ${(()=>{ const c = reconCountRow(loc); return c ? `<div class="hint">Books counted${isWarehouseLoc(loc)?'':' at close'}${c.by?' by '+esc(c.by):''}${c.dest===loc ? ', kept here' : ' and sent to '+esc(locName(c.dest))}.</div>${(RC_EDIT_ON && loc===CUR_LOC && mayCloseCount() && !ownerOnly) || rcRecountMay(loc) ? `<div class="cc-acts">${RC_EDIT_ON && loc===CUR_LOC && mayCloseCount() && !ownerOnly ? `<button type="button" class="btn btn-sm btn-ghost" id="rcEdit">✏️ Edit reconciliation</button>` : ''}${rcRecountMay(loc) ? ` <button type="button" class="btn btn-sm btn-ghost" id="rcRecount">🔁 Recount</button>` : ''}</div>` : ''}` : ''; })()}
+      ${(()=>{ const c = reconCountRow(loc); return c ? `<div class="hint">Books counted${isWarehouseLoc(loc)?'':' at close'}${c.by?' by '+esc(c.by):''}${c.dest===loc ? ', kept here' : ' and sent to '+esc(locName(c.dest))}.</div>${(rcEditMay(loc) && !ownerOnly) || rcRecountMay(loc) ? `<div class="cc-acts">${rcEditMay(loc) && !ownerOnly ? `<button type="button" class="btn btn-sm btn-ghost" id="rcEdit">✏️ Edit reconciliation</button>` : ''}${rcRecountMay(loc) ? ` <button type="button" class="btn btn-sm btn-ghost" id="rcRecount">🔁 Recount</button>` : ''}</div>` : ''}` : ''; })()}
       ${canCount ? ccFormHTML(loc) : ''}
       ${ownerOnly ? '<div class="hint rc-ro">What the inventory team entered. You can see it here; the books are theirs to count.</div>' : ''}
       ${reconSentHTML(loc)}
@@ -27427,7 +27430,7 @@ function ctDraw(){
     p.may = left && p.kind!=='event' && ctWith(()=>ctMay(p.loc, p.reg));
     return `<tr><th>${esc(p.name)}${p.sub ? `<small>${esc(p.sub)}</small>` : ''}${go(k, p.may)}</th>${cell(p.mine)}${cell(p.others, k)}</tr>` + more(k, p.list.filter(h=>!h.mine)); }).join('');
   const ppl = B.people.map(p=>{ const k = 'p:' + p.key;
-    return `<tr><th>${esc(p.name)}${go(k, p.may.some(x=>x.amt > 0))}</th>${p.mine ? cell(p.total, k) + cell({}) : cell({}) + cell(p.total, k)}</tr>` + (ctHas(p.total) ? more(k, p.list) : ''); }).join('');
+    return `<tr><th>${esc(p.name)}${p.none ? '<small>Choose them in Menu › Reconcile Settings</small>' : ''}${go(k, p.may.some(x=>x.amt > 0))}</th>${p.mine ? cell(p.total, k) + cell({}) : cell({}) + cell(p.total, k)}</tr>` + (ctHas(p.total) ? more(k, p.list) : ''); }).join('');
   openModal(`${mHead('Cash Tracker')}
     <div class="m-body">
       <table class="cash-tbl ct-tbl">

@@ -20,7 +20,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
     await O({ action: 'reconPay', location: 'ev_n', items: [{ id: 'rp1', ptype: 'Kubera GPay', cur: 'INR', expected: 900, counted: 900 }] });
     const P = practice ? 'practice' : 'live';
     let r = await A({ action: 'closeLocation', kind: 'event', id: 'ev_n', counts: {} });
-    if (practice) {
+    {   // b626: live too (Gita, 27 Dec)
       ck(P + ': Noida does not close while ₹900 sits in Kubera GPay (' + (r.error || 'closed') + ')', !r.ok && /Kubera GPay INR 900/.test(r.error || ''));
       await O({ action: 'payTxAsk', id: 'pt1', location: 'ev_n', fromType: 'Kubera GPay', cur: 'INR', amt: 400, toType: '', done: true });
       r = await A({ action: 'closeLocation', kind: 'event', id: 'ev_n', counts: {} });
@@ -28,7 +28,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
       await O({ action: 'payTxAsk', id: 'pt2', location: 'ev_n', fromType: 'Kubera GPay', cur: 'INR', amt: 500, toType: '', done: true });
       r = await A({ action: 'closeLocation', kind: 'event', id: 'ev_n', counts: {} });
       ck(P + ': all transferred, it closes (' + (r.error || 'closed') + ')', r.ok);
-    } else ck(P + ': unchanged on live, it closes (' + (r.error || 'closed') + ')', r.ok);
+    }
   }
   let bad = 0; t.forEach(([n, ok]) => { console.log((ok ? 'PASS ' : 'FAIL ') + n); if (!ok) bad++; });
   console.log(bad ? bad + ' FAILED' : 'b623: all ' + t.length + ' passed'); process.exit(bad ? 1 : 0);

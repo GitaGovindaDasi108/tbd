@@ -10,7 +10,7 @@ const SITA = 'Sita Vrindavaneshvari Devi Dasi', CASH = 'Cash Lila Manjari Dasi';
   const { DatabaseSync } = require('node:sqlite'), { makeServer } = await import(path.join(ROOT, 'server', 'src', 'core.js'));
   const mk = async () => {
     const db = new DatabaseSync(':memory:'), exec = (sql, ...p) => { const st = db.prepare(sql); return /^\s*select/i.test(sql) ? st.all(...p) : (st.run(...p), []); };
-    const srv = makeServer({ exec, timeZone: 'UTC', fetchImpl: async () => { throw new Error('offline'); }, googleClientId: 'c', adminEmails: 'owner@example.com', practice: true });
+    const srv = makeServer({ exec, timeZone: 'UTC', fetchImpl: async () => { throw new Error('offline'); }, googleClientId: 'c', adminEmails: 'owner@example.com', practice: false });
     const as = async (who, p) => { exec('INSERT OR REPLACE INTO session (token, email, exp, made) VALUES (?, ?, ?, ?)', 'T-' + who, who + '@example.com', Date.now() + 864e5, Date.now());
       return JSON.parse(await srv.request({ postData: { contents: JSON.stringify(Object.assign({ s: 'T-' + who }, p)) } })); };
     const st = (await as('owner', { action: 'getState' })).state, SA = st.activeSeason, A = (w, p) => as(w, Object.assign({ season: SA }, p));
@@ -41,7 +41,7 @@ const SITA = 'Sita Vrindavaneshvari Devi Dasi', CASH = 'Cash Lila Manjari Dasi';
           if (rel === 'config.js') return route.fulfill({ status: 200, contentType: 'text/javascript', body: `window.TBS_CONFIG = { APPS_SCRIPT_URL: 'http://api.test/', PRACTICE_URL: 'http://api.test/', GOOGLE_CLIENT_ID: 'c', POLL_SECONDS: 3600, LIVE_URL: '' };` });
           const f = path.join(ROOT, rel); if (fs.existsSync(f) && fs.statSync(f).isFile()) return route.fulfill({ status: 200, body: fs.readFileSync(f), contentType: f.endsWith('.html') ? 'text/html' : f.endsWith('.js') ? 'text/javascript' : undefined }); }
         return route.fulfill({ status: 204, body: '' }); });
-      await page.goto('http://app.test/index.html?practice'); await page.waitForFunction(() => typeof ME !== 'undefined' && ME && ((STATE && STATE.events && !STATE.loading) || document.querySelector('#noAccess')), null, { timeout: 20000 }); await page.waitForTimeout(1200);
+      await page.goto('http://app.test/index.html'); await page.waitForFunction(() => typeof ME !== 'undefined' && ME && ((STATE && STATE.events && !STATE.loading) || document.querySelector('#noAccess')), null, { timeout: 20000 }); await page.waitForTimeout(1200);
       return page; };
     const track = async (page, kind, id) => { if (kind) { await page.evaluate(([k, i]) => k === 'hq' ? switchSeason(HQ_ID) : goTo(k, i), [kind, id]); await page.waitForTimeout(500); if (kind === 'hq') await page.waitForFunction(() => isHQ() && !STATE.loading, null, { timeout: 15000 }); }
       await page.evaluate(() => { CT.open.clear(); closeModal(); cashModal(); }); await page.waitForSelector('#modal .ct-tbl'); };
@@ -72,7 +72,7 @@ const SITA = 'Sita Vrindavaneshvari Devi Dasi', CASH = 'Cash Lila Manjari Dasi';
     await openAll(p); let f = await fits(p); ck(T + 'nothing cut off or over the edge (region)', !f.length, f); await shot(p, 'before-count');
     // Counted: 100,000,000 of 111250000.50; the euros and dollars in full.
     await X.count('ev_y', [['VND', 111250000.5, 100000000], ['EUR', 1250.75, 1250.75], ['USD', 300, 300]]); await X.count('ev_z', [['VND', 5000000, 5000000]]);
-    await X.pay('sita', 'ev_z', 250000);   // a sale after the count
+    await new Promise(r => setTimeout(r, 20)); await X.pay('sita', 'ev_z', 250000);   // a sale after the count
     await p.evaluate(() => pull()); await p.waitForTimeout(700); await track(p); v = await read(p);
     ck(T + 'counted cash is with the Cash person, by event', v[CASH] && /105000000.00/.test(v[CASH][1]) && v[CASH][2].length === 2 && /^Lotus Fair/.test(v[CASH][2][1]), v[CASH]);
     ck(T + 'what the count did not find stays at the event and says so', /11250000.50/.test(v[Y][1]) && /^Not found when it was counted/.test(v[Y][2][0]) && v[Y][0] === '—', v[Y]);

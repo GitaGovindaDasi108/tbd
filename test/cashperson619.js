@@ -51,8 +51,8 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   const line = (Array.isArray(L) ? L : L.rows || []).find(x => /^Transferred 1200 INR and 50 USD/.test(x.text || ''));
   ck('the Activity Log says it in words (' + ((line || {}).text || '') + ')', line && /to Rasika \(from Noida, Rohini\)/.test(line.text));
   if (line) { r = await A('owner', { action: 'undoActivity', id: line.id }); ck('one Undo takes the whole transfer back', r.ok && !(await cash()).some(c => /^c[123]$/.test(c.id)), r.error); }
-  const Y = mk(false); r = await Y.J('owner', { action: 'cashState' }); ck('live: not there yet', !r.ok);
-  r = await Y.J('owner', { action: 'cashPass', items: [it('z', 'ev_a', 1)] }); ck('live: no such transfer either', !r.ok);
+  const Y = mk(false); r = await Y.J('owner', { action: 'cashState' }); ck('live has it too (b626)', r.ok, r.error);
+  r = await Y.J('owner', { action: 'cashPass', items: [it('z', 'ev_a', 1)] }); ck('live: the transfer answers, and an unknown place is refused', !r.ok && /Choose whose cash/.test(r.error || ''), r);
   let bad = 0; t.forEach(([n, ok]) => { console.log((ok ? 'PASS ' : 'FAIL ') + n); if (!ok) bad++; });
   console.log(bad ? bad + ' FAILED' : 'cashperson619: all ' + t.length + ' passed'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

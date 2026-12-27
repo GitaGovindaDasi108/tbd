@@ -8,7 +8,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   const { DatabaseSync } = require('node:sqlite'), db = new DatabaseSync(':memory:');
   const sql = (s, ...p) => { const st = db.prepare(s); return /^\s*select/i.test(s) ? st.all(...p) : (st.run(...p), []); };
   const { makeServer } = await import(path.join(ROOT, 'server', 'src', 'core.js'));
-  const srv = makeServer({ exec: sql, timeZone: 'UTC', fetchImpl: async () => { throw new Error('offline'); }, googleClientId: 'c', adminEmails: 'owner@example.com', practice: true });
+  const srv = makeServer({ exec: sql, timeZone: 'UTC', fetchImpl: async () => { throw new Error('offline'); }, googleClientId: 'c', adminEmails: 'owner@example.com', practice: false });
   for (const w of ['owner', 'cash', 'sel', 'as']) sql('INSERT INTO session (token, email, exp, made) VALUES (?, ?, ?, ?)', w, w + '@example.com', Date.now() + 864e5, Date.now());
   const as = async (w, p) => srv.request({ postData: { contents: JSON.stringify(Object.assign({}, p, { s: w })) } }), t = [], ck = (n, ok) => t.push([n, !!ok]);
   const O = async p => { const r = JSON.parse(await as('owner', p)); if (!r.ok) throw new Error(p.action + ': ' + r.error); return r; };
@@ -40,7 +40,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
         if (fs.existsSync(f) && fs.statSync(f).isFile()) return route.fulfill({ status: 200, body: fs.readFileSync(f), contentType: f.endsWith('.html') ? 'text/html' : f.endsWith('.js') ? 'text/javascript' : undefined });
         return route.fulfill({ status: 404, body: '' }); }
       return route.fulfill({ status: 204, body: '' }); });
-    await page.goto('http://app.test/index.html?practice'); await page.waitForFunction(() => typeof STATE !== 'undefined' && STATE && STATE.events, null, { timeout: 20000 }); await page.waitForTimeout(600);
+    await page.goto('http://app.test/index.html'); await page.waitForFunction(() => typeof STATE !== 'undefined' && STATE && STATE.events, null, { timeout: 20000 }); await page.waitForTimeout(600);
     await page.evaluate(() => goTo('event', 'ev_r')); await page.waitForTimeout(700);
     const r = await page.evaluate(() => { const v = e => !!e && !e.hidden && e.getBoundingClientRect().height > 0; closeModal();
       const o = { dbg: [PRACTICE_NEW, TRAINEE, typeof rcPartMine==='function' && (STATE.recon||[]).length, CUR_LEVEL, isHQ(), maySeeRecon('ev_r')].join('|'), btn: v(document.querySelector('#invHeading .tl-recon')) };
