@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b619';
+var SERVER_BUILD = 'b620';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1230,6 +1230,7 @@ function handle(e) {
     var whoAll = who;                    // b568: several roles at one place; the one that allows this does it
     if (who.combo) who = comboPick_(who, action, params);
     else assertAllowed_(who, action, params);
+    if (params.withRasika && who.role === 'seller' && !who.eventLead) throw new Error('Hand the cash to your Event Lead. Only a lead can record it as already with Rasika.');   // b620
     assertNotClosed_(action, params);
 
     // ---- Writes: serialized so 7 devices can't corrupt the data. ----
@@ -8719,7 +8720,7 @@ function doSell(p, who) {
   if (isPreorder) offerTitleInRegion_(loc, bookId);
 
   var exSaleId = exhibitSold_(p, loc, bookId, isPreorder);   // b587: a sale of a copy being exhibited
-  appendSale_({
+  var newId = appendSale_({
     saleId: p.saleId || exSaleId,   // the app's own name for it, if it gave one
     soldBy: p.by, soldById: _meEmail,
     changeamt: p.changeamt, changecur: p.changecur,
@@ -8737,6 +8738,7 @@ function doSell(p, who) {
     // Another region asked to deliver it — one that exists, is not this one, and has a copy.
     fulfilBy: (isPreorder && p.fulfilBy) ? (assertMayAskRegion_(who || { role: 'admin' }), checkCanFulfill_(String(p.fulfilBy), bookId, loc)) : ''
   });
+  if (p.withRasika) rasikaSync_(newId, true, p.by);   // b620
   markDirty_(loc);
 }
 
@@ -8905,6 +8907,7 @@ function doSellBundle(p) {
     });
   }
   markDirty_(loc);
+  if (p.withRasika && !p.isEdit) rasikaSync_(bundleId, true, p.by);   // b620
 }
 /* A multiple-book sale's discount over its copies, by weight; the parts always add up to it (b613). */
 function splitDisc_(disc, weights) {
@@ -9009,6 +9012,7 @@ function doEditBundle(p) {
   } finally {
     _rebuilding = false;
   }
+  rasikaSync_(String(p.bundle), p.withRasika, p.by);   // b620
 }
 
 /* The note on an edited sale (b258): who edited it, when that was someone
@@ -9111,11 +9115,46 @@ function payOnDeliver_(p) {
     .forEach(function (s) { if (pendingFlag_(s)) doMarkPaid({ saleId: String(s.saleId), payType: t }); });
 }
 
+/* ---- Cash already with Rasika (b620, practice first) ----
+   Gita, 27 Dec 2026, 9:14 AM IST: "Sometimes I log a sale or donation on behalf of Rasika, there needs to be an option in
+   specialized sales when cash is selected that says, "Already with Rasika"". The sale stays where it was made; its cash
+   is one movement a currency from there to Rasika, tied to the sale (changeRef: the sale, or the whole transaction), so
+   an edit, a delete or an undo of the sale takes its cash along. on: true, false, or undefined for "as it was". */
+function rasikaSync_(key, on, by) {
+  key = String(key || ''); if (!key || !dbHas_('_cash')) return;
+  var had = objectsOf_('_cash').filter(function (c) { return String(c.purpose || '') === 'RASIKA' && String(c.changeRef || '') === key; });
+  if (on === undefined || on === null) on = had.length > 0;
+  if (!on && !had.length) return;
+  var need = {}, first = null;
+  if (on) objectsOf_('_sales').forEach(function (x) {
+    if ((String(x.bundle || '') || String(x.saleId)) !== key || !received_(x)) return;
+    eachLeg_(x, function (leg) {
+      if (leg.type !== 'Cash' || !(Number(leg.amt) > 0)) return;
+      first = first || x; var k = String(x.location) + '|' + leg.cur; need[k] = round2_((need[k] || 0) + Number(leg.amt)); });
+  });
+  // Only what changed is written.
+  var drop = {}, n = 0;
+  had.forEach(function (c) { var k = String(c.fromAcct) + '|' + String(c.cur);
+    if (need[k] !== undefined && Math.abs(need[k] - Number(c.amt)) < 0.005) delete need[k]; else { drop[String(c.id)] = 1; n++; } });
+  if (n) dbDelete_('_cash', function (c) { return !!drop[String(c.id)]; });
+  Object.keys(need).forEach(function (k) {
+    var at = k.split('|'), have = cashBalance_(at[0], at[1]);
+    if (need[k] > have + 0.005 && !had.length) throw new Error(locLabel_(at[0]) + ' only has ' + fmtMoney_(have, at[1]) + ' in cash, so this sale\u2019s cash was already moved on.');
+    dbAddCols_('_cash', CASH_HEADERS);
+    var row = { id: 'RK' + Utilities.getUuid().slice(0, 8), ts: first.ts ? new Date(first.ts) : new Date(), kind: 'MOVE', fromAcct: at[0], toAcct: 'BANK',
+      cur: at[1], amt: need[k], note: 'Already with Rasika', by: String(by || _cashBy || ''), changeAmt: 0, changeIds: '', changeRef: key,
+      purpose: 'RASIKA', ofId: String(first.soldById || '').toLowerCase().slice(0, 200) };
+    dbInsert_('_cash', row);
+    markDirty_(at[0]);
+  });
+  markDirtyAll_();
+}
+
 function doDonate(p) {
   if (p.saleId && (saleIdTaken_(String(p.saleId)) ||
       (!_rebuilding && isDeleted_(String(p.saleId))))) return;   // already recorded
   var loc = placeOf_(p.location);
-  appendSale_({
+  var newId = appendSale_({
     saleId: p.saleId,               // the app's own name for it, if it gave one
     soldBy: p.by, soldById: _meEmail,
     changeamt: p.changeamt, changecur: p.changecur,
@@ -9125,6 +9164,7 @@ function doDonate(p) {
     name: p.name, phone: p.phone, comments: p.comments,
     ts: p.ts
   });
+  if (p.withRasika) rasikaSync_(newId, true, p.by);   // b620
   markDirty_(loc);
 }
 
@@ -9825,7 +9865,10 @@ function doMoveWhSales(p) {
   // The money follows: cash records written at the warehouse (that seller's only, when one is picked).
   var sellerName = seller ? String((sales[0] || {}).soldBy || '') : '';
   var byOk = function (o) { return !seller || (sellerName && String(o.by || o.fromName || '') === sellerName); };
+  var movedKeys = {}; sales.forEach(function (x) { movedKeys[String(x.bundle || '') || String(x.saleId)] = 1; });
   if (dbHas_('_cash')) objectsOf_('_cash').forEach(function (c) {
+    // b620: cash already with Rasika follows its own sale.
+    if (String(c.purpose) === 'RASIKA') { if (String(c.fromAcct) === wh && movedKeys[String(c.changeRef)]) U.cash.push(String(c.id)); return; }
     if ((String(c.fromAcct) === wh || String(c.toAcct) === wh) && byOk(c)) U.cash.push(String(c.id));
   });
   if (U.cash.length) {
@@ -10149,6 +10192,7 @@ function doDeleteSale(p, noShelf) {   // noShelf (b569): an extra sale, its book
   dbAddCols_('_sales', SALES_HEADERS);
   dbDelete_('_sales', { saleId: saleId });
   markDirty_(String(target.location));
+  if (!_rebuilding) rasikaSync_(String(target.bundle || '') || saleId);   // b620: its cash goes with it
 }
 
 function doEditSale(p) {
@@ -10226,6 +10270,7 @@ function doEditSale(p) {
 
   markDirty_(String(old.location));
   if (newLoc !== String(old.location)) markDirty_(newLoc);
+  rasikaSync_(String(old.bundle || '') || saleId, p.withRasika, p.by);   // b620
 }
 
 /* The words on a sale, and nothing else (b322, Gita: "Closing a region closes
@@ -13487,6 +13532,7 @@ function activityRecord_(action, p, result, who) {
     var d = describe_(action, p, result, moves, who);
     // Nothing to say in the log: ↶ can still take it back (b361).
     if (!d || !d.text) { if (jrn) jrnQuiet_(action, p, result, who, jrn); return; }
+    if (p.withRasika && /^(sell|sellBundle|donate|editSale|editBundle)$/.test(action)) d.text += ', cash already with Rasika';   // b620
     activitySheet_();
     dbAddCols_('_activity', ACTIVITY_HEADERS);
     jrnRedoClear_();
@@ -13802,7 +13848,7 @@ function jrnQuiet_(action, p, result, who, jrn) {
   Object.keys(locs).forEach(function (l) { var r = regionOfAnyLoc_(l); if (r) regions[r] = 1; });
   dbInsert_('_activity', { id: jrnId_(action + jrn), ts: new Date(),
     season: String(p.season || activeSeasonId_()), who: _cashBy || '', action: action,
-    text: jrnQuietText_(action, p, result).slice(0, 900), locs: Object.keys(locs).join(','), regions: Object.keys(regions).join(','),
+    text: (jrnQuietText_(action, p, result) + (p.withRasika && /^(sell|sellBundle|donate)$/.test(action) ? ', cash already with Rasika' : '')).slice(0, 900), locs: Object.keys(locs).join(','), regions: Object.keys(regions).join(','),
     moves: '', undo: JSON.stringify({ type: 'jrn' }), undoneAt: '', undoneBy: '', parts: '', undoneParts: '',
     jrn: jrn, quiet: '1', redo: '', whoKey: _undoKey });
 }
