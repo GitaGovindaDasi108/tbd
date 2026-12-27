@@ -181,6 +181,11 @@ Notes on the table:
   your cash" button in it. Inventory roles, who never sell, do not have it.
 - **Set a count outright** is Universal only. A **closing count that does not
   match** is not written over the records: it is flagged (see 5.4).
+- **Cash Tracker by person** (b619, Gita, 27 Dec 2026, practice first): "Person in charge of cash reconciliation
+  needs cash tracker. Leads need access to cash tracker. Finance needs access to cash tracker." The person named for
+  the cash at a place (Reconcile) has it for the places whose cash they count, whatever their role, and can transfer
+  what they hold from there. The leads who can move cash today, and Finance, can transfer too. A Finance Assistant
+  looks only.
 - **Deliver cash** is only between a Seller and their Event Lead, two taps (the
   Seller hands over, the Event Lead confirms). Everything beyond that is the
   Cash Tracker.
