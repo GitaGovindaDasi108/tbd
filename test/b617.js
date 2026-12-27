@@ -8,7 +8,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   const sql = (s, ...p) => { const st = db.prepare(s); return /^\s*select/i.test(s) ? st.all(...p) : (st.run(...p), []); };
   const { makeServer } = await import(path.join(ROOT, 'server', 'src', 'core.js'));
   const srv = makeServer({ exec: sql, timeZone: 'UTC', fetchImpl: async () => { throw new Error('offline'); }, googleClientId: 'c', adminEmails: 'owner@example.com', practice: true });
-  for (const w of ['owner', 'sel', 'rs']) sql('INSERT INTO session (token, email, exp, made) VALUES (?, ?, ?, ?)', w, w + '@example.com', Date.now() + 864e5, Date.now());
+  for (const w of ['owner', 'sel', 'rs', 'as', 'fin', 'll']) sql('INSERT INTO session (token, email, exp, made) VALUES (?, ?, ?, ?)', w, w + '@example.com', Date.now() + 864e5, Date.now());
   const J = async (w, p) => JSON.parse(await srv.request({ postData: { contents: JSON.stringify(Object.assign({}, p, { s: w })) } }));
   const t = [], ck = (n, ok) => t.push([n, !!ok]);
   const st0 = (await J('owner', { action: 'getState' })).state, SA = st0.activeSeason;
@@ -18,11 +18,18 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   await O({ action: 'createEvent', eventId: 'ev_n', name: 'Noida', regionId: 'rg_d' });
   await O({ action: 'peopleAdd', email: 'sel@example.com', name: 'Sel', role: 'S', placeId: 'ev_n' });
   await O({ action: 'peopleAdd', email: 'rs@example.com', name: 'RegSel', role: 'RS', placeId: 'rg_d' });
+  await O({ action: 'peopleAdd', email: 'as@example.com', name: 'AllSales', role: 'AS', placeId: '' });
+  await O({ action: 'peopleAdd', email: 'fin@example.com', name: 'Fin', role: 'F', placeId: '' });
+  await O({ action: 'peopleAdd', email: 'll@example.com', name: 'Logi', role: 'LL', placeId: '' });
   const names = async part => ((await A('owner', Object.assign({ action: 'reconPeople', location: 'ev_n' }, part ? { part } : {}))).result || []).map(x => x.email);
   const lead = await names(''), cash = await names('cash');
   ck('the person in charge is still picked from the leads (' + lead.join(',') + ')', lead.indexOf('sel@example.com') < 0);
   ck('Cash can be anyone here: the event Seller and the Regional Seller (' + cash.join(',') + ')', cash.indexOf('sel@example.com') >= 0 && cash.indexOf('rs@example.com') >= 0);
-  let r = await A('owner', { action: 'reconOwner', location: 'ev_n', part: 'cash', email: 'sel@example.com', name: 'Sel' });
+  ck('b618: …and All Sales', cash.indexOf('as@example.com') >= 0);
+  ck('b618: …not Finance (Finance portal only) or Logistics (never money)', cash.indexOf('fin@example.com') < 0 && cash.indexOf('ll@example.com') < 0);
+  let r = await A('owner', { action: 'reconOwner', location: 'ev_n', part: 'digital', email: 'as@example.com', name: 'AllSales' });
+  ck('b618: All Sales is made the Digital person (' + (r.error || 'ok') + ')', r.ok);
+  r = await A('owner', { action: 'reconOwner', location: 'ev_n', part: 'cash', email: 'sel@example.com', name: 'Sel' });
   ck('a Seller is made the Cash person (' + (r.error || 'ok') + ')', r.ok);
   r = await A('owner', { action: 'reconOwner', location: 'ev_n', email: 'sel@example.com', name: 'Sel' });
   ck('…but not the person in charge', !r.ok);

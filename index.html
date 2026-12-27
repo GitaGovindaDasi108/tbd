@@ -3751,7 +3751,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b617</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b618</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -18692,10 +18692,11 @@ const RC_HOLD_ON = PRACTICE_NEW;
    (if they count books) and the money nobody is named for. The person in charge (who passes it) does everything. */
 const RC_SPLIT_ON = PRACTICE_NEW;
 function rcMyParts(loc){   // null = every part, as before
-  if(!RC_SPLIT_ON || !STATE || rcMayPass(loc)) return null;
+  if(!RC_SPLIT_ON || !STATE || reconIsOwner(loc)) return null;
   const me = String((ME && ME.email) || '').toLowerCase(), is = part => { const o = reconOwner(loc, part); return !!(o && String(o.email||'').toLowerCase()===me); };
   const named = ['cash', 'digital'].filter(is);
-  if(named.length) return new Set(named);
+  if(named.length) return new Set(named);   // b618: named for a part, they see that part, whatever their level (All Sales too)
+  if(rcMayPass(loc)) return null;
   const P = new Set(); if(reconSeesBooks(loc)) P.add('books');
   if(reconSeesMoney()){ if(!reconOwner(loc, 'cash')) P.add('cash'); if(!reconOwner(loc, 'digital')) P.add('digital'); }
   return P;
