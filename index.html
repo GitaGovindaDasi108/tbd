@@ -404,6 +404,8 @@ tr.cbr-sub td{color:var(--muted)}
 .cl-checks{display:flex;flex-direction:column;gap:7px;margin:4px 0 8px}
 .cl-check{display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.45;cursor:pointer}
 .cl-check input{margin-top:2px;flex:none}
+/* b624 (Gita, 27 Dec: "Fix those two things"): Change we owe on one line on a phone, as on a computer; it stuck out at 320. */
+@media (max-width:600px){ .chgrow{display:flex;gap:8px;align-items:center} .chgrow input{flex:1 1 auto;min-width:0;width:auto} .chgrow select{flex:0 0 auto;width:auto} }
 .cl-checkleft{font-size:12px;font-weight:700;color:var(--clay);margin-bottom:6px}
 .cl-checkleft.ok{color:var(--green)}
 .cl-sum{margin:10px 0 4px;font-size:12.5px;color:var(--muted)}
@@ -3772,7 +3774,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b620</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b624</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -4763,7 +4765,7 @@ function fromUSD(usd,cur){
   usd=Number(usd)||0; if(!usd) return 0;
   cur=String(cur||'').toUpperCase();
   if(cur==='USD') return usd;
-  const r=STATE.rates||{};
+  const r=(STATE||{}).rates||{};
   const per=(r.perUsd&&Number(r.perUsd[cur])) ||
             (cur==='PLN'?Number(r.plnPerUsd):cur==='EUR'?Number(r.eurPerUsd):0);
   return per>0 ? usd*per : 0;
@@ -4870,7 +4872,7 @@ function toUSD(amt,cur){
   amt=Number(amt)||0; if(!amt) return 0;
   cur=String(cur||'').toUpperCase();
   if(cur==='USD') return amt;
-  const r=STATE.rates||{};
+  const r=(STATE||{}).rates||{};
   const per=(r.perUsd&&Number(r.perUsd[cur])) ||
             (cur==='PLN'?Number(r.plnPerUsd):cur==='EUR'?Number(r.eurPerUsd):0);
   return per>0 ? amt/per : 0;
@@ -6241,7 +6243,8 @@ function showNoAccess(me){
     </div>`;
   document.body.appendChild(box);
   // Finance people have Finance as their app meanwhile (b239): they start there.
-  if(FIN_ON && financeMe(me) && !FINP.on){ const fh = finParseHash(); setTimeout(()=>finGo(fh ? fh.sec : 'overview', fh ? fh.scope : '', {fromHistory:!!fh}), 0); }
+  if(FIN_ON && financeMe(me) && !FINP.on){ const fh = finParseHash(); // b624: their page shows once Finance is drawn; it stayed blank for the full 4-second safety.
+    setTimeout(()=>Promise.resolve(finGo(fh ? fh.sec : 'overview', fh ? fh.scope : '', {fromHistory:!!fh})).catch(()=>{}).finally(()=>document.documentElement.classList.remove('app-boot')), 0); }
   $('#naOut').addEventListener('click', async ()=>{ try{ await post({action:'signOut'}); }catch(e){} SESSION.clear(); ACTING.set(''); location.reload(); });
 }
 
@@ -11648,7 +11651,7 @@ function snFabPlace(){
 
 // A small footnote showing which USD conversion rates are in effect.
 function rateNote(){
-  const r=STATE.rates||{};
+  const r=(STATE||{}).rates||{};
   const pln=r.plnPerUsd?Number(r.plnPerUsd).toFixed(2):'—';
   const eur=r.eurPerUsd?Number(r.eurPerUsd).toFixed(2):'—';
   if(r.frozen) return `Rates fixed when the season closed · $1 = ${pln} zł / ${eur} €`;
@@ -16407,7 +16410,7 @@ function saleModal(opts){
         </div>
       </div>
       <div class="field" id="chgField"><label>CHANGE <b>WE</b> OWE <span class="muted-note">(optional)</span></label>
-        <div class="mixrow">
+        <div class="mixrow chgrow">
           <input id="chgamt" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0">
           <select id="chgcur">${curOptions()}</select>
         </div></div>
@@ -16868,7 +16871,7 @@ function bundleModal(edit){
         </div>
       </div>
       <div class="field" id="chgField"><label>CHANGE <b>WE</b> OWE <span class="muted-note">(optional)</span></label>
-        <div class="mixrow">
+        <div class="mixrow chgrow">
           <input id="chgamt" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0">
           <select id="chgcur">${curOptions()}</select>
         </div></div>
@@ -27774,7 +27777,7 @@ function donationModal(edit){
         <div class="field"><label>Phone (optional)</label><input id="cphone" type="tel" autocomplete="off" placeholder="+48 123 456 789 (include the +)"></div>
       </div>
       ${edit && Number(edit.changeamt)>0 ? `<div class="field"><label>CHANGE <b>WE</b> OWE <span class="muted-note">(optional)</span></label>
-        <div class="mixrow">
+        <div class="mixrow chgrow">
           <input id="chgamt" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0">
           <select id="chgcur">${curOptions()}</select>
         </div></div>` : ''}<!-- b410 (Gita): "Donation button does not need a change owed field"; an older donation that has some keeps it, so it can be cleared. -->
@@ -41547,7 +41550,7 @@ document.addEventListener('click',e=>{
   /* b589: the copy kept on the device is drawn underneath, but the page shows once the server has answered, so last
      visit's figures never show and then change. With no internet the copy shows when the server fails to answer (or
      after the 4-second safety). */
-  pull().catch(err=>{ setStatus('bad','Offline — '+err.message.slice(0,40)); if(!BASE) toast(err.message,true); }).finally(shown);
+  pull().catch(err=>{ setStatus('bad','Offline — '+err.message.slice(0,40)); if(!BASE && !/none of your roles can be used/.test(err.message)) toast(err.message,true); }).finally(shown);   // b624: that one has a page of its own (showNoAccess), and Finance opens
 
   /* The regular check. While the live line is open (Phase 4) it is only a
      once-a-minute safety net; changes arrive the moment they are saved. */
