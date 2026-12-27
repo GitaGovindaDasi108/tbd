@@ -433,6 +433,14 @@ tr.cbr-sub td{color:var(--muted)}
 .upi-a{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:6px;align-items:baseline;cursor:pointer}
 .upi-a.off b{color:var(--muted);text-decoration:line-through}
 .upi-line{color:var(--muted);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.upi-tx{grid-column:3;color:#1F6B43;font-size:11.5px;overflow-wrap:anywhere;margin-top:-1px}
+.upi-tx.miss{color:#8A3B12}
+.upi-n{font-style:normal;display:inline-block;min-width:15px;padding:0 3px;border-radius:4px;background:var(--line);color:var(--ink);font-size:10.5px;text-align:center}
+.upi-sales{margin-top:5px}.upi-sales summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--muted)}
+.upi-sale{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px;align-items:baseline;font-size:12px;padding:2px 0;border-top:1px dashed var(--line)}
+.upi-sale span{overflow-wrap:anywhere;color:var(--muted)}.upi-sale em{font-style:normal;font-size:11px;color:#1F6B43;white-space:nowrap}
+.upi-sale.miss em{color:#8A3B12}
+.rc-mine{font-size:13px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;margin:8px 0;background:#fff;display:flex;flex-direction:column;gap:4px;align-items:flex-start}
 .upi-foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;align-items:center;margin-top:6px}
 .upi-addh{display:flex;gap:4px;align-items:center}
 .upi-addh input{width:100px;border:1px solid var(--line-d);border-radius:6px;padding:4px 6px;font-size:12.5px}
@@ -3783,7 +3791,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b628</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b629</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -7282,7 +7290,7 @@ const NOTE_KINDS = {
   pocity:['📍','Unmatched cities'],                                       // b574 (the owner only)
   permnew:['🔐','Permissions to set'],                                                  // b475
   autoclosed:['🔒','Closed by itself'],                                                // b499 (practice)
-  rchold:['🧮','Reconciliations to review'], rcback:['↩️','Reconciliations sent back']    // b612 (practice)
+  rchold:['🧮','Reconciliations to review'], rcback:['↩️','Reconciliations sent back'], rcflag:['🚩','Flagged reconciliations']    // b612 (practice)
 };
 const noteOn = () => NOTE_ON && !SHARE_KEY && !REIMB_KEY && signedInHere() && !!ME;
 const noteSeenKey = () => 'tbs_note_seen_' + ((ME && ME.email) || '') + (VIEW_AS.get() ? '_va' : '');
@@ -14754,10 +14762,14 @@ function cashTaken(list){
 function sumAmounts(list){ const m={}; list.forEach(h=>Object.keys(h.amounts||{}).forEach(c=>{ m[c]=(m[c]||0)+Number(h.amounts[c]); })); return m; }
 function minusAmounts(a, b){ const m={}; new Set(Object.keys(a).concat(Object.keys(b))).forEach(c=>{ const v=Math.round(((a[c]||0)-(b[c]||0))*100)/100; if(Math.abs(v)>0.004) m[c]=v; }); return m; }
 const moneyLine = m => Object.keys(m).filter(c=>m[c]).sort().map(c=>cashFmt(m[c],c)).join(' · ');
+/* b628 (live note: "Cash needs to be able to be transferred between people in the cash tracker"): a Cash Tracker transfer
+   to a person is a handover marked 'pass' (cash already counted). It moves who holds it in the Cash Tracker only, never a
+   seller's cash, My cash, or what Reconcile counts. */
+const handsCash = () => (STATE.handovers||[]).filter(h=>h && h.flag!=='pass');
 function handoversHere(){
   const locs = new Set(scopedSales().map(x=>x.location).concat(CUR_LOC ? [CUR_LOC] : []));
   if(CUR_LEVEL==='region') locsInRegion(CUR_REGION).forEach(l=>locs.add(l));
-  return (STATE.handovers||[]).filter(h=>CUR_LEVEL==='season' || locs.has(h.location));
+  return handsCash().filter(h=>CUR_LEVEL==='season' || locs.has(h.location));
 }
 /* ---- Who holds a place's cash, in step with Track Cash (b229) ----
    Track Cash follows the box: what was collected at a place, less what was
@@ -14777,7 +14789,7 @@ const sellerKey = x => x.soldById || ('n:' + (x.soldBy || ''));
 const handKey = h => h.fromId || ('n:' + (h.fromName || ''));
 function cashPeopleAt(loc){
   const sales = (STATE.sales||[]).filter(x=>x && x.location===loc);
-  const hs = (STATE.handovers||[]).filter(h=>h.location===loc && (h.status==='received' || h.status==='waiting'));
+  const hs = handsCash().filter(h=>h.location===loc && (h.status==='received' || h.status==='waiting'));
   const people = {};
   const who = (k, name) => people[k] || (people[k] = {key:k, name:'', list:[], taken:{}, received:{}, waiting:{},
     movedOn:{}, withThem:{}, mine:false});
@@ -14837,8 +14849,8 @@ function myCash(){
   /* b581: a whole season, or every season at Global Level (whose cash moves come beside its sales): wherever I sold. */
   if(CUR_LEVEL==='season'){
     const keep = STATE; if(STATE.allCash) STATE = Object.assign({}, STATE, STATE.allCash);
-    try{ return myCashAt([...new Set((STATE.sales||[]).filter(isMine).map(x=>x.location).concat((STATE.handovers||[]).filter(handoverIsMine).map(h=>h.location)))],
-      (STATE.handovers||[])); } finally{ STATE = keep; }
+    try{ return myCashAt([...new Set((STATE.sales||[]).filter(isMine).map(x=>x.location).concat(handsCash().filter(handoverIsMine).map(h=>h.location)))],
+      handsCash()); } finally{ STATE = keep; }
   }
   return myCashAt(cashPlacesHere(), handoversHere());
 }
@@ -14860,7 +14872,7 @@ function myPossession(loc){
   const add = (c, v) => { if(v > 0.004) out[c] = Math.round(((out[c]||0) + v)*100)/100; };
   Object.values(P.people).filter(p=>p.mine).forEach(p=>Object.keys(p.withThem).forEach(c=>add(c, p.withThem[c])));
   if(me){
-    const hs = (STATE.handovers||[]).filter(h=>h.location===loc && h.status==='received');
+    const hs = handsCash().filter(h=>h.location===loc && h.status==='received');
     Object.keys(P.lead.holds).forEach(c=>{
       const all = hs.reduce((t,h)=>t+(Number((h.amounts||{})[c])||0),0), mine = hs.filter(h=>String(h.toId||'').toLowerCase()===me).reduce((t,h)=>t+(Number((h.amounts||{})[c])||0),0);
       if(all > 0) add(c, P.lead.holds[c] * mine / all);
@@ -17855,7 +17867,7 @@ function reconOwner(loc, part){
   const rl = reconRegionLoc(loc), ro = rl ? reconOwnOf(rl, part) : null;
   return ro ? Object.assign({fromRegion:true}, ro) : null;
 }
-function reconHands(loc){ return (STATE.handovers||[]).filter(h=>h && h.location===loc && h.status!=='declined'); }
+function reconHands(loc){ return handsCash().filter(h=>h.location===loc && h.status!=='declined'); }
 function reconHandFlags(loc){ return reconHands(loc).filter(h=>h.flag==='mismatch'); }
 function reconHandTotal(loc){ return sumAmounts(reconHands(loc)); }
 function mayLeadRecon(loc){
@@ -17871,7 +17883,8 @@ function reconHandFill(loc, m){
 }
 function reconHandHTML(loc){
   const hs = reconHands(loc).slice().sort((a,b)=>(a.flag==='mismatch'?0:1)-(b.flag==='mismatch'?0:1) || new Date(b.ts)-new Date(a.ts));
-  const lead = mayLeadRecon(loc), own = lead && loc===CUR_LOC;
+  const lead = mayLeadRecon(loc), own = (lead || (RC_ONE_ON && rcDoes(loc, 'cash') && !!reconOwner(loc, 'cash') && rcPartMineCash(loc))) && loc===CUR_LOC;
+  const mineNow = own && RC_ONE_ON ? reconMine(loc) : {}, hasMine = Object.values(mineNow).some(v=>v > 0.004);
   const row = h => {
     const self = h.fromId && h.fromId===h.toId;
     const off = h.expected ? minusAmounts(h.amounts||{}, h.expected) : {};
@@ -17892,8 +17905,18 @@ function reconHandHTML(loc){
         ${[...new Set(Object.keys((reconMine(loc))).concat(curCurrencies().slice(0,1)))].map(c=>`<div class="rc-row"><div class="rc-m">Cash <span class="rc-cur">${esc(c)}</span></div>
           <input class="cl-in rc-ownin" type="number" step="any" min="0" inputmode="decimal" data-c="${esc(c)}"></div>`).join('')}
         <button class="btn btn-sm btn-primary" id="rcOwnSave">Add my cash</button></div>
-      <button class="btn btn-sm btn-ghost" id="rcOwnOpen">＋ Add cash I collected myself</button>` : ''}`;
+      ${hasMine ? `<div class="rc-mine"><div class="rc-gt"><b>Your cash here</b> <span class="rc-nums">${esc(moneyLine(mineNow))}</span></div>
+        <div class="hint">The cash from your own sales here that the records say you still hold. Cash handed to you is listed above.</div>
+        <button class="btn btn-sm btn-primary" id="rcMineOk">✓ Confirm my cash</button></div>` : ''}
+      <button class="btn btn-sm btn-ghost" id="rcOwnOpen">＋ ${hasMine ? 'A different amount? Type what you have' : 'Add cash I collected myself'}</button>` : ''}`;
 }
+/* b629: where a flag goes (practice): the To Do of the person in charge of reconciling, else the leads. */
+function rcFlagTo(loc){
+  if(!RC_ONE_ON) return '';
+  const o = reconOwner(loc), me = String((ME && ME.email) || '').toLowerCase();
+  return o && String(o.email||'').toLowerCase()!==me ? ' It goes on the To Do of ' + esc(o.name) + '.' : o ? '' : ' It goes on the leads\u2019 To Do.';
+}
+const rcPartMineCash = loc => { const o = reconOwner(loc, 'cash'); return !!(o && ME && String(o.email||'').toLowerCase()===String(ME.email||'').toLowerCase()); };
 /* The cash the records say I still hold at this place (to check my own entry against). */
 function reconMine(loc){
   const out = {};
@@ -18255,8 +18278,8 @@ async function upiAddShots(loc, t, c, files, done){
    (a bundle or a split payment counts once, for its part in this method).
    Whatever is left on either side is flagged, amount by amount. Worked out on
    the phone: nothing is saved. */
-function upiAppTx(loc, t, c){
-  const by = {};
+function upiAppTx(loc, t, c, full){
+  const by = {}, info = {};
   (STATE.sales||[]).forEach(s=>{
     if(!s || s.location!==loc || pendingFlag(s)) return;
     const ts = rcTypesOf(loc, t, c);   // b590: a joined line matches every type in it
@@ -18264,9 +18287,23 @@ function upiAppTx(loc, t, c){
     if(!(amt > 0)) return;
     const k = s.bundle ? 'B'+s.bundle : 'S'+s.saleId;
     by[k] = (by[k] || 0) + amt;
+    if(!info[k]) info[k] = {k, who:s.soldBy || '', ts:s.ts, n:0, what:s.bookId ? ((bookById(s.bookId)||{}).name || '') : (String(s.type)==='DONATION' ? 'Donation' : '')};
+    if(s.bookId) info[k].n++;
   });
+  if(full) return Object.keys(by).map(k=>Object.assign(info[k], {amt:Math.round(by[k]*100)/100})).sort((a, b)=>reconT(a.ts) - reconT(b.ts));
   return Object.values(by).map(a=>Math.round(a*100)/100);
 }
+/* b629 (Gita, live Build Note 27 Dec 3:17 PM IST: "We need a way to know which transactions are connected to which
+   screenshots in the reconciliation function."): each payment read from a screenshot is paired with one sale of the same
+   amount (oldest first), so each line says which sale it is, and each sale which screenshot it was found in. */
+const UPI_PAIR_ON = true;
+function upiPairs(loc, t, c, st){
+  const app = upiAppTx(loc, t, c, true), byAmt = {}, shot = {}, sale = new Map(), key = a => (Math.round(a*100)/100).toFixed(2);
+  app.forEach(x=>{ (byAmt[key(x.amt)] = byAmt[key(x.amt)] || []).push(x); });
+  st.amts.forEach((a, i)=>{ if(!a.on || a.sign==='-') return; const q = byAmt[key(a.amt)]; const x = q && q.shift(); if(x){ shot[i] = x; sale.set(x.k, a.shot || 0); } });
+  return { shot, app, sale };
+}
+const upiTxLabel = x => [x.who, x.what && x.n > 1 ? x.what + ' +' + (x.n - 1) : x.what, fmtWhen(x.ts)].filter(Boolean).join(' · ');
 function upiWinnow(loc, t, c, st){
   const app = upiAppTx(loc, t, c), shots = st.amts.filter(a=>a.on && a.sign!=='-').map(a=>Math.round(a.amt*100)/100);
   if(!shots.length) return null;
@@ -18282,18 +18319,23 @@ function upiWinnowHTML(loc, t, c, st){
     return `<div class="upi-flag">⚠ <b>${m}:</b> ${x.app} in the app, ${x.shot} in the screenshots ·
       ${x.shot < x.app ? `${d} fewer in the screenshots` : `${d} missing in the app`}</div>`; });
   return `<div class="upi-check">${flags.length ? flags.join('') : `<div class="upi-ok">✓ Every ${esc(t===RC_GK ? rcTypesOf(loc, t, c).join(' + ') : t)} payment in the app matches one in the screenshots.</div>`}
-    <div class="upi-sub">${r.matched} payment${r.matched===1?'':'s'} matched amount for amount</div></div>`;
+    <div class="upi-sub">${r.matched} payment${r.matched===1?'':'s'} matched amount for amount</div>${UPI_PAIR_ON ? (()=>{
+      const P = upiPairs(loc, t, c, st), miss = P.app.filter(x=>!P.sale.has(x.k));
+      return `<details class="upi-sales"><summary>Sales in the app (${P.app.length})</summary>${P.app.map(x=>`<div class="upi-sale${P.sale.has(x.k) ? '' : ' miss'}">
+        <b>${esc(reconMoney(x.amt, c))}</b><span>${esc(upiTxLabel(x))}</span><em>${P.sale.has(x.k) ? (P.sale.get(x.k) ? 'screenshot ' + P.sale.get(x.k) : 'added by hand') : 'not in the screenshots'}</em></div>`).join('')}</details>`
+        + (miss.length && miss.length <= 6 ? `<div class="upi-sub">Not in the screenshots: ${miss.map(x=>esc(reconMoney(x.amt, c) + ' (' + upiTxLabel(x) + ')')).join(', ')}</div>` : ''); })() : ''}</div>`;
 }
 function upiBoxHTML(loc, t, c){
   const st = RECON_SHOTS[upiKey(loc, t, c)]; if(!st) return '';
-  const k = esc(upiKey(loc, t, c));
+  const k = esc(upiKey(loc, t, c)), P = UPI_PAIR_ON && !st.busy ? upiPairs(loc, t, c, st) : null;
   return `<div class="upi-box" data-upi="${k}">
     <div class="upi-head">📷 ${st.files.length} screenshot${st.files.length===1?'':'s'}${st.busy ? ' · <span class="upi-busy">reading…</span>' : ''}
       ${st.files.map((f,i)=>fileDelChip(f.id, `data-upidel="${i}"`)).join('')}</div>
     ${st.amts.length ? `<div class="upi-list">${st.amts.map((a,i)=>`<label class="upi-a${a.on?'':' off'}">
         <input type="checkbox" data-upia="${i}" ${a.on?'checked':''}>
         <b>${a.sign==='-'?'−':''}${esc(reconMoney(a.amt, c))}</b>
-        <span class="upi-line">${esc(a.line.length > 60 ? a.line.slice(0,58)+'…' : a.line)}${a.dup ? ' · also in screenshot '+a.dup : ''}</span></label>`).join('')}</div>` : ''}
+        <span class="upi-line">${a.shot ? `<i class="upi-n">${a.shot}</i> ` : ''}${esc(a.line.length > 60 ? a.line.slice(0,58)+'…' : a.line)}${a.dup ? ' · also in screenshot '+a.dup : ''}</span>${
+          P && a.on && a.sign!=='-' ? `<span class="upi-tx${P.shot[i] ? '' : ' miss'}">${P.shot[i] ? '↔ ' + esc(upiTxLabel(P.shot[i])) : 'No sale in the app with this amount'}</span>` : ''}</label>`).join('')}</div>` : ''}
     ${st.busy ? '' : upiWinnowHTML(loc, t, c, st)}
     <div class="upi-foot"><span>Ticked total: <b>${esc(reconMoney(upiTotal(st), c))}</b></span>
       <span class="upi-addh"><input type="text" placeholder="Name" data-upiname><input type="number" step="any" inputmode="decimal" placeholder="Amount" data-upinew><button class="btn btn-xs btn-ghost" data-upiadd>＋ Add</button></span></div>
@@ -18401,7 +18443,7 @@ function reconFlagShow(on){
   fb.dataset.on = on ? '1' : ''; fb.textContent = on ? 'Remove flag' : '🚩 Flag';
   fb.className = 'btn btn-sm ' + (on ? 'btn-ghost' : 'btn-primary');
   const box = fb.closest('.rc-flag'); if(box) box.classList.toggle('on', !!on);
-  const tx = $('#rcFlagTxt'); if(tx) tx.innerHTML = on ? '🚩 <b>Flagged</b> (saved when you finish)' : 'Something here can\u2019t be resolved? Flag it.';
+  const tx = $('#rcFlagTxt'); if(tx) tx.innerHTML = on ? '🚩 <b>Flagged</b> (saved when you finish)' + rcFlagTo(RD ? RD.loc : CUR_LOC) : 'Something here can\u2019t be resolved? Flag it.' + rcFlagTo(RD ? RD.loc : CUR_LOC);
 }
 function reconGoStep(n){
   const box = document.querySelector('#modal .rc-steps'); if(!box) return;
@@ -19016,6 +19058,17 @@ function rcHoldEdited(r, ed){
    digital payments of a place has Save and Exit on every page of Reconcile. What was typed is kept for them (server
    rcDraft); Reconcile opens it again on the page it was left. Nothing moves or is submitted until Submit. */
 const RC_DRAFT_ON = PRACTICE_NEW;
+/* b629 (Gita, practice Build Note 27 Dec 3:01 PM IST: "Cash reconciliation flow should just be one page. Digital payments
+   flow just one page as well. Put in and submit. Also the "Flag it" button needs to be connected to something. In the cash
+   reconciliation, there should be a place where the collector's cash is also there ... a "confirm my cash" button"):
+   practice. Someone whose part is only the money (Cash, Digital payments, or both, never the books) gets one page with its
+   own Submit; a flag goes onto the To Do of the person in charge (server RCFLAG_ON_); the cash page shows the collector's
+   own cash with ✓ Confirm my cash. */
+const RC_ONE_ON = PRACTICE_NEW;
+function rcOnePage(loc){
+  if(!RC_ONE_ON) return false;
+  const P = rcMyParts(loc); return !!P && !P.has('books') && (P.has('cash') || P.has('digital'));
+}
 function rcDraftFits(loc){
   return RC_DRAFT_ON && !!ME && !!STATE && loc===CUR_LOC && mayCloseCount() && reconSeesBooks(loc) && reconSeesMoney() && ['books', 'cash', 'digital'].every(p=>rcDoes(loc, p));
 }
@@ -19104,12 +19157,13 @@ function reconModal(loc, mode){
      reconciliation, they can see both." */
   const regionWide = false;
   const seesBooks = reconSeesBooks(loc) && !rcf && rcDoes(loc, 'books');
-  const stepNames = rcf ? ['Money', 'Confirm'] : (seesBooks ? ['Books'] : []).concat(seesMoney ? ['Money'] : [], [reconNotesMine() ? 'Notes and finish' : 'Finish']);
+  const one = seesMoney && !seesBooks && (!rcf || RCX.empty) && rcOnePage(loc);   // b629: one page, put in and submit
+  const stepNames = one ? ['Money'] : rcf ? ['Money', 'Confirm'] : (seesBooks ? ['Books'] : []).concat(seesMoney ? ['Money'] : [], [reconNotesMine() ? 'Notes and finish' : 'Finish']);
   openModal(`
     ${mHead('Reconcile ' + here)}
     <div class="m-body">
       ${rcDraftHint(loc)}
-      <div class="rc-dots">${stepNames.map((l,i)=>`<span class="rc-dot${i===0?' on':''}">${i+(rcf && !RCX.empty ? 3 : 1)}. ${l}</span>`).join('')}</div>
+      <div class="rc-dots"${one ? ' hidden style="display:none"' : ''}>${stepNames.map((l,i)=>`<span class="rc-dot${i===0?' on':''}">${i+(rcf && !RCX.empty ? 3 : 1)}. ${l}</span>`).join('')}</div>
       ${PAGE_OF_ON ? '<div class="pg-of" id="rcPgOf"></div>' : ''}
       <div class="rc-steps" data-step="0"${rcf && !RCX.empty ? ' data-rcf="1"' : ''}${rcf && RCX.empty ? ' data-rce="1"' : ''}><div class="rc-step" data-s="books"${seesBooks ? '' : ' hidden data-off="1"'}>
       <div class="cash-sub">Books</div>
@@ -19158,7 +19212,7 @@ function reconModal(loc, mode){
         // b566 (Gita, 23 Dec 3:45 PM IST: "Inventory manager - shouldn't have the flag option. in reconciliation"): they see a flag, never set or remove one.
         if(reconBooksOnly()) return f ? `<div class="rc-flag on"><span class="hint">🚩 <b>Flagged</b>${f.answeredBy?' by '+esc(f.answeredBy):''}</span></div>` : '';
         return `<div class="rc-flag${f?' on':''}">
-        <span class="hint" id="rcFlagTxt">${f ? `🚩 <b>Flagged</b>${f.answeredBy?' by '+esc(f.answeredBy):''}` : 'Something here can\u2019t be resolved? Flag it.'}</span>
+        <span class="hint" id="rcFlagTxt">${f ? `🚩 <b>Flagged</b>${f.answeredBy?' by '+esc(f.answeredBy):''}` : 'Something here can\u2019t be resolved? Flag it.' + rcFlagTo(loc)}</span>
         <button class="btn btn-sm ${f?'btn-ghost':'btn-primary'}" id="rcFlag" data-on="${f?'1':''}">${f ? 'Remove flag' : '🚩 Flag'}</button></div>`; })()}
       ${rcf && RCX.empty ? `<div class="sx-h">Check and Confirm</div>
           <div class="fr-sec"><div class="fr-h"><span>Books</span></div><div class="fr-li">No books are recorded at ${esc(here)}, so there are none to count or send.</div></div>
@@ -19185,6 +19239,10 @@ function reconModal(loc, mode){
       <button class="btn btn-ghost" id="rcBack" hidden>‹ Back</button>
       ${rcDraftBtn(loc, 'rcSaveExit')}
       <button class="btn btn-primary" id="rcNext">Next ›</button></div>`, true);
+  if(one){ const box = document.querySelector('#modal .rc-steps'), m = box && box.querySelector('.rc-step[data-s="money"]'), f = box && box.querySelector('.rc-step[data-s="finish"]');
+    if(m && f){ f.querySelectorAll('.sx-h, .fr-sec').forEach(e=>e.remove()); while(f.firstChild) m.appendChild(f.firstChild); f.dataset.off = '1'; f.hidden = true; }
+    const sv = $('#rcSave'); if(sv) sv.textContent = rcHoldFits(loc) ? 'Submit for Review' : 'Submit';
+    const hn = sv && sv.closest('.rc-finish') && sv.closest('.rc-finish').nextElementSibling; if(hn && hn.classList.contains('hint')) hn.textContent = 'Nothing is saved until you press ' + sv.textContent + '.'; }
   ccWire(loc);
   reconHandWire(loc);
   reconFinishWire(loc);
@@ -19341,7 +19399,10 @@ function reconHandWire(loc){
     if(i.value==='') { i.value = i.dataset.fill; i.dispatchEvent(new Event('input', {bubbles:true})); } }));
   const op = $('#rcOwnOpen');
   if(op) op.addEventListener('click', ()=>{ $('#rcOwn').hidden = false; op.hidden = true; const f = document.querySelector('#modal .rc-ownin'); if(f) f.focus(); });
-  const os = $('#rcOwnSave');
+  const os = $('#rcOwnSave'), mk = $('#rcMineOk');
+  // b629: one tap: the cash the records say I hold, as my own cash counted here.
+  if(mk) mk.addEventListener('click', ()=>{ const m = reconMine(loc);
+    document.querySelectorAll('#modal .rc-ownin').forEach(i=>{ i.value = m[i.dataset.c] > 0 ? m[i.dataset.c] : ''; }); if(os) os.click(); });
   if(os) os.addEventListener('click', ()=>{
     const amounts = {};
     document.querySelectorAll('#modal .rc-ownin').forEach(i=>{ const v = Math.round((Number(i.value)||0)*100)/100; if(v>0) amounts[i.dataset.c] = v; });
@@ -27332,6 +27393,7 @@ function changeModal(){
    A region's coordinator account (BANK_…) is what that person holds from its warehouse. See cashPass in Code.gs. */
 const CT_ON = true;   // b626: live (Gita, 27 Dec 2026, 9:41 AM IST: "all live")
 const CT_RASIKA = 'Rasika Siromani';
+const CTP_ON = true;   // b628/b629: Transfer to a person in the Cash Tracker (live, Gita's live Build Note 27 Dec 3:28 PM IST)
 const CT = {D:null, open:new Set(), busy:false};
 const ctMail = () => String((ME && ME.email) || '').toLowerCase();
 const ctR2 = v => Math.round((Number(v)||0)*100)/100;
@@ -27429,7 +27491,7 @@ function ctHolders(loc, bal, done){
   const me = ctMail(), by = {}, curs = Object.keys(bal); if(!curs.length) return [];
   const add = (key, name, mine, cur, amt, note) => { if(Math.abs(amt) < 0.005) return; const k = key + '|' + (note||'');
     const h = by[k] || (by[k] = {name:name || 'No name recorded', mine:!!mine, note:note||'', m:{}}); if(!h.mine && (mine || (!note && !/@/.test(key) && ctMyName(name)))) h.mine = true; ctAdd(h.m, cur, amt); };
-  const hands = (STATE.handovers||[]).filter(h=>h && h.location===loc && (h.status==='received' || h.status==='waiting'));
+  const hands = handsCash().filter(h=>h.location===loc && (h.status==='received' || h.status==='waiting'));
   const to = (h, c, amt) => h.status==='waiting' ? add('w:' + (h.fromId||h.fromName) + '>' + (h.toId||h.toName), (h.fromName||'A seller') + ' → ' + handToName(h), false, c, amt, 'waiting to be confirmed')
     : add(h.toId || 'n:' + handToName(h), handToName(h), h.toId && String(h.toId).toLowerCase()===me, c, amt);
   const P = curs.some(c=>!done[c]) ? cashPeopleAt(loc) : null, later = reconLater(loc);
@@ -27456,12 +27518,39 @@ function ctHolders(loc, bal, done){
   });
   return Object.values(by).filter(h=>ctHas(h.m)).sort((a, b)=>a.name.localeCompare(b.name));
 }
+/* b628: the counted cash of a place, person by person. It starts with the person who reconciles its cash (o); a Transfer to
+   a person hands it on (waiting until they confirm); what anyone moved on from the place comes out of their part (by name,
+   else o's). Returns [{o: person or null for o, amt, held, wait}], adding up to v. */
+function ctPassSplit(loc, o, c, gross, v){
+  const key = x => String((x && (x.email || x.name)) || '').toLowerCase(), H = {}, own = key(o);
+  const at = (k, pp) => H[k] || (H[k] = Object.assign({amt:0}, pp));
+  at(own, {o:null}).amt = gross;
+  const ev = [];
+  (STATE.handovers||[]).forEach(h=>{ if(h && h.flag==='pass' && h.location===loc && (h.status==='received' || h.status==='waiting') && Number((h.amounts||{})[c]))
+    ev.push({t:reconT(h.ts), h}); });
+  if(!ev.length) return [{o:null, amt:v}];
+  (STATE.cash||[]).forEach(m=>{ if(m && m.kind==='MOVE' && m.fromAcct===loc && m.cur===c && m.purpose!=='FLOAT' && m.purpose!=='FLOAT_BACK' && !rkIs(m))
+    ev.push({t:reconT(m.ts), m}); });
+  ev.sort((a, b)=>a.t - b.t).forEach(e=>{
+    if(e.h){ const f = H[String(e.h.fromId||'').toLowerCase()] || (String(e.h.fromName||'')===(o||{}).name ? H[own] : null); if(!f) return;
+      const n = ctR2(Math.min(f.amt, Number(e.h.amounts[c])||0)); if(n < 0.005) return; f.amt = ctR2(f.amt - n);
+      if(e.h.status==='waiting') at('w:' + e.h.id, {o:null, wait:e.h.toName || 'them'}).amt += n;
+      else at(String(e.h.toId||'').toLowerCase(), {o:{email:e.h.toId, name:e.h.toName}, held:true}).amt += n; }
+    else { const nm = String(e.m.by||''), k = Object.keys(H).find(k=>H[k].o && H[k].o.name===nm && H[k].amt > 0) || own, n = ctR2(Math.min(H[k].amt, Number(e.m.amt)||0));
+      H[k].amt = ctR2(H[k].amt - n); }
+  });
+  // Whatever the counts and moves leave differs from v (a later count, a fix): o's part takes it, then the others'.
+  let over = ctR2(Object.values(H).reduce((t, x)=>t + x.amt, 0) - v);
+  [own].concat(Object.keys(H).filter(k=>k!==own)).forEach(k=>{ if(over > 0.004){ const n = Math.min(over, H[k].amt); H[k].amt = ctR2(H[k].amt - n); over = ctR2(over - n); } });
+  if(over < -0.004) H[own].amt = ctR2(H[own].amt - over);
+  return Object.values(H).filter(x=>x.amt > 0.004);
+}
 /* Everything the window shows: {places:[{…, mine, others, list}], people:[{name, mine, src, total}]}. */
 function ctBuild(){
   const S = ctScope(), {L, moved} = ctLots(S), name = {}, people = [], byP = {}, me = ctMail();
   S.places.forEach(p=>{ name[p.loc] = p; });
   const person = (o, r) => { const bn = !o && r && String(r.bankName||'').trim(), k = o ? String(o.email||o.name).toLowerCase() : bn ? 'b:' + bn : '';
-    if(!byP[k]) people.push(byP[k] = {key:k, name:o ? o.name : bn || 'Person who reconciles the cash (not chosen yet)', none:!o && !bn, mine:!!(o && me && String(o.email||'').toLowerCase()===me), src:[]});
+    if(!byP[k]) people.push(byP[k] = {key:k, email:o ? String(o.email||'').toLowerCase() : '', name:o ? o.name : bn || 'Person who reconciles the cash (not chosen yet)', none:!o && !bn, mine:!!(o && me && String(o.email||'').toLowerCase()===me), src:[]});
     return byP[k]; };
   const label = o => o==='~change' ? 'Lent out as change' : name[o] ? name[o].name : o==='BANK' ? 'Adjustments' : cashAcctName(o);
   const balOf = a => { const m = {}; Object.keys(L[a]||{}).forEach(c=>L[a][c].forEach(v=>ctAdd(m, c, v))); return m; };
@@ -27471,7 +27560,11 @@ function ctBuild(){
     if(p.kind!=='hd' && (ctHas(bal) || ctHas(out))) done = ctCounted(p.loc, recs);
     const who = p.kind==='event' ? ctPerson(p.loc) : null;
     Object.keys(done).forEach(c=>{ const v = ctR2(Math.max(0, Math.min(bal[c]||0, done[c].amt - (out[c]||0)))); if(v < 0.005) return;
-      person(p.kind==='event' ? who : ctPerson(p.reg.whLoc), p.reg).src.push({acct:p.loc, reg:p.reg, from:p.loc, cur:c, amt:v}); ctAdd(bal, c, -v); });
+      const o = p.kind==='event' ? who : ctPerson(p.reg.whLoc);
+      // b628: passed on to someone by name (Transfer to a person), and what each of them sent on since.
+      ctPassSplit(p.loc, o, c, done[c].amt, v).forEach(x=>{ const q = x.o ? person(x.o, p.reg) : person(o, p.reg);
+        q.src.push({acct:p.loc, reg:p.reg, from:p.loc, cur:c, amt:x.amt, held:!!x.held, wait:x.wait||''}); });
+      ctAdd(bal, c, -v); });
     p.list = ctHolders(p.loc, bal, done);
     p.mine = ctSum([].concat(...p.list.filter(h=>h.mine).map(h=>Object.keys(h.m).map(c=>({cur:c, amt:h.m[c]})))));
     p.others = ctSum([].concat(...p.list.filter(h=>!h.mine).map(h=>Object.keys(h.m).map(c=>({cur:c, amt:h.m[c]})))));
@@ -27485,7 +27578,8 @@ function ctBuild(){
   const ra = {key:'~rasika', name:CT_RASIKA, rasika:true, mine:!!(ME && /^rasika\b/i.test(ME.name||'')), src:[]};
   Object.keys(L.BANK||{}).forEach(c=>L.BANK[c].forEach((v, k)=>ra.src.push({acct:'BANK', from:k, cur:c, amt:v})));
   real.concat(ra).forEach(p=>{ p.total = ctSum(p.src); const g = {};
-    p.src.forEach(x=>{ const l = label(x.from), k = name[x.from] ? x.from : l; (g[k] = g[k] || {name:l, sub:(name[x.from]||{}).sub||'', m:{}}); ctAdd(g[k].m, x.cur, x.amt); });
+    p.src.forEach(x=>{ const l = label(x.from) + (x.wait ? ' → ' + x.wait : ''), k = (name[x.from] ? x.from : l) + (x.wait ? '>' + x.wait : '');
+      (g[k] = g[k] || {name:l, sub:x.wait ? 'waiting to be confirmed' : (name[x.from]||{}).sub||'', m:{}}); ctAdd(g[k].m, x.cur, x.amt); });
     p.list = Object.values(g).filter(x=>ctHas(x.m)); });
   /* An event on view until it closes. One closed before its cash went to Rasika stays while it still has some, so it can't be lost sight of. */
   S.rows = S.places.filter(p=>ctHas(p.mine) || ctHas(p.others) || (p.kind!=='hd' && !p.closed && !(S.all && p.kind==='wh')));
@@ -27502,7 +27596,7 @@ function ctMay(acct, reg){
 }
 function ctDraw(){
   const B = ctWith(ctBuild), S = B.S;
-  B.people.forEach(p=>{ p.may = p.rasika ? [] : ctWith(()=>p.src.filter(x=>ctMay(x.acct, x.reg))); });
+  B.people.forEach(p=>{ p.may = p.rasika ? [] : ctWith(()=>p.src.filter(x=>!x.wait && ((x.held && p.mine) || ctMay(x.acct, x.reg)))); });
   const money = m => Object.keys(m).sort().map(c=>`<span class="cur-line">${esc(cashFmt(m[c], c))}</span>`).join('');
   const cell = (m, k) => !ctHas(m) ? '<td class="zero">—</td>' : !k ? `<td>${money(m)}</td>`
     : `<td><button type="button" class="ct-tot" data-ctopen="${esc(k)}" aria-expanded="${CT.open.has(k)}"><span>${money(m)}</span><span class="tw">${CT.open.has(k) ? '▾' : '▸'}</span></button></td>`;
@@ -27539,7 +27633,9 @@ function ctDraw(){
     M.querySelectorAll('[data-ctmore]').forEach(r=>{ if(r.dataset.ctmore===k) r.hidden = !on; }); }));
   M.querySelectorAll('[data-ctgo]').forEach(b=>b.addEventListener('click', ()=>{
     const k = b.dataset.ctgo, p = B.people.find(x=>'p:' + x.key===k), w = S.rows.find(x=>'l:' + x.loc===k);
-    if(p) ctGive({from:p.mine ? 'your cash' : p.name, name:p.mine ? 'You' : p.name, to:CT_RASIKA, src:p.may.map(x=>({acct:x.acct, to:'BANK', cur:x.cur, amt:x.amt}))});
+    if(p) ctGive({from:p.mine ? 'your cash' : p.name, name:p.mine ? 'You' : p.name, to:CT_RASIKA, src:p.may.map(x=>({acct:x.acct, to:'BANK', cur:x.cur, amt:x.amt})),
+      // b628: your own cash can go to another person too (theirs once they confirm), from an event's counted cash.
+      people:p.mine && CTP_ON ? B.people.filter(q=>!q.rasika && !q.mine && !q.none && q.email).map(q=>({email:q.email, name:q.name})) : []});
     else if(w){ const o = ctWith(()=>ctPerson(w.reg.whLoc)), m = ctSum([w.mine, w.others].flatMap(q=>Object.keys(q).map(c=>({cur:c, amt:q[c]}))));
       ctGive({from:w.name, name:w.name, to:o ? o.name : 'the person who reconciles the cash', src:Object.keys(m).map(c=>({acct:w.loc, to:regionBankId(w.reg.regionId), cur:c, amt:m[c]}))}); } }));
   M.querySelectorAll('[data-ctdel]').forEach(b=>b.addEventListener('click', async ()=>{
@@ -27558,25 +27654,44 @@ window.addEventListener('resize', ()=>{ if(CT_ON) ctFit(); });
 /* Transfer: all of it, or an amount typed in. What it came from goes oldest place first, so each event is cleared in turn. */
 function ctGive(g){
   const src = {}; g.src.forEach(x=>{ const k = x.acct + '|' + x.to + '|' + x.cur; (src[k] = src[k] || Object.assign({}, x, {amt:0})).amt = ctR2(src[k].amt + x.amt); });
-  const list = Object.values(src).filter(x=>x.amt > 0.004), have = ctSum(list), curs = Object.keys(have).sort();
+  const list0 = Object.values(src).filter(x=>x.amt > 0.004), ppl = (g.people||[]);
+  const evAcct = a => (STATE.events||[]).some(e=>e.eventId===a);
+  // b628: to a person, only an event's cash (a region's own account is what its Cash person holds, and goes on to Rasika).
+  const pick = ppl.length && list0.some(x=>evAcct(x.acct)) ? (g.pick || '') : '', toP = pick ? ppl.find(q=>q.email===pick) : null;
+  const list = toP ? list0.filter(x=>evAcct(x.acct)) : list0, have = ctSum(list), curs = Object.keys(have).sort();
+  const toName = toP ? toP.name : g.to;
   openModal(`${mHead('Transfer Cash')}
     <div class="m-body">
-      <div class="hint">From <b>${esc(g.from)}</b> to <b>${esc(g.to)}</b>.</div>
+      ${ppl.length && list0.some(x=>evAcct(x.acct)) ? `<div class="hint">From <b>${esc(g.from)}</b>.</div>
+      <div class="field"><label>To</label>${comboHTML('ctToC', toName, 'Search people')}</div>
+      ${toP ? `<div class="hint">${esc(toP.name)} taps to confirm they have it. Until then it shows as waiting.</div>` : ''}`
+      : `<div class="hint">From <b>${esc(g.from)}</b> to <b>${esc(g.to)}</b>.</div>`}
       ${curs.map(c=>`<div class="field"><label>${esc(c)} <span class="muted-note">${esc(cashFmt(have[c], c))} to transfer</span></label>
         <input class="ct-amt" data-cur="${esc(c)}" type="number" step="0.01" min="0" max="${have[c]}" data-maxmsg="No more than ${esc(cashFmt(have[c], c))}" inputmode="decimal" placeholder="0.00"></div>`).join('')}
-      <div class="field"><label>Note (optional)</label><input id="ctNote" type="text" autocomplete="off"></div>
+      <div class="field"${toP ? ' hidden' : ''}><label>Note (optional)</label><input id="ctNote" type="text" autocomplete="off"></div>
       <div class="err" id="modalErr"></div>
     </div>
     <div class="m-foot ct-foot"><button class="btn btn-ghost" id="ctBack">Cancel</button>
       <button class="btn btn-plum" id="ctAll">Transfer All</button><button class="btn btn-primary" id="ctSome">Transfer Amount</button></div>`);
   const err = m => { $('#modalErr').textContent = m; };
   $('#ctBack').addEventListener('click', ()=>ctDraw());
+  if(ppl.length && list0.some(x=>evAcct(x.acct))) comboBind('ctToC', [{v:'', l:CT_RASIKA}].concat(ppl.map(q=>({v:q.email, l:q.name}))), pick, v=>{ if(v!==pick) ctGive(Object.assign({}, g, {pick:v})); });
   const send = async want => {
     if(CT.busy) return;
     const stamp = 'CM' + Date.now().toString(36) + Math.random().toString(36).slice(2,5), items = [], note = $('#ctNote').value.trim();
     Object.keys(want).forEach(c=>{ let n = want[c]; list.filter(x=>x.cur===c).forEach(x=>{ const a = ctR2(Math.min(n, x.amt)); if(a < 0.005) return;
       items.push({id:stamp + '_' + items.length, fromAcct:x.acct, toAcct:x.to, cur:c, amt:a}); n = ctR2(n - a); }); });
     if(!items.length) return;
+    if(toP){   // b628: one handover per place, to them, marked as cash already counted
+      const by = {}; items.forEach(it=>{ (by[it.fromAcct] = by[it.fromAcct] || {})[it.cur] = ctR2((by[it.fromAcct][it.cur]||0) + it.amt); });
+      Object.keys(by).forEach((loc, i)=>{ const id = 'H' + Date.now().toString(36) + i + Math.random().toString(36).slice(2,5);
+        const rec = {id, ts:new Date().toISOString(), location:loc, fromId:ME ? String(ME.email||'').toLowerCase() : '', fromName:myName(), toId:toP.email, toName:toP.name,
+          amounts:by[loc], status:'waiting', answeredAt:'', answeredBy:'', expected:null, flag:'pass'};
+        const said = moneyLine(by[loc]) + ' transferred to ' + toP.name + ', waiting for them to confirm', P = {action:'handoverCash', id, location:loc, toId:toP.email, toName:toP.name, amounts:by[loc], pass:true};
+        if(CT.D) post(Object.assign({opId:newOpId()}, P)).then(()=>{ toast(said); if(STATE) scheduleSync(); ctModal(); }, e=>toast('Not transferred: ' + e.message, true));
+        else commit(P, st=>{ (st.handovers = st.handovers || []).push(rec); }, said, {keepOpen:true}); });
+      if(!CT.D) ctModal(); return;
+    }
     const said = moneyLine(want) + ' transferred to ' + g.to;
     if(CT.D){
       CT.busy = true; ['#ctAll', '#ctSome'].forEach(q=>{ $(q).disabled = true; });
@@ -27589,7 +27704,7 @@ function ctGive(g){
       st.cash.push({id:it.id, ts:new Date().toISOString(), kind:'MOVE', fromAcct:it.fromAcct, toAcct:it.toAcct, cur:it.cur, amt:it.amt, note, by:myName()}); }); }, said, {keepOpen:true});
     ctModal();
   };
-  $('#ctAll').addEventListener('click', async ()=>{ if(await askSure('Transfer ' + moneyLine(have) + ' to ' + g.to + '?', 'Transfer')) send(have); });
+  $('#ctAll').addEventListener('click', async ()=>{ if(await askSure('Transfer ' + moneyLine(have) + ' to ' + toName + '?', 'Transfer')) send(have); });
   $('#ctSome').addEventListener('click', ()=>{
     const want = {}; let bad = '';
     document.querySelectorAll('#modal .ct-amt').forEach(i=>{ const v = ctR2(i.value), c = i.dataset.cur; if(v < 0) bad = 'Enter an amount greater than zero.'; if(v > have[c] + 0.004) bad = 'No more than ' + cashFmt(have[c], c) + '.'; if(v > 0) want[c] = v; });
