@@ -141,7 +141,7 @@ const API = 'http://api.test/';
     const sp = await open('sam@example.com', 'Sam', w, '?practice');
     await sp.waitForTimeout(800);
     const tiles = await sp.evaluate(() => $('#totals').innerText.replace(/\s+/g, ' '));
-    t.push([tag + ': a seller\'s totals show their own and the whole event\'s books (' + tiles.slice(0, 80) + ')', /MY SALES \d+\s*SOLD/i.test(tiles) && /WHOLE EVENT [1-9]\d*\s*SOLD/i.test(tiles)]);
+    t.push([tag + ': a seller\'s totals show their own and the whole event\'s books (' + tiles.slice(0, 80) + ')', /MY SALES \d+\s*SOLD/i.test(tiles) && /WHOLE EVENT [1-9]\d*\s*BIG BOOK/i.test(tiles)]);
     t.push([tag + ': …they fit', await sp.evaluate(() => [...document.querySelectorAll('#totals .tcard')].every(c => c.scrollWidth <= c.clientWidth + 1) && document.documentElement.scrollWidth <= innerWidth + 1)]);
     await sp.screenshot({ path: shot('seller-' + w) });
     if (w === 390) {

@@ -10146,7 +10146,8 @@ function doDeleteEvent(p) {
 var RECON_BUSY_MSG = 'This event is currently being reconciled, which means that it is over. Please select an active event.';
 function reconBusy_(loc) {
   loc = String(loc || '');
-  if (!loc || !dbHas_('_recon')) return false;
+  // b641: only an event is over once counted. A region's warehouse that was counted still receives books.
+  if (!loc || !dbHas_('_recon') || !eventById_(loc)) return false;
   return objectsOf_('_recon').some(function (r) { return r && String(r.location) === loc && String(r.kind) === 'count'; });
 }
 function doTransferBulk(p) {

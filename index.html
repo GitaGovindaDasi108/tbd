@@ -614,7 +614,7 @@ html.nav-jump main{opacity:0;transition:none}
 /* on a phone: title, number sold, then the pre-orders on a line of their own (b291, Gita) */
 .tcard .value-lbl{font-family:'Inter',sans-serif;font-size:12px;font-weight:700;
   letter-spacing:.4px;text-transform:uppercase;color:var(--muted);margin-left:7px}
-.tcard .tm-kind{display:block} .tcard .tm-kind + .tm-kind{margin-top:3px}   /* b635 */
+.tcard .value.tm-kinds{display:flex;flex-wrap:wrap;align-items:flex-start;gap:3px 22px} .tcard .tm-kind{display:block}   /* b635; b637 (Gita): side by side when there is space */
 .sc-none{font-size:10.5px;color:var(--muted)}
 .stat-card .wo-chips{margin-top:6px}
 /* Every book card in four parts (b264): name | number, small print | bottom two | full width. */
@@ -4289,7 +4289,7 @@ function vaOverride(on){
 const HDR_LVL_ON = true;
 const CLOSED_NOTES_ON = true;   // b454: names, phones and notes editable at closed places, live (Gita, 17 Dec)
 const WHOLE_EVENT_ON = true;   // b454: the Whole event / Everyone here card, live
-const TEAM_KINDS_ON = PRACTICE_NEW;   // b635: that card counts each type of book on its own (practice first)
+const TEAM_KINDS_ON = true;   // b635: that card counts each type of book on its own; live since b639 (Gita, 27 Dec: "push this live")
 const H1_APP = 'Transcendental Book Sales';
 function h1Text(t){
   const wt = $('#whTitle'), h1 = wt && wt.parentNode; if(!h1) return;
@@ -14990,14 +14990,15 @@ function myCashTileHTML(){
 }
 /* b635 (Gita, 27 Dec: "Team sales - should show different books as different counts (i.e. 50 adventures, 10 big books, etc.).
    In the order that they always are."): everyone's books by section, in section order. As on a lead's cards, Big Books and
-   Adventures always show, any other section only when it has sales. */
+   Adventures always show, any other section only when it has sales. b637 (Gita: "This is confusing, have it say, 'Big Books
+   Last Year'"). */
 function teamKindsHTML(list){
   const ly = lastYearHere();
   return CATS.map(k=>({k, c:bookCounts(list.filter(x=>catOf(x.bookId)===k))}))
     .filter(o=>o.k==='big' || o.k==='aotm' || o.c.sold)
     .map(o=>`<span class="tm-kind">${o.c.sold}<span class="value-lbl">${esc((secPairs(o.c.sold===1).find(p=>p[0]===o.k)||[])[1]||'')}</span>${
       o.c.pre ? `<span class="value-pre">${preNote(o.c)}</span>` : ''}${
-      o.k==='big' && ly!==undefined ? `<span class="value-pre">Last year: ${ly}</span>` : ''}</span>`).join('');
+      o.k==='big' && ly!==undefined ? `<span class="value-pre">${esc(CAT_SHORT.big)} Last Year: ${ly}</span>` : ''}</span>`).join('');
 }
 /* The top tiles for a Seller: their own books and their own cash (b427, practice: and the whole event's books sold). */
 function sellerTilesHTML(){
@@ -15010,8 +15011,8 @@ function sellerTilesHTML(){
     ${WHOLE_EVENT_ON ? (()=>{ /* b427 (Gita, 16 Dec, practice; live b454): the books sold here by everyone selling, beside their own. */
       const books = scopedSales().filter(x=>x.bookId && !isPartnerSale(x)), all = bookCounts(books);
       if(TEAM_KINDS_ON) return `<div class="tcard"><div class="label">${CUR_LEVEL==='event' ? 'Whole event' : 'Everyone here'}</div>
-      <div class="value">${teamKindsHTML(books)}</div>
-      <div class="sub">sold by everyone selling${CUR_LEVEL==='event' ? ' at this event' : ' here'}</div></div>`;
+      <div class="value tm-kinds">${teamKindsHTML(books)}</div>
+      <div class="sub">by everyone selling${CUR_LEVEL==='event' ? ' at this event' : ' here'}</div></div>`;
       return `<div class="tcard"><div class="label">${CUR_LEVEL==='event' ? 'Whole event' : 'Everyone here'}</div>
       <div class="value">${all.sold}<span class="value-lbl">sold</span>${all.pre?`<span class="value-pre">${preNote(all)}</span>`:''}${
         lastYearHere()!==undefined ? `<span class="value-pre">Last year: ${lastYearHere()} Big Books</span>` : ''}</div>
@@ -18580,7 +18581,7 @@ function reconGoStep(n){
   const b = $('#rcBack'), nx = $('#rcNext');
   if(b) b.hidden = n===0 && !box.dataset.rcf;   // b605: Reconcile's Money goes back to its transfer
   if(nx) nx.hidden = n===steps.length - 1;
-  const pg = $('#rcPgOf'), rcf = box.dataset.rcf ? 2 : 0;   // b605: after its two transfer pages
+  const pg = $('#rcPgOf'), rcf = Number(box.dataset.rcf) || 0;   // b605: after its two transfer pages
   if(pg){ pg.textContent = 'Page ' + (n + 1 + rcf) + ' of ' + (steps.length + rcf); pg.hidden = steps.length + rcf < 2; }   // b493
   $('#modalErr') && ($('#modalErr').textContent = '');
   const mb = document.querySelector('#modal .m-body'); if(mb) mb.scrollTop = 0;
@@ -18675,6 +18676,8 @@ function reconFinishWire(loc){
     if(RCX && RCX.loc===loc && document.querySelector('#modal .rc-steps[data-rcf]')){ reconSnap(loc); const x = RCX; x.go(); return; }
     const counts = reconCounts(); if(counts===null) return;
     reconSnap(loc);
+    if(RCX && RCX.empty && RC_ALL_ON && !rcDoesMoney(loc)){ const n = reconRows(loc).find(x=>x.kind==='note') || {};   // b641: only the books to see, and no flag or note changed
+      if(!!RD.flag===(n.answer==='flagged') && (RD.note===undefined || String(RD.note).trim()===String(n.note||'').trim())){ RD = null; RCX = null; closeModal(); return; } }
     if(document.querySelector('#modal .rc-steps[data-rce]')){ RCX = null;   // b614: no books: the money, then the thank-you
       if(rcHoldFits(loc)){ rcHoldStart(loc, {}, {}); reconSaveAll(loc, {}, true); RD = null;
         if(RCHOLD && !RCHOLD.length){ RCHOLD = null; if(RCHOLD_FLAG){ closeModal(); toast('Reconcile saved'); return; } $('#modalErr').textContent = 'Nothing was counted to send.'; return; }
@@ -18942,6 +18945,16 @@ let RECON_EXTRA = {};             // methods added by hand, per event, until the
    same. For someone who has both permissions ... four screens - Transfer screen 1 and 2, money screen, then conformation
    screen." Money-only people, the person in charge (money only), warehouses and places already counted: as before. */
 let RCFLOW_ON = true;   // live (Gita's live note); a let so tests of the older Reconcile screens can turn it off
+/* b641 (Gita, 27 Dec 2026, 4:52 PM IST: "I'm still getting the old reconcile protocol in some places in practice. The new
+   transfer books style protocol should be everywhere, even when there are no managers assigned. Cash and Digital Payment
+   can be on the same page when there are no managers."): practice. The older Reconcile still opened at a region's
+   warehouse, at a place already counted, for someone who only sees the books, and at a closed event. Now:
+   - A warehouse is counted on the transfer's own table (Records / Counted / Diff). Its books stay there, so nothing asks
+     where they go, who carries them or what shipping cost (transferStockModal's RCS).
+   - A place already counted opens on what was counted, sent and still open, then Money, then Check and Confirm
+     (RCX.seen). Books still there are counted from its button, on the same table.
+   - The Money page is one page for cash and digital payments, for whoever does both. */
+const RC_ALL_ON = PRACTICE_NEW;
 /* b605 (Gita, 26 Dec 4:50 PM IST: "Don't do the redo reconciliation button." "But, do have an "edit reconcilation" button."):
    practice. A counted place's Reconcile has ✏️ Edit reconciliation: the book count (and the books sent with it) is taken
    back as the Activity Log's Delete would, and Reconcile opens again with the counts filled in, to change and send again.
@@ -18976,7 +18989,7 @@ async function reconEditGo(loc){
   (STATE.inventory||[]).filter(x=>x.location===loc && Number(x.qty) > 0).forEach(x=>{ fill[x.bookId] = Number(x.qty); });
   off.forEach(r=>{ fill[r.bookId] = Math.max(0, Number(r.counted)||0); });
   RC_EDIT_FILL[loc] = fill; RD = null;
-  if(rcFlowFits(loc)) transferStockModal({rc:loc, rcMoney:reconSeesMoney(), rcFill:fill});
+  if(rcFlowFits(loc) || (RC_ALL_ON && rcCountFits(loc))) transferStockModal({rc:loc, rcMoney:reconSeesMoney(), rcFill:fill});
   else reconModal(loc, 'edit');
 }
 /* b616 (Gita, 27 Dec 7:33 AM IST, a miscount found the next morning; 7:47 AM: "a blend, auto-fill what was counted, allow
@@ -19023,10 +19036,35 @@ function rcRecountModal(loc){
 }
 const RC_RECOUNT_MSG = 'If your counts do not match the app, take this as a possibility that your counts are wrong. COUNT AGAIN. Be 108% sure your counts are right when you click “Next.”';
 let RCX = null;           // the Reconcile transfer set aside while its Money and Confirm pages show: {loc, sum, back, go}
-function rcFlowFits(loc){
-  if(!RCFLOW_ON || !STATE || CUR_LEVEL!=='event' || loc!==CUR_LOC || isWarehouseLoc(loc) || !mayCloseCount() || !reconSeesBooks(loc) || !rcDoes(loc, 'books')) return false;
+/* Books this person can count here, counted before or not. */
+function rcCountFits(loc){
+  if(!RCFLOW_ON || !STATE || loc!==CUR_LOC || !(isWarehouseLoc(loc) ? RC_ALL_ON && CUR_LEVEL==='region' : CUR_LEVEL==='event') || !mayCloseCount() || !reconSeesBooks(loc) || !rcDoes(loc, 'books')) return false;
   const ownerOnly = reconIsOwner(loc) && !isAdmin() && STATE.role!=='coordinator' && !STATE.inventoryOnly && !booksToo();
-  return !ownerOnly && !reconCountRow(loc) && !!ccFormHTML(loc);
+  return !ownerOnly && !!ccFormHTML(loc);
+}
+function rcFlowFits(loc){ return !reconCountRow(loc) && rcCountFits(loc); }
+/* b641: the newer pages wherever there is no table to count on: with its Books page first (seen) when there is anything to
+   say about the books. Someone who does only the money keeps their one page. */
+function rcSeenX(loc){
+  if(!RC_ALL_ON || !RCFLOW_ON || !STATE || rcOnePage(loc)) return null;
+  const books = reconSeesBooks(loc) && rcDoes(loc, 'books');
+  return {loc, empty:true, seen: books && !!(reconCountRow(loc) || reconRows(loc).some(r=>r.kind==='book') || ccFormHTML(loc) || reconSentHTML(loc))};
+}
+function rcBooksSay(loc){
+  const c = reconCountRow(loc);
+  if(c) return `Books counted${c.by ? ' by ' + esc(c.by) : ''} on ${esc(fmtWhen(c.ts))}${!c.dest || c.dest===loc ? '' : ', and sent to ' + esc(locName(c.dest))}.`;
+  if(ccFormHTML(loc)) return 'The books have not been counted yet.';
+  return `No books are recorded at ${esc(locName(loc))}, so there are none to count${isWarehouseLoc(loc) ? '' : ' or send'}.`;
+}
+/* The Books page of a place already counted: what was counted and sent, and what is still open. */
+function rcSeenHTML(loc, books, gapRow, acts){
+  const sent = reconSentHTML(loc), again = reconCountRow(loc) && rcCountFits(loc);
+  const card = (h, body) => `<div class="fr-sec"><div class="fr-h"><span>${h}</span></div>${body}</div>`;
+  const btns = acts + (again ? ` <button type="button" class="btn btn-sm btn-ghost" id="rcAgain">📦 ${isWarehouseLoc(loc) ? 'Count the Books Again' : 'Count the Books Still Here'}</button>` : '');
+  return `<div class="sx-h xf-top">Books</div>
+    ${card('Counted', `<div class="fr-li">${rcBooksSay(loc)}</div>${btns ? `<div class="cc-acts">${btns}</div>` : ''}`)}
+    ${sent ? `<div class="fr-sec">${sent}</div>` : ''}
+    ${books.length ? card('To Reconcile', books.map(gapRow).join('')) : reconCountRow(loc) ? '<div class="cl-ok">Every title matched.</div>' : ''}`;
 }
 /* b614 (Gita, 26 Dec 9:06 PM IST: "It's showing me the old protocol for reconciling in live." … "It happened when I added
    the new event"): a new event has no books, so there was nothing for the transfer pages and the old screen opened. With
@@ -19222,13 +19260,17 @@ function rcDraftSave(loc, page, xf){
     'Saved. Open Reconcile to finish it.');
 }
 function rcDraftOpen(loc, d){
-  const x = d.draft; rcDraftReset(loc);
+  const x = RC_ALL_ON ? JSON.parse(JSON.stringify(d.draft)) : d.draft; rcDraftReset(loc);
   if((x.extra||[]).length) RECON_EXTRA[loc] = x.extra.slice();
   Object.keys(x.shots||{}).forEach(k=>{ RECON_SHOTS[k] = {files:(x.shots[k].files||[]).slice(), amts:(x.shots[k].amts||[]).map(a=>Object.assign({}, a)), busy:0}; });
   if(x.rd) RD = JSON.parse(JSON.stringify(x.rd));
-  if(rcFlowFits(loc)){ transferStockModal({rc:loc, rcMoney:rcDoesMoney(loc), rcDraft:x, toLoc:(x.xf||{}).to || ''}); return; }
+  // b641: a count saved on the older warehouse screen comes back on the new one.
+  if(RC_ALL_ON && !x.xf && isWarehouseLoc(loc) && rcFlowFits(loc) && x.rd && Object.keys(x.rd.bk||{}).length){ x.page = 'books'; x.xf = {to:loc, step:1, typed:{}};
+    Object.keys(x.rd.bk).forEach(b=>{ x.xf.typed['m:' + loc + ':' + b] = x.rd.bk[b]; }); }
+  if(rcFlowFits(loc) || (RC_ALL_ON && x.xf && rcCountFits(loc))){ transferStockModal({rc:loc, rcMoney:rcDoesMoney(loc), rcDraft:x, toLoc:(x.xf||{}).to || ''}); return; }
   if(!RD) RD = {loc, step:0, bk:{}, pay:{}, fill:{}, flag:!!reconFlagRow(loc)};
   if(rcEmptyFits(loc)) RCX = {loc, empty:true};
+  else RCX = rcSeenX(loc);
   reconModal(loc, 'keep');
 }
 document.addEventListener('click', async e=>{
@@ -19244,7 +19286,8 @@ function reconModal(loc, mode){
   if(!mode && rcDraftFits(loc)){ const d = rcDraftOf(loc); if(d){ rcDraftOpen(loc, d); return; } }   // b627
   if(mode!=='keep' && mode!=='rcflow'){ RCX = null;
     if(rcFlowFits(loc)){ RD = null; transferStockModal({rc:loc, rcMoney:rcDoesMoney(loc)}); return; }
-    if(rcEmptyFits(loc)){ RCX = {loc, empty:true}; mode = 'rcflow'; } }   // b614: no books here: straight to Money and Confirm
+    if(rcEmptyFits(loc)){ RCX = {loc, empty:true}; mode = 'rcflow'; }
+    else if((RCX = rcSeenX(loc))) mode = 'rcflow'; }   // b614: no books here: straight to Money and Confirm
   const rcf = !!(RCX && RCX.loc===loc && (mode==='rcflow' || mode==='keep'));   // b605: Reconcile's Money and Confirm, after its transfer
   // b469: a fresh Reconcile starts from scratch; 'keep' is the same one drawn again.
   if(mode!=='keep'){ RD = null; delete RECON_EXTRA[loc]; Object.keys(RECON_SHOTS).forEach(k=>{ if(k.indexOf(loc + '|')===0) delete RECON_SHOTS[k]; }); }
@@ -19281,23 +19324,27 @@ function reconModal(loc, mode){
      Inventory people will only need to see the book screen. If it's a lead or the person in charge of
      reconciliation, they can see both." */
   const regionWide = false;
-  const seesBooks = reconSeesBooks(loc) && !rcf && rcDoes(loc, 'books');
+  const seen = rcf && !!RCX.seen;   // b641
+  const seesBooks = reconSeesBooks(loc) && (!rcf || seen) && rcDoes(loc, 'books');
+  const lone = rcf && RCX.empty && !seesMoney;   // b641: only the books to see: one page, Done
   const one = seesMoney && !seesBooks && (!rcf || RCX.empty) && rcOnePage(loc);   // b629: one page, put in and submit
-  const stepNames = one ? ['Money'] : rcf ? ['Money', 'Confirm'] : (seesBooks ? ['Books'] : []).concat(seesMoney ? ['Money'] : [], [reconNotesMine() ? 'Notes and finish' : 'Finish']);
+  const stepNames = one ? ['Money'] : lone ? ['Books'] : seen ? ['Books', 'Money', 'Confirm'] : rcf ? ['Money', 'Confirm'] : (seesBooks ? ['Books'] : []).concat(seesMoney ? ['Money'] : [], [reconNotesMine() ? 'Notes and finish' : 'Finish']);
   openModal(`
     ${mHead('Reconcile ' + here)}
     <div class="m-body">
       ${rcDraftHint(loc)}
-      <div class="rc-dots"${one ? ' hidden style="display:none"' : ''}>${stepNames.map((l,i)=>`<span class="rc-dot${i===0?' on':''}">${i+(rcf && !RCX.empty ? 3 : 1)}. ${l}</span>`).join('')}</div>
+      <div class="rc-dots"${one || lone ? ' hidden style="display:none"' : ''}>${stepNames.map((l,i)=>`<span class="rc-dot${i===0?' on':''}">${i+(rcf && !RCX.empty ? (RCX.pages || 2) + 1 : 1)}. ${l}</span>`).join('')}</div>
       ${PAGE_OF_ON ? '<div class="pg-of" id="rcPgOf"></div>' : ''}
-      <div class="rc-steps" data-step="0"${rcf && !RCX.empty ? ' data-rcf="1"' : ''}${rcf && RCX.empty ? ' data-rce="1"' : ''}><div class="rc-step" data-s="books"${seesBooks ? '' : ' hidden data-off="1"'}>
-      <div class="cash-sub">Books</div>
+      <div class="rc-steps" data-step="0"${rcf && !RCX.empty ? ` data-rcf="${RCX.pages || 2}"` : ''}${rcf && RCX.empty ? ' data-rce="1"' : ''}><div class="rc-step" data-s="books"${seesBooks ? '' : ' hidden data-off="1"'}>
+      ${seen ? rcSeenHTML(loc, books, gapRow, (rcEditMay(loc) && !ownerOnly && reconCountRow(loc) ? '<button type="button" class="btn btn-sm btn-ghost" id="rcEdit">✏️ Edit reconciliation</button>' : '')
+          + (rcRecountMay(loc) ? ' <button type="button" class="btn btn-sm btn-ghost" id="rcRecount">🔁 Recount</button>' : ''))
+      : `<div class="cash-sub">Books</div>
       ${(()=>{ const c = reconCountRow(loc); return c ? `<div class="hint">Books counted${isWarehouseLoc(loc)?'':' at close'}${c.by?' by '+esc(c.by):''}${c.dest===loc ? ', kept here' : ' and sent to '+esc(locName(c.dest))}.</div>${(rcEditMay(loc) && !ownerOnly) || rcRecountMay(loc) ? `<div class="cc-acts">${rcEditMay(loc) && !ownerOnly ? `<button type="button" class="btn btn-sm btn-ghost" id="rcEdit">✏️ Edit reconciliation</button>` : ''}${rcRecountMay(loc) ? ` <button type="button" class="btn btn-sm btn-ghost" id="rcRecount">🔁 Recount</button>` : ''}</div>` : ''}` : ''; })()}
       ${canCount ? ccFormHTML(loc) : ''}
       ${ownerOnly ? '<div class="hint rc-ro">What the inventory team entered. You can see it here; the books are theirs to count.</div>' : ''}
       ${reconSentHTML(loc)}
       ${books.length ? `<div class="rc-sub">To reconcile</div>${books.map(gapRow).join('')}`
-        : reconCountRow(loc) ? '<div class="cl-ok">Every title matched.</div>' : (canCount && ccFormHTML(loc)) ? '' : '<div class="cash-empty">The books have not been counted yet.</div>'}
+        : reconCountRow(loc) ? '<div class="cl-ok">Every title matched.</div>' : (canCount && ccFormHTML(loc)) ? '' : '<div class="cash-empty">The books have not been counted yet.</div>'}`}
       </div>
       ${seesMoney ? `<div class="rc-step" data-s="money" hidden><div class="cash-sub">${regionWide ? 'Warehouse money' : 'Money'}</div>
       <div class="hint">${!rcDoes(loc, 'digital') ? 'Count the cash in the box (leave out any change float).' : !rcDoes(loc, 'cash') ? 'Check each statement: GPay and every other method.' : 'Count the cash in the box (leave out any change float) and check each statement: GPay and every other method.'}</div>
@@ -19339,8 +19386,10 @@ function reconModal(loc, mode){
         return `<div class="rc-flag${f?' on':''}">
         <span class="hint" id="rcFlagTxt">${f ? `🚩 <b>Flagged</b>${f.answeredBy?' by '+esc(f.answeredBy):''}` : 'Something here can\u2019t be resolved? Flag it.' + rcFlagTo(loc)}</span>
         <button class="btn btn-sm ${f?'btn-ghost':'btn-primary'}" id="rcFlag" data-on="${f?'1':''}">${f ? 'Remove flag' : '🚩 Flag'}</button></div>`; })()}
-      ${rcf && RCX.empty ? `<div class="sx-h">Check and Confirm</div>
-          <div class="fr-sec"><div class="fr-h"><span>Books</span></div><div class="fr-li">No books are recorded at ${esc(here)}, so there are none to count or send.</div></div>
+      ${lone ? `${seen ? '' : `<div class="fr-sec"><div class="fr-h"><span>Books</span></div><div class="fr-li">${rcBooksSay(loc)}</div></div>`}
+          <div class="cc-acts rc-finish"><button class="btn btn-sm btn-primary" id="rcSave">Done</button></div>`
+      : rcf && RCX.empty ? `<div class="sx-h">Check and Confirm</div>
+          <div class="fr-sec"><div class="fr-h"><span>Books</span></div><div class="fr-li">${RC_ALL_ON ? rcBooksSay(loc) : `No books are recorded at ${esc(here)}, so there are none to count or send.`}</div></div>
           <div class="cc-acts rc-finish"><button class="btn btn-sm btn-primary" id="rcSave">${rcHoldFits(loc) ? 'Submit for Review' : 'Submit'}</button></div>
           <div class="hint">Nothing is saved until you press ${rcHoldFits(loc) ? 'Submit for Review' : 'Submit'}.</div>`
       : rcf ? (()=>{ const S = RCX.sum, li = L => L.filter(Boolean).map(t=>`<div class="fr-li">${t}</div>`).join('');
@@ -19349,9 +19398,9 @@ function reconModal(loc, mode){
           <div class="fr-sec"><div class="fr-h"><span>Books</span></div>${li([`<b>${esc(S.route)}</b>`].concat(S.books.map(([n, q])=>`${esc(n)} <b>× ${q}</b>`),
             [`Total Book Count: <b>${S.books.reduce((t, x)=>t + (Number(x[1])||0), 0)}</b>`]))}</div>
           ${S.send.length ? `<div class="fr-sec"><div class="fr-h"><span>Sending and Receiving</span></div>${li(S.send.map(esc))}</div>` : ''}
-          <div class="fr-sec"><div class="fr-h"><span>Shipping Costs</span></div>${li([esc(S.ship)])}</div>
+          ${S.stay ? '' : `<div class="fr-sec"><div class="fr-h"><span>Shipping Costs</span></div>${li([esc(S.ship)])}</div>`}
           <div class="cc-acts rc-finish"><button class="btn btn-sm btn-primary" id="rcSave">Submit</button></div>
-          <div class="hint">Nothing is saved until you press Submit: the count, the money and the books going, together.</div>`; })()
+          <div class="hint">Nothing is saved until you press Submit: ${S.stay ? 'the count and the money' : 'the count, the money and the books going'}, together.</div>`; })()
       : (()=>{ const wh = isWarehouseLoc(loc), cc = canCount && !!ccFormHTML(loc);
         return `<div class="cc-acts rc-finish">${cc && !wh ? `<button class="btn btn-sm btn-primary" id="ccGo">➡ Transfer to Next Event</button>
           <button class="btn btn-sm btn-gold" id="ccRet">🚚 Return to Warehouse</button>` : ''}
@@ -19364,6 +19413,9 @@ function reconModal(loc, mode){
       <button class="btn btn-ghost" id="rcBack" hidden>‹ Back</button>
       ${rcDraftBtn(loc, 'rcSaveExit')}
       <button class="btn btn-primary" id="rcNext">Next ›</button></div>`, true);
+  if(lone && seen){ const box = document.querySelector('#modal .rc-steps'), b = box.querySelector('.rc-step[data-s="books"]'), f = box.querySelector('.rc-step[data-s="finish"]');
+    while(f.firstChild) b.appendChild(f.firstChild); f.dataset.off = '1'; f.hidden = true; }
+  if(lone && reconBooksOnly()){ const sv = $('#rcSave'), w = sv.closest('.rc-finish'); $('#rcCancel').hidden = true; $('#modal .m-foot').appendChild(sv); sv.className = 'btn btn-primary'; if(w) w.remove(); }   // nothing to cancel: Done closes it, in Cancel's place
   if(one){ const box = document.querySelector('#modal .rc-steps'), m = box && box.querySelector('.rc-step[data-s="money"]'), f = box && box.querySelector('.rc-step[data-s="finish"]');
     if(m && f){ f.querySelectorAll('.sx-h, .fr-sec').forEach(e=>e.remove()); while(f.firstChild) m.appendChild(f.firstChild); f.dataset.off = '1'; f.hidden = true; }
     const sv = $('#rcSave'); if(sv) sv.textContent = rcHoldFits(loc) ? 'Submit for Review' : 'Submit';
@@ -19373,6 +19425,7 @@ function reconModal(loc, mode){
   reconFinishWire(loc);
   if($('#rcEdit')) $('#rcEdit').addEventListener('click', ()=>reconEditGo(loc));
   if($('#rcRecount')) $('#rcRecount').addEventListener('click', ()=>rcRecountModal(loc));   // b616
+  if($('#rcAgain')) $('#rcAgain').addEventListener('click', ()=>{ reconSnap(loc); RCX = null; transferStockModal({rc:loc, rcMoney:rcDoesMoney(loc)}); });   // b641: the money typed so far is kept
   if(mode==='edit' && RC_EDIT_FILL[loc]){ const F = RC_EDIT_FILL[loc]; delete RC_EDIT_FILL[loc];   // b605: the count taken back, typed in again
     document.querySelectorAll('#modal .rc-in').forEach(i=>{ if(F[i.dataset.book]!==undefined){ i.value = F[i.dataset.book]; i.dispatchEvent(new Event('input', {bubbles:true})); } }); }
   if($('#rcSaveExit')) $('#rcSaveExit').addEventListener('click', ()=>{ reconSnap(loc); rcDraftSave(loc, 'money', RCX && RCX.xf); });   // b627
@@ -31714,7 +31767,7 @@ function flowReview(){
       ${sec('Books', (BN16_ON && s.route ? li([`<b>${esc(s.route)}</b>`]) : '') + li(s.books.map(([n, q])=>`${esc(n)} <b>× ${q}</b>`))
         + (BN16_ON ? li([`Total Book Count: <b>${s.books.reduce((t, x)=>t + (Number(x[1])||0), 0)}</b>`]) : '') + (s.boxes && s.boxes.length ? `<div class="fr-sub">Boxes</div>${li(s.boxes.map(esc))}` : ''), 'books')}
       ${s.send && s.send.length ? sec('Sending and Receiving', li(s.send.map(esc)), 'send') : ''}
-      ${sec('Shipping Costs', li([s.ship ? esc(s.ship) : '']), 'ship')}
+      ${s.stay ? '' : sec('Shipping Costs', li([s.ship ? esc(s.ship) : '']), 'ship')}
       ${o.noRb ? '' : sec('Reimbursement', li([`<b>${esc(cashFmt(Number(f.amt)||0, f.cur))}</b> · ${esc(f.desc||'')}`, pay ? 'Pay back by ' + pay : '', f.date ? 'Date of expense: ' + esc(f.date) : '',
           (f.receipts||[]).length ? (f.receipts.length + ' receipt' + (f.receipts.length===1 ? '' : 's')) : '', f.notes ? 'Notes: ' + esc(f.notes) : '']), 'rb')}
       <div class="err" id="modalErr"></div>
@@ -38755,6 +38808,8 @@ function transferStockModal(opts){
      these two, then Reconcile's Money, then Confirm). */
   const RC = opts.rc ? String(opts.rc) : '', RCM = !!(RC && opts.rcMoney);
   if(RC) opts.fromLoc = RC;
+  const RCS = !!(RC && RC_ALL_ON && isWarehouseLoc(RC));   // b641: a warehouse is counted where it is: its books go nowhere
+  if(RCS) opts.toLoc = '';
   const places = stockPlaces();
   const reg = currentRegion();
   /* From and To start blank (b304, Gita): ⬇ Transfer In and ⬆ Transfer Out
@@ -38766,7 +38821,7 @@ function transferStockModal(opts){
      sub-warehouses go with couriers and their receivers (Create Sub-Warehouses), or pick the sub-warehouse as To. */
   let storage = XF2_ON ? 'one' : '', travel = '';
   let pack = 'books';                  // b356: individual books or itemized boxes
-  if(RC) travel = 'travel';            // b605: Books Need to Travel, ticked
+  if(RC && !RCS) travel = 'travel';    // b605: Books Need to Travel, ticked
   const boxRows = [];
   let sws = null;                      // sub-warehouses chosen for an event's books
   let newN = 0;
@@ -38791,15 +38846,15 @@ function transferStockModal(opts){
       ${opts.edit ? `<div class="hint xf-edit">Everything this batch was sent with is filled in, and its books count as back where they came from. Change anything, then press Transfer: it is sent again just as you leave it, shipping cost included.</div>` : ''}
       ${opts.redo ? `<div class="hint xf-edit">Everything this transfer did is filled in, and its books count as back where they came from. Change anything, then press Transfer: it replaces the old entry in the Activity Log, which stays there marked as undone.</div>` : ''}
       ${RC ? rcDraftHint(RC) : ''}
-      ${BN21_ON && !split ? '<div class="sx-h xf-top">Choose the Origin and Destination</div>' : ''}
-      ${RC ? `<div class="xf-return xf-rc"><button type="button" class="btn btn-primary btn-sm" id="xfRcNext">➡ Transfer to Next Event</button>
+      ${BN21_ON && !split ? `<div class="sx-h xf-top">${RCS ? 'Count the Warehouse' : 'Choose the Origin and Destination'}</div>` : ''}
+      ${RCS ? '<div class="hint">Count every title here. The books stay in this warehouse.</div>' : RC ? `<div class="xf-return xf-rc"><button type="button" class="btn btn-primary btn-sm" id="xfRcNext">➡ Transfer to Next Event</button>
         <button type="button" class="btn btn-gold btn-sm" id="xfRcWh">🚚 Return to Warehouse</button></div>` : ''}
       <div class="xf-return"${opts.edit || RC ? ' style="display:none"' : ''}><button type="button" class="btn btn-ghost btn-sm" id="xfIn">⬇ Transfer In</button>
         <button type="button" class="btn btn-ghost btn-sm" id="xfOut">⬆ Transfer Out</button>
         ${BN14_ON ? '' : '<button type="button" class="btn btn-gold btn-sm" id="xfReturn">↩ Return all to warehouse</button>'}
         ${LOADS_ON && !XF2_ON && CUR_LEVEL==='event' && CUR_LOC ? '<button type="button" class="btn btn-ghost btn-sm" id="xfLoads">🚚 Several batches</button>' : ''}
         ${BN14_ON ? '' : '<span class="muted-note">Everything at an event back to its region’s warehouse, or at a region back to Global Level.</span>'}</div>
-      <div class="field"><label>Transfer From</label>${placePickerHTML('xfFrom')}</div>
+      <div class="field"><label>${RCS ? 'Warehouse' : 'Transfer From'}</label>${placePickerHTML('xfFrom')}</div>
       <div class="field" id="xfToF"${RC && !opts.toLoc ? ' style="display:none"' : ''}><label>Transfer To</label>${placePickerHTML('xfTo')}
         <div class="sp-addnew"${RC ? ' style="display:none"' : ''}>Can’t find your destination?
           <button type="button" class="linkish" data-act="addnewplace" data-then="transfer">Click here to add it.</button></div>
@@ -38876,7 +38931,8 @@ function transferStockModal(opts){
     });
   }
 
-  const kind = ()=>split && fromPick.value ? 'store' : transferKind(fromPick.value, toPick.value);
+  const dest = ()=>RCS ? fromPick.value : toPick.value;   // b641
+  const kind = ()=>RCS && fromPick.value ? 'stay' : split && fromPick.value ? 'store' : transferKind(fromPick.value, toPick.value);
   /* b428 (Gita, 16 Dec): "When I'm transferring something out to an event, I'm not getting the 'Do the
      books arrive immediately or need to travel' function. This should always populate." Practice:
      every transfer asks (not a split into sub-warehouses, nor books going into several of them). */
@@ -38922,7 +38978,8 @@ function transferStockModal(opts){
   /* b605: Reconcile's two buttons. Next Event: the region's other open events to pick from (the only one, picked).
      Warehouse: the region's warehouse, filled in. The origin stays the event. */
   if(RC){
-    const fi = document.querySelector('#xfFrom .pp-in'); if(fi) fi.disabled = true;
+    const fi = document.querySelector('#xfFrom .pp-in'); if(fi) fi.disabled = true; }
+  if(RC && !RCS){
     const rcTo = (list, loc) => { $('#modalErr').textContent = ''; toPlaces.length = 0; toPlaces.push(...list); $('#xfToF').style.display = '';
       if(loc) toPick.set(loc); else { toPick.clear(); sws = null; draw(); } };
     $('#xfRcNext').addEventListener('click', ()=>{
@@ -38939,7 +38996,7 @@ function transferStockModal(opts){
      holds any, side by side. */
   function sources(){
     const f = fromPick.value, st = fromCtx.st;
-    if(f.kind!=='region' || split) return [{loc:f.loc, label:'', name:placeLabel(f)}];
+    if(f.kind!=='region' || split || RCS) return [{loc:f.loc, label:'', name:placeLabel(f)}];
     const books = st.books||[];
     const has = loc => books.some(b=>fromCtx.qty(loc,b.id)>0);
     const subs = swListOf(st, f.regionId).filter(h=>has(h.holderId))
@@ -38952,7 +39009,7 @@ function transferStockModal(opts){
   function books(srcs){
     const order = stockBooks(fromCtx).map(b=>b.id);
     const rank = id => { const i = order.indexOf(id); return i<0 ? 1e6 : i; };
-    return byKindLang((fromCtx.st.books||[]).filter(b=>srcs.some(s=>fromCtx.qty(s.loc,b.id)>0))
+    return byKindLang((fromCtx.st.books||[]).filter(b=>srcs.some(s=>fromCtx.qty(s.loc,b.id) + (RC && RC_ALL_ON ? reconSpare(STATE, s.loc, b.id) : 0)>0))
       .sort((a,b)=>rank(a.id)-rank(b.id)));
   }
   /* Sub-warehouses for an event's books: the region's existing ones, then any
@@ -38988,7 +39045,7 @@ function transferStockModal(opts){
     const body = $('#xfBody'), go = $('#xfGo'), k = kind();
     $('#modalErr').textContent = '';
     go.disabled = true; go.textContent = 'Transfer';
-    if(!fromPick.value || !toPick.value){ body.innerHTML = ''; return; }
+    if(!fromPick.value || !dest()){ body.innerHTML = ''; return; }
     if(k==='same'){ body.innerHTML = ''; $('#modalErr').textContent = 'Pick two different places.'; return; }
     if(!fromCtx){ body.innerHTML = `<div class="hint sp-loading"><span class="spin-d"></span> Opening ${esc(placeLabel(fromPick.value))}…</div>`; return; }
 
@@ -39052,8 +39109,8 @@ function transferStockModal(opts){
     // b529: an edited batch shows its recorded shipping cost here, to change or take off.
     const shv = opts.edit || opts.redo ? (shipAskPeek('xf') || (opts.cost && !opts.costShown ? shipAskOf(opts.cost.ship) : null))
       : opts.rcDraft ? (shipAskPeek('xf') || (opts.costShown ? null : (opts.rcDraft.xf||{}).ship)) : null;   // b627
-    if(!split && SHIP_ON) h += SXT(BN21_ON ? 'Enter Shipping Costs' : 'Shipping Costs');
-    if(!split) h += shipAskHTML('xf', allCurList(xfCurLead(fromPick.value, toPick.value).concat(shv && shv.cur ? [shv.cur] : [])), {unknown: !!ME});
+    if(!split && !RCS && SHIP_ON) h += SXT(BN21_ON ? 'Enter Shipping Costs' : 'Shipping Costs');
+    if(!split && !RCS) h += shipAskHTML('xf', allCurList(xfCurLead(fromPick.value, toPick.value).concat(shv && shv.cur ? [shv.cur] : [])), {unknown: !!ME});
     if(XF2_ON) h += '<div id="xfDrop"></div>';
     if(k!=='store' || storage!=='multi')
       h += `<div class="field"><label>Note (optional)</label><input type="text" data-k="note"></div>`;
@@ -39342,7 +39399,7 @@ function transferStockModal(opts){
   /* b627: Reconcile's Save and Exit: everything typed on these pages, and put back. */
   function rcDraftXf(){
     keepTyped();
-    return {to:(toPick.value||{}).loc || '', step, travel, pack, typed:Object.assign({}, typed), boxes:boxRows.slice(), p23:boxRows.p23 || null,
+    return {to:(dest()||{}).loc || '', step, travel, pack, typed:Object.assign({}, typed), boxes:boxRows.slice(), p23:boxRows.p23 || null,
       c1:{items:c1.items, bx:c1.bx, touched:c1.touched}, cps:cps.slice(), swb, drop:Object.assign({}, drop), ship:shipAskPeek('xf')};
   }
   function rcDraftFill(){
@@ -39352,7 +39409,7 @@ function transferStockModal(opts){
     Object.assign(c1, x.c1 || {}); cps.push(...(x.cps || [])); Object.assign(drop, x.drop || {});
   }
   function rcDraftOn(){   // on to the page it was left on; a title that came in since stops it here, to be counted
-    const d = opts.rcDraft, money = d.page==='money'; if(!toPick.value || !(money || (d.xf||{}).step===2)) return;
+    const d = opts.rcDraft, money = d.page==='money'; if(!dest() || !(money || (d.xf||{}).step===2)) return;
     opts.rcResume = money;
     $('#xfGo').click(); if(money && step===2) $('#xfGo').click();
   }
@@ -39487,7 +39544,7 @@ function transferStockModal(opts){
         <div><span class="tl">Big Books</span><b id="footBig">0</b></div>
         <div><span class="tl">Other</span><b id="footOther">0</b></div>
         <div><span class="tl">Adventures</span><b id="footAotm">0</b></div>
-        <div class="all"><span class="tl">Moving</span><b id="footValue">0</b></div>
+        <div class="all"><span class="tl">${RCS ? 'Counted' : 'Moving'}</span><b id="footValue">0</b></div>
       </div>`;
       const xtra = (loc, id) => fromCtx.over ? fromCtx.over(loc, id) : 0;   // b569
       const line = (b, s, have, last) => `<div class="bulk-row ${catOfBook(b)}">
@@ -39608,7 +39665,7 @@ function transferStockModal(opts){
     // Taking stock off this region's warehouse shelf can strand its pre-orders.
     const pw = $('#preWarn');
     const f = fromPick.value;
-    if(pw && fromCtx.here && f.kind==='region' && f.regionId===CUR_REGION && isWarehouseLoc(CUR_LOC)){
+    if(pw && !RCS && fromCtx.here && f.kind==='region' && f.regionId===CUR_REGION && isWarehouseLoc(CUR_LOC)){
       const lines = [...document.querySelectorAll(`#xfBody .xf-in[data-src="${f.loc}"]`)].map(i=>{
         const q = val(i); return q ? shortfallLine(i.dataset.book, invQty(f.loc, i.dataset.book)-q, f.loc) : '';
       }).filter(Boolean);
@@ -39751,7 +39808,7 @@ function transferStockModal(opts){
   });
 
   $('#xfGo').addEventListener('click', async ()=>{
-    const k = kind(), f = fromPick.value, t = toPick.value;
+    const k = kind(), f = fromPick.value, t = dest();
     const err = m=>{ $('#modalErr').textContent = m; };
     const ins = [...document.querySelectorAll('#xfBody .xf-in')].filter(i=>val(i)>0);
     /* b479 (Gita, 19 Dec 14:25 IST): "I would like to add a sub-warehouse even though I have no books to put in it."
@@ -39771,7 +39828,7 @@ function transferStockModal(opts){
     if(PACK_SHIFT && BOX_ON && pack==='boxes' && boxRows.p23err) return err(boxRows.p23err);   // b553: every loose book in a box
     // b605: from Reconcile, every title is counted (0 if none), and the place they go is chosen with the two buttons.
     if(RC && [...document.querySelectorAll('#xfBody .xf-in[data-rc]')].some(i=>i.value==='')) return err('Enter a count for every title (0 if none).');
-    if(!ins.length) return err(RC ? 'Nothing was counted to send.' : 'Enter a quantity for at least one title.');
+    if(!ins.length && !RCS) return err(RC ? 'Nothing was counted to send.' : 'Enter a quantity for at least one title.');
     /* b587 (live Build Note #3, Gita 25 Dec: "When you build the first sub-warehouse, all the books need to go into one of
        the sub-warehouses being built."): the first split leaves nothing on the warehouse's own shelf. */
     if(NOMAIN_ON && split && f && f.kind==='region' && !swActive(f.regionId).length){
@@ -39853,13 +39910,13 @@ function transferStockModal(opts){
     /* b605: counting the money too, Reconcile's Money and then its Confirm come next; this page is set aside and sent from there. */
     if(RCM && !xfCf){
       const byBook = {}; ins.forEach(i=>{ byBook[i.dataset.book] = (byBook[i.dataset.book]||0) + val(i); });
-      const sum = {books:Object.keys(byBook).map(id=>[(bookById(id)||{}).name || id, byBook[id]]), route:placeLabel(f) + ' → ' + placeLabel(t),
+      const sum = {books:Object.keys(byBook).map(id=>[(bookById(id)||{}).name || id, byBook[id]]), stay:RCS, route:RCS ? 'Counted at ' + placeLabel(f) : placeLabel(f) + ' → ' + placeLabel(t),
         send: travel==='travel' && asksTravel(k) ? flowSendLines(flowEl('#xfWrap')) : [], ship: ship.on ? (ship.unknown ? 'Not known yet' : cashFmt(ship.amt, ship.cur)) : 'None'};
       const xf = rcDraftFits(RC) ? rcDraftXf() : null;   // b627
       const m = $('#modal'), kids = document.createDocumentFragment(), cls = m.className;
       while(m.firstChild) kids.appendChild(m.firstChild);
       const back = ()=>{ m.innerHTML = ''; m.appendChild(kids); m.className = cls; $('#overlay').classList.add('show'); };
-      RCX = {loc:RC, sum, back, xf, go:()=>{ back(); xfCf = true; $('#xfGo').click(); }};
+      RCX = {loc:RC, sum, back, xf, pages: RC_ALL_ON ? step : 2, go:()=>{ back(); xfCf = true; $('#xfGo').click(); }};
       if(RD && RD.loc===RC){ if(!opts.rcResume) RD.step = 0; opts.rcResume = false; reconModal(RC, 'keep'); } else reconModal(RC, 'rcflow');
       return;
     }
@@ -39869,8 +39926,8 @@ function transferStockModal(opts){
       flowConfirmPage(flowTitle(), ()=>{ xfCf = true; $('#xfGo').click(); }, {base:step, goLabel: RC ? 'Submit for Review' : '',
         sum:()=>({books:Object.keys(byBook).map(id=>[(bookById(id)||{}).name || id, byBook[id]]),
           boxes: BOX_ON && pack==='boxes' ? boxNumbered(boxRows).map(x=>boxLineText(x, boxNameOf)) : [],
-          send: flowSendLines(flowEl('#xfWrap')), ship: ship.on ? (ship.unknown ? 'Not known yet' : cashFmt(ship.amt, ship.cur)) : 'None',
-          route:placeLabel(f) + ' → ' + placeLabel(t)}),
+          send: RCS ? [] : flowSendLines(flowEl('#xfWrap')), stay:RCS, ship: ship.on ? (ship.unknown ? 'Not known yet' : cashFmt(ship.amt, ship.cur)) : 'None',
+          route:RCS ? 'Counted at ' + placeLabel(f) : placeLabel(f) + ' → ' + placeLabel(t)}),
         edit:{books:()=>{ if(step===2) $('#xfBack').click(); }, send:()=>{},
           ship:()=>{ if(step===2) $('#xfBack').click(); const x = $('#xfShip'); if(x) x.scrollIntoView({block:'center'}); }}});
       return;
@@ -39881,9 +39938,11 @@ function transferStockModal(opts){
     /* b605: Reconcile's count (and, counting the money too, what was typed on its Money page) is saved as the books go. */
     if(RC && !opts.rcSaved){ opts.rcSaved = true; const counts = {};
       document.querySelectorAll('#xfBody .xf-in[data-rc]').forEach(i=>{ counts[i.dataset.book] = val(i); });
-      if(rcHoldFits(RC)) rcHoldStart(RC, counts, {to:t.loc, route:placeLabel(f) + ' → ' + placeLabel(t),
+      if(RC_ALL_ON){ const fl = !!reconFlagRow(RC); RD = Object.assign({loc:RC, bk:{}, pay:{}, fill:{}, flag:fl}, RD && RD.loc===RC ? RD : {}); if(RCS) RD.ccNote = note; }   // b641: a flag already there stays
+      if(rcHoldFits(RC)) rcHoldStart(RC, counts, RCS ? {} : {to:t.loc, route:placeLabel(f) + ' → ' + placeLabel(t),
         send: travel==='travel' && asksTravel(k) ? flowSendLines(flowEl('#xfWrap')) : [], ship: ship.on ? (ship.unknown ? 'Not known yet' : cashFmt(ship.amt, ship.cur)) : ''});   // b612
-      try{ reconSaveAll(RC, counts, true); }catch(e){} RD = null; RCX = null; }
+      try{ reconSaveAll(RC, counts, true); }catch(e){} RD = null; RCX = null;
+      if(RCS){ rcDoneModal(RC, ['Books counted at ' + placeLabel(f)], null, []); return; } }
     const season = f.seasonId, fromHere = f.seasonId===STATE.activeSeason, toHere = toCtxHere();
     const done = 'Transferred to '+placeLabel(t);
 

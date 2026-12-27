@@ -91,10 +91,11 @@ const SIZES = [{ tag: 'iPhone SE', w: 320, h: 568, touch: 1 }, { tag: 'Android',
       ck(T + 'an event with no books keeps its money too', await page.locator('#modal .rc-pin').first().inputValue() === '480'); await tap('#modal [data-rcover]'); await tap('.sure-ov [data-sure="1"]'); await page.waitForTimeout(500);
       ck(T + 'Start over clears it', await page.locator('#modal .rc-pin').first().inputValue() !== '480' && !(await page.locator('#modal .rc-saved').count()) && !((await state()).rcDrafts || []).length); }
     else { await page.evaluate(() => closeModal()); }
-    // a region's warehouse, on the older screen
+    // a region's warehouse, on the older screen in live, on the transfer's table in practice (b641)
+    const WS = PRACTICE ? '#xfSaveExit' : '#rcSaveExit', WI = PRACTICE ? `#xfBody .xf-in[data-book="${B}"]` : `#modal .rc-in[data-book="${B}"]`;
     await go('region', 'rg_d'); await page.evaluate(() => reconModal(CUR_LOC)); await page.waitForTimeout(400);
-    ck(T + 'a warehouse has it', await vis('#rcSaveExit')); await page.locator(`#modal .rc-in[data-book="${B}"]`).fill('20'); await fits('Warehouse'); await tap('#rcSaveExit'); await page.waitForTimeout(400); await page.evaluate(() => reconModal(CUR_LOC)); await page.waitForTimeout(400);
-    ck(T + 'and keeps its count', await page.locator(`#modal .rc-in[data-book="${B}"]`).inputValue() === '20'); await tap('#modal [data-rcover]'); await tap('.sure-ov [data-sure="1"]');
+    ck(T + 'a warehouse has it', await vis(WS)); await page.locator(WI).fill('20'); await fits('Warehouse'); await tap(WS); await page.waitForTimeout(400); await page.evaluate(() => reconModal(CUR_LOC)); await page.waitForTimeout(400);
+    ck(T + 'and keeps its count', await page.locator(WI).inputValue() === '20'); await tap('#modal [data-rcover]'); await tap('.sure-ov [data-sure="1"]');
     // itemized boxes come back as packed
     await O({ action: 'transferMulti', moves: [{ from: 'wh_d', to: 'ev_g', bookId: B, qty: 3 }], movePrefix: 'Mg' }); await page.evaluate(() => pull()); await go('event', 'ev_g'); await recon(); await tap('#xfRcWh');
     await tap(page.locator('#xfBody label', { hasText: 'Itemized Boxes' })); const lb = () => page.locator('#xfBoxes input[type=number]:visible').last(); await lb().fill('3'); await page.waitForTimeout(300);
