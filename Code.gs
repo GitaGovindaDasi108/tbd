@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b637';
+var SERVER_BUILD = 'b641';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -10095,7 +10095,8 @@ function doDeleteEvent(p) {
 var RECON_BUSY_MSG = 'This event is currently being reconciled, which means that it is over. Please select an active event.';
 function reconBusy_(loc) {
   loc = String(loc || '');
-  if (!loc || !dbHas_('_recon')) return false;
+  // b641: only an event is over once counted. A region's warehouse that was counted still receives books.
+  if (!loc || !dbHas_('_recon') || !eventById_(loc)) return false;
   return objectsOf_('_recon').some(function (r) { return r && String(r.location) === loc && String(r.kind) === 'count'; });
 }
 function doTransferBulk(p) {

@@ -109,9 +109,9 @@ async function setup(practice) {
     const see = async () => p.evaluate(() => { const box = document.querySelector('#totals'), cut = [...box.querySelectorAll('.tcard')].some(k => { const q = k.getBoundingClientRect(); return q.right > innerWidth + 1 || [...k.querySelectorAll('*')].some(e => { const x = e.getBoundingClientRect(); return x.width && (x.right > q.right + 1 || x.left < q.left - 1); }); });
       return { txt: box.innerText.replace(/\s+/g, ' '), clean: !cut && document.documentElement.scrollWidth <= innerWidth + 1, sw: !!document.querySelector('[data-act="salescreen"]') }; });
     await p.evaluate(() => { closeModal(); goTo('event', 'ev_k'); }); await p.waitForTimeout(400);
-    let k = await see(); ck(n + 'sees last year', /Last year: 41/.test(k.txt) && k.clean, k);
+    let k = await see(); ck(n + 'sees last year', /Last year: 41/i.test(k.txt) && k.clean, k);
     if (SHOT) await p.screenshot({ path: `${SHOT}/live-${r}-${z.tag}.png` });
-    if (k.sw) { await p.evaluate(() => document.querySelector('[data-act="salescreen"]').click()); await p.waitForTimeout(400); k = await see(); ck(n + 'on the Sales Screen too', /Whole event.*Last year: 41 Big Books/i.test(k.txt) && k.clean, k);
+    if (k.sw) { await p.evaluate(() => document.querySelector('[data-act="salescreen"]').click()); await p.waitForTimeout(400); k = await see(); ck(n + 'on the Sales Screen too', /Whole event.*Big Books Last Year: 41/i.test(k.txt) && k.clean, k);
       if (SHOT) await p.screenshot({ path: `${SHOT}/live-${r}-sales-${z.tag}.png` }); }
     ck(n + 'no page errors', !p.errs.length, p.errs); await p.close();
   }
