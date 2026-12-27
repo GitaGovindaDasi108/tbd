@@ -2172,11 +2172,11 @@ html.bn17 .list-view .inv-grid > .book .bk-q2 .bk-exp{display:block;flex-basis:1
 .log-item.kind-other{background:var(--teal-l);border-color:var(--teal-b)}
 .badge.don{background:var(--donate-l);color:var(--donate);border:1px solid var(--donate-b)}
 .usd-actual{font-size:11px;font-weight:700;color:var(--green)}
-.badge.chg{background:#DDF2F0;color:#1F6F6A;border:1px solid #A9D8D3}   /* b644: each specialized sale its own colour (was the orange of Part paid) */
+.badge.chg{background:#FDF0DC;color:#8A5A12;border:1px solid #E3C089}
 .badge.pend{background:var(--clay-l);color:var(--clay)}
 .badge.part{background:#FDEBD0;color:#9C5A12}
 .badge.aotm{background:#F6EEDC;color:var(--gold);border:1px solid var(--gold-l)}
-.badge.filled{background:#E6E9EE;color:#4A5568;border:1px solid #C9D0DA}   /* b644: was Pre-order's blue */
+.badge.filled{background:#DCE9F7;color:var(--blue);border:1px solid #BFD6EE}
 .empty{color:var(--muted);font-size:13.5px;text-align:center;padding:20px 8px;font-style:italic}
 
 .bottom-panels .panel{max-height:420px}
@@ -2193,14 +2193,19 @@ html.bn17 .list-view .inv-grid > .book .bk-q2 .bk-exp{display:block;flex-basis:1
 .rq-panel > h2{background:linear-gradient(180deg,#F1EBF8,transparent);color:#5B3F86;font-size:16px;padding:9px 14px}
 .rq-panel .sh-card{margin-bottom:0}
 .rq-note{font-size:12.5px;color:var(--ink);font-style:italic;margin-top:4px}
-.badge.declined{background:#F3E0E0;color:#8B1E1E;border:1px solid #E0AFAF;margin-left:4px}   /* b644: was Pending's clay */
+.badge.declined{background:var(--clay-l);color:var(--clay);border:1px solid #EEC0B8;margin-left:4px}
 .bd-cb{width:17px;height:17px;flex:none;margin:0}
 #bdList .ro-row{justify-content:flex-start}
 #bdList .ro-name{flex:1;min-width:0;text-align:left}
 .ro-row.bd-off .ro-name{color:var(--muted)}
 .cl-check{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;padding:8px 2px}
 .cl-check input{width:18px;height:18px;flex:none;margin-top:2px}
-.badge.rq{background:#F7E4F0;color:#8E2A6B;border:1px solid #E2B6D3;margin-left:4px}   /* b644: was Installments' purple */
+.badge.rq{background:#F1EBF8;color:#5B3F86;border:1px solid #D5C6EA;margin-left:4px}
+/* b644 (practice): each specialized sale its own colour */
+html.practice .badge.chg{background:#DDF2F0;color:#1F6F6A;border:1px solid #A9D8D3}
+html.practice .badge.filled{background:#E6E9EE;color:#4A5568;border:1px solid #C9D0DA}
+html.practice .badge.declined{background:#F3E0E0;color:#8B1E1E;border:1px solid #E0AFAF}
+html.practice .badge.rq{background:#F7E4F0;color:#8E2A6B;border:1px solid #E2B6D3}
 .log-item.rq-log{display:block;background:#F7F3FB;border:1px dashed #C9B8E0;border-radius:10px;padding:8px 11px}
 .rq-log-t{font-size:13px;color:#4A3470}
 .rq-log-m{font-size:11.5px;color:var(--muted);margin-top:2px}
