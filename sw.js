@@ -41,8 +41,23 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
   const own = url.origin === self.location.origin;
   if (!own && !FONTS.test(req.url)) return;          // the server, and everything else: untouched
-  e.respondWith(fresh(req, own));
+  /* b668 (Gita, 28 Dec: opening from the home screen "is very slow"): the fonts and the app's own pictures, which hardly
+     ever change, open from the phone at once; the newest copy is fetched behind for next time. The page itself and
+     config.js still always ask the network first. */
+  if (!own || /\.(png|jpe?g|ico|webmanifest)$/i.test(url.pathname)) e.respondWith(keptFirst(req, e));
+  else e.respondWith(fresh(req, own));
 });
+
+async function keptFirst(req, e) {
+  const cache = await caches.open(CACHE), k = await cache.match(req);
+  const net = fetch(req).then(res => {
+    if (res && (res.ok || res.type === 'opaque')) return cache.put(req, res.clone()).catch(() => {}).then(() => res);
+    return res;
+  });
+  if (!k) return net;
+  try { e.waitUntil(net.catch(() => {})); } catch (err) { net.catch(() => {}); }
+  return k;
+}
 
 /* The network first; the kept copy when it fails or is too slow. */
 async function fresh(req, own) {

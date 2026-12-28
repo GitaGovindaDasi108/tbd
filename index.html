@@ -43,10 +43,37 @@ if(/^#finance(\/|$)/.test(location.hash)){ document.documentElement.classList.ad
   setTimeout(function(){ document.documentElement.classList.remove('fin-boot'); }, 4000); }
 /* b306 (Gita: "on the refresh there are ghost versions of the old app"): the
    page shows only once the app has drawn the current version of itself. */
+/* b668 (Gita, 28 Dec: "There was a flash of previous build old data when I loaded the app today. This should NEVER happen."):
+   this used to show the page after 4 seconds whatever had happened, and on a phone that was last visit's figures, which
+   then changed. Now a slow opening says "Opening…" (#bootMsg) and the page shows once the server has answered (see INIT).
+   Only if the app itself never gets as far as deciding is the page shown anyway, after 45 seconds. */
 document.documentElement.classList.add('app-boot');
-setTimeout(function(){ document.documentElement.classList.remove('app-boot'); }, 4000);
+setTimeout(function(){ document.documentElement.classList.add('app-slow'); }, 4000);
+setTimeout(function(){ if(!window.BOOT_READY) document.documentElement.classList.remove('app-boot'); }, 45000);
+/* b668 (Gita, 28 Dec: "when opening on phones from the "Add to home screen bookmark" it is very slow"): the questions
+   the app always opens with (who you are, the latest records) are sent now, while the phone is still reading this page,
+   instead of after it. They are the same requests, word for word, that this device would send (earlySave keeps them,
+   without the sign-in itself); post() takes the answer when its request is the same, and asks as usual when it is not.
+   Not while something is waiting to be saved: that goes first. */
+(function(){ try{
+  var q = location.search; if(/[?&](k|reimb|ovr|rec)=?/.test(q)) return;
+  var pre = /[?&]practice(=|&|$)/.test(q) ? 'practice:' : '', get = function(k){ return localStorage.getItem(pre + k); };
+  var E = JSON.parse(get('tbs_early') || 'null'), who = get('tbs_session'), wait = get('tbs_pending');
+  if(!E || !E.url || !who || (wait && wait !== '[]') || get('tbs_solo') === '1' || sessionStorage.getItem(pre + 'tbs_viewas')) return;
+  var key = JSON.stringify(who);
+  window.TBS_EARLY = (E.asks || []).map(function(b){
+    var body = b.replace('"s":"*"', function(){ return '"s":' + key; }), ctl = new AbortController();
+    var ans = fetch(E.url, {method:'POST', body:body, signal:ctl.signal}).then(function(r){ return r.text(); });
+    ans.catch(function(){});
+    return {url:E.url, body:body, ans:ans, ctl:ctl, at:Date.now()}; });
+}catch(e){} })();
 </script>
-<style>html.fin-boot body > *,html.app-boot body > *{visibility:hidden}</style>
+<style>html.fin-boot body > *,html.app-boot body > *{visibility:hidden}
+#bootMsg{display:none}
+html.app-boot.app-slow body > #bootMsg{visibility:visible;display:flex;position:fixed;inset:0;z-index:10000;flex-direction:column;
+  align-items:center;justify-content:center;gap:16px;padding:20px;text-align:center;font-size:15px;color:var(--muted)}
+</style>
+<link rel="preload" href="config.js" as="script">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -3821,6 +3848,9 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
 </style>
 </head>
 <body>
+<!-- Shown only when opening takes more than 4 seconds (b668); the button once it takes more than 10. -->
+<div id="bootMsg" class="no-edit" role="status"><span>Opening…</span>
+  <button type="button" class="btn btn-ghost btn-sm" id="bootOld" hidden>Open the copy saved on this phone</button></div>
 
 <header class="masthead">
   <!-- Title first, so on a phone you always know where you are before anything else. -->
@@ -3837,7 +3867,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b666</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b668</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -6034,8 +6064,8 @@ function newOpId(){
          Math.random().toString(36).slice(2,8);
 }
 
-async function post(payload, opts){
-  if(!CONFIG.APPS_SCRIPT_URL) throw new Error('No Apps Script address set in config.js.');
+/* Everything that goes with a request besides what it asks: who is asking, as whom, and for which season. */
+function postFull(payload){
   if(ACT_AS_ON && payload.va===null && !('as' in payload)) payload = Object.assign({as:null}, payload);   // b658: asked as yourself
   payload = Object.assign({qp:1}, payload);   // b606: this page knows the QR pictures by their short names
   if(REIMB_KEY) payload = Object.assign({k:REIMB_KEY}, payload);
@@ -6055,6 +6085,27 @@ async function post(payload, opts){
     const mine = (BASE && BASE.activeSeason) || TAB_SEASON;
     if(mine) payload = Object.assign({season:mine}, payload);
   }
+  return payload;
+}
+/* b668: the requests the app opens with (for those who see net sales, what the books cost too), kept for the top of the page to send while the rest is still being read. The
+   sign-in is left out ("*"); it is put in there from where it is kept. */
+function earlySave(){
+  try{
+    if(SHARE_KEY || REIMB_KEY || OVR_FRAME || SOLO_MODE || VIEW_AS.get() || !SESSION.get()) return;
+    localStorage.setItem('tbs_early', JSON.stringify({url:CONFIG.APPS_SCRIPT_URL,
+      asks:['me', 'getState'].concat(bcMine() ? ['bookCostSales'] : []).map(action=>JSON.stringify(Object.assign(postFull({action}), {s:'*'})))}));
+  }catch(e){}
+}
+/* The answer already on its way for exactly this request, once, and only if it was asked for just now. */
+function earlyTake(body){
+  const L = window.TBS_EARLY || [], i = L.findIndex(x=>x.body===body && x.url===CONFIG.APPS_SCRIPT_URL);
+  if(i < 0) return null;
+  const x = L.splice(i, 1)[0];
+  return Date.now() - x.at < 45000 ? x : null;
+}
+async function post(payload, opts){
+  if(!CONFIG.APPS_SCRIPT_URL) throw new Error('No Apps Script address set in config.js.');
+  payload = postFull(payload);
   /* If the request never reaches the server, say so in English — and mark it
      as a connection problem by WHAT happened, not by the wording.
 
@@ -6076,9 +6127,14 @@ async function post(payload, opts){
   try{
     if(SOLO_MODE && !SOLO_NET.test(payload.action || '')) txt = await soloAsk(payload);   // b500: your Solo copy, on this phone
     else {
-    res = await fetch(CONFIG.APPS_SCRIPT_URL, Object.assign({method:'POST',body:JSON.stringify(payload)},
+    const body = JSON.stringify(payload), early = earlyTake(body);   // b668: asked for as the page began to load
+    if(early){ if(ctl) ctl.signal.addEventListener('abort', ()=>early.ctl.abort());
+      txt = await early.ans.catch(e=>{ if(ctl && ctl.signal.aborted) throw e; return null; }); }
+    if(txt == null){
+    res = await fetch(CONFIG.APPS_SCRIPT_URL, Object.assign({method:'POST',body},
                                                              ctl?{signal:ctl.signal}:{}));
     txt = await res.text();
+    }
     }
   }catch(netErr){
     if(SOLO_MODE && !SOLO_NET.test(payload.action || '')){   // b500: Solo could not start; kept and sent again, like no signal
@@ -6155,7 +6211,7 @@ const SESSION = {
   set(v){ SESSION_MEM = v || ''; let ok = false;
     try{ localStorage.setItem(this.KEY, v); ok = localStorage.getItem(this.KEY) === v; }catch(e){}
     this.kept = ok; },
-  clear(){ SESSION_MEM = ''; try{ localStorage.removeItem(this.KEY); localStorage.removeItem('tbs_me'); }catch(e){} }
+  clear(){ SESSION_MEM = ''; try{ localStorage.removeItem(this.KEY); localStorage.removeItem('tbs_me'); localStorage.removeItem('tbs_early'); }catch(e){} }
 };
 let SIGNIN_SHOWN = false, SIGNIN_AUTO = true;
 function showSignIn(){
@@ -6297,7 +6353,10 @@ const ME_CACHE = {
   set(v){ try{ v ? localStorage.setItem(this.KEY, JSON.stringify(Object.assign({}, v, {_who:cacheWho()}))) : localStorage.removeItem(this.KEY); }catch(e){} }
 };
 const signedInHere = () => !SHARE_KEY && !!CONFIG.GOOGLE_CLIENT_ID && !!SESSION.get();
-const BOOT_SHOW = { fn:null, meDone:false };
+const BOOT_SHOW = { fn:null, meDone:false, landed:false, settled:false, fin:false };
+/* b668: while the app opens, last visit's copy is read but not drawn (drawing it took a phone a second and more, for a
+   page nobody may see). renderAll waits until the server has answered, or until it is clear that it won't. */
+var BOOT_HOLD = false;
 async function loadMe(){
   if(!signedInHere()) return;
   try{ ME = (await post({action:'me'})).result; ME_CACHE.set(ME); renderAll(); }catch(e){}
@@ -6361,7 +6420,7 @@ function showNoAccess(me){
     </div>`;
   document.body.appendChild(box);
   // Finance people have Finance as their app meanwhile (b239): they start there.
-  if(FIN_ON && financeMe(me) && !FINP.on){ const fh = finParseHash(); // b624: their page shows once Finance is drawn; it stayed blank for the full 4-second safety.
+  if(FIN_ON && financeMe(me) && !FINP.on){ BOOT_SHOW.fin = true; const fh = finParseHash(); // b624: their page shows once Finance is drawn; it stayed blank for the full 4-second safety.
     setTimeout(()=>Promise.resolve(finGo(fh ? fh.sec : 'overview', fh ? fh.scope : '', {fromHistory:!!fh})).catch(()=>{}).finally(()=>document.documentElement.classList.remove('app-boot')), 0); }
   $('#naOut').addEventListener('click', async ()=>{ try{ await post({action:'signOut'}); }catch(e){} SESSION.clear(); ACTING.set(''); location.reload(); });
 }
@@ -6903,6 +6962,7 @@ function cacheWho(){
 }
 function cacheSave(){
   try{ localStorage.setItem(CACHE_KEY, JSON.stringify({rev:REV,state:BASE,who:cacheWho()})); }catch(e){}
+  earlySave();
 }
 function cacheLoad(){
   try{
@@ -6956,7 +7016,7 @@ async function pull(){
   if(askedEpoch !== SEASON_EPOCH || (askedSeason && gotSeason && gotSeason !== askedSeason)){
     return;                       // stale: you have moved on since this was asked for
   }
-  BASE = d.state; REV = d.rev;
+  BASE = d.state; REV = d.rev; BOOT_SHOW.landed = true; BOOT_HOLD = false;
   if(gotSeason) FRESH_SEASONS.add(gotSeason);   // b505: this season's closures are now the server's, not a saved copy's
   // What the server says it is running, from this reply — not from a saved copy.
   LIVE_BUILD = d.build || (d.state && d.state.serverBuild) || LIVE_BUILD;
@@ -10008,6 +10068,7 @@ function setViewMode(mode){
 try{ if(localStorage.getItem('tbs_view')==='list') setTimeout(()=>setViewMode('list'), 0); }catch(e){}
 
 function renderAll(){
+  if(BOOT_HOLD) return;      // b668: not before the server has answered
   // b568: with several roles, the page works as the ones that cover where you now stand.
   if(STATE && STATE._nav && STATE._lens !== CUR_LEVEL + '|' + CUR_REGION + '|' + CUR_LOC) comboLens(STATE);
   // Not while a book card is held: everything is redrawn when it is dropped.
@@ -12481,23 +12542,32 @@ let TOT_T = 0;
    things as "a · b · c", each short item stays whole and the lines come out
    about the same length. The words are unchanged; each item gets its own span. */
 const BAL_SKIP = 'script,style,textarea,select,option,svg,pre,[contenteditable="true"],.no-bal';
-function balData(root){
-  if(!root || (root.nodeType!==1 && root.nodeType!==3) || !root.isConnected) return;
-  const nodes = [];
-  if(root.nodeType===3){ if(root.nodeValue.includes(' · ')) nodes.push(root); }
-  else{ const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {acceptNode:n=>n.nodeValue.includes(' · ') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT});
-    while(w.nextNode()) nodes.push(w.currentNode); }
+/* b668: in two passes, everything read first and only then changed. Reading and changing item by item made the phone work
+   out the whole page's styles again for each one: about half of the time the app took to open. */
+function balData(roots){
+  const nodes = new Set();
+  (Array.isArray(roots) ? roots : [roots]).forEach(root=>{
+    if(!root || (root.nodeType!==1 && root.nodeType!==3) || !root.isConnected) return;
+    if(root.nodeType===3){ if(root.nodeValue.includes(' · ')) nodes.add(root); return; }
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {acceptNode:n=>n.nodeValue.includes(' · ') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT});
+    while(w.nextNode()) nodes.add(w.currentNode); });
+  const DISP = new Map(), disp = e => { let d = DISP.get(e); if(d===undefined) DISP.set(e, d = getComputedStyle(e).display); return d; };
+  const todo = [];
   nodes.forEach(n=>{
     const p = n.parentElement; if(!p || p.closest(BAL_SKIP) || p.classList.contains('bal-i')) return;
+    if(/flex|grid/.test(disp(p))){ todo.push([n, true]); return; }
+    let b = p; while(b && b!==document.body && /^inline/.test(disp(b))) b = b.parentElement;
+    todo.push([n, false, b]);
+  });
+  todo.forEach(([n, boxed, b])=>{
     const parts = n.nodeValue.split(' · '), frag = document.createDocumentFragment();
     parts.forEach((t,i)=>{ const last = i===parts.length-1, sp = document.createElement('span');
       // A long item (a sentence) may still wrap inside itself, so it never sticks out.
       sp.className = t.trim().length <= 28 ? 'bal-i' : 'bal-i bal-long'; sp.textContent = t + (last ? '' : ' ·');
       frag.append(sp); if(!last) frag.append(' '); });
     // Straight inside a flex or grid box, the items stay together in one span.
-    if(/flex|grid/.test(getComputedStyle(p).display)){ const w = document.createElement('span'); w.className = 'bal'; w.append(frag); n.replaceWith(w); return; }
+    if(boxed){ const w = document.createElement('span'); w.className = 'bal'; w.append(frag); n.replaceWith(w); return; }
     n.replaceWith(frag);
-    let b = p; while(b && b!==document.body && /^inline/.test(getComputedStyle(b).display)) b = b.parentElement;
     if(b && b!==document.body) b.classList.add('bal');
   });
 }
@@ -12505,7 +12575,7 @@ const BAL_Q = new Set(); let BAL_T = 0;
 try{
   const mo = new MutationObserver(ms=>{
     ms.forEach(m=>{ if(m.type==='characterData') BAL_Q.add(m.target); else m.addedNodes.forEach(n=>BAL_Q.add(n)); });
-    if(!BAL_T) BAL_T = setTimeout(()=>{ BAL_T = 0; const q = [...BAL_Q]; BAL_Q.clear(); q.forEach(n=>{ try{ balData(n); }catch(e){} }); mo.takeRecords(); }, 0);
+    if(!BAL_T) BAL_T = setTimeout(()=>{ BAL_T = 0; const q = [...BAL_Q]; BAL_Q.clear(); try{ balData(q); }catch(e){} mo.takeRecords(); }, 0);
   });
   mo.observe(document.body, {childList:true, subtree:true, characterData:true});
   balData(document.body);
@@ -23183,7 +23253,8 @@ async function finGo(sec, scope, opt){
      themselves a moment later. */
   if(fresh && !opt.reload){
     // (Not while a refresh is putting you back where you were: that waits for the real figures, so the scroll lands true.)
-    if(!FIN.D && !BACKTO.saved){ const c = finCacheLoad(); if(c && c[3]){ FIN.D = c[0]; EXP.todo = c[1]; EXP.all = c[2] || []; EXP.opt = c[3]; FIN.fromCache = true; } }
+    // b668: nor while the app itself is opening: old figures never show first.
+    if(!FIN.D && !BACKTO.saved && !FIN.boot && !BOOT_SHOW.fin){ const c = finCacheLoad(); if(c && c[3]){ FIN.D = c[0]; EXP.todo = c[1]; EXP.all = c[2] || []; EXP.opt = c[3]; FIN.fromCache = true; } }
     if(FIN.D){ FIN.due = true; setTimeout(finQuietRefresh, 50); }
   }
   if((fresh && opt.reload) || !FIN.D){
@@ -23194,7 +23265,12 @@ async function finGo(sec, scope, opt){
         post({action:'expOptions'}, T)]);
       FIN.D = d.result; EXP.todo = todo.result; EXP.all = all.result || []; EXP.opt = o.result; FIN.fromCache = false; if(FIN.pb) FIN.pb.d = null;
       finCacheSave();
-    }catch(e){ finFailed(e, sec, scope); return; }
+    }catch(e){
+      // No signal: the figures this device last saw, rather than nothing (b668).
+      const c = e && e.network && !FIN.D ? finCacheLoad() : null;
+      if(!(c && c[3])){ finFailed(e, sec, scope); return; }
+      FIN.D = c[0]; EXP.todo = c[1]; EXP.all = c[2] || []; EXP.opt = c[3]; FIN.fromCache = true; FIN.due = true; setTimeout(finQuietRefresh, 3000);
+    }
   }
   // Compare starts at the same kind of place, and its own group.
   const f = finScopeF(), here = f.e ? ['events', f.e] : f.r ? ['regions', f.r] : f.s ? ['seasons', f.s] : null;
@@ -42553,10 +42629,29 @@ document.addEventListener('click',async e=>{
 /* ============================================================
    INIT
    ============================================================ */
+/* b668: the app put away on a phone and opened again shows the page as it was left. When it was away five minutes or more,
+   the page waits for the server's word (a small check, the same one as always) before it shows, so old figures never show
+   and then change. Not over an open window: what is being typed there stays in sight. No signal: it shows straight away. */
+const AWAY = { at:0, n:0, MS:5*60000 };
+function wakeUp(){
+  const long = AWAY.at && Date.now() - AWAY.at >= AWAY.MS, html = document.documentElement; AWAY.at = 0;
+  const p = poll(); liveWake();
+  if(!long || !BASE || html.classList.contains('app-boot') || $('#overlay').classList.contains('show') || document.getElementById('signIn')) return;
+  const mine = ++AWAY.n; html.classList.remove('app-slow'); html.classList.add('app-boot');
+  const show = () => { if(mine===AWAY.n){ AWAY.n++; clearTimeout(slow); clearTimeout(old); $('#bootOld').hidden = true; html.classList.remove('app-boot'); } };
+  const slow = setTimeout(()=>html.classList.add('app-slow'), 1500), old = setTimeout(()=>bootOldOffer(show), 10000);
+  p.then(show, show); setTimeout(show, 25000);
+}
+/* Still no answer after 10 seconds (a festival with hardly any signal): the saved copy can be opened by choice. */
+function bootOldOffer(go){
+  const b = $('#bootOld'); if(!b || !BASE) return;
+  b.hidden = false; b.onclick = go;
+}
 (function init(){
   if(CONFIG.PRABHUPADA_IMG) $('#imgLeft').innerHTML=`<img src="${CONFIG.PRABHUPADA_IMG}" alt="Śrīla Prabhupāda">`;
   if(CONFIG.GURUDEVA_IMG)   $('#imgRight').innerHTML=`<img src="${CONFIG.GURUDEVA_IMG}" alt="Śrīla Gurudeva">`;
   // A reimbursement link is only its form: nothing else of the app loads (b254).
+  window.BOOT_READY = 1;
   if(REIMB_KEY){ document.documentElement.classList.remove('app-boot'); reimbPublicStart(); return; }
 
   // Pick up where you left off — before the first paint, so the page never
@@ -42578,6 +42673,8 @@ document.addEventListener('click',async e=>{
   setTimeout(()=>{ try{ prefetchSeasons(); }catch(e){} }, 3000);
   // Phones are asked once to put the app on the home screen (b418, practice); Android waits for Chrome's go-ahead.
   if(A2HS_ON && a2hsIOS()) a2hsLater(4000);
+  BOOT_HOLD = true;                   // b668: nothing of last visit's is drawn until the server has answered
+  if(cacheLoad()) setStatus('load','Checking for changes…');
   // flushPending checks each one against the server first, so anything already
   // saved is cleared rather than shown as waiting.
   flushPending();
@@ -42595,14 +42692,26 @@ document.addEventListener('click',async e=>{
   // After the touches renderAll leaves for a moment later (section switches, Arrange, wording).
   /* b589 (Gita, 25 Dec: nothing may flash on load): when signed in, the page also waits to know who you are, so the
      signed-out or someone-else's layout is never what shows first. (The 4-second safety at the top still applies.) */
-  const shown = BOOT_SHOW.fn = () => { if(!BASE || (signedInHere() && !ME && !BOOT_SHOW.meDone)) return;
-    setTimeout(()=>document.documentElement.classList.remove('app-boot'), 0); };
-  if(cacheLoad()) setStatus('load','Checking for changes…');
+  const shown = BOOT_SHOW.fn = () => { if(!BOOT_SHOW.settled || BOOT_SHOW.fin || (signedInHere() && !ME && !BOOT_SHOW.meDone)) return;
+    // What the books cost is part of the totals: waited for a moment (it was asked for with the rest), so the card doesn't change once seen.
+    const t0 = Date.now(), go = () => { if(BC.busy && !BC.done && BASE && BOOT_SHOW.landed && Date.now() - t0 < 1500) return setTimeout(go, 40);
+      document.documentElement.classList.remove('app-boot'); };
+    setTimeout(go, 0); };
   applyLevelTheme();
-  /* b589: the copy kept on the device is drawn underneath, but the page shows once the server has answered, so last
-     visit's figures never show and then change. With no internet the copy shows when the server fails to answer (or
-     after the 4-second safety). */
-  pull().catch(err=>{ setStatus('bad','Offline — '+err.message.slice(0,40)); if(!BASE && !/none of your roles can be used/.test(err.message)) toast(err.message,true); }).finally(shown);   // b624: that one has a page of its own (showNoAccess), and Finance opens
+  /* b589, b668: the copy kept on the device waits underneath, undrawn, and the page shows once the server has answered, so
+     last visit's figures never show and then change. The copy shows only when the server cannot be reached, when it has
+     said nothing for 25 seconds, or when "Open the copy saved on this phone" is pressed (offered after 10). */
+  const settle = () => { if(BOOT_SHOW.settled) return; BOOT_SHOW.settled = true; clearTimeout(offer); clearTimeout(giveUp); $('#bootOld').hidden = true;
+    if(BOOT_HOLD){ BOOT_HOLD = false; if(STATE) renderAll(); }
+    shown(); };
+  const offer = setTimeout(()=>bootOldOffer(settle), 10000);
+  const giveUp = setTimeout(()=>{ if(!BOOT_SHOW.settled){ setStatus('bad','Offline — no answer yet'); settle(); } }, 25000);
+  /* A read is put off while a save is on its way (pull), so the opening waits for one that really brought the records. */
+  (async ()=>{
+    try{ for(let n=0; n<60 && !BOOT_SHOW.settled; n++){ await pull(); if(BOOT_SHOW.landed || (!inflight && n>2)) break; await new Promise(r=>setTimeout(r, 400)); } }
+    catch(err){ setStatus('bad','Offline — '+err.message.slice(0,40)); if(!BASE && !/none of your roles can be used/.test(err.message)) toast(err.message,true); }   // b624: that one has a page of its own (showNoAccess), and Finance opens
+    settle();
+  })();
 
   /* The regular check. While the live line is open (Phase 4) it is only a
      once-a-minute safety net; changes arrive the moment they are saved. */
@@ -42612,7 +42721,7 @@ document.addEventListener('click',async e=>{
     LIVE.due = false;
     poll();
   }, Math.max(4,CONFIG.POLL_SECONDS)*1000);
-  document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ poll(); liveWake(); } });
+  document.addEventListener('visibilitychange',()=>{ if(document.hidden){ AWAY.at = AWAY.at || Date.now(); return; } wakeUp(); });
   window.addEventListener('online', ()=>{ poll(); liveWake(); });
   liveConnect();
 })();
