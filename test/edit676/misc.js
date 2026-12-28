@@ -1,0 +1,21 @@
+/* The smaller Edits: uncategorized sales, donations, a region, a partner's title, dollars received, a batch partly arrived. */
+module.exports = async X => { const { O, B, T, ck, ev, wait, fill, tap, noop, change, start, state } = X;
+  await O({ action: 'uncatSale', saleId: 'uc1', location: 'wh_d', qty: 7, aqty: 2, est: false, aest: false, legs: [{ type: 'Cash', cur: 'INR', amt: 900 }], comments: 'evening', ts: '2026-12-20T10:11:12.345Z' });
+  await O({ action: 'donate', saleId: 'dn1', location: 'wh_d', legs: [{ type: 'Cash', cur: 'INR', amt: 300 }], name: 'Uma', comments: 'for books', ts: '2026-12-20T11:12:13.456Z' });
+  const pt = (await O({ action: 'savePartner', name: 'Local group', regionId: 'rg_d' })).result;
+  const cb = (await O({ action: 'saveConsignBook', partnerId: pt, name: 'Bhajan Book', cat: 'big', regionId: 'rg_d', location: 'wh_d', prices: { INR: 120 }, stock: 40 })).result;
+  await O({ action: 'placeMetaSet', kind: 'regions', id: 'rg_d', from: '2026-12-01', to: '2027-01-31' });
+  const rowsOf = () => JSON.stringify(Object.entries(X.rows()).filter(([k]) => /_sales/.test(k))); await start(); const sale = async id => (await state()).sales.find(s => s.saleId === id);
+  const opens = { 'Uncategorized Sales Edit': () => uncatModal(STATE.sales.find(s => s.saleId === 'uc1')), 'Donation Edit': () => donationModal(STATE.sales.find(s => s.saleId === 'dn1')), 'Region Edit': () => regionModal(currentRegion()) };
+  const open = n => async () => { await ev(opens[n]); await wait(700); };
+  for (const n of Object.keys(opens)) await noop(n, open(n));
+  const oB = async () => { await ev(([p, b]) => partnerBookModal(p, b), [pt, cb]); await wait(500); }; await noop('Partner title Edit', oB);
+  const w = await sale('uc1'); if (process.env.LOG) console.log('W', w.qty, rowsOf()); let d = await change('Uncategorized Sales, the amount', open('Uncategorized Sales Edit'), () => fill('#ucAmt', '950')), x = await sale('uc1');
+  ck(T + 'Uncategorized Sales: the same line, only the amount changed', d.length === 1 && /^changed/.test(d[0]) && Number(x.p1amt || (x.legs || [])[0] && x.legs[0].amt) === 950 && x.ts === w.ts && x.comments === 'evening' && Number(x.qty) === 7, [d, x]);
+  d = await change('Region Edit, its name', open('Region Edit'), () => fill('#rgName', 'Delhi NCR')); ck(T + 'Region: only its name changed', d.filter(k => /_regions/.test(k)).length === 1 && d.length === 1, d);
+  d = await change('Partner title Edit, its price', oB, () => fill('.cb-p[data-cur="INR"]', '130')); ck(T + 'Partner title: only its price changed', d.length === 1 && /_prices/.test(d[0]), d);
+  const v = { action: 'finConvSet', id: 'V1', place: 'rg_d', parts: [{ cur: 'INR', amt: 9000 }, { cur: 'EUR', amt: 100 }], usd: 210, date: '2026-12-20', note: '' };
+  const conv = async () => (((await O(v)).result || {}).convs || []).find(c => c.id === 'V1'); const c0 = await conv(); await wait(30); const l0 = (await X.log()).length, c1 = await conv();
+  ck(T + 'Dollars received, saved untouched: the same, and no line in the log', c0 && JSON.stringify(c0) === JSON.stringify(c1) && (await X.log()).length === l0, [c0, c1]);
+  v.note = 'at the bank'; const c2 = await conv(); ck(T + 'Dollars received: only the note changed', c2 && c2.at === c0.at && c2.note === 'at the bank' && JSON.stringify(c2.parts) === JSON.stringify(c0.parts), [c0, c2]);
+};

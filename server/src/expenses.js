@@ -882,6 +882,9 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
     row.modFrom = changedAmt ? (old.modFrom || JSON.stringify({ amt: Number(old.amt) || 0, cur: String(old.cur || '') })) : old ? String(old.modFrom || '') : '';
     if (!row.byName && !forName) throw new Error('Say who you are first.');
     app.dbCreate_(T, COLS); app.dbAddCols_(T, COLS);
+    // An Edit saved with nothing changed writes nothing and leaves no line in the log (Gita, 28 Dec 2026).
+    const txt = v => v === undefined || v === null ? '' : String(v);
+    if (old && Object.keys(row).every(k => txt(old[k]) === txt(row[k]))) return shown(row);
     if (old) app.dbUpdate_(T, { id }, row); else app.dbInsert_(T, row);
     syncCost(row, F, w);
     if (old) actLog(w, row, 'expSave', 'Expense changed: ' + expWords(row), null);
