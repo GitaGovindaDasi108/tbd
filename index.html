@@ -2720,6 +2720,8 @@ html.rec body.has-va{padding-top:0 !important}
 html.rec body.has-star{padding-right:0 !important}
 .va-bar.va-ovr{background:#7A5A12}
 .va-bar .va-sub{font-size:12.5px;opacity:.92}
+.aa-log{margin-top:14px}.aa-log summary{cursor:pointer;font-weight:600;padding:8px 0}
+.aa-log .al-row{grid-template-columns:1fr}.aa-log .al-main{min-width:0;overflow-wrap:anywhere}
 .practice-bar{background:repeating-linear-gradient(135deg,#E6F4EA 0 14px,#D6EEDD 14px 28px);border:1.5px solid #8CC9A0;
   color:#1F5E36;border-radius:12px;padding:10px 14px;margin:0 0 12px;font-size:13px;line-height:1.5}
 .practice-bar > b{white-space:nowrap}
@@ -3839,7 +3841,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b657</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b658</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -4220,11 +4222,27 @@ const WHMOVE_REG_ON = true;
 const FIN_ON = true;
 /* View as (b238): Universal sees the practice app as someone else would, kept
    for this tab only. The server answers as them (core.js viewAs). */
+/* b658 (Gita, 28 Dec: "I need an app developr override where I can actually operate as another user. (Fo rexmaple, I need
+   ot be able to Do something only Sri Kunda can do, and I need the app to record it as if Sri Kunda did it.)"): 🎭 Act as
+   Someone, App Developers only. The tab works as that person and everything is saved as theirs; the server also keeps
+   who really entered it, shown to App Developers only (she said yes to that, 28 Dec). It rides on View as (act:1), but
+   is sent as "as", which the server checks and records (core.js actAs), so it can work in the live app too.
+   Practice first: ACT_AS_ON = true here and in core.js for live. ACT_MENU_ON: not offered in 🎓 Training. */
+const ACT_AS_ON = PRACTICE, ACT_MENU_ON = ACT_AS_ON && !TRAINEE;
 const VIEW_AS = {
-  get(){ if(!PRACTICE) return null; try{ return JSON.parse(sessionStorage.getItem('tbs_viewas')||'null'); }catch(e){ return null; } },
+  get(){ if(!PRACTICE && !ACT_AS_ON) return null; try{ const v = JSON.parse(sessionStorage.getItem('tbs_viewas')||'null'); return v && (v.act ? ACT_AS_ON : PRACTICE) ? v : null; }catch(e){ return null; } },
   set(v){ try{ v ? sessionStorage.setItem('tbs_viewas', JSON.stringify(v)) : sessionStorage.removeItem('tbs_viewas'); }catch(e){}
-    try{ if(typeof REC_BC !== 'undefined' && REC_BC && !RECORDING.get() && !(typeof OVR_FRAME !== 'undefined' && OVR_FRAME)) REC_BC.postMessage({t:'viewas', v: v || null}); }catch(e){} }
+    try{ if(typeof REC_BC !== 'undefined' && REC_BC && !RECORDING.get() && !(typeof OVR_FRAME !== 'undefined' && OVR_FRAME)) REC_BC.postMessage({t:'viewas', v: v && !v.act ? v : null}); }catch(e){} }
 };
+const actingAs = () => { const v = VIEW_AS.get(); return v && v.act ? v : null; };
+/* A save waiting on the device says whose it is, so it is never sent as anyone else after acting starts or stops, or by
+   another tab. */
+function actStamp(payload){
+  if(!ACT_AS_ON || SHARE_KEY || REIMB_KEY || !payload || 'as' in payload || 'va' in payload) return payload;
+  const v = actingAs();
+  if(v) payload.as = {email:v.email}; else if(!VIEW_AS.get() && ME && ME.appDev) payload.as = null;
+  return payload;
+}
 /* b520 (Gita, 20 Dec: "When I view as ... I need the ability to change the circumstances in that view as to be different
    than the live app ... Can you put a "Developer Override" within the "view as" feature. In developer override, I can use
    the app functionality as needed to create the proper circumstances for testing different permissions." She agreed the
@@ -5907,7 +5925,7 @@ function isLogistics(){ return !!(STATE && STATE.logistics); }
    Reorganize Menu, Permissions, View as, Dates & Repeats, Bring from Practice). The owner always is;
    others are given it in People by an App Developer. The server checks too. */
 const isDev = () => isUniv() && (typeof ME!=='undefined' && ME ? !!ME.appDev : true);
-const DEV_ITEMS = new Set(['editwording','menuorder','permissions','viewas','placedates','fincarry','buildnotes','training','contacts']);
+const DEV_ITEMS = new Set(['editwording','menuorder','permissions','viewas','actas','placedates','fincarry','buildnotes','training','contacts']);
 /* b458 (Gita): "take away the ability to change the order of the books unless you are a universal
    user". Everyone else sees the shared order, and their own saved orders are no longer used. */
 const mayOrderBooks = () => isUniv();
@@ -6012,12 +6030,13 @@ function newOpId(){
 
 async function post(payload, opts){
   if(!CONFIG.APPS_SCRIPT_URL) throw new Error('No Apps Script address set in config.js.');
+  if(ACT_AS_ON && payload.va===null && !('as' in payload)) payload = Object.assign({as:null}, payload);   // b658: asked as yourself
   payload = Object.assign({qp:1}, payload);   // b606: this page knows the QR pictures by their short names
   if(REIMB_KEY) payload = Object.assign({k:REIMB_KEY}, payload);
   else if(SHARE_KEY) payload = Object.assign({k:SHARE_KEY, by:whoAmI()}, payload);
   // The owner's app on the Cloudflare server: this device's sign-in goes with every request.
   else if(CONFIG.GOOGLE_CLIENT_ID && SESSION.get()) payload = Object.assign({s:SESSION.get()}, ACTING.get()?{g:ACTING.get()}:{},
-    VIEW_AS.get() && !VA_OVR.get()?{va:VIEW_AS.get()}:{}, VIEW_AS.get() && VA_OVR.get()?{vo:VIEW_AS.get()}:{}, DEV_TRAINING?{tr:1}:{}, payload);   // b547: vo = ↶ ↷ stay with this View as in Developer Override too
+    actingAs()?{as:{email:actingAs().email}}:{}, VIEW_AS.get() && !actingAs() && !VA_OVR.get()?{va:VIEW_AS.get()}:{}, VIEW_AS.get() && !actingAs() && VA_OVR.get()?{vo:VIEW_AS.get()}:{}, DEV_TRAINING?{tr:1}:{}, payload);   // b547: vo = ↶ ↷ stay with this View as in Developer Override too
   /* Say which season this device is looking at, so the server answers for
      it — not for whichever season another device last opened. (A share link
      is pinned to its own season by the server, so it sends nothing.)
@@ -7811,7 +7830,7 @@ const nfJoin = set => ['r','t','h'].filter(c=>set.has(c)).join('');
 function pushBlocked(){
   if(pushIOS() && !pushStandalone()) return 'On iPhone and iPad, first add the app to your Home Screen (Share › Add to Home Screen), open it from there, then choose Push here.';
   if(!pushCan()) return 'This browser cannot show notifications, so Push is not available here.';
-  if(VIEW_AS.get()) return 'Stop “View as” to choose Push for your own device.';
+  if(VIEW_AS.get()) return actingAs() ? 'Stop acting as someone to choose Push for your own device.' : 'Stop “View as” to choose Push for your own device.';
   if(typeof Notification!=='undefined' && Notification.permission==='denied') return 'Notifications are blocked for this app. Allow them in this device’s settings, then come back here.';
   return '';
 }
@@ -7917,7 +7936,7 @@ function pushSecHTML(){
   let note = '', can = true;
   if(pushIOS() && !pushStandalone()){ can = false; note = 'On iPhone and iPad, first add the app to your Home Screen (Share › Add to Home Screen), open it from there, then choose here.'; }
   else if(!pushCan()){ can = false; note = 'This browser cannot show notifications.'; }
-  else if(VIEW_AS.get()){ can = false; note = 'Stop “View as” to choose this for your own phone.'; }
+  else if(VIEW_AS.get()){ can = false; note = actingAs() ? 'Stop acting as someone to choose this for your own phone.' : 'Stop “View as” to choose this for your own phone.'; }
   else if(Notification.permission==='denied'){ can = false; note = 'Notifications are blocked for this app. Allow them in this phone’s settings, then come back here.'; }
   const cur = PUSH.here ? (NOTES.push || 'all') : '';
   return `<div class="nt-sec nt-push"><div class="nt-h">Notify me on this phone</div>
@@ -9587,6 +9606,7 @@ async function opApplied(opId){
 }
 
 function commit(payload, apply, okMsg, opts){
+  actStamp(payload);   // b658
   payload.opId = payload.opId || newOpId();   // fixed now, survives any retry
   // The season it was made in travels with it — a resend from another season
   // must still land where it was made.
@@ -9665,6 +9685,7 @@ function commit(payload, apply, okMsg, opts){
 /* Returns true only if the write landed, so a caller that wants to carry on
    (reopening a panel, say) doesn't do so on top of a failure. */
 async function commitSync(payload, okMsg, landed, opts){
+  actStamp(payload);   // b658
   /* opts.quiet (b433): nothing on the page changes, so it is not redrawn under the
      open window (the redraw was the "twitch" Gita saw sending a stock request).
      opts.keepOpen: the window stays open. */
@@ -11330,7 +11351,7 @@ const SN_ITEMS = {
   bookdisplay:['👁','Edit Book Display'], eventprices:['💲','Event Prices'], subregions:['🗺','Sub-regions'],
   cash:['💵','Track Cash'], costs:['🧾','Record Expenses'], paytypes:['💳','Edit Payment Types'], prices:['💲','Change Prices'],
   expenses:['🧾','Add an Expense'], fintodo:['💼','Finance To do'], reimbset:['⚙️','Reimbursement Settings'],
-  finleave:['🏠','Go to Sales Portal'], finoverview:['📈','Overview'], finexpenses:['🧾','Expenses'], finreimb:['💸','Reimbursements'], viewas:['👁','View as'], placedates:['📅','Dates & Repeats'], buildnotes:['📝','Build Notes'], fincarry:['📥','Bring Wording & Settings from Practice'],
+  finleave:['🏠','Go to Sales Portal'], finoverview:['📈','Overview'], finexpenses:['🧾','Expenses'], finreimb:['💸','Reimbursements'], viewas:['👁','View as'], actas:['🎭','Act as Someone'], placedates:['📅','Dates & Repeats'], buildnotes:['📝','Build Notes'], fincarry:['📥','Bring Wording & Settings from Practice'],
   salesupload:['📤','Upload Sales Spreadsheet'],
   whmove:['⇢', WHMOVE_REG_ON ? 'Transfer Sales' : 'Transfer Sales to an Event'],   // b422: "Transfer Sales" (practice)
   substock:['−','Subtract Stock'], notarrived:['🚚','Not Arrived Yet'], drivefolder:['📁','Spreadsheets'], specreport:['📊','Specialty Reports'], wareports:['💬','WhatsApp Reports'], sharelinks:['🔗','Sales Links'], people:['👥','App Access'],
@@ -11369,7 +11390,7 @@ const SN_SECTIONS = [
   // The place's own actions (b292: arranged like the rest; anything new of its own still shows, after these).
   {key:'level',    icon:'📍', label:snLevelLabel,          fam:'location', acts:['editplace','splitwh','arrboxes','reconcile','subregions','salesupload','closeplace','deleteplace']},
   {key:'advanced', icon:'🧰', label:()=>'Advanced',        acts:['substock','notarrived','whmove','promcur','curshow','drivefolder','wareports','specreport','sharelinks','people','report']},
-  {key:'dev',      icon:'🛠', label:()=>'App Development', acts:['recstop','buildnotes','editwording','menuorder','practice','training','contacts','permissions','viewas','placedates','fincarry']},
+  {key:'dev',      icon:'🛠', label:()=>'App Development', acts:['recstop','buildnotes','editwording','menuorder','practice','training','contacts','permissions','viewas','actas','placedates','fincarry']},
   {key:'settings', icon:'⚙️', label:()=>'Settings',        acts:MO_ALL_ON ? [] : ['whoami']}
 ].concat(MO_ALL_ON ? [
   /* b443 (Gita, 17 Dec 12:45 IST: "Put anything on the menu in the Reorganize Menu function"): the rows
@@ -11415,7 +11436,7 @@ function menuOrderModal(){
   /* b303 (Gita): Specialty Reports and Report became WhatsApp Reports, and
      Go to Sales Portal became the top bar's portal button. Whenever a menu item
      is taken out of the app, it goes here too. */
-  const gone = a => a==='recstop' || a==='bookdisplay' || a==='posheet' || a==='reorderevent' || (a==='reimbset' && FIN_ON) || a==='fintodo' || a==='specreport' || a==='report' || a==='finleave' || (a==='costs' && FIN_ON) || (a==='viewas' && !PRACTICE)
+  const gone = a => a==='recstop' || a==='bookdisplay' || a==='posheet' || a==='reorderevent' || (a==='reimbset' && FIN_ON) || a==='fintodo' || a==='specreport' || a==='report' || a==='finleave' || (a==='costs' && FIN_ON) || (a==='viewas' && !PRACTICE) || (a==='actas' && !ACT_MENU_ON)
     || (a==='fincarry' && PRACTICE) || (a==='addstock' && rilNoAdd()) || (a==='training' && !PRACTICE && !TRAIN_LINK_LIVE) || (a==='contacts' && !CT_FIX_ON) || (a==='subregions' && !SUBR_ON) || (a==='mytodoadd' && !MYTODO_ON) || (a==='notifset' && !NOTE_ON) || (a==='sigset' && !RCPT_ON) || (a==='bookorder' && !BOOK_ORDER_ON) || a==='curshow' || a==='promcur' || ((a==='sections' || a==='bookorder') && TITLES_ON) || !(MO_NAMES[a] || SN_ITEMS[a])
     /* b360 (Gita): Count at Close is inside Reconcile, one screen under Event Admin. */
     || a==='closecount' || (a==='reconcile' && !RECON_ON) || (a==='stockreport' && !STOCK_REP_ON) || (a==='lowstock' && !LOW_ON) || (a==='posheet' && !POSHEET_ON)
@@ -11613,6 +11634,8 @@ function renderSideNav(fams){
   if(ME && !byKey.whoami) byKey.whoami = `<button class="btn" data-act="whoami">👤 Profile</button>`;
   // View as (b238): Universal, in the practice space.
   if(PRACTICE && isUniv() && ME && !byKey.viewas) byKey.viewas = `<button class="btn" data-act="viewas">👁 View as</button>`;
+  // Act as Someone (b658): App Developers.
+  if(ACT_MENU_ON && isDev() && ME && !byKey.actas) byKey.actas = `<button class="btn" data-act="actas">🎭 Act as Someone</button>`;
   // Subtract Stock (b258; live since b275): wherever Add Stock is offered.
   if(byKey.addstock && !byKey.substock) byKey.substock = `<button class="btn" data-act="substock">− Subtract Stock</button>`;
   // Not Arrived Yet (b494, practice): beside Subtract Stock, wherever Add Stock is offered.
@@ -25213,7 +25236,34 @@ function vaDraw(){
   $('#modal').querySelectorAll('.va-person').forEach(b=>b.addEventListener('click', ()=>
     viewAsStart({email:b.dataset.email, label:b.dataset.name})));
 }
+/* ---- Act as Someone (b658; see ACT_AS_ON) ---- */
+const ACTAS = { D:null, q:'', log:false };
+async function actAsModal(){
+  if(!ACT_AS_ON) return;
+  const foot = actingAs() ? '<div class="m-foot"><button class="btn btn-ghost" data-act="viewstop">Stop acting</button></div>' : '';
+  openModal(`${mHead('Act as Someone')}<div class="m-body"><div class="cash-empty">Loading…</div></div>`);
+  try{ ACTAS.D = (await post({action:'actAsList', va:null})).result; }
+  catch(e){ openModal(`${mHead('Act as Someone')}<div class="m-body"><div class="err">${esc(e.message)}</div></div>${foot}`); return; }
+  ACTAS.q = '';
+  const L = ACTAS.D.log || [], when = d => { d = new Date(d); return isNaN(d) ? '' : d.toLocaleString(LOCALE, {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}); };
+  openModal(`${mHead('Act as Someone')}
+    <div class="m-body">
+      <div class="hint">Choose a person to use the app as them: their menu, their places, what they may do. Everything you do is saved under their name. Only App Developers can see that you entered it.</div>
+      <input type="search" id="aaQ" class="fin-q" placeholder="Search names, emails or roles">
+      <div class="va-list" id="aaList"></div>
+      ${L.length ? `<details class="aa-log"><summary>Done while acting as someone (${L.length})</summary><div class="al-list">${L.map(x=>`<div class="al-row${x.undone?' undone':''}"><div class="al-main">
+        <div class="al-text">${esc(actView({text:x.text, facts:{}}).line)}</div><div class="al-meta">${esc(when(x.ts))} · as ${esc(x.who)} · entered by ${esc(x.real)}${x.undone?' · <span class="al-undone">Undone</span>':''}</div></div></div>`).join('')}</div></details>` : ''}
+    </div>${foot}`);
+  const draw = () => { const q = fold(ACTAS.q.trim());
+    $('#aaList').innerHTML = vaPeopleByPlace(ACTAS.D.people.filter(p=>!q || fold(p.name + ' ' + p.email + ' ' + (p.roles||[]).map(r=>(r.roleName||'') + ' ' + (r.place||'')).join(' ')).includes(q)))
+      || '<div class="cash-empty">No one matches.</div>'; };
+  draw();
+  $('#aaQ').addEventListener('input', e=>{ ACTAS.q = e.target.value; draw(); });
+  $('#aaList').addEventListener('click', e=>{ const b = e.target.closest('.va-person'); if(b) viewAsStart({act:1, email:b.dataset.email, label:b.dataset.name}); });
+}
 function viewAsStart(v, here){
+  /* b658: nothing still on its way when who you are changes. */
+  if(((v && v.act) || actingAs()) && (inflight || outboxLoad().length)){ toast('Some saves are still being sent. Try again in a moment.', true); return; }
   VA_OVR.set(false); VA_STAR.set(false);   // b520: a new View as (or stopping) always starts as them
   // Whoever is viewed starts where they would, not where the last one was.
   try{ sessionStorage.removeItem(POS_KEY + '_va'); localStorage.removeItem(POS_KEY + '_va'); }catch(e){}
@@ -25231,7 +25281,10 @@ function viewAsBanner(){
   bar.id = 'viewAsBar'; bar.className = 'va-bar no-edit';
   const who = esc(v.label || v.email || v.role);
   const colBtn = `<button class="btn btn-sm" data-act="recstart" title="Live colours, no practice or View as message; App Development › Stop recording ends it">🎬 Record Training Videos</button>`;   // b522
-  if(VA_STAR.get()){
+  if(v.act){
+    bar.innerHTML = `<span>🎭 Acting as <b>${who}</b></span><span class="va-sub">Everything you do is saved as theirs</span>
+      <button class="btn btn-sm" data-act="actas">Someone else</button> <button class="btn btn-sm" data-act="viewstop">Stop acting</button>`;
+  } else if(VA_STAR.get()){
     bar.innerHTML = `👁 Viewing the app as <b>${who}</b> <span class="va-sub">· 🛠 Developer Override is open beside it</span>
       <button class="btn btn-sm" data-act="vaovroff">Close Developer Override</button> ${colBtn} <button class="btn btn-sm" data-act="viewstop">Stop viewing</button>`;
   } else if(VA_OVR.get()){
@@ -25917,7 +25970,7 @@ async function sheetsAnswer(value, okMsg){
 }
 let SHEETS_ASKED = false;
 function sheetsAskMaybe(tries){
-  if(SHEETS_ASKED || PRACTICE || !ME || !ME.sheetsAsk) return;
+  if(SHEETS_ASKED || PRACTICE || !ME || !ME.sheetsAsk || actingAs()) return;   // b658: acting as someone, it is their question
   // Not on top of a window already open: asked as soon as it closes.
   if($('#overlay').classList.contains('show') || document.querySelector('.sure-ov')){
     if((tries||0) < 120) setTimeout(()=>sheetsAskMaybe((tries||0)+1), 5000);
@@ -40671,6 +40724,7 @@ const actWords = (e, v) => [v.line, e.text, e.who||'', v.more.map(x=>x.join(' ')
 /* The drop-down: its button under the sentence, and what it holds. del = the Delete beside a title, where there is one. */
 function actDrop(e, v, open, del){
   const parts = e.parts || [], n = parts.length || v.titles.length, undone = !!e.undoneAt;
+  if(e.real && !v.more.some(x=>x[0]==='Entered by')) v.more.push(['Entered by', e.real + ', acting as ' + (e.who || 'them')]);   // b658: the server sends it to App Developers only
   if(!n && !v.more.length) return '';
   const row = (h, x) => `<div class="al-part${x?' undone':''}"><span class="al-part-t">${h}</span>`;
   return `<button type="button" class="al-tog" data-altog="${esc(e.id)}" aria-expanded="${!!open}">${open?'▾':'▸'} ${n ? (n===1?'1 title':n+' titles') + (v.more.length ? ' and details' : '') : 'Details'}</button>
@@ -42367,6 +42421,7 @@ document.addEventListener('click',async e=>{
   if(a==='fincsv'){ finCsv(); return; }
   if(a==='finrepreset'){ FIN.rep = finRepDefault(); try{ localStorage.removeItem('tbs_finrep'); }catch(e){} finDrawAll(); return; }
   if(a==='viewas'){ viewAsModal(); return; }
+  if(a==='actas'){ actAsModal(); return; }   // b658
   if(a==='placedates'){ datesModal(); return; }
   if(a==='buildnotes'){ buildNotesOpen(); return; }
   if(a==='ctadmin'){ ctAdminOpen(); return; }   // b510
@@ -42620,6 +42675,7 @@ document.addEventListener('click',async e=>{
     practiceBanner(); viewAsBanner(); try{ vaStarPanel(); }catch(e){} try{ if(!soloSetupCheck.done){ soloSetupCheck.done = 1; soloSetupCheck(); } }catch(e){}
     post({action:'practiceInfo'}).then(d=>{ PRACTICE_INFO = (d && d.result) || null; practiceBanner(); }).catch(()=>{});
   }
+  else if(actingAs()) viewAsBanner();   // b658: live, once it is on there
   // Draw last session's data straight away so the page is usable on open.
   // After the touches renderAll leaves for a moment later (section switches, Arrange, wording).
   /* b589 (Gita, 25 Dec: nothing may flash on load): when signed in, the page also waits to know who you are, so the

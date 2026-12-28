@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b657';
+var SERVER_BUILD = 'b658';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -291,7 +291,37 @@ var _trustedWho = null;
 function setTrustedWho_(w) {
   _trustedWho = w || null;
   // The app's own work (auto-close, the pre-order sheet) is nobody's to ↶ (b539).
-  if (w && !w.email && /^(The app|Pre-order sheet|Read only)$/.test(String(w.name || ''))) _undoKey = '';
+  if (w && !w.email && /^(The app|Pre-order sheet|Read only)$/.test(String(w.name || ''))) { _undoKey = ''; _realBy = null; }
+}
+/* b658 (Gita, 28 Dec: "I need an app developr override where I can actually operate as another user ... I need the app
+   to record it as if Sri Kunda did it"; and "yes" to keeping a note of who really entered it, for App Developers only):
+   while an App Developer acts as someone, the Cloudflare server names the App Developer here. Every record is the other
+   person's; each Activity Log row written also keeps, in columns of its own, who really entered it (the row is written
+   anyway, so nothing extra is). Only App Developers are ever sent it. */
+var _realBy = null, _realRows = 0;
+function setRealBy_(email, name) { _realBy = email ? { email: String(email).toLowerCase(), name: String(name || '').slice(0, 60) } : null; _realRows = 0; }
+function realStamp_(rows) {
+  dbAddCols_('_activity', ['realBy', 'realName']);
+  rows.forEach(function (r) { if (r) { r.realBy = _realBy.email; r.realName = _realBy.name; } });
+  _realRows += rows.length;
+}
+/* A change that leaves no Activity Log row of its own (a message in a call for help) still gets one, hidden from the
+   log, so nothing done as someone else is without its note. */
+function realNote_(action, season) {
+  if (!_realBy || _realRows || /^(rcDraft|saveCloseDraft|supportSeen)$/.test(action)) return;   // drafts are not changes yet
+  activitySheet_(); dbAddCols_('_activity', ACTIVITY_HEADERS);
+  dbInsert_('_activity', { id: 'A' + Utilities.getUuid().replace(/-/g, '').slice(0, 10), ts: new Date(),
+    season: String(season || ''), who: _cashBy || '', action: String(action || ''),
+    text: { supportMsg: 'Wrote in a call for help', supportCatsSet: 'Changed who helps with what', lowStockSet: 'Changed the low stock alerts' }[action] || 'A change (' + action + ')',
+    locs: '', regions: '', moves: '', undo: '', undoneAt: '', undoneBy: '', parts: '', undoneParts: '',
+    jrn: '', quiet: '1', redo: '', whoKey: _undoKey });
+}
+/* What App Developers did while acting as someone, newest first (App Developers only; the server checks). */
+function realList_() {
+  if (!dbHas_('_activity')) return [];
+  return objectsOf_('_activity').filter(function (r) { return r && r.id && String(r.realBy || ''); }).reverse().slice(0, 200)
+    .map(function (r) { return { id: String(r.id), ts: r.ts, who: String(r.who || ''), real: String(r.realName || r.realBy),
+      text: hqWhText_(stockEntryText_(r)), undone: !!r.undoneAt }; });
 }
 /* b539 (Gita, 22 Dec: everyone, every permission level, has ↶ ↷, and they
    ONLY undo/redo what that one person did, App Developers included): the
@@ -302,6 +332,8 @@ var _undoKey = '';
 function setUndoKey_(k) { _undoKey = String(k || ''); }
 function undoMine_(r) {
   if (!_undoKey || !r) return false;
+  // b658: acting as someone, ↶ ↷ reach only what this App Developer did as them, never what they did themselves.
+  if (_realBy && String(r.realBy || '') !== _realBy.email) return false;
   var k = String(r.whoKey || '');
   if (k) return k === _undoKey;
   // Lines written before b539 carry only a name: a signed-in person's own name still matches.
@@ -1420,6 +1452,7 @@ function handle(e) {
          request. Each round trip to Apps Script costs a second or more, so
          every such action cost two — which is why adding a link or moving stock
          felt slow when the work itself takes milliseconds. */
+      try { realNote_(action, params.season); } catch (e) {}   // b658
       var rev = bumpRev_();
       var body = '';
       if (params.wantState) {
@@ -5718,6 +5751,7 @@ function dbInsert_(t, rows) {
   rows = Array.isArray(rows) ? rows : [rows];
   if (!rows.length) return;
   jrnTouch_(t);
+  if (_realBy && t === '_activity') realStamp_(rows);   // b658
   if (_jrnSnap && t === '_activity') rows.forEach(function (r) { if (r && r.id) _jrnActs.push(String(r.id)); });
   var cols = storeRead_(t).cols;
   STORE_.append(t, rows.map(function (o) {
@@ -14114,7 +14148,7 @@ function activityList_(who, seasonId, only) {
     out.push({ id: String(r.id), ts: r.ts, who: String(r.who || ''), whoId: whoKeyMail_(r.whoKey), action: String(r.action || ''), season: String(r.season || ''),
       text: hqWhText_(stockEntryText_(r)), locs: String(r.locs || '').split(',').filter(Boolean), regions: regions,
       moves: String(r.moves || '').split(',').filter(Boolean),
-      facts: actFacts_(r, who),
+      facts: actFacts_(r, who), real: who.appDev && String(r.realBy || '') ? String(r.realName || r.realBy) : undefined,   // b658: App Developers only
       canUndo: (String(r.action) === 'addBook' ? !!addedBookId_(r) : !!String(r.undo || '')) && !r.undoneAt, undoneAt: r.undoneAt || '', undoneBy: String(r.undoneBy || ''),
       parts: (function () {
         var gone = String(r.undoneParts || '').split(',').filter(Boolean);
