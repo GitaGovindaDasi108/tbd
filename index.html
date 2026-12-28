@@ -3821,7 +3821,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b647</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b648</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -4604,6 +4604,10 @@ function fromLocalInput(str){
 /* b602 (Gita, 26 Dec: "undo that rule, and have everything show exactly as it is calculated, to the second
    decimal point"): rupees are no longer rounded up to a whole rupee (b383). They show their paise like every
    other currency's cents: whole as 2,150, a part always in two places, 2,150.50. */
+/* b648 (Gita, 28 Dec 2026, 1:20 PM IST: "Can we display decimals in rupees only when there are values? If it's .00 then the
+   digits beyond the decimals don't need to show."): the two places that still wrote ₹ amounts with .00 (Cash Tracker
+   amounts and receipts) leave it off whole rupees. Other currencies keep their .00. Practice first. */
+const INR_TRIM_ON = PRACTICE_NEW;
 const fmt = n => { const v = Math.round((Number(n)||0)*100)/100;
   return v.toLocaleString('en-US', Number.isInteger(v) ? {maximumFractionDigits:0} : {minimumFractionDigits:2, maximumFractionDigits:2}); };
 // Money always shows its cents, .00 included (b299, Gita).
@@ -9014,6 +9018,7 @@ function poItemHTML(x){
    spreadsheet"): the place decides, whoever is looking: an event lists its own region's only, Global Level and Season
    Leads included. The season page and Global Level still have every region's. */
 const PO_EVENT_ON = true;
+const PO_BACK_ON = PRACTICE_NEW;   // b648: a sheet pre-order deleted from the Sales Log goes back to the To Do
 const anyRegionOfLoc = loc => regionOfLoc(loc) || ((STATE.allRegions||[]).find(r=>r.whLoc===loc)||{}).regionId || '';
 /** Is a sheet pre-order kept at loc another region's than the page's (one whose place this person isn't told is not) */
 function sheetPoElsewhere(loc){ const r = anyRegionOfLoc(loc); return !!r && r !== regionOfLoc(CUR_LOC); }
@@ -13596,7 +13601,7 @@ function sigPadBind(){
 }
 function rcptAmt(n, cur){
   n = Math.round((Number(n)||0)*100)/100;
-  if(cur==='INR') return '₹' + n.toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2});
+  if(cur==='INR') return '₹' + n.toLocaleString('en-IN', INR_TRIM_ON && Number.isInteger(n) ? {maximumFractionDigits:0} : {minimumFractionDigits:2, maximumFractionDigits:2});   // b648
   return `${fmt(n, cur)} ${CUR_SYM[cur]||cur}`;
 }
 function rcptSum(L){ const m = {}; L.forEach(l=>{ if(l.amt) m[l.cur] = (m[l.cur]||0) + l.amt; }); return m; }
@@ -27408,7 +27413,7 @@ function cashTrim(n,cur){
 function cashFmt(n,cur){
   cur = String(cur||'').toUpperCase();
   const v = Math.round((Number(n)||0)*100)/100;
-  const num = v.toFixed(2);   // .00 shown too (b299, Gita)
+  const num = INR_TRIM_ON && cur==='INR' && Number.isInteger(v) ? String(v) : v.toFixed(2);   // .00 shown too (b299, Gita); not on whole rupees (b648)
   const sym = CUR_SYM[cur] || cur;             // unknown currency: show its code
   return CUR_PRE[cur] ? sym+num : num+' '+sym;
 }
@@ -41760,7 +41765,7 @@ document.addEventListener('click',e=>{
   labelInline(el.getAttribute('data-key'));
 }, true);
 
-document.addEventListener('click',e=>{
+document.addEventListener('click',async e=>{
   /* Real links open normally. A link that carries an action of the app's own
      (a region's or season's name in a table) is the app's to handle — those
      used to be swallowed here, so tapping one did nothing. */
@@ -42458,6 +42463,23 @@ document.addEventListener('click',e=>{
   if(a==='delsale'){
     const id=t.dataset.id;
     const bundle=t.dataset.bundle;
+    /* b648 (Gita, 28 Dec 2026, 1:17 PM IST: "When it is deleted from the Sales Log, it needs to return to the to-do section."
+       "When it is deleted from the to-do, it needs to be deleted and not return."): a pre-order sheet's sale deleted in the
+       Sales Log is handed back: an open pre-order again, its copy back on the shelf. From the To Do it is deleted, for good. */
+    const pbM = bundle ? (STATE.sales||[]).filter(x=>x.bundle===bundle) : (STATE.sales||[]).filter(x=>x.saleId===id);
+    if(PO_BACK_ON && t.closest('#log') && pbM.length && isSheetPo(pbM[0]) && pbM.some(m=>m.type==='SALE' && m.delivered)){
+      const nm = (bookById(pbM[0].bookId)||{}).name || 'this pre-order';
+      if(!await askSure('Take back ' + (pbM.length > 1 ? 'these ' + pbM.length + ' copies of ' : '') + nm + (pbM[0].name ? ' for ' + pbM[0].name : '') +
+        '? It goes back to the To Do as a pre-order still to hand over, and the book goes back on the shelf. A payment taken in the app is taken back too.', 'Back to To Do')) return;
+      const sheetPaid = m => (m.p1type||'')!==PENDING_TYPE && !m.payPlace && (m.p1type==='Unknown');
+      commit(bundle ? {action:'deleteBundle', bundle, poBack:true} : {action:'deleteSale', saleId:id, poBack:true},
+        st=>{ st.sales.filter(x=>bundle ? x.bundle===bundle : x.saleId===id).forEach(m=>{
+                if(m.type==='SALE' && m.delivered){ const back = restoreLocOf(m); if(back){ invAdd(st, back, m.bookId, 1); reconBack(st, back, m.bookId); }
+                  Object.assign(m, {type:'PREORDER', delivered:false, dsource:'', dfrom:'', deliveredBy:''}); }
+                if(!sheetPaid(m) && isPaid(m)) Object.assign(m, {pending:true, paid:false, p1type:PENDING_TYPE, p1amt:(Number(m.p1amt)||0)+(Number(m.p2amt)||0), p2type:'', p2amt:0, p2cur:''}); }); },
+        'Back in the To Do'); reconBell();
+      return;
+    }
     if(bundle){
       const members=(STATE.sales||[]).filter(x=>x.bundle===bundle);
       const n=members.length;

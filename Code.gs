@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b647';
+var SERVER_BUILD = 'b648';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -9209,7 +9209,7 @@ function restoreSales_(rows) {
 
 function doDeleteBundle(p) {
   var members = bundleMembers_(p.bundle);
-  members.forEach(function (m) { doDeleteSale({ saleId: String(m.saleId) }); });
+  members.forEach(function (m) { doDeleteSale({ saleId: String(m.saleId), poBack: p.poBack }); });
 }
 
 function doMarkPaidBundle(p) {
@@ -10294,6 +10294,7 @@ function doDeleteSale(p, noShelf) {   // noShelf (b569): an extra sale, its book
   var saleId = String(p.saleId);
   var target = null;
   objectsOf_('_sales').forEach(function (s) { if (String(s.saleId) === saleId) target = s; });
+  if (target && p.poBack && PO_BACK_ON_ && poBaseOf_(saleId)) { poBackToDo_(target); return; }   // b648
   // Already gone: the page's optimistic delete beat us here, or the write was
   // retried. Either way the end state is what the caller wanted, so succeed
   // quietly instead of throwing a scary error at them.
@@ -16735,6 +16736,24 @@ function poUndeliver_(s) {
   var src = String(s.dsource) === DSRC_WAREHOUSE ? deliveredFrom_(s) : '';
   if (src) { var map = loadInvMap_(); addQty_(map, src, String(s.bookId), 1); saveInvMap_(map); markDirty_(src); }
   dbUpdate_('_sales', firstOnly_({ saleId: String(s.saleId) }), { type: 'PREORDER', delivered: false, dsource: '', dfrom: '', deliveredBy: '' });
+}
+/* b648 (Gita, 28 Dec 2026, 1:17 PM IST: "When it is deleted from the Sales Log, it needs to return to the to-do section."
+   and "When it is deleted from the to-do, it needs to be deleted and not return."): Delete on a pre-order sheet's sale in
+   the Sales Log (poBack) takes back the handing over (the copy goes back on its shelf) and the payment taken in the app, so
+   it is an open pre-order in the To Do again. A payment the sheet itself says was made stays. The sheet is told "No" on
+   its next visit. Deleted from the To Do it is deleted as before, for good. Practice first (core.js). */
+var PO_BACK_ON_ = false;
+function setPoBack_(v) { PO_BACK_ON_ = !!v; }
+function poBackToDo_(s) {
+  var id = String(s.saleId), base = poBaseOf_(id), cfg = poCfgOfBase_(base);
+  var was = cfg ? (poSeen_(cfg.id)[base.split('_').slice(1).join('_')] || null) : null;
+  poUndeliver_(s);
+  if (!(was && was.y) && !pendingFlag_(s)) {
+    dbUpdate_('_sales', firstOnly_({ saleId: id }), { pending: true, paid: false, p1type: PENDING_TYPE_, p1amt: round2_((Number(s.p1amt) || 0) + (Number(s.p2amt) || 0)), p2type: '', p2cur: '', p2amt: 0, pmore: '',
+      dueamt: 0, duecur: '', payPlace: '' });
+    rasikaSync_(String(s.bundle || '') || id, false);
+  }
+  markDirty_(String(s.location));
 }
 function poLegs_(base) {
   return objectsOf_('_sales').filter(function (s) { return poBaseOf_(s.saleId) === base; })
