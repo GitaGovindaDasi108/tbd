@@ -3871,7 +3871,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b672</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b673</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -27871,10 +27871,14 @@ function ctScope(){
    was laready with rasiks, that should stay to the right."): cash handed to Rasika is mine when I am the Cash person of the place it
    came from, whoever pressed Transfer (a lead can record it for them). Where a place has no Cash person, whoever made the transfer.
    "Already with Rasika" is never anyone's: it stays under Cash with others. */
+const ctOwnerOf = a => { try{ const r = (STATE.regions||[]).find(x=>regionBankId(x.regionId)===a); return r ? (r.whLoc ? ctPerson(r.whLoc) : null) : ctPerson(a); }catch(e){ return null; } };
+/* b673 (Gita, 28 Dec 2026, 5:08 PM IST: "HIgh level admins (finance, universal) should be able to see who has what cash."): for
+   Finance and Universal, each line of Rasika's drop-down says whose hands it came through, or that it was already with her. */
+const CT_WHO_ON = true;
+const ctWhoMe = () => CT_WHO_ON && ['U', 'F'].includes(financeMe());
 function ctRasMine(c){
   if(!CT_MC_ON) return ctMyName(c.by);
-  let o = null;
-  try{ const r = (STATE.regions||[]).find(x=>regionBankId(x.regionId)===c.fromAcct); o = r ? (r.whLoc ? ctPerson(r.whLoc) : null) : ctPerson(c.fromAcct); }catch(e){ o = null; }
+  const o = ctOwnerOf(c.fromAcct);
   const e = o && String(o.email||'').toLowerCase();
   return e ? e===ctMail() : ctMyName(c.by);
 }
@@ -27896,8 +27900,8 @@ function ctLots(S){
       if(c.kind!=='MOVE'){ if(c.toAcct) put(c.toAcct, c.cur, c.toAcct, n); return; }
       if(!rkIs(c)) (moved[c.fromAcct] = moved[c.fromAcct] || {})[c.cur] = ctR2((moved[c.fromAcct][c.cur]||0) + n);
       (moved[c.toAcct] = moved[c.toAcct] || {})[c.cur] = ctR2((moved[c.toAcct][c.cur]||0) - n);
-      const tag = RAS_COL_ON && c.toAcct==='BANK' && !rkIs(c) && ctRasMine(c) ? 'm|' : '';   // b664: handed to Rasika by me
-      take(c.fromAcct, c.cur, n, c.toAcct).forEach(([o, x])=>put(c.toAcct, c.cur, tag + String(o).replace(/^m\|/, ''), x)); });   // (cash coming back from Rasika loses the mark)
+      const tag = RAS_COL_ON && c.toAcct==='BANK' && !rkIs(c) && ctRasMine(c) ? 'm|' : CT_WHO_ON && c.toAcct==='BANK' && rkIs(c) ? 'r|' : '';   // b664: handed to Rasika by me; b673: r| already with her
+      take(c.fromAcct, c.cur, n, c.toAcct).forEach(([o, x])=>put(c.toAcct, c.cur, tag + String(o).replace(/^[mr]\|/, ''), x)); });   // (cash coming back from Rasika loses the mark)
   // Lent out as change: gone from the lender until it is given back.
   (STATE.change||[]).forEach(c=>{ if(c && !c.returnedAt && c.source && c.source!=='OTHER' && (S.all || mine[c.loc] || mine[c.source])) put(c.source, c.cur, '~change', -(Number(c.amt)||0)); });
   return {L, moved};
@@ -28008,16 +28012,18 @@ function ctBuild(){
   if(!people.length) person(null);
   const real = people.filter(p=>p.src.length || !p.none || people.length===1).sort((a, b)=>(b.mine?1:0) - (a.mine?1:0) || a.name.localeCompare(b.name));
   const ra = {key:'~rasika', name:CT_RASIKA, rasika:true, mine:!!(ME && /^rasika\b/i.test(ME.name||'')), src:[]};
-  Object.keys(L.BANK||{}).forEach(c=>L.BANK[c].forEach((v, k)=>ra.src.push({acct:'BANK', from:String(k).replace(/^m\|/, ''), mt:String(k).indexOf('m|')===0, cur:c, amt:v})));
+  Object.keys(L.BANK||{}).forEach(c=>L.BANK[c].forEach((v, k)=>ra.src.push({acct:'BANK', from:String(k).replace(/^[mr]\|/, ''), mt:String(k).indexOf('m|')===0, rk:String(k).indexOf('r|')===0, cur:c, amt:v})));
+  const who = ctWhoMe(), hands = x => { if(x.rk) return 'already with Rasika'; const o = ctOwnerOf(x.from); return o && o.name ? 'from ' + o.name : ''; };
   const grp = src => { const g = {};
-    src.forEach(x=>{ const l = label(x.from) + (x.wait ? ' → ' + x.wait : ''), k = (name[x.from] ? x.from : l) + (x.wait ? '>' + x.wait : '');
-      (g[k] = g[k] || {name:l, sub:x.wait ? 'waiting to be confirmed' : (name[x.from]||{}).sub||'', m:{}}); ctAdd(g[k].m, x.cur, x.amt); });
+    src.forEach(x=>{ const l = label(x.from) + (x.wait ? ' → ' + x.wait : ''), h = who ? hands(x) : '', k = (name[x.from] ? x.from : l) + (x.wait ? '>' + x.wait : '') + (h ? '#' + h : '');
+      (g[k] = g[k] || {name:l, sub:h || (x.wait ? 'waiting to be confirmed' : (name[x.from]||{}).sub||''), m:{}}); ctAdd(g[k].m, x.cur, x.amt); });
     return Object.values(g).filter(x=>ctHas(x.m)); };
   if(RAS_COL_ON){ ra.totM = ctSum(ra.src.filter(x=>x.mt)); ra.totO = ctSum(ra.src.filter(x=>!x.mt)); ra.listM = grp(ra.src.filter(x=>x.mt)); ra.listO = grp(ra.src.filter(x=>!x.mt)); }
   real.concat(ra).forEach(p=>{ p.total = ctSum(p.src); const g = {};
     p.src.forEach(x=>{ const l = label(x.from) + (x.wait ? ' → ' + x.wait : ''), k = (name[x.from] ? x.from : l) + (x.wait ? '>' + x.wait : '');
       (g[k] = g[k] || {name:l, sub:x.wait ? 'waiting to be confirmed' : (name[x.from]||{}).sub||'', m:{}}); ctAdd(g[k].m, x.cur, x.amt); });
     p.list = Object.values(g).filter(x=>ctHas(x.m)); });
+  if(who) ra.list = grp(ra.src);   // b673
   /* An event on view until it closes. One closed before its cash went to Rasika stays while it still has some, so it can't be lost sight of. */
   S.rows = S.places.filter(p=>ctHas(p.mine) || ctHas(p.others) || (p.kind!=='hd' && !p.closed && !(S.all && p.kind==='wh')));
   return {S, people:real.concat(ra)};
