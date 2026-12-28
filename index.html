@@ -10191,8 +10191,13 @@ function steady(fn){
   finally{
     STILL.late = null; late.forEach(f=>{ try{ f(); }catch(e){} });   // the last touches (wording, switches) before it is seen, not a moment after
     try{ balNow(); }catch(e){}
+    try{ sxNow(); }catch(e){}      // a wide table's ‹ › bar takes room of its own
     STILL.depth--;
-    if(keep) try{ keep(); }catch(e){} else document.body.style.minHeight = '';
+    if(keep){ try{ keep(); }catch(e){}
+      /* Date boxes, phone boxes and searchable drop-downs are put in place just after this, still before anything is seen:
+         once more then, unless the caller went somewhere on purpose. */
+      const y = scrollY; Promise.resolve().then(()=>{ try{ if(!STILL.depth && Math.abs(scrollY - y) <= 1 && STILL.at===stillPlace()) keep(); }catch(e){} }); }
+    else document.body.style.minHeight = '';
   }
 }
 /* The last touches of a redraw: within a held one straight away, otherwise a moment later, as before. */
@@ -12833,7 +12838,8 @@ function sxCap(el){
   const cap = Math.round(el.clientWidth * SX_NAME);
   if(el.scrollWidth > el.clientWidth + 2 && st.offsetWidth > cap){ el.style.setProperty('--sx-cap', cap + 'px'); el.classList.add('sx-cap'); }
 }
-function sxAll(){ if(SX_T) return; SX_T = requestAnimationFrame(()=>{ SX_T = 0; document.querySelectorAll(SX_SEL).forEach(el=>{ try{ sxCap(el); sxCue(el); }catch(e){} }); }); }
+function sxNow(){ document.querySelectorAll(SX_SEL).forEach(el=>{ try{ sxCap(el); sxCue(el); }catch(e){} }); }
+function sxAll(){ if(SX_T) return; SX_T = requestAnimationFrame(()=>{ SX_T = 0; sxNow(); }); }
 try{
   new MutationObserver(ms=>{ if(ms.some(m=>![...m.addedNodes, ...m.removedNodes].every(n=>n.classList && n.classList.contains('sx-bar')))) sxAll(); })
     .observe(document.body, {childList:true, subtree:true});
@@ -23597,7 +23603,7 @@ async function finQuietRefresh(){
     FIN.D = d.result; EXP.todo = todo.result; EXP.all = all.result || []; if(o) EXP.opt = o.result; FIN.fromCache = false; FIN.recAt = recAt; if(FIN.pb) FIN.pb.d = null;
     finCacheSave();
     if(!same && FIN_LINKS) setTimeout(finLinksQuiet, 0);   // kept on screen while the latest arrive (b293)
-    if(!same && FINP.on && !$('#overlay').classList.contains('show')){ const y = window.scrollY; finRender(); window.scrollTo(0, y); }
+    if(!same && FINP.on && !$('#overlay').classList.contains('show')){ finRender(); }
     else if(!same) FIN.due = true;
   }catch(e){ FIN.due = true; }
   FIN.busy = false;
@@ -24596,7 +24602,7 @@ const FIN_LINK_OPEN = new Set();
 async function finLinksQuiet(){
   try{ const L = (await post({action:'expLinkList'})).result;
     if(JSON.stringify(L) === JSON.stringify(FIN_LINKS)) return;
-    FIN_LINKS = L; if(FINP.on && FINP.sec==='reimb' && FIN.rb.tab==='links'){ const y = window.scrollY; finLinksRender(); window.scrollTo(0, y); } }catch(e){}
+    FIN_LINKS = L; if(FINP.on && FINP.sec==='reimb' && FIN.rb.tab==='links'){ steady(finLinksRender); } }catch(e){}
 }
 // Asked to be turned back on first, then the ones still working, then the rest; newest first within each.
 function finLinksSorted(){
