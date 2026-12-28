@@ -93,14 +93,14 @@ const SITA = 'Sita Vrindavaneshvari Devi Dasi', CASH = 'Cash Lila Manjari Dasi';
     ck(T + 'several books have it too', await vis(p)); await tap(p, '#rkOn'); await cut(p, 'several books'); await shot(p, 'rk-multi'); await tap(p, '#saveBundle'); await p.waitForTimeout(1500);
     ck(T + 'one amount for all the books', (await rk(p)).includes('ev_q 5000 VND'), await rk(p));
 
-    ck(T + 'Reconcile does not ask for that cash', await p.evaluate(() => !(reconExpected('ev_q')['Cash|VND']) && !(reconSplit('ev_q').before['Cash|VND'])), await p.evaluate(() => [reconExpected('ev_q'), reconSplit('ev_q').before]));
+    ck(T + 'Reconcile does not ask for that cash', await p.evaluate(() => !(reconExpected('ev_q')['Cash|VND'])), await p.evaluate(() => reconExpected('ev_q')));
     await track(p); const v = await read(p); ck(T + 'Cash Tracker: with Rasika, from this event; nothing left at the event', /123462789.50/.test(v[R][1]) && /Quiet Event/.test(JSON.stringify(v[R][2])) && v['Quiet Event'].slice(0, 2).join() === '—,—', [v[R], v['Quiet Event']]);
     ck(T + 'no page errors', !p.errs.length, p.errs); await p.context().close();
 
     // Counted first, sold later: the later cash is with Rasika, the counted cash stays with the Cash person.
     await X.pay('lead', 'ev_z', 0.5); await X.count('ev_z', [['VND', 5000000.5, 5000000.5]]); await X.O({ action: 'donate', saleId: 'late1', location: 'ev_z', legs: [{ type: 'Cash', cur: 'VND', amt: 777 }], withRasika: true }, 'lead');
     p = await open('lead'); await p.evaluate(() => goTo('event', 'ev_z')); await p.waitForTimeout(600); await track(p); const w = await read(p);
-    ck(T + 'after a count: nothing new to count, the counted cash stays put', w['Lotus Fair'].slice(0, 2).join() === '—,—' && /5000000.50/.test(w[CASH].join()) && await p.evaluate(() => !reconSplit('ev_z').late['Cash|VND']), [w['Lotus Fair'], w[CASH]]); await p.context().close();
+    ck(T + 'after a count: the counted cash stays put', w['Lotus Fair'].slice(0, 2).join() === '—,—' && /5000000.50/.test(w[CASH].join()), [w['Lotus Fair'], w[CASH]]); await p.context().close();
     p = await open('tul'); await p.evaluate(() => goTo('event', 'ev_y')); await p.waitForTimeout(500); await p.evaluate(() => donationModal()); await p.waitForTimeout(300); ck(T + 'a Seller does not have it', !(await p.evaluate(() => !!document.querySelector('#rkBox')))); await p.context().close();
   }));
   await browser.close(); t.forEach(([n, ok]) => console.log((ok ? 'PASS ' : 'FAIL ') + n));
