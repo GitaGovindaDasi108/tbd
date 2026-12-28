@@ -1,5 +1,5 @@
-/* Optional, needs Playwright + Chromium: node test/browser-rcremoved655.js   (SHOT=dir keeps screenshots)
-   b655 (Gita, 28 Dec 2026: "Remove 2 and 3 from practice"): 🔁 Recount and the separate line for sales made after a count
+/* Optional, needs Playwright + Chromium: node test/browser-rcremoved658.js   (SHOT=dir keeps screenshots)
+   b658 (Gita, 28 Dec 2026: "Remove 2 and 3 from practice"): 🔁 Recount and the separate line for sales made after a count
    are gone from practice. The real server code, at iPhone, Android and desktop sizes: practice says what live says after a
    count, and the rows the old feature left in practice change nothing. */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){ return require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'); } })();

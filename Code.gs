@@ -2640,7 +2640,7 @@ var RECON_HEADERS = ['id','ts','location','kind','bookId','ptype','cur','expecte
                      'answer','answeredBy','answeredAt','note','dest','files'];
 function reconAll_() {
   if (!dbHas_('_recon')) return [];
-  // Practice may still hold rows of a feature that was taken out (b599, b655): they are read by nothing.
+  // Practice may still hold rows of a feature that was taken out (b599, b658): they are read by nothing.
   return objectsOf_('_recon').filter(function (r) { return r && r.id && !/^(before|after|got|out)$/.test(String(r.kind)); }).map(function (r) {
     return { id: String(r.id), ts: r.ts ? dateText_(r.ts) : '', location: String(r.location || ''), kind: String(r.kind || 'book'),
              bookId: String(r.bookId || ''), ptype: String(r.ptype || ''), cur: String(r.cur || ''),
