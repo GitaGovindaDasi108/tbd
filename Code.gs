@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b649';
+var SERVER_BUILD = 'b650';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -16740,20 +16740,39 @@ function poUndeliver_(s) {
 /* b648 (Gita, 28 Dec 2026, 1:17 PM IST: "When it is deleted from the Sales Log, it needs to return to the to-do section."
    and "When it is deleted from the to-do, it needs to be deleted and not return."): Delete on a pre-order sheet's sale in
    the Sales Log (poBack) takes back the handing over (the copy goes back on its shelf) and the payment taken in the app, so
-   it is an open pre-order in the To Do again. A payment the sheet itself says was made stays. The sheet is told "No" on
+   it is an open pre-order in the To Do again. A payment the sheet itself recorded stays (b650). The sheet is told "No" on
    its next visit. Deleted from the To Do it is deleted as before, for good. Practice first (core.js). */
 var PO_BACK_ON_ = false;
 function setPoBack_(v) { PO_BACK_ON_ = !!v; }
 function poBackToDo_(s) {
-  var id = String(s.saleId), base = poBaseOf_(id), cfg = poCfgOfBase_(base);
-  var was = cfg ? (poSeen_(cfg.id)[base.split('_').slice(1).join('_')] || null) : null;
+  var id = String(s.saleId);
+  var paidHere = poPaidInApp_(id);
   poUndeliver_(s);
-  if (!(was && was.y) && !pendingFlag_(s)) {
+  if (paidHere && !pendingFlag_(s)) {
     dbUpdate_('_sales', firstOnly_({ saleId: id }), { pending: true, paid: false, p1type: PENDING_TYPE_, p1amt: round2_((Number(s.p1amt) || 0) + (Number(s.p2amt) || 0)), p2type: '', p2cur: '', p2amt: 0, pmore: '',
       dueamt: 0, duecur: '', payPlace: '' });
     rasikaSync_(String(s.bundle || '') || id, false);
   }
   markDirty_(String(s.location));
+}
+/* b650 (Gita, 28 Dec 2026, 1:26 PM IST: "When the pre-order went back, it went back as "paid" instead of payment pending. It
+   needs to go back to its same state of payment that it was at in the spreadsheet."): the sheet cannot say any more (the app
+   wrote "yes" back into it), so the Activity Log does: was this sale last made paid by something done in the app (Deliver
+   with a payment type, Mark paid) and not undone? Then it goes back to pending. Read only on this rare take-back. */
+function poPaidInApp_(id) {
+  if (!dbHas_('_activity')) return false;
+  var acts = objectsOf_('_activity').filter(function (r) { return !String(r.undoneAt || '') && String(r.jrn || '').indexOf(id) >= 0; })
+    .sort(function (a, b) { return new Date(a.ts) - new Date(b.ts); });
+  var inApp = false;
+  acts.forEach(function (r) {
+    var j; try { j = JSON.parse(String(r.jrn || '[]')); } catch (e) { return; }
+    (Array.isArray(j) ? j : []).forEach(function (e) {
+      if (!e || e.t !== '_sales' || String(e.k) !== id || !e.b || !e.a) return;
+      var was = !pendingFlag_(e.b), now = !pendingFlag_(e.a);
+      if (!was && now) inApp = true; else if (was && !now) inApp = false;
+    });
+  });
+  return inApp;
 }
 function poLegs_(base) {
   return objectsOf_('_sales').filter(function (s) { return poBaseOf_(s.saleId) === base; })
