@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b653';
+var SERVER_BUILD = 'b656';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -16639,6 +16639,8 @@ function poSeen_(cfgId) {
 }
 var PO_FIELDS = ['n', 'p', 'e', 'q', 'c', 'y', 'h', 'r', 't'];
 function poVals_(r) { var o = {}; PO_FIELDS.forEach(function (k) { o[k] = r[k]; }); return o; }
+/* b656: a sheet row as it will read once the app's write-back (r.wb) is in it. */
+function poWb_(v, r) { if (r && r.wb) { if (r.wb.y !== undefined) v.y = r.wb.y; if (r.wb.h !== undefined) v.h = r.wb.h; } return v; }
 
 /** What a visit from the sheet would change, without changing anything. */
 function poSheetPlan_(cfg, p) {
@@ -16674,13 +16676,18 @@ function poSheetPlan_(cfg, p) {
     /* b484: how it was paid, from the sheet. Its first visit since the column came only fills in "Unknown";
        after that, a change in the sheet changes the pre-order. */
     if (changed('t') && r.t && poTypeLegs_(legs, r.t, !was || was.t === undefined).length) d.push('paytype');
-    if (d.length) ops.push({ op: 'update', base: base, r: r, what: d });
-    else if (!was || JSON.stringify(was) !== JSON.stringify(v)) ops.push({ op: 'seen', base: base, r: r });
     // The app is ahead of the sheet (marked paid or delivered there): write it back.
     var wantY = changed('y') ? r.y : appPaid, wantH = waits || changed('h') ? r.h : appHanded;
-    if ((wantY !== r.y && parsed.cols.pay !== undefined) || (wantH !== r.h && parsed.cols.handed !== undefined))
+    if ((wantY !== r.y && parsed.cols.pay !== undefined) || (wantH !== r.h && parsed.cols.handed !== undefined)) {
       back.push({ row: r.row, ts: r.ts, pay: wantY ? 'yes' : 'No', handed: wantH ? 'yes' : 'No',
                   payCol: parsed.cols.pay, handedCol: parsed.cols.handed });
+      /* b656 (Gita, 28 Dec 2026, 1:52 PM IST: Ritika's pre-order, delivered with cash at Rohini, went back to unpaid and not
+         handed over two minutes later): what the app writes into the sheet is remembered as seen, so the next visit does
+         not take the app's own "No" (written while the sale was back in the To Do) as the sheet changing its mind. */
+      r.wb = {}; if (parsed.cols.pay !== undefined) r.wb.y = wantY; if (parsed.cols.handed !== undefined) r.wb.h = wantH;
+    }
+    if (d.length) ops.push({ op: 'update', base: base, r: r, what: d });
+    else if (!was || JSON.stringify(was) !== JSON.stringify(poWb_(Object.assign({}, v), r))) ops.push({ op: 'seen', base: base, r: r });
   });
   var gone = Object.keys(groups).filter(function (b) { return !present[b]; });
   var total = Object.keys(groups).length;
@@ -16801,7 +16808,7 @@ function doPoSheetSync(p) {
   plan.ops.forEach(function (op) {
     var r = op.r;
     if (op.op === 'forget') { delete seen[op.hash]; return; }
-    if (op.op === 'seen') { seen[r.hash] = poVals_(r); return; }
+    if (op.op === 'seen') { seen[r.hash] = poWb_(poVals_(r), r); return; }
     if (op.op === 'delete') {
       poLegs_(op.base).forEach(function (s) { doDeleteSale({ saleId: String(s.saleId) }); });
       n.del++; return;
@@ -16846,7 +16853,7 @@ function doPoSheetSync(p) {
       { pending: true, paid: false, p1type: PENDING_TYPE_, dueamt: 0, duecur: '', payPlace: '' });
     if (w.deliver) poLegs_(op.base).forEach(function (s) { if (!isDelivered_(s)) poDeliver_(s); });
     if (w.undeliver) poLegs_(op.base).forEach(poUndeliver_);
-    seen[r.hash] = poSeenVals_(r, op.base); n.chg++;
+    seen[r.hash] = poWb_(poSeenVals_(r, op.base), r); n.chg++;
   });
   if (JSON.stringify(seen) !== seenWas) propSet_('poSeen:' + cfg.id, JSON.stringify(seen));
   var parts = [];
