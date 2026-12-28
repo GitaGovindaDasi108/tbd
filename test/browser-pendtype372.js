@@ -91,7 +91,7 @@ const API = 'http://api.test/';
   const srv = async () => (await O({ action: 'getState', season: SA })).state.sales || [];
   const sum = L => Math.round(L.reduce((t, s) => t + (Number(s.p1amt) || 0) + (Number(s.p2amt) || 0), 0) * 100) / 100;
   const xd = pg => pg.evaluate(() => ({ shown: !$('#xdBox').hidden, amt: $('#xdAmt').value, hint: $('#xdHint').textContent }));
-  const typeShown = pg => pg.evaluate(() => { const f = $('#ptype').closest('.field'); return getComputedStyle(f).display !== 'none'; });
+  const typeShown = pg => pg.evaluate(() => { const f = $('#ptype').closest('.field'); return f.checkVisibility({ visibilityProperty: true }); });
   const markPaid = (pg, d) => pg.evaluate(d => { const b = document.createElement('button'); Object.assign(b.dataset, { act: 'markpaid' }, d); document.body.appendChild(b); b.click(); b.remove(); }, d);
   const pickType = async pg => { const v = await pg.evaluate(() => [...$('#mpType').options].map(o => o.value).find(v => v && v !== 'Cash') || 'Cash'); await pg.selectOption('#mpType', v); return v; };
   try {

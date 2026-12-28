@@ -16619,9 +16619,12 @@ const PENDING_TYPE = 'Pending';
 /* Hide the payment type while "Payment Pending" is chosen; one amount box shows. */
 function pendTypeView(none, ptype, restore){
   if(!PEND_TYPE_ON) return false;
-  const f = ptype.closest('.field'); if(f) f.style.display = none ? 'none' : '';
-  if(!none){ restore(); return true; }
-  $('#singlePay').style.display = 'block'; $('#mixedPay').style.display = 'none';
+  /* b676 (Gita, 28 Dec 2026, on a card: "Keep the buttons still"): the type goes, its space stays, so nothing below moves.
+     Several payments become one box, which keeps their height for the same reason. */
+  const f = ptype.closest('.field'), one = $('#singlePay'), many = $('#mixedPay'); if(f) f.style.visibility = none ? 'hidden' : '';
+  if(!none){ one.style.minHeight = ''; restore(); return true; }
+  const tall = many.offsetHeight; if(tall) one.style.minHeight = tall + 'px';
+  one.style.display = 'block'; many.style.display = 'none';
   const a = $('#pamt'); if(a) a.disabled = false;
   return true;
 }
