@@ -3867,7 +3867,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b668</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b669</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -10000,7 +10000,12 @@ async function pageNewCheck(){
       const m = /id="bld"[^>]*>\s*(b\d+)/.exec(await r.text());
       const n = m ? buildNo(m[1]) : 0, mine = buildNo(($('#bld')||{}).textContent);
       // Newer: fetch it whole once, so the browser keeps it and the refresh opens it.
-      if(n > mine) await fetch(location.pathname, {cache:'reload'}).then(x=>x.text());
+      if(n > mine){ const full = await fetch(location.pathname, {cache:'reload'});
+        /* b669 (Gita, 28 Dec 2026, 4:42 PM IST: "When the app says, "Refresh to get the new version" the new version should actually
+           load ... I still get refreshed to the current version."): on a slow signal the page's keeper (sw.js) opens the copy it
+           keeps as 'index.html', which was still the old one. The new page is now kept there too, so the refresh opens it. */
+        if(full && full.ok && full.status===200){ const copy = full.clone(); await full.text();
+          try{ if(window.caches) await (await caches.open('tbs-shell-v2')).put('index.html', copy); }catch(e){} } }
       PAGE_NEW.n = n;
     }catch(e){}
     PAGE_NEW.t = 0;
