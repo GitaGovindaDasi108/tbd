@@ -462,7 +462,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   /* b581 (Gita, 25 Dec): the “My cash” window is a row of the Permissions table. Live since b583 (Gita, 25 Dec, 5:25 PM IST: "Push this permission live."). */
   const MYCASH_ON = true;
   const regSellOk = () => REGSELL_ON;
-  const ADD_FREE_ON = !!practice;   // b677: people with no role, several at once, and their phone numbers; practice first
+  const ADD_FREE_ON = true;   // b677: people with no role, several at once, and their phone numbers; live since b679 (Gita, 28 Dec 2026, 7:56 PM IST: "Make batch add to app permissions live.")
   /* b500: a Solo copy leaves the server with customers' and team members' names, phones and emails swapped for
      stand-ins (solohide.js), so a phone never holds anyone's contact details. */
   /* b510 (Gita, 20 Dec 8:29 PM IST: "I know I told you to hide people's details, but actually, the solo app should
@@ -1435,7 +1435,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     /* b677 (Gita, 28 Dec 2026, 7:03 PM IST: "Please allow me to add people to the app without roles, also please allow me to
        batch add people to app", and "if I have phone numbers, please auto-fill that in their profiles"): one person or many,
        each with a role or none, and a phone number for their Profile. Everyone is checked before anything is written;
-       all of it is one ↶. A number (or name) someone already has on their Profile is never changed. Practice first. */
+       all of it is one ↶. A number (or name) someone already has on their Profile is never changed. Live since b679. */
     if (ADD_FREE_ON && (action === 'peopleAddMany' || (action === 'peopleAdd' && (!p.role || p.phone)))) {
       const L = action === 'peopleAdd' ? [p] : Array.isArray(p.people) ? p.people : [];
       if (!people.givesAny(P, mine, owner)) throw new Error('You cannot add people to the app.');
@@ -1475,8 +1475,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
         if (x.phone && !c.whatsapp) auth.setPref(x.email, 'contact', { whatsapp: x.phone, email: c.email });
       });
       if (all.some(x => x.role)) kv.setProp('shareDirty', '1');
-    } else if (action === 'peopleAddMany') throw new Error('Adding several people at once is in the practice app for now.');
-    else if (action === 'peopleAdd') {
+    } else if (action === 'peopleAdd') {
       const role = String(p.role || ''), placeId = (people.ROLES[role] || {}).kind === 'all' ? '' : String(p.placeId || '');
       if (!people.mayGive(P, mine, owner, role, placeId)) throw new Error('You cannot give that role there.');
       if (role === 'AD' && !dev) throw new Error('Only an App Developer can give App Developer.');
