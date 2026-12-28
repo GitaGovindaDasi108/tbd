@@ -1,6 +1,6 @@
 /* b658 (Gita, 28 Dec 2026): "I need an app developr override where I can actually operate as another user. (Fo rexmaple, I
    need ot be able to Do something only Sri Kunda can do, and I need the app to record it as if Sri Kunda did it.)"
-   Real server code on Node's own SQLite, in practice and in live with the switch on. */
+   Real server code on Node's own SQLite, in practice and in live (b662). */
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
 require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server', 'build.cjs')], { stdio: 'ignore' });
@@ -29,10 +29,10 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   };
   const t = [];
   for (const practice of [true, false]) {
-    const where = practice ? 'practice: ' : 'live, switched on: ', ok = (n, v) => t.push([where + n, !!v]);
+    const where = practice ? 'practice: ' : 'live: ', ok = (n, v) => t.push([where + n, !!v]);
     const mk = o => makeServer(Object.assign({ exec: mkExec(new DatabaseSync(':memory:')), timeZone: 'UTC', fetchImpl,
       googleClientId: 'client-123', adminEmails: 'owner@example.com', practice }, o));
-    const srv = mk(practice ? {} : { actAsOn: true });
+    const srv = mk({});
     await srv.warm();
     const ask = async p => JSON.parse(await srv.request({ postData: { contents: JSON.stringify(p) } }));
     const sessionOf = async (email, name) => (await ask({ action: 'signIn', idToken: await token(email, name) })).result.session;
@@ -122,8 +122,8 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
     r = await as('dev', { action: 'pushSub', sub: { endpoint: 'x' } }, K); ok('this phone is not signed up for their notifications', !r.ok);
     let w = WROTE; await as('kunda', sell('c1')); const plain = WROTE - w; w = WROTE; await as('dev', sell('c2'), K); const acted = WROTE - w;
     ok('no extra rows written (' + plain + ' and ' + acted + ')', acted <= plain);
-    if (!practice) { const off = mk({}); await off.warm(); const o2 = JSON.parse(await off.request({ postData: { contents: JSON.stringify({ action: 'signIn', idToken: await token('owner@example.com', 'The Owner') }) } })).result.session;
-      r = JSON.parse(await off.request({ postData: { contents: JSON.stringify({ s: o2, action: 'getState', as: { email: 'x@example.com' } }) } })); t.push(['live as it is now: off', !r.ok && /practice app/.test(r.error)]); }
+    if (!practice) { const off = mk({ actAsOn: false }); await off.warm(); const o2 = JSON.parse(await off.request({ postData: { contents: JSON.stringify({ action: 'signIn', idToken: await token('owner@example.com', 'The Owner') }) } })).result.session;
+      r = JSON.parse(await off.request({ postData: { contents: JSON.stringify({ s: o2, action: 'getState', as: { email: 'x@example.com' } }) } })); t.push(['switched off: refused', !r.ok && /switched off/.test(r.error)]); }
   }
   console.log = quiet;
   let bad = 0; t.forEach(([n, v]) => { if (!v) bad++; console.log((v ? 'ok   ' : 'FAIL ') + n); });

@@ -374,10 +374,10 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
      The page sends "as"; for that one request the server answers as that person and records everything as theirs, and
      Code.gs keeps, beside the Activity Log row, who really entered it (App Developers only are shown it). Checked here
      on every request: only an App Developer, only as someone who has access. Anything else is refused, never quietly
-     done as yourself. Practice first: set to true for live (and ACT_AS_ON in index.html). */
-  const ACT_AS_ON = actAsOn === undefined ? !!practice : !!actAsOn;
+     done as yourself. Live since b662 (Gita, 28 Dec, 4:01 PM IST: "Make act as live"), as ACT_AS_ON in index.html. */
+  const ACT_AS_ON = actAsOn === undefined ? true : !!actAsOn;   // (false in a test: switched off)
   function actAs(me, as) {
-    if (!ACT_AS_ON) return { error: 'Acting as someone is in the practice app for now.' };
+    if (!ACT_AS_ON) return { error: 'Acting as someone is switched off.' };
     if (!me || !realAuth.isDev(me)) return { error: 'Only an App Developer can act as someone else.' };
     const email = String(as.email || '').trim().toLowerCase();
     // The owner's private notes stay the owner's.

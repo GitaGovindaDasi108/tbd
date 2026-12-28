@@ -8,7 +8,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
 const shot = n => path.join(os.tmpdir(), 'tbs-b658-' + n + '.png');
 const API = 'http://api.test/';
 
-/* Second round: the live app with the switch on (ACT_AS_ON = true), as it will be when it goes live. */
+/* "live": the live app (b662). */
 let LIVE_ON = process.argv[2] === 'live';
 (async () => {
   const quiet = console.log; console.log = () => {};
@@ -32,7 +32,7 @@ let LIVE_ON = process.argv[2] === 'live';
     if (/open\.er-api/.test(url)) return { ok: true, status: 200, text: async () => JSON.stringify({ rates: { USD: 1, INR: 80, EUR: 0.9 }, time_last_update_utc: 'today' }) };
     throw new Error('offline');
   };
-  const live = makeServer({ exec, timeZone: 'UTC', fetchImpl, googleClientId: 'client-123', adminEmails: 'owner@example.com', practiceSecret: 'phrase', actAsOn: LIVE_ON });
+  const live = makeServer({ exec, timeZone: 'UTC', fetchImpl, googleClientId: 'client-123', adminEmails: 'owner@example.com', practiceSecret: 'phrase' });
   const PRAC = 'http://prac.test/', LIVEURL = 'https://live.test/';
   const pdb = new DatabaseSync(':memory:');
   const pexec = (sql, ...p) => { const st = pdb.prepare(sql); return /^\s*select/i.test(sql) ? st.all(...p) : (st.run(...p), []); };
@@ -80,7 +80,7 @@ let LIVE_ON = process.argv[2] === 'live';
           body: `window.TBS_CONFIG = { APPS_SCRIPT_URL: '${API}', GOOGLE_CLIENT_ID: 'client-123', POLL_SECONDS: 3600, LIVE_URL: '', PRACTICE_URL: '${PRAC}' };` });
         const f = path.join(ROOT, rel);
         if (fs.existsSync(f) && fs.statSync(f).isFile())
-          return route.fulfill({ status: 200, body: LIVE_ON && rel === 'index.html' ? fs.readFileSync(f, 'utf8').replace('const ACT_AS_ON = PRACTICE,', 'const ACT_AS_ON = true,') : fs.readFileSync(f), contentType: f.endsWith('.html') ? 'text/html' : 'text/javascript' });
+          return route.fulfill({ status: 200, body: fs.readFileSync(f), contentType: f.endsWith('.html') ? 'text/html' : 'text/javascript' });
         return route.fulfill({ status: 404, body: '' });
       }
       return route.fulfill({ status: 204, body: '' });
@@ -97,7 +97,7 @@ let LIVE_ON = process.argv[2] === 'live';
   const q = LIVE_ON ? '' : '?practice';
   const ONLY = process.argv[3], DEVS = { iPhone: devices['iPhone 13'], Android: devices['Pixel 5'], desktop: { viewport: { width: 1280, height: 850 } } };
   for (const [nm, d] of Object.entries(DEVS).filter(x => !ONLY || x[0] === ONLY)) {
-    const { defaultBrowserType, ...o } = d, ok = (n, v) => t.push([(LIVE_ON ? 'live, on, ' : 'practice, ') + nm + ': ' + n, !!v]);
+    const { defaultBrowserType, ...o } = d, ok = (n, v) => t.push([(LIVE_ON ? 'live, ' : 'practice, ') + nm + ': ' + n, !!v]);
     const page = await open('dev@example.com', 'Devi', o, q);
     const seen = sel => page.evaluate(s => { const e = document.querySelector(s); if (!e) return false; const r = e.getBoundingClientRect();
       const x = r.left + r.width / 2, y = r.top + r.height / 2; return r.width > 0 && r.left >= 0 && r.right <= innerWidth + 1 && y > 0 && y < innerHeight && e.contains(document.elementFromPoint(x, y)); }, sel);
