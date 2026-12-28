@@ -35,7 +35,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   app.setBookCostOn_(true);
   // b427: sellers change only their own sales, in practice first (Gita, 16 Dec).
   if (practice) app.setSellerOwnOn_(true);
-  if (practice) app.setPoBack_(true);   // b648: a pre-order sheet's sale deleted from the Sales Log goes back to the To Do
+  app.setPoBack_(true);   // b648, live since b651 (Gita, 28 Dec 2026, 1:35 PM IST: "push the pre-order fix live"): a pre-order sheet's sale deleted from the Sales Log goes back to the To Do
   if (practice) app.setSaleShipOn_(true);   // b633: sales shipped to their buyer, practice first
   if (practice) app.setPoPay_(true);   // b647: money for a spreadsheet pre-order counts where it was taken, practice first
   if (practice) app.setReconSince_(true);   // b599: sales after a reconcile, practice first
