@@ -70,7 +70,9 @@ setTimeout(function(){ if(!window.BOOT_READY) document.documentElement.classList
 </script>
 <style>html.fin-boot body > *,html.app-boot body > *{visibility:hidden}
 #bootMsg{display:none}
-html.app-boot.app-slow body > #bootMsg{visibility:visible;display:flex;position:fixed;inset:0;z-index:10000;flex-direction:column;
+html.sea-wait main > *{visibility:hidden!important}
+html.sea-sign body > #bootMsg{pointer-events:none} #bootMsg button{pointer-events:auto}
+html.sea-sign body > #bootMsg, html.app-boot.app-slow body > #bootMsg{visibility:visible;display:flex;position:fixed;inset:0;z-index:10000;flex-direction:column;
   align-items:center;justify-content:center;gap:16px;padding:20px;text-align:center;font-size:15px;color:var(--muted)}
 </style>
 <link rel="preload" href="config.js" as="script">
@@ -3867,7 +3869,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b669</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b672</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -23258,21 +23260,22 @@ async function finGo(sec, scope, opt){
      themselves a moment later. */
   if(fresh && !opt.reload){
     // (Not while a refresh is putting you back where you were: that waits for the real figures, so the scroll lands true.)
-    // b668: nor while the app itself is opening: old figures never show first.
-    if(!FIN.D && !BACKTO.saved && !FIN.boot && !BOOT_SHOW.fin){ const c = finCacheLoad(); if(c && c[3]){ FIN.D = c[0]; EXP.todo = c[1]; EXP.all = c[2] || []; EXP.opt = c[3]; FIN.fromCache = true; } }
+    /* b672: figures from before show at once only when nothing was saved anywhere since; otherwise Finance waits for the
+       latest, so they never show and then change. What it had is kept for when there is no signal. */
+    if(FIN.D && !recNow(FIN.recAt)){ FIN.kept = [FIN.D, EXP.todo, EXP.all, EXP.opt]; FIN.D = null; }
     if(FIN.D){ FIN.due = true; setTimeout(finQuietRefresh, 50); }
   }
   if((fresh && opt.reload) || !FIN.D){
     $('#fpBody').innerHTML = '<div class="cash-empty">Adding everything up…</div>'; finNav();
     try{
-      const T = {timeoutMs:45000};   // never "Adding everything up…" for ever (b287)
+      const T = {timeoutMs:FIN.kept ? 25000 : 45000}, recAt = REV;   // never "Adding everything up…" for ever (b287)
       const [d, todo, all, o] = await Promise.all([post({action:'finData'}, T), post({action:'expTodo'}, T), post({action:'expList', scope:'all'}, T),
         post({action:'expOptions'}, T)]);
-      FIN.D = d.result; EXP.todo = todo.result; EXP.all = all.result || []; EXP.opt = o.result; FIN.fromCache = false; if(FIN.pb) FIN.pb.d = null;
+      FIN.D = d.result; EXP.todo = todo.result; EXP.all = all.result || []; EXP.opt = o.result; FIN.fromCache = false; FIN.recAt = recAt; FIN.kept = null; if(FIN.pb) FIN.pb.d = null;
       finCacheSave();
     }catch(e){
       // No signal: the figures this device last saw, rather than nothing (b668).
-      const c = e && e.network && !FIN.D ? finCacheLoad() : null;
+      const c = e && e.network && !FIN.D ? FIN.kept || finCacheLoad() : null;
       if(!(c && c[3])){ finFailed(e, sec, scope); return; }
       FIN.D = c[0]; EXP.todo = c[1]; EXP.all = c[2] || []; EXP.opt = c[3]; FIN.fromCache = true; FIN.due = true; setTimeout(finQuietRefresh, 3000);
     }
@@ -23365,12 +23368,12 @@ async function finQuietRefresh(){
   if(!FIN.due || FIN.busy || !FINP.on) return;
   const a = document.activeElement;
   if($('#overlay').classList.contains('show') || (a && a.closest && a.closest('#fpBody') && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))){ setTimeout(finQuietRefresh, 2000); return; }
-  FIN.due = false; FIN.busy = true;
+  FIN.due = false; FIN.busy = true; const recAt = REV;
   try{
     const [d, todo, all, o] = await Promise.all([post({action:'finData'}), post({action:'expTodo'}), post({action:'expList', scope:'all'}),
       EXP.opt ? null : post({action:'expOptions'})]);
     const same = JSON.stringify([FIN.D, EXP.todo, EXP.all]) === JSON.stringify([d.result, todo.result, all.result || []]);
-    FIN.D = d.result; EXP.todo = todo.result; EXP.all = all.result || []; if(o) EXP.opt = o.result; FIN.fromCache = false; if(FIN.pb) FIN.pb.d = null;
+    FIN.D = d.result; EXP.todo = todo.result; EXP.all = all.result || []; if(o) EXP.opt = o.result; FIN.fromCache = false; FIN.recAt = recAt; if(FIN.pb) FIN.pb.d = null;
     finCacheSave();
     if(!same && FIN_LINKS) setTimeout(finLinksQuiet, 0);   // kept on screen while the latest arrive (b293)
     if(!same && FINP.on && !$('#overlay').classList.contains('show')){ const y = window.scrollY; finRender(); window.scrollTo(0, y); }
@@ -34946,6 +34949,23 @@ function woJump(){
     // No scrolling (b297, Gita): the page stays at the height you were at.
   }, 60);
 }
+/* b672 (Gita, 28 Dec: "make sure this rule is being followed on every aspect of the app": no old data ever flashes): a season
+   opened before used to show its saved figures and then change to the latest. Now they show at once only when nothing at all
+   was saved anywhere since they were kept (the records' number is the same, and the live line is open to say so). Otherwise
+   the page waits for the server: "Opening…" if that takes a moment, the saved copy by choice after 10 seconds, and by itself
+   when there is no signal. */
+const recNow = rev => rev === REV && REV >= 0 && LIVE.open && !LIVE.due;
+const SEA = { n:0, done:null };
+function seasonWait(){
+  if(SEA.done) SEA.done();
+  const html = document.documentElement; html.classList.add('sea-wait'); $('#bootOld').hidden = true;
+  const sign = setTimeout(()=>html.classList.add('sea-sign'), 400);
+  let old = 0, end = 0;
+  const done = SEA.done = () => { if(SEA.done !== done) return; SEA.done = null; clearTimeout(sign); clearTimeout(old); clearTimeout(end);
+    $('#bootOld').hidden = true; html.classList.remove('sea-wait', 'sea-sign'); };
+  old = setTimeout(()=>bootOldOffer(done), 10000); end = setTimeout(done, 25000);
+  return done;
+}
 async function switchSeason(id, so){
   so = so || {};
   if(!id || id===STATE.activeSeason) return;
@@ -34955,6 +34975,9 @@ async function switchSeason(id, so){
   seasonCacheSave(STATE.activeSeason, BASE, REV);
 
   const cached = seasonCacheLoad(id);
+  // In Finance (quiet) the sales pages are not on screen.
+  if(SEA.done) SEA.done();
+  const shownNow = !cached || (so.quiet && FINP.on) || recNow(cached.rev) ? () => {} : seasonWait();
   if(cached){
     showSeason(cached.state, cached.rev, id);
     setStatus('load','Refreshing…');
@@ -34981,7 +35004,7 @@ async function switchSeason(id, so){
   }catch(err){
     setStatus('bad','Error');
     toast('Could not load that season — ' + err.message, true);
-  }
+  }finally{ if(myEpoch === SEASON_EPOCH) shownNow(); }
 }
 
 /* Quietly fetch the other seasons once, so switching to them is instant too.
