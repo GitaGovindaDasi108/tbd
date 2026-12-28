@@ -48,6 +48,11 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   await P({ action: 'practiceReset' }); t.push(['…and a start-over brings it to practice', await ly('ev_r') === 41]);
   await set('ev_o', '7');
   const no = await K(prac, { season: SA, list: [] }); t.push(['an empty list takes it away; what was typed stays', no.ok && await ly('ev_r') === undefined && await ly('ev_o') === 7]);
+  /* b674: last year's gross sales, practice only so far: live keeps no money, and a start-over leaves practice's. */
+  const money = list.map(x => Object.assign({ gross: 1234.5 }, x)), lg = async f => (await f({ action: 'getState', season: SA })).state.lyGross;
+  await K(live, { season: SA, list: money }); await K(prac, { season: SA, list: money });
+  t.push(['b674: practice has the money, live does not', JSON.stringify(await lg(P)) === '{"ev_r":1234.5,"ev_l":1234.5}' || JSON.stringify(await lg(P)) === '{"ev_r":1234.5}', await lg(P)], ['b674: …live', !(await lg(L))]);
+  await P({ action: 'practiceReset' }); t.push(['b674: a start-over keeps it, books from live', (await lg(P) || {}).ev_r === 1234.5 && await ly('ev_r') === 41, await lg(P)]);
   let bad = 0; t.forEach(([n, ok, x]) => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' ' + JSON.stringify(x))); });
   console.log(bad ? bad + ' failed' : 'all ' + t.length + ' passed'); process.exitCode = bad ? 1 : 0;
 })().catch(e => { console.error('STOPPED', e); process.exit(1); });

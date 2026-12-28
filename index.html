@@ -3871,7 +3871,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b673</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b674</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -26190,6 +26190,34 @@ function subParts(rid){
 /* b622 (Gita, 27 Dec: "make this a checkbox option in th advance dreports, rather than having it be automatically added"): a box
    in Advanced › WhatsApp Reports only, never in a report by itself. Each event chosen, or inside a place chosen, that has a number. */
 const LY_SECTION = ['lastyear', 'BIG BOOKS SOLD LAST YEAR'];
+/* b674 (Gita, 28 Dec 2026: "I want to also be able to generate a last years gross sales comparison. This does not need to show anywhere
+   but in whats app reports"; practice first): a box beside it. Each event chosen, or inside a place chosen: last year's gross sales
+   (Claude sends them from her sheets, in rupees), this year's, and the difference. This year's is the report's own Total Collections:
+   money in hand, donations included, no consignment and nothing still owed. Only events with both are added up and compared. */
+const LYGROSS_ON = PRACTICE_NEW;
+const LG_SECTION = ['lygross', 'GROSS SALES COMPARED WITH LAST YEAR'];
+function lyGrossLines(combo, sales){
+  const G = STATE.lyGross || {}, evs = (STATE.events||[]).filter(e=>combo.has(e.eventId)), L = [], tot = {was:0, now:0, est:false, n:0}, only = [];
+  if(!evs.some(e=>G[e.eventId]!==undefined)) return [];
+  const rup = v => cashFmt(v, 'INR');
+  const diff = (was, now, est) => { const d = Math.round((now - was)*100)/100, sign = v => v<0 ? '−' : v>0 ? '+' : '', pc = was ? Math.round(d/was*100) : 0;
+    return 'Difference - ' + (est ? '≈ ' : '') + sign(d) + rup(Math.abs(d)) + (was ? ' (' + sign(pc) + Math.abs(pc) + '%)' : ''); };
+  evs.forEach(e=>{
+    const mine = sales.filter(x=>x.location===e.eventId && received(x) && !isPartnerSale(x)), got = collectedAll(mine), curs = Object.keys(got).filter(c=>Math.abs(got[c])>0.004).sort();
+    const was = G[e.eventId];
+    if(was===undefined){ if(curs.length) only.push(e.name); return; }
+    L.push('*' + e.name + '*', 'Last year - ' + rup(was));
+    if(!curs.length){ L.push('This year - no sales yet', ''); return; }
+    // Anything taken in another currency is counted in rupees at the event's own rates.
+    const inr = Number((ratesAt(e.eventId)||{}).INR) || 0, est = curs.some(c=>c!=='INR');
+    const now = curs.reduce((t,c)=>{ if(c==='INR') return t + got[c]; const u = toUSDAt(got[c], c, e.eventId); return t + (inr>0 ? u*inr : fromUSD(u, 'INR')); }, 0);
+    L.push('This year - ' + curs.map(c=>cashFmt(got[c], c)).join(' + ') + (est ? ' (≈ ' + rup(now) + ')' : ''), diff(was, now, est), '');
+    tot.was += was; tot.now += now; tot.est = tot.est || est; tot.n++;
+  });
+  if(tot.n>1) L.push('*Total of the ' + tot.n + ' events with sales in both years*', 'Last year - ' + rup(tot.was), 'This year - ' + (tot.est ? '≈ ' : '') + rup(tot.now), diff(tot.was, tot.now, tot.est), '');
+  if(only.length) L.push('No figure for last year - ' + only.join(', '), '');
+  return L;
+}
 function buildReport(part, opts){
   // One sub-region chosen (b280): the report is that sub-region's, like the page.
   if(!SUB_IN && !(opts && opts.locs) && curSub()) return withSub(()=>buildReport(part, opts));
@@ -26307,6 +26335,11 @@ function buildReport(part, opts){
     const evs = (STATE.events||[]).filter(e=>combo.has(e.eventId) && e.lastYear!==undefined);
     if(evs.length) chunks[LY_SECTION[0]] = ['*' + LY_SECTION[1] + '*'].concat(evs.map(e=>e.name + ' - ' + e.lastYear),
       evs.length > 1 ? ['Total - ' + evs.reduce((t,e)=>t + e.lastYear, 0)] : [], ['']);
+  }
+
+  if(full && combo && chosen && chosen.has(LG_SECTION[0]) && LYGROSS_ON && money){
+    const g = lyGrossLines(combo, s);
+    if(g.length) chunks[LG_SECTION[0]] = ['*' + LG_SECTION[1] + '*', ''].concat(g);
   }
 
   section('inventory', ()=>{
@@ -26550,7 +26583,7 @@ function buildReport(part, opts){
 
   if(full){
     L.length = 0;
-    REPORT_SECTIONS.flatMap(([k])=>k==='books' ? [k, LY_SECTION[0]] : [k]).forEach(k=>{ if(chunks[k]) L.push(...chunks[k]); });
+    REPORT_SECTIONS.flatMap(([k])=>k==='books' ? [k, LY_SECTION[0]] : k==='cash' ? [k, LG_SECTION[0]] : [k]).forEach(k=>{ if(chunks[k]) L.push(...chunks[k]); });
   }
   if(full && L.length){
     // Just the place and "Totals" — e.g. "London Totals".
@@ -26724,6 +26757,7 @@ async function waReportsModal(){
   const items = waPlaces(states), byV = v => items.find(x=>x.v===v);
   const offered = REPORT_SECTIONS.filter(([k])=>!(k==='cash' && hideMoney()));
   if(LASTYEAR_ON) offered.splice(1, 0, LY_SECTION);   // b622: under Sales by title
+  if(LYGROSS_ON && !hideMoney()) offered.splice(offered.findIndex(([k])=>k==='cash') + 1, 0, LG_SECTION);   // b674: under Collections by payment
   // Where you are in the app.
   const S = STATE.activeSeason + '|';
   const here = S + (isHQ() ? 'season' : CUR_LEVEL==='event' ? 'e:'+CUR_LOC : CUR_REGION ? (curSub() ? 's:'+CUR_REGION+':'+curSub() : 'r:'+CUR_REGION) : 'season');
