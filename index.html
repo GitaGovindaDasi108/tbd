@@ -3824,7 +3824,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b651</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b652</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -19340,6 +19340,7 @@ function rcHoldEdited(r, ed){
    digital payments of a place has Save and Exit on every page of Reconcile. What was typed is kept for them (server
    rcDraft); Reconcile opens it again on the page it was left. Nothing moves or is submitted until Submit. */
 const RC_DRAFT_ON = true;   // live since b632 (Gita, 27 Dec)
+const RC_GREEN_ON = PRACTICE_NEW;   // b652: everything matches → the green banner alone, whatever was flagged or saved before
 /* b629 (Gita, practice Build Note 27 Dec 3:01 PM IST: "Cash reconciliation flow should just be one page. Digital payments
    flow just one page as well. Put in and submit. Also the "Flag it" button needs to be connected to something. In the cash
    reconciliation, there should be a place where the collector's cash is also there ... a "confirm my cash" button"):
@@ -19800,7 +19801,7 @@ function reconBar(){
   const locs = CUR_LEVEL==='region' && CUR_REGION ? locsInRegion(CUR_REGION) : [CUR_LOC];
   // b596 (Gita, 26 Dec 8:31 AM IST: "Regional sellers and below should not see reconciliation information.")
   const holds = RC_HOLD_ON && STATE ? [].concat(...locs.map(l=>rcHolds(l))).filter(r=>r.status==='held' || (r.status==='back' && ME && r.byId===String(ME.email||'').toLowerCase())) : [];   // b612
-  const saved = RC_DRAFT_ON && CUR_LOC && rcDraftFits(CUR_LOC) ? rcDraftOf(CUR_LOC) : null;   // b627
+  let saved = RC_DRAFT_ON && CUR_LOC && rcDraftFits(CUR_LOC) ? rcDraftOf(CUR_LOC) : null;   // b627
   const show = RECON_ON && STATE && maySeeRecon(CUR_LOC) && !saleSimple() && (CUR_LEVEL==='event' || CUR_LEVEL==='region') && CUR_LOC && (holds.length || saved || locs.some(l=>reconCountRow(l) || reconPayRows(l).length || reconFlagRow(l)
     || (reconSeesMoney() && !plainSeller() && reconHandFlags(l).length)));
   if(!show){ if(bar) bar.remove(); return; }
@@ -19826,7 +19827,7 @@ function reconBar(){
     const at = r.location!==CUR_LOC ? esc(locName(r.location)) + ' · ' : '';
     return `<li><button type="button" class="rb-issue" data-act="reconcile">${at}<b>${what}</b>: ${esc(gap)}${r.status==='lead' ? ' <i>(with the Regional Lead)</i>' : ''}</button></li>`;
   };
-  const flag = locs.map(l=>reconFlagRow(l)).find(Boolean);
+  let flag = locs.map(l=>reconFlagRow(l)).find(Boolean);
   // b457: cash handovers that did not match the records.
   const hflags = seesMoney && !plainSeller() ? [].concat(...locs.map(l=>reconHandFlags(l))) : [];
   const hIssue = h => { const off = minusAmounts(h.amounts||{}, h.expected||{}), at = h.location!==CUR_LOC ? esc(locName(h.location)) + ' · ' : '';
@@ -19836,6 +19837,11 @@ function reconBar(){
   const left = [].concat(...locs.filter(l=>reconCountRow(l) || reconPayRows(l).length).map(l=>{ const L = reconLeft(l), at = locs.length > 1 ? locName(l) + ': ' : '';
     return (L.books ? [at + 'books'] : []).concat(seesMoney && reconPayRows(l).length ? L.methods.map(m=>at + m) : []); }));
   // b599: what came after the count, on its own line.
+  /* b652 (Gita, 28 Dec 2026, 1:40 PM IST: "When things are reconciled, just give us the green banner that says everything is
+     good."): once every count matches or is explained and nothing is waiting for review, a flag or a saved, unfinished
+     Reconcile no longer keeps the bar orange: it is the green "Reconciled." alone. Practice first. */
+  const allGood = RC_GREEN_ON && !nIss && !left.length && !holds.length && (counted || !seesMoney) && locs.some(l=>reconCountRow(l) || reconPayRows(l).length);
+  if(allGood){ flag = null; saved = null; }
   const clean = !nIss && !left.length && !flag, since = RSINCE_ON && seesMoney ? reconSinceBar(locs, clean) : '';
   const todo = nIss || (!counted && seesMoney) || flag || left.length || holds.length || saved;
   /* b621 (Gita, live Build Note 27 Dec: "This reconcile was triggered accidentally and needs to be removed", her picture of
