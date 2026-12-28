@@ -338,6 +338,17 @@ select{padding:7px 30px 7px 11px;min-height:34px;line-height:1.3}
 .pp-list .pp-row{padding-top:8px;padding-bottom:8px}
 /* The browser's own ✕ in a search box (Gita: "something strange happens when you click it") is gone. */
 .pp-in::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;display:none}
+/* b657 (Gita, practice Build Note 28 Dec 2026: "On mobile, please make the drop-down arrows bigger so that they're more obvious."):
+   on a phone every ▾ ▸ that opens something is about half again as big. Practice first (html.practice); live drops the prefix. */
+@media (max-width:700px){
+  html.practice .crumb-more{font-size:16px;width:28px;opacity:1}
+  html.practice .crumb-pick::after{font-size:14px;opacity:.9}
+  html.practice .fold-btn::before, html.practice .portal-h > .fold-btn::before{font-size:20px}
+  html.practice .tw, html.practice .cta-tw, html.practice .sh-ar, html.practice .mt-subj .tw, html.practice .ptg .tw{font-size:15px;width:16px;opacity:1}
+  html.practice .sn-chev{font-size:15px}
+  html.practice .spec > summary .spec-t::after, html.practice .qr-one>summary::before, html.practice .htd-grp > summary::before{font-size:1.3em}
+  html.practice summary::marker{font-size:1.3em}
+}
 html.practice{--practice-bg:#FFF3C4}
 /* b465: Logistics sees books everywhere, never money or sales. */
 html.logi #totals,html.logi #seasonTitlePanel,html.logi #titlePanel,html.logi #payPanelRegion,html.logi #handPanel,
