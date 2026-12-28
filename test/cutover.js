@@ -38,10 +38,13 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
 
   // Google, full of records: a whole recorded session replayed.
   const lines = fs.readFileSync(path.join(__dirname, 'corpus', 'extra.jsonl'), 'utf8').split('\n').filter(Boolean).map(JSON.parse);
-  for (const p of lines) {
-    if (p.__init) m.init();
-    else if ('__sync' in p || p.__patch) continue;
-    else m.call(p);
+  // The season made in the recording is named by how many ids came before it; an Edit that changes nothing leaves no log line
+  // since b678, so its id is read from what comes back.
+  let made = '';
+  for (const q of lines) {
+    if (q.__init) m.init();
+    else if ('__sync' in q || q.__patch) continue;
+    else { const p = made ? JSON.parse(JSON.stringify(q).split('sn_raaaaa').join(made)) : q, r = m.call(p); if (p.action === 'saveSeason' && !p.seasonId) made = r.result; }
   }
   const sid = m.call({ action: 'getState' }).state.activeSeason;
   const W = m.call({ action: 'getState', season: sid }).state.regions[0].whLoc;

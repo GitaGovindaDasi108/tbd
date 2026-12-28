@@ -617,6 +617,14 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
     const row = { id, place: pl.id, usd, date, note: clip(p.note, 200), by: w.name, at: new Date(now()).toISOString() };
     if (parts.length === 1) Object.assign(row, { cur: parts[0].cur, amt: parts[0].amt }); else row.parts = parts;
     const i = all.findIndex(c => c.id === id), was = i >= 0 ? all[i] : null;
+    /* An Edit changes only what was changed (Gita, 28 Dec 2026): who wrote it down and when stay, and so does each
+       currency's share of the dollars while the amounts are the same. */
+    if (was) {
+      const amts = c => JSON.stringify([Number(c.usd), (c.parts || [c]).map(q => [q.cur, Number(q.amt)]).sort()]);
+      if (amts(was) === amts(row)) { ['parts', 'cur', 'amt'].forEach(k => { delete row[k]; if (was[k] !== undefined) row[k] = was[k]; }); }
+      row.by = was.by; row.at = was.at;
+      if (['place', 'usd', 'date', 'note', 'cur', 'amt', 'parts'].every(k => JSON.stringify(row[k] || '') === JSON.stringify(was[k] || ''))) return finData(w);
+    }
     if (i >= 0) all[i] = row; else all.push(row);
     setP('finConv', JSON.stringify(all.slice(-2000)));
     // Delete in the Activity Log (b296, Gita): an added one goes, a changed one goes back to what it was.
@@ -874,6 +882,9 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
     row.modFrom = changedAmt ? (old.modFrom || JSON.stringify({ amt: Number(old.amt) || 0, cur: String(old.cur || '') })) : old ? String(old.modFrom || '') : '';
     if (!row.byName && !forName) throw new Error('Say who you are first.');
     app.dbCreate_(T, COLS); app.dbAddCols_(T, COLS);
+    // An Edit saved with nothing changed writes nothing and leaves no line in the log (Gita, 28 Dec 2026).
+    const txt = v => v === undefined || v === null ? '' : String(v);
+    if (old && Object.keys(row).every(k => txt(old[k]) === txt(row[k]))) return shown(row);
     if (old) app.dbUpdate_(T, { id }, row); else app.dbInsert_(T, row);
     syncCost(row, F, w);
     if (old) actLog(w, row, 'expSave', 'Expense changed: ' + expWords(row), null);

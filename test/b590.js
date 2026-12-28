@@ -35,8 +35,9 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   ck('the warehouse has the rest', q(st, 'wh_d', bk) === 40 && q(st, 'wh_d', bk2) === 20);
   L = await log(); const list = Array.isArray(L) ? L : L.list || [];
   const was = list.find(e => e.id === first.id);
-  ck('the old entry stays in the log, marked undone', was && was.undoneAt);
-  ck('the new entry says it replaces an earlier one', list.some(e => e.action === 'transferMulti' && !e.undoneAt && /Edited: replaces an earlier entry/.test(e.text)));
+  // Since 28 Dec 2026 an Edit changes the entry itself (test/editrule676.js).
+  ck('the entry stays, as it is now, not undone', was && !was.undoneAt && /10/.test(was.text));
+  ck('no second transfer; a line says what was edited', list.filter(e => e.action === 'transferMulti').length === 1 && list.some(e => e.action === 'stockEdit' && /^Edited a transfer/.test(e.text)));
   // A refused edit changes nothing.
   const now = list.find(e => e.action === 'transferMulti' && !e.undoneAt);
   const r = await J('ri', { action: 'transferMulti', moves: [{ from: 'wh_d', to: 'ev_n', bookId: bk, qty: 999 }], note: 'too many', movePrefix: 'Mbad', replaces: now.id, season: SA });
@@ -44,6 +45,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   ck('asking for more than there is is refused', !r.ok);
   ck('and nothing changed: Kailash still has 10, the entry is not undone', q(st, 'ev_k', bk) === 10 && !((Array.isArray(await log()) ? await log() : []).find(e => e.id === now.id) || {}).undoneAt);
   ck('a seller cannot edit it', !(await J('sel', { action: 'transferMulti', moves: [{ from: 'wh_d', to: 'ev_n', bookId: bk, qty: 1 }], replaces: now.id, season: SA })).ok);
+  await A('owner', { action: 'undoActivity', id: first.id });
   ck('an entry already undone cannot be edited', !(await J('ri', { action: 'transferMulti', moves: [{ from: 'wh_d', to: 'ev_n', bookId: bk, qty: 1 }], replaces: first.id, season: SA })).ok);
 
   t.forEach(([nm, ok]) => console.log((ok ? 'PASS ' : 'FAIL ') + nm));

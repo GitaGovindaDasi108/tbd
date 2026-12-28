@@ -89,7 +89,7 @@ const SIZES = [{ tag: 'iPhone SE', w: 320, h: 568, touch: 1 }, { tag: 'Android',
     ck(T + 'counted warehouse: the money typed before is kept', await pin('Cash').inputValue() === '650', await pin('Cash').inputValue()); await tap('#rcNext'); await tap('#rcSave'); await page.waitForTimeout(900); R = await rows('wh_d');
     ck(T + 'counted warehouse: the missing book is settled, the cash 50 short', !R.some(r => r.kind === 'book' && r.status !== 'done') && R.some(r => r.kind === 'pay' && r.ptype === 'Cash' && r.counted === 650 && r.status !== 'done'), R); await shut();
     if (await vis('#modal #rcEdit')) ck(T + 'closed', false);
-    await recon(); await tap('#rcEdit'); await tap('.sure-ov [data-sure="1"]'); await page.waitForTimeout(1200);
+    await recon(); await tap('#rcEdit'); await page.waitForTimeout(1200);
     ck(T + 'Edit reconciliation opens the table, filled in', await xin(B).isVisible() && await xin(B).inputValue() === '18' && await xin(C).inputValue() === '33'); await shut();
 
     // ---- an event: counted on the transfer pages, then opened again ----

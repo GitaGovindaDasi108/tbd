@@ -40,23 +40,24 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   ck('the old Add Stock is taken back (Noida has none)', q(st, 'ev_n', bk) === 0);
   ck('the edited Add Stock is made (Kailash has 25)', q(st, 'ev_k', bk) === 25);
   let L = await lst();
-  ck('the old entry stays, marked undone', (L.find(e => e.id === add.id) || {}).undoneAt);
-  ck('the new entry says it replaces an earlier one', L.some(e => e.action === 'adjustStockBulk' && !e.undoneAt && /Edited: replaces an earlier entry/.test(e.text)));
+  // Since 28 Dec 2026 an Edit changes the entry itself (test/editrule676.js).
+  ck('the entry stays, not undone', !(L.find(e => e.id === add.id) || { undoneAt: 1 }).undoneAt);
+  ck('a line says what was edited', L.some(e => e.action === 'stockEdit' && /^Edited an Add Stock/.test(e.text)));
   let E = await exps();
   const x1 = E.find(x => x.id === 'Xp5911'), x2 = E.find(x => x.id === 'Xs5912');
-  ck('the printing cost is kept and now belongs to the new entry', x1 && x1.bookLink && x1.bookLink.src === 'm:Madd2' && x1.amt === 3000);
-  ck('the shipping cost is kept and now belongs to the new entry', x2 && x2.bookLink && x2.bookLink.src === 'm:Madd2' && x2.bookLink.ship);
+  ck('the printing cost stays on the entry', x1 && x1.bookLink && x1.bookLink.src === 'm:Madd' && x1.amt === 3000);
+  ck('the shipping cost stays on the entry', x2 && x2.bookLink && x2.bookLink.src === 'm:Madd' && x2.bookLink.ship);
   // Sent twice (a phone that was offline): counted once, and no error.
   const again = await J('owner', { action: 'adjustStockBulk', location: 'ev_k', items: [{ bookId: bk, delta: 25 }], note: 'From the printer', override: true, movePrefix: 'Madd2', replaces: add.id, season: SA });
   st = await S();
   ck('the same edit sent twice counts once', again.ok && q(st, 'ev_k', bk) === 25);
   // Refused: taking back more than is there (the copies were sold or moved) changes nothing.
-  const now = (await lst()).find(e => e.action === 'adjustStockBulk' && !e.undoneAt && /Edited/.test(e.text));
+  const now = (await lst()).find(e => e.id === add.id);
   await A('ri', { action: 'transferMulti', moves: [{ from: 'ev_k', to: 'ev_n', bookId: bk, qty: 20 }], note: 'moved on', movePrefix: 'Mmove' });
   const r = await J('owner', { action: 'adjustStockBulk', location: 'ev_k', items: [{ bookId: bk, delta: 5 }], note: 'x', override: true, movePrefix: 'Madd3', replaces: now.id, season: SA });
   st = await S(); E = await exps();
   ck('an edit is refused when its copies have moved on', !r.ok);
-  ck('and nothing changed (Kailash 5, costs where they were)', q(st, 'ev_k', bk) === 5 && E.find(x => x.id === 'Xp5911').bookLink.src === 'm:Madd2');
+  ck('and nothing changed (Kailash 5, costs where they were)', q(st, 'ev_k', bk) === 5 && E.find(x => x.id === 'Xp5911').bookLink.src === 'm:Madd');
   ck('a transfer cannot be sent as an Add Stock edit', !(await J('owner', { action: 'adjustStockBulk', location: 'ev_k', items: [{ bookId: bk, delta: 1 }], override: true, movePrefix: 'Mx', replaces: (await lst()).find(e => e.action === 'transferMulti' && !e.undoneAt).id, season: SA })).ok);
   // A transfer's shipping cost is kept when it is edited (it used to go with the undo).
   await A('ri', { action: 'transferMulti', moves: [{ from: 'wh_d', to: 'ev_n', bookId: bk2, qty: 6 }], note: 'ship', movePrefix: 'Mt1' });
@@ -65,7 +66,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   const tr = (await lst()).find(e => e.action === 'transferMulti' && !e.undoneAt && /ship/.test(e.text));
   await A('ri', { action: 'transferMulti', moves: [{ from: 'wh_d', to: 'ev_n', bookId: bk2, qty: 4 }], note: 'ship', movePrefix: 'Mt2', replaces: tr.id });
   E = await exps(); st = await S();
-  ck('an edited transfer keeps its shipping cost, now on the new transfer', (E.find(x => x.id === 'Xt5913') || {}).bookLink && E.find(x => x.id === 'Xt5913').bookLink.src === 'm:Mt2' && q(st, 'ev_n', bk2) === 4);
+  ck('an edited transfer keeps its shipping cost, on the same transfer', (E.find(x => x.id === 'Xt5913') || {}).bookLink && E.find(x => x.id === 'Xt5913').bookLink.src === 'm:Mt1' && q(st, 'ev_n', bk2) === 4);
   // Deleting (not editing) does what it did before: the cost is no longer tied to the transfer.
   const tr2 = (await lst()).find(e => e.action === 'transferMulti' && !e.undoneAt && /ship/.test(e.text));
   await A('owner', { action: 'undoActivity', id: tr2.id });
