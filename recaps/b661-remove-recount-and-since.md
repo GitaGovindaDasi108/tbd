@@ -1,4 +1,4 @@
-# b658: Recount and "sales made after a count" removed from practice
+# b661: Recount and "sales made after a count" removed from practice
 
 Gita, 28 Dec 2026, 1:46 PM IST: "Remove 2 and 3 from practice" (2 = 🔁 Recount, b616; 3 = sales made after a count on their own line, b599).
 
@@ -16,8 +16,6 @@ Known, and the same in live before this: (1) a missing book reads "resolved", an
 transferred away; (2) counting one payment type in a separate save drops the open shortage of another. b599 had put both right in practice
 only, so they are back there too. Gita is asked whether to fix them in both.
 
-Tests: test/browser-rcremoved658.js (72: 320, 360, 390, 1280; practice says word for word what live says), browser-reconall641,
+Tests: test/browser-rcremoved661.js (72: 320, 360, 390, 1280; practice says word for word what live says), browser-reconall641,
 golive626, golive632, withrasika620, recongroup600, rcsave627, cashperson619, mycash581, b615, b617, b625, b647 and others; run-all has the
 same 25 failures as main. Not tested on a real iPhone or Android phone.
-
-Also in this PR: b657, bigger drop-down arrows on phones (its own recap).

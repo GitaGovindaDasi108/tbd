@@ -42,7 +42,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   r = await A('owner', { action: 'rcHoldSet', id: 'hd', status: 'passed', location: 'ev_n' });
   ck('the person in charge passes', r.ok);
 
-  // b658 (Gita, 28 Dec: "Remove 2 and 3 from practice"): Recount is gone, on the server too.
+  // b661 (Gita, 28 Dec: "Remove 2 and 3 from practice"): Recount is gone, on the server too.
   r = await A('owner', { action: 'reconRecount', location: 'ev_n', counts: {}, from: {} });
   ck('the server no longer knows Recount', !r.ok, r);
   let bad = 0; t.forEach(([n, ok]) => { console.log((ok ? 'PASS ' : 'FAIL ') + n); if (!ok) bad++; });

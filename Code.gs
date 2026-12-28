@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b658';
+var SERVER_BUILD = 'b661';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -2673,7 +2673,7 @@ var RECON_HEADERS = ['id','ts','location','kind','bookId','ptype','cur','expecte
                      'answer','answeredBy','answeredAt','note','dest','files'];
 function reconAll_() {
   if (!dbHas_('_recon')) return [];
-  // Practice may still hold rows of a feature that was taken out (b599, b658): they are read by nothing.
+  // Practice may still hold rows of a feature that was taken out (b599, b661): they are read by nothing.
   return objectsOf_('_recon').filter(function (r) { return r && r.id && !/^(before|after|got|out)$/.test(String(r.kind)); }).map(function (r) {
     return { id: String(r.id), ts: r.ts ? dateText_(r.ts) : '', location: String(r.location || ''), kind: String(r.kind || 'book'),
              bookId: String(r.bookId || ''), ptype: String(r.ptype || ''), cur: String(r.cur || ''),

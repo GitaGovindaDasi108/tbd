@@ -3837,7 +3837,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b658</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b661</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -15108,6 +15108,17 @@ function recvBar(){
       <span class="rv-btns"><button class="btn btn-primary btn-xs" data-act="hoyes" data-id="${esc(h.id)}">Received</button><button class="btn btn-ghost btn-xs" data-act="hono" data-id="${esc(h.id)}">Not received</button></span></li>`).join('')}</ul></details>`;
   bar.querySelector('details').addEventListener('toggle', e=>{ RECV_OPEN = e.target.open; });
 }
+/* b660 (Gita, 28 Dec 2026, 2:04 PM IST: "When i have multiple cash in "my cash" that are handed over, you can total them instead of
+   having two separate numbers"): handovers waiting for the same person are one line with their total. Practice first. */
+const MC_SUM_ON = PRACTICE_NEW;
+function mcWaitLines(list){
+  if(!MC_SUM_ON) return list.map(h=>`${esc(moneyLine(h.amounts))} waiting for ${esc(handToName(h))} to confirm`);
+  const by = new Map();
+  list.forEach(h=>{ const k = handToName(h), g = by.get(k) || {n:0, a:{}}; g.n++;
+    Object.keys(h.amounts||{}).forEach(c=>{ g.a[c] = Math.round(((g.a[c]||0) + (Number(h.amounts[c])||0))*100)/100; }); by.set(k, g); });
+  return [...by].map(([k, g])=>{ const cs = Object.keys(g.a).filter(c=>Math.abs(g.a[c]) > 0.004).sort();
+    return `${esc(cs.map(c=>cashTrim(g.a[c], c)).join(' · ') || moneyLine(g.a))} waiting for ${esc(k)} to confirm${g.n > 1 ? ` <span class="mc-n">(${g.n} handovers)</span>` : ''}`; });
+}
 /* The window itself; only a Seller hands the cash over from it (a lead uses Track Cash). */
 function myCashTileHTML(){
   const rh = rcHandTo(CUR_LOC), cash = myCash(), leads = plainSeller() || rh ? myLeads() : [];
@@ -15115,7 +15126,7 @@ function myCashTileHTML(){
   const withMe = moneyLine(cash.withMe);
   return `<div class="tcard usd tc-mine"><div class="label">My cash</div>
       <div class="value my-cash">${withMe ? esc(Object.keys(cash.withMe).filter(c=>Math.abs(cash.withMe[c]) > 0.004).sort().map(c=>cashTrim(cash.withMe[c],c)).join(' · ') || withMe) : '—'}</div>
-      <div class="sub">${cash.waiting.length ? cash.waiting.map(h=>`${esc(moneyLine(h.amounts))} waiting for ${esc(handToName(h))} to confirm`).join('<br>') : 'cash you collected and still hold'}
+      <div class="sub">${cash.waiting.length ? mcWaitLines(cash.waiting).join('<br>') : 'cash you collected and still hold'}
         ${withMe && (plainSeller() || rh) ? `<br><button class="btn btn-sm btn-primary hand-btn" data-act="handover">Hand your cash to ${esc(to)}</button>` : ''}</div></div>`;
 }
 /* b635 (Gita, 27 Dec: "Team sales - should show different books as different counts (i.e. 50 adventures, 10 big books, etc.).
@@ -18106,6 +18117,34 @@ function reconOpen(loc){ return reconRows(loc).filter(r=>(r.kind==='book' || r.k
 /* b569 (Gita, 23 Dec 10:52 PM IST: "right now, no one needs to see the reconcile notes other than me. This may
    change."): the Notes box is for the app's owner only; the server sends the words to nobody else (reconForMe_). */
 const reconNotesMine = () => ME ? !!ME.owner : isAdmin();
+/* b659 (Gita, 28 Dec 2026, 2:01 PM IST, of Reconcile's Confirm page: "This page doesn't need notes. There should be notes on each
+   reconcile page instead. In addition this confirmation should show the cash reconciliation too."): a Notes box at the foot of
+   the Books page and of the Money page (still only hers), none on Confirm; Confirm lists the money as counted. Practice first.
+   Both notes stay in the place's one note row: plain text when only the books have one, else {"b":…,"m":…}. */
+const RC_PG_ON = PRACTICE_NEW;
+const RC_NOTE_DRAFT = {};
+function rcNotesOf(loc){
+  const t = String((reconRows(loc).find(r=>r.kind==='note')||{}).note||''); let o = null;
+  try{ if(t.charAt(0)==='{') o = JSON.parse(t); }catch(e){}
+  if(!o || typeof o!=='object') o = {b:t};
+  const d = RC_NOTE_DRAFT[loc] || {};
+  return {b: d.b!==undefined ? d.b : String(o.b||''), m: d.m!==undefined ? d.m : String(o.m||'')};
+}
+function rcNotesText(loc){ const n = rcNotesOf(loc), b = n.b.trim(), m = n.m.trim(); return m ? JSON.stringify({b, m}) : b; }
+const rcPgNotes = () => RC_PG_ON && reconNotesMine();
+function rcNoteBox(loc, k){
+  if(!rcPgNotes()) return '';
+  return `<div class="cash-sub rc-pgn-h">Notes</div><div class="field"><textarea class="rc-pgnote" rows="3" data-loc="${esc(loc)}" data-k="${k}" placeholder="Anything about ${k==='b' ? 'the books' : 'the money'} here. Only you see this.">${esc(rcNotesOf(loc)[k])}</textarea></div>`;
+}
+document.addEventListener('input', e=>{ const t = e.target; if(t && t.classList && t.classList.contains('rc-pgnote')) (RC_NOTE_DRAFT[t.dataset.loc] = RC_NOTE_DRAFT[t.dataset.loc] || {})[t.dataset.k] = t.value; });
+/* The money as typed on the Money page, for Confirm: each method, what the records say, what was counted, the difference. */
+function rcMoneySumHTML(){
+  const rows = [...document.querySelectorAll('#modal .rc-step[data-s="money"] .rc-pin')].filter(i=>i.value!=='');
+  if(!rows.length) return '';
+  return `<div class="fr-h"><span>Money</span></div>` + rows.map(i=>{ const cur = i.dataset.c, exp = Number(i.dataset.exp)||0, got = Number(i.value)||0, d = Math.round((got - exp)*100)/100;
+    const row = i.closest('.rc-row'), nm = row && row.querySelector('.rc-m') ? row.querySelector('.rc-m').textContent.replace(/📷/g, '').replace(/\s+/g, ' ').trim() : i.dataset.t;
+    return `<div class="fr-li"><b>${esc(nm)}</b>: records ${esc(reconMoney(exp, cur))} · counted <b>${esc(reconMoney(got, cur))}</b> · ${Math.abs(d) < 0.005 ? '✓ matches' : `<b>${esc((d>0?'+':'−') + reconMoney(Math.abs(d), cur))}</b> ${d>0?'over':'short'}`}</div>`; }).join('');
+}
 function reconFlagRow(loc){ const r = reconRows(loc).find(x=>x.kind==='note'); return r && r.answer==='flagged' ? r : null; }
 function reconPayRows(loc){ return reconRows(loc).filter(r=>r.kind==='pay'); }
 /* b587 (live Build Note #5, Gita 25 Dec: "The app is showing me reconciled before all the data has been entered…
@@ -18603,7 +18642,7 @@ function reconSnap(loc){
     else if(i.value!=='' && i.value===i.dataset.fill) fill[i.dataset.t+'|'+i.dataset.c] = i.value; });   // b601: left as the handovers filled it
   const fl = $('#rcFlag');
   RD = {loc, step: Number(m.querySelector('.rc-steps').dataset.step)||0, bk, pay, fill,
-    ccNote: ($('#ccNote')||{}).value || '', note: ($('#rcNote')||{}).value, flag: fl ? fl.dataset.on==='1' : !!reconFlagRow(loc)};   // b566: with no Flag button, the flag stays as it is
+    ccNote: ($('#ccNote')||{}).value || '', note: rcPgNotes() ? rcNotesText(loc) : ($('#rcNote')||{}).value, flag: fl ? fl.dataset.on==='1' : !!reconFlagRow(loc)};   // b566: with no Flag button, the flag stays as it is
   return RD;
 }
 function reconRestore(loc){
@@ -18637,6 +18676,7 @@ function reconGoStep(n){
   steps.forEach((el, i)=>{ el.hidden = i!==n; });
   if(steps[n]) steps[n].querySelectorAll('.rc-row .cl-diff').forEach(rcDiffFit);   // b631: fitted once it can be measured
   if(steps[n]) steps[n].querySelectorAll('.rc-row:not(.rc-head) > .rc-n').forEach(rcNumFit);   // b636
+  const ms = steps[n] && steps[n].querySelector('#rcMoneySum'); if(ms){ ms.innerHTML = rcMoneySumHTML(); ms.hidden = !ms.innerHTML; }   // b659
   document.querySelectorAll('#modal .rc-dot').forEach((d, i)=>{ d.classList.toggle('on', i===n); d.classList.toggle('done', i<n); });
   const b = $('#rcBack'), nx = $('#rcNext');
   if(b) b.hidden = n===0 && !box.dataset.rcf;   // b605: Reconcile's Money goes back to its transfer
@@ -18711,7 +18751,7 @@ function reconSaveAll(loc, counts, keep){
       r.answer = on ? 'flagged' : ''; r.answeredBy = on ? by : ''; r.answeredAt = on ? when : '';
     }, null, {keepOpen:true, onDone:()=>{}}); }
   Object.keys(RECON_SHOTS).forEach(k=>{ if(k.indexOf(loc + '|')===0) delete RECON_SHOTS[k]; });
-  delete RECON_EXTRA[loc];
+  delete RECON_EXTRA[loc]; delete RC_NOTE_DRAFT[loc];   // b659
   if(!(counts && Object.keys(counts).length) && !pk.length && !RCHOLD && rcDraftOf(loc))   // b627: the server clears a saved one with the count or the money
     commit({action:'rcDraft', location:loc, clear:true}, st=>{ st.rcDrafts = (st.rcDrafts||[]).filter(x=>x.location!==loc); }, null, {keepOpen:true});
 }
@@ -19264,7 +19304,7 @@ function rcDraftHint(loc){
   return `<div class="hint rc-saved">Saved ${esc(fmtWhen(d.at))}. Nothing has been submitted yet. <button type="button" class="btn btn-ghost btn-xs" data-rcover="${esc(loc)}">Start over</button></div>
     ${n ? `<div class="warn">${n} sale${n===1 ? ' was' : 's were'} made here since you saved. Check your counts again.</div>` : ''}`;
 }
-function rcDraftReset(loc){ RD = null; RCX = null; delete RECON_EXTRA[loc]; Object.keys(RECON_SHOTS).forEach(k=>{ if(k.indexOf(loc + '|')===0) delete RECON_SHOTS[k]; }); }
+function rcDraftReset(loc){ RD = null; RCX = null; delete RECON_EXTRA[loc]; delete RC_NOTE_DRAFT[loc]; Object.keys(RECON_SHOTS).forEach(k=>{ if(k.indexOf(loc + '|')===0) delete RECON_SHOTS[k]; }); }
 function rcDraftSave(loc, page, xf){
   const err = m=>{ $('#modalErr').textContent = m; }, shots = {};
   for(const k of Object.keys(RECON_SHOTS)){ if(k.indexOf(loc + '|')!==0) continue;
@@ -19347,7 +19387,7 @@ function reconModal(loc, mode){
   const seesBooks = reconSeesBooks(loc) && (!rcf || seen) && rcDoes(loc, 'books');
   const lone = rcf && RCX.empty && !seesMoney;   // b641: only the books to see: one page, Done
   const one = seesMoney && !seesBooks && (!rcf || RCX.empty) && rcOnePage(loc);   // b629: one page, put in and submit
-  const stepNames = one ? ['Money'] : lone ? ['Books'] : seen ? ['Books', 'Money', 'Confirm'] : rcf ? ['Money', 'Confirm'] : (seesBooks ? ['Books'] : []).concat(seesMoney ? ['Money'] : [], [reconNotesMine() ? 'Notes and finish' : 'Finish']);
+  const stepNames = one ? ['Money'] : lone ? ['Books'] : seen ? ['Books', 'Money', 'Confirm'] : rcf ? ['Money', 'Confirm'] : (seesBooks ? ['Books'] : []).concat(seesMoney ? ['Money'] : [], [reconNotesMine() && !RC_PG_ON ? 'Notes and finish' : 'Finish']);
   openModal(`
     ${mHead('Reconcile ' + here)}
     <div class="m-body">
@@ -19363,7 +19403,7 @@ function reconModal(loc, mode){
       ${reconSentHTML(loc)}
       ${books.length ? `<div class="rc-sub">To reconcile</div>${books.map(gapRow).join('')}`
         : reconCountRow(loc) ? '<div class="cl-ok">Every title matched.</div>' : (canCount && ccFormHTML(loc)) ? '' : '<div class="cash-empty">The books have not been counted yet.</div>'}`}
-      </div>
+      ${rcf ? '' : rcNoteBox(loc, 'b')}</div>
       ${seesMoney ? `<div class="rc-step" data-s="money" hidden><div class="cash-sub">${regionWide ? 'Warehouse money' : 'Money'}</div>
       <div class="hint">${!rcDoes(loc, 'digital') ? 'Count the cash in the box (leave out any change float).' : !rcDoes(loc, 'cash') ? 'Check each statement: GPay and every other method.' : 'Count the cash in the box (leave out any change float) and check each statement: GPay and every other method.'}</div>
       ${rcDoes(loc, 'cash') ? reconHandHTML(loc) : ''}
@@ -19394,9 +19434,9 @@ function reconModal(loc, mode){
         <select id="rcAddC">${curCurrencies().map(c=>`<option>${esc(c)}</option>`).join('')}</select>
         <button class="btn btn-sm btn-ghost" id="rcAdd">＋ Add a method</button></div>
       ${counted ? (()=>{ const g = rcGroupOpen(pays.filter(r=>r.status!=='done' || r.answer!=='Matched'), [loc]);   // b651
-        return g.length ? `<div class="rc-sub">To reconcile</div>${g.map(gapRow).join('')}` : '<div class="cl-ok">The money matches.</div>'; })() : ''}</div>` : ''}
+        return g.length ? `<div class="rc-sub">To reconcile</div>${g.map(gapRow).join('')}` : '<div class="cl-ok">The money matches.</div>'; })() : ''}${rcNoteBox(loc, 'm')}</div>` : ''}
       <div class="rc-step" data-s="finish" hidden>
-      ${reconNotesMine() ? `<div class="cash-sub">Notes</div>
+      ${reconNotesMine() && !RC_PG_ON ? `<div class="cash-sub">Notes</div>
       <div class="field"><textarea id="rcNote" rows="3" placeholder="Anything about this count. Only you see this.">${esc((reconRows(loc).find(r=>r.kind==='note')||{}).note||'')}</textarea></div>` : ''}
       ${(()=>{ const f = reconFlagRow(loc);
         // b566 (Gita, 23 Dec 3:45 PM IST: "Inventory manager - shouldn't have the flag option. in reconciliation"): they see a flag, never set or remove one.
@@ -19415,12 +19455,13 @@ function reconModal(loc, mode){
         return `<div class="sx-h">Check and Confirm</div>
           <div class="fr-sec"><div class="fr-h"><span>Books</span></div>${li([`<b>${esc(S.route)}</b>`].concat(S.books.map(([n, q])=>`${esc(n)} <b>× ${q}</b>`),
             [`Total Book Count: <b>${S.books.reduce((t, x)=>t + (Number(x[1])||0), 0)}</b>`]))}</div>
+          ${RC_PG_ON ? '<div class="fr-sec" id="rcMoneySum"></div>' : ''}
           ${S.send.length ? `<div class="fr-sec"><div class="fr-h"><span>Sending and Receiving</span></div>${li(S.send.map(esc))}</div>` : ''}
           ${S.stay ? '' : `<div class="fr-sec"><div class="fr-h"><span>Shipping Costs</span></div>${li([esc(S.ship)])}</div>`}
           <div class="cc-acts rc-finish"><button class="btn btn-sm btn-primary" id="rcSave">Submit</button></div>
           <div class="hint">Nothing is saved until you press Submit: ${S.stay ? 'the count and the money' : 'the count, the money and the books going'}, together.</div>`; })()
       : (()=>{ const wh = isWarehouseLoc(loc), cc = canCount && !!ccFormHTML(loc);
-        return `<div class="cc-acts rc-finish">${cc && !wh ? `<button class="btn btn-sm btn-primary" id="ccGo">➡ Transfer to Next Event</button>
+        return `${RC_PG_ON ? '<div class="fr-sec" id="rcMoneySum"></div>' : ''}<div class="cc-acts rc-finish">${cc && !wh ? `<button class="btn btn-sm btn-primary" id="ccGo">➡ Transfer to Next Event</button>
           <button class="btn btn-sm btn-gold" id="ccRet">🚚 Return to Warehouse</button>` : ''}
           <button class="btn btn-sm ${cc && !wh ? 'btn-ghost' : 'btn-primary'}" id="rcSave">${cc && !wh ? 'Save without moving books' : 'Save'}</button></div>
           <div class="hint">${cc && !wh ? 'Transfer to Next Event and Return to Warehouse open Transfer Stock with the counted books filled in. Nothing is saved until the transfer goes; Back there returns here.' : 'Nothing is saved until you press Save. Cancel keeps nothing.'}</div>`; })()}
@@ -19446,7 +19487,7 @@ function reconModal(loc, mode){
   if(mode==='edit' && RC_EDIT_FILL[loc]){ const F = RC_EDIT_FILL[loc]; delete RC_EDIT_FILL[loc];   // b605: the count taken back, typed in again
     document.querySelectorAll('#modal .rc-in').forEach(i=>{ if(F[i.dataset.book]!==undefined){ i.value = F[i.dataset.book]; i.dispatchEvent(new Event('input', {bubbles:true})); } }); }
   if($('#rcSaveExit')) $('#rcSaveExit').addEventListener('click', ()=>{ reconSnap(loc); rcDraftSave(loc, 'money', RCX && RCX.xf); });   // b627
-  $('#rcCancel').addEventListener('click', ()=>{ RD = null; RCX = null; delete RECON_EXTRA[loc];
+  $('#rcCancel').addEventListener('click', ()=>{ RD = null; RCX = null; delete RECON_EXTRA[loc]; delete RC_NOTE_DRAFT[loc];
     Object.keys(RECON_SHOTS).forEach(k=>{ if(k.indexOf(loc + '|')===0) delete RECON_SHOTS[k]; }); closeModal(); });
   $('#rcBack').addEventListener('click', ()=>{ const n = Number(document.querySelector('#modal .rc-steps').dataset.step);
     if(rcf && !RCX.empty && n===0){ reconSnap(loc); const x = RCX; RCX = null; x.back(); return; }   // b605: back to the couriers page
@@ -39157,7 +39198,7 @@ function transferStockModal(opts){
     }else{
       if(XF_BULK_ON && books(sources()).length && !RC) h += xfBulkHTML();
       h += tableHTML();
-      h += RC ? `<div id="xfRcWarn"></div><div id="preWarn"></div>` : `<div class="xf-all"><button type="button" class="btn btn-ghost btn-sm" id="xfAll">Transfer everything</button> <button type="button" class="btn btn-ghost btn-sm" id="xfClear">Clear everything</button></div>
+      h += RC ? `<div id="xfRcWarn"></div><div id="preWarn"></div>${rcNoteBox(RC, 'b')}` : `<div class="xf-all"><button type="button" class="btn btn-ghost btn-sm" id="xfAll">Transfer everything</button> <button type="button" class="btn btn-ghost btn-sm" id="xfClear">Clear everything</button></div>
       <div id="preWarn"></div>`;
     }
     // b328 (practice): "When transferring stock, there should also be a Shipping yes/no field."
