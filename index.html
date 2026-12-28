@@ -18435,13 +18435,21 @@ function rcGroupOpen(open, locs){
   if(!RC_GRP_ON) return open;
   let out = open;
   locs.forEach(loc=>{
-    const keys = rcGroupKeys(loc); if(keys.length < 2) return;
-    const last = {}; reconPayRows(loc).forEach(r=>{ const k = r.ptype + '|' + r.cur; if(keys.includes(k) && (!last[k] || reconT(r.ts) >= reconT(last[k].ts))) last[k] = r; });
-    const rows = Object.values(last); if(rows.length < 2 || new Set(rows.map(r=>r.cur)).size > 1) return;
-    const e = RSINCE_ON ? reconSplit(loc).before : reconExpected(loc);
-    const gap = Math.round(rows.reduce((t,r)=>t + (Number(r.counted)||0) - (e[r.ptype + '|' + r.cur]||0), 0)*100)/100;
-    out = out.filter(r=>!(r.kind==='pay' && r.location===loc && last[r.ptype + '|' + r.cur]===r));
-    if(Math.abs(gap) >= 0.5) out.push({kind:'grp', location:loc, cur:rows[0].cur, gap, name:rows.map(r=>r.ptype).join(' + ')});
+    const last = {}; reconPayRows(loc).forEach(r=>{ const k = r.ptype + '|' + r.cur; if(!last[k] || reconT(r.ts) >= reconT(last[k].ts)) last[k] = r; });
+    /* b647 (Gita, 28 Dec 1:15 PM IST, at Delhi: "This is still buggy on the delhi level"): which types were joined is read from
+       the count itself (saved together, with the same statement screenshots), so every device and every level agrees.
+       The joined list kept on this device is used only for a count that has no screenshot to tell. */
+    const sets = {};
+    Object.values(last).forEach(r=>{ const f = String(r.files||'').trim(); if(r.ptype!=='Cash' && f) (sets[reconT(r.ts) + '|' + r.cur + '|' + f] = sets[reconT(r.ts) + '|' + r.cur + '|' + f] || []).push(r); });
+    let groups = Object.values(sets).filter(g=>g.length > 1);
+    if(!groups.length){ const keys = rcGroupKeys(loc), g = Object.values(last).filter(r=>keys.includes(r.ptype + '|' + r.cur));
+      if(g.length > 1 && new Set(g.map(r=>r.cur)).size===1) groups = [g]; }
+    const e = groups.length ? (RSINCE_ON ? reconSplit(loc).before : reconExpected(loc)) : null;
+    groups.forEach(rows=>{
+      const gap = Math.round(rows.reduce((t,r)=>t + (Number(r.counted)||0) - (e[r.ptype + '|' + r.cur]||0), 0)*100)/100;
+      out = out.filter(r=>!(r.kind==='pay' && r.location===loc && rows.includes(r)));
+      if(Math.abs(gap) >= 0.5) out.push({kind:'grp', location:loc, cur:rows[0].cur, gap, name:rows.map(r=>r.ptype).join(' + ')});
+    });
   });
   return out;
 }
