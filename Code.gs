@@ -1572,6 +1572,7 @@ function scopedStateBuild_(who) {
   full.inventory = (full.inventory || []).filter(function (i) { return mine[i.location] || shipLocs[i.location]; });
   full.remote = isSeller ? [] : (full.remote || []).filter(function (x) { return !!myRegs[String(x.fulfilBy)]; });
   full.sales     = (full.sales     || []).filter(function (x) { return mine[x.location]; });
+  if (full.poPays) full.poPays = full.poPays.filter(function (x) { return mine[String(x.location)]; });   // b647
   if (full.handovers) full.handovers = full.handovers.filter(function (h) { return mine[String(h.location)]; });
   if (full.exhibits) full.exhibits = full.exhibits.filter(function (x) { return mine[String(x.location)]; });   // b587
   if (full.payTx) full.payTx = full.payTx.filter(function (x) { return mine[String(x.location)] || (_meEmail && x.ownerId === String(_meEmail).toLowerCase()); });   // b588
@@ -1633,7 +1634,7 @@ function scopedStateBuild_(who) {
     if (who.logistics) full.logistics = true;   // b470: a Regional Inventory Lead, Logistics' view in its season
     full.soldCounts = soldCounts_(full.sales);
     if (full.saleShips) full.saleShips = full.saleShips.map(saleShipNoMoney_);   // b633
-    full.sales = []; full.cash = []; full.change = []; full.costs = []; full.handovers = [];
+    full.sales = []; full.cash = []; full.change = []; full.costs = []; full.handovers = []; delete full.poPays;
     if (full.recon) full.recon = full.recon.filter(function (r) { return r.kind !== 'pay' && r.kind !== 'got'; });
     if (full.rcHolds) full.rcHolds = full.rcHolds.map(rcHoldNoMoney_);   // b612
   }
@@ -1689,6 +1690,7 @@ function scopeToSeason_(st) {
         || String(c.fromAcct) === 'BANK' || String(c.toAcct) === 'BANK';
   });
   st.costs = (st.costs || []).filter(function (c) { return mine[String(c.location)]; });
+  if (st.poPays) st.poPays = st.poPays.filter(function (x) { return mine[String(x.location)]; });   // b647
   if (st.handovers) st.handovers = st.handovers.filter(function (h) { return mine[String(h.location)]; });
   if (st.exhibits) st.exhibits = st.exhibits.filter(function (x) { return mine[String(x.location)]; });   // b587
   if (st.payTx) st.payTx = st.payTx.filter(function (x) { return mine[String(x.location)] || (_meEmail && x.ownerId === String(_meEmail).toLowerCase()); });   // b588
@@ -1915,7 +1917,7 @@ function logisticsStateJson_() {
   var full = JSON.parse(stateJson_());
   full.inventoryOnly = true; full.logistics = true; full.hideMoney = true; full.hideBank = true;
   full.soldCounts = soldCounts_(full.sales);
-  full.sales = []; full.cash = []; full.change = []; full.costs = []; full.handovers = []; full.instPlans = [];
+  full.sales = []; full.cash = []; full.change = []; full.costs = []; full.handovers = []; full.instPlans = []; delete full.poPays;
   if (full.recon) full.recon = full.recon.filter(function (r) { return r.kind !== 'pay' && r.kind !== 'got'; });
   if (full.rcHolds) full.rcHolds = full.rcHolds.map(rcHoldNoMoney_);   // b612
   if (full.everywhere) { full.everywhere.sales = []; full.everywhere.costs = []; }
@@ -2005,6 +2007,11 @@ function stateJson_() {
     objectsOf_('_sales').forEach(function (r) { if (r.soldById) byId[String(r.saleId)] = String(r.soldById); });
     (st.sales || []).forEach(function (x) { if (byId[x.saleId]) x.soldById = byId[x.saleId]; });
   }
+  if (PO_PAY_ON_ && dbCols_('_sales').indexOf('payPlace') >= 0) {   // b647
+    var payAt = {};
+    objectsOf_('_sales').forEach(function (r) { var o = payPlace_(r); if (o) payAt[String(r.saleId)] = o; });
+    (st.sales || []).forEach(function (x) { if (payAt[x.saleId]) x.payAt = payAt[x.saleId]; });
+  }
   if (dbHas_('_handovers')) st.handovers = handoversAll_();
   if (dbHas_('_exhibit')) st.exhibits = exhibitsOpen_();   // b587: copies being exhibited
   if (dbHas_('_mismatches')) st.mismatches = mismatchesAll_();
@@ -2022,7 +2029,9 @@ function stateJson_() {
   // b462: the season's pre-order spreadsheet list, for every seller at every event (Gita's exception).
   var pol = poSheetList_(activeSeasonId_());
   if (pol) st.poSheet = pol;
-  var str = JSON.stringify(scopeToSeason_(st));
+  var sst = scopeToSeason_(st), poPays = poPaysFor_(sst.sales);
+  if (poPays.length) sst.poPays = poPays;   // b647: an event's sellers are not sent the city's sale itself
+  var str = JSON.stringify(sst);
   cachePut_(str, rev);
   return str;
 }
@@ -2451,6 +2460,7 @@ function eventCashNotGiven_(id) {
   var add = function (a, cur, n) { if (!mine(a) || !cur) return; (bal[a] = bal[a] || {})[cur] = (bal[a][cur] || 0) + n; };
   // One pass each over sales and cash: the same sums as cashBalance_, for the event and where its cash went.
   objectsOf_('_sales').forEach(function (x) {
+    x = moneyAt_(x);   // b647
     var a = String(x.location || '');
     if (a === 'BANK' || !mine(a) || !received_(x)) return;
     eachLeg_(x, function (leg) { if (leg.type === 'Cash') add(a, leg.cur, Number(leg.amt) || 0); });
@@ -2848,7 +2858,7 @@ function reconSince_(action) {
   var got = function (s) { var m = {}; if (!pendingFlag_(s)) eachLeg_(s, function (l) { if (l.type !== 'Gift') { var k = l.type + '|' + l.cur.toUpperCase(); m[k] = (m[k] || 0) + l.amt; } }); return m; };
   objectsOf_('_sales').forEach(function (s) {
     var o = was[String(s.saleId)]; if (!o) return;
-    if (paidAt[String(s.location)]) {
+    if (paidAt[String(s.location)] && !payPlace_(s)) {   // b647: money taken at an event has its own time there
       var g0 = got(o), g1 = got(s);
       Object.keys(g1).forEach(function (k) { var d = round2_(g1[k] - (g0[k] || 0)); if (!(d > 0.004)) return;
         add.push(reconExtraRow_({ location: String(s.location), kind: 'got', ptype: k.split('|')[0], cur: k.split('|')[1], counted: d, answer: String(s.saleId) })); });
@@ -2927,7 +2937,7 @@ function doReconPay(p) {
   /* b599: sales another person made here that this count had not seen yet (p.known = those it had, since p.since). */
   if (p.known && bcTime_(p.since)) {
     var known = {}; p.known.forEach(function (id) { known[String(id)] = 1; });
-    var unseen = objectsOf_('_sales').filter(function (s) { return String(s.location) === loc && bcTime_(s.ts) > bcTime_(p.since) && !known[String(s.saleId)]; });
+    var unseen = objectsOf_('_sales').map(moneyAt_).filter(function (s) { return String(s.location) === loc && bcTime_(s.ts) > bcTime_(p.since) && !known[String(s.saleId)]; });
     if (unseen.length) dbInsert_('_recon', [reconExtraRow_({ ts: now, location: loc, kind: 'after', answer: unseen.map(function (s) { return String(s.saleId); }).join(',') })]);
   }
   dbInsert_('_recon', items.map(function (it) {
@@ -4603,8 +4613,8 @@ function assertAllowed_(who, action, params) {
       else whoLocs_(who).forEach(function (l) { poAllowed[l] = 1; });
       if (!poAllowed[String(params.fromLoc)]) throw new Error('This link does not cover ' + locLabel_(String(params.fromLoc)) + '.');
     }
-    // b647: nor may it count the sale at an event that is not theirs.
-    if (params.soldAt && !whoCovers_(who, String(params.soldAt))) throw new Error('This link does not cover ' + locLabel_(String(params.soldAt)) + '.');
+    // b647: nor may the money be put at an event that is not theirs.
+    if (params.payLoc && !whoCovers_(who, String(params.payLoc))) throw new Error('This link does not cover ' + locLabel_(String(params.payLoc)) + '.');
     return;
   }
   var ok = SELLER_ACTIONS[action] ||
@@ -6486,7 +6496,6 @@ function readState() {
       soldBy: String(s.soldBy || ''),
       editedBy: String(s.editedBy || ''),
       deliveredBy: String(s.deliveredBy || ''),
-      dfrom: String(s.dfrom || ''),   // b647: the shelf a delivered copy came off, so the page names it (it said the warehouse)
       changeamt: Number(s.changeamt) || 0,
       changecur: String(s.changecur || ''),
       disc: Number(s.disc) || 0,
@@ -7782,6 +7791,7 @@ function cashCollected_(acct, cur) {
   if (acct === 'BANK') return 0;
   var total = 0;
   objectsOf_('_sales').forEach(function (s) {
+    s = moneyAt_(s);   // b647
     /* Consignment notes go into the same box, so they are counted here — the
        box really does hold them. Honesty comes from the other end: handing that
        money over is recorded as cash leaving, so the balance drops when it
@@ -8006,7 +8016,7 @@ function cashStateFor_(email) {
   regions.forEach(function (r) { wh[r.whLoc] = 1; });
   return {
     seasons: (ev.seasons || []).map(function (s) { return { seasonId: s.seasonId, name: s.name }; }), regions: regions, events: events, holders: holders, currencies: ev.currencies || [],
-    sales: (ev.sales || []).filter(function (x) { return at(x.location) && (isCash(x.p1type) || isCash(x.p2type) || (x.pmore || []).some(function (l) { return l && isCash(l.type); })); }).map(function (x) {
+    sales: (ev.sales || []).map(function (x) { return x.payAt ? Object.assign({}, x, { location: x.payAt.l, soldBy: x.payAt.b, soldById: x.payAt.i, ts: x.payAt.t }) : x; }).filter(function (x) { return at(x.location) && (isCash(x.p1type) || isCash(x.p2type) || (x.pmore || []).some(function (l) { return l && isCash(l.type); })); }).map(function (x) {
       return { saleId: x.saleId, ts: x.ts, location: x.location, type: x.type, bundle: x.bundle, pending: x.pending, paid: x.paid, soldBy: x.soldBy, soldById: x.soldById, con: isPartnerSale_(x) || undefined,
                p1type: x.p1type, p1cur: x.p1cur, p1amt: x.p1amt, p2type: x.p2type, p2cur: x.p2cur, p2amt: x.p2amt, pmore: x.pmore }; }),
     cash: (ev.cash || []).filter(function (c) { return at(c.fromAcct) || at(c.toAcct); }), change: (ev.change || []).filter(function (c) { return at(c.loc) || at(c.source); }),
@@ -8456,7 +8466,7 @@ function purgeRegions_(regionIds) {
   var here = function (v) { return !!loc[String(v || '')]; };
 
   dbDelete_('_inventory', function (r) { return here(r.location); });
-  if (dbHas_('_sales')) dbDelete_('_sales', function (r) { return here(r.location); });
+  if (dbHas_('_sales')) { payPlaceDrop_(here); dbDelete_('_sales', function (r) { return here(r.location); }); }
   if (dbHas_('_cash')) dbDelete_('_cash', function (c) { return here(c.fromAcct) || here(c.toAcct); });
   flushStockMoves_();
   dbDelete_('_stockmoves', function (m) { return here(m.fromLoc) || here(m.toLoc); });
@@ -9204,7 +9214,7 @@ function doDeleteBundle(p) {
 
 function doMarkPaidBundle(p) {
   var members = bundleMembers_(p.bundle);
-  members.forEach(function (m) { doMarkPaid({ saleId: String(m.saleId), payType: p.payType, setType: p.setType }); });
+  members.forEach(function (m) { doMarkPaid({ saleId: String(m.saleId), payType: p.payType, setType: p.setType, payLoc: p.payLoc }); });
 }
 /* The stand-in type a pending sale carries until it is paid (b372). */
 var PENDING_TYPE_ = 'Pending';
@@ -9214,7 +9224,7 @@ function doMarkDeliveredBundle(p) {
   // Deliver each undelivered pre-order in the bundle from the chosen source.
   members.forEach(function (m) {
     if (String(m.type) === 'PREORDER' && !isDelivered_(m)) {
-      doMarkDelivered({ saleId: String(m.saleId), fromStock: !!p.fromStock, fromLoc: p.fromLoc, soldAt: p.soldAt });
+      doMarkDelivered({ saleId: String(m.saleId), fromStock: !!p.fromStock, fromLoc: p.fromLoc });
     }
   });
 }
@@ -9226,7 +9236,7 @@ function payOnDeliver_(p) {
   var t = String(p.payType || '').trim();
   if (!t) return;
   (p.bundle ? bundleMembers_(p.bundle) : objectsOf_('_sales').filter(function (s) { return String(s.saleId) === String(p.saleId); }))
-    .forEach(function (s) { if (pendingFlag_(s)) doMarkPaid({ saleId: String(s.saleId), payType: t }); });
+    .forEach(function (s) { if (pendingFlag_(s)) doMarkPaid({ saleId: String(s.saleId), payType: t, payLoc: p.payLoc }); });
 }
 
 /* ---- Cash already with Rasika (b620, practice first) ----
@@ -10140,6 +10150,7 @@ function doDeleteEvent(p) {
       if (String(pt.eventId || '') === eventId) dbUpdate_('_partners', { partnerId: String(pt.partnerId) }, { eventId: '' });
     });
   dbAddCols_('_sales', SALES_HEADERS);
+  payPlaceDrop_(function (l) { return l === eventId; });   // b647
   dbDelete_('_sales', { location: eventId });
 
   // The tab lives in that region's own spreadsheet.
@@ -10382,6 +10393,7 @@ function doEditSale(p) {
   // transaction it belongs to, a request to another region) stays as it was.
   var set = {};
   Object.keys(vals).forEach(function (h) { if (vals[h] !== undefined) set[h] = vals[h]; });
+  if (pending && old.payPlace) set.payPlace = '';   // b647: not paid any more
   dbUpdate_('_sales', firstOnly_({ saleId: saleId }), set);
 
   markDirty_(String(old.location));
@@ -10454,12 +10466,10 @@ function doMarkDelivered(p) {
 
     // The shelf is recorded, so a later delete puts the copy back on it.
     dbAddCols_('_sales', SALES_HEADERS);
-    var sold = poSoldHere_(o, String(p.soldAt || ''), fromStock ? src : '', { by: String(_cashBy || ''), id: String(_meEmail || ''), at: new Date() });
     dbUpdate_('_sales', firstOnly_({ saleId: saleId }),
-      Object.assign({ type: 'SALE', delivered: true, dsource: fromStock ? DSRC_WAREHOUSE : DSRC_OUTSIDE,
-        dfrom: fromStock ? src : '', deliveredBy: String(_cashBy || '') }, sold));
+      { type: 'SALE', delivered: true, dsource: fromStock ? DSRC_WAREHOUSE : DSRC_OUTSIDE,
+        dfrom: fromStock ? src : '', deliveredBy: String(_cashBy || '') });
     markDirty_(loc);
-    if (sold.location && sold.location !== loc) markDirty_(sold.location);
     if (fromStock && src && src !== loc) markDirty_(src);
     return;
   }
@@ -10660,6 +10670,43 @@ function doHandoverSort(p, who) {
   return on ? 'sorted' : 'mismatch';
 }
 
+/* b647 (Gita, 28 Dec 2026, 12:21 PM IST, practice first): a spreadsheet pre-order "should not count as being sold" at an event, so
+   the sale stays its city's. "However, when the pre-order is paid for at the event, that does need to be considered for
+   reconciliation": where and by whom the money was taken is kept with it (payPlace: l = the event, b / i = the person, t = when), and
+   its money, never its book, is that event's in Reconcile, Track Cash and My cash. Paid before the event: no payPlace, not there. */
+var PO_PAY_ON_ = false;
+function setPoPay_(v) { PO_PAY_ON_ = !!v; }
+function payPlace_(s) {
+  if (!PO_PAY_ON_ || !s || !s.payPlace || !received_(s)) return null;
+  try { var o = JSON.parse(String(s.payPlace)); return o && o.l ? o : null; } catch (e) { return null; }
+}
+/** The sale as its money sees it: at the place, by the person and at the time it was paid. */
+function moneyAt_(s) {
+  var o = payPlace_(s);
+  return o ? Object.assign({}, s, { location: String(o.l), soldBy: String(o.b || ''), soldById: String(o.i || ''), ts: o.t }) : s;
+}
+/** Marks where a spreadsheet pre-order's money was taken: set = the fields being saved. */
+function payPlaceSet_(o, at, set) {
+  if (!PO_PAY_ON_ || !poBaseOf_(o.saleId)) return;
+  at = String(at || '');
+  var ok = at && at !== String(o.location) && !isClosedLoc_(at) && objectsOf_('_events').some(function (e) { return String(e.eventId) === at; });
+  if (!ok && !o.payPlace) return;
+  if (ok) dbAddCols_('_sales', ['payPlace']);
+  set.payPlace = ok ? JSON.stringify({ l: at, b: String(_cashBy || ''), i: String(_meEmail || '').toLowerCase(), t: new Date().toISOString() }) : '';
+  if (ok) markDirty_(at);
+}
+/** An event that goes takes no money with it: what was paid there is its city's again. */
+function payPlaceDrop_(gone) {
+  if (dbCols_('_sales').indexOf('payPlace') < 0) return;
+  dbUpdate_('_sales', function (s) { if (!s.payPlace) return false; try { return !!gone(String(JSON.parse(String(s.payPlace)).l)); } catch (e) { return false; } }, { payPlace: '' });
+}
+/** For the app: the payments taken at events for pre-orders kept elsewhere, as money only (no title). */
+function poPaysFor_(sales) {
+  return (sales || []).filter(function (x) { return x.payAt; }).map(function (x) {
+    return { saleId: x.saleId, bundle: x.bundle, ts: x.payAt.t, location: x.payAt.l, soldBy: x.payAt.b, soldById: x.payAt.i, type: 'SALE', bookId: '', qty: 1, name: x.name,
+      p1type: x.p1type, p1cur: x.p1cur, p1amt: x.p1amt, p2type: x.p2type, p2cur: x.p2cur, p2amt: x.p2amt, pmore: x.pmore, pending: false, paid: true, delivered: !!x.delivered, poPay: true };
+  });
+}
 function doMarkPaid(p) {
   var saleId = String(p.saleId);
   var all = objectsOf_('_sales');
@@ -10679,6 +10726,7 @@ function doMarkPaid(p) {
     if (pendingFlag_(o) && payType) {
       if (payType === PENDING_TYPE_ || payType === 'Gift') throw new Error('Choose how it was paid.');
       if (String(o.p1type)) set.p1type = payType;
+      payPlaceSet_(o, p.payLoc, set);   // b647
       if (String(o.p2type)) set.p2type = payType;
       var more = pmoreRead_(o.pmore);
       if (more.length) set.pmore = JSON.stringify(more.map(function (l) { return { type: payType, cur: l.cur, amt: l.amt }; }));
@@ -10771,6 +10819,7 @@ function doInstPay(p) {
     left = round2_(left - pay);
     if (pendingFlag_(o)) {
       set = { p1type: payType, p1cur: owedCur, p1amt: round2_(pay), p2type: '', p2cur: '', p2amt: '', pmore: '', pending: false };
+      payPlaceSet_(o, p.payLoc, set);   // b647
     } else {
       var more = pmoreRead_(o.pmore); more.push({ type: payType, cur: owedCur, amt: round2_(pay) });
       set = { pmore: JSON.stringify(more) };
@@ -16402,54 +16451,6 @@ function poBaseOf_(saleId) {
   var m = /^(po[a-z0-9]{4}_[a-z0-9]+)_\d+$/.exec(String(saleId || ''));
   return m ? m[1] : '';
 }
-/* b647 (Gita, 27 Dec 2026, 9:14 PM IST: "The sale should be counted at the location where it was sold."): a spreadsheet
-   pre-order waits at its city's warehouse, but once someone delivers it at an event, the sale and its money are that
-   event's (soldAt: the event they are at; else the event whose shelf the book came off), dated when it was delivered and
-   the deliverer's own sale (My sales, My cash). It was the city's, under "Pre-order sheet", dated when it was ordered.
-   Marked handed over in the spreadsheet itself, nobody is known: it stays as it was. what: { by, id, at }. */
-function poSoldHere_(s, at, from, what) {
-  var base = poBaseOf_(s.saleId), cfg = base ? poCfgOfBase_(base) : null;
-  if (!cfg || !what.by || what.by === PO_SHEET_BY) return {};
-  var set = { ts: what.at, soldBy: what.by, soldById: String(what.id || '').toLowerCase() };
-  var place = [at, from].filter(function (l) { return poEventOpen_(l, cfg.seasonId); })[0];
-  if (place) set.location = place;
-  return set;
-}
-var PO_SHEET_BY = 'Pre-order sheet';
-function poEventOpen_(loc, seasonId) {
-  if (!loc || !objectsOf_('_events').some(function (e) { return String(e.eventId) === loc; }) || isClosedLoc_(loc)) return false;
-  return String((regionById_(regionOfAnyLoc_(loc)) || {}).seasonId || '') === String(seasonId);
-}
-/** Has a delivered copy been counted at an event (so a new city in the sheet no longer moves it)? */
-function poAtEvent_(s) { return isDelivered_(s) && !isRegionWarehouse_(String(s.location)); }
-
-/* Once (b647, Gita: "Please change this for Rohini and moving forward"): the one delivered at Rohini just before this
-   build is counted there too, dated when it was delivered. One line in the Activity Log, and ↶ takes it back. */
-var PO_ROHINI_KEY = 'poRohini647', PO_ROHINI_SALE = 'poca5f_9z1t9211uzyd_1';
-function poRohiniFix_() {
-  if (propGet_(PO_ROHINI_KEY)) return 0;
-  propSet_(PO_ROHINI_KEY, new Date().toISOString());
-  var mine = function () { return objectsOf_('_sales').filter(function (s) { return String(s.saleId) === PO_ROHINI_SALE; })[0]; };
-  var s = mine();
-  if (!s || !isDelivered_(s) || !s.dfrom || String(s.soldBy) !== PO_SHEET_BY || !dbHas_('_activity')) return 0;
-  var act = objectsOf_('_activity').filter(function (a) {
-    return String(a.action) === 'markDelivered' && !a.undoneAt && String(a.jrn || '').indexOf(PO_ROHINI_SALE) >= 0; }).pop();
-  if (!act) return 0;
-  var before = jrnPlain_(s), was = String(s.location);
-  var set = poSoldHere_(s, '', String(s.dfrom), { by: String(s.deliveredBy || act.who || ''), id: whoKeyMail_(act.whoKey), at: new Date(act.ts) });
-  if (!set.location) return 0;
-  dbUpdate_('_sales', firstOnly_({ saleId: PO_ROHINI_SALE }), set);
-  sheetMemoClear_();
-  dbInsert_('_activity', { id: 'A' + PO_ROHINI_KEY, ts: new Date(), season: String(act.season || ''), who: set.soldBy, action: 'markDelivered',
-    text: 'Counted a delivered pre-order at ' + locLabel_(set.location) + ', where it was sold, instead of ' + locLabel_(was) + ': ' +
-      bookName_(String(s.bookId)) + (s.name ? ' for ' + s.name : ''),
-    locs: set.location + ',' + was, regions: String(act.regions || ''), moves: '', undo: JSON.stringify({ type: 'jrn' }), undoneAt: '', undoneBy: '',
-    parts: '', undoneParts: '', jrn: JSON.stringify([{ t: '_sales', k: PO_ROHINI_SALE, b: before, a: jrnPlain_(mine()) }]),
-    quiet: '', redo: '', whoKey: String(act.whoKey || '') });
-  markDirty_(set.location); markDirty_(was);
-  bumpRev_(); cacheClear_();
-  return 1;
-}
 function poCfgOfBase_(base) {
   var m = /^po([a-z0-9]{4})_/.exec(String(base || ''));
   return m ? poSheetById_(m[1]) : null;
@@ -16661,7 +16662,7 @@ function poSheetPlan_(cfg, p) {
     var place = poPlaceFor_(cfg, r.c);
     if ((changed('n') && String(o.name) !== r.n) || (changed('p') && String(o.phone) !== r.p) ||
         (changed('e') && String(o.email || '') !== r.e) || (changed('r') && String(o.comments || '') !== r.r)) d.push('fields');
-    if (changed('c') && legs.some(function (x) { return String(x.location) !== place.loc && !poAtEvent_(x); })) d.push('move');
+    if (changed('c') && legs.some(function (x) { return String(x.location) !== place.loc; })) d.push('move');
     if (changed('q') && legs.length !== r.q) d.push('qty');
     var appPaid = legs.every(function (x) { return !pendingFlag_(x); });
     var appHanded = legs.every(isDelivered_);
@@ -16729,15 +16730,11 @@ function poDeliver_(s) {
   var has = wh && getQty_(loadInvMap_(), wh, String(s.bookId)) > 0;
   doMarkDelivered({ saleId: String(s.saleId), fromStock: !!has, fromLoc: has ? wh : '' });
 }
-function poUndeliver_(s, cfg, r) {
+function poUndeliver_(s) {
   if (!isDelivered_(s) || String(s.type) !== 'SALE') return;
   var src = String(s.dsource) === DSRC_WAREHOUSE ? deliveredFrom_(s) : '';
   if (src) { var map = loadInvMap_(); addQty_(map, src, String(s.bookId), 1); saveInvMap_(map); markDirty_(src); }
-  // b647: waiting again, so back at its city, dated when it was ordered.
-  var home = { location: poPlaceFor_(cfg, r.c).loc, soldBy: PO_SHEET_BY, soldById: '' };
-  if (r.ts && !isNaN(new Date(r.ts))) home.ts = new Date(r.ts);
-  markDirty_(String(s.location)); markDirty_(home.location);
-  dbUpdate_('_sales', firstOnly_({ saleId: String(s.saleId) }), Object.assign({ type: 'PREORDER', delivered: false, dsource: '', dfrom: '', deliveredBy: '' }, home));
+  dbUpdate_('_sales', firstOnly_({ saleId: String(s.saleId) }), { type: 'PREORDER', delivered: false, dsource: '', dfrom: '', deliveredBy: '' });
 }
 function poLegs_(base) {
   return objectsOf_('_sales').filter(function (s) { return poBaseOf_(s.saleId) === base; })
@@ -16748,7 +16745,7 @@ function poAddLegs_(cfg, base, r, n, bundle) {
   var taken = {}; objectsOf_('_sales').forEach(function (s) { taken[String(s.saleId)] = 1; });
   offerTitleInRegion_(place.loc, cfg.bookId);
   for (var i = 0; i < n; i++) {
-    appendSale_({ saleId: poNextId_(base, taken), soldBy: PO_SHEET_BY, location: place.loc, type: 'PREORDER',
+    appendSale_({ saleId: poNextId_(base, taken), soldBy: 'Pre-order sheet', location: place.loc, type: 'PREORDER',
       bookId: cfg.bookId, qty: 1, legs: [{ type: r.y ? (r.t || PO_PAID_TYPE) : PENDING_TYPE_, cur: price.cur, amt: price.amt }],
       pending: !r.y, name: r.n, phone: r.p, email: r.e, comments: r.r, ts: r.ts && !isNaN(new Date(r.ts)) ? r.ts : '',
       bundle: bundle });
@@ -16796,7 +16793,7 @@ function doPoSheetSync(p) {
     if (w.move) {
       var place = poPlaceFor_(cfg, r.c);
       legs.forEach(function (s) { markDirty_(String(s.location)); });
-      dbUpdate_('_sales', function (o) { return poBaseOf_(o.saleId) === op.base && !poAtEvent_(o); }, { location: place.loc });
+      dbUpdate_('_sales', function (o) { return poBaseOf_(o.saleId) === op.base; }, { location: place.loc });
       offerTitleInRegion_(place.loc, cfg.bookId);
       markDirty_(place.loc);
     }
@@ -16808,9 +16805,9 @@ function doPoSheetSync(p) {
       dbUpdate_('_sales', function (o) { return !!only[String(o.saleId)]; }, { p1type: r.t });
     }
     if (w.unpaid) dbUpdate_('_sales', function (o) { return poBaseOf_(o.saleId) === op.base; },
-      { pending: true, paid: false, p1type: PENDING_TYPE_, dueamt: 0, duecur: '' });
+      { pending: true, paid: false, p1type: PENDING_TYPE_, dueamt: 0, duecur: '', payPlace: '' });
     if (w.deliver) poLegs_(op.base).forEach(function (s) { if (!isDelivered_(s)) poDeliver_(s); });
-    if (w.undeliver) poLegs_(op.base).forEach(function (s) { poUndeliver_(s, cfg, r); });
+    if (w.undeliver) poLegs_(op.base).forEach(poUndeliver_);
     seen[r.hash] = poSeenVals_(r, op.base); n.chg++;
   });
   if (JSON.stringify(seen) !== seenWas) propSet_('poSeen:' + cfg.id, JSON.stringify(seen));
@@ -16870,14 +16867,11 @@ function poSheetList_(seasonId) {
   cfgs.forEach(function (cfg) {
     var g = poGroups_(cfg.id);
     Object.keys(g).forEach(function (base) {
-      // b647: a copy counted at the event that sold it leaves the others at their city; `at` says where it is.
-      var legs = g[base], o = legs.filter(function (s) { return !poAtEvent_(s); })[0] || legs[0], amt = 0, cur = '', at = {};
-      legs.forEach(function (s) { if (poAtEvent_(s)) at[String(s.saleId)] = String(s.location); });
-      var wh = homeWarehouse_(String(o.location)) || String(o.location);
+      var legs = g[base], o = legs[0], amt = 0, cur = '';
       legs.forEach(function (s) { eachLeg_(s, function (l) { amt += Number(l.amt) || 0; cur = cur || String(l.cur || ''); }); });
       items.push({ id: base, sheet: cfg.id, ids: legs.map(function (s) { return String(s.saleId); }),
         bundle: String(o.bundle || ''), name: String(o.name || ''), phone: phoneRead_(o.phone), email: String(o.email || ''),
-        comments: String(o.comments || ''), loc: wh, city: names[wh] || PO_UNKNOWN, at: at,
+        comments: String(o.comments || ''), loc: String(o.location), city: names[String(o.location)] || PO_UNKNOWN,
         bookId: String(o.bookId || ''), qty: legs.length,
         paid: legs.filter(function (s) { return !pendingFlag_(s); }).length,
         handed: legs.filter(isDelivered_).length,

@@ -58,7 +58,7 @@ const SHOT = process.env.SHOT || '';
     ck('none of another region\'s, nor of a city with no region (b574)', !pre.some(x => /Elsewhere|Nowhere|Hyderabad|Assam/.test(x)) && !/Elsewhere|Nowhere/.test(await page.evaluate(() => JSON.stringify(STATE))));
     ck('a pre-order already paid and handed over is not listed', !pre.some(x => /Finished/.test(x)));
     ck('no Edit or Delete on them', await page.evaluate(() => !document.querySelector('#preList [data-act="editsale"], #preList [data-act="editbundle"], #preList [data-act="delsale"]')));
-    ck('the waiting ones are not counted as this event\'s sales', await page.evaluate(() => !scopedSales().some(x => isSheetPo(x) && !x.delivered)));
+    ck('they are not counted as this event\'s sales', await page.evaluate(() => !scopedSales().some(isSheetPo) && document.querySelector('#logCount').innerText === (sheetSoldHere().length ? `(${groupBundles(sheetSoldHere()).length})` : '')));
     ck('one still to deliver is not in the Sales Log', !(await list('#log')).some(x => x.includes('Tara' + i)));
     await page.evaluate(() => document.querySelector('#preList .log-item').click()); await page.waitForTimeout(150);
     const sp = await spill('#todoPanel *'); ck('nothing in To Do runs off the screen ' + JSON.stringify(sp), !sp.length);
@@ -86,16 +86,12 @@ const SHOT = process.env.SHOT || '';
     /* b575 (Gita, 24 Dec: "Delivered pre-orders should show up in the sales log", the sheet's) */
     const log = await list('#log');
     ck(`the Sales Log lists what Noida handed over (${log.length})`, log.length === 2 * (i + 1) && log.every(x => /Pre-order filled/i.test(x) && /Delhi/i.test(x) && /Cash/i.test(x)) && log.some(x => /3 Books/.test(x)) && !log.some(x => /Paid|Deliver$/.test(x)));
-    ck('…not one delivered from elsewhere; the rest are the event\'s own sales (b647)', await page.evaluate(n => !logSales().some(x => x.name === 'Finished') && scopedSales().filter(isSheetPo).length === n && !sheetSoldHere().length, 4 * (i + 1)));
-    ck('…the deliverer\'s: My sales, My cash, dated today (b647)', await page.evaluate(n => { const m = scopedSales().filter(isMine), T = document.querySelector('#totals').innerText.replace(/[\s,]/g, '');
-      return m.length === n && m.every(x => new Date(x.ts).toDateString() === new Date().toDateString()) && T.includes(String(n * 125000)) && new RegExp('mysales' + n + 'sold', 'i').test(T); }, 4 * (i + 1)));
-    const s4 = await spill('#totals *'); ck('nothing in the totals runs off the screen ' + JSON.stringify(s4), !s4.length); if (SHOT) await page.locator('#totals').screenshot({ path: `${SHOT}/totals-${z.w}.png` });
+    ck('…not one delivered from elsewhere, and none added to the event\'s own sales', await page.evaluate(() => !logSales().some(x => x.name === 'Finished') && !scopedSales().length));
     await page.evaluate(() => document.querySelectorAll('#log .log-item').forEach(x => { if (!x.classList.contains('open')) x.click(); })); await page.waitForTimeout(200);
     const s3 = await spill('#log *'), lt = await page.evaluate(() => document.querySelector('#log').innerText);
     if (SHOT) { await page.locator('section[data-fold="log"]').scrollIntoViewIfNeeded(); await page.locator('section[data-fold="log"]').screenshot({ path: `${SHOT}/log-${z.w}.png` }); }
     ck('its drop-down gives the buyer and number, nothing off the screen ' + JSON.stringify(s3), !s3.length && lt.includes('Tara' + i) && lt.includes('7303072641'));
-    ck('it says the copy came from Noida, not the warehouse (b647)', /copy came from Noida/.test(lt) && !/copy came from Delhi/.test(lt));
-    ck('Edit and Delete there, as on any sale of theirs (b647)', await page.evaluate(() => !!document.querySelector('#log [data-act="editsale"], #log [data-act="editbundle"], #log [data-act="delsale"]')));
+    ck('no Edit or Delete there for a seller', await page.evaluate(() => !document.querySelector('#log [data-act="editsale"], #log [data-act="editbundle"], #log [data-act="delsale"]')));
     await page.click('.flt-btn[data-facet="pay"]'); await page.locator('.log-filter[data-panel="pay"] input[data-lf="Cash"]').click(); await page.waitForTimeout(150);
     ck('the Payment filter finds them', (await list('#log')).length === log.length); await page.evaluate(() => { clearLogFilters(); renderLog(); });
     ck('the 📋 of the Sales Log has their money', new RegExp(String(4 * (i + 1) * 125000)).test((await page.evaluate(() => buildReport('log'))).replace(/[^\d\n]/g, '')));

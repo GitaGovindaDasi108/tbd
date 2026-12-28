@@ -5,7 +5,7 @@
 export const GOOGLE = ['Utilities', 'ContentService', 'LockService', 'Session', 'UrlFetchApp', 'SpreadsheetApp',
                 'DriveApp', 'ScriptApp', 'Logger', 'PropertiesService', 'CacheService'];
 // What the server calls in it.
-export const EXPORTS = ['handle', 'autoCloseCands_', 'autoCloseRegions_', 'autoCloseSeasons_', 'autoCloseSweep_', 'eventsToFreeze_', 'freezeEventRates_', 'poFeedKey_', 'instNewInfo_', 'instDueOn_', 'instLatest_', 'instRegionOf_', 'doSaveLabel', 'purgeOrphans_', 'backfillRegionRates_', 'reopenParentsFix_', 'whoFill_', 'poRohiniFix_', 'bumpRev_', 'cacheClear_', 'getRev_',
+export const EXPORTS = ['handle', 'autoCloseCands_', 'autoCloseRegions_', 'autoCloseSeasons_', 'autoCloseSweep_', 'eventsToFreeze_', 'freezeEventRates_', 'poFeedKey_', 'instNewInfo_', 'instDueOn_', 'instLatest_', 'instRegionOf_', 'doSaveLabel', 'purgeOrphans_', 'backfillRegionRates_', 'reopenParentsFix_', 'whoFill_', 'bumpRev_', 'cacheClear_', 'getRev_',
                  'sheetMemoClear_', 'setSeasonContext_', 'flushStockMoves_',
                  // (and for the tests, which start from the same sample tour as test/mini.js)
                  'ensureReady', 'markDirtyAll_', 'doCreateRegion', 'dbUpdate_', 'activeSeasonId_', 'objectsOf_',
@@ -22,7 +22,7 @@ export const EXPORTS = ['handle', 'autoCloseCands_', 'autoCloseRegions_', 'autoC
                  // (and for stock requests to people, b433)
                  'stockReqPlace_', 'stockReqPlaces_', 'stockReqsMine_',
                  // (and for what each book cost, b320: practice only, its figures for Finance)
-                 'setBookCostOn_', 'setSellerOwnOn_', 'setReconSince_', 'setSaleShipOn_', 'setGpayClose_', 'setRcFlag_', 'setCashPeople_', 'cashStateFor_', 'cashLogFor_', 'reconShotsExpired_', 'setLastYearOn_', 'lastYearAll_', 'lastYearList_', 'lastYearListed_', 'lastYearListSet_', 'setCascadeOn_', 'bookCostSales_', 'bookCostOptions_',
+                 'setBookCostOn_', 'setSellerOwnOn_', 'setReconSince_', 'setSaleShipOn_', 'setPoPay_', 'setGpayClose_', 'setRcFlag_', 'setCashPeople_', 'cashStateFor_', 'cashLogFor_', 'reconShotsExpired_', 'setLastYearOn_', 'lastYearAll_', 'lastYearList_', 'lastYearListed_', 'lastYearListSet_', 'setCascadeOn_', 'bookCostSales_', 'bookCostOptions_',
                  // (and for undo / redo across Finance too, b347)
                  'jrnBegin_', 'jrnAbort_', 'jrnPropTouch_', 'jrnFinish_', 'jrnExtSet_', 'jrnRecord_',
                  // (and for notifications, b382: what waits on each person)
