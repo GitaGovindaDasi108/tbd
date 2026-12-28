@@ -12370,7 +12370,9 @@ function layoutTotals(){
   const measure = () => {
     const full = width('max-content'), least = width('min-content');
     const WRAP = ':scope > .sub, .tc-q3.sub, .tc-q4 > .sub';
-    const parts = cards.map(c=>[...c.querySelectorAll(WRAP)]);
+    /* b654 (Gita, 28 Dec: "allow this box to [be] responsive in width"): My cash keeps its lines whole and grows wider for
+       them (never past the row), instead of wrapping them a word a line. Practice first. */
+    const parts = cards.map(c=>MINE_WIDE_ON && c===mine ? [] : [...c.querySelectorAll(WRAP)]);
     const word = parts.map(ps=>Math.max(0, ...ps.map(e=>{ e.style.width = 'min-content'; const v = e.getBoundingClientRect().width; e.style.width = ''; return v; })));
     parts.flat().forEach(e=>{ e.style.display = 'none'; });
     const base = width('max-content');
@@ -15035,6 +15037,7 @@ function hasMyCash(){
    whoever may confirm cash handed over here has its own box in the totals line while any is waiting, each with Received and
    Not received. It goes away once nothing is waiting. Practice first. */
 const RECV_BOX_ON = PRACTICE_NEW;
+const MINE_WIDE_ON = PRACTICE_NEW;   // b654: My cash grows wider for its lines (see layoutTotals)
 function recvTileHTML(){
   if(!RECV_BOX_ON || !STATE || !ME) return '';
   const hs = handoversHere().filter(h=>mayAnswer(h)).sort((a,b)=>new Date(a.ts)-new Date(b.ts));
