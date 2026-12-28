@@ -3837,7 +3837,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b666</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b667</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -15089,7 +15089,7 @@ function hasMyCash(){
    receiving cash. It's too hidden and doesn't remind the person." "I think put it as it's own box in the totals box line."):
    whoever may confirm cash handed over here has its own box in the totals line while any is waiting, each with Received and
    Not received. It goes away once nothing is waiting. Practice first. */
-const RECV_BOX_ON = PRACTICE_NEW;
+const RECV_BOX_ON = true;   // live since b667 (with RECV_BAR_ON: the bar, not the old tile)
 const MINE_WIDE_ON = PRACTICE_NEW;   // b654: My cash grows wider for its lines (see layoutTotals)
 function recvTileHTML(){
   if(!RECV_BOX_ON || RECV_BAR_ON || !STATE || !ME) return '';
@@ -15104,7 +15104,7 @@ function recvTileHTML(){
 /* b655 (Gita, 28 Dec 2026, 1:51 PM IST, of the Cash to confirm box: "This doesn't work here. Put it where the reconciliation bar
    is. Have it tell the user that there are X cash transactions to be accepted. Drop down with the information and accept
    buttons."): a bar of its own beside the Reconcile bar, closed until opened; it stays open while answering. Practice first. */
-const RECV_BAR_ON = PRACTICE_NEW;
+const RECV_BAR_ON = true;   // live since b667 (Gita, 28 Dec 2026, 4:35 PM IST: "Make the cash confirmation buttons at the top live.")
 let RECV_OPEN = false;
 function recvBar(){
   let bar = document.getElementById('recvBar');
