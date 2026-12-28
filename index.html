@@ -131,7 +131,7 @@ header.masthead{
   display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap}
 .status{display:flex;align-items:center;gap:6px;background:rgba(0,0,0,.18);
   padding:4px 10px;border-radius:999px;font-size:11.5px;color:#FFF3DE;white-space:nowrap}
-/* b673: "Saving…" and "Up to date · 11:14:18" take the same room, spinner or not, so the buttons beside it stay put. */
+/* b674: "Saving…" and "Up to date · 11:14:18" take the same room, spinner or not, so the buttons beside it stay put. */
 .status > #statusText{min-width:134px;font-variant-numeric:tabular-nums}
 .status .spin{margin-left:-18px}
 .dot{width:8px;height:8px;border-radius:50%;background:#bbb;box-shadow:0 0 0 3px rgba(255,255,255,.15);flex:none}
@@ -2832,7 +2832,7 @@ html.ppf-on :is(.ptg-scroll,.pm-wrap,.fin-scroll,.fin-ovw,.xf-scroll,.sb-wrap){-
 .pp.pp-full > .pp-list{position:static;flex:1 1 auto;min-height:0;max-height:none;box-shadow:none;overflow:auto}
 .pp.pp-full > .pp-list .pp-row{padding:11px 12px;font-size:15px}
 @keyframes pop{from{transform:translateY(8px);opacity:.6}to{transform:none;opacity:1}}
-/* b673: on phones and tablets the page under a window doesn't move with it (a window moved aside leaves the page free, b518). */
+/* b674: on phones and tablets the page under a window doesn't move with it (a window moved aside leaves the page free, b518). */
 @media (pointer:coarse){ html:has(#overlay.show:not(.ov-free)){overflow:hidden} }
 .still-room{flex:none;pointer-events:none}
 /* A form redrawn in place (b263) doesn't pop in again: it just changes. */
@@ -3877,7 +3877,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b673</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b674</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -4224,7 +4224,7 @@ document.addEventListener('click', e=>{
   if(!BN4_ON) return;
   const b = e.target.closest && e.target.closest('button'); if(!b || !/^\s*[＋+]/.test(b.textContent)) return;
   const mb = b.closest('.m-body, .modal'), st = mb ? mb.scrollTop : 0, x = window.scrollX, y = window.scrollY, bt = b.getBoundingClientRect().top;
-  const keep = () => { if(b.isConnected && Math.abs(b.getBoundingClientRect().top - bt) <= 1) return;   // b673: the button itself is what stays put (stayHold)
+  const keep = () => { if(b.isConnected && Math.abs(b.getBoundingClientRect().top - bt) <= 1) return;   // b674: the button itself is what stays put (stayHold)
     if(mb && mb.isConnected && mb.scrollTop !== st) mb.scrollTop = st; if(window.scrollY !== y) window.scrollTo(x, y); };
   requestAnimationFrame(()=>{ keep(); setTimeout(keep, 80); });
 }, true);
@@ -10083,7 +10083,7 @@ function setViewMode(mode){
 }
 try{ if(localStorage.getItem('tbs_view')==='list') setTimeout(()=>setViewMode('list'), 0); }catch(e){}
 
-/* ---- The screen stays still, and typing goes on where it was (b673) ----
+/* ---- The screen stays still, and typing goes on where it was (b674) ----
    Gita, 28 Dec 2026, 4:42 PM IST: "I've seen twitchy screens on mobile. Please go through and make sure this rule is being
    followed on every aspect of the app. When users are entering data, they shouldn't ever have to find where they left off.
    It should be intuitive for the data entry to continue."
@@ -10434,7 +10434,7 @@ function redNegatives(root){
     el.classList.toggle('fin-neg', /^\s*(?:\$\s*)?[−-]\s*[~≈]?(?:\$|[^\d\s−-]{1,3})?\s*\d/.test(el.textContent) && !/^\s*[−-]\s*$/.test(el.textContent));
   });
 }
-/* b673: measuring lays the page out differently for a moment, and shorter: the browser pulled anyone near the bottom up with
+/* b674: measuring lays the page out differently for a moment, and shorter: the browser pulled anyone near the bottom up with
    it. The page keeps its height meanwhile. */
 function tallHold(fn){
   if(STILL.depth) return fn();      // a held redraw keeps it already
@@ -10486,7 +10486,7 @@ function lhRows(root){
   });
 }
 let FIT_T = null;
-/* b673: Android's keypad and address bar change only the height, and the page was laid out afresh each time under the
+/* b674: Android's keypad and address bar change only the height, and the page was laid out afresh each time under the
    person typing. Only a new width needs that. */
 const WIDTHS = {};
 const sameWidth = who => { const w = innerWidth, was = WIDTHS[who]; WIDTHS[who] = w; return was===w; };
@@ -12799,7 +12799,7 @@ try{
     if(!BAL_T) BAL_T = setTimeout(()=>{ BAL_T = 0; const q = [...BAL_Q]; BAL_Q.clear(); try{ balData(q); }catch(e){} mo.takeRecords(); }, 0);
   });
   mo.observe(document.body, {childList:true, subtree:true, characterData:true});
-  // b673: straight away, for a page drawn again under your eyes (steady), rather than a moment after it is seen.
+  // b674: straight away, for a page drawn again under your eyes (steady), rather than a moment after it is seen.
   BAL_NOW = () => { mo.takeRecords().forEach(m=>{ if(m.type==='characterData') BAL_Q.add(m.target); else m.addedNodes.forEach(n=>BAL_Q.add(n)); });
     const q = [...BAL_Q]; BAL_Q.clear(); balData(q); mo.takeRecords(); };
   balData(document.body);
@@ -15734,7 +15734,7 @@ function openModal(html,wide){
     // where I have moved the screen."): the page number in the title bar doesn't make it another window.
     const t = BN15_ON && !h.getAttribute('data-orig') ? [...h.childNodes].filter(n=>!(n.classList && n.classList.contains('h3-pg'))).map(n=>n.textContent).join('') : (h.getAttribute('data-orig') || h.textContent);
     return t.replace(/[×✕]/g,'').trim(); };
-  // b673: closed after a save and opened again at once (Payment Types, Carriers): the same window, not a new one.
+  // b674: closed after a save and opened again at once (Payment Types, Carriers): the same window, not a new one.
   const shut = !ov.classList.contains('show') && STILL.shut && STILL.shut.h===head(m) ? STILL.shut : null; STILL.shut = null;
   const again = ov.classList.contains('show') || shut ? head(m) : null;
   const ovTop = shut ? shut.ovTop : ov.scrollTop, bodyTop = shut ? shut.top : (m.querySelector('.m-body')||{}).scrollTop || 0;
@@ -15763,7 +15763,7 @@ function openModal(html,wide){
   });
   if(!$('#overlay').classList.contains('show')) BACKTO.page = BACKTO.clicked && Date.now() - BACKTO.clicked.t < 8000 ? BACKTO.clicked : null;
   BACKTO.clicked = null;
-  try{ underKeep(true); }catch(e){}   // b673
+  try{ underKeep(true); }catch(e){}   // b674
   $('#overlay').classList.add('show');
   // Your own wording applies inside dialogs too, pencils included.
   try{ applyLabels(m); }catch(e){}
@@ -16084,7 +16084,7 @@ function closeModal(){
     h:h ? (h.getAttribute('data-orig') || [...h.childNodes].filter(n=>!(n.classList && n.classList.contains('h3-pg'))).map(n=>n.textContent).join('')).replace(/[×✕]/g, '').trim() : ''};
     requestAnimationFrame(()=>{ if(STILL.shut===S) STILL.shut = null; }); } }catch(e){}
   $('#overlay').classList.remove('show'); BACKTO.page = null;
-  try{ underKeep(false); }catch(e){}   // b673
+  try{ underKeep(false); }catch(e){}   // b674
   modalUnfree();
   try{ PROTO_GUARD.want = false; protoGuardDrop(); FLOW.kids = null; FLOW.o = null; EXP.flow = null; }catch(e){}
   if(MD_REIMB.length) setTimeout(()=>{ if(MD_REIMB.length && !$('#overlay').classList.contains('show')) expensesModal(null, null, MD_REIMB.shift()); }, 350);
@@ -35105,7 +35105,7 @@ const SEASON_CACHE = 'tbs_season_' + (SHARE_KEY ? SHARE_KEY + '_' : '');
 function seasonCacheSave(id, state, rev){
   try{ localStorage.setItem(SEASON_CACHE+id, JSON.stringify({rev, state, who:cacheWho()})); }catch(e){}
 }
-/* b673 (Gita: "no old data ... ever flash"): choosing a place in another season listed the counts as last seen on this phone,
+/* b674 (Gita: "no old data ... ever flash"): choosing a place in another season listed the counts as last seen on this phone,
    which then changed. The form now says it is opening until the latest are here; the saved copy is only for no signal. */
 const seasonCacheFirst = id => navigator.onLine===false ? seasonCacheLoad(id) : null;
 const seasonAsk = (id, o) => post({action:'getState', season:id}, o).catch(e=>{ const c = e && e.network ? seasonCacheLoad(id) : null; if(c && c.state) return c; throw e; });
@@ -42265,7 +42265,7 @@ document.addEventListener('click',async e=>{
   if(a==='viewpanel'){
     const id = t.dataset.panel; VIEWS[id] = VIEWS[id]==='list' ? 'cards' : 'list';
     try{ localStorage.setItem('tbs_views', JSON.stringify(VIEWS)); }catch(e){}
-    sectionViews(); try{ fitCards(); foldRows(); }catch(e){} return;   // b673: laid out at once, not a moment later
+    sectionViews(); try{ fitCards(); foldRows(); }catch(e){} return;   // b674: laid out at once, not a moment later
   }
   if(a==='snopen'){ snShow(SN_TOGGLE_ON ? !(SN.open || SN.pinned) : true); if(SN_TOGGLE_ON && SN.pinned && !SN.open){ SN.pinned = false; renderAdmin(); } return; }
   /* b436 (Gita, 17 Dec 12:13 IST: "Tapping the three lines when the menu is open should close it (in

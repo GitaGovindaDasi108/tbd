@@ -1,5 +1,5 @@
-/* Optional, needs Playwright + Chromium: node test/browser-still673.js   (TBS_APP=/path/to/index.html for another build)
-   b673 (Gita, 28 Dec 2026: "I've seen twitchy screens on mobile ... When users are entering data, they shouldn't ever have to
+/* Optional, needs Playwright + Chromium: node test/browser-still674.js   (TBS_APP=/path/to/index.html for another build)
+   b674 (Gita, 28 Dec 2026: "I've seen twitchy screens on mobile ... When users are entering data, they shouldn't ever have to
    find where they left off"): the screen stays where it is when the page is drawn again, and typing goes on in its box.
    iPhones before iOS 27 do not hold the view by themselves as Chrome does (scroll anchoring), so for the iPhone sizes that is
    switched off here, and the keypad lies over the page (only visualViewport gets shorter), as in browser-xfandroid557.js. */
