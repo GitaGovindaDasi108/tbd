@@ -111,7 +111,8 @@ const P = { lead: 'Rita Lead', cash: 'Cash Lila Manjari Dasi', dig: 'Digital Vri
     ck(T + '5 stays out: no "Since then" line', !/Since then/.test(await text('#reconBar')));
     await page.evaluate(() => reconModal('ev_n')); await page.waitForTimeout(500); ck(T + '4: Edit reconciliation, and no Recount, and no in-charge lines', !/In charge of reconciling/.test(await text('#modal')) && !await page.locator('#modal [data-rcown]').count() && await page.locator('#rcEdit').isVisible() && !await page.locator('#rcRecount').count()); await fits('Counted');
     await tap('#rcEdit'); await sure(); await page.waitForTimeout(1800); await fits('Edit reconciliation'); await tap('#xfRcWh'); const x = await page.evaluate(() => ({ h: document.querySelector('#modal h3').innerText, v: [...document.querySelectorAll('#modal input[type=number]')].map(i => i.value) }));
-    ck(T + '4: it opens again with the count filled in', /Reconcile/.test(x.h) && x.v.includes('17') && !(await state()).recon.some(q => q.kind === 'count'), x);
+    ck(T + '4: it opens again with the count filled in', /Reconcile/.test(x.h) && x.v.includes('17') && (await state()).recon.some(q => q.kind === 'count'), x);   // since b677 the count stays: an Edit changes it in place
+    for (const e of ((await O({ action: 'activity' })).result.list || (await O({ action: 'activity' })).result).filter(e => !e.undoneAt && (e.locs || []).includes('ev_n') && (e.action === 'closeCount' || (e.action === 'transferMulti' && /from Noida/.test(e.text))))) await O({ action: 'undoActivity', id: e.id });
 
     // 13, 14
     await go('event', 'ev_n'); await tap('.lf-seller .flt-btn'); await tap(page.locator('.log-filter[data-panel="seller"] label', { hasText: P.sel })); const ids = await page.evaluate(() => [...document.querySelectorAll('.log-item[data-id]')].map(e => e.dataset.id));
