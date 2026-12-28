@@ -1416,12 +1416,12 @@ function handle(e) {
         case 'partnerPayout':    doPartnerPayout(params);         break;
         case 'saveHolder':       result = doSaveHolder(params);   break;
         case 'regionAddBooks':   doRegionAddBooks(params);        break;
-        case 'sendShipment':     result = doSendShipment(params); break;
+        case 'sendShipment':     result = params.replaces ? sendAsBatch_(params, who) : doSendShipment(params); break;
         case 'seasonTransfer':   result = doSeasonTransfer(params); break;
         case 'editShipment':     doEditShipment(params);          break;
         case 'setShipParts':     doSetShipParts(params);          break;
         case 'deleteShipment':   result = doDeleteShipment(params); break;
-        case 'reshipShipment':   result = doReshipShipment(params); break;   // b528
+        case 'reshipShipment':   result = doReshipShipment(params, who); break;   // b528
         case 'deletePayout':     doDeletePayout(params);          break;
         case 'deleteHolder':     result = doDeleteHolder(params);  break;
         case 'adjustShipment':   result = doAdjustShipment(params); break;
@@ -3302,41 +3302,208 @@ function doReorder(p) {
    between devotees' homes), or simply one place to another — in this season or
    into another. Everything is checked before anything moves, so a transfer
    either happens whole or not at all. */
-/* b590/b591: Edit in the Activity Log (a transfer, or Add Stock) opens its form filled in; what is sent then replaces
-   that entry in one step. The old entry is undone first (it stays in the log, marked undone), and if the new one is
-   refused, nothing at all changes. Its costs are kept: they move over to the new movements (Gita, 26 Dec: "Please make
-   this for add stock as well"; the form shows them, so they are changed there). */
-var _keepCosts_ = false;
-function replaceEntry_(p, who, action, what) {
-  if (!p || !p.replaces) return;
-  var was = objectsOf_('_activity').filter(function (r) { return String(r.id) === String(p.replaces); })[0];
-  if (!was) throw new Error('That entry is no longer in the log, so it cannot be edited.');
-  if (was.undoneAt) throw new Error('That entry was already deleted, so it cannot be edited.');
-  if (String(was.action) !== action) throw new Error('Only ' + what + ' can be edited this way.');
-  var u = null; try { u = JSON.parse(String(was.undo || '')); } catch (x) { u = null; }
-  var pre = u && u.ids && u.ids.length ? String(u.ids[0]).split('_')[0] : '';
-  _keepCosts_ = true;
-  try { doUndoActivity({ id: String(p.replaces) }, who || { role: 'admin' }); } finally { _keepCosts_ = false; }
-  if (!pre || !p.movePrefix || String(p.movePrefix) === pre || !dbHas_('_expenses')) return;
-  dbUpdate_('_expenses', function (x) {
-    var L = bcJson_(x.bookLink);
-    return !!L && (L.k === 'tx' || L.k === 'print') && String(L.src || '') === 'm:' + pre;
-  }, function (x) {
-    var L = bcJson_(x.bookLink); L.src = 'm:' + String(p.movePrefix);
-    return { bookLink: JSON.stringify(L) };
-  });
+/* Edit (Gita, 28 Dec 2026, 6:31 PM IST: "'Edit' means I am taken to the protocol where I filled out the information. The
+   information that I originally filled out appears in the protocol as I filled it out. When I change information, only the
+   information I changed is updated. Nothing else is duplicated, recreated, or deleted. Just what changes, changes."):
+   an edited transfer, Add Stock or batch in transit changes its own movements and its own Activity Log line. The books
+   that did not change are not touched, each movement keeps its id, its time and who made it, shelves move by the
+   difference only, and its costs stay tied to it. One more line in the log says who changed what. */
+var _editOf = '';             // the entry a changed batch belongs to
+var _editDid = null;          // what this edit's own log line says: {text, undo, locs, regions}; text '' = nothing changed
+/* The entry an Edit was opened from. */
+function editEntry_(p, who, actions, what) {
+  var e = objectsOf_('_activity').filter(function (r) { return String(r.id) === String(p.replaces); })[0];
+  if (!e) throw new Error('That entry is no longer in the log, so it cannot be edited.');
+  if (e.undoneAt) throw new Error('That entry was already deleted, so it cannot be edited.');
+  if (actions.indexOf(String(e.action)) < 0) throw new Error('Only ' + what + ' can be edited this way.');
+  editMayTouch_(e, who);
+  return e;
 }
-function doTransferMulti(p, who) {
-  /* b590 (Madhu Krishna's App Improvement, live Build Note, 26 Dec; Gita: "have the edit button take the user to the
-     protocol, don't just edit it in the activity log"): Edit on a transfer in the Activity Log opens Transfer Stock
-     filled in; what is sent then replaces that entry in one step. The old entry is undone first (it stays in the log,
-     marked undone), and if the new transfer is refused, nothing at all changes. */
-  replaceEntry_(p, who, 'transferMulti', 'a transfer');
-  var moves = (p.moves || []).map(function (m) {
-    return { from: String(m.from || ''), to: String(m.to || ''), bookId: String(m.bookId || ''),
-             qty: Math.max(0, Math.round(Number(m.qty) || 0)) };
-  }).filter(function (m) { return m.qty > 0 && m.from && m.to && m.from !== m.to && bookById_(m.bookId); });
-  if (!moves.length) throw new Error('Enter a quantity for at least one title.');
+function editMayTouch_(e, who) {
+  if (!who || who.role === 'admin') return;
+  var regs = String(e.regions || '').split(',').filter(Boolean);
+  if (!regs.length || regs.some(function (r) { return !whoHasRegion_(who, r); })) throw new Error('This link can only edit stock changes in its own region.');
+}
+/* An entry's movements that are still in place. */
+function entryMoves_(e) {
+  var gone = String(e.undoneParts || '').split(',').filter(Boolean), want = {};
+  String(e.moves || '').split(',').forEach(function (i) { if (i && gone.indexOf(i) < 0) want[i] = 1; });
+  return objectsOf_('_stockmoves').filter(function (m) { return want[String(m.id)]; });
+}
+function moveShape_(m) {
+  return { id: String(m.id), kind: String(m.kind), from: String(m.fromLoc || ''), to: String(m.toLoc || ''), bookId: String(m.bookId), qty: Math.round(Number(m.qty) || 0) };
+}
+/* Make these movements read as `want` ([{kind, from, to, bookId, qty}]), changing only what differs.
+   o: ts, by, byId and note for a title that was not there before; pre = how its movements are named; used = ids never to
+   be used again; noteWas = the note the entry had (its movements take the new one); ship = the batch the books are in
+   (a correction that put copies back counts against what was sent); rename = name every movement after `pre` (a batch
+   put straight on a shelf: its cost is tied to the name).
+   Returns { was, now, changed }: the movements before and after, as the log reads them. */
+function movesFit_(rows, want, o) {
+  var ship = String(o.ship || ''), G = {}, W = {}, out = {}, plan = {};
+  var keyOf = function (k, f, t, b) { return [k, f, t, b].join('\u0001'); };
+  rows.forEach(function (r) {
+    var m = moveShape_(r), back = !!ship && m.kind === 'TRANSFER' && m.from === ship;
+    var k = back ? keyOf(m.kind, m.to, ship, m.bookId) : keyOf(m.kind, m.from, m.to, m.bookId);
+    (G[k] = G[k] || { kind: m.kind, from: back ? m.to : m.from, to: back ? ship : m.to, bookId: m.bookId, list: [], sum: 0 });
+    G[k].list.push({ r: r, q: back ? -m.qty : m.qty }); G[k].sum += back ? -m.qty : m.qty;
+  });
+  want.forEach(function (w) {
+    var k = keyOf(w.kind, w.from, w.to, w.bookId);
+    if (W[k]) W[k].qty += w.qty; else W[k] = { kind: w.kind, from: w.from, to: w.to, bookId: w.bookId, qty: w.qty };
+  });
+  var set = function (r, f) { var id = String(r.id); plan[id] = Object.assign(plan[id] || {}, f); }, drop = {}, add = [];
+  var fit = function (g, w) {     // these movements now stand for w
+    var moved = !(g.from === w.from && g.to === w.to);
+    if (moved && g.kind === 'TRANSFER') g.list.forEach(function (x) { if (x.q < 0) { drop[String(x.r.id)] = 1; x.gone = 1; g.sum -= x.q; } });   // put back earlier: only the number that went counts
+    var diff = w.qty - g.sum;
+    if (diff) for (var i = g.list.length - 1; i >= 0 && diff; i--) {
+      var x = g.list[i]; if (x.q * w.qty <= 0) continue;                 // a correction the other way stays
+      var to = x.q + diff;
+      if (to * w.qty > 0) { x.q = to; diff = 0; set(x.r, { qty: to }); } else { drop[String(x.r.id)] = 1; x.gone = 1; diff = to; }
+    }
+    if (diff) add.push({ kind: w.kind, from: w.from, to: w.to, bookId: w.bookId, qty: diff });
+    if (moved) g.list.forEach(function (x) { if (!x.gone) set(x.r, { fromLoc: w.from, toLoc: w.to }); });
+  };
+  /* A title first found in a batch was never on a shelf. Once its number, or where it goes, changes it is taken as having
+     been on the shelf it now leaves. */
+  if (ship) Object.keys(G).forEach(function (k) {
+    var g = G[k]; if (g.kind !== 'ADJUST' || g.to !== ship || !o.backTo || (want.length && want[0].kind !== 'TRANSFER')) return;
+    delete G[k];
+    var kin = Object.keys(W).filter(function (x) { return W[x].bookId === g.bookId; }), tk = kin[0];
+    var has = kin.length === 1 && W[tk].to === ship ? (G[tk] ? G[tk].sum : 0) : NaN;
+    if (tk && has + g.sum === W[tk].qty) { W[tk].qty -= g.sum; if (!W[tk].qty) delete W[tk]; return; }
+    g.list.forEach(function (x) { set(x.r, { toLoc: tk ? W[tk].from : o.backTo }); });
+  });
+  Object.keys(W).forEach(function (k) { if (G[k]) { fit(G[k], W[k]); delete G[k]; delete W[k]; } });
+  // A title still here that goes somewhere else, or leaves another shelf: the same movement, with its new place.
+  [function (g, w) { return g.from === w.from; }, function (g, w) { return g.to === w.to; }, function () { return true; }].forEach(function (near) {
+    Object.keys(W).forEach(function (k) {
+      var w = W[k], hit = Object.keys(G).filter(function (x) { var g = G[x]; return g.bookId === w.bookId && g.kind === w.kind && g.sum * w.qty > 0 && near(g, w); })[0];
+      if (hit) { fit(G[hit], w); delete G[hit]; delete W[k]; }
+    });
+  });
+  // What is left was taken out, or is new. (A title corrected out of a batch earlier keeps its record.)
+  Object.keys(G).forEach(function (k) { if (ship && !G[k].sum && want.length && want[0].to === ship) return; G[k].list.forEach(function (x) { drop[String(x.r.id)] = 1; }); });
+  Object.keys(W).forEach(function (k) { if (W[k].qty) add.push(W[k]); });
+
+  // Every row as it will read.
+  var used = {}, was = rows.map(moveShape_), now = [], pre = String(o.pre || '').replace(/[^A-Za-z0-9\-]/g, '').slice(0, 24);
+  (o.used || []).forEach(function (i) { used[String(i)] = 1; }); rows.forEach(function (r) { used[String(r.id)] = 1; });
+  var n = rows.length, name = function (b, adj) {
+    var id = pre + '_' + (adj ? b : n);
+    while (used[id]) id = pre + '_' + (adj ? b + '_' + (n++) : ++n);
+    used[id] = 1; return id;
+  };
+  var map = loadInvMap_(), start = {}, net = {};
+  var shift = function (l, b, q) { if (l) { var k = l + '||' + b; net[k] = (net[k] || 0) + q; } };
+  var effect = function (m, s) { if (m.kind === 'TRANSFER') shift(m.from, m.bookId, -s * m.qty); shift(m.to, m.bookId, s * m.qty); };
+  was.forEach(function (m) { effect(m, -1); });
+  var edits = [], gone = [], fresh = [];
+  rows.forEach(function (r) {
+    var id = String(r.id), f = plan[id] || {};
+    if (drop[id]) { gone.push(r); return; }
+    if (o.note !== undefined && String(r.note || '') === String(o.noteWas || '') && String(o.note) !== String(o.noteWas || '')) f.note = String(o.note);
+    ['qty', 'fromLoc', 'toLoc'].forEach(function (h) { if (f[h] !== undefined && String(f[h]) === String(r[h] === null || r[h] === undefined ? '' : r[h])) delete f[h]; });
+    if (o.rename) f.id = name(String(r.bookId), String(r.kind) === 'ADJUST');
+    var m = moveShape_(Object.assign({}, r, f)); effect(m, 1); now.push(m);
+    if (Object.keys(f).length) edits.push({ r: r, f: f, m: m });
+  });
+  add.forEach(function (w) {
+    var m = { id: name(w.bookId, w.kind === 'ADJUST'), kind: w.kind, from: w.from, to: w.to, bookId: w.bookId, qty: w.qty };
+    if (m.kind === 'TRANSFER' && m.qty < 0) { m.from = w.to; m.to = w.from; m.qty = -m.qty; }
+    effect(m, 1); now.push(m); fresh.push(m);
+  });
+  if (!edits.length && !gone.length && !fresh.length) return { was: was, now: was, changed: false };
+
+  // Checked whole before anything changes.
+  Object.keys(net).forEach(function (k) {
+    if (net[k] >= 0) return;
+    var b = k.split('||'), have = getQty_(map, b[0], b[1]);
+    if (have + net[k] < 0 && have + reconSpare_(b[0], b[1]) + net[k] < 0)
+      throw new Error('Only ' + Math.max(0, have) + ' × ' + bookName_(b[1]) + ' at ' + locLabel_(b[0]) + ' now, and this change takes ' + (-net[k]) + ' from there. Nothing was changed.');
+  });
+  Object.keys(net).forEach(function (k) { var b = k.split('||'); start[k] = getQty_(map, b[0], b[1]); if (net[k]) { addQty_(map, b[0], b[1], net[k]); markDirty_(b[0]); } });
+  if (Object.keys(net).some(function (k) { return net[k]; })) saveInvMap_(map);
+
+  var num = function (v) { return v === '' || v === null || v === undefined || isNaN(Number(v)) ? '' : Number(v); };
+  var at = function (l, b) { var v = start[l + '||' + b]; return v === undefined ? getQty_(map, l, b) : v; };
+  var note = function (k, b, a) { if (_jrnSnap) _jrnEdit.push({ t: '_stockmoves', k: k, b: b, a: a }); };
+  dbAddCols_('_stockmoves', ['by', 'byId']);
+  edits.forEach(function (x) {
+    var r = x.r, f = x.f, m = x.m;
+    if (f.qty !== undefined || f.fromLoc !== undefined || f.toLoc !== undefined) {     // the counts either side read on
+      if (m.kind === 'TRANSFER') { f.fromBefore = f.fromLoc !== undefined ? at(m.from, m.bookId) : num(r.fromBefore); f.fromAfter = f.fromBefore === '' ? '' : f.fromBefore - m.qty; }
+      f.toBefore = f.toLoc !== undefined ? at(m.to, m.bookId) : num(r.toBefore); f.toAfter = f.toBefore === '' ? '' : f.toBefore + m.qty;
+    }
+    var id = String(r.id), before = jrnPlain_(r), after = jrnPlain_(Object.assign({}, r, f));
+    if (f.id && f.id !== id) { note(id, before, null); note(f.id, null, after); } else note(id, before, after);
+    dbUpdate_('_stockmoves', firstOnly_({ id: id }), f);
+  });
+  gone.forEach(function (r) { note(String(r.id), jrnPlain_(r), null); });
+  if (gone.length) { var g = {}; gone.forEach(function (r) { g[String(r.id)] = 1; }); dbDelete_('_stockmoves', function (m) { return !!g[String(m.id)]; }); }
+  if (fresh.length) dbInsert_('_stockmoves', fresh.map(function (m) {
+    var fB = m.kind === 'TRANSFER' ? at(m.from, m.bookId) : '', tB = at(m.to, m.bookId);
+    var r = { id: m.id, ts: o.ts ? new Date(o.ts) : new Date(), kind: m.kind, fromLoc: m.from, toLoc: m.to, bookId: m.bookId, qty: m.qty, note: String(o.note || ''),
+      fromBefore: fB, fromAfter: fB === '' ? '' : fB - m.qty, toBefore: tB, toAfter: tB + m.qty, by: String(o.by || ''), byId: String(o.byId || '') };
+    note(m.id, null, jrnPlain_(r));
+    return r;
+  }));
+  _movesById = null;
+  if (edits.concat(gone.map(function (r) { return { r: r }; })).some(function (x) { return String(x.r.kind) === 'ADJUST'; }) || fresh.some(function (m) { return m.kind === 'ADJUST'; })) printedForget_();
+  return { was: was, now: now, changed: true };
+}
+/* Fields of an Activity Log line, changed in place; ↶ puts back only these. */
+function entryPatch_(e, f) {
+  var id = String(e.id), b = {}, a = {}, n = 0;
+  Object.keys(f).forEach(function (k) {
+    var x = jrnVal_(e[k]), y = jrnVal_(f[k]); x = x === null || x === undefined ? '' : x; y = y === null || y === undefined ? '' : y;
+    if (String(x) !== String(y)) { b[k] = x; a[k] = y; n++; }
+  });
+  if (!n) return;
+  if (_jrnSnap) _jrnEdit.push({ t: '_activity', k: id, p: 1, b: b, a: a });
+  dbAddCols_('_activity', Object.keys(a));
+  var set = {}; Object.keys(a).forEach(function (k) { set[k] = f[k]; });
+  dbUpdate_('_activity', lastOnly_('_activity', { id: id }), set);
+}
+/* The entry reads as it would had it been entered this way: action and p are what would have made it. */
+function entryRewrite_(e, action, p, result, now, who) {
+  var d = describe_(action, p, result, now, who), gone = String(e.undoneParts || '').split(',').filter(Boolean), old = [], part = {};
+  try { old = JSON.parse(String(e.parts || '[]')) || []; } catch (x) { old = []; }
+  now.forEach(function (m) { part['b:' + m.bookId] = 1; });
+  var kept = old.filter(function (x) { return gone.indexOf(String(x.id)) >= 0 && !part[String(x.id)]; });     // a line deleted earlier still shows
+  gone = gone.filter(function (i) { return !part[i]; });
+  var lines = d.undo && d.undo.type === 'moves' ? (JSON.parse(partsJson_(now) || '[]')).concat(kept) : [];
+  entryPatch_(e, { action: action, text: String(d.text).slice(0, 900), locs: d.locs.join(','), regions: d.regions.join(','),
+    moves: now.map(function (m) { return m.id; }).concat(gone.filter(function (i) { return i.indexOf('b:') !== 0; })).join(','),
+    undo: d.undo ? JSON.stringify(d.undo) : String(e.undo || ''), parts: lines.length ? JSON.stringify(lines) : '', undoneParts: gone.join(',') });
+  return d;
+}
+/* What an edit changed, in words. */
+function movesDiffText_(was, now) {
+  var sum = function (l) { var o = {}; l.forEach(function (m) { o[m.bookId] = (o[m.bookId] || 0) + m.qty; }); return o; };
+  var set = function (l, f) { return l.map(function (m) { return m[f]; }).filter(function (x, i, a) { return x && a.indexOf(x) === i; }).sort(); };
+  var a = sum(was), b = sum(now), out = [];
+  Object.keys(a).forEach(function (k) { if (b[k] === undefined) out.push(bookName_(k) + ' ×' + Math.abs(a[k]) + ' taken out'); else if (a[k] !== b[k]) out.push(bookName_(k) + ' ' + a[k] + ' → ' + b[k]); });
+  Object.keys(b).forEach(function (k) { if (a[k] === undefined) out.push(bookName_(k) + ' ×' + Math.abs(b[k]) + ' put in'); });
+  [['from', 'from'], ['to', 'to']].forEach(function (f) {
+    var x = set(was, f[0]), y = set(now, f[0]);
+    if (x.join() !== y.join() && y.length) out.push('now ' + (was[0] && was[0].kind === 'ADJUST' ? 'at ' : f[1] + ' ') + namesList_(y.map(locLabel_)) + (x.length ? ' (was ' + namesList_(x.map(locLabel_)) + ')' : ''));
+  });
+  return out;
+}
+/* The line an edit leaves in the log. Nothing changed: no line. */
+function editSay_(e, what, fit, more, was) {
+  var said = (fit.changed ? movesDiffText_(fit.was, fit.now) : []).concat(more || []);
+  if (!said.length && fit.changed) said.push('how many went to each place');
+  var locs = {}, regions = {};
+  fit.was.concat(fit.now).forEach(function (m) { if (m.from) locs[m.from] = 1; if (m.to) locs[m.to] = 1; });
+  Object.keys(locs).forEach(function (l) { var r = regionOfAnyLoc_(l); if (r) regions[r] = 1; });
+  _editDid = { text: said.length ? 'Edited ' + what + (was ? ' (' + was + ')' : '') + ': ' + said.join(', ') : '',
+    undo: { type: 'jrn', of: String(e.id) }, locs: Object.keys(locs), regions: Object.keys(regions) };
+}
+/* Where a transfer may go: real places, none being reconciled. */
+function movesMayGo_(moves) {
   /* Both ends must be real places — a warehouse, an event or a sub-warehouse in
      any season. Books sent to a name the app does not know would simply vanish. */
   var known = {};
@@ -3350,6 +3517,61 @@ function doTransferMulti(p, who) {
   });
   var busy = {};
   moves.forEach(function (m) { if (busy[m.to] === undefined) busy[m.to] = reconBusy_(m.to); if (busy[m.to]) throw new Error(RECON_BUSY_MSG); });
+}
+/* What an edit adds, which is all that has to be allowed again: [{from, to, bookId}] that were not there, or are more now. */
+function movesNew_(rows, want) {
+  var had = {};
+  rows.forEach(function (r) { var m = moveShape_(r), k = m.from + '||' + m.to + '||' + m.bookId; had[k] = (had[k] || 0) + m.qty; });
+  return want.filter(function (w) { return !(w.qty <= (had[w.from + '||' + w.to + '||' + w.bookId] || 0)); });
+}
+function offerMoved_(moves) {
+  var byTo = {};
+  moves.forEach(function (m) { (byTo[m.to] = byTo[m.to] || []).push(m.bookId); });
+  Object.keys(byTo).forEach(function (l) { offerTitlesAt_(l, byTo[l]); });
+}
+function entryIds_(e) { return String(e.moves || '').split(',').concat(String(e.undoneParts || '').split(',')).filter(Boolean); }
+function entryPre_(rows, p) { return (rows[0] ? String(rows[0].id).split('_')[0] : '') || String(p.movePrefix || '') || ('M' + Utilities.getUuid().slice(0, 7)); }
+
+/* b590 (Madhu Krishna's App Improvement, live Build Note, 26 Dec; Gita: "have the edit button take the user to the
+   protocol, don't just edit it in the activity log"): Edit on a transfer opens Transfer Stock filled in. */
+function editTransfer_(p, who, moves) {
+  var e = editEntry_(p, who, ['transferMulti'], 'a transfer'), rows = entryMoves_(e);
+  if (!rows.length) throw new Error('Those movements are no longer in the record, so this cannot be edited.');
+  var more = movesNew_(rows, moves); movesMayGo_(more);
+  var noteWas = String(rows[0].note || ''), note = String(p.note || '');
+  var fit = movesFit_(rows, moves.map(function (m) { return { kind: 'TRANSFER', from: m.from, to: m.to, bookId: m.bookId, qty: m.qty }; }),
+    { ts: rows[0].ts || e.ts, by: rows[0].by, byId: rows[0].byId, note: note, noteWas: noteWas, pre: entryPre_(rows, p), used: entryIds_(e) });
+  if (fit.changed) { offerMoved_(more); entryRewrite_(e, 'transferMulti', { note: note }, null, fit.now, who); }
+  editSay_(e, 'a transfer', fit, fit.changed && note !== noteWas ? ['note changed'] : [], movesText_(fit.was));
+}
+/* b591 (Gita, 26 Dec: "Please make this for add stock as well"): the same for an Add Stock entry. */
+function editAddStock_(p, who) {
+  var e = editEntry_(p, who, ['adjustStockBulk'], 'an Add Stock entry'), rows = entryMoves_(e), loc = placeOf_(p.location);
+  if (!rows.length) throw new Error('Those movements are no longer in the record, so this cannot be edited.');
+  var want = (p.items || []).map(function (it) { return { kind: 'ADJUST', from: '', to: loc, bookId: String(it.bookId), qty: Math.round(Number(it.delta) || 0) }; })
+    .filter(function (w) { return w.qty && bookById_(w.bookId); });
+  if (!want.length) throw new Error('Enter at least one amount. To take the whole entry back, use Delete.');
+  var less = {}, map = loadInvMap_();
+  rows.forEach(function (r) { var m = moveShape_(r); if (m.to === loc) less[m.bookId] = (less[m.bookId] || 0) - m.qty; });
+  want.forEach(function (w) { less[w.bookId] = (less[w.bookId] || 0) + w.qty; });
+  warnPreorders_(p, loc, Object.keys(less).filter(function (b) { return less[b] < 0; }).map(function (b) { return { bookId: b }; }),
+    function (it) { return Math.max(0, getQty_(map, loc, it.bookId) + less[it.bookId]); }, ['remove it', 'remove them']);
+  var noteWas = String(rows[0].note || ''), note = String(p.note || '');
+  var fit = movesFit_(rows, want, { ts: rows[0].ts || e.ts, by: rows[0].by, byId: rows[0].byId, note: note, noteWas: noteWas, pre: entryPre_(rows, p), used: entryIds_(e) });
+  if (fit.changed) {
+    offerTitlesAt_(loc, movesNew_(rows, want).filter(function (w) { return w.qty > 0; }).map(function (w) { return w.bookId; }));
+    entryRewrite_(e, 'adjustStockBulk', { note: note, location: loc }, null, fit.now, who);
+  }
+  editSay_(e, 'an Add Stock entry', fit, fit.changed && note !== noteWas ? ['note changed'] : [], movesText_(fit.was));
+}
+function doTransferMulti(p, who) {
+  var moves = (p.moves || []).map(function (m) {
+    return { from: String(m.from || ''), to: String(m.to || ''), bookId: String(m.bookId || ''),
+             qty: Math.max(0, Math.round(Number(m.qty) || 0)) };
+  }).filter(function (m) { return m.qty > 0 && m.from && m.to && m.from !== m.to && bookById_(m.bookId); });
+  if (!moves.length) throw new Error('Enter a quantity for at least one title.');
+  if (p.replaces) return editTransfer_(p, who, moves);
+  movesMayGo_(moves);
 
   var map = loadInvMap_();
   var need = {};
@@ -3374,9 +3596,7 @@ function doTransferMulti(p, who) {
   });
   saveInvMap_(map);
   Object.keys(touched).forEach(function (l) { markDirty_(l); });
-  var byTo = {};
-  moves.forEach(function (m) { (byTo[m.to] = byTo[m.to] || []).push(m.bookId); });
-  Object.keys(byTo).forEach(function (l) { offerTitlesAt_(l, byTo[l]); });
+  offerMoved_(moves);
 }
 
 function doSaveHolder(p) {
@@ -3499,7 +3719,9 @@ function allRegionsEverywhere_() {
     });
 }
 
-function doSendShipment(p) {
+/* ed = a batch being edited, or books already recorded that turn out to be travelling (see doReshipShipment and
+   sendAsBatch_): { ship: the batch's row, or null; rows: the movements it already has; e: its log entry }. */
+function doSendShipment(p, ed) {
   var fromRegion = String(p.fromRegion || '');
   var toRegion = String(p.toRegion || '');
   var mode = String(p.mode || 'devotee');
@@ -3530,7 +3752,7 @@ function doSendShipment(p) {
     it.from = (it.fromLoc && srcLocs.indexOf(it.fromLoc) >= 0) ? it.fromLoc : srcLoc;
   });
   var map = loadInvMap_();
-  if (!fromOutside) {
+  if (!fromOutside && !ed) {
     var needS = {};
     items.forEach(function (it) { var k = it.from + '||' + it.bookId; needS[k] = (needS[k] || 0) + it.qty; });
     Object.keys(needS).forEach(function (k) {
@@ -3578,8 +3800,8 @@ function doSendShipment(p) {
      way the moment it is sent and a resend is recognized rather than doubled. */
   var shipId = /^sh_[a-z0-9]{4,16}$/.test(String(p.shipId || '')) ? String(p.shipId)
              : 'sh_' + Utilities.getUuid().slice(0, 6);
-  if (isDeleted_(shipId)) return shipId;
-  if (shipmentById_(shipId)) return shipId;
+  if (!ed && isDeleted_(shipId)) return shipId;
+  if (!ed && shipmentById_(shipId)) return shipId;
   var manifest = {};
   items.forEach(function (it) { manifest[it.bookId] = (manifest[it.bookId] || 0) + it.qty; });
   /* Where in the region they are meant to land — an event as well as the
@@ -3591,7 +3813,7 @@ function doSendShipment(p) {
      really still travelling. The Add Stock entry and its costs stay as they are; these copies leave the shelf into a
      batch heading back to the same shelf. No more than that entry added, less what was already marked. */
   var fromAdd = String(p.fromAdd || '');
-  if (fromAdd) fromAddCheck_(fromAdd, local, fromRegion, toRegion, toLoc, items);
+  if (fromAdd) fromAddCheck_(fromAdd, local, fromRegion, toRegion, toLoc, items, ed ? shipId : '');
   dbAddCols_('_shipments', ['toLoc']);
   // b356 (Gita): who receives a shipping company's books, and the boxes they travel in.
   dbAddCols_('_shipments', ['receiver', 'receiverPhone', 'boxes']);
@@ -3612,7 +3834,7 @@ function doSendShipment(p) {
   if (_meEmail) { rowS.sentById = String(_meEmail).toLowerCase(); rowS.sentBy = String(_cashBy || '').slice(0, 60); }
   /* Several couriers named in the first window (b455, Gita: "add couriers from the first protocol"):
      the same list the Carriers window keeps, each with the books they carry. */
-  var cps = shipPartsClean_(p.parts, manifest);
+  var cps = ed && ed.ship ? shipPartsKept_(p.parts, manifest, ed.ship.parts) : shipPartsClean_(p.parts, manifest);
   if (cps.length) { dbAddCols_('_shipments', ['parts']); rowS.parts = JSON.stringify(cps); }
   /* b462 (Gita 18 Dec): "Create Sub-Warehouses for these batches": on arrival each courier's books go into a
      sub-warehouse kept by their receiver (swb). Sub-warehouses this batch emptied and that were marked to go
@@ -3622,6 +3844,7 @@ function doSendShipment(p) {
   var dropHd = (Array.isArray(p.dropHolders) ? p.dropHolders : []).map(function (h) { return String(h || ''); })
     .filter(function (h) { return /^hd_[A-Za-z0-9_\-]{2,20}$/.test(h) && srcLocs.indexOf(h) >= 0; }).slice(0, 20);
   if (dropHd.length) { dbAddCols_('_shipments', ['dropHd']); rowS.dropHd = JSON.stringify(dropHd); }
+  if (ed) return shipFit_(p, ed, rowS, items, { fromOutside: fromOutside, srcLoc: srcLoc, to: to, local: local });
   dbInsert_('_shipments', rowS);
 
   items.forEach(function (it) {
@@ -3646,8 +3869,87 @@ function doSendShipment(p) {
   return shipId;
 }
 
+/* What a batch's movements say, besides what was typed. */
+function shipMoveNote_(s, toName, fromOutside, local) {
+  return fromOutside ? 'On its way from ' + (s.origin || 'outside the system')
+    : local && s.note ? String(s.note) : 'Sent in transit to ' + toName + (s.carrier ? ' with ' + s.carrier : '');
+}
+/* A batch edited: only the details that differ are written, on its own row, and its movements change by the difference. */
+function shipFit_(p, ed, row, items, o) {
+  var id = row.shipId, was = ed.ship, first = ed.rows[0] || {}, said = [];
+  var want = items.map(function (it) { return { kind: o.fromOutside ? 'ADJUST' : 'TRANSFER', from: o.fromOutside ? '' : it.from, to: id, bookId: it.bookId, qty: it.qty }; });
+  var note = shipMoveNote_(row, o.to.name, o.fromOutside, o.local), noteWas = String(first.note || '');
+  if (was) {
+    var toWas = regionById_(String(was.toRegion)) || {};
+    noteWas = shipMoveNote_(was, toWas.name, String(was.fromRegion) === OUTSIDE_ORIGIN, String(was.fromRegion) === String(was.toRegion));
+    // Left out by the form that was used: it stays as it was.
+    [['parts', p.parts], ['boxes', p.boxes], ['swb', p.swb], ['dropHd', p.dropHolders]].forEach(function (x) { if (x[1] === undefined && x[0] !== 'parts') delete row[x[0]]; });
+    if (p.boxes !== undefined && !row.boxes) row.boxes = '';
+    if (p.swb !== undefined && row.swb === undefined) row.swb = '';
+    if (p.dropHolders !== undefined && row.dropHd === undefined) row.dropHd = '';
+    ['origin', 'receiver', 'receiverPhone', 'carrier', 'phone', 'tracking', 'trackingUrl', 'note', 'eta'].forEach(function (k) { if (p[k] === undefined) delete row[k]; });
+    if (row.parts === undefined) row.parts = '';
+    if (p.receiverId !== undefined && row.receiverId === undefined) row.receiverId = '';
+    ['status', 'createdAt', 'arrivedAt', 'sentBy', 'sentById', 'fromAdd'].forEach(function (k) { delete row[k]; });   // when, and who sent it
+    var set = {}, same = function (k) {
+      var a = was[k], b = row[k]; a = a === null || a === undefined || a === false ? '' : a; b = b === null || b === undefined || b === false ? '' : b;
+      if (k === 'toLoc' && String(was.toRegion) === String(row.toRegion)) return String(a || o.to.whLoc) === String(b || o.to.whLoc);   // its warehouse, named or not
+      if (k === 'eta') return (a ? dateText_(new Date(a)).slice(0, 10) : '') === (b ? dateText_(b).slice(0, 10) : '');
+      if (k === 'manifest') { var x = parseManifest_(a), y = parseManifest_(b), ks = Object.keys(x).filter(function (h) { return Number(x[h]); });
+        return ks.length === Object.keys(y).length && ks.every(function (h) { return Number(x[h]) === Number(y[h]); }); }
+      if (k === 'boxes' || k === 'parts' || k === 'dropHd') return JSON.stringify(bcList_(a)) === JSON.stringify(bcList_(b));
+      return String(a) === String(b);
+    };
+    Object.keys(row).forEach(function (k) { if (!same(k)) set[k] = row[k]; });
+    if (Object.keys(set).length) { dbAddCols_('_shipments', Object.keys(set)); dbUpdate_('_shipments', firstOnly_({ shipId: id }), set); said = Object.keys(set); }
+  } else {
+    // Books already recorded, now on their way: the batch is as old as that record, and the same person's.
+    if (first.ts) row.createdAt = new Date(first.ts);
+    if (first.by) { dbAddCols_('_shipments', ['sentBy', 'sentById']); row.sentBy = String(first.by); row.sentById = String(first.byId || ''); }
+    dbInsert_('_shipments', row); said = ['shipId'];
+  }
+  var fit = movesFit_(ed.rows, want, { ts: first.ts || (was && was.createdAt) || new Date(), by: first.by, byId: first.byId, note: note, noteWas: noteWas, ship: was ? id : '',
+    backTo: o.srcLoc, pre: was ? 'M' + Utilities.getUuid().slice(0, 7) : entryPre_(ed.rows, p), used: ed.e ? entryIds_(ed.e) : [] });
+  if (!said.length && !fit.changed) { _editDid = { text: '', undo: null, locs: [], regions: [] }; return id; }
+  if (ed.e) entryRewrite_(ed.e, 'sendShipment', Object.assign({}, p, { mode: row.mode }), id, fit.now, ed.who);
+  markDirtyRegions_([row.fromRegion, row.toRegion].concat(was ? [String(was.fromRegion), String(was.toRegion)] : []).filter(function (r) { return r && r !== OUTSIDE_ORIGIN; }));
+  if (!was) editSay_(ed.e, String(ed.e.action) === 'adjustStockBulk' ? 'an Add Stock entry' : 'a transfer', { was: fit.was, now: fit.was, changed: false },
+    ['now in transit to ' + (row.toLoc ? locLabel_(row.toLoc) : o.to.name) + ', ' + plural_(items.reduce(function (n, it) { return n + it.qty; }, 0), 'book')], movesText_(fit.was));
+  return id;
+}
+/* The couriers of an edited batch: one still there keeps its id. Not sent by the form (Add Stock) = as they were, never
+   holding more than the batch now has. */
+function shipPartsKept_(list, manifest, old) {
+  var was = bcList_(old);
+  if (list === undefined) {
+    var left = Object.assign({}, manifest);
+    return was.map(function (x) {
+      var items = {}; Object.keys(x.items || {}).forEach(function (b) { var q = Math.min(Number(x.items[b]) || 0, left[b] || 0); if (q > 0) { items[b] = q; left[b] -= q; } });
+      return Object.assign({}, x, { items: items });
+    });
+  }
+  var out = shipPartsClean_(list, manifest), used = {};
+  return out.map(function (x, i) {
+    var hit = was.filter(function (w) { return !used[w.id] && String(w.carrier) === x.carrier; })[0] || (was[i] && !used[was[i].id] && !out.some(function (y) { return y.carrier === String(was[i].carrier); }) ? was[i] : null);
+    if (!hit) return x;
+    used[hit.id] = 1;
+    var n = {}; Object.keys(hit).forEach(function (k) { if (['eta', 'receiver', 'receiverPhone', 'receiverId'].indexOf(k) < 0 || x[k] !== undefined) n[k] = x[k] !== undefined && k !== 'id' && k !== 'at' && k !== 'by' ? x[k] : hit[k]; });
+    Object.keys(x).forEach(function (k) { if (n[k] === undefined) n[k] = x[k]; });
+    var it = {}; Object.keys(hit.items || {}).concat(Object.keys(x.items)).forEach(function (b) { if (x.items[b]) it[b] = x.items[b]; });   // in the order they were
+    n.items = it;
+    return n;
+  });
+}
+/* Edit on a transfer or an Add Stock entry whose books turn out to be on their way: that entry becomes the batch. */
+function sendAsBatch_(p, who) {
+  var e = editEntry_(p, who, ['transferMulti', 'adjustStockBulk'], 'a transfer or an Add Stock entry'), rows = entryMoves_(e);
+  if (!rows.length) throw new Error('Those movements are no longer in the record, so this cannot be edited.');
+  if (!/^sh_[a-z0-9]{4,16}$/.test(String(p.shipId || ''))) p.shipId = 'sh_' + Utilities.getUuid().slice(0, 6);
+  return doSendShipment(p, { ship: null, rows: rows, e: e, who: who });
+}
+
 /* b494: the checks for "Not Arrived Yet" (see doSendShipment). */
-function fromAddCheck_(fromAdd, local, fromRegion, toRegion, toLoc, items) {
+function fromAddCheck_(fromAdd, local, fromRegion, toRegion, toLoc, items, but) {
   if (!/^M[A-Za-z0-9]{3,40}$/.test(fromAdd)) throw new Error('That Add Stock entry could not be found.');
   if (!local || fromRegion !== toRegion || !toLoc) throw new Error('Books not arrived yet stay headed for the place they were added to.');
   var added = {}, done = {};
@@ -3657,7 +3959,7 @@ function fromAddCheck_(fromAdd, local, fromRegion, toRegion, toLoc, items) {
   });
   if (!Object.keys(added).length) throw new Error('That Add Stock entry is no longer in the record.');
   shipmentRows_().forEach(function (x) {
-    if (String(x.fromAdd || '') !== fromAdd) return;
+    if (String(x.fromAdd || '') !== fromAdd || (but && String(x.shipId) === but)) return;
     var mf = parseManifest_(x.manifest);
     Object.keys(mf).forEach(function (b) { done[b] = (done[b] || 0) + (Number(mf[b]) || 0); });
   });
@@ -3877,11 +4179,10 @@ function doDeleteShipment(p) {
 
 /* b528 (Gita, 21 Dec 9:50 PM IST: "When I edit a shipment in transit, just take me back to the full transfer protocol
    instead of giving me a limited scope of what to edit. Let me edit every aspect, have everything already filled in."):
-   the batch is sent again as Transfer Stock would send it, in one step. Its books go back to the shelves they left
-   (as Delete does) and the new transfer is made: a batch under the same id (so its shipping cost, who sent it and who
-   watches it stay with it), or books moved straight onto a shelf. Everything is checked first, so nothing changes
-   unless all of it can. One ↶ puts the old batch back. */
-function doReshipShipment(p) {
+   the form it was sent with, filled in. What was changed there is changed here, on the batch itself: its details, how many
+   of each title, where from and where to, or its books put straight on a shelf (28 Dec: "Just what changes, changes").
+   Everything is checked first, so nothing changes unless all of it can. One ↶ puts it back. */
+function doReshipShipment(p, who) {
   var id = String(p.shipId || '');
   var ship = shipmentById_(id);
   if (!ship) throw new Error('That batch is no longer listed.');
@@ -3927,9 +4228,44 @@ function doReshipShipment(p) {
     if (have < need[k] && have + reconSpare_(bits[0], bits[1]) < need[k]) throw new Error('Only ' + have + ' × ' + ((bookById_(bits[1]) || {}).name || 'that title') + ' at ' + locLabel_(bits[0]) +
       ' with this batch back on the shelf — you asked for ' + need[k] + '. Nothing was changed.');
   });
-  var keep = { sentBy: ship.sentBy, sentById: ship.sentById, createdAt: ship.createdAt ? new Date(ship.createdAt) : '' };
-  var mon = dbHas_('_shipments') ? objectsOf_('_shipments').filter(function (r) { return String(r.shipId) === id; })[0] : null;
-  if (mon && mon.monitor) keep.monitor = mon.monitor;
+  var row = objectsOf_('_shipments').filter(function (r) { return String(r.shipId) === id; })[0];
+  var rows = objectsOf_('_stockmoves').filter(function (m) { return String(m.toLoc) === id || String(m.fromLoc) === id; });
+  // A batch from before movements were kept, or whose record does not add up to what it holds, is sent again whole.
+  var held = {};
+  rows.forEach(function (r) { var m = moveShape_(r); held[m.bookId] = (held[m.bookId] || 0) + (m.to === id ? m.qty : -m.qty); });
+  if (allBooks_().some(function (b) { return getQty_(map, id, b.id) !== (held[b.id] || 0); })) return reshipWhole_(p, ship, row, send, move, adjust, arrive);
+  var e = objectsOf_('_activity').filter(function (r) {
+    if (r.undoneAt || String(r.action) === 'reshipShipment') return false;
+    var u = null; try { u = JSON.parse(String(r.undo || '')); } catch (x) { u = null; }
+    return !!u && u.type === 'ship' && String(u.shipId) === id;
+  }).pop();
+  _editOf = e ? String(e.id) : '';
+  if (send) { send.shipId = id; return doSendShipment(send, { ship: row, rows: rows, e: e, who: who }); }
+  var first = rows[0] || {}, want, note, act, ap;
+  if (arrive) want = [];
+  else if (adjust) {
+    var loc = placeOf_(adjust.location); act = 'adjustStockBulk'; note = String(adjust.note || ''); ap = { note: note, location: loc };
+    want = (adjust.items || []).map(function (it) { return { kind: 'ADJUST', from: '', to: loc, bookId: String(it.bookId), qty: Math.round(Number(it.delta) || 0) }; });
+  } else {
+    act = 'transferMulti'; note = String(move.note || ''); ap = { note: note };
+    want = (move.moves || []).map(function (m) { return { kind: 'TRANSFER', from: String(m.from || ''), to: String(m.to || ''), bookId: String(m.bookId || ''), qty: Math.max(0, Math.round(Number(m.qty) || 0)) }; })
+      .filter(function (w) { return w.from && w.to && w.from !== w.to; });
+    movesMayGo_(want);
+  }
+  want = want.filter(function (w) { return w.qty > 0 && bookById_(w.bookId); });
+  if (!arrive && !want.length) throw new Error('Enter a quantity for at least one title.');
+  var fit = movesFit_(rows, want, { ts: first.ts || row.createdAt, by: first.by, byId: first.byId, note: note, noteWas: first.note, ship: id, backTo: backTo,
+    pre: arrive ? 'M' : String((move || adjust).movePrefix || '') || 'M' + Utilities.getUuid().slice(0, 7), rename: !arrive });   // its cost is tied to this name
+  dbDelete_('_shipments', { shipId: id });
+  if (adjust) offerTitlesAt_(want[0].to, want.map(function (w) { return w.bookId; })); else if (move) offerMoved_(want);
+  if (e && arrive) entryPatch_(e, { undoneAt: new Date(), undoneBy: _cashBy || '' });
+  else if (e) entryRewrite_(e, act, ap, null, fit.now, who);
+  markDirtyRegions_([ship.fromRegion, ship.toRegion].filter(function (r) { return r && r !== OUTSIDE_ORIGIN; }));
+  return '';
+}
+function reshipWhole_(p, ship, row, send, move, adjust, arrive) {
+  var id = String(ship.shipId), keep = { sentBy: ship.sentBy, sentById: ship.sentById, createdAt: ship.createdAt ? new Date(ship.createdAt) : '' };
+  if (row && row.monitor) keep.monitor = row.monitor;
   doDeleteShipment({ shipId: id });
   if (arrive) return '';
   if (adjust) { adjust.override = true; doAdjustStockBulk(adjust); return ''; }
@@ -4064,6 +4400,7 @@ function doSetShipParts(p) {
     });
     var r = { id: pid, carrier: String((x && x.carrier) || o.carrier || '').trim().slice(0, 80), phone: String((x && x.phone) || '').trim().slice(0, 40),
              items: items, at: o.at || '', by: o.by || '' };
+    ['receiver', 'receiverPhone', 'receiverId'].forEach(function (k) { if (o[k]) r[k] = o[k]; });   // this window doesn't show them: they stay
     var eta = String((x && x.eta !== undefined ? x.eta : o.eta) || '').trim();   // b545: each courier's own date stays
     if (/^\d{4}-\d{2}-\d{2}$/.test(eta)) r.eta = eta;
     return r;
@@ -8721,6 +9058,7 @@ function doSetStockBulk(p) {
 
 /** Relative counts: "add 12 to what's already there" (negative to remove). */
 function doAdjustStockBulk(p, who) {
+  if (p.replaces) return editAddStock_(p, who);   // Edit from the Activity Log
   /* Already entered? A save can be sent twice, even hours later (a phone that
      was offline), and the same copies must never be added twice (b569). */
   if (p.movePrefix) {
@@ -8728,7 +9066,6 @@ function doAdjustStockBulk(p, who) {
     (p.items || []).forEach(function (it) { sent[p.movePrefix + '_' + String(it.bookId)] = 1; });
     if (objectsOf_('_stockmoves').some(function (m) { return sent[String(m.id)]; })) return;
   }
-  replaceEntry_(p, who, 'adjustStockBulk', 'an Add Stock entry');   // b591: Edit from the Activity Log (after the resend check)
   var loc = placeOf_(p.location);
   var items = p.items || [];
   var map = loadInvMap_();
@@ -13302,8 +13639,9 @@ function activityBefore_(action, p) {
     _jrnSnap = JRN_OFF_[action] ? null : {};
     _jrnMoves = [];
     _jrnProps = _jrnSnap ? {} : null;
-    _jrnActs = [];
+    _jrnActs = []; _jrnEdit = [];
   }
+  _editDid = null; _editOf = '';
   try {
     if (action === 'saveLabel') {
       var hit = objectsOf_('_labels').filter(function (r) { return String(r.key) === String(p.key); })[0];
@@ -13359,8 +13697,6 @@ function describe_(action, p, result, moves, who) {
   ['regionId', 'fromRegion', 'toRegion'].forEach(function (f) {
     if (p[f] && p[f] !== OUTSIDE_ORIGIN) regions[String(p[f])] = 1; });
   var note = p.note ? ' — “' + String(p.note) + '”' : '';
-  // b590: an edited transfer says so, inside its note, so the log keeps it when it words the entry again.
-  if ((action === 'transferMulti' || action === 'adjustStockBulk') && p.replaces) note = ' — “' + (p.note ? String(p.note) + ' · ' : '') + 'Edited: replaces an earlier entry”';
   var movesUndo = ids.length ? { type: 'moves', ids: ids } : null;
   var reg = function (id) { if (String(id || '') === HQ_REGION) return HQ_WH_NAME; var r = regionById_(String(id || '')); return r ? r.name : 'a region'; };   // b475: Delhi's warehouse by its name
   var d = { text: '', undo: null };
@@ -13698,11 +14034,15 @@ function cashText_(action, p) {
   return (Number(p.amt) < 0 ? 'Removed ' : 'Added ') + String(amt).replace('-', '') + ' cash at ' + locLabel_(p.acct);
 }
 
+/* Changes that only ever edit something already there. */
+var EDIT_ONLY_ = { setShipParts: 1, editShipment: 1, editRegion: 1, renameEvent: 1, saveSeason: 1, editSale: 1, editBundle: 1, uncatSale: 1, saveConsignBook: 1, savePartner: 1, saveHolder: 1, saveCost: 1, renameBook: 1 };
 /* Called after every successful write. Never allowed to fail the write itself. */
 function activityRecord_(action, p, result, who) {
   var jrn = '';
   // Inside a Finance change, the journal is closed by that change, not here.
-  if (!_jrnOuter) { try { jrn = jrnDiff_(); } catch (e) { jrn = ''; } _jrnSnap = null; }
+  var same = false;
+  if (!_jrnOuter) { try { jrn = jrnDiff_(); same = !!_jrnSnap && !jrn && !_jrnBig; } catch (e) { jrn = ''; } _jrnSnap = null; }
+  if (same && EDIT_ONLY_[action]) return;       // an Edit saved with nothing changed leaves no line (Gita, 28 Dec 2026)
   if (ACTIVITY_SKIP[action] && !(action === 'uncatSale' && p.editId)) {
     // Not in the Activity Log, but the ↶ arrow can still take it back (b347).
     if (jrn) try { jrnQuiet_(action, p, result, who, jrn); } catch (e) {}
@@ -13716,7 +14056,8 @@ function activityRecord_(action, p, result, who) {
       return { id: String(r[0]), kind: String(r[2]), from: String(r[3] || ''), to: String(r[4] || ''),
                bookId: String(r[5]), qty: Number(r[6]) || 0 };
     });
-    var d = describe_(action, p, result, moves, who);
+    var d = _editDid || describe_(action, p, result, moves, who);
+    if (_editDid && action !== 'reshipShipment') action = 'stockEdit';
     // Nothing to say in the log: ↶ can still take it back (b361).
     if (!d || !d.text) { if (jrn) jrnQuiet_(action, p, result, who, jrn); return; }
     if (p.withRasika && /^(sell|sellBundle|donate|editSale|editBundle)$/.test(action)) d.text += ', cash already with Rasika';   // b620
@@ -13733,7 +14074,7 @@ function activityRecord_(action, p, result, who) {
       parts: (d.undo && d.undo.type === 'moves') ? partsJson_(moves) : '',
       undoneParts: '', jrn: jrn, whoKey: _undoKey };
     // Anything else can be taken back too, exactly as it was (b347).
-    if (!row.undo && jrn) row.undo = JSON.stringify({ type: 'jrn' });
+    if (!row.undo && jrn) row.undo = JSON.stringify(_editOf ? { type: 'jrn', of: _editOf } : { type: 'jrn' });
     dbInsert_('_activity', row);
   } catch (e) {
     /* the log must never cost anyone their change; ↶ still gets it (b361) */
@@ -13770,6 +14111,7 @@ var _jrnSnap = null;          // table -> its rows before this change first wrot
 var _jrnMoves = [];           // movement rows already written by this change
 var _jrnProps = null;         // Finance settings (stored as properties) before this change
 var _jrnActs = [];            // Activity Log lines this change wrote
+var _jrnEdit = [];            // movements and log lines an Edit changed in place (p = only the fields listed)
 var JRN_OFF_ = { undoActivity: 1, undoActivityPart: 1, undoLast: 1, redoLast: 1, undoStockMove: 1,
                  saveCloseDraft: 1, rcDraft: 1, ping: 1, getState: 1, poSheetSync: 1 };
 var JRN_SKIP_ = { _activity: 1, _stockmoves: 1, _supmsg: 1, _supseen: 1 };   // b587: nor is having read it   // b460: help messages are a conversation, not a change
@@ -13781,7 +14123,7 @@ var JRN_META_SKIP_ = /^(drive|sheet|labelsBuiltIn|fid:|fnm:|placed:)|SheetId/;
    made by the Cloudflare server's own code, which opens and closes the journal
    around each one and notes its settings before they change. */
 var _jrnOuter = false;        // a Finance change holds the journal open, even through the main code it calls
-function jrnBegin_() { _jrnSnap = {}; _jrnMoves = []; _jrnProps = {}; _jrnActs = []; _jrnOuter = true; }
+function jrnBegin_() { _jrnSnap = {}; _jrnMoves = []; _jrnEdit = []; _jrnProps = {}; _jrnActs = []; _jrnOuter = true; }
 function jrnAbort_() { _jrnSnap = null; _jrnProps = null; _jrnActs = []; _jrnOuter = false; }
 function jrnPropTouch_(k) {
   if (_jrnSnap && _jrnProps && !Object.prototype.hasOwnProperty.call(_jrnProps, k)) _jrnProps[k] = propGet_(k);
@@ -13881,7 +14223,9 @@ function jrnNoWho_(t, o) {
   var c = {}; Object.keys(o).forEach(function (k) { if (JRN_WHO_[t].indexOf(k) < 0) c[k] = o[k]; });
   return c;
 }
+var _jrnBig = false;          // it changed something, but too much to keep
 function jrnDiff_() {
+  _jrnBig = false;
   if (!_jrnSnap) return '';
   var out = [];
   Object.keys(_jrnSnap).forEach(function (t) {
@@ -13902,6 +14246,7 @@ function jrnDiff_() {
     var o = {}; MOVE_FIELDS_.forEach(function (h, i) { o[h] = r[i]; });
     out.push({ t: '_stockmoves', k: jrnKey_('_stockmoves', o), b: null, a: jrnPlain_(o) });
   });
+  _jrnEdit.forEach(function (c) { out.push(c); });
   Object.keys(_jrnProps || {}).forEach(function (k) {
     var b = _jrnProps[k], a = propGet_(k);
     b = (b === null || b === undefined) ? '' : String(b); a = (a === null || a === undefined) ? '' : String(a);
@@ -13910,7 +14255,8 @@ function jrnDiff_() {
   if (!out.length) return '';
   var js = JSON.stringify(out);
   // Room for pictures, e.g. a payment QR (b361: was 400,000, too small for one).
-  return js.length > JRN_MAX_ ? '' : js;
+  _jrnBig = js.length > JRN_MAX_;
+  return _jrnBig ? '' : js;
 }
 function jrnOf_(e) { try { return JSON.parse(String(e.jrn || '')) || null; } catch (x) { return null; } }
 
@@ -13963,7 +14309,9 @@ function jrnApply_(J, dir) {
         c._qty = to;
         return;
       }
-      if (jrnNorm_(i === undefined ? null : jrnNoWho_(c.t, rows[i])) !== jrnNorm_(jrnNoWho_(c.t, c[have]))) {
+      var is = i === undefined ? null : rows[i];
+      if (c.p && is) { is = {}; Object.keys(c[have] || {}).forEach(function (h) { is[h] = rows[i][h]; }); }   // an edited log line: only what the edit changed in it
+      if (jrnNorm_(jrnNoWho_(c.t, is)) !== jrnNorm_(jrnNoWho_(c.t, c[have]))) {
         throw new Error(dir === 'undo'
           ? 'This was changed again afterwards, so it can’t be undone on its own. Undo the newer change first.'
           : 'Something has changed since, so this can’t be redone.');
@@ -13983,7 +14331,7 @@ function jrnApply_(J, dir) {
       if (tgt && i !== undefined && JRN_WHO_[pl.t]) JRN_WHO_[pl.t].forEach(function (f) { if (!tgt[f] && rows[i][f]) tgt[f] = rows[i][f]; });
       if (tgt) Object.keys(tgt).forEach(function (h) { if (cols.indexOf(h) < 0) cols.push(h); });
       if (!tgt) { if (i !== undefined) drop[i] = 1; }
-      else if (i !== undefined) rows[i] = tgt;
+      else if (i !== undefined) rows[i] = c.p ? Object.assign({}, rows[i], tgt) : tgt;
       else rows.push(tgt);
     });
     rows = rows.filter(function (o, i) { return !drop[i]; });
@@ -14513,7 +14861,7 @@ function markMovesUndone_(ids) {
    shipment (bookLink ship) go with them. */
 var _shipCostsGone = 0;
 function dropShipCosts_(moveIds, shipId) {
-  if (_keepCosts_ || !dbHas_('_expenses')) return;   // b591: an edit keeps its costs
+  if (!dbHas_('_expenses')) return;
   var gone = objectsOf_('_expenses').filter(function (x) {
     var L = null; try { L = typeof x.bookLink === 'string' ? JSON.parse(x.bookLink || 'null') : x.bookLink; } catch (e) { L = null; }
     if (!L) return false;
@@ -14607,7 +14955,7 @@ function doUndoActivity(p, who) {
     var regs = String(e.regions || '').split(',').filter(Boolean);
     if (!regs.length || regs.some(function (r) { return !whoHasRegion_(who, r); }) ||
         (['moves', 'ship', 'receive', 'holder', 'event', 'regionBooks', 'fulfill'].indexOf(u.type) < 0 &&
-         !(u.type === 'jrn' && String(e.action) === 'closeCount'))) {   // b626: a lead's ✏️ Edit reconciliation takes back their region's count
+         !(u.type === 'jrn' && /^(closeCount|stockEdit)$/.test(String(e.action))))) {   // b626: a lead's ✏️ Edit reconciliation takes back their region's count
       throw new Error('This link can only undo stock changes in its own region.');
     }
   }
@@ -14678,6 +15026,11 @@ function doUndoActivity(p, who) {
   }
   else throw new Error('This one cannot be undone here.');
 
+  // The edits made to it went with it: there is nothing left for ↶ to take back in them.
+  objectsOf_('_activity').forEach(function (r) {
+    if (r.undoneAt || String(r.undo || '').indexOf('"of":"' + id + '"') < 0) return;
+    dbUpdate_('_activity', lastOnly_('_activity', { id: r.id }), { undoneAt: new Date(), undoneBy: _cashBy || '', redo: '' });
+  });
   // Kept in the log, marked undone — and the undo is itself recorded.
   dbUpdate_('_activity', lastOnly_('_activity', { id: id }), { undoneAt: new Date(), undoneBy: _cashBy || '' });
   dbInsert_('_activity', { id: 'A' + Utilities.getUuid().replace(/-/g, '').slice(0, 10), ts: new Date(),
