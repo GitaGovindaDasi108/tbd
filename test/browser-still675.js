@@ -88,6 +88,21 @@ const run = async (browser, p) => {
   if (p.ios) await ev(() => scrollBy(0, 160));      // an iPhone's keypad pushes the page behind
   await ev(() => closeModal()); await wait(250);
   const y1 = await ev(() => scrollY); t.push([T + 'closing the window leaves the page where it was (' + Math.round(y0) + ' → ' + Math.round(y1) + ')', Math.abs(y1 - y0) <= 2]);
+  // b676 (Gita, 28 Dec 2026, "Keep the buttons still"): Payment Pending hides the payment type; nothing above or below the buttons moves.
+  for (const [nm, open] of [['Sell', `saleModal({bookId:'${books[0].id}',loc:'ev_k'})`], ['Multiple Book Sale', "goTo('event','ev_k');bundleModal()"]]) for (const type of ['Cash', 'Mixed', 'too much']) {
+    await ev(open); await wait(300);
+    await ev(ty => { document.querySelector('#specBox').open = true; const s = document.querySelector('#ptype'); s.value = ty === 'Mixed' ? ty : 'Cash'; s.dispatchEvent(new Event('change', { bubbles: true }));
+      if (ty === 'too much') { const a = document.querySelector('#pamt'); a.value = 5000; a.dispatchEvent(new Event('input', { bubbles: true })); } }, type); await wait(300);
+    await ev(() => document.querySelector('#paySeg').scrollIntoView({ block: 'center' })); await wait(200);
+    const at = () => ev(() => [...document.querySelectorAll('#paySeg button[data-pay]')].slice(0, 3).map(b => { const r = b.getBoundingClientRect(); return [Math.round(r.x + r.width / 2), Math.round(r.y + r.height / 2)]; }));
+    const seen = () => ev(() => document.querySelector('#ptype').closest('.field').checkVisibility({ visibilityProperty: true }));
+    const press = async i => { const [x, y] = (await at())[i]; if (phone) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y); await wait(300); };
+    const p0 = await at(), s0 = await seen(); await press(2); const p1 = await at(), s1 = await seen(); const on = await ev(() => document.querySelector('#paySeg .on').dataset.pay); await press(0); const p2 = await at(), s2 = await seen();
+    t.push([T + nm + ', ' + type + ': Payment Pending and back, the buttons stay ' + [p0, p1, p2].map(q => q[2][1]).join(' '), on === 'none' && [p1, p2].every(q => q.every((c, i) => Math.abs(c[1] - p0[i][1]) <= 1))]);
+    t.push([T + nm + ', ' + type + ': the payment type goes and comes back', s0 && !s1 && s2]);
+    if (process.env.SHOT && type === 'Cash') { await press(2); await page.screenshot({ path: process.env.SHOT + '/' + (p.tag + nm).replace(/ /g, '') + '.png' }); }
+    await ev(() => closeModal()); await wait(200);
+  }
   // The status light's words change width: the arrows beside it don't move.
   const x = await ev(async () => { const o = [], b = document.querySelector('#undoBtn'); for (const [k, w] of [['load', 'Saving…'], ['ok', 'Saved · 11:14:18'], ['ok', 'Up to date · 11:14:18']]) { setStatus(k, w); o.push(Math.round(b.getBoundingClientRect().left)); } return o; });
   t.push([T + 'the ↶ arrow stays put while the status changes ' + JSON.stringify(x), Math.max(...x) - Math.min(...x) <= 1]);
