@@ -14609,7 +14609,7 @@ function renderLogFilter(){
    sale shipped to them. Split off like a donation (a DONATION row, so the money is counted in its payment type), named _s
    instead of _d: counted in Collections, but never as book sales or a donation. */
 function shipFee(x){ return !!x && x.type==='DONATION' && /_s$/.test(String(x.saleId||'')); }
-const SHIP_ONE_ON = PRACTICE_NEW;   // b666: an edited sale's extra joins its transaction (see the Edit sale save)
+const SHIP_ONE_ON = true;   // b676: live with EDIT_XD_ON, so an edited sale stays one box. b666: an edited sale's extra joins its transaction (see the Edit sale save)
 function realDon(x){ return !!x && x.type==='DONATION' && !shipFee(x); }
 function bundleTitle(x){
   const books = x._members ? x._members.filter(m=>m.type!=='DONATION') : [];
@@ -16727,7 +16727,7 @@ function applyPayType(m, t){
 const EXTRA_DON_ON = true;
 /* b645 (Gita, 27 Dec 2026, 7:23 PM IST: "When I edit a sale and put in a higher number, the donation protocol should fire."):
    Edit sale offers the same "Count the extra as a donation" box once the amount goes above both the price and what the sale held. */
-const EDIT_XD_ON = PRACTICE_NEW;
+const EDIT_XD_ON = true;   // b676: live (Gita, 28 Dec 2026, 7:02 PM IST: "Yes to turning that feature live.")
 /* ---- Discount (b416, practice; Gita: "Add a discount checkbox / function. Add a way to mark a
    transaction as a discount so that a lower book price is not confused with a donation or an
    unexplained mismatch") ----

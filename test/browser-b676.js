@@ -1,4 +1,4 @@
-/* Optional, needs Playwright + Chromium: node test/browser-b676.js   (ONLY=390 one size, SHOT=dir keeps screenshots)
+/* Optional, needs Playwright + Chromium: node test/browser-b676.js   (ONLY=390 one size, MODE=live or practice, SHOT=dir keeps screenshots)
    b676 (Gita, 28 Dec 2026: "When you do payment pending, you lose the buyer pays shipping option where it shows up as the sale +
    shipping. Also. These kinds of functions. Donations, Discount, Sales + Shipping - these should always fire when it is their time
    to fire, even when something is being edited."): the three boxes with every payment status, in Sell, Multiple Book Sale and
@@ -10,7 +10,7 @@ const SIZES = [{ tag: 'Android', w: 360, h: 740, touch: 1 }, { tag: 'iPhone', w:
 (async () => {
   const { DatabaseSync } = require('node:sqlite'), { makeServer } = await import(path.join(ROOT, 'server', 'src', 'core.js'));
   const browser = await chromium.launch(), t = [], errs = [];
-  for (const z of SIZES) for (const live of [false, true]) { const T = z.tag + (live ? ' live: ' : ': '), ck = (n, ok, why) => t.push([T + n + (ok || why === undefined ? '' : ' ' + JSON.stringify(why)), !!ok]); let page, step = '';
+  for (const z of SIZES) for (const live of [false, true].filter(l => !process.env.MODE || l === (process.env.MODE === 'live'))) { const T = z.tag + (live ? ' live: ' : ': '), ck = (n, ok, why) => t.push([T + n + (ok || why === undefined ? '' : ' ' + JSON.stringify(why)), !!ok]); let page, step = '';
     try {
     const db = new DatabaseSync(':memory:'), exec = (s, ...p) => { const st = db.prepare(s); return /^\s*select/i.test(s) ? st.all(...p) : (st.run(...p), []); };
     const srv = makeServer({ exec, timeZone: 'UTC', fetchImpl: async () => { throw new Error('offline'); }, googleClientId: 'c', adminEmails: 'owner@example.com', practice: !live });
@@ -79,6 +79,12 @@ const SIZES = [{ tag: 'Android', w: 360, h: 740, touch: 1 }, { tag: 'iPhone', w:
     await fill('#pamt', 11111111); x = await v(); ck('…less: a discount', x.dc && x.dOn && x.dAmt === '1388889', x); await fits('Multiple pending discount in dong');
     await fill('#cname', 'Asha'); L = await save('#saveBundle'); ck('saved: 10 books, the discount shared', L.length === 10 && sum(L, 'disc') === 1388889 && L.every(s => s.pending), [L.length, sum(L, 'disc')]); await same('Multiple discount', (L[0] || {}).bundle);
 
+    // Edit of a single sale: the extra as a donation, live too (Gita, 28 Dec 2026, 7:02 PM IST).
+    await sell(); L = await save(); { const id = L[0].saleId; await open(`saleModal({ bookId: '${B}', loc: 'ev_n', edit: STATE.sales.find(s => s.saleId === '${id}') })`);
+      x = await v(); ck('Edit sale at the price: no box', !x.xd && !x.dc, x); await fill('#pamt', 2700); x = await v(); ck('Edit sale, 2,700: 200 as a donation', x.xd && x.xOn && x.xAmt === '200' && /donation/.test(x.xLbl), x); await fits('Edit sale with a donation');
+      await save(); L = await of(id); ck('…saved: 2,500 and a 200 donation, one sale', L.length === 2 && don(L).p1amt === 200 && /_d$/.test(don(L).saleId) && sum(L, 'p1amt') === 2700 && L.every(s => !s.pending), L); await same('Edited with a donation', id);
+      const n = await page.evaluate(b => { renderAll(); const e = [...document.querySelectorAll('#log .log-item')].filter(e => e.dataset.bundle === b); return e.map(x => x.innerText.replace(/\s+/g, ' ')); }, id); ck('one box in the Sales Log', n.length === 1 && /Donation/.test(n[0]), n);
+      await page.evaluate(() => undoRedo(true)); await page.waitForTimeout(700); L = (await sales()).filter(s => s.saleId === id || s.bundle === id); ck('one ↶ brings back the sale as it was', L.length === 1 && L[0].p1amt === 2500 && !L[0].bundle, L); }
     if (!live) {
       // Her case: the buyer pays shipping, then Payment Pending.
       await sell(); await ship(); await fill('#pamt', 2800); x = await v(); ck('Ship to the buyer, 2,800: 300 shipping', x.xd && x.xOn && x.xAmt === '300' && /shipping/.test(x.xLbl), x);

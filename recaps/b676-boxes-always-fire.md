@@ -25,3 +25,6 @@ Live and practice
 Server (Code.gs): doEditBundle edits in place, bundleSplit_ shares the payment, extraDon_ with a pending payment. Fewer rows written.
 Tests: test/b676.js (17), test/browser-b676.js (90 each at 360, 390 and 1280), browser-still675, b613, disc416, saleship633 (390).
 The full list has the same 24 problems as main. Not tried on a real iPhone or Android phone.
+
+After the merge (Gita, 28 Dec, 7:02 PM IST: "Yes to turning that feature live."): the donation box in Edit of a single sale is live.
+- [ ] LIVE › Edit a sale, type more than the price: "Count the extra as a donation". Saved as one box in the Sales Log; one ↶ takes it back.
