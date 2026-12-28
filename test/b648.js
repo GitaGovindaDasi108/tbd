@@ -21,18 +21,18 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
     const q0 = await qty(); let x = await sale('poabcd_h1_1');
     ck((practice ? 'practice' : 'live') + ': delivered and paid first', x && x.type === 'SALE' && x.delivered && x.paid, x);
     const r = await A({ action: 'deleteSale', saleId: 'poabcd_h1_1', poBack: true }); x = await sale('poabcd_h1_1');
-    if (practice) {
-      ck('practice: from the Sales Log it is a pre-order to hand over again', r.ok && x && x.type === 'PREORDER' && !x.delivered, x);
-      ck('practice: and to be paid', x && !x.paid && x.pending && Number(x.p1amt) === 500, x);
-      ck('practice: its copy is back on the shelf', (await qty()) === q0 + 1, [q0, await qty()]);
+    if (true) {   // b651: live too
+      ck((practice ? 'practice' : 'live') + ': from the Sales Log it is a pre-order to hand over again', r.ok && x && x.type === 'PREORDER' && !x.delivered, x);
+      ck((practice ? 'practice' : 'live') + ': and to be paid', x && !x.paid && x.pending && Number(x.p1amt) === 500, x);
+      ck((practice ? 'practice' : 'live') + ': its copy is back on the shelf', (await qty()) === q0 + 1, [q0, await qty()]);
       // b650: paid by the sheet itself (paid from the start, nothing paid in the app): stays paid.
       await A({ action: 'sell', saleId: 'poabcd_h3_1', location: 'wh_d', bookId: B[0], isPreorder: true, legs: [{ type: 'Unknown', cur: 'INR', amt: 500 }], name: 'Radha' });
       await A({ action: 'markDelivered', saleId: 'poabcd_h3_1', fromStock: true, fromLoc: 'wh_d' });
       await A({ action: 'deleteSale', saleId: 'poabcd_h3_1', poBack: true }); x = await sale('poabcd_h3_1');
-      ck('practice: paid in the sheet stays paid', x && x.type === 'PREORDER' && !x.delivered && x.paid && !x.pending, x);
+      ck((practice ? 'practice' : 'live') + ': paid in the sheet stays paid', x && x.type === 'PREORDER' && !x.delivered && x.paid && !x.pending, x);
       await A({ action: 'deleteSale', saleId: 'poabcd_h2_1' });
-      ck('practice: from the To Do it is deleted', !(await sale('poabcd_h2_1')));
-    } else ck('live: deleted as before', r.ok && !x, x);
+      ck((practice ? 'practice' : 'live') + ': from the To Do it is deleted', !(await sale('poabcd_h2_1')));
+    }
   }
   let bad = 0; for (const [nm, ok] of t) { console.log((ok ? '  ok    ' : '  FAIL  ') + nm); if (!ok) bad++; }
   console.log(bad ? bad + ' FAIL' : 'All ' + t.length + ' passed'); process.exit(bad ? 1 : 0);

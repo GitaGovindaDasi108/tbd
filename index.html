@@ -2243,6 +2243,9 @@ html.practice .badge.rq{background:#F7E4F0;color:#8E2A6B;border:1px solid #E2B6D
 .badge.ship.ss-road,.ss-card .sh-tag.ss-road{background:#DDF3F8;color:#0F6C8C;border-color:#A3D7E6}
 .badge.ship.ss-del,.ss-card .sh-tag.ss-del{background:#FFF4D6;color:#8A6A00;border-color:#EBD58F}
 .badge.ship.ss-inv,.ss-card .sh-tag.ss-inv{background:#F8E6DD;color:#8A4A2A;border-color:#E5BFAA}
+.tc-recv .rv-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:6px}
+.tc-recv .rv-what{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.tc-recv .rv-btns{display:flex;flex-wrap:wrap;gap:4px;min-width:0;max-width:100%}
 .badge.ship.ss-done,.ss-card .sh-tag.ss-done{background:var(--green-l);color:var(--green);border-color:#B7D9C2}
 /* b646 (Gita, practice Build Note 27 Dec 7:27 PM IST: "This color didn't change. The background color should be it's own."):
    a sale shipped to its buyer is tinted in its step's colour, over the pending tint. */
@@ -3821,7 +3824,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b650</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b651</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -9018,7 +9021,7 @@ function poItemHTML(x){
    spreadsheet"): the place decides, whoever is looking: an event lists its own region's only, Global Level and Season
    Leads included. The season page and Global Level still have every region's. */
 const PO_EVENT_ON = true;
-const PO_BACK_ON = PRACTICE_NEW;   // b648: a sheet pre-order deleted from the Sales Log goes back to the To Do
+const PO_BACK_ON = true;   // live since b651 (Gita, 28 Dec 1:35 PM IST: "push the pre-order fix live"); b648: a sheet pre-order deleted from the Sales Log goes back to the To Do
 const anyRegionOfLoc = loc => regionOfLoc(loc) || ((STATE.allRegions||[]).find(r=>r.whLoc===loc)||{}).regionId || '';
 /** Is a sheet pre-order kept at loc another region's than the page's (one whose place this person isn't told is not) */
 function sheetPoElsewhere(loc){ const r = anyRegionOfLoc(loc); return !!r && r !== regionOfLoc(CUR_LOC); }
@@ -12345,7 +12348,7 @@ function renderTotals(){
       <div class="tc-q3 sub tc-bal">${(inPC ? swapLine(got, D0(totUsd, eC)) : moneyBal(got))||'nothing collected yet'}${poLine}</div>
       ${net0 ? `<div class="tc-q4"><div class="label">Net Sales</div><div class="tc-net">${D(net, eN || bk > 0.004, W.net)}</div>${EQ(net, eN || bk > 0.004, 'net')}</div>` : ''}</div>`;
     })()}
-`}${hasMyCash() ? myCashTileHTML() : ''}`;
+`}${hasMyCash() ? myCashTileHTML() : ''}${recvTileHTML()}`;
   try{ layoutTotals(); }catch(e){}
 }
 
@@ -15031,6 +15034,21 @@ function hasMyCash(){
   const e = ME && ME.myCashWin;
   return e ? (e.own || e.roles[actingRole()] || 'n') !== 'n' : plainSeller();
 }
+/* b651 (Gita, 28 Dec 2026, 1:32 PM IST: "I need the "received cash" function to be more obvious for the person in charge of
+   receiving cash. It's too hidden and doesn't remind the person." "I think put it as it's own box in the totals box line."):
+   whoever may confirm cash handed over here has its own box in the totals line while any is waiting, each with Received and
+   Not received. It goes away once nothing is waiting. Practice first. */
+const RECV_BOX_ON = PRACTICE_NEW;
+function recvTileHTML(){
+  if(!RECV_BOX_ON || !STATE || !ME) return '';
+  const hs = handoversHere().filter(h=>mayAnswer(h)).sort((a,b)=>new Date(a.ts)-new Date(b.ts));
+  if(!hs.length) return '';
+  return `<div class="tcard usd tc-recv"><div class="label">Cash to confirm</div>
+      <div class="value">${hs.length}<span class="value-lbl">waiting</span></div>
+      <div class="sub">${hs.map(h=>`<div class="rv-row"><span class="rv-what"><b>${esc(Object.keys(h.amounts||{}).filter(c=>Math.abs(h.amounts[c]) > 0.004).sort().map(c=>cashTrim(h.amounts[c], c)).join(' · ') || moneyLine(h.amounts))}</b> from ${esc(h.fromName||'a seller')}${
+        CUR_LEVEL!=='event' || h.location!==CUR_LOC ? ' · ' + esc(locName(h.location)) : ''}</span>
+        <span class="rv-btns"><button class="btn btn-primary btn-sm" data-act="hoyes" data-id="${esc(h.id)}">Received</button><button class="btn btn-ghost btn-sm" data-act="hono" data-id="${esc(h.id)}">Not received</button></span></div>`).join('')}</div></div>`;
+}
 /* The window itself; only a Seller hands the cash over from it (a lead uses Track Cash). */
 function myCashTileHTML(){
   const rh = rcHandTo(CUR_LOC), cash = myCash(), leads = plainSeller() || rh ? myLeads() : [];
@@ -15070,7 +15088,7 @@ function sellerTilesHTML(){
       <div class="value">${all.sold}<span class="value-lbl">sold</span>${all.pre?`<span class="value-pre">${preNote(all)}</span>`:''}${
         lastYearHere()!==undefined ? `<span class="value-pre">Last year: ${lastYearHere()} Big Books</span>` : ''}</div>
       <div class="sub">by everyone selling${CUR_LEVEL==='event' ? ' at this event' : ' here'}</div></div>`; })() : ''}
-    ${hasMyCash() || saleSimple() ? myCashTileHTML() : ''}`;   // b591: the Sales Screen always has My cash
+    ${hasMyCash() || saleSimple() ? myCashTileHTML() : ''}${recvTileHTML()}`;   // b591: the Sales Screen always has My cash
 }
 /* b457 (Gita 17 Dec, practice: "If I'm a sales person, I type in the amount I
    have to hand over, if it matches, then all good. If it doesn't match, it goes
@@ -18453,7 +18471,9 @@ function rcGroupOpen(open, locs){
     groups.forEach(rows=>{
       const gap = Math.round(rows.reduce((t,r)=>t + (Number(r.counted)||0) - (e[r.ptype + '|' + r.cur]||0), 0)*100)/100;
       out = out.filter(r=>!(r.kind==='pay' && r.location===loc && rows.includes(r)));
-      if(Math.abs(gap) >= 0.5) out.push({kind:'grp', location:loc, cur:rows[0].cur, gap, name:rows.map(r=>r.ptype).join(' + ')});
+      const cnt = Math.round(rows.reduce((t,r)=>t + (Number(r.counted)||0), 0)*100)/100;
+      if(Math.abs(gap) >= 0.5) out.push({kind:'grp', location:loc, cur:rows[0].cur, gap, name:rows.map(r=>r.ptype).join(' + '),
+        counted:cnt, id:rows[0].id, files:rows[0].files, status:'open'});
     });
   });
   return out;
@@ -19399,12 +19419,13 @@ function reconModal(loc, mode){
      read only, and enters the payment totals. Leads above them and the inventory team still count. */
   const ownerOnly = reconIsOwner(loc) && !isAdmin() && STATE.role!=='coordinator' && !STATE.inventoryOnly && !booksToo();
   const seesMoney = rcDoesMoney(loc), canCount = loc===CUR_LOC && mayCloseCount() && !ownerOnly && !rcf && rcDoes(loc, 'books');
-  const open = reconOpen(loc).filter(r=>r.kind==='book' ? rcDoes(loc, 'books') : seesMoney && rcDoes(loc, rcPartOf(r)));
+  // b651 (Gita, 28 Dec 1:33 PM IST, Reconcile's To reconcile: "This is still an error"): types reconciled together are one line here too.
+  const open = rcGroupOpen(reconOpen(loc).filter(r=>r.kind==='book' ? rcDoes(loc, 'books') : seesMoney && rcDoes(loc, rcPartOf(r))), [loc]);
   const statusTxt = r => r.status==='done' ? `<span class="rc-ok">✓ ${esc(r.answer||'Done')}</span>`
     : r.status==='lead' ? `<span class="rc-lead">With the Regional Lead${r.answer && r.answer!=='Not known' ? ': “'+esc(r.answer)+'”' : ''}</span>` : '';
   const gapRow = r => {
-    const g = reconGapNow(r);
-    const what = r.kind==='book' ? esc((bookById(r.bookId)||{name:r.bookId}).name) : esc(r.ptype)+' <span class="rc-cur">'+esc(r.cur)+'</span>';
+    const g = r.kind==='grp' ? r.gap : reconGapNow(r);
+    const what = r.kind==='grp' ? esc(r.name)+' <span class="rc-cur">'+esc(r.cur)+'</span>' : r.kind==='book' ? esc((bookById(r.bookId)||{name:r.bookId}).name) : esc(r.ptype)+' <span class="rc-cur">'+esc(r.cur)+'</span>';
     const nums = r.kind==='book' ? `records ${r.expected}, counted ${r.counted}` : `records ${reconMoney(r.status==='done' ? r.expected : r.counted - g, r.cur)}, counted ${reconMoney(r.counted, r.cur)}`;
     // b367 (Gita: "This is more informational in nature"): no buttons; a gap the records now cover shows as resolved.
     const left = r.status==='done' ? '' : g===0 || Math.abs(g)<0.5 ? '<b class="rc-ok">✓ resolved</b>'
@@ -19474,7 +19495,7 @@ function reconModal(loc, mode){
       <div class="rc-add"><select id="rcAddT">${curPayTypes().filter(t=>!/^(gift|mixed)$/i.test(t)).map(t=>`<option>${esc(t)}</option>`).join('')}</select>
         <select id="rcAddC">${curCurrencies().map(c=>`<option>${esc(c)}</option>`).join('')}</select>
         <button class="btn btn-sm btn-ghost" id="rcAdd">＋ Add a method</button></div>
-      ${counted ? (()=>{ const g = pays.filter(r=>r.status!=='done' || r.answer!=='Matched');
+      ${counted ? (()=>{ const g = rcGroupOpen(pays.filter(r=>r.status!=='done' || r.answer!=='Matched'), [loc]);   // b651
         return g.length ? `<div class="rc-sub">To reconcile</div>${g.map(gapRow).join('')}` : '<div class="cl-ok">The money matches.</div>'; })() : ''}</div>` : ''}
       <div class="rc-step" data-s="finish" hidden>
       ${reconNotesMine() ? `<div class="cash-sub">Notes</div>
