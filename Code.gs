@@ -3935,6 +3935,7 @@ function shipPartsKept_(list, manifest, old) {
     used[hit.id] = 1;
     var n = {}; Object.keys(hit).forEach(function (k) { if (['eta', 'receiver', 'receiverPhone', 'receiverId'].indexOf(k) < 0 || x[k] !== undefined) n[k] = x[k] !== undefined && k !== 'id' && k !== 'at' && k !== 'by' ? x[k] : hit[k]; });
     Object.keys(x).forEach(function (k) { if (n[k] === undefined) n[k] = x[k]; });
+    if (hit.receiverId && !n.receiverId && String(n.receiver || '') === String(hit.receiver || '')) n.receiverId = hit.receiverId;   // the same person
     var it = {}; Object.keys(hit.items || {}).concat(Object.keys(x.items)).forEach(function (b) { if (x.items[b]) it[b] = x.items[b]; });   // in the order they were
     n.items = it;
     return n;

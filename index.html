@@ -4673,6 +4673,12 @@ function fromLocalInput(str){
   const d = new Date(str);   // datetime-local strings parse as local time
   return isNaN(d) ? null : d.toISOString();
 }
+/* Edit changes only what was changed (Gita, 28 Dec 2026). The Date & Time box shows no seconds, so an untouched one would move
+   the time a little: '' (not sent, the time stays) unless the box now says something else than it opened with. */
+function tsIfChanged(sel, was){
+  const v = ($(sel)||{}).value || '';
+  return was && v===toLocalInput(was) ? '' : (fromLocalInput(v) || '');
+}
 
 /* b602 (Gita, 26 Dec: "undo that rule, and have everything show exactly as it is calculated, to the second
    decimal point"): rupees are no longer rounded up to a whole rupee (b383). They show their paise like every
@@ -20808,6 +20814,7 @@ async function expensesModal(editId, presetPartner, preset){
     : {id:expId('X'), kind:presetPartner || FIN_ON ? 'record' : 'reimburse', location:EXP.opt.location, date:new Date().toISOString().slice(0,10), desc:'',
       cur:EXP.opt.defaultCur, amt:'', category:'Other', payType:'', partnerId:presetPartner||'',
       method:'', reimbCur:'', payTo:{}, notes:'', receipts:[], forEmail:'', forName:'', catOther:''};
+  if(edit && preset && preset.flip){ EXP.form.kind = preset.kind; EXP.form.rbAns = true; EXP.form.amt = preset.amt; EXP.form.cur = preset.cur; if(EXP.form.forEmail==='*general'){ EXP.form.forEmail = ''; EXP.form.forName = ''; } }
   // A "paid with" the place does not list is an Other, with its words kept.
   if(edit && edit.payType && !(EXP.opt.payTypes||[]).includes(edit.payType)){ EXP.form.payOther = edit.payType; EXP.form.payType = 'Other'; }
   if(edit && edit.location!==EXP.opt.location) await expReloadOptions();
@@ -28890,7 +28897,7 @@ function donationModal(edit){
     // What we could not break, owed back to them.
     const changeamt = Math.max(0, Number(($('#chgamt')||{}).value)||0);
     const changecur = changeamt ? (($('#chgcur')||{}).value || defaultCur()) : '';
-    const rkV = rk.value(), tsVal = fromLocalInput($('#csTs').value);
+    const rkV = rk.value(), tsVal = edit ? tsIfChanged('#csTs', edit.ts) : fromLocalInput($('#csTs').value);
     const sv = subAskVal(edit ? edit.location : CUR_LOC); if(sv===null){ $('#modalErr').textContent=SUB_ASK_ERR; return; }
     if(edit){
       commit({action:'editSale',saleId:edit.saleId,type:'DONATION',location:edit.location,bookId:'',
@@ -29049,7 +29056,7 @@ function uncatModal(edit){
     if(!(amt > 0)){ $('#modalErr').textContent = 'Enter the total taken.'; return; }
     if(($('#ucN').value === '' && !aq) || n < 0 || aq < 0){ $('#modalErr').textContent = 'Enter how many books were sold.'; return; }
     const L = [{type:$('#ucType').value, cur:$('#ucCur').value, amt}];
-    const est = !conf('N'), aest = !conf('A'), comments = $('#ucCom').value.trim(), tsVal = fromLocalInput($('#ucTs').value);
+    const est = !conf('N'), aest = !conf('A'), comments = $('#ucCom').value.trim(), tsVal = edit ? tsIfChanged('#ucTs', edit.ts) : fromLocalInput($('#ucTs').value);
     if(edit){
       commit({action:'uncatSale', editId:edit.saleId, location:edit.location, qty:n, aqty:aq, est, aest, legs:L, comments, ts:tsVal},
         st=>{ const d = findSale(st, edit.saleId); if(d) Object.assign(d, legFields(L), {qty:n, aqty:aq, est, aest, comments, ts:tsVal||d.ts}); },
@@ -33458,7 +33465,7 @@ function addStockModal(opts){
      filled in, just like transfer."): the two tick boxes, one line for every book with Current / Add / Updated and no
      title picking or search box, Clear everything, the shipping question after the books, and books that travel get a
      second page for couriers and receivers ("Page 1 of 2" in the title bar, so it is clear that page comes). Practice first. */
-  const AX = BN11_ON && !E;
+  const AX = BN11_ON;                // an edited batch too: the form it was entered with (Gita, 28 Dec 2026)
   /* b536 (Gita, 22 Dec Build Notes): "Our add stock/transfer protocols need more distinct sections": Choose Books, then
      Sending and Receiving (where the books are), Sending, Receiving and Shipping Costs, each under its own heading with
      a line between; and "Add stock does not need 'How are the books being shipped'". The books come first (AX2). */
@@ -33482,8 +33489,8 @@ function addStockModal(opts){
   openModal(`
     ${mHead(E ? 'Edit Batch in Transit' : R ? 'Edit Add Stock' : 'Add Stock')}
     <div class="m-body sp${STOCK_COMPACT_ON ? ' cmp' : ''}">
-      ${R ? `<div class="hint xf-edit">Everything this Add Stock did is filled in, its costs too, and its copies count as not added yet. Change anything, then save: it replaces the old entry in the Activity Log, which stays there marked as undone.</div>` : ''}
-      ${E ? `<div class="hint xf-edit">Everything this batch was sent with is filled in${EA ? '' : ', its costs too'}. Change anything, then save: it is kept just as you leave it${EA ? '. It stays headed for the shelf it was added to' : ''}.</div>` : ''}
+      ${R ? `<div class="hint xf-edit">Everything this Add Stock did is filled in, its costs too. Change anything, then save: only what you change is changed, in this same entry.</div>` : ''}
+      ${E ? `<div class="hint xf-edit">Everything this batch was sent with is filled in${EA ? '' : ', its costs too'}. Change anything, then save: only what you change is changed, in this same batch${EA ? '. It stays headed for the shelf it was added to' : ''}.</div>` : ''}
       ${SP22 ? '<div class="sx-h xf-top">Choose the Origin and Destination</div>' : ''}
       <div class="field"><label>Coming From</label>
         <div class="hint">Where are these books coming from? (For example: the printer, a temple, a devotee.)</div>
@@ -33527,17 +33534,19 @@ function addStockModal(opts){
   if(R){   // b591: where from, and the costs it had; it stays an Add Stock that is already there
     $('#spSource').value = R.source || '';
     const c = R.cost || {};
-    shipAskSet('sp', shipAskOf(c.ship));
-    if(c.print && $('#spBc')){ $('#spBc').checked = true; $('#spBcBox').hidden = false; $('#spBcAmt').value = c.print.amt; $('#spBcCur').value = c.print.cur; }
+    shipAskSet('sp', shipAskOf(c.ship, c.pend));
+    if((c.print || c.pendPrint) && $('#spBc')){ $('#spBc').checked = true; $('#spBcBox').hidden = false; $('#spBcCur').value = (c.print || c.pendPrint).cur;
+      if(c.print) $('#spBcAmt').value = c.print.amt; else if($('#spBcUnk')){ $('#spBcUnk').checked = true; $('#spBcAmt').disabled = true; } }
     const tr = document.querySelector('#spWhereWrap [data-spw="transit"]'); if(tr) tr.closest('label').style.display = 'none';
     const ws = $('#spWhere'); if(ws) [...ws.options].forEach(o=>{ if(o.value!=='there') o.hidden = true; });
   }
   if(E){
     $('#spSource').value = E.origin || '';
     const c = opts.cost || {};
-    shipAskSet('sp', shipAskOf(c.ship));
-    if(c.print && $('#spBc')){ $('#spBc').checked = true; $('#spBcBox').hidden = false; $('#spBcAmt').value = c.print.amt; $('#spBcCur').value = c.print.cur; }
-    if(EA) $('#spWhere').querySelector('option[value="there"]').textContent = 'Already at the destination (it arrived after all)';
+    shipAskSet('sp', shipAskOf(c.ship, c.pend));
+    if((c.print || c.pendPrint) && $('#spBc')){ $('#spBc').checked = true; $('#spBcBox').hidden = false; $('#spBcCur').value = (c.print || c.pendPrint).cur;
+      if(c.print) $('#spBcAmt').value = c.print.amt; else if($('#spBcUnk')){ $('#spBcUnk').checked = true; $('#spBcAmt').disabled = true; } }
+    const at = EA && $('#spWhere') && $('#spWhere').querySelector('option[value="there"]'); if(at) at.textContent = 'Already at the destination (it arrived after all)';
   }
   /* b493: "＋ Multiple Destinations" carries what is filled in so far (where they come from, the place chosen,
      the titles and their numbers) to the multiple destinations pages. */
@@ -33561,7 +33570,7 @@ function addStockModal(opts){
       where = x.checked ? x.dataset.spw : ''; spPage = 1;
       /* b540 (Gita: going from "At The Destination" with shipping and reimbursement to "Books Need to Travel" treats the
          shipping entries as if they didn't happen): the shipping questions start over, and so does the reimbursement page. */
-      if(BN16_ON && was && was!==where){
+      if(BN16_ON && !E && was && was!==where){
         const c0 = $('#spShipCur'); shipAskSet('sp', {on:false, rb:false, amt:'', unk:false, cur:c0 && c0.options[0] ? c0.options[0].value : ''});
         spRb = null; if(FLOW.o) FLOW.o = null;
       }
@@ -34461,11 +34470,12 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
       const c = opts.cost || {}, n = items.reduce((t,it)=>t+(Number(it.delta||it.qty)||0), 0);
       const names = items.map(it=>(bookById(it.bookId)||{}).name || 'a new title').join(', ');
       const loc = (STATE.events||[]).some(e=>e.eventId===ctx.loc) ? ctx.loc : (ctx.regionId || 'rg_hq');
-      await batchCostApply(c.ship, sh, {shipId:E.shipId, link, location:loc, make:()=>shSave(link || {k:'ship', sh:E.shipId}, items),
-        descIf:/^Shipping(: .* \(\d+ copies\)| \d+ Books? to .*)$/, desc:BN18_ON ? shipRecap(n, ctx.place) : 'Shipping: ' + names + ' (' + n + ' copies)'});
-      if(bcMine() && !EA) await batchCostApply(c.print, pc ? {on:true, amt:pc.amt, cur:pc.cur} : {on:false},
-        {what:'printing cost', link:printLink, make:()=>pcSave(printLink ? printLink.src : 'sh:' + E.shipId, items),
-          descIf:/^Printing: .* \(\d+ copies\)$/, desc:'Printing: ' + names + ' (' + n + ' copies)'});
+      const same = movesSame(items.map(it=>({bookId:it.bookId, qty:Number(it.delta||it.qty)||0})), Object.keys(E.manifest||{}).map(b=>({bookId:b, qty:E.manifest[b]})).filter(m=>Number(m.qty)));
+      await batchCostApply(c.ship, sh, {pend:c.pend, shipId:E.shipId, link, location:ctx.loc!==E.toLoc && loc, make:()=>shSave(link || {k:'ship', sh:E.shipId}, items),
+        descIf:/^Shipping(: .* \(\d+ copies\)| \d+ Books? to .*)$/, desc:same && ctx.loc===E.toLoc ? '' : BN18_ON ? shipRecap(n, ctx.place) : 'Shipping: ' + names + ' (' + n + ' copies)'});
+      if(bcMine() && !EA) await batchCostApply(c.print, pc ? {on:true, amt:pc.amt, cur:pc.cur, unknown:pc.unk} : {on:false},
+        {what:'printing cost', pend:c.pendPrint, link:printLink, make:()=>pcSave(printLink ? printLink.src : 'sh:' + E.shipId, items),
+          descIf:/^Printing: .* \(\d+ copies\)$/, desc:same ? '' : 'Printing: ' + names + ' (' + n + ' copies)'});
     };
     if(E && where==='there' && EA){
       err('');
@@ -34514,20 +34524,27 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
       const before = {}; books.forEach(b=>{ const id = rid===true ? b.id : rid(b.id); before[id]=ctx.qty(loc,id); });
       if(switchOn()) commit(switchOn(), here?applyOn:()=>{}, null);
       if(deltaItems.length){
-        const movePrefix = (spRb && spRb.done && spRb.move) || 'M'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+        const movePrefix = R ? R.pre : (spRb && spRb.done && spRb.move) || 'M'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
         const plus = deltaItems.filter(it=>it.delta>0);
-        /* b591: an edit keeps the entry's costs (the server moves them to the new copies); changed here, they are changed,
-           taken off, or made as a new Add Stock's would be. */
+        /* b591: an edit keeps the entry's costs; changed here, they are changed, taken off, or made as a new Add Stock's would be. */
         const rc = R ? (R.cost || {}) : null;
-        if(R){
+        const rWas = R ? Object.keys(R.items||{}).map(b=>({to:R.loc, bookId:b, qty:R.items[b]})) : [], rNow = deltaItems.map(it=>({to:loc, bookId:it.bookId, qty:it.delta}));
+        const books0 = R && movesSame(rWas.map(m=>Object.assign({}, m, {to:''})), rNow.map(m=>Object.assign({}, m, {to:''}))), same = R && books0 && R.loc===loc;
+        if(R){ if($('#spBc'))
           batchCostApply(rc.print, pc ? {on:true, amt:pc.amt, cur:pc.cur, unknown:pc.unk} : {on:false},
-            {what:'printing cost', make:()=>pcSave('m:' + movePrefix, plus), descIf:/^Printing: .* \(\d+ copies\)$/,
-              desc:'Printing: ' + plus.map(it=>(bookById(it.bookId)||{}).name || 'a new title').join(', ') + ' (' + plus.reduce((t,it)=>t+it.delta, 0) + ' copies)'});
+            {what:'printing cost', pend:rc.pendPrint, make:()=>pcSave('m:' + movePrefix, plus), descIf:/^Printing: .* \(\d+ copies\)$/,
+              desc:books0 ? '' : 'Printing: ' + plus.map(it=>(bookById(it.bookId)||{}).name || 'a new title').join(', ') + ' (' + plus.reduce((t,it)=>t+it.delta, 0) + ' copies)'});
         } else pcSave('m:' + movePrefix, plus);
-        const shAfter = () => R ? batchCostApply(rc.ship, sh, {make:()=>shSave({k:'print', src:'m:' + movePrefix, ship:1, shares:{}}, plus)})
+        const shAfter = () => R ? batchCostApply(rc.ship, sh, {pend:rc.pend, make:()=>shSave({k:'print', src:'m:' + movePrefix, ship:1, shares:{}}, plus)})
           : shSave({k:'print', src:'m:' + movePrefix, ship:1, shares:{}}, plus);
-        commit(Object.assign({action:'adjustStockBulk', location:loc, items:deltaItems, note, override:true, movePrefix, season}, R ? {replaces:R.id} : {}),
-          here ? st=>(R ? undoMovesLocal(st, R.ids || []) : 0, deltaItems.forEach(it=>{
+        if(R){   // the same entry, with what was changed
+          if(same && note===(R.note||'')){ closeModal(); if(shipAskSame(rc.ship, sh, rc.pend) && shipAskSame(rc.print, pc ? {on:true, amt:pc.amt, cur:pc.cur, unknown:pc.unk, reimb:!!rc.print && rc.print.kind==='reimburse'} : {on:false}, rc.pendPrint)) toast('Nothing was changed'); }
+          else commit({action:'adjustStockBulk', location:loc, items:deltaItems, note, override:true, movePrefix, season, replaces:R.id},
+            here ? st=>movesEditLocal(st, R.ids, rNow.map(m=>Object.assign({from:''}, m)), note, movePrefix) : ()=>{}, 'Stock updated — '+placeLabel(place));
+          shAfter(); return;
+        }
+        commit({action:'adjustStockBulk', location:loc, items:deltaItems, note, override:true, movePrefix, season},
+          here ? st=>(deltaItems.forEach(it=>{
             invAdd(st,loc,it.bookId,it.delta);
             (st.stockMoves=st.stockMoves||[]).push({id:movePrefix+'_'+it.bookId, ts:new Date().toISOString(),
               kind:'ADJUST', fromLoc:'', toLoc:loc, bookId:it.bookId, qty:it.delta, note,
@@ -34556,7 +34573,7 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
     if(mode==='devotee' && !v('carrier')) return err('Who is bringing them? Enter the devotee’s name.');
     // b552: several couriers, each with a name, and every book (or box) given to one of them.
     let spParts = [];
-    if(SP22 && !E && mode==='devotee' && spCps.length){
+    if(SP22 && mode==='devotee' && spCps.length){
       if(spCps.some(c=>!String(c.carrier||'').trim())) return err('Give each courier a name.');
       if(spCps.some(c=>c.same===false && !String(c.receiver||'').trim())) return err('Give each courier’s receiver a name, or tick Same receiver.');
       const gm = spGapMsg(); if(gm) return err(gm + ' Say which courier carries them.');
@@ -34593,6 +34610,8 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
         receiverId: rcvIdOf(v('receiver')),
         eta: mode==='devotee' ? v('etaD') : v('etaS'), note:typedNote, origin:source, items, boxes};
       // Not Arrived Yet: still copies off the shelf its Add Stock entry filled, headed back to it.
+      if(SP22) payload.parts = spParts;
+      if(payload.receiver===(E.receiver||'') && !payload.receiverId) payload.receiverId = E.receiverId || '';
       if(EA) Object.assign(payload, {local:true, fromRegion:ctx.regionId, fromLoc:ctx.loc, fromAdd:E.fromAdd,
         items:items.map(it=>Object.assign({}, it, {fromLoc:ctx.loc}))});
       if(switchOn()) commit(switchOn(), here?applyOn:()=>{}, null);
@@ -34630,7 +34649,7 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
   function eaFill(){
     const id = E.shipId, ids = Object.keys(E.manifest||{}).filter(b=>invQty(id, b) > 0);
     lines = ids.map(b=>({t:stockTitleKey(bookById(b) || {id:b, name:''}), b}));
-    ids.forEach(b=>{ typed['q:'+b] = String(invQty(id, b)); typed['d:'+b] = String(invQty(id, b)); });
+    ids.forEach(b=>{ typed['q:'+b] = typed['d:'+b] = typed['a:'+b] = String(invQty(id, b)); });
     if(BOX_ON && (E.boxes||[]).length){ spPack = 'boxes'; spBoxRows.push(...boxRowsOf(E.boxes)); }
     const ship = E.mode==='shipping', eta = E.eta ? String(E.eta).slice(0, 10) : '';
     Object.assign(typed, {courier: ship ? 'shipping' : 'devotee', note: E.note || '', receiver: E.receiver || '', receiverPhone: E.receiverPhone || ''});
@@ -34638,6 +34657,14 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
     else Object.assign(typed, {carrier: E.carrier || '', phone: E.phone || '', etaD: eta});
   }
 
+  if(E && SP22 && E.mode!=='shipping' && (E.parts||[]).length > 1){   // its couriers, each with what they carry
+    const p0 = E.parts[0];
+    spC1.items = Object.assign({}, p0.items || {}); spC1.touched = true;
+    Object.assign(typed, {carrier:p0.carrier || typed.carrier, phone:p0.phone || typed.phone, etaD:p0.eta || typed.etaD, receiver:p0.receiver || typed.receiver, receiverPhone:p0.receiverPhone || typed.receiverPhone});
+    E.parts.slice(1).forEach(p=>spCps.push({carrier:p.carrier || '', phone:p.phone || '', items:Object.assign({}, p.items || {}), bx:{}, eta:p.eta || '',
+      same:String(p.receiver||'')===String(typed.receiver||'') && String(p.receiverPhone||'')===String(typed.receiverPhone||''), receiver:p.receiver || '', receiverPhone:p.receiverPhone || '', touched:true}));
+    if(spByBoxes()) boxesOfCouriers(boxNumbered(spBoxRows), [spC1, ...spCps]);
+  }
   if(picker.value) choose(picker.value);
   else draw();
 }
@@ -37683,6 +37710,11 @@ function reshipOpen(id){
 /* b529: the costs recorded for a batch: its shipping (Transfer Stock: bookLink ship; Add Stock: print + ship) and,
    for books from outside, its printing. Read once when the batch is opened for editing. */
 async function batchCosts(id){
+  const c = await batchCosts0(id); return Object.assign(c, {pend:pendCost(id, 1) || pendCost('sh:' + id, 1), pendPrint:pendCost('sh:' + id)});
+}
+/* A cost of these books not known yet: the shipping one, or the printing one. */
+const pendCost = (k, ship) => pendExps().find(p=>{ const L = p.bookLink; return !!L && (L.sh===k || L.src===k) && (ship ? L.k!=='print' || !!L.ship : L.k==='print' && !L.ship); }) || null;
+async function batchCosts0(id){
   let list = [];
   try{ list = (await post({action:'expList', scope:'all', link:{sh:id, src:'sh:' + id}})).result || []; }catch(e){ return {ship:null, print:null, err:e.message}; }   // b607: only its own costs
   const L = x => x.bookLink || {};
@@ -37706,13 +37738,23 @@ async function batchCostApply(old, want, opt){
   opt = opt || {};
   const what = opt.what || 'shipping cost';
   try{
-    // Paid back now, or no longer (or the other way round): made again as a new batch's cost would be.
+    // One waiting on the To Do (“I don’t know how much it is”): still waiting, or no longer needed.
+    if(!old && opt.pend && (!want.on || want.unknown)){
+      if(!want.on){ pendExpSet(pendExps().filter(p=>p.id!==opt.pend.id)); toast('The ' + what + ' was taken off'); }
+      else if(opt.link) pendExpSet(pendExps().map(p=>p.id===opt.pend.id ? Object.assign({}, p, {bookLink:opt.link}) : p));
+      return;
+    }
+    if(!old && opt.pend) pendExpSet(pendExps().filter(p=>p.id!==opt.pend.id));
     const flip = old && want.on && !want.unknown && !!want.reimb !== (old.kind==='reimburse');
-    if(old && (!want.on || want.unknown || flip)){
+    if(flip){   // the same expense, now paid back or no longer (it asks how, on its own form)
+      if(want.reimb){ await expensesModal(old.id, null, {flip:true, kind:'reimburse', amt:want.amt, cur:want.cur, location:opt.location || old.location}); return; }
+      await expResave(old, Object.assign({kind:'record', amt:want.amt, cur:want.cur}, opt.link ? {bookLink:opt.link} : {})); toast('The ' + what + ' was changed'); return;
+    }
+    if(old && (!want.on || want.unknown)){
       await post({action:'expDelete', id:old.id});
       if(!want.on){ toast('The ' + what + ' was taken off'); return; }
     }
-    if(old && want.on && !want.unknown && !flip){
+    if(old && want.on && !want.unknown){
       const set = {amt:want.amt, cur:want.cur};
       if(opt.link) set.bookLink = opt.link;
       if(opt.location && opt.location!==old.location) set.location = opt.location;
@@ -37743,7 +37785,9 @@ function shipAskSet(p, v){
   a && a.dispatchEvent(new Event('change', {bubbles:true}));
 }
 /* A recorded cost as the shipping question shows it. Its reimbursement stays as recorded (Finance › Expenses). */
-const shipAskOf = x => x ? {on:true, amt:x.amt, cur:x.cur, rb:x.kind==='reimburse'} : {on:false};
+/* Has the shipping question the same answer as the cost already recorded? */
+const shipAskSame = (old, want, pend) => !old && pend ? !!want.on && !!want.unknown : old ? !!want.on && !want.unknown && Number(want.amt)===Number(old.amt) && want.cur===old.cur && !!want.reimb===(old.kind==='reimburse') : !want.on;
+const shipAskOf = (x, pend) => x ? {on:true, amt:x.amt, cur:x.cur, rb:x.kind==='reimburse'} : pend ? {on:true, unk:true, cur:pend.cur} : {on:false};
 function shipEditModal(id){
   const x = (STATE.shipments||[]).find(v=>v.shipId===id);
   if(!x) return;
@@ -38509,6 +38553,14 @@ function boxRowsOf(boxes){
     const b = ids[0], kind = catOfBook(bookById(b)), per = Number(x.items[b])||0;
     return Object.assign({cat:'single', kind, b, n, ns: kind!=='other' && per!==boxStd(kind, b), per:String(per)}, lab);
   });
+}
+/* A batch keeps how many of each title a courier carries, not which boxes: worked out again when it is opened to edit. */
+function boxesOfCouriers(lines, list){
+  const left = lines.map(x=>x.to - x.from + 1);
+  list.forEach(c=>{ const has = Object.assign({}, c.items || {}); c.bx = {};
+    lines.forEach((x, j)=>{ const ids = Object.keys(x.items||{}); if(!ids.length) return;
+      const n = Math.max(0, Math.min(left[j], ...ids.map(b=>Math.floor((has[b]||0) / x.items[b])))); if(!n) return;
+      c.bx[j] = n; left[j] -= n; ids.forEach(b=>{ has[b] -= n * x.items[b]; }); }); });
 }
 function boxNumbered(rows){
   const rank = r => r.cat==='mixed' ? 3 : ({big:0, aotm:1, other:2})[r.kind] || 0;
@@ -39385,8 +39437,8 @@ function transferStockModal(opts){
     <div class="m-body sp${split ? ' xf-split' : ''}${STOCK_COMPACT_ON ? ' cmp' : ''}">
       ${split ? `<div class="hint">Split the stock on this warehouse's shelf into sub-warehouses, each kept by a devotee. Name each one and type how many of each book goes there. Once made, they can be chosen as a destination any time books move, and when books come back from events (Reconcile).</div>
         <div class="warn sw-first">There must be books in stock before you can transfer them into sub-warehouses. If you have books in transit, please wait until you accept the original inventory.</div>` : ''}
-      ${opts.edit ? `<div class="hint xf-edit">Everything this batch was sent with is filled in, and its books count as back where they came from. Change anything, then press Transfer: it is sent again just as you leave it, shipping cost included.</div>` : ''}
-      ${opts.redo ? `<div class="hint xf-edit">Everything this transfer did is filled in, and its books count as back where they came from. Change anything, then press Transfer: it replaces the old entry in the Activity Log, which stays there marked as undone.</div>` : ''}
+      ${opts.edit ? `<div class="hint xf-edit">Everything this batch was sent with is filled in, its shipping cost too. Change anything, then press Transfer: only what you change is changed, in this same batch.</div>` : ''}
+      ${opts.redo ? `<div class="hint xf-edit">Everything this transfer did is filled in. Change anything, then press Transfer: only what you change is changed, in this same transfer.</div>` : ''}
       ${RC ? rcDraftHint(RC) : ''}
       ${BN21_ON && !split ? `<div class="sx-h xf-top">${RCS ? 'Count the Warehouse' : 'Choose the Origin and Destination'}</div>` : ''}
       ${RCS ? '<div class="hint">Count every title here. The books stay in this warehouse.</div>' : RC ? `<div class="xf-return xf-rc"><button type="button" class="btn btn-primary btn-sm" id="xfRcNext">➡ Transfer to Next Event</button>
@@ -39649,7 +39701,7 @@ function transferStockModal(opts){
     }
     // b328 (practice): "When transferring stock, there should also be a Shipping yes/no field."
     // b529: an edited batch shows its recorded shipping cost here, to change or take off.
-    const shv = opts.edit || opts.redo ? (shipAskPeek('xf') || (opts.cost && !opts.costShown ? shipAskOf(opts.cost.ship) : null))
+    const shv = opts.edit || opts.redo ? (shipAskPeek('xf') || (opts.cost && !opts.costShown ? shipAskOf(opts.cost.ship, opts.cost.pend) : null))
       : opts.rcDraft ? (shipAskPeek('xf') || (opts.costShown ? null : (opts.rcDraft.xf||{}).ship)) : null;   // b627
     if(!split && !RCS && SHIP_ON) h += SXT(BN21_ON ? 'Enter Shipping Costs' : 'Shipping Costs');
     if(!split && !RCS) h += shipAskHTML('xf', allCurList(xfCurLead(fromPick.value, toPick.value).concat(shv && shv.cur ? [shv.cur] : [])), {unknown: !!ME});
@@ -39933,10 +39985,14 @@ function transferStockModal(opts){
       c1.items = Object.assign({}, p0.items || {}); c1.touched = true;
       if(p0.carrier) typed.carrier = p0.carrier; if(p0.phone) typed.phone = p0.phone;
       if(p0.receiver) typed.receiver = p0.receiver; if(p0.receiverPhone) typed.receiverPhone = p0.receiverPhone;
-      parts.slice(1).forEach(p=>cps.push({carrier:p.carrier || '', phone:p.phone || '', items:Object.assign({}, p.items || {}), bx:{},
+      if(p0.eta) typed.etaD = p0.eta;
+      parts.slice(1).forEach(p=>cps.push({carrier:p.carrier || '', phone:p.phone || '', items:Object.assign({}, p.items || {}), bx:{}, eta:p.eta || '',
         same:String(p.receiver||'')===String(typed.receiver||'') && String(p.receiverPhone||'')===String(typed.receiverPhone||''),
         receiver:p.receiver || '', receiverPhone:p.receiverPhone || '', touched:true}));
+      if(byBoxes()) boxesOfCouriers(boxNumbered(boxRows), [c1, ...cps]);
+      if(cpsDiffer()) swb = x.swb ? 'yes' : 'no';
     }
+    (x.dropHd||[]).forEach(h=>{ drop[h] = 'del'; });
   }
   /* b627: Reconcile's Save and Exit: everything typed on these pages, and put back. */
   function rcDraftXf(){
@@ -40433,7 +40489,7 @@ function transferStockModal(opts){
        sent (its ids made here, so the request names this batch), and the confirmation says both. */
     if(BN14_ON && xfRbOk() && ship.on && ship.reimb && rbAsked('xf') && !(xfRb && xfRb.done)){
       xfRb = xfRb || {}; xfRb.ship = xfRb.ship || 'sh_' + Math.random().toString(36).slice(2,10);
-      xfRb.move = xfRb.move || 'M'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+      xfRb.move = xfRb.move || (opts.redo && opts.redo.pre) || 'M'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
       const n = ins.reduce((a,i)=>a+val(i), 0), tv = travel==='travel' && asksTravel(k);
       const base = XF2_ON && tv ? 2 : 1, of = base + 1;
       const byBook = {}; ins.forEach(i=>{ byBook[i.dataset.book] = (byBook[i.dataset.book]||0) + val(i); });
@@ -40503,10 +40559,20 @@ function transferStockModal(opts){
         swb: XF2_ON && mode==='devotee' && cpsDiffer() && swb==='yes', dropHolders: XF2_ON ? dropList() : [],
         eta: mode==='devotee' ? v('etaD') : v('etaS')};
       if(opts.edit){ payload.shipId = opts.edit.shipId; delete payload.action;
+        if(payload.receiver===(opts.edit.receiver||'') && !payload.receiverId) payload.receiverId = opts.edit.receiverId || '';
         const n = items.reduce((a,it)=>a+it.qty, 0), sid = opts.edit.shipId;
+        const x0 = opts.edit, n0 = Object.values(x0.manifest||{}).reduce((a,q)=>a+(Number(q)||0), 0), moved = (x0.toLoc||'')!==t.loc;
         if(await commitSync({action:'reshipShipment', shipId:sid, send:payload, season}, 'Batch updated: in transit to ' + placeLabel(t)))
-          await batchCostApply((opts.cost||{}).ship, ship, {shipId:sid, location:xfCostPlace(t), make:w=>xfShipCost(w, f, t, n, sid), descIf:/^Shipping(: \d+ books? from | \d+ Books? to )/,
+          await batchCostApply((opts.cost||{}).ship, ship, {pend:(opts.cost||{}).pend, shipId:sid, location:moved && xfCostPlace(t), make:w=>xfShipCost(w, f, t, n, sid), descIf:/^Shipping(: \d+ books? from | \d+ Books? to )/,
+            desc:!moved && n===n0 ? '' : BN19_ON ? shipRecap(n, t) : 'Shipping: ' + n + ' book' + (n===1?'':'s') + ' from ' + placeLabel(f) + ' to ' + placeLabel(t)});
+        return; }
+      if(opts.redo){   // an immediate transfer whose books travel after all: that same entry becomes the batch
+        payload.replaces = opts.redo.id; const n = items.reduce((a,it)=>a+it.qty, 0);
+        if(await commitSync(payload, 'In transit to ' + placeLabel(t))){
+          if(rbDone){ flowDoneModal('In transit to ' + placeLabel(t), xfRb.f, boxes); return; }
+          await batchCostApply((opts.cost||{}).ship, ship, {pend:(opts.cost||{}).pend, shipId, link:{k:'ship', sh:shipId}, location:xfCostPlace(t), make:w=>xfShipCost(w, f, t, n, shipId), descIf:/^Shipping(: \d+ books? from | \d+ Books? to )/,
             desc:BN19_ON ? shipRecap(n, t) : 'Shipping: ' + n + ' book' + (n===1?'':'s') + ' from ' + placeLabel(f) + ' to ' + placeLabel(t)});
+          labelTodo([{name:placeLabel(t), boxes}]); if(boxes.length) boxLabelReminder(boxes); }
         return; }
       commit(payload, fromHere ? st=>{
         items.forEach(it=>invAdd(st, it.fromLoc, it.bookId, -it.qty));
@@ -40546,17 +40612,28 @@ function transferStockModal(opts){
     }else{
       moves = ins.map(i=>({from:i.dataset.src, to:t.loc, bookId:i.dataset.book, qty:val(i)}));
     }
-    const movePrefix = (rbDone && xfRb.move) || 'M'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+    const movePrefix = opts.redo ? opts.redo.pre : (rbDone && xfRb.move) || 'M'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+    if(opts.redo){   // the same transfer, with what was changed (Gita, 28 Dec: "Just what changes, changes.")
+      const O = opts.redo, was = O.moves || [], same = movesSame(moves, was), n = moves.reduce((a,m)=>a+m.qty, 0);
+      const moved = [...new Set(was.map(m=>m.to))].sort().join()!==[...new Set(moves.map(m=>m.to))].sort().join();
+      const shipSame = shipAskSame((opts.cost||{}).ship, ship, (opts.cost||{}).pend);
+      if(same && note===(O.note||'')){ closeModal(); if(shipSame) toast('Nothing was changed'); }
+      else commit({action:'transferMulti', moves, note, movePrefix, season, replaces:O.id}, fromHere ? st=>movesEditLocal(st, O.ids, moves, note, movePrefix) : ()=>{}, 'Transfer updated');
+      if(rbDone) flowDoneModal('Transfer updated', xfRb.f);
+      else if(!shipSame || !same) batchCostApply((opts.cost||{}).ship, ship, {pend:(opts.cost||{}).pend, location:moved && xfCostPlace(t), make:w=>xfShipCost(w, f, t, n, '', movePrefix), descIf:/^Shipping(: \d+ books? from | \d+ Books? to )/,
+        desc:same ? '' : BN19_ON ? shipRecap(n, t) : 'Shipping: ' + n + ' book' + (n===1?'':'s') + ' from ' + placeLabel(f) + ' to ' + placeLabel(t)});
+      if(XF2_ON) dropList().forEach(hid=>commit({action:'deleteHolder', holderId:hid, season},
+        fromHere ? st=>{ st.holders = (st.holders||[]).filter(h=>h.holderId!==hid); } : ()=>{}, null));
+      return; }
     if(opts.edit){
       const n = moves.reduce((a,m)=>a+m.qty, 0);
       // Books put straight on a shelf: the cost goes on the copies moved (as Transfer Stock does), not on a batch.
       if(await commitSync({action:'reshipShipment', shipId:opts.edit.shipId, move:{moves, note, movePrefix, season}, season}, done))
-        await batchCostApply((opts.cost||{}).ship, ship, {shipId:opts.edit.shipId, link:{k:'tx', src:'m:' + movePrefix}, location:xfCostPlace(t),
+        await batchCostApply((opts.cost||{}).ship, ship, {pend:(opts.cost||{}).pend, shipId:opts.edit.shipId, link:{k:'tx', src:'m:' + movePrefix}, location:xfCostPlace(t),
           make:w=>xfShipCost(w, f, t, n, '', movePrefix), descIf:/^Shipping(: \d+ books? from | \d+ Books? to )/,
           desc:BN19_ON ? shipRecap(n, t) : 'Shipping: ' + n + ' book' + (n===1?'':'s') + ' from ' + placeLabel(f) + ' to ' + placeLabel(t)});
       return; }
-    commit(Object.assign({action:'transferMulti', moves, note, movePrefix, season}, opts.redo ? {replaces:opts.redo.id} : {}), fromHere ? st=>{
-      if(opts.redo) undoMovesLocal(st, opts.redo.ids || []);   // b590: the old entry's books go back first
+    commit({action:'transferMulti', moves, note, movePrefix, season}, fromHere ? st=>{
       moves.forEach((m,i)=>{
         const fB = invQty(m.from, m.bookId), tB = invQty(m.to, m.bookId);
         invAdd(st, m.from, m.bookId, -m.qty);
@@ -40566,12 +40643,7 @@ function transferStockModal(opts){
           fromBefore:fB, fromAfter:fB-m.qty, toBefore:tB, toAfter:tB+m.qty});
       });
     } : ()=>{}, done);
-    if(!rbDone && opts.redo){   // b591: an edited transfer keeps its shipping cost (moved to it by the server); changed here, it is changed
-      const n = moves.reduce((a,m)=>a+m.qty, 0);
-      batchCostApply((opts.cost||{}).ship, ship, {location:xfCostPlace(t), make:w=>xfShipCost(w, f, t, n, '', movePrefix), descIf:/^Shipping(: \d+ books? from | \d+ Books? to )/,
-        desc:BN19_ON ? shipRecap(n, t) : 'Shipping: ' + n + ' book' + (n===1?'':'s') + ' from ' + placeLabel(f) + ' to ' + placeLabel(t)});
-    }
-    else if(!rbDone) xfShipCost(ship, f, t, moves.reduce((n,m)=>n+m.qty, 0), '', movePrefix);
+    if(!rbDone) xfShipCost(ship, f, t, moves.reduce((n,m)=>n+m.qty, 0), '', movePrefix);
     else if(!BN15_ON) flowDoneModal(done, xfRb.f);
     // b462: a sub-warehouse emptied by this transfer and marked Delete goes now (the books have arrived).
     if(XF2_ON) dropList().forEach(hid=>commit({action:'deleteHolder', holderId:hid, season},
@@ -40742,6 +40814,20 @@ function undoMovesLocal(st, ids){
   });
   st.stockMoves = (st.stockMoves||[]).filter(m=>!want.has(String(m.id)));
 }
+/* An edited transfer or Add Stock, shown at once as the server makes it (movesFit_): the same movements with what was changed. */
+function movesEditLocal(st, ids, want, note, pre){
+  const own = new Set((ids||[]).map(String)), olds = (st.stockMoves||[]).filter(m=>own.has(String(m.id))), used = new Set(), now = new Map(), add = [];
+  const move = (m, s) => { const q = (Number(m.qty)||0) * s; if(m.kind==='TRANSFER') invAdd(st, m.fromLoc, m.bookId, -q); invAdd(st, m.toLoc, m.bookId, q); };
+  const near = [(m,w)=>m.fromLoc===w.from && m.toLoc===w.to, ()=>true], left = want.slice();
+  near.forEach(ok=>{ for(let i=0; i<left.length; i++){ const w = left[i], m = olds.find(x=>!used.has(x.id) && x.bookId===w.bookId && ok({fromLoc:x.fromLoc||'', toLoc:x.toLoc||''}, w)); if(!m) continue;
+    used.add(m.id); now.set(String(m.id), Object.assign({}, m, {fromLoc:w.from, toLoc:w.to, qty:w.qty, note})); left.splice(i--, 1); } });
+  left.forEach((w, i)=>add.push({id:pre + '_e' + i, ts:(olds[0]||{}).ts || new Date().toISOString(), kind:w.from ? 'TRANSFER' : 'ADJUST', fromLoc:w.from, toLoc:w.to, bookId:w.bookId, qty:w.qty, note, by:(olds[0]||{}).by, byId:(olds[0]||{}).byId}));
+  olds.forEach(m=>move(m, -1)); [...now.values(), ...add].forEach(m=>{ move(m, 1);
+    const num = v => v!=='' && v!==null && v!==undefined && !isNaN(v); if(num(m.fromBefore)) m.fromAfter = m.fromBefore - m.qty; if(num(m.toBefore)) m.toAfter = Number(m.toBefore) + m.qty; });
+  st.stockMoves = (st.stockMoves||[]).filter(m=>!own.has(String(m.id)) || now.has(String(m.id))).map(m=>now.get(String(m.id)) || m).concat(add);
+}
+/* Is what the form holds what the entry already says? */
+const movesSame = (a, b) => { const k = l => l.map(m=>[m.from||'', m.to||'', m.bookId, Number(m.qty)||0].join('|')).sort().join(); return k(a)===k(b); };
 /* The same check the server makes, asked first so a refusal is instant: the
    books must still be where they were put. */
 /* b429 (Gita, 16 Dec, practice): "if something is deleted back to the level of a transfer (even if the
@@ -41174,16 +41260,16 @@ function alEditPlan(e, st){
   if(!ms.length || ms.some(m=>!m || m.kind!=='TRANSFER' || /^sh_/.test(m.fromLoc||'') || /^sh_/.test(m.toLoc||''))) return null;
   const from = ms[0].fromLoc; if(ms.some(m=>m.fromLoc!==from)) return null;
   const tos = [...new Set(ms.map(m=>m.toLoc))];
-  const fill = {}, back = {[from]:{}}, dst = {};
+  const fill = {}, back = {[from]:{}}, dst = {}, moves = ms.map(m=>({from:m.fromLoc, to:m.toLoc, bookId:m.bookId, qty:Number(m.qty)||0}));
   ms.forEach(m=>{ const q = Number(m.qty)||0; fill[m.bookId] = (fill[m.bookId]||0) + q; back[from][m.bookId] = (back[from][m.bookId]||0) + q;
     (dst[m.toLoc] = dst[m.toLoc] || {})[m.bookId] = ((dst[m.toLoc]||{})[m.bookId]||0) + q; });
   if(tos.length > 1){
     const reg = (st.regions||[]).find(r=>r.whLoc===from);
     const hs = new Set(reg ? swListOf(st, reg.regionId).map(h=>h.holderId) : []);
     if(!reg || tos.some(t=>!hs.has(t))) return null;
-    return {from, split:true, dst, back, fill, ids:ms.map(m=>m.id), note:ms[0].note||''};
+    return {from, split:true, dst, back, fill, moves, ids:ms.map(m=>m.id), note:ms[0].note||''};
   }
-  return {from, to:tos[0], back, fill, ids:ms.map(m=>m.id), note:ms[0].note||''};
+  return {from, to:tos[0], back, fill, moves, ids:ms.map(m=>m.id), note:ms[0].note||''};
 }
 /* b591 (Gita, 26 Dec: "Please make this for add stock as well"): an Add Stock that put copies straight on one shelf
    (not a batch in transit, which has its own Edit), with nothing of it undone yet. */
@@ -41201,7 +41287,7 @@ async function alEditCosts(pre){
   let list = [];
   try{ list = (await post({action:'expList', scope:'all', link:{src:'m:' + pre}})).result || []; }catch(err){ return {}; }   // b607: only its own costs
   const L = x => x.bookLink || {}, src = 'm:' + pre;
-  return {print: list.find(x=>L(x).k==='print' && !L(x).ship && L(x).src===src) || null,
+  return {pend:pendCost(src, 1), pendPrint:pendCost(src), print: list.find(x=>L(x).k==='print' && !L(x).ship && L(x).src===src) || null,
     ship: list.find(x=>L(x).k==='print' && L(x).ship && L(x).src===src) || list.find(x=>L(x).k==='tx' && L(x).src===src) || null};
 }
 async function alEditOpen(e, st){
@@ -41216,8 +41302,8 @@ async function alEditOpen(e, st){
   const cost = await alEditCosts(pre);
   setStatus('ok', 'Up to date · ' + clock());
   closeModal();
-  if(P.add){ setTimeout(()=>addStockModal({loc:P.loc, where:'there', redo:{id:e.id, ids:P.ids, loc:P.loc, items:P.items, note:P.note, cost}}), 0); return; }
-  const redo = {id:e.id, ids:P.ids, back:P.back, note:P.note, dst:P.split ? P.dst : null};
+  if(P.add){ setTimeout(()=>addStockModal({loc:P.loc, where:'there', redo:{id:e.id, ids:P.ids, pre, loc:P.loc, items:P.items, note:P.note, cost}}), 0); return; }
+  const redo = {id:e.id, ids:P.ids, pre, moves:P.moves, back:P.back, note:P.note, dst:P.split ? P.dst : null};
   setTimeout(()=>P.split ? transferStockModal({split:true, fromLoc:P.from, redo, cost})
     : transferStockModal({fromLoc:P.from, toLoc:P.to, fill:P.fill, redo, cost}), 0);
 }
@@ -41253,6 +41339,7 @@ function alOpener(e){
     case '_custombooks': return ()=>titlesModal();
     case '_seasons': return (STATE.seasons||[]).some(v=>v.seasonId===k) ? ()=>seasonEditModal(k) : null;
     case '_cash': case '_handovers': return ()=>{ alGo((e.locs||[])[0]); cashModal(); };
+    case '_activity': { const x = (activityCacheLoad(ACT_ALL)||[]).find(v=>v.id===k); return x && x!==e && alCanEdit(x) ? ()=>alEditAny(x) : null; }   // the line of an edit: the entry it edited
     case '_support': return ()=>supportModal();
     case '_buildnotes': return bnoteOn() ? ()=>buildNotesOpen() : null;
     case '_labels': return ()=>editLabelModal(k);
