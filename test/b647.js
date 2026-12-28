@@ -53,9 +53,6 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
     ck('a Seller cannot put money at another event', !no.ok && (await one('Esha')).pending, no);
     ck('inventory sees no payments', !(await pays('inv')).length);
 
-    const rec = async known => { await O({ action: 'reconPay', location: 'ev_r', part: true, since: new Date(Date.now() - 36e5).toISOString(), known, items: [{ id: 'rp' + known.length, ptype: 'UPI', cur: 'INR', expected: 0, counted: 0 }] }); return JSON.stringify((await state()).recon || []); };
-    ck('a count at Rohini that missed the payment says so', (await rec([])).includes(a.saleId));
-
     rows[0][6] = 'yes'; await sync(); rows[0][6] = 'No'; await sync(); x = await one('Ann');
     if (x.pending) { rows[0][6] = 'yes'; await sync(); x = await one('Ann'); }
     ck('marked unpaid, then paid, in the spreadsheet: no longer Rohini\'s money', x.paid && !x.payAt, x);

@@ -22,7 +22,7 @@ const SHEET_ACTIONS = /^(driveMap|syncSheets|setDriveFolder|setSeasonFolder|desc
 const IN_FLIGHT_MS = 15 * 60 * 1000;          // a spreadsheet run that never reported back
 
 export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, adminEmails, googleCertsUrl,
-                             reportUrl, reportSecret, practice, liveUrl, liveSecret, practiceSecret, readKey, aiRun, lowOn }) {
+                             reportUrl, reportSecret, practice, liveUrl, liveSecret, practiceSecret, readKey, aiRun, lowOn, actAsOn }) {
   const { store, kv, forget, dump, exportAll, importAll, exportSome, importSome } = makeSqlStore(exec);
   const ROLES_APART = true;   // b625: roles at places apart work together; live since b632 (Gita, 27 Dec)
   /* On the practice server the owners are the live server's (copied with the
@@ -38,7 +38,6 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   app.setPoBack_(true);   // b648, live since b651 (Gita, 28 Dec 2026, 1:35 PM IST: "push the pre-order fix live"): a pre-order sheet's sale deleted from the Sales Log goes back to the To Do
   if (practice) app.setSaleShipOn_(true);   // b633: sales shipped to their buyer, practice first
   app.setPoPay_(true);   // b647: money for a spreadsheet pre-order counts where it was taken; live since b653 (Gita, 28 Dec 2026, 1:44 PM IST)
-  if (practice) app.setReconSince_(true);   // b599: sales after a reconcile, practice first
   app.setRcFlag_(true);   // b629: a Reconcile flag goes onto the To Do of the person in charge; live since b632 (Gita, 27 Dec)
   const CASH_PEOPLE_ON = true; app.setCashPeople_(CASH_PEOPLE_ON);   // b619: the Cash Tracker by person; live since b626 (Gita, 27 Dec)
   app.setGpayClose_(true);   // b623: an event closes only once its out-of-house GPays are transferred; live since b626 (Gita, 27 Dec)
@@ -369,6 +368,27 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     return PREVIEW;
   }
 
+  /* ---- Act as someone (b658) ----
+     Gita, 28 Dec: "I need an app developr override where I can actually operate as another user. (Fo rexmaple, I need ot
+     be able to Do something only Sri Kunda can do, and I need the app to record it as if Sri Kunda did it.)"
+     The page sends "as"; for that one request the server answers as that person and records everything as theirs, and
+     Code.gs keeps, beside the Activity Log row, who really entered it (App Developers only are shown it). Checked here
+     on every request: only an App Developer, only as someone who has access. Anything else is refused, never quietly
+     done as yourself. Practice first: set to true for live (and ACT_AS_ON in index.html). */
+  const ACT_AS_ON = actAsOn === undefined ? !!practice : !!actAsOn;
+  function actAs(me, as) {
+    if (!ACT_AS_ON) return { error: 'Acting as someone is in the practice app for now.' };
+    if (!me || !realAuth.isDev(me)) return { error: 'Only an App Developer can act as someone else.' };
+    const email = String(as.email || '').trim().toLowerCase();
+    // The owner's private notes stay the owner's.
+    if (realAuth.isOwner(email) && !realAuth.isOwner(me)) return { error: 'Nobody can act as the app\u2019s owner.' };
+    if (!email || !(realAuth.grantsOf(email).length || realAuth.isOwner(email))) return { error: 'That person no longer has access, so you cannot act as them.' };
+    return { email };
+  }
+  const noReal = tables => { const t = tables && tables._activity; if (!t) return tables;   // who really entered it, taken out of a copy
+    const at = ['realBy', 'realName'].map(c => t.cols.indexOf(c)).filter(i => i >= 0);
+    if (at.length) t.rows.forEach(r => at.forEach(i => { r[i] = ''; })); return tables; };
+
   /* One request, as Apps Script hands it to doPost/doGet: a POST's body, or a
      GET's parameters. Returns the reply text. */
   function answer(e) { return app.handle(e).getContent(); }
@@ -386,6 +406,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   const reply = o => JSON.stringify(o);
   async function request(e) {
     VIEW = null; LAST_ACT = ''; LAST_TRAINEE = false; TRAIN = false;
+    try { app.setRealBy_(''); } catch (err) {}   // b658
     try { app.setUndoKey_(''); } catch (err) {}   // b539: nobody's ↶ ↷ until we know who is asking
     // b502: the one-time repair runs on the first request after this deploy, not an hour later.
     if (!REOPEN_FIXED) { REOPEN_FIXED = true; try { app.sheetMemoClear_(); app.setSeasonContext_(''); app.reopenParentsFix_(); } catch (err) { console.log('reopenParentsFix_: ' + err); }
@@ -393,6 +414,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       try { app.sheetMemoClear_(); app.setSeasonContext_(''); datesFill(); } catch (err) { console.log('datesFill: ' + err); } }   // b570 and b603, once
     try {
       const out = await request1(e);
+      try { app.setRealBy_(''); } catch (err) {}   // b658: what follows is the app's own work
       // b465: stock that went back up turns its dismissed low stock alert back on, at once.
       if (LOW_ON && STOCK_UP.test(LAST_ACT) && typeof out === 'string' && out.startsWith('{"ok":true')) {
         try { notify.lowSettle(); } catch (err) { console.log('low stock settle: ' + err); } }
@@ -650,7 +672,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       app.sheetMemoClear_(); app.setSeasonContext_(''); app.flushStockMoves_();
       const props = kv.allProps();
       Object.keys(props).forEach(k => { if (/^(dirtyLocs|cfInFlight|shareDirty|CF_|lastRenderError|vapidJwk|liveAccess)/.test(k)) delete props[k]; });
-      const copy = { tables: exportAll(), props, people: auth.peopleRows(), owners: auth.ownerList(),
+      const copy = { tables: realAuth.isDev(me) ? exportAll() : noReal(exportAll()), props, people: auth.peopleRows(), owners: auth.ownerList(),
         admins: exec('SELECT email, name, addedBy, addedAt FROM admin') };
       return reply({ ok: true, result: SOLO_HIDE ? soloHide(copy, me) : copy });
     }
@@ -690,14 +712,31 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     }
     try { app.setUndoKey_(me ? 'e:' + String(me).toLowerCase() + ctx
       : (linkKey && String(p.by || '').trim() ? 'k:' + linkKey + ':' + String(p.by).trim().toLowerCase().slice(0, 40) : '')); } catch (err) {}
+    let real = '';                            // b658: the App Developer acting as someone
+    const armAs = () => { try { if (real) app.setUndoKey_('e:' + me); app.setRealBy_(action === 'ping' ? '' : real, real ? realAuth.nameOf(real) : ''); } catch (err) {} };
+    if (p.as && typeof p.as === 'object') {
+      const r = actAs(me, p.as);
+      if (r.error) return reply({ ok: false, actAs: false, error: r.error });
+      if (/^push/.test(action)) return reply({ ok: false, error: 'Stop acting as someone to choose notifications for your own phone.' });
+      if (action === 'supportSeen') return reply({ ok: true });   // looking does not mark their messages as read
+      real = String(me).toLowerCase(); me = r.email; delete p.va; delete p.vo;
+    }
+    // Theirs to \u21b6 as well; the App Developer's own \u21b6 reaches only what they did as them (Code.gs undoMine_).
+    armAs();
     if (me && p.va && typeof p.va === 'object') me = viewAs(me, p.va);
     LAST_TRAINEE = isTrainee(me);
-    // The people Universal may view the app as (practice only).
-    if (action === 'viewAsList') {
-      if (!practice || !me || !realAuth.isAdmin(me)) return reply({ ok: false, error: 'View as is for Universal, in the practice space.' });
+    // The people Universal may view the app as (practice only), or an App Developer may act as (b658), with what was done so.
+    if (action === 'viewAsList' || action === 'actAsList') {
+      if (action === 'actAsList') { if (!ACT_AS_ON || !me || !realAuth.isDev(me)) return reply({ ok: false, error: 'Acting as someone is for App Developers only.' }); }
+      else if (!practice || !me || !realAuth.isAdmin(me)) return reply({ ok: false, error: 'View as is for Universal, in the practice space.' });
       const P = places(), by = {};
       auth.allGrants().forEach(g => { const x = (by[g.email] = by[g.email] || { email: g.email, name: g.name || g.googleName || g.email.split('@')[0], roles: [] });
         x.roles.push(people.describe(P, g)); if (auth.isPracticeOnly(g)) x.practiceOnly = true; });   // b475: trainees marked
+      if (action === 'actAsList') {
+        app.sheetMemoClear_(); app.setSeasonContext_('');
+        return reply({ ok: true, result: { log: app.realList_(), people: Object.values(by).filter(x => x.email !== String(me).toLowerCase() && !realAuth.isOwner(x.email))
+          .sort((a, b) => a.name.localeCompare(b.name)) } });
+      }
       return reply({ ok: true, result: { people: Object.values(by).sort((a, b) => a.name.localeCompare(b.name)),
         roles: people.ROLE_ORDER.map(r => ({ role: r, name: people.ROLES[r].name, kind: people.ROLES[r].kind })),
         places: { seasons: P.raw.seasons, regions: P.raw.regions, events: P.raw.events } } });
@@ -810,7 +849,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
           const cfg = { review, critical, reviewTo: ppl(p.reviewTo), critTo: ppl(p.critTo),
             skip: (Array.isArray(p.skip) ? p.skip : []).map(x => String(x).replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 40)).filter(Boolean).slice(0, 300) };
           const raw = JSON.stringify(cfg);
-          if (kv.getProp('lowStock') !== raw) kv.setProp('lowStock', raw);      // one small setting, only when it changed
+          if (kv.getProp('lowStock') !== raw) { kv.setProp('lowStock', raw); app.realNote_(action, ''); }      // one small setting, only when it changed
         }
         const d = lowStockNow();
         return reply({ ok: true, result: { review: d.cfg.review, critical: d.cfg.critical, reviewTo: d.cfg.reviewTo, critTo: d.cfg.critTo,
@@ -828,7 +867,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
           people: (Array.isArray(c.people) ? c.people : []).map(e => String(e || '').toLowerCase()).filter(e => known[e]).slice(0, 5) }))
           .filter(c => c.name);
         if (!list.length) throw new Error('Keep at least one kind of request.');
-        kv.setProp('supportCats', JSON.stringify(list));
+        kv.setProp('supportCats', JSON.stringify(list)); app.realNote_(action, '');
         return reply({ ok: true, result: list });
       } catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
     }
@@ -1036,6 +1075,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       }
       // Undo / redo (b347): a Finance change is journaled like any other, so ↶ can take it back.
       const writes = !expenses.isRead(action) && action !== 'expUndo';
+      armAs();   // b658: again, since another request may have been answered while the rates were fetched
       if (writes) { try { app.jrnBegin_(); } catch (e) {} }
       try {
         const result = expenses.handle(action, p, me, linkKey);
@@ -1547,7 +1587,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     delete props.cfInFlight;
     delete props.shareDirty;
     if (mode !== 'forward') kv.delProp('shareDirty');
-    return { claim, tables: exportAll(), props, share: sheetShare() };
+    return { claim, tables: noReal(exportAll()), props, share: sheetShare() };
   }
   /* Who should have each spreadsheet (b226): worked out here, where the roles
      are; Google only makes Drive match it (Code.gs shareSpreadsheets_). */

@@ -96,8 +96,9 @@ const SIZES = [{ tag: 'iPhone SE', w: 320, h: 568, touch: 1 }, { tag: 'Android',
     await go('event', 'ev_n'); await recon(); await tap('#xfRcWh'); ck(T + 'event: page 1 of 4', /1 of 4/i.test(await pg()), await pg()); await xin(B).fill('17'); await xin(C).fill('7');
     await tap('#xfBody [data-xft="now"]'); await tap('#xfGo'); ck(T + 'event, arriving immediately: Money is page 2 of 3', /2 of 3/i.test(await pg()), await pg());
     await pin('Cash').fill('12500000.5'); await pin('GPay').fill('98750000'); await tap('#rcNext'); await tap('#rcSave'); await page.waitForTimeout(900); await shut();
-    await recon(); ck(T + 'counted event: Books, with where they went and what is missing', !(await old()) && /sent to|Transferred from here/i.test(await text('#modal')) && /1 missing/.test(await text('#modal')), await text('#modal')); await fits('Counted event');
-    ck(T + 'counted event: Edit and Recount are there', await vis('#rcEdit') && await vis('#rcRecount')); await tap('#rcRecount'); ck(T + 'Recount opens', await vis('#rcrGo')); await tap('#modal .m-foot .btn-ghost'); ck(T + 'and Back returns', await vis('#rcEdit'));
+    // b661: once the counted books have left, the missing one reads "resolved" here, as in live (only b599, now removed, said "1 missing"). Told to Gita.
+    await recon(); ck(T + 'counted event: Books, with where they went and what is missing', !(await old()) && /sent to|Transferred from here/i.test(await text('#modal')) && /records 18, counted 17/.test(await text('#modal')), await text('#modal')); await fits('Counted event');
+    ck(T + 'counted event: Edit is there, Recount is not (b661)', await vis('#rcEdit') && !/Recount/.test(await text('#modal')));
     await tap('#rcNext'); ck(T + 'counted event: cash and digital on one page', await pin('Cash').isVisible() && await pin('GPay').isVisible()); await fits('Counted event money'); await tap('#rcNext'); await fits('Counted event confirm');
     ck(T + 'counted event: Confirm says who counted', /Check and Confirm/.test(await text('#modal')) && /Books counted by/.test(await text('#modal .rc-step[data-s="finish"]'))); await tap('#rcSave'); await page.waitForTimeout(700); await shut();
     // ---- no books, and nobody in charge ----

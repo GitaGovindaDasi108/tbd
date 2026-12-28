@@ -338,6 +338,17 @@ select{padding:7px 30px 7px 11px;min-height:34px;line-height:1.3}
 .pp-list .pp-row{padding-top:8px;padding-bottom:8px}
 /* The browser's own ✕ in a search box (Gita: "something strange happens when you click it") is gone. */
 .pp-in::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;display:none}
+/* b657 (Gita, practice Build Note 28 Dec 2026: "On mobile, please make the drop-down arrows bigger so that they're more obvious."):
+   on a phone every ▾ ▸ that opens something is about half again as big. Practice first (html.practice); live drops the prefix. */
+@media (max-width:700px){
+  html.practice .crumb-more{font-size:16px;width:28px;opacity:1}
+  html.practice .crumb-pick::after{font-size:14px;opacity:.9}
+  html.practice .fold-btn::before, html.practice .portal-h > .fold-btn::before{font-size:20px}
+  html.practice .tw, html.practice .cta-tw, html.practice .sh-ar, html.practice .mt-subj .tw, html.practice .ptg .tw{font-size:15px;width:16px;opacity:1}
+  html.practice .sn-chev{font-size:15px}
+  html.practice .spec > summary .spec-t::after, html.practice .qr-one>summary::before, html.practice .htd-grp > summary::before{font-size:1.3em}
+  html.practice summary::marker{font-size:1.3em}
+}
 html.practice{--practice-bg:#FFF3C4}
 /* b465: Logistics sees books everywhere, never money or sales. */
 html.logi #totals,html.logi #seasonTitlePanel,html.logi #titlePanel,html.logi #payPanelRegion,html.logi #handPanel,
@@ -495,10 +506,6 @@ html.nav-jump main{opacity:0;transition:none}
 .rb-issue{all:unset;cursor:pointer;display:block;overflow-wrap:anywhere;padding:1px 0}
 .rb-issue:hover{text-decoration:underline}
 .rb-issue .rc-cur{font-size:11px;opacity:.75}
-.rb-since{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-top:4px}.rb-since > span{flex:1 1 200px;min-width:0;overflow-wrap:anywhere}   /* b599 */
-.rs-row{grid-template-columns:minmax(0,1fr) 92px 92px !important}.rs-row .cl-in{width:92px !important}
-.rs-det{margin-top:12px}.rs-det summary{cursor:pointer;font-size:13px;font-weight:600}
-.rs-sale{display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}.rs-sale > span{min-width:0;overflow-wrap:anywhere}.rs-sale input{flex:none;width:auto;margin-top:2px}
 .recon-bar.todo{background:#FDF0DC;border:1px solid #E3C089;color:#6B4510}
 .recon-bar.done{background:#E8F3EC;border:1px solid #A9CDB6;color:#1F6B43}
 @media (max-width:560px){ .rc-row{grid-template-columns:minmax(0,1fr) 62px 70px 40px;gap:6px} .rc-row .cl-in{width:70px} }
@@ -2709,6 +2716,8 @@ html.rec body.has-va{padding-top:0 !important}
 html.rec body.has-star{padding-right:0 !important}
 .va-bar.va-ovr{background:#7A5A12}
 .va-bar .va-sub{font-size:12.5px;opacity:.92}
+.aa-log{margin-top:14px}.aa-log summary{cursor:pointer;font-weight:600;padding:8px 0}
+.aa-log .al-row{grid-template-columns:1fr}.aa-log .al-main{min-width:0;overflow-wrap:anywhere}
 .practice-bar{background:repeating-linear-gradient(135deg,#E6F4EA 0 14px,#D6EEDD 14px 28px);border:1.5px solid #8CC9A0;
   color:#1F5E36;border-radius:12px;padding:10px 14px;margin:0 0 12px;font-size:13px;line-height:1.5}
 .practice-bar > b{white-space:nowrap}
@@ -3828,7 +3837,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b656</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b661</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -4209,11 +4218,27 @@ const WHMOVE_REG_ON = true;
 const FIN_ON = true;
 /* View as (b238): Universal sees the practice app as someone else would, kept
    for this tab only. The server answers as them (core.js viewAs). */
+/* b658 (Gita, 28 Dec: "I need an app developr override where I can actually operate as another user. (Fo rexmaple, I need
+   ot be able to Do something only Sri Kunda can do, and I need the app to record it as if Sri Kunda did it.)"): 🎭 Act as
+   Someone, App Developers only. The tab works as that person and everything is saved as theirs; the server also keeps
+   who really entered it, shown to App Developers only (she said yes to that, 28 Dec). It rides on View as (act:1), but
+   is sent as "as", which the server checks and records (core.js actAs), so it can work in the live app too.
+   Practice first: ACT_AS_ON = true here and in core.js for live. ACT_MENU_ON: not offered in 🎓 Training. */
+const ACT_AS_ON = PRACTICE, ACT_MENU_ON = ACT_AS_ON && !TRAINEE;
 const VIEW_AS = {
-  get(){ if(!PRACTICE) return null; try{ return JSON.parse(sessionStorage.getItem('tbs_viewas')||'null'); }catch(e){ return null; } },
+  get(){ if(!PRACTICE && !ACT_AS_ON) return null; try{ const v = JSON.parse(sessionStorage.getItem('tbs_viewas')||'null'); return v && (v.act ? ACT_AS_ON : PRACTICE) ? v : null; }catch(e){ return null; } },
   set(v){ try{ v ? sessionStorage.setItem('tbs_viewas', JSON.stringify(v)) : sessionStorage.removeItem('tbs_viewas'); }catch(e){}
-    try{ if(typeof REC_BC !== 'undefined' && REC_BC && !RECORDING.get() && !(typeof OVR_FRAME !== 'undefined' && OVR_FRAME)) REC_BC.postMessage({t:'viewas', v: v || null}); }catch(e){} }
+    try{ if(typeof REC_BC !== 'undefined' && REC_BC && !RECORDING.get() && !(typeof OVR_FRAME !== 'undefined' && OVR_FRAME)) REC_BC.postMessage({t:'viewas', v: v && !v.act ? v : null}); }catch(e){} }
 };
+const actingAs = () => { const v = VIEW_AS.get(); return v && v.act ? v : null; };
+/* A save waiting on the device says whose it is, so it is never sent as anyone else after acting starts or stops, or by
+   another tab. */
+function actStamp(payload){
+  if(!ACT_AS_ON || SHARE_KEY || REIMB_KEY || !payload || 'as' in payload || 'va' in payload) return payload;
+  const v = actingAs();
+  if(v) payload.as = {email:v.email}; else if(!VIEW_AS.get() && ME && ME.appDev) payload.as = null;
+  return payload;
+}
 /* b520 (Gita, 20 Dec: "When I view as ... I need the ability to change the circumstances in that view as to be different
    than the live app ... Can you put a "Developer Override" within the "view as" feature. In developer override, I can use
    the app functionality as needed to create the proper circumstances for testing different permissions." She agreed the
@@ -5896,7 +5921,7 @@ function isLogistics(){ return !!(STATE && STATE.logistics); }
    Reorganize Menu, Permissions, View as, Dates & Repeats, Bring from Practice). The owner always is;
    others are given it in People by an App Developer. The server checks too. */
 const isDev = () => isUniv() && (typeof ME!=='undefined' && ME ? !!ME.appDev : true);
-const DEV_ITEMS = new Set(['editwording','menuorder','permissions','viewas','placedates','fincarry','buildnotes','training','contacts']);
+const DEV_ITEMS = new Set(['editwording','menuorder','permissions','viewas','actas','placedates','fincarry','buildnotes','training','contacts']);
 /* b458 (Gita): "take away the ability to change the order of the books unless you are a universal
    user". Everyone else sees the shared order, and their own saved orders are no longer used. */
 const mayOrderBooks = () => isUniv();
@@ -6001,12 +6026,13 @@ function newOpId(){
 
 async function post(payload, opts){
   if(!CONFIG.APPS_SCRIPT_URL) throw new Error('No Apps Script address set in config.js.');
+  if(ACT_AS_ON && payload.va===null && !('as' in payload)) payload = Object.assign({as:null}, payload);   // b658: asked as yourself
   payload = Object.assign({qp:1}, payload);   // b606: this page knows the QR pictures by their short names
   if(REIMB_KEY) payload = Object.assign({k:REIMB_KEY}, payload);
   else if(SHARE_KEY) payload = Object.assign({k:SHARE_KEY, by:whoAmI()}, payload);
   // The owner's app on the Cloudflare server: this device's sign-in goes with every request.
   else if(CONFIG.GOOGLE_CLIENT_ID && SESSION.get()) payload = Object.assign({s:SESSION.get()}, ACTING.get()?{g:ACTING.get()}:{},
-    VIEW_AS.get() && !VA_OVR.get()?{va:VIEW_AS.get()}:{}, VIEW_AS.get() && VA_OVR.get()?{vo:VIEW_AS.get()}:{}, DEV_TRAINING?{tr:1}:{}, payload);   // b547: vo = ↶ ↷ stay with this View as in Developer Override too
+    actingAs()?{as:{email:actingAs().email}}:{}, VIEW_AS.get() && !actingAs() && !VA_OVR.get()?{va:VIEW_AS.get()}:{}, VIEW_AS.get() && !actingAs() && VA_OVR.get()?{vo:VIEW_AS.get()}:{}, DEV_TRAINING?{tr:1}:{}, payload);   // b547: vo = ↶ ↷ stay with this View as in Developer Override too
   /* Say which season this device is looking at, so the server answers for
      it — not for whichever season another device last opened. (A share link
      is pinned to its own season by the server, so it sends nothing.)
@@ -7800,7 +7826,7 @@ const nfJoin = set => ['r','t','h'].filter(c=>set.has(c)).join('');
 function pushBlocked(){
   if(pushIOS() && !pushStandalone()) return 'On iPhone and iPad, first add the app to your Home Screen (Share › Add to Home Screen), open it from there, then choose Push here.';
   if(!pushCan()) return 'This browser cannot show notifications, so Push is not available here.';
-  if(VIEW_AS.get()) return 'Stop “View as” to choose Push for your own device.';
+  if(VIEW_AS.get()) return actingAs() ? 'Stop acting as someone to choose Push for your own device.' : 'Stop “View as” to choose Push for your own device.';
   if(typeof Notification!=='undefined' && Notification.permission==='denied') return 'Notifications are blocked for this app. Allow them in this device’s settings, then come back here.';
   return '';
 }
@@ -7906,7 +7932,7 @@ function pushSecHTML(){
   let note = '', can = true;
   if(pushIOS() && !pushStandalone()){ can = false; note = 'On iPhone and iPad, first add the app to your Home Screen (Share › Add to Home Screen), open it from there, then choose here.'; }
   else if(!pushCan()){ can = false; note = 'This browser cannot show notifications.'; }
-  else if(VIEW_AS.get()){ can = false; note = 'Stop “View as” to choose this for your own phone.'; }
+  else if(VIEW_AS.get()){ can = false; note = actingAs() ? 'Stop acting as someone to choose this for your own phone.' : 'Stop “View as” to choose this for your own phone.'; }
   else if(Notification.permission==='denied'){ can = false; note = 'Notifications are blocked for this app. Allow them in this phone’s settings, then come back here.'; }
   const cur = PUSH.here ? (NOTES.push || 'all') : '';
   return `<div class="nt-sec nt-push"><div class="nt-h">Notify me on this phone</div>
@@ -9576,6 +9602,7 @@ async function opApplied(opId){
 }
 
 function commit(payload, apply, okMsg, opts){
+  actStamp(payload);   // b658
   payload.opId = payload.opId || newOpId();   // fixed now, survives any retry
   // The season it was made in travels with it — a resend from another season
   // must still land where it was made.
@@ -9654,6 +9681,7 @@ function commit(payload, apply, okMsg, opts){
 /* Returns true only if the write landed, so a caller that wants to carry on
    (reopening a panel, say) doesn't do so on top of a failure. */
 async function commitSync(payload, okMsg, landed, opts){
+  actStamp(payload);   // b658
   /* opts.quiet (b433): nothing on the page changes, so it is not redrawn under the
      open window (the redraw was the "twitch" Gita saw sending a stock request).
      opts.keepOpen: the window stays open. */
@@ -11319,7 +11347,7 @@ const SN_ITEMS = {
   bookdisplay:['👁','Edit Book Display'], eventprices:['💲','Event Prices'], subregions:['🗺','Sub-regions'],
   cash:['💵','Track Cash'], costs:['🧾','Record Expenses'], paytypes:['💳','Edit Payment Types'], prices:['💲','Change Prices'],
   expenses:['🧾','Add an Expense'], fintodo:['💼','Finance To do'], reimbset:['⚙️','Reimbursement Settings'],
-  finleave:['🏠','Go to Sales Portal'], finoverview:['📈','Overview'], finexpenses:['🧾','Expenses'], finreimb:['💸','Reimbursements'], viewas:['👁','View as'], placedates:['📅','Dates & Repeats'], buildnotes:['📝','Build Notes'], fincarry:['📥','Bring Wording & Settings from Practice'],
+  finleave:['🏠','Go to Sales Portal'], finoverview:['📈','Overview'], finexpenses:['🧾','Expenses'], finreimb:['💸','Reimbursements'], viewas:['👁','View as'], actas:['🎭','Act as Someone'], placedates:['📅','Dates & Repeats'], buildnotes:['📝','Build Notes'], fincarry:['📥','Bring Wording & Settings from Practice'],
   salesupload:['📤','Upload Sales Spreadsheet'],
   whmove:['⇢', WHMOVE_REG_ON ? 'Transfer Sales' : 'Transfer Sales to an Event'],   // b422: "Transfer Sales" (practice)
   substock:['−','Subtract Stock'], notarrived:['🚚','Not Arrived Yet'], drivefolder:['📁','Spreadsheets'], specreport:['📊','Specialty Reports'], wareports:['💬','WhatsApp Reports'], sharelinks:['🔗','Sales Links'], people:['👥','App Access'],
@@ -11358,7 +11386,7 @@ const SN_SECTIONS = [
   // The place's own actions (b292: arranged like the rest; anything new of its own still shows, after these).
   {key:'level',    icon:'📍', label:snLevelLabel,          fam:'location', acts:['editplace','splitwh','arrboxes','reconcile','subregions','salesupload','closeplace','deleteplace']},
   {key:'advanced', icon:'🧰', label:()=>'Advanced',        acts:['substock','notarrived','whmove','promcur','curshow','drivefolder','wareports','specreport','sharelinks','people','report']},
-  {key:'dev',      icon:'🛠', label:()=>'App Development', acts:['recstop','buildnotes','editwording','menuorder','practice','training','contacts','permissions','viewas','placedates','fincarry']},
+  {key:'dev',      icon:'🛠', label:()=>'App Development', acts:['recstop','buildnotes','editwording','menuorder','practice','training','contacts','permissions','viewas','actas','placedates','fincarry']},
   {key:'settings', icon:'⚙️', label:()=>'Settings',        acts:MO_ALL_ON ? [] : ['whoami']}
 ].concat(MO_ALL_ON ? [
   /* b443 (Gita, 17 Dec 12:45 IST: "Put anything on the menu in the Reorganize Menu function"): the rows
@@ -11404,7 +11432,7 @@ function menuOrderModal(){
   /* b303 (Gita): Specialty Reports and Report became WhatsApp Reports, and
      Go to Sales Portal became the top bar's portal button. Whenever a menu item
      is taken out of the app, it goes here too. */
-  const gone = a => a==='recstop' || a==='bookdisplay' || a==='posheet' || a==='reorderevent' || (a==='reimbset' && FIN_ON) || a==='fintodo' || a==='specreport' || a==='report' || a==='finleave' || (a==='costs' && FIN_ON) || (a==='viewas' && !PRACTICE)
+  const gone = a => a==='recstop' || a==='bookdisplay' || a==='posheet' || a==='reorderevent' || (a==='reimbset' && FIN_ON) || a==='fintodo' || a==='specreport' || a==='report' || a==='finleave' || (a==='costs' && FIN_ON) || (a==='viewas' && !PRACTICE) || (a==='actas' && !ACT_MENU_ON)
     || (a==='fincarry' && PRACTICE) || (a==='addstock' && rilNoAdd()) || (a==='training' && !PRACTICE && !TRAIN_LINK_LIVE) || (a==='contacts' && !CT_FIX_ON) || (a==='subregions' && !SUBR_ON) || (a==='mytodoadd' && !MYTODO_ON) || (a==='notifset' && !NOTE_ON) || (a==='sigset' && !RCPT_ON) || (a==='bookorder' && !BOOK_ORDER_ON) || a==='curshow' || a==='promcur' || ((a==='sections' || a==='bookorder') && TITLES_ON) || !(MO_NAMES[a] || SN_ITEMS[a])
     /* b360 (Gita): Count at Close is inside Reconcile, one screen under Event Admin. */
     || a==='closecount' || (a==='reconcile' && !RECON_ON) || (a==='stockreport' && !STOCK_REP_ON) || (a==='lowstock' && !LOW_ON) || (a==='posheet' && !POSHEET_ON)
@@ -11602,6 +11630,8 @@ function renderSideNav(fams){
   if(ME && !byKey.whoami) byKey.whoami = `<button class="btn" data-act="whoami">👤 Profile</button>`;
   // View as (b238): Universal, in the practice space.
   if(PRACTICE && isUniv() && ME && !byKey.viewas) byKey.viewas = `<button class="btn" data-act="viewas">👁 View as</button>`;
+  // Act as Someone (b658): App Developers.
+  if(ACT_MENU_ON && isDev() && ME && !byKey.actas) byKey.actas = `<button class="btn" data-act="actas">🎭 Act as Someone</button>`;
   // Subtract Stock (b258; live since b275): wherever Add Stock is offered.
   if(byKey.addstock && !byKey.substock) byKey.substock = `<button class="btn" data-act="substock">− Subtract Stock</button>`;
   // Not Arrived Yet (b494, practice): beside Subtract Stock, wherever Add Stock is offered.
@@ -15078,6 +15108,17 @@ function recvBar(){
       <span class="rv-btns"><button class="btn btn-primary btn-xs" data-act="hoyes" data-id="${esc(h.id)}">Received</button><button class="btn btn-ghost btn-xs" data-act="hono" data-id="${esc(h.id)}">Not received</button></span></li>`).join('')}</ul></details>`;
   bar.querySelector('details').addEventListener('toggle', e=>{ RECV_OPEN = e.target.open; });
 }
+/* b660 (Gita, 28 Dec 2026, 2:04 PM IST: "When i have multiple cash in "my cash" that are handed over, you can total them instead of
+   having two separate numbers"): handovers waiting for the same person are one line with their total. Practice first. */
+const MC_SUM_ON = PRACTICE_NEW;
+function mcWaitLines(list){
+  if(!MC_SUM_ON) return list.map(h=>`${esc(moneyLine(h.amounts))} waiting for ${esc(handToName(h))} to confirm`);
+  const by = new Map();
+  list.forEach(h=>{ const k = handToName(h), g = by.get(k) || {n:0, a:{}}; g.n++;
+    Object.keys(h.amounts||{}).forEach(c=>{ g.a[c] = Math.round(((g.a[c]||0) + (Number(h.amounts[c])||0))*100)/100; }); by.set(k, g); });
+  return [...by].map(([k, g])=>{ const cs = Object.keys(g.a).filter(c=>Math.abs(g.a[c]) > 0.004).sort();
+    return `${esc(cs.map(c=>cashTrim(g.a[c], c)).join(' · ') || moneyLine(g.a))} waiting for ${esc(k)} to confirm${g.n > 1 ? ` <span class="mc-n">(${g.n} handovers)</span>` : ''}`; });
+}
 /* The window itself; only a Seller hands the cash over from it (a lead uses Track Cash). */
 function myCashTileHTML(){
   const rh = rcHandTo(CUR_LOC), cash = myCash(), leads = plainSeller() || rh ? myLeads() : [];
@@ -15085,7 +15126,7 @@ function myCashTileHTML(){
   const withMe = moneyLine(cash.withMe);
   return `<div class="tcard usd tc-mine"><div class="label">My cash</div>
       <div class="value my-cash">${withMe ? esc(Object.keys(cash.withMe).filter(c=>Math.abs(cash.withMe[c]) > 0.004).sort().map(c=>cashTrim(cash.withMe[c],c)).join(' · ') || withMe) : '—'}</div>
-      <div class="sub">${cash.waiting.length ? cash.waiting.map(h=>`${esc(moneyLine(h.amounts))} waiting for ${esc(handToName(h))} to confirm`).join('<br>') : 'cash you collected and still hold'}
+      <div class="sub">${cash.waiting.length ? mcWaitLines(cash.waiting).join('<br>') : 'cash you collected and still hold'}
         ${withMe && (plainSeller() || rh) ? `<br><button class="btn btn-sm btn-primary hand-btn" data-act="handover">Hand your cash to ${esc(to)}</button>` : ''}</div></div>`;
 }
 /* b635 (Gita, 27 Dec: "Team sales - should show different books as different counts (i.e. 50 adventures, 10 big books, etc.).
@@ -18076,6 +18117,34 @@ function reconOpen(loc){ return reconRows(loc).filter(r=>(r.kind==='book' || r.k
 /* b569 (Gita, 23 Dec 10:52 PM IST: "right now, no one needs to see the reconcile notes other than me. This may
    change."): the Notes box is for the app's owner only; the server sends the words to nobody else (reconForMe_). */
 const reconNotesMine = () => ME ? !!ME.owner : isAdmin();
+/* b659 (Gita, 28 Dec 2026, 2:01 PM IST, of Reconcile's Confirm page: "This page doesn't need notes. There should be notes on each
+   reconcile page instead. In addition this confirmation should show the cash reconciliation too."): a Notes box at the foot of
+   the Books page and of the Money page (still only hers), none on Confirm; Confirm lists the money as counted. Practice first.
+   Both notes stay in the place's one note row: plain text when only the books have one, else {"b":…,"m":…}. */
+const RC_PG_ON = PRACTICE_NEW;
+const RC_NOTE_DRAFT = {};
+function rcNotesOf(loc){
+  const t = String((reconRows(loc).find(r=>r.kind==='note')||{}).note||''); let o = null;
+  try{ if(t.charAt(0)==='{') o = JSON.parse(t); }catch(e){}
+  if(!o || typeof o!=='object') o = {b:t};
+  const d = RC_NOTE_DRAFT[loc] || {};
+  return {b: d.b!==undefined ? d.b : String(o.b||''), m: d.m!==undefined ? d.m : String(o.m||'')};
+}
+function rcNotesText(loc){ const n = rcNotesOf(loc), b = n.b.trim(), m = n.m.trim(); return m ? JSON.stringify({b, m}) : b; }
+const rcPgNotes = () => RC_PG_ON && reconNotesMine();
+function rcNoteBox(loc, k){
+  if(!rcPgNotes()) return '';
+  return `<div class="cash-sub rc-pgn-h">Notes</div><div class="field"><textarea class="rc-pgnote" rows="3" data-loc="${esc(loc)}" data-k="${k}" placeholder="Anything about ${k==='b' ? 'the books' : 'the money'} here. Only you see this.">${esc(rcNotesOf(loc)[k])}</textarea></div>`;
+}
+document.addEventListener('input', e=>{ const t = e.target; if(t && t.classList && t.classList.contains('rc-pgnote')) (RC_NOTE_DRAFT[t.dataset.loc] = RC_NOTE_DRAFT[t.dataset.loc] || {})[t.dataset.k] = t.value; });
+/* The money as typed on the Money page, for Confirm: each method, what the records say, what was counted, the difference. */
+function rcMoneySumHTML(){
+  const rows = [...document.querySelectorAll('#modal .rc-step[data-s="money"] .rc-pin')].filter(i=>i.value!=='');
+  if(!rows.length) return '';
+  return `<div class="fr-h"><span>Money</span></div>` + rows.map(i=>{ const cur = i.dataset.c, exp = Number(i.dataset.exp)||0, got = Number(i.value)||0, d = Math.round((got - exp)*100)/100;
+    const row = i.closest('.rc-row'), nm = row && row.querySelector('.rc-m') ? row.querySelector('.rc-m').textContent.replace(/📷/g, '').replace(/\s+/g, ' ').trim() : i.dataset.t;
+    return `<div class="fr-li"><b>${esc(nm)}</b>: records ${esc(reconMoney(exp, cur))} · counted <b>${esc(reconMoney(got, cur))}</b> · ${Math.abs(d) < 0.005 ? '✓ matches' : `<b>${esc((d>0?'+':'−') + reconMoney(Math.abs(d), cur))}</b> ${d>0?'over':'short'}`}</div>`; }).join('');
+}
 function reconFlagRow(loc){ const r = reconRows(loc).find(x=>x.kind==='note'); return r && r.answer==='flagged' ? r : null; }
 function reconPayRows(loc){ return reconRows(loc).filter(r=>r.kind==='pay'); }
 /* b587 (live Build Note #5, Gita 25 Dec: "The app is showing me reconciled before all the data has been entered…
@@ -18083,10 +18152,9 @@ function reconPayRows(loc){ return reconRows(loc).filter(r=>r.kind==='pay'); }
    counted and every way it was paid (each with money in the records) is counted, not as soon as one is. */
 function reconLeft(loc){
   const paid = new Set(reconPayRows(loc).map(r=>r.ptype+'|'+r.cur)), exp = reconExpected(loc);
-  const late = RSINCE_ON ? reconSplit(loc).late : {};   // b599: only money from after the count: it has its own line
   // b601: cash the handovers cover exactly (shown ✓ in Reconcile) counts as counted, for counts saved before b601 too.
   const handed = k => { const [t, c] = k.split('|'); return t==='Cash' && Math.abs((Number(reconHandFill(loc, {ptype:t, cur:c}))||0) - exp[k]) < 0.005; };
-  const methods = Object.keys(exp).filter(k=>Math.abs(exp[k]) >= 0.005 && !paid.has(k) && !late[k] && !(reconCountRow(loc) && handed(k))).map(k=>{ const [t, c] = k.split('|'); return t + ' (' + c + ')'; });
+  const methods = Object.keys(exp).filter(k=>Math.abs(exp[k]) >= 0.005 && !paid.has(k) && !(reconCountRow(loc) && handed(k))).map(k=>{ const [t, c] = k.split('|'); return t + ' (' + c + ')'; });
   const hasBooks = (STATE.inventory||[]).some(x=>x.location===loc && Number(x.qty) > 0) || Object.keys(exp).length > 0;
   return {books: !reconCountRow(loc) && hasBooks, methods};
 }
@@ -18251,142 +18319,25 @@ function reconMethods(loc, extra){
 function reconGapNow(r){
   if(r.kind==='book'){
     if(r.counted > r.expected) return r.counted - r.expected;
-    if(RSINCE_ON && r.dest===r.location) return Math.min(0, r.counted - reconGone(r) - invQty(r.location, r.bookId));   // b599
     // Counted and kept at the warehouse (b375): short by what the records hold over the count.
     if(r.dest===r.location) return Math.min(0, r.counted - invQty(r.location, r.bookId));
     return -invQty(r.location, r.bookId);
   }
-  const e = (RSINCE_ON ? reconSplit(r.location).before : reconExpected(r.location))[r.ptype+'|'+r.cur] || 0;
+  const e = reconExpected(r.location)[r.ptype+'|'+r.cur] || 0;
   return Math.round((r.counted - e)*100)/100;
 }
-/* ---- Sales after a reconcile (b599, practice first) ----
-   Gita, 26 Dec 2026, 10:07 AM IST: "We need to make sales done after reconcilkiation a seamless experience." and, of the
-   plan, "I like it, build it and put it in practice". What a count found stays put; what came after it has a line of its
-   own at the top of the event, and only that new money is counted, with one tap when it is all there. The books follow
-   by themselves. Sellers see none of it. The rows it reads are described in Code.gs (reconSince_). */
-const RSINCE_ON = PRACTICE_NEW;
 const reconT = ts => { const n = new Date(ts).getTime(); return isNaN(n) ? 0 : n; };
-const reconIds = r => String(r.answer||'').split(',').filter(Boolean);
-/* Was this sale made after time t, for a count made then? */
-function reconLater(loc){
-  const pre = new Set(), aft = {};
-  reconRows(loc).forEach(r=>{ if(r.kind==='before') reconIds(r).forEach(id=>pre.add(id)); if(r.kind==='after') reconIds(r).forEach(id=>{ aft[id] = Math.max(aft[id]||0, reconT(r.ts)); }); });
-  return (s, t) => !pre.has(s.saleId) && (reconT(s.ts) > t || (aft[s.saleId]||0) >= t);
+/* The money the records held at each method's latest count here, by method (for the Cash Tracker): a sale made after a
+   count is not in it. */
+function reconAtCount(loc){
+  const last = reconLatestPays(loc), rkp = rkParts(loc), out = {}, add = (k, a)=>{ out[k] = Math.round(((out[k]||0) + a)*100)/100; };
+  moneySales().forEach(s=>{ if(!s || s.location!==loc || pendingFlag(s)) return;
+    const m = {}; legs(s).forEach(l=>{ if(l.type && l.type!=='Gift'){ const k = l.type+'|'+String(l.cur||'').toUpperCase(); m[k] = Math.round(((m[k]||0) + l.amt)*100)/100; } });
+    Object.keys(m).forEach(k=>{ if(last[k] && reconT(s.ts) > reconT(last[k].ts)) return;
+      add(k, m[k] - (k.startsWith('Cash|') ? rkp(s, k.slice(5), m[k]) : 0)); }); });   // b620
+  (STATE.cash||[]).forEach(c=>{ if(c && c.toAcct===loc && c.kind==='ADJUST' && c.purpose==='RECON') add('Cash|'+c.cur, Number(c.amt)||0); });
+  return out;
 }
-/* The money the records hold here, by method: what each count covers, and what came in after it. */
-function reconSplit(loc){
-  const last = reconLatestPays(loc), T = Math.max(0, ...Object.values(last).map(r=>reconT(r.ts))), later = reconLater(loc);
-  const rkp = rkParts(loc), before = {}, late = {}, sales = [], paid = new Set(), add = (m, k, a)=>{ m[k] = Math.round(((m[k]||0) + a)*100)/100; };
-  const got = {}; reconRows(loc).forEach(r=>{ if(r.kind==='got') (got[r.answer] = got[r.answer] || []).push(r); });
-  moneySales().forEach(s=>{ if(!s || s.location!==loc) return;
-    if(T && later(s, T)) sales.push(s);
-    if(pendingFlag(s)) return;
-    const m = {}; legs(s).forEach(l=>{ if(l.type && l.type!=='Gift') add(m, l.type+'|'+String(l.cur||'').toUpperCase(), l.amt); });
-    Object.keys(m).forEach(k=>{ if(k.startsWith('Cash|')){ const n = rkp(s, k.slice(5), m[k]); if(n){ m[k] = Math.round((m[k]-n)*100)/100; if(!m[k]) delete m[k]; } } });   // b620
-    Object.keys(m).forEach(k=>{ const t = last[k] ? reconT(last[k].ts) : T;
-      if(T && later(s, t)){ add(late, k, m[k]); return; }
-      const g = T ? Math.min(m[k], (got[s.saleId]||[]).filter(x=>x.ptype+'|'+x.cur===k && reconT(x.ts) > t).reduce((n, x)=>n + x.counted, 0)) : 0;
-      if(g > 0){ add(late, k, g); paid.add(s.bundle || s.saleId); }
-      add(before, k, m[k] - g); }); });
-  (STATE.cash||[]).forEach(c=>{ if(c && c.toAcct===loc && c.kind==='ADJUST' && c.purpose==='RECON') add(before, 'Cash|'+c.cur, Number(c.amt)||0); });
-  // A method never counted, with money from before the count too, is still "Not counted yet" as a whole.
-  Object.keys(late).forEach(k=>{ if(!last[k] && Math.abs(before[k]||0) >= 0.005){ add(before, k, late[k]); delete late[k]; } else if(Math.abs(late[k]) < 0.005) delete late[k]; });
-  return {T, last, before, late, sales, paid: paid.size};
-}
-/* Copies that left this shelf after a count that came up short: they are not the missing ones. */
-function reconGone(r){
-  const g = r.gone || {sold:0, moved:0}; if(invOnly()) return g.sold + g.moved;   // the inventory team is sent no sales
-  const later = reconLater(r.location), t = reconT(r.ts);
-  return g.moved + (STATE.sales||[]).filter(s=>s && s.bookId===r.bookId && restoreLocOf(s)===r.location && later(s, t)).length;
-}
-const reconMoneyList = m => Object.keys(m).sort((a, b)=>(a.startsWith('Cash|')?0:1)-(b.startsWith('Cash|')?0:1) || a.localeCompare(b))
-  .map(k=>{ const [t, c] = k.split('|'); return reconMoney(m[k], c) + ' ' + (t==='Cash' ? 'cash' : t); });
-/* "3 sales, 20 € cash, 10 € GPay" since the money was counted here; '' when nothing came after. */
-function reconSinceText(S){
-  const seen = new Set(); let n = 0, d = 0;
-  S.sales.forEach(s=>{ const k = s.bundle || s.saleId; if(seen.has(k)) return; seen.add(k); if(s.type==='DONATION' && !s.bundle) d++; else n++; });
-  const p = [n ? n + (n===1 ? ' sale' : ' sales') : '', d ? d + (d===1 ? ' donation' : ' donations') : '', S.paid ? S.paid + (S.paid===1 ? ' payment collected' : ' payments collected') : ''].concat(reconMoneyList(S.late));
-  return p.filter(Boolean).join(', ');
-}
-/* Sales a count could still be explained by: those after it, whether or not they are ticked as made before it. */
-function reconSincePool(loc, S){
-  const pre = new Set([].concat(...reconRows(loc).filter(r=>r.kind==='before').map(reconIds)));
-  const short = reconRows(loc).filter(r=>r.kind==='book' && r.status!=='done' && r.counted < r.expected && r.dest===loc), ids = new Set(S.sales.map(s=>s.saleId)), by = {};
-  (STATE.sales||[]).forEach(s=>{ if(!s || !(s.location===loc || restoreLocOf(s)===loc)) return;
-    if(!(ids.has(s.saleId) || pre.has(s.saleId) || short.some(r=>r.bookId===s.bookId && restoreLocOf(s)===loc && reconT(s.ts) > reconT(r.ts)))) return;
-    const k = s.bundle || s.saleId; (by[k] = by[k] || []).push(s); });
-  return Object.values(by).map(g=>({ids:g.map(s=>s.saleId), g, on:g.every(s=>pre.has(s.saleId))})).sort((a, b)=>reconT(b.g[0].ts) - reconT(a.g[0].ts));
-}
-function reconSinceModal(loc){
-  const S = reconSplit(loc), keys = Object.keys(S.late), pool = reconSincePool(loc, S), cnt = reconCountRow(loc);
-  const later = reconLater(loc), gone = {};
-  if(cnt) (STATE.sales||[]).forEach(s=>{ if(s && s.bookId && restoreLocOf(s)===loc && later(s, reconT(cnt.ts))) gone[s.bookId] = (gone[s.bookId]||0) + 1; });
-  const real = b => invQty(loc, b) + reconRows(loc).filter(r=>r.kind==='book' && r.bookId===b && r.status!=='done').reduce((n, r)=>n + reconGapNow(r), 0);
-  const line = x => { const s = x.g[0], names = x.g.filter(v=>v.bookId).map(v=>(bookById(v.bookId)||{name:'a book'}).name);
-    const what = names.length ? names.slice(0, 2).join(', ') + (names.length > 2 ? ' and ' + (names.length - 2) + ' more' : '') : s.type==='DONATION' ? 'Donation' : 'Sale';
-    const m = {}; x.g.forEach(v=>{ if(!pendingFlag(v)) legs(v).forEach(l=>{ if(l.type!=='Gift') m[l.type+'|'+l.cur] = (m[l.type+'|'+l.cur]||0) + l.amt; }); });
-    return `<label class="nt-tick rs-sale"><input type="checkbox" data-rsb="${esc(x.ids.join(','))}" ${x.on?'checked':''}><span><b>${esc(what)}</b>
-      <span class="rc-nums">${esc([fmtWhen(s.ts), s.soldBy ? 'by ' + s.soldBy : '', reconMoneyList(m).join(', ') || (pendingFlag(s) ? 'not paid yet' : '')].filter(Boolean).join(' · '))}</span></span></label>`; };
-  openModal(`${mHead('New Since the Count')}
-    <div class="m-body" id="rsBody">
-      <div class="hint">${esc(locName(loc))}, money counted ${esc(fmtWhen(S.T))}. Only what came after that is here.</div>
-      ${keys.length ? `<div class="cash-sub">Money</div>
-        <div class="rc-row rs-row rc-head"><div>Method</div><div class="rc-n">Came in</div><div class="rc-n">You have</div></div>
-        ${keys.sort((a, b)=>(a.startsWith('Cash|')?0:1)-(b.startsWith('Cash|')?0:1) || a.localeCompare(b)).map(k=>{ const [t, c] = k.split('|');
-          return `<div class="rc-row rs-row"><div class="rc-m">${esc(t)} <span class="rc-cur">${esc(c)}</span></div><div class="rc-n">${esc(reconMoney(S.late[k], c))}</div>
-            <input class="cl-in" type="number" step="any" inputmode="decimal" data-rsk="${esc(k)}" placeholder="${esc(String(S.late[k]))}" aria-label="${esc(t + ' ' + c + ' you have')}"></div>`; }).join('')}
-        <div class="hint">All there? Leave the boxes empty and press the button. If not, type what you have of the new money.</div>` : '<div class="cl-ok">No new money to count.</div>'}
-      ${Object.keys(gone).length ? `<div class="cash-sub">Books</div>${Object.keys(gone).map(b=>`<div class="rc-gap"><b>${esc((bookById(b)||{name:b}).name)}</b> <span class="rc-nums">${gone[b]} sold since the count, ${Math.max(0, real(b))} should be here now</span></div>`).join('')}` : ''}
-      ${pool.length ? `<details class="rs-det"><summary>Was one of these made before the count?</summary>
-        <div class="hint">Tick a sale that was logged late. It then counts as part of what the count found, such as a missing book.</div>${pool.slice(0, 100).map(line).join('')}</details>` : ''}
-      <div class="err" id="modalErr"></div>
-    </div>
-    ${keys.length ? `<div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
-      <button class="btn btn-primary" id="rsGo">✓ Yes, all here</button></div>` : ''}`);   // nothing to save: the ✕ closes it
-  const ins = [...document.querySelectorAll('#modal [data-rsk]')], go = $('#rsGo');
-  ins.forEach(i=>i.addEventListener('input', ()=>{ go.textContent = ins.some(x=>x.value!=='') ? 'Save' : '✓ Yes, all here'; }));
-  if(go) go.addEventListener('click', ()=>{
-    const typed = {}; ins.forEach(i=>{ if(i.value!=='') typed[i.dataset.rsk] = Number(i.value); });
-    if(Object.values(typed).some(v=>!isFinite(v))){ $('#modalErr').textContent = 'Type a number.'; return; }
-    reconSinceSave(loc, typed); closeModal();
-  });
-  document.querySelectorAll('#modal [data-rsb]').forEach(c=>c.addEventListener('change', ()=>{
-    const ids = c.dataset.rsb.split(','), on = c.checked, keep = {}; ins.forEach(i=>{ if(i.value!=='') keep[i.dataset.rsk] = i.value; });
-    const top = $('#rsBody').scrollTop;
-    commit({action:'reconNote', location:loc, before:ids, on}, st=>{ st.recon = st.recon || []; let r = st.recon.find(x=>x.location===loc && x.kind==='before');
-      if(!r){ r = {id:'tmpRb'+Date.now(), ts:new Date().toISOString(), location:loc, kind:'before', status:'done', answer:'', counted:0, expected:0}; st.recon.push(r); }
-      const now = new Set(reconIds(r)); ids.forEach(id=>on ? now.add(id) : now.delete(id)); r.answer = [...now].join(',');
-    }, on ? 'Counted as made before' : 'Counted as made after', {keepOpen:true, onDone:()=>{}});
-    reconSinceModal(loc); const d = document.querySelector('#modal .rs-det'); if(d) d.open = true;
-    document.querySelectorAll('#modal [data-rsk]').forEach(i=>{ if(keep[i.dataset.rsk]!==undefined){ i.value = keep[i.dataset.rsk]; i.dispatchEvent(new Event('input')); } });
-    $('#rsBody').scrollTop = top;
-  }));
-}
-/* The sales this page knew of when it saved a count: any other made meanwhile stays "since the count" (Code.gs). */
-function reconKnown(loc){
-  const T = reconSplit(loc).T, since = T || reconT(STATE.serverTime);
-  return since ? {since:new Date(since).toISOString(), known:moneySales().filter(s=>s && s.location===loc && reconT(s.ts) > since).map(s=>s.saleId)} : {};
-}
-/* Counted up to now: the earlier count plus the new money. A method already settled carries no old difference along. */
-function reconSinceSave(loc, typed){
-  const S = reconSplit(loc), when = new Date().toISOString(), by = myName() || meLabel(), r2 = n => Math.round(n*100)/100;
-  const items = Object.keys(S.late).map(k=>{ const [ptype, cur] = k.split('|'), r = S.last[k], was = S.before[k]||0;
-    return {id:reconNewId(), ptype, cur, expected:r2(was + S.late[k]), counted:r2((r && r.status!=='done' ? r.counted : was) + (typed[k]!==undefined ? typed[k] : S.late[k])), files:(r && r.files) || ''}; });
-  if(!items.length) return;
-  commit(Object.assign({action:'reconPay', location:loc, items, part:true}, reconKnown(loc)), st=>{
-    const mine = new Set(items.map(i=>i.ptype+'|'+i.cur));
-    st.recon = (st.recon||[]).filter(r=>!(r.location===loc && r.kind==='pay' && r.status!=='done' && mine.has(r.ptype+'|'+r.cur)));
-    items.forEach(it=>{ const same = Math.abs(it.counted - it.expected) < 0.005;
-      st.recon.push({id:it.id, ts:when, location:loc, kind:'pay', ptype:it.ptype, cur:it.cur, expected:it.expected, counted:it.counted, status:same ? 'done' : 'open', answer:same ? 'Matched' : '', by, files:it.files}); });
-  }, 'Counted up to now', {keepOpen:true, onDone:()=>{}});
-}
-/* The line at the top of the place (and, at a region, one for each place in it). */
-function reconSinceBar(locs, clean){
-  const seen = locs.map(l=>({l, S:reconSplit(l)})).filter(x=>x.S.T).map(x=>Object.assign(x, {txt:reconSinceText(x.S)})).filter(x=>x.txt);
-  return seen.map(({l, S, txt})=>`<div class="rb-since"><span>${locs.length > 1 ? esc(locName(l)) + ': ' : ''}<b>${clean ? 'Reconciled' : 'Money counted'} ${esc(fmtWhen(S.T))}.</b> Since then: ${esc(txt)}.</span>
-    <button type="button" class="btn btn-sm ${Object.keys(S.late).length ? 'btn-primary' : 'btn-ghost'}" data-act="recsince" data-loc="${esc(l)}">${Object.keys(S.late).length ? 'Count the new money' : 'View'}</button></div>`).join('');
-}
-
 
 /* ---- UPI statement screenshots (b359, Gita: "auto-totaled by the app, and
    used for the reconciliation process") ----
@@ -18496,7 +18447,7 @@ function rcGroupOpen(open, locs){
     let groups = Object.values(sets).filter(g=>g.length > 1);
     if(!groups.length){ const keys = rcGroupKeys(loc), g = Object.values(last).filter(r=>keys.includes(r.ptype + '|' + r.cur));
       if(g.length > 1 && new Set(g.map(r=>r.cur)).size===1) groups = [g]; }
-    const e = groups.length ? (RSINCE_ON ? reconSplit(loc).before : reconExpected(loc)) : null;
+    const e = groups.length ? reconExpected(loc) : null;
     groups.forEach(rows=>{
       const gap = Math.round(rows.reduce((t,r)=>t + (Number(r.counted)||0) - (e[r.ptype + '|' + r.cur]||0), 0)*100)/100;
       out = out.filter(r=>!(r.kind==='pay' && r.location===loc && rows.includes(r)));
@@ -18691,7 +18642,7 @@ function reconSnap(loc){
     else if(i.value!=='' && i.value===i.dataset.fill) fill[i.dataset.t+'|'+i.dataset.c] = i.value; });   // b601: left as the handovers filled it
   const fl = $('#rcFlag');
   RD = {loc, step: Number(m.querySelector('.rc-steps').dataset.step)||0, bk, pay, fill,
-    ccNote: ($('#ccNote')||{}).value || '', note: ($('#rcNote')||{}).value, flag: fl ? fl.dataset.on==='1' : !!reconFlagRow(loc)};   // b566: with no Flag button, the flag stays as it is
+    ccNote: ($('#ccNote')||{}).value || '', note: rcPgNotes() ? rcNotesText(loc) : ($('#rcNote')||{}).value, flag: fl ? fl.dataset.on==='1' : !!reconFlagRow(loc)};   // b566: with no Flag button, the flag stays as it is
   return RD;
 }
 function reconRestore(loc){
@@ -18725,6 +18676,7 @@ function reconGoStep(n){
   steps.forEach((el, i)=>{ el.hidden = i!==n; });
   if(steps[n]) steps[n].querySelectorAll('.rc-row .cl-diff').forEach(rcDiffFit);   // b631: fitted once it can be measured
   if(steps[n]) steps[n].querySelectorAll('.rc-row:not(.rc-head) > .rc-n').forEach(rcNumFit);   // b636
+  const ms = steps[n] && steps[n].querySelector('#rcMoneySum'); if(ms){ ms.innerHTML = rcMoneySumHTML(); ms.hidden = !ms.innerHTML; }   // b659
   document.querySelectorAll('#modal .rc-dot').forEach((d, i)=>{ d.classList.toggle('on', i===n); d.classList.toggle('done', i<n); });
   const b = $('#rcBack'), nx = $('#rcNext');
   if(b) b.hidden = n===0 && !box.dataset.rcf;   // b605: Reconcile's Money goes back to its transfer
@@ -18777,10 +18729,9 @@ function reconSaveAll(loc, counts, keep){
         return G.members.map((m, i)=>({id:reconNewId(), ptype:m.ptype, cur:c, expected:m.expected, counted:Math.round((m.expected + (i===0 ? gap : 0))*100)/100, files})); }
       if(pk.includes(RC_GK+'|'+c) && rcGroupKeys(loc).includes(k)) return [];   // counted in its joined line
       return [{id:reconNewId(), ptype:t, cur:c, expected:Number(exp[k])||0, counted:Number(pay[k]), files}]; }));
-    const part = RSINCE_ON ? new Set(items.map(i=>i.ptype+'|'+i.cur)) : null;   // b599: a method left empty keeps its count
-    commit(Object.assign({action:'reconPay', location:loc, items}, part ? Object.assign({part:true}, reconKnown(loc)) : {}), st=>{
+    commit({action:'reconPay', location:loc, items}, st=>{
       if(st.rcDrafts) st.rcDrafts = st.rcDrafts.filter(x=>x.location!==loc);   // b627
-      st.recon = (st.recon||[]).filter(r=>!(r.location===loc && r.kind==='pay' && r.status!=='done' && (!part || part.has(r.ptype+'|'+r.cur))));
+      st.recon = (st.recon||[]).filter(r=>!(r.location===loc && r.kind==='pay' && r.status!=='done'));
       items.forEach(it=>{ const same = Math.abs(it.counted-it.expected)<0.005;
         st.recon.push({id:it.id, ts:when, location:loc, kind:'pay', ptype:it.ptype, cur:it.cur, expected:it.expected, counted:it.counted,
           status: same?'done':'open', answer: same?'Matched':'', by, files: it.files}); });
@@ -18800,7 +18751,7 @@ function reconSaveAll(loc, counts, keep){
       r.answer = on ? 'flagged' : ''; r.answeredBy = on ? by : ''; r.answeredAt = on ? when : '';
     }, null, {keepOpen:true, onDone:()=>{}}); }
   Object.keys(RECON_SHOTS).forEach(k=>{ if(k.indexOf(loc + '|')===0) delete RECON_SHOTS[k]; });
-  delete RECON_EXTRA[loc];
+  delete RECON_EXTRA[loc]; delete RC_NOTE_DRAFT[loc];   // b659
   if(!(counts && Object.keys(counts).length) && !pk.length && !RCHOLD && rcDraftOf(loc))   // b627: the server clears a saved one with the count or the money
     commit({action:'rcDraft', location:loc, clear:true}, st=>{ st.rcDrafts = (st.rcDrafts||[]).filter(x=>x.location!==loc); }, null, {keepOpen:true});
 }
@@ -19140,48 +19091,6 @@ async function reconEditGo(loc){
   if(rcFlowFits(loc) || (RC_ALL_ON && rcCountFits(loc))) transferStockModal({rc:loc, rcMoney:reconSeesMoney(), rcFill:fill});
   else reconModal(loc, 'edit');
 }
-/* b616 (Gita, 27 Dec 7:33 AM IST, a miscount found the next morning; 7:47 AM: "a blend, auto-fill what was counted, allow
-   for there to be changes"): practice. 🔁 Recount opens with what was counted filled in; change only what was wrong. The
-   server applies only the difference (the gap, and the books where they went), so sales never stop. */
-const RC_RECOUNT_ON = PRACTICE_NEW;
-function rcRecountMay(loc){
-  return RC_RECOUNT_ON && !!STATE && loc===CUR_LOC && !!reconCountRow(loc) && rcDoes(loc, 'books') && (mayCloseCount() || reconIsOwner(loc) || !!STATE.inventoryOnly);
-}
-function rcRecountFrom(loc){   // what the count said for each title (and any recount since)
-  const c = reconCountRow(loc); if(!c) return {};
-  const t0 = new Date(c.ts).getTime() - 5000, out = {}, sent = {};
-  (STATE.stockMoves||[]).forEach(m=>{ if(m.kind!=='TRANSFER' || new Date(m.ts).getTime() < t0) return;
-    if(m.fromLoc===loc) sent[m.bookId] = (sent[m.bookId]||0) + Number(m.qty||0);
-    else if(m.toLoc===loc && m.note==='Recount') sent[m.bookId] = (sent[m.bookId]||0) - Number(m.qty||0); });
-  Object.keys(sent).forEach(b=>{ out[b] = Math.max(0, sent[b]); });
-  reconRows(loc).filter(r=>r.kind==='book' && new Date(r.ts).getTime() >= t0).forEach(r=>{ out[r.bookId] = Number(r.counted)||0; });
-  if(!Object.keys(sent).length) (STATE.inventory||[]).forEach(x=>{ if(x.location===loc && Number(x.qty) > 0 && out[x.bookId]===undefined) out[x.bookId] = Number(x.qty); });   // kept here
-  return out;
-}
-function rcRecountModal(loc){
-  const from = rcRecountFrom(loc), ids = Object.keys(from);
-  if(!ids.length){ toast('Nothing was counted here to recount.'); return; }
-  const titles = byKindLang(ids.map(id=>bookById(id) || {id, name:id}));
-  openModal(`${mHead('Recount ' + esc(locName(loc)))}
-    <div class="m-body">
-      <div class="hint">What was counted is filled in. Change only what was wrong. Just the difference is put right, wherever the books are now, and sales go on as normal.</div>
-      <div class="rc-row rc-head"><div>Title</div><div class="rc-n">Counted</div><div class="rc-n">Recount</div><div class="rc-n">Diff</div></div>
-      ${langRuns(titles, b=>`<div class="rc-row"><div class="cl-name ${catOfBook(b)}">${esc(b.name)}</div><div class="rc-n">${from[b.id]}</div>
-        <input class="cl-in rc-in rcr-in" type="number" min="0" inputmode="numeric" data-book="${esc(b.id)}" data-was="${from[b.id]}" value="${from[b.id]}">
-        <div class="cl-diff" data-rcrd="${esc(b.id)}"></div></div>`)}
-      <div class="err" id="modalErr"></div>
-    </div>
-    <div class="m-foot"><button class="btn btn-ghost" onclick="reconModal('${esc(loc)}')">‹ Back</button><button class="btn btn-primary" id="rcrGo">Save recount</button></div>`, true);
-  const diff = () => document.querySelectorAll('#modal .rcr-in').forEach(i=>{ const d = (Number(i.value)||0) - Number(i.dataset.was), el = document.querySelector('#modal [data-rcrd="' + i.dataset.book + '"]');
-    if(el){ el.textContent = d ? (d > 0 ? '+' : '−') + Math.abs(d) : ''; el.className = 'cl-diff' + (d ? ' bad' : ''); } });
-  document.querySelectorAll('#modal .rcr-in').forEach(i=>i.addEventListener('input', diff));
-  $('#rcrGo').addEventListener('click', async ()=>{
-    const counts = {}, was = {};
-    document.querySelectorAll('#modal .rcr-in').forEach(i=>{ const v = Math.max(0, Math.round(Number(i.value)||0)); if(v!==Number(i.dataset.was)){ counts[i.dataset.book] = v; was[i.dataset.book] = Number(i.dataset.was); } });
-    if(!Object.keys(counts).length){ $('#modalErr').textContent = 'Nothing was changed.'; return; }
-    await commitSync({action:'reconRecount', location:loc, counts, from:was}, 'Recount saved: ' + Object.keys(counts).map(b=>((bookById(b)||{}).name || b) + ' ' + was[b] + ' → ' + counts[b]).join(', '));
-  });
-}
 const RC_RECOUNT_MSG = 'If your counts do not match the app, take this as a possibility that your counts are wrong. COUNT AGAIN. Be 108% sure your counts are right when you click “Next.”';
 let RCX = null;           // the Reconcile transfer set aside while its Money and Confirm pages show: {loc, sum, back, go}
 /* Books this person can count here, counted before or not. */
@@ -19395,7 +19304,7 @@ function rcDraftHint(loc){
   return `<div class="hint rc-saved">Saved ${esc(fmtWhen(d.at))}. Nothing has been submitted yet. <button type="button" class="btn btn-ghost btn-xs" data-rcover="${esc(loc)}">Start over</button></div>
     ${n ? `<div class="warn">${n} sale${n===1 ? ' was' : 's were'} made here since you saved. Check your counts again.</div>` : ''}`;
 }
-function rcDraftReset(loc){ RD = null; RCX = null; delete RECON_EXTRA[loc]; Object.keys(RECON_SHOTS).forEach(k=>{ if(k.indexOf(loc + '|')===0) delete RECON_SHOTS[k]; }); }
+function rcDraftReset(loc){ RD = null; RCX = null; delete RECON_EXTRA[loc]; delete RC_NOTE_DRAFT[loc]; Object.keys(RECON_SHOTS).forEach(k=>{ if(k.indexOf(loc + '|')===0) delete RECON_SHOTS[k]; }); }
 function rcDraftSave(loc, page, xf){
   const err = m=>{ $('#modalErr').textContent = m; }, shots = {};
   for(const k of Object.keys(RECON_SHOTS)){ if(k.indexOf(loc + '|')!==0) continue;
@@ -19443,7 +19352,7 @@ function reconModal(loc, mode){
   const here = locName(loc), rows = reconRows(loc);
   const pays = rows.filter(r=>r.kind==='pay'), books = rows.filter(r=>r.kind==='book');
   const counted = pays.length > 0;
-  const methods = rcPartMethods(loc, reconMethods(loc, RECON_EXTRA[loc])), split = RSINCE_ON ? reconSplit(loc) : null;   // b599; b615: their part only
+  const methods = rcPartMethods(loc, reconMethods(loc, RECON_EXTRA[loc]));   // b615: their part only
   // b360 (Gita): the inventory team sees the books only; the sales team, the books and the money.
   /* b472 (Gita, 19 Dec 03:48 IST): the person in charge of reconciling sees what inventory entered for the books,
      read only, and enters the payment totals. Leads above them and the inventory team still count. */
@@ -19478,7 +19387,7 @@ function reconModal(loc, mode){
   const seesBooks = reconSeesBooks(loc) && (!rcf || seen) && rcDoes(loc, 'books');
   const lone = rcf && RCX.empty && !seesMoney;   // b641: only the books to see: one page, Done
   const one = seesMoney && !seesBooks && (!rcf || RCX.empty) && rcOnePage(loc);   // b629: one page, put in and submit
-  const stepNames = one ? ['Money'] : lone ? ['Books'] : seen ? ['Books', 'Money', 'Confirm'] : rcf ? ['Money', 'Confirm'] : (seesBooks ? ['Books'] : []).concat(seesMoney ? ['Money'] : [], [reconNotesMine() ? 'Notes and finish' : 'Finish']);
+  const stepNames = one ? ['Money'] : lone ? ['Books'] : seen ? ['Books', 'Money', 'Confirm'] : rcf ? ['Money', 'Confirm'] : (seesBooks ? ['Books'] : []).concat(seesMoney ? ['Money'] : [], [reconNotesMine() && !RC_PG_ON ? 'Notes and finish' : 'Finish']);
   openModal(`
     ${mHead('Reconcile ' + here)}
     <div class="m-body">
@@ -19486,35 +19395,34 @@ function reconModal(loc, mode){
       <div class="rc-dots"${one || lone ? ' hidden style="display:none"' : ''}>${stepNames.map((l,i)=>`<span class="rc-dot${i===0?' on':''}">${i+(rcf && !RCX.empty ? (RCX.pages || 2) + 1 : 1)}. ${l}</span>`).join('')}</div>
       ${PAGE_OF_ON ? '<div class="pg-of" id="rcPgOf"></div>' : ''}
       <div class="rc-steps" data-step="0"${rcf && !RCX.empty ? ` data-rcf="${RCX.pages || 2}"` : ''}${rcf && RCX.empty ? ' data-rce="1"' : ''}><div class="rc-step" data-s="books"${seesBooks ? '' : ' hidden data-off="1"'}>
-      ${seen ? rcSeenHTML(loc, books, gapRow, (rcEditMay(loc) && !ownerOnly && reconCountRow(loc) ? '<button type="button" class="btn btn-sm btn-ghost" id="rcEdit">✏️ Edit reconciliation</button>' : '')
-          + (rcRecountMay(loc) ? ' <button type="button" class="btn btn-sm btn-ghost" id="rcRecount">🔁 Recount</button>' : ''))
+      ${seen ? rcSeenHTML(loc, books, gapRow, (rcEditMay(loc) && !ownerOnly && reconCountRow(loc) ? '<button type="button" class="btn btn-sm btn-ghost" id="rcEdit">✏️ Edit reconciliation</button>' : ''))
       : `<div class="cash-sub">Books</div>
-      ${(()=>{ const c = reconCountRow(loc); return c ? `<div class="hint">Books counted${isWarehouseLoc(loc)?'':' at close'}${c.by?' by '+esc(c.by):''}${c.dest===loc ? ', kept here' : ' and sent to '+esc(locName(c.dest))}.</div>${(rcEditMay(loc) && !ownerOnly) || rcRecountMay(loc) ? `<div class="cc-acts">${rcEditMay(loc) && !ownerOnly ? `<button type="button" class="btn btn-sm btn-ghost" id="rcEdit">✏️ Edit reconciliation</button>` : ''}${rcRecountMay(loc) ? ` <button type="button" class="btn btn-sm btn-ghost" id="rcRecount">🔁 Recount</button>` : ''}</div>` : ''}` : ''; })()}
+      ${(()=>{ const c = reconCountRow(loc); return c ? `<div class="hint">Books counted${isWarehouseLoc(loc)?'':' at close'}${c.by?' by '+esc(c.by):''}${c.dest===loc ? ', kept here' : ' and sent to '+esc(locName(c.dest))}.</div>${rcEditMay(loc) && !ownerOnly ? `<div class="cc-acts"><button type="button" class="btn btn-sm btn-ghost" id="rcEdit">✏️ Edit reconciliation</button></div>` : ''}` : ''; })()}
       ${canCount ? ccFormHTML(loc) : ''}
       ${ownerOnly ? '<div class="hint rc-ro">What the inventory team entered. You can see it here; the books are theirs to count.</div>' : ''}
       ${reconSentHTML(loc)}
       ${books.length ? `<div class="rc-sub">To reconcile</div>${books.map(gapRow).join('')}`
         : reconCountRow(loc) ? '<div class="cl-ok">Every title matched.</div>' : (canCount && ccFormHTML(loc)) ? '' : '<div class="cash-empty">The books have not been counted yet.</div>'}`}
-      </div>
+      ${rcf ? '' : rcNoteBox(loc, 'b')}</div>
       ${seesMoney ? `<div class="rc-step" data-s="money" hidden><div class="cash-sub">${regionWide ? 'Warehouse money' : 'Money'}</div>
       <div class="hint">${!rcDoes(loc, 'digital') ? 'Count the cash in the box (leave out any change float).' : !rcDoes(loc, 'cash') ? 'Check each statement: GPay and every other method.' : 'Count the cash in the box (leave out any change float) and check each statement: GPay and every other method.'}</div>
       ${rcDoes(loc, 'cash') ? reconHandHTML(loc) : ''}
       <div class="rc-row rc-head"><div>Method</div><div class="rc-n">Records</div><div class="rc-n">Counted</div><div class="rc-n">Diff</div></div>
       <div id="rcPay">${(()=>{ const G = rcGroupHere(loc, methods); if(!G) return '';
         const lastPay = reconLatestPays(loc), prevs = G.members.map(m=>lastPay[m.ptype+'|'+m.cur]);   // b600: the latest count of each
-        const prevSum = RSINCE_ON && G.members.some(m=>split.late[m.ptype+'|'+m.cur]) ? '' : prevs.every(Boolean) ? Math.round(prevs.reduce((t,r)=>t+Number(r.counted||0), 0)*100)/100 : '';
+        const prevSum = prevs.every(Boolean) ? Math.round(prevs.reduce((t,r)=>t+Number(r.counted||0), 0)*100)/100 : '';
         return `<div class="rc-row rc-grp"><div class="rc-m">🔗 ${esc(G.name)} <span class="rc-cur">${esc(G.cur)}</span>
             <label class="upi-btn" title="Add statement screenshots that cover all of them">📷<input type="file" accept="image/*" multiple hidden data-upifile="${esc(RC_GK+'|'+G.cur)}"></label></div>
           <div class="rc-n">${esc(reconMoney(G.expected, G.cur))}</div>
           <input class="cl-in rc-pin" type="number" step="any" inputmode="decimal" data-t="${esc(RC_GK)}" data-c="${esc(G.cur)}" data-exp="${G.expected}" value="${prevSum}">
           <div class="cl-diff" data-pd="${esc(RC_GK+'|'+G.cur)}"></div></div>
-          <div class="rc-hsub">Reconciled together, with one statement. <button type="button" class="btn btn-ghost btn-xs" data-rcgrpoff="1">Separate them</button></div>${upiBoxHTML(loc, RC_GK, G.cur)}`; })()}${methods.filter(m=>{ const G = rcGroupHere(loc, methods); return !(G && G.members.includes(m)); }).map(m=>{ const mk = m.ptype+'|'+m.cur, newer = split && split.late[mk], prev = split ? split.last[mk] : pays.find(r=>r.ptype===m.ptype && r.cur===m.cur);
+          <div class="rc-hsub">Reconciled together, with one statement. <button type="button" class="btn btn-ghost btn-xs" data-rcgrpoff="1">Separate them</button></div>${upiBoxHTML(loc, RC_GK, G.cur)}`; })()}${methods.filter(m=>{ const G = rcGroupHere(loc, methods); return !(G && G.members.includes(m)); }).map(m=>{ const prev = pays.find(r=>r.ptype===m.ptype && r.cur===m.cur);
         const shots = m.ptype!=='Cash';
         return `<div class="rc-row"><div class="rc-m">${esc(m.ptype)} <span class="rc-cur">${esc(m.cur)}</span>
             ${shots ? `<label class="upi-btn" title="Add statement screenshots">📷<input type="file" accept="image/*" multiple hidden data-upifile="${esc(m.ptype+'|'+m.cur)}"></label>` : ''}</div>
           <div class="rc-n">${esc(reconMoney(m.expected, m.cur))}</div>
-          <input class="cl-in rc-pin" type="number" step="any" inputmode="decimal" data-t="${esc(m.ptype)}" data-c="${esc(m.cur)}" data-exp="${m.expected}" value="${newer ? '' : prev ? prev.counted : reconHandFill(loc, m)}"${!newer && reconHandFill(loc, m)!=='' ? ` data-fill="${reconHandFill(loc, m)}"` : ''}>
-          <div class="cl-diff" data-pd="${esc(m.ptype+'|'+m.cur)}"></div></div>${newer ? `<div class="rc-hsub">${prev ? 'Counted ' + esc(reconMoney(prev.counted, m.cur)) + ' on ' + esc(fmtWhen(prev.ts)) + '. ' : ''}${esc(reconMoney(newer, m.cur))} came in since. Type everything you have now, or leave it empty.</div>` : ''}${reconHandFill(loc, m)!=='' ? `<div class="rc-hsub">Cash handed over here: ${esc(reconMoney(reconHandFill(loc, m), m.cur))}</div>` : ''}${
+          <input class="cl-in rc-pin" type="number" step="any" inputmode="decimal" data-t="${esc(m.ptype)}" data-c="${esc(m.cur)}" data-exp="${m.expected}" value="${prev ? prev.counted : reconHandFill(loc, m)}"${reconHandFill(loc, m)!=='' ? ` data-fill="${reconHandFill(loc, m)}"` : ''}>
+          <div class="cl-diff" data-pd="${esc(m.ptype+'|'+m.cur)}"></div></div>${reconHandFill(loc, m)!=='' ? `<div class="rc-hsub">Cash handed over here: ${esc(reconMoney(reconHandFill(loc, m), m.cur))}</div>` : ''}${
           prev && prev.status==='done' && prev.files ? `<div class="rc-files">${String(prev.files).split(/\s+/).filter(Boolean).map(id=>{ nfMeta(id);
             return fileDelChip(id, `data-rcfdel="${esc(prev.id)}" data-file="${esc(id)}"`); }).join('')}</div>` : ''}${shots ? upiBoxHTML(loc, m.ptype, m.cur) : ''}`; }).join('')}</div>
       ${methods.some(m=>m.ptype!=='Cash') ? '<div class="hint">📷 beside a method: add screenshots of its statement (GPay, PhonePe, Paytm…) and the app adds up the amounts for you.</div>' : ''}
@@ -19526,9 +19434,9 @@ function reconModal(loc, mode){
         <select id="rcAddC">${curCurrencies().map(c=>`<option>${esc(c)}</option>`).join('')}</select>
         <button class="btn btn-sm btn-ghost" id="rcAdd">＋ Add a method</button></div>
       ${counted ? (()=>{ const g = rcGroupOpen(pays.filter(r=>r.status!=='done' || r.answer!=='Matched'), [loc]);   // b651
-        return g.length ? `<div class="rc-sub">To reconcile</div>${g.map(gapRow).join('')}` : '<div class="cl-ok">The money matches.</div>'; })() : ''}</div>` : ''}
+        return g.length ? `<div class="rc-sub">To reconcile</div>${g.map(gapRow).join('')}` : '<div class="cl-ok">The money matches.</div>'; })() : ''}${rcNoteBox(loc, 'm')}</div>` : ''}
       <div class="rc-step" data-s="finish" hidden>
-      ${reconNotesMine() ? `<div class="cash-sub">Notes</div>
+      ${reconNotesMine() && !RC_PG_ON ? `<div class="cash-sub">Notes</div>
       <div class="field"><textarea id="rcNote" rows="3" placeholder="Anything about this count. Only you see this.">${esc((reconRows(loc).find(r=>r.kind==='note')||{}).note||'')}</textarea></div>` : ''}
       ${(()=>{ const f = reconFlagRow(loc);
         // b566 (Gita, 23 Dec 3:45 PM IST: "Inventory manager - shouldn't have the flag option. in reconciliation"): they see a flag, never set or remove one.
@@ -19547,12 +19455,13 @@ function reconModal(loc, mode){
         return `<div class="sx-h">Check and Confirm</div>
           <div class="fr-sec"><div class="fr-h"><span>Books</span></div>${li([`<b>${esc(S.route)}</b>`].concat(S.books.map(([n, q])=>`${esc(n)} <b>× ${q}</b>`),
             [`Total Book Count: <b>${S.books.reduce((t, x)=>t + (Number(x[1])||0), 0)}</b>`]))}</div>
+          ${RC_PG_ON ? '<div class="fr-sec" id="rcMoneySum"></div>' : ''}
           ${S.send.length ? `<div class="fr-sec"><div class="fr-h"><span>Sending and Receiving</span></div>${li(S.send.map(esc))}</div>` : ''}
           ${S.stay ? '' : `<div class="fr-sec"><div class="fr-h"><span>Shipping Costs</span></div>${li([esc(S.ship)])}</div>`}
           <div class="cc-acts rc-finish"><button class="btn btn-sm btn-primary" id="rcSave">Submit</button></div>
           <div class="hint">Nothing is saved until you press Submit: ${S.stay ? 'the count and the money' : 'the count, the money and the books going'}, together.</div>`; })()
       : (()=>{ const wh = isWarehouseLoc(loc), cc = canCount && !!ccFormHTML(loc);
-        return `<div class="cc-acts rc-finish">${cc && !wh ? `<button class="btn btn-sm btn-primary" id="ccGo">➡ Transfer to Next Event</button>
+        return `${RC_PG_ON ? '<div class="fr-sec" id="rcMoneySum"></div>' : ''}<div class="cc-acts rc-finish">${cc && !wh ? `<button class="btn btn-sm btn-primary" id="ccGo">➡ Transfer to Next Event</button>
           <button class="btn btn-sm btn-gold" id="ccRet">🚚 Return to Warehouse</button>` : ''}
           <button class="btn btn-sm ${cc && !wh ? 'btn-ghost' : 'btn-primary'}" id="rcSave">${cc && !wh ? 'Save without moving books' : 'Save'}</button></div>
           <div class="hint">${cc && !wh ? 'Transfer to Next Event and Return to Warehouse open Transfer Stock with the counted books filled in. Nothing is saved until the transfer goes; Back there returns here.' : 'Nothing is saved until you press Save. Cancel keeps nothing.'}</div>`; })()}
@@ -19574,12 +19483,11 @@ function reconModal(loc, mode){
   reconHandWire(loc);
   reconFinishWire(loc);
   if($('#rcEdit')) $('#rcEdit').addEventListener('click', ()=>reconEditGo(loc));
-  if($('#rcRecount')) $('#rcRecount').addEventListener('click', ()=>rcRecountModal(loc));   // b616
   if($('#rcAgain')) $('#rcAgain').addEventListener('click', ()=>{ reconSnap(loc); RCX = null; transferStockModal({rc:loc, rcMoney:rcDoesMoney(loc)}); });   // b641: the money typed so far is kept
   if(mode==='edit' && RC_EDIT_FILL[loc]){ const F = RC_EDIT_FILL[loc]; delete RC_EDIT_FILL[loc];   // b605: the count taken back, typed in again
     document.querySelectorAll('#modal .rc-in').forEach(i=>{ if(F[i.dataset.book]!==undefined){ i.value = F[i.dataset.book]; i.dispatchEvent(new Event('input', {bubbles:true})); } }); }
   if($('#rcSaveExit')) $('#rcSaveExit').addEventListener('click', ()=>{ reconSnap(loc); rcDraftSave(loc, 'money', RCX && RCX.xf); });   // b627
-  $('#rcCancel').addEventListener('click', ()=>{ RD = null; RCX = null; delete RECON_EXTRA[loc];
+  $('#rcCancel').addEventListener('click', ()=>{ RD = null; RCX = null; delete RECON_EXTRA[loc]; delete RC_NOTE_DRAFT[loc];
     Object.keys(RECON_SHOTS).forEach(k=>{ if(k.indexOf(loc + '|')===0) delete RECON_SHOTS[k]; }); closeModal(); });
   $('#rcBack').addEventListener('click', ()=>{ const n = Number(document.querySelector('#modal .rc-steps').dataset.step);
     if(rcf && !RCX.empty && n===0){ reconSnap(loc); const x = RCX; RCX = null; x.back(); return; }   // b605: back to the couriers page
@@ -19865,18 +19773,17 @@ function reconBar(){
   // b587: what has not been counted yet, at each place here (books; each way it was paid).
   const left = [].concat(...locs.filter(l=>reconCountRow(l) || reconPayRows(l).length).map(l=>{ const L = reconLeft(l), at = locs.length > 1 ? locName(l) + ': ' : '';
     return (L.books ? [at + 'books'] : []).concat(seesMoney && reconPayRows(l).length ? L.methods.map(m=>at + m) : []); }));
-  // b599: what came after the count, on its own line.
   /* b652 (Gita, 28 Dec 2026, 1:40 PM IST: "When things are reconciled, just give us the green banner that says everything is
      good."): once every count matches or is explained and nothing is waiting for review, a flag or a saved, unfinished
      Reconcile no longer keeps the bar orange: it is the green "Reconciled." alone. Practice first. */
   const allGood = RC_GREEN_ON && !nIss && !left.length && !holds.length && (counted || !seesMoney) && locs.some(l=>reconCountRow(l) || reconPayRows(l).length);
   if(allGood){ flag = null; saved = null; }
-  const clean = !nIss && !left.length && !flag, since = RSINCE_ON && seesMoney ? reconSinceBar(locs, clean) : '';
+  const clean = !nIss && !left.length && !flag;
   const todo = nIss || (!counted && seesMoney) || flag || left.length || holds.length || saved;
   /* b621 (Gita, live Build Note 27 Dec: "This reconcile was triggered accidentally and needs to be removed", her picture of
      Delhi showing "Reconciled."): a region's warehouse was never reconciled; its events' counts drew the green line there.
      A region now shows the bar only for something still to do, or once its warehouse itself has been counted. */
-  if(CUR_LEVEL==='region' && !todo && !since && !reconCountRow(CUR_LOC) && !reconPayRows(CUR_LOC).length){ bar.remove(); return; }
+  if(CUR_LEVEL==='region' && !todo && !reconCountRow(CUR_LOC) && !reconPayRows(CUR_LOC).length){ bar.remove(); return; }
   bar.className = 'recon-bar' + (todo ? ' todo' : ' done');
   // b588: money counted into accounts that are not in-house, each with Ask to transfer.
   const ptx = PAYACCT_ON && seesMoney && !plainSeller() ? [].concat(...locs.map(l=>payTxDue(l))) : [];
@@ -19887,7 +19794,7 @@ function reconBar(){
   bar.innerHTML = `<div class="rb-main">${saved ? `<div><b>Reconcile saved, not finished</b> · ${esc(fmtWhen(saved.at))}. Nothing has been submitted yet.</div>` : ''}${holds.map(hLine).join('')}${flag ? '<div>🚩 <b>Flagged</b>'+(flag.answeredBy?' by '+esc(flag.answeredBy):'')+'</div>' : ''}${nIss ? `<b>To reconcile (${nIss})</b><ul class="rb-list">${hflags.map(hIssue).join('')}${open.map(issue).join('')}</ul>` : ''}
       ${(holds.length || saved) && !reconCountRow(CUR_LOC) && !reconPayRows(CUR_LOC).length ? '' : !counted && seesMoney ? (CUR_LEVEL==='region' ? '<div>The warehouse\'s money still needs counting.</div>' : `<div>${open.length ? '' : '<b>Books counted at close.</b> '}The money still needs counting.</div>`)
         : left.length ? `<div><b>Not counted yet:</b> ${left.map(esc).join(', ')}.</div>`
-        : !nIss && !(since && locs.length===1) ? '<b>Reconciled.</b> Books and money match or are explained.' : ''}${since}${ptx.length ? `<div class="rb-ptx"><b>Not in an in-house account:</b><ul class="rb-list">${ptx.map(x=>`<li>${locs.length > 1 ? esc(locName(x.loc)) + ' · ' : ''}<b>${esc(x.type)}</b> ${esc(cashFmt(x.amt, x.cur))}${x.owner ? ' · ' + esc(x.owner) : ''}
+        : !nIss ? '<b>Reconciled.</b> Books and money match or are explained.' : ''}${ptx.length ? `<div class="rb-ptx"><b>Not in an in-house account:</b><ul class="rb-list">${ptx.map(x=>`<li>${locs.length > 1 ? esc(locName(x.loc)) + ' · ' : ''}<b>${esc(x.type)}</b> ${esc(cashFmt(x.amt, x.cur))}${x.owner ? ' · ' + esc(x.owner) : ''}
           <button type="button" class="btn btn-ghost btn-xs" data-act="ptxask" data-loc="${esc(x.loc)}" data-t="${esc(x.type)}" data-cur="${esc(x.cur)}" data-amt="${x.amt}">Ask to transfer</button>${PTXDONE_ON ? `
           <button type="button" class="btn btn-ghost btn-xs" data-act="ptxdone" data-loc="${esc(x.loc)}" data-t="${esc(x.type)}" data-cur="${esc(x.cur)}" data-amt="${x.amt}">Already transferred</button>` : ''}</li>`).join('')}</ul></div>` : ''}</div>
     <button class="btn btn-sm ${todo?'btn-primary':'btn-ghost'}" data-act="reconcile">${todo ? 'Reconcile' : 'View'}</button>`;
@@ -25202,7 +25109,34 @@ function vaDraw(){
   $('#modal').querySelectorAll('.va-person').forEach(b=>b.addEventListener('click', ()=>
     viewAsStart({email:b.dataset.email, label:b.dataset.name})));
 }
+/* ---- Act as Someone (b658; see ACT_AS_ON) ---- */
+const ACTAS = { D:null, q:'', log:false };
+async function actAsModal(){
+  if(!ACT_AS_ON) return;
+  const foot = actingAs() ? '<div class="m-foot"><button class="btn btn-ghost" data-act="viewstop">Stop acting</button></div>' : '';
+  openModal(`${mHead('Act as Someone')}<div class="m-body"><div class="cash-empty">Loading…</div></div>`);
+  try{ ACTAS.D = (await post({action:'actAsList', va:null})).result; }
+  catch(e){ openModal(`${mHead('Act as Someone')}<div class="m-body"><div class="err">${esc(e.message)}</div></div>${foot}`); return; }
+  ACTAS.q = '';
+  const L = ACTAS.D.log || [], when = d => { d = new Date(d); return isNaN(d) ? '' : d.toLocaleString(LOCALE, {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}); };
+  openModal(`${mHead('Act as Someone')}
+    <div class="m-body">
+      <div class="hint">Choose a person to use the app as them: their menu, their places, what they may do. Everything you do is saved under their name. Only App Developers can see that you entered it.</div>
+      <input type="search" id="aaQ" class="fin-q" placeholder="Search names, emails or roles">
+      <div class="va-list" id="aaList"></div>
+      ${L.length ? `<details class="aa-log"><summary>Done while acting as someone (${L.length})</summary><div class="al-list">${L.map(x=>`<div class="al-row${x.undone?' undone':''}"><div class="al-main">
+        <div class="al-text">${esc(actView({text:x.text, facts:{}}).line)}</div><div class="al-meta">${esc(when(x.ts))} · as ${esc(x.who)} · entered by ${esc(x.real)}${x.undone?' · <span class="al-undone">Undone</span>':''}</div></div></div>`).join('')}</div></details>` : ''}
+    </div>${foot}`);
+  const draw = () => { const q = fold(ACTAS.q.trim());
+    $('#aaList').innerHTML = vaPeopleByPlace(ACTAS.D.people.filter(p=>!q || fold(p.name + ' ' + p.email + ' ' + (p.roles||[]).map(r=>(r.roleName||'') + ' ' + (r.place||'')).join(' ')).includes(q)))
+      || '<div class="cash-empty">No one matches.</div>'; };
+  draw();
+  $('#aaQ').addEventListener('input', e=>{ ACTAS.q = e.target.value; draw(); });
+  $('#aaList').addEventListener('click', e=>{ const b = e.target.closest('.va-person'); if(b) viewAsStart({act:1, email:b.dataset.email, label:b.dataset.name}); });
+}
 function viewAsStart(v, here){
+  /* b658: nothing still on its way when who you are changes. */
+  if(((v && v.act) || actingAs()) && (inflight || outboxLoad().length)){ toast('Some saves are still being sent. Try again in a moment.', true); return; }
   VA_OVR.set(false); VA_STAR.set(false);   // b520: a new View as (or stopping) always starts as them
   // Whoever is viewed starts where they would, not where the last one was.
   try{ sessionStorage.removeItem(POS_KEY + '_va'); localStorage.removeItem(POS_KEY + '_va'); }catch(e){}
@@ -25220,7 +25154,10 @@ function viewAsBanner(){
   bar.id = 'viewAsBar'; bar.className = 'va-bar no-edit';
   const who = esc(v.label || v.email || v.role);
   const colBtn = `<button class="btn btn-sm" data-act="recstart" title="Live colours, no practice or View as message; App Development › Stop recording ends it">🎬 Record Training Videos</button>`;   // b522
-  if(VA_STAR.get()){
+  if(v.act){
+    bar.innerHTML = `<span>🎭 Acting as <b>${who}</b></span><span class="va-sub">Everything you do is saved as theirs</span>
+      <button class="btn btn-sm" data-act="actas">Someone else</button> <button class="btn btn-sm" data-act="viewstop">Stop acting</button>`;
+  } else if(VA_STAR.get()){
     bar.innerHTML = `👁 Viewing the app as <b>${who}</b> <span class="va-sub">· 🛠 Developer Override is open beside it</span>
       <button class="btn btn-sm" data-act="vaovroff">Close Developer Override</button> ${colBtn} <button class="btn btn-sm" data-act="viewstop">Stop viewing</button>`;
   } else if(VA_OVR.get()){
@@ -25906,7 +25843,7 @@ async function sheetsAnswer(value, okMsg){
 }
 let SHEETS_ASKED = false;
 function sheetsAskMaybe(tries){
-  if(SHEETS_ASKED || PRACTICE || !ME || !ME.sheetsAsk) return;
+  if(SHEETS_ASKED || PRACTICE || !ME || !ME.sheetsAsk || actingAs()) return;   // b658: acting as someone, it is their question
   // Not on top of a window already open: asked as soon as it closes.
   if($('#overlay').classList.contains('show') || document.querySelector('.sure-ov')){
     if((tries||0) < 120) setTimeout(()=>sheetsAskMaybe((tries||0)+1), 5000);
@@ -27829,10 +27766,10 @@ function ctLots(S){
 }
 /* The cash counted at a place, by currency: {amt, ts}. Sent for review counts too: they have it in hand by then. */
 function ctCounted(loc, recs){
-  const out = {}, last = reconLatestPays(loc), sp = reconSplit(loc), c0 = reconCountRow(loc);
+  const out = {}, last = reconLatestPays(loc), at = reconAtCount(loc), c0 = reconCountRow(loc);
   Object.keys(last).forEach(k=>{ const [t, c] = k.split('|'); if(t!=='Cash') return; const r = last[k];
     // A difference that was settled is settled: the records' amount goes on with them.
-    out[c] = {amt: r.status==='done' ? ctR2(sp.before[k]||0) : Number(r.counted)||0, ts:reconT(r.ts)}; });
+    out[c] = {amt: r.status==='done' ? ctR2(at[k]||0) : Number(r.counted)||0, ts:reconT(r.ts)}; });
   rcHolds(loc).filter(h=>h.status==='held').forEach(h=>(((h.sum||{}).money)||[]).forEach(([t, c, e, n])=>{
     if(t==='Cash' && !(out[c] && out[c].ts > reconT(h.at))) out[c] = {amt:Number(n)||0, ts:reconT(h.at)}; }));
   // Counts from before b601: cash the handovers covered exactly was never saved as a count of its own.
@@ -27851,7 +27788,7 @@ function ctHolders(loc, bal, done){
   const hands = handsCash().filter(h=>h.location===loc && (h.status==='received' || h.status==='waiting'));
   const to = (h, c, amt) => h.status==='waiting' ? add('w:' + (h.fromId||h.fromName) + '>' + (h.toId||h.toName), (h.fromName||'A seller') + ' → ' + handToName(h), false, c, amt, 'waiting to be confirmed')
     : add(h.toId || 'n:' + handToName(h), handToName(h), h.toId && String(h.toId).toLowerCase()===me, c, amt);
-  const P = curs.some(c=>!done[c]) ? cashPeopleAt(loc) : null, later = reconLater(loc);
+  const P = curs.some(c=>!done[c]) ? cashPeopleAt(loc) : null;
   curs.forEach(c=>{
     let left = bal[c];
     if(left > 0 && !done[c]){
@@ -27864,7 +27801,7 @@ function ctHolders(loc, bal, done){
         all.forEach((x, i)=>{ const n = i===all.length-1 ? rest : ctR2(v * x.a / T); to(x.h, c, n); rest = ctR2(rest - n); left = ctR2(left - n); }); });
     } else if(left > 0){
       const W = {}, t = done[c].ts, rkp = rkParts(loc);
-      moneySales().forEach(s=>{ if(!s || s.location!==loc || pendingFlag(s) || !later(s, t)) return;
+      moneySales().forEach(s=>{ if(!s || s.location!==loc || pendingFlag(s) || reconT(s.ts) <= t) return;
         legs(s).forEach(l=>{ if(l.type==='Cash' && l.cur===c && l.amt){ const k = sellerKey(s); (W[k] = W[k] || {name:s.soldBy, mine:isMine(s), a:0, hs:[]}).a += l.amt - rkp(s, c, l.amt); } }); });
       hands.filter(h=>reconT(h.ts) > t).forEach(h=>{ const w = W[handKey(h)], a = Math.min(w ? w.a : 0, Number((h.amounts||{})[c])||0); if(a > 0){ w.a -= a; w.hs.push([h, a]); } });
       Object.keys(W).forEach(k=>{ const w = W[k]; [[null, w.a]].concat(w.hs).forEach(([h, a])=>{ const n = ctR2(Math.min(a, left)); if(n < 0.005) return;
@@ -39261,7 +39198,7 @@ function transferStockModal(opts){
     }else{
       if(XF_BULK_ON && books(sources()).length && !RC) h += xfBulkHTML();
       h += tableHTML();
-      h += RC ? `<div id="xfRcWarn"></div><div id="preWarn"></div>` : `<div class="xf-all"><button type="button" class="btn btn-ghost btn-sm" id="xfAll">Transfer everything</button> <button type="button" class="btn btn-ghost btn-sm" id="xfClear">Clear everything</button></div>
+      h += RC ? `<div id="xfRcWarn"></div><div id="preWarn"></div>${rcNoteBox(RC, 'b')}` : `<div class="xf-all"><button type="button" class="btn btn-ghost btn-sm" id="xfAll">Transfer everything</button> <button type="button" class="btn btn-ghost btn-sm" id="xfClear">Clear everything</button></div>
       <div id="preWarn"></div>`;
     }
     // b328 (practice): "When transferring stock, there should also be a Shipping yes/no field."
@@ -40660,6 +40597,7 @@ const actWords = (e, v) => [v.line, e.text, e.who||'', v.more.map(x=>x.join(' ')
 /* The drop-down: its button under the sentence, and what it holds. del = the Delete beside a title, where there is one. */
 function actDrop(e, v, open, del){
   const parts = e.parts || [], n = parts.length || v.titles.length, undone = !!e.undoneAt;
+  if(e.real && !v.more.some(x=>x[0]==='Entered by')) v.more.push(['Entered by', e.real + ', acting as ' + (e.who || 'them')]);   // b658: the server sends it to App Developers only
   if(!n && !v.more.length) return '';
   const row = (h, x) => `<div class="al-part${x?' undone':''}"><span class="al-part-t">${h}</span>`;
   return `<button type="button" class="al-tog" data-altog="${esc(e.id)}" aria-expanded="${!!open}">${open?'▾':'▸'} ${n ? (n===1?'1 title':n+' titles') + (v.more.length ? ' and details' : '') : 'Details'}</button>
@@ -42356,6 +42294,7 @@ document.addEventListener('click',async e=>{
   if(a==='fincsv'){ finCsv(); return; }
   if(a==='finrepreset'){ FIN.rep = finRepDefault(); try{ localStorage.removeItem('tbs_finrep'); }catch(e){} finDrawAll(); return; }
   if(a==='viewas'){ viewAsModal(); return; }
+  if(a==='actas'){ actAsModal(); return; }   // b658
   if(a==='placedates'){ datesModal(); return; }
   if(a==='buildnotes'){ buildNotesOpen(); return; }
   if(a==='ctadmin'){ ctAdminOpen(); return; }   // b510
@@ -42406,7 +42345,6 @@ document.addEventListener('click',async e=>{
   if(a==='closecount'){ reconModal(CUR_LOC); return; }
   if(a==='reconcile'){ if(maySeeRecon(CUR_LOC)) reconModal(CUR_LOC); return; }
   if(a==='reconset'){ if(rcSetMay(CUR_LOC)) reconSetModal(CUR_LOC); return; }   // b621
-  if(a==='recsince'){ if(maySeeRecon(CUR_LOC)) reconSinceModal(t.dataset.loc); return; }   // b599
   if(a==='salesready'){ salesReadyGo(CUR_LOC); return; }
   if(a==='rcextra'){ reconExtraDel(t.dataset.id); return; }   // b569
   if(a==='rcreview'){ rcReviewModal(t.dataset.id); return; }   // b612
@@ -42609,6 +42547,7 @@ document.addEventListener('click',async e=>{
     practiceBanner(); viewAsBanner(); try{ vaStarPanel(); }catch(e){} try{ if(!soloSetupCheck.done){ soloSetupCheck.done = 1; soloSetupCheck(); } }catch(e){}
     post({action:'practiceInfo'}).then(d=>{ PRACTICE_INFO = (d && d.result) || null; practiceBanner(); }).catch(()=>{});
   }
+  else if(actingAs()) viewAsBanner();   // b658: live, once it is on there
   // Draw last session's data straight away so the page is usable on open.
   // After the touches renderAll leaves for a moment later (section switches, Arrange, wording).
   /* b589 (Gita, 25 Dec: nothing may flash on load): when signed in, the page also waits to know who you are, so the
