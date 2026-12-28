@@ -134,7 +134,7 @@ practice space set to no.
 | Finance section: overview, reports, compare | – | – | – | – | – | – | ✓ | ✓ | ✓ |
 | Regroup seasons, regions and events for Compare | – | – | – | – | – | – | ✓ | – | ✓ |
 | View as (practice space only) | – | – | – | – | – | – | – | – | ✓ |
-| Act as Someone (App Developers only; practice for now, b658) | – | – | – | – | – | – | – | – | App Developers |
+| Act as Someone (App Developers only; live since b662) | – | – | – | – | – | – | – | – | App Developers |
 | See cost totals and money after costs | – | – | – | – | – | – | ✓ | view | ✓ |
 | **Stock** | | | | | | | | | |
 | See stock in their region | – | view | view | view | view | view | view | view | view |

@@ -4223,8 +4223,8 @@ const FIN_ON = true;
    Someone, App Developers only. The tab works as that person and everything is saved as theirs; the server also keeps
    who really entered it, shown to App Developers only (she said yes to that, 28 Dec). It rides on View as (act:1), but
    is sent as "as", which the server checks and records (core.js actAs), so it can work in the live app too.
-   Practice first: ACT_AS_ON = true here and in core.js for live. ACT_MENU_ON: not offered in 🎓 Training. */
-const ACT_AS_ON = PRACTICE, ACT_MENU_ON = ACT_AS_ON && !TRAINEE;
+   Live since b662 (Gita, 28 Dec, 4:01 PM IST: "Make act as live"), here and in core.js. ACT_MENU_ON: not offered in 🎓 Training. */
+const ACT_AS_ON = true, ACT_MENU_ON = ACT_AS_ON && !TRAINEE;
 const VIEW_AS = {
   get(){ if(!PRACTICE && !ACT_AS_ON) return null; try{ const v = JSON.parse(sessionStorage.getItem('tbs_viewas')||'null'); return v && (v.act ? ACT_AS_ON : PRACTICE) ? v : null; }catch(e){ return null; } },
   set(v){ try{ v ? sessionStorage.setItem('tbs_viewas', JSON.stringify(v)) : sessionStorage.removeItem('tbs_viewas'); }catch(e){}
@@ -42561,7 +42561,7 @@ document.addEventListener('click',async e=>{
     practiceBanner(); viewAsBanner(); try{ vaStarPanel(); }catch(e){} try{ if(!soloSetupCheck.done){ soloSetupCheck.done = 1; soloSetupCheck(); } }catch(e){}
     post({action:'practiceInfo'}).then(d=>{ PRACTICE_INFO = (d && d.result) || null; practiceBanner(); }).catch(()=>{});
   }
-  else if(actingAs()) viewAsBanner();   // b658: live, once it is on there
+  else if(actingAs()) viewAsBanner();   // b658, b662: live
   // Draw last session's data straight away so the page is usable on open.
   // After the touches renderAll leaves for a moment later (section switches, Arrange, wording).
   /* b589 (Gita, 25 Dec: nothing may flash on load): when signed in, the page also waits to know who you are, so the
