@@ -94,7 +94,7 @@ const SITA = 'Sita Vrindavaneshvari Devi Dasi', CASH = 'Cash Lila Manjari Dasi';
     await openAll(p); f = await fits(p); ck(T + 'nothing cut off (Cash person)', !f.length, f); await shot(p, 'cash-person');
     await tap(p, `.ct-go[data-ctgo^="p:"]`); await tap(p, '#ctAll'); await p.waitForTimeout(300);
     { const yes = p.getByRole('button', { name: 'Transfer', exact: true }).last(); await (z.touch ? yes.tap() : yes.click()); } await p.waitForTimeout(1500); v = await read(p);
-    ck(T + 'Transfer All: all of it is with Rasika, event by event', v[CASH][0] === '—' && /106500000/.test(v[R][1]) && /1250.75/.test(v[R][1]) && v[R][2].length === 3, [v[CASH], v[R]]);
+    ck(T + 'Transfer All: all of it is with Rasika, event by event, under My cash (b670: the Cash person handed it over)', v[CASH][0] === '—' && /106500000/.test(v[R][0]) && /1250.75/.test(v[R][0]) && v[R][1] === '—' && v[R][2].length === 3, [v[CASH], v[R]]);
     ck(T + 'no page errors (Cash person)', !p.errs.length, p.errs); await p.context().close();
 
     p = await open('tul'); ck(T + 'another Seller has no Cash Tracker', !(await p.evaluate(() => !!document.querySelector('[data-act="cash"]')))); await p.context().close();

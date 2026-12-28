@@ -1133,6 +1133,7 @@ body.busy #busyBar{opacity:1}
 .ct-tbl .ct-more td{padding:2px 8px 8px 16px;white-space:normal;text-align:left}
 .ct-li{display:flex;justify-content:space-between;gap:12px;padding:5px 0;font-size:12.5px;border-top:1px dashed var(--line)}
 .ct-li:first-child{border-top:0}
+.ct-tbl .ct-more-m td:first-child{padding-right:22px}   /* b670: amounts line up with the My cash total above, left of its ▾ */
 .ct-li span:first-child{overflow-wrap:anywhere;min-width:0}
 .ct-li b{flex:none;text-align:right;font-weight:600}
 .ct-foot{flex-wrap:wrap}
@@ -27804,7 +27805,8 @@ const CT_RASIKA = 'Rasika Siromani';
    should be in the "My Cash Column". Cash already with Rasika should show up in the other column"): Rasika's row splits in two:
    what I handed her (a transfer I made) under My cash, everything else she holds (cash already with her, others' transfers)
    under Cash with others. Practice first. */
-const RAS_COL_ON = PRACTICE_NEW;
+const RAS_COL_ON = true;   // b670: live (Gita, 28 Dec 2026, 4:45 PM IST, on live: "She transfered 11000 to rasika that should be in her column. the 4700 was laready with rasiks, that should stay to the right.")
+const CT_MC_ON = true;    // b670: My cash drop-downs under My cash (live)
 const CTP_ON = true;   // b628/b629: Transfer to a person in the Cash Tracker (live, Gita's live Build Note 27 Dec 3:28 PM IST)
 const CT = {D:null, open:new Set(), busy:false};
 const ctMail = () => String((ME && ME.email) || '').toLowerCase();
@@ -27860,6 +27862,17 @@ function ctScope(){
 }
 /* Every account's cash, kept as where it came from: {account: {currency: Map(place -> amount)}}. What leaves an account
    leaves oldest first. Change taken out as a float is nobody's takings and stays out, as in cashBalance. */
+/* b670 (Gita, 28 Dec 2026, 4:45 PM IST: "this is sri kunda. She transfered 11000 to rasika that should be in her column. the 4700
+   was laready with rasiks, that should stay to the right."): cash handed to Rasika is mine when I am the Cash person of the place it
+   came from, whoever pressed Transfer (a lead can record it for them). Where a place has no Cash person, whoever made the transfer.
+   "Already with Rasika" is never anyone's: it stays under Cash with others. */
+function ctRasMine(c){
+  if(!CT_MC_ON) return ctMyName(c.by);
+  let o = null;
+  try{ const r = (STATE.regions||[]).find(x=>regionBankId(x.regionId)===c.fromAcct); o = r ? (r.whLoc ? ctPerson(r.whLoc) : null) : ctPerson(c.fromAcct); }catch(e){ o = null; }
+  const e = o && String(o.email||'').toLowerCase();
+  return e ? e===ctMail() : ctMyName(c.by);
+}
 function ctLots(S){
   const L = {}, isPl = {}, mine = {};
   S.places.forEach(p=>{ isPl[p.loc] = mine[p.loc] = 1; }); S.regs.forEach(r=>{ mine[regionBankId(r.regionId)] = 1; });
@@ -27878,7 +27891,7 @@ function ctLots(S){
       if(c.kind!=='MOVE'){ if(c.toAcct) put(c.toAcct, c.cur, c.toAcct, n); return; }
       if(!rkIs(c)) (moved[c.fromAcct] = moved[c.fromAcct] || {})[c.cur] = ctR2((moved[c.fromAcct][c.cur]||0) + n);
       (moved[c.toAcct] = moved[c.toAcct] || {})[c.cur] = ctR2((moved[c.toAcct][c.cur]||0) - n);
-      const tag = RAS_COL_ON && c.toAcct==='BANK' && !rkIs(c) && ctMyName(c.by) ? 'm|' : '';   // b664: handed to Rasika by me
+      const tag = RAS_COL_ON && c.toAcct==='BANK' && !rkIs(c) && ctRasMine(c) ? 'm|' : '';   // b664: handed to Rasika by me
       take(c.fromAcct, c.cur, n, c.toAcct).forEach(([o, x])=>put(c.toAcct, c.cur, tag + String(o).replace(/^m\|/, ''), x)); });   // (cash coming back from Rasika loses the mark)
   // Lent out as change: gone from the lender until it is given back.
   (STATE.change||[]).forEach(c=>{ if(c && !c.returnedAt && c.source && c.source!=='OTHER' && (S.all || mine[c.loc] || mine[c.source])) put(c.source, c.cur, '~change', -(Number(c.amt)||0)); });
@@ -28019,16 +28032,19 @@ function ctDraw(){
   const money = m => Object.keys(m).sort().map(c=>`<span class="cur-line">${esc(cashFmt(m[c], c))}</span>`).join('');
   const cell = (m, k) => !ctHas(m) ? '<td class="zero">—</td>' : !k ? `<td>${money(m)}</td>`
     : `<td><button type="button" class="ct-tot" data-ctopen="${esc(k)}" aria-expanded="${CT.open.has(k)}"><span>${money(m)}</span><span class="tw">${CT.open.has(k) ? '▾' : '▸'}</span></button></td>`;
-  const more = (k, list) => !list.length ? '' : `<tr class="ct-more" data-ctmore="${esc(k)}"${CT.open.has(k) ? '' : ' hidden'}><td colspan="3">${list.map(x=>
-    `<div class="ct-li"><span>${esc(x.name)}${x.sub || x.note ? `<small>${esc(x.sub || x.note)}</small>` : ''}</span><b>${money(x.m)}</b></div>`).join('')}</td></tr>`;
+  /* b670 (Gita, 28 Dec 2026, 4:45 PM IST: "My cash shoul dappear in the "my cash column" otherwise it's confusing"): a drop-down
+     under a My cash total lines its amounts up under My cash, not at the far right. */
+  const more = (k, list, mc) => !list.length ? '' : `<tr class="ct-more${mc && CT_MC_ON ? ' ct-more-m' : ''}" data-ctmore="${esc(k)}"${CT.open.has(k) ? '' : ' hidden'}><td colspan="${mc && CT_MC_ON ? 2 : 3}">${list.map(x=>
+    `<div class="ct-li"><span>${esc(x.name)}${x.sub || x.note ? `<small>${esc(x.sub || x.note)}</small>` : ''}</span><b>${money(x.m)}</b></div>`).join('')}</td>${mc && CT_MC_ON ? '<td></td>' : ''}</tr>`;
   const go = (k, on) => on ? `<button type="button" class="btn btn-primary btn-xs ct-go" data-ctgo="${esc(k)}">Transfer</button>` : '';
   const rows = S.rows.map(p=>{ const k = 'l:' + p.loc, left = [p.mine, p.others].some(m=>Object.values(m).some(v=>v > 0));
     p.may = left && p.kind!=='event' && ctWith(()=>ctMay(p.loc, p.reg));
     return `<tr><th>${esc(p.name)}${p.sub ? `<small>${esc(p.sub)}</small>` : ''}${go(k, p.may)}</th>${cell(p.mine)}${cell(p.others, k)}</tr>` + more(k, p.list.filter(h=>!h.mine)); }).join('');
   const ppl = B.people.map(p=>{ const k = 'p:' + p.key;
-    if(p.rasika && RAS_COL_ON) return `<tr><th>${esc(p.name)}</th>${cell(p.totM, ctHas(p.totM) ? k + ':m' : '')}${cell(p.totO, ctHas(p.totO) ? k : '')}</tr>`
-      + (ctHas(p.totM) ? more(k + ':m', p.listM) : '') + (ctHas(p.totO) ? more(k, p.listO) : '');   // b664
-    return `<tr><th>${esc(p.name)}${p.none ? '<small>Choose them in Menu › Reconcile Settings</small>' : ''}${go(k, p.may.some(x=>x.amt > 0))}</th>${p.mine ? cell(p.total, k) + cell({}) : cell({}) + cell(p.total, k)}</tr>` + (ctHas(p.total) ? more(k, p.list) : ''); }).join('');
+    // b670: when Rasika herself looks, all she holds is her own cash (one total, under My cash).
+    if(p.rasika && RAS_COL_ON && !(CT_MC_ON && p.mine)) return `<tr><th>${esc(p.name)}</th>${cell(p.totM, ctHas(p.totM) ? k + ':m' : '')}${cell(p.totO, ctHas(p.totO) ? k : '')}</tr>`
+      + (ctHas(p.totM) ? more(k + ':m', p.listM, true) : '') + (ctHas(p.totO) ? more(k, p.listO) : '');   // b664
+    return `<tr><th>${esc(p.name)}${p.none ? '<small>Choose them in Menu › Reconcile Settings</small>' : ''}${go(k, p.may.some(x=>x.amt > 0))}</th>${p.mine ? cell(p.total, k) + cell({}) : cell({}) + cell(p.total, k)}</tr>` + (ctHas(p.total) ? more(k, p.list, p.mine) : ''); }).join('');
   openModal(`${mHead('Cash Tracker')}
     <div class="m-body">
       <table class="cash-tbl ct-tbl">
