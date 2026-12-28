@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b673';
+var SERVER_BUILD = 'b674';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1586,6 +1586,7 @@ function scopedStateBuild_(who) {
   var shipLocs = {}; full.shipments.forEach(function (x) { shipLocs[x.shipId] = 1; });
 
   full.role = who.role;
+  delete full.lyGross;   // b674: for the WhatsApp Reports of those who see the whole season
   // A Season Lead moves around its season like Universal does inside one season.
   full.lockedRegion = (who.seasonLead || who.invLead) ? '' : regionId;
   full.seasonLead = !!who.seasonLead;
@@ -1948,7 +1949,7 @@ function logisticsStateJson_() {
   var full = JSON.parse(stateJson_());
   full.inventoryOnly = true; full.logistics = true; full.hideMoney = true; full.hideBank = true;
   full.soldCounts = soldCounts_(full.sales);
-  full.sales = []; full.cash = []; full.change = []; full.costs = []; full.handovers = []; full.instPlans = []; delete full.poPays;
+  full.sales = []; full.cash = []; full.change = []; full.costs = []; full.handovers = []; full.instPlans = []; delete full.poPays; delete full.lyGross;
   if (full.recon) full.recon = full.recon.filter(function (r) { return r.kind !== 'pay'; });
   if (full.rcHolds) full.rcHolds = full.rcHolds.map(rcHoldNoMoney_);   // b612
   if (full.everywhere) { full.everywhere.sales = []; full.everywhere.costs = []; }
@@ -2027,6 +2028,7 @@ function stateJson_() {
   st.sections = sections_();   // b331
   if (propGet_('sections')) st.sectionsSet = true;   // once Edit Sections has been saved
   st.payTop = payTop_();
+  if (LYGROSS_ON_) { var lg = lastYearGross_(st.events || []); if (Object.keys(lg).length) st.lyGross = lg; }   // b674
   st.payAcct = payAcct_();                                  // b588: which payment accounts are in-house, and whose the others are
   if (dbHas_('_paytx')) st.payTx = payTxAll_();
   if (SALESHIP_ON_ && dbHas_('_saleships')) st.saleShips = saleShipsAll_();   // b633: sales shipped to their buyer
@@ -6373,18 +6375,35 @@ function lastYearOf_(ly, L, regions, e) {
   if (own !== undefined) return own === '' ? undefined : Number(own) || 0;
   return lastYearListed_(L, regions, e);
 }
-/* list: [{ region, event, sold }]. Replaces the whole list; an empty one takes it away. Only when it differs is it written. */
+/* b674 (Gita, 28 Dec 2026: "I want to also be able to generate a last years gross sales comparison. This does not need to show
+   anywhere but in whats app reports"; practice first): the same list may carry each event's money, in rupees (`gross`), kept in
+   the same setting under `g`. It goes only to those with the whole season's records and its money, whose report it is
+   (scopedStateBuild_ and logisticsStateJson_ take it out), as { event id: rupees }. */
+var LYGROSS_ON_ = false;
+function setLyGrossOn_(on) { LYGROSS_ON_ = !!on; }
+function lastYearGross_(events) {
+  var L = lastYearList_(), here = !!L.g && L.season === String(activeSeasonId_()), g = L.g || {}, regions = here ? objectsOf_('_regions') : [], out = {};
+  if (here) events.forEach(function (e) {
+    var n = lastYearListed_({ season: L.season, at: g }, regions, e); if (n !== undefined) out[e.eventId] = n;
+  });
+  return out;
+}
+/* list: [{ region, event, sold, gross? }]. Replaces the whole list; an empty one takes it away. Only when it differs is it written. */
 function lastYearListSet_(season, list) {
   if (!objectsOf_('_seasons').some(function (s) { return String(s.seasonId) === String(season); })) throw new Error('No such season.');
   if (!Array.isArray(list) || list.length > 500) throw new Error('A list of up to 500 events, please.');
-  var at = {};
+  var at = {}, g = {};
   list.forEach(function (x) {
     var k = lastYearKey_(x && x.region, x && x.event);
     if (/^\||\|$/.test(k) || !/^\d{1,6}$/.test(String(x.sold))) throw new Error('Each needs a region, an event and a whole number.');
     if (at[k] !== undefined) throw new Error('Listed twice: ' + String(x.region) + ', ' + String(x.event));
     at[k] = Number(x.sold);
+    if (LYGROSS_ON_ && x.gross !== undefined) {
+      if (!/^\d{1,10}(\.\d{1,2})?$/.test(String(x.gross))) throw new Error('Gross sales: an amount in rupees, please.');
+      g[k] = Number(x.gross);
+    }
   });
-  var n = Object.keys(at).length, v = n ? JSON.stringify({ season: String(season), at: at }) : '{}', changed = v !== (propGet_('lastYearList') || '{}');
+  var n = Object.keys(at).length, v = n ? JSON.stringify(Object.assign({ season: String(season), at: at }, Object.keys(g).length ? { g: g } : {})) : '{}', changed = v !== (propGet_('lastYearList') || '{}');
   if (changed) propSet_('lastYearList', v);
   var ly = lastYearAll_(), L = lastYearList_(), regions = objectsOf_('_regions');
   return { listed: n, changed: changed, shown: objectsOf_('_events').filter(function (e) { return lastYearOf_(ly, L, regions, e) !== undefined; })
