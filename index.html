@@ -70,7 +70,9 @@ setTimeout(function(){ if(!window.BOOT_READY) document.documentElement.classList
 </script>
 <style>html.fin-boot body > *,html.app-boot body > *{visibility:hidden}
 #bootMsg{display:none}
-html.app-boot.app-slow body > #bootMsg{visibility:visible;display:flex;position:fixed;inset:0;z-index:10000;flex-direction:column;
+html.sea-wait main > *{visibility:hidden!important}
+html.sea-sign body > #bootMsg{pointer-events:none} #bootMsg button{pointer-events:auto}
+html.sea-sign body > #bootMsg, html.app-boot.app-slow body > #bootMsg{visibility:visible;display:flex;position:fixed;inset:0;z-index:10000;flex-direction:column;
   align-items:center;justify-content:center;gap:16px;padding:20px;text-align:center;font-size:15px;color:var(--muted)}
 </style>
 <link rel="preload" href="config.js" as="script">
@@ -129,7 +131,7 @@ header.masthead{
   display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap}
 .status{display:flex;align-items:center;gap:6px;background:rgba(0,0,0,.18);
   padding:4px 10px;border-radius:999px;font-size:11.5px;color:#FFF3DE;white-space:nowrap}
-/* b671: "Saving…" and "Up to date · 11:14:18" take the same room, spinner or not, so the buttons beside it stay put. */
+/* b673: "Saving…" and "Up to date · 11:14:18" take the same room, spinner or not, so the buttons beside it stay put. */
 .status > #statusText{min-width:134px;font-variant-numeric:tabular-nums}
 .status .spin{margin-left:-18px}
 .dot{width:8px;height:8px;border-radius:50%;background:#bbb;box-shadow:0 0 0 3px rgba(255,255,255,.15);flex:none}
@@ -1134,6 +1136,8 @@ body.busy #busyBar{opacity:1}
 .ct-tbl .ct-more td{padding:2px 8px 8px 16px;white-space:normal;text-align:left}
 .ct-li{display:flex;justify-content:space-between;gap:12px;padding:5px 0;font-size:12.5px;border-top:1px dashed var(--line)}
 .ct-li:first-child{border-top:0}
+.field label.ct-pf{display:flex;margin:0 0 6px;font-size:13.5px;text-transform:none;letter-spacing:0;font-weight:400;color:var(--ink)} .ct-pf span{flex:1;min-width:0;overflow-wrap:anywhere} .ct-pf b{flex:none;font-weight:600}   /* b671 */
+.ct-tbl .ct-more-m td:first-child{padding-right:22px}   /* b670: amounts line up with the My cash total above, left of its ▾ */
 .ct-li span:first-child{overflow-wrap:anywhere;min-width:0}
 .ct-li b{flex:none;text-align:right;font-weight:600}
 .ct-foot{flex-wrap:wrap}
@@ -2828,7 +2832,7 @@ html.ppf-on :is(.ptg-scroll,.pm-wrap,.fin-scroll,.fin-ovw,.xf-scroll,.sb-wrap){-
 .pp.pp-full > .pp-list{position:static;flex:1 1 auto;min-height:0;max-height:none;box-shadow:none;overflow:auto}
 .pp.pp-full > .pp-list .pp-row{padding:11px 12px;font-size:15px}
 @keyframes pop{from{transform:translateY(8px);opacity:.6}to{transform:none;opacity:1}}
-/* b671: on phones and tablets the page under a window doesn't move with it (a window moved aside leaves the page free, b518). */
+/* b673: on phones and tablets the page under a window doesn't move with it (a window moved aside leaves the page free, b518). */
 @media (pointer:coarse){ html:has(#overlay.show:not(.ov-free)){overflow:hidden} }
 .still-room{flex:none;pointer-events:none}
 /* A form redrawn in place (b263) doesn't pop in again: it just changes. */
@@ -3873,7 +3877,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b671</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b673</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -4219,8 +4223,9 @@ if(BN6_ON && typeof document.addEventListener==='function'){
 document.addEventListener('click', e=>{
   if(!BN4_ON) return;
   const b = e.target.closest && e.target.closest('button'); if(!b || !/^\s*[＋+]/.test(b.textContent)) return;
-  const mb = b.closest('.m-body, .modal'), st = mb ? mb.scrollTop : 0, x = window.scrollX, y = window.scrollY;
-  const keep = () => { if(mb && mb.isConnected && mb.scrollTop !== st) mb.scrollTop = st; if(window.scrollY !== y) window.scrollTo(x, y); };
+  const mb = b.closest('.m-body, .modal'), st = mb ? mb.scrollTop : 0, x = window.scrollX, y = window.scrollY, bt = b.getBoundingClientRect().top;
+  const keep = () => { if(b.isConnected && Math.abs(b.getBoundingClientRect().top - bt) <= 1) return;   // b673: the button itself is what stays put (stayHold)
+    if(mb && mb.isConnected && mb.scrollTop !== st) mb.scrollTop = st; if(window.scrollY !== y) window.scrollTo(x, y); };
   requestAnimationFrame(()=>{ keep(); setTimeout(keep, 80); });
 }, true);
 /* b505: switch Practice ⇄ Training (App Developers). */
@@ -10078,7 +10083,7 @@ function setViewMode(mode){
 }
 try{ if(localStorage.getItem('tbs_view')==='list') setTimeout(()=>setViewMode('list'), 0); }catch(e){}
 
-/* ---- The screen stays still, and typing goes on where it was (b671) ----
+/* ---- The screen stays still, and typing goes on where it was (b673) ----
    Gita, 28 Dec 2026, 4:42 PM IST: "I've seen twitchy screens on mobile. Please go through and make sure this rule is being
    followed on every aspect of the app. When users are entering data, they shouldn't ever have to find where they left off.
    It should be intuitive for the data entry to continue."
@@ -10200,6 +10205,13 @@ function renderSoon(){
   clearTimeout(STILL.due); STILL.due = setTimeout(renderSoon, 700);
 }
 const STILL_CTL = 'button,a,summary,label,select,input,textarea,[data-act],[role="button"],[contenteditable="true"]';
+/* The same window drawn again whole: the cursor goes back to the box it was in, and that box stays where it was. */
+function modalHold(){
+  const m = $('#modal'), a = document.activeElement; if(!stillField(a) || !m.contains(a) || a.closest('.pp-full')) return null;
+  const k = stillKey(a, m), v = a.value, c = stillCaret(a), t = a.getBoundingClientRect().top;
+  return () => { const b = m.querySelector('.m-body'), n = stillFind(k, m); if(!n || !b || document.activeElement!==document.body || n.classList.contains('pp-in')) return;
+    stillFocus(n, null, n.value===v ? c : null); const d = n.getBoundingClientRect().top - t; if(Math.abs(d) > 1) b.scrollTop += d; };
+}
 function stayHold(e){
   let el = e.target && e.target.closest && (e.target.closest(STILL_CTL) || e.target.closest('h2,tr,li,[data-id]')); if(!el) return;
   if(el.classList.contains('dt-real') && el._dt) el = el._dt;                    // b303: the date box you see
@@ -10417,7 +10429,7 @@ function redNegatives(root){
     el.classList.toggle('fin-neg', /^\s*(?:\$\s*)?[−-]\s*[~≈]?(?:\$|[^\d\s−-]{1,3})?\s*\d/.test(el.textContent) && !/^\s*[−-]\s*$/.test(el.textContent));
   });
 }
-/* b671: measuring lays the page out differently for a moment, and shorter: the browser pulled anyone near the bottom up with
+/* b673: measuring lays the page out differently for a moment, and shorter: the browser pulled anyone near the bottom up with
    it. The page keeps its height meanwhile. */
 function tallHold(fn){
   if(STILL.depth) return fn();      // a held redraw keeps it already
@@ -10469,7 +10481,7 @@ function lhRows(root){
   });
 }
 let FIT_T = null;
-/* b671: Android's keypad and address bar change only the height, and the page was laid out afresh each time under the
+/* b673: Android's keypad and address bar change only the height, and the page was laid out afresh each time under the
    person typing. Only a new width needs that. */
 const WIDTHS = {};
 const sameWidth = who => { const w = innerWidth, was = WIDTHS[who]; WIDTHS[who] = w; return was===w; };
@@ -10631,10 +10643,12 @@ const FLOW_FIT = 40;                      // px a stack may run past the tall pa
 const boxKey = k => (k.dataset && k.dataset.fold) || ((k.querySelector && k.querySelector('[data-fold]')) || {dataset:{}}).dataset.fold || k.id || '';
 const BOX_TODO = ['todo', 'sumTodo'];
 /* b533 (Gita, 22 Dec: "Let's try this order for the dashboards at each level"): each level's boxes in her order, until
-   someone arranges their own (⇅ Arrange Boxes). The Sales Log stays with the shelf. */
+   someone arranges their own (⇅ Arrange Boxes). The Sales Log stays with the shelf.
+   b671 (Gita, 28 Dec 4:49 PM IST: "Inventory is always the top left box everywhere"): at Global Level it comes before
+   the To Do Summary, and at a season, which has no shelf of its own, its Warehouse Overview comes first. */
 const BOX_DEFAULT = {
-  hq:     ['sumTodo', 'inventory', 'transit', 'sumTitles', 'sumCollBy', 'sumPayments', 'sumSalesBy'],
-  season: ['todo', 'titles', 'transit', 'payments', 'collBy', 'salesBy', 'warehouses'],
+  hq:     ['inventory', 'sumTodo', 'transit', 'sumTitles', 'sumCollBy', 'sumPayments', 'sumSalesBy'],
+  season: ['warehouses', 'todo', 'titles', 'transit', 'payments', 'collBy', 'salesBy'],
   region: ['inventory', 'todo', 'transit', 'payments', 'titles', 'warehouses', 'sellers'],
   event:  ['inventory', 'todo', 'payments', 'titles', 'sellers']
 };
@@ -10886,8 +10900,9 @@ function flowMasonry(flow, items, h, box, half){
       let best = greedy, bestS = score(greedy);
       /* b569 (Gita, 23 Dec 10:51 PM IST: "Yes inventory always top left."): at a region or an event the page's first box
          (the inventory, unless someone arranged their own order) stays on the left. A split and its mirror image leave
-         the same hole, so the lowest score used to put it on either side as the boxes grew and shrank. */
-      const pin = si===0 && seg[0]===items[0] && (CUR_LEVEL==='event' || (CUR_LEVEL==='region' && !isHQ())) && (!st || st[0]===st[1]);
+         the same hole, so the lowest score used to put it on either side as the boxes grew and shrank.
+         b671: at Global Level and a season too, when that first box is the inventory. */
+      const pin = si===0 && seg[0]===items[0] && (CUR_LEVEL==='event' || (CUR_LEVEL==='region' && !isHQ()) || boxKey(seg[0])===(boxDefault() || [])[0]) && (!st || st[0]===st[1]);
       for(let m = 0; m < (1 << seg.length); m++){ if(pin && (m & 1)) continue; const sc = score(m); if(sc < bestS){ bestS = sc; best = m; } }
       seg.forEach((x, i)=>MAS_COL.set(x, (best & (1 << i)) ? 1 : 0));
     });
@@ -12779,7 +12794,7 @@ try{
     if(!BAL_T) BAL_T = setTimeout(()=>{ BAL_T = 0; const q = [...BAL_Q]; BAL_Q.clear(); try{ balData(q); }catch(e){} mo.takeRecords(); }, 0);
   });
   mo.observe(document.body, {childList:true, subtree:true, characterData:true});
-  // b671: straight away, for a page drawn again under your eyes (steady), rather than a moment after it is seen.
+  // b673: straight away, for a page drawn again under your eyes (steady), rather than a moment after it is seen.
   BAL_NOW = () => { mo.takeRecords().forEach(m=>{ if(m.type==='characterData') BAL_Q.add(m.target); else m.addedNodes.forEach(n=>BAL_Q.add(n)); });
     const q = [...BAL_Q]; BAL_Q.clear(); balData(q); mo.takeRecords(); };
   balData(document.body);
@@ -15713,13 +15728,17 @@ function openModal(html,wide){
     // where I have moved the screen."): the page number in the title bar doesn't make it another window.
     const t = BN15_ON && !h.getAttribute('data-orig') ? [...h.childNodes].filter(n=>!(n.classList && n.classList.contains('h3-pg'))).map(n=>n.textContent).join('') : (h.getAttribute('data-orig') || h.textContent);
     return t.replace(/[×✕]/g,'').trim(); };
-  const again = ov.classList.contains('show') ? head(m) : null;
-  const ovTop = ov.scrollTop, bodyTop = (m.querySelector('.m-body')||{}).scrollTop || 0;
+  // b673: closed after a save and opened again at once (Payment Types, Carriers): the same window, not a new one.
+  const shut = !ov.classList.contains('show') && STILL.shut && STILL.shut.h===head(m) ? STILL.shut : null; STILL.shut = null;
+  const again = ov.classList.contains('show') || shut ? head(m) : null;
+  const ovTop = shut ? shut.ovTop : ov.scrollTop, bodyTop = shut ? shut.top : (m.querySelector('.m-body')||{}).scrollTop || 0;
+  const hold = again ? shut ? shut.hold : modalHold() : null;
   m.className='modal'+(wide?' wide':''); m.innerHTML=html;
   try{ if(BN14_ON && m.querySelector(PROTO_BACKS.join(','))) protoGuardArm(); }catch(e){}
   if(!(again!==null && again && head(m)===again) && !(BN15_ON && (FLOW.kids || FLOW.o))) modalUnfree();   // b518: a new window opens in the middle again
   if(again!==null && again && head(m)===again){
     m.classList.add('still'); ov.scrollTop = ovTop; const b = m.querySelector('.m-body'); if(b) b.scrollTop = bodyTop;
+    if(hold) requestAnimationFrame(()=>{ try{ hold(); }catch(e){} });
   }
   // Every window has its ✕ (it only closes when you ask it to: ✕, Cancel or the button that finishes it).
   if(!m.querySelector('.x')){ const h = m.querySelector('h3');
@@ -15738,7 +15757,7 @@ function openModal(html,wide){
   });
   if(!$('#overlay').classList.contains('show')) BACKTO.page = BACKTO.clicked && Date.now() - BACKTO.clicked.t < 8000 ? BACKTO.clicked : null;
   BACKTO.clicked = null;
-  try{ underKeep(true); }catch(e){}   // b671
+  try{ underKeep(true); }catch(e){}   // b673
   $('#overlay').classList.add('show');
   // Your own wording applies inside dialogs too, pencils included.
   try{ applyLabels(m); }catch(e){}
@@ -16055,8 +16074,11 @@ function allPayTypes(st){
 }
 function closeModal(){
   if((()=>{ try{ return REIMB_KEY; }catch(e){ return ''; } })()) return;   // a reimbursement link's page is its form (b254)
+  try{ if($('#overlay').classList.contains('show')){ const m = $('#modal'), h = m.querySelector('h3'), S = STILL.shut = {ovTop:$('#overlay').scrollTop, top:(m.querySelector('.m-body')||{}).scrollTop || 0, hold:modalHold(),
+    h:h ? (h.getAttribute('data-orig') || [...h.childNodes].filter(n=>!(n.classList && n.classList.contains('h3-pg'))).map(n=>n.textContent).join('')).replace(/[×✕]/g, '').trim() : ''};
+    requestAnimationFrame(()=>{ if(STILL.shut===S) STILL.shut = null; }); } }catch(e){}
   $('#overlay').classList.remove('show'); BACKTO.page = null;
-  try{ underKeep(false); }catch(e){}   // b671
+  try{ underKeep(false); }catch(e){}   // b673
   modalUnfree();
   try{ PROTO_GUARD.want = false; protoGuardDrop(); FLOW.kids = null; FLOW.o = null; EXP.flow = null; }catch(e){}
   if(MD_REIMB.length) setTimeout(()=>{ if(MD_REIMB.length && !$('#overlay').classList.contains('show')) expensesModal(null, null, MD_REIMB.shift()); }, 350);
@@ -23459,21 +23481,22 @@ async function finGo(sec, scope, opt){
      themselves a moment later. */
   if(fresh && !opt.reload){
     // (Not while a refresh is putting you back where you were: that waits for the real figures, so the scroll lands true.)
-    // b668: nor while the app itself is opening: old figures never show first.
-    if(!FIN.D && !BACKTO.saved && !FIN.boot && !BOOT_SHOW.fin){ const c = finCacheLoad(); if(c && c[3]){ FIN.D = c[0]; EXP.todo = c[1]; EXP.all = c[2] || []; EXP.opt = c[3]; FIN.fromCache = true; } }
+    /* b672: figures from before show at once only when nothing was saved anywhere since; otherwise Finance waits for the
+       latest, so they never show and then change. What it had is kept for when there is no signal. */
+    if(FIN.D && !recNow(FIN.recAt)){ FIN.kept = [FIN.D, EXP.todo, EXP.all, EXP.opt]; FIN.D = null; }
     if(FIN.D){ FIN.due = true; setTimeout(finQuietRefresh, 50); }
   }
   if((fresh && opt.reload) || !FIN.D){
     $('#fpBody').innerHTML = '<div class="cash-empty">Adding everything up…</div>'; finNav();
     try{
-      const T = {timeoutMs:45000};   // never "Adding everything up…" for ever (b287)
+      const T = {timeoutMs:FIN.kept ? 25000 : 45000}, recAt = REV;   // never "Adding everything up…" for ever (b287)
       const [d, todo, all, o] = await Promise.all([post({action:'finData'}, T), post({action:'expTodo'}, T), post({action:'expList', scope:'all'}, T),
         post({action:'expOptions'}, T)]);
-      FIN.D = d.result; EXP.todo = todo.result; EXP.all = all.result || []; EXP.opt = o.result; FIN.fromCache = false; if(FIN.pb) FIN.pb.d = null;
+      FIN.D = d.result; EXP.todo = todo.result; EXP.all = all.result || []; EXP.opt = o.result; FIN.fromCache = false; FIN.recAt = recAt; FIN.kept = null; if(FIN.pb) FIN.pb.d = null;
       finCacheSave();
     }catch(e){
       // No signal: the figures this device last saw, rather than nothing (b668).
-      const c = e && e.network && !FIN.D ? finCacheLoad() : null;
+      const c = e && e.network && !FIN.D ? FIN.kept || finCacheLoad() : null;
       if(!(c && c[3])){ finFailed(e, sec, scope); return; }
       FIN.D = c[0]; EXP.todo = c[1]; EXP.all = c[2] || []; EXP.opt = c[3]; FIN.fromCache = true; FIN.due = true; setTimeout(finQuietRefresh, 3000);
     }
@@ -23566,12 +23589,12 @@ async function finQuietRefresh(){
   if(!FIN.due || FIN.busy || !FINP.on) return;
   const a = document.activeElement;
   if($('#overlay').classList.contains('show') || (a && a.closest && a.closest('#fpBody') && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))){ setTimeout(finQuietRefresh, 2000); return; }
-  FIN.due = false; FIN.busy = true;
+  FIN.due = false; FIN.busy = true; const recAt = REV;
   try{
     const [d, todo, all, o] = await Promise.all([post({action:'finData'}), post({action:'expTodo'}), post({action:'expList', scope:'all'}),
       EXP.opt ? null : post({action:'expOptions'})]);
     const same = JSON.stringify([FIN.D, EXP.todo, EXP.all]) === JSON.stringify([d.result, todo.result, all.result || []]);
-    FIN.D = d.result; EXP.todo = todo.result; EXP.all = all.result || []; if(o) EXP.opt = o.result; FIN.fromCache = false; if(FIN.pb) FIN.pb.d = null;
+    FIN.D = d.result; EXP.todo = todo.result; EXP.all = all.result || []; if(o) EXP.opt = o.result; FIN.fromCache = false; FIN.recAt = recAt; if(FIN.pb) FIN.pb.d = null;
     finCacheSave();
     if(!same && FIN_LINKS) setTimeout(finLinksQuiet, 0);   // kept on screen while the latest arrive (b293)
     if(!same && FINP.on && !$('#overlay').classList.contains('show')){ const y = window.scrollY; finRender(); window.scrollTo(0, y); }
@@ -28003,7 +28026,9 @@ const CT_RASIKA = 'Rasika Siromani';
    should be in the "My Cash Column". Cash already with Rasika should show up in the other column"): Rasika's row splits in two:
    what I handed her (a transfer I made) under My cash, everything else she holds (cash already with her, others' transfers)
    under Cash with others. Practice first. */
-const RAS_COL_ON = PRACTICE_NEW;
+const RAS_COL_ON = true;   // b670: live (Gita, 28 Dec 2026, 4:45 PM IST, on live: "She transfered 11000 to rasika that should be in her column. the 4700 was laready with rasiks, that should stay to the right.")
+const CT_MC_ON = true;    // b670: My cash drop-downs under My cash (live)
+const PF_ON = true;   // b671: Transfer Cash: tick places to fill in their amounts, or type your own (live)
 const CTP_ON = true;   // b628/b629: Transfer to a person in the Cash Tracker (live, Gita's live Build Note 27 Dec 3:28 PM IST)
 const CT = {D:null, open:new Set(), busy:false};
 const ctMail = () => String((ME && ME.email) || '').toLowerCase();
@@ -28059,6 +28084,17 @@ function ctScope(){
 }
 /* Every account's cash, kept as where it came from: {account: {currency: Map(place -> amount)}}. What leaves an account
    leaves oldest first. Change taken out as a float is nobody's takings and stays out, as in cashBalance. */
+/* b670 (Gita, 28 Dec 2026, 4:45 PM IST: "this is sri kunda. She transfered 11000 to rasika that should be in her column. the 4700
+   was laready with rasiks, that should stay to the right."): cash handed to Rasika is mine when I am the Cash person of the place it
+   came from, whoever pressed Transfer (a lead can record it for them). Where a place has no Cash person, whoever made the transfer.
+   "Already with Rasika" is never anyone's: it stays under Cash with others. */
+function ctRasMine(c){
+  if(!CT_MC_ON) return ctMyName(c.by);
+  let o = null;
+  try{ const r = (STATE.regions||[]).find(x=>regionBankId(x.regionId)===c.fromAcct); o = r ? (r.whLoc ? ctPerson(r.whLoc) : null) : ctPerson(c.fromAcct); }catch(e){ o = null; }
+  const e = o && String(o.email||'').toLowerCase();
+  return e ? e===ctMail() : ctMyName(c.by);
+}
 function ctLots(S){
   const L = {}, isPl = {}, mine = {};
   S.places.forEach(p=>{ isPl[p.loc] = mine[p.loc] = 1; }); S.regs.forEach(r=>{ mine[regionBankId(r.regionId)] = 1; });
@@ -28077,7 +28113,7 @@ function ctLots(S){
       if(c.kind!=='MOVE'){ if(c.toAcct) put(c.toAcct, c.cur, c.toAcct, n); return; }
       if(!rkIs(c)) (moved[c.fromAcct] = moved[c.fromAcct] || {})[c.cur] = ctR2((moved[c.fromAcct][c.cur]||0) + n);
       (moved[c.toAcct] = moved[c.toAcct] || {})[c.cur] = ctR2((moved[c.toAcct][c.cur]||0) - n);
-      const tag = RAS_COL_ON && c.toAcct==='BANK' && !rkIs(c) && ctMyName(c.by) ? 'm|' : '';   // b664: handed to Rasika by me
+      const tag = RAS_COL_ON && c.toAcct==='BANK' && !rkIs(c) && ctRasMine(c) ? 'm|' : '';   // b664: handed to Rasika by me
       take(c.fromAcct, c.cur, n, c.toAcct).forEach(([o, x])=>put(c.toAcct, c.cur, tag + String(o).replace(/^m\|/, ''), x)); });   // (cash coming back from Rasika loses the mark)
   // Lent out as change: gone from the lender until it is given back.
   (STATE.change||[]).forEach(c=>{ if(c && !c.returnedAt && c.source && c.source!=='OTHER' && (S.all || mine[c.loc] || mine[c.source])) put(c.source, c.cur, '~change', -(Number(c.amt)||0)); });
@@ -28218,16 +28254,19 @@ function ctDraw(){
   const money = m => Object.keys(m).sort().map(c=>`<span class="cur-line">${esc(cashFmt(m[c], c))}</span>`).join('');
   const cell = (m, k) => !ctHas(m) ? '<td class="zero">—</td>' : !k ? `<td>${money(m)}</td>`
     : `<td><button type="button" class="ct-tot" data-ctopen="${esc(k)}" aria-expanded="${CT.open.has(k)}"><span>${money(m)}</span><span class="tw">${CT.open.has(k) ? '▾' : '▸'}</span></button></td>`;
-  const more = (k, list) => !list.length ? '' : `<tr class="ct-more" data-ctmore="${esc(k)}"${CT.open.has(k) ? '' : ' hidden'}><td colspan="3">${list.map(x=>
-    `<div class="ct-li"><span>${esc(x.name)}${x.sub || x.note ? `<small>${esc(x.sub || x.note)}</small>` : ''}</span><b>${money(x.m)}</b></div>`).join('')}</td></tr>`;
+  /* b670 (Gita, 28 Dec 2026, 4:45 PM IST: "My cash shoul dappear in the "my cash column" otherwise it's confusing"): a drop-down
+     under a My cash total lines its amounts up under My cash, not at the far right. */
+  const more = (k, list, mc) => !list.length ? '' : `<tr class="ct-more${mc && CT_MC_ON ? ' ct-more-m' : ''}" data-ctmore="${esc(k)}"${CT.open.has(k) ? '' : ' hidden'}><td colspan="${mc && CT_MC_ON ? 2 : 3}">${list.map(x=>
+    `<div class="ct-li"><span>${esc(x.name)}${x.sub || x.note ? `<small>${esc(x.sub || x.note)}</small>` : ''}</span><b>${money(x.m)}</b></div>`).join('')}</td>${mc && CT_MC_ON ? '<td></td>' : ''}</tr>`;
   const go = (k, on) => on ? `<button type="button" class="btn btn-primary btn-xs ct-go" data-ctgo="${esc(k)}">Transfer</button>` : '';
   const rows = S.rows.map(p=>{ const k = 'l:' + p.loc, left = [p.mine, p.others].some(m=>Object.values(m).some(v=>v > 0));
     p.may = left && p.kind!=='event' && ctWith(()=>ctMay(p.loc, p.reg));
     return `<tr><th>${esc(p.name)}${p.sub ? `<small>${esc(p.sub)}</small>` : ''}${go(k, p.may)}</th>${cell(p.mine)}${cell(p.others, k)}</tr>` + more(k, p.list.filter(h=>!h.mine)); }).join('');
   const ppl = B.people.map(p=>{ const k = 'p:' + p.key;
-    if(p.rasika && RAS_COL_ON) return `<tr><th>${esc(p.name)}</th>${cell(p.totM, ctHas(p.totM) ? k + ':m' : '')}${cell(p.totO, ctHas(p.totO) ? k : '')}</tr>`
-      + (ctHas(p.totM) ? more(k + ':m', p.listM) : '') + (ctHas(p.totO) ? more(k, p.listO) : '');   // b664
-    return `<tr><th>${esc(p.name)}${p.none ? '<small>Choose them in Menu › Reconcile Settings</small>' : ''}${go(k, p.may.some(x=>x.amt > 0))}</th>${p.mine ? cell(p.total, k) + cell({}) : cell({}) + cell(p.total, k)}</tr>` + (ctHas(p.total) ? more(k, p.list) : ''); }).join('');
+    // b670: when Rasika herself looks, all she holds is her own cash (one total, under My cash).
+    if(p.rasika && RAS_COL_ON && !(CT_MC_ON && p.mine)) return `<tr><th>${esc(p.name)}</th>${cell(p.totM, ctHas(p.totM) ? k + ':m' : '')}${cell(p.totO, ctHas(p.totO) ? k : '')}</tr>`
+      + (ctHas(p.totM) ? more(k + ':m', p.listM, true) : '') + (ctHas(p.totO) ? more(k, p.listO) : '');   // b664
+    return `<tr><th>${esc(p.name)}${p.none ? '<small>Choose them in Menu › Reconcile Settings</small>' : ''}${go(k, p.may.some(x=>x.amt > 0))}</th>${p.mine ? cell(p.total, k) + cell({}) : cell({}) + cell(p.total, k)}</tr>` + (ctHas(p.total) ? more(k, p.list, p.mine) : ''); }).join('');
   openModal(`${mHead('Cash Tracker')}
     <div class="m-body">
       <table class="cash-tbl ct-tbl">
@@ -28304,7 +28343,9 @@ function ctGive(g){
       <div class="field"><label>To</label>${comboHTML('ctToC', toName, 'Search people')}</div>
       ${toP ? `<div class="hint">${esc(toP.name)} taps to confirm they have it. Until then it shows as waiting.</div>` : ''}`
       : `<div class="hint">From <b>${esc(g.from)}</b> to <b>${esc(g.to)}</b>.</div>`}
+      ${PF_ON && list.length > 1 ? '<div class="hint">Tick places to fill in what each has, or type your own amount.</div>' : ''}
       ${curs.map(c=>`<div class="field"><label>${esc(c)} <span class="muted-note">${esc(cashFmt(have[c], c))} to transfer</span></label>
+        ${PF_ON && list.length > 1 ? list.map((x, i)=>x.cur!==c ? '' : `<label class="exp-rb ct-pf"><input type="checkbox" data-pf="${i}"><span>${esc(cashAcctName(x.acct))}</span><b>${esc(cashFmt(x.amt, c))}</b></label>`).join('') : ''}
         <input class="ct-amt" data-cur="${esc(c)}" type="number" step="0.01" min="0" max="${have[c]}" data-maxmsg="No more than ${esc(cashFmt(have[c], c))}" inputmode="decimal" placeholder="0.00"></div>`).join('')}
       <div class="field"${toP ? ' hidden' : ''}><label>Note (optional)</label><input id="ctNote" type="text" autocomplete="off"></div>
       <div class="err" id="modalErr"></div>
@@ -28314,10 +28355,18 @@ function ctGive(g){
   const err = m => { $('#modalErr').textContent = m; };
   $('#ctBack').addEventListener('click', ()=>ctDraw());
   if(ppl.length && list0.some(x=>evAcct(x.acct))) comboBind('ctToC', [{v:'', l:CT_RASIKA}].concat(ppl.map(q=>({v:q.email, l:q.name}))), pick, v=>{ if(v!==pick) ctGive(Object.assign({}, g, {pick:v})); });
-  const send = async want => {
+  /* b671 (Gita, 28 Dec 2026, 4:44 PM IST: "In the cash tracker. I should be able to choose to transfer pre-filled amounts from the
+     events OR enter my own amount. Push to live right away."): a tick beside each place fills its amount into the box; typing in
+     the box clears that currency's ticks. Ticked places send exactly their own cash. */
+  const pf = () => [...document.querySelectorAll('#modal [data-pf]:checked')].map(b=>list[+b.dataset.pf]);
+  if(PF_ON) document.querySelectorAll('#modal [data-pf]').forEach(b=>b.addEventListener('change', ()=>{ const c = list[+b.dataset.pf].cur, n = ctSum(pf().filter(x=>x.cur===c))[c],
+    i = document.querySelector(`#modal .ct-amt[data-cur="${CSS.escape(c)}"]`); if(i) i.value = n ? String(n) : ''; err(''); }));
+  if(PF_ON) document.querySelectorAll('#modal .ct-amt').forEach(i=>i.addEventListener('input', ()=>{
+    document.querySelectorAll('#modal [data-pf]').forEach(b=>{ if(list[+b.dataset.pf].cur===i.dataset.cur) b.checked = false; }); }));
+  const send = async (want, only) => {
     if(CT.busy) return;
     const stamp = 'CM' + Date.now().toString(36) + Math.random().toString(36).slice(2,5), items = [], note = $('#ctNote').value.trim();
-    Object.keys(want).forEach(c=>{ let n = want[c]; list.filter(x=>x.cur===c).forEach(x=>{ const a = ctR2(Math.min(n, x.amt)); if(a < 0.005) return;
+    Object.keys(want).forEach(c=>{ let n = want[c]; (only || list).filter(x=>x.cur===c).forEach(x=>{ const a = ctR2(Math.min(n, x.amt)); if(a < 0.005) return;
       items.push({id:stamp + '_' + items.length, fromAcct:x.acct, toAcct:x.to, cur:c, amt:a}); n = ctR2(n - a); }); });
     if(!items.length) return;
     if(toP){   // b628: one handover per place, to them, marked as cash already counted
@@ -28346,8 +28395,9 @@ function ctGive(g){
   $('#ctSome').addEventListener('click', ()=>{
     const want = {}; let bad = '';
     document.querySelectorAll('#modal .ct-amt').forEach(i=>{ const v = ctR2(i.value), c = i.dataset.cur; if(v < 0) bad = 'Enter an amount greater than zero.'; if(v > have[c] + 0.004) bad = 'No more than ' + cashFmt(have[c], c) + '.'; if(v > 0) want[c] = v; });
-    if(bad || !ctHas(want)){ err(bad || 'Type how much to transfer, or press Transfer All.'); return; }
-    send(want); });
+    if(bad || !ctHas(want)){ err(bad || (PF_ON && list.length > 1 ? 'Tick a place or type how much to transfer, or press Transfer All.' : 'Type how much to transfer, or press Transfer All.')); return; }
+    const t = PF_ON ? pf() : [], ts = ctSum(t);
+    send(want, t.length && Object.keys(want).every(c=>Math.abs((ts[c]||0) - want[c]) < 0.005) ? t.concat(list.filter(x=>!t.includes(x))) : null); });
 }
 const ctTouches = (S, c) => S.all || S.places.some(p=>p.loc===c.fromAcct || p.loc===c.toAcct) || S.regs.some(r=>{ const a = regionBankId(r.regionId); return a===c.fromAcct || a===c.toAcct; });
 function ctChangeHTML(S){
@@ -32391,11 +32441,11 @@ function addStockMultiModal(o){
   async function loadCtx(d, p){
     d.place = p; d.ctx = null; d.err = ''; const mine = ++d.tok;
     if(p.seasonId===STATE.activeSeason){ d.ctx = makeStockCtx(p, null); render(); return; }
-    const cached = seasonCacheLoad(p.seasonId);
+    const cached = seasonCacheFirst(p.seasonId);
     if(cached && cached.state) d.ctx = makeStockCtx(p, cached.state);
     render();
     try{
-      const r = await post({action:'getState', season:p.seasonId});
+      const r = await seasonAsk(p.seasonId);
       if(mine!==d.tok) return;
       if(!r || !r.state) throw new Error('Could not open that season.');
       seasonCacheSave(p.seasonId, r.state, r.rev);
@@ -32407,11 +32457,11 @@ function addStockMultiModal(o){
     M.from = p; M.fctx = null; const mine = ++M.ftok;
     if(!p){ render(); return; }
     if(p.seasonId===STATE.activeSeason){ M.fctx = makeStockCtx(p, null); render(); return; }
-    const cached = seasonCacheLoad(p.seasonId);
+    const cached = seasonCacheFirst(p.seasonId);
     if(cached && cached.state) M.fctx = makeStockCtx(p, cached.state);
     render();
     try{
-      const r = await post({action:'getState', season:p.seasonId});
+      const r = await seasonAsk(p.seasonId);
       if(mine!==M.ftok) return;
       if(!r || !r.state) throw new Error('Could not open that season.');
       seasonCacheSave(p.seasonId, r.state, r.rev);
@@ -33495,11 +33545,11 @@ function addStockModal(opts){
     const mine = ++loadToken;
     ctx = null;
     if(p.seasonId===STATE.activeSeason){ ctx = newCtx(p, null); draw(); return; }
-    const cached = seasonCacheLoad(p.seasonId);
+    const cached = seasonCacheFirst(p.seasonId);
     if(cached && cached.state){ ctx = newCtx(p, cached.state); ctx.fresh = false; }
     draw();
     try{
-      const d = await post({action:'getState', season:p.seasonId});
+      const d = await seasonAsk(p.seasonId);
       if(mine!==loadToken) return;                // another place was chosen meanwhile
       if(!d || !d.state) throw new Error('Could not open that season.');
       seasonCacheSave(p.seasonId, d.state, d.rev);
@@ -34579,11 +34629,11 @@ function subtractStockModal(){
     const mine = ++loadToken;
     ctx = null;
     if(p.seasonId===STATE.activeSeason){ ctx = makeStockCtx(p, null); draw(); return; }
-    const cached = seasonCacheLoad(p.seasonId);
+    const cached = seasonCacheFirst(p.seasonId);
     if(cached && cached.state){ ctx = makeStockCtx(p, cached.state); ctx.fresh = false; }
     draw();
     try{
-      const d = await post({action:'getState', season:p.seasonId});
+      const d = await seasonAsk(p.seasonId);
       if(mine!==loadToken) return;
       if(!d || !d.state) throw new Error('Could not open that season.');
       seasonCacheSave(p.seasonId, d.state, d.rev);
@@ -34701,11 +34751,11 @@ function notArrivedModal(){
     const mine = ++loadToken;
     ctx = null;
     if(p.seasonId===STATE.activeSeason){ ctx = makeStockCtx(p, null); draw(); return; }
-    const cached = seasonCacheLoad(p.seasonId);
+    const cached = seasonCacheFirst(p.seasonId);
     if(cached && cached.state){ ctx = makeStockCtx(p, cached.state); ctx.fresh = false; }
     draw();
     try{
-      const d = await post({action:'getState', season:p.seasonId});
+      const d = await seasonAsk(p.seasonId);
       if(mine!==loadToken) return;
       if(!d || !d.state) throw new Error('Could not open that season.');
       seasonCacheSave(p.seasonId, d.state, d.rev);
@@ -35049,6 +35099,10 @@ const SEASON_CACHE = 'tbs_season_' + (SHARE_KEY ? SHARE_KEY + '_' : '');
 function seasonCacheSave(id, state, rev){
   try{ localStorage.setItem(SEASON_CACHE+id, JSON.stringify({rev, state, who:cacheWho()})); }catch(e){}
 }
+/* b673 (Gita: "no old data ... ever flash"): choosing a place in another season listed the counts as last seen on this phone,
+   which then changed. The form now says it is opening until the latest are here; the saved copy is only for no signal. */
+const seasonCacheFirst = id => navigator.onLine===false ? seasonCacheLoad(id) : null;
+const seasonAsk = (id, o) => post({action:'getState', season:id}, o).catch(e=>{ const c = e && e.network ? seasonCacheLoad(id) : null; if(c && c.state) return c; throw e; });
 function seasonCacheLoad(id){
   try{
     const c = JSON.parse(localStorage.getItem(SEASON_CACHE+id) || 'null');
@@ -35148,6 +35202,23 @@ function woJump(){
     // No scrolling (b297, Gita): the page stays at the height you were at.
   }, 60);
 }
+/* b672 (Gita, 28 Dec: "make sure this rule is being followed on every aspect of the app": no old data ever flashes): a season
+   opened before used to show its saved figures and then change to the latest. Now they show at once only when nothing at all
+   was saved anywhere since they were kept (the records' number is the same, and the live line is open to say so). Otherwise
+   the page waits for the server: "Opening…" if that takes a moment, the saved copy by choice after 10 seconds, and by itself
+   when there is no signal. */
+const recNow = rev => rev === REV && REV >= 0 && LIVE.open && !LIVE.due;
+const SEA = { n:0, done:null };
+function seasonWait(){
+  if(SEA.done) SEA.done();
+  const html = document.documentElement; html.classList.add('sea-wait'); $('#bootOld').hidden = true;
+  const sign = setTimeout(()=>html.classList.add('sea-sign'), 400);
+  let old = 0, end = 0;
+  const done = SEA.done = () => { if(SEA.done !== done) return; SEA.done = null; clearTimeout(sign); clearTimeout(old); clearTimeout(end);
+    $('#bootOld').hidden = true; html.classList.remove('sea-wait', 'sea-sign'); };
+  old = setTimeout(()=>bootOldOffer(done), 10000); end = setTimeout(done, 25000);
+  return done;
+}
 async function switchSeason(id, so){
   so = so || {};
   if(!id || id===STATE.activeSeason) return;
@@ -35157,6 +35228,9 @@ async function switchSeason(id, so){
   seasonCacheSave(STATE.activeSeason, BASE, REV);
 
   const cached = seasonCacheLoad(id);
+  // In Finance (quiet) the sales pages are not on screen.
+  if(SEA.done) SEA.done();
+  const shownNow = !cached || (so.quiet && FINP.on) || recNow(cached.rev) ? () => {} : seasonWait();
   if(cached){
     showSeason(cached.state, cached.rev, id);
     setStatus('load','Refreshing…');
@@ -35183,7 +35257,7 @@ async function switchSeason(id, so){
   }catch(err){
     setStatus('bad','Error');
     toast('Could not load that season — ' + err.message, true);
-  }
+  }finally{ if(myEpoch === SEASON_EPOCH) shownNow(); }
 }
 
 /* Quietly fetch the other seasons once, so switching to them is instant too.
@@ -39038,10 +39112,10 @@ function swLabel(holderId, st){
 function placeCtx(place, cb){
   if(place.seasonId===STATE.activeSeason){ cb(makeStockCtx(place, null)); return ()=>{}; }
   let live = true;
-  const cached = seasonCacheLoad(place.seasonId);
+  const cached = seasonCacheFirst(place.seasonId);
   let ctx = (cached && cached.state) ? makeStockCtx(place, cached.state) : null;
   if(ctx){ ctx.fresh = false; cb(ctx); }
-  post({action:'getState', season:place.seasonId}).then(d=>{
+  seasonAsk(place.seasonId).then(d=>{
     if(!live) return;
     if(!d || !d.state) throw new Error('Could not open that season.');
     seasonCacheSave(place.seasonId, d.state, d.rev);
@@ -42185,7 +42259,7 @@ document.addEventListener('click',async e=>{
   if(a==='viewpanel'){
     const id = t.dataset.panel; VIEWS[id] = VIEWS[id]==='list' ? 'cards' : 'list';
     try{ localStorage.setItem('tbs_views', JSON.stringify(VIEWS)); }catch(e){}
-    sectionViews(); try{ fitCards(); foldRows(); }catch(e){} return;   // b671: laid out at once, not a moment later
+    sectionViews(); try{ fitCards(); foldRows(); }catch(e){} return;   // b673: laid out at once, not a moment later
   }
   if(a==='snopen'){ snShow(SN_TOGGLE_ON ? !(SN.open || SN.pinned) : true); if(SN_TOGGLE_ON && SN.pinned && !SN.open){ SN.pinned = false; renderAdmin(); } return; }
   /* b436 (Gita, 17 Dec 12:13 IST: "Tapping the three lines when the menu is open should close it (in
