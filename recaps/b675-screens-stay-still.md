@@ -1,4 +1,4 @@
-# b674: the screen stays still, and typing goes on where it was
+# b675: the screen stays still, and typing goes on where it was
 
 Gita, 28 Dec 2026, 4:42 PM IST: "I've seen twitchy screens on mobile. Please go through and make sure this rule is being followed on
 every aspect of the app. When users are entering data, they shouldn't ever have to find where they left off. It should be
@@ -23,4 +23,4 @@ Left as they were: an error message still scrolls into view; a full-screen searc
 the payment type above it, so the buttons move up a line.
 
 Records changed: none. Server reads and writes: none added.
-Test: node test/browser-still674.js (iPhone 390, iPhone SE, Android 412, desktop; keypad up and down). Not tried on a real phone.
+Test: node test/browser-still675.js (iPhone 390, iPhone SE, Android 412, desktop; keypad up and down). Not tried on a real phone.
