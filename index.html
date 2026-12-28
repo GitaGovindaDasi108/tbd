@@ -4607,7 +4607,7 @@ function fromLocalInput(str){
 /* b648 (Gita, 28 Dec 2026, 1:20 PM IST: "Can we display decimals in rupees only when there are values? If it's .00 then the
    digits beyond the decimals don't need to show."): the two places that still wrote ₹ amounts with .00 (Cash Tracker
    amounts and receipts) leave it off whole rupees. Other currencies keep their .00. Practice first. */
-const INR_TRIM_ON = PRACTICE_NEW;
+const INR_TRIM_ON = true;   // live (Gita, 28 Dec 2026, 1:23 PM IST: "Push rupees live")
 const fmt = n => { const v = Math.round((Number(n)||0)*100)/100;
   return v.toLocaleString('en-US', Number.isInteger(v) ? {maximumFractionDigits:0} : {minimumFractionDigits:2, maximumFractionDigits:2}); };
 // Money always shows its cents, .00 included (b299, Gita).
