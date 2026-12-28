@@ -63,7 +63,7 @@ const SIZES = [{ tag: 'iPhone SE', w: 320, h: 568, touch: 1, ios: 1 }, { tag: 'i
     const change = async (n, open, go) => { const a = rows(); await open(); await go(); sent.length = 0; await through(n); const d = diff(a, rows()); await ev(() => closeModal()); return d; };
     const start = async () => { await page.goto('http://app.test/index.html' + (process.env.LIVE ? '' : '?practice')); await page.waitForFunction(() => typeof ME !== 'undefined' && ME && STATE && STATE.events && !STATE.loading, null, { timeout: 20000 }); await wait(500); await ev(() => goTo('region', 'rg_d')); await wait(500); };
     const X = { O, B, C, T, ck, ev, tap, fill, saved, val, edit, noop, change, start, log, exps, state, rows, diff, wait, fits, sent, page: () => page, shot, SA, z, err };
-    for (const f of (process.env.PART || 'transfer,addstock,batch,recon,misc,more').split(',')) await require('./edit676/' + f + '.js')(X);
+    for (const f of (process.env.PART || 'transfer,addstock,batch,recon,misc,more,cash').split(',')) await require('./edit676/' + f + '.js')(X);
     ck(T + 'no page errors', !errs.length, errs); await ctx.close();
     } catch (e) { ck(T + 'finished (at: ' + step + ')', false, String(e.message || e).slice(0, 700)); if (SHOT && page) await page.screenshot({ path: `${SHOT}/ERR-${z.w}.png` }).catch(() => {}); }
   }
