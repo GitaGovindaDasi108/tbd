@@ -131,6 +131,9 @@ header.masthead{
   display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap}
 .status{display:flex;align-items:center;gap:6px;background:rgba(0,0,0,.18);
   padding:4px 10px;border-radius:999px;font-size:11.5px;color:#FFF3DE;white-space:nowrap}
+/* b675: "Saving…" and "Up to date · 11:14:18" take the same room, spinner or not, so the buttons beside it stay put. */
+.status > #statusText{min-width:134px;font-variant-numeric:tabular-nums}
+.status .spin{margin-left:-18px}
 .dot{width:8px;height:8px;border-radius:50%;background:#bbb;box-shadow:0 0 0 3px rgba(255,255,255,.15);flex:none}
 .dot.ok{background:#8FE3A6} .dot.bad{background:#FF9B8A} .dot.load{background:#FFD98A;animation:pulse 1s infinite}
 @keyframes pulse{0%,100%{opacity:.4}50%{opacity:1}}
@@ -2829,6 +2832,9 @@ html.ppf-on :is(.ptg-scroll,.pm-wrap,.fin-scroll,.fin-ovw,.xf-scroll,.sb-wrap){-
 .pp.pp-full > .pp-list{position:static;flex:1 1 auto;min-height:0;max-height:none;box-shadow:none;overflow:auto}
 .pp.pp-full > .pp-list .pp-row{padding:11px 12px;font-size:15px}
 @keyframes pop{from{transform:translateY(8px);opacity:.6}to{transform:none;opacity:1}}
+/* b675: on phones and tablets the page under a window doesn't move with it (a window moved aside leaves the page free, b518). */
+@media (pointer:coarse){ html:has(#overlay.show:not(.ov-free)){overflow:hidden} }
+.still-room{flex:none;pointer-events:none}
 /* A form redrawn in place (b263) doesn't pop in again: it just changes. */
 .modal.still{animation:none}
 .modal h3{font-family:'Marcellus',serif;font-weight:400;font-size:21px;color:var(--gold-l);
@@ -3871,7 +3877,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b674</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b675</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -4217,8 +4223,9 @@ if(BN6_ON && typeof document.addEventListener==='function'){
 document.addEventListener('click', e=>{
   if(!BN4_ON) return;
   const b = e.target.closest && e.target.closest('button'); if(!b || !/^\s*[＋+]/.test(b.textContent)) return;
-  const mb = b.closest('.m-body, .modal'), st = mb ? mb.scrollTop : 0, x = window.scrollX, y = window.scrollY;
-  const keep = () => { if(mb && mb.isConnected && mb.scrollTop !== st) mb.scrollTop = st; if(window.scrollY !== y) window.scrollTo(x, y); };
+  const mb = b.closest('.m-body, .modal'), st = mb ? mb.scrollTop : 0, x = window.scrollX, y = window.scrollY, bt = b.getBoundingClientRect().top;
+  const keep = () => { if(b.isConnected && Math.abs(b.getBoundingClientRect().top - bt) <= 1) return;   // b675: the button itself is what stays put (stayHold)
+    if(mb && mb.isConnected && mb.scrollTop !== st) mb.scrollTop = st; if(window.scrollY !== y) window.scrollTo(x, y); };
   requestAnimationFrame(()=>{ keep(); setTimeout(keep, 80); });
 }, true);
 /* b505: switch Practice ⇄ Training (App Developers). */
@@ -7091,7 +7098,7 @@ async function pull(){
   })();
   savePos();
   applyLevelTheme();
-  STATE = derive(); cacheSave(); renderAll(); backToBoot();
+  STATE = derive(); cacheSave(); renderSoon(); backToBoot();
   setStatus(OPS.length?'load':'ok', OPS.length?('Saving '+OPS.length+'…'):('Up to date · '+clock()));
 }
 
@@ -10013,7 +10020,7 @@ async function pageNewCheck(){
       PAGE_NEW.n = n;
     }catch(e){}
     PAGE_NEW.t = 0;
-    try{ checkServerBuild(); }catch(e){}
+    try{ steady(checkServerBuild); }catch(e){}
   }, wait);
 }
 function checkServerBuild(){
@@ -10076,14 +10083,200 @@ function setViewMode(mode){
 }
 try{ if(localStorage.getItem('tbs_view')==='list') setTimeout(()=>setViewMode('list'), 0); }catch(e){}
 
+/* ---- The screen stays still, and typing goes on where it was (b675) ----
+   Gita, 28 Dec 2026, 4:42 PM IST: "I've seen twitchy screens on mobile. Please go through and make sure this rule is being
+   followed on every aspect of the app. When users are entering data, they shouldn't ever have to find where they left off.
+   It should be intuitive for the data entry to continue."
+   The page is drawn again after every save and whenever someone else saves something. While it is taken apart it is shorter
+   for a moment, so anyone further down was thrown up the page. Chrome hides most of that by itself (scroll anchoring);
+   iPhones only do since iOS 27. So the app now does it itself, in three ways:
+   - pageHold: around a redraw of the page. What you are looking at, sideways-scrolled tables, the lists inside boxes and
+     the box you are typing in are where they were afterwards.
+   - stayHold: around every tap and every keystroke, on the page and in windows. What you touched stays under your finger
+     when something above it opens, closes or is drawn again, and the box you were in or tapping keeps the cursor.
+   - the page under a window keeps its place (the lock in the styles, and STILL.under). */
+const STILL = { tap:null, depth:0, late:null, at:'', scrolled:new Set(), under:null, moved:0, due:0, typed:0, press:null };
+const STILL_VOLATILE = /^(phOrig|phShown|orig|shown|rewritten|key|nf|plw|keepTitle|touched|minusKey|lh)$/;
+/* Which page this is: a redraw of the same one keeps your place, another one starts as it always did. */
+const stillPlace = () => { try{ return FINP.on ? ['fin', FINP.sec, FINP.scope].join('|') : [CUR_LEVEL, CUR_REGION, CUR_LOC, (STATE && STATE.activeSeason) || '', curSub() || ''].join('|'); }catch(e){ return ''; } };
+const stillBox = el => { const pp = el.closest('.pp-full'); return (pp && pp._ppfKeep && pp._ppfKeep.isConnected ? pp._ppfKeep : el).getBoundingClientRect(); };   // b358: a list open full screen stands for its own spot in the form
+/* How to find the same control again once what it was in has been drawn anew. */
+function stillKey(el, root){
+  if(!el || !root || !root.contains(el) || el===root) return null;
+  let sel = '';
+  if(el.id) sel = '#' + CSS.escape(el.id);
+  else{
+    sel = el.tagName.toLowerCase();
+    [...el.attributes].forEach(a=>{ if(a.name.indexOf('data-')===0 && !STILL_VOLATILE.test(a.name.slice(5).replace(/-(\w)/g, (m, c)=>c.toUpperCase()))) sel += `[${a.name}="${CSS.escape(a.value)}"]`; });
+    if(el.name) sel += `[name="${CSS.escape(el.name)}"]`;
+    if(sel.indexOf('[') < 0 && el.classList[0]) sel += '.' + CSS.escape(el.classList[0]);
+    const up = el.parentElement && el.parentElement.closest('[id],[data-id],[data-b],[data-i]');
+    if(up && up!==root && root.contains(up)) sel = (up.id ? '#' + CSS.escape(up.id) : ['data-id', 'data-b', 'data-i'].filter(a=>up.hasAttribute(a)).map(a=>`[${a}="${CSS.escape(up.getAttribute(a))}"]`).join('')) + ' ' + sel;
+  }
+  try{ const L = [...root.querySelectorAll(sel)], n = L.indexOf(el); return n < 0 ? null : {sel, n, of:L.length}; }catch(e){ return null; }
+}
+/* Only when it is surely the same one: the same number of look-alikes as before, or the only one. */
+function stillFind(k, root){
+  if(!k || !root) return null;
+  const L = root.querySelectorAll(k.sel); return L.length===k.of || (k.of===1 && L.length===1) ? L[k.n] || null : null;
+}
+const stillField = el => !!(el && el.matches && el.matches('input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=button]),textarea,select,[contenteditable="true"]'));
+function stillCaret(el){ let c = null; try{ if(typeof el.selectionStart==='number') c = [el.selectionStart, el.selectionEnd]; }catch(e){} return c; }
+function stillFocus(el, val, caret){
+  if(!el || el.disabled || !el.focus) return;
+  try{ if(val!=null && el.value!==val && el.tagName!=='SELECT') el.value = val; }catch(e){}
+  try{ el.focus({preventScroll:true}); }catch(e){}
+  try{ if(caret) el.setSelectionRange(caret[0], caret[1]); }catch(e){}
+}
+/* Room under the last line, only as much as keeps the view where it is when the page or a list got shorter; it goes as you
+   scroll up. */
+function stillRoom(box, want){
+  const page = box===document.documentElement;
+  if(page){ const b = document.body; b.style.minHeight = ''; const n = b.getBoundingClientRect().bottom + scrollY; box._room = want > n + 1 ? want : 0; b.style.minHeight = box._room ? want + 'px' : ''; return; }
+  let f = box.querySelector(':scope > .still-room'); const n = box.scrollHeight - (f ? f.offsetHeight : 0), h = Math.ceil(want - n);
+  if(h <= 1){ if(f) f.remove(); return; }
+  if(!f){ f = document.createElement('div'); f.className = 'still-room'; f.setAttribute('aria-hidden', 'true'); box.appendChild(f); }
+  f.style.height = h + 'px';
+}
+function stillRoomLess(box){
+  const page = box===document.documentElement;
+  if(page){ if(!box._room) return; const want = Math.round(scrollY + innerHeight); if(want < box._room - 1) stillRoom(box, want); return; }
+  const f = box.querySelector && box.querySelector(':scope > .still-room'); if(!f) return;
+  const spare = box.scrollHeight - box.scrollTop - box.clientHeight; if(spare > 1){ const h = f.offsetHeight - spare; if(h > 1) f.style.height = h + 'px'; else f.remove(); }
+}
+/* What is on screen, a few lines of it, nearest the top first (the thing just tapped before any of them). */
+function stillAnchors(main){
+  const out = [], add = el => { const k = stillKey(el, main); if(k && !out.some(a=>a.k.sel===k.sel && a.k.n===k.n)){ const r = el.getBoundingClientRect(); out.push({k, top:r.top, left:r.left}); } };
+  const T = STILL.tap; if(T && Date.now() - T.t < 1500 && T.el.isConnected && main.contains(T.el)){ const r = T.el.getBoundingClientRect(); if(r.height && r.bottom > 0 && r.top < innerHeight) add(T.el); }
+  const x = Math.min(innerWidth / 2, main.getBoundingClientRect().left + main.clientWidth / 4);
+  for(const f of [.12, .3, .5, .7, .88]){
+    let el = document.elementsFromPoint(x, innerHeight * f).find(e=>e!==main && main.contains(e)); if(!el) continue;
+    // Inside a list that scrolls by itself, the list is what stands still.
+    for(let p = el; p && p!==main; p = p.parentElement) if(p.scrollHeight > p.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(p).overflowY)) el = p;
+    el = el.closest('[data-id],[data-act],[data-fold],[data-key],[id]'); if(el && el!==main && main.contains(el)) add(el);
+  }
+  return out;
+}
+function pageHold(){
+  const main = document.querySelector('main'), html = document.documentElement; if(!main) return ()=>{};
+  const y = scrollY, tall = html.scrollHeight, anchors = y > 0 && !BACKTO.restoring ? stillAnchors(main) : [];
+  const lists = [...STILL.scrolled].filter(el=>{ if(!el.isConnected){ STILL.scrolled.delete(el); return false; } return main.contains(el) && (el.scrollTop || el.scrollLeft); })
+    .map(el=>{ let line = null; if(el.scrollTop){ const r = el.getBoundingClientRect(), q = [...el.querySelectorAll('[data-id]')].find(x=>x.getBoundingClientRect().bottom > r.top + 4); if(q) line = {k:stillKey(q, main), off:q.getBoundingClientRect().top - r.top}; }
+      return {el, k:stillKey(el, main), t:el.scrollTop, l:el.scrollLeft, line}; });
+  const a = document.activeElement, inPage = a && stillField(a) && !a.closest('.overlay'), scope = inPage ? (a.closest('main') || a.closest('header') || document.body) : null;
+  const foc = inPage ? {el:a, k:stillKey(a, scope), scope, v:a.value, c:stillCaret(a)} : null;
+  document.body.style.minHeight = tall + 'px';      // never shorter while it is taken apart
+  return ()=>{
+    lists.forEach(L=>{ const el = L.el.isConnected ? L.el : stillFind(L.k, main); if(!el) return;
+      if(el.scrollLeft!==L.l) el.scrollLeft = L.l; if(el.scrollTop!==L.t) el.scrollTop = L.t;
+      const q = L.line && stillFind(L.line.k, main); if(q && el.contains(q)){ const d = q.getBoundingClientRect().top - el.getBoundingClientRect().top - L.line.off; if(Math.abs(d) > 1) el.scrollTop += d; }
+      STILL.scrolled.add(el); });
+    if(foc && !foc.el.isConnected && (document.activeElement===document.body || !document.activeElement)) stillFocus(stillFind(foc.k, foc.scope), foc.v, foc.c);
+    let to = y;
+    for(const A of anchors){ const el = stillFind(A.k, main); if(!el) continue; const r = el.getBoundingClientRect(); if(!r.height || Math.abs(r.left - A.left) > 2) continue; to = Math.max(0, scrollY + r.top - A.top); break; }
+    if(Math.abs(scrollY - to) > 1) window.scrollTo(scrollX, to);
+    stillRoom(html, y > 0 ? Math.floor(scrollY + innerHeight) : 0);
+    if(STILL.under) STILL.under.y = scrollY;
+  };
+}
+/* Around anything that draws the page, or part of it, again. */
+function steady(fn){
+  const at = stillPlace(), same = STILL.at===at, html = document.documentElement;
+  if(STILL.depth || !same || html.classList.contains('app-boot')){
+    if(!same && !STILL.depth && html._room){ html._room = 0; document.body.style.minHeight = ''; }
+    STILL.at = at; return fn(); }
+  let keep = null; try{ keep = pageHold(); }catch(e){}
+  const late = STILL.late = []; STILL.depth++;
+  try{ return fn(); }
+  finally{
+    STILL.late = null; late.forEach(f=>{ try{ f(); }catch(e){} });   // the last touches (wording, switches) before it is seen, not a moment after
+    try{ balNow(); }catch(e){}
+    try{ sxNow(); }catch(e){}      // a wide table's ‹ › bar takes room of its own
+    STILL.depth--;
+    if(keep){ try{ keep(); }catch(e){}
+      /* Date boxes, phone boxes and searchable drop-downs are put in place just after this, still before anything is seen:
+         once more then, unless the caller went somewhere on purpose. */
+      const y = scrollY; Promise.resolve().then(()=>{ try{ if(!STILL.depth && Math.abs(scrollY - y) <= 1 && STILL.at===stillPlace()) keep(); }catch(e){} }); }
+    else document.body.style.minHeight = '';
+  }
+}
+/* The last touches of a redraw: within a held one straight away, otherwise a moment later, as before. */
+const stillLater = f => { if(STILL.late) STILL.late.push(f); else setTimeout(f, 0); };
+/* A change from someone else waits while you are choosing or typing in a box on the page (a list would shut in your face);
+   it is drawn once you leave the box, or stop for a few seconds. */
+const stillBusy = () => { const a = document.activeElement; return stillField(a) && !a.closest('.overlay') && Date.now() - STILL.typed < (a.tagName==='SELECT' ? 20000 : 5000); };
+function renderSoon(){
+  if(!stillBusy()){ clearTimeout(STILL.due); STILL.due = 0; renderAll(); return; }
+  clearTimeout(STILL.due); STILL.due = setTimeout(renderSoon, 700);
+}
+const STILL_CTL = 'button,a,summary,label,select,input,textarea,[data-act],[role="button"],[contenteditable="true"]';
+/* The same window drawn again whole: the cursor goes back to the box it was in, and that box stays where it was. */
+function modalHold(){
+  const m = $('#modal'), a = document.activeElement; if(!stillField(a) || !m.contains(a) || a.closest('.pp-full')) return null;
+  const k = stillKey(a, m), v = a.value, c = stillCaret(a), t = a.getBoundingClientRect().top;
+  return () => { const b = m.querySelector('.m-body'), n = stillFind(k, m); if(!n || !b || document.activeElement!==document.body || n.classList.contains('pp-in')) return;
+    stillFocus(n, null, n.value===v ? c : null); const d = n.getBoundingClientRect().top - t; if(Math.abs(d) > 1) b.scrollTop += d; };
+}
+function stayHold(e){
+  let el = e.target && e.target.closest && (e.target.closest(STILL_CTL) || e.target.closest('h2,tr,li,[data-id]')); if(!el) return;
+  if(el.classList.contains('dt-real') && el._dt) el = el._dt;                    // b303: the date box you see
+  if(el.closest('.pp-row, .pp-list')){ const pp = el.closest('.pp'); el = (pp && pp.querySelector('.pp-in')) || el; }   // a pick from a list: its box
+  const mb = el.closest('.m-body'), main = document.querySelector('main'); if(!mb && !(main && main.contains(el))) return;
+  const root = mb ? mb.closest('.modal') : main, box = mb || document.documentElement, head = () => mb ? ((root.querySelector('h3')||{}).textContent || '') : stillPlace();
+  const top = () => mb ? now().scrollTop : scrollY, now = () => mb ? (mb.isConnected ? mb : root.querySelector('.m-body')) : box, r0 = stillBox(el);
+  if(!r0.height) return;
+  const T = {h:head(), k:stillKey(el, root), t:r0.top, l:r0.left, s:top(), max:box.scrollHeight - box.clientHeight, ch:mb ? box.clientHeight : innerHeight, id:Date.now()};
+  if(!mb) STILL.tap = {el, t:Date.now()};
+  const a = document.activeElement, foc = stillField(a) && root.contains(a) ? {el:a, k:stillKey(a, root), v:a.value, c:stillCaret(a)} : null;
+  let over = false;
+  const fix = () => {
+    if(over || STILL.moved > T.id || !root.isConnected || (mb && !root.closest('.overlay.show')) || head()!==T.h){ over = true; return; }
+    const b = now(); if(!b){ over = true; return; }
+    if(foc && !foc.el.isConnected && (document.activeElement===document.body || !document.activeElement)) stillFocus(stillFind(foc.k, root), foc.v, foc.c);
+    const c = el.isConnected ? el : stillFind(T.k, root); if(!c) return;
+    const r = stillBox(c); if(!r.height || Math.abs(r.left - T.l) > 2) return;
+    const d = r.top - T.t, s = top(), max = b.scrollHeight - (mb ? b.clientHeight : innerHeight); if(Math.abs(d) <= 1) return;
+    /* The app itself went somewhere on purpose (to an error, to the next question): left alone. A shorter list pulling the
+       view up with it is not on purpose. */
+    if(Math.abs(s - T.s) > 1 && !(s < T.s && s >= max - 1 && max < T.max) && !(mb && !mb.isConnected && s===0)){ over = true; return; }
+    const to = Math.max(0, s + d);
+    if(to > max + 1) stillRoom(b, to + T.ch);
+    if(mb) b.scrollTop = to; else window.scrollTo(scrollX, to);
+    T.s = top(); T.max = b.scrollHeight - (mb ? b.clientHeight : innerHeight);
+  };
+  requestAnimationFrame(fix); setTimeout(fix, 90); setTimeout(fix, 240);
+}
+if(typeof document.addEventListener==='function' && typeof requestAnimationFrame==='function' && document.documentElement){
+  ['click', 'change', 'input'].forEach(ev=>document.addEventListener(ev, e=>{ if(ev!=='click') STILL.typed = Date.now(); try{ stayHold(e); }catch(x){} }, true));
+  document.addEventListener('focusin', e=>{ if(stillField(e.target)) STILL.typed = Date.now(); }, true);
+  // A finger or the wheel moving the page: from then on it goes where the person takes it.
+  ['touchmove', 'wheel'].forEach(ev=>window.addEventListener(ev, ()=>{ STILL.moved = Date.now(); }, {capture:true, passive:true}));
+  document.addEventListener('scroll', e=>{ const t = e.target; if(t && t.nodeType===1 && t!==document.documentElement){ STILL.scrolled.add(t); if(t.classList.contains('m-body')) stillRoomLess(t); } else stillRoomLess(document.documentElement); }, {capture:true, passive:true});
+  /* Going from one box to the next: leaving the first can draw the form again (prices in a new region), and the box just
+     tapped was gone before the cursor reached it. The new one in its place gets the cursor. */
+  document.addEventListener('mousedown', e=>{ const el = e.target && e.target.closest && e.target.closest('input,textarea,select'), root = el && stillField(el) && (el.closest('.modal') || el.closest('main'));
+    STILL.press = root ? {el, root, k:stillKey(el, root)} : null; if(!root) return;
+    const P = STILL.press, go = () => { if(STILL.press!==P || P.el.isConnected) return; const n = stillFind(P.k, P.root); STILL.press = null; if(n && document.activeElement!==n){ stillFocus(n); try{ if(n.select && /^(number|text|tel)$/.test(n.type) && n.value) n.select(); }catch(x){} } };
+    setTimeout(go, 0); document.addEventListener('mouseup', go, {capture:true, once:true}); }, true);
+}
+/* Whatever happened to the page under a window (an iPhone's keypad pushes it), it is where it was when the window closes. */
+function underKeep(on){
+  if(on){ if(!STILL.under) STILL.under = {y:scrollY, at:stillPlace()}; return; }
+  const U = STILL.under; STILL.under = null;
+  if(U && !BACKTO.restoring && U.at===stillPlace() && Math.abs(scrollY - U.y) > 1) window.scrollTo(scrollX, U.y);
+}
+
 function renderAll(){
   if(BOOT_HOLD) return;      // b668: not before the server has answered
+  return steady(renderAll0);
+}
+function renderAll0(){
   // b568: with several roles, the page works as the ones that cover where you now stand.
   if(STATE && STATE._nav && STATE._lens !== CUR_LEVEL + '|' + CUR_REGION + '|' + CUR_LOC) comboLens(STATE);
   // Not while a book card is held: everything is redrawn when it is dropped.
   if(dragging()){ SHELF_DRAG.redraw = true; return; }
   // One sub-region chosen (b280): the same page, over just its part of the region.
-  if(STATE && !SUB_IN && curSub()) return withSub(renderAll);
+  if(STATE && !SUB_IN && curSub()) return withSub(renderAll0);
   practiceBanner();
   try{ if(CC_ON && ME && !(typeof VIEW_AS !== 'undefined' && VIEW_AS.get())) ccTodo(); }catch(e){}   // b560
   // b465 (Gita, 18 Dec: Logistics "can see all the events and all the seasons and all the regions and all
@@ -10095,12 +10288,12 @@ function renderAll(){
   try{ recvBar(); }catch(e){}   // b655
   // The build number and the status light are for Universal; others see the light only when something is wrong (b234).
   document.body.classList.toggle('is-u', !!(STATE && isAdmin()));
-  setTimeout(sectionViews, 0);
-  setTimeout(arrangeUI, 0);
-  setTimeout(()=>{ try{ xfFirstPlace(); }catch(e){} }, 0);
+  stillLater(sectionViews);
+  stillLater(arrangeUI);
+  stillLater(()=>{ try{ xfFirstPlace(); }catch(e){} });
   if(!STATE) return;
   // Whatever wording you have rewritten is put in place after every redraw.
-  setTimeout(()=>{ try{ applyLabels(); }catch(e){} }, 0);
+  stillLater(()=>{ try{ applyLabels(); }catch(e){} });
   /* The server reports its build in the data it sends. Normally unseen; when it
      differs from this page, a banner says the Apps Script needs deploying. */
   try{ checkServerBuild(); }catch(e){}
@@ -10241,7 +10434,17 @@ function redNegatives(root){
     el.classList.toggle('fin-neg', /^\s*(?:\$\s*)?[−-]\s*[~≈]?(?:\$|[^\d\s−-]{1,3})?\s*\d/.test(el.textContent) && !/^\s*[−-]\s*$/.test(el.textContent));
   });
 }
-function fitCards(root){
+/* b675: measuring lays the page out differently for a moment, and shorter: the browser pulled anyone near the bottom up with
+   it. The page keeps its height meanwhile. */
+function tallHold(fn){
+  if(STILL.depth) return fn();      // a held redraw keeps it already
+  const b = document.body, had = b.style.minHeight, x = scrollX, y = scrollY;
+  if(y > 0) b.style.minHeight = document.documentElement.scrollHeight + 'px';
+  STILL.depth++;
+  try{ return fn(); } finally{ STILL.depth--; b.style.minHeight = had; if(y > 0 && Math.abs(scrollY - y) > 1) window.scrollTo(x, y); }
+}
+function fitCards(root){ tallHold(()=>fitCards0(root)); }
+function fitCards0(root){
   (root || document).querySelectorAll('.stat-grid, .mini-grid, .inv-grid').forEach(g=>{
     g.style.gridTemplateColumns = '';
     if(!g.offsetParent || g.closest('.list-view')) return;
@@ -10283,7 +10486,12 @@ function lhRows(root){
   });
 }
 let FIT_T = null;
-window.addEventListener('resize', ()=>{ clearTimeout(FIT_T); FIT_T = setTimeout(()=>{ try{ fitCards(); }catch(e){} }, 120); });
+/* b675: Android's keypad and address bar change only the height, and the page was laid out afresh each time under the
+   person typing. Only a new width needs that. */
+const WIDTHS = {};
+const sameWidth = who => { const w = innerWidth, was = WIDTHS[who]; WIDTHS[who] = w; return was===w; };
+['fit', 'flow', 'tot', 'fin'].forEach(sameWidth);
+window.addEventListener('resize', ()=>{ if(sameWidth('fit')) return; clearTimeout(FIT_T); FIT_T = setTimeout(()=>{ try{ fitCards(); }catch(e){} }, 120); });
 
 /* ---- Global Level: every season added up ----
    The season's own panels (titles, collections, sales, payments, warehouses)
@@ -10516,7 +10724,7 @@ function foldRows(){
   /* b531 (Gita: "When I'm on global ... the screen jumps"): laying the boxes out again never moves where you are. While
      they are measured the page can be shorter for a moment, and the browser pulled the view up with it. */
   const sy = scrollX, syY = scrollY;
-  try{ foldRows0(); }
+  try{ tallHold(foldRows0); }
   finally{ if(STEADY_ON && Math.abs(scrollY - syY) > 1) window.scrollTo(sy, syY); }
 }
 /* b533 (Gita, 22 Dec Build Notes: "nothing should ever be full screen. Half screen only on desktop", "Come up with a
@@ -10791,7 +10999,7 @@ function masPlace(flow, items, h, box, half){
   items.forEach(k=>{ try{ MAS_RO.observe(k); }catch(e){} });
 }
 let FLOW_RESIZE = 0;
-if(typeof window!=='undefined' && window.addEventListener) window.addEventListener('resize', ()=>{ clearTimeout(FLOW_RESIZE); FLOW_RESIZE = setTimeout(()=>{ try{ foldRows(); }catch(e){} }, 150); });
+if(typeof window!=='undefined' && window.addEventListener) window.addEventListener('resize', ()=>{ if(sameWidth('flow')) return; clearTimeout(FLOW_RESIZE); FLOW_RESIZE = setTimeout(()=>{ try{ foldRows(); }catch(e){} }, 150); });
 
 /* Only a tap on a heading's arrow folds it (b353, Gita: not anywhere in the
    heading). Everything else in the heading (pencils, ⇅, 📋) keeps doing what
@@ -12583,13 +12791,17 @@ function balData(roots){
     if(b && b!==document.body) b.classList.add('bal');
   });
 }
-const BAL_Q = new Set(); let BAL_T = 0;
+const BAL_Q = new Set(); let BAL_T = 0, BAL_NOW = null;
+function balNow(){ if(BAL_NOW) BAL_NOW(); }
 try{
   const mo = new MutationObserver(ms=>{
     ms.forEach(m=>{ if(m.type==='characterData') BAL_Q.add(m.target); else m.addedNodes.forEach(n=>BAL_Q.add(n)); });
     if(!BAL_T) BAL_T = setTimeout(()=>{ BAL_T = 0; const q = [...BAL_Q]; BAL_Q.clear(); try{ balData(q); }catch(e){} mo.takeRecords(); }, 0);
   });
   mo.observe(document.body, {childList:true, subtree:true, characterData:true});
+  // b675: straight away, for a page drawn again under your eyes (steady), rather than a moment after it is seen.
+  BAL_NOW = () => { mo.takeRecords().forEach(m=>{ if(m.type==='characterData') BAL_Q.add(m.target); else m.addedNodes.forEach(n=>BAL_Q.add(n)); });
+    const q = [...BAL_Q]; BAL_Q.clear(); balData(q); mo.takeRecords(); };
   balData(document.body);
 }catch(e){}
 /* Tables that scroll sideways say so (b306, Gita: "make it obvious that you
@@ -12626,7 +12838,8 @@ function sxCap(el){
   const cap = Math.round(el.clientWidth * SX_NAME);
   if(el.scrollWidth > el.clientWidth + 2 && st.offsetWidth > cap){ el.style.setProperty('--sx-cap', cap + 'px'); el.classList.add('sx-cap'); }
 }
-function sxAll(){ if(SX_T) return; SX_T = requestAnimationFrame(()=>{ SX_T = 0; document.querySelectorAll(SX_SEL).forEach(el=>{ try{ sxCap(el); sxCue(el); }catch(e){} }); }); }
+function sxNow(){ document.querySelectorAll(SX_SEL).forEach(el=>{ try{ sxCap(el); sxCue(el); }catch(e){} }); }
+function sxAll(){ if(SX_T) return; SX_T = requestAnimationFrame(()=>{ SX_T = 0; sxNow(); }); }
 try{
   new MutationObserver(ms=>{ if(ms.some(m=>![...m.addedNodes, ...m.removedNodes].every(n=>n.classList && n.classList.contains('sx-bar')))) sxAll(); })
     .observe(document.body, {childList:true, subtree:true});
@@ -12641,7 +12854,7 @@ try{
 }catch(e){}
 // The fonts change the widths once they arrive.
 try{ document.fonts && document.fonts.ready.then(()=>{ try{ layoutTotals(); }catch(e){} try{ sxAll(); }catch(e){} }); }catch(e){}
-if(typeof window!=='undefined' && window.addEventListener) window.addEventListener('resize', ()=>{ clearTimeout(TOT_T); TOT_T = setTimeout(()=>{ try{ layoutTotals(); }catch(e){} }, 100); });
+if(typeof window!=='undefined' && window.addEventListener) window.addEventListener('resize', ()=>{ if(sameWidth('tot')) return; clearTimeout(TOT_T); TOT_T = setTimeout(()=>{ try{ layoutTotals(); }catch(e){} }, 100); });
 
 function renderInventory(){
   // Not while a card is being dragged: it is redrawn when it is dropped.
@@ -15521,13 +15734,17 @@ function openModal(html,wide){
     // where I have moved the screen."): the page number in the title bar doesn't make it another window.
     const t = BN15_ON && !h.getAttribute('data-orig') ? [...h.childNodes].filter(n=>!(n.classList && n.classList.contains('h3-pg'))).map(n=>n.textContent).join('') : (h.getAttribute('data-orig') || h.textContent);
     return t.replace(/[×✕]/g,'').trim(); };
-  const again = ov.classList.contains('show') ? head(m) : null;
-  const ovTop = ov.scrollTop, bodyTop = (m.querySelector('.m-body')||{}).scrollTop || 0;
+  // b675: closed after a save and opened again at once (Payment Types, Carriers): the same window, not a new one.
+  const shut = !ov.classList.contains('show') && STILL.shut && STILL.shut.h===head(m) ? STILL.shut : null; STILL.shut = null;
+  const again = ov.classList.contains('show') || shut ? head(m) : null;
+  const ovTop = shut ? shut.ovTop : ov.scrollTop, bodyTop = shut ? shut.top : (m.querySelector('.m-body')||{}).scrollTop || 0;
+  const hold = again ? shut ? shut.hold : modalHold() : null;
   m.className='modal'+(wide?' wide':''); m.innerHTML=html;
   try{ if(BN14_ON && m.querySelector(PROTO_BACKS.join(','))) protoGuardArm(); }catch(e){}
   if(!(again!==null && again && head(m)===again) && !(BN15_ON && (FLOW.kids || FLOW.o))) modalUnfree();   // b518: a new window opens in the middle again
   if(again!==null && again && head(m)===again){
     m.classList.add('still'); ov.scrollTop = ovTop; const b = m.querySelector('.m-body'); if(b) b.scrollTop = bodyTop;
+    if(hold) requestAnimationFrame(()=>{ try{ hold(); }catch(e){} });
   }
   // Every window has its ✕ (it only closes when you ask it to: ✕, Cancel or the button that finishes it).
   if(!m.querySelector('.x')){ const h = m.querySelector('h3');
@@ -15546,6 +15763,7 @@ function openModal(html,wide){
   });
   if(!$('#overlay').classList.contains('show')) BACKTO.page = BACKTO.clicked && Date.now() - BACKTO.clicked.t < 8000 ? BACKTO.clicked : null;
   BACKTO.clicked = null;
+  try{ underKeep(true); }catch(e){}   // b675
   $('#overlay').classList.add('show');
   // Your own wording applies inside dialogs too, pencils included.
   try{ applyLabels(m); }catch(e){}
@@ -15862,7 +16080,11 @@ function allPayTypes(st){
 }
 function closeModal(){
   if((()=>{ try{ return REIMB_KEY; }catch(e){ return ''; } })()) return;   // a reimbursement link's page is its form (b254)
+  try{ if($('#overlay').classList.contains('show')){ const m = $('#modal'), h = m.querySelector('h3'), S = STILL.shut = {ovTop:$('#overlay').scrollTop, top:(m.querySelector('.m-body')||{}).scrollTop || 0, hold:modalHold(),
+    h:h ? (h.getAttribute('data-orig') || [...h.childNodes].filter(n=>!(n.classList && n.classList.contains('h3-pg'))).map(n=>n.textContent).join('')).replace(/[×✕]/g, '').trim() : ''};
+    requestAnimationFrame(()=>{ if(STILL.shut===S) STILL.shut = null; }); } }catch(e){}
   $('#overlay').classList.remove('show'); BACKTO.page = null;
+  try{ underKeep(false); }catch(e){}   // b675
   modalUnfree();
   try{ PROTO_GUARD.want = false; protoGuardDrop(); FLOW.kids = null; FLOW.o = null; EXP.flow = null; }catch(e){}
   if(MD_REIMB.length) setTimeout(()=>{ if(MD_REIMB.length && !$('#overlay').classList.contains('show')) expensesModal(null, null, MD_REIMB.shift()); }, 350);
@@ -22051,7 +22273,7 @@ function finFit(root){
   });
 }
 let finFitT = 0;
-window.addEventListener('resize', ()=>{ clearTimeout(finFitT); finFitT = setTimeout(()=>{ try{ if(FINP.on) finFit($('#fpBody')); }catch(e){} }, 150); });
+window.addEventListener('resize', ()=>{ if(sameWidth('fin')) return; clearTimeout(finFitT); finFitT = setTimeout(()=>{ try{ if(FINP.on) finFit($('#fpBody')); }catch(e){} }, 150); });
 document.addEventListener('click', e=>{
   const sp = e.target.closest && e.target.closest('.fin-short'); if(!sp) return;
   sp.textContent = sp.textContent === sp.dataset.s ? sp.dataset.f : sp.dataset.s;
@@ -23381,7 +23603,7 @@ async function finQuietRefresh(){
     FIN.D = d.result; EXP.todo = todo.result; EXP.all = all.result || []; if(o) EXP.opt = o.result; FIN.fromCache = false; FIN.recAt = recAt; if(FIN.pb) FIN.pb.d = null;
     finCacheSave();
     if(!same && FIN_LINKS) setTimeout(finLinksQuiet, 0);   // kept on screen while the latest arrive (b293)
-    if(!same && FINP.on && !$('#overlay').classList.contains('show')){ const y = window.scrollY; finRender(); window.scrollTo(0, y); }
+    if(!same && FINP.on && !$('#overlay').classList.contains('show')){ finRender(); }
     else if(!same) FIN.due = true;
   }catch(e){ FIN.due = true; }
   FIN.busy = false;
@@ -23484,7 +23706,8 @@ function finNav(){
 }
 /* The wording is put on before the page is shown (b293): drawn and then
    re-worded 60ms later, every edited word flickered from the app's own wording to yours. */
-function finRender(){
+function finRender(){ steady(finRender1); }
+function finRender1(){
   finRender0();
   try{ if(FINP.on) finShortMark($('#fpBody')); }catch(e){}
   try{ if(FINP.on) applyLabels(); }catch(e){}
@@ -24379,7 +24602,7 @@ const FIN_LINK_OPEN = new Set();
 async function finLinksQuiet(){
   try{ const L = (await post({action:'expLinkList'})).result;
     if(JSON.stringify(L) === JSON.stringify(FIN_LINKS)) return;
-    FIN_LINKS = L; if(FINP.on && FINP.sec==='reimb' && FIN.rb.tab==='links'){ const y = window.scrollY; finLinksRender(); window.scrollTo(0, y); } }catch(e){}
+    FIN_LINKS = L; if(FINP.on && FINP.sec==='reimb' && FIN.rb.tab==='links'){ steady(finLinksRender); } }catch(e){}
 }
 // Asked to be turned back on first, then the ones still working, then the rest; newest first within each.
 function finLinksSorted(){
@@ -32264,11 +32487,11 @@ function addStockMultiModal(o){
   async function loadCtx(d, p){
     d.place = p; d.ctx = null; d.err = ''; const mine = ++d.tok;
     if(p.seasonId===STATE.activeSeason){ d.ctx = makeStockCtx(p, null); render(); return; }
-    const cached = seasonCacheLoad(p.seasonId);
+    const cached = seasonCacheFirst(p.seasonId);
     if(cached && cached.state) d.ctx = makeStockCtx(p, cached.state);
     render();
     try{
-      const r = await post({action:'getState', season:p.seasonId});
+      const r = await seasonAsk(p.seasonId);
       if(mine!==d.tok) return;
       if(!r || !r.state) throw new Error('Could not open that season.');
       seasonCacheSave(p.seasonId, r.state, r.rev);
@@ -32280,11 +32503,11 @@ function addStockMultiModal(o){
     M.from = p; M.fctx = null; const mine = ++M.ftok;
     if(!p){ render(); return; }
     if(p.seasonId===STATE.activeSeason){ M.fctx = makeStockCtx(p, null); render(); return; }
-    const cached = seasonCacheLoad(p.seasonId);
+    const cached = seasonCacheFirst(p.seasonId);
     if(cached && cached.state) M.fctx = makeStockCtx(p, cached.state);
     render();
     try{
-      const r = await post({action:'getState', season:p.seasonId});
+      const r = await seasonAsk(p.seasonId);
       if(mine!==M.ftok) return;
       if(!r || !r.state) throw new Error('Could not open that season.');
       seasonCacheSave(p.seasonId, r.state, r.rev);
@@ -33368,11 +33591,11 @@ function addStockModal(opts){
     const mine = ++loadToken;
     ctx = null;
     if(p.seasonId===STATE.activeSeason){ ctx = newCtx(p, null); draw(); return; }
-    const cached = seasonCacheLoad(p.seasonId);
+    const cached = seasonCacheFirst(p.seasonId);
     if(cached && cached.state){ ctx = newCtx(p, cached.state); ctx.fresh = false; }
     draw();
     try{
-      const d = await post({action:'getState', season:p.seasonId});
+      const d = await seasonAsk(p.seasonId);
       if(mine!==loadToken) return;                // another place was chosen meanwhile
       if(!d || !d.state) throw new Error('Could not open that season.');
       seasonCacheSave(p.seasonId, d.state, d.rev);
@@ -34452,11 +34675,11 @@ function subtractStockModal(){
     const mine = ++loadToken;
     ctx = null;
     if(p.seasonId===STATE.activeSeason){ ctx = makeStockCtx(p, null); draw(); return; }
-    const cached = seasonCacheLoad(p.seasonId);
+    const cached = seasonCacheFirst(p.seasonId);
     if(cached && cached.state){ ctx = makeStockCtx(p, cached.state); ctx.fresh = false; }
     draw();
     try{
-      const d = await post({action:'getState', season:p.seasonId});
+      const d = await seasonAsk(p.seasonId);
       if(mine!==loadToken) return;
       if(!d || !d.state) throw new Error('Could not open that season.');
       seasonCacheSave(p.seasonId, d.state, d.rev);
@@ -34574,11 +34797,11 @@ function notArrivedModal(){
     const mine = ++loadToken;
     ctx = null;
     if(p.seasonId===STATE.activeSeason){ ctx = makeStockCtx(p, null); draw(); return; }
-    const cached = seasonCacheLoad(p.seasonId);
+    const cached = seasonCacheFirst(p.seasonId);
     if(cached && cached.state){ ctx = makeStockCtx(p, cached.state); ctx.fresh = false; }
     draw();
     try{
-      const d = await post({action:'getState', season:p.seasonId});
+      const d = await seasonAsk(p.seasonId);
       if(mine!==loadToken) return;
       if(!d || !d.state) throw new Error('Could not open that season.');
       seasonCacheSave(p.seasonId, d.state, d.rev);
@@ -34922,6 +35145,10 @@ const SEASON_CACHE = 'tbs_season_' + (SHARE_KEY ? SHARE_KEY + '_' : '');
 function seasonCacheSave(id, state, rev){
   try{ localStorage.setItem(SEASON_CACHE+id, JSON.stringify({rev, state, who:cacheWho()})); }catch(e){}
 }
+/* b675 (Gita: "no old data ... ever flash"): choosing a place in another season listed the counts as last seen on this phone,
+   which then changed. The form now says it is opening until the latest are here; the saved copy is only for no signal. */
+const seasonCacheFirst = id => navigator.onLine===false ? seasonCacheLoad(id) : null;
+const seasonAsk = (id, o) => post({action:'getState', season:id}, o).catch(e=>{ const c = e && e.network ? seasonCacheLoad(id) : null; if(c && c.state) return c; throw e; });
 function seasonCacheLoad(id){
   try{
     const c = JSON.parse(localStorage.getItem(SEASON_CACHE+id) || 'null');
@@ -38931,10 +39158,10 @@ function swLabel(holderId, st){
 function placeCtx(place, cb){
   if(place.seasonId===STATE.activeSeason){ cb(makeStockCtx(place, null)); return ()=>{}; }
   let live = true;
-  const cached = seasonCacheLoad(place.seasonId);
+  const cached = seasonCacheFirst(place.seasonId);
   let ctx = (cached && cached.state) ? makeStockCtx(place, cached.state) : null;
   if(ctx){ ctx.fresh = false; cb(ctx); }
-  post({action:'getState', season:place.seasonId}).then(d=>{
+  seasonAsk(place.seasonId).then(d=>{
     if(!live) return;
     if(!d || !d.state) throw new Error('Could not open that season.');
     seasonCacheSave(place.seasonId, d.state, d.rev);
@@ -42078,7 +42305,7 @@ document.addEventListener('click',async e=>{
   if(a==='viewpanel'){
     const id = t.dataset.panel; VIEWS[id] = VIEWS[id]==='list' ? 'cards' : 'list';
     try{ localStorage.setItem('tbs_views', JSON.stringify(VIEWS)); }catch(e){}
-    sectionViews(); return;
+    sectionViews(); try{ fitCards(); foldRows(); }catch(e){} return;   // b675: laid out at once, not a moment later
   }
   if(a==='snopen'){ snShow(SN_TOGGLE_ON ? !(SN.open || SN.pinned) : true); if(SN_TOGGLE_ON && SN.pinned && !SN.open){ SN.pinned = false; renderAdmin(); } return; }
   /* b436 (Gita, 17 Dec 12:13 IST: "Tapping the three lines when the menu is open should close it (in
