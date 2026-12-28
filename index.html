@@ -3837,7 +3837,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b664</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b665</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -5013,6 +5013,13 @@ function payLabel(s){const L=legs(s);if(!L.length)return '—';
 function amountLabel(s){
   const L=legs(s); if(!L.length) return '—';
   const ty = t => `<span class="pt-type">${esc(t)}</span>`;
+  // b665: a sale with the buyer's shipping reads "Cash 2,500 ₹ + 300 ₹ shipping".
+  if(SHIP_ONE_ON && s._bundle && s._ship > 0 && s._members){ const bk = {}, sh = {};
+    s._members.forEach(m=>legs(m).forEach(l=>{ if(shipFee(m)){ if(l.amt) sh[l.cur] = (sh[l.cur]||0) + Number(l.amt); return; }
+      if(l.amt || l.type==='Gift'){ const k = l.type+'|'+(l.type==='Gift' ? '' : l.cur); bk[k] = (bk[k]||0) + (Number(l.amt)||0); } }));
+    const B = Object.keys(bk).map(k=>{ const [type, cur] = k.split('|'); return {type, cur, amt:Math.round(bk[k]*100)/100}; });
+    return B.map(l=> (l.type==='Gift'||!l.amt) ? ty(l.type) : `${ty(l.type)} <span class="pt-amt">${fmt(l.amt, l.cur)} ${CUR_SYM[l.cur]||l.cur}</span>`).join(' + ')
+      + Object.keys(sh).map(c=>` + <span class="pt-amt">${fmt(sh[c], c)} ${CUR_SYM[c]||c}</span> shipping`).join(''); }
   return L.map(l=> (l.type==='Gift'||!l.amt) ? ty(l.type)
                  : `${ty(l.type)} <span class="pt-amt">${fmt(l.amt, l.cur)} ${CUR_SYM[l.cur]||l.cur}</span>`).join(' + ');
 }
@@ -13504,6 +13511,9 @@ function logItemHTML(x, opts){
     if(x.phone) det.push(['Phone', waLink(x.phone)]);
   }
   if(!isDon && !partial && !x._sheet) det.push(['Paid with', esc(payLabel(x))]);
+  // b665: the buyer's shipping as its own line in the details.
+  if(SHIP_ONE_ON && x._bundle && x._ship > 0){ const sh = {}; (x._members||[]).filter(shipFee).forEach(m=>legs(m).forEach(l=>{ if(l.amt) sh[l.cur] = (sh[l.cur]||0) + Number(l.amt); }));
+    det.push(['Shipping paid by buyer', esc(Object.keys(sh).map(c=>fmt(sh[c], c) + ' ' + (CUR_SYM[c]||c)).join(' + '))]); }
   /* Money that arrives already converted — a transfer, a card settlement — lands
      as dollars, minus fees. Entering what actually arrived keeps the tour's
      dollar figure honest while the sale itself still counts in the currency it
@@ -14291,6 +14301,7 @@ function renderLogFilter(){
    sale shipped to them. Split off like a donation (a DONATION row, so the money is counted in its payment type), named _s
    instead of _d: counted in Collections, but never as book sales or a donation. */
 function shipFee(x){ return !!x && x.type==='DONATION' && /_s$/.test(String(x.saleId||'')); }
+const SHIP_ONE_ON = PRACTICE_NEW;   // b665: an edited sale's extra joins its transaction (see the Edit sale save)
 function realDon(x){ return !!x && x.type==='DONATION' && !shipFee(x); }
 function bundleTitle(x){
   const books = x._members ? x._members.filter(m=>m.type!=='DONATION') : [];
@@ -17006,10 +17017,12 @@ function saleModal(opts){
         if(xdE >= paidTot){ $('#modalErr').textContent='The '+xdW+' must be less than what was paid.'; return; }
         const sp = extraDonSplit(L, xdE); L = sp.books;
         const did = edit.saleId + '_x' + Date.now().toString(36) + (xdS ? '_s' : '_d');
-        commit({action:'donate',saleId:did,location:newLoc,legs:sp.don,pending:false,name,phone,ts:tsVal||edit.ts,
+        const bun = SHIP_ONE_ON ? (edit.bundle || edit.saleId) : '';   // b665: one transaction, "2500 + 300 shipping"
+        commit({action:'donate',saleId:did,location:newLoc,legs:sp.don,pending:false,name,phone,ts:tsVal||edit.ts,...(bun ? {joinSale:edit.saleId} : {}),
                 comments:'Extra paid on an edited sale of ' + book.name + ', ' + (xdS ? 'paid by the buyer for shipping' : 'counted as a donation')},
-          st=>{ st.sales.push(Object.assign({saleId:did,ts:tsVal||edit.ts,location:newLoc,type:'DONATION',bookId:'',qty:0,pending:false,paid:true,dueamt:0,duecur:'',name,phone,
-                comments:'Extra paid on an edited sale of ' + book.name + ', ' + (xdS ? 'paid by the buyer for shipping' : 'counted as a donation')}, legFields(sp.don))); }, null);
+          st=>{ st.sales.push(Object.assign({saleId:did,ts:tsVal||edit.ts,location:newLoc,type:'DONATION',bookId:'',qty:0,pending:false,paid:true,dueamt:0,duecur:'',name,phone,bundle:bun,
+                comments:'Extra paid on an edited sale of ' + book.name + ', ' + (xdS ? 'paid by the buyer for shipping' : 'counted as a donation')}, legFields(sp.don)));
+                if(bun){ const s0 = findSale(st, edit.saleId); if(s0 && !s0.bundle) s0.bundle = bun; } }, null);
       }
       commit({action:'editSale',saleId:edit.saleId,type:edit.type,
               location:newLoc,bookId:edit.bookId,
