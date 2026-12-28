@@ -2246,6 +2246,10 @@ html.practice .badge.rq{background:#F7E4F0;color:#8E2A6B;border:1px solid #E2B6D
 .tc-recv .rv-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:6px}
 .tc-recv .rv-what{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
 .tc-recv .rv-btns{display:flex;flex-wrap:wrap;gap:4px;min-width:0;max-width:100%}
+.recv-bar .rv-det{flex:1 1 100%;min-width:0} .recv-bar summary{cursor:pointer}
+.recv-bar .rv-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:5px 0;border-top:1px solid #EBD3A8}
+.recv-bar .rv-what{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
+.recv-bar .rv-btns{display:flex;flex-wrap:wrap;gap:6px}   /* b655 */
 .badge.ship.ss-done,.ss-card .sh-tag.ss-done{background:var(--green-l);color:var(--green);border-color:#B7D9C2}
 /* b646 (Gita, practice Build Note 27 Dec 7:27 PM IST: "This color didn't change. The background color should be it's own."):
    a sale shipped to its buyer is tinted in its step's colour, over the pending tint. */
@@ -3824,7 +3828,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b654</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b655</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -9980,6 +9984,7 @@ function renderAll(){
   undoBarShow();
   try{ bellDraw(); notesPull(); }catch(e){}
   if(RECON_ON){ try{ reconBar(); }catch(e){} /* b468 (Gita): Reconcile opens only when chosen; no pop-up by itself. */ }
+  try{ recvBar(); }catch(e){}   // b655
   // The build number and the status light are for Universal; others see the light only when something is wrong (b234).
   document.body.classList.toggle('is-u', !!(STATE && isAdmin()));
   setTimeout(sectionViews, 0);
@@ -15043,7 +15048,7 @@ function hasMyCash(){
 const RECV_BOX_ON = PRACTICE_NEW;
 const MINE_WIDE_ON = PRACTICE_NEW;   // b654: My cash grows wider for its lines (see layoutTotals)
 function recvTileHTML(){
-  if(!RECV_BOX_ON || !STATE || !ME) return '';
+  if(!RECV_BOX_ON || RECV_BAR_ON || !STATE || !ME) return '';
   const hs = handoversHere().filter(h=>mayAnswer(h)).sort((a,b)=>new Date(a.ts)-new Date(b.ts));
   if(!hs.length) return '';
   return `<div class="tcard usd tc-recv"><div class="label">Cash to confirm</div>
@@ -15051,6 +15056,27 @@ function recvTileHTML(){
       <div class="sub">${hs.map(h=>`<div class="rv-row"><span class="rv-what"><b>${esc(Object.keys(h.amounts||{}).filter(c=>Math.abs(h.amounts[c]) > 0.004).sort().map(c=>cashTrim(h.amounts[c], c)).join(' · ') || moneyLine(h.amounts))}</b> from ${esc(h.fromName||'a seller')}${
         CUR_LEVEL!=='event' || h.location!==CUR_LOC ? ' · ' + esc(locName(h.location)) : ''}</span>
         <span class="rv-btns"><button class="btn btn-primary btn-sm" data-act="hoyes" data-id="${esc(h.id)}">Received</button><button class="btn btn-ghost btn-sm" data-act="hono" data-id="${esc(h.id)}">Not received</button></span></div>`).join('')}</div></div>`;
+}
+/* b655 (Gita, 28 Dec 2026, 1:51 PM IST, of the Cash to confirm box: "This doesn't work here. Put it where the reconciliation bar
+   is. Have it tell the user that there are X cash transactions to be accepted. Drop down with the information and accept
+   buttons."): a bar of its own beside the Reconcile bar, closed until opened; it stays open while answering. Practice first. */
+const RECV_BAR_ON = PRACTICE_NEW;
+let RECV_OPEN = false;
+function recvBar(){
+  let bar = document.getElementById('recvBar');
+  const hs = RECV_BOX_ON && RECV_BAR_ON && STATE && ME ? handoversHere().filter(h=>mayAnswer(h)).sort((a,b)=>new Date(a.ts)-new Date(b.ts)) : [];
+  if(!hs.length){ if(bar) bar.remove(); return; }
+  const main = document.querySelector('main'); if(!main) return;
+  if(!bar){ bar = document.createElement('div'); bar.id = 'recvBar'; bar.className = 'recon-bar todo recv-bar'; }
+  const rb = document.getElementById('reconBar'), pb = document.getElementById('practiceBar');
+  const after = rb && rb.parentNode===main ? rb : pb && pb.parentNode===main ? pb : null;   // just under the Reconcile bar
+  if(bar.parentNode!==main || bar.previousSibling!==after) main.insertBefore(bar, after ? after.nextSibling : main.firstChild);
+  const n = hs.length;
+  bar.innerHTML = `<details class="rv-det"${RECV_OPEN ? ' open' : ''}><summary><b>There ${n===1 ? 'is 1 cash transaction' : 'are ' + n + ' cash transactions'} to be accepted.</b></summary>
+    <ul class="rb-list">${hs.map(h=>`<li class="rv-row"><span class="rv-what"><b>${esc(Object.keys(h.amounts||{}).filter(c=>Math.abs(h.amounts[c]) > 0.004).sort().map(c=>cashTrim(h.amounts[c], c)).join(' · ') || moneyLine(h.amounts))}</b> from ${esc(h.fromName||'a seller')}${
+      CUR_LEVEL!=='event' || h.location!==CUR_LOC ? ' · ' + esc(locName(h.location)) : ''}${h.ts ? ' · ' + esc(fmtWhen(h.ts)) : ''}</span>
+      <span class="rv-btns"><button class="btn btn-primary btn-xs" data-act="hoyes" data-id="${esc(h.id)}">Received</button><button class="btn btn-ghost btn-xs" data-act="hono" data-id="${esc(h.id)}">Not received</button></span></li>`).join('')}</ul></details>`;
+  bar.querySelector('details').addEventListener('toggle', e=>{ RECV_OPEN = e.target.open; });
 }
 /* The window itself; only a Seller hands the cash over from it (a lead uses Track Cash). */
 function myCashTileHTML(){
