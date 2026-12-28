@@ -3877,7 +3877,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b675</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b676</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -13618,6 +13618,13 @@ function totalParts(x){
   if(isPartial(x)) dueParts(x).forEach(d=>{ m[d.cur]=(m[d.cur]||0)+d.amt; });
   return Object.keys(m).map(c=>`${fmt(m[c], c)} ${CUR_SYM[c]||c}`);
 }
+/* b676: a sale still waiting for its payment reads "2,500 ₹ + 300 ₹ shipping" too, as a paid one does (amountLabel). */
+function waitingLabel(x){
+  if(!(SHIP_ONE_ON && x._bundle && x._ship > 0)) return totalLabel(x);
+  const add = L => { const m = {}; L.forEach(s=>{ legs(s).forEach(l=>{ if(l.amt) m[l.cur] = (m[l.cur]||0) + l.amt; }); if(isPartial(s)) dueParts(s).forEach(d=>{ m[d.cur] = (m[d.cur]||0) + d.amt; }); });
+    return Object.keys(m).map(c=>`${fmt(Math.round(m[c]*100)/100, c)} ${CUR_SYM[c]||c}`).join(' + '); };
+  return add(x._members.filter(m=>!shipFee(m))) + ' + ' + add(x._members.filter(shipFee)) + ' shipping';
+}
 function totalLabel(x){ const p=totalParts(x); return p.length?p.join(' + '):'—'; }
 
 /* opts.showOwed — in the Pending Payments panel the headline figure must be the
@@ -13813,7 +13820,7 @@ function logItemHTML(x, opts){
   }
   if(!isDon && !partial && !x._sheet) det.push(['Paid with', esc(payLabel(x))]);
   // b666: the buyer's shipping as its own line in the details.
-  if(SHIP_ONE_ON && x._bundle && x._ship > 0){ const sh = {}; (x._members||[]).filter(shipFee).forEach(m=>legs(m).forEach(l=>{ if(l.amt) sh[l.cur] = (sh[l.cur]||0) + Number(l.amt); }));
+  if(SHIP_ONE_ON && x._bundle && x._ship > 0){ const sh = {}; (x._members||[]).filter(shipFee).forEach(m=>legs(m).concat(isPartial(m) ? dueParts(m) : []).forEach(l=>{ if(l.amt) sh[l.cur] = (sh[l.cur]||0) + Number(l.amt); }));
     det.push(['Shipping paid by buyer', esc(Object.keys(sh).map(c=>fmt(sh[c], c) + ' ' + (CUR_SYM[c]||c)).join(' + '))]); }
   /* Money that arrives already converted — a transfer, a card settlement — lands
      as dollars, minus fees. Entering what actually arrived keeps the tour's
@@ -13887,7 +13894,7 @@ function logItemHTML(x, opts){
       ${bits.length?`<span class="li-who">${bits.join(' · ')}</span>`:''}
       <span class="li-amt ${showOwed?'owed':''}">${showOwed
         ? owedLabel+' <span class="li-amt-sub">owed</span>'
-        : (needsRow2?totalLabel(x):amountLabel(x))}</span>
+        : (needsRow2?waitingLabel(x):amountLabel(x))}</span>
       <span class="li-btns">
         ${pending ? (instPl ? `<button class="btn btn-inst btn-xs" data-act="instnext" ${idAttr}>Next payment</button>` : poDeliverOnly(x) ? '' : `<button class="btn btn-primary btn-xs" data-act="markpaid" ${idAttr}>${partial?'Settle':'Paid'}</button>`) : ''}
         ${owedBack>0?`<button class="btn btn-gold btn-xs" data-act="gavechange" data-id="${esc(x.saleId)}">Gave change</button>`:''}
@@ -13983,7 +13990,7 @@ function rcptHTML(members){
   const one = members.length > 1 ? groupBundles(members).find(x=>x._bundle) || members[0] : members[0];
   const lines = [], at = {};
   members.forEach(m=>{
-    if(m.type==='DONATION'){ lines.push({name:shipFee(m) ? 'Shipping' : 'Donation', hsn:'', n:0, legs:legs(m), each:[]}); return; }
+    if(m.type==='DONATION'){ lines.push({name:shipFee(m) ? 'Shipping' : 'Donation', hsn:'', n:0, legs:legs(m).concat(isPartial(m) ? dueParts(m).map(d=>Object.assign({type:''}, d)) : []), each:[]}); return; }
     const pre = m.type==='PREORDER' && !m.delivered;
     const k = m.bookId + (pre ? '|pre' : '');
     if(!at[k]){ at[k] = {name:bookById(m.bookId).name + (pre ? ' (pre-order)' : ''), hsn:RCPT_HSN, n:0, legs:[], each:[]}; lines.push(at[k]); }
@@ -14640,9 +14647,9 @@ function groupBundles(list){
     return Object.assign({}, head, legFields(merged), {
       _bundle:true, _members:members, _count:members.filter(m=>m.type!=='DONATION').length,
       // The extra paid, kept as a donation inside the transaction (b371).
-      _don: members.filter(realDon).reduce((t,m)=>t+legs(m).reduce((a,l)=>a+(Number(l.amt)||0),0),0),
+      _don: members.filter(realDon).reduce((t,m)=>t+legs(m).reduce((a,l)=>a+(Number(l.amt)||0),0)+dueAmt(m),0),
       _donCur: ((members.find(realDon)||{}).p1cur) || '',
-      _ship: members.filter(shipFee).reduce((t,m)=>t+legs(m).reduce((a,l)=>a+(Number(l.amt)||0),0),0),   // b642
+      _ship: members.filter(shipFee).reduce((t,m)=>t+legs(m).reduce((a,l)=>a+(Number(l.amt)||0),0)+dueAmt(m),0),   // b642
       _preCount: undelivered.length,
       _buyCount: members.filter(m=>m.type==='SALE').length,
       type: (allPre && undelivered.length) ? 'PREORDER' : 'SALE',
@@ -16625,13 +16632,22 @@ const PENDING_TYPE = 'Pending';
 /* Hide the payment type while "Payment Pending" is chosen; one amount box shows. */
 function pendTypeView(none, ptype, restore){
   if(!PEND_TYPE_ON) return false;
-  const f = ptype.closest('.field'); if(f) f.style.display = none ? 'none' : '';
-  if(!none){ restore(); return true; }
-  $('#singlePay').style.display = 'block'; $('#mixedPay').style.display = 'none';
+  /* b676 (Gita, 28 Dec 2026, on a card: "Keep the buttons still"): the type goes, its space stays, so nothing below moves.
+     Several payments become one box, which keeps their height for the same reason. */
+  const f = ptype.closest('.field'), one = $('#singlePay'), many = $('#mixedPay'); if(f) f.style.visibility = none ? 'hidden' : '';
+  if(!none){ one.style.minHeight = ''; restore(); return true; }
+  const tall = many.offsetHeight; if(tall) one.style.minHeight = tall + 'px';
+  one.style.display = 'block'; many.style.display = 'none';
   const a = $('#pamt'); if(a) a.disabled = false;
   return true;
 }
 /* An edit of a sale that was pending: nothing is pre-chosen, so the type is asked. */
+/* b676: several payments become the one expected amount, so the shipping or donation in them stays. */
+function mixToOne(ptype, mix, pcur, pamt){
+  if(ptype.value!=='Mixed') return false;
+  const L = mix.legs().filter(l=>Number(l.amt)>0), curs = new Set(L.map(l=>l.cur)); if(curs.size!==1) return false;
+  setSel(pcur, L[0].cur); pamt.value = Math.round(L.reduce((t,l)=>t+Number(l.amt),0)*100)/100; return true;
+}
 function pendTypeBlank(ptype){
   if(![...ptype.options].some(o=>o.value==='')) ptype.insertAdjacentHTML('afterbegin', '<option value="">Choose how it was paid…</option>');
   ptype.value = '';
@@ -16724,6 +16740,7 @@ const DISC_ON = true;
 function discHTML(){
   if(!DISC_ON) return '';
   return `<div class="xd-box disc-box" id="dcBox" hidden>
+      <label class="xd-chk" id="dcChk" hidden><input type="checkbox" id="dcOn" checked> <span>Count the difference as a discount</span></label>
       <div class="xd-row" id="dcRow"><label for="dcAmt" class="dc-lbl">Discount</label><input id="dcAmt" type="number" step="0.01" min="0" inputmode="decimal"><span class="xd-cur" id="dcCur"></span></div>
       <div class="hint" id="dcHint"></div>
     </div>`;
@@ -16733,36 +16750,61 @@ function discHTML(){
    preset: an edit's discount.
    follow (b613, Multiple Book Sale): the books can change under it, so a discount typed in, or an
    edit's own, gives way to the new difference once the price or the payment changes. */
-function discBind(paid, total, ok, isDisc, drop, preset, follow){
-  const box = $('#dcBox'), tab = $('#payDisc'); if(!box || !tab) return {value:()=>0, refresh(){}};
-  const amt = $('#dcAmt'), r2 = n => Math.round(n*100)/100;
-  let typed = false, last = null, was = null;
-  if(preset > 0){ amt.value = preset; typed = true; }
+/* b676 (Gita, 28 Dec 2026: "Donations, Discount, Sales + Shipping - these should always fire when it is their time to fire, even
+   when something is being edited"): st (salePayState) says how the sale is paid. With Payment Pending or Partial Payment there is
+   no Discount tab to press, so the box itself comes up, with a tick like the donation's. */
+function discBind(paid, total, ok, isDisc, drop, preset, follow, st){
+  const box = $('#dcBox'), tab = $('#payDisc'); if(!box || !tab) return {value:()=>0, refresh(){}, set(){}};
+  const amt = $('#dcAmt'), on = $('#dcOn'), r2 = n => Math.round(n*100)/100;
+  const auto = () => st.mode()==='none' || st.mode()==='part';
+  let typed = false, last = null, was = null, pressed = false;
+  if(preset > 0){ amt.value = preset; typed = pressed = on.checked = true; }
   function calc(){
-    const L = (paid()||[]).filter(l=>l.type!=='Gift');
-    const curs = new Set(L.map(l=>l.cur));
+    const L = (paid()||[]).filter(l=>l.type!=='Gift'), due = st.due();
+    const curs = new Set(L.map(l=>l.cur)); if(due.amt > 0) curs.add(due.cur);
     if(!ok() || !L.length || curs.size!==1) return null;
-    const cur = L[0].cur, got = r2(L.reduce((t,l)=>t+(Number(l.amt)||0),0)), price = r2(Number(total(cur))||0);
-    return price > 0 ? {cur, got, price, under: r2(price-got)} : null;
+    const cur = L[0].cur, got = r2(L.reduce((t,l)=>t+(Number(l.amt)||0),0) + due.amt), price = r2(Number(total(cur))||0);
+    return price > 0 && (got > 0 || !auto()) ? {cur, got, price, under: r2(price-got)} : null;
   }
   function refresh(){
     const c = calc(), avail = !!c && c.under > 0.004;
-    tab.hidden = !avail;
+    tab.hidden = !avail || auto();
     if(!avail && isDisc()) drop();
-    const show = avail && isDisc();
+    const show = avail && (isDisc() || auto());
     box.hidden = !show; last = show ? c : null; if(!show) return;
+    $('#dcChk').hidden = !auto(); $('#dcRow').querySelector('.dc-lbl').hidden = auto();
+    // Partial Payment: a balance typed too low looks the same as a discount, so there it is offered, not ticked.
+    if(auto() && !pressed) on.checked = st.mode()==='none' && !st.untouched(c.got+'|'+c.cur);
+    const off = auto() && !on.checked; amt.disabled = off; box.classList.toggle('off', off);
     if(follow){ const now = c.cur+'|'+c.price+'|'+c.got; if(was!==null && was!==now) typed = false; was = now; }
     if(!typed) amt.value = c.under;
     $('#dcCur').textContent = CUR_SYM[c.cur]||c.cur;
-    const d = Number(amt.value)||0, money = n => fmt(r2(n), c.cur)+' '+(CUR_SYM[c.cur]||c.cur);
-    $('#dcHint').innerHTML = `Price <b>${money(c.price)}</b> − discount <b>${money(d)}</b> = paid <b>${money(c.price-d)}</b>.`;
+    const d = Number(amt.value)||0, money = n => fmt(r2(n), c.cur)+'\u00a0'+(CUR_SYM[c.cur]||c.cur);
+    $('#dcHint').innerHTML = off ? `${st.Word()} ${money(c.got)}; the price is ${money(c.price)}.`
+      : `Price <b>${money(c.price)}</b> − discount <b>${money(d)}</b> = ${st.word()} <b>${money(c.price-d)}</b>.`;
   }
   amt.addEventListener('input', ()=>{ typed = amt.value!==''; refresh(); });
+  on.addEventListener('change', ()=>{ pressed = true; refresh(); });
   const body = $('#modal .m-body');
   ['input','change','click'].forEach(ev=>body.addEventListener(ev, e=>{ if(!box.contains(e.target)) setTimeout(refresh, 0); }));
   refresh();
-  return { refresh, set: n=>{ amt.value = n; typed = true; was = null; refresh(); },
-    value: ()=>{ refresh(); return last ? r2(Math.max(0, Number(amt.value)||0)) : 0; } };
+  return { refresh, set: n=>{ amt.value = n; typed = pressed = on.checked = true; was = null; refresh(); },
+    value: ()=>{ refresh(); return last && !(auto() && !on.checked) ? r2(Math.max(0, Number(amt.value)||0)) : 0; } };
+}
+/* How a sale window is being paid, for the boxes above (b676). mode(): full, disc, part or none; amt(), cur(): the one amount box;
+   mixed(): the payments of a mixed sale, or null. legs() is what is paid (or expected, while pending), due() what is still owed. */
+function salePayState(mode, ptype, pcur, pamt, mixed){
+  let sig = null;
+  const one = t => [{type:t, cur:pcur.value, amt:Number(pamt.value)||0}];
+  const st = { mode, gift: ()=>ptype.value==='Gift' && mode()!=='none',
+    legs: ()=> mode()==='none' ? one(PENDING_TYPE) : ptype.value==='Mixed' ? mixed() : one(ptype.value),
+    due: ()=> mode()==='part' ? {amt:Math.max(0, Number(($('#dueamt')||{}).value)||0), cur:($('#duecur')||{}).value||''} : {amt:0, cur:''},
+    word: ()=> mode()==='none' ? 'expected' : mode()==='part' ? 'total' : 'paid',
+    Word: ()=> mode()==='none' ? 'Expected' : mode()==='part' ? 'Total' : 'Paid',
+    /* An edit opens with the money as it was: until the money changes, a difference from the price is offered, not ticked. */
+    opened: ()=>{ const L = st.legs(), d = st.due(); sig = mode()+'|'+Math.round((L.reduce((t,l)=>t+(Number(l.amt)||0),0) + d.amt)*100)/100+'|'+((L[0]||{}).cur||''); },
+    untouched: now => sig!==null && sig===mode()+'|'+now };
+  return st;
 }
 /* b613: a Multiple Book Sale's discount shared over its books by price, as its payment is (the server's splitDisc_). */
 function splitDisc(disc, weights){
@@ -16813,24 +16855,27 @@ function extraDonHTML(){
    exactly as the server's doSellBundle does. */
 /* b642: the extra is the buyer's shipping while Ship to the buyer is ticked (the box sits under it then). */
 const xdShip = () => SS_MOVE_ON && !!($('#ssOn')||{}).checked && !!($('#xdBox')||{}).classList && $('#xdBox').classList.contains('xd-ship');
-function extraDonSplit(L, extra){
+/* due (b676): what is still owed; the extra comes off that first, as on the server (bundleSplit_). */
+function extraDonSplit(L, extra, due){
   const r2 = n => Math.round(n*100)/100;
-  const tot = L.reduce((t,l)=>t+(Number(l.amt)||0),0); let left = extra; const don = [];
-  const books = L.map((l,i)=>{ const cut = i===L.length-1 ? r2(left) : r2(extra*(Number(l.amt)||0)/tot); left -= cut;
+  const donDue = r2(Math.min(extra, due||0)), cutAll = r2(extra-donDue), bookDue = r2((due||0)-donDue);
+  if(!(cutAll > 0)) return {books:L, don:[{type:L[0].type, cur:L[0].cur, amt:0}], donDue, bookDue};
+  const tot = L.reduce((t,l)=>t+(Number(l.amt)||0),0); let left = cutAll; const don = [];
+  const books = L.map((l,i)=>{ const cut = i===L.length-1 ? r2(left) : r2(cutAll*(Number(l.amt)||0)/tot); left -= cut;
     if(cut>0) don.push({type:l.type, cur:l.cur, amt:cut}); return {type:l.type, cur:l.cur, amt:r2((Number(l.amt)||0)-cut)}; });
-  return {books, don};
+  return {books, don, donDue, bookDue};
 }
-/* paid(): the legs as entered; total(cur): the books' price; ok(): full payment. */
-function extraDonBind(paid, total, ok){
-  const box = $('#xdBox'); if(!box) return {value:()=>0, set:()=>{}};
+/* paid(): the legs as entered; total(cur): the books' price; ok(): not a gift; st: salePayState (b676: every payment status). */
+function extraDonBind(paid, total, ok, st){
+  const box = $('#xdBox'); if(!box) return {value:()=>0, set:()=>{}, keep:()=>0};
   const amt = $('#xdAmt'), on = $('#xdOn');
   const r2 = n => Math.round(n*100)/100;
-  let typed = false, preset = null;
+  let typed = false, preset = null, pressed = false, saved = '', own = false, last = null;
   function calc(){
-    const L = (paid()||[]).filter(l=>l.type!=='Gift' && Number(l.amt)>0);
-    const curs = new Set(L.map(l=>l.cur));
+    const L = (paid()||[]).filter(l=>l.type!=='Gift' && Number(l.amt)>0), due = st.due();
+    const curs = new Set(L.map(l=>l.cur)); if(due.amt > 0) curs.add(due.cur);
     if(!ok() || !L.length || curs.size!==1) return null;
-    const cur = L[0].cur, got = r2(L.reduce((t,l)=>t+Number(l.amt),0)), price = r2(Number(total(cur))||0);
+    const cur = L[0].cur, got = r2(L.reduce((t,l)=>t+Number(l.amt),0) + due.amt), price = r2(Number(total(cur))||0);
     // b454: no price in that currency, so nothing to call extra (it blocked the sale: "donation must be less").
     if(!(price > 0)) return null;
     return {cur, got, price, over: r2(got-price)};
@@ -16838,25 +16883,31 @@ function extraDonBind(paid, total, ok){
   function refresh(){
     const c = calc();
     const show = !!c && (c.over > 0.004 || preset!==null);
-    box.hidden = !show; if(!show) return;
-    if(preset!==null){ amt.value = preset; typed = true; preset = null; on.checked = true; }
-    else if(!typed) amt.value = c.over > 0 ? c.over : '';
+    box.hidden = !show; last = show ? c : null; if(!show) return;
+    const now = c.cur+'|'+c.got+'|'+c.price, ship = box.classList.contains('xd-ship');
+    if(preset!==null){ amt.value = preset; typed = pressed = true; preset = null; on.checked = own = true; saved = now; }
+    // An edit's own extra gives way to the new difference once the price or the payment changes.
+    else if(saved && saved!==now){ typed = false; saved = ''; }
+    if(!pressed) on.checked = ship || (st.mode()!=='part' && !st.untouched(c.got+'|'+c.cur));
+    if(!typed) amt.value = c.over > 0 ? c.over : '';
     $('#xdCur').textContent = CUR_SYM[c.cur]||c.cur;
     amt.disabled = !on.checked; box.classList.toggle('off', !on.checked);
-    const d = Number(amt.value)||0, money = n => fmt(r2(n), c.cur)+' '+(CUR_SYM[c.cur]||c.cur);
-    const w = box.classList.contains('xd-ship') ? 'shipping' : 'donation';   // b642: under Ship to the buyer, it is the buyer's shipping
-    $('#xdHint').innerHTML = !on.checked ? `Paid ${money(c.got)}; the books come to ${money(c.price)}.`
-      : d >= c.got ? `<span class="xd-bad">The ${w} must be less than what was paid.</span>`
-      : `Books <b>${money(c.got-d)}</b> + ${w} <b>${money(d)}</b> = paid <b>${money(c.got)}</b>.`;
+    const d = Number(amt.value)||0, money = n => fmt(r2(n), c.cur)+'\u00a0'+(CUR_SYM[c.cur]||c.cur);
+    const w = ship ? 'shipping' : 'donation';   // b642: under Ship to the buyer, it is the buyer's shipping
+    $('#xdHint').innerHTML = !on.checked ? `${st.Word()} ${money(c.got)}; the books come to ${money(c.price)}.`
+      : d >= c.got ? `<span class="xd-bad">The ${w} must be less than ${st.mode()==='none' ? 'what is expected' : st.mode()==='part' ? 'the total' : 'what was paid'}.</span>`
+      : `Books <b>${money(c.got-d)}</b> + ${w} <b>${money(d)}</b> = ${st.word()} <b>${money(c.got)}</b>.`;
   }
-  amt.addEventListener('input', ()=>{ typed = amt.value!==''; refresh(); });
-  on.addEventListener('change', refresh);
+  amt.addEventListener('input', ()=>{ typed = amt.value!==''; saved = ''; refresh(); });
+  on.addEventListener('change', ()=>{ pressed = true; refresh(); });
   // Re-check after the dialog's own handlers have filled in the amounts.
   const body = $('#modal .m-body');
   ['input','change','click'].forEach(ev=>body.addEventListener(ev, e=>{ if(!box.contains(e.target)) setTimeout(refresh, 0); }));
   return {
     value: ()=>{ refresh(); return (!box.hidden && on.checked) ? r2(Math.max(0, Number(amt.value)||0)) : 0; },
     set: n=>{ preset = n>0 ? r2(n) : null; refresh(); },
+    /* Books added or taken off: the buyer's shipping, and an edited sale's own extra, stay on top of the new price. */
+    keep: cur => last && last.cur===cur && on.checked && (own || box.classList.contains('xd-ship')) ? r2(Math.max(0, Number(amt.value)||0)) : 0,
     refresh
   };
 }
@@ -17181,18 +17232,13 @@ function saleModal(opts){
      filled up to the full price — the balance goes in "Still owed" instead. */
   const mix = bindMixedPay(c=>payMode==='part' ? 0 : basePrice(c),
     ()=>{ if(payMode==='part'){ const d=$('#dueamt'); if(d) d.dataset.touched=''; suggestDue(); } });
-  /* Extra paid as a donation (b371): a new sale only — an edit of a one-book
-     sale keeps its payment as it is. */
-  const xdPaid = ()=>ptype.value==='Mixed' ? mix.legs() : [{type:ptype.value, cur:pcur.value, amt:Number(pamt.value)||0}];
-  const xdWas = edit ? legs(edit).reduce((t,l)=>t+(Number(l.amt)||0),0) : 0;   // b645: what the sale held before this edit
-  const xdEdit = ()=>EDIT_XD_ON && edit && edit.type==='SALE' && !edit.bundle && !(Number(edit.changeamt)>0)
-    && xdPaid().reduce((t,l)=>t+(Number(l.amt)||0),0) > xdWas + 0.004;
-  const xd = extraDonBind(xdPaid,
-    c=>basePrice(c), ()=>(edit ? xdEdit() : true) && !isPre && isFull() && ptype.value!=='Gift');
-  const dc = discBind(()=>ptype.value==='Mixed' ? mix.legs() : [{type:ptype.value, cur:pcur.value, amt:Number(pamt.value)||0}],
-    c=>basePrice(c), ()=>isFull() && ptype.value!=='Gift', ()=>payMode==='disc',
+  const pst = salePayState(()=>payMode, ptype, pcur, pamt, ()=>mix.legs());   // b676
+  // b645: Edit sale has the box too; change we owe them is not extra paid.
+  const xdEdit = ()=>EDIT_XD_ON && edit && edit.type==='SALE' && !edit.bundle && !(isFull() && Number(($('#chgamt')||{}).value)>0);
+  const xd = extraDonBind(pst.legs, c=>basePrice(c), ()=>(edit ? xdEdit() : true) && !isPre && !pst.gift(), pst);
+  const dc = discBind(pst.legs, c=>basePrice(c), ()=>!pst.gift(), ()=>payMode==='disc',
     ()=>{ payMode = 'full'; [...$('#paySeg').children].forEach(x=>x.classList.toggle('on', x.dataset.pay==='full')); applyPayMode(); },
-    edit ? Number(edit.disc)||0 : 0);   // b416, b422
+    edit ? Number(edit.disc)||0 : 0, false, pst);   // b416, b422
   /* The amount on the payment fields means different things in each mode:
      in "full" and "part" it is money received, in "none" it is money expected. */
   /* b406 (Gita, 13 Dec): "(optional)" only when the name really is: not for a
@@ -17209,7 +17255,7 @@ function saleModal(opts){
     inst.show(payMode==='part' || payMode==='none');   // b455
     // Nothing handed over yet, so no change to give back (b358, Gita).
     const cf = $('#chgField'); if(cf) cf.style.display = isFull() ? '' : 'none';   // b405 (Gita): only for Paid in Full
-    if(pendTypeView(payMode==='none', ptype, togglePay) && payMode==='none' && !pamt.dataset.touched) pamt.value = basePrice(pcur.value);
+    if(pendTypeView(payMode==='none', ptype, togglePay) && payMode==='none' && !pamt.dataset.touched && !mixToOne(ptype, mix, pcur, pamt)) pamt.value = basePrice(pcur.value);
     $('#payHint').textContent =
       payMode==='full' ? 'The whole amount has been collected.'
       : payMode==='disc' ? 'Paid in full, at a lower price.'
@@ -17268,6 +17314,7 @@ function saleModal(opts){
       $('#chgamt').value = Number(edit.changeamt)||'';
       if(edit.changecur) setSel($('#chgcur'), edit.changecur);
     }
+    pst.opened(); xd.refresh(); dc.refresh();
   }else{
     togglePay();
     applyPayMode();
@@ -17314,7 +17361,8 @@ function saleModal(opts){
       const sb = $('#saveSale'); sb.disabled = true; const okC = await ss.check(); sb.disabled = false; if(!okC) return;
     }
     const shipV = ss.value(), shipCost = ss.cost();
-    const tsVal = fromLocalInput($('#csTs').value);
+    // The box holds minutes only: left as it was, the sale keeps its exact time.
+    const tsVal = edit && $('#csTs').value===toLocalInput(edit.ts) ? edit.ts : fromLocalInput($('#csTs').value);
     if(edit){
       if(!checkMoveStock()) return;
       const newLoc = ($('#csLoc')||{}).value || edit.location;
@@ -17322,21 +17370,22 @@ function saleModal(opts){
       const sv = subAskVal(newLoc); if(sv===null){ $('#modalErr').textContent=SUB_ASK_ERR; return; }
       // b645: the extra comes off the payment and is kept as its own donation, as on a new sale.
       const xdE = xd.value(), xdS = xdShip(), xdW = xdS ? 'shipping' : 'donation';
+      let dueB = dueamt, sp = null;
       if(xdE > 0){
-        const paidTot = L.reduce((t,l)=>t+(Number(l.amt)||0),0);
+        const paidTot = L.reduce((t,l)=>t+(Number(l.amt)||0),0) + dueamt;
         if(xdE >= paidTot){ $('#modalErr').textContent='The '+xdW+' must be less than what was paid.'; return; }
-        const sp = extraDonSplit(L, xdE); L = sp.books;
+        sp = extraDonSplit(L, xdE, dueamt); L = sp.books; dueB = sp.bookDue;
         const did = edit.saleId + '_x' + Date.now().toString(36) + (xdS ? '_s' : '_d');
         const bun = SHIP_ONE_ON ? (edit.bundle || edit.saleId) : '';   // b666: one transaction, "2500 + 300 shipping"
-        commit({action:'donate',saleId:did,location:newLoc,legs:sp.don,pending:false,name,phone,ts:tsVal||edit.ts,...(bun ? {joinSale:edit.saleId} : {}),
+        commit({action:'donate',saleId:did,location:newLoc,legs:sp.don,pending,dueamt:sp.donDue,duecur:sp.donDue > 0 ? duecur : '',name,phone,ts:tsVal||edit.ts,...(bun ? {joinSale:edit.saleId} : {}),
                 comments:'Extra paid on an edited sale of ' + book.name + ', ' + (xdS ? 'paid by the buyer for shipping' : 'counted as a donation')},
-          st=>{ st.sales.push(Object.assign({saleId:did,ts:tsVal||edit.ts,location:newLoc,type:'DONATION',bookId:'',qty:0,pending:false,paid:true,dueamt:0,duecur:'',name,phone,bundle:bun,
+          st=>{ st.sales.push(Object.assign({saleId:did,ts:tsVal||edit.ts,location:newLoc,type:'DONATION',bookId:'',qty:0,pending,paid:!pending&&sp.donDue<=0,dueamt:sp.donDue,duecur:sp.donDue > 0 ? duecur : '',name,phone,bundle:bun,
                 comments:'Extra paid on an edited sale of ' + book.name + ', ' + (xdS ? 'paid by the buyer for shipping' : 'counted as a donation')}, legFields(sp.don)));
                 if(bun){ const s0 = findSale(st, edit.saleId); if(s0 && !s0.bundle) s0.bundle = bun; } }, null);
       }
       commit({action:'editSale',saleId:edit.saleId,type:edit.type,
               location:newLoc,bookId:edit.bookId,
-              legs:L,pending,dueamt,duecur,name,phone,comments,ts:tsVal,changeamt,changecur,subRegion:sv,withRasika:rkV,...(DISC_ON ? {disc} : {}),...(shipV===undefined ? {} : {ship:shipV})},
+              legs:L,pending,dueamt:dueB,duecur:dueB > 0 ? duecur : '',name,phone,comments,ts:tsVal,changeamt,changecur,subRegion:sv,withRasika:rkV,...(DISC_ON ? {disc} : {}),...(shipV===undefined ? {} : {ship:shipV})},
         st=>{ ssApply(st, edit.saleId, shipV); rkApply(st, rkKey(edit), newLoc, L, rkV, edit.soldById); subAskApply(st, edit.saleId, sv); const s=findSale(st,edit.saleId); if(!s)return; if(DISC_ON) s.disc = disc;
               /* If the sale moved, the copy moves with it: back onto the shelf
                  it was wrongly taken from, and off the one it really left. */
@@ -17345,9 +17394,9 @@ function saleModal(opts){
                 invAdd(st, newLoc, edit.bookId, -1);
               }
               Object.assign(s, legFields(L),
-                {location:newLoc,pending,paid:!pending&&dueamt<=0,dueamt,duecur,name,phone,comments,
+                {location:newLoc,pending,paid:!pending&&dueB<=0,dueamt:dueB,duecur:dueB > 0 ? duecur : '',name,phone,comments,
                  changeamt,changecur,ts:tsVal||s.ts}); },
-        (moved ? 'Moved to '+locName(newLoc) : 'Sale updated') + (xdE > 0 ? ', with '+fmt(xdE, L[0].cur)+' '+(CUR_SYM[L[0].cur]||L[0].cur)+(xdS ? ' paid for shipping' : ' as a donation') : ''));
+        (moved ? 'Moved to '+locName(newLoc) : 'Sale updated') + (xdE > 0 ? ', with '+fmt(xdE, L[0].cur)+' '+(CUR_SYM[L[0].cur]||L[0].cur)+(xdS ? (pending || dueamt > 0 ? ' for shipping' : ' paid for shipping') : ' as a donation') : ''));
       instSave(edit.saleId, newLoc, instV); shipCost({loc:newLoc, sale:edit.saleId, what:book.name, name});
     }else{
       // The shelf may have emptied while the dialog was open (another device's sale).
@@ -17368,30 +17417,32 @@ function saleModal(opts){
          is refused here, with the dialog still open — never after it closed. */
       if(fulfilBy){
         commitSync({action:'sell',saleId:id,location:loc,bookId:opts.bookId,isPreorder:true,legs:L,
-          pending,dueamt,duecur,name,phone,comments,ts:tsVal,changeamt,changecur,override:true,fulfilBy,subRegion:sv,withRasika:rkV},
+          pending,dueamt,duecur,name,phone,comments,ts:tsVal,changeamt,changecur,override:true,fulfilBy,subRegion:sv,disc,withRasika:rkV},
           'Pre-order recorded — request sent to '+fulPick.value.name);
         return;
       }
       const extraDon = xd.value(), xShip = xdShip(), xW = xShip ? 'shipping' : 'donation';   // b642
       if(extraDon > 0 && opts.exhibitId){ $('#modalErr').textContent = 'An exhibition copy is recorded on its own. Record the extra as a donation after this sale.'; return; }
       if(extraDon > 0){
-        const paidTot = L.reduce((t,l)=>t+(Number(l.amt)||0),0);
+        const paidTot = L.reduce((t,l)=>t+(Number(l.amt)||0),0) + dueamt;
         if(extraDon >= paidTot){ $('#modalErr').textContent='The '+xW+' must be less than what was paid.'; return; }
-        const bundleId = newBundleId(), sp = extraDonSplit(L, extraDon);
+        const bundleId = newBundleId(), sp = extraDonSplit(L, extraDon, dueamt);
         commit({action:'sellBundle',keepBundleId:bundleId,location:loc,items:[{bookId:opts.bookId,pre:false}],legs:L,extraDon,...(xShip ? {extraShip:true} : {}),
-                pending:false,dueamt:0,duecur:'',name,phone,comments,ts:tsVal,changeamt,changecur,override:true,subRegion:sv,withRasika:rkV,...(shipV===undefined ? {} : {ship:shipV})},
+                pending,dueamt,duecur,name,phone,comments,ts:tsVal,changeamt,changecur,override:true,subRegion:sv,withRasika:rkV,...(shipV===undefined ? {} : {ship:shipV})},
           st=>{
             ssApply(st, bundleId, shipV); rkApply(st, bundleId, loc, L, rkV);
             subAskApply(st, bundleId, sv);
-            const base = {ts:tsVal||new Date().toISOString(),location:loc,pending:false,paid:true,dueamt:0,duecur:'',name,phone,bundle:bundleId};
+            const base = {ts:tsVal||new Date().toISOString(),location:loc,pending,name,phone,bundle:bundleId};
+            const owe = n => ({paid:!pending&&n<=0, dueamt:n, duecur:n > 0 ? duecur : ''});
             st.sales.push(Object.assign({}, base, {saleId:bundleId+'_0',type:'SALE',bookId:opts.bookId,qty:1,delivered:true,
-              changeamt,changecur,comments:comments?('1 book sale · '+comments):'1 book sale'}, legFields(sp.books)));
+              changeamt,changecur,comments:comments?('1 book sale · '+comments):'1 book sale'}, owe(sp.bookDue), legFields(sp.books)));
             st.sales.push(Object.assign({}, base, {saleId:bundleId+(xShip ? '_s' : '_d'),type:'DONATION',bookId:'',qty:0,
-              comments:'Extra paid on a 1 book sale, ' + (xShip ? 'paid by the buyer for shipping' : 'counted as a donation')}, legFields(sp.don)));
+              comments:'Extra paid on a 1 book sale, ' + (xShip ? 'paid by the buyer for shipping' : 'counted as a donation')}, owe(sp.donDue), legFields(sp.don)));
             invAdd(st,loc,opts.bookId,-1);
           },
           null);
-        toastReceipt('Sale recorded, with '+fmt(extraDon, L[0].cur)+' '+(CUR_SYM[L[0].cur]||L[0].cur)+(xShip ? ' paid for shipping' : ' as a donation'), '', bundleId);
+        toastReceipt('Sale recorded, with '+fmt(extraDon, L[0].cur)+' '+(CUR_SYM[L[0].cur]||L[0].cur)+(xShip ? (pending || dueamt > 0 ? ' for shipping' : ' paid for shipping') : ' as a donation'), '', bundleId);
+        instSave(bundleId, loc, instV);
         shipCost({loc, sale:bundleId+'_0', what:book.name, name});
         return;
       }
@@ -17487,7 +17538,7 @@ function bundleModal(edit){
   // copies already in THIS bundle are not really gone yet — they'll be rewritten.
   // So show stock as if this bundle's bought copies were returned first.
   const backIn = {};
-  if(edit){ edit.members.forEach(m=>{ if(m.type==='SALE') backIn[m.bookId]=(backIn[m.bookId]||0)+1; }); }
+  if(edit){ edit.members.forEach(m=>{ if(!(m.type==='PREORDER' && !m.delivered)) backIn[m.bookId]=(backIn[m.bookId]||0)+1; }); }
 
   // Each book has a Buy count and a Pre-order count. A single transaction can
   // mix the two — buy the ones in stock, pre-order the ones that aren't.
@@ -17676,11 +17727,13 @@ function bundleModal(edit){
       if(q && document.activeElement!==q) q.value = counts[bookId][kind] || ''; });
   }
   function fillTotal(){
-    if(payMode==='none') return;
-    if(ptype.value==='Gift'){ pamt.value=0; return; }
-    if(ptype.value==='Mixed'){ mix.refresh(); return; }
+    if(payMode!=='none'){   // b676: while pending there is one amount expected, and it follows the books too
+      if(ptype.value==='Gift'){ pamt.value=0; return; }
+      if(ptype.value==='Mixed'){ mix.refresh(); return; }
+    }
     if(pamt.dataset.touched) return;
-    pamt.value = listTotal(pcur.value) || '';
+    const t = listTotal(pcur.value);
+    pamt.value = t ? Math.round((t + xd.keep(pcur.value))*100)/100 : '';
   }
   function updateCount(){
     const nb=buyIds().length, np=preIds().length, n=nb+np;
@@ -17710,7 +17763,7 @@ function bundleModal(edit){
     $('#dueBox').style.display = payMode==='part' ? 'block' : 'none';
     inst.show(payMode==='part' || payMode==='none');   // b455
     const cf = $('#chgField'); if(cf) cf.style.display = isFull() ? '' : 'none';   // b405 (Gita): only for Paid in Full   // b358
-    if(pendTypeView(payMode==='none', ptype, togglePay) && payMode==='none' && !pamt.dataset.touched) pamt.value = listTotal(pcur.value) || '';
+    if(pendTypeView(payMode==='none', ptype, togglePay) && payMode==='none' && !pamt.dataset.touched && !mixToOne(ptype, mix, pcur, pamt)) pamt.value = listTotal(pcur.value) || '';
     $('#amtLabel').textContent = payMode==='none' ? 'Amount expected' : 'Amount received';
     $('#payHint').textContent =
       payMode==='full' ? 'The whole amount has been collected.'
@@ -17749,13 +17802,12 @@ function bundleModal(edit){
 
   // Mixed payments fill up to the list total, except as a part payment.
   const mix = bindMixedPay(c=>payMode==='part' ? 0 : listTotal(c), ()=>updateCount());
-  // Extra paid as a donation (b371).
-  const xd = extraDonBind(()=>ptype.value==='Mixed' ? mix.legs() : [{type:ptype.value, cur:pcur.value, amt:Number(pamt.value)||0}],
-    c=>listTotal(c), ()=>isFull() && ptype.value!=='Gift' && totalCount()>0);
-  // b613 (Gita, 26 Dec: "We need discount function in multiple book sale"): the single sale's Discount, on the whole sale.
-  const dc = discBind(()=>ptype.value==='Mixed' ? mix.legs() : [{type:ptype.value, cur:pcur.value, amt:Number(pamt.value)||0}],
-    c=>listTotal(c), ()=>isFull() && ptype.value!=='Gift' && totalCount()>0, ()=>payMode==='disc',
-    ()=>{ payMode = 'full'; [...$('#paySeg').children].forEach(x=>x.classList.toggle('on', x.dataset.pay==='full')); applyPayMode(); }, 0, true);
+  // Extra paid as a donation (b371), and b613 (Gita, 26 Dec: "We need discount function in multiple book sale"): the single
+  // sale's Discount, on the whole sale. Both with every payment status (b676).
+  const pst = salePayState(()=>payMode, ptype, pcur, pamt, ()=>mix.legs());
+  const xd = extraDonBind(pst.legs, c=>listTotal(c), ()=>!pst.gift() && totalCount()>0, pst);
+  const dc = discBind(pst.legs, c=>listTotal(c), ()=>!pst.gift() && totalCount()>0, ()=>payMode==='disc',
+    ()=>{ payMode = 'full'; [...$('#paySeg').children].forEach(x=>x.classList.toggle('on', x.dataset.pay==='full')); applyPayMode(); }, 0, true, pst);
 
   if($('#mbFrom')) $('#mbFrom').addEventListener('change', ()=>{
     loc = $('#mbFrom').value;
@@ -17930,11 +17982,11 @@ function bundleModal(edit){
     }
     // Payment status: pending / partial / full, from the members.
     const anyPending=edit.members.some(m=>m.pending && !m.paid);
-    const dueMember=edit.members.find(m=>(Number(m.dueamt)||0)>0);
+    const dueMember=edit.allMembers.find(m=>(Number(m.dueamt)||0)>0);
     const wasDisc = DISC_ON ? Math.round(edit.members.reduce((t,m)=>t+(Number(m.disc)||0),0)*100)/100 : 0;   // b613
     payMode = anyPending ? 'none' : (dueMember ? 'part' : (wasDisc>0 ? 'disc' : 'full'));
     [...$('#paySeg').children].forEach(x=>x.classList.toggle('on', x.dataset.pay===payMode));
-    if(dueMember){ setSel($('#duecur'), dueMember.duecur||defaultCur()); $('#dueamt').value=dueMember.dueamt; }
+    if(dueMember){ setSel($('#duecur'), dueMember.duecur||defaultCur()); $('#dueamt').value=Math.round(edit.allMembers.reduce((t,m)=>t+dueAmt(m),0)*100)/100; }
     $('#cname').value=edit.members[0].name||'';
     $('#cphone').value=edit.members[0].phone||'';
     // Strip the "N book sale" prefix from the shared comment for editing.
@@ -17947,8 +17999,8 @@ function bundleModal(edit){
        if(c && c.changecur) setSel($('#chgcur'), c.changecur);
      }
     applyPayMode(); updateCount(); refreshAll();
-    { const d = edit.allMembers.filter(m=>m.type==='DONATION').reduce((t,m)=>t+legs(m).reduce((a,l)=>a+(Number(l.amt)||0),0),0);
-      if(d>0) xd.set(d); }
+    { const d = edit.allMembers.filter(m=>m.type==='DONATION').reduce((t,m)=>t+legs(m).reduce((a,l)=>a+(Number(l.amt)||0),0)+dueAmt(m),0);
+      pst.opened(); if(d>0) xd.set(d); else xd.refresh(); }
     if(wasDisc>0) dc.set(wasDisc); else dc.refresh();
   }
 
@@ -17958,7 +18010,7 @@ function bundleModal(edit){
   $('#saveBundle').addEventListener('click',async ()=>{
     const buy=buyIds(), pre=preIds();
     const extraDon = xd.value(), xShip = xdShip();   // b642
-    if(buy.length+pre.length < (extraDon>0 ? 1 : 2)){
+    if(buy.length+pre.length < (extraDon>0 || (edit && edit.members.length===1) ? 1 : 2)){
       $('#modalErr').textContent='Pick at least two books — use a single book’s own button for one.'; return;
     }
 
@@ -18015,8 +18067,8 @@ function bundleModal(edit){
        Weighting by the USD figure gave each title the wrong share whenever the
        local prices were not in the same proportion — the transaction total came
        out right, but the money attributed to each title did not. */
-    if(extraDon>0 && extraDon >= L.reduce((t,l)=>t+(Number(l.amt)||0),0)){ $('#modalErr').textContent='The '+(xShip ? 'shipping' : 'donation')+' must be less than what was paid.'; return; }
-    const xsp = extraDon>0 ? extraDonSplit(L, extraDon) : {books:L, don:[]};
+    if(extraDon>0 && extraDon >= L.reduce((t,l)=>t+(Number(l.amt)||0),0) + dueamt){ $('#modalErr').textContent='The '+(xShip ? 'shipping' : 'donation')+' must be less than what was paid.'; return; }
+    const xsp = extraDon>0 ? extraDonSplit(L, extraDon, dueamt) : {books:L, don:[], donDue:0, bookDue:dueamt};
     const wCur = (L[0] && L[0].cur) || curCurrencies()[0];
     const weights=items.map(it=>Number(priceFor(bookById(it.bookId), wCur))||1);
     const wSum=weights.reduce((a,c)=>a+c,0)||items.length;
@@ -18033,48 +18085,54 @@ function bundleModal(edit){
 
     // Field is pre-filled with the original time on edit, so leaving it untouched
     // preserves the transaction time; changing it re-dates the whole bundle.
-    const tsVal = fromLocalInput($('#csTs').value);
+    const tsVal = edit && $('#csTs').value===toLocalInput(edit.members[0].ts) ? undefined : fromLocalInput($('#csTs').value);
     /* Dollars received are entered from the sales log, after the sale. An edit
        keeps whatever was entered, shared out again over the books as they now
        are — the server does the same. */
     const hadUsd = edit ? edit.allMembers.filter(hasUsdActual) : [];
     const usdParts = splitUsdActual(hadUsd.length ? Math.round(hadUsd.reduce((t,m)=>t+Number(m.usdActual),0)*100)/100 : '', xsp.don.length ? perItem.concat([xsp.don]) : perItem);
     const payload = edit
-      ? {action:'editBundle',bundle:edit.bundle,location:loc,items,legs:L,extraDon,...(xShip ? {extraShip:true} : {}),disc,pending,dueamt,duecur,name,phone,comments,override:true,
+      ? {action:'editBundle',bundle:edit.bundle,location:loc,items,legs:L,extraDon,...(xShip ? {extraShip:true} : {}),disc,pending,dueamt,duecur,name,phone,comments,changeamt,changecur,override:true,
          ts:tsVal,subRegion:sv,withRasika:rkV}
       : {action:'sellBundle',keepBundleId:bundleId,location:loc,items,legs:L,extraDon,...(xShip ? {extraShip:true} : {}),disc,pending,dueamt,duecur,name,phone,comments,
          ts:tsVal,changeamt,changecur,override:true,subRegion:sv,withRasika:rkV};
     if(shipV!==undefined) payload.ship = shipV;   // b633
 
+    const sellerWas = edit ? edit.allMembers.find(m=>m.soldBy||m.soldById) || {} : null;
     commit(payload,
       st=>{
-        // Editing: drop the old members and return their bought copies first, so
-        // the rewrite starts from a clean slate.
-        // An edit keeps whoever made the sale (b258), as the server does.
-        const was = edit ? (st.sales.filter(x=>x.bundle===edit.bundle).find(m=>m.soldBy||m.soldById) || {}) : null;
-        const seller = was ? {soldBy:was.soldBy||'', soldById:was.soldById||''} : {};
-        ssApply(st, bundleId, shipV); rkApply(st, bundleId, loc, L, rkV, was ? was.soldById||'' : undefined); subAskApply(st, bundleId, sv);
-        if(edit){
-          st.sales.filter(x=>x.bundle===edit.bundle).forEach(m=>{
-            if(m.type==='SALE' && m.bookId) invAdd(st,m.location,m.bookId,1);
-          });
-          st.sales = st.sales.filter(x=>x.bundle!==edit.bundle);
-        }
+        const seller = edit ? {soldBy:sellerWas.soldBy||'', soldById:sellerWas.soldById||''} : {};
+        ssApply(st, bundleId, shipV); rkApply(st, bundleId, loc, L, rkV, edit ? sellerWas.soldById||'' : undefined); subAskApply(st, bundleId, sv);
+        const donNote = 'Extra paid on a '+n+' book sale, '+(xShip ? 'paid by the buyer for shipping' : 'counted as a donation');
+        const owe = d => ({pending, paid:!pending&&d<=0, dueamt:d, duecur:d > 0 ? duecur : ''});
+        const at = tsVal || (edit ? edit.members[0].ts : new Date().toISOString());
+        /* b676: as on the server (doEditBundle), an edited copy keeps its own row; only a copy taken off or added goes or comes. */
+        const had = edit ? st.sales.filter(x=>x.bundle===edit.bundle) : [], pool = had.filter(m=>m.type!=='DONATION');
+        const mine = items.map(it=>{ const k = pool.findIndex(m=>m.bookId===it.bookId && (m.type==='PREORDER' && !m.delivered)===it.pre && m.location===loc); return k < 0 ? null : pool.splice(k, 1)[0]; });
+        pool.forEach(m=>{ const back = restoreLocOf(m); if(back) invAdd(st, back, m.bookId, 1); });
+        const mineX = xsp.don.length ? had.find(m=>m.type==='DONATION' && shipFee(m)===xShip) : null;
+        const gone = new Set(pool.concat(had.filter(m=>m.type==='DONATION' && m!==mineX)).map(m=>m.saleId)), used = new Set(had.map(m=>m.saleId));
+        st.sales = st.sales.filter(x=>!gone.has(x.saleId));
+        const lead = f => Math.max(0, mine.findIndex(m=>m && f(m))), dueAt = lead(m=>dueAmt(m)>0), chgAt = lead(m=>Number(m.changeamt)>0);
+        let next = 0;
         items.forEach((it,i)=>{
-          st.sales.push(Object.assign({saleId:bundleId+'_'+i,ts:(tsVal||new Date().toISOString()),location:loc,
-            type:it.pre?'PREORDER':'SALE',bookId:it.bookId,qty:1,
-            pending,paid:!pending&&(i>0||dueamt<=0),dueamt:i===0?dueamt:0,duecur:i===0?duecur:'',
-            delivered:!it.pre,name,phone,comments:note,bundle:bundleId,disc:discs[i],usdActual:usdParts[i]}, seller, legFields(perItem[i])));
+          const set = Object.assign({name,phone,disc:discs[i],usdActual:usdParts[i],changeamt:i===chgAt?changeamt:0,changecur:i===chgAt?changecur:''}, owe(i===dueAt ? xsp.bookDue : 0), legFields(perItem[i]));
+          if(mine[i]){ Object.assign(mine[i], set, tsVal ? {ts:tsVal} : {}, n===1 && edit && !/^\d+ book/.test(mine[i].comments||'') ? {comments} : {comments:note}); return; }
+          while(used.has(bundleId+'_'+next)) next++;
+          used.add(bundleId+'_'+next);
+          st.sales.push(Object.assign({saleId:bundleId+'_'+next,ts:at,location:loc,type:it.pre?'PREORDER':'SALE',bookId:it.bookId,qty:1,delivered:!it.pre,comments:note,bundle:bundleId}, set, seller));
           if(!it.pre) invAdd(st,loc,it.bookId,-1);
         });
-        if(xsp.don.length) st.sales.push(Object.assign({saleId:bundleId+(xShip ? '_s' : '_d'),ts:(tsVal||new Date().toISOString()),location:loc,
-          type:'DONATION',bookId:'',qty:0,pending:false,paid:true,dueamt:0,duecur:'',name,phone,
-          comments:'Extra paid on a '+n+' book sale, '+(xShip ? 'paid by the buyer for shipping' : 'counted as a donation'),bundle:bundleId,usdActual:usdParts[items.length]}, seller, legFields(xsp.don)));
+        if(xsp.don.length){
+          const set = Object.assign({name,phone,usdActual:usdParts[items.length]}, owe(xsp.donDue), legFields(xsp.don));
+          if(mineX) Object.assign(mineX, set, tsVal ? {ts:tsVal} : {});
+          else st.sales.push(Object.assign({saleId:bundleId+(xShip ? '_s' : '_d'),ts:at,location:loc,type:'DONATION',bookId:'',qty:0,comments:donNote,bundle:bundleId}, set, seller));
+        }
       },
       null);
     instSave(bundleId, loc, instV);
-    shipCost({loc, sale:bundleId+'_0', what:n===1 ? (bookById(items[0].bookId)||{}).name : n+' books', name});
-    { const msg = (edit? (n+' books updated') : (n+' books recorded')) + (extraDon>0 ? ', with '+fmt(extraDon, L[0].cur)+' '+(CUR_SYM[L[0].cur]||L[0].cur)+(xShip ? ' paid for shipping' : ' as a donation') : '');
+    shipCost({loc, sale:edit ? edit.members[0].saleId : bundleId+'_0', what:n===1 ? (bookById(items[0].bookId)||{}).name : n+' books', name});
+    { const msg = (edit? (n+' books updated') : (n+' books recorded')) + (extraDon>0 ? ', with '+fmt(extraDon, L[0].cur)+' '+(CUR_SYM[L[0].cur]||L[0].cur)+(xShip ? (pending || dueamt > 0 ? ' for shipping' : ' paid for shipping') : ' as a donation') : '');
       if(edit) toast(msg); else toastReceipt(msg, '', bundleId); }
   });
 }
@@ -26642,7 +26700,7 @@ function buildReport(part, opts){
     // The title and what is owed on it — no customer name, no date.
     const owed = s.filter(x=>(pendingFlag(x) || dueParts(x).length) && !poDeliverOnly(x));   // b578: as the To Do on screen
     owed.forEach(x=>{
-      const what = x.bookId ? bookById(x.bookId).name : 'Donation';
+      const what = x.bookId ? bookById(x.bookId).name : shipFee(x) ? 'Shipping' : 'Donation';
       const amt = dueParts(x).map(d=>cashFmt(d.amt,d.cur)).join(' + ')
         || legs(x).map(l=>cashFmt(l.amt,l.cur)).join(' + ');
       line(what, amt||'—');

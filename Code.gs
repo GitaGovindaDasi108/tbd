@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b675';
+var SERVER_BUILD = 'b676';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -7936,8 +7936,8 @@ function cashAppend_(o) {
    also refused for it, and a copy "from outside the system", unless its total stays within what was entered.
    Extra books counted in Reconcile wait outside the total until their extra sale is deleted (doReconExtraDel). */
 var CAP_ENTRY_ = { adjustStockBulk: 1, setStockBulk: 1, saveConsignBook: 1 };
-var CAP_UNDO_ = { undoLast: 1, redoLast: 1, undoActivity: 1, undoActivityPart: 1, undoStockMove: 1 };   // back to what was
-var CAP_COUNT_ = { mismatchAnswer: 1, reconExtraDel: 1, reconFix: 1, closeCount: 1, transferExternal: 1 };
+var CAP_UNDO_ = { undoLast: 1, redoLast: 1, undoActivity: 1, undoActivityPart: 1 };   // back to what was
+var CAP_COUNT_ = { mismatchAnswer: 1, reconExtraDel: 1, reconFix: 1, closeCount: 1, transferExternal: 1, undoStockMove: 1 };   // b676: undoing a missing copy that was found since
 var CAP_COUNT_NOTE_ = /^(Count at Close|Closing count accepted|Fulfilled a pre-order for)/;
 var FULFIL_NOTE_ = 'Fulfilled a pre-order for ';
 var FULFIL_UNDO_ = 'This copy was handed over for a pre-order. Delete that sale to put the book back on its shelf.';
@@ -8007,7 +8007,7 @@ function capCheck_(action, p) {
     if (outside === true || (outside && outside[b])) return;                   // stock entering, on its way from a printer
     if (CAP_COUNT_[action] && now[b].n + now[b].outside <= capEntered_(b)) return;   // a lost copy found again
     throw new Error('This would make more copies of ' + bookName_(b) + ' than were ever entered, so nothing was changed.' +
-      (CAP_COUNT_[action] ? ' One of its sales here must be the extra one.' : ''));
+      (CAP_COUNT_[action] && action !== 'undoStockMove' ? ' One of its sales here must be the extra one.' : ''));
   });
 }
 /* A batch from outside the app is stock entering; so is a brand new title found in a batch. */
@@ -9226,7 +9226,7 @@ function doSell(p, who) {
  */
 function doSellBundle(p) {
   // Already recorded under this name (a resend)? Then there is nothing to do.
-  if (!p.isEdit && p.keepBundleId &&
+  if (p.keepBundleId &&
       (bundleIdTaken_(String(p.keepBundleId)) ||
        (!_rebuilding && isDeleted_(String(p.keepBundleId))))) return;
   var loc = placeOf_(p.location);
@@ -9256,7 +9256,7 @@ function doSellBundle(p) {
   Object.keys(need).forEach(function (id) {
     var b = bookById_(id);
     var onHand = getQty_(map, loc, id);
-    if (onHand < need[id] && !(p.isEdit && onHand + reconSpare_(loc, id) >= need[id])) {   // b595: an edit where the stock is below 0
+    if (onHand < need[id]) {
       throw new Error('Only ' + onHand + ' \u00d7 ' + b.name + ' at ' + locLabel_(loc) +
         ', but the sale needs ' + need[id] + '. Nothing was recorded.');
     }
@@ -9271,6 +9271,65 @@ function doSellBundle(p) {
   items.forEach(function (it) { if (!it.pre) addQty_(map, loc, it.bookId, -1); });
   saveInvMap_(map);
 
+  var sp = bundleSplit_(p, items, loc), perItem = sp.perItem, donLegs = sp.donLegs;
+
+  var bundleId = String(p.keepBundleId || '') || ('B' + Utilities.getUuid().slice(0, 7));
+  /* The app now names a new transaction itself, so that what it shows and what
+     is stored carry the same id from the first moment. The one thing that must
+     never happen is two sales sharing an id — that would fuse them — so a
+     fresh sale naming an id already in use is given a new one instead. */
+
+  var n = items.length;
+  var noteBase = n + ' book sale';   // one label for the whole transaction
+  var usdParts = splitUsdActual_(usdActualIn_(p.usdActual), donLegs.length ? perItem.concat([donLegs]) : perItem);
+
+  // A discount on the whole sale (b613), shared over its books by price, so each book's price less its share is what it brought in.
+  var discs = splitDisc_(p.disc, sp.weights);
+  items.forEach(function (it, i) {
+    appendSale_({
+      // Members are named from their transaction, so the app knows each one's
+      // id without waiting to be told.
+      saleId: bundleId + '_' + i,
+      soldBy: p.by, soldById: _meEmail,
+      // Change owed belongs to the transaction, not to each book in it, so it
+      // rides on the first line and the bundle reports it once.
+      changeamt: i === 0 ? p.changeamt : 0,
+      changecur: i === 0 ? p.changecur : '',
+      disc: discs[i],
+      location: loc,
+      type: it.pre ? 'PREORDER' : 'SALE',
+      bookId: it.bookId,
+      qty: 1,
+      ts: p.ts,                       // undefined = now
+      legs: perItem[i],
+      pending: !!p.pending,
+      dueamt: i === 0 ? sp.bookDue : 0,
+      duecur: i === 0 && sp.bookDue > 0 ? p.duecur : '',
+      name: p.name, phone: p.phone,
+      comments: p.comments ? (noteBase + ' \u00b7 ' + p.comments) : noteBase,
+      bundle: bundleId,
+      usdActual: usdParts[i]
+    });
+  });
+  // The extra paid, as a donation in the same transaction (b371).
+  if (donLegs.length) {
+    appendSale_({
+      saleId: bundleId + (p.extraShip ? '_s' : '_d'),   // b642: _s = what the buyer paid for shipping
+      soldBy: p.by, soldById: _meEmail,
+      location: loc, type: 'DONATION', bookId: '', qty: 0, ts: p.ts,
+      legs: donLegs, pending: !!p.pending, dueamt: sp.donDue, duecur: sp.donDue > 0 ? p.duecur : '',
+      name: p.name, phone: p.phone,
+      comments: 'Extra paid on a ' + noteBase + (p.extraShip ? ', paid by the buyer for shipping' : ', counted as a donation'),
+      bundle: bundleId,
+      usdActual: usdParts[items.length]
+    });
+  }
+  markDirty_(loc);
+  if (p.withRasika) rasikaSync_(bundleId, true, p.by);   // b620
+}
+/* The one payment of a multiple-book sale, shared over its copies (items: [{ book }]), with the extra over the price
+   taken off as its own legs (donLegs) and its own part of a balance still owed (donDue). Used by a new sale and an edit. */
+function bundleSplit_(p, items, loc) {
   /* --- split the one payment across every copy ---
 
      Proportional to what each book costs IN THE CURRENCY PAID. Weighting by the
@@ -9284,15 +9343,19 @@ function doSellBundle(p) {
      donation"). The extra comes off each payment in proportion and becomes a
      donation inside the same transaction, so the transaction still totals what
      was paid (and the UPI screenshots still match it). */
-  var donLegs = [];
+  var donLegs = [], due = p.pending ? 0 : Math.max(0, Number(p.dueamt) || 0), donDue = 0, extraDon = extraDon_(p);
   if (extraDon > 0) {
     var paidTot = legs.reduce(function (t, l) { return t + (Number(l.amt) || 0); }, 0);
-    if (!(paidTot > extraDon)) throw new Error(p.extraShip ? 'The extra paid for shipping must be less than what was paid.' : 'The extra counted as a donation must be less than what was paid.');
+    if (!(paidTot + due > extraDon)) throw new Error(p.extraShip ? 'The extra paid for shipping must be less than what was paid.' : 'The extra counted as a donation must be less than what was paid.');
     var curSeen = {}; legs.forEach(function (l) { if (Number(l.amt) > 0) curSeen[l.cur] = 1; });
+    if (due > 0) curSeen[String(p.duecur || '')] = 1;
     if (Object.keys(curSeen).length > 1) throw new Error('An extra donation can only be split from payments in one currency.');
-    var left = extraDon;
-    legs = legs.map(function (l, i) {
-      var cut = i === legs.length - 1 ? round2_(left) : round2_(extraDon * (Number(l.amt) || 0) / paidTot);
+    /* b676: a part payment goes to the books first, so the extra comes off what is still owed, then off what was paid. */
+    donDue = round2_(Math.min(extraDon, due));
+    var fromPaid = round2_(extraDon - donDue), left = fromPaid;
+    if (!(fromPaid > 0)) donLegs.push({ type: legs[0].type, cur: legs[0].cur, amt: 0 });
+    else legs = legs.map(function (l, i) {
+      var cut = i === legs.length - 1 ? round2_(left) : round2_(fromPaid * (Number(l.amt) || 0) / paidTot);
       left -= cut;
       if (cut > 0) donLegs.push({ type: l.type, cur: l.cur, amt: cut });
       return { type: l.type, cur: l.cur, amt: round2_((Number(l.amt) || 0) - cut) };
@@ -9314,70 +9377,7 @@ function doSellBundle(p) {
     }
     perItem[0].push({ type: leg.type, cur: leg.cur, amt: Math.round((leg.amt - running) * 100) / 100 });
   });
-
-  /* An edit keeps the transaction's own id. Minting a new one on every edit meant
-     the id on screen went stale the moment the edit landed — open Edit again
-     before the screen caught up and the server no longer recognized it ("no
-     longer in the log"), which is why the second attempt always worked. */
-  var bundleId = String(p.keepBundleId || '') || ('B' + Utilities.getUuid().slice(0, 7));
-  /* The app now names a new transaction itself, so that what it shows and what
-     is stored carry the same id from the first moment. The one thing that must
-     never happen is two sales sharing an id — that would fuse them — so a
-     fresh sale naming an id already in use is given a new one instead. An edit
-     has already removed its own rows, so it is never caught by this. */
-
-  var n = items.length;
-  var noteBase = n + ' book sale';   // one label for the whole transaction
-  var usdParts = splitUsdActual_(usdActualIn_(p.usdActual), donLegs.length ? perItem.concat([donLegs]) : perItem);
-
-  // A discount on the whole sale (b613), shared over its books by price, so each book's price less its share is what it brought in.
-  var discs = splitDisc_(p.disc, weights);
-  items.forEach(function (it, i) {
-    appendSale_({
-      // Members are named from their transaction, so the app knows each one's
-      // id without waiting to be told.
-      saleId: bundleId + '_' + i,
-      // An edit keeps whoever made the sale (b223); a new one is the person asking.
-      soldBy: p._keepSeller ? p._keepSeller.by : p.by,
-      soldById: p._keepSeller ? p._keepSeller.id : _meEmail,
-      editedBy: p._keepSeller ? editedByNote_(p.by, p._keepSeller, p._editedBy) : '',
-      // Change owed belongs to the transaction, not to each book in it, so it
-      // rides on the first line and the bundle reports it once.
-      changeamt: i === 0 ? p.changeamt : 0,
-      changecur: i === 0 ? p.changecur : '',
-      disc: discs[i],
-      location: loc,
-      type: it.pre ? 'PREORDER' : 'SALE',
-      bookId: it.bookId,
-      qty: 1,
-      ts: p.ts,                       // preserved across a bundle edit; undefined = now
-      legs: perItem[i],
-      pending: !!p.pending,
-      dueamt: i === 0 ? p.dueamt : 0,
-      duecur: i === 0 ? p.duecur : '',
-      name: p.name, phone: p.phone,
-      comments: p.comments ? (noteBase + ' \u00b7 ' + p.comments) : noteBase,
-      bundle: bundleId,
-      usdActual: usdParts[i]
-    });
-  });
-  // The extra paid, as a donation in the same transaction (b371).
-  if (donLegs.length) {
-    appendSale_({
-      saleId: bundleId + (p.extraShip ? '_s' : '_d'),   // b642: _s = what the buyer paid for shipping
-      soldBy: p._keepSeller ? p._keepSeller.by : p.by,
-      soldById: p._keepSeller ? p._keepSeller.id : _meEmail,
-      editedBy: p._keepSeller ? editedByNote_(p.by, p._keepSeller, p._editedBy) : '',
-      location: loc, type: 'DONATION', bookId: '', qty: 0, ts: p.ts,
-      legs: donLegs, pending: !!p.pending,
-      name: p.name, phone: p.phone,
-      comments: 'Extra paid on a ' + noteBase + (p.extraShip ? ', paid by the buyer for shipping' : ', counted as a donation'),
-      bundle: bundleId,
-      usdActual: usdParts[items.length]
-    });
-  }
-  markDirty_(loc);
-  if (p.withRasika && !p.isEdit) rasikaSync_(bundleId, true, p.by);   // b620
+  return { legs: legs, perItem: perItem, weights: weights, donLegs: donLegs, donDue: donDue, bookDue: round2_(due - donDue) };
 }
 /* A multiple-book sale's discount over its copies, by weight; the parts always add up to it (b613). */
 function splitDisc_(disc, weights) {
@@ -9388,10 +9388,11 @@ function splitDisc_(disc, weights) {
 /* b642 (Gita chose 27 Dec 2026, 6:04 PM IST: "Its own line: Shipping paid by buyer"): the extra over the books' price on a
    sale shipped to its buyer. A DONATION row named _s: its money is counted, but not as books or a donation. */
 function isShipFee_(s) { return !!s && String(s.type) === 'DONATION' && /_s$/.test(String(s.saleId || '')); }
-/* The extra paid over the books' price, kept as a donation (b371). */
+/* The extra over the books' price, kept as a donation (b371) or the buyer's shipping (b642); b676 (Gita, 28 Dec 2026:
+   "these should always fire when it is their time to fire"): with the payment still pending too. */
 function extraDon_(p) {
   var n = Math.round((Number(p && p.extraDon) || 0) * 100) / 100;
-  return n > 0 && !p.pending ? n : 0;
+  return n > 0 ? n : 0;
 }
 
 /* Fan a bundle action out over its member rows. Each member is a normal sale,
@@ -9410,82 +9411,134 @@ function bundleMembers_(bundle) {
   return out;
 }
 
-/* Editing a multi-book transaction: throw the old rows away (returning their
-   bought copies to stock) and write the new selection. Same net effect as delete
-   + re-add, but in one action so the sheet only rebuilds once. */
+/* Editing a multi-book transaction, in place.
+   b676 (Gita's rule, 28 Dec 2026: "When I change information, only the information I changed is updated. Nothing else is
+   duplicated, recreated, or deleted. Just what changes, changes."): it used to delete every row and write them all again.
+   A copy still in the sale keeps its own row, a copy taken off goes back to its shelf, a copy added gets a new row, and
+   the payment is shared out again only when the payment or the books changed. Everything that can refuse the edit is
+   checked before anything is written. */
 function doEditBundle(p) {
-  var members = bundleMembers_(p.bundle);
-  if (!members.length) throw new Error('That transaction is no longer in the log.');
+  var all = bundleMembers_(p.bundle), bundle = String(p.bundle), loc = placeOf_(p.location);
+  var isDon = function (m) { return String(m.type) === 'DONATION'; };
+  var books = all.filter(function (m) { return !isDon(m); }), extras = all.filter(isDon);
+  p._oneOk = books.length === 1;                 // one book with its shipping or donation: the extra may go, the book stays
+  validateBundle_(p);
+  var items = p.items.map(function (it) { return { pre: !!it.pre, book: bookById_(String(it.bookId)) }; });
 
-  // Keep the original transaction time — the answer to "when did I sell this?"
-  // must survive an edit. The earliest member's timestamp is the sale time.
-  var origTs = members.reduce(function (min, m) {
-    var t = m.ts ? new Date(m.ts).getTime() : Infinity;
-    return t < min ? t : min;
-  }, Infinity);
-  if (origTs !== Infinity && !p.ts) p.ts = new Date(origTs);
-
-  /* Check the replacement BEFORE destroying the original.
-
-     This deleted the old members first and then built the new ones. Anything
-     that made the rebuild fail — editing down to a single book, a stock
-     shortfall, a bad amount — left the original already deleted and nothing put
-     back. The transaction simply vanished, and the error message gave no hint
-     that it had just been destroyed. Nothing is removed until the replacement
-     is known to be sound. */
-  /* What this transaction is holding: those copies come back when its members
-     are deleted, so they are available to the replacement. */
-  var releases = {};
-  members.forEach(function (m) {
-    var back = restoreLocOf_(m);
-    if (!back) return;
-    if (back !== String(p.location || '')) return;   // freed somewhere else, no help here
-    releases[String(m.bookId)] = (releases[String(m.bookId)] || 0) + 1;
+  // Each chosen copy keeps the row it already has.
+  var pool = books.slice(), fresh = [], rows = [];
+  items.forEach(function (it, i) {
+    for (var k = 0; k < pool.length; k++) {
+      var m = pool[k], waits = String(m.type) === 'PREORDER' && !isDelivered_(m);
+      if (String(m.bookId) === it.book.id && waits === it.pre && String(m.location) === loc) { rows[i] = m; pool.splice(k, 1); return; }
+    }
+    fresh.push(i);
   });
-  validateBundle_(p, releases);
+  var sameBooks = !fresh.length && !pool.length;
+  var need = {}, map = loadInvMap_();
+  fresh.forEach(function (i) { if (!items[i].pre) need[items[i].book.id] = (need[items[i].book.id] || 0) + 1; });
+  Object.keys(need).forEach(function (id) {
+    var have = getQty_(map, loc, id) + pool.filter(function (m) { return String(m.bookId) === id && restoreLocOf_(m) === loc; }).length;
+    if (need[id] > have && need[id] > have + reconSpare_(loc, id))      // b595: an edit where the stock is below 0
+      throw new Error('Only ' + have + ' \u00d7 ' + bookName_(id) + ' available at ' + locLabel_(loc) + ', but the transaction needs ' + need[id] + ' more. Nothing was changed.');
+  });
 
-  /* The transaction keeps its own id through an edit.
-
-     Every edit used to mint a new one. The screen still held the old id until
-     it next refreshed, so editing again in that window aimed at an id that no
-     longer existed: "that transaction is no longer in the log", then success on
-     the second try once the screen had caught up. */
-  p.keepBundleId = String(p.bundle);
-  p.isEdit = true;
-  // Whoever made the sale still made it after an edit (b223).
-  /* Never the editor's name in place of a seller nobody recorded (b258): an
-     admin tidying an old sale must not take the credit for it. */
-  var seller = members.filter(function (m) { return m.soldBy || m.soldById; })[0] || members[0];
-  p._keepSeller = { by: String(seller.soldBy || ''), id: String(seller.soldById || '') };
-  p._editedBy = String(seller.editedBy || '');
+  // What changed about the money?
+  var sumLegs = function (list) { var o = {}; list.forEach(function (l) { if (l.amt || l.type === 'Gift') { var k = l.type + '|' + (l.type === 'Gift' ? '' : l.cur); o[k] = round2_((o[k] || 0) + (Number(l.amt) || 0)); } }); return o; };
+  var had = []; all.forEach(function (m) { eachLeg_(m, function (l) { had.push(l); }); });
+  var a = sumLegs(had), b = sumLegs(normalizeLegs_(p.legs)), sum = function (list, f) { return round2_(list.reduce(function (t, m) { return t + f(m); }, 0)); };
+  var pending = !!p.pending, due = pending ? 0 : Math.max(0, Number(p.dueamt) || 0), extra = extraDon_(p);
+  var owing = all.filter(function (m) { return dueAmt_(m) > 0; });
+  var extraWas = sum(extras, function (m) { var t = dueAmt_(m); eachLeg_(m, function (l) { t += l.amt; }); return t; });
+  var sameMoney = sameBooks && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(function (k) { return a[k] === b[k]; }) &&
+    all.some(pendingFlag_) === pending && sum(owing, dueAmt_) === round2_(due) && (!due || dueCur_(owing[0]) === String(p.duecur || '')) &&
+    extraWas === extra && (!extra || extras.some(function (m) { return isShipFee_(m) === !!p.extraShip; }));
+  var discWas = sum(books, function (m) { return Number(m.disc) || 0; });
+  if (p.disc === undefined) p.disc = discWas;      // so does a discount (b613)
+  var sameDisc = sameBooks && discWas === (Number(discIn_(p.disc)) || 0);
+  var sp = bundleSplit_(p, items, loc), discs = splitDisc_(p.disc, sp.weights);
   // The dollars received survive an edit that does not speak to them.
-  if (p.usdActual === undefined) {
-    var had = members.filter(function (m) { return usdActualIn_(m.usdActual) !== ''; });
-    p.usdActual = had.length ? had.reduce(function (t, m) { return t + (Number(m.usdActual) || 0); }, 0) : '';
-  }
+  var usdHad = all.filter(function (m) { return usdActualIn_(m.usdActual) !== ''; });
+  var usd = p.usdActual !== undefined ? usdActualIn_(p.usdActual) : usdHad.length ? sum(usdHad, function (m) { return Number(m.usdActual) || 0; }) : '';
+  var usdParts = splitUsdActual_(usd, sp.donLegs.length ? sp.perItem.concat([sp.donLegs]) : sp.perItem);
 
-  // So does a discount (b613).
-  if (p.disc === undefined) p.disc = members.reduce(function (t, m) { return t + (Number(m.disc) || 0); }, 0);
+  // Whoever made the sale still made it (b223), and never the editor in place of a seller nobody recorded (b258).
+  var seller = all.filter(function (m) { return m.soldBy || m.soldById; })[0] || all[0];
+  var keep = { by: String(seller.soldBy || ''), id: String(seller.soldById || '') };
+  var note = editedByNote_(p.by, keep, String((all.filter(function (m) { return m.editedBy; })[0] || {}).editedBy || ''));
+  var tsWas = all.reduce(function (min, m) { var t = m.ts ? new Date(m.ts).getTime() : Infinity; return t < min ? t : min; }, Infinity);
+  var ts = p.ts ? new Date(p.ts) : tsWas === Infinity ? new Date() : new Date(tsWas), newTs = !!p.ts && ts.getTime() !== tsWas;
+  var typed = p.comments === undefined ? null : String(p.comments || '').trim(), n = items.length;
+  var noteOf = function (old) {
+    var head = /^\d+ book (sale|pre-order)( · )?/, bare = String(old || ''), was = bare.replace(head, '').trim(), now = typed === null ? was : typed;
+    if (now === was && n === books.length) return bare;
+    return n === 1 && !head.test(bare) ? now : n + ' book sale' + (now ? ' \u00b7 ' + now : '');
+  };
+  var moneyOf = function (legs, dueamt, usdPart) {
+    legs = normalizeLegs_(legs);
+    return { p1type: legs[0].type, p1cur: legs[0].cur, p1amt: legs[0].amt, p2type: legs[1] ? legs[1].type : '', p2cur: legs[1] ? legs[1].cur : '',
+      p2amt: legs[1] ? legs[1].amt : 0, pmore: pmoreJson_(legs), pending: pending, paid: !pending && !(dueamt > 0),
+      dueamt: dueamt, duecur: dueamt > 0 ? String(p.duecur || '') : '', usdActual: usdPart };
+  };
+  var kept = rows.filter(Boolean), lead = function (f) { var hit = kept.filter(f)[0]; return hit ? rows.indexOf(hit) : 0; };
+  var dueAt = lead(function (m) { return dueAmt_(m) > 0; }), chgAt = lead(function (m) { return Number(m.changeamt) > 0; });
+  dbAddCols_('_sales', SALES_HEADERS);
+  // Only the fields that differ are written; the note of who edited goes on the rows that changed.
+  var wrote = false, put = function (m, set) {
+    if (newTs) set.ts = ts;
+    if (p.name !== undefined) set.name = p.name || '';
+    if (p.phone !== undefined) set.phone = p.phone || '';
+    if (pending && m.payPlace) set.payPlace = '';   // b647: not paid any more
+    if (!Object.keys(set).some(function (k) { return !dbSame_(m[k], set[k]); })) return;
+    set.editedBy = note; wrote = true;
+    dbUpdate_('_sales', firstOnly_({ saleId: String(m.saleId) }), set);
+  };
 
-  _rebuilding = true;                         // these deletions are part of the edit
-  try {
-    members.forEach(function (m) { doDeleteSale({ saleId: String(m.saleId) }); });
-  } finally { _rebuilding = false; }
-  p.keepBundleId = String(p.bundle);          // the same transaction, the same id
-  try {
-    _rebuilding = true;                       // and so is writing them back
-    doSellBundle(p);
-  } catch (err) {
-    /* The rebuild failed after the delete despite the check. Put the original
-       back rather than leaving a hole in the record. */
-    restoreSales_(members);
-    throw new Error(err && err.message
-      ? err.message + ' — the original transaction has been left as it was.'
-      : 'That edit could not be applied; the original has been left as it was.');
-  } finally {
-    _rebuilding = false;
+  // Copies taken off the sale go back where they came from; these deletions are part of the edit.
+  var takeOff = function (m) { var before = _rebuilding; _rebuilding = true; try { doDeleteSale({ saleId: String(m.saleId) }); } finally { _rebuilding = before; } };
+  pool.forEach(takeOff);
+  if (Object.keys(need).length) {
+    map = loadInvMap_();
+    Object.keys(need).forEach(function (id) { addQty_(map, loc, id, -need[id]); });
+    saveInvMap_(map);
   }
-  rasikaSync_(String(p.bundle), p.withRasika, p.by);   // b620
+  var used = {}, next = 0; all.forEach(function (m) { used[String(m.saleId)] = 1; });
+  items.forEach(function (it, i) {
+    var m = rows[i], dueamt = i === dueAt ? sp.bookDue : 0;
+    if (m) {
+      var set = sameMoney ? {} : moneyOf(sp.perItem[i], dueamt, usdParts[i]);
+      if (!sameDisc) set.disc = discIn_(discs[i]);
+      if (p.changeamt !== undefined) { var chg = i === chgAt ? Number(p.changeamt) || 0 : 0;
+        if (chg !== (Number(m.changeamt) || 0)) set.changeamt = chg;
+        if (chg > 0 || set.changeamt === 0) set.changecur = chg > 0 ? String(p.changecur || '') : ''; }
+      set.comments = noteOf(m.comments);
+      put(m, set);
+      return;
+    }
+    while (used[bundle + '_' + next]) next++;
+    used[bundle + '_' + next] = 1; wrote = true;
+    appendSale_({ saleId: bundle + '_' + next, soldBy: keep.by, soldById: keep.id, editedBy: note, location: loc,
+      type: it.pre ? 'PREORDER' : 'SALE', bookId: it.book.id, qty: 1, ts: ts, legs: sp.perItem[i], pending: pending,
+      dueamt: dueamt, duecur: dueamt > 0 ? p.duecur : '', disc: discs[i], usdActual: usdParts[i], bundle: bundle,
+      changeamt: i === chgAt ? p.changeamt : 0, changecur: i === chgAt ? p.changecur : '',
+      name: p.name !== undefined ? p.name : books[0].name, phone: p.phone !== undefined ? p.phone : books[0].phone,
+      comments: noteOf(books[0].comments) });
+  });
+  // The extra: its own row stays, changes its amount, or goes.
+  if (sameMoney) extras.forEach(function (m) { put(m, {}); });
+  else {
+    var mine = extra > 0 ? extras.filter(function (m) { return isShipFee_(m) === !!p.extraShip; })[0] : null;
+    extras.forEach(function (m) { if (m !== mine) takeOff(m); });
+    if (mine) put(mine, moneyOf(sp.donLegs, sp.donDue, usdParts[n]));
+    else if (extra > 0) appendSale_({ saleId: bundle + (p.extraShip ? '_s' : '_d'), soldBy: keep.by, soldById: keep.id, editedBy: note,
+      location: loc, type: 'DONATION', bookId: '', qty: 0, ts: ts, legs: sp.donLegs, pending: pending, dueamt: sp.donDue, duecur: sp.donDue > 0 ? p.duecur : '',
+      usdActual: usdParts[n], bundle: bundle, name: p.name !== undefined ? p.name : books[0].name, phone: p.phone !== undefined ? p.phone : books[0].phone,
+      comments: 'Extra paid on a ' + n + ' book sale' + (p.extraShip ? ', paid by the buyer for shipping' : ', counted as a donation') });
+  }
+  // Only a copy or the extra was taken off: the sale still says who edited it.
+  if (!wrote && (pool.length || extras.length && !extra) && kept[0]) dbUpdate_('_sales', firstOnly_({ saleId: String(kept[0].saleId) }), { editedBy: note });
+  markDirty_(loc);
+  rasikaSync_(bundle, p.withRasika, p.by);   // b620
 }
 
 /* The note on an edited sale (b258): who edited it, when that was someone
@@ -9497,63 +9550,14 @@ function editedByNote_(by, seller, before) {
   return (by && !mine) ? by.slice(0, 40) : String(before || '');
 }
 
-/** The same guards doSellBundle applies, run before anything is deleted. */
-function validateBundle_(p, releases) {
+/** The same guards doSellBundle applies, run before an edit changes anything. */
+function validateBundle_(p) {
   var items = p.items || [];
-  if (items.length < (extraDon_(p) > 0 ? 1 : 2)) throw new Error('A multiple-book transaction needs at least two books.');
+  if (items.length < (extraDon_(p) > 0 || p._oneOk ? 1 : 2)) throw new Error('A multiple-book transaction needs at least two books.');
   items.forEach(function (it) {
     if (!it || !it.bookId || !bookById_(String(it.bookId)))
       throw new Error('One of those titles is no longer in the catalog.');
   });
-
-  /* Enough books to do it? Checked HERE, before the original is touched.
-
-     Without this the original was deleted first and the rebuild then failed on
-     a shortfall — and the copies the delete had put back on the shelf stayed
-     there, so every failed attempt invented a book that does not exist. */
-  if (String(p.override) === 'true') return;         // an explicit override still wins
-  var loc = String(p.location || '');
-  if (!loc) return;
-  var map = loadInvMap_();
-  var need = {};
-  items.forEach(function (it) {
-    if (it.pre) return;                              // a pre-order takes nothing off the shelf
-    var id = String(it.bookId);
-    need[id] = (need[id] || 0) + 1;
-  });
-  // An edit frees the books its own transaction is holding, so they count as available.
-  var freed = releases || {};
-  Object.keys(need).forEach(function (id) {
-    var have = getQty_(map, loc, id) + (freed[id] || 0);
-    if (need[id] > have && need[id] > have + reconSpare_(loc, id)) {
-      var b = bookById_(id);
-      throw new Error('Only ' + have + ' × ' + (b ? b.name : id) + ' available at ' +
-        locLabel_(loc) + ', but the transaction needs ' + need[id] + '.');
-    }
-  });
-}
-
-/** Write a set of previously-deleted sale rows back exactly as they were. */
-function restoreSales_(rows) {
-  if (!rows || !rows.length) return;
-  dbAddCols_('_sales', SALES_HEADERS);
-  dbInsert_('_sales', rows);
-  /* And take the copies back off the shelf.
-
-     Deleting a sale puts its copy back; restoring the sale must take it off
-     again, or a failed edit leaves a book on the shelf that was never there.
-     That is how one Russian Adventures became two, and then four. */
-  var map = loadInvMap_(), touched = false;
-  rows.forEach(function (r) {
-    var from = restoreLocOf_(r);
-    if (!from) return;
-    addQty_(map, from, String(r.bookId), -1);
-    touched = true;
-    markDirty_(from);
-  });
-  if (touched) saveInvMap_(map);
-  sheetMemoClear_();
-  markDirtyAll_();
 }
 
 function doDeleteBundle(p) {
