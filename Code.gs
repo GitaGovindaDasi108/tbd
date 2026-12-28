@@ -9236,7 +9236,19 @@ function doDonate(p) {
   if (p.saleId && (saleIdTaken_(String(p.saleId)) ||
       (!_rebuilding && isDeleted_(String(p.saleId))))) return;   // already recorded
   var loc = placeOf_(p.location);
+  /* b665 (Gita, practice Build Note 28 Dec 2026: "Rather than two sales boxes, it should show just one sales box, and show up like
+     mixed sale. 2500 + 300 shipping."): the extra taken off an edited sale (b645) joins that sale's transaction, as a new sale's
+     extra already does; a single sale becomes a transaction under its own id. One more row written, the sale's. */
+  var bun = '';
+  if (p.joinSale) {
+    var hit = saleRowById_(String(p.joinSale)), par = hit && hit.o;
+    if (par && String(par.type) !== 'DONATION') {
+      bun = String(par.bundle || '') || String(par.saleId);
+      if (!par.bundle) dbUpdate_('_sales', function (o) { return String(o.saleId) === String(par.saleId); }, { bundle: bun });
+    }
+  }
   var newId = appendSale_({
+    bundle: bun,
     saleId: p.saleId,               // the app's own name for it, if it gave one
     soldBy: p.by, soldById: _meEmail,
     changeamt: p.changeamt, changecur: p.changecur,
@@ -15657,6 +15669,7 @@ function buildNotesAll_() {
    notes it built. When that build reaches the practice server (on merge), those notes move to Built by themselves, once:
    one row each, and only a note still under To Build (one put back by hand stays put; a build is done only once). */
 var BUILT_BY_CLAUDE_ = {
+  b665: ['bnmy759gh5zuaf'],   // practice: an edited sale's shipping joins the sale, one box "2,500 + 300 shipping"
   b664: ['bnmy74urzb2t31', 'bnmy74qxbkf85l'],   // live: no .00 on whole amounts in any currency; practice: Rasika's row in the Cash Tracker splits what I handed her from what is already with her
   b657: ['bnmy6zebbf3oux'],   // practice: on a phone the drop-down arrows are half again as big
   b646: ['bnmy5w90oihpia', 'bnmy5wx330vq1q'],   // live: payment types reconciled together are one line at the top, against today's records; practice: a shipped sale's row is tinted in its step's colour
