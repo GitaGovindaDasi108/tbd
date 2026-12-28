@@ -19037,7 +19037,8 @@ function reconCounts(){
 function reconSaveAll(loc, counts, keep){
   const d = RD && RD.loc===loc ? RD : reconSnap(loc) || {bk:{}, pay:{}};
   const when = new Date().toISOString(), by = myName() || meLabel();
-  if(counts && Object.keys(counts).length){
+  if(counts && Object.keys(counts).length && RCE && RCE.loc===loc) RCE.did = reconCountEdit(loc, counts, RCE.box ? String(d.ccNote||'').trim() : RCE.note);
+  else if(counts && Object.keys(counts).length){
     const ids = {}; Object.keys(counts).forEach(b=>{ ids[b] = reconNewId(); });
     const dest = loc, note = String(d.ccNote||'').trim();
     commit(Object.assign({action:'closeCount', location:loc, dest, counts, ids, note, minus:true}, keep ? {keep:true} : {}), st=>{
@@ -19066,8 +19067,11 @@ function reconSaveAll(loc, counts, keep){
         const gap = Math.round((Number(pay[k]) - G.expected)*100)/100;
         return G.members.map((m, i)=>({id:reconNewId(), ptype:m.ptype, cur:c, expected:m.expected, counted:Math.round((m.expected + (i===0 ? gap : 0))*100)/100, files})); }
       if(pk.includes(RC_GK+'|'+c) && rcGroupKeys(loc).includes(k)) return [];   // counted in its joined line
-      return [{id:reconNewId(), ptype:t, cur:c, expected:Number(exp[k])||0, counted:Number(pay[k]), files}]; }));
-    commit({action:'reconPay', location:loc, items}, st=>{
+      return [{id:reconNewId(), ptype:t, cur:c, expected:Number(exp[k])||0, counted:Number(pay[k]), files}]; }))
+      // Counted before and just the same: that row stays as it is (Gita, 28 Dec: "Just what changes, changes.").
+      .filter(it=>!RCE || RCE.loc!==loc || !reconRows(loc).some(r=>r.kind==='pay' && r.ptype===it.ptype && r.cur===it.cur && Math.abs(Number(r.counted) - it.counted) < 0.005 && Math.abs(Number(r.expected) - it.expected) < 0.005 && (!it.files || it.files===String(r.files||''))));
+    if(items.length) RCE && (RCE.did = true);
+    if(items.length) commit({action:'reconPay', location:loc, items}, st=>{
       if(st.rcDrafts) st.rcDrafts = st.rcDrafts.filter(x=>x.location!==loc);   // b627
       // b665: only the methods counted now are replaced; a difference in another stays (GPay counted apart from the cash).
       const again = new Set(items.map(i=>i.ptype+'|'+i.cur));
@@ -19404,32 +19408,58 @@ const RC_EDIT_ON = true;   // b626: live (Gita, 27 Dec 2026, 9:41 AM IST: "all l
 const rcEditMay = loc => RC_EDIT_ON && loc===CUR_LOC && mayCloseCount() && (isAdmin() || (STATE.role==='coordinator' && !STATE.inventoryOnly));
 const RC_EDIT_FILL = {};   // place → the counts to type in again
 async function reconEditGo(loc){
+  /* Gita, 28 Dec 2026, on what Edit means: "The information that I originally filled out appears in the protocol as I filled it
+     out ... Just what changes, changes." Nothing is taken back: Reconcile opens with the counts, where the books went and who
+     carries them, and Submit changes that same count, its same differences and the same transfer or batch. */
   const c = reconCountRow(loc); if(!c) return;
-  const t0 = new Date(c.ts).getTime(), fill = {};
-  // What was counted: a title that did not match has its own row (read now: taking the count back removes it).
+  const t0 = new Date(c.ts).getTime(), at = e => new Date(e.ts).getTime();
   const off = reconRows(loc).filter(r=>r.kind==='book' && Math.abs(new Date(r.ts).getTime() - t0) < 5000);
+  setStatus('load', 'Opening…');
   let list = [];
-  try{ const d = await post({action:'activity'}); list = Array.isArray(d.result) ? d.result : (d.result||{}).list || []; }catch(e){ toast(e.message, true); return; }
-  const at = e => new Date(e.ts).getTime(), here = e => (e.locs||[]).includes(loc) && e.canUndo && !e.undoneAt;
-  const count = list.filter(e=>e.action==='closeCount' && here(e)).sort((a, b)=>at(b) - at(a))[0];
-  if(!count){ toast('This count can no longer be taken back here. Ask an App Developer.', true); return; }
+  try{ const d = await post({action:'activity'}); list = Array.isArray(d.result) ? d.result : (d.result||{}).list || []; }catch(e){ setStatus('bad', 'Error'); toast(e.message, true); return; }
   // The books sent with it (the same Submit): out of this place within five minutes after the count.
-  const sent = list.filter(e=>/^(sendShipment|transferMulti|transferBulk)$/.test(e.action) && here(e) && at(e) >= at(count) - 1000 && at(e) - at(count) < 300000);
-  if(!await askSure('Edit this reconciliation? The book count from ' + fmtWhen(c.ts) + (sent.length ? ', and the books sent with it,' : '') +
-      ' is taken back, and Reconcile opens again with the counts filled in, to change and send again.', 'Edit')) return;
-  try{
-    for(const e of sent.sort((a, b)=>at(b) - at(a)).concat([count])){
-      const d = await sendInOrder({action:'undoActivity', id:e.id, wantState:true, opId:newOpId()});
-      if(d && d.state){ BASE = d.state; REV = d.rev; STATE = derive(); }
-    }
-  }catch(e){ toast(e.message, true); await pull(); return; }
-  renderAll();
-  // A title that matched is what is on the shelf again now (the books sent are back); the others, as counted.
-  (STATE.inventory||[]).filter(x=>x.location===loc && Number(x.qty) > 0).forEach(x=>{ fill[x.bookId] = Number(x.qty); });
+  const mv = {}; (STATE.stockMoves||[]).forEach(m=>{ mv[m.id] = m; });
+  const leaves = e => !(e.moves||[]).length || (e.moves||[]).some(id=>!mv[id] || mv[id].fromLoc===loc);
+  const sent = list.filter(e=>/^(sendShipment|transferMulti|transferBulk)$/.test(e.action) && (e.locs||[]).includes(loc) && !e.undoneAt && at(e) >= t0 - 1000 && at(e) - t0 < 300000 && leaves(e));
+  const o = {rc:loc, rcMoney:reconSeesMoney()}, stop = m => { setStatus('ok', 'Up to date · ' + clock()); toast(m, true); };
+  if(sent.length > 1) return stop('The books of this count went out in ' + sent.length + ' loads. Edit each of them in the Activity Log.');
+  if(sent.length){ const e = sent[0], sh = (STATE.shipments||[]).find(x=>e.action==='sendShipment' && ((e.locs||[]).includes(x.shipId) || (e.tgt||{}).k===x.shipId));
+    if(e.action==='sendShipment'){
+      const B = sh && sh.status==='IN_TRANSIT' && !(sh.parts||[]).some(p=>p.at) ? reshipBack(sh).back : {};
+      if(!B[loc] || Object.keys(B).length > 1) return stop('The books sent with this count have arrived, so it can’t be edited here any more. Send any correction as a new transfer.');
+      Object.assign(o, {edit:sh, back:B, toLoc:sh.toLoc, cost:await batchCosts(sh.shipId)});
+    }else{
+      const P = alEditPlan(e); if(!P || P.split || P.from!==loc) return stop('The books sent with this count can’t be edited here any more. Send any correction as a new transfer.');
+      const pre = String((P.ids||[])[0]||'').split('_')[0];
+      Object.assign(o, {toLoc:P.to, fill:P.fill, redo:{id:e.id, ids:P.ids, pre, moves:P.moves, back:P.back, note:P.note}, cost:await alEditCosts(pre)});
+    } }
+  setStatus('ok', 'Up to date · ' + clock());
+  // A title that matched is what the records say with the sent books back on the shelf; the others, as counted.
+  const fill = {}, back = (o.edit ? o.back : (o.redo||{}).back || {})[loc] || {};
+  (STATE.inventory||[]).filter(x=>x.location===loc).forEach(x=>{ const n = Number(x.qty) + (back[x.bookId]||0); if(n > 0) fill[x.bookId] = n; });
+  Object.keys(back).forEach(b=>{ if(fill[b]===undefined && back[b] > 0) fill[b] = back[b]; });
   off.forEach(r=>{ fill[r.bookId] = Math.max(0, Number(r.counted)||0); });
-  RC_EDIT_FILL[loc] = fill; RD = null;
-  if(rcFlowFits(loc) || (RC_ALL_ON && rcCountFits(loc))) transferStockModal({rc:loc, rcMoney:reconSeesMoney(), rcFill:fill});
-  else reconModal(loc, 'edit');
+  RD = null; RCE = {loc, was:Object.assign({}, fill), back, note:String(c.note||''), entry:sent.length ? sent[0].id : ''};
+  if(rcFlowFits(loc) || (RC_ALL_ON && rcCountFits(loc)) || sent.length) transferStockModal(Object.assign(o, {rcFill:fill}));
+  else { RC_EDIT_FILL[loc] = fill; reconModal(loc, 'edit'); if($('#ccNote')){ RCE.box = true; $('#ccNote').value = RCE.note; } }
+}
+let RCE = null;   // the reconciliation being edited: its place, the counts as they were, and the books sent with it
+/* An edited count, sent and shown at once: only the counts that changed. */
+function reconCountEdit(loc, counts, note){
+  const E = RCE, ch = {}, was = E.was, total = Object.keys(counts).reduce((t,b)=>t + counts[b], 0);
+  Object.keys(counts).forEach(b=>{ if(counts[b] !== (was[b]||0)) ch[b] = counts[b]; });
+  if(!Object.keys(ch).length && note===E.note && !RCHOLD) return false;
+  const ids = {}; Object.keys(ch).forEach(b=>{ ids[b] = reconNewId(); });
+  commit(Object.assign({action:'closeCount', edit:true, location:loc, dest:loc, counts:ch, ids, total, minus:true, keep:true}, E.entry ? {entry:E.entry} : {}, note===E.note ? {} : {note}), st=>{
+    const cr = (st.recon||[]).filter(r=>r.location===loc && r.kind==='count').sort((a,b)=>new Date(b.ts)-new Date(a.ts))[0]; if(!cr) return;
+    cr.counted = total; if(note!==E.note) cr.note = note;
+    Object.keys(ch).forEach(b=>{ const i = st.recon.findIndex(r=>r.location===loc && r.kind==='book' && r.bookId===b && Math.abs(new Date(r.ts)-new Date(cr.ts)) < 5000), r = st.recon[i];
+      const at = ((st.inventory||[]).find(x=>x.location===loc && x.bookId===b)||{}).qty||0, exp = r ? Number(r.expected)||0 : Math.max(0, at + (E.back[b]||0)), more = ch[b] > exp;
+      if(ch[b]===exp){ if(r) st.recon.splice(i, 1); return; }
+      const set = {counted:ch[b], status:'open', answer:'', answeredBy:'', answeredAt:'', ptype:more ? 'minus' : '', cur:more ? String(exp) : ''};
+      if(r) Object.assign(r, set); else st.recon.push(Object.assign({id:ids[b], ts:cr.ts, location:loc, kind:'book', bookId:b, expected:exp, by:cr.by, dest:cr.dest}, set)); });
+  }, null, {keepOpen:true, onDone:()=>{}});
+  return true;
 }
 const RC_RECOUNT_MSG = 'If your counts do not match the app, take this as a possibility that your counts are wrong. COUNT AGAIN. Be 108% sure your counts are right when you click “Next.”';
 let RCX = null;           // the Reconcile transfer set aside while its Money and Confirm pages show: {loc, sum, back, go}
@@ -19600,9 +19630,9 @@ function rcHoldEdited(r, ed){
   const acts = JSON.parse(JSON.stringify(r.acts || [])), s = r.sum || {};
   (s.books||[]).forEach(([n, a, b], i)=>{ const v = ed['b' + i]; if(v===undefined || v===b) return;
     const cc = acts.find(x=>x.action==='closeCount'); if(!cc) return;
-    const id = Object.keys(cc.counts||{}).find(k=>((bookById(k)||{}).name || k)===n); if(!id) return;
-    const d = v - Number(cc.counts[id]); cc.counts[id] = v;
-    acts.forEach(x=>{
+    const id = Object.keys(cc.counts||{}).concat(cc.edit ? (STATE.books||[]).map(x=>x.id) : []).find(k=>((bookById(k)||{}).name || k)===n); if(!id) return;
+    const d = v - (cc.edit ? b : Number(cc.counts[id])); cc.counts[id] = v; if(cc.edit) cc.total = (Number(cc.total)||0) + d;
+    acts.forEach(x=>{ if(x.action==='reshipShipment' && x.send) x.send.items = (x.send.items||[]).map(it=>it.bookId===id ? Object.assign({}, it, {qty:Math.max(0, it.qty + d)}) : it).filter(it=>it.qty > 0);
       if(x.action==='sendShipment') (x.items||[]).forEach(it=>{ if(it.bookId===id){ it.qty = Math.max(0, it.qty + d); } });
       if(x.action==='transferMulti') (x.moves||[]).forEach(m=>{ if(m.bookId===id){ m.qty = Math.max(0, m.qty + d); } });
     });
@@ -19680,6 +19710,7 @@ document.addEventListener('click', async e=>{
   reconModal(loc);
 });
 function reconModal(loc, mode){
+  if(!/^(edit|keep|rcflow)$/.test(mode||'')) RCE = null;
   loc = loc || CUR_LOC;
   if(!mode && rcDraftFits(loc)){ const d = rcDraftOf(loc); if(d){ rcDraftOpen(loc, d); return; } }   // b627
   if(mode!=='keep' && mode!=='rcflow'){ RCX = null;
@@ -29835,7 +29866,7 @@ function placeMetaBind(kind, nameSel, selfId, parent){
       if(ask && ask.byName && st.answer===null) return {err:'Say whether this is part of the recurring “' + ask.opts[0].series + '”.'};
       if(ask && !ask.byName && st.answer===null) return {err:'Say whether this is a recurring ' + word + '.'};
       const out = {from, to};
-      if(st.cur && st.cur.from===from && st.cur.to===to){ delete out.from; delete out.to; }
+      if(st.cur ? (st.cur.from||'')===from && (st.cur.to||'')===to : selfId && !from && !to){ delete out.from; delete out.to; }
       if(ask && st.answer) out.series = st.answer;
       // Not a repeat, but the same name: told apart by where it is.
       if(ask && st.answer===false && ask.byName){
@@ -30157,6 +30188,11 @@ function regionModal(edit, after){
   });
 
   const pm = placeMetaBind('regions', '#rgName', isEdit ? edit.regionId : '', ()=>STATE.seasonName||'');
+  const readPrices = () => { const prices = {};
+    [...document.querySelectorAll('#modal .rp')].forEach(i=>{ const v = Number(i.value); if(i.value==='' || isNaN(v)) return; (prices[i.dataset.book]=prices[i.dataset.book]||{})[i.dataset.cur] = v; });
+    return prices; };
+  const all0 = [...document.querySelectorAll('#modal .bk-cb')], on0 = all0.filter(c=>c.checked);
+  const was0 = {cur:parseCurs(cur).join(','), books:on0.length===all0.length ? '' : on0.map(c=>c.value).join(','), prices:JSON.stringify(readPrices())};
   $('#rgSave').addEventListener('click',async ()=>{
     const name=$('#rgName').value.trim();
     if(!name){ $('#modalErr').textContent='Give the region a name.'; return; }
@@ -30173,17 +30209,17 @@ function regionModal(edit, after){
     // All ticked = "carries everything", stored as blank so adding a new title later
     // shows up automatically.
     const books = picked.length===allBooks.length ? '' : picked.join(',');
-    const prices={};
-    [...document.querySelectorAll('#modal .rp')].forEach(i=>{
-      const v=Number(i.value);
-      if(i.value==='' || isNaN(v)) return;
-      (prices[i.dataset.book]=prices[i.dataset.book]||{})[i.dataset.cur]=v;
-    });
+    const prices = readPrices();
     $('#modalErr').textContent='';
     if(isEdit){
-      commit({action:'editRegion',regionId:edit.regionId,name,currencies:curList.join(','),books,prices},
+      /* Only what this window shows is sent (Gita, 28 Dec 2026: "Just what changes, changes."): a region's currencies, titles and
+         prices are out of sight here, so they stay as they are. */
+      const p = {action:'editRegion', regionId:edit.regionId, name}, now = readPrices();
+      if(!lean){ if(curList.join(',')!==was0.cur) p.currencies = curList.join(','); if(books!==was0.books) p.books = books; if(JSON.stringify(now)!==was0.prices) p.prices = now; }
+      if(name===String(edit.name||'').trim() && Object.keys(p).length===3){ closeModal(); placeMetaSave('regions', edit.regionId, meta); }
+      else commit(p,
         st=>{ const r=(st.regions||[]).find(x=>x.regionId===edit.regionId);
-              if(r){ r.name=name; r.currencies=curList; r.books=books?books.split(','):[]; } },
+              if(r){ r.name=name; if(p.currencies!==undefined) r.currencies=curList; if(p.books!==undefined) r.books=books?books.split(','):[]; } },
         'Region updated', {onDone:()=>placeMetaSave('regions', edit.regionId, meta)});
     }else{
       /* Named here, so it appears at once and saves in the background. It used
@@ -36875,7 +36911,7 @@ function partnerBookModal(id, editId){
   if(!p) return;
   const existing = editId ? bookById(editId) : null;
   const curs = curCurrencies();
-  const priceOf = c => existing ? (regionPriceIn(existing.id, c) || '') : '';
+  const priceOf = c => existing ? (regionPriceIn(existing.id, c) || '') : '', qty0 = existing ? Math.max(0, invQty(CUR_LOC, existing.id)) : null;
 
   openModal(`
     ${mHead(existing ? 'Edit ' + esc(existing.name) : 'Add a title for ' + esc(p.name))}
@@ -36940,12 +36976,16 @@ function partnerBookModal(id, editId){
        new sale does. */
     const cat = existing ? (($('#cbCatEdit')||{}).value || existing.cat) : $('#cbCat').value;
     const localId = editId || tmpId();
+    // An Edit sends only what was changed (Gita, 28 Dec 2026): a count or price left alone is not set again.
+    let stockIn = stock;
+    if(existing){ Object.keys(prices).forEach(c=>{ if(Number(prices[c])===Number(priceOf(c))) delete prices[c]; }); if(stock===qty0) stockIn = null;
+      if(name===existing.name && cat===existing.cat && !Object.keys(prices).length && stockIn===null){ toast('Nothing was changed'); closeModal(); partnersModal(); return; } }
     commit({
       action:'saveConsignBook',
       bookId: editId || '', partnerId: id, name, cat,
       regionId: CUR_REGION, location: CUR_LOC,
       prices: Object.keys(prices).length ? prices : null,
-      stock: stock
+      stock: stockIn
     }, st=>{
       st.books = st.books || [];
       const found = st.books.find(b=>b.id===localId);
@@ -36957,7 +36997,7 @@ function partnerBookModal(id, editId){
         const bag = st.prices[CUR_REGION] = st.prices[CUR_REGION] || {};
         bag[localId] = Object.assign({}, bag[localId]||{}, prices);
       }
-      if(stock!==null){
+      if(stockIn!==null){
         const row=(st.inventory||[]).find(i=>i.location===CUR_LOC && i.bookId===localId);
         if(row) row.qty=stock; else (st.inventory=st.inventory||[]).push({location:CUR_LOC,bookId:localId,qty:stock});
       }
@@ -37730,6 +37770,7 @@ function expResave(x, set){
   if(x.forEmail) p.forEmail = x.forEmail; else if(x.forName==='General') p.forEmail = '*general';
   Object.assign(p, set);
   if(x.usdAmt && p.amt===x.amt && p.cur===x.cur) p.usdAmt = x.usdAmt;
+  if(RCHOLD){ RCHOLD.push(p); return Promise.resolve({}); }   // kept with the reconciliation it belongs to
   return post(p);
 }
 /* The cost asked in the form (shipAskRead), put on the batch: the old one changed or taken away, or a new one made
@@ -37799,7 +37840,7 @@ function shipEditModal(id){
         <input id="seOrigin" type="text" value="${esc(x.origin||'')}" placeholder="Source"></div>` : ''}
       <div class="field"><label>Where they are heading</label>
         <select id="seTo">
-          ${regionsList().filter(r=>r.regionId!==x.fromRegion)
+          ${regionsList().filter(r=>r.regionId!==x.fromRegion || r.regionId===x.toRegion)
             .map(r=>`<option value="${esc(r.regionId)}" ${r.regionId===x.toRegion?'selected':''}>${esc(r.name)}</option>`).join('')}
         </select></div>
       ${x.mode==='shipping' || RCV_ON ? `
@@ -37820,13 +37861,17 @@ function shipEditModal(id){
       <button class="btn btn-primary" id="seSave">Save</button>
     </div>`);
   $('#seSave').addEventListener('click',async ()=>{
-    const payload = {action:'editShipment', shipId:id, toRegion:$('#seTo').value,
+    const payload = {action:'editShipment', shipId:id, toRegion:$('#seTo').value || undefined,
                      eta:$('#seEta').value, note:$('#seNote').value.trim()};
     if(x.mode==='shipping'){ payload.tracking=$('#seTracking').value.trim(); payload.trackingUrl=$('#seUrl').value.trim(); }
     else { payload.carrier=$('#seCarrier').value.trim(); payload.phone=$('#sePhone').value.trim(); }
     if($('#seRecv')){ payload.receiver=$('#seRecv').value.trim(); payload.receiverPhone=$('#seRecvPh').value.trim();
       if(RCV_ON){ await peopleDirLoad(); payload.receiverId = rcvIdOf(payload.receiver); } }
     if($('#seOrigin')) payload.origin = $('#seOrigin').value.trim();
+    // Only what was changed is sent (Gita, 28 Dec 2026).
+    const had = Object.assign({}, x, {eta}); if(payload.receiver===String(x.receiver||'')) delete payload.receiverId;
+    Object.keys(payload).forEach(k=>{ if(!/^(action|shipId|receiverId)$/.test(k) && String(payload[k]||'')===String(had[k]||'').trim()) delete payload[k]; });
+    if(Object.keys(payload).filter(k=>payload[k]!==undefined).length < 3){ toast('Nothing was changed'); shipmentsModal(); return; }
     if(await commitSync(payload,'Shipment updated')) shipmentsModal();
   });
 }
@@ -39396,6 +39441,7 @@ function transferStockModal(opts){
   const xfRbOk = () => !opts.edit && !(opts.redo && (opts.cost||{}).ship);
   opts = opts || {};
   if(sellerOnly()) return;
+  if(!opts.rcFill) RCE = null;   // not an edited reconciliation
   /* b605 (Gita, live Build Note, 26 Dec): Reconcile for the inventory team IS this screen: the event is the origin, the
      first two buttons are Transfer to Next Event and Return to Warehouse, Books Need to Travel and Loose Books are ticked,
      and the table is Records / Counted / Diff. opts.rc = the event; opts.rcMoney: they count the money too (four screens:
@@ -39420,7 +39466,8 @@ function transferStockModal(opts){
   let sws = null;                      // sub-warehouses chosen for an event's books
   let newN = 0;
   const typed = {};
-  if(RC && opts.rcFill){ Object.keys(opts.rcFill).forEach(b=>{ typed['m:' + RC + ':' + b] = String(opts.rcFill[b]); }); delete RC_EDIT_FILL[RC]; }   // b605: Edit reconciliation
+  const rcTyped = () => { if(RC && opts.rcFill) Object.keys(opts.rcFill).forEach(b=>{ typed['m:' + RC + ':' + b] = String(opts.rcFill[b]); }); };
+  rcTyped(); if(RC && opts.rcFill){ delete RC_EDIT_FILL[RC]; if(RCS && RCE){ RCE.box = true; typed.note = RCE.note; } }   // b605: Edit reconciliation
   const bulk = {open:false, msg:''};
   const split = !!opts.split;          // b428: one warehouse's stock into its sub-warehouses
   if(split) storage = 'multi';
@@ -39437,8 +39484,8 @@ function transferStockModal(opts){
     <div class="m-body sp${split ? ' xf-split' : ''}${STOCK_COMPACT_ON ? ' cmp' : ''}">
       ${split ? `<div class="hint">Split the stock on this warehouse's shelf into sub-warehouses, each kept by a devotee. Name each one and type how many of each book goes there. Once made, they can be chosen as a destination any time books move, and when books come back from events (Reconcile).</div>
         <div class="warn sw-first">There must be books in stock before you can transfer them into sub-warehouses. If you have books in transit, please wait until you accept the original inventory.</div>` : ''}
-      ${opts.edit ? `<div class="hint xf-edit">Everything this batch was sent with is filled in, its shipping cost too. Change anything, then press Transfer: only what you change is changed, in this same batch.</div>` : ''}
-      ${opts.redo ? `<div class="hint xf-edit">Everything this transfer did is filled in. Change anything, then press Transfer: only what you change is changed, in this same transfer.</div>` : ''}
+      ${RC && opts.rcFill ? `<div class="hint xf-edit">Everything this reconciliation was submitted with is filled in. Change anything, then submit: only what you change is changed.</div>` : opts.edit ? `<div class="hint xf-edit">Everything this batch was sent with is filled in, its shipping cost too. Change anything, then press Transfer: only what you change is changed, in this same batch.</div>` : ''}
+      ${opts.redo && !RC ? `<div class="hint xf-edit">Everything this transfer did is filled in. Change anything, then press Transfer: only what you change is changed, in this same transfer.</div>` : ''}
       ${RC ? rcDraftHint(RC) : ''}
       ${BN21_ON && !split ? `<div class="sx-h xf-top">${RCS ? 'Count the Warehouse' : 'Choose the Origin and Destination'}</div>` : ''}
       ${RCS ? '<div class="hint">Count every title here. The books stay in this warehouse.</div>' : RC ? `<div class="xf-return xf-rc"><button type="button" class="btn btn-primary btn-sm" id="xfRcNext">➡ Transfer to Next Event</button>
@@ -39517,9 +39564,9 @@ function transferStockModal(opts){
       // b590: editing a transfer from the Activity Log: its books count as back on the shelf they left.
       if(opts.redo && !c.redone){ const q2 = c.qty, bk = opts.redo.back || {};
         c.qty = (loc, id) => q2.call(c, loc, id) + ((bk[loc]||{})[id]||0) + (c.here ? reconSpare(STATE, loc, id) : 0); c.redone = true; }
-      if(first && opts.edit && !opts.filled){ opts.filled = true; reshipFill(); draw(true); }
+      if(first && opts.edit && !opts.filled){ opts.filled = true; reshipFill(); rcTyped(); draw(true); }
       else if(first && opts.rcDraft && !opts.filled){ opts.filled = true; rcDraftFill(); draw(true); rcDraftOn(); }
-      else if(first && opts.redo && !opts.filled){ opts.filled = true; redoFill(); draw(true); }
+      else if(first && opts.redo && !opts.filled){ opts.filled = true; redoFill(); rcTyped(); draw(true); }
       else if(first && opts.fill && !opts.filled){ opts.filled = true; fillItems(opts.fill); draw(true); }
       else if(first) draw(); else refresh();
     });
@@ -40519,7 +40566,7 @@ function transferStockModal(opts){
       return;
     }
     // b554 (Build Note #198): two pages, so "Check and Confirm" before anything is saved.
-    if(CONFIRM_ON && !opts.edit && !split && (step===2 || RC) && !(xfRb && xfRb.done) && !xfCf){
+    if(CONFIRM_ON && (!opts.edit || RC) && !split && (step===2 || RC) && !(xfRb && xfRb.done) && !xfCf){
       const n = ins.reduce((a,i)=>a+val(i), 0), byBook = {}; ins.forEach(i=>{ byBook[i.dataset.book] = (byBook[i.dataset.book]||0) + val(i); });
       flowConfirmPage(flowTitle(), ()=>{ xfCf = true; $('#xfGo').click(); }, {base:step, goLabel: RC ? 'Submit for Review' : '',
         sum:()=>({books:Object.keys(byBook).map(id=>[(bookById(id)||{}).name || id, byBook[id]]),
@@ -40561,10 +40608,13 @@ function transferStockModal(opts){
       if(opts.edit){ payload.shipId = opts.edit.shipId; delete payload.action;
         if(payload.receiver===(opts.edit.receiver||'') && !payload.receiverId) payload.receiverId = opts.edit.receiverId || '';
         const n = items.reduce((a,it)=>a+it.qty, 0), sid = opts.edit.shipId;
+        if(RCHOLD) RCHOLD.push({action:'reshipShipment', shipId:sid, send:payload, season});   // kept for the person in charge
         const x0 = opts.edit, n0 = Object.values(x0.manifest||{}).reduce((a,q)=>a+(Number(q)||0), 0), moved = (x0.toLoc||'')!==t.loc;
-        if(await commitSync({action:'reshipShipment', shipId:sid, send:payload, season}, 'Batch updated: in transit to ' + placeLabel(t)))
-          await batchCostApply((opts.cost||{}).ship, ship, {pend:(opts.cost||{}).pend, shipId:sid, location:moved && xfCostPlace(t), make:w=>xfShipCost(w, f, t, n, sid), descIf:/^Shipping(: \d+ books? from | \d+ Books? to )/,
+        if(RCHOLD || await commitSync({action:'reshipShipment', shipId:sid, send:payload, season}, RC ? null : 'Batch updated: in transit to ' + placeLabel(t))){ const cg =
+          batchCostApply((opts.cost||{}).ship, ship, {pend:(opts.cost||{}).pend, shipId:sid, location:moved && xfCostPlace(t), make:w=>xfShipCost(w, f, t, n, sid), descIf:/^Shipping(: \d+ books? from | \d+ Books? to )/,
             desc:!moved && n===n0 ? '' : BN19_ON ? shipRecap(n, t) : 'Shipping: ' + n + ' book' + (n===1?'':'s') + ' from ' + placeLabel(f) + ' to ' + placeLabel(t)});
+          if(RC) rcDoneModal(RC, ['In transit to ' + placeLabel(t)], null, boxes);
+          await cg; }
         return; }
       if(opts.redo){   // an immediate transfer whose books travel after all: that same entry becomes the batch
         payload.replaces = opts.redo.id; const n = items.reduce((a,it)=>a+it.qty, 0);
@@ -40572,7 +40622,7 @@ function transferStockModal(opts){
           if(rbDone){ flowDoneModal('In transit to ' + placeLabel(t), xfRb.f, boxes); return; }
           await batchCostApply((opts.cost||{}).ship, ship, {pend:(opts.cost||{}).pend, shipId, link:{k:'ship', sh:shipId}, location:xfCostPlace(t), make:w=>xfShipCost(w, f, t, n, shipId), descIf:/^Shipping(: \d+ books? from | \d+ Books? to )/,
             desc:BN19_ON ? shipRecap(n, t) : 'Shipping: ' + n + ' book' + (n===1?'':'s') + ' from ' + placeLabel(f) + ' to ' + placeLabel(t)});
-          labelTodo([{name:placeLabel(t), boxes}]); if(boxes.length) boxLabelReminder(boxes); }
+          if(RC) rcDoneModal(RC, ['In transit to ' + placeLabel(t)], null, boxes); else { labelTodo([{name:placeLabel(t), boxes}]); if(boxes.length) boxLabelReminder(boxes); } }
         return; }
       commit(payload, fromHere ? st=>{
         items.forEach(it=>invAdd(st, it.fromLoc, it.bookId, -it.qty));
@@ -40617,13 +40667,14 @@ function transferStockModal(opts){
       const O = opts.redo, was = O.moves || [], same = movesSame(moves, was), n = moves.reduce((a,m)=>a+m.qty, 0);
       const moved = [...new Set(was.map(m=>m.to))].sort().join()!==[...new Set(moves.map(m=>m.to))].sort().join();
       const shipSame = shipAskSame((opts.cost||{}).ship, ship, (opts.cost||{}).pend);
-      if(same && note===(O.note||'')){ closeModal(); if(shipSame) toast('Nothing was changed'); }
+      if(same && note===(O.note||'')){ if(!RC){ closeModal(); if(shipSame) toast('Nothing was changed'); } }
       else commit({action:'transferMulti', moves, note, movePrefix, season, replaces:O.id}, fromHere ? st=>movesEditLocal(st, O.ids, moves, note, movePrefix) : ()=>{}, 'Transfer updated');
-      if(rbDone) flowDoneModal('Transfer updated', xfRb.f);
+      if(rbDone && !RC) flowDoneModal('Transfer updated', xfRb.f);
       else if(!shipSame || !same) batchCostApply((opts.cost||{}).ship, ship, {pend:(opts.cost||{}).pend, location:moved && xfCostPlace(t), make:w=>xfShipCost(w, f, t, n, '', movePrefix), descIf:/^Shipping(: \d+ books? from | \d+ Books? to )/,
         desc:same ? '' : BN19_ON ? shipRecap(n, t) : 'Shipping: ' + n + ' book' + (n===1?'':'s') + ' from ' + placeLabel(f) + ' to ' + placeLabel(t)});
       if(XF2_ON) dropList().forEach(hid=>commit({action:'deleteHolder', holderId:hid, season},
         fromHere ? st=>{ st.holders = (st.holders||[]).filter(h=>h.holderId!==hid); } : ()=>{}, null));
+      if(RC) rcDoneModal(RC, [same ? 'Books counted at ' + placeLabel(f) : done], rbDone ? xfRb.f : null, []);
       return; }
     if(opts.edit){
       const n = moves.reduce((a,m)=>a+m.qty, 0);

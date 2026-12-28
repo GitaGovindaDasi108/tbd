@@ -2728,6 +2728,7 @@ function doCloseCount(p, who) {
     throw new Error('The books can go anywhere in this region. Ask Universal to send them further.');
   }
   if (isClosedLoc_(to)) throw new Error(locLabel_(to) + ' is closed.');
+  if (p.edit) return reconCountEdit_(p, loc);
   var counts = p.counts || {};
   var map = loadInvMap_();
   var moves = [], gaps = [], extra = [];
@@ -2785,6 +2786,39 @@ function doCloseCount(p, who) {
   }
   markDirtyRegions_([regionOfLoc_(loc)]);
   return { gaps: gaps.length };
+}
+
+/* ✏️ Edit reconciliation (Gita, 28 Dec 2026: "Just what changes, changes."): the count that is there, with the counts that
+   changed (p.counts holds only those). Its line and its differences keep who counted and when; p.entry = the books sent with
+   it, still out, which count as here. */
+function reconCountEdit_(p, loc) {
+  var rows = reconAll_().filter(function (r) { return r.location === loc; }), t = function (r) { return new Date(r.ts).getTime(); };
+  var c = rows.filter(function (r) { return r.kind === 'count'; }).sort(function (a, b) { return t(b) - t(a); })[0];
+  if (!c) throw new Error('This count is no longer in the record. Refresh to see the latest.');
+  var c0 = objectsOf_('_recon').filter(function (r) { return String(r.id) === c.id; })[0] || {};
+  var out = {}, e = p.entry ? objectsOf_('_activity').filter(function (r) { return String(r.id) === String(p.entry); })[0] : null, map = loadInvMap_(), said = [];
+  if (e) entryMoves_(e).forEach(function (r) { var m = moveShape_(r); if (m.from === loc) out[m.bookId] = (out[m.bookId] || 0) + m.qty; else if (m.to === loc) out[m.bookId] = (out[m.bookId] || 0) - m.qty; });
+  Object.keys(p.counts || {}).forEach(function (b) {
+    var got = Math.max(0, Math.round(Number(p.counts[b]))); if (!bookById_(b) || isNaN(got)) return;
+    var r = rows.filter(function (x) { return x.kind === 'book' && x.bookId === b && Math.abs(t(x) - t(c)) < 5000; })[0], have = getQty_(map, loc, b);
+    // Extras of a count from before b595 were put on the shelf: they come off it, as a new count does.
+    var old = r && r.status !== 'done' && r.counted > r.expected && r.ptype !== MINUS_ ? r.counted - r.expected : 0;
+    if (old) { addQty_(map, loc, b, -old); saveInvMap_(map);
+      stockMoveAppend_({ kind: 'ADJUST', toLoc: loc, bookId: b, qty: -old, note: 'Count at Close: ' + old + ' fewer than counted before', toBefore: have, toAfter: have - old }); }
+    var exp = r ? r.expected : Math.max(0, have + (out[b] || 0)), was = r ? r.counted : exp;
+    if (got === was) return;
+    said.push(bookName_(b) + ' ' + was + ' → ' + got);
+    if (got === exp) { if (r) dbDelete_('_recon', { id: r.id }); return; }
+    var set = { counted: got, status: 'open', answer: '', answeredBy: '', answeredAt: '', ptype: got > exp ? MINUS_ : '', cur: got > exp ? String(exp) : '' };
+    if (r) dbUpdate_('_recon', { id: r.id }, set);
+    else dbInsert_('_recon', [Object.assign({ id: reconId_((p.ids || {})[b]), ts: new Date(c.ts), location: loc, kind: 'book', bookId: b, expected: exp, by: c.by, byId: c0.byId, note: String(c.note || ''), dest: c.dest }, set)]);
+  });
+  var cSet = {};
+  if (said.length && p.total !== undefined) cSet.counted = Math.max(0, Math.round(Number(p.total) || 0));
+  if (p.note !== undefined && String(p.note).slice(0, 300) !== String(c.note || '')) { cSet.note = String(p.note).slice(0, 300); said.push('note changed'); }
+  if (Object.keys(cSet).length) dbUpdate_('_recon', { id: c.id }, cSet);
+  if (said.length) markDirtyRegions_([regionOfLoc_(loc)]);
+  return { edit: said };
 }
 
 /* b569 (Gita, 24 Dec 9:36 AM IST): "When, in the reconcilation function, I have 1 more book than the count, then this
@@ -8608,10 +8642,10 @@ function doEditRegion(p) {
   if (!r) throw new Error('That region no longer exists.');
   var name = String(p.name || '').trim();
   if (!name) throw new Error('Give the region a name.');
-  var curs = parseCurList_(p.currencies);
-
+  // Only what was sent changes (Gita, 28 Dec 2026).
   var bookIds = (p.books === undefined) ? null : parseBookList_(p.books);
-  var rSet = { name: name, currencies: curs.join(',') };
+  var rSet = { name: name };
+  if (p.currencies !== undefined) rSet.currencies = parseCurList_(p.currencies).join(',');
   if (bookIds) rSet.books = bookIds.join(',');
   dbUpdate_('_regions', { regionId: regionId }, rSet);
   if (p.prices) savePrices_(regionId, p.prices);
@@ -9637,12 +9671,19 @@ function doUncatSale(p) {
     var old = objectsOf_('_sales').filter(function (s) { return String(s.saleId) === editId; })[0];
     if (!old || String(old.type) !== 'UNCAT') throw new Error('That record is no longer there. Refresh to see the latest.');
     dbAddCols_('_sales', SALES_HEADERS);
-    dbDelete_('_sales', { saleId: editId });
-    appendSale_({ saleId: editId, soldBy: old.soldBy, soldById: old.soldById, editedBy: p.by,
-      location: String(old.location), type: 'UNCAT', bookId: '', qty: n, aqty: a, legs: legs, est: !!p.est,
-      aest: p.aest === undefined ? undefined : !!p.aest, comments: p.comments, ts: p.ts || old.ts });
+    /* The same line, with only what was changed (Gita, 28 Dec 2026: "Just what changes, changes."). */
+    var set = { qty: n, aqty: a || '', est: p.est ? 'TRUE' : '', comments: String(p.comments || '') };
+    if (p.aest !== undefined) set.aest = p.aest ? 'TRUE' : 'FALSE';
+    if (p.ts) set.ts = new Date(p.ts);
+    [0, 1].forEach(function (i) { var l = legs[i] || { type: '', cur: '', amt: 0 }, k = 'p' + (i + 1); set[k + 'type'] = l.type; set[k + 'cur'] = l.cur; set[k + 'amt'] = l.amt; });
+    set.pmore = pmoreJson_(legs);
+    var norm = function (v) { return v === undefined || v === null ? '' : v instanceof Date ? v.getTime() : String(v); };
+    Object.keys(set).forEach(function (k) { if (norm(old[k]) === norm(set[k]) || (norm(old[k]) === '' && (set[k] === 0 || (k === 'aest' && set[k] === 'FALSE' && !old.aest && !a)))) delete set[k]; });
+    if (!Object.keys(set).length) return;
+    set.editedBy = editedByNote_(p.by, { by: old.soldBy, id: String(old.soldById || '') }, old.editedBy);
+    sheetMemoClear_();
+    dbUpdate_('_sales', firstOnly_({ saleId: editId }), set);
     markDirty_(String(old.location));
-    if (String(old.location) !== loc) markDirty_(loc);
     return;
   }
   if (p.saleId && (saleIdTaken_(String(p.saleId)) ||
@@ -13996,6 +14037,7 @@ function describe_(action, p, result, moves, who) {
     case 'setDriveFolder': case 'setSeasonFolder': d = { text: 'Changed where the spreadsheets are filed' }; break;
     case 'descriptionsSheet': d = { text: 'Made the AI Descriptions spreadsheet' }; break;
     case 'closeCount':
+      if (p.edit) { if (!result || !result.edit || !result.edit.length) return null; d = { text: 'Edited the reconciliation of ' + locLabel_(p.location) + ': ' + result.edit.join(', ') }; break; }
       d = { text: 'Count at Close at ' + locLabel_(p.location) + (p.dest === p.location ? ': books counted, kept there' : ': books forwarded to ' + locLabel_(p.dest)) +
                   (result && result.gaps ? ' (' + plural_(result.gaps, 'title') + ' to reconcile)' : ' (everything matched)') }; break;
     case 'reconPay': d = { text: 'Counted the money at ' + locLabel_(p.location) }; break;
@@ -14490,6 +14532,7 @@ var ACT_TGT_T_ = ['_sales', '_shipments', '_expenses', '_holders', '_events', '_
 function actTarget_(r) {
   var u = null; try { u = JSON.parse(String(r.undo || '')); } catch (e) { u = null; }
   if (u) {
+    if (String(r.action) === 'stockEdit' && u.of) return { t: '_activity', k: String(u.of) };
     if (u.type === 'exp' && u.id && u.op !== 'delete' && u.op !== 'convSet') return { t: '_expenses', k: String(u.id) };
     if (u.type === 'cost' && u.id) return { t: '_expenses', k: String(u.id) };
     if (u.type === 'ship' && u.shipId) return { t: '_shipments', k: String(u.shipId) };
