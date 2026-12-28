@@ -1,5 +1,5 @@
-/* node test/reconkeep663.js   (real server code, live and practice)
-   b663 (Gita, 28 Dec 2026, "Fix both, live and practice"): counting GPay apart from the cash keeps the cash that is short, and
+/* node test/reconkeep665.js   (real server code, live and practice)
+   b665 (Gita, 28 Dec 2026, "Fix both, live and practice"): counting GPay apart from the cash keeps the cash that is short, and
    books sent away after a count do not settle the one that is missing. */
 const path = require('path'), ROOT = path.join(__dirname, '..');
 require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server', 'build.cjs')], { stdio: 'ignore' });
@@ -30,5 +30,5 @@ const t = [], ck = (n, ok, x) => t.push([n + (ok ? '' : ' ' + JSON.stringify(x =
     ck(L + 'the count stays open once the books have left', (await row()).status !== 'done' && (await row()).counted === 17, await row());
   }
   let bad = 0; t.forEach(([n, ok]) => { console.log((ok ? 'PASS ' : 'FAIL ') + n); if (!ok) bad++; });
-  console.log(bad ? bad + ' FAILED' : 'reconkeep663: all ' + t.length + ' passed'); process.exit(bad ? 1 : 0);
+  console.log(bad ? bad + ' FAILED' : 'reconkeep665: all ' + t.length + ' passed'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error('STOPPED', e); process.exit(1); });

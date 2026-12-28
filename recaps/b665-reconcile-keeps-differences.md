@@ -1,4 +1,4 @@
-# b663: Reconcile keeps what is still missing or short (live and practice)
+# b665: Reconcile keeps what is still missing or short (live and practice)
 
 Gita, 28 Dec 2026, 4:01 PM IST, chose "Fix both, live and practice".
 
@@ -12,4 +12,4 @@ Gita, 28 Dec 2026, 4:01 PM IST, chose "Fix both, live and practice".
   sale from the missed one. Once all counted books have left, what is still in the records shows as missing again.
 
 Records changed: none. Checked on a copy of today's live records: no place's result changes. Rows written: none extra.
-Tests: test/reconkeep663.js, test/browser-reconkeep663.js (320, 360, 390, 1280; live and practice). Not tested on a real iPhone or Android phone.
+Tests: test/reconkeep665.js, test/browser-reconkeep665.js (320, 360, 390, 1280; live and practice). Not tested on a real iPhone or Android phone.

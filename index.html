@@ -3837,7 +3837,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b663</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b665</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -4640,10 +4640,13 @@ function fromLocalInput(str){
    digits beyond the decimals don't need to show."): the two places that still wrote ₹ amounts with .00 (Cash Tracker
    amounts and receipts) leave it off whole rupees. Other currencies keep their .00. Practice first. */
 const INR_TRIM_ON = true;   // live (Gita, 28 Dec 2026, 1:23 PM IST: "Push rupees live")
+/* b664 (Gita, live Build Note 28 Dec 2026: "No currency should have decimals unless there are decimals required."): every currency
+   now leaves .00 off a whole amount, as rupees do since b648; real cents still show, $6,283.99. Live. */
+const ALL_TRIM_ON = true;
 const fmt = n => { const v = Math.round((Number(n)||0)*100)/100;
   return v.toLocaleString('en-US', Number.isInteger(v) ? {maximumFractionDigits:0} : {minimumFractionDigits:2, maximumFractionDigits:2}); };
 // Money always shows its cents, .00 included (b299, Gita).
-const usd2 = n => (Math.round((Number(n)||0)*100)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const usd2 = n => ALL_TRIM_ON ? usdT(n) : (Math.round((Number(n)||0)*100)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 /* The totals cards: no .00, but real cents stay, $11,099 and $6,283.99 (b301, Gita). */
 const usdT = n => { const v = Math.round((Number(n)||0)*100)/100;
   return v.toLocaleString('en-US', Number.isInteger(v) ? {maximumFractionDigits:0} : {minimumFractionDigits:2, maximumFractionDigits:2}); };
@@ -18326,7 +18329,7 @@ function reconGapNow(r){
   const e = reconExpected(r.location)[r.ptype+'|'+r.cur] || 0;
   return Math.round((r.counted - e)*100)/100;
 }
-/* b663 (Gita, 28 Dec 2026, 4:01 PM IST, "Fix both, live and practice"): how many of the counted copies are still there. Books
+/* b665 (Gita, 28 Dec 2026, 4:01 PM IST, "Fix both, live and practice"): how many of the counted copies are still there. Books
    transferred away after the count are not the missing one being found, so it stays listed. A sale logged after the count may
    be the missing one, so it still settles it, unless with it every counted copy has left. The same rule is in Code.gs (reconStillHere_). */
 function reconStillHere(r){
@@ -18743,7 +18746,7 @@ function reconSaveAll(loc, counts, keep){
       return [{id:reconNewId(), ptype:t, cur:c, expected:Number(exp[k])||0, counted:Number(pay[k]), files}]; }));
     commit({action:'reconPay', location:loc, items}, st=>{
       if(st.rcDrafts) st.rcDrafts = st.rcDrafts.filter(x=>x.location!==loc);   // b627
-      // b663: only the methods counted now are replaced; a difference in another stays (GPay counted apart from the cash).
+      // b665: only the methods counted now are replaced; a difference in another stays (GPay counted apart from the cash).
       const again = new Set(items.map(i=>i.ptype+'|'+i.cur));
       st.recon = (st.recon||[]).filter(r=>!(r.location===loc && r.kind==='pay' && r.status!=='done' && again.has(r.ptype+'|'+r.cur)));
       items.forEach(it=>{ const same = Math.abs(it.counted-it.expected)<0.005;
@@ -27420,7 +27423,7 @@ function cashTrim(n,cur){
 function cashFmt(n,cur){
   cur = String(cur||'').toUpperCase();
   const v = Math.round((Number(n)||0)*100)/100;
-  const num = INR_TRIM_ON && cur==='INR' && Number.isInteger(v) ? String(v) : v.toFixed(2);   // .00 shown too (b299, Gita); not on whole rupees (b648)
+  const num = (ALL_TRIM_ON || (INR_TRIM_ON && cur==='INR')) && Number.isInteger(v) ? String(v) : v.toFixed(2);   // .00 shown too (b299, Gita); not on whole rupees (b648), nor on any whole amount (b664)
   const sym = CUR_SYM[cur] || cur;             // unknown currency: show its code
   return CUR_PRE[cur] ? sym+num : num+' '+sym;
 }
@@ -27700,6 +27703,11 @@ function changeModal(){
    A region's coordinator account (BANK_…) is what that person holds from its warehouse. See cashPass in Code.gs. */
 const CT_ON = true;   // b626: live (Gita, 27 Dec 2026, 9:41 AM IST: "all live")
 const CT_RASIKA = 'Rasika Siromani';
+/* b664 (Gita, practice Build Note 28 Dec 2026: "In the cash tracker, when we get to the people column: Any cash I transfer to Rasika
+   should be in the "My Cash Column". Cash already with Rasika should show up in the other column"): Rasika's row splits in two:
+   what I handed her (a transfer I made) under My cash, everything else she holds (cash already with her, others' transfers)
+   under Cash with others. Practice first. */
+const RAS_COL_ON = PRACTICE_NEW;
 const CTP_ON = true;   // b628/b629: Transfer to a person in the Cash Tracker (live, Gita's live Build Note 27 Dec 3:28 PM IST)
 const CT = {D:null, open:new Set(), busy:false};
 const ctMail = () => String((ME && ME.email) || '').toLowerCase();
@@ -27773,7 +27781,8 @@ function ctLots(S){
       if(c.kind!=='MOVE'){ if(c.toAcct) put(c.toAcct, c.cur, c.toAcct, n); return; }
       if(!rkIs(c)) (moved[c.fromAcct] = moved[c.fromAcct] || {})[c.cur] = ctR2((moved[c.fromAcct][c.cur]||0) + n);
       (moved[c.toAcct] = moved[c.toAcct] || {})[c.cur] = ctR2((moved[c.toAcct][c.cur]||0) - n);
-      take(c.fromAcct, c.cur, n, c.toAcct).forEach(([o, x])=>put(c.toAcct, c.cur, o, x)); });
+      const tag = RAS_COL_ON && c.toAcct==='BANK' && !rkIs(c) && ctMyName(c.by) ? 'm|' : '';   // b664: handed to Rasika by me
+      take(c.fromAcct, c.cur, n, c.toAcct).forEach(([o, x])=>put(c.toAcct, c.cur, tag + String(o).replace(/^m\|/, ''), x)); });   // (cash coming back from Rasika loses the mark)
   // Lent out as change: gone from the lender until it is given back.
   (STATE.change||[]).forEach(c=>{ if(c && !c.returnedAt && c.source && c.source!=='OTHER' && (S.all || mine[c.loc] || mine[c.source])) put(c.source, c.cur, '~change', -(Number(c.amt)||0)); });
   return {L, moved};
@@ -27884,7 +27893,12 @@ function ctBuild(){
   if(!people.length) person(null);
   const real = people.filter(p=>p.src.length || !p.none || people.length===1).sort((a, b)=>(b.mine?1:0) - (a.mine?1:0) || a.name.localeCompare(b.name));
   const ra = {key:'~rasika', name:CT_RASIKA, rasika:true, mine:!!(ME && /^rasika\b/i.test(ME.name||'')), src:[]};
-  Object.keys(L.BANK||{}).forEach(c=>L.BANK[c].forEach((v, k)=>ra.src.push({acct:'BANK', from:k, cur:c, amt:v})));
+  Object.keys(L.BANK||{}).forEach(c=>L.BANK[c].forEach((v, k)=>ra.src.push({acct:'BANK', from:String(k).replace(/^m\|/, ''), mt:String(k).indexOf('m|')===0, cur:c, amt:v})));
+  const grp = src => { const g = {};
+    src.forEach(x=>{ const l = label(x.from) + (x.wait ? ' → ' + x.wait : ''), k = (name[x.from] ? x.from : l) + (x.wait ? '>' + x.wait : '');
+      (g[k] = g[k] || {name:l, sub:x.wait ? 'waiting to be confirmed' : (name[x.from]||{}).sub||'', m:{}}); ctAdd(g[k].m, x.cur, x.amt); });
+    return Object.values(g).filter(x=>ctHas(x.m)); };
+  if(RAS_COL_ON){ ra.totM = ctSum(ra.src.filter(x=>x.mt)); ra.totO = ctSum(ra.src.filter(x=>!x.mt)); ra.listM = grp(ra.src.filter(x=>x.mt)); ra.listO = grp(ra.src.filter(x=>!x.mt)); }
   real.concat(ra).forEach(p=>{ p.total = ctSum(p.src); const g = {};
     p.src.forEach(x=>{ const l = label(x.from) + (x.wait ? ' → ' + x.wait : ''), k = (name[x.from] ? x.from : l) + (x.wait ? '>' + x.wait : '');
       (g[k] = g[k] || {name:l, sub:x.wait ? 'waiting to be confirmed' : (name[x.from]||{}).sub||'', m:{}}); ctAdd(g[k].m, x.cur, x.amt); });
@@ -27915,6 +27929,8 @@ function ctDraw(){
     p.may = left && p.kind!=='event' && ctWith(()=>ctMay(p.loc, p.reg));
     return `<tr><th>${esc(p.name)}${p.sub ? `<small>${esc(p.sub)}</small>` : ''}${go(k, p.may)}</th>${cell(p.mine)}${cell(p.others, k)}</tr>` + more(k, p.list.filter(h=>!h.mine)); }).join('');
   const ppl = B.people.map(p=>{ const k = 'p:' + p.key;
+    if(p.rasika && RAS_COL_ON) return `<tr><th>${esc(p.name)}</th>${cell(p.totM, ctHas(p.totM) ? k + ':m' : '')}${cell(p.totO, ctHas(p.totO) ? k : '')}</tr>`
+      + (ctHas(p.totM) ? more(k + ':m', p.listM) : '') + (ctHas(p.totO) ? more(k, p.listO) : '');   // b664
     return `<tr><th>${esc(p.name)}${p.none ? '<small>Choose them in Menu › Reconcile Settings</small>' : ''}${go(k, p.may.some(x=>x.amt > 0))}</th>${p.mine ? cell(p.total, k) + cell({}) : cell({}) + cell(p.total, k)}</tr>` + (ctHas(p.total) ? more(k, p.list) : ''); }).join('');
   openModal(`${mHead('Cash Tracker')}
     <div class="m-body">

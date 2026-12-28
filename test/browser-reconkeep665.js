@@ -1,5 +1,5 @@
-/* Optional, needs Playwright + Chromium: node test/browser-reconkeep663.js   (SHOT=dir keeps screenshots)
-   b663 (Gita, 28 Dec 2026, "Fix both, live and practice"): a missing book stays listed once the counted books have left, until
+/* Optional, needs Playwright + Chromium: node test/browser-reconkeep665.js   (SHOT=dir keeps screenshots)
+   b665 (Gita, 28 Dec 2026, "Fix both, live and practice"): a missing book stays listed once the counted books have left, until
    the missed sale is logged; a cash shortage stays when GPay is counted apart from it. Live and practice, iPhone, Android, desktop. */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){ return require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'); } })();
 const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..'), API = 'https://script.google.com/x/exec', SHOT = process.env.SHOT || '';

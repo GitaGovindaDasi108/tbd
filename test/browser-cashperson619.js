@@ -64,7 +64,7 @@ const SITA = 'Sita Vrindavaneshvari Devi Dasi', CASH = 'Cash Lila Manjari Dasi';
     let p = await open('lead'); await track(p, 'region', 'rg_v'); let v = await read(p);
     ck(T + 'two columns only, My cash and Cash with others', v['#head'].filter(Boolean).join('|').toLowerCase() === 'my cash|cash with others', v['#head']);
     ck(T + 'Locations and Events, then People', v['#LOCATIONS AND EVENTS'] < v['#PEOPLE'], v);
-    ck(T + 'before the count: my own at the event, the rest with others', v[Y] && v[Y][0] === '$300.00' && /1250.75 €/.test(v[Y][1]) && /111250000.50/.test(v[Y][1]) , v[Y]);
+    ck(T + 'before the count: my own at the event, the rest with others', v[Y] && v[Y][0] === '$300' && /1250.75 €/.test(v[Y][1]) && /111250000.50/.test(v[Y][1]) , v[Y]);
     ck(T + 'the drop-down names each person, a line for each currency', v[Y][2] && v[Y][2].length === 2 && v[Y][2].some(x => x.startsWith(SITA) && /€/.test(x) && /98750000.50/.test(x)) && v[Y][2].some(x => /^Tulasi/.test(x)), v[Y][2]);
     ck(T + 'an event with no cash is still listed', v['Quiet Event'] && v['Quiet Event'].slice(0, 2).join() === '—,—', v['Quiet Event']);
     ck(T + 'two people: the Cash person and Rasika Siromani', !!v[CASH] && !!v[R] && Object.keys(v).slice(-3).filter(k => k[0] !== '#').length === 2, Object.keys(v));
@@ -74,36 +74,36 @@ const SITA = 'Sita Vrindavaneshvari Devi Dasi', CASH = 'Cash Lila Manjari Dasi';
     await X.count('ev_y', [['VND', 111250000.5, 100000000], ['EUR', 1250.75, 1250.75], ['USD', 300, 300]]); await X.count('ev_z', [['VND', 5000000, 5000000]]);
     await new Promise(r => setTimeout(r, 20)); await X.pay('sita', 'ev_z', 250000);   // a sale after the count
     await p.evaluate(() => pull()); await p.waitForTimeout(700); await track(p); v = await read(p);
-    ck(T + 'counted cash is with the Cash person, by event', v[CASH] && /105000000.00/.test(v[CASH][1]) && v[CASH][2].length === 2 && /^Lotus Fair/.test(v[CASH][2][1]), v[CASH]);
+    ck(T + 'counted cash is with the Cash person, by event', v[CASH] && /105000000/.test(v[CASH][1]) && v[CASH][2].length === 2 && /^Lotus Fair/.test(v[CASH][2][1]), v[CASH]);
     ck(T + 'what the count did not find stays at the event and says so', /11250000.50/.test(v[Y][1]) && /^Not found when it was counted/.test(v[Y][2][0]) && v[Y][0] === '—', v[Y]);
-    ck(T + 'a sale after the count is at the event again', /250000.00/.test(v['Lotus Fair'][1]) && v['Lotus Fair'][2][0].startsWith(SITA), v['Lotus Fair']);
+    ck(T + 'a sale after the count is at the event again', /250000/.test(v['Lotus Fair'][1]) && v['Lotus Fair'][2][0].startsWith(SITA), v['Lotus Fair']);
     await openAll(p); f = await fits(p); ck(T + 'nothing cut off (after the count)', !f.length, f); await shot(p, 'after-count');
     // The warehouse, by hand, to the Cash person.
     await tap(p, `[data-ctgo="l:wh_v"]`); ck(T + 'the transfer window names both', (await p.locator('#modal .hint').first().innerText()).includes(CASH));
     f = await fits(p); ck(T + 'nothing cut off (Transfer)', !f.length, f); await shot(p, 'transfer');
     await p.fill('.ct-amt', '9999999999'); await tap(p, '#ctSome'); ck(T + 'too much is refused at once', /No more than/.test(await p.locator('#modalErr').innerText()));
     await p.fill('.ct-amt', '1500000'); await tap(p, '#ctSome'); await p.waitForSelector('.ct-tbl'); await p.waitForTimeout(700); v = await read(p);
-    ck(T + 'a typed amount goes to the Cash person', /106500000.00/.test(v[CASH][1]) && /1000000.00/.test(v[WH][0]) && v[CASH][2].some(x => x.startsWith(WH)), [v[CASH], v[WH]]);
+    ck(T + 'a typed amount goes to the Cash person', /106500000/.test(v[CASH][1]) && /1000000/.test(v[WH][0]) && v[CASH][2].some(x => x.startsWith(WH)), [v[CASH], v[WH]]);
     ck(T + 'no page errors (lead)', !p.errs.length, p.errs); await p.context().close();
 
     // The Cash person, a Regional Seller: the button is in the menu, and it is My cash.
     p = await open('cash'); await p.evaluate(() => goTo('event', 'ev_y')); await p.waitForTimeout(500);
     ck(T + 'the Cash person has Track Cash in the menu', await p.evaluate(() => !!document.querySelector('[data-act="cash"]')));
     await track(p); v = await read(p);
-    ck(T + 'for the Cash person it is My cash', /106500000.00/.test(v[CASH][0]) && v[CASH][1] === '—' && v['#go'].includes(CASH), v[CASH]);
+    ck(T + 'for the Cash person it is My cash', /106500000/.test(v[CASH][0]) && v[CASH][1] === '—' && v['#go'].includes(CASH), v[CASH]);
     await openAll(p); f = await fits(p); ck(T + 'nothing cut off (Cash person)', !f.length, f); await shot(p, 'cash-person');
     await tap(p, `.ct-go[data-ctgo^="p:"]`); await tap(p, '#ctAll'); await p.waitForTimeout(300);
     { const yes = p.getByRole('button', { name: 'Transfer', exact: true }).last(); await (z.touch ? yes.tap() : yes.click()); } await p.waitForTimeout(1500); v = await read(p);
-    ck(T + 'Transfer All: all of it is with Rasika, event by event', v[CASH][0] === '—' && /106500000.00/.test(v[R][1]) && /1250.75/.test(v[R][1]) && v[R][2].length === 3, [v[CASH], v[R]]);
+    ck(T + 'Transfer All: all of it is with Rasika, event by event', v[CASH][0] === '—' && /106500000/.test(v[R][1]) && /1250.75/.test(v[R][1]) && v[R][2].length === 3, [v[CASH], v[R]]);
     ck(T + 'no page errors (Cash person)', !p.errs.length, p.errs); await p.context().close();
 
     p = await open('tul'); ck(T + 'another Seller has no Cash Tracker', !(await p.evaluate(() => !!document.querySelector('[data-act="cash"]')))); await p.context().close();
-    p = await open('rasika'); await track(p, 'region', 'rg_v'); v = await read(p); ck(T + 'for Rasika it is My cash', /106500000.00/.test(v[R][0]) && v[R][1] === '—', v[R]);
+    p = await open('rasika'); await track(p, 'region', 'rg_v'); v = await read(p); ck(T + 'for Rasika it is My cash', /106500000/.test(v[R][0]) && v[R][1] === '—', v[R]);
     await track(p, 'hq'); v = await read(p); await openAll(p); f = await fits(p);
-    ck(T + 'Global Level sees it all too', v[R] && /106500000.00/.test(v[R][0]) && !!v[CASH] && Object.keys(v).some(k => k.startsWith(Y)) && !f.length, [v, f]); await shot(p, 'global'); ck(T + 'no page errors (Global)', !p.errs.length, p.errs); await p.context().close();
+    ck(T + 'Global Level sees it all too', v[R] && /106500000/.test(v[R][0]) && !!v[CASH] && Object.keys(v).some(k => k.startsWith(Y)) && !f.length, [v, f]); await shot(p, 'global'); ck(T + 'no page errors (Global)', !p.errs.length, p.errs); await p.context().close();
 
     p = await open('fin'); await p.waitForFunction(() => [...document.querySelectorAll('#fpSecs [data-act="cash"]')].some(x => x.getBoundingClientRect().height > 0), null, { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(1500); await shot(p, 'finance-page'); ck(T + 'Finance has the button', await p.evaluate(() => { const b = [...document.querySelectorAll('[data-act="cash"]')]; return b.some(x => x.getBoundingClientRect().height > 0); }));
-    await track(p); v = await read(p); await openAll(p); f = await fits(p); ck(T + 'Finance sees who has the cash', v[R] && /106500000.00/.test(v[R][1]) && !f.length, [v, f]); await shot(p, 'finance');
+    await track(p); v = await read(p); await openAll(p); f = await fits(p); ck(T + 'Finance sees who has the cash', v[R] && /106500000/.test(v[R][1]) && !f.length, [v, f]); await shot(p, 'finance');
     ck(T + 'no page errors (Finance)', !p.errs.length, p.errs); await p.context().close();
   }));
   await browser.close(); t.forEach(([n, ok]) => console.log((ok ? 'PASS ' : 'FAIL ') + n));
