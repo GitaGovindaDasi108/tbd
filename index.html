@@ -3809,6 +3809,21 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
 .ppl-loc{font-size:12.5px;font-weight:700;color:var(--plum);margin:12px 0 5px;overflow-wrap:anywhere}
 .cash-sub + .ppl-loc{margin-top:2px}
 .ppl-edb{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ppl-bulk .field{margin-bottom:6px}   /* b677 */
+.ppl-form :is(.field,label)[hidden],.pa-ov .field[hidden]{display:none}
+.ppl-bulk .row2{align-items:end}
+.pa-ov .lr-main .row2{gap:0 10px;margin:0}
+@media (max-width:700px){.pa-ov .lr-main .row2,.ppl-bulk .row2{grid-template-columns:minmax(0,1fr)}}
+.pa-ov .lr-row{grid-template-columns:22px minmax(0,1fr)}
+.pa-ov .lr-row .field{margin:4px 0 6px}
+.pa-ov .lr-row .field input{width:100%;box-sizing:border-box;min-width:0}
+.pa-ov .cc-pair .cc-code{width:auto}
+.pa-say{font-size:12.5px;color:var(--ink);overflow-wrap:anywhere;padding-top:8px}
+.pa-say:empty{padding-top:0}
+.pa-say > div{margin-bottom:5px}
+.pa-qb{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}
+.na-none p{margin:0 0 12px;overflow-wrap:anywhere}
+.na-none a{white-space:nowrap}
 .ppl-form{display:flex;flex-direction:column;gap:6px}
 .ppl-pick{display:flex;gap:8px;align-items:center;padding:6px 0;font-size:13.5px;cursor:pointer}
 .ppl-link{display:flex;gap:6px;margin-top:8px}
@@ -3877,7 +3892,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b676</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b677</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -6403,7 +6418,7 @@ function grantStatus(g){
 /* b485 (Gita, 19 Dec: "I'd like to be able to see the 'Practice Only access' in practice."): the Practice only
    tick is offered in the practice space too, so it can be tried there. */
 const PO_TICK_PRACTICE_ON = true;   // b488 (Gita, 19 Dec 7:32 PM IST: "Everything live except reopening solved requests"): live.
-const grantLine = g => `<b>${esc(g.roleName)}</b> · ${esc(g.place)}${g.practiceOnly ? ' <span class="ppl-tag ppl-po">🎓 Training only</span>' : ''}`;
+const grantLine = g => g.noRole ? '<b>No role yet</b>' : `<b>${esc(g.roleName)}</b> · ${esc(g.place)}${g.practiceOnly ? ' <span class="ppl-tag ppl-po">🎓 Training only</span>' : ''}`;
 
 /* None of their roles can be used yet: say so plainly, with each role and why. */
 function showNoAccess(me){
@@ -6413,7 +6428,16 @@ function showNoAccess(me){
   document.body.classList.add('has-na');     // its windows (expenses, b238) open above it
   FINP.me = me;
   const roles = (me && me.grants) || [];
-  box.innerHTML = `<div class="signin">
+  /* b677: added with no role yet. Gita's own words (28 Dec 2026, 7:06 PM IST), with the App Developer's name and WhatsApp. */
+  const dv = (me && me.devContact) || {};
+  box.innerHTML = me && me.noRole ? `<div class="signin na-none">
+      <h2>Haribol!</h2>
+      <p>Thank you for service. You are registered to use the app, but have not yet been assigned a role.</p>
+      <p>If you know your role, please get in touch with ${dv.name ? `<b>${esc(dv.name)}</b>` : 'the App Developer'}${dv.whatsapp ? ` on WhatsApp: <a href="${esc(waHref(dv.whatsapp))}" target="_blank" rel="noopener">${esc(dv.whatsapp)}</a>` : ''}.</p>
+      <p>They would be happy to add your role.</p>
+      <div class="btn-row"><button class="btn btn-ghost" id="naOut">Sign out</button>
+        <button class="btn btn-primary" onclick="location.reload()">Try again</button></div>
+    </div>` : `<div class="signin">
       <h2>Not quite yet</h2>
       <div class="hint">You are signed in as <b>${esc(me ? me.name : '')}</b>${me ? ' ('+esc(me.email)+')' : ''}, but none of
         your roles can be used in the app at the moment.</div>
@@ -6636,7 +6660,7 @@ async function peopleModal(give){
     if(give){ const g = [...document.querySelectorAll('#modal [data-ppl="give"]')].find(x=>x.dataset.email===give); if(g) g.click(); } }
   catch(e){ const b=$('#modal .m-body'); if(b) b.innerHTML = `<div class="err">${esc(e.message)}</div>`; }
 }
-let PEOPLE = null;
+let PEOPLE = null, PPL_FILL = null;
 /* b513 (Gita, 20 Dec 9:24 PM IST: "where can I edit app people's information? Please reveal that function in
    practice."): People › ✎ beside a name opens their app details: the name everyone sees, their WhatsApp number and
    their email for messages (what their own Profile holds). App Developers, practice. One person's changes only;
@@ -6672,7 +6696,7 @@ function pplDetailsEdit(b){
   const draw = () => {
     ov.querySelector('[data-pdroles]').innerHTML = rows.length ? rows.map((r, i)=>{
       if(r.g && !r.g.removable) return `<div class="ppl-ed"><div class="ppl-role">${grantLine(r.g)}</div><div class="hint">${p.email===ME.email ? 'You cannot change your own role.' : 'You cannot change this role.'}</div></div>`;
-      if(r.gone) return `<div class="ppl-ed gone"><div class="ppl-role"><s>${esc(r.g.roleName)} · ${esc(r.g.place)}</s></div><div class="ppl-edb"><span class="hint">Deleted when you save.</span><button type="button" class="btn btn-ghost btn-xs" data-pdgo="keep" data-i="${i}">Keep it</button></div></div>`;
+      if(r.gone) return `<div class="ppl-ed gone"><div class="ppl-role"><s>${esc(r.g.noRole ? 'No role yet' : r.g.roleName + ' · ' + r.g.place)}</s></div><div class="ppl-edb"><span class="hint">Deleted when you save.</span><button type="button" class="btn btn-ghost btn-xs" data-pdgo="keep" data-i="${i}">Keep it</button></div></div>`;
       return `<div class="ppl-ed"><div class="row2"><div class="field"><label>Role</label>${comboHTML('pdR'+i, '', 'Search roles')}</div>
           <div class="field"><label>Where</label>${comboHTML('pdW'+i, '', 'Search places')}</div></div>
         <div class="ppl-edb">${PRACTICE && !PO_TICK_PRACTICE_ON ? '<span></span>' : `<label class="ch-tick"><input type="checkbox" data-pdpo="${i}"${r.po ? ' checked' : ''}> <span>Training only</span></label>`}
@@ -6682,7 +6706,8 @@ function pplDetailsEdit(b){
       if(!ov.querySelector('#pdR'+i)) return;
       const where = () => {
         const old = ov.querySelector('#pdW'+i), f = old.parentElement; old.remove(); f.insertAdjacentHTML('beforeend', comboHTML('pdW'+i, '', 'Search places'));
-        const list = placesOf(r);
+        const list = placesOf(r), tk = ov.querySelector(`[data-pdpo="${i}"]`);
+        f.style.display = r.role ? '' : 'none'; if(tk) tk.closest('label').style.visibility = r.role ? '' : 'hidden';   // b677: no role yet, so no place
         if(!list.some(q=>q.id===r.placeId)) r.placeId = list.length===1 ? list[0].id : null;
         comboBind('pdW'+i, list.map(q=>({v:q.id, l:q.label})), r.placeId, v=>{ r.placeId = v; err(''); });
         const w = ov.querySelector('#pdW'+i); w._set(r.placeId); w.querySelector('.pp-in').disabled = list.length===1 && !list[0].id;
@@ -6717,11 +6742,297 @@ function pplDetailsEdit(b){
     const roles = live.filter(r=>!r.g || r.role!==r.g.role || r.placeId!==(r.g.placeId||'') || r.po!==!!r.g.practiceOnly).map(r=>({id:r.id||'', role:r.role, placeId:r.placeId, practiceOnly:r.po}));
     if(removed.length) out.removed = removed; if(roles.length) out.roles = roles;
     if(Object.keys(out).length===2){ ov.remove(); return; }
-    if(!live.length && removed.length && !p.owner && !(await askSure('Delete every role of ' + (p.name||p.email) + '? They are signed out at once and leave this list.', 'Delete'))) return;
+    if(!live.length && removed.length && !p.owner && !(await askSure(removed.length===1 && p.grants[0].noRole ? 'Remove ' + (p.name||p.email) + ' from the app?' : 'Delete every role of ' + (p.name||p.email) + '? They are signed out at once and leave this list.', 'Delete'))) return;
     const go = ov.querySelector('[data-pdgo="1"]'); go.disabled = true;
     try{ const r = await post(out); ov.remove(); PDIR_AT = 0; drawPeople(r.result, false); toast('Saved'); }
     catch(ex){ go.disabled = false; err(ex.message); }
   });
+}
+/* ---- Add people with no role, several at once, with their phone numbers (b677, practice first) ----
+   Gita, 28 Dec 2026, 7:03 PM IST: "Please allow me to add people to the app without roles, also please allow me to batch
+   add people to app. Like with the batch add, be flexible and ask, 'did you mean?'" and "when I add people, if I have
+   phone numbers, please auto-fill that in their profiles." A pasted list is read loosely (any order, any separator,
+   spelling slips), then shown line by line to check, as Add Stock's list is. Nothing is saved before that, and all of it
+   is one ↶. A number comes from the line, or from Saved Contacts; one the person has on their Profile already stays. */
+const PPL_ADD_ON = PRACTICE_NEW;
+const PPL_BULK = {open:false, text:'', role:'', placeId:'', po:false};
+const pplAddOn = L => PPL_ADD_ON && !!(L && L.addFree);
+const PPL_MAILS = ['gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 'icloud.com', 'googlemail.com', 'yahoo.co.in', 'yahoo.co.uk', 'rediffmail.com', 'protonmail.com'];
+const PPL_MAILS_OK = new Set(PPL_MAILS.concat(['mail.com', 'email.com', 'ymail.com', 'live.com', 'me.com', 'mac.com', 'msn.com', 'aol.com', 'gmx.com', 'gmx.net', 'gmx.de', 'mail.ru', 'proton.me', 'zoho.com', 'hotmail.co.uk', 'hotmail.fr', 'hotmail.it', 'outlook.in']));
+const pplMailOk = e => /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(e);
+// The address they probably meant, or '' when it looks right as it is.
+function pplMailFix(e){
+  e = String(e||'').toLowerCase(); let [lo, dom] = e.split('@');
+  if(dom===undefined){ const m = /^(.+?)[._-]?(gmail|yahoo|hotmail|outlook|icloud)(?:\.com?)?$/.exec(e); return m ? m[1] + '@' + m[2] + '.com' : ''; }
+  lo = lo.replace(/^\.+|\.+$/g, ''); dom = dom.replace(/^\.+|\.+$/g, '').replace(/\.{2,}/g, '.');
+  if(!lo) return '';
+  if(!PPL_MAILS_OK.has(dom)){
+    const plain = PPL_MAILS.find(d=>d.split('.')[0]===dom), near = PPL_MAILS.map(d=>[looseLev(dom, d), d]).sort((a, b)=>a[0]-b[0])[0];
+    if(plain) dom = plain; else if(dom.length >= 6 && near[0] <= 2) dom = near[1];
+    else dom = dom.replace(/\.(con|cmo|comm|ocm|vom|xom|cm)$/, '.com');
+  }
+  const out = lo + '@' + dom; return out!==e && pplMailOk(out) ? out : '';
+}
+// Whole-cell short ways of naming a role; [role, sure].
+const PPL_ALIAS = {rl:['RL',1], 'region lead':['RL',1], 'regional leader':['RL',1], sl:['SL',1], 'season lead':['SL',1], 'season leader':['SL',1], el:['EL',1], 'event leader':['EL',1],
+  rs:['RS',1], 'region seller':['RS',1], sales:['S',0], salesperson:['S',1], 'sales person':['S',1], 'book seller':['S',1], bookseller:['S',1], stock:['IN',0], accounts:['F',0], logistic:['LL',1],
+  admin:['U',0], administrator:['U',0], developer:['AD',0], none:['',1], 'no role':['',1], 'no role yet':['',1]};
+function pplRoleIn(cell, choices){   // → {role, sure, before, after, typed} or null
+  const words = cell.split(/\s+/).filter(Boolean), W = words.map(looseNorm), whole = W.join(' ').trim();
+  const al = PPL_ALIAS[whole]; if(al && (!al[0] || choices.some(c=>c.role===al[0]))) return {role:al[0], sure:!!al[1], before:'', after:'', typed:cell};
+  let best = null;
+  choices.forEach(c=>{ const nm = looseNorm(c.name), n = nm.split(' ').length;
+    for(let i = 0; i + n <= W.length; i++){
+      const t = W.slice(i, i + n).join(' '); let s = t===nm || t.replace(/s$/, '')===nm ? 1 : t.length >= 4 ? looseSim(t, nm) : 0;
+      if(s < (n===W.length ? .7 : .85)) continue;
+      const v = s + n * .1; if(!best || v > best.v) best = {v, role:c.role, sure:s===1, before:words.slice(0, i).join(' '), after:words.slice(i + n).join(' '), typed:words.slice(i, i + n).join(' ')};
+    } });
+  return best;
+}
+function pplPlaceIn(text, places, season){   // → {id, label, sure, s} or null
+  const t = looseNorm(text).replace(/^(at|in|for|of)\s+/, ''); if(!t) return null;
+  const tw = t.split(' '); let list = places.filter(p=>p.id).map(p=>{
+    const parts = p.label.split(' · ').map(looseNorm), nm = parts[0], nw = nm.split(' '), all = parts.join(' ').split(' ');
+    const near = tw.map(w=>Math.max(...all.map(x=>looseSim(w, x)))), avg = near.reduce((a, b)=>a + b, 0) / near.length;
+    const own = tw.some(w=>w.length >= 3 && nw.some(x=>looseSim(w, x) >= .75));
+    return {id:p.id, label:p.label, s:Math.max(looseSim(t, nm), looseSim(t, parts.join(' ')), own && avg >= .75 ? avg * .95 : 0) + (season && parts[parts.length-1]===season ? .001 : 0)};
+  }).sort((a, b)=>b.s - a.s);
+  if(!list.length || list[0].s < .6) return null;
+  // Two seasons can each have a "Delhi": this season's is taken, and asked about.
+  return Object.assign(list[0], {sure:list[0].s >= .94 && !(list[1] && list[0].s - list[1].s < .04)});
+}
+const PPL_HEADS = /^(s ?no|sl ?no|no|name|full name|devotee|devotee name|email|e mail|mail|gmail|email address|google address|phone|phone number|mobile|mobile number|number|whatsapp|whatsapp number|contact|contact number|role|where|place|location|event|region)$/;
+function pplParse(text, X){   // X: {choices, def:{role, placeId, po}, season}
+  const rows = [], allPlaces = [], seenP = new Set();
+  X.choices.forEach(c=>c.places.forEach(p=>{ if(p.id && !seenP.has(p.id)){ seenP.add(p.id); allPlaces.push(p); } }));
+  String(text||'').split(/\r?\n/).forEach(raw=>{
+    let s = raw.replace(/\u00a0/g, ' ').trim(); if(!s) return;
+    s = s.replace(/"([^"]*)"/g, (m, q)=>q.replace(/[,;]/g, ' ')).replace(/^\s*(?:[-–—•*·▪►>]+|\d+[.)](?=\s))\s*/, '');
+    const cellsOf = v => v.split(/\s*[,;|\t]\s*|\s+[-–—]+\s+/).map(c=>c.replace(/^[\s:.\-–—()<>]+|[\s:\-–—()<>]+$/g, '').trim()).filter(Boolean);
+    if(cellsOf(s).length && cellsOf(s).every(c=>PPL_HEADS.test(looseNorm(c)))) return;     // the headings of a spreadsheet
+    const r = {raw:raw.trim(), name:'', email:'', phone:'', role:X.def.role || '', placeId:X.def.role ? X.def.placeId : '', po:!!X.def.po, info:[], no:new Set()};
+    // The address, with the slips people make: "name @ gmail.com", "name (at) gmail dot com", "name@gmail,com".
+    let m = s.replace(/mailto:/gi, '').replace(/\s*[[(]\s*at\s*[\])]\s*/gi, '@').replace(/\s+at\s+(?=(?:g ?mail|yahoo|hotmail|outlook|icloud)\b)/gi, '@')
+      .replace(/\s*[[(]\s*dot\s*[\])]\s*|\s+dot\s+(?=com?\b|in\b|org\b)/gi, '.').replace(/\s*@\s*/g, '@').replace(/(@[\w-]+)\s*,\s*(com|co\.in|co\.uk|org|net)\b/gi, '$1.$2');
+    let e = /[^\s,;|<>()"'\t:]+@[^\s,;|<>()"'\t]*/.exec(m) || /[^\s,;|<>()"'\t:]+(?:gmail|yahoo|hotmail|outlook|icloud)\.com?\b/i.exec(m);
+    if(e){ r.email = e[0].toLowerCase().replace(/^\.+|\.+$/g, ''); m = m.slice(0, e.index) + ' | ' + m.slice(e.index + e[0].length); }
+    // The phone number: with its country code, or a ten-digit Indian mobile, which is asked about.
+    e = /(?:\+|\b)\(?\d[\d\s().\-]{5,}\d/.exec(m);
+    if(e && e[0].replace(/\D/g, '').length >= 7){
+      let t = e[0].trim(); const d = t.replace(/\D/g, '');
+      if(/^00/.test(d) && !/^\+/.test(t)) t = '+' + d.slice(2);
+      else if(!/^\+/.test(t)){
+        if(/^0?[6-9]\d{9}$/.test(d)){ t = '+91 ' + d.slice(-10); r.info.push('Country code +91 (India) added. Change it if that is not right.'); r.check = 1; }
+        else if(/^91[6-9]\d{9}$/.test(d)) t = '+91 ' + d.slice(2);
+      }
+      r.phone = t; m = m.slice(0, e.index).replace(/(?:phone|mobile|mob|whatsapp|wa|ph|tel|cell)\.?\s*:?\s*\+?$/i, '') + ' | ' + m.slice(e.index + e[0].length);
+    }
+    // What is left: the name, a role, a place.
+    let left = [], role = null;
+    cellsOf(m).forEach(c=>{ const f = !role && pplRoleIn(c, X.choices);
+      if(f){ role = f; if(f.before) left.push(f.before); if(f.after) left.push({pl:f.after}); } else left.push(c); });
+    if(role){ if(role.role!==r.role){ r.role = role.role; r.placeId = role.role ? null : ''; }
+      if(!role.sure){ r.check = 1; r.info.push(`Did you mean <b>${esc((X.choices.find(c=>c.role===role.role)||{}).name || 'No role yet')}</b>? You typed “${esc(role.typed)}”.`); } }
+    const ch = X.choices.find(c=>c.role===r.role), places = ch ? ch.places : allPlaces;
+    const isAll = !!ch && ch.places.length===1 && !ch.places[0].id;
+    // The first thing left is the name, unless it is plainly a place and something else can be the name.
+    const txt = left.map(x=>x.pl || x), hits = txt.map(t=>pplPlaceIn(t, places, X.season));
+    let ni = left.findIndex((x, i)=>!x.pl && !(hits[i] && hits[i].s >= .94)); if(ni < 0) ni = left.findIndex(x=>!x.pl);
+    if(ni > 0 && hits[0] && hits[0].s < .99) ni = 0;
+    if(ni >= 0) r.name = txt[ni].slice(0, 40);
+    let used = null; const rest = [];
+    txt.forEach((t, i)=>{ if(i===ni) return; if(!used && hits[i] && !isAll){ used = Object.assign({typed:t}, hits[i]); } else rest.push(t); });
+    if(used){
+      if(ch){ r.placeId = used.id; if(!used.sure){ r.check = 1; r.info.push(`Did you mean <b>${esc(used.label)}</b>? You typed “${esc(used.typed)}”.`); } }
+      else { r.check = 1; r.info.push(`“${esc(used.typed)}” looks like a place. Choose a role to go with it, or leave them with no role yet.`); }
+    }
+    if(isAll) r.placeId = '';
+    if(rest.length){ r.check = 1; r.info.push('Not used: ' + rest.map(t=>'“' + esc(t) + '”').join(', ') + '.'); }
+    pplPhoneFill(r); rows.push(r);
+  });
+  return rows;
+}
+/* A number we already have for this name (Saved Contacts, or the app's people) goes in when none was typed. */
+function pplKnownPhone(name){
+  const k = pdirKey(name); if(!k || !CONTACTS_ON) return null;
+  return contactsAll().find(c=>c.phone && pdirKey(c.name)===k) || null;
+}
+function pplPhoneFill(r){
+  if(r.phone) return;
+  const c = pplKnownPhone(r.name); if(c){ r.phone = c.phone; r.auto = c.phone; }
+}
+/* Everyone this window knows: those in the list, the app's people, and who is waiting to be let in. */
+function pplKnown(){
+  const by = new Map(), add = (p, w) => { const e = String(p.email||'').toLowerCase(); if(!e) return; if(!by.has(e)) by.set(e, {email:e, name:p.name||'', phone:p.phone||'', grants:p.grants||[], w}); };
+  ((PEOPLE||{}).people||[]).forEach(p=>add(p, 'in')); (PDIR||[]).forEach(p=>add(p, 'in')); ((PEOPLE||{}).requests||[]).forEach(p=>add(p, 'ask'));
+  return [...by.values()];
+}
+const pplWho = p => `<b>${esc(p.name || p.email)}</b>${p.name ? ' (' + esc(p.email) + ')' : ''}`;
+/* What to ask about one line. q: [{k, t, set, must}], each answered Yes or No; stop: why it can't be added as it is;
+   skip: there is nothing to add. */
+function pplCheck(r, rows){
+  const K = pplKnown(), out = {q:[], stop:'', skip:''}, nm = pdirKey(r.name), em = r.email.trim().toLowerCase();
+  const mine = K.find(p=>p.email===em && p.w==='in'), ask = (k, t, set, must) => { if(!r.no.has(k)) out.q.push({k, t, set, must}); };
+  const alike = p => { const k = pdirKey(p.name); return !!nm && !!k && (k===nm || (nm.length >= 5 && looseLev(k, nm) <= (nm.length >= 8 ? 2 : 1))); };
+  const fix = em ? pplMailFix(em) : '';
+  if(fix && !mine) ask('m:' + fix, `Did you mean <b>${esc(fix)}</b>?`, {email:fix}, true);
+  else if(!mine){
+    const near = em && K.find(p=>p.email!==em && p.email.split('@')[1]===em.split('@')[1] && em.split('@')[0].length >= 5 && looseLev(p.email, em) <= 1), same = K.find(p=>p.email!==em && alike(p));
+    const num = phoneKey(r.phone), by = num.length >= 7 && K.find(p=>p.email!==em && phoneKey(p.phone)===num), p = same || near || by;
+    if(p) ask('p:' + p.email, `Did you mean ${pplWho(p)}, ${p.w==='ask' ? 'who asked to sign in' : 'already in the app'}${p===by && p!==same ? ' with that phone number' : ''}?`, {email:p.email, name:p.name || r.name}, true);
+  }
+  if(!r.phone && nm.length >= 5 && !(mine && mine.phone) && CONTACTS_ON){
+    const c = contactsAll().find(c=>c.phone && alike(c)); if(c) ask('c:' + c.phone, `Did you mean <b>${esc(c.name)}</b>, ${esc(c.phone)}, in Saved Contacts?`, {name:c.name, phone:c.phone});
+  }
+  if(!em) out.stop = 'Type their Google address.';
+  else if(!pplMailOk(em)) out.stop = 'That Google address is not complete.';
+  else if(r.role && r.placeId===null) out.stop = 'Choose where for the role.';
+  else if(r.phone && !/^\+\d/.test(r.phone.trim())) out.stop = 'Type the country code in the + box.';
+  else if(r.phone && r.phone.replace(/\D/g, '').length < 8) out.stop = 'That phone number looks too short.';
+  const has = mine && r.role && (mine.grants||[]).some(g=>g.role===r.role && (g.placeId||'')===(r.placeId||'') && !!g.practiceOnly===!!r.po);
+  const newNum = mine && r.phone && !mine.phone;
+  if(em && rows.some(x=>x!==r && rows.indexOf(x) < rows.indexOf(r) && x.on!==false && x.email.trim().toLowerCase()===em && (!r.role || !x.role || (x.role===r.role && x.placeId===r.placeId)))) out.skip = 'They are in the list twice.';
+  else if(has) out.skip = 'They already have that role there.';
+  else if(mine && !r.role && !newNum) out.skip = 'Already in the app' + (mine.name ? ' as ' + mine.name : '') + '. Nothing to add.';
+  out.say = mine && !out.skip ? `Already in the app${mine.name ? ' as ' + esc(mine.name) : ''}: ${r.role ? 'the role is added' : 'their phone number goes on their Profile'}.` + (r.phone && mine.phone && phoneKey(mine.phone)!==phoneKey(r.phone) ? ' The number on their Profile stays.' : '') : '';
+  return out;
+}
+/* "Did you mean?" line by line, as Add Stock's list asks. Saves from here, so a refusal leaves everything as typed. */
+function pplReview(rows, L){
+  const choices = L.choices||[], one = rows.length===1;
+  rows.forEach(r=>{ const c = pplCheck(r, rows); r.on = !c.skip; });
+  const ov = document.createElement('div'); ov.className = 'overlay show sure-ov lr-ov pa-ov';
+  ov.innerHTML = `<div class="modal" role="dialog">${mHead(one ? 'Please check' : 'Check your list')}<div class="m-body">
+      <p class="lr-q">${one ? 'Is this who you’re trying to add?' : 'Does this look like who you’re trying to add?'}</p>
+      <div class="hint">${one ? '' : 'Untick a line to leave it out. '}Everything can be changed in its box.</div>
+      <div class="lr-list">${rows.map((r, i)=>`<div class="lr-row pa-row2" data-pa="${i}">
+          <input type="checkbox" class="lr-tick" aria-label="Add this person"${r.on ? ' checked' : ''}>
+          <div class="lr-main"><div class="pa-say" data-pasay></div>
+            <div class="row2"><div class="field"><label>Name</label><input type="text" data-paf="name" maxlength="40" value="${esc(r.name)}"></div>
+              <div class="field"><label>Google address</label><input type="email" data-paf="email" autocapitalize="off" autocomplete="off" value="${esc(r.email)}"></div></div>
+            <div class="field"><label>WhatsApp Number</label><input type="tel" data-paf="phone" maxlength="40" placeholder="+91 98765 43210" value="${esc(r.phone)}"></div>
+            <div class="row2"><div class="field"><label>Role</label>${comboHTML('paR'+i, '', 'Search roles')}</div>
+              <div class="field" data-paw><label>Where</label></div></div>
+            ${r.raw ? `<div class="lr-typed">You typed “${esc(r.raw)}”</div>` : ''}</div>
+        </div>`).join('')}</div>
+      <div class="err lr-err"></div></div>
+      <div class="m-foot"><button class="btn btn-ghost" data-pa-do="no">Cancel</button>
+        ${one ? '' : '<button class="btn btn-ghost" data-pa-do="some">Approve ticked</button>'}
+        <button class="btn btn-primary" data-pa-do="all">${one ? 'Add' : 'Approve all'}</button></div></div>`;
+  const x = ov.querySelector('h3 .x'); if(x){ x.removeAttribute('onclick'); x.dataset.paDo = 'no'; }
+  const el = i => ov.querySelector(`[data-pa="${i}"]`), err = m => { ov.querySelector('.lr-err').textContent = m || ''; if(m) ov.querySelector('.lr-err').scrollIntoView({block:'nearest'}); };
+  // Only the words of a line are drawn again, never its boxes, so typing keeps its place.
+  const say = i => {
+    const r = rows[i], c = pplCheck(r, rows), e = el(i), bad = c.stop && !c.skip;
+    e.classList.toggle('lr-miss', !!bad); e.classList.toggle('lr-check', !bad && !!(c.q.length || r.check || c.skip));
+    e.querySelector('[data-pasay]').innerHTML = c.q.map(q=>`<div class="pa-q"><span>${q.t}</span><span class="pa-qb"><button type="button" class="btn btn-primary btn-xs" data-payes="${esc(q.k)}">Yes, use that</button>
+        <button type="button" class="btn btn-ghost btn-xs" data-pano="${esc(q.k)}">No, keep mine</button></span></div>`).join('')
+      + [bad ? `<b>${esc(c.stop)}</b>` : '', c.skip ? esc(c.skip) : c.say, r.auto && r.phone===r.auto ? 'Phone number from Saved Contacts.' : ''].concat(r.info).filter(Boolean).map(t=>`<div>${t}</div>`).join('');
+    const n = rows.filter(y=>y.on).length, b = ov.querySelector('[data-pa-do="some"]'); if(b) b.textContent = 'Approve ticked (' + n + ')';
+  };
+  const sayAll = () => rows.forEach((r, i)=>say(i));
+  const where = i => {
+    const r = rows[i], f = el(i).querySelector('[data-paw]'), ch = choices.find(c=>c.role===r.role), list = ch ? ch.places : [];
+    const old = f.querySelector('.pp'); if(old) old.remove(); 
+    if(!r.role){ r.placeId = ''; f.hidden = true; return; }
+    f.hidden = false; f.insertAdjacentHTML('beforeend', comboHTML('paW'+i, '', 'Search places'));
+    if(!list.some(p=>p.id===r.placeId)) r.placeId = list.length===1 ? list[0].id : null;
+    comboBind('paW'+i, list.map(p=>({v:p.id, l:p.label})), r.placeId, v=>{ r.placeId = v; err(''); sayAll(); });
+    const w = ov.querySelector('#paW'+i); w._set(r.placeId); w.querySelector('.pp-in').disabled = list.length===1 && !list[0].id;
+  };
+  document.body.appendChild(ov);
+  rows.forEach((r, i)=>{
+    comboBind('paR'+i, [{v:'', l:'No role yet'}].concat(roleItems(choices)), r.role, v=>{ if(v===r.role) return; r.role = v; r.placeId = null; err(''); where(i); sayAll(); });
+    ov.querySelector('#paR'+i)._set(r.role); where(i);
+  });
+  const read = i => { const e = el(i), r = rows[i]; ['name', 'email', 'phone'].forEach(k=>{ r[k] = e.querySelector(`[data-paf="${k}"]`).value.replace(/\s+/g, ' ').trim(); }); };
+  ov.addEventListener('input', e=>{ const b = e.target.closest('[data-pa]'); if(b && e.target.matches('[data-paf]')){ read(+b.dataset.pa); err(''); } });
+  ov.addEventListener('change', e=>{ const b = e.target.closest('[data-pa]'); if(!b) return; const i = +b.dataset.pa, r = rows[i];
+    if(e.target.matches('.lr-tick')){ r.on = e.target.checked; sayAll(); return; }
+    if(!e.target.closest('.field') || e.target.matches('.pp-in')) return;
+    read(i); if(!r.phone){ pplPhoneFill(r); if(r.phone) b.querySelector('[data-paf="phone"]').value = r.phone; }
+    // After the tap that left the box has landed: its button must not move from under the finger.
+    setTimeout(()=>{ if(ov.isConnected) sayAll(); }, 200); });
+  ov.addEventListener('click', async e=>{
+    const y = e.target.closest('[data-payes], [data-pano]');
+    if(y){ const b = y.closest('[data-pa]'), i = +b.dataset.pa, r = rows[i]; read(i);
+      const k = y.dataset.payes || y.dataset.pano, q = pplCheck(r, rows).q.find(q=>q.k===k);
+      if(y.dataset.pano) r.no.add(k);
+      else if(q){ Object.keys(q.set).forEach(f=>{ r[f] = q.set[f]; b.querySelector(`[data-paf="${f}"]`).value = q.set[f]; }); r.no.add(k);
+        const c = pplCheck(r, rows); r.on = !c.skip; b.querySelector('.lr-tick').checked = r.on; }
+      err(''); sayAll(); return; }
+    const g = e.target.closest('[data-pa-do]'); if(!g) return;
+    if(g.dataset.paDo==='no'){ ov.remove(); return; }
+    rows.forEach((r, i)=>read(i));
+    if(g.dataset.paDo==='all') rows.forEach((r, i)=>{ if(!r.on && !pplCheck(r, rows).skip){ r.on = true; el(i).querySelector('.lr-tick').checked = true; } });
+    sayAll();
+    const go = rows.filter(r=>r.on);
+    if(!go.length) return err(one ? 'There is nothing to add.' : 'Nobody is ticked.');
+    for(const r of go){ const c = pplCheck(r, rows), m = c.skip || c.stop || (c.q.some(q=>q.must) ? 'Answer “Did you mean”: Yes or No.' : '');
+      if(m){ err((r.name || r.email || r.raw || 'One line') + ': ' + m); el(rows.indexOf(r)).scrollIntoView({block:'center'}); return; } }
+    const bs = [...ov.querySelectorAll('.m-foot .btn')]; bs.forEach(b=>{ b.disabled = true; });
+    try{ await pplAddSend(go); ov.remove(); }
+    catch(ex){ bs.forEach(b=>{ b.disabled = false; }); err(ex.message); }
+  });
+  sayAll();
+  try{ applyLabels(ov); }catch(e){}
+}
+async function pplAddSend(rows){
+  const r = await post({action:'peopleAddMany', people:rows.map(r=>({email:r.email.trim().toLowerCase(), name:r.name, phone:r.phone, role:r.role, placeId:r.placeId||'', practiceOnly:!!(r.role && r.po)}))});
+  Object.assign(PPL_BULK, rows.some(x=>x.raw) ? {open:false, text:'', role:'', placeId:'', po:false} : {});
+  PDIR_AT = 0; drawPeople(r.result, false); toast(rows.length===1 ? (rows[0].name || rows[0].email) + ' added' : rows.length + ' people added');
+}
+/* The folded box under the form. */
+function pplBulkHTML(){
+  return `<div class="sp-bulkadd ppl-bulk">
+      <button type="button" class="btn btn-ghost btn-sm" id="pplBulkOpen" aria-expanded="${PPL_BULK.open}">${PPL_BULK.open ? '▾' : '▸'} Add several people at once</button>
+      <div class="sp-bulkbox"${PPL_BULK.open ? '' : ' hidden'}>
+        <div class="hint">One person per line: their Google address, with their name, phone number, role and place if you have them, in any order, for example
+          <b>Radha Dasi, radha@gmail.com, +91 98765 43210, Seller, Rome</b>. Spelling slips are fine. You check every line before anyone is added. Or upload a CSV file.</div>
+        <textarea id="pplPaste" rows="6" placeholder="Radha Dasi, radha@gmail.com, +91 98765 43210"></textarea>
+        <div class="row2"><div class="field"><label>Role if a line has none</label>${comboHTML('pplBR', '', 'Search roles')}</div>
+          <div class="field" id="pplBWf"><label>Where</label></div></div>
+        <label class="ch-tick ppl-potick" id="pplBPOl"><input type="checkbox" id="pplBPO"${PPL_BULK.po ? ' checked' : ''}> <span><b>Training only</b> — for every role in this list</span></label>
+        <div class="sp-bulkacts"><button type="button" class="btn btn-plum btn-sm" id="pplBulkGo">Check the list</button>
+          <label class="btn btn-ghost btn-sm sp-csv">Upload CSV<input type="file" id="pplCsv" accept=".csv,.tsv,.txt,text/csv,text/plain" hidden></label></div>
+        <div class="err" id="pplBulkErr"></div>
+      </div></div>`;
+}
+function pplBulkBind(L){
+  const B = PPL_BULK, ta = $('#pplPaste'), choices = L.choices||[]; if(!ta) return;
+  ta.value = B.text; ta.addEventListener('input', ()=>{ B.text = ta.value; $('#pplBulkErr').textContent = ''; });
+  $('#pplBulkOpen').addEventListener('click', e=>{ B.open = !B.open; const b = e.currentTarget; b.nextElementSibling.hidden = !B.open; b.setAttribute('aria-expanded', String(B.open)); b.textContent = (B.open ? '▾' : '▸') + ' Add several people at once'; });
+  $('#pplBPO').addEventListener('change', e=>{ B.po = e.target.checked; });
+  const where = () => { const f = $('#pplBWf'), old = f.querySelector('.pp'), ch = choices.find(c=>c.role===B.role), list = ch ? ch.places : []; if(old) old.remove();
+    f.hidden = !B.role; if(!B.role){ B.placeId = ''; return; }
+    f.insertAdjacentHTML('beforeend', comboHTML('pplBW', '', 'Search places'));
+    if(!list.some(p=>p.id===B.placeId)) B.placeId = list.length===1 ? list[0].id : null;
+    comboBind('pplBW', list.map(p=>({v:p.id, l:p.label})), B.placeId, v=>{ B.placeId = v; });
+    $('#pplBW')._set(B.placeId); $('#pplBW .pp-in').disabled = list.length===1 && !list[0].id; };
+  comboBind('pplBR', [{v:'', l:'No role yet'}].concat(roleItems(choices)), B.role, v=>{ if(v===B.role) return; B.role = v; B.placeId = null; where(); });
+  $('#pplBR')._set(B.role); where();
+  const go = async () => { await peopleDirLoad();
+    const se = ((STATE||{}).seasons||[]).find(s=>s.id===STATE.activeSeason), rows = pplParse(B.text, {choices, def:{role:B.role, placeId:B.placeId, po:B.po}, season:se ? looseNorm(se.name) : ''});
+    if(!rows.length){ $('#pplBulkErr').textContent = 'Nobody to add yet: type one person per line.'; return; }
+    if(rows.length > 200){ $('#pplBulkErr').textContent = 'That is ' + rows.length + ' people. Add up to 200 at a time.'; return; }
+    pplReview(rows, L); };
+  $('#pplBulkGo').addEventListener('click', go);
+  $('#pplCsv').addEventListener('change', e=>{ const f = e.target.files && e.target.files[0]; if(!f) return;
+    const rd = new FileReader(); rd.onload = ()=>{ B.text = ta.value = String(rd.result||'').replace(/^\ufeff/, ''); go(); }; e.target.value = ''; rd.readAsText(f); });
+}
+/* One person from the form: straight in when nothing looks off, else "Did you mean?" first. */
+async function pplAddOne(L){
+  const m = $('#modalErr'), v = s => $(s).value.replace(/\s+/g, ' ').trim(); m.textContent = '';
+  const role = $('#pplRole').value, r = {raw:'', name:v('#pplName'), email:v('#pplEmail').toLowerCase(), phone:v('#pplPhone'), role, placeId:role ? $('#pplPlace').value : '', po:!!($('#pplPO')||{}).checked, info:[], no:new Set()};
+  if(!r.email){ m.textContent = 'Enter their Google address.'; return; }
+  const b = $('#pplAdd'); b.disabled = true;
+  try{ await peopleDirLoad(); if(!r.phone) pplPhoneFill(r); if(r.auto) $('#pplPhone').value = r.phone;
+    const c = pplCheck(r, [r]);
+    if(c.q.length) pplReview([r], L);
+    else if(c.skip || c.stop) m.textContent = c.skip || c.stop;
+    else await pplAddSend([r]); }
+  catch(e){ m.textContent = e.message; }
+  if(b.isConnected) b.disabled = false;
 }
 /* b514 (Gita, 20 Dec, Build Notes: "In the app permissions section, needs to be more compact - just name, role and edit
    pencil on a single line is fine. Then, drop-down into all information - email address, phone, and then edit button,
@@ -6735,6 +7046,7 @@ const PPL_OPEN = new Set();
    with roles in two places is under both; opening either shows everything they have. */
 const pplPath = g => g && g.place && g.place!=='Everywhere' ? String(g.place).split(' · ').reverse() : [];
 function pplRoleSort(a, b){
+  if(!!a.noRole!==!!b.noRole) return a.noRole ? -1 : 1;   // b677: those waiting for a role come first
   const A = pplPath(a), B = pplPath(b);
   for(let i = 0; i < Math.max(A.length, B.length); i++){
     if(A[i]===undefined) return -1; if(B[i]===undefined) return 1;
@@ -6753,13 +7065,13 @@ function pplByPlace(people, draw){
   rows.sort((a, b)=>pplRoleSort(a.g, b.g) || String(a.p.name||a.p.email).localeCompare(String(b.p.name||b.p.email)));
   let at = null;
   return rows.map(({p, g})=>{
-    const k = (g.place||'') + '|' + (g.placeId||''), head = k===at ? '' : `<div class="ppl-loc">${esc(pplPath(g).join(' › ') || 'Everywhere')}</div>`;
+    const k = (g.place||'') + '|' + (g.placeId||''), head = k===at ? '' : `<div class="ppl-loc">${esc(g.noRole ? 'No role yet' : pplPath(g).join(' › ') || 'Everywhere')}</div>`;
     at = k; return head + draw(p, g);
   }).join('');
 }
 function pplCompactHTML(p, L, gives, who, at){
   const key = p.email + '|' + at.id, open = PPL_OPEN.has(key), edit = (NAME_EDIT_ON && L.nameEdit) || pplCanEdit(p);
-  const role = at.roleName || '';
+  const role = at.noRole ? '' : at.roleName || '';
   const D = `data-email="${esc(p.email)}" data-name="${esc(p.name||'')}" data-phone="${esc(p.phone||'')}" data-mail="${esc(p.mail||'')}"`;
   return `<div class="cta-item ppl-c${open ? ' open' : ''}"><div class="ppl-line">
       <button type="button" class="cta-line" data-ppl="open" data-email="${esc(p.email)}" data-key="${esc(key)}" aria-expanded="${open}"><span class="cta-tw">${open ? '▾' : '▸'}</span><span class="cta-nm">${esc(p.name || p.email)}</span>${BN4_ON && at.practiceOnly ? '<span class="ppl-tag ppl-po ppl-trn" title="Has a Training only role">🎓 Training</span>' : ''}<span class="ppl-rl">${esc(role)}</span></button>
@@ -6770,7 +7082,7 @@ function pplCompactHTML(p, L, gives, who, at){
           ${grantStatus(g)?`<span class="muted-note">— ${esc(grantStatus(g))}</span>`:''}
           ${g.realable?`<button class="btn btn-ghost btn-xs ppl-real" data-ppl="real" data-id="${esc(g.id)}" data-what="${esc(g.roleName+' · '+g.place)}" data-email="${esc(p.name||p.email)}" title="Make this a real role: they can then use the real app">Let into the real app</button>`:''}
           ${g.removable?`<span class="ppl-acts"><button type="button" class="btn btn-ghost btn-xs" data-ppl="rename" ${D}>Edit</button><button type="button" class="btn btn-danger btn-xs" data-ppl="remove" data-id="${esc(g.id)}" data-what="${esc(g.roleName+' · '+g.place)}" data-email="${esc(p.name||p.email)}">Delete</button></span>`:''}</div>`).join('')}</div>
-      ${edit || gives ? `<div class="nt-acts">${edit ? `<button type="button" class="btn btn-ghost btn-xs" data-ppl="rename" ${D}>✎ Edit</button>` : ''}${gives ? `<button type="button" class="btn btn-ghost btn-xs" data-ppl="give" data-email="${esc(p.email)}" data-name="${esc(p.name)}">＋ Assign another role</button>` : ''}</div>` : ''}
+      ${edit || gives ? `<div class="nt-acts">${edit ? `<button type="button" class="btn btn-ghost btn-xs" data-ppl="rename" ${D}>✎ Edit</button>` : ''}${gives ? `<button type="button" class="btn btn-ghost btn-xs" data-ppl="give" data-email="${esc(p.email)}" data-name="${esc(p.name)}">＋ ${at.noRole ? 'Give a role' : 'Assign another role'}</button>` : ''}</div>` : ''}
     </div></div>`;
 }
 /* b490 (Gita, 20 Dec: "I need the ability as an app developer to edit people's display names in the App."):
@@ -6814,6 +7126,7 @@ function drawPeople(L, keepForm){
           <div class="field"><label>Google address</label><input id="pplEmail" type="email" placeholder="name@gmail.com"></div>
           <div class="field"><label>Name (optional)</label><input id="pplName" type="text" maxlength="40" placeholder="as people know them"></div>
         </div>
+        ${pplAddOn(L) ? `<div class="field"><label>WhatsApp Number (optional)</label><input id="pplPhone" type="tel" maxlength="40" placeholder="+91 98765 43210"><div class="hint" id="pplPhoneSay"></div></div>` : ''}
         <div class="row2">
           <div class="field"><label>Role</label><input type="hidden" id="pplRole">${comboHTML('pplRoleC', '', 'Search roles')}</div>
           <div class="field"><label>Where</label><select id="pplPlace"></select></div>
@@ -6821,6 +7134,7 @@ function drawPeople(L, keepForm){
         ${PRACTICE && !PO_TICK_PRACTICE_ON ? '' : `<label class="ch-tick ppl-potick"><input type="checkbox" id="pplPO"> <span><b>Training only</b> — for trainees: this role works in the training space only, never in the real app</span></label>`}
         <button type="button" class="btn btn-primary" id="pplAdd">Give this role</button>
         <div class="hint">They sign in with that Google account and land in their role. A role ends by itself when its place closes.</div>
+        ${pplAddOn(L) ? pplBulkHTML() : ''}
       </div>` : ''}
     ${!EMLINK_OFF && (ME.linkEvents||[]).length ? `<div class="cash-sub">Emergency sales link</div>
       <div class="hint">For someone who steps in at the last minute: a link that sells at one event, no sign-in.
@@ -6831,20 +7145,34 @@ function drawPeople(L, keepForm){
     <div class="err" id="modalErr"></div>`;
   if(gives){
     const fillPlaces = ()=>{
+      const none = pplAddOn(L) && !$('#pplRole').value, pf = $('#pplPlace').closest('.field'), pt = $('#pplPO') && $('#pplPO').closest('label');   // b677: no role yet
+      pf.hidden = none; if(pt) pt.hidden = none; $('#pplAdd').textContent = none ? 'Add to the app' : 'Give this role';
+      if(none){ $('#pplPlace').innerHTML = ''; return; }
       const c = L.choices.find(x=>x.role===$('#pplRole').value) || L.choices[0];
       $('#pplPlace').innerHTML = c.places.map(p=>`<option value="${esc(p.id)}">${esc(p.label)}</option>`).join('');
       $('#pplPlace').disabled = c.places.length===1 && !c.places[0].id;
     };
     // Lower roles first: most additions are Sellers and Event Leads.
     $('#pplRole').value = L.choices[L.choices.length-1].role;
-    if(form && form.role) $('#pplRole').value = form.role;
+    if(form && (form.role || pplAddOn(L))) $('#pplRole').value = form.role;
     fillPlaces();
     if(form){ $('#pplEmail').value=form.email; $('#pplName').value=form.name; if(form.place) $('#pplPlace').value=form.place; if($('#pplPO')) $('#pplPO').checked = form.po; }
     $('#pplRole').addEventListener('change', fillPlaces);
     // b475: the roles grouped by category, searchable (Gita chose the order on a card).
-    comboBind('pplRoleC', roleItems(L.choices), $('#pplRole').value, v=>{ $('#pplRole').value = v; $('#pplRole').dispatchEvent(new Event('change')); });
+    comboBind('pplRoleC', (pplAddOn(L) ? [{v:'', l:'No role yet'}] : []).concat(roleItems(L.choices)), $('#pplRole').value, v=>{ $('#pplRole').value = v; $('#pplRole').dispatchEvent(new Event('change')); });
     { const rc = $('#pplRoleC'); if(rc && rc._set) rc._set($('#pplRole').value); }
-    $('#pplAdd').addEventListener('click', ()=>peopleDo({action:'peopleAdd', email:$('#pplEmail').value.trim(),
+    if(pplAddOn(L)){
+      pplBulkBind(L);
+      // b677: a number we already have for the name fills in, again whenever the box is left blank.
+      const fill = ()=>{ const ph = $('#pplPhone'), say = $('#pplPhoneSay'); if(!ph) return;
+        const c = pplKnownPhone($('#pplName').value), auto = ph.dataset.auto || '';
+        if(auto && ph.value===auto && (!c || c.phone!==auto)) ph.value = '';
+        if(c && !ph.value.trim()){ ph.value = c.phone; ph.dataset.auto = ph.value; }
+        say.textContent = ph.value && ph.value===ph.dataset.auto ? 'From Saved Contacts.' : ''; };
+      peopleDirLoad(); $('#pplName').addEventListener('input', fill); $('#pplPhone').addEventListener('change', fill);
+      PPL_FILL = fill;
+    }
+    $('#pplAdd').addEventListener('click', ()=>pplAddOn(L) ? pplAddOne(L) : peopleDo({action:'peopleAdd', email:$('#pplEmail').value.trim(),
       name:$('#pplName').value.trim(), role:$('#pplRole').value, placeId:$('#pplPlace').value, practiceOnly:!!($('#pplPO')||{}).checked},
       ($('#pplPO')||{}).checked ? 'Training-only role given' : 'Role given'));
   }
@@ -6852,6 +7180,7 @@ function drawPeople(L, keepForm){
     const k = b.dataset.ppl;
     if(k==='give'){
       $('#pplEmail').value = b.dataset.email; $('#pplName').value = b.dataset.name && b.dataset.name!==b.dataset.email ? b.dataset.name : '';
+      if(pplAddOn(L) && $('#pplPhone')){ $('#pplPhone').value = b.dataset.phone || ''; PPL_FILL(); }
       $('#pplAddH').scrollIntoView({block:'start', behavior:'smooth'}); $('#pplRole').focus();
     }
     if(k==='decline') peopleDo({action:'peopleDecline', email:b.dataset.email}, 'Declined');
@@ -6864,8 +7193,9 @@ function drawPeople(L, keepForm){
       .then(ok=>{ if(ok) peopleDo({action:'peopleMakeReal', id:b.dataset.id}, 'Now a real role'); });
     if(k==='realall') askSure('Let every Training only role listed here into the real app? Each becomes a real role, at the same place.', 'Let them in')
       .then(ok=>{ if(ok) peopleDo({action:'peopleMakeReal', all:true}, 'Let into the real app'); });
-    if(k==='remove') askSure('Delete “' + b.dataset.what + '” from ' + b.dataset.email + '?', 'Delete', '', 'If it is their last role, they are signed out at once.')
-      .then(ok=>{ if(ok) peopleDo({action:'peopleRemove', id:b.dataset.id}, 'Role deleted'); });
+    if(k==='remove') (/^gN_/.test(b.dataset.id) ? askSure('Remove ' + b.dataset.email + ' from the app?', 'Remove', '', 'They have no role yet. They are signed out at once.')
+      : askSure('Delete “' + b.dataset.what + '” from ' + b.dataset.email + '?', 'Delete', '', 'If it is their last role, they are signed out at once.'))
+      .then(ok=>{ if(ok) peopleDo({action:'peopleRemove', id:b.dataset.id}, /^gN_/.test(b.dataset.id) ? 'Removed from the app' : 'Role deleted'); });
   }));
   const lg = $('#pplLinkGo');
   if(lg) lg.addEventListener('click', ()=>emergencyLink(false));
