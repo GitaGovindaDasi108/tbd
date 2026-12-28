@@ -584,7 +584,7 @@ html.nav-jump main{opacity:0;transition:none}
 .tcard .sub-don{color:var(--donate);font-weight:700}
 .tc-coll.bc-wait .tc-q2,.tc-coll.bc-wait .tc-net,.tc-coll.bc-wait .tc-eq{visibility:hidden}
 .tc-coll{display:grid;grid-template-columns:minmax(min-content,1fr) minmax(min-content,max-content);grid-template-areas:"q1 q2" "q3 q4";column-gap:10px;row-gap:2px;align-items:start}
-.tc-q1{grid-area:q1;min-width:0} .tc-q2{grid-area:q2;text-align:right;margin-top:0} .tc-q3{grid-area:q3;min-width:0} .tc-q4{grid-area:q4;text-align:right;align-self:end}
+.tc-q1{grid-area:q1;min-width:0} .tc-po{font-size:.72rem;color:var(--muted);line-height:1.35;margin-top:2px} .tc-q2{grid-area:q2;text-align:right;margin-top:0} .tc-q3{grid-area:q3;min-width:0} .tc-q4{grid-area:q4;text-align:right;align-self:end}
 .tc-q2 > div, .tc-coll .label{white-space:nowrap}
 .tc-bal{text-wrap:balance} .tc-bal .tc-cur{white-space:nowrap}
 .bal{text-wrap:balance} .bal-i{white-space:nowrap} .bal-i.bal-long{white-space:normal}
@@ -3821,7 +3821,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b646</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b647</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -8346,14 +8346,14 @@ function instNextModal(id, bundle){
     if(!(a > 0)) return $('#modalErr').textContent = 'Type the amount paid.';
     if(a > owed.amt + 0.005) return $('#modalErr').textContent = 'That is more than is owed.';
     if(!t) return $('#modalErr').textContent = 'Choose how it was paid.';
-    const payload = Object.assign({action:'instPay', amt:a, cur, payType:t}, bundle ? {bundle} : {saleId:id});
+    const payload = Object.assign({action:'instPay', amt:a, cur, payType:t}, bundle ? {bundle} : {saleId:id}, poPaySend(bundle ? bundle + '_1' : id));
     commit(payload, st=>{
       let left = a;
       (st.sales||[]).filter(s=>bundle ? s.bundle===bundle : s.saleId===id).forEach(s=>{
         if(!(left > 0.004)) return;
         const w = instOwed([s]); if(!(w.amt > 0) || w.cur!==cur) return;
         const pay = Math.min(left, w.amt), rest = Math.round((w.amt - pay)*100)/100; left = Math.round((left - pay)*100)/100;
-        if(pendingFlag(s)){ Object.assign(s, {p1type:t, p1cur:cur, p1amt:pay, p2type:'', p2cur:'', p2amt:'', pmore:[], pending:false}); }
+        if(pendingFlag(s)){ poPayMark(s); Object.assign(s, {p1type:t, p1cur:cur, p1amt:pay, p2type:'', p2cur:'', p2amt:'', pmore:[], pending:false}); }
         else s.pmore = (Array.isArray(s.pmore) ? s.pmore : []).concat([{type:t, cur, amt:pay}]);
         if(rest > 0.004){ s.paid = false; s.dueamt = rest; s.duecur = cur; } else { s.paid = true; s.dueamt = 0; s.duecur = ''; }
       });
@@ -9107,7 +9107,7 @@ function poMarkPaid(id){
   const each = x.qty ? x.amt / x.qty : 0, owed = x.qty - x.paid;
   const fake = {name:x.name, p1type:PENDING_TYPE, p1cur:x.cur, p1amt:each*owed, pending:true};
   askPayType(fake, t=>{
-    commitSync(x.ids.length > 1 && x.bundle ? {action:'markPaidBundle', bundle:x.bundle, payType:t} : {action:'markPaid', saleId:x.ids[0], payType:t}, 'Marked paid');
+    commitSync(Object.assign(x.ids.length > 1 && x.bundle ? {action:'markPaidBundle', bundle:x.bundle, payType:t} : {action:'markPaid', saleId:x.ids[0], payType:t}, poPaySend(x.ids[0])), 'Marked paid');
   });
 }
 /* Handing the book over at the table: the copy comes off this page's own shelf
@@ -9131,7 +9131,7 @@ const PO_GIVING = new Set();   // a second tap while the first is still saving d
 function poGive(x, from, payType, okMsg){
   if(PO_GIVING.has(x.id)) return;
   PO_GIVING.add(x.id);
-  const how = Object.assign({fromStock:!!from, fromLoc:from}, payType ? {payType} : {});
+  const how = Object.assign({fromStock:!!from, fromLoc:from}, payType ? Object.assign({payType}, poPaySend(x.ids[0])) : {});
   commitSync(Object.assign(x.ids.length > 1 && x.bundle ? {action:'markDeliveredBundle', bundle:x.bundle}
     : {action:'markDelivered', saleId:x.ids[0]}, how), okMsg).finally(()=>PO_GIVING.delete(x.id));
 }
@@ -12328,12 +12328,16 @@ function renderTotals(){
         su ? `<div class="sub-don sub-ship"><span class="tc-w">Shipping paid by buyers </span>${D(su, s.some(x=>shipFee(x) && received(x) && !usdExact(x)), W.su)}</div>` : ''}</div>
       <div class="tc-q3"><div class="label">Total Collections</div><div class="tc-sm">${D(totUsd, eC, W.tot)}</div></div>
       <div class="tc-q4"><div class="label">Collections by Currency</div><div class="sub tc-bal">${(inPC ? swapLine(got, D0(totUsd, eC)) : moneyBal(got))||'nothing collected yet'}</div></div></div>`;
+      /* b647 (Gita, 28 Dec): "Total Collections - Big - everything but pre-orders", "Total Collections (Pre-Order) - Small, gray
+         underneath -- just what was collected at the event". Never part of the big figure or of Net Sales. */
+      const pg = collectedAll(poPaysHere()), pks = Object.keys(pg).filter(c=>pg[c] > 0.004).sort();
+      const poLine = !pks.length ? '' : `<div class="tc-po"><span class="tc-w">Total Collections <span class="tc-cur">(Pre-Order)</span> </span><span class="tc-cur">${pks.map(c=>esc(cashTrim(pg[c], c))).join(' · ')}</span></div>`;
       return `<div class="tcard usd tc-coll${bcW}">
       <div class="tc-q1"><div class="label">Total Collections</div><div class="value">${D(totUsd, eC, W.tot)}</div></div>
       <div class="tc-q2 sub">${cuS > 0.004 ? `<div class="sub-cost"><span class="tc-w">Expenses </span>${D(-cuS, eXS, W.cu)}${EQ(-cuS, eXS, 'cu')}</div>` : ''}${net0 ? bkLine : ''}${
         du ? `<div class="sub-don"><span class="tc-w">Donations </span>${D(du, s.some(x=>realDon(x) && received(x) && !usdExact(x)), W.du)}</div>` : ''}${
         su ? `<div class="sub-don sub-ship"><span class="tc-w">Shipping paid by buyers </span>${D(su, s.some(x=>shipFee(x) && received(x) && !usdExact(x)), W.su)}</div>` : ''}</div>
-      <div class="tc-q3 sub tc-bal">${(inPC ? swapLine(got, D0(totUsd, eC)) : moneyBal(got))||'nothing collected yet'}</div>
+      <div class="tc-q3 sub tc-bal">${(inPC ? swapLine(got, D0(totUsd, eC)) : moneyBal(got))||'nothing collected yet'}${poLine}</div>
       ${net0 ? `<div class="tc-q4"><div class="label">Net Sales</div><div class="tc-net">${D(net, eN || bk > 0.004, W.net)}</div>${EQ(net, eN || bk > 0.004, 'net')}</div>` : ''}</div>`;
     })()}
 `}${hasMyCash() ? myCashTileHTML() : ''}`;
@@ -14895,25 +14899,44 @@ function handoversHere(){
    then what sellers still hold, shared in proportion to what each holds. What
    is left with each person, plus the Event Lead's, is what Track Cash shows
    still at the place. Money moved INTO a place is the place's, not a seller's. */
+/* b647 (Gita, 28 Dec 2026, 12:21 PM IST: a spreadsheet pre-order "should not count as being sold" at an event; "when the pre-order is
+   paid for at the event, that does need to be considered for reconciliation"; "Any cash collected gets added to the sales person "My
+   cash""): the sale stays its city's, and only its money is the event's, by whoever took it (x.payAt, Code.gs payPlace_). moneySales()
+   is every sale where its money is; a seller is not sent the city's sale, so STATE.poPays carries that money. Practice first. */
+const PO_PAY_ON = PRACTICE_NEW;
+const moneyAt = s => s && s.payAt && PO_PAY_ON && !pendingFlag(s) ? Object.assign({}, s, {location:s.payAt.l, soldBy:s.payAt.b, soldById:s.payAt.i, ts:s.payAt.t, bookId:'', poPay:true}) : s;
+function moneySales(){
+  const all = STATE.sales || [], P = PO_PAY_ON ? STATE.poPays || [] : [];
+  if(!PO_PAY_ON || (!P.length && !all.some(s=>s && s.payAt))) return all;
+  const have = new Set(all.map(s=>s && s.saleId));
+  return all.map(moneyAt).concat(P.filter(p=>!have.has(p.saleId)));
+}
+/* The event a payment is being taken at ('' = not at an event: it is the city's, as before). */
+const poPayLoc = () => PO_PAY_ON && CUR_LEVEL==='event' && !isWarehouseLoc(CUR_LOC) && (STATE.events||[]).some(e=>e.eventId===CUR_LOC) && !closureOf(CUR_LOC) ? CUR_LOC : '';
+const poPaySend = id => isSheetPo({saleId:id}) && poPayLoc() ? {payLoc:poPayLoc()} : {};
+const poPayMark = s => { if(isSheetPo(s) && PO_PAY_ON){ if(poPayLoc() && s.location!==poPayLoc()) s.payAt = {l:poPayLoc(), b:myName(), i:ME ? ME.email : '', t:new Date().toISOString()}; else delete s.payAt; } };
+/* What pre-orders brought in at this event, never part of its own collections. */
+const poPaysHere = () => PO_PAY_ON && CUR_LEVEL==='event' ? moneySales().filter(x=>x && x.poPay && x.location===CUR_LOC) : [];
 const sellerKey = x => x.soldById || ('n:' + (x.soldBy || ''));
 const handKey = h => h.fromId || ('n:' + (h.fromName || ''));
 function cashPeopleAt(loc){
-  const sales = (STATE.sales||[]).filter(x=>x && x.location===loc);
+  const sales = (STATE.sales||[]).filter(x=>x && x.location===loc), paid = moneySales().filter(x=>x && x.location===loc);   // b647: books, and money
   const hs = handsCash().filter(h=>h.location===loc && (h.status==='received' || h.status==='waiting'));
   const people = {};
-  const who = (k, name) => people[k] || (people[k] = {key:k, name:'', list:[], taken:{}, received:{}, waiting:{},
+  const who = (k, name) => people[k] || (people[k] = {key:k, name:'', list:[], money:[], taken:{}, received:{}, waiting:{},
     movedOn:{}, withThem:{}, mine:false});
   sales.forEach(x=>{
     const p = who(sellerKey(x)); p.list.push(x); if(x.soldBy) p.name = x.soldBy;
     if(isMine(x)) p.mine = true;
   });
+  paid.forEach(x=>{ const p = who(sellerKey(x)); p.money.push(x); if(x.soldBy) p.name = x.soldBy; if(isMine(x)) p.mine = true; });
   hs.forEach(h=>{
     const p = who(handKey(h)); if(!p.name) p.name = h.fromName || '';
     if(handoverIsMine(h)) p.mine = true;
     const bag = h.status==='received' ? p.received : p.waiting;
     Object.keys(h.amounts||{}).forEach(c=>{ bag[c] = (bag[c]||0) + Number(h.amounts[c]); });
   });
-  Object.values(people).forEach(p=>{ p.taken = cashTaken(p.list); });
+  Object.values(people).forEach(p=>{ p.taken = cashTaken(p.money); });
   const curs = new Set();
   Object.values(people).forEach(p=>[p.taken, p.received, p.waiting].forEach(o=>Object.keys(o).forEach(c=>curs.add(c))));
   const r2 = v => Math.round(v*100)/100;
@@ -14959,7 +14982,7 @@ function myCash(){
   /* b581: a whole season, or every season at Global Level (whose cash moves come beside its sales): wherever I sold. */
   if(CUR_LEVEL==='season'){
     const keep = STATE; if(STATE.allCash) STATE = Object.assign({}, STATE, STATE.allCash);
-    try{ return myCashAt([...new Set((STATE.sales||[]).filter(isMine).map(x=>x.location).concat(handsCash().filter(handoverIsMine).map(h=>h.location)))],
+    try{ return myCashAt([...new Set(moneySales().filter(isMine).map(x=>x.location).concat(handsCash().filter(handoverIsMine).map(h=>h.location)))],
       handsCash()); } finally{ STATE = keep; }
   }
   return myCashAt(cashPlacesHere(), handoversHere());
@@ -15148,14 +15171,15 @@ function renderSellers(){
   const panel = $('#sellerPanel'); if(!panel) return;
   const show = !plainSeller() && (CUR_LEVEL==='region' || CUR_LEVEL==='event') && !isHQ();
   const s = show ? scopedSales() : [];
-  panel.style.display = s.length ? '' : 'none';
-  if(!s.length) return;
+  const any = s.length || (show && poPaysHere().length);   // b647
+  panel.style.display = any ? '' : 'none';
+  if(!any) return;
   const add = (into, o) => Object.keys(o||{}).forEach(c=>{ into[c] = Math.round(((into[c]||0) + o[c])*100)/100; });
   const sellers = {};
   cashPlacesHere().forEach(loc=>Object.values(cashPeopleAt(loc).people).forEach(p=>{
-    const g = sellers[p.key] || (sellers[p.key] = {key:p.key, name:'', list:[], taken:{}, received:{}, waiting:{}, movedOn:{}, withThem:{}, at:[]});
+    const g = sellers[p.key] || (sellers[p.key] = {key:p.key, name:'', list:[], money:[], taken:{}, received:{}, waiting:{}, movedOn:{}, withThem:{}, at:[]});
     if(p.name) g.name = p.name;
-    g.list = g.list.concat(p.list);
+    g.list = g.list.concat(p.list); g.money = g.money.concat(p.money);
     ['taken','received','waiting','movedOn','withThem'].forEach(k=>add(g[k], p[k]));
     g.at.push({loc, p});
   }));
@@ -15168,12 +15192,12 @@ function renderSellers(){
     return `<tr>${label!==null?`<td class="sb-place">${esc(label)}</td>`:''}<td>${cell(p.taken)}</td><td><b>${cell(p.withThem)}</b></td>
       <td>${cell(sub)}${moneyLine(p.waiting)?`<div class="muted-note">${esc(moneyLine(p.waiting))} awaiting confirmation</div>`:''}</td></tr>`;
   };
-  const keys = Object.keys(sellers).filter(k=>sellers[k].list.length || moneyLine(sellers[k].received) || moneyLine(sellers[k].waiting))
+  const keys = Object.keys(sellers).filter(k=>sellers[k].list.length || sellers[k].money.length || moneyLine(sellers[k].received) || moneyLine(sellers[k].waiting))
     .sort((a,b)=>sellers[b].list.length-sellers[a].list.length);
   $('#sellerList').innerHTML = keys.map(k=>{
     const g = sellers[k], open = SB_OPEN.has(k);
     const mineAsks = asks.filter(h=>handKey(h)===k);
-    const places = CUR_LEVEL==='region' && g.at.filter(x=>x.p.list.length || moneyLine(x.p.received)).length>1;
+    const places = CUR_LEVEL==='region' && g.at.filter(x=>x.p.list.length || x.p.money.length || moneyLine(x.p.received)).length>1;
     return `<div class="sb-seller${open?' open':''}">
       <button type="button" class="sb-line" data-act="sbtoggle" data-k="${esc(k)}" aria-expanded="${open}">
         <span class="tw">${open?'▾':'▸'}</span>
@@ -15181,11 +15205,11 @@ function renderSellers(){
           ? `<span class="sb-badge" title="${mineAsks.length} cash handover${mineAsks.length===1?'':'s'} waiting">${mineAsks.length}</span>` : ''}</span>
         <span class="sb-fig"><b>${sold(g.list,'big')}</b> Big Books</span>
         <span class="sb-fig"><b>${sold(g.list,'aotm')}</b> Adventures</span>
-        <span class="sb-fig sb-money"><b>${cell(collectedAll(g.list))}</b></span>
+        <span class="sb-fig sb-money"><b>${cell(collectedAll(g.money))}</b></span>
       </button>
       <div class="sb-cash"${open?'':' hidden'}>
         <table class="sb-table"><thead><tr>${places?'<th></th>':''}<th>Received</th><th>Pending submission</th><th>Submitted</th></tr></thead>
-          <tbody>${places ? g.at.filter(x=>x.p.list.length || moneyLine(x.p.received)).map(x=>cashRow(locName(x.loc), x.p)).join('') : cashRow(null, g)}</tbody></table>
+          <tbody>${places ? g.at.filter(x=>x.p.list.length || x.p.money.length || moneyLine(x.p.received)).map(x=>cashRow(locName(x.loc), x.p)).join('') : cashRow(null, g)}</tbody></table>
         ${mineAsks.map(h=>`<div class="ho-row waiting">
             <div><b>${esc(moneyLine(h.amounts))}</b> handed to ${esc(handToName(h))}
               <div class="muted-note">${esc(locName(h.location))} · ${esc(fmtWhen(h.ts))}</div></div>
@@ -18152,7 +18176,7 @@ const reconMoney = (n,cur) => { const v = Math.round((Number(n)||0)*100)/100, sy
    of the box while reconciling. */
 function reconExpected(loc){
   const m = {}, add = (t,c,a)=>{ const k = t+'|'+c; m[k] = (m[k]||0) + a; };
-  (STATE.sales||[]).forEach(s=>{ if(!s || s.location!==loc || pendingFlag(s)) return;
+  moneySales().forEach(s=>{ if(!s || s.location!==loc || pendingFlag(s)) return;
     legs(s).forEach(l=>{ if(l.type!=='Gift' && l.type) add(l.type, String(l.cur||'').toUpperCase(), l.amt); }); });
   (STATE.cash||[]).forEach(c=>{ if(c && c.toAcct===loc && c.kind==='ADJUST' && c.purpose==='RECON') add('Cash', c.cur, Number(c.amt)||0); });
   // b620: cash already with Rasika was never here to count.
@@ -18202,7 +18226,7 @@ function reconSplit(loc){
   const last = reconLatestPays(loc), T = Math.max(0, ...Object.values(last).map(r=>reconT(r.ts))), later = reconLater(loc);
   const rkp = rkParts(loc), before = {}, late = {}, sales = [], paid = new Set(), add = (m, k, a)=>{ m[k] = Math.round(((m[k]||0) + a)*100)/100; };
   const got = {}; reconRows(loc).forEach(r=>{ if(r.kind==='got') (got[r.answer] = got[r.answer] || []).push(r); });
-  (STATE.sales||[]).forEach(s=>{ if(!s || s.location!==loc) return;
+  moneySales().forEach(s=>{ if(!s || s.location!==loc) return;
     if(T && later(s, T)) sales.push(s);
     if(pendingFlag(s)) return;
     const m = {}; legs(s).forEach(l=>{ if(l.type && l.type!=='Gift') add(m, l.type+'|'+String(l.cur||'').toUpperCase(), l.amt); });
@@ -18289,7 +18313,7 @@ function reconSinceModal(loc){
 /* The sales this page knew of when it saved a count: any other made meanwhile stays "since the count" (Code.gs). */
 function reconKnown(loc){
   const T = reconSplit(loc).T, since = T || reconT(STATE.serverTime);
-  return since ? {since:new Date(since).toISOString(), known:(STATE.sales||[]).filter(s=>s && s.location===loc && reconT(s.ts) > since).map(s=>s.saleId)} : {};
+  return since ? {since:new Date(since).toISOString(), known:moneySales().filter(s=>s && s.location===loc && reconT(s.ts) > since).map(s=>s.saleId)} : {};
 }
 /* Counted up to now: the earlier count plus the new money. A method already settled carries no old difference along. */
 function reconSinceSave(loc, typed){
@@ -18466,14 +18490,14 @@ async function upiAddShots(loc, t, c, files, done){
    the phone: nothing is saved. */
 function upiAppTx(loc, t, c, full){
   const by = {}, info = {};
-  (STATE.sales||[]).forEach(s=>{
+  moneySales().forEach(s=>{
     if(!s || s.location!==loc || pendingFlag(s)) return;
     const ts = rcTypesOf(loc, t, c);   // b590: a joined line matches every type in it
     const amt = legs(s).filter(l=>ts.includes(l.type) && String(l.cur||'').toUpperCase()===c).reduce((x,l)=>x+l.amt, 0);
     if(!(amt > 0)) return;
     const k = s.bundle ? 'B'+s.bundle : 'S'+s.saleId;
     by[k] = (by[k] || 0) + amt;
-    if(!info[k]) info[k] = {k, who:s.soldBy || '', ts:s.ts, n:0, what:s.bookId ? ((bookById(s.bookId)||{}).name || '') : (String(s.type)==='DONATION' ? 'Donation' : '')};
+    if(!info[k]) info[k] = {k, who:s.soldBy || '', ts:s.ts, n:0, what:s.bookId ? ((bookById(s.bookId)||{}).name || '') : (String(s.type)==='DONATION' ? 'Donation' : s.poPay ? 'Pre-order' : '')};
     if(s.bookId) info[k].n++;
   });
   if(full) return Object.keys(by).map(k=>Object.assign(info[k], {amt:Math.round(by[k]*100)/100})).sort((a, b)=>reconT(a.ts) - reconT(b.ts));
@@ -19304,7 +19328,7 @@ function rcDraftOf(loc){   // a count made since it was saved is the newer word
 const rcDraftBtn = (loc, id) => rcDraftFits(loc) ? `<button type="button" class="btn btn-ghost" id="${id}">Save and Exit</button>` : '';
 function rcDraftHint(loc){
   const d = rcDraftFits(loc) && rcDraftOf(loc); if(!d) return '';
-  const n = new Set((STATE.sales||[]).filter(x=>x.location===loc && reconT(x.ts) > reconT(d.at)).map(x=>x.bundle || x.saleId)).size;
+  const n = new Set(moneySales().filter(x=>x.location===loc && reconT(x.ts) > reconT(d.at)).map(x=>x.bundle || x.saleId)).size;
   return `<div class="hint rc-saved">Saved ${esc(fmtWhen(d.at))}. Nothing has been submitted yet. <button type="button" class="btn btn-ghost btn-xs" data-rcover="${esc(loc)}">Start over</button></div>
     ${n ? `<div class="warn">${n} sale${n===1 ? ' was' : 's were'} made here since you saved. Check your counts again.</div>` : ''}`;
 }
@@ -26327,6 +26351,8 @@ function buildReport(part, opts){
     const eq = (e, v) => (e ? ' (≈ ' : ' (= ') + (v < 0 ? '−' : '') + '$' + usd2(Math.abs(v)) + ')';
     const totUsd = ourSales.reduce((t,x)=>t+saleUsd(x), 0), eTot = ourSales.some(x=>!usdExact(x));
     if(curs(ourGrand).length) line('Total Collections', text(ourGrand) + eq(eTot, totUsd));
+    { const pg = combo ? {} : collectedAll(poPaysHere());   // b647: as on the totals card
+      if(curs(pg).length) line('Total Collections (Pre-Order)', text(pg)); }
 
     /* At season level, the same picture region by region as the dashboard:
        each region's own takings less its own costs, consignment apart. */
@@ -27324,7 +27350,7 @@ function cashAcctName(id){
 function cashCollected(acct,cur){
   if(acct==='BANK') return 0;
   let t=0;
-  (STATE.sales||[]).forEach(s=>{
+  moneySales().forEach(s=>{
     if(!s || typeof s!=='object') return;   // guard: a null/blank sale must not crash the whole panel
     if(s.location!==acct) return;
     if(pendingFlag(s)) return;              // nothing in hand yet
@@ -27719,7 +27745,7 @@ function ctLots(S){
     for(const k of keys){ if(n < 0.005) break; const x = Math.min(n, m.get(k)); put(a, c, k, -x); out.push([k, x]); n = ctR2(n - x); }
     if(n >= 0.005){ put(a, c, a, -n); out.push([a, n]); }
     return out; };
-  (STATE.sales||[]).forEach(s=>{ if(s && isPl[s.location] && !pendingFlag(s)) legs(s).forEach(l=>{ if(l.type==='Cash' && l.amt) put(s.location, l.cur, s.location, l.amt); }); });
+  moneySales().forEach(s=>{ if(s && isPl[s.location] && !pendingFlag(s)) legs(s).forEach(l=>{ if(l.type==='Cash' && l.amt) put(s.location, l.cur, s.location, l.amt); }); });
   const moved = {};   // what has left each place, less what came back
   (STATE.cash||[]).filter(c=>c && c.purpose!=='FLOAT' && c.purpose!=='FLOAT_BACK' && (S.all || mine[c.fromAcct] || mine[c.toAcct]))
     .slice().sort((a, b)=>reconT(a.ts) - reconT(b.ts)).forEach(c=>{
@@ -27769,7 +27795,7 @@ function ctHolders(loc, bal, done){
         all.forEach((x, i)=>{ const n = i===all.length-1 ? rest : ctR2(v * x.a / T); to(x.h, c, n); rest = ctR2(rest - n); left = ctR2(left - n); }); });
     } else if(left > 0){
       const W = {}, t = done[c].ts, rkp = rkParts(loc);
-      (STATE.sales||[]).forEach(s=>{ if(!s || s.location!==loc || pendingFlag(s) || !later(s, t)) return;
+      moneySales().forEach(s=>{ if(!s || s.location!==loc || pendingFlag(s) || !later(s, t)) return;
         legs(s).forEach(l=>{ if(l.type==='Cash' && l.cur===c && l.amt){ const k = sellerKey(s); (W[k] = W[k] || {name:s.soldBy, mine:isMine(s), a:0, hs:[]}).a += l.amt - rkp(s, c, l.amt); } }); });
       hands.filter(h=>reconT(h.ts) > t).forEach(h=>{ const w = W[handKey(h)], a = Math.min(w ? w.a : 0, Number((h.amounts||{})[c])||0); if(a > 0){ w.a -= a; w.hs.push([h, a]); } });
       Object.keys(W).forEach(k=>{ const w = W[k]; [[null, w.a]].concat(w.hs).forEach(([h, a])=>{ const n = ctR2(Math.min(a, left)); if(n < 0.005) return;
@@ -28005,7 +28031,7 @@ function ctChangeHTML(S){
 }
 function ctCollHTML(S){
   const con = {}, by = {}, tot = {}, at = new Set(S.places.map(p=>p.loc));
-  (STATE.sales||[]).forEach(x=>{ if(!x || !at.has(x.location) || pendingFlag(x)) return;
+  moneySales().forEach(x=>{ if(!x || !at.has(x.location) || pendingFlag(x)) return;
     legs(x).forEach(l=>{ if(l.type!=='Cash' || !l.amt) return; const c = x.con || (!CT.D && isPartnerSale(x));
       ctAdd(by[x.location] = by[x.location] || {}, l.cur, l.amt); ctAdd(c ? con : tot, l.cur, l.amt); }); });
   const row = (n, m, cls) => `<div class="cash-coll-row${cls||''}"><span>${esc(n)}</span><span>${esc(moneyLine(m)) || '—'}</span></div>`;
@@ -28939,10 +28965,10 @@ function deliverApply(st, members, bundle, from, payType){
     if(from && (holderById(from) || regionsList().some(r=>r.whLoc===from || r.regionId===regionOfLoc(from)))) invAdd(st, from, mm.bookId, -1);
   });
   if(payType) (st.sales||[]).filter(v=>bundle ? v.bundle===bundle : v.saleId===members[0].saleId).filter(pendingFlag)
-    .forEach(v=>{ applyPayType(v, payType); v.pending=false; v.paid=true; });
+    .forEach(v=>{ applyPayType(v, payType); v.pending=false; v.paid=true; poPayMark(v); });
 }
 const deliverSend = (id, bundle, from, payType) => Object.assign(bundle ? {action:'markDeliveredBundle', bundle} : {action:'markDelivered', saleId:id},
-  {fromStock:!!from, fromLoc:from}, payType ? {payType} : {});
+  {fromStock:!!from, fromLoc:from}, payType ? Object.assign({payType}, poPaySend(bundle ? bundle + '_1' : id)) : {});
 function deliverStart(id, bundle){
   const all = (STATE.sales||[]).filter(s=>bundle ? s.bundle===bundle : s.saleId===id);
   const members = all.filter(s=>s.type==='PREORDER' && !s.delivered);
@@ -42375,8 +42401,9 @@ document.addEventListener('click',e=>{
     }
     if(bundle){
       const members=(STATE.sales||[]).filter(x=>x.bundle===bundle);
-      commit(Object.assign({action:'markPaidBundle',bundle,payType}, setType ? {setType} : {}),
+      commit(Object.assign({action:'markPaidBundle',bundle,payType}, setType ? {setType} : poPaySend(bundle + '_1')),
         st=>{ st.sales.filter(x=>x.bundle===bundle).forEach(m=>{
+                if(pendingFlag(m) && payType) poPayMark(m);   // b647
                 applyPayType(m, payType);
                 const bal=dueAmt(m), bc=dueCur(m);
                 if(setType && !m.pending && bal>0) settleLeg(m, setType, bal, bc);
@@ -42392,9 +42419,10 @@ document.addEventListener('click',e=>{
     }
     const s0=(STATE.sales||[]).find(x=>x.saleId===id);
     const bal = s0 ? dueAmt(s0) : 0, balCur = s0 ? dueCur(s0) : 'USD';
-    commit(Object.assign({action:'markPaid',saleId:id,payType}, setType ? {setType} : {}),
+    commit(Object.assign({action:'markPaid',saleId:id,payType}, setType ? {setType} : poPaySend(id)),
       st=>{
         const s=findSale(st,id); if(!s) return;
+        if(pendingFlag(s) && payType) poPayMark(s);   // b647
         applyPayType(s, payType);
         // Fold the balance into the money already banked, the same way the
         // server does, so the totals do not jump when the write lands.

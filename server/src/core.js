@@ -36,6 +36,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   // b427: sellers change only their own sales, in practice first (Gita, 16 Dec).
   if (practice) app.setSellerOwnOn_(true);
   if (practice) app.setSaleShipOn_(true);   // b633: sales shipped to their buyer, practice first
+  if (practice) app.setPoPay_(true);   // b647: money for a spreadsheet pre-order counts where it was taken, practice first
   if (practice) app.setReconSince_(true);   // b599: sales after a reconcile, practice first
   app.setRcFlag_(true);   // b629: a Reconcile flag goes onto the To Do of the person in charge; live since b632 (Gita, 27 Dec)
   const CASH_PEOPLE_ON = true; app.setCashPeople_(CASH_PEOPLE_ON);   // b619: the Cash Tracker by person; live since b626 (Gita, 27 Dec)
