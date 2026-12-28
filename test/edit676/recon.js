@@ -24,4 +24,10 @@ module.exports = async X => { const { O, B, C, T, ck, ev, wait, tap, fill, val, 
     else { const mv = st.stockMoves.filter(m => m.fromLoc === ev0); ck(T + n + ': the same transfer, with the new numbers', mv.length === 2 && mv.every(m => /^Mrc/.test(m.id)) && mv.find(m => m.bookId === B).qty === 11 && mv.find(m => m.bookId === C).qty === 4, mv); }
     const L = await log(); ck(T + n + ': the Activity Log says what changed', L.some(e => /^Edited the reconciliation of .*9 → 11/.test(e.text)), L.slice(0, 4).map(e => e.text));
   }
+  // A warehouse, whose books stay (practice).
+  if (process.env.LIVE) return;
+  await O({ action: 'closeCount', location: 'wh_d', dest: 'wh_d', counts: { [B]: (await state()).inventory.find(x => x.location === 'wh_d' && x.bookId === B).qty - 1 }, note: 'shelf by shelf', minus: true, keep: true }); await start(); const n = 'Edit Reconciliation (warehouse)', a = rows();
+  const open = async () => { await ev(async () => { closeModal(); goTo('region', 'rg_d'); await reconEditGo('wh_d'); }); await wait(900); }; await open(); await fits(n);
+  ck(T + n + ': its note is filled in', await ev(() => [...document.querySelectorAll('#modal input, #modal textarea')].some(i => i.value === 'shelf by shelf'))); await on(n + ' untouched'); const d = diff(a, rows()); ck(T + n + ', submitted untouched: nothing changed', !d.length, d);
+  await open(); const v = Number(await val(inp(B))); await fill(inp(B), String(v - 1)); await on(n); const d2 = diff(a, rows()); ck(T + n + ': only the count and its difference changed', d2.length === 2 && d2.every(k => /^changed _recon/.test(k)), d2);
 };
