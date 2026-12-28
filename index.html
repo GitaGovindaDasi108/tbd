@@ -3837,7 +3837,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b661</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b666</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -4223,8 +4223,8 @@ const FIN_ON = true;
    Someone, App Developers only. The tab works as that person and everything is saved as theirs; the server also keeps
    who really entered it, shown to App Developers only (she said yes to that, 28 Dec). It rides on View as (act:1), but
    is sent as "as", which the server checks and records (core.js actAs), so it can work in the live app too.
-   Practice first: ACT_AS_ON = true here and in core.js for live. ACT_MENU_ON: not offered in 🎓 Training. */
-const ACT_AS_ON = PRACTICE, ACT_MENU_ON = ACT_AS_ON && !TRAINEE;
+   Live since b662 (Gita, 28 Dec, 4:01 PM IST: "Make act as live"), here and in core.js. ACT_MENU_ON: not offered in 🎓 Training. */
+const ACT_AS_ON = true, ACT_MENU_ON = ACT_AS_ON && !TRAINEE;
 const VIEW_AS = {
   get(){ if(!PRACTICE && !ACT_AS_ON) return null; try{ const v = JSON.parse(sessionStorage.getItem('tbs_viewas')||'null'); return v && (v.act ? ACT_AS_ON : PRACTICE) ? v : null; }catch(e){ return null; } },
   set(v){ try{ v ? sessionStorage.setItem('tbs_viewas', JSON.stringify(v)) : sessionStorage.removeItem('tbs_viewas'); }catch(e){}
@@ -4640,10 +4640,13 @@ function fromLocalInput(str){
    digits beyond the decimals don't need to show."): the two places that still wrote ₹ amounts with .00 (Cash Tracker
    amounts and receipts) leave it off whole rupees. Other currencies keep their .00. Practice first. */
 const INR_TRIM_ON = true;   // live (Gita, 28 Dec 2026, 1:23 PM IST: "Push rupees live")
+/* b664 (Gita, live Build Note 28 Dec 2026: "No currency should have decimals unless there are decimals required."): every currency
+   now leaves .00 off a whole amount, as rupees do since b648; real cents still show, $6,283.99. Live. */
+const ALL_TRIM_ON = true;
 const fmt = n => { const v = Math.round((Number(n)||0)*100)/100;
   return v.toLocaleString('en-US', Number.isInteger(v) ? {maximumFractionDigits:0} : {minimumFractionDigits:2, maximumFractionDigits:2}); };
 // Money always shows its cents, .00 included (b299, Gita).
-const usd2 = n => (Math.round((Number(n)||0)*100)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const usd2 = n => ALL_TRIM_ON ? usdT(n) : (Math.round((Number(n)||0)*100)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 /* The totals cards: no .00, but real cents stay, $11,099 and $6,283.99 (b301, Gita). */
 const usdT = n => { const v = Math.round((Number(n)||0)*100)/100;
   return v.toLocaleString('en-US', Number.isInteger(v) ? {maximumFractionDigits:0} : {minimumFractionDigits:2, maximumFractionDigits:2}); };
@@ -5010,6 +5013,13 @@ function payLabel(s){const L=legs(s);if(!L.length)return '—';
 function amountLabel(s){
   const L=legs(s); if(!L.length) return '—';
   const ty = t => `<span class="pt-type">${esc(t)}</span>`;
+  // b666: a sale with the buyer's shipping reads "Cash 2,500 ₹ + 300 ₹ shipping".
+  if(SHIP_ONE_ON && s._bundle && s._ship > 0 && s._members){ const bk = {}, sh = {};
+    s._members.forEach(m=>legs(m).forEach(l=>{ if(shipFee(m)){ if(l.amt) sh[l.cur] = (sh[l.cur]||0) + Number(l.amt); return; }
+      if(l.amt || l.type==='Gift'){ const k = l.type+'|'+(l.type==='Gift' ? '' : l.cur); bk[k] = (bk[k]||0) + (Number(l.amt)||0); } }));
+    const B = Object.keys(bk).map(k=>{ const [type, cur] = k.split('|'); return {type, cur, amt:Math.round(bk[k]*100)/100}; });
+    return B.map(l=> (l.type==='Gift'||!l.amt) ? ty(l.type) : `${ty(l.type)} <span class="pt-amt">${fmt(l.amt, l.cur)} ${CUR_SYM[l.cur]||l.cur}</span>`).join(' + ')
+      + Object.keys(sh).map(c=>` + <span class="pt-amt">${fmt(sh[c], c)} ${CUR_SYM[c]||c}</span> shipping`).join(''); }
   return L.map(l=> (l.type==='Gift'||!l.amt) ? ty(l.type)
                  : `${ty(l.type)} <span class="pt-amt">${fmt(l.amt, l.cur)} ${CUR_SYM[l.cur]||l.cur}</span>`).join(' + ');
 }
@@ -13501,6 +13511,9 @@ function logItemHTML(x, opts){
     if(x.phone) det.push(['Phone', waLink(x.phone)]);
   }
   if(!isDon && !partial && !x._sheet) det.push(['Paid with', esc(payLabel(x))]);
+  // b666: the buyer's shipping as its own line in the details.
+  if(SHIP_ONE_ON && x._bundle && x._ship > 0){ const sh = {}; (x._members||[]).filter(shipFee).forEach(m=>legs(m).forEach(l=>{ if(l.amt) sh[l.cur] = (sh[l.cur]||0) + Number(l.amt); }));
+    det.push(['Shipping paid by buyer', esc(Object.keys(sh).map(c=>fmt(sh[c], c) + ' ' + (CUR_SYM[c]||c)).join(' + '))]); }
   /* Money that arrives already converted — a transfer, a card settlement — lands
      as dollars, minus fees. Entering what actually arrived keeps the tour's
      dollar figure honest while the sale itself still counts in the currency it
@@ -14288,6 +14301,7 @@ function renderLogFilter(){
    sale shipped to them. Split off like a donation (a DONATION row, so the money is counted in its payment type), named _s
    instead of _d: counted in Collections, but never as book sales or a donation. */
 function shipFee(x){ return !!x && x.type==='DONATION' && /_s$/.test(String(x.saleId||'')); }
+const SHIP_ONE_ON = PRACTICE_NEW;   // b666: an edited sale's extra joins its transaction (see the Edit sale save)
 function realDon(x){ return !!x && x.type==='DONATION' && !shipFee(x); }
 function bundleTitle(x){
   const books = x._members ? x._members.filter(m=>m.type!=='DONATION') : [];
@@ -17003,10 +17017,12 @@ function saleModal(opts){
         if(xdE >= paidTot){ $('#modalErr').textContent='The '+xdW+' must be less than what was paid.'; return; }
         const sp = extraDonSplit(L, xdE); L = sp.books;
         const did = edit.saleId + '_x' + Date.now().toString(36) + (xdS ? '_s' : '_d');
-        commit({action:'donate',saleId:did,location:newLoc,legs:sp.don,pending:false,name,phone,ts:tsVal||edit.ts,
+        const bun = SHIP_ONE_ON ? (edit.bundle || edit.saleId) : '';   // b666: one transaction, "2500 + 300 shipping"
+        commit({action:'donate',saleId:did,location:newLoc,legs:sp.don,pending:false,name,phone,ts:tsVal||edit.ts,...(bun ? {joinSale:edit.saleId} : {}),
                 comments:'Extra paid on an edited sale of ' + book.name + ', ' + (xdS ? 'paid by the buyer for shipping' : 'counted as a donation')},
-          st=>{ st.sales.push(Object.assign({saleId:did,ts:tsVal||edit.ts,location:newLoc,type:'DONATION',bookId:'',qty:0,pending:false,paid:true,dueamt:0,duecur:'',name,phone,
-                comments:'Extra paid on an edited sale of ' + book.name + ', ' + (xdS ? 'paid by the buyer for shipping' : 'counted as a donation')}, legFields(sp.don))); }, null);
+          st=>{ st.sales.push(Object.assign({saleId:did,ts:tsVal||edit.ts,location:newLoc,type:'DONATION',bookId:'',qty:0,pending:false,paid:true,dueamt:0,duecur:'',name,phone,bundle:bun,
+                comments:'Extra paid on an edited sale of ' + book.name + ', ' + (xdS ? 'paid by the buyer for shipping' : 'counted as a donation')}, legFields(sp.don)));
+                if(bun){ const s0 = findSale(st, edit.saleId); if(s0 && !s0.bundle) s0.bundle = bun; } }, null);
       }
       commit({action:'editSale',saleId:edit.saleId,type:edit.type,
               location:newLoc,bookId:edit.bookId,
@@ -18319,12 +18335,24 @@ function reconMethods(loc, extra){
 function reconGapNow(r){
   if(r.kind==='book'){
     if(r.counted > r.expected) return r.counted - r.expected;
-    // Counted and kept at the warehouse (b375): short by what the records hold over the count.
-    if(r.dest===r.location) return Math.min(0, r.counted - invQty(r.location, r.bookId));
+    // Counted and kept there (b375): short by what the records hold over what is left of the count.
+    if(r.dest===r.location) return Math.min(0, reconStillHere(r) - invQty(r.location, r.bookId));
     return -invQty(r.location, r.bookId);
   }
   const e = reconExpected(r.location)[r.ptype+'|'+r.cur] || 0;
   return Math.round((r.counted - e)*100)/100;
+}
+/* b665 (Gita, 28 Dec 2026, 4:01 PM IST, "Fix both, live and practice"): how many of the counted copies are still there. Books
+   transferred away after the count are not the missing one being found, so it stays listed. A sale logged after the count may
+   be the missing one, so it still settles it, unless with it every counted copy has left. The same rule is in Code.gs (reconStillHere_). */
+function reconStillHere(r){
+  const t = reconT(r.ts), after = x => reconT(x.ts) >= t; let moved = 0;
+  (STATE.stockMoves||[]).forEach(m=>{ if(!m || m.bookId!==r.bookId || !m.fromLoc || !after(m)) return;
+    if(m.fromLoc===r.location) moved += Number(m.qty)||0; else if(m.toLoc===r.location) moved -= Number(m.qty)||0; });
+  const sold = invOnly() ? Number(r.soldAfter)||0   // the inventory team is sent no sales
+    : (STATE.sales||[]).filter(s=>s && s.bookId===r.bookId && restoreLocOf(s)===r.location && after(s)).length;
+  const here = r.counted - moved;
+  return moved > 0 && here <= sold ? 0 : Math.max(0, here);
 }
 const reconT = ts => { const n = new Date(ts).getTime(); return isNaN(n) ? 0 : n; };
 /* The money the records held at each method's latest count here, by method (for the Cash Tracker): a sale made after a
@@ -18731,7 +18759,9 @@ function reconSaveAll(loc, counts, keep){
       return [{id:reconNewId(), ptype:t, cur:c, expected:Number(exp[k])||0, counted:Number(pay[k]), files}]; }));
     commit({action:'reconPay', location:loc, items}, st=>{
       if(st.rcDrafts) st.rcDrafts = st.rcDrafts.filter(x=>x.location!==loc);   // b627
-      st.recon = (st.recon||[]).filter(r=>!(r.location===loc && r.kind==='pay' && r.status!=='done'));
+      // b665: only the methods counted now are replaced; a difference in another stays (GPay counted apart from the cash).
+      const again = new Set(items.map(i=>i.ptype+'|'+i.cur));
+      st.recon = (st.recon||[]).filter(r=>!(r.location===loc && r.kind==='pay' && r.status!=='done' && again.has(r.ptype+'|'+r.cur)));
       items.forEach(it=>{ const same = Math.abs(it.counted-it.expected)<0.005;
         st.recon.push({id:it.id, ts:when, location:loc, kind:'pay', ptype:it.ptype, cur:it.cur, expected:it.expected, counted:it.counted,
           status: same?'done':'open', answer: same?'Matched':'', by, files: it.files}); });
@@ -27406,7 +27436,7 @@ function cashTrim(n,cur){
 function cashFmt(n,cur){
   cur = String(cur||'').toUpperCase();
   const v = Math.round((Number(n)||0)*100)/100;
-  const num = INR_TRIM_ON && cur==='INR' && Number.isInteger(v) ? String(v) : v.toFixed(2);   // .00 shown too (b299, Gita); not on whole rupees (b648)
+  const num = (ALL_TRIM_ON || (INR_TRIM_ON && cur==='INR')) && Number.isInteger(v) ? String(v) : v.toFixed(2);   // .00 shown too (b299, Gita); not on whole rupees (b648), nor on any whole amount (b664)
   const sym = CUR_SYM[cur] || cur;             // unknown currency: show its code
   return CUR_PRE[cur] ? sym+num : num+' '+sym;
 }
@@ -27686,6 +27716,11 @@ function changeModal(){
    A region's coordinator account (BANK_…) is what that person holds from its warehouse. See cashPass in Code.gs. */
 const CT_ON = true;   // b626: live (Gita, 27 Dec 2026, 9:41 AM IST: "all live")
 const CT_RASIKA = 'Rasika Siromani';
+/* b664 (Gita, practice Build Note 28 Dec 2026: "In the cash tracker, when we get to the people column: Any cash I transfer to Rasika
+   should be in the "My Cash Column". Cash already with Rasika should show up in the other column"): Rasika's row splits in two:
+   what I handed her (a transfer I made) under My cash, everything else she holds (cash already with her, others' transfers)
+   under Cash with others. Practice first. */
+const RAS_COL_ON = PRACTICE_NEW;
 const CTP_ON = true;   // b628/b629: Transfer to a person in the Cash Tracker (live, Gita's live Build Note 27 Dec 3:28 PM IST)
 const CT = {D:null, open:new Set(), busy:false};
 const ctMail = () => String((ME && ME.email) || '').toLowerCase();
@@ -27759,7 +27794,8 @@ function ctLots(S){
       if(c.kind!=='MOVE'){ if(c.toAcct) put(c.toAcct, c.cur, c.toAcct, n); return; }
       if(!rkIs(c)) (moved[c.fromAcct] = moved[c.fromAcct] || {})[c.cur] = ctR2((moved[c.fromAcct][c.cur]||0) + n);
       (moved[c.toAcct] = moved[c.toAcct] || {})[c.cur] = ctR2((moved[c.toAcct][c.cur]||0) - n);
-      take(c.fromAcct, c.cur, n, c.toAcct).forEach(([o, x])=>put(c.toAcct, c.cur, o, x)); });
+      const tag = RAS_COL_ON && c.toAcct==='BANK' && !rkIs(c) && ctMyName(c.by) ? 'm|' : '';   // b664: handed to Rasika by me
+      take(c.fromAcct, c.cur, n, c.toAcct).forEach(([o, x])=>put(c.toAcct, c.cur, tag + String(o).replace(/^m\|/, ''), x)); });   // (cash coming back from Rasika loses the mark)
   // Lent out as change: gone from the lender until it is given back.
   (STATE.change||[]).forEach(c=>{ if(c && !c.returnedAt && c.source && c.source!=='OTHER' && (S.all || mine[c.loc] || mine[c.source])) put(c.source, c.cur, '~change', -(Number(c.amt)||0)); });
   return {L, moved};
@@ -27870,7 +27906,12 @@ function ctBuild(){
   if(!people.length) person(null);
   const real = people.filter(p=>p.src.length || !p.none || people.length===1).sort((a, b)=>(b.mine?1:0) - (a.mine?1:0) || a.name.localeCompare(b.name));
   const ra = {key:'~rasika', name:CT_RASIKA, rasika:true, mine:!!(ME && /^rasika\b/i.test(ME.name||'')), src:[]};
-  Object.keys(L.BANK||{}).forEach(c=>L.BANK[c].forEach((v, k)=>ra.src.push({acct:'BANK', from:k, cur:c, amt:v})));
+  Object.keys(L.BANK||{}).forEach(c=>L.BANK[c].forEach((v, k)=>ra.src.push({acct:'BANK', from:String(k).replace(/^m\|/, ''), mt:String(k).indexOf('m|')===0, cur:c, amt:v})));
+  const grp = src => { const g = {};
+    src.forEach(x=>{ const l = label(x.from) + (x.wait ? ' → ' + x.wait : ''), k = (name[x.from] ? x.from : l) + (x.wait ? '>' + x.wait : '');
+      (g[k] = g[k] || {name:l, sub:x.wait ? 'waiting to be confirmed' : (name[x.from]||{}).sub||'', m:{}}); ctAdd(g[k].m, x.cur, x.amt); });
+    return Object.values(g).filter(x=>ctHas(x.m)); };
+  if(RAS_COL_ON){ ra.totM = ctSum(ra.src.filter(x=>x.mt)); ra.totO = ctSum(ra.src.filter(x=>!x.mt)); ra.listM = grp(ra.src.filter(x=>x.mt)); ra.listO = grp(ra.src.filter(x=>!x.mt)); }
   real.concat(ra).forEach(p=>{ p.total = ctSum(p.src); const g = {};
     p.src.forEach(x=>{ const l = label(x.from) + (x.wait ? ' → ' + x.wait : ''), k = (name[x.from] ? x.from : l) + (x.wait ? '>' + x.wait : '');
       (g[k] = g[k] || {name:l, sub:x.wait ? 'waiting to be confirmed' : (name[x.from]||{}).sub||'', m:{}}); ctAdd(g[k].m, x.cur, x.amt); });
@@ -27901,6 +27942,8 @@ function ctDraw(){
     p.may = left && p.kind!=='event' && ctWith(()=>ctMay(p.loc, p.reg));
     return `<tr><th>${esc(p.name)}${p.sub ? `<small>${esc(p.sub)}</small>` : ''}${go(k, p.may)}</th>${cell(p.mine)}${cell(p.others, k)}</tr>` + more(k, p.list.filter(h=>!h.mine)); }).join('');
   const ppl = B.people.map(p=>{ const k = 'p:' + p.key;
+    if(p.rasika && RAS_COL_ON) return `<tr><th>${esc(p.name)}</th>${cell(p.totM, ctHas(p.totM) ? k + ':m' : '')}${cell(p.totO, ctHas(p.totO) ? k : '')}</tr>`
+      + (ctHas(p.totM) ? more(k + ':m', p.listM) : '') + (ctHas(p.totO) ? more(k, p.listO) : '');   // b664
     return `<tr><th>${esc(p.name)}${p.none ? '<small>Choose them in Menu › Reconcile Settings</small>' : ''}${go(k, p.may.some(x=>x.amt > 0))}</th>${p.mine ? cell(p.total, k) + cell({}) : cell({}) + cell(p.total, k)}</tr>` + (ctHas(p.total) ? more(k, p.list) : ''); }).join('');
   openModal(`${mHead('Cash Tracker')}
     <div class="m-body">
@@ -42547,7 +42590,7 @@ document.addEventListener('click',async e=>{
     practiceBanner(); viewAsBanner(); try{ vaStarPanel(); }catch(e){} try{ if(!soloSetupCheck.done){ soloSetupCheck.done = 1; soloSetupCheck(); } }catch(e){}
     post({action:'practiceInfo'}).then(d=>{ PRACTICE_INFO = (d && d.result) || null; practiceBanner(); }).catch(()=>{});
   }
-  else if(actingAs()) viewAsBanner();   // b658: live, once it is on there
+  else if(actingAs()) viewAsBanner();   // b658, b662: live
   // Draw last session's data straight away so the page is usable on open.
   // After the touches renderAll leaves for a moment later (section switches, Arrange, wording).
   /* b589 (Gita, 25 Dec: nothing may flash on load): when signed in, the page also waits to know who you are, so the

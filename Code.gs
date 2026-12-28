@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b661';
+var SERVER_BUILD = 'b666';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -2048,7 +2048,7 @@ function stateJson_() {
   if (dbHas_('_mismatches')) st.mismatches = mismatchesAll_();
   var printed = Object.keys(printedBooks_());   // b569: titles whose every copy was entered with a printing cost
   if (printed.length) st.printed = printed;
-  if (dbHas_('_recon')) { st.recon = reconAll_(); if (st.recon.some(function (r) { return r.note; })) st.reconNotes = true; }
+  if (dbHas_('_recon')) { st.recon = reconAll_(); var still = reconStillHere_(st.recon); st.recon.forEach(function (r) { if (still[r.id] && still[r.id].sold) r.soldAfter = still[r.id].sold; }); if (st.recon.some(function (r) { return r.note; })) st.reconNotes = true; }
   // Events' own prices (b225), only once any is set.
   var evp = eventPricesForState_();
   if (evp) st.eventPrices = evp;
@@ -2829,6 +2829,26 @@ function reconSettle_(action) {
       answeredBy: done ? _cashBy : '', answeredAt: done ? new Date() : '' });
   });
 }
+/* b665: how many of the counted copies are still there, for each open short count kept where it was: {row id: {here, sold}}.
+   Books transferred away after the count are not the missing one being found. A sale logged after it may be, unless with it every
+   counted copy has left. The same rule is in index.html (reconStillHere). */
+function reconStillHere_(rows) {
+  var open = rows.filter(function (r) { return r.kind === 'book' && r.status !== 'done' && r.counted < r.expected && r.dest === r.location; }), out = {};
+  if (!open.length) return out;
+  var sales = objectsOf_('_sales'), moves = dbHas_('_stockmoves') ? objectsOf_('_stockmoves') : [];
+  open.forEach(function (r) {
+    var t = bcTime_(r.ts), moved = 0, sold = 0;
+    moves.forEach(function (m) {
+      if (String(m.bookId) !== r.bookId || !String(m.fromLoc || '') || !(bcTime_(m.ts) >= t)) return;
+      if (String(m.fromLoc) === r.location) moved += Number(m.qty) || 0;
+      else if (String(m.toLoc) === r.location) moved -= Number(m.qty) || 0;
+    });
+    sales.forEach(function (s) { if (String(s.bookId) === r.bookId && restoreLocOf_(s) === r.location && bcTime_(s.ts) >= t) sold++; });
+    var here = r.counted - moved;
+    out[r.id] = { here: moved > 0 && here <= sold ? 0 : Math.max(0, here), sold: sold };
+  });
+  return out;
+}
 function reconExtraMay_(who, loc) {
   if (!who || who.inventory) return false;
   var o = reconOwnerOf_(loc);
@@ -2874,10 +2894,10 @@ function doReconPay(p) {
   }).filter(function (it) { return it.ptype && it.cur; });
   if (!items.length) throw new Error('Enter at least one amount.');
   reconEnsure_();
-  // b599: p.part = only these methods are counted again; the other open ones stay as they are.
-  var mine = {}, now = new Date(); if (p.part) items.forEach(function (it) { mine[it.ptype + '|' + it.cur] = 1; });
+  // b665: only the methods counted now are replaced; an open difference in another stays (GPay counted apart from the cash).
+  var mine = {}, now = new Date(); items.forEach(function (it) { mine[it.ptype + '|' + it.cur] = 1; });
   objectsOf_('_recon').forEach(function (r) {
-    if (String(r.location) === loc && String(r.kind) === 'pay' && String(r.status) !== 'done' && (!p.part || mine[r.ptype + '|' + r.cur])) dbDelete_('_recon', { id: String(r.id) });
+    if (String(r.location) === loc && String(r.kind) === 'pay' && String(r.status) !== 'done' && mine[r.ptype + '|' + r.cur]) dbDelete_('_recon', { id: String(r.id) });
   });
   dbInsert_('_recon', items.map(function (it) {
     var same = Math.abs(it.counted - it.expected) < 0.005;
@@ -6571,11 +6591,11 @@ function readState() {
       });
       /* Reconcile is informational (b367): only books still short at the event
          (their phantom stock) and a raised Flag keep a place open. */
-      var rInv = null;
-      reconAll_().forEach(function (r) {
+      var rInv = null, rAll = reconAll_(), rStill = reconStillHere_(rAll);
+      rAll.forEach(function (r) {
         var keep = (r.kind === 'note' && r.answer === 'flagged') ||
           (r.kind === 'book' && r.status !== 'done' && r.counted < r.expected &&
-           getQty_(rInv || (rInv = loadInvMap_()), r.location, r.bookId) > (r.dest === r.location ? (Number(r.counted) || 0) : 0));
+           getQty_(rInv || (rInv = loadInvMap_()), r.location, r.bookId) > (rStill[r.id] ? rStill[r.id].here : 0));
         if (!keep) return;
         var o = out[r.location] || (out[r.location] = { owed: 0, undelivered: 0 });
         o.recon = (o.recon || 0) + 1;
@@ -9216,7 +9236,19 @@ function doDonate(p) {
   if (p.saleId && (saleIdTaken_(String(p.saleId)) ||
       (!_rebuilding && isDeleted_(String(p.saleId))))) return;   // already recorded
   var loc = placeOf_(p.location);
+  /* b666 (Gita, practice Build Note 28 Dec 2026: "Rather than two sales boxes, it should show just one sales box, and show up like
+     mixed sale. 2500 + 300 shipping."): the extra taken off an edited sale (b645) joins that sale's transaction, as a new sale's
+     extra already does; a single sale becomes a transaction under its own id. One more row written, the sale's. */
+  var bun = '';
+  if (p.joinSale) {
+    var hit = saleRowById_(String(p.joinSale)), par = hit && hit.o;
+    if (par && String(par.type) !== 'DONATION') {
+      bun = String(par.bundle || '') || String(par.saleId);
+      if (!par.bundle) dbUpdate_('_sales', function (o) { return String(o.saleId) === String(par.saleId); }, { bundle: bun });
+    }
+  }
   var newId = appendSale_({
+    bundle: bun,
     saleId: p.saleId,               // the app's own name for it, if it gave one
     soldBy: p.by, soldById: _meEmail,
     changeamt: p.changeamt, changecur: p.changecur,
@@ -15637,6 +15669,8 @@ function buildNotesAll_() {
    notes it built. When that build reaches the practice server (on merge), those notes move to Built by themselves, once:
    one row each, and only a note still under To Build (one put back by hand stays put; a build is done only once). */
 var BUILT_BY_CLAUDE_ = {
+  b666: ['bnmy759gh5zuaf'],   // practice: an edited sale's shipping joins the sale, one box "2,500 + 300 shipping"
+  b664: ['bnmy74urzb2t31', 'bnmy74qxbkf85l'],   // live: no .00 on whole amounts in any currency; practice: Rasika's row in the Cash Tracker splits what I handed her from what is already with her
   b657: ['bnmy6zebbf3oux'],   // practice: on a phone the drop-down arrows are half again as big
   b646: ['bnmy5w90oihpia', 'bnmy5wx330vq1q'],   // live: payment types reconciled together are one line at the top, against today's records; practice: a shipped sale's row is tinted in its step's colour
   b642: ['bnmy5q6ahsghai', 'bnmy5pvtgb2avv', 'bnmy5pu3hsj9dr', 'bnmy5proh5732x', 'bnmy5p9ohh5s17', 'bnmy5qh1zjbfap'],   // live: the whole Movement log for leads and Finance, notifications open where they are dealt with, the bell counts what is new; practice: search finds closed events, Reconcile screenshots kept 2 months after the season closes, Ship to buyer (shipping paid by buyer, delivery confirmation person, name and phone above the address)
@@ -15687,6 +15721,7 @@ var BUILT_BY_CLAUDE_ = {
    though I deleted the text. You can ignore sentence fragments like this in the future, and just delete those notes."):
    the fragments a build drops move to Deleted (she can still bring one back from there), once per build. */
 var DELETED_BY_CLAUDE_ = {
+  b664: ['bnmy74z4nt5abi'],   // live: "So then my other question" (a fragment)
   b646: ['bnmy5u5n4fptr1'],   // practice, "When someone clicks ship to the buyer, then Name nad phone number should": a leftover fragment (built in b642)
   b591: ['bnmy3cb3jekf5d'],   // practice, "Sometimes when I save thing": a leftover fragment
   b587: ['bnmy37kojgqayu'],   // live #9, a half sentence that live #10 says in full
