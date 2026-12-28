@@ -15159,7 +15159,7 @@ function hasMyCash(){
    receiving cash. It's too hidden and doesn't remind the person." "I think put it as it's own box in the totals box line."):
    whoever may confirm cash handed over here has its own box in the totals line while any is waiting, each with Received and
    Not received. It goes away once nothing is waiting. Practice first. */
-const RECV_BOX_ON = PRACTICE_NEW;
+const RECV_BOX_ON = true;   // live since b667 (with RECV_BAR_ON: the bar, not the old tile)
 const MINE_WIDE_ON = PRACTICE_NEW;   // b654: My cash grows wider for its lines (see layoutTotals)
 function recvTileHTML(){
   if(!RECV_BOX_ON || RECV_BAR_ON || !STATE || !ME) return '';
@@ -15174,7 +15174,7 @@ function recvTileHTML(){
 /* b655 (Gita, 28 Dec 2026, 1:51 PM IST, of the Cash to confirm box: "This doesn't work here. Put it where the reconciliation bar
    is. Have it tell the user that there are X cash transactions to be accepted. Drop down with the information and accept
    buttons."): a bar of its own beside the Reconcile bar, closed until opened; it stays open while answering. Practice first. */
-const RECV_BAR_ON = PRACTICE_NEW;
+const RECV_BAR_ON = true;   // live since b667 (Gita, 28 Dec 2026, 4:35 PM IST: "Make the cash confirmation buttons at the top live.")
 let RECV_OPEN = false;
 function recvBar(){
   let bar = document.getElementById('recvBar');
