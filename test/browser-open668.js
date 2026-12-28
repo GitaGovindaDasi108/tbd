@@ -40,12 +40,12 @@ async function run(name, vp) {
   const site = http.createServer((req, res) => {
     const rel = decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/+/, '') || 'index.html', f = path.join(ROOT, rel);
     if (rel === 'config.js') { res.writeHead(200, { 'Content-Type': 'text/javascript' });
-      return res.end(`window.TBS_CONFIG = { APPS_SCRIPT_URL: 'http://localhost:${api.address().port}/', GOOGLE_CLIENT_ID: 'client-123', POLL_SECONDS: 3600, LIVE_URL: '' };`); }
+      return res.end(`window.TBS_CONFIG = { APPS_SCRIPT_URL: 'http://localhost:${api.address().port}/', GOOGLE_CLIENT_ID: 'client-123', POLL_SECONDS: 3600, LIVE_URL: '', PRACTICE_URL: 'http://localhost:${api.address().port}/' };`); }
     if (!f.startsWith(ROOT) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { res.writeHead(404); return res.end(); }
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-cache' }); res.end(fs.readFileSync(f));
   });
   await new Promise(r => site.listen(0, 'localhost', r));
-  const URL0 = 'http://localhost:' + site.address().port + '/';
+  const URL0 = 'http://localhost:' + site.address().port + '/' + (process.env.PRACTICE ? '?practice' : '');   // PRACTICE=1: the practice space
 
   const browser = await chromium.launch();
   const ctx = await browser.newContext(Object.assign({ serviceWorkers: 'allow' }, vp));
