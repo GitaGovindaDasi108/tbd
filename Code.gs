@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b661';
+var SERVER_BUILD = 'b663';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -2048,7 +2048,7 @@ function stateJson_() {
   if (dbHas_('_mismatches')) st.mismatches = mismatchesAll_();
   var printed = Object.keys(printedBooks_());   // b569: titles whose every copy was entered with a printing cost
   if (printed.length) st.printed = printed;
-  if (dbHas_('_recon')) { st.recon = reconAll_(); if (st.recon.some(function (r) { return r.note; })) st.reconNotes = true; }
+  if (dbHas_('_recon')) { st.recon = reconAll_(); var still = reconStillHere_(st.recon); st.recon.forEach(function (r) { if (still[r.id] && still[r.id].sold) r.soldAfter = still[r.id].sold; }); if (st.recon.some(function (r) { return r.note; })) st.reconNotes = true; }
   // Events' own prices (b225), only once any is set.
   var evp = eventPricesForState_();
   if (evp) st.eventPrices = evp;
@@ -2829,6 +2829,26 @@ function reconSettle_(action) {
       answeredBy: done ? _cashBy : '', answeredAt: done ? new Date() : '' });
   });
 }
+/* b663: how many of the counted copies are still there, for each open short count kept where it was: {row id: {here, sold}}.
+   Books transferred away after the count are not the missing one being found. A sale logged after it may be, unless with it every
+   counted copy has left. The same rule is in index.html (reconStillHere). */
+function reconStillHere_(rows) {
+  var open = rows.filter(function (r) { return r.kind === 'book' && r.status !== 'done' && r.counted < r.expected && r.dest === r.location; }), out = {};
+  if (!open.length) return out;
+  var sales = objectsOf_('_sales'), moves = dbHas_('_stockmoves') ? objectsOf_('_stockmoves') : [];
+  open.forEach(function (r) {
+    var t = bcTime_(r.ts), moved = 0, sold = 0;
+    moves.forEach(function (m) {
+      if (String(m.bookId) !== r.bookId || !String(m.fromLoc || '') || !(bcTime_(m.ts) >= t)) return;
+      if (String(m.fromLoc) === r.location) moved += Number(m.qty) || 0;
+      else if (String(m.toLoc) === r.location) moved -= Number(m.qty) || 0;
+    });
+    sales.forEach(function (s) { if (String(s.bookId) === r.bookId && restoreLocOf_(s) === r.location && bcTime_(s.ts) >= t) sold++; });
+    var here = r.counted - moved;
+    out[r.id] = { here: moved > 0 && here <= sold ? 0 : Math.max(0, here), sold: sold };
+  });
+  return out;
+}
 function reconExtraMay_(who, loc) {
   if (!who || who.inventory) return false;
   var o = reconOwnerOf_(loc);
@@ -2874,10 +2894,10 @@ function doReconPay(p) {
   }).filter(function (it) { return it.ptype && it.cur; });
   if (!items.length) throw new Error('Enter at least one amount.');
   reconEnsure_();
-  // b599: p.part = only these methods are counted again; the other open ones stay as they are.
-  var mine = {}, now = new Date(); if (p.part) items.forEach(function (it) { mine[it.ptype + '|' + it.cur] = 1; });
+  // b663: only the methods counted now are replaced; an open difference in another stays (GPay counted apart from the cash).
+  var mine = {}, now = new Date(); items.forEach(function (it) { mine[it.ptype + '|' + it.cur] = 1; });
   objectsOf_('_recon').forEach(function (r) {
-    if (String(r.location) === loc && String(r.kind) === 'pay' && String(r.status) !== 'done' && (!p.part || mine[r.ptype + '|' + r.cur])) dbDelete_('_recon', { id: String(r.id) });
+    if (String(r.location) === loc && String(r.kind) === 'pay' && String(r.status) !== 'done' && mine[r.ptype + '|' + r.cur]) dbDelete_('_recon', { id: String(r.id) });
   });
   dbInsert_('_recon', items.map(function (it) {
     var same = Math.abs(it.counted - it.expected) < 0.005;
@@ -6571,11 +6591,11 @@ function readState() {
       });
       /* Reconcile is informational (b367): only books still short at the event
          (their phantom stock) and a raised Flag keep a place open. */
-      var rInv = null;
-      reconAll_().forEach(function (r) {
+      var rInv = null, rAll = reconAll_(), rStill = reconStillHere_(rAll);
+      rAll.forEach(function (r) {
         var keep = (r.kind === 'note' && r.answer === 'flagged') ||
           (r.kind === 'book' && r.status !== 'done' && r.counted < r.expected &&
-           getQty_(rInv || (rInv = loadInvMap_()), r.location, r.bookId) > (r.dest === r.location ? (Number(r.counted) || 0) : 0));
+           getQty_(rInv || (rInv = loadInvMap_()), r.location, r.bookId) > (rStill[r.id] ? rStill[r.id].here : 0));
         if (!keep) return;
         var o = out[r.location] || (out[r.location] = { owed: 0, undelivered: 0 });
         o.recon = (o.recon || 0) + 1;
