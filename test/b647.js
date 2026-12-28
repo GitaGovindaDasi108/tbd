@@ -35,7 +35,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
     await O({ action: 'markDelivered', saleId: a.saleId, fromStock: true, fromLoc: 'ev_r', payType: 'Cash', payLoc: 'ev_r' }, 'sel');
     let x = await one('Ann'), P = await pays('sel');
     ck('delivered and paid in cash at Rohini: the sale is still Delhi\'s, sold by the sheet', x.location === 'wh_d' && x.soldBy === 'Pre-order sheet' && x.type === 'SALE' && x.paid, x);
-    if (!practice) { ck('nothing new is kept or sent', !x.payAt && !P.length && !(await pays()).length, [x, P]); continue; }
+    if (!practice) ck('kept and sent the same as practice (live since b653)', x.payAt && x.payAt.l === 'ev_r' && P.length === 1, [x, P]);
     ck('its payment is Rohini\'s, by the person who took it, dated now', x.payAt && x.payAt.l === 'ev_r' && x.payAt.b === 'Sita' && x.payAt.i === 'sel@example.com' && Math.abs(new Date(x.payAt.t) - Date.now()) < 6e4, x.payAt);
     let S = await state('sel');
     ck('the Seller is not sent the sale, only its money, with no title', !S.sales.some(s => s.saleId === a.saleId) && P.length === 1 && P[0].location === 'ev_r' && P[0].p1amt === 2500 && P[0].p1type === 'Cash' && P[0].bookId === '', P);

@@ -3824,7 +3824,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b652</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b653</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -14911,7 +14911,7 @@ function handoversHere(){
    paid for at the event, that does need to be considered for reconciliation"; "Any cash collected gets added to the sales person "My
    cash""): the sale stays its city's, and only its money is the event's, by whoever took it (x.payAt, Code.gs payPlace_). moneySales()
    is every sale where its money is; a seller is not sent the city's sale, so STATE.poPays carries that money. Practice first. */
-const PO_PAY_ON = PRACTICE_NEW;
+const PO_PAY_ON = true;   // live since b653 (Gita chose "Turn them on in live", 28 Dec 2026, 1:44 PM IST)
 const moneyAt = s => s && s.payAt && PO_PAY_ON && !pendingFlag(s) ? Object.assign({}, s, {location:s.payAt.l, soldBy:s.payAt.b, soldById:s.payAt.i, ts:s.payAt.t, bookId:'', poPay:true}) : s;
 function moneySales(){
   const all = STATE.sales || [], P = PO_PAY_ON ? STATE.poPays || [] : [];
@@ -19340,7 +19340,7 @@ function rcHoldEdited(r, ed){
    digital payments of a place has Save and Exit on every page of Reconcile. What was typed is kept for them (server
    rcDraft); Reconcile opens it again on the page it was left. Nothing moves or is submitted until Submit. */
 const RC_DRAFT_ON = true;   // live since b632 (Gita, 27 Dec)
-const RC_GREEN_ON = PRACTICE_NEW;   // b652: everything matches → the green banner alone, whatever was flagged or saved before
+const RC_GREEN_ON = true;   // live since b653 (Gita, 28 Dec 2026, 1:45 PM IST: "Turn the banner for reconciled live too");   // b652: everything matches → the green banner alone, whatever was flagged or saved before
 /* b629 (Gita, practice Build Note 27 Dec 3:01 PM IST: "Cash reconciliation flow should just be one page. Digital payments
    flow just one page as well. Put in and submit. Also the "Flag it" button needs to be connected to something. In the cash
    reconciliation, there should be a place where the collector's cash is also there ... a "confirm my cash" button"):
