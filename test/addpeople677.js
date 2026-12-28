@@ -1,4 +1,5 @@
 /* node test/addpeople677.js   (real server code)
+   Run as the live app and as practice (live since b679).
    b677 (Gita, 28 Dec 2026): "Please allow me to add people to the app without roles, also please allow me to batch add people
    to app"; "if I have phone numbers, please auto-fill that in their profiles"; the welcome page. Made-up people. */
 const path = require('path'), ROOT = path.join(__dirname, '..');
@@ -13,7 +14,9 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
     const session = (tok, email) => sql('INSERT INTO session (token, email, exp, made) VALUES (?, ?, ?, ?)', tok, email, Date.now() + 864e5, Date.now());
     session('own', 'owner@example.com');
     return { sql, session, srv, ask: async (s, p) => JSON.parse(await srv.request({ postData: { contents: JSON.stringify(Object.assign({ s }, p)) } })) }; };
-  const { sql, session, srv, ask } = boot(true), O = p => ask('own', p), t = [], ck = (n, ok, why) => t.push([n + (ok ? '' : ' ' + JSON.stringify(why)), !!ok]);
+  const t = [];
+  for (const practice of [false, true]) {
+  const { sql, session, srv, ask } = boot(practice), O = p => ask('own', p), ck = (n, ok, why) => t.push([(practice ? 'practice: ' : 'live: ') + n + (ok ? '' : ' ' + JSON.stringify(why)), !!ok]);
   console.log = quiet;
   const SA = (await O({ action: 'getState' })).state.activeSeason, U = a => O({ action: a, season: SA });
   await O({ action: 'createRegion', season: SA, regionId: 'rg_it', whLoc: 'wh_it', name: 'Italy', currencies: 'EUR,USD' });
@@ -34,7 +37,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   ck(`every other request (${acts.length} tried) is refused`, acts.length > 100 && !open.length, open);
   r = await ask('nila', { action: 'getState' }); ck('…with the welcome page, not a sign-in', !r.ok && r.noAccess && r.me.noRole && !r.state, r);
   const dir = (await O({ action: 'peopleDir' })).result;
-  ck('not offered for delegating (they cannot see it), nor in View as', !dir.some(x => x.email === 'nila@x.com') && !(await O({ action: 'viewAsList' })).result.people.some(x => x.email === 'nila@x.com'));
+  ck('not offered for delegating (they cannot see it), nor in Act as', !dir.some(x => x.email === 'nila@x.com') && !(await O({ action: 'actAsList' })).result.people.some(x => x.email === 'nila@x.com'));
   ck('no spreadsheet access', !JSON.stringify((srv.bridge({ action: 'reportState' }) || {})).includes('nila'));
 
   r = await U('undoLast'); ck('\u21b6 takes them out, phone and all', r.ok && !(await one('nila')) && !sql("SELECT * FROM pref WHERE email = 'nila@x.com'").length, r);
@@ -64,8 +67,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   writes = 0; await add(Array.from({ length: 20 }, (_, i) => ({ email: `w${i}@x.com`, name: 'W' + i, phone: '+91 95666000' + (10 + i) })));
   ck('20 people with phones: ' + writes + ' rows written', writes <= 80);
 
-  const live = boot(false); r = await live.ask('own', { action: 'peopleAddMany', people: [{ email: 'q@x.com' }] }); const r2 = await live.ask('own', { action: 'peopleAdd', email: 'q@x.com' });
-  ck('live is as before for now', !r.ok && !r2.ok && !(await live.ask('own', { action: 'peopleList' })).result.addFree, [r, r2]);
+  }
   t.forEach(([a, ok]) => console.log((ok ? 'PASS ' : 'FAIL ') + a)); const bad = t.filter(x => !x[1]).length;
   console.log(bad ? bad + ' failed' : 'all ' + t.length + ' passed'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error('STOPPED', e); process.exit(1); });

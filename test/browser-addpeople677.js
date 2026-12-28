@@ -1,8 +1,8 @@
-/* Optional, needs Playwright + Chromium: node test/browser-addpeople677.js   (SHOT=folder for pictures)
+/* Optional, needs Playwright + Chromium: node test/browser-addpeople677.js   (SHOT=folder for pictures; live, PRACTICE=1 for practice)
    b677 (Gita, 28 Dec 2026): App Access: add someone with no role, several at once with "Did you mean?", phone numbers into
    their Profiles, and the welcome page. iPhone, Android and desktop sizes, against the real server code. Made-up people. */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){ return require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'); } })();
-const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..'), SHOT = process.env.SHOT || '';
+const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..'), SHOT = process.env.SHOT || '', PRACTICE = !!process.env.PRACTICE;
 require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server', 'build.cjs')], { stdio: 'ignore' });
 const LIST = `Name, Email, Phone, Role, Place
 1. Radha Dasi, radha.dasi@gmail.com, +91 98765 43210, Seller, Rome
@@ -18,7 +18,7 @@ No Address Das, +44 7700 900123`;
   const browser = await chromium.launch(), t = [];
   const run = async z => {
     const db = new DatabaseSync(':memory:'), sql = (s, ...p) => { const st = db.prepare(s); return /^\s*select/i.test(s) ? st.all(...p) : (st.run(...p), []); };
-    const srv = makeServer({ exec: sql, timeZone: 'UTC', practice: true, fetchImpl: async () => { throw new Error('offline'); }, googleClientId: 'c', adminEmails: 'owner@example.com' });
+    const srv = makeServer({ exec: sql, timeZone: 'UTC', practice: PRACTICE, fetchImpl: async () => { throw new Error('offline'); }, googleClientId: 'c', adminEmails: 'owner@example.com' });
     for (const [s, e] of [['own', 'owner@example.com'], ['nila', 'nila@gmail.com']]) sql('INSERT INTO session (token, email, exp, made) VALUES (?, ?, ?, ?)', s, e, Date.now() + 864e5, Date.now());
     const ask = async p => JSON.parse(await srv.request({ postData: { contents: JSON.stringify(p) } })), O = p => ask(Object.assign({}, p, { s: 'own' }));
     const SA = (await O({ action: 'getState' })).state.activeSeason, ck = (s, ok, why) => t.push([z.tag + ': ' + s + (ok ? '' : ' ' + JSON.stringify(why)), !!ok]);
@@ -28,6 +28,7 @@ No Address Das, +44 7700 900123`;
     await O({ action: 'peopleSetDetails', email: 'owner@example.com', name: 'Gita Govinda', phone: '+91 9000000001' });
     await O({ action: 'peopleAdd', email: 'amy@example.com', name: 'Amy Smith', role: 'RL', placeId: 'rg_it' });
     const people = async () => (await O({ action: 'peopleList' })).result.people, who = async e => (await people()).find(p => p.email === e) || { grants: [] };
+    let CID = '';
     const page = await browser.newPage({ viewport: { width: z.w, height: z.h }, deviceScaleFactor: 2, hasTouch: z.w < 700, isMobile: z.w < 700 }), errors = [];
     page.setDefaultTimeout(5000); page.on('pageerror', e => errors.push(e.message)); page.on('dialog', d => { errors.push('dialog ' + d.message()); d.accept(); });
     await page.route('**/*', async route => { const url = route.request().url();
@@ -35,8 +36,8 @@ No Address Das, +44 7700 900123`;
         return fs.existsSync(f) && fs.statSync(f).isFile() ? route.fulfill({ status: 200, body: fs.readFileSync(f), contentType: f.endsWith('.html') ? 'text/html' : f.endsWith('.js') ? 'text/javascript' : undefined }) : route.fulfill({ status: 404, body: '' }); }
       if (route.request().method() === 'POST') { let q = {}; try { q = JSON.parse(route.request().postData() || '{}'); } catch (e) {} return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(await ask(q)) }); }
       return route.fulfill({ status: 204, body: '' }); });
-    await page.route('**/config.js', r => r.fulfill({ status: 200, contentType: 'text/javascript', body: "window.TBS_CONFIG = { APPS_SCRIPT_URL: 'http://api.test/', PRACTICE_URL: 'http://api.test/', GOOGLE_CLIENT_ID: '', PRABHUPADA_IMG: 'Srila_Prabhupada.jpeg', GURUDEVA_IMG: 'Gurudeva.jpeg', AUTO_REFRESH_SECONDS: 600, CLASSIC_ADMIN: true };" }));
-    await page.goto('http://app.test/index.html?practice'); await page.waitForTimeout(1200);
+    await page.route('**/config.js', r => r.fulfill({ status: 200, contentType: 'text/javascript', body: "window.TBS_CONFIG = { APPS_SCRIPT_URL: 'http://api.test/', PRACTICE_URL: 'http://api.test/', GOOGLE_CLIENT_ID: '" + CID + "', PRABHUPADA_IMG: 'Srila_Prabhupada.jpeg', GURUDEVA_IMG: 'Gurudeva.jpeg', AUTO_REFRESH_SECONDS: 600, CLASSIC_ADMIN: true };" }));
+    await page.goto('http://app.test/index.html' + (PRACTICE ? '?practice' : '')); await page.waitForTimeout(1200);
     await page.evaluate(async () => { CONFIG.GOOGLE_CLIENT_ID = 'c'; SESSION.set('own'); ME = (await post({ action: 'me' })).result; STATE = (await post({ action: 'getState' })).state;
       STATE.shipments = (STATE.shipments || []).concat([{ id: 'sx', receiver: 'Bina Dasi', receiverPhone: '+91 9811122233', carriers: [], items: [] }]);
       const was = contactsAll; contactsAll = () => was().concat([{ name: 'Bina Dasi', phone: '+91 9811122233', mail: '' }, { name: 'Vrinda Devi', phone: '+39 3331112223', mail: '' }]); await peopleModal(); });
@@ -98,6 +99,12 @@ No Address Das, +44 7700 900123`;
     await page.evaluate(() => { SESSION.set('nila'); localStorage.setItem('x', '1'); }); await page.evaluate(async () => { closeModal(); try { await post({ action: 'getState' }); } catch (e) {} }); await page.waitForTimeout(300);
     const w = await page.evaluate(() => (document.querySelector('#noAccess') || {}).innerText || ''); s = await spill(); await shot('welcome');
     ck('the welcome page, in her words', /Haribol!\s+Thank you for service\. You are registered to use the app, but have not yet been assigned a role\.\s+If you know your role, please get in touch with Gita Govinda on WhatsApp: \+91 9000000001\.\s+They would be happy to add your role\./.test(w) && !s.length && await seen('#naOut') && await page.getAttribute('#noAccess a', 'href') === 'https://wa.me/919000000001', [w, s]);
+    // The app really opened by someone with no role: only the welcome page, then the app once they have one.
+    CID = 'c'; await page.reload(); await page.waitForTimeout(6000);
+    const open = await page.evaluate(() => { const b = document.querySelector('#noAccess'), r = b && b.getBoundingClientRect(); return { t: b ? b.innerText.slice(0, 8) : '', boot: document.documentElement.classList.contains('app-boot'), full: !!r && r.width >= innerWidth && r.height >= innerHeight, top: !!b && b.contains(document.elementFromPoint(innerWidth / 2, innerHeight / 2)) }; }); await shot('opened');
+    ck('opening the app with no role: the welcome page, over everything', open.t === 'Haribol!' && open.full && open.top && !open.boot, open);
+    await O({ action: 'peopleAdd', email: 'nila@gmail.com', role: 'S', placeId: 'ev_r' }); await page.click('#noAccess .btn-primary'); await page.waitForTimeout(3000);
+    ck('given a role, Try again opens the app', !(await page.$('#noAccess')) && await page.evaluate(() => !!STATE && ME.grants[0].role === 'S'));
     ck('no errors', !errors.length, errors); await page.close();
   };
   for (const z of [{ tag: 'iPhone SE', w: 320, h: 568 }, { tag: 'Android', w: 360, h: 740 }, { tag: 'iPhone', w: 390, h: 844 }, { tag: 'desktop', w: 1280, h: 900 }]) await run(z).catch(e => t.push([z.tag + ' STOPPED ' + e.message.slice(0, 600), false]));
