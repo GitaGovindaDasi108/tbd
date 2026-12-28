@@ -1,5 +1,5 @@
-/* node test/b665.js
-   b665 (Gita, practice Build Note 28 Dec 2026: "Rather than two sales boxes, it should show just one sales box ... 2500 + 300
+/* node test/b666.js
+   b666 (Gita, practice Build Note 28 Dec 2026: "Rather than two sales boxes, it should show just one sales box ... 2500 + 300
    shipping."): the extra taken off an edited sale joins that sale's transaction. Made-up names. */
 const m = require(__dirname + '/mini.js');
 m.init();
