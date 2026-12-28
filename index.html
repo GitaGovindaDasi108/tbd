@@ -27768,7 +27768,7 @@ function ctLots(S){
       if(!rkIs(c)) (moved[c.fromAcct] = moved[c.fromAcct] || {})[c.cur] = ctR2((moved[c.fromAcct][c.cur]||0) + n);
       (moved[c.toAcct] = moved[c.toAcct] || {})[c.cur] = ctR2((moved[c.toAcct][c.cur]||0) - n);
       const tag = RAS_COL_ON && c.toAcct==='BANK' && !rkIs(c) && ctMyName(c.by) ? 'm|' : '';   // b664: handed to Rasika by me
-      take(c.fromAcct, c.cur, n, c.toAcct).forEach(([o, x])=>put(c.toAcct, c.cur, tag + o, x)); });
+      take(c.fromAcct, c.cur, n, c.toAcct).forEach(([o, x])=>put(c.toAcct, c.cur, tag + String(o).replace(/^m\|/, ''), x)); });   // (cash coming back from Rasika loses the mark)
   // Lent out as change: gone from the lender until it is given back.
   (STATE.change||[]).forEach(c=>{ if(c && !c.returnedAt && c.source && c.source!=='OTHER' && (S.all || mine[c.loc] || mine[c.source])) put(c.source, c.cur, '~change', -(Number(c.amt)||0)); });
   return {L, moved};
