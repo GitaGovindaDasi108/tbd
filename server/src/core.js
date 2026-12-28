@@ -81,7 +81,10 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     const out = {};
     const add = (t, rows) => { out[t] = {}; rows.forEach(r => { out[t][jxKey(t, r)] = jxRow(t, r); }); };
     // b513: an App Developer changing someone else's contact details: that person's settings are kept for ↶ too.
-    add('@pref', exec('SELECT * FROM pref WHERE email = ? OR email = ?', String(me || '').toLowerCase(), String(other || '').toLowerCase()));
+    // b677: or several people, added together with their phone numbers.
+    [...new Set([me].concat(other || []).map(x => String(x || '').toLowerCase()))].forEach(m => exec('SELECT * FROM pref WHERE email = ?', m)
+      .forEach(r => { (out['@pref'] = out['@pref'] || {})[jxKey('@pref', r)] = jxRow('@pref', r); }));
+    out['@pref'] = out['@pref'] || {};
     if (!onlyPrefs) {
       add('@person', exec('SELECT * FROM person'));
       add('@grant', exec('SELECT * FROM grant_'));
@@ -112,6 +115,9 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     const who = String(p.name || p.email || '').slice(0, 60);
     if (action === 'setMyPref') return 'Changed ' + (PREF_WORDS[p.key] || (/order/i.test(String(p.key)) ? 'your book order' : 'your own settings'));
     if (action === 'setMyName') return 'Changed your name';
+    if (action === 'peopleAddMany') { const L = Array.isArray(p.people) ? p.people : [];
+      return L.length === 1 ? jxText('peopleAdd', L[0] || {}) : 'Added ' + L.length + ' people to the app: ' + L.slice(0, 4).map(x => String(x.name || x.email || '').slice(0, 40)).join(', ') + (L.length > 4 ? ' and ' + (L.length - 4) + ' more' : ''); }
+    if (action === 'peopleAdd' && !p.role) return 'Added ' + (who || 'someone') + ' to the app, with no role yet';
     if (action === 'peopleAdd') return 'Gave ' + (who || 'someone') + ' a role' + ((people.ROLES[p.role] || {}).name ? ' (' + people.ROLES[p.role].name + ')' : '');
     if (action === 'peopleRemove') return 'Removed a role';
     if (action === 'peopleSetName') return 'Changed a display name to ' + who;
@@ -127,9 +133,11 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   /* b519 (Gita, 21 Dec: "If I go and change my name, it saves, and all the registry information attached to it
      changes."): a new name is also written wherever the person is named in the records (Code.gs renamePerson_),
      in the same ↶ as the name itself. */
+  const ADD_MAX = 200;   // b677: people added in one go
   const RENAMES = /^(setMyName|peopleSetName|peopleSetDetails|peopleEdit)$/;
   function journaled(me, action, p, fn) {
-    const onlyPrefs = action === 'setMyPref', other = action === 'peopleSetDetails' || action === 'peopleEdit' ? p.email : '';
+    const onlyPrefs = action === 'setMyPref', other = action === 'peopleSetDetails' || action === 'peopleEdit' || action === 'peopleAdd' ? p.email
+      : action === 'peopleAddMany' ? (Array.isArray(p.people) ? p.people : []).slice(0, ADD_MAX).map(x => x && x.email && String(x.email).trim()) : '';
     let b = null;
     try { b = jxSnap(me, onlyPrefs, other); } catch (e) { b = null; }
     const rn = RENAMES.test(action), whoE = String((action === 'setMyName' ? me : p.email) || '').toLowerCase();
@@ -454,6 +462,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   /* b581 (Gita, 25 Dec): the “My cash” window is a row of the Permissions table. Live since b583 (Gita, 25 Dec, 5:25 PM IST: "Push this permission live."). */
   const MYCASH_ON = true;
   const regSellOk = () => REGSELL_ON;
+  const ADD_FREE_ON = !!practice;   // b677: people with no role, several at once, and their phone numbers; practice first
   /* b500: a Solo copy leaves the server with customers' and team members' names, phones and emails swapped for
      stand-ins (solohide.js), so a phone never holds anyone's contact details. */
   /* b510 (Gita, 20 Dec 8:29 PM IST: "I know I told you to hide people's details, but actually, the solo app should
@@ -667,6 +676,10 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     // The practice space, for those given it (b332).
     if (practice && me && !(await mayPractice(me)))
       return reply({ ok: false, noPractice: true, error: NO_PRACTICE, me: auth.person(me) });
+    /* b677 (Gita chose "A short welcome page only", 28 Dec 2026, 7:05 PM IST): someone in the app with no role yet gets who they
+       are and nothing else: no sales, stock, cash, names or notifications. Everything not named here is refused. */
+    if (me && !auth.isAdmin(me) && auth.noRoleOf(me) && !auth.grantsOf(me).length && !/^(me|setMyName|ping)$/.test(action))
+      return reply({ ok: false, noAccess: true, me: meInfo(me), error: 'You are signed in, but none of your roles can be used in the app yet: you have not been given one.' });
     // b500: Solo training, a copy for the phone to keep (practice only; read only here, nothing is written).
     if (action === 'soloCopy') {
       if (!practice || !me) return reply({ ok: false, error: 'Solo training is in the training space, signed in.' });
@@ -1086,7 +1099,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       catch (err) { if (writes) { try { app.jrnAbort_(); } catch (e) {} } return reply({ ok: false, error: String(err && err.message || err) }); }
     }
     // Who I am, my roles, and the People panel (b222).
-    if (!linkKey && /^(me|setMyName|setMyPref|people(List|Add|Remove|Decline|MakeReal|SetName|SetDetails|Edit)|emergencyLink)$/.test(action)) {
+    if (!linkKey && /^(me|setMyName|setMyPref|people(List|Add|AddMany|Remove|Decline|MakeReal|SetName|SetDetails|Edit)|emergencyLink)$/.test(action)) {
       try { return reply({ ok: true, result: /^(me|peopleList|emergencyLink)$/.test(action) ? peopleAction(me, action, p)
         : journaled(me, action, p, () => peopleAction(me, action, p)) }); }
       catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
@@ -1244,6 +1257,14 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     placesMemo = { rev: r, P };
     return P;
   }
+  /* b677 (Gita, 28 Dec 2026, 7:06 PM IST: "please get in touch with [APP DEVELOPER NAME + WHATSAPP]"): the App Developer who
+     added them, else the owner; the first of them with a WhatsApp number on their Profile. */
+  function devFor(me) {
+    const by = String((auth.noRoleOf(me) || {}).addedBy || '').toLowerCase(), own = auth.ownerList() || [];
+    const L = [by].filter(e => e && auth.isDev(e)).concat(own.filter(e => e !== by)), num = e => auth.contactOf(e).whatsapp;
+    const e = L.find(num) || L[0];
+    return e ? { name: auth.nameOf(e), whatsapp: num(e) } : {};
+  }
   function meInfo(me) {
     const P = places(), mine = auth.grantsOf(me), owner = auth.isOwner(me);
     const all = auth.allGrants();
@@ -1261,7 +1282,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     });
     if (owner) grants.unshift({ id: '', role: 'AD', roleName: 'App Developer', placeId: '', place: 'Everywhere',   // b460: Gita's own access, named as it is
       group: 'all:', active: true, why: '', usable: true, owner: true });
-    return Object.assign(auth.person(me), {
+    return Object.assign(auth.person(me), mine.length || owner || !me || !auth.noRoleOf(me) ? {} : { noRole: true, devContact: devFor(me) }, {   // b677
       universal: auth.isAdmin(me), grants,
       // b458: App Developer (the owner, or the role): the App Development menu.
       appDev: !!me && auth.isDev(me),
@@ -1362,7 +1383,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     const parse = (k) => { try { return JSON.parse(kv.getProp(k) || '') || {}; } catch (e) { return {}; } };
     const rows = auth.peopleRows();
     return { ok: true, result: { table: parse('permTable'), people: parse('permPeople'), owners: auth.ownerList(),
-      grants: rows.grants.map(g => ({ id: g.id, email: g.email, role: g.role })), rows } };
+      grants: rows.grants.filter(g => g.role !== 'N').map(g => ({ id: g.id, email: g.email, role: g.role })), rows } };
   }
   /* b518 (Gita, 20 Dec Build Note: "You can remove "Emergency sales link" from app access we will no longer need that
      functionality. If there are any remnants of that functionality that would impact operations, speed, or cloudflare
@@ -1411,7 +1432,51 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       return { eventId: id, key, label: people.placeLabel(P, 'S', id) };
     }
     if (!people.seesPeople(mine, owner)) throw new Error('You cannot see who has access.');
-    if (action === 'peopleAdd') {
+    /* b677 (Gita, 28 Dec 2026, 7:03 PM IST: "Please allow me to add people to the app without roles, also please allow me to
+       batch add people to app", and "if I have phone numbers, please auto-fill that in their profiles"): one person or many,
+       each with a role or none, and a phone number for their Profile. Everyone is checked before anything is written;
+       all of it is one ↶. A number (or name) someone already has on their Profile is never changed. Practice first. */
+    if (ADD_FREE_ON && (action === 'peopleAddMany' || (action === 'peopleAdd' && (!p.role || p.phone)))) {
+      const L = action === 'peopleAdd' ? [p] : Array.isArray(p.people) ? p.people : [];
+      if (!people.givesAny(P, mine, owner)) throw new Error('You cannot add people to the app.');
+      if (!L.length) throw new Error('There is nobody to add.');
+      if (L.length > ADD_MAX) throw new Error('Add up to ' + ADD_MAX + ' people at a time.');
+      const seen = {}, nums = {};
+      const all = L.map(x => {
+        x = x || {};
+        const email = String(x.email || '').trim().toLowerCase(), role = String(x.role || ''), who = String(x.name || email || 'someone').slice(0, 60) + ': ';
+        if (!auth.isEmail(email)) throw new Error(who + 'enter a full email address, like name@gmail.com.');
+        const kind = (people.ROLES[role] || {}).kind, placeId = !role || kind === 'all' ? '' : String(x.placeId || ''), po = !!(role && x.practiceOnly);
+        const phone = String(x.phone || '').trim(), dg = phone.replace(/\D/g, '');
+        if (phone && (phone[0] !== '+' || dg.length < 8 || dg.length > 15)) throw new Error(who + 'that phone number needs its country code, like +91, and all its digits.');
+        if (role) {
+          if (!kind) throw new Error(who + 'that role is not known.');
+          if (kind !== 'all' && !placeId) throw new Error(who + 'choose where for the role.');
+          if (!people.mayGive(P, mine, owner, role, placeId) || (role === 'AD' && !dev) || (role === 'RS' && !regSellOk(me))) throw new Error(who + 'you cannot give that role there.');
+          if (kind !== 'all' && !people.activeState(P, { role, placeId }).active) throw new Error(who + 'that place is closed, so a role there would do nothing.');
+          if (((role === 'U' || role === 'AD') && auth.isOwner(email)) || auth.allGrantsAny().some(g => g.email === email && g.role === role && g.placeId === placeId && !!g.practiceOnly === po))
+            throw new Error(who + 'they already have that role there.');
+        }
+        // The same person on two lines: two roles are fine, the same line twice is not.
+        const k = [email, role, placeId, po].join('|');
+        if (seen[k] || (seen[email] && (!role || !seen[email].role))) throw new Error(who + 'they are in the list twice.');
+        const isIn = auth.isOwner(email) || !!auth.noRoleOf(email) || auth.allGrantsAny().some(g => g.email === email);
+        if (!role && isIn && !(phone && !auth.contactOf(email).whatsapp)) throw new Error(who + 'they are already in the app.');
+        const key = dg.slice(-9);
+        if (key && nums[key] && nums[key] !== email) throw new Error(who + 'two people in the list have the same phone number.');
+        if (key) nums[key] = email;
+        seen[k] = 1; seen[email] = seen[email] || { role };
+        return { email, name: String(x.name || '').replace(/\s+/g, ' ').trim(), role, placeId, po, phone, isIn };
+      });
+      all.forEach(x => {
+        if (x.role) auth.addGrant(me, x.email, x.name, x.role, x.placeId, x.po);
+        else if (!x.isIn) auth.addNoRole(me, x.email, x.name);
+        const c = auth.contactOf(x.email);
+        if (x.phone && !c.whatsapp) auth.setPref(x.email, 'contact', { whatsapp: x.phone, email: c.email });
+      });
+      if (all.some(x => x.role)) kv.setProp('shareDirty', '1');
+    } else if (action === 'peopleAddMany') throw new Error('Adding several people at once is in the practice app for now.');
+    else if (action === 'peopleAdd') {
       const role = String(p.role || ''), placeId = (people.ROLES[role] || {}).kind === 'all' ? '' : String(p.placeId || '');
       if (!people.mayGive(P, mine, owner, role, placeId)) throw new Error('You cannot give that role there.');
       if (role === 'AD' && !dev) throw new Error('Only an App Developer can give App Developer.');
@@ -1421,14 +1486,16 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       auth.addGrant(me, p.email, p.name, role, placeId, !!p.practiceOnly);   // b485: Practice only can be tried in practice too
       kv.setProp('shareDirty', '1');           // the spreadsheets may have someone new to share with (b226)
     }
+    const mayDrop = n => !!n && n.email !== me && (owner || n.addedBy === me);   // b677: someone with no role yet
     if (action === 'peopleRemove') {
       const g = auth.grantById(p.id);
+      if (g && g.role === 'N') { if (!mayDrop(g)) throw new Error('You cannot remove that person.'); auth.removeGrant(g.id); } else {
       if (!g) throw new Error('That role has already been removed.');
       if (g.role === 'AD' && !dev) throw new Error('Only an App Developer can remove App Developer.');
       if (!people.mayRemove(P, mine, owner, me, g)) throw new Error(g.email === me
         ? 'You cannot remove your own role. Ask someone above you.' : 'You cannot remove that role.');
       auth.removeGrant(g.id);
-      kv.setProp('shareDirty', '1');
+      kv.setProp('shareDirty', '1'); }
     }
     /* b489: Practice only → real: one role (id), or every one this person may give (all). */
     if (action === 'peopleMakeReal') {
@@ -1446,7 +1513,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     if (action === 'peopleSetName') {
       if (!dev) throw new Error('Only App Developers can edit display names.');
       const email = String(p.email || '').toLowerCase();
-      if (!email || !(auth.allGrantsAny().some(g => g.email === email) || auth.isOwner(email))) throw new Error('That person is no longer listed.');
+      if (!email || !(auth.allGrantsAny().some(g => g.email === email) || auth.isOwner(email) || auth.noRoleOf(email))) throw new Error('That person is no longer listed.');
       auth.setName(email, p.name);
     }
     /* b513 (Gita, 20 Dec 9:24 PM IST: "where can I edit app people's information? Please reveal that function in
@@ -1455,7 +1522,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     if (action === 'peopleSetDetails') {
       if (!dev) throw new Error('Only App Developers can edit people\u2019s details.');
       const email = String(p.email || '').toLowerCase();
-      if (!email || !(auth.allGrantsAny().some(g => g.email === email) || auth.isOwner(email))) throw new Error('That person is no longer listed.');
+      if (!email || !(auth.allGrantsAny().some(g => g.email === email) || auth.isOwner(email) || auth.noRoleOf(email))) throw new Error('That person is no longer listed.');
       setDetails(email, p);
     }
     /* b567 (Gita, 23 Dec 8:36 PM IST: "I need to be able delete roles for people in app access. I need to be able to edit
@@ -1465,7 +1532,12 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
        changed by whoever may remove it and may give the new one. Everything is checked before anything is written. */
     if (action === 'peopleEdit') {
       const email = String(p.email || '').toLowerCase(), had = auth.allGrantsAny().filter(g => g.email === email);
-      if (!email || !(had.length || auth.isOwner(email))) throw new Error('That person is no longer listed.');
+      // b677: "No role yet" in the window is a row of its own: given a role it goes by itself, deleted they leave the app.
+      const nr = auth.noRoleOf(email), dropNr = !!nr && (Array.isArray(p.removed) ? p.removed : []).indexOf(nr.id) >= 0;
+      if (dropNr && !mayDrop(nr)) throw new Error('You cannot remove that person.');
+      if (nr) p = Object.assign({}, p, { removed: (Array.isArray(p.removed) ? p.removed : []).filter(id => id !== nr.id),
+        roles: (Array.isArray(p.roles) ? p.roles : []).map(x => x && x.id === nr.id ? Object.assign({}, x, { id: '' }) : x) });
+      if (!email || !(had.length || nr || auth.isOwner(email))) throw new Error('That person is no longer listed.');
       const details = ['name', 'phone', 'mail'].some(k => p[k] !== undefined);
       if (details && !dev) throw new Error('Only App Developers can edit people\u2019s details.');
       const mine1 = id => {
@@ -1496,6 +1568,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       sets.filter(x => !x.id).forEach(x => auth.addGrant(me, email, '', x.role, x.placeId, x.practiceOnly));
       sets.filter(x => x.id).forEach(x => auth.editGrant(x.id, x.role, x.placeId, x.practiceOnly));
       gone.forEach(id => auth.removeGrant(id));
+      if (dropNr && !sets.length) auth.removeGrant(nr.id);
       if (sets.length || gone.length) kv.setProp('shareDirty', '1');
     }
     if (action === 'peopleDecline') {
@@ -1515,6 +1588,10 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       d.removable = people.mayRemove(P, mine, owner, me, g) && (g.role !== 'AD' || dev);
       (byEmail[g.email] = byEmail[g.email] || { email: g.email, name: g.name || g.googleName || g.email.split('@')[0], grants: [] }).grants.push(d);
     });
+    /* b677: those with no role yet have no place, so Universal and App Developers see them, and whoever added them. */
+    auth.noRoles().forEach(n => { if (byEmail[n.email] || !(owner || n.addedBy === me)) return;
+      byEmail[n.email] = { email: n.email, name: n.name || n.googleName || n.email.split('@')[0], grants: [{ id: n.id, role: '', roleName: 'No role yet', placeId: '', place: '',
+        active: true, why: '', usable: true, noRole: true, addedBy: n.addedBy, removable: mayDrop(n) }] }; });
     const list = Object.values(byEmail).sort((a, b) => a.name.localeCompare(b.name));
     if (owner && dev) auth.list(me).owners.forEach(o => {
       if (!byEmail[o]) list.unshift({ email: o, name: auth.nameOf(o), grants: [] });
@@ -1524,7 +1601,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     /* b513: App Developers see each person's contact details, to edit them. b567: on live too. ✎ has been live since
        b515 but this was not, so it opened with those boxes empty, and saving emptied what the person had. */
     if (dev) list.forEach(x => { const c = auth.contactOf(x.email); x.phone = c.whatsapp; x.mail = c.email; });
-    return { me: meInfo(me), people: list, nameEdit: dev,
+    return { me: meInfo(me), people: list, nameEdit: dev, addFree: ADD_FREE_ON,
       requests: people.givesAny(P, mine, owner) ? auth.requests() : [],
       choices: people.giveChoices(P, mine, owner).filter(c => (c.role !== 'AD' || dev) && (c.role !== 'RS' || regSellOk(me))) };
   }

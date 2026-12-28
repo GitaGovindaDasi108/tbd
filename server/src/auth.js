@@ -63,7 +63,13 @@ export function makeAuth({ exec, clientId, adminEmails, fetchImpl, now, certsUrl
      over, and it can be removed) but never lets it in or counts it. */
   const isPracticeOnly = g => String((g && g.id) || '').indexOf('gP_') === 0;
   const realGrant = g => !!practice || !isPracticeOnly(g);
-  const grantsAll = email => exec('SELECT id, email, role, placeId, addedBy, addedAt FROM grant_ WHERE email = ? ORDER BY addedAt', String(email || '').toLowerCase());
+  /* b677 (Gita, 28 Dec 2026, 7:03 PM IST: "Please allow me to add people to the app without roles"): someone added with
+     no role yet has one row of role 'N' (id gN_<email>), which is not a role. It is kept out of every list of roles
+     below, so nothing in the app counts it as access; it only lets them sign in, to a welcome page (core.js). Their
+     first role takes its place. */
+  const NONE = 'N';
+  const noRoleOf = email => exec("SELECT id, email, addedBy, addedAt FROM grant_ WHERE email = ? AND role = 'N'", String(email || '').toLowerCase())[0] || null;
+  const grantsAll = email => exec("SELECT id, email, role, placeId, addedBy, addedAt FROM grant_ WHERE email = ? AND role <> 'N' ORDER BY addedAt", String(email || '').toLowerCase());
   const grantsOf = email => grantsAll(email).filter(realGrant);
   const isOwner = email => owners().indexOf(String(email || '').toLowerCase()) >= 0;
   /* Universal: an owner, or holding the Universal role. (Never closes.) */
@@ -78,8 +84,8 @@ export function makeAuth({ exec, clientId, adminEmails, fetchImpl, now, certsUrl
   };
   /* May sign in at all: Universal, or any role (even one whose place is closed:
      the app then says so, rather than asking them to sign in again). */
-  const mayEnter = email => isAdmin(email) || grantsOf(email).length > 0;
-  const allGrantsAny = () => exec('SELECT g.id, g.email, g.role, g.placeId, g.addedBy, g.addedAt, p.name, p.googleName FROM grant_ g LEFT JOIN person p ON p.email = g.email ORDER BY g.addedAt')
+  const mayEnter = email => isAdmin(email) || grantsOf(email).length > 0 || !!noRoleOf(email);
+  const allGrantsAny = () => exec('SELECT g.id, g.email, g.role, g.placeId, g.addedBy, g.addedAt, p.name, p.googleName FROM grant_ g LEFT JOIN person p ON p.email = g.email WHERE g.role <> \'N\' ORDER BY g.addedAt')
     .map(g => Object.assign(g, { practiceOnly: isPracticeOnly(g) }));
   const EMAIL = /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/;
 
@@ -176,6 +182,7 @@ export function makeAuth({ exec, clientId, adminEmails, fetchImpl, now, certsUrl
       ensurePerson(email, String(name || (req && req.name) || ''), me);
       exec('INSERT INTO grant_ (id, email, role, placeId, addedBy, addedAt) VALUES (?, ?, ?, ?, ?, ?)', 'gU_' + email, email, 'U', '', me, now());
       exec('DELETE FROM access_request WHERE email = ?', email);
+      exec("DELETE FROM grant_ WHERE email = ? AND role = 'N'", email);
       return email;
     },
     decline(email) {
@@ -252,7 +259,7 @@ export function makeAuth({ exec, clientId, adminEmails, fetchImpl, now, certsUrl
     },
     /* When this person was first given a role (0 if never). */
     firstGrantAt(email) {
-      const r = exec('SELECT MIN(addedAt) AS t FROM grant_ WHERE email = ?', String(email || '').toLowerCase())[0];
+      const r = exec("SELECT MIN(addedAt) AS t FROM grant_ WHERE email = ? AND role <> 'N'", String(email || '').toLowerCase())[0];
       return r && r.t ? Number(r.t) : 0;
     },
     setPref(email, key, value) {
@@ -319,8 +326,22 @@ export function makeAuth({ exec, clientId, adminEmails, fetchImpl, now, certsUrl
       const id = practiceOnly ? 'gP_' + newId() : role === 'U' ? 'gU_' + email : newId();
       exec('INSERT INTO grant_ (id, email, role, placeId, addedBy, addedAt) VALUES (?, ?, ?, ?, ?, ?)', id, email, role, String(placeId || ''), me, now());
       exec('DELETE FROM access_request WHERE email = ?', email);
+      exec("DELETE FROM grant_ WHERE email = ? AND role = 'N'", email);   // b677: no longer waiting for a role
       return id;
     },
+    /* b677: into the app with no role yet. */
+    addNoRole(me, email, name) {
+      email = String(email || '').trim().toLowerCase();
+      if (!EMAIL.test(email)) throw new Error('Enter a full email address, like name@gmail.com.');
+      if (isOwner(email) || grantsAll(email).length || noRoleOf(email)) throw new Error('They are already in the app.');
+      const req = exec('SELECT name FROM access_request WHERE email = ?', email)[0];
+      ensurePerson(email, String(name || (req && req.name) || ''), me);
+      exec('INSERT INTO grant_ (id, email, role, placeId, addedBy, addedAt) VALUES (?, ?, ?, ?, ?, ?)', 'gN_' + email, email, NONE, '', me, now());
+      exec('DELETE FROM access_request WHERE email = ?', email);
+    },
+    noRoleOf,
+    noRoles() { return exec("SELECT g.id, g.email, g.addedBy, g.addedAt, p.name, p.googleName FROM grant_ g LEFT JOIN person p ON p.email = g.email WHERE g.role = 'N' ORDER BY g.addedAt"); },
+    isEmail: e => EMAIL.test(String(e || '')),
     /* b489 (Gita, 19 Dec 21:34 IST): "I need a way to transform practice-only permissions to real permissions. Now
        that a batch has gone through the training, they are ready to be let into the real app." The role keeps its
        person, role and place; only its id changes (gP_… → a real one), one row. A real one already there: the
