@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b656';
+var SERVER_BUILD = 'b657';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -15762,6 +15762,7 @@ function buildNotesAll_() {
    notes it built. When that build reaches the practice server (on merge), those notes move to Built by themselves, once:
    one row each, and only a note still under To Build (one put back by hand stays put; a build is done only once). */
 var BUILT_BY_CLAUDE_ = {
+  b657: ['bnmy6zebbf3oux'],   // practice: on a phone the drop-down arrows are half again as big
   b646: ['bnmy5w90oihpia', 'bnmy5wx330vq1q'],   // live: payment types reconciled together are one line at the top, against today's records; practice: a shipped sale's row is tinted in its step's colour
   b642: ['bnmy5q6ahsghai', 'bnmy5pvtgb2avv', 'bnmy5pu3hsj9dr', 'bnmy5proh5732x', 'bnmy5p9ohh5s17', 'bnmy5qh1zjbfap'],   // live: the whole Movement log for leads and Finance, notifications open where they are dealt with, the bell counts what is new; practice: search finds closed events, Reconcile screenshots kept 2 months after the season closes, Ship to buyer (shipping paid by buyer, delivery confirmation person, name and phone above the address)
   b629: ['bnmy5oe3o23v37', 'bnmy5nzhm24eht', 'bnmy5nfsys2nhz'],   // live: Transfer cash to a person in the Cash Tracker; screenshots paired with their sales; practice: one-page Cash / Digital, Flag to the To Do, Confirm my cash

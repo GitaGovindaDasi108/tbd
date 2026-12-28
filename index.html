@@ -338,6 +338,17 @@ select{padding:7px 30px 7px 11px;min-height:34px;line-height:1.3}
 .pp-list .pp-row{padding-top:8px;padding-bottom:8px}
 /* The browser's own ✕ in a search box (Gita: "something strange happens when you click it") is gone. */
 .pp-in::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;display:none}
+/* b657 (Gita, practice Build Note 28 Dec 2026: "On mobile, please make the drop-down arrows bigger so that they're more obvious."):
+   on a phone every ▾ ▸ that opens something is about half again as big. Practice first (html.practice); live drops the prefix. */
+@media (max-width:700px){
+  html.practice .crumb-more{font-size:16px;width:28px;opacity:1}
+  html.practice .crumb-pick::after{font-size:14px;opacity:.9}
+  html.practice .fold-btn::before, html.practice .portal-h > .fold-btn::before{font-size:20px}
+  html.practice .tw, html.practice .cta-tw, html.practice .sh-ar, html.practice .mt-subj .tw, html.practice .ptg .tw{font-size:15px;width:16px;opacity:1}
+  html.practice .sn-chev{font-size:15px}
+  html.practice .spec > summary .spec-t::after, html.practice .qr-one>summary::before, html.practice .htd-grp > summary::before{font-size:1.3em}
+  html.practice summary::marker{font-size:1.3em}
+}
 html.practice{--practice-bg:#FFF3C4}
 /* b465: Logistics sees books everywhere, never money or sales. */
 html.logi #totals,html.logi #seasonTitlePanel,html.logi #titlePanel,html.logi #payPanelRegion,html.logi #handPanel,
@@ -3828,7 +3839,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b656</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b657</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
