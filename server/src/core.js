@@ -314,7 +314,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       grants.filter(g => at.indexOf(g.placeId) >= 0).forEach(g => add(g.email, nm(g), (ROLES[g.role] || {}).name || g.role));
       // b618 (Gita, 27 Dec 8:49 AM IST): "people with 'All' sorts of permissions. 'All sales' is an example": the whole-app roles too.
       // Logistics never sees money, and Finance works only in the Finance portal, so neither could count it here.
-      grants.filter(g => (ROLES[g.role] || {}).kind === 'all' && g.role !== 'LL').forEach(g => add(g.email, nm(g), ROLES[g.role].name));
+      grants.filter(g => (ROLES[g.role] || {}).kind === 'all' && g.role !== 'LL' && g.role !== 'GS').forEach(g => add(g.email, nm(g), ROLES[g.role].name));
     }
     return out;
   }
@@ -468,6 +468,9 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   /* b581 (Gita, 25 Dec): the “My cash” window is a row of the Permissions table. Live since b583 (Gita, 25 Dec, 5:25 PM IST: "Push this permission live."). */
   const MYCASH_ON = true;
   const regSellOk = () => REGSELL_ON;
+  /* b712 (Gita, 30 Dec 2026): the Global Seller role. Practice first; true makes it live. */
+  const GLOBSELL_ON = !!practice;
+  const roleOn = role => role !== 'GS' || GLOBSELL_ON;
   const ADD_FREE_ON = true;   // b677: people with no role, several at once, and their phone numbers; live since b679 (Gita, 28 Dec 2026, 7:56 PM IST: "Make batch add to app permissions live.")
   /* b500: a Solo copy leaves the server with customers' and team members' names, phones and emails swapped for
      stand-ins (solohide.js), so a phone never holds anyone's contact details. */
@@ -1041,7 +1044,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
         Object.keys(ppl).forEach(m => { delete ppl[m][PRACTICE_KEY]; if (!Object.keys(ppl[m]).length) delete ppl[m]; });
         Object.keys(live.people || {}).forEach(m => { const v = (live.people[m] || {})[PRACTICE_KEY]; if (v) (ppl[m] = ppl[m] || {})[PRACTICE_KEY] = v; });
       }
-      const permRoles = people.PERM_ROLES.filter(r => r !== 'RS' || REGSELL_ON);   // b486: Regional Seller (live since Gita's word, 19 Dec 19:36 IST)
+      const permRoles = people.PERM_ROLES.filter(r => (r !== 'RS' || REGSELL_ON) && roleOn(r));   // b486: Regional Seller (live since Gita's word, 19 Dec 19:36 IST)
       return reply({ ok: true, result: { caps: people.PERM_CAPS.filter(c => MYCASH_ON || c.key !== MYCASH_KEY), roles: permRoles, names: Object.fromEntries(permRoles.map(r => [r, people.ROLES[r].name])),
         defaults: people.permDefaults(), table, people: ppl, persons: Object.values(persons), practice: !!practice } });
     }
@@ -1284,6 +1287,9 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       /* b486: a Regional Seller hands its cash to the Event Lead of the event it is at, so each lead says where. */
       if (g.role === 'RS') d.leads = all.filter(x => x.role === 'EL' && x.email !== me && P.events[x.placeId] && P.events[x.placeId].regionId === g.placeId)
         .map(x => ({ email: x.email, name: x.name || x.googleName || x.email.split('@')[0], eventId: x.placeId }));
+      /* b712: a Global Seller hands their cash to someone at Global Level: the owner and those with Universal. */
+      if (g.role === 'GS') { const seen = {}; d.leads = (auth.ownerList() || []).concat(all.filter(x => people.isU(x.role)).map(x => x.email))
+        .map(e => String(e).toLowerCase()).filter(e => e && e !== me && !seen[e] && (seen[e] = 1)).map(e => ({ email: e, name: auth.nameOf(e) })).sort((a, b) => a.name.localeCompare(b.name)); }
       return d;
     });
     if (owner) grants.unshift({ id: '', role: 'AD', roleName: 'App Developer', placeId: '', place: 'Everywhere',   // b460: Gita's own access, named as it is
@@ -1458,7 +1464,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
         if (role) {
           if (!kind) throw new Error(who + 'that role is not known.');
           if (kind !== 'all' && !placeId) throw new Error(who + 'choose where for the role.');
-          if (!people.mayGive(P, mine, owner, role, placeId) || (role === 'AD' && !dev) || (role === 'RS' && !regSellOk(me))) throw new Error(who + 'you cannot give that role there.');
+          if (!people.mayGive(P, mine, owner, role, placeId) || (role === 'AD' && !dev) || (role === 'RS' && !regSellOk(me)) || !roleOn(role)) throw new Error(who + 'you cannot give that role there.');
           if (kind !== 'all' && !people.activeState(P, { role, placeId }).active) throw new Error(who + 'that place is closed, so a role there would do nothing.');
           if (((role === 'U' || role === 'AD') && auth.isOwner(email)) || auth.allGrantsAny().some(g => g.email === email && g.role === role && g.placeId === placeId && !!g.practiceOnly === po))
             throw new Error(who + 'they already have that role there.');
@@ -1486,6 +1492,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       if (!people.mayGive(P, mine, owner, role, placeId)) throw new Error('You cannot give that role there.');
       if (role === 'AD' && !dev) throw new Error('Only an App Developer can give App Developer.');
       if (role === 'RS' && !regSellOk(me)) throw new Error('The Regional Seller role is in the practice app for now.');
+      if (!roleOn(role)) throw new Error('The Global Seller role is in the practice app for now.');
       if (people.ROLES[role].kind !== 'all' && !people.activeState(P, { role, placeId }).active)
         throw new Error('That place is closed, so a role there would do nothing.');
       auth.addGrant(me, p.email, p.name, role, placeId, !!p.practiceOnly);   // b485: Practice only can be tried in practice too
@@ -1504,7 +1511,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     }
     /* b489: Practice only → real: one role (id), or every one this person may give (all). */
     if (action === 'peopleMakeReal') {
-      const mayReal = g => auth.isPracticeOnly(g) && people.mayGive(P, mine, owner, g.role, g.placeId) && (g.role !== 'AD' || dev) && (g.role !== 'RS' || regSellOk(me));
+      const mayReal = g => auth.isPracticeOnly(g) && people.mayGive(P, mine, owner, g.role, g.placeId) && (g.role !== 'AD' || dev) && (g.role !== 'RS' || regSellOk(me)) && roleOn(g.role);
       const list = p.all ? auth.allGrantsAny().filter(mayReal) : [auth.grantById(p.id)].filter(Boolean);
       if (!p.all && !list.length) throw new Error('That role is no longer listed.');
       if (!p.all && !mayReal(list[0])) throw new Error(auth.isPracticeOnly(list[0]) ? 'You cannot give that role there.' : 'That role is already real.');
@@ -1561,6 +1568,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
           if (!people.mayGive(P, mine, owner, role, placeId)) throw new Error('You cannot give that role there.');
           if (role === 'AD' && !dev) throw new Error('Only an App Developer can give App Developer.');
           if (role === 'RS' && !regSellOk(me)) throw new Error('The Regional Seller role is in the practice app for now.');
+          if (!roleOn(role)) throw new Error('The Global Seller role is in the practice app for now.');
           if (kind !== 'all' && !people.activeState(P, { role, placeId }).active) throw new Error('That place is closed, so a role there would do nothing.');
         }
         if ((role === 'U' || role === 'AD') && auth.isOwner(email)) throw new Error('They already have that role there.');
@@ -1589,7 +1597,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       if (g.role === 'AD' && !dev) return;
       const d = people.describe(P, g);
       if (g.practiceOnly) d.practiceOnly = true;   // b472: Practice Only Access, shown with its role
-      if (g.practiceOnly && people.mayGive(P, mine, owner, g.role, g.placeId) && (g.role !== 'AD' || dev) && (g.role !== 'RS' || regSellOk(me))) d.realable = true;   // b489
+      if (g.practiceOnly && people.mayGive(P, mine, owner, g.role, g.placeId) && (g.role !== 'AD' || dev) && (g.role !== 'RS' || regSellOk(me)) && roleOn(g.role)) d.realable = true;   // b489
       d.removable = people.mayRemove(P, mine, owner, me, g) && (g.role !== 'AD' || dev);
       (byEmail[g.email] = byEmail[g.email] || { email: g.email, name: g.name || g.googleName || g.email.split('@')[0], grants: [] }).grants.push(d);
     });
@@ -1608,7 +1616,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     if (dev) list.forEach(x => { const c = auth.contactOf(x.email); x.phone = c.whatsapp; x.mail = c.email; });
     return { me: meInfo(me), people: list, nameEdit: dev, addFree: ADD_FREE_ON,
       requests: people.givesAny(P, mine, owner) ? auth.requests() : [],
-      choices: people.giveChoices(P, mine, owner).filter(c => (c.role !== 'AD' || dev) && (c.role !== 'RS' || regSellOk(me))) };
+      choices: people.giveChoices(P, mine, owner).filter(c => (c.role !== 'AD' || dev) && (c.role !== 'RS' || regSellOk(me)) && roleOn(c.role)) };
   }
 
   /* ---- The spreadsheets, still made by Google ----

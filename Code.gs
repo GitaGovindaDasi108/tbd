@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b711';
+var SERVER_BUILD = 'b713';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1578,7 +1578,7 @@ function scopedStateBuild_(who) {
   // Every region this person holds: one for a Regional Lead, the season's for a Season Lead (b317).
   var myRegs = {}; whoRegions_(who).forEach(function (r) { myRegs[r] = 1; });
   var myEvents = isSeller ? (who.eventIds || [who.eventId]).filter(Boolean) : [];
-  var locs = isSeller ? myEvents : whoLocs_(who);
+  var locs = isSeller ? sellerLocs_(who) : whoLocs_(who);
   var mine = {}; locs.forEach(function (l) { mine[l] = 1; });
   /* A regional link sees the batches coming to or leaving its region — and
      what is in them, since a batch's books are held under its own id. A sales
@@ -1893,6 +1893,22 @@ function comboCheck_(w, action, p) {
     });
   }
 }
+/* b712 (Gita, 30 Dec 2026: "I don't want him to see all the money stuff"): of the Global warehouse, a Global Seller is sent
+   the sales they made themselves, and their own cash. How many books everyone sold still shows (soldCounts, b470). */
+function hqSellerState_(st) {
+  var me = String(_meEmail || '').toLowerCase(), name = String(_cashBy || ''), ids = {};
+  var own = function (id, nm) { return id ? String(id).toLowerCase() === me : (!!name && String(nm || '') === name); };
+  st.sales = (st.sales || []).filter(function (s) { return own(s.soldById, s.soldBy); });
+  st.sales.forEach(function (s) { ids[String(s.saleId)] = 1; if (s.bundle) ids[String(s.bundle)] = 1; });
+  if (st.handovers) st.handovers = st.handovers.filter(function (h) { return own(h.fromId, h.fromName) || String(h.toId || '').toLowerCase() === me; });
+  if (st.instPlans) st.instPlans = st.instPlans.filter(function (r) { return ids[String(r.id)] || ids[String(r.saleId)] || ids[String(r.bundle)]; });
+  if (st.saleShips) st.saleShips = st.saleShips.filter(function (r) { return ids[String(r.id)]; });
+  if (st.payTx) st.payTx = st.payTx.filter(function (x) { return String(x.ownerId || '').toLowerCase() === me; });
+  st.cash = (st.cash || []).filter(function (c) { return String(c.ofId || c.byId || '').toLowerCase() === me; });
+  if (st.recon) st.recon = st.recon.filter(function (r) { return r.kind === 'owner'; });
+  st.change = []; st.costs = []; st.mismatches = []; delete st.poPays;
+  return st;
+}
 /* What someone with several roles at one place is sent: every record any of the roles sees, once, in the usual
    order. `combo` tells the app what each role covers, so each place shows what the roles there allow. */
 function comboStateJson_(who) {
@@ -1900,13 +1916,13 @@ function comboStateJson_(who) {
   var sid = activeSeasonId_();
   var parts = who.combo.filter(function (w) { return w.role === 'admin' || whoSeason_(w) === sid; });
   var tag = getRev_() + '_' + sid + '_' + SERVER_BUILD + '_cb_' + JSON.stringify([who.elEvents || [], who.combo.map(function (w) {
-    return [w.as, whoSeason_(w), w.regionId || '', w.role === 'seller' ? w.eventIds : 0]; })]);
+    return [w.as, whoSeason_(w), w.regionId || '', w.role === 'seller' ? w.eventIds : 0].concat(w.hqSeller ? [_meEmail] : []); })]);
   var hit = cacheGet_(tag);
   if (hit) return hit;
   var src = JSON.parse(stateJson_());
   var each = parts.map(function (w) {
     setSeasonContext_(sid);
-    return w.role === 'admin' ? JSON.parse(logisticsStateJson_()) : scopedStateBuild_(w);
+    return w.role === 'admin' ? JSON.parse(logisticsStateJson_()) : w.hqSeller ? hqSellerState_(scopedStateBuild_(w)) : scopedStateBuild_(w);
   });
   setSeasonContext_(sid);
   var ti = 0;
@@ -1934,6 +1950,12 @@ function comboStateJson_(who) {
     var led = {}; each.forEach(function (st) { (st.regions || []).forEach(function (r) { led[String(r.regionId)] = r; }); });
     var own = { regions: Object.keys(led).map(function (k) { return led[k]; }), holders: src.holders, partners: src.partners, prices: src.prices, keys: src.keys, allEvents: src.allEvents };
     farOwn_(own); out.holders = own.holders; out.partners = own.partners; out.prices = own.prices; out.keys = own.keys;
+  }
+  /* b712: where a part of theirs sells, the parcels' payment details; everyone else's as Logistics sees them. */
+  if (out.saleShips && parts.some(function (w) { return w.hqSeller; })) {
+    var ssOwn = {}, ssBooks = null;
+    each.forEach(function (st, i) { if (parts[i].inventory) ssBooks = st.saleShips; else (st.saleShips || []).forEach(function (r) { ssOwn[String(r.id)] = r; }); });
+    if (ssBooks) out.saleShips = ssBooks.map(function (r) { return ssOwn[String(r.id)] || r; });
   }
   out.poSheet = poSheetForRoles_(src.poSheet, parts);   // b574: what any of the roles may see
   out.elEvents = who.elEvents || [];
@@ -5066,6 +5088,8 @@ function assertAllowed_(who, action, params) {
            (who.inventory && INVENTORY_ACTIONS[action]);
   if (!ok) throw new Error('That action is not available on this link.');
   if (SELLER_OWN_ON_ && who.role === 'seller' && !who.eventLead && SELLER_OWN_[action]) assertSellerOwns_(who, params);
+  // b712: a Global Seller touches no sale but their own, whatever the action.
+  if (who.hqSeller) assertSellerOwns_(who, action === 'saleShipSet' ? { saleId: params.id, bundle: params.id } : params);
   if (action === 'reconNote' && who.role === 'seller' && !who.eventLead) {
     var rnLoc = String(params.location || ''), rnOwner = reconOwnerOf_(rnLoc);
     // b629: whoever does the Cash or Digital part may flag it (only the flag), so it reaches the person in charge.
@@ -5087,7 +5111,7 @@ function assertAllowed_(who, action, params) {
 
   // Confine writes to the places this link covers.
   var allowed = {};
-  if (who.role === 'seller') (who.eventIds || [who.eventId]).forEach(function (id) { if (id) allowed[id] = 1; });
+  if (who.role === 'seller') sellerLocs_(who).forEach(function (id) { allowed[id] = 1; });
   else whoLocs_(who).forEach(function (l) { allowed[l] = 1; });
 
   if (LEAD_CASH[action]) assertCashAllowed_(who, action, params, allowed);
@@ -11064,9 +11088,14 @@ function handoverDiffers_(amounts, expected) {
   return Object.keys(keys).some(function (c) { return Math.abs((Number(amounts[c]) || 0) - (Number(expected[c]) || 0)) >= 0.005; });
 }
 /* Does this request's role cover this place? (A link: its events or region.) */
+/* The places a selling role covers: its events; a Global Seller's (b712) are the Global warehouse and the sub-warehouses
+   its books sit with. */
+function sellerLocs_(who) {
+  return (who.hqSeller ? locsInRegion_(HQ_REGION) : who.eventIds || [who.eventId]).filter(Boolean).map(String);
+}
 function whoCovers_(who, loc) {
   if (who.role === 'admin') return true;
-  if (who.role === 'seller') return (who.eventIds || [who.eventId]).indexOf(String(loc)) >= 0;
+  if (who.role === 'seller') return sellerLocs_(who).indexOf(String(loc)) >= 0;
   return whoLocs_(who).indexOf(String(loc)) >= 0;
 }
 /* b684 (Gita, 29 Dec 2026, 10:50 AM IST: "Also if rasika siromani is ever chosen a sthe person who recieves the cash, then
@@ -17163,7 +17192,7 @@ function poSheetSaleInSeason_(params, sid) {
 function poRegionsOf_(whos) {
   var regs = {}, all = false;
   whos.forEach(function (w) {
-    if (!w) return;
+    if (!w || w.hqSeller) return;   // b712: a Global Seller sees their own sales only
     if (w.role === 'admin') { if (!w.inventory || whos.length === 1) all = true; return; }
     if (w.seasonLead) { all = true; return; }
     (w.invLead ? [String(w.regionId || '')] : whoRegions_(w)).forEach(function (r) { if (r) regs[r] = 1; });
