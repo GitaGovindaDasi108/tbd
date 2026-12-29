@@ -5,7 +5,7 @@
 const fs = require('fs'), path = require('path');
 const src = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const a = src.indexOf('const actPlace ='), b = src.indexOf('/* What a search looks through');
-const actView = new Function(src.slice(a, b) + ';return actView;')();
+const actView = new Function('const LOCALE = "en-GB";' + src.slice(a, b) + ';return actView;')();
 const V = (text, facts, parts) => actView({ text, facts, parts });
 const t = [], ok = (n, v) => t.push([n, !!v]);
 const says = (n, v, line, more) => { const good = v.line === line && (!more || more.every(([k, x]) => v.more.some(m => m[0] === k && m[1] === x)));

@@ -36,7 +36,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   // b427: sellers change only their own sales, in practice first (Gita, 16 Dec).
   if (practice) app.setSellerOwnOn_(true);
   app.setPoBack_(true);   // b648, live since b651 (Gita, 28 Dec 2026, 1:35 PM IST: "push the pre-order fix live"): a pre-order sheet's sale deleted from the Sales Log goes back to the To Do
-  if (practice) app.setSaleShipOn_(true);   // b633: sales shipped to their buyer, practice first
+  app.setSaleShipOn_(true);   // b633: sales shipped to their buyer; live since b689 (Gita, 29 Dec 2026, 1:37 PM IST: "Push sell to shipping live")
   app.setPoPay_(true);   // b647: money for a spreadsheet pre-order counts where it was taken; live since b653 (Gita, 28 Dec 2026, 1:44 PM IST)
   app.setRcFlag_(true);   // b629: a Reconcile flag goes onto the To Do of the person in charge; live since b632 (Gita, 27 Dec)
   const CASH_PEOPLE_ON = true; app.setCashPeople_(CASH_PEOPLE_ON);   // b619: the Cash Tracker by person; live since b626 (Gita, 27 Dec)
@@ -44,7 +44,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   app.setFarSend_(!!practice);   // b683: a Regional Lead sends books to any region or season, practice first
   app.setRasNow_(!!practice);   // b684: cash given to Rasika by name is with her at once
   app.setGpayClose_(true);   // b623: an event closes only once its out-of-house GPays are transferred; live since b626 (Gita, 27 Dec)
-  if (practice) app.setXferPre_(true);   // b682: a region's Transfer Settings, practice first
+  app.setXferPre_(true);   // b682: a region's Pre-Settings; live since b691 (Gita, 29 Dec 2026)
   if (practice) app.setLyGrossOn_(true);   // b674: last year's gross sales, for the WhatsApp report; practice first
   if (practice) app.setCascadeOn_(true);   // b429: undoing a transfer takes back what followed it
 
@@ -57,6 +57,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
                '@request': { table: 'access_request', keys: ['email'] }, '@pref': { table: 'pref', keys: ['email', 'key'] } };
   const jxKey = (t, r) => JX[t].keys.map(k => String(r[k] == null ? '' : r[k])).join('\u0001');
   const jxRow = (t, r) => { if (!r) return null; const o = Object.assign({}, r); if (t === '@pref') delete o.at; return o; };
+  app.setActNames_({ role: r => (people.ROLES[r] || {}).name || 'a role', person: e => auth.nameOf(e) || e });   // b692
   app.jrnExtSet_({
     get(t, k) {
       const x = JX[t]; if (!x) return null;
@@ -114,7 +115,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     return out;
   }
   const PREF_WORDS = { stockOrder: 'your stock title order', contact: 'your contact details', sheets: 'your spreadsheet choice',
-    finSaved: 'your saved Finance views', pendExp: 'your Pending Expenses', promCur: 'your prominent currency', myTodo: 'your own To Dos', curShow: 'how many currencies you see', sig: 'your signature for receipts', finCur: 'the currency Finance shows', curHide: 'which currencies you see' };
+    finSaved: 'your saved Finance views', pendExp: 'your Pending Expenses', promCur: 'your prominent currency', myTodo: 'your own To Dos', curShow: 'how many currencies you see', sig: 'your signature for receipts', finCur: 'the currency Finance shows', curHide: 'which currencies you see',
+    boxOrder: 'the order of your boxes', vaOrder: 'the order of the roles in View as', push: 'your phone notifications', mail: 'your email notifications', lowOff: 'which low stock alerts you see' };
   function jxText(action, p) {
     const who = String(p.name || p.email || '').slice(0, 60);
     if (action === 'setMyPref') return 'Changed ' + (PREF_WORDS[p.key] || (/order/i.test(String(p.key)) ? 'your book order' : 'your own settings'));
@@ -867,7 +869,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
           const cfg = { review, critical, reviewTo: ppl(p.reviewTo), critTo: ppl(p.critTo),
             skip: (Array.isArray(p.skip) ? p.skip : []).map(x => String(x).replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 40)).filter(Boolean).slice(0, 300) };
           const raw = JSON.stringify(cfg);
-          if (kv.getProp('lowStock') !== raw) { kv.setProp('lowStock', raw); app.realNote_(action, ''); }      // one small setting, only when it changed
+          if (kv.getProp('lowStock') !== raw) { kv.setProp('lowStock', raw); app.realNote_(action, '', auth.nameOf(me)); }      // one small setting, only when it changed
         }
         const d = lowStockNow();
         return reply({ ok: true, result: { review: d.cfg.review, critical: d.cfg.critical, reviewTo: d.cfg.reviewTo, critTo: d.cfg.critTo,
@@ -885,7 +887,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
           people: (Array.isArray(c.people) ? c.people : []).map(e => String(e || '').toLowerCase()).filter(e => known[e]).slice(0, 5) }))
           .filter(c => c.name);
         if (!list.length) throw new Error('Keep at least one kind of request.');
-        kv.setProp('supportCats', JSON.stringify(list)); app.realNote_(action, '');
+        kv.setProp('supportCats', JSON.stringify(list)); app.realNote_(action, '', auth.nameOf(me));
         return reply({ ok: true, result: list });
       } catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
     }

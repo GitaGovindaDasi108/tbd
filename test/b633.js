@@ -1,4 +1,4 @@
-/* node test/b633.js   (real server code, practice; live refuses)
+/* node test/b633.js   (real server code, live since b689; MODE=practice runs practice)
    b633 (Gita, 27 Dec 2026, 3:46 PM IST): sell to shipment. A sale, or a whole Multiple Book Sale, is shipped to its buyer:
    who pays, the courier or the devotee, the buyer received it, the invoice sent, and paid. One row, only what changed. */
 const path = require('path'), ROOT = path.join(__dirname, '..');
@@ -24,12 +24,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
     return { A, O, S, B, SA, wrote: () => wrote, sql };
   };
   const inr = (amt, type) => [{ type: type || 'Cash', cur: 'INR', amt }];
-  { const { A, S, B } = await make(false);
-    await A('owner', { action: 'sell', saleId: 's1', location: 'wh_d', bookId: B[0], legs: inr(500) });
-    const r = await A('owner', { action: 'saleShipSet', id: 's1', location: 'wh_d', ship: { payer: 'us' } });
-    ck('live refuses it, and has no table', !r.ok && !(await S()).saleShips, r); }
-
-  const { A, O, S, B, wrote } = await make(true), ship = async (w, id) => ((await S(w)).saleShips || []).find(x => x.id === id);
+  const { A, O, S, B, wrote } = await make(process.env.MODE === 'practice'), ship = async (w, id) => ((await S(w)).saleShips || []).find(x => x.id === id);
   const qty = async (l, b) => ((await S()).inventory.find(i => i.location === l && i.bookId === b) || {}).qty;
   // An invoiced order at an event, made by its seller, shipping in the same save.
   let r = await A('sel', { action: 'sell', saleId: 's1', location: 'ev_g', bookId: B[0], legs: inr(1250.5, 'Pending'), pending: true, name: 'Madhava', phone: '+919999900000', ship: { payer: 'buyer', address: '12 MG Road' } });
@@ -48,7 +43,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   r = await A('inv', { action: 'saleShipSet', id: 's1', location: 'ev_g', ship: { invoiced: true } }); ck('the inventory role does not send invoices', !r.ok);
   r = await A('rl', { action: 'saleShipSet', id: 's1', location: 'ev_g', ship: { invoiced: true } }); ck('no invoice before delivery', !r.ok && /received/.test(r.error), r);
   r = await A('rl', { action: 'saleShipSet', id: 's1', location: 'ev_g', ship: { delivered: true } }); x = await ship('rl', 's1'); ck('received', r.ok && x.delAt && x.delBy === 'RL' && !x.invAt, x);
-  const nt = async w => ((await A(w, { action: 'notices' })).result || {}); const nl = JSON.stringify(await nt('owner')); ck('the bell says an invoice is to be sent', /Invoice to send: /.test(nl), nl.slice(0, 400)); ck('not for those who are only sent what is live', !/Invoice to send/.test(JSON.stringify(await nt('rl'))));
+  const nt = async w => ((await A(w, { action: 'notices' })).result || {}); const nl = JSON.stringify(await nt('owner')); ck('the bell says an invoice is to be sent', /Invoice to send: /.test(nl), nl.slice(0, 400)); ck('and so does the Regional Lead\'s, live since b689', /Invoice to send/.test(JSON.stringify(await nt('rl'))));
   await A('rl', { action: 'saleShipSet', id: 's1', location: 'ev_g', ship: { invoiced: true } }); x = await ship('rl', 's1'); ck('invoice sent', x.invAt && x.invBy === 'RL' && !x.paid);
   r = await A('sel', { action: 'markPaid', saleId: 's1', payType: 'Cash' }); x = await ship('rl', 's1'); ck('paid: sale complete, invoice kept', r.ok && x.paid && x.invAt, x);
   // Undo, redo, each step its own.

@@ -41,12 +41,11 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
     ck('with the names to read each line', r.ok && r.result.events.some(e => e.eventId === 'ev_g' && e.name === 'Gurugram') && !r.result.events.some(e => e.eventId === 'ev_b'), r.result && r.result.events);
     r = await L('sel'); ck('a Seller gets nothing extra', r.ok && r.result === null, r); }
 
-  /* 2. The devotee in charge of delivery confirmation (practice). */
-  const { A, S, B, SA, sql, srv } = await make(true), ship = async (w, id) => ((await S(w)).saleShips || []).find(x => x.id === id);
+  /* 2. The devotee in charge of delivery confirmation (live since b689). */
+  const { A, S, B, SA, sql, srv } = await make(process.env.MODE === 'practice'), ship = async (w, id) => ((await S(w)).saleShips || []).find(x => x.id === id);
   let r = await A('sel', { action: 'sell', saleId: 's1', location: 'ev_g', bookId: B[0], legs: inr(500), name: 'Madhava', ship: { payer: 'buyer', address: '12 MG Road', confId: 'SEL2@example.com', confName: 'SEL2' } });
   let x = await ship('owner', 's1');
   ck('the person named is kept, with who chose them', r.ok && x && x.confId === 'sel2@example.com' && x.confName === 'SEL2' && x.confById === 'sel@example.com', [r, x]);
-  // (In practice the bell shows what is still in practice to App Developers only, so it is read here as the live bell will.)
   const WHO = { sel: { role: 'seller', eventId: 'ev_g', eventIds: ['ev_g'] }, sel2: { role: 'seller', eventId: 'ev_b', eventIds: ['ev_b'] }, owner: { role: 'admin' } };
   const nt = async w => { srv.app.sheetMemoClear_(); srv.app.setSeasonContext_(''); return srv.app.noticesFor_(WHO[w], w === 'owner' ? 'U' : 'S', w + '@example.com', {}); };
   let n = (await nt('sel2')).find(i => i.kind === 'ssconf');
@@ -77,6 +76,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   ck('without shipping it is still a donation', r.ok && rows.some(x => /_d$/.test(x.saleId)) && !rows.some(x => /_s$/.test(x.saleId)), rows);
 
   /* 3. Reconcile screenshots, two months after their season closed (practice). */
+  { const { A, S, SA, sql, srv } = await make(true); let r;
   r = await A('owner', { action: 'reconPay', location: 'ev_g', items: [{ id: 'p1', ptype: 'UPI', cur: 'INR', expected: 500, counted: 500, files: 'n_aaa111 n_bbb222' }] });
   ck('a money count with two screenshots', r.ok, r);
   const files = () => sql("SELECT id FROM notefile").map(r => r.id).sort().join(',');
@@ -92,7 +92,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   await sweep(); ck('closed 50 days: kept', files() === 'n_aaa111,n_bbb222,n_keep99', [files(), seasonRow().slice(0, 300)]);
   closeAt(new Date(Date.now() - 61 * 864e5).toISOString());
   await sweep(); ck('closed 61 days: that season\u2019s screenshots are gone, others stay', files() === 'n_keep99', [files(), seasonRow().slice(0, 300)]);
-  ck('and the count no longer names them', !/n_aaa111/.test(await recFiles()), await recFiles());
+  ck('and the count no longer names them', !/n_aaa111/.test(await recFiles()), await recFiles()); }
 
   let bad = 0; for (const [nm, ok] of t) { console.log((ok ? '  ok    ' : '  FAIL  ') + nm); if (!ok) bad++; }
   console.log(bad ? bad + ' FAIL' : 'All ' + t.length + ' passed'); process.exit(bad ? 1 : 0);
