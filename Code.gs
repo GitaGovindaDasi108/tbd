@@ -1634,7 +1634,7 @@ function scopedStateBuild_(who) {
   full.stockMoves = isSeller ? [] : (full.stockMoves || []).filter(function (m) {
     return mine[m.fromLoc] || mine[m.toLoc];
   });
-  if (farSends_(who)) full.stockMoves = farMoves_(full.stockMoves, Object.assign({}, mine, shipLocs));   // b683: never how many the other place has
+  if (farSends_(who)) { full.stockMoves = farMoves_(full.stockMoves, Object.assign({}, mine, shipLocs)); farOwn_(full); }   // b683: never how many the other place has
   full.org = (full.org || []).filter(function (r) {
     var sc = String(r.scope || '');
     return myRegs[sc] || mine[sc];
@@ -1928,7 +1928,12 @@ function comboStateJson_(who) {
     each.forEach(function (st) { (Array.isArray(st[k]) ? st[k] : []).forEach(function (r) { have[JSON.stringify(r)] = 1; }); });
     out[k] = src[k].filter(function (r) { return have[JSON.stringify(r)]; });
   });
-  if (farMv) out.stockMoves = farMv;
+  if (farMv) {
+    out.stockMoves = farMv;
+    var led = {}; each.forEach(function (st) { (st.regions || []).forEach(function (r) { led[String(r.regionId)] = r; }); });
+    var own = { regions: Object.keys(led).map(function (k) { return led[k]; }), holders: src.holders, partners: src.partners, prices: src.prices, keys: src.keys, allEvents: src.allEvents };
+    farOwn_(own); out.holders = own.holders; out.partners = own.partners; out.prices = own.prices; out.keys = own.keys;
+  }
   out.poSheet = poSheetForRoles_(src.poSheet, parts);   // b574: what any of the roles may see
   out.elEvents = who.elEvents || [];
   out.combo = parts.map(function (w) {
@@ -4956,6 +4961,18 @@ function farMoves_(moves, mine) {
     if (!t) { m.toBefore = ''; m.toAfter = ''; }
     return m;
   });
+}
+
+/* b683: what the state carries for the whole season: sub-warehouse keepers' phones and notes, consignment groups' money and
+   prices. Only their own regions' stay (st.regions); names of other places come from allRegions, allEvents and allHolders. */
+function farOwn_(st) {
+  var ok = {}; (st.regions || []).forEach(function (r) { ok[String(r.regionId)] = 1; });
+  ['holders', 'partners'].forEach(function (k) { if (Array.isArray(st[k])) st[k] = st[k].filter(function (x) { return ok[String(x.regionId)]; }); });
+  if (st.prices) Object.keys(st.prices).forEach(function (k) { if (/^rg_/.test(k) && !ok[k]) delete st.prices[k]; });
+  if (st.keys) {   // old share links open a place: never another region's
+    var ev = {}; (st.allEvents || []).forEach(function (e) { if (ok[String(e.regionId)]) ev[String(e.eventId)] = 1; });
+    [['regions', ok], ['sellers', ok], ['events', ev]].forEach(function (x) { var o = st.keys[x[0]]; if (o) Object.keys(o).forEach(function (k) { if (!x[1][k]) delete o[k]; }); });
+  }
 }
 
 /** Throws unless this role may run this action against this location. */
