@@ -23,6 +23,13 @@ module.exports = async X => { const { O, B, C, T, ck, ev, wait, tap, fill, val, 
     if (how === 'travel') { const S = st.shipments.filter(x => x.status === 'IN_TRANSIT' && x.shipId !== 'sh_loc00001' && x.shipId !== 'sh_out00001'); ck(T + n + ': the same batch, with the new numbers and its courier', S.length === 1 && S[0].shipId === 'sh_rc000001' && S[0].manifest[B] === 11 && S[0].manifest[C] === 4 && S[0].carrier === 'Narada Muni Das', S); }
     else { const mv = st.stockMoves.filter(m => m.fromLoc === ev0); ck(T + n + ': the same transfer, with the new numbers', mv.length === 2 && mv.every(m => /^Mrc/.test(m.id)) && mv.find(m => m.bookId === B).qty === 11 && mv.find(m => m.bookId === C).qty === 4, mv); }
     const L = await log(); ck(T + n + ': the Activity Log says what changed', L.some(e => /^Edited the reconciliation of .*9 → 11/.test(e.text)), L.slice(0, 4).map(e => e.text));
+    /* b703 (Gita, 29 Dec 2026, 11:14 PM IST: "I said all the books where there, the app says there was -1 book"): an extra counted
+       before shows as one here (records 10, counted 11), and counting it right settles it, its stock back at 0. */
+    await open(); const line = await ev(b => { const i = document.querySelector('#xfBody .xf-in[data-rc][data-book="' + b + '"]').closest('.bulk-row'); return [...i.querySelectorAll('.num')].map(x => x.textContent.trim()); }, B);
+    ck(T + n + ', an extra from before: Records is what the records say, and Diff shows the extra', line[0] === '10' && /^\+?1$/.test(line[1]), line); await fits(n + ' extra');
+    await fill(inp(B), '10'); await on(n + ' extra settled'); { const s2 = await state(), q = b => (s2.inventory.find(x => x.location === ev0 && x.bookId === b) || {}).qty || 0;
+      ck(T + n + ', counted right: no extra left, and the stock is not below 0', !s2.recon.some(r => r.location === ev0 && r.kind === 'book' && r.bookId === B) && q(B) === 0 && q(C) === 1, [q(B), q(C), s2.recon.filter(r => r.location === ev0)]);
+      if (how === 'travel') ck(T + n + ', counted right: the batch has 10', s2.shipments.find(x => x.shipId === 'sh_rc000001').manifest[B] === 10); }
   }
   // A warehouse, whose books stay (practice).
   if (process.env.LIVE) return;

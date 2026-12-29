@@ -114,6 +114,19 @@ const SIZES = [{ tag: 'iPhone SE', w: 320, h: 568, touch: 1 }, { tag: 'Android',
     const s = (await O({ action: 'getState' })).state; ck(T + 'the edited numbers are what was saved', (s.recon || []).some(r => r.kind === 'pay' && r.ptype === 'Cash' && r.counted === 12499999) && (s.shipments || []).some(x => x.carrier === 'Narada Muni' && x.manifest[C] === 5), s.shipments);
     ck(T + 'once accepted it cannot be edited', !(await as('inv', { season: SA, action: 'rcHold', edit: true, id: id0, location: 'ev_n', acts, sum: {} })).ok);
     for (const w of ['inv', 'cash', 'digi']) { await open(w); ck(T + w + ': accepted, and the whole bar is gone', !(await page.locator(BAR).count()), await text(BAR)); }
+    // sent back, counted again, and passed while their own page stays open: the bar goes by itself, though counts do not match
+    { await O({ action: 'createEvent', eventId: 'ev_b', name: 'Sent Back Event', regionId: 'rg_d' }); await O({ action: 'adjustStockBulk', location: 'ev_b', items: [{ bookId: B, delta: 9 }], override: true, movePrefix: 'Mz' });
+      await O({ action: 'reconOwner', location: 'ev_b', email: 'owner@example.com', name: 'Gita Govinda Dasi' }); await open('inv');
+      const at = async () => { await page.evaluate(async () => { closeModal(); await pull(); goTo('event', 'ev_b'); }); await page.waitForTimeout(500); };
+      const send = async n => { await tap('#xfRcWh'); await xin(B).fill(n); await tap('#xfGo'); await page.evaluate(() => { const i = document.querySelector('#xfWrap [data-k="carrier"]'); i.value = 'Narada Muni'; i.dispatchEvent(new Event('input', { bubbles: true })); });
+        await tap('#xfGo'); const b = page.locator('#modal button:visible', { hasText: 'Submit for Review' }).first(); if (await b.count()) await tap(b); await page.waitForTimeout(700); };
+      await at(); await tap(HEAD); await send('8'); let h = (await holds()).find(r => r.location === 'ev_b');
+      await O({ action: 'rcHoldSet', id: h.id, status: 'back', location: 'ev_b', note: 'Again please' }); await at(); ck(T + 'sent back: it says so, with Reconcile', /Sent back/.test(await text(BAR)) && await vis(R), await text(BAR));
+      await tap(R); await send('7'); h = (await holds()).find(r => r.location === 'ev_b'); ck(T + 'counted again: waiting, with what was filled out kept for Edit', !!h && !!h.draft); await at(); ck(T + 'no Reconcile again', await vis(V) && !(await vis(R)) && !(await vis(HEAD)));
+      for (const a of h.acts) await O(Object.assign({}, a, { rcHold: h.id })); await O({ action: 'rcHoldSet', id: h.id, status: 'passed', location: 'ev_b' });
+      await page.evaluate(() => pull()); await page.waitForTimeout(600); const gaps = await page.evaluate(() => reconOpen('ev_b').length);
+      ck(T + 'passed with a count that does not match: the bar goes on the open page', gaps > 0 && !(await page.locator(BAR).count()), [gaps, await text(BAR)]);
+      await page.evaluate(() => goTo('region', 'rg_d')); await page.waitForTimeout(500); ck(T + '…and not at the region either', !(await page.locator(BAR).count()), await text(BAR)); }
     ck(T + 'no page errors', !page.errs.length, page.errs); await page.context().close();
     } catch (e) { ck(T + 'STOPPED at ' + step, false, String(e.message).slice(0, 500)); if (page) ck(T + 'errors', false, [page.errs, await page.evaluate(() => (document.querySelector('#modal') || {}).innerText).catch(() => '')]); } }
   await browser.close(); let bad = 0; t.forEach(([n, ok]) => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + n); });
