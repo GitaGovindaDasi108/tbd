@@ -64,10 +64,21 @@ setTimeout(function(){ if(!window.BOOT_READY) document.documentElement.classList
   window.TBS_EARLY = (E.asks || []).map(function(b){
     var body = b.replace('"s":"*"', function(){ return '"s":' + key; }), ctl = new AbortController();
     var x = {url:E.url, body:body, ctl:ctl, at:Date.now()};
-    x.ans = fetch(E.url, {method:'POST', body:body, signal:ctl.signal}).then(function(r){ x.got = 1; return r.text(); });
+    x.ans = fetch(E.url, {method:'POST', body:body, signal:ctl.signal}).then(function(r){ x.got = 1; return r.text(); }).then(function(t){ x.done = 1; return t; });
     x.ans.catch(function(){});
     return x; });
 }catch(e){} })();
+/* b710 (Gita, 29 Dec 2026: "the opening is still slow. It needs to be instant."): the version on this phone opens without
+   waiting to hear whether there is a newer one (sw.js). That is asked here; the answer comes while the records are on their
+   way: 'same', or 'newer' and then 'ready' once it is on the phone (newerWait, newerOpen). */
+window.TBS_NEWER = {s:'', at:0, on:null};
+(function(){ try{ var c = navigator.serviceWorker && navigator.serviceWorker.controller; if(!c) return;
+  var ch = new MessageChannel(); ch.port1.onmessage = function(e){ TBS_NEWER.s = e.data; if(e.data==='newer') TBS_NEWER.at = Date.now(); if(TBS_NEWER.on) TBS_NEWER.on(); };
+  c.postMessage({type:'tbs-newer'}, [ch.port2]); TBS_NEWER.asked = Date.now();
+}catch(e){} })();
+/* The program kept beside the page is missing: the whole page is fetched again, once. */
+function appLost(){ try{ if(Date.now() - Number(sessionStorage.getItem('tbs_lost')||0) < 60000) return; sessionStorage.setItem('tbs_lost', String(Date.now())); }catch(e){}
+  var go = function(){ location.reload(); }; try{ caches.open('tbs-ask').then(function(a){ return a.put('newest', new Response(String(Date.now()))); }).then(go, go); }catch(e){ go(); } }
 </script>
 <style>html.fin-boot body > *,html.app-boot body > *{visibility:hidden}
 #bootMsg{display:none}
@@ -3903,7 +3914,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b702</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b710</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -4258,7 +4269,7 @@ document.addEventListener('click', e=>{
 function devTrainingSwitch(on){
   if(!PRACTICE || on === DEV_TRAINING) return;
   if(typeof outboxLoad==='function' && outboxLoad().length){ toast('Some saves are still being sent. Try again in a moment.', true); return; }
-  try{ localStorage.removeItem(CACHE_KEY); sessionStorage.removeItem('tbs_trainee_reload'); }catch(e){}
+  try{ localStorage.removeItem(CACHE_KEY); localStorage.removeItem(CACHE_KEY + '_bc'); sessionStorage.removeItem('tbs_trainee_reload'); }catch(e){}
   try{ if(on) sessionStorage.setItem('tbs_train_from', 'practice'); else sessionStorage.removeItem('tbs_train_from'); }catch(e){}   // b621
   const q = new URLSearchParams(location.search); q.delete('training'); q.delete('from'); if(on) q.set('training', '');
   const qs = q.toString().replace(/practice=1?(&|$)/, 'practice$1').replace(/&$/, '');
@@ -4403,7 +4414,7 @@ function vaOverride(on){
   if(typeof outboxLoad==='function' && outboxLoad().length){ toast('Some saves are still being sent. Try again in a moment.', true); return; }
   VA_OVR.set(on);
   // Nothing drawn for one identity may linger under the other (Gita's no-shadows rule).
-  try{ localStorage.removeItem(CACHE_KEY); localStorage.removeItem('tbs_me'); }catch(e){}
+  try{ localStorage.removeItem(CACHE_KEY); localStorage.removeItem(CACHE_KEY + '_bc'); localStorage.removeItem('tbs_me'); }catch(e){}
   location.reload();
 }
 /* The header's place name (b388, Gita, 11 Dec: "When the subtitle floods over
@@ -4553,7 +4564,7 @@ async function soloSetupCheck(){
     const res = await fetch(CONFIG.APPS_SCRIPT_URL, {method:'POST', body: JSON.stringify({action:'soloSetup', s: SESSION.get(), since})});
     const d = JSON.parse(await res.text()); if(!d.ok || !d.result || !d.result.tables) return;
     await SOLO.apply(d.result, { who: {email: w.email, s: SESSION.get()}, build: ($('#bld')||{}).textContent || '', fetchCopy: soloFetchCopy });
-    try{ localStorage.removeItem(CACHE_KEY); }catch(e){}
+    try{ localStorage.removeItem(CACHE_KEY); localStorage.removeItem(CACHE_KEY + '_bc'); }catch(e){}
     await pull(); toast('New settings from App Development are in your Solo copy');
   }catch(e){}
 }
@@ -4567,14 +4578,14 @@ async function soloSwitch(on){
     try{ await soloLoad(); if(!(await SOLO.has(ME.email))) await soloAsk({action:'ping'}); }
     catch(e){ toast(e.message || String(e), true); setStatus('bad', 'Error'); return; }
   }
-  try{ on ? localStorage.setItem('tbs_solo', '1') : localStorage.removeItem('tbs_solo'); localStorage.removeItem(CACHE_KEY); }catch(e){}
+  try{ on ? localStorage.setItem('tbs_solo', '1') : localStorage.removeItem('tbs_solo'); localStorage.removeItem(CACHE_KEY); localStorage.removeItem(CACHE_KEY + '_bc'); }catch(e){}
   location.reload();
 }
 async function soloReset(){
   if(!SOLO_MODE) return;
   if(!confirm('Start your Solo copy over? Everything you did in Solo is replaced by a fresh copy of the shared training space.')) return;
   const w = soloWho();
-  try{ await soloLoad(); await SOLO.forget(w.email); outboxSave([]); localStorage.removeItem(CACHE_KEY); }catch(e){}
+  try{ await soloLoad(); await SOLO.forget(w.email); outboxSave([]); localStorage.removeItem(CACHE_KEY); localStorage.removeItem(CACHE_KEY + '_bc'); }catch(e){}
   setStatus('load', 'Making your Solo copy…');
   try{ await soloAsk({action:'ping'}); }catch(e){ toast(e.message || String(e), true); setStatus('bad', 'Error'); return; }
   location.reload();
@@ -6285,7 +6296,7 @@ const SESSION = {
   set(v){ SESSION_MEM = v || ''; let ok = false;
     try{ localStorage.setItem(this.KEY, v); ok = localStorage.getItem(this.KEY) === v; }catch(e){}
     this.kept = ok; },
-  clear(){ SESSION_MEM = ''; try{ localStorage.removeItem(this.KEY); localStorage.removeItem('tbs_me'); localStorage.removeItem('tbs_early'); }catch(e){} }
+  clear(){ SESSION_MEM = ''; try{ localStorage.removeItem(this.KEY); localStorage.removeItem('tbs_me'); localStorage.removeItem('tbs_early'); localStorage.removeItem('tbs_cache_bc'); }catch(e){} }
 };
 let SIGNIN_SHOWN = false, SIGNIN_AUTO = true;
 function showSignIn(){
@@ -6427,7 +6438,7 @@ const ME_CACHE = {
   set(v){ try{ v ? localStorage.setItem(this.KEY, JSON.stringify(Object.assign({}, v, {_who:cacheWho()}))) : localStorage.removeItem(this.KEY); }catch(e){} }
 };
 const signedInHere = () => !SHARE_KEY && !!CONFIG.GOOGLE_CLIENT_ID && !!SESSION.get();
-const BOOT_SHOW = { fn:null, meDone:false, landed:false, settled:false, fin:false };
+const BOOT_SHOW = { fn:null, meDone:false, landed:false, settled:false, fin:false, pre:false, dirty:false, same:false };
 /* b668: while the app opens, last visit's copy is read but not drawn (drawing it took a phone a second and more, for a
    page nobody may see). renderAll waits until the server has answered, or until it is clear that it won't. */
 var BOOT_HOLD = false;
@@ -6598,7 +6609,7 @@ function youModal(){
   document.querySelectorAll('#modal input[name="actAs"]').forEach(r=>r.addEventListener('change', ()=>{
     ACTING.set(r.value);
     // Another role sees another part of the tour: start afresh from the server.
-    try{ localStorage.removeItem(CACHE_KEY); }catch(e){}
+    try{ localStorage.removeItem(CACHE_KEY); localStorage.removeItem(CACHE_KEY + '_bc'); }catch(e){}
     location.reload();
   }));
 }
@@ -7379,6 +7390,8 @@ function cacheLoad(){
   return false;
 }
 
+/* b710: the same records? (serverTime, when the answer was made, is left out: nothing on the page shows it before it is asked for.) */
+const bootSame = (a, b) => { const j = x => JSON.stringify(x, (k, v)=>k==='serverTime' ? undefined : v); return j(a)===j(b); };
 async function pull(){
   /* Never read while a write is still in the air. If a pull lands after the
      server has applied a change but before this page has recorded the revision
@@ -7406,6 +7419,7 @@ async function pull(){
   if(askedEpoch !== SEASON_EPOCH || (askedSeason && gotSeason && gotSeason !== askedSeason)){
     return;                       // stale: you have moved on since this was asked for
   }
+  if(!BOOT_SHOW.settled) BOOT_SHOW.same = BOOT_SHOW.pre && bootSame(BASE, d.state);   // b710: drawn already, out of sight
   BASE = d.state; REV = d.rev; BOOT_SHOW.landed = true; if(BOOT_SHOW.settled) BOOT_HOLD = false;   // b693: the opening draws once, in settle (INIT)
   if(gotSeason) FRESH_SEASONS.add(gotSeason);   // b505: this season's closures are now the server's, not a saved copy's
   // What the server says it is running, from this reply — not from a saved copy.
@@ -10390,6 +10404,27 @@ function buildNo(b){ const m = /b(\d+)/.exec(b || ''); return m ? +m[1] : 0; }
 let PAGE_NEW = { n:0, at:0, t:0, tries:0 };
 /* b693: a refresh asked for waits for the newest version, however slow the signal (sw.js). */
 async function askNewest(){ try{ await (await caches.open('tbs-ask')).put('newest', new Response(String(Date.now()))); }catch(e){} }
+/* b710: before the page shows: is there a newer version, by the page's keeper (sw.js) or by the server's own build number?
+   Then it is waited for, 3 seconds at most from when it was heard of, and opened instead: nobody has seen anything yet, so
+   nothing flashes. Not twice in a minute, and not while a save is on its way. */
+const NEWER_MOST_MS = 3000;
+function newerCan(){ try{ return !!(window.TBS_NEWER && TBS_NEWER.asked) && !inflight && !SOLO_MODE && document.documentElement.classList.contains('app-boot') && Date.now() - Number(sessionStorage.getItem('tbs_newer_at')||0) > 60000; }catch(e){ return false; } }
+function newerOpen(){
+  if(BOOT_SHOW.leaving) return true;
+  if(!window.TBS_NEWER || TBS_NEWER.s!=='ready' || BOOT_SHOW.settled || !newerCan()) return false;
+  BOOT_SHOW.leaving = true; try{ sessionStorage.setItem('tbs_newer_at', String(Date.now())); }catch(e){}
+  const go = () => location.reload();
+  caches.open('tbs-ask').then(a=>a.put('kept', new Response(String(Date.now())))).then(go, go);
+  setTimeout(()=>{ BOOT_SHOW.leaving = false; }, 5000);
+  return true;
+}
+async function newerWait(){
+  const T = window.TBS_NEWER, t0 = Date.now(); if(!newerCan()) return;
+  const ahead = buildNo(LIVE_BUILD) > buildNo(($('#bld')||{}).textContent);
+  while(!BOOT_SHOW.settled && T.s!=='same' && (T.s==='newer' || T.s==='ready' || ahead) && Date.now() - (T.at || t0) < NEWER_MOST_MS){
+    if(newerOpen()){ await new Promise(()=>{}); }
+    await new Promise(r=>setTimeout(r, 25)); }
+}
 async function pageNewCheck(){
   if(PAGE_NEW.t || PAGE_NEW.tries >= 20) return;      // a check is already waiting; or ten minutes of trying is enough
   PAGE_NEW.tries++;
@@ -10664,7 +10699,7 @@ function underKeep(on){
 }
 
 function renderAll(){
-  if(BOOT_HOLD) return;      // b668: not before the server has answered
+  if(BOOT_HOLD){ BOOT_SHOW.dirty = true; return; }      // b668: not before the server has answered; b710: what was drawn out of sight is out of date
   return steady(()=>{ LH_WAIT = true; try{ return renderAll0(); }finally{ LH_WAIT = false; } });
 }
 function renderAll0(){
@@ -14791,11 +14826,16 @@ function toastReceipt(msg, id, bundle){
 const BC_ON = true;      // live since b335 (Gita, 24 Nov: "I need the per-book expenses to go live")
 const BC = { sales:{}, ex:new Set(), at:0, busy:false, done:false };
 const bcMine = () => BC_ON && !!financeMe();
+/* b710: the answer is kept with the saved copy, so the page can be drawn out of sight while the server answers (INIT). */
+const BC_KEY = CACHE_KEY + '_bc';
+const bcTake = r => { const s = JSON.stringify([(r && r.sales) || {}, (r && r.ex) || []]), was = BC.s; BC.s = s; BC.sales = (r && r.sales) || {}; BC.ex = new Set((r && r.ex) || []); BC.done = true; return s !== was; };
+function bcKept(){ try{ const k = JSON.parse(localStorage.getItem(BC_KEY)||'null'); if(k && k.who===cacheWho() && bcMine()){ bcTake(k.r); BC.done = false; BC.at = 1; } }catch(e){} }
 function bcRefresh(force){
   if(!bcMine() || BC.busy || (!force && Date.now() - BC.at < 60000)) return;
   BC.busy = true;
-  post({action:'bookCostSales'}).then(d=>{ BC.sales = (d.result && d.result.sales) || {}; BC.ex = new Set((d.result && d.result.ex) || []); BC.at = Date.now(); BC.done = true;
-    try{ renderAll(); }catch(e){} }).catch(()=>{}).then(()=>{ BC.busy = false; if(!BC.done){ BC.done = true; try{ renderAll(); }catch(e){} } });
+  post({action:'bookCostSales'}).then(d=>{ const news = bcTake(d.result); BC.at = Date.now();
+    if(news) try{ localStorage.setItem(BC_KEY, JSON.stringify({who:cacheWho(), r:d.result})); }catch(e){}
+    if(news) try{ renderAll(); }catch(e){} }).catch(()=>{}).then(()=>{ BC.busy = false; if(!BC.done){ BC.done = true; try{ renderAll(); }catch(e){} } });
 }
 /* Who sees Net Sales on the sales side (b328, Gita: "Net sales is only
    important for people at the universal level and the finance level. No one
@@ -26352,7 +26392,7 @@ function viewAsStart(v, here){
   if(here && v){ try{ const at = JSON.stringify({l:CUR_LEVEL, r:CUR_REGION, c:CUR_LOC, s:(BASE && BASE.activeSeason) || ''});
     sessionStorage.setItem(POS_KEY + '_va', at); localStorage.setItem(POS_KEY + '_va', at); }catch(e){} }
   VIEW_AS.set(v); ACTING.set('');
-  try{ localStorage.removeItem(CACHE_KEY); }catch(e){}
+  try{ localStorage.removeItem(CACHE_KEY); localStorage.removeItem(CACHE_KEY + '_bc'); }catch(e){}
   location.reload();
 }
 function viewAsBanner(){
@@ -36222,7 +36262,9 @@ async function switchSeason(id, so){
     if(d.state){
       seasonCacheSave(id, d.state, d.rev);
       FRESH_SEASONS.add(id);   // b505
-      BASE = d.state; REV = d.rev; STATE = derive(); renderAll();
+      // b710: the season as it was kept is already drawn (out of sight, seasonWait): the same records are not drawn twice.
+      const drawn = cached && !OPS.length && bootSame(BASE, d.state);
+      BASE = d.state; REV = d.rev; STATE = derive(); if(!drawn) renderAll();
       if(WO_PEND && !cached) woJump();
       WO_PEND = false;
       setStatus('ok','Saved · '+clock());
@@ -40312,10 +40354,10 @@ function transferKind(from, to){
 }
 
 function transferStockModal(opts){
+  opts = opts || {};   // first of all: the menu's ⇄ Transfer Stock names no place (b704: b702 read opts above this line, so the button did nothing)
   // b591: an edited transfer with a shipping cost already has its cost, so no reimbursement page is added for it.
   const RCID = opts.rcIds || {};   // b702: a submission being edited keeps its transfer's id, and the cost already recorded for it
   const xfRbOk = () => !opts.edit && !RCID.out && !(opts.redo && (opts.cost||{}).ship);
-  opts = opts || {};
   if(sellerOnly()) return;
   if(!opts.rcFill) RCE = null;   // not an edited reconciliation
   /* b605 (Gita, live Build Note, 26 Dec): Reconcile for the inventory team IS this screen: the event is the origin, the
@@ -44120,7 +44162,7 @@ function bootOldOffer(go){
      last visit's figures never show and then change. The copy shows only when the server cannot be reached, when it has
      said nothing for 25 seconds, or when "Open the copy saved on this phone" is pressed (offered after 10). */
   const settle = () => { if(BOOT_SHOW.settled) return; BOOT_SHOW.settled = true; clearTimeout(offer); clearTimeout(giveUp); $('#bootOld').hidden = true;
-    if(BOOT_HOLD){ BOOT_HOLD = false; if(STATE) renderAll(); if(BOOT_SHOW.landed) backToBoot(); }
+    if(BOOT_HOLD){ BOOT_HOLD = false; if(STATE && !(BOOT_SHOW.pre && BOOT_SHOW.landed && BOOT_SHOW.same && !BOOT_SHOW.dirty && !OPS.length)) renderAll(); if(BOOT_SHOW.landed) backToBoot(); }
     shown(); };
   const offer = setTimeout(()=>bootOldOffer(settle), 10000);
   const giveUp = setTimeout(()=>{ if(!BOOT_SHOW.settled){ setStatus('bad','Offline — no answer yet'); settle(); } }, 25000);
@@ -44131,8 +44173,18 @@ function bootOldOffer(go){
     /* b693 (Gita, 29 Dec 2026: "The app is still really slow to load on the phone"): what the books cost is part of the totals,
        and was asked for with the rest. It is waited for here, before the page is drawn, so the page is drawn once, not twice. */
     if(BOOT_SHOW.landed && !BOOT_SHOW.settled) try{ bcRefresh(); for(const t0 = Date.now(); BC.busy && !BC.done && Date.now() - t0 < 1500;) await new Promise(r=>setTimeout(r, 20)); }catch(e){}
+    if(BOOT_SHOW.landed) try{ await newerWait(); }catch(e){}
     settle();
   })();
+  if(window.TBS_NEWER){ TBS_NEWER.on = newerOpen; newerOpen(); }
+  /* b710 (Gita, 29 Dec 2026: "the opening is still slow. It needs to be instant."): while the server answers, the saved copy is
+     drawn out of sight. When the answer is the same, the page only has to be shown; when it is not, it is drawn again first. So
+     nothing old is ever seen (the page stays hidden until settle), and the drawing no longer comes after the wait. */
+  setTimeout(()=>{
+    if(BOOT_SHOW.settled || BOOT_SHOW.landed || BOOT_SHOW.leaving || !BOOT_HOLD || !STATE || FIN.boot || (signedInHere() && !ME)) return;
+    if((window.TBS_EARLY||[]).some(x=>x.done && /"action":"getState"/.test(x.body))) return;   // already here: drawn once, from that
+    bcKept(); BOOT_HOLD = false; try{ renderAll(); BOOT_SHOW.pre = true; }catch(e){} BOOT_HOLD = true; BOOT_SHOW.dirty = false;
+  }, 0);
 
   /* The regular check. While the live line is open (Phase 4) it is only a
      once-a-minute safety net; changes arrive the moment they are saved. */
