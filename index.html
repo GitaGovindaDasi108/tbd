@@ -40354,10 +40354,10 @@ function transferKind(from, to){
 }
 
 function transferStockModal(opts){
+  opts = opts || {};   // first of all: the menu's ⇄ Transfer Stock names no place (b704: b702 read opts above this line, so the button did nothing)
   // b591: an edited transfer with a shipping cost already has its cost, so no reimbursement page is added for it.
   const RCID = opts.rcIds || {};   // b702: a submission being edited keeps its transfer's id, and the cost already recorded for it
   const xfRbOk = () => !opts.edit && !RCID.out && !(opts.redo && (opts.cost||{}).ship);
-  opts = opts || {};
   if(sellerOnly()) return;
   if(!opts.rcFill) RCE = null;   // not an edited reconciliation
   /* b605 (Gita, live Build Note, 26 Dec): Reconcile for the inventory team IS this screen: the event is the origin, the
