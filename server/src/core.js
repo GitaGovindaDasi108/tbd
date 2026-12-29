@@ -57,6 +57,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
                '@request': { table: 'access_request', keys: ['email'] }, '@pref': { table: 'pref', keys: ['email', 'key'] } };
   const jxKey = (t, r) => JX[t].keys.map(k => String(r[k] == null ? '' : r[k])).join('\u0001');
   const jxRow = (t, r) => { if (!r) return null; const o = Object.assign({}, r); if (t === '@pref') delete o.at; return o; };
+  app.setActNames_({ role: r => (people.ROLES[r] || {}).name || 'a role', person: e => auth.nameOf(e) || e });   // b692
   app.jrnExtSet_({
     get(t, k) {
       const x = JX[t]; if (!x) return null;
@@ -867,7 +868,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
           const cfg = { review, critical, reviewTo: ppl(p.reviewTo), critTo: ppl(p.critTo),
             skip: (Array.isArray(p.skip) ? p.skip : []).map(x => String(x).replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 40)).filter(Boolean).slice(0, 300) };
           const raw = JSON.stringify(cfg);
-          if (kv.getProp('lowStock') !== raw) { kv.setProp('lowStock', raw); app.realNote_(action, ''); }      // one small setting, only when it changed
+          if (kv.getProp('lowStock') !== raw) { kv.setProp('lowStock', raw); app.realNote_(action, '', auth.nameOf(me)); }      // one small setting, only when it changed
         }
         const d = lowStockNow();
         return reply({ ok: true, result: { review: d.cfg.review, critical: d.cfg.critical, reviewTo: d.cfg.reviewTo, critTo: d.cfg.critTo,
@@ -885,7 +886,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
           people: (Array.isArray(c.people) ? c.people : []).map(e => String(e || '').toLowerCase()).filter(e => known[e]).slice(0, 5) }))
           .filter(c => c.name);
         if (!list.length) throw new Error('Keep at least one kind of request.');
-        kv.setProp('supportCats', JSON.stringify(list)); app.realNote_(action, '');
+        kv.setProp('supportCats', JSON.stringify(list)); app.realNote_(action, '', auth.nameOf(me));
         return reply({ ok: true, result: list });
       } catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
     }

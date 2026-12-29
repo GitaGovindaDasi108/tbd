@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b688';
+var SERVER_BUILD = 'b692';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -307,11 +307,11 @@ function realStamp_(rows) {
 }
 /* A change that leaves no Activity Log row of its own (a message in a call for help) still gets one, hidden from the
    log, so nothing done as someone else is without its note. */
-function realNote_(action, season) {
-  if (!_realBy || _realRows || /^(rcDraft|saveCloseDraft|supportSeen)$/.test(action)) return;   // drafts are not changes yet
+function realNote_(action, season, by) {
+  if (_realRows || (!_realBy && !/^(supportCatsSet|lowStockSet)$/.test(action)) || /^(rcDraft|saveCloseDraft|supportSeen)$/.test(action)) return;   // drafts are not changes yet
   activitySheet_(); dbAddCols_('_activity', ACTIVITY_HEADERS);
   dbInsert_('_activity', { id: 'A' + Utilities.getUuid().replace(/-/g, '').slice(0, 10), ts: new Date(),
-    season: String(season || ''), who: _cashBy || '', action: String(action || ''),
+    season: String(season || ''), who: by || _cashBy || '', action: String(action || ''),
     text: { supportMsg: 'Wrote in a call for help', supportCatsSet: 'Changed who helps with what', lowStockSet: 'Changed the low stock alerts' }[action] || 'A change (' + action + ')',
     locs: '', regions: '', moves: '', undo: '', undoneAt: '', undoneBy: '', parts: '', undoneParts: '',
     jrn: '', quiet: '1', redo: '', whoKey: _undoKey });
@@ -1208,7 +1208,8 @@ function handle(e) {
          never showed). The app sorts out what belongs where you are standing. */
       var sid = (who.role === 'admin') ? '' : (whoSeason_(who) || activeSeasonId_());
       if (params.person) return raw(JSON.stringify({ ok: true, result: personLog_(who, sid, params.person) }));   // b570
-      return raw(JSON.stringify({ ok: true, result: activityList_(who, sid) }));
+      var alAll = activityList_(who, sid);
+      return raw(JSON.stringify({ ok: true, result: alAll.concat(looseMoves_(who, sid, alAll)).slice(0, ACT_LIST_MAX_) }));   // b692: from everywhere
     }
 
     /* Did this save land? A read, so no lock.
@@ -13751,7 +13752,7 @@ function logRows_(scoped, type) {
 
 var ACTIVITY_HEADERS = ['id','ts','season','who','action','text','locs','regions','moves','undo','undoneAt','undoneBy',
                         'parts','undoneParts', 'jrn', 'quiet', 'redo', 'whoKey'];
-/* Sales have their own log; these are not repeated here. */
+/* Written by jrnQuiet_, in words of their own (quietSay_); in the Activity Log with everything else since b692. */
 var ACTIVITY_SKIP = {
   /* Edits to a sale and marking one paid are logged since b295 (Gita: an edited
      payment "did not show up in the activity log"); a new sale stays in the sales log only. */
@@ -14212,6 +14213,14 @@ function describe_(action, p, result, moves, who) {
                            : 'Changed the saved contact ' + String(p.fromName || '').trim().slice(0, 80) + ' to ' + String(p.name || '').replace(/\s+/g, ' ').trim().slice(0, 80) + (String(p.phone || '').trim() ? ' with ' + String(p.phone || '').trim().slice(0, 30) : '') }; break;
     case 'ctPair':       if (result === 'same') return null; d = { text: 'Chose the right contact: ' + String(p.name || '').replace(/\s+/g, ' ').trim().slice(0, 80) + ' with ' + String(p.phone || '').trim().slice(0, 30) }; break;
     case 'openStock':    d = { text: (p.remove ? 'Took away the stock marker “' + String(p.name || '') + '” for ' : p.mark && p.mark !== 'open' ? 'Set the stock marker “' + String(p.name || '') + '” for ' : 'Set the opening stock for ') + openStockPlaceName_(p.place) }; break;
+    case 'exhibitAdd': d = { text: 'Marked ' + plural_(Math.max(1, Math.round(Number(p.qty) || 1)), 'copy', 'copies') + ' of ' + bookName_(String(p.bookId || '')) + ' as being exhibited at ' + locLabel_(p.location) }; break;
+    case 'exhibitReturn': {
+      var exr = exhibitRows_().filter(function (x) { return String(x.id) === String(p.id || ''); })[0] || {};
+      d = { text: 'Returned an exhibition copy of ' + bookName_(String(exr.bookId || '')) + ' to stock' + (exr.location ? ' at ' + locLabel_(String(exr.location)) : '') };
+      if (exr.location) locs[String(exr.location)] = 1; break; }
+    case 'setPayAcct': d = { text: 'Changed whose account “' + String(p.type || '').trim().slice(0, 40) + '” is' + (p.inhouse ? ': in-house' : p.owner ? ': ' + String(p.ownerName || p.owner).slice(0, 80) : p.outside ? ': outside' : '') }; break;
+    case 'poSheetSet': d = { text: (p.id ? 'Changed' : 'Connected') + ' the pre-order spreadsheet' + (p.title ? ' “' + String(p.title).slice(0, 80) + '”' : '') }; break;
+    case 'poSheetRemove': d = { text: 'Disconnected a pre-order spreadsheet' }; break;
     case 'setKey': case 'sellerLink': d = { text: 'Changed a share link' }; break;
     case 'setDriveFolder': case 'setSeasonFolder': d = { text: 'Changed where the spreadsheets are filed' }; break;
     case 'descriptionsSheet': d = { text: 'Made the AI Descriptions spreadsheet' }; break;
@@ -14267,7 +14276,8 @@ function activityRecord_(action, p, result, who) {
   if (same && EDIT_ONLY_[action]) return;       // an Edit saved with nothing changed leaves no line (Gita, 28 Dec 2026)
   if (ACTIVITY_SKIP[action] && !(action === 'uncatSale' && p.editId)) {
     // Not in the Activity Log, but the ↶ arrow can still take it back (b347).
-    if (jrn) try { jrnQuiet_(action, p, result, who, jrn); } catch (e) {}
+    if (jrn || _jrnBig) try { jrnQuiet_(action, p, result, who, jrn); } catch (e) {}
+    else try { actNote_(action, p); } catch (e) {}
     return;
   }
   try {
@@ -14603,18 +14613,141 @@ function jrnQuiet_(action, p, result, who, jrn) {
   jrnRedoClear_();
   var locs = {}, regions = {};
   ['location', 'loc', 'acct', 'from', 'to', 'fromLoc', 'toLoc'].forEach(function (f) { if (p[f]) locs[String(p[f])] = 1; });
+  var say = quietSay_(action, jrnOf_({ jrn: jrn }) || []);     // b692: what it was, for whom and where
+  (say ? say.locs : []).forEach(function (l) { locs[l] = 1; });
   Object.keys(locs).forEach(function (l) { var r = regionOfAnyLoc_(l); if (r) regions[r] = 1; });
   dbInsert_('_activity', { id: jrnId_(action + jrn), ts: new Date(),
     season: String(p.season || activeSeasonId_()), who: _cashBy || '', action: action,
-    text: (jrnQuietText_(action, p, result) + (p.withRasika && /^(sell|sellBundle|donate)$/.test(action) ? ', cash already with Rasika' : '')).slice(0, 900), locs: Object.keys(locs).join(','), regions: Object.keys(regions).join(','),
-    moves: '', undo: JSON.stringify({ type: 'jrn' }), undoneAt: '', undoneBy: '', parts: '', undoneParts: '',
+    text: ((say && say.text || jrnQuietText_(action, p, result)) + (p.withRasika && /^(sell|sellBundle|donate)$/.test(action) ? ', cash already with Rasika' : '')).slice(0, 900), locs: Object.keys(locs).join(','), regions: Object.keys(regions).join(','),
+    moves: '', undo: jrn ? JSON.stringify({ type: 'jrn' }) : '', undoneAt: '', undoneBy: '', parts: '', undoneParts: '',
     jrn: jrn, quiet: '1', redo: '', whoKey: _undoKey });
+}
+/* b692 (Gita, 29 Dec 2026, 1:43 PM IST: "the activity log shoudl record EVERYTHING"): a sale, a deletion, cash handed over,
+   a role or a person's own settings used to be kept for ↶ only, in words like "Deleted a sale". The Activity Log shows
+   them all now. What each one was is read from the rows it changed, so those already recorded say it too; nothing is
+   written again. {text, locs, lines: [[what, value]]}, or null when the rows do not tell more than its own words. */
+var ACT_NAMES_ = null;          // role and person names, handed over by the Cloudflare server
+function setActNames_(x) { ACT_NAMES_ = x || null; }
+var QUIET_MONEY_ = /^(sell|sellBundle|donate|uncatSale|deleteSale|deleteBundle|giveChange|setUsdActual|settle|deliver|handoverCash|handoverAnswer|payTxSent|payTxRecv|rcDraft|saveCloseDraft|exp\w*|fin\w*|reimb\w*|placeMeta\w*|bookWeight\w*)$/;
+function quietSay_(action, J) {
+  var at = function (l) { return l ? ' at ' + locLabel_(l) : ''; }, rows = function (t) { return J.filter(function (c) { return c && c.t === t; }); };
+  var out = { text: '', locs: [], lines: [] }, x, L;
+  if (/^(sell|sellBundle|donate|uncatSale|deleteSale|deleteBundle|giveChange|setUsdActual|settle|deliver)$/.test(action)) {
+    L = rows('_sales');
+    var gone = L.filter(function (c) { return c.b && !c.a; }), made = L.filter(function (c) { return c.a && !c.b; }), del = /^delete/.test(action);
+    L = (del && gone.length ? gone : !del && made.length ? made : L).map(function (c) { return del ? c.b || c.a : c.a || c.b; });
+    if (!L.length) return null;
+    var o = L[0], by = {}, legs = [], names = {}, n = 0;
+    L.forEach(function (r) {
+      if (r.bookId) { var q = Number(r.qty) || 1; by[r.bookId] = (by[r.bookId] || 0) + q; n += q; }
+      if (r.name) names[r.name] = 1;
+      eachLeg_(r, function (l) { if (l.type) legs.push((l.amt ? r2Text_(l.amt) + ' ' + l.cur + ' ' : '') + l.type); });
+      if (r.location && out.locs.indexOf(String(r.location)) < 0) out.locs.push(String(r.location));
+    });
+    var type = String(o.type), kind = type === 'PREORDER' ? 'a pre-order' : type === 'DONATION' ? 'a donation' : type === 'UNCAT' ? 'uncategorized sales'
+      : L.length > 1 || o.bundle ? 'a multi-book sale' : 'a sale';
+    var verb = del ? 'Deleted ' : { giveChange: 'Recorded change given for ', setUsdActual: 'Set the dollars received for ', settle: 'Settled the payment of ', deliver: 'Delivered ' }[action] || 'Recorded ';
+    var what = Object.keys(by).length > 1 ? plural_(n, 'book') + ' (' + titlesText_(by) + ')' : Object.keys(by).length ? (n > 1 ? n + ' × ' : '') + bookName_(Object.keys(by)[0]) : '';
+    out.text = verb + kind + (what ? ': ' + what : '') + (Object.keys(names).length ? ' for ' + Object.keys(names).join(', ') : '') + at(out.locs[0]);
+    if (legs.length) out.lines.push(['Payment', legs.join(' + ')]);
+    if (String(o.soldBy || '')) out.lines.push(['Sold by', String(o.soldBy)]);
+    if (o.ts) out.lines.push(['Sold on', String(o.ts).slice(0, 10)]);
+    if (String(o.comments || '')) out.lines.push(['Notes', String(o.comments).slice(0, 300)]);
+    return out;
+  }
+  if (/^handover(Cash|Answer)$/.test(action)) {
+    x = rows('_handovers')[0]; x = x && (x.a || x.b); if (!x) return null;
+    var amt = {}; try { amt = JSON.parse(String(x.amounts || '{}')) || {}; } catch (e) { amt = {}; }
+    var cash = Object.keys(amt).map(function (c) { return r2Text_(amt[c]) + ' ' + c; }).join(' and ') + ' cash';
+    out.text = action === 'handoverCash' ? 'Handed over ' + cash + (x.toName ? ' to ' + x.toName : '') + at(String(x.location || ''))
+      : 'Marked ' + cash + ' from ' + (x.fromName || 'a seller') + ' as ' + (String(x.status) === 'received' ? 'received' : 'not received') + at(String(x.location || ''));
+    if (x.location) out.locs.push(String(x.location));
+    return out;
+  }
+  if (/^payTx(Sent|Recv)$/.test(action)) {
+    x = rows('_paytx')[0]; x = x && (x.a || x.b); if (!x) return null;
+    out.text = 'Marked ' + String(x.amt || '') + ' ' + String(x.cur || '') + ' ' + String(x.fromType || '') + ' as ' + (action === 'payTxSent' ? 'transferred' : 'received') + ' in ' + String(x.toType || 'the in-house account') + at(String(x.location || ''));
+    if (x.location) out.locs.push(String(x.location));
+    return out;
+  }
+  if (/^people(Edit|Remove)$/.test(action)) {
+    var N = ACT_NAMES_, who = '', gave = [], took = [];
+    if (!N) return null;
+    var role = function (g) { return N.role(g.role) + (g.placeId ? ' (' + placeName_(g.placeId) + ')' : ''); };
+    J.forEach(function (c) { var g = c && (c.a || c.b); if (!g) return;
+      if (/^@(grant|person|pref)$/.test(String(c.t)) && !who) who = N.person(String(g.email || (c.t === '@person' ? c.k : '') || ''));
+      if (c.t !== '@grant') return;
+      if (c.b && c.a) { if (role(c.b) !== role(c.a)) { took.push(role(c.b)); gave.push(role(c.a)); } }
+      else (c.a ? gave : took).push(role(g)); });
+    gave = gave.filter(function (r) { var i = took.indexOf(r); if (i < 0) return true; took.splice(i, 1); return false; });   // the same role, kept under a new id
+    if (!who || !(gave.length + took.length)) return null;
+    out.text = action === 'peopleRemove' ? 'Took away ' + took.concat(gave).join(', ') + ' from ' + who
+      : 'Changed the roles of ' + who + ': ' + (gave.length ? 'gave ' + gave.join(', ') : '') + (gave.length && took.length ? '; ' : '') + (took.length ? 'took away ' + took.join(', ') : '');
+    return out;
+  }
+  return null;
+}
+/* An entry's words, places and regions, filled in for one recorded in fewer words than it has now. */
+function actSaid_(e) {
+  var say = String(e.quiet) === '1' ? quietSay_(String(e.action), jrnOf_(e) || []) : null, locs = String(e.locs || '') || (say ? say.locs.join(',') : ''), regs = {};
+  if (say) locs.split(',').forEach(function (l) { var x = regionOfAnyLoc_(l); if (x) regs[x] = 1; });
+  return { text: say && say.text || String(e.text || ''), locs: locs, regions: String(e.regions || '') || Object.keys(regs).join(',') };
+}
+/* A season, region or event by name, wherever it is. */
+function placeName_(id) {
+  id = String(id || '');
+  var r = allRegionsEverywhere_().filter(function (x) { return x.regionId === id; })[0], ev = r ? null : eventById_(id), s = r || ev ? null : seasonById_(id);
+  return r ? r.name : ev ? ev.name : s ? s.name : 'a place since deleted';
+}
+/* What is saved without changing a record (a message in a call for help, a reconciliation kept part-way) has a line too. */
+function actNote_(action, p) {
+  var loc = String(p.location || p.id || ''), text = action === 'supportMsg' ? 'Wrote in a call for help'
+    : action === 'rcDraft' && !p.clear ? 'Saved an unfinished reconciliation of ' + locLabel_(loc)
+    : action === 'rcDraft' && p.over ? 'Started the reconciliation of ' + locLabel_(loc) + ' over'
+    : action === 'saveCloseDraft' && !p.clear ? 'Saved unfinished closing answers for ' + (p.kind === 'region' || p.kind === 'season' ? placeName_(loc) : locLabel_(loc)) : '';
+  if (!text) return;
+  activitySheet_(); dbAddCols_('_activity', ACTIVITY_HEADERS);
+  var isLoc = action !== 'supportMsg' && !/^(region|season)$/.test(String(p.kind || '')), reg = action === 'supportMsg' ? '' : p.kind === 'region' ? loc : isLoc ? regionOfAnyLoc_(loc) : '';
+  dbInsert_('_activity', { id: 'A' + Utilities.getUuid().replace(/-/g, '').slice(0, 10), ts: new Date(), season: String(p.season || activeSeasonId_()), who: _cashBy || '',
+    action: action, text: text, locs: isLoc ? loc : '', regions: reg || '', moves: '', undo: '', undoneAt: '', undoneBy: '', parts: '', undoneParts: '',
+    jrn: '', quiet: '1', redo: '', whoKey: _undoKey });
+}
+/* Who is shown one of those: sales and cash, a role that looks after them there (never the books-only roles); roles,
+   permissions and people's own settings, Universal and App Developers. */
+function maySeeQuiet_(who, action, regions) {
+  var parts = who.combo || [who];
+  if (QUIET_MONEY_.test(action)) return parts.some(function (w) { return !w.inventory && (w.role === 'admin' || (w.role === 'coordinator' && regions.some(function (x) { return whoHasRegion_(w, x); }))); });
+  return parts.some(function (w) { return w.role === 'admin' && !w.inventory && !w.allSales; });
+}
+/* Whether Delete in the log may take it back: people's own settings are theirs alone, roles and permissions an App Developer's. */
+function mayUndoQuiet_(who, r) {
+  if (who.role !== 'admin' || !maySeeQuiet_(who, String(r.action), [])) return false;
+  if (QUIET_MONEY_.test(String(r.action))) return true;
+  return (!!_undoKey && String(r.whoKey || '') === _undoKey) || (!!who.appDev && !/^setMy/.test(String(r.action)));
+}
+/* Movements of books from before the log was kept, one line each, wherever they were (the app adds the open season's own). */
+function looseMoves_(who, seasonId, have) {
+  var regs = {}, of = {}, known = {}, out = [];
+  allRegionsEverywhere_().forEach(function (r) { regs[r.regionId] = r; if (r.whLoc) of[r.whLoc] = r.regionId; });
+  objectsOf_('_events').forEach(function (e) { of[String(e.eventId)] = String(e.regionId || ''); });
+  objectsOf_('_holders').forEach(function (h) { of[String(h.holderId)] = String(h.regionId || ''); });
+  have.forEach(function (e) { e.moves.forEach(function (i) { known[i] = 1; }); });
+  objectsOf_('_stockmoves').forEach(function (m) {
+    if (!m || !m.id || known[String(m.id)] || !(Number(m.qty) || 0)) return;
+    var rs = [of[String(m.toLoc || '')], of[String(m.fromLoc || '')]].filter(Boolean);
+    if (seasonId && !rs.some(function (x) { return (regs[x] || {}).seasonId === seasonId; })) return;
+    if (who.role !== 'admin' && !rs.some(function (x) { return whoHasRegion_(who, x); })) return;
+    out.push({ id: 'MV:' + m.id, moveId: String(m.id), ts: m.ts, who: String(m.by || ''), whoId: String(m.byId || ''), action: '', season: String((regs[rs[0]] || {}).seasonId || ''),
+      text: hqWhText_(moveLine_({ kind: String(m.kind), from: String(m.fromLoc || ''), to: String(m.toLoc || ''), bookId: String(m.bookId), qty: Number(m.qty) || 0 })) + (m.note ? ' — “' + m.note + '”' : ''),
+      locs: [String(m.fromLoc || ''), String(m.toLoc || '')].filter(Boolean), regions: rs, moves: [String(m.id)], canUndo: true, undoneAt: '', undoneBy: '', parts: [], loose: true });
+  });
+  return out;
 }
 function jrnTs_(v) { var n = new Date(v).getTime(); return isNaN(n) ? 0 : n; }
 function jrnLogLine_(e, pre) {
   dbInsert_('_activity', { id: 'A' + Utilities.getUuid().replace(/-/g, '').slice(0, 10), ts: new Date(),
     season: String(e.season || ''), who: _cashBy || '', action: 'undoActivity',
-    text: (pre + String(e.text || '')).slice(0, 900), locs: String(e.locs || ''), regions: String(e.regions || ''),
+    text: (pre + actSaid_(e).text).slice(0, 900), locs: actSaid_(e).locs, regions: actSaid_(e).regions,
     moves: '', undo: '', undoneAt: '', undoneBy: '', parts: '', undoneParts: '' });
 }
 /* ↶ : your most recent change that is still in place. */
@@ -14655,24 +14788,40 @@ function doRedoLast(p, who) {
 
 /* The log, for one season (and, on a regional link, one region), or with no
    season the whole of it. Newest first. */
+var ACT_LIST_MAX_ = 6000;
 function activityList_(who, seasonId, only) {
   if (!dbHas_('_activity')) return [];
-  var seasonRegions = {};
+  var seasonRegions = {}, shipAt = null;
+  // b692: a batch on the road is found under the place it goes to, in any season.
+  var goesTo = function (locs) {
+    var ids = locs.filter(function (l) { return /^sh_/.test(l); }); if (!ids.length) return undefined;
+    if (!shipAt) { shipAt = {}; shipmentsAll_().forEach(function (s) { shipAt[s.shipId] = String(s.toLoc || (regionById_(s.toRegion) || {}).whLoc || ''); }); }
+    var to = ids.map(function (l) { return shipAt[l]; }).filter(Boolean);
+    return to.length ? to : undefined;
+  };
   allRegionsEverywhere_().forEach(function (r) { if (r.seasonId === seasonId) seasonRegions[r.regionId] = 1; });
   var out = [];
   objectsOf_('_activity').forEach(function (r) {
     if (!r || !r.id) return;
     if (only && !only(whoKeyMail_(r.whoKey), r.who)) return;   // b570: one person's
-    if (String(r.quiet) === '1') return;          // a sale and the like: kept for ↶ only (b347)
-    var regions = String(r.regions || '').split(',').filter(Boolean);
+    var regions = String(r.regions || '').split(',').filter(Boolean), locs = String(r.locs || '').split(',').filter(Boolean);
+    /* b692 (Gita: "the activity log shoudl record EVERYTHING"): a sale and the like, hidden until now (b347). */
+    var quiet = String(r.quiet) === '1', say = null;
+    if (quiet) {
+      if (/^A change \(/.test(String(r.text)) || r.action === 'supportSeen') return;     // it changed nothing
+      say = quietSay_(String(r.action), jrnOf_(r) || []);
+      if (say) say.locs.forEach(function (l) { if (locs.indexOf(l) < 0) locs.push(l); });
+      if (!regions.length) locs.forEach(function (l) { var x = regionOfAnyLoc_(l); if (x && regions.indexOf(x) < 0) regions.push(x); });
+      if (!maySeeQuiet_(who, String(r.action), regions)) return;
+    }
     var mine = !seasonId || String(r.season) === seasonId || regions.some(function (x) { return seasonRegions[x]; });
     if (!mine) return;
     if (who.role !== 'admin' && !regions.some(function (x) { return whoHasRegion_(who, x); })) return;
     out.push({ id: String(r.id), ts: r.ts, who: String(r.who || ''), whoId: whoKeyMail_(r.whoKey), action: String(r.action || ''), season: String(r.season || ''),
-      text: hqWhText_(stockEntryText_(r)), locs: String(r.locs || '').split(',').filter(Boolean), regions: regions,
-      moves: String(r.moves || '').split(',').filter(Boolean),
-      facts: actFacts_(r, who), real: who.appDev && String(r.realBy || '') ? String(r.realName || r.realBy) : undefined,   // b658: App Developers only
-      canUndo: (String(r.action) === 'addBook' ? !!addedBookId_(r) : !!String(r.undo || '')) && !r.undoneAt, undoneAt: r.undoneAt || '', undoneBy: String(r.undoneBy || ''),
+      text: hqWhText_(say && say.text ? say.text + (/, cash already with Rasika$/.test(String(r.text)) ? ', cash already with Rasika' : '') : quiet ? String(r.text || '').replace(/\byour own\b/g, 'their own').replace(/\byour\b/g, 'their').replace(/\byou see\b/g, 'they see') : stockEntryText_(r)), locs: locs, at: goesTo(locs), regions: regions,
+      moves: quiet ? (jrnOf_(r) || []).filter(function (c) { return c && c.t === '_stockmoves'; }).map(function (c) { return String(c.k); }) : String(r.moves || '').split(',').filter(Boolean),
+      facts: quiet ? { all: say ? say.lines : [] } : actFacts_(r, who), sk: quiet && only ? quietKeys_(r) : undefined, real: who.appDev && String(r.realBy || '') ? String(r.realName || r.realBy) : undefined,   // b658: App Developers only
+      canUndo: (String(r.action) === 'addBook' ? !!addedBookId_(r) : !!String(r.undo || '') && (!quiet || mayUndoQuiet_(who, r))) && !r.undoneAt, undoneAt: r.undoneAt || '', undoneBy: String(r.undoneBy || ''),
       parts: (function () {
         var gone = String(r.undoneParts || '').split(',').filter(Boolean);
         var list = []; try { list = JSON.parse(String(r.parts || '[]')) || []; } catch (e) { list = []; }
@@ -14701,7 +14850,13 @@ function activityList_(who, seasonId, only) {
       undoBook: addedBookId_(r),
       tgt: actTarget_(r) });
   });
-  return out.reverse().slice(0, 1500);
+  return out.reverse().slice(0, ACT_LIST_MAX_);
+}
+/* The sales and cash records a line made, as personLog_ names them, so it does not list them twice. */
+function quietKeys_(r) {
+  if (!/^(sell|sellBundle|donate|uncatSale|handoverCash|handoverAnswer)$/.test(String(r.action))) return [];
+  return (jrnOf_(r) || []).filter(function (c) { return c && c.a; }).map(function (c) {
+    return c.t === '_sales' ? 'SL:' + String(c.a.bundle || c.a.saleId) : c.t === '_handovers' ? 'HO:' + String(c.a.id) : ''; }).filter(Boolean);
 }
 /* b592 (Gita, 26 Dec: "Edit should be for everythign in acitivy log"): the record an entry changed, so ✏️ Edit can open
    the screen where that record is edited. Read from what the change itself kept (its undo, then its journal); a record
@@ -14927,6 +15082,8 @@ function personLog_(who, seasonId, person) {
     if (only(h.fromId, h.fromName)) add('HO:' + h.id, h.ts, h.location, h.fromName, h.fromId, 'Handed over cash' + at(h.location) + (h.toName ? ' to ' + h.toName : ''));
     else if (h.answeredAt && only('', h.answeredBy)) add('HO:' + h.id, h.answeredAt, h.location, h.answeredBy, '', 'Marked cash from ' + (h.fromName || 'a seller') + ' as ' + (String(h.status) === 'received' ? 'received' : 'not received') + at(h.location));
   });
+  var listed = {}; out.forEach(function (e) { if (e.own) listed[e.id] = 1; });
+  out = out.filter(function (e) { var k = e.sk || []; delete e.sk; return !k.some(function (x) { return listed[x]; }); });
   // A movement with no Activity Log line of its own.
   var known = {};
   acts.forEach(function (a) { String(a.moves || '').split(',').forEach(function (i) { if (i) known[i] = 1; }); });
@@ -14935,7 +15092,7 @@ function personLog_(who, seasonId, person) {
     var loc = place(m.toLoc) ? m.toLoc : m.fromLoc;
     add('MV:' + m.id, m.ts, loc, m.by, m.byId, moveLine_({ kind: String(m.kind), from: String(m.fromLoc || ''), to: String(m.toLoc || ''), bookId: String(m.bookId), qty: Number(m.qty) || 0 }));
   });
-  return out.sort(function (a, b) { return jrnTs_(b.ts) - jrnTs_(a.ts); }).slice(0, 1500);
+  return out.sort(function (a, b) { return jrnTs_(b.ts) - jrnTs_(a.ts); }).slice(0, ACT_LIST_MAX_);
 }
 
 /* A stock entry's headline in today's words, however long ago it was written:
@@ -15172,6 +15329,7 @@ function doUndoActivity(p, who) {
   objectsOf_('_activity').forEach(function (r) { if (String(r.id) === id) e = r; });
   if (!e) throw new Error('That entry is no longer in the log.');
   if (e.undoneAt) return 'already';                          // a resend: done already
+  if (String(e.quiet) === '1' && !mayUndoQuiet_(who, e)) throw new Error('This one is not yours to undo here.');   // b692
   var u = null; try { u = JSON.parse(String(e.undo || '')); } catch (x) { u = null; }
   if (!u && addedBookId_(e)) u = { type: 'book', bookId: addedBookId_(e) };
   if (!u) throw new Error('This one cannot be undone here.');
@@ -15260,7 +15418,7 @@ function doUndoActivity(p, who) {
   dbUpdate_('_activity', lastOnly_('_activity', { id: id }), { undoneAt: new Date(), undoneBy: _cashBy || '' });
   dbInsert_('_activity', { id: 'A' + Utilities.getUuid().replace(/-/g, '').slice(0, 10), ts: new Date(),
     season: String(e.season || ''), who: _cashBy || '', action: 'undoActivity',
-    text: 'Undid: ' + String(e.text || '') + cascadeWords_(), locs: String(e.locs || ''), regions: String(e.regions || ''),
+    text: 'Undid: ' + actSaid_(e).text + cascadeWords_(), locs: actSaid_(e).locs, regions: actSaid_(e).regions,
     moves: '', undo: '', undoneAt: '', undoneBy: '' });
   return 'undone';
 }

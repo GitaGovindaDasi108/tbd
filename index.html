@@ -3897,7 +3897,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b688</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b692</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -20321,7 +20321,7 @@ document.addEventListener('click', async e=>{
   const loc = b.dataset.rcover;
   if(!await askSure('Start this reconciliation over? What you saved is cleared.', 'Start over')) return;
   rcDraftReset(loc);
-  commit({action:'rcDraft', location:loc, clear:true}, st=>{ st.rcDrafts = (st.rcDrafts||[]).filter(x=>x.location!==loc); }, null, {keepOpen:true});
+  commit({action:'rcDraft', location:loc, clear:true, over:true}, st=>{ st.rcDrafts = (st.rcDrafts||[]).filter(x=>x.location!==loc); }, null, {keepOpen:true});
   reconModal(loc);
 });
 function reconModal(loc, mode){
@@ -41911,6 +41911,8 @@ function actView(e){
   }
   if((m = /^((?:Closed .+ automatically|Reopened .+?|Moved \d+ sales?\b.+?)) \(([^()]+)\)(, with .+)?$/.exec(t)) && !/^Warehouse/.test(m[2])) return done(m[1], [[/^Moved/.test(m[1]) ? 'Books' : 'Why', m[2]]].concat(m[3] ? [['Also moved', m[3].slice(7)]] : []));
   if((m = /^(Closed (?:season )?[\s\S]+?) — ([\s\S]+)$/.exec(t))) return done(m[1], [['What followed', m[2]]]);
+  // b692: a sale, a deletion, a role and the like: what the server read of it, below the sentence.
+  if(f.all && f.all.length) more.push(...f.all.map(([k, x])=>[k, k==='Payment' ? actPay(x) : k==='Sold on' && !isNaN(new Date(x)) ? new Date(x + 'T12:00').toLocaleDateString(LOCALE, {day:'numeric', month:'long', year:'numeric'}) : x]));
   /* Anything longer, or new since: cut where it says "what: which", the whole of it below. */
   t = t.replace(/ → /g, ' to ');
   if(t.length > 110) return done(actCut(t, 100), [['In full', t]]);
@@ -42024,19 +42026,41 @@ function personLogModal(name, id){
    Practice first. */
 const AL_PLACE_ON = true, AL_EDIT_ON = true;   // b626: live (Gita, 27 Dec 2026, 9:41 AM IST: "all live")
 let AL_PLACE = '';
+/* b692 (Gita, 29 Dec 2026, 1:42 PM IST: "I Should be able to search anywhere from anywhere in the app. Right now it's only
+   lettin gme search from where I am"): every place the person's log covers, whichever page it is opened from: for Global
+   Level's roles every season's and Global Level's own, for the others their own regions. Where they stand comes first. */
+function alRegions(){
+  const here = STATE.activeSeason, own = (STATE.regions||[]).map(r=>Object.assign({}, r, {seasonId:r.seasonId || here})), has = new Set(own.map(r=>r.regionId));
+  const all = own.concat(booksAdmin() ? (STATE.allRegions||[]).filter(r=>!has.has(r.regionId)) : []);
+  const order = [here, HQ_ID].concat((STATE.seasons||[]).map(s=>s.seasonId)), rank = r => { const i = order.indexOf(r.seasonId); return r.regionId===CUR_REGION ? -1 : i < 0 ? 99 : i; };
+  return all.map((r, i)=>({r, i})).sort((a, b)=>rank(a.r)-rank(b.r) || a.i-b.i).map(x=>x.r);
+}
+const alSeasonName = id => id===HQ_ID ? 'Global Level' : ((STATE.seasons||[]).find(s=>s.seasonId===id)||{}).name || '';
+function alBoth(a, b, key){ const m = new Map(); (b||[]).concat(a||[]).forEach(x=>m.set(x[key], x)); return [...m.values()]; }   // the open season's own over the short lists of every season
 function alPlaceItems(){
-  const regs = (CUR_LEVEL==='season' || !CUR_REGION) ? (STATE.regions||[]) : [currentRegion()].filter(Boolean);
-  const out = [{v:'', l:'Everywhere'}];
-  regs.forEach(r=>{
-    out.push({v:'hd:' + r.regionId, l:r.name, kind:'head'});
-    if(r.whLoc) out.push({v:r.whLoc, l:r.name + ' (warehouse)', up:[r.name]});
-    (typeof swListOf==='function' ? swListOf(STATE, r.regionId) : []).forEach(h=>out.push({v:h.holderId, l:h.name + ' (sub-warehouse)', up:[r.name]}));
-    (STATE.events||[]).filter(e=>e.regionId===r.regionId).forEach(e=>out.push({v:e.eventId, l:e.name, up:[r.name]}));
+  const out = [{v:'', l:'Everywhere'}], evs = alBoth(STATE.events, STATE.allEvents, 'eventId'), hds = alBoth(STATE.holders, STATE.allHolders, 'holderId').filter(h=>!h.archived);
+  const byName = (a, b)=>String(a.name||'').localeCompare(String(b.name||''));
+  alRegions().forEach(r=>{
+    const sn = alSeasonName(r.seasonId), far = r.seasonId!==STATE.activeSeason && r.regionId!==HQ_REGION, up = [r.name, sn];
+    const add = (v, l) => out.push({v, l, up, shown: far && sn ? l + ' · ' + sn : l});
+    out.push({v:'hd:' + r.regionId, l:r.regionId===HQ_REGION || !sn ? r.name : r.name + ' · ' + sn, kind:'head'});
+    if(r.whLoc) add(r.whLoc, r.regionId===HQ_REGION ? HQ_WH_NAME : r.name + ' (warehouse)');
+    hds.filter(h=>h.regionId===r.regionId).sort(byName).forEach(h=>add(h.holderId, h.name + ' (sub-warehouse)'));
+    evs.filter(e=>e.regionId===r.regionId).forEach(e=>add(e.eventId, e.name));
   });
   return out;
 }
+/* The names of an entry's places, region and season, so typing any of them finds it. */
+function alPlaceNames(){
+  const reg = {}, loc = {};
+  alBoth(STATE.regions, STATE.allRegions, 'regionId').forEach(r=>{ reg[r.regionId] = r.name + ' ' + alSeasonName(r.seasonId || STATE.activeSeason); if(r.whLoc) loc[r.whLoc] = (r.regionId===HQ_REGION ? HQ_WH_NAME + ' ' : '') + reg[r.regionId]; });
+  alBoth(STATE.events, STATE.allEvents, 'eventId').forEach(e=>{ loc[e.eventId] = e.name; });
+  alBoth(STATE.holders, STATE.allHolders, 'holderId').forEach(h=>{ loc[h.holderId] = h.name; });
+  return e => (e.locs||[]).concat(e.at||[]).map(l=>loc[l]||'').concat((e.regions||[]).map(r=>reg[r]||''), alSeasonName(e.season)).join(' ');
+}
 function alAtPlace(e){
   if(!AL_PLACE_ON || !AL_PLACE) return true;
+  if((e.at||[]).includes(AL_PLACE)) return true;
   return (e.locs||[]).some(l=>{ if(l===AL_PLACE) return true;
     if(!/^sh_/.test(l)) return false;
     const sh = (STATE.shipments||[]).find(x=>x.shipId===l);
@@ -42173,14 +42197,14 @@ function activityModal(){
   if(isSeller()) return;
   const sid = ACT_ALL;
   let list = activityCacheLoad(sid) || [], fresh = false;
-  const where = CUR_LEVEL==='season' ? (STATE.seasonName||'this season')
-    : CUR_LEVEL==='event' ? locName(CUR_LOC) : ((currentRegion()||{}).name || 'this region');
+  const places = alPlaceItems(), placeWords = alPlaceNames();
+  if(!places.some(x=>x.v===AL_PLACE)) AL_PLACE = '';   // b692: a place no longer listed never filters unseen
   openModal(`
     ${mHead('Activity Log')}
     <div class="m-body">
       <div class="hint">All activity from the app is logged here.<br>Delete with care.</div>
       <input id="alSearch" class="al-search" type="search" placeholder="Search — a title, a place, a name">
-      ${AL_PLACE_ON ? `<div class="field al-place"><label>Place</label>${comboHTML('alPlaceC', (alPlaceItems().find(x=>x.v===AL_PLACE)||{l:'Everywhere'}).l, 'Search places')}</div>` : ''}
+      ${AL_PLACE_ON ? `<div class="field al-place"><label>Place</label>${comboHTML('alPlaceC', (x=>x.shown || x.l)(places.find(x=>x.v===AL_PLACE)), 'Search places')}</div>` : ''}
       <div id="alState" class="hint sp-loading"><span class="spin-d"></span></div>
       <div id="alList" class="al-list"></div>
       <div class="err" id="modalErr"></div>
@@ -42189,11 +42213,13 @@ function activityModal(){
 
   const day = d => d.toLocaleDateString(LOCALE, {weekday:'long', day:'numeric', month:'long'});
   const time = d => d.toLocaleTimeString(LOCALE, {hour:'2-digit', minute:'2-digit'});
+  const WORDS = new WeakMap(), words = e => { let w = WORDS.get(e); if(w===undefined) WORDS.set(e, w = fold(actWords(e, actView(e)) + ' ' + placeWords(e))); return w; };
+  const mayTake = e => e.canUndo && (!e.loose || (STATE.stockMoves||[]).some(m=>String(m.id)===String(e.moveId)));   // an old movement of another season: from its own season
   function draw(){
     if(!$('#alList')) return;
     const q = fold(($('#alSearch').value||'').trim());
     const all = activityHere(list.concat(looseMoveEntries(list)))
-      .filter(e=>!q || fold(actWords(e, actView(e))).includes(q))
+      .filter(e=>!q || words(e).includes(q))
       .filter(alAtPlace)
       .sort((a,b)=>new Date(b.ts)-new Date(a.ts));
     /* The most recent first, a page at a time (Gita, 2026-10-20: the list
@@ -42218,7 +42244,7 @@ function activityModal(){
             ? `${(whoOn()||e.who||actSeasonTag(e))?' · ':''}<span class="al-undone">Undone${e.undoneBy?' by '+byHTML(e.undoneBy):''}</span>`
             : (someGone ? `${(whoOn()||e.who||actSeasonTag(e))?' · ':''}<span class="al-undone">Partly undone</span>` : '')}</div>
           ${dd}</div>
-        <div class="al-act">${alCanEdit(e) ? `<button type="button" class="btn btn-ghost btn-sm" data-aledit="${esc(e.id)}">✏️ Edit</button>` : ''}${(e.canUndo && !undone)
+        <div class="al-act">${alCanEdit(e) ? `<button type="button" class="btn btn-ghost btn-sm" data-aledit="${esc(e.id)}">✏️ Edit</button>` : ''}${(mayTake(e) && !undone)
           ? `<button type="button" class="btn btn-danger btn-sm" data-alundo="${esc(e.id)}">${parts.length>1?'Delete all':'Delete'}</button>` : ''}</div>
       </div>`;
     });
@@ -42228,7 +42254,7 @@ function activityModal(){
   }
   let showN = AL_PAGE;
   $('#alSearch').addEventListener('input', ()=>{ showN = AL_PAGE; draw(); });
-  if(AL_PLACE_ON) comboBind('alPlaceC', alPlaceItems(), AL_PLACE, v=>{ AL_PLACE = v; showN = AL_PAGE; draw(); });
+  if(AL_PLACE_ON) comboBind('alPlaceC', places, AL_PLACE, v=>{ AL_PLACE = v; showN = AL_PAGE; draw(); });
   $('#alList').addEventListener('click', async e=>{
     if(e.target.closest('[data-almore]')){ showN += AL_PAGE; draw(); return; }
     const ed = e.target.closest('[data-aledit]');
@@ -42292,8 +42318,8 @@ function activityModal(){
     if(!entry.loose && await undoCascade(ids, {action:'undoActivity', id:entry.id}, refetch)) return;
     if(!undoMovesFit(ids)) return;
     if(entry.loose){
-      commit({action:'undoStockMove', id:entry.moveId}, st=>undoMovesLocal(st, ids), 'Undone', {keepOpen:true, onDone:()=>undoCostsGone(ids)});
-      draw(); return;
+      commit({action:'undoStockMove', id:entry.moveId}, st=>undoMovesLocal(st, ids), 'Undone', {keepOpen:true, onDone:()=>undoCostsGone(ids), onFail:()=>refetch().catch(()=>{})});
+      list = list.filter(x=>x.id!==entry.id); activityCacheSave(sid, list); draw(); return;
     }
     const was = JSON.stringify(entry);
     entry.undoneAt = new Date().toISOString(); entry.undoneBy = meLabel(); entry.canUndo = false;
