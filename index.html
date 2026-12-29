@@ -3850,7 +3850,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
 .ppl-ed .row2{grid-template-columns:minmax(0,1fr);flex-direction:column;gap:0}   /* whole role and place names */
 .ppl-loc{font-size:12.5px;font-weight:700;color:var(--plum);margin:12px 0 5px;overflow-wrap:anywhere}
 .cash-sub + .ppl-loc{margin-top:2px}
-.ppl-c[hidden],.ppl-loc[hidden]{display:none !important} .ppl-find{margin:2px 0 8px}   /* b701: App access search */
+.ppl-c[hidden],.ppl-loc[hidden]{display:none !important} .ppl-find{margin:2px 0 8px}   /* b715: App access search */
 .ppl-edb{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .ppl-bulk .field{margin-bottom:6px}   /* b677 */
 .ppl-form :is(.field,label)[hidden],.pa-ov .field[hidden]{display:none}
@@ -7148,7 +7148,7 @@ function pplRoleSort(a, b){
   }
   return String(a.placeId||'').localeCompare(String(b.placeId||'')) || roleRank(a.role) - roleRank(b.role);
 }
-/* b701 (Gita, practice Build Note #224, 28 Dec 2026: "I need to be able to search the app access protocol for names."): App
+/* b715 (Gita, practice Build Note #224, 28 Dec 2026: "I need to be able to search the app access protocol for names."): App
    access › People has a search box: only the people whose name (or Google address) has the words typed show, each place's
    heading with them. The words stay while the window redraws. Built for live. */
 const PPL_FIND_ON = true;
@@ -7893,7 +7893,7 @@ const NOTE_KINDS = {
   lowcrit:['🔴','Critical low stock'], lowrev:['🟠','Review stock'],                  // b459
   ordship:['📮','Sales to ship'],                                         // b633 (practice)
   ssconf:['📬','Deliveries to confirm'],                                  // b642 (practice)
-  ssassign:['📬','Delivery confirmation to assign'],                     // b701
+  ssassign:['📬','Delivery confirmation to assign'],                     // b715
   pocity:['📍','Unmatched cities'],                                       // b574 (the owner only)
   permnew:['🔐','Permissions to set'],                                                  // b475
   autoclosed:['🔒','Closed by itself'],                                                // b499 (practice)
@@ -26849,7 +26849,7 @@ function lblSelectPop(pen){
 /** Put your wording in place of the original, wherever it appears. */
 let LBL_BUSY = false;
 const LBL_RETIRED = {'Dialog: Expenses › Expenses':'Expenses and Reimbursements'};
-/* b701 (Gita, live Build Note #37, 28 Dec 2026: App access says, "Cash With People" please decouple these titles and fix.): the
+/* b715 (Gita, live Build Note #37, 28 Dec 2026: App access says, "Cash With People" please decouple these titles and fix.): the
    Cash Tracker's table headings are plain words ("People", "Locations and Events", "Cash with others", "My cash") that other
    screens use too, so wording saved for them stays in the Cash Tracker instead of reaching every "People" in the app. */
 const LBL_HERE_ONLY = new Set(['Dialog: Cash Tracker › People', 'Dialog: Cash Tracker › Locations and Events', 'Dialog: Cash Tracker › Cash with others', 'Dialog: Cash Tracker › My cash']);
@@ -29089,10 +29089,10 @@ const CT_RASIKA = 'Rasika Siromani';
    what I handed her (a transfer I made) under My cash, everything else she holds (cash already with her, others' transfers)
    under Cash with others. Practice first. */
 const RAS_COL_ON = true;   // b670: live (Gita, 28 Dec 2026, 4:45 PM IST, on live: "She transfered 11000 to rasika that should be in her column. the 4700 was laready with rasiks, that should stay to the right.")
-const CT_MC_ON = true;
-/* b701 (Gita, practice Build Note #223, 28 Dec 2026: "If there is no one chosen to reconcile cash, then this should just say,
+const CT_MC_ON = true;   // b670: My cash drop-downs under My cash (live)
+/* b715 (Gita, practice Build Note #223, 28 Dec 2026: "If there is no one chosen to reconcile cash, then this should just say,
    "Me" - as in the person who has the cash."): with nobody chosen, the People row is "Me", under My cash. Built for live. */
-const CT_ME_ON = true;    // b670: My cash drop-downs under My cash (live)
+const CT_ME_ON = true;    // b715: built for live
 const PF_ON = true;   // b671: Transfer Cash: tick places to fill in their amounts, or type your own (live)
 const CTP_ON = true;   // b628/b629: Transfer to a person in the Cash Tracker (live, Gita's live Build Note 27 Dec 3:28 PM IST)
 const CT = {D:null, open:new Set(), busy:false};
@@ -38111,7 +38111,7 @@ const SALESHIP_ON = true;   // live since b689 (Gita, 29 Dec 2026, 1:37 PM IST: 
    from Specialized Sales while it is ticked); and a devotee in charge of delivery confirmation, someone in the app (it goes
    on their To Do, and on the Delegated list of whoever chose them) or a name typed in. */
 const SS_MOVE_ON = SALESHIP_ON, SS_CONF_ON = SALESHIP_ON;
-/* b701 (Gita, practice Build Note #225, 28 Dec 2026: "Devotee in charge of delivery confirmation is not optional. If we don't
+/* b715 (Gita, practice Build Note #225, 28 Dec 2026: "Devotee in charge of delivery confirmation is not optional. If we don't
    know, there should be a "To Be Assigned" Then a to-do comes up for the person entering to remind them to assign it."): the box
    must be filled; To Be Assigned puts "Assign who confirms delivery" on the chooser's To Do (Code.gs, kind ssassign) with an
    Assign button. The person named is asked "Please confirm when BUYER has received ..." (Code.gs). Built for live. */
@@ -38319,7 +38319,7 @@ function ssBind(old, onTick){
     err(){ if(!on()) return '';
       if(!payer() && !invOnly()) return 'Choose who pays for the shipping.';
       if(v('#ssCourier')==='devotee' && !v('#ssName')) return 'Who is taking it to the buyer? Enter the devotee’s name.';
-      if(SS_TBA_ON && $('#ssConfC') && !conf.id && !conf.name) return 'Choose the devotee in charge of delivery confirmation, or ' + SS_TBA + '.';   // b701
+      if(SS_TBA_ON && $('#ssConfC') && !conf.id && !conf.name) return 'Choose the devotee in charge of delivery confirmation, or ' + SS_TBA + '.';   // b715
       if(payer()==='us' && read && !$('#ssCost').hidden) return shipAskRead('sy').err || '';
       return ''; },
     // The name and number of a devotee are checked against the app's people, as in Transfer.

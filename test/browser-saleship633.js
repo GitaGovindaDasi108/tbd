@@ -65,11 +65,11 @@ const BUYER = 'Mahalakshmi Venkataraghavan Subramaniam';
     await fill('#cname', BUYER); await fill('#cphone', '+919876543210');
     await tap('#saveSale'); ck(T + 'who pays must be said', /who pays/.test(await err()), await err());
     await tap('#ssPay [data-ssp="buyer"]'); await fill('#ssAddr', '1203, Sri Radha Govinda Apartments, Sector 62, Noida, Uttar Pradesh 201309'); await fits('Buyer pays');
-    // b701 (Gita's Build Note #225): the devotee in charge of delivery confirmation must be chosen, or To Be Assigned.
-    await tap('#saveSale'); ck(T + 'delivery confirmation must be said (b701)', /delivery confirmation/.test(await err()), await err());
+    // b715 (Gita's Build Note #225): the devotee in charge of delivery confirmation must be chosen, or To Be Assigned.
+    await tap('#saveSale'); ck(T + 'delivery confirmation must be said (b715)', /delivery confirmation/.test(await err()), await err());
     await tap('#ssConfC .pp-in'); await page.waitForTimeout(200); await tap('#ssConfC .pp-row[data-v="-"]'); await page.waitForTimeout(150);
     await tap('#saveSale'); await saved(); let r = await ship();
-    ck(T + 'To Be Assigned is kept, chosen by me (b701)', r && r.confName === 'To Be Assigned' && !r.confId, r && [r.confName, r.confId]);
+    ck(T + 'To Be Assigned is kept, chosen by me (b715)', r && r.confName === 'To Be Assigned' && !r.confId, r && [r.confName, r.confId]);
     ck(T + 'saved with the sale, no courier yet', r && r.payer === 'buyer' && !r.sentAt && r.name === BUYER, r);
     ck(T + 'Sales Log: Pending Payment', await badge() === 'Pending Payment', await badge()); await fits('Sales Log row', rowOf);
     ck(T + 'nothing in transit yet', !(await page.locator('#transitPanel').isVisible()));

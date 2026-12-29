@@ -15794,7 +15794,7 @@ function setSaleShipOn_(v) { SALESHIP_ON_ = !!v; }
 var SALESHIP_HEADERS = ['id','payer','mode','carrier','phone','tracking','trackingUrl','eta','address','note','at','by','byId',
                         'sentAt','sentBy','sentById','delAt','delBy','delById','invAt','invBy','invById',
                         'confId','confName','confById'];   // b642: the devotee in charge of delivery confirmation, and who chose them
-var SS_TBA_ = 'To Be Assigned';   // b701: the delivery confirmation person is not known yet (index.html SS_TBA)
+var SS_TBA_ = 'To Be Assigned';   // b715: the delivery confirmation person is not known yet (index.html SS_TBA)
 var SALESHIP_TEXT_ = { carrier: 120, phone: 60, tracking: 120, trackingUrl: 500, eta: 10, address: 400, note: 500, confName: 120 };
 var SALE_SHIP_KEY_ = { sell: 'saleId', editSale: 'saleId', sellBundle: 'keepBundleId', editBundle: 'bundle' };
 var _saleShipDid = '';   // what the current request changed, for the Activity Log
@@ -16484,6 +16484,8 @@ function buildNotesAll_() {
    notes it built. When that build reaches the practice server (on merge), those notes move to Built by themselves, once:
    one row each, and only a note still under To Build (one put back by hand stays put; a build is done only once). */
 var BUILT_BY_CLAUDE_ = {
+  b715: ['bnmy7d9u4l3a5j', 'bnmy8xqcjgwpvw', 'bnmy8yxd5yjp0r',   // live #37 App access says People again; #38 tracking number opens the website and copies itself, and is on Sell to Ship's line; #39 no box over another (rule + check)
+         'bnmy7633z9w7zu', 'bnmy7bpud52x12', 'bnmy7bxy5gul26', 'bnmy7if3qb1ri6'],   // practice #223 "Me" in the Cash Tracker; #224 search names in People; #225 delivery confirmation required, To Be Assigned; #226 ↶ ↷ for every role
   b713: ['bnmy92puhzdegg'],   // practice #228 (live + practice): Sales to ship only on its own region's Regional Inventory Lead's To Do
   b694: ['bnmy8x6bhdbgif'],   // practice #227 (built for live): Reconcile's Transfer to Next Event uses the Pre-Settings (courier and receiver)
   b666: ['bnmy759gh5zuaf'],   // practice: an edited sale's shipping joins the sale, one box "2,500 + 300 shipping"
@@ -16880,12 +16882,12 @@ function noticesFor_(who, grant, email, opts) {
     if (r.delAt || String(r.confId || '').toLowerCase() !== meE) return;
     var nb = Object.keys(r.items).reduce(function (t, b) { return t + r.items[b]; }, 0), one = Object.keys(r.items)[0];
     add({ key: 'ssc:' + r.id, group: 'todo', kind: 'ssconf', loc: r.location, at: at(r.at), id: r.id,
-          // b701 (Gita, practice Build Note #225): "Please confirm when BUYER has received BOOK NAME (if just one) or # of BOOKS (if more than one)."
+          // b715 (Gita, practice Build Note #225): "Please confirm when BUYER has received BOOK NAME (if just one) or # of BOOKS (if more than one)."
           text: 'Please confirm when ' + (r.name || 'the buyer') + ' has received ' + (nb > 1 ? plural_(nb, 'book') : bookName_(one || '')),
           lines: [r.sentAt ? 'With ' + (r.carrier || r.tracking || 'the courier') : 'No courier yet'].concat(function () { var c = String(r.confById || '').toLowerCase(), n = c === meE ? '' : c === String(r.byId || '').toLowerCase() ? r.by : c === String(r.sentById || '').toLowerCase() ? r.sentBy : '';
             return n ? ['Asked by ' + n] : []; }()) });
   });
-  /* b701 (Gita, practice Build Note #225, 28 Dec 2026: "Devotee in charge of delivery confirmation is not optional. If we don't
+  /* b715 (Gita, practice Build Note #225, 28 Dec 2026: "Devotee in charge of delivery confirmation is not optional. If we don't
      know, there should be a "To Be Assigned" Then a to-do comes up for the person entering to remind them to assign it."): on the
      To Do of whoever chose To Be Assigned, until someone is named or the buyer has it. */
   if (SALESHIP_ON_ && meE && dbHas_('_saleships')) saleShipsAll_().forEach(function (r) {
