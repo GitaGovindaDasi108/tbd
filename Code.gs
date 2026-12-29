@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b710';
+var SERVER_BUILD = 'b712';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -16450,6 +16450,7 @@ function buildNotesAll_() {
    notes it built. When that build reaches the practice server (on merge), those notes move to Built by themselves, once:
    one row each, and only a note still under To Build (one put back by hand stays put; a build is done only once). */
 var BUILT_BY_CLAUDE_ = {
+  b712: ['bnmy92puhzdegg'],   // practice #228 (live + practice): Sales to ship only on its own region's Regional Inventory Lead's To Do
   b694: ['bnmy8x6bhdbgif'],   // practice #227 (built for live): Reconcile's Transfer to Next Event uses the Pre-Settings (courier and receiver)
   b666: ['bnmy759gh5zuaf'],   // practice: an edited sale's shipping joins the sale, one box "2,500 + 300 shipping"
   b664: ['bnmy74urzb2t31', 'bnmy74qxbkf85l'],   // live: no .00 on whole amounts in any currency; practice: Rasika's row in the Cash Tracker splits what I handed her from what is already with her
@@ -16828,6 +16829,10 @@ function noticesFor_(who, grant, email, opts) {
   if (SALESHIP_ON_ && dbHas_('_saleships')) saleShipsAll_().forEach(function (r) {
     var step = !r.sentAt ? 'send' : !r.delAt ? 'road' : (!r.paid && !r.invAt && money) ? 'inv' : '';
     if (!step || !covers(r.location)) return;
+    /* b712 (Gita, practice Build Note #228, 30 Dec 2026: "This is being shown in notifications for someone who has seller
+       permission for Mumbai. It should not be there." Ahmedabad's Sales to ship, on the To Do of Mumbai's Regional Inventory
+       Lead): a Regional Inventory Lead reaches the whole season to move books, but a sale to ship is only its own region's. */
+    if (who.invLead && regionOf(r.location) !== String(who.regionId || '')) return;
     var nb = Object.keys(r.items).reduce(function (t, b) { return t + r.items[b]; }, 0), one = Object.keys(r.items)[0];
     var what = (nb > 1 ? plural_(nb, 'book') : bookName_(one || '')) + (r.name ? ' \u2014 ' + r.name : '');
     add({ key: 'osh:' + r.id + ':' + step, group: 'todo', kind: 'ordship', loc: r.location, at: at(step === 'send' ? r.at : step === 'road' ? r.sentAt : r.delAt), id: r.id,
