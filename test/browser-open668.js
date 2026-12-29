@@ -82,7 +82,13 @@ async function run(name, vp) {
   let s = await seen();
   ck('a slow server: "Opening…" shows, not the old page (' + JSON.stringify(s) + ')', s.sign > 0 && !s.first);
   ck('…"Opening…" is centred and fits', await page.evaluate(() => { const r = document.querySelector('#bootMsg span').getBoundingClientRect(); return Math.abs((r.left + r.right) / 2 - innerWidth / 2) < 2 && r.left >= 0 && document.documentElement.scrollWidth <= innerWidth + 1; }));
+  // b711: meanwhile the page's own boxes, blank: same places and sizes as when the figures come, no name and no figure.
+  const boxes = () => page.evaluate(() => [...document.querySelectorAll('main .panel, main .tcard, main .book, main .qcard')].filter(e => e.offsetParent).map(e => { const r = e.getBoundingClientRect(); return [r.left, r.top + scrollY, r.width, r.height].map(Math.round).join(); }));
+  const blank = await boxes();
+  ck('…the boxes are there, blank (' + blank.length + ')', blank.length > 3 && await page.evaluate(() => { const b = [...document.querySelectorAll('main .panel')].find(e => e.offsetParent); const m = document.querySelector('main').innerText;
+    return getComputedStyle(b).visibility === 'visible' && !/NAME|\d/.test(m) && getComputedStyle(document.body).pointerEvents === 'none'; }));
   await page.waitForFunction(() => __seen.now > 0, null, { timeout: 15000 }); lag = 0; await sleep(400); s = await seen();
+  { const full = await boxes(); ck('…and none of them moves when the figures come', blank.join('|') === full.join('|')); }
   ck('…then the new page; the old name was never seen, on any frame (' + s.old + ')', s.old === 0 && s.now > 0);
   ck('…nothing for 4 seconds: asked once more, not again (b700; me ' + n('me') + ', getState ' + n('getState') + ')', n('me') === 2 && n('getState') === 2);
   ck('…and both were the early requests', await page.evaluate(() => Array.isArray(window.TBS_EARLY) && !TBS_EARLY.some(x => /"action":"(me|getState)"/.test(x.body))));

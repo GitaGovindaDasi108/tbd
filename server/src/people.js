@@ -18,6 +18,9 @@ export const ROLES = {
      able to see the delhi warehouse. Doesn't need to see any of the money. Doesn't need to see sales."
      So no longer Universal: every place's books (as the Inventory role has its region's), never money. */
   LL: { name: 'Logistics',          kind: 'all',    rank: 1 },
+  /* b712 (Gita, 30 Dec 2026, 12:37 AM IST): transfers books anywhere, as Logistics, and sells from the Global warehouse
+     without seeing "all the money stuff": only their own sales and cash. Practice first (core.js GLOBSELL_ON). */
+  GS: { name: 'Global Seller',      kind: 'all',    rank: 1 },
   F:  { name: 'Finance',            kind: 'all',    rank: 4 },
   FA: { name: 'Finance Assistant',  kind: 'all',    rank: 4 },
   // b354 (Gita): every sales level, Global Level to events, but not the Finance portal.
@@ -40,7 +43,7 @@ export const ROLES = {
 };
 /* Universal, or App Developer (which is Universal and more). */
 export const isU = r => r === 'U' || r === 'AD';
-export const ROLE_ORDER = ['AD', 'U', 'LL', 'F', 'FA', 'AS', 'SL', 'SA', 'RL', 'RA', 'RI', 'IN', 'EL', 'RS', 'S'];
+export const ROLE_ORDER = ['AD', 'U', 'LL', 'GS', 'F', 'FA', 'AS', 'SL', 'SA', 'RL', 'RA', 'RI', 'IN', 'EL', 'RS', 'S'];
 
 /* Which roles each role may give (section 3): any role below its own, and a
    lead its own level's assistant. Assistants and Finance give none. */
@@ -169,6 +172,9 @@ export function giveChoices(P, myGrants, owner) {
   return out;
 }
 
+const GS_PARTS = [
+  { role: 'seller', regionId: 'rg_hq', eventIds: ['wh_hq'], eventId: 'wh_hq', hqSeller: true, as: 'GS' },
+  { role: 'admin', inventory: true, logistics: true, as: 'LL' }];
 /* What this grant works as, in the rules Code.gs already enforces, until Stage 2. */
 /* Season Lead (b317, Gita chose "Build it" on a card; the practice space
    first): a Regional Lead in every region of its season, and may add regions
@@ -198,6 +204,9 @@ export function worksAs(P, g) {
   }
   // Logistics (b464): every place's books, as Universal moves them; Code.gs keeps the money and selling back.
   if (g.role === 'LL') return { role: 'admin', inventory: true, logistics: true };
+  /* Global Seller (b712): two parts that work together (b568): a seller at the Global warehouse, and Logistics' books
+     everywhere. Code.gs shows the seller part its own sales only (hqSeller). */
+  if (g.role === 'GS') return { role: 'admin', inventory: true, logistics: true, combo: GS_PARTS.map(x => Object.assign({}, x)) };
   const as = WORKS_AS[g.role];
   if (!as) return null;
   if (as === 'admin') return { role: 'admin' };
@@ -246,10 +255,10 @@ export function groupsOf(P, grants, apart) {
   return out;
 }
 /* A role that already allows everything another does within its reach makes the other one add nothing. */
-const COVERS = { AS: ['AS', 'LL', 'SL', 'RL', 'RI', 'IN', 'EL', 'RS', 'S'], SL: ['SL', 'RL', 'IN', 'EL', 'RS', 'S'], RL: ['RL', 'IN', 'EL', 'RS', 'S'],
-  LL: ['LL', 'IN'], RI: ['IN'], IN: ['IN'], EL: ['EL', 'S'], RS: ['RS', 'S'], S: ['S'] };
+const COVERS = { AS: ['AS', 'GS', 'LL', 'SL', 'RL', 'RI', 'IN', 'EL', 'RS', 'S'], SL: ['SL', 'RL', 'IN', 'EL', 'RS', 'S'], RL: ['RL', 'IN', 'EL', 'RS', 'S'],
+  GS: ['GS', 'LL', 'IN'], LL: ['LL', 'IN'], RI: ['IN'], IN: ['IN'], EL: ['EL', 'S'], RS: ['RS', 'S'], S: ['S'] };
 /* Selling and money first, the highest first; then the books. The first role that allows an action does it. */
-const TRY = ['U', 'AD', 'AS', 'SL', 'RL', 'EL', 'RS', 'S', 'LL', 'RI', 'IN'];
+const TRY = ['U', 'AD', 'AS', 'SL', 'RL', 'EL', 'RS', 'S', 'GS', 'LL', 'RI', 'IN'];
 
 /* Pick the roles a request acts in: the one asked for (by id) if it is theirs and usable, else their first usable
    one, together with every other role that shares its place. `who` is what Code.gs is told; with roles that add to
@@ -269,7 +278,7 @@ export function acting(P, grants, wantedId, apart) {
   parts.sort((a, b) => TRY.indexOf(a.role) - TRY.indexOf(b.role));
   // A Regional Seller opens the region's events only, so another role with the same reach goes first: it opens the region.
   const wide = parts.filter(x => by[x.id] === reach(P, x).kind + ':' + reach(P, x).id).concat(apart ? parts : []), top = wide.find(x => x.role !== 'RS') || wide[0];
-  return { grant: g, who: Object.assign(worksAs(P, top), extra, { combo: parts.map(x => Object.assign(worksAs(P, x), { as: x.role })) }) };
+  return { grant: g, who: Object.assign(worksAs(P, top), extra, { combo: [].concat(...parts.map(x => { const w = worksAs(P, x); return w.combo || [Object.assign(w, { as: x.role })]; })) }) };
 }
 
 /* A grant as the app shows it. */
@@ -387,8 +396,8 @@ export function sheetsMapFor(P, grants, map) {
    position doesn't exist anywhere"): Regional Inventory Lead and Logistics join the table, starting from the
    Inventory column, and the columns follow the hierarchy (lowest first). */
 const PERM_DEF_ROLES = ['S', 'EL', 'RL', 'RA', 'SL', 'SA', 'AS', 'F', 'FA', 'U', 'IN'];
-const PERM_DEF_FROM = { RI: 'IN', LL: 'IN', RS: 'S' };   // b486: Regional Seller starts as a Seller
-export const PERM_ROLES = ['S', 'RS', 'EL', 'IN', 'RL', 'RA', 'RI', 'SL', 'SA', 'AS', 'F', 'FA', 'LL', 'U'];
+const PERM_DEF_FROM = { RI: 'IN', LL: 'IN', RS: 'S', GS: 'S' };   // b486: Regional Seller starts as a Seller
+export const PERM_ROLES = ['S', 'RS', 'EL', 'IN', 'RL', 'RA', 'RI', 'SL', 'SA', 'AS', 'F', 'FA', 'LL', 'GS', 'U'];
 export const PERM_CAPS = [
   { group: "Selling", key: "sell_books_take_pre_orders_r", label: "Sell books, take pre-orders, record donations", def: "yyyvyvyvvyn" },
   { group: "Selling", key: "edit_or_delete_a_sale", label: "Edit or delete a sale", def: "oyynynynnyn" },
@@ -445,7 +454,7 @@ export const PERM_CAPS = [
 export const PERM_VALUES = ['y', 'o', 'v', 'n'];
 export function permDefaults() {
   const out = {};
-  PERM_CAPS.forEach(c => { out[c.key] = {}; PERM_ROLES.forEach(r => { out[c.key][r] = c.def[PERM_DEF_ROLES.indexOf(PERM_DEF_FROM[r] || r)]; }); });
+  PERM_CAPS.forEach(c => { out[c.key] = {}; PERM_ROLES.forEach(r => { out[c.key][r] = c.def[PERM_DEF_ROLES.indexOf(r === 'GS' && c.group === 'Stock' ? 'AS' : PERM_DEF_FROM[r] || r)]; }); });   // b712: a Global Seller sells as a Seller and moves books everywhere
   return out;
 }
 /* Only known rows, roles and values are kept; anything else is dropped. */

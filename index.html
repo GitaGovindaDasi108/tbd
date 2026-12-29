@@ -64,14 +64,43 @@ setTimeout(function(){ if(!window.BOOT_READY) document.documentElement.classList
   window.TBS_EARLY = (E.asks || []).map(function(b){
     var body = b.replace('"s":"*"', function(){ return '"s":' + key; }), ctl = new AbortController();
     var x = {url:E.url, body:body, ctl:ctl, at:Date.now()};
-    x.ans = fetch(E.url, {method:'POST', body:body, signal:ctl.signal}).then(function(r){ x.got = 1; return r.text(); });
+    x.ans = fetch(E.url, {method:'POST', body:body, signal:ctl.signal}).then(function(r){ x.got = 1; return r.text(); }).then(function(t){ x.done = 1; return t; });
     x.ans.catch(function(){});
     return x; });
 }catch(e){} })();
+/* b710 (Gita, 29 Dec 2026: "the opening is still slow. It needs to be instant."): the version on this phone opens without
+   waiting to hear whether there is a newer one (sw.js). That is asked here; the answer comes while the records are on their
+   way: 'same', or 'newer' and then 'ready' once it is on the phone (newerWait, newerOpen). */
+window.TBS_NEWER = {s:'', at:0, on:null};
+(function(){ try{ var c = navigator.serviceWorker && navigator.serviceWorker.controller; if(!c) return;
+  var ch = new MessageChannel(); ch.port1.onmessage = function(e){ TBS_NEWER.s = e.data; if(e.data==='newer') TBS_NEWER.at = Date.now(); if(TBS_NEWER.on) TBS_NEWER.on(); };
+  c.postMessage({type:'tbs-newer'}, [ch.port2]); TBS_NEWER.asked = Date.now();
+}catch(e){} })();
+/* The program kept beside the page is missing: the whole page is fetched again, once. */
+function appLost(){ try{ if(Date.now() - Number(sessionStorage.getItem('tbs_lost')||0) < 60000) return; sessionStorage.setItem('tbs_lost', String(Date.now())); }catch(e){}
+  var go = function(){ location.reload(); }; try{ caches.open('tbs-ask').then(function(a){ return a.put('newest', new Response(String(Date.now()))); }).then(go, go); }catch(e){ go(); } }
 </script>
 <style>html.fin-boot body > *,html.app-boot body > *{visibility:hidden}
 #bootMsg{display:none}
-html.sea-wait main > *{visibility:hidden!important}
+/* b714: the blank page as it was left (skelSave), painted while the app is still being read; the real one takes its place. */
+#skel{position:fixed;inset:0;z-index:9000;overflow:hidden} html.app-boot body > #skel{visibility:visible} html:not(.app-boot) #skel, html.shape #skel, html.app-slow #skel{display:none}
+#skel > *{position:absolute;box-sizing:border-box;margin:0;white-space:pre}
+/* b711: the Sales Log scrolls in its own box; rows out of sight in it are laid out only when scrolled to. */
+#log.log-long > .log-item{content-visibility:auto;contain-intrinsic-size:auto 44px}
+html.sea-wait:not(.shape) main > *{visibility:hidden!important}
+/* b711 (Gita, 29 Dec 2026, on what shows while the latest figures come: the page at once, figures a moment later, "have the boxes hold
+   the form of what they will likely look like, but just blank until data"): the page as last visit left it is drawn, and of it only
+   the frame shows: the top bar, the boxes and their headings, the cards' outlines. No name, no figure and no colour that says something. */
+html.sea-wait.shape main > *, html.skel-cap.shape main > *{visibility:hidden} html.skel-cap *, html.skel-cap *::before{transition:none!important}
+html.shape.app-boot header.masthead, html.shape.app-boot #sideNav, html.shape.app-boot #snFab, html.shape main #gSearch, html.shape main .log-item{visibility:visible}
+html.shape main .log-item > *{visibility:hidden} html.shape main .log-item{background:var(--paper)!important;border-color:var(--line)!important;color:transparent!important;box-shadow:none!important}
+html.shape main .panel, html.shape main .portal.on, html.shape main .tcard, html.shape main .qcard, html.shape main .book{visibility:visible}
+html.shape main .panel > *, html.shape main .portal > *, html.shape main .tcard > *, html.shape main .qcard > *, html.shape main .book > *{visibility:hidden}
+html.shape main .panel > h2, html.shape main .portal > h2{visibility:visible}
+html.shape #whTitle, html.shape #bld, html.shape #bellBtn > :not(:first-child), html.shape #logCount, html.shape #poSheetCount, html.shape #poSheetTitle{visibility:hidden}
+html.shape main .tcard, html.shape main .qcard, html.shape main .book{color:transparent!important;background:var(--paper)!important;border-color:var(--line)!important;box-shadow:none!important}
+html.shape main .tcard::before, html.shape main .tcard::after, html.shape main .qcard::before, html.shape main .qcard::after, html.shape main .book::before, html.shape main .book::after{visibility:hidden}
+html.shape body{pointer-events:none} html.shape #bootMsg, html.shape .overlay{pointer-events:auto}
 html.sea-sign body > #bootMsg{pointer-events:none} #bootMsg button{pointer-events:auto}
 html.sea-sign body > #bootMsg, html.app-boot.app-slow body > #bootMsg{visibility:visible;display:flex;position:fixed;inset:0;z-index:10000;flex-direction:column;
   align-items:center;justify-content:center;gap:16px;padding:20px;text-align:center;font-size:15px;color:var(--muted)}
@@ -1684,7 +1713,9 @@ span.sec-sw{border:0}
 #salesPortal.hq-wh > .portal-h,#salesPortal.hq-wh #salesFlow > :not(#regionCols),#salesPortal.hq-wh .log-col,
 #salesPortal.hq-wh .bk-btns,#salesPortal.hq-wh .don-card,#salesPortal.hq-wh #invMulti,#salesPortal.hq-wh .qr-btn,#salesPortal.hq-wh .tap-hint{display:none !important}
 #salesPortal.hq-wh #regionCols{grid-template-columns:1fr}
-.hq-inv .bk-btns,.hq-inv .don-card,.hq-inv #invMulti,.hq-inv .qr-btn,.hq-inv .tap-hint{display:none !important}
+html:not(.gsell) .hq-inv .bk-btns,html:not(.gsell) .hq-inv .don-card,html:not(.gsell) .hq-inv #invMulti,html:not(.gsell) .hq-inv .qr-btn,html:not(.gsell) .hq-inv .tap-hint{display:none !important}
+/* b712: Global Level for a Global Seller: the shelf sells, their own Sales Log follows it, and no money or sales boxes. */
+html.gsell #hqTitlePanel,html.gsell [data-fold="sumCollBy"],html.gsell [data-fold="sumSalesBy"],html.gsell [data-fold="sumPayments"]{display:none!important}
 /* b475 (Gita: "Remove the sales portal"): at Global Level no portal box around the Delhi Warehouse either. */
 #salesPortal.hq-wh.on{border:0;padding:0;background:none;border-radius:0}
 .portal.on{border:1.5px solid var(--gold);border-radius:calc(var(--radius) + 4px);padding:4px 12px 14px;
@@ -3904,7 +3935,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b703</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b715</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -3918,6 +3949,19 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
     <button class="btn-refresh" data-act="refresh">↻ Refresh</button>
   </div>
 </header>
+<script>
+/* b714 (Gita, 29 Dec 2026: "It needs to be instant."): working out where every box goes takes a slow phone more than a second. Where
+   they were when the app was last left is kept (skelSave), so the same blank page is painted first, from here. Only for the
+   same version, place and screen width, opened at the top; otherwise the blank page comes a moment later, as before. */
+(function(){ try{
+  var q = location.search, pre = /[?&]practice(=|&|$)/.test(q) ? 'practice:' : ''; if(/[?&](k|reimb|ovr|rec)=?/.test(q) || /^#finance/.test(location.hash)) return;
+  var S = JSON.parse(localStorage.getItem(pre + 'tbs_skel') || 'null'); if(!S || !localStorage.getItem(pre + 'tbs_session') || sessionStorage.getItem(pre + 'tbs_viewas')) return;
+  var pos = sessionStorage.getItem(pre + S.pk) || localStorage.getItem(pre + S.pk), at = JSON.parse(sessionStorage.getItem(pre + 'tbs_backto') || 'null');
+  if(S.b !== document.getElementById('bld').textContent || S.w !== innerWidth || S.pos !== pos || (at && at.y > 4) || innerHeight > S.h) return;
+  var d = document.createElement('div'); d.id = 'skel'; d.className = 'no-edit'; d.setAttribute('aria-hidden', 'true'); d.style.background = S.bg; d.innerHTML = S.html;
+  document.body.appendChild(d);
+}catch(e){} })();
+</script>
 
 <main>
   <!-- Finance, a place of its own (b239): shown instead of everything else in main. -->
@@ -4259,7 +4303,7 @@ document.addEventListener('click', e=>{
 function devTrainingSwitch(on){
   if(!PRACTICE || on === DEV_TRAINING) return;
   if(typeof outboxLoad==='function' && outboxLoad().length){ toast('Some saves are still being sent. Try again in a moment.', true); return; }
-  try{ localStorage.removeItem(CACHE_KEY); sessionStorage.removeItem('tbs_trainee_reload'); }catch(e){}
+  try{ localStorage.removeItem(CACHE_KEY); localStorage.removeItem(CACHE_KEY + '_bc'); sessionStorage.removeItem('tbs_trainee_reload'); }catch(e){}
   try{ if(on) sessionStorage.setItem('tbs_train_from', 'practice'); else sessionStorage.removeItem('tbs_train_from'); }catch(e){}   // b621
   const q = new URLSearchParams(location.search); q.delete('training'); q.delete('from'); if(on) q.set('training', '');
   const qs = q.toString().replace(/practice=1?(&|$)/, 'practice$1').replace(/&$/, '');
@@ -4404,7 +4448,7 @@ function vaOverride(on){
   if(typeof outboxLoad==='function' && outboxLoad().length){ toast('Some saves are still being sent. Try again in a moment.', true); return; }
   VA_OVR.set(on);
   // Nothing drawn for one identity may linger under the other (Gita's no-shadows rule).
-  try{ localStorage.removeItem(CACHE_KEY); localStorage.removeItem('tbs_me'); }catch(e){}
+  try{ localStorage.removeItem(CACHE_KEY); localStorage.removeItem(CACHE_KEY + '_bc'); localStorage.removeItem('tbs_me'); }catch(e){}
   location.reload();
 }
 /* The header's place name (b388, Gita, 11 Dec: "When the subtitle floods over
@@ -4554,7 +4598,7 @@ async function soloSetupCheck(){
     const res = await fetch(CONFIG.APPS_SCRIPT_URL, {method:'POST', body: JSON.stringify({action:'soloSetup', s: SESSION.get(), since})});
     const d = JSON.parse(await res.text()); if(!d.ok || !d.result || !d.result.tables) return;
     await SOLO.apply(d.result, { who: {email: w.email, s: SESSION.get()}, build: ($('#bld')||{}).textContent || '', fetchCopy: soloFetchCopy });
-    try{ localStorage.removeItem(CACHE_KEY); }catch(e){}
+    try{ localStorage.removeItem(CACHE_KEY); localStorage.removeItem(CACHE_KEY + '_bc'); }catch(e){}
     await pull(); toast('New settings from App Development are in your Solo copy');
   }catch(e){}
 }
@@ -4568,14 +4612,14 @@ async function soloSwitch(on){
     try{ await soloLoad(); if(!(await SOLO.has(ME.email))) await soloAsk({action:'ping'}); }
     catch(e){ toast(e.message || String(e), true); setStatus('bad', 'Error'); return; }
   }
-  try{ on ? localStorage.setItem('tbs_solo', '1') : localStorage.removeItem('tbs_solo'); localStorage.removeItem(CACHE_KEY); }catch(e){}
+  try{ on ? localStorage.setItem('tbs_solo', '1') : localStorage.removeItem('tbs_solo'); localStorage.removeItem(CACHE_KEY); localStorage.removeItem(CACHE_KEY + '_bc'); }catch(e){}
   location.reload();
 }
 async function soloReset(){
   if(!SOLO_MODE) return;
   if(!confirm('Start your Solo copy over? Everything you did in Solo is replaced by a fresh copy of the shared training space.')) return;
   const w = soloWho();
-  try{ await soloLoad(); await SOLO.forget(w.email); outboxSave([]); localStorage.removeItem(CACHE_KEY); }catch(e){}
+  try{ await soloLoad(); await SOLO.forget(w.email); outboxSave([]); localStorage.removeItem(CACHE_KEY); localStorage.removeItem(CACHE_KEY + '_bc'); }catch(e){}
   setStatus('load', 'Making your Solo copy…');
   try{ await soloAsk({action:'ping'}); }catch(e){ toast(e.message || String(e), true); setStatus('bad', 'Error'); return; }
   location.reload();
@@ -6029,7 +6073,7 @@ const ROLES_APART_ON = true;   // b625: roles at places apart work together (the
 function comboLens(st){
   if(!st || !Array.isArray(st.combo) || !st.combo.length) return st;
   const at = c => c.role==='admin' ? true
-    : c.role==='seller' ? CUR_LEVEL==='event' && c.events.includes(CUR_LOC)
+    : c.role==='seller' ? (CUR_LEVEL==='event' || c.as==='GS' && CUR_LEVEL==='region') && c.events.includes(CUR_LOC)   // b712: a Global Seller sells at the Global warehouse
     : CUR_LEVEL==='season' ? c.seasonLead && st.activeSeason===c.season : c.regions.includes(CUR_REGION);
   const here = st.combo.filter(at), sell = here.find(c=>!c.inventory), bks = here.filter(c=>c.inventory);
   // The path at the top always follows the widest role, wherever they stand.
@@ -6059,7 +6103,7 @@ function comboLens(st){
   // Adding stock: only the Regional Inventory Lead may not, so any other role here that adds it is enough.
   st.addOk = here.some(x=>(x.inventory ? x.role==='admin' : x.role==='coordinator'));
   if(st._sold===undefined) st._sold = st.soldCounts || null;
-  if(sell || !st._sold) delete st.soldCounts; else st.soldCounts = st._sold;   // where they sell, the sales themselves are here
+  if((sell && c.as!=='GS') || !st._sold) delete st.soldCounts; else st.soldCounts = st._sold;   // where they sell, the sales themselves are here
   return st;
 }
 const booksToo = () => !!(STATE && STATE.booksHere);                     // a seller who also looks after the books here
@@ -6286,7 +6330,7 @@ const SESSION = {
   set(v){ SESSION_MEM = v || ''; let ok = false;
     try{ localStorage.setItem(this.KEY, v); ok = localStorage.getItem(this.KEY) === v; }catch(e){}
     this.kept = ok; },
-  clear(){ SESSION_MEM = ''; try{ localStorage.removeItem(this.KEY); localStorage.removeItem('tbs_me'); localStorage.removeItem('tbs_early'); }catch(e){} }
+  clear(){ SESSION_MEM = ''; try{ localStorage.removeItem(this.KEY); localStorage.removeItem('tbs_me'); localStorage.removeItem('tbs_early'); localStorage.removeItem('tbs_cache_bc'); localStorage.removeItem('tbs_skel'); }catch(e){} }
 };
 let SIGNIN_SHOWN = false, SIGNIN_AUTO = true;
 function showSignIn(){
@@ -6428,7 +6472,7 @@ const ME_CACHE = {
   set(v){ try{ v ? localStorage.setItem(this.KEY, JSON.stringify(Object.assign({}, v, {_who:cacheWho()}))) : localStorage.removeItem(this.KEY); }catch(e){} }
 };
 const signedInHere = () => !SHARE_KEY && !!CONFIG.GOOGLE_CLIENT_ID && !!SESSION.get();
-const BOOT_SHOW = { fn:null, meDone:false, landed:false, settled:false, fin:false };
+const BOOT_SHOW = { fn:null, meDone:false, landed:false, settled:false, fin:false, pre:false, dirty:false, same:false };
 /* b668: while the app opens, last visit's copy is read but not drawn (drawing it took a phone a second and more, for a
    page nobody may see). renderAll waits until the server has answered, or until it is clear that it won't. */
 var BOOT_HOLD = false;
@@ -6506,7 +6550,7 @@ function showNoAccess(me){
   document.body.appendChild(box);
   // Finance people have Finance as their app meanwhile (b239): they start there.
   if(FIN_ON && financeMe(me) && !FINP.on){ BOOT_SHOW.fin = true; const fh = finParseHash(); // b624: their page shows once Finance is drawn; it stayed blank for the full 4-second safety.
-    setTimeout(()=>Promise.resolve(finGo(fh ? fh.sec : 'overview', fh ? fh.scope : '', {fromHistory:!!fh})).catch(()=>{}).finally(()=>document.documentElement.classList.remove('app-boot')), 0); }
+    setTimeout(()=>Promise.resolve(finGo(fh ? fh.sec : 'overview', fh ? fh.scope : '', {fromHistory:!!fh})).catch(()=>{}).finally(()=>document.documentElement.classList.remove('shape','app-boot')), 0); }
   $('#naOut').addEventListener('click', async ()=>{ try{ await post({action:'signOut'}); }catch(e){} SESSION.clear(); ACTING.set(''); location.reload(); });
 }
 
@@ -6599,7 +6643,7 @@ function youModal(){
   document.querySelectorAll('#modal input[name="actAs"]').forEach(r=>r.addEventListener('change', ()=>{
     ACTING.set(r.value);
     // Another role sees another part of the tour: start afresh from the server.
-    try{ localStorage.removeItem(CACHE_KEY); }catch(e){}
+    try{ localStorage.removeItem(CACHE_KEY); localStorage.removeItem(CACHE_KEY + '_bc'); }catch(e){}
     location.reload();
   }));
 }
@@ -7359,7 +7403,10 @@ const CACHE_KEY = 'tbs_cache' + (SHARE_KEY ? '_' + SHARE_KEY : '');
    draws the page at once, but it can be from before a re-open. Whether a place is closed is shown only once the server
    has answered for that season in this visit. */
 const FRESH_SEASONS = new Set();
-const freshHere = () => !!(STATE && FRESH_SEASONS.has(STATE.activeSeason || ''));
+/* b713: while a saved copy is drawn out of sight (opening, a season opened before), it is drawn whole, closures too: when the server's
+   records turn out to be the same it is shown as it is. Shown without the server's answer, it is drawn again without them. */
+let FRESH_HID = '';
+const freshHere = () => !!(STATE && (FRESH_SEASONS.has(STATE.activeSeason || '') || (FRESH_HID && FRESH_HID===STATE.activeSeason)));
 /* b589 (Gita, 25 Dec: "screens outside of permissions that flash when pages first load ... When a page loads, it should
    load only to where it's supposed to load"): the copies kept on the device are shared by every tab, but View as and the
    role chosen belong to one tab. Each copy now says whose eyes it was drawn for, and a tab only ever draws a copy made for
@@ -7373,7 +7420,11 @@ function cacheSave(){
 }
 function cacheLoad(){
   try{
-    const c=JSON.parse(localStorage.getItem(CACHE_KEY)||'null');
+    let c=JSON.parse(localStorage.getItem(CACHE_KEY)||'null');
+    /* b711: after a switch of season (Global Level too) the quick copy could be the empty page shown while it loaded; that
+       season's own copy is the whole one, so the page has its real shape. */
+    { const m = !SHARE_KEY && TAB_SEASON && seasonCacheLoad(TAB_SEASON);
+      if(m && (m.state.role||'admin')==='admin' && (!c || !c.state || c.who!==m.who || c.state.activeSeason!==TAB_SEASON || c.state.loading || !(c.rev>m.rev))) c = m; }
     if(c&&c.state&&c.state.books&&c.who===cacheWho()){
       // Refuse a cache that belongs to a different kind of view, in case an old
       // one is still sitting there from before this change.
@@ -7396,6 +7447,8 @@ function cacheLoad(){
   return false;
 }
 
+/* b710: the same records? (serverTime, when the answer was made, is left out: nothing on the page shows it before it is asked for.) */
+const bootSame = (a, b) => { const j = x => JSON.stringify(x, (k, v)=>k==='serverTime' ? undefined : v); return j(a)===j(b); };
 async function pull(){
   /* Never read while a write is still in the air. If a pull lands after the
      server has applied a change but before this page has recorded the revision
@@ -7423,6 +7476,7 @@ async function pull(){
   if(askedEpoch !== SEASON_EPOCH || (askedSeason && gotSeason && gotSeason !== askedSeason)){
     return;                       // stale: you have moved on since this was asked for
   }
+  if(!BOOT_SHOW.settled) BOOT_SHOW.same = BOOT_SHOW.pre && bootSame(BASE, d.state);   // b710: drawn already, out of sight
   BASE = d.state; REV = d.rev; BOOT_SHOW.landed = true; if(BOOT_SHOW.settled) BOOT_HOLD = false;   // b693: the opening draws once, in settle (INIT)
   if(gotSeason) FRESH_SEASONS.add(gotSeason);   // b505: this season's closures are now the server's, not a saved copy's
   // What the server says it is running, from this reply — not from a saved copy.
@@ -10409,6 +10463,27 @@ function buildNo(b){ const m = /b(\d+)/.exec(b || ''); return m ? +m[1] : 0; }
 let PAGE_NEW = { n:0, at:0, t:0, tries:0 };
 /* b693: a refresh asked for waits for the newest version, however slow the signal (sw.js). */
 async function askNewest(){ try{ await (await caches.open('tbs-ask')).put('newest', new Response(String(Date.now()))); }catch(e){} }
+/* b710: before the page shows: is there a newer version, by the page's keeper (sw.js) or by the server's own build number?
+   Then it is waited for, 3 seconds at most from when it was heard of, and opened instead: nobody has seen anything yet, so
+   nothing flashes. Not twice in a minute, and not while a save is on its way. */
+const NEWER_MOST_MS = 3000;
+function newerCan(){ try{ return !!(window.TBS_NEWER && TBS_NEWER.asked) && !inflight && !SOLO_MODE && document.documentElement.classList.contains('app-boot') && Date.now() - Number(sessionStorage.getItem('tbs_newer_at')||0) > 60000; }catch(e){ return false; } }
+function newerOpen(){
+  if(BOOT_SHOW.leaving) return true;
+  if(!window.TBS_NEWER || TBS_NEWER.s!=='ready' || BOOT_SHOW.settled || !newerCan()) return false;
+  BOOT_SHOW.leaving = true; try{ sessionStorage.setItem('tbs_newer_at', String(Date.now())); }catch(e){}
+  const go = () => location.reload();
+  caches.open('tbs-ask').then(a=>a.put('kept', new Response(String(Date.now())))).then(go, go);
+  setTimeout(()=>{ BOOT_SHOW.leaving = false; }, 5000);
+  return true;
+}
+async function newerWait(){
+  const T = window.TBS_NEWER, t0 = Date.now(); if(!newerCan()) return;
+  const ahead = buildNo(LIVE_BUILD) > buildNo(($('#bld')||{}).textContent);
+  while(!BOOT_SHOW.settled && T.s!=='same' && (T.s==='newer' || T.s==='ready' || ahead) && Date.now() - (T.at || t0) < NEWER_MOST_MS){
+    if(newerOpen()){ await new Promise(()=>{}); }
+    await new Promise(r=>setTimeout(r, 25)); }
+}
 async function pageNewCheck(){
   if(PAGE_NEW.t || PAGE_NEW.tries >= 20) return;      // a check is already waiting; or ten minutes of trying is enough
   PAGE_NEW.tries++;
@@ -10486,7 +10561,7 @@ function sectionViews(){
     let b = h.querySelector('.view-tg');
     if(!b){ b = document.createElement('button'); b.type = 'button'; b.className = 'view-tg no-edit'; b.dataset.act = 'viewpanel'; b.dataset.panel = key;
             const rep = h.querySelector('.sec-rep'); h.insertBefore(b, rep || null); }
-    b.textContent = list ? '▦' : '☰';
+    if(b.textContent !== (list ? '▦' : '☰')) b.textContent = list ? '▦' : '☰';
     b.title = list ? 'Show as cards' : 'Show as a list';
   });
 }
@@ -10683,8 +10758,9 @@ function underKeep(on){
 }
 
 function renderAll(){
-  if(BOOT_HOLD) return;      // b668: not before the server has answered
-  return steady(()=>{ LH_WAIT = true; try{ return renderAll0(); }finally{ LH_WAIT = false; } });
+  if(BOOT_HOLD){ BOOT_SHOW.dirty = true; return; }      // b668: not before the server has answered; b710: what was drawn out of sight is out of date
+  return steady(()=>{ LH_WAIT = true; const mine = !DRAW_END; if(mine) DRAW_END = [];
+    try{ return renderAll0(); }finally{ LH_WAIT = false; if(mine){ const L = DRAW_END; DRAW_END = null; if(DRAW_TOT){ DRAW_TOT = false; try{ layoutTotals(); }catch(e){} } L.forEach(f=>{ try{ f(); }catch(e){} }); } } });
 }
 function renderAll0(){
   // b568: with several roles, the page works as the ones that cover where you now stand.
@@ -10698,6 +10774,7 @@ function renderAll0(){
   // b465 (Gita, 18 Dec: Logistics "can see all the events and all the seasons and all the regions and all
   // the locations. They just can't see the finances, the money, or sell anything"): money and sales panels go.
   try{ document.documentElement.classList.toggle('logi', isLogistics() && invOnly()); }catch(e){}   // b568: not where another role of theirs sells or sees the money
+  document.documentElement.classList.toggle('gsell', !!globSeller());   // b712
   undoBarShow();
   try{ bellDraw(); notesPull(); }catch(e){}
   if(RECON_ON){ try{ reconBar(); }catch(e){} /* b468 (Gita): Reconcile opens only when chosen; no pop-up by itself. */ }
@@ -10762,7 +10839,9 @@ function renderAll0(){
      Distribution by Title, Box 4: Net sales by season, Box 5: Total collections by payment, Box 6: Sales by season"):
      at Global Level the Delhi shelf joins the summaries as the first half-width box; elsewhere it goes home. */
   { const inv = document.querySelector('section.panel[data-fold="inventory"]'), home = $('#regionCols');
-    if(inv && home && !hqWh && inv.parentElement !== home && home.prepend){ home.prepend(inv); inv.classList.remove('hq-inv'); } }
+    if(inv && home && !hqWh && inv.parentElement !== home && home.prepend){ home.prepend(inv); inv.classList.remove('hq-inv'); }
+    const lg = document.querySelector('section.panel[data-fold="log"]'), lc = document.querySelector('.log-col');   // b712: home from a Global Seller's Global Level
+    if(lg && lc && !(hqWh && globSeller()) && lg.parentElement !== lc) lc.prepend(lg); }
   /* b475 (Gita, 19 Dec 13:14 IST): "I need the Warehouse for Delhi to be the first thing you see." */
   if(hqWh){ const sp = $('#salesPortal'), su = $('#summaryPortal');
     if(sp && su && su.compareDocumentPosition && su.parentNode === sp.parentNode && (su.compareDocumentPosition(sp) & Node.DOCUMENT_POSITION_FOLLOWING)) su.parentNode.insertBefore(sp, su); }
@@ -10830,9 +10909,16 @@ function renderAll0(){
   $('#bottomRow').style.display = sellerOnly() ? 'none' : '';
   renderBottom();
   if(!ARRANGE) try{ bookGrids().forEach(g=>{ if(!g.querySelector(':scope > .sec-h, :scope > [data-lh]')) secHeads(g); }); }catch(e){}   // b469: headings with the cards
-  try{ applyFolds(); }catch(e){}
+  /* b711: the wording, the reading order and the balanced lines are put in while the page is still in pieces, before it is
+     measured for the first time; they used to come after, and everything was measured again. */
+  if(!ARRANGE) try{ sectionViews(); arrangeUI(); }catch(e){}
+  try{ applyLabels(); }catch(e){}
+  try{ balNow(); }catch(e){}
+  if(DRAW_TOT){ DRAW_TOT = false; LH_WAIT = false; try{ layoutTotals(); }catch(e){} LH_WAIT = true; }
+  LH_LAST = true; try{ applyFolds(); }catch(e){} LH_LAST = false;
   LH_WAIT = false;
   try{ fitCards(); }catch(e){}
+  if(innerWidth > 900) try{ foldRows(); }catch(e){}   // b713
   try{ redNegatives(); }catch(e){}
   // Done last, once the page has its final width, so clipping is measured true.
   try{ addTooltipsToClipped(); }catch(e){}
@@ -10876,6 +10962,9 @@ function fitCards0(root){
 }
 /* b533 (Gita, 22 Dec Build Note: the cards stand as close as in the warehouse list, everywhere): cards 5px apart. A
    language's name sits just above the first card of its run, so only the row holding that card keeps room for it. */
+/* b711: what has to measure the page waits here while it is being drawn, and measures once at the end: each of them used to
+   make the phone lay the whole page out again in the middle of the drawing. */
+let DRAW_END = null, DRAW_TOT = false;
 let LH_WAIT = false;      // b693: while the page is being drawn, once for all its lists at the end
 function lhRows(root){
   if(!BN9_ON || LH_WAIT) return;
@@ -11030,8 +11119,13 @@ function applyFolds(){
   const cols = $('#regionCols');
   if(cols && cols.classList) cols.classList.toggle('inv-folded', !!(inv && inv.classList.contains('folded')));
   foldBtns();
+  /* b713: on a computer, each box takes as many rows as it is tall, and its cards were given their width only afterwards (fitCards):
+     a box could grow over the one under it at every redraw. While the page is drawn, the boxes are laid out once the cards have
+     their width; first here too only when a box has no place yet. */
+  if(LH_LAST && innerWidth > 900 && [...document.querySelectorAll('.flow')].every(f=>!f.offsetParent || flowItems(f).every(k=>/(^| )f-(half|half2|full)( |$)/.test(k.className)))) return;
   foldRows();
 }
+let LH_LAST = false;
 /* The panels run two by two down the page, and close ranks when one folds
    (b217). Side by side, a pair is as tall as its taller panel, so a folded
    panel would sit over an empty box; instead it becomes a bar across the
@@ -11070,7 +11164,7 @@ const BOX_TODO = ['todo', 'sumTodo'];
    b671 (Gita, 28 Dec 4:49 PM IST: "Inventory is always the top left box everywhere"): at Global Level it comes before
    the To Do Summary, and at a season, which has no shelf of its own, its Warehouse Overview comes first. */
 const BOX_DEFAULT = {
-  hq:     ['inventory', 'sumTodo', 'transit', 'sumTitles', 'sumCollBy', 'sumPayments', 'sumSalesBy'],
+  hq:     ['inventory', 'log', 'sumTodo', 'transit', 'sumTitles', 'sumCollBy', 'sumPayments', 'sumSalesBy'],
   season: ['warehouses', 'todo', 'titles', 'transit', 'payments', 'collBy', 'salesBy'],
   region: ['inventory', 'todo', 'transit', 'payments', 'titles', 'warehouses', 'sellers'],
   event:  ['inventory', 'todo', 'payments', 'titles', 'sellers']
@@ -12511,12 +12605,13 @@ function snRenderAll(nav, byKey, famOf, meName, hadAct){
           <div class="sn-items">${rows.join('')}</div>
         </div>`;
   const body = secs.filter(x=>!x.sec.foot), foot = secs.filter(x=>x.sec.foot);
-  nav.innerHTML = `
+  const html = `
     <div class="sn-scroll">
       <div class="sn-top"${SN_TOGGLE_ON ? ' data-act="snmenu" role="button" title="Close the menu"' : ''}><span class="sn-ic">☰</span><span class="sn-t sn-title">Menu</span></div>
       ${body.map(draw).join('')}
     </div>
     <div class="sn-foot">${foot.map((x, i)=>x.sec.solo ? x.rows.join('') : draw(x, i + 1)).join('')}</div>`;
+  if(nav._html!==html || !nav.firstElementChild){ nav.innerHTML = html; nav._html = html; }   // b711: the same menu is not built again
   if(!document.getElementById('snFab')){
     const fab = document.createElement('button'); fab.type = 'button'; fab.id = 'snFab'; fab.className = 'sn-fab no-edit';
     fab.dataset.act = 'snopen'; fab.title = 'Menu'; fab.textContent = '☰'; document.body.appendChild(fab);
@@ -12555,6 +12650,7 @@ function snShow(open){ SN.open = open; snApply(); }
 /* The ☰ rides on the top bar's row while it is on screen, then stays at the
    top of the screen (b258). */
 function snFabPlace(){
+  if(DRAW_END){ if(!DRAW_END.includes(snFabPlace)) DRAW_END.push(snFabPlace); return; }   // b711: once the page is drawn
   const fab = document.getElementById('snFab'), bar = document.querySelector('.util-bar');
   if(!fab || !bar || !bar.getBoundingClientRect) return;
   fab.style.top = Math.max(8, Math.round(bar.getBoundingClientRect().top) + 2) + 'px';
@@ -13200,6 +13296,7 @@ function renderTotals(){
    card goes beneath. */
 function layoutTotals(){
   const box = document.getElementById('totals'); if(!box) return;
+  if(DRAW_END && LH_WAIT){ DRAW_TOT = true; return; }      // b711: just before the boxes are laid out (renderAll0)
   box.classList.remove('tot-sq');
   const cards = [...box.children].filter(c=>c.classList.contains('tcard'));
   const reset = () => cards.forEach(c=>{ c.style.width = ''; c.style.flex = ''; c.style.minWidth = ''; c.style.order = ''; });
@@ -13344,15 +13441,17 @@ let SX_T = 0;
    stay in view and the table scrolls, they take at most 40% of it and long ones wrap, so the figures always have room.
    A table that fits as it is stays as it is. */
 const SX_NAME = 0.4;
-function sxCap(el){
-  if(!el.offsetParent) return;
-  const st = el.querySelector(':scope > .ptg > .ptg-h.ptg-first, :scope > table thead tr:first-child th:first-child');
-  if(!st || getComputedStyle(st).position!=='sticky') return;
-  el.classList.remove('sx-cap');
-  const cap = Math.round(el.clientWidth * SX_NAME);
-  if(el.scrollWidth > el.clientWidth + 2 && st.offsetWidth > cap){ el.style.setProperty('--sx-cap', cap + 'px'); el.classList.add('sx-cap'); }
+const SX_ST = ':scope > .ptg > .ptg-h.ptg-first, :scope > table thead tr:first-child th:first-child';
+/* b711: every table put back first, then all read together, then set: one after the other, the page was laid out again for each. */
+function sxNow(){
+  const L = [...document.querySelectorAll(SX_SEL)]; L.forEach(el=>{ if(el.classList.contains('sx-cap')) el.classList.remove('sx-cap'); });
+  const R = L.map(el=>{ if(!el.offsetParent) return null; const st = el.querySelector(SX_ST); if(!st || getComputedStyle(st).position!=='sticky') return null;
+    const cap = Math.round(el.clientWidth * SX_NAME); return el.scrollWidth > el.clientWidth + 2 && st.offsetWidth > cap ? cap : null; });
+  L.forEach((el, i)=>{ if(R[i]===null) return; el.style.setProperty('--sx-cap', R[i] + 'px'); el.classList.add('sx-cap'); });
+  // One that fits, with no bar to take away, needs nothing more.
+  L.map(el=>!!(el.offsetParent && el.scrollWidth - el.clientWidth > 2) || (el.nextElementSibling && el.nextElementSibling.classList.contains('sx-bar')) || el.classList.contains('sx-l') || el.classList.contains('sx-r'))
+    .forEach((go, i)=>{ if(go) try{ sxCue(L[i]); }catch(e){} });
 }
-function sxNow(){ document.querySelectorAll(SX_SEL).forEach(el=>{ try{ sxCap(el); sxCue(el); }catch(e){} }); }
 function sxAll(){ if(SX_T) return; SX_T = requestAnimationFrame(()=>{ SX_T = 0; sxNow(); }); }
 try{
   new MutationObserver(ms=>{ if(ms.some(m=>![...m.addedNodes, ...m.removedNodes].every(n=>n.classList && n.classList.contains('sx-bar')))) sxAll(); })
@@ -14810,11 +14909,18 @@ function toastReceipt(msg, id, bundle){
 const BC_ON = true;      // live since b335 (Gita, 24 Nov: "I need the per-book expenses to go live")
 const BC = { sales:{}, ex:new Set(), at:0, busy:false, done:false };
 const bcMine = () => BC_ON && !!financeMe();
+/* b710: the answer is kept with the saved copy, so the page can be drawn out of sight while the server answers (INIT). */
+const BC_KEY = CACHE_KEY + '_bc';
+const bcTake = r => { const s = JSON.stringify([(r && r.sales) || {}, (r && r.ex) || []]), was = BC.s; BC.s = s; BC.sales = (r && r.sales) || {}; BC.ex = new Set((r && r.ex) || []); BC.done = true; return s !== was; };
+function bcKept(){ try{ const k = JSON.parse(localStorage.getItem(BC_KEY)||'null'); if(k && k.who===cacheWho() && bcMine()){ bcTake(k.r); BC.done = false; BC.at = 1; } }catch(e){} }
 function bcRefresh(force){
   if(!bcMine() || BC.busy || (!force && Date.now() - BC.at < 60000)) return;
   BC.busy = true;
-  post({action:'bookCostSales'}).then(d=>{ BC.sales = (d.result && d.result.sales) || {}; BC.ex = new Set((d.result && d.result.ex) || []); BC.at = Date.now(); BC.done = true;
-    try{ renderAll(); }catch(e){} }).catch(()=>{}).then(()=>{ BC.busy = false; if(!BC.done){ BC.done = true; try{ renderAll(); }catch(e){} } });
+  post({action:'bookCostSales'}).then(d=>{ const news = bcTake(d.result); BC.at = Date.now();
+    if(news) try{ localStorage.setItem(BC_KEY, JSON.stringify({who:cacheWho(), r:d.result})); }catch(e){}
+    if(news) try{ renderAll(); }catch(e){}
+    else document.querySelectorAll('.bc-wait').forEach(x=>x.classList.remove('bc-wait'));   // b713: the same as kept: what was drawn with them shows
+  }).catch(()=>{}).then(()=>{ BC.busy = false; if(!BC.done){ BC.done = true; try{ renderAll(); }catch(e){} } });
 }
 /* Who sees Net Sales on the sales side (b328, Gita: "Net sales is only
    important for people at the universal level and the finance level. No one
@@ -15199,6 +15305,7 @@ function renderLog(){
     btn.textContent = (LABELS[btn.dataset.sort] || btn.dataset.sort)
       + (on ? (LOG_SORT.dir<0?' ↓':' ↑') : '');
   });
+  { const L = $('#log'); if(L.classList) L.classList.toggle('log-long', s.length > 30); }   // b711: only a log that scrolls in its own box, so the page never changes height
   $('#log').innerHTML = s.length? s.map(x=>logItemHTML(x)).join('')
     : logFilterCount()
       ? `<div class="empty">No sales match those filters.<br><button class="btn btn-ghost btn-sm" data-act="lfclear" style="margin-top:8px">Clear the filter</button></div>`
@@ -15417,7 +15524,7 @@ function hqSummaryOrder(){
   /* b514 (Gita, 20 Dec, Build Notes: "There is an issue with seeing books in transit at the global level"): since b477
      hid Global Level's Sales Portal, the Books in Transit cards went with it, so a batch coming to Global Level could not
      be seen or received there (the To Do Summary's "Global Level · Go ›" led nowhere). They sit under the To Do Summary. */
-  const want = [inv, $('#hqTodoPanel'), HQ_TRANSIT_ON ? $('#transitPanel') : null, $('#hqTitlePanel'), sec('#hqCollBy'), sec('#hqPayBody'), sec('#hqSalesBy')].filter(Boolean);
+  const want = [inv, globSeller() ? document.querySelector('section.panel[data-fold="log"]') : null, $('#hqTodoPanel'), HQ_TRANSIT_ON ? $('#transitPanel') : null, $('#hqTitlePanel'), sec('#hqCollBy'), sec('#hqPayBody'), sec('#hqSalesBy')].filter(Boolean);
   if(want.every((el,i)=>flow.children[i]===el)) return;
   want.slice().reverse().forEach(el=>flow.prepend(el));
   const h = $('#hqWhPanel > h2'); if(h && h.firstChild && h.firstChild.nodeType===3) h.firstChild.textContent = 'Warehouse Overview ';
@@ -15705,14 +15812,16 @@ function actingRole(){
   return 'U';
 }
 // b486: a Regional Seller is a Seller at every event of its region (practice first, server REGSELL_ON).
-const plainSeller = () => isSeller() && (actingRole()==='S' || actingRole()==='RS');
+const plainSeller = () => isSeller() && (actingRole()==='S' || actingRole()==='RS' || globSeller());   // b712
+/* b712 (Gita, 30 Dec 2026): a Global Seller at the Global warehouse, who is sent only their own sales. */
+const globSeller = () => isSeller() && actingRole()==='GS';
 /* The Event Leads a seller hands cash to: a Regional Seller's are those of the event it is at (b486). */
 function myLeads(){
   /* b616 (Gita, 27 Dec 7:47 AM IST: "when there is someone in charge of cash, then anyone who isn't in charge of it (even
      admins) should have a "hand cash over" button"): practice. Cash goes to that person. */
   { const o = rcHandTo(CUR_LOC); if(o) return [{email:o.email, name:o.name}]; }
   // b568: with several roles, those of whichever role sells at this place.
-  const all = STATE && STATE.combo ? myGroup().filter(g=>g.placeId===CUR_LOC || g.role==='RS').flatMap(g=>g.leads||[]).filter((l,i,a)=>a.findIndex(x=>x.email===l.email && (x.eventId||CUR_LOC)===(l.eventId||CUR_LOC))===i)
+  const all = STATE && STATE.combo ? myGroup().filter(g=>globSeller() ? g.role==='GS' : g.placeId===CUR_LOC || g.role==='RS').flatMap(g=>g.leads||[]).filter((l,i,a)=>a.findIndex(x=>x.email===l.email && (x.eventId||CUR_LOC)===(l.eventId||CUR_LOC))===i)
     : ((actingGrant()||{}).leads)||[];
   const out = all.some(l=>l.eventId) ? all.filter(l=>!l.eventId || l.eventId===CUR_LOC) : all;
   if(out.length) return out;
@@ -15952,7 +16061,7 @@ function mcWaitLines(list){
 /* The window itself; only a Seller hands the cash over from it (a lead uses Track Cash). */
 function myCashTileHTML(){
   const rh = rcHandTo(CUR_LOC), cash = myCash(), leads = plainSeller() || rh ? myLeads() : [];
-  const to = leads.length===1 ? leads[0].name : 'your Event Lead';
+  const to = leads.length===1 ? leads[0].name : globSeller() ? 'someone at Global Level' : 'your Event Lead';
   const withMe = moneyLine(cash.withMe);
   return `<div class="tcard usd tc-mine"><div class="label">My cash</div>
       <div class="value my-cash">${withMe ? esc(Object.keys(cash.withMe).filter(c=>Math.abs(cash.withMe[c]) > 0.004).sort().map(c=>cashTrim(cash.withMe[c],c)).join(' · ') || withMe) : '—'}</div>
@@ -15979,7 +16088,7 @@ function sellerTilesHTML(){
     <div class="tcard"><div class="label">My sales</div>
       <div class="value">${c.sold}<span class="value-lbl">sold</span>${c.pre?`<span class="value-pre">${preNote(c)}</span>`:''}</div>
       <div class="sub">${giftNote(c) || (myName() ? 'by ' + esc(myName()) : '&nbsp;')}</div></div>
-    ${WHOLE_EVENT_ON ? (()=>{ /* b427 (Gita, 16 Dec, practice; live b454): the books sold here by everyone selling, beside their own. */
+    ${WHOLE_EVENT_ON && !globSeller() ? (()=>{ /* b427 (Gita, 16 Dec, practice; live b454): the books sold here by everyone selling, beside their own. */
       const books = scopedSales().filter(x=>x.bookId && !isPartnerSale(x)), all = bookCounts(books);
       if(TEAM_KINDS_ON) return `<div class="tcard"><div class="label">${CUR_LEVEL==='event' ? 'Whole event' : 'Everyone here'}</div>
       <div class="value tm-kinds">${teamKindsHTML(books)}</div>
@@ -26155,7 +26264,7 @@ const VA = { D:null, q:'', role:'S', placeId:'' };
 /* b475 (Gita chose on a card, 19 Dec 12:48 IST): roles in four categories, App Development, Sales, Logistics,
    Finance, each role indented under its category, highest first. Every role picker uses this (roleItems). */
 const ROLE_GROUPS = [['App Development', ['AD','U']], ['Sales', ['AS','SL','SA','RL','RA','EL','RS','S']],
-  ['Logistics', ['LL','RI','IN']], ['Finance', ['F','FA']]];
+  ['Logistics', ['LL','GS','RI','IN']], ['Finance', ['F','FA']]];
 function roleItems(list){   // list: [{role, name}] -> searchable drop-down items, grouped and indented
   const out = [], by = {}; (list||[]).forEach(r=>{ by[r.role] = r; });
   const placed = new Set();
@@ -26371,7 +26480,7 @@ function viewAsStart(v, here){
   if(here && v){ try{ const at = JSON.stringify({l:CUR_LEVEL, r:CUR_REGION, c:CUR_LOC, s:(BASE && BASE.activeSeason) || ''});
     sessionStorage.setItem(POS_KEY + '_va', at); localStorage.setItem(POS_KEY + '_va', at); }catch(e){} }
   VIEW_AS.set(v); ACTING.set('');
-  try{ localStorage.removeItem(CACHE_KEY); }catch(e){}
+  try{ localStorage.removeItem(CACHE_KEY); localStorage.removeItem(CACHE_KEY + '_bc'); }catch(e){}
   location.reload();
 }
 function viewAsBanner(){
@@ -26597,6 +26706,24 @@ function lblRestore(el){
    counts like "7 still coming", anything. */
 // Passing messages take a pencil too (b254; live since b275).
 const LBL_SKIP = 'script,style,textarea,select,option,input,svg,.no-edit,.pencil,#bld,[contenteditable]';
+/* b711 (Gita, 29 Dec 2026: "Everything in the app from top to bottom should be instant"): with no pencils showing, only the few
+   pieces whose words have been rewritten matter, so the words on the page are read once and checked against those, instead of
+   gathering every button, note and heading on the page first. Null when that would not find them all. */
+function lblQuick(scope, words, known){
+  for(const t of words) if(t && !/[A-Za-z]{2}/.test(t)) return null;
+  const root = scope===document ? document.body : scope, out = new Set(), seen = new Set(); if(!root) return out;
+  root.querySelectorAll('[data-rewritten]').forEach(el=>out.add(el)); if(root.matches && root.matches('[data-rewritten]')) out.add(root);
+  if(!words.size) return out;
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), look = el => { if(seen.has(el)) return; seen.add(el); if(known(lblTemplate(labelTextOf(el)))) out.add(el); };
+  let n;
+  while((n = walk.nextNode())){
+    let el = n.parentElement;
+    if(!el || /^(SCRIPT|STYLE|TEXTAREA|OPTION)$/.test(el.tagName) || !/[A-Za-z]{2}/.test(n.data)) continue;
+    while(el && lblIsFormatting(el) && el.parentElement && el.parentElement!==document.body){ if(!seen.has(el) && el.matches(EDIT_SEL)) look(el); el = el.parentElement; }
+    if(el) look(el);
+  }
+  return out;
+}
 function lblTargets(scope){
   const out = new Set();
   scope.querySelectorAll(EDIT_SEL).forEach(el=>out.add(el));
@@ -26752,7 +26879,7 @@ function applyLabels(root){
         if(t) h.setAttribute('data-orig', t);
       }
     });
-    lblTargets(scope).forEach(el=>{
+    ((!EDIT_WORDING && lblQuick(scope, words, known)) || lblTargets(scope)).forEach(el=>{
       if(el.closest(LBL_SKIP)) return;
       if(el.tagName==='BUTTON' && !buttonEditable(el)) return;
       /* With nothing saved for these words and no pencils showing, there is
@@ -36210,14 +36337,18 @@ function woJump(){
    when there is no signal. */
 const recNow = rev => rev === REV && REV >= 0 && LIVE.open && !LIVE.due && Date.now() - LIVE.heard < LIVE_SURE_MS;   // b700: and it spoke just now
 const SEA = { n:0, done:null };
-function seasonWait(){
-  if(SEA.done) SEA.done();
-  const html = document.documentElement; html.classList.add('sea-wait'); $('#bootOld').hidden = true;
-  const sign = setTimeout(()=>html.classList.add('sea-sign'), 400);
+/* b711: the page's shape, blank, while its latest figures are on their way (the CSS is at the top of the page). */
+const shapeOn = () => document.documentElement.classList.add('shape'), shapeOff = () => document.documentElement.classList.remove('shape');
+function seasonWait(shape, id){
+  if(SEA.done) SEA.done(true);
+  FRESH_HID = shape && id || '';
+  const html = document.documentElement; html.classList.add('sea-wait'); $('#bootOld').hidden = true; if(shape) shapeOn();
+  const sign = setTimeout(()=>html.classList.add('sea-sign'), shape ? 4000 : 400);
   let old = 0, end = 0;
-  const done = SEA.done = () => { if(SEA.done !== done) return; SEA.done = null; clearTimeout(sign); clearTimeout(old); clearTimeout(end);
-    $('#bootOld').hidden = true; html.classList.remove('sea-wait', 'sea-sign'); };
-  old = setTimeout(()=>bootOldOffer(done), 10000); end = setTimeout(done, 25000);
+  const done = SEA.done = next => { if(SEA.done !== done) return; SEA.done = null;
+    const hid = FRESH_HID; FRESH_HID = ''; if(hid && next!==true && STATE && STATE.activeSeason===hid && !freshHere()) try{ renderAll(); }catch(e){} clearTimeout(sign); clearTimeout(old); clearTimeout(end);
+    $('#bootOld').hidden = true; html.classList.remove('sea-wait', 'sea-sign'); shapeOff(); };
+  old = setTimeout(()=>bootOldOffer(()=>done()), 10000); end = setTimeout(()=>done(), 25000);
   return done;
 }
 async function switchSeason(id, so){
@@ -36230,8 +36361,9 @@ async function switchSeason(id, so){
 
   const cached = seasonCacheLoad(id);
   // In Finance (quiet) the sales pages are not on screen.
-  if(SEA.done) SEA.done();
-  const shownNow = !cached || (so.quiet && FINP.on) || recNow(cached.rev) ? () => {} : seasonWait();
+  if(SEA.done) SEA.done(true);
+  const wasFresh = FRESH_SEASONS.has(id);
+  const shownNow = !cached || (so.quiet && FINP.on) || recNow(cached.rev) ? () => {} : seasonWait(!!cached, id);
   if(cached){
     showSeason(cached.state, cached.rev, id);
     setStatus('load','Refreshing…');
@@ -36248,7 +36380,9 @@ async function switchSeason(id, so){
     if(d.state){
       seasonCacheSave(id, d.state, d.rev);
       FRESH_SEASONS.add(id);   // b505
-      BASE = d.state; REV = d.rev; STATE = derive(); renderAll();
+      // b710: the season as it was kept is already drawn (out of sight, seasonWait): the same records are not drawn twice.
+      const drawn = cached && (wasFresh || FRESH_HID===id) && !OPS.length && bootSame(BASE, d.state);
+      BASE = d.state; REV = d.rev; STATE = derive(); if(!drawn) renderAll();
       if(WO_PEND && !cached) woJump();
       WO_PEND = false;
       setStatus('ok','Saved · '+clock());
@@ -36833,6 +36967,12 @@ const bookGrids = () => [...document.querySelectorAll('#invGrid, .stat-grid[data
    language's name just above it. Sections keep their full-width headings. */
 const LANG_ROW_ON = true;   // b476 (Gita, 19 Dec 13:23 IST): "push live the update that saves space by having book cards next to each other"
 function secHeads(g){
+  // b711: exactly as this last left it, for the same books and sections: nothing to do again.
+  const sig = () => [...g.children].map(c=>c.dataset && c.dataset.id ? c.dataset.id + ':' + secRank(bookById(c.dataset.id)) + langKey(bookById(c.dataset.id)||{}) + (c.dataset.lh||'') : c.className + c.textContent).join('|') + ARRANGE + SECTIONS_ON + LANG_SUB_ON + LANG_ROW_ON;
+  if(g._heads && g._heads===sig()) return;
+  try{ secHeads0(g); }finally{ g._heads = sig(); }
+}
+function secHeads0(g){
   g.querySelectorAll(':scope > .sec-h, :scope > .lang-g').forEach(h=>h.remove());
   g.querySelectorAll(':scope > [data-lh]').forEach(c=>c.removeAttribute('data-lh'));
   g.classList.remove('lh-on');
@@ -36865,7 +37005,7 @@ function secHeads(g){
 function arrangeUI(){
   if(ARRANGE && !mayOrderBooks()) ARRANGE = '';   // b458: Universal only
   const grids = bookGrids();
-  LH_WAIT = true; try{ grids.forEach(g=>{ try{ secHeads(g); }catch(e){} }); }finally{ LH_WAIT = false; }
+  const lw = LH_WAIT; LH_WAIT = true; try{ grids.forEach(g=>{ try{ secHeads(g); }catch(e){} }); }finally{ LH_WAIT = lw; }
   try{ lhRows(); }catch(e){}
   grids.forEach(g=>{
     const on = arrOn(g);
@@ -40345,10 +40485,10 @@ function transferKind(from, to){
 }
 
 function transferStockModal(opts){
+  opts = opts || {};   // first of all: the menu's ⇄ Transfer Stock names no place (b704: b702 read opts above this line, so the button did nothing)
   // b591: an edited transfer with a shipping cost already has its cost, so no reimbursement page is added for it.
   const RCID = opts.rcIds || {};   // b702: a submission being edited keeps its transfer's id, and the cost already recorded for it
   const xfRbOk = () => !opts.edit && !RCID.out && !(opts.redo && (opts.cost||{}).ship);
-  opts = opts || {};
   if(sellerOnly()) return;
   if(!opts.rcFill) RCE = null;   // not an edited reconciliation
   /* b605 (Gita, live Build Note, 26 Dec): Reconcile for the inventory team IS this screen: the event is the origin, the
@@ -44091,9 +44231,9 @@ function wakeUp(){
   const sure = !!BASE && !PENDING.length && recNow(REV) && !LIVE.pulling;
   const p = poll(); liveWake();
   if(!long || sure || !BASE || html.classList.contains('app-boot') || $('#overlay').classList.contains('show') || document.getElementById('signIn')) return;
-  const mine = ++AWAY.n; html.classList.remove('app-slow'); html.classList.add('app-boot');
-  const show = () => { if(mine===AWAY.n){ AWAY.n++; AWAY.same = null; clearTimeout(slow); clearTimeout(old); $('#bootOld').hidden = true; html.classList.remove('app-boot'); } };
-  const slow = setTimeout(()=>html.classList.add('app-slow'), 1500), old = setTimeout(()=>bootOldOffer(show), 10000);
+  const mine = ++AWAY.n; html.classList.remove('app-slow'); html.classList.add('app-boot'); const shape = !(FINP && FINP.on); if(shape) shapeOn();
+  const show = () => { if(mine===AWAY.n){ AWAY.n++; AWAY.same = null; clearTimeout(slow); clearTimeout(old); $('#bootOld').hidden = true; html.classList.remove('app-boot'); shapeOff(); } };
+  const slow = setTimeout(()=>html.classList.add('app-slow'), shape ? 4000 : 1500), old = setTimeout(()=>bootOldOffer(show), 10000);
   AWAY.same = show; p.then(show, show); setTimeout(show, 25000);
 }
 /* Still no answer after 10 seconds (a festival with hardly any signal): the saved copy can be opened by choice. */
@@ -44101,6 +44241,67 @@ function bootOldOffer(go){
   const b = $('#bootOld'); if(!b || !BASE) return;
   b.hidden = false; b.onclick = go;
 }
+/* b714: the blank page (html.shape) written down as plain rectangles and headings, when the app is left, for the next opening to
+   paint at once. Nothing of the records is in it: only what shows while the page is blank. */
+const SKEL_KEY = 'tbs_skel';
+function skelSave(){
+  const html = document.documentElement, body = document.body;
+  if(html.classList.contains('app-boot') || html.classList.contains('sea-wait')) return;          // still opening: the one kept stays
+  const pk = posKey(), pos = (()=>{ try{ return sessionStorage.getItem(pk) || localStorage.getItem(pk); }catch(e){ return null; } })();
+  if(!signedInHere() || !ME || !STATE || STATE.loading || FINP.on || SHARE_KEY || SOLO_MODE || VIEW_AS.get() || RECORDING.get() || !pos){ try{ localStorage.removeItem(SKEL_KEY); }catch(e){} return; }
+  const st = $('#statusText'), dot = $('#dot'), was = [st.textContent, dot.className, body.classList.contains('busy')], H = Math.max(innerHeight, screen.height || 0), sy = scrollY, out = [];
+  const open = body.classList.contains('sn-open') && !SN.pinned; if(open) body.classList.remove('sn-open');
+  html.classList.add('shape', 'skel-cap'); st.textContent = 'Checking for changes…'; dot.className = 'dot load'; body.classList.add('busy');
+  try{
+    const px = n => Math.round(n*100)/100, q = v => String(v).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+    const clear = c => c==='transparent' || /^rgba\(.*, 0\)$/.test(c);
+    const put = (tag, x, y, w, h, css, clip, inner, more) => { let c = '';
+      if(clip && (x < clip[0]-.5 || y < clip[1]-.5 || x+w > clip[2]+.5 || y+h > clip[3]+.5)){ if(x>=clip[2] || y>=clip[3] || x+w<=clip[0] || y+h<=clip[1]) return;
+        c = ';clip-path:inset(' + [clip[1]-y, x+w-clip[2], y+h-clip[3], clip[0]-x].map(v=>px(Math.max(0,v))+'px').join(' ') + ')'; }
+      out.push(`<${tag}${more||''} style="left:${px(x)}px;top:${px(y)}px;width:${px(w)}px;height:${px(h)}px;${q(css + c)}">${inner===null ? '' : (inner||'') + `</${tag}>`}`); };
+    const box = (cs, op) => { let c = '';
+      if(cs.backgroundImage!=='none' || !clear(cs.backgroundColor)) c += 'background:' + (cs.backgroundImage!=='none' ? cs.backgroundImage + ' ' + cs.backgroundPosition + '/' + cs.backgroundSize + ' ' + cs.backgroundRepeat + ' ' : '') + cs.backgroundColor + ';';
+      for(const s of ['Top','Right','Bottom','Left']) if(parseFloat(cs['border'+s+'Width']) > 0 && cs['border'+s+'Style']!=='none') c += 'border-' + s.toLowerCase() + ':' + cs['border'+s+'Width'] + ' ' + cs['border'+s+'Style'] + ' ' + cs['border'+s+'Color'] + ';';
+      if(cs.boxShadow!=='none') c += 'box-shadow:' + cs.boxShadow + ';';
+      if(c && cs.borderRadius!=='0px') c += 'border-radius:' + cs.borderRadius + ';';
+      return c && op < 1 ? c + 'opacity:' + op + ';' : c; };
+    const font = (cs, op) => `font:${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily};color:${cs.color};` + (cs.letterSpacing!=='normal' ? 'letter-spacing:' + cs.letterSpacing + ';' : '')
+      + (cs.textTransform!=='none' ? 'text-transform:' + cs.textTransform + ';' : '') + (cs.fontVariantNumeric!=='normal' ? 'font-variant-numeric:' + cs.fontVariantNumeric + ';' : '') + (cs.textShadow!=='none' ? 'text-shadow:' + cs.textShadow + ';' : '') + (op < 1 ? 'opacity:' + op + ';' : '');
+    const walk = (el, fix, op, clip, round) => {
+      const cs = getComputedStyle(el); if(cs.display==='none' || cs.display==='contents' && !el.firstChild) return;
+      if(cs.position==='fixed') fix = true;
+      const r = el.getBoundingClientRect(), dy = fix ? 0 : sy, x = r.left, y = r.top + dy; op *= Number(cs.opacity);
+      if(op < .02 || (r.height > 0 && y >= H) || (fix && x >= innerWidth)) return;
+      const see = cs.visibility==='visible';
+      if(see && r.width > 0 && r.height > 0){
+        if(el.tagName==='IMG'){ put('img', x, y, r.width, r.height, box(cs, op) + 'object-fit:' + cs.objectFit + ';object-position:' + cs.objectPosition + ';border-radius:' + (round || cs.borderRadius) + ';', clip, null, ` alt="" src="${q(el.getAttribute('src'))}"`); return; }
+        if(el.tagName==='svg'){ put('div', x, y, r.width, r.height, 'color:' + cs.color + ';' + (op < 1 ? 'opacity:' + op + ';' : ''), clip, el.outerHTML); return; }
+        const b = box(cs, op); if(b) put('div', x, y, r.width, r.height, b, clip);
+        if(el.tagName==='INPUT' && el.placeholder) put('div', x + parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth), y, r.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), r.height, font(cs, op) + 'color:' + getComputedStyle(el, '::placeholder').color + ';line-height:' + r.height + 'px;overflow:hidden;', clip, q(el.placeholder));
+      }
+      if(cs.overflowX!=='visible' || cs.overflowY!=='visible'){ const B = k => parseFloat(cs['border' + k + 'Width']) || 0, n = [x + B('Left'), y + B('Top'), r.right - B('Right'), r.bottom + dy - B('Bottom')]; clip = clip ? [Math.max(clip[0],n[0]), Math.max(clip[1],n[1]), Math.min(clip[2],n[2]), Math.min(clip[3],n[3])] : n;
+        if(cs.borderRadius!=='0px') round = Math.max(0, parseFloat(cs.borderRadius) - parseFloat(cs.borderTopWidth)) + 'px'; }
+      if(see && el.classList.contains('fold-btn')){ const a = getComputedStyle(el, '::before');            // the ▾ is not an element: it stands in the middle of its button
+        put('div', x, y, r.width, r.height, font(a, op) + 'display:flex;align-items:center;justify-content:center;' + (a.transform!=='none' ? 'transform:' + a.transform + ';' : ''), clip, '▾'); }
+      for(const n of el.childNodes){
+        if(n.nodeType===1) walk(n, fix, op, clip, round);
+        else if(n.nodeType===3 && see && n.nodeValue.trim()){                                         // a line at a time, where it stands
+          const R = document.createRange(), t = n.nodeValue; let from = -1, top = 0, last = null;
+          const line = to => { if(from < 0) return; R.setStart(n, from); R.setEnd(n, to); const b = R.getBoundingClientRect(), v = t.slice(from, to).replace(/\s+/g, ' '); from = -1;
+            if(b.width > 0 && v.trim()) put('div', b.left, b.top + dy, b.width + 1, b.height, font(cs, op) + 'line-height:' + px(b.height) + 'px;', clip, q(v)); };
+          R.selectNodeContents(n); if(R.getClientRects().length < 2){ from = t.search(/\S/); line(t.length); continue; }
+          for(let i = 0; i < t.length; i++){ R.setStart(n, i); R.setEnd(n, i+1); const b = R.getClientRects()[0]; if(!b || !b.width) continue; if(from < 0 || Math.abs(b.top - top) > 3){ line(i); from = i; top = b.top; } last = i+1; }
+          line(last || t.length);
+        }
+      }
+    };
+    for(const el of [document.querySelector('header.masthead'), document.querySelector('main'), $('#sideNav'), $('#snFab')]) if(el) walk(el, false, 1, null);
+    const bg = getComputedStyle(body), o = JSON.stringify({b:$('#bld').textContent, w:innerWidth, h:H, pk, pos, bg:bg.background, html:out.join('')});
+    if(o.length < 200000) localStorage.setItem(SKEL_KEY, o); else localStorage.removeItem(SKEL_KEY);
+  }catch(e){ try{ localStorage.removeItem(SKEL_KEY); }catch(x){} }
+  finally{ html.classList.remove('shape', 'skel-cap'); if(open) body.classList.add('sn-open'); st.textContent = was[0]; dot.className = was[1]; body.classList.toggle('busy', was[2]); }
+}
+document.addEventListener('visibilitychange', ()=>{ if(document.hidden) skelSave(); });
 (function init(){
   if(CONFIG.PRABHUPADA_IMG) $('#imgLeft').innerHTML=`<img src="${CONFIG.PRABHUPADA_IMG}" alt="Śrīla Prabhupāda">`;
   if(CONFIG.GURUDEVA_IMG)   $('#imgRight').innerHTML=`<img src="${CONFIG.GURUDEVA_IMG}" alt="Śrīla Gurudeva">`;
@@ -44147,13 +44348,13 @@ function bootOldOffer(go){
   /* b589 (Gita, 25 Dec: nothing may flash on load): when signed in, the page also waits to know who you are, so the
      signed-out or someone-else's layout is never what shows first. (The 4-second safety at the top still applies.) */
   const shown = BOOT_SHOW.fn = () => { if(!BOOT_SHOW.settled || BOOT_SHOW.fin || (signedInHere() && !ME && !BOOT_SHOW.meDone)) return;
-    setTimeout(()=>document.documentElement.classList.remove('app-boot'), 0); };
+    setTimeout(()=>{ document.documentElement.classList.remove('app-boot'); shapeOff(); const k = document.getElementById('skel'); if(k) k.remove(); }, 0); };
   applyLevelTheme();
   /* b589, b668: the copy kept on the device waits underneath, undrawn, and the page shows once the server has answered, so
      last visit's figures never show and then change. The copy shows only when the server cannot be reached, when it has
      said nothing for 25 seconds, or when "Open the copy saved on this phone" is pressed (offered after 10). */
-  const settle = () => { if(BOOT_SHOW.settled) return; BOOT_SHOW.settled = true; clearTimeout(offer); clearTimeout(giveUp); $('#bootOld').hidden = true;
-    if(BOOT_HOLD){ BOOT_HOLD = false; if(STATE) renderAll(); if(BOOT_SHOW.landed) backToBoot(); }
+  const settle = () => { if(BOOT_SHOW.settled) return; BOOT_SHOW.settled = true; FRESH_HID = ''; clearTimeout(offer); clearTimeout(giveUp); $('#bootOld').hidden = true;
+    if(BOOT_HOLD){ BOOT_HOLD = false; if(STATE && !(BOOT_SHOW.pre && BOOT_SHOW.landed && BOOT_SHOW.same && !BOOT_SHOW.dirty && !OPS.length)) renderAll(); if(BOOT_SHOW.landed) backToBoot(); }
     shown(); };
   const offer = setTimeout(()=>bootOldOffer(settle), 10000);
   const giveUp = setTimeout(()=>{ if(!BOOT_SHOW.settled){ setStatus('bad','Offline — no answer yet'); settle(); } }, 25000);
@@ -44164,8 +44365,20 @@ function bootOldOffer(go){
     /* b693 (Gita, 29 Dec 2026: "The app is still really slow to load on the phone"): what the books cost is part of the totals,
        and was asked for with the rest. It is waited for here, before the page is drawn, so the page is drawn once, not twice. */
     if(BOOT_SHOW.landed && !BOOT_SHOW.settled) try{ bcRefresh(); for(const t0 = Date.now(); BC.busy && !BC.done && Date.now() - t0 < 1500;) await new Promise(r=>setTimeout(r, 20)); }catch(e){}
+    if(BOOT_SHOW.landed) try{ await newerWait(); }catch(e){}
     settle();
   })();
+  if(window.TBS_NEWER){ TBS_NEWER.on = newerOpen; newerOpen(); }
+  /* b710 (Gita, 29 Dec 2026: "the opening is still slow. It needs to be instant."): while the server answers, the saved copy is
+     drawn out of sight. When the answer is the same, the page only has to be shown; when it is not, it is drawn again first. So
+     nothing old is ever seen (the page stays hidden until settle), and the drawing no longer comes after the wait. */
+  const pre = () => {
+    if(BOOT_SHOW.settled || BOOT_SHOW.landed || BOOT_SHOW.leaving || !BOOT_HOLD || !STATE || FIN.boot || (signedInHere() && !ME)) return;
+    if((window.TBS_EARLY||[]).some(x=>x.done && /"action":"getState"/.test(x.body))) return;   // already here: drawn once, from that
+    bcKept(); BOOT_HOLD = false; FRESH_HID = STATE.activeSeason || ''; try{ renderAll(); BOOT_SHOW.pre = true; shapeOn(); }catch(e){} BOOT_HOLD = true; BOOT_SHOW.dirty = false;
+  };
+  if(document.getElementById('skel') && !document.hidden){ let once = 0; const go = () => { if(!once++) setTimeout(pre, 0); }; requestAnimationFrame(go); setTimeout(go, 80); }   // b714: seen first, then the drawing
+  else setTimeout(pre, 0);
 
   /* The regular check. While the live line is open (Phase 4) it is only a
      once-a-minute safety net; changes arrive the moment they are saved. */
