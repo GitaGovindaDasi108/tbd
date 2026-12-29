@@ -19161,14 +19161,13 @@ function xferPreFor(f, t, st){
 }
 /* b694 (Gita, practice Build Note #227, 29 Dec 2026, on Reconcile ISKCON Thane's couriers page, sending to ISKCON Juhu: "This
    should use the presets."): Reconcile's Transfer to Next Event (one event of the region to another) fills in the Pre-Settings'
-   courier and how the books go. The receiver is left to choose: the one set receives at the warehouse, not at the next event,
-   so the couriers page still shows. Ordinary Transfer between two events still has no settings. */
+   courier, receiver and how the books go, and passes the couriers page by (Edit there changes them). Ordinary Transfer between
+   two events still has no settings. */
 const XP_NEXT_ON = true;
 function xpNextEvent(f, t, st){
   if(!XP_NEXT_ON || !XFERPRE_ON || !f || !t || f.kind!=='event' || t.kind!=='event' || f.loc===t.loc || f.seasonId===HQ_ID || f.regionId!==t.regionId || f.seasonId!==t.seasonId || xpOwn(f.loc, st)) return null;
   const r = ((st && st.regions) || (STATE||{}).regions || []).find(x=>x.regionId===f.regionId), x = r && r.xferPre;
-  if(!x || !(x.carrier || x.mode==='shipping')) return null;
-  return Object.assign({}, x, {receiver:'', receiverPhone:''});
+  return x || null;   // Gita chose "Courier and receiver" (29 Dec, 10:09 PM IST): the couriers page is passed by, as for Return to Warehouse
 }
 /* A person's Profile number wins over the one saved here, as everywhere. */
 const xpPhone = (n, ph) => { const p = n && pdirFind(n); return (p && p.phone) || ph || ''; };
