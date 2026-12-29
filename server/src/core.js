@@ -36,7 +36,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   // b427: sellers change only their own sales, in practice first (Gita, 16 Dec).
   if (practice) app.setSellerOwnOn_(true);
   app.setPoBack_(true);   // b648, live since b651 (Gita, 28 Dec 2026, 1:35 PM IST: "push the pre-order fix live"): a pre-order sheet's sale deleted from the Sales Log goes back to the To Do
-  if (practice) app.setSaleShipOn_(true);   // b633: sales shipped to their buyer, practice first
+  app.setSaleShipOn_(true);   // b633: sales shipped to their buyer; live since b689 (Gita, 29 Dec 2026, 1:37 PM IST: "Push sell to shipping live")
   app.setPoPay_(true);   // b647: money for a spreadsheet pre-order counts where it was taken; live since b653 (Gita, 28 Dec 2026, 1:44 PM IST)
   app.setRcFlag_(true);   // b629: a Reconcile flag goes onto the To Do of the person in charge; live since b632 (Gita, 27 Dec)
   const CASH_PEOPLE_ON = true; app.setCashPeople_(CASH_PEOPLE_ON);   // b619: the Cash Tracker by person; live since b626 (Gita, 27 Dec)
