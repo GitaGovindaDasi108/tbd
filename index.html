@@ -3892,7 +3892,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b683</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b684</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -10721,7 +10721,7 @@ function renderAll0(){
   const season = CUR_LEVEL==='season';
   // A seller sees how many books have gone — that is their whole job — but not
   // what the region has taken. Counts stay; money goes.
-  const money  = !hideMoney();
+  const money  = !hideMoney() && !rlDue();   // b684
 
   // The season is a portal: rollups instead of a shelf and a sales log.
   $('#seasonTotals').style.display    = season?'':'none';
@@ -12867,6 +12867,68 @@ function lastYearRead(ev, meta){
   if(v!==lastYearWas(ev)) meta.lastYear = v;
   return true;
 }
+/* b684 (Gita, 29 Dec 2026, 10:47 AM IST: "Also, regional lead doesn't need to see the sales totals for their region, just what
+   needs to be transferred to Rasika."): on their region's page the money totals (Total Collections, Pending Payments, Total
+   Collections by Payment, also in the report) give way to one box: the region's cash not yet with Rasika, and what was counted in
+   accounts that are not in-house and not yet received. The counts of books stay. Practice first. */
+const RL_DUE_ON = PRACTICE;
+const rlDue = () => RL_DUE_ON && !!STATE && CUR_LEVEL==='region' && !isHQ() && STATE.role==='coordinator' && !STATE.inventoryOnly && actingRole()==='RL';
+/* What is due, by payment type: {type: [{loc, cur, amt, asked}]}. Cash is what is still at the region's places; any other type is
+   what came in, less what was transferred. Accounts marked in-house, and those named for Rasika, are hers already. */
+function rasikaDue(){
+  const r = currentRegion(), out = {}; if(!r) return out;
+  const locs = locsInRegion(r.regionId), at = new Set(locs), r2 = n => Math.round(n*100)/100, got = {};
+  const put = (t, o) => { if(o.amt > 0.004 || o.asked > 0.004) (out[t] = out[t] || []).push(o); };
+  const curs = new Set((STATE.cash||[]).map(c=>c && c.cur).filter(Boolean));
+  moneySales().forEach(x=>{ if(!x || !at.has(x.location) || pendingFlag(x)) return;
+    legs(x).forEach(l=>{ if(!l.amt) return; if(l.type==='Cash'){ curs.add(l.cur); return; }
+      const t = String(l.type||''), a = payAcctOf(t); if(!t || /^gift$/i.test(t) || /pending/i.test(t) || /^rasika\b/i.test(t) || (a && a.inhouse)) return;
+      const k = t + '|' + x.location + '|' + l.cur; (got[k] = got[k] || {t, loc:x.location, cur:l.cur, amt:0}).amt += l.amt; }); });
+  locs.concat(regionBankId(r.regionId)).forEach(a=>curs.forEach(c=>put('Cash', {loc:a, cur:c, amt:r2(cashBalance(a, c)), asked:0})));
+  Object.values(got).forEach(g=>{ const tx = (STATE.payTx||[]).filter(x=>x.location===g.loc && x.cur===g.cur && String(x.fromType).toLowerCase()===g.t.toLowerCase());
+    const sum = f => tx.filter(f).reduce((n, x)=>n + (Number(x.amt)||0), 0);
+    put(g.t, {loc:g.loc, cur:g.cur, amt:r2(g.amt - sum(()=>true)), asked:r2(sum(x=>x.status!=='received'))}); });
+  return out;
+}
+/* Gita, 29 Dec 2026, 10:49 AM IST: "There should be a box for every payment type due to rasika. I.e. if i took payment via card,
+   then card shoul dhave a box with a button. If I took payment via cash, then it should be cash with abutton." */
+function rasikaDueHTML(){
+  const D = rasikaDue(), sum = (l, k) => { const o = {}; l.forEach(x=>{ if(x[k] > 0.004) o[x.cur] = Math.round(((o[x.cur]||0) + x[k])*100)/100; }); return o; };
+  const line = o => Object.keys(o).sort().map(c=>`<span class="tc-cur">${esc(cashTrim(o[c], c))}</span>`).join(' · ');
+  const types = payGrouped(Object.keys(D), null).map(x=>x.t);
+  if(!types.length) return `<div class="tcard usd tc-due"><div class="label">Due to ${esc(GC_NAME)}</div><div class="value my-cash">—</div><div class="sub">nothing to transfer now</div></div>`;
+  return types.map(t=>{ const due = sum(D[t], 'amt'), ask = sum(D[t], 'asked');
+    return `<div class="tcard usd tc-due"><div class="label">${esc(t)}</div>
+      <div class="value my-cash">${line(due) || line(ask)}</div>
+      <div class="sub">due to ${esc(GC_NAME)}${Object.keys(ask).length ? `<br>${Object.keys(due).length ? line(ask) + ' more ' : ''}asked for, not received yet` : ''}${
+        Object.keys(due).length ? `<br><button class="btn btn-sm btn-primary hand-btn" data-act="rasdue" data-type="${esc(t)}">Transfer</button>` : ''}</div></div>`; }).join('');
+}
+/* The button: cash goes through Transfer Cash; any other type is marked transferred, place by place. */
+function rasikaDueGo(t){
+  const list = (rasikaDue()[t]||[]).filter(x=>x.amt > 0.004); if(!list.length) return;
+  if(t==='Cash'){ CT.D = null; ctGive({from:(currentRegion()||{}).name || 'this region', name:(currentRegion()||{}).name || '', to:CT_RASIKA, back:closeModal, src:list.map(x=>({acct:x.loc, to:'BANK', cur:x.cur, amt:x.amt}))}); return; }
+  openModal(`${mHead('Transfer ' + t)}<div class="m-body"><div class="hint">To <b>${esc(CT_RASIKA)}</b>. Tick what has been transferred.</div>
+      ${list.map((x, i)=>`<label class="exp-rb ct-pf"><input type="checkbox" data-rd="${i}" checked><span>${esc(locName(x.loc))}</span><b>${esc(cashFmt(x.amt, x.cur))}</b></label>`).join('')}
+      <div class="err" id="modalErr"></div></div>
+    <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" id="rdGo">Transferred</button></div>`);
+  $('#rdGo').addEventListener('click', ()=>{
+    const on = [...document.querySelectorAll('#modal [data-rd]:checked')].map(b=>list[+b.dataset.rd]);
+    if(!on.length){ $('#modalErr').textContent = 'Tick what has been transferred.'; return; }
+    closeModal(); on.forEach(x=>payTxDone(x.loc, t, x.cur, x.amt)); });
+}
+/* b684 (Gita, 29 Dec 2026, 10:50 AM IST: "if rasika siromani is ever chosen a sthe person who recieves the cash, then everything in
+   the cash tracker, etc, immediately updates"): as rasikaTakes_ in Code.gs, on the page at once. Practice first. */
+const RAS_NOW_ON = PRACTICE;
+const isRasika = n => RAS_NOW_ON && /^rasika(\s+(siromani|shiromani|mataji|devi|dasi|dd)\b.*)?$/i.test(String(n||'').trim());
+function rasikaTakes(st, h){
+  if(!isRasika(h.toName)) return;
+  const keep = STATE; STATE = st;   // the amounts as they are with everything before this in place
+  try{
+  h.status = 'received'; h.answeredAt = h.answeredAt || new Date().toISOString(); h.answeredBy = h.answeredBy || h.toName;
+  Object.keys(h.amounts||{}).forEach(c=>{ const n = Math.round(Math.min(Number(h.amounts[c])||0, cashBalance(h.location, c))*100)/100, id = 'HR' + h.id + c;
+    if(n > 0 && !(st.cash||[]).some(x=>x && x.id===id)) (st.cash = st.cash || []).push({id, ts:new Date().toISOString(), kind:'MOVE', fromAcct:h.location, toAcct:'BANK', cur:c, amt:n, note:'Given to Rasika by ' + (h.fromName||'a seller'), by:myName(), ofId:String(h.toId||'').toLowerCase()}); });
+  } finally{ STATE = keep; }
+}
 function renderTotals(){
   const s=tourSales();          // our tiles never include consignment
   // A gift is still a book that left the shelf, so it counts toward the total —
@@ -12950,7 +13012,7 @@ function renderTotals(){
         + tile('aotm', SECTIONS_ON && CAT_SHORT.aotm!=='Adventures' ? esc(CAT_SHORT.aotm) : 'AoTM', aotm)
         + ((oth.sold||oth.gift) ? tile('other', SECTIONS_ON ? esc(CAT_SHORT.other) : 'Other', oth) : '') + extra;
     })()}
-    ${hideMoney() ? '' : `
+    ${rlDue() ? rasikaDueHTML() : hideMoney() ? '' : `
     ${pendUsd > 0.004 ? `<div class="tcard pend"><div class="label">Pending Payments</div><div class="value">${(function(){ const u = (s.some(x=>dueUSD(x) > 0 && !usdExact(x)) ? '≈' : '') + '$' + usdT(pendUsd);
         return inPC ? P(pSum(due), pEst(due)) : u; })()}</div>
       <div class="sub tc-bal">${inPC ? swapLine(due, (s.some(x=>dueUSD(x) > 0 && !usdExact(x)) ? '≈' : '') + '$' + usdT(pendUsd)) : moneyBal(due)}</div></div>` : ''}
@@ -15847,7 +15909,7 @@ function handoverModal(){
       ${!leads.length ? '' : `${HAND_TYPE_ON ? `<div class="hint">Count your cash and type how much you are handing over.</div>` : ''}
       ${curs.map(c=>`<div class="field"><label>${esc(c)}${HAND_TYPE_ON ? '' : ' — you hold ' + esc(cashFmt(cash.withMe[c], c))}</label>
         <input class="ho-amt" data-cur="${esc(c)}" type="number" step="0.01" min="0" inputmode="decimal" value="${HAND_TYPE_ON ? '' : cash.withMe[c]}"></div>`).join('')}
-      <div class="hint">They tap to confirm they received it. Until then it shows as waiting.</div>`}
+      <div class="hint">${leads.some(l=>isRasika(l.name)) ? 'Cash given to Rasika counts as hers at once.' + (leads.length > 1 ? ' Anyone else taps to confirm they received it.' : '') : 'They tap to confirm they received it. Until then it shows as waiting.'}</div>`}
       <div class="err" id="modalErr"></div>
     </div>
     <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
@@ -15868,8 +15930,9 @@ function handoverModal(){
       expected: HAND_TYPE_ON ? expected : null, flag: differs ? 'mismatch' : '' };
     const to = handToName(rec);
     commit(Object.assign({action:'handoverCash', id, location:loc, toId:rec.toId, toName:rec.toName, amounts}, HAND_TYPE_ON ? {expected} : {}),
-      st=>{ (st.handovers = st.handovers || []).push(rec); },
-      differs ? 'Handed over. It does not match the records, so it has gone to ' + ((reconOwner(loc) || {}).name || to) + ' to sort out'
+      st=>{ (st.handovers = st.handovers || []).push(rec); rasikaTakes(st, rec); },
+      isRasika(rec.toName) ? 'Handed over. It is with ' + to + ' now' + (differs ? ', and the difference has gone to ' + ((reconOwner(loc) || {}).name || to) + ' to sort out' : '')
+        : differs ? 'Handed over. It does not match the records, so it has gone to ' + ((reconOwner(loc) || {}).name || to) + ' to sort out'
         : (HAND_TYPE_ON ? '✓ It matches. ' : '') + 'Handed over — waiting for ' + to + ' to confirm');
     closeModal();
   });
@@ -15890,7 +15953,7 @@ function answerHandover(id, accept){
   const h = (STATE.handovers||[]).find(x=>x.id===id); if(!h) return;
   if(!accept && !confirm('Mark this cash as NOT received? ' + (h.fromName||'The seller') + ' will see it was declined.')) return;
   commit({action:'handoverAnswer', id, accept},
-    st=>{ const r=(st.handovers||[]).find(x=>x.id===id); if(r){ r.status = accept ? 'received' : 'declined'; r.answeredAt=new Date().toISOString(); r.answeredBy=myName(); } },
+    st=>{ const r=(st.handovers||[]).find(x=>x.id===id); if(r){ r.status = accept ? 'received' : 'declined'; r.answeredAt=new Date().toISOString(); r.answeredBy=myName(); if(accept) rasikaTakes(st, r); } },
     accept ? 'Cash received from ' + (h.fromName||'the seller') : 'Marked as not received');
 }
 /* Leads: the cash handed over here, waiting ones first. */
@@ -20548,7 +20611,7 @@ function reconHandWire(loc){
     const id = 'H' + Date.now().toString(36) + Math.random().toString(36).slice(2,6), me = ME ? ME.email : '', nm = myName() || meLabel();
     const rec = { id, ts:new Date().toISOString(), location:loc, fromId:me, fromName:nm, toId:me, toName:nm, amounts, status:'received',
       answeredAt:new Date().toISOString(), answeredBy:nm, expected, flag: differs ? 'mismatch' : '' };
-    commit({action:'handoverCash', id, location:loc, amounts, expected, self:true}, st=>{ (st.handovers = st.handovers || []).push(rec); },
+    commit({action:'handoverCash', id, location:loc, amounts, expected, self:true}, st=>{ (st.handovers = st.handovers || []).push(rec); rasikaTakes(st, rec); },
       differs ? 'Added. It does not match the records, so it is flagged here' : '✓ Added, and it matches', {keepOpen:true, onDone:()=>{}});
     reconSnap(loc); setTimeout(()=>reconModal(loc, 'keep'), 0);
   });
@@ -27028,7 +27091,7 @@ function buildReport(part, opts){
     }else if(L.length>at) L.push('');
   };
   const s = combo ? (STATE.sales||[]).filter(x=>opts.saleOk ? opts.saleOk(x) : combo.has(x.location)) : scopedSales().concat(opts && opts.sheetPo ? sheetPosHere() : []);
-  const money = !hideMoney();
+  const money = !hideMoney() && !(!combo && rlDue());   // b684
   const nf = n => fmt(n);
   const line = (label, value) => L.push(label + ' - ' + value);
   const gap = () => { if(L.length && L[L.length-1] !== '') L.push(''); };
@@ -27396,7 +27459,7 @@ function shareReport(part){
   const full = !part;
   const picks = full ? reportPicks() : null;
   // Money sections are left off the list where money is not shown at all.
-  const offered = REPORT_SECTIONS.filter(([k])=>!(k==='cash' && hideMoney()))
+  const offered = REPORT_SECTIONS.filter(([k])=>!(k==='cash' && (hideMoney() || rlDue())))
     .map(([k,t])=>[k, t.charAt(0)+t.slice(1).toLowerCase()]);
   reportDialog({ title: full ? 'Full report' : 'Report', picks, offered: full ? offered : null,
     make: () => buildReport(part, full ? {sections:picks} : null), save: saveReportPicks });
@@ -28895,7 +28958,7 @@ function ctDraw(){
       // b628: your own cash can go to another person too (theirs once they confirm), from an event's counted cash.
       people:p.mine && CTP_ON ? B.people.filter(q=>!q.rasika && !q.mine && !q.none && q.email).map(q=>({email:q.email, name:q.name})) : []});
     else if(w){ const o = ctWith(()=>ctPerson(w.reg.whLoc)), m = ctSum([w.mine, w.others].flatMap(q=>Object.keys(q).map(c=>({cur:c, amt:q[c]}))));
-      ctGive({from:w.name, name:w.name, to:o ? o.name : 'the person who reconciles the cash', src:Object.keys(m).map(c=>({acct:w.loc, to:regionBankId(w.reg.regionId), cur:c, amt:m[c]}))}); } }));
+      ctGive({from:w.name, name:w.name, to:o ? o.name : 'the person who reconciles the cash', src:Object.keys(m).map(c=>({acct:w.loc, to:o && isRasika(o.name) ? 'BANK' : regionBankId(w.reg.regionId), cur:c, amt:m[c]}))}); } }));
   M.querySelectorAll('[data-ctdel]').forEach(b=>b.addEventListener('click', async ()=>{
     if(!(await askSure('Remove this movement? The cash goes back where it was.', 'Remove'))) return;
     try{ await post({action:'cashDelete', id:b.dataset.ctdel, opId:newOpId()}); toast('Movement removed'); if(STATE) scheduleSync(); }catch(e){ toast('Not removed: ' + e.message, true); }
@@ -28930,7 +28993,7 @@ window.addEventListener('resize', ()=>{ if(CT_ON) ctFit(); });
 /* Transfer: all of it, or an amount typed in. What it came from goes oldest place first, so each event is cleared in turn. */
 function ctGive(g){
   const src = {}; g.src.forEach(x=>{ const k = x.acct + '|' + x.to + '|' + x.cur; (src[k] = src[k] || Object.assign({}, x, {amt:0})).amt = ctR2(src[k].amt + x.amt); });
-  const list0 = Object.values(src).filter(x=>x.amt > 0.004), ppl = (g.people||[]);
+  const list0 = Object.values(src).filter(x=>x.amt > 0.004), ppl = (g.people||[]).filter(q=>!isRasika(q.name));   // b684: Rasika is the first choice already
   const evAcct = a => (STATE.events||[]).some(e=>e.eventId===a);
   // b628: to a person, only an event's cash (a region's own account is what its Cash person holds, and goes on to Rasika).
   const pick = ppl.length && list0.some(x=>evAcct(x.acct)) ? (g.pick || '') : '', toP = pick ? ppl.find(q=>q.email===pick) : null;
@@ -28952,7 +29015,7 @@ function ctGive(g){
     <div class="m-foot ct-foot"><button class="btn btn-ghost" id="ctBack">Cancel</button>
       <button class="btn btn-plum" id="ctAll">Transfer All</button><button class="btn btn-primary" id="ctSome">Transfer Amount</button></div>`);
   const err = m => { $('#modalErr').textContent = m; };
-  $('#ctBack').addEventListener('click', ()=>ctDraw());
+  $('#ctBack').addEventListener('click', ()=>g.back ? g.back() : ctDraw());
   if(ppl.length && list0.some(x=>evAcct(x.acct))) comboBind('ctToC', [{v:'', l:CT_RASIKA}].concat(ppl.map(q=>({v:q.email, l:q.name}))), pick, v=>{ if(v!==pick) ctGive(Object.assign({}, g, {pick:v})); });
   /* b671 (Gita, 28 Dec 2026, 4:44 PM IST: "In the cash tracker. I should be able to choose to transfer pre-filled amounts from the
      events OR enter my own amount. Push to live right away."): a tick beside each place fills its amount into the box; typing in
@@ -28988,7 +29051,7 @@ function ctGive(g){
     }
     commit({action:'cashPass', items, note}, st=>{ st.cash = st.cash || []; items.forEach(it=>{ if(!st.cash.some(c=>c && c.id===it.id))
       st.cash.push({id:it.id, ts:new Date().toISOString(), kind:'MOVE', fromAcct:it.fromAcct, toAcct:it.toAcct, cur:it.cur, amt:it.amt, note, by:myName()}); }); }, said, {keepOpen:true});
-    ctModal();
+    if(g.back) g.back(); else ctModal();
   };
   $('#ctAll').addEventListener('click', async ()=>{ if(await askSure('Transfer ' + moneyLine(have) + ' to ' + toName + '?', 'Transfer')) send(have); });
   $('#ctSome').addEventListener('click', ()=>{
@@ -43141,6 +43204,7 @@ document.addEventListener('click',async e=>{
   if(a==='sigset'){ sigModal(); return; }
   if(a==='people'){ peopleModal(); return; }
   if(a==='handover'){ handoverModal(); return; }
+  if(a==='rasdue'){ rasikaDueGo(t.dataset.type); return; }   // b684
   if(a==='cntanswer'){ mismatchModal(t.dataset.id); return; }
   if(a==='sbtoggle'){
     const k = t.dataset.k, open = !SB_OPEN.has(k);

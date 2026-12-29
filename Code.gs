@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b683';
+var SERVER_BUILD = 'b684';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -8443,6 +8443,7 @@ function doCashPass(p) {
   var items = (p.items || []).map(function (it) {
     return { id: String((it || {}).id || ''), from: String((it || {}).fromAcct || ''), to: String((it || {}).toAcct || ''), cur: String((it || {}).cur || ''), amt: round2_((it || {}).amt) };
   }).filter(function (it) { return it.amt !== 0; });
+  if (RAS_NOW_ON_) items.forEach(function (it) { if (isRegionBank_(it.to) && isRasika_((cashPersonOf_(cashPersonLoc_(it.to)) || {}).name)) it.to = 'BANK'; });   // b684: Rasika holds that region's cash
   if (!items.length) throw new Error('Enter an amount greater than zero.');
   if (items.length > 400) throw new Error('That is too many parts for one transfer.');
   var dup = {}; cashRows_().forEach(function (c) { dup[String(c.id)] = 1; });
@@ -11032,6 +11033,19 @@ function whoCovers_(who, loc) {
   if (who.role === 'seller') return (who.eventIds || [who.eventId]).indexOf(String(loc)) >= 0;
   return whoLocs_(who).indexOf(String(loc)) >= 0;
 }
+/* b684 (Gita, 29 Dec 2026, 10:50 AM IST: "Also if rasika siromani is ever chosen a sthe person who recieves the cash, then
+   everything in the cash tracker, etc, immediately updates."): cash given to Rasika by name is with her (BANK) at once: the
+   handover is received as it is made, and the cash moves in the same step, so one Undo takes both back. Practice first. */
+var RAS_NOW_ON_ = false;
+function setRasNow_(v) { RAS_NOW_ON_ = !!v; }
+function isRasika_(name) { return RAS_NOW_ON_ && /^rasika(\s+(siromani|shiromani|mataji|devi|dasi|dd)\b.*)?$/i.test(String(name || '').trim()); }
+function rasikaTakes_(h) {
+  Object.keys(h.amounts).forEach(function (c) {
+    var n = round2_(Math.min(Number(h.amounts[c]) || 0, cashBalance_(h.location, c)));   // never more than the records have there
+    if (n > 0) cashAppend_({ id: 'HR' + h.id + c, kind: 'MOVE', fromAcct: h.location, toAcct: 'BANK', cur: c, amt: n, note: 'Given to Rasika by ' + (h.fromName || 'a seller'), ofId: h.toId });
+  });
+  markDirtyAll_();
+}
 function doHandoverCash(p, who) {
   var id = String(p.id || '').replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 40);
   if (!id) throw new Error('That handover has no name; try again.');
@@ -11058,11 +11072,13 @@ function doHandoverCash(p, who) {
      cash there, else of reconciling it, so it never waits on "the Event Lead". */
   var toId = self ? _meEmail : String(p.toId || '').toLowerCase().slice(0, 120), toName = self ? _cashBy : String(p.toName || '').slice(0, 40);
   if (!toId) { var hw = handWho_(loc); if (hw) { toId = hw.email.slice(0, 120); toName = String(hw.name || '').slice(0, 40); } }
+  var ras = isRasika_(toName);   // b684
   // Allowed after the event closes, like settling a debt: the cash still has to change hands.
   dbInsert_('_handovers', { id: id, ts: new Date(), location: loc, fromId: _meEmail, fromName: _cashBy,
     toId: toId, toName: toName,
-    amounts: JSON.stringify(amounts), status: self ? 'received' : 'waiting', answeredAt: self ? new Date() : '', answeredBy: self ? _cashBy : '',
+    amounts: JSON.stringify(amounts), status: self || ras ? 'received' : 'waiting', answeredAt: self || ras ? new Date() : '', answeredBy: self ? _cashBy : ras ? toName : '',
     expected: expected ? JSON.stringify(expected) : '', flag: flag, sortedBy: '', sortedAt: '' });
+  if (ras) rasikaTakes_({ id: id, location: loc, amounts: amounts, fromName: _cashBy, toId: toId });
   markDirty_(loc);
   return id;
 }
@@ -11085,6 +11101,7 @@ function doHandoverAnswer(p, who) {
   if (_meEmail && h.fromId === _meEmail && who.role !== 'admin') throw new Error('You cannot confirm your own handover.');
   var status = p.accept === false || String(p.accept) === 'false' ? 'declined' : 'received';
   dbUpdate_('_handovers', { id: id }, { status: status, answeredAt: new Date(), answeredBy: _cashBy });
+  if (status === 'received' && isRasika_(h.toName)) rasikaTakes_(h);   // b684: one made before this, once confirmed
   markDirty_(h.location);
   return status;
 }

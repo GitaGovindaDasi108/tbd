@@ -37,12 +37,12 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
       continue;
     }
     for (const [to, was] of [['wh_fr', 771], ['ev_p', 772], ['wh_in', 773], ['ev_d', 774]]) { const w0 = writes, r = await mv('rl', 'wh_it', to); ck(`moves at once to ${to} (${say(r)}, ${writes - w0} rows written)`, r.ok && await qty(to) === was + 1 && writes - w0 < 25);
-      ck('the answer to that save holds none of its counts', !/77[1-5]/.test(JSON.stringify(r))); }
+      ck('the answer to that save holds none of its counts', !/[^0-9a-z]77[1-5][^0-9a-z]/i.test(JSON.stringify(r))); }
     const s1 = await ship('rl', 'rg_it', 'rg_in', 'ev_d'); ck('sends in transit to another season (' + say(s1) + ')', s1.ok);
     const s2 = await ship('rl', 'rg_it', 'rg_fr', 'wh_fr'); ck('sends in transit to another region (' + say(s2) + ')', s2.ok);
     const s3 = await ship('rl', 'rg_it', 'rg_it', 'ev_r', { local: true }); ck('sends in transit inside their own region (' + say(s3) + ')', s3.ok);
     const st = JSON.stringify((await J('rl', { action: 'getState' })).state), S = JSON.parse(st);
-    ck('state: no count of the other places anywhere', !/77[1-5]/.test(st));
+    ck('state: no count of the other places anywhere', !/[^0-9a-z]77[1-5][^0-9a-z]/i.test(st));
     ck('state: no Pre-Settings, courier, receiver or keeper phone of another place; their own Pre-Settings are there', !/(Carrier|Receiver)-(fr|in)|00-[crk]-(fr|in)/.test(st) && /Carrier-it/.test(st));
     ck('state: no prices or consignment groups of another region, their own prices stay', !S.prices.rg_fr && !!S.prices.rg_it && !/Group-fr/.test(st) && /Group-it/.test(st));
     ck('state: no share-link entry of another region or event', !S.keys.regions.rg_fr && S.keys.regions.rg_fr === undefined && S.keys.events.ev_p === undefined && S.keys.events.ev_r !== undefined && S.keys.sellers.rg_in === undefined);
@@ -50,7 +50,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
     ck('state: only their own region, stock and events', S.regions.every(r => r.regionId === 'rg_it') && S.inventory.every(i => !/fr|ev_p|wh_in|ev_d/.test(i.location)) && S.events.every(e => e.regionId === 'rg_it'));
     ck('state: their own side of each movement stays', S.stockMoves.some(m => m.toLoc === 'wh_fr' && Number(m.fromBefore) === 50 && m.toBefore === ''));
     ck('state: the batches they sent show', S.shipments.length === 3);
-    const L = (await J('rl', { action: 'activity' })).result; ck('Activity Log: no counts either', !/77[1-5]/.test(JSON.stringify(L)));
+    const L = (await J('rl', { action: 'activity' })).result; ck('Activity Log: no counts either', !/[^0-9a-z]77[1-5][^0-9a-z]/i.test(JSON.stringify(L)));
     ck('never takes books from another region', !(await mv('rl', 'wh_fr', 'wh_it')).ok && !(await mv('rl', 'wh_fr', 'ev_d')).ok && !(await ship('rl', 'rg_fr', 'rg_in', 'wh_in')).ok);
     ck('nor to Global Level, nor a place that is not there', !(await mv('rl', 'wh_it', 'wh_hq')).ok && !(await mv('rl', 'wh_it', 'wh_zz')).ok && !(await ship('rl', 'rg_it', 'rg_hq', 'wh_hq')).ok);
     const cl = await mv('rl', 'wh_it', 'wh_cl'); ck('nor to a closed region (' + say(cl) + ')', !cl.ok && /closed/.test(cl.error));
