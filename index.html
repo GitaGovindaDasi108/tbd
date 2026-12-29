@@ -3892,7 +3892,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b680</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b681</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -4283,14 +4283,21 @@ const FIN_ON = true;
 const ACT_AS_ON = true, ACT_MENU_ON = ACT_AS_ON && !TRAINEE;
 const VIEW_AS = {
   get(){ if(!PRACTICE && !ACT_AS_ON) return null; try{ const v = JSON.parse(sessionStorage.getItem('tbs_viewas')||'null'); return v && (v.act ? ACT_AS_ON : PRACTICE) ? v : null; }catch(e){ return null; } },
-  set(v){ try{ v ? sessionStorage.setItem('tbs_viewas', JSON.stringify(v)) : sessionStorage.removeItem('tbs_viewas'); }catch(e){}
-    try{ if(typeof REC_BC !== 'undefined' && REC_BC && !RECORDING.get() && !(typeof OVR_FRAME !== 'undefined' && OVR_FRAME)) REC_BC.postMessage({t:'viewas', v: v && !v.act ? v : null}); }catch(e){} }
+  set(v){ try{ v ? sessionStorage.setItem('tbs_viewas', JSON.stringify(v)) : sessionStorage.removeItem('tbs_viewas'); }catch(e){} }
 };
 const actingAs = () => { const v = VIEW_AS.get(); return v && v.act ? v : null; };
 /* A save waiting on the device says whose it is, so it is never sent as anyone else after acting starts or stops, or by
    another tab. */
 function actStamp(payload){
-  if(!ACT_AS_ON || SHARE_KEY || REIMB_KEY || !payload || 'as' in payload || 'va' in payload) return payload;
+  if(SHARE_KEY || REIMB_KEY || !payload || 'as' in payload || 'va' in payload) return payload;
+  /* b681: tabs in Practice and Training each have their own view, and saves wait in one queue for all of them, so a save
+     says which view it was made in, whichever tab sends it. */
+  if(PRACTICE && ME && !actingAs()){
+    const w = VIEW_AS.get(), ovr = VA_OVR.get();
+    payload.va = w && !ovr ? w : null; payload.vo = w && ovr ? w : null;
+    if(w) payload.as = null;
+  }
+  if(!ACT_AS_ON) return payload;
   const v = actingAs();
   if(v) payload.as = {email:v.email}; else if(!VIEW_AS.get() && ME && ME.appDev) payload.as = null;
   return payload;
@@ -4323,8 +4330,9 @@ function recording(on){
      this tab stays as it is, to change things in while the other records. */
   if(on && VA5_ON && !RECORDING.get()){
     const url = location.pathname + (location.search.indexOf('practice') >= 0 ? location.search : '?practice') + '&rec' + location.hash;
-    const w = window.open(url, 'tbsRecording', 'popup,width=' + (screen.availWidth || 1280) + ',height=' + (screen.availHeight || 800) + ',left=0,top=0');
-    if(w){ try{ w.focus(); }catch(e){} toast('Recording opened in a window of its own. Change things here; it follows.'); return; }
+    // b681: each recording has a window of its own, so a second one never takes the first one's place.
+    const w = window.open(url, 'tbsRecording' + Date.now().toString(36), 'popup,width=' + (screen.availWidth || 1280) + ',height=' + (screen.availHeight || 800) + ',left=0,top=0');
+    if(w){ try{ w.focus(); }catch(e){} toast('Recording opened in a window of its own. It keeps this view; what you save here shows there.'); return; }
   }
   // b564: Stop recording in its own window closes that window.
   if(!on && RECORDING.get()) try{ if(sessionStorage.getItem('tbs_recwin') === '1' && window.opener){ RECORDING.set(false); window.close(); return; } }catch(e){}
@@ -4357,8 +4365,10 @@ if(typeof addEventListener==='function') addEventListener('message', e=>{
   if(e.origin !== location.origin || !e.data || e.data.tbsOvr !== 'changed' || !VA_STAR.get()) return;
   clearTimeout(vaStarPanel._t); vaStarPanel._t = setTimeout(()=>{ try{ pull(); }catch(err){} }, 400);
 });
-/* b564: the tab you work in tells the recording window when it saved something (it reads again) and when the View as
-   changes (it takes the same View as). */
+/* b564: the tab you work in tells the recording window when it saved something (it reads again).
+   b681 (Gita, 29 Dec: "I should be able to open multiple views in multiple tabs and have them stay static ... The
+   inventory tab should not refresh to become a regional seller view."): it no longer hands over its View as. Every tab
+   and window, a recording one too, keeps the view it was opened with until that view is changed there. */
 const REC_BC = (typeof BroadcastChannel !== 'undefined' && typeof PRACTICE !== 'undefined' && PRACTICE) ? new BroadcastChannel('tbs-rec') : null;
 let REC_REV = 0;
 function recTold(payload, d){
@@ -4369,7 +4379,6 @@ function recTold(payload, d){
 if(REC_BC) REC_BC.onmessage = e=>{
   if(!RECORDING.get() || !e.data) return;
   if(e.data.t === 'changed'){ clearTimeout(recTold._t); recTold._t = setTimeout(()=>{ try{ pull(); }catch(err){} }, 400); }
-  if(e.data.t === 'viewas' && JSON.stringify(e.data.v || null) !== JSON.stringify(VIEW_AS.get())){ VIEW_AS.set(e.data.v || null); location.reload(); }
 };
 let OVR_REV = 0;
 function ovrTold(payload, d){
@@ -10027,7 +10036,10 @@ function commit(payload, apply, okMsg, opts){
   /* b632: a flag is not kept back with what waits for review: it goes at once, so it is on the To Do of the person in
      charge as the page says. */
   if(RCHOLD && payload.action==='reconNote' && payload.flag!==undefined) RCHOLD_FLAG = true;
-  else if(RCHOLD && !payload.rcHold && payload.action!=='rcHold'){ RCHOLD.push(JSON.parse(JSON.stringify(payload))); return; }   // b612: kept for review
+  else if(RCHOLD && !payload.rcHold && payload.action!=='rcHold'){   // b612: kept for review
+    const kept = JSON.parse(JSON.stringify(payload));
+    if(PRACTICE){ delete kept.va; delete kept.vo; if(kept.as===null) delete kept.as; }   // b681: whoever passes it sends it as themselves
+    RCHOLD.push(kept); return; }
   outboxAdd(payload);                          // on the device before it is sent
   /* Belongs to the season it was made in, and to its own save — the opId lets
      it be retired once that save finally lands, however late. */
