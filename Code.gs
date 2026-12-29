@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b687';
+var SERVER_BUILD = 'b688';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -4975,8 +4975,38 @@ function farOwn_(st) {
   }
 }
 
+/* b688 (Gita, 29 Dec 2026, 1:18 PM IST: "Only high level people should be able to delete sub-warehouses. Please remove that
+   permission from the regional inventory leads."; she chose "Global Level and Season Leads" on a card, 1:22 PM): Global
+   Level's roles (Universal, App Developer, All Sales, Logistics), and a Season Lead inside their own season. Everyone
+   else still adds and edits them and moves their books. Practice first. */
+var SW_DROP_TOP_ON_ = false;
+function setSwDropTop_(v) { SW_DROP_TOP_ON_ = !!v; }
+function mayDropSw_(who) { return !SW_DROP_TOP_ON_ || (!!who && (who.role === 'admin' || !!who.seasonLead)); }
+function assertDropSw_(who, action, params) {
+  if (mayDropSw_(who)) {
+    if (SW_DROP_TOP_ON_ && action === 'deleteHolder' && who.role !== 'admin') {
+      var own = objectsOf_('_holders').filter(function (x) { return String(x.holderId) === String(params.holderId || ''); })[0];
+      if (own && !whoHasRegion_(who, own.regionId)) throw new Error('This link can only change storage in its own season.');
+    }
+    return;
+  }
+  var no = 'Only Season Leads and Global Level roles can delete a sub-warehouse. Ask one of them.';
+  if (action === 'deleteHolder') throw new Error(no);
+  if (action === 'saveHolder' && params.archived !== undefined) {
+    var h = objectsOf_('_holders').filter(function (x) { return String(x.holderId) === String(params.holderId || ''); })[0];
+    if (truthyCell_(params.archived) !== truthyCell_(h && h.archived)) throw new Error(no);
+  }
+  /* A batch still goes; it only leaves the sub-warehouse standing. One marked by someone who may stays marked. */
+  var b = action === 'reshipShipment' ? params.send : action === 'sendShipment' ? params : null;
+  if (b && Array.isArray(b.dropHolders)) {
+    var was = action === 'reshipShipment' ? shipmentById_(String(params.shipId || '')) : null, ok = (was && was.dropHd) || [];
+    b.dropHolders = b.dropHolders.filter(function (x) { return ok.indexOf(String(x)) >= 0; });
+  }
+}
+
 /** Throws unless this role may run this action against this location. */
 function assertAllowed_(who, action, params) {
+  assertDropSw_(who, action, params);
   /* b455: the person a batch was given to receive marks it received, wherever their own roles are.
      Only onto the place it was sent to. */
   if (action === 'receiveShipment' && _meEmail) {
@@ -5025,6 +5055,7 @@ function assertAllowed_(who, action, params) {
            (who.role === 'coordinator' && COORD_EXTRA[action]) ||
            // A Season Lead may also add regions to its own season (b317).
            (who.seasonLead && action === 'createRegion') ||
+           (who.seasonLead && SW_DROP_TOP_ON_ && action === 'deleteHolder') ||   // b688
            // Track Cash for every lead: season, region, event (b319, Gita).
            ((who.role === 'coordinator' || who.eventLead) && LEAD_CASH[action]) ||
            // The order of the payment QRs: Event Leads and up, their own region's page (b355).
