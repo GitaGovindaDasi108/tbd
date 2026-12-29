@@ -82,6 +82,9 @@ function appLost(){ try{ if(Date.now() - Number(sessionStorage.getItem('tbs_lost
 </script>
 <style>html.fin-boot body > *,html.app-boot body > *{visibility:hidden}
 #bootMsg{display:none}
+/* b714: the blank page as it was left (skelSave), painted while the app is still being read; the real one takes its place. */
+#skel{position:fixed;inset:0;z-index:9000;overflow:hidden} html.app-boot body > #skel{visibility:visible} html:not(.app-boot) #skel, html.shape #skel, html.app-slow #skel{display:none}
+#skel > *{position:absolute;box-sizing:border-box;margin:0;white-space:pre}
 /* b711: the Sales Log scrolls in its own box; rows out of sight in it are laid out only when scrolled to. */
 #log.log-long > .log-item{content-visibility:auto;contain-intrinsic-size:auto 44px}
 html.sea-wait:not(.shape) main > *{visibility:hidden!important}
@@ -3945,6 +3948,19 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
     <button class="btn-refresh" data-act="refresh">↻ Refresh</button>
   </div>
 </header>
+<script>
+/* b714 (Gita, 29 Dec 2026: "It needs to be instant."): working out where every box goes takes a slow phone more than a second. Where
+   they were when the app was last left is kept (skelSave), so the same blank page is painted first, from here. Only for the
+   same version, place and screen width, opened at the top; otherwise the blank page comes a moment later, as before. */
+(function(){ try{
+  var q = location.search, pre = /[?&]practice(=|&|$)/.test(q) ? 'practice:' : ''; if(/[?&](k|reimb|ovr|rec)=?/.test(q) || /^#finance/.test(location.hash)) return;
+  var S = JSON.parse(localStorage.getItem(pre + 'tbs_skel') || 'null'); if(!S || !localStorage.getItem(pre + 'tbs_session') || sessionStorage.getItem(pre + 'tbs_viewas')) return;
+  var pos = sessionStorage.getItem(pre + S.pk) || localStorage.getItem(pre + S.pk), at = JSON.parse(sessionStorage.getItem(pre + 'tbs_backto') || 'null');
+  if(S.b !== document.getElementById('bld').textContent || S.w !== innerWidth || S.pos !== pos || (at && at.y > 4) || innerHeight > S.h) return;
+  var d = document.createElement('div'); d.id = 'skel'; d.className = 'no-edit'; d.setAttribute('aria-hidden', 'true'); d.style.background = S.bg; d.innerHTML = S.html;
+  document.body.appendChild(d);
+}catch(e){} })();
+</script>
 
 <main>
   <!-- Finance, a place of its own (b239): shown instead of everything else in main. -->
@@ -6313,7 +6329,7 @@ const SESSION = {
   set(v){ SESSION_MEM = v || ''; let ok = false;
     try{ localStorage.setItem(this.KEY, v); ok = localStorage.getItem(this.KEY) === v; }catch(e){}
     this.kept = ok; },
-  clear(){ SESSION_MEM = ''; try{ localStorage.removeItem(this.KEY); localStorage.removeItem('tbs_me'); localStorage.removeItem('tbs_early'); localStorage.removeItem('tbs_cache_bc'); }catch(e){} }
+  clear(){ SESSION_MEM = ''; try{ localStorage.removeItem(this.KEY); localStorage.removeItem('tbs_me'); localStorage.removeItem('tbs_early'); localStorage.removeItem('tbs_cache_bc'); localStorage.removeItem('tbs_skel'); }catch(e){} }
 };
 let SIGNIN_SHOWN = false, SIGNIN_AUTO = true;
 function showSignIn(){
@@ -44178,6 +44194,63 @@ function bootOldOffer(go){
   const b = $('#bootOld'); if(!b || !BASE) return;
   b.hidden = false; b.onclick = go;
 }
+/* b714: the blank page (html.shape) written down as plain rectangles and headings, when the app is left, for the next opening to
+   paint at once. Nothing of the records is in it: only what shows while the page is blank. */
+const SKEL_KEY = 'tbs_skel';
+function skelSave(){
+  const html = document.documentElement, body = document.body;
+  if(html.classList.contains('app-boot') || html.classList.contains('sea-wait')) return;          // still opening: the one kept stays
+  const pk = posKey(), pos = (()=>{ try{ return sessionStorage.getItem(pk) || localStorage.getItem(pk); }catch(e){ return null; } })();
+  if(!signedInHere() || !ME || !STATE || STATE.loading || FINP.on || SHARE_KEY || SOLO_MODE || VIEW_AS.get() || RECORDING.get() || !pos){ try{ localStorage.removeItem(SKEL_KEY); }catch(e){} return; }
+  const st = $('#statusText'), dot = $('#dot'), was = [st.textContent, dot.className, body.classList.contains('busy')], H = Math.max(innerHeight, screen.height || 0), sy = scrollY, out = [];
+  html.classList.add('shape'); st.textContent = 'Checking for changes…'; dot.className = 'dot load'; body.classList.add('busy');
+  try{
+    const px = n => Math.round(n*100)/100, q = v => String(v).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+    const clear = c => c==='transparent' || /^rgba\(.*, 0\)$/.test(c);
+    const put = (tag, x, y, w, h, css, clip, inner, more) => { let c = '';
+      if(clip && (x < clip[0]-.5 || y < clip[1]-.5 || x+w > clip[2]+.5 || y+h > clip[3]+.5)){ if(x>=clip[2] || y>=clip[3] || x+w<=clip[0] || y+h<=clip[1]) return;
+        c = ';clip-path:inset(' + [clip[1]-y, x+w-clip[2], y+h-clip[3], clip[0]-x].map(v=>px(Math.max(0,v))+'px').join(' ') + ')'; }
+      out.push(`<${tag}${more||''} style="left:${px(x)}px;top:${px(y)}px;width:${px(w)}px;height:${px(h)}px;${q(css + c)}">${inner===null ? '' : (inner||'') + `</${tag}>`}`); };
+    const box = (cs, op) => { let c = '';
+      if(cs.backgroundImage!=='none' || !clear(cs.backgroundColor)) c += 'background:' + (cs.backgroundImage!=='none' ? cs.backgroundImage + ' ' + cs.backgroundPosition + '/' + cs.backgroundSize + ' ' + cs.backgroundRepeat + ' ' : '') + cs.backgroundColor + ';';
+      for(const s of ['Top','Right','Bottom','Left']) if(parseFloat(cs['border'+s+'Width']) > 0 && cs['border'+s+'Style']!=='none') c += 'border-' + s.toLowerCase() + ':' + cs['border'+s+'Width'] + ' ' + cs['border'+s+'Style'] + ' ' + cs['border'+s+'Color'] + ';';
+      if(cs.boxShadow!=='none') c += 'box-shadow:' + cs.boxShadow + ';';
+      if(c && cs.borderRadius!=='0px') c += 'border-radius:' + cs.borderRadius + ';';
+      return c && op < 1 ? c + 'opacity:' + op + ';' : c; };
+    const font = (cs, op) => `font:${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily};color:${cs.color};` + (cs.letterSpacing!=='normal' ? 'letter-spacing:' + cs.letterSpacing + ';' : '')
+      + (cs.textTransform!=='none' ? 'text-transform:' + cs.textTransform + ';' : '') + (cs.fontVariantNumeric!=='normal' ? 'font-variant-numeric:' + cs.fontVariantNumeric + ';' : '') + (cs.textShadow!=='none' ? 'text-shadow:' + cs.textShadow + ';' : '') + (op < 1 ? 'opacity:' + op + ';' : '');
+    const walk = (el, fix, op, clip) => {
+      const cs = getComputedStyle(el); if(cs.display==='none' || cs.display==='contents' && !el.firstChild) return;
+      if(cs.position==='fixed') fix = true;
+      const r = el.getBoundingClientRect(), dy = fix ? 0 : sy, x = r.left, y = r.top + dy; op *= Number(cs.opacity);
+      if(op < .02 || (r.height > 0 && y >= H) || (fix && x >= innerWidth)) return;
+      const see = cs.visibility==='visible';
+      if(see && r.width > 0 && r.height > 0){
+        if(el.tagName==='IMG'){ put('img', x, y, r.width, r.height, box(cs, op) + 'object-fit:' + cs.objectFit + ';object-position:' + cs.objectPosition + ';border-radius:' + cs.borderRadius + ';', clip, null, ` alt="" src="${q(el.getAttribute('src'))}"`); return; }
+        if(el.tagName==='svg'){ put('div', x, y, r.width, r.height, 'color:' + cs.color + ';' + (op < 1 ? 'opacity:' + op + ';' : ''), clip, el.outerHTML); return; }
+        const b = box(cs, op); if(b) put('div', x, y, r.width, r.height, b, clip);
+        if(el.tagName==='INPUT' && el.placeholder) put('div', x + parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth), y, r.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), r.height, font(cs, op) + 'color:' + getComputedStyle(el, '::placeholder').color + ';line-height:' + r.height + 'px;overflow:hidden;', clip, q(el.placeholder));
+      }
+      if(cs.overflowX!=='visible' || cs.overflowY!=='visible'){ const n = [x, y, r.right, r.bottom + dy]; clip = clip ? [Math.max(clip[0],n[0]), Math.max(clip[1],n[1]), Math.min(clip[2],n[2]), Math.min(clip[3],n[3])] : n; }
+      for(const n of el.childNodes){
+        if(n.nodeType===1) walk(n, fix, op, clip);
+        else if(n.nodeType===3 && see && n.nodeValue.trim()){                                         // a line at a time, where it stands
+          const R = document.createRange(), t = n.nodeValue; let from = -1, top = 0, last = null;
+          const line = to => { if(from < 0) return; R.setStart(n, from); R.setEnd(n, to); const b = R.getBoundingClientRect(), v = t.slice(from, to).replace(/\s+/g, ' '); from = -1;
+            if(b.width > 0 && v.trim()) put('div', b.left, b.top + dy, b.width + 1, b.height, font(cs, op) + 'line-height:' + px(b.height) + 'px;', clip, q(v)); };
+          R.selectNodeContents(n); if(R.getClientRects().length < 2){ from = t.search(/\S/); line(t.length); continue; }
+          for(let i = 0; i < t.length; i++){ R.setStart(n, i); R.setEnd(n, i+1); const b = R.getClientRects()[0]; if(!b || !b.width) continue; if(from < 0 || Math.abs(b.top - top) > 3){ line(i); from = i; top = b.top; } last = i+1; }
+          line(last || t.length);
+        }
+      }
+    };
+    for(const el of [document.querySelector('header.masthead'), document.querySelector('main'), $('#sideNav'), $('#snFab')]) if(el) walk(el, false, 1, null);
+    const bg = getComputedStyle(body), o = JSON.stringify({b:$('#bld').textContent, w:innerWidth, h:H, pk, pos, bg:bg.background, html:out.join('')});
+    if(o.length < 200000) localStorage.setItem(SKEL_KEY, o); else localStorage.removeItem(SKEL_KEY);
+  }catch(e){ try{ localStorage.removeItem(SKEL_KEY); }catch(x){} }
+  finally{ html.classList.remove('shape'); st.textContent = was[0]; dot.className = was[1]; body.classList.toggle('busy', was[2]); }
+}
+document.addEventListener('visibilitychange', ()=>{ if(document.hidden) skelSave(); });
 (function init(){
   if(CONFIG.PRABHUPADA_IMG) $('#imgLeft').innerHTML=`<img src="${CONFIG.PRABHUPADA_IMG}" alt="Śrīla Prabhupāda">`;
   if(CONFIG.GURUDEVA_IMG)   $('#imgRight').innerHTML=`<img src="${CONFIG.GURUDEVA_IMG}" alt="Śrīla Gurudeva">`;
@@ -44248,11 +44321,13 @@ function bootOldOffer(go){
   /* b710 (Gita, 29 Dec 2026: "the opening is still slow. It needs to be instant."): while the server answers, the saved copy is
      drawn out of sight. When the answer is the same, the page only has to be shown; when it is not, it is drawn again first. So
      nothing old is ever seen (the page stays hidden until settle), and the drawing no longer comes after the wait. */
-  setTimeout(()=>{
+  const pre = () => {
     if(BOOT_SHOW.settled || BOOT_SHOW.landed || BOOT_SHOW.leaving || !BOOT_HOLD || !STATE || FIN.boot || (signedInHere() && !ME)) return;
     if((window.TBS_EARLY||[]).some(x=>x.done && /"action":"getState"/.test(x.body))) return;   // already here: drawn once, from that
     bcKept(); BOOT_HOLD = false; try{ renderAll(); BOOT_SHOW.pre = true; shapeOn(); }catch(e){} BOOT_HOLD = true; BOOT_SHOW.dirty = false;
-  }, 0);
+  };
+  if(document.getElementById('skel') && !document.hidden){ let once = 0; const go = () => { if(!once++) setTimeout(pre, 0); }; requestAnimationFrame(go); setTimeout(go, 80); }   // b714: seen first, then the drawing
+  else setTimeout(pre, 0);
 
   /* The regular check. While the live line is open (Phase 4) it is only a
      once-a-minute safety net; changes arrive the moment they are saved. */
