@@ -804,6 +804,11 @@ button.sc-transit:hover{color:#1F4F86}
 .pe-note{font-size:12.5px;color:var(--muted);margin-top:4px;white-space:normal;overflow-wrap:anywhere}
 .ship-ask{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:8px 0;background:var(--paper2)}
 .ship-ask > .field{margin:0}
+.xp-vals{margin:6px 0 10px;border:1px solid var(--line);border-radius:10px;background:var(--paper2);overflow:hidden}
+.xp-vals>div{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:12px;align-items:baseline;padding:9px 12px;border-bottom:1px solid var(--line)}
+.xp-vals>div:last-child{border-bottom:none}
+.xp-vals dt{font-weight:700;font-size:13px;color:var(--plum)}
+.xp-vals dd{margin:0;font-size:14px;color:var(--ink);overflow-wrap:anywhere}
 .ship-yn{display:flex;gap:16px;flex-wrap:wrap;margin-top:4px}
 .ship-yn label{display:flex;align-items:center;gap:6px;font-weight:600;cursor:pointer}
 .ship-more{margin-top:8px}
@@ -12287,7 +12292,7 @@ function renderSideNav(fams){
   if(BN7_ON && STATE && ME && !byKey.arrboxes) byKey.arrboxes = `<button class="btn" data-act="arrboxes">⇅ Arrange Boxes</button>`;   // b531
   if(SW_ANY_ON && STATE && mayXfer() && !byKey.splitwh) byKey.splitwh = `<button class="btn" data-act="splitwh">＋ Sub-Warehouse</button>`;
   if(RECON_ON && (CUR_LEVEL==='event' || (CUR_LEVEL==='region' && CUR_LOC)) && STATE && maySeeRecon(CUR_LOC) && !byKey.reconcile)
-    byKey.reconcile = RCSET_ON ? (rcSetMay(CUR_LOC) ? `<button class="btn" data-act="reconset">🧮 Reconcile Settings</button>` : '')
+    byKey.reconcile = RCSET_ON ? (rcSetMay(CUR_LOC) ? `<button class="btn" data-act="reconset">${XFERPRE_ON ? '⚙️ Pre-Settings' : '🧮 Reconcile Settings'}</button>` : '')
       : `<button class="btn" data-act="reconcile">🧮 Reconcile</button>`;
   // Transfer Sales to an Event (b324, practice): Universal, under Advanced, at every level.
   // Prominent Currency (b377): any Lead, for their own screen.
@@ -19092,7 +19097,7 @@ function reconSetModal(loc){
     <div class="m-foot"><button class="btn btn-primary" onclick="closeModal()">Done</button></div>`, true);
   reconHandWire(loc);
 }
-/* ---- Pre-Settings (b682, practice first; Gita, 29 Dec 2026: "Is there a way to create transfer pre-settings. (I.e. One
+/* ---- Pre-Settings (b682, live since b691; Gita, 29 Dec 2026: "Is there a way to create transfer pre-settings. (I.e. One
    warehouse, one courier, one receiver - for the whole region as example.) The admin can pre-set these for a region ... We
    still need this information to be displayed"; "Just have them go straight to confirm. If they need to edit the courier or the
    receiver, they can click edit and be taken to that page to change it."; "this is only for transfers between the regional
@@ -19100,7 +19105,7 @@ function reconSetModal(loc){
    the menu."; "When setting up an event the user shoudl be asekd, "Do you want to use the pre-formatted settings for this
    region?""). Location Admin › ⚙️ Pre-Settings, in place of Reconcile Settings: the team is the same one (the same records).
    An event that answered No (e.pre==='no') asks everything itself and has its own team; one made before the question uses them. */
-const XFERPRE_ON = PRACTICE_NEW;
+const XFERPRE_ON = true;   // b691: live (Gita, 29 Dec 2026, 1:39 PM IST: "PUsh these live")
 const PRE_ASK = 'Do you want to use the pre-formatted settings for this region?';
 function xpMay(rid){ return XFERPRE_ON && !!STATE && isAdmin() && !!rid && rid!==HQ_REGION && !!regionById(rid); }
 function xpOwn(loc, st){ return XFERPRE_ON && (((st||STATE||{}).events)||[]).some(e=>e.eventId===loc && e.pre==='no'); }
@@ -19126,19 +19131,27 @@ function xpWarehouse(rid, places){
   const r = regionById(rid), w = (((r||{}).xferPre)||{}).wh || '', p = w && places.find(x=>x.kind!=='season' && x.loc===w && x.regionId===rid);
   return XFERPRE_ON && p && !noMainWhy(p) ? p.loc : '';
 }
-/* What the region has set, in words, for the question. */
+/* b690 (Gita, 29 Dec 2026, 1:36 PM IST: "The reconcile button should use the presents for sending and eceviing when it's
+   used."): Reconcile at an event that uses the Pre-Settings starts with their warehouse chosen, so its courier and receiver
+   follow by themselves. Transfer to Next Event is still one press away, and has no settings (never event to event). */
+function rcPreWh(loc){ const r = currentRegion(); return r && !isWarehouseLoc(loc) && !xpOwn(loc) ? xpWarehouse(r.regionId, stockPlaces()) : ''; }
+/* What the region has set, [title, value], for the question. The region's own warehouse is named only beside something else. */
 function preLines(r){
   const x = (r && r.xferPre) || {}, L = [], o = ['', 'cash', 'digital'].map(k=>[k, r && r.whLoc ? reconOwnOf(r.whLoc, k) : null]);
-  const w = x.wh && (STATE.holders||[]).find(h=>h.holderId===x.wh); if(w) L.push('Warehouse: ' + w.name);
-  if(x.how) L.push(x.how==='now' ? THERE_NOW() : 'Books Need to Travel');
-  if(x.how!=='now'){ if(x.mode==='shipping') L.push('Courier: Shipping company'); else if(x.carrier) L.push('Courier: ' + x.carrier);
-    if(x.receiver) L.push('Receiver: ' + x.receiver); }
-  o.forEach(([k, p])=>{ if(p) L.push((k==='cash' ? 'Cash' : k==='digital' ? 'Digital payments' : 'In charge of reconciling') + ': ' + p.name); });
+  if(x.how) L.push(['Transfer Type', x.how==='now' ? THERE_NOW() : 'Books Need to Travel']);
+  if(x.how!=='now'){ if(x.mode==='shipping') L.push(['Courier', 'Shipping Company']); else if(x.carrier) L.push(['Courier', x.carrier]);
+    if(x.receiver) L.push(['Receiver', x.receiver]); }
+  o.forEach(([k, p])=>{ if(p) L.push([k==='cash' ? 'Cash' : k==='digital' ? 'Digital Payments' : 'In Charge of Reconciling', p.name]); });
+  const w = x.wh && (STATE.holders||[]).find(h=>h.holderId===x.wh);
+  if(w || (L.length && x.wh && x.wh===r.whLoc)) L.unshift(['Warehouse', w ? w.name : r.name + ' Warehouse']);
   return L;
 }
+/* b691 (Gita, 29 Dec 2026: "please make the settings more clear and stylish ... Bold titles with the values."). */
 function preAskHTML(r, v){
-  return `<div class="field xp-ask"><label>${PRE_ASK}</label><div class="ship-yn"><label class="ch-tick"><input type="radio" name="xpUse" value="no"${v==='no' ? ' checked' : ''}> No</label><label class="ch-tick"><input type="radio" name="xpUse" value="yes"${v==='yes' ? ' checked' : ''}> Yes</label></div>
-    <div class="hint">${preLines(r).map(esc).join('<br>') || 'Nothing is set for the region yet.'}</div></div>`;
+  const L = preLines(r);
+  return `<div class="field xp-ask"><label>${PRE_ASK}</label>
+    ${L.length ? `<dl class="xp-vals">${L.map(([t, x])=>`<div><dt>${esc(t)}</dt><dd>${esc(x)}</dd></div>`).join('')}</dl>` : '<div class="hint">Nothing is set for the region yet.</div>'}
+    <div class="ship-yn"><label class="ch-tick"><input type="radio" name="xpUse" value="no"${v==='no' ? ' checked' : ''}> No</label><label class="ch-tick"><input type="radio" name="xpUse" value="yes"${v==='yes' ? ' checked' : ''}> Yes</label></div></div>`;
 }
 const preAskRead = () => (document.querySelector('#modal [name="xpUse"]:checked')||{}).value || '';
 function xpTeamDraw(loc){ const el = $('#xpTeam'); if(!el) return; el.innerHTML = reconOwnerHTML(loc); reconHandWire(loc); }
@@ -19727,7 +19740,7 @@ function reconFinishWire(loc){
     const nextEvs = ccDests(loc).filter(d=>d.ev);
     toTransfer(nextEvs.length===1 ? nextEvs[0].id : '');
   });
-  if(ret) ret.addEventListener('click', ()=>toTransfer((currentRegion()||{}).whLoc || ''));
+  if(ret) ret.addEventListener('click', ()=>toTransfer(rcPreWh(loc) || (currentRegion()||{}).whLoc || ''));   // b690: the Pre-Settings' warehouse
   if(sv) sv.addEventListener('click', ()=>{
     // b605: Reconcile's Confirm: what was typed is kept, and its transfer sends the books and saves it all.
     if(RCX && RCX.loc===loc && document.querySelector('#modal .rc-steps[data-rcf]')){ reconSnap(loc); const x = RCX; x.go(); return; }
@@ -40352,7 +40365,7 @@ function transferStockModal(opts){
       if(!evs.length) $('#modalErr').textContent = 'There is no other open event in this region to send the books to.';
       else if(evs.length > 1){ const ti = document.querySelector('#xfTo .pp-in'); if(ti) ti.focus(); }
     });
-    $('#xfRcWh').addEventListener('click', ()=>{ const wh = (currentRegion()||{}).whLoc; rcTo(toBase.slice(), (reg && !xpOwn(RC) && xpWarehouse(reg.regionId, toBase)) || wh || ''); });
+    $('#xfRcWh').addEventListener('click', ()=>{ const wh = (currentRegion()||{}).whLoc; rcTo(toBase.slice(), rcPreWh(RC) || wh || ''); });
   }
 
   /* Where the books come from: one shelf, or — leaving a warehouse whose stock
@@ -40440,7 +40453,7 @@ function transferStockModal(opts){
       h += `<div class="field"><label>What kind of transfer is this?</label><div class="xf-ticks">
           <label class="nt-tick ch-tick"><input type="checkbox" data-xft="now"${travel==='now'?' checked':''}> ${THERE_NOW()}</label>
           <label class="nt-tick ch-tick"><input type="checkbox" data-xft="travel"${travel==='travel'?' checked':''}> Books Need to Travel</label></div>
-          ${BN14_ON && travel==='travel' ? `<div class="hint nt-hint">Click “${RC ? 'Next' : 'Save and Continue'}” to add shipping and receiving information.</div>` : ''}</div>`;
+          ${BN14_ON && travel==='travel' && !(xpFull(xpNow()) && !xpOff) ? `<div class="hint nt-hint">Click “${RC ? 'Next' : 'Save and Continue'}” to add shipping and receiving information.</div>` : ''}</div>`;
     }else if(asksTravel(k)){
       h += `<div class="field"><label>What kind of transfer is this?</label>
           <select id="xfTravel">
@@ -41537,6 +41550,7 @@ function transferStockModal(opts){
      the region, Transfer In to the event). */
   if(XFERPRE_ON && !Object.keys(opts).length && reg && !isHQ() && reg.xferPre && !(CUR_LEVEL==='event' && xpOwn(CUR_LOC)) && (CUR_LEVEL==='event' || CUR_LEVEL==='region'))
     $(CUR_LEVEL==='event' ? '#xfIn' : '#xfOut').click();
+  if(RC && !RCS && !opts.toLoc && !opts.rcDraft && !opts.rcFill && rcPreWh(RC)) $('#xfRcWh').click();   // b690: Reconcile too
 }
 
 /* ============================ ACTIVITY LOG ============================

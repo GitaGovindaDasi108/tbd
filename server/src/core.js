@@ -44,7 +44,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   app.setFarSend_(!!practice);   // b683: a Regional Lead sends books to any region or season, practice first
   app.setRasNow_(!!practice);   // b684: cash given to Rasika by name is with her at once
   app.setGpayClose_(true);   // b623: an event closes only once its out-of-house GPays are transferred; live since b626 (Gita, 27 Dec)
-  if (practice) app.setXferPre_(true);   // b682: a region's Transfer Settings, practice first
+  app.setXferPre_(true);   // b682: a region's Pre-Settings; live since b691 (Gita, 29 Dec 2026)
   if (practice) app.setLyGrossOn_(true);   // b674: last year's gross sales, for the WhatsApp report; practice first
   if (practice) app.setCascadeOn_(true);   // b429: undoing a transfer takes back what followed it
 
