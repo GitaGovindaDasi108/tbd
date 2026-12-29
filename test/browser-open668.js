@@ -84,7 +84,7 @@ async function run(name, vp) {
   ck('…"Opening…" is centred and fits', await page.evaluate(() => { const r = document.querySelector('#bootMsg span').getBoundingClientRect(); return Math.abs((r.left + r.right) / 2 - innerWidth / 2) < 2 && r.left >= 0 && document.documentElement.scrollWidth <= innerWidth + 1; }));
   await page.waitForFunction(() => __seen.now > 0, null, { timeout: 15000 }); lag = 0; await sleep(400); s = await seen();
   ck('…then the new page; the old name was never seen, on any frame (' + s.old + ')', s.old === 0 && s.now > 0);
-  ck('…asked once each, as before (me ' + n('me') + ', getState ' + n('getState') + ')', n('me') === 1 && n('getState') === 1);
+  ck('…nothing for 4 seconds: asked once more, not again (b700; me ' + n('me') + ', getState ' + n('getState') + ')', n('me') === 2 && n('getState') === 2);
   ck('…and both were the early requests', await page.evaluate(() => Array.isArray(window.TBS_EARLY) && !TBS_EARLY.some(x => /"action":"(me|getState)"/.test(x.body))));
 
   // The server cannot be reached: the saved copy, soon.

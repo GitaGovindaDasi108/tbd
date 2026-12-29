@@ -63,9 +63,10 @@ setTimeout(function(){ if(!window.BOOT_READY) document.documentElement.classList
   var key = JSON.stringify(who);
   window.TBS_EARLY = (E.asks || []).map(function(b){
     var body = b.replace('"s":"*"', function(){ return '"s":' + key; }), ctl = new AbortController();
-    var ans = fetch(E.url, {method:'POST', body:body, signal:ctl.signal}).then(function(r){ return r.text(); });
-    ans.catch(function(){});
-    return {url:E.url, body:body, ans:ans, ctl:ctl, at:Date.now()}; });
+    var x = {url:E.url, body:body, ctl:ctl, at:Date.now()};
+    x.ans = fetch(E.url, {method:'POST', body:body, signal:ctl.signal}).then(function(r){ x.got = 1; return r.text(); });
+    x.ans.catch(function(){});
+    return x; });
 }catch(e){} })();
 </script>
 <style>html.fin-boot body > *,html.app-boot body > *{visibility:hidden}
@@ -3902,7 +3903,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b693</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b700</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -6154,6 +6155,24 @@ function earlyTake(body){
   const x = L.splice(i, 1)[0];
   return Date.now() - x.at < 45000 ? x : null;
 }
+/* b700 (Gita, 29 Dec 2026: "On the desktop app too. It says ... opening for long time"): a request can be left without any
+   answer (a computer waking up, a connection that died quietly), and the page waited for that one, up to 25 seconds. A
+   question the page is waiting for (opts.again) is asked a second time when nothing at all has come back after 4 seconds;
+   the first answer of the two is taken. Only for questions, and for setting the season: asked twice, they do the same thing. */
+const ASK_AGAIN_MS = 4000;
+function askTwice(body, sig, first, still){
+  return new Promise((done, fail)=>{
+    let out = 0, got = false, over = false, timer = 0; const all = [];
+    const end = (f, v) => { if(over) return; over = true; clearTimeout(timer); f(v); all.forEach(c=>{ if(f===done && c.mine) return; try{ c.abort(); }catch(e){} }); };
+    const take = (p, ctl) => { out++; all.push(ctl); p.then(t=>{ ctl.mine = true; end(done, t); }, e=>{ if(!--out) end(fail, e); }); };
+    const ask = () => { const ctl = new AbortController();
+      take(fetch(CONFIG.APPS_SCRIPT_URL, {method:'POST', body, signal:ctl.signal}).then(r=>{ got = true; return r.text(); }), ctl); };
+    if(sig) sig.addEventListener('abort', ()=>end(fail, new Error('timeout')));
+    if(first) take(first.ans, first.ctl); else ask();
+    // Asked for by the page's head: its time already counts, but a busy phone gets a moment to hear the answer.
+    timer = setTimeout(()=>{ if(!over && !got && !(first && first.got) && (typeof still!=='function' || still())) ask(); }, first ? Math.max(1000, ASK_AGAIN_MS - (Date.now() - first.at)) : ASK_AGAIN_MS);
+  });
+}
 async function post(payload, opts){
   if(!CONFIG.APPS_SCRIPT_URL) throw new Error('No Apps Script address set in config.js.');
   payload = postFull(payload);
@@ -6179,7 +6198,11 @@ async function post(payload, opts){
     if(SOLO_MODE && !SOLO_NET.test(payload.action || '')) txt = await soloAsk(payload);   // b500: your Solo copy, on this phone
     else {
     const body = JSON.stringify(payload), early = earlyTake(body);   // b668: asked for as the page began to load
-    if(early){ if(ctl) ctl.signal.addEventListener('abort', ()=>early.ctl.abort());
+    if(opts && opts.again && typeof AbortController!=='undefined'){
+      if(early) txt = await askTwice(body, ctl && ctl.signal, early, opts.again).catch(e=>{ if(ctl && ctl.signal.aborted) throw e; return null; });
+      if(txt == null) txt = await askTwice(body, ctl && ctl.signal, null, opts.again);
+    }
+    else if(early){ if(ctl) ctl.signal.addEventListener('abort', ()=>early.ctl.abort());
       txt = await early.ans.catch(e=>{ if(ctl && ctl.signal.aborted) throw e; return null; }); }
     if(txt == null){
     res = await fetch(CONFIG.APPS_SCRIPT_URL, Object.assign({method:'POST',body},
@@ -6411,7 +6434,7 @@ var BOOT_HOLD = false;
 async function loadMe(){
   if(!signedInHere()) return;
   // b693: drawn again only when something about you changed since the page was drawn.
-  try{ const was = JSON.stringify(Object.assign({}, ME, {_who:0})); ME = (await post({action:'me'})).result; ME_CACHE.set(ME); if(JSON.stringify(Object.assign({}, ME, {_who:0}))!==was) renderAll(); }catch(e){}
+  try{ const was = JSON.stringify(Object.assign({}, ME, {_who:0})); ME = (await post({action:'me'}, {again:true})).result; ME_CACHE.set(ME); if(JSON.stringify(Object.assign({}, ME, {_who:0}))!==was) renderAll(); }catch(e){}
   if(!BOOT_SHOW.meDone){ BOOT_SHOW.meDone = true; try{ BOOT_SHOW.fn && BOOT_SHOW.fn(); }catch(e){} }
   // b484: a trainee's practice space shows only what is live; the switches are read once, as the page loads.
   if(PRACTICE && ME && !!ME.trainee !== TRAINEE){
@@ -7378,7 +7401,7 @@ async function pull(){
      a reply lost on the way — never answered at all, so "Checking for changes…"
      stayed on screen and the page kept showing its old copy for good. Now it
      gives up after a while, says so, and the regular check asks again. */
-  const d = await post({action:'getState'}, {timeoutMs: 40000});
+  const d = await post({action:'getState'}, {timeoutMs: 40000, again:true});
   const gotSeason = (d.state && d.state.activeSeason) || '';
   if(askedEpoch !== SEASON_EPOCH || (askedSeason && gotSeason && gotSeason !== askedSeason)){
     return;                       // stale: you have moved on since this was asked for
@@ -10174,7 +10197,7 @@ async function poll(){
   if(document.hidden || inflight) return;
   LIVE.lastPoll = Date.now();
   try{
-    const d = await post({action:'ping'});
+    const d = await post({action:'ping'}, {timeoutMs: 40000, again:true});
     // Sign-in requests waiting for an admin (the Cloudflare server tells signed-in admins).
     if(d.requests !== undefined && d.requests !== ADMIN_REQUESTS){ ADMIN_REQUESTS = d.requests; renderAdmin(); }
     // The server answered, so there is a signal: send anything still waiting.
@@ -10200,8 +10223,8 @@ async function poll(){
    goes back to checking every few seconds and reconnects by itself, waiting a
    little longer after each failed try. On Google (no live line) nothing
    changes. */
-const LIVE = { ws:null, open:false, tries:0, retry:0, beat:0, due:false, lastPoll:0 };
-const LIVE_CHECK_MS = 60000;
+const LIVE = { ws:null, open:false, tries:0, retry:0, beat:0, due:false, lastPoll:0, heard:0 };   // heard: when the line last said anything
+const LIVE_CHECK_MS = 60000, LIVE_SURE_MS = 75000;   // b700: it says a word every 30 s (every 60 in a tab behind others)
 function liveUrl(){
   if(CONFIG.LIVE_URL !== undefined) return CONFIG.LIVE_URL || '';
   const u = CONFIG.APPS_SCRIPT_URL || '';
@@ -10223,12 +10246,15 @@ function liveConnect(){
   try{ ws = new WebSocket(url); }catch(e){ liveRetry(); return; }
   LIVE.ws = ws;
   ws.onopen = ()=>{
-    LIVE.open = true; LIVE.tries = 0;
+    if(LIVE.ws !== ws) return;
+    LIVE.open = true; LIVE.tries = 0; LIVE.heard = Date.now();
     clearInterval(LIVE.beat);
     // A word every 30 s keeps the line from being cut as idle (answered by Cloudflare itself).
     LIVE.beat = setInterval(()=>{ try{ ws.send('ping'); }catch(e){} }, 30000);
   };
   ws.onmessage = ev=>{
+    if(LIVE.ws !== ws) return;
+    LIVE.heard = Date.now();
     if(ev.data === 'pong') return;
     let m; try{ m = JSON.parse(ev.data); }catch(e){ return; }
     if(m && typeof m.rev === 'number') liveRev(m.rev);
@@ -10252,6 +10278,7 @@ function liveRev(rev){
   finHeard(rev);
   // b470: something was saved, so the bell is read again at once (instant notifications).
   if(rev !== LIVE.noteRev){ const first = LIVE.noteRev === undefined; LIVE.noteRev = rev; if(!first) try{ notesSoon(); }catch(e){} }
+  if(rev === REV && AWAY.same) AWAY.same();     // b700: back after a while, and nothing was saved: the page shows
   if(rev === REV || REV < 0) return;           // (REV < 0: the first load is still on its way; NaN: fetch anyway)
   if(LIVE.pulling){ LIVE.due = true; return; }
   // Not while a form is open (the regular check picks it up once it closes).
@@ -10261,7 +10288,10 @@ function liveRev(rev){
 }
 function liveWake(){
   if(!LIVE.ws){ LIVE.tries = 0; liveConnect(); }
-  else if(LIVE.open){ try{ LIVE.ws.send('rev'); }catch(e){} }
+  else if(LIVE.open){ const ws = LIVE.ws, at = Date.now(); try{ ws.send('rev'); }catch(e){}
+    // b700: a line that died while the computer slept still looks open; no word in 4 seconds, and a new one is opened.
+    setTimeout(()=>{ if(LIVE.ws !== ws || LIVE.heard >= at || document.hidden) return;
+      LIVE.ws = null; LIVE.open = false; clearInterval(LIVE.beat); try{ ws.close(); }catch(e){} liveConnect(); }, ASK_AGAIN_MS); }
 }
 
 /* Rebuild every spreadsheet now (Universal, from Spreadsheet Links). They are
@@ -19128,6 +19158,16 @@ function xferPreFor(f, t, st){
   if(xpOwn(f.kind==='event' ? f.loc : t.loc, st)) return null;
   const r = ((st && st.regions) || (STATE||{}).regions || []).find(x=>x.regionId===f.regionId);
   return (r && r.xferPre) || null;
+}
+/* b694 (Gita, practice Build Note #227, 29 Dec 2026, on Reconcile ISKCON Thane's couriers page, sending to ISKCON Juhu: "This
+   should use the presets."): Reconcile's Transfer to Next Event (one event of the region to another) fills in the Pre-Settings'
+   courier, receiver and how the books go, and passes the couriers page by (Edit there changes them). Ordinary Transfer between
+   two events still has no settings. */
+const XP_NEXT_ON = true;
+function xpNextEvent(f, t, st){
+  if(!XP_NEXT_ON || !XFERPRE_ON || !f || !t || f.kind!=='event' || t.kind!=='event' || f.loc===t.loc || f.seasonId===HQ_ID || f.regionId!==t.regionId || f.seasonId!==t.seasonId || xpOwn(f.loc, st)) return null;
+  const r = ((st && st.regions) || (STATE||{}).regions || []).find(x=>x.regionId===f.regionId), x = r && r.xferPre;
+  return x || null;   // Gita chose "Courier and receiver" (29 Dec, 10:09 PM IST): the couriers page is passed by, as for Return to Warehouse
 }
 /* A person's Profile number wins over the one saved here, as everywhere. */
 const xpPhone = (n, ph) => { const p = n && pdirFind(n); return (p && p.phone) || ph || ''; };
@@ -36051,7 +36091,7 @@ function woJump(){
    was saved anywhere since they were kept (the records' number is the same, and the live line is open to say so). Otherwise
    the page waits for the server: "Opening…" if that takes a moment, the saved copy by choice after 10 seconds, and by itself
    when there is no signal. */
-const recNow = rev => rev === REV && REV >= 0 && LIVE.open && !LIVE.due;
+const recNow = rev => rev === REV && REV >= 0 && LIVE.open && !LIVE.due && Date.now() - LIVE.heard < LIVE_SURE_MS;   // b700: and it spoke just now
 const SEA = { n:0, done:null };
 function seasonWait(){
   if(SEA.done) SEA.done();
@@ -36086,7 +36126,7 @@ async function switchSeason(id, so){
   }
   const myEpoch = SEASON_EPOCH;
   try{
-    const d = await post({action:'setSeason', seasonId:id});
+    const d = await post({action:'setSeason', seasonId:id}, {timeoutMs: 40000, again:()=>myEpoch === SEASON_EPOCH});
     if(myEpoch !== SEASON_EPOCH) return;      // you have switched again since
     if(d.state){
       seasonCacheSave(id, d.state, d.rev);
@@ -40220,7 +40260,9 @@ function transferStockModal(opts){
      adding devotee couriers and receivers." step 1 = where, how, how many; step 2 = who carries and receives. */
   /* b682: Pre-Settings. xpSkip: the couriers page is filled in and passed by; xpOff: it was opened with Edit, so it stays. */
   let xpSkip = false, xpOff = false, xpHow = false, xpHowOff = false, xpPut = null;
-  const xpNow = () => opts.edit || opts.redo || split || RCS || !fromCtx ? null : xferPreFor(fromPick.value, toPick.value, fromCtx.st);
+  const xpNow = () => { if(opts.edit || opts.redo || split || RCS || !fromCtx) return null;
+    const x = xferPreFor(fromPick.value, toPick.value, fromCtx.st);
+    return x || !RC ? x : xpNextEvent(fromPick.value, toPick.value, fromCtx.st); };   // b694: Reconcile's Transfer to Next Event
   const xpDrop = () => { if(xpPut) Object.keys(xpPut).forEach(k=>{ if(typed[k]===xpPut[k]) delete typed[k]; }); xpPut = null; };
   let step = 1, swb = '', xfRb = null, xfCounted = false, xfCf = false;   // b538 xfRb: the reimbursement page
   const drop = {};                     // sub-warehouse emptied by this transfer → 'del' (gone once the books arrive) or 'keep'
@@ -43904,15 +43946,19 @@ document.addEventListener('click',async e=>{
 /* b668: the app put away on a phone and opened again shows the page as it was left. When it was away five minutes or more,
    the page waits for the server's word (a small check, the same one as always) before it shows, so old figures never show
    and then change. Not over an open window: what is being typed there stays in sight. No signal: it shows straight away. */
-const AWAY = { at:0, n:0, MS:5*60000 };
+/* b700 (Gita, 29 Dec 2026, from a computer: "It says ... opening for long time"): on a computer the live line stays open in a tab
+   behind others, so when it has just spoken and nothing was saved meanwhile, the page is already the latest and shows at once.
+   Otherwise whichever says first that nothing changed, the check or the line, shows it. */
+const AWAY = { at:0, n:0, MS:5*60000, same:null };
 function wakeUp(){
   const long = AWAY.at && Date.now() - AWAY.at >= AWAY.MS, html = document.documentElement; AWAY.at = 0;
+  const sure = !!BASE && !PENDING.length && recNow(REV) && !LIVE.pulling;
   const p = poll(); liveWake();
-  if(!long || !BASE || html.classList.contains('app-boot') || $('#overlay').classList.contains('show') || document.getElementById('signIn')) return;
+  if(!long || sure || !BASE || html.classList.contains('app-boot') || $('#overlay').classList.contains('show') || document.getElementById('signIn')) return;
   const mine = ++AWAY.n; html.classList.remove('app-slow'); html.classList.add('app-boot');
-  const show = () => { if(mine===AWAY.n){ AWAY.n++; clearTimeout(slow); clearTimeout(old); $('#bootOld').hidden = true; html.classList.remove('app-boot'); } };
+  const show = () => { if(mine===AWAY.n){ AWAY.n++; AWAY.same = null; clearTimeout(slow); clearTimeout(old); $('#bootOld').hidden = true; html.classList.remove('app-boot'); } };
   const slow = setTimeout(()=>html.classList.add('app-slow'), 1500), old = setTimeout(()=>bootOldOffer(show), 10000);
-  p.then(show, show); setTimeout(show, 25000);
+  AWAY.same = show; p.then(show, show); setTimeout(show, 25000);
 }
 /* Still no answer after 10 seconds (a festival with hardly any signal): the saved copy can be opened by choice. */
 function bootOldOffer(go){
