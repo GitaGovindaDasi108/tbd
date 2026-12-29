@@ -6,6 +6,7 @@ const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){ return
 const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..'), SHOT = process.env.SHOT || '';
 require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server', 'build.cjs')], { stdio: 'ignore' });
 const SIZES = [{ tag: 'iPhone SE', w: 320, h: 568, touch: 1 }, { tag: 'Android', w: 360, h: 740, touch: 1 }, { tag: 'iPhone', w: 390, h: 844, touch: 1 }, { tag: 'desktop', w: 1280, h: 900 }].filter(z => !process.env.ONLY || z.w === Number(process.env.ONLY));
+const MODE = process.env.MODE || 'live';   // live since b689
 const BUYER = 'Mahalakshmi Venkataraghavan Subramaniam';
 (async () => {
   const { DatabaseSync } = require('node:sqlite'), { makeServer } = await import(path.join(ROOT, 'server', 'src', 'core.js'));
@@ -13,7 +14,7 @@ const BUYER = 'Mahalakshmi Venkataraghavan Subramaniam';
   for (const z of SIZES) { const T = z.tag + ': '; let page, step = '';
     try {
     const db = new DatabaseSync(':memory:'), exec = (s, ...p) => { const st = db.prepare(s); return /^\s*select/i.test(s) ? st.all(...p) : (st.run(...p), []); };
-    const srv = makeServer({ exec, timeZone: 'UTC', fetchImpl: async () => { throw new Error('offline'); }, googleClientId: 'c', adminEmails: 'owner@example.com', practice: true });
+    const srv = makeServer({ exec, timeZone: 'UTC', fetchImpl: async () => { throw new Error('offline'); }, googleClientId: 'c', adminEmails: 'owner@example.com', practice: MODE === 'practice' });
     const as = async (w, p) => { exec('INSERT OR REPLACE INTO session (token, email, exp, made) VALUES (?, ?, ?, ?)', 'T-' + w, w + '@example.com', Date.now() + 864e5, Date.now());
       return JSON.parse(await srv.request({ postData: { contents: JSON.stringify(Object.assign({ s: 'T-' + w }, p)) } })); };
     const st0 = (await as('owner', { action: 'getState' })).state, SA = st0.activeSeason, B = st0.books[0].id, C = st0.books[1].id;
@@ -35,7 +36,7 @@ const BUYER = 'Mahalakshmi Venkataraghavan Subramaniam';
           if (rel === 'config.js') return route.fulfill({ status: 200, contentType: 'text/javascript', body: `window.TBS_CONFIG = { APPS_SCRIPT_URL: 'http://api.test/', GOOGLE_CLIENT_ID: 'c', POLL_SECONDS: 3600, LIVE_URL: '', PRACTICE_URL: 'http://api.test/' };` });
           const f = path.join(ROOT, rel); if (fs.existsSync(f) && fs.statSync(f).isFile()) return route.fulfill({ status: 200, body: fs.readFileSync(f), contentType: f.endsWith('.html') ? 'text/html' : 'text/javascript' }); }
         return route.fulfill({ status: 204, body: '' }); });
-      await p.goto('http://app.test/index.html?practice'); await p.waitForFunction(() => typeof ME !== 'undefined' && ME && STATE && STATE.events && !STATE.loading, null, { timeout: 20000 }); await p.waitForTimeout(500);
+      await p.goto('http://app.test/index.html' + (MODE === 'practice' ? '?practice' : '')); await p.waitForFunction(() => typeof ME !== 'undefined' && ME && STATE && STATE.events && !STATE.loading, null, { timeout: 20000 }); await p.waitForTimeout(500);
       return page = p; };
     const go = async (k, id) => { step = 'go ' + k; await page.evaluate(([k, i]) => { closeModal(); goTo(k, i); }, [k, id]); await page.waitForTimeout(500); };
     // A real tap: the button must show and nothing may cover it.
@@ -117,6 +118,12 @@ const BUYER = 'Mahalakshmi Venkataraghavan Subramaniam';
     await open('inv'); await go('region', 'rg_d'); const it = await text('#shipList') + await text('#transitList'); ck(T + 'Inventory: order to ship and the parcel, no payment words', /Uma/.test(it) && /Narada Das/.test(it) && !/Payment|paid by|555/i.test(it), it); await fits('Inventory To Do', '#bottomRow');
     await tap('#shipList .ss-card summary .sh-nm'); await tap('#shipList [data-act="ssopen"]'); ck(T + 'Inventory is not asked who pays', !(await page.locator('#ssPay').count())); await tick('shipping'); await tap('#ssSave'); await saved(); ck(T + 'Inventory assigns the courier', !!(await ship(x => x.id === 's9')).sentAt);
     ck(T + 'no page errors (Inventory)', !page.errs.length, page.errs); await page.context().close();
+    // The buyer's shipping is its own line, never a donation (b689), as a Regional Lead sees it.
+    await O({ action: 'setPrices', regionId: 'rg_d', prices: { [B]: { INR: 2500 } } }); await O({ action: 'peopleAdd', email: 'rl@example.com', name: 'Rita Lead', role: 'RL', placeId: 'rg_d' });
+    await open('rl'); await go('event', 'ev_n'); const dn = () => page.evaluate(() => scopedSales().filter(realDon).length + ' ' + document.querySelector('.don-card').innerText.replace(/\s+/g, ' ')), dn0 = await dn();
+    await page.evaluate(b => saleModal({ bookId: b, loc: 'ev_n' }), B); await page.waitForTimeout(400); await tap('#modal label:has(#ssOn)'); await tap('#ssPay [data-ssp="buyer"]'); await fill('#pamt', '98752800.55'); await fill('#cname', 'Asha'); await tap('#saveSale'); await saved(); await page.waitForTimeout(500);
+    ck(T + 'a Regional Lead: the shipping is a row of its own', (await state()).sales.some(x => /_s$/.test(x.saleId) && x.p1amt === 98750300.55)); ck(T + 'and the Donation box does not count it', (await dn()) === dn0, [dn0, await dn()]);
+    await page.evaluate(() => { closeModal(); STATE.rates.perUsd.INR = 85; renderAll(); }); await page.waitForTimeout(400); ck(T + 'the totals card: Shipping paid by buyers', /Shipping paid by buyers.*98,750,300\.55/i.test(await page.evaluate(() => (document.querySelector('.sub-ship') || {}).textContent || '')), await page.evaluate(() => (document.querySelector('.sub-ship') || {}).textContent || '')); await fits('Totals with shipping', '#totals');
     } catch (e) { ck(T + 'finished (at: ' + step + ')', false, String(e.message || e).slice(0, 1500)); try { if (SHOT) await page.screenshot({ path: `${SHOT}/ERR-${z.w}.png` }); await page.context().close(); } catch (x) {} }
   }
   await browser.close();

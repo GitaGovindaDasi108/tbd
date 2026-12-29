@@ -89,13 +89,13 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   t.push(['…nobody else can write in it (' + (r.error || '') + ')', !r.ok]);
   const before = writes; 
   await R({ action: 'supportMsg', id: 'hp1', text: 'Fixed now', mid: 'm4' });
-  t.push(['a message writes one row of its own, plus the usual two bookkeeping settings (' + (writes - before) + ')', writes - before <= 3]);
+  t.push(['a message writes one row of its own and its Activity Log line (b692), plus the usual two bookkeeping settings (' + (writes - before) + ')', writes - before <= 4]);
   r = await E({ action: 'supportSet', id: 'hp1', status: 'solved' });
   t.push(['the asker marks it solved (' + (r.error || 'ok') + ')', r.ok && !(await notes(R)).some(x => x.kind === 'support')]);
   r = await R({ action: 'supportMsg', id: 'hp1', text: 'late', mid: 'm5' });
   t.push(['…and it is closed (' + (r.error || '') + ')', !r.ok]);
   const act = JSON.stringify((await O({ action: 'activity', season: SA })).result || '');
-  t.push(['messages stay out of the Activity Log', !/Which page/.test(act) && /Marked solved a call for help from Elena/.test(act)]);
+  t.push(['a message is in the Activity Log without its words (b692)', !/Which page/.test(act) && /Wrote in a call for help/.test(act) && /Marked solved a call for help from Elena/.test(act)]);
   r = await E({ action: 'supportCatsSet', cats: [{ id: 'x', name: 'X', who: 'owner' }] });
   t.push(['only Universal and App Developers change the kinds of help (' + (r.error || '') + ')', !r.ok && /App Developers/.test(r.error)]);
   // ---- "Notify me about help requests" ----

@@ -85,7 +85,7 @@ const SIZES = [{ tag: 'Android', w: 360, h: 740, touch: 1 }, { tag: 'iPhone', w:
       await save(); L = await of(id); ck('…saved: 2,500 and a 200 donation, one sale', L.length === 2 && don(L).p1amt === 200 && /_d$/.test(don(L).saleId) && sum(L, 'p1amt') === 2700 && L.every(s => !s.pending), L); await same('Edited with a donation', id);
       const n = await page.evaluate(b => { renderAll(); const e = [...document.querySelectorAll('#log .log-item')].filter(e => e.dataset.bundle === b); return e.map(x => x.innerText.replace(/\s+/g, ' ')); }, id); ck('one box in the Sales Log', n.length === 1 && /Donation/.test(n[0]), n);
       await page.evaluate(() => undoRedo(true)); await page.waitForTimeout(700); L = (await sales()).filter(s => s.saleId === id || s.bundle === id); ck('one ↶ brings back the sale as it was', L.length === 1 && L[0].p1amt === 2500 && !L[0].bundle, L); }
-    if (!live) {
+    {   // live too since b689
       // Her case: the buyer pays shipping, then Payment Pending.
       await sell(); await ship(); await fill('#pamt', 2800); x = await v(); ck('Ship to the buyer, 2,800: 300 shipping', x.xd && x.xOn && x.xAmt === '300' && /shipping/.test(x.xLbl), x);
       await tap('[data-pay="none"]'); x = await v(); ck('Payment Pending keeps sale + shipping', x.xd && x.xOn && x.xAmt === '300' && /shipping/.test(x.xLbl) && /Books 2,500.*shipping 300.*expected 2,800/.test(x.xHint), x); await fits('Pending with shipping');
