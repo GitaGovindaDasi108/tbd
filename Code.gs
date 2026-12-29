@@ -16810,7 +16810,7 @@ function noticesFor_(who, grant, email, opts) {
   });
   /* b633: sales to be shipped to their buyer: the next step of each, until the buyer has the books and, when the
      payment is still to come, the invoice is out. */
-  if (SALESHIP_ON_ && dbHas_('_saleships') && !(opts && opts.trainee)) saleShipsAll_().forEach(function (r) {
+  if (SALESHIP_ON_ && dbHas_('_saleships')) saleShipsAll_().forEach(function (r) {
     var step = !r.sentAt ? 'send' : !r.delAt ? 'road' : (!r.paid && !r.invAt && money) ? 'inv' : '';
     if (!step || !covers(r.location)) return;
     var nb = Object.keys(r.items).reduce(function (t, b) { return t + r.items[b]; }, 0), one = Object.keys(r.items)[0];
@@ -16822,7 +16822,7 @@ function noticesFor_(who, grant, email, opts) {
      will be assigned a to-do ... If the person chooses themselves, it will register as their own to-do."): on the To Do of
      the person named, wherever the sale was made, until the buyer has it. */
   var meE = String(email || '').toLowerCase();
-  if (SALESHIP_ON_ && meE && dbHas_('_saleships') && !(opts && opts.trainee)) saleShipsAll_().forEach(function (r) {
+  if (SALESHIP_ON_ && meE && dbHas_('_saleships')) saleShipsAll_().forEach(function (r) {
     if (r.delAt || String(r.confId || '').toLowerCase() !== meE) return;
     var nb = Object.keys(r.items).reduce(function (t, b) { return t + r.items[b]; }, 0), one = Object.keys(r.items)[0];
     add({ key: 'ssc:' + r.id, group: 'todo', kind: 'ssconf', loc: r.location, at: at(r.at), id: r.id,

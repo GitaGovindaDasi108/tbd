@@ -13436,7 +13436,7 @@ function renderInventory(){
   });
   // Donations sit on the shelf too — they behave like a title you can always
   // "sell", and carry their own running count.
-  const dons = scopedSales().filter(x=>x.type==='DONATION').length;
+  const dons = scopedSales().filter(realDon).length;   // b689: what a buyer paid for shipping is not a donation
   donHtml=`<div class="book sellable don-card" data-id="${DONATION_ID}">
     <div class="top" data-act="donation">
       <div>
@@ -13668,7 +13668,7 @@ function seasonNetRows(){
     const ours = (STATE.sales||[]).filter(x=>x && L.has(x.location) && received(x) && !isPartnerSale(x));
     ours.forEach(x=>legs(x).forEach(l=>{ if(l.type && l.type!=='Gift' && l.amt) got[l.cur]=(got[l.cur]||0)+l.amt; }));
     const costs = salesCosts().filter(c=>c && !c.partnerId && L.has(c.location));
-    const dons = ours.filter(x=>x.type==='DONATION');
+    const dons = ours.filter(realDon);   // b689: the buyer's shipping stays in Net, as on the totals card
     const coll = ours.reduce((t,x)=>t+saleUsd(x), 0), exp = costs.reduce((t,c)=>t+toUSDAt(Number(c.amt)||0, c.cur, c.location), 0),
       don = dons.reduce((t,x)=>t+saleUsd(x), 0);
     const eC = ours.some(x=>!usdExact(x)), eX = costs.some(c=>!usdCostExact(c)), eD = dons.some(x=>!usdExact(x));
@@ -19475,7 +19475,7 @@ function upiAppTx(loc, t, c, full){
     if(!(amt > 0)) return;
     const k = s.bundle ? 'B'+s.bundle : 'S'+s.saleId;
     by[k] = (by[k] || 0) + amt;
-    if(!info[k]) info[k] = {k, who:s.soldBy || '', ts:s.ts, n:0, what:s.bookId ? ((bookById(s.bookId)||{}).name || '') : (String(s.type)==='DONATION' ? 'Donation' : s.poPay ? 'Pre-order' : '')};
+    if(!info[k]) info[k] = {k, who:s.soldBy || '', ts:s.ts, n:0, what:s.bookId ? ((bookById(s.bookId)||{}).name || '') : (String(s.type)==='DONATION' ? (shipFee(s) ? 'Shipping paid by buyer' : 'Donation') : s.poPay ? 'Pre-order' : '')};
     if(s.bookId) info[k].n++;
   });
   if(full) return Object.keys(by).map(k=>Object.assign(info[k], {amt:Math.round(by[k]*100)/100})).sort((a, b)=>reconT(a.ts) - reconT(b.ts));
@@ -37781,7 +37781,7 @@ function partnerEditModal(id){
 
 
 
-/* ---- Sell to shipment (b633, practice first) ----
+/* ---- Sell to shipment (b633, live since b689) ----
    Gita, 27 Dec 2026, 3:46 PM IST: "We have the need for a sell to shipment function. We make a sale, and from that sale, we
    need to ship the book. We need to mark if the buyer paid for shipping or if we are paying for shipping ... put shipping
    information like we do when we transfer ... Or if it's a devotee, the devotee's information ... the Book in Transit
@@ -37790,7 +37790,7 @@ function partnerEditModal(id){
    Courier delivers (Delivery Complete) Invoice is sent. (Payment Incoming) Invoice is paid (Sale Complete)".
    The sale itself is as it always was: its books are off the shelf and its money is counted. The shipping is one record
    beside it (Code.gs _saleships), named by the sale, or by the whole Multiple Book Sale. */
-const SALESHIP_ON = PRACTICE_NEW;
+const SALESHIP_ON = true;   // live since b689 (Gita, 29 Dec 2026, 1:37 PM IST: "Push sell to shipping live")
 /* b642 (Gita's practice note, 27 Dec 4:26 PM IST): with Ship to the buyer ticked, the extra paid box sits under the tick and
    counts the extra as what the buyer paid for shipping; the buyer's name and phone move up above the address (and are gone
    from Specialized Sales while it is ticked); and a devotee in charge of delivery confirmation, someone in the app (it goes
