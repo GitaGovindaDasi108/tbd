@@ -44246,7 +44246,7 @@ function skelSave(){
         const b = box(cs, op); if(b) put('div', x, y, r.width, r.height, b, clip);
         if(el.tagName==='INPUT' && el.placeholder) put('div', x + parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth), y, r.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), r.height, font(cs, op) + 'color:' + getComputedStyle(el, '::placeholder').color + ';line-height:' + r.height + 'px;overflow:hidden;', clip, q(el.placeholder));
       }
-      if(cs.overflowX!=='visible' || cs.overflowY!=='visible'){ const n = [x, y, r.right, r.bottom + dy]; clip = clip ? [Math.max(clip[0],n[0]), Math.max(clip[1],n[1]), Math.min(clip[2],n[2]), Math.min(clip[3],n[3])] : n;
+      if(cs.overflowX!=='visible' || cs.overflowY!=='visible'){ const B = k => parseFloat(cs['border' + k + 'Width']) || 0, n = [x + B('Left'), y + B('Top'), r.right - B('Right'), r.bottom + dy - B('Bottom')]; clip = clip ? [Math.max(clip[0],n[0]), Math.max(clip[1],n[1]), Math.min(clip[2],n[2]), Math.min(clip[3],n[3])] : n;
         if(cs.borderRadius!=='0px') round = Math.max(0, parseFloat(cs.borderRadius) - parseFloat(cs.borderTopWidth)) + 'px'; }
       if(see && el.classList.contains('fold-btn')){ const a = getComputedStyle(el, '::before');            // the ▾ is not an element: it stands in the middle of its button
         put('div', x, y, r.width, r.height, font(a, op) + 'display:flex;align-items:center;justify-content:center;' + (a.transform!=='none' ? 'transform:' + a.transform + ';' : ''), clip, '▾'); }
