@@ -45,6 +45,7 @@ self.addEventListener('fetch', e => {
      ever change, open from the phone at once; the newest copy is fetched behind for next time. The page itself and
      config.js still always ask the network first. */
   if (!own || /\.(png|jpe?g|ico|webmanifest)$/i.test(url.pathname)) e.respondWith(keptFirst(req, e));
+  else if (own && req.mode === 'navigate') e.respondWith(openPage(req, e));
   else e.respondWith(fresh(req, own));
 });
 
@@ -57,6 +58,41 @@ async function keptFirst(req, e) {
   if (!k) return net;
   try { e.waitUntil(net.catch(() => {})); } catch (err) { net.catch(() => {}); }
   return k;
+}
+
+/* b693 (Gita, 29 Dec 2026: "The app is still really slow to load on the phone"): every new version is the whole app to
+   download again (about 1 MB), and on a weak signal opening waited for all of it. The network is still asked first. The same
+   version: opens from the phone. A newer one: opened when it arrives within a few seconds, as nearly always; when it will
+   clearly take longer, the version on the phone opens now, with the latest records from the server as ever, and the new one
+   is fetched behind for the next opening. A refresh always waits for the newest. */
+const NEW_LOOK_MS = 900, NEW_MOST_MS = 3000;
+async function openPage(req, e) {
+  const cache = await caches.open(CACHE), kept = await cache.match('index.html');
+  let refresh = /^(reload|no-cache|no-store)$/.test(req.cache || '');
+  try { const a = await caches.open('tbs-ask'), m = await a.match('newest'); if (m) { await a.delete('newest'); refresh = refresh || Date.now() - Number(await m.text()) < 60000; } } catch (err) {}
+  if (!kept || refresh) return fresh(req, true);
+  const net = fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }).catch(() => null);
+  let timer; const slow = new Promise(r => { timer = setTimeout(r, SLOW_MS); });
+  const res = await Promise.race([net, slow]); clearTimeout(timer);
+  if (!res) {                                              // no signal, or no answer yet: kept for next time if it comes
+    try { e.waitUntil(net.then(r => r && r.ok ? cache.put('index.html', r) : null).catch(() => {})); } catch (err) {}
+    return kept;
+  }
+  if (!res.ok || !res.body) return res;
+  const tag = res.headers.get('etag');
+  if (tag && tag === kept.headers.get('etag')) { res.body.cancel().catch(() => {}); return kept; }
+  // A newer version: read as it comes, and judged by how fast it does.
+  const size = (await kept.clone().arrayBuffer()).byteLength, parts = []; let got = 0;
+  const reader = res.body.getReader();
+  const all = (async () => { for (;;) { const x = await reader.read(); if (x.done) break; parts.push(x.value); got += x.value.byteLength; }
+    const page = () => new Response(new Blob(parts, { type: 'text/html' }), { status: 200, headers: Object.assign({ 'Content-Type': 'text/html; charset=utf-8' }, tag ? { ETag: tag } : {}) });
+    await cache.put('index.html', page()).catch(() => {}); return page(); })().catch(() => null);
+  try { e.waitUntil(all); } catch (err) {}
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  let page = await Promise.race([all, wait(NEW_LOOK_MS)]);
+  if (page) return page;
+  if (got > 0 && got / size > NEW_LOOK_MS / NEW_MOST_MS) page = await Promise.race([all, wait(NEW_MOST_MS - NEW_LOOK_MS)]);
+  return page || kept;
 }
 
 /* The network first; the kept copy when it fails or is too slow. */
