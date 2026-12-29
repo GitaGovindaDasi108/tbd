@@ -1,4 +1,4 @@
-# b685: My cash, and Cash owed by others (Practice and Training)
+# b686: My cash, and Cash owed by others (Practice and Training)
 
 Gita, 29 Dec 2026, 11:01 AM IST: "When someone has logged a sale, the cash that they owe should only show up as "My cash"" "regional need also needs to see, "Cash owed by others"" "I made a sale worth 2500, I owe it to Rasiks, not Radha Caran" "Regional and seasonal leads".
 

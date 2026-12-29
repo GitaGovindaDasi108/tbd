@@ -1,6 +1,6 @@
 /* Optional, needs Playwright + Chromium: node test/browser-rasikadue684.js   (SHOT=dir for pictures; LIVE=1: live is as it was)
    b684: a Regional Lead's region page shows what is to go to Rasika in place of the money totals.
-   b685: cash person by person: My cash (to Rasika) and Cash owed by others; a transfer of mine never touches another's. */
+   b686: cash person by person: My cash (to Rasika) and Cash owed by others; a transfer of mine never touches another's. */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){ return require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'); } })();
 const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..'), SHOT = process.env.SHOT || '', PRACTICE = !process.env.LIVE;
 require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server', 'build.cjs')], { stdio: 'ignore' });
