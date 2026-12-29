@@ -1312,6 +1312,8 @@ function handle(e) {
         case 'createEvent':      result = doCreateEvent(params);  break;
         case 'setEventHidden':   result = doSetEventHidden(params); break;
         case 'setRegionHidden':  result = doSetRegionHidden(params); break;
+        case 'setTransferPre':   doSetTransferPre(params); break;   // b682
+        case 'setEventPre':      doSetEventPre(params, who); break;
         case 'setSeasonHidden':  result = doSetSeasonHidden(params); break;
         case 'setSubRegions':    result = doSetSubRegions(params); break;
         case 'mergeRegion':      result = doMergeRegion(params); break;
@@ -1598,6 +1600,7 @@ function scopedStateBuild_(who) {
   full.sellerEvents = myEvents;
 
   full.regions = (full.regions || []).filter(function (r) { return isSeller ? r.regionId === regionId : !!myRegs[r.regionId]; });
+  if (isSeller && !who.eventLead) full.regions = full.regions.map(function (r) { if (!r.xferPre) return r; var o = Object.assign({}, r); delete o.xferPre; return o; });   // b682: a seller makes no transfers
   full.events  = (full.events  || []).filter(function (e) {
     return isSeller ? myEvents.indexOf(e.eventId) >= 0 : !!myRegs[String(e.regionId || '')];
   });
@@ -1859,6 +1862,8 @@ function comboCheck_(w, action, p) {
     if (w.inventory || !(mayLeadRecon_(w, hit.location) || (o && _meEmail && o.email === _meEmail))) no();
   } else if (action === 'reconOwner') {
     if (w.inventory || !mayLeadRecon_(w, String(p.location || ''))) no();
+  } else if (action === 'setEventPre') {
+    if (w.inventory || !mayLeadRecon_(w, String(p.eventId || ''))) no();
   } else if (action === 'handoverCash') {
     if (p.self && !(w.role === 'coordinator' || w.eventLead)) no();
   } else if (action === 'mismatchAnswer') {
@@ -4692,7 +4697,7 @@ var SELLER_ACTIONS = {
   // b499: approve or re-open an automatic closing (the leads of that place; checked inside).
   autoCloseAnswer:1,
   // b457: a flagged handover marked sorted, and who reconciles a place (checked inside).
-  handoverSort:1, reconOwner:1,
+  handoverSort:1, reconOwner:1, setEventPre:1,
   sell:1, sellBundle:1, donate:1,
   exhibitAdd:1, exhibitReturn:1,   // b587: exhibition copies, at their own places (checked inside)
   setPayAcct:1, payTxAsk:1, payTxSent:1, payTxRecv:1,   // b588: in-house payment accounts (checked inside)
@@ -5501,7 +5506,7 @@ function doSetKey(p) {
    rather than a rewrite. */
 var REGION_HEADERS = ['regionId','name','whLoc','sort','createdAt','currencies','books',
                       'key','closedAt','seasonId','payTypes','bankName','bookOrder',
-                      'sellerKey','sellerScope','hidden'];
+                      'sellerKey','sellerScope','hidden','xferPre'];
 
 /* Append a region by column name, adding any column the sheet is missing.
 
@@ -5627,15 +5632,56 @@ function regionsOrdered_(seasonId) {
              currencies: parseCurList_(r.currencies),
              books: parseBookList_(r.books), closedAt: r.closedAt || '',
              payTypes: String(r.payTypes || ''),
-             bookOrder: String(r.bookOrder || ''), hidden: String(r.hidden || ''), _i: i };
+             bookOrder: String(r.bookOrder || ''), hidden: String(r.hidden || ''), xferPre: xferPreOf_(r.xferPre), _i: i };
   }).sort(function (a, b) { return (a.sort - b.sort) || (a._i - b._i); });
   // Closed regions below the open ones, A to Z (b228).
   return closedLast_(list)
     // Keep payTypes here too, or the region's own list never reaches the app.
-    .map(function (r) { return { regionId: r.regionId, name: r.name, whLoc: r.whLoc,
+    .map(function (r) { var o = { regionId: r.regionId, name: r.name, whLoc: r.whLoc,
                                  sort: r.sort, currencies: r.currencies, books: r.books,
                                  closedAt: r.closedAt, payTypes: r.payTypes || '',
-                                 bookOrder: r.bookOrder || '', hidden: String(r.hidden || '') }; });
+                                 bookOrder: r.bookOrder || '', hidden: String(r.hidden || '') };
+      if (r.xferPre) o.xferPre = r.xferPre;
+      return o; });
+}
+/* ---- Pre-Settings (b682, practice first; Gita, 29 Dec 2026: "One warehouse, one courier, one receiver - for the whole
+   region ... The admin can pre-set these for a region." and "this is only for transfers between the regional warehouse and
+   events."): kept on the region's own row (one write a save), so undo and the Activity Log come with it. A batch keeps its
+   own copy of the names, so changing these never changes a batch already sent. */
+var XFERPRE_ON_ = false;
+function setXferPre_(v) { XFERPRE_ON_ = !!v; }
+var XFERPRE_TEXT_ = { wh: 80, carrier: 80, phone: 60, trackingUrl: 500, receiver: 80, receiverPhone: 60 };
+function xferPreOf_(raw) {
+  if (!XFERPRE_ON_ || !raw) return null;
+  var o; try { o = JSON.parse(String(raw)); } catch (e) { return null; }
+  return o && typeof o === 'object' ? o : null;
+}
+/* An event that answered No to "Do you want to use the pre-formatted settings for this region?". Asked nothing (made
+   before the question), it uses them. */
+function eventPreOwn_(e) { return XFERPRE_ON_ && !!e && String(e.pre || '') === 'no'; }
+function doSetEventPre(p, who) {
+  if (!XFERPRE_ON_) throw new Error('Pre-Settings are in the practice app only for now.');
+  var id = String(p.eventId || '');
+  if (!eventById_(id)) throw new Error('That event is no longer listed.');
+  if ((who && who.inventory) || !mayLeadRecon_(who, id)) throw new Error('Only a lead here can choose that.');
+  dbAddCols_('_events', ['pre']);
+  dbUpdate_('_events', { eventId: id }, { pre: p.use === 'no' ? 'no' : 'yes' });
+  markDirty_(id);
+}
+function doSetTransferPre(p) {
+  if (!XFERPRE_ON_) throw new Error('Pre-Settings are in the practice app only for now.');
+  var id = String(p.regionId || ''), r = regionById_(id), x = p.pre || {}, o = {};
+  if (!r || id === HQ_REGION) throw new Error('Choose a region.');
+  Object.keys(XFERPRE_TEXT_).forEach(function (k) { var v = String(x[k] || '').replace(/\s+/g, ' ').trim().slice(0, XFERPRE_TEXT_[k]); if (v) o[k] = v; });
+  if (o.trackingUrl && !/^https?:\/\//i.test(o.trackingUrl)) throw new Error('The tracking website starts with https://');
+  if (o.wh && o.wh !== r.whLoc && !objectsOf_('_holders').some(function (h) { return String(h.holderId) === o.wh && String(h.regionId) === id && !truthyCell_(h.archived); }))
+    throw new Error('Choose this region’s warehouse or one of its sub-warehouses.');
+  if (x.how === 'now' || x.how === 'travel') o.how = x.how;
+  if (x.mode === 'shipping') { o.mode = 'shipping'; delete o.carrier; delete o.phone; } else delete o.trackingUrl;
+  var v = Object.keys(o).length ? JSON.stringify(o) : '';
+  dbAddCols_('_regions', REGION_HEADERS);
+  dbUpdate_('_regions', { regionId: id }, { xferPre: v });
+  markDirtyAll_();
 }
 /* A region's currencies are stored as a simple comma list ("PLN,EUR,USD").
    USD is always present — it's the common translation currency every region
@@ -6842,7 +6888,7 @@ function eventsOrdered_() {
     return { eventId: String(e.eventId), name: String(e.name), createdAt: e.createdAt,
              payTypes: parsePayList_(e.payTypes),
              hidden: String(e.hidden || ''),          // titles not offered here
-             regionId: String(e.regionId || ''), closedAt: e.closedAt || '',
+             regionId: String(e.regionId || ''), closedAt: e.closedAt || '', pre: XFERPRE_ON_ ? String(e.pre || '') : '',
              sort: (e.sort === '' || e.sort === null || e.sort === undefined) ? '' : Number(e.sort),
              rates: eventFrozenRates_(e),               // b470: the rates its dollars count at, once frozen
              _t: isNaN(t) ? 0 : t, _i: i };
@@ -6862,6 +6908,7 @@ function eventsOrdered_() {
     var o = { eventId: e.eventId, name: e.name, createdAt: e.createdAt,
               payTypes: e.payTypes || [], hidden: e.hidden || '',
               regionId: e.regionId, closedAt: e.closedAt, sort: e.sort, rates: e.rates || null };
+    if (e.pre) o.pre = e.pre;   // b682
     var n = lastYearOf_(ly, L, lyRegs, e); if (n !== undefined) o.lastYear = n;   // b604
     return o;
   }));
@@ -7056,6 +7103,7 @@ function readState() {
                  // closing one appeared to do nothing at all.
                  closedAt: r.closedAt || '',
                  payTypes: parsePayList_(r.payTypes),
+                 xferPre: r.xferPre || undefined,   // b682
                  bookOrder: parsePayList_(r.bookOrder),
                  hidden: String(r.hidden || ''),      // titles this region does not offer
                  counts: im[r.regionId] || { events: 0, sales: 0, books: 0 } };
@@ -10508,7 +10556,9 @@ function doCreateEvent(p) {
     for (var j = 0; j < events.length; j++) if (String(events[j].eventId) === wanted) return wanted;
   }
   var eventId = wanted || ('ev_' + Utilities.getUuid().slice(0, 6));
-  dbInsert_('_events', { eventId: eventId, name: name, createdAt: new Date(), regionId: regionId });
+  var row = { eventId: eventId, name: name, createdAt: new Date(), regionId: regionId };
+  if (XFERPRE_ON_ && (p.pre === 'yes' || p.pre === 'no')) { dbAddCols_('_events', ['pre']); row.pre = p.pre; }   // b682
+  dbInsert_('_events', row);
   markDirty_(eventId);
   return eventId;
 }
@@ -11043,7 +11093,7 @@ function reconOwnerOf_(loc, part) {
      nobody of its own takes its region's. */
   var ev = objectsOf_('_events').filter(function (e) { return e && String(e.eventId) === String(loc); })[0];
   var reg = ev && regionById_(String(ev.regionId || ''));
-  if (reg && reg.whLoc && reg.whLoc !== String(loc)) { o = own(reg.whLoc); if (o) return Object.assign({ fromRegion: true }, o); }
+  if (reg && !eventPreOwn_(ev) && reg.whLoc && reg.whLoc !== String(loc)) { o = own(reg.whLoc); if (o) return Object.assign({ fromRegion: true }, o); }
   return null;
 }
 function mayLeadRecon_(who, loc) {
@@ -14011,6 +14061,8 @@ function describe_(action, p, result, moves, who) {
       if (result && result.eventId) locs[String(result.eventId)] = 1; break;
     case 'createRegion': d = { text: 'Created region “' + p.name + '”' }; regions[String(result || p.regionId)] = 1; break;
     case 'moveRegionSeason': d = { text: 'Moved ' + reg(p.regionId) + ' from ' + ((seasonById_((result || {}).from) || {}).name || 'its season') + ' to ' + ((seasonById_(p.toSeason) || {}).name || 'another season') }; break;
+    case 'setTransferPre': d = { text: 'Changed the Pre-Settings of ' + reg(p.regionId) }; break;
+    case 'setEventPre': d = { text: (p.use === 'no' ? 'Stopped using' : 'Started using') + ' the region’s Pre-Settings at ' + locLabel_(p.eventId) }; break;
     case 'editRegion':   d = { text: 'Changed the settings of ' + (p.name || reg(p.regionId)) + ' (name, currencies, titles or prices)' }; break;
     case 'deleteRegion': d = { text: 'Deleted a region' + (mv ? ': ' + mv : '') }; break;
     case 'regionAddBooks':
