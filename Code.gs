@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b681';
+var SERVER_BUILD = 'b684';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1312,6 +1312,8 @@ function handle(e) {
         case 'createEvent':      result = doCreateEvent(params);  break;
         case 'setEventHidden':   result = doSetEventHidden(params); break;
         case 'setRegionHidden':  result = doSetRegionHidden(params); break;
+        case 'setTransferPre':   doSetTransferPre(params); break;   // b682
+        case 'setEventPre':      doSetEventPre(params, who); break;
         case 'setSeasonHidden':  result = doSetSeasonHidden(params); break;
         case 'setSubRegions':    result = doSetSubRegions(params); break;
         case 'mergeRegion':      result = doMergeRegion(params); break;
@@ -1598,6 +1600,7 @@ function scopedStateBuild_(who) {
   full.sellerEvents = myEvents;
 
   full.regions = (full.regions || []).filter(function (r) { return isSeller ? r.regionId === regionId : !!myRegs[r.regionId]; });
+  if (isSeller && !who.eventLead) full.regions = full.regions.map(function (r) { if (!r.xferPre) return r; var o = Object.assign({}, r); delete o.xferPre; return o; });   // b682: a seller makes no transfers
   full.events  = (full.events  || []).filter(function (e) {
     return isSeller ? myEvents.indexOf(e.eventId) >= 0 : !!myRegs[String(e.regionId || '')];
   });
@@ -1631,6 +1634,7 @@ function scopedStateBuild_(who) {
   full.stockMoves = isSeller ? [] : (full.stockMoves || []).filter(function (m) {
     return mine[m.fromLoc] || mine[m.toLoc];
   });
+  if (farSends_(who)) { full.stockMoves = farMoves_(full.stockMoves, Object.assign({}, mine, shipLocs)); farOwn_(full); }   // b683: never how many the other place has
   full.org = (full.org || []).filter(function (r) {
     var sc = String(r.scope || '');
     return myRegs[sc] || mine[sc];
@@ -1858,6 +1862,8 @@ function comboCheck_(w, action, p) {
     if (w.inventory || !(mayLeadRecon_(w, hit.location) || (o && _meEmail && o.email === _meEmail))) no();
   } else if (action === 'reconOwner') {
     if (w.inventory || !mayLeadRecon_(w, String(p.location || ''))) no();
+  } else if (action === 'setEventPre') {
+    if (w.inventory || !mayLeadRecon_(w, String(p.eventId || ''))) no();
   } else if (action === 'handoverCash') {
     if (p.self && !(w.role === 'coordinator' || w.eventLead)) no();
   } else if (action === 'mismatchAnswer') {
@@ -1877,7 +1883,7 @@ function comboCheck_(w, action, p) {
   } else if ((action === 'undoActivity' || action === 'undoActivityPart') && w.role !== 'admin') {
     hit = dbHas_('_activity') ? objectsOf_('_activity').filter(function (r) { return String(r.id) === String(p.id || ''); })[0] : null;
     regs = String((hit && hit.regions) || '').split(',').filter(Boolean);
-    if (hit && (!regs.length || regs.some(function (r) { return !whoHasRegion_(w, r); }))) no();
+    if (hit && !farMine_(hit, w) && (!regs.length || regs.some(function (r) { return !whoHasRegion_(w, r); }))) no();
   }
   // A sale of several lines: one of this role's own places (the pre-order sheet's are anyone's to hand over, b462).
   if (p.bundle && w.role !== 'admin' && !(PO_SHEET_ACTS_[action] && poSheetSaleFor_(p, w))) {
@@ -1910,12 +1916,24 @@ function comboStateJson_(who) {
     ['eventPrices', 'closeDrafts'].forEach(function (k) { if (st[k]) out[k] = Object.assign({}, st[k], out[k]); });
     if (st.soldCounts) out.soldCounts = Object.assign({}, st.soldCounts, out.soldCounts);
   });
+  var farMv = null;
+  if (parts.some(farSends_)) {   // b683: each movement as the role that may see most of it has it
+    var mvBy = {};
+    each.forEach(function (st) { (st.stockMoves || []).forEach(function (r) { var k = String(r.id), s = JSON.stringify(r); if (!mvBy[k] || s.length > mvBy[k].length) mvBy[k] = s; }); });
+    farMv = (src.stockMoves || []).filter(function (r) { return mvBy[String(r.id)]; }).map(function (r) { return JSON.parse(mvBy[String(r.id)]); });
+  }
   Object.keys(src).forEach(function (k) {
     if (!Array.isArray(src[k]) || each.every(function (st) { return Array.isArray(st[k]) && st[k].length === src[k].length; })) return;
     var have = {};
     each.forEach(function (st) { (Array.isArray(st[k]) ? st[k] : []).forEach(function (r) { have[JSON.stringify(r)] = 1; }); });
     out[k] = src[k].filter(function (r) { return have[JSON.stringify(r)]; });
   });
+  if (farMv) {
+    out.stockMoves = farMv;
+    var led = {}; each.forEach(function (st) { (st.regions || []).forEach(function (r) { led[String(r.regionId)] = r; }); });
+    var own = { regions: Object.keys(led).map(function (k) { return led[k]; }), holders: src.holders, partners: src.partners, prices: src.prices, keys: src.keys, allEvents: src.allEvents };
+    farOwn_(own); out.holders = own.holders; out.partners = own.partners; out.prices = own.prices; out.keys = own.keys;
+  }
   out.poSheet = poSheetForRoles_(src.poSheet, parts);   // b574: what any of the roles may see
   out.elEvents = who.elEvents || [];
   out.combo = parts.map(function (w) {
@@ -3354,7 +3372,7 @@ function editEntry_(p, who, actions, what) {
   return e;
 }
 function editMayTouch_(e, who) {
-  if (!who || who.role === 'admin') return;
+  if (!who || who.role === 'admin' || farMine_(e, who)) return;
   var regs = String(e.regions || '').split(',').filter(Boolean);
   if (!regs.length || regs.some(function (r) { return !whoHasRegion_(who, r); })) throw new Error('This link can only edit stock changes in its own region.');
 }
@@ -4684,7 +4702,7 @@ var SELLER_ACTIONS = {
   // b499: approve or re-open an automatic closing (the leads of that place; checked inside).
   autoCloseAnswer:1,
   // b457: a flagged handover marked sorted, and who reconciles a place (checked inside).
-  handoverSort:1, reconOwner:1,
+  handoverSort:1, reconOwner:1, setEventPre:1,
   sell:1, sellBundle:1, donate:1,
   exhibitAdd:1, exhibitReturn:1,   // b587: exhibition copies, at their own places (checked inside)
   setPayAcct:1, payTxAsk:1, payTxSent:1, payTxRecv:1,   // b588: in-house payment accounts (checked inside)
@@ -4903,6 +4921,60 @@ var INVENTORY_ACTIONS = { getState:1, ping:1, transferBulk:1, transferMulti:1, r
 var LOGISTICS_ACTIONS = { sendShipment: 1, regionAddBooks: 1, addBook: 1, adjustStockBulk: 1, setStockBulk: 1,
   deleteHolder: 1, undoActivity: 1, undoActivityPart: 1 };
 
+/* ---- A Regional Lead sends books anywhere (b683, practice) ----
+   Gita, 29 Dec 2026, 10:35 AM IST: "as regional lead, he needs to be able to move books to other regions and other seasons. He
+   shouldn't be able to see the information there, just have the option to transfer books from his palce there." and
+   "For everyone." (every Regional Lead). Books leave their own region's shelves only, for an open region or event of any
+   season. What is kept there never reaches them: not its stock, nor its counts in a movement or in a refusal. */
+var FAR_SEND_ON_ = false;
+function setFarSend_(v) { FAR_SEND_ON_ = !!v; }
+function farSends_(who) {
+  return FAR_SEND_ON_ && !!_meEmail && !!who && who.role === 'coordinator' && !who.inventory && !who.seasonLead && !who.invLead;
+}
+function farDestOk_(regionId, loc) {
+  var r = regionById_(String(regionId || ''));
+  if (!r || String(r.regionId) === HQ_REGION || String(r.seasonId || '') === HQ_ID) throw new Error('Pick a region or event to send the books to.');
+  if (loc && locsInRegion_(r.regionId).indexOf(String(loc)) < 0) throw new Error('One of those places is no longer listed. Nothing was moved.');
+  var s = seasonById_(String(r.seasonId || '')), ev = loc ? objectsOf_('_events').filter(function (e) { return String(e.eventId) === String(loc); })[0] : null;
+  if (r.closedAt || (s && s.closedAt) || (ev && ev.closedAt)) throw new Error((ev && ev.closedAt ? ev.name : r.closedAt ? r.name : s.name) + ' is closed, so books cannot be sent there.');
+}
+/* An entry of their own that sent books out of their region: theirs to edit or take back, though it names another region. */
+function farMine_(e, who) {
+  if (!farSends_(who) || !e || !undoMine_(e) || ['transferMulti', 'sendShipment'].indexOf(String(e.action)) < 0) return false;
+  var u = null; try { u = JSON.parse(String(e.undo || '')); } catch (x) { u = null; }
+  if (u && u.type === 'ship') { var s = shipmentById_(String(u.shipId || '')); return !!s && whoHasRegion_(who, s.fromRegion); }
+  var rows = entryMoves_(e);
+  return rows.length > 0 && rows.every(function (m) { return whoCovers_(who, String(m.fromLoc)); });
+}
+function farQuiet_(who, fn) {
+  try { return fn(); } catch (e) {
+    if ((who.combo || [who]).some(farSends_) && /^Only -?\d+ × /.test(String(e && e.message))) throw new Error('Some of these books have already moved on from there, so this cannot be done. Nothing was changed.');
+    throw e;
+  }
+}
+function farMoves_(moves, mine) {
+  return moves.map(function (m) {
+    var f = mine[m.fromLoc] || !m.fromLoc, t = mine[m.toLoc] || !m.toLoc;
+    if (f && t) return m;
+    m = Object.assign({}, m);
+    if (!f) { m.fromBefore = ''; m.fromAfter = ''; }
+    if (!t) { m.toBefore = ''; m.toAfter = ''; }
+    return m;
+  });
+}
+
+/* b683: what the state carries for the whole season: sub-warehouse keepers' phones and notes, consignment groups' money and
+   prices. Only their own regions' stay (st.regions); names of other places come from allRegions, allEvents and allHolders. */
+function farOwn_(st) {
+  var ok = {}; (st.regions || []).forEach(function (r) { ok[String(r.regionId)] = 1; });
+  ['holders', 'partners'].forEach(function (k) { if (Array.isArray(st[k])) st[k] = st[k].filter(function (x) { return ok[String(x.regionId)]; }); });
+  if (st.prices) Object.keys(st.prices).forEach(function (k) { if (/^rg_/.test(k) && !ok[k]) delete st.prices[k]; });
+  if (st.keys) {   // old share links open a place: never another region's
+    var ev = {}; (st.allEvents || []).forEach(function (e) { if (ok[String(e.regionId)]) ev[String(e.eventId)] = 1; });
+    [['regions', ok], ['sellers', ok], ['events', ev]].forEach(function (x) { var o = st.keys[x[0]]; if (o) Object.keys(o).forEach(function (k) { if (!x[1][k]) delete o[k]; }); });
+  }
+}
+
 /** Throws unless this role may run this action against this location. */
 function assertAllowed_(who, action, params) {
   /* b455: the person a batch was given to receive marks it received, wherever their own roles are.
@@ -5012,7 +5084,10 @@ function assertAllowed_(who, action, params) {
   /* A regional link may bring books in from outside, into its own region only.
      Sending its stock to another region is the owner's call. */
   /* b470: a Regional Inventory Lead also ships between the regions of its own season. */
-  if (action === 'sendShipment' &&
+  var farGo = action === 'sendShipment' && farSends_(who) && whoHasRegion_(who, params.fromRegion);   // b683
+  if (farGo && !whoHasRegion_(who, params.toRegion)) farDestOk_(params.toRegion, params.toLoc);
+  else if (farGo && params.toLoc && !allowed[String(params.toLoc)]) throw new Error('This link does not cover ' + locLabel_(String(params.toLoc)) + '.');
+  if (action === 'sendShipment' && !farGo &&
       ((String(params.fromRegion) !== OUTSIDE_ORIGIN && !(who.invLead && whoHasRegion_(who, params.fromRegion)) &&
         !(params.fromAdd && params.local && String(params.fromRegion) === String(params.toRegion))) || !whoHasRegion_(who, params.toRegion) ||
        (params.toLoc && !allowed[String(params.toLoc)]))) {
@@ -5029,7 +5104,8 @@ function assertAllowed_(who, action, params) {
   /* Every leg of a transfer must start and end inside the link's region. */
   if (action === 'transferMulti') {
     (params.moves || []).forEach(function (m) {
-      [m.from, m.to].forEach(function (l) {
+      [m.from, m.to].forEach(function (l, i) {
+        if (i === 1 && l && !allowed[String(l)] && farSends_(who)) { farDestOk_(regionOfAnyLoc_(l), l); return; }   // b683
         if (l && !allowed[String(l)]) throw new Error('This link does not cover ' + locLabel_(String(l)) + '.');
       });
     });
@@ -5447,7 +5523,7 @@ function doSetKey(p) {
    rather than a rewrite. */
 var REGION_HEADERS = ['regionId','name','whLoc','sort','createdAt','currencies','books',
                       'key','closedAt','seasonId','payTypes','bankName','bookOrder',
-                      'sellerKey','sellerScope','hidden'];
+                      'sellerKey','sellerScope','hidden','xferPre'];
 
 /* Append a region by column name, adding any column the sheet is missing.
 
@@ -5573,15 +5649,56 @@ function regionsOrdered_(seasonId) {
              currencies: parseCurList_(r.currencies),
              books: parseBookList_(r.books), closedAt: r.closedAt || '',
              payTypes: String(r.payTypes || ''),
-             bookOrder: String(r.bookOrder || ''), hidden: String(r.hidden || ''), _i: i };
+             bookOrder: String(r.bookOrder || ''), hidden: String(r.hidden || ''), xferPre: xferPreOf_(r.xferPre), _i: i };
   }).sort(function (a, b) { return (a.sort - b.sort) || (a._i - b._i); });
   // Closed regions below the open ones, A to Z (b228).
   return closedLast_(list)
     // Keep payTypes here too, or the region's own list never reaches the app.
-    .map(function (r) { return { regionId: r.regionId, name: r.name, whLoc: r.whLoc,
+    .map(function (r) { var o = { regionId: r.regionId, name: r.name, whLoc: r.whLoc,
                                  sort: r.sort, currencies: r.currencies, books: r.books,
                                  closedAt: r.closedAt, payTypes: r.payTypes || '',
-                                 bookOrder: r.bookOrder || '', hidden: String(r.hidden || '') }; });
+                                 bookOrder: r.bookOrder || '', hidden: String(r.hidden || '') };
+      if (r.xferPre) o.xferPre = r.xferPre;
+      return o; });
+}
+/* ---- Pre-Settings (b682, practice first; Gita, 29 Dec 2026: "One warehouse, one courier, one receiver - for the whole
+   region ... The admin can pre-set these for a region." and "this is only for transfers between the regional warehouse and
+   events."): kept on the region's own row (one write a save), so undo and the Activity Log come with it. A batch keeps its
+   own copy of the names, so changing these never changes a batch already sent. */
+var XFERPRE_ON_ = false;
+function setXferPre_(v) { XFERPRE_ON_ = !!v; }
+var XFERPRE_TEXT_ = { wh: 80, carrier: 80, phone: 60, trackingUrl: 500, receiver: 80, receiverPhone: 60 };
+function xferPreOf_(raw) {
+  if (!XFERPRE_ON_ || !raw) return null;
+  var o; try { o = JSON.parse(String(raw)); } catch (e) { return null; }
+  return o && typeof o === 'object' ? o : null;
+}
+/* An event that answered No to "Do you want to use the pre-formatted settings for this region?". Asked nothing (made
+   before the question), it uses them. */
+function eventPreOwn_(e) { return XFERPRE_ON_ && !!e && String(e.pre || '') === 'no'; }
+function doSetEventPre(p, who) {
+  if (!XFERPRE_ON_) throw new Error('Pre-Settings are in the practice app only for now.');
+  var id = String(p.eventId || '');
+  if (!eventById_(id)) throw new Error('That event is no longer listed.');
+  if ((who && who.inventory) || !mayLeadRecon_(who, id)) throw new Error('Only a lead here can choose that.');
+  dbAddCols_('_events', ['pre']);
+  dbUpdate_('_events', { eventId: id }, { pre: p.use === 'no' ? 'no' : 'yes' });
+  markDirty_(id);
+}
+function doSetTransferPre(p) {
+  if (!XFERPRE_ON_) throw new Error('Pre-Settings are in the practice app only for now.');
+  var id = String(p.regionId || ''), r = regionById_(id), x = p.pre || {}, o = {};
+  if (!r || id === HQ_REGION) throw new Error('Choose a region.');
+  Object.keys(XFERPRE_TEXT_).forEach(function (k) { var v = String(x[k] || '').replace(/\s+/g, ' ').trim().slice(0, XFERPRE_TEXT_[k]); if (v) o[k] = v; });
+  if (o.trackingUrl && !/^https?:\/\//i.test(o.trackingUrl)) throw new Error('The tracking website starts with https://');
+  if (o.wh && o.wh !== r.whLoc && !objectsOf_('_holders').some(function (h) { return String(h.holderId) === o.wh && String(h.regionId) === id && !truthyCell_(h.archived); }))
+    throw new Error('Choose this region’s warehouse or one of its sub-warehouses.');
+  if (x.how === 'now' || x.how === 'travel') o.how = x.how;
+  if (x.mode === 'shipping') { o.mode = 'shipping'; delete o.carrier; delete o.phone; } else delete o.trackingUrl;
+  var v = Object.keys(o).length ? JSON.stringify(o) : '';
+  dbAddCols_('_regions', REGION_HEADERS);
+  dbUpdate_('_regions', { regionId: id }, { xferPre: v });
+  markDirtyAll_();
 }
 /* A region's currencies are stored as a simple comma list ("PLN,EUR,USD").
    USD is always present — it's the common translation currency every region
@@ -6788,7 +6905,7 @@ function eventsOrdered_() {
     return { eventId: String(e.eventId), name: String(e.name), createdAt: e.createdAt,
              payTypes: parsePayList_(e.payTypes),
              hidden: String(e.hidden || ''),          // titles not offered here
-             regionId: String(e.regionId || ''), closedAt: e.closedAt || '',
+             regionId: String(e.regionId || ''), closedAt: e.closedAt || '', pre: XFERPRE_ON_ ? String(e.pre || '') : '',
              sort: (e.sort === '' || e.sort === null || e.sort === undefined) ? '' : Number(e.sort),
              rates: eventFrozenRates_(e),               // b470: the rates its dollars count at, once frozen
              _t: isNaN(t) ? 0 : t, _i: i };
@@ -6808,6 +6925,7 @@ function eventsOrdered_() {
     var o = { eventId: e.eventId, name: e.name, createdAt: e.createdAt,
               payTypes: e.payTypes || [], hidden: e.hidden || '',
               regionId: e.regionId, closedAt: e.closedAt, sort: e.sort, rates: e.rates || null };
+    if (e.pre) o.pre = e.pre;   // b682
     var n = lastYearOf_(ly, L, lyRegs, e); if (n !== undefined) o.lastYear = n;   // b604
     return o;
   }));
@@ -7002,6 +7120,7 @@ function readState() {
                  // closing one appeared to do nothing at all.
                  closedAt: r.closedAt || '',
                  payTypes: parsePayList_(r.payTypes),
+                 xferPre: r.xferPre || undefined,   // b682
                  bookOrder: parsePayList_(r.bookOrder),
                  hidden: String(r.hidden || ''),      // titles this region does not offer
                  counts: im[r.regionId] || { events: 0, sales: 0, books: 0 } };
@@ -8324,6 +8443,7 @@ function doCashPass(p) {
   var items = (p.items || []).map(function (it) {
     return { id: String((it || {}).id || ''), from: String((it || {}).fromAcct || ''), to: String((it || {}).toAcct || ''), cur: String((it || {}).cur || ''), amt: round2_((it || {}).amt) };
   }).filter(function (it) { return it.amt !== 0; });
+  if (RAS_NOW_ON_) items.forEach(function (it) { if (isRegionBank_(it.to) && isRasika_((cashPersonOf_(cashPersonLoc_(it.to)) || {}).name)) it.to = 'BANK'; });   // b684: Rasika holds that region's cash
   if (!items.length) throw new Error('Enter an amount greater than zero.');
   if (items.length > 400) throw new Error('That is too many parts for one transfer.');
   var dup = {}; cashRows_().forEach(function (c) { dup[String(c.id)] = 1; });
@@ -10454,7 +10574,9 @@ function doCreateEvent(p) {
     for (var j = 0; j < events.length; j++) if (String(events[j].eventId) === wanted) return wanted;
   }
   var eventId = wanted || ('ev_' + Utilities.getUuid().slice(0, 6));
-  dbInsert_('_events', { eventId: eventId, name: name, createdAt: new Date(), regionId: regionId });
+  var row = { eventId: eventId, name: name, createdAt: new Date(), regionId: regionId };
+  if (XFERPRE_ON_ && (p.pre === 'yes' || p.pre === 'no')) { dbAddCols_('_events', ['pre']); row.pre = p.pre; }   // b682
+  dbInsert_('_events', row);
   markDirty_(eventId);
   return eventId;
 }
@@ -10911,6 +11033,19 @@ function whoCovers_(who, loc) {
   if (who.role === 'seller') return (who.eventIds || [who.eventId]).indexOf(String(loc)) >= 0;
   return whoLocs_(who).indexOf(String(loc)) >= 0;
 }
+/* b684 (Gita, 29 Dec 2026, 10:50 AM IST: "Also if rasika siromani is ever chosen a sthe person who recieves the cash, then
+   everything in the cash tracker, etc, immediately updates."): cash given to Rasika by name is with her (BANK) at once: the
+   handover is received as it is made, and the cash moves in the same step, so one Undo takes both back. Practice first. */
+var RAS_NOW_ON_ = false;
+function setRasNow_(v) { RAS_NOW_ON_ = !!v; }
+function isRasika_(name) { return RAS_NOW_ON_ && /^rasika(\s+(siromani|shiromani|mataji|devi|dasi|dd)\b.*)?$/i.test(String(name || '').trim()); }
+function rasikaTakes_(h) {
+  Object.keys(h.amounts).forEach(function (c) {
+    var n = round2_(Math.min(Number(h.amounts[c]) || 0, cashBalance_(h.location, c)));   // never more than the records have there
+    if (n > 0) cashAppend_({ id: 'HR' + h.id + c, kind: 'MOVE', fromAcct: h.location, toAcct: 'BANK', cur: c, amt: n, note: 'Given to Rasika by ' + (h.fromName || 'a seller'), ofId: h.toId });
+  });
+  markDirtyAll_();
+}
 function doHandoverCash(p, who) {
   var id = String(p.id || '').replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 40);
   if (!id) throw new Error('That handover has no name; try again.');
@@ -10937,11 +11072,13 @@ function doHandoverCash(p, who) {
      cash there, else of reconciling it, so it never waits on "the Event Lead". */
   var toId = self ? _meEmail : String(p.toId || '').toLowerCase().slice(0, 120), toName = self ? _cashBy : String(p.toName || '').slice(0, 40);
   if (!toId) { var hw = handWho_(loc); if (hw) { toId = hw.email.slice(0, 120); toName = String(hw.name || '').slice(0, 40); } }
+  var ras = isRasika_(toName);   // b684
   // Allowed after the event closes, like settling a debt: the cash still has to change hands.
   dbInsert_('_handovers', { id: id, ts: new Date(), location: loc, fromId: _meEmail, fromName: _cashBy,
     toId: toId, toName: toName,
-    amounts: JSON.stringify(amounts), status: self ? 'received' : 'waiting', answeredAt: self ? new Date() : '', answeredBy: self ? _cashBy : '',
+    amounts: JSON.stringify(amounts), status: self || ras ? 'received' : 'waiting', answeredAt: self || ras ? new Date() : '', answeredBy: self ? _cashBy : ras ? toName : '',
     expected: expected ? JSON.stringify(expected) : '', flag: flag, sortedBy: '', sortedAt: '' });
+  if (ras) rasikaTakes_({ id: id, location: loc, amounts: amounts, fromName: _cashBy, toId: toId });
   markDirty_(loc);
   return id;
 }
@@ -10964,6 +11101,7 @@ function doHandoverAnswer(p, who) {
   if (_meEmail && h.fromId === _meEmail && who.role !== 'admin') throw new Error('You cannot confirm your own handover.');
   var status = p.accept === false || String(p.accept) === 'false' ? 'declined' : 'received';
   dbUpdate_('_handovers', { id: id }, { status: status, answeredAt: new Date(), answeredBy: _cashBy });
+  if (status === 'received' && isRasika_(h.toName)) rasikaTakes_(h);   // b684: one made before this, once confirmed
   markDirty_(h.location);
   return status;
 }
@@ -10989,7 +11127,7 @@ function reconOwnerOf_(loc, part) {
      nobody of its own takes its region's. */
   var ev = objectsOf_('_events').filter(function (e) { return e && String(e.eventId) === String(loc); })[0];
   var reg = ev && regionById_(String(ev.regionId || ''));
-  if (reg && reg.whLoc && reg.whLoc !== String(loc)) { o = own(reg.whLoc); if (o) return Object.assign({ fromRegion: true }, o); }
+  if (reg && !eventPreOwn_(ev) && reg.whLoc && reg.whLoc !== String(loc)) { o = own(reg.whLoc); if (o) return Object.assign({ fromRegion: true }, o); }
   return null;
 }
 function mayLeadRecon_(who, loc) {
@@ -13957,6 +14095,8 @@ function describe_(action, p, result, moves, who) {
       if (result && result.eventId) locs[String(result.eventId)] = 1; break;
     case 'createRegion': d = { text: 'Created region “' + p.name + '”' }; regions[String(result || p.regionId)] = 1; break;
     case 'moveRegionSeason': d = { text: 'Moved ' + reg(p.regionId) + ' from ' + ((seasonById_((result || {}).from) || {}).name || 'its season') + ' to ' + ((seasonById_(p.toSeason) || {}).name || 'another season') }; break;
+    case 'setTransferPre': d = { text: 'Changed the Pre-Settings of ' + reg(p.regionId) }; break;
+    case 'setEventPre': d = { text: (p.use === 'no' ? 'Stopped using' : 'Started using') + ' the region’s Pre-Settings at ' + locLabel_(p.eventId) }; break;
     case 'editRegion':   d = { text: 'Changed the settings of ' + (p.name || reg(p.regionId)) + ' (name, currencies, titles or prices)' }; break;
     case 'deleteRegion': d = { text: 'Deleted a region' + (mv ? ': ' + mv : '') }; break;
     case 'regionAddBooks':
@@ -14452,7 +14592,7 @@ function doUndoLast(p, who) {
     if (!best || jrnTs_(r.ts) >= jrnTs_(best.ts)) best = r;
   });
   if (!best) return { text: '' };
-  jrnApply_(jrnOf_(best), 'undo');
+  farQuiet_(who, function () { jrnApply_(jrnOf_(best), 'undo'); });
   _priceMemo = null; bookMemoClear_();   // b386: prices and book order read fresh after ↶/↷
   dbUpdate_('_activity', lastOnly_('_activity', { id: best.id }), { undoneAt: new Date(), undoneBy: me, redo: '1' });
   jrnLogLine_(best, 'Undid: ');
@@ -14471,7 +14611,7 @@ function doRedoLast(p, who) {
     if (d > 0 || (d === 0 && jrnTs_(r.ts) < jrnTs_(best.ts))) best = r;
   });
   if (!best) return { text: '' };
-  jrnApply_(jrnOf_(best), 'redo');
+  farQuiet_(who, function () { jrnApply_(jrnOf_(best), 'redo'); });
   _priceMemo = null; bookMemoClear_();   // b386: prices and book order read fresh after ↶/↷
   dbUpdate_('_activity', lastOnly_('_activity', { id: best.id }), { undoneAt: '', undoneBy: '', redo: '' });
   jrnLogLine_(best, 'Redid: ');
@@ -14959,7 +15099,8 @@ function doUndoActivityPart(p, who) {
   if (parts.every(function (x) { return x.ids; })) dbUpdate_('_activity', mine, { parts: JSON.stringify(parts) });
   var gone = String(e.undoneParts || '').split(',').filter(Boolean);
   if (gone.indexOf(part) >= 0) return 'already';
-  if (who.role !== 'admin') {
+  var far = farMine_(e, who);   // b683: their own transfer out; what was done with the books there since is not theirs to take back
+  if (who.role !== 'admin' && !far) {
     var regs = String(e.regions || '').split(',').filter(Boolean);
     if (!regs.length || regs.some(function (r) { return !whoHasRegion_(who, r); })) {
       throw new Error('This link can only undo stock changes in its own region.');
@@ -14967,7 +15108,7 @@ function doUndoActivityPart(p, who) {
   }
   var gonePrev = gone.slice();
   _cascadeLog = []; _shipCostsGone = 0;
-  undoMoves_((line.ids || [part]).filter(function (i) { return gonePrev.indexOf(i) < 0; }), !!p.cascade);
+  farQuiet_(who, function () { undoMoves_((line.ids || [part]).filter(function (i) { return gonePrev.indexOf(i) < 0; }), !!p.cascade && !far); });
   gone.push(part);
   (line.ids || []).forEach(function (i) { if (gone.indexOf(i) < 0) gone.push(i); });
   var set = { undoneParts: gone.join(',') };
@@ -14999,7 +15140,8 @@ function doUndoActivity(p, who) {
   var u = null; try { u = JSON.parse(String(e.undo || '')); } catch (x) { u = null; }
   if (!u && addedBookId_(e)) u = { type: 'book', bookId: addedBookId_(e) };
   if (!u) throw new Error('This one cannot be undone here.');
-  if (who.role !== 'admin') {
+  var far = farMine_(e, who);   // b683
+  if (who.role !== 'admin' && !far) {
     var regs = String(e.regions || '').split(',').filter(Boolean);
     if (!regs.length || regs.some(function (r) { return !whoHasRegion_(who, r); }) ||
         (['moves', 'ship', 'receive', 'holder', 'event', 'regionBooks', 'fulfill'].indexOf(u.type) < 0 &&
@@ -15010,7 +15152,7 @@ function doUndoActivity(p, who) {
 
   var goneParts = String(e.undoneParts || '').split(',').filter(Boolean);
   _cascadeLog = []; _shipCostsGone = 0;
-  if (u.type === 'moves') undoMoves_((u.ids || []).filter(function (x) { return goneParts.indexOf(String(x)) < 0; }), !!p.cascade);
+  if (u.type === 'moves') farQuiet_(who, function () { undoMoves_((u.ids || []).filter(function (x) { return goneParts.indexOf(String(x)) < 0; }), !!p.cascade && !far); });
   else if (u.type === 'ship') {
     var s = shipmentById_(u.shipId);
     if (!s) throw new Error('That shipment is already gone.');

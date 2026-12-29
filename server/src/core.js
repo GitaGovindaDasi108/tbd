@@ -40,7 +40,10 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   app.setPoPay_(true);   // b647: money for a spreadsheet pre-order counts where it was taken; live since b653 (Gita, 28 Dec 2026, 1:44 PM IST)
   app.setRcFlag_(true);   // b629: a Reconcile flag goes onto the To Do of the person in charge; live since b632 (Gita, 27 Dec)
   const CASH_PEOPLE_ON = true; app.setCashPeople_(CASH_PEOPLE_ON);   // b619: the Cash Tracker by person; live since b626 (Gita, 27 Dec)
+  app.setFarSend_(!!practice);   // b683: a Regional Lead sends books to any region or season, practice first
+  app.setRasNow_(!!practice);   // b684: cash given to Rasika by name is with her at once
   app.setGpayClose_(true);   // b623: an event closes only once its out-of-house GPays are transferred; live since b626 (Gita, 27 Dec)
+  if (practice) app.setXferPre_(true);   // b682: a region's Transfer Settings, practice first
   if (practice) app.setLyGrossOn_(true);   // b674: last year's gross sales, for the WhatsApp report; practice first
   if (practice) app.setCascadeOn_(true);   // b429: undoing a transfer takes back what followed it
 
