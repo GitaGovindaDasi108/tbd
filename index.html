@@ -40444,7 +40444,7 @@ function transferStockModal(opts){
       h += `<div class="field"><label>What kind of transfer is this?</label><div class="xf-ticks">
           <label class="nt-tick ch-tick"><input type="checkbox" data-xft="now"${travel==='now'?' checked':''}> ${THERE_NOW()}</label>
           <label class="nt-tick ch-tick"><input type="checkbox" data-xft="travel"${travel==='travel'?' checked':''}> Books Need to Travel</label></div>
-          ${BN14_ON && travel==='travel' ? `<div class="hint nt-hint">Click “${RC ? 'Next' : 'Save and Continue'}” to add shipping and receiving information.</div>` : ''}</div>`;
+          ${BN14_ON && travel==='travel' && !(xpFull(xpNow()) && !xpOff) ? `<div class="hint nt-hint">Click “${RC ? 'Next' : 'Save and Continue'}” to add shipping and receiving information.</div>` : ''}</div>`;
     }else if(asksTravel(k)){
       h += `<div class="field"><label>What kind of transfer is this?</label>
           <select id="xfTravel">

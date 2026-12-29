@@ -6,5 +6,6 @@ Gita, 29 Dec 2026, 1:36 PM IST: "The reconcile button should use the presents fo
 - [ ] After the count it goes past the couriers page: the courier and receiver are filled in, shown on Confirm, with ✎ Edit.
 - [ ] Count again's Return to Warehouse also goes to the Pre-Settings' warehouse.
 - Transfer to Next Event is still one press away and asks its own courier (her rule: never event to event). An event with its own settings, or a region with nothing set, asks as before.
+- [ ] Transfer and Reconcile no longer say "add shipping and receiving information" when the Pre-Settings already have both.
 
 Test: test/browser-preset682.js. Not tried on a real phone.
