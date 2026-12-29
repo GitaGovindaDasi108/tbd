@@ -2989,6 +2989,11 @@ input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-
 .bulk-head.three,.bulk-row.three{grid-template-columns:1fr 148px 58px}
 .bx-stdt{margin-bottom:6px}
 .xf-tbl .xf-in{max-width:none;padding:8px 4px}
+/* b685 (Gita, 29 Dec 2026: "Can you make the entry fields smaller? largest amount of numbers in that would be 4"):
+   Transfer's box holds four digits, and a long title wraps in its own column, so every row lines up on a small phone. */
+.xf-trn .bulk-head,.xf-trn .bulk-row{grid-template-columns:minmax(0,1fr) 58px 64px 58px}
+.xf-trn .bulk-row .bn{overflow-wrap:break-word}
+@media (max-width:600px){ .xf-trn .bulk-head,.xf-trn .bulk-row{grid-template-columns:minmax(0,1fr) 46px 60px 54px} }
 .xf-tbl .bulk-sec.xf-shelf{color:var(--plum);font-size:10.5px}
 .bx-pern{font-family:'Inter',system-ui,sans-serif;font-size:11px;color:var(--muted);font-weight:600;margin-top:2px}
 .bx-stdh{margin-top:10px}
@@ -3892,7 +3897,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b684</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b685</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -33217,7 +33222,7 @@ function addStockMultiModal(o){
         return `<div class="bulk-row ${catOfBook(b)}"><div class="bn">${bookTitleHTML(b)}</div><div class="num">${have}</div>
           <div><input class="xf-in md-tq" type="number" min="0" step="1" inputmode="numeric" placeholder="0" data-d="${i}" data-b="${esc(b.id)}" data-src="${esc(src)}" value="${esc(q===undefined ? '' : String(q))}" max="${left}" data-maxmsg="Only ${left} left there" aria-label="Copies of ${esc(b.name)}"></div>
           <div class="num next" data-mdnext="${esc(src)}|${esc(b.id)}" data-have="${have}">${have - Math.max(0, Math.round(Number(q)||0))}</div></div>`; }), many, mine.some(b=>{ const l = lineAt(d, b.id, src); return l && Number(l.q) > 0; })); }).join('');
-    return `<div class="sp-table xf-tbl"><div class="bulk-head"><span>Title and language</span><span>Current</span><span>Transfer</span><span>Updated</span></div>
+    return `<div class="sp-table xf-tbl xf-trn"><div class="bulk-head"><span>Title and language</span><span>Current</span><span>Transfer</span><span>Updated</span></div>
       <div class="bulk">${secs || '<div class="cash-empty">Nothing is left on the shelves for this destination.</div>'}</div></div>
       <div class="md-tot" data-tot="${i}">${sumLine(sums(goods(d)))}</div>`;
   }
@@ -40831,7 +40836,7 @@ function transferStockModal(opts){
         const grouped1 = CATS.map(k=>{ const mine = list.filter(b=>catOfBook(b)===k); if(!mine.length) return '';
           return `<div class="bulk-sec">${CAT_LABEL[k]}</div>` + LR(mine, b=>{ const have = fromCtx.qty(s0.loc, b.id);
             return line(b, s0, have, `<div class="num next${RC ? ' cl-diff' : ''}" data-left="${esc(b.id)}" data-total="${have}">${RC ? '' : have}</div>`); }); }).join('');
-        return `<div class="sp-table xf-tbl">${head}<div class="bulk">${grouped1}</div></div>` + foot;
+        return `<div class="sp-table xf-tbl xf-trn">${head}<div class="bulk">${grouped1}</div></div>` + foot;
       }
       const shelf = s => s.label==='WH' ? esc(placeLabel(fromPick.value)) : esc(swShown(s.label, s.name));
       const many = srcs.filter(s=>s.label && s.label!=='WH').length > 1;
@@ -40840,7 +40845,7 @@ function transferStockModal(opts){
         return shelfSec('xf:' + s.loc, s.label, shelf(s), LR(mine, b=>{ const have = fromCtx.qty(s.loc, b.id);
           return line(b, s, have, `<div class="num next" data-sleft="${esc(s.loc)}" data-sb="${esc(b.id)}" data-have="${have}">${have}</div>`); }), many, typedHere); }).join('');
       const totals = list.map(b=>`<span hidden data-left="${esc(b.id)}" data-total="${srcs.reduce((t,s)=>t+fromCtx.qty(s.loc,b.id),0)}"></span>`).join('');
-      return `<div class="sp-table xf-tbl">${head}<div class="bulk">${secs}</div>${totals}</div>` + foot;
+      return `<div class="sp-table xf-tbl xf-trn">${head}<div class="bulk">${secs}</div>${totals}</div>` + foot;
     }
     /* On a phone, several shelves side by side do not fit: each title becomes a
        small card instead, one tinted line per shelf, so nothing runs off the edge. */
