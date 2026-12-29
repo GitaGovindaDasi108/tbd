@@ -91,7 +91,7 @@ html.sea-wait:not(.shape) main > *{visibility:hidden!important}
 /* b711 (Gita, 29 Dec 2026, on what shows while the latest figures come: the page at once, figures a moment later, "have the boxes hold
    the form of what they will likely look like, but just blank until data"): the page as last visit left it is drawn, and of it only
    the frame shows: the top bar, the boxes and their headings, the cards' outlines. No name, no figure and no colour that says something. */
-html.sea-wait.shape main > *{visibility:hidden}
+html.sea-wait.shape main > *, html.skel-cap.shape main > *{visibility:hidden} html.skel-cap *, html.skel-cap *::before{transition:none!important}
 html.shape.app-boot header.masthead, html.shape.app-boot #sideNav, html.shape.app-boot #snFab, html.shape main #gSearch, html.shape main .log-item{visibility:visible}
 html.shape main .log-item > *{visibility:hidden} html.shape main .log-item{background:var(--paper)!important;border-color:var(--line)!important;color:transparent!important;box-shadow:none!important}
 html.shape main .panel, html.shape main .portal.on, html.shape main .tcard, html.shape main .qcard, html.shape main .book{visibility:visible}
@@ -7386,7 +7386,10 @@ const CACHE_KEY = 'tbs_cache' + (SHARE_KEY ? '_' + SHARE_KEY : '');
    draws the page at once, but it can be from before a re-open. Whether a place is closed is shown only once the server
    has answered for that season in this visit. */
 const FRESH_SEASONS = new Set();
-const freshHere = () => !!(STATE && FRESH_SEASONS.has(STATE.activeSeason || ''));
+/* b713: while a saved copy is drawn out of sight (opening, a season opened before), it is drawn whole, closures too: when the server's
+   records turn out to be the same it is shown as it is. Shown without the server's answer, it is drawn again without them. */
+let FRESH_HID = '';
+const freshHere = () => !!(STATE && (FRESH_SEASONS.has(STATE.activeSeason || '') || (FRESH_HID && FRESH_HID===STATE.activeSeason)));
 /* b589 (Gita, 25 Dec: "screens outside of permissions that flash when pages first load ... When a page loads, it should
    load only to where it's supposed to load"): the copies kept on the device are shared by every tab, but View as and the
    role chosen belong to one tab. Each copy now says whose eyes it was drawn for, and a tab only ever draws a copy made for
@@ -10893,9 +10896,10 @@ function renderAll0(){
   try{ applyLabels(); }catch(e){}
   try{ balNow(); }catch(e){}
   if(DRAW_TOT){ DRAW_TOT = false; LH_WAIT = false; try{ layoutTotals(); }catch(e){} LH_WAIT = true; }
-  try{ applyFolds(); }catch(e){}
+  LH_LAST = true; try{ applyFolds(); }catch(e){} LH_LAST = false;
   LH_WAIT = false;
   try{ fitCards(); }catch(e){}
+  if(innerWidth > 900) try{ foldRows(); }catch(e){}   // b713
   try{ redNegatives(); }catch(e){}
   // Done last, once the page has its final width, so clipping is measured true.
   try{ addTooltipsToClipped(); }catch(e){}
@@ -11096,8 +11100,13 @@ function applyFolds(){
   const cols = $('#regionCols');
   if(cols && cols.classList) cols.classList.toggle('inv-folded', !!(inv && inv.classList.contains('folded')));
   foldBtns();
+  /* b713: on a computer, each box takes as many rows as it is tall, and its cards were given their width only afterwards (fitCards):
+     a box could grow over the one under it at every redraw. While the page is drawn, the boxes are laid out once the cards have
+     their width; first here too only when a box has no place yet. */
+  if(LH_LAST && innerWidth > 900 && [...document.querySelectorAll('.flow')].every(f=>!f.offsetParent || flowItems(f).every(k=>/(^| )f-(half|half2|full)( |$)/.test(k.className)))) return;
   foldRows();
 }
+let LH_LAST = false;
 /* The panels run two by two down the page, and close ranks when one folds
    (b217). Side by side, a pair is as tall as its taller panel, so a folded
    panel would sit over an empty box; instead it becomes a bar across the
@@ -14890,7 +14899,9 @@ function bcRefresh(force){
   BC.busy = true;
   post({action:'bookCostSales'}).then(d=>{ const news = bcTake(d.result); BC.at = Date.now();
     if(news) try{ localStorage.setItem(BC_KEY, JSON.stringify({who:cacheWho(), r:d.result})); }catch(e){}
-    if(news) try{ renderAll(); }catch(e){} }).catch(()=>{}).then(()=>{ BC.busy = false; if(!BC.done){ BC.done = true; try{ renderAll(); }catch(e){} } });
+    if(news) try{ renderAll(); }catch(e){}
+    else document.querySelectorAll('.bc-wait').forEach(x=>x.classList.remove('bc-wait'));   // b713: the same as kept: what was drawn with them shows
+  }).catch(()=>{}).then(()=>{ BC.busy = false; if(!BC.done){ BC.done = true; try{ renderAll(); }catch(e){} } });
 }
 /* Who sees Net Sales on the sales side (b328, Gita: "Net sales is only
    important for people at the universal level and the finance level. No one
@@ -36302,14 +36313,16 @@ const recNow = rev => rev === REV && REV >= 0 && LIVE.open && !LIVE.due && Date.
 const SEA = { n:0, done:null };
 /* b711: the page's shape, blank, while its latest figures are on their way (the CSS is at the top of the page). */
 const shapeOn = () => document.documentElement.classList.add('shape'), shapeOff = () => document.documentElement.classList.remove('shape');
-function seasonWait(shape){
-  if(SEA.done) SEA.done();
+function seasonWait(shape, id){
+  if(SEA.done) SEA.done(true);
+  FRESH_HID = shape && id || '';
   const html = document.documentElement; html.classList.add('sea-wait'); $('#bootOld').hidden = true; if(shape) shapeOn();
   const sign = setTimeout(()=>html.classList.add('sea-sign'), shape ? 4000 : 400);
   let old = 0, end = 0;
-  const done = SEA.done = () => { if(SEA.done !== done) return; SEA.done = null; clearTimeout(sign); clearTimeout(old); clearTimeout(end);
+  const done = SEA.done = next => { if(SEA.done !== done) return; SEA.done = null;
+    const hid = FRESH_HID; FRESH_HID = ''; if(hid && next!==true && STATE && STATE.activeSeason===hid && !freshHere()) try{ renderAll(); }catch(e){} clearTimeout(sign); clearTimeout(old); clearTimeout(end);
     $('#bootOld').hidden = true; html.classList.remove('sea-wait', 'sea-sign'); shapeOff(); };
-  old = setTimeout(()=>bootOldOffer(done), 10000); end = setTimeout(done, 25000);
+  old = setTimeout(()=>bootOldOffer(()=>done()), 10000); end = setTimeout(()=>done(), 25000);
   return done;
 }
 async function switchSeason(id, so){
@@ -36322,8 +36335,9 @@ async function switchSeason(id, so){
 
   const cached = seasonCacheLoad(id);
   // In Finance (quiet) the sales pages are not on screen.
-  if(SEA.done) SEA.done();
-  const shownNow = !cached || (so.quiet && FINP.on) || recNow(cached.rev) ? () => {} : seasonWait(!!cached);
+  if(SEA.done) SEA.done(true);
+  const wasFresh = FRESH_SEASONS.has(id);
+  const shownNow = !cached || (so.quiet && FINP.on) || recNow(cached.rev) ? () => {} : seasonWait(!!cached, id);
   if(cached){
     showSeason(cached.state, cached.rev, id);
     setStatus('load','Refreshing…');
@@ -36341,7 +36355,7 @@ async function switchSeason(id, so){
       seasonCacheSave(id, d.state, d.rev);
       FRESH_SEASONS.add(id);   // b505
       // b710: the season as it was kept is already drawn (out of sight, seasonWait): the same records are not drawn twice.
-      const drawn = cached && !OPS.length && bootSame(BASE, d.state);
+      const drawn = cached && (wasFresh || FRESH_HID===id) && !OPS.length && bootSame(BASE, d.state);
       BASE = d.state; REV = d.rev; STATE = derive(); if(!drawn) renderAll();
       if(WO_PEND && !cached) woJump();
       WO_PEND = false;
@@ -44203,7 +44217,8 @@ function skelSave(){
   const pk = posKey(), pos = (()=>{ try{ return sessionStorage.getItem(pk) || localStorage.getItem(pk); }catch(e){ return null; } })();
   if(!signedInHere() || !ME || !STATE || STATE.loading || FINP.on || SHARE_KEY || SOLO_MODE || VIEW_AS.get() || RECORDING.get() || !pos){ try{ localStorage.removeItem(SKEL_KEY); }catch(e){} return; }
   const st = $('#statusText'), dot = $('#dot'), was = [st.textContent, dot.className, body.classList.contains('busy')], H = Math.max(innerHeight, screen.height || 0), sy = scrollY, out = [];
-  html.classList.add('shape'); st.textContent = 'Checking for changes…'; dot.className = 'dot load'; body.classList.add('busy');
+  const open = body.classList.contains('sn-open') && !SN.pinned; if(open) body.classList.remove('sn-open');
+  html.classList.add('shape', 'skel-cap'); st.textContent = 'Checking for changes…'; dot.className = 'dot load'; body.classList.add('busy');
   try{
     const px = n => Math.round(n*100)/100, q = v => String(v).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
     const clear = c => c==='transparent' || /^rgba\(.*, 0\)$/.test(c);
@@ -44219,21 +44234,24 @@ function skelSave(){
       return c && op < 1 ? c + 'opacity:' + op + ';' : c; };
     const font = (cs, op) => `font:${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily};color:${cs.color};` + (cs.letterSpacing!=='normal' ? 'letter-spacing:' + cs.letterSpacing + ';' : '')
       + (cs.textTransform!=='none' ? 'text-transform:' + cs.textTransform + ';' : '') + (cs.fontVariantNumeric!=='normal' ? 'font-variant-numeric:' + cs.fontVariantNumeric + ';' : '') + (cs.textShadow!=='none' ? 'text-shadow:' + cs.textShadow + ';' : '') + (op < 1 ? 'opacity:' + op + ';' : '');
-    const walk = (el, fix, op, clip) => {
+    const walk = (el, fix, op, clip, round) => {
       const cs = getComputedStyle(el); if(cs.display==='none' || cs.display==='contents' && !el.firstChild) return;
       if(cs.position==='fixed') fix = true;
       const r = el.getBoundingClientRect(), dy = fix ? 0 : sy, x = r.left, y = r.top + dy; op *= Number(cs.opacity);
       if(op < .02 || (r.height > 0 && y >= H) || (fix && x >= innerWidth)) return;
       const see = cs.visibility==='visible';
       if(see && r.width > 0 && r.height > 0){
-        if(el.tagName==='IMG'){ put('img', x, y, r.width, r.height, box(cs, op) + 'object-fit:' + cs.objectFit + ';object-position:' + cs.objectPosition + ';border-radius:' + cs.borderRadius + ';', clip, null, ` alt="" src="${q(el.getAttribute('src'))}"`); return; }
+        if(el.tagName==='IMG'){ put('img', x, y, r.width, r.height, box(cs, op) + 'object-fit:' + cs.objectFit + ';object-position:' + cs.objectPosition + ';border-radius:' + (round || cs.borderRadius) + ';', clip, null, ` alt="" src="${q(el.getAttribute('src'))}"`); return; }
         if(el.tagName==='svg'){ put('div', x, y, r.width, r.height, 'color:' + cs.color + ';' + (op < 1 ? 'opacity:' + op + ';' : ''), clip, el.outerHTML); return; }
         const b = box(cs, op); if(b) put('div', x, y, r.width, r.height, b, clip);
         if(el.tagName==='INPUT' && el.placeholder) put('div', x + parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth), y, r.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), r.height, font(cs, op) + 'color:' + getComputedStyle(el, '::placeholder').color + ';line-height:' + r.height + 'px;overflow:hidden;', clip, q(el.placeholder));
       }
-      if(cs.overflowX!=='visible' || cs.overflowY!=='visible'){ const n = [x, y, r.right, r.bottom + dy]; clip = clip ? [Math.max(clip[0],n[0]), Math.max(clip[1],n[1]), Math.min(clip[2],n[2]), Math.min(clip[3],n[3])] : n; }
+      if(cs.overflowX!=='visible' || cs.overflowY!=='visible'){ const n = [x, y, r.right, r.bottom + dy]; clip = clip ? [Math.max(clip[0],n[0]), Math.max(clip[1],n[1]), Math.min(clip[2],n[2]), Math.min(clip[3],n[3])] : n;
+        if(cs.borderRadius!=='0px') round = Math.max(0, parseFloat(cs.borderRadius) - parseFloat(cs.borderTopWidth)) + 'px'; }
+      if(see && el.classList.contains('fold-btn')){ const a = getComputedStyle(el, '::before');            // the ▾ is not an element: it stands in the middle of its button
+        put('div', x, y, r.width, r.height, font(a, op) + 'display:flex;align-items:center;justify-content:center;' + (a.transform!=='none' ? 'transform:' + a.transform + ';' : ''), clip, '▾'); }
       for(const n of el.childNodes){
-        if(n.nodeType===1) walk(n, fix, op, clip);
+        if(n.nodeType===1) walk(n, fix, op, clip, round);
         else if(n.nodeType===3 && see && n.nodeValue.trim()){                                         // a line at a time, where it stands
           const R = document.createRange(), t = n.nodeValue; let from = -1, top = 0, last = null;
           const line = to => { if(from < 0) return; R.setStart(n, from); R.setEnd(n, to); const b = R.getBoundingClientRect(), v = t.slice(from, to).replace(/\s+/g, ' '); from = -1;
@@ -44248,7 +44266,7 @@ function skelSave(){
     const bg = getComputedStyle(body), o = JSON.stringify({b:$('#bld').textContent, w:innerWidth, h:H, pk, pos, bg:bg.background, html:out.join('')});
     if(o.length < 200000) localStorage.setItem(SKEL_KEY, o); else localStorage.removeItem(SKEL_KEY);
   }catch(e){ try{ localStorage.removeItem(SKEL_KEY); }catch(x){} }
-  finally{ html.classList.remove('shape'); st.textContent = was[0]; dot.className = was[1]; body.classList.toggle('busy', was[2]); }
+  finally{ html.classList.remove('shape', 'skel-cap'); if(open) body.classList.add('sn-open'); st.textContent = was[0]; dot.className = was[1]; body.classList.toggle('busy', was[2]); }
 }
 document.addEventListener('visibilitychange', ()=>{ if(document.hidden) skelSave(); });
 (function init(){
@@ -44302,7 +44320,7 @@ document.addEventListener('visibilitychange', ()=>{ if(document.hidden) skelSave
   /* b589, b668: the copy kept on the device waits underneath, undrawn, and the page shows once the server has answered, so
      last visit's figures never show and then change. The copy shows only when the server cannot be reached, when it has
      said nothing for 25 seconds, or when "Open the copy saved on this phone" is pressed (offered after 10). */
-  const settle = () => { if(BOOT_SHOW.settled) return; BOOT_SHOW.settled = true; clearTimeout(offer); clearTimeout(giveUp); $('#bootOld').hidden = true;
+  const settle = () => { if(BOOT_SHOW.settled) return; BOOT_SHOW.settled = true; FRESH_HID = ''; clearTimeout(offer); clearTimeout(giveUp); $('#bootOld').hidden = true;
     if(BOOT_HOLD){ BOOT_HOLD = false; if(STATE && !(BOOT_SHOW.pre && BOOT_SHOW.landed && BOOT_SHOW.same && !BOOT_SHOW.dirty && !OPS.length)) renderAll(); if(BOOT_SHOW.landed) backToBoot(); }
     shown(); };
   const offer = setTimeout(()=>bootOldOffer(settle), 10000);
@@ -44324,7 +44342,7 @@ document.addEventListener('visibilitychange', ()=>{ if(document.hidden) skelSave
   const pre = () => {
     if(BOOT_SHOW.settled || BOOT_SHOW.landed || BOOT_SHOW.leaving || !BOOT_HOLD || !STATE || FIN.boot || (signedInHere() && !ME)) return;
     if((window.TBS_EARLY||[]).some(x=>x.done && /"action":"getState"/.test(x.body))) return;   // already here: drawn once, from that
-    bcKept(); BOOT_HOLD = false; try{ renderAll(); BOOT_SHOW.pre = true; shapeOn(); }catch(e){} BOOT_HOLD = true; BOOT_SHOW.dirty = false;
+    bcKept(); BOOT_HOLD = false; FRESH_HID = STATE.activeSeason || ''; try{ renderAll(); BOOT_SHOW.pre = true; shapeOn(); }catch(e){} BOOT_HOLD = true; BOOT_SHOW.dirty = false;
   };
   if(document.getElementById('skel') && !document.hidden){ let once = 0; const go = () => { if(!once++) setTimeout(pre, 0); }; requestAnimationFrame(go); setTimeout(go, 80); }   // b714: seen first, then the drawing
   else setTimeout(pre, 0);
