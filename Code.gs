@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b686';
+var SERVER_BUILD = 'b687';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -5087,7 +5087,11 @@ function assertAllowed_(who, action, params) {
   var farGo = action === 'sendShipment' && farSends_(who) && whoHasRegion_(who, params.fromRegion);   // b683
   if (farGo && !whoHasRegion_(who, params.toRegion)) farDestOk_(params.toRegion, params.toLoc);
   else if (farGo && params.toLoc && !allowed[String(params.toLoc)]) throw new Error('This link does not cover ' + locLabel_(String(params.toLoc)) + '.');
-  if (action === 'sendShipment' && !farGo &&
+  /* b687 (Gita, 29 Dec 2026, 11:59 AM IST: "Books can travel within the region to events. Definitely needs to be fixed."): live too.
+     Between two places of one region that is theirs, books may be sent in transit as they may be moved at once. */
+  var inReg = action === 'sendShipment' && who.role === 'coordinator' && !!params.local && String(params.fromRegion) === String(params.toRegion) &&
+    whoHasRegion_(who, params.toRegion) && (!params.toLoc || !!allowed[String(params.toLoc)]);
+  if (action === 'sendShipment' && !farGo && !inReg &&
       ((String(params.fromRegion) !== OUTSIDE_ORIGIN && !(who.invLead && whoHasRegion_(who, params.fromRegion)) &&
         !(params.fromAdd && params.local && String(params.fromRegion) === String(params.toRegion))) || !whoHasRegion_(who, params.toRegion) ||
        (params.toLoc && !allowed[String(params.toLoc)]))) {
