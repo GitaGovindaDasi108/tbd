@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b684';
+var SERVER_BUILD = 'b685';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -8441,7 +8441,7 @@ function doCashPass(p) {
   var need = {}, seen = {}, regs = {}, whOf = {};   // every season's places: Finance and Global Level transfer from any of them
   objectsOf_('_regions').forEach(function (r) { regs[String(r.regionId)] = 1; if (r.whLoc) whOf[String(r.whLoc)] = String(r.regionId); });
   var items = (p.items || []).map(function (it) {
-    return { id: String((it || {}).id || ''), from: String((it || {}).fromAcct || ''), to: String((it || {}).toAcct || ''), cur: String((it || {}).cur || ''), amt: round2_((it || {}).amt) };
+    return { id: String((it || {}).id || ''), from: String((it || {}).fromAcct || ''), to: String((it || {}).toAcct || ''), cur: String((it || {}).cur || ''), amt: round2_((it || {}).amt), mine: !!(it || {}).mine };
   }).filter(function (it) { return it.amt !== 0; });
   if (RAS_NOW_ON_) items.forEach(function (it) { if (isRegionBank_(it.to) && isRasika_((cashPersonOf_(cashPersonLoc_(it.to)) || {}).name)) it.to = 'BANK'; });   // b684: Rasika holds that region's cash
   if (!items.length) throw new Error('Enter an amount greater than zero.');
@@ -8459,7 +8459,7 @@ function doCashPass(p) {
     if (seen[k] === undefined) seen[k] = cashBalance_(it.from, it.cur);
     if (need[k] > seen[k] + 0.005) throw new Error(locLabel_(it.from) + ' only has ' + fmtMoney_(seen[k], it.cur) + '. Nothing was transferred.');
   });
-  items.forEach(function (it) { cashAppend_({ id: it.id, kind: 'MOVE', fromAcct: it.from, toAcct: it.to, cur: it.cur, amt: it.amt, note: p.note, ts: p.ts }); });
+  items.forEach(function (it) { cashAppend_({ id: it.id, kind: 'MOVE', fromAcct: it.from, toAcct: it.to, cur: it.cur, amt: it.amt, note: p.note, ts: p.ts, ofId: it.mine && _meEmail ? _meEmail : '' }); });   // b685: mine: out of the giver's own part, never a share of everyone's
   markDirtyAll_();
 }
 /* The Cash Tracker's figures for those whose app does not hold them: Global Level and Finance (every season), and a Cash
