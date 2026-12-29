@@ -90,7 +90,7 @@ async function run(name, vp) {
   ck('two quick switches: the last one shows, nothing stays hidden', await page.evaluate(sa => STATE.activeSeason === sa && !document.documentElement.className.includes('sea-'), SA));
   // Nothing saved since, and the live line open: at once.
   await page.evaluate(sb => switchSeason(sb), SB); await sleep(1800);
-  await page.evaluate(sa => { LIVE.open = true; LIVE.due = false; const c = seasonCacheLoad(sa); seasonCacheSave(sa, c.state, REV); switchSeason(sa); }, SA);
+  await page.evaluate(sa => { LIVE.open = true; LIVE.heard = Date.now(); LIVE.due = false; const c = seasonCacheLoad(sa); seasonCacheSave(sa, c.state, REV); switchSeason(sa); }, SA);
   ck('nothing saved since, live line open: shows at once', await page.evaluate(() => !document.documentElement.classList.contains('sea-wait')));
   await sleep(1500); await page.evaluate(() => { LIVE.open = false; });
   // No signal: the saved copy.
