@@ -1596,6 +1596,21 @@ html.bn4 .cost-amt-row > input{flex:1 1 auto;min-width:0}
 /* b331: a section's small heading over its book cards. */
 .sec-h{grid-column:1/-1;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:10px 0 4px}   /* b412 (Gita): more space between the heading and the cards */
 .sec-h:first-child{margin-top:0}
+/* b716: the "Show" line over the figures, and its like in Finance. */
+.yr-bar{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:12.5px;color:var(--muted)}
+.yr-bar[hidden]{display:none}
+.yr-bar .yr-l{font-weight:600;flex:none}
+.yr-bar .ss-box,.yr-bar > select{flex:0 1 260px;width:260px;max-width:100%;min-width:0}
+.sub.tc-yr{color:var(--muted)}
+.log-tools .sortbar:has(> .lf-year:not([hidden])){flex-wrap:wrap}
+.log .sec-h.yr-h{margin:12px 2px 6px}
+.log .sec-h.yr-h:first-child{margin-top:2px}
+.pb-yr{display:flex;width:fit-content;align-items:center;gap:6px;font-weight:600;margin:0 0 6px}
+.pb-yr input{margin:0}
+/* These two open a list, and say so. */
+.yr-bar .ss-box,.fin-yr .ss-box{position:relative}
+.yr-bar .ss-box::after,.fin-yr .ss-box::after{content:"▾";position:absolute;right:12px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--muted)}
+.yr-bar .ss-box .pp-in,.fin-yr .ss-box .pp-in{padding-right:28px}
 .sec-row{display:grid;grid-template-columns:auto minmax(0,1fr) 34px 30px;gap:6px;align-items:center;margin:5px 0}
 .sec-row input[type=text]{min-width:0;width:100%;box-sizing:border-box}
 .sec-mv{display:flex;gap:2px}
@@ -2703,6 +2718,10 @@ body.mo-dragging, body.mo-dragging *{cursor:grabbing !important}
 .fin-bar-v{white-space:nowrap;font-variant-numeric:tabular-nums}
 .fin-h3{font-size:15px;margin:14px 0 4px;color:var(--lvl);display:flex;align-items:center;gap:8px}
 .fp-h{display:flex;align-items:center;gap:8px}
+.fp-h:has(.fp-yr){flex-wrap:wrap}
+.fp-h .fp-yr{margin-left:-2px;overflow-wrap:anywhere}
+.fin-filters .fin-yr{min-width:0}
+.fin-filters .fin-yr .ss-box{min-width:150px}
 .fin-filters{align-items:flex-end}
 .fin-search{flex:1 1 280px;max-width:420px;position:relative}
 #fpNav > .navbar{flex:1 1 auto;min-width:0}
@@ -3935,7 +3954,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b715</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b716</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -3986,6 +4005,8 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="link-signin hint" id="linkSignIn" hidden>Have your own login?
     <a class="link-signin-a" href="./">Sign in with Google ›</a></div>
 
+  <!-- b716: which year (or months) the figures on this page are for. -->
+  <div class="yr-bar no-edit" id="yrBar" hidden></div>
   <div class="totals" id="totals"></div>
 
   <!-- SEASON TOTALS — the whole tour at a glance. Read left to right, top to
@@ -4097,6 +4118,8 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
               <div class="log-filter" data-panel="pay" hidden></div></span>
             <span class="log-filter-wrap lf-seller" hidden><button class="flt-btn" data-act="logfilter" data-facet="seller">Seller ▾</button>
               <div class="log-filter" data-panel="seller" hidden></div></span>
+            <span class="log-filter-wrap lf-year" hidden><button class="flt-btn" data-act="logfilter" data-facet="year">Year ▾</button>
+              <div class="log-filter" data-panel="year" hidden></div></span>
           </span>
         </div>
         <div class="body"><div class="log" id="log"></div></div>
@@ -4666,7 +4689,7 @@ function practiceBanner(){
       <a class="btn btn-sm btn-ghost" href="${esc(practiceLink(false))}">Leave ${spaceName().toLowerCase()}</a></span>`;
     return;
   }
-  bar.innerHTML = `${devSeg}${seg}${gt}<b>${spaceIc()} ${spaceName()} space</b> — a copy of the real app to ${TRAINEE ? 'practise in' : 'try things in'}, together. Nothing done here touches the real
+  bar.innerHTML = `${devSeg}${seg}${gt}${yrSwitchHTML()}<b>${spaceIc()} ${spaceName()} space</b> — a copy of the real app to ${TRAINEE ? 'practise in' : 'try things in'}, together. Nothing done here touches the real
     records or the spreadsheets.${when ? ` <span class="pb-when">Copied from the live app ${esc(when)}.</span>` : ''}
     <span class="pb-btns">${isUniv() ? '<button class="btn btn-sm btn-ghost" data-act="practicereset">Start over from the live app</button>' : ''}${SOLO_PUSH_ON && isDev() ? '<button class="btn btn-sm btn-ghost" data-act="solo-push" title="Wording, menu order, sections, titles, prices and permissions, into every Solo copy">📤 Push my settings</button>' : ''}
     <a class="btn btn-sm btn-ghost" href="${esc(practiceLink(false))}">Leave ${spaceName().toLowerCase()}</a></span>`;
@@ -5835,6 +5858,106 @@ function locName(loc){
    pre-orders and the pending list all work from this, so a consignment sale can
    be found, corrected or deleted like any other. Totals use tourSales() below,
    which is where the two are kept apart. */
+/* ---- Years (b716, Gita, 29 Dec 2026, 11:01 PM IST: "New Year - New Financial Year ... we need to start fresh in our financial
+   data ... Collections by region, sales by region, distribution by region all show 2027 as a default. You can choose at the top to
+   see more. Have a "Show" drop down ... Last month, last 3 months, last 6 months, last year, all time, and then list the individual
+   previous years") ----
+   Practice first. Which year a record is in is worked out, never stored (seasonYear_ in Code.gs): a season with a year of its own
+   counts whole in it (Book Tour '27, Kartika '26); in Year-Round and at Global Level each sale and expense goes by its own day, in
+   India. The figures are drawn "in" a range: while yrRun runs, scopedSales() and salesCosts() give only what is in it. Everything
+   else (cash, To Do, pending, stock, Price per Book, Reconcile) never looks at it. */
+const YEARS_ON = PRACTICE_NEW;
+const YR_IST = 19800000, YR_FROM = 2027, YR_KEY = 'tbs_show', YR_PREV = 'tbs_yrprev';
+const yrReal = () => new Date(Date.now() + YR_IST).getUTCFullYear();
+/* 11:03 PM IST: "I need to be able to see it before the new year turns, so please allow me to do that somehow in practice": until
+   1 January 2027 the practice app can be seen as it will be on that day (on to begin with), what is dated from 30 December counting as 2027. */
+const yrCanPrev = () => YEARS_ON && yrReal() < YR_FROM;
+const yrPrev = () => { if(!yrCanPrev()) return false; try{ return localStorage.getItem(YR_PREV)!=='0'; }catch(e){ return true; } };
+const yrNow = () => yrPrev() ? YR_FROM : yrReal();
+const yrStart = y => Date.UTC(y, 0, 1) - YR_IST - (y===YR_FROM && yrPrev() ? 2*864e5 : 0);
+const yrOfMs = ms => ms >= yrStart(YR_FROM) ? Math.max(YR_FROM, new Date(ms + YR_IST).getUTCFullYear()) : new Date(ms + YR_IST).getUTCFullYear();
+const yrTodayMs = () => yrPrev() ? Date.UTC(YR_FROM, 0, 1) - YR_IST : Date.now();
+/* The first moment of "the last n months", counted back from today. */
+function yrBack(n){ const d = new Date(yrTodayMs() + YR_IST), day = d.getUTCDate(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - n);
+  d.setUTCDate(Math.min(day, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate())); d.setUTCHours(0, 0, 0, 0); return d.getTime() - YR_IST; }
+const YR_MONTHS = [['m1','Last month',1], ['m3','Last 3 months',3], ['m6','Last 6 months',6], ['m12','Last year',12]];
+const yrSeasonYr = () => { if(!STATE || isHQ()) return 0; const x = (STATE.seasons||[]).find(v=>v.seasonId===STATE.activeSeason); return (x && x.yr) || 0; };
+/* The season running now, for "Current season": the one whose dates hold today (the latest begun), never Year-Round. */
+function yrCurSeason(list){ const t = new Date(yrTodayMs() + YR_IST).toISOString().slice(0, 10);
+  return (list||[]).filter(x=>x.yr && !x.closedAt && !x.closed && x.from && x.from <= t && (!x.to || x.to >= t)).sort((a, b)=>a.from < b.from ? 1 : -1)[0] || null; }
+const yrMsOf = x => { if(x.day) return Date.parse(x.day + 'T00:00:00+05:30'); const t = x.ts instanceof Date ? x.ts.getTime() : Date.parse(x.ts); return isNaN(t) ? null : t; };
+/* The season (its own year) each place is in, over the state being drawn: at Global Level each "region" is a season. */
+function yrUnits(){ const yr = {}, of = {}; (STATE.regions||[]).forEach(r=>{ if(r.yr!==undefined) yr[r.regionId] = r.yr; });
+  (STATE.events||[]).forEach(e=>{ of[e.eventId] = e.regionId; }); (STATE.holders||[]).forEach(h=>{ of[h.holderId] = h.regionId; }); return {yr, of}; }
+/* What yrRun draws in: {f: is it in the range, e: is it from before it}; null when nothing is left out. */
+function yrPred(key){
+  if(key==='all') return null;
+  const own = yrSeasonYr(), U = isHQ() ? yrUnits() : null;
+  const yearOf = x => { const y = own || (U && U.yr[U.of[x.location]]) || 0; if(y) return y; const ms = yrMsOf(x); return ms===null ? null : yrOfMs(ms); };
+  if(key[0]==='y'){ const n = Number(key.slice(2)); if(own && own===n) return null;
+    return {f:x=>{ const y = yearOf(x); return y===null || y===n; }, e:x=>{ const y = yearOf(x); return y!==null && y < n; }}; }
+  if(key==='cur'){ const c = yrCurSeason(STATE.seasons); return c && U ? {f:x=>U.of[x.location]===c.seasonId, e:()=>false} : null; }
+  const m = YR_MONTHS.find(v=>v[0]===key); if(!m) return null;
+  const from = yrBack(m[2]);
+  return {f:x=>{ const ms = yrMsOf(x); return ms===null || ms >= from; }, e:x=>{ const ms = yrMsOf(x); return ms!==null && ms < from; }};
+}
+const yrDef = () => 'y:' + (yrSeasonYr() || yrNow());
+/* What is chosen under Show, for this tab. A choice this page does not have (another season's year) reads as the page's own year. */
+function yrKey(){
+  let k = ''; try{ k = sessionStorage.getItem(YR_KEY) || ''; }catch(e){}
+  if(k==='all' || YR_MONTHS.some(m=>m[0]===k)) return k;
+  if(k==='cur') return isHQ() && yrCurSeason((STATE||{}).seasons) ? k : yrDef();
+  if(k[0]==='y'){ const n = Number(k.slice(2)), own = yrSeasonYr(); if(own ? n===own : n > 2000 && n <= yrNow()) return k; }
+  return yrDef();
+}
+function yrLabel(key){ if(key[0]==='y') return key.slice(2); if(key==='all') return 'All time';
+  if(key==='cur'){ const c = yrCurSeason((STATE||{}).seasons); return c ? c.name : 'Current season'; }
+  return (YR_MONTHS.find(m=>m[0]===key)||[])[1] || ''; }
+/* The range's name for a report; nothing for a season shown in its own year, as its name says it. */
+const yrTag = () => { if(!YEARS_ON) return ''; const k = yrKey(); return yrSeasonYr() && k===yrDef() ? '' : yrLabel(k); };
+let YRF = null, YR_IN = false, YR_LISTS = null;
+function yrRun(fn){
+  if(!YEARS_ON || YR_IN || !STATE) return fn();
+  YR_IN = true; YR_LISTS = new Map();
+  try{ YRF = yrPred(yrKey()); return fn(); } finally{ YRF = null; YR_IN = false; YR_LISTS = null; }
+}
+/* Inside yrRun, what must not go by the year (cash, what is still pending). */
+function yrOff(fn){ if(!YRF) return fn(); const k = YRF; YRF = null; try{ return fn(); } finally{ YRF = k; } }
+function yrList(list){ if(!YRF) return list; let r = YR_LISTS.get(list); if(!r) YR_LISTS.set(list, r = list.filter(x=>x && YRF.f(x))); return r; }
+/* The years there is something for, newest first: this year always. */
+function yrYears(){
+  const own = yrSeasonYr(); if(own) return [own];
+  const out = new Set([yrNow()]), ev = isHQ() && STATE.everywhere, yr = {}, of = {};
+  if(ev){ (ev.seasons||[]).forEach(x=>{ if(x.yr){ yr[x.seasonId] = x.yr; } });
+    const reg = {}; (ev.regions||[]).forEach(r=>{ reg[r.regionId] = r.seasonId; if(r.whLoc) of[r.whLoc] = r.seasonId; });
+    (ev.events||[]).forEach(e=>{ of[e.eventId] = reg[e.regionId]; }); (ev.holders||[]).forEach(h=>{ of[h.holderId] = reg[h.regionId]; }); }
+  ((ev ? ev.sales : STATE.sales)||[]).concat((ev ? ev.costs : STATE.costs)||[]).forEach(x=>{ const y = yr[of[x.location]]; if(y){ out.add(y); return; }
+    const ms = yrMsOf(x); if(ms!==null) out.add(yrOfMs(ms)); });
+  return [...out].filter(y=>y > 2000).sort((a, b)=>b - a);
+}
+/* The Show list: this year, the current season, the last months, all time, then each year before. */
+function yrOptsHTML(key, years, cur){
+  const o = (v, l) => `<option value="${esc(v)}"${v===key ? ' selected' : ''}>${esc(l)}</option>`;
+  return o('y:' + years[0], String(years[0])) + (cur ? o('cur', 'Current season (' + cur.name + ')') : '') + YR_MONTHS.map(m=>o(m[0], m[1])).join('')
+    + o('all', 'All time') + years.slice(1).map(y=>o('y:' + y, String(y))).join('');
+}
+function yrBar(){
+  const bar = $('#yrBar'); if(!bar) return;
+  bar.hidden = !YEARS_ON; if(!YEARS_ON) return;
+  const key = yrKey(), html = yrOptsHTML(key, yrYears(), isHQ() ? yrCurSeason(STATE.seasons) : null);
+  if(bar._html===html) return; bar._html = html;   // drawn again only when it changed, so an open list stays open
+  bar.innerHTML = `<span class="yr-l">Show</span><select id="yrShow" aria-label="Show">${html}</select>`;
+  try{ selSearchable($('#yrShow')); }catch(e){}
+  $('#yrShow').addEventListener('change', e=>{ try{ sessionStorage.setItem(YR_KEY, e.target.value); }catch(x){} renderAll(); });
+}
+/* The practice banner's switch. */
+function yrSwitchHTML(){ return !yrCanPrev() ? '' : `<label class="pb-yr"><input type="checkbox" id="yrPrevBox"${yrPrev() ? ' checked' : ''}> See it as 1 January 2027</label>`; }
+document.addEventListener('change', e=>{ if(!e.target || e.target.id!=='yrPrevBox') return;
+  try{ localStorage.setItem(YR_PREV, e.target.checked ? '1' : '0'); sessionStorage.removeItem(YR_KEY); }catch(x){}
+  try{ if(typeof finYrReset==='function') finYrReset(); }catch(x){}
+  if(typeof FINP!=='undefined' && FINP.on) finRender(); renderAll();
+  toast(e.target.checked ? 'Shown as it will be on 1 January 2027. What is dated from 30 December counts as 2027.' : 'Shown as it is today.'); });
+
 /** Our own sales only — what every tour total is built from. */
 function tourSales(){ return scopedSales().filter(x=>!isPartnerSale(x)); }
 /** Consignment sales at this scope, optionally for one group. */
@@ -5844,7 +5967,7 @@ function consignSales(partnerId){
 }
 
 function scopedSales(){
-  const s=STATE.sales||[];
+  const s=yrList(STATE.sales||[]);
   if(CUR_LEVEL==='season') return s;                       // whole tour
   if(CUR_LEVEL==='region'){ const inR=locsInRegion(CUR_REGION); return s.filter(x=>inR.includes(x.location)); }
   const sw = subWhHere();
@@ -7896,6 +8019,7 @@ const NOTE_KINDS = {
   ssassign:['📬','Delivery confirmation to assign'],                     // b715
   pocity:['📍','Unmatched cities'],                                       // b574 (the owner only)
   permnew:['🔐','Permissions to set'],                                                  // b475
+  yearclose:['📅','Evaluate for closing'],                                             // b716 (practice)
   autoclosed:['🔒','Closed by itself'],                                                // b499 (practice)
   rchold:['🧮','Reconciliations to review'], rcback:['↩️','Reconciliations sent back'], rcflag:['🚩','Flagged reconciliations']    // b612 (practice)
 };
@@ -10822,7 +10946,7 @@ function renderAll0(){
   // The tab is how the app is recognized among a dozen others — it keeps its
   // own name rather than whichever warehouse happens to be open.
   document.title = 'Transcendental Book Sales';
-  renderTabs(); renderContextActions();
+  renderTabs(); renderContextActions(); try{ yrBar(); }catch(e){}
   // At HQ the tiles at the top add up everything, every season.
   const hq = isHQ();
   if(hq && STATE.everywhere) withRollup(renderTotals); else renderTotals();
@@ -11020,12 +11144,12 @@ let UNIT = UNIT_REGION;
 function rollupState(){
   const ev = STATE && STATE.everywhere; if(!ev) return null;
   const seasonOf = {}; (ev.regions||[]).forEach(r=>{ seasonOf[r.regionId] = r.seasonId; });
-  const units = (ev.seasons||[]).map(x=>({id:x.seasonId, name:x.name, closedAt:x.closedAt, rates:x.rates}))
+  const units = (ev.seasons||[]).map(x=>({id:x.seasonId, name:x.name, closedAt:x.closedAt, rates:x.rates, yr:x.yr}))
     .concat([{id:HQ_ID, name:'Global Level'}]);
   const curs = {};
   (ev.regions||[]).forEach(r=>{ (curs[r.seasonId]=curs[r.seasonId]||[]); (r.currencies||[]).forEach(c=>{ if(!curs[r.seasonId].includes(c)) curs[r.seasonId].push(c); }); });
   const regions = units.map(u=>({regionId:u.id, name:u.name, whLoc:'unit:'+u.id, currencies:curs[u.id]||['USD'],
-    books:[], counts:{}, closedAt:u.closedAt||'', payTypes:[], bookOrder:[], hidden:''}));
+    books:[], counts:{}, closedAt:u.closedAt||'', payTypes:[], bookOrder:[], hidden:'', yr:u.yr}));
   // Every region's warehouse and every event become places of their season.
   const events = [];
   (ev.regions||[]).forEach(r=>{ if(r.whLoc) events.push({eventId:r.whLoc, name:r.name, regionId:r.seasonId}); });
@@ -12797,14 +12921,15 @@ function renderWarehouseOverview(el){
 }
 
 /* ---- FE12: Sales by Region, expandable to per-title ---- */
-function renderSalesByRegion(){
+function renderSalesByRegion(){ return yrRun(()=>renderSalesByRegion_()); }   // b716: in the range under Show
+function renderSalesByRegion_(){
   const regions = regionsList();
   if(!regions.length) return `<div class="cash-empty">No ${UNIT.words} yet.</div>`;
   const offHere = CUR_LEVEL==='season' ? hiddenHere() : new Set();
   return regions.map(r=>{
     const locs = locsInRegion(r.regionId);
-    const allHere = (STATE.sales||[]).filter(x=>locs.includes(x.location) && x.bookId);
-    const uncHere = (STATE.sales||[]).filter(x=>locs.includes(x.location));
+    const allHere = yrList(STATE.sales||[]).filter(x=>locs.includes(x.location) && x.bookId);
+    const uncHere = yrList(STATE.sales||[]).filter(x=>locs.includes(x.location));
     const sales = allHere.filter(x=>!isPartnerSale(x));   // headline counts stay ours
     const count=(cat,type)=>sales.filter(x=>catOf(x.bookId)===cat && x.type===type && !isGift(x)).length;
     const gcount=(cat)=>sales.filter(x=>catOf(x.bookId)===cat && isGift(x)).length;
@@ -12845,7 +12970,7 @@ function renderSalesByRegion(){
           })()}
           ${(function(){
             // Consignment shown per region too, so it reads the same at every level.
-            const con = (STATE.sales||[]).filter(x=>locs.includes(x.location) && isPartnerSale(x));
+            const con = yrList(STATE.sales||[]).filter(x=>locs.includes(x.location) && isPartnerSale(x));
             if(!con.length) return '';
             const cs=con.filter(x=>x.type==='SALE').length, cp=con.filter(x=>x.type==='PREORDER').length;
             return `<span class="sbr-line con">${cs+cp} consignment <span class="muted">(${cs} sold${cp?` / ${cp} pre-ordered`:''})</span></span>`;
@@ -13058,7 +13183,8 @@ function rasikaDue(){
 }
 /* Gita, 29 Dec 2026, 10:49 AM IST: "There should be a box for every payment type due to rasika. I.e. if i took payment via card,
    then card shoul dhave a box with a button. If I took payment via cash, then it should be cash with abutton." */
-function rasikaDueHTML(){
+function rasikaDueHTML(){ return yrOff(rasikaDueHTML_); }   // b716: cash is never by the year
+function rasikaDueHTML_(){
   const D = rasikaDue(), sum = (l, k) => { const o = {}; l.forEach(x=>{ if(x[k] > 0.004) o[x.cur] = Math.round(((o[x.cur]||0) + x[k])*100)/100; }); return o; };
   const line = o => Object.keys(o).sort().map(c=>`<span class="tc-cur">${esc(cashTrim(o[c], c))}</span>`).join(' · ');
   const types = payGrouped(Object.keys(D), null).map(x=>x.t);
@@ -13092,7 +13218,8 @@ function cashSplit(){
    hands it over from their own window), My cash alone while they hold any. */
 const owedLead = () => OWED_ON && !!STATE && !isHQ() && !STATE.inventoryOnly && STATE.role==='coordinator' && ['RL', 'SL'].includes(actingRole()) && (CUR_LEVEL==='region' || CUR_LEVEL==='season');
 const cashLine = o => Object.keys(o).filter(c=>o[c] > 0.004).sort().map(c=>`<span class="tc-cur">${esc(cashTrim(o[c], c))}</span>`).join(' · ');
-function cashOwedHTML(){
+function cashOwedHTML(){ return yrOff(cashOwedHTML_); }   // b716: cash is never by the year
+function cashOwedHTML_(){
   if(!OWED_ON || plainSeller()) return '';
   let S; try{ S = cashSplit(); }catch(e){ console.warn(e); return ''; }
   const rh = rcHandTo(CUR_LOC), wait = S.src.length ? myCash().waiting : [], tot = {}; S.others.forEach(x=>Object.keys(x.m).forEach(c=>ctAdd(tot, c, x.m[c])));
@@ -13131,7 +13258,8 @@ function rasikaTakes(st, h){
     if(n > 0 && !(st.cash||[]).some(x=>x && x.id===id)) (st.cash = st.cash || []).push({id, ts:new Date().toISOString(), kind:'MOVE', fromAcct:h.location, toAcct:'BANK', cur:c, amt:n, note:'Given to Rasika by ' + (h.fromName||'a seller'), by:myName(), ofId:String(h.toId||'').toLowerCase()}); });
   } finally{ STATE = keep; }
 }
-function renderTotals(){
+function renderTotals(){ return yrRun(()=>renderTotals_()); }   // b716: in the range under Show
+function renderTotals_(){
   const s=tourSales();          // our tiles never include consignment
   // A gift is still a book that left the shelf, so it counts toward the total —
   // it just isn't a sale and isn't money.
@@ -13159,6 +13287,11 @@ function renderTotals(){
     pendUsd+=dueUSD(x);
     dueParts(x).forEach(d=>{ if(d.amt) due[d.cur]=(due[d.cur]||0)+d.amt; });
   });
+  /* b716 (Gita: "things pending from 2026 should still show, and should not be erased"): what is still owed from before the
+     range shown, on a line of its own, never in the range's own figure. */
+  const before = {}, YB = YRF; let beforeN = 0;
+  if(YB) yrOff(tourSales).forEach(x=>{ if(!YB.e(x)) return; dueParts(x).forEach(d=>{ if(d.amt){ before[d.cur]=(before[d.cur]||0)+d.amt; beforeN++; } }); });
+  const beforeLbl = () => { const k = yrKey(), y = Number(k.slice(2)) - 1; return k[0]==='y' ? 'From ' + y + (y > 2026 ? ' and before' : '') : 'From before'; };
   /* The prominent currency (b377): each figure in it, exact where every amount
      was in it, ≈ where some came through an exchange rate; the dollars follow
      in grey italics. In dollars, the figures are as they always were. */
@@ -13215,9 +13348,9 @@ function renderTotals(){
         + ((oth.sold||oth.gift) ? tile('other', SECTIONS_ON ? esc(CAT_SHORT.other) : 'Other', oth) : '') + extra;
     })()}
     ${rlDue() ? rasikaDueHTML() : hideMoney() ? '' : `
-    ${pendUsd > 0.004 ? `<div class="tcard pend"><div class="label">Pending Payments</div><div class="value">${(function(){ const u = (s.some(x=>dueUSD(x) > 0 && !usdExact(x)) ? '≈' : '') + '$' + usdT(pendUsd);
+    ${pendUsd > 0.004 || beforeN ? `<div class="tcard pend"><div class="label">Pending Payments</div><div class="value">${(function(){ const u = (s.some(x=>dueUSD(x) > 0 && !usdExact(x)) ? '≈' : '') + '$' + usdT(pendUsd);
         return inPC ? P(pSum(due), pEst(due)) : u; })()}</div>
-      <div class="sub tc-bal">${inPC ? swapLine(due, (s.some(x=>dueUSD(x) > 0 && !usdExact(x)) ? '≈' : '') + '$' + usdT(pendUsd)) : moneyBal(due)}</div></div>` : ''}
+      <div class="sub tc-bal">${inPC ? swapLine(due, (s.some(x=>dueUSD(x) > 0 && !usdExact(x)) ? '≈' : '') + '$' + usdT(pendUsd)) : moneyBal(due)}</div>${beforeN ? `<div class="sub tc-bal tc-yr"><span class="tc-cur">${beforeLbl()}:</span> ${moneyBal(before)}</div>` : ''}</div>` : ''}
     ${(function(){
       /* Total Collections in four parts (b295, Gita): on a computer the total top
          left, costs and donations top right, the currencies bottom left and Net
@@ -13276,7 +13409,7 @@ function renderTotals(){
       <div class="tc-q4"><div class="label">Collections by Currency</div><div class="sub tc-bal">${(inPC ? swapLine(got, D0(totUsd, eC)) : moneyBal(got))||'nothing collected yet'}</div></div></div>`;
       /* b647 (Gita, 28 Dec): "Total Collections - Big - everything but pre-orders", "Total Collections (Pre-Order) - Small, gray
          underneath -- just what was collected at the event". Never part of the big figure or of Net Sales. */
-      const pg = collectedAll(poPaysHere()), pks = Object.keys(pg).filter(c=>pg[c] > 0.004).sort();
+      const pg = collectedAll(yrList(poPaysHere())), pks = Object.keys(pg).filter(c=>pg[c] > 0.004).sort();
       const poLine = !pks.length ? '' : `<div class="tc-po"><span class="tc-w">Total Collections <span class="tc-cur">(Pre-Order)</span> </span><span class="tc-cur">${pks.map(c=>esc(cashTrim(pg[c], c))).join(' · ')}</span></div>`;
       return `<div class="tcard usd tc-coll${bcW}">
       <div class="tc-q1"><div class="label">Total Collections</div><div class="value">${D(totUsd, eC, W.tot)}</div></div>
@@ -13502,8 +13635,8 @@ function renderInventory(){
     $('#invGrid').innerHTML = `<div class="cash-empty inv-noev">No open events in ${esc(rn)} yet. Your books show here once an event in ${esc(rn)} is open.</div>`;
     return;
   }
-  const s=scopedSales();
-  const allSales=STATE.sales||[];
+  const s=yrRun(scopedSales);   // b716: "sold" on a card is this year's
+  const allSales=yrRun(()=>yrList(STATE.sales||[]));
   let h='';
   // The shelf carries every book on the table — a consignment title is sold the
   // same way, it is only the reporting that keeps them apart.
@@ -13597,7 +13730,7 @@ function renderInventory(){
   });
   // Donations sit on the shelf too — they behave like a title you can always
   // "sell", and carry their own running count.
-  const dons = scopedSales().filter(realDon).length;   // b689: what a buyer paid for shipping is not a donation
+  const dons = s.filter(realDon).length;   // b689: what a buyer paid for shipping is not a donation
   donHtml=`<div class="book sellable don-card" data-id="${DONATION_ID}">
     <div class="top" data-act="donation">
       <div>
@@ -13720,7 +13853,8 @@ function consignmentSummary(){
     </details>`;
 }
 
-function renderTitleList(target){
+function renderTitleList(target){ return yrRun(()=>renderTitleList_(target)); }   // b716: in the range under Show
+function renderTitleList_(target){
   const s=scopedSales();
   // Inside a region, show where each title actually sold — the same chips as the
   // season's warehouse overview, so the shape of a tour reads the same way at
@@ -13777,11 +13911,11 @@ function renderTitleList(target){
    the per-book cost everywhere it is shown: the totals card, the payment
    table, Net Sales by Season and the WhatsApp reports. */
 function salesCosts(){
-  const all = STATE.costs || [];
+  const all = yrList(STATE.costs || []);
   if(!bcMine() || !BC.at){ bcRefresh(); return all; }
   bcRefresh();
   const out = all.filter(c=>!BC.ex.has(String(c.id)));
-  (STATE.sales||[]).forEach(x=>{ const c = x && BC.sales[x.saleId];
+  yrList(STATE.sales||[]).forEach(x=>{ const c = x && BC.sales[x.saleId];
     if(c && Number(c.u) > 0.004) out.push({id:'bc_' + x.saleId, ts:x.ts, location:x.location, cur:'USD', amt:Math.round(Number(c.u)*100)/100,
       category:'Cost of books', note:'Cost of the books sold', partnerId:'', bc:true,
       o:(c.o && typeof c.o==='object') ? c.o : null}); });   // b380: what the copies cost in the bill's own currency
@@ -13826,7 +13960,7 @@ function scopedAllCosts(){
 function seasonNetRows(){
   const one = locs=>{
     const L = new Set(locs), got = {};
-    const ours = (STATE.sales||[]).filter(x=>x && L.has(x.location) && received(x) && !isPartnerSale(x));
+    const ours = yrList(STATE.sales||[]).filter(x=>x && L.has(x.location) && received(x) && !isPartnerSale(x));
     ours.forEach(x=>legs(x).forEach(l=>{ if(l.type && l.type!=='Gift' && l.amt) got[l.cur]=(got[l.cur]||0)+l.amt; }));
     const costs = salesCosts().filter(c=>c && !c.partnerId && L.has(c.location));
     const dons = ours.filter(realDon);   // b689: the buyer's shipping stays in Net, as on the totals card
@@ -13861,13 +13995,14 @@ function renderNetBySeason(el){
     </table></div>
     <div class="hint">*net sales = gross collections - (expenses + donations)</div>`;
 }
-function renderCollectionsByRegion(target){
+function renderCollectionsByRegion(target){ return yrRun(()=>renderCollectionsByRegion_(target)); }   // b716: in the range under Show
+function renderCollectionsByRegion_(target){
   const el = $(target); if(!el) return;
   if(target==='#hqCollBy') return renderNetBySeason(el);
   const curs = curAllCurrencies();
   const calc = (locs, saleOk)=>{
     const got = {}, mine = [], spent = [];
-    (STATE.sales||[]).forEach(x=>{
+    yrList(STATE.sales||[]).forEach(x=>{
       if(!x || !(saleOk ? saleOk(x) : locs.includes(x.location))) return;
       if(pendingFlag(x) || isPartnerSale(x)) return;        // not in hand, or not ours
       mine.push(x);
@@ -13913,7 +14048,8 @@ function renderCollectionsByRegion(target){
     <div class="hint">*net sales = gross sales - (consignment + expenses)</div>`;
 }
 
-function renderPayments(target){
+function renderPayments(target){ return yrRun(()=>renderPayments_(target)); }   // b716: in the range under Show
+function renderPayments_(target){
   /* Every sale feeds this table, consignment included — the money really did
      come through these payment types. What keeps it honest is that consignment
      is tallied in parallel and shown separately inside each row, with a
@@ -15063,8 +15199,14 @@ function sortedSales(list){
    "Adventures" + "Pending" + "Card" shows pending Adventures sales paid by card.
    A multiple-book sale is judged by every book in it. An empty filter does
    nothing. */
-const LOG_FILTERS = { book:new Set(), status:new Set(), pay:new Set(), seller:new Set() };
-const FACET_LABEL = { book:'Books', status:'Status', pay:'Payment', seller:'Seller' };
+const LOG_FILTERS = { book:new Set(), status:new Set(), pay:new Set(), seller:new Set(), year:new Set() };
+const FACET_LABEL = { book:'Books', status:'Status', pay:'Payment', seller:'Seller', year:'Year' };
+/* b716 (Gita: "all the sales that happened in the date range get categorized in the sales log as 2026 (Kind of the way that books have
+   a "Big Books" then the books ...) You can add a filter that says "Year" and will have whatever years are available"): where sales go by
+   their own day (Year-Round, Global Level), the log is under year headings. A season of one year needs none. */
+const yrLogOn = () => YEARS_ON && !!STATE && !yrSeasonYr();
+function yrLogYear(x){ const ms = yrMsOf({ts:x.ts}); return ms===null ? yrNow() : yrOfMs(ms); }
+function yrLogYears(rows){ if(!yrLogOn()) return []; const L = [...new Set(rows.map(yrLogYear))].sort((a, b)=>b - a); return L.length > 1 || (L.length && L[0]!==yrNow()) ? L : []; }
 /* b621 (Gita, practice Build Note 27 Dec: "I'd like a sellers sort in the sales log for those who can see all the sales at
    once. (Not needed in Seller Permissions)"). */
 const SELLER_SORT_ON = true;   // b626: live (Gita, 27 Dec 2026, 9:41 AM IST: "all live")
@@ -15113,6 +15255,7 @@ function passesLogFilter(x){
     const types = salePayTypes(x);
     if(![...F.pay].some(t=>types.has(t))) return false;
   }
+  if(F.year.size && yrLogOn() && !F.year.has(String(yrLogYear(x)))) return false;
   if(F.seller && F.seller.size && sellerSortOk() && !F.seller.has(saleSeller(x))) return false;
   return true;
 }
@@ -15159,11 +15302,12 @@ window.addEventListener('resize', ()=>fitLogFilter());
    should just click or unclick the check boxes and the sort should happen."): each tick already sorts at once, so the
    filter lists lose their Done button; Clear stays, and a tap anywhere else closes the list. Live. */
 const SORT_NODONE_ON = true;
-function logFilterCount(){ return LOG_FILTERS.book.size + LOG_FILTERS.status.size + LOG_FILTERS.pay.size + (sellerSortOk() ? LOG_FILTERS.seller.size : 0); }
+function logFilterCount(){ return LOG_FILTERS.book.size + LOG_FILTERS.status.size + LOG_FILTERS.pay.size + (sellerSortOk() ? LOG_FILTERS.seller.size : 0) + (yrLogOn() ? LOG_FILTERS.year.size : 0); }
 
 function renderLogFilter(){
   const log = groupBundles(logSales());
   document.querySelectorAll('.lf-seller').forEach(w=>{ w.hidden = !sellerSortOk(); });
+  document.querySelectorAll('.lf-year').forEach(w=>{ w.hidden = !yrLogOn(); });
   document.querySelectorAll('.flt-btn[data-facet]').forEach(btn=>{
     const f = btn.dataset.facet, n = LOG_FILTERS[f].size;
     btn.textContent = FACET_LABEL[f] + (n ? ` (${n})` : '') + ' ▾';
@@ -15202,6 +15346,10 @@ function renderLogFilter(){
       const opts = order.filter(t=>present.has(t));
       return opts.length ? opts.map(t=>box('pay',t,t)).join('')
                          : '<div class="lf-empty">No payments yet.</div>';
+    },
+    year(){
+      const ys = [...new Set(log.map(yrLogYear))].sort((a, b)=>b - a);
+      return ys.length ? ys.map(y=>box('year', String(y), String(y))).join('') : '<div class="lf-empty">No sales yet.</div>';
     },
     seller(){
       const names = [...new Set(log.map(saleSeller))].sort((a,b)=>a.localeCompare(b));
@@ -15310,7 +15458,8 @@ function renderLog(){
       + (on ? (LOG_SORT.dir<0?' ↓':' ↑') : '');
   });
   { const L = $('#log'); if(L.classList) L.classList.toggle('log-long', s.length > 30); }   // b711: only a log that scrolls in its own box, so the page never changes height
-  $('#log').innerHTML = s.length? s.map(x=>logItemHTML(x)).join('')
+  const yrs = yrLogYears(s); let yrAt = 0;   // b716: a heading where the year changes
+  $('#log').innerHTML = s.length? s.map(x=>{ const y = yrs.length ? yrLogYear(x) : 0, h = y && y!==yrAt ? `<div class="sec-h yr-h no-edit">${y}</div>` : ''; yrAt = y; return h + logItemHTML(x); }).join('')
     : logFilterCount()
       ? `<div class="empty">No sales match those filters.<br><button class="btn btn-ghost btn-sm" data-act="lfclear" style="margin-top:8px">Clear the filter</button></div>`
       : `<div class="empty">No sales yet.</div>`;
@@ -16020,7 +16169,8 @@ function hasMyCash(){
    Not received. It goes away once nothing is waiting. Practice first. */
 const RECV_BOX_ON = true;   // live since b667 (with RECV_BAR_ON: the bar, not the old tile)
 const MINE_WIDE_ON = PRACTICE_NEW;   // b654: My cash grows wider for its lines (see layoutTotals)
-function recvTileHTML(){
+function recvTileHTML(){ return yrOff(recvTileHTML_); }   // b716: cash is never by the year
+function recvTileHTML_(){
   if(!RECV_BOX_ON || RECV_BAR_ON || !STATE || !ME) return '';
   const hs = handoversHere().filter(h=>mayAnswer(h)).sort((a,b)=>new Date(a.ts)-new Date(b.ts));
   if(!hs.length) return '';
@@ -16063,7 +16213,8 @@ function mcWaitLines(list){
     return `${esc(cs.map(c=>cashTrim(g.a[c], c)).join(' · ') || moneyLine(g.a))} waiting for ${esc(k)} to confirm${g.n > 1 ? ` <span class="mc-n">(${g.n} handovers)</span>` : ''}`; });
 }
 /* The window itself; only a Seller hands the cash over from it (a lead uses Track Cash). */
-function myCashTileHTML(){
+function myCashTileHTML(){ return yrOff(myCashTileHTML_); }   // b716: cash is never by the year
+function myCashTileHTML_(){
   const rh = rcHandTo(CUR_LOC), cash = myCash(), leads = plainSeller() || rh ? myLeads() : [];
   const to = leads.length===1 ? leads[0].name : globSeller() ? 'someone at Global Level' : 'your Event Lead';
   const withMe = moneyLine(cash.withMe);
@@ -16229,8 +16380,10 @@ function renderSellers(){
     return `<tr>${label!==null?`<td class="sb-place">${esc(label)}</td>`:''}<td>${cell(p.taken)}</td><td><b>${cell(p.withThem)}</b></td>
       <td>${cell(sub)}${moneyLine(p.waiting)?`<div class="muted-note">${esc(moneyLine(p.waiting))} awaiting confirmation</div>`:''}</td></tr>`;
   };
-  const keys = Object.keys(sellers).filter(k=>sellers[k].list.length || sellers[k].money.length || moneyLine(sellers[k].received) || moneyLine(sellers[k].waiting))
-    .sort((a,b)=>sellers[b].list.length-sellers[a].list.length);
+  // b716: what each one sold and took goes by Show; the cash they hold, inside, does not. Someone with nothing in the range shows only while they hold cash.
+  yrRun(()=>Object.values(sellers).forEach(g=>{ g.yl = yrList(g.list); g.ym = yrList(g.money); g.off = !!YRF; }));
+  const keys = Object.keys(sellers).filter(k=>{ const g = sellers[k]; return g.off ? g.yl.length || g.ym.length || moneyLine(g.withThem) || moneyLine(g.waiting) : g.list.length || g.money.length || moneyLine(g.received) || moneyLine(g.waiting); })
+    .sort((a,b)=>sellers[b].yl.length-sellers[a].yl.length);
   $('#sellerList').innerHTML = keys.map(k=>{
     const g = sellers[k], open = SB_OPEN.has(k);
     const mineAsks = asks.filter(h=>handKey(h)===k);
@@ -16240,9 +16393,9 @@ function renderSellers(){
         <span class="tw">${open?'▾':'▸'}</span>
         <span class="sb-who">${esc(g.name || '(no name given)')}${mineAsks.length
           ? `<span class="sb-badge" title="${mineAsks.length} cash handover${mineAsks.length===1?'':'s'} waiting">${mineAsks.length}</span>` : ''}</span>
-        <span class="sb-fig"><b>${sold(g.list,'big')}</b> Big Books</span>
-        <span class="sb-fig"><b>${sold(g.list,'aotm')}</b> Adventures</span>
-        <span class="sb-fig sb-money"><b>${cell(collectedAll(g.money))}</b></span>
+        <span class="sb-fig"><b>${sold(g.yl,'big')}</b> Big Books</span>
+        <span class="sb-fig"><b>${sold(g.yl,'aotm')}</b> Adventures</span>
+        <span class="sb-fig sb-money"><b>${cell(collectedAll(g.ym))}</b></span>
       </button>
       <div class="sb-cash"${open?'':' hidden'}>
         <table class="sb-table"><thead><tr>${places?'<th></th>':''}<th>Received</th><th>Pending submission</th><th>Submitted</th></tr></thead>
@@ -23285,9 +23438,63 @@ function finIdx(){
   D.seasons.forEach(x=>I.s[x.id]=x); D.regions.forEach(x=>I.r[x.id]=x); D.events.forEach(x=>I.e[x.id]=x);
   return I;
 }
-function finFiltered(f){
-  const D = FIN.D;
-  const ok = x => (!f.s || x.s===f.s) && (!f.r || x.r===f.r) && (!f.e || x.e===f.e) && (!f.f || x.f===f.f) && (!f.uE || f.uE.includes(x.e) || (f.u && !x.e && x.u===f.u)) &&
+/* ---- Years in Finance (b716, Gita, 29 Dec 2026: "For finances: Same as the sales pages, the slate is wiped clean and we look at
+   sales only from 2027 ... It should say, "overview - 2027) Expenses - 2027 ... In the overview date range, I need a dropdown added.
+   Last month, 3 months, six months, year, all time, individual years") ----
+   The same rule as the sales pages (yrRun), on Finance's own rows: a season with a year of its own counts whole in it, the rest by
+   the day in India. Dates typed in From and To take over; choosing under Show clears them. Reimbursements and Per-Book
+   Calculations are never by the year. */
+const YR_FIN = 'tbs_finshow';
+const finYrOn = () => YEARS_ON && !!FIN.D;
+const finYrDates = () => !!(FIN.f.from || FIN.f.to);
+const finYrSeason = () => { const s = finScopeF().s, x = s && FIN.D.seasons.find(v=>v.id===s); return (x && x.yr) || 0; };
+const finYrCur = () => { const f = finScopeF(); return f.s || f.r || f.e || f.f ? null : yrCurSeason(FIN.D.seasons); };
+function finYrKey(){
+  const own = finYrSeason(), def = 'y:' + (own || yrNow());
+  let k = ''; try{ k = sessionStorage.getItem(YR_FIN) || ''; }catch(e){}
+  if(k==='all' || YR_MONTHS.some(m=>m[0]===k)) return k;
+  if(k==='cur') return finYrCur() ? k : def;
+  if(k[0]==='y'){ const n = Number(k.slice(2)); if(own ? n===own : n > 2000 && n <= yrNow()) return k; }
+  return def;
+}
+const finDayPlus = x => { if(!x.i) return x.d; const t = new Date(x.d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + 1); return t.toISOString().slice(0, 10); };
+const yrDayStr = ms => new Date(ms + YR_IST).toISOString().slice(0, 10);
+function finYrPred(){
+  if(!finYrOn() || finYrDates()) return null;
+  const key = finYrKey(); if(key==='all') return null;
+  if(key==='cur'){ const c = finYrCur(); return {f:x=>x.s===c.id, e:()=>false}; }
+  const yr = {}; FIN.D.seasons.forEach(x=>{ yr[x.id] = x.yr || 0; });
+  if(key[0]==='y'){ const n = Number(key.slice(2)), next = yrDayStr(yrStart(YR_FROM));
+    const of = x => { if(yr[x.s]) return yr[x.s]; const d = finDayPlus(x), y = Number(d.slice(0, 4)); return !y ? null : d >= next ? Math.max(YR_FROM, y) : y; };
+    return {f:x=>{ const y = of(x); return y===null || y===n; }, e:x=>{ const y = of(x); return y!==null && y < n; }}; }
+  const from = yrDayStr(yrBack(YR_MONTHS.find(m=>m[0]===key)[2]));
+  return {f:x=>finDayPlus(x) >= from, e:x=>finDayPlus(x) < from};
+}
+const finYrLabel = () => finYrDates() ? (FIN.f.from || 'the start') + ' to ' + (FIN.f.to || 'today') : (k=>k==='cur' ? finYrCur().name : yrLabel(k))(finYrKey());
+/* " - 2027" after a heading. */
+const finYrHead = () => finYrOn() ? ` <span class="fp-yr no-edit">- ${esc(finYrLabel())}</span>` : '';
+const finYrTag = () => finYrOn() ? ' - ' + finYrLabel() : '';
+function finYrShowHTML(){
+  if(!finYrOn()) return '';
+  const own = finYrSeason(), f = finScopeF(), yr = {}, years = new Set([own || yrNow()]);
+  if(!own){ FIN.D.seasons.forEach(x=>{ yr[x.id] = x.yr || 0; }); const next = yrDayStr(yrStart(YR_FROM));
+    FIN.D.sales.concat(FIN.D.expenses).forEach(x=>{ if(f.s && x.s!==f.s) return; const d = finDayPlus(x); years.add(yr[x.s] || (d >= next ? Math.max(YR_FROM, Number(d.slice(0, 4))) : Number(d.slice(0, 4)))); }); }
+  const ys = [...years].filter(y=>y > 2000).sort((a, b)=>b - a), dates = finYrDates();
+  return `<label class="fin-yr">Show<select id="finShow">${dates ? '<option value="dates" selected>Dates I choose</option>' : ''}${yrOptsHTML(dates ? '' : finYrKey(), ys, finYrCur())}</select></label>`;
+}
+function finYrBind(root){ const el = root && root.querySelector('#finShow'); if(!el) return;
+  el.addEventListener('change', ()=>{ if(el.value==='dates') return; try{ sessionStorage.setItem(YR_FIN, el.value); }catch(e){} FIN.f.from = ''; FIN.f.to = ''; finRender(); }); }
+function finYrReset(){ try{ sessionStorage.removeItem(YR_FIN); }catch(e){} }
+/* "things pending from 2026 should still show, and should not be erased": still owed to us, and still to pay back, from before the range. */
+function finYrOld(){
+  const P = finYrPred(); if(!P) return null;
+  const {sales, exps} = finFiltered(FIN.f, true), a = finAgg(sales.filter(P.e), exps.filter(P.e)), k = finYrKey(), y = Number(k.slice(2)) - 1;
+  const lbl = k[0]==='y' ? 'From ' + y + (y > 2026 ? ' and before' : '') : 'From before';
+  return {pend: finPending(a) ? lbl + ': ' + finUsd(a.pend, a.ePend) : '', cur: finPending(a) ? finCurs(a.cur.pend) : '', reimb: finToRepay(a) ? lbl + ', still to pay back: ' + finUsd(a.reimb, a.eReimb) : ''};
+}
+function finFiltered(f, anyYear){
+  const D = FIN.D, P = anyYear ? null : finYrPred();
+  const ok = x => (!P || P.f(x)) && (!f.s || x.s===f.s) && (!f.r || x.r===f.r) && (!f.e || x.e===f.e) && (!f.f || x.f===f.f) && (!f.uE || f.uE.includes(x.e) || (f.u && !x.e && x.u===f.u)) &&
     (!f.from || x.d >= f.from) && (!f.to || x.d <= f.to);
   return { sales: D.sales.filter(ok), exps: D.expenses.filter(ok) };
 }
@@ -23297,6 +23504,7 @@ function finDrawAll(){ finRender(); }
 function finFiltersHTML(f, search){
   return `<div class="fin-filters">
     ${search ? finSearchHTML() : ''}
+    ${finYrShowHTML()}
     <label>From<input type="date" data-ff="from" value="${esc(f.from)}"></label>
     <label>To<input type="date" data-ff="to" value="${esc(f.to)}"></label>
     ${finCurPickHTML()}
@@ -23467,7 +23675,7 @@ function finOvwCols(){
     {l:'Net', cls:'fin-big fin-netc', f:a=>Object.assign(finNetParts(a), {neg: a.net < -0.004})},
     {l:'Margin', cls:'fin-mg', f:a=>({v: a.margin===null ? '—' : finVal({pct:true}, a.margin), neg: a.margin!==null && a.margin < 0})}];
 }
-function finOverviewFigs(a){
+function finOverviewFigs(a, old){   // old (b716): what is still waiting from before the range
   const g = finGrossParts(a), e = finExpParts(a), n = finNetParts(a);
   return [
     {k:'bb',   l:'Big Books Sold',    v:finUsd(a.bbu, a.eBb), sub:finDist(a.bb, a.bbg)},
@@ -23475,9 +23683,9 @@ function finOverviewFigs(a){
     ...(a.ot || a.otg ? [{k:'ot', l:'Other Sold', v:finUsd(a.otu, a.eOt), sub:finDist(a.ot, a.otg)}] : []),
     ...secExtra().filter(k=>a[k] || a[k+'g']).map(k=>({k, l:CAT_SHORT[k] + ' Sold', v:finUsd(a[k+'u'], a[finEK(k)]), sub:finDist(a[k], a[k+'g'])})),
     {k:'don',  l:'Donations',         v:finUsd(a.don, a.eDon), sub:'', cur:finCurs(a.cur.don)},
-    {k:'pend', l:'Pending Payments',  v:finUsd(a.pend, a.ePend), sub:'', cur:finCurs(a.cur.pend)},
+    {k:'pend', l:'Pending Payments',  v:finUsd(a.pend, a.ePend), sub:'', cur:finCurs(a.cur.pend), old: old && old.pend ? old.pend + (old.cur ? ' (' + old.cur + ')' : '') : ''},
     {k:'gross', l:g.l,                v:g.v, sub:'', ex:g.ex, cur:finCurs(a.cur.coll)},
-    {k:'exp',  l:e.l,                 v:e.v, sub:'', ex:e.ex, cur:finCurs(a.cur.exp)},
+    {k:'exp',  l:e.l,                 v:e.v, sub:'', ex:e.ex, cur:finCurs(a.cur.exp), old: old ? old.reimb : ''},
     {k:'net',  l:n.l,                 v:n.v, sub:a.margin===null ? '' : 'Margin ' + finVal({pct:true}, a.margin), ex:n.ex}]
     /* b436 (Gita, 17 Dec 12:08 IST): "NET always as the first number you see in Overview … its own line"
        (practice). The WhatsApp report follows the same order. */
@@ -23531,13 +23739,13 @@ function finOverviewRows(){
 }
 const finRepBtn = (part, title) => `<button type="button" class="btn btn-gold btn-sm sec-rep" data-act="finrep" data-part="${part}" title="${esc(title || 'Copy just this section for WhatsApp')}">📋</button>`;
 function finOverviewHTML(){
-  const O = finOverviewRows(), a = O.total, figs = finOverviewFigs(a);
+  const O = finOverviewRows(), a = O.total, figs = finOverviewFigs(a, finYrOld());
   /* b436: Net is a line of its own above the rest, everything in it on one line, an umbrella over the
      other figures. It scrolls sideways rather than spill if a phone is too narrow. */
   const netLine = m => `<div class="fin-tile fin-net fin-netline"><span class="fin-tl">${esc(m.l)}</span><span class="fin-tv">${m.v}</span>${
     m.sub ? `<span class="fin-ts">${esc(m.sub)}</span>` : ''}${m.ex ? `<span class="fin-ts fin-ex-l">${esc(m.ex).replace(/(\S*\$[\d,.]+)/, '<span class="fin-nw">$1</span>')}</span>` : ''}</div>`;
   const tiles = figs.map(m=>NET_TOP_ON && m.k==='net' ? netLine(m) : `<div class="fin-tile${m.k==='net'?' fin-net':''}${m.k==='exp'?' fin-exp':''}"><div class="fin-tl">${esc(m.l)}</div>
-    <div class="fin-tv">${m.v}</div>${m.sub ? `<div class="fin-ts">${finSubH(m.sub)}</div>` : ''}${m.cur ? `<div class="fin-ts fin-cur">${esc(m.cur)}</div>` : ''}${finExHTML(m, 'fin-ts')}</div>`).join('');
+    <div class="fin-tv">${m.v}</div>${m.sub ? `<div class="fin-ts">${finSubH(m.sub)}</div>` : ''}${m.cur ? `<div class="fin-ts fin-cur">${esc(m.cur)}</div>` : ''}${finExHTML(m, 'fin-ts')}${m.old ? `<div class="fin-ts fin-old">${esc(m.old)}</div>` : ''}</div>`).join('');
   /* The table under the totals (b297, Gita): for Big Books, Adventures and
      Other each Sold, Gifted, Distributed and Gross; then Total Gross, the
      rest, and Margin in a column of its own. It scrolls sideways when it
@@ -23691,10 +23899,10 @@ const qbIn = (pl, y) => !pl.length || pl.some(p=>p.t==='s' ? y.s===p.x.id : p.t=
    Finance's year is the fiscal year, from 8 October (Gita, 2026-10-20; it
    may move to 1 October, which is this one line). "2026–27" runs from
    8 Oct 2026 to 7 Oct 2027. */
-const FY_START = '10-08';
+const FY_START = YEARS_ON ? '01-01' : '10-08';   // b716 (Gita: "New Year - New Financial Year"): the calendar year, practice first
 const fyOf = d => { const y = Number(String(d).slice(0,4)); return String(d).slice(5,10) >= FY_START ? y : y - 1; };
 const fyRange = y => ({from:y + '-' + FY_START, to:qbShift((y+1) + '-' + FY_START, 0, -1)});
-const fyLabel = y => y + '–' + String(y+1).slice(2);
+const fyLabel = y => YEARS_ON ? String(y) : y + '–' + String(y+1).slice(2);
 function qbRange(st){
   const now = new Date(), y = now.getUTCFullYear(), m = now.getUTCMonth();
   const ym = (yy, mm) => new Date(Date.UTC(yy, mm, 1));
@@ -24328,7 +24536,7 @@ function finCompareHTML(){
       ${D.mayEdit ? `<div class="muted-note">Rename a group here to move it: type the name of another group to join it, or a new name to start one.</div>` : ''}</div>`;
 }
 function finBind(){
-  const m = finRoot();
+  const m = finRoot(); finYrBind(m);
   m.querySelectorAll('[data-ff]').forEach(el=>el.addEventListener('change', ()=>{
     FIN.f[el.dataset.ff] = el.value; finDrawAll();
   }));
@@ -24721,7 +24929,7 @@ function finRender0(){
   if(sec==='todo'){ finDraw(); return; }
   if(sec==='expenses' || sec==='perbook'){
     /* Expenses on their own again (b305, Gita): Dollars Received moved to the Overview. */
-    $('#fpBody').innerHTML = `<h2 class="fp-h">${sec==='perbook' ? 'Per-Book Calculations' : 'Expenses'} ${finRepBtn('expenses')} ${finCsvBtn('expenses')}</h2>${finScopeNote()}${
+    $('#fpBody').innerHTML = `<h2 class="fp-h">${sec==='perbook' ? 'Per-Book Calculations' : 'Expenses' + finYrHead()} ${finRepBtn('expenses')} ${finCsvBtn('expenses')}</h2>${finScopeNote()}${
       sec==='perbook' ? '<div class="muted-note fin-pb-note">How each printing and shipping bill is shared out over its books: a line for each place the books went to, with what it carries now. Each bill itself, whole, is in Expenses.</div>' : ''}
       <div class="fin-one"><section class="fin-col" id="finExS">${finExpSecHTML()}</section></div>`;
     finBindExpSec(); finChartsMount(); return;
@@ -24741,7 +24949,7 @@ function finRender0(){
   FIN.f = Object.assign({}, FIN.f, f);
   const title = finSecName(sec);
   /* Practice (b305, Gita): Dollars Received under the table. */
-  $('#fpBody').innerHTML = `<h2 class="fp-h">${title} ${finRepBtn('figures')} ${finCsvBtn('overview')}</h2>${finScopeNote()}${finOverviewHTML()}${
+  $('#fpBody').innerHTML = `<h2 class="fp-h">${title}${finYrHead()} ${finRepBtn('figures')} ${finCsvBtn('overview')}</h2>${finScopeNote()}${finOverviewHTML()}${
     `<section class="fin-dr-ov" id="finDrS">${finDrSecHTML()}</section>`}`;
   finBind(); finDrBind();
   finChartsMount();
@@ -24775,6 +24983,7 @@ function bcCardTitle(x){
 /* A shipping cost's share at a place its books were sent on to (b344): its
    own amount only, not the whole batch's Original. */
 const bcShipShare = x => !!(x.of && x.bookLink && (x.bookLink.k==='ship' || x.bookLink.k==='tx' || (x.bookLink.k==='print' && x.bookLink.ship)));
+const finInScope = (x, f) => (!f.s || x.seasonId===f.s) && (!f.r || x.regionId===f.r) && (!f.e || x.location===f.e) && (!f.f || x.location===f.f) && (!f.uE || f.uE.includes(x.location));
 function finExpList(){
   const f = finScopeF(), usd = {}, ff = FIN.f;
   const ux = {}, fx = {}; ((FIN.D && FIN.D.expenses) || []).forEach(x=>{ usd[x.id] = x.usd; ux[x.id] = x.usdExact; fx[x.id] = x; });
@@ -24788,7 +24997,9 @@ function finExpList(){
     // Its share here is a cost of this place, never a second thing to pay back.
     all.push(Object.assign({}, x, {id:d.id, of:d.of, amt0:x.amt0!=null ? x.amt0 : x.amt, amt:d.amt, bh:d.bh, bw:null, rb0:null, bn:d.bn, pn:d.pn, date:d.d, location:d.loc, regionId:d.rg, seasonId:d.s, placeLabel:d.pl, receipts:[],
       kind: x.kind==='reimburse' ? 'record' : x.kind, status: x.kind==='reimburse' ? 'recorded' : x.status})); });
-  return all.filter(x=>(!f.s || x.seasonId===f.s) && (!f.r || x.regionId===f.r) && (!f.e || x.location===f.e) && (!f.f || x.location===f.f)
+  const P = FINP.sec==='expenses' ? finYrPred() : null, dy = x => ({s:x.seasonId, d:x.date});   // b716: Reimbursements and Per-Book Calculations are never by the year
+  finExpList.old = !P ? [] : all.filter(x=>P.e(dy(x)) && x.kind==='reimburse' && x.status==='pending' && !x.partnerId && finInScope(x, f)).map(x=>Object.assign({}, x, {usd:usd[x.id], usdExact:ux[x.id]}));
+  return all.filter(x=>(!P || P.f(dy(x))) && (!f.s || x.seasonId===f.s) && (!f.r || x.regionId===f.r) && (!f.e || x.location===f.e) && (!f.f || x.location===f.f)
       && (!f.uE || f.uE.includes(x.location)) && (!ff.from || x.date >= ff.from) && (!ff.to || x.date <= ff.to))
     .map(x=>Object.assign({}, x, { desc: bcCardTitle(x), desc0: x.desc, usd: usd[x.id]===undefined ? null : usd[x.id], usdExact: ux[x.id], who: x.forName || x.byName || '',
       type: x.category==='Other' && x.catOther ? 'Other: ' + x.catOther : (x.category || 'Other') }));
@@ -24807,6 +25018,8 @@ function finExpTotals(list){
     if(x.kind==='reimburse' && x.status==='pending'){ const y = rbFix(x); T.due += y.usd || 0; T.dueN++; (T.dueList = T.dueList || []).push(y); if(!x.usdExact) T.estDue = 1; }
   });
   T.current = T.all - T.due;
+  if(list.length===undefined || !finYrOn()) return T;
+  T.old = (finExpList.old || []).map(rbFix);   // b716
   return T;
 }
 /* ---- Dollars received (b267, Gita): "took X in Y currency from this event,
@@ -24998,13 +25211,14 @@ function finMix(o){
   return ks.map(c=>c==='USD' ? finUsd(o[c]) : cashFmt(o[c], c)).join(' + ');
 }
 function finExpFigs(T){
-  const ex = {l:'Expenses', v:finUsd(T.current, T.est), sub:'', ex:T.due > 0.004 ? 'Expected ' + finUsd(T.all, T.est) : ''};
+  const ex = {l:'Expenses', v:finUsd(T.current, T.est), sub:'', ex:T.due > 0.004 ? 'Expected ' + finUsd(T.all, T.est) : '',
+    old: T.old && T.old.length ? (k=>k[0]==='y' ? 'From ' + (Number(k.slice(2)) - 1) + (Number(k.slice(2)) > 2027 ? ' and before' : '') : 'From before')(finYrKey()) + ', still to pay back: ' + (finPayText(T.old) || finUsd(T.old.reduce((t, x)=>t + (x.usd||0), 0))) : ''};
   return [ex, {l:'Reimbursements Due', v:esc(finPayText(T.dueList || []) || finUsd(0)), sub: T.dueN ? T.dueN + ' to be reimbursed' : ''}];
 }
 function finExpBarHTML(T, only){
   const figs = finExpFigs(T).filter((m,i)=>only===undefined || i===only);
   return `<div class="fin-tiles ${only===undefined ? 'fin-tiles2' : 'fin-tiles1'}">${figs.map((m,i)=>`<div class="fin-tile${i===0?' fin-exp':''}"><div class="fin-tl">${esc(m.l)}</div>
-    <div class="fin-tv">${m.v}</div>${m.sub ? `<div class="fin-ts">${finSubH(m.sub)}</div>` : ''}${finExHTML(m, 'fin-ts')}</div>`).join('')}</div>`;
+    <div class="fin-tv">${m.v}</div>${m.sub ? `<div class="fin-ts">${finSubH(m.sub)}</div>` : ''}${finExHTML(m, 'fin-ts')}${m.old ? `<div class="fin-ts fin-old">${esc(m.old)}</div>` : ''}</div>`).join('')}</div>`;
 }
 /* b447 (Gita, 17 Dec 13:27 IST: "In the per-book calculations, there should be the ability to see the price
    per book in the region where someone is … Global Level, and then down through the regions … choose the
@@ -25114,7 +25328,7 @@ function finSendLinkModal(){
   if(n) n.focus();
 }
 function finWaExpBar(T, L){
-  finExpFigs(T).forEach(m=>{ L.push(m.l + ' - ' + m.v); if(m.sub) L.push('   ' + m.sub); if(m.ex) L.push('   ' + m.ex.replace(/^(Expected \w+) /, '$1 - ')); });
+  finExpFigs(T).forEach(m=>{ L.push(m.l + ' - ' + m.v); if(m.sub) L.push('   ' + m.sub); if(m.ex) L.push('   ' + m.ex.replace(/^(Expected \w+) /, '$1 - ')); if(m.old) L.push('   ' + m.old); });
 }
 /* Dollars always last and never in brackets (Gita, 2026-10-20): "(500 ден) $9.08",
    so a glance down the list reads dollars, and the bracket shows which are worked out. */
@@ -25257,6 +25471,7 @@ function finExpSecHTML(){
         `<option value="${k}" ${E.sort===k?'selected':''}>${l}</option>`).join('')}</select></label>
       <label>Order<select id="finExDir"><option value="-1" ${E.dir<0?'selected':''}>${E.sort==='date'?'Newest first':E.sort==='amount'?'Largest first':'Z to A'}</option>
         <option value="1" ${E.dir>0?'selected':''}>${E.sort==='date'?'Oldest first':E.sort==='amount'?'Smallest first':'A to Z'}</option></select></label>
+      ${FINP.sec==='expenses' ? finYrShowHTML() : ''}
       <label>From<input type="date" data-ff="from" value="${esc(FIN.f.from)}"></label>
       <label>To<input type="date" data-ff="to" value="${esc(FIN.f.to)}"></label>
     </div>
@@ -25363,7 +25578,8 @@ function finBindExpSec(){
   $('#finExDir').addEventListener('change', e=>{ E.dir = Number(e.target.value); finExpensesRender(); });
   root.querySelectorAll('[data-xf]').forEach(c=>c.addEventListener('change', ()=>{
     const set = c.dataset.xf==='type' ? E.types : E.sts; if(c.checked) set.add(c.value); else set.delete(c.value); finExpensesRender(); }));
-  root.querySelectorAll('[data-ff]').forEach(el=>el.addEventListener('change', ()=>{ FIN.f[el.dataset.ff] = el.value; finExpensesRender(); }));
+  root.querySelectorAll('[data-ff]').forEach(el=>el.addEventListener('change', ()=>{ FIN.f[el.dataset.ff] = el.value; if(YEARS_ON) finRender(); else finExpensesRender(); }));   // b716: the heading names the dates
+  finYrBind(root);
 }
 /* Redraw just the Expenses half, so the Reimbursements half stays as it is. */
 function finExpensesRender(){
@@ -26112,7 +26328,7 @@ function finCsvSave(name, rows){
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['﻿' + rows.map(r=>r.map(cell).join(',')).join('\r\n')], {type:'text/csv'}));
   // Plain letters only: Chrome names the file "download" if it has · or accents.
-  a.download = (name + ' ' + (finScopeName() || 'Everywhere').replace(/ · /g, ' - ') + ' ' + new Date().toISOString().slice(0,10))
+  a.download = (name + (/^(Finance Overview|Expenses)$/.test(name) ? finYrTag() : '') + ' ' + (finScopeName() || 'Everywhere').replace(/ · /g, ' - ') + ' ' + new Date().toISOString().slice(0,10))
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7e]+/g, '-').replace(/[\\/:*?"<>|]+/g, '-') + '.csv';
   document.body.appendChild(a); a.click(); a.remove();
   FIN.lastCsv = {name:a.download, rows};
@@ -26156,15 +26372,16 @@ function finCsvDownload(part){
    "label - value", nothing said twice, and the books in the app's one form,
    27 Sold + 3 Gifts = 30 Distributed. Everything comes from the same figures
    the page draws, so a report never disagrees with the screen. */
-function finWaFigs(a, L){
-  finOverviewFigs(a).forEach(m=>{
+function finWaFigs(a, L, old){
+  finOverviewFigs(a, old).forEach(m=>{
     const zero = {bb:!(a.bb||a.bbg), av:!(a.av||a.avg), don:!a.don, pend:!finPending(a), exp:!a.exp}[m.k];
-    if(zero) return;
+    if(zero && !m.old) return;
     L.push(m.l + ' - ' + m.v);
     if(m.sub) L.push('   ' + m.sub);
     if(m.cur) L.push('   ' + m.cur);
     // Just "Expected" under its figure (Gita, 2026-10-20): the title is not said twice.
     if(m.ex) L.push('   ' + m.ex.replace(/^Expected /, 'Expected - '));
+    if(m.old) L.push('   ' + m.old);
   });
 }
 function finWaRows(L){
@@ -26229,7 +26446,7 @@ function finReportText(part){
     if(L.length>at){ if(!part && heading) L.splice(at, 0, '*' + heading.toUpperCase() + '*'); L.push(''); }
   };
   const O = sec==='overview' ? finOverviewRows() : null;
-  if(part==='figures' || (!part && sec==='overview')) run('Overview', L=>finWaFigs(O.total, L));
+  if(part==='figures' || (!part && sec==='overview')) run('Overview', L=>finWaFigs(O.total, L, finYrOld()));
   if(part==='rows' || (!part && sec==='overview')) run(O.what, finWaRows);
   if(!part && sec==='overview') run('Dollars Received', finWaDr);
   if(part==='report') run('', finWaReport);
@@ -26241,7 +26458,8 @@ function finReportText(part){
   if(!part && (sec==='expenses' || sec==='perbook')) run('', finWaExpenses);
   if(!part && sec==='reimb') run('', finWaReimb);
   if(part==='visual' || (!part && sec==='visual')) run('Expenses by Type', finWaVisual);
-  if(!part && L.length) L.unshift('*' + where + ' — Finance ' + finSecName(sec) + '*', '');
+  if(!part && L.length) L.unshift('*' + where + ' — Finance ' + finSecName(sec) + (sec==='overview' || sec==='expenses' ? finYrTag() : '') + '*', '');
+  else if(L.length && finYrOn() && (sec==='overview' || sec==='expenses') && /^(figures|rows|expenses)$/.test(part||'')) L.unshift('*' + finSecName(sec) + finYrTag() + '*', '');
   return L.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 function finShareReport(part){
@@ -27489,14 +27707,16 @@ function buildReport(part, opts){
   const section = (key, fn) => {
     if(!want(key)) return;
     const at = L.length;
-    fn();
+    // b716: what sold and what came in follow Show, as on the screen; what is waiting does not.
+    if(YEARS_ON && /^(books|cash|netseason)$/.test(key)) yrRun(()=>{ s = yrList(s0); try{ if(!full && yrTag()) L.push('*' + yrTag() + '*', ''); const n = L.length; fn(); if(!full && L.length===n) L.splice(at); } finally{ s = s0; } }); else fn();
     while(L.length>at && L[L.length-1]==='') L.pop();
     if(full){
       const body = L.splice(at);
       if(body.length) chunks[key] = ['*' + TITLE[key] + '*'].concat(body, ['']);
     }else if(L.length>at) L.push('');
   };
-  const s = combo ? (STATE.sales||[]).filter(x=>opts.saleOk ? opts.saleOk(x) : combo.has(x.location)) : scopedSales().concat(opts && opts.sheetPo ? sheetPosHere() : []);
+  let s = combo ? (STATE.sales||[]).filter(x=>opts.saleOk ? opts.saleOk(x) : combo.has(x.location)) : scopedSales().concat(opts && opts.sheetPo ? sheetPosHere() : []);
+  const s0 = s;
   const money = !hideMoney() && !(!combo && rlDue());   // b684
   const nf = n => fmt(n);
   const line = (label, value) => L.push(label + ' - ' + value);
@@ -27685,8 +27905,10 @@ function buildReport(part, opts){
     /* A list of individual transactions with times is the app's own log, not
        something to read on a phone. What is useful is how much each title
        brought in, so that is what this reports. */
+    const rows = combo ? s : s.concat(sheetSoldHere()), yrs = yrLogYears(rows);   // b716: year by year, as the log's headings
+    (yrs.length ? yrs : [0]).forEach(yr=>{ if(yr){ gap(); L.push('— ' + yr + ' —'); }
     const byBook = {};
-    (combo ? s : s.concat(sheetSoldHere())).forEach(x=>{   // b575: as the Sales Log on screen
+    rows.filter(x=>!yr || yrLogYear(x)===yr).forEach(x=>{   // b575: as the Sales Log on screen
       if(!received(x)) return;
       const n = x.bookId ? bookById(x.bookId).name : 'Donation';
       legs(x).forEach(l=>{
@@ -27704,7 +27926,7 @@ function buildReport(part, opts){
       L.push('');
       L.push('— CONSIGNMENT —');
       theirs.forEach(n=>line(n, money(byBook[n])));
-    }
+    } });
     gap();
   });
 
@@ -27754,7 +27976,7 @@ function buildReport(part, opts){
     const eq = (e, v) => (e ? ' (≈ ' : ' (= ') + (v < 0 ? '−' : '') + '$' + usd2(Math.abs(v)) + ')';
     const totUsd = ourSales.reduce((t,x)=>t+saleUsd(x), 0), eTot = ourSales.some(x=>!usdExact(x));
     if(curs(ourGrand).length) line('Total Collections', text(ourGrand) + eq(eTot, totUsd));
-    { const pg = combo ? {} : collectedAll(poPaysHere());   // b647: as on the totals card
+    { const pg = combo ? {} : collectedAll(yrList(poPaysHere()));   // b647: as on the totals card
       if(curs(pg).length) line('Total Collections (Pre-Order)', text(pg)); }
 
     /* At season level, the same picture region by region as the dashboard:
@@ -27766,7 +27988,7 @@ function buildReport(part, opts){
     if(parts.length){
       const byRegion = parts.map(r=>{
         const locs = r.locs, got = {}, mine = [], spent = [];
-        (STATE.sales||[]).forEach(x=>{
+        yrList(STATE.sales||[]).forEach(x=>{
           if(!x || !(r.sale ? r.sale(x) : locs.includes(x.location)) || pendingFlag(x) || isPartnerSale(x)) return;
           mine.push(x);
           legs(x).forEach(l=>{ if(l.type && l.type!=='Gift' && l.amt) got[l.cur]=(got[l.cur]||0)+l.amt; });
@@ -27834,7 +28056,7 @@ function buildReport(part, opts){
     // Just the place and "Totals" — e.g. "London Totals".
     const where = combo ? (opts.title||'Combined') : CUR_LEVEL==='season' ? (STATE.seasonName||'Season')
       : [ (currentRegion()||{}).name, CUR_LEVEL==='event' ? locName(CUR_LOC) : '' ].filter(Boolean).join(' — ');
-    L.unshift('*' + where + ' Totals*', '');
+    L.unshift('*' + where + ' Totals' + (yrTag() ? ' - ' + yrTag() : '') + '*', '');
   }
   return L.join('\n').replace(/\n{3,}/g,'\n\n').trim();
 }

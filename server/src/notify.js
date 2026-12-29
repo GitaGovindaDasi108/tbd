@@ -79,6 +79,16 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
           text: fresh.length === 1 ? 'New feature: set who may use “' + fresh[0].label + '”.' : fresh.length + ' new features: set who may use them.' }]);
       }
     } catch (e) { console.log('notices perm: ' + e); }
+    /* b716 (Gita, 29 Dec: "For this round, just have the app developer get notifications as to which events/regions/
+       seasons need to be evaluated for closure so as to not overwhelm everyone else"). */
+    try {
+      if (practice && auth.isDev(email)) {
+        const pl = (n, w) => n + ' open ' + w + (n === 1 ? '' : 's');
+        app.sheetMemoClear_(); app.setSeasonContext_('');
+        take(app.yearCloseFind_().map(x => ({ key: 'yrc:' + x.season, group: 'todo', kind: 'yearclose', loc: '', place: x.name, season: x.season, region: '', event: '', at: 0,
+          lines: x.lines, text: 'Evaluate for closing: ' + x.name + ' is still open' + (x.regions || x.events ? ' (' + [x.regions ? pl(x.regions, 'region') : '', x.events ? pl(x.events, 'event') : ''].filter(Boolean).join(', ') + ')' : '') + '.' })));
+      }
+    } catch (e) { console.log('notices year: ' + e); }
     // Sign-in requests, for those who can give roles.
     if (universal || people.givesAny(P, grants, false)) {
       try {
@@ -477,7 +487,7 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     instmon: 'Request (Payment Plan)', signin: 'Request (Sign-in)', claim: 'Request (Claim)',
     pay: 'To Do (Payment)', pre: 'To Do (Pre-order)', count: 'To Do (Count)', cash: 'To Do (Cash)', cashflag: 'To Do (Cash)', extrasale: 'To Do (Possible Logging Error)',
     change: 'To Do (Change)', receive: 'To Do (Receive Books)', transit: 'To Do (Receive Books)', inst: 'To Do (Payment Reminder)', ready: 'To Do (Ready for Sales)', ordship: 'To Do (Order to Ship)',
-    permnew: 'To Do (Permissions)', pocity: 'To Do (Pre-order City)' };
+    permnew: 'To Do (Permissions)', yearclose: 'To Do (Evaluate for Closing)', pocity: 'To Do (Pre-order City)' };
   function pushLine(n) {
     if (n.kind === 'lowcrit' || n.kind === 'lowrev') return 'Stock Alert (' + String(n.text || '').split(': ')[0] + ')';
     return PUSH_KIND[n.kind] || (isAsk(n) ? 'Request' : 'To Do');

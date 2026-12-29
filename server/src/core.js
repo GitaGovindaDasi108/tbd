@@ -46,6 +46,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   app.setGpayClose_(true);   // b623: an event closes only once its out-of-house GPays are transferred; live since b626 (Gita, 27 Dec)
   app.setXferPre_(true);   // b682: a region's Pre-Settings; live since b691 (Gita, 29 Dec 2026)
   if (practice) app.setLyGrossOn_(true);   // b674: last year's gross sales, for the WhatsApp report; practice first
+  app.setYears_(!!practice);   // b716: data years (2027 fresh, 2026 kept), practice first
   if (practice) app.setCascadeOn_(true);   // b429: undoing a transfer takes back what followed it
 
   /* ---- Undo / redo for people, roles and each person's own settings (b361) ----
@@ -427,6 +428,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     if (!REOPEN_FIXED) { REOPEN_FIXED = true; try { app.sheetMemoClear_(); app.setSeasonContext_(''); app.reopenParentsFix_(); } catch (err) { console.log('reopenParentsFix_: ' + err); }
       try { app.sheetMemoClear_(); app.setSeasonContext_(''); app.whoFill_(); } catch (err) { console.log('whoFill_: ' + err); } 
       try { app.sheetMemoClear_(); app.setSeasonContext_(''); datesFill(); } catch (err) { console.log('datesFill: ' + err); } }   // b570 and b603, once
+    if (!YR_DONE) try { app.sheetMemoClear_(); app.setSeasonContext_(''); yearRoundName(); } catch (err) { console.log('yearRoundName: ' + err); }   // b716, once
     try {
       const out = await request1(e);
       try { app.setRealBy_(''); } catch (err) {}   // b658: what follows is the app's own work
@@ -573,6 +575,29 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       action: 'datesFill', text: 'Filled in the dates of ' + n + ' seasons, regions and events, from the dates sheet', locs: '', regions: '', moves: '',
       undo: JSON.stringify({ type: 'jrn' }), undoneAt: '', undoneBy: '', parts: '', undoneParts: '', jrn, redo: '', whoKey: own ? 'e:' + own : '' });
     app.cacheClear_();
+  }
+  /* b716: the Year-Round season is one season for every year, so "Year-Round '26" becomes "Year-Round", once
+     (practice first; after a start-over the copy from live has its old name, so it is done again). One row and
+     one Activity Log line, which ↶ takes back. */
+  const YR_KEY = 'yearRound716';
+  let YR_DONE = false;
+  function yearRoundName() {
+    if (!practice || YR_DONE) return;
+    YR_DONE = true;
+    if (kv.getProp(YR_KEY) || !app.dbHas_('_seasons')) return;
+    const x = app.yearRoundOld_();
+    if (!x) return;
+    kv.setProp(YR_KEY, new Date().toISOString());   // before the journal opens, so ↶ never makes it run again
+    app.jrnBegin_();
+    let jrn = '';
+    try { app.dbUpdate_('_seasons', { seasonId: x.id }, { name: x.to }); jrn = app.jrnDiff_(); }
+    finally { app.jrnAbort_(); }
+    const own = auth.ownerList()[0] || '';
+    app.activitySheet_();
+    app.dbInsert_('_activity', { id: 'Ayearround716', ts: new Date(), season: x.id, who: 'The app',
+      action: 'saveSeason', text: 'Renamed the season “' + x.from + '” to “' + x.to + '”, as it goes on every year', locs: '', regions: '', moves: '',
+      undo: JSON.stringify({ type: 'jrn' }), undoneAt: '', undoneBy: '', parts: '', undoneParts: '', jrn, redo: '', whoKey: own ? 'e:' + own : '' });
+    app.cacheClear_(); app.markDirtyAll_(); app.sheetMemoClear_();
   }
   /* b470: an event whose last day (Finance's dates) has passed counts its dollars at that day's rates. Looked at
      on the regular check at most once an hour; one row is written per event, once. */
@@ -1953,6 +1978,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     const base = {};
     (app.dbHas_('_labels') ? app.objectsOf_('_labels') : []).forEach(x => { if (x && String(x.key)) base[String(x.key)] = String(x.text == null ? '' : x.text); });
     kv.setProp('labelsBase', JSON.stringify(base));
+    kv.delProp(YR_KEY); YR_DONE = false;   // b716: live's copy has the old name again
   }
 
   /* Fetch what the rules asked for and could not have (see google.js). */

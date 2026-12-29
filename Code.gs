@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b715';
+var SERVER_BUILD = 'b716';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -422,7 +422,11 @@ function expUsd_(x, loc) {
    each place's own rates (a closed season's frozen ones), dollars received
    where entered, exactly as the totals elsewhere. Read-only. */
 function financeData_() {
-  var seasons = seasonsOrdered_().map(function (s) { return { id: s.seasonId, name: s.name, closed: !!s.closedAt }; });
+  var seasons = seasonsOrdered_().map(function (s) {
+    var o = { id: s.seasonId, name: s.name, closed: !!s.closedAt };
+    if (YEARS_ON_) o.yr = seasonYears_()[s.seasonId] || 0;   // b716
+    return o;
+  });
   var regs = {}, evs = {}, whOf = {}, partners = {};
   /* In the app's own order (b254): each season's regions as regionsOrdered_
      puts them (their sort, then as created, closed ones last A to Z), and the
@@ -483,6 +487,8 @@ function financeData_() {
       // b269: its dollars are worked out from a rate (shown with ~), not money counted in dollars.
       ue: other && usdActualIn_(s.usdActual) === '' ? 1 : 0,
       u: w.e ? '' : String(subTag[String(s.bundle || '')] || subTag[String(s.saleId)] || '') });
+    // b716: sold after midnight in India, while its day here (in UTC) is still the one before.
+    if (YEARS_ON_ && istDay_(s.ts) !== sales[sales.length - 1].d) sales[sales.length - 1].i = 1;
     // b295: the Adventures among uncategorized sales' books.
     if (type === 'UNCAT' && Number(s.aqty) > 0) sales[sales.length - 1].qa = Number(s.aqty);
     // b392 (Gita): what is still owed, in the currencies it is owed in.
@@ -5869,11 +5875,14 @@ function ensureHQ_() {
    state beside it. A closed season carries the rates it was frozen at, so its
    dollar figures add up at HQ exactly as they do in the season itself. */
 function everywhere_(sales, inv) {
+  var yr = YEARS_ON_ ? seasonYears_() : null, cd = yr ? costDays_() : {};   // b716
   return {
     seasons: seasonsOrdered_().map(function (x) {
       var rates = null;
       if (x.closedAt && x.frozenRates) { try { rates = (JSON.parse(x.frozenRates) || {}).RATES || null; } catch (e) {} }
-      return { seasonId: x.seasonId, name: x.name, closedAt: x.closedAt ? dateText_(x.closedAt) : '', rates: rates };
+      var o = { seasonId: x.seasonId, name: x.name, closedAt: x.closedAt ? dateText_(x.closedAt) : '', rates: rates };
+      if (yr) o.yr = yr[x.seasonId] || 0;
+      return o;
     }),
     regions: objectsOf_('_regions').filter(function (r) { return r && r.regionId; }).map(function (r) {
       return { regionId: String(r.regionId), name: String(r.name), whLoc: String(r.whLoc || ''),
@@ -5888,8 +5897,10 @@ function everywhere_(sales, inv) {
     partners: partnersAll_().map(function (pt) { return { partnerId: pt.partnerId, regionId: pt.regionId, name: pt.name }; }),
     shipments: shipmentsAll_(),
     costs: objectsOf_('_costs').filter(function (x) { return x && x.id; }).map(function (x) {
-      return { id: String(x.id), location: String(x.location || ''), cur: String(x.cur || ''),
+      var o = { id: String(x.id), location: String(x.location || ''), cur: String(x.cur || ''),
                amt: Number(x.amt) || 0, partnerId: String(x.partnerId || ''), category: String(x.category || '') };
+      if (yr) o.ts = cd[o.id] || x.ts;   // b716: which year it counts in
+      return o;
     }),
     sales: sales,
     inventory: inv,
@@ -6181,7 +6192,7 @@ var TABLE_KEYS_ = {
 /* Rows read during this request, per table. Any write drops the lot, so a
    read never sees data older than the last change. */
 var _sheetMemo = {};
-function sheetMemoClear_() { _sheetMemo = {}; bookMemoClear_(); _locFxMemo = null; _seasonFxMemo = null; }
+function sheetMemoClear_() { _sheetMemo = {}; _yearMemo = null; bookMemoClear_(); _locFxMemo = null; _seasonFxMemo = null; }
 
 /* { cols: [...], rows: [ {col: value} ] } for one table, read once per request. */
 function storeRead_(t) {
@@ -7071,8 +7082,11 @@ function readState() {
     drOff: (function () { try { return !!(JSON.parse(propGet_('drOff') || '{}') || {})[activeSeasonId_()]; } catch (e) { return false; } })(),   // b470
     seasonName: isHQ_() ? 'Global Level' : ((seasonById_(activeSeasonId_()) || {}).name || getSeasonName_()),
     seasons: seasonsOrdered_().map(function (x) {
-      return { seasonId: x.seasonId, name: x.name, closedAt: x.closedAt };
+      var o = { seasonId: x.seasonId, name: x.name, closedAt: x.closedAt };
+      if (YEARS_ON_) { var y = seasonYears_()[x.seasonId] || 0, dt = seasonDates_()[x.seasonId]; o.yr = y; if (dt) { o.from = dt.from || ''; o.to = dt.to || ''; } }   // b716
+      return o;
     }),
+    yearNow: YEARS_ON_ ? yearNow_() : undefined,
     // Every consignment group in every season, so a title is only "left over"
     // when its group is truly gone — not merely in another season.
     allPartnerIds: partnersAll_().map(function (pt) { return pt.partnerId; }),
@@ -7136,10 +7150,12 @@ function readState() {
     // on a deployment where initialize has not been run yet.
     costs: objectsOf_('_costs').filter(function (x) { return x && x.id; })
       .map(function (x) {
-        return { id: String(x.id), ts: x.ts, location: String(x.location || ''),
+        var o = { id: String(x.id), ts: x.ts, location: String(x.location || ''),
                  category: String(x.category || 'Other'), payType: String(x.payType || ''),
                  cur: String(x.cur || ''), amt: Number(x.amt) || 0, note: String(x.note || ''),
                  partnerId: String(x.partnerId || ''), by: String(x.by || ''), byId: String(x.byId || '') };
+        if (YEARS_ON_ && costDays_()[o.id]) o.day = costDays_()[o.id];   // b716: the day it is for, when not the day it was recorded
+        return o;
       }),
     payouts: objectsOf_('_payouts').filter(function (x) { return x && x.id; })
       .map(function (x) {
@@ -16774,6 +16790,66 @@ function lowStockAt_(review, critical, skip) {
   out.all.sort(function (a, b) { return a.qty - b.qty || a.name.localeCompare(b.name); });
   out.low.sort(function (a, b) { return a.qty - b.qty || a.name.localeCompare(b.name); });
   return out;
+}
+
+/* ---- Years (b716, Gita, 29 Dec 2026, 11:01 PM IST: "New Year - New Financial Year ... we need to have data years") ----
+   Practice first. A record's year is always worked out, never written on it, so the new year rewrites nothing:
+   - a season counts whole in the year its last day falls in (Finance's season dates), or the year in its name:
+     Book Tour '27 is all 2027, its December 2026 sales too; Kartika '26 stays 2026, paid back in January or not;
+   - Year-Round (and Global Level, and a season with no dates and no year in its name) has no year of its own (0):
+     each sale and expense counts by its own day, in India. */
+var YEARS_ON_ = false;
+function setYears_(v) { YEARS_ON_ = !!v; }
+var YEARS_FROM_ = 2027;   // until 1 January 2027 the practice app already works in 2027 ("I need to be able to see it before the new year turns")
+function istDay_(v) { var d = v instanceof Date ? v : new Date(v); return isNaN(d.getTime()) ? '' : new Date(d.getTime() + 19800000).toISOString().slice(0, 10); }
+function yearNow_() { return Math.max(YEARS_FROM_, Number(istDay_(new Date()).slice(0, 4))); }
+function seasonYear_(name, to) {
+  name = String(name || '');
+  if (/year[\s\-–]*round/i.test(name)) return 0;
+  var m = /^(\d{4})-\d\d-\d\d$/.exec(String(to || '')); if (m) return Number(m[1]);
+  m = /\b(20\d\d)\b/.exec(name) || /['’‘](\d\d)\b/.exec(name);
+  return m ? (m[1].length === 4 ? Number(m[1]) : 2000 + Number(m[1])) : 0;
+}
+var _yearMemo = null;
+function yearMemo_() {
+  if (_yearMemo) return _yearMemo;
+  var dt = {}, yr = {}, cd = {};
+  try { dt = (JSON.parse(propGet_('placeDates') || '{}') || {}).seasons || {}; } catch (e) { dt = {}; }
+  seasonsAll_().forEach(function (x) { if (x.seasonId !== HQ_ID) yr[x.seasonId] = seasonYear_(x.name, (dt[x.seasonId] || {}).to); });
+  // An expense entered on another day than the one it is for counts on the day it is for.
+  var day = {}; objectsOf_('_expenses').forEach(function (x) { if (x && x.id && /^\d{4}-\d\d-\d\d/.test(String(x.date || ''))) day[String(x.id)] = String(x.date).slice(0, 10); });
+  objectsOf_('_costs').forEach(function (x) { var d = x && day[String(x.id)]; if (d && d !== istDay_(x.ts)) cd[String(x.id)] = d; });
+  return (_yearMemo = { dt: dt, yr: yr, cd: cd });
+}
+function seasonYears_() { return yearMemo_().yr; }
+function seasonDates_() { return yearMemo_().dt; }
+function costDays_() { return yearMemo_().cd; }
+/* "just have the app developer get notifications as to which events/regions/seasons need to be evaluated for closure":
+   each season of an earlier year still open, with its open regions and events. Read only; nothing is closed by it. */
+function yearCloseFind_() {
+  if (!YEARS_ON_) return [];
+  var now = yearNow_(), yr = seasonYears_(), evs = {}, out = [];
+  objectsOf_('_events').forEach(function (e) { if (e && e.eventId && !e.closedAt) (evs[String(e.regionId || '')] = evs[String(e.regionId || '')] || []).push(String(e.name || '')); });
+  seasonsAll_().forEach(function (s) {
+    if (!yr[s.seasonId] || yr[s.seasonId] >= now || s.closedAt) return;
+    var lines = [], nr = 0, ne = 0;
+    objectsOf_('_regions').forEach(function (r) {
+      if (!r || !r.regionId || String(r.seasonId || '') !== s.seasonId) return;
+      var L = evs[String(r.regionId)] || [], open = !r.closedAt; if (!open && !L.length) return;
+      if (open) nr++; ne += L.length;
+      lines.push(String(r.name || 'Region') + (open ? '' : ' (closed)') + (L.length ? ': ' + L.join(', ') : ''));
+    });
+    out.push({ season: s.seasonId, name: s.name, year: yr[s.seasonId], regions: nr, events: ne, lines: lines });
+  });
+  return out;
+}
+/* The one Year-Round season goes on into every year, so its name loses the year. The seasons to rename. */
+function yearRoundOld_() {
+  var all = seasonsAll_(), has = function (n) { return all.some(function (x) { return String(x.name || '').toLowerCase() === n.toLowerCase(); }); };
+  var L = all.filter(function (x) { return !x.closedAt && /^\s*year[\s\-–]*round\s*['’‘](\d\d)\s*$/i.test(String(x.name || '')); });
+  if (L.length !== 1) return null;
+  var to = String(L[0].name).replace(/\s*['’‘]\d\d\s*$/, '').trim();
+  return has(to) ? null : { id: L[0].seasonId, from: L[0].name, to: to };
 }
 
 /* Everything waiting on one person, in one of their roles (who): what was
