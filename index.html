@@ -10066,7 +10066,9 @@ let SEND_CHAIN = Promise.resolve();
 const UNDO_ON = true;   // live since b348 (Gita, 3 Dec: "Push it live")
 let UNDO_BUSY = false;
 function undoBarShow(){
-  const on = UNDO_ON && !!STATE;   // b539: every permission level (each reaches only their own changes, on the server)
+  /* b539: every permission level (each reaches only their own changes, on the server). b715 (Gita, Build Note #226: "the undo
+     button should just work"): Finance and Finance Assistant, who have no place in the app, have them in Finance too. */
+  const on = UNDO_ON && (!!STATE || (typeof FINP !== 'undefined' && FINP.on && signedInHere()));
   ['undoBtn','redoBtn'].forEach(id=>{ const b = document.getElementById(id); if(b) b.style.display = on ? '' : 'none'; });
 }
 async function undoRedo(back){
@@ -10077,7 +10079,7 @@ async function undoRedo(back){
   setStatus('load', back ? 'Undoing…' : 'Redoing…');
   try{
     const d = await sendInOrder({action: back ? 'undoLast' : 'redoLast', wantState:true, opId:newOpId()});
-    if(d && d.state){ BASE=d.state; REV=d.rev; STATE=derive(); renderAll(); } else await pull();
+    if(d && d.state){ BASE=d.state; REV=d.rev; STATE=derive(); renderAll(); } else if(STATE) await pull();   // b715: Finance only has no app state
     const text = ((d && d.result) || {}).text || '';
     toast(text ? (back ? '↶ Undone: ' : '↷ Redone: ') + text : (back ? 'Nothing of yours to undo' : 'Nothing to redo'));
     setStatus('ok', 'Saved · ' + clock());
@@ -24476,6 +24478,7 @@ async function finGo(sec, scope, opt){
   FINP.on = true; FINP.sec = sec; FINP.scope = scope;
   document.body.classList.add('fin-mode'); $('#finPage').hidden = false;
   try{ hdrPortal(); }catch(e){}
+  try{ undoBarShow(); }catch(e){}   // b715
   /* Opened before on this device (b284, "slow for finances to load"): the
      figures it last saw show at once, and the latest replace them by
      themselves a moment later. */
@@ -24608,6 +24611,7 @@ function finLeave(opt){
   if(!FINP.on) return;
   FINP.on = false; document.body.classList.remove('fin-mode'); $('#finPage').hidden = true; FIN.menuOnce = false; FIN.navH = ''; FIN.secsH = '';
   applyLevelTheme(); try{ hdrPortal(); }catch(e){}
+  try{ undoBarShow(); }catch(e){}   // b715
   if(!opt.fromHistory && /^#finance/.test(location.hash)) history.pushState(null, '', location.pathname + location.search);
   if(!opt.quiet) renderAll();
 }
@@ -42061,7 +42065,7 @@ async function undoCascade(ids, payload, refetch, shipId){
   else if(!await askSure('Some of these books have since been moved on:\n' + undoMovesShort(ids).join('\n') +
     '\n\nDeleting this also takes back the later transfers of them from there, newest first, only as much as is needed. Delete all of that?', 'Delete all of it')) return true;
   try{ const d = await sendInOrder(Object.assign({cascade:true, wantState:true, opId:newOpId()}, payload));
-    if(d && d.state){ BASE=d.state; REV=d.rev; STATE=derive(); renderAll(); } else await pull();
+    if(d && d.state){ BASE=d.state; REV=d.rev; STATE=derive(); renderAll(); } else if(STATE) await pull();   // b715: Finance only has no app state
     undoCostsGone(ids, shipId);
     toast('Undone, with what followed it'); await refetch(); }
   catch(err){ toast(err.message, true); }
@@ -42643,7 +42647,7 @@ function activityModal(){
     if(entry.undoType==='jrn'){
       if(!await askSure('Delete this entry? This undoes it:\n\n' + actView(entry).line, 'Delete')) return;
       try{ const d = await sendInOrder({action:'undoActivity', id:entry.id, wantState:true, opId:newOpId()});
-        if(d && d.state){ BASE=d.state; REV=d.rev; STATE=derive(); renderAll(); } else await pull();
+        if(d && d.state){ BASE=d.state; REV=d.rev; STATE=derive(); renderAll(); } else if(STATE) await pull();   // b715: Finance only has no app state
         toast('Undone'); await refetch(); }catch(err){ toast(err.message, true); }
       return;
     }

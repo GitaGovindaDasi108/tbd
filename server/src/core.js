@@ -1122,9 +1122,14 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
        has no selling role of its own: that one action, as the owner would. */
     /* b619: and transfer cash in the Cash Tracker ("Finance needs access to cash tracker"). A Finance Assistant looks only. */
     const finAdd = !linkKey && !universal && (action === 'addPayType' || (CASH_PEOPLE_ON && action === 'cashPass')) && auth.grantsOf(me).some(g => g.role === 'F');
+    let ownUndo = false;
     if (!linkKey && !universal && !finAdd) {
       acting = people.acting(places(), auth.grantsOf(me), String(p.g || ''), ROLES_APART);   // b625
-      if (!acting.who) {
+      /* b715 (Gita, Build Note #226: "If I do something from my permission level whatever it is, the undo button should just
+         work"): Finance and Finance Assistant (and anyone else with no place in the app) change things in Finance and the Cash
+         Tracker, so their own ↶ ↷ go through too. Only their own changes (undoMine_ on the signed-in address), and no state back. */
+      if (!acting.who && /^(undo|redo)Last$/.test(action) && auth.grantsOf(me).length) { acting = null; ownUndo = true; delete p.wantState; }
+      else if (!acting.who) {
         return reply({ ok: false, noAccess: true, me: meInfo(me),
           error: 'You are signed in, but none of your roles can be used in the app yet. ' +
                  'Your access starts with the next update — or ask the person who added you.' });
@@ -1188,7 +1193,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       } catch (err) { return text; }
     }
     // Who is asking, told to Code.gs directly: the role acted in, their name, their address (b223).
-    if (universal || finAdd) app.setTrustedWho_({ role: 'admin', name: auth.nameOf(me), email: me, owner: auth.isOwner(me), grant: universal ? 'U' : 'F',
+    if (universal || finAdd || ownUndo) app.setTrustedWho_({ role: 'admin', name: auth.nameOf(me), email: me, owner: auth.isOwner(me), grant: universal ? 'U' : 'F',
       appDev: !!(universal && auth.isDev(me)) });   // b458: Code.gs keeps App Development's actions for App Developers
     if (acting) {
       app.setTrustedWho_(Object.assign({ name: auth.nameOf(me), email: me, grant: acting.grant.role }, acting.who));

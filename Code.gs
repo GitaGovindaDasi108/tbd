@@ -4937,7 +4937,11 @@ var INVENTORY_ACTIONS = { getState:1, ping:1, transferBulk:1, transferMulti:1, r
   // b633: the courier of a sale shipped to its buyer, and that it arrived (never the invoice; checked inside).
   saleShipSet:1,
   // b472: "Ready for Sales Team" after stocking an event.
-  salesReady:1 };
+  salesReady:1,
+  /* b715 (Gita, practice Build Note #226: "Make sure redo works at all levels. If I do something from my permission level
+     whatever it is, the undo button should just work"): Inventory, Regional Inventory Lead, Logistics and Global Seller were
+     refused. Each still reaches only their own changes (undoMine_). */
+  undoLast:1, redoLast:1 };
 
 /* Logistics (b464, Gita: "Able to add and subtract stock, able to transfer books (with all requisite
    adding of shipping, etc.)"): the Inventory role's actions, and these, everywhere. */
