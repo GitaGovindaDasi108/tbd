@@ -14722,8 +14722,19 @@ function maySeeQuiet_(who, action, regions) {
 /* Whether Delete in the log may take it back: people's own settings are theirs alone, roles and permissions an App Developer's. */
 function mayUndoQuiet_(who, r) {
   if (who.role !== 'admin' || !maySeeQuiet_(who, String(r.action), [])) return false;
-  if (QUIET_MONEY_.test(String(r.action))) return true;
+  if (QUIET_MONEY_.test(String(r.action))) return !backAlready_(r);
   return (!!_undoKey && String(r.whoKey || '') === _undoKey) || (!!who.appDev && !/^setMy/.test(String(r.action)));
+}
+/* A pre-order from the spreadsheet, deleted here and since back through the sheet under a new id: taking the deletion back
+   too would put the person in twice. */
+function backAlready_(r) {
+  if (!/^delete(Sale|Bundle)$/.test(String(r.action))) return '';
+  var key = function (o) { return [String(o.saleId || '').split('_')[0], String(o.bookId || ''), String(o.location || ''), String(o.name || '').replace(/\s+/g, ' ').trim().toLowerCase()].join('|'); };
+  var gone = (jrnOf_(r) || []).filter(function (c) { return c && c.t === '_sales' && c.b && !c.a && /^po[a-z0-9]{4}_/.test(String(c.b.saleId || '')) && c.b.name; }).map(function (c) { return c.b; });
+  if (!gone.length) return '';
+  var now = {}; objectsOf_('_sales').forEach(function (o) { if (/^po[a-z0-9]{4}_/.test(String(o.saleId || ''))) now[key(o)] = 1; });
+  var hit = gone.filter(function (o) { return now[key(o)]; })[0];
+  return hit ? String(hit.name) : '';
 }
 /* Movements of books from before the log was kept, one line each, wherever they were (the app adds the open season's own). */
 function looseMoves_(who, seasonId, have) {
@@ -14757,7 +14768,7 @@ function doUndoLast(p, who) {
   var me = String(_cashBy || ''), best = null;
   objectsOf_('_activity').forEach(function (r) {
     if (!r || !r.id || r.undoneAt || !String(r.jrn || '') || !undoMine_(r)) return;
-    if (!best || jrnTs_(r.ts) >= jrnTs_(best.ts)) best = r;
+    if ((!best || jrnTs_(r.ts) >= jrnTs_(best.ts)) && !backAlready_(r)) best = r;
   });
   if (!best) return { text: '' };
   farQuiet_(who, function () { jrnApply_(jrnOf_(best), 'undo'); });
@@ -15329,6 +15340,7 @@ function doUndoActivity(p, who) {
   objectsOf_('_activity').forEach(function (r) { if (String(r.id) === id) e = r; });
   if (!e) throw new Error('That entry is no longer in the log.');
   if (e.undoneAt) return 'already';                          // a resend: done already
+  if (backAlready_(e)) throw new Error(backAlready_(e) + ' is already back in the app, so there is nothing to undo.');
   if (String(e.quiet) === '1' && !mayUndoQuiet_(who, e)) throw new Error('This one is not yours to undo here.');   // b692
   var u = null; try { u = JSON.parse(String(e.undo || '')); } catch (x) { u = null; }
   if (!u && addedBookId_(e)) u = { type: 'book', bookId: addedBookId_(e) };

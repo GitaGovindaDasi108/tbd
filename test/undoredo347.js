@@ -26,10 +26,10 @@ let r = redo();
 t.push(['↷ puts it back', r.ok && qty(WH, B1) === 10]);
 t.push(['the Activity Log says Undid and Redid', /Undid: 10 Books Added/.test(log()) && /Redid: 10 Books Added/.test(log())]);
 
-// A sale (not in the Activity Log) can be taken back and brought back.
+// A sale can be taken back and brought back.
 A({ action: 'sell', saleId: 'u1', location: WH, bookId: B1, legs: cash(50), name: 'Lalita', override: true });
 t.push(['a sale is recorded', !!sale('u1') && qty(WH, B1) === 9]);
-t.push(['…and is still not listed in the Activity Log itself', !/Recorded a sale/.test(log().replace(/Undid: Recorded a sale[^"]*/g, ''))]);
+t.push(['…and is in the Activity Log with its buyer (b692)', /Recorded a sale: .* for Lalita/.test(log().replace(/Undid: Recorded a sale[^"]*/g, ''))]);
 u = undo();
 t.push(['↶ takes the sale back, copy back on the shelf (' + (u.result || {}).text + ')', u.ok && !sale('u1') && qty(WH, B1) === 10 && /Recorded a sale/.test(u.result.text)]);
 r = redo();
