@@ -3902,7 +3902,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b693</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b694</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -19128,6 +19128,17 @@ function xferPreFor(f, t, st){
   if(xpOwn(f.kind==='event' ? f.loc : t.loc, st)) return null;
   const r = ((st && st.regions) || (STATE||{}).regions || []).find(x=>x.regionId===f.regionId);
   return (r && r.xferPre) || null;
+}
+/* b694 (Gita, practice Build Note #227, 29 Dec 2026, on Reconcile ISKCON Thane's couriers page, sending to ISKCON Juhu: "This
+   should use the presets."): Reconcile's Transfer to Next Event (one event of the region to another) fills in the Pre-Settings'
+   courier and how the books go. The receiver is left to choose: the one set receives at the warehouse, not at the next event,
+   so the couriers page still shows. Ordinary Transfer between two events still has no settings. */
+const XP_NEXT_ON = true;
+function xpNextEvent(f, t, st){
+  if(!XP_NEXT_ON || !XFERPRE_ON || !f || !t || f.kind!=='event' || t.kind!=='event' || f.loc===t.loc || f.seasonId===HQ_ID || f.regionId!==t.regionId || f.seasonId!==t.seasonId || xpOwn(f.loc, st)) return null;
+  const r = ((st && st.regions) || (STATE||{}).regions || []).find(x=>x.regionId===f.regionId), x = r && r.xferPre;
+  if(!x || !(x.carrier || x.mode==='shipping')) return null;
+  return Object.assign({}, x, {receiver:'', receiverPhone:''});
 }
 /* A person's Profile number wins over the one saved here, as everywhere. */
 const xpPhone = (n, ph) => { const p = n && pdirFind(n); return (p && p.phone) || ph || ''; };
@@ -40220,7 +40231,9 @@ function transferStockModal(opts){
      adding devotee couriers and receivers." step 1 = where, how, how many; step 2 = who carries and receives. */
   /* b682: Pre-Settings. xpSkip: the couriers page is filled in and passed by; xpOff: it was opened with Edit, so it stays. */
   let xpSkip = false, xpOff = false, xpHow = false, xpHowOff = false, xpPut = null;
-  const xpNow = () => opts.edit || opts.redo || split || RCS || !fromCtx ? null : xferPreFor(fromPick.value, toPick.value, fromCtx.st);
+  const xpNow = () => { if(opts.edit || opts.redo || split || RCS || !fromCtx) return null;
+    const x = xferPreFor(fromPick.value, toPick.value, fromCtx.st);
+    return x || !RC ? x : xpNextEvent(fromPick.value, toPick.value, fromCtx.st); };   // b694: Reconcile's Transfer to Next Event
   const xpDrop = () => { if(xpPut) Object.keys(xpPut).forEach(k=>{ if(typed[k]===xpPut[k]) delete typed[k]; }); xpPut = null; };
   let step = 1, swb = '', xfRb = null, xfCounted = false, xfCf = false;   // b538 xfRb: the reimbursement page
   const drop = {};                     // sub-warehouse emptied by this transfer → 'del' (gone once the books arrive) or 'keep'
