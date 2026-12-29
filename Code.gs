@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b701';
+var SERVER_BUILD = 'b703';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -14231,7 +14231,7 @@ function describe_(action, p, result, moves, who) {
     case 'reconPay': d = { text: 'Counted the money at ' + locLabel_(p.location) }; break;
     case 'payTxAsk': d = { text: p.done ? 'Marked ' + String(p.fromType || '') + ' ' + String(p.amt || '') + ' ' + String(p.cur || '') + ' at ' + locLabel_(p.location) + ' as already transferred to an in-house account'
       : 'Asked for ' + String(p.fromType || '') + ' ' + String(p.amt || '') + ' ' + String(p.cur || '') + ' at ' + locLabel_(p.location) + ' to be transferred to ' + String(p.toType || '') }; break;
-    case 'rcHold': d = { text: 'Sent the reconciliation of ' + locLabel_(p.location) + ' for review' + (p.ownerName ? ' to ' + String(p.ownerName).slice(0, 60) : '') }; break;
+    case 'rcHold': d = { text: (p.edit ? 'Edited the reconciliation of ' + locLabel_(p.location) + ' sent for review' : 'Sent the reconciliation of ' + locLabel_(p.location) + ' for review') + (p.ownerName ? ' to ' + String(p.ownerName).slice(0, 60) : '') }; break;
     case 'rcHoldSet': d = { text: (p.status === 'passed' ? 'Passed' : p.status === 'back' ? 'Sent back to recount' : 'Closed') + ' the reconciliation of ' + locLabel_(p.location || (result || '')) }; break;
     case 'salesReady': d = { text: 'Told the sales team the books at ' + locLabel_(p.location) + ' are ready' }; break;
     case 'reconOwner': var rcPart = p.part === 'cash' ? 'the cash' : p.part === 'digital' ? 'the digital payments' : '';   // b615
@@ -16130,7 +16130,7 @@ function doSetPayAcct(p, who) {
    not even the books, until the person in charge of reconciling presses Pass.
    _rchold: one row a submission. acts = the changes the submitter made, in order, kept (not done); sum = what the review
    screen shows. status held → passed | back (sent back to recount) | done (a later submission replaced it). */
-var RCHOLD_HEADERS = ['id','ts','location','regionId','by','byId','ownerId','ownerName','status','acts','sum','answeredBy','answeredAt','note'];
+var RCHOLD_HEADERS = ['id','ts','location','regionId','by','byId','ownerId','ownerName','status','acts','sum','answeredBy','answeredAt','note','draft'];   // b702: draft = what was filled out, for its sender's Edit
 function rcHoldAll_() {
   if (!dbHas_('_rchold')) return [];
   var t = function (v) { return v ? new Date(v).toISOString() : ''; };
@@ -16139,12 +16139,13 @@ function rcHoldAll_() {
     return { id: String(r.id), at: t(r.ts), location: String(r.location || ''), regionId: String(r.regionId || ''), by: String(r.by || ''),
       byId: String(r.byId || '').toLowerCase(), ownerId: String(r.ownerId || '').toLowerCase(), ownerName: String(r.ownerName || ''),
       status: String(r.status || 'held'), acts: j(r.acts, []), sum: j(r.sum, {}), answeredBy: String(r.answeredBy || ''), answeredAt: t(r.answeredAt),
-      note: String(r.note || '') };
+      note: String(r.note || ''), draft: j(r.draft, null) || undefined };
   });
 }
 function rcHoldNoMoney_(r) {   // the books only, for those who never see the money
+  if (_meEmail && r.byId === String(_meEmail).toLowerCase()) return r;   // b702: their own, whole, so an Edit loses nothing of it
   var sum = Object.assign({}, r.sum || {}); delete sum.money; delete sum.ship;
-  return Object.assign({}, r, { sum: sum, acts: (r.acts || []).filter(function (a) { return a && a.action !== 'reconPay' && a.action !== 'expSave'; }) });
+  return Object.assign({}, r, { draft: undefined }, { sum: sum, acts: (r.acts || []).filter(function (a) { return a && a.action !== 'reconPay' && a.action !== 'expSave'; }) });
 }
 function rcHoldMayPass_(who, loc) {
   if (!who) return false;
@@ -16157,12 +16158,25 @@ function doRcHold(p, who) {
   if (!id) throw new Error('That reconciliation has no name; try again.');
   if (!reconPlaceOk_(loc)) throw new Error('Reconciling is for an event or a region.');
   if (!(who.role === 'admin' || whoCovers_(who, loc))) throw new Error('This link does not cover ' + locLabel_(loc) + '.');
-  var all = rcHoldAll_();
+  var all = rcHoldAll_(), acts = Array.isArray(p.acts) ? p.acts : [];
+  var draft = p.draft ? JSON.stringify(p.draft) : ''; if (draft.length > 60000) draft = '';
+  /* b702 (Gita, 29 Dec 2026: "They can also see "edit" up until the point the reconcilation person has accepted the data."):
+     the same submission, changed by whoever sent it, while it is still waiting. */
+  if (p.edit) {
+    var was = all.filter(function (r) { return r.id === id && r.location === loc; })[0];
+    if (!was || was.status !== 'held') throw new Error('This reconciliation is no longer waiting for review, so it can\u2019t be edited.');
+    if (!_meEmail || was.byId !== String(_meEmail).toLowerCase()) throw new Error('Only ' + (was.by || 'whoever sent it') + ' can edit this reconciliation.');
+    if (!acts.length) throw new Error('Nothing was counted to send for review.');
+    if (draft) dbAddCols_('_rchold', ['draft']);
+    dbUpdate_('_rchold', firstOnly_({ id: id }), { ts: new Date(), acts: JSON.stringify(acts).slice(0, 200000), sum: JSON.stringify(p.sum || {}).slice(0, 20000), draft: draft });
+    markDirtyRegions_([regionOfLoc_(loc)]);
+    return id;
+  }
   if (all.some(function (r) { return r.id === id; })) return id;    // a resend
-  var acts = Array.isArray(p.acts) ? p.acts : [];
   if (!acts.length) throw new Error('Nothing was counted to send for review.');
   var o = reconOwnerOf_(loc);
   if (!dbHas_('_rchold')) dbCreate_('_rchold', RCHOLD_HEADERS);
+  else if (draft) dbAddCols_('_rchold', ['draft']);
   // An earlier one sent back (or still waiting) at this place is replaced by this one.
   // b615: one waiting per part (books, cash, digital); 'all' (or none given) is every part at once.
   var part = String((p.sum && p.sum.part) || 'all'), same = function (r) { var q = String((r.sum && r.sum.part) || 'all'); return part === 'all' || q === 'all' || q === part; };
@@ -16170,7 +16184,7 @@ function doRcHold(p, who) {
     dbUpdate_('_rchold', firstOnly_({ id: r.id }), { status: 'done', answeredAt: new Date() }); });
   dbInsert_('_rchold', { id: id, ts: new Date(), location: loc, regionId: regionOfLoc_(loc), by: String(_cashBy || '').slice(0, 60),
     byId: String(_meEmail || '').toLowerCase(), ownerId: o ? o.email : '', ownerName: o ? String(o.name || '') : '', status: 'held',
-    acts: JSON.stringify(acts).slice(0, 200000), sum: JSON.stringify(p.sum || {}).slice(0, 20000), answeredBy: '', answeredAt: '', note: '' });
+    acts: JSON.stringify(acts).slice(0, 200000), sum: JSON.stringify(p.sum || {}).slice(0, 20000), answeredBy: '', answeredAt: '', note: '', draft: draft });
   markDirtyRegions_([regionOfLoc_(loc)]);
   return id;
 }
