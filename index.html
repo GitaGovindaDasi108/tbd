@@ -3897,7 +3897,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b688</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b690</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -19126,6 +19126,10 @@ function xpWarehouse(rid, places){
   const r = regionById(rid), w = (((r||{}).xferPre)||{}).wh || '', p = w && places.find(x=>x.kind!=='season' && x.loc===w && x.regionId===rid);
   return XFERPRE_ON && p && !noMainWhy(p) ? p.loc : '';
 }
+/* b690 (Gita, 29 Dec 2026, 1:36 PM IST: "The reconcile button should use the presents for sending and eceviing when it's
+   used."): Reconcile at an event that uses the Pre-Settings starts with their warehouse chosen, so its courier and receiver
+   follow by themselves. Transfer to Next Event is still one press away, and has no settings (never event to event). */
+function rcPreWh(loc){ const r = currentRegion(); return r && !isWarehouseLoc(loc) && !xpOwn(loc) ? xpWarehouse(r.regionId, stockPlaces()) : ''; }
 /* What the region has set, in words, for the question. */
 function preLines(r){
   const x = (r && r.xferPre) || {}, L = [], o = ['', 'cash', 'digital'].map(k=>[k, r && r.whLoc ? reconOwnOf(r.whLoc, k) : null]);
@@ -19727,7 +19731,7 @@ function reconFinishWire(loc){
     const nextEvs = ccDests(loc).filter(d=>d.ev);
     toTransfer(nextEvs.length===1 ? nextEvs[0].id : '');
   });
-  if(ret) ret.addEventListener('click', ()=>toTransfer((currentRegion()||{}).whLoc || ''));
+  if(ret) ret.addEventListener('click', ()=>toTransfer(rcPreWh(loc) || (currentRegion()||{}).whLoc || ''));   // b690: the Pre-Settings' warehouse
   if(sv) sv.addEventListener('click', ()=>{
     // b605: Reconcile's Confirm: what was typed is kept, and its transfer sends the books and saves it all.
     if(RCX && RCX.loc===loc && document.querySelector('#modal .rc-steps[data-rcf]')){ reconSnap(loc); const x = RCX; x.go(); return; }
@@ -40352,7 +40356,7 @@ function transferStockModal(opts){
       if(!evs.length) $('#modalErr').textContent = 'There is no other open event in this region to send the books to.';
       else if(evs.length > 1){ const ti = document.querySelector('#xfTo .pp-in'); if(ti) ti.focus(); }
     });
-    $('#xfRcWh').addEventListener('click', ()=>{ const wh = (currentRegion()||{}).whLoc; rcTo(toBase.slice(), (reg && !xpOwn(RC) && xpWarehouse(reg.regionId, toBase)) || wh || ''); });
+    $('#xfRcWh').addEventListener('click', ()=>{ const wh = (currentRegion()||{}).whLoc; rcTo(toBase.slice(), rcPreWh(RC) || wh || ''); });
   }
 
   /* Where the books come from: one shelf, or — leaving a warehouse whose stock
@@ -41537,6 +41541,7 @@ function transferStockModal(opts){
      the region, Transfer In to the event). */
   if(XFERPRE_ON && !Object.keys(opts).length && reg && !isHQ() && reg.xferPre && !(CUR_LEVEL==='event' && xpOwn(CUR_LOC)) && (CUR_LEVEL==='event' || CUR_LEVEL==='region'))
     $(CUR_LEVEL==='event' ? '#xfIn' : '#xfOut').click();
+  if(RC && !RCS && !opts.toLoc && !opts.rcDraft && !opts.rcFill && rcPreWh(RC)) $('#xfRcWh').click();   // b690: Reconcile too
 }
 
 /* ============================ ACTIVITY LOG ============================

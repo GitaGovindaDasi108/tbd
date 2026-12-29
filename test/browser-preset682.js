@@ -95,7 +95,10 @@ let bad = 0; const ck = (n, ok, more) => { if (!ok) bad++; console.log((ok ? '  
     let d = await md(); ck(T + 'Multiple Destinations: filled in', d.t && d.c === 'Narada Muni' && d.r === 'Uddhava Prabhu', d); await fits('Multiple Destinations');
     // Reconcile's Return to Warehouse, with and without the money.
     for (const money of [false, true]) {
-      await go('event', 'ev_a'); await page.evaluate(money => transferStockModal({ rc: 'ev_a', rcMoney: money }), money); await page.waitForTimeout(400); await page.click('#xfRcWh'); await page.waitForTimeout(400);
+      await go('event', 'ev_a'); await page.evaluate(money => transferStockModal({ rc: 'ev_a', rcMoney: money }), money); await page.waitForTimeout(700);
+      if (!money) { const at = () => page.evaluate(() => document.querySelector('#xfTo .pp-in').value + '|' + document.querySelectorAll('#xfBody .xf-in[data-rc]').length);   // b690: chosen without a press
+        const a0 = await at(); ck(T + 'Reconcile opens with the Pre-Settings warehouse chosen, ready to count', !/^\|/.test(a0) && !/\|0$/.test(a0), a0); await fits('Reconcile opened'); await shot('rc-open');
+        await page.click('#xfRcNext'); await page.waitForTimeout(400); const nx = await page.evaluate(() => [...document.querySelectorAll('#xfTo .pp-list .pp-row')].map(x => x.textContent).join() + document.querySelector('#xfTo .pp-in').value); ck(T + 'Transfer to Next Event still there', /Warsaw/.test(nx), nx); await page.evaluate(() => document.activeElement.blur()); await page.waitForTimeout(250); await page.click('#xfRcWh'); await page.waitForTimeout(400); }
       await page.evaluate(() => document.querySelectorAll('#xfBody .xf-in[data-rc]').forEach(i => { i.value = i.dataset.src ? '2' : '0'; i.dispatchEvent(new Event('input', { bubbles: true })); }));
       await page.click('#xfGo'); await page.waitForTimeout(700); tx = await text(); const nm = T + 'Reconcile' + (money ? ' with money' : '') + ': ';
       if (money) { ck(nm + 'the money page comes next, no couriers page', await page.evaluate(() => !!document.querySelector('#modal .rc-steps[data-rcf="1"]')), tx.slice(0, 300)); await shot('rc-money');
@@ -104,6 +107,14 @@ let bad = 0; const ck = (n, ok, more) => { if (!ok) bad++; console.log((ok ? '  
         await page.evaluate(() => document.querySelector('#rcSendEdit').click()); await page.waitForTimeout(400); }
       else { ck(nm + 'straight to Check and Confirm', /Check and Confirm/i.test(tx) && /Narada Muni/.test(tx), tx.slice(0, 300)); await page.click('[data-fredit="send"]'); await page.waitForTimeout(300); }
       ck(nm + 'Edit opens the couriers page', await page.evaluate(() => (document.querySelector('#xfStep2 [data-k="carrier"]') || {}).value === 'Narada Muni')); }
+    // b690: a region of sub-warehouses, one of them chosen in the Pre-Settings; and an event with settings of its own.
+    { const keep = (S().regions.find(r => r.regionId === R) || {}).xferPre; c({ action: 'saveHolder', newHolderId: 'hd_pre01', regionId: R, name: 'Sub One' }); c({ action: 'saveHolder', newHolderId: 'hd_pre02', regionId: R, name: 'Sub Two' });
+      c({ action: 'setTransferPre', regionId: R, pre: Object.assign({}, keep, { wh: 'hd_pre02' }) }); if (!S().inventory.some(i => i.location === 'ev_n' && i.qty > 0)) c({ action: 'setStockBulk', location: 'ev_n', items: [{ bookId: B, qty: 9 }], override: true });
+      await page.evaluate(() => { closeModal(); return pull(); }); await page.waitForTimeout(600); await go('event', 'ev_a'); await page.evaluate(() => reconModal('ev_a')); await page.waitForTimeout(800);
+      const v = await page.evaluate(() => (document.querySelector('#xfTo .pp-in') || {}).value || ''); ck(T + 'Reconcile button: the sub-warehouse of the Pre-Settings is chosen', /Sub Two/.test(v), v); await shot('rc-sub');
+      await page.evaluate(() => document.querySelectorAll('#xfBody .xf-in[data-rc]').forEach(i => { i.value = '2'; i.dispatchEvent(new Event('input', { bubbles: true })); })); await page.click('#xfGo'); await page.waitForTimeout(700); const g = await text(); ck(T + 'then no couriers page', !(await page.evaluate(() => { const e = document.querySelector('#xfStep2'); return !!e && !e.hidden && e.offsetParent !== null; })), g.slice(0, 200));
+      await go('event', 'ev_n'); await page.evaluate(() => reconModal('ev_n')); await page.waitForTimeout(700); ck(T + 'an event with its own settings: nothing chosen for them', await page.evaluate(() => !!document.querySelector('#xfRcWh') && !document.querySelector('#xfTo .pp-in').value)); await page.evaluate(() => closeModal());
+      c({ action: 'deleteHolder', holderId: 'hd_pre01' }); c({ action: 'deleteHolder', holderId: 'hd_pre02' }); c({ action: 'setTransferPre', regionId: R, pre: keep }); await page.evaluate(() => pull()); await page.waitForTimeout(500); }
     // The event's own window and a new event's question.
     await go('event', 'ev_a'); await page.evaluate(() => document.querySelector('[data-act="reconset"]').click()); await page.waitForTimeout(400);
     ck(T + 'an event made before the question uses them', await page.evaluate(() => document.querySelector('[name="xpUse"][value="yes"]').checked)); await fits('Event Pre-Settings'); await shot('event');
