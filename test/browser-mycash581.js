@@ -73,11 +73,11 @@ const SITA = 'Sita Vrindavaneshvari Devi Dasi', TUL = 'Tulasi Manjari Devi Dasi'
     const N = n => z.tag + ': ' + n; let o, p;
     await P.O({ action: 'permSet', table: {}, people: {} });
     o = await look(z, 'sita', [EV], 'before'); ck(N('to begin with a Seller has My cash, with its button'), /12,500,000/.test(o[0]) && /Hand your cash to Gita/.test(o[0]), o[0]); await o.page.close();
-    o = await look(z, 'gita', [EV], 'before'); ck(N('…and an Event Lead does not'), !o[0], o[0]); await o.page.close();
+    o = await look(z, 'gita', [EV], 'before'); ck(N('an Event Lead who sold: their own cash, due to Rasika (b686)'), /^my cash 33,250,000 VND due to Rasika/i.test(o[0]), o[0]); await o.page.close();
     await set(z, 'gita', 'y');
     o = await look(z, 'gita', [EV], 'on'); ck(N('turned on for the Event Lead: their own cash only, no hand-over button'), /my cash 33,250,000/i.test(o[0]) && !/Hand your/.test(o[0]), o[0]);
     ck(N('…with the event’s totals bar still there'), /Big Books/i.test(await o.page.innerText('#totals'))); await o.page.close();
-    o = await look(z, 'rita', [RG], 'before'); ck(N('…and not for the Regional Lead'), !o[0], o[0]); await o.page.close();
+    o = await look(z, 'rita', [RG], 'before'); ck(N('the Regional Lead who sold: their own cash only, due to Rasika (b686)'), /^my cash 3,500,000 VND due to Rasika/i.test(o[0]), o[0]); await o.page.close();
     await P.O({ action: 'permSet', table: { my_cash_window: { U: 'y' } }, people: { 'rita@example.com': { my_cash_window: 'y' }, 'sita@example.com': { my_cash_window: 'n' } } });
     o = await look(z, 'rita', [EV, ['event', 'ev_z'], RG], 'on'); ck(N('a Regional Lead: what they collected at each event, together at the region'), /1,000,000/.test(o[0]) && /2,500,000/.test(o[1]) && /3,500,000/.test(o[2]), JSON.stringify([...o])); await o.page.close();
     o = await look(z, 'sita', [EV], 'off'); ck(N('turned off for a Seller: it goes, My sales stays'), !o[0] && /my sales/i.test(await o.page.innerText('#totals')), o[0]); await o.page.close();
