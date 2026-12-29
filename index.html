@@ -3897,7 +3897,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b687</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b688</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -21381,6 +21381,60 @@ function comboHTML(id, shown, ph){
   return `<div class="pp cb" id="${id}"><input class="pp-in" type="search" autocomplete="off" spellcheck="false"
     placeholder="${esc(ph || 'Type to search')}" value="${esc(shown || '')}"><div class="pp-list" hidden></div></div>`;
 }
+/* ---- Your own places first in every search (b688) ----
+   Gita, 29 Dec 2026, 1:15 PM IST: "Regional permissions should aways see their regional information at the top of
+   searches. Seasonal permissions should always see information fromt heir season at th teop of searches. Event
+   permissions should always see their events at the top of searches." Each role a person holds counts, so several
+   roles bring each of their places up. Nobody's list gains or loses a place, and the rest keep the order they had.
+   A role that is everywhere (Universal, All Sales, Logistics, Finance) changes nothing. Practice first. */
+const OWN_FIRST_ON = PRACTICE;
+const OWN_KIND = {SL:'season', SA:'season', RL:'region', RA:'region', IN:'region', RI:'region', RS:'region', EL:'event', S:'event'};
+/* mine: every id of their own (season, region, warehouse, sub-warehouse, event). over: what an own place sits under,
+   so a list of seasons opens with the season their region is in. null: nothing to bring up. */
+function ownPlaces(){
+  if(!OWN_FIRST_ON || !STATE) return null;
+  let at = ((ME && ME.grants)||[]).filter(g=>g.usable && OWN_KIND[g.role] && g.placeId).map(g=>[OWN_KIND[g.role], String(g.placeId)]);
+  if(!ME && SHARE_KEY) at = (STATE.sellerEvents||[]).length ? STATE.sellerEvents.map(e=>['event', e]) : STATE.lockedRegion ? [['region', STATE.lockedRegion]] : [];
+  if(!at.length) return null;
+  const mine = new Set(), over = new Set(), cur = STATE.activeSeason;
+  const regs = (STATE.regions||[]).map(r=>({r, s:r.seasonId || cur})).concat((STATE.allRegions||[]).map(r=>({r, s:r.seasonId})));
+  const evs = (STATE.events||[]).concat(STATE.allEvents||[]), hds = (STATE.holders||[]).concat(STATE.allHolders||[]);
+  const region = id => { mine.add(id); regs.forEach(x=>{ if(x.r.regionId===id && x.r.whLoc) mine.add(x.r.whLoc); });
+    evs.forEach(e=>{ if(e.regionId===id) mine.add(e.eventId); }); hds.forEach(h=>{ if(h.regionId===id) mine.add(h.holderId); }); };
+  const seasonOver = rid => regs.forEach(x=>{ if(x.r.regionId===rid && x.s) over.add(x.s); });
+  at.forEach(([k, id])=>{
+    if(k==='season'){ mine.add(id); regs.forEach(x=>{ if(x.s===id) region(x.r.regionId); }); }
+    else if(k==='region'){ region(id); seasonOver(id); }
+    else { mine.add(id); evs.forEach(e=>{ if(e.eventId===id && e.regionId){ over.add(e.regionId); seasonOver(e.regionId); } }); }
+  });
+  return {mine, over};
+}
+/* rows in their order, each {d: how deep it sits, own, pin}: at every level whatever is theirs, or holds something of
+   theirs, moves up, and takes what is beneath it along. pin stays first ("Everywhere", "General"). */
+function ownSort(rows, look){
+  const top = {kids:[], d:-1}, path = [top];
+  rows.forEach(x=>{ const n = Object.assign({x, kids:[]}, look(x));
+    while(path[path.length-1].d >= n.d) path.pop();
+    path[path.length-1].kids.push(n); path.push(n); });
+  const rank = n => { const under = n.kids.map(rank).some(r=>r===1); n.r = n.pin ? 2 : n.own || under ? 1 : 0; return n.r; };
+  top.kids.forEach(rank);
+  const out = [], walk = l => [2,1,0].forEach(r=>l.forEach(n=>{ if(n.r===r){ out.push(n.x); walk(n.kids); } }));
+  walk(top.kids); return out;
+}
+/* A searchable drop-down's rows. A value may hold the place among other words: "season|r:region", "e:event". */
+function ownCombo(rows){
+  const O = ownPlaces(); if(!O) return rows;
+  const plain = rows.some(x=>x.kind==='sub') ? 0 : 3, D = {season:0, head:0, region:1, event:2, sub:2};
+  return ownSort(rows, x=>{ const v = String(x.v==null ? '' : x.v);
+    return {d: x.kind in D ? D[x.kind] : plain, pin: !v || v==='-' || v==='*general' || v==='__new',
+      own: O.over.has(v) || v.split(/[|:]/).some(t=>O.mine.has(t))}; });
+}
+/* The place pickers' rows (Add Stock, Transfer and the rest). */
+function ownPicker(rows){
+  const O = ownPlaces(); if(!O) return rows;
+  return ownSort(rows, p=>({d: p.kind==='season' ? 0 : p.kind==='region' ? 1 : 2,
+    own: p.kind==='season' ? O.mine.has(p.seasonId) : O.mine.has(p.loc) || O.mine.has(p.regionId)}));
+}
 /* add (optional): offered as "＋ Add …" for words that match nothing exactly. */
 /* b621 (Gita, practice Build Note 27 Dec: "All searchable dropdowns should have indentations to demonstrate the hierarchy,
    including this one." with a picture of warehouses and sub-warehouses under region headings). */
@@ -21395,7 +21449,7 @@ function comboBind(id, items, cur, onPick, add){
     const keep = new Set(items.filter(hit));
     // A season or region stays while anything beneath it is shown.
     items.forEach(x=>{ if(keep.has(x)) (x.upIds||[]).forEach(u=>{ const p = items.find(y=>y.v===u); if(p) keep.add(p); }); });
-    const rows = items.filter(x=>keep.has(x));
+    const rows = ownCombo(items.filter(x=>keep.has(x)));   // b688: their own places first
     const typed = inp.value.trim(), addRow = add && q && !items.some(x=>String(x.l).toLowerCase()===q)
       ? `<div class="pp-row pp-add" data-add="1">＋ Add “${esc(typed)}”</div>` : '';
     let underHead = false;   // b621: rows under a heading, and sub-warehouses under their warehouse, sit indented
@@ -23056,7 +23110,9 @@ function finBindSearch(){
       : me(p));
   };
   const draw = q => {
-    const rows = shown(q);
+    const O = ownPlaces();   // b688: their own places first
+    const rows = O ? ownSort(shown(q), p=>({d: p.kind==='all' || p.kind==='season' ? 0 : p.kind==='region' ? 1 : 2, pin: p.kind==='all',
+      own: O.mine.has(p.id) || O.mine.has(p.r) || O.mine.has(p.s)})) : shown(q);
     list.innerHTML = rows.length ? rows.map(p=>`<span class="pp-row pp-${p.kind==='all'?'season':p.kind}${p.id===FINP.scope?' on':''}" data-id="${esc(p.id)}">${esc(p.name)}${p.fin ? '<span class="pp-tag">Finance only</span>' : p.sub ? '<span class="pp-tag">Sub-region</span>' : ''}</span>`).join('')
       : '<span class="pp-empty">Nothing matches.</span>';
     list.hidden = false;
@@ -32208,7 +32264,7 @@ function bindPlacePicker(id, places, value, onPick, refuse){
     });
   }
   function draw(q){
-    const rows = shown(q);
+    const rows = ownPicker(shown(q));   // b688: their own places first
     list.innerHTML = rows.length ? rows.map(p=> p.kind==='season'
       ? `<div class="pp-season">${esc(p.name)}</div>`
       : `<div class="pp-row pp-${p.kind}${cur&&cur.loc===p.loc?' on':''}" data-loc="${esc(p.loc)}">${esc(p.name)}${
@@ -39120,6 +39176,11 @@ function shipReturnModal(id){
 /* ---- Devotee storage ----
    Books kept at people's homes. They are the region's stock, just not in one
    place, so each devotee is somewhere books can be moved to and sold from. */
+/* b688 (Gita, 29 Dec 2026, 1:18 PM IST: "Only high level people should be able to delete sub-warehouses."): Delete, Remove
+   and "Delete it once the books have arrived" are for Global Level's roles and Season Leads (her choice on a card). The
+   server refuses them to the rest. */
+const SW_DROP_TOP_ON = PRACTICE;
+const mayDropSw = () => !SW_DROP_TOP_ON || booksAdmin() || !!(STATE && STATE.seasonLead);
 function holdersModal(){
   const season = CUR_LEVEL==='season';
   const reg = currentRegion();
@@ -39139,7 +39200,7 @@ function holdersModal(){
         || '<span class="sh-meta">Holding nothing at the moment.</span>'}</div>
       <div class="sh-acts">
         <button class="btn btn-ghost btn-sm" data-act="holderedit" data-id="${esc(h.holderId)}">Edit</button>
-        <button class="btn btn-danger btn-sm" data-act="holderdel" data-id="${esc(h.holderId)}">Delete</button>
+        ${mayDropSw() ? `<button class="btn btn-danger btn-sm" data-act="holderdel" data-id="${esc(h.holderId)}">Delete</button>` : ''}
       </div>
     </div>`;
   };
@@ -39184,13 +39245,13 @@ function holderEditModal(id){
       <div class="field"><label>Name</label><input id="heName" type="text" value="${esc(h.name)}"></div>
       <div class="field"><label>WhatsApp</label><input id="hePhone" type="tel" value="${esc(h.phone)}"></div>
       <div class="field"><label>Note</label><input id="heNote" type="text" value="${esc(h.note)}"></div>
-      <div class="hint">Removing someone only takes them off the list — move their books
-        elsewhere first, or they will stop being counted.</div>
+      ${mayDropSw() ? `<div class="hint">Removing someone only takes them off the list — move their books
+        elsewhere first, or they will stop being counted.</div>` : ''}
       <div class="err" id="modalErr"></div>
     </div>
     <div class="m-foot">
       <button class="btn btn-ghost" data-act="holders">Back</button>
-      <button class="btn btn-danger btn-sm" id="heDel">Remove</button>
+      ${mayDropSw() ? '<button class="btn btn-danger btn-sm" id="heDel">Remove</button>' : ''}
       <button class="btn btn-primary" id="heSave">Save</button>
     </div>`);
   $('#heSave').addEventListener('click',async ()=>{
@@ -39198,7 +39259,7 @@ function holderEditModal(id){
       name:$('#heName').value.trim(), phone:$('#hePhone').value.trim(),
       note:$('#heNote').value.trim()}, 'Saved')) holdersModal();
   });
-  $('#heDel').addEventListener('click',async ()=>{
+  if($('#heDel')) $('#heDel').addEventListener('click',async ()=>{
     const total = shelfBooks().reduce((t,b)=>t+invQty(id,b.id),0);
     if(total && !confirm(h.name+' is still holding '+total+' book'+(total===1?'':'s')+
       '. Remove anyway? Those books will stop being counted until they are moved.')) return;
@@ -41346,7 +41407,7 @@ function transferStockModal(opts){
       if(rbDone && !RC) flowDoneModal('Transfer updated', xfRb.f);
       else if(!shipSame || !same) batchCostApply((opts.cost||{}).ship, ship, {pend:(opts.cost||{}).pend, location:moved && xfCostAt(f, t), make:w=>xfShipCost(w, f, t, n, '', movePrefix), descIf:/^Shipping(: \d+ books? from | \d+ Books? to )/,
         desc:same ? '' : BN19_ON ? shipRecap(n, t) : 'Shipping: ' + n + ' book' + (n===1?'':'s') + ' from ' + placeLabel(f) + ' to ' + placeLabel(t)});
-      if(XF2_ON) dropList().forEach(hid=>commit({action:'deleteHolder', holderId:hid, season},
+      if(XF2_ON && mayDropSw()) dropList().forEach(hid=>commit({action:'deleteHolder', holderId:hid, season},
         fromHere ? st=>{ st.holders = (st.holders||[]).filter(h=>h.holderId!==hid); } : ()=>{}, null));
       if(RC) rcDoneModal(RC, [same ? 'Books counted at ' + placeLabel(f) : done], rbDone ? xfRb.f : null, []);
       return; }
@@ -41371,7 +41432,7 @@ function transferStockModal(opts){
     if(!rbDone) xfShipCost(ship, f, t, moves.reduce((n,m)=>n+m.qty, 0), '', movePrefix);
     else if(!BN15_ON) flowDoneModal(done, xfRb.f);
     // b462: a sub-warehouse emptied by this transfer and marked Delete goes now (the books have arrived).
-    if(XF2_ON) dropList().forEach(hid=>commit({action:'deleteHolder', holderId:hid, season},
+    if(XF2_ON && mayDropSw()) dropList().forEach(hid=>commit({action:'deleteHolder', holderId:hid, season},
       fromHere ? st=>{ st.holders = (st.holders||[]).filter(h=>h.holderId!==hid); } : ()=>{}, null));
     xfReqSent();
     if(RC) rcDoneModal(RC, [done], rbDone ? xfRb.f : null, []);   // b605
@@ -41453,7 +41514,7 @@ function transferStockModal(opts){
   }
   const dropList = () => dropCands().filter(c=>drop[c.loc]==='del').map(c=>c.loc);
   function dropDraw(){
-    const el = $('#xfDrop'); if(!el) return;
+    const el = $('#xfDrop'); if(!el || !mayDropSw()) return;   // b688
     const cs = dropCands();
     const sig = cs.map(c=>c.loc + ':' + (drop[c.loc]||'keep')).join(',');
     if(el.dataset.sig===sig) return; el.dataset.sig = sig;
@@ -42394,7 +42455,8 @@ function fulfilOtherModal(){
   function draw(){
     if(!list || !$('#foList')) return;
     const q = fold(($('#foSearch').value||'').trim());
-    const rows = list.filter(x=>x.originRegion!==reg.regionId)
+    const O = ownPlaces(), own = x => !!O && O.mine.has(x.originRegion);   // b688: their own season's first
+    const rows = list.slice().sort((a,b)=>own(b)-own(a)).filter(x=>x.originRegion!==reg.regionId)
       .filter(x=>!q || [x.bookName, x.name, x.origin, x.comments].join(' ').toLowerCase().normalize('NFD').replace(FOLD_RE,'').includes(q));
     $('#foList').innerHTML = rows.length ? rows.map(x=>`<div class="sh-card rq-card">
         <div class="sh-top"><span class="sh-route">${esc(x.bookName)}</span><span class="sh-count">${x.name?'for '+esc(x.name):''}</span></div>
@@ -42863,7 +42925,17 @@ function gsResults(text){
   if(!q.length) return {places:[], actions:[]};
   const hits = gsItems().map(it=>({it, s:gsScore(q, it)})).filter(x=>x.s>0)
     .sort((a,b)=>b.s-a.s);
-  return { places: hits.filter(x=>x.it.kind==='place').slice(0,8).map(x=>x.it),
+  /* b688: their own places first, above the actions too when a place's name is what was typed. Two of the eight lines
+     stay for other places, so one that was asked for by name is never pushed off. */
+  let places = hits.filter(x=>x.it.kind==='place'), top = false;
+  const O = ownPlaces();
+  if(O){
+    const own = x => { const g = x.it.go; return O.mine.has(g.holder || g.event || g.region || g.season); };
+    const mine = places.filter(own), rest = places.filter(x=>!own(x));
+    top = mine.some(x=>gsWords(x.it.name).some(n=>q.some(w=>n.startsWith(w))));
+    places = mine.slice(0, 8 - Math.min(2, rest.length)).concat(rest);
+  }
+  return { top, places: places.slice(0,8).map(x=>x.it),
            actions: hits.filter(x=>x.it.kind==='action').slice(0,6).map(x=>x.it) };
 }
 let GS_LIST = [], GS_SEL = 0;
@@ -42873,13 +42945,14 @@ function gsRender(){
   const text = inp.value || '';
   if(!text.trim()){ box.hidden = true; box.innerHTML = ''; GS_LIST = []; return; }
   const r = gsResults(text);
-  GS_LIST = r.actions.concat(r.places);
+  GS_LIST = r.top ? r.places.concat(r.actions) : r.actions.concat(r.places);
   if(GS_SEL >= GS_LIST.length) GS_SEL = 0;
   const row = (it, i) => `<div class="gs-row ${i===GS_SEL?'on':''}" data-gs="${i}">
       <span class="gs-name">${esc(it.name)}</span>${it.tag?`<span class="gs-tag">${esc(it.tag)}${it.closed?' · closed':''}</span>`:''}</div>`;
   let h = '';
-  if(r.actions.length) h += `<div class="gs-head">Actions</div>` + r.actions.map((it,i)=>row(it,i)).join('');
-  if(r.places.length) h += `<div class="gs-head">Places</div>` + r.places.map((it,i)=>row(it, i + r.actions.length)).join('');
+  const part = (name, l, from) => l.length ? `<div class="gs-head">${name}</div>` + l.map((it,i)=>row(it, i + from)).join('') : '';
+  h = r.top ? part('Places', r.places, 0) + part('Actions', r.actions, r.places.length)
+            : part('Actions', r.actions, 0) + part('Places', r.places, r.actions.length);
   box.innerHTML = h || `<div class="gs-empty">Nothing matches “${esc(text.trim())}”.</div>`;
   box.hidden = false;
 }
