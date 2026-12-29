@@ -3934,7 +3934,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b713</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b714</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -44315,7 +44315,7 @@ document.addEventListener('visibilitychange', ()=>{ if(document.hidden) skelSave
   /* b589 (Gita, 25 Dec: nothing may flash on load): when signed in, the page also waits to know who you are, so the
      signed-out or someone-else's layout is never what shows first. (The 4-second safety at the top still applies.) */
   const shown = BOOT_SHOW.fn = () => { if(!BOOT_SHOW.settled || BOOT_SHOW.fin || (signedInHere() && !ME && !BOOT_SHOW.meDone)) return;
-    setTimeout(()=>{ document.documentElement.classList.remove('app-boot'); shapeOff(); }, 0); };
+    setTimeout(()=>{ document.documentElement.classList.remove('app-boot'); shapeOff(); const k = document.getElementById('skel'); if(k) k.remove(); }, 0); };
   applyLevelTheme();
   /* b589, b668: the copy kept on the device waits underneath, undrawn, and the page shows once the server has answered, so
      last visit's figures never show and then change. The copy shows only when the server cannot be reached, when it has
