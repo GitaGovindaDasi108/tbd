@@ -27,7 +27,7 @@ const BUYER = 'Mahalakshmi Venkataraghavan Subramaniam';
     await O({ action: 'adjustStockBulk', location: 'wh_d', items: [{ bookId: B, delta: 40 }, { bookId: C, delta: 40 }], override: true, movePrefix: 'Ma' });
     await O({ action: 'transferMulti', moves: [{ from: 'wh_d', to: 'ev_n', bookId: B, qty: 10 }], movePrefix: 'Mb' });
     const open = async w => { step = 'open ' + w;
-      const ctx = await browser.newContext({ viewport: { width: z.w, height: z.h }, hasTouch: !!z.touch, isMobile: !!z.touch, deviceScaleFactor: SHOT ? 2 : 1 }), p = await ctx.newPage(); p.setDefaultTimeout(8000); p.errs = [];
+      const ctx = await browser.newContext({ viewport: { width: z.w, height: z.h }, hasTouch: !!z.touch, isMobile: !!z.touch, deviceScaleFactor: SHOT ? 2 : 1 }), p = await ctx.newPage(); p.setDefaultTimeout(8000); p.errs = []; await p.addInitScript(() => { const ex = document.execCommand.bind(document); document.execCommand = function (c) { if (c === 'copy') { const a = document.activeElement; window.__copied = a && a.value !== undefined ? a.value : String(getSelection()); } return ex.apply(null, arguments); }; });
       p.on('pageerror', e => p.errs.push(e.message)); p.said = []; p.on('dialog', d => { p.said.push(d.message()); d.accept(); }); await as(w, { action: 'me' });
       await p.addInitScript(s => { localStorage.setItem('tbs_session', s); localStorage.setItem('practice:tbs_session', s); }, 'T-' + w);
       await p.route('**/*', async route => { const u = route.request().url();
@@ -78,6 +78,16 @@ const BUYER = 'Mahalakshmi Venkataraghavan Subramaniam';
     await tap(rowOf + ' [data-act="ssopen"]'); await fits('Ship to Buyer window'); await tick('devotee'); await tba(); await tap('#ssSave'); ck(T + 'a devotee needs a name', /devotee/.test(await err()), await err()); await fits('Devotee');
     await tick('shipping'); ck(T + 'the devotee\u2019s boxes go away', !(await page.locator('#ssName').isVisible())); await fill('#ssTrk', 'EE123456789IN-0099887766'); await fill('#ssUrl', 'https://www.indiapost.gov.in/track'); await fill('#ssEta', '2027-01-05'); await fits('Shipping company');
     await tba(); await tap('#ssSave'); await saved(); ck(T + 'Pending Delivery', await badge() === 'Pending Delivery', await badge());
+    // b715 (Gita, live Build Note #38): the tracking number on the sale's own line; one tap copies it and opens the tracking website.
+    { const tb = rowOf + ' .li-row .sh-trk'; ck(T + 'the tracking number is on the sale\u2019s line (b715)', /EE123456789IN-0099887766/.test(await text(tb)), await text(tb));
+      ck(T + 'and fits on the line (b715)', await page.evaluate(s => { const b = document.querySelector(s), r = b.closest('.log-item').getBoundingClientRect(), q = b.getBoundingClientRect(); return q.right <= r.right + 0.5 && q.left >= r.left - 0.5 && q.right <= document.documentElement.clientWidth; }, tb));
+      await page.context().route('https://www.indiapost.gov.in/**', r => r.fulfill({ status: 200, contentType: 'text/html', body: 'tracking' }));
+      const pop = page.context().waitForEvent('page', { timeout: 5000 }).catch(() => null);
+      await page.locator(tb).first().scrollIntoViewIfNeeded(); await (z.touch ? page.locator(tb).first().tap() : page.locator(tb).first().click()); const w = await pop; if (w) await w.waitForLoadState().catch(() => {});
+      ck(T + 'one tap opens the tracking website in a new tab (b715)', !!w && /indiapost\.gov\.in\/track/.test(w.url()), w && w.url());
+      if (w) await w.close();
+      ck(T + 'and copies the number (b715)', await page.evaluate(() => window.__copied || '') === 'EE123456789IN-0099887766' || /copied/i.test(await page.evaluate(() => document.body.innerText)), await page.evaluate(() => window.__copied));
+      ck(T + 'the tap did not open the sale (b715)', !(await page.locator(rowOf + '.open').count())); }
     const card = '#transitList .ss-card'; ck(T + 'Books in Transit at the event it was sold from, named by its courier', /India Post/.test(await text(card)) && (await text(card)).includes('Noida Ratha-yatra Festival Grounds \u2192 ' + BUYER), await text(card));
     await tap(card + ' summary .sh-nm'); await fits('Transit card', '#transitPanel');
     await page.evaluate(() => transitReportModal()); await page.waitForTimeout(300); let rep = await page.locator('#repText').inputValue(); ck(T + 'the report says the same', /\*India Post\*/.test(rep) && rep.includes(BUYER) && /Tracking EE123456789IN/.test(rep) && /Total - 1 book\b/.test(rep), rep); await fits('Transit report');

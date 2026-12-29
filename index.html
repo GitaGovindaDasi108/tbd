@@ -14348,6 +14348,8 @@ function logItemHTML(x, opts){
   const when=x.ts?new Date(x.ts).toLocaleString(LOCALE, {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
   // b633: shipped to its buyer. Its step says "Pending Payment" and the rest, so the plain "Pending" is not said twice.
   const shp = ssOf(x), shpB = shp ? `<span class="badge ship ss-${ssStage(shp).k}">${esc(ssStage(shp).t)}</span>` : '';
+  // b715 (Gita, live Build Note #38: "sell to shipping shoul dhave the tracking number on the summary line"): one tap copies it and opens the website.
+  const shpT = shp && SS_TRK_LINE_ON && String(shp.tracking||'').trim() ? trkBtnHTML(String(shp.tracking).trim(), ssUrl(shp)) : '';
 
   // Anything still owed, or a book not yet handed over, needs a second line for
   // the person's name and number. A settled sale says it all on one.
@@ -14499,7 +14501,7 @@ function logItemHTML(x, opts){
     <div class="li-row">
       <span class="li-chev">▶</span>
       <span class="li-book">${(!x._bundle && !isDon && x.bookId) ? bookTitleHTML(bookById(x.bookId)) : esc(book)}</span>
-      ${badge}${cat}${shp && pending && !instPl && !partial ? '' : pend}${shpB}
+      ${badge}${cat}${shp && pending && !instPl && !partial ? '' : pend}${shpB}${shpT}
       ${bits.length?`<span class="li-who">${bits.join(' · ')}</span>`:''}
       <span class="li-amt ${showOwed?'owed':''}">${showOwed
         ? owedLabel+' <span class="li-amt-sub">owed</span>'
@@ -38169,7 +38171,7 @@ function ssDet(x){
   if(!r) return ssCan(x) ? [['Shipping', `<button class="btn btn-ghost btn-sm" data-act="ssopen" data-key="${esc(ssKey(x))}">Ship to Buyer</button>`]] : [];
   const out = [['Shipping', ssStepsHTML(r)]];
   if(!invOnly()) out.push(r.payer==='none' ? ['Shipping cost', 'No shipping cost'] : ['Shipping paid by', r.payer==='us' ? 'Us' : 'The buyer']);   // b644
-  if(r.sentAt) out.push(['Courier', esc(ssCourier(r)) + (r.phone ? ' ' + waLink(r.phone) : '') + (r.tracking ? ' ' + trkBtnHTML(r.tracking) : '')
+  if(r.sentAt) out.push(['Courier', esc(ssCourier(r)) + (r.phone ? ' ' + waLink(r.phone) : '') + (r.tracking ? ' ' + trkBtnHTML(r.tracking, ssUrl(r)) : '')
     + (ssUrl(r) ? ` <a href="${esc(ssUrl(r))}" target="_blank" rel="noopener">Track it</a>` : '')]);
   if(r.eta) out.push(['Expected', esc(ssDay(r.eta))]);
   if(r.confName) out.push(['Delivery confirmation', esc(r.confName)]);   // b642
@@ -38195,7 +38197,7 @@ const ssRoute = r => ssPlace(r) + ' → ' + (r.name || 'Buyer') + ' (buyer)';
 function ssCardHTML(r){
   const n = ssN(r), k = 'ss:' + r.id, road = !!r.sentAt;
   return `<details class="sh-card sh-line ss-card" data-sh="${esc(k)}"${SH_OPEN.has(k)?' open':''}>
-    <summary class="sh-sum"><span class="sh-nm">${esc(road ? ssCourier(r) : 'No courier yet')}</span>${r.tracking ? trkBtnHTML(r.tracking) : ''}${r.phone?`<span class="sh-ph">${waLink(r.phone)}</span>`:''}
+    <summary class="sh-sum"><span class="sh-nm">${esc(road ? ssCourier(r) : 'No courier yet')}</span>${r.tracking ? trkBtnHTML(r.tracking, ssUrl(r)) : ''}${r.phone?`<span class="sh-ph">${waLink(r.phone)}</span>`:''}
       <span class="sh-count">${n} book${n===1?'':'s'}</span><span class="sh-car" aria-hidden="true">▸</span><span class="sh-rt">${esc(ssRoute(r))}</span>${road ? gtShip(r) : ''}</summary>
     <div class="sh-who">Sold to: ${esc(r.name || 'no name given')}${r.buyerPhone ? ` <span class="sh-ph">${waLink(r.buyerPhone)}</span>` : ''}<span class="sh-tag ss-${ssStage(r).k}">${esc(ssStage(r).t)}</span></div>
     ${r.address ? `<div class="sh-who">Address: ${esc(r.address)}</div>` : ''}
@@ -38426,18 +38428,29 @@ function courierName(url){
   const hit = COURIERS.find(([re])=>re.test(url)); if(hit) return hit[1];
   try{ return new URL(/^https?:/i.test(url) ? url : 'https://' + url).hostname.replace(/^www\./, ''); }catch(e){ return ''; }
 }
-const trkBtnHTML = t => `<button type="button" class="sh-trk no-edit" data-trk="${esc(t)}" title="Copy the tracking number">${esc(t)}<span class="sh-cp" aria-hidden="true">⧉</span></button>`;
+/* b715 (Gita, live Build Note #38: "So that I press the tracking number, it takes me to the website and all I have to do is press
+   paste."): with a tracking website, the tap also opens it in a new tab. The copy is made first, in the tap itself, since a
+   phone allows copying only then and the new tab takes the focus away. TRK_OPEN_ON = false: the tap only copies, as before. */
+const TRK_OPEN_ON = true;
+var SS_TRK_LINE_ON = true;   // b715: the tracking number on a shipped sale's line in the sales log
+const trkUrlOk = u => /^https?:\/\//i.test(String(u||'').trim()) ? String(u).trim() : '';
+const trkBtnHTML = (t, url) => { const u = TRK_OPEN_ON ? trkUrlOk(url) : '';
+  return `<button type="button" class="sh-trk no-edit" data-trk="${esc(t)}"${u ? ` data-url="${esc(u)}"` : ''} title="${u ? 'Copy the tracking number and open the tracking website' : 'Copy the tracking number'}">${esc(t)}<span class="sh-cp" aria-hidden="true">⧉</span></button>`; };
 document.addEventListener('click', async e=>{
   const b = e.target && e.target.closest && e.target.closest('.sh-trk'); if(!b) return;
   e.preventDefault(); e.stopPropagation();      // the tap copies; it does not open the card
-  const t = b.dataset.trk || '';
+  const t = b.dataset.trk || '', url = TRK_OPEN_ON ? trkUrlOk(b.dataset.url) : '';
   let ok = false;
-  try{ if(navigator.clipboard){ await navigator.clipboard.writeText(t); ok = true; } }catch(err){}
+  if(url){ try{ const ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.top = '0'; ta.style.opacity = '0'; ta.style.fontSize = '16px'; document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, t.length); ok = document.execCommand('copy'); ta.remove(); }catch(err){} }
+  let wrote = null;
+  if(!ok) try{ if(navigator.clipboard) wrote = navigator.clipboard.writeText(t); }catch(err){}
+  if(url){ try{ window.open(url, '_blank', 'noopener'); }catch(err){} }
+  if(!ok && wrote) try{ await wrote; ok = true; }catch(err){}
   if(!ok){ try{ const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); ok = document.execCommand('copy'); ta.remove(); }catch(err){} }
   if(!ok){ toast(t); return; }
   b.classList.add('copied'); const cp = b.querySelector('.sh-cp'); if(cp) cp.textContent = '✓';
   clearTimeout(b._t); b._t = setTimeout(()=>{ b.classList.remove('copied'); if(cp) cp.textContent = '⧉'; }, 1600);
-  toast('Tracking number copied');
+  toast(url ? 'Tracking number copied. Paste it on the tracking website.' : 'Tracking number copied');
 }, true);
 function shipCardHTML(x, incoming, readOnly, part){
   if(part) return shipPartCardHTML(x, incoming, readOnly, part);
@@ -38450,7 +38463,7 @@ function shipCardHTML(x, incoming, readOnly, part){
   const nm = x.carrier || (x.mode==='shipping' ? (courierName(x.trackingUrl) || 'Courier') : 'A devotee');
   const trk = x.mode==='shipping' && String(x.tracking||'').trim();
   return `<details class="sh-card sh-line ${x.status==='PARTIAL'?'part':''}" data-sh="${esc(x.shipId)}"${SH_OPEN.has(x.shipId)?' open':''}>
-    <summary class="sh-sum"><span class="sh-nm">${esc(nm)}</span>${trk ? trkBtnHTML(trk) : ''}${x.phone?`<span class="sh-ph">${waLink(x.phone)}</span>`:''}
+    <summary class="sh-sum"><span class="sh-nm">${esc(nm)}</span>${trk ? trkBtnHTML(trk, x.trackingUrl) : ''}${x.phone?`<span class="sh-ph">${waLink(x.phone)}</span>`:''}
       <span class="sh-count">${shipTotal(x)} book${shipTotal(x)===1?'':'s'}${
         shipSentTotal(x)>shipTotal(x) ? ` <span class="sh-of">of ${shipSentTotal(x)}</span>` : ''}</span><span class="sh-car" aria-hidden="true">▸</span>${BN23_ON ? `<span class="sh-rt">${esc(shipLabel(x))}</span>` : ''}${gtShip(x)}</summary>
     ${BN23_ON ? '' : `<div class="sh-route sh-in">${esc(shipLabel(x))}</div>`}
