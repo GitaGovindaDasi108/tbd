@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b681';
+var SERVER_BUILD = 'b683';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1631,6 +1631,7 @@ function scopedStateBuild_(who) {
   full.stockMoves = isSeller ? [] : (full.stockMoves || []).filter(function (m) {
     return mine[m.fromLoc] || mine[m.toLoc];
   });
+  if (farSends_(who)) full.stockMoves = farMoves_(full.stockMoves, Object.assign({}, mine, shipLocs));   // b683: never how many the other place has
   full.org = (full.org || []).filter(function (r) {
     var sc = String(r.scope || '');
     return myRegs[sc] || mine[sc];
@@ -1877,7 +1878,7 @@ function comboCheck_(w, action, p) {
   } else if ((action === 'undoActivity' || action === 'undoActivityPart') && w.role !== 'admin') {
     hit = dbHas_('_activity') ? objectsOf_('_activity').filter(function (r) { return String(r.id) === String(p.id || ''); })[0] : null;
     regs = String((hit && hit.regions) || '').split(',').filter(Boolean);
-    if (hit && (!regs.length || regs.some(function (r) { return !whoHasRegion_(w, r); }))) no();
+    if (hit && !farMine_(hit, w) && (!regs.length || regs.some(function (r) { return !whoHasRegion_(w, r); }))) no();
   }
   // A sale of several lines: one of this role's own places (the pre-order sheet's are anyone's to hand over, b462).
   if (p.bundle && w.role !== 'admin' && !(PO_SHEET_ACTS_[action] && poSheetSaleFor_(p, w))) {
@@ -1910,12 +1911,19 @@ function comboStateJson_(who) {
     ['eventPrices', 'closeDrafts'].forEach(function (k) { if (st[k]) out[k] = Object.assign({}, st[k], out[k]); });
     if (st.soldCounts) out.soldCounts = Object.assign({}, st.soldCounts, out.soldCounts);
   });
+  var farMv = null;
+  if (parts.some(farSends_)) {   // b683: each movement as the role that may see most of it has it
+    var mvBy = {};
+    each.forEach(function (st) { (st.stockMoves || []).forEach(function (r) { var k = String(r.id), s = JSON.stringify(r); if (!mvBy[k] || s.length > mvBy[k].length) mvBy[k] = s; }); });
+    farMv = (src.stockMoves || []).filter(function (r) { return mvBy[String(r.id)]; }).map(function (r) { return JSON.parse(mvBy[String(r.id)]); });
+  }
   Object.keys(src).forEach(function (k) {
     if (!Array.isArray(src[k]) || each.every(function (st) { return Array.isArray(st[k]) && st[k].length === src[k].length; })) return;
     var have = {};
     each.forEach(function (st) { (Array.isArray(st[k]) ? st[k] : []).forEach(function (r) { have[JSON.stringify(r)] = 1; }); });
     out[k] = src[k].filter(function (r) { return have[JSON.stringify(r)]; });
   });
+  if (farMv) out.stockMoves = farMv;
   out.poSheet = poSheetForRoles_(src.poSheet, parts);   // b574: what any of the roles may see
   out.elEvents = who.elEvents || [];
   out.combo = parts.map(function (w) {
@@ -3354,7 +3362,7 @@ function editEntry_(p, who, actions, what) {
   return e;
 }
 function editMayTouch_(e, who) {
-  if (!who || who.role === 'admin') return;
+  if (!who || who.role === 'admin' || farMine_(e, who)) return;
   var regs = String(e.regions || '').split(',').filter(Boolean);
   if (!regs.length || regs.some(function (r) { return !whoHasRegion_(who, r); })) throw new Error('This link can only edit stock changes in its own region.');
 }
@@ -4903,6 +4911,48 @@ var INVENTORY_ACTIONS = { getState:1, ping:1, transferBulk:1, transferMulti:1, r
 var LOGISTICS_ACTIONS = { sendShipment: 1, regionAddBooks: 1, addBook: 1, adjustStockBulk: 1, setStockBulk: 1,
   deleteHolder: 1, undoActivity: 1, undoActivityPart: 1 };
 
+/* ---- A Regional Lead sends books anywhere (b683, practice) ----
+   Gita, 29 Dec 2026, 10:35 AM IST: "as regional lead, he needs to be able to move books to other regions and other seasons. He
+   shouldn't be able to see the information there, just have the option to transfer books from his palce there." and
+   "For everyone." (every Regional Lead). Books leave their own region's shelves only, for an open region or event of any
+   season. What is kept there never reaches them: not its stock, nor its counts in a movement or in a refusal. */
+var FAR_SEND_ON_ = false;
+function setFarSend_(v) { FAR_SEND_ON_ = !!v; }
+function farSends_(who) {
+  return FAR_SEND_ON_ && !!_meEmail && !!who && who.role === 'coordinator' && !who.inventory && !who.seasonLead && !who.invLead;
+}
+function farDestOk_(regionId, loc) {
+  var r = regionById_(String(regionId || ''));
+  if (!r || String(r.regionId) === HQ_REGION || String(r.seasonId || '') === HQ_ID) throw new Error('Pick a region or event to send the books to.');
+  if (loc && locsInRegion_(r.regionId).indexOf(String(loc)) < 0) throw new Error('One of those places is no longer listed. Nothing was moved.');
+  var s = seasonById_(String(r.seasonId || '')), ev = loc ? objectsOf_('_events').filter(function (e) { return String(e.eventId) === String(loc); })[0] : null;
+  if (r.closedAt || (s && s.closedAt) || (ev && ev.closedAt)) throw new Error((ev && ev.closedAt ? ev.name : r.closedAt ? r.name : s.name) + ' is closed, so books cannot be sent there.');
+}
+/* An entry of their own that sent books out of their region: theirs to edit or take back, though it names another region. */
+function farMine_(e, who) {
+  if (!farSends_(who) || !e || !undoMine_(e) || ['transferMulti', 'sendShipment'].indexOf(String(e.action)) < 0) return false;
+  var u = null; try { u = JSON.parse(String(e.undo || '')); } catch (x) { u = null; }
+  if (u && u.type === 'ship') { var s = shipmentById_(String(u.shipId || '')); return !!s && whoHasRegion_(who, s.fromRegion); }
+  var rows = entryMoves_(e);
+  return rows.length > 0 && rows.every(function (m) { return whoCovers_(who, String(m.fromLoc)); });
+}
+function farQuiet_(who, fn) {
+  try { return fn(); } catch (e) {
+    if ((who.combo || [who]).some(farSends_) && /^Only -?\d+ × /.test(String(e && e.message))) throw new Error('Some of these books have already moved on from there, so this cannot be done. Nothing was changed.');
+    throw e;
+  }
+}
+function farMoves_(moves, mine) {
+  return moves.map(function (m) {
+    var f = mine[m.fromLoc] || !m.fromLoc, t = mine[m.toLoc] || !m.toLoc;
+    if (f && t) return m;
+    m = Object.assign({}, m);
+    if (!f) { m.fromBefore = ''; m.fromAfter = ''; }
+    if (!t) { m.toBefore = ''; m.toAfter = ''; }
+    return m;
+  });
+}
+
 /** Throws unless this role may run this action against this location. */
 function assertAllowed_(who, action, params) {
   /* b455: the person a batch was given to receive marks it received, wherever their own roles are.
@@ -5012,7 +5062,10 @@ function assertAllowed_(who, action, params) {
   /* A regional link may bring books in from outside, into its own region only.
      Sending its stock to another region is the owner's call. */
   /* b470: a Regional Inventory Lead also ships between the regions of its own season. */
-  if (action === 'sendShipment' &&
+  var farGo = action === 'sendShipment' && farSends_(who) && whoHasRegion_(who, params.fromRegion);   // b683
+  if (farGo && !whoHasRegion_(who, params.toRegion)) farDestOk_(params.toRegion, params.toLoc);
+  else if (farGo && params.toLoc && !allowed[String(params.toLoc)]) throw new Error('This link does not cover ' + locLabel_(String(params.toLoc)) + '.');
+  if (action === 'sendShipment' && !farGo &&
       ((String(params.fromRegion) !== OUTSIDE_ORIGIN && !(who.invLead && whoHasRegion_(who, params.fromRegion)) &&
         !(params.fromAdd && params.local && String(params.fromRegion) === String(params.toRegion))) || !whoHasRegion_(who, params.toRegion) ||
        (params.toLoc && !allowed[String(params.toLoc)]))) {
@@ -5029,7 +5082,8 @@ function assertAllowed_(who, action, params) {
   /* Every leg of a transfer must start and end inside the link's region. */
   if (action === 'transferMulti') {
     (params.moves || []).forEach(function (m) {
-      [m.from, m.to].forEach(function (l) {
+      [m.from, m.to].forEach(function (l, i) {
+        if (i === 1 && l && !allowed[String(l)] && farSends_(who)) { farDestOk_(regionOfAnyLoc_(l), l); return; }   // b683
         if (l && !allowed[String(l)]) throw new Error('This link does not cover ' + locLabel_(String(l)) + '.');
       });
     });
@@ -14452,7 +14506,7 @@ function doUndoLast(p, who) {
     if (!best || jrnTs_(r.ts) >= jrnTs_(best.ts)) best = r;
   });
   if (!best) return { text: '' };
-  jrnApply_(jrnOf_(best), 'undo');
+  farQuiet_(who, function () { jrnApply_(jrnOf_(best), 'undo'); });
   _priceMemo = null; bookMemoClear_();   // b386: prices and book order read fresh after ↶/↷
   dbUpdate_('_activity', lastOnly_('_activity', { id: best.id }), { undoneAt: new Date(), undoneBy: me, redo: '1' });
   jrnLogLine_(best, 'Undid: ');
@@ -14471,7 +14525,7 @@ function doRedoLast(p, who) {
     if (d > 0 || (d === 0 && jrnTs_(r.ts) < jrnTs_(best.ts))) best = r;
   });
   if (!best) return { text: '' };
-  jrnApply_(jrnOf_(best), 'redo');
+  farQuiet_(who, function () { jrnApply_(jrnOf_(best), 'redo'); });
   _priceMemo = null; bookMemoClear_();   // b386: prices and book order read fresh after ↶/↷
   dbUpdate_('_activity', lastOnly_('_activity', { id: best.id }), { undoneAt: '', undoneBy: '', redo: '' });
   jrnLogLine_(best, 'Redid: ');
@@ -14959,7 +15013,8 @@ function doUndoActivityPart(p, who) {
   if (parts.every(function (x) { return x.ids; })) dbUpdate_('_activity', mine, { parts: JSON.stringify(parts) });
   var gone = String(e.undoneParts || '').split(',').filter(Boolean);
   if (gone.indexOf(part) >= 0) return 'already';
-  if (who.role !== 'admin') {
+  var far = farMine_(e, who);   // b683: their own transfer out; what was done with the books there since is not theirs to take back
+  if (who.role !== 'admin' && !far) {
     var regs = String(e.regions || '').split(',').filter(Boolean);
     if (!regs.length || regs.some(function (r) { return !whoHasRegion_(who, r); })) {
       throw new Error('This link can only undo stock changes in its own region.');
@@ -14967,7 +15022,7 @@ function doUndoActivityPart(p, who) {
   }
   var gonePrev = gone.slice();
   _cascadeLog = []; _shipCostsGone = 0;
-  undoMoves_((line.ids || [part]).filter(function (i) { return gonePrev.indexOf(i) < 0; }), !!p.cascade);
+  farQuiet_(who, function () { undoMoves_((line.ids || [part]).filter(function (i) { return gonePrev.indexOf(i) < 0; }), !!p.cascade && !far); });
   gone.push(part);
   (line.ids || []).forEach(function (i) { if (gone.indexOf(i) < 0) gone.push(i); });
   var set = { undoneParts: gone.join(',') };
@@ -14999,7 +15054,8 @@ function doUndoActivity(p, who) {
   var u = null; try { u = JSON.parse(String(e.undo || '')); } catch (x) { u = null; }
   if (!u && addedBookId_(e)) u = { type: 'book', bookId: addedBookId_(e) };
   if (!u) throw new Error('This one cannot be undone here.');
-  if (who.role !== 'admin') {
+  var far = farMine_(e, who);   // b683
+  if (who.role !== 'admin' && !far) {
     var regs = String(e.regions || '').split(',').filter(Boolean);
     if (!regs.length || regs.some(function (r) { return !whoHasRegion_(who, r); }) ||
         (['moves', 'ship', 'receive', 'holder', 'event', 'regionBooks', 'fulfill'].indexOf(u.type) < 0 &&
@@ -15010,7 +15066,7 @@ function doUndoActivity(p, who) {
 
   var goneParts = String(e.undoneParts || '').split(',').filter(Boolean);
   _cascadeLog = []; _shipCostsGone = 0;
-  if (u.type === 'moves') undoMoves_((u.ids || []).filter(function (x) { return goneParts.indexOf(String(x)) < 0; }), !!p.cascade);
+  if (u.type === 'moves') farQuiet_(who, function () { undoMoves_((u.ids || []).filter(function (x) { return goneParts.indexOf(String(x)) < 0; }), !!p.cascade && !far); });
   else if (u.type === 'ship') {
     var s = shipmentById_(u.shipId);
     if (!s) throw new Error('That shipment is already gone.');

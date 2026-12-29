@@ -3892,7 +3892,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b681</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b683</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -31322,6 +31322,28 @@ function stockPlaces(){
   });
   return out;
 }
+/* b683 (Gita, 29 Dec 2026, 10:35 AM IST: "as regional lead, he needs to be able to move books to other regions and other
+   seasons. He shouldn't be able to see the information there, just have the option to transfer books from his palce
+   there." / "For everyone."): in Transfer To, a Regional Lead also has every other open region of every open season, with
+   its events and sub-warehouses, by name only. The server keeps the rest back. Practice first. */
+const FAR_SEND_ON = PRACTICE;
+const farLead = () => FAR_SEND_ON && !!STATE && !SHARE_KEY && STATE.role==='coordinator' && !invOnly() && !STATE.seasonLead && !STATE.invLead;
+const farFrom = p => !p || !Array.isArray(STATE.combo) || !STATE.combo.length || STATE.combo.some(c=>c.role==='coordinator' && !c.inventory && c.regions.includes(p.regionId));
+function farPlaces(has){
+  if(!farLead()) return [];
+  const known = new Set(has.map(p=>p.loc)), out = [], here = STATE.activeSeason;
+  const seasons = (STATE.seasons||[]).filter(s=>!s.closedAt).map((s,i)=>({s,i})).sort((a,b)=>(b.s.seasonId===here)-(a.s.seasonId===here) || a.i-b.i).map(x=>x.s);
+  seasons.forEach(s=>{
+    const regs = (STATE.allRegions||[]).filter(r=>r.seasonId===s.seasonId && r.whLoc && !r.closedAt && r.regionId!==HQ_REGION && !known.has(r.whLoc)); if(!regs.length) return;
+    if(!has.some(p=>p.kind==='season' && p.seasonId===s.seasonId)) out.push({kind:'season', seasonId:s.seasonId, name:s.name||'Season'});
+    regs.forEach(r=>{ const at = {far:true, seasonId:s.seasonId, seasonName:s.name, regionId:r.regionId, regionName:r.name};
+      out.push(Object.assign({kind:'region', loc:r.whLoc, name:r.name}, at));
+      (STATE.allHolders||[]).filter(h=>h.regionId===r.regionId && !h.archived).forEach(h=>out.push(Object.assign({kind:'holder', loc:h.holderId, name:h.name}, at)));
+      (STATE.allEvents||[]).filter(e=>e.regionId===r.regionId && !e.closedAt).forEach(e=>out.push(Object.assign({kind:'event', loc:e.eventId, name:e.name}, at)));
+    });
+  });
+  return out;
+}
 const SW_ANY_ON = true;   // b478 (Gita, 19 Dec 13:58 IST): "Push sub-warehouse function live"
 
 /* ---- Saved contacts (b428, practice; Gita, 16 Dec) ----
@@ -39716,9 +39738,10 @@ function xfCurLead(from, to){
   return [first(from), first(to)];
 }
 const xfCostPlace = t => t.kind==='event' ? t.loc : (t.seasonId===HQ_ID ? HQ_REGION : t.regionId);
+const xfCostAt = (f, t) => xfCostPlace(t.far && f ? f : t);   // b683: a place that is not theirs takes no cost from them; it stays with the sender, on the same books
 function xfShipCost(ship, f, t, n, shipId, movePrefix){
   if(!ship || !ship.on) return;
-  const place = xfCostPlace(t);
+  const place = xfCostAt(f, t);
   const what = BN19_ON ? shipRecap(n, t) : 'Shipping: ' + n + ' book' + (n===1?'':'s') + ' from ' + placeLabel(f) + ' to ' + placeLabel(t);
   const exp = {location:place, category:'Shipping', desc:what, cur:ship.cur};
   // The two places involved, so the Pending Expense shows only there (b340).
@@ -39924,7 +39947,7 @@ function transferStockModal(opts){
   const xl = $('#xfLoads'); if(xl) xl.onclick = () => { const here = CUR_LOC; closeModal(); loadsModal(here); };
   /* b428 (Gita, 16 Dec): "if transferring out is selected and the warehouse for a region is selected, then
      the events for that region should be at the top of the list for where books are going." */
-  const toBase = SW_XF_NEW_ON && SW_ANY_ON ? placesWithNewSw(places.slice()) : places;   // b482: "＋ New sub-warehouse" in Transfer To
+  const toBase = (SW_XF_NEW_ON && SW_ANY_ON ? placesWithNewSw(places.slice()) : places).concat(split ? [] : farPlaces(places));   // b482: "＋ New sub-warehouse" in Transfer To
   const toPlaces = toBase.slice();
   function toOrder(f){
     toPlaces.length = 0; toPlaces.push(...toBase);
@@ -39941,7 +39964,7 @@ function transferStockModal(opts){
   const toPick   = bindPlacePicker('xfTo', toPlaces, opts.toLoc || '', p=>{
       // b482: a sub-warehouse just made here stays in the list when it is reordered.
       if(p && p.kind==='holder' && !toBase.includes(p)){ const n = toBase.findIndex(x=>x.kind==='newsw' && x.regionId===p.regionId); toBase.splice(n < 0 ? toBase.length : n, 0, p); }
-      sws = null; draw(); if(fillAll){ fillAll = false; fillAllNow(); } }, p=>(split ? '' : noMainWhy(p)) || (reconBusy(p) ? RECON_BUSY_MSG : ''));
+      sws = null; draw(); if(fillAll){ fillAll = false; fillAllNow(); } }, p=>(split ? '' : noMainWhy(p)) || (p.far && !farFrom(fromPick.value) ? 'Books can be sent there only from the region you lead.' : '') || (reconBusy(p) ? RECON_BUSY_MSG : ''));
   let fillAll = false;
   if((opts.edit || opts.redo) && opts.toLoc && !toPick.value) noMainSay('xfTo', toPlaces, opts.toLoc);
   toOrder(fromPick.value);
@@ -40941,7 +40964,7 @@ function transferStockModal(opts){
       const n = ins.reduce((a,i)=>a+val(i), 0), tv = travel==='travel' && asksTravel(k);
       const base = XF2_ON && tv ? 2 : 1, of = base + 1;
       const byBook = {}; ins.forEach(i=>{ byBook[i.dataset.book] = (byBook[i.dataset.book]||0) + val(i); });
-      flowReimbPage({amt:ship.amt, cur:ship.cur, location:xfCostPlace(t), category:'Shipping',
+      flowReimbPage({amt:ship.amt, cur:ship.cur, location:xfCostAt(f, t), category:'Shipping',
           desc:BN19_ON ? shipRecap(n, t) : 'Shipping: ' + n + ' book' + (n===1?'':'s') + ' from ' + placeLabel(f) + ' to ' + placeLabel(t),
           bookLink: tv ? {k:'ship', sh:xfRb.ship} : {k:'tx', src:'m:' + xfRb.move}},
         {n:of, of, title:flowTitle()}, fx=>{ xfRb.done = true; xfRb.f = fx; $('#xfGo').click(); },
@@ -41012,7 +41035,7 @@ function transferStockModal(opts){
         if(RCHOLD) RCHOLD.push({action:'reshipShipment', shipId:sid, send:payload, season});   // kept for the person in charge
         const x0 = opts.edit, n0 = Object.values(x0.manifest||{}).reduce((a,q)=>a+(Number(q)||0), 0), moved = (x0.toLoc||'')!==t.loc;
         if(RCHOLD || await commitSync({action:'reshipShipment', shipId:sid, send:payload, season}, RC ? null : 'Batch updated: in transit to ' + placeLabel(t))){ const cg =
-          batchCostApply((opts.cost||{}).ship, ship, {pend:(opts.cost||{}).pend, shipId:sid, location:moved && xfCostPlace(t), make:w=>xfShipCost(w, f, t, n, sid), descIf:/^Shipping(: \d+ books? from | \d+ Books? to )/,
+          batchCostApply((opts.cost||{}).ship, ship, {pend:(opts.cost||{}).pend, shipId:sid, location:moved && xfCostAt(f, t), make:w=>xfShipCost(w, f, t, n, sid), descIf:/^Shipping(: \d+ books? from | \d+ Books? to )/,
             desc:!moved && n===n0 ? '' : BN19_ON ? shipRecap(n, t) : 'Shipping: ' + n + ' book' + (n===1?'':'s') + ' from ' + placeLabel(f) + ' to ' + placeLabel(t)});
           if(RC) rcDoneModal(RC, ['In transit to ' + placeLabel(t)], null, boxes);
           await cg; }
@@ -41021,13 +41044,13 @@ function transferStockModal(opts){
         payload.replaces = opts.redo.id; const n = items.reduce((a,it)=>a+it.qty, 0);
         if(await commitSync(payload, 'In transit to ' + placeLabel(t))){
           if(rbDone){ flowDoneModal('In transit to ' + placeLabel(t), xfRb.f, boxes); return; }
-          await batchCostApply((opts.cost||{}).ship, ship, {pend:(opts.cost||{}).pend, shipId, link:{k:'ship', sh:shipId}, location:xfCostPlace(t), make:w=>xfShipCost(w, f, t, n, shipId), descIf:/^Shipping(: \d+ books? from | \d+ Books? to )/,
+          await batchCostApply((opts.cost||{}).ship, ship, {pend:(opts.cost||{}).pend, shipId, link:{k:'ship', sh:shipId}, location:xfCostAt(f, t), make:w=>xfShipCost(w, f, t, n, shipId), descIf:/^Shipping(: \d+ books? from | \d+ Books? to )/,
             desc:BN19_ON ? shipRecap(n, t) : 'Shipping: ' + n + ' book' + (n===1?'':'s') + ' from ' + placeLabel(f) + ' to ' + placeLabel(t)});
           if(RC) rcDoneModal(RC, ['In transit to ' + placeLabel(t)], null, boxes); else { labelTodo([{name:placeLabel(t), boxes}]); if(boxes.length) boxLabelReminder(boxes); } }
         return; }
       commit(payload, fromHere ? st=>{
         items.forEach(it=>invAdd(st, it.fromLoc, it.bookId, -it.qty));
-        if(toHere){
+        if(toHere || t.far){
           const manifest={}; items.forEach(it=>{ manifest[it.bookId]=(manifest[it.bookId]||0)+it.qty; });
           (st.shipments=st.shipments||[]).push({shipId, fromRegion:f.regionId, toRegion:t.regionId, toLoc:t.loc, swb:!!payload.swb,
             mode, carrier:payload.carrier, phone:payload.phone, tracking:payload.tracking,
@@ -41071,7 +41094,7 @@ function transferStockModal(opts){
       if(same && note===(O.note||'')){ if(!RC){ closeModal(); if(shipSame) toast('Nothing was changed'); } }
       else commit({action:'transferMulti', moves, note, movePrefix, season, replaces:O.id}, fromHere ? st=>movesEditLocal(st, O.ids, moves, note, movePrefix) : ()=>{}, 'Transfer updated');
       if(rbDone && !RC) flowDoneModal('Transfer updated', xfRb.f);
-      else if(!shipSame || !same) batchCostApply((opts.cost||{}).ship, ship, {pend:(opts.cost||{}).pend, location:moved && xfCostPlace(t), make:w=>xfShipCost(w, f, t, n, '', movePrefix), descIf:/^Shipping(: \d+ books? from | \d+ Books? to )/,
+      else if(!shipSame || !same) batchCostApply((opts.cost||{}).ship, ship, {pend:(opts.cost||{}).pend, location:moved && xfCostAt(f, t), make:w=>xfShipCost(w, f, t, n, '', movePrefix), descIf:/^Shipping(: \d+ books? from | \d+ Books? to )/,
         desc:same ? '' : BN19_ON ? shipRecap(n, t) : 'Shipping: ' + n + ' book' + (n===1?'':'s') + ' from ' + placeLabel(f) + ' to ' + placeLabel(t)});
       if(XF2_ON) dropList().forEach(hid=>commit({action:'deleteHolder', holderId:hid, season},
         fromHere ? st=>{ st.holders = (st.holders||[]).filter(h=>h.holderId!==hid); } : ()=>{}, null));
@@ -41081,7 +41104,7 @@ function transferStockModal(opts){
       const n = moves.reduce((a,m)=>a+m.qty, 0);
       // Books put straight on a shelf: the cost goes on the copies moved (as Transfer Stock does), not on a batch.
       if(await commitSync({action:'reshipShipment', shipId:opts.edit.shipId, move:{moves, note, movePrefix, season}, season}, done))
-        await batchCostApply((opts.cost||{}).ship, ship, {pend:(opts.cost||{}).pend, shipId:opts.edit.shipId, link:{k:'tx', src:'m:' + movePrefix}, location:xfCostPlace(t),
+        await batchCostApply((opts.cost||{}).ship, ship, {pend:(opts.cost||{}).pend, shipId:opts.edit.shipId, link:{k:'tx', src:'m:' + movePrefix}, location:xfCostAt(f, t),
           make:w=>xfShipCost(w, f, t, n, '', movePrefix), descIf:/^Shipping(: \d+ books? from | \d+ Books? to )/,
           desc:BN19_ON ? shipRecap(n, t) : 'Shipping: ' + n + ' book' + (n===1?'':'s') + ' from ' + placeLabel(f) + ' to ' + placeLabel(t)});
       return; }
@@ -41089,10 +41112,10 @@ function transferStockModal(opts){
       moves.forEach((m,i)=>{
         const fB = invQty(m.from, m.bookId), tB = invQty(m.to, m.bookId);
         invAdd(st, m.from, m.bookId, -m.qty);
-        if(toHere) invAdd(st, m.to, m.bookId, m.qty);
+        if(toHere && !t.far) invAdd(st, m.to, m.bookId, m.qty);
         (st.stockMoves=st.stockMoves||[]).push({id:movePrefix+'_'+i, ts:new Date().toISOString(),
           kind:'TRANSFER', fromLoc:m.from, toLoc:m.to, bookId:m.bookId, qty:m.qty, note,
-          fromBefore:fB, fromAfter:fB-m.qty, toBefore:tB, toAfter:tB+m.qty});
+          fromBefore:fB, fromAfter:fB-m.qty, toBefore:t.far?'':tB, toAfter:t.far?'':tB+m.qty});
       });
     } : ()=>{}, done);
     if(!rbDone) xfShipCost(ship, f, t, moves.reduce((n,m)=>n+m.qty, 0), '', movePrefix);

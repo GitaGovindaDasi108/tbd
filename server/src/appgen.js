@@ -22,7 +22,7 @@ export const EXPORTS = ['handle', 'autoCloseCands_', 'autoCloseRegions_', 'autoC
                  // (and for stock requests to people, b433)
                  'stockReqPlace_', 'stockReqPlaces_', 'stockReqsMine_',
                  // (and for what each book cost, b320: practice only, its figures for Finance)
-                 'setBookCostOn_', 'setSellerOwnOn_', 'setSaleShipOn_', 'setPoBack_', 'setPoPay_', 'setGpayClose_', 'setRcFlag_', 'setCashPeople_', 'cashStateFor_', 'cashLogFor_', 'reconShotsExpired_', 'setLastYearOn_', 'lastYearAll_', 'lastYearList_', 'lastYearListed_', 'lastYearListSet_', 'setLyGrossOn_', 'setCascadeOn_', 'bookCostSales_', 'bookCostOptions_',
+                 'setBookCostOn_', 'setSellerOwnOn_', 'setSaleShipOn_', 'setPoBack_', 'setPoPay_', 'setGpayClose_', 'setRcFlag_', 'setCashPeople_', 'setFarSend_', 'cashStateFor_', 'cashLogFor_', 'reconShotsExpired_', 'setLastYearOn_', 'lastYearAll_', 'lastYearList_', 'lastYearListed_', 'lastYearListSet_', 'setLyGrossOn_', 'setCascadeOn_', 'bookCostSales_', 'bookCostOptions_',
                  // (and for undo / redo across Finance too, b347)
                  'jrnBegin_', 'jrnAbort_', 'jrnPropTouch_', 'jrnFinish_', 'jrnExtSet_', 'jrnRecord_',
                  // (and for notifications, b382: what waits on each person)
