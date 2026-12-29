@@ -3902,7 +3902,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b692</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b693</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -6410,7 +6410,8 @@ const BOOT_SHOW = { fn:null, meDone:false, landed:false, settled:false, fin:fals
 var BOOT_HOLD = false;
 async function loadMe(){
   if(!signedInHere()) return;
-  try{ ME = (await post({action:'me'})).result; ME_CACHE.set(ME); renderAll(); }catch(e){}
+  // b693: drawn again only when something about you changed since the page was drawn.
+  try{ const was = JSON.stringify(Object.assign({}, ME, {_who:0})); ME = (await post({action:'me'})).result; ME_CACHE.set(ME); if(JSON.stringify(Object.assign({}, ME, {_who:0}))!==was) renderAll(); }catch(e){}
   if(!BOOT_SHOW.meDone){ BOOT_SHOW.meDone = true; try{ BOOT_SHOW.fn && BOOT_SHOW.fn(); }catch(e){} }
   // b484: a trainee's practice space shows only what is live; the switches are read once, as the page loads.
   if(PRACTICE && ME && !!ME.trainee !== TRAINEE){
@@ -7382,7 +7383,7 @@ async function pull(){
   if(askedEpoch !== SEASON_EPOCH || (askedSeason && gotSeason && gotSeason !== askedSeason)){
     return;                       // stale: you have moved on since this was asked for
   }
-  BASE = d.state; REV = d.rev; BOOT_SHOW.landed = true; BOOT_HOLD = false;
+  BASE = d.state; REV = d.rev; BOOT_SHOW.landed = true; if(BOOT_SHOW.settled) BOOT_HOLD = false;   // b693: the opening draws once, in settle (INIT)
   if(gotSeason) FRESH_SEASONS.add(gotSeason);   // b505: this season's closures are now the server's, not a saved copy's
   // What the server says it is running, from this reply — not from a saved copy.
   LIVE_BUILD = d.build || (d.state && d.state.serverBuild) || LIVE_BUILD;
@@ -7453,7 +7454,7 @@ async function pull(){
   })();
   savePos();
   applyLevelTheme();
-  STATE = derive(); cacheSave(); renderSoon(); backToBoot();
+  STATE = derive(); cacheSave(); if(!BOOT_HOLD){ renderSoon(); backToBoot(); }
   setStatus(OPS.length?'load':'ok', OPS.length?('Saving '+OPS.length+'…'):('Up to date · '+clock()));
 }
 
@@ -10357,6 +10358,8 @@ const NEEDS_SERVER = 'b239';
 let LIVE_BUILD = '';
 function buildNo(b){ const m = /b(\d+)/.exec(b || ''); return m ? +m[1] : 0; }
 let PAGE_NEW = { n:0, at:0, t:0, tries:0 };
+/* b693: a refresh asked for waits for the newest version, however slow the signal (sw.js). */
+async function askNewest(){ try{ await (await caches.open('tbs-ask')).put('newest', new Response(String(Date.now()))); }catch(e){} }
 async function pageNewCheck(){
   if(PAGE_NEW.t || PAGE_NEW.tries >= 20) return;      // a check is already waiting; or ten minutes of trying is enough
   PAGE_NEW.tries++;
@@ -10364,6 +10367,12 @@ async function pageNewCheck(){
   PAGE_NEW.t = setTimeout(async ()=>{
     PAGE_NEW.at = Date.now();
     try{
+      // b693: the page's keeper (sw.js) may already have it, or be fetching it behind: not fetched twice on a weak signal.
+      const mine0 = buildNo(($('#bld')||{}).textContent), kept = async () => { try{ const k = await (await caches.open('tbs-shell-v2')).match('index.html');
+        const q = k && /id="bld"[^>]*>\s*(b\d+)/.exec(await k.text()); return q ? buildNo(q[1]) : 0; }catch(e){ return 0; } };
+      let have = await kept();
+      if(have <= mine0 && PAGE_NEW.tries===1){ await new Promise(r=>setTimeout(r, 10000)); have = await kept(); }
+      if(have > mine0){ PAGE_NEW.n = have; PAGE_NEW.t = 0; try{ steady(checkServerBuild); }catch(e){} return; }
       // Only the start of the page, where its build number is (not the whole 2 MB) each time.
       const r = await fetch(location.pathname, {cache:'no-store', headers:{Range:'bytes=0-320000'}});
       const m = /id="bld"[^>]*>\s*(b\d+)/.exec(await r.text());
@@ -10403,7 +10412,7 @@ function checkServerBuild(){
        It updates itself a minute or two after a merge, so refresh the page in a moment. If this stays,
        the server's deploy did not run: look at the Actions tab of the repository on GitHub.`
     : `<b>A newer version of the app is out (${esc(server)}; this page is ${esc(page)}).</b>
-       <button type="button" class="btn btn-sm" onclick="location.reload()">Refresh to get it</button>`;
+       <button type="button" class="btn btn-sm" onclick="askNewest().then(()=>location.reload())">Refresh to get it</button>`;
 }
 
 /* Cards or a compact list, for every card view at once. Only the layout changes —
@@ -10626,7 +10635,7 @@ function underKeep(on){
 
 function renderAll(){
   if(BOOT_HOLD) return;      // b668: not before the server has answered
-  return steady(renderAll0);
+  return steady(()=>{ LH_WAIT = true; try{ return renderAll0(); }finally{ LH_WAIT = false; } });
 }
 function renderAll0(){
   // b568: with several roles, the page works as the ones that cover where you now stand.
@@ -10773,6 +10782,7 @@ function renderAll0(){
   renderBottom();
   if(!ARRANGE) try{ bookGrids().forEach(g=>{ if(!g.querySelector(':scope > .sec-h, :scope > [data-lh]')) secHeads(g); }); }catch(e){}   // b469: headings with the cards
   try{ applyFolds(); }catch(e){}
+  LH_WAIT = false;
   try{ fitCards(); }catch(e){}
   try{ redNegatives(); }catch(e){}
   // Done last, once the page has its final width, so clipping is measured true.
@@ -10803,28 +10813,29 @@ function tallHold(fn){
 }
 function fitCards(root){ tallHold(()=>fitCards0(root)); }
 function fitCards0(root){
-  (root || document).querySelectorAll('.stat-grid, .mini-grid, .inv-grid').forEach(g=>{
-    g.style.gridTemplateColumns = '';
-    if(!g.offsetParent || g.closest('.list-view')) return;
-    const cards = [...g.children].filter(c=>c.offsetParent && (c.classList.contains('qcard') || c.classList.contains('book')));
-    if(!cards.length) return;
-    const have = cards[0].offsetWidth;
-    cards.forEach(c=>{ c.style.width = 'min-content'; });
-    const need = Math.ceil(Math.max(...cards.map(c=>c.offsetWidth)));
-    cards.forEach(c=>{ c.style.width = ''; });
-    if(need > have) g.style.gridTemplateColumns = `repeat(auto-fill,minmax(min(100%,${need}px),1fr))`;
-  });
+  /* b693: every grid is put to its test together, then read together, then set. One after the other, the phone laid the whole
+     page out again for each grid. */
+  const L = [...(root || document).querySelectorAll('.stat-grid, .mini-grid, .inv-grid')];
+  L.forEach(g=>{ g.style.gridTemplateColumns = ''; });
+  const T = L.filter(g=>g.offsetParent && !g.closest('.list-view')).map(g=>({g, cards:[...g.children].filter(c=>(c.classList.contains('qcard') || c.classList.contains('book')) && c.offsetParent)})).filter(x=>x.cards.length);
+  T.forEach(x=>{ x.have = x.cards[0].offsetWidth; });
+  T.forEach(x=>x.cards.forEach(c=>{ c.style.width = 'min-content'; }));
+  T.forEach(x=>{ x.need = Math.ceil(Math.max(...x.cards.map(c=>c.offsetWidth))); });
+  T.forEach(({g, cards, have, need})=>{ cards.forEach(c=>{ c.style.width = ''; });
+    if(need > have) g.style.gridTemplateColumns = `repeat(auto-fill,minmax(min(100%,${need}px),1fr))`; });
   try{ lhRows(root); }catch(e){}
 }
 /* b533 (Gita, 22 Dec Build Note: the cards stand as close as in the warehouse list, everywhere): cards 5px apart. A
    language's name sits just above the first card of its run, so only the row holding that card keeps room for it. */
+let LH_WAIT = false;      // b693: while the page is being drawn, once for all its lists at the end
 function lhRows(root){
-  if(!BN9_ON) return;
-  (root || document).querySelectorAll('.lh-on').forEach(g=>{
-    const kids = [...g.children].filter(c=>c.dataset && c.dataset.id);
-    kids.forEach(c=>c.classList.remove('lh-row'));
-    if(!g.offsetParent) return;
-    const at = kids.map(c=>c.offsetParent ? c.offsetTop : null);   // all read before any is moved
+  if(!BN9_ON || LH_WAIT) return;
+  // b693: all the lists read together before any is changed (see fitCards0).
+  const L = [...(root || document).querySelectorAll('.lh-on')].map(g=>({g, kids:[...g.children].filter(c=>c.dataset && c.dataset.id)}));
+  L.forEach(x=>x.kids.forEach(c=>c.classList.remove('lh-row')));
+  L.forEach(x=>{ x.on = !!x.g.offsetParent; if(x.on){ x.at = x.kids.map(c=>c.offsetParent ? c.offsetTop : null); x.lefts = x.kids.map(c=>c.offsetLeft); } });
+  L.forEach(({g, kids, on, at, lefts})=>{
+    if(!on) return;
     const tops = kids.filter((c, i)=>c.dataset.lh && c !== g.firstElementChild && at[i]!==null).map(c=>at[kids.indexOf(c)]);
     /* b534 (Gita, 22 Dec Build Note: "I like the idea of that one card that is a part of the other category being at 5px
        gap, and then allowing the one next to it to have different gapping to accommodate the title. Let's try it."):
@@ -10837,7 +10848,7 @@ function lhRows(root){
         /* b536 (Gita, 22 Dec Build Note: "More specific rule. When there is a title on the left side of the window, then have
            the larger gap follow through. If the title is on the right side, then have the smaller gap be the rule."): a
            language's name over a card in the left column gives its whole line the room; over a right-hand card, only it. */
-        const left = BN12_ON && at[i]!==null && c.offsetLeft <= Math.min(...kids.filter((o, j)=>at[j]!==null).map(o=>o.offsetLeft)) + 2;
+        const left = BN12_ON && at[i]!==null && lefts[i] <= Math.min(...lefts.filter((o, j)=>at[j]!==null)) + 2;
         if((left || (BN11_ON && pv && pv.classList.contains('sec-h'))) && at[i]!==null) kids.forEach((o, j)=>{ if(at[j]!==null && Math.abs(at[j] - at[i]) < 3) o.classList.add('lh-row'); }); });
       return; }
     if(tops.length) kids.forEach((c, i)=>{ if(at[i]!==null && tops.some(t=>Math.abs(at[i] - t) < 3)) c.classList.add('lh-row'); });
@@ -36697,7 +36708,8 @@ function secHeads(g){
 function arrangeUI(){
   if(ARRANGE && !mayOrderBooks()) ARRANGE = '';   // b458: Universal only
   const grids = bookGrids();
-  grids.forEach(g=>{ try{ secHeads(g); }catch(e){} });
+  LH_WAIT = true; try{ grids.forEach(g=>{ try{ secHeads(g); }catch(e){} }); }finally{ LH_WAIT = false; }
+  try{ lhRows(); }catch(e){}
   grids.forEach(g=>{
     const on = arrOn(g);
     g.classList.toggle('arranging', on);
@@ -43232,7 +43244,7 @@ document.addEventListener('click',async e=>{
   if(a==='hrpass'){ const r = ((HELPR.data||{}).forMe||[]).find(x=>x.id===t.dataset.id); if(r) supportPass({id:String(r.id).replace(/^sup:/,''), text:r.subject||r.text, key:''}); return; }
   if(a==='streqmod'){ const n = noteByKey(t.dataset.key); if(n) stockReqModify(n); return; }
   if(a==='ntmod'){ const n = noteByKey(t.dataset.key); if(n){ MYEX.on = false; expensesModal(n.id); } return; }
-  if(a==='reloadapp'){ location.reload(); return; }   // b433: the Home Screen app has no browser refresh
+  if(a==='reloadapp'){ askNewest().then(()=>location.reload()); return; }   // b433: the Home Screen app has no browser refresh
   if(a==='refresh'){ setStatus('load','Refreshing…'); pull().catch(err=>{setStatus('bad','Offline');toast(err.message,true);}); return; }
   if(a==='viewpanel'){
     const id = t.dataset.panel; VIEWS[id] = VIEWS[id]==='list' ? 'cards' : 'list';
@@ -43953,16 +43965,13 @@ function bootOldOffer(go){
   /* b589 (Gita, 25 Dec: nothing may flash on load): when signed in, the page also waits to know who you are, so the
      signed-out or someone-else's layout is never what shows first. (The 4-second safety at the top still applies.) */
   const shown = BOOT_SHOW.fn = () => { if(!BOOT_SHOW.settled || BOOT_SHOW.fin || (signedInHere() && !ME && !BOOT_SHOW.meDone)) return;
-    // What the books cost is part of the totals: waited for a moment (it was asked for with the rest), so the card doesn't change once seen.
-    const t0 = Date.now(), go = () => { if(BC.busy && !BC.done && BASE && BOOT_SHOW.landed && Date.now() - t0 < 1500) return setTimeout(go, 40);
-      document.documentElement.classList.remove('app-boot'); };
-    setTimeout(go, 0); };
+    setTimeout(()=>document.documentElement.classList.remove('app-boot'), 0); };
   applyLevelTheme();
   /* b589, b668: the copy kept on the device waits underneath, undrawn, and the page shows once the server has answered, so
      last visit's figures never show and then change. The copy shows only when the server cannot be reached, when it has
      said nothing for 25 seconds, or when "Open the copy saved on this phone" is pressed (offered after 10). */
   const settle = () => { if(BOOT_SHOW.settled) return; BOOT_SHOW.settled = true; clearTimeout(offer); clearTimeout(giveUp); $('#bootOld').hidden = true;
-    if(BOOT_HOLD){ BOOT_HOLD = false; if(STATE) renderAll(); }
+    if(BOOT_HOLD){ BOOT_HOLD = false; if(STATE) renderAll(); if(BOOT_SHOW.landed) backToBoot(); }
     shown(); };
   const offer = setTimeout(()=>bootOldOffer(settle), 10000);
   const giveUp = setTimeout(()=>{ if(!BOOT_SHOW.settled){ setStatus('bad','Offline — no answer yet'); settle(); } }, 25000);
@@ -43970,6 +43979,9 @@ function bootOldOffer(go){
   (async ()=>{
     try{ for(let n=0; n<60 && !BOOT_SHOW.settled; n++){ await pull(); if(BOOT_SHOW.landed || (!inflight && n>2)) break; await new Promise(r=>setTimeout(r, 400)); } }
     catch(err){ setStatus('bad','Offline — '+err.message.slice(0,40)); if(!BASE && !/none of your roles can be used/.test(err.message)) toast(err.message,true); }   // b624: that one has a page of its own (showNoAccess), and Finance opens
+    /* b693 (Gita, 29 Dec 2026: "The app is still really slow to load on the phone"): what the books cost is part of the totals,
+       and was asked for with the rest. It is waited for here, before the page is drawn, so the page is drawn once, not twice. */
+    if(BOOT_SHOW.landed && !BOOT_SHOW.settled) try{ bcRefresh(); for(const t0 = Date.now(); BC.busy && !BC.done && Date.now() - t0 < 1500;) await new Promise(r=>setTimeout(r, 20)); }catch(e){}
     settle();
   })();
 
