@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b700';
+var SERVER_BUILD = 'b701';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -15761,6 +15761,7 @@ function setSaleShipOn_(v) { SALESHIP_ON_ = !!v; }
 var SALESHIP_HEADERS = ['id','payer','mode','carrier','phone','tracking','trackingUrl','eta','address','note','at','by','byId',
                         'sentAt','sentBy','sentById','delAt','delBy','delById','invAt','invBy','invById',
                         'confId','confName','confById'];   // b642: the devotee in charge of delivery confirmation, and who chose them
+var SS_TBA_ = 'To Be Assigned';   // b701: the delivery confirmation person is not known yet (index.html SS_TBA)
 var SALESHIP_TEXT_ = { carrier: 120, phone: 60, tracking: 120, trackingUrl: 500, eta: 10, address: 400, note: 500, confName: 120 };
 var SALE_SHIP_KEY_ = { sell: 'saleId', editSale: 'saleId', sellBundle: 'keepBundleId', editBundle: 'bundle' };
 var _saleShipDid = '';   // what the current request changed, for the Activity Log
@@ -16827,9 +16828,19 @@ function noticesFor_(who, grant, email, opts) {
     if (r.delAt || String(r.confId || '').toLowerCase() !== meE) return;
     var nb = Object.keys(r.items).reduce(function (t, b) { return t + r.items[b]; }, 0), one = Object.keys(r.items)[0];
     add({ key: 'ssc:' + r.id, group: 'todo', kind: 'ssconf', loc: r.location, at: at(r.at), id: r.id,
-          text: 'Confirm the buyer received: ' + (nb > 1 ? plural_(nb, 'book') : bookName_(one || '')) + (r.name ? ' \u2014 ' + r.name : ''),
+          // b701 (Gita, practice Build Note #225): "Please confirm when BUYER has received BOOK NAME (if just one) or # of BOOKS (if more than one)."
+          text: 'Please confirm when ' + (r.name || 'the buyer') + ' has received ' + (nb > 1 ? plural_(nb, 'book') : bookName_(one || '')),
           lines: [r.sentAt ? 'With ' + (r.carrier || r.tracking || 'the courier') : 'No courier yet'].concat(function () { var c = String(r.confById || '').toLowerCase(), n = c === meE ? '' : c === String(r.byId || '').toLowerCase() ? r.by : c === String(r.sentById || '').toLowerCase() ? r.sentBy : '';
             return n ? ['Asked by ' + n] : []; }()) });
+  });
+  /* b701 (Gita, practice Build Note #225, 28 Dec 2026: "Devotee in charge of delivery confirmation is not optional. If we don't
+     know, there should be a "To Be Assigned" Then a to-do comes up for the person entering to remind them to assign it."): on the
+     To Do of whoever chose To Be Assigned, until someone is named or the buyer has it. */
+  if (SALESHIP_ON_ && meE && dbHas_('_saleships')) saleShipsAll_().forEach(function (r) {
+    if (r.delAt || r.confId || String(r.confName || '') !== SS_TBA_ || String(r.confById || '').toLowerCase() !== meE) return;
+    var nb = Object.keys(r.items).reduce(function (t, b) { return t + r.items[b]; }, 0), one = Object.keys(r.items)[0];
+    add({ key: 'ssa:' + r.id, group: 'todo', kind: 'ssassign', loc: r.location, at: at(r.at), id: r.id,
+          text: 'Assign who confirms delivery: ' + (nb > 1 ? plural_(nb, 'book') : bookName_(one || '')) + (r.name ? ' \u2014 ' + r.name : '') });
   });
   /* b574 (Gita, 24 Dec: "if this happens again (a city that is not one of the 6 book tour regions, send me a
      notification. Just me.)"): opts.owner is the owner's own login, nobody else's. */

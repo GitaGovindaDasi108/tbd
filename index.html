@@ -3819,6 +3819,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
 .ppl-ed .row2{grid-template-columns:minmax(0,1fr);flex-direction:column;gap:0}   /* whole role and place names */
 .ppl-loc{font-size:12.5px;font-weight:700;color:var(--plum);margin:12px 0 5px;overflow-wrap:anywhere}
 .cash-sub + .ppl-loc{margin-top:2px}
+.ppl-c[hidden],.ppl-loc[hidden]{display:none !important} .ppl-find{margin:2px 0 8px}   /* b701: App access search */
 .ppl-edb{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .ppl-bulk .field{margin-bottom:6px}   /* b677 */
 .ppl-form :is(.field,label)[hidden],.pa-ov .field[hidden]{display:none}
@@ -3903,7 +3904,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b700</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b701</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -7103,6 +7104,20 @@ function pplRoleSort(a, b){
   }
   return String(a.placeId||'').localeCompare(String(b.placeId||'')) || roleRank(a.role) - roleRank(b.role);
 }
+/* b701 (Gita, practice Build Note #224, 28 Dec 2026: "I need to be able to search the app access protocol for names."): App
+   access › People has a search box: only the people whose name (or Google address) has the words typed show, each place's
+   heading with them. The words stay while the window redraws. Built for live. */
+const PPL_FIND_ON = true;
+let PPL_Q = '';
+function pplFind(){
+  const q = String(PPL_Q||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim(), plain = t => String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  const items = [...document.querySelectorAll('#modal .ppl-c')];
+  items.forEach(el=>{ const b = el.querySelector('[data-ppl="open"]'), t = plain(((b||{}).querySelector ? (b.querySelector('.cta-nm')||{}).textContent : '') + ' ' + ((b||{}).dataset||{}).email);
+    el.hidden = !!q && !q.split(/\s+/).every(w=>t.includes(w)); });
+  document.querySelectorAll('#modal .ppl-loc').forEach(h=>{ let n = h.nextElementSibling, any = false;
+    while(n && !n.classList.contains('ppl-loc')){ if(n.classList.contains('ppl-c') && !n.hidden) any = true; n = n.nextElementSibling; } h.hidden = !any; });
+  const none = $('#pplNone'); if(none) none.hidden = !q || items.some(el=>!el.hidden);
+}
 function pplByPlace(people, draw){
   const rows = [];
   people.forEach(p=>{
@@ -7161,6 +7176,7 @@ function drawPeople(L, keepForm){
          that a batch has gone through the training, they are ready to be let into the real app." */
       return n ? `<div class="ppl-realall"><span class="hint">${n} 🎓 Training only role${n===1?'':'s'}. Once the training is done:</span>
         <button type="button" class="btn btn-primary btn-sm" data-ppl="realall">Let ${n===1?'it':'all '+n} into the real app</button></div>` : ''; })()}
+    ${PPL_FIND_ON && PPL_COMPACT_ON && (L.people||[]).length > 1 ? `<input id="pplFind" class="fin-q ppl-find" type="search" autocomplete="off" placeholder="Search names" value="${esc(PPL_Q)}"><div class="cash-empty" id="pplNone" hidden>No one by that name.</div>` : ''}
     ${(L.people||[]).length && PPL_COMPACT_ON ? pplByPlace(L.people, (p, g)=>pplCompactHTML(p, L, gives, who, g)) : (L.people||[]).length ? L.people.map(p=>`<div class="ppl-person">
         <div class="adm-who">${who(p.name, p.email)}${NAME_EDIT_ON && L.nameEdit?`<button type="button" class="cash-mini ppl-rename" data-ppl="rename" data-email="${esc(p.email)}" data-name="${esc(p.name||'')}" data-phone="${esc(p.phone||'')}" data-mail="${esc(p.mail||'')}" title="Edit this person’s name, WhatsApp number and email">✎</button>`:''}${p.owner?' <span class="ppl-tag">App Developer · permanent</span>':''}${p.email===ME.email?' <span class="ppl-tag">you</span>':''}</div>
         <div class="ppl-roles">${p.grants.map(g=>`<div class="ppl-role${g.active&&g.usable?'':' off'}">${grantLine(g)}
@@ -7225,6 +7241,7 @@ function drawPeople(L, keepForm){
       name:$('#pplName').value.trim(), role:$('#pplRole').value, placeId:$('#pplPlace').value, practiceOnly:!!($('#pplPO')||{}).checked},
       ($('#pplPO')||{}).checked ? 'Training-only role given' : 'Role given'));
   }
+  if($('#pplFind')){ $('#pplFind').addEventListener('input', e=>{ PPL_Q = e.target.value; pplFind(); }); pplFind(); }
   body.querySelectorAll('[data-ppl]').forEach(b=>b.addEventListener('click', ()=>{
     const k = b.dataset.ppl;
     if(k==='give'){
@@ -7822,6 +7839,7 @@ const NOTE_KINDS = {
   lowcrit:['🔴','Critical low stock'], lowrev:['🟠','Review stock'],                  // b459
   ordship:['📮','Sales to ship'],                                         // b633 (practice)
   ssconf:['📬','Deliveries to confirm'],                                  // b642 (practice)
+  ssassign:['📬','Delivery confirmation to assign'],                     // b701
   pocity:['📍','Unmatched cities'],                                       // b574 (the owner only)
   permnew:['🔐','Permissions to set'],                                                  // b475
   autoclosed:['🔒','Closed by itself'],                                                // b499 (practice)
@@ -8050,6 +8068,7 @@ function noteTodoHTML(list, fresh){
         ${n.kind==='receive' ? `${(n.lines||[]).map(l=>`<div class="nt-meta">${esc(l)}</div>`).join('')}<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="ntrecv" data-key="${esc(n.key)}">Counted: Mark Received</button></div>` : ''}
         ${n.kind==='pexp' && pendExps().some(y=>y.id===n.id) ? `<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="pexadd" data-id="${esc(n.id)}">Add cost</button></div>` : ''}
         ${n.kind==='autoclosed' ? `<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="ntacl" data-ans="ok" data-key="${esc(n.key)}">Approve</button> <button type="button" class="btn btn-ghost btn-xs" data-act="ntacl" data-ans="reopen" data-key="${esc(n.key)}">Re-open</button></div>` : ''}
+        ${n.kind==='ssassign' && n.id ? `<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="ssopen" data-key="${esc(n.id)}">Assign</button></div>` : ''}
         ${n.kind==='ssconf' ? `${(n.lines||[]).map(l=>`<div class="nt-meta">${esc(l)}</div>`).join('')}<div class="nt-acts"><button type="button" class="btn btn-green btn-xs" data-act="ssconfok" data-key="${esc(n.key)}">Buyer Received</button></div>` : ''}
         ${n.kind==='rchold' && rcHolds().some(r=>r.id===n.id && r.status==='held') ? `<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="rcreview" data-id="${esc(n.id)}">Review</button></div>` : ''}
         ${n.kind==='extrasale' && (reconExtraHere(n.id)||{}).ptype==='' ? `<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="rcextra" data-id="${esc(n.id)}">Delete extra sale</button></div>` : ''}
@@ -8128,7 +8147,7 @@ function reqsDelegated(){
     const n = Object.keys(r.items||{}).reduce((t,b)=>t+(Number(r.items[b])||0), 0);
     out.push({icon:'📦', text:(r.by || locName(r.location)) + ' requested ' + (n ? n + (n===1?' Book':' Books') : 'more books'), meta:'Delegated to ' + (r.toName || 'someone')}); });
   /* b642: a delivery confirmation you gave someone else, until the buyer has it. */
-  if(SALESHIP_ON) ssList().filter(r=>!r.delAt && String(r.confById||'').toLowerCase()===me && (r.confName || r.confId) && String(r.confId||'').toLowerCase()!==me).forEach(r=>{
+  if(SALESHIP_ON) ssList().filter(r=>!r.delAt && String(r.confById||'').toLowerCase()===me && (r.confName || r.confId) && !(!r.confId && r.confName===SS_TBA) && String(r.confId||'').toLowerCase()!==me).forEach(r=>{
     out.push({icon:'📬', text:'Delivery confirmation: ' + ssWhat(r) + (r.name ? ' for ' + r.name : ''), meta:'Delegated to ' + (r.confName || 'someone')}); });
   (STATE && STATE.instPlans || []).filter(p=>p && !p.stopped && mine(p)).forEach(p=>{
     const s = (STATE.sales||[]).find(x=>x.saleId===p.id || x.bundle===p.id) || {};
@@ -26606,6 +26625,10 @@ function lblSelectPop(pen){
 /** Put your wording in place of the original, wherever it appears. */
 let LBL_BUSY = false;
 const LBL_RETIRED = {'Dialog: Expenses › Expenses':'Expenses and Reimbursements'};
+/* b701 (Gita, live Build Note #37, 28 Dec 2026: App access says, "Cash With People" please decouple these titles and fix.): the
+   Cash Tracker's table headings are plain words ("People", "Locations and Events", "Cash with others", "My cash") that other
+   screens use too, so wording saved for them stays in the Cash Tracker instead of reaching every "People" in the app. */
+const LBL_HERE_ONLY = new Set(['Dialog: Cash Tracker › People', 'Dialog: Cash Tracker › Locations and Events', 'Dialog: Cash Tracker › Cash with others', 'Dialog: Cash Tracker › My cash']);
 function applyLabels(root){
   lblBodyClass();   // pencils show only while editing (b291); the class follows the flag
   /* Looked up on the steady form of the key, so wording saved before — under a
@@ -26621,7 +26644,7 @@ function applyLabels(root){
     /* The same words, wherever else they appear, take the new wording too —
        rewrite "Cash Tracker" once and it changes everywhere. Hiding stays
        where it was asked for. */
-    if(raw[k] && raw[k]!=='\u0000hide') byWords[String(k).split(' › ').slice(1).join(' › ')] = raw[k];
+    if(raw[k] && raw[k]!=='\u0000hide' && !LBL_HERE_ONLY.has(normLabelKey(k))) byWords[String(k).split(' › ').slice(1).join(' › ')] = raw[k];
   });
   const words = new Set(Object.keys(raw).map(k=>String(k).split(' › ').slice(1).join(' › ')));
   // Words cut short at the server's limit are matched by how they begin.
@@ -26748,7 +26771,7 @@ function editLabelModal(key){
   const labels = Object.assign({}, STATE.labels||{});
   Object.keys(LBL_RETIRED).forEach(k=>{ if(labels[k]===LBL_RETIRED[k]) delete labels[k]; });
   const at = key.split(' › ')[0], words = key.split(' › ').slice(1).join(' › ');
-  const byWords = Object.keys(labels).find(k=>k.split(' › ').slice(1).join(' › ')===words && labels[k]!=='\u0000hide');
+  const byWords = Object.keys(labels).find(k=>k.split(' › ').slice(1).join(' › ')===words && labels[k]!=='\u0000hide' && !LBL_HERE_ONLY.has(normLabelKey(k)));
   const cur = labels[key] || labels[normLabelKey(key)] || (byWords ? labels[byWords] : '');
   /* Opens with the words as they read now, ready to change — not an empty box to
      retype from nothing. */
@@ -26809,7 +26832,7 @@ function labelSave(key, text, origTyped){
 let LBL_IN = null;
 function labelStartText(key, el){
   const labels = STATE.labels||{}, words = key.split(' › ').slice(1).join(' › ');
-  const byWords = Object.keys(labels).find(k=>k.split(' › ').slice(1).join(' › ')===words && labels[k]!=='\u0000hide');
+  const byWords = Object.keys(labels).find(k=>k.split(' › ').slice(1).join(' › ')===words && labels[k]!=='\u0000hide' && !LBL_HERE_ONLY.has(normLabelKey(k)));
   const cur = labels[key] || labels[normLabelKey(key)] || (byWords ? labels[byWords] : '');
   const origTyped = el ? lblTemplate(labelAsTyped(el.getAttribute('data-orightml') || esc(words))) : words;
   return { origTyped, start: (cur && cur!=='\u0000hide') ? cur : origTyped };
@@ -28842,7 +28865,10 @@ const CT_RASIKA = 'Rasika Siromani';
    what I handed her (a transfer I made) under My cash, everything else she holds (cash already with her, others' transfers)
    under Cash with others. Practice first. */
 const RAS_COL_ON = true;   // b670: live (Gita, 28 Dec 2026, 4:45 PM IST, on live: "She transfered 11000 to rasika that should be in her column. the 4700 was laready with rasiks, that should stay to the right.")
-const CT_MC_ON = true;    // b670: My cash drop-downs under My cash (live)
+const CT_MC_ON = true;
+/* b701 (Gita, practice Build Note #223, 28 Dec 2026: "If there is no one chosen to reconcile cash, then this should just say,
+   "Me" - as in the person who has the cash."): with nobody chosen, the People row is "Me", under My cash. Built for live. */
+const CT_ME_ON = true;    // b670: My cash drop-downs under My cash (live)
 const PF_ON = true;   // b671: Transfer Cash: tick places to fill in their amounts, or type your own (live)
 const CTP_ON = true;   // b628/b629: Transfer to a person in the Cash Tracker (live, Gita's live Build Note 27 Dec 3:28 PM IST)
 const CT = {D:null, open:new Set(), busy:false};
@@ -29018,7 +29044,7 @@ function ctBuild(){
   const S = ctScope(), {L, moved} = ctLots(S), name = {}, people = [], byP = {}, me = ctMail();
   S.places.forEach(p=>{ name[p.loc] = p; });
   const person = (o, r) => { const bn = !o && r && String(r.bankName||'').trim(), k = o ? String(o.email||o.name).toLowerCase() : bn ? 'b:' + bn : '';
-    if(!byP[k]) people.push(byP[k] = {key:k, email:o ? String(o.email||'').toLowerCase() : '', name:o ? o.name : bn || 'Person who reconciles the cash (not chosen yet)', none:!o && !bn, mine:!!(o && me && String(o.email||'').toLowerCase()===me), src:[]});
+    if(!byP[k]) people.push(byP[k] = {key:k, email:o ? String(o.email||'').toLowerCase() : '', name:o ? o.name : bn || (CT_ME_ON ? 'Me' : 'Person who reconciles the cash (not chosen yet)'), none:!o && !bn, mine:!!(o && me && String(o.email||'').toLowerCase()===me), src:[]});
     return byP[k]; };
   const label = o => o==='~change' ? 'Lent out as change' : name[o] ? name[o].name : o==='BANK' ? 'Adjustments' : cashAcctName(o);
   const balOf = a => { const m = {}; Object.keys(L[a]||{}).forEach(c=>L[a][c].forEach(v=>ctAdd(m, c, v))); return m; };
@@ -29087,7 +29113,7 @@ function ctDraw(){
     // b670: when Rasika herself looks, all she holds is her own cash (one total, under My cash).
     if(p.rasika && RAS_COL_ON && !(CT_MC_ON && p.mine)) return `<tr><th>${esc(p.name)}</th>${cell(p.totM, ctHas(p.totM) ? k + ':m' : '')}${cell(p.totO, ctHas(p.totO) ? k : '')}</tr>`
       + (ctHas(p.totM) ? more(k + ':m', p.listM, true) : '') + (ctHas(p.totO) ? more(k, p.listO) : '');   // b664
-    return `<tr><th>${esc(p.name)}${p.none ? '<small>Choose them in Menu › ' + (XFERPRE_ON ? 'Pre-Settings' : 'Reconcile Settings') + '</small>' : ''}${go(k, p.may.some(x=>x.amt > 0))}</th>${p.mine ? cell(p.total, k) + cell({}) : cell({}) + cell(p.total, k)}</tr>` + (ctHas(p.total) ? more(k, p.list, p.mine) : ''); }).join('');
+    return `<tr><th>${esc(p.name)}${p.none && !CT_ME_ON ? '<small>Choose them in Menu › ' + (XFERPRE_ON ? 'Pre-Settings' : 'Reconcile Settings') + '</small>' : ''}${go(k, p.may.some(x=>x.amt > 0))}</th>${p.mine || (CT_ME_ON && p.none) ? cell(p.total, k) + cell({}) : cell({}) + cell(p.total, k)}</tr>` + (ctHas(p.total) ? more(k, p.list, p.mine || (CT_ME_ON && p.none)) : ''); }).join('');
   openModal(`${mHead('Cash Tracker')}
     <div class="m-body">
       <table class="cash-tbl ct-tbl">
@@ -37848,6 +37874,11 @@ const SALESHIP_ON = true;   // live since b689 (Gita, 29 Dec 2026, 1:37 PM IST: 
    from Specialized Sales while it is ticked); and a devotee in charge of delivery confirmation, someone in the app (it goes
    on their To Do, and on the Delegated list of whoever chose them) or a name typed in. */
 const SS_MOVE_ON = SALESHIP_ON, SS_CONF_ON = SALESHIP_ON;
+/* b701 (Gita, practice Build Note #225, 28 Dec 2026: "Devotee in charge of delivery confirmation is not optional. If we don't
+   know, there should be a "To Be Assigned" Then a to-do comes up for the person entering to remind them to assign it."): the box
+   must be filled; To Be Assigned puts "Assign who confirms delivery" on the chooser's To Do (Code.gs, kind ssassign) with an
+   Assign button. The person named is asked "Please confirm when BUYER has received ..." (Code.gs). Built for live. */
+const SS_TBA_ON = SS_CONF_ON, SS_TBA = 'To Be Assigned';
 const ssKey = x => String((x && (x.bundle || ((x._members||[])[0]||{}).bundle || x.saleId)) || '');
 let SS_MEMO = {};
 /* Every shipped sale this page knows of (all of them at Global Level), with its buyer, books and payment as the sale has them now. */
@@ -37976,7 +38007,7 @@ function ssFormHTML(r, curs){
       <div class="field"><label>Tracking Website</label><input type="url" id="ssUrl" placeholder="https://…" value="${esc(r.trackingUrl||'')}"></div>
     </div>
     <div class="field" id="ssEtaF"${m?'':' hidden'}><label>Expected Arrival (if known)</label><input type="date" id="ssEta" value="${esc(eta)}"></div>
-    ${SS_CONF_ON ? `<div class="field"><label>Devotee in Charge of Delivery Confirmation (optional)</label>${comboHTML('ssConfC', r.confName||'', 'Search the app’s people, or type a name')}</div>` : ''}
+    ${SS_CONF_ON ? `<div class="field"><label>Devotee in Charge of Delivery Confirmation${SS_TBA_ON ? '' : ' (optional)'}</label>${comboHTML('ssConfC', r.confName||'', 'Search the app’s people, or type a name')}</div>` : ''}
     <div class="field"><label>Shipping Note (optional)</label><input type="text" id="ssNote" maxlength="500" value="${esc(r.note||'')}"></div>
     ${r.sentAt ? `<label class="exp-rb" id="ssDelL"><input type="checkbox" id="ssDel"${r.delAt?' checked':''}> The buyer has received the books</label>` : ''}
     ${!books && r.delAt && (!r.paid || r.invAt) ? `<label class="exp-rb"><input type="checkbox" id="ssInv"${r.invAt?' checked':''}> The invoice has been sent</label>` : ''}
@@ -38014,13 +38045,14 @@ function ssBind(old, onTick){
   /* b642: the devotee in charge of delivery confirmation: the app's people, or a name typed in ("＋ Add"). */
   let conf = {id:String((old && old.confId) || ''), name:String((old && old.confName) || '')};
   if(SS_CONF_ON && $('#ssConfC')) peopleDirLoad().then(dir=>{ if(!$('#ssConfC')) return;
-    const items = [{v:'-', l:'No one yet'}].concat((dir||[]).filter(p=>p.email && p.name).map(p=>({v:String(p.email).toLowerCase(), l:p.name})));
+    const items = [{v:'-', l:SS_TBA_ON ? SS_TBA : 'No one yet'}].concat((dir||[]).filter(p=>p.email && p.name).map(p=>({v:String(p.email).toLowerCase(), l:p.name})));
     if(conf.name && !items.some(x=>x.v===conf.id)) items.push({v:conf.id || 'n:' + conf.name, l:conf.name});
-    const at = conf.id || (conf.name ? 'n:' + conf.name : '-');
+    const tba = SS_TBA_ON && !conf.id && conf.name===SS_TBA, at = tba ? '-' : conf.id || (conf.name ? 'n:' + conf.name : '-');
+    if(tba) items.pop();   // (pushed above as a typed name)
     comboBind('ssConfC', items, items.some(x=>x.v===at) ? at : '-', v=>{ const it = items.find(x=>x.v===v) || {};
-        conf = v==='-' ? {id:'', name:''} : {id:/^n:/.test(v) ? '' : v, name:it.l || ''}; },
+        conf = v==='-' ? (SS_TBA_ON ? {id:'', name:SS_TBA} : {id:'', name:''}) : {id:/^n:/.test(v) ? '' : v, name:it.l || ''}; $('#modalErr').textContent = ''; },
       t=>{ const v = 'n:' + t; if(!items.some(x=>x.v===v)) items.push({v, l:t}); conf = {id:'', name:t}; return v; });
-    if(!conf.name) $('#ssConfC .pp-in').value = ''; });
+    if(!conf.name) $('#ssConfC .pp-in').value = ''; else if(tba) $('#ssConfC .pp-in').value = SS_TBA; });
   /* b642: what moves while Ship to the buyer is ticked: the buyer's name and phone (up above the address), and the extra paid
      box (under the tick, as what the buyer paid for shipping). Put back where they were when it is unticked. */
   const homes = {};
@@ -38050,6 +38082,7 @@ function ssBind(old, onTick){
     err(){ if(!on()) return '';
       if(!payer() && !invOnly()) return 'Choose who pays for the shipping.';
       if(v('#ssCourier')==='devotee' && !v('#ssName')) return 'Who is taking it to the buyer? Enter the devotee’s name.';
+      if(SS_TBA_ON && $('#ssConfC') && !conf.id && !conf.name) return 'Choose the devotee in charge of delivery confirmation, or ' + SS_TBA + '.';   // b701
       if(payer()==='us' && read && !$('#ssCost').hidden) return shipAskRead('sy').err || '';
       return ''; },
     // The name and number of a devotee are checked against the app's people, as in Transfer.
