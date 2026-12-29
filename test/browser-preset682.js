@@ -1,5 +1,5 @@
 /* Optional, needs Playwright + Chromium: node test/browser-preset682.js   (SHOT=dir for pictures, LIVE=1 for the live app)
-   b682 (Gita, 29 Dec 2026): a region's Pre-Settings, pressed through on phones and desktop. */
+   b682 (Gita, 29 Dec 2026): a region's Pre-Settings, pressed through on phones and desktop. Live since b691. */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){ return require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'); } })();
 const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
 const m = require(ROOT + '/test/mini.js'); m.init(); m.ev('setXferPre_(true)');
@@ -13,6 +13,7 @@ c({ action: 'createEvent', eventId: 'ev_b', name: 'Warsaw Janmastami', regionId:
 c({ action: 'createEvent', eventId: 'ev_n', name: 'Own Settings', regionId: R, pre: 'no' });
 c({ action: 'adjustStockBulk', location: WH, items: books.slice(0, 5).map(b => ({ bookId: b.id, delta: 500 })), override: true });
 c({ action: 'transferMulti', moves: [{ from: WH, to: 'ev_a', bookId: B, qty: 50 }], movePrefix: 'M0' });
+[['', 'Uddhava Prabhu'], ['cash', 'Vidura Prabhu'], ['digital', 'Akrura Prabhu']].forEach(([part, name], i) => c({ action: 'reconOwner', location: WH, part, email: 'team' + i + '@example.com', name, id: 'ro' + i }));
 const S = () => m.call({ action: 'getState', season: SA }).state;
 const SIZES = [['iPhone', 390, 664], ['iPhone SE', 320, 568], ['Android', 412, 780], ['desktop', 1300, 900]].filter(s => !process.env.ONLY || String(s[1]) === process.env.ONLY);
 let bad = 0; const ck = (n, ok, more) => { if (!ok) bad++; console.log((ok ? '  ok  ' : '  FAIL ') + n + (ok || more === undefined ? '' : ' ' + JSON.stringify(more).slice(0, 700))); };
@@ -44,9 +45,6 @@ let bad = 0; const ck = (n, ok, more) => { if (!ok) bad++; console.log((ok ? '  
         return { over: M.scrollWidth > M.clientWidth + 1 || M.querySelector('.m-body').scrollWidth > M.querySelector('.m-body').clientWidth + 1, wide: wide.slice(0, 4), btn: q.bottom <= innerHeight && (b.disabled || f === b || b.contains(f)) }; });
       ck(T + n + ': nothing overflows, the button is in sight', !r.over && !r.wide.length && r.btn, r); };
     const menu = await page.evaluate(() => [...document.querySelectorAll('#sideNav .sn-t')].map(e => e.textContent).filter(x => /Pre-Settings|Reconcile Settings/.test(x)));
-    if (LIVE) { ck(T + 'live: the menu says Reconcile Settings, as before', menu.join() === 'Reconcile Settings', menu);
-      await page.evaluate(() => transferStockModal()); await page.waitForTimeout(400); ck(T + 'live: Transfer From starts empty', await page.evaluate(() => !document.querySelector('#xfFrom .pp-in').value)); 
-      ck(T + 'no page errors', !errors.length, errors); await page.close(); continue; }
     ck(T + 'one place in the menu', menu.join() === 'Pre-Settings', menu);
     // Set them.
     await page.evaluate(() => document.querySelector('[data-act="reconset"]').click()); await page.waitForTimeout(500);
@@ -110,6 +108,10 @@ let bad = 0; const ck = (n, ok, more) => { if (!ok) bad++; console.log((ok ? '  
     await page.click('[name="xpUse"][value="no"]'); await page.waitForTimeout(500); ck(T + 'No is saved', S().events.find(e => e.eventId === 'ev_a').pre === 'no'); await page.click('[name="xpUse"][value="yes"]'); await page.waitForTimeout(500);
     ck(T + 'Yes again', S().events.find(e => e.eventId === 'ev_a').pre === 'yes');
     await go('region', R); await page.evaluate(() => eventModal()); await page.waitForTimeout(400); await fits('New event'); await shot('new-event');
+    // b691: every setting is a bold title with its value.
+    const vals = await page.evaluate(() => [...document.querySelectorAll('#modal .xp-vals > div')].map(e => { const t = e.children[0], v = e.children[1]; return [t.textContent, v.textContent, Number(getComputedStyle(t).fontWeight) >= 700, t.scrollWidth <= t.clientWidth + 1 && v.scrollWidth <= v.clientWidth + 1]; }));
+    ck(T + 'the question shows each setting, title in bold', ['Warehouse', 'Transfer Type', 'Courier', 'Receiver', 'In Charge of Reconciling', 'Cash', 'Digital Payments'].join() === vals.map(x => x[0]).join() && vals.every(x => x[1] && x[2] && x[3]) && vals[2][1] === 'Narada Muni', vals);
+    await page.evaluate(() => document.querySelector('#modal .xp-ask').scrollIntoView({ block: 'center' })); if (SHOT) await page.waitForTimeout(4500); await shot('new-event-question');
     const name = 'New ' + tag; await page.fill('#evname', name); await page.click('#saveEv'); await page.waitForTimeout(300);
     ck(T + 'a new event must answer', /Choose Yes or No/.test(await text()));
     await page.click('[name="xpUse"][value="no"]'); await page.click('#saveEv'); await page.waitForTimeout(800); ck(T + 'and its answer is kept', (S().events.find(e => e.name === name) || {}).pre === 'no');

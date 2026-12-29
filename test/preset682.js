@@ -38,6 +38,6 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   if (e1) { r = await O({ action: 'undoActivity', id: e1.id }); ck('undo takes the Pre-Settings off', !(await reg()).xferPre, r); }
   r = await J('sel', { action: 'setTransferPre', season: SA, regionId: R, pre }); ck('someone with no role cannot', !r.ok);
   const live = await make(false); await live.J('owner', { action: 'createRegion', regionId: 'rg_d', whLoc: 'wh_d', name: 'Delhi', currencies: 'INR' }); const s1 = (await live.J('owner', { action: 'getState' })).state;
-  r = await live.J('owner', { action: 'setTransferPre', season: s1.activeSeason, regionId: s1.regions[0].regionId, pre: { carrier: 'X' } }); ck('live refuses it for now', !r.ok);
+  r = await live.J('owner', { action: 'setTransferPre', season: s1.activeSeason, regionId: s1.regions[0].regionId, pre: { carrier: 'X' } }); ck('live saves it too (b691)', r.ok && ((((await live.J('owner', { action: 'getState' })).state.regions || [])[0] || {}).xferPre || {}).carrier === 'X', r);
   console.log(bad ? bad + ' failed' : 'ALL PASS'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error('FAIL stopped', e); process.exit(1); });

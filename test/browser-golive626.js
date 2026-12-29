@@ -91,7 +91,7 @@ const P = { lead: 'Rita Lead', cash: 'Cash Lila Manjari Dasi', dig: 'Digital Vri
     await page.waitForTimeout(500); { const s = await state(); ck(T + 'the person in charge saves at once: 17 back at the warehouse', s.recon.some(q => q.kind === 'count') && s.inventory.some(i => i.location === 'wh_d' && Number(i.qty) === 32), s.inventory); } await go('event', 'ev_n');
 
     // 6
-    ck(T + '6: the menu says Reconcile Settings', await inMenu('reconset') && /Reconcile Settings/.test(await page.evaluate(() => document.querySelector('[data-act="reconset"]').textContent))); await press('reconset');
+    ck(T + '6: the menu says Pre-Settings', await inMenu('reconset') && /Pre-Settings/.test(await page.evaluate(() => document.querySelector('[data-act="reconset"]').textContent))); await press('reconset');
     ck(T + '6: it names who does each part', [P.lead, P.cash, P.dig].every((n, i) => true) && new RegExp(P.cash).test(await text('#modal')) && new RegExp(P.dig).test(await text('#modal')), await text('#modal')); await fits('Reconcile Settings');
     ck(T + '6: each has its Change', await page.locator('#modal [data-rcown]').count() === 3); await tap('#modal [data-rcown="cash"]'); await page.waitForTimeout(500); await fits('Change the Cash person');
     await tap('#modal [data-rcownbox="cash"] .pp-in'); await tap(page.locator('#modal [data-rcownbox="cash"] .pp-row', { hasText: P.sel })); await sure(); await page.waitForTimeout(600);
@@ -135,7 +135,7 @@ const P = { lead: 'Rita Lead', cash: 'Cash Lila Manjari Dasi', dig: 'Digital Vri
     await to('Ananga Mataji'); ck(T + '15: they can to its sub-warehouse', !(await text('#modal .pp-err')) && /Ananga/.test(await page.locator('#xfTo .pp-in').inputValue()));
     await page.evaluate(id => { closeModal(); reshipOpen(id); }, SH); await page.waitForTimeout(700); ck(T + '15: a batch already on its way there says why Transfer To is empty', /no main warehouse/.test(await text('#modal .pp-err')), await text('#modal')); await fits('Edit Batch in Transit');
     ck(T + '15: the books already there stay', (await state()).inventory.some(i => i.location === 'wh_m' && Number(i.qty) === 50));
-    r = await O({ action: 'notices' }); { await go('region', 'rg_m'); await page.evaluate(() => cashModal()); await page.waitForTimeout(500); ck(T + 'Track Cash points to Reconcile Settings when nobody is chosen', /not chosen yet\) ?Choose them in Menu › Reconcile Settings/.test(await text('#modal')), await text('#modal')); await fits('Not chosen yet'); }
+    r = await O({ action: 'notices' }); { await go('region', 'rg_m'); await page.evaluate(() => cashModal()); await page.waitForTimeout(500); ck(T + 'Track Cash points to Pre-Settings when nobody is chosen', /not chosen yet\) ?Choose them in Menu › Pre-Settings/.test(await text('#modal')), await text('#modal')); await fits('Not chosen yet'); }
     ck(T + '19: Global Level’s To Do has the batch to Mumbai', r.result.items.some(i => i.key.includes(SH)), r.result.items.map(i => i.key));
     await page.evaluate(() => { closeModal(); return notesPull(true); }); await tap('#bellBtn'); await page.waitForTimeout(500); await fits('Bell'); await page.evaluate(() => closeModal());
     await O({ action: 'supportRequest', id: 'sp1', cat: 'app', catName: 'App', toPerson: 'owner@example.com', subject: 'Printer', text: 'Please help with the printer' }, 'lead').catch(e => ck(T + 'a call for help could be made', false, e.message));
