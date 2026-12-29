@@ -3903,7 +3903,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b700</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b702</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -13373,7 +13373,7 @@ function renderInventory(){
   /* b472 (Gita, 19 Dec 03:48 IST): "The Regional Inventory Lead needs a 'Ready for Sales Team' button after
      transferring stock to an event. It notifies the regional lead and all the sellers." Practice first. */
   { const rd = $('#invHeading .tl-ready'); if(rd) rd.hidden = !(RDY_ON && STATE && STATE.invLead && CUR_LEVEL==='event' && !isClosedHere()); }
-  { const rb = $('#invHeading .tl-recon'); if(rb) rb.hidden = !(RECON_ON && STATE && !isHQ() && (CUR_LEVEL==='event' || (CUR_LEVEL==='region' && CUR_LOC)) && maySeeRecon(CUR_LOC)); }
+  { const rb = $('#invHeading .tl-recon'); if(rb) rb.hidden = rcSent(CUR_LOC) || !(RECON_ON && STATE && !isHQ() && (CUR_LEVEL==='event' || (CUR_LEVEL==='region' && CUR_LOC)) && maySeeRecon(CUR_LOC)); }
   /* b527 (Gita, 21 Dec, chose "Only their events, said plainly"): a seller (a Regional Seller, say) only holds stock at
      their open events. At a region with none, the shelf says so instead of showing every book as Out. Practice first. */
   if(BN6_ON && STATE.role==='seller' && CUR_LEVEL!=='event' && !(STATE.sellerEvents||[]).length){
@@ -16581,7 +16581,7 @@ function allPayTypes(st){
   (st.events||[]).forEach(e=>out.push(...(e.payTypes||[])));
   return [...new Set(out.map(String).filter(t=>t && t!=='Mixed'))];
 }
-function closeModal(){ RCE = null;
+function closeModal(){ RCE = null; RCHE = null;
   if((()=>{ try{ return REIMB_KEY; }catch(e){ return ''; } })()) return;   // a reimbursement link's page is its form (b254)
   try{ if($('#overlay').classList.contains('show')){ const m = $('#modal'), h = m.querySelector('h3'), S = STILL.shut = {ovTop:$('#overlay').scrollTop, top:(m.querySelector('.m-body')||{}).scrollTop || 0, hold:modalHold(),
     h:h ? (h.getAttribute('data-orig') || [...h.childNodes].filter(n=>!(n.classList && n.classList.contains('h3-pg'))).map(n=>n.textContent).join('')).replace(/[×✕]/g, '').trim() : ''};
@@ -20217,7 +20217,7 @@ function rcHandTo(loc){   // b616: the person who reconciles the cash here, when
 }
 const rcPartOf = m => m.ptype==='Cash' ? 'cash' : 'digital';
 const rcPartMethods = (loc, list) => { const P = rcMyParts(loc); return P ? list.filter(m=>P.has(rcPartOf(m))) : list; };
-let RCHOLD = null, RCHOLD_SUM = null, RCHOLD_FLAG = false;   // the changes kept while a Submit for Review runs, and what the review shows
+let RCHOLD = null, RCHOLD_SUM = null, RCHOLD_FLAG = false, RCHOLD_DRAFT = null;   // the changes kept while a Submit for Review runs, and what the review shows
 const rcHolds = loc => ((STATE && STATE.rcHolds) || []).filter(r=>!loc || r.location===loc);
 const rcLeadHere = () => !STATE.inventoryOnly && (isAdmin() || STATE.role==='coordinator' || !!STATE.eventLead);
 function rcMayPass(loc){ return reconIsOwner(loc) || isAdmin() || (!reconOwner(loc) && rcLeadHere()); }
@@ -20230,51 +20230,102 @@ function rcHoldStart(loc, counts, x){
       money.push([m.ptype, m.cur, Number(m.expected)||0, Number(pay[k])||0]); }); }
   const P = rcMyParts(loc);
   RCHOLD_SUM = Object.assign({books, money, part: P ? [...P].sort().join('+') : 'all'}, x || {});   // b615: which parts this one is
+  // b702: what was filled out, for its Edit (an edited finished reconciliation has none: its numbers are changed in place).
+  const xf = RCHOLD_SUM.xf || null; delete RCHOLD_SUM.xf; RCHOLD_DRAFT = null; RCHOLD_EDIT = RCHE && RCHE.loc===loc ? RCHE : null;
+  if(RC_SENT_ON && P && !(RCE && RCE.loc===loc)){ const shots = {};
+    Object.keys(RECON_SHOTS).forEach(k=>{ if(k.indexOf(loc + '|')===0) shots[k] = {files:RECON_SHOTS[k].files, amts:RECON_SHOTS[k].amts}; });
+    RCHOLD_DRAFT = JSON.parse(JSON.stringify({page:'books', xf:xf && Object.assign(xf, {step:1}), rd:d && Object.assign({}, d, {step:0}), extra:RECON_EXTRA[loc] || [], shots})); }
   const mine = RCHOLD = []; RCHOLD_FLAG = false;
   setTimeout(()=>{ if(RCHOLD===mine){ RCHOLD = null; RCHOLD_SUM = null; } }, 0);   // only this one Submit's changes
 }
 function rcHoldSend(loc){
   const acts = RCHOLD, sum = RCHOLD_SUM || {}, o = reconOwner(loc); RCHOLD = null; RCHOLD_SUM = null;
-  const id = 'rh' + Date.now().toString(36) + Math.random().toString(36).slice(2,6), by = myName() || meLabel();
-  commit({action:'rcHold', id, location:loc, acts, sum, ownerName:(o && o.name) || ''}, st=>{
+  const E = RCHOLD_EDIT, draft = RCHOLD_DRAFT; RCHOLD_EDIT = RCHOLD_DRAFT = RCHE = null;   // b702
+  const id = E ? E.id : 'rh' + Date.now().toString(36) + Math.random().toString(36).slice(2,6), by = myName() || meLabel();
+  commit(Object.assign({action:'rcHold', id, location:loc, acts, sum, ownerName:(o && o.name) || ''}, draft ? {draft} : {}, E ? {edit:true} : {}), st=>{
     if(st.rcDrafts) st.rcDrafts = st.rcDrafts.filter(x=>x.location!==loc);   // b627
-    st.rcHolds = (st.rcHolds||[]).filter(r=>r.location!==loc).concat([{id, at:new Date().toISOString(), location:loc, by, byId:String((ME&&ME.email)||'').toLowerCase(),
-      ownerId:String((o&&o.email)||'').toLowerCase(), ownerName:(o&&o.name)||'', status:'held', acts, sum}]); }, null, {keepOpen:true});
+    st.rcHolds = (st.rcHolds||[]).filter(r=>r.location!==loc || (RC_SENT_ON && !rcPartsMeet(rcHoldPart(r), rcHoldPart({sum})))).concat([{id, at:new Date().toISOString(), location:loc, by, byId:String((ME&&ME.email)||'').toLowerCase(),
+      ownerId:String((o&&o.email)||'').toLowerCase(), ownerName:(o&&o.name)||'', status:'held', acts, sum, draft}]); }, null, {keepOpen:true});
   return 'Sent for review. Nothing moves' + (sum.to ? ', and the books stay here,' : '') + ' until ' + ((o && o.name) || 'the person in charge') + ' passes it.';
+}
+/* b702 (Gita, 29 Dec 2026, 10:34 PM IST: "Once the reconciliation is submitted for review, there should be no more reconcile
+   button. Also, the inventory people don't need to see "Not sent yet "Cash and Digital Payments" They just need to see
+   their part of the flow. Whatever you've put for the cash people and digital payment peopel should also be like this. They
+   just see view. They can also see "edit" up until the point the reconcilation person has accepted the data. ONce the person
+   who is reconciling has passed the data forward, then this whole thing dissappears."): practice. */
+const RC_SENT_ON = PRACTICE_NEW;
+/* Who accepts here and so sees every part: the person in charge, or an admin not named for one part, or a lead where nobody is in charge. */
+const rcBoss = loc => !rcMyParts(loc) || (!reconOwner(loc) && rcLeadHere());
+const rcHoldPart = r => String(((r && r.sum) || {}).part || 'all');
+const rcPartsMeet = (a, b) => a==='all' || b==='all' || a.split('+').some(p=>b.split('+').includes(p));
+const rcHoldMine = r => rcBoss(r.location) || rcPartsMeet(rcHoldPart(r), [...rcMyParts(r.location)].join('+'));
+const rcSentHere = loc => rcHolds(loc).filter(r=>r.status==='held' && rcHoldMine(r));
+const rcSent = loc => !!(RC_SENT_ON && STATE && loc && rcSentHere(loc).length);   // nothing more to send here until it is accepted or sent back
+const rcSentBy = r => !!(ME && r.byId && r.byId===String(ME.email||'').toLowerCase());
+const rcHoldMayEdit = r => RC_SENT_ON && r.status==='held' && rcSentBy(r) && !rcBoss(r.location);   // the person in charge changes it in Review
+let RCHE = null, RCHOLD_EDIT = null;   // the submission being edited: {id, loc}
+/* Edit: the pages it was filled out on, as filled out; Submit changes that same submission. One sent before b702, or one that
+   corrects a finished reconciliation, has its numbers changed in place instead (where the books go stays as sent). */
+async function rcHoldEditGo(id){
+  let r = rcHolds().find(x=>x.id===id);
+  if(!r || r.status!=='held'){ toast('That reconciliation is no longer waiting.'); return; }
+  if(!rcHoldMayEdit(r)) return;
+  if(!r.draft){ rcReviewModal(id, true); return; }
+  if(r.location!==CUR_LOC) alGo(r.location);   // from the region, to the event it is for
+  if(r.location!==CUR_LOC){ rcReviewModal(id, true); return; }
+  // A reimbursement asked for, or a cost not known yet, is already recorded: that same one is changed, never a second.
+  const I = r.draft.ids; let cost = null;
+  if(I && I.out){ setStatus('load', 'Opening…'); cost = await (I.ship ? batchCosts(I.ship) : alEditCosts(I.move)); setStatus('ok', 'Up to date · ' + clock());
+    if(cost.err || !('ship' in cost)){ toast(cost.err || 'Could not open it. Check the connection and try again.', true); return; }
+    r = rcHolds().find(x=>x.id===id && x.status==='held'); if(!r){ toast('That reconciliation is no longer waiting.'); return; } }
+  rcDraftOpen(r.location, {draft:r.draft, ids:I || {}, cost});
+  RCHE = {id:r.id, loc:r.location};
 }
 const rcDiff = (a, b) => { const d = Math.round((b - a)*100)/100; return d===0 ? '0' : (d > 0 ? '+' : '−') + Math.abs(d); };
 const RC_PART_NAMES = {books:'Books', cash:'Cash', digital:'Digital payments', all:'Everything'};
 const rcPartLabel = p => String(p || 'all').split('+').map(x=>RC_PART_NAMES[x] || x).join(' and ');
 /* b615: the person in charge sees every part sent in at this place together, can change any counted number, and passes
    them all at once (or sends one part back). A changed book count changes the books sent with it by the same amount. */
-function rcReviewModal(id){
+function rcReviewModal(id, edit){
   const r0 = rcHolds().find(x=>x.id===id && x.status==='held');
   if(!r0){ toast('That reconciliation is no longer waiting.'); return; }
-  const loc = r0.location, H = rcHolds(loc).filter(x=>x.status==='held'), mayPass = rcMayPass(loc);
+  const loc = r0.location, boss = !RC_SENT_ON || rcBoss(loc), mayPass = rcMayPass(loc) && boss,
+    H = boss ? rcHolds(loc).filter(x=>x.status==='held') : edit ? [r0] : rcSentHere(loc);   // b702: everyone but the person who accepts sees their own part
+  edit = !!edit && rcHoldMayEdit(r0);
+  const mine = boss ? null : rcMyParts(loc), shows = part => !mine || mine.has(part);
   const li = L => L.filter(Boolean).map(t=>`<div class="fr-li">${t}</div>`).join('');
   const tbl = (head, rows) => `<div class="ptg-scroll"><table class="cash-tbl rh-tbl"><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
-  const cell = (hid, k, v, step) => mayPass ? `<input class="cl-in rh-in" type="number" ${step ? 'step="any" inputmode="decimal"' : 'min="0" inputmode="numeric"'} data-h="${esc(hid)}" data-k="${esc(k)}" value="${v}">` : String(v);
+  const cell = (hid, k, v, step) => mayPass || edit ? `<input class="cl-in rh-in" type="number" ${step ? 'step="any" inputmode="decimal"' : 'min="0" inputmode="numeric"'} data-h="${esc(hid)}" data-k="${esc(k)}" value="${v}">` : String(v);
   const sec = r => { const s = r.sum || {};
-    const books = (s.books||[]).map(([n, a, b], i)=>`<tr${a!==b?' class="rh-off"':''}><td>${esc(n)}</td><td>${a}</td><td>${cell(r.id, 'b' + i, b)}</td><td>${rcDiff(a, b)}</td></tr>`);
-    const money = (s.money||[]).map(([t, c, a, b], i)=>`<tr${Math.abs(a-b)>=0.005?' class="rh-off"':''}><td>${esc(t===RC_GK ? 'Joined line' : t)} <span class="rc-cur">${esc(c)}</span></td><td>${esc(reconMoney(a, c))}</td><td>${t===RC_GK ? esc(reconMoney(b, c)) : cell(r.id, 'm' + i, b, true)}</td><td>${esc(Math.abs(a-b)<0.005 ? '0' : (b > a ? '+' : '−') + reconMoney(Math.abs(b-a), c))}</td></tr>`);
-    return `<div class="fr-sec"><div class="fr-h"><span>${esc(rcPartLabel(s.part))} · sent by ${esc(r.by||'someone')}${r.at ? ' · ' + esc(fmtWhen(r.at)) : ''}</span>
+    const books = !shows('books') ? [] : (s.books||[]).map(([n, a, b], i)=>`<tr${a!==b?' class="rh-off"':''}><td>${esc(n)}</td><td>${a}</td><td>${cell(r.id, 'b' + i, b)}</td><td>${rcDiff(a, b)}</td></tr>`);
+    const money = (s.money||[]).map(([t, c, a, b], i)=>!shows(rcPartOf({ptype:t})) ? '' : `<tr${Math.abs(a-b)>=0.005?' class="rh-off"':''}><td>${esc(t===RC_GK ? 'Joined line' : t)} <span class="rc-cur">${esc(c)}</span></td><td>${esc(reconMoney(a, c))}</td><td>${t===RC_GK ? esc(reconMoney(b, c)) : cell(r.id, 'm' + i, b, true)}</td><td>${esc(Math.abs(a-b)<0.005 ? '0' : (b > a ? '+' : '−') + reconMoney(Math.abs(b-a), c))}</td></tr>`).filter(Boolean);
+    return `<div class="fr-sec"><div class="fr-h"><span>${esc(rcPartLabel(mine && s.part==='all' ? [...mine].join('+') : s.part))} · sent by ${esc(r.by||'someone')}${r.at ? ' · ' + esc(fmtWhen(r.at)) : ''}</span>
         ${mayPass && H.length > 1 ? `<button type="button" class="btn btn-ghost btn-xs" data-rhback="${esc(r.id)}">Send back</button>` : ''}</div>
       ${books.length ? tbl(['Title', 'Records', 'Counted', 'Diff'], books) : ''}
       ${money.length ? tbl(['Payment', 'Records', 'Counted', 'Diff'], money) : ''}
-      ${s.to ? li([`<b>${esc(s.route||'')}</b>`].concat((s.send||[]).map(esc), s.ship ? ['Shipping costs: ' + esc(s.ship)] : [])) : ''}
+      ${s.to && shows('books') ? li([`<b>${esc(s.route||'')}</b>`].concat((s.send||[]).map(esc), s.ship ? ['Shipping costs: ' + esc(s.ship)] : [])) : ''}
       ${!books.length && !money.length && !s.to ? li(['Nothing was counted.']) : ''}</div>`; };
   // Parts someone is named for and has not sent yet.
   const got = new Set([].concat(...H.map(r=>String((r.sum||{}).part || 'all').split('+'))));
-  const waiting = got.has('all') ? [] : ['cash', 'digital'].filter(p=>reconOwner(loc, p) && !got.has(p)).map(p=>RC_PART_NAMES[p] + ' (' + reconOwner(loc, p).name + ')');
+  const waiting = got.has('all') || !boss ? [] : ['cash', 'digital'].filter(p=>reconOwner(loc, p) && !got.has(p)).map(p=>RC_PART_NAMES[p] + ' (' + reconOwner(loc, p).name + ')');
   openModal(`${mHead('Review: Reconcile ' + esc(locName(loc)))}
     <div class="m-body">
-      <div class="hint">Nothing has been saved or moved yet.${mayPass ? ' Change any counted number if needed. <b>Pass</b> saves it all and sends the books; <b>Send back</b> asks them to count again.' : ''}</div>
+      <div class="hint">Nothing has been saved or moved yet.${mayPass ? ' Change any counted number if needed. <b>Pass</b> saves it all and sends the books; <b>Send back</b> asks them to count again.' : edit ? ' Change any counted number, then Save.' : ''}</div>
       ${waiting.length ? `<div class="warn">Not sent yet: ${esc(waiting.join(', '))}.</div>` : ''}
       ${H.map(sec).join('')}
       ${mayPass ? `<div class="field"><label>Note for Send back (optional)</label><textarea id="rhNote" rows="2" placeholder="What to count again"></textarea></div>` : ''}
       <div class="err" id="modalErr"></div>
     </div>
-    <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">${mayPass ? 'Cancel' : 'Close'}</button>${mayPass ? `<button class="btn btn-ghost" id="rhBack">Send back${H.length > 1 ? ' all' : ''}</button><button class="btn btn-primary" id="rhPass">Pass${H.length > 1 ? ' all' : ''}</button>` : ''}</div>`, true);
+    <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">${mayPass ? 'Cancel' : 'Close'}</button>${mayPass ? `<button class="btn btn-ghost" id="rhBack">Send back${H.length > 1 ? ' all' : ''}</button><button class="btn btn-primary" id="rhPass">Pass${H.length > 1 ? ' all' : ''}</button>` : ''}${edit ? '<button class="btn btn-primary" id="rhSave">Save</button>' : ''}</div>`, true);
+  if(edit) $('#rhSave').addEventListener('click', ()=>{
+    const ed = {}; document.querySelectorAll('#modal .rh-in').forEach(i=>{ ed[i.dataset.k] = Number(i.value)||0; });
+    const sum = JSON.parse(JSON.stringify(r0.sum || {})), acts = rcHoldEdited(r0, ed);
+    (sum.books||[]).forEach((x, i)=>{ if(ed['b' + i]!==undefined) x[2] = ed['b' + i]; }); (sum.money||[]).forEach((x, i)=>{ if(ed['m' + i]!==undefined) x[3] = ed['m' + i]; });
+    if(JSON.stringify(sum)===JSON.stringify(r0.sum || {})){ closeModal(); return; }
+    commit({action:'rcHold', id:r0.id, edit:true, location:loc, acts, sum, ownerName:r0.ownerName || ''}, st=>{
+      const h = (st.rcHolds||[]).find(x=>x.id===r0.id); if(h){ h.acts = acts; h.sum = sum; h.at = new Date().toISOString(); } }, 'Changed. Still waiting for review.');
+    closeModal();
+  });
   if(!mayPass) return;
   const note = () => ($('#rhNote').value||'').trim();
   const back = list => (async ()=>{ for(const r of list) await commitSync({action:'rcHoldSet', id:r.id, status:'back', location:loc, note:note()}, null, null, {keepOpen:true});
@@ -20286,6 +20337,11 @@ function rcReviewModal(id){
     // What the person in charge changed, into each kept change.
     const edits = {}; document.querySelectorAll('#modal .rh-in').forEach(i=>{ (edits[i.dataset.h] = edits[i.dataset.h] || {})[i.dataset.k] = Number(i.value)||0; });
     const plan = H.map(r=>({r, acts:rcHoldEdited(r, edits[r.id] || {})}));
+    if(RC_SENT_ON){   // b702: whoever sent it can still change it, so what is passed is what is there now
+      try{ await pull(); }catch(e){}
+      if(H.some(r=>{ const x = rcHolds(loc).find(y=>y.id===r.id); return !x || x.status!=='held' || JSON.stringify(x.acts)!==JSON.stringify(r.acts); })){
+        const x = rcHolds(loc).find(y=>y.status==='held'); if(x) rcReviewModal(x.id); else closeModal();
+        toast('This was changed while you had it open. Look at it once more.', true); return; } }
     let n = 0, all = plan.reduce((t, x)=>t + x.acts.length, 0);
     try{
       for(const {r, acts} of plan){
@@ -20374,7 +20430,7 @@ function rcDraftOpen(loc, d){
   // b641: a count saved on the older warehouse screen comes back on the new one.
   if(RC_ALL_ON && !x.xf && isWarehouseLoc(loc) && rcFlowFits(loc) && x.rd && Object.keys(x.rd.bk||{}).length){ x.page = 'books'; x.xf = {to:loc, step:1, typed:{}};
     Object.keys(x.rd.bk).forEach(b=>{ x.xf.typed['m:' + loc + ':' + b] = x.rd.bk[b]; }); }
-  if(rcFlowFits(loc) || (RC_ALL_ON && x.xf && rcCountFits(loc))){ transferStockModal({rc:loc, rcMoney:rcDoesMoney(loc), rcDraft:x, toLoc:(x.xf||{}).to || ''}); return; }
+  if(rcFlowFits(loc) || (RC_ALL_ON && x.xf && rcCountFits(loc))){ transferStockModal(Object.assign({rc:loc, rcMoney:rcDoesMoney(loc), rcDraft:x, toLoc:(x.xf||{}).to || ''}, d.ids ? {rcIds:d.ids} : {}, d.cost ? {cost:d.cost} : {})); return; }
   if(!RD) RD = {loc, step:0, bk:{}, pay:{}, fill:{}, flag:!!reconFlagRow(loc)};
   if(rcEmptyFits(loc)) RCX = {loc, empty:true};
   else RCX = rcSeenX(loc);
@@ -20389,8 +20445,9 @@ document.addEventListener('click', async e=>{
   reconModal(loc);
 });
 function reconModal(loc, mode){
-  if(!/^(edit|keep|rcflow)$/.test(mode||'')) RCE = null;
+  if(!/^(edit|keep|rcflow)$/.test(mode||'')) RCE = RCHE = null;
   loc = loc || CUR_LOC;
+  if(!mode && rcSent(loc)){ rcReviewModal(rcSentHere(loc)[0].id); return; }   // b702: sent, so there is only View
   if(!mode && rcDraftFits(loc)){ const d = rcDraftOf(loc); if(d){ rcDraftOpen(loc, d); return; } }   // b627
   if(mode!=='keep' && mode!=='rcflow'){ RCX = null;
     if(rcFlowFits(loc)){ RD = null; transferStockModal({rc:loc, rcMoney:rcDoesMoney(loc)}); return; }
@@ -20783,11 +20840,43 @@ function reconBarUp(){
   return true;
 }
 /* At an event: a line saying the count is done and what is left to reconcile. */
+/* b702: the bar of someone who sends a part in: their own submission (View, and Edit until it is accepted), what was sent back
+   to them, and what of their part is not counted yet. Accepted: nothing. */
+function reconBarPart(locs){
+  const me = String((ME && ME.email) || '').toLowerCase(), at = l => l!==CUR_LOC ? esc(locName(l)) + ' · ' : '';
+  const held = [].concat(...locs.map(rcSentHere)), back = [].concat(...locs.map(l=>rcHolds(l))).filter(r=>r.status==='back' && r.byId===me);
+  const left = CUR_LOC && !rcSent(CUR_LOC) && (reconCountRow(CUR_LOC) || reconPayRows(CUR_LOC).length) ? rcLeftMine(CUR_LOC) : [];
+  const saved = RC_DRAFT_ON && CUR_LOC && !rcSent(CUR_LOC) && rcDraftFits(CUR_LOC) ? rcDraftOf(CUR_LOC) : null;
+  const go = !rcSent(CUR_LOC) && (left.length || saved || back.some(r=>r.location===CUR_LOC));
+  if(!held.length && !back.length && !left.length && !saved) return null;
+  return {go, html:(saved ? `<div><b>Reconcile saved, not finished</b> · ${esc(fmtWhen(saved.at))}. Nothing has been submitted yet.</div>` : '')
+    + back.map(r=>`<div>↩️ ${at(r.location)}<b>Sent back</b> by ${esc(r.answeredBy||'the person in charge')}: count again and send it.${r.note ? ' “' + esc(r.note) + '”' : ''}</div>`).join('')
+    + held.map(r=>`<div class="rb-hold">⏳ ${at(r.location)}<b>Waiting for review</b>: sent by ${esc(r.by||'someone')}${r.ownerName ? ' to ' + esc(r.ownerName) : ''}. Nothing has moved yet.
+        <button type="button" class="btn btn-ghost btn-xs" data-act="rcreview" data-id="${esc(r.id)}">View</button>${rcHoldMayEdit(r) ? `
+        <button type="button" class="btn btn-ghost btn-xs" data-act="rcholdedit" data-id="${esc(r.id)}">Edit</button>` : ''}</div>`).join('')
+    + (left.length ? `<div><b>Not counted yet:</b> ${left.map(esc).join(', ')}.</div>` : '')};
+}
+/* What is not counted at a place, of this person's parts, leaving out a part already sent for review. */
+function rcLeftMine(loc){
+  const L = reconLeft(loc), P = rcMyParts(loc), H = rcHolds(loc).filter(r=>r.status==='held');
+  const ok = part => (!P || P.has(part)) && !H.some(r=>rcPartsMeet(rcHoldPart(r), part));
+  return (L.books && ok('books') ? ['books'] : []).concat(reconSeesMoney() ? L.methods.filter(m=>ok(/^Cash \(/.test(m) ? 'cash' : 'digital')) : []);
+}
+/* Regional and Season Leads named for no part keep seeing the differences of their places (b460); once one is waiting, it reads as everyone's. */
+const rcPartBar = locs => RC_SENT_ON && STATE && CUR_LOC && !rcBoss(CUR_LOC)
+  && (STATE.role!=='coordinator' || STATE.inventoryOnly || rcPartMine(CUR_LOC) || locs.some(l=>rcSent(l)));
 function reconBar(){
   let bar = document.getElementById('reconBar');
   if(reconBarUp()) return;
   // At a region (b375): the issues of every place in it, each named.
   const locs = CUR_LEVEL==='region' && CUR_REGION ? locsInRegion(CUR_REGION) : [CUR_LOC];
+  if(RECON_ON && maySeeRecon(CUR_LOC) && !saleSimple() && (CUR_LEVEL==='event' || CUR_LEVEL==='region') && rcPartBar(locs)){
+    const B = reconBarPart(locs); if(!B){ if(bar) bar.remove(); return; }
+    if(!bar){ bar = document.createElement('div'); bar.id = 'reconBar';
+      const main = document.querySelector('main'), pb = document.getElementById('practiceBar'); main.insertBefore(bar, pb ? pb.nextSibling : main.firstChild); }
+    bar.className = 'recon-bar todo';
+    bar.innerHTML = `<div class="rb-main">${B.html}</div>${B.go ? '<button class="btn btn-sm btn-primary" data-act="reconcile">Reconcile</button>' : ''}`;
+    return; }
   // b596 (Gita, 26 Dec 8:31 AM IST: "Regional sellers and below should not see reconciliation information.")
   const holds = RC_HOLD_ON && STATE ? [].concat(...locs.map(l=>rcHolds(l))).filter(r=>r.status==='held' || (r.status==='back' && ME && r.byId===String(ME.email||'').toLowerCase())) : [];   // b612
   let saved = RC_DRAFT_ON && CUR_LOC && rcDraftFits(CUR_LOC) ? rcDraftOf(CUR_LOC) : null;   // b627
@@ -20824,6 +20913,7 @@ function reconBar(){
   const nIss = open.length + hflags.length;
   // b587: what has not been counted yet, at each place here (books; each way it was paid).
   const left = [].concat(...locs.filter(l=>reconCountRow(l) || reconPayRows(l).length).map(l=>{ const L = reconLeft(l), at = locs.length > 1 ? locName(l) + ': ' : '';
+    if(RC_SENT_ON) return rcLeftMine(l).filter(m=>m==='books' || reconPayRows(l).length || rcSent(l)).map(m=>at + m);   // b702: a part sent for review is not "not counted"
     return (L.books ? [at + 'books'] : []).concat(seesMoney && reconPayRows(l).length ? L.methods.map(m=>at + m) : []); }));
   /* b652 (Gita, 28 Dec 2026, 1:40 PM IST: "When things are reconciled, just give us the green banner that says everything is
      good."): once every count matches or is explained and nothing is waiting for review, a flag or a saved, unfinished
@@ -20844,12 +20934,13 @@ function reconBar(){
       : `<div class="rb-hold">⏳ ${at}<b>Waiting for review</b>: sent by ${esc(r.by||'someone')}${r.ownerName ? ' to ' + esc(r.ownerName) : ''}. Nothing has moved yet.
         <button type="button" class="btn btn-${rcMayPass(r.location) ? 'primary' : 'ghost'} btn-xs" data-act="rcreview" data-id="${esc(r.id)}">${rcMayPass(r.location) ? 'Review' : 'View'}</button></div>`; };
   bar.innerHTML = `<div class="rb-main">${saved ? `<div><b>Reconcile saved, not finished</b> · ${esc(fmtWhen(saved.at))}. Nothing has been submitted yet.</div>` : ''}${holds.map(hLine).join('')}${flag ? '<div>🚩 <b>Flagged</b>'+(flag.answeredBy?' by '+esc(flag.answeredBy):'')+'</div>' : ''}${nIss ? `<b>To reconcile (${nIss})</b><ul class="rb-list">${hflags.map(hIssue).join('')}${open.map(issue).join('')}</ul>` : ''}
-      ${(holds.length || saved) && !reconCountRow(CUR_LOC) && !reconPayRows(CUR_LOC).length ? '' : !counted && seesMoney ? (CUR_LEVEL==='region' ? '<div>The warehouse\'s money still needs counting.</div>' : `<div>${open.length ? '' : '<b>Books counted at close.</b> '}The money still needs counting.</div>`)
+      ${(holds.length || saved) && !reconCountRow(CUR_LOC) && !reconPayRows(CUR_LOC).length ? '' : !counted && seesMoney && !rcSent(CUR_LOC) ? (CUR_LEVEL==='region' ? '<div>The warehouse\'s money still needs counting.</div>' : `<div>${open.length ? '' : '<b>Books counted at close.</b> '}The money still needs counting.</div>`)
         : left.length ? `<div><b>Not counted yet:</b> ${left.map(esc).join(', ')}.</div>`
-        : !nIss ? '<b>Reconciled.</b> Books and money match or are explained.' : ''}${ptx.length ? `<div class="rb-ptx"><b>Not in an in-house account:</b><ul class="rb-list">${ptx.map(x=>`<li>${locs.length > 1 ? esc(locName(x.loc)) + ' · ' : ''}<b>${esc(x.type)}</b> ${esc(cashFmt(x.amt, x.cur))}${x.owner ? ' · ' + esc(x.owner) : ''}
+        : !nIss && !rcSent(CUR_LOC) ? '<b>Reconciled.</b> Books and money match or are explained.' : ''}${ptx.length ? `<div class="rb-ptx"><b>Not in an in-house account:</b><ul class="rb-list">${ptx.map(x=>`<li>${locs.length > 1 ? esc(locName(x.loc)) + ' · ' : ''}<b>${esc(x.type)}</b> ${esc(cashFmt(x.amt, x.cur))}${x.owner ? ' · ' + esc(x.owner) : ''}
           <button type="button" class="btn btn-ghost btn-xs" data-act="ptxask" data-loc="${esc(x.loc)}" data-t="${esc(x.type)}" data-cur="${esc(x.cur)}" data-amt="${x.amt}">Ask to transfer</button>${PTXDONE_ON ? `
           <button type="button" class="btn btn-ghost btn-xs" data-act="ptxdone" data-loc="${esc(x.loc)}" data-t="${esc(x.type)}" data-cur="${esc(x.cur)}" data-amt="${x.amt}">Already transferred</button>` : ''}</li>`).join('')}</ul></div>` : ''}</div>
-    <button class="btn btn-sm ${todo?'btn-primary':'btn-ghost'}" data-act="reconcile">${todo ? 'Reconcile' : 'View'}</button>`;
+    ${RC_SENT_ON && (rcSent(CUR_LOC) || (holds.some(r=>r.status==='held') && !nIss && !left.length && !flag && !saved && (counted || !seesMoney) && !holds.some(r=>r.status==='back'))) ? ''   // b702: sent for review, no more Reconcile
+      : `<button class="btn btn-sm ${todo?'btn-primary':'btn-ghost'}" data-act="reconcile">${todo ? 'Reconcile' : 'View'}</button>`}`;
 }
 
 /* b499 (Gita, 20 Dec 12:51 PM IST): "There should be just the manual "Close event" button in live, and it should be
@@ -40112,6 +40203,8 @@ function xfShipCost(ship, f, t, n, shipId, movePrefix){
   if(ship.unknown){ pendExpAdd(Object.assign({id:'pe' + Date.now().toString(36), ts:new Date().toISOString(), at}, exp)); return; }
   exp.amt = ship.amt;
   if(ship.reimb){ setTimeout(()=>expensesModal(null, null, Object.assign({kind:'reimburse', mine:true}, exp)), 0); return; }
+  // b702: sent for review, the cost waits with its books (it was recorded at once, so an Edit would have recorded it again).
+  if(RC_SENT_ON && RCHOLD){ RCHOLD.push({action:'expSave', id:expId('X'), kind:'record', date:new Date().toISOString().slice(0,10), receipts:[], payTo:{}, by:whoAmI(), ...exp}); return; }
   post({action:'expSave', id:expId('X'), kind:'record', date:new Date().toISOString().slice(0,10), receipts:[], payTo:{}, by:whoAmI(), ...exp})
     .then(()=>toast('Shipping cost recorded')).catch(e=>alert('The books were sent, but the shipping cost was not saved: ' + e.message + '\nAdd it in Expenses.'));
 }
@@ -40220,7 +40313,8 @@ function transferKind(from, to){
 
 function transferStockModal(opts){
   // b591: an edited transfer with a shipping cost already has its cost, so no reimbursement page is added for it.
-  const xfRbOk = () => !opts.edit && !(opts.redo && (opts.cost||{}).ship);
+  const RCID = opts.rcIds || {};   // b702: a submission being edited keeps its transfer's id, and the cost already recorded for it
+  const xfRbOk = () => !opts.edit && !RCID.out && !(opts.redo && (opts.cost||{}).ship);
   opts = opts || {};
   if(sellerOnly()) return;
   if(!opts.rcFill) RCE = null;   // not an edited reconciliation
@@ -40834,6 +40928,11 @@ function transferStockModal(opts){
     }
     (x.dropHd||[]).forEach(h=>{ drop[h] = 'del'; });
   }
+  /* b702: kept with a submission for its Edit: its transfer, and whether its cost is recorded already. */
+  const xfRcIds = ids => { if(RC && RCHOLD_DRAFT){ const w = shipAskPeek('xf') || {}; RCHOLD_DRAFT.ids = Object.assign(ids, {out: !!(w.on && (w.unk || w.rb || (RCID.out && (opts.cost||{}).ship)))}); } };
+  const xfCostNow = (ship, f, t, n, shipId, pre) => !RCID.out ? xfShipCost(ship, f, t, n, shipId, pre)
+    : batchCostApply((opts.cost||{}).ship, ship, {pend:(opts.cost||{}).pend, shipId, link:!!RCID.ship===!!shipId ? null : shipId ? {k:'ship', sh:shipId} : {k:'tx', src:'m:' + pre},
+        make:w=>xfShipCost(w, f, t, n, shipId, pre), descIf:/^Shipping(: \d+ books? from | \d+ Books? to )/, desc:shipRecap(n, t)});
   /* b627: Reconcile's Save and Exit: everything typed on these pages, and put back. */
   function rcDraftXf(){
     keepTyped();
@@ -41336,8 +41435,8 @@ function transferStockModal(opts){
     /* b538: with "Do you require reimbursement?" Yes, the reimbursement form is the last page; the books go once it is
        sent (its ids made here, so the request names this batch), and the confirmation says both. */
     if(BN14_ON && xfRbOk() && ship.on && ship.reimb && rbAsked('xf') && !(xfRb && xfRb.done)){
-      xfRb = xfRb || {}; xfRb.ship = xfRb.ship || 'sh_' + Math.random().toString(36).slice(2,10);
-      xfRb.move = xfRb.move || (opts.redo && opts.redo.pre) || 'M'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+      xfRb = xfRb || {}; xfRb.ship = xfRb.ship || RCID.ship || 'sh_' + Math.random().toString(36).slice(2,10);
+      xfRb.move = xfRb.move || RCID.move || (opts.redo && opts.redo.pre) || 'M'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
       const n = ins.reduce((a,i)=>a+val(i), 0), tv = travel==='travel' && asksTravel(k);
       const base = XF2_ON && tv && !xpSkip ? 2 : 1, of = base + 1;
       const byBook = {}; ins.forEach(i=>{ byBook[i.dataset.book] = (byBook[i.dataset.book]||0) + val(i); });
@@ -41386,7 +41485,8 @@ function transferStockModal(opts){
     if(RC && !opts.rcSaved){ opts.rcSaved = true; const counts = {};
       document.querySelectorAll('#xfBody .xf-in[data-rc]').forEach(i=>{ counts[i.dataset.book] = val(i); });
       if(RC_ALL_ON){ const fl = !!reconFlagRow(RC); RD = Object.assign({loc:RC, bk:{}, pay:{}, fill:{}, flag:fl}, RD && RD.loc===RC ? RD : {}); if(RCS) RD.ccNote = note; }   // b641: a flag already there stays
-      if(rcHoldFits(RC)) rcHoldStart(RC, counts, RCS ? {} : {to:t.loc, route:placeLabel(f) + ' → ' + placeLabel(t),
+      const sentXf = RC_SENT_ON && rcHoldFits(RC) && rcMyParts(RC) ? {xf:rcDraftXf()} : {};   // b702: for its Edit
+      if(rcHoldFits(RC)) rcHoldStart(RC, counts, RCS ? sentXf : {...sentXf, to:t.loc, route:placeLabel(f) + ' → ' + placeLabel(t),
         send: travel==='travel' && asksTravel(k) ? flowSendLines(flowEl('#xfWrap')) : [], ship: ship.on ? (ship.unknown ? 'Not known yet' : cashFmt(ship.amt, ship.cur)) : ''});   // b612
       try{ reconSaveAll(RC, counts, true); }catch(e){} RD = null; RCX = null;
       if(RCS){ rcDoneModal(RC, ['Books counted at ' + placeLabel(f)], null, []); return; } }
@@ -41397,7 +41497,7 @@ function transferStockModal(opts){
     if(travel==='travel' && asksTravel(k)){
       const mode = v('courier')==='shipping' ? 'shipping' : 'devotee';
       const items = ins.map(i=>({bookId:i.dataset.book, qty:val(i), fromLoc:i.dataset.src}));
-      const shipId = (rbDone && xfRb.ship) || 'sh_' + Math.random().toString(36).slice(2,10);
+      const shipId = (rbDone && xfRb.ship) || RCID.ship || 'sh_' + Math.random().toString(36).slice(2,10);
       const boxes = BOX_ON && pack==='boxes' ? boxNumbered(boxRows) : [];
       const payload = {action:'sendShipment', local: f.regionId===t.regionId, mode, fromRegion:f.regionId, toRegion:t.regionId, toLoc:t.loc,
         fromLoc:f.loc, shipId, season, note, items, boxes,
@@ -41437,7 +41537,8 @@ function transferStockModal(opts){
           items.forEach(it=>invAdd(st, shipId, it.bookId, it.qty));
         }
       } : ()=>{}, 'In transit to '+placeLabel(t));
-      if(!rbDone) xfShipCost(ship, f, t, items.reduce((n,it)=>n+it.qty, 0), shipId);
+      xfRcIds({ship:shipId});
+      if(!rbDone) xfCostNow(ship, f, t, items.reduce((n,it)=>n+it.qty, 0), shipId);
       xfReqSent();
       labelTodo([{name:placeLabel(t), boxes}]);
       if(RC){ rcDoneModal(RC, ['In transit to ' + placeLabel(t)], rbDone ? xfRb.f : null, boxes); return; }   // b605
@@ -41464,7 +41565,7 @@ function transferStockModal(opts){
     }else{
       moves = ins.map(i=>({from:i.dataset.src, to:t.loc, bookId:i.dataset.book, qty:val(i)}));
     }
-    const movePrefix = opts.redo ? opts.redo.pre : (rbDone && xfRb.move) || 'M'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+    const movePrefix = opts.redo ? opts.redo.pre : (rbDone && xfRb.move) || RCID.move || 'M'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
     if(opts.redo){   // the same transfer, with what was changed (Gita, 28 Dec: "Just what changes, changes.")
       const O = opts.redo, was = O.moves || [], same = movesSame(moves, was), n = moves.reduce((a,m)=>a+m.qty, 0);
       const moved = [...new Set(was.map(m=>m.to))].sort().join()!==[...new Set(moves.map(m=>m.to))].sort().join();
@@ -41496,7 +41597,8 @@ function transferStockModal(opts){
           fromBefore:fB, fromAfter:fB-m.qty, toBefore:t.far?'':tB, toAfter:t.far?'':tB+m.qty});
       });
     } : ()=>{}, done);
-    if(!rbDone) xfShipCost(ship, f, t, moves.reduce((n,m)=>n+m.qty, 0), '', movePrefix);
+    xfRcIds({move:movePrefix});
+    if(!rbDone) xfCostNow(ship, f, t, moves.reduce((n,m)=>n+m.qty, 0), '', movePrefix);
     else if(!BN15_ON) flowDoneModal(done, xfRb.f);
     // b462: a sub-warehouse emptied by this transfer and marked Delete goes now (the books have arrived).
     if(XF2_ON && mayDropSw()) dropList().forEach(hid=>commit({action:'deleteHolder', holderId:hid, season},
@@ -43780,6 +43882,7 @@ document.addEventListener('click',async e=>{
   if(a==='reconset'){ if(rcSetMay(CUR_LOC)) reconSetModal(CUR_LOC); return; }   // b621
   if(a==='salesready'){ salesReadyGo(CUR_LOC); return; }
   if(a==='rcextra'){ reconExtraDel(t.dataset.id); return; }   // b569
+  if(a==='rcholdedit'){ rcHoldEditGo(t.dataset.id); return; }   // b702
   if(a==='rcreview'){ rcReviewModal(t.dataset.id); return; }   // b612
   if(a==='addnewplace'){ addNewPlaceModal(t.dataset.then); return; }
   if(a==='transfer' || a==='externaltransfer'){ transferStockModal(); return; }
