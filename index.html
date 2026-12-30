@@ -2641,6 +2641,17 @@ body.mo-dragging, body.mo-dragging *{cursor:grabbing !important}
 .fx-d{color:var(--muted);font-size:12.5px;text-align:left}
 .fx-w{font-weight:600;color:var(--plum);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fx-w .fx-sub{font-weight:400;color:var(--muted)}   /* b441: which share, after the expense's own words */
+/* b722: Paid from: the tick, the tag and the bar for the ticked ones. */
+.fx-w.fx-tk{display:flex;align-items:center;overflow:visible}
+.fx-tx{display:flex;align-items:center;flex:1 1 auto;min-width:0} .fx-wt{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.fx-ck{display:flex;align-items:center;justify-content:center;flex:none;width:34px;height:34px;margin:-9px 0 -9px -8px;cursor:pointer}
+.fx-ck input{width:18px;height:18px;margin:0;accent-color:var(--blue)}
+.src-tag{display:inline-block;flex:none;margin-left:6px;white-space:nowrap;padding:0 7px;border-radius:999px;background:#E4ECF7;color:var(--blue);font-size:11px;font-weight:700;line-height:1.6}
+.src-bar{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom, 0px));z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;max-width:560px;margin:10px auto 0;padding:12px 14px;background:var(--paper);border:1px solid var(--line);border-radius:14px;box-shadow:0 6px 24px rgba(20,40,80,.22)}
+.src-bar[hidden]{display:none}
+.src-flt .sortbar{flex-wrap:wrap;row-gap:6px} .src-flt .flt-btn{white-space:nowrap}
+@media (max-width:560px){ .fx-tx{display:block} .fx-wt{overflow-wrap:anywhere} .src-tag{margin-left:0} .src-flt{position:relative} .src-flt .log-filter-wrap{position:static} .src-flt .log-filter{left:0;right:auto} }
+.src-bar .src-n{flex:1 1 100%;font-size:14px;overflow-wrap:anywhere}
 .fx-a{text-align:right;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
 /* Dollars Received lines (b303): where | the exchange | Edit, Delete | arrow. */
 .dr-row{display:grid;grid-template-columns:auto minmax(0,max-content) minmax(0,1fr) auto 14px;grid-template-areas:"d w x b c";gap:10px;align-items:center;cursor:pointer;font-size:13.5px}
@@ -21759,6 +21770,59 @@ function financeMe(me){
   return g.some(x=>x.role==='F') ? 'F' : g.some(x=>x.role==='FA') ? 'FA' : '';
 }
 /* Where the person is standing, as a place the server knows. */
+/* ---- Payment Account of an expense (b722; her name for it, 30 Dec 2026, 9:46 PM IST) ----
+   Gita, 30 Dec 2026: "For the most part, there is one source from which the expenses come, and this would be "Rasika" ...
+   I need an elegant way for us to code these exceptions" (SSF, Sacred Seva Foundation). Every expense is from Rasika unless it
+   says otherwise, and only the others are marked. Totals stay as they are, with "SSF paid ... of this" beneath (she chose
+   "Count them, with SSF's part shown"). Practice first. */
+const PAID_FROM_ON = PRACTICE_NEW;
+const SRC_RAS = 'Rasika';
+const srcNames = () => { const a = (EXP.opt && EXP.opt.srcs) || [SRC_RAS].concat((STATE && STATE.expSrcs) || ['SSF']); return a.length ? a : [SRC_RAS, 'SSF']; };
+const srcWords = x => x && x.from ? ' · ' + x.from : '';
+const srcTag = x => PAID_FROM_ON && x.paidFrom ? ` <span class="src-tag no-edit">${esc(x.paidFrom)}</span>` : '';
+/* What each other account paid of what is counted as spent, in the money it was paid in: [["SSF", "₹49,346"]]. */
+function srcPaid(list){
+  if(!PAID_FROM_ON) return [];
+  const by = {};
+  list.forEach(x=>{ if(!x.paidFrom || x.status==='declined' || x.partnerId || (x.kind==='reimburse' && x.status==='pending')) return;
+    const m = by[x.paidFrom] = by[x.paidFrom] || {}; m[x.cur] = Math.round(((m[x.cur]||0) + Number(x.amt||0))*100)/100; });
+  return Object.keys(by).sort().map(k=>[k, finMix(by[k])]).filter(x=>x[1]);
+}
+/* Finance adds an account as they go, as with kinds of expense. Answers its name, or ''. */
+async function srcAddAsk(name){
+  if(!name) name = await askText('Add an account', 'Name of the account', '', 'Add');
+  if(!name) return '';
+  name = await askDup(name, srcNames(), 'account'); if(!name) return '';
+  if(srcNames().includes(name)) return name;
+  const list = (await post({action:'expSrcAdd', name})).result || [];
+  if(EXP.opt) EXP.opt.srcs = list;
+  if(STATE) STATE.expSrcs = list.filter(x=>x!==SRC_RAS);
+  toast('“' + name + '” added');
+  return list.find(x=>x.toLowerCase()===name.toLowerCase()) || name;
+}
+/* The ticks in Finance › Expenses, and the bar that marks them all at once. */
+const SRC_TICKED = new Set();
+function srcBarHTML(){
+  const xs = finExpShown().filter(x=>SRC_TICKED.has(x.id));
+  if(!xs.length) return '';
+  const by = {}; xs.forEach(x=>{ by[x.cur] = Math.round(((by[x.cur]||0) + Number(x.amt0!=null ? x.amt0 : x.amt))*100)/100; });
+  const all = v => xs.every(x=>(x.paidFrom||SRC_RAS)===v);
+  return `<b class="src-n">${xs.length} ticked · ${esc(finMix(by))} · Payment Account</b>${srcNames().map(v=>`<button type="button" class="btn ${all(v) ? 'btn-primary' : 'btn-ghost'} btn-sm no-edit" data-act="srcset" data-v="${esc(v)}">${esc(v)}</button>`).join('')}<button type="button" class="btn btn-ghost btn-sm" data-act="srcadd">＋ Add an account</button>`;
+}
+function srcBarSync(){ const b = $('#srcBar'); if(!b) return; const h = srcBarHTML(); b.innerHTML = h; b.hidden = !h; }
+async function srcMark(v){
+  const ids = finExpShown().filter(x=>SRC_TICKED.has(x.id)).map(x=>x.id), bar = $('#srcBar');
+  if(!ids.length) return;
+  if(bar) bar.querySelectorAll('button').forEach(b=>{ b.disabled = true; });
+  try{
+    if(v===null){ v = await srcAddAsk(); if(!v){ srcBarSync(); return; } }
+    const r = (await post({action:'expFromSet', ids, from:v})).result, on = new Set(ids);
+    (EXP.all||[]).forEach(x=>{ if(on.has(x.id)) x.paidFrom = r.from; });
+    SRC_TICKED.clear(); finCacheDrop();
+    toast(ids.length + (ids.length===1 ? ' expense' : ' expenses') + ' paid from ' + v);
+    finExpensesRender();
+  }catch(e){ toast(e.message, true); srcBarSync(); }
+}
 function expHere(){
   // In Finance, the place Finance is looking at (b302).
   if(document.body.classList.contains('fin-mode') && FINP.scope) return FINP.scope;
@@ -22024,7 +22088,7 @@ async function expensesModal(editId, presetPartner, preset){
   if(editId && !edit && EXP.opt.fin){ try{ edit = ((await post({action:'expList', scope:'all'})).result||[]).find(x=>x.id===editId) || null; }catch(e){} }
   EXP.form = edit ? {id:edit.id, editing:true, kind:edit.kind, location:edit.location, date:edit.date, desc:edit.desc, cur:edit.cur, amt:edit.amt,
       category:edit.category||'Other', payType:edit.payType||'', partnerId:edit.partnerId||'',
-      method:edit.method, reimbCur:edit.reimbCur, otherCur:!!(edit.reimbCur && edit.reimbCur!==edit.cur), payTo:Object.assign({}, edit.payTo), notes:edit.notes, receipts:edit.receipts.slice(),
+      method:edit.method, reimbCur:edit.reimbCur, otherCur:!!(edit.reimbCur && edit.reimbCur!==edit.cur), payTo:Object.assign({}, edit.payTo), notes:edit.notes, receipts:edit.receipts.slice(), paidFrom:edit.paidFrom||'',
       forEmail:edit.forEmail||(edit.forName==='General' ? '*general' : ''), forName:edit.forName||'', catOther:edit.catOther||'', usdAmt:edit.usdAmt||''}
     : {id:expId('X'), kind:presetPartner || FIN_ON ? 'record' : 'reimburse', location:EXP.opt.location, date:new Date().toISOString().slice(0,10), desc:'',
       cur:EXP.opt.defaultCur, amt:'', category:'Other', payType:'', partnerId:presetPartner||'',
@@ -22037,6 +22101,7 @@ async function expensesModal(editId, presetPartner, preset){
   const bl = edit ? edit.bookLink : preset && preset.bookLink;
   EXP.form.bc = bl ? {on:true, k:bl.k, src:bl.src||bl.sh||'', sale:bl.sale||'', ship:bl.ship?1:0, shares:Object.assign({}, bl.shares||{}), weights:{}} : {on:false, k:'print', src:'', shares:{}, weights:{}};
   EXP.form.bcHad = !!(edit && edit.bookLink);
+  if(preset && preset.paidFrom!==undefined) EXP.form.paidFrom = preset.paidFrom;   // b722
   if(preset && !edit){ if(preset.desc) EXP.form.desc = preset.desc; if(preset.notes) EXP.form.notes = preset.notes; if(preset.category && (EXP.opt.categories||[]).includes(preset.category)) EXP.form.category = preset.category;
     if(preset.mine){
       // b328: the person's own cost, to be paid back (shipping on a delivery or a transfer).
@@ -22296,6 +22361,7 @@ function expDraw(){
           <div class="field"><label>Paid with (optional)</label>
             <select id="xPay">${opt('','—',!f.payType)}${(o.payTypes||[]).map(t=>opt(t,t,t===f.payType)).join('')}</select></div>`}
         </div>
+        ${PAID_FROM_ON && !P ? `<div class="field"><label>Payment Account</label>${comboHTML('xSrcC', f.paidFrom || SRC_RAS, 'Search accounts')}</div>` : ''}
         ${bcFormHTML(f)}
         ${(o.partners||[]).length && !P ? `<div class="field"><label>Belongs to</label>
           <select id="xOwner">${opt('','Our own sales',!f.partnerId)}${o.partners.map(g=>opt(g.id, g.name+' (consignment)', g.id===f.partnerId)).join('')}</select>
@@ -22454,6 +22520,9 @@ function expBind(){
       try{ o.payTypes = (await post({action:'expPayAdd', name})).result; f.payType = o.payTypes.find(c=>c.toLowerCase()===name.toLowerCase()) || name; toast('“' + f.payType + '” added'); }
       catch(e){ toast(e.message, true); }
       expDraw(); } : null);
+  if(PAID_FROM_ON && $('#xSrcC')){ const L = srcNames().concat(f.paidFrom && !srcNames().includes(f.paidFrom) ? [f.paidFrom] : []);
+    comboBind('xSrcC', L.map(v=>({v, l:v})), f.paidFrom || SRC_RAS, v=>{ expRead(); f.paidFrom = v===SRC_RAS ? '' : v; expDraw(); },
+      o.mayPay ? async name=>{ expRead(); try{ const v = await srcAddAsk(name); if(v) f.paidFrom = v===SRC_RAS ? '' : v; }catch(e){ toast(e.message, true); } expDraw(); } : null); }
   const m = $('#xMethod');
   if(m) m.addEventListener('change', ()=>{
     expRead();
@@ -22778,7 +22847,7 @@ async function expPost(f, more){
     amt:Number(f.amt), category:f.category, catOther:f.category==='Other' ? (f.catOther||'') : '',
     payType:f.payType==='Other' ? (String(f.payOther||'').trim() || 'Other') : f.payType, partnerId:f.partnerId, method:f.method, reimbCur:f.reimbCur, payTo:f.kind==='reimburse'?f.payTo:{}, notes:f.notes,
     receipts:f.receipts.map(x=>x.id), forEmail:f.forEmail, by: P ? P.name.trim() : whoAmI(),
-    contactPhone: P ? P.phone : '', contactEmail: P ? P.email : '', payAmt: f.payAmt || null, payExact: expExactOf(f) || '', usdAmt: Number(f.usdAmt) > 0 ? Number(f.usdAmt) : '', more: !!more, ...bcPayload(f)});
+    contactPhone: P ? P.phone : '', contactEmail: P ? P.email : '', payAmt: f.payAmt || null, payExact: expExactOf(f) || '', usdAmt: Number(f.usdAmt) > 0 ? Number(f.usdAmt) : '', more: !!more, ...(PAID_FROM_ON && !P ? {paidFrom:f.paidFrom || ''} : {}), ...bcPayload(f)});
   if(f.kind==='reimburse' && !f.forEmail) expKeepPayTo(f.method, f.payTo);
   return r;
 }
@@ -23303,7 +23372,7 @@ document.addEventListener('paste', e=>{
    Book printing costs: practice only so far (b320), where Net counts what each
    book sold cost instead of the printing and shipping bills put on books. */
 const FIN = { D:null, tab:'overview', f:{s:'', r:'', e:'', from:'', to:''}, open:{}, rep:null, cmp:{kind:'seasons', series:''},
-  ex:{sort:'date', dir:-1, types:new Set(), sts:new Set(), open:'', q:''}, rb:{tab:'pending'}, rbNo:new Set(), rbOpen:new Set(), exOpen:new Set(), viz:{form:'pie'} };
+  ex:{sort:'date', dir:-1, types:new Set(), sts:new Set(), srcs:new Set(), open:'', q:''}, rb:{tab:'pending'}, rbNo:new Set(), rbOpen:new Set(), exOpen:new Set(), viz:{form:'pie'} };
 const FIN_M = [
   {k:'bbu', l:'Big Books Sold'}, {k:'avu', l:'Adventures Sold'}, {k:'bb', l:'Big Books (count)', n:true}, {k:'av', l:'Adventures (count)', n:true},
   {k:'books', l:'Books sold (count)', n:true}, {k:'gifts', l:'Gifts (count)', n:true}, {k:'sales', l:'Sales (count)', n:true},
@@ -25091,6 +25160,7 @@ function finExpTotals(list){
     if(x.kind==='reimburse' && x.status==='pending'){ const y = rbFix(x); T.due += y.usd || 0; T.dueN++; (T.dueList = T.dueList || []).push(y); if(!x.usdExact) T.estDue = 1; }
   });
   T.current = T.all - T.due;
+  T.from = srcPaid([].concat(list));   // b722
   if(list.length===undefined || !finYrOn()) return T;
   T.old = (finExpList.old || []).map(rbFix);   // b716
   return T;
@@ -25285,13 +25355,14 @@ function finMix(o){
 }
 function finExpFigs(T){
   const ex = {l:'Expenses', v:finUsd(T.current, T.est), sub:'', ex:T.due > 0.004 ? 'Expected ' + finUsd(T.all, T.est) : '',
-    old: T.old && T.old.length ? (k=>k[0]==='y' ? 'From ' + (Number(k.slice(2)) - 1) + (Number(k.slice(2)) > 2027 ? ' and before' : '') : 'From before')(finYrKey()) + ', still to pay back: ' + (finPayText(T.old) || finUsd(T.old.reduce((t, x)=>t + (x.usd||0), 0))) : ''};
+    old: T.old && T.old.length ? (k=>k[0]==='y' ? 'From ' + (Number(k.slice(2)) - 1) + (Number(k.slice(2)) > 2027 ? ' and before' : '') : 'From before')(finYrKey()) + ', still to pay back: ' + (finPayText(T.old) || finUsd(T.old.reduce((t, x)=>t + (x.usd||0), 0))) : '',
+    from: (T.from||[]).map(([k, v])=>k + ' paid ' + v + ' of this')};
   return [ex, {l:'Reimbursements Due', v:esc(finPayText(T.dueList || []) || finUsd(0)), sub: T.dueN ? T.dueN + ' to be reimbursed' : ''}];
 }
 function finExpBarHTML(T, only){
   const figs = finExpFigs(T).filter((m,i)=>only===undefined || i===only);
   return `<div class="fin-tiles ${only===undefined ? 'fin-tiles2' : 'fin-tiles1'}">${figs.map((m,i)=>`<div class="fin-tile${i===0?' fin-exp':''}"><div class="fin-tl">${esc(m.l)}</div>
-    <div class="fin-tv">${m.v}</div>${m.sub ? `<div class="fin-ts">${finSubH(m.sub)}</div>` : ''}${finExHTML(m, 'fin-ts')}${m.old ? `<div class="fin-ts fin-old">${esc(m.old)}</div>` : ''}</div>`).join('')}</div>`;
+    <div class="fin-tv">${m.v}</div>${m.sub ? `<div class="fin-ts">${finSubH(m.sub)}</div>` : ''}${finExHTML(m, 'fin-ts')}${(m.from||[]).map(v=>`<div class="fin-ts src-of no-edit">${esc(v)}</div>`).join('')}${m.old ? `<div class="fin-ts fin-old">${esc(m.old)}</div>` : ''}</div>`).join('')}</div>`;
 }
 /* b447 (Gita, 17 Dec 13:27 IST: "In the per-book calculations, there should be the ability to see the price
    per book in the region where someone is … Global Level, and then down through the regions … choose the
@@ -25401,7 +25472,7 @@ function finSendLinkModal(){
   if(n) n.focus();
 }
 function finWaExpBar(T, L){
-  finExpFigs(T).forEach(m=>{ L.push(m.l + ' - ' + m.v); if(m.sub) L.push('   ' + m.sub); if(m.ex) L.push('   ' + m.ex.replace(/^(Expected \w+) /, '$1 - ')); if(m.old) L.push('   ' + m.old); });
+  finExpFigs(T).forEach(m=>{ L.push(m.l + ' - ' + m.v); if(m.sub) L.push('   ' + m.sub); if(m.ex) L.push('   ' + m.ex.replace(/^(Expected \w+) /, '$1 - ')); (m.from||[]).forEach(v=>L.push('   ' + v)); if(m.old) L.push('   ' + m.old); });
 }
 /* Dollars always last and never in brackets (Gita, 2026-10-20): "(500 ден) $9.08",
    so a glance down the list reads dollars, and the bracket shows which are worked out. */
@@ -25470,9 +25541,9 @@ function finExpView(list){
 }
 function finExpShown(){
   const E = FIN.ex, q = fold(E.q.trim());
-  const list = finExpView(finExpList()).filter(x=>(!E.types.size || E.types.has(x.type)) && (!E.sts.size || E.sts.has(x.status)) &&
-    (!q || [x.desc, x.desc0, x.who, x.type, x.placeLabel, x.notes, x.doneNote, x.payType, EXP_STATUS[x.status]].some(v=>String(v||'').toLowerCase().normalize('NFD').replace(FOLD_RE,'').includes(q))));
-  const key = {date: x=>x.date + (x.ts||''), name: x=>x.who.toLowerCase(), amount: x=>x.usd===null ? -1 : x.usd, type: x=>x.type.toLowerCase()}[E.sort];
+  const list = finExpView(finExpList()).filter(x=>(!E.types.size || E.types.has(x.type)) && (!E.sts.size || E.sts.has(x.status)) && (!E.srcs.size || E.srcs.has(x.paidFrom || SRC_RAS)) &&
+    (!q || [x.desc, x.desc0, x.who, x.type, x.placeLabel, x.notes, x.doneNote, x.payType, PAID_FROM_ON ? x.paidFrom : '', EXP_STATUS[x.status]].some(v=>String(v||'').toLowerCase().normalize('NFD').replace(FOLD_RE,'').includes(q))));
+  const key = {date: x=>x.date + (x.ts||''), name: x=>x.who.toLowerCase(), amount: x=>x.usd===null ? -1 : x.usd, type: x=>x.type.toLowerCase(), acct: x=>(x.paidFrom || SRC_RAS).toLowerCase()}[E.sort];
   return list.sort((a,b)=>{ const va = key(a), vb = key(b);
     return (typeof va==='number' ? va - vb : String(va).localeCompare(String(vb))) * E.dir || String(b.date).localeCompare(String(a.date)); });
 }
@@ -25499,6 +25570,10 @@ function finExpSecHTML(){
   const sts = Object.keys(EXP_STATUS).filter(k=>all.some(x=>x.status===k));
   [...E.types].forEach(t=>{ if(!types.includes(t)) E.types.delete(t); });
   const may = EXP.opt && EXP.opt.mayPay;
+  const tick = PAID_FROM_ON && may && FINP.sec==='expenses';   // b722
+  const srcs = !PAID_FROM_ON ? [] : [...new Set([SRC_RAS].concat(all.map(x=>x.paidFrom || SRC_RAS), srcNames()))];
+  [...E.srcs].forEach(v=>{ if(!srcs.includes(v)) E.srcs.delete(v); });
+  [...SRC_TICKED].forEach(id=>{ if(!list.some(x=>x.id===id)) SRC_TICKED.delete(id); });   // never one that is not on the screen
   const facet = (k, label, set, opts) => `<span class="log-filter-wrap"><button type="button" class="flt-btn${set.size?' on':''}" data-act="finexflt" data-f="${k}">${esc(label)}${set.size ? ' (' + set.size + ')' : ''} ▾</button>
       <div class="log-filter" data-xpanel="${k}" ${E.open===k?'':'hidden'}>${opts.length ? opts.map(([v, l, n])=>`<label class="lf-row"><input type="checkbox" data-xf="${k}" value="${esc(v)}" ${set.has(v)?'checked':''}> <span class="no-edit">${esc(l)}</span> <span class="fin-n">${n}</span></label>`).join('') : '<div class="lf-empty">Nothing yet.</div>'}
         <div class="lf-foot"><button type="button" class="btn btn-ghost btn-sm" data-act="finexclr" data-f="${k}" ${set.size?'':'disabled'}>Clear</button>${SORT_NODONE_ON ? '' : `
@@ -25509,7 +25584,7 @@ function finExpSecHTML(){
   const row = x => { const open = FIN.exOpen.has(x.id), rc = x.receipts || [];
     return `<div class="log-item fx-item${x.bookLink && x.bookLink.k==='print' && !x.bookLink.ship ? ' fx-print' : ''}${x.bookLink && (x.bookLink.k==='ship' || x.bookLink.k==='tx' || (x.bookLink.k==='print' && x.bookLink.ship)) ? ' fx-shipbc' : ''}${x.status==='declined'?' fin-dim':''}${x.kind==='reimburse' && x.status==='pending' ? ' pending' : ''}${open?' open':''}" data-xid="${esc(x.id)}">
       <div class="fx-row" data-act="exopen" data-id="${esc(x.id)}"><span class="fx-d"><span class="fx-dl">${esc(x.date)}</span><span class="fx-ds">${esc(finShortDate(x.date))}</span></span>
-        <span class="fx-w no-edit">${finExpWhat(x)}</span>
+        <span class="fx-w no-edit${PAID_FROM_ON ? ' fx-tk' : ''}">${tick ? `<label class="fx-ck" data-act="srctick"><input type="checkbox" data-srck="${esc(x.id)}"${SRC_TICKED.has(x.id) ? ' checked' : ''} aria-label="Tick ${esc(x.desc)}"></label>` : ''}${PAID_FROM_ON ? `<span class="fx-tx"><span class="fx-wt">${finExpWhat(x)}</span>${srcTag(x)}</span>` : finExpWhat(x)}</span>
         <span class="fx-o">${esc(finExpOrig(x))}${finExpNow(x) ? `<span class="fx-now exp-red">${esc(finExpNow(x))}</span>` : ''}</span><span class="fx-a exp-red">${esc(finExpUsd(x))}</span><span class="li-chev">▶</span></div>
       <div class="li-det fx-det">
         ${x.forEmail==='*general' || x.who==='General' ? '' /* b291: a General cost is nobody's */ : `<div><span class="k">Who</span> <span class="v no-edit">${esc(x.who)}</span></div>`}
@@ -25526,6 +25601,7 @@ function finExpSecHTML(){
         <div><span class="k">Status</span> ${expStatusHTML(x)}</div>
         ${x.kind==='reimburse' ? `<div><span class="k">Pay back</span> <span class="v">${esc(x.method || '')}${x.reimbCur ? ' in ' + esc(x.reimbCur) : ''}${expPayAmtLine(x) ? ' · ' + esc(expPayAmtLine(x)) : ''}</span></div>` : ''}
         ${x.payType ? `<div><span class="k">Paid with</span> <span class="v">${esc(x.payType)}</span></div>` : ''}
+        ${PAID_FROM_ON ? `<div><span class="k">Payment Account</span> <span class="v no-edit">${esc(x.paidFrom || SRC_RAS)}</span></div>` : ''}
         ${x.notes ? `<div><span class="k">Notes</span> <span class="v no-edit">${esc(x.notes)}</span></div>` : ''}
         ${x.bh && x.bh.length ? bcHistHTML(x) : ''}
         ${x.doneAt && x.status!=='pending' ? `<div><span class="k">${esc(EXP_STATUS[x.status]||x.status)}</span> <span class="v">${esc(x.status==='paid' && x.paidOn ? x.paidOn : String(x.doneAt).slice(0,10))}${x.doneBy ? ' by ' + esc(x.doneBy) : ''}${x.doneNote ? ' · ' + esc(x.doneNote) : ''}</span></div>` : ''}
@@ -25540,7 +25616,7 @@ function finExpSecHTML(){
   return `${FINP.sec==='perbook' && PB_PRICE_ON ? finPbBarHTML() : finExpBarHTML(TT, 0)}
     <div class="fin-filters">
       <label class="fin-search">Search<input type="search" id="finExQ" value="${esc(E.q)}" placeholder="Names, what for, places…"></label>
-      <label>Sort by<select id="finExSort">${[['date','Date'],['name','Name'],['amount','Amount'],['type','Type']].map(([k,l])=>
+      <label>Sort by<select id="finExSort">${[['date','Date'],['name','Name'],['amount','Amount'],['type','Type']].concat(PAID_FROM_ON ? [['acct','Payment Account']] : []).map(([k,l])=>
         `<option value="${k}" ${E.sort===k?'selected':''}>${l}</option>`).join('')}</select></label>
       <label>Order<select id="finExDir"><option value="-1" ${E.dir<0?'selected':''}>${E.sort==='date'?'Newest first':E.sort==='amount'?'Largest first':'Z to A'}</option>
         <option value="1" ${E.dir>0?'selected':''}>${E.sort==='date'?'Oldest first':E.sort==='amount'?'Smallest first':'A to Z'}</option></select></label>
@@ -25548,12 +25624,13 @@ function finExpSecHTML(){
       <label>From<input type="date" data-ff="from" value="${esc(FIN.f.from)}"></label>
       <label>To<input type="date" data-ff="to" value="${esc(FIN.f.to)}"></label>
     </div>
-    <div class="fin-flt"><span class="sortbar">Filter
+    <div class="fin-flt${PAID_FROM_ON ? ' src-flt' : ''}"><span class="sortbar">Filter
       ${facet('type', 'Type', E.types, types.map(t=>[t, t, all.filter(x=>x.type===t).length]))}
-      ${facet('status', 'Status', E.sts, sts.map(k=>[k, EXP_STATUS[k], all.filter(x=>x.status===k).length]))}</span></div>
+      ${facet('status', 'Status', E.sts, sts.map(k=>[k, EXP_STATUS[k], all.filter(x=>x.status===k).length]))}
+      ${PAID_FROM_ON ? facet('src', 'Payment Account', E.srcs, srcs.map(v=>[v, v, all.filter(x=>(x.paidFrom || SRC_RAS)===v).length])) : ''}</span></div>
     <div class="fin-ex">
       <div class="fx-row fx-head">${head('date','Date','fx-d')}<span class="fx-w">What for</span><span class="fx-o">Original</span>${head('amount','Dollars','fx-a')}<span class="li-chev"></span></div>
-      ${(FIN_MONTHS_ON && E.sort==='date' ? finMonthRuns(list, row) : list.map(row).join('')) || `<div class="cash-empty">${all.length ? 'Nothing matches.' : 'No expenses here yet.'}</div>`}</div>`;
+      ${(FIN_MONTHS_ON && E.sort==='date' ? finMonthRuns(list, row) : list.map(row).join('')) || `<div class="cash-empty">${all.length ? 'Nothing matches.' : 'No expenses here yet.'}</div>`}</div>${tick ? (h=>`<div class="src-bar" id="srcBar"${h ? '' : ' hidden'}>${h}</div>`)(srcBarHTML()) : ''}`;
 }
 /* Dollars Received (b303, practice, Gita): every exchange written down,
    anywhere in the system, a line each like the sales log: where, and what
@@ -25650,7 +25727,7 @@ function finBindExpSec(){
   $('#finExSort').addEventListener('change', e=>{ E.sort = e.target.value; E.dir = E.sort==='date' || E.sort==='amount' ? -1 : 1; finExpensesRender(); });
   $('#finExDir').addEventListener('change', e=>{ E.dir = Number(e.target.value); finExpensesRender(); });
   root.querySelectorAll('[data-xf]').forEach(c=>c.addEventListener('change', ()=>{
-    const set = c.dataset.xf==='type' ? E.types : E.sts; if(c.checked) set.add(c.value); else set.delete(c.value); finExpensesRender(); }));
+    const set = c.dataset.xf==='type' ? E.types : c.dataset.xf==='src' ? E.srcs : E.sts; if(c.checked) set.add(c.value); else set.delete(c.value); finExpensesRender(); }));
   root.querySelectorAll('[data-ff]').forEach(el=>el.addEventListener('change', ()=>{ FIN.f[el.dataset.ff] = el.value; if(YEARS_ON) finRender(); else finExpensesRender(); }));   // b716: the heading names the dates
   finYrBind(root);
 }
@@ -25664,7 +25741,7 @@ function finWaExpenses(L, noBar){
   if(!noBar) finWaExpBar(finExpTotals(finExpList()), L);   // b448: every share where it is now
   const list = finExpShown();
   if(list.length) L.push('');
-  list.forEach(x=>L.push(x.date + ' ' + x.who + ': ' + x.desc + ' (' + x.type + ') - ' + finExpAmt(x) + (x.status==='recorded' ? '' : ' · ' + (EXP_STATUS[x.status]||x.status))));
+  list.forEach(x=>L.push(x.date + ' ' + x.who + ': ' + x.desc + ' (' + x.type + ') - ' + finExpAmt(x) + (x.status==='recorded' ? '' : ' · ' + (EXP_STATUS[x.status]||x.status)) + (PAID_FROM_ON && x.paidFrom ? ' · paid from ' + x.paidFrom : '')));
 }
 // Dollars Received, as the Overview shows it (b305, practice).
 function finWaDr(L){ finDrShown().forEach(c=>L.push(c.date + ' ' + (c.label || finDrPlace(c.place)) + ': ' + finDrSwap(c))); }
@@ -26419,8 +26496,8 @@ function finCsvDownload(part){
     return finCsvSave('Finance Overview', [head].concat(O.rows.map(r=>line(r.label, r.a)), [line('Total', O.total)]));
   }
   const expRow = x => [x.date, x.desc, x.who, x.type, x.placeLabel, finMoney(Number(x.amt)), x.cur, finMoney(x.usd), x.kind==='reimburse' ? 'To be paid back' : 'Record',
-    EXP_STATUS[x.status] || x.status, x.method || '', x.kind!=='reimburse' ? '' : !expOtherCur(x) ? finMoney(Number(x.amt)) + ' ' + x.cur : x.payAmt && x.payAmt.amt!=null ? finMoney(x.payAmt.amt) + ' ' + x.payAmt.cur : 'in ' + x.reimbCur + ', rate to check', x.notes || ''];
-  const expHead = ['Date', 'What for', 'Who', 'Type', 'Where', 'Amount', 'Currency', 'In dollars', 'Kind', 'Status', 'Pay back by', 'To pay back', 'Notes'];
+    EXP_STATUS[x.status] || x.status, x.method || '', x.kind!=='reimburse' ? '' : !expOtherCur(x) ? finMoney(Number(x.amt)) + ' ' + x.cur : x.payAmt && x.payAmt.amt!=null ? finMoney(x.payAmt.amt) + ' ' + x.payAmt.cur : 'in ' + x.reimbCur + ', rate to check', x.notes || ''].concat(PAID_FROM_ON ? [x.paidFrom || SRC_RAS] : []);
+  const expHead = ['Date', 'What for', 'Who', 'Type', 'Where', 'Amount', 'Currency', 'In dollars', 'Kind', 'Status', 'Pay back by', 'To pay back', 'Notes'].concat(PAID_FROM_ON ? ['Payment Account'] : []);
   if(part==='expenses') return finCsvSave('Expenses', [expHead].concat(finExpShown().map(expRow)));
   if(part==='reimb'){
     const tab = ['pending','paid','declined'].includes(FIN.rb.tab) ? FIN.rb.tab : 'pending';
@@ -30681,6 +30758,7 @@ function shipAskHTML(p, curs, opts){
       <div class="row2"><div class="field"><label>Shipping cost</label><input type="number" min="0" step="0.01" inputmode="decimal" id="${p}ShipAmt" placeholder="0.00"></div>
         <div class="field"><label>Currency</label><select id="${p}ShipCur">${BN16_ON ? curPickOpts(curPick(curs[0], curs)) : curs.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select></div></div>
       ${opts.unknown ? `<label class="exp-rb"><input type="checkbox" id="${p}ShipUnk"> I don't know the cost yet: put it on my To Do as a Pending Expense</label>` : ''}
+      ${PAID_FROM_ON && p==='xf' ? `<div class="field" id="xfShipSrcF"><label>Payment Account</label>${srcNames().length > 3 ? comboHTML('xfShipSrcC', SRC_RAS, 'Search accounts') : ''}<select id="xfShipSrc"${srcNames().length > 3 ? ' hidden' : ''}>${srcNames().map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('')}</select></div>` : ''}
       <div class="field" id="${p}ShipRbF"><label>Do you require reimbursement for these shipping costs?</label>${yn('ShipRb')}
         ${BN15_ON && (p==='sp' || p==='xf') ? `<div class="hint nt-hint" id="${p}RbHint" hidden>Click “Save and Continue” to enter reimbursement information.</div>` : ''}</div>
     </div></div>`;
@@ -30700,17 +30778,25 @@ function shipAskBind(p){
     if(e.target && e.target.id===p + 'ShipUnk' && e.target.checked){ const a = $('#' + p + 'ShipAmt'); if(a) a.value = '';
       const rb = box.querySelector(`input[name="${p}ShipRb"][value=""]`); if(rb) rb.checked = true; }
     sync(); });
+  if($('#' + p + 'ShipSrcC')) comboBind(p + 'ShipSrcC', srcNames().map(v=>({v, l:v})), $('#' + p + 'ShipSrc').value, v=>shipSrcSet(p, v));
   sync();
+}
+/* Paid from, in Transfer's shipping question (b722); undefined where it is not asked. */
+const shipSrc = p => { const el = $('#' + p + 'ShipSrc'); return !el ? undefined : el.value===SRC_RAS ? '' : el.value; };
+function shipSrcSet(p, v){
+  const el = $('#' + p + 'ShipSrc'); if(!el || v===undefined) return; v = v || SRC_RAS;
+  if(![...el.options].some(o=>o.value===v)) el.add(new Option(v, v));
+  el.value = v; const c = $('#' + p + 'ShipSrcC .pp-in'); if(c) c.value = v;
 }
 function shipAskRead(p){
   const box = $('#' + p + 'Ship'); if(!box) return {on:false};
   const on = !!(box.querySelector(`input[name="${p}ShipQ"]:checked`)||{}).value;
   if(!on) return {on:false};
   const unk = $('#' + p + 'ShipUnk');
-  if(unk && unk.checked) return {on:true, unknown:true, cur:$('#' + p + 'ShipCur').value};
+  if(unk && unk.checked) return {on:true, unknown:true, cur:$('#' + p + 'ShipCur').value, from:shipSrc(p)};
   const amt = Math.round((Number($('#' + p + 'ShipAmt').value)||0)*100)/100;
   if(!(amt > 0)) return {on:true, err:'Enter what the shipping cost' + ($('#' + p + 'ShipUnk') ? ', or tick that you don\'t know it yet.' : '.')};
-  return {on:true, amt, cur:$('#' + p + 'ShipCur').value, reimb:!!(box.querySelector(`input[name="${p}ShipRb"]:checked`)||{}).value};
+  return {on:true, amt, cur:$('#' + p + 'ShipCur').value, from:shipSrc(p), reimb:!!(box.querySelector(`input[name="${p}ShipRb"]:checked`)||{}).value};
 }
 /* Where a sale's expense belongs, as Expenses names places: its event, or its region for a warehouse sale. */
 function saleExpPlace(x){
@@ -33670,7 +33756,7 @@ function flowExp(){
   const o = FLOW.o, of = o.base + 2, pg = {n:o.base + 1, of, title:o.title};
   const after = fs=>{ o.f = (fs||[])[0] || null; flowReview(); };
   if(o.f && EXP.opt){
-    Object.assign(o.f, {amt:o.exp.amt, cur:o.exp.cur, desc:o.exp.desc});
+    Object.assign(o.f, {amt:o.exp.amt, cur:o.exp.cur, desc:o.exp.desc}, o.exp.paidFrom!==undefined ? {paidFrom:o.exp.paidFrom} : {});
     EXP.form = o.f; EXP.flow = pg; EXP.after = after; EXP.batch = []; expDraw(); return;
   }
   expensesModal(null, null, Object.assign({kind:'reimburse', mine:true, flow:pg, after}, o.exp));
@@ -39190,19 +39276,20 @@ async function batchCostApply(old, want, opt){
     if(!old && opt.pend) pendExpSet(pendExps().filter(p=>p.id!==opt.pend.id));
     const flip = old && want.on && !want.unknown && !!want.reimb !== (old.kind==='reimburse');
     if(flip){   // the same expense, now paid back or no longer (it asks how, on its own form)
-      if(want.reimb){ await expensesModal(old.id, null, {flip:true, kind:'reimburse', amt:want.amt, cur:want.cur, location:opt.location || old.location}); return; }
-      await expResave(old, Object.assign({kind:'record', amt:want.amt, cur:want.cur}, opt.link ? {bookLink:opt.link} : {})); toast('The ' + what + ' was changed'); return;
+      if(want.reimb){ await expensesModal(old.id, null, {flip:true, kind:'reimburse', amt:want.amt, cur:want.cur, location:opt.location || old.location, paidFrom:want.from}); return; }
+      await expResave(old, Object.assign({kind:'record', amt:want.amt, cur:want.cur}, want.from!==undefined ? {paidFrom:want.from} : {}, opt.link ? {bookLink:opt.link} : {})); toast('The ' + what + ' was changed'); return;
     }
     if(old && (!want.on || want.unknown)){
       await post({action:'expDelete', id:old.id});
       if(!want.on){ toast('The ' + what + ' was taken off'); return; }
     }
     if(old && want.on && !want.unknown){
-      const set = {amt:want.amt, cur:want.cur};
+      const set = {amt:want.amt, cur:want.cur}, srcNew = want.from!==undefined && want.from!==(old.paidFrom||'');
+      if(srcNew) set.paidFrom = want.from;   // b722
       if(opt.link) set.bookLink = opt.link;
       if(opt.location && opt.location!==old.location) set.location = opt.location;
       if(opt.desc && (!opt.descIf || opt.descIf.test(String(old.desc||'')))) set.desc = opt.desc;
-      const same = set.amt===old.amt && set.cur===old.cur && !opt.link && !set.location && (!set.desc || set.desc===old.desc);
+      const same = set.amt===old.amt && set.cur===old.cur && !srcNew && !opt.link && !set.location && (!set.desc || set.desc===old.desc);
       if(!same){ await expResave(old, set); toast('The ' + what + ' was changed'); }
     }else if(opt.make) opt.make(want);
     // A cost given now: the To Do's "cost not known yet" for this batch goes.
@@ -39215,7 +39302,7 @@ async function batchCostApply(old, want, opt){
 function shipAskPeek(p){
   const box = $('#' + p + 'Ship'); if(!box) return null;
   const q = n => (box.querySelector(`input[name="${p}${n}"]:checked`)||{}).value || '';
-  return {on:!!q('ShipQ'), amt:($('#'+p+'ShipAmt')||{}).value || '', cur:($('#'+p+'ShipCur')||{}).value || '', unk:!!($('#'+p+'ShipUnk')||{}).checked, rb:!!q('ShipRb')};
+  return {on:!!q('ShipQ'), amt:($('#'+p+'ShipAmt')||{}).value || '', cur:($('#'+p+'ShipCur')||{}).value || '', unk:!!($('#'+p+'ShipUnk')||{}).checked, rb:!!q('ShipRb'), from:shipSrc(p)};
 }
 function shipAskSet(p, v){
   const box = $('#' + p + 'Ship'); if(!box || !v) return;
@@ -39225,12 +39312,13 @@ function shipAskSet(p, v){
   const c = $('#'+p+'ShipCur');
   if(c && v.cur){ if(![...c.options].some(o=>o.value===v.cur)) c.insertAdjacentHTML('beforeend', `<option value="${esc(v.cur)}">${esc(v.cur)}</option>`); c.value = v.cur; }
   const u = $('#'+p+'ShipUnk'); if(u) u.checked = !!v.unk;
+  shipSrcSet(p, v.from);
   a && a.dispatchEvent(new Event('change', {bubbles:true}));
 }
 /* A recorded cost as the shipping question shows it. Its reimbursement stays as recorded (Finance › Expenses). */
 /* Has the shipping question the same answer as the cost already recorded? */
-const shipAskSame = (old, want, pend) => !old && pend ? !!want.on && !!want.unknown : old ? !!want.on && !want.unknown && Number(want.amt)===Number(old.amt) && want.cur===old.cur && !!want.reimb===(old.kind==='reimburse') : !want.on;
-const shipAskOf = (x, pend) => x ? {on:true, amt:x.amt, cur:x.cur, rb:x.kind==='reimburse'} : pend ? {on:true, unk:true, cur:pend.cur} : {on:false};
+const shipAskSame = (old, want, pend) => !old && pend ? !!want.on && !!want.unknown : old ? !!want.on && !want.unknown && Number(want.amt)===Number(old.amt) && want.cur===old.cur && !!want.reimb===(old.kind==='reimburse') && (want.from===undefined || want.from===(old.paidFrom||'')) : !want.on;
+const shipAskOf = (x, pend) => x ? {on:true, amt:x.amt, cur:x.cur, rb:x.kind==='reimburse', from:x.paidFrom||''} : pend ? {on:true, unk:true, cur:pend.cur, from:pend.paidFrom||''} : {on:false};
 function shipEditModal(id){
   const x = (STATE.shipments||[]).find(v=>v.shipId===id);
   if(!x) return;
@@ -40706,8 +40794,8 @@ function allCurList(first){
    keep the place's own currencies only. Only must be a list of allowed codes (the expense form's own). */
 function curPick(local, extra, only){
   const U = c => String(c||'').toUpperCase().trim();
-  const used = new Set(); (STATE.regions||[]).forEach(r=>(r.currencies||[]).forEach(c=>used.add(U(c))));
-  (STATE.currencies||[]).forEach(c=>used.add(U(c))); (extra||[]).forEach(c=>used.add(U(c)));
+  const used = new Set(); ((STATE||{}).regions||[]).forEach(r=>(r.currencies||[]).forEach(c=>used.add(U(c))));
+  ((STATE||{}).currencies||[])   /* b722: Finance alone has no STATE */.forEach(c=>used.add(U(c))); (extra||[]).forEach(c=>used.add(U(c)));
   let pool = [...used].filter(Boolean);
   if(only) pool = only.map(U).filter(Boolean);
   const lead = U(local) || pool[0] || 'USD';
@@ -40728,6 +40816,7 @@ function xfShipCost(ship, f, t, n, shipId, movePrefix){
   const place = xfCostAt(f, t);
   const what = BN19_ON ? shipRecap(n, t) : 'Shipping: ' + n + ' book' + (n===1?'':'s') + ' from ' + placeLabel(f) + ' to ' + placeLabel(t);
   const exp = {location:place, category:'Shipping', desc:what, cur:ship.cur};
+  if(ship.from) exp.paidFrom = ship.from;   // b722
   // The two places involved, so the Pending Expense shows only there (b340).
   const at = [f, t].filter(Boolean).map(p=>({loc:p.loc, seasonId:p.seasonId}));
   if(shipId) exp.bookLink = {k:'ship', sh:shipId};
@@ -40829,6 +40918,7 @@ function pendExpModal(id){
     if(sh.err){ $('#modalErr').textContent = sh.err; return; }
     const exp = {location:x.location, category:x.category||'Shipping', desc:x.desc, cur:sh.cur, amt:sh.amt};
     if(x.bookLink) exp.bookLink = x.bookLink;
+    if(x.paidFrom) exp.paidFrom = x.paidFrom;
     if(x.notes) exp.notes = x.notes;               // the notes go with the expense (b341)
     const drop = () => pendExpSet(pendExps().filter(y=>y.id!==id));
     if(sh.reimb){ expensesModal(null, null, Object.assign({kind:'reimburse', mine:true, after:drop}, exp)); return; }
@@ -41975,7 +42065,7 @@ function transferStockModal(opts){
       const n = ins.reduce((a,i)=>a+val(i), 0), tv = travel==='travel' && asksTravel(k);
       const base = XF2_ON && tv && !xpSkip ? 2 : 1, of = base + 1;
       const byBook = {}; ins.forEach(i=>{ byBook[i.dataset.book] = (byBook[i.dataset.book]||0) + val(i); });
-      flowReimbPage({amt:ship.amt, cur:ship.cur, location:xfCostAt(f, t), category:'Shipping',
+      flowReimbPage({amt:ship.amt, cur:ship.cur, paidFrom:ship.from, location:xfCostAt(f, t), category:'Shipping',
           desc:BN19_ON ? shipRecap(n, t) : 'Shipping: ' + n + ' book' + (n===1?'':'s') + ' from ' + placeLabel(f) + ' to ' + placeLabel(t),
           bookLink: tv ? {k:'ship', sh:xfRb.ship} : {k:'tx', src:'m:' + xfRb.move}},
         {n:of, of, title:flowTitle()}, fx=>{ xfRb.done = true; xfRb.f = fx; $('#xfGo').click(); },
@@ -41991,7 +42081,7 @@ function transferStockModal(opts){
     if(RCM && !xfCf){
       const byBook = {}; ins.forEach(i=>{ byBook[i.dataset.book] = (byBook[i.dataset.book]||0) + val(i); });
       const sum = {books:Object.keys(byBook).map(id=>[(bookById(id)||{}).name || id, byBook[id]]), stay:RCS, route:RCS ? 'Counted at ' + placeLabel(f) : placeLabel(f) + ' → ' + placeLabel(t),
-        send: travel==='travel' && asksTravel(k) ? flowSendLines(flowEl('#xfWrap')) : [], ship: ship.on ? (ship.unknown ? 'Not known yet' : cashFmt(ship.amt, ship.cur)) : 'None'};
+        send: travel==='travel' && asksTravel(k) ? flowSendLines(flowEl('#xfWrap')) : [], ship: ship.on ? (ship.unknown ? 'Not known yet' : cashFmt(ship.amt, ship.cur)) + srcWords(ship) : 'None'};
       const xf = rcDraftFits(RC) ? rcDraftXf() : null;   // b627
       const m = $('#modal'), kids = document.createDocumentFragment(), cls = m.className;
       while(m.firstChild) kids.appendChild(m.firstChild);
@@ -42007,7 +42097,7 @@ function transferStockModal(opts){
       flowConfirmPage(flowTitle(), ()=>{ xfCf = true; $('#xfGo').click(); }, {base:xpSkip ? 1 : step, back:xpSkip ? ()=>$('#xfBack').click() : null, goLabel: RC ? 'Submit for Review' : '',
         sum:()=>({books:Object.keys(byBook).map(id=>[(bookById(id)||{}).name || id, byBook[id]]),
           boxes: BOX_ON && pack==='boxes' ? boxNumbered(boxRows).map(x=>boxLineText(x, boxNameOf)) : [],
-          send: RCS ? [] : flowSendLines(flowEl('#xfWrap')), stay:RCS, ship: ship.on ? (ship.unknown ? 'Not known yet' : cashFmt(ship.amt, ship.cur)) : 'None',
+          send: RCS ? [] : flowSendLines(flowEl('#xfWrap')), stay:RCS, ship: ship.on ? (ship.unknown ? 'Not known yet' : cashFmt(ship.amt, ship.cur)) + srcWords(ship) : 'None',
           route:RCS ? 'Counted at ' + placeLabel(f) : placeLabel(f) + ' → ' + placeLabel(t)}),
         edit:{books:()=>{ if(step===2) $('#xfBack').click(); }, send:xpEdit,
           ship:()=>{ if(step===2) $('#xfBack').click(); const x = $('#xfShip'); if(x) x.scrollIntoView({block:'center'}); }}});
@@ -42022,7 +42112,7 @@ function transferStockModal(opts){
       if(RC_ALL_ON){ const fl = !!reconFlagRow(RC); RD = Object.assign({loc:RC, bk:{}, pay:{}, fill:{}, flag:fl}, RD && RD.loc===RC ? RD : {}); if(RCS) RD.ccNote = note; }   // b641: a flag already there stays
       const sentXf = RC_SENT_ON && rcHoldFits(RC) && rcMyParts(RC) ? {xf:rcDraftXf()} : {};   // b702: for its Edit
       if(rcHoldFits(RC)) rcHoldStart(RC, counts, RCS ? sentXf : {...sentXf, to:t.loc, route:placeLabel(f) + ' → ' + placeLabel(t),
-        send: travel==='travel' && asksTravel(k) ? flowSendLines(flowEl('#xfWrap')) : [], ship: ship.on ? (ship.unknown ? 'Not known yet' : cashFmt(ship.amt, ship.cur)) : ''});   // b612
+        send: travel==='travel' && asksTravel(k) ? flowSendLines(flowEl('#xfWrap')) : [], ship: ship.on ? (ship.unknown ? 'Not known yet' : cashFmt(ship.amt, ship.cur)) + srcWords(ship) : ''});   // b612
       try{ reconSaveAll(RC, counts, true); }catch(e){} RD = null; RCX = null;
       if(RCS){ rcDoneModal(RC, ['Books counted at ' + placeLabel(f)], null, []); return; } }
     const season = f.seasonId, fromHere = f.seasonId===STATE.activeSeason, toHere = toCtxHere();
@@ -44321,8 +44411,11 @@ document.addEventListener('click',async e=>{
   if(a==='exppaid'){ finMark(t.dataset.id, 'paid'); return; }
   if(a==='expsetpay'){ expSetPayModal(t.dataset.id); return; }
   if(a==='finsendlink'){ finSendLinkModal(); return; }
+  if(a==='srctick'){ const c = t.querySelector('input'); if(c.checked) SRC_TICKED.add(c.dataset.srck); else SRC_TICKED.delete(c.dataset.srck); srcBarSync(); return; }   // b722
+  if(a==='srcset'){ srcMark(t.dataset.v); return; }
+  if(a==='srcadd'){ srcMark(null); return; }
   if(a==='finexflt'){ FIN.ex.open = FIN.ex.open===t.dataset.f ? '' : t.dataset.f; finExpensesRender(); return; }
-  if(a==='finexclr'){ (t.dataset.f==='type' ? FIN.ex.types : FIN.ex.sts).clear(); finExpensesRender(); return; }
+  if(a==='finexclr'){ (t.dataset.f==='type' ? FIN.ex.types : t.dataset.f==='src' ? FIN.ex.srcs : FIN.ex.sts).clear(); finExpensesRender(); return; }
   if(a==='dropen'){ if(t.closest('button')) return; const id = t.dataset.id; FIN.drOpen = FIN.drOpen || new Set(); if(FIN.drOpen.has(id)) FIN.drOpen.delete(id); else FIN.drOpen.add(id);
     const it = t.closest('.log-item'); if(it) it.classList.toggle('open', FIN.drOpen.has(id)); return; }
   if(a==='finovwhide'){ FIN.ovwHide = !FIN.ovwHide; const w = $('#fpBody .fin-ovw'); if(w) w.hidden = FIN.ovwHide;

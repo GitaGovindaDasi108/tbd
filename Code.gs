@@ -7080,6 +7080,7 @@ function readState() {
       return { perUsd: R, plnPerUsd: R.PLN || RATE_PLN_PER_USD, eurPerUsd: R.EUR || RATE_EUR_PER_USD,
                live: !!r.live, asOf: r.asOf || '', frozen: !!r.frozen }; })(),
     drOff: (function () { try { return !!(JSON.parse(propGet_('drOff') || '{}') || {})[activeSeasonId_()]; } catch (e) { return false; } })(),   // b470
+    expSrcs: (function () { try { return JSON.parse(propGet_('expSrcs') || 'null') || undefined; } catch (e) { return undefined; } })(),   // b722: accounts added beside Rasika and SSF
     seasonName: isHQ_() ? 'Global Level' : ((seasonById_(activeSeasonId_()) || {}).name || getSeasonName_()),
     seasons: seasonsOrdered_().map(function (x) {
       var o = { seasonId: x.seasonId, name: x.name, closedAt: x.closedAt };
