@@ -452,7 +452,10 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
      Everyone else's practice space should be like the trainee space." So everyone but the owner and App Developers. */
   /* b505 (Gita, 20 Dec): an App Developer who switched the practice space to 🎓 Training ("tr") is a trainee there. */
   let TRAIN = false;
-  const isTrainee = me => !!practice && !!me && (TRAIN || !auth.isDev(me));
+  /* b717 (Gita, practice Build Note #229: "when I'm viewing as someone I shoudl only see what they actually see in the training
+     space"): a View as is a trainee too, whoever is viewed (Developer Override, "vo", is the App Developer's own powers). */
+  let VA_TR = false;
+  const isTrainee = me => !!practice && !!me && (TRAIN || VA_TR || !auth.isDev(me));
   /* b470 (Gita 19 Dec): "Once an event has zero stock, all payments are reconciled, and all to-dos are gone, it can
      automatically close." Checked only for the events an action just touched, so nothing is read otherwise; a close
      is an ordinary Close (in the Activity Log, undoable), made by "The app". */
@@ -771,7 +774,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     }
     // Theirs to \u21b6 as well; the App Developer's own \u21b6 reaches only what they did as them (Code.gs undoMine_).
     armAs();
-    if (me && p.va && typeof p.va === 'object') me = viewAs(me, p.va);
+    VA_TR = false;
+    if (me && p.va && typeof p.va === 'object') { me = viewAs(me, p.va); VA_TR = !!practice; }
     LAST_TRAINEE = isTrainee(me);
     // The people Universal may view the app as (practice only), or an App Developer may act as (b658), with what was done so.
     if (action === 'viewAsList' || action === 'actAsList') {
