@@ -53,6 +53,10 @@ const SIZES = [{ tag: 'iPhone', w: 390, h: 844, touch: 1, ua: 'Mozilla/5.0 (iPho
     ck(T + 'View as: their Training space, nothing still in practice (no Show list)', !v.newOn && v.trainee && !v.show && v.space === 'Training', v);
     ck(T + 'View as: the View as bar and its own tools stay', v.vaBar && await g.evaluate(() => VA5_ON && VA_PPL_ON && VA_ARRANGE_ON), v);
     ck(T + 'View as: no Solo copy', !v.solo, v);
+    // b721 (Gita, 30 Dec 12:22 PM IST: "waht happened to group versus solo training?"): their Group | Solo switch shows; Solo only says what it is.
+    const sg = await g.evaluate(() => { const b = document.querySelector('[data-act="solo-solo"]'), gr = document.querySelector('[data-act="solo-group"]');
+      const r = b && b.getBoundingClientRect(); if(b) b.click(); return { has: !!b && !!gr && r.width > 0 && r.right <= innerWidth + 1, groupOn: !!gr && gr.classList.contains('on'), toast: (document.getElementById('toast')||{}).textContent || '', solo: localStorage.getItem('tbs_solo') }; });
+    ck(T + 'View as: their Group | Solo switch shows, Group on; Solo says it is their own copy and makes nothing ' + JSON.stringify(sg), sg.has && sg.groupOn && /their own copy/.test(sg.toast) && sg.solo !== '1');
     // b718 (live note #40): recording a training video while viewing as someone (its own window keeps this tab's View as).
     await g.evaluate(() => { sessionStorage.setItem('practice:tbs_recording', '1'); }); await g.reload(); await settle(g); v = await look(g);
     ck(T + 'View as, recording a video: still nothing from practice (no Show list)', !v.newOn && !v.show, v);

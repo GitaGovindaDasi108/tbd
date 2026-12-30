@@ -137,7 +137,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     if (action === 'peopleSetName') return 'Changed a display name to ' + who;
     if (action === 'peopleSetDetails') return 'Changed the app details of ' + who;
     if (action === 'peopleEdit') return 'Changed the details or roles of ' + String(p.name || (p.email ? auth.nameOf(p.email) : '') || who || 'someone').slice(0, 60);
-    if (action === 'peopleMakeReal') return p.all ? 'Let every Practice only role into the real app' : 'Let a Practice only role into the real app';
+    if (action === 'peopleMakeReal') return Array.isArray(p.emails) ? 'Let ' + p.emails.length + ' ' + (p.emails.length === 1 ? 'person' : 'people') + ' out of training, into the real app'
+      : p.all ? 'Let every Practice only role into the real app' : 'Let a Practice only role into the real app';
     if (action === 'peopleDecline' || action === 'adminsDecline') return 'Declined a sign-in request';
     if (action === 'permSet') return 'Changed Permissions';
     if (action === 'adminsRemove') return 'Took away Universal';
@@ -240,26 +241,52 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   /* ---- People in the app, and support (b455) ----
      Everyone who can use the app (an active role, or an owner): for the receiver of a
      batch and the person who fields a support request. Name, sign-in and a short label. */
-  function directory(withContact) {
+  /* b721 (Gita's live Build Notes #41-#43, 30 Dec 2026): the courier and receiver boxes also offer the people in Training only
+     (#42: "People in training mode should also be put in the list in live mode") and the people given app access with no role
+     yet (#43: "People given app access are not listed here. Were is Ramlilia?"), each marked x: 1, so delegating, notices and
+     "they will be notified" still go by the app's real people alone. rg: the regions each person has a role in (#41: the
+     region's devotees first). Asked for with more: 1; the answer without it is as before. */
+  const DIR_MORE_ON = true;
+  function regionsOf(P, g) {
+    const kind = (people.ROLES[g.role] || {}).kind, id = String(g.placeId || '');
+    if (kind === 'region') return [id];
+    if (kind === 'event') { const e = (P.events || {})[id]; return e && e.regionId ? [String(e.regionId)] : []; }
+    /* b721 (Gita, 30 Dec 2026, 9:31 PM IST: "Anyone with a role in a region counts as being there."): a season role is in every
+       region of that season. A role everywhere (Universal, Finance, ...) is in no one region. */
+    if (kind === 'season') return Object.keys(P.regions || {}).filter(r => String((P.regions[r] || {}).seasonId || '') === id);
+    return [];
+  }
+  function directory(withContact, more) {
+    more = DIR_MORE_ON && !!more;
     const P = places(), ROLES = people.ROLES, by = {};
-    const add = (email, name, label, lead) => {
+    const add = (email, name, label, lead, x, rgs) => {
       email = String(email || '').toLowerCase(); if (!email) return;
-      const r = by[email] || (by[email] = { email, name: name || email.split('@')[0], labels: [], leads: [] });
+      const r = by[email] || (by[email] = { email, name: name || email.split('@')[0], labels: [], leads: [], x: !!x, rg: [] });
+      if (!x) r.x = false;
       if (label && r.labels.indexOf(label) < 0 && r.labels.length < 3) r.labels.push(label);
       if (lead && r.leads.indexOf(lead) < 0) r.leads.push(lead);
+      (rgs || []).forEach(id => { if (id && r.rg.indexOf(id) < 0) r.rg.push(id); });
     };
     (auth.ownerList() || []).forEach(o => add(o, auth.nameOf(o), 'Universal'));
     auth.allGrants().forEach(g => {
       if (!people.activeState(P, g).active) return;
       const pl = people.placeLabel(P, g.role, g.placeId);
       add(g.email, g.name || g.googleName || '', (ROLES[g.role] || {}).name + (pl && (ROLES[g.role] || {}).kind !== 'all' ? ' · ' + pl : ''),
-        g.role === 'RL' ? g.placeId : '');
+        g.role === 'RL' ? g.placeId : '', false, more ? regionsOf(P, g) : null);
     });
+    if (more) {
+      auth.allGrantsAny().filter(g => g.practiceOnly).forEach(g => {
+        if (!people.activeState(P, g).active) return;
+        add(g.email, g.name || g.googleName || '', 'Training only', '', true, regionsOf(P, g));
+      });
+      (auth.noRoles() || []).forEach(g => add(g.email, g.name || g.googleName || '', 'No role yet', '', true, []));
+    }
     /* b460 (Gita 17 Dec): "Anytime we fill a name from the app -- the phone numbers and/or email
        addresses on file should automatically populate." Only for people signed in to the app.
        leads = the regions they are Regional Lead of (the installment contact starts there). */
     return Object.values(by).map(r => {
       const o = { email: r.email, name: r.name, label: r.labels.join(', '), leads: r.leads };
+      if (more) { if (r.x) o.x = 1; if (r.rg.length) o.rg = r.rg; }
       if (withContact) { let c = {}; try { c = auth.contactOf(r.email) || {}; } catch (e) {} o.phone = c.whatsapp || ''; o.mail = c.email || r.email; }
       return o;
     }).sort((a, b) => a.name.localeCompare(b.name));
@@ -889,7 +916,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     // b455: the people in the app (receivers, support), the kinds of support request and who fields them.
     if (action === 'peopleDir' || action === 'supportInfo') {
       try {
-        const dir = directory(!!me);
+        const dir = directory(!!me, action === 'peopleDir' && !!me && !!p.more);
         if (action === 'peopleDir') return reply({ ok: true, result: dir });
         const cats = supportCats().map(c => ({ id: c.id, name: c.name, who: c.who || 'choose',
           people: (c.people || []).map(e => dir.find(d => d.email === e)).filter(Boolean) }));
@@ -1556,12 +1583,24 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     /* b489: Practice only → real: one role (id), or every one this person may give (all). */
     if (action === 'peopleMakeReal') {
       const mayReal = g => auth.isPracticeOnly(g) && people.mayGive(P, mine, owner, g.role, g.placeId) && (g.role !== 'AD' || dev) && (g.role !== 'RS' || regSellOk(me)) && roleOn(g.role);
-      const list = p.all ? auth.allGrantsAny().filter(mayReal) : [auth.grantById(p.id)].filter(Boolean);
+      /* b721 (Gita's live Build Note #44, 30 Dec 2026: "I need to be able to select with checkboxes multiple people to take out of
+         training mode in the App Access prtocol"): emails = the people ticked; every Training only role of theirs that I may
+         give goes, in one ↶. */
+      const ticked = Array.isArray(p.emails) ? p.emails.slice(0, 200).map(e => String(e || '').toLowerCase()).filter(Boolean) : null;
+      if (ticked) {
+        const list2 = auth.allGrantsAny().filter(g => ticked.indexOf(String(g.email).toLowerCase()) >= 0 && mayReal(g));
+        if (!list2.length) throw new Error('None of the ticked people has a Training only role you can let in.');
+        list2.forEach(g => auth.makeReal(g.id));
+        kv.setProp('shareDirty', '1');
+      }
+      const list = ticked ? [] : p.all ? auth.allGrantsAny().filter(mayReal) : [auth.grantById(p.id)].filter(Boolean);
+      if (ticked) { /* done above */ } else {
       if (!p.all && !list.length) throw new Error('That role is no longer listed.');
       if (!p.all && !mayReal(list[0])) throw new Error(auth.isPracticeOnly(list[0]) ? 'You cannot give that role there.' : 'That role is already real.');
       if (!list.length) throw new Error('There are no Practice only roles you can let in.');
       list.forEach(g => auth.makeReal(g.id));
       kv.setProp('shareDirty', '1');
+      }
     }
     /* b490 (Gita, 20 Dec: "I need the ability as an app developer to edit people's display names in the App."):
        an App Developer changes the name anyone sees for a person (their Profile name). One row; undoable.
