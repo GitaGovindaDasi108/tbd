@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b721';
+var SERVER_BUILD = 'b723';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -16545,6 +16545,7 @@ var BUILT_BY_CLAUDE_ = {
   b717: ['bnmy9kqdrz9dns'],   // practice #229: View as shows only their Training space; nobody but App Developers sees what is still in practice
   b718: ['bnmy9pcxhlsl7j', 'bnmy9pdq522j7a', 'bnmy9ps10v6pe6'],   // practice #230 View as names on phones, practice #231 no file codes in note boxes, live #40 nothing from practice in Training or View as
   b721: ['bnmy9rm7bowpjg', 'bnmy9rmygc0wud', 'bnmy9rq02k9w0k', 'bnmy9rrqcqv1v0'],   // live #41 region's people first, #42 Training people listed, #43 no-role people listed (courier and receiver boxes), #44 ticks to take people out of training
+  b723: ['bnmyacn72cprz6'],   // practice: the year Show box on the same line as the place path and the search
   b715: ['bnmy7d9u4l3a5j', 'bnmy8xqcjgwpvw', 'bnmy8yxd5yjp0r',   // live #37 App access says People again; #38 tracking number opens the website and copies itself, and is on Sell to Ship's line; #39 no box over another (rule + check)
          'bnmy7633z9w7zu', 'bnmy7bpud52x12', 'bnmy7bxy5gul26', 'bnmy7if3qb1ri6'],   // practice #223 "Me" in the Cash Tracker; #224 search names in People; #225 delivery confirmation required, To Be Assigned; #226 ↶ ↷ for every role
   b713: ['bnmy92puhzdegg'],   // practice #228 (live + practice): Sales to ship only on its own region's Regional Inventory Lead's To Do

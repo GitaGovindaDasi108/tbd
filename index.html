@@ -1599,6 +1599,9 @@ html.bn4 .cost-amt-row > input{flex:1 1 auto;min-width:0}
 /* b716: the "Show" line over the figures, and its like in Finance. */
 .yr-bar{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:12.5px;color:var(--muted)}
 .yr-bar[hidden]{display:none}
+.toolbar .yr-bar{margin:0;flex:none}   /* b723: beside the search */
+.toolbar .yr-bar .ss-box,.toolbar .yr-bar > select{flex:none;width:150px}
+@media (max-width:560px){ .toolbar:has(> .yr-bar:not([hidden])) > .loc-tabs{flex:1 1 100%} .toolbar:has(> .yr-bar:not([hidden])) .gsearch{flex:1 1 0;min-width:0} .toolbar .yr-bar .ss-box,.toolbar .yr-bar > select{width:124px} }
 .yr-bar .yr-l{font-weight:600;flex:none}
 .yr-bar .ss-box,.yr-bar > select{flex:0 1 260px;width:260px;max-width:100%;min-width:0}
 .sub.tc-yr{color:var(--muted)}
@@ -3960,7 +3963,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b721</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b723</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -4003,6 +4006,10 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
         placeholder="🔍 Search places and actions" aria-label="Search places and actions">
       <div class="gs-list" id="gsList" hidden></div>
     </div>
+    <!-- b716: which year (or months) the figures on this page are for. b723 (Gita's practice Build Note, 30 Dec 2026: "I don't
+         like th eplacement on this. Can it be inline with the location navigation and the search field?"): on the same line
+         as the place path and the search, not a line of its own. -->
+    <div class="yr-bar no-edit" id="yrBar" hidden></div>
     <div class="actions" id="ctxActions"></div>
   </div>
   <!-- On a shared link (b326, Gita chose on a card): someone with their own login
@@ -4011,8 +4018,6 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="link-signin hint" id="linkSignIn" hidden>Have your own login?
     <a class="link-signin-a" href="./">Sign in with Google ›</a></div>
 
-  <!-- b716: which year (or months) the figures on this page are for. -->
-  <div class="yr-bar no-edit" id="yrBar" hidden></div>
   <div class="totals" id="totals"></div>
 
   <!-- SEASON TOTALS — the whole tour at a glance. Read left to right, top to
