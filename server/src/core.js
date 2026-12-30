@@ -251,6 +251,9 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     const kind = (people.ROLES[g.role] || {}).kind, id = String(g.placeId || '');
     if (kind === 'region') return [id];
     if (kind === 'event') { const e = (P.events || {})[id]; return e && e.regionId ? [String(e.regionId)] : []; }
+    /* b721 (Gita, 30 Dec 2026, 9:31 PM IST: "Anyone with a role in a region counts as being there."): a season role is in every
+       region of that season. A role everywhere (Universal, Finance, ...) is in no one region. */
+    if (kind === 'season') return Object.keys(P.regions || {}).filter(r => String((P.regions[r] || {}).seasonId || '') === id);
     return [];
   }
   function directory(withContact, more) {

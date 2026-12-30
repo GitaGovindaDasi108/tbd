@@ -26,6 +26,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   await O({ action: 'peopleAdd', email: 'trn.it@example.com', name: 'Ramlila Prabhu', role: 'EL', placeId: 'ev_r', practiceOnly: true });
   await O({ action: 'peopleAdd', email: 'trn.it@example.com', name: 'Ramlila Prabhu', role: 'IN', placeId: 'rg_it', practiceOnly: true });
   await O({ action: 'peopleAdd', email: 'trn2@example.com', name: 'Chaitanya Trainee', role: 'S', placeId: 'ev_m', practiceOnly: true });
+  await O({ action: 'peopleAdd', email: 'sl@example.com', name: 'Ekadasi Season Lead', role: 'SL', placeId: SA });
   await O({ action: 'peopleAddMany', people: [{ email: 'norole@example.com', name: 'Damodara No Role', phone: '+919876543210' }] });
 
   // Server: the plain list is as before; more: 1 adds Training only and no-role people, marked, with their regions.
@@ -34,6 +35,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   ck('peopleDir without more is as before: no Training only, no no-role people', !plain.some(p => /Ramlila|Chaitanya|Damodara/.test(p.name)) && plain.some(p => p.name === 'Aditi Italy Lead'));
   ck('more: Training only people are in, marked (#42) ' + JSON.stringify(by('Ramlila Prabhu')), by('Ramlila Prabhu').x === 1 && by('Chaitanya Trainee').x === 1);
   ck('more: people with no role yet are in, marked, with their number (#43)', by('Damodara No Role').x === 1 && /98765/.test(by('Damodara No Role').phone || ''));
+  ck('a Season Lead is in every region of the season (Gita: "Anyone with a role in a region counts as being there.") ' + JSON.stringify(by('Ekadasi Season Lead').rg), ['rg_it', 'rg_es'].every(r => (by('Ekadasi Season Lead').rg || []).includes(r)));
   ck('more: each person carries their regions (#41)', JSON.stringify(by('Ramlila Prabhu').rg) === '["rg_it"]' && JSON.stringify(by('Bhima Spain Seller').rg) === '["rg_es"]' && !by('Aditi Italy Lead').x);
 
   const browser = await chromium.launch();
@@ -62,7 +64,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
     const L = await page.evaluate(() => { const l = document.querySelector('#xpDev .pp-list');
       return l && !l.hidden ? [...l.children].map(e => (e.classList.contains('pl-grp') ? '# ' : '') + e.textContent.trim()) : null; });
     const ix = n => (L || []).indexOf(n);
-    ck(`${z.tag}: the courier list opens with Italy's people under "Italy" (#41) ${JSON.stringify(L)}`, L && L[0] === '# Italy' && ix('Aditi Italy Lead') > 0 && ix('Ramlila Prabhu') > 0 && ix('# Everyone else') > ix('Ramlila Prabhu') && ix('Bhima Spain Seller') > ix('# Everyone else'));
+    ck(`${z.tag}: the courier list opens with Italy's people under "Italy" (#41) ${JSON.stringify(L)}`, L && L[0] === '# Italy' && ix('Aditi Italy Lead') > 0 && ix('Ramlila Prabhu') > 0 && ix('# Everyone else') > ix('Ramlila Prabhu') && ix('Bhima Spain Seller') > ix('# Everyone else') && ix('Ekadasi Season Lead') > 0 && ix('Ekadasi Season Lead') < ix('# Everyone else'));
     ck(`${z.tag}: Training only (#42) and no-role people (#43) are offered`, ix('Chaitanya Trainee') > 0 && ix('Damodara No Role') > 0);
     if (SHOT && z.w === 390) await page.screenshot({ path: SHOT + '/dir721-list.png' });
     ck(`${z.tag}: the list fits the screen (${await spill(page)})`, !(await spill(page)).length);
