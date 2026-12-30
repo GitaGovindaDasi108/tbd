@@ -60,7 +60,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
         await page.evaluate(() => { const i = document.querySelector('#gsIn'); i.value = 'fair'; i.dispatchEvent(new Event('input', { bubbles: true })); }); await page.waitForTimeout(200); await shot('top');
         say('the top search fits', await page.evaluate(() => { const b = document.querySelector('#gsList'); return document.documentElement.scrollWidth <= innerWidth + 1 && b.scrollWidth <= b.clientWidth + 1; })); await page.evaluate(() => gsClose()); }
       // Sub-warehouses: who sees Delete and Remove.
-      await page.evaluate(() => { goTo('region', 'rg_vr'); holdersModal(); }); await page.waitForTimeout(300); const top = ['owner', 'sl', 'el', 's2'].includes(W) || !PRACTICE;
+      await page.evaluate(() => { goTo('region', 'rg_vr'); holdersModal(); }); await page.waitForTimeout(300); const top = ['owner', 'sl', 'el', 's2'].includes(W);   // live too since b724
       const btn = await page.evaluate(() => [!!document.querySelector('[data-act="holderdel"]'), !!document.querySelector('[data-act="holderedit"]')]); say(`Delete ${top ? 'shows' : 'is gone'}, Edit stays ${btn}`, btn[0] === top && btn[1]); await shot('storage');
       await page.evaluate(() => holderEditModal('hd_vrin1')); await page.waitForTimeout(200); say(`Remove ${top ? 'shows' : 'is gone'}`, (await page.locator('#heDel').count() > 0) === top && await fits()); await shot('edit');
       await page.fill('#heName', 'Keeper ' + W); await click('#heSave'); await page.waitForTimeout(700); say('Save still works', await page.evaluate(w => holderById('hd_vrin1').name === 'Keeper ' + w, W));

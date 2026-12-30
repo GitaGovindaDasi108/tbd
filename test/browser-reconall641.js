@@ -4,7 +4,7 @@
    warehouse, a place already counted, a closed event and someone who only sees the books get the newer Reconcile pages;
    live is unchanged. */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){ return require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'); } })();
-const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..'), SHOT = process.env.SHOT || '', PRACTICE = !process.env.LIVE;   // LIVE=1: the older screens are still there in live
+const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..'), SHOT = process.env.SHOT || '', PRACTICE = !process.env.LIVE;   // LIVE=1: the live app, the same since b724
 require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server', 'build.cjs')], { stdio: 'ignore' });
 const SIZES = [{ tag: 'iPhone SE', w: 320, h: 568, touch: 1 }, { tag: 'Android', w: 360, h: 740, touch: 1 }, { tag: 'iPhone', w: 390, h: 844, touch: 1 }, { tag: 'desktop', w: 1280, h: 900 }].filter(z => !process.env.ONLY || z.w === Number(process.env.ONLY));
 (async () => {
@@ -62,7 +62,6 @@ const SIZES = [{ tag: 'iPhone SE', w: 320, h: 568, touch: 1 }, { tag: 'Android',
     await O({ action: 'sell', saleId: 'w1', location: 'wh_d', bookId: B, legs: [{ type: 'Cash', cur: 'INR', amt: 700 }] });
     await O({ action: 'sell', saleId: 'w2', location: 'wh_d', bookId: B, legs: [{ type: 'GPay', cur: 'INR', amt: 12345678.5 }] });
     await open('owner');
-    if (!PRACTICE) { await go('region', 'rg_d'); await recon(); ck(T + 'live: a warehouse keeps its older screen', await old() && await page.locator('#modal .rc-in').first().isVisible()); await page.context().close(); continue; }
 
     // ---- a warehouse, nobody in charge ----
     await go('region', 'rg_d'); await recon();

@@ -20879,7 +20879,7 @@ function reconModal(loc, mode){
       ${reconSentHTML(loc)}
       ${books.length ? `<div class="rc-sub">To reconcile</div>${books.map(gapRow).join('')}`
         : reconCountRow(loc) ? '<div class="cl-ok">Every title matched.</div>' : (canCount && ccFormHTML(loc)) ? '' : '<div class="cash-empty">The books have not been counted yet.</div>'}`}
-      ${rcf ? '' : rcNoteBox(loc, 'b')}</div>
+      ${rcf && !seen ? '' : rcNoteBox(loc, 'b')}</div>
       ${seesMoney ? `<div class="rc-step" data-s="money" hidden><div class="cash-sub">${regionWide ? 'Warehouse money' : 'Money'}</div>
       <div class="hint">${!rcDoes(loc, 'digital') ? 'Count the cash in the box (leave out any change float).' : !rcDoes(loc, 'cash') ? 'Check each statement: GPay and every other method.' : 'Count the cash in the box (leave out any change float) and check each statement: GPay and every other method.'}</div>
       ${rcDoes(loc, 'cash') ? reconHandHTML(loc) : ''}

@@ -1,4 +1,4 @@
-/* Optional, needs Playwright + Chromium: node test/browser-farsend683.js   (SHOT=dir for pictures; LIVE=1: the live app has none of it)
+/* Optional, needs Playwright + Chromium: node test/browser-farsend683.js   (SHOT=dir for pictures; LIVE=1: the live app, the same since b724)
    b683: in Transfer Stock a Regional Lead picks any region or event of any season, by name only. */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){ return require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'); } })();
 const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..'), SHOT = process.env.SHOT || '', PRACTICE = !process.env.LIVE;
@@ -39,7 +39,6 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
     const pick = async (q, loc) => { await click('#xfTo .pp-in'); await page.fill('#xfTo .pp-in', q); await page.waitForTimeout(150); await click(`#xfTo .pp-row[data-loc="${loc}"]`); await page.waitForTimeout(300); };
     await open(); await click('#xfTo .pp-in'); await page.waitForTimeout(200);
     const list = await page.evaluate(() => [...document.querySelectorAll('#xfTo .pp-list > *')].map(x => x.textContent.trim()));
-    if (!PRACTICE) { ck(`${z.tag}: live lists only their own region ${JSON.stringify(list)}`, !/Delhi|Mayapur|Mumbai/.test(list.join())); await ctx.close(); return; }
     ck(`${z.tag}: own places first, then the other regions and seasons ${JSON.stringify(list)}`, /Holi/.test(list[1]) && /Mayapur/.test(list.join()) && /Book Tour/.test(list.join()) && /Delhi/.test(list.join()) && /Trade Fair/.test(list.join()) && !/Global/.test(list.join()));
     ck(`${z.tag}: the list fits`, await fits()); await shot('list');
     ck(`${z.tag}: Transfer From has only their own`, await page.evaluate(() => { document.querySelector('#xfFrom .pp-in').focus(); const ok = !/Delhi|Mayapur|Mumbai/.test(document.querySelector('#xfFrom .pp-list').textContent); document.querySelector('#xfFrom .pp-in').blur(); return ok; })); await page.waitForTimeout(400);
