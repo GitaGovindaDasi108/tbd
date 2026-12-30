@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b716';
+var SERVER_BUILD = 'b717';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -16500,6 +16500,7 @@ function buildNotesAll_() {
    notes it built. When that build reaches the practice server (on merge), those notes move to Built by themselves, once:
    one row each, and only a note still under To Build (one put back by hand stays put; a build is done only once). */
 var BUILT_BY_CLAUDE_ = {
+  b717: ['bnmy9kqdrz9dns'],   // practice #229: View as shows only their Training space; nobody but App Developers sees what is still in practice
   b715: ['bnmy7d9u4l3a5j', 'bnmy8xqcjgwpvw', 'bnmy8yxd5yjp0r',   // live #37 App access says People again; #38 tracking number opens the website and copies itself, and is on Sell to Ship's line; #39 no box over another (rule + check)
          'bnmy7633z9w7zu', 'bnmy7bpud52x12', 'bnmy7bxy5gul26', 'bnmy7if3qb1ri6'],   // practice #223 "Me" in the Cash Tracker; #224 search names in People; #225 delivery confirmation required, To Be Assigned; #226 ↶ ↷ for every role
   b713: ['bnmy92puhzdegg'],   // practice #228 (live + practice): Sales to ship only on its own region's Regional Inventory Lead's To Do

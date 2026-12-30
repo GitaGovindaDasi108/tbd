@@ -3954,7 +3954,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b716</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b717</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -4264,7 +4264,15 @@ try{ localStorage.removeItem('practice:tbs_dev_training'); }catch(e){}
 try{ if(PRACTICE){ const sp = DEV_TRAINING ? 'training' : 'practice'; if(localStorage.getItem('practice:tbs_space') !== sp){
   Object.keys(localStorage).filter(k=>/^practice:tbs_cache/.test(k)).forEach(k=>localStorage.removeItem(k)); localStorage.setItem('practice:tbs_space', sp); } } }catch(e){}
 const TRAIN_LINK_LIVE = true;   // b512: LIVE (Gita: App Development has 🧪 Practice and 🎓 Training, each its own item)
-const TRAINEE = PRACTICE && (DEV_TRAINING || (()=>{ try{ return !!(JSON.parse(localStorage.getItem('tbs_me') || 'null') || {}).trainee; }catch(e){ return false; } })());
+/* b717 (Gita, practice Build Note #229, 30 Dec 2026: "When I view as, I should see only what the user sees. No one but the app
+   developer should see anything that isn't pushed to live. So when I'm viewing as someone I shoudl only see what they actually
+   see in the training space."): (1) View as (not Developer Override, not Act as) is always their training space; (2) who you are
+   is read from the practice sign-in ("practice:tbs_me"). It was read from the live one, where nobody is a trainee, so everyone
+   who opened the practice space saw what is still in practice. TRAINEE_FIX_ON = false brings back the old reading. */
+const TRAINEE_FIX_ON = true;
+const VA_TRAINEE = TRAINEE_FIX_ON && PRACTICE && !OVR_FRAME && (()=>{ try{ const v = JSON.parse(sessionStorage.getItem('practice:tbs_viewas') || 'null');
+  return !!v && !v.act && sessionStorage.getItem('practice:tbs_va_ovr') !== '1'; }catch(e){ return false; } })();
+const TRAINEE = PRACTICE && (DEV_TRAINING || VA_TRAINEE || (()=>{ try{ return !!(JSON.parse(localStorage.getItem(TRAINEE_FIX_ON ? (OVR_FRAME ? 'practice:ovr:tbs_me' : 'practice:tbs_me') : 'tbs_me') || 'null') || {}).trainee; }catch(e){ return false; } })());
 const PRACTICE_NEW = PRACTICE && !TRAINEE;
 /* b521 (Gita, 21 Dec: Build Notes round 4): practice first. */
 const BN4_ON = true;   // b559: live (Gita, 23 Dec: Stock, Sales, Screens live)
@@ -4275,7 +4283,7 @@ if(BN5_ON && document.documentElement) document.documentElement.classList.add('b
 /* b527 Build Notes round 6 (Gita, 21 Dec): practice first, html.bn6. */
 /* b557: View as, Developer Override, Record Training Videos and Push my settings stay in practice (Gita, 23 Dec). The
    parts of rounds 5 and 6 that belong to them use VA5_ON. */
-const VA5_ON = PRACTICE_NEW;
+const VA5_ON = PRACTICE_NEW || VA_TRAINEE;   // b717: View as is still the App Developer's own tool while it shows their training space
 /* b559 (Gita, 23 Dec: "Hold on the to-do"): the To Do and 🔔 changes waited in practice until b584: the To Do "Show ▾"
    list, your own To Dos in the 🔔, and the "Label Boxes" To Do. */
 const TD_ON = true;   // b584: live (Gita, 25 Dec: "Push all this live")
@@ -4549,7 +4557,7 @@ if(PRACTICE){
    For now only App Developers who switched to Training get it; live (every trainee) is SOLO_ON = TRAINEE. */
 /* b512 (Gita: "Training requires the solo/group toggle. Practice does not."): everyone in 🎓 Training has Group | Solo;
    🧪 Practice never does. */
-const SOLO_ON = TRAINEE;
+const SOLO_ON = TRAINEE && !VA_TRAINEE;   // b717: View as reads the shared copy, as them; never a Solo copy on this phone
 const SOLO_MODE = SOLO_ON && (()=>{ try{ return localStorage.getItem('tbs_solo') === '1'; }catch(e){ return false; } })();
 // What always goes to the practice server, even in Solo: signing in and out, and fetching the copy itself.
 const SOLO_NET = /^(signIn|signOut|soloCopy|soloSetup|soloPush)$/;
@@ -6605,7 +6613,7 @@ async function loadMe(){
   try{ const was = JSON.stringify(Object.assign({}, ME, {_who:0})); ME = (await post({action:'me'}, {again:true})).result; ME_CACHE.set(ME); if(JSON.stringify(Object.assign({}, ME, {_who:0}))!==was) renderAll(); }catch(e){}
   if(!BOOT_SHOW.meDone){ BOOT_SHOW.meDone = true; try{ BOOT_SHOW.fn && BOOT_SHOW.fn(); }catch(e){} }
   // b484: a trainee's practice space shows only what is live; the switches are read once, as the page loads.
-  if(PRACTICE && ME && !!ME.trainee !== TRAINEE){
+  if(PRACTICE && ME && !DEV_TRAINING && !VA_TRAINEE && !!ME.trainee !== TRAINEE){   // b717: Training and View as are trainees whoever signed in
     const k = 'tbs_trainee_reload', want = ME.trainee ? '1' : '0';
     try{ if(sessionStorage.getItem(k) !== want){ sessionStorage.setItem(k, want); location.reload(); return; } }catch(e){}
   }
@@ -26548,7 +26556,7 @@ function vaPlaces(kind){
    this."): ↕ Arrange in View as puts the roles in your own order (↑ ↓), kept with your login like your other
    own settings (one row). Arranged, the list follows your order without the category headings; "Back to the
    original order" brings the categories back. */
-const VA_ARRANGE_ON = PRACTICE_NEW;
+const VA_ARRANGE_ON = PRACTICE_NEW || VA_TRAINEE;   // b717
 /* b497 (Gita, 20 Dec: "Arrange roles needs to show me the titles that separate them so that I can properly arrange.
    Needs to be drag+drop."): the section titles (App Development, Sales, Logistics, Finance) now stay, while
    arranging and in the View as list; each section is put in your own order by dragging (⠿) or ↑ ↓, the same way
@@ -26592,7 +26600,7 @@ function vaArrangeDraw(){
    permissions."): a heading for each location (everywhere first, then season › region › event), its people under it
    by role, highest first, then by name, as App Access lists them (pplByPlace). Someone with roles in two places is
    under both. Practice, like View as. */
-const VA_PPL_ON = PRACTICE_NEW;
+const VA_PPL_ON = PRACTICE_NEW || VA_TRAINEE;   // b717
 function vaPeopleByPlace(ppl){
   return pplByPlace(ppl.map(p=>Object.assign({}, p, {grants:(p.roles||[]).filter(r=>r && typeof r==='object')})), (p, g)=>
     `<button type="button" class="va-person" data-email="${esc(p.email)}" data-name="${esc(p.name)}">
