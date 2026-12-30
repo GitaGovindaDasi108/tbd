@@ -25566,6 +25566,29 @@ function finMonthRuns(list, row){
       h = `<div class="fx-month no-edit">${d ? esc(d.toLocaleDateString('en-US', {month:'long', year:'numeric'})) : 'No date'}</div>`; }
     return h + row(x); }).join('');
 }
+/* b723 (Gita's practice Build Note, 30 Dec 2026: "When I filter expenses, there should be information about the total expenses within
+   that filter that come up in the top bar. So now, two boxes up there, Total Expenses (showig what it shows now), and then
+   "Expenses For" and then have a title based on the filter. (Date Range, Payment Type, Type of Expense, etc.)"): with any filter
+   on, a second box beside Total Expenses: "Expenses For" what the filters say, and what the expenses listed add up to. */
+const EXP_FOR_ON = true;
+function finExpForTitle(){
+  const E = FIN.ex, F = FIN.f, out = [], d = v => { try{ return new Date(v + 'T12:00:00').toLocaleDateString(LOCALE, {day:'numeric', month:'short', year:'numeric'}); }catch(e){ return v; } };
+  if(F.from && F.to) out.push(d(F.from) + ' – ' + d(F.to)); else if(F.from) out.push('From ' + d(F.from)); else if(F.to) out.push('Until ' + d(F.to));
+  if(E.types.size) out.push([...E.types].join(', '));
+  if(E.sts.size) out.push([...E.sts].map(k=>EXP_STATUS[k] || k).join(', '));
+  if(E.srcs.size) out.push([...E.srcs].join(', '));
+  if(E.q.trim()) out.push('“' + E.q.trim() + '”');
+  return out.join(' · ');
+}
+function finExpForHTML(TT, list){
+  const bar = finExpBarHTML(TT, 0), t = EXP_FOR_ON && FINP.sec==='expenses' ? finExpForTitle() : '';
+  if(!t) return bar;
+  // The box counts as Total Expenses does (paid out, with what is still to be paid back as Expected), over what is listed.
+  const n = list.filter(x=>x.status!=='declined' && !x.partnerId).length, m = finExpFigs(Object.assign(finExpTotals(list), {old:null, from:null}))[0];
+  return bar.replace('fin-tiles fin-tiles1', 'fin-tiles fin-tiles2 fin-exfor-bar').replace(/<\/div>\s*$/, '')
+    + `<div class="fin-tile fin-exfor"><div class="fin-tl">Expenses For</div><div class="fin-tv">${m.v}</div>
+      <div class="fin-ts no-edit">${esc(t)}</div>${finExHTML(m, 'fin-ts')}<div class="fin-ts">${n} expense${n===1 ? '' : 's'}</div></div></div>`;
+}
 function finExpSecHTML(){
   const E = FIN.ex, all = finExpView(finExpList()), list = finExpShown();
   const types = [...new Set(all.map(x=>x.type))].sort((a,b)=>a.localeCompare(b));
@@ -25614,8 +25637,11 @@ function finExpSecHTML(){
   /* b291 (Gita): Add an Expense sits at the top of every Finance screen now, and
      Dollars received is reached by tapping a ~ figure (practice), not a button here. */
   /* b448: the total counts every share where it is now (the bills' remainders and the shares moved here). */
-  const TT = PERBOOK_ON ? finExpTotals(finExpList()) : finExpTotals(all);
-  return `${FINP.sec==='perbook' && PB_PRICE_ON ? finPbBarHTML() : finExpBarHTML(TT, 0)}
+  // b723: Total Expenses stays the whole total while From and To narrow the list; "Expenses For" shows the narrowed one.
+  const TT = EXP_FOR_ON && FINP.sec==='expenses' && (FIN.f.from || FIN.f.to) ? (()=>{ const k = FIN.f, o = finExpList.old; FIN.f = Object.assign({}, k, {from:'', to:''});
+      try{ return PERBOOK_ON ? finExpTotals(finExpList()) : finExpTotals(finExpView(finExpList())); } finally{ FIN.f = k; finExpList.old = o; } })()
+    : PERBOOK_ON ? finExpTotals(finExpList()) : finExpTotals(all);
+  return `${FINP.sec==='perbook' && PB_PRICE_ON ? finPbBarHTML() : finExpForHTML(TT, list)}
     <div class="fin-filters">
       <label class="fin-search">Search<input type="search" id="finExQ" value="${esc(E.q)}" placeholder="Names, what for, places…"></label>
       <label>Sort by<select id="finExSort">${[['date','Date'],['name','Name'],['amount','Amount'],['type','Type']].concat(PAID_FROM_ON ? [['acct','Payment Account']] : []).map(([k,l])=>
