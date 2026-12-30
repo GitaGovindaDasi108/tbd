@@ -72,7 +72,7 @@ if (require.main === module) (async () => {
   at('2026-12-31T18:00:00Z'); let L1 = srvL(), ls = (await ask(L1, { action: 'getState' })).state;   // 11:30 PM IST on 31 December
   ck('live: seasons carry their year, "Year-Round \'26" is "Year-Round"', ls.yearNow === 2026 && ls.seasons.find(x => x.seasonId === LV.S.K).yr === 2026 && ls.seasons.find(x => x.seasonId === LV.S.Y).name === 'Year-Round', ls.seasons.map(x => [x.name, x.yr]));
   ck('live: on 31 December no 2026 season is up for closing yet', yc(await ask(L1, { action: 'notices' })).length === 0);
-  at('2026-12-31T18:35:00Z'); L1 = srvL(); const y1 = yc(await ask(L1, { action: 'notices' }));   // 12:05 AM IST on 1 January
+  at('2026-12-31T19:30:00Z'); L1 = srvL(); const y1 = yc(await ask(L1, { action: 'notices' }));   // 1 AM IST on 1 January (the bell keeps its answer up to an hour)
   ck('live: from 1 January, in India, Kartika is', y1.length === 1 && y1[0].season === LV.S.K && (await ask(L1, { action: 'getState' })).state.yearNow === 2027, y1); at('');
   ck('live: the rename is one Activity Log line, undoable', (await ask(L1, { action: 'undoActivity', id: 'Ayearround716' })).ok && (await ask(L1, { action: 'getState' })).state.seasons.some(x => x.name === 'Year-Round \'26'));
   console.log = quiet; let bad = 0; t.forEach(([n, ok]) => { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + n); });
