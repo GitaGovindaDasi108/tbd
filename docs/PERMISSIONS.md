@@ -40,6 +40,7 @@ Lead who is also a Seller there) gives the higher role's page. Live.
 | Role | Short | Reach |
 |---|---|---|
 | Seller | S | one event |
+| Global Seller (b712) | GS | sells from the Global warehouse; moves books everywhere, as Logistics; no money but their own |
 | Regional Seller (b486) | RS | every open event of one region, as a Seller |
 | Event Lead | EL | one event |
 | Regional Lead | RL | one region and its events |
@@ -79,6 +80,15 @@ one drops off), with a Seller's permissions and nothing above the events. They
 hand their cash to the Event Lead of the event they are at. Universal, the
 Seasonal Lead and the Regional Lead give it; its Permissions column starts as
 the Seller's. Live (Gita, 19 Dec 2026 19:36 IST: "push this role live").
+
+**Global Seller (b712, Gita, 30 Dec 2026: "transfer books anywhere", sell from
+the Global warehouse, "I don't want him to see all the money stuff").** Two
+parts working together: Logistics' books everywhere, and a seller at the Global
+warehouse and its sub-warehouses. They are sent their own sales and their own
+cash there, never anyone else's sale, no totals, costs or Cash Tracker. How many
+books each place sold still shows. They hand their cash to the owner or someone
+with Universal. App Developers and Universal give it. Practice first
+(GLOBSELL_ON in core.js).
 
 **All Sales (b354, Gita, 6 Dec 2026).** Works the whole sales app as Universal
 does, Earthly HQ down to every event, but never sees the Finance portal (no

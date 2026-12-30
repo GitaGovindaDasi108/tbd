@@ -82,7 +82,25 @@ function appLost(){ try{ if(Date.now() - Number(sessionStorage.getItem('tbs_lost
 </script>
 <style>html.fin-boot body > *,html.app-boot body > *{visibility:hidden}
 #bootMsg{display:none}
-html.sea-wait main > *{visibility:hidden!important}
+/* b714: the blank page as it was left (skelSave), painted while the app is still being read; the real one takes its place. */
+#skel{position:fixed;inset:0;z-index:9000;overflow:hidden} html.app-boot body > #skel{visibility:visible} html:not(.app-boot) #skel, html.shape #skel, html.app-slow #skel{display:none}
+#skel > *{position:absolute;box-sizing:border-box;margin:0;white-space:pre}
+/* b711: the Sales Log scrolls in its own box; rows out of sight in it are laid out only when scrolled to. */
+#log.log-long > .log-item{content-visibility:auto;contain-intrinsic-size:auto 44px}
+html.sea-wait:not(.shape) main > *{visibility:hidden!important}
+/* b711 (Gita, 29 Dec 2026, on what shows while the latest figures come: the page at once, figures a moment later, "have the boxes hold
+   the form of what they will likely look like, but just blank until data"): the page as last visit left it is drawn, and of it only
+   the frame shows: the top bar, the boxes and their headings, the cards' outlines. No name, no figure and no colour that says something. */
+html.sea-wait.shape main > *, html.skel-cap.shape main > *{visibility:hidden} html.skel-cap *, html.skel-cap *::before{transition:none!important}
+html.shape.app-boot header.masthead, html.shape.app-boot #sideNav, html.shape.app-boot #snFab, html.shape main #gSearch, html.shape main .log-item{visibility:visible}
+html.shape main .log-item > *{visibility:hidden} html.shape main .log-item{background:var(--paper)!important;border-color:var(--line)!important;color:transparent!important;box-shadow:none!important}
+html.shape main .panel, html.shape main .portal.on, html.shape main .tcard, html.shape main .qcard, html.shape main .book{visibility:visible}
+html.shape main .panel > *, html.shape main .portal > *, html.shape main .tcard > *, html.shape main .qcard > *, html.shape main .book > *{visibility:hidden}
+html.shape main .panel > h2, html.shape main .portal > h2{visibility:visible}
+html.shape #whTitle, html.shape #bld, html.shape #bellBtn > :not(:first-child), html.shape #logCount, html.shape #poSheetCount, html.shape #poSheetTitle{visibility:hidden}
+html.shape main .tcard, html.shape main .qcard, html.shape main .book{color:transparent!important;background:var(--paper)!important;border-color:var(--line)!important;box-shadow:none!important}
+html.shape main .tcard::before, html.shape main .tcard::after, html.shape main .qcard::before, html.shape main .qcard::after, html.shape main .book::before, html.shape main .book::after{visibility:hidden}
+html.shape body{pointer-events:none} html.shape #bootMsg, html.shape .overlay{pointer-events:auto}
 html.sea-sign body > #bootMsg{pointer-events:none} #bootMsg button{pointer-events:auto}
 html.sea-sign body > #bootMsg, html.app-boot.app-slow body > #bootMsg{visibility:visible;display:flex;position:fixed;inset:0;z-index:10000;flex-direction:column;
   align-items:center;justify-content:center;gap:16px;padding:20px;text-align:center;font-size:15px;color:var(--muted)}
@@ -1578,6 +1596,21 @@ html.bn4 .cost-amt-row > input{flex:1 1 auto;min-width:0}
 /* b331: a section's small heading over its book cards. */
 .sec-h{grid-column:1/-1;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:10px 0 4px}   /* b412 (Gita): more space between the heading and the cards */
 .sec-h:first-child{margin-top:0}
+/* b716: the "Show" line over the figures, and its like in Finance. */
+.yr-bar{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:12.5px;color:var(--muted)}
+.yr-bar[hidden]{display:none}
+.yr-bar .yr-l{font-weight:600;flex:none}
+.yr-bar .ss-box,.yr-bar > select{flex:0 1 260px;width:260px;max-width:100%;min-width:0}
+.sub.tc-yr{color:var(--muted)}
+.log-tools .sortbar:has(> .lf-year:not([hidden])){flex-wrap:wrap}
+.log .sec-h.yr-h{margin:12px 2px 6px}
+.log .sec-h.yr-h:first-child{margin-top:2px}
+.pb-yr{display:flex;width:fit-content;align-items:center;gap:6px;font-weight:600;margin:0 0 6px}
+.pb-yr input{margin:0}
+/* These two open a list, and say so. */
+.yr-bar .ss-box,.fin-yr .ss-box{position:relative}
+.yr-bar .ss-box::after,.fin-yr .ss-box::after{content:"▾";position:absolute;right:12px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--muted)}
+.yr-bar .ss-box .pp-in,.fin-yr .ss-box .pp-in{padding-right:28px}
 .sec-row{display:grid;grid-template-columns:auto minmax(0,1fr) 34px 30px;gap:6px;align-items:center;margin:5px 0}
 .sec-row input[type=text]{min-width:0;width:100%;box-sizing:border-box}
 .sec-mv{display:flex;gap:2px}
@@ -1695,7 +1728,9 @@ span.sec-sw{border:0}
 #salesPortal.hq-wh > .portal-h,#salesPortal.hq-wh #salesFlow > :not(#regionCols),#salesPortal.hq-wh .log-col,
 #salesPortal.hq-wh .bk-btns,#salesPortal.hq-wh .don-card,#salesPortal.hq-wh #invMulti,#salesPortal.hq-wh .qr-btn,#salesPortal.hq-wh .tap-hint{display:none !important}
 #salesPortal.hq-wh #regionCols{grid-template-columns:1fr}
-.hq-inv .bk-btns,.hq-inv .don-card,.hq-inv #invMulti,.hq-inv .qr-btn,.hq-inv .tap-hint{display:none !important}
+html:not(.gsell) .hq-inv .bk-btns,html:not(.gsell) .hq-inv .don-card,html:not(.gsell) .hq-inv #invMulti,html:not(.gsell) .hq-inv .qr-btn,html:not(.gsell) .hq-inv .tap-hint{display:none !important}
+/* b712: Global Level for a Global Seller: the shelf sells, their own Sales Log follows it, and no money or sales boxes. */
+html.gsell #hqTitlePanel,html.gsell [data-fold="sumCollBy"],html.gsell [data-fold="sumSalesBy"],html.gsell [data-fold="sumPayments"]{display:none!important}
 /* b475 (Gita: "Remove the sales portal"): at Global Level no portal box around the Delhi Warehouse either. */
 #salesPortal.hq-wh.on{border:0;padding:0;background:none;border-radius:0}
 .portal.on{border:1.5px solid var(--gold);border-radius:calc(var(--radius) + 4px);padding:4px 12px 14px;
@@ -2683,6 +2718,10 @@ body.mo-dragging, body.mo-dragging *{cursor:grabbing !important}
 .fin-bar-v{white-space:nowrap;font-variant-numeric:tabular-nums}
 .fin-h3{font-size:15px;margin:14px 0 4px;color:var(--lvl);display:flex;align-items:center;gap:8px}
 .fp-h{display:flex;align-items:center;gap:8px}
+.fp-h:has(.fp-yr){flex-wrap:wrap}
+.fp-h .fp-yr{margin-left:-2px;overflow-wrap:anywhere}
+.fin-filters .fin-yr{min-width:0}
+.fin-filters .fin-yr .ss-box{min-width:150px}
 .fin-filters{align-items:flex-end}
 .fin-search{flex:1 1 280px;max-width:420px;position:relative}
 #fpNav > .navbar{flex:1 1 auto;min-width:0}
@@ -3830,6 +3869,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
 .ppl-ed .row2{grid-template-columns:minmax(0,1fr);flex-direction:column;gap:0}   /* whole role and place names */
 .ppl-loc{font-size:12.5px;font-weight:700;color:var(--plum);margin:12px 0 5px;overflow-wrap:anywhere}
 .cash-sub + .ppl-loc{margin-top:2px}
+.ppl-c[hidden],.ppl-loc[hidden]{display:none !important} .ppl-find{margin:2px 0 8px}   /* b715: App access search */
 .ppl-edb{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .ppl-bulk .field{margin-bottom:6px}   /* b677 */
 .ppl-form :is(.field,label)[hidden],.pa-ov .field[hidden]{display:none}
@@ -3914,7 +3954,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b710</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b716</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -3928,6 +3968,19 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
     <button class="btn-refresh" data-act="refresh">↻ Refresh</button>
   </div>
 </header>
+<script>
+/* b714 (Gita, 29 Dec 2026: "It needs to be instant."): working out where every box goes takes a slow phone more than a second. Where
+   they were when the app was last left is kept (skelSave), so the same blank page is painted first, from here. Only for the
+   same version, place and screen width, opened at the top; otherwise the blank page comes a moment later, as before. */
+(function(){ try{
+  var q = location.search, pre = /[?&]practice(=|&|$)/.test(q) ? 'practice:' : ''; if(/[?&](k|reimb|ovr|rec)=?/.test(q) || /^#finance/.test(location.hash)) return;
+  var S = JSON.parse(localStorage.getItem(pre + 'tbs_skel') || 'null'); if(!S || !localStorage.getItem(pre + 'tbs_session') || sessionStorage.getItem(pre + 'tbs_viewas')) return;
+  var pos = sessionStorage.getItem(pre + S.pk) || localStorage.getItem(pre + S.pk), at = JSON.parse(sessionStorage.getItem(pre + 'tbs_backto') || 'null');
+  if(S.b !== document.getElementById('bld').textContent || S.w !== innerWidth || S.pos !== pos || (at && at.y > 4) || innerHeight > S.h) return;
+  var d = document.createElement('div'); d.id = 'skel'; d.className = 'no-edit'; d.setAttribute('aria-hidden', 'true'); d.style.background = S.bg; d.innerHTML = S.html;
+  document.body.appendChild(d);
+}catch(e){} })();
+</script>
 
 <main>
   <!-- Finance, a place of its own (b239): shown instead of everything else in main. -->
@@ -3952,6 +4005,8 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="link-signin hint" id="linkSignIn" hidden>Have your own login?
     <a class="link-signin-a" href="./">Sign in with Google ›</a></div>
 
+  <!-- b716: which year (or months) the figures on this page are for. -->
+  <div class="yr-bar no-edit" id="yrBar" hidden></div>
   <div class="totals" id="totals"></div>
 
   <!-- SEASON TOTALS — the whole tour at a glance. Read left to right, top to
@@ -4063,6 +4118,8 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
               <div class="log-filter" data-panel="pay" hidden></div></span>
             <span class="log-filter-wrap lf-seller" hidden><button class="flt-btn" data-act="logfilter" data-facet="seller">Seller ▾</button>
               <div class="log-filter" data-panel="seller" hidden></div></span>
+            <span class="log-filter-wrap lf-year" hidden><button class="flt-btn" data-act="logfilter" data-facet="year">Year ▾</button>
+              <div class="log-filter" data-panel="year" hidden></div></span>
           </span>
         </div>
         <div class="body"><div class="log" id="log"></div></div>
@@ -4632,7 +4689,7 @@ function practiceBanner(){
       <a class="btn btn-sm btn-ghost" href="${esc(practiceLink(false))}">Leave ${spaceName().toLowerCase()}</a></span>`;
     return;
   }
-  bar.innerHTML = `${devSeg}${seg}${gt}<b>${spaceIc()} ${spaceName()} space</b> — a copy of the real app to ${TRAINEE ? 'practise in' : 'try things in'}, together. Nothing done here touches the real
+  bar.innerHTML = `${devSeg}${seg}${gt}${yrSwitchHTML()}<b>${spaceIc()} ${spaceName()} space</b> — a copy of the real app to ${TRAINEE ? 'practise in' : 'try things in'}, together. Nothing done here touches the real
     records or the spreadsheets.${when ? ` <span class="pb-when">Copied from the live app ${esc(when)}.</span>` : ''}
     <span class="pb-btns">${isUniv() ? '<button class="btn btn-sm btn-ghost" data-act="practicereset">Start over from the live app</button>' : ''}${SOLO_PUSH_ON && isDev() ? '<button class="btn btn-sm btn-ghost" data-act="solo-push" title="Wording, menu order, sections, titles, prices and permissions, into every Solo copy">📤 Push my settings</button>' : ''}
     <a class="btn btn-sm btn-ghost" href="${esc(practiceLink(false))}">Leave ${spaceName().toLowerCase()}</a></span>`;
@@ -5801,6 +5858,106 @@ function locName(loc){
    pre-orders and the pending list all work from this, so a consignment sale can
    be found, corrected or deleted like any other. Totals use tourSales() below,
    which is where the two are kept apart. */
+/* ---- Years (b716, Gita, 29 Dec 2026, 11:01 PM IST: "New Year - New Financial Year ... we need to start fresh in our financial
+   data ... Collections by region, sales by region, distribution by region all show 2027 as a default. You can choose at the top to
+   see more. Have a "Show" drop down ... Last month, last 3 months, last 6 months, last year, all time, and then list the individual
+   previous years") ----
+   Practice first. Which year a record is in is worked out, never stored (seasonYear_ in Code.gs): a season with a year of its own
+   counts whole in it (Book Tour '27, Kartika '26); in Year-Round and at Global Level each sale and expense goes by its own day, in
+   India. The figures are drawn "in" a range: while yrRun runs, scopedSales() and salesCosts() give only what is in it. Everything
+   else (cash, To Do, pending, stock, Price per Book, Reconcile) never looks at it. */
+const YEARS_ON = PRACTICE_NEW;
+const YR_IST = 19800000, YR_FROM = 2027, YR_KEY = 'tbs_show', YR_PREV = 'tbs_yrprev';
+const yrReal = () => new Date(Date.now() + YR_IST).getUTCFullYear();
+/* 11:03 PM IST: "I need to be able to see it before the new year turns, so please allow me to do that somehow in practice": until
+   1 January 2027 the practice app can be seen as it will be on that day (on to begin with), what is dated from 30 December counting as 2027. */
+const yrCanPrev = () => YEARS_ON && yrReal() < YR_FROM;
+const yrPrev = () => { if(!yrCanPrev()) return false; try{ return localStorage.getItem(YR_PREV)!=='0'; }catch(e){ return true; } };
+const yrNow = () => yrPrev() ? YR_FROM : yrReal();
+const yrStart = y => Date.UTC(y, 0, 1) - YR_IST - (y===YR_FROM && yrPrev() ? 2*864e5 : 0);
+const yrOfMs = ms => ms >= yrStart(YR_FROM) ? Math.max(YR_FROM, new Date(ms + YR_IST).getUTCFullYear()) : new Date(ms + YR_IST).getUTCFullYear();
+const yrTodayMs = () => yrPrev() ? Date.UTC(YR_FROM, 0, 1) - YR_IST : Date.now();
+/* The first moment of "the last n months", counted back from today. */
+function yrBack(n){ const d = new Date(yrTodayMs() + YR_IST), day = d.getUTCDate(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - n);
+  d.setUTCDate(Math.min(day, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate())); d.setUTCHours(0, 0, 0, 0); return d.getTime() - YR_IST; }
+const YR_MONTHS = [['m1','Last month',1], ['m3','Last 3 months',3], ['m6','Last 6 months',6], ['m12','Last year',12]];
+const yrSeasonYr = () => { if(!STATE || isHQ()) return 0; const x = (STATE.seasons||[]).find(v=>v.seasonId===STATE.activeSeason); return (x && x.yr) || 0; };
+/* The season running now, for "Current season": the one whose dates hold today (the latest begun), never Year-Round. */
+function yrCurSeason(list){ const t = new Date(yrTodayMs() + YR_IST).toISOString().slice(0, 10);
+  return (list||[]).filter(x=>x.yr && !x.closedAt && !x.closed && x.from && x.from <= t && (!x.to || x.to >= t)).sort((a, b)=>a.from < b.from ? 1 : -1)[0] || null; }
+const yrMsOf = x => { if(x.day) return Date.parse(x.day + 'T00:00:00+05:30'); const t = x.ts instanceof Date ? x.ts.getTime() : Date.parse(x.ts); return isNaN(t) ? null : t; };
+/* The season (its own year) each place is in, over the state being drawn: at Global Level each "region" is a season. */
+function yrUnits(){ const yr = {}, of = {}; (STATE.regions||[]).forEach(r=>{ if(r.yr!==undefined) yr[r.regionId] = r.yr; });
+  (STATE.events||[]).forEach(e=>{ of[e.eventId] = e.regionId; }); (STATE.holders||[]).forEach(h=>{ of[h.holderId] = h.regionId; }); return {yr, of}; }
+/* What yrRun draws in: {f: is it in the range, e: is it from before it}; null when nothing is left out. */
+function yrPred(key){
+  if(key==='all') return null;
+  const own = yrSeasonYr(), U = isHQ() ? yrUnits() : null;
+  const yearOf = x => { const y = own || (U && U.yr[U.of[x.location]]) || 0; if(y) return y; const ms = yrMsOf(x); return ms===null ? null : yrOfMs(ms); };
+  if(key[0]==='y'){ const n = Number(key.slice(2)); if(own && own===n) return null;
+    return {f:x=>{ const y = yearOf(x); return y===null || y===n; }, e:x=>{ const y = yearOf(x); return y!==null && y < n; }}; }
+  if(key==='cur'){ const c = yrCurSeason(STATE.seasons); return c && U ? {f:x=>U.of[x.location]===c.seasonId, e:()=>false} : null; }
+  const m = YR_MONTHS.find(v=>v[0]===key); if(!m) return null;
+  const from = yrBack(m[2]);
+  return {f:x=>{ const ms = yrMsOf(x); return ms===null || ms >= from; }, e:x=>{ const ms = yrMsOf(x); return ms!==null && ms < from; }};
+}
+const yrDef = () => 'y:' + (yrSeasonYr() || yrNow());
+/* What is chosen under Show, for this tab. A choice this page does not have (another season's year) reads as the page's own year. */
+function yrKey(){
+  let k = ''; try{ k = sessionStorage.getItem(YR_KEY) || ''; }catch(e){}
+  if(k==='all' || YR_MONTHS.some(m=>m[0]===k)) return k;
+  if(k==='cur') return isHQ() && yrCurSeason((STATE||{}).seasons) ? k : yrDef();
+  if(k[0]==='y'){ const n = Number(k.slice(2)), own = yrSeasonYr(); if(own ? n===own : n > 2000 && n <= yrNow()) return k; }
+  return yrDef();
+}
+function yrLabel(key){ if(key[0]==='y') return key.slice(2); if(key==='all') return 'All time';
+  if(key==='cur'){ const c = yrCurSeason((STATE||{}).seasons); return c ? c.name : 'Current season'; }
+  return (YR_MONTHS.find(m=>m[0]===key)||[])[1] || ''; }
+/* The range's name for a report; nothing for a season shown in its own year, as its name says it. */
+const yrTag = () => { if(!YEARS_ON) return ''; const k = yrKey(); return yrSeasonYr() && k===yrDef() ? '' : yrLabel(k); };
+let YRF = null, YR_IN = false, YR_LISTS = null;
+function yrRun(fn){
+  if(!YEARS_ON || YR_IN || !STATE) return fn();
+  YR_IN = true; YR_LISTS = new Map();
+  try{ YRF = yrPred(yrKey()); return fn(); } finally{ YRF = null; YR_IN = false; YR_LISTS = null; }
+}
+/* Inside yrRun, what must not go by the year (cash, what is still pending). */
+function yrOff(fn){ if(!YRF) return fn(); const k = YRF; YRF = null; try{ return fn(); } finally{ YRF = k; } }
+function yrList(list){ if(!YRF) return list; let r = YR_LISTS.get(list); if(!r) YR_LISTS.set(list, r = list.filter(x=>x && YRF.f(x))); return r; }
+/* The years there is something for, newest first: this year always. */
+function yrYears(){
+  const own = yrSeasonYr(); if(own) return [own];
+  const out = new Set([yrNow()]), ev = isHQ() && STATE.everywhere, yr = {}, of = {};
+  if(ev){ (ev.seasons||[]).forEach(x=>{ if(x.yr){ yr[x.seasonId] = x.yr; } });
+    const reg = {}; (ev.regions||[]).forEach(r=>{ reg[r.regionId] = r.seasonId; if(r.whLoc) of[r.whLoc] = r.seasonId; });
+    (ev.events||[]).forEach(e=>{ of[e.eventId] = reg[e.regionId]; }); (ev.holders||[]).forEach(h=>{ of[h.holderId] = reg[h.regionId]; }); }
+  ((ev ? ev.sales : STATE.sales)||[]).concat((ev ? ev.costs : STATE.costs)||[]).forEach(x=>{ const y = yr[of[x.location]]; if(y){ out.add(y); return; }
+    const ms = yrMsOf(x); if(ms!==null) out.add(yrOfMs(ms)); });
+  return [...out].filter(y=>y > 2000).sort((a, b)=>b - a);
+}
+/* The Show list: this year, the current season, the last months, all time, then each year before. */
+function yrOptsHTML(key, years, cur){
+  const o = (v, l) => `<option value="${esc(v)}"${v===key ? ' selected' : ''}>${esc(l)}</option>`;
+  return o('y:' + years[0], String(years[0])) + (cur ? o('cur', 'Current season (' + cur.name + ')') : '') + YR_MONTHS.map(m=>o(m[0], m[1])).join('')
+    + o('all', 'All time') + years.slice(1).map(y=>o('y:' + y, String(y))).join('');
+}
+function yrBar(){
+  const bar = $('#yrBar'); if(!bar) return;
+  bar.hidden = !YEARS_ON; if(!YEARS_ON) return;
+  const key = yrKey(), html = yrOptsHTML(key, yrYears(), isHQ() ? yrCurSeason(STATE.seasons) : null);
+  if(bar._html===html) return; bar._html = html;   // drawn again only when it changed, so an open list stays open
+  bar.innerHTML = `<span class="yr-l">Show</span><select id="yrShow" aria-label="Show">${html}</select>`;
+  try{ selSearchable($('#yrShow')); }catch(e){}
+  $('#yrShow').addEventListener('change', e=>{ try{ sessionStorage.setItem(YR_KEY, e.target.value); }catch(x){} renderAll(); });
+}
+/* The practice banner's switch. */
+function yrSwitchHTML(){ return !yrCanPrev() ? '' : `<label class="pb-yr"><input type="checkbox" id="yrPrevBox"${yrPrev() ? ' checked' : ''}> See it as 1 January 2027</label>`; }
+document.addEventListener('change', e=>{ if(!e.target || e.target.id!=='yrPrevBox') return;
+  try{ localStorage.setItem(YR_PREV, e.target.checked ? '1' : '0'); sessionStorage.removeItem(YR_KEY); }catch(x){}
+  try{ if(typeof finYrReset==='function') finYrReset(); }catch(x){}
+  if(typeof FINP!=='undefined' && FINP.on) finRender(); renderAll();
+  toast(e.target.checked ? 'Shown as it will be on 1 January 2027. What is dated from 30 December counts as 2027.' : 'Shown as it is today.'); });
+
 /** Our own sales only — what every tour total is built from. */
 function tourSales(){ return scopedSales().filter(x=>!isPartnerSale(x)); }
 /** Consignment sales at this scope, optionally for one group. */
@@ -5810,7 +5967,7 @@ function consignSales(partnerId){
 }
 
 function scopedSales(){
-  const s=STATE.sales||[];
+  const s=yrList(STATE.sales||[]);
   if(CUR_LEVEL==='season') return s;                       // whole tour
   if(CUR_LEVEL==='region'){ const inR=locsInRegion(CUR_REGION); return s.filter(x=>inR.includes(x.location)); }
   const sw = subWhHere();
@@ -6039,7 +6196,7 @@ const ROLES_APART_ON = true;   // b625: roles at places apart work together (the
 function comboLens(st){
   if(!st || !Array.isArray(st.combo) || !st.combo.length) return st;
   const at = c => c.role==='admin' ? true
-    : c.role==='seller' ? CUR_LEVEL==='event' && c.events.includes(CUR_LOC)
+    : c.role==='seller' ? (CUR_LEVEL==='event' || c.as==='GS' && CUR_LEVEL==='region') && c.events.includes(CUR_LOC)   // b712: a Global Seller sells at the Global warehouse
     : CUR_LEVEL==='season' ? c.seasonLead && st.activeSeason===c.season : c.regions.includes(CUR_REGION);
   const here = st.combo.filter(at), sell = here.find(c=>!c.inventory), bks = here.filter(c=>c.inventory);
   // The path at the top always follows the widest role, wherever they stand.
@@ -6069,7 +6226,7 @@ function comboLens(st){
   // Adding stock: only the Regional Inventory Lead may not, so any other role here that adds it is enough.
   st.addOk = here.some(x=>(x.inventory ? x.role==='admin' : x.role==='coordinator'));
   if(st._sold===undefined) st._sold = st.soldCounts || null;
-  if(sell || !st._sold) delete st.soldCounts; else st.soldCounts = st._sold;   // where they sell, the sales themselves are here
+  if((sell && c.as!=='GS') || !st._sold) delete st.soldCounts; else st.soldCounts = st._sold;   // where they sell, the sales themselves are here
   return st;
 }
 const booksToo = () => !!(STATE && STATE.booksHere);                     // a seller who also looks after the books here
@@ -6296,7 +6453,7 @@ const SESSION = {
   set(v){ SESSION_MEM = v || ''; let ok = false;
     try{ localStorage.setItem(this.KEY, v); ok = localStorage.getItem(this.KEY) === v; }catch(e){}
     this.kept = ok; },
-  clear(){ SESSION_MEM = ''; try{ localStorage.removeItem(this.KEY); localStorage.removeItem('tbs_me'); localStorage.removeItem('tbs_early'); localStorage.removeItem('tbs_cache_bc'); }catch(e){} }
+  clear(){ SESSION_MEM = ''; try{ localStorage.removeItem(this.KEY); localStorage.removeItem('tbs_me'); localStorage.removeItem('tbs_early'); localStorage.removeItem('tbs_cache_bc'); localStorage.removeItem('tbs_skel'); }catch(e){} }
 };
 let SIGNIN_SHOWN = false, SIGNIN_AUTO = true;
 function showSignIn(){
@@ -6516,7 +6673,7 @@ function showNoAccess(me){
   document.body.appendChild(box);
   // Finance people have Finance as their app meanwhile (b239): they start there.
   if(FIN_ON && financeMe(me) && !FINP.on){ BOOT_SHOW.fin = true; const fh = finParseHash(); // b624: their page shows once Finance is drawn; it stayed blank for the full 4-second safety.
-    setTimeout(()=>Promise.resolve(finGo(fh ? fh.sec : 'overview', fh ? fh.scope : '', {fromHistory:!!fh})).catch(()=>{}).finally(()=>document.documentElement.classList.remove('app-boot')), 0); }
+    setTimeout(()=>Promise.resolve(finGo(fh ? fh.sec : 'overview', fh ? fh.scope : '', {fromHistory:!!fh})).catch(()=>{}).finally(()=>document.documentElement.classList.remove('shape','app-boot')), 0); }
   $('#naOut').addEventListener('click', async ()=>{ try{ await post({action:'signOut'}); }catch(e){} SESSION.clear(); ACTING.set(''); location.reload(); });
 }
 
@@ -7114,6 +7271,20 @@ function pplRoleSort(a, b){
   }
   return String(a.placeId||'').localeCompare(String(b.placeId||'')) || roleRank(a.role) - roleRank(b.role);
 }
+/* b715 (Gita, practice Build Note #224, 28 Dec 2026: "I need to be able to search the app access protocol for names."): App
+   access › People has a search box: only the people whose name (or Google address) has the words typed show, each place's
+   heading with them. The words stay while the window redraws. Built for live. */
+const PPL_FIND_ON = true;
+let PPL_Q = '';
+function pplFind(){
+  const q = String(PPL_Q||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim(), plain = t => String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  const items = [...document.querySelectorAll('#modal .ppl-c')];
+  items.forEach(el=>{ const b = el.querySelector('[data-ppl="open"]'), t = plain(((b||{}).querySelector ? (b.querySelector('.cta-nm')||{}).textContent : '') + ' ' + ((b||{}).dataset||{}).email);
+    el.hidden = !!q && !q.split(/\s+/).every(w=>t.includes(w)); });
+  document.querySelectorAll('#modal .ppl-loc').forEach(h=>{ let n = h.nextElementSibling, any = false;
+    while(n && !n.classList.contains('ppl-loc')){ if(n.classList.contains('ppl-c') && !n.hidden) any = true; n = n.nextElementSibling; } h.hidden = !any; });
+  const none = $('#pplNone'); if(none) none.hidden = !q || items.some(el=>!el.hidden);
+}
 function pplByPlace(people, draw){
   const rows = [];
   people.forEach(p=>{
@@ -7172,6 +7343,7 @@ function drawPeople(L, keepForm){
          that a batch has gone through the training, they are ready to be let into the real app." */
       return n ? `<div class="ppl-realall"><span class="hint">${n} 🎓 Training only role${n===1?'':'s'}. Once the training is done:</span>
         <button type="button" class="btn btn-primary btn-sm" data-ppl="realall">Let ${n===1?'it':'all '+n} into the real app</button></div>` : ''; })()}
+    ${PPL_FIND_ON && PPL_COMPACT_ON && (L.people||[]).length > 1 ? `<input id="pplFind" class="fin-q ppl-find" type="search" autocomplete="off" placeholder="Search names" value="${esc(PPL_Q)}"><div class="cash-empty" id="pplNone" hidden>No one by that name.</div>` : ''}
     ${(L.people||[]).length && PPL_COMPACT_ON ? pplByPlace(L.people, (p, g)=>pplCompactHTML(p, L, gives, who, g)) : (L.people||[]).length ? L.people.map(p=>`<div class="ppl-person">
         <div class="adm-who">${who(p.name, p.email)}${NAME_EDIT_ON && L.nameEdit?`<button type="button" class="cash-mini ppl-rename" data-ppl="rename" data-email="${esc(p.email)}" data-name="${esc(p.name||'')}" data-phone="${esc(p.phone||'')}" data-mail="${esc(p.mail||'')}" title="Edit this person’s name, WhatsApp number and email">✎</button>`:''}${p.owner?' <span class="ppl-tag">App Developer · permanent</span>':''}${p.email===ME.email?' <span class="ppl-tag">you</span>':''}</div>
         <div class="ppl-roles">${p.grants.map(g=>`<div class="ppl-role${g.active&&g.usable?'':' off'}">${grantLine(g)}
@@ -7236,6 +7408,7 @@ function drawPeople(L, keepForm){
       name:$('#pplName').value.trim(), role:$('#pplRole').value, placeId:$('#pplPlace').value, practiceOnly:!!($('#pplPO')||{}).checked},
       ($('#pplPO')||{}).checked ? 'Training-only role given' : 'Role given'));
   }
+  if($('#pplFind')){ $('#pplFind').addEventListener('input', e=>{ PPL_Q = e.target.value; pplFind(); }); pplFind(); }
   body.querySelectorAll('[data-ppl]').forEach(b=>b.addEventListener('click', ()=>{
     const k = b.dataset.ppl;
     if(k==='give'){
@@ -7353,7 +7526,10 @@ const CACHE_KEY = 'tbs_cache' + (SHARE_KEY ? '_' + SHARE_KEY : '');
    draws the page at once, but it can be from before a re-open. Whether a place is closed is shown only once the server
    has answered for that season in this visit. */
 const FRESH_SEASONS = new Set();
-const freshHere = () => !!(STATE && FRESH_SEASONS.has(STATE.activeSeason || ''));
+/* b713: while a saved copy is drawn out of sight (opening, a season opened before), it is drawn whole, closures too: when the server's
+   records turn out to be the same it is shown as it is. Shown without the server's answer, it is drawn again without them. */
+let FRESH_HID = '';
+const freshHere = () => !!(STATE && (FRESH_SEASONS.has(STATE.activeSeason || '') || (FRESH_HID && FRESH_HID===STATE.activeSeason)));
 /* b589 (Gita, 25 Dec: "screens outside of permissions that flash when pages first load ... When a page loads, it should
    load only to where it's supposed to load"): the copies kept on the device are shared by every tab, but View as and the
    role chosen belong to one tab. Each copy now says whose eyes it was drawn for, and a tab only ever draws a copy made for
@@ -7367,7 +7543,11 @@ function cacheSave(){
 }
 function cacheLoad(){
   try{
-    const c=JSON.parse(localStorage.getItem(CACHE_KEY)||'null');
+    let c=JSON.parse(localStorage.getItem(CACHE_KEY)||'null');
+    /* b711: after a switch of season (Global Level too) the quick copy could be the empty page shown while it loaded; that
+       season's own copy is the whole one, so the page has its real shape. */
+    { const m = !SHARE_KEY && TAB_SEASON && seasonCacheLoad(TAB_SEASON);
+      if(m && (m.state.role||'admin')==='admin' && (!c || !c.state || c.who!==m.who || c.state.activeSeason!==TAB_SEASON || c.state.loading || !(c.rev>m.rev))) c = m; }
     if(c&&c.state&&c.state.books&&c.who===cacheWho()){
       // Refuse a cache that belongs to a different kind of view, in case an old
       // one is still sitting there from before this change.
@@ -7836,8 +8016,10 @@ const NOTE_KINDS = {
   lowcrit:['🔴','Critical low stock'], lowrev:['🟠','Review stock'],                  // b459
   ordship:['📮','Sales to ship'],                                         // b633 (practice)
   ssconf:['📬','Deliveries to confirm'],                                  // b642 (practice)
+  ssassign:['📬','Delivery confirmation to assign'],                     // b715
   pocity:['📍','Unmatched cities'],                                       // b574 (the owner only)
   permnew:['🔐','Permissions to set'],                                                  // b475
+  yearclose:['📅','Evaluate for closing'],                                             // b716 (practice)
   autoclosed:['🔒','Closed by itself'],                                                // b499 (practice)
   rchold:['🧮','Reconciliations to review'], rcback:['↩️','Reconciliations sent back'], rcflag:['🚩','Flagged reconciliations']    // b612 (practice)
 };
@@ -8064,6 +8246,7 @@ function noteTodoHTML(list, fresh){
         ${n.kind==='receive' ? `${(n.lines||[]).map(l=>`<div class="nt-meta">${esc(l)}</div>`).join('')}<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="ntrecv" data-key="${esc(n.key)}">Counted: Mark Received</button></div>` : ''}
         ${n.kind==='pexp' && pendExps().some(y=>y.id===n.id) ? `<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="pexadd" data-id="${esc(n.id)}">Add cost</button></div>` : ''}
         ${n.kind==='autoclosed' ? `<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="ntacl" data-ans="ok" data-key="${esc(n.key)}">Approve</button> <button type="button" class="btn btn-ghost btn-xs" data-act="ntacl" data-ans="reopen" data-key="${esc(n.key)}">Re-open</button></div>` : ''}
+        ${n.kind==='ssassign' && n.id ? `<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="ssopen" data-key="${esc(n.id)}">Assign</button></div>` : ''}
         ${n.kind==='ssconf' ? `${(n.lines||[]).map(l=>`<div class="nt-meta">${esc(l)}</div>`).join('')}<div class="nt-acts"><button type="button" class="btn btn-green btn-xs" data-act="ssconfok" data-key="${esc(n.key)}">Buyer Received</button></div>` : ''}
         ${n.kind==='rchold' && rcHolds().some(r=>r.id===n.id && r.status==='held') ? `<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="rcreview" data-id="${esc(n.id)}">Review</button></div>` : ''}
         ${n.kind==='extrasale' && (reconExtraHere(n.id)||{}).ptype==='' ? `<div class="nt-acts"><button type="button" class="btn btn-primary btn-xs" data-act="rcextra" data-id="${esc(n.id)}">Delete extra sale</button></div>` : ''}
@@ -8142,7 +8325,7 @@ function reqsDelegated(){
     const n = Object.keys(r.items||{}).reduce((t,b)=>t+(Number(r.items[b])||0), 0);
     out.push({icon:'📦', text:(r.by || locName(r.location)) + ' requested ' + (n ? n + (n===1?' Book':' Books') : 'more books'), meta:'Delegated to ' + (r.toName || 'someone')}); });
   /* b642: a delivery confirmation you gave someone else, until the buyer has it. */
-  if(SALESHIP_ON) ssList().filter(r=>!r.delAt && String(r.confById||'').toLowerCase()===me && (r.confName || r.confId) && String(r.confId||'').toLowerCase()!==me).forEach(r=>{
+  if(SALESHIP_ON) ssList().filter(r=>!r.delAt && String(r.confById||'').toLowerCase()===me && (r.confName || r.confId) && !(!r.confId && r.confName===SS_TBA) && String(r.confId||'').toLowerCase()!==me).forEach(r=>{
     out.push({icon:'📬', text:'Delivery confirmation: ' + ssWhat(r) + (r.name ? ' for ' + r.name : ''), meta:'Delegated to ' + (r.confName || 'someone')}); });
   (STATE && STATE.instPlans || []).filter(p=>p && !p.stopped && mine(p)).forEach(p=>{
     const s = (STATE.sales||[]).find(x=>x.saleId===p.id || x.bundle===p.id) || {};
@@ -10007,7 +10190,9 @@ let SEND_CHAIN = Promise.resolve();
 const UNDO_ON = true;   // live since b348 (Gita, 3 Dec: "Push it live")
 let UNDO_BUSY = false;
 function undoBarShow(){
-  const on = UNDO_ON && !!STATE;   // b539: every permission level (each reaches only their own changes, on the server)
+  /* b539: every permission level (each reaches only their own changes, on the server). b715 (Gita, Build Note #226: "the undo
+     button should just work"): Finance and Finance Assistant, who have no place in the app, have them in Finance too. */
+  const on = UNDO_ON && (!!STATE || (typeof FINP !== 'undefined' && FINP.on && signedInHere()));
   ['undoBtn','redoBtn'].forEach(id=>{ const b = document.getElementById(id); if(b) b.style.display = on ? '' : 'none'; });
 }
 async function undoRedo(back){
@@ -10018,7 +10203,7 @@ async function undoRedo(back){
   setStatus('load', back ? 'Undoing…' : 'Redoing…');
   try{
     const d = await sendInOrder({action: back ? 'undoLast' : 'redoLast', wantState:true, opId:newOpId()});
-    if(d && d.state){ BASE=d.state; REV=d.rev; STATE=derive(); renderAll(); } else await pull();
+    if(d && d.state){ BASE=d.state; REV=d.rev; STATE=derive(); renderAll(); } else if(STATE) await pull();   // b715: Finance only has no app state
     const text = ((d && d.result) || {}).text || '';
     toast(text ? (back ? '↶ Undone: ' : '↷ Redone: ') + text : (back ? 'Nothing of yours to undo' : 'Nothing to redo'));
     setStatus('ok', 'Saved · ' + clock());
@@ -10502,7 +10687,7 @@ function sectionViews(){
     let b = h.querySelector('.view-tg');
     if(!b){ b = document.createElement('button'); b.type = 'button'; b.className = 'view-tg no-edit'; b.dataset.act = 'viewpanel'; b.dataset.panel = key;
             const rep = h.querySelector('.sec-rep'); h.insertBefore(b, rep || null); }
-    b.textContent = list ? '▦' : '☰';
+    if(b.textContent !== (list ? '▦' : '☰')) b.textContent = list ? '▦' : '☰';
     b.title = list ? 'Show as cards' : 'Show as a list';
   });
 }
@@ -10700,7 +10885,8 @@ function underKeep(on){
 
 function renderAll(){
   if(BOOT_HOLD){ BOOT_SHOW.dirty = true; return; }      // b668: not before the server has answered; b710: what was drawn out of sight is out of date
-  return steady(()=>{ LH_WAIT = true; try{ return renderAll0(); }finally{ LH_WAIT = false; } });
+  return steady(()=>{ LH_WAIT = true; const mine = !DRAW_END; if(mine) DRAW_END = [];
+    try{ return renderAll0(); }finally{ LH_WAIT = false; if(mine){ const L = DRAW_END; DRAW_END = null; if(DRAW_TOT){ DRAW_TOT = false; try{ layoutTotals(); }catch(e){} } L.forEach(f=>{ try{ f(); }catch(e){} }); } } });
 }
 function renderAll0(){
   // b568: with several roles, the page works as the ones that cover where you now stand.
@@ -10714,6 +10900,7 @@ function renderAll0(){
   // b465 (Gita, 18 Dec: Logistics "can see all the events and all the seasons and all the regions and all
   // the locations. They just can't see the finances, the money, or sell anything"): money and sales panels go.
   try{ document.documentElement.classList.toggle('logi', isLogistics() && invOnly()); }catch(e){}   // b568: not where another role of theirs sells or sees the money
+  document.documentElement.classList.toggle('gsell', !!globSeller());   // b712
   undoBarShow();
   try{ bellDraw(); notesPull(); }catch(e){}
   if(RECON_ON){ try{ reconBar(); }catch(e){} /* b468 (Gita): Reconcile opens only when chosen; no pop-up by itself. */ }
@@ -10759,7 +10946,7 @@ function renderAll0(){
   // The tab is how the app is recognized among a dozen others — it keeps its
   // own name rather than whichever warehouse happens to be open.
   document.title = 'Transcendental Book Sales';
-  renderTabs(); renderContextActions();
+  renderTabs(); renderContextActions(); try{ yrBar(); }catch(e){}
   // At HQ the tiles at the top add up everything, every season.
   const hq = isHQ();
   if(hq && STATE.everywhere) withRollup(renderTotals); else renderTotals();
@@ -10778,7 +10965,9 @@ function renderAll0(){
      Distribution by Title, Box 4: Net sales by season, Box 5: Total collections by payment, Box 6: Sales by season"):
      at Global Level the Delhi shelf joins the summaries as the first half-width box; elsewhere it goes home. */
   { const inv = document.querySelector('section.panel[data-fold="inventory"]'), home = $('#regionCols');
-    if(inv && home && !hqWh && inv.parentElement !== home && home.prepend){ home.prepend(inv); inv.classList.remove('hq-inv'); } }
+    if(inv && home && !hqWh && inv.parentElement !== home && home.prepend){ home.prepend(inv); inv.classList.remove('hq-inv'); }
+    const lg = document.querySelector('section.panel[data-fold="log"]'), lc = document.querySelector('.log-col');   // b712: home from a Global Seller's Global Level
+    if(lg && lc && !(hqWh && globSeller()) && lg.parentElement !== lc) lc.prepend(lg); }
   /* b475 (Gita, 19 Dec 13:14 IST): "I need the Warehouse for Delhi to be the first thing you see." */
   if(hqWh){ const sp = $('#salesPortal'), su = $('#summaryPortal');
     if(sp && su && su.compareDocumentPosition && su.parentNode === sp.parentNode && (su.compareDocumentPosition(sp) & Node.DOCUMENT_POSITION_FOLLOWING)) su.parentNode.insertBefore(sp, su); }
@@ -10846,9 +11035,16 @@ function renderAll0(){
   $('#bottomRow').style.display = sellerOnly() ? 'none' : '';
   renderBottom();
   if(!ARRANGE) try{ bookGrids().forEach(g=>{ if(!g.querySelector(':scope > .sec-h, :scope > [data-lh]')) secHeads(g); }); }catch(e){}   // b469: headings with the cards
-  try{ applyFolds(); }catch(e){}
+  /* b711: the wording, the reading order and the balanced lines are put in while the page is still in pieces, before it is
+     measured for the first time; they used to come after, and everything was measured again. */
+  if(!ARRANGE) try{ sectionViews(); arrangeUI(); }catch(e){}
+  try{ applyLabels(); }catch(e){}
+  try{ balNow(); }catch(e){}
+  if(DRAW_TOT){ DRAW_TOT = false; LH_WAIT = false; try{ layoutTotals(); }catch(e){} LH_WAIT = true; }
+  LH_LAST = true; try{ applyFolds(); }catch(e){} LH_LAST = false;
   LH_WAIT = false;
   try{ fitCards(); }catch(e){}
+  if(innerWidth > 900) try{ foldRows(); }catch(e){}   // b713
   try{ redNegatives(); }catch(e){}
   // Done last, once the page has its final width, so clipping is measured true.
   try{ addTooltipsToClipped(); }catch(e){}
@@ -10892,6 +11088,9 @@ function fitCards0(root){
 }
 /* b533 (Gita, 22 Dec Build Note: the cards stand as close as in the warehouse list, everywhere): cards 5px apart. A
    language's name sits just above the first card of its run, so only the row holding that card keeps room for it. */
+/* b711: what has to measure the page waits here while it is being drawn, and measures once at the end: each of them used to
+   make the phone lay the whole page out again in the middle of the drawing. */
+let DRAW_END = null, DRAW_TOT = false;
 let LH_WAIT = false;      // b693: while the page is being drawn, once for all its lists at the end
 function lhRows(root){
   if(!BN9_ON || LH_WAIT) return;
@@ -10945,12 +11144,12 @@ let UNIT = UNIT_REGION;
 function rollupState(){
   const ev = STATE && STATE.everywhere; if(!ev) return null;
   const seasonOf = {}; (ev.regions||[]).forEach(r=>{ seasonOf[r.regionId] = r.seasonId; });
-  const units = (ev.seasons||[]).map(x=>({id:x.seasonId, name:x.name, closedAt:x.closedAt, rates:x.rates}))
+  const units = (ev.seasons||[]).map(x=>({id:x.seasonId, name:x.name, closedAt:x.closedAt, rates:x.rates, yr:x.yr}))
     .concat([{id:HQ_ID, name:'Global Level'}]);
   const curs = {};
   (ev.regions||[]).forEach(r=>{ (curs[r.seasonId]=curs[r.seasonId]||[]); (r.currencies||[]).forEach(c=>{ if(!curs[r.seasonId].includes(c)) curs[r.seasonId].push(c); }); });
   const regions = units.map(u=>({regionId:u.id, name:u.name, whLoc:'unit:'+u.id, currencies:curs[u.id]||['USD'],
-    books:[], counts:{}, closedAt:u.closedAt||'', payTypes:[], bookOrder:[], hidden:''}));
+    books:[], counts:{}, closedAt:u.closedAt||'', payTypes:[], bookOrder:[], hidden:'', yr:u.yr}));
   // Every region's warehouse and every event become places of their season.
   const events = [];
   (ev.regions||[]).forEach(r=>{ if(r.whLoc) events.push({eventId:r.whLoc, name:r.name, regionId:r.seasonId}); });
@@ -11046,8 +11245,13 @@ function applyFolds(){
   const cols = $('#regionCols');
   if(cols && cols.classList) cols.classList.toggle('inv-folded', !!(inv && inv.classList.contains('folded')));
   foldBtns();
+  /* b713: on a computer, each box takes as many rows as it is tall, and its cards were given their width only afterwards (fitCards):
+     a box could grow over the one under it at every redraw. While the page is drawn, the boxes are laid out once the cards have
+     their width; first here too only when a box has no place yet. */
+  if(LH_LAST && innerWidth > 900 && [...document.querySelectorAll('.flow')].every(f=>!f.offsetParent || flowItems(f).every(k=>/(^| )f-(half|half2|full)( |$)/.test(k.className)))) return;
   foldRows();
 }
+let LH_LAST = false;
 /* The panels run two by two down the page, and close ranks when one folds
    (b217). Side by side, a pair is as tall as its taller panel, so a folded
    panel would sit over an empty box; instead it becomes a bar across the
@@ -11086,7 +11290,7 @@ const BOX_TODO = ['todo', 'sumTodo'];
    b671 (Gita, 28 Dec 4:49 PM IST: "Inventory is always the top left box everywhere"): at Global Level it comes before
    the To Do Summary, and at a season, which has no shelf of its own, its Warehouse Overview comes first. */
 const BOX_DEFAULT = {
-  hq:     ['inventory', 'sumTodo', 'transit', 'sumTitles', 'sumCollBy', 'sumPayments', 'sumSalesBy'],
+  hq:     ['inventory', 'log', 'sumTodo', 'transit', 'sumTitles', 'sumCollBy', 'sumPayments', 'sumSalesBy'],
   season: ['warehouses', 'todo', 'titles', 'transit', 'payments', 'collBy', 'salesBy'],
   region: ['inventory', 'todo', 'transit', 'payments', 'titles', 'warehouses', 'sellers'],
   event:  ['inventory', 'todo', 'payments', 'titles', 'sellers']
@@ -12527,12 +12731,13 @@ function snRenderAll(nav, byKey, famOf, meName, hadAct){
           <div class="sn-items">${rows.join('')}</div>
         </div>`;
   const body = secs.filter(x=>!x.sec.foot), foot = secs.filter(x=>x.sec.foot);
-  nav.innerHTML = `
+  const html = `
     <div class="sn-scroll">
       <div class="sn-top"${SN_TOGGLE_ON ? ' data-act="snmenu" role="button" title="Close the menu"' : ''}><span class="sn-ic">☰</span><span class="sn-t sn-title">Menu</span></div>
       ${body.map(draw).join('')}
     </div>
     <div class="sn-foot">${foot.map((x, i)=>x.sec.solo ? x.rows.join('') : draw(x, i + 1)).join('')}</div>`;
+  if(nav._html!==html || !nav.firstElementChild){ nav.innerHTML = html; nav._html = html; }   // b711: the same menu is not built again
   if(!document.getElementById('snFab')){
     const fab = document.createElement('button'); fab.type = 'button'; fab.id = 'snFab'; fab.className = 'sn-fab no-edit';
     fab.dataset.act = 'snopen'; fab.title = 'Menu'; fab.textContent = '☰'; document.body.appendChild(fab);
@@ -12571,6 +12776,7 @@ function snShow(open){ SN.open = open; snApply(); }
 /* The ☰ rides on the top bar's row while it is on screen, then stays at the
    top of the screen (b258). */
 function snFabPlace(){
+  if(DRAW_END){ if(!DRAW_END.includes(snFabPlace)) DRAW_END.push(snFabPlace); return; }   // b711: once the page is drawn
   const fab = document.getElementById('snFab'), bar = document.querySelector('.util-bar');
   if(!fab || !bar || !bar.getBoundingClientRect) return;
   fab.style.top = Math.max(8, Math.round(bar.getBoundingClientRect().top) + 2) + 'px';
@@ -12715,14 +12921,15 @@ function renderWarehouseOverview(el){
 }
 
 /* ---- FE12: Sales by Region, expandable to per-title ---- */
-function renderSalesByRegion(){
+function renderSalesByRegion(){ return yrRun(()=>renderSalesByRegion_()); }   // b716: in the range under Show
+function renderSalesByRegion_(){
   const regions = regionsList();
   if(!regions.length) return `<div class="cash-empty">No ${UNIT.words} yet.</div>`;
   const offHere = CUR_LEVEL==='season' ? hiddenHere() : new Set();
   return regions.map(r=>{
     const locs = locsInRegion(r.regionId);
-    const allHere = (STATE.sales||[]).filter(x=>locs.includes(x.location) && x.bookId);
-    const uncHere = (STATE.sales||[]).filter(x=>locs.includes(x.location));
+    const allHere = yrList(STATE.sales||[]).filter(x=>locs.includes(x.location) && x.bookId);
+    const uncHere = yrList(STATE.sales||[]).filter(x=>locs.includes(x.location));
     const sales = allHere.filter(x=>!isPartnerSale(x));   // headline counts stay ours
     const count=(cat,type)=>sales.filter(x=>catOf(x.bookId)===cat && x.type===type && !isGift(x)).length;
     const gcount=(cat)=>sales.filter(x=>catOf(x.bookId)===cat && isGift(x)).length;
@@ -12763,7 +12970,7 @@ function renderSalesByRegion(){
           })()}
           ${(function(){
             // Consignment shown per region too, so it reads the same at every level.
-            const con = (STATE.sales||[]).filter(x=>locs.includes(x.location) && isPartnerSale(x));
+            const con = yrList(STATE.sales||[]).filter(x=>locs.includes(x.location) && isPartnerSale(x));
             if(!con.length) return '';
             const cs=con.filter(x=>x.type==='SALE').length, cp=con.filter(x=>x.type==='PREORDER').length;
             return `<span class="sbr-line con">${cs+cp} consignment <span class="muted">(${cs} sold${cp?` / ${cp} pre-ordered`:''})</span></span>`;
@@ -12976,7 +13183,8 @@ function rasikaDue(){
 }
 /* Gita, 29 Dec 2026, 10:49 AM IST: "There should be a box for every payment type due to rasika. I.e. if i took payment via card,
    then card shoul dhave a box with a button. If I took payment via cash, then it should be cash with abutton." */
-function rasikaDueHTML(){
+function rasikaDueHTML(){ return yrOff(rasikaDueHTML_); }   // b716: cash is never by the year
+function rasikaDueHTML_(){
   const D = rasikaDue(), sum = (l, k) => { const o = {}; l.forEach(x=>{ if(x[k] > 0.004) o[x.cur] = Math.round(((o[x.cur]||0) + x[k])*100)/100; }); return o; };
   const line = o => Object.keys(o).sort().map(c=>`<span class="tc-cur">${esc(cashTrim(o[c], c))}</span>`).join(' · ');
   const types = payGrouped(Object.keys(D), null).map(x=>x.t);
@@ -13010,7 +13218,8 @@ function cashSplit(){
    hands it over from their own window), My cash alone while they hold any. */
 const owedLead = () => OWED_ON && !!STATE && !isHQ() && !STATE.inventoryOnly && STATE.role==='coordinator' && ['RL', 'SL'].includes(actingRole()) && (CUR_LEVEL==='region' || CUR_LEVEL==='season');
 const cashLine = o => Object.keys(o).filter(c=>o[c] > 0.004).sort().map(c=>`<span class="tc-cur">${esc(cashTrim(o[c], c))}</span>`).join(' · ');
-function cashOwedHTML(){
+function cashOwedHTML(){ return yrOff(cashOwedHTML_); }   // b716: cash is never by the year
+function cashOwedHTML_(){
   if(!OWED_ON || plainSeller()) return '';
   let S; try{ S = cashSplit(); }catch(e){ console.warn(e); return ''; }
   const rh = rcHandTo(CUR_LOC), wait = S.src.length ? myCash().waiting : [], tot = {}; S.others.forEach(x=>Object.keys(x.m).forEach(c=>ctAdd(tot, c, x.m[c])));
@@ -13049,7 +13258,8 @@ function rasikaTakes(st, h){
     if(n > 0 && !(st.cash||[]).some(x=>x && x.id===id)) (st.cash = st.cash || []).push({id, ts:new Date().toISOString(), kind:'MOVE', fromAcct:h.location, toAcct:'BANK', cur:c, amt:n, note:'Given to Rasika by ' + (h.fromName||'a seller'), by:myName(), ofId:String(h.toId||'').toLowerCase()}); });
   } finally{ STATE = keep; }
 }
-function renderTotals(){
+function renderTotals(){ return yrRun(()=>renderTotals_()); }   // b716: in the range under Show
+function renderTotals_(){
   const s=tourSales();          // our tiles never include consignment
   // A gift is still a book that left the shelf, so it counts toward the total —
   // it just isn't a sale and isn't money.
@@ -13077,6 +13287,11 @@ function renderTotals(){
     pendUsd+=dueUSD(x);
     dueParts(x).forEach(d=>{ if(d.amt) due[d.cur]=(due[d.cur]||0)+d.amt; });
   });
+  /* b716 (Gita: "things pending from 2026 should still show, and should not be erased"): what is still owed from before the
+     range shown, on a line of its own, never in the range's own figure. */
+  const before = {}, YB = YRF; let beforeN = 0;
+  if(YB) yrOff(tourSales).forEach(x=>{ if(!YB.e(x)) return; dueParts(x).forEach(d=>{ if(d.amt){ before[d.cur]=(before[d.cur]||0)+d.amt; beforeN++; } }); });
+  const beforeLbl = () => { const k = yrKey(), y = Number(k.slice(2)) - 1; return k[0]==='y' ? 'From ' + y + (y > 2026 ? ' and before' : '') : 'From before'; };
   /* The prominent currency (b377): each figure in it, exact where every amount
      was in it, ≈ where some came through an exchange rate; the dollars follow
      in grey italics. In dollars, the figures are as they always were. */
@@ -13133,9 +13348,9 @@ function renderTotals(){
         + ((oth.sold||oth.gift) ? tile('other', SECTIONS_ON ? esc(CAT_SHORT.other) : 'Other', oth) : '') + extra;
     })()}
     ${rlDue() ? rasikaDueHTML() : hideMoney() ? '' : `
-    ${pendUsd > 0.004 ? `<div class="tcard pend"><div class="label">Pending Payments</div><div class="value">${(function(){ const u = (s.some(x=>dueUSD(x) > 0 && !usdExact(x)) ? '≈' : '') + '$' + usdT(pendUsd);
+    ${pendUsd > 0.004 || beforeN ? `<div class="tcard pend"><div class="label">Pending Payments</div><div class="value">${(function(){ const u = (s.some(x=>dueUSD(x) > 0 && !usdExact(x)) ? '≈' : '') + '$' + usdT(pendUsd);
         return inPC ? P(pSum(due), pEst(due)) : u; })()}</div>
-      <div class="sub tc-bal">${inPC ? swapLine(due, (s.some(x=>dueUSD(x) > 0 && !usdExact(x)) ? '≈' : '') + '$' + usdT(pendUsd)) : moneyBal(due)}</div></div>` : ''}
+      <div class="sub tc-bal">${inPC ? swapLine(due, (s.some(x=>dueUSD(x) > 0 && !usdExact(x)) ? '≈' : '') + '$' + usdT(pendUsd)) : moneyBal(due)}</div>${beforeN ? `<div class="sub tc-bal tc-yr"><span class="tc-cur">${beforeLbl()}:</span> ${moneyBal(before)}</div>` : ''}</div>` : ''}
     ${(function(){
       /* Total Collections in four parts (b295, Gita): on a computer the total top
          left, costs and donations top right, the currencies bottom left and Net
@@ -13194,7 +13409,7 @@ function renderTotals(){
       <div class="tc-q4"><div class="label">Collections by Currency</div><div class="sub tc-bal">${(inPC ? swapLine(got, D0(totUsd, eC)) : moneyBal(got))||'nothing collected yet'}</div></div></div>`;
       /* b647 (Gita, 28 Dec): "Total Collections - Big - everything but pre-orders", "Total Collections (Pre-Order) - Small, gray
          underneath -- just what was collected at the event". Never part of the big figure or of Net Sales. */
-      const pg = collectedAll(poPaysHere()), pks = Object.keys(pg).filter(c=>pg[c] > 0.004).sort();
+      const pg = collectedAll(yrList(poPaysHere())), pks = Object.keys(pg).filter(c=>pg[c] > 0.004).sort();
       const poLine = !pks.length ? '' : `<div class="tc-po"><span class="tc-w">Total Collections <span class="tc-cur">(Pre-Order)</span> </span><span class="tc-cur">${pks.map(c=>esc(cashTrim(pg[c], c))).join(' · ')}</span></div>`;
       return `<div class="tcard usd tc-coll${bcW}">
       <div class="tc-q1"><div class="label">Total Collections</div><div class="value">${D(totUsd, eC, W.tot)}</div></div>
@@ -13216,6 +13431,7 @@ function renderTotals(){
    card goes beneath. */
 function layoutTotals(){
   const box = document.getElementById('totals'); if(!box) return;
+  if(DRAW_END && LH_WAIT){ DRAW_TOT = true; return; }      // b711: just before the boxes are laid out (renderAll0)
   box.classList.remove('tot-sq');
   const cards = [...box.children].filter(c=>c.classList.contains('tcard'));
   const reset = () => cards.forEach(c=>{ c.style.width = ''; c.style.flex = ''; c.style.minWidth = ''; c.style.order = ''; });
@@ -13360,15 +13576,17 @@ let SX_T = 0;
    stay in view and the table scrolls, they take at most 40% of it and long ones wrap, so the figures always have room.
    A table that fits as it is stays as it is. */
 const SX_NAME = 0.4;
-function sxCap(el){
-  if(!el.offsetParent) return;
-  const st = el.querySelector(':scope > .ptg > .ptg-h.ptg-first, :scope > table thead tr:first-child th:first-child');
-  if(!st || getComputedStyle(st).position!=='sticky') return;
-  el.classList.remove('sx-cap');
-  const cap = Math.round(el.clientWidth * SX_NAME);
-  if(el.scrollWidth > el.clientWidth + 2 && st.offsetWidth > cap){ el.style.setProperty('--sx-cap', cap + 'px'); el.classList.add('sx-cap'); }
+const SX_ST = ':scope > .ptg > .ptg-h.ptg-first, :scope > table thead tr:first-child th:first-child';
+/* b711: every table put back first, then all read together, then set: one after the other, the page was laid out again for each. */
+function sxNow(){
+  const L = [...document.querySelectorAll(SX_SEL)]; L.forEach(el=>{ if(el.classList.contains('sx-cap')) el.classList.remove('sx-cap'); });
+  const R = L.map(el=>{ if(!el.offsetParent) return null; const st = el.querySelector(SX_ST); if(!st || getComputedStyle(st).position!=='sticky') return null;
+    const cap = Math.round(el.clientWidth * SX_NAME); return el.scrollWidth > el.clientWidth + 2 && st.offsetWidth > cap ? cap : null; });
+  L.forEach((el, i)=>{ if(R[i]===null) return; el.style.setProperty('--sx-cap', R[i] + 'px'); el.classList.add('sx-cap'); });
+  // One that fits, with no bar to take away, needs nothing more.
+  L.map(el=>!!(el.offsetParent && el.scrollWidth - el.clientWidth > 2) || (el.nextElementSibling && el.nextElementSibling.classList.contains('sx-bar')) || el.classList.contains('sx-l') || el.classList.contains('sx-r'))
+    .forEach((go, i)=>{ if(go) try{ sxCue(L[i]); }catch(e){} });
 }
-function sxNow(){ document.querySelectorAll(SX_SEL).forEach(el=>{ try{ sxCap(el); sxCue(el); }catch(e){} }); }
 function sxAll(){ if(SX_T) return; SX_T = requestAnimationFrame(()=>{ SX_T = 0; sxNow(); }); }
 try{
   new MutationObserver(ms=>{ if(ms.some(m=>![...m.addedNodes, ...m.removedNodes].every(n=>n.classList && n.classList.contains('sx-bar')))) sxAll(); })
@@ -13417,8 +13635,8 @@ function renderInventory(){
     $('#invGrid').innerHTML = `<div class="cash-empty inv-noev">No open events in ${esc(rn)} yet. Your books show here once an event in ${esc(rn)} is open.</div>`;
     return;
   }
-  const s=scopedSales();
-  const allSales=STATE.sales||[];
+  const s=yrRun(scopedSales);   // b716: "sold" on a card is this year's
+  const allSales=yrRun(()=>yrList(STATE.sales||[]));
   let h='';
   // The shelf carries every book on the table — a consignment title is sold the
   // same way, it is only the reporting that keeps them apart.
@@ -13512,7 +13730,7 @@ function renderInventory(){
   });
   // Donations sit on the shelf too — they behave like a title you can always
   // "sell", and carry their own running count.
-  const dons = scopedSales().filter(realDon).length;   // b689: what a buyer paid for shipping is not a donation
+  const dons = s.filter(realDon).length;   // b689: what a buyer paid for shipping is not a donation
   donHtml=`<div class="book sellable don-card" data-id="${DONATION_ID}">
     <div class="top" data-act="donation">
       <div>
@@ -13635,7 +13853,8 @@ function consignmentSummary(){
     </details>`;
 }
 
-function renderTitleList(target){
+function renderTitleList(target){ return yrRun(()=>renderTitleList_(target)); }   // b716: in the range under Show
+function renderTitleList_(target){
   const s=scopedSales();
   // Inside a region, show where each title actually sold — the same chips as the
   // season's warehouse overview, so the shape of a tour reads the same way at
@@ -13692,11 +13911,11 @@ function renderTitleList(target){
    the per-book cost everywhere it is shown: the totals card, the payment
    table, Net Sales by Season and the WhatsApp reports. */
 function salesCosts(){
-  const all = STATE.costs || [];
+  const all = yrList(STATE.costs || []);
   if(!bcMine() || !BC.at){ bcRefresh(); return all; }
   bcRefresh();
   const out = all.filter(c=>!BC.ex.has(String(c.id)));
-  (STATE.sales||[]).forEach(x=>{ const c = x && BC.sales[x.saleId];
+  yrList(STATE.sales||[]).forEach(x=>{ const c = x && BC.sales[x.saleId];
     if(c && Number(c.u) > 0.004) out.push({id:'bc_' + x.saleId, ts:x.ts, location:x.location, cur:'USD', amt:Math.round(Number(c.u)*100)/100,
       category:'Cost of books', note:'Cost of the books sold', partnerId:'', bc:true,
       o:(c.o && typeof c.o==='object') ? c.o : null}); });   // b380: what the copies cost in the bill's own currency
@@ -13741,7 +13960,7 @@ function scopedAllCosts(){
 function seasonNetRows(){
   const one = locs=>{
     const L = new Set(locs), got = {};
-    const ours = (STATE.sales||[]).filter(x=>x && L.has(x.location) && received(x) && !isPartnerSale(x));
+    const ours = yrList(STATE.sales||[]).filter(x=>x && L.has(x.location) && received(x) && !isPartnerSale(x));
     ours.forEach(x=>legs(x).forEach(l=>{ if(l.type && l.type!=='Gift' && l.amt) got[l.cur]=(got[l.cur]||0)+l.amt; }));
     const costs = salesCosts().filter(c=>c && !c.partnerId && L.has(c.location));
     const dons = ours.filter(realDon);   // b689: the buyer's shipping stays in Net, as on the totals card
@@ -13776,13 +13995,14 @@ function renderNetBySeason(el){
     </table></div>
     <div class="hint">*net sales = gross collections - (expenses + donations)</div>`;
 }
-function renderCollectionsByRegion(target){
+function renderCollectionsByRegion(target){ return yrRun(()=>renderCollectionsByRegion_(target)); }   // b716: in the range under Show
+function renderCollectionsByRegion_(target){
   const el = $(target); if(!el) return;
   if(target==='#hqCollBy') return renderNetBySeason(el);
   const curs = curAllCurrencies();
   const calc = (locs, saleOk)=>{
     const got = {}, mine = [], spent = [];
-    (STATE.sales||[]).forEach(x=>{
+    yrList(STATE.sales||[]).forEach(x=>{
       if(!x || !(saleOk ? saleOk(x) : locs.includes(x.location))) return;
       if(pendingFlag(x) || isPartnerSale(x)) return;        // not in hand, or not ours
       mine.push(x);
@@ -13828,7 +14048,8 @@ function renderCollectionsByRegion(target){
     <div class="hint">*net sales = gross sales - (consignment + expenses)</div>`;
 }
 
-function renderPayments(target){
+function renderPayments(target){ return yrRun(()=>renderPayments_(target)); }   // b716: in the range under Show
+function renderPayments_(target){
   /* Every sale feeds this table, consignment included — the money really did
      come through these payment types. What keeps it honest is that consignment
      is tallied in parallel and shown separately inside each row, with a
@@ -14263,6 +14484,8 @@ function logItemHTML(x, opts){
   const when=x.ts?new Date(x.ts).toLocaleString(LOCALE, {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
   // b633: shipped to its buyer. Its step says "Pending Payment" and the rest, so the plain "Pending" is not said twice.
   const shp = ssOf(x), shpB = shp ? `<span class="badge ship ss-${ssStage(shp).k}">${esc(ssStage(shp).t)}</span>` : '';
+  // b715 (Gita, live Build Note #38: "sell to shipping shoul dhave the tracking number on the summary line"): one tap copies it and opens the website.
+  const shpT = shp && SS_TRK_LINE_ON && String(shp.tracking||'').trim() ? trkBtnHTML(String(shp.tracking).trim(), ssUrl(shp)) : '';
 
   // Anything still owed, or a book not yet handed over, needs a second line for
   // the person's name and number. A settled sale says it all on one.
@@ -14414,7 +14637,7 @@ function logItemHTML(x, opts){
     <div class="li-row">
       <span class="li-chev">▶</span>
       <span class="li-book">${(!x._bundle && !isDon && x.bookId) ? bookTitleHTML(bookById(x.bookId)) : esc(book)}</span>
-      ${badge}${cat}${shp && pending && !instPl && !partial ? '' : pend}${shpB}
+      ${badge}${cat}${shp && pending && !instPl && !partial ? '' : pend}${shpB}${shpT}
       ${bits.length?`<span class="li-who">${bits.join(' · ')}</span>`:''}
       <span class="li-amt ${showOwed?'owed':''}">${showOwed
         ? owedLabel+' <span class="li-amt-sub">owed</span>'
@@ -14835,7 +15058,9 @@ function bcRefresh(force){
   BC.busy = true;
   post({action:'bookCostSales'}).then(d=>{ const news = bcTake(d.result); BC.at = Date.now();
     if(news) try{ localStorage.setItem(BC_KEY, JSON.stringify({who:cacheWho(), r:d.result})); }catch(e){}
-    if(news) try{ renderAll(); }catch(e){} }).catch(()=>{}).then(()=>{ BC.busy = false; if(!BC.done){ BC.done = true; try{ renderAll(); }catch(e){} } });
+    if(news) try{ renderAll(); }catch(e){}
+    else document.querySelectorAll('.bc-wait').forEach(x=>x.classList.remove('bc-wait'));   // b713: the same as kept: what was drawn with them shows
+  }).catch(()=>{}).then(()=>{ BC.busy = false; if(!BC.done){ BC.done = true; try{ renderAll(); }catch(e){} } });
 }
 /* Who sees Net Sales on the sales side (b328, Gita: "Net sales is only
    important for people at the universal level and the finance level. No one
@@ -14974,8 +15199,14 @@ function sortedSales(list){
    "Adventures" + "Pending" + "Card" shows pending Adventures sales paid by card.
    A multiple-book sale is judged by every book in it. An empty filter does
    nothing. */
-const LOG_FILTERS = { book:new Set(), status:new Set(), pay:new Set(), seller:new Set() };
-const FACET_LABEL = { book:'Books', status:'Status', pay:'Payment', seller:'Seller' };
+const LOG_FILTERS = { book:new Set(), status:new Set(), pay:new Set(), seller:new Set(), year:new Set() };
+const FACET_LABEL = { book:'Books', status:'Status', pay:'Payment', seller:'Seller', year:'Year' };
+/* b716 (Gita: "all the sales that happened in the date range get categorized in the sales log as 2026 (Kind of the way that books have
+   a "Big Books" then the books ...) You can add a filter that says "Year" and will have whatever years are available"): where sales go by
+   their own day (Year-Round, Global Level), the log is under year headings. A season of one year needs none. */
+const yrLogOn = () => YEARS_ON && !!STATE && !yrSeasonYr();
+function yrLogYear(x){ const ms = yrMsOf({ts:x.ts}); return ms===null ? yrNow() : yrOfMs(ms); }
+function yrLogYears(rows){ if(!yrLogOn()) return []; const L = [...new Set(rows.map(yrLogYear))].sort((a, b)=>b - a); return L.length > 1 || (L.length && L[0]!==yrNow()) ? L : []; }
 /* b621 (Gita, practice Build Note 27 Dec: "I'd like a sellers sort in the sales log for those who can see all the sales at
    once. (Not needed in Seller Permissions)"). */
 const SELLER_SORT_ON = true;   // b626: live (Gita, 27 Dec 2026, 9:41 AM IST: "all live")
@@ -15024,6 +15255,7 @@ function passesLogFilter(x){
     const types = salePayTypes(x);
     if(![...F.pay].some(t=>types.has(t))) return false;
   }
+  if(F.year.size && yrLogOn() && !F.year.has(String(yrLogYear(x)))) return false;
   if(F.seller && F.seller.size && sellerSortOk() && !F.seller.has(saleSeller(x))) return false;
   return true;
 }
@@ -15070,11 +15302,12 @@ window.addEventListener('resize', ()=>fitLogFilter());
    should just click or unclick the check boxes and the sort should happen."): each tick already sorts at once, so the
    filter lists lose their Done button; Clear stays, and a tap anywhere else closes the list. Live. */
 const SORT_NODONE_ON = true;
-function logFilterCount(){ return LOG_FILTERS.book.size + LOG_FILTERS.status.size + LOG_FILTERS.pay.size + (sellerSortOk() ? LOG_FILTERS.seller.size : 0); }
+function logFilterCount(){ return LOG_FILTERS.book.size + LOG_FILTERS.status.size + LOG_FILTERS.pay.size + (sellerSortOk() ? LOG_FILTERS.seller.size : 0) + (yrLogOn() ? LOG_FILTERS.year.size : 0); }
 
 function renderLogFilter(){
   const log = groupBundles(logSales());
   document.querySelectorAll('.lf-seller').forEach(w=>{ w.hidden = !sellerSortOk(); });
+  document.querySelectorAll('.lf-year').forEach(w=>{ w.hidden = !yrLogOn(); });
   document.querySelectorAll('.flt-btn[data-facet]').forEach(btn=>{
     const f = btn.dataset.facet, n = LOG_FILTERS[f].size;
     btn.textContent = FACET_LABEL[f] + (n ? ` (${n})` : '') + ' ▾';
@@ -15113,6 +15346,10 @@ function renderLogFilter(){
       const opts = order.filter(t=>present.has(t));
       return opts.length ? opts.map(t=>box('pay',t,t)).join('')
                          : '<div class="lf-empty">No payments yet.</div>';
+    },
+    year(){
+      const ys = [...new Set(log.map(yrLogYear))].sort((a, b)=>b - a);
+      return ys.length ? ys.map(y=>box('year', String(y), String(y))).join('') : '<div class="lf-empty">No sales yet.</div>';
     },
     seller(){
       const names = [...new Set(log.map(saleSeller))].sort((a,b)=>a.localeCompare(b));
@@ -15220,7 +15457,9 @@ function renderLog(){
     btn.textContent = (LABELS[btn.dataset.sort] || btn.dataset.sort)
       + (on ? (LOG_SORT.dir<0?' ↓':' ↑') : '');
   });
-  $('#log').innerHTML = s.length? s.map(x=>logItemHTML(x)).join('')
+  { const L = $('#log'); if(L.classList) L.classList.toggle('log-long', s.length > 30); }   // b711: only a log that scrolls in its own box, so the page never changes height
+  const yrs = yrLogYears(s); let yrAt = 0;   // b716: a heading where the year changes
+  $('#log').innerHTML = s.length? s.map(x=>{ const y = yrs.length ? yrLogYear(x) : 0, h = y && y!==yrAt ? `<div class="sec-h yr-h no-edit">${y}</div>` : ''; yrAt = y; return h + logItemHTML(x); }).join('')
     : logFilterCount()
       ? `<div class="empty">No sales match those filters.<br><button class="btn btn-ghost btn-sm" data-act="lfclear" style="margin-top:8px">Clear the filter</button></div>`
       : `<div class="empty">No sales yet.</div>`;
@@ -15438,7 +15677,7 @@ function hqSummaryOrder(){
   /* b514 (Gita, 20 Dec, Build Notes: "There is an issue with seeing books in transit at the global level"): since b477
      hid Global Level's Sales Portal, the Books in Transit cards went with it, so a batch coming to Global Level could not
      be seen or received there (the To Do Summary's "Global Level · Go ›" led nowhere). They sit under the To Do Summary. */
-  const want = [inv, $('#hqTodoPanel'), HQ_TRANSIT_ON ? $('#transitPanel') : null, $('#hqTitlePanel'), sec('#hqCollBy'), sec('#hqPayBody'), sec('#hqSalesBy')].filter(Boolean);
+  const want = [inv, globSeller() ? document.querySelector('section.panel[data-fold="log"]') : null, $('#hqTodoPanel'), HQ_TRANSIT_ON ? $('#transitPanel') : null, $('#hqTitlePanel'), sec('#hqCollBy'), sec('#hqPayBody'), sec('#hqSalesBy')].filter(Boolean);
   if(want.every((el,i)=>flow.children[i]===el)) return;
   want.slice().reverse().forEach(el=>flow.prepend(el));
   const h = $('#hqWhPanel > h2'); if(h && h.firstChild && h.firstChild.nodeType===3) h.firstChild.textContent = 'Warehouse Overview ';
@@ -15726,14 +15965,16 @@ function actingRole(){
   return 'U';
 }
 // b486: a Regional Seller is a Seller at every event of its region (practice first, server REGSELL_ON).
-const plainSeller = () => isSeller() && (actingRole()==='S' || actingRole()==='RS');
+const plainSeller = () => isSeller() && (actingRole()==='S' || actingRole()==='RS' || globSeller());   // b712
+/* b712 (Gita, 30 Dec 2026): a Global Seller at the Global warehouse, who is sent only their own sales. */
+const globSeller = () => isSeller() && actingRole()==='GS';
 /* The Event Leads a seller hands cash to: a Regional Seller's are those of the event it is at (b486). */
 function myLeads(){
   /* b616 (Gita, 27 Dec 7:47 AM IST: "when there is someone in charge of cash, then anyone who isn't in charge of it (even
      admins) should have a "hand cash over" button"): practice. Cash goes to that person. */
   { const o = rcHandTo(CUR_LOC); if(o) return [{email:o.email, name:o.name}]; }
   // b568: with several roles, those of whichever role sells at this place.
-  const all = STATE && STATE.combo ? myGroup().filter(g=>g.placeId===CUR_LOC || g.role==='RS').flatMap(g=>g.leads||[]).filter((l,i,a)=>a.findIndex(x=>x.email===l.email && (x.eventId||CUR_LOC)===(l.eventId||CUR_LOC))===i)
+  const all = STATE && STATE.combo ? myGroup().filter(g=>globSeller() ? g.role==='GS' : g.placeId===CUR_LOC || g.role==='RS').flatMap(g=>g.leads||[]).filter((l,i,a)=>a.findIndex(x=>x.email===l.email && (x.eventId||CUR_LOC)===(l.eventId||CUR_LOC))===i)
     : ((actingGrant()||{}).leads)||[];
   const out = all.some(l=>l.eventId) ? all.filter(l=>!l.eventId || l.eventId===CUR_LOC) : all;
   if(out.length) return out;
@@ -15928,7 +16169,8 @@ function hasMyCash(){
    Not received. It goes away once nothing is waiting. Practice first. */
 const RECV_BOX_ON = true;   // live since b667 (with RECV_BAR_ON: the bar, not the old tile)
 const MINE_WIDE_ON = PRACTICE_NEW;   // b654: My cash grows wider for its lines (see layoutTotals)
-function recvTileHTML(){
+function recvTileHTML(){ return yrOff(recvTileHTML_); }   // b716: cash is never by the year
+function recvTileHTML_(){
   if(!RECV_BOX_ON || RECV_BAR_ON || !STATE || !ME) return '';
   const hs = handoversHere().filter(h=>mayAnswer(h)).sort((a,b)=>new Date(a.ts)-new Date(b.ts));
   if(!hs.length) return '';
@@ -15971,9 +16213,10 @@ function mcWaitLines(list){
     return `${esc(cs.map(c=>cashTrim(g.a[c], c)).join(' · ') || moneyLine(g.a))} waiting for ${esc(k)} to confirm${g.n > 1 ? ` <span class="mc-n">(${g.n} handovers)</span>` : ''}`; });
 }
 /* The window itself; only a Seller hands the cash over from it (a lead uses Track Cash). */
-function myCashTileHTML(){
+function myCashTileHTML(){ return yrOff(myCashTileHTML_); }   // b716: cash is never by the year
+function myCashTileHTML_(){
   const rh = rcHandTo(CUR_LOC), cash = myCash(), leads = plainSeller() || rh ? myLeads() : [];
-  const to = leads.length===1 ? leads[0].name : 'your Event Lead';
+  const to = leads.length===1 ? leads[0].name : globSeller() ? 'someone at Global Level' : 'your Event Lead';
   const withMe = moneyLine(cash.withMe);
   return `<div class="tcard usd tc-mine"><div class="label">My cash</div>
       <div class="value my-cash">${withMe ? esc(Object.keys(cash.withMe).filter(c=>Math.abs(cash.withMe[c]) > 0.004).sort().map(c=>cashTrim(cash.withMe[c],c)).join(' · ') || withMe) : '—'}</div>
@@ -16000,7 +16243,7 @@ function sellerTilesHTML(){
     <div class="tcard"><div class="label">My sales</div>
       <div class="value">${c.sold}<span class="value-lbl">sold</span>${c.pre?`<span class="value-pre">${preNote(c)}</span>`:''}</div>
       <div class="sub">${giftNote(c) || (myName() ? 'by ' + esc(myName()) : '&nbsp;')}</div></div>
-    ${WHOLE_EVENT_ON ? (()=>{ /* b427 (Gita, 16 Dec, practice; live b454): the books sold here by everyone selling, beside their own. */
+    ${WHOLE_EVENT_ON && !globSeller() ? (()=>{ /* b427 (Gita, 16 Dec, practice; live b454): the books sold here by everyone selling, beside their own. */
       const books = scopedSales().filter(x=>x.bookId && !isPartnerSale(x)), all = bookCounts(books);
       if(TEAM_KINDS_ON) return `<div class="tcard"><div class="label">${CUR_LEVEL==='event' ? 'Whole event' : 'Everyone here'}</div>
       <div class="value tm-kinds">${teamKindsHTML(books)}</div>
@@ -16137,8 +16380,10 @@ function renderSellers(){
     return `<tr>${label!==null?`<td class="sb-place">${esc(label)}</td>`:''}<td>${cell(p.taken)}</td><td><b>${cell(p.withThem)}</b></td>
       <td>${cell(sub)}${moneyLine(p.waiting)?`<div class="muted-note">${esc(moneyLine(p.waiting))} awaiting confirmation</div>`:''}</td></tr>`;
   };
-  const keys = Object.keys(sellers).filter(k=>sellers[k].list.length || sellers[k].money.length || moneyLine(sellers[k].received) || moneyLine(sellers[k].waiting))
-    .sort((a,b)=>sellers[b].list.length-sellers[a].list.length);
+  // b716: what each one sold and took goes by Show; the cash they hold, inside, does not. Someone with nothing in the range shows only while they hold cash.
+  yrRun(()=>Object.values(sellers).forEach(g=>{ g.yl = yrList(g.list); g.ym = yrList(g.money); g.off = !!YRF; }));
+  const keys = Object.keys(sellers).filter(k=>{ const g = sellers[k]; return g.off ? g.yl.length || g.ym.length || moneyLine(g.withThem) || moneyLine(g.waiting) : g.list.length || g.money.length || moneyLine(g.received) || moneyLine(g.waiting); })
+    .sort((a,b)=>sellers[b].yl.length-sellers[a].yl.length);
   $('#sellerList').innerHTML = keys.map(k=>{
     const g = sellers[k], open = SB_OPEN.has(k);
     const mineAsks = asks.filter(h=>handKey(h)===k);
@@ -16148,9 +16393,9 @@ function renderSellers(){
         <span class="tw">${open?'▾':'▸'}</span>
         <span class="sb-who">${esc(g.name || '(no name given)')}${mineAsks.length
           ? `<span class="sb-badge" title="${mineAsks.length} cash handover${mineAsks.length===1?'':'s'} waiting">${mineAsks.length}</span>` : ''}</span>
-        <span class="sb-fig"><b>${sold(g.list,'big')}</b> Big Books</span>
-        <span class="sb-fig"><b>${sold(g.list,'aotm')}</b> Adventures</span>
-        <span class="sb-fig sb-money"><b>${cell(collectedAll(g.money))}</b></span>
+        <span class="sb-fig"><b>${sold(g.yl,'big')}</b> Big Books</span>
+        <span class="sb-fig"><b>${sold(g.yl,'aotm')}</b> Adventures</span>
+        <span class="sb-fig sb-money"><b>${cell(collectedAll(g.ym))}</b></span>
       </button>
       <div class="sb-cash"${open?'':' hidden'}>
         <table class="sb-table"><thead><tr>${places?'<th></th>':''}<th>Received</th><th>Pending submission</th><th>Submitted</th></tr></thead>
@@ -23193,9 +23438,63 @@ function finIdx(){
   D.seasons.forEach(x=>I.s[x.id]=x); D.regions.forEach(x=>I.r[x.id]=x); D.events.forEach(x=>I.e[x.id]=x);
   return I;
 }
-function finFiltered(f){
-  const D = FIN.D;
-  const ok = x => (!f.s || x.s===f.s) && (!f.r || x.r===f.r) && (!f.e || x.e===f.e) && (!f.f || x.f===f.f) && (!f.uE || f.uE.includes(x.e) || (f.u && !x.e && x.u===f.u)) &&
+/* ---- Years in Finance (b716, Gita, 29 Dec 2026: "For finances: Same as the sales pages, the slate is wiped clean and we look at
+   sales only from 2027 ... It should say, "overview - 2027) Expenses - 2027 ... In the overview date range, I need a dropdown added.
+   Last month, 3 months, six months, year, all time, individual years") ----
+   The same rule as the sales pages (yrRun), on Finance's own rows: a season with a year of its own counts whole in it, the rest by
+   the day in India. Dates typed in From and To take over; choosing under Show clears them. Reimbursements and Per-Book
+   Calculations are never by the year. */
+const YR_FIN = 'tbs_finshow';
+const finYrOn = () => YEARS_ON && !!FIN.D;
+const finYrDates = () => !!(FIN.f.from || FIN.f.to);
+const finYrSeason = () => { const s = finScopeF().s, x = s && FIN.D.seasons.find(v=>v.id===s); return (x && x.yr) || 0; };
+const finYrCur = () => { const f = finScopeF(); return f.s || f.r || f.e || f.f ? null : yrCurSeason(FIN.D.seasons); };
+function finYrKey(){
+  const own = finYrSeason(), def = 'y:' + (own || yrNow());
+  let k = ''; try{ k = sessionStorage.getItem(YR_FIN) || ''; }catch(e){}
+  if(k==='all' || YR_MONTHS.some(m=>m[0]===k)) return k;
+  if(k==='cur') return finYrCur() ? k : def;
+  if(k[0]==='y'){ const n = Number(k.slice(2)); if(own ? n===own : n > 2000 && n <= yrNow()) return k; }
+  return def;
+}
+const finDayPlus = x => { if(!x.i) return x.d; const t = new Date(x.d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + 1); return t.toISOString().slice(0, 10); };
+const yrDayStr = ms => new Date(ms + YR_IST).toISOString().slice(0, 10);
+function finYrPred(){
+  if(!finYrOn() || finYrDates()) return null;
+  const key = finYrKey(); if(key==='all') return null;
+  if(key==='cur'){ const c = finYrCur(); return {f:x=>x.s===c.id, e:()=>false}; }
+  const yr = {}; FIN.D.seasons.forEach(x=>{ yr[x.id] = x.yr || 0; });
+  if(key[0]==='y'){ const n = Number(key.slice(2)), next = yrDayStr(yrStart(YR_FROM));
+    const of = x => { if(yr[x.s]) return yr[x.s]; const d = finDayPlus(x), y = Number(d.slice(0, 4)); return !y ? null : d >= next ? Math.max(YR_FROM, y) : y; };
+    return {f:x=>{ const y = of(x); return y===null || y===n; }, e:x=>{ const y = of(x); return y!==null && y < n; }}; }
+  const from = yrDayStr(yrBack(YR_MONTHS.find(m=>m[0]===key)[2]));
+  return {f:x=>finDayPlus(x) >= from, e:x=>finDayPlus(x) < from};
+}
+const finYrLabel = () => finYrDates() ? (FIN.f.from || 'the start') + ' to ' + (FIN.f.to || 'today') : (k=>k==='cur' ? finYrCur().name : yrLabel(k))(finYrKey());
+/* " - 2027" after a heading. */
+const finYrHead = () => finYrOn() ? ` <span class="fp-yr no-edit">- ${esc(finYrLabel())}</span>` : '';
+const finYrTag = () => finYrOn() ? ' - ' + finYrLabel() : '';
+function finYrShowHTML(){
+  if(!finYrOn()) return '';
+  const own = finYrSeason(), f = finScopeF(), yr = {}, years = new Set([own || yrNow()]);
+  if(!own){ FIN.D.seasons.forEach(x=>{ yr[x.id] = x.yr || 0; }); const next = yrDayStr(yrStart(YR_FROM));
+    FIN.D.sales.concat(FIN.D.expenses).forEach(x=>{ if(f.s && x.s!==f.s) return; const d = finDayPlus(x); years.add(yr[x.s] || (d >= next ? Math.max(YR_FROM, Number(d.slice(0, 4))) : Number(d.slice(0, 4)))); }); }
+  const ys = [...years].filter(y=>y > 2000).sort((a, b)=>b - a), dates = finYrDates();
+  return `<label class="fin-yr">Show<select id="finShow">${dates ? '<option value="dates" selected>Dates I choose</option>' : ''}${yrOptsHTML(dates ? '' : finYrKey(), ys, finYrCur())}</select></label>`;
+}
+function finYrBind(root){ const el = root && root.querySelector('#finShow'); if(!el) return;
+  el.addEventListener('change', ()=>{ if(el.value==='dates') return; try{ sessionStorage.setItem(YR_FIN, el.value); }catch(e){} FIN.f.from = ''; FIN.f.to = ''; finRender(); }); }
+function finYrReset(){ try{ sessionStorage.removeItem(YR_FIN); }catch(e){} }
+/* "things pending from 2026 should still show, and should not be erased": still owed to us, and still to pay back, from before the range. */
+function finYrOld(){
+  const P = finYrPred(); if(!P) return null;
+  const {sales, exps} = finFiltered(FIN.f, true), a = finAgg(sales.filter(P.e), exps.filter(P.e)), k = finYrKey(), y = Number(k.slice(2)) - 1;
+  const lbl = k[0]==='y' ? 'From ' + y + (y > 2026 ? ' and before' : '') : 'From before';
+  return {pend: finPending(a) ? lbl + ': ' + finUsd(a.pend, a.ePend) : '', cur: finPending(a) ? finCurs(a.cur.pend) : '', reimb: finToRepay(a) ? lbl + ', still to pay back: ' + finUsd(a.reimb, a.eReimb) : ''};
+}
+function finFiltered(f, anyYear){
+  const D = FIN.D, P = anyYear ? null : finYrPred();
+  const ok = x => (!P || P.f(x)) && (!f.s || x.s===f.s) && (!f.r || x.r===f.r) && (!f.e || x.e===f.e) && (!f.f || x.f===f.f) && (!f.uE || f.uE.includes(x.e) || (f.u && !x.e && x.u===f.u)) &&
     (!f.from || x.d >= f.from) && (!f.to || x.d <= f.to);
   return { sales: D.sales.filter(ok), exps: D.expenses.filter(ok) };
 }
@@ -23205,6 +23504,7 @@ function finDrawAll(){ finRender(); }
 function finFiltersHTML(f, search){
   return `<div class="fin-filters">
     ${search ? finSearchHTML() : ''}
+    ${finYrShowHTML()}
     <label>From<input type="date" data-ff="from" value="${esc(f.from)}"></label>
     <label>To<input type="date" data-ff="to" value="${esc(f.to)}"></label>
     ${finCurPickHTML()}
@@ -23375,7 +23675,7 @@ function finOvwCols(){
     {l:'Net', cls:'fin-big fin-netc', f:a=>Object.assign(finNetParts(a), {neg: a.net < -0.004})},
     {l:'Margin', cls:'fin-mg', f:a=>({v: a.margin===null ? '—' : finVal({pct:true}, a.margin), neg: a.margin!==null && a.margin < 0})}];
 }
-function finOverviewFigs(a){
+function finOverviewFigs(a, old){   // old (b716): what is still waiting from before the range
   const g = finGrossParts(a), e = finExpParts(a), n = finNetParts(a);
   return [
     {k:'bb',   l:'Big Books Sold',    v:finUsd(a.bbu, a.eBb), sub:finDist(a.bb, a.bbg)},
@@ -23383,9 +23683,9 @@ function finOverviewFigs(a){
     ...(a.ot || a.otg ? [{k:'ot', l:'Other Sold', v:finUsd(a.otu, a.eOt), sub:finDist(a.ot, a.otg)}] : []),
     ...secExtra().filter(k=>a[k] || a[k+'g']).map(k=>({k, l:CAT_SHORT[k] + ' Sold', v:finUsd(a[k+'u'], a[finEK(k)]), sub:finDist(a[k], a[k+'g'])})),
     {k:'don',  l:'Donations',         v:finUsd(a.don, a.eDon), sub:'', cur:finCurs(a.cur.don)},
-    {k:'pend', l:'Pending Payments',  v:finUsd(a.pend, a.ePend), sub:'', cur:finCurs(a.cur.pend)},
+    {k:'pend', l:'Pending Payments',  v:finUsd(a.pend, a.ePend), sub:'', cur:finCurs(a.cur.pend), old: old && old.pend ? old.pend + (old.cur ? ' (' + old.cur + ')' : '') : ''},
     {k:'gross', l:g.l,                v:g.v, sub:'', ex:g.ex, cur:finCurs(a.cur.coll)},
-    {k:'exp',  l:e.l,                 v:e.v, sub:'', ex:e.ex, cur:finCurs(a.cur.exp)},
+    {k:'exp',  l:e.l,                 v:e.v, sub:'', ex:e.ex, cur:finCurs(a.cur.exp), old: old ? old.reimb : ''},
     {k:'net',  l:n.l,                 v:n.v, sub:a.margin===null ? '' : 'Margin ' + finVal({pct:true}, a.margin), ex:n.ex}]
     /* b436 (Gita, 17 Dec 12:08 IST): "NET always as the first number you see in Overview … its own line"
        (practice). The WhatsApp report follows the same order. */
@@ -23439,13 +23739,13 @@ function finOverviewRows(){
 }
 const finRepBtn = (part, title) => `<button type="button" class="btn btn-gold btn-sm sec-rep" data-act="finrep" data-part="${part}" title="${esc(title || 'Copy just this section for WhatsApp')}">📋</button>`;
 function finOverviewHTML(){
-  const O = finOverviewRows(), a = O.total, figs = finOverviewFigs(a);
+  const O = finOverviewRows(), a = O.total, figs = finOverviewFigs(a, finYrOld());
   /* b436: Net is a line of its own above the rest, everything in it on one line, an umbrella over the
      other figures. It scrolls sideways rather than spill if a phone is too narrow. */
   const netLine = m => `<div class="fin-tile fin-net fin-netline"><span class="fin-tl">${esc(m.l)}</span><span class="fin-tv">${m.v}</span>${
     m.sub ? `<span class="fin-ts">${esc(m.sub)}</span>` : ''}${m.ex ? `<span class="fin-ts fin-ex-l">${esc(m.ex).replace(/(\S*\$[\d,.]+)/, '<span class="fin-nw">$1</span>')}</span>` : ''}</div>`;
   const tiles = figs.map(m=>NET_TOP_ON && m.k==='net' ? netLine(m) : `<div class="fin-tile${m.k==='net'?' fin-net':''}${m.k==='exp'?' fin-exp':''}"><div class="fin-tl">${esc(m.l)}</div>
-    <div class="fin-tv">${m.v}</div>${m.sub ? `<div class="fin-ts">${finSubH(m.sub)}</div>` : ''}${m.cur ? `<div class="fin-ts fin-cur">${esc(m.cur)}</div>` : ''}${finExHTML(m, 'fin-ts')}</div>`).join('');
+    <div class="fin-tv">${m.v}</div>${m.sub ? `<div class="fin-ts">${finSubH(m.sub)}</div>` : ''}${m.cur ? `<div class="fin-ts fin-cur">${esc(m.cur)}</div>` : ''}${finExHTML(m, 'fin-ts')}${m.old ? `<div class="fin-ts fin-old">${esc(m.old)}</div>` : ''}</div>`).join('');
   /* The table under the totals (b297, Gita): for Big Books, Adventures and
      Other each Sold, Gifted, Distributed and Gross; then Total Gross, the
      rest, and Margin in a column of its own. It scrolls sideways when it
@@ -23599,10 +23899,10 @@ const qbIn = (pl, y) => !pl.length || pl.some(p=>p.t==='s' ? y.s===p.x.id : p.t=
    Finance's year is the fiscal year, from 8 October (Gita, 2026-10-20; it
    may move to 1 October, which is this one line). "2026–27" runs from
    8 Oct 2026 to 7 Oct 2027. */
-const FY_START = '10-08';
+const FY_START = YEARS_ON ? '01-01' : '10-08';   // b716 (Gita: "New Year - New Financial Year"): the calendar year, practice first
 const fyOf = d => { const y = Number(String(d).slice(0,4)); return String(d).slice(5,10) >= FY_START ? y : y - 1; };
 const fyRange = y => ({from:y + '-' + FY_START, to:qbShift((y+1) + '-' + FY_START, 0, -1)});
-const fyLabel = y => y + '–' + String(y+1).slice(2);
+const fyLabel = y => YEARS_ON ? String(y) : y + '–' + String(y+1).slice(2);
 function qbRange(st){
   const now = new Date(), y = now.getUTCFullYear(), m = now.getUTCMonth();
   const ym = (yy, mm) => new Date(Date.UTC(yy, mm, 1));
@@ -24236,7 +24536,7 @@ function finCompareHTML(){
       ${D.mayEdit ? `<div class="muted-note">Rename a group here to move it: type the name of another group to join it, or a new name to start one.</div>` : ''}</div>`;
 }
 function finBind(){
-  const m = finRoot();
+  const m = finRoot(); finYrBind(m);
   m.querySelectorAll('[data-ff]').forEach(el=>el.addEventListener('change', ()=>{
     FIN.f[el.dataset.ff] = el.value; finDrawAll();
   }));
@@ -24388,6 +24688,7 @@ async function finGo(sec, scope, opt){
   FINP.on = true; FINP.sec = sec; FINP.scope = scope;
   document.body.classList.add('fin-mode'); $('#finPage').hidden = false;
   try{ hdrPortal(); }catch(e){}
+  try{ undoBarShow(); }catch(e){}   // b715
   /* Opened before on this device (b284, "slow for finances to load"): the
      figures it last saw show at once, and the latest replace them by
      themselves a moment later. */
@@ -24520,6 +24821,7 @@ function finLeave(opt){
   if(!FINP.on) return;
   FINP.on = false; document.body.classList.remove('fin-mode'); $('#finPage').hidden = true; FIN.menuOnce = false; FIN.navH = ''; FIN.secsH = '';
   applyLevelTheme(); try{ hdrPortal(); }catch(e){}
+  try{ undoBarShow(); }catch(e){}   // b715
   if(!opt.fromHistory && /^#finance/.test(location.hash)) history.pushState(null, '', location.pathname + location.search);
   if(!opt.quiet) renderAll();
 }
@@ -24627,7 +24929,7 @@ function finRender0(){
   if(sec==='todo'){ finDraw(); return; }
   if(sec==='expenses' || sec==='perbook'){
     /* Expenses on their own again (b305, Gita): Dollars Received moved to the Overview. */
-    $('#fpBody').innerHTML = `<h2 class="fp-h">${sec==='perbook' ? 'Per-Book Calculations' : 'Expenses'} ${finRepBtn('expenses')} ${finCsvBtn('expenses')}</h2>${finScopeNote()}${
+    $('#fpBody').innerHTML = `<h2 class="fp-h">${sec==='perbook' ? 'Per-Book Calculations' : 'Expenses' + finYrHead()} ${finRepBtn('expenses')} ${finCsvBtn('expenses')}</h2>${finScopeNote()}${
       sec==='perbook' ? '<div class="muted-note fin-pb-note">How each printing and shipping bill is shared out over its books: a line for each place the books went to, with what it carries now. Each bill itself, whole, is in Expenses.</div>' : ''}
       <div class="fin-one"><section class="fin-col" id="finExS">${finExpSecHTML()}</section></div>`;
     finBindExpSec(); finChartsMount(); return;
@@ -24647,7 +24949,7 @@ function finRender0(){
   FIN.f = Object.assign({}, FIN.f, f);
   const title = finSecName(sec);
   /* Practice (b305, Gita): Dollars Received under the table. */
-  $('#fpBody').innerHTML = `<h2 class="fp-h">${title} ${finRepBtn('figures')} ${finCsvBtn('overview')}</h2>${finScopeNote()}${finOverviewHTML()}${
+  $('#fpBody').innerHTML = `<h2 class="fp-h">${title}${finYrHead()} ${finRepBtn('figures')} ${finCsvBtn('overview')}</h2>${finScopeNote()}${finOverviewHTML()}${
     `<section class="fin-dr-ov" id="finDrS">${finDrSecHTML()}</section>`}`;
   finBind(); finDrBind();
   finChartsMount();
@@ -24681,6 +24983,7 @@ function bcCardTitle(x){
 /* A shipping cost's share at a place its books were sent on to (b344): its
    own amount only, not the whole batch's Original. */
 const bcShipShare = x => !!(x.of && x.bookLink && (x.bookLink.k==='ship' || x.bookLink.k==='tx' || (x.bookLink.k==='print' && x.bookLink.ship)));
+const finInScope = (x, f) => (!f.s || x.seasonId===f.s) && (!f.r || x.regionId===f.r) && (!f.e || x.location===f.e) && (!f.f || x.location===f.f) && (!f.uE || f.uE.includes(x.location));
 function finExpList(){
   const f = finScopeF(), usd = {}, ff = FIN.f;
   const ux = {}, fx = {}; ((FIN.D && FIN.D.expenses) || []).forEach(x=>{ usd[x.id] = x.usd; ux[x.id] = x.usdExact; fx[x.id] = x; });
@@ -24694,7 +24997,9 @@ function finExpList(){
     // Its share here is a cost of this place, never a second thing to pay back.
     all.push(Object.assign({}, x, {id:d.id, of:d.of, amt0:x.amt0!=null ? x.amt0 : x.amt, amt:d.amt, bh:d.bh, bw:null, rb0:null, bn:d.bn, pn:d.pn, date:d.d, location:d.loc, regionId:d.rg, seasonId:d.s, placeLabel:d.pl, receipts:[],
       kind: x.kind==='reimburse' ? 'record' : x.kind, status: x.kind==='reimburse' ? 'recorded' : x.status})); });
-  return all.filter(x=>(!f.s || x.seasonId===f.s) && (!f.r || x.regionId===f.r) && (!f.e || x.location===f.e) && (!f.f || x.location===f.f)
+  const P = FINP.sec==='expenses' ? finYrPred() : null, dy = x => ({s:x.seasonId, d:x.date});   // b716: Reimbursements and Per-Book Calculations are never by the year
+  finExpList.old = !P ? [] : all.filter(x=>P.e(dy(x)) && x.kind==='reimburse' && x.status==='pending' && !x.partnerId && finInScope(x, f)).map(x=>Object.assign({}, x, {usd:usd[x.id], usdExact:ux[x.id]}));
+  return all.filter(x=>(!P || P.f(dy(x))) && (!f.s || x.seasonId===f.s) && (!f.r || x.regionId===f.r) && (!f.e || x.location===f.e) && (!f.f || x.location===f.f)
       && (!f.uE || f.uE.includes(x.location)) && (!ff.from || x.date >= ff.from) && (!ff.to || x.date <= ff.to))
     .map(x=>Object.assign({}, x, { desc: bcCardTitle(x), desc0: x.desc, usd: usd[x.id]===undefined ? null : usd[x.id], usdExact: ux[x.id], who: x.forName || x.byName || '',
       type: x.category==='Other' && x.catOther ? 'Other: ' + x.catOther : (x.category || 'Other') }));
@@ -24713,6 +25018,8 @@ function finExpTotals(list){
     if(x.kind==='reimburse' && x.status==='pending'){ const y = rbFix(x); T.due += y.usd || 0; T.dueN++; (T.dueList = T.dueList || []).push(y); if(!x.usdExact) T.estDue = 1; }
   });
   T.current = T.all - T.due;
+  if(list.length===undefined || !finYrOn()) return T;
+  T.old = (finExpList.old || []).map(rbFix);   // b716
   return T;
 }
 /* ---- Dollars received (b267, Gita): "took X in Y currency from this event,
@@ -24904,13 +25211,14 @@ function finMix(o){
   return ks.map(c=>c==='USD' ? finUsd(o[c]) : cashFmt(o[c], c)).join(' + ');
 }
 function finExpFigs(T){
-  const ex = {l:'Expenses', v:finUsd(T.current, T.est), sub:'', ex:T.due > 0.004 ? 'Expected ' + finUsd(T.all, T.est) : ''};
+  const ex = {l:'Expenses', v:finUsd(T.current, T.est), sub:'', ex:T.due > 0.004 ? 'Expected ' + finUsd(T.all, T.est) : '',
+    old: T.old && T.old.length ? (k=>k[0]==='y' ? 'From ' + (Number(k.slice(2)) - 1) + (Number(k.slice(2)) > 2027 ? ' and before' : '') : 'From before')(finYrKey()) + ', still to pay back: ' + (finPayText(T.old) || finUsd(T.old.reduce((t, x)=>t + (x.usd||0), 0))) : ''};
   return [ex, {l:'Reimbursements Due', v:esc(finPayText(T.dueList || []) || finUsd(0)), sub: T.dueN ? T.dueN + ' to be reimbursed' : ''}];
 }
 function finExpBarHTML(T, only){
   const figs = finExpFigs(T).filter((m,i)=>only===undefined || i===only);
   return `<div class="fin-tiles ${only===undefined ? 'fin-tiles2' : 'fin-tiles1'}">${figs.map((m,i)=>`<div class="fin-tile${i===0?' fin-exp':''}"><div class="fin-tl">${esc(m.l)}</div>
-    <div class="fin-tv">${m.v}</div>${m.sub ? `<div class="fin-ts">${finSubH(m.sub)}</div>` : ''}${finExHTML(m, 'fin-ts')}</div>`).join('')}</div>`;
+    <div class="fin-tv">${m.v}</div>${m.sub ? `<div class="fin-ts">${finSubH(m.sub)}</div>` : ''}${finExHTML(m, 'fin-ts')}${m.old ? `<div class="fin-ts fin-old">${esc(m.old)}</div>` : ''}</div>`).join('')}</div>`;
 }
 /* b447 (Gita, 17 Dec 13:27 IST: "In the per-book calculations, there should be the ability to see the price
    per book in the region where someone is … Global Level, and then down through the regions … choose the
@@ -25020,7 +25328,7 @@ function finSendLinkModal(){
   if(n) n.focus();
 }
 function finWaExpBar(T, L){
-  finExpFigs(T).forEach(m=>{ L.push(m.l + ' - ' + m.v); if(m.sub) L.push('   ' + m.sub); if(m.ex) L.push('   ' + m.ex.replace(/^(Expected \w+) /, '$1 - ')); });
+  finExpFigs(T).forEach(m=>{ L.push(m.l + ' - ' + m.v); if(m.sub) L.push('   ' + m.sub); if(m.ex) L.push('   ' + m.ex.replace(/^(Expected \w+) /, '$1 - ')); if(m.old) L.push('   ' + m.old); });
 }
 /* Dollars always last and never in brackets (Gita, 2026-10-20): "(500 ден) $9.08",
    so a glance down the list reads dollars, and the bracket shows which are worked out. */
@@ -25163,6 +25471,7 @@ function finExpSecHTML(){
         `<option value="${k}" ${E.sort===k?'selected':''}>${l}</option>`).join('')}</select></label>
       <label>Order<select id="finExDir"><option value="-1" ${E.dir<0?'selected':''}>${E.sort==='date'?'Newest first':E.sort==='amount'?'Largest first':'Z to A'}</option>
         <option value="1" ${E.dir>0?'selected':''}>${E.sort==='date'?'Oldest first':E.sort==='amount'?'Smallest first':'A to Z'}</option></select></label>
+      ${FINP.sec==='expenses' ? finYrShowHTML() : ''}
       <label>From<input type="date" data-ff="from" value="${esc(FIN.f.from)}"></label>
       <label>To<input type="date" data-ff="to" value="${esc(FIN.f.to)}"></label>
     </div>
@@ -25269,7 +25578,8 @@ function finBindExpSec(){
   $('#finExDir').addEventListener('change', e=>{ E.dir = Number(e.target.value); finExpensesRender(); });
   root.querySelectorAll('[data-xf]').forEach(c=>c.addEventListener('change', ()=>{
     const set = c.dataset.xf==='type' ? E.types : E.sts; if(c.checked) set.add(c.value); else set.delete(c.value); finExpensesRender(); }));
-  root.querySelectorAll('[data-ff]').forEach(el=>el.addEventListener('change', ()=>{ FIN.f[el.dataset.ff] = el.value; finExpensesRender(); }));
+  root.querySelectorAll('[data-ff]').forEach(el=>el.addEventListener('change', ()=>{ FIN.f[el.dataset.ff] = el.value; if(YEARS_ON) finRender(); else finExpensesRender(); }));   // b716: the heading names the dates
+  finYrBind(root);
 }
 /* Redraw just the Expenses half, so the Reimbursements half stays as it is. */
 function finExpensesRender(){
@@ -26018,7 +26328,7 @@ function finCsvSave(name, rows){
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['﻿' + rows.map(r=>r.map(cell).join(',')).join('\r\n')], {type:'text/csv'}));
   // Plain letters only: Chrome names the file "download" if it has · or accents.
-  a.download = (name + ' ' + (finScopeName() || 'Everywhere').replace(/ · /g, ' - ') + ' ' + new Date().toISOString().slice(0,10))
+  a.download = (name + (/^(Finance Overview|Expenses)$/.test(name) ? finYrTag() : '') + ' ' + (finScopeName() || 'Everywhere').replace(/ · /g, ' - ') + ' ' + new Date().toISOString().slice(0,10))
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7e]+/g, '-').replace(/[\\/:*?"<>|]+/g, '-') + '.csv';
   document.body.appendChild(a); a.click(); a.remove();
   FIN.lastCsv = {name:a.download, rows};
@@ -26062,15 +26372,16 @@ function finCsvDownload(part){
    "label - value", nothing said twice, and the books in the app's one form,
    27 Sold + 3 Gifts = 30 Distributed. Everything comes from the same figures
    the page draws, so a report never disagrees with the screen. */
-function finWaFigs(a, L){
-  finOverviewFigs(a).forEach(m=>{
+function finWaFigs(a, L, old){
+  finOverviewFigs(a, old).forEach(m=>{
     const zero = {bb:!(a.bb||a.bbg), av:!(a.av||a.avg), don:!a.don, pend:!finPending(a), exp:!a.exp}[m.k];
-    if(zero) return;
+    if(zero && !m.old) return;
     L.push(m.l + ' - ' + m.v);
     if(m.sub) L.push('   ' + m.sub);
     if(m.cur) L.push('   ' + m.cur);
     // Just "Expected" under its figure (Gita, 2026-10-20): the title is not said twice.
     if(m.ex) L.push('   ' + m.ex.replace(/^Expected /, 'Expected - '));
+    if(m.old) L.push('   ' + m.old);
   });
 }
 function finWaRows(L){
@@ -26135,7 +26446,7 @@ function finReportText(part){
     if(L.length>at){ if(!part && heading) L.splice(at, 0, '*' + heading.toUpperCase() + '*'); L.push(''); }
   };
   const O = sec==='overview' ? finOverviewRows() : null;
-  if(part==='figures' || (!part && sec==='overview')) run('Overview', L=>finWaFigs(O.total, L));
+  if(part==='figures' || (!part && sec==='overview')) run('Overview', L=>finWaFigs(O.total, L, finYrOld()));
   if(part==='rows' || (!part && sec==='overview')) run(O.what, finWaRows);
   if(!part && sec==='overview') run('Dollars Received', finWaDr);
   if(part==='report') run('', finWaReport);
@@ -26147,7 +26458,8 @@ function finReportText(part){
   if(!part && (sec==='expenses' || sec==='perbook')) run('', finWaExpenses);
   if(!part && sec==='reimb') run('', finWaReimb);
   if(part==='visual' || (!part && sec==='visual')) run('Expenses by Type', finWaVisual);
-  if(!part && L.length) L.unshift('*' + where + ' — Finance ' + finSecName(sec) + '*', '');
+  if(!part && L.length) L.unshift('*' + where + ' — Finance ' + finSecName(sec) + (sec==='overview' || sec==='expenses' ? finYrTag() : '') + '*', '');
+  else if(L.length && finYrOn() && (sec==='overview' || sec==='expenses') && /^(figures|rows|expenses)$/.test(part||'')) L.unshift('*' + finSecName(sec) + finYrTag() + '*', '');
   return L.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 function finShareReport(part){
@@ -26176,7 +26488,7 @@ const VA = { D:null, q:'', role:'S', placeId:'' };
 /* b475 (Gita chose on a card, 19 Dec 12:48 IST): roles in four categories, App Development, Sales, Logistics,
    Finance, each role indented under its category, highest first. Every role picker uses this (roleItems). */
 const ROLE_GROUPS = [['App Development', ['AD','U']], ['Sales', ['AS','SL','SA','RL','RA','EL','RS','S']],
-  ['Logistics', ['LL','RI','IN']], ['Finance', ['F','FA']]];
+  ['Logistics', ['LL','GS','RI','IN']], ['Finance', ['F','FA']]];
 function roleItems(list){   // list: [{role, name}] -> searchable drop-down items, grouped and indented
   const out = [], by = {}; (list||[]).forEach(r=>{ by[r.role] = r; });
   const placed = new Set();
@@ -26618,6 +26930,24 @@ function lblRestore(el){
    counts like "7 still coming", anything. */
 // Passing messages take a pencil too (b254; live since b275).
 const LBL_SKIP = 'script,style,textarea,select,option,input,svg,.no-edit,.pencil,#bld,[contenteditable]';
+/* b711 (Gita, 29 Dec 2026: "Everything in the app from top to bottom should be instant"): with no pencils showing, only the few
+   pieces whose words have been rewritten matter, so the words on the page are read once and checked against those, instead of
+   gathering every button, note and heading on the page first. Null when that would not find them all. */
+function lblQuick(scope, words, known){
+  for(const t of words) if(t && !/[A-Za-z]{2}/.test(t)) return null;
+  const root = scope===document ? document.body : scope, out = new Set(), seen = new Set(); if(!root) return out;
+  root.querySelectorAll('[data-rewritten]').forEach(el=>out.add(el)); if(root.matches && root.matches('[data-rewritten]')) out.add(root);
+  if(!words.size) return out;
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), look = el => { if(seen.has(el)) return; seen.add(el); if(known(lblTemplate(labelTextOf(el)))) out.add(el); };
+  let n;
+  while((n = walk.nextNode())){
+    let el = n.parentElement;
+    if(!el || /^(SCRIPT|STYLE|TEXTAREA|OPTION)$/.test(el.tagName) || !/[A-Za-z]{2}/.test(n.data)) continue;
+    while(el && lblIsFormatting(el) && el.parentElement && el.parentElement!==document.body){ if(!seen.has(el) && el.matches(EDIT_SEL)) look(el); el = el.parentElement; }
+    if(el) look(el);
+  }
+  return out;
+}
 function lblTargets(scope){
   const out = new Set();
   scope.querySelectorAll(EDIT_SEL).forEach(el=>out.add(el));
@@ -26737,6 +27067,10 @@ function lblSelectPop(pen){
 /** Put your wording in place of the original, wherever it appears. */
 let LBL_BUSY = false;
 const LBL_RETIRED = {'Dialog: Expenses › Expenses':'Expenses and Reimbursements'};
+/* b715 (Gita, live Build Note #37, 28 Dec 2026: App access says, "Cash With People" please decouple these titles and fix.): the
+   Cash Tracker's table headings are plain words ("People", "Locations and Events", "Cash with others", "My cash") that other
+   screens use too, so wording saved for them stays in the Cash Tracker instead of reaching every "People" in the app. */
+const LBL_HERE_ONLY = new Set(['Dialog: Cash Tracker › People', 'Dialog: Cash Tracker › Locations and Events', 'Dialog: Cash Tracker › Cash with others', 'Dialog: Cash Tracker › My cash']);
 function applyLabels(root){
   lblBodyClass();   // pencils show only while editing (b291); the class follows the flag
   /* Looked up on the steady form of the key, so wording saved before — under a
@@ -26752,7 +27086,7 @@ function applyLabels(root){
     /* The same words, wherever else they appear, take the new wording too —
        rewrite "Cash Tracker" once and it changes everywhere. Hiding stays
        where it was asked for. */
-    if(raw[k] && raw[k]!=='\u0000hide') byWords[String(k).split(' › ').slice(1).join(' › ')] = raw[k];
+    if(raw[k] && raw[k]!=='\u0000hide' && !LBL_HERE_ONLY.has(normLabelKey(k))) byWords[String(k).split(' › ').slice(1).join(' › ')] = raw[k];
   });
   const words = new Set(Object.keys(raw).map(k=>String(k).split(' › ').slice(1).join(' › ')));
   // Words cut short at the server's limit are matched by how they begin.
@@ -26769,7 +27103,7 @@ function applyLabels(root){
         if(t) h.setAttribute('data-orig', t);
       }
     });
-    lblTargets(scope).forEach(el=>{
+    ((!EDIT_WORDING && lblQuick(scope, words, known)) || lblTargets(scope)).forEach(el=>{
       if(el.closest(LBL_SKIP)) return;
       if(el.tagName==='BUTTON' && !buttonEditable(el)) return;
       /* With nothing saved for these words and no pencils showing, there is
@@ -26879,7 +27213,7 @@ function editLabelModal(key){
   const labels = Object.assign({}, STATE.labels||{});
   Object.keys(LBL_RETIRED).forEach(k=>{ if(labels[k]===LBL_RETIRED[k]) delete labels[k]; });
   const at = key.split(' › ')[0], words = key.split(' › ').slice(1).join(' › ');
-  const byWords = Object.keys(labels).find(k=>k.split(' › ').slice(1).join(' › ')===words && labels[k]!=='\u0000hide');
+  const byWords = Object.keys(labels).find(k=>k.split(' › ').slice(1).join(' › ')===words && labels[k]!=='\u0000hide' && !LBL_HERE_ONLY.has(normLabelKey(k)));
   const cur = labels[key] || labels[normLabelKey(key)] || (byWords ? labels[byWords] : '');
   /* Opens with the words as they read now, ready to change — not an empty box to
      retype from nothing. */
@@ -26940,7 +27274,7 @@ function labelSave(key, text, origTyped){
 let LBL_IN = null;
 function labelStartText(key, el){
   const labels = STATE.labels||{}, words = key.split(' › ').slice(1).join(' › ');
-  const byWords = Object.keys(labels).find(k=>k.split(' › ').slice(1).join(' › ')===words && labels[k]!=='\u0000hide');
+  const byWords = Object.keys(labels).find(k=>k.split(' › ').slice(1).join(' › ')===words && labels[k]!=='\u0000hide' && !LBL_HERE_ONLY.has(normLabelKey(k)));
   const cur = labels[key] || labels[normLabelKey(key)] || (byWords ? labels[byWords] : '');
   const origTyped = el ? lblTemplate(labelAsTyped(el.getAttribute('data-orightml') || esc(words))) : words;
   return { origTyped, start: (cur && cur!=='\u0000hide') ? cur : origTyped };
@@ -27373,14 +27707,16 @@ function buildReport(part, opts){
   const section = (key, fn) => {
     if(!want(key)) return;
     const at = L.length;
-    fn();
+    // b716: what sold and what came in follow Show, as on the screen; what is waiting does not.
+    if(YEARS_ON && /^(books|cash|netseason)$/.test(key)) yrRun(()=>{ s = yrList(s0); try{ if(!full && yrTag()) L.push('*' + yrTag() + '*', ''); const n = L.length; fn(); if(!full && L.length===n) L.splice(at); } finally{ s = s0; } }); else fn();
     while(L.length>at && L[L.length-1]==='') L.pop();
     if(full){
       const body = L.splice(at);
       if(body.length) chunks[key] = ['*' + TITLE[key] + '*'].concat(body, ['']);
     }else if(L.length>at) L.push('');
   };
-  const s = combo ? (STATE.sales||[]).filter(x=>opts.saleOk ? opts.saleOk(x) : combo.has(x.location)) : scopedSales().concat(opts && opts.sheetPo ? sheetPosHere() : []);
+  let s = combo ? (STATE.sales||[]).filter(x=>opts.saleOk ? opts.saleOk(x) : combo.has(x.location)) : scopedSales().concat(opts && opts.sheetPo ? sheetPosHere() : []);
+  const s0 = s;
   const money = !hideMoney() && !(!combo && rlDue());   // b684
   const nf = n => fmt(n);
   const line = (label, value) => L.push(label + ' - ' + value);
@@ -27569,8 +27905,10 @@ function buildReport(part, opts){
     /* A list of individual transactions with times is the app's own log, not
        something to read on a phone. What is useful is how much each title
        brought in, so that is what this reports. */
+    const rows = combo ? s : s.concat(sheetSoldHere()), yrs = yrLogYears(rows);   // b716: year by year, as the log's headings
+    (yrs.length ? yrs : [0]).forEach(yr=>{ if(yr){ gap(); L.push('— ' + yr + ' —'); }
     const byBook = {};
-    (combo ? s : s.concat(sheetSoldHere())).forEach(x=>{   // b575: as the Sales Log on screen
+    rows.filter(x=>!yr || yrLogYear(x)===yr).forEach(x=>{   // b575: as the Sales Log on screen
       if(!received(x)) return;
       const n = x.bookId ? bookById(x.bookId).name : 'Donation';
       legs(x).forEach(l=>{
@@ -27588,7 +27926,7 @@ function buildReport(part, opts){
       L.push('');
       L.push('— CONSIGNMENT —');
       theirs.forEach(n=>line(n, money(byBook[n])));
-    }
+    } });
     gap();
   });
 
@@ -27638,7 +27976,7 @@ function buildReport(part, opts){
     const eq = (e, v) => (e ? ' (≈ ' : ' (= ') + (v < 0 ? '−' : '') + '$' + usd2(Math.abs(v)) + ')';
     const totUsd = ourSales.reduce((t,x)=>t+saleUsd(x), 0), eTot = ourSales.some(x=>!usdExact(x));
     if(curs(ourGrand).length) line('Total Collections', text(ourGrand) + eq(eTot, totUsd));
-    { const pg = combo ? {} : collectedAll(poPaysHere());   // b647: as on the totals card
+    { const pg = combo ? {} : collectedAll(yrList(poPaysHere()));   // b647: as on the totals card
       if(curs(pg).length) line('Total Collections (Pre-Order)', text(pg)); }
 
     /* At season level, the same picture region by region as the dashboard:
@@ -27650,7 +27988,7 @@ function buildReport(part, opts){
     if(parts.length){
       const byRegion = parts.map(r=>{
         const locs = r.locs, got = {}, mine = [], spent = [];
-        (STATE.sales||[]).forEach(x=>{
+        yrList(STATE.sales||[]).forEach(x=>{
           if(!x || !(r.sale ? r.sale(x) : locs.includes(x.location)) || pendingFlag(x) || isPartnerSale(x)) return;
           mine.push(x);
           legs(x).forEach(l=>{ if(l.type && l.type!=='Gift' && l.amt) got[l.cur]=(got[l.cur]||0)+l.amt; });
@@ -27718,7 +28056,7 @@ function buildReport(part, opts){
     // Just the place and "Totals" — e.g. "London Totals".
     const where = combo ? (opts.title||'Combined') : CUR_LEVEL==='season' ? (STATE.seasonName||'Season')
       : [ (currentRegion()||{}).name, CUR_LEVEL==='event' ? locName(CUR_LOC) : '' ].filter(Boolean).join(' — ');
-    L.unshift('*' + where + ' Totals*', '');
+    L.unshift('*' + where + ' Totals' + (yrTag() ? ' - ' + yrTag() : '') + '*', '');
   }
   return L.join('\n').replace(/\n{3,}/g,'\n\n').trim();
 }
@@ -28973,7 +29311,10 @@ const CT_RASIKA = 'Rasika Siromani';
    what I handed her (a transfer I made) under My cash, everything else she holds (cash already with her, others' transfers)
    under Cash with others. Practice first. */
 const RAS_COL_ON = true;   // b670: live (Gita, 28 Dec 2026, 4:45 PM IST, on live: "She transfered 11000 to rasika that should be in her column. the 4700 was laready with rasiks, that should stay to the right.")
-const CT_MC_ON = true;    // b670: My cash drop-downs under My cash (live)
+const CT_MC_ON = true;   // b670: My cash drop-downs under My cash (live)
+/* b715 (Gita, practice Build Note #223, 28 Dec 2026: "If there is no one chosen to reconcile cash, then this should just say,
+   "Me" - as in the person who has the cash."): with nobody chosen, the People row is "Me", under My cash. Built for live. */
+const CT_ME_ON = true;    // b715: built for live
 const PF_ON = true;   // b671: Transfer Cash: tick places to fill in their amounts, or type your own (live)
 const CTP_ON = true;   // b628/b629: Transfer to a person in the Cash Tracker (live, Gita's live Build Note 27 Dec 3:28 PM IST)
 const CT = {D:null, open:new Set(), busy:false};
@@ -29149,7 +29490,7 @@ function ctBuild(){
   const S = ctScope(), {L, moved} = ctLots(S), name = {}, people = [], byP = {}, me = ctMail();
   S.places.forEach(p=>{ name[p.loc] = p; });
   const person = (o, r) => { const bn = !o && r && String(r.bankName||'').trim(), k = o ? String(o.email||o.name).toLowerCase() : bn ? 'b:' + bn : '';
-    if(!byP[k]) people.push(byP[k] = {key:k, email:o ? String(o.email||'').toLowerCase() : '', name:o ? o.name : bn || 'Person who reconciles the cash (not chosen yet)', none:!o && !bn, mine:!!(o && me && String(o.email||'').toLowerCase()===me), src:[]});
+    if(!byP[k]) people.push(byP[k] = {key:k, email:o ? String(o.email||'').toLowerCase() : '', name:o ? o.name : bn || (CT_ME_ON ? 'Me' : 'Person who reconciles the cash (not chosen yet)'), none:!o && !bn, mine:!!(o && me && String(o.email||'').toLowerCase()===me), src:[]});
     return byP[k]; };
   const label = o => o==='~change' ? 'Lent out as change' : name[o] ? name[o].name : o==='BANK' ? 'Adjustments' : cashAcctName(o);
   const balOf = a => { const m = {}; Object.keys(L[a]||{}).forEach(c=>L[a][c].forEach(v=>ctAdd(m, c, v))); return m; };
@@ -29218,7 +29559,7 @@ function ctDraw(){
     // b670: when Rasika herself looks, all she holds is her own cash (one total, under My cash).
     if(p.rasika && RAS_COL_ON && !(CT_MC_ON && p.mine)) return `<tr><th>${esc(p.name)}</th>${cell(p.totM, ctHas(p.totM) ? k + ':m' : '')}${cell(p.totO, ctHas(p.totO) ? k : '')}</tr>`
       + (ctHas(p.totM) ? more(k + ':m', p.listM, true) : '') + (ctHas(p.totO) ? more(k, p.listO) : '');   // b664
-    return `<tr><th>${esc(p.name)}${p.none ? '<small>Choose them in Menu › ' + (XFERPRE_ON ? 'Pre-Settings' : 'Reconcile Settings') + '</small>' : ''}${go(k, p.may.some(x=>x.amt > 0))}</th>${p.mine ? cell(p.total, k) + cell({}) : cell({}) + cell(p.total, k)}</tr>` + (ctHas(p.total) ? more(k, p.list, p.mine) : ''); }).join('');
+    return `<tr><th>${esc(p.name)}${p.none && !CT_ME_ON ? '<small>Choose them in Menu › ' + (XFERPRE_ON ? 'Pre-Settings' : 'Reconcile Settings') + '</small>' : ''}${go(k, p.may.some(x=>x.amt > 0))}</th>${p.mine || (CT_ME_ON && p.none) ? cell(p.total, k) + cell({}) : cell({}) + cell(p.total, k)}</tr>` + (ctHas(p.total) ? more(k, p.list, p.mine || (CT_ME_ON && p.none)) : ''); }).join('');
   openModal(`${mHead('Cash Tracker')}
     <div class="m-body">
       <table class="cash-tbl ct-tbl">
@@ -36224,14 +36565,18 @@ function woJump(){
    when there is no signal. */
 const recNow = rev => rev === REV && REV >= 0 && LIVE.open && !LIVE.due && Date.now() - LIVE.heard < LIVE_SURE_MS;   // b700: and it spoke just now
 const SEA = { n:0, done:null };
-function seasonWait(){
-  if(SEA.done) SEA.done();
-  const html = document.documentElement; html.classList.add('sea-wait'); $('#bootOld').hidden = true;
-  const sign = setTimeout(()=>html.classList.add('sea-sign'), 400);
+/* b711: the page's shape, blank, while its latest figures are on their way (the CSS is at the top of the page). */
+const shapeOn = () => document.documentElement.classList.add('shape'), shapeOff = () => document.documentElement.classList.remove('shape');
+function seasonWait(shape, id){
+  if(SEA.done) SEA.done(true);
+  FRESH_HID = shape && id || '';
+  const html = document.documentElement; html.classList.add('sea-wait'); $('#bootOld').hidden = true; if(shape) shapeOn();
+  const sign = setTimeout(()=>html.classList.add('sea-sign'), shape ? 4000 : 400);
   let old = 0, end = 0;
-  const done = SEA.done = () => { if(SEA.done !== done) return; SEA.done = null; clearTimeout(sign); clearTimeout(old); clearTimeout(end);
-    $('#bootOld').hidden = true; html.classList.remove('sea-wait', 'sea-sign'); };
-  old = setTimeout(()=>bootOldOffer(done), 10000); end = setTimeout(done, 25000);
+  const done = SEA.done = next => { if(SEA.done !== done) return; SEA.done = null;
+    const hid = FRESH_HID; FRESH_HID = ''; if(hid && next!==true && STATE && STATE.activeSeason===hid && !freshHere()) try{ renderAll(); }catch(e){} clearTimeout(sign); clearTimeout(old); clearTimeout(end);
+    $('#bootOld').hidden = true; html.classList.remove('sea-wait', 'sea-sign'); shapeOff(); };
+  old = setTimeout(()=>bootOldOffer(()=>done()), 10000); end = setTimeout(()=>done(), 25000);
   return done;
 }
 async function switchSeason(id, so){
@@ -36244,8 +36589,9 @@ async function switchSeason(id, so){
 
   const cached = seasonCacheLoad(id);
   // In Finance (quiet) the sales pages are not on screen.
-  if(SEA.done) SEA.done();
-  const shownNow = !cached || (so.quiet && FINP.on) || recNow(cached.rev) ? () => {} : seasonWait();
+  if(SEA.done) SEA.done(true);
+  const wasFresh = FRESH_SEASONS.has(id);
+  const shownNow = !cached || (so.quiet && FINP.on) || recNow(cached.rev) ? () => {} : seasonWait(!!cached, id);
   if(cached){
     showSeason(cached.state, cached.rev, id);
     setStatus('load','Refreshing…');
@@ -36263,7 +36609,7 @@ async function switchSeason(id, so){
       seasonCacheSave(id, d.state, d.rev);
       FRESH_SEASONS.add(id);   // b505
       // b710: the season as it was kept is already drawn (out of sight, seasonWait): the same records are not drawn twice.
-      const drawn = cached && !OPS.length && bootSame(BASE, d.state);
+      const drawn = cached && (wasFresh || FRESH_HID===id) && !OPS.length && bootSame(BASE, d.state);
       BASE = d.state; REV = d.rev; STATE = derive(); if(!drawn) renderAll();
       if(WO_PEND && !cached) woJump();
       WO_PEND = false;
@@ -36849,6 +37195,12 @@ const bookGrids = () => [...document.querySelectorAll('#invGrid, .stat-grid[data
    language's name just above it. Sections keep their full-width headings. */
 const LANG_ROW_ON = true;   // b476 (Gita, 19 Dec 13:23 IST): "push live the update that saves space by having book cards next to each other"
 function secHeads(g){
+  // b711: exactly as this last left it, for the same books and sections: nothing to do again.
+  const sig = () => [...g.children].map(c=>c.dataset && c.dataset.id ? c.dataset.id + ':' + secRank(bookById(c.dataset.id)) + langKey(bookById(c.dataset.id)||{}) + (c.dataset.lh||'') : c.className + c.textContent).join('|') + ARRANGE + SECTIONS_ON + LANG_SUB_ON + LANG_ROW_ON;
+  if(g._heads && g._heads===sig()) return;
+  try{ secHeads0(g); }finally{ g._heads = sig(); }
+}
+function secHeads0(g){
   g.querySelectorAll(':scope > .sec-h, :scope > .lang-g').forEach(h=>h.remove());
   g.querySelectorAll(':scope > [data-lh]').forEach(c=>c.removeAttribute('data-lh'));
   g.classList.remove('lh-on');
@@ -36881,7 +37233,7 @@ function secHeads(g){
 function arrangeUI(){
   if(ARRANGE && !mayOrderBooks()) ARRANGE = '';   // b458: Universal only
   const grids = bookGrids();
-  LH_WAIT = true; try{ grids.forEach(g=>{ try{ secHeads(g); }catch(e){} }); }finally{ LH_WAIT = false; }
+  const lw = LH_WAIT; LH_WAIT = true; try{ grids.forEach(g=>{ try{ secHeads(g); }catch(e){} }); }finally{ LH_WAIT = lw; }
   try{ lhRows(); }catch(e){}
   grids.forEach(g=>{
     const on = arrOn(g);
@@ -37981,6 +38333,11 @@ const SALESHIP_ON = true;   // live since b689 (Gita, 29 Dec 2026, 1:37 PM IST: 
    from Specialized Sales while it is ticked); and a devotee in charge of delivery confirmation, someone in the app (it goes
    on their To Do, and on the Delegated list of whoever chose them) or a name typed in. */
 const SS_MOVE_ON = SALESHIP_ON, SS_CONF_ON = SALESHIP_ON;
+/* b715 (Gita, practice Build Note #225, 28 Dec 2026: "Devotee in charge of delivery confirmation is not optional. If we don't
+   know, there should be a "To Be Assigned" Then a to-do comes up for the person entering to remind them to assign it."): the box
+   must be filled; To Be Assigned puts "Assign who confirms delivery" on the chooser's To Do (Code.gs, kind ssassign) with an
+   Assign button. The person named is asked "Please confirm when BUYER has received ..." (Code.gs). Built for live. */
+const SS_TBA_ON = SS_CONF_ON, SS_TBA = 'To Be Assigned';
 const ssKey = x => String((x && (x.bundle || ((x._members||[])[0]||{}).bundle || x.saleId)) || '');
 let SS_MEMO = {};
 /* Every shipped sale this page knows of (all of them at Global Level), with its buyer, books and payment as the sale has them now. */
@@ -38036,7 +38393,7 @@ function ssDet(x){
   if(!r) return ssCan(x) ? [['Shipping', `<button class="btn btn-ghost btn-sm" data-act="ssopen" data-key="${esc(ssKey(x))}">Ship to Buyer</button>`]] : [];
   const out = [['Shipping', ssStepsHTML(r)]];
   if(!invOnly()) out.push(r.payer==='none' ? ['Shipping cost', 'No shipping cost'] : ['Shipping paid by', r.payer==='us' ? 'Us' : 'The buyer']);   // b644
-  if(r.sentAt) out.push(['Courier', esc(ssCourier(r)) + (r.phone ? ' ' + waLink(r.phone) : '') + (r.tracking ? ' ' + trkBtnHTML(r.tracking) : '')
+  if(r.sentAt) out.push(['Courier', esc(ssCourier(r)) + (r.phone ? ' ' + waLink(r.phone) : '') + (r.tracking ? ' ' + trkBtnHTML(r.tracking, ssUrl(r)) : '')
     + (ssUrl(r) ? ` <a href="${esc(ssUrl(r))}" target="_blank" rel="noopener">Track it</a>` : '')]);
   if(r.eta) out.push(['Expected', esc(ssDay(r.eta))]);
   if(r.confName) out.push(['Delivery confirmation', esc(r.confName)]);   // b642
@@ -38062,7 +38419,7 @@ const ssRoute = r => ssPlace(r) + ' → ' + (r.name || 'Buyer') + ' (buyer)';
 function ssCardHTML(r){
   const n = ssN(r), k = 'ss:' + r.id, road = !!r.sentAt;
   return `<details class="sh-card sh-line ss-card" data-sh="${esc(k)}"${SH_OPEN.has(k)?' open':''}>
-    <summary class="sh-sum"><span class="sh-nm">${esc(road ? ssCourier(r) : 'No courier yet')}</span>${r.tracking ? trkBtnHTML(r.tracking) : ''}${r.phone?`<span class="sh-ph">${waLink(r.phone)}</span>`:''}
+    <summary class="sh-sum"><span class="sh-nm">${esc(road ? ssCourier(r) : 'No courier yet')}</span>${r.tracking ? trkBtnHTML(r.tracking, ssUrl(r)) : ''}${r.phone?`<span class="sh-ph">${waLink(r.phone)}</span>`:''}
       <span class="sh-count">${n} book${n===1?'':'s'}</span><span class="sh-car" aria-hidden="true">▸</span><span class="sh-rt">${esc(ssRoute(r))}</span>${road ? gtShip(r) : ''}</summary>
     <div class="sh-who">Sold to: ${esc(r.name || 'no name given')}${r.buyerPhone ? ` <span class="sh-ph">${waLink(r.buyerPhone)}</span>` : ''}<span class="sh-tag ss-${ssStage(r).k}">${esc(ssStage(r).t)}</span></div>
     ${r.address ? `<div class="sh-who">Address: ${esc(r.address)}</div>` : ''}
@@ -38109,7 +38466,7 @@ function ssFormHTML(r, curs){
       <div class="field"><label>Tracking Website</label><input type="url" id="ssUrl" placeholder="https://…" value="${esc(r.trackingUrl||'')}"></div>
     </div>
     <div class="field" id="ssEtaF"${m?'':' hidden'}><label>Expected Arrival (if known)</label><input type="date" id="ssEta" value="${esc(eta)}"></div>
-    ${SS_CONF_ON ? `<div class="field"><label>Devotee in Charge of Delivery Confirmation (optional)</label>${comboHTML('ssConfC', r.confName||'', 'Search the app’s people, or type a name')}</div>` : ''}
+    ${SS_CONF_ON ? `<div class="field"><label>Devotee in Charge of Delivery Confirmation${SS_TBA_ON ? '' : ' (optional)'}</label>${comboHTML('ssConfC', r.confName||'', 'Search the app’s people, or type a name')}</div>` : ''}
     <div class="field"><label>Shipping Note (optional)</label><input type="text" id="ssNote" maxlength="500" value="${esc(r.note||'')}"></div>
     ${r.sentAt ? `<label class="exp-rb" id="ssDelL"><input type="checkbox" id="ssDel"${r.delAt?' checked':''}> The buyer has received the books</label>` : ''}
     ${!books && r.delAt && (!r.paid || r.invAt) ? `<label class="exp-rb"><input type="checkbox" id="ssInv"${r.invAt?' checked':''}> The invoice has been sent</label>` : ''}
@@ -38147,13 +38504,14 @@ function ssBind(old, onTick){
   /* b642: the devotee in charge of delivery confirmation: the app's people, or a name typed in ("＋ Add"). */
   let conf = {id:String((old && old.confId) || ''), name:String((old && old.confName) || '')};
   if(SS_CONF_ON && $('#ssConfC')) peopleDirLoad().then(dir=>{ if(!$('#ssConfC')) return;
-    const items = [{v:'-', l:'No one yet'}].concat((dir||[]).filter(p=>p.email && p.name).map(p=>({v:String(p.email).toLowerCase(), l:p.name})));
+    const items = [{v:'-', l:SS_TBA_ON ? SS_TBA : 'No one yet'}].concat((dir||[]).filter(p=>p.email && p.name).map(p=>({v:String(p.email).toLowerCase(), l:p.name})));
     if(conf.name && !items.some(x=>x.v===conf.id)) items.push({v:conf.id || 'n:' + conf.name, l:conf.name});
-    const at = conf.id || (conf.name ? 'n:' + conf.name : '-');
+    const tba = SS_TBA_ON && !conf.id && conf.name===SS_TBA, at = tba ? '-' : conf.id || (conf.name ? 'n:' + conf.name : '-');
+    if(tba) items.pop();   // (pushed above as a typed name)
     comboBind('ssConfC', items, items.some(x=>x.v===at) ? at : '-', v=>{ const it = items.find(x=>x.v===v) || {};
-        conf = v==='-' ? {id:'', name:''} : {id:/^n:/.test(v) ? '' : v, name:it.l || ''}; },
+        conf = v==='-' ? (SS_TBA_ON ? {id:'', name:SS_TBA} : {id:'', name:''}) : {id:/^n:/.test(v) ? '' : v, name:it.l || ''}; $('#modalErr').textContent = ''; },
       t=>{ const v = 'n:' + t; if(!items.some(x=>x.v===v)) items.push({v, l:t}); conf = {id:'', name:t}; return v; });
-    if(!conf.name) $('#ssConfC .pp-in').value = ''; });
+    if(!conf.name) $('#ssConfC .pp-in').value = ''; else if(tba) $('#ssConfC .pp-in').value = SS_TBA; });
   /* b642: what moves while Ship to the buyer is ticked: the buyer's name and phone (up above the address), and the extra paid
      box (under the tick, as what the buyer paid for shipping). Put back where they were when it is unticked. */
   const homes = {};
@@ -38183,6 +38541,7 @@ function ssBind(old, onTick){
     err(){ if(!on()) return '';
       if(!payer() && !invOnly()) return 'Choose who pays for the shipping.';
       if(v('#ssCourier')==='devotee' && !v('#ssName')) return 'Who is taking it to the buyer? Enter the devotee’s name.';
+      if(SS_TBA_ON && $('#ssConfC') && !conf.id && !conf.name) return 'Choose the devotee in charge of delivery confirmation, or ' + SS_TBA + '.';   // b715
       if(payer()==='us' && read && !$('#ssCost').hidden) return shipAskRead('sy').err || '';
       return ''; },
     // The name and number of a devotee are checked against the app's people, as in Transfer.
@@ -38291,18 +38650,29 @@ function courierName(url){
   const hit = COURIERS.find(([re])=>re.test(url)); if(hit) return hit[1];
   try{ return new URL(/^https?:/i.test(url) ? url : 'https://' + url).hostname.replace(/^www\./, ''); }catch(e){ return ''; }
 }
-const trkBtnHTML = t => `<button type="button" class="sh-trk no-edit" data-trk="${esc(t)}" title="Copy the tracking number">${esc(t)}<span class="sh-cp" aria-hidden="true">⧉</span></button>`;
+/* b715 (Gita, live Build Note #38: "So that I press the tracking number, it takes me to the website and all I have to do is press
+   paste."): with a tracking website, the tap also opens it in a new tab. The copy is made first, in the tap itself, since a
+   phone allows copying only then and the new tab takes the focus away. TRK_OPEN_ON = false: the tap only copies, as before. */
+const TRK_OPEN_ON = true;
+var SS_TRK_LINE_ON = true;   // b715: the tracking number on a shipped sale's line in the sales log
+const trkUrlOk = u => /^https?:\/\//i.test(String(u||'').trim()) ? String(u).trim() : '';
+const trkBtnHTML = (t, url) => { const u = TRK_OPEN_ON ? trkUrlOk(url) : '';
+  return `<button type="button" class="sh-trk no-edit" data-trk="${esc(t)}"${u ? ` data-url="${esc(u)}"` : ''} title="${u ? 'Copy the tracking number and open the tracking website' : 'Copy the tracking number'}">${esc(t)}<span class="sh-cp" aria-hidden="true">⧉</span></button>`; };
 document.addEventListener('click', async e=>{
   const b = e.target && e.target.closest && e.target.closest('.sh-trk'); if(!b) return;
   e.preventDefault(); e.stopPropagation();      // the tap copies; it does not open the card
-  const t = b.dataset.trk || '';
+  const t = b.dataset.trk || '', url = TRK_OPEN_ON ? trkUrlOk(b.dataset.url) : '';
   let ok = false;
-  try{ if(navigator.clipboard){ await navigator.clipboard.writeText(t); ok = true; } }catch(err){}
+  if(url){ try{ const ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.top = '0'; ta.style.opacity = '0'; ta.style.fontSize = '16px'; document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, t.length); ok = document.execCommand('copy'); ta.remove(); }catch(err){} }
+  let wrote = null;
+  if(!ok) try{ if(navigator.clipboard) wrote = navigator.clipboard.writeText(t); }catch(err){}
+  if(url){ try{ window.open(url, '_blank', 'noopener'); }catch(err){} }
+  if(!ok && wrote) try{ await wrote; ok = true; }catch(err){}
   if(!ok){ try{ const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); ok = document.execCommand('copy'); ta.remove(); }catch(err){} }
   if(!ok){ toast(t); return; }
   b.classList.add('copied'); const cp = b.querySelector('.sh-cp'); if(cp) cp.textContent = '✓';
   clearTimeout(b._t); b._t = setTimeout(()=>{ b.classList.remove('copied'); if(cp) cp.textContent = '⧉'; }, 1600);
-  toast('Tracking number copied');
+  toast(url ? 'Tracking number copied. Paste it on the tracking website.' : 'Tracking number copied');
 }, true);
 function shipCardHTML(x, incoming, readOnly, part){
   if(part) return shipPartCardHTML(x, incoming, readOnly, part);
@@ -38315,7 +38685,7 @@ function shipCardHTML(x, incoming, readOnly, part){
   const nm = x.carrier || (x.mode==='shipping' ? (courierName(x.trackingUrl) || 'Courier') : 'A devotee');
   const trk = x.mode==='shipping' && String(x.tracking||'').trim();
   return `<details class="sh-card sh-line ${x.status==='PARTIAL'?'part':''}" data-sh="${esc(x.shipId)}"${SH_OPEN.has(x.shipId)?' open':''}>
-    <summary class="sh-sum"><span class="sh-nm">${esc(nm)}</span>${trk ? trkBtnHTML(trk) : ''}${x.phone?`<span class="sh-ph">${waLink(x.phone)}</span>`:''}
+    <summary class="sh-sum"><span class="sh-nm">${esc(nm)}</span>${trk ? trkBtnHTML(trk, x.trackingUrl) : ''}${x.phone?`<span class="sh-ph">${waLink(x.phone)}</span>`:''}
       <span class="sh-count">${shipTotal(x)} book${shipTotal(x)===1?'':'s'}${
         shipSentTotal(x)>shipTotal(x) ? ` <span class="sh-of">of ${shipSentTotal(x)}</span>` : ''}</span><span class="sh-car" aria-hidden="true">▸</span>${BN23_ON ? `<span class="sh-rt">${esc(shipLabel(x))}</span>` : ''}${gtShip(x)}</summary>
     ${BN23_ON ? '' : `<div class="sh-route sh-in">${esc(shipLabel(x))}</div>`}
@@ -41930,7 +42300,7 @@ async function undoCascade(ids, payload, refetch, shipId){
   else if(!await askSure('Some of these books have since been moved on:\n' + undoMovesShort(ids).join('\n') +
     '\n\nDeleting this also takes back the later transfers of them from there, newest first, only as much as is needed. Delete all of that?', 'Delete all of it')) return true;
   try{ const d = await sendInOrder(Object.assign({cascade:true, wantState:true, opId:newOpId()}, payload));
-    if(d && d.state){ BASE=d.state; REV=d.rev; STATE=derive(); renderAll(); } else await pull();
+    if(d && d.state){ BASE=d.state; REV=d.rev; STATE=derive(); renderAll(); } else if(STATE) await pull();   // b715: Finance only has no app state
     undoCostsGone(ids, shipId);
     toast('Undone, with what followed it'); await refetch(); }
   catch(err){ toast(err.message, true); }
@@ -42512,7 +42882,7 @@ function activityModal(){
     if(entry.undoType==='jrn'){
       if(!await askSure('Delete this entry? This undoes it:\n\n' + actView(entry).line, 'Delete')) return;
       try{ const d = await sendInOrder({action:'undoActivity', id:entry.id, wantState:true, opId:newOpId()});
-        if(d && d.state){ BASE=d.state; REV=d.rev; STATE=derive(); renderAll(); } else await pull();
+        if(d && d.state){ BASE=d.state; REV=d.rev; STATE=derive(); renderAll(); } else if(STATE) await pull();   // b715: Finance only has no app state
         toast('Undone'); await refetch(); }catch(err){ toast(err.message, true); }
       return;
     }
@@ -44100,9 +44470,9 @@ function wakeUp(){
   const sure = !!BASE && !PENDING.length && recNow(REV) && !LIVE.pulling;
   const p = poll(); liveWake();
   if(!long || sure || !BASE || html.classList.contains('app-boot') || $('#overlay').classList.contains('show') || document.getElementById('signIn')) return;
-  const mine = ++AWAY.n; html.classList.remove('app-slow'); html.classList.add('app-boot');
-  const show = () => { if(mine===AWAY.n){ AWAY.n++; AWAY.same = null; clearTimeout(slow); clearTimeout(old); $('#bootOld').hidden = true; html.classList.remove('app-boot'); } };
-  const slow = setTimeout(()=>html.classList.add('app-slow'), 1500), old = setTimeout(()=>bootOldOffer(show), 10000);
+  const mine = ++AWAY.n; html.classList.remove('app-slow'); html.classList.add('app-boot'); const shape = !(FINP && FINP.on); if(shape) shapeOn();
+  const show = () => { if(mine===AWAY.n){ AWAY.n++; AWAY.same = null; clearTimeout(slow); clearTimeout(old); $('#bootOld').hidden = true; html.classList.remove('app-boot'); shapeOff(); } };
+  const slow = setTimeout(()=>html.classList.add('app-slow'), shape ? 4000 : 1500), old = setTimeout(()=>bootOldOffer(show), 10000);
   AWAY.same = show; p.then(show, show); setTimeout(show, 25000);
 }
 /* Still no answer after 10 seconds (a festival with hardly any signal): the saved copy can be opened by choice. */
@@ -44110,6 +44480,67 @@ function bootOldOffer(go){
   const b = $('#bootOld'); if(!b || !BASE) return;
   b.hidden = false; b.onclick = go;
 }
+/* b714: the blank page (html.shape) written down as plain rectangles and headings, when the app is left, for the next opening to
+   paint at once. Nothing of the records is in it: only what shows while the page is blank. */
+const SKEL_KEY = 'tbs_skel';
+function skelSave(){
+  const html = document.documentElement, body = document.body;
+  if(html.classList.contains('app-boot') || html.classList.contains('sea-wait')) return;          // still opening: the one kept stays
+  const pk = posKey(), pos = (()=>{ try{ return sessionStorage.getItem(pk) || localStorage.getItem(pk); }catch(e){ return null; } })();
+  if(!signedInHere() || !ME || !STATE || STATE.loading || FINP.on || SHARE_KEY || SOLO_MODE || VIEW_AS.get() || RECORDING.get() || !pos){ try{ localStorage.removeItem(SKEL_KEY); }catch(e){} return; }
+  const st = $('#statusText'), dot = $('#dot'), was = [st.textContent, dot.className, body.classList.contains('busy')], H = Math.max(innerHeight, screen.height || 0), sy = scrollY, out = [];
+  const open = body.classList.contains('sn-open') && !SN.pinned; if(open) body.classList.remove('sn-open');
+  html.classList.add('shape', 'skel-cap'); st.textContent = 'Checking for changes…'; dot.className = 'dot load'; body.classList.add('busy');
+  try{
+    const px = n => Math.round(n*100)/100, q = v => String(v).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+    const clear = c => c==='transparent' || /^rgba\(.*, 0\)$/.test(c);
+    const put = (tag, x, y, w, h, css, clip, inner, more) => { let c = '';
+      if(clip && (x < clip[0]-.5 || y < clip[1]-.5 || x+w > clip[2]+.5 || y+h > clip[3]+.5)){ if(x>=clip[2] || y>=clip[3] || x+w<=clip[0] || y+h<=clip[1]) return;
+        c = ';clip-path:inset(' + [clip[1]-y, x+w-clip[2], y+h-clip[3], clip[0]-x].map(v=>px(Math.max(0,v))+'px').join(' ') + ')'; }
+      out.push(`<${tag}${more||''} style="left:${px(x)}px;top:${px(y)}px;width:${px(w)}px;height:${px(h)}px;${q(css + c)}">${inner===null ? '' : (inner||'') + `</${tag}>`}`); };
+    const box = (cs, op) => { let c = '';
+      if(cs.backgroundImage!=='none' || !clear(cs.backgroundColor)) c += 'background:' + (cs.backgroundImage!=='none' ? cs.backgroundImage + ' ' + cs.backgroundPosition + '/' + cs.backgroundSize + ' ' + cs.backgroundRepeat + ' ' : '') + cs.backgroundColor + ';';
+      for(const s of ['Top','Right','Bottom','Left']) if(parseFloat(cs['border'+s+'Width']) > 0 && cs['border'+s+'Style']!=='none') c += 'border-' + s.toLowerCase() + ':' + cs['border'+s+'Width'] + ' ' + cs['border'+s+'Style'] + ' ' + cs['border'+s+'Color'] + ';';
+      if(cs.boxShadow!=='none') c += 'box-shadow:' + cs.boxShadow + ';';
+      if(c && cs.borderRadius!=='0px') c += 'border-radius:' + cs.borderRadius + ';';
+      return c && op < 1 ? c + 'opacity:' + op + ';' : c; };
+    const font = (cs, op) => `font:${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily};color:${cs.color};` + (cs.letterSpacing!=='normal' ? 'letter-spacing:' + cs.letterSpacing + ';' : '')
+      + (cs.textTransform!=='none' ? 'text-transform:' + cs.textTransform + ';' : '') + (cs.fontVariantNumeric!=='normal' ? 'font-variant-numeric:' + cs.fontVariantNumeric + ';' : '') + (cs.textShadow!=='none' ? 'text-shadow:' + cs.textShadow + ';' : '') + (op < 1 ? 'opacity:' + op + ';' : '');
+    const walk = (el, fix, op, clip, round) => {
+      const cs = getComputedStyle(el); if(cs.display==='none' || cs.display==='contents' && !el.firstChild) return;
+      if(cs.position==='fixed') fix = true;
+      const r = el.getBoundingClientRect(), dy = fix ? 0 : sy, x = r.left, y = r.top + dy; op *= Number(cs.opacity);
+      if(op < .02 || (r.height > 0 && y >= H) || (fix && x >= innerWidth)) return;
+      const see = cs.visibility==='visible';
+      if(see && r.width > 0 && r.height > 0){
+        if(el.tagName==='IMG'){ put('img', x, y, r.width, r.height, box(cs, op) + 'object-fit:' + cs.objectFit + ';object-position:' + cs.objectPosition + ';border-radius:' + (round || cs.borderRadius) + ';', clip, null, ` alt="" src="${q(el.getAttribute('src'))}"`); return; }
+        if(el.tagName==='svg'){ put('div', x, y, r.width, r.height, 'color:' + cs.color + ';' + (op < 1 ? 'opacity:' + op + ';' : ''), clip, el.outerHTML); return; }
+        const b = box(cs, op); if(b) put('div', x, y, r.width, r.height, b, clip);
+        if(el.tagName==='INPUT' && el.placeholder) put('div', x + parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth), y, r.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), r.height, font(cs, op) + 'color:' + getComputedStyle(el, '::placeholder').color + ';line-height:' + r.height + 'px;overflow:hidden;', clip, q(el.placeholder));
+      }
+      if(cs.overflowX!=='visible' || cs.overflowY!=='visible'){ const B = k => parseFloat(cs['border' + k + 'Width']) || 0, n = [x + B('Left'), y + B('Top'), r.right - B('Right'), r.bottom + dy - B('Bottom')]; clip = clip ? [Math.max(clip[0],n[0]), Math.max(clip[1],n[1]), Math.min(clip[2],n[2]), Math.min(clip[3],n[3])] : n;
+        if(cs.borderRadius!=='0px') round = Math.max(0, parseFloat(cs.borderRadius) - parseFloat(cs.borderTopWidth)) + 'px'; }
+      if(see && el.classList.contains('fold-btn')){ const a = getComputedStyle(el, '::before');            // the ▾ is not an element: it stands in the middle of its button
+        put('div', x, y, r.width, r.height, font(a, op) + 'display:flex;align-items:center;justify-content:center;' + (a.transform!=='none' ? 'transform:' + a.transform + ';' : ''), clip, '▾'); }
+      for(const n of el.childNodes){
+        if(n.nodeType===1) walk(n, fix, op, clip, round);
+        else if(n.nodeType===3 && see && n.nodeValue.trim()){                                         // a line at a time, where it stands
+          const R = document.createRange(), t = n.nodeValue; let from = -1, top = 0, last = null;
+          const line = to => { if(from < 0) return; R.setStart(n, from); R.setEnd(n, to); const b = R.getBoundingClientRect(), v = t.slice(from, to).replace(/\s+/g, ' '); from = -1;
+            if(b.width > 0 && v.trim()) put('div', b.left, b.top + dy, b.width + 1, b.height, font(cs, op) + 'line-height:' + px(b.height) + 'px;', clip, q(v)); };
+          R.selectNodeContents(n); if(R.getClientRects().length < 2){ from = t.search(/\S/); line(t.length); continue; }
+          for(let i = 0; i < t.length; i++){ R.setStart(n, i); R.setEnd(n, i+1); const b = R.getClientRects()[0]; if(!b || !b.width) continue; if(from < 0 || Math.abs(b.top - top) > 3){ line(i); from = i; top = b.top; } last = i+1; }
+          line(last || t.length);
+        }
+      }
+    };
+    for(const el of [document.querySelector('header.masthead'), document.querySelector('main'), $('#sideNav'), $('#snFab')]) if(el) walk(el, false, 1, null);
+    const bg = getComputedStyle(body), o = JSON.stringify({b:$('#bld').textContent, w:innerWidth, h:H, pk, pos, bg:bg.background, html:out.join('')});
+    if(o.length < 200000) localStorage.setItem(SKEL_KEY, o); else localStorage.removeItem(SKEL_KEY);
+  }catch(e){ try{ localStorage.removeItem(SKEL_KEY); }catch(x){} }
+  finally{ html.classList.remove('shape', 'skel-cap'); if(open) body.classList.add('sn-open'); st.textContent = was[0]; dot.className = was[1]; body.classList.toggle('busy', was[2]); }
+}
+document.addEventListener('visibilitychange', ()=>{ if(document.hidden) skelSave(); });
 (function init(){
   if(CONFIG.PRABHUPADA_IMG) $('#imgLeft').innerHTML=`<img src="${CONFIG.PRABHUPADA_IMG}" alt="Śrīla Prabhupāda">`;
   if(CONFIG.GURUDEVA_IMG)   $('#imgRight').innerHTML=`<img src="${CONFIG.GURUDEVA_IMG}" alt="Śrīla Gurudeva">`;
@@ -44156,12 +44587,12 @@ function bootOldOffer(go){
   /* b589 (Gita, 25 Dec: nothing may flash on load): when signed in, the page also waits to know who you are, so the
      signed-out or someone-else's layout is never what shows first. (The 4-second safety at the top still applies.) */
   const shown = BOOT_SHOW.fn = () => { if(!BOOT_SHOW.settled || BOOT_SHOW.fin || (signedInHere() && !ME && !BOOT_SHOW.meDone)) return;
-    setTimeout(()=>document.documentElement.classList.remove('app-boot'), 0); };
+    setTimeout(()=>{ document.documentElement.classList.remove('app-boot'); shapeOff(); const k = document.getElementById('skel'); if(k) k.remove(); }, 0); };
   applyLevelTheme();
   /* b589, b668: the copy kept on the device waits underneath, undrawn, and the page shows once the server has answered, so
      last visit's figures never show and then change. The copy shows only when the server cannot be reached, when it has
      said nothing for 25 seconds, or when "Open the copy saved on this phone" is pressed (offered after 10). */
-  const settle = () => { if(BOOT_SHOW.settled) return; BOOT_SHOW.settled = true; clearTimeout(offer); clearTimeout(giveUp); $('#bootOld').hidden = true;
+  const settle = () => { if(BOOT_SHOW.settled) return; BOOT_SHOW.settled = true; FRESH_HID = ''; clearTimeout(offer); clearTimeout(giveUp); $('#bootOld').hidden = true;
     if(BOOT_HOLD){ BOOT_HOLD = false; if(STATE && !(BOOT_SHOW.pre && BOOT_SHOW.landed && BOOT_SHOW.same && !BOOT_SHOW.dirty && !OPS.length)) renderAll(); if(BOOT_SHOW.landed) backToBoot(); }
     shown(); };
   const offer = setTimeout(()=>bootOldOffer(settle), 10000);
@@ -44180,11 +44611,13 @@ function bootOldOffer(go){
   /* b710 (Gita, 29 Dec 2026: "the opening is still slow. It needs to be instant."): while the server answers, the saved copy is
      drawn out of sight. When the answer is the same, the page only has to be shown; when it is not, it is drawn again first. So
      nothing old is ever seen (the page stays hidden until settle), and the drawing no longer comes after the wait. */
-  setTimeout(()=>{
+  const pre = () => {
     if(BOOT_SHOW.settled || BOOT_SHOW.landed || BOOT_SHOW.leaving || !BOOT_HOLD || !STATE || FIN.boot || (signedInHere() && !ME)) return;
     if((window.TBS_EARLY||[]).some(x=>x.done && /"action":"getState"/.test(x.body))) return;   // already here: drawn once, from that
-    bcKept(); BOOT_HOLD = false; try{ renderAll(); BOOT_SHOW.pre = true; }catch(e){} BOOT_HOLD = true; BOOT_SHOW.dirty = false;
-  }, 0);
+    bcKept(); BOOT_HOLD = false; FRESH_HID = STATE.activeSeason || ''; try{ renderAll(); BOOT_SHOW.pre = true; shapeOn(); }catch(e){} BOOT_HOLD = true; BOOT_SHOW.dirty = false;
+  };
+  if(document.getElementById('skel') && !document.hidden){ let once = 0; const go = () => { if(!once++) setTimeout(pre, 0); }; requestAnimationFrame(go); setTimeout(go, 80); }   // b714: seen first, then the drawing
+  else setTimeout(pre, 0);
 
   /* The regular check. While the live line is open (Phase 4) it is only a
      once-a-minute safety net; changes arrive the moment they are saved. */

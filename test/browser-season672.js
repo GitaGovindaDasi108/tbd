@@ -81,7 +81,8 @@ async function run(name, vp) {
   // Someone else changes season A meanwhile.
   await rename('NEWNAME Mela'); lag = 900; await zero(); await page.evaluate(sa => { switchSeason(sa); }, SA);
   await sleep(650); let s = await seen();
-  ck('back to season A on a slow server: "Opening…", no old figures, the top bar stays', s.sign > 0 && !s.old && await page.evaluate(() => getComputedStyle(document.querySelector('header.masthead')).visibility === 'visible'));
+  ck('back to season A on a slow server: its boxes, blank (b711), no old figures, the top bar stays', !s.sign && !s.old && await page.evaluate(() => getComputedStyle(document.querySelector('header.masthead')).visibility === 'visible'
+    && document.documentElement.classList.contains('shape') && [...document.querySelectorAll('main .panel')].some(p => p.offsetParent && getComputedStyle(p).visibility === 'visible') && !/OLDNAME|NEWNAME/.test(document.querySelector('main').innerText)));
   await page.screenshot({ path: path.join(require('os').tmpdir(), 'tbs-b672-season-' + vp.viewport.width + '.png') });
   await sleep(1500); s = await seen();
   ck('…then the new ones; the old name on no frame (' + s.old + ')', s.old === 0 && s.now > 0);

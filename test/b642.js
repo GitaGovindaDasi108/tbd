@@ -49,7 +49,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   const WHO = { sel: { role: 'seller', eventId: 'ev_g', eventIds: ['ev_g'] }, sel2: { role: 'seller', eventId: 'ev_b', eventIds: ['ev_b'] }, owner: { role: 'admin' } };
   const nt = async w => { srv.app.sheetMemoClear_(); srv.app.setSeasonContext_(''); return srv.app.noticesFor_(WHO[w], w === 'owner' ? 'U' : 'S', w + '@example.com', {}); };
   let n = (await nt('sel2')).find(i => i.kind === 'ssconf');
-  ck('it is on their To Do, though the sale is at another region', n && n.id === 's1' && /Confirm the buyer received: .* \u2014 Madhava/.test(n.text) && n.lines.includes('Asked by SEL'), n);
+  ck('it is on their To Do, though the sale is at another region', n && n.id === 's1' && /^Please confirm when Madhava has received /.test(n.text) && n.lines.includes('Asked by SEL'), n);
   ck('not on the To Do of whoever chose them', !(await nt('sel')).some(i => i.kind === 'ssconf'));
   r = await A('sel2', { action: 'saleShipSet', id: 's1', location: 'ev_g', ship: { address: 'elsewhere' } }); ck('they may not change anything else', !r.ok, r);
   r = await A('sel', { action: 'saleShipSet', id: 's1', location: 'ev_g', ship: { mode: 'devotee', carrier: 'Narada' } }); ck('courier assigned', r.ok, r);

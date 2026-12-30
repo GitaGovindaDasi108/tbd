@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b710';
+var SERVER_BUILD = 'b716';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -422,7 +422,11 @@ function expUsd_(x, loc) {
    each place's own rates (a closed season's frozen ones), dollars received
    where entered, exactly as the totals elsewhere. Read-only. */
 function financeData_() {
-  var seasons = seasonsOrdered_().map(function (s) { return { id: s.seasonId, name: s.name, closed: !!s.closedAt }; });
+  var seasons = seasonsOrdered_().map(function (s) {
+    var o = { id: s.seasonId, name: s.name, closed: !!s.closedAt };
+    if (YEARS_ON_) o.yr = seasonYears_()[s.seasonId] || 0;   // b716
+    return o;
+  });
   var regs = {}, evs = {}, whOf = {}, partners = {};
   /* In the app's own order (b254): each season's regions as regionsOrdered_
      puts them (their sort, then as created, closed ones last A to Z), and the
@@ -483,6 +487,8 @@ function financeData_() {
       // b269: its dollars are worked out from a rate (shown with ~), not money counted in dollars.
       ue: other && usdActualIn_(s.usdActual) === '' ? 1 : 0,
       u: w.e ? '' : String(subTag[String(s.bundle || '')] || subTag[String(s.saleId)] || '') });
+    // b716: sold after midnight in India, while its day here (in UTC) is still the one before.
+    if (YEARS_ON_ && istDay_(s.ts) !== sales[sales.length - 1].d) sales[sales.length - 1].i = 1;
     // b295: the Adventures among uncategorized sales' books.
     if (type === 'UNCAT' && Number(s.aqty) > 0) sales[sales.length - 1].qa = Number(s.aqty);
     // b392 (Gita): what is still owed, in the currencies it is owed in.
@@ -1578,7 +1584,7 @@ function scopedStateBuild_(who) {
   // Every region this person holds: one for a Regional Lead, the season's for a Season Lead (b317).
   var myRegs = {}; whoRegions_(who).forEach(function (r) { myRegs[r] = 1; });
   var myEvents = isSeller ? (who.eventIds || [who.eventId]).filter(Boolean) : [];
-  var locs = isSeller ? myEvents : whoLocs_(who);
+  var locs = isSeller ? sellerLocs_(who) : whoLocs_(who);
   var mine = {}; locs.forEach(function (l) { mine[l] = 1; });
   /* A regional link sees the batches coming to or leaving its region — and
      what is in them, since a batch's books are held under its own id. A sales
@@ -1893,6 +1899,22 @@ function comboCheck_(w, action, p) {
     });
   }
 }
+/* b712 (Gita, 30 Dec 2026: "I don't want him to see all the money stuff"): of the Global warehouse, a Global Seller is sent
+   the sales they made themselves, and their own cash. How many books everyone sold still shows (soldCounts, b470). */
+function hqSellerState_(st) {
+  var me = String(_meEmail || '').toLowerCase(), name = String(_cashBy || ''), ids = {};
+  var own = function (id, nm) { return id ? String(id).toLowerCase() === me : (!!name && String(nm || '') === name); };
+  st.sales = (st.sales || []).filter(function (s) { return own(s.soldById, s.soldBy); });
+  st.sales.forEach(function (s) { ids[String(s.saleId)] = 1; if (s.bundle) ids[String(s.bundle)] = 1; });
+  if (st.handovers) st.handovers = st.handovers.filter(function (h) { return own(h.fromId, h.fromName) || String(h.toId || '').toLowerCase() === me; });
+  if (st.instPlans) st.instPlans = st.instPlans.filter(function (r) { return ids[String(r.id)] || ids[String(r.saleId)] || ids[String(r.bundle)]; });
+  if (st.saleShips) st.saleShips = st.saleShips.filter(function (r) { return ids[String(r.id)]; });
+  if (st.payTx) st.payTx = st.payTx.filter(function (x) { return String(x.ownerId || '').toLowerCase() === me; });
+  st.cash = (st.cash || []).filter(function (c) { return String(c.ofId || c.byId || '').toLowerCase() === me; });
+  if (st.recon) st.recon = st.recon.filter(function (r) { return r.kind === 'owner'; });
+  st.change = []; st.costs = []; st.mismatches = []; delete st.poPays;
+  return st;
+}
 /* What someone with several roles at one place is sent: every record any of the roles sees, once, in the usual
    order. `combo` tells the app what each role covers, so each place shows what the roles there allow. */
 function comboStateJson_(who) {
@@ -1900,13 +1922,13 @@ function comboStateJson_(who) {
   var sid = activeSeasonId_();
   var parts = who.combo.filter(function (w) { return w.role === 'admin' || whoSeason_(w) === sid; });
   var tag = getRev_() + '_' + sid + '_' + SERVER_BUILD + '_cb_' + JSON.stringify([who.elEvents || [], who.combo.map(function (w) {
-    return [w.as, whoSeason_(w), w.regionId || '', w.role === 'seller' ? w.eventIds : 0]; })]);
+    return [w.as, whoSeason_(w), w.regionId || '', w.role === 'seller' ? w.eventIds : 0].concat(w.hqSeller ? [_meEmail] : []); })]);
   var hit = cacheGet_(tag);
   if (hit) return hit;
   var src = JSON.parse(stateJson_());
   var each = parts.map(function (w) {
     setSeasonContext_(sid);
-    return w.role === 'admin' ? JSON.parse(logisticsStateJson_()) : scopedStateBuild_(w);
+    return w.role === 'admin' ? JSON.parse(logisticsStateJson_()) : w.hqSeller ? hqSellerState_(scopedStateBuild_(w)) : scopedStateBuild_(w);
   });
   setSeasonContext_(sid);
   var ti = 0;
@@ -1934,6 +1956,12 @@ function comboStateJson_(who) {
     var led = {}; each.forEach(function (st) { (st.regions || []).forEach(function (r) { led[String(r.regionId)] = r; }); });
     var own = { regions: Object.keys(led).map(function (k) { return led[k]; }), holders: src.holders, partners: src.partners, prices: src.prices, keys: src.keys, allEvents: src.allEvents };
     farOwn_(own); out.holders = own.holders; out.partners = own.partners; out.prices = own.prices; out.keys = own.keys;
+  }
+  /* b712: where a part of theirs sells, the parcels' payment details; everyone else's as Logistics sees them. */
+  if (out.saleShips && parts.some(function (w) { return w.hqSeller; })) {
+    var ssOwn = {}, ssBooks = null;
+    each.forEach(function (st, i) { if (parts[i].inventory) ssBooks = st.saleShips; else (st.saleShips || []).forEach(function (r) { ssOwn[String(r.id)] = r; }); });
+    if (ssBooks) out.saleShips = ssBooks.map(function (r) { return ssOwn[String(r.id)] || r; });
   }
   out.poSheet = poSheetForRoles_(src.poSheet, parts);   // b574: what any of the roles may see
   out.elEvents = who.elEvents || [];
@@ -4915,7 +4943,11 @@ var INVENTORY_ACTIONS = { getState:1, ping:1, transferBulk:1, transferMulti:1, r
   // b633: the courier of a sale shipped to its buyer, and that it arrived (never the invoice; checked inside).
   saleShipSet:1,
   // b472: "Ready for Sales Team" after stocking an event.
-  salesReady:1 };
+  salesReady:1,
+  /* b715 (Gita, practice Build Note #226: "Make sure redo works at all levels. If I do something from my permission level
+     whatever it is, the undo button should just work"): Inventory, Regional Inventory Lead, Logistics and Global Seller were
+     refused. Each still reaches only their own changes (undoMine_). */
+  undoLast:1, redoLast:1 };
 
 /* Logistics (b464, Gita: "Able to add and subtract stock, able to transfer books (with all requisite
    adding of shipping, etc.)"): the Inventory role's actions, and these, everywhere. */
@@ -5066,6 +5098,8 @@ function assertAllowed_(who, action, params) {
            (who.inventory && INVENTORY_ACTIONS[action]);
   if (!ok) throw new Error('That action is not available on this link.');
   if (SELLER_OWN_ON_ && who.role === 'seller' && !who.eventLead && SELLER_OWN_[action]) assertSellerOwns_(who, params);
+  // b712: a Global Seller touches no sale but their own, whatever the action.
+  if (who.hqSeller) assertSellerOwns_(who, action === 'saleShipSet' ? { saleId: params.id, bundle: params.id } : params);
   if (action === 'reconNote' && who.role === 'seller' && !who.eventLead) {
     var rnLoc = String(params.location || ''), rnOwner = reconOwnerOf_(rnLoc);
     // b629: whoever does the Cash or Digital part may flag it (only the flag), so it reaches the person in charge.
@@ -5087,7 +5121,7 @@ function assertAllowed_(who, action, params) {
 
   // Confine writes to the places this link covers.
   var allowed = {};
-  if (who.role === 'seller') (who.eventIds || [who.eventId]).forEach(function (id) { if (id) allowed[id] = 1; });
+  if (who.role === 'seller') sellerLocs_(who).forEach(function (id) { allowed[id] = 1; });
   else whoLocs_(who).forEach(function (l) { allowed[l] = 1; });
 
   if (LEAD_CASH[action]) assertCashAllowed_(who, action, params, allowed);
@@ -5841,11 +5875,14 @@ function ensureHQ_() {
    state beside it. A closed season carries the rates it was frozen at, so its
    dollar figures add up at HQ exactly as they do in the season itself. */
 function everywhere_(sales, inv) {
+  var yr = YEARS_ON_ ? seasonYears_() : null, cd = yr ? costDays_() : {};   // b716
   return {
     seasons: seasonsOrdered_().map(function (x) {
       var rates = null;
       if (x.closedAt && x.frozenRates) { try { rates = (JSON.parse(x.frozenRates) || {}).RATES || null; } catch (e) {} }
-      return { seasonId: x.seasonId, name: x.name, closedAt: x.closedAt ? dateText_(x.closedAt) : '', rates: rates };
+      var o = { seasonId: x.seasonId, name: x.name, closedAt: x.closedAt ? dateText_(x.closedAt) : '', rates: rates };
+      if (yr) o.yr = yr[x.seasonId] || 0;
+      return o;
     }),
     regions: objectsOf_('_regions').filter(function (r) { return r && r.regionId; }).map(function (r) {
       return { regionId: String(r.regionId), name: String(r.name), whLoc: String(r.whLoc || ''),
@@ -5860,8 +5897,10 @@ function everywhere_(sales, inv) {
     partners: partnersAll_().map(function (pt) { return { partnerId: pt.partnerId, regionId: pt.regionId, name: pt.name }; }),
     shipments: shipmentsAll_(),
     costs: objectsOf_('_costs').filter(function (x) { return x && x.id; }).map(function (x) {
-      return { id: String(x.id), location: String(x.location || ''), cur: String(x.cur || ''),
+      var o = { id: String(x.id), location: String(x.location || ''), cur: String(x.cur || ''),
                amt: Number(x.amt) || 0, partnerId: String(x.partnerId || ''), category: String(x.category || '') };
+      if (yr) o.ts = cd[o.id] || x.ts;   // b716: which year it counts in
+      return o;
     }),
     sales: sales,
     inventory: inv,
@@ -6153,7 +6192,7 @@ var TABLE_KEYS_ = {
 /* Rows read during this request, per table. Any write drops the lot, so a
    read never sees data older than the last change. */
 var _sheetMemo = {};
-function sheetMemoClear_() { _sheetMemo = {}; bookMemoClear_(); _locFxMemo = null; _seasonFxMemo = null; }
+function sheetMemoClear_() { _sheetMemo = {}; _yearMemo = null; bookMemoClear_(); _locFxMemo = null; _seasonFxMemo = null; }
 
 /* { cols: [...], rows: [ {col: value} ] } for one table, read once per request. */
 function storeRead_(t) {
@@ -7043,8 +7082,11 @@ function readState() {
     drOff: (function () { try { return !!(JSON.parse(propGet_('drOff') || '{}') || {})[activeSeasonId_()]; } catch (e) { return false; } })(),   // b470
     seasonName: isHQ_() ? 'Global Level' : ((seasonById_(activeSeasonId_()) || {}).name || getSeasonName_()),
     seasons: seasonsOrdered_().map(function (x) {
-      return { seasonId: x.seasonId, name: x.name, closedAt: x.closedAt };
+      var o = { seasonId: x.seasonId, name: x.name, closedAt: x.closedAt };
+      if (YEARS_ON_) { var y = seasonYears_()[x.seasonId] || 0, dt = seasonDates_()[x.seasonId]; o.yr = y; if (dt) { o.from = dt.from || ''; o.to = dt.to || ''; } }   // b716
+      return o;
     }),
+    yearNow: YEARS_ON_ ? yearNow_() : undefined,
     // Every consignment group in every season, so a title is only "left over"
     // when its group is truly gone — not merely in another season.
     allPartnerIds: partnersAll_().map(function (pt) { return pt.partnerId; }),
@@ -7108,10 +7150,12 @@ function readState() {
     // on a deployment where initialize has not been run yet.
     costs: objectsOf_('_costs').filter(function (x) { return x && x.id; })
       .map(function (x) {
-        return { id: String(x.id), ts: x.ts, location: String(x.location || ''),
+        var o = { id: String(x.id), ts: x.ts, location: String(x.location || ''),
                  category: String(x.category || 'Other'), payType: String(x.payType || ''),
                  cur: String(x.cur || ''), amt: Number(x.amt) || 0, note: String(x.note || ''),
                  partnerId: String(x.partnerId || ''), by: String(x.by || ''), byId: String(x.byId || '') };
+        if (YEARS_ON_ && costDays_()[o.id]) o.day = costDays_()[o.id];   // b716: the day it is for, when not the day it was recorded
+        return o;
       }),
     payouts: objectsOf_('_payouts').filter(function (x) { return x && x.id; })
       .map(function (x) {
@@ -11064,9 +11108,14 @@ function handoverDiffers_(amounts, expected) {
   return Object.keys(keys).some(function (c) { return Math.abs((Number(amounts[c]) || 0) - (Number(expected[c]) || 0)) >= 0.005; });
 }
 /* Does this request's role cover this place? (A link: its events or region.) */
+/* The places a selling role covers: its events; a Global Seller's (b712) are the Global warehouse and the sub-warehouses
+   its books sit with. */
+function sellerLocs_(who) {
+  return (who.hqSeller ? locsInRegion_(HQ_REGION) : who.eventIds || [who.eventId]).filter(Boolean).map(String);
+}
 function whoCovers_(who, loc) {
   if (who.role === 'admin') return true;
-  if (who.role === 'seller') return (who.eventIds || [who.eventId]).indexOf(String(loc)) >= 0;
+  if (who.role === 'seller') return sellerLocs_(who).indexOf(String(loc)) >= 0;
   return whoLocs_(who).indexOf(String(loc)) >= 0;
 }
 /* b684 (Gita, 29 Dec 2026, 10:50 AM IST: "Also if rasika siromani is ever chosen a sthe person who recieves the cash, then
@@ -15761,6 +15810,7 @@ function setSaleShipOn_(v) { SALESHIP_ON_ = !!v; }
 var SALESHIP_HEADERS = ['id','payer','mode','carrier','phone','tracking','trackingUrl','eta','address','note','at','by','byId',
                         'sentAt','sentBy','sentById','delAt','delBy','delById','invAt','invBy','invById',
                         'confId','confName','confById'];   // b642: the devotee in charge of delivery confirmation, and who chose them
+var SS_TBA_ = 'To Be Assigned';   // b715: the delivery confirmation person is not known yet (index.html SS_TBA)
 var SALESHIP_TEXT_ = { carrier: 120, phone: 60, tracking: 120, trackingUrl: 500, eta: 10, address: 400, note: 500, confName: 120 };
 var SALE_SHIP_KEY_ = { sell: 'saleId', editSale: 'saleId', sellBundle: 'keepBundleId', editBundle: 'bundle' };
 var _saleShipDid = '';   // what the current request changed, for the Activity Log
@@ -16450,6 +16500,9 @@ function buildNotesAll_() {
    notes it built. When that build reaches the practice server (on merge), those notes move to Built by themselves, once:
    one row each, and only a note still under To Build (one put back by hand stays put; a build is done only once). */
 var BUILT_BY_CLAUDE_ = {
+  b715: ['bnmy7d9u4l3a5j', 'bnmy8xqcjgwpvw', 'bnmy8yxd5yjp0r',   // live #37 App access says People again; #38 tracking number opens the website and copies itself, and is on Sell to Ship's line; #39 no box over another (rule + check)
+         'bnmy7633z9w7zu', 'bnmy7bpud52x12', 'bnmy7bxy5gul26', 'bnmy7if3qb1ri6'],   // practice #223 "Me" in the Cash Tracker; #224 search names in People; #225 delivery confirmation required, To Be Assigned; #226 ↶ ↷ for every role
+  b713: ['bnmy92puhzdegg'],   // practice #228 (live + practice): Sales to ship only on its own region's Regional Inventory Lead's To Do
   b694: ['bnmy8x6bhdbgif'],   // practice #227 (built for live): Reconcile's Transfer to Next Event uses the Pre-Settings (courier and receiver)
   b666: ['bnmy759gh5zuaf'],   // practice: an edited sale's shipping joins the sale, one box "2,500 + 300 shipping"
   b664: ['bnmy74urzb2t31', 'bnmy74qxbkf85l'],   // live: no .00 on whole amounts in any currency; practice: Rasika's row in the Cash Tracker splits what I handed her from what is already with her
@@ -16739,6 +16792,66 @@ function lowStockAt_(review, critical, skip) {
   return out;
 }
 
+/* ---- Years (b716, Gita, 29 Dec 2026, 11:01 PM IST: "New Year - New Financial Year ... we need to have data years") ----
+   Practice first. A record's year is always worked out, never written on it, so the new year rewrites nothing:
+   - a season counts whole in the year its last day falls in (Finance's season dates), or the year in its name:
+     Book Tour '27 is all 2027, its December 2026 sales too; Kartika '26 stays 2026, paid back in January or not;
+   - Year-Round (and Global Level, and a season with no dates and no year in its name) has no year of its own (0):
+     each sale and expense counts by its own day, in India. */
+var YEARS_ON_ = false;
+function setYears_(v) { YEARS_ON_ = !!v; }
+var YEARS_FROM_ = 2027;   // until 1 January 2027 the practice app already works in 2027 ("I need to be able to see it before the new year turns")
+function istDay_(v) { var d = v instanceof Date ? v : new Date(v); return isNaN(d.getTime()) ? '' : new Date(d.getTime() + 19800000).toISOString().slice(0, 10); }
+function yearNow_() { return Math.max(YEARS_FROM_, Number(istDay_(new Date()).slice(0, 4))); }
+function seasonYear_(name, to) {
+  name = String(name || '');
+  if (/year[\s\-–]*round/i.test(name)) return 0;
+  var m = /^(\d{4})-\d\d-\d\d$/.exec(String(to || '')); if (m) return Number(m[1]);
+  m = /\b(20\d\d)\b/.exec(name) || /['’‘](\d\d)\b/.exec(name);
+  return m ? (m[1].length === 4 ? Number(m[1]) : 2000 + Number(m[1])) : 0;
+}
+var _yearMemo = null;
+function yearMemo_() {
+  if (_yearMemo) return _yearMemo;
+  var dt = {}, yr = {}, cd = {};
+  try { dt = (JSON.parse(propGet_('placeDates') || '{}') || {}).seasons || {}; } catch (e) { dt = {}; }
+  seasonsAll_().forEach(function (x) { if (x.seasonId !== HQ_ID) yr[x.seasonId] = seasonYear_(x.name, (dt[x.seasonId] || {}).to); });
+  // An expense entered on another day than the one it is for counts on the day it is for.
+  var day = {}; objectsOf_('_expenses').forEach(function (x) { if (x && x.id && /^\d{4}-\d\d-\d\d/.test(String(x.date || ''))) day[String(x.id)] = String(x.date).slice(0, 10); });
+  objectsOf_('_costs').forEach(function (x) { var d = x && day[String(x.id)]; if (d && d !== istDay_(x.ts)) cd[String(x.id)] = d; });
+  return (_yearMemo = { dt: dt, yr: yr, cd: cd });
+}
+function seasonYears_() { return yearMemo_().yr; }
+function seasonDates_() { return yearMemo_().dt; }
+function costDays_() { return yearMemo_().cd; }
+/* "just have the app developer get notifications as to which events/regions/seasons need to be evaluated for closure":
+   each season of an earlier year still open, with its open regions and events. Read only; nothing is closed by it. */
+function yearCloseFind_() {
+  if (!YEARS_ON_) return [];
+  var now = yearNow_(), yr = seasonYears_(), evs = {}, out = [];
+  objectsOf_('_events').forEach(function (e) { if (e && e.eventId && !e.closedAt) (evs[String(e.regionId || '')] = evs[String(e.regionId || '')] || []).push(String(e.name || '')); });
+  seasonsAll_().forEach(function (s) {
+    if (!yr[s.seasonId] || yr[s.seasonId] >= now || s.closedAt) return;
+    var lines = [], nr = 0, ne = 0;
+    objectsOf_('_regions').forEach(function (r) {
+      if (!r || !r.regionId || String(r.seasonId || '') !== s.seasonId) return;
+      var L = evs[String(r.regionId)] || [], open = !r.closedAt; if (!open && !L.length) return;
+      if (open) nr++; ne += L.length;
+      lines.push(String(r.name || 'Region') + (open ? '' : ' (closed)') + (L.length ? ': ' + L.join(', ') : ''));
+    });
+    out.push({ season: s.seasonId, name: s.name, year: yr[s.seasonId], regions: nr, events: ne, lines: lines });
+  });
+  return out;
+}
+/* The one Year-Round season goes on into every year, so its name loses the year. The seasons to rename. */
+function yearRoundOld_() {
+  var all = seasonsAll_(), has = function (n) { return all.some(function (x) { return String(x.name || '').toLowerCase() === n.toLowerCase(); }); };
+  var L = all.filter(function (x) { return !x.closedAt && /^\s*year[\s\-–]*round\s*['’‘](\d\d)\s*$/i.test(String(x.name || '')); });
+  if (L.length !== 1) return null;
+  var to = String(L[0].name).replace(/\s*['’‘]\d\d\s*$/, '').trim();
+  return has(to) ? null : { id: L[0].seasonId, from: L[0].name, to: to };
+}
+
 /* Everything waiting on one person, in one of their roles (who): what was
    asked of them, and what is on their To Do. Read only: nothing is written.
    Each item has a key that stays the same while it waits, so the page (and the
@@ -16828,6 +16941,10 @@ function noticesFor_(who, grant, email, opts) {
   if (SALESHIP_ON_ && dbHas_('_saleships')) saleShipsAll_().forEach(function (r) {
     var step = !r.sentAt ? 'send' : !r.delAt ? 'road' : (!r.paid && !r.invAt && money) ? 'inv' : '';
     if (!step || !covers(r.location)) return;
+    /* b712 (Gita, practice Build Note #228, 30 Dec 2026: "This is being shown in notifications for someone who has seller
+       permission for Mumbai. It should not be there." Ahmedabad's Sales to ship, on the To Do of Mumbai's Regional Inventory
+       Lead): a Regional Inventory Lead reaches the whole season to move books, but a sale to ship is only its own region's. */
+    if (who.invLead && regionOf(r.location) !== String(who.regionId || '')) return;
     var nb = Object.keys(r.items).reduce(function (t, b) { return t + r.items[b]; }, 0), one = Object.keys(r.items)[0];
     var what = (nb > 1 ? plural_(nb, 'book') : bookName_(one || '')) + (r.name ? ' \u2014 ' + r.name : '');
     add({ key: 'osh:' + r.id + ':' + step, group: 'todo', kind: 'ordship', loc: r.location, at: at(step === 'send' ? r.at : step === 'road' ? r.sentAt : r.delAt), id: r.id,
@@ -16841,9 +16958,19 @@ function noticesFor_(who, grant, email, opts) {
     if (r.delAt || String(r.confId || '').toLowerCase() !== meE) return;
     var nb = Object.keys(r.items).reduce(function (t, b) { return t + r.items[b]; }, 0), one = Object.keys(r.items)[0];
     add({ key: 'ssc:' + r.id, group: 'todo', kind: 'ssconf', loc: r.location, at: at(r.at), id: r.id,
-          text: 'Confirm the buyer received: ' + (nb > 1 ? plural_(nb, 'book') : bookName_(one || '')) + (r.name ? ' \u2014 ' + r.name : ''),
+          // b715 (Gita, practice Build Note #225): "Please confirm when BUYER has received BOOK NAME (if just one) or # of BOOKS (if more than one)."
+          text: 'Please confirm when ' + (r.name || 'the buyer') + ' has received ' + (nb > 1 ? plural_(nb, 'book') : bookName_(one || '')),
           lines: [r.sentAt ? 'With ' + (r.carrier || r.tracking || 'the courier') : 'No courier yet'].concat(function () { var c = String(r.confById || '').toLowerCase(), n = c === meE ? '' : c === String(r.byId || '').toLowerCase() ? r.by : c === String(r.sentById || '').toLowerCase() ? r.sentBy : '';
             return n ? ['Asked by ' + n] : []; }()) });
+  });
+  /* b715 (Gita, practice Build Note #225, 28 Dec 2026: "Devotee in charge of delivery confirmation is not optional. If we don't
+     know, there should be a "To Be Assigned" Then a to-do comes up for the person entering to remind them to assign it."): on the
+     To Do of whoever chose To Be Assigned, until someone is named or the buyer has it. */
+  if (SALESHIP_ON_ && meE && dbHas_('_saleships')) saleShipsAll_().forEach(function (r) {
+    if (r.delAt || r.confId || String(r.confName || '') !== SS_TBA_ || String(r.confById || '').toLowerCase() !== meE) return;
+    var nb = Object.keys(r.items).reduce(function (t, b) { return t + r.items[b]; }, 0), one = Object.keys(r.items)[0];
+    add({ key: 'ssa:' + r.id, group: 'todo', kind: 'ssassign', loc: r.location, at: at(r.at), id: r.id,
+          text: 'Assign who confirms delivery: ' + (nb > 1 ? plural_(nb, 'book') : bookName_(one || '')) + (r.name ? ' \u2014 ' + r.name : '') });
   });
   /* b574 (Gita, 24 Dec: "if this happens again (a city that is not one of the 6 book tour regions, send me a
      notification. Just me.)"): opts.owner is the owner's own login, nobody else's. */
@@ -17163,7 +17290,7 @@ function poSheetSaleInSeason_(params, sid) {
 function poRegionsOf_(whos) {
   var regs = {}, all = false;
   whos.forEach(function (w) {
-    if (!w) return;
+    if (!w || w.hqSeller) return;   // b712: a Global Seller sees their own sales only
     if (w.role === 'admin') { if (!w.inventory || whos.length === 1) all = true; return; }
     if (w.seasonLead) { all = true; return; }
     (w.invLead ? [String(w.regionId || '')] : whoRegions_(w)).forEach(function (r) { if (r) regs[r] = 1; });
