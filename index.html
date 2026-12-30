@@ -3871,6 +3871,9 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
 .ppl-ed.gone{opacity:.75}
 .ppl-ed .row2{grid-template-columns:minmax(0,1fr);flex-direction:column;gap:0}   /* whole role and place names */
 .ppl-loc{font-size:12.5px;font-weight:700;color:var(--plum);margin:12px 0 5px;overflow-wrap:anywhere}
+.ppl-ck{display:flex;align-items:center;padding:0 2px 0 6px;flex:0 0 auto;cursor:pointer}   /* b721 (#44) */
+.ppl-ck input{width:18px;height:18px;margin:0;accent-color:var(--plum)}
+.pl-grp{font-size:12.5px;font-weight:700;color:var(--plum);padding:8px 12px 4px;overflow-wrap:anywhere}   /* b721 (#41): a region's own names first */
 .cash-sub + .ppl-loc{margin-top:2px}
 .ppl-c[hidden],.ppl-loc[hidden]{display:none !important} .ppl-find{margin:2px 0 8px}   /* b715: App access search */
 .ppl-edb{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -3957,7 +3960,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b720</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b721</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -4560,6 +4563,7 @@ if(PRACTICE){
    For now only App Developers who switched to Training get it; live (every trainee) is SOLO_ON = TRAINEE. */
 /* b512 (Gita: "Training requires the solo/group toggle. Practice does not."): everyone in 🎓 Training has Group | Solo;
    🧪 Practice never does. */
+const VA_SOLO_SEG_ON = true;   // b721: see the practice bar
 const SOLO_ON = TRAINEE && !VA_TRAINEE;   // b717: View as reads the shared copy, as them; never a Solo copy on this phone
 const SOLO_MODE = SOLO_ON && (()=>{ try{ return localStorage.getItem('tbs_solo') === '1'; }catch(e){ return false; } })();
 // What always goes to the practice server, even in Solo: signing in and out, and fetching the copy itself.
@@ -4689,7 +4693,11 @@ function practiceBanner(){
      🎓 Training item (and 🧪 Practice from Training). */
   const devSeg = '';
   // b500: Group (the shared copy) or Solo (your own copy on this phone).
-  const seg = SOLO_ON ? `<span class="seg pb-seg" role="group" aria-label="Group or Solo">
+  /* b721 (Gita, 30 Dec 2026, 12:22 PM IST, viewing as: "waht happened to group versus solo training?"): View as shows the Group |
+     Solo switch the person has; Solo there only says what it is, since a Solo copy would be made on this device for the App
+     Developer, not for them. VA_SOLO_SEG_ON = false: hidden while viewing as, as in b717. */
+  const vaSeg = VA_SOLO_SEG_ON && VA_TRAINEE && TRAINEE;
+  const seg = SOLO_ON || vaSeg ? `<span class="seg pb-seg" role="group" aria-label="Group or Solo">
       <button type="button" class="${SOLO_MODE ? '' : 'on'}" data-act="solo-group" title="The shared copy everyone trains in">👥 Group</button>
       <button type="button" class="${SOLO_MODE ? 'on' : ''}" data-act="solo-solo" title="Your own copy, on this phone only">👤 Solo</button></span> ` : '';
   const gt = gtMay() ? `<span class="seg pb-seg"><button type="button" class="${gtOn() ? 'on' : ''}" data-act="grouptrain" aria-pressed="${gtOn()}" title="Show who did it on every line, on your screen only">Group Training: ${gtOn() ? 'On' : 'Off'}</button></span> ` : '';
@@ -7316,6 +7324,7 @@ function pplCompactHTML(p, L, gives, who, at){
   const role = at.noRole ? '' : at.roleName || '';
   const D = `data-email="${esc(p.email)}" data-name="${esc(p.name||'')}" data-phone="${esc(p.phone||'')}" data-mail="${esc(p.mail||'')}"`;
   return `<div class="cta-item ppl-c${open ? ' open' : ''}"><div class="ppl-line">
+      ${PPL_TICK_ON && (p.grants||[]).some(g=>g.realable) ? `<label class="ppl-ck" title="Tick to take out of training"><input type="checkbox" data-pplck="${esc(p.email)}"${PPL_TICKED.has(p.email) ? ' checked' : ''} aria-label="Take ${esc(p.name || p.email)} out of training"></label>` : ''}
       <button type="button" class="cta-line" data-ppl="open" data-email="${esc(p.email)}" data-key="${esc(key)}" aria-expanded="${open}"><span class="cta-tw">${open ? '▾' : '▸'}</span><span class="cta-nm">${esc(p.name || p.email)}</span>${BN4_ON && at.practiceOnly ? '<span class="ppl-tag ppl-po ppl-trn" title="Has a Training only role">🎓 Training</span>' : ''}<span class="ppl-rl">${esc(role)}</span></button>
       ${edit ? `<button type="button" class="cash-mini ppl-pen" data-ppl="rename" ${D} title="Edit this person’s details and roles">✎</button>` : ''}</div>
     <div class="cta-det"${open ? '' : ' hidden'}>
@@ -7327,6 +7336,20 @@ function pplCompactHTML(p, L, gives, who, at){
       ${edit || gives ? `<div class="nt-acts">${edit ? `<button type="button" class="btn btn-ghost btn-xs" data-ppl="rename" ${D}>✎ Edit</button>` : ''}${gives ? `<button type="button" class="btn btn-ghost btn-xs" data-ppl="give" data-email="${esc(p.email)}" data-name="${esc(p.name)}">＋ ${at.noRole ? 'Give a role' : 'Assign another role'}</button>` : ''}</div>` : ''}
     </div></div>`;
 }
+/* b721 (Gita's live Build Note #44, 30 Dec 2026: "I need to be able to select with checkboxes multiple people to take out of training
+   mode in the App Access prtocol"): a tick beside each person with a 🎓 Training only role; "Take N out of training" lets every
+   Training only role of theirs into the real app, in one ↶. The ticks stay while the list is open, also through a search. */
+const PPL_TICK_ON = true;
+const PPL_TICKED = new Set();
+const pplTickedNow = L => [...PPL_TICKED].filter(e=>((L||PEOPLE||{}).people||[]).some(p=>p.email===e && (p.grants||[]).some(g=>g.realable)));
+const pplTickedWords = L => { const n = pplTickedNow(L).length; return 'Take ' + (n===1 ? 'the ticked person' : n + ' ticked people') + ' out of training'; };
+function pplTickSync(){
+  const b = $('#pplTicked'), h = $('#pplTickHint'), n = pplTickedNow(PEOPLE).length;
+  if(b){ b.hidden = !n; b.textContent = pplTickedWords(PEOPLE); } if(h) h.hidden = !!n;
+  document.querySelectorAll('[data-pplck]').forEach(c=>{ c.checked = PPL_TICKED.has(c.dataset.pplck); });
+}
+document.addEventListener('change', e=>{ const c = e.target.closest && e.target.closest('[data-pplck]'); if(!c) return;
+  c.checked ? PPL_TICKED.add(c.dataset.pplck) : PPL_TICKED.delete(c.dataset.pplck); pplTickSync(); });
 /* b490 (Gita, 20 Dec: "I need the ability as an app developer to edit people's display names in the App."):
    App Developers get ✎ beside each name in People. Practice first; the server says who may (nameEdit). */
 const NAME_EDIT_ON = true;   // b515: live (Gita, 20 Dec 10:53 PM IST)
@@ -7353,7 +7376,9 @@ function drawPeople(L, keepForm){
       /* b489 (Gita, 19 Dec 21:34 IST): "I need a way to transform practice-only permissions to real permissions. Now
          that a batch has gone through the training, they are ready to be let into the real app." */
       return n ? `<div class="ppl-realall"><span class="hint">${n} 🎓 Training only role${n===1?'':'s'}. Once the training is done:</span>
-        <button type="button" class="btn btn-primary btn-sm" data-ppl="realall">Let ${n===1?'it':'all '+n} into the real app</button></div>` : ''; })()}
+        <button type="button" class="btn btn-primary btn-sm" data-ppl="realall">Let ${n===1?'it':'all '+n} into the real app</button>${PPL_TICK_ON ? `
+        <button type="button" class="btn btn-primary btn-sm" data-ppl="realticked" id="pplTicked"${pplTickedNow(L).length ? '' : ' hidden'}>${pplTickedWords(L)}</button>
+        <span class="hint" id="pplTickHint"${pplTickedNow(L).length ? ' hidden' : ''}>Or tick the people to take out of training.</span>` : ''}</div>` : ''; })()}
     ${PPL_FIND_ON && PPL_COMPACT_ON && (L.people||[]).length > 1 ? `<input id="pplFind" class="fin-q ppl-find" type="search" autocomplete="off" placeholder="Search names" value="${esc(PPL_Q)}"><div class="cash-empty" id="pplNone" hidden>No one by that name.</div>` : ''}
     ${(L.people||[]).length && PPL_COMPACT_ON ? pplByPlace(L.people, (p, g)=>pplCompactHTML(p, L, gives, who, g)) : (L.people||[]).length ? L.people.map(p=>`<div class="ppl-person">
         <div class="adm-who">${who(p.name, p.email)}${NAME_EDIT_ON && L.nameEdit?`<button type="button" class="cash-mini ppl-rename" data-ppl="rename" data-email="${esc(p.email)}" data-name="${esc(p.name||'')}" data-phone="${esc(p.phone||'')}" data-mail="${esc(p.mail||'')}" title="Edit this person’s name, WhatsApp number and email">✎</button>`:''}${p.owner?' <span class="ppl-tag">App Developer · permanent</span>':''}${p.email===ME.email?' <span class="ppl-tag">you</span>':''}</div>
@@ -7435,6 +7460,10 @@ function drawPeople(L, keepForm){
       open ? PPL_OPEN.add(b.dataset.key) : PPL_OPEN.delete(b.dataset.key); }
     if(k==='real') askSure('Let ' + b.dataset.email + ' into the real app as “' + b.dataset.what + '”? The role stops being Training only.', 'Let in')
       .then(ok=>{ if(ok) peopleDo({action:'peopleMakeReal', id:b.dataset.id}, 'Now a real role'); });
+    if(k==='realticked'){ const em = pplTickedNow(PEOPLE), nm = em.map(e=>{ const p = (PEOPLE.people||[]).find(x=>x.email===e); return (p && p.name) || e; });
+      askSure('Take ' + (em.length===1 ? nm[0] : em.length + ' people') + ' out of training?', 'Take out of training', '',
+        (em.length > 1 ? nm.join(', ') + '. ' : '') + 'Every 🎓 Training only role of theirs becomes a real role, at the same place, and they can use the real app.')
+        .then(ok=>{ if(ok) peopleDo({action:'peopleMakeReal', emails:em}, em.length===1 ? 'Out of training' : em.length + ' people out of training').then(()=>{ em.forEach(e=>PPL_TICKED.delete(e)); try{ pplTickSync(); }catch(x){} }); }); }
     if(k==='realall') askSure('Let every Training only role listed here into the real app? Each becomes a real role, at the same place.', 'Let them in')
       .then(ok=>{ if(ok) peopleDo({action:'peopleMakeReal', all:true}, 'Let into the real app'); });
     if(k==='remove') (/^gN_/.test(b.dataset.id) ? askSure('Remove ' + b.dataset.email + ' from the app?', 'Remove', '', 'They have no role yet. They are signed out at once.')
@@ -19485,7 +19514,7 @@ function xpNextEvent(f, t, st){
   return x || null;   // Gita chose "Courier and receiver" (29 Dec, 10:09 PM IST): the couriers page is passed by, as for Return to Warehouse
 }
 /* A person's Profile number wins over the one saved here, as everywhere. */
-const xpPhone = (n, ph) => { const p = n && pdirFind(n); return (p && p.phone) || ph || ''; };
+const xpPhone = (n, ph) => { const p = n && pdirFindAny(n); return (p && p.phone) || ph || ''; };   // b721: Training only and no-role people too
 function xpFields(x){
   return x.mode==='shipping' ? {courier:'shipping', trackingUrl:x.trackingUrl||'', receiverS:x.receiver||'', receiverPhoneS:x.receiver ? xpPhone(x.receiver, x.receiverPhone) : ''}
     : {courier:'devotee', carrier:x.carrier||'', phone:x.carrier ? xpPhone(x.carrier, x.phone) : '', receiver:x.receiver||'', receiverPhone:x.receiver ? xpPhone(x.receiver, x.receiverPhone) : ''};
@@ -19553,7 +19582,7 @@ function xferPreModal(rid){
         <label class="nt-tick ch-tick"><input type="checkbox" data-xph="travel"${x.how==='travel' ? ' checked' : ''}> Books Need to Travel</label></div></div>
       <div id="xpCr"><div class="sx-h">${CCR}</div>
         <div class="field"><label>Choose Courier Type</label><select data-k="courier" id="xpMode"><option value="devotee">Devotee</option><option value="shipping"${x.mode==='shipping' ? ' selected' : ''}>Shipping Company</option></select></div>
-        <div class="cp-box xf-c1">
+        <div class="cp-box xf-c1" data-plrg="${esc(rid)}">
           <div id="xpDev"><div class="sr-sub sr-snd">Sending</div><div class="row2"><div class="field"><label>Name of Devotee Courier</label><input type="text" data-k="carrier" data-ct="name" data-ctg="xpc" data-pl="ctList" autocomplete="off" maxlength="80" placeholder="Narada Muni" value="${esc(x.carrier||'')}"></div>
             <div class="field"><label>WhatsApp Number</label><input type="tel" data-k="phone" data-ct="phone" data-ctg="xpc" placeholder="+11081728108" value="${esc(x.phone||'')}"></div></div></div>
           <div id="xpShip"><div class="sr-sub sr-snd">Sending</div><div class="field"><label>Tracking Website</label><input type="url" data-k="trackingUrl" placeholder="https://…" value="${esc(x.trackingUrl||'')}"></div></div>
@@ -32479,7 +32508,7 @@ function ctPairs(inp){
 }
 function ctAuto(inp){
   const nm = String(inp.value||'').replace(/\s+/g,' ').trim();
-  const p = nm && typeof pdirFind==='function' ? pdirFind(nm) : null;
+  const p = nm && typeof pdirFind==='function' ? (DIR_MORE_ON && inp.dataset.pl==='ctList' ? pdirFindAny(nm) : pdirFind(nm)) : null;   // b721
   const c = nm && CONTACTS_ON ? contactsAll().find(x=>x.name===nm || (p && pdirKey(x.name)===pdirKey(nm))) : null;
   // b484: their Profile first; what it leaves blank, from what was typed for them before.
   const known = p || c, vals = {phone:(p && p.phone) || (c && c.phone) || '', email:(p && p.mail) || (c && c.mail) || ''};
@@ -32506,11 +32535,37 @@ document.addEventListener('input', e=>{ const t = e.target; if(e.isTrusted && t 
    sign-in (receiverId); a typed name is matched to the person by name once they join. */
 const RCV_ON = true;   // live since b473 (Gita, 19 Dec)
 let PDIR = null, PDIR_AT = 0;
+/* b721 (Gita's live Build Notes #41-#43, 30 Dec 2026): PDIR_X = people in Training only (#42) and people given app access with
+   no role yet (#43, "Were is Ramlilia?"). They are offered in the courier and receiver boxes (and fill in their number), never
+   for delegating or notices, which keep to PDIR. Each person carries rg, the regions they have a role in (#41). */
+const DIR_MORE_ON = true;
+let PDIR_X = [];
 async function peopleDirLoad(){
   if(SHARE_KEY || REIMB_KEY || !ME) return PDIR || [];
   if(PDIR && Date.now() - PDIR_AT < 300000) return PDIR;
-  try{ PDIR = (await post({action:'peopleDir'})).result || []; PDIR_AT = Date.now(); }catch(e){ PDIR = PDIR || []; }
+  try{ const all = (await post(DIR_MORE_ON ? {action:'peopleDir', more:1} : {action:'peopleDir'})).result || [];
+    PDIR = all.filter(p=>!p.x); PDIR_X = all.filter(p=>p.x); PDIR_AT = Date.now(); }catch(e){ PDIR = PDIR || []; }
   return PDIR;
+}
+function pdirFindAny(name){ const k = pdirKey(name); return pdirFind(name) || (k && (PDIR_X||[]).find(p=>pdirKey(p.name)===k)) || null; }
+/* #41 ("Please organize this by region. When I am in a region, please put the regional devotees at the top of the list."): the
+   region a courier or receiver box is for (a window can name it with data-plrg), and the names that belong to it: people with a
+   role there, its sub-warehouse holders, and whoever carried or received books to or from it. */
+const PL_REGION_ON = true;
+function plRegion(inp){
+  const w = inp && inp.closest && inp.closest('[data-plrg]'); if(w) return w.dataset.plrg || '';
+  if(CUR_LEVEL==='region' && CUR_REGION) return CUR_REGION;
+  if(CUR_LEVEL==='event' && CUR_LOC){ const e = (STATE && STATE.events || []).find(x=>x.eventId===CUR_LOC); return (e && e.regionId) || ''; }
+  return '';
+}
+function plRegionNames(rid){
+  const S = STATE || {}, out = new Set(), put = n => { const k = pdirKey(n); if(k) out.add(k); };
+  (PDIR||[]).concat(PDIR_X||[]).forEach(p=>{ if((p.rg||[]).includes(rid) || (p.leads||[]).includes(rid)) put(p.name); });
+  (S.holders||[]).forEach(h=>{ if(h.regionId===rid) put(h.name); });
+  (S.shipments||[]).forEach(x=>{ if(x.toRegion===rid){ put(x.receiver); put(x.carrier); } if(x.fromRegion===rid) put(x.carrier); });
+  const r = regionById(rid), xp = r && r.xferPre ? (()=>{ try{ return typeof r.xferPre==='string' ? JSON.parse(r.xferPre) : r.xferPre; }catch(e){ return {}; } })() : {};
+  put(xp.carrier); put(xp.receiver);
+  return out;
 }
 /* b475 (Gita, 19 Dec 12:46 IST: "Why is my name here twice? ... There is only one of each person"): "Gīta-govinda
    Dasi" and "Gita Govinda Dasi" are one name: accents, hyphens and dots don't count. */
@@ -32540,8 +32595,9 @@ function ppDatalist(){
 }
 // b510: the app's people (A–Z, each name once), and with typed: the saved devotees who are not one of them.
 function ppBothOptions(typed){
-  const seen = new Set(), phones = new Set((PDIR||[]).map(p=>phoneKey(p.phone)).filter(k=>k.length >= 7));
-  return (PDIR||[]).filter(p=>{ const k = pdirKey(p.name); if(!k || seen.has(k)) return false; seen.add(k); return true; }).map(p=>`<option value="${esc(p.name)}">${esc(p.phone||'')}</option>`).join('')
+  const dir = (PDIR||[]).concat(typed && DIR_MORE_ON ? PDIR_X||[] : []);   // b721: couriers and receivers also from Training only and no-role people
+  const seen = new Set(), phones = new Set(dir.map(p=>phoneKey(p.phone)).filter(k=>k.length >= 7));
+  return dir.filter(p=>{ const k = pdirKey(p.name); if(!k || seen.has(k)) return false; seen.add(k); return true; }).map(p=>`<option value="${esc(p.name)}">${esc(p.phone||'')}</option>`).join('')
     + (typed && CONTACTS_ON ? contactsAll().filter(c=>{ const k = pdirKey(c.name), ph = phoneKey(c.phone); if(seen.has(k) || (ph.length >= 7 && phones.has(ph))) return false; seen.add(k); return true; }).map(c=>`<option value="${esc(c.name)}">${esc(c.phone||'')}</option>`).join('') : '');
 }
 function rcvHTML(g){
@@ -32586,6 +32642,14 @@ function plSource(kind){
     if(v && !seen.has(k)){ seen.add(k); out.push(v); } });
   return out.sort((a,b)=>a.localeCompare(b, undefined, {sensitivity:'base'}));
 }
+/* b721 (#41): in a courier or receiver box for a region, that region's people first (A–Z), under its name, then everyone else. */
+function plGroups(inp, names){
+  const rid = PL_REGION_ON && inp.dataset.pl==='ctList' ? plRegion(inp) : ''; if(!rid) return null;
+  const mine = plRegionNames(rid), a = names.filter(n=>mine.has(pdirKey(n))), b = names.filter(n=>!mine.has(pdirKey(n)));
+  if(!a.length || !b.length) return null;   // all of one kind: no headings
+  const r = regionById(rid);
+  return {names:a.concat(b), cut:a.length, head:(r && r.name) || 'This region'};
+}
 function plWrap(inp){
   if(inp.dataset.plw || !inp.parentNode) return;
   inp.dataset.plw = '1';
@@ -32595,10 +32659,12 @@ function plWrap(inp){
   const list = document.createElement('div'); list.className = 'pp-list'; list.hidden = true; w.appendChild(list);
   let hi = -1;
   function draw(all){
-    const q = all ? '' : fold(inp.value.trim()), names = plSource(inp.dataset.pl).filter(n=>!q || fold(n).includes(q));
+    let q = all ? '' : fold(inp.value.trim()), names = plSource(inp.dataset.pl).filter(n=>!q || fold(n).includes(q));
     // Nothing to offer (a new name being typed): no list, so nothing covers the boxes below.
     if(!names.length || (!all && names.length===1 && pdirKey(names[0])===pdirKey(inp.value))){ list.hidden = true; list.innerHTML = ''; return; }
-    list.innerHTML = names.map((n,i)=>`<div class="pp-row${i===hi?' on':''}" data-pln="${esc(n)}">${esc(n)}</div>`).join('');
+    const G = plGroups(inp, names); if(G) names = G.names;
+    list.innerHTML = names.map((n,i)=>(G && i===0 ? `<div class="pl-grp">${esc(G.head)}</div>` : '') + (G && i===G.cut ? '<div class="pl-grp">Everyone else</div>' : '')
+      + `<div class="pp-row${i===hi?' on':''}" data-pln="${esc(n)}">${esc(n)}</div>`).join('');
     list.hidden = false;
   }
   function pick(n){
@@ -32610,7 +32676,7 @@ function plWrap(inp){
   inp.addEventListener('focus', ()=>{ hi = -1; draw(true); try{ inp.select(); }catch(e){}
     // b473: if a name was typed while the people were still loading, the list narrows to it (not the whole list again).
     const v0 = inp.value;
-    if(inp.dataset.pl==='ppList') peopleDirLoad().then(()=>{
+    if(inp.dataset.pl==='ppList' || (DIR_MORE_ON && inp.dataset.pl==='ctList')) peopleDirLoad().then(()=>{   // b721: the courier and receiver list too, once the people are in
       if(document.activeElement===inp) draw(inp.value===v0);
       // ...and their phone/email fill in now that the people are known.
       if(inp.value!==v0 && inp.value.trim()) inp.dispatchEvent(new Event('input', {bubbles:true})); }); });
@@ -43898,7 +43964,7 @@ document.addEventListener('click',async e=>{
   if(a==='dev-training'){ devTrainingSwitch(true); return; }
   if(a==='grouptrain'){ gtSwitch(); return; }
   if(a==='solo-group'){ soloSwitch(false); return; }
-  if(a==='solo-solo'){ soloSwitch(true); return; }
+  if(a==='solo-solo'){ if(VA_SOLO_SEG_ON && VA_TRAINEE && !SOLO_ON){ toast('Solo is their own copy, on their own phone. While viewing as them you stay in Group, the shared copy.'); return; } soloSwitch(true); return; }   // b721
   if(a==='solo-reset'){ soloReset(); return; }
   if(a==='solo-push'){ soloPush(); return; }
   if(a==='syncsheet'){ closeModal(); syncSheet(); return; }
