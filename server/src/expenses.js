@@ -70,7 +70,9 @@ const COLS = ['id', 'ts', 'seasonId', 'regionId', 'location', 'placeLabel', 'dat
   // b320 (practice): the books this printing, shipping or postage cost is put on (Code.gs bookCostCalc_).
   'bookLink',
   // b440: Modify — Finance changed someone's claim (when, who, and what it was), so they are told.
-  'modAt', 'modBy', 'modFrom'];
+  'modAt', 'modBy', 'modFrom',
+  // b722: whose account it was paid from, only when it was not Rasika's (SSF, the foundation).
+  'paidFrom'];
 const T = '_expenses';
 const PART = 900 * 1024;                    // characters of base64 per stored part
 const MAX_FILE = 8 * 1024 * 1024;           // bytes, after the phone has shrunk a photo
@@ -335,6 +337,48 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
     actLog(w, {}, 'expPayGone', 'Removed “' + name + '” as a way an expense was paid (expenses already saved keep it)', null);
     return payList();
   }
+  /* Whose account the money came from (b722; Gita, 30 Dec 2026: "For the most part, there is one source ... "Rasika" ...
+     occassionally, the funds for osmething come from this account" [SSF, Sacred Seva Foundation]). '' on an expense is Rasika,
+     so nothing already recorded changes. The other accounts are Finance's list, `expSrcs`. Totals are untouched (her choice). */
+  const RAS = 'Rasika';
+  const getSrcs = () => { const a = parse(kv.getProp('expSrcs'), null); return Array.isArray(a) ? a.map(x => String(x)).filter(Boolean) : ['SSF']; };
+  const srcList = () => [RAS].concat(getSrcs());
+  function srcOf(v, kept) {
+    const n = clip(v, 40);
+    if (!n || n.toLowerCase() === RAS.toLowerCase()) return '';
+    const hit = getSrcs().find(x => x.toLowerCase() === n.toLowerCase()) || (kept === n ? n : '');
+    if (!hit) throw new Error('“' + n + '” is not one of the accounts expenses are paid from. Ask Finance to add it.');
+    return hit;
+  }
+  function srcAdd(w, p) {
+    if (!mayPay(w)) throw new Error('Only Finance can add an account expenses are paid from.');
+    const name = clip(p.name, 40).replace(/\s+/g, ' ').trim();
+    if (!name) throw new Error('Type the name of the account.');
+    if (!srcList().some(x => x.toLowerCase() === name.toLowerCase())) {
+      setP('expSrcs', JSON.stringify(getSrcs().concat([name]).slice(0, 40)));
+      actLog(w, {}, 'expSrcAdd', 'Added “' + name + '” as an account expenses are paid from', null);
+    }
+    return srcList();
+  }
+  /* Several at once: only the rows that change are written, with one line in the log and one ↶. */
+  function fromSet(w, p) {
+    if (!mayPay(w)) throw new Error('Only Finance can change whose account expenses were paid from.');
+    fresh();
+    const to = srcOf(p.from), ids = new Set((Array.isArray(p.ids) ? p.ids : []).slice(0, 500).map(String));
+    const hit = rows().filter(r => ids.has(String(r.id)));
+    if (!hit.length) throw new Error('Those expenses are no longer listed.');
+    const chg = hit.filter(r => String(r.paidFrom || '') !== to);
+    if (chg.length) {
+      app.dbAddCols_(T, COLS);
+      const was = {};
+      chg.forEach(r => { was[r.id] = String(r.paidFrom || ''); app.dbUpdate_(T, { id: String(r.id) }, { paidFrom: to }); });
+      const one = k => chg.every(r => String(r[k] || '') === String(chg[0][k] || '')) ? chg[0][k] : '';
+      actLog(w, { seasonId: one('seasonId'), regionId: one('regionId'), location: one('location') }, 'expFromSet',
+        'Marked ' + (chg.length === 1 ? 'an expense' : chg.length + ' expenses') + ' as paid from ' + (to || RAS) + ': ' +
+        chg.map(r => String(r.desc || '') + ' (' + money(Number(r.amt) || 0, r.cur) + ')').join('; '), { type: 'exp', op: 'from', was });
+    }
+    return { ids: chg.map(r => String(r.id)), from: to };
+  }
   const getGone = () => { const a = parse(kv.getProp('reimbGone'), []); return Array.isArray(a) ? a.map(x => String(x)) : []; };
   function allMethods(F, withGone) {
     const seen = {}, out = [];
@@ -408,7 +452,7 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
     return {
       places: list, location: pl ? pl.id : '', defaultCur: regionCurs(F, pl)[0] || 'USD',
       spendCurs: [...spend], methods: eff.methods.map(m => methodInfo(F, m)), curs: eff.curs,
-      categories: catList(), payTypes: payList(F),
+      categories: catList(), payTypes: payList(F), srcs: srcList(),
       // b470 (Gita 19 Dec): Dollars Received off for the place's season, so no exact dollars are asked for.
       drOff: (() => { const sp = pl ? placeOf(w.P, pl.id) : null; return !!(sp && sp.seasonId && (parse(kv.getProp('drOff'), {}) || {})[sp.seasonId]); })(),
       // The consignment groups of the place's region (and only the place's own event's, for an event group).
@@ -874,6 +918,8 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
         const o = parse(old.usdDay, null); return o && o.rate > 0 ? JSON.stringify({ usd: Math.round(amt * o.rate * 100) / 100, rate: o.rate, on: o.on }) : ''; })() : ''),
       payAmt: kind === 'reimburse' ? payAmtFor(p, old, { cur, reimbCur, amt, date, usdAmt }) || cleanPayAmt(p.payAmt || (old && old.cur === cur && old.reimbCur === reimbCur && old.date === date ? parse(old.payAmt, null) : null), cur, reimbCur, amt) : ''
     };
+    // b722: a page that does not ask leaves it as it was; a reimbursement link never says.
+    row.paidFrom = w.open || p.paidFrom === undefined ? (old ? String(old.paidFrom || '') : '') : srcOf(p.paidFrom, old ? String(old.paidFrom || '') : '');
     row.bookLink = bookLinkFor(w, p, old);
     // b440 (Modify): Finance changing someone else's claim; they get a notification of the change.
     const changedAmt = old && kind === 'reimburse' && !mine(w, old) && (Number(old.amt) !== amt || String(old.cur) !== cur);
@@ -1217,6 +1263,11 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
       if (!mayPay(w)) throw new Error('Only Finance can set a reimbursement.');
       app.dbUpdate_(T, { id: String(u.id) }, { reimbCur: u.wasCur || '', payAmt: u.wasPay || '' });
     }
+    else if (u.op === 'from') {
+      if (!mayPay(w)) throw new Error('Only Finance can change whose account expenses were paid from.');
+      const now0 = {}; rows().forEach(r => { now0[r.id] = 1; });
+      Object.keys(u.was || {}).forEach(k => { if (now0[k]) app.dbUpdate_(T, { id: k }, { paidFrom: u.was[k] || '' }); });
+    }
     else if (u.op === 'delete') {
       if (!mayPay(w) && !mine(w, u.row)) throw new Error('That expense is not yours to bring back.');
       if (rows().some(r => String(r.id) === String(u.id))) throw new Error('That expense is already back.');
@@ -1307,7 +1358,7 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
   const READS = { bookCostOpts: 1, bookCostSales: 1, expLinkList: 1, expLinkInfo: 1, expOptions: 1, expList: 1, expTodo: 1, receiptGet: 1, finData: 1, expRulesGet: 1, placeMetaGet: 1, finCarryOut: 1 };
   const OPEN_ACTIONS = { expOptions: 1, expSave: 1, receiptPut: 1, expLinkInfo: 1, expLinkAsk: 1 };
 
-  const ACTIONS = { expLinkList: linkList, expLinkMake: linkMake, expLinkOff: linkOff, expLinkDel: linkDel, expLinkInfo: linkInfo, expLinkAsk: () => ({ asked: false }), expOptions: options, expSave: save, expDelete: remove, expMark: mark, expSetPay: setPay, finDrSet: drSet, expList: list, expTodo: todo,
+  const ACTIONS = { expLinkList: linkList, expLinkMake: linkMake, expLinkOff: linkOff, expLinkDel: linkDel, expLinkInfo: linkInfo, expLinkAsk: () => ({ asked: false }), expOptions: options, expSave: save, expDelete: remove, expMark: mark, expSetPay: setPay, expFromSet: fromSet, expSrcAdd: srcAdd, finDrSet: drSet, expList: list, expTodo: todo,
     expRulesGet: rulesGet, expRulesSet: rulesSet, expMethodGone: methodGone, expCatAdd: catAdd, expCatGone: catGone, expPayAdd: payAdd, expPayGone: payGone, finPlaceAdd, finPlaceEdit, receiptPut, receiptGet, finData, finSeriesSet: seriesSet,
     placeMetaGet, placeMetaSet, expUndo: undo, finConvSet: convSet, finConvDel: convDel, finCarryOut: carryOut, finCarryIn: carryIn,
     bookCostOpts, bookCostSales, bookWeightsSet };

@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b721';
+var SERVER_BUILD = 'b722';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -7080,6 +7080,7 @@ function readState() {
       return { perUsd: R, plnPerUsd: R.PLN || RATE_PLN_PER_USD, eurPerUsd: R.EUR || RATE_EUR_PER_USD,
                live: !!r.live, asOf: r.asOf || '', frozen: !!r.frozen }; })(),
     drOff: (function () { try { return !!(JSON.parse(propGet_('drOff') || '{}') || {})[activeSeasonId_()]; } catch (e) { return false; } })(),   // b470
+    expSrcs: (function () { try { return JSON.parse(propGet_('expSrcs') || 'null') || undefined; } catch (e) { return undefined; } })(),   // b722: accounts added beside Rasika and SSF
     seasonName: isHQ_() ? 'Global Level' : ((seasonById_(activeSeasonId_()) || {}).name || getSeasonName_()),
     seasons: seasonsOrdered_().map(function (x) {
       var o = { seasonId: x.seasonId, name: x.name, closedAt: x.closedAt };
