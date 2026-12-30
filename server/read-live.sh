@@ -10,6 +10,8 @@
 #   server/read-live.sh lastyear <season id> <list.json>   replaces last year's Big Books per event with the
 #                                           list in the file, [{"region","event","sold"}] (b605; never commit that file).
 #                                           Live, unless TBS_URL names practice
+#   server/read-live.sh past <tour.json>    a whole tour from before the app, from its sheets (b727; never commit that file).
+#                                           Practice only for now: set TBS_URL to practice. Sent again, only what differs changes
 # Needs TBS_READ_KEY (set in the Claude cloud environment). See server/README.md.
 set -e
 URL="${TBS_URL:-https://tbs-server.gitagovinda.workers.dev/}"
@@ -22,6 +24,9 @@ if [ "$WHAT" = buildnotes-both ]; then
 fi
 if [ "$WHAT" = lastyear ]; then
   BODY="{\"action\":\"readOnly\",\"what\":\"lastyear-list\",\"season\":\"$2\",\"list\":$(cat "$3")}"
+elif [ "$WHAT" = past ]; then
+  F=$(mktemp); trap 'rm -f "$F"' EXIT
+  { printf '{"action":"readOnly","what":"past-tour","tour":'; cat "$2"; printf '}'; } > "$F"; BODY="@$F"
 elif [ "$WHAT" = file ]; then BODY="{\"action\":\"readOnly\",\"what\":\"file\",\"id\":\"$2\"}"
 elif [ -n "$2" ]; then BODY="{\"action\":\"readOnly\",\"what\":\"$WHAT\",\"season\":\"$2\"}"
 else BODY="{\"action\":\"readOnly\",\"what\":\"$WHAT\"}"; fi

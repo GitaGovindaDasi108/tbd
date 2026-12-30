@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b726';
+var SERVER_BUILD = 'b727';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -457,7 +457,7 @@ function financeData_() {
   var r2 = function (n) { return Math.round(n * 100) / 100; };
   var BC = bookCostCalc_();                           // b320: what each book sold cost (practice)
   var sales = [], subTag = subRegionsGet_().sales;   // b289: warehouse sales' sub-regions
-  objectsOf_('_sales').forEach(function (s) {
+  objectsOf_('_sales').concat(pastFinance_()).forEach(function (s) {   // b727: a tour from before the app too
     if (!s || !s.saleId) return;
     var w = where(s.location);
     if (!w) return;                                   // a place since deleted
@@ -1615,6 +1615,7 @@ function scopedStateBuild_(who) {
   full.remote = isSeller ? [] : (full.remote || []).filter(function (x) { return !!myRegs[String(x.fulfilBy)]; });
   full.sales     = (full.sales     || []).filter(function (x) { return mine[x.location]; });
   if (full.poPays) full.poPays = full.poPays.filter(function (x) { return mine[String(x.location)]; });   // b647
+  if (full.past) full.past = full.past.filter(function (x) { return mine[x.e]; });   // b727
   if (full.handovers) full.handovers = full.handovers.filter(function (h) { return mine[String(h.location)]; });
   if (full.exhibits) full.exhibits = full.exhibits.filter(function (x) { return mine[String(x.location)]; });   // b587
   if (full.payTx) full.payTx = full.payTx.filter(function (x) { return mine[String(x.location)] || (_meEmail && x.ownerId === String(_meEmail).toLowerCase()); });   // b588
@@ -1677,7 +1678,7 @@ function scopedStateBuild_(who) {
     if (who.logistics) full.logistics = true;   // b470: a Regional Inventory Lead, Logistics' view in its season
     full.soldCounts = soldCounts_(full.sales);
     if (full.saleShips) full.saleShips = full.saleShips.map(saleShipNoMoney_);   // b633
-    full.sales = []; full.cash = []; full.change = []; full.costs = []; full.handovers = []; delete full.poPays;
+    full.sales = []; full.cash = []; full.change = []; full.costs = []; full.handovers = []; delete full.poPays; delete full.past;
     if (full.recon) full.recon = full.recon.filter(function (r) { return r.kind !== 'pay'; });
     if (full.rcHolds) full.rcHolds = full.rcHolds.map(rcHoldNoMoney_);   // b612
   }
@@ -1912,7 +1913,7 @@ function hqSellerState_(st) {
   if (st.payTx) st.payTx = st.payTx.filter(function (x) { return String(x.ownerId || '').toLowerCase() === me; });
   st.cash = (st.cash || []).filter(function (c) { return String(c.ofId || c.byId || '').toLowerCase() === me; });
   if (st.recon) st.recon = st.recon.filter(function (r) { return r.kind === 'owner'; });
-  st.change = []; st.costs = []; st.mismatches = []; delete st.poPays;
+  st.change = []; st.costs = []; st.mismatches = []; delete st.poPays; delete st.past;
   return st;
 }
 /* What someone with several roles at one place is sent: every record any of the roles sees, once, in the usual
@@ -1921,7 +1922,7 @@ function comboStateJson_(who) {
   if (who.role !== 'admin') setSeasonContext_(whoSeason_(who));
   var sid = activeSeasonId_();
   var parts = who.combo.filter(function (w) { return w.role === 'admin' || whoSeason_(w) === sid; });
-  var tag = getRev_() + '_' + sid + '_' + SERVER_BUILD + '_cb_' + JSON.stringify([who.elEvents || [], who.combo.map(function (w) {
+  var tag = getRev_() + '_' + sid + '_' + SERVER_BUILD + pastTag_() + '_cb_' + JSON.stringify([who.elEvents || [], who.combo.map(function (w) {
     return [w.as, whoSeason_(w), w.regionId || '', w.role === 'seller' ? w.eventIds : 0].concat(w.hqSeller ? [_meEmail] : []); })]);
   var hit = cacheGet_(tag);
   if (hit) return hit;
@@ -1991,12 +1992,12 @@ function soldCounts_(sales) {
    Universal's copy with the books and batches only, as the Inventory role sees its region. */
 function logisticsStateJson_() {
   // Per season and build too, as stateJson_ is (b465: switching to Global Level showed the season before).
-  var rev = getRev_() + '_' + activeSeasonId_() + '_' + SERVER_BUILD, hit = cacheGet_(rev + '_logistics');
+  var rev = getRev_() + '_' + activeSeasonId_() + '_' + SERVER_BUILD + pastTag_(), hit = cacheGet_(rev + '_logistics');
   if (hit) return hit;
   var full = JSON.parse(stateJson_());
   full.inventoryOnly = true; full.logistics = true; full.hideMoney = true; full.hideBank = true;
   full.soldCounts = soldCounts_(full.sales);
-  full.sales = []; full.cash = []; full.change = []; full.costs = []; full.handovers = []; full.instPlans = []; delete full.poPays; delete full.lyGross;
+  full.sales = []; full.cash = []; full.change = []; full.costs = []; full.handovers = []; full.instPlans = []; delete full.poPays; delete full.past; delete full.lyGross;
   if (full.recon) full.recon = full.recon.filter(function (r) { return r.kind !== 'pay'; });
   if (full.rcHolds) full.rcHolds = full.rcHolds.map(rcHoldNoMoney_);   // b612
   if (full.everywhere) { full.everywhere.sales = []; full.everywhere.costs = []; }
@@ -2062,7 +2063,7 @@ function stateJson_() {
   /* And per version of this code: a copy made by an older deployment must never
      be served by a newer one — it carried the old version number, so the app
      warned "not updated" straight after a successful deploy. */
-  rev += '_' + SERVER_BUILD;
+  rev += '_' + SERVER_BUILD + pastTag_();
   var hit = cacheGet_(rev);
   if (hit) return hit;
   var st = readState();
@@ -2111,6 +2112,9 @@ function stateJson_() {
   if (pol) st.poSheet = pol;
   var sst = scopeToSeason_(st), poPays = poPaysFor_(sst.sales);
   if (poPays.length) sst.poPays = poPays;   // b647: an event's sellers are not sent the city's sale itself
+  var past = pastSales_(isHQ_() ? '' : activeSeasonId_());   // b727: a tour from before the app
+  if (past.length) sst.past = past;
+  pastHide_(sst);
   var str = JSON.stringify(sst);
   cachePut_(str, rev);
   return str;
@@ -6185,7 +6189,7 @@ var TABLE_KEYS_ = {
   _holders: ['holderId'], _shipments: ['shipId'], _regions: ['regionId'],
   _seasons: ['seasonId'], _prices: ['regionId', 'bookId', 'cur'], _events: ['eventId'],
   _inventory: ['location', 'bookId'], _sales: ['saleId'], _cash: ['id'], _org: ['id'],
-  _stockmoves: ['id'], _activity: ['id'], _handovers: ['id'], _mismatches: ['id'], _recon: ['id'], _stockreqs: ['id'], _support: ['id'], _supmsg: ['id'], _supseen: ['id'], _exhibit: ['id'], _paytx: ['id'], _saleships: ['id'], _rchold: ['id'], _instplans: ['id'], _buildnotes: ['id'],
+  _stockmoves: ['id'], _activity: ['id'], _handovers: ['id'], _mismatches: ['id'], _recon: ['id'], _stockreqs: ['id'], _support: ['id'], _supmsg: ['id'], _supseen: ['id'], _exhibit: ['id'], _past: ['eventId'], _paytx: ['id'], _saleships: ['id'], _rchold: ['id'], _instplans: ['id'], _buildnotes: ['id'],
   _expenses: ['id']          // b238: kept by the server (server/src/expenses.js), never written here
 };
 
@@ -6972,6 +6976,138 @@ function lastYearListSet_(season, list) {
   var ly = lastYearAll_(), L = lastYearList_(), regions = objectsOf_('_regions');
   return { listed: n, changed: changed, shown: objectsOf_('_events').filter(function (e) { return lastYearOf_(ly, L, regions, e) !== undefined; })
     .map(function (e) { return { eventId: String(e.eventId), name: String(e.name), lastYear: lastYearOf_(ly, L, regions, e) }; }) };
+}
+/* ---- Past tours (b727, practice first; Gita, 30 Dec 2026, 10:55 PM IST: "From the book tour records from 2026 that you have
+   in spreadsheets ... could you generate records here inside that app?", and on her card "Sales, gifts, money and book costs") ----
+   A tour from before the app, brought in whole from its sheets by Claude: a closed season with its regions, events and dates as
+   ordinary rows, each event's books as one ordinary expense, and its sales as ONE row an event in `_past`, alike lines counted
+   together. So thousands of old sales are some fifty rows to read instead of thousands, and `_sales`, which stock, cash,
+   To Dos, notifications and Reconcile are worked out from, never holds one of them. The page draws every copy as a sale
+   (pastIn in index.html), to look at only. The figures are sent with the read-only key, as the code is public (server/read-live.sh past).
+   data: { d: [days], l: [[copies, day no., title, [[payment, amount], …], discount, name, phone, comment], …], c: currency };
+   no title = a donation. */
+var PAST_ON_ = false;
+function setPast_(on) { PAST_ON_ = !!on; }
+var PAST_COLS_ = ['eventId', 'seasonId', 'data'];
+function pastTag_() { return PAST_ON_ ? '_past' : ''; }
+function pastSeasons_() { try { return JSON.parse(propGet_('pastSeasons') || '[]') || []; } catch (e) { return []; } }
+/* The past sales of these seasons (all when none given), an entry an event. Read only when there is one to show. */
+function pastSales_(seasonId) {
+  var ids = pastSeasons_();
+  if (!PAST_ON_ || !ids.length || (seasonId && ids.indexOf(String(seasonId)) < 0) || !dbHas_('_past')) return [];
+  return objectsOf_('_past').filter(function (r) { return r && r.eventId && (!seasonId || String(r.seasonId) === String(seasonId)); }).map(function (r) {
+    var o = bcJson_(r.data) || {};
+    return { e: String(r.eventId), d: o.d || [], l: o.l || [], c: String(o.c || 'INR') };
+  });
+}
+/* As sales, for Finance: alike copies together, qty and amounts for all of them. */
+function pastFinance_() {
+  var out = [];
+  pastSales_('').forEach(function (P) {
+    P.l.forEach(function (x, i) {
+      var k = Number(x[0]) || 1, L = (x[3] || []).map(function (l) { return { type: String(l[0]), cur: P.c, amt: (Number(l[1]) || 0) * k }; });
+      out.push({ saleId: 'past:' + P.e + ':' + i, ts: P.d[x[1]] + 'T06:30:00.000Z', location: P.e, type: x[2] ? 'SALE' : 'DONATION', bookId: String(x[2] || ''), qty: k,
+        p1type: (L[0] || {}).type || '', p1cur: (L[0] || {}).cur || '', p1amt: (L[0] || {}).amt || 0,
+        p2type: (L[1] || {}).type || '', p2cur: (L[1] || {}).cur || '', p2amt: (L[1] || {}).amt || 0,
+        pending: false, paid: true, usdActual: '', dueamt: 0, bundle: '', soldBy: '' });
+    });
+  });
+  return out;
+}
+/* Someone the feature is not shown to yet (a trainee) is not shown the season either. */
+function pastHide_(st) {
+  var ids = PAST_ON_ ? [] : pastSeasons_(); if (!ids.length) return st;
+  var no = {}, noR = {}; ids.forEach(function (x) { no[x] = 1; });
+  objectsOf_('_regions').forEach(function (r) { if (no[String(r.seasonId)]) noR[String(r.regionId)] = 1; });
+  [st, st.everywhere || {}].forEach(function (o) {
+    if (o.seasons) o.seasons = o.seasons.filter(function (x) { return !no[x.seasonId]; });
+    ['regions', 'allRegions'].forEach(function (k) { if (Array.isArray(o[k])) o[k] = o[k].filter(function (r) { return !noR[String(r.regionId)]; }); });
+    ['events', 'allEvents'].forEach(function (k) { if (Array.isArray(o[k])) o[k] = o[k].filter(function (e) { return !noR[String(e.regionId)]; }); });
+    var evs = {}; objectsOf_('_events').forEach(function (e) { if (noR[String(e.regionId)]) evs[String(e.eventId)] = 1; });
+    if (o.costs) o.costs = o.costs.filter(function (c) { return !evs[String(c.location)]; });
+  });
+  return st;
+}
+/* The whole tour, checked and then written in one go; sent again, only the rows that differ are written. rates: {day: {CUR: per dollar}}. */
+function pastTourSet_(T, rates, by) {
+  if (!PAST_ON_) throw new Error('Past tours are in the practice app only for now.');
+  var bad = function (m) { throw new Error(m); }, day = /^20\d\d-[01]\d-[0-3]\d$/, amt = function (v) { return typeof v === 'number' && isFinite(v) && Math.abs(v) < 1e8; };
+  var slug = function (v) { return String(v).normalize('NFD').replace(/[^A-Za-z0-9]+/g, '').toLowerCase().slice(0, 24); };
+  var name = String(((T || {}).season || {}).name || '').trim(), cur = String((T || {}).cur || ''), regs = (T || {}).regions;
+  if (!name || name.length > 60 || !/^[A-Z]{3}$/.test(cur) || !Array.isArray(regs) || !regs.length || regs.length > 60) bad('A season name, a currency and its regions, please.');
+  var key = slug(name), sid = 'sn_p' + key, seen = {}, days = [], books = {}, tot = { n: 0, reg: regs.length, ev: 0 };
+  if (objectsOf_('_seasons').some(function (s) { return String(s.name).trim().toLowerCase() === name.toLowerCase() && String(s.seasonId) !== sid; })) bad('There is already a season called ' + name + '.');
+  var once = function (id, what) { if (seen[id]) bad('Listed twice: ' + what); seen[id] = 1; return id; };
+  var R = [], E = [], P = [], X = [], C = [], dates = { seasons: {}, regions: {}, events: {} }, at = function (d, h) { return new Date(d + 'T' + h + ':30:00.000Z'); };
+  regs.forEach(function (r, ri) {
+    var rn = String(r.name || '').trim(), rid = once('rg_p' + key + '_' + slug(rn), rn), pays = [], rd = [];
+    if (!slug(rn) || !Array.isArray(r.events) || !r.events.length || r.events.length > 200) bad('Each region needs a name and its events.');
+    r.events.forEach(function (e, ei) {
+      var en = String(e.name || '').trim(), eid = once('ev_p' + key + '_' + slug(rn) + '_' + slug(en), rn + ', ' + en), where = en + ' (' + rn + ')';
+      if (!slug(en) || !Array.isArray(e.days) || !e.days.length || !e.days.every(function (d) { return day.test(d); })) bad('Each event needs a name and its days: ' + where);
+      if (!Array.isArray(e.lines) || !e.lines.length || e.lines.length > 2000) bad('No records at ' + where);
+      e.lines.forEach(function (x) {
+        if (!Array.isArray(x) || !(x[0] >= 1 && x[0] <= 5000 && x[0] % 1 === 0) || !e.days[x[1]] || !Array.isArray(x[3]) || !x[3].length || x[3].length > 2
+          || !x[3].every(function (l) { return Array.isArray(l) && String(l[0] || '') && String(l[0]).length <= 60 && amt(l[1]); })) bad('A record could not be read at ' + where);
+        if (x[4] !== undefined && !amt(x[4])) bad('A discount could not be read at ' + where);
+        if (x[2]) { if (!bookById_(String(x[2]))) bad('No such title: ' + x[2]); books[x[2]] = 1; }
+        x[3].forEach(function (l) { if (pays.indexOf(l[0]) < 0) pays.push(l[0]); });
+        tot.n += x[2] ? x[0] : 0;
+      });
+      var ds = e.days.slice().sort(), from = ds[0], to = ds[ds.length - 1], fx = (rates || {})[to] || {}; if (!(fx[cur] > 0)) bad('No exchange rate for ' + to);
+      var f = { USD: 1 }; f[cur] = fx[cur]; days = days.concat(ds); rd = rd.concat(ds); tot.ev++;
+      E.push({ eventId: eid, name: en, createdAt: at(from, '03'), regionId: rid, key: '', closedAt: at(to, '15'), sort: ei, payTypes: '', hidden: '', frozenRates: JSON.stringify({ RATES: f, asOf: to, frozenAt: to }) });
+      P.push({ eventId: eid, seasonId: sid, data: JSON.stringify({ d: e.days, l: e.lines, c: cur }) });
+      dates.events[eid] = { from: from, to: to };
+      // What its books cost: an ordinary expense, so Net Sales and Finance count it as they count any other.
+      var sum = 0, what = (e.cost || []).map(function (c) {
+        var b = bookById_(String(c[0])); if (!b || !(c[1] > 0) || !amt(c[2])) bad('A cost could not be read at ' + where);
+        sum += c[1] * c[2]; return c[1] + ' × ' + String(b.name) + ' at ' + c[2];
+      });
+      sum = Math.round(sum * 100) / 100; if (!sum) return;
+      var id = 'Cp' + key + '_' + slug(rn) + '_' + slug(en), ds1 = 'Cost of the books sold and given';
+      X.push({ id: id, ts: at(to, '12').toISOString(), seasonId: sid, regionId: rid, location: eid, placeLabel: en + ' · ' + rn + ' · ' + name, date: to, desc: ds1, cur: cur, amt: sum,
+        kind: 'record', category: 'Other', catOther: 'Cost of books', payType: '', partnerId: '', method: '', reimbCur: '', payTo: '{}', notes: what.join('; '), receipts: '[]',
+        byName: by || '', byEmail: '', byLink: '', forName: '', forEmail: '', status: 'recorded', doneAt: '', doneBy: '', doneNote: '' });
+      C.push({ id: id, ts: at(to, '12'), location: eid, category: 'Other', payType: '', cur: cur, amt: sum, note: ds1, partnerId: '', by: by || '', byId: '' });
+    });
+    rd.sort(); dates.regions[rid] = { from: rd[0], to: rd[rd.length - 1] };
+    R.push({ regionId: rid, name: rn, whLoc: 'wh_p' + key + '_' + slug(rn), sort: ri, createdAt: at(rd[0], '03'), currencies: cur + ',USD', books: '', key: '', closedAt: at(rd[rd.length - 1], '15'),
+      seasonId: sid, payTypes: pays.join(','), bankName: '', bookOrder: '', sellerKey: '', sellerScope: '', hidden: '', frozenRates: '' });
+  });
+  R.forEach(function (r) { r.books = Object.keys(books).join(','); });
+  days.sort(); dates.seasons[sid] = { from: days[0], to: days[days.length - 1] };
+  var S = [{ seasonId: sid, name: name, sort: seasonsAll_().length, createdAt: at(days[0], '03'), closedAt: at(days[days.length - 1], '15'), frozenRates: '' }];
+  var was = objectsOf_('_seasons').filter(function (s) { return String(s.seasonId) === sid; })[0]; if (was) S[0].sort = was.sort;
+  dbCreate_('_past', PAST_COLS_);
+  dbAddCols_('_events', ['closedAt', 'sort', 'payTypes', 'hidden', 'frozenRates']);
+  var wrote = 0, ids = { _regions: {}, _events: {} };
+  objectsOf_('_regions').forEach(function (r) { if (String(r.seasonId) === sid) ids._regions[String(r.regionId)] = 1; });
+  objectsOf_('_events').forEach(function (e) { if (ids._regions[String(e.regionId)]) ids._events[String(e.eventId)] = 1; });
+  var put = function (t, k, rows, ours) {
+    if (!dbHas_(t)) return;
+    var cols = dbCols_(t), old = {}, want = {}, add = [], txt = function (v) { return v === undefined || v === null ? '' : v instanceof Date ? v.toISOString() : String(v); };
+    objectsOf_(t).forEach(function (o) { if (ours(o)) old[String(o[k])] = o; });
+    rows.forEach(function (r) {
+      var o = old[r[k]], m = {}; want[r[k]] = 1; if (!o) { add.push(r); return; }
+      m[k] = r[k]; if (cols.some(function (c) { return r[c] !== undefined && txt(o[c]) !== txt(r[c]); })) { dbUpdate_(t, m, r); wrote++; }
+    });
+    Object.keys(old).forEach(function (id) { if (!want[id]) { var m = {}; m[k] = id; dbDelete_(t, m); wrote++; } });
+    if (add.length) { dbInsert_(t, add); wrote += add.length; }
+  };
+  put('_seasons', 'seasonId', S, function (o) { return String(o.seasonId) === sid; });
+  put('_regions', 'regionId', R, function (o) { return String(o.seasonId) === sid; });
+  put('_events', 'eventId', E, function (o) { return !!ids._events[String(o.eventId)]; });
+  put('_past', 'eventId', P, function (o) { return String(o.seasonId) === sid; });
+  put('_expenses', 'id', X, function (o) { return String(o.id).indexOf('Cp' + key + '_') === 0; });
+  put('_costs', 'id', C, function (o) { return String(o.id).indexOf('Cp' + key + '_') === 0; });
+  var pd = {}; try { pd = JSON.parse(propGet_('placeDates') || '{}') || {}; } catch (e) { pd = {}; }
+  var before = JSON.stringify(pd);
+  Object.keys(dates).forEach(function (k) { pd[k] = Object.assign({}, pd[k], dates[k]); });
+  if (JSON.stringify(pd) !== before) propSet_('placeDates', JSON.stringify(pd));
+  var ps = pastSeasons_(); if (ps.indexOf(sid) < 0) propSet_('pastSeasons', JSON.stringify(ps.concat(sid)));
+  _locFxMemo = null;
+  return { seasonId: sid, name: name, regions: tot.reg, events: tot.ev, books: tot.n, wrote: wrote };
 }
 function eventsOrdered_() {
   var ly = LASTYEAR_ON_ ? lastYearAll_() : {}, L = LASTYEAR_ON_ ? lastYearList_() : {}, lyRegs = L.at ? objectsOf_('_regions') : [];
@@ -9023,6 +9159,7 @@ function purgeRegions_(regionIds) {
   dbDelete_('_costs', function (c) { return here(c.location) || !!partners[String(c.partnerId || '')]; });
   dbDelete_('_change', function (c) { return here(c.loc); });
   dbDelete_('_org', function (r) { return here(r.scope) || !!gone[String(r.scope || '')]; });
+  if (dbHas_('_past')) dbDelete_('_past', function (r) { return here(r.eventId); });   // b727
   dbDelete_('_prices', function (r) { return !!gone[String(r.regionId || '')] || here(r.regionId); });
   dbDelete_('_payouts', function (r) { return !!partners[String(r.partnerId || '')]; });
   dbDelete_('_partners', function (r) { return !!partners[String(r.partnerId)]; });
@@ -10727,6 +10864,7 @@ function doDeleteEvent(p) {
   dbAddCols_('_sales', SALES_HEADERS);
   payPlaceDrop_(function (l) { return l === eventId; });   // b647
   dbDelete_('_sales', { location: eventId });
+  if (dbHas_('_past')) dbDelete_('_past', { eventId: eventId });   // b727
 
   // The tab lives in that region's own spreadsheet.
   if (REPORTS_HERE_) try {
