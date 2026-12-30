@@ -19,7 +19,7 @@ export const ROLES = {
      So no longer Universal: every place's books (as the Inventory role has its region's), never money. */
   LL: { name: 'Logistics',          kind: 'all',    rank: 1 },
   /* b712 (Gita, 30 Dec 2026, 12:37 AM IST): transfers books anywhere, as Logistics, and sells from the Global warehouse
-     without seeing "all the money stuff": only their own sales and cash. Practice first (core.js GLOBSELL_ON). */
+     without seeing "all the money stuff": only their own sales and cash. Live since b720 (core.js GLOBSELL_ON). */
   GS: { name: 'Global Seller',      kind: 'all',    rank: 1 },
   F:  { name: 'Finance',            kind: 'all',    rank: 4 },
   FA: { name: 'Finance Assistant',  kind: 'all',    rank: 4 },

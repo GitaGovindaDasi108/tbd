@@ -87,8 +87,8 @@ parts working together: Logistics' books everywhere, and a seller at the Global
 warehouse and its sub-warehouses. They are sent their own sales and their own
 cash there, never anyone else's sale, no totals, costs or Cash Tracker. How many
 books each place sold still shows. They hand their cash to the owner or someone
-with Universal. App Developers and Universal give it. Practice first
-(GLOBSELL_ON in core.js).
+with Universal. App Developers and Universal give it. Live
+since b720 (Gita, 30 Dec 2026: "Push global seller live").
 
 **All Sales (b354, Gita, 6 Dec 2026).** Works the whole sales app as Universal
 does, Earthly HQ down to every event, but never sees the Finance portal (no

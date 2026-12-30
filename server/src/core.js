@@ -34,7 +34,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   // What each book cost (b320): practice first, live too since b335 (Gita, 24 Nov).
   app.setBookCostOn_(true);
   // b427: sellers change only their own sales, in practice first (Gita, 16 Dec).
-  // (in practiceRules) if (practice) app.setSellerOwnOn_(true);
+  // app.setSellerOwnOn_: always on, live too (b454, b720)
   app.setPoBack_(true);   // b648, live since b651 (Gita, 28 Dec 2026, 1:35 PM IST: "push the pre-order fix live"): a pre-order sheet's sale deleted from the Sales Log goes back to the To Do
   app.setSaleShipOn_(true);   // b633: sales shipped to their buyer; live since b689 (Gita, 29 Dec 2026, 1:37 PM IST: "Push sell to shipping live")
   app.setPoPay_(true);   // b647: money for a spreadsheet pre-order counts where it was taken; live since b653 (Gita, 28 Dec 2026, 1:44 PM IST)
@@ -43,7 +43,9 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   /* b718 (Gita, live Build Note #40, 30 Dec 2026: "Nothing from practice should show up in 'view as' 'training' for anyone except
      app developer. Go through every line of code and make sure this is true."): the server's practice-first rules are set again
      on every request, off for a trainee (Training, View as, everyone but App Developers), so they get the live app's rules. */
-  const practiceRules = on => { on = !!practice && on; app.setSwDropTop_(on); app.setFarSend_(on); app.setRasNow_(on); app.setLyGrossOn_(on); app.setYears_(on); app.setSellerOwnOn_(on); };
+  const practiceRules = on => { on = !!practice && on; app.setSwDropTop_(on); app.setFarSend_(on); app.setRasNow_(on); app.setLyGrossOn_(on); app.setYears_(on); };
+  /* b720: not setSellerOwnOn_ here: that rule (a seller changes only their own sales) is live since b454, and b718 had switched
+     it off for the live app and for trainees. */
   practiceRules(true);
   // app.setSwDropTop_ (b688): only Global Level roles and Season Leads delete a sub-warehouse, practice first
   // (in practiceRules) app.setFarSend_(!!practice);   // b683: a Regional Lead sends books to any region or season, practice first
@@ -479,8 +481,9 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   /* b581 (Gita, 25 Dec): the “My cash” window is a row of the Permissions table. Live since b583 (Gita, 25 Dec, 5:25 PM IST: "Push this permission live."). */
   const MYCASH_ON = true;
   const regSellOk = () => REGSELL_ON;
-  /* b712 (Gita, 30 Dec 2026): the Global Seller role. Practice first; true makes it live. */
-  const GLOBSELL_ON = !!practice;
+  /* b712 (Gita, 30 Dec 2026): the Global Seller role. Live since b720 (Gita, 30 Dec 2026, 12:46 PM IST:
+     "Push global seller live."); !!practice takes it back to practice only. */
+  const GLOBSELL_ON = true;
   const roleOn = role => role !== 'GS' || GLOBSELL_ON;
   const ADD_FREE_ON = true;   // b677: people with no role, several at once, and their phone numbers; live since b679 (Gita, 28 Dec 2026, 7:56 PM IST: "Make batch add to app permissions live.")
   /* b500: a Solo copy leaves the server with customers' and team members' names, phones and emails swapped for
