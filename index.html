@@ -4579,6 +4579,7 @@ if(PRACTICE){
 /* b512 (Gita: "Training requires the solo/group toggle. Practice does not."): everyone in 🎓 Training has Group | Solo;
    🧪 Practice never does. */
 const VA_SOLO_SEG_ON = true;   // b721: see the practice bar
+const VA_LEAVE_ON = PRACTICE_NEW || VA_TRAINEE;   // b723: Leave training while viewing as goes back to Practice
 const SOLO_ON = TRAINEE && !VA_TRAINEE;   // b717: View as reads the shared copy, as them; never a Solo copy on this phone
 const SOLO_MODE = SOLO_ON && (()=>{ try{ return localStorage.getItem('tbs_solo') === '1'; }catch(e){ return false; } })();
 // What always goes to the practice server, even in Solo: signing in and out, and fetching the copy itself.
@@ -4723,10 +4724,15 @@ function practiceBanner(){
       <a class="btn btn-sm btn-ghost" href="${esc(practiceLink(false))}">Leave ${spaceName().toLowerCase()}</a></span>`;
     return;
   }
+  /* b723 (Gita, practice Build Note: "View as -- if I start in practice, I should return to practice. - this is an app-developer
+     only feature"): viewing as someone shows their Training space, whose Leave training went to the live app. While viewing
+     as, it stops viewing and goes back to Practice, as Stop viewing does. */
+  const vaLeave = VA_LEAVE_ON && VA_TRAINEE && VIEW_AS.get() && !VIEW_AS.get().act;
   bar.innerHTML = `${devSeg}${seg}${gt}${yrSwitchHTML()}<b>${spaceIc()} ${spaceName()} space</b> — a copy of the real app to ${TRAINEE ? 'practise in' : 'try things in'}, together. Nothing done here touches the real
     records or the spreadsheets.${when ? ` <span class="pb-when">Copied from the live app ${esc(when)}.</span>` : ''}
     <span class="pb-btns">${isUniv() ? '<button class="btn btn-sm btn-ghost" data-act="practicereset">Start over from the live app</button>' : ''}${SOLO_PUSH_ON && isDev() ? '<button class="btn btn-sm btn-ghost" data-act="solo-push" title="Wording, menu order, sections, titles, prices and permissions, into every Solo copy">📤 Push my settings</button>' : ''}
-    <a class="btn btn-sm btn-ghost" href="${esc(practiceLink(false))}">Leave ${spaceName().toLowerCase()}</a></span>`;
+    ${vaLeave ? `<button class="btn btn-sm btn-ghost" data-act="viewstop" title="Stops viewing and goes back to Practice">Leave ${spaceName().toLowerCase()}</button>`
+      : `<a class="btn btn-sm btn-ghost" href="${esc(practiceLink(false))}">Leave ${spaceName().toLowerCase()}</a>`}</span>`;
 }
 let PRACTICE_INFO = null;
 async function practiceReset(){
