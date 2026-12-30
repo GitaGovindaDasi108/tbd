@@ -3971,7 +3971,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b722</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b725</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -21771,8 +21771,8 @@ function financeMe(me){
    Gita, 30 Dec 2026: "For the most part, there is one source from which the expenses come, and this would be "Rasika" ...
    I need an elegant way for us to code these exceptions" (SSF, Sacred Seva Foundation). Every expense is from Rasika unless it
    says otherwise, and only the others are marked. Totals stay as they are, with "SSF paid ... of this" beneath (she chose
-   "Count them, with SSF's part shown"). Practice first. */
-const PAID_FROM_ON = PRACTICE_NEW;
+   "Count them, with SSF's part shown"). Live since b725 (Gita, 30 Dec 2026, 10:18 PM IST), in Add Stock's shipping cost too. */
+const PAID_FROM_ON = true;
 const SRC_RAS = 'Rasika';
 const srcNames = () => { const a = (EXP.opt && EXP.opt.srcs) || [SRC_RAS].concat((STATE && STATE.expSrcs) || ['SSF']); return a.length ? a : [SRC_RAS, 'SSF']; };
 const srcWords = x => x && x.from ? ' · ' + x.from : '';
@@ -30745,6 +30745,11 @@ function supUpload(){
 const SHIP_ON = true;    // live since b335 (Gita, 24 Nov), with the book costs
 /* b334 (Gita): Transfer Existing Stock takes a pasted list or a CSV too, as Add Stock does. Practice first. */
 const XF_BULK_ON = true;   // live since b337 (Gita, 24 Nov: "make bulk add for transfer live")
+/* Payment Account in a shipping question (b722, b725): a drop-down, searchable once there are more than three accounts. */
+function srcFieldHTML(id, from, attrs){
+  const L = srcNames().concat(from && !srcNames().includes(from) ? [from] : []), many = L.length > 3;
+  return `<div class="field" id="${id}F"><label>Payment Account</label>${many ? comboHTML(id + 'C', from || SRC_RAS, 'Search accounts') : ''}<select ${attrs}${many ? ' hidden style="display:none"' : ''}>${L.map(v=>`<option value="${esc(v)}"${v===(from || SRC_RAS) ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></div>`;
+}
 function shipAskHTML(p, curs, opts){
   if(!SHIP_ON) return '';
   opts = opts || {};
@@ -30755,7 +30760,7 @@ function shipAskHTML(p, curs, opts){
       <div class="row2"><div class="field"><label>Shipping cost</label><input type="number" min="0" step="0.01" inputmode="decimal" id="${p}ShipAmt" placeholder="0.00"></div>
         <div class="field"><label>Currency</label><select id="${p}ShipCur">${BN16_ON ? curPickOpts(curPick(curs[0], curs)) : curs.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select></div></div>
       ${opts.unknown ? `<label class="exp-rb"><input type="checkbox" id="${p}ShipUnk"> I don't know the cost yet: put it on my To Do as a Pending Expense</label>` : ''}
-      ${PAID_FROM_ON && p==='xf' ? `<div class="field" id="xfShipSrcF"><label>Payment Account</label>${srcNames().length > 3 ? comboHTML('xfShipSrcC', SRC_RAS, 'Search accounts') : ''}<select id="xfShipSrc"${srcNames().length > 3 ? ' hidden' : ''}>${srcNames().map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('')}</select></div>` : ''}
+      ${PAID_FROM_ON && (p==='xf' || p==='sp') ? srcFieldHTML(p + 'ShipSrc', '', `id="${p}ShipSrc"`) : ''}
       <div class="field" id="${p}ShipRbF"><label>Do you require reimbursement for these shipping costs?</label>${yn('ShipRb')}
         ${BN15_ON && (p==='sp' || p==='xf') ? `<div class="hint nt-hint" id="${p}RbHint" hidden>Click “Save and Continue” to enter reimbursement information.</div>` : ''}</div>
     </div></div>`;
@@ -30778,7 +30783,7 @@ function shipAskBind(p){
   if($('#' + p + 'ShipSrcC')) comboBind(p + 'ShipSrcC', srcNames().map(v=>({v, l:v})), $('#' + p + 'ShipSrc').value, v=>shipSrcSet(p, v));
   sync();
 }
-/* Paid from, in Transfer's shipping question (b722); undefined where it is not asked. */
+/* Payment Account, in Transfer's (b722) and Add Stock's (b725) shipping question; undefined where it is not asked. */
 const shipSrc = p => { const el = $('#' + p + 'ShipSrc'); return !el ? undefined : el.value===SRC_RAS ? '' : el.value; };
 function shipSrcSet(p, v){
   const el = $('#' + p + 'ShipSrc'); if(!el || v===undefined) return; v = v || SRC_RAS;
@@ -34197,6 +34202,7 @@ function addStockMultiModal(o){
           <div class="row2"><div class="field"><label>Shipping cost</label><input type="number" min="0" step="0.01" inputmode="decimal" data-shall="amt" placeholder="0.00" value="${esc(s.unk ? '' : s.amt)}" ${s.unk?'disabled':''}></div>
             <div class="field"><label>Currency</label><select data-shall="cur">${BN16_ON ? curPickOpts(curPick(shCurs()[0], shCurs()), s.cur) : shCurs().map(c=>`<option value="${esc(c)}" ${c===(s.cur||shCurs()[0])?'selected':''}>${esc(c)}</option>`).join('')}</select></div></div>
           ${BN9_ON ? `<label class="exp-rb"><input type="checkbox" data-shall="unk" ${s.unk?'checked':''}> ${MD_UNK_TXT}</label>` : ''}
+          ${PAID_FROM_ON ? srcFieldHTML('mdAllSrc', s.from, 'data-shall="from"') : ''}
           ${s.unk ? '' : `<div class="muted-note">The app splits it over the destinations by the number of copies each one gets.</div>
           <div class="field"><label>Do you require reimbursement for these shipping costs?</label>
             <div class="ship-yn">${r('rb', '', !s.rb, 'No')}${r('rb', '1', s.rb, 'Yes')}</div>${s.rb && MD_RB ? `<div class="hint nt-hint">${XF ? 'Click “Next.” Reimbursement information will be collected later in the process.' : 'Click “Next.” Reimbursement information will be collected after shipment information is entered.'}</div>` : ''}</div>`}</div>` : ''}` : ''}</div>`;
@@ -34206,7 +34212,7 @@ function addStockMultiModal(o){
     const s = M.sh; if(!shAll() || s.on===null || (s.on && s.mode==='multi')) return;
     if(BN18_ON && s.on && !s.mode) return;   // b545: nothing to share out until Single or Multiple is chosen
     // b533: the one cost not known yet: every destination is marked so, and one Pending Expense is kept for all of it.
-    if(s.on && s.unk){ M.dests.forEach(d=>{ d.ship = {on:true, unk:true, all:true, amt:'', cur:s.cur || shCurs()[0], rb:false, set:true}; }); return; }
+    if(s.on && s.unk){ M.dests.forEach(d=>{ d.ship = {on:true, unk:true, all:true, amt:'', cur:s.cur || shCurs()[0], rb:false, set:true, from:s.from || ''}; }); return; }
     const tot = s.on ? Math.round((Number(s.amt)||0)*100)/100 : 0, cs = M.dests.map(d=>goods(d).reduce((a, x)=>a + x.q, 0)), all = cs.reduce((a, b)=>a + b, 0);
     let left = tot;
     M.dests.forEach((d, i)=>{
@@ -34214,9 +34220,16 @@ function addStockMultiModal(o){
       const u = Number.isInteger(tot) ? 1 : 100;
       const share = !tot || !all ? 0 : i===M.dests.length - 1 ? Math.round(left*u)/u : Math.round(tot*cs[i]/all*u)/u;
       left -= share;
-      d.ship = {on:share > 0, amt:String(share), cur:s.cur || shCurs()[0], rb:!!s.rb, set:true};
+      d.ship = {on:share > 0, amt:String(share), cur:s.cur || shCurs()[0], rb:!!s.rb, set:true, from:s.from || ''};
     });
   }
+  /* b725: each cost's Payment Account ('' = Rasika). Changed on its reimbursement page, that choice holds until this one changes. */
+  const srcVal = t => t.value===SRC_RAS ? '' : t.value;
+  const srcOfD = d => { const v = d.ship.from || ''; return d.srcF!==undefined && d.srcAt===v ? d.srcF : v; };
+  const srcKeep = (d, f) => { if(f && f.paidFrom!==undefined){ d.srcAt = d.ship.from || ''; d.srcF = f.paidFrom; } };
+  const srcBind = () => [['mdAllSrc', '[data-shall="from"]'], ['mdOneSrc', '[data-sk="from"]']].forEach(([id, q])=>{ if(!$('#' + id + 'C')) return;
+    const el = $('#' + id + 'F ' + q);
+    comboBind(id + 'C', [...el.options].map(o=>({v:o.value, l:o.value})), el.value, v=>{ el.value = v; el.dispatchEvent(new Event('change', {bubbles:true})); }); });
   const shipAsk = () => !shAll() || (M.sh.on && M.sh.mode==='multi');
   /* b540 (Gita, 22 Dec Build Notes: "Transfer stock is not getting reimbursements added to the end of the process like add
      stock. Please make the end of the process (including the end screen) just like add stock."): Multiple Destinations
@@ -34232,11 +34245,11 @@ function addStockMultiModal(o){
     d.pre = d.pre || {ship:'sh_' + Math.random().toString(36).slice(2,10), move:'M'+Date.now().toString(36)+Math.random().toString(36).slice(2,5)};
     const t = d.place, copies = goods(d).reduce((a, x)=>a + x.q, 0);
     if(!XF){ const ctx = d.ctx, loc = ctx.loc, g = goods(d);
-      return {amt:Math.round((Number(d.ship.amt)||0)*100)/100, cur:d.ship.cur || shipCurs(d)[0], category:'Shipping',
+      return {amt:Math.round((Number(d.ship.amt)||0)*100)/100, cur:d.ship.cur || shipCurs(d)[0], paidFrom:srcOfD(d), category:'Shipping',
         location:(STATE.events||[]).some(e=>e.eventId===loc) ? loc : (ctx.regionId || 'rg_hq'),
         desc:BN18_ON ? shipRecap(copies, d.place) : 'Shipping: ' + g.map(x=>x.b.name).join(', ') + ' (' + copies + ' copies)',
         bookLink: d.where==='there' ? {k:'print', src:'m:' + d.pre.move, ship:1, shares:{}} : {k:'ship', sh:d.pre.ship}}; }
-    return {amt:Math.round((Number(d.ship.amt)||0)*100)/100, cur:d.ship.cur || shipCurs(d)[0], category:'Shipping',
+    return {amt:Math.round((Number(d.ship.amt)||0)*100)/100, cur:d.ship.cur || shipCurs(d)[0], paidFrom:srcOfD(d), category:'Shipping',
       location: t.kind==='event' ? t.loc : (t.seasonId===HQ_ID ? HQ_REGION : t.regionId),
       desc:BN19_ON ? shipRecap(copies, t) : 'Shipping: ' + copies + ' book' + (copies===1?'':'s') + ' from ' + placeLabel(M.from) + ' to ' + placeLabel(t),
       bookLink: d.where==='there' ? {k:'tx', src:'m:' + d.pre.move} : {k:'ship', sh:d.pre.ship}};
@@ -34252,11 +34265,11 @@ function addStockMultiModal(o){
        Currently, when I get to the reimbursement screen, pressing back takes me to the final screen. Back only goes back
        pages. Next only goes forward pages. When I edit, I just need to press next until I make it back to final screen."):
        ‹ Back from a reimbursement page is the reimbursement page before it, or the last destination's page. */
-    FLOW.onBack = f=>{ if(f) M.rb[d.key] = {f};
+    FLOW.onBack = f=>{ if(f){ srcKeep(d, f); M.rb[d.key] = {f}; }
       if(BN20_ON) FLOW.thenBack = () => { const k = rbNeed().indexOf(d); if(k > 0) rbRun(rbNeed(), k - 1); else { M.page = pages() - 2; render(true); } }; };
-    const after = fs=>{ FLOW.onBack = null; M.rb[d.key] = {f:(fs||[])[0] || null}; rbRun(list, i + 1); };
+    const after = fs=>{ FLOW.onBack = null; srcKeep(d, (fs||[])[0]); M.rb[d.key] = {f:(fs||[])[0] || null}; rbRun(list, i + 1); };
     const was = M.rb[d.key] && M.rb[d.key].f;
-    if(was && EXP.opt){ Object.assign(was, {amt:exp.amt, cur:exp.cur, desc:exp.desc, bookLink:exp.bookLink, location:exp.location});
+    if(was && EXP.opt){ Object.assign(was, {amt:exp.amt, cur:exp.cur, paidFrom:exp.paidFrom, desc:exp.desc, bookLink:exp.bookLink, location:exp.location});
       EXP.form = was; EXP.flow = pg; EXP.after = after; EXP.batch = []; expDraw(); return; }
     expensesModal(null, null, Object.assign({kind:'reimburse', mine:true, flow:pg, after}, exp));
   }
@@ -34280,7 +34293,7 @@ function addStockMultiModal(o){
     M.unkN = (M.unkN || 0) + 1;
     if(M.unkN < M.dests.filter(y=>y.ship.all).length) return;   // one for all of it, once every destination is saved
     const n = M.dests.reduce((t, y)=>t + goods(y).reduce((a, x)=>a + x.q, 0), 0);
-    pendExpAdd(Object.assign(base, {location:exp.location, category:'Shipping', cur:exp.cur, at:M.unkAt,
+    pendExpAdd(Object.assign(base, exp.paidFrom ? {paidFrom:exp.paidFrom} : {}, {location:exp.location, category:'Shipping', cur:exp.cur, at:M.unkAt,
       desc:(BN19_ON ? 'Shipping ' + n + ' Book' + (n===1?'':'s') : 'Shipping: ' + n + ' book' + (n===1?'':'s')) + ' to ' + M.dests.map(y=>placeLabel(y.place)).join(', ')}));
   }
   function shipHTML(d){
@@ -34293,6 +34306,7 @@ function addStockMultiModal(o){
         <div class="row2"><div class="field"><label>Shipping cost</label><input type="number" min="0" step="0.01" inputmode="decimal" data-sk="amt" placeholder="0.00" value="${esc(s.unk ? '' : s.amt)}" ${s.unk?'disabled':''}></div>
           <div class="field"><label>Currency</label><select data-sk="cur">${BN16_ON ? curPickOpts(curPick((((d.ctx||{}).region||{}).currencies||[])[0] || shipCurs(d)[0], shipCurs(d)), s.cur) : shipCurs(d).map(c=>`<option value="${esc(c)}" ${c===(s.cur||shipCurs(d)[0])?'selected':''}>${esc(c)}</option>`).join('')}</select></div></div>
         ${BN9_ON ? `<label class="exp-rb"><input type="checkbox" data-sk="unk" ${s.unk?'checked':''}> ${MD_UNK_TXT}</label>` : ''}
+        ${PAID_FROM_ON ? srcFieldHTML('mdOneSrc', s.from, 'data-sk="from"') : ''}
         ${s.unk ? '' : `<div class="field"><label>Do you require reimbursement for these shipping costs?</label>${yn('rb', s.rb)}${s.rb && MD_RB ? `<div class="hint nt-hint">${XF ? 'Click “Next.” Reimbursement information will be collected later in the process.' : 'Click “Next.” Reimbursement information will be collected after shipment information is entered.'}</div>` : ''}</div>`}</div>` : ''}</div>`;
   }
   /* b548 (Gita, 22 Dec Build Notes: "What's in the screenshot and shipping company on Add Stock, multiple destinations
@@ -34510,6 +34524,7 @@ function addStockMultiModal(o){
     if(BN4_ON && PAGE_OF_ON) h3Page(M.page===pages() - 1 ? pgTot() : M.page + 1, pgTot());
     $('#mdBack').hidden = M.page===0;
     $('#mdNext').textContent = M.page===pages() - 1 ? 'Submit' : 'Next ›';
+    srcBind();   // b725
     if(M.page===0){
       if(XF) bindPlacePicker('mdFrom', places, M.from ? M.from.loc : '', p=>{ err(''); loadFrom(p); },
         p=>M.dests.some(x=>x.place && x.place.loc===p.loc) ? 'Already chosen as a destination.' : '');
@@ -34586,7 +34601,7 @@ function addStockMultiModal(o){
         // Multiple costs: each page starts on Yes, still with its No.
         if(t.value==='multi') multiYes();
         render(); }
-      else if(k==='rb'){ M.sh.rb = !!t.value; if(MD_RB) render(); } else if(k==='cur') M.sh.cur = t.value;
+      else if(k==='rb'){ M.sh.rb = !!t.value; if(MD_RB) render(); } else if(k==='cur') M.sh.cur = t.value; else if(k==='from') M.sh.from = srcVal(t);
       else if(k==='unk'){ M.sh.unk = t.checked; if(t.checked){ M.sh.amt = ''; M.sh.rb = false; } render(); }
       return; }
     if(t.classList.contains('md-title')){
@@ -34611,7 +34626,7 @@ function addStockMultiModal(o){
     if(!d) return;
     if(t.dataset.mdcpsame!==undefined){ const c = d.cps[Number(t.dataset.mdcpsame)]; if(c){ c.same = t.checked; render(); } return; }
     if(t.dataset.sk){ const k = t.dataset.sk;
-      if(k==='on'){ d.ship.on = !!t.value; d.ship.set = true; render(); } else if(k==='rb'){ d.ship.rb = !!t.value; if(MD_RB) render(); } else if(k==='cur') d.ship.cur = t.value;
+      if(k==='on'){ d.ship.on = !!t.value; d.ship.set = true; render(); } else if(k==='rb'){ d.ship.rb = !!t.value; if(MD_RB) render(); } else if(k==='cur') d.ship.cur = t.value; else if(k==='from') d.ship.from = srcVal(t);
       else if(k==='unk'){ d.ship.unk = t.checked; if(t.checked){ d.ship.amt = ''; d.ship.rb = false; } render(); }
       err(''); return; }
     if(t.id==='mdPack'){ d.pack = t.value; render(); return; }
@@ -34744,6 +34759,7 @@ function addStockMultiModal(o){
       const shSave = bl => { if(!d.ship.on) return;
         const exp = {amt:Math.round((Number(d.ship.amt)||0)*100)/100, cur:d.ship.cur || shipCurs(d)[0], location:expLoc, category:'Shipping', bookLink:bl,
           desc:BN18_ON ? shipRecap(copies(g), d.place) : 'Shipping: ' + names(g) + ' (' + copies(g) + ' copies)'};
+        if(srcOfD(d)) exp.paidFrom = srcOfD(d);   // b725
         if(d.ship.unk){ mdUnk(d, exp, [{loc, seasonId:season}]); return; }
         if(d.ship.rb){ if(!rbSent.some(r=>r.key===d.key)) reimb.push(Object.assign({kind:'reimburse', mine:true}, exp)); return; }
         post({action:'expSave', id:expId('X'), kind:'record', date:today, receipts:[], payTo:{}, forEmail:'*general', by:whoAmI(), ...exp})
@@ -34838,6 +34854,7 @@ function addStockMultiModal(o){
         const place = t.kind==='event' ? t.loc : (t.seasonId===HQ_ID ? HQ_REGION : t.regionId);
         const exp = {location:place, category:'Shipping', desc:BN19_ON ? shipRecap(copies, t) : 'Shipping: ' + copies + ' book' + (copies===1?'':'s') + ' from ' + placeLabel(f) + ' to ' + placeLabel(t),
           cur:d.ship.cur || shipCurs(d)[0], amt:Math.round((Number(d.ship.amt)||0)*100)/100, bookLink:bl};
+        if(srcOfD(d)) exp.paidFrom = srcOfD(d);   // b725
         if(d.ship.unk){ mdUnk(d, exp, [f, t].filter(Boolean).map(p=>({loc:p.loc, seasonId:p.seasonId}))); return; }
         if(d.ship.rb){ if(!rbSent.some(r=>r.key===d.key)) reimb.push(Object.assign({kind:'reimburse', mine:true}, exp)); return; }
         post({action:'expSave', id:expId('X'), kind:'record', date:today, receipts:[], payTo:{}, by:whoAmI(), ...exp})
@@ -35889,7 +35906,7 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
       const loc = (STATE.events||[]).some(e=>e.eventId===ctx.loc) ? ctx.loc : (ctx.regionId || 'rg_hq');
       const base = AX && where==='transit' ? 2 : 1, of = base + 1;
       const boxed = where==='transit' && BOX_ON && spPack==='boxes';
-      flowReimbPage({amt:sh.amt, cur:sh.cur, location:loc, category:'Shipping', bookLink:link, desc:BN18_ON ? shipRecap(n, place) : 'Shipping: ' + names + ' (' + n + ' copies)'},
+      flowReimbPage({amt:sh.amt, cur:sh.cur, paidFrom:sh.from, location:loc, category:'Shipping', bookLink:link, desc:BN18_ON ? shipRecap(n, place) : 'Shipping: ' + names + ' (' + n + ' copies)'},
         {n:of, of, title:flowTitle()}, f=>{ spRb.done = true; spRb.f = f; $('#spSave').click(); },
         {key:spRb, base, sum:()=>({books:list.map(it=>[(bookById(it.bookId)||{}).name || 'A new title', Number(it.delta||it.qty)||0]),
             boxes: boxed ? boxNumbered(spBoxRows).map(x=>boxLineText(x, boxNameOf)) : [],
@@ -35905,6 +35922,7 @@ ${ADD_ONLY_ON ? '' : `        <li><b>To subtract stock</b><span class="how-rest"
       const names = list.map(it=>(bookById(it.bookId)||{}).name || 'a new title').join(', ');
       const loc = (STATE.events||[]).some(e=>e.eventId===ctx.loc) ? ctx.loc : (ctx.regionId || 'rg_hq');
       const exp = {amt:sh.amt, cur:sh.cur, location:loc, category:'Shipping', bookLink:bl, desc:BN18_ON ? shipRecap(n, place) : 'Shipping: ' + names + ' (' + n + ' copies)'};
+      if(sh.from) exp.paidFrom = sh.from;   // b725
       if(sh.unknown){ delete exp.amt; pendExpAdd(Object.assign({id:'pe' + Date.now().toString(36), ts:new Date().toISOString(), at:[{loc:ctx.loc, seasonId:ctx.seasonId || STATE.activeSeason}]}, exp)); return; }   // b534
       if(sh.reimb){ expensesModal(null, null, Object.assign({kind:'reimburse', mine:true}, exp)); return; }
       post({action:'expSave', id:expId('X'), kind:'record', date:new Date().toISOString().slice(0,10), receipts:[], payTo:{}, forEmail:'*general', by:whoAmI(), ...exp})
@@ -39267,7 +39285,7 @@ async function batchCostApply(old, want, opt){
     // One waiting on the To Do (“I don’t know how much it is”): still waiting, or no longer needed.
     if(!old && opt.pend && (!want.on || want.unknown)){
       if(!want.on){ pendExpSet(pendExps().filter(p=>p.id!==opt.pend.id)); toast('The ' + what + ' was taken off'); }
-      else if(opt.link) pendExpSet(pendExps().map(p=>p.id===opt.pend.id ? Object.assign({}, p, {bookLink:opt.link}) : p));
+      else if(opt.link || srcPend(opt.pend, want)) pendExpSet(pendExps().map(p=>p.id===opt.pend.id ? Object.assign({}, p, opt.link ? {bookLink:opt.link} : {}, want.from!==undefined ? {paidFrom:want.from} : {}) : p));
       return;
     }
     if(!old && opt.pend) pendExpSet(pendExps().filter(p=>p.id!==opt.pend.id));
@@ -39314,7 +39332,8 @@ function shipAskSet(p, v){
 }
 /* A recorded cost as the shipping question shows it. Its reimbursement stays as recorded (Finance › Expenses). */
 /* Has the shipping question the same answer as the cost already recorded? */
-const shipAskSame = (old, want, pend) => !old && pend ? !!want.on && !!want.unknown : old ? !!want.on && !want.unknown && Number(want.amt)===Number(old.amt) && want.cur===old.cur && !!want.reimb===(old.kind==='reimburse') && (want.from===undefined || want.from===(old.paidFrom||'')) : !want.on;
+const srcPend = (pend, want) => want.from!==undefined && want.from!==(pend.paidFrom||'');   // b725: still not known, but another account
+const shipAskSame = (old, want, pend) => !old && pend ? !!want.on && !!want.unknown && !srcPend(pend, want) : old ? !!want.on && !want.unknown && Number(want.amt)===Number(old.amt) && want.cur===old.cur && !!want.reimb===(old.kind==='reimburse') && (want.from===undefined || want.from===(old.paidFrom||'')) : !want.on;
 const shipAskOf = (x, pend) => x ? {on:true, amt:x.amt, cur:x.cur, rb:x.kind==='reimburse', from:x.paidFrom||''} : pend ? {on:true, unk:true, cur:pend.cur, from:pend.paidFrom||''} : {on:false};
 function shipEditModal(id){
   const x = (STATE.shipments||[]).find(v=>v.shipId===id);

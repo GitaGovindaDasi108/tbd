@@ -1,9 +1,10 @@
 /* Optional, needs Playwright + Chromium: node test/browser-expfrom722.js   (SHOT=dir keeps screenshots)
    b722 (Gita, 30 Dec 2026): Payment Account on expenses in the real page: ticks, SSF tag, "SSF paid ... of this", sort, filter, report,
-   CSV, Edit, Transfer's shipping question; and Add an Expense for someone whose only role is Finance (live too). */
+   CSV, Edit, Transfer's shipping question; and Add an Expense for someone whose only role is Finance (live too).
+   b725: Payment Account is live, so the iPhone and desktop sizes run the live page. */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){ return require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'); } })();
 const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..'), SHOT = process.env.SHOT || '', mk = require('./years716.js');
-const SIZES = [{ tag: 'iPhone SE', w: 320, h: 568, touch: 1 }, { tag: 'Android', w: 360, h: 740, touch: 1 }, { tag: 'iPhone', w: 390, h: 844, touch: 1 }, { tag: 'desktop', w: 1280, h: 850 }];
+const SIZES = [{ tag: 'iPhone SE', w: 320, h: 568, touch: 1 }, { tag: 'Android', w: 360, h: 740, touch: 1 }, { tag: 'iPhone, live', w: 390, h: 844, touch: 1, live: 1 }, { tag: 'desktop, live', w: 1280, h: 850, live: 1 }];
 const D = [['Bangalore', 10659], ['Hyderabad', 11407], ['Pune', 5808], ['Surat', 7040], ['Mumbai', 9504], ['Ahmedabad', 4928]];
 (async () => {
   const quiet = console.log, t = [], ck = (n, ok, why) => t.push([n + (ok || why === undefined ? '' : ' ' + JSON.stringify(why)), !!ok]);
@@ -32,10 +33,10 @@ const D = [['Bangalore', 10659], ['Hyderabad', 11407], ['Pune', 5808], ['Surat',
     return bad.slice(0, 6); });
   await Promise.all(SIZES.map(async z => { const T = z.tag + ': '; let step = 'setup', p;
     try {
-      const X = await mk(true), { O, S } = X, shot = async n => { if (SHOT) await p.screenshot({ path: `${SHOT}/${n}-${z.w}.png` }); };
+      const Q = z.live ? '' : '?practice', X = await mk(!z.live), { O, S } = X, shot = async n => { if (SHOT) await p.screenshot({ path: `${SHOT}/${n}-${z.w}.png` }); };
       let i = 0; for (const [n, a] of D) { const id = 'Xs722' + 'abcdef'[i++]; await X.cost(S.B, 'rg_p', id, a, '2026-12-27', undefined); await O({ action: 'expSave', id, kind: 'record', location: 'rg_p', desc: 'Shipping 646 Books to ' + n + " (Book Tour '27)" + (n === 'Pune' ? ', by road with three changes of truck and a night in the warehouse on the way, as the devotees there asked us to do it' : ''), cur: 'INR', amt: a, date: '2026-12-27', category: 'Shipping', forEmail: '*general' }); }
       await X.cost(S.B, 'rg_p', 'Xs722z', 850, '2026-12-28'); await X.cost(S.B, 'rg_p', 'Xs722y', 700, '2026-12-28', 'reimburse');
-      step = 'open'; p = await open(z, X, '?practice', 'owner'); await p.evaluate(() => finGo('expenses', '')); await p.waitForSelector('#finExS .fx-item', { timeout: 15000 }); await p.waitForTimeout(800);
+      step = 'open'; p = await open(z, X, Q, 'owner'); await p.evaluate(() => finGo('expenses', '')); await p.waitForSelector('#finExS .fx-item', { timeout: 15000 }); await p.waitForTimeout(800);
       const tags = () => p.evaluate(() => document.querySelectorAll('#finExS .src-tag').length), bar = () => p.evaluate(() => { const b = document.querySelector('#srcBar'); return b && !b.hidden ? b.innerText.replace(/\s+/g, ' ') : ''; });
       ck(T + 'nothing marked yet, no bar', await tags() === 0 && await bar() === '');
       if (!z.touch) { await p.mouse.move(700, 500); await p.waitForTimeout(500); } step = 'tick'; const total = await p.evaluate(() => document.querySelector('#finExS .fin-exp .fin-tv').textContent);
@@ -68,7 +69,7 @@ const D = [['Bangalore', 10659], ['Hyderabad', 11407], ['Pune', 5808], ['Surat',
       step = 'add account'; await p.evaluate(() => expensesModal()); await p.waitForSelector('#xSrcC .pp-in'); ck(T + 'a new expense starts on Rasika', await p.inputValue('#xSrcC .pp-in') === 'Rasika');
       await p.tap2('#xSrcC .pp-in'); await p.fill('#xSrcC .pp-in', 'Temple Fund'); await p.waitForTimeout(200); await p.tap2('#xSrcC .pp-add'); await p.waitForTimeout(600);
       ck(T + 'Finance adds an account by typing it', await p.inputValue('#xSrcC .pp-in') === 'Temple Fund'); await p.evaluate(() => closeModal());
-      step = 'transfer'; await p.evaluate(() => { finLeave && 0; }).catch(() => {}); await p.goto('http://app.test/index.html?practice'); await p.waitForFunction(() => typeof ME !== 'undefined' && ME && STATE && STATE.events && !STATE.loading); await p.waitForTimeout(800);
+      step = 'transfer'; await p.evaluate(() => { finLeave && 0; }).catch(() => {}); await p.goto('http://app.test/index.html' + Q); await p.waitForFunction(() => typeof ME !== 'undefined' && ME && STATE && STATE.events && !STATE.loading); await p.waitForTimeout(800);
       await p.evaluate(s => switchSeason(s), S.B); await p.waitForFunction(s => STATE.activeSeason === s && !STATE.loading, S.B); await p.waitForTimeout(800); await p.evaluate(() => goTo('region', 'rg_p')); await p.waitForTimeout(600);
       await p.locator('main [data-act="xfer"]:visible').first().scrollIntoViewIfNeeded(); await p.tap2(p.locator('main [data-act="xfer"]:visible').first()); await p.tap2('#xfOut');
       await p.tap2(p.locator('#xfToF input:visible').first()); await p.keyboard.type('Warsaw'); await p.waitForTimeout(400); await p.tap2(p.locator('#xfToF [data-loc="ev_w"]:visible, #xfToF [data-v="ev_w"]:visible, #xfToF .pp-row:visible').filter({ hasText: 'Warsaw' }).first());
@@ -81,15 +82,15 @@ const D = [['Bangalore', 10659], ['Hyderabad', 11407], ['Pune', 5808], ['Surat',
       ck(T + 'Transfer: the shipping cost is SSF\'s', nx && nx.paidFrom === 'SSF' && nx.kind === 'record', nx || await p.evaluate(() => (document.querySelector('#modal') || {}).innerText));
       ck(T + 'no page errors', !p.errs.length, p.errs); await p.context().close();
     } catch (e) { ck(T + 'STOPPED at ' + step, false, [String(e.message).slice(0, 500), p && p.errs]); } }));
-  // Someone whose only role is Finance: Add an Expense opens and saves, in live and practice; live has nothing of Payment Account.
+  // Someone whose only role is Finance: Add an Expense opens and saves, in live and practice; with Payment Account in both since b725.
   for (const pr of [false, true]) { const T = (pr ? 'practice' : 'live') + ', Finance only: ', X = await mk(pr); await X.O({ action: 'peopleAdd', email: 'fin@example.com', name: 'Madhava', role: 'F', placeId: '' });
     try { const p = await open(SIZES[2], X, pr ? '?practice' : '', 'fin'); await p.waitForSelector('#fpSecs [data-act="expenses"]', { timeout: 15000 }); await p.tap2('#fpSecs [data-act="expenses"]'); await p.waitForTimeout(1500);
       ck(T + 'Add an Expense opens', await p.locator('#xSave').count() === 1 && !p.errs.length, p.errs);
-      ck(T + 'no Payment Account outside practice\'s own features', await p.locator('#xSrcC').count() === 0);
+      ck(T + 'Payment Account is there, on Rasika', await p.inputValue('#xSrcC .pp-in') === 'Rasika');
       await p.locator('input[name="xRbQ"][value="record"]').check(); await p.waitForTimeout(200); await p.tap2('#xLocC .pp-in'); await p.fill('#xLocC .pp-in', 'Poland'); await p.waitForTimeout(200); await p.tap2('#xLocC .pp-row[data-v="rg_p"]'); await p.waitForTimeout(600);
       await p.fill('#xAmt', '77'); await p.fill('#xDesc', 'Tape'); await p.tap2('#xSave'); await p.waitForTimeout(500); await p.tap2('#xrGo'); await p.waitForTimeout(1200);
       ck(T + '…and saves', (await X.O({ action: 'expList', scope: 'all' })).result.some(x => x.desc === 'Tape'), p.errs);
-      await p.evaluate(() => finGo('expenses', '')); await p.waitForTimeout(800); ck(T + 'Finance › Expenses has no ticks or Payment Account', await p.evaluate(() => !document.querySelector('.fx-ck, #srcBar, [data-f="src"], #finExSort option[value="acct"]') && !!document.querySelector('#finExS .fx-item')));
+      await p.evaluate(() => finGo('expenses', '')); await p.waitForTimeout(800); ck(T + 'Finance › Expenses has the ticks, sort and filter', await p.evaluate(() => ['.fx-ck', '[data-f="src"]', '#finExSort option[value="acct"]'].every(q => document.querySelector(q)) && !!document.querySelector('#finExS .fx-item')));
       await p.context().close();
     } catch (e) { ck(T + 'STOPPED', false, String(e.message).slice(0, 400)); } }
   await browser.close(); console.log = quiet; let bad = 0; t.forEach(([n, ok]) => { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + n); });
