@@ -43,7 +43,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   /* b718 (Gita, live Build Note #40, 30 Dec 2026: "Nothing from practice should show up in 'view as' 'training' for anyone except
      app developer. Go through every line of code and make sure this is true."): the server's practice-first rules are set again
      on every request, off for a trainee (Training, View as, everyone but App Developers), so they get the live app's rules. */
-  const practiceRules = on => { on = !!practice && on; app.setLyGrossOn_(on); app.setYears_(true, on); };
+  const practiceRules = on => { on = !!practice && on; app.setLyGrossOn_(on); app.setYears_(true, on); app.setPast_(on); };   // setPast_: b727, a tour from before the app; practice first
   /* b720: not setSellerOwnOn_ here: that rule (a seller changes only their own sales) is live since b454, and b718 had switched
      it off for the live app and for trainees. */
   practiceRules(true);
@@ -677,7 +677,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     if (action === 'practiceExport') return reply(practiceExport(p));
     if (action === 'practiceAccess') return reply(practiceAccess(p));
     // Reading the records with the read-only key (b253): never a change.
-    if (action === 'readOnly') return reply(readOnly(p));
+    if (action === 'readOnly') return reply(await readOnly(p));
     // The practice server's notification emails, for Google to send with the live ones (b382).
     if (action === 'practiceMail') {
       if (!practiceSecret || String(p.secret || '') !== practiceSecret) return reply({ ok: false, error: 'Not allowed.' });
@@ -1949,8 +1949,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
      Authorization header). It can only read: "export" gives every table, the
      settings and the people with their roles (never sign-ins or receipts);
      "state" gives a season as Universal sees it in the app. The only things it
-     can change are named below: Build Notes taken to build (b533) and the
-     list of last year's Big Books (b605). */
+     can change are named below: Build Notes taken to build (b533), the
+     list of last year's Big Books (b605) and a tour from before the app (b727). */
   function readOnly(p) {
     const key = String(p.key || '');
     if (!readKey || readKey.length < 24 || key !== readKey) return { ok: false, error: 'Not allowed.' };
@@ -1984,12 +1984,57 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
         return { ok: true, result: r };
       } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
     }
+    if (p.what === 'past-tour') return pastTour(p.tour);
     if (p.what === 'file') {
       const id = String(p.id || '');
       if (!app.buildNotesAll_().some(n => n.text.indexOf('[\u{1F4CE}' + id + ']') >= 0)) return { ok: false, error: 'Only files in the Build Notes can be read here.' };
       return { ok: true, result: noteFileGet({ id }) };
     }
     return { ok: false, error: 'Ask for "export", "state", "buildnotes", "buildnotes-take" or "file".' };
+  }
+  /* b727 (Gita, 30 Dec 2026: "could you generate records here inside that app?"): last winter's Book Tour, which Claude sends from
+     her sheets. Each event's dollars at its last day's rates. One Activity Log line in the owner's name, which ↶ takes back whole. */
+  async function pastTour(T) {
+    try {
+      const cur = String((T || {}).cur || ''), days = new Set(), rates = {};
+      ((T || {}).regions || []).forEach(r => (r.events || []).forEach(e => { const d = (e.days || []).slice().sort().pop(); if (d) days.add(String(d)); }));
+      if (days.size > 200) throw new Error('Too many different days.');
+      for (const d of days) { const r = await fxOn(d, 'USD', cur, true); if (r && r.rate > 0) rates[d] = { [cur]: r.rate }; }
+      practiceRules(true); app.sheetMemoClear_(); app.setSeasonContext_('');
+      const own = auth.ownerList()[0] || '', by = own ? auth.nameOf(own) : 'The app';
+      let r = null, jrn = '';
+      app.jrnBegin_();
+      try { r = app.pastTourSet_(T, rates, by); if (r.wrote) jrn = app.jrnDiff_(); }
+      finally { app.jrnAbort_(); }
+      if (r.wrote) {
+        app.activitySheet_();
+        app.dbInsert_('_activity', { id: 'Apast' + Date.now().toString(36), ts: new Date(), season: r.seasonId, who: by,
+          action: 'pastTour', text: 'Added the season “' + r.name + '” from last year’s sheets: ' + r.regions + ' regions, ' + r.events + ' events, ' + r.books + ' books sold and given', locs: '', regions: '', moves: '',
+          undo: JSON.stringify({ type: 'jrn' }), undoneAt: '', undoneBy: '', parts: '', undoneParts: '', jrn, redo: '', whoKey: own ? 'e:' + own : '' });
+        app.sheetMemoClear_(); app.cacheClear_(); app.bumpRev_();
+      }
+      return { ok: true, result: r };
+    } catch (e) { app.sheetMemoClear_(); return { ok: false, error: String(e && e.message || e) }; }
+  }
+  /* The past tours practice has and live's copy does not, put into the copy, so "Start practice over" keeps them (b727). */
+  function pastKeep(tables, props) {
+    const ids = app.pastSeasons_(), got = (tables._past || {}).rows || [];
+    if (!ids.length || got.length || !app.dbHas_('_past')) return;
+    const all = exportAll(), at = (t, c) => all[t] ? all[t].cols.indexOf(c) : -1, S = new Set(ids), R = new Set(), E = new Set();
+    const of = (t, c, set) => { const i = at(t, c); return i < 0 ? [] : all[t].rows.filter(r => set.has(String(r[i]))); };
+    of('_regions', 'seasonId', S).forEach(r => R.add(String(r[at('_regions', 'regionId')])));
+    of('_events', 'regionId', R).forEach(r => E.add(String(r[at('_events', 'eventId')])));
+    const add = (t, rows) => {
+      if (!rows.length) return;
+      const from = all[t].cols, to = tables[t] = tables[t] ? { cols: tables[t].cols.slice(), rows: tables[t].rows.slice() } : { cols: from.slice(), rows: [] };
+      from.forEach(c => { if (to.cols.indexOf(c) < 0) { to.cols.push(c); to.rows = to.rows.map(r => r.concat([''])); } });
+      rows.forEach(r => to.rows.push(to.cols.map(c => { const i = from.indexOf(c); return i < 0 ? '' : r[i]; })));
+    };
+    add('_seasons', of('_seasons', 'seasonId', S)); add('_regions', of('_regions', 'seasonId', S)); add('_events', of('_events', 'regionId', R));
+    add('_past', of('_past', 'seasonId', S)); add('_expenses', of('_expenses', 'seasonId', S)); add('_costs', of('_costs', 'location', E));
+    let a = {}, b = {}; try { a = JSON.parse(kv.getProp('placeDates') || '{}') || {}; b = JSON.parse(props.placeDates || '{}') || {}; } catch (e) {}
+    [['seasons', S], ['regions', R], ['events', E]].forEach(([k, set]) => { b[k] = b[k] || {}; set.forEach(id => { if ((a[k] || {})[id]) b[k][id] = a[k][id]; }); });
+    props.placeDates = JSON.stringify(b); props.pastSeasons = JSON.stringify(ids);
   }
   async function practiceReset() {
     if (!practice || !liveUrl || !liveSecret) throw new Error('The practice space is not connected to the live app yet (LIVE_URL and LIVE_SECRET).');
@@ -2018,6 +2063,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       const own = JSON.parse(kv.getProp('lastYearList') || '{}'), L = JSON.parse(props.lastYearList || '{}');
       if (own.g && !L.g && own.season === L.season) props.lastYearList = JSON.stringify(Object.assign(L, { g: own.g }));
     } catch (e) {}
+    try { pastKeep(tables, props); } catch (e) { console.log('past tour kept: ' + e); }   // b727
     importAll(tables, props);
     if (vapid) kv.setProp('vapidJwk', vapid);
     auth.replacePeople(r.result.people || {});

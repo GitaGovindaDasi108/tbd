@@ -558,7 +558,7 @@ export function makeExpenses({ exec, app, auth, people, places, kv, now, practic
      minutes pass (rates). Each request gets its own copy to dress. */
   let finMemo = null;
   function finSums() {
-    const key = String(app.getRev_()) + '|' + Math.floor(Date.now() / 300000);
+    const key = String(app.getRev_()) + '|' + Math.floor(Date.now() / 300000) + app.pastTag_();   // b727
     if (!finMemo || finMemo.key !== key) finMemo = { key, json: JSON.stringify(app.financeData_()) };
     return JSON.parse(finMemo.json);
   }

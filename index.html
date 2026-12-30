@@ -6302,6 +6302,7 @@ const booksAdmin = () => isAdmin() || !!(STATE && STATE.booksHere==='all');   //
    deletes only the sales they made. The server checks too. */
 const SELLER_OWN_ON = true;   // b454: live (Gita, 17 Dec)
 function saleIsMine(x){
+  if(isPast(x)) return false;   // b727: to look at only
   if(!SELLER_OWN_ON || !isSeller() || (STATE && STATE.eventLead)) return true;
   const ms = x && x._bundle ? (x._members||[]) : [x];
   return ms.every(m=>m && isMine(m));
@@ -7575,6 +7576,38 @@ async function postWrite(payload){
   }
 }
 
+/* ---- A tour from before the app (b727, practice first; Gita, 30 Dec 2026, 10:55 PM IST: "From the book tour records from 2026
+   that you have in spreadsheets ... could you generate records here inside that app?") ----
+   The server sends such a tour's sales packed, alike ones counted together ({e:event, d:days, l:[[copies, day, title, [[payment,
+   amount]], discount, name, phone, comment]], c:currency}; pastSales_ in Code.gs). Here every copy becomes a sale of its own, as the
+   app counts them, marked `past`: it counts in every sales total, and is to look at only (no Edit, Delete, receipt, dollars received).
+   Its cash was handed on long ago, so it is never in anyone's cash or due to Rasika (moneySales). Made once for each
+   answer from the server and shared after that, so redrawing stays quick. */
+let PAST_MEMO = {src:'', list:[]};
+const isPast = x => !!x && !!(x.past || (x._members && x._members[0] && x._members[0].past));
+function pastList(P){
+  const key = JSON.stringify(P); if(PAST_MEMO.src===key) return PAST_MEMO.list;
+  const out = [];
+  P.forEach(p=>(p.l||[]).forEach((x, i)=>{
+    const [k, d, book, pay, disc, name, phone, note] = x, L = (pay||[]).map(l=>({type:String(l[0]), cur:p.c||'INR', amt:Number(l[1])||0})), a = L[0] || {}, b = L[1] || {};
+    const base = {past:true, ts:p.d[d] + 'T06:30:00.000Z', location:p.e, type:book ? 'SALE' : 'DONATION', bookId:book||'', qty:1, p1type:a.type||'', p1cur:a.cur||'', p1amt:a.amt||0,
+      p2type:b.type||'', p2cur:b.cur||'', p2amt:b.amt||0, pending:false, paid:true, delivered:true, dsource:'', soldBy:'', editedBy:'', deliveredBy:'', changeamt:0, changecur:'', disc:Number(disc)||0,
+      usdActual:'', partnerId:'', dueamt:0, duecur:'', name:name||'', phone:phone||'', comments:note||'', email:'', fulfilBy:'', fulfilLoc:'', fulfilAt:'', fulfilDeclined:'', pmore:[], est:false, aqty:0, aest:false,
+      // One line of the sheet for several copies (gifts, or one buyer's) stays one row in the Sales Log.
+      bundle:k > 1 && (a.type==='Gift' || name || note) ? 'past:' + p.e + ':' + i : ''};
+    for(let n = 0; n < k; n++) out.push(Object.assign({saleId:'past:' + p.e + ':' + i + ':' + n}, base));
+  }));
+  PAST_MEMO = {src:key, list:out};
+  return out;
+}
+/* The season on view came in this way. */
+const pastSeason = () => !!(STATE && STATE.past && STATE.past.length && !isHQ());
+function pastIn(st){
+  const P = st.past; if(!Array.isArray(P) || !P.length) return;
+  const ev = st.everywhere, live = new Set((ev ? ev.events||[] : st.events).map(e=>e.eventId)), L = pastList(P).filter(x=>live.has(x.location));
+  if(ev) ev.sales = (ev.sales||[]).concat(L); else st.sales = st.sales.concat(L);
+}
+
 function derive(){
   if(!BASE) return null;
   const st = JSON.parse(JSON.stringify(BASE));
@@ -7598,6 +7631,7 @@ function derive(){
     }
   });
   if(OPS.some(o=>o.broken)) st._deriveWarning = true;
+  pastIn(st);
   return comboLens(st);
 }
 
@@ -11899,7 +11933,8 @@ function renderTabs(){
         ? '✓ Closed and settled — everything here is final.'
         : '• Closed, but still has payments or pre-orders outstanding.'}
       <span class="cn-sub">${shut==='complete'
-        ? (CLOSED_NOTES_ON ? 'Records stay visible. Pre-orders, delivered or not, can still be edited; other sales and money can’t change until it is reopened, but their names, phones and notes still can (Edit).'
+        ? pastSeason() ? 'From the tour’s own sheets, before the app. Its sales are to look at only.'   // b727
+        : (CLOSED_NOTES_ON ? 'Records stay visible. Pre-orders, delivered or not, can still be edited; other sales and money can’t change until it is reopened, but their names, phones and notes still can (Edit).'
                     : 'Records stay visible. Pre-orders, delivered or not, can still be edited; nothing else can change until it is reopened.')
         : (CLOSED_NOTES_ON ? 'Anything still pending (payments owed, change owed, pre-orders) and delivered pre-orders can still be edited, delivered or marked received; other sales keep only their names, phones and notes editable. It becomes fully closed once nothing is outstanding.'
                     : 'Anything still pending (payments owed, change owed, pre-orders) and delivered pre-orders can still be edited, delivered or marked received. It becomes fully closed once nothing is outstanding.')}</span>${
@@ -14569,7 +14604,7 @@ function logItemHTML(x, opts){
   const pend = pending
     ? (instPl ? '<span class="badge inst">Installments</span>' : partial?'<span class="badge part">Part paid</span>':'<span class="badge pend">Pending</span>')
     : '';
-  const when=x.ts?new Date(x.ts).toLocaleString(LOCALE, {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+  const when=x.ts?new Date(x.ts).toLocaleString(LOCALE, isPast(x) ? {month:'short',day:'numeric'} : {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';   // b727: the sheets give the day only
   // b633: shipped to its buyer. Its step says "Pending Payment" and the rest, so the plain "Pending" is not said twice.
   const shp = ssOf(x), shpB = shp ? `<span class="badge ship ss-${ssStage(shp).k}">${esc(ssStage(shp).t)}</span>` : '';
   // b715 (Gita, live Build Note #38: "sell to shipping shoul dhave the tracking number on the summary line"): one tap copies it and opens the website.
@@ -14620,7 +14655,7 @@ function logItemHTML(x, opts){
      multi-book transaction, as for one book. */
   const digital = x._bundle ? (x._members||[]).some(digitalSale) : digitalSale(x);
   // Sales and donations alike: a transfer lands as dollars, minus fees, either way.
-  const usdBtn = (digital && !x._sheet && !hideMoney() && !pendingFlag(x))
+  const usdBtn = (digital && !x._sheet && !isPast(x) && !hideMoney() && !pendingFlag(x))
     ? `<button class="btn btn-ghost btn-xs usd-btn" data-act="usdactual" ${x._bundle
         ? `data-bundle="${esc(x.bundle||(x._members[0]||{}).bundle||'')}"` : `data-id="${esc(x.saleId)}"`}
         title="Enter the dollars that actually arrived">$ Received</button>` : '';
@@ -14661,14 +14696,14 @@ function logItemHTML(x, opts){
      as dollars, minus fees. Entering what actually arrived keeps the tour's
      dollar figure honest while the sale itself still counts in the currency it
      was made in. */
-  if(!x._bundle && !x._sheet && !(STATE && STATE.drOff) && (digitalSale(x) || hasUsdActual(x))){
+  if(!x._bundle && !x._sheet && !isPast(x) && !(STATE && STATE.drOff) && (digitalSale(x) || hasUsdActual(x))){
     det.push(['Dollars received',
       hasUsdActual(x)
         ? `$${usd2(Number(x.usdActual))} <button class="btn btn-ghost btn-sm" data-act="usdactual" data-id="${esc(x.saleId)}">Change</button>`
         : `<button class="btn btn-ghost btn-sm" data-act="usdactual" data-id="${esc(x.saleId)}">Enter what arrived</button>`]);
   }
   // A multi-book transaction: one figure for the whole of it, as for one book.
-  if(x._bundle && !x._sheet && !(STATE && STATE.drOff) && (x._members||[]).some(m=>digitalSale(m) || hasUsdActual(m))){
+  if(x._bundle && !x._sheet && !isPast(x) && !(STATE && STATE.drOff) && (x._members||[]).some(m=>digitalSale(m) || hasUsdActual(m))){
     const had = x._members.filter(hasUsdActual);
     det.push(['Dollars received',
       had.length
@@ -14693,7 +14728,8 @@ function logItemHTML(x, opts){
   if(x.comments) det.push(['Notes', esc(x.comments)]);
   det.push(['Sold at', esc(x._sheet ? x._poCity : locNameFull(x.location))]);
   if(conOwner) det.push(['Belongs to', esc(conOwner.name) + ' (consignment)']);
-  if(whoOn() ? !x._sheet || x.soldBy : x.soldBy) det.push(['Recorded by', byHTML(x._bundle ? ((x._members||[])[0]||x).soldBy : x.soldBy, x._bundle ? ((x._members||[])[0]||x).soldById : x.soldById)]);
+  if(isPast(x)) det.push(['Recorded in', 'the tour’s own sheets, before the app']);
+  else if(whoOn() ? !x._sheet || x.soldBy : x.soldBy) det.push(['Recorded by', byHTML(x._bundle ? ((x._members||[])[0]||x).soldBy : x.soldBy, x._bundle ? ((x._members||[])[0]||x).soldById : x.soldById)]);
   // Someone else changed it (b258): a note only, the sale stays the seller's.
   const edBy = x._bundle ? ((x._members||[]).find(m=>m.editedBy)||{}).editedBy : x.editedBy;
   if(edBy) det.push(['Edited by', byHTML(edBy)]);
@@ -14714,7 +14750,7 @@ function logItemHTML(x, opts){
   // What the book cost and what it made (b320, practice, Finance only).
   bcDetail(x, isDon).forEach(d=>det.push(d));
   // A receipt for this sale (b393, practice).
-  if(RCPT_ON && !x._sheet && (x._bundle ? (x._members||[]).some(rcptSale) : rcptSale(x)))
+  if(RCPT_ON && !x._sheet && !isPast(x) && (x._bundle ? (x._members||[]).some(rcptSale) : rcptSale(x)))
     det.push(['Receipt', `<button class="btn btn-ghost btn-sm" data-act="receipt" ${x._bundle ? `data-bundle="${esc(x.bundle||(x._members[0]||{}).bundle||'')}"` : `data-id="${esc(x.saleId)}"`}>🧾 Issue Receipt</button>`]);
 
   const bAttr = x._bundle ? ` data-bundle="${x.bundle}"` : '';
@@ -15161,7 +15197,7 @@ function seesNet(){
   return !!(ME && (ME.universal || financeMe() || ME.netSales));
 }
 function bcDetail(x, isDon){
-  if(!bcMine() || isDon || isUncat(x)) return [];
+  if(!bcMine() || isDon || isUncat(x) || isPast(x)) return [];
   if(saleSimple()) return [];   // b597 (Gita, 26 Dec: "Sellers should not see profit margins"): the Sales Screen shows what a seller sees
   bcRefresh();
   const ms = x._bundle ? (x._members||[]) : [x];
@@ -15827,7 +15863,7 @@ function hqTodoPlaces(ev){
 }
 function hqTodoGather(ev){
   const P = hqTodoPlaces(ev);
-  const g = groupBundles(STATE.sales||[]);
+  const g = groupBundles(noPast(STATE.sales||[]));
   const out = {pending:[], pre:[], change:[], transit:[], req:[], ship:[], inv:[]};
   g.forEach(x=>{
     if(x.type!=='DONATION' && !isPaid(x)) out.pending.push(x);
@@ -16130,8 +16166,13 @@ function handoversHere(){
    is every sale where its money is; a seller is not sent the city's sale, so STATE.poPays carries that money. Practice first. */
 const PO_PAY_ON = true;   // live since b653 (Gita chose "Turn them on in live", 28 Dec 2026, 1:44 PM IST)
 const moneyAt = s => s && s.payAt && PO_PAY_ON && !pendingFlag(s) ? Object.assign({}, s, {location:s.payAt.l, soldBy:s.payAt.b, soldById:s.payAt.i, ts:s.payAt.t, bookId:'', poPay:true}) : s;
+/* Without a past tour's sales (b727): their cash was handed on long before the app. The list itself when there are none. */
+let NOPAST = {of:null, list:null};
+function noPast(L){ if(!STATE || !STATE.past || !STATE.past.length) return L;
+  if(NOPAST.of!==L) NOPAST = {of:L, list:L.filter(x=>!x || !x.past)};
+  return NOPAST.list; }
 function moneySales(){
-  const all = STATE.sales || [], P = PO_PAY_ON ? STATE.poPays || [] : [];
+  const all = noPast(STATE.sales || []), P = PO_PAY_ON ? STATE.poPays || [] : [];
   if(!PO_PAY_ON || (!P.length && !all.some(s=>s && s.payAt))) return all;
   const have = new Set(all.map(s=>s && s.saleId));
   return all.map(moneyAt).concat(P.filter(p=>!have.has(p.saleId)));
@@ -16145,7 +16186,7 @@ const poPaysHere = () => PO_PAY_ON && CUR_LEVEL==='event' ? moneySales().filter(
 const sellerKey = x => x.soldById || ('n:' + (x.soldBy || ''));
 const handKey = h => h.fromId || ('n:' + (h.fromName || ''));
 function cashPeopleAt(loc){
-  const sales = (STATE.sales||[]).filter(x=>x && x.location===loc), paid = moneySales().filter(x=>x && x.location===loc);   // b647: books, and money
+  const sales = noPast(STATE.sales||[]).filter(x=>x && x.location===loc), paid = moneySales().filter(x=>x && x.location===loc);   // b647: books, and money
   const hs = handsCash().filter(h=>h.location===loc && (h.status==='received' || h.status==='waiting'));
   const people = {};
   const who = (k, name) => people[k] || (people[k] = {key:k, name:'', list:[], money:[], taken:{}, received:{}, waiting:{},
@@ -29319,7 +29360,7 @@ function seasonCashModal(){
   /* What was collected, split the way it is owed: our own sales, and the money
      held for consignment groups. */
   const sales={}, con={};
-  (STATE.sales||[]).forEach(x=>{
+  noPast(STATE.sales||[]).forEach(x=>{
     if(!x || pendingFlag(x)) return;
     legs(x).forEach(l=>{ if(l.type!=='Cash') return;
       if(isPartnerSale(x)) con[l.cur]=(con[l.cur]||0)+l.amt;
