@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b725';
+var SERVER_BUILD = 'b726';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -16841,7 +16841,9 @@ function lowStockAt_(review, critical, skip) {
 
 /* ---- Years (b716, Gita, 29 Dec 2026, 11:01 PM IST: "New Year - New Financial Year ... we need to have data years") ----
    Practice first. A record's year is always worked out, never written on it, so the new year rewrites nothing:
-   - a season counts whole in the year its last day falls in (Finance's season dates), or the year in its name:
+   - a season counts whole in the year that holds most of its days (Finance's season dates; b726, Gita, 30 Dec 2026, 10:46 PM IST:
+     "If the season spans two fiscal years, it is counted as the fiscal year where the majority of the time is"; as many in
+     each: the later one; only a last day known: that day's year), or, with no dates, the year in its name:
      Book Tour '27 is all 2027, its December 2026 sales too; Kartika '26 stays 2026, paid back in January or not;
    - Year-Round (and Global Level, and a season with no dates and no year in its name) has no year of its own (0):
      each sale and expense counts by its own day, in India. */
@@ -16852,10 +16854,17 @@ function setYears_(v, ahead) { YEARS_ON_ = !!v; YEARS_FROM_ = ahead ? 2027 : 0; 
 var YEARS_FROM_ = 0;
 function istDay_(v) { var d = v instanceof Date ? v : new Date(v); return isNaN(d.getTime()) ? '' : new Date(d.getTime() + 19800000).toISOString().slice(0, 10); }
 function yearNow_() { return Math.max(YEARS_FROM_, Number(istDay_(new Date()).slice(0, 4))); }
-function seasonYear_(name, to) {
+function seasonYear_(name, to, from) {
   name = String(name || '');
   if (/year[\s\-–]*round/i.test(name)) return 0;
-  var m = /^(\d{4})-\d\d-\d\d$/.exec(String(to || '')); if (m) return Number(m[1]);
+  var m = /^(\d{4})-\d\d-\d\d$/.exec(String(to || '')); if (m) {
+    var y1 = Number(m[1]), y0 = /^\d{4}-\d\d-\d\d$/.test(String(from || '')) && from <= to ? Number(String(from).slice(0, 4)) : y1, best = y1, most = 0;
+    for (var y = y1; y >= y0 && y > y1 - 50; y--) {
+      var n = Math.round((Date.parse(y === y1 ? to : y + '-12-31') - Date.parse(y === y0 ? from || y + '-01-01' : y + '-01-01')) / 864e5) + 1;
+      if (n > most) { most = n; best = y; }
+    }
+    return best;
+  }
   m = /\b(20\d\d)\b/.exec(name) || /['’‘](\d\d)\b/.exec(name);
   return m ? (m[1].length === 4 ? Number(m[1]) : 2000 + Number(m[1])) : 0;
 }
@@ -16864,7 +16873,7 @@ function yearMemo_() {
   if (_yearMemo) return _yearMemo;
   var dt = {}, yr = {}, cd = {};
   try { dt = (JSON.parse(propGet_('placeDates') || '{}') || {}).seasons || {}; } catch (e) { dt = {}; }
-  seasonsAll_().forEach(function (x) { if (x.seasonId !== HQ_ID) yr[x.seasonId] = seasonYear_(x.name, (dt[x.seasonId] || {}).to); });
+  seasonsAll_().forEach(function (x) { if (x.seasonId !== HQ_ID) yr[x.seasonId] = seasonYear_(x.name, (dt[x.seasonId] || {}).to, (dt[x.seasonId] || {}).from); });
   // An expense entered on another day than the one it is for counts on the day it is for.
   var day = {}; objectsOf_('_expenses').forEach(function (x) { if (x && x.id && /^\d{4}-\d\d-\d\d/.test(String(x.date || ''))) day[String(x.id)] = String(x.date).slice(0, 10); });
   objectsOf_('_costs').forEach(function (x) { var d = x && day[String(x.id)]; if (d && d !== istDay_(x.ts)) cd[String(x.id)] = d; });
