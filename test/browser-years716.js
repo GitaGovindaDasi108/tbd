@@ -7,20 +7,22 @@ const mk = require('./years716.js');
 const SIZES = [{ tag: 'iPhone SE', w: 320, h: 568, touch: 1 }, { tag: 'Android', w: 360, h: 740, touch: 1 }, { tag: 'iPhone', w: 390, h: 844, touch: 1 }, { tag: 'tablet', w: 820, h: 1180, touch: 1 }, { tag: 'desktop', w: 1280, h: 900 }].filter(z => !ONLY || z.w === ONLY);
 (async () => {
   const quiet = console.log; console.log = () => {};
-  const X = await mk(true), { O, S } = X;
-  await O({ action: 'peopleAdd', email: 'dev@example.com', name: 'Deva Dasa', role: 'AD', placeId: '' });
-  // Kartika '26: 1,000 in, 200 pending. Year-Round: 300 in 2026 with 50 pending, 70 on 30 December (2027 in the preview). Book Tour '27: 500 in December.
-  await X.sell(S.K, 'ev_m', 1000, '2026-10-20T10:00:00Z'); await X.owe(S.K, 'ev_m', 200, '2026-10-21T10:00:00Z');
-  await X.sell(S.Y, 'wh_d', 300, '2026-08-10T10:00:00Z'); await X.owe(S.Y, 'wh_d', 50, '2026-11-10T10:00:00Z'); await X.sell(S.Y, 'wh_d', 70, '2026-12-30T06:00:00Z');
-  await X.sell(S.B, 'ev_w', 500, '2026-12-26T10:00:00Z');
-  await X.cost(S.K, 'rg_v', 'Xk716aa', 40, '2026-10-22'); await X.cost(S.K, 'rg_v', 'Xk716bb', 400, '2026-10-23', 'reimburse');
-  await X.cost(S.Y, 'rg_d', 'Xy716aa', 30, '2026-06-01'); await X.cost(S.B, 'rg_p', 'Xb716aa', 60, '2026-12-27');
+  const fill = async practice => {
+    const X = await mk(practice), { O, S } = X;
+    await O({ action: 'peopleAdd', email: 'dev@example.com', name: 'Deva Dasa', role: 'AD', placeId: '' });
+    // Kartika '26: 1,000 in, 200 pending. Year-Round: 300 in 2026 with 50 pending, 70 on 30 December (2027 in the preview). Book Tour '27: 500 in December.
+    await X.sell(S.K, 'ev_m', 1000, '2026-10-20T10:00:00Z'); await X.owe(S.K, 'ev_m', 200, '2026-10-21T10:00:00Z');
+    await X.sell(S.Y, 'wh_d', 300, '2026-08-10T10:00:00Z'); await X.owe(S.Y, 'wh_d', 50, '2026-11-10T10:00:00Z'); await X.sell(S.Y, 'wh_d', 70, '2026-12-30T06:00:00Z');
+    await X.sell(S.B, 'ev_w', 500, '2026-12-26T10:00:00Z');
+    await X.cost(S.K, 'rg_v', 'Xk716aa', 40, '2026-10-22'); await X.cost(S.K, 'rg_v', 'Xk716bb', 400, '2026-10-23', 'reimburse');
+    await X.cost(S.Y, 'rg_d', 'Xy716aa', 30, '2026-06-01'); await X.cost(S.B, 'rg_p', 'Xb716aa', 60, '2026-12-27');
+    return X; };
+  const X = await fill(true), { O, S } = X, X2 = await fill(false);
   console.log = quiet;
   const browser = await chromium.launch(), t = [], ck = (n, ok, why) => t.push([n + (ok || why === undefined ? '' : ' ' + JSON.stringify(why)), !!ok]);
-  const LV = await (async () => { console.log = () => {}; const l = await mk(false); await l.sell(l.S.Y, 'wh_d', 300, '2026-08-10T10:00:00Z'); console.log = quiet; return l; })();
-  const open = async (z, srv, q) => {
+  const open = async (z, srv, q, when) => {
     const ctx = await browser.newContext({ viewport: { width: z.w, height: z.h }, hasTouch: !!z.touch, isMobile: !!z.touch, deviceScaleFactor: SHOT ? 2 : 1 }), page = await ctx.newPage(); page.errs = [];
-    await page.clock.install({ time: new Date('2026-12-30T10:00:00+05:30') });
+    await page.clock.install({ time: new Date(when || '2026-12-30T10:00:00+05:30') });
     page.on('pageerror', e => page.errs.push(e.message)); page.on('dialog', d => d.accept());
     await srv.as('owner', { action: 'me' });
     await page.addInitScript(s => { localStorage.setItem('tbs_session', s); localStorage.setItem('practice:tbs_session', s); }, 'T-owner');
@@ -102,14 +104,25 @@ const SIZES = [{ tag: 'iPhone SE', w: 320, h: 568, touch: 1 }, { tag: 'Android',
     // The switch
     await p.evaluate(() => finGo('overview', '')); await p.waitForTimeout(400);
     await p.locator('#yrPrevBox').click(); await p.waitForTimeout(500);
-    ck(T + 'switch off: Finance shows 2026 again, as today', /^Overview - 2026/.test(await T0()) && JSON.stringify(await cur()) === '[1370,470]', [await T0(), await cur()]);
+    ck(T + 'switch off: Finance shows everything, as live does until the day (b724)', /^Overview - All time/.test(await T0()) && JSON.stringify(await cur()) === '[1870,530]', [await T0(), await cur()]);
     await p.locator('#yrPrevBox').click(); await p.waitForTimeout(400); ck(T + 'switch on: 2027', /^Overview - 2027/.test(await T0()));
     ck(T + 'no page errors', !p.errs.length, p.errs); await p.context().close();
   }));
-  const l = await open(SIZES[SIZES.length - 1], LV, ''); await go(l, LV.S.Y, 'region', 'rg_d');
-  ck('live: no Show, no year headings, no Year filter, the same totals', await l.evaluate(() => document.querySelector('#yrBar').hidden && !document.querySelector('.yr-h') && document.querySelector('.lf-year').hidden && !document.querySelector('#yrPrevBox') && document.querySelector('#totals .tc-book .value').textContent.startsWith('1')));
-  await l.evaluate(() => finGo('overview', '')); await l.waitForSelector('#fpBody .fin-tiles');
-  ck('live: Finance as before', await l.evaluate(() => !document.querySelector('#finShow') && !document.querySelector('.fp-yr') && FY_START === '10-08'));
+  // b724: live. Until 1 January its pages say what they said before; from midnight in India they open on 2027.
+  await Promise.all(SIZES.map(async z => { const T = 'live, ' + z.tag + ': ', p = await open(z, X2, '', '2026-12-31T23:30:00+05:30');
+    const T0 = async () => (await txt(p, '#fpBody .fp-h')).replace(/[^\w\s-]/g, ' ').replace(/\s+/g, ' ').trim(), num = () => txt(p, '#totals .tc-book .value');
+    await go(p, await p.evaluate(() => HQ_ID)); let o = await opts(p, '#yrShow');
+    ck(T + '31 December: Global Level shows everything, 2027 and 2026 to choose', o.includes('All time*') && o[0] === '2027' && o.includes('2026') && /^6/.test(await num()), [o, await num()]);
+    ck(T + '…no practice switch', await p.evaluate(() => !document.querySelector('#yrPrevBox')));
+    await show(p, '#yrShow', '2027'); ck(T + '…choosing 2027 stays on 2027', (await opts(p, '#yrShow')).includes('2027*') && /^1/.test(await num()), [await opts(p, '#yrShow'), await num()]);
+    await p.evaluate(() => sessionStorage.removeItem('tbs_show'));
+    await p.clock.setSystemTime(new Date('2027-01-01T00:05:00+05:30')); await p.evaluate(() => renderAll()); await p.waitForTimeout(500);
+    ck(T + '1 January, 12:05 AM in India: it opens on 2027 by itself', (await opts(p, '#yrShow'))[0] === '2027*' && /^1/.test(await num()) && /From 2026: ?₹250/.test(await txt(p, '#totals .pend')), [await opts(p, '#yrShow'), await txt(p, '#totals')]);
+    let f = await fits(p); ck(T + '…nothing cut or past the edge', !f.length, f); await shot(p, 'live-global', z);
+    await go(p, X2.S.Y, 'region', 'rg_d'); await shot(p, 'live-yr', z); f = await fits(p); ck(T + 'Year-Round: nothing cut or past the edge', !f.length, f);
+    await p.evaluate(() => finGo('overview', '')); await p.waitForSelector('#fpBody .fin-tiles'); await p.waitForTimeout(400); await shot(p, 'live-overview', z);
+    ck(T + 'Finance: "Overview - 2027", the fiscal year from 1 January', /^Overview - 2027/.test(await T0()) && await p.evaluate(() => FY_START === '01-01'), await T0());
+    f = await fits(p); ck(T + '…nothing cut or past the edge', !f.length, f); ck(T + 'no page errors', !p.errs.length, p.errs); await p.context().close(); }));
   await browser.close(); let bad = 0; t.forEach(([n, ok]) => { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + n); });
   console.log(bad ? bad + ' failed' : 'all ' + t.length + ' passed'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

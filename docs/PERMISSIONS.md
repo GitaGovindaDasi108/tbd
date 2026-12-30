@@ -288,3 +288,9 @@ Both halves use this one permission system. The inventory areas above
 either at Earthly HQ's warehouse or straight at a regional warehouse. New
 actions for that work should be added to section 4 with a row of their own,
 using the same nine roles.
+
+## Live since b725 (30 Dec 2026)
+- **Regional Leads** send books from their own places to any open region or season, seeing only the names there (b683). On their
+  region's page, "Due to Rasika" boxes stand in place of the money totals (b684).
+- **Deleting a sub-warehouse**: Season Leads (their own season) and Global Level roles only (b688).
+- **My cash** for whoever logged the sale; **Cash owed by others** for Regional and Season Leads (b686).

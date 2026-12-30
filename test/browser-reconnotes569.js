@@ -48,15 +48,17 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
     me = (await J(w, { action: 'me' })).result; await page.evaluate(m => { if (m) ME = m; }, me);
     await page.evaluate(() => { goTo('event', 'ev_r'); reconModal('ev_r'); document.querySelectorAll('#modal .rc-in').forEach(i => { i.value = i.dataset.exp; i.dispatchEvent(new Event('input', { bubbles: true })); }); });
     await page.waitForTimeout(150);
+    // b659, live since b724: the Notes box is at the foot of the Books and Money pages, the owner's only.
+    const nb = await page.evaluate(() => [...document.querySelectorAll('#modal textarea')].filter(e => e.offsetParent).map(e => e.value));
     for (let i = 0; i < 5 && await page.locator('#rcNext').isVisible(); i++) { await page.click('#rcNext'); await page.waitForTimeout(80); }
     const v = await page.evaluate(() => { const m = document.querySelector('#modal'), b = document.querySelector('#rcSave'), r = b.getBoundingClientRect(); return { owner: !!(ME && ME.owner), me: !!ME, box: !!m.querySelector('#rcNote'), val: (m.querySelector('#rcNote') || {}).value || '', step: [...m.querySelectorAll('.rc-dot')].pop().textContent, says: /Notes/.test(m.innerText),
       save: !!b.offsetParent && r.right <= innerWidth && r.bottom <= innerHeight, out: [...m.querySelectorAll('*')].filter(e => { const q = e.getBoundingClientRect(); return q.width && q.right > innerWidth + 1; }).length }; });
     const own = w === 'owner';
-    ck(n + (own ? 'Notes box with the words' : 'no Notes box') + ', Save shows, nothing overflows ' + JSON.stringify(v), v.me && v.owner === own && v.box === own && v.says === own && (own ? v.val === WORDS : /Finish$/.test(v.step)) && v.save && !v.out);
+    ck(n + (own ? 'Notes box with the words on Books' : 'no Notes box') + ', Save shows, nothing overflows ' + JSON.stringify([nb, v]), v.me && v.owner === own && (own ? nb.length === 1 && nb[0] === WORDS : !nb.length) && !v.box && !v.says && v.save && !v.out);
     if (SHOT) await page.screenshot({ path: `${SHOT}/notes-${w}-${z.w}.png` });
     await page.click('#rcSave'); await page.waitForTimeout(500);
     const now = row((await O({ action: 'getState', season: SA })).state);
-    ck(n + 'Save works, the notes and the flag stay', now.note === WORDS && now.answer === 'flagged' && !errors.length && !await page.evaluate(() => document.querySelector('#overlay').classList.contains('show'))); if (errors.length) console.log(errors);
+    ck(n + 'Save works, the notes and the flag stay', now.note === WORDS && now.answer === 'flagged' && !errors.length && await page.evaluate(() => !document.querySelector('#overlay').classList.contains('show') || /^Saved/.test(document.querySelector('#modal').innerText))); if (errors.length) console.log(errors);
     await page.close();
   }
   await browser.close(); t.forEach(([n, ok]) => console.log((ok ? 'PASS ' : 'FAIL ') + n));

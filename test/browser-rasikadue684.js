@@ -1,4 +1,4 @@
-/* Optional, needs Playwright + Chromium: node test/browser-rasikadue684.js   (SHOT=dir for pictures; LIVE=1: live is as it was)
+/* Optional, needs Playwright + Chromium: node test/browser-rasikadue684.js   (SHOT=dir for pictures; LIVE=1: the live app, the same since b724)
    b684: a Regional Lead's region page shows what is to go to Rasika in place of the money totals.
    b686: cash person by person: My cash (to Rasika) and Cash owed by others; a transfer of mine never touches another's. */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){ return require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'); } })();
@@ -44,7 +44,6 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
     await page.evaluate(() => goTo('region', 'rg_vr')); await page.waitForTimeout(700); const T = await top(); await shot('region');
     const panel = await page.evaluate(() => !!document.querySelector('#payPanelRegion').offsetParent);
     const rep = await page.evaluate(() => buildReport('', {}));
-    if (!PRACTICE) { ck(`${z.tag}: live as it was (${T})`, /Total Collections/i.test(T) && !/Rasika/.test(T) && panel); await ctx.close(); return; }
     ck(`${z.tag}: My cash is only my own 2,500; the rest is owed by others, by name; a box for each other type (${T})`, /MY CASH ₹2,500 due to Rasika Transfer/i.test(T) && /CASH OWED BY OTHERS ₹10,000\.50 /i.test(T) && /No one named yet ₹1,000/.test(T) && /₹9,000\.50/.test(T) && /KUBERA GPAY ₹900 due to Rasika Transfer/i.test(T) && /CARD ₹650 due to Rasika Transfer/i.test(T) && !/Main GPay|7,?777/i.test(T));
     ck(`${z.tag}: no money totals on the region's page or in its report`, !/Total Collections|Pending Payments|Expenses/i.test(T) && !panel && !/COLLECTIONS BY PAYMENT/i.test(rep) && !/7,?777/.test(rep));
     ck(`${z.tag}: books sold stay`, /6 ?sold/i.test(T));

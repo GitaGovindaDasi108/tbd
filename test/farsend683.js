@@ -28,14 +28,9 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
     const qty = l => (db.prepare("SELECT 1").all(), O({ action: 'getState', season: /in|ev_d/.test(l) && l !== 'wh_it' ? SB : SA }).then(r => (r.state.inventory.find(i => i.location === l && i.bookId === 'sr_en') || {}).qty || 0));
     const say = r => r.ok ? 'ok' : r.error;
     // b682 + b683: another region's Pre-Settings (names, phones) and sub-warehouse phones stay there.
-    if (practice) { for (const [s, id] of [[SA, 'fr'], [SB, 'in'], [SA, 'it']]) await O({ action: 'setTransferPre', season: s, regionId: 'rg_' + id, pre: { how: 'travel', mode: 'devotee', carrier: 'Carrier-' + id, phone: '+00-c-' + id, receiver: 'Receiver-' + id, receiverPhone: '+00-r-' + id } });
+    { for (const [s, id] of [[SA, 'fr'], [SB, 'in'], [SA, 'it']]) await O({ action: 'setTransferPre', season: s, regionId: 'rg_' + id, pre: { how: 'travel', mode: 'devotee', carrier: 'Carrier-' + id, phone: '+00-c-' + id, receiver: 'Receiver-' + id, receiverPhone: '+00-r-' + id } });
       for (const [s, id] of [[SA, 'fr'], [SB, 'in']]) await O({ action: 'saveHolder', season: s, newHolderId: 'hd_' + id + '0001', regionId: 'rg_' + id, name: 'Keeper ' + id, phone: '+00-k-' + id });
       for (const id of ['fr', 'it']) await O({ action: 'savePartner', newPartnerId: 'pt_' + id + '0001', regionId: 'rg_' + id, name: 'Group-' + id }); }
-    if (!practice) {
-      ck(P + ': still refused to another region', !(await mv('rl', 'wh_it', 'wh_fr')).ok);
-      ck(P + ': still refused in transit to another region', !(await ship('rl', 'rg_it', 'rg_fr', 'wh_fr')).ok);
-      continue;
-    }
     for (const [to, was] of [['wh_fr', 771], ['ev_p', 772], ['wh_in', 773], ['ev_d', 774]]) { const w0 = writes, r = await mv('rl', 'wh_it', to); ck(`moves at once to ${to} (${say(r)}, ${writes - w0} rows written)`, r.ok && await qty(to) === was + 1 && writes - w0 < 25);
       ck('the answer to that save holds none of its counts', !/[^0-9a-z]77[1-5][^0-9a-z]/i.test(JSON.stringify(r))); }
     const s1 = await ship('rl', 'rg_it', 'rg_in', 'ev_d'); ck('sends in transit to another season (' + say(s1) + ')', s1.ok);

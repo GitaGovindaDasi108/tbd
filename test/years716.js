@@ -1,6 +1,6 @@
 /* node test/years716.js
    b716 (Gita, 29 Dec 2026, 11:01 PM IST: "New Year - New Financial Year"): which year a season is in, worked out and never stored; the
-   Year-Round season loses its year once, undoably; the notices of what to evaluate for closing, for App Developers only; live unchanged. */
+   Year-Round season loses its year once, undoably; the notices of what to evaluate for closing, for App Developers only. Live since b724. */
 const path = require('path'), ROOT = path.join(__dirname, '..');
 require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server', 'build.cjs')], { stdio: 'ignore' });
 module.exports = async function mk(practice) {
@@ -64,9 +64,17 @@ if (require.main === module) (async () => {
   ck('an expense for June, entered today, carries its day', sc && sc.day === '2026-06-01', sc);
   const w0 = X.wrote(); await O({ action: 'getState' }); await O({ action: 'finData' }); await O({ action: 'notices' });
   ck('looking at the years writes no records', X.wrote() - w0 <= 7, X.wrote() - w0);   // sign-in housekeeping, the same as before b716
-  const LV = await module.exports(false), ls = (await LV.O({ action: 'getState' })).state;
-  ck('live: no years anywhere, no rename, no notices', ls.yearNow === undefined && ls.seasons.every(x => !('yr' in x)) && !JSON.stringify((await LV.O({ action: 'notices' })).result).includes('yearclose')
-    && !(await LV.O({ action: 'finData' })).result.seasons.some(x => 'yr' in x) && ls.seasons.some(x => x.name === 'Year-Round \'26'));
+  // b724: live too, from 30 December 2026; only practice is ahead of the day.
+  const LV = await module.exports(false), srvL = () => makeServer({ exec: LV.exec, timeZone: 'UTC', fetchImpl: async () => { throw new Error('offline'); }, googleClientId: 'c', adminEmails: 'owner@example.com', practice: false });
+  const ask = async (sv, p) => JSON.parse(await sv.request({ postData: { contents: JSON.stringify(Object.assign({ s: 'T-owner' }, p)) } }));
+  const RD = Date, at = iso => { const off = iso ? RD.parse(iso) - RD.now() : 0; global.Date = !iso ? RD : class extends RD { constructor(...a) { if (a.length) super(...a); else super(RD.now() + off); } static now() { return RD.now() + off; } }; };
+  const yc = r => ((r.result.items || r.result) || []).filter(x => x.kind === 'yearclose');
+  at('2026-12-31T18:00:00Z'); let L1 = srvL(), ls = (await ask(L1, { action: 'getState' })).state;   // 11:30 PM IST on 31 December
+  ck('live: seasons carry their year, "Year-Round \'26" is "Year-Round"', ls.yearNow === 2026 && ls.seasons.find(x => x.seasonId === LV.S.K).yr === 2026 && ls.seasons.find(x => x.seasonId === LV.S.Y).name === 'Year-Round', ls.seasons.map(x => [x.name, x.yr]));
+  ck('live: on 31 December no 2026 season is up for closing yet', yc(await ask(L1, { action: 'notices' })).length === 0);
+  at('2026-12-31T19:30:00Z'); L1 = srvL(); const y1 = yc(await ask(L1, { action: 'notices' }));   // 1 AM IST on 1 January (the bell keeps its answer up to an hour)
+  ck('live: from 1 January, in India, Kartika is', y1.length === 1 && y1[0].season === LV.S.K && (await ask(L1, { action: 'getState' })).state.yearNow === 2027, y1); at('');
+  ck('live: the rename is one Activity Log line, undoable', (await ask(L1, { action: 'undoActivity', id: 'Ayearround716' })).ok && (await ask(L1, { action: 'getState' })).state.seasons.some(x => x.name === 'Year-Round \'26'));
   console.log = quiet; let bad = 0; t.forEach(([n, ok]) => { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + n); });
   console.log(bad ? bad + ' failed' : 'all ' + t.length + ' passed'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

@@ -86,14 +86,14 @@ const SITA = 'Sita Vrindavaneshvari Devi Dasi', TUL = 'Tulasi Manjari Devi Dasi'
     // Live (b583): the same, set on the live page itself, each person signed in as themselves.
     const LV = LS[zi]; p = await open(LV, z, 'owner', ''); ck(N('live: the page is not a practice one'), !(await p.evaluate(() => PRACTICE))); await p.close();
     const lv = async (who, k, i) => { const q = await open(LV, z, who, ''); await go(q, k, i); const w = await tile(q), o = await bar(q); ck(N(`live: ${who}: the totals bar is clean, no errors`), !o.length && !q.errs.length, JSON.stringify(o) + q.errs.join('|')); await shot(q, 'live-' + who, z, '#totals'); await q.close(); return w; };
-    ck(N('live, nothing set: a Seller as before'), /12,500,000/.test(await lv('sita', 'event', 'ev_y'))); ck(N('live, nothing set: an Event Lead as before'), !(await lv('gita', 'event', 'ev_y')));
+    ck(N('live, nothing set: a Seller as before'), /12,500,000/.test(await lv('sita', 'event', 'ev_y'))); { const g0 = await lv('gita', 'event', 'ev_y'); ck(N('live, nothing set: an Event Lead who sold has their own cash, due to Rasika (b686, live since b724)'), /^my cash 33,250,000 VND due to Rasika/i.test(g0), g0); }
     p = await open(LV, z, 'owner', ''); await p.evaluate(() => permissionsModal()); await p.waitForSelector('[data-pmtab="person"]'); await p.click('[data-pmtab="person"]'); await p.waitForTimeout(300);
     const pick = async (box, text) => { const i = box.locator('.pp-in'); await i.scrollIntoViewIfNeeded(); await i.click(); await i.fill(text); await p.waitForTimeout(250); await p.locator('.pp-row:visible', { hasText: text }).first().click(); await p.waitForTimeout(350); };
-    await pick(p.locator('.ss-box').first(), 'Gita Event Lead'); { const x = p.locator('.pm-pv[data-cap="my_cash_window"]'); await x.scrollIntoViewIfNeeded(); await x.click(); }   // b585: ticks in live too
+    await pick(p.locator('#modal .ss-box').first(), 'Gita Event Lead'); { const x = p.locator('.pm-pv[data-cap="my_cash_window"]'); await x.scrollIntoViewIfNeeded(); await x.click(); }   // b585: ticks in live too
      await shot(p, 'live-perm', z);
     await p.click('#pmSave'); await p.waitForTimeout(700); ck(N('live: set to Can for the Event Lead on the page, and saved'), !(await p.locator('#pmSave').isVisible()) && !p.errs.length, p.errs.join('|')); await p.close();
     const lw = await lv('gita', 'event', 'ev_y'); ck(N('live: now they have it, their own cash only'), /33,250,000/.test(lw) && !/Hand your/.test(lw), lw);
-    ck(N('live: …and the Regional Lead does not'), !(await lv('rita', 'region', 'rg_v')));
+    { const r0 = await lv('rita', 'region', 'rg_v'); ck(N('live: …and the Regional Lead who sold, theirs only (b686)'), /^my cash 3,500,000 VND due to Rasika/i.test(r0), r0); }
   }));
   const P = PS[2];
   await P.O({ action: 'cashMove', cashId: 'cm1', fromAcct: 'ev_z', toAcct: 'BANK', cur: 'VND', amt: 7700000, season: P.SA });

@@ -1,6 +1,6 @@
 /* node test/rasikanow684.js   (real server code)
    b684 (Gita, 29 Dec 2026: "if rasika siromani is ever chosen a sthe person who recieves the cash, then everything in the cash
-   tracker, etc, immediately updates."). Practice; live as before. */
+   tracker, etc, immediately updates."). Live since b724, so both are checked. */
 const path = require('path'), ROOT = path.join(__dirname, '..');
 require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server', 'build.cjs')], { stdio: 'ignore' });
 (async () => {
@@ -23,7 +23,6 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
     const hand = async id => (await O({ action: 'getState' })).state.handovers.find(h => h.id === id) || {};
     const give = (id, to, name, amt) => J('sel', { action: 'handoverCash', season: SA, id, location: 'ev_n', toId: to + '@example.com', toName: name, amounts: { INR: amt }, expected: { INR: amt } });
     await give('H1', 'ras', 'Rasika Siromani', 400);
-    if (!practice) { ck(P + ': still waits to be confirmed', (await hand('H1')).status === 'waiting' && await bank() === 0); continue; }
     ck('given to Rasika: received at once, and 400 is with her', (await hand('H1')).status === 'received' && await bank() === 400);
     await give('H1', 'ras', 'Rasika Siromani', 400); ck('the same request sent twice counts once', await bank() === 400);
     const u = await J('sel', { action: 'undoLast', season: SA }); ck('one Undo takes both back (' + (u.error || 'ok') + ')', u.ok && await bank() === 0 && !(await hand('H1')).id);

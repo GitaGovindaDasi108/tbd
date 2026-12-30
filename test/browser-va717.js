@@ -40,17 +40,17 @@ const SIZES = [{ tag: 'iPhone', w: 390, h: 844, touch: 1, ua: 'Mozilla/5.0 (iPho
       return ctx; };
     const settle = async p => { await p.waitForFunction(() => typeof ME !== 'undefined' && ME && STATE && STATE.events && !STATE.loading, null, { timeout: 20000 }); await p.waitForTimeout(2500);
       await p.waitForFunction(() => typeof ME !== 'undefined' && ME && STATE && !STATE.loading, null, { timeout: 20000 }); await p.waitForTimeout(500); };
-    const look = p => p.evaluate(() => ({ newOn: PRACTICE_NEW, trainee: TRAINEE, show: !!document.querySelector('#yrBar:not([hidden]) #yrShow'), space: spaceName(),
+    const look = p => p.evaluate(() => ({ newOn: PRACTICE_NEW, trainee: TRAINEE, show: OWN_FIRST_ON || yrCanPrev() || !!document.querySelector('#yrPrevBox'), space: spaceName(),
       vaBar: !!document.querySelector('#viewAsBar'), ovrBtn: !!document.querySelector('#viewAsBar [data-act="vaovr"], #viewAsBar [data-act="vaovron"], #viewAsBar button[data-act^="vaovr"]'), solo: SOLO_ON }));
     const shot = async (p, n) => { if (SHOT) await p.screenshot({ path: `${SHOT}/${n}-${z.w}.png` }); };
 
     // Gita, an App Developer, in the practice space: what is still in practice shows.
     const gc = await ctxFor('owner'), g = await gc.newPage(); g.errs = []; g.on('pageerror', e => g.errs.push(e.message));
     await g.goto('http://app.test/index.html?practice'); await settle(g); let v = await look(g);
-    ck(T + 'App Developer: the practice space has what is still in practice (2027 Show list)', v.newOn && v.show && v.space === 'Practice', v);
+    ck(T + 'App Developer: the practice space has what is still in practice (b724: "See it as 1 January 2027")', v.newOn && v.show && v.space === 'Practice', v);
     // Viewing as the Regional Lead.
     await g.evaluate(() => viewAsStart({ email: 'lead@example.com', label: 'Lalita Lead' })); await g.waitForTimeout(500); await settle(g); v = await look(g); await shot(g, 'viewas');
-    ck(T + 'View as: their Training space, nothing still in practice (no Show list)', !v.newOn && v.trainee && !v.show && v.space === 'Training', v);
+    ck(T + 'View as: their Training space, nothing still in practice (b724: no "See it as 1 January 2027")', !v.newOn && v.trainee && !v.show && v.space === 'Training', v);
     ck(T + 'View as: the View as bar and its own tools stay', v.vaBar && await g.evaluate(() => VA5_ON && VA_PPL_ON && VA_ARRANGE_ON), v);
     ck(T + 'View as: no Solo copy', !v.solo, v);
     // b721 (Gita, 30 Dec 12:22 PM IST: "waht happened to group versus solo training?"): their Group | Solo switch shows; Solo only says what it is.
@@ -59,8 +59,8 @@ const SIZES = [{ tag: 'iPhone', w: 390, h: 844, touch: 1, ua: 'Mozilla/5.0 (iPho
     ck(T + 'View as: their Group | Solo switch shows, Group on; Solo says it is their own copy and makes nothing ' + JSON.stringify(sg), sg.has && sg.groupOn && /their own copy/.test(sg.toast) && sg.solo !== '1');
     // b718 (live note #40): recording a training video while viewing as someone (its own window keeps this tab's View as).
     await g.evaluate(() => { sessionStorage.setItem('practice:tbs_recording', '1'); }); await g.reload(); await settle(g); v = await look(g);
-    ck(T + 'View as, recording a video: still nothing from practice (no Show list)', !v.newOn && !v.show, v);
-    ck(T + 'View as: none of the practice-first switches are on', await g.evaluate(() => [RL_DUE_ON, OWED_ON, RAS_NOW_ON, OWN_FIRST_ON, FAR_SEND_ON, SW_DROP_TOP_ON, YEARS_ON].every(x => !x)));
+    ck(T + 'View as, recording a video: still nothing from practice (b724: no "See it as 1 January 2027")', !v.newOn && !v.show, v);
+    ck(T + 'View as: none of the practice-first switches are on', await g.evaluate(() => [OWN_FIRST_ON, EXHIBIT_ON, LYGROSS_ON, yrCanPrev()].every(x => !x)));
     await g.evaluate(() => { sessionStorage.removeItem('practice:tbs_recording'); }); await g.reload(); await settle(g);
     
     await g.evaluate(() => viewAsStart(null)); await g.waitForTimeout(500); await settle(g); v = await look(g);
@@ -71,9 +71,9 @@ const SIZES = [{ tag: 'iPhone', w: 390, h: 844, touch: 1, ua: 'Mozilla/5.0 (iPho
     // A Regional Lead (not an App Developer) opening the practice link for the first time, then again.
     const lc = await ctxFor('lead'), l = await lc.newPage(); l.errs = []; l.on('pageerror', e => l.errs.push(e.message));
     await l.goto('http://app.test/index.html?practice'); await settle(l); v = await look(l); await shot(l, 'lead');
-    ck(T + 'not an App Developer, first opening: only what is live (no Show list)', !v.newOn && v.trainee && !v.show && v.space === 'Training', v);
+    ck(T + 'not an App Developer, first opening: only what is live (b724: no "See it as 1 January 2027")', !v.newOn && v.trainee && !v.show && v.space === 'Training', v);
     await l.reload(); await settle(l); v = await look(l);
-    ck(T + 'not an App Developer: none of the practice-first switches are on', await l.evaluate(() => [RL_DUE_ON, OWED_ON, RAS_NOW_ON, OWN_FIRST_ON, FAR_SEND_ON, SW_DROP_TOP_ON, YEARS_ON].every(x => !x)));
+    ck(T + 'not an App Developer: none of the practice-first switches are on', await l.evaluate(() => [OWN_FIRST_ON, EXHIBIT_ON, LYGROSS_ON, yrCanPrev()].every(x => !x)));
     ck(T + 'not an App Developer, next opening: the same, at once', !v.newOn && v.trainee && !v.show, v);
     ck(T + 'no page errors (Regional Lead)', !l.errs.length, l.errs);
     await lc.close();
