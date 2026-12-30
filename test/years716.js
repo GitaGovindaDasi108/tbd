@@ -37,6 +37,10 @@ if (require.main === module) (async () => {
   const X = await module.exports(true), { O, S } = X;
   const st = (await O({ action: 'getState' })).state, by = id => st.seasons.find(x => x.seasonId === id) || {};
   ck('Kartika is 2026 and Book Tour 2027, by the season\'s last day', by(S.K).yr === 2026 && by(S.B).yr === 2027, st.seasons);
+  // b726 (Gita): a season over two years counts in the one with most of its days.
+  const yrOf = async (from, to) => { await O({ action: 'placeMetaSet', kind: 'seasons', id: S.B, from, to }); return (await O({ action: 'getState' })).state.seasons.find(x => x.seasonId === S.B).yr; };
+  const got = [await yrOf('2026-12-25', '2027-01-31'), await yrOf('2026-11-20', '2027-01-05'), await yrOf('2026-12-30', '2027-01-02'), await yrOf('', '2026-12-31'), await yrOf('2026-12-01', '2028-01-20'), await yrOf('', ''), await yrOf('2026-12-25', '2027-01-31')];
+  ck('a season over two years: most of its days; a tie: the later; only a last day: its year; no dates: its name', JSON.stringify(got) === '[2027,2026,2027,2026,2027,2027,2027]', got);
   ck('Year-Round has no year of its own', by(S.Y).yr === 0, by(S.Y));
   // The rename runs on the first request after a deploy, so a second server over the same records does it.
   const { makeServer } = await import(path.join(ROOT, 'server', 'src', 'core.js'));

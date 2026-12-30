@@ -122,6 +122,11 @@ const SIZES = [{ tag: 'iPhone SE', w: 320, h: 568, touch: 1 }, { tag: 'Android',
     await go(p, X2.S.Y, 'region', 'rg_d'); await shot(p, 'live-yr', z); f = await fits(p); ck(T + 'Year-Round: nothing cut or past the edge', !f.length, f);
     await p.evaluate(() => finGo('overview', '')); await p.waitForSelector('#fpBody .fin-tiles'); await p.waitForTimeout(400); await shot(p, 'live-overview', z);
     ck(T + 'Finance: "Overview - 2027", the fiscal year from 1 January', /^Overview - 2027/.test(await T0()) && await p.evaluate(() => FY_START === '01-01'), await T0());
+    // b726 (Gita: "Book tour's 2026 sales will count in 2027 fiscal year, yes?"): Finance's years, and the report builder's (off the page since b259).
+    const fy = await p.evaluate(() => { const d = qbDefault(), sum = r => r.sales.reduce((n, x) => n + ((x.cur || {}).INR || 0), 0), of = (during, cmp) => { const st = Object.assign({}, d, { at: [], during, split: '', only: '', cmp: cmp || '' }), r = qbRows(st), o = cmp && qbOther(st, r); return [sum(r)].concat(o ? [sum(o.rows)] : []); };
+      const g = qbGroups(Object.assign({}, d, { at: [], during: '', split: 'year', only: '', cmp: '' }), qbRows(Object.assign({}, d, { at: [], during: '', only: '' }))).map(x => [x.label, sum(x)]);
+      return { over: finOverviewRows().total.cur.coll.INR, now: of('thisYear'), last: of('lastYear'), prev: of('thisYear', 'prev'), ly: of('thisYear', 'lastyear'), g }; });
+    ck(T + 'Book Tour \'27\'s December 2026 sale is in fiscal 2027, in Overview and in a report', JSON.stringify(fy) === JSON.stringify({ over: 500, now: [500], last: [1370], prev: [500, 1370], ly: [500, 1370], g: [['Fiscal year 2026', 1370], ['Fiscal year 2027', 500]] }), fy);
     f = await fits(p); ck(T + '…nothing cut or past the edge', !f.length, f); ck(T + 'no page errors', !p.errs.length, p.errs); await p.context().close(); }));
   await browser.close(); let bad = 0; t.forEach(([n, ok]) => { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + n); });
   console.log(bad ? bad + ' failed' : 'all ' + t.length + ' passed'); process.exit(bad ? 1 : 0);

@@ -3973,7 +3973,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b725</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b726</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -23612,13 +23612,16 @@ function finYrKey(){
 }
 const finDayPlus = x => { if(!x.i) return x.d; const t = new Date(x.d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + 1); return t.toISOString().slice(0, 10); };
 const yrDayStr = ms => new Date(ms + YR_IST).toISOString().slice(0, 10);
+/* The year each row of Finance counts in: its season's own, else its day's in India; null with no day. */
+function finYearOf(){
+  const yr = {}, next = yrDayStr(yrStart(YR_FROM)); FIN.D.seasons.forEach(x=>{ yr[x.id] = x.yr || 0; });
+  return x => { if(yr[x.s]) return yr[x.s]; const d = finDayPlus(x), y = Number(String(d||'').slice(0, 4)); return !y ? null : d >= next ? Math.max(YR_FROM, y) : y; };
+}
 function finYrPred(){
   if(!finYrOn() || finYrDates()) return null;
   const key = finYrKey(); if(key==='all') return null;
   if(key==='cur'){ const c = finYrCur(); return {f:x=>x.s===c.id, e:()=>false}; }
-  const yr = {}; FIN.D.seasons.forEach(x=>{ yr[x.id] = x.yr || 0; });
-  if(key[0]==='y'){ const n = Number(key.slice(2)), next = yrDayStr(yrStart(YR_FROM));
-    const of = x => { if(yr[x.s]) return yr[x.s]; const d = finDayPlus(x), y = Number(d.slice(0, 4)); return !y ? null : d >= next ? Math.max(YR_FROM, y) : y; };
+  if(key[0]==='y'){ const n = Number(key.slice(2)), of = finYearOf();
     return {f:x=>{ const y = of(x); return y===null || y===n; }, e:x=>{ const y = of(x); return y!==null && y < n; }}; }
   const from = yrDayStr(yrBack(YR_MONTHS.find(m=>m[0]===key)[2]));
   return {f:x=>finDayPlus(x) >= from, e:x=>finDayPlus(x) < from};
@@ -24053,6 +24056,10 @@ const qbIn = (pl, y) => !pl.length || pl.some(p=>p.t==='s' ? y.s===p.x.id : p.t=
    may move to 1 October, which is this one line). "2026–27" runs from
    8 Oct 2026 to 7 Oct 2027. */
 const FY_START = YEARS_ON ? '01-01' : '10-08';   // b716 (Gita: "New Year - New Financial Year"): the calendar year, practice first
+/* b726 (Gita, 30 Dec 2026, 10:44 PM IST: "Book tour's 2026 sales will count in 2027 fiscal year, yes?"): a report's years are the
+   same as everywhere else (finYearOf), so Book Tour '27 counts whole in 2027. range.y: a whole year, not its first and last day. */
+const qbYear = y => YEARS_ON ? Object.assign(fyRange(y), {y}) : fyRange(y);
+const qbNowYear = () => YEARS_ON ? yrNow() : fyOf(qbDay(new Date()));
 const fyOf = d => { const y = Number(String(d).slice(0,4)); return String(d).slice(5,10) >= FY_START ? y : y - 1; };
 const fyRange = y => ({from:y + '-' + FY_START, to:qbShift((y+1) + '-' + FY_START, 0, -1)});
 const fyLabel = y => YEARS_ON ? String(y) : y + '–' + String(y+1).slice(2);
@@ -24061,9 +24068,9 @@ function qbRange(st){
   const ym = (yy, mm) => new Date(Date.UTC(yy, mm, 1));
   const end = (yy, mm) => new Date(Date.UTC(yy, mm + 1, 0));
   switch(st.during){
-    case 'thisYear': return fyRange(fyOf(qbDay(now)));
-    case 'lastYear': return fyRange(fyOf(qbDay(now)) - 1);
-    case 'twoYears': return fyRange(fyOf(qbDay(now)) - 2);
+    case 'thisYear': return qbYear(qbNowYear());
+    case 'lastYear': return qbYear(qbNowYear() - 1);
+    case 'twoYears': return qbYear(qbNowYear() - 2);
     case 'thisMonth': return {from:qbDay(ym(y,m)), to:qbDay(end(y,m))};
     case 'lastMonth': return {from:qbDay(ym(y,m-1)), to:qbDay(end(y,m-1))};
     case 'twoMonths': return {from:qbDay(ym(y,m-2)), to:qbDay(end(y,m-2))};
@@ -24091,7 +24098,7 @@ const qbOnlyLabel = v => (qbOnlyItems().find(x=>x.v===v) || {l: v ? v.split(':')
 /* The rows a set of choices covers. */
 function qbRows(st, over){
   const D = FIN.D, pl = (over && over.places) || qbAtPlaces(st.at), R = (over && over.range) || qbRange(st);
-  const inT = y => (!R.from || y.d >= R.from) && (!R.to || y.d <= R.to);
+  const of = R.y ? finYearOf() : null, inT = y => of ? of(y)===R.y : (!R.from || y.d >= R.from) && (!R.to || y.d <= R.to);
   let sales = D.sales.filter(y=>qbIn(pl, y) && inT(y)), exps = D.expenses.filter(y=>qbIn(pl, y) && inT(y));
   const [ok, val] = [String(st.only||'').split(':')[0], String(st.only||'').split(':').slice(1).join(':')];
   if(ok==='pay'){ sales = sales.filter(y=>y.pay.includes(val)); exps = []; }
@@ -24163,12 +24170,12 @@ const qbShowLabel = k => (QB_SHOW.find(m=>m.k===k)||{}).l || k;
 
 /* ---- Split into groups ---- */
 function qbGroups(st, rows){
-  const D = FIN.D, I = finIdx(); FIN.I = I;
+  const D = FIN.D, I = finIdx(), of = YEARS_ON ? finYearOf() : null; FIN.I = I;
   if(!st.split) return [{label:'All', sales:rows.sales, exps:rows.exps, places:rows.places}];
   const groups = new Map();
   const key = (x, isExp) => {
     switch(st.split){
-      case 'year': return x.d ? 'Fiscal year ' + fyLabel(fyOf(x.d)) : '(no date)';
+      case 'year': { const y = of ? of(x) : x.d ? fyOf(x.d) : null; return y===null ? '(no date)' : 'Fiscal year ' + fyLabel(y); }
       case 'upi': return isExp ? null : x.pay.includes('UPI') ? 'UPI code not recorded yet' : null;
     }
     return finDimVal(st.split, x, isExp);
@@ -24216,12 +24223,12 @@ function qbOther(st, rows){
   const R = rows.range;
   if(c==='lastyear'){
     if(!R.from || !R.to) return null;
-    return {name:'Same time last year', rows:qbRows(st, {places:rows.places, range:{from:qbShift(R.from, -1), to:qbShift(R.to, -1)}})};
+    return {name:'Same time last year', rows:qbRows(st, {places:rows.places, range:R.y ? qbYear(R.y - 1) : {from:qbShift(R.from, -1), to:qbShift(R.to, -1)}})};
   }
   if(c==='prev'){
     if(!R.from || !R.to) return null;
     const n = qbDays(R.from, R.to) + 1;
-    return {name:'The period before', rows:qbRows(st, {places:rows.places, range:{from:qbShift(R.from, 0, -n), to:qbShift(R.from, 0, -1)}})};
+    return {name:'The period before', rows:qbRows(st, {places:rows.places, range:R.y ? qbYear(R.y - 1) : {from:qbShift(R.from, 0, -n), to:qbShift(R.from, 0, -1)}})};
   }
   if(c==='series'){
     if(rows.places.length!==1) return {name:'The previous one in its series', none:'Choose one season, region or event under At (or above) to compare it with the time before.'};
@@ -24257,7 +24264,7 @@ function qbAnswer(){
 function qbSentence(st){
   st = st || qbState();
   const R = qbRange(st), during = st.during==='custom' ? (R.from || '…') + ' to ' + (R.to || '…')
-    : ((QB_DURING.find(x=>x.v===st.during)||{}).l || 'Ever') + (/Year/.test(st.during) ? ' (' + R.from + ' to ' + R.to + ')' : '');
+    : ((QB_DURING.find(x=>x.v===st.during)||{}).l || 'Ever') + (/Year/.test(st.during) ? ' (' + (R.y || R.from + ' to ' + R.to) + ')' : '');
   const at = st.at.length ? st.at.map(qbAtLabel).join(' + ') : (finScopeName() || 'Everywhere');
   return 'Show ' + st.show.map(qbShowLabel).join(', ') + ' · At ' + at + ' · During ' + during.toLowerCase().replace(/^ever$/, 'all time')
     + (st.split ? ' · Split by ' + ((QB_SPLIT.find(x=>x.v===st.split)||{}).l||'').toLowerCase() : '')
