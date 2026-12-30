@@ -35,7 +35,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
     await ship('rl', 'rg_it', 'rg_it', 'ev_r', { items: [{ bookId: 'sr_en', qty: 1, fromLoc: 'wh_fr' }] }); ck(P + ': another region’s shelf named in a line is never touched', await qty('wh_fr') === f0);
     ck(P + ': an Inventory role as before', !(await ship('in', 'rg_it', 'rg_it', 'ev_r')).ok);
     ck(P + ': an Event Lead as before', !(await ship('el', 'rg_it', 'rg_it', 'wh_it', { fromLoc: 'ev_r' })).ok);
-    if (!practice) ck('live: still not to another region', !(await ship('rl', 'rg_it', 'rg_fr', 'wh_fr')).ok);
+    ck(P + ': to another region too (b683, live since b724)', (await ship('rl', 'rg_it', 'rg_fr', 'wh_fr')).ok);
   }
   let bad = 0; t.forEach(([n, ok]) => { console.log((ok ? 'PASS ' : 'FAIL ') + n); if (!ok) bad++; });
   console.log(bad ? bad + ' FAILED' : 'inregion687: all ' + t.length + ' passed'); process.exit(bad ? 1 : 0);

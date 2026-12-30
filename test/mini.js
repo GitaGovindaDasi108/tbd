@@ -183,6 +183,11 @@ function call(params){
   if(__mem && __mem.forget && process.env.TBS_SQL_COLD) __mem.forget();
   const e = { postData:{ contents: JSON.stringify(params) } };
   // b539: the Cloudflare server names who is asking for ↶ ↷; here, the name sent stands in.
+  // b724: the rules the Cloudflare server (core.js) has on in live, so both sides answer alike.
+  if(typeof setYears_ === 'function') setYears_(true);
+  if(typeof setFarSend_ === 'function') setFarSend_(true);
+  if(typeof setRasNow_ === 'function') setRasNow_(true);
+  if(typeof setSwDropTop_ === 'function') setSwDropTop_(true);
   if(typeof setUndoKey_ === 'function') setUndoKey_('e:' + String((params && params.by) || 'main app').toLowerCase());
   const out = handle(e);
   try { return JSON.parse(out.getContent()); }

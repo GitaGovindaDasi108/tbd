@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b721';
+var SERVER_BUILD = 'b724';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -9046,7 +9046,7 @@ function purgeRegions_(regionIds) {
 /* b642 (Gita's practice note, 27 Dec 3:53 PM IST: "Keep the reconcilation gpay screenshots until 2 months after the season is
    closed."): once a season has been closed for 60 days, its Reconcile money screenshots come off the counts (only the rows
    that hold one change) and their ids go back, for the files themselves to be deleted. A season re-opened is a season open:
-   nothing goes. Run from the hourly housekeeping, at most once a day; practice only until Gita says (RCSHOT_SWEEP_ON in core.js). */
+   nothing goes. Run from the hourly housekeeping, at most once a day; live since b724 (Gita, 30 Dec 2026). */
 var RCSHOT_KEEP_DAYS = 60;
 function reconShotsExpired_(now) {
   if (!dbHas_('_recon')) return [];
@@ -16844,8 +16844,10 @@ function lowStockAt_(review, critical, skip) {
    - Year-Round (and Global Level, and a season with no dates and no year in its name) has no year of its own (0):
      each sale and expense counts by its own day, in India. */
 var YEARS_ON_ = false;
-function setYears_(v) { YEARS_ON_ = !!v; }
-var YEARS_FROM_ = 2027;   // until 1 January 2027 the practice app already works in 2027 ("I need to be able to see it before the new year turns")
+/* ahead: until 1 January 2027 the practice app already works in 2027 ("I need to be able to see it before the new year turns");
+   the live app, live since b724, turns on the day itself, in India. */
+function setYears_(v, ahead) { YEARS_ON_ = !!v; YEARS_FROM_ = ahead ? 2027 : 0; }
+var YEARS_FROM_ = 0;
 function istDay_(v) { var d = v instanceof Date ? v : new Date(v); return isNaN(d.getTime()) ? '' : new Date(d.getTime() + 19800000).toISOString().slice(0, 10); }
 function yearNow_() { return Math.max(YEARS_FROM_, Number(istDay_(new Date()).slice(0, 4))); }
 function seasonYear_(name, to) {

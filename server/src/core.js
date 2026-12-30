@@ -43,17 +43,18 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   /* b718 (Gita, live Build Note #40, 30 Dec 2026: "Nothing from practice should show up in 'view as' 'training' for anyone except
      app developer. Go through every line of code and make sure this is true."): the server's practice-first rules are set again
      on every request, off for a trainee (Training, View as, everyone but App Developers), so they get the live app's rules. */
-  const practiceRules = on => { on = !!practice && on; app.setSwDropTop_(on); app.setFarSend_(on); app.setRasNow_(on); app.setLyGrossOn_(on); app.setYears_(on); };
+  const practiceRules = on => { on = !!practice && on; app.setLyGrossOn_(on); app.setYears_(true, on); };
   /* b720: not setSellerOwnOn_ here: that rule (a seller changes only their own sales) is live since b454, and b718 had switched
      it off for the live app and for trainees. */
   practiceRules(true);
-  // app.setSwDropTop_ (b688): only Global Level roles and Season Leads delete a sub-warehouse, practice first
-  // (in practiceRules) app.setFarSend_(!!practice);   // b683: a Regional Lead sends books to any region or season, practice first
-  // (in practiceRules) app.setRasNow_(!!practice);   // b684: cash given to Rasika by name is with her at once
+  /* b724 (Gita, 30 Dec 2026, 10:01 PM IST: "Make 1, 2-4, 7, 8, 9, 10, 11, 12, 13, 16, 18, 19, 20 live"; 5 and 6 on a card, 10:03 PM) */
+  app.setSwDropTop_(true);   // b688: only Global Level roles and Season Leads delete a sub-warehouse; live since b724
+  app.setFarSend_(true);   // b683: a Regional Lead sends books to any region or season; live since b724
+  app.setRasNow_(true);   // b684: cash given to Rasika by name is with her at once; live since b724
   app.setGpayClose_(true);   // b623: an event closes only once its out-of-house GPays are transferred; live since b626 (Gita, 27 Dec)
   app.setXferPre_(true);   // b682: a region's Pre-Settings; live since b691 (Gita, 29 Dec 2026)
   // (in practiceRules) if (practice) app.setLyGrossOn_(true);   // b674: last year's gross sales, for the WhatsApp report; practice first
-  // (in practiceRules) app.setYears_(!!practice);   // b716: data years (2027 fresh, 2026 kept), practice first
+  // (in practiceRules) app.setYears_: b716, data years (2027 fresh, 2026 kept); live since b724, only practice is ahead of 1 January
   if (practice) app.setCascadeOn_(true);   // b429: undoing a transfer takes back what followed it
 
   /* ---- Undo / redo for people, roles and each person's own settings (b361) ----
@@ -499,7 +500,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
      19:36 IST: "push this role live"). Turning this to !!practice takes it back to practice only. */
   const REGSELL_ON = true;
   /* b492 (Gita, 20 Dec): Build Notes, the App Developers' own list of what to build next. Practice first. */
-  const RCSHOT_SWEEP_ON = !!practice;   // b642: Reconcile screenshots deleted two months after their season closed (practice first)
+  const RCSHOT_SWEEP_ON = true;   // b642: Reconcile screenshots deleted 60 days after their season closed; live since b724
   const BNOTE_ON = true;   // b559 (Gita, 23 Dec: "I would like to have build notes in live and in practice"): live too, App Developers only
   /* b533: Global Level's To Do sees every region (practice first). */
   const GLOBAL_EYE_ON = true;   // b626: live (Gita, 27 Dec)
@@ -616,12 +617,12 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     app.cacheClear_();
   }
   /* b716: the Year-Round season is one season for every year, so "Year-Round '26" becomes "Year-Round", once
-     (practice first; after a start-over the copy from live has its old name, so it is done again). One row and
+     (live too since b724; a practice start-over does it again if live's copy still has the old name). One row and
      one Activity Log line, which ↶ takes back. */
   const YR_KEY = 'yearRound716';
   let YR_DONE = false;
   function yearRoundName() {
-    if (!practice || YR_DONE) return;
+    if (YR_DONE) return;
     YR_DONE = true;
     if (kv.getProp(YR_KEY) || !app.dbHas_('_seasons')) return;
     const x = app.yearRoundOld_();
@@ -2162,7 +2163,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     });
     kv.setProp('bnFilesGone', [...gone].join(','));
   }
-  /* b642: Reconcile's money screenshots are kept until a season has been closed two months, then deleted (practice first).
+  /* b642: Reconcile's money screenshots are kept until a season has been closed two months, then deleted.
      Once a day: the counts are read once, and only the screenshots that go are written. */
   function rcShotsSweep() {
     if (!RCSHOT_SWEEP_ON) return;

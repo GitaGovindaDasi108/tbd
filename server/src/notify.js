@@ -82,7 +82,7 @@ export function makeNotify({ app, auth, people, places, expenses, kv, practice, 
     /* b716 (Gita, 29 Dec: "For this round, just have the app developer get notifications as to which events/regions/
        seasons need to be evaluated for closure so as to not overwhelm everyone else"). */
     try {
-      if (practice && auth.isDev(email)) {
+      if (auth.isDev(email)) {   // live since b724
         const pl = (n, w) => n + ' open ' + w + (n === 1 ? '' : 's');
         app.sheetMemoClear_(); app.setSeasonContext_('');
         take(app.yearCloseFind_().map(x => ({ key: 'yrc:' + x.season, group: 'todo', kind: 'yearclose', loc: '', place: x.name, season: x.season, region: '', event: '', at: 0,
