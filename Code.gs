@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b717';
+var SERVER_BUILD = 'b718';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -14814,36 +14814,78 @@ function jrnLogLine_(e, pre) {
 function doUndoLast(p, who) {
   if (!dbHas_('_activity')) return { text: '' };
   dbAddCols_('_activity', ACTIVITY_HEADERS);
-  var me = String(_cashBy || ''), best = null;
+  var me = String(_cashBy || ''), list = [];
   objectsOf_('_activity').forEach(function (r) {
     if (!r || !r.id || r.undoneAt || !String(r.jrn || '') || !undoMine_(r)) return;
-    if ((!best || jrnTs_(r.ts) >= jrnTs_(best.ts)) && !backAlready_(r)) best = r;
+    if (!backAlready_(r)) list.push(r);
   });
+  if (!SKIP_STUCK_ON_) list = list.length ? [list.reduce(function (b, r) { return jrnTs_(r.ts) >= jrnTs_(b.ts) ? r : b; })] : [];
+  list.forEach(function (r, i) { r._at = i; });   // the same millisecond: the one written later is the newer, as before
+  list.sort(function (a, b) { return (jrnTs_(b.ts) - jrnTs_(a.ts)) || (b._at - a._at); });   // newest first
+  list.forEach(function (r) { delete r._at; });
+  var best = jrnFirstThat_(list, function (r) { farQuiet_(who, function () { jrnApply_(jrnOf_(r), 'undo'); }); });
   if (!best) return { text: '' };
-  farQuiet_(who, function () { jrnApply_(jrnOf_(best), 'undo'); });
   _priceMemo = null; bookMemoClear_();   // b386: prices and book order read fresh after ↶/↷
-  dbUpdate_('_activity', lastOnly_('_activity', { id: best.id }), { undoneAt: new Date(), undoneBy: me, redo: '1' });
-  jrnLogLine_(best, 'Undid: ');
-  return { text: String(best.text || '') };
+  dbUpdate_('_activity', lastOnly_('_activity', { id: best.r.id }), { undoneAt: new Date(), undoneBy: me, redo: '1' });
+  jrnLogLine_(best.r, 'Undid: ');
+  return { text: String(best.r.text || ''), skipped: best.skipped || undefined };
+}
+/* b718 (Gita, 30 Dec 2026: "undo should be able to always undo that which can be undone for the user. If there isn't something
+   that can't be undone, it should skip over that until the last thing that can be undone can be undone. Same for redo"): ↶ ↷
+   try the person's own changes from the newest back, and the first that can be taken back (or brought back) is; one that can't
+   (changed again since, or the books have moved on) is passed over and stays as it is. Each try checks everything before it
+   writes anything, so a change passed over leaves nothing behind. Only when none can be done is the newest one's reason given.
+   SKIP_STUCK_ON_ = false: only the newest is tried, as before. */
+var SKIP_STUCK_ON_ = true, SKIP_STUCK_MAX_ = 40;
+/* What a change passed over stands on, and what an older one would take from under it. A change passed over holds the records it
+   wrote and every place it is at; an older change is passed over too when it wrote one of those records, or made or changed one
+   of those places itself (undoing a region whose stock can't be taken back would leave that stock with no region). An older change
+   that only sold or moved books at the same place is not held: it can go on its own. */
+var JRN_PLACE_T_ = { _regions: 1, _seasons: 1, _events: 1, _holders: 1 };
+function jrnStands_(r) {
+  var keys = {}, places = {}, makes = {};
+  String(r.locs || '').split(',').concat(String(r.regions || '').split(',')).forEach(function (x) { x = String(x).trim(); if (x) places[x] = 1; });
+  (jrnOf_(r) || []).forEach(function (c) {
+    if (!c || !c.t) return; keys[c.t + '|' + c.k] = 1;
+    var row = c.a || c.b || {};
+    ['location', 'loc', 'fromLoc', 'toLoc', 'regionId', 'whLoc', 'eventId', 'seasonId'].forEach(function (f) { if (row[f]) places[row[f]] = 1; });
+    if (JRN_PLACE_T_[c.t]) ['regionId', 'whLoc', 'eventId', 'seasonId', 'holderId'].forEach(function (f) { if (row[f]) makes[row[f]] = 1; });
+  });
+  return { keys: keys, places: places, makes: makes };
+}
+function jrnFirstThat_(list, tryIt) {
+  var first = null, skipped = 0, hk = {}, hp = {};
+  function hold(st) { Object.keys(st.keys).forEach(function (k) { hk[k] = 1; }); Object.keys(st.places).forEach(function (k) { hp[k] = 1; }); }
+  for (var i = 0; i < list.length && i < SKIP_STUCK_MAX_; i++) {
+    var st = jrnStands_(list[i]);
+    if (skipped && (Object.keys(st.keys).some(function (k) { return hk[k]; }) || Object.keys(st.makes).some(function (k) { return hp[k]; }))) { skipped++; hold(st); continue; }
+    try { tryIt(list[i]); return { r: list[i], skipped: skipped }; }
+    catch (e) { if (!first) first = e; skipped++; hold(st); }
+  }
+  if (first) throw first;
+  return null;
 }
 /* ↷ : the change ↶ took back most recently, if nothing new has been done since. */
 function doRedoLast(p, who) {
   if (!dbHas_('_activity')) return { text: '' };
   dbAddCols_('_activity', ACTIVITY_HEADERS);
-  var me = String(_cashBy || ''), best = null;
+  var me = String(_cashBy || ''), list = [];
   objectsOf_('_activity').forEach(function (r) {
     if (!r || !r.id || String(r.redo) !== '1' || !r.undoneAt || !String(r.jrn || '') || !undoMine_(r)) return;
-    /* Two undone in the same millisecond: the one undone last is the older change
-       (↶ goes newest first), so ↷ brings that one back first (b368). */
-    var d = best ? jrnTs_(r.undoneAt) - jrnTs_(best.undoneAt) : 1;
-    if (d > 0 || (d === 0 && jrnTs_(r.ts) < jrnTs_(best.ts))) best = r;
+    list.push(r);
   });
+  /* Two undone in the same millisecond: the one undone last is the older change
+     (↶ goes newest first), so ↷ brings that one back first (b368). */
+  list.forEach(function (r, i) { r._at = i; });   // as before: the first of two exactly alike wins
+  list.sort(function (a, b) { var d = jrnTs_(b.undoneAt) - jrnTs_(a.undoneAt); return d || (jrnTs_(a.ts) - jrnTs_(b.ts)) || (a._at - b._at); });
+  list.forEach(function (r) { delete r._at; });
+  if (!SKIP_STUCK_ON_) list = list.slice(0, 1);
+  var best = jrnFirstThat_(list, function (r) { farQuiet_(who, function () { jrnApply_(jrnOf_(r), 'redo'); }); });   // b718: passes over one that can't
   if (!best) return { text: '' };
-  farQuiet_(who, function () { jrnApply_(jrnOf_(best), 'redo'); });
   _priceMemo = null; bookMemoClear_();   // b386: prices and book order read fresh after ↶/↷
-  dbUpdate_('_activity', lastOnly_('_activity', { id: best.id }), { undoneAt: '', undoneBy: '', redo: '' });
-  jrnLogLine_(best, 'Redid: ');
-  return { text: String(best.text || '') };
+  dbUpdate_('_activity', lastOnly_('_activity', { id: best.r.id }), { undoneAt: '', undoneBy: '', redo: '' });
+  jrnLogLine_(best.r, 'Redid: ');
+  return { text: String(best.r.text || ''), skipped: best.skipped || undefined };
 }
 
 /* The log, for one season (and, on a regional link, one region), or with no
@@ -16501,6 +16543,7 @@ function buildNotesAll_() {
    one row each, and only a note still under To Build (one put back by hand stays put; a build is done only once). */
 var BUILT_BY_CLAUDE_ = {
   b717: ['bnmy9kqdrz9dns'],   // practice #229: View as shows only their Training space; nobody but App Developers sees what is still in practice
+  b718: ['bnmy9pcxhlsl7j', 'bnmy9pdq522j7a', 'bnmy9ps10v6pe6'],   // practice #230 View as names on phones, practice #231 no file codes in note boxes, live #40 nothing from practice in Training or View as
   b715: ['bnmy7d9u4l3a5j', 'bnmy8xqcjgwpvw', 'bnmy8yxd5yjp0r',   // live #37 App access says People again; #38 tracking number opens the website and copies itself, and is on Sell to Ship's line; #39 no box over another (rule + check)
          'bnmy7633z9w7zu', 'bnmy7bpud52x12', 'bnmy7bxy5gul26', 'bnmy7if3qb1ri6'],   // practice #223 "Me" in the Cash Tracker; #224 search names in People; #225 delivery confirmation required, To Be Assigned; #226 ↶ ↷ for every role
   b713: ['bnmy92puhzdegg'],   // practice #228 (live + practice): Sales to ship only on its own region's Regional Inventory Lead's To Do

@@ -97,7 +97,7 @@ const NOTE = 'On the Rome Festival sales screen the total in ₹1,23,45,678.90 a
     t.push([vp.tag + ': b514: saved by itself as a new note with the screenshots', /\[📎n_[a-z0-9]+\].*\[📎n_[a-z0-9]+\].*Please make it fit/.test(add.text || '') && /Saved/.test(await page.$eval('[data-bnst]', e => e.textContent))]);
     t.push([vp.tag + ': b514: the note is at the top of To Build', await page.evaluate(id => (document.querySelector('.bn-list .bn-item') || {}).dataset.bn === id, add.id)]);
     await page.type('#bnNew', ' Thanks.'); await page.waitForTimeout(2400);
-    t.push([vp.tag + ': b514: more words change the same note, not a new one', posted.filter(p => p.action === 'buildNoteSave' && p.isNew).length === 1 && posted.some(p => p.id === add.id && !p.isNew && /Thanks\.$/.test(p.text || ''))]);
+    t.push([vp.tag + ': b514: more words change the same note, not a new one', posted.filter(p => p.action === 'buildNoteSave' && p.isNew).length === 1 && posted.some(p => p.id === add.id && !p.isNew && /Thanks\.( \[📎n_[a-z0-9]+\])*$/.test(p.text || '')   /* b718 (#231): the screenshot codes, hidden from the box, stay at its end */)]);
     await page.click('[data-act="bnnext"]'); await page.waitForTimeout(300);
     t.push([vp.tag + ': b514: ＋ New note empties the box', await page.$eval('#bnNew', x => x.value) === '']);
     t.push([vp.tag + ': nothing overflows in the list (' + await over() + ')', !(await over()).length]);
@@ -107,7 +107,7 @@ const NOTE = 'On the Rome Festival sales screen the total in ₹1,23,45,678.90 a
     await page.fill(`textarea[data-bnin="${add.id}"]`, 'Shorter: fit the Rome total');
     t.push([vp.tag + ': nothing overflows while editing (' + await over() + ')', !(await over()).length]);
     await page.click(`[data-bn="${add.id}"] [data-act="bndone"]`); await page.waitForTimeout(900);
-    t.push([vp.tag + ': edited', posted.some(p => p.id === add.id && p.text === 'Shorter: fit the Rome total') && /Shorter/.test(await page.$eval(`[data-bn="${add.id}"] .bn-tx`, e => e.textContent))]);
+    t.push([vp.tag + ': edited', posted.some(p => p.id === add.id && /^Shorter: fit the Rome total( \[📎n_[a-z0-9]+\])*$/.test(p.text || ''))   /* b718 (#231): an edit keeps the note's screenshots */ && /Shorter/.test(await page.$eval(`[data-bn="${add.id}"] .bn-tx`, e => e.textContent))]);
     await page.click(`[data-bn="${add.id}"] [data-act="bnset"][data-st="built"]`); await page.waitForTimeout(700);
     t.push([vp.tag + ': marked built: gone from To Build', posted.some(p => p.id === add.id && p.status === 'built') && !(await page.$(`[data-bn="${add.id}"]`))]);
     await page.click('[data-act="bntab"][data-tab="built"]'); await page.waitForTimeout(200);

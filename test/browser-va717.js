@@ -53,7 +53,12 @@ const SIZES = [{ tag: 'iPhone', w: 390, h: 844, touch: 1, ua: 'Mozilla/5.0 (iPho
     ck(T + 'View as: their Training space, nothing still in practice (no Show list)', !v.newOn && v.trainee && !v.show && v.space === 'Training', v);
     ck(T + 'View as: the View as bar and its own tools stay', v.vaBar && await g.evaluate(() => VA5_ON && VA_PPL_ON && VA_ARRANGE_ON), v);
     ck(T + 'View as: no Solo copy', !v.solo, v);
-    ck(T + 'View as: the page does not reload over and over', await g.evaluate(() => performance.getEntriesByType('navigation').length === 1));
+    // b718 (live note #40): recording a training video while viewing as someone (its own window keeps this tab's View as).
+    await g.evaluate(() => { sessionStorage.setItem('practice:tbs_recording', '1'); }); await g.reload(); await settle(g); v = await look(g);
+    ck(T + 'View as, recording a video: still nothing from practice (no Show list)', !v.newOn && !v.show, v);
+    ck(T + 'View as: none of the practice-first switches are on', await g.evaluate(() => [RL_DUE_ON, OWED_ON, RAS_NOW_ON, OWN_FIRST_ON, FAR_SEND_ON, SW_DROP_TOP_ON, YEARS_ON].every(x => !x)));
+    await g.evaluate(() => { sessionStorage.removeItem('practice:tbs_recording'); }); await g.reload(); await settle(g);
+    
     await g.evaluate(() => viewAsStart(null)); await g.waitForTimeout(500); await settle(g); v = await look(g);
     ck(T + 'stop viewing: back to the practice space with what is still in practice', v.newOn && v.show && v.space === 'Practice' && !v.vaBar, v);
     ck(T + 'no page errors (App Developer)', !g.errs.length, g.errs);
@@ -64,6 +69,7 @@ const SIZES = [{ tag: 'iPhone', w: 390, h: 844, touch: 1, ua: 'Mozilla/5.0 (iPho
     await l.goto('http://app.test/index.html?practice'); await settle(l); v = await look(l); await shot(l, 'lead');
     ck(T + 'not an App Developer, first opening: only what is live (no Show list)', !v.newOn && v.trainee && !v.show && v.space === 'Training', v);
     await l.reload(); await settle(l); v = await look(l);
+    ck(T + 'not an App Developer: none of the practice-first switches are on', await l.evaluate(() => [RL_DUE_ON, OWED_ON, RAS_NOW_ON, OWN_FIRST_ON, FAR_SEND_ON, SW_DROP_TOP_ON, YEARS_ON].every(x => !x)));
     ck(T + 'not an App Developer, next opening: the same, at once', !v.newOn && v.trainee && !v.show, v);
     ck(T + 'no page errors (Regional Lead)', !l.errs.length, l.errs);
     await lc.close();

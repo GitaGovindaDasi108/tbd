@@ -55,7 +55,7 @@ async function setup(practice) {
     await S.O({ action: 'transferMulti', moves: [{ from: 'ev_a', to: 'wh', bookId: B, qty: 4 }], movePrefix: 'Mq' }); b = await at('ev_a'); ck(n + 'all of them sold or gone: still 1 missing, not Reconciled', /: 1 missing/.test(b) && !/Reconciled/.test(b), b);
     if (SHOT) await p.screenshot({ path: `${SHOT}/${n.replace(/\W+/g, '-')}missing.png` }); ck(n + 'the bar fits', await p.fits());
     await p.locator('#reconBar .btn[data-act="reconcile"]').click(); await p.waitForTimeout(500); const m = await p.locator('#modal').innerText(); ck(n + 'Reconcile lists it too', /1\s+missing/.test(m) && !/resolved/.test(m), m); ck(n + 'Reconcile fits', await p.fits());
-    const q = await open(S, z, practice ? '?practice' : '', 'inv'); await q.to('event', 'ev_a'); b = await q.bar(); ck(n + (practice ? 'the inventory team sees nothing once it is accepted (b702)' : 'the inventory team sees it missing as well'), practice ? b === '' : /: 1 missing/.test(b), b); await q.close();
+    const q = await open(S, z, practice ? '?practice' : '', 'inv'); await q.to('event', 'ev_a'); b = await q.bar(); ck(n + (practice ? 'the inventory team sees nothing once it is accepted (b702)' : 'the inventory team, not picked to reconcile, does not see it (b718)'), b === '' || !/missing|To reconcile/.test(b), b); await q.close();
     await S.sell('ev_a', 'found', 100); b = await at('ev_a'); ck(n + 'the missed sale logged: nothing missing', !/missing/.test(b), b);
     await S.O({ action: 'deleteSale', saleId: 'ev_afound' }); b = await at('ev_a'); ck(n + 'that sale deleted: missing again', /: 1 missing/.test(b), b);
     // The missed sale logged before the books leave settles it at once, and it stays settled.

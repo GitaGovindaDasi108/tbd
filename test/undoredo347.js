@@ -55,12 +55,17 @@ A({ action: 'createRegion', regionId: 'rg_u', whLoc: 'wh_u', name: 'Undo Region'
 A({ action: 'adjustStockBulk', location: 'wh_u', items: [{ bookId: B1, delta: 4 }], override: true });
 A({ action: 'sell', saleId: 'u2', location: 'wh_u', bookId: B1, legs: cash(10), override: true, by: 'Madhava' });
 u = undo();
-t.push(['stock that has since been sold cannot be taken back (' + (u.error || 'no error') + ')', !u.ok && /not enough/.test(u.error || '') && qty('wh_u', B1) === 3]);
+/* b718 (Gita, 30 Dec): ↶ passes over what can't be undone and takes back the newest that can. The stock can't go (sold since),
+   the region it stands on is held with it, so the older sale is what goes; ↷ brings it straight back. */
+t.push(['stock that has since been sold is passed over, not taken back (' + JSON.stringify(u.result || u.error) + ')', u.ok && u.result.skipped === 2 && /Recorded a sale/.test(u.result.text) && qty('wh_u', B1) === 3 && S().regions.some(x => x.regionId === 'rg_u')]);
+r = redo();
+t.push(['…and ↷ brings back what was taken instead', r.ok && !!sale('u1') && /Recorded a sale/.test(r.result.text)]);
 A({ action: 'adjustStockBulk', location: 'wh_u', items: [{ bookId: B1, delta: -3 }], override: true, by: 'Madhava' });
 // A sale edited by Gita, then edited again by Madhava: Gita's edit is protected from being undone over his.
 A({ action: 'editSale', saleId: 'u1', type: 'SALE', location: WH, bookId: B1, legs: cash(60), name: 'Lalita' });
 A({ action: 'editSale', saleId: 'u1', type: 'SALE', location: WH, bookId: B1, legs: cash(65), name: 'Lalita', by: 'Madhava' });
 u = undo();
+// b718: nothing older of Gita's can go either (each is held by this sale or its stock), so the newest one's reason is given.
 t.push(['a change edited again since cannot be undone on its own (' + (u.error || 'no error') + ')', !u.ok && /changed again/.test(u.error || '') && Number(sale('u1').p1amt) === 65]);
 // Madhava undoes his; then Gita's can go.
 A({ action: 'undoLast', by: 'Madhava' });

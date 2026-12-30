@@ -34,19 +34,24 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   // What each book cost (b320): practice first, live too since b335 (Gita, 24 Nov).
   app.setBookCostOn_(true);
   // b427: sellers change only their own sales, in practice first (Gita, 16 Dec).
-  if (practice) app.setSellerOwnOn_(true);
+  // (in practiceRules) if (practice) app.setSellerOwnOn_(true);
   app.setPoBack_(true);   // b648, live since b651 (Gita, 28 Dec 2026, 1:35 PM IST: "push the pre-order fix live"): a pre-order sheet's sale deleted from the Sales Log goes back to the To Do
   app.setSaleShipOn_(true);   // b633: sales shipped to their buyer; live since b689 (Gita, 29 Dec 2026, 1:37 PM IST: "Push sell to shipping live")
   app.setPoPay_(true);   // b647: money for a spreadsheet pre-order counts where it was taken; live since b653 (Gita, 28 Dec 2026, 1:44 PM IST)
   app.setRcFlag_(true);   // b629: a Reconcile flag goes onto the To Do of the person in charge; live since b632 (Gita, 27 Dec)
   const CASH_PEOPLE_ON = true; app.setCashPeople_(CASH_PEOPLE_ON);   // b619: the Cash Tracker by person; live since b626 (Gita, 27 Dec)
-  app.setSwDropTop_(!!practice);   // b688: only Global Level roles and Season Leads delete a sub-warehouse, practice first
-  app.setFarSend_(!!practice);   // b683: a Regional Lead sends books to any region or season, practice first
-  app.setRasNow_(!!practice);   // b684: cash given to Rasika by name is with her at once
+  /* b718 (Gita, live Build Note #40, 30 Dec 2026: "Nothing from practice should show up in 'view as' 'training' for anyone except
+     app developer. Go through every line of code and make sure this is true."): the server's practice-first rules are set again
+     on every request, off for a trainee (Training, View as, everyone but App Developers), so they get the live app's rules. */
+  const practiceRules = on => { on = !!practice && on; app.setSwDropTop_(on); app.setFarSend_(on); app.setRasNow_(on); app.setLyGrossOn_(on); app.setYears_(on); app.setSellerOwnOn_(on); };
+  practiceRules(true);
+  // app.setSwDropTop_ (b688): only Global Level roles and Season Leads delete a sub-warehouse, practice first
+  // (in practiceRules) app.setFarSend_(!!practice);   // b683: a Regional Lead sends books to any region or season, practice first
+  // (in practiceRules) app.setRasNow_(!!practice);   // b684: cash given to Rasika by name is with her at once
   app.setGpayClose_(true);   // b623: an event closes only once its out-of-house GPays are transferred; live since b626 (Gita, 27 Dec)
   app.setXferPre_(true);   // b682: a region's Pre-Settings; live since b691 (Gita, 29 Dec 2026)
-  if (practice) app.setLyGrossOn_(true);   // b674: last year's gross sales, for the WhatsApp report; practice first
-  app.setYears_(!!practice);   // b716: data years (2027 fresh, 2026 kept), practice first
+  // (in practiceRules) if (practice) app.setLyGrossOn_(true);   // b674: last year's gross sales, for the WhatsApp report; practice first
+  // (in practiceRules) app.setYears_(!!practice);   // b716: data years (2027 fresh, 2026 kept), practice first
   if (practice) app.setCascadeOn_(true);   // b429: undoing a transfer takes back what followed it
 
   /* ---- Undo / redo for people, roles and each person's own settings (b361) ----
@@ -422,6 +427,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   const reply = o => JSON.stringify(o);
   async function request(e) {
     VIEW = null; LAST_ACT = ''; LAST_TRAINEE = false; TRAIN = false;
+    practiceRules(true);   // b718: until we know who is asking
     try { app.setRealBy_(''); } catch (err) {}   // b658
     try { app.setUndoKey_(''); } catch (err) {}   // b539: nobody's ↶ ↷ until we know who is asking
     // b502: the one-time repair runs on the first request after this deploy, not an hour later.
@@ -777,6 +783,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     VA_TR = false;
     if (me && p.va && typeof p.va === 'object') { me = viewAs(me, p.va); VA_TR = !!practice; }
     LAST_TRAINEE = isTrainee(me);
+    practiceRules(!LAST_TRAINEE);   // b718
     // The people Universal may view the app as (practice only), or an App Developer may act as (b658), with what was done so.
     if (action === 'viewAsList' || action === 'actAsList') {
       if (action === 'actAsList') { if (!ACT_AS_ON || !me || !realAuth.isDev(me)) return reply({ ok: false, error: 'Acting as someone is for App Developers only.' }); }
