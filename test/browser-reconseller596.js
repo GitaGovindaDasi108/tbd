@@ -39,11 +39,13 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
         return route.fulfill({ status: 404, body: '' }); }
       return route.fulfill({ status: 204, body: '' }); });
     await page.goto('http://app.test/index.html'); await page.waitForFunction(() => typeof STATE !== 'undefined' && STATE && STATE.events, null, { timeout: 20000 }); await page.waitForTimeout(600);
+    await page.evaluate(w => { ME = { email: w + '@example.com', name: w }; }, w);   // b718: who this is, as loadMe() would (no Google sign-in here)
     await page.evaluate(() => goTo('event', 'ev_r')); await page.waitForTimeout(600);
     const r = await page.evaluate(() => { const v = e => !!e && !e.hidden && e.getBoundingClientRect().height > 0; closeModal();
       const o = { at: CUR_LOC, bar: v(document.getElementById('reconBar')), btn: v(document.querySelector('#invHeading .tl-recon')), menu: !!document.querySelector('#sideNav [data-act="reconcile"], nav [data-act="reconcile"]'), word: /reconcil/i.test(document.querySelector('main').innerText), spill: document.documentElement.scrollWidth > innerWidth + 1 };
       const b = document.createElement('button'); b.dataset.act = 'reconcile'; document.querySelector('main').appendChild(b); b.click(); b.remove(); o.opens = !!document.querySelector('#modal .rc-steps'); closeModal(); return o; });
-    const on = r.bar && r.btn && r.opens, off = !r.bar && !r.btn && !r.menu && !r.word && !r.opens;
+    const on = (r.bar || w !== 'evl') && r.btn && r.opens,   // b718: the bar's differences are for the person picked to reconcile (evl) only
+    off = !r.bar && !r.btn && !r.menu && !r.word && !r.opens;
     ck(`${z.tag}, ${w}: ${sees[w] ? 'has the Reconcile bar and button' : 'sees nothing about reconciling'} ${JSON.stringify(r)}`, r.at === 'ev_r' && (sees[w] ? on : off) && !r.spill && !errors.length);
     if (SHOT && z.w === 390) await page.screenshot({ path: `${SHOT}/rs-${w}.png` }); await page.close();
   }));

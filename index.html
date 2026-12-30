@@ -2786,6 +2786,8 @@ body.mo-dragging, body.mo-dragging *{cursor:grabbing !important}
 .va-pick6 #vaGo{margin-bottom:3px}
 .pp .pp-row.pp-off{cursor:default}.pp .pp-row.pp-off:hover{background:none}
 .va-list{display:flex;flex-direction:column;gap:6px;max-height:46vh;overflow-y:auto;margin-top:8px}
+.va-list,#aaList{flex-shrink:0}   /* b718 (#230): with a phone's keyboard up the window is short, and the list shrank to nothing; the window scrolls instead */
+.va-list > .ppl-loc:first-child{margin-top:2px}
 .va-person{text-align:left;border:1px solid var(--line-d,#ddd);border-radius:10px;padding:8px 10px;background:var(--cream,#fff);cursor:pointer}
 .va-bar{position:fixed;top:0;left:0;right:0;z-index:10005;background:#3B2A55;color:#fff;padding:7px 12px;font-size:13.5px;
   display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
@@ -3954,7 +3956,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b717</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b718</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -10212,8 +10214,9 @@ async function undoRedo(back){
   try{
     const d = await sendInOrder({action: back ? 'undoLast' : 'redoLast', wantState:true, opId:newOpId()});
     if(d && d.state){ BASE=d.state; REV=d.rev; STATE=derive(); renderAll(); } else if(STATE) await pull();   // b715: Finance only has no app state
-    const text = ((d && d.result) || {}).text || '';
-    toast(text ? (back ? '↶ Undone: ' : '↷ Redone: ') + text : (back ? 'Nothing of yours to undo' : 'Nothing to redo'));
+    const text = ((d && d.result) || {}).text || '', skipped = Number(((d && d.result) || {}).skipped) || 0;
+    // b718: newer changes of yours that could not be taken back (or brought back) were passed over, and are said so.
+    toast(text ? (back ? '↶ Undone: ' : '↷ Redone: ') + text + (skipped ? ' (passed over ' + skipped + ' newer change' + (skipped === 1 ? '' : 's') + ' that can’t be ' + (back ? 'undone' : 'redone') + ')' : '') : (back ? 'Nothing of yours to undo' : 'Nothing to redo'));
     setStatus('ok', 'Saved · ' + clock());
     try{ if(FINP.on){ FIN.D = null; finCacheDrop(); finGo(FINP.sec, FINP.scope, {reload:true}); } }catch(e){}
     // People, roles and your own settings (book order, Pending Expenses…) can be undone too (b361).
@@ -13172,7 +13175,7 @@ function lastYearRead(ev, meta){
    needs to be transferred to Rasika."): on their region's page the money totals (Total Collections, Pending Payments, Total
    Collections by Payment, also in the report) give way to one box: the region's cash not yet with Rasika, and what was counted in
    accounts that are not in-house and not yet received. The counts of books stay. Practice first. */
-const RL_DUE_ON = PRACTICE;
+const RL_DUE_ON = PRACTICE_NEW;   // b718 (live note #40): was PRACTICE, so Training and View as saw it too
 const rlDue = () => RL_DUE_ON && !!STATE && CUR_LEVEL==='region' && !isHQ() && STATE.role==='coordinator' && !STATE.inventoryOnly && actingRole()==='RL';
 /* What is due, by payment type but cash (cashSplit): {type: [{loc, cur, amt, asked}]}. It is
    what came in, less what was transferred. Accounts marked in-house, and those named for Rasika, are hers already. */
@@ -13208,7 +13211,7 @@ function rasikaDueHTML_(){
    "regional need also needs to see, "Cash owed by others"" (Regional and Season Leads); "I made a sale worth 2500, I owe it to
    Rasiks, not Radha Caran"): the cash not yet with Rasika, person by person, as the Cash Tracker has it. My cash is what I took
    and still hold, or was handed. {mine:{cur:amt}, src:[{acct, cur, amt}], others:[{name, m}]} Practice first. */
-const OWED_ON = PRACTICE;
+const OWED_ON = PRACTICE_NEW;   // b718 (live note #40): was PRACTICE, so Training and View as saw it too
 function cashSplit(){
   const none = {mine:{}, src:[], others:[]};
   if(!OWED_ON || !STATE || !ME || isHQ() || STATE.inventoryOnly) return none;
@@ -13255,7 +13258,7 @@ function rasikaDueGo(t){
 }
 /* b684 (Gita, 29 Dec 2026, 10:50 AM IST: "if rasika siromani is ever chosen a sthe person who recieves the cash, then everything in
    the cash tracker, etc, immediately updates"): as rasikaTakes_ in Code.gs, on the page at once. Practice first. */
-const RAS_NOW_ON = PRACTICE;
+const RAS_NOW_ON = PRACTICE_NEW;   // b718 (live note #40): was PRACTICE, so Training and View as saw it too
 const isRasika = n => RAS_NOW_ON && /^rasika(\s+(siromani|shiromani|mataji|devi|dasi|dd)\b.*)?$/i.test(String(n||'').trim());
 function rasikaTakes(st, h){
   if(!isRasika(h.toName)) return;
@@ -16717,7 +16720,25 @@ function nfMeta(id, then){
     document.querySelectorAll(`.nf-chip[data-nf="${id}"] .nf-nm`).forEach(e=>{ e.textContent = NF_META[id].name || 'Attachment'; });
     if(then) then(); }).catch(()=>{ NF_META[id] = {name:'Attachment'}; });
 }
+/* b718 (Gita, practice Build Note #231, 30 Dec 2026: "please stop putting screenshot description in note fields. All across the
+   app."): a box with 📎 never shows the file's code ([📎n_…]) in its words; the file shows only as its chip under the box. The code
+   is still saved with the words, as before (so it travels with the note and opens wherever the note is shown): reading the box's
+   value gives the words with the codes after them, and putting a value in takes the codes out of sight. NF_HIDE_ON = false: the
+   codes show in the box again. */
+const NF_HIDE_ON = true;
+function nfHide(inp){
+  if(!NF_HIDE_ON || !inp || inp._nfh) return;
+  const d = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(inp), 'value'); if(!d || !d.get || !d.set) return;
+  const full = d.get.call(inp);
+  inp._nfh = {ids: []};
+  Object.defineProperty(inp, 'value', {configurable:true,
+    get(){ const t = d.get.call(this), ids = this._nfh.ids; return ids.length ? (t.trim() ? t.replace(/\s+$/, '') + ' ' : '') + ids.map(i=>'[📎' + i + ']').join(' ') : t; },
+    set(v){ v = String(v==null ? '' : v); const ids = nfIds(v); this._nfh.ids = ids;
+      d.set.call(this, ids.length ? v.replace(NF_RE, '').replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+(\n|$)/g, '$1').replace(/^[ \t]+/, '') : v); }});
+  inp.value = full;
+}
 function nfDrawChips(inp){
+  nfHide(inp);
   const box = inp.parentNode && inp.parentNode.querySelector(':scope > .nf-box .nf-chips'); if(!box) return;
   const ids = nfIds(inp.value);
   box.innerHTML = ids.map(id=>nfChip(id, true)).join('');
@@ -21155,6 +21176,12 @@ function rcLeftMine(loc){
   const ok = part => (!P || P.has(part)) && !H.some(r=>rcPartsMeet(rcHoldPart(r), part));
   return (L.books && ok('books') ? ['books'] : []).concat(reconSeesMoney() ? L.methods.filter(m=>ok(/^Cash \(/.test(m) ? 'cash' : 'digital')) : []);
 }
+/* b718 (Gita, 30 Dec 2026, 11:32 AM IST, her View as screen showing "To reconcile (1) · Seasons (English): 1 missing": "The person
+   selected to reconcile is the ONLY PERSON who sees this."): the list of what is short, missing or over at a place shows only to
+   the person picked to reconcile there (the place's own, or its region's). Where nobody is picked, the people who pass it (a lead
+   there, an admin) see it, as before. Live and practice: View as shows the live screen. RC_ONLY_OWNER_ON = false: as before. */
+const RC_ONLY_OWNER_ON = true;
+const rcListsHere = loc => !RC_ONLY_OWNER_ON || !loc || (reconOwner(loc) ? reconIsOwner(loc) : !!rcMayPass(loc));
 /* Regional and Season Leads named for no part keep seeing the differences of their places (b460); once one is waiting, it reads as everyone's. */
 const rcPartBar = locs => RC_SENT_ON && STATE && CUR_LOC && !rcBoss(CUR_LOC)
   && (STATE.role!=='coordinator' || STATE.inventoryOnly || rcPartMine(CUR_LOC) || locs.some(l=>rcSent(l)));
@@ -21175,7 +21202,9 @@ function reconBar(){
   let saved = RC_DRAFT_ON && CUR_LOC && rcDraftFits(CUR_LOC) ? rcDraftOf(CUR_LOC) : null;   // b627
   const show = RECON_ON && STATE && maySeeRecon(CUR_LOC) && !saleSimple() && (CUR_LEVEL==='event' || CUR_LEVEL==='region') && CUR_LOC && (holds.length || saved || locs.some(l=>reconCountRow(l) || reconPayRows(l).length || reconFlagRow(l)
     || (reconSeesMoney() && !plainSeller() && reconHandFlags(l).length)));
-  if(!show){ if(bar) bar.remove(); return; }
+  // b718: someone not picked to reconcile anywhere here gets no differences, and no "Reconciled." either; only their own waiting or saved Reconcile.
+  const notMine = RC_ONLY_OWNER_ON && !locs.some(rcListsHere);
+  if(!show || (notMine && !holds.length && !saved)){ if(bar) bar.remove(); return; }
   if(!bar){ bar = document.createElement('div'); bar.id = 'reconBar'; bar.className = 'recon-bar';
     const main = document.querySelector('main'), pb = document.getElementById('practiceBar');
     main.insertBefore(bar, pb ? pb.nextSibling : main.firstChild); }
@@ -21186,7 +21215,7 @@ function reconBar(){
   /* b605 (Gita, 26 Dec 4:54 PM IST: "how do I get rid of this message, as this does not need to be reconciled?"): at a region,
      its events' counts showed the bar, which then said the warehouse's own money still needed counting. It says so only
      once the warehouse itself has been counted. */
-  const open = rcGroupOpen([].concat(...locs.map(l=>reconOpen(l))).filter(r=>seesMoney || r.kind==='book'), locs),
+  const open = rcGroupOpen([].concat(...locs.map(l=>reconOpen(l))).filter(r=>(seesMoney || r.kind==='book') && rcListsHere(r.location)), locs),
     counted = reconPayRows(CUR_LOC).length > 0 || (CUR_LEVEL==='region' && !reconCountRow(CUR_LOC));
   const issue = r => {
     if(r.kind==='grp'){ const at = r.location!==CUR_LOC ? esc(locName(r.location)) + ' · ' : '';   // b646
@@ -21200,7 +21229,7 @@ function reconBar(){
   };
   let flag = locs.map(l=>reconFlagRow(l)).find(Boolean);
   // b457: cash handovers that did not match the records.
-  const hflags = seesMoney && !plainSeller() ? [].concat(...locs.map(l=>reconHandFlags(l))) : [];
+  const hflags = seesMoney && !plainSeller() ? [].concat(...locs.filter(rcListsHere).map(l=>reconHandFlags(l))) : [];
   const hIssue = h => { const off = minusAmounts(h.amounts||{}, h.expected||{}), at = h.location!==CUR_LOC ? esc(locName(h.location)) + ' · ' : '';
     return `<li><button type="button" class="rb-issue" data-act="reconcile">${at}<b>Cash from ${esc(h.fromName||'a seller')}</b>: ${esc(Object.keys(off).map(c=>reconMoney(Math.abs(off[c]), c)+(off[c]<0?' short':' over')).join(' · '))}</button></li>`; };
   const nIss = open.length + hflags.length;
@@ -21226,6 +21255,9 @@ function reconBar(){
     return r.status==='back' ? `<div>↩️ ${at}<b>Sent back</b> by ${esc(r.answeredBy||'the person in charge')}: count again and send it.${r.note ? ' “' + esc(r.note) + '”' : ''}</div>`
       : `<div class="rb-hold">⏳ ${at}<b>Waiting for review</b>: sent by ${esc(r.by||'someone')}${r.ownerName ? ' to ' + esc(r.ownerName) : ''}. Nothing has moved yet.
         <button type="button" class="btn btn-${rcMayPass(r.location) ? 'primary' : 'ghost'} btn-xs" data-act="rcreview" data-id="${esc(r.id)}">${rcMayPass(r.location) ? 'Review' : 'View'}</button></div>`; };
+  if(notMine){ bar.className = 'recon-bar todo';   // b718: only what is theirs
+    bar.innerHTML = `<div class="rb-main">${saved ? `<div><b>Reconcile saved, not finished</b> · ${esc(fmtWhen(saved.at))}. Nothing has been submitted yet.</div>` : ''}${holds.map(hLine).join('')}</div>${saved ? '<button class="btn btn-sm btn-primary" data-act="reconcile">Reconcile</button>' : ''}`;
+    return; }
   bar.innerHTML = `<div class="rb-main">${saved ? `<div><b>Reconcile saved, not finished</b> · ${esc(fmtWhen(saved.at))}. Nothing has been submitted yet.</div>` : ''}${holds.map(hLine).join('')}${flag ? '<div>🚩 <b>Flagged</b>'+(flag.answeredBy?' by '+esc(flag.answeredBy):'')+'</div>' : ''}${nIss ? `<b>To reconcile (${nIss})</b><ul class="rb-list">${hflags.map(hIssue).join('')}${open.map(issue).join('')}</ul>` : ''}
       ${(holds.length || saved) && !reconCountRow(CUR_LOC) && !reconPayRows(CUR_LOC).length ? '' : !counted && seesMoney && !rcSent(CUR_LOC) ? (CUR_LEVEL==='region' ? '<div>The warehouse\'s money still needs counting.</div>' : `<div>${open.length ? '' : '<b>Books counted at close.</b> '}The money still needs counting.</div>`)
         : left.length ? `<div><b>Not counted yet:</b> ${left.map(esc).join(', ')}.</div>`
@@ -21835,7 +21867,7 @@ function comboHTML(id, shown, ph){
    permissions should always see their events at the top of searches." Each role a person holds counts, so several
    roles bring each of their places up. Nobody's list gains or loses a place, and the rest keep the order they had.
    A role that is everywhere (Universal, All Sales, Logistics, Finance) changes nothing. Practice first. */
-const OWN_FIRST_ON = PRACTICE;
+const OWN_FIRST_ON = PRACTICE_NEW;   // b718 (live note #40): was PRACTICE, so Training and View as saw it too
 const OWN_KIND = {SL:'season', SA:'season', RL:'region', RA:'region', IN:'region', RI:'region', RS:'region', EL:'event', S:'event'};
 /* mine: every id of their own (season, region, warehouse, sub-warehouse, event). over: what an own place sits under,
    so a list of seasons opens with the season their region is in. null: nothing to bring up. */
@@ -26613,6 +26645,15 @@ function vaHere(kind){
   if(kind==='event') return CUR_LEVEL==='event' ? CUR_LOC : ((eventsOfRegion(CUR_REGION)||[])[0] || {}).eventId || '';
   return '';
 }
+function vaListHTML(ppl){ return `${(VA_PPL_ON ? vaPeopleByPlace(ppl) : ppl.map(p=>`<button type="button" class="va-person" data-email="${esc(p.email)}" data-name="${esc(p.name)}">
+          <b>${esc(p.name)}</b> <span class="muted-note">${esc(p.email)}</span>${p.practiceOnly ? ' <span class="ppl-tag ppl-po">🎓 Training only</span>' : ''}<div class="muted-note">${p.roles.map(r=>esc(typeof r==='string' ? r : (r.roleName || r.role || '') + (r.place ? ' at ' + r.place : ''))).join(' · ')}</div></button>`).join(''))
+        || '<div class="cash-empty">No one matches.</div>'}`; }
+/* b718 (Gita, practice Build Note #230, 30 Dec 2026: "When I'm on mobile, the options don't show."): typing in A person drew the
+   whole window again on every letter, so on a phone the window lost its place under the keyboard and the names below the box
+   were out of sight. Now only the list changes, and the box moves to the top of the window, so the names show under it. */
+const VA_LIST_ON = true;
+function vaPeople(q){ return VA.D.people.filter(p=>!q || (p.name + ' ' + p.email + ' ' + p.roles.map(r=>typeof r==='string' ? r : (r.roleName||'') + ' ' + (r.place||'')).join(' ')).toLowerCase().normalize('NFD').replace(FOLD_RE,'').includes(q)); }
+function vaToTop(){ const qi = $('#vaQ'), b = qi && qi.closest('.m-body'); if(!b) return; const want = b.scrollTop + qi.getBoundingClientRect().top - b.getBoundingClientRect().top; if(Math.abs(b.scrollTop - want) > 2) b.scrollTop = want; }
 function vaDraw(){
   const D = VA.D, q = fold(VA.q.trim());
   const role = D.roles.find(r=>r.role===VA.role) || D.roles[0], items = vaPlaces(role.kind), places = items.filter(x=>!x.off);
@@ -26641,9 +26682,7 @@ function vaDraw(){
       </div>`}
       <div class="cash-sub">A person</div>
       <input type="search" id="vaQ" class="fin-q" placeholder="Search names, emails or roles" value="${esc(VA.q)}">
-      <div class="va-list">${(VA_PPL_ON ? vaPeopleByPlace(ppl) : ppl.map(p=>`<button type="button" class="va-person" data-email="${esc(p.email)}" data-name="${esc(p.name)}">
-          <b>${esc(p.name)}</b> <span class="muted-note">${esc(p.email)}</span>${p.practiceOnly ? ' <span class="ppl-tag ppl-po">🎓 Training only</span>' : ''}<div class="muted-note">${p.roles.map(r=>esc(typeof r==='string' ? r : (r.roleName || r.role || '') + (r.place ? ' at ' + r.place : ''))).join(' · ')}</div></button>`).join(''))
-        || '<div class="cash-empty">No one matches.</div>'}</div>
+      <div class="va-list">${vaListHTML(ppl)}</div>
     </div>
     <div class="m-foot">${VIEW_AS.get() ? '<button class="btn btn-ghost" data-act="viewstop">Stop viewing</button>' : ''}
       <button class="btn btn-ghost" onclick="closeModal()">Close</button></div>`);
@@ -26673,9 +26712,15 @@ function vaDraw(){
     });
   }
   const qi = $('#vaQ');
-  qi.addEventListener('input', ()=>{ VA.q = qi.value; vaDraw(); const n = $('#vaQ'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); });
-  $('#modal').querySelectorAll('.va-person').forEach(b=>b.addEventListener('click', ()=>
-    viewAsStart({email:b.dataset.email, label:b.dataset.name})));
+  if(VA_LIST_ON){
+    qi.addEventListener('input', ()=>{ VA.q = qi.value; $('#modal .va-list').innerHTML = vaListHTML(vaPeople(fold(VA.q.trim()))); vaToTop(); });
+    qi.addEventListener('focus', ()=>{ setTimeout(vaToTop, 350); });   // once the phone's keyboard is up
+    $('#modal .va-list').addEventListener('click', e=>{ const b = e.target.closest('.va-person'); if(b) viewAsStart({email:b.dataset.email, label:b.dataset.name}); });
+  }else{
+    qi.addEventListener('input', ()=>{ VA.q = qi.value; vaDraw(); const n = $('#vaQ'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); });
+    $('#modal').querySelectorAll('.va-person').forEach(b=>b.addEventListener('click', ()=>
+      viewAsStart({email:b.dataset.email, label:b.dataset.name})));
+  }
 }
 /* ---- Act as Someone (b658; see ACT_AS_ON) ---- */
 const ACTAS = { D:null, q:'', log:false };
@@ -32146,7 +32191,7 @@ function stockPlaces(){
    seasons. He shouldn't be able to see the information there, just have the option to transfer books from his palce
    there." / "For everyone."): in Transfer To, a Regional Lead also has every other open region of every open season, with
    its events and sub-warehouses, by name only. The server keeps the rest back. Practice first. */
-const FAR_SEND_ON = PRACTICE;
+const FAR_SEND_ON = PRACTICE_NEW;   // b718 (live note #40): was PRACTICE, so Training and View as saw it too
 const farLead = () => FAR_SEND_ON && !!STATE && !SHARE_KEY && STATE.role==='coordinator' && !invOnly() && !STATE.seasonLead && !STATE.invLead;
 const farFrom = p => !p || !Array.isArray(STATE.combo) || !STATE.combo.length || STATE.combo.some(c=>c.role==='coordinator' && !c.inventory && c.regions.includes(p.regionId));
 function farPlaces(has){
@@ -39755,7 +39800,7 @@ function shipReturnModal(id){
 /* b688 (Gita, 29 Dec 2026, 1:18 PM IST: "Only high level people should be able to delete sub-warehouses."): Delete, Remove
    and "Delete it once the books have arrived" are for Global Level's roles and Season Leads (her choice on a card). The
    server refuses them to the rest. */
-const SW_DROP_TOP_ON = PRACTICE;
+const SW_DROP_TOP_ON = PRACTICE_NEW;   // b718 (live note #40): was PRACTICE, so Training and View as saw it too
 const mayDropSw = () => !SW_DROP_TOP_ON || booksAdmin() || !!(STATE && STATE.seasonLead);
 function holdersModal(){
   const season = CUR_LEVEL==='season';
