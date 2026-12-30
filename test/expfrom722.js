@@ -1,0 +1,40 @@
+/* node test/expfrom722.js
+   b722 (Gita, 30 Dec 2026): Payment Account on expenses: Rasika unless marked (SSF); several at once in one ↶; totals unchanged. */
+const mk = require('./years716.js');
+(async () => {
+  const quiet = console.log, t = [], ck = (n, ok, why) => t.push([n + (ok || why === undefined ? '' : ' ' + JSON.stringify(why)), !!ok]);
+  console.log = () => {};
+  const X = await mk(true), { O, S, as } = X, ids = ['Xe722aa', 'Xe722bb', 'Xe722cc'];
+  await X.cost(S.B, 'rg_p', ids[0], 100, '2026-12-27'); await X.cost(S.B, 'rg_p', ids[1], 200, '2026-12-27'); await X.cost(S.B, 'rg_p', ids[2], 300, '2026-12-25');
+  const all = async () => { const o = {}; (await O({ action: 'expList', scope: 'all' })).result.forEach(x => { o[x.id] = x; }); return o; };
+  const from = async () => { const a = await all(); return ids.map(i => a[i].paidFrom || '').join('|'); };
+  const sums = async () => JSON.stringify([(await O({ action: 'finData' })).result.expenses, (await O({ action: 'getState', season: S.B })).state.costs]);
+  ck('nothing marked is from Rasika', await from() === '||');
+  ck('Rasika and SSF are offered', (await O({ action: 'expOptions' })).result.srcs.join() === 'Rasika,SSF');
+  const before = await sums(), w0 = X.wrote();
+  await O({ action: 'expFromSet', ids: ids.slice(0, 2), from: 'ssf' });
+  const w = X.wrote() - w0;
+  ck('two marked at once', await from() === 'SSF|SSF|', await from());
+  ck('…expenses, costs and dollars are the same as before', await sums() === before);
+  const w1 = X.wrote(); await O({ action: 'expFromSet', ids: ids.slice(0, 2), from: 'SSF' });
+  ck('marking them again changes no expense (' + w + ' rows, then ' + (X.wrote() - w1) + ')', X.wrote() - w1 < w && w < 20);
+  const L = (await O({ action: 'activity' })), line = JSON.stringify(L).match(/Marked 2 expenses as paid from SSF/g) || [];
+  ck('one line in the Activity Log', line.length === 1, line.length);
+  await O({ action: 'undoLast' }); ck('one ↶ takes both back', await from() === '||', await from());
+  await O({ action: 'redoLast' }); ck('↷ marks both again', await from() === 'SSF|SSF|', await from());
+  const e = (await all())[ids[0]], save = x => Object.assign({ action: 'expSave', id: e.id, kind: 'record', location: e.location, desc: 'New words', cur: 'INR', amt: 100, date: e.date, category: 'Other', catOther: 'Boxes', forEmail: '*general' }, x);
+  await O(save({})); ck('an Edit that does not ask keeps SSF', await from() === 'SSF|SSF|');
+  await O(save({ paidFrom: 'Rasika' })); ck('Edit: back to Rasika', await from() === '|SSF|');
+  await O(save({ paidFrom: 'SSF' })); ck('Edit: to SSF', await from() === 'SSF|SSF|');
+  let r = await as('owner', save({ paidFrom: 'Nobody' })); ck('an account not on the list is refused', !r.ok && /Ask Finance/.test(r.error), r);
+  await O({ action: 'expSrcAdd', name: 'Temple Fund' });
+  ck('an added account is offered, in Transfer too', (await O({ action: 'expOptions' })).result.srcs.join() === 'Rasika,SSF,Temple Fund' && ((await O({ action: 'getState' })).state.expSrcs || []).join() === 'SSF,Temple Fund');
+  await O({ action: 'undoLast' }); ck('↶ takes the account back', (await O({ action: 'expOptions' })).result.srcs.join() === 'Rasika,SSF');
+  await O({ action: 'peopleAdd', email: 'sita@example.com', name: 'Sita', role: 'S', placeId: 'ev_w' });
+  r = await as('sita', { action: 'expFromSet', ids, from: 'SSF' }); ck('a Seller cannot mark them', !r.ok && /Only Finance/.test(r.error), r);
+  await O({ action: 'expFromSet', ids: [ids[2]], from: 'SSF' });
+  const e2 = JSON.stringify((await O({ action: 'activity' }))).match(/"id":"(A[a-z0-9]+)"[^{}]*?Marked an expense as paid from SSF/);
+  if (e2) { await O({ action: 'expUndo', id: e2[1] }); ck('Delete in the Activity Log puts it back', await from() === 'SSF|SSF|', await from()); } else ck('found its line in the Activity Log', false);
+  console.log = quiet; let bad = 0; t.forEach(([n, ok]) => { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + n); });
+  console.log(bad ? bad + ' failed' : 'all ' + t.length + ' passed'); process.exit(bad ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });
