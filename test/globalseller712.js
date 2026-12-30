@@ -1,5 +1,5 @@
 /* b712 (Gita, 30 Dec 2026): the Global Seller role. Sells from the Global warehouse, transfers books anywhere, and sees
-   only their own sales and cash: no totals, no Cash Tracker, nobody else's amounts. Practice first. */
+   only their own sales and cash: no totals, no Cash Tracker, nobody else's amounts. Live since b720; PRACTICE=1 runs it as practice. */
 const path = require('path'), ROOT = path.join(__dirname, '..');
 require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server', 'build.cjs')], { stdio: 'ignore' });
 (async () => {
@@ -13,13 +13,10 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
       sql('INSERT OR REPLACE INTO session (token, email, exp, made) VALUES (?, ?, ?, ?)', tok, email, Date.now() + 864e5, Date.now());
       return async p => JSON.parse(await srv.request({ postData: { contents: JSON.stringify(Object.assign({ s: tok }, p)) } })); };
   };
-  const live = mk(false)('owner@example.com');
-  let r = await live({ action: 'peopleAdd', email: 'g@example.com', name: 'G', role: 'GS', placeId: '' });
-  ok('live: the role cannot be given yet', !r.ok, JSON.stringify(r).slice(0, 200));
-  r = await live({ action: 'peopleList' });
-  ok('live: it is not offered in People', r.ok && !JSON.stringify(r.result.choices).includes('Global Seller'));
-
-  const as = mk(true), O = as('owner@example.com');
+  let r;
+  const as = mk(process.env.PRACTICE === '1'), O = as('owner@example.com');   // live by default (b720)
+  r = await O({ action: 'peopleList' });
+  ok('it is offered in People', r.ok && JSON.stringify(r.result.choices).includes('Global Seller'));
   const SA = (await O({ action: 'getState' })).state.activeSeason;
   for (const [i, n] of [['it', 'Italy'], ['fr', 'France']]) await O({ action: 'createRegion', season: SA, regionId: 'rg_' + i, whLoc: 'wh_' + i, name: n, currencies: 'EUR' });
   await O({ action: 'createEvent', season: SA, eventId: 'ev_r', name: 'Rome', regionId: 'rg_it' });

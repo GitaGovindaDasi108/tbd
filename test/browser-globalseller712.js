@@ -11,7 +11,7 @@ const SIZES = [{ tag: 'iPhone', w: 390, h: 844, touch: true }, { tag: 'Android',
   const { DatabaseSync } = require('node:sqlite'), db = new DatabaseSync(':memory:');
   const exec = (sql, ...p) => { const st = db.prepare(sql); return /^\s*select/i.test(sql) ? st.all(...p) : (st.run(...p), []); };
   const { makeServer } = await import(path.join(ROOT, 'server', 'src', 'core.js'));
-  const srv = makeServer({ exec, timeZone: 'UTC', fetchImpl: async () => { throw new Error('offline'); }, googleClientId: 'client-123', adminEmails: 'owner@example.com', practice: true });
+  const srv = makeServer({ exec, timeZone: 'UTC', fetchImpl: async () => { throw new Error('offline'); }, googleClientId: 'client-123', adminEmails: 'owner@example.com', practice: process.env.PRACTICE === '1' });
   await srv.warm(); console.log = quiet;
   const ask = async p => JSON.parse(await srv.request({ postData: { contents: JSON.stringify(p) } }));
   const session = email => { const s = 't_' + email.split('@')[0]; exec('INSERT OR REPLACE INTO session (token, email, exp, made) VALUES (?, ?, ?, ?)', s, email, Date.now() + 864e5, Date.now()); return s; };
