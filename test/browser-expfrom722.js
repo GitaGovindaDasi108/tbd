@@ -40,6 +40,7 @@ const D = [['Bangalore', 10659], ['Hyderabad', 11407], ['Pune', 5808], ['Surat',
       const tags = () => p.evaluate(() => document.querySelectorAll('#finExS .src-tag').length), bar = () => p.evaluate(() => { const b = document.querySelector('#srcBar'); return b && !b.hidden ? b.innerText.replace(/\s+/g, ' ') : ''; });
       ck(T + 'nothing marked yet, no bar', await tags() === 0 && await bar() === '');
       if (!z.touch) { await p.mouse.move(700, 500); await p.waitForTimeout(500); } step = 'tick'; const total = await p.evaluate(() => document.querySelector('#finExS .fin-exp .fin-tv').textContent);
+      await p.tap2('[data-act="expmulti"]');   // b728: the ticks show after Edit Multiple
       for (const c of 'abcdef') await p.tap2(`#finExS .fx-item[data-xid="Xs722${c}"] .fx-ck`);
       ck(T + 'six ticked, rows stay closed', /^6 ticked · ₹49,?346 · Payment Account Rasika SSF/.test(await bar()) && !(await p.evaluate(() => document.querySelector('#finExS .fx-item.open'))), await bar());
       const vis = await p.evaluate(() => { const r = document.querySelector('#srcBar').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1; }); ck(T + 'the bar is in sight', vis); await shot('ticked');
@@ -90,7 +91,7 @@ const D = [['Bangalore', 10659], ['Hyderabad', 11407], ['Pune', 5808], ['Surat',
       await p.locator('input[name="xRbQ"][value="record"]').check(); await p.waitForTimeout(200); await p.tap2('#xLocC .pp-in'); await p.fill('#xLocC .pp-in', 'Poland'); await p.waitForTimeout(200); await p.tap2('#xLocC .pp-row[data-v="rg_p"]'); await p.waitForTimeout(600);
       await p.fill('#xAmt', '77'); await p.fill('#xDesc', 'Tape'); await p.tap2('#xSave'); await p.waitForTimeout(500); await p.tap2('#xrGo'); await p.waitForTimeout(1200);
       ck(T + '…and saves', (await X.O({ action: 'expList', scope: 'all' })).result.some(x => x.desc === 'Tape'), p.errs);
-      await p.evaluate(() => finGo('expenses', '')); await p.waitForTimeout(800); ck(T + 'Finance › Expenses has the ticks, sort and filter', await p.evaluate(() => ['.fx-ck', '[data-f="src"]', '#finExSort option[value="acct"]'].every(q => document.querySelector(q)) && !!document.querySelector('#finExS .fx-item')));
+      await p.evaluate(() => finGo('expenses', '')); await p.waitForTimeout(800); await p.evaluate(() => { if (!EXP_MULTI.on) document.querySelector('[data-act="expmulti"]').click(); }); await p.waitForTimeout(400); ck(T + 'Finance › Expenses has the ticks, sort and filter', await p.evaluate(() => ['.fx-ck', '[data-f="src"]', '#finExSort option[value="acct"]'].every(q => document.querySelector(q)) && !!document.querySelector('#finExS .fx-item')));
       await p.context().close();
     } catch (e) { ck(T + 'STOPPED', false, String(e.message).slice(0, 400)); } }
   await browser.close(); console.log = quiet; let bad = 0; t.forEach(([n, ok]) => { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + n); });
