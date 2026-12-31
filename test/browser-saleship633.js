@@ -75,6 +75,10 @@ const BUYER = 'Mahalakshmi Venkataraghavan Subramaniam';
     // b737 (Gita's live Build Note: "the name of the buyer needs to be listed on the summary. You can remove the payment type"): the buyer, no payment type.
     ck(T + 'the row names the buyer (b737)', (await tag(rowOf + ' .li-buyer')) === BUYER, await tag(rowOf + ' .li-buyer'));
     ck(T + 'and shows no payment type (b737)', await page.locator(rowOf + ' .pt-type').count() === 0);
+    // b739 (Gita's live Build Note: "Can we get all this on two lines?"): title line, then buyer, amount and buttons (buttons on their own line on phones).
+    const lines = await page.evaluate(r => { const t = s => { const e = document.querySelector(r + ' ' + s); return e ? Math.round(e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2) : null; }; return [t('.li-book'), t('.li-who'), t('.li-buyer'), t('.li-amt'), t('.li-btns')]; }, rowOf);
+    const near = (a, b) => a !== null && b !== null && Math.abs(a - b) <= 6;
+    ck(T + 'title and day on the first line, buyer and amount together under it (b739)', (z.w <= 560 || near(lines[0], lines[1])) && near(lines[2], lines[3]) && lines[2] > lines[1] + 10, lines);
     ck(T + 'nothing in transit yet', !(await page.locator('#transitPanel').isVisible()));
     ck(T + 'To Do lists it under Orders to Ship', /Orders to Ship/i.test(await text('#todoPanel')) && await page.locator('#shipList .log-item').count() === 1); await fits('To Do', '#todoPanel');
     // The courier.
