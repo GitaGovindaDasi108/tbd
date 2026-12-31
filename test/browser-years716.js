@@ -60,6 +60,9 @@ const SIZES = [{ tag: 'iPhone SE', w: 320, h: 568, touch: 1 }, { tag: 'Android',
     const seen = async k => { await show(p, '#yrShow', k); return p.evaluate(() => [Number(document.querySelector('#totals .tc-book .value').textContent.match(/\d+/)[0]), withR()]); function withR() {} };
     await p.evaluate(() => { window.withR = () => { let v; withRollup(() => { v = yrRun(() => tourSales().filter(received).reduce((n, x) => n + Number(x.p1amt || 0), 0)); }); return v; }; });
     ck(T + 'Show: 2026', JSON.stringify(await seen('2026')) === '[4,1300]', await p.evaluate(() => withR())); await shot(p, 'global-2026', z);
+    // b738 (Gita, 31 Dec: "Anything in the Book Tour 2027 season shouldn't show in 2026"): no Book Tour '27 row, To Do line or parcel under 2026.
+    const rowsOf = () => p.evaluate(() => [[...document.querySelectorAll('#hqCollBy tbody th')].map(e => e.textContent.trim()), [...document.querySelectorAll('#hqSalesBy .sbr-region')].map(e => e.textContent.trim().split('\n')[0].trim()), document.querySelector('#hqTodoBody').textContent + document.querySelector('#transitList').textContent]);
+    let rw = await rowsOf(); ck(T + 'under 2026 no Book Tour \'27 in the season tables, To Do or Books in Transit (b738)', !rw[0].some(t => /Book Tour/.test(t)) && rw[0].some(t => /Kartika/.test(t)) && !rw[1].some(t => /Book Tour/.test(t)) && !/Book Tour/.test(rw[2]), rw);
     ck(T + 'Show: Current Season', JSON.stringify(await seen('Current Season')) === '[1,500]', await p.evaluate(() => withR()));
     PREV.push(JSON.stringify(await seen('Previous Season')));
     await show(p, '#yrShow', 'Custom Dates'); f = await fits(p); ck(T + 'Custom Dates: From and To show, nothing past the edge', await p.evaluate(() => !!document.querySelector('#yrBar #yrFrom') && !!document.querySelector('#yrBar #yrTo')) && !f.length, f);

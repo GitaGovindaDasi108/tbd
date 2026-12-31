@@ -3919,6 +3919,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
 .ppl-role{font-size:13px;display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px}
 .ppl-role.off{opacity:.62}
 .ppl-tidy{gap:0;margin-top:4px}   /* b734 */
+.li-row .li-buyer{font-weight:600;color:var(--ink);font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:40%}   /* b737 */
 .td-far{display:flex;align-items:center;gap:8px 10px;padding:8px 10px}   /* b734: a season's pending payment in Global Level's To Do */
 .td-far-l{flex:1 1 auto;min-width:0;font-size:13.5px;overflow-wrap:anywhere;line-height:1.35}
 .td-far-p{display:block;font-size:12px;color:var(--muted)}
@@ -4034,7 +4035,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b737</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b738</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -6033,6 +6034,25 @@ function yrBack(n){ const d = new Date(yrTodayMs() + YR_IST), day = d.getUTCDate
   d.setUTCDate(Math.min(day, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate())); d.setUTCHours(0, 0, 0, 0); return d.getTime() - YR_IST; }
 const YR_MONTHS = [['m1','Last month',1], ['m3','Last 3 months',3], ['m6','Last 6 months',6], ['m12','Last year',12]];
 const yrSeasonYr = () => { if(!STATE || isHQ()) return 0; const x = (STATE.seasons||[]).find(v=>v.seasonId===STATE.activeSeason); return (x && x.yr) || 0; };
+/* b737 (Gita, 31 Dec 2026, 12:46 PM IST: "even when something is dated 2026, if it is considered part of 2027, then it doesn't show in
+   2026. Anything in the Book Tour 2027 season shouldn't show in 2026. It should only appear in 2027"; "It shouldn't be calculate din
+   2026"): at Global Level, with a year under Show, a season of another year is left out of the season lists (its row would be all zeros),
+   and the To Do leaves out what belongs to a later year's season. The figures already go by the season's year (yrPred, finYrPred). */
+const YR_SEASON_ON = true;
+const yrSeasonOf = sid => { const x = sid && ((STATE && STATE.seasons)||[]).find(v=>v.seasonId===sid); return (x && x.yr) || 0; };
+const yrShowN = () => { if(!YR_SEASON_ON || !YEARS_ON || !STATE || !isHQ()) return 0; const k = yrKey(); return k[0]==='y' ? Number(k.slice(2)) || 0 : 0; };
+/* A season (or a rollup row standing for one) shown under the chosen year: yes unless it has a year of its own and it is another. */
+const yrUnitShown = r => { const n = yrShowN(); return !n || !r || !r.yr || r.yr===n; };
+/* What belongs to a season of a year after the chosen one (To Do: earlier years' items stay, b734). */
+const yrLaterSeason = sid => { const n = yrShowN(), y = n ? yrSeasonOf(sid) : 0; return !!(y && y > n); };
+/* Books on the road at Global Level, sent from or to a later year's season (or a sale's parcel from one). */
+function yrRoadLater(r){
+  if(!yrShowN() || !r) return false;
+  const ev = (STATE && STATE.everywhere) || {}, sOf = id => ((ev.regions||[]).find(g=>g.regionId===id)||{}).seasonId;
+  if(r.ss){ const loc = r.ss.location, g = (ev.regions||[]).find(x=>x.whLoc===loc), e = (ev.events||[]).find(x=>x.eventId===loc), h = (ev.holders||[]).find(x=>x.holderId===loc);
+    return yrLaterSeason(sOf(g ? g.regionId : e ? e.regionId : h ? h.regionId : '')); }
+  const x = r.x || {}; return yrLaterSeason(sOf(x.fromRegion)) || yrLaterSeason(sOf(x.toRegion));
+}
 /* The season running now, for "Current season": the one whose dates hold today (the latest begun), never Year-Round. */
 function yrCurSeason(list){ const t = new Date(yrTodayMs() + YR_IST).toISOString().slice(0, 10);
   return (list||[]).filter(x=>x.yr && !x.closedAt && !x.closed && x.from && x.from <= t && (!x.to || x.to >= t)).sort((a, b)=>a.from < b.from ? 1 : -1)[0] || null; }
@@ -13230,7 +13250,7 @@ function renderWarehouseOverview(el){
 /* ---- FE12: Sales by Region, expandable to per-title ---- */
 function renderSalesByRegion(){ return yrRun(()=>renderSalesByRegion_()); }   // b716: in the range under Show
 function renderSalesByRegion_(){
-  const regions = regionsList();
+  const regions = regionsList().filter(yrUnitShown);
   if(!regions.length) return `<div class="cash-empty">No ${UNIT.words} yet.</div>`;
   const offHere = CUR_LEVEL==='season' ? hiddenHere() : new Set();
   return regions.map(r=>{
@@ -14276,7 +14296,7 @@ function seasonNetRows(){
     const eC = ours.some(x=>!usdExact(x)), eX = costs.some(c=>!usdCostExact(c)), eD = dons.some(x=>!usdExact(x));
     return {got, coll, exp, don, net: coll-exp-don, eC, eX, eD, eN: eC||eX};
   };
-  const rows = regionsList().map(r=>Object.assign({r}, one(locsInRegion(r.regionId))));
+  const rows = regionsList().filter(yrUnitShown).map(r=>Object.assign({r}, one(locsInRegion(r.regionId))));
   const tot = {got:{}, coll:0, exp:0, don:0, net:0};
   rows.forEach(x=>{ Object.keys(x.got).forEach(c=>tot.got[c]=(tot.got[c]||0)+x.got[c]);
     ['coll','exp','don','net'].forEach(k=>tot[k]+=x[k]); ['eC','eX','eD','eN'].forEach(k=>{ if(x[k]) tot[k]=true; }); });
@@ -14738,6 +14758,7 @@ function usdActualModal(saleId, bundle){
   });
 }
 
+const SS_BUYER_ON = true;
 function logItemHTML(x, opts){
   opts = opts || {};
   if(x._remoteNote) return remoteNoteHTML(x);
@@ -14940,6 +14961,9 @@ function logItemHTML(x, opts){
 
   const bAttr = x._bundle ? ` data-bundle="${x.bundle}"` : '';
   const idAttr = `data-id="${x.saleId}"${bAttr}`;
+  /* b737 (Gita's live Build Note, 31 Dec 2026: "When we sell to ship, the name of the buyer needs to be listed on the summary. You can
+     remove the payment type on the summary to make space for this."): a Sell to Ship line names its buyer; its amount loses the type. */
+  const ssBuyer = SS_BUYER_ON && shp ? String(shp.name || x.name || '').trim() : '';
   return `<div class="log-item ${rowKind?'kind-'+rowKind:''} ${shp ? 'ss-row ss-row-'+ssStage(shp).k : ''} ${pending?'pending':''} ${awaiting&&!pending?'awaiting':''} ${open?'open':''} ${needsRow2?'two':''} ${x._bundle?'bundle':''}"
     ${conOwner?`title="${esc(conOwner.name)}"`:''}
        data-act="expand" ${idAttr}>
@@ -14947,10 +14971,10 @@ function logItemHTML(x, opts){
       <span class="li-chev">▶</span>
       <span class="li-book">${(!x._bundle && !isDon && x.bookId) ? bookTitleHTML(bookById(x.bookId)) : esc(book)}</span>
       ${badge}${cat}${shp && pending && !instPl && !partial ? '' : pend}${shpB}${shpT}
-      ${bits.length?`<span class="li-who">${bits.join(' · ')}</span>`:''}
+      ${ssBuyer ? `<span class="li-buyer no-edit">${esc(ssBuyer)}</span>` : ''}${bits.length?`<span class="li-who">${bits.join(' · ')}</span>`:''}
       <span class="li-amt ${showOwed?'owed':''}">${showOwed
         ? owedLabel+' <span class="li-amt-sub">owed</span>'
-        : (needsRow2?waitingLabel(x):amountLabel(x))}</span>
+        : (needsRow2?waitingLabel(x):ssBuyer ? amountLabel(x).replace(/<span class="pt-type">[^<]*<\/span>\s*/g, '') : amountLabel(x))}</span>
       <span class="li-btns">
         ${pending ? (instPl ? `<button class="btn btn-inst btn-xs" data-act="instnext" ${idAttr}>Next payment</button>` : poDeliverOnly(x) ? '' : `<button class="btn btn-primary btn-xs" data-act="markpaid" ${idAttr}>${partial?'Settle':'Paid'}</button>`) : ''}
         ${owedBack>0?`<button class="btn btn-gold btn-xs" data-act="gavechange" data-id="${esc(x.saleId)}">Gave change</button>`:''}
@@ -15786,7 +15810,7 @@ function renderBottom(){
   const change=g.filter(x=>changeOwed(x)>0).sort((a,b)=>new Date(b.ts)-new Date(a.ts));
   const row=$('#bottomRow');
   // Books on the road: shown in full, to be received from right here.
-  const parcels = ssRoadHere(), road = transitHere().concat(parcels.map(r=>({ss:r})));   // b633: and the sales on their way to a buyer
+  const parcels = ssRoadHere(), road = transitHere().concat(parcels.map(r=>({ss:r}))).filter(r=>!yrRoadLater(r));   // b633: and the sales on their way to a buyer; b737: not a later year's
   // Requests from other regions to deliver their pre-orders from here.
   const asks = remoteHere();
   $('#remotePanel').style.display = asks.length?'':'none';
@@ -16116,7 +16140,10 @@ function hqTodoGather(ev){
   const groups = {};
   Object.keys(out).forEach(k=>{
     const by = {};
-    out[k].forEach(x=>{ const p = placeOf(k, x); (by[p.key] = by[p.key] || {p, items:[]}).items.push(x); });
+    out[k].forEach(x=>{ const p = placeOf(k, x);
+      // b737: under a year, what belongs to a later year's season (sent from it or to it) is left out.
+      if(yrLaterSeason(p.season) || (k==='transit' && !x.ss && x.fromRegion && yrLaterSeason((P.reg(x.fromRegion)||{}).seasonId))) return;
+      (by[p.key] = by[p.key] || {p, items:[]}).items.push(x); });
     groups[k] = Object.values(by).sort((a,b)=>{
       for(let i=0;i<3;i++){ if(a.p.order[i]!==b.p.order[i]) return a.p.order[i]-b.p.order[i]; }
       return String(a.p.name).localeCompare(String(b.p.name));
