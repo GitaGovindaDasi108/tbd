@@ -1618,7 +1618,7 @@ html.bn4 .cost-amt-row > input{flex:1 1 auto;min-width:0}
 .yr-bar .yr-dates .dt-wrap{width:auto}
 .yr-bar .yr-dates .dt-txt{width:118px;min-width:0;height:31px;min-height:0;padding:0 10px;border:1.5px solid var(--line-d);border-radius:999px;background:var(--paper);color:var(--ink);font-size:14px;box-sizing:border-box}
 .yr-bar .yr-to{color:var(--muted)}
-@media (max-width:560px){ .toolbar .yr-bar:has(.yr-dates){flex-wrap:wrap} .yr-bar .yr-dates{flex:1 1 100%} .yr-bar .yr-dates .dt-wrap{flex:1 1 0;min-width:0} .yr-bar .yr-dates .dt-txt{width:100%} }
+@media (max-width:560px){ .yr-bar:has(.yr-dates),.toolbar .yr-bar:has(.yr-dates){flex:1 1 100%;flex-wrap:wrap;min-width:0;max-width:100%} .yr-bar .yr-dates{flex:1 1 100%;min-width:0} .yr-bar .yr-dates .dt-wrap{flex:1 1 0;min-width:0;width:auto} .yr-bar .yr-dates .dt-txt{width:100%} }
 .yr-bar .ss-box,.yr-bar > select{flex:0 1 260px;width:260px;max-width:100%;min-width:0}
 .sub.tc-yr{color:var(--muted)}
 .log-tools .sortbar:has(> .lf-year:not([hidden])){flex-wrap:wrap}
@@ -2771,7 +2771,7 @@ body.mo-dragging, body.mo-dragging *{cursor:grabbing !important}
 .fin-bar-v{white-space:nowrap;font-variant-numeric:tabular-nums}
 .fin-h3{font-size:15px;margin:14px 0 4px;color:var(--lvl);display:flex;align-items:center;gap:8px}
 .fp-h{display:flex;align-items:center;gap:8px}
-.fp-h:has(.fp-yr){flex-wrap:wrap}
+.fp-h:has(.fp-yr),.fp-h:has(.fp-cur){flex-wrap:wrap}
 .fp-h .fp-yr{margin-left:-2px;overflow-wrap:anywhere}
 .fin-filters .fin-yr{min-width:0}
 .fin-filters .fin-yr .ss-box{min-width:150px}
@@ -4017,7 +4017,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b730</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b731</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -6045,7 +6045,9 @@ function yrPred(key){
    months and All time are no longer offered; Custom Dates holds any range. */
 const SHOW_ORDER_ON = true;
 const YR_DKEY = 'tbs_show_d';
-const yrOpen = () => SHOW_ORDER_ON ? 'y:' + yrNow() : yrNow() < YR_FROM ? 'all' : 'y:' + yrNow();
+/* Until 1 January 2027 begins in India, a page with no year of its own still opens on All time, as since b724: opening on 2026 would hide
+   Book Tour '27, which counts as 2027. From that day it opens on the year we are in, and All time is gone from the list. */
+const yrOpen = () => yrNow() < YR_FROM ? 'all' : 'y:' + yrNow();
 /* The season before the current one (or before today, with none running): the latest begun before it, never Year-Round. */
 function yrPrevSeason(list){ const c = yrCurSeason(list), t = c ? c.from : new Date(yrTodayMs() + YR_IST).toISOString().slice(0, 10);
   return (list||[]).filter(x=>x.yr && x.from && x.from < t && (!c || (x.seasonId || x.id)!==(c.seasonId || c.id))).sort((a, b)=>a.from < b.from ? 1 : -1)[0] || null; }
@@ -6097,7 +6099,7 @@ function yrYears(){
 function yrOptsHTML(key, years, cur, prev, dk){
   const o = (v, l) => `<option value="${esc(v)}"${v===key ? ' selected' : ''}>${esc(l)}</option>`;
   if(SHOW_ORDER_ON) return (cur ? o('cur', 'Current Season (' + cur.name + ')') : '') + (prev ? o('prev', 'Previous Season (' + prev.name + ')') : '')
-    + years.map(y=>o('y:' + y, String(y))).join('') + o(dk || 'd', 'Custom Dates');
+    + years.map(y=>o('y:' + y, String(y))).join('') + (key==='all' ? o('all', 'All time') : '') + o(dk || 'd', 'Custom Dates');
   return o('y:' + years[0], String(years[0])) + (cur ? o('cur', 'Current season (' + cur.name + ')') : '') + YR_MONTHS.map(m=>o(m[0], m[1])).join('')
     + o('all', 'All time') + years.slice(1).map(y=>o('y:' + y, String(y))).join('');
 }
@@ -22215,7 +22217,7 @@ function ownPicker(rows){
    have the title "Event" above the "Events" indentation for clarity". Whatever a list calls its places, each row's own
    id says what it is and where it sits, so a list made later follows the rule by itself. A season or region the list
    does not offer shows as a heading that cannot be chosen. Worked out only while a list is open. Practice first. */
-const PP_TREE_ON = PRACTICE_NEW;
+const PP_TREE_ON = true;   // b731: live (Gita, 31 Dec 2026, 10:53 AM IST, on her live note bnmyb46e6rhg0u: "Yes, live everywhere")
 /* Every place by its id: {k:'season'|'region'|'sub'|'holder'|'event'|'fin', sid, rid, id, nm}, and the names of seasons and regions. */
 function ppIndex(){
   const m = new Map(), S = {[HQ_ID]:'Global Level'}, R = {[HQ_REGION]:HQ_WH_NAME}, RS = {[HQ_REGION]:HQ_ID}, st = STATE || {}, D = FIN.D || {};
@@ -22286,7 +22288,7 @@ function ppTreeHTML(IX, rows, all, o){
     return o.row(n.x, {cls:(n.k==='other' ? '' : ' pp-' + (n.k==='sub' || n.k==='fin' ? 'event' : n.k)) + lv + (here.has(n.x) ? '' : ' pp-anc'), lv:lv + (here.has(n.x) ? '' : ' pp-anc'), l:words(n), k:n.k}); };
   const walk = (list, d) => { const at = list.findIndex(n=>n.k==='event'), ev = list.filter(n=>n.k==='event'), oth = list.filter(n=>n.k!=='event');
     const first = at < 0 ? oth : list.slice(0, at).filter(n=>n.k!=='event'), after = oth.filter(n=>!first.includes(n)), draw = l => ownUp(l).map(n=>one(n, d) + walk(n.kids, d+1)).join('');
-    return draw(first) + (ev.length ? `<div class="pp-row pp-head pp-evt pp-l${Math.min(d, 4)}">Event</div>` + ownUp(ev).map(n=>one(n, d+1)).join('') : '') + draw(after); };
+    return draw(first) + (ev.length ? `<div class="pp-row pp-head pp-evt pp-l${Math.min(d, 4)}">Events</div>` + ownUp(ev).map(n=>one(n, d+1)).join('') : '') + draw(after); };
   const plain = l => l.map(x=>o.row(x, {cls:x.kind ? ' pp-' + x.kind : '', l:x.l, k:''})).join('');
   return plain(head) + walk(root.kids, 0) + plain(tail);
 }
@@ -22296,12 +22298,20 @@ const ppFirst = list => list.querySelector('.pp-row:not(.pp-head):not(.pp-off):n
 /* b621 (Gita, practice Build Note 27 Dec: "All searchable dropdowns should have indentations to demonstrate the hierarchy,
    including this one." with a picture of warehouses and sub-warehouses under region headings). */
 const PP_IND_ON = true;   // b626: live (Gita, 27 Dec 2026, 9:41 AM IST: "all live")
+/* b731 (Gita's practice Build Note, 31 Dec 2026: "When I choose an event - have it's region and season in parentheses AFTER I choose it.
+   (This woul dbe Pledge Drive (Hyderabad - Book Tour '26)"): once chosen, an event's box reads "Event (Region - Season)". */
+const PP_EVT_PAREN_ON = PRACTICE_NEW;
+function ppEvtParen(v){
+  if(!PP_EVT_PAREN_ON || !v) return '';
+  try{ const IX = ppIndex(), p = ppPlace(IX, v); if(!p || p.k!=='event' || !p.nm) return '';
+    const up = [IX.R[p.rid], IX.S[p.sid]].filter(Boolean).join(' - '); return up ? p.nm + ' (' + up + ')' : ''; }catch(e){ return ''; }
+}
 function comboBind(id, items, cur, onPick, add){
   const box = document.getElementById(id); if(!box) return;
   const inp = box.querySelector('.pp-in'), list = box.querySelector('.pp-list');
-  const label = v => { const it = items.find(x=>x.v===v); return it ? (it.shown || it.l) : ''; };
-  let IX = null, tree = false;   // b729: read again each time the list opens
   const flat = !!box.closest('.crumb-pick, .crumb-more, #sftBody');   // the path and Transfer Sales: the season and region are chosen beside it
+  const label = v => { const it = items.find(x=>x.v===v); return !it ? '' : (!flat && ppEvtParen(v)) || it.shown || it.l; };
+  let IX = null, tree = false;   // b729: read again each time the list opens
   const upOf = x => { const p = tree && x.kind!=='head' && ppPlace(IX, x.v); return p ? [IX.R[p.rid], IX.S[p.sid]] : []; };
   const draw = q => {
     q = fold(q.trim());
@@ -33315,6 +33325,7 @@ function placeLabel(p){
      ... (Delhi Warehouse Global) remained."): a Global Level sub-warehouse goes by its own name. */
   if(BN4_ON && p.seasonId===HQ_ID && p.kind==='holder') return p.name + ' (sub-warehouse) — ' + HQ_WH_NAME;
   if(p.seasonId===HQ_ID) return p.kind==='season' ? 'Global Level' : HQ_WH_NAME;
+  if(PP_EVT_PAREN_ON && p.kind==='event') return p.name + ' (' + [p.regionName, p.seasonName].filter(Boolean).join(' - ') + ')';   // b731
   const season = (STATE.seasons||[]).length>1 && p.seasonName ? ' ('+p.seasonName+')' : '';
   return (p.kind==='event' ? p.name+' — '+p.regionName : p.kind==='holder' ? p.name+' (sub-warehouse) — '+p.regionName : p.name) + season;
 }

@@ -83,7 +83,7 @@ const D = [['Bangalore', 10659], ['Hyderabad', 11407], ['Pune', 5808], ['Surat',
       await p.evaluate(() => finGo('expenses', '')); await p.waitForSelector('#finExS .fx-item', { timeout: 15000 }); await p.waitForTimeout(600);
       const st = () => p.evaluate(() => ({ btn: (document.querySelector('[data-act="expmulti"]') || {}).textContent, ticks: document.querySelectorAll('#finExS [data-srck]').length, bar: !!document.querySelector('#srcBar:not([hidden])'),
         above: (() => { const b = document.querySelector('.fx-multi'), m = document.querySelector('.fx-month'); return !!b && !!m && b.getBoundingClientRect().bottom <= m.getBoundingClientRect().top + 1 && b.nextElementSibling === m; })(),
-        curpick: !!document.querySelector('#finExS .fin-curpick select, .fin-filters .fin-curpick select'), head: (document.querySelector('#finExS .fx-head .fx-a') || {}).textContent }));
+        curpick: !!document.querySelector('#finExS .fin-curpick select, .fin-filters .fin-curpick select, .fp-h .fin-curpick select'), head: (document.querySelector('#finExS .fx-head .fx-a') || {}).textContent }));
       let e = await st(); ck(T + 'Expenses: "Edit Multiple" just above the month, no ticks yet ' + JSON.stringify(e), e.btn === 'Edit Multiple' && !e.ticks && !e.bar && e.above);
       await p.tap2('[data-act="expmulti"]'); e = await st(); ck(T + 'Edit Multiple: the ticks show ' + JSON.stringify(e), e.ticks >= 1 && /Done/.test(e.btn));
       await p.tap2('#finExS .fx-ck'); e = await st(); const bar = await p.evaluate(() => (document.querySelector('#srcBar') || {}).innerText || '');
@@ -91,11 +91,11 @@ const D = [['Bangalore', 10659], ['Hyderabad', 11407], ['Pune', 5808], ['Surat',
       await p.evaluate(() => document.querySelector('#srcBar [data-act="srcset"][data-v="SSF"]').click()); await p.waitForTimeout(1200);
       const got = await p.evaluate(() => (EXP.all || []).filter(x => x.paidFrom === 'SSF').length); ck(T + 'marked SSF: saved', got >= 1, got);
       await p.tap2('[data-act="expmulti"]'); e = await st(); ck(T + 'Done: the ticks and the bar go ' + JSON.stringify(e), e.btn === 'Edit Multiple' && !e.ticks && !e.bar);
-      ck(T + 'Expenses (practice): a "Show in" box beside From and To', e.curpick && (await p.evaluate(() => EXP_CUR_ON === PRACTICE_NEW)));
-      await p.evaluate(() => { const s = document.querySelector('.fin-filters .fin-curpick select'); s.value = 'INR'; s.dispatchEvent(new Event('change', { bubbles: true })); }); await p.waitForTimeout(1500);
+      ck(T + 'Expenses (practice): a "Show in" box (b731: beside the CSV button)', e.curpick && (await p.evaluate(() => EXP_CUR_ON === PRACTICE_NEW)));
+      await p.evaluate(() => { const s = document.querySelector('.fp-h .fin-curpick select, .fin-filters .fin-curpick select'); s.value = 'INR'; s.dispatchEvent(new Event('change', { bubbles: true })); }); await p.waitForTimeout(1500);
       e = await st(); const amt = await p.evaluate(() => (document.querySelector('#finExS .fx-item .fx-a') || {}).textContent || '');
       ck(T + 'Show in INR: the column and the figures are in rupees ' + JSON.stringify([e.head, amt]), /INR/.test(e.head) && /₹/.test(amt));
-      await p.evaluate(() => { const s = document.querySelector('.fin-filters .fin-curpick select'); s.value = 'USD'; s.dispatchEvent(new Event('change', { bubbles: true })); }); await p.waitForTimeout(1200);
+      await p.evaluate(() => { const s = document.querySelector('.fp-h .fin-curpick select, .fin-filters .fin-curpick select'); s.value = 'USD'; s.dispatchEvent(new Event('change', { bubbles: true })); }); await p.waitForTimeout(1200);
       if (SHOT) await p.screenshot({ path: `${SHOT}/exp-${z.w}.png` });
       ck(T + 'no page errors', !p.errs.length, p.errs);
       await p.context().close(); }));
