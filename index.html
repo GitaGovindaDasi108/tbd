@@ -1559,6 +1559,8 @@ html.bn4 .cost-amt-row > input{flex:1 1 auto;min-width:0}
 .qr-fields input,.qr-fields textarea{border:1px solid var(--line-d);border-radius:7px;padding:6px 8px;font-size:12.5px;width:100%}
 .float-out{color:var(--clay);font-weight:800}
 .inv-noev{grid-column:1/-1}
+.bk{display:flex;flex-direction:column;gap:9px;overflow-wrap:anywhere} .bk .ls-h:not(:first-child){margin-top:10px} .bk-btns{display:flex;flex-wrap:wrap;gap:8px} .bk-btns .btn{flex:none} .bk #bkHas:empty,.bk #bkErr:empty{display:none}   /* b736 */
+.bk-row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13.5px} .bk-row span{min-width:0} .bk-row small{display:block;color:var(--muted);font-size:12px} .bk-row .btn{flex:none}
 .cash-empty{padding:14px 11px;font-size:12.5px;color:var(--muted);text-align:center;border:1px dashed var(--line-d);border-radius:9px;flex:none}
 .cash-moveall{width:100%;margin-top:8px;font-size:12.5px}
 .cash-resetall{width:100%;margin-top:16px;background:transparent;border:1.5px solid var(--line-d);color:var(--clay);border-radius:9px;padding:9px;font-size:12.5px;font-weight:700;cursor:pointer}
@@ -4032,7 +4034,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b735</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b736</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -6363,7 +6365,7 @@ function isLogistics(){ return !!(STATE && STATE.logistics); }
    Reorganize Menu, Permissions, View as, Dates & Repeats, Bring from Practice). The owner always is;
    others are given it in People by an App Developer. The server checks too. */
 const isDev = () => isUniv() && (typeof ME!=='undefined' && ME ? !!ME.appDev : true);
-const DEV_ITEMS = new Set(['editwording','menuorder','permissions','viewas','actas','placedates','fincarry','buildnotes','training','contacts']);
+const DEV_ITEMS = new Set(['editwording','menuorder','permissions','viewas','actas','placedates','fincarry','buildnotes','training','contacts','backups']);
 /* b458 (Gita): "take away the ability to change the order of the books unless you are a universal
    user". Everyone else sees the shared order, and their own saved orders are no longer used. */
 const mayOrderBooks = () => isUniv();
@@ -12580,7 +12582,7 @@ const SN_ITEMS = {
   bookdisplay:['👁','Edit Book Display'], eventprices:['💲','Event Prices'], subregions:['🗺','Sub-regions'],
   cash:['💵','Track Cash'], costs:['🧾','Record Expenses'], paytypes:['💳','Edit Payment Types'], prices:['💲','Change Prices'],
   expenses:['🧾','Add an Expense'], fintodo:['💼','Finance To do'], reimbset:['⚙️','Reimbursement Settings'],
-  finleave:['🏠','Go to Sales Portal'], finoverview:['📈','Overview'], finexpenses:['🧾','Expenses'], finreimb:['💸','Reimbursements'], viewas:['👁','View as'], actas:['🎭','Act as Someone'], placedates:['📅','Dates & Repeats'], buildnotes:['📝','Build Notes'], fincarry:['📥','Bring Wording & Settings from Practice'],
+  finleave:['🏠','Go to Sales Portal'], finoverview:['📈','Overview'], finexpenses:['🧾','Expenses'], finreimb:['💸','Reimbursements'], viewas:['👁','View as'], actas:['🎭','Act as Someone'], placedates:['📅','Dates & Repeats'], backups:['🗄','Backups'], buildnotes:['📝','Build Notes'], fincarry:['📥','Bring Wording & Settings from Practice'],
   salesupload:['📤','Upload Sales Spreadsheet'],
   whmove:['⇢', WHMOVE_REG_ON ? 'Transfer Sales' : 'Transfer Sales to an Event'],   // b422: "Transfer Sales" (practice)
   substock:['−','Subtract Stock'], notarrived:['🚚','Not Arrived Yet'], drivefolder:['📁','Spreadsheets'], specreport:['📊','Specialty Reports'], wareports:['💬','WhatsApp Reports'], sharelinks:['🔗','Sales Links'], people:['👥','App Access'],
@@ -12619,7 +12621,7 @@ const SN_SECTIONS = [
   // The place's own actions (b292: arranged like the rest; anything new of its own still shows, after these).
   {key:'level',    icon:'📍', label:snLevelLabel,          fam:'location', acts:['editplace','splitwh','arrboxes','reconcile','subregions','salesupload','closeplace','deleteplace']},
   {key:'advanced', icon:'🧰', label:()=>'Advanced',        acts:['substock','notarrived','whmove','promcur','curshow','drivefolder','wareports','specreport','sharelinks','people','report']},
-  {key:'dev',      icon:'🛠', label:()=>'App Development', acts:['recstop','buildnotes','editwording','menuorder','practice','training','contacts','permissions','viewas','actas','placedates','fincarry']},
+  {key:'dev',      icon:'🛠', label:()=>'App Development', acts:['recstop','buildnotes','editwording','menuorder','practice','training','contacts','permissions','viewas','actas','placedates','fincarry','backups']},
   {key:'settings', icon:'⚙️', label:()=>'Settings',        acts:MO_ALL_ON ? [] : ['whoami']}
 ].concat(MO_ALL_ON ? [
   /* b443 (Gita, 17 Dec 12:45 IST: "Put anything on the menu in the Reorganize Menu function"): the rows
@@ -12666,7 +12668,7 @@ function menuOrderModal(){
      Go to Sales Portal became the top bar's portal button. Whenever a menu item
      is taken out of the app, it goes here too. */
   const gone = a => a==='recstop' || a==='bookdisplay' || a==='posheet' || a==='reorderevent' || (a==='reimbset' && FIN_ON) || a==='fintodo' || a==='specreport' || a==='report' || a==='finleave' || (a==='costs' && FIN_ON) || (a==='viewas' && !PRACTICE) || (a==='actas' && !ACT_MENU_ON)
-    || (a==='fincarry' && PRACTICE) || (a==='addstock' && rilNoAdd()) || (a==='training' && !PRACTICE && !TRAIN_LINK_LIVE) || (a==='contacts' && !CT_FIX_ON) || (a==='subregions' && !SUBR_ON) || (a==='mytodoadd' && !MYTODO_ON) || (a==='notifset' && !NOTE_ON) || (a==='sigset' && !RCPT_ON) || (a==='bookorder' && !BOOK_ORDER_ON) || a==='curshow' || a==='promcur' || ((a==='sections' || a==='bookorder') && TITLES_ON) || !(MO_NAMES[a] || SN_ITEMS[a])
+    || (a==='fincarry' && PRACTICE) || (a==='backups' && TRAINEE) || (a==='addstock' && rilNoAdd()) || (a==='training' && !PRACTICE && !TRAIN_LINK_LIVE) || (a==='contacts' && !CT_FIX_ON) || (a==='subregions' && !SUBR_ON) || (a==='mytodoadd' && !MYTODO_ON) || (a==='notifset' && !NOTE_ON) || (a==='sigset' && !RCPT_ON) || (a==='bookorder' && !BOOK_ORDER_ON) || a==='curshow' || a==='promcur' || ((a==='sections' || a==='bookorder') && TITLES_ON) || !(MO_NAMES[a] || SN_ITEMS[a])
     /* b360 (Gita): Count at Close is inside Reconcile, one screen under Event Admin. */
     || a==='closecount' || (a==='reconcile' && !RECON_ON) || (a==='stockreport' && !STOCK_REP_ON) || (a==='lowstock' && !LOW_ON) || (a==='posheet' && !POSHEET_ON)
     // The Inventory role (b360): its books, and Reconcile.
@@ -12893,6 +12895,7 @@ function renderSideNav(fams){
   if(FIN_ON && isUniv() && ME && !byKey.placedates) byKey.placedates = `<button class="btn" data-act="placedates">📅 Dates &amp; Repeats</button>`;
   // Finance's launch (b274): Universal, on the live app, brings over what was set up in practice.
   if(!PRACTICE && isUniv() && ME && !byKey.fincarry) byKey.fincarry = `<button class="btn" data-act="fincarry">📥 Bring Wording &amp; Settings from Practice</button>`;
+  if(isDev() && ME && !TRAINEE) byKey.backups = `<button class="btn" data-act="backups">🗄 Backups</button>`;   // b736
   /* b510: 🎓 Training, its own item in App Development (no toggle): from 🧪 Practice it opens Training; from Training,
      🧪 Practice takes you back. From the live app only once TRAIN_LINK_LIVE is on (practice first). */
   /* b512: two distinct items. From the live app each opens its own space; inside one, the other's item goes there,
@@ -26596,6 +26599,76 @@ function finCarryModal(){
       b.disabled = false; b.textContent = 'Bring them over';
     }catch(e){ err.textContent = e.message; b.disabled = false; b.textContent = 'Bring them over'; }
   });
+}
+/* App Development › 🗄 Backups (b736, Gita, 31 Dec 2026: "Let's build both"), App Developers only. Both apps show the last nightly
+   copy saved in Google Drive. In 🧪 Practice (practice first): load a copy back, or take everything back to a moment in the
+   last 30 days. Each names who did it and can be undone. */
+async function backupsModal(){
+  openModal(`${mHead('Backups')}<div class="m-body"><div class="cash-empty">Opening…</div></div>`);
+  const body = $('#modal .m-body'); let I;
+  try{ I = (await post({action:'backupInfo'})).result; }
+  catch(e){ if(body.isConnected) body.innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
+  if(!body.isConnected) return;
+  const L = I.last, late = !L || I.now - L.at > 36*3600e3;
+  const mb = n => (n/1048576).toFixed(1) + ' MB', cnt = n => Number(n||0).toLocaleString(LOCALE);
+  const nightly = PRACTICE ? `<div class="hint">A full copy of the live app is saved to a private Google Drive folder every night. The live app’s Backups shows the last one.</div>`
+    : L ? `<div class="hint">Last saved ${esc(fmtWhen(L.at))}: ${cnt(L.rows)} records, ${mb(L.size)}. ${L.kept===1?'1 copy is':cnt(L.kept)+' copies are'} kept.</div>
+        ${L.small ? '<div class="err">This copy has far fewer records than the one before, so no older copy was removed. Please check the app.</div>' : late ? '<div class="err">No new copy has been saved since then. Please check.</div>' : ''}
+        ${L.folder ? `<div><a class="btn btn-ghost" href="${esc(L.folder)}" target="_blank" rel="noopener">Open the folder</a></div>` : ''}`
+      : `<div class="hint">No copy has been saved yet. The first is made within a few minutes of the new Code.gs being deployed in Apps Script.</div>`;
+  const what = x => x.kind==='load' ? `loaded the copy of ${fmtWhen(x.to)}` : x.kind==='undo' ? `undid a change, back to ${fmtWhen(x.to)}` : `went back to ${fmtWhen(x.to)}`;
+  body.innerHTML = `<div class="bk">
+    <div class="ls-h">Nightly copy</div>${nightly}
+    ${I.practice ? `<div class="ls-h">Load a copy back</div>
+      <div class="hint">Download a copy from the Google Drive folder, then choose it here. Everything in practice becomes that copy, except Build Notes.</div>
+      <div class="hint" id="bkHas"></div>
+      <div class="bk-btns"><label class="btn btn-ghost">Choose a copy<input id="bkFile" type="file" hidden></label><button class="btn btn-primary" id="bkLoad" disabled>Load this copy</button></div>
+      <div class="ls-h">Go back in time</div>
+      ${I.can ? `<div class="hint">Everything in practice goes back to that moment, for everyone: records, people, roles, Build Notes and screenshots. Anyone who signed in after it signs in again.</div>
+      <div class="field"><label for="bkAt">Moment</label><input id="bkAt" type="datetime-local" min="${esc(toLocalInput(I.now - I.days*864e5 + 60000))}" max="${esc(toLocalInput(I.now))}" value="${esc(toLocalInput(I.now - 3600e3))}"></div>
+      <div><button class="btn btn-primary" id="bkBack">Go back</button></div>`
+      : `<div class="hint">Cloudflare does not allow this here${I.why ? ': ' + esc(I.why) : ''}.</div>`}
+      ${(I.log||[]).length ? `<div class="ls-h">Done here</div>${I.log.map(x=>`<div class="bk-row"><span>${esc(x.who)} ${esc(what(x))}<small>${esc(fmtWhen(x.at))}</small></span>${x.can && I.can ? `<button class="btn btn-sm btn-ghost" data-bkundo="${esc(x.id)}">Undo</button>` : ''}</div>`).join('')}` : ''}` : ''}
+    <div class="err" id="bkErr"></div></div>`;
+  if(!I.practice) return;
+  let copy = null;
+  const err = t => { const e = $('#bkErr'); if(e) e.textContent = t||''; };
+  const run = async (btn, words, payload, done) => {
+    const all = [...body.querySelectorAll('button,input')], label = btn.textContent, off = all.map(b=>b.disabled);
+    err(''); all.forEach(b=>{ b.disabled = true; }); btn.textContent = words;
+    try{
+      await post(payload);
+      try{ outboxSave([]); }catch(e){}          // unsent practice saves belong to what was there before
+      try{ const m = (await post({action:'me'})).result; if(m){ ME = m; ME_CACHE.set(ME); } }catch(e){}
+      const was = REV; await pull();
+      if(REV===was && BASE){ TAB_SEASON = ''; BASE.activeSeason = ''; await pull(); }   // the season on this screen is not in it: the one it has
+      renderAll();
+      try{ await notesPull(true); }catch(e){}
+      toast(done); if(body.isConnected) backupsModal();
+    }catch(e){ err(e.message); all.forEach((b,i)=>{ b.disabled = off[i]; }); btn.textContent = label; }
+  };
+  $('#bkFile').addEventListener('change', async e=>{
+    const f = e.target.files[0], has = $('#bkHas'), go = $('#bkLoad'); copy = null; go.disabled = true; has.textContent = ''; err('');
+    if(!f) return;
+    has.textContent = 'Reading…';
+    try{
+      const head = new Uint8Array(await f.slice(0,2).arrayBuffer()), zipped = head[0]===0x1f && head[1]===0x8b;   // some phones unzip it as they download it
+      if(zipped && typeof DecompressionStream==='undefined') throw new Error('This phone cannot open the copy. Update it, or use a computer.');
+      const c = JSON.parse(await (zipped ? new Response(f.stream().pipeThrough(new DecompressionStream('gzip'))) : f).text());
+      if(!c || c.kind!=='tbs-backup' || !c.tables) throw new Error('no');
+      copy = c;
+      const n = t => ((c.tables[t]||{}).rows||[]).length;
+      has.textContent = `Saved ${fmtWhen(c.at)}: ${cnt(n('_sales'))} sales, ${cnt(((c.people||{}).person||[]).length)} people.`; go.disabled = false;
+    }catch(x){ has.textContent = ''; err(/phone/.test(x.message) ? x.message : 'That file is not a full copy of the app.'); }
+  });
+  $('#bkLoad').addEventListener('click', async e=>{ const b = e.currentTarget; if(!copy) return;
+    if(await askSure('Load the copy of ' + fmtWhen(copy.at) + '? Everything everyone has done in practice since is replaced.', 'Load')) run(b, 'Loading…', {action:'backupLoad', copy}, 'Practice is now the copy of ' + fmtWhen(copy.at)); });
+  const back = $('#bkBack'); if(back) back.addEventListener('click', async ()=>{
+    const at = new Date($('#bkAt').value).getTime(); if(!at){ err('Choose a day and a time.'); return; }
+    if(await askSure('Take everything in practice back to ' + fmtWhen(at) + '? What everyone did after it goes.', 'Go back')) run(back, 'Going back…', {action:'rewindTo', at}, 'Practice is back at ' + fmtWhen(at)); });
+  body.querySelectorAll('[data-bkundo]').forEach(b=>b.addEventListener('click', async ()=>{
+    const x = I.log.find(y=>y.id===b.dataset.bkundo);
+    if(await askSure('Undo this? Practice goes back to just before ' + x.who + ' ' + what(x) + '. What everyone did after it goes.', 'Undo')) run(b, 'Undoing…', {action:'rewindTo', undo:x.id}, 'Undone'); }));
 }
 async function datesModal(){
   if(!FIN_ON) return;
@@ -44984,6 +45057,7 @@ document.addEventListener('click',async e=>{
   if(a==='ctadmin'){ ctAdminOpen(); return; }   // b510
   if(a==='spacehere'){ toast('You are in ' + t.dataset.sp + ' now. “Leave ' + t.dataset.sp.toLowerCase() + '” on the banner goes back to the live app.'); return; }   // b512
   if(a==='fincarry'){ finCarryModal(); return; }
+  if(a==='backups'){ backupsModal(); return; }   // b736
   if(a==='viewstop'){ viewAsStart(null); return; }
   if(a==='vaovron'){ vaOverride(true); return; }
   if(a==='recstart'){ recording(true); return; }   // b522

@@ -22,7 +22,7 @@ const SHEET_ACTIONS = /^(driveMap|syncSheets|setDriveFolder|setSeasonFolder|desc
 const IN_FLIGHT_MS = 15 * 60 * 1000;          // a spreadsheet run that never reported back
 
 export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, adminEmails, googleCertsUrl,
-                             reportUrl, reportSecret, practice, liveUrl, liveSecret, practiceSecret, readKey, aiRun, lowOn, actAsOn }) {
+                             reportUrl, reportSecret, practice, liveUrl, liveSecret, practiceSecret, readKey, aiRun, lowOn, actAsOn, pitr }) {
   const { store, kv, forget, dump, exportAll, importAll, exportSome, importSome } = makeSqlStore(exec);
   const ROLES_APART = true;   // b625: roles at places apart work together; live since b632 (Gita, 27 Dec)
   /* On the practice server the owners are the live server's (copied with the
@@ -756,7 +756,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     }
     if (action === 'signOut') { auth.signOut(p.s); return reply({ ok: true }); }
     // Google's spreadsheet side, calling in with the shared secret.
-    if (/^(reportExport|reportWriteBack|reportImport|reportState|mailTake)$/.test(action)) {
+    if (/^(reportExport|reportWriteBack|reportImport|reportState|reportBackup|reportBackupDone|mailTake)$/.test(action)) {
       const out = bridge(p);
       if (action === 'mailTake' && out.ok) { try { await notify.sendPush(); } catch (err) { console.log('push: ' + err); } }   // b430: phones too, each minute
       return reply(out);
@@ -818,6 +818,12 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       if (!practice || !me || !realAuth.isDev(me)) return reply({ ok: false, error: 'Only an App Developer can push settings, in the training space.' });
       const at = Date.now(); kv.setProp('soloSetupAt', String(at));
       return reply({ ok: true, result: { at } });
+    }
+    // b736: Backups (App Development › Backups), App Developers only.
+    if (/^(backupInfo|backupLoad|rewindTo)$/.test(action)) {
+      if (!me || !realAuth.isDev(me)) return reply({ ok: false, error: 'Only an App Developer can open Backups.' });
+      try { return reply({ ok: true, result: await backupAct(me, action, p) }); }
+      catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
     }
     if (action === 'soloSetup') {
       if (!practice || !me) return reply({ ok: false, error: 'Solo training is in the training space, signed in.' });
@@ -1777,6 +1783,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
         return { ok: true, result: notify.take(p.max) };
       }
       if (p.action === 'reportImport') return { ok: true, result: reportImport(p) };
+      if (p.action === 'reportBackup') return { ok: true, result: backupCopy() };
+      if (p.action === 'reportBackupDone') return { ok: true, result: backupDone(p) };
       if (p.action === 'reportState') return { ok: true, result: reportState(p) };
       return { ok: true, result: p.action === 'reportExport' ? reportExport(String(p.mode || 'tick')) : reportWriteBack(p.back || {}) };
     } catch (err) { return { ok: false, error: String(err && err.message || err) }; }
@@ -2033,6 +2041,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
     }
     if (p.what === 'past-tour') return pastTour(p.tour);
+    if (p.what === 'rewind-check') return canRewind().then(result => ({ ok: true, result }));   // b736: can this server go back in time? Changes nothing.
     if (p.what === 'file') {
       const id = String(p.id || '');
       if (!app.buildNotesAll_().some(n => n.text.indexOf('[\u{1F4CE}' + id + ']') >= 0)) return { ok: false, error: 'Only files in the Build Notes can be read here.' };
@@ -2093,6 +2102,87 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       if (row) row[vi] = JSON.stringify(v); else m.rows.push(m.cols.map((c, i) => i === ki ? 'subRegions' : i === vi ? JSON.stringify(v) : ''));
     }
   }
+  /* b736 (Gita, 31 Dec 2026: "Let's build both"): the nightly full copy in Google Drive, loading one back, and going back in time.
+     The copy: every record, setting, person and role. Read only: making it writes nothing. Google's script asks for it once a
+     night (backupTick_ in Code.gs) and says when it is saved (one row written), so Backups can show it. The pictures
+     (screenshots and receipts) are counted, not copied. */
+  function backupCopy() {
+    const props = kv.allProps();
+    Object.keys(props).forEach(k => { if (/^(dirtyLocs|cfInFlight|shareDirty|CF_|lastRenderError|vapidJwk|lastBackup|rewindLog)/.test(k)) delete props[k]; });
+    const pics = t => { try { const r = exec('SELECT COUNT(*) AS n, SUM(size) AS bytes FROM ' + t + ' WHERE part = 0')[0]; return { n: Number(r.n) || 0, bytes: Number(r.bytes) || 0 }; } catch (e) { return { n: 0, bytes: 0 }; } };
+    return { kind: 'tbs-backup', v: 1, at: Date.now(), build: CODE_BUILD, tables: exportAll(), props, people: auth.peopleRows(),
+      owners: auth.ownerList(), prefs: auth.prefRows(), pictures: { screenshots: pics('notefile'), receipts: pics('receipt') } };
+  }
+  function backupDone(p) {
+    const s = (v, n) => String(v == null ? '' : v).slice(0, n);
+    kv.setProp('lastBackup', JSON.stringify({ at: Date.now(), name: s(p.name, 80), rows: Number(p.rows) || 0, size: Number(p.size) || 0,
+      kept: Number(p.kept) || 0, small: !!p.small, folder: /^https:\/\/drive\.google\.com\//.test(String(p.folder || '')) ? s(p.folder, 200) : '' }));
+    return { saved: true };
+  }
+  /* Going back in time is Cloudflare's own (worker.js hands it in as pitr): the whole server, in place, to any moment of the last 30 days. */
+  const REWIND_DAYS = 30;
+  let REWIND = null;
+  async function canRewind() {
+    if (!pitr) return { can: false, why: 'This server has no way to go back in time.' };
+    try { const b = await pitr.mark() && await pitr.at(Date.now() - 60000); return { can: !!b, why: b ? '' : 'Cloudflare gave no point to go back to.' }; }
+    catch (err) { return { can: false, why: String(err && err.message || err).slice(0, 300) }; }
+  }
+  const rewindLog = () => { try { const l = JSON.parse(kv.getProp('rewindLog') || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } };
+  const noteRewind = x => kv.setProp('rewindLog', JSON.stringify([x].concat(rewindLog()).slice(0, 10)));
+  const backupLine = (email, action, text) => {
+    app.activitySheet_();
+    app.dbInsert_('_activity', { id: 'Abk' + Date.now().toString(36), ts: new Date(), season: '', who: auth.nameOf(email), action, text, locs: '', regions: '', moves: '',
+      undo: '', undoneAt: '', undoneBy: '', parts: '', undoneParts: '', jrn: '', redo: '', whoKey: 'e:' + String(email).toLowerCase() });
+  };
+  async function backupAct(me, action, p) {
+    const dev = String(me).toLowerCase();
+    if (action === 'backupInfo') {
+      let last = null; try { last = JSON.parse(kv.getProp('lastBackup') || 'null'); } catch (e) {}
+      const out = { practice: !!practice, now: Date.now(), last };
+      // The bookmarks themselves stay here.
+      if (practice) Object.assign(out, await canRewind(), { days: REWIND_DAYS, log: rewindLog().map(x => ({ id: x.id, kind: x.kind, who: x.who, at: x.at, to: x.to, can: !!x.undo && Date.now() - x.at < REWIND_DAYS * 864e5 })) });
+      return out;
+    }
+    if (!practice) throw new Error('This can only be done in the practice space for now.');
+    if (action === 'backupLoad') {
+      const c = p.copy;
+      if (!c || c.kind !== 'tbs-backup' || !c.tables || !c.props || !c.people || !(c.people.person || []).length || !(c.tables._seasons && c.tables._books))
+        throw new Error('That file is not a full copy of the app.');
+      let undo = ''; try { undo = pitr ? await pitr.mark() : ''; } catch (e) {}   // the moment before, so it can be taken back
+      fillPractice({ tables: c.tables, props: c.props, people: c.people, owners: c.owners || [], todoPrefs: c.prefs || [] });
+      noteRewind({ id: 'R' + Date.now().toString(36), kind: 'load', who: auth.nameOf(dev), at: Date.now(), to: Number(c.at) || 0, undo });
+      return { rows: Object.keys(c.tables).reduce((n, t) => n + (c.tables[t].rows || []).length, 0), at: Number(c.at) || 0 };
+    }
+    // rewindTo: a moment (at), or the moment before one of the changes listed (undo: its id).
+    const was = p.undo ? rewindLog().find(x => x.id === String(p.undo)) : null, to = was ? was.at : Number(p.at);
+    if (p.undo && !(was && was.undo)) throw new Error('That one can no longer be undone.');
+    if (!was && !(to > Date.now() - REWIND_DAYS * 864e5 && to <= Date.now())) throw new Error('Choose a moment in the last ' + REWIND_DAYS + ' days.');
+    if (!pitr) throw new Error('This server has no way to go back in time.');
+    if (REWIND) throw new Error('The practice space is already going back in time. Try again in a moment.');
+    const log = rewindLog(), session = auth.sessionRow(p.s), who = auth.nameOf(dev);
+    const mark = was ? was.undo : await pitr.at(to);
+    const undo = await pitr.restore(mark);
+    REWIND = { kind: was ? 'undo' : 'rewind', me: dev, who, at: Date.now(), to, undo, log, session, rev: Number(kv.getProp('rev') || 0) };
+    return { to };
+  }
+  /* The server restarts into the past, which knows nothing of what came after; the Worker hands these back to it then. */
+  let takenAt = 0;                                                    // one request carries it out; another may if that one never did
+  const rewindTake = () => { if (!REWIND || Date.now() - takenAt < 15000) return null; takenAt = Date.now(); return REWIND; };
+  function rewindFinish(d) {
+    const id = 'R' + Number(d.at).toString(36);
+    if ((rewindLog()[0] || {}).id === id) return { ok: true };       // told twice
+    app.sheetMemoClear_(); app.setSeasonContext_('');
+    kv.setProp('rewindLog', JSON.stringify(d.log || []));
+    noteRewind({ id, kind: d.kind, who: d.who, at: d.at, to: d.to, undo: d.undo });
+    auth.sessionPut(d.session);                                       // who did it stays signed in
+    // Past the revision it had, so every phone fetches afresh.
+    kv.setProp('rev', String(Math.max(Number(d.rev) || 0, Number(kv.getProp('rev') || 0)) + 1));
+    app.cacheClear_();
+    const day = new Date(d.to).toLocaleString('en-GB', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
+    backupLine(d.me, 'rewind', d.kind === 'undo' ? 'Undid a change made in Backups: everything is as it was at ' + day + ' IST' : 'Took everything back to ' + day + ' IST');
+    app.sheetMemoClear_(); app.cacheClear_();
+    return { ok: true };
+  }
   async function practiceReset() {
     if (!practice || !liveUrl || !liveSecret) throw new Error('The practice space is not connected to the live app yet (LIVE_URL and LIVE_SECRET).');
     let r;
@@ -2101,19 +2191,24 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       r = JSON.parse(await res.text());
     } catch (err) { throw new Error('The live app could not be reached. Try again in a moment.'); }
     if (!r || !r.ok) throw new Error('The live app would not share a copy: ' + ((r && r.error) || 'no answer'));
+    fillPractice(r.result);
+  }
+  /* Practice becomes this copy: the live app as it is now (above), or a nightly copy from Google Drive (b736). */
+  function fillPractice(copy) {
+    const keepLog = kv.getProp('rewindLog');                   // b736: what Backups can still take back
     const rev = Number(kv.getProp('rev') || 0);
     const vapid = kv.getProp('vapidJwk');                      // b430: this server's own phone-notification key stays
     /* b511 (Gita, 20 Dec: her practice Build Notes were erased by "Start practice over"): the notes live only
        in practice and wait there to be built, so the copy from live keeps them. Their unchanged rows are not
        rewritten (importAll writes only what differs), and their screenshots (notefile) were never touched. */
-    const tables = Object.assign({}, r.result.tables || {});
+    const tables = Object.assign({}, copy.tables || {});
     /* b557: live has Build Notes of its own now (Gita, 23 Dec: "build notes in live and in practice"); practice keeps
        its own and never takes live's. */
     delete tables._buildnotes;
     if (app.dbHas_('_buildnotes')) { const keep = exportAll()._buildnotes; if (keep) tables._buildnotes = keep; }
     /* b572: what each person was already told about is worked out afresh from the new copy (notify.js check and
        checkPush), so a start-over never emails or pushes the live items it brings in. */
-    const props = Object.assign({}, r.result.props || {});
+    const props = Object.assign({}, copy.props || {});
     Object.keys(props).forEach(k => { if (/^(mailSeen|pushSeen):/.test(k)) delete props[k]; });
     /* b674: last year's gross sales are only in practice so far, so a start-over keeps them. */
     try {
@@ -2123,12 +2218,13 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     try { pastKeep(tables, props); } catch (e) { console.log('past tour kept: ' + e); }   // b727
     importAll(tables, props);
     if (vapid) kv.setProp('vapidJwk', vapid);
-    auth.replacePeople(r.result.people || {});
-    if (Array.isArray(r.result.todoPrefs)) auth.replaceTodoPrefs(r.result.todoPrefs);
-    kv.setProp('liveOwners', (r.result.owners || []).join(','));
+    if (keepLog) kv.setProp('rewindLog', keepLog);
+    auth.replacePeople(copy.people || {});
+    if (Array.isArray(copy.todoPrefs)) auth.replaceTodoPrefs(copy.todoPrefs);
+    kv.setProp('liveOwners', (copy.owners || []).join(','));
     kv.setProp('practiceSeeded', String(Date.now()));
     // On past both copies' revisions, so every phone in practice fetches afresh.
-    kv.setProp('rev', String(Math.max(rev, Number((r.result.props || {}).rev || 0)) + 1));
+    kv.setProp('rev', String(Math.max(rev, Number((copy.props || {}).rev || 0)) + 1));
     app.sheetMemoClear_(); app.setSeasonContext_(''); app.cacheClear_();
     /* The wording as live had it at this copy (b288), so bringing wording back
        to live can tell which side changed a word since: practice, live, or both. */
@@ -2320,5 +2416,5 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     exec('DELETE FROM session WHERE token = ?', String(token));
     exec('INSERT INTO session (token, email, exp, made) VALUES (?, ?, ?, ?)', String(token), String(email).toLowerCase(), Date.now() + 400 * 864e5, Date.now());
   }
-  return { soloSeed, soloSession, soloApply, answer, request, bridge, relay, auth, warm, refreshFx, rateNow, fxOn, fetchWanted, housekeeping, rev, kv, store, forget, dump, build: CODE_BUILD, web, app };
+  return { rewindTake, rewindFinish, soloSeed, soloSession, soloApply, answer, request, bridge, relay, auth, warm, refreshFx, rateNow, fxOn, fetchWanted, housekeeping, rev, kv, store, forget, dump, build: CODE_BUILD, web, app };
 }
