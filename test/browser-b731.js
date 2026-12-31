@@ -57,6 +57,8 @@ const SIZES = [{ tag: 'iPhone SE', w: 320, h: 568, touch: 1 }, { tag: 'Android',
       ck(T + 'App Access: a person with two roles at one place is one line, "Event Lead, Seller"', JSON.stringify(one) === '[1,true]', one);
       if (!live) { const pe = await p.evaluate(() => [ppEvtParen('ev_w'), placeLabel({ kind: 'event', name: 'Warsaw', regionName: 'Poland', seasonName: "Book Tour '27" })]);
         ck(T + 'a chosen event reads "Warsaw (Poland - Book Tour \'27)"', pe[0] === "Warsaw (Poland - Book Tour '27)" && pe[1] === pe[0], pe); }
+      const et = await p.evaluate(() => { const T = finExpTotals([{ id: 'a', kind: 'record', status: 'recorded', usd: 10 }, { id: 'b', kind: 'reimburse', status: 'pending', usd: 3, amt: 400, cur: 'INR' }]); return [T.current, T.expect, T.due]; });
+      ck(T + 'Expenses box: paid counts only what isn\'t waiting to be paid back ($10), Expected adds the paybacks', et[0] === 10 && Math.abs(et[1] - 10 - et[2]) < 0.001, et);
       ck(T + 'no page errors', !p.errs.length, p.errs); await p.context().close();
       if (live) continue;
       // Training: Add fake stock, for a seller there.

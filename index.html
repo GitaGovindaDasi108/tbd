@@ -25519,14 +25519,20 @@ function finExpList(){
    books; what is paid back, and shown as paid back, is always the original. */
 const RB_FIX_ON = true;   // b356 practice; live since b357 (Gita, 6 Dec)
 const rbFix = x => RB_FIX_ON && x && x.rb0 ? Object.assign({}, x, {amt:x.rb0.amt, usd:x.rb0.usd}) : x;
+const EXP_PAID_FIX_ON = true;   // b731: live
 function finExpTotals(list){
-  const T = {all:0, due:0, dueN:0, dueOut:{}};
+  const T = {all:0, due:0, dueN:0, dueOut:{}, paid:0};
   list.forEach(x=>{
     if(x.status==='declined' || x.partnerId) return;
     const u = x.usd || 0; T.all += u; if(!x.usdExact) T.est = 1;
     if(x.kind==='reimburse' && x.status==='pending'){ const y = rbFix(x); T.due += y.usd || 0; T.dueN++; (T.dueList = T.dueList || []).push(y); if(!x.usdExact) T.estDue = 1; }
+    else T.paid += u;
   });
-  T.current = T.all - T.due;
+  /* b731 (Gita, 31 Dec 2026, on her card "Fix the 'Waiting to be paid back' figure so it never goes below zero?": "Yes, fix it"):
+     what is paid counts only expenses not waiting to be paid back, so a payback whose books moved on (taking part of the shipping)
+     can no longer push it below zero. Expected is that plus the paybacks in full. */
+  T.current = EXP_PAID_FIX_ON ? T.paid : T.all - T.due;
+  T.expect = EXP_PAID_FIX_ON ? T.paid + T.due : T.all;
   T.from = srcPaid([].concat(list));   // b722
   if(list.length===undefined || !finYrOn()) return T;
   T.old = (finExpList.old || []).map(rbFix);   // b716
@@ -25721,7 +25727,7 @@ function finMix(o){
   return ks.map(c=>c==='USD' ? finUsd(o[c]) : cashFmt(o[c], c)).join(' + ');
 }
 function finExpFigs(T){
-  const ex = {l:'Expenses', v:finUsd(T.current, T.est), sub:'', ex:T.due > 0.004 ? 'Expected ' + finUsd(T.all, T.est) : '',
+  const ex = {l:'Expenses', v:finUsd(T.current, T.est), sub:'', ex:T.due > 0.004 ? 'Expected ' + finUsd(T.expect, T.est) : '',
     old: T.old && T.old.length ? (k=>k[0]==='y' ? 'From ' + (Number(k.slice(2)) - 1) + (Number(k.slice(2)) > 2027 ? ' and before' : '') : 'From before')(finYrKey()) + ', still to pay back: ' + (finPayText(T.old) || finUsd(T.old.reduce((t, x)=>t + (x.usd||0), 0))) : '',
     from: (T.from||[]).map(([k, v])=>k + ' paid ' + v + ' of this')};
   return [ex, {l:'Reimbursements Due', v:esc(finPayText(T.dueList || []) || finUsd(0)), sub: T.dueN ? T.dueN + ' to be reimbursed' : ''}];
