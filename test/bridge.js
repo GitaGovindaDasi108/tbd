@@ -50,6 +50,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   m.init();
   const googleSalesBefore = m.sheet('_sales').grid.length;
   m.run("propSet_('CF_URL', " + JSON.stringify(CF) + "); propSet_('CF_SECRET', " + JSON.stringify(SECRET) + "); propSet_('CF_LIVE', 'yes')");
+  m.run("propSet_('BACKUP_DAY', new Date(Date.now() - 5 * 60000).toISOString().slice(0, 10))");   // b736: tonight's copy is already saved (backup736.js tests it)
 
   // Records on the Cloudflare server.
   let st = cf({ action: 'getState' }).state;

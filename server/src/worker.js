@@ -14,6 +14,7 @@ const CORS = {
   'Access-Control-Allow-Headers': 'Content-Type'
 };
 const HOUR = 3600 * 1000;
+const REWIND_HEADER = 'X-Tbs-Rewind';
 // Open sockets allowed at once. The tour has a few dozen phones; this is only a
 // ceiling against something opening thousands (the oldest are closed first).
 const MAX_SOCKETS = 400;
@@ -50,6 +51,10 @@ export class TbsServer extends DurableObject {
       // The read-only key (b253): lets Claude read the records, nothing more.
       readKey: env.READ_KEY || '',
       // Cloudflare's image reader (b360), for UPI statement screenshots: free daily allowance.
+      /* Cloudflare's own 30-day rewind (b736): this object's whole database, in place. It happens at the next start,
+         so the Worker below restarts it (rewindRestart) and then hands it what must outlive the rewind (rewindFinish). */
+      pitr: ctx.storage.getCurrentBookmark ? { mark: () => ctx.storage.getCurrentBookmark(),
+        at: t => ctx.storage.getBookmarkForTime(t), restore: b => ctx.storage.onNextSessionRestoreBookmark(b) } : null,
       aiRun: env.AI ? (model, input) => env.AI.run(model, input) : null
     });
   }
@@ -65,6 +70,8 @@ export class TbsServer extends DurableObject {
 
     await this.srv.warm();                       // rates in hand before the rules ask
     const text = await this.srv.request(e);      // sign-in check, then the whole request
+    const back = this.srv.rewindTake();          // b736: about to go back in time; the Worker takes it from here
+    if (back) return new Response(text, { headers: { [REWIND_HEADER]: encodeURIComponent(JSON.stringify(back)) } });
     // Anything the rules wanted from the web and did not have: fetched now, for next time.
     this.ctx.waitUntil(this.srv.fetchWanted());
     this.tellPhones();                            // a save: every open app hears at once
@@ -72,6 +79,10 @@ export class TbsServer extends DurableObject {
     if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + HOUR);
     return new Response(text, { headers: Object.assign({ 'Content-Type': 'application/json' }, CORS) });
   }
+
+  // b736: called by the Worker below only (never from the web).
+  rewindRestart() { this.ctx.abort('Going back in time'); }
+  rewindFinish(d) { const r = this.srv.rewindFinish(d); this.tellPhones(); return r; }
 
   async alarm() {
     await this.srv.warm();
@@ -115,6 +126,22 @@ export default {
     if (request.method === 'OPTIONS') return new Response(null, { headers: CORS });
     const url = new URL(request.url);
     if (url.pathname === '/favicon.ico') return new Response(null, { status: 204 });
-    return env.TBS.get(env.TBS.idFromName('main')).fetch(request);
+    const main = () => env.TBS.get(env.TBS.idFromName('main'));
+    const res = await main().fetch(request);
+    const back = res.headers.get(REWIND_HEADER);
+    return back ? goBack(main, await res.text(), JSON.parse(decodeURIComponent(back))) : res;
   }
 };
+
+/* b736: restart the object, which comes up in the past, then tell it what it cannot know (the revision to pass,
+   who did it, how to undo it). A fresh handle each time: the old one dies with the restart. */
+async function goBack(main, text, d) {
+  const json = t => new Response(t, { headers: Object.assign({ 'Content-Type': 'application/json' }, CORS) });
+  try { await main().rewindRestart(); } catch (err) {}        // the restart itself ends this call
+  let why = '';
+  for (let i = 0; i < 6; i++) {
+    try { await main().rewindFinish(d); return json(text); }
+    catch (err) { why = String(err && err.message || err); await new Promise(r => setTimeout(r, 300 * (i + 1))); }
+  }
+  return json(JSON.stringify({ ok: false, error: 'The app restarted but could not finish going back in time: ' + why }));
+}

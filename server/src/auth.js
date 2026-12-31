@@ -248,6 +248,11 @@ export function makeAuth({ exec, clientId, adminEmails, fetchImpl, now, certsUrl
     todoPrefRows() {
       return exec("SELECT email, key, value FROM pref WHERE key IN ('myTodo', 'pendExp', 'lowOff')");
     },
+    /* b736: everyone's settings, for the nightly copy in Google Drive. */
+    prefRows() { return exec('SELECT email, key, value FROM pref'); },
+    /* b736: a sign-in kept through a rewind (worker.js), for the person who made it. */
+    sessionRow(token) { return exec('SELECT token, email, exp, made FROM session WHERE token = ?', String(token || ''))[0] || null; },
+    sessionPut(r) { if (r && r.token) exec('INSERT OR REPLACE INTO session (token, email, exp, made) VALUES (?, ?, ?, ?)', String(r.token), String(r.email), Number(r.exp), Number(r.made)); },
     /* Practice takes them as live has them: what live no longer has goes; only rows that differ are written. */
     replaceTodoPrefs(rows) {
       const id = r => String(r.email) + '\n' + String(r.key), want = {}, have = {};

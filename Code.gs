@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b735';
+var SERVER_BUILD = 'b736';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -8007,11 +8007,44 @@ function withMirror_(ex, fn) {
 
 /* The minute trigger, and "Sync sheet", when connected: draw what the server
    says needs drawing (or everything, for Sync sheet), and report back. */
+/* b736 (Gita, 31 Dec 2026: "Let's build both"): once a night, just after 5:30 AM IST (when Cloudflare's daily allowance starts
+   again), a full copy of the records, settings, people and roles is saved in a private folder of this Google account. The
+   newest 14 are kept; older ones go to Drive's trash. The day is remembered here, in Google, so asking costs the server
+   nothing. The copies hold people's phones and emails: the app never shares this folder. A copy that fails is tried again
+   half an hour later. */
+var BACKUP_KEEP_ = 14, BACKUP_FOLDER_ = 'Book app nightly copies (private)', BACKUP_NAME_ = 'Book app copy ';
+function backupTick_(cfg) {
+  var day = new Date(Date.now() - 5 * 60000).toISOString().slice(0, 10);     // a new day begins at 5:35 AM IST
+  if (String(propGet_('BACKUP_DAY') || '') === day || tempGet_('backup_try')) return;
+  tempPut_('backup_try', '1', 1800);
+  var c = cfCall_(cfg, { action: 'reportBackup' }), rows = 0;
+  Object.keys(c.tables || {}).forEach(function (t) { rows += (c.tables[t].rows || []).length; });
+  if (!rows || !((c.people || {}).person || []).length) throw new Error('the copy came back empty');
+  var name = BACKUP_NAME_ + Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd HH.mm') + '.json.gz';
+  var folder = backupFolder_();
+  var file = folder.createFile(Utilities.gzip(Utilities.newBlob(JSON.stringify(c), 'application/json'), name));
+  propSet_('BACKUP_DAY', day);
+  // Far fewer records than last time: something may be wrong, so the older copies are all left alone.
+  var small = rows < Number(propGet_('BACKUP_ROWS') || 0) / 2, kept = 0;
+  if (!small) propSet_('BACKUP_ROWS', rows);
+  var mine = [], it = folder.getFiles();
+  while (it.hasNext()) { var f = it.next(), n = String(f.getName()); if (n.indexOf(BACKUP_NAME_) === 0 && /\.json\.gz$/.test(n)) mine.push({ n: n, f: f }); }
+  mine.sort(function (a, b) { return a.n < b.n ? 1 : a.n > b.n ? -1 : 0; });
+  mine.forEach(function (x, i) { if (small || i < BACKUP_KEEP_) kept++; else x.f.setTrashed(true); });
+  cfCall_(cfg, { action: 'reportBackupDone', name: name, rows: rows, size: file.getSize(), kept: kept, small: small, folder: folder.getUrl() });
+}
+function backupFolder_() {
+  var id = String(propGet_('BACKUP_FOLDER_ID') || ''), f = null;
+  if (id) { try { f = DriveApp.getFolderById(id); if (f.isTrashed()) f = null; } catch (e) { f = null; } }
+  if (!f) { f = DriveApp.createFolder(BACKUP_FOLDER_); propSet_('BACKUP_FOLDER_ID', f.getId()); }
+  return f;
+}
 function cfTick_(force) {
   var cfg = cfConfig_();
   // b385 (Gita): emails go out from a separate account (mailer/Mailer.gs), unless SEND_EMAILS is 'yes' here.
   if (String(propGet_('SEND_EMAILS') || '') === 'yes') { try { cfMail_(cfg); } catch (e) { console.log('notification emails: ' + e); } }
   try { poFeedTick_(cfg); } catch (e) { console.log('pre-order sheets: ' + e); }   // b464
+  if (!force) { try { backupTick_(cfg); } catch (e) { console.log('nightly copy: ' + e); } }   // b736
   var ex = cfCall_(cfg, { action: 'reportExport', mode: force ? 'sync' : 'tick' });
   if (ex.idle) return;
   var r = withMirror_(ex, function () { return force ? syncSheets(true) : syncEverySeason_(); });
