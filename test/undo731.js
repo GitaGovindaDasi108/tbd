@@ -1,5 +1,5 @@
-/* node test/b730.js   (real server code)
-   b730 (Gita, 31 Dec 2026): one ↶ takes back a whole reconciliation ("When you click undo on a reconciliation submission, it should undo
+/* node test/undo731.js   (real server code)
+   b731 (Gita, 31 Dec 2026): one ↶ takes back a whole reconciliation ("When you click undo on a reconciliation submission, it should undo
    everything, not pieces one at a time") and ↷ brings it all back; "Add fake stock" works only in the training space, for anyone with a
    role there; Solo's "Revert to live app" copies the live records; the Reconcile notes reach App Developers, not only the owner. */
 const path = require('path'), ROOT = path.join(__dirname, '..');
@@ -71,5 +71,5 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
     ck('Revert to live app: the copy is the live records (7 at Delhi)', c.ok && at && Number(at.qty) === 7, [c.error, at]);
   }
   t.forEach(([n, ok]) => console.log((ok ? 'PASS ' : 'FAIL ') + n));
-  const bad = t.filter(x => !x[1]).length; console.log(bad ? bad + ' FAILED' : 'b730: all ' + t.length + ' passed'); process.exit(bad ? 1 : 0);
+  const bad = t.filter(x => !x[1]).length; console.log(bad ? bad + ' FAILED' : 'undo731: all ' + t.length + ' passed'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

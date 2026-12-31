@@ -1,5 +1,5 @@
-/* node test/sheetyears730.js
-   b730 (Gita, 31 Dec 2026: "At the start of the new year, we get new spreadsheets for 2027 - they are named/labaled as such and 2026
+/* node test/sheetyears731.js
+   b731 (Gita, 31 Dec 2026: "At the start of the new year, we get new spreadsheets for 2027 - they are named/labaled as such and 2026
    are named/labeled as such"; her answer: new 2027 files with only 2027, and "2026 spreadsheets may change if we reconcile accounts
    after the Jan 1 date"): Global Level and Year-Round have a file per year, each kept up to date; a season's file stays one file. */
 const m = require(__dirname + '/mini.js');
@@ -41,4 +41,4 @@ const yr = m.run("setSeasonContext_('" + SA + "'); var n_ = eachSheetYear_('" + 
 ck('a Year-Round region gets its 2027 file too', yr === 'Poland — Year-Round 2027 — Book Sales', yr);
 if (0 && process.env.DUMP) { const g = file("0 — Global Level 2027 — Book Sales").getSheetByName("All Seasons").grid; console.log(JSON.stringify(g.slice(0, 30))); console.log(Object.values(SpreadsheetApp._files).map(f => f.getName())); }
 t.forEach(([n, ok]) => console.log((ok ? 'PASS ' : 'FAIL ') + n));
-const bad = t.filter(x => !x[1]).length; console.log(bad ? bad + ' FAILED' : 'sheetyears730: all ' + t.length + ' passed'); process.exit(bad ? 1 : 0);
+const bad = t.filter(x => !x[1]).length; console.log(bad ? bad + ' FAILED' : 'sheetyears731: all ' + t.length + ' passed'); process.exit(bad ? 1 : 0);
