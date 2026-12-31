@@ -12,10 +12,10 @@ const { DatabaseSync } = require('node:sqlite');
   const quiet = console.log; console.log = () => {};
   const t = [], day = 864e5;
   const { makeServer } = await import(path.join(ROOT, 'server', 'src', 'core.js'));
-  let writes = 0;
+  let writes = 0, googleNow = null;
   const sqlOf = db => (sql, ...p) => { const st = db.prepare(sql); if (/^\s*select/i.test(sql)) return st.all(...p); const r = st.run(...p); if (/^\s*(insert|update|delete)/i.test(sql)) writes += Number(r.changes); return []; };
   const liveDb = new DatabaseSync(':memory:'), CF = 'https://cf.example/', SECRET = 'bridge-secret-123', PHRASE = 'read-only-copy-phrase';
-  const live = makeServer({ exec: sqlOf(liveDb), timeZone: 'UTC', fetchImpl: async () => { throw new Error('offline'); }, googleClientId: 'c',
+  const live = makeServer({ exec: sqlOf(liveDb), timeZone: 'UTC', fetchImpl: async (u, init) => { if (u !== 'https://g.example/' || !googleNow) throw new Error('offline'); const x = await googleNow(JSON.parse(init.body)); return { status: 200, text: async () => x }; }, googleClientId: 'c',
     adminEmails: 'owner@example.com', reportUrl: 'https://g.example/', reportSecret: SECRET, practiceSecret: PHRASE });
   const sess = (db, tok, email) => sqlOf(db)('INSERT INTO session (token, email, exp, made) VALUES (?, ?, ?, ?)', tok, email, Date.now() + day, Date.now());
   const ask = async (srv, p) => JSON.parse(await srv.request({ postData: { contents: JSON.stringify(p) } }));
@@ -72,6 +72,19 @@ const { DatabaseSync } = require('node:sqlite');
   m.run("propSet_('BACKUP_ROWS', '999999')"); atTime(base + 17 * day); tick();
   last = JSON.parse(live.kv.getProp('lastBackup'));
   t.push(['a copy with far fewer records removes no older one, and says so', folder.files.filter(f => /^Book app copy/.test(f.n) && !f.trash).length === 15 && last.small === true]);
+  // b737: Backup now, asked for in the app and made by Google.
+  m.run("propSet_('BACKUP_ROWS', '1')");
+  const nights = () => folder.files.filter(f => /^Book app copy \d/.test(f.n) && !f.trash).length, asks = () => folder.files.filter(f => /asked for/.test(f.n) && !f.trash).length;
+  const n1 = nights(), nightAt = JSON.parse(live.kv.getProp('lastBackup')).nightAt;
+  let reach = 'new', got = []; googleNow = async body => { got.push(body); if (reach === 'off') throw new Error('x'); if (reach === 'old') return '{"ok":false,"error":"Unknown action: backupNow"}'; return JSON.stringify(m.call(body)); };
+  for (let i = 0; i < 16; i++) { atTime(base + 17 * day + (i + 1) * 60000); const r = await L({ action: 'backupNow', by: 'Someone Else' }); if (!r.ok) t.push(['Backup now: ' + r.error, false]); }
+  last = JSON.parse(live.kv.getProp('lastBackup'));
+  t.push(['Backup now: 16 presses keep the newest 14 of their own, and every nightly copy stays', asks() === 14 && nights() === Math.min(n1, 14) && last.kept === nights()]);
+  t.push(['…named for who really pressed it, and the last nightly time is kept', !!last.by && last.by !== 'Someone Else' && last.nightAt === nightAt]);
+  await L({ action: 'peopleAdd', email: 'ravi@example.com', name: 'Ravi', role: 'RL', placeId: 'rg_it' }); sess(liveDb, 'Lravi', 'ravi@example.com');
+  t.push(['…App Developers only', !(await ask(live, { s: 'Lravi', action: 'backupNow' })).ok && !(await ask(live, { action: 'backupNow' })).ok]);
+  reach = 'old'; t.push(['…with the old Code.gs in Google, it says to paste the new one', /Paste it into Apps Script/.test((await L({ action: 'backupNow' })).error)]);
+  reach = 'off'; t.push(['…and when Google cannot be reached', /could not be reached/.test((await L({ action: 'backupNow' })).error)]);
   global.Date = RealDate;
   // The minute job itself reaches it; a "Sync sheet" someone waits for does not.
   m.run("propDel_('BACKUP_DAY'); tempDel_('backup_try')"); calls.length = 0; m.sync(false);
@@ -113,6 +126,7 @@ const { DatabaseSync } = require('node:sqlite');
   const sales = async () => (await P({ action: 'getState', season: SA })).state.sales.map(x => x.saleId).sort().join();
   const sell = id => P({ action: 'sell', season: SA, saleId: id, location: 'wh_it', bookId: 'sr_en', legs: [{ type: 'Cash', cur: 'EUR', amt: 35 }] });
 
+  t.push(['practice has no Backup now', !(await P({ action: 'backupNow' })).ok]);
   // ---- 2. loading a copy back
   let info = (await P({ action: 'backupInfo' })).result;
   t.push(['an App Developer sees it can go back, with nothing done yet', info.can === true && info.practice && info.log.length === 0]);

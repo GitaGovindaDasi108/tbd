@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b736';
+var SERVER_BUILD = 'b737';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -8012,26 +8012,33 @@ function withMirror_(ex, fn) {
    newest 14 are kept; older ones go to Drive's trash. The day is remembered here, in Google, so asking costs the server
    nothing. The copies hold people's phones and emails: the app never shares this folder. A copy that fails is tried again
    half an hour later. */
-var BACKUP_KEEP_ = 14, BACKUP_FOLDER_ = 'Book app nightly copies (private)', BACKUP_NAME_ = 'Book app copy ';
+var BACKUP_KEEP_ = 14, BACKUP_FOLDER_ = 'Book app nightly copies (private)', BACKUP_NAME_ = 'Book app copy ', BACKUP_ASKED_ = 'Book app copy asked for ';
 function backupTick_(cfg) {
   var day = new Date(Date.now() - 5 * 60000).toISOString().slice(0, 10);     // a new day begins at 5:35 AM IST
   if (String(propGet_('BACKUP_DAY') || '') === day || tempGet_('backup_try')) return;
   tempPut_('backup_try', '1', 1800);
+  backupMake_(cfg, '');
+  propSet_('BACKUP_DAY', day);
+}
+/* The copy itself. by: whoever pressed Backup now (b737, Gita, 31 Dec 2026), '' for the nightly one. The newest 14 of each
+   kind are kept apart, so pressing it often never pushes a nightly copy out. */
+function backupMake_(cfg, by) {
   var c = cfCall_(cfg, { action: 'reportBackup' }), rows = 0;
   Object.keys(c.tables || {}).forEach(function (t) { rows += (c.tables[t].rows || []).length; });
   if (!rows || !((c.people || {}).person || []).length) throw new Error('the copy came back empty');
-  var name = BACKUP_NAME_ + Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd HH.mm') + '.json.gz';
+  var name = (by ? BACKUP_ASKED_ : BACKUP_NAME_) + Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd HH.mm') + '.json.gz';
   var folder = backupFolder_();
   var file = folder.createFile(Utilities.gzip(Utilities.newBlob(JSON.stringify(c), 'application/json'), name));
-  propSet_('BACKUP_DAY', day);
   // Far fewer records than last time: something may be wrong, so the older copies are all left alone.
-  var small = rows < Number(propGet_('BACKUP_ROWS') || 0) / 2, kept = 0;
+  var small = rows < Number(propGet_('BACKUP_ROWS') || 0) / 2, kept = 0;   // kept: nightly ones
   if (!small) propSet_('BACKUP_ROWS', rows);
-  var mine = [], it = folder.getFiles();
-  while (it.hasNext()) { var f = it.next(), n = String(f.getName()); if (n.indexOf(BACKUP_NAME_) === 0 && /\.json\.gz$/.test(n)) mine.push({ n: n, f: f }); }
-  mine.sort(function (a, b) { return a.n < b.n ? 1 : a.n > b.n ? -1 : 0; });
-  mine.forEach(function (x, i) { if (small || i < BACKUP_KEEP_) kept++; else x.f.setTrashed(true); });
-  cfCall_(cfg, { action: 'reportBackupDone', name: name, rows: rows, size: file.getSize(), kept: kept, small: small, folder: folder.getUrl() });
+  var night = [], asked = [], it = folder.getFiles();
+  while (it.hasNext()) { var f = it.next(), n = String(f.getName()); if (n.indexOf(BACKUP_NAME_) === 0 && /\.json\.gz$/.test(n)) (n.indexOf(BACKUP_ASKED_) === 0 ? asked : night).push({ n: n, f: f }); }
+  [night, asked].forEach(function (list) {
+    list.sort(function (a, b) { return a.n < b.n ? 1 : a.n > b.n ? -1 : 0; });
+    list.forEach(function (x, i) { if (small || i < BACKUP_KEEP_) { if (list === night) kept++; } else x.f.setTrashed(true); });
+  });
+  cfCall_(cfg, { action: 'reportBackupDone', name: name, rows: rows, size: file.getSize(), kept: kept, small: small, by: by, folder: folder.getUrl() });
 }
 function backupFolder_() {
   var id = String(propGet_('BACKUP_FOLDER_ID') || ''), f = null;
@@ -8078,6 +8085,7 @@ function cfForwarded_(p) {
   var cfg = cfConfig_();
   if (!cfg || String(p.secret || '') !== cfg.secret) return JSON.stringify({ ok: false, error: 'Not allowed.' });
   var inner = p.params || {};
+  if (inner.action === 'backupNow') { backupMake_(cfg, String(inner.by || 'An App Developer')); return JSON.stringify({ ok: true, result: { saved: true } }); }   // b737
   var ex = cfCall_(cfg, { action: 'reportExport', mode: inner.action === 'syncSheets' ? 'sync' : 'forward' });
   var r = withMirror_(ex, function () {
     return handle({ postData: { contents: JSON.stringify(inner) } }).getContent();

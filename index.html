@@ -4034,7 +4034,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b736</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b737</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -26609,13 +26609,13 @@ async function backupsModal(){
   try{ I = (await post({action:'backupInfo'})).result; }
   catch(e){ if(body.isConnected) body.innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
   if(!body.isConnected) return;
-  const L = I.last, late = !L || I.now - L.at > 36*3600e3;
+  const L = I.last, late = !L || I.now - (L.nightAt || L.at) > 36*3600e3;
   const mb = n => (n/1048576).toFixed(1) + ' MB', cnt = n => Number(n||0).toLocaleString(LOCALE);
   const nightly = PRACTICE ? `<div class="hint">A full copy of the live app is saved to a private Google Drive folder every night. The live app’s Backups shows the last one.</div>`
-    : L ? `<div class="hint">Last saved ${esc(fmtWhen(L.at))}: ${cnt(L.rows)} records, ${mb(L.size)}. ${L.kept===1?'1 copy is':cnt(L.kept)+' copies are'} kept.</div>
-        ${L.small ? '<div class="err">This copy has far fewer records than the one before, so no older copy was removed. Please check the app.</div>' : late ? '<div class="err">No new copy has been saved since then. Please check.</div>' : ''}
-        ${L.folder ? `<div><a class="btn btn-ghost" href="${esc(L.folder)}" target="_blank" rel="noopener">Open the folder</a></div>` : ''}`
-      : `<div class="hint">No copy has been saved yet. The first is made within a few minutes of the new Code.gs being deployed in Apps Script.</div>`;
+    : L ? `<div class="hint">Last saved ${esc(fmtWhen(L.at))}${L.by ? ' by ' + esc(L.by) : ''}: ${cnt(L.rows)} records, ${mb(L.size)}. ${L.kept===1?'1 nightly copy is':cnt(L.kept)+' nightly copies are'} kept.</div>
+        ${L.small ? '<div class="err">This copy has far fewer records than the one before, so no older copy was removed. Please check the app.</div>' : late ? '<div class="err">No nightly copy has been saved for more than a day. Please check.</div>' : ''}
+        <div class="bk-btns"><button class="btn btn-primary" id="bkNow">Backup now</button>${L.folder ? `<a class="btn btn-ghost" href="${esc(L.folder)}" target="_blank" rel="noopener">Open the folder</a>` : ''}</div>`
+      : `<div class="hint">No copy has been saved yet. The first is made within a few minutes of the new Code.gs being deployed in Apps Script.</div><div class="bk-btns"><button class="btn btn-primary" id="bkNow">Backup now</button></div>`;
   const what = x => x.kind==='load' ? `loaded the copy of ${fmtWhen(x.to)}` : x.kind==='undo' ? `undid a change, back to ${fmtWhen(x.to)}` : `went back to ${fmtWhen(x.to)}`;
   body.innerHTML = `<div class="bk">
     <div class="ls-h">Nightly copy</div>${nightly}
@@ -26630,6 +26630,12 @@ async function backupsModal(){
       : `<div class="hint">Cloudflare does not allow this here${I.why ? ': ' + esc(I.why) : ''}.</div>`}
       ${(I.log||[]).length ? `<div class="ls-h">Done here</div>${I.log.map(x=>`<div class="bk-row"><span>${esc(x.who)} ${esc(what(x))}<small>${esc(fmtWhen(x.at))}</small></span>${x.can && I.can ? `<button class="btn btn-sm btn-ghost" data-bkundo="${esc(x.id)}">Undo</button>` : ''}</div>`).join('')}` : ''}` : ''}
     <div class="err" id="bkErr"></div></div>`;
+  // b737: a copy into the same folder, now.
+  const now = $('#bkNow'); if(now) now.addEventListener('click', async ()=>{
+    now.disabled = true; now.textContent = 'Saving…'; $('#bkErr').textContent = '';
+    try{ await post({action:'backupNow'}); toast('Copy saved to Google Drive'); if(now.isConnected) backupsModal(); }
+    catch(e){ if(!now.isConnected){ toast(e.message, true); return; } $('#bkErr').textContent = e.message; now.disabled = false; now.textContent = 'Backup now'; }
+  });
   if(!I.practice) return;
   let copy = null;
   const err = t => { const e = $('#bkErr'); if(e) e.textContent = t||''; };
