@@ -1614,6 +1614,26 @@ html.bn4 .cost-amt-row > input{flex:1 1 auto;min-width:0}
 .yr-bar .ss-box,.fin-yr .ss-box{position:relative}
 .yr-bar .ss-box::after,.fin-yr .ss-box::after{content:"▾";position:absolute;right:12px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--muted)}
 .yr-bar .ss-box .pp-in,.fin-yr .ss-box .pp-in{padding-right:28px}
+/* b728 (Gita's live Build Notes, 30 Dec 2026): "Make these round to match one another" (the search and Show); "Make this search
+   box round to match the round search box in the sales portal" (Finance's search); "Anywhere where ther are two search fields on
+   the same horizontal plane, make them match, choose the smaller of the two heights". html.m728 (MATCH728_ON). The navigation
+   line: the path's drop-downs, the search and Show are all the sales portal's round box, 31px high. */
+html.m728 .toolbar .crumb-sel,html.m728 .toolbar .crumb-pick .ss-box > .pp-in,html.m728 #fpNav .crumb-sel,html.m728 #fpNav .crumb-pick .ss-box > .pp-in{height:31px;min-height:0;padding-top:0;padding-bottom:0;box-sizing:border-box}
+html.m728 #gsIn{height:31px;min-height:0}
+html.m728 .toolbar .yr-bar .ss-box > .pp-in,html.m728 .toolbar .yr-bar > select,html.m728 #fpNav .fin-search .pp-in{height:31px;min-height:0;border:1.5px solid var(--line-d);border-radius:999px;
+  padding:0 28px 0 14px;font-size:14px;background:var(--paper);color:var(--ink);box-sizing:border-box}
+html.m728 #fpNav .fin-search .pp-in{padding-right:14px}
+html.m728 .toolbar .yr-bar .ss-box::after{right:12px}
+/* Name and Language over the stock, the change we owe and its money: one height, the smaller. */
+html.m728 #invFilter .field :is(input,select),html.m728 .chgrow :is(input,select){height:41px;min-height:0;box-sizing:border-box}
+/* Finance's boxes over its lists (Overview, Expenses, Reports, Dollars Received): one height, near the From/To boxes' (Gita's
+   practice note: "I like the height of the From/To boxes. As close to that height as you can get without it being awkeard"),
+   with the app's rounded edges. */
+html.m728 .fin-filters :is(input:not([type=checkbox]):not([type=radio]):not(.dt-real), select, .ss-box > .pp-in){height:30px;min-height:0;padding-top:0;padding-bottom:0;
+  border:1.5px solid var(--line-d);border-radius:10px;background:#fff;color:var(--ink);font-size:14px;box-sizing:border-box}
+html.m728 .fin-filters input:not([type=checkbox]):not([type=radio]):not(.dt-real){padding-left:10px;padding-right:8px}
+html.m728 .fin-filters select{padding-left:10px}
+html.m728 .fin-filters .ss-box > .pp-in{padding-left:10px}
 .sec-row{display:grid;grid-template-columns:auto minmax(0,1fr) 34px 30px;gap:6px;align-items:center;margin:5px 0}
 .sec-row input[type=text]{min-width:0;width:100%;box-sizing:border-box}
 .sec-mv{display:flex;gap:2px}
@@ -3508,6 +3528,8 @@ html.bn11 .sp .sp-axnew .ln-new{display:flex;flex-wrap:wrap;gap:6px;align-items:
 .co-ticks{display:flex;flex-wrap:wrap;gap:6px 18px;margin:4px 0 6px}.co-tick,.field .co-tick{display:inline-flex;align-items:center;gap:6px;font-weight:400;color:inherit;text-transform:none;letter-spacing:0;font-size:15px;cursor:pointer}
 .srx-tbtn{background:#FFF3DE;color:var(--plum);border:0;border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer}
 .fx-month{font-size:13px;font-weight:700;color:var(--plum);margin:14px 0 4px;padding-bottom:3px;border-bottom:1px solid var(--line)}   /* b436 */
+.fx-multi{display:flex;justify-content:flex-start;margin:10px 0 -4px}   /* b728: Edit Multiple, just above the first month */
+.fx-multi + .fx-month{margin-top:8px}
 .fx-month:first-child{margin-top:4px}
 .srx-choose{display:flex;flex-direction:column;gap:8px;margin-top:10px}
 .srx-card{box-sizing:border-box;min-width:0;width:100%;background:#fff;border:1px solid var(--line,#e5dccd);border-radius:10px;padding:14px 16px;max-width:420px;margin:0 auto}
@@ -3973,7 +3995,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b726</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b728</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -6280,6 +6302,7 @@ const booksAdmin = () => isAdmin() || !!(STATE && STATE.booksHere==='all');   //
    deletes only the sales they made. The server checks too. */
 const SELLER_OWN_ON = true;   // b454: live (Gita, 17 Dec)
 function saleIsMine(x){
+  if(isPast(x)) return false;   // b727: to look at only
   if(!SELLER_OWN_ON || !isSeller() || (STATE && STATE.eventLead)) return true;
   const ms = x && x._bundle ? (x._members||[]) : [x];
   return ms.every(m=>m && isMine(m));
@@ -7553,6 +7576,38 @@ async function postWrite(payload){
   }
 }
 
+/* ---- A tour from before the app (b727, practice first; Gita, 30 Dec 2026, 10:55 PM IST: "From the book tour records from 2026
+   that you have in spreadsheets ... could you generate records here inside that app?") ----
+   The server sends such a tour's sales packed, alike ones counted together ({e:event, d:days, l:[[copies, day, title, [[payment,
+   amount]], discount, name, phone, comment]], c:currency}; pastSales_ in Code.gs). Here every copy becomes a sale of its own, as the
+   app counts them, marked `past`: it counts in every sales total, and is to look at only (no Edit, Delete, receipt, dollars received).
+   Its cash was handed on long ago, so it is never in anyone's cash or due to Rasika (moneySales). Made once for each
+   answer from the server and shared after that, so redrawing stays quick. */
+let PAST_MEMO = {src:'', list:[]};
+const isPast = x => !!x && !!(x.past || (x._members && x._members[0] && x._members[0].past));
+function pastList(P){
+  const key = JSON.stringify(P); if(PAST_MEMO.src===key) return PAST_MEMO.list;
+  const out = [];
+  P.forEach(p=>(p.l||[]).forEach((x, i)=>{
+    const [k, d, book, pay, disc, name, phone, note] = x, L = (pay||[]).map(l=>({type:String(l[0]), cur:p.c||'INR', amt:Number(l[1])||0})), a = L[0] || {}, b = L[1] || {};
+    const base = {past:true, ts:p.d[d] + 'T06:30:00.000Z', location:p.e, type:book ? 'SALE' : 'DONATION', bookId:book||'', qty:1, p1type:a.type||'', p1cur:a.cur||'', p1amt:a.amt||0,
+      p2type:b.type||'', p2cur:b.cur||'', p2amt:b.amt||0, pending:false, paid:true, delivered:true, dsource:'', soldBy:'', editedBy:'', deliveredBy:'', changeamt:0, changecur:'', disc:Number(disc)||0,
+      usdActual:'', partnerId:'', dueamt:0, duecur:'', name:name||'', phone:phone||'', comments:note||'', email:'', fulfilBy:'', fulfilLoc:'', fulfilAt:'', fulfilDeclined:'', pmore:[], est:false, aqty:0, aest:false,
+      // One line of the sheet for several copies (gifts, or one buyer's) stays one row in the Sales Log.
+      bundle:k > 1 && (a.type==='Gift' || name || note) ? 'past:' + p.e + ':' + i : ''};
+    for(let n = 0; n < k; n++) out.push(Object.assign({saleId:'past:' + p.e + ':' + i + ':' + n}, base));
+  }));
+  PAST_MEMO = {src:key, list:out};
+  return out;
+}
+/* The season on view came in this way. */
+const pastSeason = () => !!(STATE && STATE.past && STATE.past.length && !isHQ());
+function pastIn(st){
+  const P = st.past; if(!Array.isArray(P) || !P.length) return;
+  const ev = st.everywhere, live = new Set((ev ? ev.events||[] : st.events).map(e=>e.eventId)), L = pastList(P).filter(x=>live.has(x.location));
+  if(ev) ev.sales = (ev.sales||[]).concat(L); else st.sales = st.sales.concat(L);
+}
+
 function derive(){
   if(!BASE) return null;
   const st = JSON.parse(JSON.stringify(BASE));
@@ -7576,6 +7631,7 @@ function derive(){
     }
   });
   if(OPS.some(o=>o.broken)) st._deriveWarning = true;
+  pastIn(st);
   return comboLens(st);
 }
 
@@ -11877,7 +11933,8 @@ function renderTabs(){
         ? '✓ Closed and settled — everything here is final.'
         : '• Closed, but still has payments or pre-orders outstanding.'}
       <span class="cn-sub">${shut==='complete'
-        ? (CLOSED_NOTES_ON ? 'Records stay visible. Pre-orders, delivered or not, can still be edited; other sales and money can’t change until it is reopened, but their names, phones and notes still can (Edit).'
+        ? pastSeason() ? 'From the tour’s own sheets, before the app. Its sales are to look at only.'   // b727
+        : (CLOSED_NOTES_ON ? 'Records stay visible. Pre-orders, delivered or not, can still be edited; other sales and money can’t change until it is reopened, but their names, phones and notes still can (Edit).'
                     : 'Records stay visible. Pre-orders, delivered or not, can still be edited; nothing else can change until it is reopened.')
         : (CLOSED_NOTES_ON ? 'Anything still pending (payments owed, change owed, pre-orders) and delivered pre-orders can still be edited, delivered or marked received; other sales keep only their names, phones and notes editable. It becomes fully closed once nothing is outstanding.'
                     : 'Anything still pending (payments owed, change owed, pre-orders) and delivered pre-orders can still be edited, delivered or marked received. It becomes fully closed once nothing is outstanding.')}</span>${
@@ -14547,7 +14604,7 @@ function logItemHTML(x, opts){
   const pend = pending
     ? (instPl ? '<span class="badge inst">Installments</span>' : partial?'<span class="badge part">Part paid</span>':'<span class="badge pend">Pending</span>')
     : '';
-  const when=x.ts?new Date(x.ts).toLocaleString(LOCALE, {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+  const when=x.ts?new Date(x.ts).toLocaleString(LOCALE, isPast(x) ? {month:'short',day:'numeric'} : {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';   // b727: the sheets give the day only
   // b633: shipped to its buyer. Its step says "Pending Payment" and the rest, so the plain "Pending" is not said twice.
   const shp = ssOf(x), shpB = shp ? `<span class="badge ship ss-${ssStage(shp).k}">${esc(ssStage(shp).t)}</span>` : '';
   // b715 (Gita, live Build Note #38: "sell to shipping shoul dhave the tracking number on the summary line"): one tap copies it and opens the website.
@@ -14598,7 +14655,7 @@ function logItemHTML(x, opts){
      multi-book transaction, as for one book. */
   const digital = x._bundle ? (x._members||[]).some(digitalSale) : digitalSale(x);
   // Sales and donations alike: a transfer lands as dollars, minus fees, either way.
-  const usdBtn = (digital && !x._sheet && !hideMoney() && !pendingFlag(x))
+  const usdBtn = (digital && !x._sheet && !isPast(x) && !hideMoney() && !pendingFlag(x))
     ? `<button class="btn btn-ghost btn-xs usd-btn" data-act="usdactual" ${x._bundle
         ? `data-bundle="${esc(x.bundle||(x._members[0]||{}).bundle||'')}"` : `data-id="${esc(x.saleId)}"`}
         title="Enter the dollars that actually arrived">$ Received</button>` : '';
@@ -14639,14 +14696,14 @@ function logItemHTML(x, opts){
      as dollars, minus fees. Entering what actually arrived keeps the tour's
      dollar figure honest while the sale itself still counts in the currency it
      was made in. */
-  if(!x._bundle && !x._sheet && !(STATE && STATE.drOff) && (digitalSale(x) || hasUsdActual(x))){
+  if(!x._bundle && !x._sheet && !isPast(x) && !(STATE && STATE.drOff) && (digitalSale(x) || hasUsdActual(x))){
     det.push(['Dollars received',
       hasUsdActual(x)
         ? `$${usd2(Number(x.usdActual))} <button class="btn btn-ghost btn-sm" data-act="usdactual" data-id="${esc(x.saleId)}">Change</button>`
         : `<button class="btn btn-ghost btn-sm" data-act="usdactual" data-id="${esc(x.saleId)}">Enter what arrived</button>`]);
   }
   // A multi-book transaction: one figure for the whole of it, as for one book.
-  if(x._bundle && !x._sheet && !(STATE && STATE.drOff) && (x._members||[]).some(m=>digitalSale(m) || hasUsdActual(m))){
+  if(x._bundle && !x._sheet && !isPast(x) && !(STATE && STATE.drOff) && (x._members||[]).some(m=>digitalSale(m) || hasUsdActual(m))){
     const had = x._members.filter(hasUsdActual);
     det.push(['Dollars received',
       had.length
@@ -14671,7 +14728,8 @@ function logItemHTML(x, opts){
   if(x.comments) det.push(['Notes', esc(x.comments)]);
   det.push(['Sold at', esc(x._sheet ? x._poCity : locNameFull(x.location))]);
   if(conOwner) det.push(['Belongs to', esc(conOwner.name) + ' (consignment)']);
-  if(whoOn() ? !x._sheet || x.soldBy : x.soldBy) det.push(['Recorded by', byHTML(x._bundle ? ((x._members||[])[0]||x).soldBy : x.soldBy, x._bundle ? ((x._members||[])[0]||x).soldById : x.soldById)]);
+  if(isPast(x)) det.push(['Recorded in', 'the tour’s own sheets, before the app']);
+  else if(whoOn() ? !x._sheet || x.soldBy : x.soldBy) det.push(['Recorded by', byHTML(x._bundle ? ((x._members||[])[0]||x).soldBy : x.soldBy, x._bundle ? ((x._members||[])[0]||x).soldById : x.soldById)]);
   // Someone else changed it (b258): a note only, the sale stays the seller's.
   const edBy = x._bundle ? ((x._members||[]).find(m=>m.editedBy)||{}).editedBy : x.editedBy;
   if(edBy) det.push(['Edited by', byHTML(edBy)]);
@@ -14692,7 +14750,7 @@ function logItemHTML(x, opts){
   // What the book cost and what it made (b320, practice, Finance only).
   bcDetail(x, isDon).forEach(d=>det.push(d));
   // A receipt for this sale (b393, practice).
-  if(RCPT_ON && !x._sheet && (x._bundle ? (x._members||[]).some(rcptSale) : rcptSale(x)))
+  if(RCPT_ON && !x._sheet && !isPast(x) && (x._bundle ? (x._members||[]).some(rcptSale) : rcptSale(x)))
     det.push(['Receipt', `<button class="btn btn-ghost btn-sm" data-act="receipt" ${x._bundle ? `data-bundle="${esc(x.bundle||(x._members[0]||{}).bundle||'')}"` : `data-id="${esc(x.saleId)}"`}>🧾 Issue Receipt</button>`]);
 
   const bAttr = x._bundle ? ` data-bundle="${x.bundle}"` : '';
@@ -15139,7 +15197,7 @@ function seesNet(){
   return !!(ME && (ME.universal || financeMe() || ME.netSales));
 }
 function bcDetail(x, isDon){
-  if(!bcMine() || isDon || isUncat(x)) return [];
+  if(!bcMine() || isDon || isUncat(x) || isPast(x)) return [];
   if(saleSimple()) return [];   // b597 (Gita, 26 Dec: "Sellers should not see profit margins"): the Sales Screen shows what a seller sees
   bcRefresh();
   const ms = x._bundle ? (x._members||[]) : [x];
@@ -15805,7 +15863,7 @@ function hqTodoPlaces(ev){
 }
 function hqTodoGather(ev){
   const P = hqTodoPlaces(ev);
-  const g = groupBundles(STATE.sales||[]);
+  const g = groupBundles(noPast(STATE.sales||[]));
   const out = {pending:[], pre:[], change:[], transit:[], req:[], ship:[], inv:[]};
   g.forEach(x=>{
     if(x.type!=='DONATION' && !isPaid(x)) out.pending.push(x);
@@ -16108,8 +16166,13 @@ function handoversHere(){
    is every sale where its money is; a seller is not sent the city's sale, so STATE.poPays carries that money. Practice first. */
 const PO_PAY_ON = true;   // live since b653 (Gita chose "Turn them on in live", 28 Dec 2026, 1:44 PM IST)
 const moneyAt = s => s && s.payAt && PO_PAY_ON && !pendingFlag(s) ? Object.assign({}, s, {location:s.payAt.l, soldBy:s.payAt.b, soldById:s.payAt.i, ts:s.payAt.t, bookId:'', poPay:true}) : s;
+/* Without a past tour's sales (b727): their cash was handed on long before the app. The list itself when there are none. */
+let NOPAST = {of:null, list:null};
+function noPast(L){ if(!STATE || !STATE.past || !STATE.past.length) return L;
+  if(NOPAST.of!==L) NOPAST = {of:L, list:L.filter(x=>!x || !x.past)};
+  return NOPAST.list; }
 function moneySales(){
-  const all = STATE.sales || [], P = PO_PAY_ON ? STATE.poPays || [] : [];
+  const all = noPast(STATE.sales || []), P = PO_PAY_ON ? STATE.poPays || [] : [];
   if(!PO_PAY_ON || (!P.length && !all.some(s=>s && s.payAt))) return all;
   const have = new Set(all.map(s=>s && s.saleId));
   return all.map(moneyAt).concat(P.filter(p=>!have.has(p.saleId)));
@@ -16123,7 +16186,7 @@ const poPaysHere = () => PO_PAY_ON && CUR_LEVEL==='event' ? moneySales().filter(
 const sellerKey = x => x.soldById || ('n:' + (x.soldBy || ''));
 const handKey = h => h.fromId || ('n:' + (h.fromName || ''));
 function cashPeopleAt(loc){
-  const sales = (STATE.sales||[]).filter(x=>x && x.location===loc), paid = moneySales().filter(x=>x && x.location===loc);   // b647: books, and money
+  const sales = noPast(STATE.sales||[]).filter(x=>x && x.location===loc), paid = moneySales().filter(x=>x && x.location===loc);   // b647: books, and money
   const hs = handsCash().filter(h=>h.location===loc && (h.status==='received' || h.status==='waiting'));
   const people = {};
   const who = (k, name) => people[k] || (people[k] = {key:k, name:'', list:[], money:[], taken:{}, received:{}, waiting:{},
@@ -21811,6 +21874,11 @@ async function srcAddAsk(name){
   toast('“' + name + '” added');
   return list.find(x=>x.toLowerCase()===name.toLowerCase()) || name;
 }
+/* b728 (Gita's live Build Note, 30 Dec 2026: "Just above Dec 2026 (or whatever date is displayed there), you can choose "Edit
+   Multiple" edit multipel makes the check boxes show, and for now, the only option is to cahnge the payment account."): the
+   ticks (b722) stay hidden until Edit Multiple; Done hides them and lets go of what was ticked. Remembered on this page only. */
+const EXP_MULTI_ON = true;
+const EXP_MULTI = {on:false};
 /* The ticks in Finance › Expenses, and the bar that marks them all at once. */
 const SRC_TICKED = new Set();
 function srcBarHTML(){
@@ -25605,13 +25673,17 @@ function finExpForHTML(TT, list){
     + `<div class="fin-tile fin-exfor"><div class="fin-tl">Expenses For</div><div class="fin-tv">${m.v}</div>
       <div class="fin-ts no-edit">${esc(t)}</div>${finExHTML(m, 'fin-ts')}<div class="fin-ts">${n} expense${n===1 ? '' : 's'}</div></div></div>`;
 }
+/* b728 (Gita's practice Build Note, 30 Dec 2026: "Expesnes need a show in (Currency) box"): Overview's "Show in" beside From and To;
+   the figures and the column follow it, as Overview's do (the same choice, kept for the person). */
+const EXP_CUR_ON = PRACTICE_NEW;
 function finExpSecHTML(){
   const E = FIN.ex, all = finExpView(finExpList()), list = finExpShown();
   const types = [...new Set(all.map(x=>x.type))].sort((a,b)=>a.localeCompare(b));
   const sts = Object.keys(EXP_STATUS).filter(k=>all.some(x=>x.status===k));
   [...E.types].forEach(t=>{ if(!types.includes(t)) E.types.delete(t); });
   const may = EXP.opt && EXP.opt.mayPay;
-  const tick = PAID_FROM_ON && may && FINP.sec==='expenses';   // b722
+  const multi = PAID_FROM_ON && may && FINP.sec==='expenses';   // b722: who may mark Payment Accounts
+  const tick = multi && (!EXP_MULTI_ON || EXP_MULTI.on);   // b728: the ticks only after Edit Multiple
   const srcs = !PAID_FROM_ON ? [] : [...new Set([SRC_RAS].concat(all.map(x=>x.paidFrom || SRC_RAS), srcNames()))];
   [...E.srcs].forEach(v=>{ if(!srcs.includes(v)) E.srcs.delete(v); });
   [...SRC_TICKED].forEach(id=>{ if(!list.some(x=>x.id===id)) SRC_TICKED.delete(id); });   // never one that is not on the screen
@@ -25667,13 +25739,15 @@ function finExpSecHTML(){
       ${FINP.sec==='expenses' ? finYrShowHTML() : ''}
       <label>From<input type="date" data-ff="from" value="${esc(FIN.f.from)}"></label>
       <label>To<input type="date" data-ff="to" value="${esc(FIN.f.to)}"></label>
+      ${EXP_CUR_ON && FINP.sec==='expenses' ? finCurPickHTML() : ''}
     </div>
     <div class="fin-flt${PAID_FROM_ON ? ' src-flt' : ''}"><span class="sortbar">Filter
       ${facet('type', 'Type', E.types, types.map(t=>[t, t, all.filter(x=>x.type===t).length]))}
       ${facet('status', 'Status', E.sts, sts.map(k=>[k, EXP_STATUS[k], all.filter(x=>x.status===k).length]))}
       ${PAID_FROM_ON ? facet('src', 'Payment Account', E.srcs, srcs.map(v=>[v, v, all.filter(x=>(x.paidFrom || SRC_RAS)===v).length])) : ''}</span></div>
     <div class="fin-ex">
-      <div class="fx-row fx-head">${head('date','Date','fx-d')}<span class="fx-w">What for</span><span class="fx-o">Original</span>${head('amount','Dollars','fx-a')}<span class="li-chev"></span></div>
+      <div class="fx-row fx-head">${head('date','Date','fx-d')}<span class="fx-w">What for</span><span class="fx-o">Original</span>${head('amount', EXP_CUR_ON && finDispCur()!=='USD' ? finDispCur() : 'Dollars','fx-a')}<span class="li-chev"></span></div>
+      ${EXP_MULTI_ON && multi && list.length ? `<div class="fx-multi no-edit"><button type="button" class="btn btn-sm ${EXP_MULTI.on ? 'btn-primary' : 'btn-ghost'}" data-act="expmulti" aria-pressed="${EXP_MULTI.on}" title="${EXP_MULTI.on ? 'Hide the ticks' : 'Tick several expenses and change their Payment Account at once'}">${EXP_MULTI.on ? '✓ Done' : 'Edit Multiple'}</button></div>` : ''}
       ${(FIN_MONTHS_ON && E.sort==='date' ? finMonthRuns(list, row) : list.map(row).join('')) || `<div class="cash-empty">${all.length ? 'Nothing matches.' : 'No expenses here yet.'}</div>`}</div>${tick ? (h=>`<div class="src-bar" id="srcBar"${h ? '' : ' hidden'}>${h}</div>`)(srcBarHTML()) : ''}`;
 }
 /* Dollars Received (b303, practice, Gita): every exchange written down,
@@ -29286,7 +29360,7 @@ function seasonCashModal(){
   /* What was collected, split the way it is owed: our own sales, and the money
      held for consignment groups. */
   const sales={}, con={};
-  (STATE.sales||[]).forEach(x=>{
+  noPast(STATE.sales||[]).forEach(x=>{
     if(!x || pendingFlag(x)) return;
     legs(x).forEach(l=>{ if(l.type!=='Cash') return;
       if(isPartnerSale(x)) con[l.cur]=(con[l.cur]||0)+l.amt;
@@ -33718,6 +33792,8 @@ const BN19_ON = true;   // b559: live (Gita, 23 Dec: Stock, Sales, Screens live)
 /* b548: Build Notes round 19 (Gita, 22 Dec), practice first. */
 const BN20_ON = true;   // b559: live (Gita, 23 Dec: Stock, Sales, Screens live)   // also (Gita: "This should just say, "total stock" make it one line instead of three"): Add Stock's column
 if(BN20_ON && document.documentElement) document.documentElement.classList.add('bn20');
+const MATCH728_ON = true;   // b728: search boxes and the boxes beside them match (see html.m728)
+if(MATCH728_ON && document.documentElement) document.documentElement.classList.add('m728');
 /* b550: Build Notes round 20 (Gita, 22 Dec), practice first. */
 const BN21_ON = true;   // b559: live (Gita, 23 Dec: Stock, Sales, Screens live)
 /* b550 (Gita, 22 Dec 4:54 PM IST: "Make multiple book sales go back to the old-school table ... just have it show the books
@@ -44474,6 +44550,7 @@ document.addEventListener('click',async e=>{
   if(a==='exppaid'){ finMark(t.dataset.id, 'paid'); return; }
   if(a==='expsetpay'){ expSetPayModal(t.dataset.id); return; }
   if(a==='finsendlink'){ finSendLinkModal(); return; }
+  if(a==='expmulti'){ EXP_MULTI.on = !EXP_MULTI.on; if(!EXP_MULTI.on) SRC_TICKED.clear(); finExpensesRender(); return; }   // b728
   if(a==='srctick'){ const c = t.querySelector('input'); if(c.checked) SRC_TICKED.add(c.dataset.srck); else SRC_TICKED.delete(c.dataset.srck); srcBarSync(); return; }   // b722
   if(a==='srcset'){ srcMark(t.dataset.v); return; }
   if(a==='srcadd'){ srcMark(null); return; }
