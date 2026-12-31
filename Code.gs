@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b738';
+var SERVER_BUILD = 'b739';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -16838,6 +16838,7 @@ function buildNotesAll_() {
    notes it built. When that build reaches the practice server (on merge), those notes move to Built by themselves, once:
    one row each, and only a note still under To Build (one put back by hand stays put; a build is done only once). */
 var BUILT_BY_CLAUDE_ = {
+  b739: ['bnmyb9aj9qstoi'],   // live: a Sell to Ship row on two lines
   b738: ['bnmyb86svm0h8w', 'bnmyb8kcqrfpnk'],   // live: Sell to Ship rows name the buyer (no payment type); practice: Book Tour '26 Adventures' money from the event sheets (data, sent to practice)
   b734: ['bnmyb612cv8bl0', 'bnmyb5ya5aym0c', 'bnmyb5wnrlr124', 'bnmyb5uiqtqtkz', 'bnmyb6dnkbd9qw', 'bnmyb6c9i8h75l'],   // live: Current with dollars; App Access roles tidied, bigger arrows; "Expenses for 'Waiting to be paid back'". Practice: Show in and the chosen event's (Region - Season) were already in b731 (page not yet refreshed)
   b731: ['bnmyb2jdaday74', 'bnmyb2b0g3absp', 'bnmyb27u84b2sa', 'bnmyb21txxhzsb', 'bnmyb2z9och5zn', 'bnmyb46e6rhg0u', 'bnmyb42m9pm953'],   // live: Show order with Custom Dates; Original dollars in brackets; Waiting to be paid back explained; People once in App Access. Practice: Show in beside the CSV button
