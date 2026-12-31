@@ -49,7 +49,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
         await go(); await page.waitForTimeout(900); await page.evaluate(() => { AL_PLACE = ''; }); await open();
         const all = await list('');
         if (W === 'owner') {
-          say(`at ${name}: every place is offered (${all.length})`, ['Everywhere', 'Mayapur (warehouse)', 'Holi Fair', 'Rohini', 'Keeper One (sub-warehouse)', "Delhi · Book Tour '27"].every(x => all.includes(x)) && all.filter(x => x === 'Mayapur (warehouse)').length === 2);
+          say(`at ${name}: every place is offered (${all.length})`, ['Everywhere', 'Mayapur (warehouse)', 'Holi Fair', 'Rohini', 'Keeper One (sub-warehouse)', PRACTICE ? "Book Tour '27" : "Delhi · Book Tour '27"].every(x => all.includes(x)) && all.filter(x => x === 'Mayapur (warehouse)').length === 2);
         } else say(`at ${name}: only their own places (${all})`, all.includes('Rohini') && !all.some(x => /Mayapur|Holi|Vrindavana/.test(x)));
         const l = await list('rohini'); say(`at ${name}: Rohini found by typing (${l})`, l.includes('Rohini'));
         await click('#alPlaceC .pp-row[data-v="ev_d1"]'); await page.waitForTimeout(150);
