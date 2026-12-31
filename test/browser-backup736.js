@@ -9,10 +9,10 @@ const SIZES = [{ tag: 'iPhone', w: 390, h: 844, touch: 1, ua: 'Mozilla/5.0 (iPho
 (async () => {
   const { DatabaseSync } = require('node:sqlite'), { makeServer } = await import(path.join(ROOT, 'server', 'src', 'core.js'));
   const mk = async liveApp => {
-    const marks = []; let fail = '';
+    const marks = [], g0 = { ok: false }; let fail = '';
     const pitr = { mark: async () => { if (fail) throw new Error(fail); marks.push(1); return 'bm' + marks.length; }, at: async () => 'bm0', restore: async () => 'bmU' };
     const db = new DatabaseSync(':memory:'), exec = (sql, ...p) => { const st = db.prepare(sql); return /^\s*select/i.test(sql) ? st.all(...p) : (st.run(...p), []); };
-    const srv = makeServer({ exec, timeZone: 'UTC', fetchImpl: async () => { throw new Error('offline'); }, googleClientId: 'c', adminEmails: 'owner@example.com', practice: !liveApp, pitr, reportUrl: liveApp ? 'https://g.test/' : '', reportSecret: liveApp ? 'sec' : '' });
+    const srv = makeServer({ exec, timeZone: 'UTC', fetchImpl: async u => { if (u !== 'https://g.test/' || !g0.ok) throw new Error('offline'); await new Promise(r => setTimeout(r, 400)); srv.bridge({ action: 'reportBackupDone', secret: 'sec', name: 'y', rows: 7480, size: 4823449, kept: 14, by: 'Gita', folder: 'https://drive.google.com/drive/folders/x' }); return { text: async () => '{"ok":true,"result":{"saved":true}}' }; }, googleClientId: 'c', adminEmails: 'owner@example.com', practice: !liveApp, pitr, reportUrl: liveApp ? 'https://g.test/' : '', reportSecret: liveApp ? 'sec' : '' });
     const as = async (who, p) => { exec('INSERT OR REPLACE INTO session (token, email, exp, made) VALUES (?, ?, ?, ?)', 'T-' + who, who + '@example.com', Date.now() + 864e5, Date.now());
       return JSON.parse(await srv.request({ postData: { contents: JSON.stringify(Object.assign({ s: 'T-' + who }, p)) } })); };
     const st = (await as('owner', { action: 'getState' })).state, SA = st.activeSeason, A = (w, p) => as(w, Object.assign({ season: SA }, p));
@@ -21,7 +21,7 @@ const SIZES = [{ tag: 'iPhone', w: 390, h: 844, touch: 1, ua: 'Mozilla/5.0 (iPho
     await O({ action: 'createRegion', regionId: 'rg_v', whLoc: 'wh_v', name: 'Vrindavan', currencies: 'INR' });
     await O({ action: 'createEvent', eventId: 'ev_y', name: 'Yamuna Fair', regionId: 'rg_v' });
     await O({ action: 'peopleAdd', email: 'lead@example.com', name: 'Lalita Lead', role: 'RL', placeId: 'rg_v' });
-    return { srv, as, exec, setFail: f => { fail = f; } };
+    return { srv, as, exec, g0, setFail: f => { fail = f; } };
   };
   const browser = await chromium.launch(), t = [], ck = (n, ok, why) => t.push([n + (ok || why === undefined ? '' : ' ' + JSON.stringify(why)), !!ok]);
   await Promise.all(SIZES.map(async z => { const X = await mk(), T = z.tag + ': ';
@@ -80,10 +80,16 @@ const SIZES = [{ tag: 'iPhone', w: 390, h: 844, touch: 1, ua: 'Mozilla/5.0 (iPho
     const vopen = async () => { await v.evaluate(() => { try { closeModal(); } catch (e) {} document.querySelector('[data-act="backups"]').click(); }); await v.waitForFunction(() => document.querySelector('#modal .bk'), null, { timeout: 8000 }); await v.waitForTimeout(300); return v.textContent('#modal .bk'); };
     ck(T + 'live: before the first copy it says so', /No copy has been saved yet/.test(await vopen()));
     V.srv.bridge({ action: 'reportBackupDone', secret: 'sec', name: 'x', rows: 7476, size: 4823449, kept: 14, folder: 'https://drive.google.com/drive/folders/x' });
-    let w = await vopen(); ck(T + 'live: then when, how many records, how big, and the folder', /Last saved .*7,476 records, 4\.6 MB\. 14 copies are kept/.test(w) && /Open the folder/.test(w) && !/Please check/.test(w), w);
+    let w = await vopen(); ck(T + 'live: then when, how many records, how big, and the folder', /Last saved .*7,476 records, 4\.6 MB\. 14 nightly copies are kept/.test(w) && /Open the folder/.test(w) && !/Please check/.test(w), w);
+    const vfit = () => v.evaluate(() => { const m = document.querySelector('#modal'), r = m.getBoundingClientRect(); return r.right <= innerWidth + 1 && [...m.querySelectorAll('.bk .btn')].every(b => { const q = b.getBoundingClientRect(), e = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); return q.width && q.right <= innerWidth && (e === b || b.contains(e)); }); });
+    ck(T + 'live: Backup now and Open the folder show and can be pressed', await vfit()); await shot(v, 'bk-now');
+    await v.click('#bkNow'); await v.waitForFunction(() => /could not be reached/.test(document.querySelector('#bkErr').textContent), null, { timeout: 8000 });
+    ck(T + 'live: if Google does not answer it says so, and can be pressed again', !(await v.isDisabled('#bkNow')) && (await v.textContent('#bkNow')) === 'Backup now');
+    V.g0.ok = true; await v.click('#bkNow'); ck(T + 'live: Saving… while it works', (await v.textContent('#bkNow')) === 'Saving…' && await v.isDisabled('#bkNow'));
+    await v.waitForFunction(() => /by Gita: 7,480 records/.test((document.querySelector('#modal .bk') || {}).textContent || ''), null, { timeout: 8000 }); ck(T + 'live: then the new copy shows, by name', await vfit());
     ck(T + 'live: no loading, no rewind', await v.evaluate(() => !document.querySelector('#bkLoad,#bkBack'))); await shot(v, 'bk-live');
-    V.exec('UPDATE prop SET v = ? WHERE k = ?', JSON.stringify(Object.assign(JSON.parse(V.srv.kv.getProp('lastBackup')), { at: Date.now() - 2 * 864e5 })), 'lastBackup'); V.srv.forget();
-    w = await vopen(); ck(T + 'live: a missed night is flagged', /No new copy has been saved/.test(w), w); await vc.close();
+    V.exec('UPDATE prop SET v = ? WHERE k = ?', JSON.stringify(Object.assign(JSON.parse(V.srv.kv.getProp('lastBackup')), { at: Date.now() - 2 * 864e5, nightAt: Date.now() - 2 * 864e5 })), 'lastBackup'); V.srv.forget();
+    w = await vopen(); ck(T + 'live: a missed night is flagged', /No nightly copy has been saved/.test(w), w); await vc.close();
     const lc = await ctxFor('lead'), lp = await lc.newPage(); await lp.goto('http://app.test/index.html?practice'); await settle(lp);
     ck(T + 'a Regional Lead has no Backups', await lp.evaluate(() => !document.querySelector('[data-act="backups"]'))); await lc.close();
     ck(T + 'no page errors ' + g.errs.join(' | '), !g.errs.length);

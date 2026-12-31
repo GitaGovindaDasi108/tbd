@@ -820,7 +820,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       return reply({ ok: true, result: { at } });
     }
     // b736: Backups (App Development › Backups), App Developers only.
-    if (/^(backupInfo|backupLoad|rewindTo)$/.test(action)) {
+    if (/^(backupInfo|backupNow|backupLoad|rewindTo)$/.test(action)) {
       if (!me || !realAuth.isDev(me)) return reply({ ok: false, error: 'Only an App Developer can open Backups.' });
       try { return reply({ ok: true, result: await backupAct(me, action, p) }); }
       catch (err) { return reply({ ok: false, error: String(err && err.message || err) }); }
@@ -2115,7 +2115,9 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   }
   function backupDone(p) {
     const s = (v, n) => String(v == null ? '' : v).slice(0, n);
-    kv.setProp('lastBackup', JSON.stringify({ at: Date.now(), name: s(p.name, 80), rows: Number(p.rows) || 0, size: Number(p.size) || 0,
+    let was = null; try { was = JSON.parse(kv.getProp('lastBackup') || 'null'); } catch (e) {}
+    const by = s(p.by, 60), nightAt = by ? Number(was && (was.nightAt || (!was.by && was.at))) || 0 : Date.now();   // b737: a missed night still shows
+    kv.setProp('lastBackup', JSON.stringify({ at: Date.now(), by, nightAt, name: s(p.name, 80), rows: Number(p.rows) || 0, size: Number(p.size) || 0,
       kept: Number(p.kept) || 0, small: !!p.small, folder: /^https:\/\/drive\.google\.com\//.test(String(p.folder || '')) ? s(p.folder, 200) : '' }));
     return { saved: true };
   }
@@ -2142,6 +2144,15 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       // The bookmarks themselves stay here.
       if (practice) Object.assign(out, await canRewind(), { days: REWIND_DAYS, log: rewindLog().map(x => ({ id: x.id, kind: x.kind, who: x.who, at: x.at, to: x.to, can: !!x.undo && Date.now() - x.at < REWIND_DAYS * 864e5 })) });
       return out;
+    }
+    /* b737 (Gita, 31 Dec 2026: "Can we add a "Backup now" option in app developer?"): the same copy, now. Google makes it, as at night. */
+    if (action === 'backupNow') {
+      if (practice) throw new Error('The copies are of the live app. Open Backups there.');
+      const r = JSON.parse(await forwardToGoogle({ action: 'backupNow', by: auth.nameOf(dev) }));
+      if (r.ok && r.result && r.result.saved) return { saved: true };
+      throw new Error(!r.ok && /could not be reached|not connected/.test(r.error || '') ? r.error
+        : !r.ok && !/unknown/i.test(r.error || '') ? 'Google could not save the copy: ' + (r.error || 'no answer')
+        : 'Google does not have the newest Code.gs yet. Paste it into Apps Script and deploy a new version, then try again.');
     }
     if (!practice) throw new Error('This can only be done in the practice space for now.');
     if (action === 'backupLoad') {
