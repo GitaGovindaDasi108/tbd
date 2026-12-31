@@ -56,6 +56,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   // (in practiceRules) if (practice) app.setLyGrossOn_(true);   // b674: last year's gross sales, for the WhatsApp report; practice first
   // (in practiceRules) app.setYears_: b716, data years (2027 fresh, 2026 kept); live since b724, only practice is ahead of 1 January
   if (practice) app.setCascadeOn_(true);   // b429: undoing a transfer takes back what followed it
+  app.setFakeStock_(!!practice);   // b730: Add fake stock, in the training space only (never live)
 
   /* ---- Undo / redo for people, roles and each person's own settings (b361) ----
      Gita: "ABSOLUTELY EVERY ACTION SHOULD BE ABLE TO BE UNDONE OR REDONE".
@@ -761,6 +762,22 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       const props = kv.allProps();
       Object.keys(props).forEach(k => { if (/^(dirtyLocs|cfInFlight|shareDirty|CF_|lastRenderError|vapidJwk|liveAccess)/.test(k)) delete props[k]; });
       const copy = { tables: realAuth.isDev(me) ? exportAll() : noReal(exportAll()), props, people: auth.peopleRows(), owners: auth.ownerList(),
+        admins: exec('SELECT email, name, addedBy, addedAt FROM admin') };
+      return reply({ ok: true, result: SOLO_HIDE ? soloHide(copy, me) : copy });
+    }
+    /* b730 (Gita, 31 Dec 2026: "On solo practice, the person needs a "revert to live app" feature."): the same copy as soloCopy, but of
+       the live app's records as they are now (read from live, as Start over does; nothing is written here or there). */
+    if (action === 'soloCopyLive') {
+      if (!practice || !me) return reply({ ok: false, error: 'Solo training is in the training space, signed in.' });
+      if (!liveUrl || !liveSecret) return reply({ ok: false, error: 'The training space is not connected to the live app yet.' });
+      let r;
+      try { const res = await fetchImpl(liveUrl, { method: 'POST', body: JSON.stringify({ action: 'practiceExport', secret: liveSecret }) }); r = JSON.parse(await res.text()); }
+      catch (err) { return reply({ ok: false, error: 'The live app could not be reached. Try again in a moment.' }); }
+      if (!r || !r.ok) return reply({ ok: false, error: 'The live app would not share a copy: ' + ((r && r.error) || 'no answer') });
+      const props = Object.assign({}, r.result.props || {});
+      Object.keys(props).forEach(k => { if (/^(dirtyLocs|cfInFlight|shareDirty|CF_|lastRenderError|vapidJwk|liveAccess|mailSeen:|pushSeen:)/.test(k)) delete props[k]; });
+      const tables = Object.assign({}, r.result.tables || {}); delete tables._buildnotes;
+      const copy = { tables: realAuth.isDev(me) ? tables : noReal(tables), props, people: r.result.people || auth.peopleRows(), owners: r.result.owners || auth.ownerList(),
         admins: exec('SELECT email, name, addedBy, addedAt FROM admin') };
       return reply({ ok: true, result: SOLO_HIDE ? soloHide(copy, me) : copy });
     }
