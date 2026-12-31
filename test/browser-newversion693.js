@@ -17,6 +17,7 @@ const site = http.createServer(async (req, res) => {
     if (req.headers.range) { res.writeHead(206); return res.end(zlib.gunzipSync(z).subarray(0, 330000)); }
     if (req.headers['if-none-match'] === et) { res.writeHead(304, { ETag: et }); return res.end(); }
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Encoding': 'gzip', ETag: et, 'Cache-Control': 'max-age=600' });
+    if (req.method === 'HEAD') return res.end();   // b730: only asked whether there is a newer one
     const n = 40; for (let i = 0; i < n; i++) { res.write(z.subarray(Math.floor(i * z.length / n), Math.floor((i + 1) * z.length / n))); if (secs) await sleep(secs * 1000 / n); }
     return res.end(); }
   if (rel === 'api') { let b = ''; for await (const c of req) b += c; let p = {}; try { p = JSON.parse(b); } catch (e) {} res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify(m.call(p))); }

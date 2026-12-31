@@ -456,6 +456,35 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
      Link holders go straight through (Code.gs decides what a link may do);
      the owner's app needs a signed-in admin's session. */
   const reply = o => JSON.stringify(o);
+  /* b730 (Gita, 31 Dec 2026: "It's still sluggish"): a phone that opens sends a mark for each big part of the records it has kept ("have");
+     the parts that are the very same are not sent again: {"~":1} stands there, and in a long list, cut in pieces of 80 lines, 1 for the piece. The mark is worked out the same way in index.html (partMark).
+     Nothing is kept or written here. */
+  const PART_ROWS = 80, PART_BIG = 20000;
+  function partMark(v) {
+    const x = JSON.stringify(v) || ''; if (x.length < 600) return '';
+    let a = 2166136261, b = 5381;
+    for (let i = 0; i < x.length; i++) { const c = x.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b, 33) ^ c; }
+    return (a >>> 0).toString(36) + '.' + (b >>> 0).toString(36);
+  }
+  function onlyNews(e, out) {
+    if (LAST_ACT !== 'getState' || typeof out !== 'string' || !out.startsWith('{"ok":true') || !e.postData) return out;
+    try {
+      const have = JSON.parse(e.postData.contents).have; if (!have || typeof have !== 'object') return out;
+      let kept = 0; const o = JSON.parse(out), same = (k, v) => Object.hasOwn(have, k) && partMark(v) === have[k] && !!++kept;
+      const walk = (path, v, deep) => {
+        if (!v || typeof v !== 'object') return v;
+        if (Array.isArray(v)) {
+          if (v.length <= PART_ROWS) return same(path, v) ? { '~': 1 } : v;
+          const was = kept, bits = []; for (let i = 0; i * PART_ROWS < v.length; i++) { const x = v.slice(i * PART_ROWS, (i + 1) * PART_ROWS); bits.push(same(path + '#' + i, x) ? 1 : x); }
+          return kept > was ? { '~': bits } : v;
+        }
+        if (deep && (deep >= 2 || JSON.stringify(v).length <= PART_BIG)) return same(path, v) ? { '~': 1 } : v;
+        Object.keys(v).forEach(k => { v[k] = walk(path ? path + '/' + k : k, v[k], deep + 1); });
+        return v; };
+      o.state = walk('', o.state || {}, 0);
+      return kept ? reply(Object.assign(o, { kept })) : out;
+    } catch (err) { return out; }
+  }
   async function request(e) {
     VIEW = null; LAST_ACT = ''; LAST_TRAINEE = false; TRAIN = false;
     practiceRules(true);   // b718: until we know who is asking
@@ -467,7 +496,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       try { app.sheetMemoClear_(); app.setSeasonContext_(''); datesFill(); } catch (err) { console.log('datesFill: ' + err); } }   // b570 and b603, once
     if (!YR_DONE) try { app.sheetMemoClear_(); app.setSeasonContext_(''); yearRoundName(); } catch (err) { console.log('yearRoundName: ' + err); }   // b716, once
     try {
-      const out = await request1(e);
+      const out = onlyNews(e, await request1(e));
       try { app.setRealBy_(''); } catch (err) {}   // b658: what follows is the app's own work
       // b465: stock that went back up turns its dismissed low stock alert back on, at once.
       if (LOW_ON && STOCK_UP.test(LAST_ACT) && typeof out === 'string' && out.startsWith('{"ok":true')) {

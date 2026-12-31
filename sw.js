@@ -42,10 +42,10 @@ self.addEventListener('fetch', e => {
   const own = url.origin === self.location.origin;
   if (!own && !FONTS.test(req.url)) return;          // the server, and everything else: untouched
   /* b668 (Gita, 28 Dec: opening from the home screen "is very slow"): the fonts and the app's own pictures, which hardly
-     ever change, open from the phone at once; the newest copy is fetched behind for next time. The page itself and
-     config.js still always ask the network first. */
+     ever change, open from the phone at once; the newest copy is fetched behind for next time. b730: config.js too, for
+     the whole app waited for it, up to 6 seconds on a weak signal. */
   if (own && APP_JS.test(url.pathname)) e.respondWith(appJs(url));
-  else if (!own || /\.(png|jpe?g|ico|webmanifest)$/i.test(url.pathname)) e.respondWith(keptFirst(req, e));
+  else if (!own || /\.(png|jpe?g|ico|webmanifest)$|\/config\.js$/i.test(url.pathname)) e.respondWith(keptFirst(req, e));
   else if (own && req.mode === 'navigate') e.respondWith(openPage(req, e));
   else e.respondWith(fresh(req, own));
 });
@@ -67,8 +67,8 @@ async function keptFirst(req, e) {
    index.html); one that would take long (a weak signal, b693) is kept for the next opening. A refresh always waits for the newest.
    The app's program, nearly all of the page, is kept as a file of its own (app-….js): a browser keeps such a file ready to run,
    but reads one written inside the page all over again at every opening. */
-const APP_JS = /\/app-[0-9a-f]{16}\.js$/, BIG = 500000;
-let NEWER = null;                                          // what the last opening's check found: { known, ready }, both promises
+const APP_JS = /\/app-[0-9a-f]{16}\.js$/, BIG = 500000, QUICK_MS = 600;
+let NEWER = null;                                          // what the last opening's check found: { known, ready } (promises), landed()
 async function openPage(req, e) {
   const cache = await caches.open(CACHE), kept = await cache.match('index.html');
   let refresh = /^(reload|no-cache|no-store)$/.test(req.cache || '');
@@ -77,10 +77,16 @@ async function openPage(req, e) {
     if (k) { await a.delete('kept'); if (kept && Date.now() - Number(await k.text()) < 20000) refresh = false; } } catch (err) {}   // the page itself asks for the version just kept
   if (!kept || refresh) { NEWER = null; return fresh(req, true, e); }
   const tag = kept.headers.get('etag');
-  const net = fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }).catch(() => null);
-  const known = net.then(res => { if (!res || !res.ok) return false; if (tag && tag === res.headers.get('etag')) { if (res.body) res.body.cancel().catch(() => {}); return false; } return true; });
-  const ready = known.then(async is => { if (is) { await keep(cache, await net); return true; } if (!kept.headers.get('x-app')) await splitKept(cache); return false; }).catch(() => false);
-  NEWER = { known, ready };
+  /* b730 (Gita, 31 Dec 2026: "It's still sluggish"): only whether there is a newer one is asked now. Fetching it (about 1 MB) shared a
+     weak signal with the records; when the answer takes long, it is fetched only once the records are here ('tbs-landed'). */
+  const plain = t => String(t || '').replace(/^W\//, ''), at = Date.now(), ask = m => fetch(req.url, { method: m, cache: 'no-cache', credentials: 'same-origin' }).catch(() => null);
+  let landed; const here = new Promise(r => { landed = r; setTimeout(r, 20000); });
+  const known = ask('HEAD').then(res => !res || !res.ok || (tag && plain(tag) === plain(res.headers.get('etag'))) ? '' : Date.now() - at < QUICK_MS ? 'newer' : 'later');
+  const ready = known.then(async is => {
+    if (is === 'later') await here;
+    if (is) { const res = await ask('GET'); if (!res || !res.ok || (tag && plain(tag) === plain(res.headers.get('etag')))) return false; await keep(cache, res); return true; }
+    if (!kept.headers.get('x-app')) await splitKept(cache); return false; }).catch(() => false);
+  NEWER = { known, ready, landed };
   try { e.waitUntil(ready); } catch (err) {}
   return kept;
 }
@@ -164,7 +170,8 @@ self.addEventListener('message', e => {
   // b710: a page being opened asks whether there is a newer version, and is told again once that one is kept.
   if (e.data && e.data.type === 'tbs-newer' && e.ports[0]) { const N = NEWER, say = x => { try { e.ports[0].postMessage(x); } catch (err) {} };
     if (!N) return say('same');
-    e.waitUntil(N.known.then(is => { if (!is) return say('same'); say('newer'); return N.ready.then(ok => say(ok ? 'ready' : 'same')); })); return; }
+    e.waitUntil(N.known.then(is => { if (!is) return say('same'); say(is); return N.ready.then(ok => say(ok ? 'ready' : 'same')); })); return; }
+  if (e.data && e.data.type === 'tbs-landed') { if (NEWER) NEWER.landed(); return; }
   if (!e.data || e.data.type !== 'tbs-seen') return;
   e.waitUntil(Promise.all([
     badgeSet(0),

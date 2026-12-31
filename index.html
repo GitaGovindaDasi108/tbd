@@ -71,13 +71,14 @@ setTimeout(function(){ if(!window.BOOT_READY) document.documentElement.classList
   window.TBS_EARLY = (E.asks || []).map(function(b){
     var body = b.replace('"s":"*"', function(){ return '"s":' + key; }), ctl = new AbortController();
     var x = {url:E.url, body:body, ctl:ctl, at:Date.now()};
-    x.ans = fetch(E.url, {method:'POST', body:body, signal:ctl.signal}).then(function(r){ x.got = 1; return r.text(); }).then(function(t){ x.done = 1; return t; });
+    x.ans = fetch(E.url, {method:'POST', body:body, signal:ctl.signal}).then(function(r){ x.got = 1; if(x.on) x.on(); return r.text(); }).then(function(t){ x.done = 1; return t; });
     x.ans.catch(function(){});
     return x; });
 }catch(e){} })();
 /* b710 (Gita, 29 Dec 2026: "the opening is still slow. It needs to be instant."): the version on this phone opens without
    waiting to hear whether there is a newer one (sw.js). That is asked here; the answer comes while the records are on their
-   way: 'same', or 'newer' and then 'ready' once it is on the phone (newerWait, newerOpen). */
+   way: 'same', or 'newer' and then 'ready' once it is on the phone (newerWait, newerOpen). b730: 'later' on a weak signal: it is
+   fetched only once the records are here, and not waited for. */
 window.TBS_NEWER = {s:'', at:0, on:null};
 (function(){ try{ var c = navigator.serviceWorker && navigator.serviceWorker.controller; if(!c) return;
   var ch = new MessageChannel(); ch.port1.onmessage = function(e){ TBS_NEWER.s = e.data; if(e.data==='newer') TBS_NEWER.at = Date.now(); if(TBS_NEWER.on) TBS_NEWER.on(); };
@@ -6477,13 +6478,49 @@ function postFull(payload){
 }
 /* b668: the requests the app opens with (for those who see net sales, what the books cost too), kept for the top of the page to send while the rest is still being read. The
    sign-in is left out ("*"); it is put in there from where it is kept. */
-function earlySave(){
+/* b730 (Gita, 31 Dec 2026: "It's still sluggish"): a short mark for each big part of the records on this phone (sales, stock moves,
+   …), sent as the app opens. The server sends only the parts that are not the very same (core.js, partMark: the two must stay alike). */
+function partMark(v){
+  const x = JSON.stringify(v) || ''; if(x.length < 600) return '';
+  let a = 2166136261, b = 5381;
+  for(let i = 0; i < x.length; i++){ const c = x.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b, 33) ^ c; }
+  return (a>>>0).toString(36) + '.' + (b>>>0).toString(36);
+}
+// The big parts: a long list goes in pieces of 80 lines, so that one new sale does not bring all of them again.
+const PART_ROWS = 80, PART_BIG = 20000;
+function stateMarks(st){
+  const o = {}, put = (k, v) => { const m = partMark(v); if(m) o[k] = m; };
+  const walk = (path, v, deep) => {
+    if(!v || typeof v!=='object') return;
+    if(Array.isArray(v)){ if(v.length <= PART_ROWS) put(path, v); else for(let i = 0; i * PART_ROWS < v.length; i++) put(path + '#' + i, v.slice(i * PART_ROWS, (i + 1) * PART_ROWS)); }
+    else if(!deep || (deep < 2 && JSON.stringify(v).length > PART_BIG)) Object.keys(v).forEach(k=>walk(path ? path + '/' + k : k, v[k], deep + 1));
+    else put(path, v); };
+  walk('', st, 0); return o;
+}
+/* The whole of the records again, from what came and what is here ({"~":1}: the same as here; {"~":[…]}: a list in pieces, 1 for each that is
+   the same); null when a part is not here as it was said to be. */
+function stateWhole(got, have){
+  const same = (k, v) => { if(!have[k] || partMark(v)!==have[k]) throw k; return v; };
+  const walk = (path, v, mine, deep) => {
+    if(!v || typeof v!=='object' || Array.isArray(v)) return v;
+    if(v['~']===1) return same(path, mine);
+    if(v['~']) return [].concat(...v['~'].map((x, i)=>x===1 ? same(path + '#' + i, mine.slice(i * PART_ROWS, (i + 1) * PART_ROWS)) : x));
+    if(deep < 2) Object.keys(v).forEach(k=>{ v[k] = walk(path ? path + '/' + k : k, v[k], (mine || {})[k], deep + 1); });
+    return v; };
+  try{ return walk('', got, BASE, 0); }catch(e){ return null; }
+}
+let EARLY_MARKS = null, EARLY_T = 0;
+function earlySave(marked){
+  // The marks are worked out a moment later, not while something is being drawn (0.06 s on a slow phone).
+  if(!marked){ clearTimeout(EARLY_T); EARLY_T = setTimeout(()=>{ try{ if(BASE && !SOLO_MODE){ EARLY_MARKS = stateMarks(BASE); earlySave(true); } }catch(e){} }, 2000); }
   try{
     if(SHARE_KEY || REIMB_KEY || OVR_FRAME || SOLO_MODE || VIEW_AS.get() || !SESSION.get()) return;
     localStorage.setItem('tbs_early', JSON.stringify({url:CONFIG.APPS_SCRIPT_URL,
-      asks:['me', 'getState'].concat(bcMine() ? ['bookCostSales'] : []).map(action=>JSON.stringify(Object.assign(postFull({action}), {s:'*'})))}));
+      asks:['me', 'getState'].concat(bcMine() ? ['bookCostSales'] : []).map(action=>JSON.stringify(Object.assign(postFull(action==='getState' && EARLY_MARKS ? {action, have:EARLY_MARKS} : {action}), {s:'*'})))}));
   }catch(e){}
 }
+// What the page's head said this phone has (nothing said, nothing said here: the two requests must be the same); worked out now if it did not ask.
+function earlyHave(){ const x = (window.TBS_EARLY || []).find(x=>/"action":"getState"/.test(x.body)); try{ return x ? JSON.parse(x.body).have || null : stateMarks(BASE); }catch(e){ return null; } }
 /* The answer already on its way for exactly this request, once, and only if it was asked for just now. */
 function earlyTake(body){
   const L = window.TBS_EARLY || [], i = L.findIndex(x=>x.body===body && x.url===CONFIG.APPS_SCRIPT_URL);
@@ -6493,20 +6530,22 @@ function earlyTake(body){
 }
 /* b700 (Gita, 29 Dec 2026: "On the desktop app too. It says ... opening for long time"): a request can be left without any
    answer (a computer waking up, a connection that died quietly), and the page waited for that one, up to 25 seconds. A
-   question the page is waiting for (opts.again) is asked a second time when nothing at all has come back after 4 seconds;
-   the first answer of the two is taken. Only for questions, and for setting the season: asked twice, they do the same thing. */
-const ASK_AGAIN_MS = 4000;
+   question the page is waiting for (opts.again) is asked again when nothing at all has come back after 1.5 seconds, and once more
+   at 4 (b730; it was 4 seconds, once); the first answer is taken. Only for questions, and for setting the season: asked twice, they do the same thing. */
+const ASK_AGAIN_MS = [1500, 4000], LINE_DEAD_MS = 4000;
 function askTwice(body, sig, first, still){
   return new Promise((done, fail)=>{
-    let out = 0, got = false, over = false, timer = 0; const all = [];
-    const end = (f, v) => { if(over) return; over = true; clearTimeout(timer); f(v); all.forEach(c=>{ if(f===done && c.mine) return; try{ c.abort(); }catch(e){} }); };
+    let out = 0, got = false, over = false; const all = [], timers = [], t0 = first ? first.at : Date.now();
+    const end = (f, v) => { if(over) return; over = true; timers.forEach(clearTimeout); f(v); all.forEach(c=>{ if(f===done && c.mine) return; try{ c.abort(); }catch(e){} }); };
     const take = (p, ctl) => { out++; all.push(ctl); p.then(t=>{ ctl.mine = true; end(done, t); }, e=>{ if(!--out) end(fail, e); }); };
+    // One has begun to answer: the silent ones are dropped, so that a weak signal carries the records once.
+    const begun = ctl => { if(got || over) return; got = true; all.forEach(c=>{ if(c!==ctl) try{ c.abort(); }catch(e){} }); };
     const ask = () => { const ctl = new AbortController();
-      take(fetch(CONFIG.APPS_SCRIPT_URL, {method:'POST', body, signal:ctl.signal}).then(r=>{ got = true; return r.text(); }), ctl); };
+      take(fetch(CONFIG.APPS_SCRIPT_URL, {method:'POST', body, signal:ctl.signal}).then(r=>{ begun(ctl); return r.text(); }), ctl); };
     if(sig) sig.addEventListener('abort', ()=>end(fail, new Error('timeout')));
-    if(first) take(first.ans, first.ctl); else ask();
+    if(first){ take(first.ans, first.ctl); if(first.got) got = true; else first.on = ()=>begun(first.ctl); } else ask();
     // Asked for by the page's head: its time already counts, but a busy phone gets a moment to hear the answer.
-    timer = setTimeout(()=>{ if(!over && !got && !(first && first.got) && (typeof still!=='function' || still())) ask(); }, first ? Math.max(1000, ASK_AGAIN_MS - (Date.now() - first.at)) : ASK_AGAIN_MS);
+    ASK_AGAIN_MS.forEach((ms, i)=>timers.push(setTimeout(()=>timers.push(setTimeout(()=>{ if(!over && !got && (typeof still!=='function' || still())) ask(); }, 50)), Math.max(500 * (i + 1), ms - (Date.now() - t0)))));
   });
 }
 async function post(payload, opts){
@@ -7801,7 +7840,8 @@ function cacheLoad(){
 }
 
 /* b710: the same records? (serverTime, when the answer was made, is left out: nothing on the page shows it before it is asked for.) */
-const bootSame = (a, b) => { const j = x => JSON.stringify(x, (k, v)=>k==='serverTime' ? undefined : v); return j(a)===j(b); };
+const bootSame = (a, b) => { const ks = x => Object.keys(x).filter(k=>k!=='serverTime' && x[k]!==undefined), A = ks(a);
+  return A.length===ks(b).length && A.every(k=>a[k]===b[k] || JSON.stringify(a[k])===JSON.stringify(b[k])); };
 async function pull(){
   /* Never read while a write is still in the air. If a pull lands after the
      server has applied a change but before this page has recorded the revision
@@ -7824,7 +7864,15 @@ async function pull(){
      a reply lost on the way — never answered at all, so "Checking for changes…"
      stayed on screen and the page kept showing its old copy for good. Now it
      gives up after a while, says so, and the regular check asks again. */
-  const d = await post({action:'getState'}, {timeoutMs: 40000, again:true});
+  // b730: opening, the server is told what this phone has (as the page's head did), and sends only the rest.
+  const have = !BOOT_SHOW.landed && BASE && !SOLO_MODE ? earlyHave() : null;
+  let d = await post(have ? {action:'getState', have} : {action:'getState'}, {timeoutMs: 40000, again:true});
+  if(have && !EARLY_MARKS) EARLY_MARKS = have;
+  if(d.kept){
+    const st = stateWhole(d.state, have);
+    if(st) d.state = st;
+    else d = await post({action:'getState'}, {timeoutMs: 40000, again:true});   // not what is here after all: the whole of it
+  }
   const gotSeason = (d.state && d.state.activeSeason) || '';
   if(askedEpoch !== SEASON_EPOCH || (askedSeason && gotSeason && gotSeason !== askedSeason)){
     return;                       // stale: you have moved on since this was asked for
@@ -7834,7 +7882,7 @@ async function pull(){
   if(gotSeason) FRESH_SEASONS.add(gotSeason);   // b505: this season's closures are now the server's, not a saved copy's
   // What the server says it is running, from this reply — not from a saved copy.
   LIVE_BUILD = d.build || (d.state && d.state.serverBuild) || LIVE_BUILD;
-  if(!ACT_PREFETCHED) setTimeout(activityPrefetch, 3000);   // the log, ready before it is opened
+  if(!ACT_PREFETCHED) setTimeout(activityPrefetch, window.TBS_EARLY && performance.now() > 2500 && !BOOT_SHOW.settled ? 15000 : 3000);   // the log, ready before it is opened
   setTimeout(qrPull, 1200);                                   // b606: QR pictures this phone does not have yet
   setTimeout(mergeOnceAsk, 1500);                             // b350: the one-time Gpay → GPay merge
   // Only retire ops that existed when this read began; anything committed while
@@ -10722,7 +10770,7 @@ function liveWake(){
   else if(LIVE.open){ const ws = LIVE.ws, at = Date.now(); try{ ws.send('rev'); }catch(e){}
     // b700: a line that died while the computer slept still looks open; no word in 4 seconds, and a new one is opened.
     setTimeout(()=>{ if(LIVE.ws !== ws || LIVE.heard >= at || document.hidden) return;
-      LIVE.ws = null; LIVE.open = false; clearInterval(LIVE.beat); try{ ws.close(); }catch(e){} liveConnect(); }, ASK_AGAIN_MS); }
+      LIVE.ws = null; LIVE.open = false; clearInterval(LIVE.beat); try{ ws.close(); }catch(e){} liveConnect(); }, LINE_DEAD_MS); }
 }
 
 /* Rebuild every spreadsheet now (Universal, from Spreadsheet Links). They are
@@ -10824,7 +10872,7 @@ async function askNewest(){ try{ await (await caches.open('tbs-ask')).put('newes
 /* b710: before the page shows: is there a newer version, by the page's keeper (sw.js) or by the server's own build number?
    Then it is waited for, 3 seconds at most from when it was heard of, and opened instead: nobody has seen anything yet, so
    nothing flashes. Not twice in a minute, and not while a save is on its way. */
-const NEWER_MOST_MS = 3000;
+const NEWER_MOST_MS = 1000;   // b730: was 3000
 function newerCan(){ try{ return !!(window.TBS_NEWER && TBS_NEWER.asked) && !inflight && !SOLO_MODE && document.documentElement.classList.contains('app-boot') && Date.now() - Number(sessionStorage.getItem('tbs_newer_at')||0) > 60000; }catch(e){ return false; } }
 function newerOpen(){
   if(BOOT_SHOW.leaving) return true;
@@ -10838,7 +10886,7 @@ function newerOpen(){
 async function newerWait(){
   const T = window.TBS_NEWER, t0 = Date.now(); if(!newerCan()) return;
   const ahead = buildNo(LIVE_BUILD) > buildNo(($('#bld')||{}).textContent);
-  while(!BOOT_SHOW.settled && T.s!=='same' && (T.s==='newer' || T.s==='ready' || ahead) && Date.now() - (T.at || t0) < NEWER_MOST_MS){
+  while(!BOOT_SHOW.settled && T.s!=='same' && T.s!=='later' && (T.s==='newer' || T.s==='ready' || ahead) && Date.now() - (T.at || t0) < NEWER_MOST_MS){
     if(newerOpen()){ await new Promise(()=>{}); }
     await new Promise(r=>setTimeout(r, 25)); }
 }
@@ -10853,6 +10901,7 @@ async function pageNewCheck(){
       const mine0 = buildNo(($('#bld')||{}).textContent), kept = async () => { try{ const k = await (await caches.open('tbs-shell-v2')).match('index.html');
         const q = k && /id="bld"[^>]*>\s*(b\d+)/.exec(await k.text()); return q ? buildNo(q[1]) : 0; }catch(e){ return 0; } };
       let have = await kept();
+      for(let i = 0; have <= mine0 && i < 60 && window.TBS_NEWER && /newer|later/.test(TBS_NEWER.s); i++){ await new Promise(r=>setTimeout(r, 1000)); have = await kept(); }   // b730: on its way
       if(have <= mine0 && PAGE_NEW.tries===1){ await new Promise(r=>setTimeout(r, 10000)); have = await kept(); }
       if(have > mine0){ PAGE_NEW.n = have; PAGE_NEW.t = 0; try{ steady(checkServerBuild); }catch(e){} return; }
       // Only the start of the page, where its build number is (not the whole 2 MB) each time.
@@ -43126,8 +43175,11 @@ let ACT_PREFETCHED = false;
 function activityPrefetch(){
   if(ACT_PREFETCHED || isSeller() || REIMB_KEY || !STATE) return;
   ACT_PREFETCHED = true;
+  // b730: nothing saved anywhere since this phone last fetched it: not fetched again at every opening (about 117 KB).
+  const mark = JSON.stringify([REV, cacheWho(), ME ? ME.email : '', LIVE_BUILD]), k = ACT_CACHE + 'mark';
+  try{ if(localStorage.getItem(k)===mark && (activityCacheLoad(ACT_ALL)||[]).length) return; }catch(e){}
   post({action:'activity'}).then(d=>{
-    if(d && Array.isArray(d.result)){ actSettle(d.result); activityCacheSave(ACT_ALL, actOverlay(d.result)); }
+    if(d && Array.isArray(d.result)){ actSettle(d.result); activityCacheSave(ACT_ALL, actOverlay(d.result)); try{ localStorage.setItem(k, mark); }catch(e){} }
   }).catch(()=>{ ACT_PREFETCHED = false; });
 }
 // A season's name, for entries from another season shown on the whole log.
@@ -45217,6 +45269,7 @@ document.addEventListener('visibilitychange', ()=>{ if(document.hidden) skelSave
     if(BOOT_SHOW.landed && !BOOT_SHOW.settled) try{ bcRefresh(); for(const t0 = Date.now(); BC.busy && !BC.done && Date.now() - t0 < 1500;) await new Promise(r=>setTimeout(r, 20)); }catch(e){}
     if(BOOT_SHOW.landed) try{ await newerWait(); }catch(e){}
     settle();
+    try{ navigator.serviceWorker.controller.postMessage({type:'tbs-landed'}); }catch(e){}   // b730: a newer version may be fetched now
   })();
   if(window.TBS_NEWER){ TBS_NEWER.on = newerOpen; newerOpen(); }
   /* b710 (Gita, 29 Dec 2026: "the opening is still slow. It needs to be instant."): while the server answers, the saved copy is
