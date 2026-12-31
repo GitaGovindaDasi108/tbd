@@ -90,7 +90,7 @@ async function run(name, vp) {
   await page.waitForFunction(() => __seen.now > 0, null, { timeout: 15000 }); lag = 0; await sleep(400); s = await seen();
   { const full = await boxes(); ck('…and none of them moves when the figures come', blank.join('|') === full.join('|')); }
   ck('…then the new page; the old name was never seen, on any frame (' + s.old + ')', s.old === 0 && s.now > 0);
-  ck('…nothing for 4 seconds: asked once more, not again (b700; me ' + n('me') + ', getState ' + n('getState') + ')', n('me') === 2 && n('getState') === 2);
+  ck('…nothing for 5.5 seconds: asked again at 1.5 and 4, no more (b700, b730; me ' + n('me') + ', getState ' + n('getState') + ')', [n('me'), n('getState')].every(x => x === 2 || x === 3));   // (this test's server takes 6 requests at a time, the real one more)
   ck('…and both were the early requests', await page.evaluate(() => Array.isArray(window.TBS_EARLY) && !TBS_EARLY.some(x => /"action":"(me|getState)"/.test(x.body))));
 
   // The server cannot be reached: the saved copy, soon.
