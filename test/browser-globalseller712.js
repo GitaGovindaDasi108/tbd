@@ -1,5 +1,5 @@
 /* Optional, needs Playwright + Chromium: node test/browser-globalseller712.js
-   b712 (Gita, 30 Dec 2026): the Global Seller at Global Level, on iPhone, Android and desktop sizes: sells, sees only their
+   b712 (Gita, 30 Dec 2026): the Global Seller at Global Level, on iPhone, Android and desktop sizes: no sales buttons (b732), sees only their
    own sales, transfers, and nothing bleeds; Global Level is as it was for the owner. */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){ return require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'); } })();
 const fs = require('fs'), path = require('path'), os = require('os'), ROOT = path.join(__dirname, '..');
@@ -55,19 +55,23 @@ const SIZES = [{ tag: 'iPhone', w: 390, h: 844, touch: true }, { tag: 'Android',
   const wide = pg => pg.evaluate(() => [...document.querySelectorAll('#modal .m-body, #modal .m-foot, .tcard, #locTabs, main section.panel')].filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map(e => e.id || e.className)
     .concat(document.documentElement.scrollWidth > innerWidth + 1 ? ['page'] : []).join());
   const shown = pg => pg.evaluate(() => ({ boxes: [...document.querySelectorAll('main section.panel')].filter(p => p.offsetParent).map(p => p.dataset.fold),
-    sell: [...document.querySelectorAll('main .bk-btns [data-act="sell"]')].filter(b => b.offsetParent && !b.disabled).length, text: document.querySelector('main').innerText }));
+    sell: [...document.querySelectorAll('main .bk-btns [data-act="sell"]')].filter(b => b.offsetParent && !b.disabled).length, sales: [...document.querySelectorAll('main .hq-inv button, main .hq-inv [data-act]')].filter(b => b.offsetParent && /^(sell|preorder|donation|multi|hiddenpre|uncat|qr)$/.test(b.dataset.act || '')).map(b => b.dataset.act).join(), text: document.querySelector('main').innerText }));
   for (const z of SIZES) {
     const email = 'gs' + z.tag.toLowerCase() + '@example.com', n = z.tag + ': ';
     await O({ action: 'peopleAdd', email, name: 'Aman ' + z.tag, role: 'GS', placeId: '' });
     const pg = await open(session(email), z), press = async sel => { await pg.locator(sel).filter({ visible: true }).first()[z.touch ? 'tap' : 'click'](); await pg.waitForTimeout(500); };
     await pg.evaluate(() => switchSeason('HQ')); await pg.waitForFunction(() => isHQ() && !STATE.loading); await pg.waitForTimeout(900); await pg.mouse.move(z.w - 5, 500);
     let v = await shown(pg);
-    ok(n + 'Sell shows on the Global warehouse', v.sell >= 1, v.sell); ok(n + 'the Sales Log is there, the money boxes are not', v.boxes.includes('log') && !v.boxes.some(b => /sumCollBy|sumPayments|sumSalesBy/.test(b)), v.boxes.join());
+    ok(n + 'no sales button at Global Level', !v.sell && !v.sales, v.sales);
+    ok(n + 'the Sales Log is there, the money boxes are not', v.boxes.includes('log') && !v.boxes.some(b => /sumCollBy|sumPayments|sumSalesBy/.test(b)), v.boxes.join());
     ok(n + 'nobody else’s sale or amount shows', !/Secret|7[.,]?770/.test(v.text)); ok(n + 'the page fits', !(await wide(pg)), await wide(pg));
-    await press('main .bk-btns [data-act="sell"]:not([disabled])'); ok(n + 'the sale window fits', !(await wide(pg)), await wide(pg));
-    const before = await pg.evaluate(() => STATE.sales.length); await press('#modal .m-foot .btn-primary'); await pg.waitForTimeout(1200);
+    await pg.evaluate(() => document.querySelector('main .hq-inv .book .top').click()); await pg.waitForTimeout(400);
+    ok(n + 'tapping a title opens no sale', !(await pg.evaluate(() => document.querySelector('#modal .m-foot') && document.querySelector('#modal').offsetParent)));
+    const before = await pg.evaluate(() => STATE.sales.length);
+    await srv.request({ postData: { contents: JSON.stringify({ s: session(email), season: 'HQ', action: 'sell', saleId: 'E' + z.w, location: 'wh_hq', bookId: 'sr_en', name: 'Earlier', legs: [{ type: 'Cash', cur: 'VND', amt: 1250000 }] }) } });
+    await pg.evaluate(() => pull()); await pg.waitForTimeout(1200);
     v = await shown(pg); const st = await pg.evaluate(() => ({ n: STATE.sales.length, err: (document.querySelector('#modalErr') || {}).textContent || '', log: document.querySelector('#log').innerText, tot: document.querySelector('#totals').innerText }));
-    ok(n + 'Record sale records it, and the log has it with Edit and Delete', st.n === before + 1 && /Edit/.test(st.log) && /Delete/.test(st.log), JSON.stringify(st).slice(0, 300));
+    ok(n + 'a sale already made stays in their log with Edit and Delete', st.n === before + 1 && /Edit/.test(st.log) && /Delete/.test(st.log), JSON.stringify(st).slice(0, 300));
     ok(n + 'My sales and My cash, no totals', /My sales/i.test(st.tot) && /My cash/i.test(st.tot) && !/Collections/i.test(st.tot), st.tot);
     ok(n + 'still fits with a long amount', !(await wide(pg)), await wide(pg));
     if (await pg.locator('#totals [data-act="handover"]').count()) { await press('#totals [data-act="handover"]'); ok(n + 'Hand your cash opens and fits', await pg.locator('#hoGo').count() && !(await wide(pg)), await wide(pg)); await pg.evaluate(() => closeModal()); } else ok(n + 'Hand your cash shows', false, st.tot);
@@ -83,9 +87,9 @@ const SIZES = [{ tag: 'iPhone', w: 390, h: 844, touch: true }, { tag: 'Android',
     await pg.context().close();
   }
   const pg = await open(own, SIZES[2]); await pg.evaluate(() => switchSeason('HQ')); await pg.waitForFunction(() => isHQ() && !STATE.loading); await pg.waitForTimeout(900);
-  let v = await shown(pg); ok('the owner’s Global Level is as before: no Sell, no Sales Log, all its money boxes', !v.sell && !v.boxes.includes('log') && v.boxes.includes('sumPayments'), v.boxes.join());
+  let v = await shown(pg); ok('the owner’s Global Level: no sales button or tap, no Sales Log, all its money boxes', !v.sell && !v.sales && !v.boxes.includes('log') && v.boxes.includes('sumPayments'), v.boxes.join());
   await pg.evaluate(s => switchSeason(s), SA); await pg.waitForFunction(() => !isHQ() && !STATE.loading); await pg.evaluate(() => goTo('event', 'ev_r')); await pg.waitForTimeout(500);
-  v = await shown(pg); ok('…and an event still has its Sales Log', v.boxes.includes('log'), v.boxes.join());
+  v = await shown(pg); ok('…and an event still sells and has its Sales Log', v.sell && v.boxes.includes('log'), v.boxes.join());
   ok('no page errors', !errors.length, errors.join(' | '));
   await browser.close(); let bad = 0;
   t.forEach(([n, x, w]) => { if (!x) bad++; console.log((x ? 'ok   ' : 'FAIL ') + n + (x ? '' : '  [' + w + ']')); });

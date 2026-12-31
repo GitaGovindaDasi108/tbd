@@ -1771,8 +1771,10 @@ span.sec-sw{border:0}
 #salesPortal.hq-wh > .portal-h,#salesPortal.hq-wh #salesFlow > :not(#regionCols),#salesPortal.hq-wh .log-col,
 #salesPortal.hq-wh .bk-btns,#salesPortal.hq-wh .don-card,#salesPortal.hq-wh #invMulti,#salesPortal.hq-wh .qr-btn,#salesPortal.hq-wh .tap-hint{display:none !important}
 #salesPortal.hq-wh #regionCols{grid-template-columns:1fr}
-html:not(.gsell) .hq-inv .bk-btns,html:not(.gsell) .hq-inv .don-card,html:not(.gsell) .hq-inv #invMulti,html:not(.gsell) .hq-inv .qr-btn,html:not(.gsell) .hq-inv .tap-hint{display:none !important}
-/* b712: Global Level for a Global Seller: the shelf sells, their own Sales Log follows it, and no money or sales boxes. */
+/* b732 (Gita, 31 Dec 2026: "Global sales shouldn't have sales buttons on the global level. We never sell directly from the
+   warehouse."): for the Global Seller too. */
+.hq-inv .bk-btns,.hq-inv .don-card,.hq-inv #invMulti,.hq-inv .qr-btn,.hq-inv .tap-hint{display:none !important}
+/* b712: Global Level for a Global Seller: the shelf, then their own Sales Log, and no money or sales boxes. */
 html.gsell #hqTitlePanel,html.gsell [data-fold="sumCollBy"],html.gsell [data-fold="sumSalesBy"],html.gsell [data-fold="sumPayments"]{display:none!important}
 /* b475 (Gita: "Remove the sales portal"): at Global Level no portal box around the Delhi Warehouse either. */
 #salesPortal.hq-wh.on{border:0;padding:0;background:none;border-radius:0}
@@ -4018,7 +4020,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b731</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b732</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -13941,7 +13943,7 @@ function renderInventory(){
     const region = isWarehouseLoc(CUR_LOC) ? regionUnsold(b.id) : q;
     // A copy that is physically here can always be sold — the pre-order hold is
     // a warning, not a lock.
-    const sellable=q>0 && !invOnly();
+    const sellable=q>0 && !invOnly() && !isHQ();   // b732: tapping a title at Global Level opened a sale, for everyone
     const cls=q<=0?'zero':avail<=1?'low':'';
     /* The card in four parts (b260, Gita): name, language and the region's first
        two prices top left; in stock with sold beneath it top right; Sell and
