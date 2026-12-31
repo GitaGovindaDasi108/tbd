@@ -15,7 +15,7 @@ const mk = module.exports = async function (practice, DATA, opt) {
   const fetchImpl = async (url, o) => { const j = x => ({ ok: true, status: 200, text: async () => JSON.stringify(x), json: async () => x });
     if (/live\.test/.test(url)) return { text: async () => JSON.stringify(C.live(JSON.parse(o.body))) };
     if (/frankfurter/.test(url)) return j({ date: /app\/([\d-]+)/.exec(url)[1], rates: { INR: 90 } });
-    if (/open\.er-api/.test(url)) return j({ rates: { USD: 1, INR: 90, EUR: 0.9 }, time_last_update_utc: 'today' }); throw new Error('offline'); };
+    if (/open\.er-api/.test(url)) return j({ rates: { USD: 1, INR: 90, EUR: 0.9, GBP: 0.75, PLN: 3.8, MKD: 54, AUD: 1.5 }, time_last_update_utc: 'today' }); throw new Error('offline'); };
   const make = () => makeServer(Object.assign({ exec, timeZone: 'UTC', fetchImpl, googleClientId: 'c', adminEmails: 'owner@example.com', readKey: KEY, practice }, opt || {})); let srv = make();
   if (DATA) { const d = JSON.parse(fs.readFileSync(DATA, 'utf8')).result; (await import(path.join(ROOT, 'server', 'src', 'sqlstore.js'))).makeSqlStore(exec).importAll(d.tables, d.props); srv = make(); }
   await srv.warm();

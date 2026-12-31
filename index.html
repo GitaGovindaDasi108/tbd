@@ -3998,7 +3998,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b729</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b730</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -7593,11 +7593,11 @@ function pastList(P){
   const out = [];
   P.forEach(p=>(p.l||[]).forEach((x, i)=>{
     const [k, d, book, pay, disc, name, phone, note] = x, L = (pay||[]).map(l=>({type:String(l[0]), cur:p.c||'INR', amt:Number(l[1])||0})), a = L[0] || {}, b = L[1] || {};
-    const base = {past:true, ts:p.d[d] + 'T06:30:00.000Z', location:p.e, type:book ? 'SALE' : 'DONATION', bookId:book||'', qty:1, p1type:a.type||'', p1cur:a.cur||'', p1amt:a.amt||0,
+    const base = {past:true, ts:p.d[d] + 'T06:30:00.000Z', location:p.e, type:book==='*' ? 'UNCAT' : book ? 'SALE' : 'DONATION', bookId:book==='*' ? '' : book||'', qty:book==='*' ? 0 : 1, p1type:a.type||'', p1cur:a.cur||'', p1amt:a.amt||0,
       p2type:b.type||'', p2cur:b.cur||'', p2amt:b.amt||0, pending:false, paid:true, delivered:true, dsource:'', soldBy:'', editedBy:'', deliveredBy:'', changeamt:0, changecur:'', disc:Number(disc)||0,
       usdActual:'', partnerId:'', dueamt:0, duecur:'', name:name||'', phone:phone||'', comments:note||'', email:'', fulfilBy:'', fulfilLoc:'', fulfilAt:'', fulfilDeclined:'', pmore:[], est:false, aqty:0, aest:false,
       // One line of the sheet for several copies (gifts, or one buyer's) stays one row in the Sales Log.
-      bundle:k > 1 && (a.type==='Gift' || name || note) ? 'past:' + p.e + ':' + i : ''};
+      bundle:k > 1 && (!a.type || a.type==='Gift' || name || note) ? 'past:' + p.e + ':' + i : ''};
     for(let n = 0; n < k; n++) out.push(Object.assign({saleId:'past:' + p.e + ':' + i + ':' + n}, base));
   }));
   PAST_MEMO = {src:key, list:out};
@@ -11936,7 +11936,7 @@ function renderTabs(){
         ? '✓ Closed and settled — everything here is final.'
         : '• Closed, but still has payments or pre-orders outstanding.'}
       <span class="cn-sub">${shut==='complete'
-        ? pastSeason() ? 'From the tour’s own sheets, before the app. Its sales are to look at only.'   // b727
+        ? pastSeason() ? 'From the Tour Totals sheet, before the app. To look at only.'   // b727
         : (CLOSED_NOTES_ON ? 'Records stay visible. Pre-orders, delivered or not, can still be edited; other sales and money can’t change until it is reopened, but their names, phones and notes still can (Edit).'
                     : 'Records stay visible. Pre-orders, delivered or not, can still be edited; nothing else can change until it is reopened.')
         : (CLOSED_NOTES_ON ? 'Anything still pending (payments owed, change owed, pre-orders) and delivered pre-orders can still be edited, delivered or marked received; other sales keep only their names, phones and notes editable. It becomes fully closed once nothing is outstanding.'
@@ -14576,6 +14576,7 @@ function logItemHTML(x, opts){
   const book = x._bundle
     ? ((opts.context==='pre') ? bundlePreTitle() : bundleTitle(x))
     : isDon ? (shipFee(x) ? 'Shipping paid by buyer' : 'Donation')
+    : isUncat(x) && isPast(x) ? 'Money for books'   // b730
     : isUncat(x) ? 'Uncategorized sales · ' + uncatWords(x) + (uncatAnyEst(x) ? ' (estimate)' : '')
     : bookById(x.bookId).name;
   // A delivered pre-order becomes an ordinary SALE, so without this it would be
@@ -14731,7 +14732,7 @@ function logItemHTML(x, opts){
   if(x.comments) det.push(['Notes', esc(x.comments)]);
   det.push(['Sold at', esc(x._sheet ? x._poCity : locNameFull(x.location))]);
   if(conOwner) det.push(['Belongs to', esc(conOwner.name) + ' (consignment)']);
-  if(isPast(x)) det.push(['Recorded in', 'the tour’s own sheets, before the app']);
+  if(isPast(x)) det.push(['Recorded in', 'the Tour Totals sheet, before the app']);
   else if(whoOn() ? !x._sheet || x.soldBy : x.soldBy) det.push(['Recorded by', byHTML(x._bundle ? ((x._members||[])[0]||x).soldBy : x.soldBy, x._bundle ? ((x._members||[])[0]||x).soldById : x.soldById)]);
   // Someone else changed it (b258): a note only, the sale stays the seller's.
   const edBy = x._bundle ? ((x._members||[]).find(m=>m.editedBy)||{}).editedBy : x.editedBy;
@@ -15506,7 +15507,9 @@ const SHIP_ONE_ON = true;   // b676: live with EDIT_XD_ON, so an edited sale sta
 function realDon(x){ return !!x && x.type==='DONATION' && !shipFee(x); }
 function bundleTitle(x){
   const books = x._members ? x._members.filter(m=>m.type!=='DONATION') : [];
-  const t = x._count===1 && books[0] ? bookById(books[0].bookId).name : (x._count+' Books');
+  const t = x._count===1 && books[0] ? bookById(books[0].bookId).name
+    : isPast(x) && books[0] && books.every(m=>m.bookId===books[0].bookId) ? bookById(books[0].bookId).name + ' — ' + x._count   // b730: a title's whole count
+    : (x._count+' Books');
   return t + (x._don>0 ? ' + Donation' : '') + (x._ship>0 ? ' + Shipping' : '');
 }
 function groupBundles(list){
@@ -15945,7 +15948,7 @@ function hqTodoItemHTML(k, x){
     if(k==='pre'){ const c = {}; x._members.forEach(m=>{ if(m.type==='PREORDER' && !m.delivered){ const nm = bookById(m.bookId).name; c[nm] = (c[nm]||0)+1; } });
       what = Object.keys(c).map(n=>esc(n)+' — '+c[n]).join(' · ') || (x._count+' Books'); }
     else what = bundleTitle(x);
-  } else what = x.type==='DONATION' ? (shipFee(x) ? 'Shipping paid by buyer' : 'Donation') : isUncat(x) ? 'Uncategorized sales' : esc(bookById(x.bookId).name);
+  } else what = x.type==='DONATION' ? (shipFee(x) ? 'Shipping paid by buyer' : 'Donation') : isUncat(x) ? (isPast(x) ? 'Money for books' : 'Uncategorized sales') : esc(bookById(x.bookId).name);
   const due = k==='ship' ? ssStage(ssOf(x)).t : k==='pending' || k==='inv' ? dueParts(x).map(d=>`${fmt(d.amt, d.cur)} ${CUR_SYM[d.cur]||d.cur}`).join(' + ')
     : k==='change' ? cashFmt(changeOwed(x), changeCur(x)) : (hqTodoCount(k,x) + (hqTodoCount(k,x)===1 ? ' copy' : ' copies'));
   const who = [x.name, x.phone].filter(Boolean).join(' · ');
