@@ -2043,7 +2043,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   async function pastTour(T) {
     try {
       const cur = String((T || {}).cur || ''), days = new Set(), rates = {};
-      ((T || {}).regions || []).forEach(r => (r.events || []).forEach(e => { const d = (e.days || []).slice().sort().pop(); if (d) days.add(String(d)); }));
+      ((T || {}).regions || []).forEach(r => (r.events || []).forEach(e => { const d = (e.days || []).slice().sort().pop(); if (d && !(e.fx > 0)) days.add(String(d)); }));
       if (days.size > 200) throw new Error('Too many different days.');
       for (const d of days) { const r = await fxOn(d, 'USD', cur, true); if (r && r.rate > 0) rates[d] = { [cur]: r.rate }; }
       practiceRules(true); app.sheetMemoClear_(); app.setSeasonContext_('');
@@ -2055,7 +2055,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       if (r.wrote) {
         app.activitySheet_();
         app.dbInsert_('_activity', { id: 'Apast' + Date.now().toString(36), ts: new Date(), season: r.seasonId, who: by,
-          action: 'pastTour', text: 'Added the season “' + r.name + '” from last year’s sheets: ' + r.regions + ' regions, ' + r.events + ' events, ' + r.books + ' books sold and given', locs: '', regions: '', moves: '',
+          action: 'pastTour', text: 'Added the season “' + r.name + '” from last year’s sheets: ' + r.regions + ' regions, ' + r.books + ' books sold and given', locs: '', regions: '', moves: '',
           undo: JSON.stringify({ type: 'jrn' }), undoneAt: '', undoneBy: '', parts: '', undoneParts: '', jrn, redo: '', whoKey: own ? 'e:' + own : '' });
         app.sheetMemoClear_(); app.cacheClear_(); app.bumpRev_();
       }
@@ -2081,6 +2081,15 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     let a = {}, b = {}; try { a = JSON.parse(kv.getProp('placeDates') || '{}') || {}; b = JSON.parse(props.placeDates || '{}') || {}; } catch (e) {}
     [['seasons', S], ['regions', R], ['events', E]].forEach(([k, set]) => { b[k] = b[k] || {}; set.forEach(id => { if ((a[k] || {})[id]) b[k][id] = a[k][id]; }); });
     props.placeDates = JSON.stringify(b); props.pastSeasons = JSON.stringify(ids);
+    // Its sub-regions (Temples, Corporate; b730), beside the ones live has.
+    const M = tables._meta, mine = app.subRegionsGet_(), rs = Object.keys(mine.regions).filter(x => R.has(x));
+    if (rs.length) {
+      const m = M || (tables._meta = { cols: ['key', 'value'], rows: [] }), ki = m.cols.indexOf('key'), vi = m.cols.indexOf('value'), row = m.rows.find(x => x[ki] === 'subRegions');
+      let v = {}; try { v = JSON.parse(row ? row[vi] : '{}') || {}; } catch (e) {}
+      v.regions = Object.assign({}, v.regions); v.events = Object.assign({}, v.events); v.sales = v.sales || {};
+      rs.forEach(x => { v.regions[x] = mine.regions[x]; }); Object.keys(mine.events).forEach(x => { if (E.has(x)) v.events[x] = mine.events[x]; });
+      if (row) row[vi] = JSON.stringify(v); else m.rows.push(m.cols.map((c, i) => i === ki ? 'subRegions' : i === vi ? JSON.stringify(v) : ''));
+    }
   }
   async function practiceReset() {
     if (!practice || !liveUrl || !liveSecret) throw new Error('The practice space is not connected to the live app yet (LIVE_URL and LIVE_SECRET).');

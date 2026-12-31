@@ -7047,7 +7047,10 @@ function lastYearListSet_(season, list) {
    To Dos, notifications and Reconcile are worked out from, never holds one of them. The page draws every copy as a sale
    (pastIn in index.html), to look at only. The figures are sent with the read-only key, as the code is public (server/read-live.sh past).
    data: { d: [days], l: [[copies, day no., title, [[payment, amount], …], discount, name, phone, comment], …], c: currency };
-   no title = a donation. */
+   no title = a donation. b730 (Gita, 31 Dec 2026, 10:26 AM IST: "Just the regions with their total counts ... Tour Totals is the
+   absolute truth", 10:27: "corporate" and "temples" "like we did barcelona and madrid"): title '*' = money taken for books, which
+   the sheet does not split by title; a title with no payment = only its count. An event with sub:true is a sub-region of its region,
+   kept as Barcelona's is: its own place "<name> (warehouse)" (subWarehouse in index.html). fx on an event = the sheet's own dollar rate. */
 var PAST_ON_ = false;
 function setPast_(on) { PAST_ON_ = !!on; }
 var PAST_COLS_ = ['eventId', 'seasonId', 'data'];
@@ -7068,7 +7071,7 @@ function pastFinance_() {
   pastSales_('').forEach(function (P) {
     P.l.forEach(function (x, i) {
       var k = Number(x[0]) || 1, L = (x[3] || []).map(function (l) { return { type: String(l[0]), cur: P.c, amt: (Number(l[1]) || 0) * k }; });
-      out.push({ saleId: 'past:' + P.e + ':' + i, ts: P.d[x[1]] + 'T06:30:00.000Z', location: P.e, type: x[2] ? 'SALE' : 'DONATION', bookId: String(x[2] || ''), qty: k,
+      out.push({ saleId: 'past:' + P.e + ':' + i, ts: P.d[x[1]] + 'T06:30:00.000Z', location: P.e, type: x[2] === '*' ? 'UNCAT' : x[2] ? 'SALE' : 'DONATION', bookId: x[2] === '*' ? '' : String(x[2] || ''), qty: x[2] === '*' ? 0 : k,
         p1type: (L[0] || {}).type || '', p1cur: (L[0] || {}).cur || '', p1amt: (L[0] || {}).amt || 0,
         p2type: (L[1] || {}).type || '', p2cur: (L[1] || {}).cur || '', p2amt: (L[1] || {}).amt || 0,
         pending: false, paid: true, usdActual: '', dueamt: 0, bundle: '', soldBy: '' });
@@ -7100,25 +7103,26 @@ function pastTourSet_(T, rates, by) {
   var key = slug(name), sid = 'sn_p' + key, seen = {}, days = [], books = {}, tot = { n: 0, reg: regs.length, ev: 0 };
   if (objectsOf_('_seasons').some(function (s) { return String(s.name).trim().toLowerCase() === name.toLowerCase() && String(s.seasonId) !== sid; })) bad('There is already a season called ' + name + '.');
   var once = function (id, what) { if (seen[id]) bad('Listed twice: ' + what); seen[id] = 1; return id; };
-  var R = [], E = [], P = [], X = [], C = [], dates = { seasons: {}, regions: {}, events: {} }, at = function (d, h) { return new Date(d + 'T' + h + ':30:00.000Z'); };
+  var R = [], E = [], P = [], X = [], C = [], subs = { regions: {}, events: {} }, dates = { seasons: {}, regions: {}, events: {} }, at = function (d, h) { return new Date(d + 'T' + h + ':30:00.000Z'); };
   regs.forEach(function (r, ri) {
     var rn = String(r.name || '').trim(), rid = once('rg_p' + key + '_' + slug(rn), rn), pays = [], rd = [];
     if (!slug(rn) || !Array.isArray(r.events) || !r.events.length || r.events.length > 200) bad('Each region needs a name and its events.');
     r.events.forEach(function (e, ei) {
-      var en = String(e.name || '').trim(), eid = once('ev_p' + key + '_' + slug(rn) + '_' + slug(en), rn + ', ' + en), where = en + ' (' + rn + ')';
+      var en = String(e.name || '').trim(), eid = once((e.sub ? 'wh_p' : 'ev_p') + key + '_' + slug(rn) + '_' + slug(en), rn + ', ' + en), where = en + ' (' + rn + ')';
       if (!slug(en) || !Array.isArray(e.days) || !e.days.length || !e.days.every(function (d) { return day.test(d); })) bad('Each event needs a name and its days: ' + where);
       if (!Array.isArray(e.lines) || !e.lines.length || e.lines.length > 2000) bad('No records at ' + where);
       e.lines.forEach(function (x) {
-        if (!Array.isArray(x) || !(x[0] >= 1 && x[0] <= 5000 && x[0] % 1 === 0) || !e.days[x[1]] || !Array.isArray(x[3]) || !x[3].length || x[3].length > 2
+        if (!Array.isArray(x) || !(x[0] >= 1 && x[0] <= 5000 && x[0] % 1 === 0) || !e.days[x[1]] || !Array.isArray(x[3]) || (!x[3].length && (!x[2] || x[2] === '*')) || x[3].length > 2
           || !x[3].every(function (l) { return Array.isArray(l) && String(l[0] || '') && String(l[0]).length <= 60 && amt(l[1]); })) bad('A record could not be read at ' + where);
         if (x[4] !== undefined && !amt(x[4])) bad('A discount could not be read at ' + where);
-        if (x[2]) { if (!bookById_(String(x[2]))) bad('No such title: ' + x[2]); books[x[2]] = 1; }
+        if (x[2] && x[2] !== '*') { if (!bookById_(String(x[2]))) bad('No such title: ' + x[2]); books[x[2]] = 1; }
         x[3].forEach(function (l) { if (pays.indexOf(l[0]) < 0) pays.push(l[0]); });
-        tot.n += x[2] ? x[0] : 0;
+        tot.n += x[2] && x[2] !== '*' ? x[0] : 0;
       });
-      var ds = e.days.slice().sort(), from = ds[0], to = ds[ds.length - 1], fx = (rates || {})[to] || {}; if (!(fx[cur] > 0)) bad('No exchange rate for ' + to);
+      var ds = e.days.slice().sort(), from = ds[0], to = ds[ds.length - 1], fx = {}; fx[cur] = Number(e.fx) || ((rates || {})[to] || {})[cur]; if (!(fx[cur] > 0)) bad('No exchange rate for ' + to);
       var f = { USD: 1 }; f[cur] = fx[cur]; days = days.concat(ds); rd = rd.concat(ds); tot.ev++;
-      E.push({ eventId: eid, name: en, createdAt: at(from, '03'), regionId: rid, key: '', closedAt: at(to, '15'), sort: ei, payTypes: '', hidden: '', frozenRates: JSON.stringify({ RATES: f, asOf: to, frozenAt: to }) });
+      if (e.sub) { var sr = 'sr_p' + key + '_' + slug(rn) + '_' + slug(en); (subs.regions[rid] = subs.regions[rid] || []).push({ id: sr, name: en }); subs.events[eid] = sr; }
+      E.push({ eventId: eid, name: e.sub ? en + ' (warehouse)' : en, createdAt: at(from, '03'), regionId: rid, key: '', closedAt: at(to, '15'), sort: ei, payTypes: '', hidden: '', frozenRates: JSON.stringify({ RATES: f, asOf: to, frozenAt: to }) });
       P.push({ eventId: eid, seasonId: sid, data: JSON.stringify({ d: e.days, l: e.lines, c: cur }) });
       dates.events[eid] = { from: from, to: to };
       // What its books cost: an ordinary expense, so Net Sales and Finance count it as they count any other.
@@ -7167,6 +7171,12 @@ function pastTourSet_(T, rates, by) {
   var before = JSON.stringify(pd);
   Object.keys(dates).forEach(function (k) { pd[k] = Object.assign({}, pd[k], dates[k]); });
   if (JSON.stringify(pd) !== before) propSet_('placeDates', JSON.stringify(pd));
+  // Its sub-regions, in the one setting that holds everybody's: only this tour's own are touched.
+  var sg = subRegionsGet_(), sb = JSON.stringify(sg);
+  Object.keys(sg.regions).forEach(function (r) { if (r.indexOf('rg_p' + key + '_') === 0) delete sg.regions[r]; });
+  Object.keys(sg.events).forEach(function (e) { if (String(sg.events[e]).indexOf('sr_p' + key + '_') === 0) delete sg.events[e]; });
+  Object.assign(sg.regions, subs.regions); Object.assign(sg.events, subs.events);
+  if (JSON.stringify(sg) !== sb) { setMeta_('subRegions', JSON.stringify(sg)); wrote++; }
   var ps = pastSeasons_(); if (ps.indexOf(sid) < 0) propSet_('pastSeasons', JSON.stringify(ps.concat(sid)));
   _locFxMemo = null;
   return { seasonId: sid, name: name, regions: tot.reg, events: tot.ev, books: tot.n, wrote: wrote };
