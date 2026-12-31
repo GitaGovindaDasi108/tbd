@@ -2922,7 +2922,7 @@ html.ppf-on :is(.ptg-scroll,.pm-wrap,.fin-scroll,.fin-ovw,.xf-scroll,.sb-wrap){-
 .pp.pp-full .ppf-x{border:none;background:none;font-size:22px;line-height:1;color:var(--muted);padding:2px 4px;cursor:pointer}
 .pp.pp-full > .pp-in{width:100%;box-sizing:border-box;font-size:16px;padding:10px 12px;flex:0 0 auto}
 .pp.pp-full > .pp-list{position:static;flex:1 1 auto;min-height:0;max-height:none;box-shadow:none;overflow:auto}
-.pp.pp-full > .pp-list .pp-row{padding:11px 12px;font-size:15px}
+.pp.pp-full > .pp-list .pp-row{padding-top:11px;padding-bottom:11px;font-size:15px}   /* b729 (Gita, 31 Dec 2026: "the activity log has no indentation on mobile"): the sides are each row's own, so what sits under something stays indented on a phone too */
 @keyframes pop{from{transform:translateY(8px);opacity:.6}to{transform:none;opacity:1}}
 /* b675: on phones and tablets the page under a window doesn't move with it (a window moved aside leaves the page free, b518). */
 @media (pointer:coarse){ html:has(#overlay.show:not(.ov-free)){overflow:hidden} }
@@ -3161,6 +3161,9 @@ html.bn3 .field .pl-pp > .pp-in{min-height:0;padding:10px 11px;line-height:norma
 .pp-row.pp-holder{color:#2F6B4F;font-style:italic}
 .pp-row.pp-holder::before{content:'↳ ';font-style:normal;opacity:.7}
 .pp-row.pp-holder .pp-tag{font-style:normal;color:#2F6B4F}
+/* b729 (Gita, 31 Dec 2026): season, region, event, each a step further in, with "Event" above the events (ppTree). */
+.pp-list .pp-l0{padding-left:12px}.pp-list .pp-l1{padding-left:26px}.pp-list .pp-l2{padding-left:40px}.pp-list .pp-l3{padding-left:54px}.pp-list .pp-l4{padding-left:68px}
+.pp-list .pp-row.pp-evt{text-transform:none;letter-spacing:0;padding-top:7px;padding-bottom:3px}
 .pp-row:hover{background:#FFF3E4}
 .pp-row.on{background:var(--plum);color:var(--gold-l)}
 .pp-row.on .pp-tag{color:var(--gold-l)}
@@ -3995,7 +3998,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b728</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b729</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -22091,6 +22094,89 @@ function ownPicker(rows){
   return ownSort(rows, p=>({d: p.kind==='season' ? 0 : p.kind==='region' ? 1 : 2,
     own: p.kind==='season' ? O.mine.has(p.seasonId) : O.mine.has(p.loc) || O.mine.has(p.regionId)}));
 }
+/* ---- Season, region, event in every place drop-down (b729) ----
+   Gita, 31 Dec 2026, 9:45 AM IST: "Any searchable drop down needs to have proper indentation to show the difference
+   between the hiearchy. It needs to be organzied by season, region, event - the indentations should follow. ... Please
+   have the title "Event" above the "Events" indentation for clarity". Whatever a list calls its places, each row's own
+   id says what it is and where it sits, so a list made later follows the rule by itself. A season or region the list
+   does not offer shows as a heading that cannot be chosen. Worked out only while a list is open. Practice first. */
+const PP_TREE_ON = PRACTICE_NEW;
+/* Every place by its id: {k:'season'|'region'|'sub'|'holder'|'event'|'fin', sid, rid, id, nm}, and the names of seasons and regions. */
+function ppIndex(){
+  const m = new Map(), S = {[HQ_ID]:'Global Level'}, R = {[HQ_REGION]:HQ_WH_NAME}, RS = {[HQ_REGION]:HQ_ID}, st = STATE || {}, D = FIN.D || {};
+  const put = (id, o) => { if(id && !m.has(String(id))) m.set(String(id), Object.assign({id:String(id)}, o)); };
+  const region = (id, sid, nm, wh) => { if(!id) return; if(id!==HQ_REGION){ if(nm && !R[id]) R[id] = nm; if(sid && !RS[id]) RS[id] = sid; }
+    [id, wh].forEach(v=>put(v, {k:'region', rid:id, sid:RS[id] || '', nm:R[id] || ''})); };
+  (st.seasons||[]).forEach(s=>{ if(!S[s.seasonId]) S[s.seasonId] = s.name; }); (D.seasons||[]).forEach(s=>{ if(!S[s.id]) S[s.id] = s.name; });
+  if(st.activeSeason && !S[st.activeSeason]) S[st.activeSeason] = st.seasonName;
+  Object.keys(S).forEach(id=>put(id, {k:'season', sid:id, nm:S[id]}));
+  region(HQ_REGION, HQ_ID, HQ_WH_NAME, HQ_WH); region('*hq', HQ_ID, HQ_WH_NAME); m.get('*hq').rid = HQ_REGION;
+  (st.regions||[]).forEach(r=>region(r.regionId, r.seasonId || st.activeSeason, r.name, r.whLoc));
+  (st.allRegions||[]).forEach(r=>region(r.regionId, r.seasonId, r.name, r.whLoc)); (D.regions||[]).forEach(r=>region(r.id, r.seasonId, r.name));
+  // A sub-region, and its old warehouse, which is the sub-region itself (b310).
+  const sr = st.subRegions || {};
+  if(SUBR_ON) Object.keys(sr.regions||{}).forEach(rid=>(sr.regions[rid]||[]).forEach(x=>{ if(!x || !x.id) return; const o = {k:'sub', rid, sid:RS[rid] || '', uid:x.id, nm:x.name};
+    put(x.id, o); const w = subWarehouse(rid, x.id); if(w) put(w.eventId, o); }));
+  const event = (id, rid, nm) => put(id, {k:'event', rid:rid || '', sid:RS[rid] || '', uid:(sr.events||{})[id] || '', nm});
+  (st.events||[]).concat(st.allEvents||[]).forEach(e=>event(e.eventId, e.regionId, e.name)); (D.events||[]).forEach(e=>event(e.id, e.regionId, e.name));
+  (st.holders||[]).concat(st.allHolders||[]).forEach(h=>put(h.holderId, {k:'holder', rid:h.regionId || '', sid:RS[h.regionId] || '', nm:h.name}));
+  (D.finPlaces||[]).forEach(f=>{ const p = f.parent, reg = !!R[p]; put(f.id, {k:'fin', rid:reg ? p : '', sid:reg ? RS[p] || '' : S[p] ? p : HQ_ID, nm:f.name}); });
+  return {m, S, R, RS};
+}
+/* What a row's value names. It may be among other words: "at:e:event", "season|r:region", "season|season", "hd:region". */
+function ppPlace(IX, v){
+  v = String(v==null ? '' : v); if(!v) return null; if(IX.m.has(v)) return IX.m.get(v);
+  const bits = v.split('|'); let t = bits[bits.length-1]; if(bits.length > 1 && /^season$/i.test(t)) t = bits[0];
+  t = t.replace(/^at:/, '').replace(/^(#s|hd|rg|__sub|[sre]):/, ''); if(IX.m.has(t)) return IX.m.get(t);
+  return t.includes(':') ? IX.m.get(t.split(':').pop()) || null : null;
+}
+/* Whether a list is one of places at different levels. A list of seasons only, or of one season's regions, stays as it is. */
+function ppIsTree(IX, all, val){
+  const sn = new Set(); let ev = false, rg = 0;
+  all.forEach(x=>{ if(x.kind==='head') return; const p = ppPlace(IX, val(x)); if(!p) return; if(p.k==='event') ev = true; if(p.k!=='season'){ rg++; sn.add(p.sid); } });
+  return ev || (rg > 1 && sn.size > 1);
+}
+/* rows: what is shown now; all: the whole list, so a season or region typed past still stands over what is found.
+   o: {val: a row's value, row(x, how): its HTML, flat: the season and region are already chosen beside it}. */
+function ppTreeHTML(IX, rows, all, o){
+  const O = ownPlaces(), here = new Set(rows), place = new Map(rows.map(x=>[x, x.kind==='head' ? null : ppPlace(IX, o.val(x))]));
+  const real = rows.filter(x=>x.kind!=='head'), end = real.reduce((n, x, i)=>place.get(x) ? i : n, -1);
+  const key = p => p.k==='season' ? 's' + p.sid : p.k==='region' ? 'r' + p.rid : p.k==='sub' ? 'u' + p.uid : '';
+  const offered = new Map(); all.forEach(x=>{ if(x.kind==='head') return; const p = ppPlace(IX, o.val(x)), k = p && key(p); if(k && !offered.has(k)) offered.set(k, x); });
+  const root = {kids:[]}, made = new Map(), head = [], tail = []; let last = null;
+  const box = (k, kind, id, nm, up) => { let n = made.get(k); if(!n){ made.set(k, n = {k:kind, id, nm, x:offered.get(k), kids:[]}); up().kids.push(n); } return n; };
+  const season = sid => !sid || o.flat ? root : box('s' + sid, 'season', sid, IX.S[sid] || '', ()=>root);
+  // Global Level's own row ("Global Level") doesn't get a heading of the same name over it.
+  const hqRow = offered.get('r' + HQ_REGION), hqOne = !!hqRow && !offered.has('s' + HQ_ID) && /^Global Level( ·|$)/.test(String(hqRow.l||''));
+  const over = (rid, sid) => rid===HQ_REGION && hqOne ? root : season(sid);
+  const region = (rid, sid) => !rid || o.flat ? season(sid) : box('r' + rid, 'region', rid, IX.R[rid] || '', ()=>over(rid, sid));
+  real.forEach((x, i)=>{ const p = place.get(x);
+    if(!p){ if(i > end) tail.push(x); else if(!last) head.push(x); else last.kids.push({k:'other', x, kids:[]}); return; }
+    const k = key(p), up = () => p.k==='season' ? root : p.k==='region' ? over(p.rid, p.sid) : region(p.rid, p.sid);
+    if(k && offered.get(k)===x){ const flatTop = o.flat && p.k!=='sub'; last = flatTop ? root : box(k, p.k, p.uid || p.rid || p.sid, p.nm, up); if(flatTop) root.kids.push({k:p.k, id:p.id, x, kids:[]}); return; }
+    last = k ? box(k, p.k, p.uid || p.rid || p.sid, p.nm, up)   // the same place twice (a warehouse beside its region): under itself
+      : p.k==='event' && p.uid && offered.has('u' + p.uid) ? box('u' + p.uid, 'sub', p.uid, '', ()=>region(p.rid, p.sid)) : up();
+    last.kids.push({k:k ? 'other' : p.k, id:p.id, p, x, kids:[]}); });
+  // Their own places first at each level (b688), and what holds them.
+  const rank = n => { const under = n.kids.map(rank).some(Boolean); n.own = !!O && (under || O.mine.has(n.id) || O.over.has(n.id)); return n.own; };
+  root.kids.forEach(rank);
+  const ownUp = l => O ? l.filter(n=>n.own).concat(l.filter(n=>!n.own)) : l;
+  // "Holi Fair · Vrindavana · Kartika" under Kartika and Vrindavana is "Holi Fair"; in the box it keeps its full name.
+  const words = n => { let l = String(n.x.l==null ? '' : n.x.l).replace(/^Another place: /, ''); if(o.flat) return l;
+    const p = place.get(n.x) || ppPlace(IX, o.val(n.x)), R = p ? IX.R[p.rid] || '' : '', S = p ? IX.S[p.sid] || '' : ''; if(!p) return l;
+    const b = l.split(' · '); while(b.length > 1 && (b[b.length-1]===S || (p.k!=='region' && b[b.length-1]===R) || (p.k==='region' && p.sid===HQ_ID && b[b.length-1]==='Global Level'))) b.pop(); l = b.join(' · ');
+    return p.k==='event' && R && l.startsWith(R + ' — ') ? l.slice(R.length + 3) : l; };
+  const one = (n, d) => { const lv = ' pp-l' + Math.min(d, 4);
+    if(!n.x) return n.k==='season' ? `<div class="pp-season${lv}">${esc(n.nm)}</div>` : `<div class="pp-row pp-region pp-off${lv}">${esc(n.nm)}</div>`;
+    return o.row(n.x, {cls:(n.k==='other' ? '' : ' pp-' + (n.k==='sub' || n.k==='fin' ? 'event' : n.k)) + lv + (here.has(n.x) ? '' : ' pp-anc'), lv:lv + (here.has(n.x) ? '' : ' pp-anc'), l:words(n), k:n.k}); };
+  const walk = (list, d) => { const at = list.findIndex(n=>n.k==='event'), ev = list.filter(n=>n.k==='event'), oth = list.filter(n=>n.k!=='event');
+    const first = at < 0 ? oth : list.slice(0, at).filter(n=>n.k!=='event'), after = oth.filter(n=>!first.includes(n)), draw = l => ownUp(l).map(n=>one(n, d) + walk(n.kids, d+1)).join('');
+    return draw(first) + (ev.length ? `<div class="pp-row pp-head pp-evt pp-l${Math.min(d, 4)}">Event</div>` + ownUp(ev).map(n=>one(n, d+1)).join('') : '') + draw(after); };
+  const plain = l => l.map(x=>o.row(x, {cls:x.kind ? ' pp-' + x.kind : '', l:x.l, k:''})).join('');
+  return plain(head) + walk(root.kids, 0) + plain(tail);
+}
+/* The first row that can be chosen, one that was found before one that only stands over it. */
+const ppFirst = list => list.querySelector('.pp-row:not(.pp-head):not(.pp-off):not(.pp-anc)') || list.querySelector('.pp-row:not(.pp-head):not(.pp-off)');
 /* add (optional): offered as "＋ Add …" for words that match nothing exactly. */
 /* b621 (Gita, practice Build Note 27 Dec: "All searchable dropdowns should have indentations to demonstrate the hierarchy,
    including this one." with a picture of warehouses and sub-warehouses under region headings). */
@@ -22099,19 +22185,24 @@ function comboBind(id, items, cur, onPick, add){
   const box = document.getElementById(id); if(!box) return;
   const inp = box.querySelector('.pp-in'), list = box.querySelector('.pp-list');
   const label = v => { const it = items.find(x=>x.v===v); return it ? (it.shown || it.l) : ''; };
+  let IX = null, tree = false;   // b729: read again each time the list opens
+  const flat = !!box.closest('.crumb-pick, .crumb-more, #sftBody');   // the path and Transfer Sales: the season and region are chosen beside it
+  const upOf = x => { const p = tree && x.kind!=='head' && ppPlace(IX, x.v); return p ? [IX.R[p.rid], IX.S[p.sid]] : []; };
   const draw = q => {
     q = fold(q.trim());
-    const hit = x => !q || [x.l].concat(x.up||[]).some(t=>String(t||'').toLowerCase().normalize('NFD').replace(FOLD_RE,'').includes(q));
+    if(PP_TREE_ON && (!IX || !q)){ IX = ppIndex(); tree = ppIsTree(IX, items, x=>x.v); }
+    const hit = x => !q || [x.l].concat(x.up||[], upOf(x)).some(t=>String(t||'').toLowerCase().normalize('NFD').replace(FOLD_RE,'').includes(q));
     const keep = new Set(items.filter(hit));
     // A season or region stays while anything beneath it is shown.
     items.forEach(x=>{ if(keep.has(x)) (x.upIds||[]).forEach(u=>{ const p = items.find(y=>y.v===u); if(p) keep.add(p); }); });
-    const rows = ownCombo(items.filter(x=>keep.has(x)));   // b688: their own places first
+    const rows = tree ? items.filter(x=>keep.has(x)) : ownCombo(items.filter(x=>keep.has(x)));   // b688: their own places first (ppTreeHTML does it for a tree)
     const typed = inp.value.trim(), addRow = add && q && !items.some(x=>String(x.l).toLowerCase()===q)
       ? `<div class="pp-row pp-add" data-add="1">＋ Add “${esc(typed)}”</div>` : '';
     let underHead = false;   // b621: rows under a heading, and sub-warehouses under their warehouse, sit indented
     const ind = x => { if(!PP_IND_ON || x.kind) return ''; const sub = /\(sub-warehouse\)/i.test(String(x.l||''));
       return underHead ? (sub ? ' pp-ind2' : ' pp-ind1') : sub ? ' pp-ind1' : ''; };
-    list.innerHTML = rows.length || addRow ? rows.map(x=>x.kind==='head' ? (underHead = true, `<div class="pp-row pp-head">${esc(x.l)}</div>`) : `<div class="pp-row${x.kind?' pp-'+x.kind:''}${ind(x)}${x.off?' pp-off':''}${x.v===cur?' on':''}" data-v="${esc(x.v)}">${x.html || esc(x.l)}${
+    const row = (x, h) => `<div class="pp-row${h.cls}${x.off?' pp-off':''}${x.v===cur?' on':''}" data-v="${esc(x.v)}">${x.html && !h.k ? x.html : esc(h.l)}${x.tag?`<span class="pp-tag">${esc(x.tag)}</span>`:''}</div>`;
+    list.innerHTML = tree && rows.length ? ppTreeHTML(IX, rows, items, {val:x=>x.v, row, flat}) + addRow : rows.length || addRow ? rows.map(x=>x.kind==='head' ? (underHead = true, `<div class="pp-row pp-head">${esc(x.l)}</div>`) : `<div class="pp-row${x.kind?' pp-'+x.kind:''}${ind(x)}${x.off?' pp-off':''}${x.v===cur?' on':''}" data-v="${esc(x.v)}">${x.html || esc(x.l)}${
         x.tag?`<span class="pp-tag">${esc(x.tag)}</span>`:''}</div>`).join('') + addRow : '<div class="pp-empty">Nothing matches.</div>';
     list.hidden = false;
   };
@@ -22121,7 +22212,7 @@ function comboBind(id, items, cur, onPick, add){
   inp.addEventListener('focus', ()=>{ inp.select(); draw(''); });
   inp.addEventListener('input', ()=>draw(inp.value));
   inp.addEventListener('keydown', e=>{
-    if(e.key==='Enter'){ e.preventDefault(); const first = list.querySelector('.pp-row:not(.pp-head):not(.pp-off)'); if(first) first.dataset.add ? addIt() : pick(first.dataset.v); }
+    if(e.key==='Enter'){ e.preventDefault(); const first = ppFirst(list); if(first) first.dataset.add ? addIt() : pick(first.dataset.v); }
     if(e.key==='Escape'){ e.stopPropagation(); inp.blur(); }
   });
   list.addEventListener('mousedown', e=>e.preventDefault());
@@ -23813,6 +23904,7 @@ function finSearchHTML(){
       placeholder="Search for Season, Region, or Event" value="${esc(finScopeName() || '')}">
     <span class="pp-list" hidden></span></span></label>`;
 }
+const finPpRow = p => ({v:p.id, l:p.name, p});
 function finBindSearch(){
   const box = $('#finPP'); if(!box) return;
   const inp = box.querySelector('.pp-in'), list = box.querySelector('.pp-list');
@@ -23828,7 +23920,12 @@ function finBindSearch(){
       : p.kind==='region' ? me(p) || places.some(c=>c.r===p.id && me(c))
       : me(p));
   };
+  const tagOf = p => p.fin ? '<span class="pp-tag">Finance only</span>' : p.sub ? '<span class="pp-tag">Sub-region</span>' : '';
   const draw = q => {
+    const T = PP_TREE_ON && shown(q);   // b729: with "Event" above the events
+    if(T && T.length){ const all = finPlaces().map(finPpRow), on = new Set(T.map(p=>p.id));
+      list.innerHTML = ppTreeHTML(ppIndex(), all.filter(x=>on.has(x.v)), all, {val:x=>x.v,
+        row:(x, h)=>`<span class="pp-row${x.v ? h.cls : ' pp-season'}${x.v===FINP.scope?' on':''}" data-id="${esc(x.v)}">${esc(h.l)}${tagOf(x.p)}</span>`}); list.hidden = false; return; }
     const O = ownPlaces();   // b688: their own places first
     const rows = O ? ownSort(shown(q), p=>({d: p.kind==='all' || p.kind==='season' ? 0 : p.kind==='region' ? 1 : 2, pin: p.kind==='all',
       own: O.mine.has(p.id) || O.mine.has(p.r) || O.mine.has(p.s)})) : shown(q);
@@ -23840,11 +23937,11 @@ function finBindSearch(){
   inp.addEventListener('focus', ()=>{ inp.select(); draw(''); });
   inp.addEventListener('input', ()=>draw(inp.value));
   inp.addEventListener('keydown', e=>{
-    if(e.key==='Enter'){ e.preventDefault(); const first = list.querySelector('.pp-row'); if(first) pick(first.dataset.id); }
+    if(e.key==='Enter'){ e.preventDefault(); const first = ppFirst(list); if(first) pick(first.dataset.id); }
     if(e.key==='Escape') inp.blur();
   });
   list.addEventListener('mousedown', e=>e.preventDefault());
-  list.addEventListener('click', e=>{ const r = e.target.closest('.pp-row'); if(r) pick(r.dataset.id); });
+  list.addEventListener('click', e=>{ const r = e.target.closest('.pp-row:not(.pp-head):not(.pp-off)'); if(r) pick(r.dataset.id); });
   inp.addEventListener('blur', ()=>setTimeout(()=>{
     if(document.activeElement===inp) return;
     list.hidden = true; inp.value = finScopeName() || '';
@@ -33113,6 +33210,7 @@ function noMainSay(id, places, loc){
   const box = document.getElementById(id), why = noMainWhy(places.find(p=>p.kind!=='season' && p.loc===loc)); if(!box || !why) return;
   const er = document.createElement('div'); er.className = 'err pp-err'; er.textContent = why; box.after(er);
 }
+const ppRow = p => ({v:p.kind==='season' ? p.seasonId : p.loc, l:p.name, p});
 function bindPlacePicker(id, places, value, onPick, refuse){
   const box = document.getElementById(id);
   const inp = box.querySelector('.pp-in'), list = box.querySelector('.pp-list');
@@ -33132,6 +33230,15 @@ function bindPlacePicker(id, places, value, onPick, refuse){
     });
   }
   function draw(q){
+    const T = PP_TREE_ON && shown(q);   // b729: with "Event" above the events
+    if(T && T.length){ const IX = ppIndex();
+      T.concat(places).forEach(p=>{ const id = p.kind==='season' ? p.seasonId : p.loc; if(!IX.S[p.seasonId]) IX.S[p.seasonId] = p.seasonName || p.name; if(p.regionId && !IX.R[p.regionId]) IX.R[p.regionId] = p.regionName;
+        if(!IX.m.has(String(id))) IX.m.set(String(id), {id, k:p.kind==='newsw' ? 'holder' : p.kind, sid:p.seasonId, rid:p.regionId || '', nm:p.name}); });
+      const all = places.map(ppRow), by = new Map(all.map(x=>[x.p, x]));
+      list.innerHTML = ppTreeHTML(IX, T.map(p=>by.get(p)), all, {val:x=>x.v, row:(x, h)=>x.p.kind==='season' ? `<div class="pp-season pp-l0">${esc(x.l)}</div>`
+        : `<div class="pp-row pp-${x.p.kind}${h.lv||''}${cur&&cur.loc===x.v?' on':''}" data-loc="${esc(x.v)}">${esc(x.l)}${
+          x.p.kind==='region'?'<span class="pp-tag">warehouse</span>':x.p.kind==='holder'?'<span class="pp-tag">sub-warehouse</span>':''}</div>`});
+      list.hidden = false; return; }
     const rows = ownPicker(shown(q));   // b688: their own places first
     list.innerHTML = rows.length ? rows.map(p=> p.kind==='season'
       ? `<div class="pp-season">${esc(p.name)}</div>`
@@ -33156,12 +33263,12 @@ function bindPlacePicker(id, places, value, onPick, refuse){
   inp.addEventListener('focus', ()=>{ inp.select(); draw(''); });
   inp.addEventListener('input', ()=>draw(inp.value));
   inp.addEventListener('keydown', e=>{
-    if(e.key==='Enter'){ e.preventDefault(); const first=list.querySelector('.pp-row'); if(first) pick(first.dataset.loc); }
+    if(e.key==='Enter'){ e.preventDefault(); const first=ppFirst(list); if(first) pick(first.dataset.loc); }
     if(e.key==='Escape'){ inp.blur(); }
   });
   // Pressing on the list must not blur the box first, or the tap is lost.
   list.addEventListener('mousedown', e=>e.preventDefault());
-  list.addEventListener('click', e=>{ const r=e.target.closest('.pp-row'); if(r) pick(r.dataset.loc); });
+  list.addEventListener('click', e=>{ const r=e.target.closest('.pp-row:not(.pp-head):not(.pp-off)'); if(r) pick(r.dataset.loc); });
   /* Closed a moment after leaving the box, so a tap on the list still lands —
      but only if you really have left it: tapping straight back in used to have
      this late close snap the list shut and wipe what you had typed. */
