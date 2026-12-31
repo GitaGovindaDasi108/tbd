@@ -47,6 +47,9 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   /* b720: not setSellerOwnOn_ here: that rule (a seller changes only their own sales) is live since b454, and b718 had switched
      it off for the live app and for trainees. */
   practiceRules(true);
+  /* b733: a Global Seller sells at every event, practice first. Not in practiceRules: the role is only ever seen by its holders
+     and in View as, so there it would show nowhere. */
+  const GS_EVENTS_ON = !!practice; app.setGsEvents_(GS_EVENTS_ON);
   /* b724 (Gita, 30 Dec 2026, 10:01 PM IST: "Make 1, 2-4, 7, 8, 9, 10, 11, 12, 13, 16, 18, 19, 20 live"; 5 and 6 on a card, 10:03 PM) */
   app.setSwDropTop_(true);   // b688: only Global Level roles and Season Leads delete a sub-warehouse; live since b724
   app.setFarSend_(true);   // b683: a Regional Lead sends books to any region or season; live since b724
@@ -1406,8 +1409,10 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       if (g.role === 'RS') d.leads = all.filter(x => x.role === 'EL' && x.email !== me && P.events[x.placeId] && P.events[x.placeId].regionId === g.placeId)
         .map(x => ({ email: x.email, name: x.name || x.googleName || x.email.split('@')[0], eventId: x.placeId }));
       /* b712: a Global Seller hands their cash to someone at Global Level: the owner and those with Universal. */
-      if (g.role === 'GS') { const seen = {}; d.leads = (auth.ownerList() || []).concat(all.filter(x => people.isU(x.role)).map(x => x.email))
-        .map(e => String(e).toLowerCase()).filter(e => e && e !== me && !seen[e] && (seen[e] = 1)).map(e => ({ email: e, name: auth.nameOf(e) })).sort((a, b) => a.name.localeCompare(b.name)); }
+      // b733: at an event, its Event Leads too.
+      if (g.role === 'GS') { const seen = {}, els = !GS_EVENTS_ON ? [] : all.filter(x => x.role === 'EL' && x.email !== me && P.events[x.placeId])
+          .map(x => ({ email: x.email, name: x.name || x.googleName || x.email.split('@')[0], eventId: x.placeId })); d.leads = (auth.ownerList() || []).concat(all.filter(x => people.isU(x.role)).map(x => x.email))
+        .map(e => String(e).toLowerCase()).filter(e => e && e !== me && !seen[e] && (seen[e] = 1)).map(e => ({ email: e, name: auth.nameOf(e) })).sort((a, b) => a.name.localeCompare(b.name)).concat(els); }
       return d;
     });
     if (owner) grants.unshift({ id: '', role: 'AD', roleName: 'App Developer', placeId: '', place: 'Everywhere',   // b460: Gita's own access, named as it is

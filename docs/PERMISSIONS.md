@@ -40,7 +40,7 @@ Lead who is also a Seller there) gives the higher role's page. Live.
 | Role | Short | Reach |
 |---|---|---|
 | Seller | S | one event |
-| Global Seller (b712) | GS | sees and edits their own Global warehouse sales (no sales buttons at Global Level since b732); moves books everywhere, as Logistics; no money but their own |
+| Global Seller (b712) | GS | sees and edits their own Global warehouse sales (no sales buttons at Global Level since b732), and sells at every event (practice, b733); moves books everywhere, as Logistics; no money but their own |
 | Regional Seller (b486) | RS | every open event of one region, as a Seller |
 | Event Lead | EL | one event |
 | Regional Lead | RL | one region and its events |

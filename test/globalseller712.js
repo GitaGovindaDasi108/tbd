@@ -13,7 +13,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
       sql('INSERT OR REPLACE INTO session (token, email, exp, made) VALUES (?, ?, ?, ?)', tok, email, Date.now() + 864e5, Date.now());
       return async p => JSON.parse(await srv.request({ postData: { contents: JSON.stringify(Object.assign({ s: tok }, p)) } })); };
   };
-  let r;
+  let r; const PR = process.env.PRACTICE === '1';   // b733: at events in practice first
   const as = mk(process.env.PRACTICE === '1'), O = as('owner@example.com');   // live by default (b720)
   r = await O({ action: 'peopleList' });
   ok('it is offered in People', r.ok && JSON.stringify(r.result.choices).includes('Global Seller'));
@@ -44,16 +44,31 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   const move = (from, to, x) => A({ action: 'transferMulti', season: x || 'HQ', moves: [{ from, to, bookId: 'sr_en', qty: 1 }] });
   for (const [f, to, x] of [['wh_hq', 'wh_it'], ['wh_it', 'wh_fr', SA], ['wh_fr', 'ev_r', SA], ['ev_r', 'wh_hq', SA]]) { r = await move(f, to, x); ok('moves books ' + f + ' to ' + to, r.ok, r.error); }
   r = await A({ action: 'sendShipment', season: 'HQ', shipId: 'sh_1', fromRegion: 'rg_hq', fromLoc: 'wh_hq', toRegion: 'rg_fr', toLoc: 'wh_fr', items: [{ bookId: 'sr_en', qty: 2 }] }); ok('sends books in transit', r.ok, r.error);
-  r = await sell(A, 'A3', 'ev_r', SA); ok('does not sell at an event', !r.ok);
+  r = await sell(A, 'A3', 'ev_r', SA); ok(PR ? 'sells at an event' : 'does not sell at an event', !!r.ok === PR, r.error);
+  if (PR) {
+    s = await st(A, SA); const gs = s.combo.find(c => c.as === 'GS');
+    ok('…sees only their own sale there', s.sales.map(x => x.saleId).join() === 'A3' && !JSON.stringify(s).includes('Secret Buyer'), s.sales.map(x => x.saleId).join());
+    ok('…the app offers selling at every event, and at no warehouse', gs && gs.events.includes('ev_r') && !gs.events.some(e => /^wh_/.test(e) && e !== 'wh_hq'), JSON.stringify(gs));
+    r = await B({ action: 'getState', season: SA }); ok('…Universal and the Regional Seller there see it', r.state.sales.some(x => x.saleId === 'A3') && (await st(O, SA)).sales.some(x => x.saleId === 'A3'));
+    for (const a of [{ action: 'deleteSale', saleId: 'O2' }, { action: 'editSale', saleId: 'O2', legs }, { action: 'settle', saleId: 'O2', legs }, { action: 'markDelivered', saleId: 'O2' }, { action: 'editSaleNotes', saleId: 'O2', name: 'x' }])
+      { r = await A(Object.assign({ season: SA }, a)); ok(a.action + ' on someone else’s sale at an event is refused', !r.ok, JSON.stringify(r).slice(0, 120)); }
+    await O({ action: 'peopleAdd', email: 'lead@example.com', name: 'Lead', role: 'EL', placeId: 'ev_r' });
+    const l = (await A({ action: 'me' })).result.grants[0].leads; ok('…its Event Lead can take their cash', l.some(x => x.email === 'lead@example.com' && x.eventId === 'ev_r'), JSON.stringify(l));
+    r = await A({ action: 'handoverCash', season: SA, id: 'H9', location: 'ev_r', toId: 'lead@example.com', toName: 'Lead', amounts: { EUR: 777 } }); ok('…cash handed to them', r.ok, r.error);
+    r = await as('lead@example.com')({ action: 'handoverAnswer', season: SA, id: 'H9', accept: true }); ok('…and confirmed', r.ok, r.error);
+    r = await A({ action: 'cashMove', season: SA, fromAcct: 'ev_r', toAcct: 'BANK', cur: 'EUR', amt: 1 }); ok('…no cash moved in the Cash Tracker', !r.ok);
+    r = await A({ action: 'deleteSale', season: SA, saleId: 'A3' }); ok('…deletes their own there', r.ok, r.error);
+    r = await A({ action: 'undoLast', season: SA }); ok('…and ↶ brings it back', r.ok, r.error); await A({ action: 'deleteSale', season: SA, saleId: 'A3' });
+  }
   r = await sell(A, 'A4', 'wh_it', SA); ok('nor at a region’s warehouse', !r.ok);
   s = await st(A, SA);
-  ok('a season: no sales at all, its books are there', !s.sales.length && s.inventory.some(i => i.location === 'wh_fr') && !JSON.stringify(s).includes('777'));
+  ok('a season: no sales at all, its books are there', !s.sales.length && s.inventory.some(i => i.location === 'wh_fr') && !JSON.stringify(Object.assign({}, s, { handovers: (s.handovers || []).filter(h => h.id !== 'H9'), cash: (s.cash || []).filter(c => c.ofId !== 'aman@example.com' && c.byId !== 'aman@example.com') })).includes('777'), Object.keys(s).filter(k => JSON.stringify(s[k]).includes('777')).join());
   for (const a of ['finData', 'cashTracker', 'netSales']) { r = await A({ action: a, season: 'HQ' }); ok(a + ' is refused', !r.ok, JSON.stringify(r).slice(0, 100)); }
   r = await A({ action: 'cashMove', season: 'HQ', fromAcct: 'wh_hq', toAcct: 'BANK', cur: 'EUR', amt: 1 }); ok('moves no cash in the Cash Tracker', !r.ok);
   r = await A({ action: 'activityList', season: 'HQ' }); ok('the Activity Log shows no amounts', !JSON.stringify(r).includes('777') && !JSON.stringify(r).includes('Secret'), JSON.stringify(r).slice(0, 200));
   r = await A({ action: 'notices' }); ok('nor do the notifications', !JSON.stringify(r).includes('777') && !JSON.stringify(r).includes('Secret'));
   const me = (await A({ action: 'me' })).result, leads = me.grants[0].leads.map(l => l.email).sort().join();
-  ok('hands cash to the owner or Universal', leads === 'owner@example.com,uni@example.com', leads);
+  ok('hands cash to the owner or Universal', leads === (PR ? 'lead@example.com,' : '') + 'owner@example.com,uni@example.com', leads);
   r = await A({ action: 'handoverCash', season: 'HQ', id: 'H1', location: 'wh_hq', toId: 'uni@example.com', toName: 'Uni', amounts: { EUR: 777 } }); ok('hands their cash over', r.ok, r.error);
   s = await st(A, 'HQ'); ok('…and sees it waiting', (s.handovers || []).length === 1);
   r = await as('uni@example.com')({ action: 'handoverAnswer', season: 'HQ', id: 'H1', accept: true }); ok('…and Universal confirms it', r.ok, r.error);

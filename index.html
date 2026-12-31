@@ -6380,7 +6380,7 @@ function comboLens(st){
   const at = c => c.role==='admin' ? true
     : c.role==='seller' ? (CUR_LEVEL==='event' || c.as==='GS' && CUR_LEVEL==='region') && c.events.includes(CUR_LOC)   // b712: a Global Seller sells at the Global warehouse
     : CUR_LEVEL==='season' ? c.seasonLead && st.activeSeason===c.season : c.regions.includes(CUR_REGION);
-  const here = st.combo.filter(at), sell = here.find(c=>!c.inventory), bks = here.filter(c=>c.inventory);
+  const here = st.combo.filter(at), sell = here.find(c=>!c.inventory && c.as!=='GS') || here.find(c=>!c.inventory), bks = here.filter(c=>c.inventory);
   // The path at the top always follows the widest role, wherever they stand.
   st._nav = st._nav || {role:st.role, seasonLead:st.seasonLead, invLead:st.invLead, sellerEvents:st.sellerEvents, inventoryOnly:st.inventoryOnly, logistics:st.logistics};
   st._lens = CUR_LEVEL + '|' + CUR_REGION + '|' + CUR_LOC;
@@ -16563,7 +16563,7 @@ function mcWaitLines(list){
 function myCashTileHTML(){ return yrOff(myCashTileHTML_); }   // b716: cash is never by the year
 function myCashTileHTML_(){
   const rh = rcHandTo(CUR_LOC), cash = myCash(), leads = plainSeller() || rh ? myLeads() : [];
-  const to = leads.length===1 ? leads[0].name : globSeller() ? 'someone at Global Level' : 'your Event Lead';
+  const to = leads.length===1 ? leads[0].name : globSeller() ? (isHQ() ? 'someone at Global Level' : 'the Event Lead or Global Level') : 'your Event Lead';
   const withMe = moneyLine(cash.withMe);
   return `<div class="tcard usd tc-mine"><div class="label">My cash</div>
       <div class="value my-cash">${withMe ? esc(Object.keys(cash.withMe).filter(c=>Math.abs(cash.withMe[c]) > 0.004).sort().map(c=>cashTrim(cash.withMe[c],c)).join(' · ') || withMe) : '—'}</div>
