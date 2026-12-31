@@ -69,6 +69,19 @@ const SIZES = [{ tag: 'iPhone SE', w: 320, h: 568, touch: 1 }, { tag: 'Android',
     await show(p, '#yrShow', '2027');
     const rep = await p.evaluate(() => { let r; withRollup(() => { r = buildReport(''); }); return r; });
     ck(T + 'the WhatsApp report says 2027 and has 2027\'s money', /Totals - 2027\*/.test(rep) && /570/.test(rep) && !/1,?870/.test(rep), rep.slice(0, 400));
+    // b734 (Gita's live note and card, 31 Dec): at Global Level the To Do follows Show; under 2027 what is open from 2026 stays, under "2026".
+    const td = () => p.evaluate(() => [TODO_LISTS.pending.length, [...document.querySelectorAll('#pendingList .yr-h')].map(e => e.textContent).join()]);
+    let tq = await td(); ck(T + 'Global To Do under 2027: 2026\'s pending payment stays, under "2026"', tq[0] >= 1 && tq[1] === '2026', tq);
+    const far = await p.evaluate(() => { const e = document.querySelector('#pendingList .td-far'); return e ? [e.innerText.replace(/\s+/g, ' '), !!e.querySelector('[data-act="ntgo"]')] : null; });
+    ck(T + '…a line with the title, buyer, place (Region - Season), what is owed and Go', far && /\(Year-Round '26\)|\(Delhi - Year-Round '26\)/.test(far[0]) && /₹\s?\d/.test(far[0]) && far[1], far);
+    f = await fits(p); const ff = await p.evaluate(() => [...document.querySelectorAll('#pendingList .td-far, #pendingList .td-far *')].filter(e => { const r = e.getBoundingClientRect(); return e.offsetHeight && (r.right > document.documentElement.clientWidth + 1 || r.left < -1); }).length);
+    ck(T + '…inside the screen', !ff, ff);
+    await p.evaluate(() => document.querySelector('#pendingList .td-far [data-act="ntgo"]').click()); await p.waitForFunction(i => STATE && STATE.activeSeason === i && !STATE.loading, S.Y, { timeout: 15000 }).catch(() => {});
+    ck(T + '…Go opens the place where it was sold', await p.evaluate(() => STATE.activeSeason) === S.Y, await p.evaluate(() => [STATE.activeSeason, CUR_LEVEL]));
+    await go(p, HQ);
+    await show(p, '#yrShow', 'Current Season'); tq = await td(); ck(T + '…under Book Tour \'27 (Current Season) it is not there', tq[0] === 0, tq);
+    await show(p, '#yrShow', '2026'); tq = await td(); ck(T + '…under 2026 it is, with no heading', tq[0] >= 1 && tq[1] === '', tq);
+    await show(p, '#yrShow', '2027');
     await go(p, S.K); ck(T + 'Kartika \'26 opens on 2026', (await opts(p, '#yrShow'))[0] === '2026*' && /^2/.test(await txt(p, '#totals .tc-book .value')), await opts(p, '#yrShow'));
     await go(p, S.B); ck(T + 'Book Tour \'27: December counts as 2027', (await opts(p, '#yrShow'))[0] === '2027*' && /^1/.test(await txt(p, '#totals .tc-book .value')), await txt(p, '#totals'));
     await go(p, S.Y, 'region', 'rg_d');
