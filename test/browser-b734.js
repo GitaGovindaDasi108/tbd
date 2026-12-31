@@ -1,5 +1,5 @@
-/* Optional, needs Playwright + Chromium: node test/browser-b733.js
-   b733 (Gita's live Build Notes, 31 Dec 2026): App Access tidied (each role one row, its buttons together; bigger ▸ ▾); Current with its
+/* Optional, needs Playwright + Chromium: node test/browser-b734.js
+   b734 (Gita's live Build Notes, 31 Dec 2026): App Access tidied (each role one row, its buttons together; bigger ▸ ▾); Current with its
    dollars; "Expenses for 'Waiting to be paid back'" on one line. iPhone SE, Android, iPhone and desktop, in the real page. */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){ return require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'); } })();
 const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..'), SHOT = process.env.SHOT || '', mk = require('./years716.js');
@@ -62,5 +62,5 @@ const SIZES = [{ tag: 'iPhone SE', w: 320, h: 568, touch: 1 }, { tag: 'Android',
   }));
   await browser.close(); console.log = quiet;
   t.forEach(([n, ok]) => console.log((ok ? 'ok   ' : 'FAIL ') + n));
-  const bad = t.filter(x => !x[1]).length; console.log(bad ? bad + ' FAILED' : 'browser-b733: all ' + t.length + ' passed'); process.exit(bad ? 1 : 0);
+  const bad = t.filter(x => !x[1]).length; console.log(bad ? bad + ' FAILED' : 'browser-b734: all ' + t.length + ' passed'); process.exit(bad ? 1 : 0);
 })();
