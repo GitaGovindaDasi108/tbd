@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b732';
+var SERVER_BUILD = 'b735';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1924,6 +1924,14 @@ function comboCheck_(w, action, p) {
 function hqSellerState_(st) {
   var me = String(_meEmail || '').toLowerCase(), name = String(_cashBy || ''), ids = {};
   var own = function (id, nm) { return id ? String(id).toLowerCase() === me : (!!name && String(nm || '') === name); };
+  /* b735: how many copies each warehouse holds back for other people's pre-orders (a number, no names or amounts), so the
+     app warns before one of them is sold, as it does everyone else who sells there. */
+  st.heldOthers = {};
+  (st.sales || []).forEach(function (s) {
+    if (String(s.type) !== 'PREORDER' || s.delivered || !s.bookId || own(s.soldById, s.soldBy)) return;
+    var w = homeWarehouse_(s.location); if (!w) return;
+    var m = st.heldOthers[w] = st.heldOthers[w] || {}; m[s.bookId] = (m[s.bookId] || 0) + 1;
+  });
   st.sales = (st.sales || []).filter(function (s) { return own(s.soldById, s.soldBy); });
   st.sales.forEach(function (s) { ids[String(s.saleId)] = 1; if (s.bundle) ids[String(s.bundle)] = 1; });
   if (st.handovers) st.handovers = st.handovers.filter(function (h) { return own(h.fromId, h.fromName) || String(h.toId || '').toLowerCase() === me; });
@@ -1983,10 +1991,11 @@ function comboStateJson_(who) {
     each.forEach(function (st, i) { if (parts[i].inventory) ssBooks = st.saleShips; else (st.saleShips || []).forEach(function (r) { ssOwn[String(r.id)] = r; }); });
     if (ssBooks) out.saleShips = ssBooks.map(function (r) { return ssOwn[String(r.id)] || r; });
   }
+  each.forEach(function (st) { if (st.heldOthers) out.heldOthers = st.heldOthers; });   // b735
   out.poSheet = poSheetForRoles_(src.poSheet, parts);   // b574: what any of the roles may see
   out.elEvents = who.elEvents || [];
   out.combo = parts.map(function (w) {
-    return { as: w.as, role: w.role, regions: w.role === 'coordinator' ? whoRegions_(w) : [], events: w.role === 'seller' ? (w.eventIds || []) : [],
+    return { as: w.as, role: w.role, regions: w.role === 'coordinator' ? whoRegions_(w) : [], events: w.role === 'seller' ? (w.eventIds || []).concat(w.hqSeller ? gsPlaces_(src.regions, src.events) : []) : [],
       season: w.seasonLead ? String(w.seasonId) : '', regionId: String(w.regionId || ''), eventLead: !!w.eventLead, seasonLead: !!w.seasonLead,
       inventory: !!w.inventory, logistics: !!w.logistics, invLead: !!w.invLead };
   });
@@ -4898,6 +4907,7 @@ function whoLocs_(who) {
   return out;
 }
 function whoSeason_(who) {
+  if (who && who.hqSeller) return String(activeSeasonId_());   // b733: they sell in whichever season they are in
   if (who && who.seasonId) return String(who.seasonId);
   return ((regionById_(String(who && who.regionId || '')) || {}).seasonId) || '';
 }
@@ -5097,7 +5107,7 @@ function assertAllowed_(who, action, params) {
      and delivered"): a pre-order from the season's spreadsheet may be marked
      paid or delivered by anyone selling in that season, wherever it was
      ordered. Its copy still comes off one of their own shelves. */
-  if (PO_SHEET_ACTS_[action] && poSheetSaleFor_(params, who)) {   // b574: of their own region only
+  if (PO_SHEET_ACTS_[action] && !who.hqSeller && poSheetSaleFor_(params, who)) {   // b574: of their own region only
     if (params.fromLoc && params.fromStock !== false) {
       var poAllowed = {};
       if (who.role === 'seller') (who.eventIds || [who.eventId]).forEach(function (id) { if (id) poAllowed[id] = 1; });
@@ -11337,8 +11347,19 @@ function handoverDiffers_(amounts, expected) {
 /* Does this request's role cover this place? (A link: its events or region.) */
 /* The places a selling role covers: its events; a Global Seller's (b712) are the Global warehouse and the sub-warehouses
    its books sit with. */
+/* Where a Global Seller sells: every event (b733, Gita on a card, 31 Dec 2026) and every region's warehouse with the devotees
+   storing its books (b735, Gita, 31 Dec 2026, 12:16 PM IST: "Please return all sell buttons EXCEPT at the global level").
+   Global Level's own places stay theirs too, for the sales already made there; the page offers no selling there (b732). */
+function gsPlaces_(regions, events) {
+  return (regions || []).map(function (r) { return String(r.whLoc || ''); })
+    .concat((events || []).map(function (e) { return String(e.eventId || ''); })).filter(Boolean);
+}
+function gsLocs_() {
+  return gsPlaces_(objectsOf_('_regions'), objectsOf_('_events'))
+    .concat(dbHas_('_holders') ? objectsOf_('_holders').map(function (h) { return String(h.holderId || ''); }).filter(Boolean) : []);
+}
 function sellerLocs_(who) {
-  return (who.hqSeller ? locsInRegion_(HQ_REGION) : who.eventIds || [who.eventId]).filter(Boolean).map(String);
+  return (who.hqSeller ? locsInRegion_(HQ_REGION).concat(gsLocs_()) : who.eventIds || [who.eventId]).filter(Boolean).map(String);
 }
 function whoCovers_(who, loc) {
   if (who.role === 'admin') return true;
@@ -16776,6 +16797,7 @@ function buildNotesAll_() {
    notes it built. When that build reaches the practice server (on merge), those notes move to Built by themselves, once:
    one row each, and only a note still under To Build (one put back by hand stays put; a build is done only once). */
 var BUILT_BY_CLAUDE_ = {
+  b734: ['bnmyb612cv8bl0', 'bnmyb5ya5aym0c', 'bnmyb5wnrlr124', 'bnmyb5uiqtqtkz', 'bnmyb6dnkbd9qw', 'bnmyb6c9i8h75l'],   // live: Current with dollars; App Access roles tidied, bigger arrows; "Expenses for 'Waiting to be paid back'". Practice: Show in and the chosen event's (Region - Season) were already in b731 (page not yet refreshed)
   b731: ['bnmyb2jdaday74', 'bnmyb2b0g3absp', 'bnmyb27u84b2sa', 'bnmyb21txxhzsb', 'bnmyb2z9och5zn', 'bnmyb46e6rhg0u', 'bnmyb42m9pm953'],   // live: Show order with Custom Dates; Original dollars in brackets; Waiting to be paid back explained; People once in App Access. Practice: Show in beside the CSV button
   b717: ['bnmy9kqdrz9dns'],   // practice #229: View as shows only their Training space; nobody but App Developers sees what is still in practice
   b718: ['bnmy9pcxhlsl7j', 'bnmy9pdq522j7a', 'bnmy9ps10v6pe6'],   // practice #230 View as names on phones, practice #231 no file codes in note boxes, live #40 nothing from practice in Training or View as

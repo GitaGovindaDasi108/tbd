@@ -3916,6 +3916,18 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
 .ppl-roles{display:flex;flex-direction:column;gap:4px;margin-top:5px}
 .ppl-role{font-size:13px;display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px}
 .ppl-role.off{opacity:.62}
+.ppl-tidy{gap:0;margin-top:4px}   /* b734 */
+.td-far{display:flex;align-items:center;gap:8px 10px;padding:8px 10px}   /* b734: a season's pending payment in Global Level's To Do */
+.td-far-l{flex:1 1 auto;min-width:0;font-size:13.5px;overflow-wrap:anywhere;line-height:1.35}
+.td-far-p{display:block;font-size:12px;color:var(--muted)}
+.td-far .li-amt{flex:none;white-space:nowrap}
+.ppl-role.ppl-rt{display:flex;flex-wrap:nowrap;align-items:center;gap:8px 10px;padding:7px 0;border-top:1px solid var(--line)}
+.ppl-rt-l{flex:1 1 auto;min-width:0;line-height:1.35;overflow-wrap:anywhere}
+.ppl-rt-p{display:block;font-size:12px;color:var(--muted)}
+.ppl-rt-b{flex:none;display:flex;gap:6px;align-items:center}
+.ppl-rt-b .ppl-real{margin-left:0}
+@media (max-width:560px){ .ppl-role.ppl-rt{flex-wrap:wrap} .ppl-rt-b{flex:1 1 100%;justify-content:flex-end;flex-wrap:wrap} }
+.ppl-c .cta-tw{font-size:15px;width:16px;opacity:1;text-align:center}   /* b734: bigger ▸ ▾ (phones had it since b724) */
 .ppl-realall{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;margin:4px 0 8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#fff}
 .ppl-real{margin-left:4px}
 .ppl-rename{margin-left:6px;vertical-align:1px}
@@ -4020,7 +4032,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b732</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b735</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -6245,7 +6257,7 @@ function reservedQty(loc,bookId){
   const mine = locsInRegion(regionId);
   return (STATE.sales||[]).filter(x=>
     x.type==='PREORDER' && !x.delivered && x.bookId===bookId && mine.includes(x.location)
-  ).length;
+  ).length + (STATE.heldOthers && globSeller() ? (STATE.heldOthers[loc]||{})[bookId]||0 : 0);   // b735: a Global Seller is sent only their own sales
 }
 function availQty(loc,bookId){return Math.max(0,invQty(loc,bookId)-reservedQty(loc,bookId));}
 
@@ -6368,7 +6380,7 @@ function comboLens(st){
   const at = c => c.role==='admin' ? true
     : c.role==='seller' ? (CUR_LEVEL==='event' || c.as==='GS' && CUR_LEVEL==='region') && c.events.includes(CUR_LOC)   // b712: a Global Seller sells at the Global warehouse
     : CUR_LEVEL==='season' ? c.seasonLead && st.activeSeason===c.season : c.regions.includes(CUR_REGION);
-  const here = st.combo.filter(at), sell = here.find(c=>!c.inventory), bks = here.filter(c=>c.inventory);
+  const here = st.combo.filter(at), sell = here.find(c=>!c.inventory && c.as!=='GS') || here.find(c=>!c.inventory), bks = here.filter(c=>c.inventory);
   // The path at the top always follows the widest role, wherever they stand.
   st._nav = st._nav || {role:st.role, seasonLead:st.seasonLead, invLead:st.invLead, sellerEvents:st.sellerEvents, inventoryOnly:st.inventoryOnly, logistics:st.logistics};
   st._lens = CUR_LEVEL + '|' + CUR_REGION + '|' + CUR_LOC;
@@ -7517,6 +7529,14 @@ function pplByPlace(people, draw){
     at = k; return head + draw(p, g);
   }).join('');
 }
+/* b734 (Gita's live Build Note, 31 Dec 2026, App Access: "This is messy. Clean it up. Also make drop down arrows bigger."): each role is
+   one row: the role, its place under it, then its buttons together on the right, on the same line; a thin line between roles. */
+const PPL_TIDY_ON = true;
+function pplRoleTidy(p, g, D){
+  const what = esc(g.roleName + ' · ' + g.place), who = esc(p.name || p.email), st = grantStatus(g);
+  return `<div class="ppl-role ppl-rt${g.active&&g.usable?'':' off'}"><div class="ppl-rt-l">${g.noRole ? '<b>No role yet</b>' : `<b>${esc(g.roleName)}</b>${g.practiceOnly ? ' <span class="ppl-tag ppl-po">🎓 Training only</span>' : ''}<span class="ppl-rt-p">${esc(g.place)}</span>`}${st ? `<span class="muted-note ppl-rt-p">${esc(st)}</span>` : ''}</div>
+    <div class="ppl-rt-b">${g.realable ? `<button class="btn btn-ghost btn-xs ppl-real" data-ppl="real" data-id="${esc(g.id)}" data-what="${what}" data-email="${who}" title="Make this a real role: they can then use the real app">Let into the real app</button>` : ''}${g.removable ? `<button type="button" class="btn btn-ghost btn-xs" data-ppl="rename" ${D}>Edit</button><button type="button" class="btn btn-danger btn-xs" data-ppl="remove" data-id="${esc(g.id)}" data-what="${what}" data-email="${who}">Delete</button>` : ''}</div></div>`;
+}
 function pplCompactHTML(p, L, gives, who, at){
   const key = p.email + '|' + at.id, open = PPL_OPEN.has(key), edit = (NAME_EDIT_ON && L.nameEdit) || pplCanEdit(p);
   const role = at.noRole ? '' : at.roleName || '';
@@ -7527,7 +7547,7 @@ function pplCompactHTML(p, L, gives, who, at){
       ${edit ? `<button type="button" class="cash-mini ppl-pen" data-ppl="rename" ${D} title="Edit this person’s details and roles">✎</button>` : ''}</div>
     <div class="cta-det"${open ? '' : ' hidden'}>
       <div class="ppl-info"><span>${esc(p.mail || p.email)}</span><span>${p.phone ? esc(p.phone) : 'No WhatsApp number'}</span>${p.owner ? '<span class="ppl-tag">App Developer · permanent</span>' : ''}${p.email===ME.email ? '<span class="ppl-tag">you</span>' : ''}</div>
-      <div class="ppl-roles">${(p.grants||[]).slice().sort(pplRoleSort).map(g=>`<div class="ppl-role${g.active&&g.usable?'':' off'}">${grantLine(g)}
+      <div class="ppl-roles${PPL_TIDY_ON ? ' ppl-tidy' : ''}">${(p.grants||[]).slice().sort(pplRoleSort).map(g=>PPL_TIDY_ON ? pplRoleTidy(p, g, D) : `<div class="ppl-role${g.active&&g.usable?'':' off'}">${grantLine(g)}
           ${grantStatus(g)?`<span class="muted-note">— ${esc(grantStatus(g))}</span>`:''}
           ${g.realable?`<button class="btn btn-ghost btn-xs ppl-real" data-ppl="real" data-id="${esc(g.id)}" data-what="${esc(g.roleName+' · '+g.place)}" data-email="${esc(p.name||p.email)}" title="Make this a real role: they can then use the real app">Let into the real app</button>`:''}
           ${g.removable?`<span class="ppl-acts"><button type="button" class="btn btn-ghost btn-xs" data-ppl="rename" ${D}>Edit</button><button type="button" class="btn btn-danger btn-xs" data-ppl="remove" data-id="${esc(g.id)}" data-what="${esc(g.roleName+' · '+g.place)}" data-email="${esc(p.name||p.email)}">Delete</button></span>`:''}</div>`).join('')}</div>
@@ -15787,8 +15807,8 @@ function renderBottom(){
   if(road.length) $('#transitList').innerHTML = road.map(r=>r.ss ? ssCardHTML(r.ss) : shipCardsHTML(r.x, r.incoming)).join('');
   const hand = renderHandovers();
   // b633: sold and still to be shipped to the buyer, and delivered with the invoice still to send.
-  const ssAt = k => g.filter(x=>{ const r = ssOf(x); return r && ssStage(r).k===k; });
-  const todo = renderTodo({pending:unpaid, pre:owed, change, inv:SALESHIP_ON ? ssAt('del') : [],
+  const ssAt = k => todoYr(g).filter(x=>{ const r = ssOf(x); return r && ssStage(r).k===k; });
+  const todo = renderTodo({pending:todoYr(unpaid).concat(todoFar()), pre:todoYr(owed), change:todoYr(change), inv:SALESHIP_ON ? ssAt('del') : [],
     ship: !SALESHIP_ON ? [] : invOnly() ? ssHere().filter(r=>!r.sentAt).map(r=>({_ss:r, ts:r.at})) : ssAt('order'),
     /* b644 (Gita, 27 Dec 6:25 PM IST: "pending delivery should go in the to-dos"): courier assigned, the buyer not yet confirmed. */
     deliv: !SALESHIP_ON ? [] : invOnly() ? ssHere().filter(r=>r.sentAt && !r.delAt).map(r=>({_ss:r, ts:r.sentAt})) : ssAt('road')});
@@ -15822,6 +15842,40 @@ try{ const v = JSON.parse(localStorage.getItem('tbs_todo')||'{}'); if(v && v.off
 function todoSave(){ try{ localStorage.setItem('tbs_todo', JSON.stringify({off:TODO.off, rep:TODO.rep})); }catch(e){} }
 const newestFirst = list => list.slice().sort((a,b)=>(new Date(b.ts).getTime()||0)-(new Date(a.ts).getTime()||0));
 let TODO_LISTS = null;
+/* b734 (Gita's live Build Note, 31 Dec 2026: "When on global i shift the view, my dashboard should also shift. For example, if I have a
+   certain amount in pending payments in 2026, my to-do should show those pending payments."; her card: "Follow Show, keep earlier
+   items"): at Global Level the To Do's sales lists follow Show. Under the year we are in, what is still open from earlier years
+   stays, under its year's heading, so nothing owed drops out of sight. */
+const TODO_SHOW_ON = true;
+function todoYr(list){
+  list = list || [];
+  if(!TODO_SHOW_ON || !YEARS_ON || !isHQ()) return list;
+  const k = yrKey(), P = yrPred(k); if(!P) return list;
+  const keepOld = k==='y:' + yrNow();
+  return list.filter(x=>{ if(P.f(x)) { delete x._yrOld; return true; } if(keepOld && P.e(x)){ x._yrOld = yrLogYear(x); return true; } return false; });
+}
+/* Global Level's To Do also lists every season's pending payments (it "sees everything"), following Show the same way. They are
+   looked at here and settled where they were sold: Go opens that place. */
+function todoFar(){
+  if(!TODO_SHOW_ON || !isHQ() || !STATE || !STATE.everywhere) return [];
+  const ev = STATE.everywhere, R = {}, SN = {}, where = {}; (ev.seasons||[]).forEach(x=>{ SN[x.seasonId] = x.name; });
+  (ev.regions||[]).forEach(r=>{ R[r.regionId] = r; if(r.whLoc) where[r.whLoc] = {season:r.seasonId, region:r.regionId, event:'', at:r.name + ' warehouse (' + (SN[r.seasonId]||'') + ')'}; });
+  (ev.events||[]).forEach(e=>{ const r = R[e.regionId]; if(r) where[e.eventId] = {season:r.seasonId, region:r.regionId, event:e.eventId, at:e.name + ' (' + [r.name, SN[r.seasonId]].filter(Boolean).join(' - ') + ')'}; });
+  let out = [];
+  try{ withRollup(()=>{ const g = groupBundles(scopedSales()).filter(x=>where[x.location] && !isPaid(x) && !poDeliverOnly(x));
+    out = todoYr(g).map(x=>Object.assign({}, x, {_far:{t:x._bundle ? (x._n || 'Several books') : bookById(x.bookId).name, at:where[x.location].at, go:where[x.location],
+      due:dueParts(x).map(d=>cashFmt(d.amt, d.cur)).join(' + ')}})); }); }catch(e){ out = []; }
+  return out;
+}
+const todoFarHTML = x => { const f = x._far, w = f.go || {};
+  return `<div class="log-item td-far"><div class="td-far-l"><b>${esc(f.t)}</b>${x.name ? ' · ' + esc(x.name) : ''}<span class="td-far-p">${esc(f.at)}</span></div>
+    <span class="li-amt owed">${esc(f.due)}</span><button type="button" class="btn btn-ghost btn-xs" data-act="ntgo" data-season="${esc(w.season||'')}" data-region="${esc(w.region||'')}" data-event="${esc(w.event||'')}" title="Open the place where it was sold">Go</button></div>`; };
+/* The earlier years' items, under a heading of their year (as in the Sales Log). */
+const todoYrSort = list => { const n = newestFirst(list); return n.filter(x=>!x._yrOld).concat(n.filter(x=>x._yrOld)); };
+function todoYrHTML(list, draw){
+  let at = 0;
+  return list.map(x=>{ const y = x._yrOld || 0, h = y && y!==at ? `<div class="sec-h yr-h no-edit">${y}</div>` : ''; if(y) at = y; return h + draw(x); }).join('');
+}
 function renderTodo(lists){
   const panel = $('#todoPanel'); if(!panel) return 0;
   const counts = plainSeller() ? [] : mismatchesHere().filter(m=>m.status==='open');
@@ -15856,13 +15910,13 @@ function renderTodo(lists){
     else if(h) h.remove();
   });
   const on = k => shown.some(x=>x.key===k);
-  if(on('pending')) $('#pendingList').innerHTML = newestFirst(lists.pending).map(x=>logItemHTML(x,{showOwed:true,context:'pending'})).join('');
-  if(on('pre')) $('#preList').innerHTML = newestFirst(lists.pre).map(x=>logItemHTML(x,{context:'pre'})).join('');
-  if(on('change')) $('#changeList').innerHTML = newestFirst(lists.change).map(x=>logItemHTML(x,{context:'change'})).join('');
+  if(on('pending')) $('#pendingList').innerHTML = todoYrHTML(todoYrSort(lists.pending), x=>x._far ? todoFarHTML(x) : logItemHTML(x,{showOwed:true,context:'pending'}));
+  if(on('pre')) $('#preList').innerHTML = todoYrHTML(todoYrSort(lists.pre), x=>logItemHTML(x,{context:'pre'}));
+  if(on('change')) $('#changeList').innerHTML = todoYrHTML(todoYrSort(lists.change), x=>logItemHTML(x,{context:'change'}));
   if(on('counts')) renderMismatches(newestFirst(counts));
   if(on('ship')) $('#shipList').innerHTML = newestFirst(all.ship).map(x=>x._ss ? ssCardHTML(x._ss) : logItemHTML(x,{context:'pending'})).join('');
   if(on('deliv')) $('#delivList').innerHTML = newestFirst(all.deliv).map(x=>x._ss ? ssCardHTML(x._ss) : logItemHTML(x,{context:'pending'})).join('');   // b644
-  if(on('inv')) $('#invList').innerHTML = newestFirst(all.inv).map(x=>logItemHTML(x,{showOwed:true,context:'pending'})).join('');
+  if(on('inv')) $('#invList').innerHTML = todoYrHTML(todoYrSort(all.inv), x=>logItemHTML(x,{showOwed:true,context:'pending'}));
   if(on('pexp')) $('#pexpList').innerHTML = newestFirst(all.pexp).map(pendExpItemHTML).join('');
   if(on('mine')) $('#mineList').innerHTML = all.mine.map(myTodoItemHTML).join('');
   if(!shown.length) $('#todoSort').innerHTML = TD_ON ? '<span class="muted-note">Everything is hidden. Tick a kind under Show.</span>' : '<span class="muted-note">Everything is hidden — tap a kind above to show it.</span>';
@@ -16509,7 +16563,7 @@ function mcWaitLines(list){
 function myCashTileHTML(){ return yrOff(myCashTileHTML_); }   // b716: cash is never by the year
 function myCashTileHTML_(){
   const rh = rcHandTo(CUR_LOC), cash = myCash(), leads = plainSeller() || rh ? myLeads() : [];
-  const to = leads.length===1 ? leads[0].name : globSeller() ? 'someone at Global Level' : 'your Event Lead';
+  const to = leads.length===1 ? leads[0].name : globSeller() ? (CUR_LEVEL==='event' ? 'the Event Lead or Global Level' : 'someone at Global Level') : 'your Event Lead';
   const withMe = moneyLine(cash.withMe);
   return `<div class="tcard usd tc-mine"><div class="label">My cash</div>
       <div class="value my-cash">${withMe ? esc(Object.keys(cash.withMe).filter(c=>Math.abs(cash.withMe[c]) > 0.004).sort().map(c=>cashTrim(cash.withMe[c],c)).join(' · ') || withMe) : '—'}</div>
@@ -25875,6 +25929,12 @@ function finOrigUsd(x){
   const u = Math.round(Number(finOrigAmt(x)) * Number(x.usd) / Number(x.amt) * 100) / 100;
   return u > 0 ? ` <span class="fx-ousd no-edit">(${x.usdExact ? '' : '≈'}$${usd2(u)})</span>` : '';
 }
+/* b734 (Gita's live Build Note, 31 Dec 2026: "Put the dollar estimation for currnet as well."): Current with its dollars too. */
+const CUR_USD_ON = true;
+function finCurUsd(x){
+  if(!CUR_USD_ON || String(x.cur||'').toUpperCase()==='USD' || x.usd==null || !(Number(x.usd) > 0)) return '';
+  return ` <span class="fx-ousd no-edit">(${x.usdExact ? '' : '≈'}$${usd2(x.usd)})</span>`;
+}
 const finExpOrig = x => { const a = finOrigAmt(x), usd = String(x.cur||'').toUpperCase()==='USD';
   return usd && Number(a)===Number(x.amt) ? '' : cashFmt(a, x.cur); };
 /* b448 (Gita, 17 Dec 13:33 IST: "Original printing costs should have 903054 as original, and then whatever
@@ -25961,14 +26021,17 @@ function finExpForTitle(){
   if(E.q.trim()) out.push('“' + E.q.trim() + '”');
   return out.join(' · ');
 }
+/* b734 (Gita's live Build Note, 31 Dec 2026: "The title and the category shoul dbe on the same line, should say, "Expenses for 'Waiting to
+   Be Paid Back'"): the box's title names what the filters say. */
+const EXP_FOR_LINE_ON = true;
 function finExpForHTML(TT, list){
   const bar = finExpBarHTML(TT, 0), t = EXP_FOR_ON && FINP.sec==='expenses' ? finExpForTitle() : '';
   if(!t) return bar;
   // The box counts as Total Expenses does (paid out, with what is still to be paid back as Expected), over what is listed.
   const n = list.filter(x=>x.status!=='declined' && !x.partnerId).length, m = finExpFigs(Object.assign(finExpTotals(list), {old:null, from:null}))[0];
   return bar.replace('fin-tiles fin-tiles1', 'fin-tiles fin-tiles2 fin-exfor-bar').replace(/<\/div>\s*$/, '')
-    + `<div class="fin-tile fin-exfor"><div class="fin-tl">Expenses For</div><div class="fin-tv">${m.v}</div>
-      <div class="fin-ts no-edit">${esc(t)}</div>${finExHTML(m, 'fin-ts')}<div class="fin-ts">${n} expense${n===1 ? '' : 's'}</div></div></div>`;
+    + `<div class="fin-tile fin-exfor">${EXP_FOR_LINE_ON ? `<div class="fin-tl no-edit">Expenses for ${esc(/^“[\s\S]*”$/.test(t) ? t : '‘' + t + '’')}</div><div class="fin-tv">${m.v}</div>`
+      : `<div class="fin-tl">Expenses For</div><div class="fin-tv">${m.v}</div><div class="fin-ts no-edit">${esc(t)}</div>`}${finExHTML(m, 'fin-ts')}<div class="fin-ts">${n} expense${n===1 ? '' : 's'}</div></div></div>`;
 }
 /* b728 (Gita's practice Build Note, 30 Dec 2026: "Expesnes need a show in (Currency) box"): Overview's "Show in" beside From and To;
    the figures and the column follow it, as Overview's do (the same choice, kept for the person). */
@@ -26009,7 +26072,7 @@ function finExpSecHTML(){
              logged (Original) and what is on the books here now (Current), each labelled.
              b436: a share that moved here, its own Original (finOrigAmt), not the whole bill's. */
           ? `<div class="fx-odet fx-bc"><span class="k">Original</span> <span class="v">${esc(cashFmt(finOrigAmt(x), x.cur))}${finOrigUsd(x)}</span></div>
-             <div class="fx-odet fx-bc"><span class="k">Current</span> <span class="v">${finExpNow(x) ? `<b class="exp-red">${esc(cashFmt(x.amt, x.cur))}</b>` : esc(cashFmt(x.amt, x.cur))}</span></div>`
+             <div class="fx-odet fx-bc"><span class="k">Current</span> <span class="v">${finExpNow(x) ? `<b class="exp-red">${esc(cashFmt(x.amt, x.cur))}</b>` : esc(cashFmt(x.amt, x.cur))}${finCurUsd(x)}</span></div>`
           : bcShipShare(x) ? `<div class="fx-odet fx-bc"><span class="k">Amount</span> <span class="v">${esc(cashFmt(x.amt, x.cur))}</span></div>`
           : finExpOrig(x) ? `<div class="fx-odet"><span class="k">Original</span> <span class="v">${esc(finExpOrig(x))}${finOrigUsd(x)}</span></div>` : ''}
         <div><span class="k">Where</span> <span class="v no-edit">${esc(x.placeLabel)}</span></div>

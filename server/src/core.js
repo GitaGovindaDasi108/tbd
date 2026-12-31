@@ -1406,8 +1406,10 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       if (g.role === 'RS') d.leads = all.filter(x => x.role === 'EL' && x.email !== me && P.events[x.placeId] && P.events[x.placeId].regionId === g.placeId)
         .map(x => ({ email: x.email, name: x.name || x.googleName || x.email.split('@')[0], eventId: x.placeId }));
       /* b712: a Global Seller hands their cash to someone at Global Level: the owner and those with Universal. */
-      if (g.role === 'GS') { const seen = {}; d.leads = (auth.ownerList() || []).concat(all.filter(x => people.isU(x.role)).map(x => x.email))
-        .map(e => String(e).toLowerCase()).filter(e => e && e !== me && !seen[e] && (seen[e] = 1)).map(e => ({ email: e, name: auth.nameOf(e) })).sort((a, b) => a.name.localeCompare(b.name)); }
+      // b733: at an event, its Event Leads too.
+      if (g.role === 'GS') { const seen = {}, els = all.filter(x => x.role === 'EL' && x.email !== me && P.events[x.placeId])
+          .map(x => ({ email: x.email, name: x.name || x.googleName || x.email.split('@')[0], eventId: x.placeId })); d.leads = (auth.ownerList() || []).concat(all.filter(x => people.isU(x.role)).map(x => x.email))
+        .map(e => String(e).toLowerCase()).filter(e => e && e !== me && !seen[e] && (seen[e] = 1)).map(e => ({ email: e, name: auth.nameOf(e) })).sort((a, b) => a.name.localeCompare(b.name)).concat(els); }
       return d;
     });
     if (owner) grants.unshift({ id: '', role: 'AD', roleName: 'App Developer', placeId: '', place: 'Everywhere',   // b460: Gita's own access, named as it is

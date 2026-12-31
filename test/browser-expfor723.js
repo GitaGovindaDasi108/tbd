@@ -39,11 +39,11 @@ const D = [['Bangalore', 10659], ['Hyderabad', 11407], ['Pune', 5808], ['Surat',
       step = 'open'; p = await open(z, X, '?practice', 'owner'); await p.evaluate(() => finGo('expenses', '')); await p.waitForSelector('#finExS .fx-item', { timeout: 15000 }); await p.waitForTimeout(800);
       const tiles = () => p.evaluate(() => [...document.querySelectorAll('#finExS .fin-tile')].map(e => e.innerText.replace(/\s+/g, ' ').trim()));
       const listed = () => p.evaluate(() => { const T = finExpTotals(finExpShown()); return T.current; });
-      let tl = await tiles(); ck(T + 'no filter: Total Expenses alone, as before', tl.length === 1 && !/Expenses For/.test(tl[0]), tl);
+      let tl = await tiles(); ck(T + 'no filter: Total Expenses alone, as before', tl.length === 1 && !/Expenses For/i.test(tl[0]), tl);
       const total = await p.evaluate(() => document.querySelector('#finExS .fin-exp .fin-tv').textContent);
       step = 'date'; await p.evaluate(() => { const e = document.querySelector('[data-ff="from"]'); e.value = '2026-12-25'; e.dispatchEvent(new Event('change', { bubbles: true })); }); await p.waitForTimeout(500);
       tl = await tiles(); const want = await p.evaluate(n => finUsd(n), await listed());
-      ck(T + 'a date filter: a second box "Expenses For" From 25 Dec 2026, adding up the expenses listed ' + JSON.stringify([tl, want]), tl.length === 2 && /^Expenses For/.test(tl[1]) && tl[1].includes(want) && /From 25 Dec 2026/.test(tl[1]) && tl[0].includes(total));
+      ck(T + 'a date filter: a second box "Expenses For" From 25 Dec 2026, adding up the expenses listed ' + JSON.stringify([tl, want]), tl.length === 2 && /^Expenses for/i.test(tl[1]) && tl[1].includes(want) && /From 25 Dec 2026/.test(tl[1]) && tl[0].includes(total));
       step = 'to'; await p.evaluate(() => { const e = document.querySelector('[data-ff="to"]'); e.value = '2026-12-27'; e.dispatchEvent(new Event('change', { bubbles: true })); }); await p.waitForTimeout(500);
       tl = await tiles(); ck(T + 'a date range reads "25 Dec 2026 – 27 Dec 2026" ' + JSON.stringify(tl[1]), /25 Dec 2026 – 27 Dec 2026/.test(tl[1] || '') && (tl[1] || '').includes(await p.evaluate(n => finUsd(n), await listed())));
       step = 'type'; const ty = await p.evaluate(() => { document.querySelector('[data-act="finexflt"][data-f="type"]').click(); const c = document.querySelector('[data-xf="type"]'); c.click(); return c.value; }); await p.waitForTimeout(400);
