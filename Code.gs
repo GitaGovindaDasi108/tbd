@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b739';
+var SERVER_BUILD = 'b740';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -4780,6 +4780,9 @@ var SELLER_ACTIONS = {
   // The name, phone and notes on a sale, even at a closed place (b322).
   editSaleNotes:1,
   settle:1, deliver:1, markPaid:1, instPay:1,
+  /* b740 (Gita, 31 Dec 2026, 4:30 PM IST: marking a Sell to Ship order paid as Aman Dua said "Not saved (markPaidBundle)"):
+     a sale of several lines is marked paid as one, by whoever may mark a single sale paid (checked in assertAllowed_). */
+  markPaidBundle:1,
   // The sales team counts the money and answers the gaps (b359, checked inside).
   reconPay:1, reconFix:1, reconFileDel:1,
   // b569: an extra sale deleted, for the person in charge of reconciling (checked inside).
@@ -5240,8 +5243,8 @@ function assertAllowed_(who, action, params) {
     var dWh = dFor ? homeWarehouse_(String(dFor.location)) : '';
     if (dWh && !allowed[dWh]) throw new Error('This link does not cover ' + locLabel_(dWh) + '.');
   }
-  // A multi-book transaction's notes (b322) or delivery (b576): only one of this link's own.
-  if ((action === 'editSaleNotes' || action === 'markDeliveredBundle') && params.bundle) {
+  // A multi-book transaction's notes (b322), delivery (b576) or payment (b740): only one of this link's own.
+  if ((action === 'editSaleNotes' || action === 'markDeliveredBundle' || action === 'markPaidBundle') && params.bundle) {
     objectsOf_('_sales').forEach(function (r) {
       if (String(r.bundle) === String(params.bundle) && !allowed[String(r.location)]) {
         throw new Error('That sale belongs to another location.');
