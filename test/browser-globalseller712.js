@@ -83,7 +83,7 @@ const SIZES = [{ tag: 'iPhone', w: 390, h: 844, touch: true }, { tag: 'Android',
     await press('main [data-act="xfer"]'); await pg.waitForTimeout(600); ok(n + 'Transfer Stock opens and fits', await pg.evaluate(() => !!document.querySelector('#modal .m-foot')) && !(await wide(pg)), await wide(pg)); await pg.evaluate(() => closeModal());
     if (process.env.SHOT) await pg.screenshot({ path: path.join(SHOT, 'gs-' + z.tag + '.png'), fullPage: !!z.touch });
     await pg.evaluate(s => switchSeason(s), SA); await pg.waitForFunction(() => !isHQ() && !STATE.loading); await pg.evaluate(() => goTo('event', 'ev_r')); await pg.waitForTimeout(500);
-    v = await shown(pg); const PR = process.env.PRACTICE === '1';   // b733: sells at events in practice first
+    v = await shown(pg); const PR = true;   // b735: sells at every event and region, live and practice
     ok(n + 'at an event: ' + (PR ? 'sells' : 'books only, no selling') + ', nobody else’s sale', !!v.sell === PR && !/Buyer 1/.test(v.text), v.sell);
     if (PR) {
       ok(n + 'the event fits', !(await wide(pg)) || z.tag === 'desktop', await wide(pg));
@@ -92,7 +92,9 @@ const SIZES = [{ tag: 'iPhone', w: 390, h: 844, touch: true }, { tag: 'Android',
       const e = await pg.evaluate(() => ({ n: STATE.sales.length, log: document.querySelector('#log').innerText, tot: document.querySelector('#totals').innerText }));
       ok(n + 'Record sale at an event: in their log with Edit and Delete, My cash, no totals', e.n === b4 + 1 && /Edit/.test(e.log) && /Delete/.test(e.log) && !/Buyer/.test(e.log) && /My cash/i.test(e.tot) && !/Collections/i.test(e.tot), JSON.stringify(e).slice(0, 300));
       await pg.evaluate(() => goTo('event', 'ev_p')); await pg.waitForTimeout(500); v = await shown(pg); ok(n + 'and at an event in another region', v.sell && !/Buyer/.test(v.text));
-      await pg.evaluate(() => goTo('region', 'rg_it')); await pg.waitForTimeout(500); v = await shown(pg); ok(n + 'no selling at a region’s warehouse', !v.sell);
+      await pg.evaluate(() => goTo('region', 'rg_it')); await pg.waitForTimeout(500); v = await shown(pg); ok(n + 'sells at a region, nobody else’s sale, and it fits', v.sell && !/Buyer/.test(v.text) && !(await wide(pg)).replace('locTabs', ''), await wide(pg));
+      await press('main .bk-btns [data-act="sell"]:not([disabled])'); await press('#modal .m-foot .btn-primary'); await pg.waitForTimeout(1200);
+      ok(n + 'a sale at a region is recorded', await pg.evaluate(() => STATE.sales.some(x => x.location === 'wh_it')) && !(await wide(pg)).replace('locTabs', ''), await wide(pg));
     }
     await pg.context().close();
   }

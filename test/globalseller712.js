@@ -13,7 +13,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
       sql('INSERT OR REPLACE INTO session (token, email, exp, made) VALUES (?, ?, ?, ?)', tok, email, Date.now() + 864e5, Date.now());
       return async p => JSON.parse(await srv.request({ postData: { contents: JSON.stringify(Object.assign({ s: tok }, p)) } })); };
   };
-  let r; const PR = process.env.PRACTICE === '1';   // b733: at events in practice first
+  let r; const PR = true;   // b735: at every event and region, live and practice
   const as = mk(process.env.PRACTICE === '1'), O = as('owner@example.com');   // live by default (b720)
   r = await O({ action: 'peopleList' });
   ok('it is offered in People', r.ok && JSON.stringify(r.result.choices).includes('Global Seller'));
@@ -48,7 +48,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   if (PR) {
     s = await st(A, SA); const gs = s.combo.find(c => c.as === 'GS');
     ok('…sees only their own sale there', s.sales.map(x => x.saleId).join() === 'A3' && !JSON.stringify(s).includes('Secret Buyer'), s.sales.map(x => x.saleId).join());
-    ok('…the app offers selling at every event, and at no warehouse', gs && gs.events.includes('ev_r') && !gs.events.some(e => /^wh_/.test(e) && e !== 'wh_hq'), JSON.stringify(gs));
+    ok('…the app offers selling at every event and region', gs && ['ev_r', 'wh_it', 'wh_fr'].every(e => gs.events.includes(e)), JSON.stringify(gs));
     r = await B({ action: 'getState', season: SA }); ok('…Universal and the Regional Seller there see it', r.state.sales.some(x => x.saleId === 'A3') && (await st(O, SA)).sales.some(x => x.saleId === 'A3'));
     for (const a of [{ action: 'deleteSale', saleId: 'O2' }, { action: 'editSale', saleId: 'O2', legs }, { action: 'settle', saleId: 'O2', legs }, { action: 'markDelivered', saleId: 'O2' }, { action: 'editSaleNotes', saleId: 'O2', name: 'x' }])
       { r = await A(Object.assign({ season: SA }, a)); ok(a.action + ' on someone else’s sale at an event is refused', !r.ok, JSON.stringify(r).slice(0, 120)); }
@@ -60,7 +60,11 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
     r = await A({ action: 'deleteSale', season: SA, saleId: 'A3' }); ok('…deletes their own there', r.ok, r.error);
     r = await A({ action: 'undoLast', season: SA }); ok('…and ↶ brings it back', r.ok, r.error); await A({ action: 'deleteSale', season: SA, saleId: 'A3' });
   }
-  r = await sell(A, 'A4', 'wh_it', SA); ok('nor at a region’s warehouse', !r.ok);
+  r = await sell(A, 'A4', 'wh_it', SA); ok('…and at a region’s warehouse', r.ok, r.error);
+  r = await O({ action: 'sell', season: SA, saleId: 'OP', location: 'wh_it', bookId: 'sr_en', isPreorder: true, name: 'Secret Buyer', legs }); if (!r.ok) throw new Error(r.error);
+  s = await st(A, SA); ok('…told how many copies are held for others’ pre-orders, and nothing more', s.heldOthers.wh_it.sr_en === 1 && !JSON.stringify(s).includes('Secret'), JSON.stringify(s.heldOthers));
+  ok('…only their own sale there', s.sales.map(x => x.saleId).join() === 'A4', s.sales.map(x => x.saleId).join());
+  r = await A({ action: 'deleteSale', season: SA, saleId: 'A4' }); ok('…and deletes it', r.ok, r.error); await O({ action: 'deleteSale', season: SA, saleId: 'OP' });
   s = await st(A, SA);
   ok('a season: no sales at all, its books are there', !s.sales.length && s.inventory.some(i => i.location === 'wh_fr') && !JSON.stringify(Object.assign({}, s, { handovers: (s.handovers || []).filter(h => h.id !== 'H9'), cash: (s.cash || []).filter(c => c.ofId !== 'aman@example.com' && c.byId !== 'aman@example.com') })).includes('777'), Object.keys(s).filter(k => JSON.stringify(s[k]).includes('777')).join());
   for (const a of ['finData', 'cashTracker', 'netSales']) { r = await A({ action: a, season: 'HQ' }); ok(a + ' is refused', !r.ok, JSON.stringify(r).slice(0, 100)); }

@@ -4032,7 +4032,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b734</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b735</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -6257,7 +6257,7 @@ function reservedQty(loc,bookId){
   const mine = locsInRegion(regionId);
   return (STATE.sales||[]).filter(x=>
     x.type==='PREORDER' && !x.delivered && x.bookId===bookId && mine.includes(x.location)
-  ).length;
+  ).length + (STATE.heldOthers && globSeller() ? (STATE.heldOthers[loc]||{})[bookId]||0 : 0);   // b735: a Global Seller is sent only their own sales
 }
 function availQty(loc,bookId){return Math.max(0,invQty(loc,bookId)-reservedQty(loc,bookId));}
 
@@ -16563,7 +16563,7 @@ function mcWaitLines(list){
 function myCashTileHTML(){ return yrOff(myCashTileHTML_); }   // b716: cash is never by the year
 function myCashTileHTML_(){
   const rh = rcHandTo(CUR_LOC), cash = myCash(), leads = plainSeller() || rh ? myLeads() : [];
-  const to = leads.length===1 ? leads[0].name : globSeller() ? (isHQ() ? 'someone at Global Level' : 'the Event Lead or Global Level') : 'your Event Lead';
+  const to = leads.length===1 ? leads[0].name : globSeller() ? (CUR_LEVEL==='event' ? 'the Event Lead or Global Level' : 'someone at Global Level') : 'your Event Lead';
   const withMe = moneyLine(cash.withMe);
   return `<div class="tcard usd tc-mine"><div class="label">My cash</div>
       <div class="value my-cash">${withMe ? esc(Object.keys(cash.withMe).filter(c=>Math.abs(cash.withMe[c]) > 0.004).sort().map(c=>cashTrim(cash.withMe[c],c)).join(' · ') || withMe) : '—'}</div>
