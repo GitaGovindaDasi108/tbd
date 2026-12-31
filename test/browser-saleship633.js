@@ -72,6 +72,9 @@ const BUYER = 'Mahalakshmi Venkataraghavan Subramaniam';
     ck(T + 'To Be Assigned is kept, chosen by me (b715)', r && r.confName === 'To Be Assigned' && !r.confId, r && [r.confName, r.confId]);
     ck(T + 'saved with the sale, no courier yet', r && r.payer === 'buyer' && !r.sentAt && r.name === BUYER, r);
     ck(T + 'Sales Log: Pending Payment', await badge() === 'Pending Payment', await badge()); await fits('Sales Log row', rowOf);
+    // b737 (Gita's live Build Note: "the name of the buyer needs to be listed on the summary. You can remove the payment type"): the buyer, no payment type.
+    ck(T + 'the row names the buyer (b737)', (await tag(rowOf + ' .li-buyer')) === BUYER, await tag(rowOf + ' .li-buyer'));
+    ck(T + 'and shows no payment type (b737)', await page.locator(rowOf + ' .pt-type').count() === 0);
     ck(T + 'nothing in transit yet', !(await page.locator('#transitPanel').isVisible()));
     ck(T + 'To Do lists it under Orders to Ship', /Orders to Ship/i.test(await text('#todoPanel')) && await page.locator('#shipList .log-item').count() === 1); await fits('To Do', '#todoPanel');
     // The courier.
