@@ -8,7 +8,7 @@ let st = m.call({ action: 'getState' }).state;
 const SA = st.activeSeason, W = st.regions[0].whLoc, B = st.books[0].id;
 const inSeason = p => m.call(Object.assign({ season: SA }, p));
 const atHQ = p => m.call(Object.assign({ season: 'HQ' }, p));
-const hqFile = () => Object.values(SpreadsheetApp._files).find(f => /Global Level — Book Sales/.test(f.getName()));
+const hqFile = () => Object.values(SpreadsheetApp._files).find(f => /Global Level( 20\d\d)? — Book Sales/.test(f.getName()));
 const quiet = () => m.run("propDel_('lastWriteAt'); tempDel_('tbs_rendering')");
 
 inSeason({ action: 'setStockBulk', location: W, items: [{ bookId: B, qty: 5 }], override: true });

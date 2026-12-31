@@ -33,7 +33,14 @@ if(/[?&]practice(=|&|$)/.test(location.search)){
      practice/developer override on another tab so that I can manipulate variables."): 🎬 opens this page in its own
      window with &rec; that window records, the one it came from stays as it was. */
   if(/[?&]rec(=|&|$)/.test(location.search)) try{ sessionStorage.setItem('practice:tbs_recording', '1'); sessionStorage.setItem('practice:tbs_recwin', '1'); sessionStorage.removeItem('practice:tbs_va_star');
-    history.replaceState(null, '', location.pathname + location.search.replace(/[?&]rec(=[^&]*)?/, m=>m[0]==='?' ? '?' : '').replace('?&', '?') + location.hash); }catch(e){}
+    /* b730 (Gita, 31 Dec 2026: "Is there anyway for "recording training videos" to also open a new window on a phone?"): a phone's
+       app from the home screen opens a new window in the browser, which has none of this tab's View as. The address brings it (&vh). */
+    const vh = /[?&]vh=([^&#]*)/.exec(location.search);
+    if(vh){ const v = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(vh[1])))));
+      if(v.va) sessionStorage.setItem('practice:tbs_viewas', JSON.stringify(v.va));
+      if(v.ovr) sessionStorage.setItem('practice:tbs_va_ovr', '1'); else sessionStorage.removeItem('practice:tbs_va_ovr');
+      if(v.pos){ sessionStorage.setItem('practice:tbs_pos_va', v.pos); } }
+    history.replaceState(null, '', location.pathname + location.search.replace(/[?&]vh=[^&#]*/, m=>m[0]==='?' ? '?' : '').replace(/[?&]rec(=[^&]*)?/, m=>m[0]==='?' ? '?' : '').replace('?&', '?').replace(/\?$/, '') + location.hash); }catch(e){}
   if((()=>{ try{ return sessionStorage.getItem('practice:tbs_recording')==='1'; }catch(e){ return false; } })()) document.documentElement.classList.add('rec');
   else document.documentElement.classList.add('practice'); }
 /* Refreshed in Finance (b300, Gita: still flashing the sales page on a computer):
@@ -64,13 +71,14 @@ setTimeout(function(){ if(!window.BOOT_READY) document.documentElement.classList
   window.TBS_EARLY = (E.asks || []).map(function(b){
     var body = b.replace('"s":"*"', function(){ return '"s":' + key; }), ctl = new AbortController();
     var x = {url:E.url, body:body, ctl:ctl, at:Date.now()};
-    x.ans = fetch(E.url, {method:'POST', body:body, signal:ctl.signal}).then(function(r){ x.got = 1; return r.text(); }).then(function(t){ x.done = 1; return t; });
+    x.ans = fetch(E.url, {method:'POST', body:body, signal:ctl.signal}).then(function(r){ x.got = 1; if(x.on) x.on(); return r.text(); }).then(function(t){ x.done = 1; return t; });
     x.ans.catch(function(){});
     return x; });
 }catch(e){} })();
 /* b710 (Gita, 29 Dec 2026: "the opening is still slow. It needs to be instant."): the version on this phone opens without
    waiting to hear whether there is a newer one (sw.js). That is asked here; the answer comes while the records are on their
-   way: 'same', or 'newer' and then 'ready' once it is on the phone (newerWait, newerOpen). */
+   way: 'same', or 'newer' and then 'ready' once it is on the phone (newerWait, newerOpen). b730: 'later' on a weak signal: it is
+   fetched only once the records are here, and not waited for. */
 window.TBS_NEWER = {s:'', at:0, on:null};
 (function(){ try{ var c = navigator.serviceWorker && navigator.serviceWorker.controller; if(!c) return;
   var ch = new MessageChannel(); ch.port1.onmessage = function(e){ TBS_NEWER.s = e.data; if(e.data==='newer') TBS_NEWER.at = Date.now(); if(TBS_NEWER.on) TBS_NEWER.on(); };
@@ -1602,6 +1610,16 @@ html.bn4 .cost-amt-row > input{flex:1 1 auto;min-width:0}
 .toolbar .yr-bar .ss-box,.toolbar .yr-bar > select{flex:none;width:150px}
 @media (max-width:560px){ .toolbar:has(> .yr-bar:not([hidden])) > .loc-tabs{flex:1 1 100%} .toolbar:has(> .yr-bar:not([hidden])) .gsearch{flex:1 1 0;min-width:0} .toolbar .yr-bar .ss-box,.toolbar .yr-bar > select{width:124px} }
 .yr-bar .yr-l{font-weight:600;flex:none}
+.fk-tbl{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}   /* b730: Add fake stock */
+.fk-tbl th{text-align:left;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);padding:6px 6px;border-bottom:1px solid var(--line)}
+.fk-tbl td{padding:6px;border-bottom:1px solid var(--line);vertical-align:middle}
+.fk-tbl .num{text-align:right;white-space:nowrap}
+.fk-tbl .fk-in{width:72px;height:34px;padding:0 8px;border:1.5px solid var(--line-d);border-radius:9px;text-align:right;font-size:15px;box-sizing:border-box}
+.yr-bar .yr-dates{display:flex;align-items:center;gap:6px;flex:none}   /* b730: Custom Dates */
+.yr-bar .yr-dates .dt-wrap{width:auto}
+.yr-bar .yr-dates .dt-txt{width:118px;min-width:0;height:31px;min-height:0;padding:0 10px;border:1.5px solid var(--line-d);border-radius:999px;background:var(--paper);color:var(--ink);font-size:14px;box-sizing:border-box}
+.yr-bar .yr-to{color:var(--muted)}
+@media (max-width:560px){ .yr-bar:has(.yr-dates),.toolbar .yr-bar:has(.yr-dates){flex:1 1 100%;flex-wrap:wrap;min-width:0;max-width:100%} .yr-bar .yr-dates{flex:1 1 100%;min-width:0} .yr-bar .yr-dates .dt-wrap{flex:1 1 0;min-width:0;width:auto} .yr-bar .yr-dates .dt-txt{width:100%} }
 .yr-bar .ss-box,.yr-bar > select{flex:0 1 260px;width:260px;max-width:100%;min-width:0}
 .sub.tc-yr{color:var(--muted)}
 .log-tools .sortbar:has(> .lf-year:not([hidden])){flex-wrap:wrap}
@@ -1634,6 +1652,8 @@ html.m728 .fin-filters :is(input:not([type=checkbox]):not([type=radio]):not(.dt-
 html.m728 .fin-filters input:not([type=checkbox]):not([type=radio]):not(.dt-real){padding-left:10px;padding-right:8px}
 html.m728 .fin-filters select{padding-left:10px}
 html.m728 .fin-filters .ss-box > .pp-in{padding-left:10px}
+.fp-h .fp-cur{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;color:var(--muted);vertical-align:middle;font-family:inherit}   /* b730 */
+.fp-h .fp-cur select{height:30px;min-height:0;padding:0 28px 0 10px;border:1.5px solid var(--line-d);border-radius:10px;background:#fff;color:var(--ink);font-size:14px;box-sizing:border-box;width:auto;max-width:140px}
 .sec-row{display:grid;grid-template-columns:auto minmax(0,1fr) 34px 30px;gap:6px;align-items:center;margin:5px 0}
 .sec-row input[type=text]{min-width:0;width:100%;box-sizing:border-box}
 .sec-mv{display:flex;gap:2px}
@@ -2752,7 +2772,7 @@ body.mo-dragging, body.mo-dragging *{cursor:grabbing !important}
 .fin-bar-v{white-space:nowrap;font-variant-numeric:tabular-nums}
 .fin-h3{font-size:15px;margin:14px 0 4px;color:var(--lvl);display:flex;align-items:center;gap:8px}
 .fp-h{display:flex;align-items:center;gap:8px}
-.fp-h:has(.fp-yr){flex-wrap:wrap}
+.fp-h:has(.fp-yr),.fp-h:has(.fp-cur){flex-wrap:wrap}
 .fp-h .fp-yr{margin-left:-2px;overflow-wrap:anywhere}
 .fin-filters .fin-yr{min-width:0}
 .fin-filters .fin-yr .ss-box{min-width:150px}
@@ -3998,7 +4018,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b729</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b731</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -4462,7 +4482,8 @@ function recording(on){
   /* b564: started from View as, recording opens in a window of its own (the same View as, Override, place and page);
      this tab stays as it is, to change things in while the other records. */
   if(on && VA5_ON && !RECORDING.get()){
-    const url = location.pathname + (location.search.indexOf('practice') >= 0 ? location.search : '?practice') + '&rec' + location.hash;
+    let vh = ''; try{ const pos = sessionStorage.getItem(POS_KEY + '_va') || ''; vh = '&vh=' + encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify({va:VIEW_AS.get(), ovr:VA_OVR.get() ? 1 : 0, pos}))))); }catch(e){}   // b730
+    const url = location.pathname + (location.search.indexOf('practice') >= 0 ? location.search : '?practice') + '&rec' + vh + location.hash;
     // b681: each recording has a window of its own, so a second one never takes the first one's place.
     const w = window.open(url, 'tbsRecording' + Date.now().toString(36), 'popup,width=' + (screen.availWidth || 1280) + ',height=' + (screen.availHeight || 800) + ',left=0,top=0');
     if(w){ try{ w.focus(); }catch(e){} toast('Recording opened in a window of its own. It keeps this view; what you save here shows there.'); return; }
@@ -4703,6 +4724,55 @@ async function soloReset(){
   try{ await soloAsk({action:'ping'}); }catch(e){ toast(e.message || String(e), true); setStatus('bad', 'Error'); return; }
   location.reload();
 }
+/* b730 (Gita, 31 Dec 2026: "The person also needs an "Add fake stock" just in case real stock isn't available. should be simple. just a list
+   of books and table. (We don't need any of the other functionality). This is only in training."): in 🎓 Training (Group or Solo), a
+   button in the banner opens the titles here with a box each; what is typed is added to the stock where you are. The server takes it
+   only in the training space (fakeStock). */
+const FAKE_STOCK_ON = true;
+const fakeStockMay = () => FAKE_STOCK_ON && PRACTICE && TRAINEE && !!STATE && !STATE.loading && !!CUR_LOC;
+function fakeStockModal(){
+  if(!fakeStockMay()) return;
+  const loc = CUR_LOC, books = (typeof shelfBooks==='function' ? shelfBooks() : (STATE.books||[])).filter(b=>b && b.id!==DONATION_ID && !b.partnerId);
+  openModal(`${mHead('Add fake stock')}
+    <div class="m-body"><div class="hint">For training only: the copies are added to ${esc(locName(loc) || 'here')} in this training space. Nothing real changes.</div>
+      <table class="fk-tbl"><thead><tr><th>Title</th><th class="num">Here now</th><th class="num">Add</th></tr></thead><tbody>
+        ${books.map(b=>`<tr><td class="no-edit">${bookTitleHTML(b)}</td><td class="num">${invQty(loc, b.id)}</td>
+          <td class="num"><input type="number" min="0" step="1" inputmode="numeric" class="fk-in" data-fk="${esc(b.id)}" placeholder="0" aria-label="Copies of ${esc(b.name)}"></td></tr>`).join('')
+          || '<tr><td colspan="3" class="hint">No titles here yet.</td></tr>'}
+      </tbody></table><div class="err" id="modalErr"></div></div>
+    <div class="m-foot"><button type="button" class="btn btn-ghost" onclick="closeModal()">Cancel</button><button type="button" class="btn btn-primary" id="fkGo">Add</button></div>`);
+  $('#fkGo').addEventListener('click', ()=>{
+    const items = [...document.querySelectorAll('#modal .fk-in')].map(i=>({bookId:i.dataset.fk, delta:Math.max(0, Math.round(Number(i.value)||0))})).filter(x=>x.delta > 0);
+    if(!items.length){ $('#modalErr').textContent = 'Type how many copies to add.'; return; }
+    const movePrefix = 'F' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), note = 'Fake stock (training)', n = items.reduce((t, x)=>t + x.delta, 0);
+    const before = {}; items.forEach(it=>{ before[it.bookId] = invQty(loc, it.bookId); });
+    commit({action:'fakeStock', location:loc, items, note, movePrefix}, st=>items.forEach(it=>{
+      invAdd(st, loc, it.bookId, it.delta);
+      (st.stockMoves = st.stockMoves || []).push({id:movePrefix + '_' + it.bookId, ts:new Date().toISOString(), kind:'ADJUST', fromLoc:'', toLoc:loc, bookId:it.bookId, qty:it.delta, note,
+        toBefore:before[it.bookId], toAfter:before[it.bookId] + it.delta}); }), n + ' fake ' + (n===1 ? 'copy' : 'copies') + ' added');
+    closeModal(); });
+}
+/* b730 (Gita, 31 Dec 2026: "On solo practice, the person needs a "revert to live app" feature."): Solo's copy made afresh from the
+   live app's records as they are now. Nothing in the live app changes. */
+const SOLO_LIVE_ON = true;
+async function soloFetchLiveCopy(){
+  const res = await fetch(CONFIG.APPS_SCRIPT_URL, {method:'POST', body: JSON.stringify({action:'soloCopyLive', s: SESSION.get()})});
+  const d = JSON.parse(await res.text());
+  if(!d.ok) throw new Error(d.error || 'The live app could not be copied.');
+  return d.result;
+}
+async function soloRevertLive(){
+  if(!SOLO_MODE || !SOLO_LIVE_ON) return;
+  if(!confirm('Revert to the live app? Everything you did in Solo is replaced by a fresh copy of the live app as it is now. Nothing in the live app changes.')) return;
+  const w = soloWho();
+  setStatus('load', 'Copying the live app…');
+  let copy = null;
+  try{ copy = await soloFetchLiveCopy(); }catch(e){ toast(e.message || String(e), true); setStatus('bad', 'Error'); return; }   // fetched first: a failure leaves the Solo copy as it was
+  try{ await soloLoad(); await SOLO.forget(w.email); outboxSave([]); localStorage.removeItem(CACHE_KEY); localStorage.removeItem(CACHE_KEY + '_bc'); }catch(e){}
+  try{ await SOLO.ask({action:'ping'}, { who: {email: w.email, s: SESSION.get()}, build: ($('#bld')||{}).textContent || '', fetchCopy: async ()=>copy }); }
+  catch(e){ toast(e.message || String(e), true); setStatus('bad', 'Error'); return; }
+  location.reload();
+}
 /** The other side: the practice space from the live app, or the live app from practice. */
 function practiceLink(on){
   const q = new URLSearchParams(location.search);
@@ -4745,7 +4815,7 @@ function practiceBanner(){
   if(SOLO_MODE){
     bar.innerHTML = `${devSeg}${seg}<b>${spaceIc()} ${spaceName()} space · Solo</b> — your own copy, kept on this phone only. Do whatever you like: nobody
       else sees it, and nothing touches the real records or the spreadsheets.${when ? ` <span class="pb-when">Copied from the shared ${spaceName().toLowerCase()} space ${esc(when)}.</span>` : ''}
-      <span class="pb-btns"><button class="btn btn-sm btn-ghost" data-act="solo-reset">Start my Solo copy over</button>
+      <span class="pb-btns"><button class="btn btn-sm btn-ghost" data-act="solo-reset">Start my Solo copy over</button>${SOLO_LIVE_ON ? '<button class="btn btn-sm btn-ghost" data-act="solo-live" title="A fresh copy of the live app as it is now">Revert to live app</button>' : ''}${FAKE_STOCK_ON && TRAINEE ? '<button class="btn btn-sm btn-ghost" data-act="fakestock">📦 Add fake stock</button>' : ''}
       <a class="btn btn-sm btn-ghost" href="${esc(practiceLink(false))}">Leave ${spaceName().toLowerCase()}</a></span>`;
     return;
   }
@@ -4755,7 +4825,7 @@ function practiceBanner(){
   const vaLeave = VA_LEAVE_ON && VA_TRAINEE && VIEW_AS.get() && !VIEW_AS.get().act;
   bar.innerHTML = `${devSeg}${seg}${gt}${yrSwitchHTML()}<b>${spaceIc()} ${spaceName()} space</b> — a copy of the real app to ${TRAINEE ? 'practise in' : 'try things in'}, together. Nothing done here touches the real
     records or the spreadsheets.${when ? ` <span class="pb-when">Copied from the live app ${esc(when)}.</span>` : ''}
-    <span class="pb-btns">${isUniv() ? '<button class="btn btn-sm btn-ghost" data-act="practicereset">Start over from the live app</button>' : ''}${SOLO_PUSH_ON && isDev() ? '<button class="btn btn-sm btn-ghost" data-act="solo-push" title="Wording, menu order, sections, titles, prices and permissions, into every Solo copy">📤 Push my settings</button>' : ''}
+    <span class="pb-btns">${FAKE_STOCK_ON && TRAINEE ? '<button class="btn btn-sm btn-ghost" data-act="fakestock">📦 Add fake stock</button>' : ''}${isUniv() ? '<button class="btn btn-sm btn-ghost" data-act="practicereset">Start over from the live app</button>' : ''}${SOLO_PUSH_ON && isDev() ? '<button class="btn btn-sm btn-ghost" data-act="solo-push" title="Wording, menu order, sections, titles, prices and permissions, into every Solo copy">📤 Push my settings</button>' : ''}
     ${vaLeave ? `<button class="btn btn-sm btn-ghost" data-act="viewstop" title="Stops viewing and goes back to Practice">Leave ${spaceName().toLowerCase()}</button>`
       : `<a class="btn btn-sm btn-ghost" href="${esc(practiceLink(false))}">Leave ${spaceName().toLowerCase()}</a>`}</span>`;
 }
@@ -5962,25 +6032,47 @@ function yrPred(key){
   if(key[0]==='y'){ const n = Number(key.slice(2)); if(own && own===n) return null;
     return {f:x=>{ const y = yearOf(x); return y===null || y===n; }, e:x=>{ const y = yearOf(x); return y!==null && y < n; }}; }
   if(key==='cur'){ const c = yrCurSeason(STATE.seasons); return c && U ? {f:x=>U.of[x.location]===c.seasonId, e:()=>false} : null; }
+  if(key==='prev'){ const c = yrPrevSeason(STATE.seasons); return c && U ? {f:x=>U.of[x.location]===c.seasonId, e:()=>false} : null; }
+  if(key==='d'){ const d = yrDates(), a = d.from ? Date.parse(d.from + 'T00:00:00+05:30') : -Infinity, b = d.to ? Date.parse(d.to + 'T00:00:00+05:30') + 864e5 : Infinity;
+    return {f:x=>{ const ms = yrMsOf(x); return ms===null || (ms >= a && ms < b); }, e:x=>{ const ms = yrMsOf(x); return ms!==null && ms < a; }}; }
   const m = YR_MONTHS.find(v=>v[0]===key); if(!m) return null;
   const from = yrBack(m[2]);
   return {f:x=>{ const ms = yrMsOf(x); return ms===null || ms >= from; }, e:x=>{ const ms = yrMsOf(x); return ms!==null && ms < from; }};
 }
 /* b724: live has this from 30 December 2026. Until 1 January 2027 begins (in India) a page with no year of its own shows everything,
    exactly the figures it showed before; from that day it opens on the new year. */
+/* b730 (Gita's live Build Note, 31 Dec 2026: "By default it will show the year we are in. The order of this should be: Current Season,
+   Previous Season, Years (Listed, 2027, 2026, etc), Custom Dates (which then allows you to choose dates)"): SHOW_ORDER_ON. The last
+   months and All time are no longer offered; Custom Dates holds any range. */
+const SHOW_ORDER_ON = true;
+const YR_DKEY = 'tbs_show_d';
+/* Until 1 January 2027 begins in India, a page with no year of its own still opens on All time, as since b724: opening on 2026 would hide
+   Book Tour '27, which counts as 2027. From that day it opens on the year we are in, and All time is gone from the list. */
 const yrOpen = () => yrNow() < YR_FROM ? 'all' : 'y:' + yrNow();
+/* The season before the current one (or before today, with none running): the latest begun before it, never Year-Round. */
+function yrPrevSeason(list){ const c = yrCurSeason(list), t = c ? c.from : new Date(yrTodayMs() + YR_IST).toISOString().slice(0, 10);
+  return (list||[]).filter(x=>x.yr && x.from && x.from < t && (!c || (x.seasonId || x.id)!==(c.seasonId || c.id))).sort((a, b)=>a.from < b.from ? 1 : -1)[0] || null; }
+/* Custom Dates on the sales side: {from, to} as days, kept for this tab. */
+function yrDates(){ try{ const v = JSON.parse(sessionStorage.getItem(YR_DKEY) || 'null'); return v && (v.from || v.to) ? v : {from:'', to:''}; }catch(e){ return {from:'', to:''}; } }
+const yrDayFmt = v => { try{ return new Date(v + 'T12:00:00').toLocaleDateString(LOCALE, {day:'numeric', month:'short', year:'numeric'}); }catch(e){ return v; } };
+const yrDatesLabel = d => d.from && d.to ? yrDayFmt(d.from) + ' – ' + yrDayFmt(d.to) : d.from ? 'From ' + yrDayFmt(d.from) : d.to ? 'Until ' + yrDayFmt(d.to) : 'Custom Dates';
 const yrTop = () => Math.max(YR_FROM, yrNow());   // Book Tour '27 is 2027 already, so 2027 can be chosen
 const yrDef = () => yrSeasonYr() ? 'y:' + yrSeasonYr() : yrOpen();
 /* What is chosen under Show, for this tab. A choice this page does not have (another season's year) reads as the page's own year. */
 function yrKey(){
   let k = ''; try{ k = sessionStorage.getItem(YR_KEY) || ''; }catch(e){}
+  if(SHOW_ORDER_ON && (k==='all' || YR_MONTHS.some(m=>m[0]===k))) return yrDef();
   if(k==='all' || YR_MONTHS.some(m=>m[0]===k)) return k;
   if(k==='cur') return isHQ() && yrCurSeason((STATE||{}).seasons) ? k : yrDef();
+  if(SHOW_ORDER_ON && k==='prev') return isHQ() && yrPrevSeason((STATE||{}).seasons) ? k : yrDef();
+  if(SHOW_ORDER_ON && k==='d') return k;
   if(k[0]==='y'){ const n = Number(k.slice(2)), own = yrSeasonYr(); if(own ? n===own : n > 2000 && n <= yrTop()) return k; }
   return yrDef();
 }
 function yrLabel(key){ if(key[0]==='y') return key.slice(2); if(key==='all') return 'All time';
   if(key==='cur'){ const c = yrCurSeason((STATE||{}).seasons); return c ? c.name : 'Current season'; }
+  if(key==='prev'){ const c = yrPrevSeason((STATE||{}).seasons); return c ? c.name : 'Previous season'; }
+  if(key==='d') return yrDatesLabel(yrDates());
   return (YR_MONTHS.find(m=>m[0]===key)||[])[1] || ''; }
 /* The range's name for a report; nothing for a season shown in its own year, as its name says it. */
 const yrTag = () => { if(!YEARS_ON) return ''; const k = yrKey(); return yrSeasonYr() && k===yrDef() ? '' : yrLabel(k); };
@@ -6005,19 +6097,26 @@ function yrYears(){
   return [...out].filter(y=>y > 2000).sort((a, b)=>b - a);
 }
 /* The Show list: this year, the current season, the last months, all time, then each year before. */
-function yrOptsHTML(key, years, cur){
+function yrOptsHTML(key, years, cur, prev, dk){
   const o = (v, l) => `<option value="${esc(v)}"${v===key ? ' selected' : ''}>${esc(l)}</option>`;
+  if(SHOW_ORDER_ON) return (cur ? o('cur', 'Current Season (' + cur.name + ')') : '') + (prev ? o('prev', 'Previous Season (' + prev.name + ')') : '')
+    + years.map(y=>o('y:' + y, String(y))).join('') + (key==='all' ? o('all', 'All time') : '') + o(dk || 'd', 'Custom Dates');
   return o('y:' + years[0], String(years[0])) + (cur ? o('cur', 'Current season (' + cur.name + ')') : '') + YR_MONTHS.map(m=>o(m[0], m[1])).join('')
     + o('all', 'All time') + years.slice(1).map(y=>o('y:' + y, String(y))).join('');
 }
 function yrBar(){
   const bar = $('#yrBar'); if(!bar) return;
   bar.hidden = !YEARS_ON; if(!YEARS_ON) return;
-  const key = yrKey(), html = yrOptsHTML(key, yrYears(), isHQ() ? yrCurSeason(STATE.seasons) : null);
+  const key = yrKey(), d = SHOW_ORDER_ON && key==='d' ? yrDates() : null;
+  const html = yrOptsHTML(key, yrYears(), isHQ() ? yrCurSeason(STATE.seasons) : null, SHOW_ORDER_ON && isHQ() ? yrPrevSeason(STATE.seasons) : null) + (d ? '|' + d.from + '|' + d.to : '');
   if(bar._html===html) return; bar._html = html;   // drawn again only when it changed, so an open list stays open
-  bar.innerHTML = `<span class="yr-l">Show</span><select id="yrShow" aria-label="Show">${html}</select>`;
+  bar.innerHTML = `<span class="yr-l">Show</span><select id="yrShow" aria-label="Show">${html.split('|')[0]}</select>${d ? `<span class="yr-dates">
+      <input type="date" id="yrFrom" aria-label="From" value="${esc(d.from)}"><span class="yr-to">to</span><input type="date" id="yrTo" aria-label="To" value="${esc(d.to)}"></span>` : ''}`;
   try{ selSearchable($('#yrShow')); }catch(e){}
   $('#yrShow').addEventListener('change', e=>{ try{ sessionStorage.setItem(YR_KEY, e.target.value); }catch(x){} renderAll(); });
+  /* Custom Dates: a From and a To beside it; the page follows them. */
+  if(d) ['yrFrom', 'yrTo'].forEach(id=>{ const el = $('#' + id); el.addEventListener('change', ()=>{ const v = yrDates();
+    v[id==='yrFrom' ? 'from' : 'to'] = el.value; try{ sessionStorage.setItem(YR_DKEY, JSON.stringify(v)); }catch(x){} renderAll(); }); });
 }
 /* The practice banner's switch. */
 function yrSwitchHTML(){ return !yrCanPrev() ? '' : `<label class="pb-yr"><input type="checkbox" id="yrPrevBox"${yrPrev() ? ' checked' : ''}> See it as 1 January 2027</label>`; }
@@ -6379,13 +6478,49 @@ function postFull(payload){
 }
 /* b668: the requests the app opens with (for those who see net sales, what the books cost too), kept for the top of the page to send while the rest is still being read. The
    sign-in is left out ("*"); it is put in there from where it is kept. */
-function earlySave(){
+/* b730 (Gita, 31 Dec 2026: "It's still sluggish"): a short mark for each big part of the records on this phone (sales, stock moves,
+   …), sent as the app opens. The server sends only the parts that are not the very same (core.js, partMark: the two must stay alike). */
+function partMark(v){
+  const x = JSON.stringify(v) || ''; if(x.length < 600) return '';
+  let a = 2166136261, b = 5381;
+  for(let i = 0; i < x.length; i++){ const c = x.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b, 33) ^ c; }
+  return (a>>>0).toString(36) + '.' + (b>>>0).toString(36);
+}
+// The big parts: a long list goes in pieces of 80 lines, so that one new sale does not bring all of them again.
+const PART_ROWS = 80, PART_BIG = 20000;
+function stateMarks(st){
+  const o = {}, put = (k, v) => { const m = partMark(v); if(m) o[k] = m; };
+  const walk = (path, v, deep) => {
+    if(!v || typeof v!=='object') return;
+    if(Array.isArray(v)){ if(v.length <= PART_ROWS) put(path, v); else for(let i = 0; i * PART_ROWS < v.length; i++) put(path + '#' + i, v.slice(i * PART_ROWS, (i + 1) * PART_ROWS)); }
+    else if(!deep || (deep < 2 && JSON.stringify(v).length > PART_BIG)) Object.keys(v).forEach(k=>walk(path ? path + '/' + k : k, v[k], deep + 1));
+    else put(path, v); };
+  walk('', st, 0); return o;
+}
+/* The whole of the records again, from what came and what is here ({"~":1}: the same as here; {"~":[…]}: a list in pieces, 1 for each that is
+   the same); null when a part is not here as it was said to be. */
+function stateWhole(got, have){
+  const same = (k, v) => { if(!have[k] || partMark(v)!==have[k]) throw k; return v; };
+  const walk = (path, v, mine, deep) => {
+    if(!v || typeof v!=='object' || Array.isArray(v)) return v;
+    if(v['~']===1) return same(path, mine);
+    if(v['~']) return [].concat(...v['~'].map((x, i)=>x===1 ? same(path + '#' + i, mine.slice(i * PART_ROWS, (i + 1) * PART_ROWS)) : x));
+    if(deep < 2) Object.keys(v).forEach(k=>{ v[k] = walk(path ? path + '/' + k : k, v[k], (mine || {})[k], deep + 1); });
+    return v; };
+  try{ return walk('', got, BASE, 0); }catch(e){ return null; }
+}
+let EARLY_MARKS = null, EARLY_T = 0;
+function earlySave(marked){
+  // The marks are worked out a moment later, not while something is being drawn (0.06 s on a slow phone).
+  if(!marked){ clearTimeout(EARLY_T); EARLY_T = setTimeout(()=>{ try{ if(BASE && !SOLO_MODE){ EARLY_MARKS = stateMarks(BASE); earlySave(true); } }catch(e){} }, 2000); }
   try{
     if(SHARE_KEY || REIMB_KEY || OVR_FRAME || SOLO_MODE || VIEW_AS.get() || !SESSION.get()) return;
     localStorage.setItem('tbs_early', JSON.stringify({url:CONFIG.APPS_SCRIPT_URL,
-      asks:['me', 'getState'].concat(bcMine() ? ['bookCostSales'] : []).map(action=>JSON.stringify(Object.assign(postFull({action}), {s:'*'})))}));
+      asks:['me', 'getState'].concat(bcMine() ? ['bookCostSales'] : []).map(action=>JSON.stringify(Object.assign(postFull(action==='getState' && EARLY_MARKS ? {action, have:EARLY_MARKS} : {action}), {s:'*'})))}));
   }catch(e){}
 }
+// What the page's head said this phone has (nothing said, nothing said here: the two requests must be the same); worked out now if it did not ask.
+function earlyHave(){ const x = (window.TBS_EARLY || []).find(x=>/"action":"getState"/.test(x.body)); try{ return x ? JSON.parse(x.body).have || null : stateMarks(BASE); }catch(e){ return null; } }
 /* The answer already on its way for exactly this request, once, and only if it was asked for just now. */
 function earlyTake(body){
   const L = window.TBS_EARLY || [], i = L.findIndex(x=>x.body===body && x.url===CONFIG.APPS_SCRIPT_URL);
@@ -6395,20 +6530,22 @@ function earlyTake(body){
 }
 /* b700 (Gita, 29 Dec 2026: "On the desktop app too. It says ... opening for long time"): a request can be left without any
    answer (a computer waking up, a connection that died quietly), and the page waited for that one, up to 25 seconds. A
-   question the page is waiting for (opts.again) is asked a second time when nothing at all has come back after 4 seconds;
-   the first answer of the two is taken. Only for questions, and for setting the season: asked twice, they do the same thing. */
-const ASK_AGAIN_MS = 4000;
+   question the page is waiting for (opts.again) is asked again when nothing at all has come back after 1.5 seconds, and once more
+   at 4 (b730; it was 4 seconds, once); the first answer is taken. Only for questions, and for setting the season: asked twice, they do the same thing. */
+const ASK_AGAIN_MS = [1500, 4000], LINE_DEAD_MS = 4000;
 function askTwice(body, sig, first, still){
   return new Promise((done, fail)=>{
-    let out = 0, got = false, over = false, timer = 0; const all = [];
-    const end = (f, v) => { if(over) return; over = true; clearTimeout(timer); f(v); all.forEach(c=>{ if(f===done && c.mine) return; try{ c.abort(); }catch(e){} }); };
+    let out = 0, got = false, over = false; const all = [], timers = [], t0 = first ? first.at : Date.now();
+    const end = (f, v) => { if(over) return; over = true; timers.forEach(clearTimeout); f(v); all.forEach(c=>{ if(f===done && c.mine) return; try{ c.abort(); }catch(e){} }); };
     const take = (p, ctl) => { out++; all.push(ctl); p.then(t=>{ ctl.mine = true; end(done, t); }, e=>{ if(!--out) end(fail, e); }); };
+    // One has begun to answer: the silent ones are dropped, so that a weak signal carries the records once.
+    const begun = ctl => { if(got || over) return; got = true; all.forEach(c=>{ if(c!==ctl) try{ c.abort(); }catch(e){} }); };
     const ask = () => { const ctl = new AbortController();
-      take(fetch(CONFIG.APPS_SCRIPT_URL, {method:'POST', body, signal:ctl.signal}).then(r=>{ got = true; return r.text(); }), ctl); };
+      take(fetch(CONFIG.APPS_SCRIPT_URL, {method:'POST', body, signal:ctl.signal}).then(r=>{ begun(ctl); return r.text(); }), ctl); };
     if(sig) sig.addEventListener('abort', ()=>end(fail, new Error('timeout')));
-    if(first) take(first.ans, first.ctl); else ask();
+    if(first){ take(first.ans, first.ctl); if(first.got) got = true; else first.on = ()=>begun(first.ctl); } else ask();
     // Asked for by the page's head: its time already counts, but a busy phone gets a moment to hear the answer.
-    timer = setTimeout(()=>{ if(!over && !got && !(first && first.got) && (typeof still!=='function' || still())) ask(); }, first ? Math.max(1000, ASK_AGAIN_MS - (Date.now() - first.at)) : ASK_AGAIN_MS);
+    ASK_AGAIN_MS.forEach((ms, i)=>timers.push(setTimeout(()=>timers.push(setTimeout(()=>{ if(!over && !got && (typeof still!=='function' || still())) ask(); }, 50)), Math.max(500 * (i + 1), ms - (Date.now() - t0)))));
   });
 }
 async function post(payload, opts){
@@ -7355,6 +7492,7 @@ function pplFind(){
     while(n && !n.classList.contains('ppl-loc')){ if(n.classList.contains('ppl-c') && !n.hidden) any = true; n = n.nextElementSibling; } h.hidden = !any; });
   const none = $('#pplNone'); if(none) none.hidden = !q || items.some(el=>!el.hidden);
 }
+const PPL_ONCE_ON = true;   // b730
 function pplByPlace(people, draw){
   const rows = [];
   people.forEach(p=>{
@@ -7364,6 +7502,13 @@ function pplByPlace(people, draw){
     if(!p.owner && !gs.length) rows.push({p, g:{id:'none', role:'', roleName:'', place:'Everywhere', placeId:''}});
   });
   rows.sort((a, b)=>pplRoleSort(a.g, b.g) || String(a.p.name||a.p.email).localeCompare(String(b.p.name||b.p.email)));
+  /* b730 (Gita's live Build Note, 31 Dec 2026: "People should only appear once, their multiple roles can be listed with commas."):
+     under each place, a person is one line, at their highest role there, with every role they have there after commas. */
+  if(PPL_ONCE_ON){ const seen = new Map();
+    for(let i = 0; i < rows.length; i++){ const r = rows[i], k = (r.g.place||'') + '|' + (r.g.placeId||'') + '|' + r.p.email, f = seen.get(k);
+      if(!f){ seen.set(k, r); continue; }
+      f.g = Object.assign({}, f.g, {roleName:[f.g.roleName, r.g.roleName].filter(Boolean).join(', '), practiceOnly:f.g.practiceOnly || r.g.practiceOnly});
+      rows.splice(i--, 1); } }
   let at = null;
   return rows.map(({p, g})=>{
     const k = (g.place||'') + '|' + (g.placeId||''), head = k===at ? '' : `<div class="ppl-loc">${esc(g.noRole ? 'No role yet' : pplPath(g).join(' › ') || 'Everywhere')}</div>`;
@@ -7593,11 +7738,11 @@ function pastList(P){
   const out = [];
   P.forEach(p=>(p.l||[]).forEach((x, i)=>{
     const [k, d, book, pay, disc, name, phone, note] = x, L = (pay||[]).map(l=>({type:String(l[0]), cur:p.c||'INR', amt:Number(l[1])||0})), a = L[0] || {}, b = L[1] || {};
-    const base = {past:true, ts:p.d[d] + 'T06:30:00.000Z', location:p.e, type:book ? 'SALE' : 'DONATION', bookId:book||'', qty:1, p1type:a.type||'', p1cur:a.cur||'', p1amt:a.amt||0,
+    const base = {past:true, ts:p.d[d] + 'T06:30:00.000Z', location:p.e, type:book==='*' ? 'UNCAT' : book ? 'SALE' : 'DONATION', bookId:book==='*' ? '' : book||'', qty:book==='*' ? 0 : 1, p1type:a.type||'', p1cur:a.cur||'', p1amt:a.amt||0,
       p2type:b.type||'', p2cur:b.cur||'', p2amt:b.amt||0, pending:false, paid:true, delivered:true, dsource:'', soldBy:'', editedBy:'', deliveredBy:'', changeamt:0, changecur:'', disc:Number(disc)||0,
       usdActual:'', partnerId:'', dueamt:0, duecur:'', name:name||'', phone:phone||'', comments:note||'', email:'', fulfilBy:'', fulfilLoc:'', fulfilAt:'', fulfilDeclined:'', pmore:[], est:false, aqty:0, aest:false,
       // One line of the sheet for several copies (gifts, or one buyer's) stays one row in the Sales Log.
-      bundle:k > 1 && (a.type==='Gift' || name || note) ? 'past:' + p.e + ':' + i : ''};
+      bundle:k > 1 && (!a.type || a.type==='Gift' || name || note) ? 'past:' + p.e + ':' + i : ''};
     for(let n = 0; n < k; n++) out.push(Object.assign({saleId:'past:' + p.e + ':' + i + ':' + n}, base));
   }));
   PAST_MEMO = {src:key, list:out};
@@ -7695,7 +7840,8 @@ function cacheLoad(){
 }
 
 /* b710: the same records? (serverTime, when the answer was made, is left out: nothing on the page shows it before it is asked for.) */
-const bootSame = (a, b) => { const j = x => JSON.stringify(x, (k, v)=>k==='serverTime' ? undefined : v); return j(a)===j(b); };
+const bootSame = (a, b) => { const ks = x => Object.keys(x).filter(k=>k!=='serverTime' && x[k]!==undefined), A = ks(a);
+  return A.length===ks(b).length && A.every(k=>a[k]===b[k] || JSON.stringify(a[k])===JSON.stringify(b[k])); };
 async function pull(){
   /* Never read while a write is still in the air. If a pull lands after the
      server has applied a change but before this page has recorded the revision
@@ -7718,7 +7864,15 @@ async function pull(){
      a reply lost on the way — never answered at all, so "Checking for changes…"
      stayed on screen and the page kept showing its old copy for good. Now it
      gives up after a while, says so, and the regular check asks again. */
-  const d = await post({action:'getState'}, {timeoutMs: 40000, again:true});
+  // b730: opening, the server is told what this phone has (as the page's head did), and sends only the rest.
+  const have = !BOOT_SHOW.landed && BASE && !SOLO_MODE ? earlyHave() : null;
+  let d = await post(have ? {action:'getState', have} : {action:'getState'}, {timeoutMs: 40000, again:true});
+  if(have && !EARLY_MARKS) EARLY_MARKS = have;
+  if(d.kept){
+    const st = stateWhole(d.state, have);
+    if(st) d.state = st;
+    else d = await post({action:'getState'}, {timeoutMs: 40000, again:true});   // not what is here after all: the whole of it
+  }
   const gotSeason = (d.state && d.state.activeSeason) || '';
   if(askedEpoch !== SEASON_EPOCH || (askedSeason && gotSeason && gotSeason !== askedSeason)){
     return;                       // stale: you have moved on since this was asked for
@@ -7728,7 +7882,7 @@ async function pull(){
   if(gotSeason) FRESH_SEASONS.add(gotSeason);   // b505: this season's closures are now the server's, not a saved copy's
   // What the server says it is running, from this reply — not from a saved copy.
   LIVE_BUILD = d.build || (d.state && d.state.serverBuild) || LIVE_BUILD;
-  if(!ACT_PREFETCHED) setTimeout(activityPrefetch, 3000);   // the log, ready before it is opened
+  if(!ACT_PREFETCHED) setTimeout(activityPrefetch, window.TBS_EARLY && performance.now() > 2500 && !BOOT_SHOW.settled ? 15000 : 3000);   // the log, ready before it is opened
   setTimeout(qrPull, 1200);                                   // b606: QR pictures this phone does not have yet
   setTimeout(mergeOnceAsk, 1500);                             // b350: the one-time Gpay → GPay merge
   // Only retire ops that existed when this read began; anything committed while
@@ -10398,6 +10552,7 @@ function commit(payload, apply, okMsg, opts){
     const kept = JSON.parse(JSON.stringify(payload));
     if(PRACTICE){ delete kept.va; delete kept.vo; if(kept.as===null) delete kept.as; }   // b681: whoever passes it sends it as themselves
     RCHOLD.push(kept); return; }
+  if(RC_GRP && !payload.grp) payload.grp = RC_GRP;   // b730: one reconciliation, one ↶
   outboxAdd(payload);                          // on the device before it is sent
   /* Belongs to the season it was made in, and to its own save — the opId lets
      it be retired once that save finally lands, however late. */
@@ -10615,7 +10770,7 @@ function liveWake(){
   else if(LIVE.open){ const ws = LIVE.ws, at = Date.now(); try{ ws.send('rev'); }catch(e){}
     // b700: a line that died while the computer slept still looks open; no word in 4 seconds, and a new one is opened.
     setTimeout(()=>{ if(LIVE.ws !== ws || LIVE.heard >= at || document.hidden) return;
-      LIVE.ws = null; LIVE.open = false; clearInterval(LIVE.beat); try{ ws.close(); }catch(e){} liveConnect(); }, ASK_AGAIN_MS); }
+      LIVE.ws = null; LIVE.open = false; clearInterval(LIVE.beat); try{ ws.close(); }catch(e){} liveConnect(); }, LINE_DEAD_MS); }
 }
 
 /* Rebuild every spreadsheet now (Universal, from Spreadsheet Links). They are
@@ -10717,7 +10872,7 @@ async function askNewest(){ try{ await (await caches.open('tbs-ask')).put('newes
 /* b710: before the page shows: is there a newer version, by the page's keeper (sw.js) or by the server's own build number?
    Then it is waited for, 3 seconds at most from when it was heard of, and opened instead: nobody has seen anything yet, so
    nothing flashes. Not twice in a minute, and not while a save is on its way. */
-const NEWER_MOST_MS = 3000;
+const NEWER_MOST_MS = 1000;   // b730: was 3000
 function newerCan(){ try{ return !!(window.TBS_NEWER && TBS_NEWER.asked) && !inflight && !SOLO_MODE && document.documentElement.classList.contains('app-boot') && Date.now() - Number(sessionStorage.getItem('tbs_newer_at')||0) > 60000; }catch(e){ return false; } }
 function newerOpen(){
   if(BOOT_SHOW.leaving) return true;
@@ -10731,7 +10886,7 @@ function newerOpen(){
 async function newerWait(){
   const T = window.TBS_NEWER, t0 = Date.now(); if(!newerCan()) return;
   const ahead = buildNo(LIVE_BUILD) > buildNo(($('#bld')||{}).textContent);
-  while(!BOOT_SHOW.settled && T.s!=='same' && (T.s==='newer' || T.s==='ready' || ahead) && Date.now() - (T.at || t0) < NEWER_MOST_MS){
+  while(!BOOT_SHOW.settled && T.s!=='same' && T.s!=='later' && (T.s==='newer' || T.s==='ready' || ahead) && Date.now() - (T.at || t0) < NEWER_MOST_MS){
     if(newerOpen()){ await new Promise(()=>{}); }
     await new Promise(r=>setTimeout(r, 25)); }
 }
@@ -10746,6 +10901,7 @@ async function pageNewCheck(){
       const mine0 = buildNo(($('#bld')||{}).textContent), kept = async () => { try{ const k = await (await caches.open('tbs-shell-v2')).match('index.html');
         const q = k && /id="bld"[^>]*>\s*(b\d+)/.exec(await k.text()); return q ? buildNo(q[1]) : 0; }catch(e){ return 0; } };
       let have = await kept();
+      for(let i = 0; have <= mine0 && i < 60 && window.TBS_NEWER && /newer|later/.test(TBS_NEWER.s); i++){ await new Promise(r=>setTimeout(r, 1000)); have = await kept(); }   // b730: on its way
       if(have <= mine0 && PAGE_NEW.tries===1){ await new Promise(r=>setTimeout(r, 10000)); have = await kept(); }
       if(have > mine0){ PAGE_NEW.n = have; PAGE_NEW.t = 0; try{ steady(checkServerBuild); }catch(e){} return; }
       // Only the start of the page, where its build number is (not the whole 2 MB) each time.
@@ -11936,7 +12092,7 @@ function renderTabs(){
         ? '✓ Closed and settled — everything here is final.'
         : '• Closed, but still has payments or pre-orders outstanding.'}
       <span class="cn-sub">${shut==='complete'
-        ? pastSeason() ? 'From the tour’s own sheets, before the app. Its sales are to look at only.'   // b727
+        ? pastSeason() ? 'From the Tour Totals sheet, before the app. To look at only.'   // b727
         : (CLOSED_NOTES_ON ? 'Records stay visible. Pre-orders, delivered or not, can still be edited; other sales and money can’t change until it is reopened, but their names, phones and notes still can (Edit).'
                     : 'Records stay visible. Pre-orders, delivered or not, can still be edited; nothing else can change until it is reopened.')
         : (CLOSED_NOTES_ON ? 'Anything still pending (payments owed, change owed, pre-orders) and delivered pre-orders can still be edited, delivered or marked received; other sales keep only their names, phones and notes editable. It becomes fully closed once nothing is outstanding.'
@@ -14576,6 +14732,7 @@ function logItemHTML(x, opts){
   const book = x._bundle
     ? ((opts.context==='pre') ? bundlePreTitle() : bundleTitle(x))
     : isDon ? (shipFee(x) ? 'Shipping paid by buyer' : 'Donation')
+    : isUncat(x) && isPast(x) ? 'Money for books'   // b730
     : isUncat(x) ? 'Uncategorized sales · ' + uncatWords(x) + (uncatAnyEst(x) ? ' (estimate)' : '')
     : bookById(x.bookId).name;
   // A delivered pre-order becomes an ordinary SALE, so without this it would be
@@ -14731,7 +14888,7 @@ function logItemHTML(x, opts){
   if(x.comments) det.push(['Notes', esc(x.comments)]);
   det.push(['Sold at', esc(x._sheet ? x._poCity : locNameFull(x.location))]);
   if(conOwner) det.push(['Belongs to', esc(conOwner.name) + ' (consignment)']);
-  if(isPast(x)) det.push(['Recorded in', 'the tour’s own sheets, before the app']);
+  if(isPast(x)) det.push(['Recorded in', 'the Tour Totals sheet, before the app']);
   else if(whoOn() ? !x._sheet || x.soldBy : x.soldBy) det.push(['Recorded by', byHTML(x._bundle ? ((x._members||[])[0]||x).soldBy : x.soldBy, x._bundle ? ((x._members||[])[0]||x).soldById : x.soldById)]);
   // Someone else changed it (b258): a note only, the sale stays the seller's.
   const edBy = x._bundle ? ((x._members||[]).find(m=>m.editedBy)||{}).editedBy : x.editedBy;
@@ -15506,7 +15663,9 @@ const SHIP_ONE_ON = true;   // b676: live with EDIT_XD_ON, so an edited sale sta
 function realDon(x){ return !!x && x.type==='DONATION' && !shipFee(x); }
 function bundleTitle(x){
   const books = x._members ? x._members.filter(m=>m.type!=='DONATION') : [];
-  const t = x._count===1 && books[0] ? bookById(books[0].bookId).name : (x._count+' Books');
+  const t = x._count===1 && books[0] ? bookById(books[0].bookId).name
+    : isPast(x) && books[0] && books.every(m=>m.bookId===books[0].bookId) ? bookById(books[0].bookId).name + ' — ' + x._count   // b730: a title's whole count
+    : (x._count+' Books');
   return t + (x._don>0 ? ' + Donation' : '') + (x._ship>0 ? ' + Shipping' : '');
 }
 function groupBundles(list){
@@ -15945,7 +16104,7 @@ function hqTodoItemHTML(k, x){
     if(k==='pre'){ const c = {}; x._members.forEach(m=>{ if(m.type==='PREORDER' && !m.delivered){ const nm = bookById(m.bookId).name; c[nm] = (c[nm]||0)+1; } });
       what = Object.keys(c).map(n=>esc(n)+' — '+c[n]).join(' · ') || (x._count+' Books'); }
     else what = bundleTitle(x);
-  } else what = x.type==='DONATION' ? (shipFee(x) ? 'Shipping paid by buyer' : 'Donation') : isUncat(x) ? 'Uncategorized sales' : esc(bookById(x.bookId).name);
+  } else what = x.type==='DONATION' ? (shipFee(x) ? 'Shipping paid by buyer' : 'Donation') : isUncat(x) ? (isPast(x) ? 'Money for books' : 'Uncategorized sales') : esc(bookById(x.bookId).name);
   const due = k==='ship' ? ssStage(ssOf(x)).t : k==='pending' || k==='inv' ? dueParts(x).map(d=>`${fmt(d.amt, d.cur)} ${CUR_SYM[d.cur]||d.cur}`).join(' + ')
     : k==='change' ? cashFmt(changeOwed(x), changeCur(x)) : (hqTodoCount(k,x) + (hqTodoCount(k,x)===1 ? ' copy' : ' copies'));
   const who = [x.name, x.phone].filter(Boolean).join(' · ');
@@ -19425,7 +19584,11 @@ function reconOpen(loc){ return reconRows(loc).filter(r=>(r.kind==='book' || r.k
 // The event's one Flag (b367, Gita: "When something can't be resolved, there should be a flag button"), kept on its Notes row.
 /* b569 (Gita, 23 Dec 10:52 PM IST: "right now, no one needs to see the reconcile notes other than me. This may
    change."): the Notes box is for the app's owner only; the server sends the words to nobody else (reconForMe_). */
-const reconNotesMine = () => ME ? !!ME.owner : isAdmin();
+/* b730 (Gita, 31 Dec 2026: "App Developer and Owner are not the same. App Developer is a role that could be assigned to multiple people.
+   Owner is only person. Anytime I've said, "App developer," please make sure this is assigned to "App developer""): the notes go to
+   App Developers (the owner is one). NOTES_DEV_ON = false: the owner only, as before. */
+const NOTES_DEV_ON = true;
+const reconNotesMine = () => ME ? !!(ME.owner || (NOTES_DEV_ON && ME.appDev)) : isAdmin();
 /* b659 (Gita, 28 Dec 2026, 2:01 PM IST, of Reconcile's Confirm page: "This page doesn't need notes. There should be notes on each
    reconcile page instead. In addition this confirmation should show the cash reconciliation too."): a Notes box at the foot of
    the Books page and of the Money page (still only hers), none on Confirm; Confirm lists the money as counted. Practice first.
@@ -20147,7 +20310,13 @@ function reconCounts(){
   return counts;
 }
 /* Everything typed in Reconcile, saved at once (the last step, or just before its transfer goes). */
+/* b730 (Gita, 31 Dec 2026: "When you click undo on a reconciliation submission, it should undo everything, not pieces one at a time."):
+   everything one Submit saves (the count, the money, the books it sends) carries one group, which ↶ takes back at once. */
+const RC_UNDO1_ON = true;
+let RC_GRP = null;
+function rcGrpStart(){ if(!RC_UNDO1_ON || RC_GRP) return; const g = RC_GRP = 'rg' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); setTimeout(()=>{ if(RC_GRP===g) RC_GRP = null; }, 0); }
 function reconSaveAll(loc, counts, keep){
+  rcGrpStart();   // b730
   const d = RD && RD.loc===loc ? RD : reconSnap(loc) || {bk:{}, pay:{}};
   const when = new Date().toISOString(), by = myName() || meLabel();
   if(counts && Object.keys(counts).length && RCE && RCE.loc===loc) RCE.did = reconCountEdit(loc, counts, RCE.box ? String(d.ccNote||'').trim() : RCE.note);
@@ -20781,11 +20950,11 @@ function rcReviewModal(id, edit){
     try{
       for(const {r, acts} of plan){
         for(const a of acts){
-          const p = Object.assign({}, a, {opId:newOpId(), rcHold:r.id});
+          const p = Object.assign({}, a, {opId:newOpId(), rcHold:r.id, grp:'rh:' + r.id});   // b730: passed as one ↶
           if(p.action==='expSave'){ delete p.opId; await post(p); } else await sendInOrder(p);
           n++;
         }
-        await sendInOrder({action:'rcHoldSet', id:r.id, status:'passed', location:loc, opId:newOpId()});
+        await sendInOrder({action:'rcHoldSet', id:r.id, status:'passed', location:loc, opId:newOpId(), grp:'rh:' + r.id});
       }
     }catch(e){
       $('#modalErr').textContent = (n ? 'Part of it was saved (' + n + ' of ' + all + ' steps). ' : '') + 'Not passed: ' + e.message;
@@ -22100,7 +22269,7 @@ function ownPicker(rows){
    have the title "Event" above the "Events" indentation for clarity". Whatever a list calls its places, each row's own
    id says what it is and where it sits, so a list made later follows the rule by itself. A season or region the list
    does not offer shows as a heading that cannot be chosen. Worked out only while a list is open. Practice first. */
-const PP_TREE_ON = PRACTICE_NEW;
+const PP_TREE_ON = true;   // b731: live (Gita, 31 Dec 2026, 10:53 AM IST, on her live note bnmyb46e6rhg0u: "Yes, live everywhere")
 /* Every place by its id: {k:'season'|'region'|'sub'|'holder'|'event'|'fin', sid, rid, id, nm}, and the names of seasons and regions. */
 function ppIndex(){
   const m = new Map(), S = {[HQ_ID]:'Global Level'}, R = {[HQ_REGION]:HQ_WH_NAME}, RS = {[HQ_REGION]:HQ_ID}, st = STATE || {}, D = FIN.D || {};
@@ -22171,7 +22340,7 @@ function ppTreeHTML(IX, rows, all, o){
     return o.row(n.x, {cls:(n.k==='other' ? '' : ' pp-' + (n.k==='sub' || n.k==='fin' ? 'event' : n.k)) + lv + (here.has(n.x) ? '' : ' pp-anc'), lv:lv + (here.has(n.x) ? '' : ' pp-anc'), l:words(n), k:n.k}); };
   const walk = (list, d) => { const at = list.findIndex(n=>n.k==='event'), ev = list.filter(n=>n.k==='event'), oth = list.filter(n=>n.k!=='event');
     const first = at < 0 ? oth : list.slice(0, at).filter(n=>n.k!=='event'), after = oth.filter(n=>!first.includes(n)), draw = l => ownUp(l).map(n=>one(n, d) + walk(n.kids, d+1)).join('');
-    return draw(first) + (ev.length ? `<div class="pp-row pp-head pp-evt pp-l${Math.min(d, 4)}">Event</div>` + ownUp(ev).map(n=>one(n, d+1)).join('') : '') + draw(after); };
+    return draw(first) + (ev.length ? `<div class="pp-row pp-head pp-evt pp-l${Math.min(d, 4)}">Events</div>` + ownUp(ev).map(n=>one(n, d+1)).join('') : '') + draw(after); };
   const plain = l => l.map(x=>o.row(x, {cls:x.kind ? ' pp-' + x.kind : '', l:x.l, k:''})).join('');
   return plain(head) + walk(root.kids, 0) + plain(tail);
 }
@@ -22181,12 +22350,20 @@ const ppFirst = list => list.querySelector('.pp-row:not(.pp-head):not(.pp-off):n
 /* b621 (Gita, practice Build Note 27 Dec: "All searchable dropdowns should have indentations to demonstrate the hierarchy,
    including this one." with a picture of warehouses and sub-warehouses under region headings). */
 const PP_IND_ON = true;   // b626: live (Gita, 27 Dec 2026, 9:41 AM IST: "all live")
+/* b731 (Gita's practice Build Note, 31 Dec 2026: "When I choose an event - have it's region and season in parentheses AFTER I choose it.
+   (This woul dbe Pledge Drive (Hyderabad - Book Tour '26)"): once chosen, an event's box reads "Event (Region - Season)". */
+const PP_EVT_PAREN_ON = PRACTICE_NEW;
+function ppEvtParen(v){
+  if(!PP_EVT_PAREN_ON || !v) return '';
+  try{ const IX = ppIndex(), p = ppPlace(IX, v); if(!p || p.k!=='event' || !p.nm) return '';
+    const up = [IX.R[p.rid], IX.S[p.sid]].filter(Boolean).join(' - '); return up ? p.nm + ' (' + up + ')' : ''; }catch(e){ return ''; }
+}
 function comboBind(id, items, cur, onPick, add){
   const box = document.getElementById(id); if(!box) return;
   const inp = box.querySelector('.pp-in'), list = box.querySelector('.pp-list');
-  const label = v => { const it = items.find(x=>x.v===v); return it ? (it.shown || it.l) : ''; };
-  let IX = null, tree = false;   // b729: read again each time the list opens
   const flat = !!box.closest('.crumb-pick, .crumb-more, #sftBody');   // the path and Transfer Sales: the season and region are chosen beside it
+  const label = v => { const it = items.find(x=>x.v===v); return !it ? '' : (!flat && ppEvtParen(v)) || it.shown || it.l; };
+  let IX = null, tree = false;   // b729: read again each time the list opens
   const upOf = x => { const p = tree && x.kind!=='head' && ppPlace(IX, x.v); return p ? [IX.R[p.rid], IX.S[p.sid]] : []; };
   const draw = q => {
     q = fold(q.trim());
@@ -23761,11 +23938,14 @@ const finYrOn = () => YEARS_ON && !!FIN.D;
 const finYrDates = () => !!(FIN.f.from || FIN.f.to);
 const finYrSeason = () => { const s = finScopeF().s, x = s && FIN.D.seasons.find(v=>v.id===s); return (x && x.yr) || 0; };
 const finYrCur = () => { const f = finScopeF(); return f.s || f.r || f.e || f.f ? null : yrCurSeason(FIN.D.seasons); };
+const finYrPrev = () => { const f = finScopeF(); return !SHOW_ORDER_ON || f.s || f.r || f.e || f.f ? null : yrPrevSeason(FIN.D.seasons); };   // b730
 function finYrKey(){
   const own = finYrSeason(), def = own ? 'y:' + own : yrOpen();
   let k = ''; try{ k = sessionStorage.getItem(YR_FIN) || ''; }catch(e){}
+  if(SHOW_ORDER_ON && (k==='all' || YR_MONTHS.some(m=>m[0]===k))) return def;   // b730
   if(k==='all' || YR_MONTHS.some(m=>m[0]===k)) return k;
   if(k==='cur') return finYrCur() ? k : def;
+  if(SHOW_ORDER_ON && k==='prev') return finYrPrev() ? k : def;
   if(k[0]==='y'){ const n = Number(k.slice(2)); if(own ? n===own : n > 2000 && n <= yrTop()) return k; }
   return def;
 }
@@ -23780,12 +23960,13 @@ function finYrPred(){
   if(!finYrOn() || finYrDates()) return null;
   const key = finYrKey(); if(key==='all') return null;
   if(key==='cur'){ const c = finYrCur(); return {f:x=>x.s===c.id, e:()=>false}; }
+  if(key==='prev'){ const c = finYrPrev(); return {f:x=>x.s===c.id, e:()=>false}; }
   if(key[0]==='y'){ const n = Number(key.slice(2)), of = finYearOf();
     return {f:x=>{ const y = of(x); return y===null || y===n; }, e:x=>{ const y = of(x); return y!==null && y < n; }}; }
   const from = yrDayStr(yrBack(YR_MONTHS.find(m=>m[0]===key)[2]));
   return {f:x=>finDayPlus(x) >= from, e:x=>finDayPlus(x) < from};
 }
-const finYrLabel = () => finYrDates() ? (FIN.f.from || 'the start') + ' to ' + (FIN.f.to || 'today') : (k=>k==='cur' ? finYrCur().name : yrLabel(k))(finYrKey());
+const finYrLabel = () => finYrDates() ? (FIN.f.from || 'the start') + ' to ' + (FIN.f.to || 'today') : (k=>k==='cur' ? finYrCur().name : k==='prev' ? finYrPrev().name : yrLabel(k))(finYrKey());
 /* " - 2027" after a heading. */
 const finYrHead = () => finYrOn() ? ` <span class="fp-yr no-edit">- ${esc(finYrLabel())}</span>` : '';
 const finYrTag = () => finYrOn() ? ' - ' + finYrLabel() : '';
@@ -23795,10 +23976,13 @@ function finYrShowHTML(){
   if(!own){ FIN.D.seasons.forEach(x=>{ yr[x.id] = x.yr || 0; }); const next = yrDayStr(yrStart(YR_FROM));
     FIN.D.sales.concat(FIN.D.expenses).forEach(x=>{ if(f.s && x.s!==f.s) return; const d = finDayPlus(x); years.add(yr[x.s] || (d >= next ? Math.max(YR_FROM, Number(d.slice(0, 4))) : Number(d.slice(0, 4)))); }); }
   const ys = [...years].filter(y=>y > 2000).sort((a, b)=>b - a), dates = finYrDates();
+  if(SHOW_ORDER_ON) return `<label class="fin-yr">Show<select id="finShow">${yrOptsHTML(dates ? 'dates' : finYrKey(), ys, finYrCur(), finYrPrev(), 'dates')}</select></label>`;
   return `<label class="fin-yr">Show<select id="finShow">${dates ? '<option value="dates" selected>Dates I choose</option>' : ''}${yrOptsHTML(dates ? '' : finYrKey(), ys, finYrCur())}</select></label>`;
 }
 function finYrBind(root){ const el = root && root.querySelector('#finShow'); if(!el) return;
-  el.addEventListener('change', ()=>{ if(el.value==='dates') return; try{ sessionStorage.setItem(YR_FIN, el.value); }catch(e){} FIN.f.from = ''; FIN.f.to = ''; finRender(); }); }
+  el.addEventListener('change', ()=>{ if(el.value==='dates'){   // b730: Custom Dates are From and To, beside it
+      const f = root.querySelector('[data-ff="from"]'), t = f && f.closest('label') && f.closest('label').querySelector('.dt-txt'); try{ (t || f).focus(); }catch(e){}
+      if(!finYrDates()) toast('Choose the dates in From and To.'); return; } try{ sessionStorage.setItem(YR_FIN, el.value); }catch(e){} FIN.f.from = ''; FIN.f.to = ''; finRender(); }); }
 function finYrReset(){ try{ sessionStorage.removeItem(YR_FIN); }catch(e){} }
 /* "things pending from 2026 should still show, and should not be erased": still owed to us, and still to pay back, from before the range. */
 function finYrOld(){
@@ -23822,7 +24006,7 @@ function finFiltersHTML(f, search){
     ${finYrShowHTML()}
     <label>From<input type="date" data-ff="from" value="${esc(f.from)}"></label>
     <label>To<input type="date" data-ff="to" value="${esc(f.to)}"></label>
-    ${finCurPickHTML()}
+    ${SHOWIN_HEAD_ON ? '' : finCurPickHTML()}
   </div>`;
 }
 
@@ -25254,7 +25438,7 @@ function finRender0(){
   if(sec==='todo'){ finDraw(); return; }
   if(sec==='expenses' || sec==='perbook'){
     /* Expenses on their own again (b305, Gita): Dollars Received moved to the Overview. */
-    $('#fpBody').innerHTML = `<h2 class="fp-h">${sec==='perbook' ? 'Per-Book Calculations' : 'Expenses' + finYrHead()} ${finRepBtn('expenses')} ${finCsvBtn('expenses')}</h2>${finScopeNote()}${
+    $('#fpBody').innerHTML = `<h2 class="fp-h">${sec==='perbook' ? 'Per-Book Calculations' : 'Expenses' + finYrHead()} ${finRepBtn('expenses')} ${finCsvBtn('expenses')}${finHeadCur()}</h2>${finScopeNote()}${
       sec==='perbook' ? '<div class="muted-note fin-pb-note">How each printing and shipping bill is shared out over its books: a line for each place the books went to, with what it carries now. Each bill itself, whole, is in Expenses.</div>' : ''}
       <div class="fin-one"><section class="fin-col" id="finExS">${finExpSecHTML()}</section></div>`;
     finBindExpSec(); finChartsMount(); return;
@@ -25274,7 +25458,7 @@ function finRender0(){
   FIN.f = Object.assign({}, FIN.f, f);
   const title = finSecName(sec);
   /* Practice (b305, Gita): Dollars Received under the table. */
-  $('#fpBody').innerHTML = `<h2 class="fp-h">${title}${finYrHead()} ${finRepBtn('figures')} ${finCsvBtn('overview')}</h2>${finScopeNote()}${finOverviewHTML()}${
+  $('#fpBody').innerHTML = `<h2 class="fp-h">${title}${finYrHead()} ${finRepBtn('figures')} ${finCsvBtn('overview')}${finHeadCur()}</h2>${finScopeNote()}${finOverviewHTML()}${
     `<section class="fin-dr-ov" id="finDrS">${finDrSecHTML()}</section>`}`;
   finBind(); finDrBind();
   finChartsMount();
@@ -25335,14 +25519,20 @@ function finExpList(){
    books; what is paid back, and shown as paid back, is always the original. */
 const RB_FIX_ON = true;   // b356 practice; live since b357 (Gita, 6 Dec)
 const rbFix = x => RB_FIX_ON && x && x.rb0 ? Object.assign({}, x, {amt:x.rb0.amt, usd:x.rb0.usd}) : x;
+const EXP_PAID_FIX_ON = true;   // b731: live
 function finExpTotals(list){
-  const T = {all:0, due:0, dueN:0, dueOut:{}};
+  const T = {all:0, due:0, dueN:0, dueOut:{}, paid:0};
   list.forEach(x=>{
     if(x.status==='declined' || x.partnerId) return;
     const u = x.usd || 0; T.all += u; if(!x.usdExact) T.est = 1;
     if(x.kind==='reimburse' && x.status==='pending'){ const y = rbFix(x); T.due += y.usd || 0; T.dueN++; (T.dueList = T.dueList || []).push(y); if(!x.usdExact) T.estDue = 1; }
+    else T.paid += u;
   });
-  T.current = T.all - T.due;
+  /* b731 (Gita, 31 Dec 2026, on her card "Fix the 'Waiting to be paid back' figure so it never goes below zero?": "Yes, fix it"):
+     what is paid counts only expenses not waiting to be paid back, so a payback whose books moved on (taking part of the shipping)
+     can no longer push it below zero. Expected is that plus the paybacks in full. */
+  T.current = EXP_PAID_FIX_ON ? T.paid : T.all - T.due;
+  T.expect = EXP_PAID_FIX_ON ? T.paid + T.due : T.all;
   T.from = srcPaid([].concat(list));   // b722
   if(list.length===undefined || !finYrOn()) return T;
   T.old = (finExpList.old || []).map(rbFix);   // b716
@@ -25537,7 +25727,7 @@ function finMix(o){
   return ks.map(c=>c==='USD' ? finUsd(o[c]) : cashFmt(o[c], c)).join(' + ');
 }
 function finExpFigs(T){
-  const ex = {l:'Expenses', v:finUsd(T.current, T.est), sub:'', ex:T.due > 0.004 ? 'Expected ' + finUsd(T.all, T.est) : '',
+  const ex = {l:'Expenses', v:finUsd(T.current, T.est), sub:'', ex:T.due > 0.004 ? 'Expected ' + finUsd(T.expect, T.est) : '',
     old: T.old && T.old.length ? (k=>k[0]==='y' ? 'From ' + (Number(k.slice(2)) - 1) + (Number(k.slice(2)) > 2027 ? ' and before' : '') : 'From before')(finYrKey()) + ', still to pay back: ' + (finPayText(T.old) || finUsd(T.old.reduce((t, x)=>t + (x.usd||0), 0))) : '',
     from: (T.from||[]).map(([k, v])=>k + ' paid ' + v + ' of this')};
   return [ex, {l:'Reimbursements Due', v:esc(finPayText(T.dueList || []) || finUsd(0)), sub: T.dueN ? T.dueN + ' to be reimbursed' : ''}];
@@ -25675,6 +25865,14 @@ const finExpAmt = x => finDual(x.amt, x.cur, x.usd, !x.usdExact);
 const finOrigAmt = x => x.of && x.bookLink && x.bookLink.k==='print' && !x.bookLink.ship && Number(x.bn0) > 0 && x.bn!=null && x.amt0!=null
     ? Math.round(Number(x.amt0) * Number(x.bn) / Number(x.bn0) * 100) / 100
   : x.of ? (x.bh && x.bh.length ? Math.abs(Number(x.bh[0].a) || 0) : x.amt) : (x.amt0!=null ? x.amt0 : x.amt);
+/* b730 (Gita's live Build Note, 31 Dec 2026: "Next to original, can we also have the original dollar estimate in Parentheticals next to
+   the ruppees price?"): " (≈$9,712.34)", the Original at the expense's own rate (what its dollars were worked out at). */
+const ORIG_USD_ON = true;
+function finOrigUsd(x){
+  if(!ORIG_USD_ON || String(x.cur||'').toUpperCase()==='USD' || x.usd==null || !(Number(x.amt) > 0)) return '';
+  const u = Math.round(Number(finOrigAmt(x)) * Number(x.usd) / Number(x.amt) * 100) / 100;
+  return u > 0 ? ` <span class="fx-ousd no-edit">(${x.usdExact ? '' : '≈'}$${usd2(u)})</span>` : '';
+}
 const finExpOrig = x => { const a = finOrigAmt(x), usd = String(x.cur||'').toUpperCase()==='USD';
   return usd && Number(a)===Number(x.amt) ? '' : cashFmt(a, x.cur); };
 /* b448 (Gita, 17 Dec 13:33 IST: "Original printing costs should have 903054 as original, and then whatever
@@ -25773,6 +25971,11 @@ function finExpForHTML(TT, list){
 /* b728 (Gita's practice Build Note, 30 Dec 2026: "Expesnes need a show in (Currency) box"): Overview's "Show in" beside From and To;
    the figures and the column follow it, as Overview's do (the same choice, kept for the person). */
 const EXP_CUR_ON = PRACTICE_NEW;
+/* b730 (Gita's practice Build Note, 31 Dec 2026: "Put this "Show In Currency" box nexto the "csv button" in Expenses -all time. Same for on
+   the overview page. put in same place. Per-book calculations should also have this option, put the drop-down in the same place.
+   reimbursements too."): Show in sits in each Finance heading, after CSV, and no longer among the boxes below. */
+const SHOWIN_HEAD_ON = PRACTICE_NEW;
+const finHeadCur = () => SHOWIN_HEAD_ON ? ' ' + finCurPickHTML().replace('class="fin-curpick"', 'class="fin-curpick fp-cur"') : '';
 function finExpSecHTML(){
   const E = FIN.ex, all = finExpView(finExpList()), list = finExpShown();
   const types = [...new Set(all.map(x=>x.type))].sort((a,b)=>a.localeCompare(b));
@@ -25803,10 +26006,10 @@ function finExpSecHTML(){
           /* b337 (Gita): a printing or shipping cost on books shows the bill as it was
              logged (Original) and what is on the books here now (Current), each labelled.
              b436: a share that moved here, its own Original (finOrigAmt), not the whole bill's. */
-          ? `<div class="fx-odet fx-bc"><span class="k">Original</span> <span class="v">${esc(cashFmt(finOrigAmt(x), x.cur))}</span></div>
+          ? `<div class="fx-odet fx-bc"><span class="k">Original</span> <span class="v">${esc(cashFmt(finOrigAmt(x), x.cur))}${finOrigUsd(x)}</span></div>
              <div class="fx-odet fx-bc"><span class="k">Current</span> <span class="v">${finExpNow(x) ? `<b class="exp-red">${esc(cashFmt(x.amt, x.cur))}</b>` : esc(cashFmt(x.amt, x.cur))}</span></div>`
           : bcShipShare(x) ? `<div class="fx-odet fx-bc"><span class="k">Amount</span> <span class="v">${esc(cashFmt(x.amt, x.cur))}</span></div>`
-          : finExpOrig(x) ? `<div class="fx-odet"><span class="k">Original</span> <span class="v">${esc(finExpOrig(x))}</span></div>` : ''}
+          : finExpOrig(x) ? `<div class="fx-odet"><span class="k">Original</span> <span class="v">${esc(finExpOrig(x))}${finOrigUsd(x)}</span></div>` : ''}
         <div><span class="k">Where</span> <span class="v no-edit">${esc(x.placeLabel)}</span></div>
         <div><span class="k">Status</span> ${expStatusHTML(x)}</div>
         ${x.kind==='reimburse' ? `<div><span class="k">Pay back</span> <span class="v">${esc(x.method || '')}${x.reimbCur ? ' in ' + esc(x.reimbCur) : ''}${expPayAmtLine(x) ? ' · ' + esc(expPayAmtLine(x)) : ''}</span></div>` : ''}
@@ -25836,7 +26039,7 @@ function finExpSecHTML(){
       ${FINP.sec==='expenses' ? finYrShowHTML() : ''}
       <label>From<input type="date" data-ff="from" value="${esc(FIN.f.from)}"></label>
       <label>To<input type="date" data-ff="to" value="${esc(FIN.f.to)}"></label>
-      ${EXP_CUR_ON && FINP.sec==='expenses' ? finCurPickHTML() : ''}
+      ${EXP_CUR_ON && !SHOWIN_HEAD_ON && FINP.sec==='expenses' ? finCurPickHTML() : ''}
     </div>
     <div class="fin-flt${PAID_FROM_ON ? ' src-flt' : ''}"><span class="sortbar">Filter
       ${facet('type', 'Type', E.types, types.map(t=>[t, t, all.filter(x=>x.type===t).length]))}
@@ -25968,7 +26171,7 @@ function finExpTop(){
   const n = k => rb.filter(x=>x.status===k).length;
   const tab = (k, l, c, dot) => `<button type="button" class="fin-tab${R.tab===k?' on':''}" data-act="finrbtab" data-tab="${k}">${esc(l)}${c===undefined?'':` <span class="fin-n">${c}</span>`}${
     dot ? ' <span class="fin-dot" title="Someone asked for a link to be reactivated"></span>' : ''}</button>`;
-  return `<h2 class="fp-h">Reimbursements ${finRepBtn('reimb')} ${finCsvBtn('reimb')}</h2>${finScopeNote()}
+  return `<h2 class="fp-h">Reimbursements ${finRepBtn('reimb')} ${finCsvBtn('reimb')}${finHeadCur()}</h2>${finScopeNote()}
     <div class="fin-one"><section class="fin-col" id="finRbS">
     ${finExpBarHTML(finExpTotals(all), 1)}
     <div class="fin-tabs fin-tabs-wide">${RB_FIX_ON ? tab('pending','Due & Fulfilled', n('pending') + n('paid')) : tab('pending','Pending', n('pending')) + tab('paid','Paid back', n('paid'))}${tab('declined','Declined', n('declined'))}${tab('links', 'Links', undefined, EXP.todo && EXP.todo.asks)}${tab('settings','⚙️ Settings')}</div>`;
@@ -33180,6 +33383,7 @@ function placeLabel(p){
      ... (Delhi Warehouse Global) remained."): a Global Level sub-warehouse goes by its own name. */
   if(BN4_ON && p.seasonId===HQ_ID && p.kind==='holder') return p.name + ' (sub-warehouse) — ' + HQ_WH_NAME;
   if(p.seasonId===HQ_ID) return p.kind==='season' ? 'Global Level' : HQ_WH_NAME;
+  if(PP_EVT_PAREN_ON && p.kind==='event') return p.name + ' (' + [p.regionName, p.seasonName].filter(Boolean).join(' - ') + ')';   // b731
   const season = (STATE.seasons||[]).length>1 && p.seasonName ? ' ('+p.seasonName+')' : '';
   return (p.kind==='event' ? p.name+' — '+p.regionName : p.kind==='holder' ? p.name+' (sub-warehouse) — '+p.regionName : p.name) + season;
 }
@@ -42980,8 +43184,11 @@ let ACT_PREFETCHED = false;
 function activityPrefetch(){
   if(ACT_PREFETCHED || isSeller() || REIMB_KEY || !STATE) return;
   ACT_PREFETCHED = true;
+  // b730: nothing saved anywhere since this phone last fetched it: not fetched again at every opening (about 117 KB).
+  const mark = JSON.stringify([REV, cacheWho(), ME ? ME.email : '', LIVE_BUILD]), k = ACT_CACHE + 'mark';
+  try{ if(localStorage.getItem(k)===mark && (activityCacheLoad(ACT_ALL)||[]).length) return; }catch(e){}
   post({action:'activity'}).then(d=>{
-    if(d && Array.isArray(d.result)){ actSettle(d.result); activityCacheSave(ACT_ALL, actOverlay(d.result)); }
+    if(d && Array.isArray(d.result)){ actSettle(d.result); activityCacheSave(ACT_ALL, actOverlay(d.result)); try{ localStorage.setItem(k, mark); }catch(e){} }
   }).catch(()=>{ ACT_PREFETCHED = false; });
 }
 // A season's name, for entries from another season shown on the whole log.
@@ -44305,6 +44512,8 @@ document.addEventListener('click',async e=>{
   if(a==='solo-group'){ soloSwitch(false); return; }
   if(a==='solo-solo'){ if(VA_SOLO_SEG_ON && VA_TRAINEE && !SOLO_ON){ toast('Solo is their own copy, on their own phone. While viewing as them you stay in Group, the shared copy.'); return; } soloSwitch(true); return; }   // b721
   if(a==='solo-reset'){ soloReset(); return; }
+  if(a==='solo-live'){ soloRevertLive(); return; }   // b730
+  if(a==='fakestock'){ fakeStockModal(); return; }   // b730
   if(a==='solo-push'){ soloPush(); return; }
   if(a==='syncsheet'){ closeModal(); syncSheet(); return; }
   if(a==='newevent'){ eventModal(); return; }
@@ -45069,6 +45278,7 @@ document.addEventListener('visibilitychange', ()=>{ if(document.hidden) skelSave
     if(BOOT_SHOW.landed && !BOOT_SHOW.settled) try{ bcRefresh(); for(const t0 = Date.now(); BC.busy && !BC.done && Date.now() - t0 < 1500;) await new Promise(r=>setTimeout(r, 20)); }catch(e){}
     if(BOOT_SHOW.landed) try{ await newerWait(); }catch(e){}
     settle();
+    try{ navigator.serviceWorker.controller.postMessage({type:'tbs-landed'}); }catch(e){}   // b730: a newer version may be fetched now
   })();
   if(window.TBS_NEWER){ TBS_NEWER.on = newerOpen; newerOpen(); }
   /* b710 (Gita, 29 Dec 2026: "the opening is still slow. It needs to be instant."): while the server answers, the saved copy is

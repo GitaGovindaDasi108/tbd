@@ -19,7 +19,7 @@ const SIZES = [{ tag: 'iPhone SE', w: 320, h: 568, touch: 1 }, { tag: 'Android',
     return X; };
   const X = await fill(true), { O, S } = X, X2 = await fill(false);
   console.log = quiet;
-  const browser = await chromium.launch(), t = [], ck = (n, ok, why) => t.push([n + (ok || why === undefined ? '' : ' ' + JSON.stringify(why)), !!ok]);
+  const browser = await chromium.launch(), PREV = [], t = [], ck = (n, ok, why) => t.push([n + (ok || why === undefined ? '' : ' ' + JSON.stringify(why)), !!ok]);
   const open = async (z, srv, q, when) => {
     const ctx = await browser.newContext({ viewport: { width: z.w, height: z.h }, hasTouch: !!z.touch, isMobile: !!z.touch, deviceScaleFactor: SHOT ? 2 : 1 }), page = await ctx.newPage(); page.errs = [];
     await page.clock.install({ time: new Date(when || '2026-12-30T10:00:00+05:30') });
@@ -52,17 +52,20 @@ const SIZES = [{ tag: 'iPhone SE', w: 320, h: 568, touch: 1 }, { tag: 'Android',
     const HQ = await p.evaluate(() => HQ_ID);
     await go(p, HQ); await shot(p, 'global', z);
     const o = await opts(p, '#yrShow');
-    ck(T + 'Global Level opens on 2027, with every choice', JSON.stringify(o) === JSON.stringify(['2027*', 'Current season (Book Tour \'27)', 'Last month', 'Last 3 months', 'Last 6 months', 'Last year', 'All time', '2026']), o);
+    // b731 (Gita's live note, 31 Dec): Current Season, Previous Season, the years, Custom Dates; the months and All time are gone.
+    ck(T + 'Global Level opens on 2027, with every choice', o && o[0] === 'Current Season (Book Tour \'27)' && /^Previous Season \(/.test(o[1]) && JSON.stringify(o.slice(2)) === JSON.stringify(['2027*', '2026', 'Custom Dates']), o);
     ck(T + '…books sold: Book Tour\'s and 30 December\'s', /^2/.test((await txt(p, '#totals .tc-book .value'))), await txt(p, '#totals'));
     ck(T + '…pending from 2026 on its own line', /From 2026: ?₹250/.test(await txt(p, '#totals .pend')), await txt(p, '#totals .pend'));
     let f = await fits(p); ck(T + '…nothing cut or past the edge', !f.length, f);
     const seen = async k => { await show(p, '#yrShow', k); return p.evaluate(() => [Number(document.querySelector('#totals .tc-book .value').textContent.match(/\d+/)[0]), withR()]); function withR() {} };
     await p.evaluate(() => { window.withR = () => { let v; withRollup(() => { v = yrRun(() => tourSales().filter(received).reduce((n, x) => n + Number(x.p1amt || 0), 0)); }); return v; }; });
     ck(T + 'Show: 2026', JSON.stringify(await seen('2026')) === '[4,1300]', await p.evaluate(() => withR())); await shot(p, 'global-2026', z);
-    ck(T + 'Show: All time', JSON.stringify(await seen('All time')) === '[6,1870]', await p.evaluate(() => withR()));
-    ck(T + 'Show: Current season', JSON.stringify(await seen('Current season')) === '[1,500]', await p.evaluate(() => withR()));
-    ck(T + 'Show: Last month (from 1 December)', JSON.stringify(await seen('Last month')) === '[2,570]', await p.evaluate(() => withR()));
-    ck(T + 'Show: Last 3 months (from 1 October)', JSON.stringify(await seen('Last 3 months')) === '[5,1570]', await p.evaluate(() => withR()));
+    ck(T + 'Show: Current Season', JSON.stringify(await seen('Current Season')) === '[1,500]', await p.evaluate(() => withR()));
+    PREV.push(JSON.stringify(await seen('Previous Season')));
+    await show(p, '#yrShow', 'Custom Dates'); f = await fits(p); ck(T + 'Custom Dates: From and To show, nothing past the edge', await p.evaluate(() => !!document.querySelector('#yrBar #yrFrom') && !!document.querySelector('#yrBar #yrTo')) && !f.length, f);
+    await p.evaluate(() => { const a = document.querySelector('#yrFrom'), b = document.querySelector('#yrTo'); a.value = '2026-12-01'; a.dispatchEvent(new Event('change', { bubbles: true })); b.value = '2026-12-31'; b.dispatchEvent(new Event('change', { bubbles: true })); }); await p.waitForTimeout(500);
+    const cd = await p.evaluate(() => [Number(document.querySelector('#totals .tc-book .value').textContent.match(/\d+/)[0]), withR()]);
+    ck(T + 'Custom Dates 1 to 31 December (as Last month was)', JSON.stringify(cd) === '[2,570]', cd); await shot(p, 'global-dates', z);
     await show(p, '#yrShow', '2027');
     const rep = await p.evaluate(() => { let r; withRollup(() => { r = buildReport(''); }); return r; });
     ck(T + 'the WhatsApp report says 2027 and has 2027\'s money', /Totals - 2027\*/.test(rep) && /570/.test(rep) && !/1,?870/.test(rep), rep.slice(0, 400));
@@ -89,9 +92,9 @@ const SIZES = [{ tag: 'iPhone SE', w: 320, h: 568, touch: 1 }, { tag: 'Android',
     const ot = await txt(p, '#fpBody .fin-tiles'); ck(T + '…pending from 2026 still shown', /From 2026: [^A-Z]*\$/.test(ot) && /From 2026, still to pay back/.test(ot), ot);
     f = await fits(p); ck(T + '…nothing cut or past the edge', !f.length, f);
     await show(p, '#finShow', '2026'); ck(T + 'Finance Show: 2026', /^Overview - 2026/.test(await T0()) && JSON.stringify(await cur()) === '[1300,470]', [await T0(), await cur()]);
-    await show(p, '#finShow', 'All time'); ck(T + 'Finance Show: All time', JSON.stringify(await cur()) === '[1870,530]', await cur());
+    await show(p, '#finShow', 'Custom Dates'); ck(T + 'Finance Show: Custom Dates asks for From and To', /Choose the dates in From and To/.test(await p.evaluate(() => (document.querySelector('#toast') || document.body).innerText)), '');
     await p.evaluate(() => { const e = document.querySelector('#fpBody [data-ff="from"]'); e.value = '2026-12-01'; e.dispatchEvent(new Event('change', { bubbles: true })); }); await p.waitForTimeout(300);
-    ck(T + 'typed dates take over and are named', /^Overview - 2026-12-01 to today/.test(await T0()) && JSON.stringify(await cur()) === '[570,60]' && (await opts(p, '#finShow'))[0] === 'Dates I choose*', [await T0(), await cur()]);
+    ck(T + 'typed dates take over and are named', /^Overview - 2026-12-01 to today/.test(await T0()) && JSON.stringify(await cur()) === '[570,60]' && (await opts(p, '#finShow')).includes('Custom Dates*'), [await T0(), await cur()]);
     f = await fits(p); ck(T + '…nothing cut or past the edge', !f.length, f);
     await show(p, '#finShow', '2027'); ck(T + '…and choosing 2027 clears them', await p.evaluate(() => !FIN.f.from) && /^Overview - 2027/.test(await T0()));
     await p.evaluate(() => finGo('expenses', '')); await p.waitForTimeout(500); await shot(p, 'expenses', z);
@@ -112,12 +115,12 @@ const SIZES = [{ tag: 'iPhone SE', w: 320, h: 568, touch: 1 }, { tag: 'Android',
   await Promise.all(SIZES.map(async z => { const T = 'live, ' + z.tag + ': ', p = await open(z, X2, '', '2026-12-31T23:30:00+05:30');
     const T0 = async () => (await txt(p, '#fpBody .fp-h')).replace(/[^\w\s-]/g, ' ').replace(/\s+/g, ' ').trim(), num = () => txt(p, '#totals .tc-book .value');
     await go(p, await p.evaluate(() => HQ_ID)); let o = await opts(p, '#yrShow');
-    ck(T + '31 December: Global Level shows everything, 2027 and 2026 to choose', o.includes('All time*') && o[0] === '2027' && o.includes('2026') && /^6/.test(await num()), [o, await num()]);
+    ck(T + '31 December: Global Level shows everything, 2027 and 2026 to choose', o.includes('All time*') && o.includes('2027') && o.includes('2026') && o[o.length - 1] === 'Custom Dates' && /^6/.test(await num()), [o, await num()]);
     ck(T + '…no practice switch', await p.evaluate(() => !document.querySelector('#yrPrevBox')));
     await show(p, '#yrShow', '2027'); ck(T + '…choosing 2027 stays on 2027', (await opts(p, '#yrShow')).includes('2027*') && /^1/.test(await num()), [await opts(p, '#yrShow'), await num()]);
     await p.evaluate(() => sessionStorage.removeItem('tbs_show'));
     await p.clock.setSystemTime(new Date('2027-01-01T00:05:00+05:30')); await p.evaluate(() => renderAll()); await p.waitForTimeout(500);
-    ck(T + '1 January, 12:05 AM in India: it opens on 2027 by itself', (await opts(p, '#yrShow'))[0] === '2027*' && /^1/.test(await num()) && /From 2026: ?₹250/.test(await txt(p, '#totals .pend')), [await opts(p, '#yrShow'), await txt(p, '#totals')]);
+    ck(T + '1 January, 12:05 AM in India: it opens on 2027 by itself', (await opts(p, '#yrShow')).includes('2027*') && !(await opts(p, '#yrShow')).includes('All time') && /^1/.test(await num()) && /From 2026: ?₹250/.test(await txt(p, '#totals .pend')), [await opts(p, '#yrShow'), await txt(p, '#totals')]);
     let f = await fits(p); ck(T + '…nothing cut or past the edge', !f.length, f); await shot(p, 'live-global', z);
     await go(p, X2.S.Y, 'region', 'rg_d'); await shot(p, 'live-yr', z); f = await fits(p); ck(T + 'Year-Round: nothing cut or past the edge', !f.length, f);
     await p.evaluate(() => finGo('overview', '')); await p.waitForSelector('#fpBody .fin-tiles'); await p.waitForTimeout(400); await shot(p, 'live-overview', z);

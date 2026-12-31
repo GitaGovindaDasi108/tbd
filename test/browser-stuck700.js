@@ -81,7 +81,7 @@ async function run(name, vp) {
   await rename('NEWNAME Mela'); await sleep(600); await rename('OLDNAME Mela'); await sleep(600); await rename('NEWNAME Mela'); await sleep(400);
   for (const a of ['getState']) {
     stuck = { [a]: 1 }; log = []; await page.reload({ waitUntil: 'commit' }); const x = await shows(); await sleep(300);
-    ck(`opening, "${a}" never answered: shows after ${s1(x)} (was 25), with the latest`, x < 8 && (await seen()).old === 0 && /NEWNAME/.test(await main()));
+    ck(`opening, "${a}" never answered: shows after ${s1(x)} (was 25), with the latest`, x < 3.5 && (await seen()).old === 0 && /NEWNAME/.test(await main()));
     ck('…asked twice, no more (' + n(a) + ')', n(a) === 2);
   }
   await ready(); await sleep(3500); log = []; stuck = {};
@@ -101,15 +101,15 @@ async function run(name, vp) {
   await hide(); stuck = { ping: 1 }; lineLag = 400; await back(300000); x = await shows(); s = await seen(); lineLag = 0;
   ck('back after a sleep, the check never answered: the line says so, shows after ' + s1(x), s.hid > 0 && x < 2);
   await sleep(4500); await hide(); stuck = { ping: 1 }; mute = true; log = []; await back(300000); x = await shows();
-  ck('…and the line silent too: asked again, shows after ' + s1(x) + ' (was 25)', x < 6 && n('ping') === 2);
-  mute = false; await sleep(1500); ck('…the dead line is replaced', await page.evaluate(() => LIVE.open && Date.now() - LIVE.heard < 3000));
+  ck('…and the line silent too: asked again, shows after ' + s1(x) + ' (was 25)', x < 3 && n('ping') === 2);
+  mute = false; await sleep(3500); ck('…the dead line is replaced', await page.evaluate(() => LIVE.open && Date.now() - LIVE.heard < 3000));
   await hide(); down = true; await back(300000); x = await shows(); ck('no signal: shows soon (' + s1(x) + ')', x < 1.5); down = false;
   await sleep(500); await page.evaluate(() => poll()); await sleep(500);
 
   // Another season, and its request never answered.
   stuck = { setSeason: 1 }; log = []; await page.evaluate(b => { switchSeason(b); }, SB); const t0 = Date.now();
   await page.waitForFunction(() => !document.documentElement.classList.contains('sea-wait') && $('#statusText').textContent.indexOf('Saved') === 0, null, { timeout: 27000 }).catch(() => {});
-  ck('switching season, never answered: ' + s1((Date.now() - t0) / 1000), Date.now() - t0 < 6500 && n('setSeason') === 2);
+  ck('switching season, never answered: ' + s1((Date.now() - t0) / 1000), Date.now() - t0 < 4000 && n('setSeason') === 2);
   stuck = { setSeason: 1 }; log = []; await page.evaluate(([a, b]) => { switchSeason(a); setTimeout(() => switchSeason(b), 300); }, [SA, SB]); await sleep(5500);
   ck('switched on meanwhile: the first is not asked again (' + n('setSeason') + ')', n('setSeason') === 2 && await page.evaluate(b => STATE.activeSeason === b, SB));
   ck('nothing sticks out', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));

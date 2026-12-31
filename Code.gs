@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b729';
+var SERVER_BUILD = 'b731';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -314,7 +314,7 @@ function realNote_(action, season, by) {
     season: String(season || ''), who: by || _cashBy || '', action: String(action || ''),
     text: { supportMsg: 'Wrote in a call for help', supportCatsSet: 'Changed who helps with what', lowStockSet: 'Changed the low stock alerts' }[action] || 'A change (' + action + ')',
     locs: '', regions: '', moves: '', undo: '', undoneAt: '', undoneBy: '', parts: '', undoneParts: '',
-    jrn: '', quiet: '1', redo: '', whoKey: _undoKey });
+    jrn: '', quiet: '1', redo: '', whoKey: _undoKey, grp: _undoGrp });
 }
 /* What App Developers did while acting as someone, newest first (App Developers only; the server checks). */
 function realList_() {
@@ -330,6 +330,22 @@ function realList_() {
    it (whoKey), and ↶ ↷ match on it, never on a display name. */
 var _undoKey = '';
 function setUndoKey_(k) { _undoKey = String(k || ''); }
+/* b730 (Gita, 31 Dec 2026: "When you click undo on a reconciliation submission, it should undo everything, not pieces one at a time."):
+   the changes one reconciliation makes carry one group (grp) in the log, and ↶ / ↷ take them all back, or bring them all back, at once.
+   UNDO_GRP_ON_ = false: one at a time, as before. */
+var UNDO_GRP_ON_ = true, _undoGrp = '';
+function jrnGroupToo_(best, list, how, who) {
+  var g = String((best && best.r && best.r.grp) || '');
+  if (!UNDO_GRP_ON_ || !g) return 0;
+  var rest = list.filter(function (r) { return r.id !== best.r.id && String(r.grp || '') === g; }), n = 0;
+  if (how === 'redo') rest.sort(function (a, b) { return jrnTs_(a.ts) - jrnTs_(b.ts); });   // brought back in the order they were made
+  rest.forEach(function (r) {
+    try { farQuiet_(who, function () { jrnApply_(jrnOf_(r), how); }); } catch (e) { return; }   // one that can't stays as it is
+    dbUpdate_('_activity', lastOnly_('_activity', { id: r.id }), how === 'undo' ? { undoneAt: new Date(), undoneBy: String(_cashBy || ''), redo: '1' } : { undoneAt: '', undoneBy: '', redo: '' });
+    n++;
+  });
+  return n;
+}
 function undoMine_(r) {
   if (!_undoKey || !r) return false;
   // b658: acting as someone, ↶ ↷ reach only what this App Developer did as them, never what they did themselves.
@@ -1111,7 +1127,9 @@ function handle(e) {
     _meEmail = trustedWho ? String(trustedWho.email || '') : '';
     _meGrant = trustedWho ? String(trustedWho.grant || '') : '';
     _qrShort = !!params.qp;              // b606: the page knows the QR pictures by their short names
-    _meNotes = trustedWho ? !!trustedWho.owner : !params.k;
+    _meNotes = trustedWho ? !!(trustedWho.owner || (NOTES_DEV_ON_ && trustedWho.appDev)) : !params.k;   // b730: App Developers, not only the owner
+    // b730: a reconciliation's changes go back together; what the person in charge passes is one group with its passing.
+    _undoGrp = String(params.grp || (params.rcHold ? 'rh:' + params.rcHold : action === 'rcHoldSet' && params.id ? 'rh:' + params.id : '') || '').slice(0, 40);
     _meElEvents = (trustedWho && trustedWho.elEvents) || [];
 
     // ---- Cheapest possible call: one property read, no sheet access. ----
@@ -1298,6 +1316,7 @@ function handle(e) {
         case 'undoActivityPart': result = doUndoActivityPart(params, who); break;
         case 'setStockBulk':     doSetStockBulk(params);     break;
         case 'adjustStockBulk':  doAdjustStockBulk(params, who);  break;
+        case 'fakeStock':        doFakeStock(params, who);        break;   // b730
         case 'sell':             doSell(params, who);           break;
         case 'sellBundle':       doSellBundle(params);       break;
         case 'deleteBundle':     doDeleteBundle(params);     break;
@@ -2406,7 +2425,7 @@ function isClosedLoc_(loc) { return !!closedAtOf_(loc); }
 var MUTATING_ACTIONS = {
   sell:1, sellBundle:1, donate:1, importSales:1, uncatSale:1, editSale:1, editBundle:1, deleteSale:1,
   settle:1, deliver:1, markPaid:1, instPay:1,
-  transferBulk:1, transferExternal:1, adjustStockBulk:1, setStockBulk:1,
+  transferBulk:1, transferExternal:1, adjustStockBulk:1, setStockBulk:1, fakeStock:1,
   undoStockMove:1, transferMulti:1, fulfilRemote:1, closeCount:1
 };
 
@@ -3020,7 +3039,7 @@ function doReconNote(p) {
      system) be sent to someone specific"): kept on this same row, so a flag
      is one write. p.flag true / false; p.text when the notes change. */
   var hasText = p.text !== undefined, hasFlag = p.flag !== undefined;
-  if (hasText && !_meNotes) throw new Error('The Reconcile notes are only for the app’s owner right now.');
+  if (hasText && !_meNotes) throw new Error('The Reconcile notes are only for App Developers right now.');
   var text = String(p.text || '').slice(0, 4000);
   var flag = hasFlag ? { answer: p.flag ? 'flagged' : '', answeredBy: p.flag ? _cashBy : '', answeredAt: p.flag ? new Date() : '' } : {};
   reconEnsure_();
@@ -4728,6 +4747,7 @@ var OUTSIDE_ORIGIN = 'OUTSIDE';
 
 var SELLER_ACTIONS = {
   getState:1, ping:1, orgSave:1, giveChange:1,
+  fakeStock:1,   // b730: training only (checked inside)
   // b539: ↶ ↷ for everyone; each person reaches only their own changes (undoMine_).
   undoLast:1, redoLast:1,
   // Cash handed from a seller to their Event Lead; who may confirm is checked inside (b223).
@@ -4938,7 +4958,7 @@ var APP_DEV_ONLY = { saveLabel: 1, setMenuOrder: 1,
 /* The Inventory role (b360, Gita: "Inventory team can enter the books to be
    transferred back to the warehouse. In fact, they won't be able to see the
    money"): its region's books only. No selling, no money. */
-var INVENTORY_ACTIONS = { getState:1, ping:1, transferBulk:1, transferMulti:1, receiveShipment:1, saveHolder:1, ctPair:1,
+var INVENTORY_ACTIONS = { getState:1, ping:1, fakeStock:1, transferBulk:1, transferMulti:1, receiveShipment:1, saveHolder:1, ctPair:1,
   closeCount:1, reconFix:1, reconNote:1, rcHold:1, rcHoldSet:1,   // b612
   // Set Opening Stock (b376): the numbers on the Stock Report, never the shelf.
   openStock:1,
@@ -6217,9 +6237,50 @@ function storeRead_(t) {
 /** Every row of a table, as fresh objects (safe to change). [] if it doesn't exist yet. */
 function objectsOf_(t) {
   if (!STORE_.has(t)) return [];
-  return storeRead_(t).rows.map(function (r) {
+  var rows = storeRead_(t).rows;
+  if (SHEET_YEAR_ && SHEET_YR_TABLES_[t]) rows = rows.filter(function (r) { return sheetYrHas_(sheetRecYear_(t, r)); });   // b730
+  return rows.map(function (r) {
     var o = {}; for (var k in r) o[k] = r[k]; return o;
   });
+}
+/* b730 (Gita, 31 Dec 2026: "At the start of the new year, we get new spreadsheets for 2027 - they are named/labaled as such and
+   2026 are named/labeled as such"; her card answer: new 2027 files holding only 2027, and "2026 spreadsheets may change if we
+   reconcile accounts after the Jan 1 date"): Year-Round and Global Level, the two that run across years, get one file per year.
+   Every file is kept up to date, the earlier years' too. A record's year is the app's own: a season with a year counts whole in
+   it, Year-Round and Global Level go by each record's own day in India. The first year's file is the one there already, renamed;
+   it also holds anything older. Stock on hand is today's in every file. Drawn by Google (Apps Script), so no server rows. */
+var SHEET_YRS_ON_ = true, SHEET_FIRST_ = 2026, SHEET_YEAR_ = 0;
+var SHEET_YR_TABLES_ = { _sales: 1, _costs: 1, _expenses: 1 };
+function sheetYrList_() { var out = [], now = Math.max(SHEET_FIRST_, Number(istDay_(new Date()).slice(0, 4)) || 0); for (var y = SHEET_FIRST_; y <= now; y++) out.push(y); return out; }
+function sheetYrHas_(y) { y = Number(y) || SHEET_FIRST_; return y === SHEET_YEAR_ || (SHEET_YEAR_ === SHEET_FIRST_ && y < SHEET_FIRST_); }
+function sheetYrOf_(sid) { return SHEET_YRS_ON_ && (String(sid) === HQ_ID || /year[\s\-\u2013]*round/i.test(seasonName_(sid))); }
+function sheetYrTag_(sid) { return sheetYrOf_(sid) ? ' ' + (SHEET_YEAR_ || SHEET_FIRST_) : ''; }
+function sheetYrKey_(sid) { var y = sheetYrOf_(sid) ? (SHEET_YEAR_ || SHEET_FIRST_) : 0; return y && y !== SHEET_FIRST_ ? ':' + y : ''; }
+function sheetRecYear_(t, r) {
+  var m = _sheetMemo['~yrLoc'];
+  if (!m) {
+    m = {}; var rs = {};
+    (STORE_.has('_regions') ? storeRead_('_regions').rows : []).forEach(function (g) {
+      var sid = String(g.regionId) === HQ_REGION ? HQ_ID : String(g.seasonId || ''); rs[String(g.regionId)] = sid; if (g.whLoc) m[String(g.whLoc)] = sid; });
+    ['_events', '_holders'].forEach(function (tb) { (STORE_.has(tb) ? storeRead_(tb).rows : []).forEach(function (e) {
+      var id = String(e.eventId || e.holderId || ''); if (id && rs[String(e.regionId || '')] !== undefined) m[id] = rs[String(e.regionId || '')]; }); });
+    _sheetMemo['~yrLoc'] = m;
+  }
+  var sid = t === '_expenses' ? String(r.seasonId || '') : m[String(r.location || '')];
+  var sy = sid && sid !== HQ_ID ? seasonYears_()[sid] : 0;
+  if (sy) return sy;
+  var day = t === '_costs' ? (costDays_()[String(r.id)] || istDay_(r.ts)) : t === '_expenses' && /^\d{4}-\d\d-\d\d/.test(String(r.date || '')) ? String(r.date).slice(0, 10) : istDay_(r.ts);
+  return Number(String(day || '').slice(0, 4)) || 0;
+}
+/* Draws fn once for each year's file where the place runs across years, else once. */
+function eachSheetYear_(sid, fn) {
+  if (SHEET_YEAR_ || !sheetYrOf_(sid)) return fn();
+  var out;
+  sheetYrList_().forEach(function (y) {
+    SHEET_YEAR_ = y; sheetMemoClear_();
+    try { out = fn(); } finally { SHEET_YEAR_ = 0; sheetMemoClear_(); }
+  });
+  return out;
 }
 function dbHas_(t) { return STORE_.has(t); }
 /** The table's own column order. */
@@ -6880,28 +6941,29 @@ function seasonSpreadsheet_() {
   // One file per season, so last year's roll-up is not overwritten by this one.
   /* Named to sort first in the folder: Drive lists by name, and the summary is
      the file you want at the top of a season's folder. */
-  return openOrCreateSheetFile_('seasonSheetId:' + sid, '1 — ' + nm + ' — Season Summary',
+  return openOrCreateSheetFile_('seasonSheetId:' + sid + sheetYrKey_(sid), '1 — ' + nm + sheetYrTag_(sid) + ' — Season Summary',
     function () { return seasonFolder_(sid); });
 }
 function regionSpreadsheet_(regionId) {
   /* Global Level has one file of its own, at the top of the folder: every season
      added up, then HQ's own warehouse and sales. */
   if (String(regionId) === HQ_REGION) {
-    return openOrCreateSheetFile_('regionSheetId:' + HQ_REGION, '0 — Global Level — Book Sales',
+    return openOrCreateSheetFile_('regionSheetId:' + HQ_REGION + sheetYrKey_(HQ_ID), '0 — Global Level' + sheetYrTag_(HQ_ID) + ' — Book Sales',
       function () { return driveRoot_(); });
   }
   var r = regionById_(regionId);
   var name = r ? r.name : String(regionId);
   var sid = r ? r.seasonId : activeSeasonId_();
-  return openOrCreateSheetFile_('regionSheetId:' + regionId,
-    name + ' — ' + seasonName_(sid) + ' — Book Sales',
+  return openOrCreateSheetFile_('regionSheetId:' + regionId + sheetYrKey_(sid),
+    name + ' — ' + seasonName_(sid) + sheetYrTag_(sid) + ' — Book Sales',
     function () { return seasonFolder_(sid); });
 }
 /** Shareable links, so the team can be pointed at their own file. */
 function sheetLinks_() {
   var out = { season: String(getMeta_('seasonSheetId', '')), regions: {} };
   regionsOrdered_().forEach(function (r) {
-    out.regions[r.regionId] = String(getMeta_('regionSheetId:' + r.regionId, ''));
+    var ky = 'regionSheetId:' + r.regionId, yk = SHEET_YRS_ON_ && sheetYrOf_(String(r.regionId) === HQ_REGION ? HQ_ID : r.seasonId) ? sheetYrList_().slice(-1)[0] : 0;   // b730
+    out.regions[r.regionId] = String((yk && yk !== SHEET_FIRST_ && getMeta_(ky + ':' + yk, '')) || getMeta_(ky, ''));
   });
   return out;
 }
@@ -6985,7 +7047,10 @@ function lastYearListSet_(season, list) {
    To Dos, notifications and Reconcile are worked out from, never holds one of them. The page draws every copy as a sale
    (pastIn in index.html), to look at only. The figures are sent with the read-only key, as the code is public (server/read-live.sh past).
    data: { d: [days], l: [[copies, day no., title, [[payment, amount], …], discount, name, phone, comment], …], c: currency };
-   no title = a donation. */
+   no title = a donation. b730 (Gita, 31 Dec 2026, 10:26 AM IST: "Just the regions with their total counts ... Tour Totals is the
+   absolute truth", 10:27: "corporate" and "temples" "like we did barcelona and madrid"): title '*' = money taken for books, which
+   the sheet does not split by title; a title with no payment = only its count. An event with sub:true is a sub-region of its region,
+   kept as Barcelona's is: its own place "<name> (warehouse)" (subWarehouse in index.html). fx on an event = the sheet's own dollar rate. */
 var PAST_ON_ = false;
 function setPast_(on) { PAST_ON_ = !!on; }
 var PAST_COLS_ = ['eventId', 'seasonId', 'data'];
@@ -7006,7 +7071,7 @@ function pastFinance_() {
   pastSales_('').forEach(function (P) {
     P.l.forEach(function (x, i) {
       var k = Number(x[0]) || 1, L = (x[3] || []).map(function (l) { return { type: String(l[0]), cur: P.c, amt: (Number(l[1]) || 0) * k }; });
-      out.push({ saleId: 'past:' + P.e + ':' + i, ts: P.d[x[1]] + 'T06:30:00.000Z', location: P.e, type: x[2] ? 'SALE' : 'DONATION', bookId: String(x[2] || ''), qty: k,
+      out.push({ saleId: 'past:' + P.e + ':' + i, ts: P.d[x[1]] + 'T06:30:00.000Z', location: P.e, type: x[2] === '*' ? 'UNCAT' : x[2] ? 'SALE' : 'DONATION', bookId: x[2] === '*' ? '' : String(x[2] || ''), qty: x[2] === '*' ? 0 : k,
         p1type: (L[0] || {}).type || '', p1cur: (L[0] || {}).cur || '', p1amt: (L[0] || {}).amt || 0,
         p2type: (L[1] || {}).type || '', p2cur: (L[1] || {}).cur || '', p2amt: (L[1] || {}).amt || 0,
         pending: false, paid: true, usdActual: '', dueamt: 0, bundle: '', soldBy: '' });
@@ -7038,25 +7103,26 @@ function pastTourSet_(T, rates, by) {
   var key = slug(name), sid = 'sn_p' + key, seen = {}, days = [], books = {}, tot = { n: 0, reg: regs.length, ev: 0 };
   if (objectsOf_('_seasons').some(function (s) { return String(s.name).trim().toLowerCase() === name.toLowerCase() && String(s.seasonId) !== sid; })) bad('There is already a season called ' + name + '.');
   var once = function (id, what) { if (seen[id]) bad('Listed twice: ' + what); seen[id] = 1; return id; };
-  var R = [], E = [], P = [], X = [], C = [], dates = { seasons: {}, regions: {}, events: {} }, at = function (d, h) { return new Date(d + 'T' + h + ':30:00.000Z'); };
+  var R = [], E = [], P = [], X = [], C = [], subs = { regions: {}, events: {} }, dates = { seasons: {}, regions: {}, events: {} }, at = function (d, h) { return new Date(d + 'T' + h + ':30:00.000Z'); };
   regs.forEach(function (r, ri) {
     var rn = String(r.name || '').trim(), rid = once('rg_p' + key + '_' + slug(rn), rn), pays = [], rd = [];
     if (!slug(rn) || !Array.isArray(r.events) || !r.events.length || r.events.length > 200) bad('Each region needs a name and its events.');
     r.events.forEach(function (e, ei) {
-      var en = String(e.name || '').trim(), eid = once('ev_p' + key + '_' + slug(rn) + '_' + slug(en), rn + ', ' + en), where = en + ' (' + rn + ')';
+      var en = String(e.name || '').trim(), eid = once((e.sub ? 'wh_p' : 'ev_p') + key + '_' + slug(rn) + '_' + slug(en), rn + ', ' + en), where = en + ' (' + rn + ')';
       if (!slug(en) || !Array.isArray(e.days) || !e.days.length || !e.days.every(function (d) { return day.test(d); })) bad('Each event needs a name and its days: ' + where);
       if (!Array.isArray(e.lines) || !e.lines.length || e.lines.length > 2000) bad('No records at ' + where);
       e.lines.forEach(function (x) {
-        if (!Array.isArray(x) || !(x[0] >= 1 && x[0] <= 5000 && x[0] % 1 === 0) || !e.days[x[1]] || !Array.isArray(x[3]) || !x[3].length || x[3].length > 2
+        if (!Array.isArray(x) || !(x[0] >= 1 && x[0] <= 5000 && x[0] % 1 === 0) || !e.days[x[1]] || !Array.isArray(x[3]) || (!x[3].length && (!x[2] || x[2] === '*')) || x[3].length > 2
           || !x[3].every(function (l) { return Array.isArray(l) && String(l[0] || '') && String(l[0]).length <= 60 && amt(l[1]); })) bad('A record could not be read at ' + where);
         if (x[4] !== undefined && !amt(x[4])) bad('A discount could not be read at ' + where);
-        if (x[2]) { if (!bookById_(String(x[2]))) bad('No such title: ' + x[2]); books[x[2]] = 1; }
+        if (x[2] && x[2] !== '*') { if (!bookById_(String(x[2]))) bad('No such title: ' + x[2]); books[x[2]] = 1; }
         x[3].forEach(function (l) { if (pays.indexOf(l[0]) < 0) pays.push(l[0]); });
-        tot.n += x[2] ? x[0] : 0;
+        tot.n += x[2] && x[2] !== '*' ? x[0] : 0;
       });
-      var ds = e.days.slice().sort(), from = ds[0], to = ds[ds.length - 1], fx = (rates || {})[to] || {}; if (!(fx[cur] > 0)) bad('No exchange rate for ' + to);
+      var ds = e.days.slice().sort(), from = ds[0], to = ds[ds.length - 1], fx = {}; fx[cur] = Number(e.fx) || ((rates || {})[to] || {})[cur]; if (!(fx[cur] > 0)) bad('No exchange rate for ' + to);
       var f = { USD: 1 }; f[cur] = fx[cur]; days = days.concat(ds); rd = rd.concat(ds); tot.ev++;
-      E.push({ eventId: eid, name: en, createdAt: at(from, '03'), regionId: rid, key: '', closedAt: at(to, '15'), sort: ei, payTypes: '', hidden: '', frozenRates: JSON.stringify({ RATES: f, asOf: to, frozenAt: to }) });
+      if (e.sub) { var sr = 'sr_p' + key + '_' + slug(rn) + '_' + slug(en); (subs.regions[rid] = subs.regions[rid] || []).push({ id: sr, name: en }); subs.events[eid] = sr; }
+      E.push({ eventId: eid, name: e.sub ? en + ' (warehouse)' : en, createdAt: at(from, '03'), regionId: rid, key: '', closedAt: at(to, '15'), sort: ei, payTypes: '', hidden: '', frozenRates: JSON.stringify({ RATES: f, asOf: to, frozenAt: to }) });
       P.push({ eventId: eid, seasonId: sid, data: JSON.stringify({ d: e.days, l: e.lines, c: cur }) });
       dates.events[eid] = { from: from, to: to };
       // What its books cost: an ordinary expense, so Net Sales and Finance count it as they count any other.
@@ -7105,6 +7171,12 @@ function pastTourSet_(T, rates, by) {
   var before = JSON.stringify(pd);
   Object.keys(dates).forEach(function (k) { pd[k] = Object.assign({}, pd[k], dates[k]); });
   if (JSON.stringify(pd) !== before) propSet_('placeDates', JSON.stringify(pd));
+  // Its sub-regions, in the one setting that holds everybody's: only this tour's own are touched.
+  var sg = subRegionsGet_(), sb = JSON.stringify(sg);
+  Object.keys(sg.regions).forEach(function (r) { if (r.indexOf('rg_p' + key + '_') === 0) delete sg.regions[r]; });
+  Object.keys(sg.events).forEach(function (e) { if (String(sg.events[e]).indexOf('sr_p' + key + '_') === 0) delete sg.events[e]; });
+  Object.assign(sg.regions, subs.regions); Object.assign(sg.events, subs.events);
+  if (JSON.stringify(sg) !== sb) { setMeta_('subRegions', JSON.stringify(sg)); wrote++; }
   var ps = pastSeasons_(); if (ps.indexOf(sid) < 0) propSet_('pastSeasons', JSON.stringify(ps.concat(sid)));
   _locFxMemo = null;
   return { seasonId: sid, name: name, regions: tot.reg, events: tot.ev, books: tot.n, wrote: wrote };
@@ -8192,6 +8264,7 @@ var _cashBy = '';
 /* Who is asking, by sign-in (b223): set by the Cloudflare server for a signed-in
    person (see setTrustedWho_), empty on a link and on Google. */
 var _meEmail = '';
+var NOTES_DEV_ON_ = true;   // b730: Reconcile notes for App Developers (Gita: "App Developer and Owner are not the same")
 var _meNotes = false;   // b569: may this request see the Reconcile notes (reconForMe_)
 var _meGrant = '';
 var _meElEvents = [];   // b568: the events this person is Event Lead of, whichever of their roles is at work
@@ -9430,6 +9503,19 @@ function doSetStockBulk(p) {
 }
 
 /** Relative counts: "add 12 to what's already there" (negative to remove). */
+/* b730 (Gita, 31 Dec 2026: "The person also needs an "Add fake stock" just in case real stock isn't available ... This is only in
+   training."): copies added where someone is, in the training space only (FAKE_STOCK_ON_, set by the practice server), by anyone with a
+   role there, as Add Stock adds them. */
+var FAKE_STOCK_ON_ = false;
+function setFakeStock_(on) { FAKE_STOCK_ON_ = !!on; }
+function doFakeStock(p, who) {
+  if (!FAKE_STOCK_ON_) throw new Error('Fake stock is only for the training space.');
+  var loc = placeOf_(p.location);
+  if (!(who.role === 'admin' || whoCovers_(who, loc))) throw new Error('This role does not cover ' + locLabel_(loc) + '.');
+  var items = (p.items || []).map(function (it) { return { bookId: String(it.bookId), delta: Math.max(0, Math.round(Number(it.delta) || 0)) }; }).filter(function (it) { return it.delta > 0; });
+  if (!items.length) throw new Error('Type how many copies to add.');
+  doAdjustStockBulk({ location: loc, items: items, note: 'Fake stock (training)', override: true, movePrefix: String(p.movePrefix || '') }, who);
+}
 function doAdjustStockBulk(p, who) {
   if (p.replaces) return editAddStock_(p, who);   // Edit from the Activity Log
   /* Already entered? A save can be sent twice, even hours later (a phone that
@@ -10868,9 +10954,11 @@ function doDeleteEvent(p) {
 
   // The tab lives in that region's own spreadsheet.
   if (REPORTS_HERE_) try {
-    var ss = evReg ? regionSpreadsheet_(evReg.regionId) : SpreadsheetApp.getActive();
-    var tab = ss.getSheetByName(displayTabName_(ev.name));
-    if (tab) ss.deleteSheet(tab);
+    eachSheetYear_(evReg ? (String(evReg.regionId) === HQ_REGION ? HQ_ID : String(evReg.seasonId || '')) : '', function () {   // b730: from each year's file
+      var ss = evReg ? regionSpreadsheet_(evReg.regionId) : SpreadsheetApp.getActive();
+      var tab = ss.getSheetByName(displayTabName_(ev.name));
+      if (tab) ss.deleteSheet(tab);
+    });
   } catch (err) { /* the file may not exist yet — nothing to clean up */ }
   markDirty_(homeWh);
 }
@@ -13102,7 +13190,8 @@ function renderPartnerSheet_(partnerId) {
   paintSheet_(sh, rows, band, head, tot, money, ints);
 }
 
-function renderSeasonSheet_() {
+function renderSeasonSheet_() { return eachSheetYear_(activeSeasonId_(), function () { return renderSeasonSheet_1_(); }); }   // b730
+function renderSeasonSheet_1_() {
   var ss = seasonSpreadsheet_();
   var sh = ss.getSheetByName('Summary') || ss.insertSheet('Summary');
   // NB: the sheet is deliberately NOT cleared here. Everything is assembled
@@ -13122,7 +13211,7 @@ function renderSeasonSheet_() {
   function put(row) { rows.push(row); return rows.length; }
   function blank() { put(['']); }
 
-  put([getSeasonName_() + ' \u2014 Season Summary (all regions)']);
+  put([getSeasonName_() + sheetYrTag_(activeSeasonId_()) + ' \u2014 Season Summary (all regions)']);
   put(['gop\u012b-bhartu\u1e25 pada-kamalayor d\u0101sa-d\u0101s\u0101nud\u0101sa\u1e25']);
   put(['Last updated', stamp_()]);
   var fx = getRates_();
@@ -13266,13 +13355,15 @@ function renderSeasonSheet_() {
    truth (see toUsdAt_): received, else a closed region's or season's frozen
    rates, else today's. The file's other tabs are HQ's own, as for a region. */
 var HQ_ALL_TAB = 'All Seasons';
-function renderHQSheet_() {
+function renderHQSheet_() { return eachSheetYear_(HQ_ID, function () { return renderHQSheet_1_(); }); }   // b730
+function renderHQSheet_1_() {
   var ss = regionSpreadsheet_(HQ_REGION);
   var sh = ss.getSheetByName(HQ_ALL_TAB) || ss.insertSheet(HQ_ALL_TAB);
 
   // One column per season, then Global Level.
   var allRegions = objectsOf_('_regions').filter(function (r) { return r && r.regionId; });
-  var units = seasonsAll_().map(function (x) { return { id: String(x.seasonId), name: String(x.name) }; })
+  var units = seasonsAll_().filter(function (x) { return !SHEET_YEAR_ || sheetYrHas_(seasonYears_()[x.seasonId] || SHEET_YEAR_); })   // b730: that year's seasons
+    .map(function (x) { return { id: String(x.seasonId), name: String(x.name) }; })
     .concat([{ id: HQ_ID, name: 'Global Level' }]);
   var unitOf = {};
   var regionUnit = {};
@@ -13302,7 +13393,7 @@ function renderHQSheet_() {
   var W = units.length + 2;               // label, one per unit, Total
   var names = units.map(function (u) { return u.name; });
 
-  put(['Transcendental Book Sales \u2014 Global Level \u2014 All Seasons']);
+  put(['Transcendental Book Sales \u2014 Global Level' + (SHEET_YEAR_ ? ' ' + SHEET_YEAR_ : '') + ' \u2014 All Seasons']);
   put(['gop\u012b-bhartu\u1e25 pada-kamalayor d\u0101sa-d\u0101s\u0101nud\u0101sa\u1e25']);
   put(['Last updated', stamp_()]);
   var fx = getRates_();
@@ -13428,7 +13519,8 @@ function renderHQSheet_() {
   try { orderTabs_(HQ_REGION); } catch (e) { /* the tabs keep their order */ }
 }
 
-function renderView_(loc, regionId, ssOverride) {
+function renderView_(loc, regionId, ssOverride) { return eachSheetYear_((function () { var g = regionId ? regionById_(regionId) : regionsOrdered_()[0]; return !g ? '' : String(g.regionId) === HQ_REGION ? HQ_ID : String(g.seasonId || activeSeasonId_()); })(), function () { return renderView_1_(loc, regionId, ssOverride); }); }   // b730
+function renderView_1_(loc, regionId, ssOverride) {
   // Three kinds of tab now:
   //   Summary   — aggregates the REGION; stock + money only, no sales logs.
   //   Warehouse — an ordinary location tab for sales made directly at the
@@ -13851,7 +13943,8 @@ function renderView_(loc, regionId, ssOverride) {
  * Anything else in the Sheet — tabs you made by hand — is left alone and simply
  * ends up to the right of ours.
  */
-function orderTabs_(regionId) {
+function orderTabs_(regionId) { return eachSheetYear_((function () { var g = regionId ? regionById_(regionId) : regionsOrdered_()[0]; return !g ? '' : String(g.regionId) === HQ_REGION ? HQ_ID : String(g.seasonId || activeSeasonId_()); })(), function () { return orderTabs_1_(regionId); }); }   // b730
+function orderTabs_1_(regionId) {
   var reg = regionId ? regionById_(regionId) : regionsOrdered_()[0];
   if (!reg) return;
   var ss = regionSpreadsheet_(reg.regionId);
@@ -13939,7 +14032,7 @@ function logRows_(scoped, type) {
    is safe, carries what is needed to undo it. "Delete" in the log means undo. */
 
 var ACTIVITY_HEADERS = ['id','ts','season','who','action','text','locs','regions','moves','undo','undoneAt','undoneBy',
-                        'parts','undoneParts', 'jrn', 'quiet', 'redo', 'whoKey'];
+                        'parts','undoneParts', 'jrn', 'quiet', 'redo', 'whoKey', 'grp'];
 /* Written by jrnQuiet_, in words of their own (quietSay_); in the Activity Log with everything else since b692. */
 var ACTIVITY_SKIP = {
   /* Edits to a sale and marking one paid are logged since b295 (Gita: an edited
@@ -14110,7 +14203,7 @@ function describe_(action, p, result, moves, who) {
   var d = { text: '', undo: null };
 
   switch (action) {
-    case 'adjustStockBulk': case 'setStockBulk': case 'transferBulk': case 'transferMulti':
+    case 'adjustStockBulk': case 'setStockBulk': case 'transferBulk': case 'transferMulti': case 'fakeStock':
     case 'transferExternal': case 'seasonTransfer':
       d = { text: (mv || 'Stock changed') + note, undo: movesUndo }; break;
     case 'undoStockMove':
@@ -14492,7 +14585,7 @@ function activityRecord_(action, p, result, who) {
       undo: d.undo ? JSON.stringify(d.undo) : '', undoneAt: '', undoneBy: '',
       // Several titles in one change: one line per title, so each can be undone on its own.
       parts: (d.undo && d.undo.type === 'moves') ? partsJson_(moves) : '',
-      undoneParts: '', jrn: jrn, whoKey: _undoKey };
+      undoneParts: '', jrn: jrn, whoKey: _undoKey, grp: _undoGrp };
     // Anything else can be taken back too, exactly as it was (b347).
     if (!row.undo && jrn) row.undo = JSON.stringify(_editOf ? { type: 'jrn', of: _editOf } : { type: 'jrn' });
     dbInsert_('_activity', row);
@@ -14591,7 +14684,7 @@ function jrnRecord_(who, season, action, changes, text) {
       season: String(season || activeSeasonId_()), who: _cashBy, action: String(action || ''),
       text: String(text || jrnQuietText_(action, {}, null)).slice(0, 900), locs: '', regions: '',
       moves: '', undo: JSON.stringify({ type: 'jrn' }), undoneAt: '', undoneBy: '', parts: '', undoneParts: '',
-      jrn: jrn, quiet: '1', redo: '', whoKey: _undoKey });
+      jrn: jrn, quiet: '1', redo: '', whoKey: _undoKey, grp: _undoGrp });
   } finally { _cashBy = was; }
   return jrn;
 }
@@ -14808,7 +14901,7 @@ function jrnQuiet_(action, p, result, who, jrn) {
     season: String(p.season || activeSeasonId_()), who: _cashBy || '', action: action,
     text: ((say && say.text || jrnQuietText_(action, p, result)) + (p.withRasika && /^(sell|sellBundle|donate)$/.test(action) ? ', cash already with Rasika' : '')).slice(0, 900), locs: Object.keys(locs).join(','), regions: Object.keys(regions).join(','),
     moves: '', undo: jrn ? JSON.stringify({ type: 'jrn' }) : '', undoneAt: '', undoneBy: '', parts: '', undoneParts: '',
-    jrn: jrn, quiet: '1', redo: '', whoKey: _undoKey });
+    jrn: jrn, quiet: '1', redo: '', whoKey: _undoKey, grp: _undoGrp });
 }
 /* b692 (Gita, 29 Dec 2026, 1:43 PM IST: "the activity log shoudl record EVERYTHING"): a sale, a deletion, cash handed over,
    a role or a person's own settings used to be kept for ↶ only, in words like "Deleted a sale". The Activity Log shows
@@ -14898,7 +14991,7 @@ function actNote_(action, p) {
   var isLoc = action !== 'supportMsg' && !/^(region|season)$/.test(String(p.kind || '')), reg = action === 'supportMsg' ? '' : p.kind === 'region' ? loc : isLoc ? regionOfAnyLoc_(loc) : '';
   dbInsert_('_activity', { id: 'A' + Utilities.getUuid().replace(/-/g, '').slice(0, 10), ts: new Date(), season: String(p.season || activeSeasonId_()), who: _cashBy || '',
     action: action, text: text, locs: isLoc ? loc : '', regions: reg || '', moves: '', undo: '', undoneAt: '', undoneBy: '', parts: '', undoneParts: '',
-    jrn: '', quiet: '1', redo: '', whoKey: _undoKey });
+    jrn: '', quiet: '1', redo: '', whoKey: _undoKey, grp: _undoGrp });
 }
 /* Who is shown one of those: sales and cash, a role that looks after them there (never the books-only roles); roles,
    permissions and people's own settings, Universal and App Developers. */
@@ -14966,6 +15059,7 @@ function doUndoLast(p, who) {
   if (!best) return { text: '' };
   _priceMemo = null; bookMemoClear_();   // b386: prices and book order read fresh after ↶/↷
   dbUpdate_('_activity', lastOnly_('_activity', { id: best.r.id }), { undoneAt: new Date(), undoneBy: me, redo: '1' });
+  jrnGroupToo_(best, list, 'undo', who);   // b730
   jrnLogLine_(best.r, 'Undid: ');
   return { text: String(best.r.text || ''), skipped: best.skipped || undefined };
 }
@@ -15023,6 +15117,7 @@ function doRedoLast(p, who) {
   if (!best) return { text: '' };
   _priceMemo = null; bookMemoClear_();   // b386: prices and book order read fresh after ↶/↷
   dbUpdate_('_activity', lastOnly_('_activity', { id: best.r.id }), { undoneAt: '', undoneBy: '', redo: '' });
+  jrnGroupToo_(best, list, 'redo', who);   // b730
   jrnLogLine_(best.r, 'Redid: ');
   return { text: String(best.r.text || ''), skipped: best.skipped || undefined };
 }
@@ -16681,6 +16776,7 @@ function buildNotesAll_() {
    notes it built. When that build reaches the practice server (on merge), those notes move to Built by themselves, once:
    one row each, and only a note still under To Build (one put back by hand stays put; a build is done only once). */
 var BUILT_BY_CLAUDE_ = {
+  b731: ['bnmyb2jdaday74', 'bnmyb2b0g3absp', 'bnmyb27u84b2sa', 'bnmyb21txxhzsb', 'bnmyb2z9och5zn', 'bnmyb46e6rhg0u', 'bnmyb42m9pm953'],   // live: Show order with Custom Dates; Original dollars in brackets; Waiting to be paid back explained; People once in App Access. Practice: Show in beside the CSV button
   b717: ['bnmy9kqdrz9dns'],   // practice #229: View as shows only their Training space; nobody but App Developers sees what is still in practice
   b718: ['bnmy9pcxhlsl7j', 'bnmy9pdq522j7a', 'bnmy9ps10v6pe6'],   // practice #230 View as names on phones, practice #231 no file codes in note boxes, live #40 nothing from practice in Training or View as
   b721: ['bnmy9rm7bowpjg', 'bnmy9rmygc0wud', 'bnmy9rq02k9w0k', 'bnmy9rrqcqv1v0'],   // live #41 region's people first, #42 Training people listed, #43 no-role people listed (courier and receiver boxes), #44 ticks to take people out of training
@@ -17010,6 +17106,10 @@ function seasonYear_(name, to, from) {
 var _yearMemo = null;
 function yearMemo_() {
   if (_yearMemo) return _yearMemo;
+  var Y = SHEET_YEAR_; SHEET_YEAR_ = 0;   // b730: worked out from every record, never a year's share
+  try { return yearMemo1_(); } finally { SHEET_YEAR_ = Y; }
+}
+function yearMemo1_() {
   var dt = {}, yr = {}, cd = {};
   try { dt = (JSON.parse(propGet_('placeDates') || '{}') || {}).seasons || {}; } catch (e) { dt = {}; }
   seasonsAll_().forEach(function (x) { if (x.seasonId !== HQ_ID) yr[x.seasonId] = seasonYear_(x.name, (dt[x.seasonId] || {}).to, (dt[x.seasonId] || {}).from); });

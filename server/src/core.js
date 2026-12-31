@@ -56,6 +56,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   // (in practiceRules) if (practice) app.setLyGrossOn_(true);   // b674: last year's gross sales, for the WhatsApp report; practice first
   // (in practiceRules) app.setYears_: b716, data years (2027 fresh, 2026 kept); live since b724, only practice is ahead of 1 January
   if (practice) app.setCascadeOn_(true);   // b429: undoing a transfer takes back what followed it
+  app.setFakeStock_(!!practice);   // b730: Add fake stock, in the training space only (never live)
 
   /* ---- Undo / redo for people, roles and each person's own settings (b361) ----
      Gita: "ABSOLUTELY EVERY ACTION SHOULD BE ABLE TO BE UNDONE OR REDONE".
@@ -455,6 +456,35 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
      Link holders go straight through (Code.gs decides what a link may do);
      the owner's app needs a signed-in admin's session. */
   const reply = o => JSON.stringify(o);
+  /* b730 (Gita, 31 Dec 2026: "It's still sluggish"): a phone that opens sends a mark for each big part of the records it has kept ("have");
+     the parts that are the very same are not sent again: {"~":1} stands there, and in a long list, cut in pieces of 80 lines, 1 for the piece. The mark is worked out the same way in index.html (partMark).
+     Nothing is kept or written here. */
+  const PART_ROWS = 80, PART_BIG = 20000;
+  function partMark(v) {
+    const x = JSON.stringify(v) || ''; if (x.length < 600) return '';
+    let a = 2166136261, b = 5381;
+    for (let i = 0; i < x.length; i++) { const c = x.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b, 33) ^ c; }
+    return (a >>> 0).toString(36) + '.' + (b >>> 0).toString(36);
+  }
+  function onlyNews(e, out) {
+    if (LAST_ACT !== 'getState' || typeof out !== 'string' || !out.startsWith('{"ok":true') || !e.postData) return out;
+    try {
+      const have = JSON.parse(e.postData.contents).have; if (!have || typeof have !== 'object') return out;
+      let kept = 0; const o = JSON.parse(out), same = (k, v) => Object.hasOwn(have, k) && partMark(v) === have[k] && !!++kept;
+      const walk = (path, v, deep) => {
+        if (!v || typeof v !== 'object') return v;
+        if (Array.isArray(v)) {
+          if (v.length <= PART_ROWS) return same(path, v) ? { '~': 1 } : v;
+          const was = kept, bits = []; for (let i = 0; i * PART_ROWS < v.length; i++) { const x = v.slice(i * PART_ROWS, (i + 1) * PART_ROWS); bits.push(same(path + '#' + i, x) ? 1 : x); }
+          return kept > was ? { '~': bits } : v;
+        }
+        if (deep && (deep >= 2 || JSON.stringify(v).length <= PART_BIG)) return same(path, v) ? { '~': 1 } : v;
+        Object.keys(v).forEach(k => { v[k] = walk(path ? path + '/' + k : k, v[k], deep + 1); });
+        return v; };
+      o.state = walk('', o.state || {}, 0);
+      return kept ? reply(Object.assign(o, { kept })) : out;
+    } catch (err) { return out; }
+  }
   async function request(e) {
     VIEW = null; LAST_ACT = ''; LAST_TRAINEE = false; TRAIN = false;
     practiceRules(true);   // b718: until we know who is asking
@@ -466,7 +496,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       try { app.sheetMemoClear_(); app.setSeasonContext_(''); datesFill(); } catch (err) { console.log('datesFill: ' + err); } }   // b570 and b603, once
     if (!YR_DONE) try { app.sheetMemoClear_(); app.setSeasonContext_(''); yearRoundName(); } catch (err) { console.log('yearRoundName: ' + err); }   // b716, once
     try {
-      const out = await request1(e);
+      const out = onlyNews(e, await request1(e));
       try { app.setRealBy_(''); } catch (err) {}   // b658: what follows is the app's own work
       // b465: stock that went back up turns its dismissed low stock alert back on, at once.
       if (LOW_ON && STOCK_UP.test(LAST_ACT) && typeof out === 'string' && out.startsWith('{"ok":true')) {
@@ -761,6 +791,22 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       const props = kv.allProps();
       Object.keys(props).forEach(k => { if (/^(dirtyLocs|cfInFlight|shareDirty|CF_|lastRenderError|vapidJwk|liveAccess)/.test(k)) delete props[k]; });
       const copy = { tables: realAuth.isDev(me) ? exportAll() : noReal(exportAll()), props, people: auth.peopleRows(), owners: auth.ownerList(),
+        admins: exec('SELECT email, name, addedBy, addedAt FROM admin') };
+      return reply({ ok: true, result: SOLO_HIDE ? soloHide(copy, me) : copy });
+    }
+    /* b730 (Gita, 31 Dec 2026: "On solo practice, the person needs a "revert to live app" feature."): the same copy as soloCopy, but of
+       the live app's records as they are now (read from live, as Start over does; nothing is written here or there). */
+    if (action === 'soloCopyLive') {
+      if (!practice || !me) return reply({ ok: false, error: 'Solo training is in the training space, signed in.' });
+      if (!liveUrl || !liveSecret) return reply({ ok: false, error: 'The training space is not connected to the live app yet.' });
+      let r;
+      try { const res = await fetchImpl(liveUrl, { method: 'POST', body: JSON.stringify({ action: 'practiceExport', secret: liveSecret }) }); r = JSON.parse(await res.text()); }
+      catch (err) { return reply({ ok: false, error: 'The live app could not be reached. Try again in a moment.' }); }
+      if (!r || !r.ok) return reply({ ok: false, error: 'The live app would not share a copy: ' + ((r && r.error) || 'no answer') });
+      const props = Object.assign({}, r.result.props || {});
+      Object.keys(props).forEach(k => { if (/^(dirtyLocs|cfInFlight|shareDirty|CF_|lastRenderError|vapidJwk|liveAccess|mailSeen:|pushSeen:)/.test(k)) delete props[k]; });
+      const tables = Object.assign({}, r.result.tables || {}); delete tables._buildnotes;
+      const copy = { tables: realAuth.isDev(me) ? tables : noReal(tables), props, people: r.result.people || auth.peopleRows(), owners: r.result.owners || auth.ownerList(),
         admins: exec('SELECT email, name, addedBy, addedAt FROM admin') };
       return reply({ ok: true, result: SOLO_HIDE ? soloHide(copy, me) : copy });
     }
@@ -1997,7 +2043,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   async function pastTour(T) {
     try {
       const cur = String((T || {}).cur || ''), days = new Set(), rates = {};
-      ((T || {}).regions || []).forEach(r => (r.events || []).forEach(e => { const d = (e.days || []).slice().sort().pop(); if (d) days.add(String(d)); }));
+      ((T || {}).regions || []).forEach(r => (r.events || []).forEach(e => { const d = (e.days || []).slice().sort().pop(); if (d && !(e.fx > 0)) days.add(String(d)); }));
       if (days.size > 200) throw new Error('Too many different days.');
       for (const d of days) { const r = await fxOn(d, 'USD', cur, true); if (r && r.rate > 0) rates[d] = { [cur]: r.rate }; }
       practiceRules(true); app.sheetMemoClear_(); app.setSeasonContext_('');
@@ -2009,7 +2055,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       if (r.wrote) {
         app.activitySheet_();
         app.dbInsert_('_activity', { id: 'Apast' + Date.now().toString(36), ts: new Date(), season: r.seasonId, who: by,
-          action: 'pastTour', text: 'Added the season “' + r.name + '” from last year’s sheets: ' + r.regions + ' regions, ' + r.events + ' events, ' + r.books + ' books sold and given', locs: '', regions: '', moves: '',
+          action: 'pastTour', text: 'Added the season “' + r.name + '” from last year’s sheets: ' + r.regions + ' regions, ' + r.books + ' books sold and given', locs: '', regions: '', moves: '',
           undo: JSON.stringify({ type: 'jrn' }), undoneAt: '', undoneBy: '', parts: '', undoneParts: '', jrn, redo: '', whoKey: own ? 'e:' + own : '' });
         app.sheetMemoClear_(); app.cacheClear_(); app.bumpRev_();
       }
@@ -2035,6 +2081,15 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     let a = {}, b = {}; try { a = JSON.parse(kv.getProp('placeDates') || '{}') || {}; b = JSON.parse(props.placeDates || '{}') || {}; } catch (e) {}
     [['seasons', S], ['regions', R], ['events', E]].forEach(([k, set]) => { b[k] = b[k] || {}; set.forEach(id => { if ((a[k] || {})[id]) b[k][id] = a[k][id]; }); });
     props.placeDates = JSON.stringify(b); props.pastSeasons = JSON.stringify(ids);
+    // Its sub-regions (Temples, Corporate; b730), beside the ones live has.
+    const M = tables._meta, mine = app.subRegionsGet_(), rs = Object.keys(mine.regions).filter(x => R.has(x));
+    if (rs.length) {
+      const m = M || (tables._meta = { cols: ['key', 'value'], rows: [] }), ki = m.cols.indexOf('key'), vi = m.cols.indexOf('value'), row = m.rows.find(x => x[ki] === 'subRegions');
+      let v = {}; try { v = JSON.parse(row ? row[vi] : '{}') || {}; } catch (e) {}
+      v.regions = Object.assign({}, v.regions); v.events = Object.assign({}, v.events); v.sales = v.sales || {};
+      rs.forEach(x => { v.regions[x] = mine.regions[x]; }); Object.keys(mine.events).forEach(x => { if (E.has(x)) v.events[x] = mine.events[x]; });
+      if (row) row[vi] = JSON.stringify(v); else m.rows.push(m.cols.map((c, i) => i === ki ? 'subRegions' : i === vi ? JSON.stringify(v) : ''));
+    }
   }
   async function practiceReset() {
     if (!practice || !liveUrl || !liveSecret) throw new Error('The practice space is not connected to the live app yet (LIVE_URL and LIVE_SECRET).');
