@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b732';
+var SERVER_BUILD = 'b733';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1986,7 +1986,7 @@ function comboStateJson_(who) {
   out.poSheet = poSheetForRoles_(src.poSheet, parts);   // b574: what any of the roles may see
   out.elEvents = who.elEvents || [];
   out.combo = parts.map(function (w) {
-    return { as: w.as, role: w.role, regions: w.role === 'coordinator' ? whoRegions_(w) : [], events: w.role === 'seller' ? (w.eventIds || []) : [],
+    return { as: w.as, role: w.role, regions: w.role === 'coordinator' ? whoRegions_(w) : [], events: w.role === 'seller' ? (w.eventIds || []).concat(w.hqSeller ? gsEvents_(src.events) : []) : [],
       season: w.seasonLead ? String(w.seasonId) : '', regionId: String(w.regionId || ''), eventLead: !!w.eventLead, seasonLead: !!w.seasonLead,
       inventory: !!w.inventory, logistics: !!w.logistics, invLead: !!w.invLead };
   });
@@ -4898,6 +4898,7 @@ function whoLocs_(who) {
   return out;
 }
 function whoSeason_(who) {
+  if (who && who.hqSeller && GS_EVENTS_ON_) return String(activeSeasonId_());   // b733: they sell in whichever season they are in
   if (who && who.seasonId) return String(who.seasonId);
   return ((regionById_(String(who && who.regionId || '')) || {}).seasonId) || '';
 }
@@ -5097,7 +5098,7 @@ function assertAllowed_(who, action, params) {
      and delivered"): a pre-order from the season's spreadsheet may be marked
      paid or delivered by anyone selling in that season, wherever it was
      ordered. Its copy still comes off one of their own shelves. */
-  if (PO_SHEET_ACTS_[action] && poSheetSaleFor_(params, who)) {   // b574: of their own region only
+  if (PO_SHEET_ACTS_[action] && !who.hqSeller && poSheetSaleFor_(params, who)) {   // b574: of their own region only
     if (params.fromLoc && params.fromStock !== false) {
       var poAllowed = {};
       if (who.role === 'seller') (who.eventIds || [who.eventId]).forEach(function (id) { if (id) poAllowed[id] = 1; });
@@ -11337,8 +11338,13 @@ function handoverDiffers_(amounts, expected) {
 /* Does this request's role cover this place? (A link: its events or region.) */
 /* The places a selling role covers: its events; a Global Seller's (b712) are the Global warehouse and the sub-warehouses
    its books sit with. */
+/* b733 (Gita, 31 Dec 2026, a card: where a Global Seller sells: "At every event"): practice first. The Global warehouse stays
+   theirs too, for the sales already made there. Never a warehouse: a sub-region's own is kept as an event named wh_…. */
+var GS_EVENTS_ON_ = false;
+function setGsEvents_(v) { GS_EVENTS_ON_ = !!v; }
+function gsEvents_(rows) { return !GS_EVENTS_ON_ ? [] : (rows || []).map(function (e) { return String(e.eventId || ''); }).filter(function (id) { return id && !/^wh_/.test(id); }); }
 function sellerLocs_(who) {
-  return (who.hqSeller ? locsInRegion_(HQ_REGION) : who.eventIds || [who.eventId]).filter(Boolean).map(String);
+  return (who.hqSeller ? locsInRegion_(HQ_REGION).concat(gsEvents_(objectsOf_('_events'))) : who.eventIds || [who.eventId]).filter(Boolean).map(String);
 }
 function whoCovers_(who, loc) {
   if (who.role === 'admin') return true;

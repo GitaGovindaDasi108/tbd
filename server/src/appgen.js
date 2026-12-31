@@ -22,7 +22,7 @@ export const EXPORTS = ['handle', 'autoCloseCands_', 'autoCloseRegions_', 'autoC
                  // (and for stock requests to people, b433)
                  'stockReqPlace_', 'stockReqPlaces_', 'stockReqsMine_',
                  // (and for what each book cost, b320: practice only, its figures for Finance)
-                 'setBookCostOn_', 'setSellerOwnOn_', 'setSaleShipOn_', 'setPoBack_', 'setPoPay_', 'setGpayClose_', 'setRcFlag_', 'setXferPre_', 'setCashPeople_', 'setFarSend_', 'setSwDropTop_', 'setRasNow_', 'setYears_', 'yearCloseFind_', 'yearRoundOld_', 'cashStateFor_', 'cashLogFor_', 'reconShotsExpired_', 'setLastYearOn_', 'lastYearAll_', 'lastYearList_', 'lastYearListed_', 'lastYearListSet_',
+                 'setBookCostOn_', 'setSellerOwnOn_', 'setGsEvents_', 'setSaleShipOn_', 'setPoBack_', 'setPoPay_', 'setGpayClose_', 'setRcFlag_', 'setXferPre_', 'setCashPeople_', 'setFarSend_', 'setSwDropTop_', 'setRasNow_', 'setYears_', 'yearCloseFind_', 'yearRoundOld_', 'cashStateFor_', 'cashLogFor_', 'reconShotsExpired_', 'setLastYearOn_', 'lastYearAll_', 'lastYearList_', 'lastYearListed_', 'lastYearListSet_',
                  // (and for a tour from before the app, b727)
                  'setPast_', 'setFakeStock_', 'pastTag_', 'pastTourSet_', 'pastSeasons_', 'subRegionsGet_', 'setLyGrossOn_', 'setCascadeOn_', 'bookCostSales_', 'bookCostOptions_',
                  // (and for undo / redo across Finance too, b347)
