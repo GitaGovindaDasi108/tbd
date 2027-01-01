@@ -43,6 +43,10 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   await O({ action: 'setEventXfer', eventId: 'ev_plain', pre: { how: 'now' } }); await O({ action: 'setEventXfer', eventId: 'ev_plain', pre: {} }); ck('back to the region’s', !(await ev('ev_plain')).xferPre);
   r = await J('sel', { action: 'setEventXfer', season: SA, eventId: 'ev_plain', pre: { how: 'now' } }); ck('someone with no role cannot', !r.ok);
   const L = await make(false); r = await L.O({ action: 'createEvent', eventId: 'ev_l', name: 'Live', regionId: L.R, pre: 'yes', own: { xfer: { how: 'now' } } });
-  ck('live: as before', r.ok && !(await L.state()).events[0].xferPre && !(await L.O({ action: 'setEventXfer', eventId: 'ev_l', pre: { how: 'now' } })).ok, r);
+const L1 = async id => (await L.state()).events.find(e => e.eventId === id);
+  ck('live since b744: made with its own', r.ok && (await L1('ev_l')).xferPre.how === 'now', r);
+  await L.O({ action: 'createEvent', eventId: 'ev_old', name: 'Old', regionId: L.R }); r = await L.O({ action: 'setEventXfer', eventId: 'ev_old', pre: { how: 'now' } }); ck('live: an event made before the question', r.ok && (await L1('ev_old')).xferPre.how === 'now', r);
+  await L.O({ action: 'setEventXfer', eventId: 'ev_old', pre: {} }); await L.O({ action: 'setEventPre', eventId: 'ev_old', use: 'no' }); await L.O({ action: 'setEventXfer', eventId: 'ev_old', pre: { how: 'now' } });
+  ck('one that had said No uses its own once it has some', (await L1('ev_old')).pre === 'yes'); await L.O({ action: 'undoLast' }); ck('…and one undo puts both back', (await L1('ev_old')).pre === 'no' && !(await L1('ev_old')).xferPre);
   console.log(bad ? bad + ' failed' : 'ALL PASS'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error('FAIL stopped', e); process.exit(1); });

@@ -2,7 +2,7 @@
    b742 (Gita, 1 Jan 2027): the pre-formatted choices changed for one event while it is made, pressed through on phones and desktop. */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){ return require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'); } })();
 const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
-const LIVE = !!process.env.LIVE, SHOT = process.env.SHOT || '', m = require(ROOT + '/test/mini.js'); m.init(); m.ev('setXferPre_(true)'); m.ev('setFreeAdv_(true)'); m.ev('setEvPre_(' + !LIVE + ')');
+const LIVE = !!process.env.LIVE, SHOT = process.env.SHOT || '', m = require(ROOT + '/test/mini.js'); m.init(); m.ev('setXferPre_(true)'); m.ev('setFreeAdv_(true)'); m.ev('setEvPre_(true)');
 global.Utilities.getUuid = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10) + '-0000-0000';
 const st = m.call({ action: 'getState' }).state, SA = st.activeSeason;
 const c = p => { const r = m.call(Object.assign({ season: SA, by: 'Gita' }, p)); if (!r.ok) throw new Error(p.action + ': ' + r.error); return r; };
@@ -11,7 +11,7 @@ const TEAM = [['uddhava@example.com', 'Uddhava Prabhu'], ['lalita@example.com', 
 c({ action: 'adjustStockBulk', location: WH, items: [B].concat(AD.slice(0, 2)).map(b => ({ bookId: b, delta: 500 })), override: true, movePrefix: 'M0' });
 c({ action: 'setTransferPre', regionId: R, pre: { wh: WH, how: 'travel', carrier: 'Narada Muni', phone: '+91 9999900000', receiver: 'Uddhava Prabhu', receiverPhone: '+91 8888800000' } });
 [['', 0], ['cash', 2], ['digital', 3]].forEach(([part, k]) => c({ action: 'reconOwner', location: WH, part, email: TEAM[k].email, name: TEAM[k].name, id: 'Rowner' + k }));
-if (!LIVE) c({ action: 'setFreeAdv', location: WH, book: AD[0] });
+c({ action: 'setFreeAdv', location: WH, book: AD[0] });
 const S = () => m.call({ action: 'getState', season: SA }).state, REG0 = JSON.stringify(S().regions[0].xferPre), OWN0 = JSON.stringify(S().recon.filter(r => r.location === WH));
 const SIZES = [['iPhone', 390, 664], ['iPhone SE', 320, 568], ['Android', 412, 780], ['desktop', 1300, 900]].filter(s => !process.env.ONLY || String(s[1]) === process.env.ONLY);
 let bad = 0; const ck = (n, ok, more) => { if (!ok) bad++; console.log((ok ? '  ok  ' : '  FAIL ') + n + (ok || more === undefined ? '' : ' ' + JSON.stringify(more).slice(0, 900))); };
@@ -44,7 +44,6 @@ let bad = 0; const ck = (n, ok, more) => { if (!ok) bad++; console.log((ok ? '  
     const put = (k, x) => phone(k, x), press = async s => { await page.evaluate(s => document.querySelector(s).scrollIntoView({ block: 'center' }), s); await page.click(s, { timeout: 4000 }); await W(); };
     const phone = async (k, x) => { await page.evaluate(([k, x]) => { const i = document.querySelector(`#modal [data-k="${k}"]`); i.value = x; i.dispatchEvent(new Event('input', { bubbles: true })); }, [k, x]); };
     await go('region', R); await page.evaluate(() => eventModal()); await W(500);
-    if (LIVE) { ck(T + 'live: no Edit yet', await page.evaluate(() => !document.querySelector('#xpEditGo') && !!document.querySelector('.xp-vals'))); ck(T + 'no page errors', !errors.length, errors); await page.close(); continue; }
     const name = 'Juhu Ratha-yatra ' + tag; await page.fill('#evname', name);
     await fits('New event'); await page.evaluate(() => document.querySelector('.xp-ask').scrollIntoView({ block: 'start' })); await shot('1-new');
     await press('#xpEditGo'); await W(500);
@@ -76,6 +75,16 @@ let bad = 0; const ck = (n, ok, more) => { if (!ok) bad++; console.log((ok ? '  
     await press('#xpEditGo'); await fits('Event, transfer details'); await shot('7-event-edit'); await put('carrier', 'Narada Muni'); await phone('phone', '+91 9999900000'); await page.click('#xpSave'); await W(700);
     v = await vals(); ck(T + 'put back to the region’s courier: following it again', v.Courier === 'Narada Muni' && !('carrier' in S().events.find(x => x.eventId === id).xferPre), [v, S().events.find(x => x.eventId === id).xferPre]);
     await press('#faSetOn'); v = await vals(); ck(T + 'free Adventures back on: the list follows at once', v['Free Adventures'] && !/None|only/.test(v['Free Adventures']), v);
+    // b744: a region with nothing set, and an event that is already there.
+    c({ action: 'createRegion', regionId: 'rg_z' + width, whLoc: 'wh_z' + width, name: 'Mayapur' + width, currencies: 'INR' }); c({ action: 'createEvent', eventId: 'ev_z' + width, name: 'Old Fair', regionId: 'rg_z' + width });
+    await page.evaluate(() => pull()); await W(900); await go('event', 'ev_z' + width); await page.evaluate(() => document.querySelector('[data-act="reconset"]').click()); await W(500);
+    ck(T + 'an event already there, nothing set in its region: Edit is offered', await page.evaluate(() => document.querySelector('#xpEditGo').offsetParent !== null)); await fits('Old event'); await shot('8-old-event');
+    await press('#xpEditGo'); await put('carrier', 'Sudama Das'); await phone('phone', '+91 5555500000'); await put('receiver', 'Uddhava Prabhu'); await phone('receiverPhone', '+91 8888800000'); await page.click('#xpSave'); await W(700); v = await vals();
+    ck(T + '…and saved for it alone', /^Sudama Das \(this/.test(v.Courier) && (S().events.find(x => x.eventId === 'ev_z' + width).xferPre || {}).carrier === 'Sudama Das' && !S().regions.find(x => x.regionId === 'rg_z' + width).xferPre, v); await shot('9-old-event-saved');
+    await press('[name="xpUse"][value="no"]'); await W(600); const noPre = S().events.find(x => x.eventId === 'ev_z' + width).pre; await press('#xpEditGo'); await put('receiver', 'Vidura Prabhu'); await phone('receiverPhone', '+91 6666600000'); await page.click('#xpSave'); await W(700); v = await vals();
+    ck(T + 'answered No, then edited: it uses its own again', noPre === 'no' && /^Vidura/.test(v.Receiver) && S().events.find(x => x.eventId === 'ev_z' + width).pre === 'yes' && await page.evaluate(() => document.querySelector('[name="xpUse"][value="yes"]').checked), [noPre, v]);
+    await go('region', 'rg_z' + width); await page.evaluate(() => eventModal()); await W(500); ck(T + 'New event there: Edit too, Yes already chosen', await page.evaluate(() => document.querySelector('#xpEditGo').offsetParent !== null && document.querySelector('[name="xpUse"][value="yes"]').checked)); await fits('New event, nothing set'); await shot('10-new-none');
+    await page.fill('#evname', 'Plain ' + tag); await page.click('#saveEv'); await W(900); ck(T + 'it is made without choosing anything', S().events.some(x => x.name === 'Plain ' + tag && !x.xferPre));
     ck(T + 'no page errors', !errors.length, errors); await page.close();
   }
   await browser.close(); console.log(bad ? bad + ' FAILED' : 'ALL PASS'); process.exit(bad ? 1 : 0);
