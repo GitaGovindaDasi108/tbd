@@ -10146,15 +10146,21 @@ function deliverEvent(need, loc){
   const at = CUR_LEVEL==='event' ? CUR_LOC : loc;
   return (STATE.events||[]).some(e=>e.eventId===at) && !closureOf(at) && Object.keys(need).every(b=>invQty(at, b) >= need[b]) ? at : '';
 }
-function deliverPay(sale, direct, go){
-  if(!sale) return go('');
-  askPayType(sale, go, {go: direct ? 'Deliver' : 'Next', later: ()=>go('')});
+function deliverPay(sale, direct, go, fa, what){
+  // b741: the free copies as chosen, sent with the delivery; nothing is sent when none wait and none is given.
+  const done = (t, v) => go(t, fa && v && (v.n || fa.has) ? {free:{bookId:v.id||'', n:v.n}, freeLoc:fa.at} : null);
+  if(sale) return askPayType(sale, done, {go: direct ? 'Deliver' : 'Next', later: v=>done('', v), fa});
+  if(!fa) return done('');
+  openModal(`${mHead('Deliver — ' + what)}<div class="m-body">${faHTML()}<div class="err" id="modalErr"></div></div>
+    <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" id="faGo">${direct ? 'Deliver' : 'Next'}</button></div>`);
+  const b = faBind(fa.o);
+  $('#faGo').addEventListener('click', ()=>{ const v = b.value(); if(v.err){ $('#modalErr').textContent = v.err; return; } closeModal(); done('', v); });
 }
 const PO_GIVING = new Set();   // a second tap while the first is still saving does nothing
-function poGive(x, from, payType, okMsg){
+function poGive(x, from, payType, okMsg, free){
   if(PO_GIVING.has(x.id)) return;
   PO_GIVING.add(x.id);
-  const how = Object.assign({fromStock:!!from, fromLoc:from}, payType ? Object.assign({payType}, poPaySend(x.ids[0])) : {});
+  const how = Object.assign({fromStock:!!from, fromLoc:from}, payType ? Object.assign({payType}, poPaySend(x.ids[0])) : {}, free||{});
   commitSync(Object.assign(x.ids.length > 1 && x.bundle ? {action:'markDeliveredBundle', bundle:x.bundle}
     : {action:'markDelivered', saleId:x.ids[0]}, how), okMsg).finally(()=>PO_GIVING.delete(x.id));
 }
@@ -10162,9 +10168,10 @@ function poHandOver(id){
   const x = poItem(id); if(!x || PO_GIVING.has(id)) return;
   const n = x.qty - x.handed, owed = x.qty - x.paid, at = deliverEvent({[x.bookId]:n}, x.loc);
   deliverPay(owed > 0 ? {name:x.name, p1type:PENDING_TYPE, p1cur:x.cur, p1amt:(x.qty ? x.amt / x.qty : 0) * owed, pending:true} : null, !!at,
-    t=>at ? poGive(x, at, t, 'Delivered from ' + locName(at)) : poHandPick(id, t));
+    (t, free)=>at ? poGive(x, at, t, 'Delivered from ' + locName(at), free) : poHandPick(id, t, free),
+    faAsk((STATE.sales||[]).filter(s=>x.ids.includes(s.saleId) || (x.bundle && s.bundle===x.bundle)), Array.from({length:n}, ()=>({bookId:x.bookId})), x.loc), (bookById(x.bookId)||{}).name || 'the book');
 }
-function poHandPick(id, payType){
+function poHandPick(id, payType, free){
   const x = poItem(id); if(!x) return;
   const n = x.qty - x.handed;
   const src = CUR_LEVEL==='event' ? CUR_LOC : CUR_LEVEL==='region' ? ((regionById(CUR_REGION)||{}).whLoc || '') : '';
@@ -10187,7 +10194,7 @@ function poHandPick(id, payType){
   $('#modal').querySelectorAll('.opt[data-src]').forEach(b=>b.addEventListener('click', ()=>{
     if(b.disabled) return;
     const fromStock = b.dataset.src !== 'outside', from = fromStock ? b.dataset.src : '';
-    poGive(x, from, payType, 'Handed over');
+    poGive(x, from, payType, 'Handed over', free);
   }));
 }
 /* The script pasted into the spreadsheet (Extensions › Apps Script). It sends
@@ -14777,12 +14784,12 @@ function logItemHTML(x, opts){
   // A bundle normally shows as "N Books", but in the awaiting-delivery panel the
   // useful thing is which books, with counts — e.g. "Sri Radha (Russian) — 2".
   function bundlePreTitle(){
-    const c={};
-    x._members.forEach(m=>{ if(m.type==='PREORDER' && !m.delivered){
+    const c={}, fw = faRows(x._members).filter(faWait), fm = fw.length < x._members.filter(faWait).length ? fw : [];   // b741
+    x._members.forEach(m=>{ if(m.type==='PREORDER' && !m.delivered && !fm.includes(m)){
       const nm=bookById(m.bookId).name; c[nm]=(c[nm]||0)+1; } });
     const names=Object.keys(c);
     if(!names.length) return x._count+' Books';
-    return names.map(nm=> nm+' — '+c[nm]).join(' · ');
+    return names.map(nm=> nm+' — '+c[nm]).join(' · ') + (fm.length ? ' + ' + (fm.length > 1 ? fm.length + ' ' : '') + 'Free Adventures' : '');
   }
   const book = x._bundle
     ? ((opts.context==='pre') ? bundlePreTitle() : bundleTitle(x))
@@ -16199,8 +16206,8 @@ function hqTodoItemHTML(k, x){
   const when = x.ts ? new Date(x.ts).toLocaleDateString(LOCALE, {month:'short', day:'numeric'}) : '';
   let what;
   if(x._bundle){
-    if(k==='pre'){ const c = {}; x._members.forEach(m=>{ if(m.type==='PREORDER' && !m.delivered){ const nm = bookById(m.bookId).name; c[nm] = (c[nm]||0)+1; } });
-      what = Object.keys(c).map(n=>esc(n)+' — '+c[n]).join(' · ') || (x._count+' Books'); }
+    if(k==='pre'){ const c = {}, fw = faRows(x._members).filter(faWait), fm = fw.length < x._members.filter(faWait).length ? fw : []; x._members.forEach(m=>{ if(m.type==='PREORDER' && !m.delivered && !fm.includes(m)){ const nm = bookById(m.bookId).name; c[nm] = (c[nm]||0)+1; } });
+      what = (Object.keys(c).map(n=>esc(n)+' — '+c[n]).join(' · ') || (x._count+' Books')) + (fm.length ? ' + ' + (fm.length > 1 ? fm.length + ' ' : '') + 'Free Adventures' : ''); }
     else what = bundleTitle(x);
   } else what = x.type==='DONATION' ? (shipFee(x) ? 'Shipping paid by buyer' : 'Donation') : isUncat(x) ? (isPast(x) ? 'Money for books' : 'Uncategorized sales') : esc(bookById(x.bookId).name);
   const due = k==='ship' ? ssStage(ssOf(x)).t : k==='pending' || k==='inv' ? dueParts(x).map(d=>`${fmt(d.amt, d.cur)} ${CUR_SYM[d.cur]||d.cur}`).join(' + ')
@@ -17846,6 +17853,7 @@ function askPayType(sale, onPick, o){
       ${owed ? `<div class="hint">${esc(sale.name ? sale.name+' · ' : '')}${esc(owed)}</div>` : ''}
       <div class="field"><label for="mpType">Payment Types</label>
         <select id="mpType"><option value="">Payment Types</option>${payTypeOptions(false,false)}</select></div>
+      ${o && o.fa ? faHTML() : ''}
       <div class="err" id="modalErr"></div>
     </div>
     <div class="m-foot">
@@ -17853,12 +17861,14 @@ function askPayType(sale, onPick, o){
       ${o && o.later ? '<button class="btn btn-ghost" id="mpLater">Not paid yet</button>' : ''}
       <button class="btn btn-primary" id="mpSave">${esc((o && o.go) || 'Mark paid')}</button>
     </div>`);
-  if(o && o.later) $('#mpLater').addEventListener('click', ()=>{ closeModal(); o.later(); });
+  const fa = o && o.fa ? faBind(o.fa.o) : null, free = ()=>{ const v = fa ? fa.value() : {}; if(v.err) $('#modalErr').textContent = v.err; return v; };   // b741
+  if(o && o.later) $('#mpLater').addEventListener('click', ()=>{ const v = free(); if(v.err) return; closeModal(); o.later(v); });
   if(was) setSel($('#mpType'), was);
   $('#mpSave').addEventListener('click', ()=>{
     const t = $('#mpType').value;
     if(!t){ $('#modalErr').textContent = 'Choose a payment type.'; return; }
-    closeModal(); onPick(t);
+    const v = free(); if(v.err) return;
+    closeModal(); onPick(t, v);
   });
 }
 /* b550: how the balance of a part-paid sale is being settled. */
@@ -18272,7 +18282,8 @@ function splitUsdActual(total, perItem){
    to give it."; "I was thinking a checkbox".
    The pre-set is in Location Admin › Pre-Settings, a region's (its events follow it) or an event's own: freeAdv holds the title
    given, 'no' at an event that gives none. The sale window then opens with the box ticked; unticked, nothing is given. In the
-   sale's Edit the same box takes the book off again (back on the shelf). The free copies are rows of the same sale, paid as Gift. */
+   sale's Edit the same box takes the book off again (back on the shelf), or adds it later as a gift. A pre-order's free copy waits
+   with it, and Deliver asks again. The free copies are rows of the same sale, paid as Gift. */
 const FREE_ADV_ON = PRACTICE_NEW;
 const faRegion = (loc, st) => { const S = st||STATE||{}, e = (S.events||[]).find(x=>x.eventId===loc), h = (S.holders||[]).find(x=>x.holderId===loc);
   return (S.regions||[]).find(r=>e ? r.regionId===e.regionId : h ? r.regionId===h.regionId : r.whLoc===loc) || null; };
@@ -18287,6 +18298,38 @@ function faSet(loc){
 const faTitles = () => shelfBooks().filter(b=>isAotm(b) && !b.partnerId);
 /* The free copies of a sale: its gifts, when something else in it was sold (freeRows_ on the server). */
 function faRows(members){ const b = (members||[]).filter(m=>m.type!=='DONATION'), g = FREE_ADV_ON ? b.filter(isGift) : []; return g.length < b.length ? g : []; }
+const faWait = m => m.type==='PREORDER' && !m.delivered;
+/* Where a free copy added to this sale comes off: the sale's own place, or for a pre-order handed over elsewhere, the event this is. */
+const faShelf = x => x.type==='SALE' && x.dsource ? (CUR_LEVEL==='event' ? CUR_LOC : restoreLocOf(x) || x.location) : x.location;
+/* The same as the server's freeSet_, on the page at once. */
+function faApply(st, id, bundle, free, shelf, deliver){
+  const one = bundle ? null : findSale(st, id); if(!free || (!bundle && !one)) return;
+  let bun = bundle || one.bundle || ''; const all = bun ? st.sales.filter(x=>x.bundle===bun) : [one], fr = faRows(all), par = all.find(m=>m.type!=='DONATION' && !fr.includes(m));
+  if(!par) return;
+  const pre = !deliver && faWait(par), mine = deliver ? fr.filter(faWait) : fr, keep = mine.filter(m=>m.bookId===free.bookId).slice(0, free.n), out = mine.filter(m=>!keep.includes(m));
+  const given = {dsource:DSRC_WAREHOUSE, dfrom:shelf};
+  out.forEach(m=>{ const back = restoreLocOf(m); if(back) invAdd(st, back, m.bookId, 1); });
+  st.sales = st.sales.filter(m=>!out.includes(m));
+  if(deliver) keep.forEach(m=>{ Object.assign(m, {type:'SALE', delivered:true}, given); invAdd(st, shelf, m.bookId, -1); });
+  const more = free.n - keep.length; if(more < 1) return;
+  if(!bun){ bun = (/^(po[a-z0-9]{4}_[a-z0-9]+)_\d+$/.exec(par.saleId)||[])[1] || par.saleId;
+    (st.cash||[]).forEach(c=>{ if(rkIs(c) && c.changeRef===par.saleId) c.changeRef = bun; }); par.bundle = bun; }
+  for(let i=0, k=0; i<more; i++){
+    while(st.sales.some(m=>m.saleId===par.saleId+'_f'+k)) k++;
+    st.sales.push(Object.assign({saleId:par.saleId+'_f'+k, ts:par.ts, location:par.location, type:pre ? 'PREORDER' : 'SALE', bookId:free.bookId, qty:1, delivered:!pre, pending:false, paid:true, dueamt:0, duecur:'',
+      name:par.name, phone:par.phone, comments:par.comments, soldBy:par.soldBy, soldById:par.soldById, bundle:bun}, !pre && (deliver || shelf!==par.location) ? given : {}, legFields([{type:'Gift', cur:par.p1cur||'USD', amt:0}])));
+    if(!pre) invAdd(st, shelf, free.bookId, -1);
+  }
+}
+/* Handing over a pre-order: the box to show first, or null when there is nothing to ask. all: the sale; main: the books now handed over. */
+function faAsk(all, main, place){
+  const wait = faRows(all).filter(faWait), need = {}; main.forEach(m=>{ need[m.bookId] = (need[m.bookId]||0) + 1; });
+  // The event the books come off (deliverEvent), or this region's warehouse.
+  const at = CUR_LEVEL==='event' ? CUR_LOC : deliverEvent(need, place) || (CUR_LEVEL==='region' ? CUR_LOC : homeWarehouse(place) || place);
+  const big = main.filter(m=>catOf(m.bookId)==='big' && !isGift(m)).length;
+  if(!FREE_ADV_ON || !big || !(wait.length || faSet(at) || faSet(place))) return null;
+  return {at, has:wait.length, o:{loc:()=>at, pre:()=>faSet(at) || faSet(place), big:()=>big, off:()=>false, taken:()=>0, was:wait}};
+}
 function faHTML(){
   return FREE_ADV_ON ? `<div class="xd-box fa-box" id="faBox" hidden>
       <label class="xd-chk"><input type="checkbox" id="faOn"> <span id="faLbl">Free Adventures</span></label>
@@ -18302,13 +18345,15 @@ function faPick(box, id, list, cur, onPick){
   box.querySelector('select').addEventListener('change', e=>onPick(e.target.value));
 }
 /* o.loc(): where it is sold; o.big(): Big Books being bought; o.off(): not for this sale; o.taken(id): copies of that title
-   bought in the same sale; o.was: the free copies the sale being edited holds. */
+   bought in the same sale; o.was: the free copies the sale being edited holds; o.wait(n): how many of n wait with a pre-order
+   instead of coming off the shelf; o.pre(): the title of the pre-set, where it is not the place's own. */
 function faBind(o){
   const none = {value:()=>({n:0}), refresh(){}}, box = $('#faBox'); if(!box) return none;
   const was = o.was || [], on = $('#faOn'), num = $('#faN'); let pressed = !!o.edit, drawn = '', nBig = null, n = 0;
-  let id = was[0] ? was[0].bookId : faSet(o.loc());
+  const preSet = () => o.pre ? o.pre() : faSet(o.loc()), waits = k => o.wait ? Math.min(k, o.wait(k)) : 0;
+  let id = was[0] ? was[0].bookId : preSet();
   if(!id && !was.length) return none;
-  const have = b => Math.max(0, invQty(o.loc(), b) + was.filter(m=>m.bookId===b).length - o.taken(b));
+  const have = b => Math.max(0, invQty(o.loc(), b) + was.filter(m=>m.bookId===b && !faWait(m)).length - o.taken(b));
   on.checked = o.edit ? was.length > 0 : true;
   const shown = () => !o.off() && o.big() > 0;
   function refresh(){
@@ -18316,16 +18361,17 @@ function faBind(o){
     if(nBig===null){ nBig = big; n = was.length || big; }
     else if(big!==nBig){ n = n===nBig ? big : Math.min(n, big); nBig = big; }   // one for every Big Book, unless fewer were typed
     box.hidden = !shown(); if(box.hidden) return;
-    const list = faTitles().filter(b=>b.id===id || have(b.id) > 0), at = o.loc(), left = have(id), nm = (bookById(id)||{}).name || 'Adventures';
+    const wn = waits(n), now = n - wn, allWait = wn > 0 && !now;
+    const list = faTitles().filter(b=>b.id===id || allWait || have(b.id) > 0), at = o.loc(), left = have(id), nm = (bookById(id)||{}).name || 'Adventures';
     const key = list.map(b=>b.id).join() + '|' + id + '|' + at;
     if(key!==drawn && !$('#faPick').contains(document.activeElement)){ drawn = key; faPick($('#faPick'), 'faBook', list, id, v=>{ id = v; drawn = ''; setTimeout(refresh, 0); }); }
-    if(!pressed) on.checked = left > 0;
+    if(!pressed) on.checked = left > 0 || allWait;
     const many = big > 1 || n > 1;
     num.hidden = !many; if(document.activeElement!==num) num.value = n || '';
     $('#faLbl').textContent = many ? 'Free Adventures with the Big Books' : 'Free Adventures with this Big Book';
-    $('#faRow').hidden = !on.checked && !left && list.length < 2; num.disabled = !on.checked; box.classList.toggle('off', !on.checked);
-    $('#faHint').innerHTML = on.checked ? (n > left ? `<span class="xd-bad">${left ? 'Only ' + left : 'No copies'} of ${esc(nm)} at ${esc(locName(at))}.</span>` : `Adds no cost. ${left} in stock here.`)
-      : left ? 'No free Adventures with this sale.' : `No copies of ${esc(nm)} at ${esc(locName(at))}, so none is given.`;
+    $('#faRow').hidden = !on.checked && !left && !allWait && list.length < 2; num.disabled = !on.checked; box.classList.toggle('off', !on.checked);
+    $('#faHint').innerHTML = on.checked ? (allWait ? 'Adds no cost. It waits with the pre-order and is given when the book is.' : now > left ? `<span class="xd-bad">${left ? 'Only ' + left : 'No copies'} of ${esc(nm)} at ${esc(locName(at))}.</span>` : `Adds no cost. ${left} in stock ${at===CUR_LOC ? 'here' : 'at ' + esc(locName(at))}.${wn ? ' ' + wn + (wn > 1 ? ' wait' : ' waits') + ' with the pre-order.' : ''}`)
+      : left || allWait ? 'No free Adventures with this sale.' : `No copies of ${esc(nm)} at ${esc(locName(at))}, so none is given.`;
   }
   on.addEventListener('change', ()=>{ pressed = true; refresh(); });
   num.addEventListener('input', ()=>{ n = Math.max(0, Math.floor(Number(num.value)||0)); refresh(); });
@@ -18334,7 +18380,7 @@ function faBind(o){
   refresh();
   return {refresh, value: ()=>{ refresh(); if(box.hidden || !on.checked || !(n > 0)) return {n:0};
     const left = have(id), nm = (bookById(id)||{}).name || 'Adventures';
-    return {n, id, err: n > left ? (left ? 'Only ' + left + ' × ' : 'No copies of ') + nm + ' at ' + locName(o.loc()) + '. Untick the free Adventures, or choose another.' : ''}; }};
+    const wn = waits(n); return {n, id, wait:wn, err: n - wn > left ? (left ? 'Only ' + left + ' × ' : 'No copies of ') + nm + ' at ' + locName(o.loc()) + '. Untick the free Adventures, or choose another.' : ''}; }};
 }
 /* The pre-set itself, in Pre-Settings. Saved at once, like the team beside it. */
 function faSetHTML(){ return FREE_ADV_ON ? '<div class="sx-h">Free Adventures</div><div id="faSetBox" class="fa-set"></div>' : ''; }
@@ -18397,7 +18443,7 @@ function saleModal(opts){
       </div>
 
       ${mixedPayHTML()}
-      ${edit ? '' : faHTML()}
+      ${faHTML()}
       ${extraDonHTML()}
       ${isPre || (edit && edit.type!=='SALE') ? '' : ssAskHTML(edit)}
 
@@ -18524,7 +18570,11 @@ function saleModal(opts){
   }
   if($('#chgamt')) $('#chgamt').addEventListener('input', ()=>nameLblSet());
   // b741: the free Adventures, with a Big Book sold here and now.
-  const fa = faBind({loc:()=>loc, big:()=>!edit && !isPre && !opts.exhibitId && catOf(opts.bookId)==='big' ? 1 : 0, off:()=>pst.gift(), taken:()=>0});
+  // In Edit it opens unticked, for one left out by mistake or asked for later. Not for a pre-order another region hands over.
+  const faE = edit && !edit.bundle && !/^Sold as exhibition copy/.test(edit.comments||'') && (edit.type==='SALE' || (faWait(edit) && !edit.fulfilBy && !isSheetPo(edit)));
+  const faAt = () => !edit ? loc : edit.dsource ? faShelf(edit) : ($('#csLoc')||{}).value || edit.location;
+  const fa = faBind({loc:faAt, pre:()=>faSet(faAt()) || (edit ? faSet(edit.location) || faSet(CUR_LOC) : ''), big:()=>(edit ? faE : !opts.exhibitId) && catOf(opts.bookId)==='big' ? 1 : 0,
+    off:()=>pst.gift() || ($('#fulSel')||{}).value==='other', taken:()=>0, edit:!!edit, wait:n=>(edit ? faWait(edit) : isPre) ? n : 0});
   function applyPayMode(){
     $('#dueBox').style.display = payMode==='part' ? 'block' : 'none';
     inst.show(payMode==='part' || payMode==='none');   // b455
@@ -18644,6 +18694,8 @@ function saleModal(opts){
       const moved = newLoc !== edit.location;
       const sv = subAskVal(newLoc); if(sv===null){ $('#modalErr').textContent=SUB_ASK_ERR; return; }
       // b645: the extra comes off the payment and is kept as its own donation, as on a new sale.
+      const freeE = fa.value(); if(freeE.err){ $('#modalErr').textContent = freeE.err; return; }   // b741: added to a sale recorded without it
+      const freeP = freeE.n ? {free:{bookId:freeE.id, n:freeE.n}, freeLoc:faAt()} : {};
       const xdE = xd.value(), xdS = xdShip(), xdW = xdS ? 'shipping' : 'donation';
       let dueB = dueamt, sp = null;
       if(xdE > 0){
@@ -18660,7 +18712,7 @@ function saleModal(opts){
       }
       commit({action:'editSale',saleId:edit.saleId,type:edit.type,
               location:newLoc,bookId:edit.bookId,
-              legs:L,pending,dueamt:dueB,duecur:dueB > 0 ? duecur : '',name,phone,comments,ts:tsVal,changeamt,changecur,subRegion:sv,withRasika:rkV,...(DISC_ON ? {disc} : {}),...(shipV===undefined ? {} : {ship:shipV})},
+              legs:L,pending,dueamt:dueB,duecur:dueB > 0 ? duecur : '',name,phone,comments,ts:tsVal,changeamt,changecur,subRegion:sv,withRasika:rkV,...(DISC_ON ? {disc} : {}),...(shipV===undefined ? {} : {ship:shipV}),...freeP},
         st=>{ ssApply(st, edit.saleId, shipV); rkApply(st, rkKey(edit), newLoc, L, rkV, edit.soldById); subAskApply(st, edit.saleId, sv); const s=findSale(st,edit.saleId); if(!s)return; if(DISC_ON) s.disc = disc;
               /* If the sale moved, the copy moves with it: back onto the shelf
                  it was wrongly taken from, and off the one it really left. */
@@ -18670,8 +18722,9 @@ function saleModal(opts){
               }
               Object.assign(s, legFields(L),
                 {location:newLoc,pending,paid:!pending&&dueB<=0,dueamt:dueB,duecur:dueB > 0 ? duecur : '',name,phone,comments,
-                 changeamt,changecur,ts:tsVal||s.ts}); },
-        (moved ? 'Moved to '+locName(newLoc) : 'Sale updated') + (xdE > 0 ? ', with '+fmt(xdE, L[0].cur)+' '+(CUR_SYM[L[0].cur]||L[0].cur)+(xdS ? (pending || dueamt > 0 ? ' for shipping' : ' paid for shipping') : ' as a donation') : ''));
+                 changeamt,changecur,ts:tsVal||s.ts});
+              if(freeP.free) faApply(st, edit.saleId, '', freeP.free, freeP.freeLoc); },
+        (moved ? 'Moved to '+locName(newLoc) : 'Sale updated') + (xdE > 0 ? ', with '+fmt(xdE, L[0].cur)+' '+(CUR_SYM[L[0].cur]||L[0].cur)+(xdS ? (pending || dueamt > 0 ? ' for shipping' : ' paid for shipping') : ' as a donation') : '') + (freeE.n ? ', with a free '+((bookById(freeE.id)||{}).name||'Adventures') : ''));
       instSave(edit.saleId, newLoc, instV); shipCost({loc:newLoc, sale:edit.saleId, what:book.name, name});
     }else{
       // The shelf may have emptied while the dialog was open (another device's sale).
@@ -18703,24 +18756,24 @@ function saleModal(opts){
         const paidTot = L.reduce((t,l)=>t+(Number(l.amt)||0),0) + dueamt;
         if(extraDon > 0 && extraDon >= paidTot){ $('#modalErr').textContent='The '+xW+' must be less than what was paid.'; return; }
         const bundleId = newBundleId(), sp = extraDon > 0 ? extraDonSplit(L, extraDon, dueamt) : {books:L, don:[], donDue:0, bookDue:dueamt};
-        const nOf = (1 + free.n) + ' book sale', frees = Array.from({length:free.n}, ()=>({bookId:free.id, pre:false, free:true}));
-        commit({action:'sellBundle',keepBundleId:bundleId,location:loc,items:[{bookId:opts.bookId,pre:false}].concat(frees),legs:L,extraDon,...(free.n ? {disc} : {}),...(xShip ? {extraShip:true} : {}),
+        const nOf = (1 + free.n) + ' book sale', frees = Array.from({length:free.n}, ()=>({bookId:free.id, pre:isPre, free:true})), kind = {type:isPre ? 'PREORDER' : 'SALE', delivered:!isPre};
+        commit({action:'sellBundle',keepBundleId:bundleId,location:loc,items:[{bookId:opts.bookId,pre:isPre}].concat(frees),legs:L,extraDon,...(free.n ? {disc} : {}),...(xShip ? {extraShip:true} : {}),
                 pending,dueamt,duecur,name,phone,comments,ts:tsVal,changeamt,changecur,override:true,subRegion:sv,withRasika:rkV,...(shipV===undefined ? {} : {ship:shipV})},
           st=>{
             ssApply(st, bundleId, shipV); rkApply(st, bundleId, loc, L, rkV);
             subAskApply(st, bundleId, sv);
             const base = {ts:tsVal||new Date().toISOString(),location:loc,pending,name,phone,bundle:bundleId};
             const owe = n => ({paid:!pending&&n<=0, dueamt:n, duecur:n > 0 ? duecur : ''});
-            st.sales.push(Object.assign({}, base, {saleId:bundleId+'_0',type:'SALE',bookId:opts.bookId,qty:1,delivered:true,...(free.n ? {disc} : {}),
+            st.sales.push(Object.assign({}, base, {saleId:bundleId+'_0',...kind,bookId:opts.bookId,qty:1,...(free.n ? {disc} : {}),
               changeamt,changecur,comments:comments?(nOf+' · '+comments):nOf}, owe(sp.bookDue), legFields(sp.books)));
-            frees.forEach((f,i)=>{ st.sales.push(Object.assign({}, base, {saleId:bundleId+'_'+(i+1),type:'SALE',bookId:f.bookId,qty:1,delivered:true,pending:false,paid:true,dueamt:0,duecur:'',
-              comments:comments?(nOf+' · '+comments):nOf}, legFields([{type:'Gift',cur:(L[0]||{}).cur||'USD',amt:0}]))); invAdd(st,loc,f.bookId,-1); });
+            frees.forEach((f,i)=>{ st.sales.push(Object.assign({}, base, {saleId:bundleId+'_'+(i+1),...kind,bookId:f.bookId,qty:1,pending:false,paid:true,dueamt:0,duecur:'',
+              comments:comments?(nOf+' · '+comments):nOf}, legFields([{type:'Gift',cur:(L[0]||{}).cur||'USD',amt:0}]))); if(!isPre) invAdd(st,loc,f.bookId,-1); });
             if(extraDon > 0) st.sales.push(Object.assign({}, base, {saleId:bundleId+(xShip ? '_s' : '_d'),type:'DONATION',bookId:'',qty:0,
               comments:'Extra paid on a '+nOf+', ' + (xShip ? 'paid by the buyer for shipping' : 'counted as a donation')}, owe(sp.donDue), legFields(sp.don)));
-            invAdd(st,loc,opts.bookId,-1);
+            if(!isPre) invAdd(st,loc,opts.bookId,-1);
           },
           null);
-        toastReceipt('Sale recorded'+(free.n ? ', with a free '+((bookById(free.id)||{}).name||'Adventures') : '')+(!(extraDon > 0) ? '' : ', with '+fmt(extraDon, L[0].cur)+' '+(CUR_SYM[L[0].cur]||L[0].cur)+(xShip ? (pending || dueamt > 0 ? ' for shipping' : ' paid for shipping') : ' as a donation')), '', bundleId);
+        toastReceipt((isPre ? 'Pre-order recorded' : 'Sale recorded')+(free.n ? ', with a free '+((bookById(free.id)||{}).name||'Adventures') : '')+(!(extraDon > 0) ? '' : ', with '+fmt(extraDon, L[0].cur)+' '+(CUR_SYM[L[0].cur]||L[0].cur)+(xShip ? (pending || dueamt > 0 ? ' for shipping' : ' paid for shipping') : ' as a donation')), '', bundleId);
         instSave(bundleId, loc, instV);
         shipCost({loc, sale:bundleId+'_0', what:book.name, name});
         return;
@@ -19091,7 +19144,11 @@ function bundleModal(edit){
     ()=>{ payMode = 'full'; [...$('#paySeg').children].forEach(x=>x.classList.toggle('on', x.dataset.pay==='full')); applyPayMode(); }, 0, true, pst);
 
   const bigBuys = () => buyIds().filter(id=>catOf(id)==='big').length;
-  const fa = faBind({loc:()=>loc, big:bigBuys, off:()=>pst.gift() && !freeWas.length, taken:id=>((counts[id]||{}).buy||0) - (backIn[id]||0), was:freeWas, edit:!!edit});   // b741
+  // b741: one for each Big Book, pre-ordered ones too: those for the books bought now are given now, the others wait with the pre-order.
+  const sheetW = !!edit && isSheetPo(edit.members[0]), bigPres = () => sheetW ? 0 : preIds().filter(id=>catOf(id)==='big').length;
+  const faFrom = edit ? edit.members.find(m=>m.type==='SALE' && m.dsource && catOf(m.bookId)==='big') : null, faAt = () => faFrom && edit.members.every(m=>faWait(m) || m.dsource) ? faShelf(faFrom) : loc;
+  const fa = faBind({loc:faAt, pre:()=>faSet(faAt()) || (edit ? faSet(loc) || faSet(CUR_LOC) : ''), big:()=>bigBuys() + bigPres(), wait:n=>Math.min(bigPres(), Math.max(0, n - bigBuys())),
+    off:()=>pst.gift() && !freeWas.length, taken:id=>faAt()===loc ? ((counts[id]||{}).buy||0) - (backIn[id]||0) : 0, was:freeWas, edit:!!edit});
   if($('#mbFrom')) $('#mbFrom').addEventListener('change', ()=>{
     loc = $('#mbFrom').value;
     bundleBooks().forEach(b=>{
@@ -19336,7 +19393,8 @@ function bundleModal(edit){
     const shipV = ss.value(), shipCost = ss.cost();
 
     // Server takes a per-copy list: {bookId, pre} entries.
-    const items = buy.map(id=>({bookId:id,pre:false})).concat(pre.map(id=>({bookId:id,pre:true})), Array.from({length:free.n}, ()=>({bookId:free.id,pre:false,free:true})));
+    const items = buy.map(id=>({bookId:id,pre:false})).concat(pre.map(id=>({bookId:id,pre:true})), Array.from({length:free.n}, (_,i)=>({bookId:free.id,pre:i >= free.n - free.wait,free:true})));
+    const freeLoc = free.n && faAt()!==loc ? faAt() : '';
     const n=items.length;
     const note = comments ? (n+' book sale · '+comments) : (n+' book sale');
     /* An edit keeps the transaction's real id on screen too, matching the
@@ -19378,7 +19436,7 @@ function bundleModal(edit){
     const usdParts = splitUsdActual(hadUsd.length ? Math.round(hadUsd.reduce((t,m)=>t+Number(m.usdActual),0)*100)/100 : '', xsp.don.length ? perItem.concat([xsp.don]) : perItem);
     const payload = edit
       ? {action:'editBundle',bundle:edit.bundle,location:loc,items,legs:L,extraDon,...(xShip ? {extraShip:true} : {}),disc,pending,dueamt,duecur,name,phone,comments,changeamt,changecur,override:true,
-         ts:tsVal,subRegion:sv,withRasika:rkV}
+         ts:tsVal,subRegion:sv,withRasika:rkV,...(freeLoc ? {freeLoc} : {})}
       : {action:'sellBundle',keepBundleId:bundleId,location:loc,items,legs:L,extraDon,...(xShip ? {extraShip:true} : {}),disc,pending,dueamt,duecur,name,phone,comments,
          ts:tsVal,changeamt,changecur,override:true,subRegion:sv,withRasika:rkV};
     if(shipV!==undefined) payload.ship = shipV;   // b633
@@ -19406,8 +19464,8 @@ function bundleModal(edit){
           if(mine[i]){ Object.assign(mine[i], set, tsVal ? {ts:tsVal} : {}, n===1 && edit && !/^\d+ book/.test(mine[i].comments||'') ? {comments} : {comments:note}); return; }
           while(used.has(bundleId+'_'+next)) next++;
           used.add(bundleId+'_'+next);
-          st.sales.push(Object.assign({saleId:bundleId+'_'+next,ts:at,location:loc,type:it.pre?'PREORDER':'SALE',bookId:it.bookId,qty:1,delivered:!it.pre,comments:note,bundle:bundleId}, set, seller));
-          if(!it.pre) invAdd(st,loc,it.bookId,-1);
+          st.sales.push(Object.assign({saleId:bundleId+'_'+next,ts:at,location:loc,type:it.pre?'PREORDER':'SALE',bookId:it.bookId,qty:1,delivered:!it.pre,comments:note,bundle:bundleId}, it.free && !it.pre && freeLoc ? {dsource:DSRC_WAREHOUSE, dfrom:freeLoc} : {}, set, seller));
+          if(!it.pre) invAdd(st,it.free && freeLoc ? freeLoc : loc,it.bookId,-1);
         });
         if(xsp.don.length){
           const set = Object.assign({name,phone,usdActual:usdParts[items.length]}, owe(xsp.donDue), legFields(xsp.don));
@@ -31531,19 +31589,21 @@ const deliverSend = (id, bundle, from, payType) => Object.assign(bundle ? {actio
   {fromStock:!!from, fromLoc:from}, payType ? Object.assign({payType}, poPaySend(bundle ? bundle + '_1' : id)) : {});
 function deliverStart(id, bundle){
   const all = (STATE.sales||[]).filter(s=>bundle ? s.bundle===bundle : s.saleId===id);
-  const members = all.filter(s=>s.type==='PREORDER' && !s.delivered);
+  let members = all.filter(s=>s.type==='PREORDER' && !s.delivered);
+  const fw = faRows(all), main = members.filter(m=>!fw.includes(m)), ask = faAsk(all, main, (members[0]||{}).location); if(ask) members = main;   // b741: the free copies have their own box
   if(!members.length) return;
   const need = {}; members.forEach(m=>need[m.bookId]=(need[m.bookId]||0)+1);
   const at = deliverEvent(need, members[0].location), pend = all.filter(pendingFlag);
   const plan = INST_ON && all.some(s=>instPlanFor(s));
-  deliverPay(pend.length && !plan ? Object.assign({}, pend[0], legFields(pend.reduce((a,m)=>a.concat(legs(m)),[]))) : null, !!at, t=>{
-    if(!at) return deliverPickModal(id, bundle, t);
-    commit(deliverSend(id, bundle, at, t), st=>deliverApply(st, members, bundle, at, t), 'Delivered from ' + locName(at));
-  });
+  deliverPay(pend.length && !plan ? Object.assign({}, pend[0], legFields(pend.reduce((a,m)=>a.concat(legs(m)),[]))) : null, !!at, (t, free)=>{
+    if(!at) return deliverPickModal(id, bundle, t, free);
+    commit(Object.assign(deliverSend(id, bundle, at, t), free||{}), st=>{ deliverApply(st, members, bundle, at, t); if(free) faApply(st, id, bundle, free.free, free.freeLoc, true); }, 'Delivered from ' + locName(at));
+  }, ask, members.length > 1 ? members.length + ' books' : bookById(members[0].bookId).name);
 }
-async function deliverPickModal(id, bundle, payType){
+async function deliverPickModal(id, bundle, payType, free){
+  const fw = free && bundle ? faRows((STATE.sales||[]).filter(s=>s.bundle===bundle)) : [];   // b741
   const members = bundle
-    ? (STATE.sales||[]).filter(s=>s.bundle===bundle && s.type==='PREORDER' && !s.delivered)
+    ? (STATE.sales||[]).filter(s=>s.bundle===bundle && s.type==='PREORDER' && !s.delivered && !fw.includes(s))
     : [(STATE.sales||[]).find(s=>s.saleId===id)].filter(Boolean);
   if(!members.length) return;
   const x = members[0], n = members.length;
@@ -31616,7 +31676,7 @@ async function deliverPickModal(id, bundle, payType){
   const send0 = fromStock => {
     if(fromStock && !covers(src)){ $('#modalErr').textContent = 'Stock has changed — not enough there any more. Choose another place.'; return; }
     const from = fromStock ? src : '';
-    commit(deliverSend(id, bundle, from, payType), st=>deliverApply(st, members, bundle, from, payType), 'Delivered');
+    commit(Object.assign(deliverSend(id, bundle, from, payType), free||{}), st=>{ deliverApply(st, members, bundle, from, payType); if(free) faApply(st, id, bundle, free.free, free.freeLoc, true); }, 'Delivered');
   };
   /* b328 (Gita): "Did this require shipping costs?" Yes puts the cost on this
      book (a postage cost, Code.gs bookCostCalc_), or, with no cost known for

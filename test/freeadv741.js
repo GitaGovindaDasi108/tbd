@@ -33,7 +33,9 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
     let r;
     if (!practice) { r = await A('owner', { action: 'setFreeAdv', location: 'ev_g', book: adv }); ck(T + 'not there yet', !r.ok && /practice app only/.test(r.error), r);
       r = await O({ action: 'sellBundle', keepBundleId: 'Bl', location: 'ev_g', items: [{ bookId: big[0] }, { bookId: adv }], legs: [{ type: 'Cash', cur: 'INR', amt: 900 }], override: true });
-      const l = await rows('Bl'); ck(T + 'a sale of two books is shared over both, as before', l.length === 2 && l.every(x => x.p1type === 'Cash' && x.p1amt > 0), l); continue; }
+      const l = await rows('Bl'); ck(T + 'a sale of two books is shared over both, as before', l.length === 2 && l.every(x => x.p1type === 'Cash' && x.p1amt > 0), l);
+      await O({ action: 'sell', saleId: 'Sl', location: 'ev_g', bookId: big[0], legs: [{ type: 'Cash', cur: 'INR', amt: 500 }], override: true }); await O({ action: 'editSale', saleId: 'Sl', type: 'SALE', location: 'ev_g', bookId: big[0], legs: [{ type: 'Cash', cur: 'INR', amt: 500 }], free: { bookId: adv, n: 1 }, freeLoc: 'ev_g' });
+      ck(T + 'an edit there adds nothing', !(await S()).sales.find(x => x.saleId === 'Sl').bundle); continue; }
     if (mode === 'practice') { await O({ action: 'setFreeAdv', location: 'ev_g', book: adv }); ck(T + 'an App Developer has it', (await ev('ev_g')).freeAdv === adv);
       ck(T + 'someone training does not see it', !(await ev('ev_g', 'el')).freeAdv); r = await A('el', { action: 'setFreeAdv', location: 'ev_g', book: 'no' }); ck(T + '…and cannot change it', !r.ok, r); continue; }
     // The pre-set.
@@ -75,6 +77,52 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
     r = await sell('sel', 'B6', [one, free], { extraDon: 50 }); l = await rows('B6'); ck(T + 'with a donation too', r.ok && l.length === 3 && l.find(x => x.bookId === big[0]).p1amt === 450 && l.some(gift) && l.find(x => x.type === 'DONATION').p1amt === 50, l);
     r = await sell('sel', 'B7', [free, free]); ck(T + 'never free books alone', !r.ok && !(await rows('B7')).length, r);
     r = await sell('sel', 'B8', [one].concat(Array(99).fill(free))); ck(T + 'never more than the shelf has', !r.ok && /Only/.test(r.error), r);
+    // Left out, then wanted after all: added in Edit of the sale, as a gift.
+    const sale = (w, id, x) => A(w, Object.assign({ action: 'sell', saleId: id, location: 'ev_g', bookId: big[0], legs: [{ type: 'Cash', cur: 'INR', amt: 500 }], override: true }, x));
+    const esale = (w, id, x) => A(w, Object.assign({ action: 'editSale', saleId: id, type: 'SALE', location: 'ev_g', bookId: big[0], legs: [{ type: 'Cash', cur: 'INR', amt: 500 }] }, x));
+    const F = (n, x) => Object.assign({ free: { bookId: adv, n }, freeLoc: 'ev_g' }, x);
+    const one1 = async id => (await S()).sales.filter(x => x.saleId === id)[0], lines = async id => { const o = await one1(id); return o && o.bundle ? rows(o.bundle) : o ? [o] : []; };
+    let q1 = await qty(adv); await sale('sel', 'S1'); const s1 = await one1('S1'); r = await esale('sel', 'S1', F(1)); l = await lines('S1');
+    ck(T + 'left out by mistake: added in Edit as a gift, the sale itself untouched', r.ok && l.length === 2 && l[0].saleId === 'S1' && l[0].p1amt === 500 && l[0].ts === s1.ts && gift(l[1]) && l[1].soldBy === s1.soldBy && l[1].location === 'ev_g' && await qty(adv) === q1 - 1, [r.error, l]);
+    r = await esale('sel', 'S1', F(1)); ck(T + 'sent twice, added once', r.ok && (await lines('S1')).length === 2 && await qty(adv) === q1 - 1, r);
+    r = await A('sel', { action: 'undoLast' }); l = await lines('S1'); ck(T + '↶ takes it back, one sale again', r.ok && l.length === 1 && !l[0].bundle && await qty(adv) === q1, [r, l, await qty(adv)]);
+    r = await A('sel', { action: 'redoLast' }); ck(T + '↷ gives it again', r.ok && (await lines('S1')).length === 2 && await qty(adv) === q1 - 1, r);
+    r = await edit('sel', 'S1', [one]); ck(T + 'and it can be taken off again', r.ok && (await lines('S1')).length === 1 && await qty(adv) === q1, r);
+    await sale('sel', 'S2'); r = await esale('sel', 'S2', F(99)); ck(T + 'never more than the shelf has, and nothing changes', !r.ok && /Only/.test(r.error) && (await lines('S2')).length === 1 && !(await one1('S2')).bundle && await qty(adv) === q1, r);
+    r = await esale('sel', 'S2', { free: { bookId: big[1], n: 1 } }); ck(T + 'only an Adventures', !r.ok && !(await one1('S2')).bundle, r);
+    r = await esale('sel', 'S2', F(1, { freeLoc: 'wh_m' })); ck(T + 'a seller cannot take it off another region’s shelf', !r.ok && /does not cover/.test(r.error), r);
+    await sale('owner', 'S3'); r = await esale('owner', 'S3', F(1)); r = await A('owner', { action: 'deleteBundle', bundle: 'S3' }); ck(T + 'deleted: the free one goes back too', r.ok && await qty(adv) === q1 && !(await one1('S3')), r);
+    // Pre-orders: the free one waits with the book, and is given with it.
+    const P = { bookId: big[0], pre: true }, pf = { bookId: adv, pre: true, free: true }, N = { name: 'Madhava' }, open = x => x.type === 'PREORDER' && !x.delivered;
+    const bw = await qty(big[0]); r = await sell('sel', 'P1', [P, pf], N); l = await rows('P1'); ck(T + 'pre-order: both wait, no stock leaves, the price is the Big Book’s', r.ok && l.every(open) && l[0].p1amt === 500 && gift(l[1]) && await qty(adv) === q1 && await qty(big[0]) === bw, [r.error, l]);
+    r = await edit('sel', 'P1', [P, pf], N); ck(T + '…an untouched edit changes nothing', r.ok && !(await rows('P1')).some(x => x.editedBy), await rows('P1'));
+    const give = (w, id, x) => A(w, Object.assign({ action: 'markDeliveredBundle', bundle: id, fromStock: true, fromLoc: 'ev_g' }, x));
+    r = await give('sel', 'P1', F(1)); l = await rows('P1'); ck(T + 'handed over: both given, off the event’s shelf', r.ok && l.length === 2 && l.every(x => x.type === 'SALE' && x.dsource) && await qty(adv) === q1 - 1 && await qty(big[0]) === bw - 1, [r.error, l]);
+    r = await give('sel', 'P1', F(1)); ck(T + '…sent twice, given once', (await rows('P1')).length === 2 && await qty(adv) === q1 - 1, r);
+    await A('sel', { action: 'undoLast' }); l = await rows('P1'); ck(T + '↶ both wait again', l.length === 2 && l.every(open) && await qty(adv) === q1 && await qty(big[0]) === bw, l);
+    r = await give('sel', 'P1', F(0)); l = await rows('P1'); ck(T + 'declined at hand-over: only the Big Book is given', r.ok && l.length === 1 && l[0].type === 'SALE' && await qty(adv) === q1 && await qty(big[0]) === bw - 1, l);
+    await sell('sel', 'P2', [P, pf], N); r = await give('sel', 'P2'); ck(T + 'an older app gives both, as any pre-order', r.ok && (await rows('P2')).every(x => x.type === 'SALE') && await qty(adv) === q1 - 1, r); q1 = await qty(adv);
+    await sell('sel', 'P3', [P, pf], Object.assign({ pending: true, legs: [{ type: 'Pending', cur: 'INR', amt: 500 }] }, N)); r = await give('sel', 'P3', F(1, { payType: 'Cash' })); l = await rows('P3'); ck(T + 'paid while handing over: the free one stays a gift', r.ok && l[0].p1type === 'Cash' && l[0].paid && gift(l[1]) && l[1].type === 'SALE', l); q1--;
+    await sell('sel', 'P4', [P, pf], N); r = await give('sel', 'P4', F(99)); l = await rows('P4'); ck(T + 'too few Adventures: refused, and nothing is handed over', !r.ok && l.length === 2 && l.every(open) && await qty(adv) === q1, [r, l]);
+    r = await give('sel', 'P4', F(1, { freeLoc: 'wh_m' })); ck(T + '…nor off another region’s shelf', !r.ok && (await rows('P4')).every(open), r);
+    await sale('sel', 'P5', Object.assign({ isPreorder: true }, N)); r = await A('sel', F(1, { action: 'markDelivered', saleId: 'P5', fromStock: true, fromLoc: 'ev_g' })); l = await lines('P5'); ck(T + 'a pre-order taken without one: given at hand-over', r.ok && l.length === 2 && gift(l[1]) && l[1].dsource && l.every(x => x.type === 'SALE') && await qty(adv) === q1 - 1, [r.error, l]); q1--;
+    const txt = JSON.stringify(await A('owner', { action: 'activity' })); ck(T + 'the Activity Log says so', /Delivered a pre-order: [^"]*, with [^"]* free for Madhava/.test(txt), txt.slice(0, 900));
+    r = await A('owner', { action: 'deleteBundle', bundle: 'P5' }); ck(T + '…deleted: back on the event’s shelf', r.ok && await qty(adv) === q1 + 1, r); q1++;
+    await sale('sel', 'P6', Object.assign({ isPreorder: true }, N)); r = await esale('sel', 'P6', F(1, Object.assign({ type: 'PREORDER' }, N))); l = await lines('P6'); ck(T + 'added in Edit of a waiting pre-order: it waits too', r.ok && l.length === 2 && l.every(open) && await qty(adv) === q1, [r.error, l]);
+    r = await sell('sel', 'P7', [one, P, free, pf], N); l = await rows('P7'); ck(T + 'one bought and one pre-ordered: one free now, one later', r.ok && l.filter(gift).length === 2 && l.filter(x => gift(x) && open(x)).length === 1 && await qty(adv) === q1 - 1, l);
+    r = await give('sel', 'P7', F(1)); l = await rows('P7'); ck(T + '…and the other with its book', r.ok && l.length === 4 && !l.some(open) && await qty(adv) === q1 - 2, l); q1 -= 2;
+    // Handed over from the warehouse, the person is now at the event: Edit takes it off the event's shelf.
+    await sell('owner', 'P8', [P, P], N); await O({ action: 'adjustStockBulk', location: 'wh_d', items: [{ bookId: big[0], delta: 5 }], override: true, movePrefix: 'Mw' }); await give('owner', 'P8', { fromLoc: 'wh_d' });
+    r = await edit('owner', 'P8', [{ bookId: big[0] }, { bookId: big[0] }, free], Object.assign({ location: 'ev_g', freeLoc: 'ev_g' }, N)); l = await rows('P8'); ck(T + 'came back later for a pre-order already given', r.ok && l.some(gift) && l.filter(x => x.dsource).length === 2 && await qty(adv) === q1 - 1, [r.error, l]); q1--;
+    // A pre-order of the spreadsheet: one line, and its next visit leaves the gift alone.
+    const K = (await O({ action: 'poSheetSet', seasonId: SA, bookId: big[0], title: 'Pre-orders', url: 'https://docs.google.com/spreadsheets/d/127x05oEh2nvcPjD9mheAhlIbAjy5_Fu7HqP3OcBI2gg/edit' })).result.key;
+    const sync = (header, rw) => srv.request({ postData: { contents: JSON.stringify({ action: 'poSheetSync', key: K, header, rows: rw }) } }).then(JSON.parse);
+    const H = ['Timestamp', 'Your Legal Name', 'Your Email', 'Your Phone number', 'Number of books', 'I will pick up the book in this city', 'payment', 'Book Handed over', 'Remarks'], RW = [['12/20/2026 10:00:00', 'Radha', 'r@example.com', '1', '1', 'Delhi', 'yes', 'No', '']];
+    r = await sync(H, RW); const po = (await S()).sales.find(x => /^po/.test(x.saleId));
+    ck(T + 'sheet pre-order there', !!po, r);
+    if (po) { r = await A('sel', F(1, { action: 'markDelivered', saleId: po.saleId, fromStock: true, fromLoc: 'ev_g' })); l = await lines(po.saleId); ck(T + 'sheet pre-order handed over at the event with a free one', r.ok && l.length === 2 && gift(l[1]) && po.saleId.indexOf(l[0].bundle + '_') === 0 && await qty(adv) === q1 - 1, [r.error, l]);
+      r = await sync(H, RW); l = await lines(po.saleId); ck(T + 'the sheet’s next visit leaves both', l.length === 2 && l.every(x => x.type === 'SALE') && (await S()).sales.filter(x => /^po/.test(x.saleId)).length === 2, [r, l]);
+      r = await A('owner', { action: 'deleteBundle', bundle: l[0].bundle, poBack: true }); l = (await S()).sales.filter(x => /^po/.test(x.saleId)); ck(T + 'taken back to the To Do: the free one is back on the shelf', r.ok && l.length === 1 && open(l[0]) && await qty(adv) === q1, [r, l]); }
     r = await A('owner', { action: 'sell', saleId: 'Sg', location: 'ev_g', bookId: big[0], legs: [{ type: 'Gift', cur: 'INR', amt: 0 }], override: true }); ck(T + 'an ordinary gift is as before', r.ok, r);
   }
   t.forEach(([n, ok]) => console.log((ok ? 'PASS ' : 'FAIL ') + n));

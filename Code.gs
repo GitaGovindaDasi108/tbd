@@ -5114,12 +5114,13 @@ function assertAllowed_(who, action, params) {
      paid or delivered by anyone selling in that season, wherever it was
      ordered. Its copy still comes off one of their own shelves. */
   if (PO_SHEET_ACTS_[action] && !who.hqSeller && poSheetSaleFor_(params, who)) {   // b574: of their own region only
-    if (params.fromLoc && params.fromStock !== false) {
+    [params.fromStock === false ? '' : params.fromLoc, params.freeLoc].forEach(function (from) {   // b741: the free copies' shelf too
+      if (!from) return;
       var poAllowed = {};
       if (who.role === 'seller') (who.eventIds || [who.eventId]).forEach(function (id) { if (id) poAllowed[id] = 1; });
       else whoLocs_(who).forEach(function (l) { poAllowed[l] = 1; });
-      if (!poAllowed[String(params.fromLoc)]) throw new Error('This link does not cover ' + locLabel_(String(params.fromLoc)) + '.');
-    }
+      if (!poAllowed[String(from)]) throw new Error('This link does not cover ' + locLabel_(String(from)) + '.');
+    });
     // b647: nor may the money be put at an event that is not theirs.
     if (params.payLoc && !whoCovers_(who, String(params.payLoc))) throw new Error('This link does not cover ' + locLabel_(String(params.payLoc)) + '.');
     return;
@@ -5172,7 +5173,7 @@ function assertAllowed_(who, action, params) {
   }
 
   var ssConf = action === 'saleShipSet' && saleShipConfOnly_(params);   // b642: the devotee in charge of delivery confirmation
-  ['location', 'from', 'to', 'fromLoc'].forEach(function (f) {
+  ['location', 'from', 'to', 'fromLoc', 'freeLoc'].forEach(function (f) {
     var v = params[f];
     if (v && !allowed[String(v)] && !ssConf) {
       throw new Error('This link does not cover ' + locLabel_(String(v)) + '.');
@@ -5826,8 +5827,46 @@ function freeLast_(items) {
   var free = items.filter(function (it) { return it.free; }); if (!free.length) return items;
   var sold = items.filter(function (it) { return !it.free; });
   if (!sold.length) throw new Error('A free book goes with a book that is sold.');
-  if (free.some(function (it) { return it.pre; })) throw new Error('A free book is given at once, so it cannot be a pre-order.');
   return sold.concat(free);
+}
+/* b741 (Gita, 1 Jan 2027: "if someone accidentally unchecks the box and needs it to be a free adventure, or if someone says no and
+   then comes back for their adventures, we can add the free adventures as a gift. Pre-orders - please change this."): the free
+   copies of a sale that is there already, p.free = {bookId, n}, off the shelf p.freeLoc.
+   Edit of one Big Book: the sale has n of them. Handing over a pre-order (deliver): those waiting with it are given, up to n,
+   the rest are taken off, and any more are added. A sale of one book becomes a transaction, as a donation makes it (b666);
+   one from the pre-order sheet under its row's own name, which the sheet's visits know. A copy joined to a pre-order still
+   waiting waits with it and takes no stock. */
+function freeSet_(p, deliver) {
+  if (!FREE_ADV_ON_ || !p.free) return;
+  var hit = p.bundle ? null : saleRowById_(String(p.saleId)), bun = String(p.bundle || (hit && hit.o.bundle) || '');
+  var books = (bun ? bundleMembers_(bun) : hit ? [hit.o] : []).filter(function (m) { return String(m.type) !== 'DONATION'; });
+  var fr = freeRows_(books), par = books.filter(function (m) { return fr.indexOf(m) < 0; })[0];
+  if (!par || isGiftRow_(par)) return;
+  var waits = function (m) { return String(m.type) === 'PREORDER' && !isDelivered_(m); };
+  var id = String(p.free.bookId || ''), n = Math.max(0, Math.min(200, Math.floor(Number(p.free.n) || 0))), pre = !deliver && waits(par);
+  if (n) { var b = bookById_(id); if (!b || b.cat !== 'aotm') throw new Error('Choose one of the Adventures.'); }
+  var loc = String(par.location), shelf = String(p.freeLoc || '') || restoreLocOf_(par) || loc;
+  var mine = deliver ? fr.filter(waits) : fr, keep = mine.filter(function (m) { return String(m.bookId) === id; }).slice(0, n), more = n - keep.length;
+  var take = pre ? 0 : more + (deliver ? keep.length : 0), map = loadInvMap_();
+  if (take > 0 && getQty_(map, shelf, id) < take) throw new Error('Only ' + Math.max(0, getQty_(map, shelf, id)) + ' \u00d7 ' + bookName_(id) + ' at ' + locLabel_(shelf) + '. Untick the free Adventures, or choose another. Nothing was changed.');
+  var before = _rebuilding; _rebuilding = true;
+  try { mine.forEach(function (m) { if (keep.indexOf(m) < 0) doDeleteSale({ saleId: String(m.saleId) }); }); } finally { _rebuilding = before; }
+  if (deliver) keep.forEach(function (m) { doMarkDelivered({ saleId: String(m.saleId), fromStock: true, fromLoc: shelf }); });
+  if (more < 1) return;
+  if (!bun) {
+    bun = poBaseOf_(par.saleId) || String(par.saleId);
+    dbUpdate_('_sales', firstOnly_({ saleId: String(par.saleId) }), { bundle: bun });
+    if (bun !== String(par.saleId) && dbHas_('_cash')) dbUpdate_('_cash', { purpose: 'RASIKA', changeRef: String(par.saleId) }, { changeRef: bun });
+  }
+  if (!pre) { map = loadInvMap_(); addQty_(map, shelf, id, -more); saveInvMap_(map); markDirty_(shelf); }
+  for (var i = 0, k = 0; i < more; i++) {
+    while (saleIdTaken_(par.saleId + '_f' + k) || isDeleted_(par.saleId + '_f' + k)) k++;
+    var nid = appendSale_({ saleId: par.saleId + '_f' + k, soldBy: par.soldBy, soldById: par.soldById, location: loc, type: pre ? 'PREORDER' : 'SALE', bookId: id, qty: 1,
+      ts: par.ts, legs: [{ type: 'Gift', cur: String(par.p1cur || 'USD'), amt: 0 }], name: par.name, phone: par.phone, comments: par.comments, bundle: bun });
+    // Off another shelf than the sale's own place, it goes back there if the sale is deleted.
+    if (!pre && (deliver || shelf !== loc)) dbUpdate_('_sales', firstOnly_({ saleId: nid }), { dsource: DSRC_WAREHOUSE, dfrom: shelf, deliveredBy: String(_cashBy || '') });
+  }
+  markDirty_(loc);
 }
 
 function doSetTransferPre(p) {
@@ -9963,12 +10002,14 @@ function doEditBundle(p) {
     fresh.push(i);
   });
   var sameBooks = !fresh.length && !pool.length;
-  var need = {}, map = loadInvMap_();
-  fresh.forEach(function (i) { if (!items[i].pre) need[items[i].book.id] = (need[items[i].book.id] || 0) + 1; });
-  Object.keys(need).forEach(function (id) {
-    var have = getQty_(map, loc, id) + pool.filter(function (m) { return String(m.bookId) === id && restoreLocOf_(m) === loc; }).length;
-    if (need[id] > have && need[id] > have + reconSpare_(loc, id))      // b595: an edit where the stock is below 0
-      throw new Error('Only ' + have + ' \u00d7 ' + bookName_(id) + ' available at ' + locLabel_(loc) + ', but the transaction needs ' + need[id] + ' more. Nothing was changed.');
+  var need = {}, map = loadInvMap_(), freeLoc = FREE_ADV_ON_ && String(p.freeLoc || '') || loc;   // b741: where the free copies come from
+  var shelfOf = function (it) { return (it.free ? freeLoc : loc) + '|' + it.book.id; };
+  fresh.forEach(function (i) { if (!items[i].pre) need[shelfOf(items[i])] = (need[shelfOf(items[i])] || 0) + 1; });
+  Object.keys(need).forEach(function (k) {
+    var at = k.split('|')[0], id = k.split('|')[1];
+    var have = getQty_(map, at, id) + pool.filter(function (m) { return String(m.bookId) === id && restoreLocOf_(m) === at; }).length;
+    if (need[k] > have && need[k] > have + reconSpare_(at, id))      // b595: an edit where the stock is below 0
+      throw new Error('Only ' + have + ' \u00d7 ' + bookName_(id) + ' available at ' + locLabel_(at) + ', but the transaction needs ' + need[k] + ' more. Nothing was changed.');
   });
 
   // What changed about the money?
@@ -10027,7 +10068,7 @@ function doEditBundle(p) {
   pool.forEach(takeOff);
   if (Object.keys(need).length) {
     map = loadInvMap_();
-    Object.keys(need).forEach(function (id) { addQty_(map, loc, id, -need[id]); });
+    Object.keys(need).forEach(function (k) { addQty_(map, k.split('|')[0], k.split('|')[1], -need[k]); });
     saveInvMap_(map);
   }
   var used = {}, next = 0; all.forEach(function (m) { used[String(m.saleId)] = 1; });
@@ -10045,12 +10086,13 @@ function doEditBundle(p) {
     }
     while (used[bundle + '_' + next]) next++;
     used[bundle + '_' + next] = 1; wrote = true;
-    appendSale_({ saleId: bundle + '_' + next, soldBy: keep.by, soldById: keep.id, editedBy: note, location: loc,
+    var nid = appendSale_({ saleId: bundle + '_' + next, soldBy: keep.by, soldById: keep.id, editedBy: note, location: loc,
       type: it.pre ? 'PREORDER' : 'SALE', bookId: it.book.id, qty: 1, ts: ts, legs: sp.perItem[i], pending: pending && !it.free,
       dueamt: dueamt, duecur: dueamt > 0 ? p.duecur : '', disc: discs[i], usdActual: usdParts[i], bundle: bundle,
       changeamt: i === chgAt ? p.changeamt : 0, changecur: i === chgAt ? p.changecur : '',
       name: p.name !== undefined ? p.name : books[0].name, phone: p.phone !== undefined ? p.phone : books[0].phone,
       comments: noteOf(books[0].comments) });
+    if (it.free && !it.pre && freeLoc !== loc) { dbUpdate_('_sales', firstOnly_({ saleId: nid }), { dsource: DSRC_WAREHOUSE, dfrom: freeLoc }); markDirty_(freeLoc); }
   });
   // The extra: its own row stays, changes its amount, or goes.
   if (sameMoney) extras.forEach(function (m) { put(m, {}); });
@@ -10102,6 +10144,12 @@ var PENDING_TYPE_ = 'Pending';
 
 function doMarkDeliveredBundle(p) {
   var members = bundleMembers_(p.bundle);
+  if (FREE_ADV_ON_ && p.free) {   // b741: the free copies waiting with it are given, or not, as chosen at the table
+    var fr = freeRows_(members.filter(function (m) { return String(m.type) !== 'DONATION'; }));
+    members = members.filter(function (m) { return fr.indexOf(m) < 0 && String(m.type) === 'PREORDER' && !isDelivered_(m); });
+    if (!members.length) return;
+    freeSet_(p, true);
+  }
   // Deliver each undelivered pre-order in the bundle from the chosen source.
   members.forEach(function (m) {
     if (String(m.type) === 'PREORDER' && !isDelivered_(m)) {
@@ -11305,6 +11353,7 @@ function doEditSale(p) {
   markDirty_(String(old.location));
   if (newLoc !== String(old.location)) markDirty_(newLoc);
   rasikaSync_(String(old.bundle || '') || saleId, p.withRasika, p.by);   // b620
+  if (newType === 'SALE' || newType === 'PREORDER') freeSet_(p);   // b741
 }
 
 /* The words on a sale, and nothing else (b322, Gita: "Closing a region closes
@@ -11350,6 +11399,7 @@ function doMarkDelivered(p) {
     if (String(all[i].saleId) !== saleId) continue;
     var o = all[i];
     if (String(o.type) !== 'PREORDER') throw new Error('That record is already a completed sale.');
+    if (p.free) freeSet_(p, true);   // b741
 
     var loc = String(o.location), bookId = String(o.bookId);
     var book = bookById_(bookId) || { name: bookId };
@@ -14449,13 +14499,18 @@ function describe_(action, p, result, moves, who) {
     case 'markDelivered': case 'markDeliveredBundle': {
       var dIds = action === 'markDelivered' ? [String(p.saleId || '')] : ((_activityBefore && _activityBefore.pre) || []);
       var dRows = objectsOf_('_sales').filter(function (x) { return dIds.indexOf(String(x.saleId)) >= 0; });
+      var dBun = FREE_ADV_ON_ && dRows[0] && String(dRows[0].bundle || ''), dSale = dBun ? bundleMembers_(dBun) : [], dFree = freeRows_(dSale.filter(function (x) { return String(x.type) !== 'DONATION'; })).filter(function (x) {
+        return dIds.indexOf(String(x.saleId)) >= 0 || (p.free && Number(p.free.n) > 0 && /_f\d+$/.test(String(x.saleId)) && isDelivered_(x)); });   // b741
+      var dSold = dRows.filter(function (x) { return !dFree.some(function (y) { return String(y.saleId) === String(x.saleId); }); });
+      if (dSold.length) dRows = dSold; else dFree = [];
       if (!dRows.length) return null;
       var dt = {};
       dRows.forEach(function (x) { dt[String(x.bookId)] = (dt[String(x.bookId)] || 0) + 1; });
       var d0 = dRows[0];
       var dWhat = dRows.length > 1 ? plural_(dRows.length, 'pre-order') + ' (' + titlesText_(dt) + ')'
                                    : 'a pre-order: ' + bookName_(String(d0.bookId || ''));
-      d = { text: 'Delivered ' + dWhat + (d0.name ? ' for ' + d0.name : '') + ' at ' + locLabel_(String(d0.location)) +
+      var dft = {}; dFree.forEach(function (x) { dft[String(x.bookId)] = (dft[String(x.bookId)] || 0) + 1; });
+      d = { text: 'Delivered ' + dWhat + (dFree.length ? ', with ' + titlesText_(dft) + ' free' : '') + (d0.name ? ' for ' + d0.name : '') + ' at ' + locLabel_(String(d0.location)) +
                   (p.fromStock === false || p.fromStock === 'false' ? ', from outside the system'
                     : ', from ' + locLabel_(String(d0.dfrom || p.fromLoc || homeWarehouse_(String(d0.location))))) +
                   (String(p.payType || '').trim() ? ' — marked paid: ' + String(p.payType).trim() : '') };
@@ -14491,6 +14546,7 @@ function describe_(action, p, result, moves, who) {
       var sb = _activityBefore && _activityBefore.sale, sa = saleSnap_(action, p) || sb;
       if (!sa) return null;
       var paid = /^markPaid/.test(action);
+      if (action === 'editSale' && FREE_ADV_ON_ && p.free && Number(p.free.n) > 0) sa.what += ', with ' + (Number(p.free.n) > 1 ? p.free.n + ' \u00d7 ' : '') + bookName_(String(p.free.bookId)) + ' free';   // b741
       d = { text: (paid ? 'Marked as paid: ' : 'Edited a sale: ') + sa.what + ' at ' + locLabel_(sa.loc) +
                   (sb && sb.pay !== sa.pay ? ' — payment ' + sb.pay + ' → ' + sa.pay : ' — ' + sa.pay) };
       locs[sa.loc] = 1;
