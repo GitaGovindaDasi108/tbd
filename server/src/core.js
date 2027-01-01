@@ -43,7 +43,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   /* b718 (Gita, live Build Note #40, 30 Dec 2026: "Nothing from practice should show up in 'view as' 'training' for anyone except
      app developer. Go through every line of code and make sure this is true."): the server's practice-first rules are set again
      on every request, off for a trainee (Training, View as, everyone but App Developers), so they get the live app's rules. */
-  const practiceRules = on => { on = !!practice && on; app.setLyGrossOn_(on); app.setYears_(true, on); app.setPast_(on); app.setFreeAdv_(on); app.setEvPre_(on); };   // setPast_: b727, a tour from before the app; practice first; setFreeAdv_: b741, a free Adventures with every Big Book sold; setEvPre_: b742, an event's own choices among its region's Pre-Settings
+  const practiceRules = on => { on = !!practice && on; app.setLyGrossOn_(on); app.setYears_(true, on); app.setPast_(on); app.setEvPre_(on); };   // setPast_: b727, a tour from before the app; practice first; setEvPre_: b742, an event's own choices among its region's Pre-Settings
   /* b720: not setSellerOwnOn_ here: that rule (a seller changes only their own sales) is live since b454, and b718 had switched
      it off for the live app and for trainees. */
   practiceRules(true);
@@ -52,6 +52,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   app.setFarSend_(true);   // b683: a Regional Lead sends books to any region or season; live since b724
   app.setRasNow_(true);   // b684: cash given to Rasika by name is with her at once; live since b724
   app.setGpayClose_(true);   // b623: an event closes only once its out-of-house GPays are transferred; live since b626 (Gita, 27 Dec)
+  app.setFreeAdv_(true);   // b741: a free Adventures with every Big Book sold; live since b743 (Gita, 1 Jan 2027)
   app.setXferPre_(true);   // b682: a region's Pre-Settings; live since b691 (Gita, 29 Dec 2026)
   // (in practiceRules) if (practice) app.setLyGrossOn_(true);   // b674: last year's gross sales, for the WhatsApp report; practice first
   // (in practiceRules) app.setYears_: b716, data years (2027 fresh, 2026 kept); live since b724, only practice is ahead of 1 January

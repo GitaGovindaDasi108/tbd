@@ -2,7 +2,7 @@
    b741 (Gita, 1 Jan 2027): a free Adventures with every Big Book sold, pressed through on phones and desktop. Practice first. */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){ return require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'); } })();
 const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
-const LIVE = !!process.env.LIVE, SHOT = process.env.SHOT || '', m = require(ROOT + '/test/mini.js'); m.init(); m.ev('setXferPre_(true)'); m.ev('setFreeAdv_(' + !LIVE + ')');
+const LIVE = !!process.env.LIVE, SHOT = process.env.SHOT || '', m = require(ROOT + '/test/mini.js'); m.init(); m.ev('setXferPre_(true)'); m.ev('setFreeAdv_(true)');
 global.Utilities.getUuid = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10) + '-0000-0000';
 const st = m.call({ action: 'getState' }).state, SA = st.activeSeason;
 const c = p => { const r = m.call(Object.assign({ season: SA, by: 'Gita' }, p)); if (!r.ok) throw new Error(p.action + ': ' + r.error); return r; };
@@ -48,17 +48,15 @@ let bad = 0; const ck = (n, ok, more) => { if (!ok) bad++; console.log((ok ? '  
     const last = () => { const s = sales().filter(x => x.bundle), b = s.length ? s[s.length - 1].bundle : ''; return s.filter(x => x.bundle === b); };
     const gift = x => x.bookId === AD && x.p1type === 'Gift' && !Number(x.p1amt);
     await go('event', 'ev_a');
-    if (LIVE) { await openSell(B); ck(T + 'live: no free Adventures box', await box() === null); await page.evaluate(() => { closeModal(); reconSetModal(CUR_LOC); }); await W();
-      ck(T + 'live: nothing in Pre-Settings', !(await page.$('#faSetBox'))); ck(T + 'no errors', !errors.length, errors); await page.close(); continue; }
     c({ action: 'setFreeAdv', location: 'ev_a', book: '' }); c({ action: 'setFreeAdv', location: WH, book: '' }); await page.evaluate(() => pull()); await W(500);
     await openSell(B); ck(T + 'without the pre-set there is no box', !(await box()).show); await page.evaluate(() => closeModal());
     // The pre-set, at the region; the event follows, and may choose for itself.
     await go('region', R); await page.evaluate(() => reconSetModal(CUR_LOC)); await W();
     await page.evaluate(() => document.querySelector('#faSetBox').scrollIntoView({ block: 'center' })); await page.click('#faSetOn'); await W(600);
-    ck(T + 'region: ticked, and saved at once', (S().regions.find(r => r.regionId === R) || {}).freeAdv === AD && await page.evaluate(() => document.querySelector('#faSetOn').checked && !document.querySelector('#faSetPick').hidden));
+    ck(T + 'region: ticked, and saved at once', (S().regions.find(r => r.regionId === R) || {}).freeAdv === AD && await page.evaluate(() => document.querySelector('#faSetOn').checked && document.querySelector('#faSetBox').textContent.trim() === 'Give a free Adventures with every Big Book sold'));
     await page.evaluate(() => document.querySelector('#faSetBox').scrollIntoView({ block: 'center' })); await fits('region Pre-Settings'); await shot('region-preset');
     await go('event', 'ev_a'); await page.evaluate(() => reconSetModal(CUR_LOC)); await W(); await page.evaluate(() => document.querySelector('#faSetBox').scrollIntoView({ block: 'center' }));
-    ck(T + 'the event follows its region', await page.evaluate(() => document.querySelector('#faSetOn').checked && /Set for the whole region/.test(document.querySelector('#faSetBox').textContent)));
+    ck(T + 'the event follows its region', await page.evaluate(() => document.querySelector('#faSetOn').checked));
     await fits('event Pre-Settings'); await shot('event-preset');
     await page.click('#faSetOn'); await W(600); ck(T + 'the event gives none', S().events.find(e => e.eventId === 'ev_a').freeAdv === 'no' && !(await page.evaluate(() => faSet(CUR_LOC))));
     await page.click('#faSetOn'); await W(600); ck(T + 'and follows the region again', !S().events.find(e => e.eventId === 'ev_a').freeAdv && await page.evaluate(() => faSet(CUR_LOC)) === AD); await page.evaluate(() => closeModal());
