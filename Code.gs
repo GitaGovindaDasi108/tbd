@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b744';
+var SERVER_BUILD = 'b745';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1382,6 +1382,7 @@ function handle(e) {
         case 'instPay':          result = doInstPay(params); break;
         case 'giveChange':       doGiveChange(params);       break;
         case 'handoverCash':     doHandoverCash(params, who); break;
+        case 'cashPile':         doCashPile(params); break;   // b745
         case 'handoverAnswer':   doHandoverAnswer(params, who); break;
         case 'handoverSort':     result = doHandoverSort(params, who); break;
         case 'reconOwner':       doReconOwner(params, who); break;
@@ -4765,7 +4766,7 @@ var SELLER_ACTIONS = {
   // b539: ↶ ↷ for everyone; each person reaches only their own changes (undoMine_).
   undoLast:1, redoLast:1,
   // Cash handed from a seller to their Event Lead; who may confirm is checked inside (b223).
-  handoverCash:1, handoverAnswer:1,
+  handoverCash:1, handoverAnswer:1, cashPile:1,   // cashPile: b745, the Cash person (checked inside)
   // b499: approve or re-open an automatic closing (the leads of that place; checked inside).
   autoCloseAnswer:1,
   // b457: a flagged handover marked sorted, and who reconciles a place (checked inside).
@@ -11510,17 +11511,19 @@ function doGiveChange(p) {
    the Cash Tracker — the cash was already the event's; this records which
    person has it, so a seller's "cash with me" goes down only once confirmed. */
 var HANDOVER_HEADERS = ['id','ts','location','fromId','fromName','toId','toName','amounts','status','answeredAt','answeredBy',
-                        'expected','flag','sortedBy','sortedAt'];
+                        'expected','flag','sortedBy','sortedAt','pile'];
 function handoversAll_() {
   if (!dbHas_('_handovers')) return [];
   return objectsOf_('_handovers').filter(function (h) { return h && h.id; }).map(function (h) {
     var a = {}; try { a = JSON.parse(String(h.amounts || '{}')) || {}; } catch (e) { a = {}; }
-    return { id: String(h.id), ts: h.ts, location: String(h.location || ''),
+    var o = { id: String(h.id), ts: h.ts, location: String(h.location || ''),
              fromId: String(h.fromId || ''), fromName: String(h.fromName || ''),
              toId: String(h.toId || ''), toName: String(h.toName || ''), amounts: a,
              status: String(h.status || 'waiting'), answeredAt: h.answeredAt ? dateText_(h.answeredAt) : '',
              answeredBy: String(h.answeredBy || ''), expected: handoverExp_(h.expected), flag: String(h.flag || ''),
              sortedBy: String(h.sortedBy || ''), sortedAt: h.sortedAt ? dateText_(h.sortedAt) : '' };
+    if (CASHTO_ON_ && h.pile) o.pile = new Date(h.pile).toISOString();   // b745
+    return o;
   });
 }
 function handoverExp_(v) {
@@ -11622,6 +11625,52 @@ function handWho_(loc) {
   var parts = ['cash', ''];
   for (var i = 0; i < parts.length; i++) { var o = reconOwnerOf_(loc, parts[i]); if (o && o.email && o.email !== _meEmail) return o; }
   return null;
+}
+/* b745 (Gita, 1 Jan 2027: "The person set as cash lead sees a "transfer to reconciliation" - which then in the reconcile function
+   shows them that they've confirmed the cash made it into the cash pile. Then, they get a reminder to transfer the total from
+   reconciliation to Rasika."): what the Cash person holds at each place, their own takings and what they were handed, is marked
+   as in the pile. Practice first. */
+var CASHTO_ON_ = false;
+function setCashTo_(v) { CASHTO_ON_ = !!v; }
+function doCashPile(p) {
+  if (!CASHTO_ON_) throw new Error('This is in the practice app for now.');
+  if (!dbHas_('_handovers')) dbCreate_('_handovers', HANDOVER_HEADERS);
+  dbAddCols_('_handovers', HANDOVER_HEADERS);
+  var now = new Date(), items = (Array.isArray(p.items) ? p.items : []).slice(0, 200).map(function (it) {
+    return { id: String((it || {}).id || '').replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 40), loc: placeOf_((it || {}).location), amounts: cleanAmounts_((it || {}).amounts) }; });
+  if (!items.length) throw new Error('There is no cash to transfer.');
+  items.forEach(function (it) { var o = reconOwnerOf_(it.loc, 'cash');
+    if (!o || !_meEmail || o.email !== _meEmail) throw new Error('Only the person set for the cash at ' + locLabel_(it.loc) + ' can transfer it to reconciliation.'); });
+  var have = {}; objectsOf_('_handovers').forEach(function (h) { have[String(h.id)] = 1; });
+  items.forEach(function (it) {
+    var mine = function (h) { return String(h.location) === it.loc && String(h.status) === 'received' && String(h.flag) !== 'pass' && !h.pile && String(h.toId || '').toLowerCase() === _meEmail; };
+    if (objectsOf_('_handovers').some(mine)) dbUpdate_('_handovers', mine, { pile: now });
+    if (Object.keys(it.amounts).length && it.id && !have[it.id]) dbInsert_('_handovers', { id: it.id, ts: now, location: it.loc, fromId: _meEmail, fromName: _cashBy, toId: _meEmail, toName: _cashBy,
+      amounts: JSON.stringify(it.amounts), status: 'received', answeredAt: now, answeredBy: _cashBy, expected: JSON.stringify(it.amounts), flag: '', sortedBy: '', sortedAt: '', pile: now });
+    markDirty_(it.loc);
+  });
+}
+/* What this person put into reconciliation and has not sent on: {loc: {cur: amount}}, and when. As cashPileLeft in index.html. */
+function cashPileLeft_(email) {
+  var out = {}, t0 = {}, own = {}, last = {}, ms = function (v) { var t = v ? new Date(v).getTime() : 0; return isNaN(t) ? 0 : t; };
+  handoversAll_().forEach(function (h) {
+    if (h.status !== 'received' || h.flag === 'pass' || h.toId.toLowerCase() !== email) return;
+    if (!h.pile) { if (h.fromId.toLowerCase() !== email) return;
+      if (!(h.location in own)) { var o = reconOwnerOf_(h.location, 'cash'); own[h.location] = !!(o && o.email === email); } if (!own[h.location]) return; }
+    var t = ms(h.pile || h.ts), m = out[h.location] = out[h.location] || {}, z = t0[h.location] = t0[h.location] || {};
+    last[h.location] = Math.max(last[h.location] || 0, t);
+    Object.keys(h.amounts).forEach(function (c) { m[c] = round2_((m[c] || 0) + (Number(h.amounts[c]) || 0)); z[c] = z[c] === undefined ? t : Math.min(z[c], t); });
+  });
+  if (!Object.keys(out).length) return { left: out, at: last };
+  objectsOf_('_cash').forEach(function (c) {
+    var z = t0[String(c.fromAcct)]; if (!z || String(c.kind) !== 'MOVE' || z[String(c.cur)] === undefined || /^(FLOAT|RASIKA)/.test(String(c.purpose || '')) || ms(c.ts) < z[String(c.cur)]) return;
+    if (c.ofId && String(c.ofId).toLowerCase() !== email) return;
+    var m = out[String(c.fromAcct)]; m[c.cur] = round2_(m[c.cur] - (Number(c.amt) || 0));
+  });
+  Object.keys(out).forEach(function (l) {
+    Object.keys(out[l]).forEach(function (c) { var n = out[l][c] > 0.004 ? round2_(Math.min(out[l][c], cashBalance_(l, c))) : 0; if (n > 0.004) out[l][c] = n; else delete out[l][c]; });
+    if (!Object.keys(out[l]).length) delete out[l]; });
+  return { left: out, at: last };
 }
 function doHandoverAnswer(p, who) {
   var id = String(p.id || '');
@@ -14697,6 +14746,8 @@ function describe_(action, p, result, moves, who) {
         locs[isRegionBank_(a) ? String((regionById_(regionOfBank_(a)) || {}).whLoc || '') : a] = 1; });
       d = { text: 'Transferred ' + Object.keys(cpT).map(function (c) { return cpT[c] + ' ' + c; }).join(' and ') + ' cash to ' + (cpTo === 'BANK' ? 'Rasika' : (cashPersonOf_(cashPersonLoc_(cpTo)) || {}).name || locLabel_(cpTo)) + ' (from ' + Object.keys(cpF).join(', ') + ')' + note,
             undo: _cashIds.length ? { type: 'cash', ids: _cashIds.slice() } : null }; break;
+    case 'cashPile':   // b745
+      d = { text: 'Transferred ' + (p.items || []).map(function (it) { locs[String(it.location)] = 1; return Object.keys(it.total || {}).map(function (c) { return it.total[c] + ' ' + c; }).join(' and ') + ' cash at ' + locLabel_(String(it.location)); }).join(', ') + ' to reconciliation' }; break;
     case 'cashDelete':   d = { text: 'Deleted a cash entry' }; break;
     case 'cashEdit':     d = { text: 'Changed a cash entry' }; break;
     case 'cashResetBank': case 'cashResetAcct': case 'cashResetAll': d = { text: 'Reset cash records' }; break;
@@ -17570,6 +17621,11 @@ function noticesFor_(who, grant, email, opts) {
     add({ key: 'csh:' + h.id, group: 'todo', kind: 'cash', loc: String(h.location || ''), at: at(h.ts),
           text: (h.fromName || 'A seller') + ' handed you ' + Object.keys(a).map(function (c) { return r2Text_(a[c]) + ' ' + c; }).join(' + ') + ' — Received?' });
   });
+  // b745: cash in reconciliation, until it is with Rasika.
+  if (CASHTO_ON_ && money && email && dbHas_('_handovers')) { var pl = cashPileLeft_(email);
+    Object.keys(pl.left).forEach(function (l) { if (!regs[regionOf(l)]) return;
+      add({ key: 'cpl:' + l + ':' + pl.at[l], group: 'todo', kind: 'cashpile', loc: l, at: pl.at[l],
+            text: Object.keys(pl.left[l]).map(function (c) { return r2Text_(pl.left[l][c]) + ' ' + c; }).join(' + ') + ' is in reconciliation at ' + locLabel_(l) + '. Transfer it to Rasika.' }); }); }
   /* b457: a handover that did not match what the records say the seller held
      goes on the To Do of whoever reconciles that place (else the lead it was
      handed to), until it is marked sorted. */
