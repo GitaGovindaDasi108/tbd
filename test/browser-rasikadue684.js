@@ -2,7 +2,8 @@
    b684: a Regional Lead's region page shows what is to go to Rasika in place of the money totals.
    b686: cash person by person: My cash (to Rasika) and Cash owed by others; a transfer of mine never touches another's. */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){ return require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'); } })();
-const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..'), SHOT = process.env.SHOT || '', PRACTICE = !process.env.LIVE;
+const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..'), SHOT = process.env.SHOT || '', PRACTICE = !process.env.LIVE,
+  DUE = PRACTICE ? 'cash you collected and still hold Give to Rasika' : 'due to Rasika Transfer', CASHBTN = PRACTICE ? '[data-act="cashto"]' : '[data-act="rasdue"][data-type="Cash"]';   // b745: who cash goes to next, practice first
 require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server', 'build.cjs')], { stdio: 'ignore' });
 (async () => {
   const { DatabaseSync } = require('node:sqlite'), t = [], ck = (n, ok) => t.push([n, !!ok]);
@@ -44,7 +45,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
     await page.evaluate(() => goTo('region', 'rg_vr')); await page.waitForTimeout(700); const T = await top(); await shot('region');
     const panel = await page.evaluate(() => !!document.querySelector('#payPanelRegion').offsetParent);
     const rep = await page.evaluate(() => buildReport('', {}));
-    ck(`${z.tag}: My cash is only my own 2,500; the rest is owed by others, by name; a box for each other type (${T})`, /MY CASH ₹2,500 due to Rasika Transfer/i.test(T) && /CASH OWED BY OTHERS ₹10,000\.50 /i.test(T) && /No one named yet ₹1,000/.test(T) && /₹9,000\.50/.test(T) && /KUBERA GPAY ₹900 due to Rasika Transfer/i.test(T) && /CARD ₹650 due to Rasika Transfer/i.test(T) && !/Main GPay|7,?777/i.test(T));
+    ck(`${z.tag}: My cash is only my own 2,500; the rest is owed by others, by name; a box for each other type (${T})`, new RegExp('MY CASH ₹2,500 ' + DUE, 'i').test(T) && /CASH OWED BY OTHERS ₹10,000\.50 /i.test(T) && /No one named yet ₹1,000/.test(T) && /₹9,000\.50/.test(T) && /KUBERA GPAY ₹900 due to Rasika Transfer/i.test(T) && /CARD ₹650 due to Rasika Transfer/i.test(T) && !/Main GPay|7,?777/i.test(T));
     ck(`${z.tag}: no money totals on the region's page or in its report`, !/Total Collections|Pending Payments|Expenses/i.test(T) && !panel && !/COLLECTIONS BY PAYMENT/i.test(rep) && !/7,?777/.test(rep));
     ck(`${z.tag}: books sold stay`, /6 ?sold/i.test(T));
     ck(`${z.tag}: nothing cut off or past the edge`, !(await over()).length && await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
@@ -57,9 +58,9 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
     await click('#rdGo'); await page.waitForTimeout(900); const T1 = await top(); ck(`${z.tag}: the Card box goes once transferred (${T1})`, !/CARD/i.test(T1) && !(await shown()));
     await page.evaluate(() => { const b = document.querySelector('#undoBtn') || [...document.querySelectorAll('button')].find(x => /undo/i.test(x.id + x.title + (x.getAttribute('aria-label') || ''))); b.click(); }); await page.waitForTimeout(500);
     await page.evaluate(() => { const b = [...document.querySelectorAll('.overlay.show .btn-primary')].filter(x => x.offsetParent).pop(); if (b) b.click(); }); await page.waitForTimeout(1800); ck(`${z.tag}: undo brings it back`, /CARD ₹650/i.test(await top()));
-    await click('[data-act="rasdue"][data-type="Cash"]'); await page.waitForTimeout(400); await shot('cash'); ck(`${z.tag}: Cash's button opens Transfer Cash to Rasika, which fits`, await fits() && /Rasika Siromani/.test(await page.evaluate(() => document.querySelector('#modal').innerText)));
+    await click(CASHBTN); await page.waitForTimeout(400); await shot('cash'); ck(`${z.tag}: Cash's button opens Transfer Cash to Rasika, which fits`, await fits() && /Rasika Siromani/.test(await page.evaluate(() => document.querySelector('#modal').innerText)));
     ck(`${z.tag}: only my own cash is offered (${(await page.evaluate(() => document.querySelector('#modal').innerText)).replace(/\s+/g, ' ')})`, /2,?500/.test(await page.evaluate(() => document.querySelector('#modal').innerText)) && !/12,?000|9,?000|1,?000/.test(await page.evaluate(() => document.querySelector('#modal').innerText)));
-    await page.fill('#modal .ct-amt', '2000'); await click('#ctSome'); await page.waitForTimeout(1500); const T2 = await top(); await shot('after'); ck(`${z.tag}: 2,000 given: 500 of mine left, the others' as it was (${T2})`, /MY CASH ₹500 due/i.test(T2) && /OTHERS ₹10,000\.50 /i.test(T2) && !(await shown()));
+    await page.fill('#modal .ct-amt', '2000'); await click('#ctSome'); await page.waitForTimeout(1500); const T2 = await top(); await shot('after'); ck(`${z.tag}: 2,000 given: 500 of mine left, the others' as it was (${T2})`, new RegExp('MY CASH ₹500 ' + DUE, 'i').test(T2) && /OTHERS ₹10,000\.50 /i.test(T2) && !(await shown()));
     const H = await page.evaluate(() => { const keep = STATE, st = JSON.parse(JSON.stringify(STATE)), h = { id: 'Hz', location: 'ev_v', fromId: 'x@example.com', fromName: 'X', toId: 'ras@example.com', toName: 'Rasika Siromani', amounts: { INR: 500 }, status: 'waiting' };
       (st.handovers = st.handovers || []).push(h); rasikaTakes(st, h); rasikaTakes(st, h); const was = cashBalance('ev_v', 'INR'); STATE = st; const o = { st: h.status, left: was - cashBalance('ev_v', 'INR'), holds: cashPeopleAt('ev_v').lead.holds.INR || 0 }; STATE = keep; return o; });
     ck(`${z.tag}: on the page too, cash given to Rasika is with her at once, once ${JSON.stringify(H)}`, H.st === 'received' && H.left === 500);
@@ -68,7 +69,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
       await page.waitForFunction(e => typeof STATE !== 'undefined' && STATE && STATE.events && ME && ME.email === e, w + '@example.com', { timeout: 30000 }); await page.evaluate(() => goTo('region', 'rg_vr')); await page.waitForTimeout(900); const R = await top(); await shot(w);
       if (w === 'sl') { ck(`${z.tag}: a Season Lead sees Cash owed by others at a region, totals as before (${R})`, /Total Collections/i.test(R) && /OTHERS ₹10,500\.50/i.test(R) && /Lead ₹500/.test(R) && !/MY CASH/i.test(R));
         await page.evaluate(() => goTo('season')); await page.waitForTimeout(900); const Q = await top(); ck(`${z.tag}: and for the whole season (${Q})`, /OTHERS ₹10,500\.50/i.test(Q)); }
-      else ck(`${z.tag}: whoever logged a sale sees it as My cash, due to Rasika (${R})`, /MY CASH ₹9,000\.50 due to Rasika Transfer/i.test(R) && !/OTHERS/i.test(R));
+      else ck(`${z.tag}: whoever logged a sale sees it as My cash, due to Rasika (${R})`, new RegExp('MY CASH ₹9,000\\.50 ' + DUE, 'i').test(R) && !/OTHERS/i.test(R));
       ck(`${z.tag}: nothing past the edge for ${w}`, !(await over()).length && await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)); }
     ck(`${z.tag}: no page errors ${JSON.stringify(errors.slice(0, 2))}`, !errors.length); await ctx.close();
   }));

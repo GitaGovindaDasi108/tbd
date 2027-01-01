@@ -43,7 +43,8 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   /* b718 (Gita, live Build Note #40, 30 Dec 2026: "Nothing from practice should show up in 'view as' 'training' for anyone except
      app developer. Go through every line of code and make sure this is true."): the server's practice-first rules are set again
      on every request, off for a trainee (Training, View as, everyone but App Developers), so they get the live app's rules. */
-  const practiceRules = on => { on = !!practice && on; app.setLyGrossOn_(on); app.setYears_(true, on); app.setPast_(on); };   // setPast_: b727, a tour from before the app; practice first
+  let CASHTO = false;   // b745: who cash goes to next (Gita, 1 Jan 2027); practice first
+  const practiceRules = on => { on = !!practice && on; app.setLyGrossOn_(on); app.setYears_(true, on); app.setPast_(on); app.setCashTo_(on); CASHTO = on; };   // setPast_: b727, a tour from before the app; practice first
   /* b720: not setSellerOwnOn_ here: that rule (a seller changes only their own sales) is live since b454, and b718 had switched
      it off for the live app and for trainees. */
   practiceRules(true);
@@ -1415,8 +1416,13 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     const P = places(), mine = auth.grantsOf(me), owner = auth.isOwner(me);
     const all = auth.allGrants();
     const together = people.groupsOf(P, mine, ROLES_APART), whole = auth.isAdmin(me);   // b568: roles that share a place work together
+    /* b745 (Gita, 1 Jan 2027: "When there is no person set, it should say the name of the Regional Lead."): the Regional Leads of the
+       regions a role sells in, its Season Leads where a region has none. */
+    const rlsOf = rid => { const r = P.regions[rid]; if (!r) return []; const of = (role, id) => all.filter(x => x.role === role && x.placeId === id);
+      const L = of('RL', rid); return (L.length ? L : of('SL', r.seasonId)).map(x => ({ email: x.email, name: x.name || x.googleName || x.email.split('@')[0], regionId: rid })); };
     const grants = mine.map(g => {
       const d = people.describe(P, g);
+      if (CASHTO && !isTrainee(me)) { const k = (people.ROLES[g.role] || {}).kind, L = (k === 'event' ? [(P.events[g.placeId] || {}).regionId] : k === 'region' ? [g.placeId] : g.role === 'GS' ? Object.keys(P.regions) : []).flatMap(rlsOf); if (L.length) d.rls = L; }
       if (d.usable) d.group = whole ? 'all:' : together[g.id];
       // At an event: its Event Leads by name, so a Seller can "Hand your cash to Gita" (b223).
       if ((people.ROLES[g.role] || {}).kind === 'event') d.leads = all.filter(x => x.role === 'EL' && x.placeId === g.placeId && x.email !== me)
