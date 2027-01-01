@@ -31,7 +31,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   }));
   for (const z of [{ tag: 'iPhone', w: 390, h: 844 }, { tag: 'Android', w: 360, h: 740 }, { tag: 'desktop', w: 1280, h: 900 }]) await Promise.all(Object.keys(who).map(async w => {
     const page = await browser.newPage({ viewport: { width: z.w, height: z.h } }), errors = []; page.on('pageerror', e => errors.push(e.message));
-    await page.addInitScript(k => { localStorage.setItem('tbs_session', k); }, w);
+    await page.addInitScript(require('./rcall.js')); await page.addInitScript(k => { localStorage.setItem('tbs_session', k); }, w);
     await page.route('**/*', async route => { const url = route.request().url();
       if (url.includes('script.google.com')) { let q = {}; try { q = JSON.parse(route.request().postData() || '{}'); } catch (e) {} return route.fulfill({ status: 200, contentType: 'application/json', body: await as(w, q) }); }
       if (url.startsWith('http://app.test/')) { const rel = new URL(url).pathname.replace(/^\/+/, '') || 'index.html', f = path.join(ROOT, rel === 'config.js' ? 'test/config.test.js' : rel);

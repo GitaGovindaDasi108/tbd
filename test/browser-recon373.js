@@ -79,7 +79,7 @@ const API = 'http://api.test/';
   const browser = await chromium.launch();
   async function open(email, name, width, q) {
     const ctx = await browser.newContext({ viewport: { width, height: 900 } });
-    await ctx.addInitScript(tok => { window.__TOKEN = tok; }, await token(email, name));
+    await ctx.addInitScript(require('./rcall.js')); await ctx.addInitScript(tok => { window.__TOKEN = tok; }, await token(email, name));
     const page = await ctx.newPage();
     page.on('pageerror', e => errors.push(email + ': ' + e.message));
     page.on('dialog', d => d.accept());

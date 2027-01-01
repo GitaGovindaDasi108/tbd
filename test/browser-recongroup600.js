@@ -46,7 +46,7 @@ async function setup(practice) {
     await S.O({ action: 'createEvent', eventId: id, name: 'Fair', regionId: 'rg_it' }); await S.O({ action: 'adjustStockBulk', location: id, items: [{ bookId: S.B, delta: 10 }], override: true });
     const sell = (type, amt, i) => S.O({ action: 'sell', saleId: 's' + type[0] + i, location: id, bookId: S.B, legs: [{ type, cur: 'EUR', amt }], soldBy: 'owner' });
     await sell(N3[0], 10, 1); await sell(N3[1], 20, 1); await sell(N3[2], 30, 1); await sell('Cash', 5, 1); await p.at(id);
-    const money = async () => { await p.evaluate(e => { reconModal(e); reconGoStep(1); }, id); await p.waitForTimeout(250); };
+    const money = async () => { await p.evaluate(e => { reconModal(e, '', true); reconGoStep(1); }, id); await p.waitForTimeout(250); };
     const see = () => p.evaluate(() => { const g = document.querySelector('#modal .rc-grp'); return { grp: g ? g.innerText.replace(/\s+/g, ' ') : '', val: g ? g.querySelector('.rc-pin').value : '', diff: g ? g.querySelector('.cl-diff').textContent : '', rows: [...document.querySelectorAll('#rcPay .rc-pin')].map(i => i.dataset.t), tx: document.querySelector('#modal').textContent }; });
     const save = async () => { await p.evaluate(() => reconGoStep(2)); await p.click('#rcSave'); await p.waitForTimeout(600); };
     const pays = async () => { const m = {}; (await S.state()).recon.filter(r => r.kind === 'pay').sort((a, b) => a.ts < b.ts ? -1 : 1).forEach(r => { m[r.ptype] = [r.expected, r.counted, r.status]; }); return m; };

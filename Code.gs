@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b747';
+var SERVER_BUILD = 'b748';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1938,14 +1938,35 @@ function hqSellerState_(st) {
     var w = homeWarehouse_(s.location); if (!w) return;
     var m = st.heldOthers[w] = st.heldOthers[w] || {}; m[s.bookId] = (m[s.bookId] || 0) + 1;
   });
+  /* b748 (Gita, 1 Jan 2027: a Global Seller named for the Cash at an event must be able to reconcile it): of the places where
+     they are named for Cash or Digital payments, what those payments come to in the records: the amounts of that part only,
+     with no buyer, and that part's counts and handed-over cash. Nothing more of anyone's money. */
+  var rc = {}, named = (st.recon || []).some(function (r) { return r.kind === 'owner' && (r.ptype === 'cash' || r.ptype === 'digital') && String(r.answer || '').toLowerCase() === me; });
+  if (me && named) gsPlaces_(objectsOf_('_regions'), objectsOf_('_events')).forEach(function (l) {
+    var P = ['cash', 'digital'].filter(function (pt) { var o = reconOwnerOf_(l, pt); return !!o && o.email === me; }); if (!P.length) return;
+    var mineT = function (t) { return !!t && t !== 'Gift' && P.indexOf(t === 'Cash' ? 'cash' : 'digital') >= 0; };
+    var slim = function (x) { var o = { saleId: x.saleId, bundle: x.bundle, ts: x.ts, location: l, pending: x.pending, paid: x.paid };
+      if (mineT(x.p1type)) { o.p1type = x.p1type; o.p1cur = x.p1cur; o.p1amt = x.p1amt; }
+      if (mineT(x.p2type)) { o.p2type = x.p2type; o.p2cur = x.p2cur; o.p2amt = x.p2amt; }
+      o.pmore = (x.pmore || []).filter(function (g) { return g && mineT(g.type); }).map(function (g) { return { type: g.type, cur: g.cur, amt: g.amt }; });
+      return o.p1type || o.p2type || o.pmore.length ? o : null; };
+    var at = (st.sales || []).filter(function (x) { return String(x.payAt ? x.payAt.l : x.location) === l; }), have = {};
+    (st.sales || []).forEach(function (x) { have[String(x.saleId)] = 1; });
+    (st.poPays || []).forEach(function (x) { if (String(x.location) === l && !have[String(x.saleId)]) at.push(x); });
+    rc[l] = { parts: P, sales: at.map(slim).filter(Boolean), cash: P.indexOf('cash') < 0 ? [] : (st.cash || []).filter(function (c) {
+      return (String(c.toAcct) === l && c.kind === 'ADJUST' && c.purpose === 'RECON') || (String(c.fromAcct) === l && c.kind === 'MOVE' && c.purpose === 'RASIKA');
+    }).map(function (c) { return { kind: c.kind, purpose: c.purpose, fromAcct: c.fromAcct, toAcct: c.toAcct, cur: c.cur, amt: c.amt }; }) };
+  });
+  var rcHas = function (l, pt) { return !!rc[l] && rc[l].parts.indexOf(pt) >= 0; };
+  st.rcRec = rc;
   st.sales = (st.sales || []).filter(function (s) { return own(s.soldById, s.soldBy); });
   st.sales.forEach(function (s) { ids[String(s.saleId)] = 1; if (s.bundle) ids[String(s.bundle)] = 1; });
-  if (st.handovers) st.handovers = st.handovers.filter(function (h) { return own(h.fromId, h.fromName) || String(h.toId || '').toLowerCase() === me; });
+  if (st.handovers) st.handovers = st.handovers.filter(function (h) { return own(h.fromId, h.fromName) || String(h.toId || '').toLowerCase() === me || rcHas(String(h.location), 'cash'); });
   if (st.instPlans) st.instPlans = st.instPlans.filter(function (r) { return ids[String(r.id)] || ids[String(r.saleId)] || ids[String(r.bundle)]; });
   if (st.saleShips) st.saleShips = st.saleShips.filter(function (r) { return ids[String(r.id)]; });
   if (st.payTx) st.payTx = st.payTx.filter(function (x) { return String(x.ownerId || '').toLowerCase() === me; });
   st.cash = (st.cash || []).filter(function (c) { return String(c.ofId || c.byId || '').toLowerCase() === me; });
-  if (st.recon) st.recon = st.recon.filter(function (r) { return r.kind === 'owner'; });
+  if (st.recon) st.recon = st.recon.filter(function (r) { return r.kind === 'owner' || (r.kind === 'pay' && rcHas(String(r.location), r.ptype === 'Cash' ? 'cash' : 'digital')); });
   st.change = []; st.costs = []; st.mismatches = []; delete st.poPays; delete st.past;
   return st;
 }
@@ -1997,7 +2018,7 @@ function comboStateJson_(who) {
     each.forEach(function (st, i) { if (parts[i].inventory) ssBooks = st.saleShips; else (st.saleShips || []).forEach(function (r) { ssOwn[String(r.id)] = r; }); });
     if (ssBooks) out.saleShips = ssBooks.map(function (r) { return ssOwn[String(r.id)] || r; });
   }
-  each.forEach(function (st) { if (st.heldOthers) out.heldOthers = st.heldOthers; });   // b735
+  each.forEach(function (st) { if (st.heldOthers) out.heldOthers = st.heldOthers; if (st.rcRec) out.rcRec = st.rcRec; });   // b735, b748
   out.poSheet = poSheetForRoles_(src.poSheet, parts);   // b574: what any of the roles may see
   out.elEvents = who.elEvents || [];
   out.combo = parts.map(function (w) {
@@ -16834,7 +16855,7 @@ function doRcDraft(p, who) {
 }
 /* Submitted: the saved one is finished with (not when passing what someone else sent in). */
 function rcDraftDone_(p) {
-  if (!_meEmail || p.rcHold) return;
+  if (!_meEmail || p.rcHold || p.keepDraft) return;   // b748: one kind of money counted on its own
   var k = rcDraftKey_(p.location); if (propGet_(k)) propDel_(k);
 }
 function rcDraftsIn_(json) {

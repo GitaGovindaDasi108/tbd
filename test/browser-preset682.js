@@ -22,6 +22,7 @@ let bad = 0; const ck = (n, ok, more) => { if (!ok) bad++; console.log((ok ? '  
   for (const [tag, width, height] of SIZES) {
     c({ action: 'setTransferPre', regionId: R, pre: {} });
     const page = await browser.newPage({ viewport: { width, height }, hasTouch: width < 900, deviceScaleFactor: SHOT ? 2 : 1 });
+    await page.addInitScript(require('./rcall.js'));
     const errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('dialog', d => d.accept());
     await page.route('**/*', async route => {
       const url = route.request().url(), J = b => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(b) });

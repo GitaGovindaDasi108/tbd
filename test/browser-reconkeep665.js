@@ -28,7 +28,7 @@ async function setup(practice) {
   const browser = await chromium.launch();
   const open = async (S, z, q, w) => {
     const page = await browser.newPage({ viewport: { width: z.w, height: z.h }, isMobile: !!z.touch, hasTouch: !!z.touch, deviceScaleFactor: SHOT ? 2 : 1 }); page.errs = []; page.on('pageerror', e => page.errs.push(e.message));
-    await page.addInitScript(() => { localStorage.setItem('tbs_session', 'owner'); localStorage.setItem('practice:tbs_session', 'owner'); });
+    await page.addInitScript(require('./rcall.js')); await page.addInitScript(() => { localStorage.setItem('tbs_session', 'owner'); localStorage.setItem('practice:tbs_session', 'owner'); });
     await page.route('**/*', async route => { const url = route.request().url();
       if (url.startsWith(API)) { let p = {}; try { p = JSON.parse(route.request().postData() || '{}'); } catch (e) {} const b = await S.as(p, w); if (/"ok":false/.test(b.slice(0, 40))) page.errs.push(p.action + ' ' + b.slice(0, 160)); return route.fulfill({ status: 200, contentType: 'application/json', body: b }); }
       if (url.startsWith('http://app.test/')) { const rel = new URL(url).pathname.replace(/^\/+/, '') || 'index.html', f = path.join(ROOT, rel);

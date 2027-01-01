@@ -35,7 +35,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   for (const z of [{ tag: 'iPhone', w: 390, h: 844 }, { tag: 'Android', w: 360, h: 740 }, { tag: 'desktop', w: 1280, h: 900 }]) for (const w of ['owner', 'uni', 'lead', 'inv', 'both']) {
     const page = await browser.newPage({ viewport: { width: z.w, height: z.h } }), errors = []; let me = null;
     page.on('pageerror', e => errors.push(e.message)); page.on('dialog', d => d.accept());
-    await page.addInitScript(k => { localStorage.setItem('tbs_session', k); }, w);
+    await page.addInitScript(require('./rcall.js')); await page.addInitScript(k => { localStorage.setItem('tbs_session', k); }, w);
     await page.route('**/*', async route => {
       const url = route.request().url();
       if (url.includes('script.google.com')) { let q = {}; try { q = JSON.parse(route.request().postData() || '{}'); } catch (e) {} const r = await J(w, q); return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(r) }); }
