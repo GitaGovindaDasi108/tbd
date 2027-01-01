@@ -43,7 +43,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   /* b718 (Gita, live Build Note #40, 30 Dec 2026: "Nothing from practice should show up in 'view as' 'training' for anyone except
      app developer. Go through every line of code and make sure this is true."): the server's practice-first rules are set again
      on every request, off for a trainee (Training, View as, everyone but App Developers), so they get the live app's rules. */
-  const practiceRules = on => { on = !!practice && on; app.setLyGrossOn_(on); app.setYears_(true, on); app.setPast_(on); };   // setPast_: b727, a tour from before the app; practice first
+  const practiceRules = on => { on = !!practice && on; app.setLyGrossOn_(on); app.setYears_(true, on); app.setPast_(on); app.setFreeAdv_(on); };   // setPast_: b727, a tour from before the app; practice first; setFreeAdv_: b741, a free Adventures with every Big Book sold
   /* b720: not setSellerOwnOn_ here: that rule (a seller changes only their own sales) is live since b454, and b718 had switched
      it off for the live app and for trainees. */
   practiceRules(true);

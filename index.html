@@ -3022,6 +3022,8 @@ html.ppf-on :is(.ptg-scroll,.pm-wrap,.fin-scroll,.fin-ovw,.xf-scroll,.sb-wrap){-
 .xd-cur{font-size:14px;color:var(--muted,#7a7368)}
 .xd-box.off .xd-row{opacity:.5}
 .xd-box .hint{margin-top:6px;overflow-wrap:anywhere}
+.xd-row[hidden],#faN[hidden]{display:none}#faRow{flex-wrap:wrap}#faN{flex:none;width:72px}#faPick{flex:1 1 210px;min-width:0}#faPick select{width:100%;min-width:0;text-overflow:ellipsis}#faN,#faPick select{box-sizing:border-box;height:41px;padding:0 11px;border:1.5px solid var(--line-d);border-radius:9px;background:#fff;color:var(--ink)}
+@media(max-width:600px){.log-item.fa-row .li-book{flex:1 1 calc(100% - 40px);min-width:0;white-space:normal}}.fa-set .field{margin:10px 0 4px}.fa-set .field[hidden]{display:none}
 .xd-bad{color:var(--clay)}
 .mix-est{font-size:11.5px;color:var(--muted);margin-top:2px}
 .mix-est:empty{display:none}
@@ -4037,7 +4039,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b740</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b741</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -5308,14 +5310,16 @@ function legs(s){const a=[];if(!s)return a;if(s.p1type)a.push({type:s.p1type,cur
   (Array.isArray(s.pmore)?s.pmore:[]).forEach(l=>{ if(l&&l.type) a.push({type:l.type,cur:l.cur,amt:Number(l.amt)||0}); });
   return a;}
 function legsUSD(s){return legs(s).reduce((t,l)=>t+toUSD(l.amt,l.cur),0);}
-function payLabel(s){const L=legs(s);if(!L.length)return '—';
+/* b741: a sale with free books reads as what was paid; its Gift is said in its title. */
+const soldLegs = s => { const L = legs(s), P = L.filter(l=>l.type!=='Gift'); return FREE_ADV_ON && s && s._bundle && P.length ? P : L; };
+function payLabel(s){const L=soldLegs(s);if(!L.length)return '—';
   return L.map(l=>`${l.type} ${fmt(l.amt, l.cur)} ${CUR_SYM[l.cur]||l.cur}`).join(' + ');}
 /* What was actually handed over, in the currency it was handed over in.
    No USD conversion here — the running totals above already do that. */
 /* The sales log's one-line amount, as HTML (b374, Gita chose "small grey
    capitals" so the payment type reads apart from the money: GPAY 4,300 ₹). */
 function amountLabel(s){
-  const L=legs(s); if(!L.length) return '—';
+  const L=soldLegs(s); if(!L.length) return '—';
   const ty = t => `<span class="pt-type">${esc(t)}</span>`;
   // b666: a sale with the buyer's shipping reads "Cash 2,500 ₹ + 300 ₹ shipping".
   if(SHIP_ONE_ON && s._bundle && s._ship > 0 && s._members){ const bk = {}, sh = {};
@@ -14883,8 +14887,9 @@ function logItemHTML(x, opts){
   if(x._bundle){
     // Each title once, with how many (b258): "Sri Radha (English) — 5".
     const c = {}, order = [];
+    const fr = faRows(x._members);   // b741
     x._members.forEach(m=>{
-      const k = esc(bookById(m.bookId).name) + (m.type==='PREORDER' && !m.delivered ? ' (pre-order)' : '');
+      const k = esc(bookById(m.bookId).name) + (fr.includes(m) ? ' (free)' : '') + (m.type==='PREORDER' && !m.delivered ? ' (pre-order)' : '');
       if(!c[k]){ c[k] = 0; order.push(k); } c[k]++;
     });
     det.push(['Books', order.map(k=>k + ' — ' + c[k]).join('<br>')]);
@@ -14969,7 +14974,7 @@ function logItemHTML(x, opts){
   /* b737 (Gita's live Build Note, 31 Dec 2026: "When we sell to ship, the name of the buyer needs to be listed on the summary. You can
      remove the payment type on the summary to make space for this."): a Sell to Ship line names its buyer; its amount loses the type. */
   const ssBuyer = SS_BUYER_ON && shp ? String(shp.name || x.name || '').trim() : '';
-  return `<div class="log-item ${rowKind?'kind-'+rowKind:''} ${shp ? 'ss-row ss-row-'+ssStage(shp).k : ''} ${pending?'pending':''} ${awaiting&&!pending?'awaiting':''} ${open?'open':''} ${needsRow2?'two':''} ${x._bundle?'bundle':''}"
+  return `<div class="log-item ${rowKind?'kind-'+rowKind:''} ${shp ? 'ss-row ss-row-'+ssStage(shp).k : ''} ${pending?'pending':''} ${awaiting&&!pending?'awaiting':''} ${open?'open':''} ${needsRow2?'two':''} ${x._bundle?'bundle':''}${x._bundle && faRows(x._members).length ? ' fa-row' : ''}"
     ${conOwner?`title="${esc(conOwner.name)}"`:''}
        data-act="expand" ${idAttr}>
     <div class="li-row">
@@ -15120,7 +15125,7 @@ function rcptHTML(members){
     </table></div>
     ${row('Total', esc(rcptMoneyOf(tot) || (legs(one).some(x=>x.type==='Gift') ? 'Gift' : '—')), 'srx-total')}
     ${curs.length===1 && curs[0]==='INR' ? `<div class="srx-words">${esc(rupeeWords(tot.INR))}</div>` : ''}
-    ${!pending || partial ? row('Payment Mode', esc(legs(one).map(l=>l.type).filter((t, i, a)=>a.indexOf(t)===i).join(' + ') || '—')) : ''}
+    ${!pending || partial ? row('Payment Mode', esc(soldLegs(one).map(l=>l.type).filter((t, i, a)=>a.indexOf(t)===i).join(' + ') || '—')) : ''}
     ${partial ? row('Amount Paid', esc(rcptMoneyOf(rcptSum(legs(one))))) : ''}
     ${pending ? row('Balance Due', esc(owed)) : ''}
     <div class="srx-thanks">Thank you!</div>
@@ -15572,7 +15577,7 @@ function saleStatusTags(x){
   else tags.add('paid');
   const awaiting = x._bundle ? (x._preCount>0) : (x.type==='PREORDER' && !x.delivered);
   if(awaiting) tags.add('todeliver');
-  if(isGift(x)) tags.add('gift');
+  if(isGift(x) || faRows(x._members).length) tags.add('gift');
   // Change owed back to the customer — on any line of a multiple-book sale.
   const owe = x._bundle ? (x._members||[]).some(m=>changeOwed(m)>0) : changeOwed(x)>0;
   if(owe) tags.add('change');
@@ -15718,11 +15723,11 @@ function shipFee(x){ return !!x && x.type==='DONATION' && /_s$/.test(String(x.sa
 const SHIP_ONE_ON = true;   // b676: live with EDIT_XD_ON, so an edited sale stays one box. b666: an edited sale's extra joins its transaction (see the Edit sale save)
 function realDon(x){ return !!x && x.type==='DONATION' && !shipFee(x); }
 function bundleTitle(x){
-  const books = x._members ? x._members.filter(m=>m.type!=='DONATION') : [];
-  const t = x._count===1 && books[0] ? bookById(books[0].bookId).name
+  const free = faRows(x._members), books = x._members ? x._members.filter(m=>m.type!=='DONATION' && !free.includes(m)) : [], count = x._count - free.length;
+  const t = count===1 && books[0] ? bookById(books[0].bookId).name
     : isPast(x) && books[0] && books.every(m=>m.bookId===books[0].bookId) ? bookById(books[0].bookId).name + ' — ' + x._count   // b730: a title's whole count
-    : (x._count+' Books');
-  return t + (x._don>0 ? ' + Donation' : '') + (x._ship>0 ? ' + Shipping' : '');
+    : (count+' Books');
+  return t + (free.length ? ' + ' + (free.length > 1 ? free.length + ' ' : '') + 'Free Adventures' : '') + (x._don>0 ? ' + Donation' : '') + (x._ship>0 ? ' + Shipping' : '');
 }
 function groupBundles(list){
   const byId={}, order=[], singles=[];
@@ -18260,6 +18265,96 @@ function splitUsdActual(total, perItem){
   return out;
 }
 
+/* ---- A free Adventures with every Big Book sold (b741, practice first) ----
+   Gita, 1 Jan 2027: "we are giving away a free adventures for every big book we sell. Most of the time, we give away the
+   adventures, sometimes we don't. We need a pre-set that allows for the adventures to auto-couple with the sale without the
+   adventures adding cost. We also need the ability to easily remove the adventures if the person declines it or if we forget
+   to give it."; "I was thinking a checkbox".
+   The pre-set is in Location Admin › Pre-Settings, a region's (its events follow it) or an event's own: freeAdv holds the title
+   given, 'no' at an event that gives none. The sale window then opens with the box ticked; unticked, nothing is given. In the
+   sale's Edit the same box takes the book off again (back on the shelf). The free copies are rows of the same sale, paid as Gift. */
+const FREE_ADV_ON = PRACTICE_NEW;
+const faRegion = (loc, st) => { const S = st||STATE||{}, e = (S.events||[]).find(x=>x.eventId===loc), h = (S.holders||[]).find(x=>x.holderId===loc);
+  return (S.regions||[]).find(r=>e ? r.regionId===e.regionId : h ? r.regionId===h.regionId : r.whLoc===loc) || null; };
+/* What an event takes from its region: nothing when it has its own settings. */
+const faFromRegion = loc => xpOwn(loc) ? '' : ((faRegion(loc)||{}).freeAdv || '');
+function faSet(loc){
+  if(!FREE_ADV_ON || !STATE) return '';
+  const e = (STATE.events||[]).find(x=>x.eventId===loc);
+  if(e && e.freeAdv) return e.freeAdv==='no' ? '' : e.freeAdv;
+  return e ? faFromRegion(loc) : ((faRegion(loc)||{}).freeAdv || '');
+}
+const faTitles = () => shelfBooks().filter(b=>isAotm(b) && !b.partnerId);
+/* The free copies of a sale: its gifts, when something else in it was sold (freeRows_ on the server). */
+function faRows(members){ const b = (members||[]).filter(m=>m.type!=='DONATION'), g = FREE_ADV_ON ? b.filter(isGift) : []; return g.length < b.length ? g : []; }
+function faHTML(){
+  return FREE_ADV_ON ? `<div class="xd-box fa-box" id="faBox" hidden>
+      <label class="xd-chk"><input type="checkbox" id="faOn"> <span id="faLbl">Free Adventures</span></label>
+      <div class="xd-row" id="faRow"><input id="faN" type="number" min="1" step="1" inputmode="numeric" aria-label="How many free Adventures"><span id="faPick"></span></div>
+      <div class="hint" id="faHint"></div>
+    </div>` : '';
+}
+/* A title chosen from a few: a plain drop-down, or a searchable one past three. */
+function faPick(box, id, list, cur, onPick){
+  const nm = b => b.name || '';
+  if(list.length > 3){ box.innerHTML = comboHTML(id, nm(list.find(b=>b.id===cur)||{}), 'Choose the title'); comboBind(id, list.map(b=>({v:b.id, l:nm(b)})), cur, v=>{ if(v) onPick(v); }); return; }
+  box.innerHTML = `<select id="${id}" aria-label="Which Adventures">${list.map(b=>`<option value="${esc(b.id)}"${b.id===cur ? ' selected' : ''}>${esc(nm(b))}</option>`).join('')}</select>`;
+  box.querySelector('select').addEventListener('change', e=>onPick(e.target.value));
+}
+/* o.loc(): where it is sold; o.big(): Big Books being bought; o.off(): not for this sale; o.taken(id): copies of that title
+   bought in the same sale; o.was: the free copies the sale being edited holds. */
+function faBind(o){
+  const none = {value:()=>({n:0}), refresh(){}}, box = $('#faBox'); if(!box) return none;
+  const was = o.was || [], on = $('#faOn'), num = $('#faN'); let pressed = !!o.edit, drawn = '', nBig = null, n = 0;
+  let id = was[0] ? was[0].bookId : faSet(o.loc());
+  if(!id && !was.length) return none;
+  const have = b => Math.max(0, invQty(o.loc(), b) + was.filter(m=>m.bookId===b).length - o.taken(b));
+  on.checked = o.edit ? was.length > 0 : true;
+  const shown = () => !o.off() && o.big() > 0;
+  function refresh(){
+    const big = o.big();
+    if(nBig===null){ nBig = big; n = was.length || big; }
+    else if(big!==nBig){ n = n===nBig ? big : Math.min(n, big); nBig = big; }   // one for every Big Book, unless fewer were typed
+    box.hidden = !shown(); if(box.hidden) return;
+    const list = faTitles().filter(b=>b.id===id || have(b.id) > 0), at = o.loc(), left = have(id), nm = (bookById(id)||{}).name || 'Adventures';
+    const key = list.map(b=>b.id).join() + '|' + id + '|' + at;
+    if(key!==drawn && !$('#faPick').contains(document.activeElement)){ drawn = key; faPick($('#faPick'), 'faBook', list, id, v=>{ id = v; drawn = ''; setTimeout(refresh, 0); }); }
+    if(!pressed) on.checked = left > 0;
+    const many = big > 1 || n > 1;
+    num.hidden = !many; if(document.activeElement!==num) num.value = n || '';
+    $('#faLbl').textContent = many ? 'Free Adventures with the Big Books' : 'Free Adventures with this Big Book';
+    $('#faRow').hidden = !on.checked && !left && list.length < 2; num.disabled = !on.checked; box.classList.toggle('off', !on.checked);
+    $('#faHint').innerHTML = on.checked ? (n > left ? `<span class="xd-bad">${left ? 'Only ' + left : 'No copies'} of ${esc(nm)} at ${esc(locName(at))}.</span>` : `Adds no cost. ${left} in stock here.`)
+      : left ? 'No free Adventures with this sale.' : `No copies of ${esc(nm)} at ${esc(locName(at))}, so none is given.`;
+  }
+  on.addEventListener('change', ()=>{ pressed = true; refresh(); });
+  num.addEventListener('input', ()=>{ n = Math.max(0, Math.floor(Number(num.value)||0)); refresh(); });
+  const body = $('#modal .m-body');
+  ['input','change','click'].forEach(ev=>body.addEventListener(ev, e=>{ if(!box.contains(e.target)) setTimeout(refresh, 0); }));
+  refresh();
+  return {refresh, value: ()=>{ refresh(); if(box.hidden || !on.checked || !(n > 0)) return {n:0};
+    const left = have(id), nm = (bookById(id)||{}).name || 'Adventures';
+    return {n, id, err: n > left ? (left ? 'Only ' + left + ' × ' : 'No copies of ') + nm + ' at ' + locName(o.loc()) + '. Untick the free Adventures, or choose another.' : ''}; }};
+}
+/* The pre-set itself, in Pre-Settings. Saved at once, like the team beside it. */
+function faSetHTML(){ return FREE_ADV_ON ? '<div class="sx-h">Free Adventures</div><div id="faSetBox" class="fa-set"></div>' : ''; }
+function faSetDraw(loc){
+  const box = $('#faSetBox'); if(!box) return;
+  const ev = (STATE.events||[]).find(e=>e.eventId===loc), cur = faSet(loc), list = faTitles();
+  if(!list.length){ box.innerHTML = '<div class="hint">There are no Adventures on the shelf list here.</div>'; return; }
+  const fromReg = ev && !ev.freeAdv && cur;
+  box.innerHTML = `<label class="xd-chk"><input type="checkbox" id="faSetOn"${cur ? ' checked' : ''}> <span>Give a free Adventures with every Big Book sold</span></label>
+    <div class="field" id="faSetPick"${cur ? '' : ' hidden'}></div>
+    <div class="hint">${cur ? 'Every sale of a Big Book opens with the free Adventures ticked. It adds no cost, and unticking it leaves it out.' + (fromReg ? ' Set for the whole region.' : ev ? '' : ' Every event here follows this, unless it chooses its own.') : 'Nothing is added to a sale.'}</div>`;
+  const save = v => { if(ev && !v) v = faFromRegion(loc) ? 'no' : ''; else if(ev && v===faFromRegion(loc)) v = '';
+    commit({action:'setFreeAdv', location:loc, book:v}, st=>{ const t = ev ? (st.events||[]).find(x=>x.eventId===loc) : faRegion(loc, st); if(t) t.freeAdv = v; },
+      v ? (v==='no' ? 'No free Adventures here' : 'Free Adventures here') : ev && faFromRegion(loc) ? 'Free Adventures here' : 'No free Adventures here', {keepOpen:true, onDone:()=>{}});
+    setTimeout(()=>faSetDraw(loc), 0); };
+  if(cur) faPick($('#faSetPick'), 'faSetBook', list.some(b=>b.id===cur) ? list : list.concat(bookById(cur)), cur, save);
+  $('#faSetOn').addEventListener('change', e=>{ const first = list.slice().sort((a,b)=>invQty(loc,b.id) - invQty(loc,a.id))[0];
+    save(e.target.checked ? ((ev && faFromRegion(loc)) || first.id) : ''); });
+}
+
 function saleModal(opts){
   const book=bookById(opts.bookId);
   const loc=opts.loc||CUR_LOC;
@@ -18302,6 +18397,7 @@ function saleModal(opts){
       </div>
 
       ${mixedPayHTML()}
+      ${edit ? '' : faHTML()}
       ${extraDonHTML()}
       ${isPre || (edit && edit.type!=='SALE') ? '' : ssAskHTML(edit)}
 
@@ -18427,6 +18523,8 @@ function saleModal(opts){
     nl.innerHTML = need ? 'Buyer Name <span class="req-star" title="Required" aria-label="required">*</span>' : 'Buyer Name (optional)';
   }
   if($('#chgamt')) $('#chgamt').addEventListener('input', ()=>nameLblSet());
+  // b741: the free Adventures, with a Big Book sold here and now.
+  const fa = faBind({loc:()=>loc, big:()=>!edit && !isPre && !opts.exhibitId && catOf(opts.bookId)==='big' ? 1 : 0, off:()=>pst.gift(), taken:()=>0});
   function applyPayMode(){
     $('#dueBox').style.display = payMode==='part' ? 'block' : 'none';
     inst.show(payMode==='part' || payMode==='none');   // b455
@@ -18600,25 +18698,29 @@ function saleModal(opts){
       }
       const extraDon = xd.value(), xShip = xdShip(), xW = xShip ? 'shipping' : 'donation';   // b642
       if(extraDon > 0 && opts.exhibitId){ $('#modalErr').textContent = 'An exhibition copy is recorded on its own. Record the extra as a donation after this sale.'; return; }
-      if(extraDon > 0){
+      const free = fa.value(); if(free.err){ $('#modalErr').textContent = free.err; return; }   // b741
+      if(extraDon > 0 || free.n){
         const paidTot = L.reduce((t,l)=>t+(Number(l.amt)||0),0) + dueamt;
-        if(extraDon >= paidTot){ $('#modalErr').textContent='The '+xW+' must be less than what was paid.'; return; }
-        const bundleId = newBundleId(), sp = extraDonSplit(L, extraDon, dueamt);
-        commit({action:'sellBundle',keepBundleId:bundleId,location:loc,items:[{bookId:opts.bookId,pre:false}],legs:L,extraDon,...(xShip ? {extraShip:true} : {}),
+        if(extraDon > 0 && extraDon >= paidTot){ $('#modalErr').textContent='The '+xW+' must be less than what was paid.'; return; }
+        const bundleId = newBundleId(), sp = extraDon > 0 ? extraDonSplit(L, extraDon, dueamt) : {books:L, don:[], donDue:0, bookDue:dueamt};
+        const nOf = (1 + free.n) + ' book sale', frees = Array.from({length:free.n}, ()=>({bookId:free.id, pre:false, free:true}));
+        commit({action:'sellBundle',keepBundleId:bundleId,location:loc,items:[{bookId:opts.bookId,pre:false}].concat(frees),legs:L,extraDon,...(free.n ? {disc} : {}),...(xShip ? {extraShip:true} : {}),
                 pending,dueamt,duecur,name,phone,comments,ts:tsVal,changeamt,changecur,override:true,subRegion:sv,withRasika:rkV,...(shipV===undefined ? {} : {ship:shipV})},
           st=>{
             ssApply(st, bundleId, shipV); rkApply(st, bundleId, loc, L, rkV);
             subAskApply(st, bundleId, sv);
             const base = {ts:tsVal||new Date().toISOString(),location:loc,pending,name,phone,bundle:bundleId};
             const owe = n => ({paid:!pending&&n<=0, dueamt:n, duecur:n > 0 ? duecur : ''});
-            st.sales.push(Object.assign({}, base, {saleId:bundleId+'_0',type:'SALE',bookId:opts.bookId,qty:1,delivered:true,
-              changeamt,changecur,comments:comments?('1 book sale · '+comments):'1 book sale'}, owe(sp.bookDue), legFields(sp.books)));
-            st.sales.push(Object.assign({}, base, {saleId:bundleId+(xShip ? '_s' : '_d'),type:'DONATION',bookId:'',qty:0,
-              comments:'Extra paid on a 1 book sale, ' + (xShip ? 'paid by the buyer for shipping' : 'counted as a donation')}, owe(sp.donDue), legFields(sp.don)));
+            st.sales.push(Object.assign({}, base, {saleId:bundleId+'_0',type:'SALE',bookId:opts.bookId,qty:1,delivered:true,...(free.n ? {disc} : {}),
+              changeamt,changecur,comments:comments?(nOf+' · '+comments):nOf}, owe(sp.bookDue), legFields(sp.books)));
+            frees.forEach((f,i)=>{ st.sales.push(Object.assign({}, base, {saleId:bundleId+'_'+(i+1),type:'SALE',bookId:f.bookId,qty:1,delivered:true,pending:false,paid:true,dueamt:0,duecur:'',
+              comments:comments?(nOf+' · '+comments):nOf}, legFields([{type:'Gift',cur:(L[0]||{}).cur||'USD',amt:0}]))); invAdd(st,loc,f.bookId,-1); });
+            if(extraDon > 0) st.sales.push(Object.assign({}, base, {saleId:bundleId+(xShip ? '_s' : '_d'),type:'DONATION',bookId:'',qty:0,
+              comments:'Extra paid on a '+nOf+', ' + (xShip ? 'paid by the buyer for shipping' : 'counted as a donation')}, owe(sp.donDue), legFields(sp.don)));
             invAdd(st,loc,opts.bookId,-1);
           },
           null);
-        toastReceipt('Sale recorded, with '+fmt(extraDon, L[0].cur)+' '+(CUR_SYM[L[0].cur]||L[0].cur)+(xShip ? (pending || dueamt > 0 ? ' for shipping' : ' paid for shipping') : ' as a donation'), '', bundleId);
+        toastReceipt('Sale recorded'+(free.n ? ', with a free '+((bookById(free.id)||{}).name||'Adventures') : '')+(!(extraDon > 0) ? '' : ', with '+fmt(extraDon, L[0].cur)+' '+(CUR_SYM[L[0].cur]||L[0].cur)+(xShip ? (pending || dueamt > 0 ? ' for shipping' : ' paid for shipping') : ' as a donation')), '', bundleId);
         instSave(bundleId, loc, instV);
         shipCost({loc, sale:bundleId+'_0', what:book.name, name});
         return;
@@ -18698,7 +18800,8 @@ function bundleModal(edit){
      if that left fewer than two books, the whole sale was lost. A member of the
      sale is always offered when editing it, wherever it now stands. */
   const _mine = new Set(edit ? edit.members.map(m=>m.bookId).filter(Boolean) : []);
-  if(edit) edit = Object.assign({}, edit, {allMembers: edit.members, members: edit.members.filter(m=>m.type!=='DONATION')});
+  const freeWas = edit ? faRows(edit.members) : [];   // b741: the free Adventures have their own box, not a line of the table
+  if(edit) edit = Object.assign({}, edit, {allMembers: edit.members, members: edit.members.filter(m=>m.type!=='DONATION' && !freeWas.includes(m))});
   const bundleBooks = () => {
     const list = shelfBooks();
     const have = new Set(list.map(b=>b.id));
@@ -18793,6 +18896,7 @@ function bundleModal(edit){
         </div>
       </div>
       ${mixedPayHTML()}
+      ${faHTML()}
       ${extraDonHTML()}
       ${ssAskHTML(edit ? edit.members[0] : null)}
 
@@ -18986,6 +19090,8 @@ function bundleModal(edit){
   const dc = discBind(pst.legs, c=>listTotal(c), ()=>!pst.gift() && totalCount()>0, ()=>payMode==='disc',
     ()=>{ payMode = 'full'; [...$('#paySeg').children].forEach(x=>x.classList.toggle('on', x.dataset.pay==='full')); applyPayMode(); }, 0, true, pst);
 
+  const bigBuys = () => buyIds().filter(id=>catOf(id)==='big').length;
+  const fa = faBind({loc:()=>loc, big:bigBuys, off:()=>pst.gift() && !freeWas.length, taken:id=>((counts[id]||{}).buy||0) - (backIn[id]||0), was:freeWas, edit:!!edit});   // b741
   if($('#mbFrom')) $('#mbFrom').addEventListener('change', ()=>{
     loc = $('#mbFrom').value;
     bundleBooks().forEach(b=>{
@@ -19187,7 +19293,8 @@ function bundleModal(edit){
   $('#saveBundle').addEventListener('click',async ()=>{
     const buy=buyIds(), pre=preIds();
     const extraDon = xd.value(), xShip = xdShip();   // b642
-    if(buy.length+pre.length < (extraDon>0 || (edit && edit.members.length===1) ? 1 : 2)){
+    const free = fa.value(); if(free.err){ $('#modalErr').textContent = free.err; return; }   // b741
+    if(buy.length+pre.length+free.n < (extraDon>0 || (edit && edit.members.length===1) ? 1 : 2)){
       $('#modalErr').textContent='Pick at least two books — use a single book’s own button for one.'; return;
     }
 
@@ -19229,7 +19336,7 @@ function bundleModal(edit){
     const shipV = ss.value(), shipCost = ss.cost();
 
     // Server takes a per-copy list: {bookId, pre} entries.
-    const items = buy.map(id=>({bookId:id,pre:false})).concat(pre.map(id=>({bookId:id,pre:true})));
+    const items = buy.map(id=>({bookId:id,pre:false})).concat(pre.map(id=>({bookId:id,pre:true})), Array.from({length:free.n}, ()=>({bookId:free.id,pre:false,free:true})));
     const n=items.length;
     const note = comments ? (n+' book sale · '+comments) : (n+' book sale');
     /* An edit keeps the transaction's real id on screen too, matching the
@@ -19247,7 +19354,7 @@ function bundleModal(edit){
     if(extraDon>0 && extraDon >= L.reduce((t,l)=>t+(Number(l.amt)||0),0) + dueamt){ $('#modalErr').textContent='The '+(xShip ? 'shipping' : 'donation')+' must be less than what was paid.'; return; }
     const xsp = extraDon>0 ? extraDonSplit(L, extraDon, dueamt) : {books:L, don:[], donDue:0, bookDue:dueamt};
     const wCur = (L[0] && L[0].cur) || curCurrencies()[0];
-    const weights=items.map(it=>Number(priceFor(bookById(it.bookId), wCur))||1);
+    const weights=items.map(it=>it.free ? 0 : Number(priceFor(bookById(it.bookId), wCur))||1);
     const wSum=weights.reduce((a,c)=>a+c,0)||items.length;
     const disc = dc.value(), discs = splitDisc(disc, weights);   // b613
     const perItem=items.map(()=>[]);
@@ -19260,6 +19367,7 @@ function bundleModal(edit){
       perItem[0].push({type:leg.type,cur:leg.cur,amt:Math.round((leg.amt-running)*100)/100});
     });
 
+    items.forEach((it,i)=>{ if(it.free) perItem[i] = [{type:'Gift', cur:wCur, amt:0}]; });   // b741
     // Field is pre-filled with the original time on edit, so leaving it untouched
     // preserves the transaction time; changing it re-dates the whole bundle.
     const tsVal = edit && $('#csTs').value===toLocalInput(edit.members[0].ts) ? undefined : fromLocalInput($('#csTs').value);
@@ -19285,15 +19393,16 @@ function bundleModal(edit){
         const at = tsVal || (edit ? edit.members[0].ts : new Date().toISOString());
         /* b676: as on the server (doEditBundle), an edited copy keeps its own row; only a copy taken off or added goes or comes. */
         const had = edit ? st.sales.filter(x=>x.bundle===edit.bundle) : [], pool = had.filter(m=>m.type!=='DONATION');
-        const mine = items.map(it=>{ const k = pool.findIndex(m=>m.bookId===it.bookId && (m.type==='PREORDER' && !m.delivered)===it.pre && m.location===loc); return k < 0 ? null : pool.splice(k, 1)[0]; });
+        const wasFree = new Set(freeWas.map(m=>m.saleId)), takeRow = (it, strict)=>{ const k = pool.findIndex(m=>(!strict || wasFree.has(m.saleId)===!!it.free) && m.bookId===it.bookId && (m.type==='PREORDER' && !m.delivered)===it.pre && m.location===loc); return k < 0 ? null : pool.splice(k, 1)[0]; };
+        const mine = items.map(it=>takeRow(it, true)); items.forEach((it,i)=>{ if(!mine[i]) mine[i] = takeRow(it); });
         pool.forEach(m=>{ const back = restoreLocOf(m); if(back) invAdd(st, back, m.bookId, 1); });
         const mineX = xsp.don.length ? had.find(m=>m.type==='DONATION' && shipFee(m)===xShip) : null;
         const gone = new Set(pool.concat(had.filter(m=>m.type==='DONATION' && m!==mineX)).map(m=>m.saleId)), used = new Set(had.map(m=>m.saleId));
         st.sales = st.sales.filter(x=>!gone.has(x.saleId));
-        const lead = f => Math.max(0, mine.findIndex(m=>m && f(m))), dueAt = lead(m=>dueAmt(m)>0), chgAt = lead(m=>Number(m.changeamt)>0);
+        const lead = f => Math.max(0, mine.findIndex((m,i)=>m && !items[i].free && f(m))), dueAt = lead(m=>dueAmt(m)>0), chgAt = lead(m=>Number(m.changeamt)>0);
         let next = 0;
         items.forEach((it,i)=>{
-          const set = Object.assign({name,phone,disc:discs[i],usdActual:usdParts[i],changeamt:i===chgAt?changeamt:0,changecur:i===chgAt?changecur:''}, owe(i===dueAt ? xsp.bookDue : 0), legFields(perItem[i]));
+          const set = Object.assign({name,phone,disc:discs[i],usdActual:usdParts[i],changeamt:i===chgAt?changeamt:0,changecur:i===chgAt?changecur:''}, owe(i===dueAt ? xsp.bookDue : 0), it.free ? {pending:false, paid:true} : {}, legFields(perItem[i]));
           if(mine[i]){ Object.assign(mine[i], set, tsVal ? {ts:tsVal} : {}, n===1 && edit && !/^\d+ book/.test(mine[i].comments||'') ? {comments} : {comments:note}); return; }
           while(used.has(bundleId+'_'+next)) next++;
           used.add(bundleId+'_'+next);
@@ -19884,6 +19993,7 @@ function preLines(r){
   if(x.how!=='now'){ if(x.mode==='shipping') L.push(['Courier', 'Shipping Company']); else if(x.carrier) L.push(['Courier', x.carrier]);
     if(x.receiver) L.push(['Receiver', x.receiver]); }
   o.forEach(([k, p])=>{ if(p) L.push([k==='cash' ? 'Cash' : k==='digital' ? 'Digital Payments' : 'In Charge of Reconciling', p.name]); });
+  if(FREE_ADV_ON && r && r.freeAdv) L.push(['Free Adventures', (bookById(r.freeAdv)||{}).name || 'Yes']);   // b741
   const w = x.wh && (STATE.holders||[]).find(h=>h.holderId===x.wh);
   if(w || (L.length && x.wh && x.wh===r.whLoc)) L.unshift(['Warehouse', w ? w.name : r.name + ' Warehouse']);
   return L;
@@ -19904,13 +20014,14 @@ function preSetModal(loc){
   openModal(`${mHead('Pre-Settings · ' + esc(locName(loc)))}
     <div class="m-body sp cmp xp-set">${ev ? preAskHTML(regionById(rid), ev.pre==='no' ? 'no' : 'yes') : ''}
       <div class="sx-h">Reconciliation Team</div><div class="hint">Who reconciles here. Use the 🧮 Reconcile button on the page to count.</div><div id="xpTeam"></div>
+      ${faSetHTML()}
       <div class="err" id="modalErr"></div></div>
     <div class="m-foot"><button class="btn btn-primary" onclick="closeModal()">Done</button></div>`, true);
-  xpTeamDraw(loc);
+  xpTeamDraw(loc); faSetDraw(loc);
   document.querySelectorAll('#modal [name="xpUse"]').forEach(i=>i.addEventListener('change', ()=>{ const use = preAskRead();
     commit({action:'setEventPre', eventId:loc, use}, st=>{ const e = (st.events||[]).find(x=>x.eventId===loc); if(e) e.pre = use; },
       use==='no' ? ev.name + ' has its own settings' : ev.name + ' uses the region’s settings', {keepOpen:true, onDone:()=>{}});
-    setTimeout(()=>xpTeamDraw(loc), 0); }));
+    setTimeout(()=>{ xpTeamDraw(loc); faSetDraw(loc); }, 0); }));
 }
 function xferPreModal(rid){
   const r = regionById(rid); if(!r) return;
@@ -19935,6 +20046,7 @@ function xferPreModal(rid){
           <div id="xpShip"><div class="sr-sub sr-snd">Sending</div><div class="field"><label>Tracking Website</label><input type="url" data-k="trackingUrl" placeholder="https://…" value="${esc(x.trackingUrl||'')}"></div></div>
           <div class="sr-sub">Receiving</div><div class="row2">${rcvHTML('xpr')}</div></div></div>
       <div class="sx-h">Reconciliation Team</div><div class="hint">Every event here takes this team, unless it chooses its own. A person chosen here is saved at once.</div><div id="xpTeam"></div>
+      ${faSetHTML()}
       <div class="err" id="modalErr"></div></div>
     <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" id="xpSave">Save</button></div>`, true);
   const m = $('#modal'), q = k => m.querySelector(`[data-k="${k}"]`), v = k => String((q(k)||{}).value||'').trim();
@@ -19942,7 +20054,7 @@ function xferPreModal(rid){
   const how = () => (m.querySelector('[data-xph]:checked')||{dataset:{}}).dataset.xph || '';
   const sync = () => { const s = $('#xpMode').value==='shipping'; $('#xpDev').hidden = s; $('#xpShip').hidden = !s; $('#xpCr').hidden = how()==='now'; };
   m.querySelectorAll('[data-xph]').forEach(i=>i.addEventListener('change', ()=>{ m.querySelectorAll('[data-xph]').forEach(y=>{ if(y!==i) y.checked = false; }); sync(); }));
-  $('#xpMode').addEventListener('change', sync); sync(); xpTeamDraw(r.whLoc);
+  $('#xpMode').addEventListener('change', sync); sync(); xpTeamDraw(r.whLoc); faSetDraw(r.whLoc);
   if($('#xpWhS')) $('#xpWhS').addEventListener('change', e=>{ wh = e.target.value; });
   else { comboBind('xpWh', [{v:'', l:'Ask each time'}].concat(whs), wh, n=>{ wh = n; }); }
   $('#xpSave').addEventListener('click', async ()=>{
