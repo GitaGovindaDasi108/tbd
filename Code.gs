@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b743';
+var SERVER_BUILD = 'b744';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -5827,7 +5827,7 @@ function doSetEventXfer(p, who) {
   if ((who && who.inventory) || !mayLeadRecon_(who, id)) throw new Error('Only a lead here can choose that.');
   var v = xferOwnClean_(p.pre, String(ev.regionId || ''));
   dbAddCols_('_events', ['xferPre']);
-  dbUpdate_('_events', { eventId: id }, { xferPre: v });
+  dbUpdate_('_events', { eventId: id }, eventPreOwn_(ev) && v ? { xferPre: v, pre: 'yes' } : { xferPre: v });   // b744: one that said No to the settings uses its own from now on
   markDirty_(id);
 }
 /* A new event made with choices of its own: on its row with it, and its team as Reconcile keeps it. One save, one undo. */
@@ -12836,7 +12836,7 @@ function eventById_(id) {
     var row = e[i];
     return { eventId: String(row.eventId), name: String(row.name),
              regionId: String(row.regionId || ''), closedAt: row.closedAt || '',
-             payTypes: String(row.payTypes || '') };
+             payTypes: String(row.payTypes || ''), pre: String(row.pre || '') };
   }
   return null;
 }
