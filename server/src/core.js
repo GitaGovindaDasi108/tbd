@@ -43,7 +43,7 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
   /* b718 (Gita, live Build Note #40, 30 Dec 2026: "Nothing from practice should show up in 'view as' 'training' for anyone except
      app developer. Go through every line of code and make sure this is true."): the server's practice-first rules are set again
      on every request, off for a trainee (Training, View as, everyone but App Developers), so they get the live app's rules. */
-  const practiceRules = on => { on = !!practice && on; app.setLyGrossOn_(on); app.setYears_(true, on); app.setPast_(on); app.setFreeAdv_(on); };   // setPast_: b727, a tour from before the app; practice first; setFreeAdv_: b741, a free Adventures with every Big Book sold
+  const practiceRules = on => { on = !!practice && on; app.setLyGrossOn_(on); app.setYears_(true, on); app.setPast_(on); app.setFreeAdv_(on); app.setEvPre_(on); };   // setPast_: b727, a tour from before the app; practice first; setFreeAdv_: b741, a free Adventures with every Big Book sold; setEvPre_: b742, an event's own choices among its region's Pre-Settings
   /* b720: not setSellerOwnOn_ here: that rule (a seller changes only their own sales) is live since b454, and b718 had switched
      it off for the live app and for trainees. */
   practiceRules(true);
@@ -349,10 +349,10 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
     if (part === 'cash' || part === 'digital') {
       const at = [w.isWh ? '' : w.loc, w.regionId, w.seasonId].filter(Boolean);
       grants.filter(g => at.indexOf(g.placeId) >= 0).forEach(g => add(g.email, nm(g), (ROLES[g.role] || {}).name || g.role));
-      // b618 (Gita, 27 Dec 8:49 AM IST): "people with 'All' sorts of permissions. 'All sales' is an example": the whole-app roles too.
-      // Logistics never sees money, and Finance works only in the Finance portal, so neither could count it here.
-      grants.filter(g => (ROLES[g.role] || {}).kind === 'all' && g.role !== 'LL' && g.role !== 'GS').forEach(g => add(g.email, nm(g), ROLES[g.role].name));
     }
+    /* b742 (Gita, 1 Jan 2027, 3:25 PM IST: "when setting pre-sets, eveyrone who has global permissions that show them across the
+       whole system should be shown as options."): every whole-app role, for each part, Finance, Logistics and Global Seller too. */
+    auth.allGrants().filter(g => (ROLES[g.role] || {}).kind === 'all' && people.activeState(P, g).active).forEach(g => add(g.email, nm(g), ROLES[g.role].name));
     return out;
   }
 
@@ -1082,6 +1082,17 @@ export function makeServer({ exec, timeZone, fetchImpl, uuid, googleClientId, ad
       const pick = reconPeople(p.location, String(p.part || '')).find(x => x.email === String(p.email).toLowerCase());
       if (!pick) return reply({ ok: false, error: 'Choose someone who leads this place or the levels above it.' });
       p.email = pick.email; p.name = pick.name;
+      e = { postData: { contents: JSON.stringify(p) } };
+    }
+    // b742: the team a new event is made with, chosen among the people of its region.
+    if (action === 'createEvent' && p.own && Array.isArray(p.own.team) && p.own.team.length) {
+      app.sheetMemoClear_(); app.setSeasonContext_('');
+      const wh = (app.regionById_(String(p.regionId || '')) || {}).whLoc;
+      for (const t of p.own.team) {
+        const pick = wh && reconPeople(wh, String(t.part || '')).find(x => x.email === String(t.email).toLowerCase());
+        if (!pick) return reply({ ok: false, error: 'Choose someone who leads this place or the levels above it.' });
+        t.email = pick.email; t.name = pick.name;
+      }
       e = { postData: { contents: JSON.stringify(p) } };
     }
     if (action === 'stockReqPeople') {

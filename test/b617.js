@@ -26,7 +26,7 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
   ck('the person in charge is still picked from the leads (' + lead.join(',') + ')', lead.indexOf('sel@example.com') < 0);
   ck('Cash can be anyone here: the event Seller and the Regional Seller (' + cash.join(',') + ')', cash.indexOf('sel@example.com') >= 0 && cash.indexOf('rs@example.com') >= 0);
   ck('b618: …and All Sales', cash.indexOf('as@example.com') >= 0);
-  ck('b618: …not Finance (Finance portal only) or Logistics (never money)', cash.indexOf('fin@example.com') < 0 && cash.indexOf('ll@example.com') < 0);
+  ck('b742: every whole-app role, for each part: Finance and Logistics too (Gita, 1 Jan 2027)', [lead, cash].every(l => ['as', 'fin', 'll'].every(w => l.filter(e => e === w + '@example.com').length === 1)));
   let r = await A('owner', { action: 'reconOwner', location: 'ev_n', part: 'digital', email: 'as@example.com', name: 'AllSales' });
   ck('b618: All Sales is made the Digital person (' + (r.error || 'ok') + ')', r.ok);
   r = await A('owner', { action: 'reconOwner', location: 'ev_n', part: 'cash', email: 'sel@example.com', name: 'Sel' });
