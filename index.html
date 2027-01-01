@@ -2151,6 +2151,7 @@ html.bn17 .list-view .inv-grid > .book .bk-q2 .bk-exp{display:block;flex-basis:1
   background:#fff;color:var(--ink);font-size:20px;line-height:1;padding:0 0 3px;cursor:pointer;box-shadow:0 1px 5px rgba(0,0,0,.18);display:none;z-index:2}
 .sx-prev{left:var(--sx-lx,2px)} .sx-next{right:2px}
 .sx-bar.on-l .sx-prev, .sx-bar.on-r .sx-next{display:flex;align-items:center;justify-content:center}
+.fin-scroll:has(> .fin-dates) + .sx-bar .sx-btn{bottom:calc(var(--sx-h,40px) - 13px)}   /* b746: up beside the titles: in the middle they covered a 📅 */
 .ptg-scroll::-webkit-scrollbar{height:6px}
 .ptg-scroll::-webkit-scrollbar-thumb{background:var(--line-d);border-radius:3px}
 .ptg{display:grid;width:max-content;min-width:100%;align-items:stretch;font-size:13.5px}
@@ -3058,7 +3059,10 @@ html.ppf-on :is(.ptg-scroll,.pm-wrap,.fin-scroll,.fin-ovw,.xf-scroll,.sb-wrap){-
 .fin-col .fin-filters .dt-wrap .dt-txt{min-width:0;padding-left:7px;padding-right:4px}
 .dt-wrap .dt-txt.dt-bad{border-color:var(--clay)}
 .dt-cal{flex:0 0 auto;border:0;background:none;padding:2px 4px;cursor:pointer;font-size:15px;line-height:1}
-.dt-wrap .dt-real{position:absolute;right:0;bottom:0;width:1px;height:1px;opacity:0;padding:0;border:0;pointer-events:none}
+span.dt-cal{position:relative;display:inline-block}
+/* b746: the device's own date box lies unseen over the 📅, so the tap itself opens the calendar, on every browser. */
+.dt-wrap .dt-cal .dt-real{position:absolute;left:-3px;top:-10px;width:calc(100% + 3px)!important;height:calc(100% + 20px)!important;min-width:0!important;min-height:0!important;max-width:none;margin:0;opacity:0;padding:0;border:0;font-size:16px;cursor:pointer}
+.dt-wrap .dt-cal .dt-real::-webkit-calendar-picker-indicator{position:absolute;left:0;top:0;width:100%;height:100%;margin:0;padding:0;cursor:pointer}
 .xf-split > .xf-return,.xf-split > .field{display:none}
 .xf-return{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 
@@ -4046,7 +4050,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b745</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b746</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -17886,15 +17890,18 @@ function dtUpgrade(real){
   txt.type = 'text'; txt.className = 'dt-txt ' + (real.className||''); txt.placeholder = 'MM/DD/YYYY'; txt.inputMode = 'numeric'; txt.autocomplete = 'off';
   txt.maxLength = 10; txt.setAttribute('aria-label', real.getAttribute('aria-label') || 'Date (MM/DD/YYYY)');
   if(real.disabled) txt.disabled = true;
-  const cal = document.createElement('button'); cal.type = 'button'; cal.className = 'dt-cal no-edit'; cal.textContent = '📅'; cal.title = 'Choose on a calendar'; cal.tabIndex = -1;
+  /* b746 (Gita, 1 Jan 2027, 3:37 PM IST: "Make sure all the calendars work when you click them."): the 📅 asked the browser to open
+     a date box one pixel wide, which not every browser does, and a date chosen while the typed box still had the cursor (Safari
+     leaves it there) was not shown and was then put back. Now the date box itself is what is tapped. */
+  const cal = document.createElement('span'); cal.className = 'dt-cal no-edit'; cal.textContent = '📅'; cal.title = 'Choose on a calendar';
   real.parentNode.insertBefore(wrap, real);
-  wrap.appendChild(txt); wrap.appendChild(cal); wrap.appendChild(real);
+  wrap.appendChild(txt); wrap.appendChild(cal); cal.appendChild(real);
   real.classList.add('dt-real'); real.tabIndex = -1; real._dt = txt;
   txt.value = dtShow(DT_VAL.get.call(real));
   // Whatever sets the real box shows in the typed one.
   Object.defineProperty(real, 'value', { configurable:true, get(){ return DT_VAL.get.call(real); },
     set(v){ DT_VAL.set.call(real, v); if(document.activeElement !== txt) txt.value = dtShow(DT_VAL.get.call(real)); } });
-  const send = () => { real.dispatchEvent(new Event('input', {bubbles:true})); real.dispatchEvent(new Event('change', {bubbles:true})); };
+  let typed = false; const send = () => { typed = true; try{ real.dispatchEvent(new Event('input', {bubbles:true})); real.dispatchEvent(new Event('change', {bubbles:true})); }finally{ typed = false; } };
   txt.addEventListener('input', e=>{
     let v = txt.value;
     /* One figure then a slash (b307, Gita): 3/ becomes 03/, and 10/5/ becomes
@@ -17917,8 +17924,7 @@ function dtUpgrade(real){
   });
   txt.addEventListener('blur', ()=>{ const iso = dtIso(txt.value, true); if(!iso) return; txt.value = dtShow(iso); txt.classList.remove('dt-bad');
     if(iso !== DT_VAL.get.call(real)){ DT_VAL.set.call(real, iso); send(); } });
-  real.addEventListener('change', ()=>{ if(document.activeElement !== txt) txt.value = dtShow(DT_VAL.get.call(real)); });
-  cal.addEventListener('click', ()=>{ try{ real.showPicker(); }catch(e){ real.focus(); real.click(); } });
+  ['input', 'change'].forEach(ev=>real.addEventListener(ev, ()=>{ if(!typed){ txt.value = dtShow(DT_VAL.get.call(real)); txt.classList.remove('dt-bad'); } }));
 }
 if(DT_VAL && typeof MutationObserver!=='undefined'){
   const dtAll = () => document.querySelectorAll('input[type="date"]:not(.dt-real)').forEach(dtUpgrade);
