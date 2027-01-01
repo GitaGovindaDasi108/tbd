@@ -664,6 +664,7 @@ html.nav-jump main{opacity:0;transition:none}
 .tc-q2 > div, .tc-coll .label{white-space:nowrap}
 .tc-bal{text-wrap:balance} .tc-bal .tc-cur{white-space:nowrap}
 .bal{text-wrap:balance} .bal-i{white-space:nowrap} .bal-i.bal-long{white-space:normal}
+@media(max-width:600px){.modal h3 .bal{min-width:0} .modal h3 .bal-i{display:inline-block;max-width:100%;white-space:normal}}   /* b742: a long name never pushes the × off a small phone */
 /* A narrow totals card on a computer (b301): its parts in fewer columns. */
 .tc-coll.tc-st1{grid-template-columns:minmax(min-content,1fr) max-content;grid-template-areas:"q1 q2" "q3 q3" "q4 q4"} .tc-coll.tc-st1 .tc-q4{text-align:left;max-width:none}
 .tc-coll.tc-st2{grid-template-columns:minmax(min-content,1fr);grid-template-areas:"q1" "q2" "q3" "q4"} .tc-coll.tc-st2 .tc-q2, .tc-coll.tc-st2 .tc-q4{text-align:left;max-width:none}
@@ -844,6 +845,11 @@ button.sc-transit:hover{color:#1F4F86}
 .xp-vals{margin:6px 0 10px;border:1px solid var(--line);border-radius:10px;background:var(--paper2);overflow:hidden}
 .xp-vals>div{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:12px;align-items:baseline;padding:9px 12px;border-bottom:1px solid var(--line)}
 .xp-vals>div:last-child{border-bottom:none}
+.xp-edit{display:flex;justify-content:flex-end;margin:-4px 0 10px}   /* b742 */
+.xp-own{border:1px solid var(--line);border-radius:10px;padding:2px 12px 12px;margin:6px 0 10px}
+.xp-own .sx-h:first-of-type{border-top:0;margin-top:0;padding-top:8px}
+.xp-own [hidden]{display:none}
+.field .xp-own .xd-chk{font-size:14px;color:inherit;text-transform:none;letter-spacing:normal}
 .xp-vals dt{font-weight:700;font-size:13px;color:var(--plum)}
 .xp-vals dd{margin:0;font-size:14px;color:var(--ink);overflow-wrap:anywhere}
 .ship-yn{display:flex;gap:16px;flex-wrap:wrap;margin-top:4px}
@@ -3022,7 +3028,7 @@ html.ppf-on :is(.ptg-scroll,.pm-wrap,.fin-scroll,.fin-ovw,.xf-scroll,.sb-wrap){-
 .xd-cur{font-size:14px;color:var(--muted,#7a7368)}
 .xd-box.off .xd-row{opacity:.5}
 .xd-box .hint{margin-top:6px;overflow-wrap:anywhere}
-.xd-row[hidden],#faN[hidden]{display:none}#faRow{flex-wrap:wrap}#faN{flex:none;width:72px}#faPick{flex:1 1 210px;min-width:0}#faPick select{width:100%;min-width:0;text-overflow:ellipsis}#faN,#faPick select{box-sizing:border-box;height:41px;padding:0 11px;border:1.5px solid var(--line-d);border-radius:9px;background:#fff;color:var(--ink)}
+.xd-row[hidden],#faN[hidden],#faHint[hidden]{display:none}#faRow{flex-wrap:wrap}#faN{flex:none;width:72px}#faPick{flex:1 1 210px;min-width:0}#faPick select{width:100%;min-width:0;text-overflow:ellipsis}#faN,#faPick select{box-sizing:border-box;height:41px;padding:0 11px;border:1.5px solid var(--line-d);border-radius:9px;background:#fff;color:var(--ink)}
 @media(max-width:600px){.log-item.fa-row .li-book{flex:1 1 calc(100% - 40px);min-width:0;white-space:normal}}.fa-set .field{margin:10px 0 4px}.fa-set .field[hidden]{display:none}
 .xd-bad{color:var(--clay)}
 .mix-est{font-size:11.5px;color:var(--muted);margin-top:2px}
@@ -4039,7 +4045,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b741</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b742</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -18295,7 +18301,7 @@ function faSet(loc){
   if(e && e.freeAdv) return e.freeAdv==='no' ? '' : e.freeAdv;
   return e ? faFromRegion(loc) : ((faRegion(loc)||{}).freeAdv || '');
 }
-const faTitles = () => shelfBooks().filter(b=>isAotm(b) && !b.partnerId);
+const faFrom = l => l.filter(b=>isAotm(b) && !b.partnerId), faTitles = () => faFrom(shelfBooks());
 /* The free copies of a sale: its gifts, when something else in it was sold (freeRows_ on the server). */
 function faRows(members){ const b = (members||[]).filter(m=>m.type!=='DONATION'), g = FREE_ADV_ON ? b.filter(isGift) : []; return g.length < b.length ? g : []; }
 const faWait = m => m.type==='PREORDER' && !m.delivered;
@@ -18344,7 +18350,7 @@ function faPick(box, id, list, cur, onPick){
   box.innerHTML = `<select id="${id}" aria-label="Which Adventures">${list.map(b=>`<option value="${esc(b.id)}"${b.id===cur ? ' selected' : ''}>${esc(nm(b))}</option>`).join('')}</select>`;
   box.querySelector('select').addEventListener('change', e=>onPick(e.target.value));
 }
-/* o.loc(): where it is sold; o.big(): Big Books being bought; o.off(): not for this sale; o.taken(id): copies of that title
+/* o.full: the whole box, as in Multiple Book Sale. o.loc(): where it is sold; o.big(): Big Books being bought; o.off(): not for this sale; o.taken(id): copies of that title
    bought in the same sale; o.was: the free copies the sale being edited holds; o.wait(n): how many of n wait with a pre-order
    instead of coming off the shelf; o.pre(): the title of the pre-set, where it is not the place's own. */
 function faBind(o){
@@ -18367,6 +18373,13 @@ function faBind(o){
     if(key!==drawn && !$('#faPick').contains(document.activeElement)){ drawn = key; faPick($('#faPick'), 'faBook', list, id, v=>{ id = v; drawn = ''; setTimeout(refresh, 0); }); }
     if(!pressed) on.checked = left > 0 || allWait;
     const many = big > 1 || n > 1;
+    /* b742 (Gita, 1 Jan 2027, 3:19 PM IST, on the box of a single sale: "Just the checkbox and the words that come after. just
+       say "Free Adventures""; 3:20 PM, on the whole box: "Keep this on muktiple book sales though."): one book, and the title
+       is the pre-set's, with a line under it only when the shelf has none. */
+    if(!o.full && !many){
+      const none = !allWait && left < 1; $('#faLbl').textContent = 'Free Adventures'; $('#faRow').hidden = true; box.classList.toggle('off', !on.checked);
+      $('#faHint').hidden = !none; $('#faHint').innerHTML = none ? `<span class="xd-bad">No copies of ${esc(nm)} at ${esc(locName(at))}.</span>` : ''; return; }
+    $('#faHint').hidden = false;
     num.hidden = !many; if(document.activeElement!==num) num.value = n || '';
     $('#faLbl').textContent = many ? 'Free Adventures with the Big Books' : 'Free Adventures with this Big Book';
     $('#faRow').hidden = !on.checked && !left && !allWait && list.length < 2; num.disabled = !on.checked; box.classList.toggle('off', !on.checked);
@@ -18384,18 +18397,19 @@ function faBind(o){
 }
 /* The pre-set itself, in Pre-Settings. Saved at once, like the team beside it. */
 function faSetHTML(){ return FREE_ADV_ON ? '<div class="sx-h">Free Adventures</div><div id="faSetBox" class="fa-set"></div>' : ''; }
-function faSetDraw(loc){
+function faSetDraw(loc, draft){   // draft (b742): a new event's choice, kept in its form until it is made
   const box = $('#faSetBox'); if(!box) return;
-  const ev = (STATE.events||[]).find(e=>e.eventId===loc), cur = faSet(loc), list = faTitles();
+  const ev = draft || (STATE.events||[]).find(e=>e.eventId===loc), cur = draft ? draft.cur() : faSet(loc), list = faFrom(baseShelfBooks());   // b742: with the titles hidden here; an event just made has no copies yet, so all are
   if(!list.length){ box.innerHTML = '<div class="hint">There are no Adventures on the shelf list here.</div>'; return; }
-  const fromReg = ev && !ev.freeAdv && cur;
+  const fromReg = ev && (draft ? draft.same() : !ev.freeAdv) && cur;
   box.innerHTML = `<label class="xd-chk"><input type="checkbox" id="faSetOn"${cur ? ' checked' : ''}> <span>Give a free Adventures with every Big Book sold</span></label>
     <div class="field" id="faSetPick"${cur ? '' : ' hidden'}></div>
     <div class="hint">${cur ? 'Every sale of a Big Book opens with the free Adventures ticked. It adds no cost, and unticking it leaves it out.' + (fromReg ? ' Set for the whole region.' : ev ? '' : ' Every event here follows this, unless it chooses its own.') : 'Nothing is added to a sale.'}</div>`;
-  const save = v => { if(ev && !v) v = faFromRegion(loc) ? 'no' : ''; else if(ev && v===faFromRegion(loc)) v = '';
+  const save = v => { if(draft){ draft.set(v); setTimeout(()=>faSetDraw(loc, draft), 0); return; }
+    if(ev && !v) v = faFromRegion(loc) ? 'no' : ''; else if(ev && v===faFromRegion(loc)) v = '';
     commit({action:'setFreeAdv', location:loc, book:v}, st=>{ const t = ev ? (st.events||[]).find(x=>x.eventId===loc) : faRegion(loc, st); if(t) t.freeAdv = v; },
       v ? (v==='no' ? 'No free Adventures here' : 'Free Adventures here') : ev && faFromRegion(loc) ? 'Free Adventures here' : 'No free Adventures here', {keepOpen:true, onDone:()=>{}});
-    setTimeout(()=>faSetDraw(loc), 0); };
+    setTimeout(()=>{ faSetDraw(loc); xpValsDraw(loc); }, 0); };
   if(cur) faPick($('#faSetPick'), 'faSetBook', list.some(b=>b.id===cur) ? list : list.concat(bookById(cur)), cur, save);
   $('#faSetOn').addEventListener('change', e=>{ const first = list.slice().sort((a,b)=>invQty(loc,b.id) - invQty(loc,a.id))[0];
     save(e.target.checked ? ((ev && faFromRegion(loc)) || first.id) : ''); });
@@ -19147,7 +19161,7 @@ function bundleModal(edit){
   // b741: one for each Big Book, pre-ordered ones too: those for the books bought now are given now, the others wait with the pre-order.
   const sheetW = !!edit && isSheetPo(edit.members[0]), bigPres = () => sheetW ? 0 : preIds().filter(id=>catOf(id)==='big').length;
   const faFrom = edit ? edit.members.find(m=>m.type==='SALE' && m.dsource && catOf(m.bookId)==='big') : null, faAt = () => faFrom && edit.members.every(m=>faWait(m) || m.dsource) ? faShelf(faFrom) : loc;
-  const fa = faBind({loc:faAt, pre:()=>faSet(faAt()) || (edit ? faSet(loc) || faSet(CUR_LOC) : ''), big:()=>bigBuys() + bigPres(), wait:n=>Math.min(bigPres(), Math.max(0, n - bigBuys())),
+  const fa = faBind({full:true, loc:faAt, pre:()=>faSet(faAt()) || (edit ? faSet(loc) || faSet(CUR_LOC) : ''), big:()=>bigBuys() + bigPres(), wait:n=>Math.min(bigPres(), Math.max(0, n - bigBuys())),
     off:()=>pst.gift() && !freeWas.length, taken:id=>faAt()===loc ? ((counts[id]||{}).buy||0) - (backIn[id]||0) : 0, was:freeWas, edit:!!edit});
   if($('#mbFrom')) $('#mbFrom').addEventListener('change', ()=>{
     loc = $('#mbFrom').value;
@@ -20015,7 +20029,36 @@ function xferPreFor(f, t, st){
   if(!((wh(f.kind) && t.kind==='event') || (f.kind==='event' && wh(t.kind)))) return null;
   if(xpOwn(f.kind==='event' ? f.loc : t.loc, st)) return null;
   const r = ((st && st.regions) || (STATE||{}).regions || []).find(x=>x.regionId===f.regionId);
-  return (r && r.xferPre) || null;
+  return xpOf(f.kind==='event' ? f.loc : t.loc, r, st);
+}
+/* ---- An event's own choices among the region's Pre-Settings (b742, practice first; Gita, 1 Jan 2027: "When we create a new
+   event we should be able to edit the pre-formatted choices for the event itself. This doesn't change the region's setting,
+   but just allows us to change the settings for the event.") ----
+   The event's xferPre holds only what differs, so the rest goes on following the region: wh; how; mode with the courier's
+   details; receiver with the number. Its team and free Adventures were its own already (reconOwner, freeAdv). */
+const EVPRE_ON = PRACTICE_NEW;
+const xpEvOwn = (loc, st) => EVPRE_ON ? ((((st||STATE||{}).events)||[]).find(e=>e.eventId===loc)||{}).xferPre || null : null;
+function xpMerge(x, own){
+  if(!own) return x || null;
+  const o = Object.assign({}, x), take = ks => ks.forEach(k=>{ delete o[k]; if(own[k]) o[k] = own[k]; });
+  if(own.wh!==undefined) take(['wh']);
+  if(own.how!==undefined) take(['how']);
+  if(own.mode!==undefined){ take(['mode','carrier','phone','trackingUrl']); if(o.mode!=='shipping') delete o.mode; }
+  if(own.receiver!==undefined) take(['receiver','receiverPhone']);
+  return Object.keys(o).length ? o : null;
+}
+/* What counts at an event: its region's settings, with what it chose for itself. */
+const xpOf = (loc, r, st) => xpMerge(r && r.xferPre, xpEvOwn(loc, st));
+/* The choices of o (a form read) that differ from the region's. A number that follows the person's Profile is no difference. */
+function xpDiff(o, x, rid){
+  x = x || {}; const d = {}, g = (z, k) => String(z[k]||''), ph = (n, p) => String(xpPhone(n, p)||'').replace(/\D/g, '');
+  if(g(o,'wh')!==xpWhOf(rid, x)) d.wh = g(o,'wh');
+  if(g(o,'how')!==g(x,'how')) d.how = g(o,'how');
+  const same = o.mode==='shipping' ? x.mode==='shipping' && g(o,'trackingUrl')===g(x,'trackingUrl')
+    : x.mode!=='shipping' && g(o,'carrier')===g(x,'carrier') && ph(o.carrier, o.phone)===ph(x.carrier, x.phone);
+  if(!same) Object.assign(d, o.mode==='shipping' ? {mode:'shipping', trackingUrl:g(o,'trackingUrl')} : {mode:'devotee', carrier:g(o,'carrier'), phone:g(o,'phone')});
+  if(g(o,'receiver')!==g(x,'receiver') || ph(o.receiver, o.receiverPhone)!==ph(x.receiver, x.receiverPhone)){ d.receiver = g(o,'receiver'); d.receiverPhone = g(o,'receiverPhone'); }
+  return d;
 }
 /* b694 (Gita, practice Build Note #227, 29 Dec 2026, on Reconcile ISKCON Thane's couriers page, sending to ISKCON Juhu: "This
    should use the presets."): Reconcile's Transfer to Next Event (one event of the region to another) fills in the Pre-Settings'
@@ -20024,8 +20067,8 @@ function xferPreFor(f, t, st){
 const XP_NEXT_ON = true;
 function xpNextEvent(f, t, st){
   if(!XP_NEXT_ON || !XFERPRE_ON || !f || !t || f.kind!=='event' || t.kind!=='event' || f.loc===t.loc || f.seasonId===HQ_ID || f.regionId!==t.regionId || f.seasonId!==t.seasonId || xpOwn(f.loc, st)) return null;
-  const r = ((st && st.regions) || (STATE||{}).regions || []).find(x=>x.regionId===f.regionId), x = r && r.xferPre;
-  return x || null;   // Gita chose "Courier and receiver" (29 Dec, 10:09 PM IST): the couriers page is passed by, as for Return to Warehouse
+  const r = ((st && st.regions) || (STATE||{}).regions || []).find(x=>x.regionId===f.regionId);
+  return xpOf(f.loc, r, st);   // Gita chose "Courier and receiver" (29 Dec, 10:09 PM IST): the couriers page is passed by, as for Return to Warehouse
 }
 /* A person's Profile number wins over the one saved here, as everywhere. */
 const xpPhone = (n, ph) => { const p = n && pdirFindAny(n); return (p && p.phone) || ph || ''; };   // b721: Training only and no-role people too
@@ -20036,31 +20079,44 @@ function xpFields(x){
 const xpAny = x => !!(x && (x.carrier || x.receiver || x.mode==='shipping'));
 const xpFull = x => !!(x && x.receiver && (x.mode==='shipping' || x.carrier));
 /* The place the books leave from (or come back to): the one chosen, while it is still there, else the region's warehouse. */
-function xpWarehouse(rid, places){
-  const r = regionById(rid), w = (((r||{}).xferPre)||{}).wh || '', p = w && places.find(x=>x.kind!=='season' && x.loc===w && x.regionId===rid);
+function xpWarehouse(rid, places, ev){   // ev: for this event
+  const r = regionById(rid), w = ((ev ? xpOf(ev, r) : (r||{}).xferPre)||{}).wh || '', p = w && places.find(x=>x.kind!=='season' && x.loc===w && x.regionId===rid);
   return XFERPRE_ON && p && !noMainWhy(p) ? p.loc : '';
 }
 /* b690 (Gita, 29 Dec 2026, 1:36 PM IST: "The reconcile button should use the presents for sending and eceviing when it's
    used."): Reconcile at an event that uses the Pre-Settings starts with their warehouse chosen, so its courier and receiver
    follow by themselves. Transfer to Next Event is still one press away, and has no settings (never event to event). */
-function rcPreWh(loc){ const r = currentRegion(); return r && !isWarehouseLoc(loc) && !xpOwn(loc) ? xpWarehouse(r.regionId, stockPlaces()) : ''; }
+function rcPreWh(loc){ const r = currentRegion(); return r && !isWarehouseLoc(loc) && !xpOwn(loc) ? xpWarehouse(r.regionId, stockPlaces(), loc) : ''; }
 /* What the region has set, [title, value], for the question. The region's own warehouse is named only beside something else. */
-function preLines(r){
-  const x = (r && r.xferPre) || {}, L = [], o = ['', 'cash', 'digital'].map(k=>[k, r && r.whLoc ? reconOwnOf(r.whLoc, k) : null]);
+/* own (b742): {xfer, team:{part:{email,name}}, freeAdv} of an event; its lines carry a third value, true. */
+function preLines(r, own){
+  own = own || {}; const z = own.xfer || {}, T = own.team || {}, mine = {Warehouse:z.wh!==undefined, 'Transfer Type':z.how!==undefined, Courier:z.mode!==undefined, Receiver:z.receiver!==undefined,
+    'In Charge of Reconciling':!!T[''], Cash:!!T.cash, 'Digital Payments':!!T.digital, 'Free Adventures':!!own.freeAdv};
+  const x = xpMerge(r && r.xferPre, own.xfer) || {}, L = [], o = ['', 'cash', 'digital'].map(k=>[k, T[k] || (r && r.whLoc ? reconOwnOf(r.whLoc, k) : null)]);
   if(x.how) L.push(['Transfer Type', x.how==='now' ? THERE_NOW() : 'Books Need to Travel']);
   if(x.how!=='now'){ if(x.mode==='shipping') L.push(['Courier', 'Shipping Company']); else if(x.carrier) L.push(['Courier', x.carrier]);
     if(x.receiver) L.push(['Receiver', x.receiver]); }
   o.forEach(([k, p])=>{ if(p) L.push([k==='cash' ? 'Cash' : k==='digital' ? 'Digital Payments' : 'In Charge of Reconciling', p.name]); });
-  if(FREE_ADV_ON && r && r.freeAdv) L.push(['Free Adventures', (bookById(r.freeAdv)||{}).name || 'Yes']);   // b741
+  const fa = own.freeAdv || (r && r.freeAdv);
+  if(FREE_ADV_ON && fa) L.push(['Free Adventures', fa==='no' ? 'None' : (bookById(fa)||{}).name || 'Yes']);   // b741
   const w = x.wh && (STATE.holders||[]).find(h=>h.holderId===x.wh);
   if(w || (L.length && x.wh && x.wh===r.whLoc)) L.unshift(['Warehouse', w ? w.name : r.name + ' Warehouse']);
-  return L;
+  // A choice the event left empty, where its region has one: said, not left out.
+  const none = (t, at) => { if(mine[t] && !L.some(l=>l[0]===t)) L.splice(Math.min(at, L.length), 0, [t, 'Ask each time']); };
+  if(own.xfer){ none('Warehouse', 0); none('Transfer Type', 1); if(x.how!=='now'){ none('Courier', 2); none('Receiver', 3); } }
+  return L.map(l=>mine[l[0]] ? l.concat(true) : l);
+}
+/* What an event has chosen for itself, as preLines takes it. */
+function evOwn(e){
+  if(!EVPRE_ON || !e) return null; const team = {}; ['', 'cash', 'digital'].forEach(k=>{ const o = reconOwnOf(e.eventId, k); if(o) team[k] = o; });
+  return {xfer:e.xferPre || null, team, freeAdv:e.freeAdv || ''};
 }
 /* b691 (Gita, 29 Dec 2026: "please make the settings more clear and stylish ... Bold titles with the values."). */
-function preAskHTML(r, v){
-  const L = preLines(r);
+const preValsHTML = L => L.length ? `<dl class="xp-vals">${L.map(([t, x, own])=>`<div><dt>${esc(t)}</dt><dd>${esc(x)}${own ? ' <span class="muted-note">(this event only)</span>' : ''}</dd></div>`).join('')}</dl>` : '<div class="hint">Nothing is set for the region yet.</div>';
+function preAskHTML(r, v, own, edit){   // edit (b742): with ✎ Edit, for the event alone
+  const L = preLines(r, own);
   return `<div class="field xp-ask"><label>${PRE_ASK}</label>
-    ${L.length ? `<dl class="xp-vals">${L.map(([t, x])=>`<div><dt>${esc(t)}</dt><dd>${esc(x)}</dd></div>`).join('')}</dl>` : '<div class="hint">Nothing is set for the region yet.</div>'}
+    ${edit ? `<div id="xpVals">${preValsHTML(L)}</div><div class="xp-edit" id="xpEdit"><button type="button" class="btn btn-xs btn-ghost" id="xpEditGo">✎ Edit for this event</button></div><div id="xpOwnBox" hidden></div>` : preValsHTML(L)}
     <div class="ship-yn"><label class="ch-tick"><input type="radio" name="xpUse" value="no"${v==='no' ? ' checked' : ''}> No</label><label class="ch-tick"><input type="radio" name="xpUse" value="yes"${v==='yes' ? ' checked' : ''}> Yes</label></div></div>`;
 }
 const preAskRead = () => (document.querySelector('#modal [name="xpUse"]:checked')||{}).value || '';
@@ -20070,26 +20126,32 @@ function preSetModal(loc){
   const ev = (STATE.events||[]).find(e=>e.eventId===loc), rid = regionOfLoc(loc);
   if(!ev && xpMay(rid) && (regionById(rid)||{}).whLoc===loc){ xferPreModal(rid); return; }
   openModal(`${mHead('Pre-Settings · ' + esc(locName(loc)))}
-    <div class="m-body sp cmp xp-set">${ev ? preAskHTML(regionById(rid), ev.pre==='no' ? 'no' : 'yes') : ''}
+    <div class="m-body sp cmp xp-set">${ev ? preAskHTML(regionById(rid), ev.pre==='no' ? 'no' : 'yes', ev.pre==='no' ? null : evOwn(ev), EVPRE_ON && rcSetMay(loc)) : ''}
       <div class="sx-h">Reconciliation Team</div><div class="hint">Who reconciles here. Use the 🧮 Reconcile button on the page to count.</div><div id="xpTeam"></div>
       ${faSetHTML()}
       <div class="err" id="modalErr"></div></div>
     <div class="m-foot"><button class="btn btn-primary" onclick="closeModal()">Done</button></div>`, true);
   xpTeamDraw(loc); faSetDraw(loc);
+  // b742: the courier, receiver, warehouse and kind of transfer of this event alone; its team and free Adventures are below.
+  if($('#xpEditGo')) $('#xpEditGo').addEventListener('click', ()=>xferPreModal(rid, loc));
   document.querySelectorAll('#modal [name="xpUse"]').forEach(i=>i.addEventListener('change', ()=>{ const use = preAskRead();
     commit({action:'setEventPre', eventId:loc, use}, st=>{ const e = (st.events||[]).find(x=>x.eventId===loc); if(e) e.pre = use; },
       use==='no' ? ev.name + ' has its own settings' : ev.name + ' uses the region’s settings', {keepOpen:true, onDone:()=>{}});
-    setTimeout(()=>{ xpTeamDraw(loc); faSetDraw(loc); }, 0); }));
+    setTimeout(()=>{ xpTeamDraw(loc); faSetDraw(loc); xpValsDraw(loc); }, 0); }));
 }
-function xferPreModal(rid){
-  const r = regionById(rid); if(!r) return;
-  const x = r.xferPre || {}, subs = swActive(rid).slice().sort((a,b)=>String(a.name||'').localeCompare(String(b.name||'')));
-  const whs = subs.length ? subs.map(h=>({v:h.holderId, l:h.name + ' (sub-warehouse)'})) : [{v:r.whLoc, l:r.name + ' Warehouse'}];
-  let wh = whs.some(w=>w.v===x.wh) ? x.wh : whs.length===1 ? whs[0].v : '';
-  openModal(`${mHead('Pre-Settings · ' + esc(r.name))}
-    <div class="m-body sp cmp xp-set">
-      <div class="hint">These fill in by themselves when books move between the ${esc(r.name)} warehouse and its events, either way. With a courier and a receiver set, Transfer goes straight to Check and Confirm. Anything left blank is asked each time.</div>
-      <div class="sx-h">Choose the Warehouse</div>
+/* The list above, after the event's team, free Adventures or answer changed beside it. */
+function xpValsDraw(loc){
+  const el = $('#modal #xpVals'), e = (STATE.events||[]).find(x=>x.eventId===loc); if(!el || !e) return;
+  const no = e.pre==='no'; el.innerHTML = preValsHTML(preLines(regionById(regionOfLoc(loc)), no ? null : evOwn(e))); $('#xpEdit').hidden = no;
+}
+/* The warehouse a form starts with: the one set, or the only one there is. */
+const xpWhs = rid => { const r = regionById(rid), subs = swActive(rid).slice().sort((a,b)=>String(a.name||'').localeCompare(String(b.name||'')));
+  return subs.length ? subs.map(h=>({v:h.holderId, l:h.name + ' (sub-warehouse)'})) : [{v:r.whLoc, l:r.name + ' Warehouse'}]; };
+const xpWhOf = (rid, x) => { const whs = xpWhs(rid); return whs.some(w=>w.v===(x||{}).wh) ? x.wh : whs.length===1 ? whs[0].v : ''; };
+/* The transfer details, filled in with x: a region's window, an event's own, and a new event's (b742). */
+function xpFormHTML(rid, x){
+  const whs = xpWhs(rid), wh = xpWhOf(rid, x);
+  return `<div class="sx-h">Choose the Warehouse</div>
       <div class="field"><label>Warehouse</label>${whs.length > 3 ? comboHTML('xpWh', (whs.find(w=>w.v===wh)||{}).l || '', 'Ask each time')
         : `<select id="xpWhS">${whs.length > 1 ? '<option value="">Ask each time</option>' : ''}${whs.map(w=>`<option value="${esc(w.v)}"${w.v===wh ? ' selected' : ''}>${esc(w.l)}</option>`).join('')}</select>`}</div>
       <div class="sx-h">Choose Transfer Type</div>
@@ -20102,30 +20164,93 @@ function xferPreModal(rid){
           <div id="xpDev"><div class="sr-sub sr-snd">Sending</div><div class="row2"><div class="field"><label>Name of Devotee Courier</label><input type="text" data-k="carrier" data-ct="name" data-ctg="xpc" data-pl="ctList" autocomplete="off" maxlength="80" placeholder="Narada Muni" value="${esc(x.carrier||'')}"></div>
             <div class="field"><label>WhatsApp Number</label><input type="tel" data-k="phone" data-ct="phone" data-ctg="xpc" placeholder="+11081728108" value="${esc(x.phone||'')}"></div></div></div>
           <div id="xpShip"><div class="sr-sub sr-snd">Sending</div><div class="field"><label>Tracking Website</label><input type="url" data-k="trackingUrl" placeholder="https://…" value="${esc(x.trackingUrl||'')}"></div></div>
-          <div class="sr-sub">Receiving</div><div class="row2">${rcvHTML('xpr')}</div></div></div>
-      <div class="sx-h">Reconciliation Team</div><div class="hint">Every event here takes this team, unless it chooses its own. A person chosen here is saved at once.</div><div id="xpTeam"></div>
-      ${faSetHTML()}
-      <div class="err" id="modalErr"></div></div>
-    <div class="m-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" id="xpSave">Save</button></div>`, true);
+          <div class="sr-sub">Receiving</div><div class="row2">${rcvHTML('xpr')}</div></div></div>`;
+}
+function xpFormBind(rid, x){
+  const whs = xpWhs(rid); let wh = xpWhOf(rid, x);
   const m = $('#modal'), q = k => m.querySelector(`[data-k="${k}"]`), v = k => String((q(k)||{}).value||'').trim();
   q('receiver').value = x.receiver||''; q('receiverPhone').value = x.receiverPhone||'';
   const how = () => (m.querySelector('[data-xph]:checked')||{dataset:{}}).dataset.xph || '';
   const sync = () => { const s = $('#xpMode').value==='shipping'; $('#xpDev').hidden = s; $('#xpShip').hidden = !s; $('#xpCr').hidden = how()==='now'; };
   m.querySelectorAll('[data-xph]').forEach(i=>i.addEventListener('change', ()=>{ m.querySelectorAll('[data-xph]').forEach(y=>{ if(y!==i) y.checked = false; }); sync(); }));
-  $('#xpMode').addEventListener('change', sync); sync(); xpTeamDraw(r.whLoc); faSetDraw(r.whLoc);
+  $('#xpMode').addEventListener('change', sync); sync();
   if($('#xpWhS')) $('#xpWhS').addEventListener('change', e=>{ wh = e.target.value; });
   else { comboBind('xpWh', [{v:'', l:'Ask each time'}].concat(whs), wh, n=>{ wh = n; }); }
-  $('#xpSave').addEventListener('click', async ()=>{
-    if(how()!=='now' && await contactCheck($('#xpCr'))===false) return;
+  /* What is filled in, or null when something has to be put right first (said in the window). */
+  return {read: async ()=>{
+    if(how()!=='now' && await contactCheck($('#xpCr'))===false) return null;
     const mode = $('#xpMode').value, o = {}, put = (k, n) => { if(n) o[k] = n; };
-    if(v('trackingUrl') && mode==='shipping' && !/^https?:\/\//i.test(v('trackingUrl'))){ $('#modalErr').textContent = 'The tracking website starts with https://'; return; }
+    if(v('trackingUrl') && mode==='shipping' && !/^https?:\/\//i.test(v('trackingUrl'))){ $('#modalErr').textContent = 'The tracking website starts with https://'; return null; }
     put('wh', wh); put('how', how());
     if(mode==='shipping'){ o.mode = 'shipping'; put('trackingUrl', v('trackingUrl')); } else { put('carrier', v('carrier')); if(o.carrier) put('phone', v('phone')); }
     put('receiver', v('receiver')); if(o.receiver) put('receiverPhone', v('receiverPhone'));
+    return o;
+  }};
+}
+/* A region's window; with loc (b742), the transfer details of that event alone. */
+function xferPreModal(rid, loc){
+  const r = regionById(rid); if(!r) return;
+  const ev = loc ? (STATE.events||[]).find(e=>e.eventId===loc) : null, x = (ev ? xpOf(loc, r) : r.xferPre) || {};
+  openModal(`${mHead('Pre-Settings · ' + esc(ev ? locName(loc) : r.name))}
+    <div class="m-body sp cmp xp-set">
+      <div class="hint">${ev ? `For ${esc(locName(loc))} only. The settings of ${esc(r.name)} stay as they are, and what you leave as it is goes on following them.` : `These fill in by themselves when books move between the ${esc(r.name)} warehouse and its events, either way. With a courier and a receiver set, Transfer goes straight to Check and Confirm. Anything left blank is asked each time.`}</div>
+      ${xpFormHTML(rid, x)}
+      ${ev ? '' : `<div class="sx-h">Reconciliation Team</div><div class="hint">Every event here takes this team, unless it chooses its own. A person chosen here is saved at once.</div><div id="xpTeam"></div>
+      ${faSetHTML()}`}
+      <div class="err" id="modalErr"></div></div>
+    <div class="m-foot"><button class="btn btn-ghost" ${ev ? 'id="xpBack"' : 'onclick="closeModal()"'}>Cancel</button><button class="btn btn-primary" id="xpSave">Save</button></div>`, true);
+  const F = xpFormBind(rid, x);
+  if(ev) document.querySelector('#modal .m-body').scrollTop = 0;
+  if(ev) $('#xpBack').addEventListener('click', ()=>preSetModal(loc)); else { xpTeamDraw(r.whLoc); faSetDraw(r.whLoc); }
+  $('#xpSave').addEventListener('click', async ()=>{
+    const o = await F.read(); if(!o) return;
+    if(ev){
+      const d = xpDiff(o, r.xferPre, rid), K = z => JSON.stringify(['wh','how','mode','trackingUrl','carrier','phone','receiver','receiverPhone'].map(k=>(z||{})[k]));
+      if(K(d)===K(ev.xferPre)){ preSetModal(loc); toast('Nothing was changed'); return; }
+      commit({action:'setEventXfer', eventId:loc, pre:d}, st=>{ const e = (st.events||[]).find(y=>y.eventId===loc); if(e) e.xferPre = Object.keys(d).length ? d : null; },
+        'Pre-Settings saved for ' + locName(loc), {keepOpen:true, onDone:()=>{}});
+      preSetModal(loc); return;
+    }
     const key = z => ['wh','how','mode','trackingUrl','carrier','phone','receiver','receiverPhone'].map(k=>(z||{})[k]||'').join('|');
     if(key(o)===key(r.xferPre)){ closeModal(); toast('Nothing was changed'); return; }
     commit({action:'setTransferPre', regionId:rid, pre:o}, st=>{ const z = (st.regions||[]).find(y=>y.regionId===rid); if(z) z.xferPre = Object.keys(o).length ? o : null; }, 'Pre-Settings saved for ' + r.name);
   });
+}
+/* A new event's form (b742): every pre-formatted choice, changed for this event alone. Nothing is saved until Create event. */
+function newEvOwn(r){
+  const own = {xfer:{}, team:{}, freeAdv:''}, rid = r.regionId, box = $('#xpOwnBox'); let F = null;
+  const at = k => reconOwnOf(r.whLoc, k), draw = () => { $('#xpVals').innerHTML = preValsHTML(preLines(r, own)); };
+  const show = on => { box.hidden = !on; $('#xpVals').hidden = on; $('#xpEdit').hidden = on || preAskRead()==='no'; };
+  /* What is typed, into own. False: something has to be put right first. */
+  const take = async () => { if(!F) return true; const o = await F.read(); if(!o) return false; own.xfer = xpDiff(o, r.xferPre, rid); return true; };
+  const close = () => { F = null; box.innerHTML = ''; draw(); show(false); };
+  function open(){
+    const y = document.querySelector('#modal [name="xpUse"][value="yes"]'); if(!y.checked) y.checked = true;
+    const x = xpMerge(r.xferPre, own.xfer) || {};
+    box.innerHTML = `<div class="hint">For this event only. The settings of ${esc(r.name)} stay as they are, and what you leave as it is goes on following them.</div>
+      <div class="sp cmp xp-own">${xpFormHTML(rid, x)}
+      <div class="sx-h">Reconciliation Team</div>${[['', 'In Charge of Reconciling'], ['cash', 'Cash'], ['digital', 'Digital Payments']].filter(p=>!p[0] || RC_SPLIT_ON).map(([k, l])=>`<div class="field"><label>${l}</label><div data-xpt="${k}">${comboHTML('xpT' + k, '', 'Loading…')}</div></div>`).join('')}
+      ${faSetHTML()}
+      <div class="xp-edit" style="margin:10px 0 0"><button type="button" class="btn btn-sm btn-ghost" id="xpOwnDone">Done</button></div></div>`;
+    show(true); F = xpFormBind(rid, x);
+    faSetDraw(r.whLoc, {cur:()=>own.freeAdv==='no' ? '' : own.freeAdv || r.freeAdv || '', same:()=>!own.freeAdv, set:v=>{ own.freeAdv = v===(r.freeAdv||'') ? '' : v || 'no'; }});
+    document.querySelectorAll('#xpOwnBox [data-xpt]').forEach(async el=>{
+      const k = el.dataset.xpt, inp = el.querySelector('.pp-in'), none = k ? 'The person in charge' : 'The lead the cash is handed to', reg = at(k); inp.disabled = true;
+      let ppl = []; try{ ppl = (await post(Object.assign({action:'reconPeople', location:r.whLoc}, k ? {part:k} : {}))).result || []; }catch(e){ if(el.isConnected) el.innerHTML = `<span class="err">${esc(e.message||'Could not load the list.')}</span>`; return; }
+      if(!el.isConnected) return;
+      const now = own.team[k] || reg, items = ppl.map(p=>({v:p.email, l:p.name}));
+      if(reg && !items.some(i=>i.v===reg.email)) items.unshift({v:reg.email, l:reg.name});
+      if(!reg) items.unshift({v:'', l:none});
+      el.innerHTML = comboHTML('xpT' + k, now ? now.name : none, 'Search people');
+      comboBind('xpT' + k, items, now ? now.email : '', v=>{ const p = items.find(i=>i.v===v); if(v && p && !(reg && reg.email===v)) own.team[k] = {email:v, name:p.l}; else delete own.team[k]; });
+    });
+    $('#xpOwnDone').addEventListener('click', async ()=>{ $('#modalErr').textContent = ''; if(await take()) close(); });
+  }
+  $('#xpEditGo').addEventListener('click', open);
+  document.querySelectorAll('#modal [name="xpUse"]').forEach(i=>i.addEventListener('change', async ()=>{
+    if(preAskRead()==='no'){ if(F) close(); show(false); } else show(!!F); }));
+  return {take, value: ()=>{ const team = Object.keys(own.team).map(k=>({part:k, email:own.team[k].email, name:own.team[k].name, id:reconNewId()}));
+    return Object.keys(own.xfer).length || team.length || own.freeAdv ? {xfer:own.xfer, team, freeAdv:own.freeAdv} : null; }};
 }
 function reconIsOwner(loc){
   const o = reconOwner(loc || CUR_LOC);
@@ -21666,7 +21791,7 @@ function reconHandWire(loc){
         if(!r){ r = {id:rid, ts:new Date().toISOString(), location:loc, kind:'owner', ptype:part, status:'done', note:'', counted:0, expected:0}; st.recon.push(r); }
         r.answer = email; r.answeredBy = email ? name : ''; r.by = by;
       }, email ? name + ' is in charge of reconciling' + (what ? ' ' + what : '') : part ? 'Back to the person in charge' : 'Back to the lead the cash is handed to', {keepOpen:true, onDone:()=>{}});
-      if($('#modal .xp-set')){ setTimeout(()=>xpTeamDraw(loc), 0); return; }   // b682: what is typed beside it stays
+      if($('#modal .xp-set')){ setTimeout(()=>{ xpTeamDraw(loc); xpValsDraw(loc); }, 0); return; }   // b682: what is typed beside it stays
       if($('#modal .rc-set')){ setTimeout(()=>reconSetModal(loc), 0); return; }   // b621: Reconcile Settings stays open
       reconSnap(loc); setTimeout(()=>reconModal(loc, 'keep'), 0);
     };
@@ -32944,6 +33069,7 @@ function regionSeasonModal(regionId, st){
 function eventModal(edit, after){
   const lyEv = edit ? (STATE.events||[]).find(x=>x.eventId===edit) : null;   // b604
   const preQ = XFERPRE_ON && !edit && preLines(currentRegion()).length > 0;   // b682: asked once the region has any
+  const preR = currentRegion(), preE = EVPRE_ON && preQ && rcSetMay(preR.whLoc);   // b742: and changed for this event alone
   openModal(`
     ${mHead(edit?(FIN_ON?'Edit event':'Rename event'):'New event')}
     <div class="m-body">
@@ -32954,7 +33080,7 @@ function eventModal(edit, after){
         <option value="">${esc((currentRegion()||{}).name||'The region')}, general</option>
         ${subRegionsOf(CUR_REGION).map(x=>`<option value="${esc(x.id)}" ${(edit ? subOfEvent(edit) : curSub())===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}
       </select></div>` : ''}
-      ${preQ ? preAskHTML(currentRegion(), '') : ''}
+      ${preQ ? preAskHTML(currentRegion(), '', null, preE) : ''}
       <div class="hint">Books reach an event by transferring stock from the warehouse.</div>
       <div class="err" id="modalErr"></div>
     </div>
@@ -32965,6 +33091,7 @@ function eventModal(edit, after){
   setTimeout(()=>$('#evname').focus(),50);
   const regName = ()=>((STATE.regions||[]).find(r=>r.regionId===CUR_REGION)||{}).name||'';
   const pm = placeMetaBind('events', '#evname', edit||'', regName);
+  const evO = preE ? newEvOwn(preR) : null;
   $('#saveEv').addEventListener('click',async ()=>{
     const name=$('#evname').value.trim();
     if(!name){$('#modalErr').textContent='Enter a name.';return;}
@@ -32983,6 +33110,8 @@ function eventModal(edit, after){
       return; }
     const pre = preQ ? preAskRead() : '';
     if(preQ && !pre){ $('#modalErr').textContent = 'Choose Yes or No: ' + PRE_ASK; return; }
+    if(evO && pre==='yes' && !(await evO.take())) return;
+    const own = evO && pre==='yes' ? evO.value() : null;
     // Named here: it appears straight away and saves in the background.
     if(eventsOfRegion(CUR_REGION).some(e=>String(e.name).toLowerCase()===name.toLowerCase())){
       $('#modalErr').textContent='An event called "'+name+'" already exists in this region.'; return;
@@ -32992,9 +33121,11 @@ function eventModal(edit, after){
     if(await dupStop(name, evs.map(e=>String(e.name)), 'event',
       n=>{ const e = evs.find(x=>String(x.name)===n); closeModal(); if(e) goTo('event', e.eventId); })) return;
     const eventId = 'ev_' + Math.random().toString(36).slice(2,8);
-    commit(Object.assign({action:'createEvent',eventId,name,regionId:CUR_REGION}, pre ? {pre} : {}),
-      st=>{ (st.events=st.events||[]).push({eventId,name,regionId:CUR_REGION,closedAt:'',pre,
-              createdAt:new Date().toISOString()}); },
+    commit(Object.assign({action:'createEvent',eventId,name,regionId:CUR_REGION}, pre ? {pre} : {}, own ? {own} : {}),
+      st=>{ (st.events=st.events||[]).push(Object.assign({eventId,name,regionId:subReg,closedAt:'',pre,
+              createdAt:new Date().toISOString()}, own ? {xferPre:Object.keys(own.xfer).length ? own.xfer : null, freeAdv:own.freeAdv} : {}));
+            if(own) own.team.forEach(t=>(st.recon = st.recon||[]).push({id:t.id, ts:new Date().toISOString(), location:eventId, kind:'owner', ptype:t.part, status:'done', note:'', counted:0, expected:0,
+              answer:t.email, answeredBy:t.name, by:myName() || meLabel()})); },
       'Event created', {onDone:()=>placeMetaSave('events', eventId, meta)});
     saveSub(eventId);
     goTo('event', eventId);                 // straight to the new event
@@ -33427,6 +33558,7 @@ function plRegionNames(rid){
   (S.shipments||[]).forEach(x=>{ if(x.toRegion===rid){ put(x.receiver); put(x.carrier); } if(x.fromRegion===rid) put(x.carrier); });
   const r = regionById(rid), xp = r && r.xferPre ? (()=>{ try{ return typeof r.xferPre==='string' ? JSON.parse(r.xferPre) : r.xferPre; }catch(e){ return {}; } })() : {};
   put(xp.carrier); put(xp.receiver);
+  if(EVPRE_ON) (S.events||[]).forEach(e=>{ if(e.regionId===rid && e.xferPre){ put(e.xferPre.carrier); put(e.xferPre.receiver); } });   // b742
   return out;
 }
 /* b475 (Gita, 19 Dec 12:46 IST: "Why is my name here twice? ... There is only one of each person"): "Gīta-govinda
@@ -41899,7 +42031,7 @@ function transferStockModal(opts){
   const up = CUR_LEVEL==='event' && reg ? reg.whLoc : CUR_LEVEL==='region' && !isHQ() && hqWh ? hqWh.loc : '';
   const mark = id => ['#xfIn','#xfOut'].forEach(b=>{ const e = $(b); e.classList.toggle('btn-primary', b===id); e.classList.toggle('btn-ghost', b!==id); });
   $('#xfIn').addEventListener('click', ()=>{ $('#modalErr').textContent = ''; returnAll = false; mark('#xfIn');
-    const w0 = CUR_LEVEL==='event' && reg && !xpOwn(CUR_LOC) ? xpWarehouse(reg.regionId, places) || up : up;   // b682
+    const w0 = CUR_LEVEL==='event' && reg && !xpOwn(CUR_LOC) ? xpWarehouse(reg.regionId, places, CUR_LOC) || up : up;   // b682
     if(w0) fromPick.set(w0); else { fromPick.clear(); cancelLoad(); fromCtx = null; }
     if(self) toPick.set(self); else toPick.clear();
     sws = null; draw(); });
@@ -43129,7 +43261,7 @@ function transferStockModal(opts){
   if(fromPick.value) loadFrom(fromPick.value); else draw();
   /* b682: opened at a region with Pre-Settings, or an event that uses them: the warehouse is filled in (as Transfer Out from
      the region, Transfer In to the event). */
-  if(XFERPRE_ON && !Object.keys(opts).length && reg && !isHQ() && reg.xferPre && !(CUR_LEVEL==='event' && xpOwn(CUR_LOC)) && (CUR_LEVEL==='event' || CUR_LEVEL==='region'))
+  if(XFERPRE_ON && !Object.keys(opts).length && reg && !isHQ() && (reg.xferPre || (CUR_LEVEL==='event' && xpEvOwn(CUR_LOC))) && !(CUR_LEVEL==='event' && xpOwn(CUR_LOC)) && (CUR_LEVEL==='event' || CUR_LEVEL==='region'))
     $(CUR_LEVEL==='event' ? '#xfIn' : '#xfOut').click();
   if(RC && !RCS && !opts.toLoc && !opts.rcDraft && !opts.rcFill && rcPreWh(RC)) $('#xfRcWh').click();   // b690: Reconcile too
 }

@@ -254,7 +254,7 @@ function doGet(e)  { return handle(e); }
    version until you make a NEW VERSION. The app shows this next to its own
    build number, so a half-finished deployment is visible at a glance instead
    of looking like a bug. */
-var SERVER_BUILD = 'b741';
+var SERVER_BUILD = 'b742';
 
 /* Are the readable spreadsheets made HERE? Yes on Google. On the Cloudflare
    server (server/, Phase 2) the records live in its database and the
@@ -1335,12 +1335,13 @@ function handle(e) {
         case 'setMenuOrder':     result = doSetMenuOrder(params); break;
         case 'setSections':      result = doSetSections(params); break;
         case 'setPayTypeCurrency': result = doSetPayTypeCurrency(params); break;
-        case 'createEvent':      result = doCreateEvent(params);  break;
+        case 'createEvent':      result = doCreateEvent(params, who);  break;
         case 'setEventHidden':   result = doSetEventHidden(params); break;
         case 'setRegionHidden':  result = doSetRegionHidden(params); break;
         case 'setTransferPre':   doSetTransferPre(params); break;   // b682
         case 'setEventPre':      doSetEventPre(params, who); break;
         case 'setFreeAdv':       doSetFreeAdv(params, who); break;   // b741
+        case 'setEventXfer':     doSetEventXfer(params, who); break;   // b742
         case 'setSeasonHidden':  result = doSetSeasonHidden(params); break;
         case 'setSubRegions':    result = doSetSubRegions(params); break;
         case 'mergeRegion':      result = doMergeRegion(params); break;
@@ -1628,6 +1629,7 @@ function scopedStateBuild_(who) {
 
   full.regions = (full.regions || []).filter(function (r) { return isSeller ? r.regionId === regionId : !!myRegs[r.regionId]; });
   if (isSeller && !who.eventLead) full.regions = full.regions.map(function (r) { if (!r.xferPre) return r; var o = Object.assign({}, r); delete o.xferPre; return o; });   // b682: a seller makes no transfers
+  if (isSeller && !who.eventLead) full.events = (full.events || []).map(function (e) { if (!e.xferPre) return e; var o = Object.assign({}, e); delete o.xferPre; return o; });   // b742
   full.events  = (full.events  || []).filter(function (e) {
     return isSeller ? myEvents.indexOf(e.eventId) >= 0 : !!myRegs[String(e.regionId || '')];
   });
@@ -1890,7 +1892,7 @@ function comboCheck_(w, action, p) {
     if (w.inventory || !(mayLeadRecon_(w, hit.location) || (o && _meEmail && o.email === _meEmail))) no();
   } else if (action === 'reconOwner') {
     if (w.inventory || !mayLeadRecon_(w, String(p.location || ''))) no();
-  } else if (action === 'setEventPre') {
+  } else if (action === 'setEventPre' || action === 'setEventXfer') {
     if (w.inventory || !mayLeadRecon_(w, String(p.eventId || ''))) no();
   } else if (action === 'setFreeAdv') {
     if (w.inventory || !mayLeadRecon_(w, String(p.location || ''))) no();
@@ -4767,7 +4769,7 @@ var SELLER_ACTIONS = {
   // b499: approve or re-open an automatic closing (the leads of that place; checked inside).
   autoCloseAnswer:1,
   // b457: a flagged handover marked sorted, and who reconciles a place (checked inside).
-  handoverSort:1, reconOwner:1, setEventPre:1, setFreeAdv:1,
+  handoverSort:1, reconOwner:1, setEventPre:1, setFreeAdv:1, setEventXfer:1,
   sell:1, sellBundle:1, donate:1,
   exhibitAdd:1, exhibitReturn:1,   // b587: exhibition copies, at their own places (checked inside)
   setPayAcct:1, payTxAsk:1, payTxSent:1, payTxRecv:1,   // b588: in-house payment accounts (checked inside)
@@ -5797,6 +5799,61 @@ function doSetEventPre(p, who) {
   dbUpdate_('_events', { eventId: id }, { pre: p.use === 'no' ? 'no' : 'yes' });
   markDirty_(id);
 }
+/* ---- An event's own choices among its region's Pre-Settings (b742, practice first; Gita, 1 Jan 2027: "When we create a new
+   event we should be able to edit the pre-formatted choices for the event itself. This doesn't change the region's setting, but
+   just allows us to change the settings for the event.") ----
+   Only what differs is kept, on the event's own row, so the rest goes on following the region. Four choices, each kept or
+   followed whole: wh; how; mode with the courier's details; receiver with the number. A choice kept empty is asked each time. */
+var EVPRE_ON_ = false;
+function setEvPre_(v) { EVPRE_ON_ = !!v; }
+function xferOwnClean_(x, regionId) {
+  x = x || {}; var o = {}, t = function (k) { return String(x[k] || '').replace(/\s+/g, ' ').trim().slice(0, XFERPRE_TEXT_[k]); }, r = regionById_(regionId);
+  if (x.wh !== undefined) { o.wh = t('wh'); xferWhOk_(o.wh, r); }
+  if (x.how !== undefined) o.how = x.how === 'now' || x.how === 'travel' ? x.how : '';
+  if (x.mode === 'shipping') { o.mode = 'shipping'; o.trackingUrl = t('trackingUrl'); xferUrlOk_(o.trackingUrl); }
+  else if (x.mode !== undefined) { o.mode = 'devotee'; o.carrier = t('carrier'); o.phone = o.carrier ? t('phone') : ''; }
+  if (x.receiver !== undefined) { o.receiver = t('receiver'); o.receiverPhone = o.receiver ? t('receiverPhone') : ''; }
+  return Object.keys(o).length ? JSON.stringify(o) : '';
+}
+function xferUrlOk_(u) { if (u && !/^https?:\/\//i.test(u)) throw new Error('The tracking website starts with https://'); }
+function xferWhOk_(wh, r) {
+  if (wh && wh !== r.whLoc && !objectsOf_('_holders').some(function (h) { return String(h.holderId) === wh && String(h.regionId) === String(r.regionId) && !truthyCell_(h.archived); }))
+    throw new Error('Choose this region’s warehouse or one of its sub-warehouses.');
+}
+function doSetEventXfer(p, who) {
+  if (!EVPRE_ON_) throw new Error('An event’s own Pre-Settings are in the practice app only for now.');
+  var id = String(p.eventId || ''), ev = eventById_(id);
+  if (!ev) throw new Error('That event is no longer listed.');
+  if ((who && who.inventory) || !mayLeadRecon_(who, id)) throw new Error('Only a lead here can choose that.');
+  var v = xferOwnClean_(p.pre, String(ev.regionId || ''));
+  dbAddCols_('_events', ['xferPre']);
+  dbUpdate_('_events', { eventId: id }, { xferPre: v });
+  markDirty_(id);
+}
+/* A new event made with choices of its own: on its row with it, and its team as Reconcile keeps it. One save, one undo. */
+function newEventOwn_(p, who, regionId, row) {
+  if (!EVPRE_ON_ || !p.own || p.pre !== 'yes') return [];
+  var r = regionById_(regionId), x = p.own;
+  if (!r) throw new Error('Choose a region.');
+  if ((who && who.inventory) || !mayLeadRecon_(who, r.whLoc)) throw new Error('Only a lead here can choose that.');
+  var v = xferOwnClean_(x.xfer, regionId), cols = [];
+  if (v) { row.xferPre = v; cols.push('xferPre'); }
+  if (FREE_ADV_ON_ && x.freeAdv) {
+    var b = x.freeAdv === 'no' ? null : bookById_(String(x.freeAdv));
+    if (x.freeAdv !== 'no' && (!b || b.cat !== 'aotm')) throw new Error('Choose one of the Adventures.');
+    row.freeAdv = String(x.freeAdv); cols.push('freeAdv');
+  }
+  if (cols.length) dbAddCols_('_events', cols);
+  var seen = {};
+  return (Array.isArray(x.team) ? x.team : []).slice(0, 3).map(function (t) {
+    var part = String(t.part || ''), email = String(t.email || '').toLowerCase().slice(0, 120);
+    if (!RC_PARTS_.hasOwnProperty(part) || seen[part]) throw new Error('Choose what they reconcile.');
+    if (!/^[^@\s]+@[^@\s]+$/.test(email)) throw new Error('Choose a person from the list.');
+    seen[part] = 1;
+    return reconOwnerNew_(row.eventId, part, email, t.name, t.id);
+  });
+}
+
 /* ---- A free Adventures with every Big Book sold (b741, practice first; Gita, 1 Jan 2027: "we are giving away a free adventures
    for every big book we sell ... We need a pre-set that allows for the adventures to auto-couple with the sale without the
    adventures adding cost. We also need the ability to easily remove the adventures"; "I was thinking a checkbox") ----
@@ -5874,9 +5931,7 @@ function doSetTransferPre(p) {
   var id = String(p.regionId || ''), r = regionById_(id), x = p.pre || {}, o = {};
   if (!r || id === HQ_REGION) throw new Error('Choose a region.');
   Object.keys(XFERPRE_TEXT_).forEach(function (k) { var v = String(x[k] || '').replace(/\s+/g, ' ').trim().slice(0, XFERPRE_TEXT_[k]); if (v) o[k] = v; });
-  if (o.trackingUrl && !/^https?:\/\//i.test(o.trackingUrl)) throw new Error('The tracking website starts with https://');
-  if (o.wh && o.wh !== r.whLoc && !objectsOf_('_holders').some(function (h) { return String(h.holderId) === o.wh && String(h.regionId) === id && !truthyCell_(h.archived); }))
-    throw new Error('Choose this region’s warehouse or one of its sub-warehouses.');
+  xferUrlOk_(o.trackingUrl); xferWhOk_(o.wh, r);
   if (x.how === 'now' || x.how === 'travel') o.how = x.how;
   if (x.mode === 'shipping') { o.mode = 'shipping'; delete o.carrier; delete o.phone; } else delete o.trackingUrl;
   var v = Object.keys(o).length ? JSON.stringify(o) : '';
@@ -7278,7 +7333,7 @@ function eventsOrdered_() {
     return { eventId: String(e.eventId), name: String(e.name), createdAt: e.createdAt,
              payTypes: parsePayList_(e.payTypes),
              hidden: String(e.hidden || ''),          // titles not offered here
-             regionId: String(e.regionId || ''), closedAt: e.closedAt || '', pre: XFERPRE_ON_ ? String(e.pre || '') : '', freeAdv: freeAdvOf_(e.freeAdv),
+             regionId: String(e.regionId || ''), closedAt: e.closedAt || '', pre: XFERPRE_ON_ ? String(e.pre || '') : '', xferPre: EVPRE_ON_ ? xferPreOf_(e.xferPre) : null, freeAdv: freeAdvOf_(e.freeAdv),
              sort: (e.sort === '' || e.sort === null || e.sort === undefined) ? '' : Number(e.sort),
              rates: eventFrozenRates_(e),               // b470: the rates its dollars count at, once frozen
              _t: isNaN(t) ? 0 : t, _i: i };
@@ -7299,6 +7354,7 @@ function eventsOrdered_() {
               payTypes: e.payTypes || [], hidden: e.hidden || '',
               regionId: e.regionId, closedAt: e.closedAt, sort: e.sort, rates: e.rates || null };
     if (e.pre) o.pre = e.pre;   // b682
+    if (e.xferPre) o.xferPre = e.xferPre;   // b742
     if (e.freeAdv) o.freeAdv = e.freeAdv;   // b741
     var n = lastYearOf_(ly, L, lyRegs, e); if (n !== undefined) o.lastYear = n;   // b604
     return o;
@@ -11004,7 +11060,7 @@ function undoWhMove_(id) {
   markDirty_(wh); markDirtyAll_();
 }
 
-function doCreateEvent(p) {
+function doCreateEvent(p, who) {
   var name = String(p.name || '').trim();
   if (!name) throw new Error('Enter an event name.');
   // An event belongs to a region, so the same name may exist in two regions —
@@ -11032,7 +11088,9 @@ function doCreateEvent(p) {
   var eventId = wanted || ('ev_' + Utilities.getUuid().slice(0, 6));
   var row = { eventId: eventId, name: name, createdAt: new Date(), regionId: regionId };
   if (XFERPRE_ON_ && (p.pre === 'yes' || p.pre === 'no')) { dbAddCols_('_events', ['pre']); row.pre = p.pre; }   // b682
+  var team = newEventOwn_(p, who, regionId, row);   // b742: everything is checked before anything is written
   dbInsert_('_events', row);
+  if (team.length) { reconEnsure_(); dbInsert_('_recon', team); }
   markDirty_(eventId);
   return eventId;
 }
@@ -11637,11 +11695,14 @@ function doReconOwner(p, who) {
   var part = String(p.part || '');
   if (!RC_PARTS_.hasOwnProperty(part)) throw new Error('Choose what they reconcile.');
   var row = reconAll_().filter(function (r) { return r.location === loc && r.kind === 'owner' && String(r.ptype || '') === part; })[0];
-  var set = { answer: email, answeredBy: email ? name : '', answeredAt: new Date(), by: _cashBy, byId: _meEmail };
-  if (row) dbUpdate_('_recon', { id: row.id }, set);
-  else dbInsert_('_recon', [Object.assign({ id: reconId_(p.id), ts: new Date(), location: loc, kind: 'owner', bookId: '', ptype: '', cur: '',
-    expected: 0, counted: 0, status: 'done', note: '', dest: '', files: '' }, set, { ptype: part })]);
+  if (row) dbUpdate_('_recon', { id: row.id }, reconOwnerSet_(email, name));
+  else dbInsert_('_recon', [reconOwnerNew_(loc, part, email, name, p.id)]);
   markDirtyRegions_([regionOfLoc_(loc)]);
+}
+function reconOwnerSet_(email, name) { return { answer: email, answeredBy: email ? String(name || '').slice(0, 60) : '', answeredAt: new Date(), by: _cashBy, byId: _meEmail }; }
+function reconOwnerNew_(loc, part, email, name, id) {
+  return Object.assign({ id: reconId_(id), ts: new Date(), location: loc, kind: 'owner', bookId: '', ptype: part, cur: '',
+    expected: 0, counted: 0, status: 'done', note: '', dest: '', files: '' }, reconOwnerSet_(email, name));
 }
 /* A flagged handover looked into (b457): off the To Do, still listed in Reconcile. */
 function doHandoverSort(p, who) {
@@ -14565,7 +14626,7 @@ function describe_(action, p, result, moves, who) {
       break;
     }
     case 'createEvent':
-      d = { text: 'Created event “' + p.name + '” in ' + reg(p.regionId), undo: { type: 'event', eventId: String(result || p.eventId) } };
+      d = { text: 'Created event “' + p.name + '” in ' + reg(p.regionId) + (EVPRE_ON_ && p.own && p.pre === 'yes' ? ', with Pre-Settings of its own' : ''), undo: { type: 'event', eventId: String(result || p.eventId) } };
       locs[String(result || p.eventId)] = 1; break;
     case 'renameEvent':  d = { text: 'Renamed an event to “' + p.name + '”' }; break;
     case 'deleteEvent':  d = { text: 'Deleted an event' + (mv ? ': ' + mv : '') }; break;
@@ -14585,6 +14646,7 @@ function describe_(action, p, result, moves, who) {
     case 'moveRegionSeason': d = { text: 'Moved ' + reg(p.regionId) + ' from ' + ((seasonById_((result || {}).from) || {}).name || 'its season') + ' to ' + ((seasonById_(p.toSeason) || {}).name || 'another season') }; break;
     case 'setTransferPre': d = { text: 'Changed the Pre-Settings of ' + reg(p.regionId) }; break;
     case 'setFreeAdv': d = { text: (p.book && p.book !== 'no' ? 'Set a free ' + bookName_(String(p.book)) + ' with every Big Book sold at ' : p.book === 'no' ? 'Stopped the free Adventures with Big Books at ' : 'Set the free Adventures back to the region’s setting at ') + locLabel_(p.location) }; break;   // b741
+    case 'setEventXfer': d = { text: 'Changed the Pre-Settings of ' + locLabel_(p.eventId) + ' (this event only)' }; break;   // b742
     case 'setEventPre': d = { text: (p.use === 'no' ? 'Stopped using' : 'Started using') + ' the region’s Pre-Settings at ' + locLabel_(p.eventId) }; break;
     case 'editRegion':   d = { text: 'Changed the settings of ' + (p.name || reg(p.regionId)) + ' (name, currencies, titles or prices)' }; break;
     case 'deleteRegion': d = { text: 'Deleted a region' + (mv ? ': ' + mv : '') }; break;
@@ -15912,6 +15974,7 @@ function doUndoActivity(p, who) {
       var sold = objectsOf_('_sales').some(function (x) { return String(x.location) === String(loc); });
       if (sold) throw new Error('There are sales at ' + locLabel_(loc) + ', so it cannot simply be removed.');
       doDeleteEvent({ eventId: loc });
+      if (EVPRE_ON_ && dbHas_('_recon')) dbDelete_('_recon', { location: String(loc), kind: 'owner' });   // b742: the team it was made with goes with it
     } else {
       var hh = objectsOf_('_holders').filter(function (x) { return String(x.holderId) === String(loc); })[0];
       if (hh) doSaveHolder({ holderId: loc, regionId: hh.regionId, name: hh.name, phone: hh.phone, note: hh.note, archived: true });
