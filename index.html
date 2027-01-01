@@ -4050,7 +4050,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b746</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b747</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -10721,7 +10721,7 @@ async function commitSync(payload, okMsg, landed, opts){
       try{
         await pull();
         if(typeof landed !== 'function' || landed()){
-          closeModal();
+          if(!keep) closeModal(); else btns.forEach(b=>b.disabled=false);
           if(okMsg) toast(okMsg);
           setStatus('ok','Saved · '+clock());
           return true;
@@ -10729,7 +10729,7 @@ async function commitSync(payload, okMsg, landed, opts){
       }catch(e2){ /* fall through and report honestly */ }
       // It really has not arrived: keep it on the device and send it again.
       queueOffline(payload);
-      closeModal();
+      if(!keep) closeModal(); else btns.forEach(b=>b.disabled=false);
       toast('Still saving — it will finish in the background.');
       setStatus('load','Saving…');
       return true;
@@ -38087,15 +38087,27 @@ function payTypesModal(){
   async function ptRename(from){
     const to = await askText('Change Payment Type Name', 'New name for “' + from + '”', from, 'Save');
     if(!to || to===from) return;
-    const have = dupFind(to, allPayTypes().concat(known).filter(x=>x!==from));
+    const have = dupFind(to, allPayTypes().concat(units.flatMap(u=>u.group || [u.t])).filter(x=>x!==from));
     const name = have || to;
+    // b747: added here and not saved yet, so nothing in the app has the name: it changes in this window alone.
+    if(!have && !allPayTypes().includes(from)){ ptRenamed(from, name); return; }
     const ok = have
       ? await askSure('“' + have + '” is already a payment type. Put everything paid by “' + from + '” under “' + have + '”?\n\nAmounts and dates stay as they are. You can undo this in the Activity Log.', 'Merge')
       : await askSure('Change “' + from + '” to “' + name + '” everywhere in the app?\n\nEvery sale paid by ' + from + ', and every list of payment types that has it, will say ' + name +
         ' instead. Amounts and dates stay as they are. You can undo this in the Activity Log.', 'Change');
     if(!ok) return;
-    // Saved straight away; the window opens again with the new name in it.
-    if(await commitSync({action:'mergePayType', from, to:name, rename:!have}, '“' + from + '” is now “' + name + '”')) payTypesModal();
+    // Saved straight away. The window stays as it is, with everything entered in it (b747).
+    if(await commitSync({action:'mergePayType', from, to:name, rename:!have}, '“' + from + '” is now “' + name + '”', null, {keepOpen:true})) ptRenamed(from, name);
+  }
+  /* b747 (Gita, 1 Jan 2027: "When I try to edit new payment types - and click save, everything that I've entered
+     disappears"): the window used to open again from the saved list, which lost the types added but not saved yet,
+     the ticks and the order. Now only the name changes, in its place; into one already listed, the two become one. */
+  function ptRenamed(from, name){
+    const names = units.flatMap(u=>u.group || [u.t]), twice = names.includes(name);
+    const fix = (list, get, set) => { const i = list.findIndex(x=>get(x)===from); if(i < 0) return; if(twice) list.splice(i, 1); else list[i] = set(name); };
+    fix(units, u=>u.t, t=>({t})); fix(grp.group, t=>t, t=>t);
+    on[name] = !!(on[from] || on[name]); delete on[from];
+    if($('#ptList')) drawPt();
   }
   $('#ptNew').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); $('#ptAdd').click(); } });
   /* Answers false when nothing was added. A name written differently from a
