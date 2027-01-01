@@ -2,7 +2,7 @@
    b742 (Gita, 1 Jan 2027): the pre-formatted choices changed for one event while it is made, pressed through on phones and desktop. */
 const { chromium } = (()=>{ try{ return require('playwright'); }catch(e){ return require(require('child_process').execSync('npm root -g').toString().trim()+'/playwright'); } })();
 const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
-const LIVE = !!process.env.LIVE, SHOT = process.env.SHOT || '', m = require(ROOT + '/test/mini.js'); m.init(); m.ev('setXferPre_(true)'); m.ev('setFreeAdv_(' + !LIVE + ')'); m.ev('setEvPre_(' + !LIVE + ')');
+const LIVE = !!process.env.LIVE, SHOT = process.env.SHOT || '', m = require(ROOT + '/test/mini.js'); m.init(); m.ev('setXferPre_(true)'); m.ev('setFreeAdv_(true)'); m.ev('setEvPre_(' + !LIVE + ')');
 global.Utilities.getUuid = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10) + '-0000-0000';
 const st = m.call({ action: 'getState' }).state, SA = st.activeSeason;
 const c = p => { const r = m.call(Object.assign({ season: SA, by: 'Gita' }, p)); if (!r.ok) throw new Error(p.action + ': ' + r.error); return r; };

@@ -6,14 +6,11 @@ const path = require('path'), ROOT = path.join(__dirname, '..');
 require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server', 'build.cjs')], { stdio: 'ignore' });
 (async () => {
   const { DatabaseSync } = require('node:sqlite'), fs = require('fs'), src = path.join(ROOT, 'server', 'src'), tmp = path.join(src, '_core741.tmp.js');
-  /* In practice it is App Developers' only (trainees get the live rules), so the roles are tried with the switch on for everyone,
-     as it will be once it is live. */
-  const code = fs.readFileSync(path.join(src, 'core.js'), 'utf8'), all = code.replace('app.setFreeAdv_(on);', 'app.setFreeAdv_(true);'); if (all === code) throw new Error('switch not found');
-  fs.writeFileSync(tmp, all); let on; try { on = await import(tmp); } finally { fs.unlinkSync(tmp); }
+  // Live since b743: the same in the live app and in practice, for every role.
   const real = await import(path.join(src, 'core.js'));
   const t = [], ck = (n, ok, why) => t.push([n + (ok || why === undefined ? '' : ' ' + JSON.stringify(why)), !!ok]);
-  for (const mode of ['on', 'practice', 'live']) {
-    const practice = mode !== 'live', makeServer = (mode === 'on' ? on : real).makeServer, T = mode + ': ', db = new DatabaseSync(':memory:');
+  for (const mode of ['practice', 'live']) {
+    const practice = mode !== 'live', makeServer = real.makeServer, T = mode + ': ', db = new DatabaseSync(':memory:');
     const sql = (s, ...p) => { const st = db.prepare(s); if (/^\s*select/i.test(s)) return st.all(...p); st.run(...p); return []; };
     const srv = makeServer({ exec: sql, timeZone: 'UTC', fetchImpl: async () => { throw new Error('offline'); }, googleClientId: 'c', adminEmails: 'owner@example.com', practice, devEmails: 'owner@example.com' });
     const who = { sel: ['S', 'ev_g'], el: ['EL', 'ev_g'], rl: ['RL', 'rg_d'], far: ['EL', 'ev_b'], inv: ['IN', 'rg_d'] };
@@ -31,13 +28,6 @@ require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'server
     const ev = async (id, w) => (await S(w)).events.find(e => e.eventId === id) || {}, reg = async id => (await S()).regions.find(e => e.regionId === id) || {};
     const rows = async id => (await S()).sales.filter(x => x.bundle === id).sort((a, b) => a.saleId > b.saleId ? 1 : -1);
     let r;
-    if (!practice) { r = await A('owner', { action: 'setFreeAdv', location: 'ev_g', book: adv }); ck(T + 'not there yet', !r.ok && /practice app only/.test(r.error), r);
-      r = await O({ action: 'sellBundle', keepBundleId: 'Bl', location: 'ev_g', items: [{ bookId: big[0] }, { bookId: adv }], legs: [{ type: 'Cash', cur: 'INR', amt: 900 }], override: true });
-      const l = await rows('Bl'); ck(T + 'a sale of two books is shared over both, as before', l.length === 2 && l.every(x => x.p1type === 'Cash' && x.p1amt > 0), l);
-      await O({ action: 'sell', saleId: 'Sl', location: 'ev_g', bookId: big[0], legs: [{ type: 'Cash', cur: 'INR', amt: 500 }], override: true }); await O({ action: 'editSale', saleId: 'Sl', type: 'SALE', location: 'ev_g', bookId: big[0], legs: [{ type: 'Cash', cur: 'INR', amt: 500 }], free: { bookId: adv, n: 1 }, freeLoc: 'ev_g' });
-      ck(T + 'an edit there adds nothing', !(await S()).sales.find(x => x.saleId === 'Sl').bundle); continue; }
-    if (mode === 'practice') { await O({ action: 'setFreeAdv', location: 'ev_g', book: adv }); ck(T + 'an App Developer has it', (await ev('ev_g')).freeAdv === adv);
-      ck(T + 'someone training does not see it', !(await ev('ev_g', 'el')).freeAdv); r = await A('el', { action: 'setFreeAdv', location: 'ev_g', book: 'no' }); ck(T + '…and cannot change it', !r.ok, r); continue; }
     // The pre-set.
     for (const w of ['sel', 'far', 'inv']) { r = await A(w, { action: 'setFreeAdv', location: 'ev_g', book: adv }); ck(T + w + ' may not set it here', !r.ok && !(await ev('ev_g')).freeAdv, r); }
     r = await A('el', { action: 'setFreeAdv', location: 'wh_d', book: adv }); ck(T + 'an Event Lead may not set it for the region', !r.ok, r);

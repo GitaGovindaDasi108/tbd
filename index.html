@@ -3029,7 +3029,7 @@ html.ppf-on :is(.ptg-scroll,.pm-wrap,.fin-scroll,.fin-ovw,.xf-scroll,.sb-wrap){-
 .xd-box.off .xd-row{opacity:.5}
 .xd-box .hint{margin-top:6px;overflow-wrap:anywhere}
 .xd-row[hidden],#faN[hidden],#faHint[hidden]{display:none}#faRow{flex-wrap:wrap}#faN{flex:none;width:72px}#faPick{flex:1 1 210px;min-width:0}#faPick select{width:100%;min-width:0;text-overflow:ellipsis}#faN,#faPick select{box-sizing:border-box;height:41px;padding:0 11px;border:1.5px solid var(--line-d);border-radius:9px;background:#fff;color:var(--ink)}
-@media(max-width:600px){.log-item.fa-row .li-book{flex:1 1 calc(100% - 40px);min-width:0;white-space:normal}}.fa-set .field{margin:10px 0 4px}.fa-set .field[hidden]{display:none}
+@media(max-width:600px){.log-item.fa-row .li-book{flex:1 1 calc(100% - 40px);min-width:0;white-space:normal}}.fa-set{margin-top:16px}
 .xd-bad{color:var(--clay)}
 .mix-est{font-size:11.5px;color:var(--muted);margin-top:2px}
 .mix-est:empty{display:none}
@@ -4045,7 +4045,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b742</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b743</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -18290,7 +18290,7 @@ function splitUsdActual(total, perItem){
    given, 'no' at an event that gives none. The sale window then opens with the box ticked; unticked, nothing is given. In the
    sale's Edit the same box takes the book off again (back on the shelf), or adds it later as a gift. A pre-order's free copy waits
    with it, and Deliver asks again. The free copies are rows of the same sale, paid as Gift. */
-const FREE_ADV_ON = PRACTICE_NEW;
+const FREE_ADV_ON = true;   // b743: live (Gita, 1 Jan 2027, 3:42 PM IST: "send the adventures function live")
 const faRegion = (loc, st) => { const S = st||STATE||{}, e = (S.events||[]).find(x=>x.eventId===loc), h = (S.holders||[]).find(x=>x.holderId===loc);
   return (S.regions||[]).find(r=>e ? r.regionId===e.regionId : h ? r.regionId===h.regionId : r.whLoc===loc) || null; };
 /* What an event takes from its region: nothing when it has its own settings. */
@@ -18395,22 +18395,19 @@ function faBind(o){
     const left = have(id), nm = (bookById(id)||{}).name || 'Adventures';
     const wn = waits(n); return {n, id, wait:wn, err: n - wn > left ? (left ? 'Only ' + left + ' × ' : 'No copies of ') + nm + ' at ' + locName(o.loc()) + '. Untick the free Adventures, or choose another.' : ''}; }};
 }
-/* The pre-set itself, in Pre-Settings. Saved at once, like the team beside it. */
-function faSetHTML(){ return FREE_ADV_ON ? '<div class="sx-h">Free Adventures</div><div id="faSetBox" class="fa-set"></div>' : ''; }
+/* The pre-set itself, in Pre-Settings. Saved at once, like the team beside it. b743 (Gita, 1 Jan 2027, 3:39 PM IST: "Just a checkbox
+   with the phrase is needed for the pre-sets."): no heading, title list or explanation; the title is the Adventures there are most of. */
+function faSetHTML(){ return FREE_ADV_ON ? '<div id="faSetBox" class="fa-set"></div>' : ''; }
 function faSetDraw(loc, draft){   // draft (b742): a new event's choice, kept in its form until it is made
   const box = $('#faSetBox'); if(!box) return;
   const ev = draft || (STATE.events||[]).find(e=>e.eventId===loc), cur = draft ? draft.cur() : faSet(loc), list = faFrom(baseShelfBooks());   // b742: with the titles hidden here; an event just made has no copies yet, so all are
   if(!list.length){ box.innerHTML = '<div class="hint">There are no Adventures on the shelf list here.</div>'; return; }
-  const fromReg = ev && (draft ? draft.same() : !ev.freeAdv) && cur;
-  box.innerHTML = `<label class="xd-chk"><input type="checkbox" id="faSetOn"${cur ? ' checked' : ''}> <span>Give a free Adventures with every Big Book sold</span></label>
-    <div class="field" id="faSetPick"${cur ? '' : ' hidden'}></div>
-    <div class="hint">${cur ? 'Every sale of a Big Book opens with the free Adventures ticked. It adds no cost, and unticking it leaves it out.' + (fromReg ? ' Set for the whole region.' : ev ? '' : ' Every event here follows this, unless it chooses its own.') : 'Nothing is added to a sale.'}</div>`;
+  box.innerHTML = `<label class="xd-chk"><input type="checkbox" id="faSetOn"${cur ? ' checked' : ''}> <span>Give a free Adventures with every Big Book sold</span></label>`;
   const save = v => { if(draft){ draft.set(v); setTimeout(()=>faSetDraw(loc, draft), 0); return; }
     if(ev && !v) v = faFromRegion(loc) ? 'no' : ''; else if(ev && v===faFromRegion(loc)) v = '';
     commit({action:'setFreeAdv', location:loc, book:v}, st=>{ const t = ev ? (st.events||[]).find(x=>x.eventId===loc) : faRegion(loc, st); if(t) t.freeAdv = v; },
       v ? (v==='no' ? 'No free Adventures here' : 'Free Adventures here') : ev && faFromRegion(loc) ? 'Free Adventures here' : 'No free Adventures here', {keepOpen:true, onDone:()=>{}});
     setTimeout(()=>{ faSetDraw(loc); xpValsDraw(loc); }, 0); };
-  if(cur) faPick($('#faSetPick'), 'faSetBook', list.some(b=>b.id===cur) ? list : list.concat(bookById(cur)), cur, save);
   $('#faSetOn').addEventListener('change', e=>{ const first = list.slice().sort((a,b)=>invQty(loc,b.id) - invQty(loc,a.id))[0];
     save(e.target.checked ? ((ev && faFromRegion(loc)) || first.id) : ''); });
 }
