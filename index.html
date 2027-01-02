@@ -4050,7 +4050,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b748</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b749</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -7817,6 +7817,19 @@ function pastIn(st){
   if(ev) ev.sales = (ev.sales||[]).concat(L); else st.sales = st.sales.concat(L);
 }
 
+/* b749 (Gita, 2 Jan 2027: "Why are the events in surat no longer listed?"): an event open on the page that is not in the records
+   after all (a new one the server did not accept, one undone or deleted) left the page at "A place no longer listed", all at zero,
+   because only a full read (pull) checked where you stand. Now every change does: the page goes up to the event's region, where
+   its events are listed. Not before the server has answered: the copy on the phone may be older than the event. */
+function posKeep(st){
+  if(CUR_LEVEL!=='event' || st.loading || !BOOT_SHOW.landed || st.events.some(e=>e.eventId===CUR_LOC)) return;
+  const r = st.regions.find(x=>x.regionId===CUR_REGION);
+  if(r){ CUR_LEVEL = 'region'; CUR_LOC = r.whLoc; }
+  else if(!st.lockedRegion && !(st.sellerEvents||[]).length && !st.invLead){ CUR_LEVEL = 'season'; CUR_LOC = SEASON; CUR_REGION = ''; }
+  else return;
+  savePos(); applyLevelTheme();
+}
+
 function derive(){
   if(!BASE) return null;
   const st = JSON.parse(JSON.stringify(BASE));
@@ -7840,6 +7853,7 @@ function derive(){
     }
   });
   if(OPS.some(o=>o.broken)) st._deriveWarning = true;
+  posKeep(st);
   pastIn(st);
   return comboLens(st);
 }
