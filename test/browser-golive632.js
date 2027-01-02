@@ -38,7 +38,7 @@ const P = { lead: 'Rita Lead', cash: 'Cash Lila Manjari Dasi', dig: 'Digital Vri
     const open = async w => { step = 'open ' + w;
       const ctx = await browser.newContext({ viewport: { width: z.w, height: z.h }, hasTouch: !!z.touch, isMobile: !!z.touch, deviceScaleFactor: SHOT ? 2 : 1 }), p = await ctx.newPage(); p.setDefaultTimeout(8000); p.errs = [];
       p.on('pageerror', e => p.errs.push(e.message)); p.on('dialog', d => d.accept()); await as(w, { action: 'me' });
-      await p.addInitScript(s => localStorage.setItem('tbs_session', s), 'T-' + w);
+      await p.addInitScript(require('./rcall.js')); await p.addInitScript(s => localStorage.setItem('tbs_session', s), 'T-' + w);
       await p.route('**/*', async route => { const u = route.request().url();
         if (u.startsWith('http://api.test/')) return route.fulfill({ status: 200, contentType: 'application/json', body: await srv.request({ postData: { contents: route.request().postData() || '{}' } }) });
         if (u.startsWith('http://app.test/')) { const rel = new URL(u).pathname.slice(1) || 'index.html';
@@ -92,8 +92,8 @@ const P = { lead: 'Rita Lead', cash: 'Cash Lila Manjari Dasi', dig: 'Digital Vri
     await open('lead'); await go('event', 'ev_n'); await page.evaluate(() => notesPull(true)); await page.waitForTimeout(500); await tap('#bellBtn'); await page.waitForTimeout(600);
     const bell = (await page.locator('details.nt-grp', { hasText: 'Flagged reconciliations' }).textContent()).replace(/\s+/g, ' '); ck(T + '5: the bell shows it, with who flagged it', /Flagged reconciliations/i.test(bell) && new RegExp(P.cash + ' flagged the reconciliation of').test(bell), bell.slice(0, 600)); ck(T + '5: Go is there and takes them to the event', await page.locator('details.nt-grp', { hasText: 'Flagged reconciliations' }).locator('.nt-go').isVisible()); await fits('Bell with the flag'); await tap(page.locator('details.nt-grp', { hasText: 'Flagged reconciliations' }).locator('.nt-go')); await page.waitForTimeout(500); ck(T + '5: Go opened it', await page.evaluate(() => CUR_LOC) === 'ev_n');
     // the lead does every part: Save and Exit on the usual pages, no one page; taking the flag off clears the To Do
-    // b702, live since b724: with parts sent for review there is no Reconcile until they are accepted.
-    await go('event', 'ev_n'); ck(T + 'parts wait for review, so the lead has no Reconcile button', !await page.locator('#invHeading .tl-recon').isVisible());
+    // b748: with the cash and digital payments sent for review, the books not counted yet can still be done.
+    await go('event', 'ev_n'); ck(T + 'parts wait for review, and the lead can still do the books', await page.locator('#invHeading .tl-recon').isVisible());
     await O({ action: 'createEvent', eventId: 'ev_632', name: 'Agra Fair', regionId: 'rg_d', season: S.activeSeason }); await O({ action: 'adjustStockBulk', location: 'ev_632', items: [{ bookId: 'sr_en', delta: 3 }], override: true, season: S.activeSeason });
     await page.evaluate(() => pull()); await page.waitForTimeout(600); await go('event', 'ev_632'); await tap('#invHeading .tl-recon'); ck(T + '3: a lead who does all three has Save and Exit in live', await page.locator('#xfSaveExit').isVisible(), await text('#modal .m-foot')); await fits('Lead Reconcile');
     ck(T + 'Recount, "since then" and Exhibition Books stay out', !await page.locator('#rcRecount').count() && !await inMenu('exhibit') && await page.evaluate(() => !EXHIBIT_ON && CASH_MINE_ON));

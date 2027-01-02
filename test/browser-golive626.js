@@ -38,7 +38,7 @@ const P = { lead: 'Rita Lead', cash: 'Cash Lila Manjari Dasi', dig: 'Digital Vri
     const open = async w => { step = 'open ' + w;
       const ctx = await browser.newContext({ viewport: { width: z.w, height: z.h }, hasTouch: !!z.touch, isMobile: !!z.touch, deviceScaleFactor: SHOT ? 2 : 1 }), p = await ctx.newPage(); p.setDefaultTimeout(8000); p.errs = [];
       p.on('pageerror', e => p.errs.push(e.message)); p.on('dialog', d => d.accept()); await as(w, { action: 'me' });
-      await p.addInitScript(s => localStorage.setItem('tbs_session', s), 'T-' + w);
+      await p.addInitScript(require('./rcall.js')); await p.addInitScript(s => localStorage.setItem('tbs_session', s), 'T-' + w);
       await p.route('**/*', async route => { const u = route.request().url();
         if (u.startsWith('http://api.test/')) return route.fulfill({ status: 200, contentType: 'application/json', body: await srv.request({ postData: { contents: route.request().postData() || '{}' } }) });
         if (u.startsWith('http://app.test/')) { const rel = new URL(u).pathname.slice(1) || 'index.html';

@@ -4050,7 +4050,7 @@ html.bn6 .list-view .inv-grid:has(.sw-bubs) > .book .bk-q2 > *{white-space:nowra
   <div class="util-bar">
     <div class="status"><span class="dot load" id="dot"></span><span id="statusText">Starting…</span>
       <span class="spin" aria-hidden="true"></span></div>
-    <span class="build-tag" id="bld" title="Which version of the page is loaded">b747</span>
+    <span class="build-tag" id="bld" title="Which version of the page is loaded">b748</span>
     <button class="btn-refresh undo-btn" data-act="undolast" id="undoBtn" type="button" title="Undo your last change" aria-label="Undo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh undo-btn" data-act="redolast" id="redoBtn" type="button" title="Redo" aria-label="Redo" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8.2 5.9A7.2 7.2 0 1 1 4.9 13.6" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round"/><path d="M3.2 3.6l.9 6.9 6.6-2.4z" fill="#fff"/></svg></button>
     <button class="btn-refresh bell-btn" data-act="reloadapp" id="reloadBtn" type="button" title="Refresh the app" aria-label="Refresh the app" style="display:none"><span aria-hidden="true">↻</span></button>
@@ -8457,6 +8457,7 @@ async function noteGoOpen(kind){
   const tab = NOTE_GO_TAB[kind];
   if(tab){ if(TODO.off[tab]){ delete TODO.off[tab]; todoSave(); } try{ renderBottom(); }catch(e){}
     flash(document.querySelector(`#todoPanel .todo-pane[data-tab="${tab}"]`) || $('#todoPanel')); return; }
+  if(kind==='rchold' && CUR_LEVEL==='event' && maySeeRecon(CUR_LOC) && rcSentHere(CUR_LOC).length){ rcReviewModal(rcSentHere(CUR_LOC)[0].id); return; }
   if(/^(rchold|rcback|rcflag|extrasale)$/.test(kind)){ if(CUR_LEVEL==='event' && maySeeRecon(CUR_LOC)) reconModal(CUR_LOC); return; }
   if(kind==='cashpile'){ flash(document.querySelector('#totals .tc-pile')); return; }   // b745
   if(kind==='cash' || kind==='cashflag'){
@@ -14089,7 +14090,7 @@ function renderInventory(){
   /* b472 (Gita, 19 Dec 03:48 IST): "The Regional Inventory Lead needs a 'Ready for Sales Team' button after
      transferring stock to an event. It notifies the regional lead and all the sellers." Practice first. */
   { const rd = $('#invHeading .tl-ready'); if(rd) rd.hidden = !(RDY_ON && STATE && STATE.invLead && CUR_LEVEL==='event' && !isClosedHere()); }
-  { const rb = $('#invHeading .tl-recon'); if(rb) rb.hidden = rcSent(CUR_LOC) || !(RECON_ON && STATE && !isHQ() && (CUR_LEVEL==='event' || (CUR_LEVEL==='region' && CUR_LOC)) && maySeeRecon(CUR_LOC)); }
+  { const rb = $('#invHeading .tl-recon'); if(rb) rb.hidden = (!!CUR_LOC && rcNoMore(CUR_LOC)) || !(RECON_ON && STATE && !isHQ() && (CUR_LEVEL==='event' || (CUR_LEVEL==='region' && CUR_LOC)) && maySeeRecon(CUR_LOC)); }
   /* b527 (Gita, 21 Dec, chose "Only their events, said plainly"): a seller (a Regional Seller, say) only holds stock at
      their open events. At a region with none, the shelf says so instead of showing every book as Out. Practice first. */
   if(BN6_ON && STATE.role==='seller' && CUR_LEVEL!=='event' && !(STATE.sellerEvents||[]).length){
@@ -17410,7 +17411,7 @@ function allPayTypes(st){
   (st.events||[]).forEach(e=>out.push(...(e.payTypes||[])));
   return [...new Set(out.map(String).filter(t=>t && t!=='Mixed'))];
 }
-function closeModal(){ RCE = null; RCHE = null;
+function closeModal(){ RCE = null; RCHE = null; RC_ONLY = null;
   if((()=>{ try{ return REIMB_KEY; }catch(e){ return ''; } })()) return;   // a reimbursement link's page is its form (b254)
   try{ if($('#overlay').classList.contains('show')){ const m = $('#modal'), h = m.querySelector('h3'), S = STILL.shut = {ovTop:$('#overlay').scrollTop, top:(m.querySelector('.m-body')||{}).scrollTop || 0, hold:modalHold(),
     h:h ? (h.getAttribute('data-orig') || [...h.childNodes].filter(n=>!(n.classList && n.classList.contains('h3-pg'))).map(n=>n.textContent).join('')).replace(/[×✕]/g, '').trim() : ''};
@@ -20411,11 +20412,12 @@ const reconMoney = (n,cur) => { const v = Math.round((Number(n)||0)*100)/100, sy
    of the box while reconciling. */
 function reconExpected(loc){
   const m = {}, add = (t,c,a)=>{ const k = t+'|'+c; m[k] = (m[k]||0) + a; };
-  moneySales().forEach(s=>{ if(!s || s.location!==loc || pendingFlag(s)) return;
+  const X = (STATE.rcRec||{})[loc], cash = X ? X.cash : STATE.cash||[];   // b748: a Global Seller named for a part here is sent that part's amounts apart from their own sales
+  (X ? X.sales : moneySales()).forEach(s=>{ if(!s || s.location!==loc || pendingFlag(s)) return;
     legs(s).forEach(l=>{ if(l.type!=='Gift' && l.type) add(l.type, String(l.cur||'').toUpperCase(), l.amt); }); });
-  (STATE.cash||[]).forEach(c=>{ if(c && c.toAcct===loc && c.kind==='ADJUST' && c.purpose==='RECON') add('Cash', c.cur, Number(c.amt)||0); });
+  cash.forEach(c=>{ if(c && c.toAcct===loc && c.kind==='ADJUST' && c.purpose==='RECON') add('Cash', c.cur, Number(c.amt)||0); });
   // b620: cash already with Rasika was never here to count.
-  (STATE.cash||[]).forEach(c=>{ if(rkIs(c) && c.fromAcct===loc){ const k = 'Cash|'+c.cur; add('Cash', c.cur, -(Number(c.amt)||0)); if(Math.abs(m[k]) < 0.005) delete m[k]; } });
+  cash.forEach(c=>{ if(rkIs(c) && c.fromAcct===loc){ const k = 'Cash|'+c.cur; add('Cash', c.cur, -(Number(c.amt)||0)); if(Math.abs(m[k]) < 0.005) delete m[k]; } });
   return m;
 }
 /* The methods to count: cash in each of the region's currencies, and every
@@ -20698,7 +20700,8 @@ function upiBoxHTML(loc, t, c){
    money. */
 /* b568: a Seller who is also Inventory here counts the books, as Inventory does; the money too only when they are the
    one in charge of reconciling (as for any Seller). An Event Lead has both anyway. */
-const reconBooksOnly = () => invOnly() || (booksToo() && !STATE.eventLead && !reconIsOwner(CUR_LOC));
+/* b748: nor is someone named for the Cash or Digital part here (a Global Seller named for Cash was shown neither books nor money). */
+const reconBooksOnly = () => invOnly() || (booksToo() && !STATE.eventLead && !reconIsOwner(CUR_LOC) && !rcPartMine(CUR_LOC));
 function reconSeesMoney(){ return !reconBooksOnly(); }
 // b470: a plain seller sees the money only, unless they are the one in charge of reconciling here.
 function reconSeesBooks(loc){
@@ -20830,6 +20833,7 @@ let RC_GRP = null;
 function rcGrpStart(){ if(!RC_UNDO1_ON || RC_GRP) return; const g = RC_GRP = 'rg' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); setTimeout(()=>{ if(RC_GRP===g) RC_GRP = null; }, 0); }
 function reconSaveAll(loc, counts, keep){
   rcGrpStart();   // b730
+  const only = RC_ONLY && RC_ONLY.loc===loc && RC_ONLY.part!=='books' ? {keepDraft:true} : null;   // b748: the money alone leaves a saved one as it is (a books count is newer than it)
   const d = RD && RD.loc===loc ? RD : reconSnap(loc) || {bk:{}, pay:{}};
   const when = new Date().toISOString(), by = myName() || meLabel();
   if(counts && Object.keys(counts).length && RCE && RCE.loc===loc) RCE.did = reconCountEdit(loc, counts, RCE.box ? String(d.ccNote||'').trim() : RCE.note);
@@ -20866,8 +20870,8 @@ function reconSaveAll(loc, counts, keep){
       // Counted before and just the same: that row stays as it is (Gita, 28 Dec: "Just what changes, changes.").
       .filter(it=>!RCE || RCE.loc!==loc || !reconRows(loc).some(r=>r.kind==='pay' && r.ptype===it.ptype && r.cur===it.cur && Math.abs(Number(r.counted) - it.counted) < 0.005 && Math.abs(Number(r.expected) - it.expected) < 0.005 && (!it.files || it.files===String(r.files||''))));
     if(items.length) RCE && (RCE.did = true);
-    if(items.length) commit({action:'reconPay', location:loc, items}, st=>{
-      if(st.rcDrafts) st.rcDrafts = st.rcDrafts.filter(x=>x.location!==loc);   // b627
+    if(items.length) commit(Object.assign({action:'reconPay', location:loc, items}, only), st=>{
+      if(st.rcDrafts && !only) st.rcDrafts = st.rcDrafts.filter(x=>x.location!==loc);   // b627
       // b665: only the methods counted now are replaced; a difference in another stays (GPay counted apart from the cash).
       const again = new Set(items.map(i=>i.ptype+'|'+i.cur));
       st.recon = (st.recon||[]).filter(r=>!(r.location===loc && r.kind==='pay' && r.status!=='done' && again.has(r.ptype+'|'+r.cur)));
@@ -20891,7 +20895,7 @@ function reconSaveAll(loc, counts, keep){
     }, null, {keepOpen:true, onDone:()=>{}}); }
   Object.keys(RECON_SHOTS).forEach(k=>{ if(k.indexOf(loc + '|')===0) delete RECON_SHOTS[k]; });
   delete RECON_EXTRA[loc]; delete RC_NOTE_DRAFT[loc];   // b659
-  if(!(counts && Object.keys(counts).length) && !pk.length && !RCHOLD && rcDraftOf(loc))   // b627: the server clears a saved one with the count or the money
+  if(!(counts && Object.keys(counts).length) && !pk.length && !RCHOLD && !RC_ONLY && rcDraftOf(loc))   // b627: the server clears a saved one with the count or the money
     commit({action:'rcDraft', location:loc, clear:true}, st=>{ st.rcDrafts = (st.rcDrafts||[]).filter(x=>x.location!==loc); }, null, {keepOpen:true});
 }
 function reconFinishWire(loc){
@@ -21216,7 +21220,7 @@ async function reconEditGo(loc){
   const mv = {}; (STATE.stockMoves||[]).forEach(m=>{ mv[m.id] = m; });
   const leaves = e => !(e.moves||[]).length || (e.moves||[]).some(id=>!mv[id] || mv[id].fromLoc===loc);
   const sent = list.filter(e=>/^(sendShipment|transferMulti|transferBulk)$/.test(e.action) && (e.locs||[]).includes(loc) && !e.undoneAt && at(e) >= t0 - 1000 && at(e) - t0 < 300000 && leaves(e));
-  const o = {rc:loc, rcMoney:reconSeesMoney()}, stop = m => { setStatus('ok', 'Up to date · ' + clock()); toast(m, true); };
+  const o = {rc:loc, rcMoney:reconSeesMoney() && !(RC_ONLY && RC_ONLY.loc===loc)}, stop = m => { setStatus('ok', 'Up to date · ' + clock()); toast(m, true); };
   if(sent.length > 1) return stop('The books of this count went out in ' + sent.length + ' loads. Edit each of them in the Activity Log.');
   if(sent.length){ const e = sent[0], sh = (STATE.shipments||[]).find(x=>e.action==='sendShipment' && ((e.locs||[]).includes(x.shipId) || (e.tgt||{}).k===x.shipId));
     if(e.action==='sendShipment'){
@@ -21318,14 +21322,58 @@ const RC_SPLIT_ON = true;   // b626: live (Gita, 27 Dec 2026, 9:41 AM IST: "all 
 function rcMyParts(loc){   // null = every part, as before
   if(!RC_SPLIT_ON || !STATE || reconIsOwner(loc)) return null;
   const me = String((ME && ME.email) || '').toLowerCase(), is = part => { const o = reconOwner(loc, part); return !!(o && String(o.email||'').toLowerCase()===me); };
-  const named = ['cash', 'digital'].filter(is);
+  const named = invOnly() ? [] : ['cash', 'digital'].filter(is);   // b748: the inventory team never has the money, so named for it they still count the books
   if(named.length) return new Set(named);   // b618: named for a part, they see that part, whatever their level (All Sales too)
   if(rcMayPass(loc)) return null;
   const P = new Set(); if(reconSeesBooks(loc)) P.add('books');
   if(reconSeesMoney()){ if(!reconOwner(loc, 'cash')) P.add('cash'); if(!reconOwner(loc, 'digital')) P.add('digital'); }
   return P;
 }
-const rcDoes = (loc, part) => { const P = rcMyParts(loc); return !P || P.has(part); };
+/* b748 (Gita, 1 Jan 2027, 9:50 PM IST: "Her reconciling, should not rest on the books. She should be able to enter the cash
+   reconciliation before the books get counted. I should be able to reconcile digital payments independently of cash and books,
+   etc."): live. Whoever does more than one part is first shown the parts, each with where it stands, and opens just one of
+   them (or all together, as before). One part waiting for review no longer holds up the others.
+   RC_ONLY = the one part open now; rcMyParts stays what the person may do. */
+let RC_ONLY = null;   // {loc, part}
+const rcNow = loc => RC_ONLY && RC_ONLY.loc===loc ? new Set([RC_ONLY.part]) : rcMyParts(loc);
+const rcDoes = (loc, part) => { const P = rcNow(loc); return !P || P.has(part); };
+function rcAllMine(loc){ const P = rcMyParts(loc);
+  return ['books', 'cash', 'digital'].filter(p=>(!P || P.has(p)) && (p==='books' ? reconSeesBooks(loc) : reconSeesMoney())); }
+const rcHeldOf = (loc, part) => rcHolds(loc).find(r=>r.status==='held' && rcPartsMeet(rcHoldPart(r), part));
+const rcPaysOf = (loc, part) => reconPayRows(loc).filter(r=>rcPartOf(r)===part);
+/* Counted: the books, or every way of that part that has money in the records (none of it, once the books are counted). */
+function rcPartDone(loc, part){
+  if(part==='books') return !!reconCountRow(loc);
+  return (rcPaysOf(loc, part).length > 0 || !!reconCountRow(loc)) && !reconLeft(loc).methods.some(m=>(/^Cash \(/.test(m) ? 'cash' : 'digital')===part);
+}
+const rcToDo = loc => rcAllMine(loc).filter(p=>!rcHeldOf(loc, p) && !rcPartDone(loc, p));
+const rcNoMore = loc => rcSent(loc) && !rcToDo(loc).length;   // what is theirs is sent, and nothing of theirs is left to count
+/* The parts to choose from. False when there is nothing to choose: one part only, or everything counted and nothing waiting. */
+function rcPick(loc){
+  const mine = rcAllMine(loc), todo = rcToDo(loc), held = rcSentHere(loc);
+  if(loc!==CUR_LOC || mine.length < 2 || !todo.length || (held.length && held.some(r=>rcHoldPart(r)==='all'))) return false;
+  const d = !held.length && rcDraftFits(loc) ? rcDraftOf(loc) : null;
+  const when = r => `${r.by ? ' by ' + esc(r.by) : ''}${r.ts || r.at ? ', ' + esc(fmtWhen(r.ts || r.at)) : ''}`;
+  const card = (h, line, btn) => `<div class="fr-sec"><div class="fr-h"><span>${h}</span>${btn}</div><div class="fr-li">${line}</div></div>`;
+  openModal(`${mHead('Reconcile ' + locName(loc))}
+    <div class="m-body"><div class="hint">Each part can be done on its own, in any order.</div>
+      ${mine.map(p=>{ const h = rcHeldOf(loc, p), done = !h && rcPartDone(loc, p), o = p==='books' ? null : reconOwner(loc, p);
+        const last = p==='books' ? reconCountRow(loc) : rcPaysOf(loc, p).sort((a, b)=>reconT(b.ts) - reconT(a.ts))[0];
+        const line = h ? `⏳ Waiting for review: sent${when(h)}.` : done ? last ? `<span class="rc-ok">✓ Counted</span>${when(last)}.` : 'Nothing left to count.' : last ? `Partly counted${when(last)}.`
+          : 'Not counted yet' + (o && !rcPartMe(o) ? `. ${esc(o.name)} is in charge of this part` : '') + '.';
+        return card(p==='digital' ? 'Digital Payments' : p==='cash' ? 'Cash' : 'Books', line, h ? `<button type="button" class="btn btn-sm btn-ghost" data-rcrev="${esc(h.id)}">${rcMayPass(loc) && rcBoss(loc) ? 'Review' : 'View'}</button>`
+          : `<button type="button" class="btn btn-sm ${done ? 'btn-ghost' : 'btn-primary'}" data-rcpart="${p}">${done ? 'View' : 'Reconcile'}</button>`); }).join('')}
+      ${held.length ? '' : card('All Together', d ? `Saved ${esc(fmtWhen(d.at))}, not submitted yet.` : 'Every part, one page after another.', `<button type="button" class="btn btn-sm btn-ghost" data-rcpart="all">${d ? 'Continue' : 'Open'}</button>`)}
+      <div class="err" id="modalErr"></div></div>
+    <div class="m-foot"><button class="btn btn-ghost" id="rcPickX">Cancel</button></div>`);
+  $('#rcPickX').addEventListener('click', ()=>closeModal());
+  document.querySelectorAll('#modal [data-rcrev]').forEach(b=>b.addEventListener('click', ()=>rcReviewModal(b.dataset.rcrev)));
+  document.querySelectorAll('#modal [data-rcpart]').forEach(b=>b.addEventListener('click', ()=>{ const p = b.dataset.rcpart;
+    if(rcHeldOf(loc, p==='all' ? 'all' : p)){ reconModal(loc); return; }   // sent by someone while this was open
+    RC_ONLY = p==='all' ? null : {loc, part:p}; reconModal(loc, '', true); }));
+  return true;
+}
+const rcPartMe = o => String(o.email||'').toLowerCase()===String((ME && ME.email) || '').toLowerCase();
 const rcDoesMoney = loc => reconSeesMoney() && (rcDoes(loc, 'cash') || rcDoes(loc, 'digital'));
 function rcHandTo(loc){   // b616: the person who reconciles the cash here, when that isn't me
   if(!RC_SPLIT_ON || !STATE || !loc || CUR_LEVEL!=='event' || isHQ() || STATE.inventoryOnly) return null;
@@ -21333,7 +21381,7 @@ function rcHandTo(loc){   // b616: the person who reconciles the cash here, when
   return String(o.email||'').toLowerCase()===String((ME && ME.email) || '').toLowerCase() ? null : o;
 }
 const rcPartOf = m => m.ptype==='Cash' ? 'cash' : 'digital';
-const rcPartMethods = (loc, list) => { const P = rcMyParts(loc); return P ? list.filter(m=>P.has(rcPartOf(m))) : list; };
+const rcPartMethods = (loc, list) => { const P = rcNow(loc); return P ? list.filter(m=>P.has(rcPartOf(m))) : list; };
 let RCHOLD = null, RCHOLD_SUM = null, RCHOLD_FLAG = false, RCHOLD_DRAFT = null;   // the changes kept while a Submit for Review runs, and what the review shows
 const rcHolds = loc => ((STATE && STATE.rcHolds) || []).filter(r=>!loc || r.location===loc);
 const rcLeadHere = () => !STATE.inventoryOnly && (isAdmin() || STATE.role==='coordinator' || !!STATE.eventLead);
@@ -21345,7 +21393,7 @@ function rcHoldStart(loc, counts, x){
   if(d && reconSeesMoney()){ const pay = Object.assign({}, d.fill||{}, d.pay||{});
     reconMethods(loc, RECON_EXTRA[loc]).forEach(m=>{ const k = m.ptype + '|' + m.cur; if(pay[k]===undefined) return;
       money.push([m.ptype, m.cur, Number(m.expected)||0, Number(pay[k])||0]); }); }
-  const P = rcMyParts(loc);
+  const P = rcNow(loc);
   RCHOLD_SUM = Object.assign({books, money, part: P ? [...P].sort().join('+') : 'all'}, x || {});   // b615: which parts this one is
   // b702: what was filled out, for its Edit (an edited finished reconciliation has none: its numbers are changed in place).
   const xf = RCHOLD_SUM.xf || null; delete RCHOLD_SUM.xf; RCHOLD_DRAFT = null; RCHOLD_EDIT = RCHE && RCHE.loc===loc ? RCHE : null;
@@ -21424,7 +21472,7 @@ function rcReviewModal(id, edit){
       ${!books.length && !money.length && !s.to ? li(['Nothing was counted.']) : ''}</div>`; };
   // Parts someone is named for and has not sent yet.
   const got = new Set([].concat(...H.map(r=>String((r.sum||{}).part || 'all').split('+'))));
-  const waiting = got.has('all') || !boss ? [] : ['cash', 'digital'].filter(p=>reconOwner(loc, p) && !got.has(p)).map(p=>RC_PART_NAMES[p] + ' (' + reconOwner(loc, p).name + ')');
+  const waiting = got.has('all') || !boss ? [] : ['cash', 'digital'].filter(p=>reconOwner(loc, p) && !got.has(p) && !rcPartDone(loc, p)).map(p=>RC_PART_NAMES[p] + ' (' + reconOwner(loc, p).name + ')');
   openModal(`${mHead('Review: Reconcile ' + esc(locName(loc)))}
     <div class="m-body">
       <div class="hint">Nothing has been saved or moved yet.${mayPass ? ' Change any counted number if needed. <b>Pass</b> saves it all and sends the books; <b>Send back</b> asks them to count again.' : edit ? ' Change any counted number, then Save.' : ''}</div>
@@ -21509,11 +21557,12 @@ const RC_GREEN_ON = true;   // live since b653 (Gita, 28 Dec 2026, 1:45 PM IST: 
 const RC_ONE_ON = true;   // live since b632 (Gita, 27 Dec)
 function rcOnePage(loc){
   if(!RC_ONE_ON) return false;
-  const P = rcMyParts(loc); return !!P && !P.has('books') && (P.has('cash') || P.has('digital'));
+  const P = rcNow(loc); return !!P && !P.has('books') && (P.has('cash') || P.has('digital'));
 }
-function rcDraftFits(loc){
+function rcDraftFits(loc, any){   // any: whatever single part is open now (the bar)
+  if(!any && RC_ONLY && RC_ONLY.loc===loc) return false;
   if(RCE && RCE.loc===loc) return false;   // an Edit saves on the count it opened, so it is not kept part-way as a new one
-  return RC_DRAFT_ON && !!ME && !!STATE && loc===CUR_LOC && mayCloseCount() && reconSeesBooks(loc) && reconSeesMoney() && ['books', 'cash', 'digital'].every(p=>rcDoes(loc, p));
+  return RC_DRAFT_ON && !!ME && !!STATE && loc===CUR_LOC && mayCloseCount() && reconSeesBooks(loc) && reconSeesMoney() && ['books', 'cash', 'digital'].every(p=>{ const P = rcMyParts(loc); return !P || P.has(p); });
 }
 function rcDraftOf(loc){   // a count made since it was saved is the newer word
   const d = RC_DRAFT_ON && STATE ? (STATE.rcDrafts||[]).find(x=>x && x.location===loc) : null, c = d && reconCountRow(loc);
@@ -21561,10 +21610,11 @@ document.addEventListener('click', async e=>{
   commit({action:'rcDraft', location:loc, clear:true, over:true}, st=>{ st.rcDrafts = (st.rcDrafts||[]).filter(x=>x.location!==loc); }, null, {keepOpen:true});
   reconModal(loc);
 });
-function reconModal(loc, mode){
+function reconModal(loc, mode, picked){
   if(!/^(edit|keep|rcflow)$/.test(mode||'')) RCE = RCHE = null;
   loc = loc || CUR_LOC;
-  if(!mode && rcSent(loc)){ rcReviewModal(rcSentHere(loc)[0].id); return; }   // b702: sent, so there is only View
+  if(!mode && !picked){ RC_ONLY = null; if(rcPick(loc)) return; }   // b748
+  if(!mode && rcSent(loc) && !(RC_ONLY && RC_ONLY.loc===loc)){ rcReviewModal(rcSentHere(loc)[0].id); return; }   // b702: sent, so there is only View
   if(!mode && rcDraftFits(loc)){ const d = rcDraftOf(loc); if(d){ rcDraftOpen(loc, d); return; } }   // b627
   if(mode!=='keep' && mode!=='rcflow'){ RCX = null;
     if(rcFlowFits(loc)){ RD = null; transferStockModal({rc:loc, rcMoney:rcDoesMoney(loc)}); return; }
@@ -21962,9 +22012,9 @@ function reconBarUp(){
 function reconBarPart(locs){
   const me = String((ME && ME.email) || '').toLowerCase(), at = l => l!==CUR_LOC ? esc(locName(l)) + ' · ' : '';
   const held = [].concat(...locs.map(rcSentHere)), back = [].concat(...locs.map(l=>rcHolds(l))).filter(r=>r.status==='back' && r.byId===me);
-  const left = CUR_LOC && !rcSent(CUR_LOC) && (reconCountRow(CUR_LOC) || reconPayRows(CUR_LOC).length) ? rcLeftMine(CUR_LOC) : [];
-  const saved = RC_DRAFT_ON && CUR_LOC && !rcSent(CUR_LOC) && rcDraftFits(CUR_LOC) ? rcDraftOf(CUR_LOC) : null;
-  const go = !rcSent(CUR_LOC) && (left.length || saved || back.some(r=>r.location===CUR_LOC));
+  const left = CUR_LOC && !rcNoMore(CUR_LOC) && (rcSent(CUR_LOC) || reconCountRow(CUR_LOC) || reconPayRows(CUR_LOC).length) ? rcLeftMine(CUR_LOC) : [];
+  const saved = RC_DRAFT_ON && CUR_LOC && !rcSent(CUR_LOC) && rcDraftFits(CUR_LOC, true) ? rcDraftOf(CUR_LOC) : null;
+  const go = !(CUR_LOC && rcNoMore(CUR_LOC)) && (left.length || rcSent(CUR_LOC) || saved || back.some(r=>r.location===CUR_LOC));
   if(!held.length && !back.length && !left.length && !saved) return null;
   return {go, html:(saved ? `<div><b>Reconcile saved, not finished</b> · ${esc(fmtWhen(saved.at))}. Nothing has been submitted yet.</div>` : '')
     + back.map(r=>`<div>↩️ ${at(r.location)}<b>Sent back</b> by ${esc(r.answeredBy||'the person in charge')}: count again and send it.${r.note ? ' “' + esc(r.note) + '”' : ''}</div>`).join('')
@@ -22002,7 +22052,7 @@ function reconBar(){
     return; }
   // b596 (Gita, 26 Dec 8:31 AM IST: "Regional sellers and below should not see reconciliation information.")
   const holds = RC_HOLD_ON && STATE ? [].concat(...locs.map(l=>rcHolds(l))).filter(r=>r.status==='held' || (r.status==='back' && ME && r.byId===String(ME.email||'').toLowerCase())) : [];   // b612
-  let saved = RC_DRAFT_ON && CUR_LOC && rcDraftFits(CUR_LOC) ? rcDraftOf(CUR_LOC) : null;   // b627
+  let saved = RC_DRAFT_ON && CUR_LOC && rcDraftFits(CUR_LOC, true) ? rcDraftOf(CUR_LOC) : null;   // b627
   const show = RECON_ON && STATE && maySeeRecon(CUR_LOC) && !saleSimple() && (CUR_LEVEL==='event' || CUR_LEVEL==='region') && CUR_LOC && (holds.length || saved || locs.some(l=>reconCountRow(l) || reconPayRows(l).length || reconFlagRow(l)
     || (reconSeesMoney() && !plainSeller() && reconHandFlags(l).length)));
   // b718: someone not picked to reconcile anywhere here gets no differences, and no "Reconciled." either; only their own waiting or saved Reconcile.
@@ -22067,7 +22117,7 @@ function reconBar(){
         : !nIss && !rcSent(CUR_LOC) ? '<b>Reconciled.</b> Books and money match or are explained.' : ''}${ptx.length ? `<div class="rb-ptx"><b>Not in an in-house account:</b><ul class="rb-list">${ptx.map(x=>`<li>${locs.length > 1 ? esc(locName(x.loc)) + ' · ' : ''}<b>${esc(x.type)}</b> ${esc(cashFmt(x.amt, x.cur))}${x.owner ? ' · ' + esc(x.owner) : ''}
           <button type="button" class="btn btn-ghost btn-xs" data-act="ptxask" data-loc="${esc(x.loc)}" data-t="${esc(x.type)}" data-cur="${esc(x.cur)}" data-amt="${x.amt}">Ask to transfer</button>${PTXDONE_ON ? `
           <button type="button" class="btn btn-ghost btn-xs" data-act="ptxdone" data-loc="${esc(x.loc)}" data-t="${esc(x.type)}" data-cur="${esc(x.cur)}" data-amt="${x.amt}">Already transferred</button>` : ''}</li>`).join('')}</ul></div>` : ''}</div>
-    ${RC_SENT_ON && (rcSent(CUR_LOC) || (holds.some(r=>r.status==='held') && !nIss && !left.length && !flag && !saved && (counted || !seesMoney) && !holds.some(r=>r.status==='back'))) ? ''   // b702: sent for review, no more Reconcile
+    ${RC_SENT_ON && (rcNoMore(CUR_LOC) || (holds.some(r=>r.status==='held') && !nIss && !left.length && !flag && !saved && (counted || !seesMoney) && !holds.some(r=>r.status==='back'))) ? ''   // b702: sent for review, no more Reconcile
       : `<button class="btn btn-sm ${todo?'btn-primary':'btn-ghost'}" data-act="reconcile">${todo ? 'Reconcile' : 'View'}</button>`}`;
 }
 
@@ -43164,7 +43214,7 @@ function transferStockModal(opts){
     // b554 (Build Note #198): two pages, so "Check and Confirm" before anything is saved.
     if(CONFIRM_ON && (!opts.edit || RC) && !split && (step===2 || RC) && !(xfRb && xfRb.done) && !xfCf){
       const n = ins.reduce((a,i)=>a+val(i), 0), byBook = {}; ins.forEach(i=>{ byBook[i.dataset.book] = (byBook[i.dataset.book]||0) + val(i); });
-      flowConfirmPage(flowTitle(), ()=>{ xfCf = true; $('#xfGo').click(); }, {base:xpSkip ? 1 : step, back:xpSkip ? ()=>$('#xfBack').click() : null, goLabel: RC ? 'Submit for Review' : '',
+      flowConfirmPage(flowTitle(), ()=>{ xfCf = true; $('#xfGo').click(); }, {base:xpSkip ? 1 : step, back:xpSkip ? ()=>$('#xfBack').click() : null, goLabel: RC ? rcHoldFits(RC) ? 'Submit for Review' : 'Submit' : '',
         sum:()=>({books:Object.keys(byBook).map(id=>[(bookById(id)||{}).name || id, byBook[id]]),
           boxes: BOX_ON && pack==='boxes' ? boxNumbered(boxRows).map(x=>boxLineText(x, boxNameOf)) : [],
           send: RCS ? [] : flowSendLines(flowEl('#xfWrap')), stay:RCS, ship: ship.on ? (ship.unknown ? 'Not known yet' : cashFmt(ship.amt, ship.cur)) + srcWords(ship) : 'None',
